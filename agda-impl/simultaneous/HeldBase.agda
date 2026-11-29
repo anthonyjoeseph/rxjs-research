@@ -162,12 +162,21 @@ data AShown {X : Set} : Ev (AIE X) → Set where
   a-value : ∀ {r a n} → AShown (out (r , just (instEmit (value a) n)))
   a-end   : AShown end
 
--- EVERY BINDER IN SCOPE HELD, and no row a reader of one can hang a lane
--- on in any binder's last gap.
+-- `j` is bound outside `i`: deeper in the scope.
+data Older : ∀ {Γ : List Set} {X Y : Set} → X ∈ Γ → Y ∈ Γ → Set₁ where
+  o-here  : ∀ {Z Γ X Y} {px : X ≡ Z} {j : Y ∈ Γ} → Older {Z ∷ Γ} (here px) (there j)
+  o-there : ∀ {Z Γ X Y} {i : X ∈ Γ} {j : Y ∈ Γ} → Older i j → Older {Z ∷ Γ} (there i) (there j)
+
+-- EVERY BINDER IN SCOPE HELD, no row a reader of one can hang a lane on
+-- in any binder's last gap, and each binder's source emptying an instant
+-- only where every older binder has finitely many rows of it left.
 record EnvHeld {Γ Δ} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env : DenEnv Δ) (cs : List Pos) : Set₁ where
   field
     bound : ∀ {X} (i : X ∈ Γ) → Bound (lookup env (ρ (∈-map⁺ AIE i))) cs
     apart : ∀ {X Y} (i : X ∈ Γ) (j : Y ∈ Γ) {y e} → Ann (bound i) y e → AShown e → Nl.¬ Gap (bound j) y
+    older : ∀ {X Y} (i : X ∈ Γ) (j : Y ∈ Γ) → Older i j
+          → Tracks (λ _ → ⊤) (Ann (bound j))
+              (enter (ev (Bound.m (bound i)) (Bound.src (bound i)) (Bound.env (bound i))) ((Bound.at (bound i) ⊕ [ ix 1 ]) ⊕ [ ix 1 ]))
 
 -- An elaborated program ends no lane where its binders end none.
 ev-undone : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvU ρ env → Undone (ev m (elab ρ o) env)
