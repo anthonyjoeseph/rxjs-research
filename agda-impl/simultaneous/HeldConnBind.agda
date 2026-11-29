@@ -61,7 +61,9 @@ open import denotation.Read using (Run)
 import denotation.Read as Run
 
 open import simultaneous.HeldBase using (AShown; a-value; a-end; GapIn; Gap; Ann; Bound; EnvHeld; Fresh; IH; ih; fresh-adm; widen; ev-undone; eh-u;
-  conn-ev; tracks-ev; placed-conn; apart-at; gap-hot)
+  conn-ev; tracks-ev; placed-conn; apart-at; gap-hot; Older; o-here; o-there)
+open import simultaneous.HeldConnect using (Tracks)
+open import Data.Unit using (⊤)
 open import simultaneous.HeldRead using (s₀; Src; ann-row; ann-end; module AnnConn; ann-just; ann-none)
 open import simultaneous.HeldBack using (ann-last; src-ann-end)
 open import simultaneous.HeldComb using () renaming (run-row to run-row⁺)
@@ -199,8 +201,20 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   ap (there i)   (here refl) = apart-old m ρ s env cs g eh p ok i
   ap (there i)   (there j)   = EnvHeld.apart eh i j
 
+  -- THE NEW SOURCE EMPTIES AN INSTANT ONLY WHERE EVERY OLDER BINDER HAS
+  -- FEW ROWS OF IT LEFT: what the source tracks, read where the binder
+  -- subscribes it.
+  od : ∀ {X Y} (i : X ∈ A ∷ Γ) (j : Y ∈ A ∷ Γ) → Older i j
+     → Tracks (λ _ → ⊤) (Ann (bd j)) (enter (ev (Bound.m (bd i)) (Bound.src (bd i)) (Bound.env (bd i))) ((Bound.at (bd i) ⊕ [ ix 1 ]) ⊕ [ ix 1 ]))
+  od (here refl) (there j) o-here =
+    IH.tracks hs env cs g eh ((p ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) (ok-step _ (ok-step p ok))
+      (Adm.step ad (ok-step p ok) (Adm.step ad ok fr plain-ix) plain-ix) (early-inst [ ix 1 ] (early-inst [ ix 1 ] ep)) j
+  od (there i) (there j) (o-there o) = EnvHeld.older eh i j o
+  od (here _)  (here _) ()
+  od (there _) (here _) ()
+
   eh′ : EnvHeld (ext ρ) (hot σ ∷ env) (p ∷ cs)
-  eh′ = record { bound = bd ; apart = ap }
+  eh′ = record { bound = bd ; apart = ap ; older = od }
 
   fr′ : Fresh eh′ (p ⊕ [ ix 0 ])
   fr′ = (body-fresh m ρ s env g p ok , proj₁ (Adm.bare ad fr (λ ())))
