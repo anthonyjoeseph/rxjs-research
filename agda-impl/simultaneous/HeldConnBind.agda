@@ -153,7 +153,7 @@ body-fresh m ρ s env g p ok (c , r , a , h , _) =
 -- AT `p` HAS FINITELY MANY ROWS OF IT LEFT.
 postulate
   src-tracks-new : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) → IH m ρ s
-                 → (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → ∀ p → Ok (Hots env) p → Fresh eh p → Early p
+                 → (env : DenEnv Δ) (cs : List Pos) → GoodEnv env → (eh : EnvHeld ρ env cs) → ∀ p → Ok (Hots env) p → Fresh eh p → Early p
                  → ∀ {X} (i : X ∈ Γ)
                  → Tracks (λ _ → ⊤) (AnnAt m ρ s env p)
                      (enter (ev (Bound.m (EnvHeld.bound eh i)) (Bound.src (EnvHeld.bound eh i)) (Bound.env (EnvHeld.bound eh i)))
