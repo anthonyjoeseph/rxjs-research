@@ -263,14 +263,13 @@ Members: `laid-rest`, `laid-trig`, `laid-real`.
 
 Unproven: where a program's count empties an instant, every binder in
 scope has finitely many rows of it left (`TracksD`), at every `D`.
-Riskiest: a reader of an older binder tracking one bound inside it. The
-inner binder's rows of the instant lie under the older's rows, under other
-hots', or in its own worlds; it needs few rows under a non-value row and
-the inner worlds apart from the older's. Then the flatMap's, which rests on
-its scan parking a cut route while a binder holds one. Settled by bodies,
-or such a loop.
+Riskiest: an older binder's source tracking a binder made inside it. The
+new rows of the instant lie in its subscribe burst, under hots' rows, or
+in its own worlds; past an over every value lies before, past a stop every
+connect in the cutting flatMap's scope has let go. Then the flatMap's,
+which rests on that parking. Settled by bodies, or such a loop.
 
-Members: `tracks-flatMap`, `tracks-newer`.
+Members: `tracks-flatMap`, `src-tracks-new`.
 
 #### THE HELD STREAMS
 

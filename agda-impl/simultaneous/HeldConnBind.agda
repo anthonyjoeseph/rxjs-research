@@ -149,6 +149,16 @@ body-fresh m ρ s env g p ok (c , r , a , h , _) =
     lane x | inj₂ (_ , y , pb) with parent-fun pb (step-parent (c ⊕ [ ix 1 ]) plain-ix)
     ...   | refl = y
 
+-- AN OLDER BINDER'S SOURCE EMPTIES AN INSTANT ONLY WHERE A BINDER MADE
+-- AT `p` HAS FINITELY MANY ROWS OF IT LEFT.
+postulate
+  src-tracks-new : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) → IH m ρ s
+                 → (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → ∀ p → Ok (Hots env) p → Fresh eh p → Early p
+                 → ∀ {X} (i : X ∈ Γ)
+                 → Tracks (λ _ → ⊤) (AnnAt m ρ s env p)
+                     (enter (ev (Bound.m (EnvHeld.bound eh i)) (Bound.src (EnvHeld.bound eh i)) (Bound.env (EnvHeld.bound eh i)))
+                            ((Bound.at (EnvHeld.bound eh i) ⊕ [ ix 1 ]) ⊕ [ ix 1 ]))
+
 -- A CONNECT'S BINDER, made at `p`: its source held below the annotation,
 -- and the binders in scope widened past it.
 module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (hs : IH m ρ s)
@@ -213,8 +223,17 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   od (here _)  (here _) ()
   od (there _) (here _) ()
 
+  -- THE OLDER SOURCES EMPTY AN INSTANT ONLY WHERE THE NEW BINDER HAS FEW
+  -- ROWS OF IT LEFT.
+  nd : ∀ {X Y} (i : X ∈ A ∷ Γ) (j : Y ∈ A ∷ Γ) → Older j i
+     → Tracks (λ _ → ⊤) (Ann (bd j)) (enter (ev (Bound.m (bd i)) (Bound.src (bd i)) (Bound.env (bd i))) ((Bound.at (bd i) ⊕ [ ix 1 ]) ⊕ [ ix 1 ]))
+  nd (there i) (here refl) o-here      = src-tracks-new m ρ s hs env cs g eh p ok fr ep i
+  nd (there i) (there j)   (o-there o) = EnvHeld.newer eh i j o
+  nd (here _)  (here _) ()
+  nd (here _)  (there _) ()
+
   eh′ : EnvHeld (ext ρ) (hot σ ∷ env) (p ∷ cs)
-  eh′ = record { bound = bd ; apart = ap ; older = od }
+  eh′ = record { bound = bd ; apart = ap ; older = od ; newer = nd }
 
   fr′ : Fresh eh′ (p ⊕ [ ix 0 ])
   fr′ = (body-fresh m ρ s env g p ok , proj₁ (Adm.bare ad fr (λ ())))

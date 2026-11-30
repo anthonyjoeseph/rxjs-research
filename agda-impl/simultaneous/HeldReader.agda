@@ -898,24 +898,17 @@ order (there i)   (there j) with order i j
 ... | outer o = outer (o-there o)
 ... | inner o = inner (o-there o)
 
--- A reader tracks every binder bound inside its own.
-postulate
-  tracks-newer : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ) (env : DenEnv Δ) cs → GoodEnv env
-               → (eh : EnvHeld ρ env cs) → ∀ p → Ok (Hots env) p → Fresh eh p → Early p
-               → ∀ {X} (j : X ∈ Γ) → Older j i → ∀ {D : Pos → Set}
-               → Tracks D (Ann (EnvHeld.bound eh j)) (enter (ev m (elab ρ (connected i)) env) p)
-
 -- A reader tracks every binder in scope: its own as its source's rows,
--- an older one as its source does.
+-- any other as its source does.
 tracks-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ) → TracksD m ρ (connected i)
 tracks-connected nothing ρ i env cs g eh p ok fr ep j with order i j
 ... | same    = Reader.track (EnvHeld.bound eh i) p (apart-at (proj₁ fr) i) ep (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok)
 ... | outer o = Reader.track-src (EnvHeld.bound eh i) p (apart-at (proj₁ fr) i) ep (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok) (EnvHeld.older eh i j o)
-... | inner o = tracks-newer nothing ρ i env cs g eh p ok fr ep j o
+... | inner o = Reader.track-src (EnvHeld.bound eh i) p (apart-at (proj₁ fr) i) ep (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok) (EnvHeld.newer eh i j o)
 tracks-connected (just n) ρ i env cs g eh p ok fr ep j with order i j
 ... | same    = Reader.track (EnvHeld.bound eh i) p (apart-at (proj₁ fr) i) ep (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok)
 ... | outer o = Reader.track-src (EnvHeld.bound eh i) p (apart-at (proj₁ fr) i) ep (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok) (EnvHeld.older eh i j o)
-... | inner o = tracks-newer (just n) ρ i env cs g eh p ok fr ep j o
+... | inner o = Reader.track-src (EnvHeld.bound eh i) p (apart-at (proj₁ fr) i) ep (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok) (EnvHeld.newer eh i j o)
 
 held-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ) → IH m ρ (connected i)
 held-connected nothing  ρ i = ih (λ env cs g eh p ok fr ep → Reader.held (EnvHeld.bound eh i) p (apart-at (proj₁ fr) i) ep
