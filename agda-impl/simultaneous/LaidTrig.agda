@@ -8,16 +8,18 @@
 -- the hot's, which the binders' tracking bounds.
 module simultaneous.LaidTrig where
 
-open import Data.List using (List; []; _∷_; [_]; _++_)
+open import Data.List using (List; _∷_; [_]; _++_)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
-open import Data.Maybe using (Maybe; nothing; just)
+open import Data.Maybe using (Maybe; nothing)
 open import Data.Nat using (ℕ)
 open import Data.Empty using (⊥)
+open import Data.Unit using (⊤)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality using (refl)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
 open import Tree using (Obs; FlatOp; empty)
 open import denotation.Position using (Pos; Label; _⊕_; ix; sub; root; _≟ᵖ_; fired; _▸_)
@@ -79,10 +81,10 @@ module LaidTrig (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   open FlatHots m ρ op f s env p using (trig; c; σ₀; env₀; M; scanned; Laid)
 
   L₀ : Lawful σ₀
-  L₀ = src-lawful {A = _} {B = _} {s = ev m empty env} {F = λ h → ev m empty (h ∷ env)} (inv-ev m empty env g) (λ L → inv-ev m empty (hot _ ∷ env) (good-cons L g)) p ok
+  L₀ = src-lawful {A = ⊤} {B = ⊤} {s = ev m empty env} {F = λ h → ev m empty (h ∷ env)} (inv-ev m empty env g) (λ L → inv-ev m empty (hot _ ∷ env) (good-cons L g)) p ok
 
   ok₀′ : Ok (Hots env₀) c
-  ok₀′ = body-ok {A = _} {B = _} {s = ev m empty env} {F = λ h → ev m empty (h ∷ env)} (inv-ev m empty env g) (λ L → inv-ev m empty (hot _ ∷ env) (good-cons L g)) p ok
+  ok₀′ = body-ok {A = ⊤} {B = ⊤} {s = ev m empty env} {F = λ h → ev m empty (h ∷ env)} (inv-ev m empty env g) (λ L → inv-ev m empty (hot _ ∷ env) (good-cons L g)) p ok
 
   -- The outer, where the scan's source reads it.
   O : _
@@ -117,12 +119,11 @@ module LaidTrig (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     trig-hot : ∀ {D} → LaidAt Hot D
 
   laid-trig : ∀ {D} → Laid D O
-  laid-trig {D} mx eq mt ne up z bq =
-    proj₁ own ++ proj₁ hh , λ r a rk → from (origin (InvAt.world I₁ r)) r a rk
+  laid-trig {D} {rx} {rs} {ext} mx eq mt ne up z {q} bq = proj₁ own ++ proj₁ hh , λ r a rk → from (origin (InvAt.world I₁ r)) r a rk
     where
-      own = trig-own {D} mx eq mt ne up z bq
-      hh  = trig-hot {D} mx eq mt ne up z bq
-      from : ∀ {k e} → Origin (Hots env₀) (c ⊕ [ ix 1 ]) k → O k e → After (cursor nothing _) k → rootOf k ≡ rootOf _ → k ∈ proj₁ own ++ proj₁ hh
-      from (o-self a′)                   r a rk = ∈-++⁺ˡ (proj₂ own r a rk (inj₁ a′))
-      from (o-timer {t} {e} {l} w a′)    r a rk = ∈-++⁺ˡ (proj₂ own r a rk (inj₂ (e , t , l , w , a′)))
-      from (o-hot {h} {e} hh′ w a′)      r a rk = ∈-++⁺ʳ (proj₁ own) (proj₂ hh r a rk (h , e , hh′ , w , a′))
+      own = trig-own {D} {rx} {rs} {ext} mx eq mt ne up z {q} bq
+      hh  = trig-hot {D} {rx} {rs} {ext} mx eq mt ne up z {q} bq
+      from : ∀ {k e} → Origin (Hots env₀) (c ⊕ [ ix 1 ]) k → O k e → After (cursor nothing rs) k → rootOf k ≡ rootOf q → k ∈ proj₁ own ++ proj₁ hh
+      from (o-self a′)                r a rk = ∈-++⁺ˡ (proj₂ own r a rk (inj₁ a′))
+      from (o-timer {t} {e} {l} w a′) r a rk = ∈-++⁺ˡ (proj₂ own r a rk (inj₂ (e , t , l , w , a′)))
+      from (o-hot {h} {e} hh′ w a′)   r a rk = ∈-++⁺ʳ (proj₁ own) (proj₂ hh r a rk (h , e , hh′ , w , a′))
