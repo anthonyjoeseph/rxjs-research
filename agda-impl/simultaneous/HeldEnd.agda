@@ -301,7 +301,7 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       up : ∀ h → Up N (proj₁ (past op init (r₁ ++ (z , out xz) ∷ r₂)))
       up h = let (a , k , o) = at-z
              in subst (λ o′ → Up N (proj₁ o′)) (sym split≡)
-                  (past-up op (react op (past op init r₁) xz) r₂ calm (done-up op (past op init r₁) n h (trans a nzQ , k , o)))
+                  (past-up op (react op (past op init r₁) xz) r₂ calm (done-up op (past op init r₁) {closeB} n h (trans a nzQ , k , o)))
 
       split : ∀ b → (isZero (Flat.active S₁) ∧ isZero (Flat.queue S₁)) ≡ b → EndTot (r₁ ++ (z , out xz) ∷ r₂) Q
       split false h = close-busy r₁ mt σc nx h
