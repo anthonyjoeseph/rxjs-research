@@ -5,14 +5,16 @@
 
 module simultaneous.TrackHeld where
 
-open import Data.List using (List; _∷_; _++_; [_])
+open import Data.List using (List; []; _∷_; _++_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; ∈-++⁻)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; ∈-++⁻; ∈-map⁺)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.List.Relation.Unary.All using (_∷_)
+open import Data.List.Relation.Unary.All using (_∷_; lookup)
+open import Data.Bool using (true; false; if_then_else_)
+open import Data.Nat.Properties using (+-suc; +-identityʳ)
 open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ; zero; suc)
+open import Data.Nat using (ℕ; zero; suc; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -20,10 +22,10 @@ open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 import Relation.Nullary as Nl
 
-open import Tree using (Obs; FlatOp)
+open import Tree using (Obs; FlatOp; map; connected)
 open import denotation.Position using (Pos; Path; root; _≟ᵖ_; ix; sub; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (hot; enter; DenEnv; Ev; out; end; Few; Silent; _≺_; _≼_)
+open import denotation.EmissionSet using (EmissionSet; ⟦_⟧; approx; Proper; module Op; hot; enter; DenEnv; Ev; out; end; Few; Silent; _≺_; _≼_)
 open import denotation.Read using (Visible; After; cursor)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≺-trans; ≼-or-≻; ≼-≺-≺)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; ⊑-≼; ⊕-assoc)
@@ -31,7 +33,9 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Held; Early; Placed; cnt; nameOf)
 open import simultaneous.HeldComb using (ev)
-open import simultaneous.HeldBase using (Ann; EnvHeld; module FlatHots; IH; Fresh)
+open import simultaneous.DenRows using (merge-out; map-out′; hot-out)
+open import simultaneous.CombSent using (sent-track)
+open import simultaneous.HeldBase using (Ann; Bound; EnvHeld; module FlatHots; IH; Fresh)
 open import simultaneous.HeldRead using (Rl; Src; ann-row; ann-just; ann-none; AnnEv)
 open import simultaneous.LiveRuns using (pre-noend)
 open import simultaneous.HeldJoin using (cnt-++)
@@ -43,12 +47,44 @@ open import simultaneous.Layers using (run-tail; cursor-snoc; cursor-in; run-has
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.ScanLive using (LastIn)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; Input) renaming (past to routes-past)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; Input; trackers) renaming (past to routes-past)
 
 -- Where a binder stands among the binders: the index its tracker reports.
 pos : ∀ {X : Set} {Γ : List Set} → X ∈ Γ → ℕ
 pos (here _)  = zero
 pos (there j) = suc (pos j)
+
+-- A TRACKER'S ROW names its binder and the row it read: one `sub` below
+-- that row, the routes held past it.
+trackers-rep : ∀ m {Δ} Γ i (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env : DenEnv Δ) (T : ∀ {X} → X ∈ Γ → EmissionSet (AIE X))
+             → (∀ {X} (j : X ∈ Γ) → lookup env (ρ (∈-map⁺ AIE j)) ≡ hot (Proper (T j)))
+             → ∀ {s q x} → enter (ev m (trackers Γ i ρ) env) s q (out x)
+             → Σ Set λ X → Σ (X ∈ Γ) λ j → Σ Pos λ c → Σ (AIE X) λ a → Σ Pos λ w
+                 → T j c (out a) × x ≡ (pos j + i , routes-past a) × q ≡ c ⊕ [ sub w ]
+trackers-rep nothing  []      i ρ env T hs (() , _)
+trackers-rep (just n) []      i ρ env T hs (() , _)
+trackers-rep nothing  (X ∷ Γ) i ρ env T hs {s} r
+  with merge-out (λ b → ⟦ if b then map (λ a → i , routes-past a) (connected (ρ (here refl))) else trackers Γ (suc i) (λ j → ρ (there j)) ⟧ env)
+                 (Op.of (true ∷ false ∷ [])) s r
+... | _ , true , _ , l , _ with map-out′ (λ a → i , routes-past a) (lookup env (ρ (here refl))) _ l
+...   | a , l′ , refl with hot-out (subst (λ d → enter d _ _ _) (hs (here refl)) l′)
+...     | c , tc , _ , refl = X , here refl , c , a , _ , proj₁ tc , refl , refl
+trackers-rep nothing  (X ∷ Γ) i ρ env T hs {s} r | _ , false , _ , l , _ = shift (trackers-rep nothing Γ (suc i) (λ j → ρ (there j)) env (λ j → T (there j)) (λ j → hs (there j)) l)
+  where
+    shift : ∀ {q x} → Σ Set (λ Y → Σ (Y ∈ Γ) λ j → Σ Pos λ c → Σ (AIE Y) λ a → Σ Pos λ w → T (there j) c (out a) × x ≡ (pos j + suc i , routes-past a) × q ≡ c ⊕ [ sub w ])
+          → Σ Set (λ Y → Σ (Y ∈ X ∷ Γ) λ j → Σ Pos λ c → Σ (AIE Y) λ a → Σ Pos λ w → T j c (out a) × x ≡ (pos j + i , routes-past a) × q ≡ c ⊕ [ sub w ])
+    shift (Y , j , c , a , w , tc , refl , eq) = Y , there j , c , a , w , tc , cong (_, routes-past a) (+-suc (pos j) i) , eq
+trackers-rep (just n) (X ∷ Γ) i ρ env T hs {s} r
+  with merge-out (λ b → approx n (if b then map (λ a → i , routes-past a) (connected (ρ (here refl))) else trackers Γ (suc i) (λ j → ρ (there j))) env)
+                 (Op.of (true ∷ false ∷ [])) s r
+... | _ , true , _ , l , _ with map-out′ (λ a → i , routes-past a) (lookup env (ρ (here refl))) _ l
+...   | a , l′ , refl with hot-out (subst (λ d → enter d _ _ _) (hs (here refl)) l′)
+...     | c , tc , _ , refl = X , here refl , c , a , _ , proj₁ tc , refl , refl
+trackers-rep (just n) (X ∷ Γ) i ρ env T hs {s} r | _ , false , _ , l , _ = shift (trackers-rep (just n) Γ (suc i) (λ j → ρ (there j)) env (λ j → T (there j)) (λ j → hs (there j)) l)
+  where
+    shift : ∀ {q x} → Σ Set (λ Y → Σ (Y ∈ Γ) λ j → Σ Pos λ c → Σ (AIE Y) λ a → Σ Pos λ w → T (there j) c (out a) × x ≡ (pos j + suc i , routes-past a) × q ≡ c ⊕ [ sub w ])
+          → Σ Set (λ Y → Σ (Y ∈ X ∷ Γ) λ j → Σ Pos λ c → Σ (AIE Y) λ a → Σ Pos λ w → T j c (out a) × x ≡ (pos j + i , routes-past a) × q ≡ c ⊕ [ sub w ])
+    shift (Y , j , c , a , w , tc , refl , eq) = Y , there j , c , a , w , tc , cong (_, routes-past a) (+-suc (pos j) i) , eq
 
 module CombTrack (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
                (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)
@@ -85,9 +121,15 @@ module CombTrack (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
       J    : Pos
       sits : y ≡ ya ⊕ [ sub J ]
 
+  -- A tracker's row is its binder's annotated row, re-keyed.
+  track-row : ∀ {y i r} → M y (Tr i r) → Report y i r
+  track-row r with sent-track tk env′ m P r
+  ... | _ , l with trackers-rep m Γ 0 (λ i → there (there (there (there (ρ i))))) env′ (λ j → Ann (EnvHeld.bound eh j))
+                                (λ j → Bound.is (EnvHeld.bound eh j)) l
+  ... | _ , j , c , a , w , tc , refl , refl =
+    record { j = j ; idx = sym (+-identityʳ (pos j)) ; ya = c ; a = a ; ann = tc ; held = refl ; J = w ; sits = refl }
+
   postulate
-    -- A tracker's row is its binder's annotated row, re-keyed.
-    track-row   : ∀ {y i r} → M y (Tr i r) → Report y i r
     -- PAST THE ROW REPORTED, THE SAME TRACKER SHOWS EACH SOURCE ROW the
     -- binder's source has few rows before and that lies before a visible
     -- row of the scan's source, not above it.
