@@ -71,8 +71,6 @@ open import simultaneous.OwnEnds using (module OwnEnds)
 open import denotation.Read using (Visible; After; cursor; Run; loud) renaming (_∷_ to _∷ᴿ_)
 open import Function using (Equivalence)
 open import Data.Bool using (true; false)
-open import Data.Bool using (T)
-open import denotation.Events using (inside-++; inside-self)
 open import simultaneous.Project using (run-prefix)
 import denotation.Read as Run
 import Data.Nat as ℕ

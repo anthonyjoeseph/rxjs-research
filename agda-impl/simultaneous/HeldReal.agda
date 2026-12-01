@@ -23,13 +23,11 @@ open import simultaneous.SObs using (lone; module Elaborate; Flat; outerB; laneB
 open import simultaneous.Relations using (Met)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Routed using (Held; Early; nameOf; nm; cnt; Ex)
-open import Data.Product.Properties using (×-≡,≡→≡)
-open import simultaneous.HeldIn using (Upto)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; Shows; ok-step; _⊑_; InvAt; ⊕-injˡ; ok-in; ⊑-cmp; ⊑-refl; ⊑-inside; ⊕-assoc) renaming (W to Wld)
 open import simultaneous.LaneLocal using (inv-ev; Fit)
 open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; Where) renaming (under to w-under; past to w-past)
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
-open import simultaneous.HeldConnect using (early-inst; rootOf-ext)
+open import simultaneous.HeldConnect using (early-inst)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List.Relation.Unary.Any using (Any; here; there) renaming (map to any-map)
@@ -53,10 +51,9 @@ open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; �
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; closer; combined; laneˢ; undone; each; coldˢ;
   Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; Out; cut; left)
-open import simultaneous.HeldComb using (ev; CombIn; RunHeld; outRows; init; from; past; lay; Local; Locals; locals-runs; local-end;
-  run-row; walk; inv-past; step-local)
+open import simultaneous.HeldComb using (ev; outRows; init; from; past; run-row; inv-past)
 open import simultaneous.FlatSim using (NoCB; tot)
-open import simultaneous.HeldComb using (exact-past; inv-at; RunHeld; ev; run-row)
+open import simultaneous.HeldComb using (exact-past; inv-at; ev; run-row)
 open import Relation.Nullary.Decidable using (decidable-stable)
 open import Relation.Nullary using (¬_)
 import Relation.Nullary as Nl
@@ -86,7 +83,7 @@ open import simultaneous.LaneCount using (kDone)
 open import simultaneous.ScanCount using (rowKind; markAct; past-active; past-queue; row-cut; row-done)
 open import Data.List.Membership.Propositional using (find)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁻)
-open import simultaneous.HeldSrc using (module CombSrc; between-inst; open-mark; open-value; named-at; next-≼; o-value; o-done; Opens)
+open import simultaneous.HeldSrc using (module CombSrc; between-inst; open-mark; open-value; named-at; next-≼; Opens)
 open import simultaneous.TrackHeld using (module CombTrack)
 
 open import simultaneous.HeldLanes using (module CombLanes; bproj-back; bproj-mem)

@@ -5,7 +5,7 @@
 -- combined source's laws (`comb`).
 module simultaneous.HeldEnd where
 
-open import Data.Bool using (Bool; true; false; _∧_; T)
+open import Data.Bool using (true; false; _∧_; T)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; _++_; [_])
 open import Data.List.Properties using (++-assoc)
@@ -53,7 +53,6 @@ open import simultaneous.ScanCalm using (Up; Calm; c-none; c-track; c-value; c-b
 open import simultaneous.CombSent using (closer-good)
 open import simultaneous.HeldBase using (EnvHeld; module FlatHots; IH; Fresh)
 open import simultaneous.HeldSrc using (module CombSrc; o-value; o-done)
-open import simultaneous.HeldLanes using (module CombLanes)
 open import simultaneous.HeldReal using (module CombReal)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; Input; react)
