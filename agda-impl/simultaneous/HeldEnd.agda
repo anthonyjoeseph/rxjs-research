@@ -219,7 +219,7 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       rσ₀ = proj₁ (proj₂ (proj₂ next))
       w₀ = proj₁ (proj₂ (proj₂ (proj₂ next)))
       wz = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ next))))
-      nxt = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ next))))))
+      nxt = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ next)))))))
 
       yw : y ≼ w₀
       yw with wz
