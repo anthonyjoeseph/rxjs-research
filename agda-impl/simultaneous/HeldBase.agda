@@ -791,13 +791,6 @@ module FlatHots (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   laid-tracks g₃ ok₃ ld = tracks-live λ mt ne up z bq →
     let (rx , mx , ext , eq) = comb-now m op src env′ P g₃ ok₃ mt ne in ld mx eq mt ne up z bq
 
-  -- THE SCAN EMPTIES ONLY ONCE THE OUTER AND THE CLOSER ARE DONE WITH THE
-  -- INSTANT: the connects between them run the scan as their body, and
-  -- the scan reads the outer itself, parking what it cuts while a connect
-  -- in scope holds a route.
-  postulate
-    laid-trig     : ∀ {D} → Laid D (enter (ev m trig env₀) (c ⊕ [ ix 1 ]))
-
   -- THE CLOSER READS THE OUTER: each of its rows lies under an outer row,
   -- at one of finitely many offsets (the reading's and the `each`'s),
   -- or is one of its own finitely many (its subscription, the
@@ -812,12 +805,14 @@ module FlatHots (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       near (inj₁ f)                         = inj₁ f
       near (inj₂ (y , e′ , σy , zs , z , eq)) = inj₂ (y , e′ , proj₁ σy , zs , z , eq)
 
-  tracks-trig : ∀ {D} → GoodEnv env′ → Ok (Hots env′) P → Tracks D (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) scanned
-  tracks-trig {D} g₃ ok₃ = laid-tracks g₃ ok₃ (laid-trig {D})
+  tracks-trig : ∀ {D} → Laid D (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) → GoodEnv env′ → Ok (Hots env′) P
+              → Tracks D (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) scanned
+  tracks-trig ld g₃ ok₃ = laid-tracks g₃ ok₃ ld
 
   -- The closer empties with the outer.
-  tracks-closer : ∀ {D} → GoodEnv env′ → Ok (Hots env′) P → Tracks D (enter (ev m (closer {B = B}) (hot σ₁ ∷ env₀)) (p₀ ⊕ [ ix 1 ])) scanned
-  tracks-closer {D} g₃ ok₃ = tracks-under (proj₁ closer-under) (proj₁ (proj₂ closer-under)) (proj₂ (proj₂ closer-under)) (tracks-trig {D} g₃ ok₃)
+  tracks-closer : ∀ {D} → Laid D (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) → GoodEnv env′ → Ok (Hots env′) P
+                → Tracks D (enter (ev m (closer {B = B}) (hot σ₁ ∷ env₀)) (p₀ ⊕ [ ix 1 ])) scanned
+  tracks-closer ld g₃ ok₃ = tracks-under (proj₁ closer-under) (proj₁ (proj₂ closer-under)) (proj₂ (proj₂ closer-under)) (tracks-trig ld g₃ ok₃)
 
   -- The scan, read only where the real flatMap has few rows before.
   --
