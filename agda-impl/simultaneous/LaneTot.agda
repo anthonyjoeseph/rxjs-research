@@ -60,6 +60,27 @@ open import simultaneous.HeldKeep using (Keeps; Along; OverIn; held-on)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; each; laneˢ; count; opening; Input; Out; react)
 
+-- A projection keeps nothing of another branch's last row.
+bproj-init : ∀ {A B b} {h : IE A → IE B} {J} rx {q e rs} → BProj b h J (rx ++ (q , e) ∷ []) rs → brTag b e ≡ nothing → BProj b h J rx rs
+bproj-init {b = b} [] (keep BProj.[]) nl = ⊥-elim (tagged b nl)
+bproj-init []       (drop _ BProj.[]) _  = BProj.[]
+bproj-init (_ ∷ rx) (keep pr)          nl = keep (bproj-init rx pr nl)
+bproj-init (_ ∷ rx) (drop t pr)        nl = drop t (bproj-init rx pr nl)
+
+-- A branch's row met is a row of its projection, and back.
+bproj-in : ∀ {A B b} {h : IE A → IE B} {J rx rs k v} → BProj b h J rx rs → (k , out (Tg b v)) ∈ rx
+         → Σ Pos λ y → Σ (IE A) λ x → k ≡ y ⊕ [ sub J ] × v ≡ h x × (y , out x) ∈ rs
+bproj-in (keep pr) (here refl) = _ , _ , refl , refl , here refl
+bproj-in (keep pr) (there i) = let (y , x , e₁ , e₂ , j) = bproj-in pr i in y , x , e₁ , e₂ , there j
+bproj-in {b = b} (drop nl pr) (here refl) = ⊥-elim (tagged b nl)
+bproj-in (drop nl pr) (there i) = bproj-in pr i
+
+bproj-out : ∀ {A B b} {h : IE A → IE B} {J rx rs y e} → BProj b h J rx rs → (y , e) ∈ rs
+          → Σ (IE A) λ x → e ≡ out x × (y ⊕ [ sub J ] , out (Tg b (h x))) ∈ rx
+bproj-out (keep pr) (here refl) = _ , refl , here refl
+bproj-out (keep pr) (there j) = let (x , e , i) = bproj-out pr j in x , e , there i
+bproj-out (drop _ pr) j = let (x , e , i) = bproj-out pr j in x , e , there i
+
 module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
                (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)
                (hf : ∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
@@ -183,27 +204,6 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
           keeps (just (inj₁ (_ , instEmit (mark outerDone) _)))  _ _ _ = tt
           keeps (just (inj₁ (_ , instEmit (mark subscribed) _))) _ _ _ = tt
           keeps (just (inj₁ (_ , instEmit (mark completed) _)))  _ _ _ = tt
-
-  -- A projection keeps nothing of another branch's last row.
-  bproj-init : ∀ {b} {h : IE A → IE B} {J} rx {q e rs} → BProj b h J (rx ++ (q , e) ∷ []) rs → brTag b e ≡ nothing → BProj b h J rx rs
-  bproj-init {b = b} [] (keep BProj.[]) nl = ⊥-elim (tagged b nl)
-  bproj-init []       (drop _ BProj.[]) _  = BProj.[]
-  bproj-init (_ ∷ rx) (keep pr)          nl = keep (bproj-init rx pr nl)
-  bproj-init (_ ∷ rx) (drop t pr)        nl = drop t (bproj-init rx pr nl)
-
-  -- A branch's row met is a row of its projection, and back.
-  bproj-in : ∀ {b} {h : IE A → IE B} {J rx rs k v} → BProj b h J rx rs → (k , out (Tg b v)) ∈ rx
-           → Σ Pos λ y → Σ (IE A) λ x → k ≡ y ⊕ [ sub J ] × v ≡ h x × (y , out x) ∈ rs
-  bproj-in (keep pr) (here refl) = _ , _ , refl , refl , here refl
-  bproj-in (keep pr) (there i) = let (y , x , e₁ , e₂ , j) = bproj-in pr i in y , x , e₁ , e₂ , there j
-  bproj-in {b = b} (drop nl pr) (here refl) = ⊥-elim (tagged b nl)
-  bproj-in (drop nl pr) (there i) = bproj-in pr i
-
-  bproj-out : ∀ {b} {h : IE A → IE B} {J rx rs y e} → BProj b h J rx rs → (y , e) ∈ rs
-            → Σ (IE A) λ x → e ≡ out x × (y ⊕ [ sub J ] , out (Tg b (h x))) ∈ rx
-  bproj-out (keep pr) (here refl) = _ , refl , here refl
-  bproj-out (keep pr) (there j) = let (x , e , i) = bproj-out pr j in x , e , there i
-  bproj-out (drop _ pr) j = let (x , e , i) = bproj-out pr j in x , e , there i
 
   -- The real flatMap's outer holds each outer row once.
   ro-inj : ∀ r r′ → ro-at r ≡ ro-at r′ → r ≡ r′

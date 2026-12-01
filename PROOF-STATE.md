@@ -252,14 +252,16 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 
 Unproven: past a zero count only finitely many rows of the instant last
 begun remain, read off the source run that lays the scan's run out
-(`Laid`). The outer's own counter is settled where it holds the instant;
-open: an instant the outer never begun (`own-unbegun`), past an over
-(`own-over`), past the closer's `outerDone` (`own-left`). Settled by
-bodies, or an outer row of the instant past one of those that the scan's
-empty count does not bound.
+(`Laid`). The outer's own counter is settled where it holds the instant
+and at its own over; open: an instant the outer never begun
+(`own-unbegun`), past a lane's over (`own-over-lane`) or one exempt
+through an enclosing binder's burst (`own-over-ex`), past the closer's
+`outerDone` (`own-left`, where the outer's rows are post-end pins).
+Settled by bodies, or an outer row of the instant past one of those that
+the scan's empty count does not bound.
 
-Members: `own-unbegun`, `own-left`, `own-over`, `laid-rest`, `laid-real`,
-`laid-bind`.
+Members: `own-unbegun`, `own-left`, `own-over-ex`, `own-over-lane`,
+`laid-rest`, `laid-real`, `laid-bind`.
 
 #### THE BINDERS TRACKED
 
