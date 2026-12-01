@@ -13,7 +13,7 @@ open import Data.List using (List; []; _∷_; _++_; [_])
 import Data.List as L
 open import Data.List.Properties using (++-assoc; ++-identityʳ; ∷-injective)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻; ∈-map⁺)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (Maybe; just; nothing)
 
@@ -37,9 +37,9 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; completed; begin; value)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Readings using (rootOf)
-open import simultaneous.Routed using (Held; Idle; Rest; Ex; cnt; nameOf; r-completed; c-end)
+open import simultaneous.Routed using (Held; Idle; Ex; cnt; nameOf; r-completed; c-end)
 open import simultaneous.Shut using (Shut)
-open import simultaneous.HeldConnect using (rootOf-ext; early-inst; same-refl; rows-refl)
+open import simultaneous.HeldConnect using (early-inst; same-refl; rows-refl)
 open import simultaneous.HeldTake using (++-split′; ex-ext; name-ext; under-of; past-end)
 open import simultaneous.HeldComb using (from-++)
 open import simultaneous.HeldHot using (em)
@@ -51,11 +51,6 @@ open import simultaneous.Project using (run-prefix)
 open import simultaneous.TakeKit using (ix<last)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
-
--- Where a run stands, past a row in its middle.
-cur-mid : ∀ {X : Set} c (xs : List (Pos × Ev X)) {q e} ys → cursor c (xs ++ (q , e) ∷ ys) ≡ cursor (just q) ys
-cur-mid c []             ys = refl
-cur-mid c ((q′ , _) ∷ xs) ys = cur-mid (just q′) xs ys
 
 -- Two lists split one list where each ends.
 split₂ : ∀ {B : Set} (xs ys r₁ : List B) {r₂} → xs ++ ys ≡ r₁ ++ r₂
@@ -139,15 +134,6 @@ module CloseRuns {B : Set} (R : EmissionSet B) (mk₀ : B)
 
   end≼ : ∀ {c c′} → R c end → R c′ end → c ≼ c′
   end≼ {c} y y′ = subst (c ≼_) (uniq y y′) (≼-refl {c})
-
-  root-h : ∀ c → rootOf (hpos c) ≡ rootOf c
-  root-h c = rootOf-ext c [ ix 0 ]
-
-  root-m : ∀ c → rootOf (mpos c) ≡ rootOf c
-  root-m c = trans (rootOf-ext (c ⊕ [ ix 1 ]) [ ix 0 ]) (rootOf-ext c [ ix 1 ])
-
-  root-f : ∀ c → rootOf (fpos c) ≡ rootOf c
-  root-f c = trans (rootOf-ext (c ⊕ [ ix 1 ]) [ last ]) (rootOf-ext c [ ix 1 ])
 
   ----------------------------------------------------------------------
   -- Few
@@ -267,10 +253,6 @@ module CloseRuns {B : Set} (R : EmissionSet B) (mk₀ : B)
   no-out t-none ()
   no-out t-fin (here ())
   no-out t-fin (there ())
-
-  past-mk : ∀ {cb t y} r → Tail cb t → After (cursor nothing (r ++ (mpos cb , out mk₀) ∷ t)) y → mpos cb ≺ y
-  past-mk {y = y} r t-none a     = subst (λ c → After c y) (cur-mid nothing r []) a
-  past-mk {cb} {y = y} r t-fin a = ≺-trans {mpos cb} {fpos cb} {y} (m≺f cb) (subst (λ c → After c y) (cur-mid nothing r _) a)
 
 -- Closed by a completion mark.
 module Close {A : Set} (R : EmissionSet (IE A)) (n₀ : Pos)
@@ -399,37 +381,6 @@ module Close {A : Set} (R : EmissionSet (IE A)) (n₀ : Pos)
                    (lw (fin yc) tt (subst (λ c → After c (fpos cb)) (sym (cursor-snoc nothing r)) (m≺f cb)))
                    (≺→≼ {fpos cb} {cb ⊕ [ last ]} (f≺L cb))
 
-    rest : Rest U
-    rest m z bq = rst (shape₀ m) z bq
-      where
-        rst : ∀ {rs} → Shape nothing rs → proj₂ (cnt rs) ≡ 0 → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt rs)))) ∈ rs
-            → Σ (List Pos) λ ks → ∀ {y e} → U y e → After (cursor nothing rs) y → rootOf y ≡ rootOf q → y ∈ ks
-        rst {rs} (open′ run pr) z {q} bq with Held.rest H run z bq
-        ... | ks , h = ks ++ L.map hpos ks ++ L.map mpos ks ++ L.map fpos ks , pick
-          where
-            at : ∀ {c} → R c end → ∀ y → rootOf y ≡ rootOf c → rootOf y ≡ rootOf q → c ∈ ks
-            at {c} yc y yr rt = h yc (pr yc) (trans (sym yr) rt)
-
-            pick : ∀ {y e} → U y e → After (cursor nothing rs) y → rootOf y ≡ rootOf q → y ∈ _
-            pick (src y _) a rt = ∈-++⁺ˡ (h y a rt)
-            pick (hnd {c} y) _ rt = ∈-++⁺ʳ ks (∈-++⁺ˡ (∈-map⁺ hpos (at y (hpos c) (root-h c) rt)))
-            pick (mk {c} y) _ rt = ∈-++⁺ʳ ks (∈-++⁺ʳ (L.map hpos ks) (∈-++⁺ˡ (∈-map⁺ mpos (at y (mpos c) (root-m c) rt))))
-            pick (fin {c} y) _ rt =
-              ∈-++⁺ʳ ks (∈-++⁺ʳ (L.map hpos ks) (∈-++⁺ʳ (L.map mpos ks) (∈-map⁺ fpos (at y (fpos c) (root-f c) rt))))
-        rst (shut {cb} {r} {t} run yc tl) z bq = fpos cb ∷ [] , pick
-          where
-            past-m : ∀ {y} → After (cursor nothing (r ++ (mpos cb , out mk₀) ∷ t)) y → mpos cb ≺ y
-            past-m = past-mk r tl
-
-            pick : ∀ {y e} → U y e → After (cursor nothing (r ++ (mpos cb , out mk₀) ∷ t)) y → _ → y ∈ (fpos cb ∷ [])
-            pick (src {y} y′ ne) a _ = ⊥-elim (≺-absurd {mpos cb} {y} (past-m a) (≺-trans {y} {cb} {mpos cb} (before y′ ne yc) (c≺m cb)))
-            pick (hnd y) a _ with uniq y yc
-            ... | refl = ⊥-elim (≺-absurd {mpos cb} {hpos cb} (past-m a) (h≺m cb))
-            pick (mk y) a _ with uniq y yc
-            ... | refl = ⊥-elim (≺-irrefl {mpos cb} (past-m a))
-            pick (fin y) _ _ with uniq y yc
-            ... | refl = here refl
-
     held : Held U cs
     held = record
       { named   = λ { (src y _) → Held.named H y }
@@ -442,7 +393,6 @@ module Close {A : Set} (R : EmissionSet (IE A)) (n₀ : Pos)
       ; done    = λ { (src y _) → Held.done H y ; (mk {c} y) → early-inst [ ix 0 ] (early-inst [ ix 1 ] (Held.ends H y)) }
       ; late    = λ { (src y _) → Held.late H y }
       ; idle    = idle
-      ; rest    = rest
       }
 
 ------------------------------------------------------------------------
@@ -670,15 +620,6 @@ module CatClose {A : Set} (G : Bool → Den (IE A)) (P n₀ : Pos)
   open CatRuns G P (instEmit (mark completed) n₀) proper func r-few r-late r-nopin of-row of-val of-end public
   open Close R n₀ proper func r-few using (module Holds)
 
-  rest : Rest U → Rest C
-  rest R′ m z bq with R′ (back m) z bq
-  ... | ks , h = base ++ ks , λ (j , _) ay ry → pick j ay ry
-    where
-      pick : ∀ {y e} → Bd.JoinT y e → _ → _ → y ∈ (base ++ ks)
-      pick j ay ry with classify j
-      ... | inj₁ m        = ∈-++⁺ˡ m
-      ... | inj₂ (_ , u′) = ∈-++⁺ʳ base (h u′ ay ry)
-
   held : ∀ {cs} → Held R cs → Held C cs
   held H = held-same (λ r → _ , row r , same-refl _) end-row (λ m → _ , back m , rows-refl (back m))
-             (λ _ y _ no → no (_ , lift y , λ v → v)) rest (Holds.held H)
+             (λ _ y _ no → no (_ , lift y , λ v → v)) (Holds.held H)

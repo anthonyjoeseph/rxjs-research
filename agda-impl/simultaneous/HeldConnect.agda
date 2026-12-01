@@ -15,7 +15,7 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Relation.Nullary.Decidable using (decidable-stable)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Maybe using (nothing; just; maybe′)
+open import Data.Maybe using (nothing; just)
 open import Data.List.Relation.Unary.Any using (here; there; any?)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit using (⊤; tt)
@@ -27,20 +27,19 @@ open import denotation.EmissionSet using (EmissionSet; Ev; out; end; skip; pin; 
   module Connect; module Connecting; Few; Reach; Dep; PDep; Unpinned)
 open import Relation.Nullary using (¬_)
 open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
-open import denotation.Laws.Modulus using (≺-absurd; ≺-trans; ≺-≼-≺; ≼-≺-≺; ≼-refl; ≺→≼; ≺-ext; entered-few; entered-reach; ≼-split)
-open import denotation.Laws.Truth.Connect.Cuts using (step≼)
+open import denotation.Laws.Modulus using (≺-absurd; ≺-trans; ≺-≼-≺; ≼-≺-≺; ≼-refl; ≺→≼; ≺-ext; entered-few; entered-reach)
 open import denotation.Laws.Worlds using (Shows; full; Ok; InvD; InvAt; Lawful; _∪ʰ_; ok-step; _⊑_; inside-⊑; ⊑-snoc⁺; ⊑-trans; ⊑-inside; world-after; world-after⁼; in-world; ⊕-assoc; ⊕-identityʳ)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import adequacy.Up using (conn-reach)
-open import simultaneous.InstEmit using (instEmit; value; mark; begin)
+open import simultaneous.InstEmit using (instEmit; value; mark)
 open import simultaneous.Readings using (rootOf; parent; parent-snoc)
 open import simultaneous.Relations using (Met)
-open import simultaneous.Routed using (Held; Idle; Rest; Sync; Ex; Early; Before; Valued; opos; cnt)
-open import simultaneous.HeldIn using (HeldIn; Upto; RestIn)
+open import simultaneous.Routed using (Held; Idle; Sync; Ex; Early; Before; Valued; opos)
+open import simultaneous.HeldIn using (HeldIn; Upto)
 open import denotation.Events using (<ᵖ-apart; <ᵖ-shift; <ᵖ-next; <ᵖ-split; <ᵖ-step)
 open import Data.Bool.Properties using (T-≡)
 open import Function.Bundles using (Equivalence)
-open import simultaneous.Relabel using (Same; same-mark; same-value; Rows≈; []; _∷_; ev-out; ev-end; mem≈; cnt-same; cursor≈)
+open import simultaneous.Relabel using (Same; same-mark; same-value; Rows≈; []; _∷_; ev-out; ev-end)
 
 open import simultaneous.SObs using (lone; module Elaborate)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
@@ -90,8 +89,7 @@ held-ex wd H = record
   ; ends    = Held.ends H
   ; done    = Held.done H
   ; late    = Held.late H
-  ; idle    = Held.idle H
-  ; rest    = Held.rest H }
+  ; idle    = Held.idle H }
 
 ------------------------------------------------------------------------
 -- Runs
@@ -355,92 +353,6 @@ rows-refl (_∷_ {e = end}   (_ , _ , _) run) = ev-end ∷ rows-refl run
 rows-refl (_∷_ {e = skip}  (_ , () , _) _)
 rows-refl (_∷_ {e = pin _} (_ , () , _) _)
 
--- WHERE A BODY'S COUNT IS EMPTY, ITS SOURCE FINISHES THE INSTANT: past a
--- run of the body met with no route of the instant it last began,
--- finitely many rows of the source lie in that instant.  A flatMap of
--- the body parks a route it cuts while a connect in scope holds one of
--- the instant, so an elaborated body empties only once its source has
--- let go of the instant.
-Tracks : ∀ {A B} → (Pos → Set) → EmissionSet A → EmissionSet (IE B) → Set
-Tracks D σ β = ∀ {rs} → Met β rs → Upto D rs → proj₂ (cnt rs) ≡ 0 → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt rs)))) ∈ rs
-           → Σ (List Pos) λ ks → ∀ {k e} → σ k e → After (cursor nothing rs) k → rootOf k ≡ rootOf q → k ∈ ks
-
--- A source of finitely many rows tracks every body.
-tracks-fin : ∀ {A B} {D : Pos → Set} {σ : EmissionSet A} {β : EmissionSet (IE B)} → Σ (List Pos) (λ ks → ∀ {k e} → σ k e → k ∈ ks) → Tracks D σ β
-tracks-fin (ks , h) _ _ _ _ = ks , λ y _ _ → h y
-
--- Rows lying where `D` holds lie there relabelled.
-up≈ : ∀ {A B : Set} {D : Pos → Set} {rs′ : List (Pos × Ev (IE B))} {rs : List (Pos × Ev (IE A))} → Rows≈ rs′ rs → Upto D rs′ → Upto D rs
-up≈ (_ ∷ _)  u (here refl) = u (here refl)
-up≈ (_ ∷ eq) u (there i)   = up≈ eq (λ j → u (there j)) i
-
--- A relabelling empties an instant where its source does.
-tracks-same : ∀ {A B X : Set} {D : Pos → Set} {σ : EmissionSet X} {t : EmissionSet (IE A)} {t′ : EmissionSet (IE B)}
-            → (∀ {rs′} → Met t′ rs′ → Σ _ λ rs → Met t rs × Rows≈ rs′ rs) → Tracks D σ t → Tracks D σ t′
-tracks-same back T m u z bq with back m
-... | rs , run , eq with mem≈ eq bq
-...   | _ , bq′ , same-mark e with T run (up≈ eq u) (subst (λ r → proj₂ r ≡ 0) (cnt-same eq) z)
-                                     (subst (λ n → (_ , out (instEmit (mark begin) n)) ∈ rs) (trans (sym (e refl)) (cong proj₁ (cnt-same eq))) bq′)
-...     | ks , h = ks , λ y ay iq → h y (subst (λ c → After c _) (cursor≈ eq _) ay) iq
-
--- A connect empties where its body does: its runs are its body's.
-tracks-conn : ∀ {A B X} {H : Pos → Set} (s : Den A) (F : Den A → Den (IE B)) (Is : InvD H s)
-              (IF : ∀ {t} → Lawful t → InvD (H ∪ʰ t) (F (hot t))) p (ok : Ok H p) → Shows (enter s (p ⊕ [ ix 1 ]))
-            → ∀ {D} {τ : EmissionSet X} → Tracks D τ (Connect.β s F p) → Tracks D τ (enter (Op.connect s F) p)
-tracks-conn s F Is IF p ok sh tr m = tr (ConnRun.back s F Is IF p ok sh m)
-
--- A row one step under `k`, past the cursor: `k` is past it, or is it.
-pre : ∀ cur {k} → After cur (k ⊕ [ ix 0 ]) → After cur k ⊎ cur ≡ just k
-pre nothing  _ = inj₁ tt
-pre (just c) {k} lt with k <ᵖ c in e
-... | true  = ⊥-elim (step≼ {k} {c} (subst T (sym e) tt) lt)
-... | false with ≼-split {c} {k} (λ kc → subst T e kc)
-...   | inj₁ ck   = inj₁ ck
-...   | inj₂ refl = inj₂ refl
-
--- A CONNECT FINISHES ITS INSTANTS WHERE ITS BODY DOES: the source rows
--- it re-keys under its own position, pins of its burst and echoes while
--- its body is alive, are the source's, one step down.
---
--- DEAD ROUTE: from `Rest` of the body alone.  Nothing bounds the source's
---   rows of an instant: a body that stops reading an instant, its count
---   zero, while the source loops synchronously in it, echoes without
---   end there, every echo silent.
-conn-rest : ∀ {A B} {H : Pos → Set} (s : Den A) (F : Den A → Den (IE B)) (Is : InvD H s)
-            (IF : ∀ {t} → Lawful t → InvD (H ∪ʰ t) (F (hot t))) p (ok : Ok H p)
-          → Shows (enter s (p ⊕ [ ix 1 ])) → RestIn (Few (Connect.σ s F p)) (Connect.β s F p)
-          → Tracks (Few (Connect.σ s F p)) (Connect.σ s F p) (Connect.β s F p)
-          → Rest (enter (Op.connect s F) p)
-conn-rest s F Is IF p ok sh rb tr {rs} m z {q} bq = kb ++ L.map (_⊕ [ ix 0 ]) (cur ++ kt) , at
-  where
-    open ConnRun s F Is IF p ok sh
-
-    kb : List Pos
-    kb = proj₁ (rb (back m) (run-few m) z bq)
-
-    kt : List Pos
-    kt = proj₁ (tr (back m) (run-few m) z bq)
-
-    cur : List Pos
-    cur = maybe′ [_] [] (cursor nothing rs)
-
-    src : ∀ {k e} → Connect.σ s F p k e → After (cursor nothing rs) (k ⊕ [ ix 0 ]) → rootOf (k ⊕ [ ix 0 ]) ≡ rootOf q
-        → (k ⊕ [ ix 0 ]) ∈ L.map (_⊕ [ ix 0 ]) (cur ++ kt)
-    src {k} y a r = ∈-map⁺ (_⊕ [ ix 0 ]) (at-src (pre (cursor nothing rs) a))
-      where
-        r′ : rootOf k ≡ rootOf q
-        r′ = trans (sym (rootOf-ext k [ ix 0 ])) r
-
-        at-src : After (cursor nothing rs) k ⊎ cursor nothing rs ≡ just k → k ∈ cur ++ kt
-        at-src (inj₁ a′) = ∈-++⁺ʳ cur (proj₂ (tr (back m) (run-few m) z bq) y a′ r′)
-        at-src (inj₂ e)  = ∈-++⁺ˡ (subst (λ c → k ∈ maybe′ [_] [] c) (sym e) (here refl))
-
-    at : ∀ {y e} → C y e → After (cursor nothing rs) y → rootOf y ≡ rootOf q → y ∈ kb ++ L.map (_⊕ [ ix 0 ]) (cur ++ kt)
-    at (Connecting.body y , _)         a r = ∈-++⁺ˡ (proj₂ (rb (back m) (run-few m) z bq) y a r)
-    at (Connecting.burst y _ , _)      a r = ∈-++⁺ʳ kb (src y a r)
-    at (Connecting.echo y _ _ _ , _)   a r = ∈-++⁺ʳ kb (src y a r)
-    at (Connecting.kept y _ _ _ , _)   a r = ∈-++⁺ʳ kb (src y a r)
-
 -- The row a reader of the connect has last met, if any.
 last-row : ∀ {X : Set} c (rs : List (Pos × Ev X)) → cursor c rs ≡ c ⊎ Σ Pos λ y → Σ (Ev X) λ e → cursor c rs ≡ just y × (y , e) ∈ rs
 last-row c []             = inj₁ refl
@@ -459,9 +371,8 @@ held-conn : ∀ {A B} {H : Pos → Set} (s : Den A) (F : Den A → Den (IE B))
             (Is : InvD H s) (IF : ∀ {t} → Lawful t → InvD (H ∪ʰ t) (F (hot t))) p (ok : Ok H p) cs
           → Shows (enter s (p ⊕ [ ix 1 ]))
           → HeldIn (Few (Connect.σ s F p)) (Connect.β s F p) ((p ⊕ [ ix 0 ]) ∷ p ∷ cs)
-          → Tracks (Few (Connect.σ s F p)) (Connect.σ s F p) (Connect.β s F p)
           → Held (enter (Op.connect s F) p) (p ∷ cs)
-held-conn s F Is IF p ok cs sh h tr = record
+held-conn s F Is IF p ok cs sh h = record
   { named   = λ x → HeldIn.named h (row x)
   ; covered = λ m r₁ r₂ e c nx → HeldIn.covered h (back m) (run-few m) r₁ r₂ e c (λ x → nx (ex x))
   ; exact   = λ m → HeldIn.exact h (back m) (run-few m)
@@ -471,8 +382,7 @@ held-conn s F Is IF p ok cs sh h tr = record
   ; ends    = λ x → HeldIn.ends h (end-row x)
   ; done    = λ x → HeldIn.done h (row x)
   ; late    = λ x → HeldIn.late h (row x)
-  ; idle    = idle
-  ; rest    = conn-rest s F Is IF p ok sh (HeldIn.rest h) tr }
+  ; idle    = idle }
   where
     open ConnRun s F Is IF p ok sh
 

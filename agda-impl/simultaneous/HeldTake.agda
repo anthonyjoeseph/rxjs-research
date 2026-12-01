@@ -19,7 +19,7 @@ open import Data.List using (List; []; _∷_; _++_; [_])
 import Data.List as L
 open import Data.List.Properties using (∷-injective; ++-assoc; ++-identityʳ; foldl-++)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻; ∈-map⁺)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using () renaming (++⁻ˡ to all-++⁻ˡ)
 open import Data.List.Relation.Unary.Any using (here; there) renaming (map to any-map)
@@ -45,15 +45,13 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.Relations using (Met; values; values-++)
 open import simultaneous.Shut using (Shut; r₀)
-open import simultaneous.Routed using (Held; HeldD; Early; Sync; Ex; Carried; c-value; Routing; r-completed; Idle; Rest; cnt; nameOf; nm;
+open import simultaneous.Routed using (Held; HeldD; Early; Sync; Ex; Carried; c-value; Routing; r-completed; Idle; cnt; nameOf; nm;
   Valued; opos)
-open import simultaneous.HeldConnect using (rootOf-ext; early-inst; Tracks)
-open import simultaneous.HeldIn using (Upto)
-open import simultaneous.Project using (run-prefix)
+open import simultaneous.HeldConnect using (rootOf-ext; early-inst)
 open import denotation.Laws.Worlds using (Ok)
 open import simultaneous.HeldTo using (Unfailed; IdleTo; HeldTo; held-to)
 open import simultaneous.HeldIn using (++-split)
-open import simultaneous.Layers using (cursor-snoc; after-≺; run-tail)
+open import simultaneous.Layers using (cursor-snoc; after-≺)
 open import simultaneous.TakeKit using (apart; ix<last; module Take) renaming (Run to Shape)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; count; passes)
@@ -503,99 +501,10 @@ module Holds {X : Set} (incl : Bool) (keep : IE X → Bool) (d : Den (IE X)) {H 
   ... | inj₁ (m′ , _) = HS.shut m′ r₁ r₂ eq z bq yv rt
   ... | inj₂ ct       = shut-cut ct r₁ r₂ eq z bq yv rt
 
-  ----------------------------------------------------------------------
-  -- Rest
-
-  rest-clean : ∀ {rs} → Met S rs → Cur (cursor nothing rs) → proj₂ (cnt rs) ≡ 0
-             → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt rs)))) ∈ rs
-             → Σ (List Pos) λ ks → ∀ {y e} → Tk y e → After (cursor nothing rs) y → rootOf y ≡ rootOf q → y ∈ ks
-  rest-clean {rs} m cu z {q} bq = ks ++ L.map (_⊕ [ ix 0 ]) ks ++ L.map (_⊕ [ last ]) ks , go
-    where
-      ks : List Pos
-      ks = proj₁ (HS.rest m z bq)
-
-      hk : ∀ {y e} → S y e → After (cursor nothing rs) y → rootOf y ≡ rootOf q → y ∈ ks
-      hk = proj₂ (HS.rest m z bq)
-
-      go : ∀ {y e} → Tk y e → After (cursor nothing rs) y → rootOf y ≡ rootOf q → y ∈ ks ++ L.map (_⊕ [ ix 0 ]) ks ++ L.map (_⊕ [ last ]) ks
-      go (pass x _ _ , _)   ay rt = ∈-++⁺ˡ (hk x ay rt)
-      go (step x _ , _)     ay rt = ∈-++⁺ˡ (hk x ay rt)
-      go (tend x _ , _)     ay rt = ∈-++⁺ˡ (hk x ay rt)
-      go (left x _ _ , _)   ay rt = ∈-++⁺ˡ (hk x ay rt)
-      go (fail {o} x nk _ _ , _) _ rt =
-        ∈-++⁺ʳ ks (∈-++⁺ˡ (∈-map⁺ (_⊕ [ ix 0 ]) (hk x (cur-before cu x nk) (trans (sym (rootOf-ext o [ ix 0 ])) rt))))
-      go (stop {o} x nk _ , _) _ rt =
-        ∈-++⁺ʳ ks (∈-++⁺ʳ (L.map (_⊕ [ ix 0 ]) ks) (∈-map⁺ (_⊕ [ last ]) (hk x (cur-before cu x nk) (trans (sym (rootOf-ext o [ last ])) rt))))
-
-  rest-cut : ∀ {rs} → Cut nothing rs → proj₂ (cnt rs) ≡ 0
-           → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt rs)))) ∈ rs
-           → Σ (List Pos) λ ks → ∀ {y e} → Tk y e → After (cursor nothing rs) y → rootOf y ≡ rootOf q → y ∈ ks
-  rest-cut (cut {rs₀} {tl} {f} {a} refl run fx nk nF sh (l , ld)) z {q} bq = (f ⊕ [ ix 0 ]) ∷ (f ⊕ [ last ]) ∷ ks , go
-    where
-      va : Inert a
-      va = fails nk
-
-      E : cnt (rs₀ ++ tl) ≡ cnt (rs₀ ++ [ (f , out a) ])
-      E = trans (cnt-pre va rs₀ tl (tl-q sh)) (sym (cnt-snoc va rs₀ (inj₂ refl)))
-
-      S-rest : Σ (List Pos) λ ks → ∀ {y e} → S y e → After (cursor nothing (rs₀ ++ [ (f , out a) ])) y → rootOf y ≡ rootOf q → y ∈ ks
-      S-rest = HS.rest run (trans (cong proj₂ (sym E)) z)
-                 (∈-++⁺ˡ (subst (λ n → (q , out (instEmit (mark begin) (proj₁ n))) ∈ rs₀) E (begin-in va sh bq)))
-
-      ks : List Pos
-      ks = proj₁ S-rest
-
-      fy : ∀ {y} → After (cursor nothing (rs₀ ++ tl)) y → f ≺ y
-      fy {y} ay = ≺-trans {f} {f ⊕ [ l ]} {y} (≺-ext f []) (subst (λ c → After c y) ld ay)
-
-      fy′ : ∀ {y} → After (cursor nothing (rs₀ ++ tl)) y → After (cursor nothing (rs₀ ++ [ (f , out a) ])) y
-      fy′ {y} ay = subst (λ c → After c y) (sym (cursor-snoc nothing rs₀)) (fy ay)
-
-      go : ∀ {y e} → Tk y e → After (cursor nothing (rs₀ ++ tl)) y → rootOf y ≡ rootOf q → y ∈ (f ⊕ [ ix 0 ]) ∷ (f ⊕ [ last ]) ∷ ks
-      go (pass _ _ nF′ , _) ay _ = ⊥-elim (nF′ (f , a , fx , nk , fy ay))
-      go (step _ nF′ , _)   ay _ = ⊥-elim (nF′ (f , a , fx , nk , fy ay))
-      go (tend _ nF′ , _)   ay _ = ⊥-elim (nF′ (f , a , fx , nk , fy ay))
-      go (left x _ _ , _)   ay rt = there (there (proj₂ S-rest x (fy′ ay) rt))
-      go (fail x′ nk′ nF′ _ , _) _ _ with first-uniq fx nk nF x′ nk′ nF′
-      ... | refl = here refl
-      go (stop x′ nk′ nF′ , _) _ _ with first-uniq fx nk nF x′ nk′ nF′
-      ... | refl = there (here refl)
-
-  rest : Rest Tk
-  rest m z bq with back c-none m
-  ... | inj₁ (m′ , cu) = rest-clean m′ cu z bq
-  ... | inj₂ ct        = rest-cut ct z bq
-
-  -- A take empties an instant where its source does: a cut run, before
-  -- the value it failed on.
-  tracks-cut : ∀ {B : Set} {D : Pos → Set} {σ : EmissionSet B} → Tracks D σ S → ∀ {rs} → Cut nothing rs → Upto D rs → proj₂ (cnt rs) ≡ 0
-             → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt rs)))) ∈ rs
-             → Σ (List Pos) λ ks → ∀ {y e} → σ y e → After (cursor nothing rs) y → rootOf y ≡ rootOf q → y ∈ ks
-  tracks-cut {σ = σ} T (cut {rs₀} {tl} {f} {a} refl run fx nk nF sh (l , ld)) u z {q} bq = proj₁ S-tr , λ y ay rt → proj₂ S-tr y (aft ay) rt
-    where
-      E : cnt (rs₀ ++ tl) ≡ cnt rs₀
-      E = cnt-pre (fails nk) rs₀ tl (tl-q sh)
-
-      S-tr : Σ (List Pos) λ ks → ∀ {y e} → σ y e → After (cursor nothing rs₀) y → rootOf y ≡ rootOf q → y ∈ ks
-      S-tr = T (run-prefix rs₀ run) (λ i → u (∈-++⁺ˡ i)) (trans (cong proj₂ (sym E)) z)
-               (subst (λ n → (q , out (instEmit (mark begin) (proj₁ n))) ∈ rs₀) E (begin-in (fails nk) sh bq))
-
-      hf : After (cursor nothing rs₀) f
-      hf with run-tail rs₀ run
-      ... | (_ , _ , af , _) ∷ [] = af
-
-      aft : ∀ {y} → After (cursor nothing (rs₀ ++ tl)) y → After (cursor nothing rs₀) y
-      aft {y} ay = after-≺ (cursor nothing rs₀) {f} {y} hf (≺-trans {f} {f ⊕ [ l ]} {y} (≺-ext f []) (subst (λ c → After c y) ld ay))
-
-  tracks : ∀ {B : Set} {D : Pos → Set} {σ : EmissionSet B} → Tracks D σ S → Tracks D σ Tk
-  tracks T m u z bq with back c-none m
-  ... | inj₁ (m′ , _) = T m′ u z bq
-  ... | inj₂ ct       = tracks-cut T ct u z bq
-
   holds : Held Tk cs
   holds = record
     { named = named ; covered = covered ; exact = exact ; routing = routing ; shut = shut
-    ; early = early ; ends = ends ; done = done ; late = late ; idle = idle ; rest = rest }
+    ; early = early ; ends = ends ; done = done ; late = late ; idle = idle }
 
 -- A take of a held stream, at one position.
 module TakeDen {X : Set} incl (kp : X → Bool) (d : Den (IE X)) {H F : Pos → Set} cs (h : HeldD H F d cs) (inv : InvD H d)
@@ -616,11 +525,7 @@ module TakeDen {X : Set} incl (kp : X → Bool) (d : Den (IE X)) {H F : Pos → 
   fearly {x = instEmit (mark _) _}  _ ()
 
   open Holds incl (passes kp) d (p ∷ cs) p (inv p ok) (held-to Hp) fails (λ m r₁ r₂ eq nk nx → Held.covered Hp m r₁ r₂ eq (carried nk) nx) fearly
-    public using (holds; tracks)
+    public using (holds)
 
 held-take-den : ∀ {X : Set} incl (kp : X → Bool) (d : Den (IE X)) {H F} cs → HeldD H F d cs → InvD H d → HeldD H F (Op.takeWhile incl (passes kp) d) cs
 held-take-den incl kp d cs h inv p ok fr ep = TakeDen.holds incl kp d cs h inv p ok fr ep
-
-tracks-take-den : ∀ {X : Set} incl (kp : X → Bool) (d : Den (IE X)) {H F} cs → HeldD H F d cs → InvD H d → ∀ p → Ok H p → F p → Early p
-                → ∀ {B : Set} {D : Pos → Set} {σ : EmissionSet B} → Tracks D σ (enter d p) → Tracks D σ (enter (Op.takeWhile incl (passes kp) d) p)
-tracks-take-den incl kp d cs h inv p ok fr ep = TakeDen.tracks incl kp d cs h inv p ok fr ep

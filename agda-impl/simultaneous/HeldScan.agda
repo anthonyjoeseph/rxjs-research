@@ -24,7 +24,7 @@ open import simultaneous.InstEmit using (instEmit; value; mark)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Held; HeldD)
-open import simultaneous.Relabel using (Same; same-mark; same-value; Rows≈; []; _∷_; ev-out; ev-end; held-same; rest-same)
+open import simultaneous.Relabel using (Same; same-mark; same-value; Rows≈; []; _∷_; ev-out; ev-end; held-same)
 open import simultaneous.HeldMap using (module MapRun; mapRows)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; scanIE)
@@ -108,13 +108,9 @@ module ScanBack {A B X : Set} (g : X × IE B → IE A → X × IE B) (sm : Relab
   ... | sc , run , refl with Sr.back run
   ...   | rx , run′ , rel = rx , run′ , rows rel
 
-scan-back : ∀ {A B X : Set} (g : X × IE B → IE A → X × IE B) (sm : Relabels g) z (d : Den (IE A)) p
-          → ∀ {rs′} → Met (MapRun.M proj₂ (Op.scan g z d) p) rs′ → Σ _ λ rs → Met (enter d p) rs × Rows≈ rs′ rs
-scan-back g sm z d p = ScanBack.back′ g sm z d p
-
 held-scan-at : ∀ {A B X : Set} (g : X × IE B → IE A → X × IE B) → Relabels g → ∀ z (d : Den (IE A)) p {cs}
              → Held (enter d p) cs → Held (enter (Op.map proj₂ (Op.scan g z d)) p) cs
-held-scan-at g sm z d p H = held-same row end-row back′ fwd (rest-same every back′) H
+held-scan-at g sm z d p H = held-same row end-row back′ fwd H
   where
     open ScanBack g sm z d p
 

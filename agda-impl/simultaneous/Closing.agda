@@ -10,7 +10,7 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; _++_; [_]; concatMap)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; ∈-++⁺ˡ; ∈-∃++; ∈-++⁻; ∈-map⁻; ∈-filter⁺; ∈-filter⁻)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; ∈-++⁺ˡ; ∈-∃++; ∈-++⁻; ∈-map⁻)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using () renaming ([] to []ᴬ)
 open import Data.Maybe using (Maybe; just; nothing)
@@ -29,12 +29,12 @@ open import Relation.Nullary using (Dec; yes; no)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; cong; cong₂; sym; trans; subst)
 
 open import Tree using (scan)
-open import denotation.Position using (Pos; root; frame; _∙_; _≟ᵖ_; _<ᵖ_; _≟ⁱ_; ix; _⊕_)
+open import denotation.Position using (Pos; root; frame; _∙_; _≟ᵖ_; _<ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; Seen; Few; _≺_; _≼_; ⟦_⟧)
 open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
 open import denotation.Laws using (inv-⟦⟧)
-open import denotation.Laws.Modulus using (≺-trans; ≺-absurd; ≼-refl; ≼-split; ≼-trans; ≺→≼; ≼-≺-≺; ≺-ext)
+open import denotation.Laws.Modulus using (≺-absurd; ≼-refl; ≼-split; ≼-trans; ≺→≼; ≼-≺-≺; ≺-ext)
 open import denotation.Simultaneity using (between)
 open import simultaneous.InstEmit using (instEmit; value; mark; completed; valuesOf)
 import simultaneous.InstEmit as Marks
@@ -42,16 +42,15 @@ open import simultaneous.SObs using (SObs; plain; Batching; batching; lone; modu
 open import simultaneous.Readings using (stamped; closed; instantOf; rootOf)
 open import simultaneous.Protocol using (nameStep; lastBegin; subStep; seenSub; Fresh; fresh-all; lb-snoc; ss-snoc; lb-view; seen-sub; named; sub-async; done-last; module Leaves; module Split)
 open import simultaneous.Shut using (r₀)
-open import simultaneous.Held using (shut; held)
-open import simultaneous.Routed using (Held; cnt)
+open import simultaneous.Held using (shut)
+open import simultaneous.Routed using (cnt)
 open import simultaneous.Reach using (module Reached)
 open import simultaneous.Listing using (Listed; listed)
-open import simultaneous.NextRow using (next)
 open import simultaneous.Project using (run-prefix)
 import simultaneous.Spec as Spec
 open Spec _≟ᵖ_ using (batchSimultaneousᴰ)
 open import simultaneous.Prefixes using (prefix-≡; prefix-trans; prefix-++; closed-prefix; prefix-ext)
-open import simultaneous.Relations using (Met; values; values-++; ranked; Left; Exits; Over; lastValue; carried; stampedᴮ; grouped; Closes; Batches; elaborated; batched)
+open import simultaneous.Relations using (Met; values; values-++; ranked; Left; Exits; Over; Settled; Settles; lastValue; carried; stampedᴮ; grouped; Closes; Batches; elaborated; batched)
 open import simultaneous.Ranks using (unrank; Carries; carried-rel; closed-rel; module Relabel; ranks-x; ranks-b; batch-rank; name-rank; rank-name; visible-unpinned)
 open import simultaneous.EnterFew using (enter-few)
 open import simultaneous.Erasure using (module Reaching)
@@ -568,10 +567,6 @@ none-held rx lv = cong (pendingOf (Batching.at (proj₁ (after bstart (values (u
 ------------------------------------------------------------------------
 -- The release
 
--- Finitely many rows of `q`'s instant lie past it.
-Bounded : ∀ {A : Set} → EmissionSet A → Pos → Set
-Bounded t q = Σ (List Pos) λ ks → ∀ {y e} → t y e → q ≺ y → instantOf y ≡ instantOf q → y ∈ ks
-
 -- How a release at `k` leaves the instant of the value `q` before it,
 -- the run met through the release `rk`: at a row of another instant, at
 -- the end of the subscribe burst or the completion, or at a count
@@ -606,133 +601,8 @@ postulate
              → pending (proj₁ (after bstart (values (unrank rx)))) ≡ [] → lastValue valuesOf rx ≡ just q
              → Release o (unrank rx) q
 
--- The completion mark comes before the end: the run's takeWhile ends
--- one label under the mark, the first emit it fails.
-postulate
-  done-end : ∀ {A : Set} (o : SObs [] A) {k m} → elaborated o k (out (instEmit (mark completed) m))
-           → Σ Pos λ c → elaborated o c end × k ≺ c
-
--- Past the subscribe mark, finitely many rows of the subscribe frame:
--- the mark is the frame's last emit, and what the frame does past it is
--- its lane's close and the merge's outer end.
-postulate
-  sub-rest : ∀ {A : Set} (o : SObs [] A) {k m} → elaborated o k (out (instEmit (mark Marks.subscribed) m))
-           → Σ (List Pos) λ ks → ∀ {y e} → elaborated o y e → k ≺ y → instantOf y ≡ frame → y ∈ ks
-
--- A VALUE WHOSE INSTANT FINISHES IS LEFT: past finitely many rows of its
--- instant, the program reaches a row of another instant or its end, or
--- makes no row at all.  Past the instant's last listed row the next row
--- is decided (`simultaneous.NextRow.next`).  A row there lies in another
--- instant, and is before every end unless an end before it is listed;
--- with none, the rows past the value are the instant's, and either one
--- listed is the end or none is, so all lie before any end.
-exits-bounded : ∀ {A : Set} (o : SObs [] A) {q x} → elaborated o q (out x) → Bounded (elaborated o) q → Exits (elaborated o) q
-exits-bounded {A} o {q} {x} xq (ks , h) = from-next (next (elaborate (plain o)) few-c)
-  where
-    X = elaborated o
-    open Reached (⟦ elaborate (plain o) ⟧ []ᴬ) root (inv-⟦⟧ (elaborate (plain o)) []ᴬ (λ ()) root (tt , λ ())) using (seen)
-
-    sq : Seen X q (out x)
-    sq = seen xq tt
-
-    same? = λ k → instantOf k ≟ⁱ instantOf q
-
-    js : List Pos
-    js = L.filter same? ks
-
-    -- The instant's last listed row past `q`, or `q`.
-    c : Pos
-    c = maxᵖ q js
-
-    inst-c : instantOf c ≡ instantOf q
-    inst-c with max-in q js
-    ... | here e  = cong instantOf e
-    ... | there m = proj₂ (∈-filter⁻ same? {xs = ks} m)
-
-    in-c : ∀ {y e} → X y e → q ≺ y → instantOf y ≡ instantOf q → y ≼ c
-    in-c xy qy iy = max-∈ q js (∈-filter⁺ same? (h xy qy iy) iy)
-
-    inst-past : ∀ {y} → q ≺ y → y ≼ c → instantOf y ≡ instantOf q
-    inst-past {y} qy yc with ≼-split {y} {c} yc
-    ... | inj₁ yc′  = between {q} {y} {c} (from≺ q y qy) (from≺ y c yc′) (sym inst-c)
-    ... | inj₂ refl = inst-c
-
-    few-c : Few X c
-    few-c = proj₁ (proj₂ sq) ++ q ∷ ks , at
-      where
-        at : ∀ {y e} → X y e → y ≺ c → y ∈ proj₁ (proj₂ sq) ++ q ∷ ks
-        at {y} xy yc with T? (y <ᵖ q)
-        ... | yes yq = ∈-++⁺ˡ (proj₂ (proj₂ sq) xy yq)
-        ... | no qy with ≼-split {q} {y} qy
-        ...   | inj₁ qy′  = ∈-++⁺ʳ (proj₁ (proj₂ sq)) (there (h xy qy′ (inst-past qy′ (≺→≼ {y} {c} yc))))
-        ...   | inj₂ refl = ∈-++⁺ʳ (proj₁ (proj₂ sq)) (here refl)
-
-    -- Every end lies past the value.
-    live-q : ∀ {k} → X k end → q ≺ k
-    live-q {k} xk = [ (λ qk → qk) , (λ qk → ⊥-elim (not-end (at-func (elaborate (plain o)) xq (subst (λ c → X c end) (sym qk) xk)))) ]′
-      (≼-split {q} {k} (proj₂ (proj₁ sq) xk))
-      where
-        not-end : out x ≡ end → ⊥
-        not-end ()
-
-    no-end : ∀ {k e} → X k e → (e ≡ end → ⊥) → X k end → ⊥
-    no-end xk ne xe = ne (at-func (elaborate (plain o)) xk xe)
-
-    -- An end among rows listed, or none.
-    hunt : (ls : List Pos) → (∀ {k} → k ∈ ls → Σ (Ev (IE A)) (X k)) → (Σ Pos λ k → X k end) ⊎ (∀ {k} → k ∈ ls → X k end → ⊥)
-    hunt []       _ = inj₂ λ ()
-    hunt (k ∷ ls) b with hunt ls (λ m → b (there m))
-    ... | inj₁ f    = inj₁ f
-    ... | inj₂ none with b (here refl)
-    ...   | end   , xk = inj₁ (k , xk)
-    ...   | out _ , xk = inj₂ λ { (here refl) → no-end xk (λ ()) ; (there m) → none m }
-    ...   | skip  , xk = inj₂ λ { (here refl) → no-end xk (λ ()) ; (there m) → none m }
-    ...   | pin _ , xk = inj₂ λ { (here refl) → no-end xk (λ ()) ; (there m) → none m }
-
-    -- With no row past `c`, every row lies at or before it.
-    module None (none : ∀ {r e} → X r e → c ≺ r → ⊥) where
-      upto-c : ∀ {y e} → X y e → y ≼ c
-      upto-c xy cy = none xy cy
-
-      b : Pos
-      b = c ⊕ [ ix 0 ]
-
-      to-b : ∀ {y e} → X y e → y ≺ b
-      to-b {y} xy = ≼-≺-≺ {y} {c} {b} (upto-c xy) (≺-ext c [])
-
-      few-b : Few X b
-      few-b = c ∷ proj₁ few-c , at
-        where
-          at : ∀ {y e} → X y e → y ≺ b → y ∈ c ∷ proj₁ few-c
-          at {y} xy _ with ≼-split {y} {c} (upto-c xy)
-          ... | inj₁ yc   = there (proj₂ few-c xy yc)
-          ... | inj₂ refl = here refl
-
-      past : ∀ {y e} → X y e → q ≺ y → y ∈ ks
-      past xy qy = h xy qy (inst-past qy (upto-c xy))
-
-      exits : Exits X q
-      exits with listed (elaborate (plain o)) few-b
-      ... | ls , has , back with hunt ls (λ m → proj₂ (back m))
-      ...   | inj₁ (k , xk) = inj₁ (k , end , seen xk tt , live-q xk , inj₂ refl)
-      ...   | inj₂ absent   = inj₂ (ks , λ xy qy → past xy qy , xy , λ xk → ⊥-elim (absent (has xk (to-b xk)) xk))
-
-    from-next : (Σ Pos λ r → Σ (Ev (IE A)) λ e → X r e × c ≺ r × Few X r × (∀ {y e′} → X y e′ → c ≺ y → y ≺ r → ⊥))
-                ⊎ (∀ {r e} → X r e → c ≺ r → ⊥)
-              → Exits X q
-    from-next (inj₁ (r , e , xr , cr , fr , _)) with listed (elaborate (plain o)) fr
-    ... | ls , has , back with hunt ls (λ m → proj₂ (back m))
-    ...   | inj₁ (k , xk) = inj₁ (k , end , seen xk tt , live-q xk , inj₂ refl)
-    ...   | inj₂ absent   = inj₁ (r , e , ((xr , λ xk kr → absent (has xk kr) xk) , fr) , qr , inj₁ λ ir → in-c xr qr ir cr)
-      where
-        qr : q ≺ r
-        qr = ≼-≺-≺ {q} {c} {r} (max-≽ q js) cr
-    from-next (inj₂ none) = None.exits none
-
--- PAST A RELEASE, THE INSTANT IS OVER: no value of it, and the run
--- leaves it.
-module Released {A : Set} (o : SObs [] A) {rs q} (mx : Met (elaborated o) rs) (R : Release o rs q)
-                (xq : Σ (IE A) λ x → elaborated o q (out x)) where
+-- PAST A RELEASE, NO VALUE OF THE INSTANT IS LEFT.
+module Released {A : Set} (o : SObs [] A) {rs q} (mx : Met (elaborated o) rs) (R : Release o rs q) where
   open Release R
   open Reached (⟦ elaborate (plain o) ⟧ []ᴬ) root (inv-⟦⟧ (elaborate (plain o)) []ᴬ (λ ()) root (tt , λ ())) using (seen)
 
@@ -773,44 +643,16 @@ module Released {A : Set} (o : SObs [] A) {rs q} (mx : Met (elaborated o) rs) (R
   left {a = instEmit (mark _) _}  _  _  _  = refl
   left {a = instEmit (value _) _} xy qy iy = ⊥-elim (gone xy qy iy)
 
-  -- Rows of `q`'s instant past `k`, finitely many, leave finitely many past `q`.
-  bounded : ∀ {ks} → (∀ {y e} → X y e → k ≺ y → instantOf y ≡ instantOf q → y ∈ ks) → Bounded X q
-  bounded {ks} h with proj₂ (seen xk tt)
-  ... | fs , cover = fs ++ k ∷ ks , λ {y} xy _ iy → at y xy iy
-    where
-      at : ∀ y {e} → X y e → instantOf y ≡ instantOf q → y ∈ fs ++ k ∷ ks
-      at y xy iy with T? (y <ᵖ k)
-      ... | yes yk = ∈-++⁺ˡ (cover xy yk)
-      ... | no ky with ≼-split {k} {y} ky
-      ...   | inj₁ ky′ = ∈-++⁺ʳ fs (there (h xy ky′ iy))
-      ...   | inj₂ refl = ∈-++⁺ʳ fs (here refl)
-
-  exits : Exits X q
-  exits = by how
-    where
-      by : How o q rk k → Exits X q
-      by (apart ne) = inj₁ (k , _ , seen xk tt , past , inj₁ ne)
-      by (done xc) =
-        let c , xe , kc = done-end o xc
-        in inj₁ (c , end , seen xe tt , ≺-trans {q} {k} {c} past kc , inj₂ refl)
-      by (sub xs fq) =
-        let ks , h = sub-rest o xs
-        in exits-bounded o (proj₂ xq) (bounded {ks} λ xy ky iy → h xy ky (trans iy fq))
-      by (emptied z bm rb) =
-        let ks , h = Held.rest (held o) mrk z bm
-        in exits-bounded o (proj₂ xq)
-             (bounded {ks} λ {y} xy ky iy → h xy (subst (λ c → After c y) (sym ck) ky) (trans (cong (_∙ []) iy) (sym rb)))
-
--- THE RUN IS CLOSED WHERE NOTHING IS HELD: past every release, no value
--- of the instant released, and the run leaves it.
-flush-closes : ∀ {A : Set} (o : SObs [] A) {rx} → Met (ranked (elaborated o)) rx → pending (proj₁ (after bstart (values (unrank rx)))) ≡ []
-             → Closes valuesOf (elaborated o) rx true
-flush-closes o {rx} mxr e = go (lastValue valuesOf rx) refl
+-- THE RUN IS SETTLED WHERE NOTHING IS HELD: past every release, no value
+-- of the instant released.
+flush-settles : ∀ {A : Set} (o : SObs [] A) {rx} → Met (ranked (elaborated o)) rx → pending (proj₁ (after bstart (values (unrank rx)))) ≡ []
+              → Settles valuesOf (elaborated o) rx true
+flush-settles o {rx} mxr e = go (lastValue valuesOf rx) refl
   where
-    go : ∀ v → lastValue valuesOf rx ≡ v → Over valuesOf (elaborated o) v
+    go : ∀ v → lastValue valuesOf rx ≡ v → Settled valuesOf (elaborated o) v
     go nothing  _  = tt
-    go (just q) lv = left , exits
-      where open Released o (proj₂ (ranks-x o) mxr) (release-at o mxr e lv) (last-row o mxr lv)
+    go (just q) lv = left
+      where open Released o (proj₂ (ranks-x o) mxr) (release-at o mxr e lv)
 
 -- Where a run met past `q` has left `q`'s instant: through a row of
 -- another instant or the end, or with no visible row left.
@@ -911,12 +753,12 @@ batches o = early , late
                                                                   (closed-snoc (stamped (released bstart (values rx))) g))))) }) ]′
                      (pending-one (proj₁ (after bstart (values rx))))
 
-    early : ∀ {rs} → Met (ranked B) rs → Σ _ λ rx → Σ Bool λ ov → Met (ranked X) rx × Closes valuesOf X rx ov
+    early : ∀ {rs} → Met (ranked B) rs → Σ _ λ rx → Σ Bool λ ov → Met (ranked X) rx × Settles valuesOf X rx ov
           × Prefix _≡_ (stampedᴮ rs) (grouped ov (stampedᴮ rx))
     early {rs} mbr with early₀ (proj₂ (ranks-b o) mbr)
     ... | rx₀ , mx , c with proj₁ (ranks-x o) mx
     ...   | rx , mxr , refl with c
-    ...     | inj₁ (e , pre) = rx , true , mxr , flush-closes o mxr e , prefix-rel (name-rank o) (bs-rel mbr) (groups true mxr) pre
+    ...     | inj₁ (e , pre) = rx , true , mxr , flush-settles o mxr e , prefix-rel (name-rank o) (bs-rel mbr) (groups true mxr) pre
     ...     | inj₂ pre       = rx , false , mxr , tt , prefix-rel (name-rank o) (bs-rel mbr) (groups false mxr) pre
 
     opaque

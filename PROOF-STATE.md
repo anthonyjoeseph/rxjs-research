@@ -248,34 +248,6 @@ bodies, or a row whose creator chain is cut unlike its image's.
 Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 `scan-order`, `take-order`, `defer-order`.
 
-#### THE FINITE REST
-
-Unproven: past a zero count only finitely many rows of the instant last
-begun remain, read off the source run that lays the scan's run out
-(`Laid`). The outer's own counter is settled where it holds the instant
-and at its own over; open: an instant the outer never begun
-(`own-unbegun`), past a lane's over (`own-over-lane`) or one exempt
-through an enclosing binder's burst (`own-over-ex`), past the closer's
-`outerDone` (`own-left`, where the outer's rows are post-end pins).
-Settled by bodies, or an outer row of the instant past one of those that
-the scan's empty count does not bound.
-
-Members: `own-unbegun`, `own-left`, `own-over-ex`, `own-over-lane`,
-`laid-rest`, `laid-real`, `laid-bind`.
-
-#### THE BINDERS TRACKED
-
-Unproven: where a program's count empties an instant, every binder in
-scope has finitely many rows of it left (`TracksD`), at every `D`.
-Riskiest: an older binder's source tracking a binder made inside it. Its
-rows past the zero lie under hot rows past it, finitely many, but a hot
-VALUE there could fan out without end: `Tracks` must also say no value of
-a tracked binder lies past the zero, and a program must answer a mark with
-finitely many rows and a value only under a value. In a binder's
-instant the outer's rows lie under the binder's (`trig-hot`).
-
-Members: `src-tracks-new`, `trig-hot`.
-
 #### THE HELD STREAMS
 
 Probed, unproven: every elaborated stream names its begins for their
@@ -304,7 +276,7 @@ instant, over or last stop (batcher state is `cnt` once subscribed), the
 completion, or the subscribe mark, whose values lie in the frame. A held
 batch is released before the run leaves its instant.
 
-Members: `release-at`, `release-on`, `done-end`, `sub-rest`.
+Members: `release-at`, `release-on`.
 
 #### THE PROTOCOL
 

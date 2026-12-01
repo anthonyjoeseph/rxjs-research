@@ -20,7 +20,7 @@ open import simultaneous.SObs using (lone; module Elaborate; Flat; outerB; laneB
 open import simultaneous.Relations using (Met)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Routed using (Held; Early; Idle; Ex; nameOf; nm; Valued; opos; cnt; Carried; c-done; c-over; nm-inst)
-open import simultaneous.HeldIn using (IdleIn; Upto; RestIn)
+open import simultaneous.HeldIn using (IdleIn; Upto)
 open import simultaneous.CombRun using (comb-run)
 open import Relation.Nullary.Decidable using (decidable-stable; _⊎-dec_)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; ⊕-assoc; Ok; Lawful; Shows; ⊑-snoc; ⊕-identityʳ; ⊑-inside; ok-step; ok-in;
@@ -164,9 +164,7 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
 
   -- The binders, read under a lane's hot.
   eh₄ : ∀ {t : EmissionSet ⊤} → EnvHeld (λ i → there (there (there (there (ρ i))))) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs
-  eh₄ = record { bound = λ {X} i → EnvHeld.bound eh {X} i ; apart = λ {X} {Y} i j → EnvHeld.apart eh {X} {Y} i j
-              ; older = λ {X} {Y} i j → EnvHeld.older eh {X} {Y} i j
-              ; newer = λ {X} {Y} i j → EnvHeld.newer eh {X} {Y} i j }
+  eh₄ = record { bound = λ {X} i → EnvHeld.bound eh {X} i ; apart = λ {X} {Y} i j → EnvHeld.apart eh {X} {Y} i j }
 
   g₃ : GoodEnv env′
   g₃ = good-cons L₃ g₂
@@ -327,14 +325,6 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
                   → (∀ {c} → (c , end) ∈ rs → ⊥) → ∀ {w} → Few R w → Few scanned w → After (cursor nothing rs) w
                   → (∀ {y e} → scanned y e → Visible e → After (cursor nothing rs) y → w ≼ y)
                   → proj₂ (cnt rs) ≡ 0 ⊎ proj₁ (cnt rs) ≡ nameOf w
-    -- PAST A ZERO COUNT THE SCAN FINISHES THE INSTANT: once its count holds
-    -- no route of the instant last begun, finitely many rows of it follow,
-    -- outer, branches and trackers together, wherever the real flatMap
-    -- has few rows before.
-    laid-rest     : Laid (Few R) scanned
-
-  scan-rest : RestIn (Few R) scanned
-  scan-rest = laid-tracks g₃ ok₃ laid-rest
 
   -- IDLE BETWEEN ROWS: the counts are decidable, so the run of the source
   -- the scan's run lays out from is had classically.

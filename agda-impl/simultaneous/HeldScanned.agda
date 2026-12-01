@@ -41,7 +41,7 @@ open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; �
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; closer; combined; laneˢ; each; coldˢ;
   Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped)
 open import simultaneous.HeldComb using (ev; CombIn; RunHeld; init; past; run-row; Laid; laid; ended; laid-in; runs-prefix; trim)
-open import simultaneous.HeldIn using (HeldIn; IdleIn; Upto; RestIn)
+open import simultaneous.HeldIn using (HeldIn; IdleIn; Upto)
 open import simultaneous.FlatSim using (react-sent; passed; routed; minted)
 open import simultaneous.Reach using (module Reached)
 open import Relation.Nullary.Decidable using (decidable-stable)
@@ -191,9 +191,8 @@ module Scanned (m : Maybe ℕ) {Γ B} op (s : Obs Timeline Γ (Maybe (Input B)))
 comb-held : ∀ m {Γ B} op (s : Obs Timeline Γ (Maybe (Input B))) (ρ : DenEnv Γ) P cs → GoodEnv ρ → Ok (Hots ρ) P
           → {D : Pos → Set} → (∀ {k y} → k ≼ y → D y → D k)
           → CombIn D op (enter (ev m s ρ) P) cs → IdleIn D (enter (ev m (each proj₂ (scan (react op) init s)) ρ) P)
-          → RestIn D (enter (ev m (each proj₂ (scan (react op) init s)) ρ) P)
           → HeldIn D (enter (ev m (each proj₂ (scan (react op) init s)) ρ) P) cs
-comb-held m op s ρ P cs g ok dn ci id re = record
+comb-held m op s ρ P cs g ok dn ci id = record
   { named   = named
   ; covered = λ mt up → RunHeld.covered (runs mt up)
   ; exact   = λ mt up → RunHeld.exact (runs mt up)
@@ -203,6 +202,5 @@ comb-held m op s ρ P cs g ok dn ci id re = record
   ; ends    = ends
   ; done    = done
   ; late    = late
-  ; idle    = id
-  ; rest    = re }
+  ; idle    = id }
   where open Scanned m op s ρ P cs g ok dn ci

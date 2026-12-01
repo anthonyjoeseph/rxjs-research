@@ -30,7 +30,7 @@ open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; ove
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Relations using (Met; values)
 open import simultaneous.Shut using (Shut; r₀)
-open import simultaneous.Routed using (Held; Idle; Rest; Carried; c-value; c-stop; c-over; c-done; c-end; cnt; Ex; nameOf; nm; Routing; Early; Valued; opos)
+open import simultaneous.Routed using (Held; Idle; Carried; c-value; c-stop; c-over; c-done; c-end; cnt; Ex; nameOf; nm; Routing; Early; Valued; opos)
 open import simultaneous.Readings using (rootOf)
 open import denotation.Laws.Worlds using (_⊑_)
 
@@ -84,12 +84,6 @@ cnt-same = fold-same r₀
 ------------------------------------------------------------------------
 -- Rows
 
-mem≈ : ∀ {A B : Set} {rs′ : List (Pos × Ev (IE B))} {rs : List (Pos × Ev (IE A))} → Rows≈ rs′ rs
-     → ∀ {q x′} → (q , out x′) ∈ rs′ → Σ (IE A) λ x → (q , out x) ∈ rs × Same x′ x
-mem≈ (ev-out s ∷ _) (here refl) = _ , here refl , s
-mem≈ (_ ∷ eq)       (there m)   with mem≈ eq m
-... | x , m′ , s = x , there m′ , s
-
 cursor≈ : ∀ {A B : Set} {rs′ : List (Pos × Ev (IE B))} {rs : List (Pos × Ev (IE A))} → Rows≈ rs′ rs
         → ∀ (c : Maybe Pos) → cursor c rs′ ≡ cursor c rs
 cursor≈ []       c = refl
@@ -109,18 +103,6 @@ carried-same ev-end              c-end   = c-end
 
 ------------------------------------------------------------------------
 -- Held carries over
-
--- A relabelling whose every row lies where one of its source's does
--- finishes its instants where its source does.
-rest-same : ∀ {A B : Set} {t : EmissionSet (IE A)} {t′ : EmissionSet (IE B)}
-          → (∀ {y e′} → t′ y e′ → Σ _ (t y))
-          → (∀ {rs′} → Met t′ rs′ → Σ _ λ rs → Met t rs × Rows≈ rs′ rs)
-          → Rest t → Rest t′
-rest-same every back R m z bq with back m
-... | rs , run , eq with mem≈ eq bq
-...   | _ , bq′ , same-mark e with R run (subst (λ r → proj₂ r ≡ 0) (cnt-same eq) z)
-                                      (subst (λ n → (_ , out (instEmit (mark begin) n)) ∈ rs) (trans (sym (e refl)) (cong proj₁ (cnt-same eq))) bq′)
-...     | ks , h = ks , λ ty ay iq → h (proj₂ (every ty)) (subst (λ c → After c _) (cursor≈ eq _) ay) iq
 
 ------------------------------------------------------------------------
 -- Rows at related positions
@@ -181,11 +163,11 @@ held-move : ∀ {A B : Set} {t : EmissionSet (IE A)} {t′ : EmissionSet (IE B)}
           → (∀ {y′ x′} → t′ y′ (out x′) → Σ Pos λ y → Σ (IE A) λ x → R y′ y × t y (out x) × Same x′ x)
           → (∀ {y′} → t′ y′ end → Σ Pos λ y → R y′ y × t y end)
           → (∀ {rs′} → Met t′ rs′ → Σ _ λ rs → Met t rs × RowsAt R rs′ rs)
-          → (Idle t → Idle t′) → (Rest t → Rest t′)
+          → (Idle t → Idle t′)
           → Held t cs → Held t′ cs′
-held-move {A} {t = t} {t′} {cs} {cs′} R rt exR eaR laR row end-row back idle rest H = record
+held-move {A} {t = t} {t′} {cs} {cs′} R rt exR eaR laR row end-row back idle H = record
   { named = named ; covered = covered ; exact = exact ; routing = routing ; shut = shut
-  ; early = early ; ends = ends ; done = done ; late = late ; idle = idle (Held.idle H) ; rest = rest (Held.rest H) }
+  ; early = early ; ends = ends ; done = done ; late = late ; idle = idle (Held.idle H) }
   where
     nm-R : ∀ {y′ y} → R y′ y → nameOf y′ ≡ nameOf y
     nm-R r = cong nm (rt r)
@@ -260,9 +242,8 @@ held-same : ∀ {A B : Set} {t : EmissionSet (IE A)} {t′ : EmissionSet (IE B)}
           → (∀ {y} → t′ y end → t y end)
           → (∀ {rs′} → Met t′ rs′ → Σ _ λ rs → Met t rs × Rows≈ rs′ rs)
           → (∀ {w} → Few t′ w → ∀ {k e} → t k e → k ≺ w → ¬ ¬ Σ _ λ e′ → t′ k e′ × (Visible e → Visible e′))
-          → (Rest t → Rest t′)
           → Held t cs → Held t′ cs
-held-same row end-row back fwd rest =
+held-same row end-row back fwd =
   held-move _≡_ (λ { refl → refl }) (λ { refl x → x }) (λ { refl x → x }) (λ { refl x → x })
     (λ x → let (x₀ , y , s) = row x in _ , x₀ , refl , y , s) (λ x → _ , refl , end-row x)
-    (λ m → let (rs , run , eq) = back m in rs , run , at≈ eq) (idle-same back fwd) rest
+    (λ m → let (rs , run , eq) = back m in rs , run , at≈ eq) (idle-same back fwd)

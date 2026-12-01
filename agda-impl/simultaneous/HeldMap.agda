@@ -24,7 +24,7 @@ open import simultaneous.InstEmit using (instEmit; value; mark)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (HeldD)
-open import simultaneous.Relabel using (Same; same-mark; same-value; Rows≈; []; _∷_; ev-out; ev-end; held-same; rest-same)
+open import simultaneous.Relabel using (Same; same-mark; same-value; Rows≈; []; _∷_; ev-out; ev-end; held-same)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Routes; count; mapIE)
 
@@ -122,7 +122,7 @@ map-back f d p m with MapRun.back (mapIE f) d p m
 held-map-den : ∀ {A B : Set} (f : A → B) (d : Den (IE A)) {W F} cs → HeldD W F d cs → HeldD W F (Op.map (mapIE f) d) cs
 held-map-den f d cs h p ok fr ep =
   held-same row end-row (map-back f d p) (λ _ {k} {e} x _ no → no (_ , lift x , visible-map {g = mapIE f} e))
-    (rest-same (λ m → proj₁ (unmap m) , proj₁ (proj₂ (unmap m))) (map-back f d p)) (h p ok fr ep)
+    (h p ok fr ep)
   where
     open MapRun (mapIE f) d p
 

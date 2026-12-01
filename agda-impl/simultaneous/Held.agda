@@ -17,7 +17,7 @@ open import Data.Nat using (ℕ; zero; suc)
 open import Relation.Binary.PropositionalEquality using (refl)
 
 open import Tree using (Obs; Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer; mergeᶠ)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
+open import denotation.Position using (root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (hot; enter; ⟦_⟧; DenEnv; approx; spin; Few)
 open import simultaneous.SObs using (SObs; plain; lone; module Elaborate)
@@ -28,16 +28,12 @@ open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; ok-step)
 open import simultaneous.Relabel using (same-mark; same-value)
 open import simultaneous.HeldWrap using (held-wrapped)
 open import simultaneous.HeldScan using (held-scan-at; Relabels)
-open import simultaneous.InstantTruth using (inst-meaning)
-open import simultaneous.HeldDefer using (held-defer; placed-defer; defer-back)
+open import simultaneous.HeldDefer using (held-defer; placed-defer)
 open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.HeldTrigger using (held-trigger)
 open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; Where) renaming (under to w-under; past to w-past)
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
-open import simultaneous.HeldConnect using (early-inst; tracks-fin; tracks-same; Tracks)
-open import simultaneous.HeldLim using (run-ag; upto-last; last-few)
-open import simultaneous.Layers using (snoc-view)
-open import denotation.Laws.Modulus using (AgreeTo)
+open import simultaneous.HeldConnect using (early-inst)
 open import denotation.Laws using (good-cons)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import Data.List.Relation.Unary.Any using (there)
@@ -45,8 +41,8 @@ open import simultaneous.InstEmit using (begin; stop; subscribed; completed; lan
 open import Data.Product using (Σ; _,_)
 open import Data.Unit using (⊤; tt)
 import denotation.Laws.ShowsJoin as SJ
-open import simultaneous.HeldBase using (Ann; EnvHeld; Fresh; fresh-adm; module FlatHots; IH; TracksD; module Quiet; conn-ev; tracks-ev; placed-conn; empty-few; held-cold;
-  held-empty; held-map; held-of; held-scan; held-takeWhile; ih)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; fresh-adm; module FlatHots; IH; module Quiet; conn-ev; placed-conn;
+  held-cold; held-empty; held-map; held-of; held-scan; held-takeWhile; ih)
 open import simultaneous.Routed using (Adm; PlacedD; Placed; adm-∪)
 open import denotation.Laws.Worlds using (plain-ix)
 open import simultaneous.LaneLocal using (Fit; FitD; held-fit; flatE; blockE; of-outer; empty-ends)
@@ -61,7 +57,7 @@ open import simultaneous.FlatPlaced using (module FlatPlaced)
 open import simultaneous.HeldConnBind using (held-connect)
 open import simultaneous.HeldComb using (ev)
 import Relation.Nullary as Nl
-open import Data.Sum using ([_,_]′; inj₁; inj₂)
+open import Data.Sum using ([_,_]′)
 open import simultaneous.Layers using (run-tail; run-after) renaming (run-row to run-row∈)
 open import denotation.Read using (Visible; After; cursor; Run; loud) renaming (_∷_ to _∷ᴿ_)
 import denotation.Read as Run
@@ -74,7 +70,6 @@ open import simultaneous.HeldScanned using (comb-held)
 open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.HeldReal using (module CombReal)
 open import simultaneous.HeldIn using (HeldIn; held-in)
-open import simultaneous.LaidTrig using (module LaidTrig)
 open import denotation.Laws.Shows using (few-down)
 
 held-comb : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) op (f : A → Obs Timeline Γ B) s
@@ -90,7 +85,6 @@ held-comb m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok
   comb-held m op src env′ P _ (good-cons L₃ (good-cons L₂ (good-cons L₁ (good-cons L₀ gd)))) ok₃ (λ kw F → few-down F kw)
     (CombReal.comb m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃)
     (CombSrc.scan-idle m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃)
-    (CombSrc.scan-rest m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃)
   where
     open FlatHots m ρ op f s env p using (src; env′; P)
     L₀ = src-lawful {A = ⊤} {B = ⊤} {s = ev m empty env} {F = λ h → ev m empty (h ∷ env)} (inv-ev m empty env gd) (λ L → inv-ev m empty (hot _ ∷ env) (good-cons L gd)) p ok
@@ -113,7 +107,7 @@ trig-fit m {A = A} ρ s env cs g eh hs p ok fr ep L₀ =
     ad₀ : Adm (Hots (hot σ₀ ∷ env)) (Fresh eh)
     ad₀ = adm-∪ {t = σ₀} (fresh-adm eh)
     eh₀ : EnvHeld (λ i → there (ρ i)) (hot σ₀ ∷ env) cs
-    eh₀ = record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; older = EnvHeld.older eh ; newer = EnvHeld.newer eh }
+    eh₀ = record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh }
     E = empty-ends m env (fresh-adm eh) (p ⊕ [ ix 1 ]) (early-inst [ ix 1 ] ep) (Adm.step (fresh-adm eh) ok fr plain-ix)
     lane : ∀ c → FitD (Hots (hot σ₀ ∷ env)) (Fresh eh) (ev m (srcLane ρ s c) (hot σ₀ ∷ env))
     lane true  = blockE m σ₀ env ad₀ L₀ (proj₁ E) (proj₂ E)
@@ -134,7 +128,7 @@ placed-flatMap m ρ op f s hs hf env cs g eh p ok fr ep =
         placed-conn m real _ _ (good-cons L₂ (good-cons L₁ (good-cons L₀ g))) {F = Fresh eh} {G = Fresh eh} (λ x → x) p₀₀ ok₂ λ L₃ ok₃ →
           FlatPlaced.placed m ρ op f s env cs g eh hf p ok fr ep
             (held-trigger m ρ s env cs p g ok ep (fresh-adm eh) fr
-              (IH.holds (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; older = EnvHeld.older eh ; newer = EnvHeld.newer eh }))
+              (IH.holds (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh }))
             (λ r sh → Fit.placed (trig-fit m ρ s env cs g eh hs p ok fr ep L₀ (c ⊕ [ ix 1 ]) (ok-step c ok₀)
                                     (Adm.step (adm-∪ {t = σ₀} (fresh-adm eh)) ok₀ (Adm.bare (fresh-adm eh) fr λ ()) plain-ix)
                                     (early-inst [ ix 1 ] (early-inst [ ix 0 ] ep)))
@@ -142,57 +136,23 @@ placed-flatMap m ρ op f s hs hf env cs g eh p ok fr ep =
             L₁ L₂ L₃ ok₁ ok₂ ok₃
             (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] ep))))
 
--- THE SCAN EMPTIES ONLY ONCE THE BINDERS IN SCOPE ARE DONE WITH THE
--- INSTANT: it parks a route it would stop while one of them holds a
--- route of the instant, and every branch tracks them.
-postulate
-  laid-bind : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) op (f : A → Obs Timeline Γ B) s
-            → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s)
-            → (∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
-            → ∀ env cs → GoodEnv env → (eh : EnvHeld ρ env cs) → ∀ p → Ok (Hots env) p → Fresh eh p → Early p
-            → ∀ {X} (i : X ∈ Γ) {D} → FlatHots.Laid m ρ op f s env p D (Ann (EnvHeld.bound eh i))
-
--- A flatMap tracks the binders in scope where its scan does: its runs are
--- its scan's, through the connects that share its pieces.
-tracks-flatMap : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) op (f : A → Obs Timeline Γ B) s
-               → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s)
-               → (∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a)) → TracksD m ρ (flatMap op f s)
-tracks-flatMap m ρ op f s hs hf env cs g eh p ok fr ep i {D} =
-  let open FlatHots m ρ op f s env p using (trig; real; c; p₀; p₀₀; laid-tracks) in
-  tracks-ev m empty _ env g p ok λ L₀ ok₀ →
-    tracks-ev m trig _ _ (good-cons L₀ g) c ok₀ λ L₁ ok₁ →
-      tracks-ev m closer _ _ (good-cons L₁ (good-cons L₀ g)) p₀ ok₁ λ L₂ ok₂ →
-        tracks-ev m real _ _ (good-cons L₂ (good-cons L₁ (good-cons L₀ g))) p₀₀ ok₂ λ L₃ ok₃ →
-          laid-tracks (good-cons L₃ (good-cons L₂ (good-cons L₁ (good-cons L₀ g)))) ok₃ (laid-bind m ρ op f s hs hf env cs g eh p ok fr ep i {D})
-
 held-flatMap : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) op (f : A → Obs Timeline Γ B) s
              → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s)
              → (∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a)) → IH m ρ (flatMap op f s)
 held-flatMap m ρ op f s hs hf = ih (λ env cs g eh p ok fr ep →
-  let open FlatHots m ρ op f s env p using (trig; real; c; p₀; p₀₀; tracks-trig; tracks-closer; tracks-real; σ₀; σ₁; σ₂; env₀; tk) in
-  conn-ev m empty _ env cs g p ok ep (λ _ _ → tracks-fin (empty-few m env (p ⊕ [ ix 1 ]))) λ L₀ ok₀ ep₀ → held-in (
-    conn-ev m trig _ _ (p ∷ cs) (good-cons L₀ g) c ok₀ ep₀
-      (λ L₁ ok₁ → tracks-ev m closer (connect real (combined op tk)) (hot σ₁ ∷ env₀) (good-cons L₁ (good-cons L₀ g)) p₀ ok₁ λ L₂ ok₂ →
-                  tracks-ev m real (combined op tk) (hot σ₂ ∷ hot σ₁ ∷ env₀) (good-cons L₂ (good-cons L₁ (good-cons L₀ g))) p₀₀ ok₂ λ L₃ ok₃ →
-                  tracks-trig (LaidTrig.laid-trig m ρ op f s hs hf env cs g eh p ok fr ep (held-trigger m ρ s env cs p g ok ep (fresh-adm eh) fr
-              (IH.holds (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; older = EnvHeld.older eh ; newer = EnvHeld.newer eh })) (λ r sh → Fit.placed (trig-fit m ρ s env cs g eh hs p ok fr ep L₀ (c ⊕ [ ix 1 ]) (ok-step c ok₀)
-                                    (Adm.step (adm-∪ {t = σ₀} (fresh-adm eh)) ok₀ (Adm.bare (fresh-adm eh) fr λ ()) plain-ix) (early-inst [ ix 1 ] ep₀))
-                                  (proj₁ r) sh) L₁ L₂ L₃ ok₁ ok₂ ok₃ (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] ep))))) (good-cons L₃ (good-cons L₂ (good-cons L₁ (good-cons L₀ g)))) ok₃) λ L₁ ok₁ ep₁ → held-in (
-      conn-ev m closer _ _ (c ∷ p ∷ cs) (good-cons L₁ (good-cons L₀ g)) p₀ ok₁ ep₁
-        (λ L₂ ok₂ → tracks-ev m real (combined op tk) (hot σ₂ ∷ hot σ₁ ∷ env₀) (good-cons L₂ (good-cons L₁ (good-cons L₀ g))) p₀₀ ok₂ λ L₃ ok₃ →
-                    tracks-closer (LaidTrig.laid-trig m ρ op f s hs hf env cs g eh p ok fr ep (held-trigger m ρ s env cs p g ok ep (fresh-adm eh) fr
-              (IH.holds (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; older = EnvHeld.older eh ; newer = EnvHeld.newer eh })) (λ r sh → Fit.placed (trig-fit m ρ s env cs g eh hs p ok fr ep L₀ (c ⊕ [ ix 1 ]) (ok-step c ok₀)
-                                    (Adm.step (adm-∪ {t = σ₀} (fresh-adm eh)) ok₀ (Adm.bare (fresh-adm eh) fr λ ()) plain-ix) (early-inst [ ix 1 ] ep₀))
-                                  (proj₁ r) sh) L₁ L₂ L₃ ok₁ ok₂ ok₃ (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] ep))))) (good-cons L₃ (good-cons L₂ (good-cons L₁ (good-cons L₀ g)))) ok₃) λ L₂ ok₂ ep₂ → held-in (
-        conn-ev m real _ _ (p₀ ∷ c ∷ p ∷ cs) (good-cons L₂ (good-cons L₁ (good-cons L₀ g))) p₀₀ ok₂ ep₂ (λ L₃ ok₃ → tracks-real (good-cons L₃ (good-cons L₂ (good-cons L₁ (good-cons L₀ g)))) ok₃) λ L₃ ok₃ ep₃ →
+  let open FlatHots m ρ op f s env p using (trig; real; c; p₀; p₀₀; σ₀; σ₁; σ₂; env₀; tk) in
+  conn-ev m empty _ env cs g p ok ep λ L₀ ok₀ ep₀ → held-in (
+    conn-ev m trig _ _ (p ∷ cs) (good-cons L₀ g) c ok₀ ep₀ λ L₁ ok₁ ep₁ → held-in (
+      conn-ev m closer _ _ (c ∷ p ∷ cs) (good-cons L₁ (good-cons L₀ g)) p₀ ok₁ ep₁ λ L₂ ok₂ ep₂ → held-in (
+        conn-ev m real _ _ (p₀ ∷ c ∷ p ∷ cs) (good-cons L₂ (good-cons L₁ (good-cons L₀ g))) p₀₀ ok₂ ep₂ λ L₃ ok₃ ep₃ →
           held-comb m ρ op f s env cs g eh hf p ok fr ep
             (held-trigger m ρ s env cs p g ok ep (fresh-adm eh) fr
-              (IH.holds (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; older = EnvHeld.older eh ; newer = EnvHeld.newer eh }))
+              (IH.holds (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh }))
             (λ r sh → Fit.placed (trig-fit m ρ s env cs g eh hs p ok fr ep L₀ (c ⊕ [ ix 1 ]) (ok-step c ok₀)
                                     (Adm.step (adm-∪ {t = σ₀} (fresh-adm eh)) ok₀ (Adm.bare (fresh-adm eh) fr λ ()) plain-ix) (early-inst [ ix 1 ] ep₀))
                                   (proj₁ r) sh)
             L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃))))
-  (placed-flatMap m ρ op f s hs hf) (tracks-flatMap m ρ op f s hs hf)
+  (placed-flatMap m ρ op f s hs hf)
 
 -- THE BOTTOM APPROXIMANT shows only skips; each further one is the body
 -- under a `defer`'s guard; the meaning is the approximants' limit, held
@@ -202,41 +162,26 @@ lim-row : ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : 
         → enter (⟦ elab ρ (defer l) ⟧ env) p y e → Σ ℕ λ N → enter (approx N (elab ρ (defer l)) env) p y e
 lim-row ρ l env p (ES.from N h , _) = N , h N ℕP.≤-refl
 
--- A limit empties an instant where an approximant agreeing that far does.
-lim-tracks : ∀ {A B : Set} {t : EmissionSet (IE A)} {c : ℕ → EmissionSet (IE A)} → (∀ {q} → Few t q → Σ ℕ λ N → AgreeTo q t (c N))
-           → ∀ {D : Pos → Set} {σ : EmissionSet B} → (∀ n → Tracks D σ (c n)) → Tracks D σ t
-lim-tracks agree T {rs} mt u z bq with snoc-view rs
-... | inj₁ refl with bq
-...   | ()
-lim-tracks agree T {rs} mt u z bq | inj₂ (r₁ , _ , refl) with agree (last-few r₁ mt)
-... | N , ag = T N (run-ag ag mt (upto-last r₁ mt)) u z bq
-
 held-lim : ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A)
          → (∀ n → IH (just n) ρ (defer l)) → IH nothing ρ (defer l)
 held-lim ρ l hs = ih (λ env cs g eh p ok fr ep →
   LimHeld.held (enter (⟦ elab ρ (defer l) ⟧ env) p) (λ n → enter (approx n (elab ρ (defer l)) env) p) (p ∷ cs)
     (lim-row ρ l env p)
     (λ fw → let (N , ag) = reached (elab ρ (defer l)) env g p ok fw in N , ag N ℕP.≤-refl)
-    (λ n → IH.holds (hs n) env cs g eh p ok fr ep)
-    (λ N fw sf lf {x} iw → inst-meaning (elab ρ (defer l)) env g p ok N fw sf lf {x} iw))
+    (λ n → IH.holds (hs n) env cs g eh p ok fr ep))
   (λ env cs g eh p ok fr ep x sh → let (N , h) = lim-row ρ l env p x in IH.placed (hs N) env cs g eh p ok fr ep h sh)
-  (λ env cs g eh p ok fr ep i → lim-tracks (λ fw → let (N , ag) = reached (elab ρ (defer l)) env g p ok fw in N , ag N ℕP.≤-refl)
-                                 (λ n → IH.tracks (hs n) env cs g eh p ok fr ep i))
 
 held-⊥ : ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A) → IH (just zero) ρ (defer l)
 held-⊥ ρ l = ih (λ env cs g eh p ok fr ep → Quiet.held _ p cs ep (λ { (spin _ , _) () }) λ { (() , _) })
   (λ { env cs g eh p ok fr ep (spin _ , _) () })
-  λ env cs g eh p ok fr ep i → Quiet.tracks _ p cs ep (λ { (spin _ , _) () }) λ { (() , _) }
 
 held-next : ∀ n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A)
           → IH (just n) ρ (Later.force l) → IH (just (suc n)) ρ (defer l)
-held-next n ρ l (ih h pl tr) = ih
+held-next n ρ l (ih h pl) = ih
   (λ env cs g eh p ok fr ep →
     held-defer (approx n (elab ρ (Later.force l)) env) p cs (h env cs g eh (p ⊕ [ ix 1 ]) (ok-step p ok) (Adm.step (fresh-adm eh) ok fr plain-ix) (early-inst [ ix 1 ] ep)))
   (λ env cs g eh p ok fr ep →
     placed-defer (approx n (elab ρ (Later.force l)) env) p (pl env cs g eh (p ⊕ [ ix 1 ]) (ok-step p ok) (Adm.step (fresh-adm eh) ok fr plain-ix) (early-inst [ ix 1 ] ep)))
-  (λ env cs g eh p ok fr ep i → tracks-same (defer-back (approx n (elab ρ (Later.force l)) env) p)
-    (tr env cs g eh (p ⊕ [ ix 1 ]) (ok-step p ok) (Adm.step (fresh-adm eh) ok fr plain-ix) (early-inst [ ix 1 ] ep) i))
 
 held-approx : ∀ n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (o : Obs Timeline Γ A) → IH (just n) ρ o
 held-approx n       ρ (cold c)          = held-cold (just n) ρ c
@@ -284,7 +229,7 @@ same-restamp st (instEmit (mark completed) _)  = same-mark λ ()
 -- THE BATCHER'S SOURCE HOLDS: the wrapped program, restamped.
 held-top : ∀ {A} (o : SObs [] A) → IH nothing (λ i → i) (plain o) → Held (elaborated o) (root ∷ [])
 held-top o hy = held-scan-at restamp same-restamp (root , marked begin) (⟦ wrapped s ⟧ []ᵉ) root
-  (held-wrapped s (tt , λ ()) (IH.holds hy []ᵉ [] (λ ()) record { bound = λ () ; apart = λ () ; older = λ () ; newer = λ () }))
+  (held-wrapped s (tt , λ ()) (IH.holds hy []ᵉ [] (λ ()) record { bound = λ () ; apart = λ () }))
   where
     s = elab (λ i → i) (plain o)
 

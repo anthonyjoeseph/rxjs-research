@@ -53,11 +53,6 @@ IdleIn D t = ∀ {rs} → Met t rs → Upto D rs → (∀ {c} → (c , end) ∈ 
            → (∀ {y e} → t y e → Visible e → After (cursor nothing rs) y → w ≼ y)
            → proj₂ (cnt rs) ≡ 0 ⊎ proj₁ (cnt rs) ≡ nameOf w
 
--- `Rest`, past a run where `D` holds.
-RestIn : ∀ {A} → (Pos → Set) → EmissionSet (IE A) → Set
-RestIn D t = ∀ {rs} → Met t rs → Upto D rs → proj₂ (cnt rs) ≡ 0 → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt rs)))) ∈ rs
-           → Σ (List Pos) λ ks → ∀ {y e} → t y e → After (cursor nothing rs) y → rootOf y ≡ rootOf q → y ∈ ks
-
 record HeldIn {A : Set} (D : Pos → Set) (t : EmissionSet (IE A)) (cs : List Pos) : Set where
   field
     named   : ∀ {y n} → t y (out (instEmit (mark begin) n)) → n ≡ nameOf y
@@ -74,7 +69,6 @@ record HeldIn {A : Set} (D : Pos → Set) (t : EmissionSet (IE A)) (cs : List Po
     done    : ∀ {y n} → t y (out (instEmit (mark completed) n)) → Early y
     late    : ∀ {y n} → t y (out (instEmit (mark over) n)) → Valued (rootOf y) × opos (rootOf y) ⊑ y
     idle    : IdleIn D t
-    rest    : RestIn D t
 
 -- What holds everywhere holds where `D` does.
 held-in : ∀ {A} {D : Pos → Set} {t : EmissionSet (IE A)} {cs} → Held t cs → HeldIn D t cs
@@ -88,5 +82,4 @@ held-in H = record
   ; ends    = Held.ends H
   ; done    = Held.done H
   ; late    = Held.late H
-  ; idle    = λ m _ ne _ → Held.idle H m ne
-  ; rest    = λ m _ → Held.rest H m }
+  ; idle    = λ m _ ne _ → Held.idle H m ne }

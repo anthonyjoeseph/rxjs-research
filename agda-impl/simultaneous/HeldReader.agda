@@ -26,7 +26,7 @@ open import simultaneous.Relations using (values)
 open import denotation.Position using (last)
 open import denotation.EmissionSet using (module Merge; module Scan; Ended; _≺_; _≼_) renaming (ended to r-ended; late to r-late; shown to r-shown)
 open import denotation.Laws.Worlds using (InvAt; Hots; ⊕-identityʳ)
-open import denotation.Laws.Modulus using (≼-split; ≺-irrefl; ≺-≼-≺; ≼-trans; ≼-≺-≺)
+open import denotation.Laws.Modulus using (≼-split; ≺-irrefl; ≺-≼-≺; ≼-trans)
 open import simultaneous.Layers using (from≺)
 open import simultaneous.LaneLocal using (inv-ev)
 import Data.List as L
@@ -42,7 +42,7 @@ open import Data.Bool using (true; false)
 open import Data.Empty using (⊥-elim)
 open import Data.Maybe using (nothing)
 open import Data.Product using (Σ; _,_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (refl)
 import Relation.Nullary as Nl
 open import Tree using (mergeᶠ)
@@ -62,13 +62,13 @@ open import denotation.EmissionSet using (EmissionSet; Den; enter; out; end)
 open import denotation.Laws.Worlds using (ok-step; ⊑-inside; inside-⊑; ⊑-trans; _⊑_)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; over; completed)
 open import simultaneous.Relations using (Met)
-open import simultaneous.Routed using (Held; Early; Ex; Sync; Rest; nameOf; r-begin; Routing; Valued; opos)
+open import simultaneous.Routed using (Held; Early; Ex; Sync; nameOf; r-begin; Routing; Valued; opos)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.Relabel using (same-mark; same-value)
 open import simultaneous.HeldConnect using (rootOf-ext; early-inst)
 open import simultaneous.HeldTake using (name-ext; ex-ext)
 open import simultaneous.HeldComb using (ev)
-open import simultaneous.HeldBase using (Bound; IH; ih; TracksD; Ann; Gap; EnvHeld; Older; o-here; o-there; Fresh; apart-at; apart-all; gap-hot; AShown; a-value; a-end; ann-ev; fresh-adm)
+open import simultaneous.HeldBase using (Bound; IH; ih; Ann; Gap; EnvHeld; Fresh; apart-at; apart-all; gap-hot; AShown; a-value; a-end; ann-ev; fresh-adm)
 open import simultaneous.HeldRead using (read-at; read-end-at)
 open import simultaneous.Routed using (Adm)
 import simultaneous.Routed as Rt
@@ -84,17 +84,14 @@ open import simultaneous.HeldJoin using (module Join)
 
 open import Data.Unit using (tt)
 open import denotation.EmissionSet using (DenEnv; skip; pin)
-open import denotation.Laws.Worlds using (world-after; GoodEnv)
+open import denotation.Laws.Worlds using (GoodEnv)
 open import denotation.Read using (Visible; After; cursor)
 open import denotation.Laws.Modulus using (≺-trans)
 open import denotation.Laws.Worlds using (⊑-≼)
-open import denotation.Position using (_<ᵖ_)
-open import simultaneous.Layers using (to≺; cursor-++)
+open import simultaneous.Layers using (cursor-++)
 open import simultaneous.Relabel using (RowsAt; []ᵃ; _∷ᵃ_)
-open import simultaneous.HeldJoin using (j-late; j-part; j-read; module Past; begins-held; out-in; is-begin; Sim)
+open import simultaneous.HeldJoin using (j-late; j-part; j-read; module Past; Sim)
 open import Data.List.Properties using (++-identityʳ)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ)
-open import simultaneous.HeldTrigger using (≺-part)
 open import denotation.EmissionSet using (heard; LaneOf; Ended)
 open import denotation.Laws.Modulus using (≼-refl)
 open import simultaneous.HeldRead using (RD; Rl; Src; Under; body; read-end; read-row; s₀; z₀)
@@ -118,24 +115,17 @@ open import Data.Sum using ([_,_]′)
 open import simultaneous.Relabel using (endAt)
 open import simultaneous.HeldRead using (Rl-trans; under-ext; rd-mg; module AnnConn; ev-ann; ev-cn; CnO; Cn; Fm)
 open import simultaneous.HeldMap using (module MapRun)
-open import simultaneous.HeldFan using (read-fan; module AnnFan)
-open import simultaneous.HeldConnect using (Tracks)
-open import simultaneous.HeldIn using (Upto)
-open import simultaneous.Layers using (after-≺)
-open import simultaneous.ScanPast using (nonempty)
 open import denotation.EmissionSet using (module Connecting)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.Position using (_≟ᵖ_; root)
 open import simultaneous.SObs using (lone; module Elaborate)
 
-open import denotation.Laws using (inv-⟦⟧; good-cons)
 open import denotation.Laws.Worlds using (Ok)
 open import denotation.Laws.Worlds.Leaves using (ine-pin)
 open import denotation.EmissionSet using (coldAt)
 open import simultaneous.TableEnv using (ok-mono)
 open import simultaneous.CombSent using (hots-at)
-open import simultaneous.HeldReadBack using (read-joined; module Back)
-open import simultaneous.Layers using (run-past-end)
+open import simultaneous.HeldReadBack using (read-joined)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.Bool using (if_then_else_)
 
@@ -356,54 +346,6 @@ cur-run js pre {y} {e} {rs} {(y′ , e′) ∷ rsᵗ′} ((r , _) ∷ᵃ ra) wit
 ... | c′ , c , e₁ , e₂ , rc , ev , i =
   c′ , c , trans (cursor-++ nothing js ((y′ , e′) ∷ rsᵗ′)) e₁ , trans (cursor-++ nothing pre ((y , e) ∷ rs)) e₂ , rc , ev , i
 
--- No run ends before its last row.
-end-last : ∀ {A} {t : EmissionSet A} {c} xs {y ys} → Run t c (xs ++ y ∷ ys) → ∀ {k} → (k , end) ∈ xs → ⊥
-end-last (_ ∷ xs) ((((x , _) , _) , _) ∷ run) (here refl) = nonempty xs (run-past-end x run)
-end-last (_ ∷ xs) (_ ∷ run)                   (there i)   = end-last xs run i
-
-no-end : ∀ {A} {t : EmissionSet A} {c} ys {k e} → Run t c (ys ++ [ (k , e) ]) → (∀ {c′} → (k , e) ≡ (c′ , end) → ⊥)
-       → ∀ {c′} → (c′ , end) ∈ ys ++ [ (k , e) ] → ⊥
-no-end ys run ne i with ∈-++⁻ ys i
-... | inj₁ j         = end-last ys run j
-... | inj₂ (here eq) = ne (sym eq)
-... | inj₂ (there ())
-
--- `Tracks` over the runs that have not met the end.
-TracksLive : ∀ {A B} → (Pos → Set) → EmissionSet A → EmissionSet (IE B) → Set
-TracksLive D σ β = ∀ {rs} → Met β rs → (∀ {c} → (c , end) ∈ rs → ⊥) → Upto D rs → proj₂ (cnt rs) ≡ 0
-                 → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt rs)))) ∈ rs
-                 → Σ (List Pos) λ ks → ∀ {k e} → σ k e → After (cursor nothing rs) k → rootOf k ≡ rootOf q → k ∈ ks
-
--- A run that met the end tracks as the run before it: its count is that
--- run's, and its cursor lies past that run's.
-tracks-live : ∀ {A B} {D : Pos → Set} {σ : EmissionSet A} {β : EmissionSet (IE B)} → TracksLive D σ β → Tracks D σ β
-tracks-live lv {rs} m u z {q} bq with snoc-view rs
-... | inj₁ refl with bq
-...   | ()
-tracks-live lv m u z bq | inj₂ (ys , (k , out _) , refl) = lv m (no-end ys m (λ ())) u z bq
-tracks-live lv m u z bq | inj₂ (ys , (k , skip) , refl)  = lv m (no-end ys m (λ ())) u z bq
-tracks-live lv m u z bq | inj₂ (ys , (k , pin _) , refl) = lv m (no-end ys m (λ ())) u z bq
-tracks-live {σ = σ} lv m u z {q} bq | inj₂ (ys , (k , end) , refl) = proj₁ T₀ , λ y ay rt → proj₂ T₀ y (aft ay) rt
-  where
-    E : cnt (ys ++ [ (k , end) ]) ≡ cnt ys
-    E = cnt-++ ys [ (k , end) ]
-
-    bq₀ : (q , out (instEmit (mark begin) (proj₁ (cnt ys)))) ∈ ys
-    bq₀ with ∈-++⁻ ys bq
-    ... | inj₁ i         = subst (λ n → (q , out (instEmit (mark begin) (proj₁ n))) ∈ ys) E i
-    ... | inj₂ (here ())
-    ... | inj₂ (there ())
-
-    T₀ : Σ (List Pos) λ ks → ∀ {y e} → σ y e → After (cursor nothing ys) y → rootOf y ≡ rootOf q → y ∈ ks
-    T₀ = lv (run-prefix ys m) (λ i → end-last ys m i) (λ i → u (∈-++⁺ˡ i)) (trans (cong proj₂ (sym E)) z) bq₀
-
-    hk : After (cursor nothing ys) k
-    hk with run-tail ys m
-    ... | (_ , _ , ak , _) ∷ [] = ak
-
-    aft : ∀ {y} → After (cursor nothing (ys ++ [ (k , end) ])) y → After (cursor nothing ys) y
-    aft {y} ay = after-≺ (cursor nothing ys) {k} {y} hk (subst (λ c → After c y) (cursor-snoc nothing ys) ay)
-
 module Reader {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ Gap b p) (ep : Early p) (okr : Ok (Hots (d ∷ᵉ []ᵉ)) p) where
 
   open SrcLaws b using (HS; IS; past; few-vis; live; shS)
@@ -434,16 +376,6 @@ module Reader {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ 
 
   module J = Join Rl rt exR named (read-joined b p ng) HS
 
-  -- The reader is lawful where it is subscribed.
-  IT : InvAt (Hots (d ∷ᵉ []ᵉ)) p T′
-  IT = inv-⟦⟧ (reader (connected (here refl))) (d ∷ᵉ []ᵉ) gd p okr
-    where
-      gd : GoodEnv (d ∷ᵉ []ᵉ)
-      gd = subst (λ D′ → GoodEnv (D′ ∷ᵉ []ᵉ)) (sym (Bound.is b)) (good-cons (Back.LA b p ng) (λ ()))
-
-  t-nopin : ∀ {k r} → T′ k (pin r) → ⊥
-  t-nopin {k} {r} x = NoPin.rd-nopin (Ann b) p (subst (λ D′ → enter (RD D′) p k (pin r)) (Bound.is b) x)
-
   quiet : ∀ {y} → Under b y
         → (Σ Pos λ y₀ → Σ (Ev (IE X)) λ e₀ → Rl y y₀ × Src b y₀ e₀) ⊎ y ≡ p ⊕ [ last ] ⊎ Rl y (body b)
   quiet (inj₁ s) = inj₁ s
@@ -460,194 +392,6 @@ module Reader {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ 
   ... | inj₂ eq            = inj₂ (inj₁ eq)
   under {e = skip}  r = quiet (read-quiet b p r (λ ()))
   under {e = pin _} r = quiet (read-quiet b p r (λ ()))
-
-  -- A row under the connect body lies before the source's subscribe.
-  body-before : ∀ xs → (body b ⊕ xs) ≺ s₀ b
-  body-before xs = subst (_≺ s₀ b) (sym (⊕-assoc (Bound.at b ⊕ [ ix 1 ]) [ ix 0 ] xs)) (≺-part (Bound.at b ⊕ [ ix 1 ]) xs [] refl)
-
-  module Fan {w x} (rw : T′ w (out x)) where
-    fan : Pos → List Pos
-    fan y₀ = proj₁ (read-fan b p rw y₀)
-
-    fans : List Pos → List Pos
-    fans []       = []
-    fans (k ∷ ks) = fan k ++ fans ks
-
-    fans-in : ∀ {k ks y} → k ∈ ks → y ∈ fan k → y ∈ fans ks
-    fans-in {ks = k ∷ ks} (here refl) i = ∈-++⁺ˡ i
-    fans-in {ks = k ∷ ks} (there j)   i = ∈-++⁺ʳ (fan k) (fans-in j i)
-
-  RestBy : ∀ {Y} → EmissionSet Y → List (Pos × Ev (IE X)) → Pos → Set
-  RestBy U rs′ q = Σ (List Pos) λ ks → ∀ {y e} → U y e → After (cursor nothing rs′) y → rootOf y ≡ rootOf q → y ∈ ks
-
-  RestAt : List (Pos × Ev (IE X)) → Pos → Set
-  RestAt = RestBy T′
-
-  -- Rows of `U` past a cursor below a source row, listed from the
-  -- source's rows past that row.
-  LiftBy : ∀ {Y Z} → EmissionSet Z → EmissionSet Y → List (Pos × Ev (IE X)) → Pos → Set
-  LiftBy V U rs′ q = ∀ {q₀ c₀ ws e₁} → cursor nothing rs′ ≡ just (c₀ ⊕ ws) → Src b c₀ e₁ → rootOf q₀ ≡ rootOf q
-                   → (ks : List Pos) → (∀ {y e} → V y e → c₀ ≺ y → rootOf y ≡ rootOf q₀ → y ∈ ks) → RestBy U rs′ q
-
-  Lift : ∀ {Y} → EmissionSet Y → List (Pos × Ev (IE X)) → Pos → Set
-  Lift = LiftBy (Src b)
-
-  -- What `V` leaves of an instant past a source run emptying it.
-  SrcTr : ∀ {Z} → EmissionSet Z → Set
-  SrcTr V = ∀ {S} → Met (Src b) S → proj₂ (cnt S) ≡ 0 → ∀ {q₀} → (q₀ , out (instEmit (mark begin) (proj₁ (cnt S)))) ∈ S
-          → Σ (List Pos) λ ks → ∀ {y e} → V y e → After (cursor nothing S) y → rootOf y ≡ rootOf q₀ → y ∈ ks
-
-  -- Past the reader's cursor is past the source's, the row it lies under.
-  lift-id : ∀ {Y} {U : EmissionSet Y} {rs′ q} → LiftBy U U rs′ q
-  lift-id {rs′ = rs′} {q} {q₀} {c₀} {ws} cur′ _ iq₀ ks h =
-    ks , λ {y} r a iq → h r (≼-≺-≺ {c₀} {c₀ ⊕ ws} {y} (⊑-≼ {c₀} {c₀ ⊕ ws} (ws , refl)) (subst (λ c → After c y) cur′ a)) (trans iq (sym iq₀))
-
-  -- The reader's rows past its cursor lie under the source's rows past
-  -- the source's cursor, under the cursor's row, or are its end.
-  lift-rest : ∀ {w x} → T′ w (out x) → ∀ {rs′ q q₀ c₀ ws e₁} → cursor nothing rs′ ≡ just (c₀ ⊕ ws) → Src b c₀ e₁ → rootOf q₀ ≡ rootOf q
-            → (ks : List Pos) → (∀ {y e} → Src b y e → c₀ ≺ y → rootOf y ≡ rootOf q₀ → y ∈ ks)
-            → RestAt rs′ q
-  lift-rest rw {rs′} {q} {q₀} {c₀} {ws} cur′ sc₀ iq₀ ks h = (p ⊕ [ last ]) ∷ fan c₀ ++ fans ks , pick-row
-    where
-      open Fan rw
-      pick-row : ∀ {y e} → T′ y e → After (cursor nothing rs′) y → rootOf y ≡ rootOf q → y ∈ (p ⊕ [ last ]) ∷ fan c₀ ++ fans ks
-      pick-row r a iq with under r
-      ... | inj₂ (inj₁ refl) = here refl
-      ... | inj₂ (inj₂ (xs , refl)) =
-        ⊥-elim (≺-irrefl {body b ⊕ xs} (≺-trans {body b ⊕ xs} {c₀ ⊕ ws} {body b ⊕ xs}
-          (≺-≼-≺ {body b ⊕ xs} {c₀} {c₀ ⊕ ws}
-            (≺-trans {body b ⊕ xs} {s₀ b} {c₀} (body-before xs) (world-after (InvAt.world IS sc₀) (InvAt.real IS sc₀)))
-            (⊑-≼ {c₀} {c₀ ⊕ ws} (ws , refl)))
-          (subst (λ c → After c (body b ⊕ xs)) cur′ a)))
-      ... | inj₁ (y₁ , e₁′ , (zs , refl) , s₁) with c₀ <ᵖ y₁ in e
-      ...   | true = there (∈-++⁺ʳ (fan c₀) (fans-in k∈ (proj₂ (read-fan b p rw y₁) r s₁ (zs , refl))))
-        where
-          k∈ : y₁ ∈ ks
-          k∈ = h s₁ (to≺ c₀ y₁ e) (trans (sym (rootOf-ext y₁ zs)) (trans iq (sym iq₀)))
-      ...   | false with ≼-split {y₁} {c₀} (λ h′ → subst T e h′)
-      ...     | inj₂ refl = there (∈-++⁺ˡ (proj₂ (read-fan b p rw c₀) r s₁ (zs , refl)))
-      ...     | inj₁ lt   = ⊥-elim (≺-irrefl {y₁ ⊕ zs} (≺-trans {y₁ ⊕ zs} {c₀ ⊕ ws} {y₁ ⊕ zs} below a′))
-        where
-          a′ : (c₀ ⊕ ws) ≺ (y₁ ⊕ zs)
-          a′ = subst (λ c → After c (y₁ ⊕ zs)) cur′ a
-          below : (y₁ ⊕ zs) ≺ (c₀ ⊕ ws)
-          below = ≺-≼-≺ {y₁ ⊕ zs} {c₀} {c₀ ⊕ ws} (past zs s₁ sc₀ lt) (⊑-≼ {c₀} {c₀ ⊕ ws} (ws , refl))
-
-  -- The annotation's rows past the cursor lie under the source's rows
-  -- past the source's cursor, or under the cursor's row.
-  lift-ann : ∀ {rs′ q} → Lift (Ann b) rs′ q
-  lift-ann {rs′} {q} {q₀} {c₀} {ws} cur′ sc₀ iq₀ ks h = AL c₀ ++ ALs ks , pick-row
-    where
-      AL : Pos → List Pos
-      AL y₀ = AnnFan.AL b y₀
-
-      ALs : List Pos → List Pos
-      ALs []       = []
-      ALs (k ∷ ks) = AL k ++ ALs ks
-
-      als-in : ∀ {k ks y} → k ∈ ks → y ∈ AL k → y ∈ ALs ks
-      als-in {ks = k ∷ ks} (here refl) i = ∈-++⁺ˡ i
-      als-in {ks = k ∷ ks} (there j)   i = ∈-++⁺ʳ (AL k) (als-in j i)
-
-      pick-row : ∀ {y e} → Ann b y e → After (cursor nothing rs′) y → rootOf y ≡ rootOf q → y ∈ AL c₀ ++ ALs ks
-      pick-row r a iq with ann-under b r
-      ... | inj₂ (xs , refl) =
-        ⊥-elim (≺-irrefl {body b ⊕ xs} (≺-trans {body b ⊕ xs} {c₀ ⊕ ws} {body b ⊕ xs}
-          (≺-≼-≺ {body b ⊕ xs} {c₀} {c₀ ⊕ ws}
-            (≺-trans {body b ⊕ xs} {s₀ b} {c₀} (body-before xs) (world-after (InvAt.world IS sc₀) (InvAt.real IS sc₀)))
-            (⊑-≼ {c₀} {c₀ ⊕ ws} (ws , refl)))
-          (subst (λ c → After c (body b ⊕ xs)) cur′ a)))
-      ... | inj₁ (y₁ , e₁′ , (zs , refl) , s₁) with c₀ <ᵖ y₁ in e
-      ...   | true = ∈-++⁺ʳ (AL c₀) (als-in k∈ (AnnFan.ann-in b y₁ s₁ r (zs , refl)))
-        where
-          k∈ : y₁ ∈ ks
-          k∈ = h s₁ (to≺ c₀ y₁ e) (trans (sym (rootOf-ext y₁ zs)) (trans iq (sym iq₀)))
-      ...   | false with ≼-split {y₁} {c₀} (λ h′ → subst T e h′)
-      ...     | inj₂ refl = ∈-++⁺ˡ (AnnFan.ann-in b c₀ s₁ r (zs , refl))
-      ...     | inj₁ lt   = ⊥-elim (≺-irrefl {y₁ ⊕ zs} (≺-trans {y₁ ⊕ zs} {c₀ ⊕ ws} {y₁ ⊕ zs} below a′))
-        where
-          a′ : (c₀ ⊕ ws) ≺ (y₁ ⊕ zs)
-          a′ = subst (λ c → After c (y₁ ⊕ zs)) cur′ a
-          below : (y₁ ⊕ zs) ≺ (c₀ ⊕ ws)
-          below = ≺-≼-≺ {y₁ ⊕ zs} {c₀} {c₀ ⊕ ws} (past zs s₁ sc₀ lt) (⊑-≼ {c₀} {c₀ ⊕ ws} (ws , refl))
-
-  -- A run read past the joins: the source's count is the reader's, and
-  -- holds nothing with a begin of the instant met.
-  rest-by : ∀ {Y Z} (U : EmissionSet Y) (V : EmissionSet Z) → SrcTr V → ∀ {pre y₀ e₀ rs js rs₁′} → Met T′ (js ++ rs₁′) → proj₂ (cnt (js ++ rs₁′)) ≡ 0
-          → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt (js ++ rs₁′))))) ∈ js ++ rs₁′
-          → Met (Src b) (pre ++ (y₀ , e₀) ∷ rs) → L.map proj₂ js ≡ L.map out (jl (cnt pre) e₀)
-          → RowsAt Rl rs₁′ ((y₀ , e₀) ∷ rs) → LiftBy V U (js ++ rs₁′) q → RestBy U (js ++ rs₁′) q
-  rest-by U V R {pre} {y₀} {e₀} {rs} {js} {rs₁′} m z {q} bq run jeq ra lf =
-    sim-case (Past.sim-split Rl (Src b) {pre} jeq {r₂ = []} (sym (++-identityʳ ((y₀ , e₀) ∷ rs))) ra (λ ()))
-    where
-      S : List (Pos × Ev (IE X))
-      S = pre ++ (y₀ , e₀) ∷ rs
-
-      Cur : Set
-      Cur = Σ Pos λ c′ → Σ Pos λ c → cursor nothing (js ++ rs₁′) ≡ just c′ × cursor nothing S ≡ just c × Rl c′ c
-            × Σ (Ev (IE X)) λ e₁ → (c , e₁) ∈ (y₀ , e₀) ∷ rs
-
-      SrcRest : Pos → Set
-      SrcRest q₀ = Σ (List Pos) λ ks → ∀ {y e} → V y e → After (cursor nothing S) y → rootOf y ≡ rootOf q₀ → y ∈ ks
-
-      from-cur : ∀ {q₀} → rootOf q₀ ≡ rootOf q → SrcRest q₀ → Cur → RestBy U (js ++ rs₁′) q
-      from-cur {q₀} iq₀ (ks , h) (c′ , c₀ , ec′ , ec₀ , (ws , refl) , e₁ , i₁) =
-        lf {q₀ = q₀} {c₀ = c₀} {ws = ws} ec′ (proj₁ (run-row run (∈-++⁺ʳ pre i₁))) iq₀ ks
-          (λ {y} {e} s a r → h {y} {e} s (subst (λ c → After c y) (sym ec₀) a) r)
-
-      Begun : Set
-      Begun = Σ Pos λ q₀ → (q₀ , out (instEmit (mark begin) (proj₁ (cnt S)))) ∈ S × rootOf q₀ ≡ rootOf q
-
-      from-begin : proj₂ (cnt S) ≡ 0 → Begun → RestBy U (js ++ rs₁′) q
-      from-begin z₀ (q₀ , bq₀ , iq₀) = from-cur {q₀} iq₀ (R run z₀ bq₀) (cur-run js pre ra)
-
-      sim-case : Sim (cnt (js ++ rs₁′)) (cnt S) (values (js ++ rs₁′)) → RestBy U (js ++ rs₁′) q
-      sim-case (inj₁ ceq)          = from-begin (trans (sym (cong proj₂ ceq)) z) (J.src-begin run jeq ra m (λ i → i) bq (cong proj₁ ceq))
-      sim-case (inj₂ (_ , _ , nb)) = ⊥-elim (lookup nb (out-in bq) is-begin)
-
-  -- A RUN HOLDING THE READER'S END has its cursor there, and nothing follows.
-  end-cursor : ∀ {c rs q′} → Run T′ c rs → (q′ , end) ∈ rs → cursor c rs ≡ just q′
-  end-cursor ((((x , _) , _) , _) ∷ run) (here refl) with run-past-end x run
-  ... | refl = refl
-  end-cursor (_ ∷ run) (there i) = end-cursor run i
-
-  rest-end : ∀ {rs′ q′} → Met T′ rs′ → (q′ , end) ∈ rs′ → ∀ q → RestAt rs′ q
-  rest-end {rs′} {q′} m ei q = [] , λ {y} r a _ → ⊥-elim (after r (subst (λ c → After c y) (end-cursor m ei) a))
-    where
-      after : ∀ {y e} → T′ y e → q′ ≺ y → ⊥
-      after r lt with InvAt.quiet IT (proj₁ (run-row m ei)) r lt
-      ... | _ , refl , _ = t-nopin r
-
-  -- PAST A ZERO COUNT THE READER FINISHES THE INSTANT, as its source does.
-  rest : Rest T′
-  rest {rs′} m z {q} bq with read-back b p ng m
-  ... | inj₂ ((_ , ei) , _) = rest-end m ei q
-  ... | inj₁ (j-late h) = ⊥-elim (out-end (proj₁ (h bq)))
-    where out-end : ∀ {x : IE X} → out x ≡ end → ⊥
-          out-end ()
-  ... | inj₁ (j-part h) = ⊥-elim (zero-suc (trans (sym z) (proj₂ (begins-held h bq))))
-  ... | inj₁ (j-read {js = js} {rs₁′} run jeq ra) =
-    rest-by T′ (Src b) (Held.rest HS) m z bq run jeq ra (λ {q₀} {c₀} {ws} {e₁} → lift-rest (proj₁ (run-row m bq)) {rs′ = js ++ rs₁′} {q = q} {q₀ = q₀} {c₀ = c₀} {ws = ws} {e₁ = e₁})
-
-  -- PAST A ZERO COUNT, WHAT THE SOURCE LEAVES OF THE INSTANT IS LEFT:
-  -- a live run read past the joins is the source's, emptying the instant.
-  track-via : ∀ {Y Z} (U : EmissionSet Y) (V : EmissionSet Z) → SrcTr V → (∀ {rs′ q} → LiftBy V U rs′ q) → ∀ {D} → TracksLive D U T′
-  track-via U V R lf m ne u z {q} bq with read-back b p ng m
-  ... | inj₂ ((_ , ei) , _) = ⊥-elim (ne ei)
-  ... | inj₁ (j-late h) = ⊥-elim (out-end (proj₁ (h bq)))
-    where out-end : ∀ {x : IE X} → out x ≡ end → ⊥
-          out-end ()
-  ... | inj₁ (j-part h) = ⊥-elim (zero-suc (trans (sym z) (proj₂ (begins-held h bq))))
-  ... | inj₁ (j-read {js = js} {rs₁′} run jeq ra) =
-    rest-by U V R m z bq run jeq ra (λ {q₀} {c₀} {ws} {e₁} → lf {js ++ rs₁′} {q} {q₀} {c₀} {ws} {e₁})
-
-  -- The reader's own binder: the annotation's rows lie under the source's.
-  track : ∀ {D} → Tracks D (Ann b) T′
-  track = tracks-live (track-via (Ann b) (Src b) (Held.rest HS) (λ {rs′} {q} {q₀} {c₀} {ws} {e₁} → lift-ann {rs′} {q} {q₀} {c₀} {ws} {e₁}))
-
-  -- What the source tracks, the reader tracks.
-  track-src : ∀ {Z} {V : EmissionSet Z} → Tracks (λ _ → ⊤) V (Src b) → ∀ {D} → Tracks D V T′
-  track-src {V = V} T = tracks-live (track-via V V (λ S z bq → T S (λ _ → tt) z bq) (λ {rs′} {q} {q₀} {c₀} {ws} {e₁} → lift-id {U = V} {rs′} {q} {q₀} {c₀} {ws} {e₁}))
 
   ----------------------------------------------------------------------
   -- Idle
@@ -796,8 +540,7 @@ module Reader {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ 
     ; ends    = ends
     ; done    = done
     ; late    = late
-    ; idle    = idle
-    ; rest    = rest }
+    ; idle    = idle }
     where
       routing : ∀ {y m n} → T′ y (out (instEmit (mark m) n)) → Routing m
       routing x with read-row b p x
@@ -883,35 +626,8 @@ placed-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X �
 placed-connected nothing  ρ i env cs g eh p ok fr ep x sh = ReadPlaced.placed eh i ok fr x sh
 placed-connected (just n) ρ i env cs g eh p ok fr ep x sh = ReadPlaced.placed eh i ok fr x sh
 
--- Two binders of a scope: one, or one bound outside the other.
-data Order {Γ : List Set} {A : Set} (i : A ∈ Γ) : ∀ {Y} → Y ∈ Γ → Set₁ where
-  same  : Order i i
-  outer : ∀ {Y} {j : Y ∈ Γ} → Older i j → Order i j
-  inner : ∀ {Y} {j : Y ∈ Γ} → Older j i → Order i j
-
-order : ∀ {Γ : List Set} {A Y : Set} (i : A ∈ Γ) (j : Y ∈ Γ) → Order i j
-order (here refl) (here refl) = same
-order (here _)    (there _)   = outer o-here
-order (there _)   (here _)    = inner o-here
-order (there i)   (there j) with order i j
-... | same    = same
-... | outer o = outer (o-there o)
-... | inner o = inner (o-there o)
-
--- A reader tracks every binder in scope: its own as its source's rows,
--- any other as its source does.
-tracks-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ) → TracksD m ρ (connected i)
-tracks-connected nothing ρ i env cs g eh p ok fr ep j with order i j
-... | same    = Reader.track (EnvHeld.bound eh i) p (apart-at (proj₁ fr) i) ep (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok)
-... | outer o = Reader.track-src (EnvHeld.bound eh i) p (apart-at (proj₁ fr) i) ep (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok) (EnvHeld.older eh i j o)
-... | inner o = Reader.track-src (EnvHeld.bound eh i) p (apart-at (proj₁ fr) i) ep (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok) (EnvHeld.newer eh i j o)
-tracks-connected (just n) ρ i env cs g eh p ok fr ep j with order i j
-... | same    = Reader.track (EnvHeld.bound eh i) p (apart-at (proj₁ fr) i) ep (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok)
-... | outer o = Reader.track-src (EnvHeld.bound eh i) p (apart-at (proj₁ fr) i) ep (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok) (EnvHeld.older eh i j o)
-... | inner o = Reader.track-src (EnvHeld.bound eh i) p (apart-at (proj₁ fr) i) ep (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok) (EnvHeld.newer eh i j o)
-
 held-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ) → IH m ρ (connected i)
 held-connected nothing  ρ i = ih (λ env cs g eh p ok fr ep → Reader.held (EnvHeld.bound eh i) p (apart-at (proj₁ fr) i) ep
-                                 (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok)) (placed-connected nothing ρ i) (tracks-connected nothing ρ i)
+                                 (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok)) (placed-connected nothing ρ i)
 held-connected (just n) ρ i = ih (λ env cs g eh p ok fr ep → Reader.held (EnvHeld.bound eh i) p (apart-at (proj₁ fr) i) ep
-                                 (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok)) (placed-connected (just n) ρ i) (tracks-connected (just n) ρ i)
+                                 (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok)) (placed-connected (just n) ρ i)
