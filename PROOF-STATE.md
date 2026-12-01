@@ -252,10 +252,11 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 
 Unproven: past a zero count only finitely many rows of the instant last
 begun remain, read off the source run that lays the scan's run out
-(`Laid`). Open: why the source has finitely many rows of that instant
-past the run — the zero count must say each branch let go of it.
-Settled by a body for one `Laid` leaf, or a source looping in the
-instant past a zero count.
+(`Laid`). Open: split by the instant's world. In a branch's own world the
+scan's counter for it holds its routes, so the zero is its own (`Rest`).
+In a binder's, the branch's rows lie under the binder's past its zero:
+finitely many, all marks, each answered finitely. Settled by a body for
+`laid-trig`, or a branch answering a binder's mark without end.
 
 Members: `laid-rest`, `laid-trig`, `laid-real`, `laid-bind`.
 
