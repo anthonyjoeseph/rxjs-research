@@ -490,13 +490,12 @@ module Attributed {A X : Set} {f : X → List A} (sv : Single f) {t : EmissionSe
   ------------------------------------------------------------------------
   -- An instant over
 
-  -- No value of `l`'s instant left in `u`, none of `k`'s in `t`.
-  left-ut : ∀ {k l} → Img k l → Left f u l → Left [_] t k
-  left-ut al lu {m} {a} tm km same with vimg tm
-  ... | m′ , am , vrow um fx with trans (sym (lu um (img-mono al am km) (from (inst am al) same))) fx
-  ...   | ()
-
   private
+    left-ut : ∀ {k l} → Img k l → Left f u l → Left [_] t k
+    left-ut al lu {m} {a} tm km same with vimg tm
+    ... | m′ , am , vrow um fx with trans (sym (lu um (img-mono al am km) (from (inst am al) same))) fx
+    ...   | ()
+
     left-tu : ∀ {k l x} → Img k l → u l (out x) → One f x → Left [_] t k → Left f u l
     left-tu al ul (_ , fl) lt {m} {x} um lm same with sv x
     ... | inj₁ f0       = f0

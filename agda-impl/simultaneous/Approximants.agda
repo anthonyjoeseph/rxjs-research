@@ -180,9 +180,9 @@ module Toward {A : Set} (s : Obs Timeline [] A) where
   value-up f n nk with Nths.nth-val (V f (tₙ n)) nk
   ... | vrow r _ = up n r tt
 
-  -- NO VALUE LEFT IN THE MEANING is none left in any approximant.
-  left-down : ∀ {B : Set} (f : A → List B) {q} → Left f t q → ∀ m → Left f (tₙ m) q
-  left-down f lf m {k} x qk ik = lf (proj₁ (upto (up m x tt) {k} (≼-refl {k})) x) qk ik
+  private
+    left-down : ∀ {B : Set} (f : A → List B) {q} → Left f t q → ∀ m → Left f (tₙ m) q
+    left-down f lf m {k} x qk ik = lf (proj₁ (upto (up m x tt) {k} (≼-refl {k})) x) qk ik
 
   -- AN INSTANT OVER IN THE MEANING is over in every deep enough approximant.
   over-down : ∀ {B : Set} (f : A → List B) {q x} → t q (out x) → Over f t (just q)
@@ -419,33 +419,6 @@ module _ {A : Set} (o : SObs [] A) where
 
             from′ : Over [_] (events o) (just k′) → Over valuesOf (elaborated o) (just k)
             from′ ov = from-at (TE.over-down [_] (proj₁ (proj₂ (value-row [_] ne))) ov)
-
-    -- No value of the elaborated value's instant left, none of its
-    -- counterpart's: a plain value past it is shown, deep enough, beside
-    -- the counterpart.
-    erase-left : ∀ {i k k′ a b} → Nth (VX o) i k a → Live (elaborated o) k → Nth (VE o) i k′ b → Live (events o) k′
-               → Left valuesOf (elaborated o) k → Left [_] (events o) k′
-    erase-left {i} {k} {k′} {a} {b} nx _ ne _ lf {r} {c} er qr ir = both (TX.value-down valuesOf nx) (TE.value-down [_] ne) (TE.down er tt)
-      where
-        at : ∀ m → AgreeTo k (elaborated o) (TX.tₙ m) → AgreeTo k′ (events o) (TE.tₙ m) → AgreeTo r (events o) (TE.tₙ m) → c ∷ [] ≡ []
-        at m aX aE aR =
-          subst (λ q → Left [_] (TE.tₙ m) q) (Nths.nth-fun (V [_] (TE.tₙ m)) (proj₂ (proj₂ r₀)) nem)
-            (Erₙ.left-ut m o (proj₁ (proj₂ r₀)) (TX.left-down valuesOf lf m))
-            (proj₁ (upto aR {r} (≼-refl {r})) er) qr ir
-          where
-            nxm : Nth (V valuesOf (TX.tₙ m)) i k a
-            nxm = nth-ag aX valuesOf (≼-refl {k}) nx
-            nem : Nth (V [_] (TE.tₙ m)) i k′ b
-            nem = nth-ag aE [_] (≼-refl {k′}) ne
-            r₀ : Σ Pos λ k₀ → Attribution.Img (erasingₙ m o) k₀ k × Nth (V [_] (TE.tₙ m)) i k₀ a
-            r₀ = Erₙ.nth-ut m o nxm
-
-        both : (Σ ℕ λ N → ∀ m → N ≤ m → AgreeTo k (elaborated o) (TX.tₙ m)) → (Σ ℕ λ N → ∀ m → N ≤ m → AgreeTo k′ (events o) (TE.tₙ m))
-             → (Σ ℕ λ N → ∀ m → N ≤ m → AgreeTo r (events o) (TE.tₙ m)) → c ∷ [] ≡ []
-        both (N₁ , agX) (N₂ , agE) (N₃ , agR) =
-          let m = (N₁ ⊔ N₂) ⊔ N₃
-          in at m (agX m (≤-trans (proj₁ (past₂ N₁ N₂)) (m≤m⊔n (N₁ ⊔ N₂) N₃))) (agE m (≤-trans (proj₂ (past₂ N₁ N₂)) (m≤m⊔n (N₁ ⊔ N₂) N₃)))
-                  (agR m (m≤n⊔m (N₁ ⊔ N₂) N₃))
 
     erase-end : (Σ Pos λ c → elaborated o c end × Live (elaborated o) c) ⇔ (Σ Pos λ c′ → events o c′ end × Live (events o) c′)
     erase-end = mk⇔ to′ from′

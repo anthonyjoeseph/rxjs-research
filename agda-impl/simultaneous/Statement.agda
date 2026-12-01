@@ -44,7 +44,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; subst; sym) rena
 
 open import denotation.EmissionSet using (EmissionSet)
 open import simultaneous.SObs using (SObs)
-open import simultaneous.Relations using (events; batched; Met; ranked; Closes; Settles; Ends; joined; values; stampedᴰ; stampedᴮ; grouped;
+open import simultaneous.Relations using (events; batched; Met; ranked; Closes; Ends; joined; values; stampedᴰ; stampedᴮ; grouped;
   Groups; Batches; Erases; EndsWith)
 open import simultaneous.Batcher using (batcher-ends)
 open import simultaneous.Closing using (batches)
@@ -65,7 +65,7 @@ grouping : ∀ {A} {b x} {e : EmissionSet A} → Batches b x → Erases x e → 
 grouping {b = b} {x} {e} bat era bend = sound , complete , ends-out , ends-in
   where
     sound : ∀ {rs} → Met (ranked b) rs →
-            Σ _ λ rs′ → Σ Bool λ ov → Met (ranked e) rs′ × Settles [_] e rs′ ov ×
+            Σ _ λ rs′ → Σ Bool λ ov → Met (ranked e) rs′ × Closes [_] e rs′ ov ×
             Prefix _≡_ (stampedᴮ rs) (grouped ov (stampedᴰ rs′))
     sound {rs} m with proj₁ bat m
     ... | rx , ov , mx , cl , p with proj₁ era {ov = ov} mx cl

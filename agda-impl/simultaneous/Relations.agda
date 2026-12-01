@@ -183,17 +183,6 @@ Closes : ∀ {A B : Set} → (A → List B) → EmissionSet A → List (Pos × E
 Closes f t rs false = ⊤
 Closes f t rs true  = Over f t (lastValue f rs)
 
--- The instant of the value at `q` has no value left to show.
-Settled : ∀ {A B : Set} → (A → List B) → EmissionSet A → Maybe Pos → Set
-Settled f t nothing  = ⊤
-Settled f t (just q) = Left f t q
-
--- What a shown grouping may keep: its last group once no value of its
--- instant is left, whether or not the run ever leaves the instant.
-Settles : ∀ {A B : Set} → (A → List B) → EmissionSet A → List (Pos × Ev (ℕ × A)) → Bool → Set
-Settles f t rs false = ⊤
-Settles f t rs true  = Settled f t (lastValue f rs)
-
 -- The rows met include the completion.
 Ends : ∀ {A} → List (Pos × Ev A) → Set
 Ends rs = Any (λ r → proj₂ r ≡ end) rs
@@ -203,8 +192,8 @@ Ends rs = Any (λ r → proj₂ r ≡ end) rs
 
 -- `b` IS THE GROUPING OF `e`.  Whatever a subscriber to `b` has been
 -- shown is within the grouping of what a subscriber to `e` has, the last
--- group counted only once no value of its instant is left; whatever that
--- grouping allows, once its instant is over, `b` shows; and `b` completes exactly
+-- group counted only once its instant is over; whatever that grouping
+-- allows, once its instant is over, `b` shows; and `b` completes exactly
 -- when `e` does, its values all out.  A run need not end, so the first
 -- two are directions over prefixes; an instant that never ends is never
 -- released, so `ones` batched shows nothing, as specified.  At the end
@@ -217,7 +206,7 @@ Ends rs = Any (λ r → proj₂ r ≡ end) rs
 --   values-only prefix corollary of `spec` would consume.
 Groups : ∀ {A} → EmissionSet (IE (List A)) → EmissionSet A → Set
 Groups b e =
-  (∀ {rs} → Met (ranked b) rs → Σ _ λ rs′ → Σ Bool λ ov → Met (ranked e) rs′ × Settles [_] e rs′ ov × Prefix _≡_ (stampedᴮ rs) (grouped ov (stampedᴰ rs′))) ×
+  (∀ {rs} → Met (ranked b) rs → Σ _ λ rs′ → Σ Bool λ ov → Met (ranked e) rs′ × Closes [_] e rs′ ov × Prefix _≡_ (stampedᴮ rs) (grouped ov (stampedᴰ rs′))) ×
   (∀ {rs′ ov} → Met (ranked e) rs′ → Closes [_] e rs′ ov → Σ _ λ rs → Met (ranked b) rs × Prefix _≡_ (grouped ov (stampedᴰ rs′)) (stampedᴮ rs)) ×
   (∀ {rs} → Met b rs → Ends rs → Σ _ λ rs′ → Met e rs′ × Ends rs′ × joined rs ≡ values rs′) ×
   (∀ {rs′} → Met e rs′ → Ends rs′ → Σ _ λ rs → Met b rs × Ends rs × values rs′ ≡ joined rs)
@@ -226,23 +215,22 @@ Groups b e =
 -- The pieces `spec` is assembled from
 
 -- THE ERASURE: the elaborated run, marks dropped, is the plain run stamp
--- for stamp — a prefix of either, its last instant settled or over or
--- neither, is a prefix of the other with the same stamped values and the
--- same instant settled or over — and complete exactly when it is.
+-- for stamp — a prefix of either, its last instant over or not, is a
+-- prefix of the other with the same stamped values and the same instant
+-- over — and complete exactly when it is.
 Erases : ∀ {A} → EmissionSet (IE A) → EmissionSet A → Set
 Erases x e =
-  (∀ {rx ov} → Met (ranked x) rx → Settles valuesOf x rx ov → Σ _ λ rs′ → Met (ranked e) rs′ × Settles [_] e rs′ ov × stampedᴮ rx ≡ stampedᴰ rs′) ×
+  (∀ {rx ov} → Met (ranked x) rx → Closes valuesOf x rx ov → Σ _ λ rs′ → Met (ranked e) rs′ × Closes [_] e rs′ ov × stampedᴮ rx ≡ stampedᴰ rs′) ×
   (∀ {rs′ ov} → Met (ranked e) rs′ → Closes [_] e rs′ ov → Σ _ λ rx → Met (ranked x) rx × Closes valuesOf x rx ov × stampedᴰ rs′ ≡ stampedᴮ rx) ×
   (∀ {rx} → Met x rx → Ends rx → Σ _ λ rs′ → Met e rs′ × Ends rs′ × vals rx ≡ values rs′) ×
   (∀ {rs′} → Met e rs′ → Ends rs′ → Σ _ λ rx → Met x rx × Ends rx × values rs′ ≡ vals rx)
 
 -- THE BATCHER: the batches, each with its stamp, are the spec's grouping
--- of the elaborated run's stamped values: what is shown keeps the last
--- group only once no value of its instant is left, and the last group is
--- shown once its instant is over.
+-- of the elaborated run's stamped values, the last group once its
+-- instant is over.
 Batches : ∀ {A} → EmissionSet (IE (List A)) → EmissionSet (IE A) → Set
 Batches b x =
-  (∀ {rs} → Met (ranked b) rs → Σ _ λ rx → Σ Bool λ ov → Met (ranked x) rx × Settles valuesOf x rx ov × Prefix _≡_ (stampedᴮ rs) (grouped ov (stampedᴮ rx))) ×
+  (∀ {rs} → Met (ranked b) rs → Σ _ λ rx → Σ Bool λ ov → Met (ranked x) rx × Closes valuesOf x rx ov × Prefix _≡_ (stampedᴮ rs) (grouped ov (stampedᴮ rx))) ×
   (∀ {rx ov} → Met (ranked x) rx → Closes valuesOf x rx ov → Σ _ λ rs → Met (ranked b) rs × Prefix _≡_ (grouped ov (stampedᴮ rx)) (stampedᴮ rs))
 
 -- The batcher completes exactly when what it batches does, all of it out.
