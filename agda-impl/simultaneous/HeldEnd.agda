@@ -241,7 +241,7 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
 
       least : ∀ {k e} → σ₁ k e → Visible e → After (cursor nothing rs₀) k → y ≼ k
       least {e = end}   σk _ _  = proj₂ ry (proj₁ σk)
-      least {e = out _} σk _ ak = ⊥-elim (≺-irrefl {_} (≺-≼-≺ (≺-≼-≺ (row-before σk (λ ())) yw) (nxt σk ak)))
+      least {k} {e = out _} σk _ ak = ⊥-elim (≺-irrefl {k} (≺-≼-≺ {k} {w₀} {k} (≺-≼-≺ {k} {y} {w₀} (row-before σk (λ ())) yw) (nxt σk ak)))
       least {e = skip}  _ () _
       least {e = pin _} _ () _
 
@@ -255,7 +255,7 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
 
       at-z : Flat.at S₁ ≡ nameOf z × Σ ℕ λ k → Flat.outer S₁ ≡ suc k
       at-z = outer-held r₁ ⊥ mt₁
-        (λ i ik → no-over (proj₁ (run-row∈ mt (∈-++⁺ˡ (∈-++⁺ˡ i)))) (≺-trans (met-before r₁ mt₁ i) zq) (trans ik izQ))
+        (λ {k} i ik → no-over (proj₁ (run-row∈ mt (∈-++⁺ˡ (∈-++⁺ˡ i)))) (≺-trans {k} {z} {Q} (met-before r₁ mt₁ i) zq) (trans ik izQ))
         [ (λ f → f) , ⊥-elim ]′
         (λ mk kz _ → ≺-irrefl {z} (subst (_≺ z) (od-one mk mz) kz))
         cv
@@ -301,7 +301,7 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       up : ∀ h → Up N (proj₁ (past op init (r₁ ++ (z , out xz) ∷ r₂)))
       up h = let (a , k , o) = at-z
              in subst (λ o′ → Up N (proj₁ o′)) (sym split≡)
-                  (past-up op _ r₂ calm (done-up op (past op init r₁) n h (trans a nzQ , k , o)))
+                  (past-up op (react op (past op init r₁) xz) r₂ calm (done-up op (past op init r₁) n h (trans a nzQ , k , o)))
 
       split : ∀ b → (isZero (Flat.active S₁) ∧ isZero (Flat.queue S₁)) ≡ b → EndTot (r₁ ++ (z , out xz) ∷ r₂) Q
       split false h = close-busy r₁ mt σc nx h
