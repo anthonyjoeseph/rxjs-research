@@ -50,7 +50,8 @@ open import simultaneous.Layers using (run-tail; run-after; run-++; cursor-in) r
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.ScanPast using (run-catch; past-split)
 open import simultaneous.ScanCalm using (Up; Calm; c-none; c-track; c-value; c-begin; c-stop; c-mark; done-up; past-up)
-open import simultaneous.CombSent using (closer-good)
+open import simultaneous.CombSent using (closer-good; close-at)
+open import simultaneous.DenRows using (hot-out)
 open import simultaneous.HeldBase using (EnvHeld; module FlatHots; IH; Fresh)
 open import simultaneous.HeldSrc using (module CombSrc; o-value; o-done)
 open import simultaneous.HeldReal using (module CombReal)
@@ -99,9 +100,6 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
     close-met : ∀ rx₁ {c w zs rx₂} → Met M (rx₁ ++ (c ⊕ [ sub w ] ⊕ zs , end) ∷ rx₂) → σ₂ c end
               → Σ Pos λ z → Σ Pos λ n → M z (out (odx n)) × z ≺ (c ⊕ [ sub w ] ⊕ zs)
 
-    -- THE CLOSER SENDS ONE `outerDone`.
-    od-one : ∀ {k z n n′} → M k (out (odx n)) → M z (out (odx n′)) → k ≡ z
-
     -- WITH A LANE RUNNING OR QUEUED AT THE CLOSER'S `outerDone`, an end
     -- past the closer's still finds a route the scan counts: the mark
     -- cuts the outer's, and the lanes' last `laneDone` holds theirs, as
@@ -110,6 +108,14 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
                → ¬ Ex cs′ (c ⊕ [ sub w ] ⊕ zs)
                → (isZero (Flat.active (proj₁ (past op init r₁))) ∧ isZero (Flat.queue (proj₁ (past op init r₁)))) ≡ false
                → EndTot (r₁ ++ (z , out (odx n)) ∷ r₂) (c ⊕ [ sub w ] ⊕ zs)
+
+  -- THE CLOSER SENDS ONE `outerDone`: its branch is subscribed at one
+  -- place, and the mark lies one fixed step under the outer's one end.
+  od-one : ∀ {k z n n′} → M k (out (odx n)) → M z (out (odx n′)) → k ≡ z
+  od-one mk mz with hot-out (close-at tk env′ m P mk) | hot-out (close-at tk env′ m P mz)
+  ... | _ , σk , _ , refl | _ , σz , _ , refl with CD.done-at (proj₁ σk) | CD.done-at (proj₁ σz)
+  ...   | _ , ry , refl | _ , ry′ , refl with end-uniq I₁ (proj₁ ry) (proj₁ ry′)
+  ...     | refl = refl
 
   -- A row under the closer's subscription lies in an exempt burst.
   ex-p₀ : ∀ vs → Ex cs′ (p₀ ⊕ vs)

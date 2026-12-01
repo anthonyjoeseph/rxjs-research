@@ -98,6 +98,39 @@ module _ {Δ A B} (tk : E (IE B ∷ IE B ∷ IE A ∷ Δ) (ℕ × Routes)) (env 
   ... | _ , b′ , _ , l″ , _ with map-out′ (λ e → just (inj₁ (b′ , e))) (approx n (branch b′) env) _ l″
   ...   | _ , l‴ , refl = _ , branch-ev (just n) b′ l‴
 
+  -- THE CLOSER'S BRANCH IS SUBSCRIBED AT ONE PLACE: the second of the
+  -- source's parts, the first of its concat, the third of its branches.
+  closeAt : Pos → Pos
+  closeAt P = ((((((P ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) ⊕ [ ix 2 ]) ⊕ [ ix 1 ])
+
+  close-at : ∀ m P {q y} → enter (ev m Src env) P q (out (just (inj₁ (closeB , y)))) → enter (⟦ branch closeB ⟧ env) (closeAt P) q (out y)
+  close-at nothing P r with merge-out (λ a → ⟦ fed tk a ⟧ env) (Op.of (true ∷ false ∷ [])) P (take-at going (⟦ Fed ⟧ env) P r)
+  ... | _ , true , _ , l , _ with map-out′ _ (⟦ tk ⟧ env) _ l
+  ...   | _ , _ , ()
+  close-at nothing P r | _ , false , (on-out at-out , _) , l , _ with Cat.cat-out (λ c → ⟦ Cat-of c ⟧ env) _ l
+  ... | inj₂ (_ , l′) with of-mem _ 0 (nothing ∷ []) (proj₁ l′)
+  ...   | here ()
+  ...   | there ()
+  close-at nothing P r | _ , false , (on-out at-out , _) , l , _ | inj₁ l′
+    with merge-out (λ b → ⟦ Tag b ⟧ env) (Op.of (outerB ∷ laneB ∷ closeB ∷ [])) _ l′
+  ... | _ , b′ , ob , l″ , _ with map-out′ (λ e → just (inj₁ (b′ , e))) (⟦ branch b′ ⟧ env) _ l″
+  ...   | _ , l‴ , refl with ob
+  ...     | (on-out (on-out at-out) , _) = l‴
+  close-at nothing P r | _ , false , (on-out (on-out ()) , _) , _ , _
+  close-at (just n) P r with merge-out (λ a → approx n (fed tk a) env) (Op.of (true ∷ false ∷ [])) P (take-at going (approx n Fed env) P r)
+  ... | _ , true , _ , l , _ with map-out′ _ (approx n tk env) _ l
+  ...   | _ , _ , ()
+  close-at (just n) P r | _ , false , (on-out at-out , _) , l , _ with Cat.cat-out (λ c → approx n (Cat-of c) env) _ l
+  ... | inj₂ (_ , l′) with of-mem _ 0 (nothing ∷ []) (proj₁ l′)
+  ...   | here ()
+  ...   | there ()
+  close-at (just n) P r | _ , false , (on-out at-out , _) , l , _ | inj₁ l′
+    with merge-out (λ b → approx n (Tag b) env) (Op.of (outerB ∷ laneB ∷ closeB ∷ [])) _ l′
+  ... | _ , b′ , ob , l″ , _ with map-out′ (λ e → just (inj₁ (b′ , e))) (approx n (branch b′) env) _ l″
+  ...   | _ , l‴ , refl with ob
+  ...     | (on-out (on-out at-out) , _) = branch-ev (just n) closeB l‴
+  close-at (just n) P r | _ , false , (on-out (on-out ()) , _) , _ , _
+
   -- A tracker's row the source sends is the trackers', at the same row.
   sent-track : ∀ m P {q x} → enter (ev m Src env) P q (out (just (inj₂ x))) → Σ Pos λ s → enter (ev m tk env) s q (out x)
   sent-track nothing P r with merge-out (λ a → ⟦ fed tk a ⟧ env) (Op.of (true ∷ false ∷ [])) P (take-at going (⟦ Fed ⟧ env) P r)
