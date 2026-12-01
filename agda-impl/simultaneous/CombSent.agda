@@ -23,12 +23,14 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst
 open import Data.Empty using (⊥; ⊥-elim)
 
 open import Tree using (mergeᶠ; takeWhile; flatMap; of; map; connected)
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; last; sub; _⊕_)
+open import denotation.Position using (Pos; Path; Label; root; _≟ᵖ_; ix; last; sub; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Den; EmissionSet; enter; DenEnv; ⟦_⟧; approx; out; end; Reach; InE; at-out; on-out;
   Ended; After; LaneOf; _≺_; _≼_; map-end; hot; coldAt; Rejoin; shown; ended; late; module Op; module TakeWhile; module Merge; module Bounded; module Values)
 open import denotation.Events using (ofᴱ; <ᵖ-part; <ᵖ-apart)
-open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-≼-≺; ≼-refl; ≺→≼; ≺-ext; ≼-split)
+open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-≼-≺; ≼-refl; ≺→≼; ≺-ext; ≼-split; ≺-absurd)
+open import denotation.Laws.Truth using () renaming (past to ix≺last)
+open import simultaneous.BranchSplit using (OwnOf; idx; of-own)
 open import denotation.Laws.Cut using (ix-asc)
 open import denotation.Laws.Worlds using (⊕-assoc; ⊕-identityʳ; Lawful; Hots)
 open import denotation.Laws.Worlds.Leaves using (of-reach; of-end; of-idx)
@@ -279,31 +281,59 @@ module Two {X : Set} (x y : X) (p : Pos) where
       nx (on-out at-out , _) _    = ≼-refl {p ⊕ [ ix 1 ]}
       nx (on-out (on-out ()) , _) _
 
+-- A position under another.
+Under : Pos → Pos → Set
+Under P w = Σ Path λ us → w ≡ P ⊕ us
+
+under-ext : ∀ {P w} → Under P w → ∀ zs → Under P (w ⊕ zs)
+under-ext {P} (us , refl) zs = us ++ zs , ⊕-assoc P us zs
+
+-- Every branch's reader, each subscribed under `P`, has ended by `c`.
+AllEnded : ∀ {Y : Set} → Pos → (Branch → Den Y) → Pos → Set
+AllEnded P Br c = ∀ b → Σ Pos λ w → Under P w × Ended (enter (Br b) w) c
+
 -- WHERE A ROW OF THE SOURCE LIES: under its subscription, or past a
--- branch's end, that branch's reader itself so placed.
+-- branch's end, every branch's reader, each subscribed under it, ended.
 data Where {Y : Set} (P : Pos) (Br : Branch → Den Y) : Pos → Set where
   under : ∀ zs → Where P Br (P ⊕ zs)
-  past  : ∀ {b w c} zs → Where P Br w → enter (Br b) w c end → Where P Br (c ⊕ zs)
+  past  : ∀ {b w c} zs → Under P w → enter (Br b) w c end → AllEnded P Br c → Where P Br (c ⊕ zs)
 
 where-ext : ∀ {Y P} {Br : Branch → Den Y} {c} → Where P Br c → ∀ ys → Where P Br (c ⊕ ys)
 where-ext {P = P} {Br} (under zs) ys = subst (Where P Br) (sym (⊕-assoc P zs ys)) (under (zs ++ ys))
-where-ext {P = P} {Br} (past {c = c} zs w x) ys = subst (Where P Br) (sym (⊕-assoc c zs ys)) (past (zs ++ ys) w x)
+where-ext {P = P} {Br} (past {c = c} zs u x a) ys = subst (Where P Br) (sym (⊕-assoc c zs ys)) (past (zs ++ ys) u x a)
 
-where-at : ∀ {Y P} {Br : Branch → Den Y} → Where P Br P
-where-at {P = P} {Br} = subst (Where P Br) (⊕-identityʳ P) (under [])
+where-under : ∀ {Y P} {Br : Branch → Den Y} {w} → Under P w → Where P Br w
+where-under (us , refl) = under us
 
 where-map : ∀ {Y P} {Br Br′ : Branch → Den Y} → (∀ b {w c} → enter (Br b) w c end → enter (Br′ b) w c end)
           → ∀ {c} → Where P Br c → Where P Br′ c
-where-map g (under zs)    = under zs
-where-map g (past zs w x) = past zs (where-map g w) (g _ x)
+where-map g (under zs)      = under zs
+where-map g (past zs u x a) = past zs u (g _ x) λ b → let (w , uw , c₀ , y , h) = a b in w , uw , c₀ , g b y , h
+
+-- Where a concat's first lane starts.
+s₀′ : Pos → Pos
+s₀′ s₀ = s₀ ⊕ (ix 0 ∷ ix 1 ∷ [])
 
 -- THE CONCAT'S END KEEPS what its subscription and its lanes' ends keep,
 -- for a property every extension keeps: each lane's end lies where its
 -- start does, and a start where its value or the end that frees it does.
-module CatGood {X : Set} (G : Bool → Den X) (Good : Pos → Set) (ext : ∀ {c} → Good c → ∀ zs → Good (c ⊕ zs))
-               (lane-good : ∀ a {s c} → Good s → enter (G a) s c end → Good c) (s₀ : Pos) (g₀ : Good s₀) where
+module CatGood {X : Set} (G : Bool → Den X) (Good : Pos → Set) (ext : ∀ {c} → Good c → ∀ zs → Good (c ⊕ zs)) (s₀ : Pos)
+               (lane-good : ∀ a {s c} → Good s → (a ≡ true → s ≡ s₀′ s₀) → enter (G a) s c end → Good c) (g₀ : Good s₀) where
   private
     module Bd = Bounded 1 G (enter (Op.of (true ∷ false ∷ [])) s₀)
+
+  -- The first lane starts at once, under its value.
+  first-start : ∀ i {q a s} → Values.Nth (enter (Op.of (true ∷ false ∷ [])) s₀) i q a → Bd.Starts i q (Bd.Sched i) s → a ≡ true → s ≡ s₀′ s₀
+  first-start _ (Values.first r _) (Bd.room _) refl with of-two s₀ r
+  ... | inj₁ (refl , _) = ⊕-assoc s₀ [ ix 0 ] [ ix 1 ]
+  ... | inj₂ (_ , ())
+  first-start _ (Values.first _ _) (Bd.freed () _) refl
+  first-start _ (Values.first _ _) (Bd.queued () _ _ _ _) refl
+  first-start _ (Values.next n r lt _) _ refl with of-two s₀ r
+  ... | inj₂ (_ , ())
+  ... | inj₁ (refl , _) with of-two s₀ (nth-row n)
+  ...   | inj₁ (refl , _) = ⊥-elim (≺-irrefl {s₀ ⊕ [ ix 0 ]} lt)
+  ...   | inj₂ (refl , _) = ⊥-elim (≺-absurd {s₀ ⊕ [ ix 0 ]} {s₀ ⊕ [ ix 1 ]} (ix-asc s₀ (s≤s z≤n)) lt)
 
   outer-good : ∀ {q a} → enter (Op.of (true ∷ false ∷ [])) s₀ q (out a) → Good q
   outer-good (x , _) with of-at s₀ 0 _ x
@@ -312,7 +342,7 @@ module CatGood {X : Set} (G : Bool → Den X) (Good : Pos → Set) (ext : ∀ {c
   mutual
     lane-end : ∀ i {q a s c} → Values.Nth (enter (Op.of (true ∷ false ∷ [])) s₀) i q a → Bd.Starts i q (Bd.Sched i) s
              → After (G a) s c end → Good c
-    lane-end i nt st (x , _) = lane-good _ (starts i st (outer-good (nth-row nt))) x
+    lane-end i nt st (x , _) = lane-good _ (starts i st (outer-good (nth-row nt))) (first-start i nt st) x
 
     starts : ∀ i {q s} → Bd.Starts i q (Bd.Sched i) s → Good q → Good s
     starts i (Bd.room _)           gq = ext gq [ ix 1 ]
@@ -382,18 +412,18 @@ closer-good : ∀ m {Δ A B} (t : EmissionSet (IE A)) (env : DenEnv Δ) → Lawf
             → (∀ {c} → Good c → ∀ zs → Good (c ⊕ zs)) → (∀ {c} → t c end → Good c)
             → ∀ s → Good s → ∀ {c} → enter (ev m (closer {Δ} {A} {B}) (hot t All.∷ env)) s c end → Good c
 closer-good nothing {Δ} {A} {B} t env L Good ext t-end s gs x =
-  CatGood.cat-end (λ b → ⟦ Clo {Δ} {A} {B} b ⟧ (hot t All.∷ env)) Good ext lane s gs x
+  CatGood.cat-end (λ b → ⟦ Clo {Δ} {A} {B} b ⟧ (hot t All.∷ env)) Good ext s lane gs x
   where
-    lane : ∀ a {s c} → Good s → enter (⟦ Clo {Δ} {A} {B} a ⟧ (hot t All.∷ env)) s c end → Good c
-    lane true  {s} gs x = EachEnd.each-end closing t L Good (λ g l _ → ext g [ l ]) t-end s gs x
-    lane false {s} gs x with of-end s 0 (marked outerDone ∷ []) (proj₁ x)
+    lane : ∀ a {s c} → Good s → _ → enter (⟦ Clo {Δ} {A} {B} a ⟧ (hot t All.∷ env)) s c end → Good c
+    lane true  {s} gs _ x = EachEnd.each-end closing t L Good (λ g l _ → ext g [ l ]) t-end s gs x
+    lane false {s} gs _ x with of-end s 0 (marked outerDone ∷ []) (proj₁ x)
     ... | refl = ext gs [ last ]
 closer-good (just n) {Δ} {A} {B} t env L Good ext t-end s gs x =
-  CatGood.cat-end (λ b → approx n (Clo {Δ} {A} {B} b) (hot t All.∷ env)) Good ext lane s gs x
+  CatGood.cat-end (λ b → approx n (Clo {Δ} {A} {B} b) (hot t All.∷ env)) Good ext s lane gs x
   where
-    lane : ∀ a {s c} → Good s → enter (approx n (Clo {Δ} {A} {B} a) (hot t All.∷ env)) s c end → Good c
-    lane true  {s} gs x = EachEnd.each-end closing t L Good (λ g l _ → ext g [ l ]) t-end s gs x
-    lane false {s} gs x with of-end s 0 (marked outerDone ∷ []) (proj₁ x)
+    lane : ∀ a {s c} → Good s → _ → enter (approx n (Clo {Δ} {A} {B} a) (hot t All.∷ env)) s c end → Good c
+    lane true  {s} gs _ x = EachEnd.each-end closing t L Good (λ g l _ → ext g [ l ]) t-end s gs x
+    lane false {s} gs _ x with of-end s 0 (marked outerDone ∷ []) (proj₁ x)
     ... | refl = ext gs [ last ]
 
 -- THE SOURCE'S PIECES, as any reading of it gives them: the trackers
@@ -413,25 +443,40 @@ module SrcEnd {B : Set} (F G : Bool → Den (Maybe (Input B))) (T : Branch → D
   W : Pos → Set
   W = Where P Br
 
-  -- The branches' merge ends at its outer's end, or past a branch's.
-  own-end : ∀ {s c} → W s → enter (G true) s c end → W c
-  own-end {s} {c} ws x with subst (λ d → enter d s c end) eT x
+  -- The branches' merge done, every branch's reader has ended.
+  own-all : ∀ {s c} → Under P s → Merge.Done T (enter (Op.of OwnOf) s) c → AllEnded P Br c
+  own-all {s} {c} us ((o₀ , (e₀ , _) , o₀c) , lanes) b′ with of-end s 0 OwnOf e₀
+  ... | refl with lanes (of-own b′ s) tt (≺-≼-≺ {s ⊕ [ ix (idx b′) ]} {s ⊕ [ last ]} {c} (ix≺last s (idx b′)) o₀c) (λ ())
+  ...   | c₀ , (l′ , _) , c₀c with subst (λ d → enter d ((s ⊕ [ ix (idx b′) ]) ⊕ [ ix 1 ]) c₀ end) (eB b′) l′
+  ...     | (map-end br′ , _) =
+    _ , under-ext us (ix (idx b′) ∷ ix 1 ∷ []) , c₀ , subst (λ w → enter (Br b′) w c₀ end) (⊕-assoc s [ ix (idx b′) ] [ ix 1 ]) br′ , c₀c
+
+  -- The branches' merge, subscribed under `P`, ends at its outer's end,
+  -- or past a branch's, every branch ended.
+  own-end : ∀ {s c} → Under P s → enter (G true) s c end → W c
+  own-end {s} {c} us x with subst (λ d → enter d s c end) eT x
   ... | (Merge.oend o _ , _) with of-end s 0 (outerB ∷ laneB ∷ closeB ∷ []) (proj₁ o)
-  ...   | refl = where-ext ws [ last ]
-  own-end {s} {c} ws x | (Merge.lane _ _ _ _ () , _)
-  own-end {s} {c} ws x | (Merge.lend {q} {b} o _ (l , _) _ _ _ , _) with of-at s 0 (outerB ∷ laneB ∷ closeB ∷ []) (proj₁ o)
+  ...   | refl = where-under (under-ext us [ last ])
+  own-end {s} {c} us x | (Merge.lane _ _ _ _ () , _)
+  own-end {s} {c} us x | (Merge.lend {q} {b} o _ (l , _) _ _ dn , _) with of-at s 0 (outerB ∷ laneB ∷ closeB ∷ []) (proj₁ o)
   ... | l₀ , refl with subst (λ d → enter d (q ⊕ [ ix 1 ]) c end) (eB b) l
-  ...   | (map-end br , _) = subst W (⊕-identityʳ c) (past [] (where-ext ws (l₀ ∷ ix 1 ∷ [])) (subst (λ w → enter (Br b) w c end) (⊕-assoc s [ l₀ ] [ ix 1 ]) br))
-  own-end {s} {c} ws x | (Merge.run () _ , _)
-  own-end {s} {c} ws x | (Merge.rend () _ _ , _)
+  ...   | (map-end br , _) = subst W (⊕-identityʳ c)
+    (past [] (under-ext us (l₀ ∷ ix 1 ∷ [])) (subst (λ w → enter (Br b) w c end) (⊕-assoc s [ l₀ ] [ ix 1 ]) br) (own-all us dn))
+  own-end {s} {c} us x | (Merge.run () _ , _)
+  own-end {s} {c} us x | (Merge.rend () _ _ , _)
 
   -- A lane of the concat ends where its start does.
-  lane-w : ∀ a {s c} → W s → enter (G a) s c end → W c
-  lane-w true  ws x = own-end ws x
-  lane-w false {s} {c} ws x with of-end s 0 (nothing ∷ []) (proj₁ (subst (λ d → enter d s c end) eG x))
+  lane-w : ∀ {s₀} → Under P s₀ → ∀ a {s c} → W s → (a ≡ true → s ≡ s₀′ s₀) → enter (G a) s c end → W c
+  lane-w u₀ true  {s} ws st x = own-end (subst (Under P) (sym (st refl)) (under-ext u₀ (ix 0 ∷ ix 1 ∷ []))) x
+  lane-w u₀ false {s} {c} ws _ x with of-end s 0 (nothing ∷ []) (proj₁ (subst (λ d → enter d s c end) eG x))
   ... | refl = where-ext ws [ last ]
 
-  module CatAt (s₀ : Pos) (w₀ : W s₀) = CatGood G W (λ w zs → where-ext w zs) lane-w s₀ w₀
+  module CatAt (s₀ : Pos) (u₀ : Under P s₀) = CatGood G W (λ w zs → where-ext w zs) s₀ (lane-w u₀) (where-under u₀)
+
+  -- A row of an `of` at the subscription lies under it.
+  of-under : ∀ {X} (xs : List X) {q a} → enter (Op.of xs) P q (out a) → Under P q
+  of-under xs (x , _) with of-at P 0 xs x
+  ... | l , refl = [ l ] , refl
 
   -- The closing `nothing` lies under the subscription or past a branch's end.
   nothing-at : ∀ {k} → enter D P k (out nothing) → W k
@@ -444,10 +489,10 @@ module SrcEnd {B : Set} (F G : Bool → Den (Maybe (Input B))) (T : Branch → D
   ...     | _ , _ , ()
   nothing-at r | q , false , oq , l , _ | q₂ , false , i , s , oq₂ , (nt , st) , (l′ , _)
     with of-at s 0 (nothing ∷ []) (proj₁ (subst (λ d → enter d _ _ (out nothing)) eG l′))
-  ... | l₀ , refl = where-ext (CatAt.starts (q ⊕ [ ix 1 ]) wq i st (CatAt.outer-good (q ⊕ [ ix 1 ]) wq oq₂)) [ l₀ ]
+  ... | l₀ , refl = where-ext (CatAt.starts (q ⊕ [ ix 1 ]) uq i st (CatAt.outer-good (q ⊕ [ ix 1 ]) uq oq₂)) [ l₀ ]
     where
-      wq : W (q ⊕ [ ix 1 ])
-      wq = where-ext (CatAt.outer-good P where-at oq) [ ix 1 ]
+      uq : Under P (q ⊕ [ ix 1 ])
+      uq = under-ext (of-under (true ∷ false ∷ []) oq) [ ix 1 ]
 
   private
     module Mg = Merge F (enter (Op.of (true ∷ false ∷ [])) P)

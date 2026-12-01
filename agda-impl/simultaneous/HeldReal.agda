@@ -933,7 +933,6 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   ... | done {zs = zs} b = early-inst zs (bend b)
     where
       bend : ∀ {c} → BEnd c → Early c
-      bend (b-outer {w = w} y) = early-inst [ sub w ] (Held.ends H₁ (proj₁ y))
       bend (b-lane {w = w} y)  = early-inst [ sub w ] (lane-ends y)
       bend (b-close {w = w} y) = early-inst [ sub w ] (close-ends y)
 

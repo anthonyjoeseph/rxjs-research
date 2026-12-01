@@ -181,7 +181,6 @@ module FlatPlaced (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE 
   fe : ∀ {k} → M k end → Fresh eh k
   fe x with m-ends x
   ... | inj₁ (zs , refl)                 = deep-P zs
-  ... | inj₂ (_ , zs , b-outer y , refl) = deep-snoc (deep₁ y s-end) zs
   ... | inj₂ (_ , zs , b-lane y , refl)  = deep-snoc (deep₃ y s-end) zs
   ... | inj₂ (_ , zs , b-close y , refl) = deep-snoc (deep₂ y) zs
 
