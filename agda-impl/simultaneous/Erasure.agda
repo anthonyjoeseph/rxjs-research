@@ -44,7 +44,7 @@ open import denotation.Laws.Nth using (module Nths)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.SObs using (SObs; plain; lone; module Elaborate)
 open import simultaneous.Readings using (stamped)
-open import simultaneous.Relations using (Met; ranked; Rank; values; outs; vals; stampedᴮ; stampedᴰ; carried; Over; Closes; Ends; Erases;
+open import simultaneous.Relations using (Met; ranked; Rank; values; outs; vals; stampedᴮ; stampedᴰ; carried; Over; Closes; Settled; Settles; Ends; Erases;
   elaborated; events)
 open import simultaneous.Ranks using (unrank; ranks-x; ranks-e; instant-rank; visible-unpinned)
 open import simultaneous.EnterFew using (enter-few)
@@ -52,7 +52,7 @@ open import simultaneous.Listing using (Listing; listed)
 open import simultaneous.Layers using (at-func; run-tail; run-++; cursor-snoc; ends-last; snoc-view)
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.Attribution using (Live; Single; V; vrow)
-open import simultaneous.Approximants using (VX; VE; single-values; erase-x; erase-e; erase-rank; erase-over; erase-end)
+open import simultaneous.Approximants using (VX; VE; single-values; erase-x; erase-e; erase-rank; erase-over; erase-left; erase-end)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elaborate)
 open Values using (Nth; Next; first; next)
@@ -316,18 +316,18 @@ module Erasing {A : Set} (o : SObs [] A) where
     ... | k′ , ne′ , _ with NE.nth-fun ne′ ne
     ...   | refl = cong₂ _∷_ (same-val ne′ ne) (vmatch ex ee (suc-injective len))
 
-    over-x : ∀ {l l′} → LastRel o l l′ → Over valuesOf X l → Over [_] E l′
-    over-x none               _  = tt
-    over-x (both nx lx ne le) ov = to (erase-over o nx lx ne le) ov
+    settled-x : ∀ {l l′} → LastRel o l l′ → Settled valuesOf X l → Settled [_] E l′
+    settled-x none               _  = tt
+    settled-x (both nx lx ne le) lf = erase-left o nx lx ne le lf
 
     over-e : ∀ {l l′} → LastRel o l l′ → Over [_] E l′ → Over valuesOf X l
     over-e none               _  = tt
     over-e (both nx lx ne le) ov = from (erase-over o nx lx ne le) ov
 
-    closes-x : ∀ ov {rx rs′} → LastRel o (L.last (L.map proj₁ (carried valuesOf rx))) (L.last (L.map proj₁ (carried [_] rs′)))
-             → Closes valuesOf X rx ov → Closes [_] E rs′ ov
-    closes-x false _  _ = tt
-    closes-x true  lr c = over-x lr c
+    settles-x : ∀ ov {rx rs′} → LastRel o (L.last (L.map proj₁ (carried valuesOf rx))) (L.last (L.map proj₁ (carried [_] rs′)))
+              → Settles valuesOf X rx ov → Settles [_] E rs′ ov
+    settles-x false _  _ = tt
+    settles-x true  lr c = settled-x lr c
 
     closes-e : ∀ ov {rx rs′} → LastRel o (L.last (L.map proj₁ (carried valuesOf rx))) (L.last (L.map proj₁ (carried [_] rs′)))
              → Closes [_] E rs′ ov → Closes valuesOf X rx ov
@@ -380,8 +380,8 @@ module Erasing {A : Set} (o : SObs [] A) where
             (trans (cong length (trans (picks-++ valuesOf rs₀ [ (k , out x) ]) (cong (picks valuesOf rs₀ ++_) tail)))
               (trans (length-++ (picks valuesOf rs₀)) (trans (cong (_+ 1) idx) (sym (length-++ ys)))))
 
-  dir₁ : ∀ {rx ov} → Met (ranked X) rx → Closes valuesOf X rx ov
-       → Σ _ λ rs′ → Met (ranked E) rs′ × Closes [_] E rs′ ov × stampedᴮ rx ≡ stampedᴰ rs′
+  dir₁ : ∀ {rx ov} → Met (ranked X) rx → Settles valuesOf X rx ov
+       → Σ _ λ rs′ → Met (ranked E) rs′ × Settles [_] E rs′ ov × stampedᴮ rx ≡ stampedᴰ rs′
   dir₁ {rx} {ov} mr cl = finish (snoc-view (picks valuesOf (unrank rx)))
     where
       ex : Enum valuesOf X 0 (picks valuesOf (unrank rx))
@@ -391,20 +391,20 @@ module Erasing {A : Set} (o : SObs [] A) where
       sx = carried-enum single-values {t = X} {nothing} {rx} {0} mr ex
 
       matched : ∀ {rs′} → Met (ranked E) rs′ → length (carried valuesOf rx) ≡ length (carried [_] rs′)
-              → Σ _ λ rs″ → Met (ranked E) rs″ × Closes [_] E rs″ ov × stampedᴮ rx ≡ stampedᴰ rs″
+              → Σ _ λ rs″ → Met (ranked E) rs″ × Settles [_] E rs″ ov × stampedᴮ rx ≡ stampedᴰ rs″
       matched {rs′} mr′ len =
-        rs′ , mr′ , closes-x ov {rx} {rs′} (proj₂ (core sx se len)) cl , proj₁ (core sx se len)
+        rs′ , mr′ , settles-x ov {rx} {rs′} (proj₂ (core sx se len)) cl , proj₁ (core sx se len)
         where
           se : SEnum [_] E 0 (carried [_] rs′)
           se = carried-enum svE {t = E} {nothing} {rs′} {0} mr′ (proj₁ (EE.run-enum {unrank rs′} (proj₂ (ranks-e o) {rs′} mr′)))
 
       finish : picks valuesOf (unrank rx) ≡ [] ⊎ Σ _ (λ xs → Σ _ λ p → picks valuesOf (unrank rx) ≡ xs ++ [ p ])
-             → Σ _ λ rs′ → Met (ranked E) rs′ × Closes [_] E rs′ ov × stampedᴮ rx ≡ stampedᴰ rs′
+             → Σ _ λ rs′ → Met (ranked E) rs′ × Settles [_] E rs′ ov × stampedᴮ rx ≡ stampedᴰ rs′
       finish (inj₁ e₀) = matched {[]} [] (trans (carried-length valuesOf rx) (cong length e₀))
       finish (inj₂ (xs , (k , a) , e₁)) = use e₁ (to-e xs (subst (Enum valuesOf X 0) e₁ ex))
         where
           use : ∀ {ps} → picks valuesOf (unrank rx) ≡ ps → (Σ _ λ rs′ → Met (ranked E) rs′ × length (picks [_] (unrank rs′)) ≡ length ps)
-              → Σ _ λ rs′ → Met (ranked E) rs′ × Closes [_] E rs′ ov × stampedᴮ rx ≡ stampedᴰ rs′
+              → Σ _ λ rs′ → Met (ranked E) rs′ × Settles [_] E rs′ ov × stampedᴮ rx ≡ stampedᴰ rs′
           use e (rs′ , mr′ , len) =
             matched mr′ (trans (carried-length valuesOf rx) (trans (cong length e) (trans (sym len) (sym (carried-length [_] rs′)))))
 
