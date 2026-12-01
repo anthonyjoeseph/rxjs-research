@@ -223,7 +223,7 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
 
       yw : y ≼ w₀
       yw with wz
-      ... | inj₁ refl = ⊑-≼ yz
+      ... | inj₁ e = subst (y ≼_) (sym e) (⊑-≼ yz)
       ... | inj₂ e with ⊑-snoc w₀ (subst (y ⊑_) e yz)
       ...   | inj₁ u  = ⊑-≼ u
       ...   | inj₂ ye = ⊥-elim (≺-irrefl {y} (subst (y ≺_) (trans e (sym ye)) y≺z))
