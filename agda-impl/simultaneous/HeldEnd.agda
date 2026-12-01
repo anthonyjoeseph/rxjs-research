@@ -103,8 +103,9 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
     od-one : ∀ {k z n n′} → M k (out (odx n)) → M z (out (odx n′)) → k ≡ z
 
     -- WITH A LANE RUNNING OR QUEUED AT THE CLOSER'S `outerDone`, an end
-    -- past the closer's still finds a route the scan counts.  Every lane
-    -- has ended by the closer's end, past the mark only by rows under it.
+    -- past the closer's still finds a route the scan counts: the mark
+    -- cuts the outer's, and the lanes' last `laneDone` holds theirs, as
+    -- past a lane's end (`end-lane`).
     close-busy : ∀ r₁ {z n r₂ c w zs rx₂} → Met M ((r₁ ++ (z , out (odx n)) ∷ r₂) ++ (c ⊕ [ sub w ] ⊕ zs , end) ∷ rx₂) → σ₂ c end
                → ¬ Ex cs′ (c ⊕ [ sub w ] ⊕ zs)
                → (isZero (Flat.active (proj₁ (past op init r₁))) ∧ isZero (Flat.queue (proj₁ (past op init r₁)))) ≡ false
