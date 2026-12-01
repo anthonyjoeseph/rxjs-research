@@ -46,7 +46,6 @@ open import simultaneous.Held using (shut)
 open import simultaneous.Routed using (cnt)
 open import simultaneous.Reach using (module Reached)
 open import simultaneous.Listing using (Listed; listed)
-open import simultaneous.NextRow using (next)
 open import simultaneous.Project using (run-prefix)
 import simultaneous.Spec as Spec
 open Spec _≟ᵖ_ using (batchSimultaneousᴰ)

@@ -18,7 +18,7 @@ open import denotation.Laws.Modulus using (entered-reach)
 open import denotation.Laws.Worlds using (⊑-trans; ⊑-inside; inside-⊑)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Relations using (Met)
-open import simultaneous.Routed using (Held; Sync; Ex; Rest; Placed)
+open import simultaneous.Routed using (Held; Sync; Ex; Placed)
 open import simultaneous.Relabel using (held-same; Same; Rows≈)
 open import simultaneous.HeldConnect using (rootOf-ext; held-ex; same-refl; rows-refl)
 
@@ -55,7 +55,7 @@ defer-back : ∀ {X : Set} (s : Den (IE X)) p → ∀ {rs′} → Met (DeferRun.
 defer-back s p m = _ , DeferRun.back s p m , rows-refl m
 
 held-defer : ∀ {X : Set} (s : Den (IE X)) p cs → Held (enter s (p ⊕ [ ix 1 ])) ((p ⊕ [ ix 1 ]) ∷ cs) → Held (enter (Op.defer s) p) (p ∷ cs)
-held-defer {X} s p cs H = held-ex ex (held-same row end-row (defer-back s p) (λ _ x _ k → k (_ , lift x , λ v → v)) rest′ H)
+held-defer {X} s p cs H = held-ex ex (held-same row end-row (defer-back s p) (λ _ x _ k → k (_ , lift x , λ v → v)) H)
   where
     open DeferRun s p
 
@@ -68,10 +68,6 @@ held-defer {X} s p cs H = held-ex ex (held-same row end-row (defer-back s p) (λ
 
     end-row : ∀ {y} → D y end → B y end
     end-row (body x , _) = x
-
-    rest′ : Rest B → Rest D
-    rest′ R m z bq with R (back m) z bq
-    ... | ks , h = (p ⊕ [ ix 0 ]) ∷ ks , λ { (guard , _) _ _ → here refl ; (body x , _) ay rt → there (h x ay rt) }
 
 -- A defer hangs a lane only where its body does: the guard shows nothing.
 placed-defer : ∀ {X : Set} {F : Pos → Set} (s : Den (IE X)) p → Placed F (enter s (p ⊕ [ ix 1 ])) → Placed F (enter (Op.defer s) p)

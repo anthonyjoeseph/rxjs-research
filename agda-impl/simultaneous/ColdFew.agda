@@ -650,9 +650,3 @@ module _ {Δ : List Set} (env : DenEnv Δ) where
 few : ∀ {X} {t : EmissionSet X} {q} → Σ (List Pos) (λ ks → ∀ {y e} → t y e → instant y ≡ instant q → y ∈ ks)
     → Σ (List Pos) λ ks → ∀ {y e} → Truncate t y e → rootOf y ≡ rootOf q → y ∈ ks
 few (ks , h) = ks , λ (r , _) eq → h r (cong instant eq)
-
--- A cold's step makes finitely many rows, past its over or not.
-cold-step-few : ∀ m {Δ A} (c : Timeline A) (env : DenEnv Δ) p {q n} → enter (ev m (coldˢ c) env) p q (out (instEmit (mark begin) n))
-              → Σ (List Pos) λ ks → ∀ {y e} → enter (ev m (coldˢ c) env) p y e → rootOf y ≡ rootOf q → y ∈ ks
-cold-step-few nothing  c env p {q} (bq , _) = few {q = q} (Cold.step-few env nothing c p bq)
-cold-step-few (just n) c env p {q} (bq , _) = few {q = q} (Cold.step-few env (just n) c p bq)

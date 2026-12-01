@@ -39,11 +39,10 @@ open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ≼-or-≻; ≼-split; ≼-antisym; ≺-ext; entered-few)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊕-identityʳ; ⊕-injˡ; Shows; full)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.InstEmit using (instEmit; mark; begin)
 open import simultaneous.Relations using (Met)
-open import simultaneous.Readings using (rootOf; parent; parent-snoc)
-open import simultaneous.Routed using (Held; Idle; Rest; cnt; nameOf; nm; opos)
-open import simultaneous.Relabel using (same-mark; EvSame; ev-out; ev-end; RowsAt; []ᵃ; _∷ᵃ_; cntAt; memAt; endAt; held-move)
+open import simultaneous.Readings using (parent; parent-snoc)
+open import simultaneous.Routed using (Held; Idle; cnt; nameOf; nm; opos)
+open import simultaneous.Relabel using (EvSame; ev-out; ev-end; RowsAt; []ᵃ; _∷ᵃ_; cntAt; endAt; held-move)
 open import simultaneous.HeldConnect using (rootOf-ext; early-inst; same-refl)
 open import simultaneous.HeldTake using (ex-ext)
 open import simultaneous.Layers using (to≺; from≺; last-met)
@@ -315,20 +314,6 @@ module HotRead {A : Set} (S : EmissionSet (IE A)) (sb : Pos)
   ----------------------------------------------------------------------
   -- Rest
 
-  rest-hot : Rest S → Rest Rd
-  rest-hot R {rs′} m z bq with back m
-  ... | rs , run , eq with memAt eq bq
-  ...   | q , _ , bq′ , refl , same-mark e
-    with R run (subst (λ r → proj₂ r ≡ 0) (cntAt eq) z)
-           (subst (λ n → (q , out (instEmit (mark begin) n)) ∈ rs) (trans (sym (e refl)) (cong proj₁ (cntAt eq))) bq′)
-  ...     | ks , h = L.map shift ks , pick
-    where
-      pick : ∀ {y e} → Rd y e → After (cursor nothing rs′) y → rootOf y ≡ rootOf (shift q) → y ∈ L.map shift ks
-      pick (x , _) ay iq with src x
-      ... | k , refl , _ , sk =
-        ∈-map⁺ shift (h sk (aft-back (last-cur (last-met run)) sk (subst (λ c → After c (shift k)) (cursor-at eq nothing) ay))
-                           (trans (sym (rootOf-ext k _)) (trans iq (rootOf-ext q _))))
-
   ----------------------------------------------------------------------
   -- Idle
 
@@ -405,4 +390,4 @@ module HotRead {A : Set} (S : EmissionSet (IE A)) (sb : Pos)
     (λ { {y = y} refl h → subst (λ I → opos I ⊑ shift y) (sym (rootOf-ext y _)) (⊑-trans h ([ sub sb ] , refl)) })
     (λ { (x , _) → let (k , eq , σk) = src-vis x tt in k , _ , eq , proj₁ σk , same-refl _ })
     (λ { (x , _) → let (k , eq , σk) = src-vis x tt in k , eq , proj₁ σk })
-    back idle-hot rest-hot
+    back idle-hot

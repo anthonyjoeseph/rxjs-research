@@ -36,7 +36,7 @@ open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; �
 open import denotation.Laws.Worlds using (Ok; InvAt; Hots; GoodEnv; ok-step; ok-in; world-after; ⊕-assoc; ⊕-injˡ; plain-ix)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Routed using (Held; HeldD; Early; Ex; Sync; Rest; Adm; adm-∪)
+open import simultaneous.Routed using (Held; HeldD; Early; Ex; Sync; Adm; adm-∪)
 open import simultaneous.Relabel using (held-same)
 open import simultaneous.HeldConnect using (early-inst; held-ex; same-refl; rows-refl)
 open import simultaneous.HeldDefer using (sync-up)
@@ -408,18 +408,9 @@ module Cat {A : Set} (G : Bool → Den (IE A)) (P cb : Pos) (B : Blocked (G true
   back ((((y , pr) , fw) , vi , ac , lf) ∷ run) =
     (((vis y vi , λ ce → pr (lift ce)) , (proj₁ fw , λ y′ lt → proj₂ fw (lift y′) lt)) , vi , ac , λ y′ v a → lf (lift y′) v a) ∷ back run
 
-  rest : Rest In → Rest C
-  rest R m z bq with R (back m) z bq
-  ... | ks , h = base ++ ks , λ (j , _) ay ry → pick j ay ry
-    where
-      pick : ∀ {y e} → Bd.JoinT y e → _ → _ → y ∈ (base ++ ks)
-      pick j ay ry with classify j
-      ... | inj₁ m = ∈-++⁺ˡ m
-      ... | inj₂ (_ , y′ , _) = ∈-++⁺ʳ base (h y′ ay ry)
-
   held : ∀ {cs} → Held In cs → Held C cs
   held = held-same (λ r → _ , row r , same-refl _) end-row (λ m → _ , back m , rows-refl (back m))
-           (λ _ y _ no → no (_ , lift y , λ v → v)) rest
+           (λ _ y _ no → no (_ , lift y , λ v → v))
 
 ------------------------------------------------------------------------
 -- The trigger

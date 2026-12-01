@@ -40,7 +40,7 @@ open import denotation.Laws.Worlds using (Hots; InvAt; inW; plain-ix; w-up; not-
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; stop; over; subscribed; completed)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Relations using (Met; values)
-open import simultaneous.Routed using (Held; Ex; Carried; Routing; Early; Valued; opos; Rest; cnt; nameOf; r-subscribed)
+open import simultaneous.Routed using (Held; Ex; Carried; Routing; Early; Valued; opos; cnt; nameOf; r-subscribed)
 open import simultaneous.Shut using (Shut)
 open import simultaneous.Readings using (rootOf)
 open import denotation.Laws.Worlds using (_⊑_)
@@ -330,7 +330,6 @@ module Beside {A : Set} (s : Obs Timeline [] (IE A))
     ; done    = done
     ; late    = late
     ; idle    = idle
-    ; rest    = rest
     }
     where
       module H = Held H
@@ -403,20 +402,3 @@ module Beside {A : Set} (s : Obs Timeline [] (IE A))
           ...   | f , n , x , fw = ⊥-elim (unf (liftR x (λ ())) tt fw)
           later′ {e = skip}  _ () _
           later′ {e = pin _} _ () _
-
-      rest : Rest C
-      rest {rs} m z {q} bq with back m (λ a → a) (λ _ a → a)
-      ... | _ , B , _ with H.rest (met-back m) (trans (cong proj₂ (cnt≡ m)) z)
-                             (subst (λ n → (q , out (instEmit (mark begin) n)) ∈ thin rs) (sym (cong proj₁ (cnt≡ m))) (thin-∈ bq nq))
-        where
-          rq = run-row m bq
-          nq = off-m₁ (proj₁ rq) (proj₂ rq) λ ()
-      ...   | ks , h = ks ++ (base ++ m₁ ∷ m₂ ∷ []) , pick
-        where
-          pick : ∀ {y e} → C y e → After (cursor nothing rs) y → rootOf y ≡ rootOf q → y ∈ (ks ++ (base ++ m₁ ∷ m₂ ∷ []))
-          pick (j , _) a rt with classify j
-          ... | outer mb = ∈-++⁺ʳ ks (∈-++⁺ˡ mb)
-          ... | src y _  = ∈-++⁺ˡ (h y (B a) rt)
-          ... | fin y    = ∈-++⁺ˡ (h y (B a) rt)
-          ... | mk refl  = ∈-++⁺ʳ ks (∈-++⁺ʳ base (here refl))
-          ... | sk refl  = ∈-++⁺ʳ ks (∈-++⁺ʳ base (there (here refl)))

@@ -26,7 +26,7 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Shut using (Shut)
-open import simultaneous.Routed using (Held; Early; Ex; Carried; Routing; Rest; cnt; nameOf; Valued; opos)
+open import simultaneous.Routed using (Held; Early; Ex; Carried; Routing; cnt; nameOf; Valued; opos)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 
@@ -57,10 +57,9 @@ record HeldTo {X : Set} (keep : IE X → Bool) (t : EmissionSet (IE X)) (cs : Li
     done    : ∀ {y n} → t y (out (instEmit (mark completed) n)) → Early y
     late    : ∀ {y n} → t y (out (instEmit (mark over) n)) → Valued (rootOf y) × opos (rootOf y) ⊑ y
     idle    : IdleTo keep t
-    rest    : Rest t
 
 held-to : ∀ {X : Set} {keep : IE X → Bool} {t cs} → Held t cs → HeldTo keep t cs
 held-to h = record
   { named = H.named ; covered = H.covered ; exact = H.exact ; routing = H.routing ; shut = H.shut
-  ; early = H.early ; ends = H.ends ; done = H.done ; late = H.late ; idle = λ m ne _ → H.idle m ne ; rest = H.rest }
+  ; early = H.early ; ends = H.ends ; done = H.done ; late = H.late ; idle = λ m ne _ → H.idle m ne }
   where module H = Held h
