@@ -26,7 +26,7 @@ open import Relation.Nullary.Decidable using (decidable-stable; _⊎-dec_)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; ⊕-assoc; Ok; Lawful; Shows; ⊑-snoc; ⊕-identityʳ; ⊑-inside; ok-step; ok-in;
   _⊑_; InvAt; world-after; W; ⊑-≼; pinby-silent)
 open import simultaneous.LaneLocal using (inv-ev; Fit; proper-fit; held-fit; module LaneReal; late-ext)
-open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; Where) renaming (under to w-under; past to w-past)
+open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; Where; Under; AllEnded) renaming (under to w-under; past to w-past)
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
 open import simultaneous.DenRows using (map-out′; hot-out)
 open import simultaneous.HeldConnect using (early-inst; rootOf-ext)
@@ -71,8 +71,6 @@ open import simultaneous.OwnEnds using (module OwnEnds)
 open import denotation.Read using (Visible; After; cursor; Run; loud) renaming (_∷_ to _∷ᴿ_)
 open import Function using (Equivalence)
 open import Data.Bool using (true; false)
-open import Data.Bool using (T)
-open import denotation.Events using (inside-++; inside-self)
 open import simultaneous.Project using (run-prefix)
 import denotation.Read as Run
 import Data.Nat as ℕ
@@ -82,6 +80,7 @@ open import denotation.Laws.HotBelow using (under-hot)
 open import simultaneous.OuterSplit using (count-open; module OuterSplit)
 open import simultaneous.ScanAbove using (Good; Conv; Above; past-above; bproj-snoc)
 open import simultaneous.HeldDefer using (sync-up)
+open import simultaneous.HeldTrigger using (≺-part)
 open import simultaneous.HeldTake using (sync-ext; ex-ext)
 open import Data.List.Properties using (++-assoc)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-∃++)
@@ -172,20 +171,6 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   I-M : InvAt (Hots env′) P M
   I-M = inv-ev m src env′ g₃ P ok₃
 
-  -- Where a branch's reader ends: past its source's end.
-  data BEnd : Pos → Set where
-    b-outer : ∀ {c w} → σ₁ c end → BEnd (c ⊕ [ sub w ])
-    b-lane  : ∀ {c w} → σ₃ c end → BEnd (c ⊕ [ sub w ])
-    b-close : ∀ {c w} → σ₂ c end → BEnd (c ⊕ [ sub w ])
-
-  data MRow : Pos → Ev (Maybe (Input B)) → Set where
-    tracker : ∀ {q x} → MRow q (out (just (inj₂ x)))
-    outer   : ∀ {q w x y} → σ₁ q (out x) → opening x ≡ y → MRow (q ⊕ [ sub w ]) (out (just (inj₁ (outerB , y))))
-    lane    : ∀ {q w x} → σ₃ q (out x) → MRow (q ⊕ [ sub w ]) (out (just (inj₁ (laneB , x))))
-    close   : ∀ {q w x} → σ₂ q (out x) → MRow (q ⊕ [ sub w ]) (out (just (inj₁ (closeB , x))))
-    under   : ∀ {zs} → MRow (P ⊕ zs) end
-    done    : ∀ {c zs} → BEnd c → MRow (c ⊕ zs) end
-
   -- WHAT EACH BRANCH SENT, row by row: a row of the outer, the closer or
   -- the lanes, one `sub` below where that branch shows it.
   outer-sent : ∀ {q y} → M q (out (just (inj₁ (outerB , y))))
@@ -209,43 +194,6 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   track-sent r with sent-track tk env′ m P r
   ... | _ , l = trackers-out m Γ 0 (λ i → there (there (there (there (ρ i))))) env′ (Hots env)
     (λ j → _ , Bound.is (EnvHeld.bound eh j) , λ {_} {_} t → hots-at env (ρ (∈-map⁺ AIE j)) (Bound.is (EnvHeld.bound eh j)) t) l
-
-  -- The source ends under its own subscription, or past a branch's end.
-  MEnd : Pos → Set
-  MEnd q = (Σ _ λ zs → q ≡ P ⊕ zs) ⊎ (Σ Pos λ c → Σ _ λ zs → BEnd c × q ≡ c ⊕ zs)
-
-  mend-ext : ∀ {q} → MEnd q → ∀ ys → MEnd (q ⊕ ys)
-  mend-ext (inj₁ (zs , refl))         ys = inj₁ (zs ++ ys , ⊕-assoc P zs ys)
-  mend-ext (inj₂ (c′ , zs , b , refl)) ys = inj₂ (c′ , zs ++ ys , b , ⊕-assoc c′ zs ys)
-
-  mend : ∀ {q} → Where P (λ b → ⟦ branch {A = A} {B} b ⟧ env′) q → MEnd q
-  mend (w-under zs) = inj₁ (zs , refl)
-  mend (w-past {b = outerB} zs _ (map-end (r-ended y _ , _) , _)) = inj₂ (_ , zs , b-outer y , refl)
-  mend (w-past {b = outerB} zs _ (map-end (r-shown _ () _ , _) , _))
-  mend (w-past {b = outerB} zs w (map-end (r-late _ _ , _) , _))  = mend-ext (mend-ext (mend w) [ last ]) zs
-  mend (w-past {b = laneB} zs _ (r-ended y _ , _))                = inj₂ (_ , zs , b-lane y , refl)
-  mend (w-past {b = laneB} zs _ (r-shown _ () _ , _))
-  mend (w-past {b = laneB} zs w (r-late _ _ , _))                 = mend-ext (mend-ext (mend w) [ last ]) zs
-  mend (w-past {b = closeB} zs _ (r-ended y _ , _))               = inj₂ (_ , zs , b-close y , refl)
-  mend (w-past {b = closeB} zs _ (r-shown _ () _ , _))
-  mend (w-past {b = closeB} zs w (r-late _ _ , _))                = mend-ext (mend-ext (mend w) [ last ]) zs
-
-  m-ends : ∀ {q} → M q end → MEnd q
-  m-ends x = mend (src-where tk env′ m P x)
-
-  -- Every row the scan's source meets is one of these.
-  m-rows : ∀ {q e} → M q e → Visible e → MRow q e
-  m-rows {e = out (just (inj₂ _))} _ _ = tracker
-  m-rows {e = out (just (inj₁ (outerB , _)))} x _ with outer-sent x
-  ... | _ , _ , _ , y , o , refl = outer y o
-  m-rows {e = out (just (inj₁ (laneB , _)))} x _ with lane-sent x
-  ... | _ , _ , y , refl = lane y
-  m-rows {e = out (just (inj₁ (closeB , _)))} x _ with close-sent x
-  ... | _ , _ , y , refl = close y
-  m-rows {e = out nothing} x _ = ⊥-elim (ev-none m _ env′ P x)
-  m-rows {e = end} x _ with m-ends x
-  ... | inj₁ (_ , refl)     = under
-  ... | inj₂ (_ , _ , b , refl) = done b
 
   -- The lanes' rows, each as it claims, over the programs they share.
   lane-fit : Fit (Fresh eh) σ₃
@@ -284,33 +232,6 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
 
   cs′ : List Pos
   cs′ = P ∷ p₀₀ ∷ p₀ ∷ c ∷ p ∷ cs
-
-  -- THE SCAN'S COUNTERS TRACK THE BRANCHES, row by row of a run met.
-  -- What the scan sends is its counters (`exact-past`), so these are the
-  -- sent count's.
-  EndTot : List (Pos × Ev (Maybe (Input B))) → Pos → Set
-  EndTot rx₁ q = Flat.at (proj₁ (past op init rx₁)) ≡ nameOf q × Σ ℕ λ k → tot (proj₁ (past op init rx₁)) ≡ suc k
-
-  -- PAST A BRANCH'S END, the scan still counts that branch's route, of
-  -- the end's instant: the outer's completion route until the closer's
-  -- `outerDone`; a lane's until its `laneDone`; the closer's own.
-  postulate
-    end-outer : ∀ rx₁ {c w zs rx₂} → Met M (rx₁ ++ (c ⊕ [ sub w ] ⊕ zs , end) ∷ rx₂) → σ₁ c end → ¬ Ex cs′ (c ⊕ [ sub w ] ⊕ zs)
-              → EndTot rx₁ (c ⊕ [ sub w ] ⊕ zs)
-    end-lane  : ∀ rx₁ {c w zs rx₂} → Met M (rx₁ ++ (c ⊕ [ sub w ] ⊕ zs , end) ∷ rx₂) → σ₃ c end → ¬ Ex cs′ (c ⊕ [ sub w ] ⊕ zs)
-              → EndTot rx₁ (c ⊕ [ sub w ] ⊕ zs)
-    end-close : ∀ rx₁ {c w zs rx₂} → Met M (rx₁ ++ (c ⊕ [ sub w ] ⊕ zs , end) ∷ rx₂) → σ₂ c end → ¬ Ex cs′ (c ⊕ [ sub w ] ⊕ zs)
-              → EndTot rx₁ (c ⊕ [ sub w ] ⊕ zs)
-
-  -- THE END FINDS A ROUTE THE SCAN COUNTS, of its instant, unless exempt:
-  -- the scan's own end lies in its subscription's burst; past a branch's
-  -- end, that branch's route.
-  end-tot : ∀ rx₁ {q rx₂} → Met M (rx₁ ++ (q , end) ∷ rx₂) → ¬ Ex cs′ q → EndTot rx₁ q
-  end-tot rx₁ mt nx with m-rows (proj₁ (run-row∈ mt (∈-++⁺ʳ rx₁ (here refl)))) tt
-  ... | under {zs} = ⊥-elim (nx (here (subst T (sym (inside-++ P P zs (inside-self P))) tt , rootOf-ext P zs)))
-  ... | done (b-outer y) = end-outer rx₁ mt y nx
-  ... | done (b-lane y)  = end-lane rx₁ mt y nx
-  ... | done (b-close y) = end-close rx₁ mt y nx
 
   postulate
     comb-shut     : ∀ {rx} → Met M rx → ShutRun (outRows op init rx)
@@ -629,6 +550,79 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   few-σ₁ (r , _) with entered-few (ev m trig env₀) (c ⊕ [ ix 1 ]) {e = end} (λ {_} {_} → tt) r
   ... | ks , h = ks , λ x lt → h (proj₁ x) lt
 
+  -- Where a branch's reader ends: past its source's end.
+  data BEnd : Pos → Set where
+    b-lane  : ∀ {c w} → σ₃ c end → BEnd (c ⊕ [ sub w ])
+    b-close : ∀ {c w} → σ₂ c end → BEnd (c ⊕ [ sub w ])
+
+  data MRow : Pos → Ev (Maybe (Input B)) → Set where
+    tracker : ∀ {q x} → MRow q (out (just (inj₂ x)))
+    outer   : ∀ {q w x y} → σ₁ q (out x) → opening x ≡ y → MRow (q ⊕ [ sub w ]) (out (just (inj₁ (outerB , y))))
+    lane    : ∀ {q w x} → σ₃ q (out x) → MRow (q ⊕ [ sub w ]) (out (just (inj₁ (laneB , x))))
+    close   : ∀ {q w x} → σ₂ q (out x) → MRow (q ⊕ [ sub w ]) (out (just (inj₁ (closeB , x))))
+    under   : ∀ {zs} → MRow (P ⊕ zs) end
+    done    : ∀ {c zs} → BEnd c → MRow (c ⊕ zs) end
+
+  -- The source ends under its own subscription, or past a branch's end.
+  MEnd : Pos → Set
+  MEnd q = (Σ _ λ zs → q ≡ P ⊕ zs) ⊎ (Σ Pos λ c → Σ _ λ zs → BEnd c × q ≡ c ⊕ zs)
+
+  mend-ext : ∀ {q} → MEnd q → ∀ ys → MEnd (q ⊕ ys)
+  mend-ext (inj₁ (zs , refl))         ys = inj₁ (zs ++ ys , ⊕-assoc P zs ys)
+  mend-ext (inj₂ (c′ , zs , b , refl)) ys = inj₂ (c′ , zs ++ ys , b , ⊕-assoc c′ zs ys)
+
+  -- THE OUTER'S READER NEVER ENDS THE SOURCE: the closer's reader ends
+  -- past the closer's `outerDone`, which lies past the outer reader's end.
+  outer-first : ∀ {w y} → Under P w → σ₁ y end → AllEnded P (λ b → ⟦ branch {A = A} {B} b ⟧ env′) (y ⊕ [ sub w ]) → ⊥
+  outer-first {w} {y} (us , refl) ry a with a closeB
+  ... | _ , (vs , refl) , _ , (r-late y₂ es , _) , _ = es (closer-past vs y₂)
+  ... | _ , _ , _ , (r-shown _ () _ , _) , _
+  ... | w₂ , _ , _ , (r-ended {y₂} y₂e _ , _) , c₀c = c₀c (≺-trans {y ⊕ [ sub (P ⊕ us) ]} {z₀} {y₂ ⊕ [ sub w₂ ]} w≺z (≺-trans {z₀} {y₂} {y₂ ⊕ [ sub w₂ ]} z≺y₂ (≺-ext y₂ [])))
+    where
+      c₁ z₀ : Pos
+      c₁ = y ⊕ [ sub CD.s₁ ]
+      z₀ = (c₁ ⊕ [ ix 1 ]) ⊕ [ ix 0 ]
+
+      ps : (P ⊕ us) ≺ CD.s₁
+      ps = ≺-trans {P ⊕ us} {p₀₀ ⊕ [ ix 1 ]} {CD.s₁} (P≺q₀ us)
+             (≺-trans {p₀₀ ⊕ [ ix 1 ]} {p₀ ⊕ [ ix 1 ]} {CD.s₁} q₀≺s₂ (≺-trans {p₀ ⊕ [ ix 1 ]} {CD.q₀} {CD.s₁} (≺-ext (p₀ ⊕ [ ix 1 ]) []) (≺-ext CD.q₀ [])))
+
+      w≺z : (y ⊕ [ sub (P ⊕ us) ]) ≺ z₀
+      w≺z = ≺-trans {y ⊕ [ sub (P ⊕ us) ]} {c₁} {z₀} (≺-part y [] [] (Equivalence.to T-≡ ps))
+              (≺-trans {c₁} {c₁ ⊕ [ ix 1 ]} {z₀} (≺-ext c₁ []) (≺-ext (c₁ ⊕ [ ix 1 ]) []))
+
+      z≺y₂ : z₀ ≺ y₂
+      z≺y₂ = proj₂ (proj₂ (proj₂ (CD.FirstEnd.closer-row ry (few-σ₁ ry) (InvAt.flat I-D₀)))) (proj₁ y₂e)
+
+  mend : ∀ {q} → Where P (λ b → ⟦ branch {A = A} {B} b ⟧ env′) q → MEnd q
+  mend (w-under zs) = inj₁ (zs , refl)
+  mend (w-past {b = outerB} zs u (map-end (r-ended y _ , _) , _) a) = ⊥-elim (outer-first u y a)
+  mend (w-past {b = outerB} zs _ (map-end (r-shown _ () _ , _) , _) _)
+  mend (w-past {b = outerB} zs u (map-end (r-late _ _ , _) , _) _)  = mend-ext (mend-ext (inj₁ u) [ last ]) zs
+  mend (w-past {b = laneB} zs _ (r-ended y _ , _) _)                = inj₂ (_ , zs , b-lane y , refl)
+  mend (w-past {b = laneB} zs _ (r-shown _ () _ , _) _)
+  mend (w-past {b = laneB} zs u (r-late _ _ , _) _)                 = mend-ext (mend-ext (inj₁ u) [ last ]) zs
+  mend (w-past {b = closeB} zs _ (r-ended y _ , _) _)               = inj₂ (_ , zs , b-close y , refl)
+  mend (w-past {b = closeB} zs _ (r-shown _ () _ , _) _)
+  mend (w-past {b = closeB} zs u (r-late _ _ , _) _)                = mend-ext (mend-ext (inj₁ u) [ last ]) zs
+
+  m-ends : ∀ {q} → M q end → MEnd q
+  m-ends x = mend (src-where tk env′ m P x)
+
+  -- Every row the scan's source meets is one of these.
+  m-rows : ∀ {q e} → M q e → Visible e → MRow q e
+  m-rows {e = out (just (inj₂ _))} _ _ = tracker
+  m-rows {e = out (just (inj₁ (outerB , _)))} x _ with outer-sent x
+  ... | _ , _ , _ , y , o , refl = outer y o
+  m-rows {e = out (just (inj₁ (laneB , _)))} x _ with lane-sent x
+  ... | _ , _ , y , refl = lane y
+  m-rows {e = out (just (inj₁ (closeB , _)))} x _ with close-sent x
+  ... | _ , _ , y , refl = close y
+  m-rows {e = out nothing} x _ = ⊥-elim (ev-none m _ env′ P x)
+  m-rows {e = end} x _ with m-ends x
+  ... | inj₁ (_ , refl)     = under
+  ... | inj₂ (_ , _ , b , refl) = done b
+
   mq′ : ∀ {q a} → M q (out a) → CS.M′ q (out a)
   mq′ {q} {a} = subst (λ d → enter d P q (out a)) (src-op tk env′ m)
 
@@ -755,14 +749,14 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- before it keeps to that instant as `simultaneous.ScanAbove` needs, so
   -- the counter holds at least as many, unless the scan is spent.  `Ov`
   -- is what an over of that instant met before it leaves behind.
-  outer-hold : ∀ rx₁ {z e rx₂} (Ov : Set) → Met M (rx₁ ++ (z , e) ∷ rx₂)
+  outer-held : ∀ rx₁ {z e rx₂} (Ov : Set) → Met M (rx₁ ++ (z , e) ∷ rx₂)
              → (∀ {k b n} → (k , out (just (inj₁ (b , instEmit (mark over) n)))) ∈ rx₁ → instantOf k ≡ instantOf z → Ov)
              → (Flat.spent (proj₁ (past op init rx₁)) ≡ false ⊎ Ov → Flat.spent (proj₁ (past op init rx₁)) ≡ false)
              → (∀ {k n} → M k (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → k ≺ z → instantOf k ≡ instantOf z → ⊥)
              → (∀ {rs′} → BProj outerB (opening {A} {B}) OS.J (rx₁ ++ (z , e) ∷ []) rs′ → Met σ₁ rs′
                 → Σ _ λ rs → BProj outerB (opening {A} {B}) OS.J rx₁ rs × Σ ℕ λ k → cnt rs ≡ (nameOf z , suc k))
-             → Σ ℕ λ k → tot (proj₁ (past op init rx₁)) ≡ suc k
-  outer-hold rx₁ {z} {e} {rx₂} Ov mt ovf res nod cv =
+             → Flat.at (proj₁ (past op init rx₁)) ≡ nameOf z × Σ ℕ λ k → Flat.outer (proj₁ (past op init rx₁)) ≡ suc k
+  outer-held rx₁ {z} {e} {rx₂} Ov mt ovf res nod cv =
     let (_ , pr′ , rσ , _) = OS.run′ (subst (λ d → Run (enter d P) nothing (rx₁ ++ (z , e) ∷ [])) (src-op tk env′ m)
                                        (run-prefix (rx₁ ++ (z , e) ∷ []) (subst (Met M) (sym (++-assoc rx₁ ((z , e) ∷ []) rx₂)) mt)))
         (rs , pr , _ , cov) = cv pr′ rσ
@@ -807,10 +801,9 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       start = record { live = λ _ → inj₁ refl ; below = λ e → e , inj₂ z≤n ; ahead = in-root }
 
       -- The counter, read at the count the outer's rows leave.
-      hold : ∀ rs → BProj outerB (opening {A} {B}) OS.J rx₁ rs → ∀ {k} → cnt rs ≡ (N , suc k) → Σ ℕ λ k → tot S ≡ suc k
-      hold rs pr cov =
-        pos (ℕP.≤-trans (subst (ℕ._≤ Flat.outer S) (cong proj₂ cov) held′)
-                        (ℕP.≤-trans (ℕP.m≤m+n _ (Flat.lanes S)) (ℕP.≤-trans (ℕP.m≤m+n _ (Flat.held S)) (ℕP.m≤m+n _ (Flat.parked S)))))
+      hold : ∀ rs → BProj outerB (opening {A} {B}) OS.J rx₁ rs → ∀ {k} → cnt rs ≡ (N , suc k)
+           → Flat.at S ≡ N × Σ ℕ λ k → Flat.outer S ≡ suc k
+      hold rs pr cov = proj₁ (Above.below fin (cong proj₁ cov)) , pos (subst (ℕ._≤ Flat.outer S) (cong proj₂ cov) held′)
         where
           fin : Above N In Ov S (cnt rs) []
           fin = past-above OS.J op init r₀ rx₁ rs (λ r₁ r₂ eq → end-last I-M r₁ (subst (Met M) eq mx)) pr good conv start
@@ -821,6 +814,18 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
           held′ : proj₂ (cnt rs) ℕ.≤ Flat.outer S
           held′ = let (a , o) = Above.below fin (cong proj₁ cov)
                   in [ (λ t → ⊥-elim (f≢t (trans (sym (res (Above.live fin a))) t))) , (λ l → l) ]′ o
+
+  outer-hold : ∀ rx₁ {z e rx₂} (Ov : Set) → Met M (rx₁ ++ (z , e) ∷ rx₂)
+             → (∀ {k b n} → (k , out (just (inj₁ (b , instEmit (mark over) n)))) ∈ rx₁ → instantOf k ≡ instantOf z → Ov)
+             → (Flat.spent (proj₁ (past op init rx₁)) ≡ false ⊎ Ov → Flat.spent (proj₁ (past op init rx₁)) ≡ false)
+             → (∀ {k n} → M k (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → k ≺ z → instantOf k ≡ instantOf z → ⊥)
+             → (∀ {rs′} → BProj outerB (opening {A} {B}) OS.J (rx₁ ++ (z , e) ∷ []) rs′ → Met σ₁ rs′
+                → Σ _ λ rs → BProj outerB (opening {A} {B}) OS.J rx₁ rs × Σ ℕ λ k → cnt rs ≡ (nameOf z , suc k))
+             → Σ ℕ λ k → tot (proj₁ (past op init rx₁)) ≡ suc k
+  outer-hold rx₁ Ov mt ovf res nod cv =
+    let S = proj₁ (past op init rx₁)
+        (_ , k , o) = outer-held rx₁ Ov mt ovf res nod cv
+    in k ℕ.+ Flat.lanes S ℕ.+ Flat.held S ℕ.+ Flat.parked S , cong (λ x → x ℕ.+ Flat.lanes S ℕ.+ Flat.held S ℕ.+ Flat.parked S) o
 
   outer-cv : ∀ rx₁ {q′ x′} → (∀ x₀ → opening {A} {B} x₀ ≡ x′ → Carried (out x₀)) → ¬ Ex cs′ q′
            → ∀ {rs′} → BProj outerB (opening {A} {B}) OS.J (rx₁ ++ (q′ , out (just (inj₁ (outerB , x′)))) ∷ []) rs′ → Met σ₁ rs′

@@ -23,13 +23,11 @@ open import simultaneous.SObs using (lone; module Elaborate; Flat; outerB; laneB
 open import simultaneous.Relations using (Met)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Routed using (Held; Early; nameOf; nm; cnt; Ex)
-open import Data.Product.Properties using (×-≡,≡→≡)
-open import simultaneous.HeldIn using (Upto)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; Shows; ok-step; _⊑_; InvAt; ⊕-injˡ; ok-in; ⊑-cmp; ⊑-refl; ⊑-inside; ⊕-assoc) renaming (W to Wld)
 open import simultaneous.LaneLocal using (inv-ev; Fit)
 open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; Where) renaming (under to w-under; past to w-past)
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
-open import simultaneous.HeldConnect using (early-inst; rootOf-ext)
+open import simultaneous.HeldConnect using (early-inst)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List.Relation.Unary.Any using (Any; here; there) renaming (map to any-map)
@@ -53,10 +51,9 @@ open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; �
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; closer; combined; laneˢ; undone; each; coldˢ;
   Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; Out; cut; left)
-open import simultaneous.HeldComb using (ev; CombIn; RunHeld; outRows; init; from; past; lay; Local; Locals; locals-runs; local-end;
-  run-row; walk; inv-past; step-local)
+open import simultaneous.HeldComb using (ev; outRows; init; from; past; run-row; inv-past)
 open import simultaneous.FlatSim using (NoCB; tot)
-open import simultaneous.HeldComb using (exact-past; inv-at; RunHeld; ev; run-row)
+open import simultaneous.HeldComb using (exact-past; inv-at; ev; run-row)
 open import Relation.Nullary.Decidable using (decidable-stable)
 open import Relation.Nullary using (¬_)
 import Relation.Nullary as Nl
@@ -86,7 +83,7 @@ open import simultaneous.LaneCount using (kDone)
 open import simultaneous.ScanCount using (rowKind; markAct; past-active; past-queue; row-cut; row-done)
 open import Data.List.Membership.Propositional using (find)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁻)
-open import simultaneous.HeldSrc using (module CombSrc; between-inst; open-mark; open-value; named-at; next-≼; o-value; o-done; Opens)
+open import simultaneous.HeldSrc using (module CombSrc; between-inst; open-mark; open-value; named-at; next-≼; Opens)
 open import simultaneous.TrackHeld using (module CombTrack)
 
 open import simultaneous.HeldLanes using (module CombLanes; bproj-back; bproj-mem)
@@ -895,12 +892,6 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
             → Σ ℕ λ k → proj₂ (from r₀ (outRows op init rx₁)) ≡ suc k
   over-open rx₁ mt sp ne = let (k , e) = over-tot rx₁ mt sp ne in k , trans (exact-past op rx₁ (nocb rx₁ mt)) e
 
-  end-open : ∀ rx₁ {q rx₂} → Met M (rx₁ ++ (q , end) ∷ rx₂) → ¬ Ex cs′ q
-           → Σ ℕ λ k → from r₀ (outRows op init rx₁) ≡ (nameOf q , suc k)
-  end-open rx₁ mt ne =
-    let (a≡ , k , e) = end-tot rx₁ mt ne
-    in k , ×-≡,≡→≡ (trans (inv-at (inv-past op rx₁)) a≡ , trans (exact-past op rx₁ (nocb rx₁ mt)) e)
-
   -- Four counters each of the instant or none: their sum is.
   sum-current : ∀ {X : Set} (a b c d : ℕ) → (a ≡ 0 ⊎ X) → (b ≡ 0 ⊎ X) → (c ≡ 0 ⊎ X) → (d ≡ 0 ⊎ X) → a + b + c + d ≡ 0 ⊎ X
   sum-current .0 .0 .0 .0 (inj₁ refl) (inj₁ refl) (inj₁ refl) (inj₁ refl) = inj₁ refl
@@ -933,25 +924,5 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   ... | done {zs = zs} b = early-inst zs (bend b)
     where
       bend : ∀ {c} → BEnd c → Early c
-      bend (b-outer {w = w} y) = early-inst [ sub w ] (Held.ends H₁ (proj₁ y))
       bend (b-lane {w = w} y)  = early-inst [ sub w ] (lane-ends y)
       bend (b-close {w = w} y) = early-inst [ sub w ] (close-ends y)
-
-  comb-runs : ∀ {rx} → Met M rx → Upto (Few R) rx → RunHeld cs′ (outRows op init rx)
-  comb-runs {rx} mt up = locals-runs (walk op cs′ init r₀ rx step fin) (comb-shut mt)
-    where
-      step : ∀ rx₁ {q x} rx₂ → rx ≡ rx₁ ++ (q , out x) ∷ rx₂
-           → Locals cs′ (from r₀ (outRows op init rx₁)) (lay q 0 (proj₂ (react op (past op init rx₁) x)))
-      step rx₁ {q} {x} rx₂ refl =
-        step-local op cs′ (past op init rx₁) (from r₀ (outRows op init rx₁)) q x (inv-past op rx₁) (start-current rx₁ mt (up (∈-++⁺ʳ rx₁ (here refl))))
-          (λ { refl → named (proj₁ (run-row rx₁ mt)) })
-          (λ { refl ne → value-open rx₁ mt o-value ne })
-          (λ { refl sp ne → over-open rx₁ mt sp ne })
-          (λ { refl ne → value-open rx₁ mt o-done ne })
-          (λ j → rootOf-ext q (ix 1 ∷ ix j ∷ []))
-
-      fin : ∀ rx₁ {q} rx₂ → rx ≡ rx₁ ++ (q , end) ∷ rx₂ → Local cs′ (from r₀ (outRows op init rx₁)) q end
-      fin rx₁ rx₂ refl = local-end (end-open rx₁ mt)
-
-  comb : CombIn (Few R) op M cs′
-  comb = record { named = named ; early = early ; ends = ends ; late = late ; done = mdone ; runs = comb-runs }
