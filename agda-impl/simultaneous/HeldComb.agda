@@ -32,22 +32,23 @@ open import simultaneous.HeldIn using (Upto; ++-split)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over)
 open import simultaneous.SObs using (Flat; flat; lone; module Elaborate)
 open import simultaneous.Relations using (Met; values; values-++)
-open import Data.List.Properties using (foldl-++; ++-assoc; ++-identityʳ; ∷-injective)
+open import Data.List.Properties using (foldl-++; ++-assoc; ++-identityʳ; ∷-injective; ++-conicalʳ)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁻; ∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.FlatSim using (Inv; inv₀; react-inv; react-exact; NoCB; tot; live; dead)
 open import simultaneous.Routed using (Carried; c-end; c-value; c-stop; c-over; c-done; nm)
 open import Data.Nat using (_≤_; s≤s; z≤n; _⊓_; zero; _+_; _∸_)
-open import Data.Nat.Properties using (≤-trans; ≤-reflexive; m≤m+n; m≤n+m; m⊓n≤n; +-monoˡ-≤)
+open import Data.Nat.Properties using (≤-trans; ≤-reflexive; m≤m+n; m≤n+m; m⊓n≤n; +-monoˡ-≤; n≤0⇒n≡0)
 open import Data.Bool using (true; if_then_else_; _∧_; _∨_)
 open import Data.Empty using (⊥-elim)
 open import Data.List.Relation.Unary.Any using () renaming (map to any-map)
 open import denotation.Laws.Worlds using (⊑-trans; ⊑-inside; inside-⊑)
 open import Tree using (mergeᶠ; switchᶠ; exhaustᶠ)
 open import simultaneous.InstEmit using (outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed)
-open import simultaneous.SObs using (isZero; outerB; laneB; closeB)
+open import simultaneous.SObs using (isZero; outerB; laneB; closeB; Branch)
 open import Relation.Nullary using (does)
+import Relation.Nullary as Nl
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.Routed using (Held; Carried; cnt; Ex; nameOf; Early; Valued; opos; Routing; Idle; Rest)
 
@@ -477,6 +478,323 @@ step-local op cs (s , _) (m , K) q (just (inj₁ (b , instEmit (mark mk) n))) iv
   Step.mark-l cs m K q rt cur op b mk n s iv (λ { sp refl → oo refl sp }) λ { refl → dn refl }
 step-local op cs (s , _) (m , K) q (just (inj₂ (i , r))) iv cur bn vo oo dn rt =
   Step.unpark-l cs m K q rt cur root (record s { live = setAt i r (Flat.live s) }) (≤-trans (parked≤ s) (inv-tot iv))
+
+------------------------------------------------------------------------
+-- A zero count is a whole step's
+
+-- WHAT ONE STEP SENDS: nothing, one row, or stops.
+data Sends {B : Set} : List (IE B) → Set where
+  s-nil   : Sends []
+  s-one   : ∀ v → Sends (v ∷ [])
+  s-stops : ∀ k n → Sends (stopsᵒ k n)
+
+private
+  sends-cut : ∀ {B} k n s → Sends (proj₂ (cut {B} k n s))
+  sends-cut k n s with Flat.spent s | anyHolds (Flat.at s) (Flat.live s)
+  ... | true  | _     = s-nil
+  ... | false | true  = s-nil
+  ... | false | false = s-stops k n
+
+  sends-unpark : ∀ {B} n s → Sends (proj₂ (unpark {B} n s))
+  sends-unpark n s with anyHolds (Flat.at s) (Flat.live s)
+  ... | true  = s-nil
+  ... | false = s-stops (Flat.parked s) n
+
+  sends-arrive : ∀ {B} op n s → Sends (proj₂ (arrive {B} op n s))
+  sends-arrive (mergeᶠ (just _)) n s = s-nil
+  sends-arrive (mergeᶠ nothing)  n s = s-nil
+  sends-arrive switchᶠ           n s = sends-cut (Flat.lanes s) n (record s { active = 0 ; lanes = 0 })
+  sends-arrive exhaustᶠ          n s = s-nil
+
+  sends-ended : ∀ {B} k n s → Sends (proj₂ (laneEnded {B} k n s))
+  sends-ended k n s with Flat.queue s
+  ... | suc _ = s-nil
+  ... | zero with Flat.finished s | Flat.active s
+  ...   | true  | zero  = s-nil
+  ...   | true  | suc _ = sends-cut (k + Flat.held s) n (record s { held = 0 })
+  ...   | false | _     = sends-cut (k + Flat.held s) n (record s { held = 0 })
+
+  sends-burst : ∀ {B} h n s → Sends (proj₂ (burstOver {B} h n s))
+  sends-burst true  n s = s-nil
+  sends-burst false n s = sends-cut (Flat.held s) n (record s { held = 0 })
+
+  sends-left : ∀ {B} n s → Sends (proj₂ (left {B} n s))
+  sends-left n s with isZero (Flat.active s) ∧ isZero (Flat.queue s)
+  ... | true  = s-nil
+  ... | false = sends-cut (Flat.outer s) n (record s { outer = 0 })
+
+  sends-begun : ∀ {B} b n s → Sends (proj₂ (begun {B} b n s))
+  sends-begun b n s with does (n ≟ᵖ Flat.at s) ∧ Flat.spent s
+  ... | true  = s-nil
+  ... | false = s-one _
+
+  sends-stopped : ∀ {B} b n s k → Sends (proj₂ (stopped {B} b n s k))
+  sends-stopped b n s zero    = s-nil
+  sends-stopped b n s (suc _) = s-one _
+
+  sends-overed : ∀ {B} n s → Sends (proj₂ (overed {B} n s))
+  sends-overed n s with Flat.spent s
+  ... | true  = s-nil
+  ... | false = s-one _
+
+  sends-mark : ∀ {B} op b s mk n → Sends (proj₂ (onMark {B} op b s mk n))
+  sends-mark op b s begin         n = sends-begun b n s
+  sends-mark op b s stop          n = sends-stopped b n s (if Flat.spent s then 0 else share b s)
+  sends-mark op b s over          n = sends-overed n s
+  sends-mark op b s outerOpen     n = sends-arrive op n s
+  sends-mark op b s outerClose    n = s-nil
+  sends-mark op b s laneStart     n = s-nil
+  sends-mark op b s (laneDone kd) n = sends-ended (kd ⊓ Flat.lanes s) n (record s { active = Flat.active s ∸ 1 ; lanes = Flat.lanes s ∸ kd ; dead = true })
+  sends-mark op b s burstEnd      n = sends-burst (isZero (Flat.held s) ∨ Flat.dead s) n s
+  sends-mark op b s outerDone     n = sends-left n (record s { finished = true })
+  sends-mark op b s subscribed    n = s-one _
+  sends-mark op b s completed     n = s-one _
+
+sends-react : ∀ {B} op (o : Out B) x → Sends (proj₂ (react op o x))
+sends-react op (s , _) (just (inj₁ (b , instEmit (value v) n))) = s-one _
+sends-react op (s , _) (just (inj₁ (b , instEmit (mark m) n)))  = sends-mark op b s m n
+sends-react op (s , _) (just (inj₂ (i , r)))                    = sends-unpark root (record s { live = setAt i r (Flat.live s) })
+sends-react op (s , _) nothing                                  = s-nil
+
+private
+  rep-suffix : ∀ {X : Set} (v : X) k a b → L.replicate k v ≡ a ++ b → Σ ℕ λ j → b ≡ L.replicate j v
+  rep-suffix v k       []      b eq = k , sym eq
+  rep-suffix v zero    (x ∷ a) b ()
+  rep-suffix v (suc k) (x ∷ a) b eq = rep-suffix v k a b (proj₂ (∷-injective eq))
+
+  stops-zero : ∀ {B} m j n → L.foldl count (m , 0) (stopsᵒ {B} j n) ≡ (m , 0)
+  stops-zero m zero    n = refl
+  stops-zero m (suc j) n = stops-zero m j n
+
+  rest-stops : ∀ {B} (c : Routes) n (b : List (IE B)) → proj₂ c ≡ 0 → Σ ℕ (λ j → b ≡ stopsᵒ j n) → L.foldl count c b ≡ c
+  rest-stops (m , _) n _ refl (j , refl) = stops-zero m j n
+
+-- PAST A ZERO PARTWAY THROUGH A STEP'S OUTPUTS, the rest leave it: only
+-- stops follow, and they take nothing from nothing.
+fold-rest : ∀ {B} {xs : List (IE B)} → Sends xs → ∀ c a b → xs ≡ a ++ b → (a ≡ [] → ⊥) → proj₂ (L.foldl count c a) ≡ 0
+          → L.foldl count c xs ≡ L.foldl count c a
+fold-rest s-nil         c []          b  eq na z = ⊥-elim (na refl)
+fold-rest s-nil         c (_ ∷ _)     b  () na z
+fold-rest (s-one v)     c []          b  eq na z = ⊥-elim (na refl)
+fold-rest (s-one v)     c (x ∷ [])    [] refl na z = refl
+fold-rest (s-one v)     c (x ∷ [])    (_ ∷ _) () na z
+fold-rest (s-one v)     c (x ∷ _ ∷ _) b  () na z
+fold-rest (s-stops k n) c a b eq na z =
+  trans (cong (L.foldl count c) eq) (trans (foldl-++ count c a b) (rest-stops (L.foldl count c a) n b z (rep-suffix _ k a b eq)))
+
+-- THE SOURCE RUN A ZERO COUNT IS READ AT: a run of the scan, not ended,
+-- whose count is empty, is laid out by the source run up to the row its
+-- last row lies under, and counts what that run lays out whole.
+zero-trim : ∀ {B} op (o : Out B) c rx rs₀ {y e} ext → rs₀ ++ (y , e) ∷ ext ≡ outRows op o rx → (e ≡ end → ⊥)
+          → proj₂ (from c (rs₀ ++ (y , e) ∷ [])) ≡ 0
+          → Σ _ λ rx₀ → Σ Pos λ z → Σ _ λ x → Σ _ λ rx₂ → rx ≡ rx₀ ++ (z , out x) ∷ rx₂ × Σ ℕ (λ j → y ≡ z ⊕ (ix 1 ∷ ix j ∷ []))
+            × Σ _ (λ ext′ → rs₀ ++ (y , e) ∷ ext′ ≡ outRows op o (rx₀ ++ (z , out x) ∷ []))
+            × from c (rs₀ ++ (y , e) ∷ []) ≡ from c (outRows op o (rx₀ ++ (z , out x) ∷ []))
+zero-trim op o c []                []          _   () ne z
+zero-trim op o c []                (_ ∷ _)     _   () ne z
+zero-trim op o c ((q , end) ∷ rx)  []          ext refl ne z = ⊥-elim (ne refl)
+zero-trim op o c ((q , end) ∷ rx)  (_ ∷ [])    _   () ne z
+zero-trim op o c ((q , end) ∷ rx)  (_ ∷ _ ∷ _) _   () ne z
+zero-trim op o c ((q , skip) ∷ rx) rs₀ ext eq ne z with zero-trim op o c rx rs₀ ext eq ne z
+... | rx₀ , z′ , x , rx₂ , refl , u , lo , ce = (q , skip) ∷ rx₀ , z′ , x , rx₂ , refl , u , lo , ce
+zero-trim op o c ((q , pin r) ∷ rx) rs₀ ext eq ne z with zero-trim op o c rx rs₀ ext eq ne z
+... | rx₀ , z′ , x , rx₂ , refl , u , lo , ce = (q , pin r) ∷ rx₀ , z′ , x , rx₂ , refl , u , lo , ce
+zero-trim op o c ((q , out x) ∷ rx) rs₀ {y} {e} ext eq ne z
+  with ++-split rs₀ ((y , e) ∷ ext) (lay q 0 (proj₂ (react op o x))) (outRows op (react op o x) rx) eq
+... | inj₁ ([] , e₁ , e₂) with zero-trim op (react op o x) (from c (lay q 0 (proj₂ (react op o x)))) rx [] ext e₂ ne
+                                 (trans (cong proj₂ (sym (cz rs₀ e₁))) z)
+  where
+    cz : ∀ r → lay q 0 (proj₂ (react op o x)) ≡ r ++ [] → from c (r ++ (y , e) ∷ []) ≡ from (from c (lay q 0 (proj₂ (react op o x)))) ((y , e) ∷ [])
+    cz r e′ = trans (from-++ c r ((y , e) ∷ [])) (cong (λ r′ → from (from c r′) ((y , e) ∷ [])) (trans (sym (++-identityʳ r)) (sym e′)))
+...   | rx₀ , z′ , x′ , rx₂ , refl , u , (ext′ , eq′) , ce =
+  (q , out x) ∷ rx₀ , z′ , x′ , rx₂ , refl , u ,
+  (ext′ , trans (cong (_++ (y , e) ∷ ext′) (trans (sym (++-identityʳ rs₀)) (sym e₁))) (cong (lay q 0 (proj₂ (react op o x)) ++_) eq′)) ,
+  trans (trans (from-++ c rs₀ ((y , e) ∷ [])) (cong (λ r → from (from c r) ((y , e) ∷ [])) (trans (sym (++-identityʳ rs₀)) (sym e₁))))
+        (trans ce (sym (from-++ c (lay q 0 (proj₂ (react op o x))) (outRows op (react op o x) (rx₀ ++ (z′ , out x′) ∷ [])))))
+zero-trim op o c ((q , out x) ∷ rx) rs₀ {y} {e} ext eq ne z | inj₁ ((y′ , e′) ∷ m′ , e₁ , e₂) with ∷-injective e₂
+... | refl , _ with lay-in q 0 (proj₂ (react op o x)) (subst ((y , e) ∈_) (sym e₁) (∈-++⁺ʳ rs₀ (here refl)))
+...   | j′ , v , refl , refl , _ =
+  [] , q , x , rx , refl , (j′ , refl) ,
+  (m′ ++ [] , trans (sym (++-assoc rs₀ ((y , out v) ∷ m′) [])) (cong (_++ []) (sym e₁))) ,
+  sym (trans (cong (L.foldl count c) (trans (cong values (++-identityʳ (lay q 0 xs))) (values-lay q 0 xs)))
+             (fold-rest (sends-react op o x) c a (values m′) xs≡ na z))
+  where
+    xs = proj₂ (react op o x)
+    a  = values (rs₀ ++ (y , out v) ∷ [])
+
+    xs≡ : xs ≡ a ++ values m′
+    xs≡ = trans (sym (values-lay q 0 xs))
+            (trans (cong values (trans e₁ (sym (++-assoc rs₀ ((y , out v) ∷ []) m′)))) (values-++ (rs₀ ++ (y , out v) ∷ []) m′))
+
+    na : a ≡ [] → ⊥
+    na eq′ with ++-conicalʳ (values rs₀) (v ∷ []) (trans (sym (values-++ rs₀ ((y , out v) ∷ []))) eq′)
+    ... | ()
+zero-trim op o c ((q , out x) ∷ rx) rs₀ {y} {e} ext eq ne z | inj₂ (m , e₁ , e₂)
+  with zero-trim op (react op o x) (from c (lay q 0 (proj₂ (react op o x)))) rx m ext (sym e₂) ne (trans (cong proj₂ (sym (cz rs₀ e₁))) z)
+  where
+    cz : ∀ r → r ≡ lay q 0 (proj₂ (react op o x)) ++ m → from c (r ++ (y , e) ∷ []) ≡ from (from c (lay q 0 (proj₂ (react op o x)))) (m ++ (y , e) ∷ [])
+    cz r eq′ = trans (cong (λ r′ → from c (r′ ++ (y , e) ∷ [])) eq′)
+                 (trans (cong (from c) (++-assoc (lay q 0 (proj₂ (react op o x))) m ((y , e) ∷ []))) (from-++ c (lay q 0 (proj₂ (react op o x))) (m ++ (y , e) ∷ [])))
+... | rx₀ , z′ , x′ , rx₂ , refl , u , (ext′ , eq′) , ce =
+  (q , out x) ∷ rx₀ , z′ , x′ , rx₂ , refl , u ,
+  (ext′ , trans (cong (_++ (y , e) ∷ ext′) e₁) (trans (++-assoc (lay q 0 (proj₂ (react op o x))) m _) (cong (lay q 0 (proj₂ (react op o x)) ++_) eq′))) ,
+  trans (trans (cong (λ r′ → from c (r′ ++ (y , e) ∷ [])) e₁)
+               (trans (cong (from c) (++-assoc (lay q 0 (proj₂ (react op o x))) m ((y , e) ∷ []))) (from-++ c (lay q 0 (proj₂ (react op o x))) (m ++ (y , e) ∷ []))))
+        (trans ce (sym (from-++ c (lay q 0 (proj₂ (react op o x))) (outRows op (react op o x) (rx₀ ++ (z′ , out x′) ∷ [])))))
+
+-- A BEGIN THE SCAN SENDS IS ONE IT READ: every other step sends values,
+-- stops, overs, or the mark it read.
+private
+  no-begin-stops : ∀ {B} k n {n′} → instEmit (mark begin) n′ ∈ stopsᵒ {B} k n → ⊥
+  no-begin-stops (suc k) n (here ())
+  no-begin-stops (suc k) n (there i) = no-begin-stops k n i
+
+  nb-cut : ∀ {B} k n s {n′} → instEmit (mark begin) n′ ∈ proj₂ (cut {B} k n s) → ⊥
+  nb-cut k n s with Flat.spent s | anyHolds (Flat.at s) (Flat.live s)
+  ... | true  | _     = λ ()
+  ... | false | true  = λ ()
+  ... | false | false = no-begin-stops k n
+
+  nb-unpark : ∀ {B} n s {n′} → instEmit (mark begin) n′ ∈ proj₂ (unpark {B} n s) → ⊥
+  nb-unpark n s with anyHolds (Flat.at s) (Flat.live s)
+  ... | true  = λ ()
+  ... | false = no-begin-stops (Flat.parked s) n
+
+  nb-arrive : ∀ {B} op n s {n′} → instEmit (mark begin) n′ ∈ proj₂ (arrive {B} op n s) → ⊥
+  nb-arrive (mergeᶠ (just _)) n s ()
+  nb-arrive (mergeᶠ nothing)  n s ()
+  nb-arrive switchᶠ           n s i = nb-cut (Flat.lanes s) n (record s { active = 0 ; lanes = 0 }) i
+  nb-arrive exhaustᶠ          n s ()
+
+  nb-ended : ∀ {B} k n s {n′} → instEmit (mark begin) n′ ∈ proj₂ (laneEnded {B} k n s) → ⊥
+  nb-ended k n s with Flat.queue s
+  ... | suc _ = λ ()
+  ... | zero with Flat.finished s | Flat.active s
+  ...   | true  | zero  = λ ()
+  ...   | true  | suc _ = nb-cut (k + Flat.held s) n (record s { held = 0 })
+  ...   | false | _     = nb-cut (k + Flat.held s) n (record s { held = 0 })
+
+  nb-burst : ∀ {B} h n s {n′} → instEmit (mark begin) n′ ∈ proj₂ (burstOver {B} h n s) → ⊥
+  nb-burst true  n s ()
+  nb-burst false n s i = nb-cut (Flat.held s) n (record s { held = 0 }) i
+
+  nb-left : ∀ {B} n s {n′} → instEmit (mark begin) n′ ∈ proj₂ (left {B} n s) → ⊥
+  nb-left n s with isZero (Flat.active s) ∧ isZero (Flat.queue s)
+  ... | true  = λ ()
+  ... | false = nb-cut (Flat.outer s) n (record s { outer = 0 })
+
+  nb-stopped : ∀ {B} b n s k {n′} → instEmit (mark begin) n′ ∈ proj₂ (stopped {B} b n s k) → ⊥
+  nb-stopped b n s zero    ()
+  nb-stopped b n s (suc _) (here ())
+  nb-stopped b n s (suc _) (there ())
+
+  nb-overed : ∀ {B} n s {n′} → instEmit (mark begin) n′ ∈ proj₂ (overed {B} n s) → ⊥
+  nb-overed n s with Flat.spent s
+  ... | true  = λ ()
+  ... | false = λ { (here ()) ; (there ()) }
+
+  rb-begun : ∀ {B} b n s {n′} → instEmit (mark begin) n′ ∈ proj₂ (begun {B} b n s) → n′ ≡ n
+  rb-begun b n s with does (n ≟ᵖ Flat.at s) ∧ Flat.spent s
+  ... | true  = λ ()
+  ... | false = λ { (here refl) → refl ; (there ()) }
+
+  rb-mark : ∀ {B} op b s mk n {n′} → instEmit (mark begin) n′ ∈ proj₂ (onMark {B} op b s mk n) → mk ≡ begin × n′ ≡ n
+  rb-mark op b s begin         n i = refl , rb-begun b n s i
+  rb-mark op b s stop          n i = ⊥-elim (nb-stopped b n s (if Flat.spent s then 0 else share b s) i)
+  rb-mark op b s over          n i = ⊥-elim (nb-overed n s i)
+  rb-mark op b s outerOpen     n i = ⊥-elim (nb-arrive op n s i)
+  rb-mark op b s outerClose    n ()
+  rb-mark op b s laneStart     n ()
+  rb-mark op b s (laneDone kd) n i = ⊥-elim (nb-ended (kd ⊓ Flat.lanes s) n (record s { active = Flat.active s ∸ 1 ; lanes = Flat.lanes s ∸ kd ; dead = true }) i)
+  rb-mark op b s burstEnd      n i = ⊥-elim (nb-burst (isZero (Flat.held s) ∨ Flat.dead s) n s i)
+  rb-mark op b s outerDone     n i = ⊥-elim (nb-left n (record s { finished = true }) i)
+  rb-mark op b s subscribed    n (here ())
+  rb-mark op b s subscribed    n (there ())
+  rb-mark op b s completed     n (here ())
+  rb-mark op b s completed     n (there ())
+
+react-begin : ∀ {B} op (o : Out B) x {n} → instEmit (mark begin) n ∈ proj₂ (react op o x)
+            → Σ Branch λ b → x ≡ just (inj₁ (b , instEmit (mark begin) n))
+react-begin op (s , _) (just (inj₁ (b , instEmit (value v) n))) (here ())
+react-begin op (s , _) (just (inj₁ (b , instEmit (value v) n))) (there ())
+react-begin op (s , _) (just (inj₁ (b , instEmit (mark m) n)))  i with rb-mark op b s m n i
+... | refl , refl = b , refl
+react-begin op (s , _) (just (inj₂ (i′ , r))) i = ⊥-elim (nb-unpark root (record s { live = setAt i′ r (Flat.live s) }) i)
+react-begin op (s , _) nothing ()
+
+-- A BEGIN A RUN OF THE SOURCE LAYS OUT lies under a begin it read.
+laid-begin : ∀ {B} op rx {y n} → (y , out (instEmit (mark begin) n)) ∈ outRows {B} op init rx
+           → Σ Pos λ z → Σ Branch λ b → Σ ℕ λ j → (z , out (just (inj₁ (b , instEmit (mark begin) n)))) ∈ rx × y ≡ z ⊕ (ix 1 ∷ ix j ∷ [])
+laid-begin op rx i with laid-in op init rx i
+... | laid rx₁ {q} {x} rx₂ {j} refl vi with react-begin op (past op init rx₁) x vi
+...   | b , refl = q , b , j , ∈-++⁺ʳ rx₁ (here refl) , refl
+
+-- No begin among the rows.
+NoBegin : ∀ {A} → List (Pos × Ev (IE A)) → Set
+NoBegin rs = ∀ {k n} → (k , out (instEmit (mark begin) n)) ∈ rs → ⊥
+
+-- A begin names the route it counts.
+begin-name : ∀ {A} (c : Routes) n → proj₁ (count {A} c (instEmit (mark begin) n)) ≡ n
+begin-name (m , k) n with n ≟ᵖ m
+... | Nl.yes e = sym e
+... | Nl.no _  = refl
+
+private
+  keep-name : ∀ {A} (c : Routes) (x : IE A) → (∀ n → x ≡ instEmit (mark begin) n → ⊥) → proj₁ (count c x) ≡ proj₁ c
+  keep-name (m , k) (instEmit (value _) _)          _  = refl
+  keep-name (m , k) (instEmit (mark begin) n)       nb = ⊥-elim (nb n refl)
+  keep-name (m , k) (instEmit (mark stop) _)        _  = refl
+  keep-name (m , k) (instEmit (mark over) _)        _  = refl
+  keep-name (m , k) (instEmit (mark outerOpen) _)   _  = refl
+  keep-name (m , k) (instEmit (mark outerClose) _)  _  = refl
+  keep-name (m , k) (instEmit (mark laneStart) _)   _  = refl
+  keep-name (m , k) (instEmit (mark (laneDone _)) _) _ = refl
+  keep-name (m , k) (instEmit (mark burstEnd) _)    _  = refl
+  keep-name (m , k) (instEmit (mark outerDone) _)   _  = refl
+  keep-name (m , k) (instEmit (mark subscribed) _)  _  = refl
+  keep-name (m , k) (instEmit (mark completed) _)   _  = refl
+
+  nb-cons : ∀ {A} {k e} {rs : List (Pos × Ev (IE A))} → (∀ {n} → e ≡ out (instEmit (mark begin) n) → ⊥) → NoBegin rs → NoBegin ((k , e) ∷ rs)
+  nb-cons ne nb (here refl) = ne refl
+  nb-cons ne nb (there i)   = nb i
+
+  is-begin : ∀ {A} (x : IE A) → Σ Pos (λ n → x ≡ instEmit (mark begin) n) ⊎ (∀ n → x ≡ instEmit (mark begin) n → ⊥)
+  is-begin (instEmit (value _) _)          = inj₂ λ _ ()
+  is-begin (instEmit (mark begin) n)       = inj₁ (n , refl)
+  is-begin (instEmit (mark stop) _)        = inj₂ λ _ ()
+  is-begin (instEmit (mark over) _)        = inj₂ λ _ ()
+  is-begin (instEmit (mark outerOpen) _)   = inj₂ λ _ ()
+  is-begin (instEmit (mark outerClose) _)  = inj₂ λ _ ()
+  is-begin (instEmit (mark laneStart) _)   = inj₂ λ _ ()
+  is-begin (instEmit (mark (laneDone _)) _) = inj₂ λ _ ()
+  is-begin (instEmit (mark burstEnd) _)    = inj₂ λ _ ()
+  is-begin (instEmit (mark outerDone) _)   = inj₂ λ _ ()
+  is-begin (instEmit (mark subscribed) _)  = inj₂ λ _ ()
+  is-begin (instEmit (mark completed) _)   = inj₂ λ _ ()
+
+-- A COUNT IS NAMED BY THE LAST BEGIN, or keeps its first name.
+cnt-last : ∀ {A} c (rs : List (Pos × Ev (IE A)))
+         → (NoBegin rs × proj₁ (L.foldl count c (values rs)) ≡ proj₁ c)
+         ⊎ Σ _ λ r₁ → Σ Pos λ b → Σ _ λ r₂ → rs ≡ r₁ ++ (b , out (instEmit (mark begin) (proj₁ (L.foldl count c (values rs))))) ∷ r₂ × NoBegin r₂
+cnt-last c [] = inj₁ ((λ ()) , refl)
+cnt-last {A} c ((k , out x) ∷ rs) with cnt-last (count c x) rs
+... | inj₂ (r₁ , b , r₂ , eq , nb) = inj₂ ((k , out x) ∷ r₁ , b , r₂ , cong ((k , out x) ∷_) eq , nb)
+... | inj₁ (nb , e) with is-begin x
+...   | inj₁ (n , refl) = inj₂ ([] , k , rs , cong (λ n′ → (k , out (instEmit (mark begin) n′)) ∷ rs) (sym (trans e (begin-name {A} c n))) , nb)
+...   | inj₂ nx = inj₁ (nb-cons (λ { refl → nx _ refl }) nb , trans e (keep-name c x nx))
+cnt-last c ((k , end) ∷ rs) with cnt-last c rs
+... | inj₁ (nb , e) = inj₁ (nb-cons (λ ()) nb , e)
+... | inj₂ (r₁ , b , r₂ , eq , nb) = inj₂ ((k , end) ∷ r₁ , b , r₂ , cong ((k , end) ∷_) eq , nb)
+cnt-last c ((k , skip) ∷ rs) with cnt-last c rs
+... | inj₁ (nb , e) = inj₁ (nb-cons (λ ()) nb , e)
+... | inj₂ (r₁ , b , r₂ , eq , nb) = inj₂ ((k , skip) ∷ r₁ , b , r₂ , cong ((k , skip) ∷_) eq , nb)
+cnt-last c ((k , pin r) ∷ rs) with cnt-last c rs
+... | inj₁ (nb , e) = inj₁ (nb-cons (λ ()) nb , e)
+... | inj₂ (r₁ , b , r₂ , eq , nb) = inj₂ ((k , pin r) ∷ r₁ , b , r₂ , cong ((k , pin r) ∷_) eq , nb)
+
+-- At a zero count the scan holds no route.
+zero-tot : ∀ {B} op rx → proj₂ (from r₀ (outRows {B} op init rx)) ≡ 0 → tot (proj₁ (past op init rx)) ≡ 0
+zero-tot op rx z = n≤0⇒n≡0 (≤-trans (inv-tot (inv-past op rx)) (≤-reflexive z))
 
 ------------------------------------------------------------------------
 -- What the source promises
