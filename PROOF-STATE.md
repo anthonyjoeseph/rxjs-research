@@ -263,11 +263,11 @@ Members: `laid-rest`, `laid-trig`, `laid-real`.
 
 Unproven: where a program's count empties an instant, every binder in
 scope has finitely many rows of it left (`TracksD`), at every `D`.
-Riskiest: an older binder's source tracking a binder made inside it. The
-new rows of the instant lie in its subscribe burst, under hots' rows, or
-in its own worlds; past an over every value lies before, past a stop every
-connect in the cutting flatMap's scope has let go. Then the flatMap's,
-which rests on that parking. Settled by bodies, or such a loop.
+Riskiest: an older binder's source tracking a binder made inside it. Its
+rows past the zero lie under hot rows past it, finitely many, but a hot
+VALUE there could fan out without end: `Tracks` must also say no value of
+a tracked binder lies past the zero, and a program must answer a mark with
+finitely many rows and a value only under a value. Then the flatMap's.
 
 Members: `tracks-flatMap`, `src-tracks-new`.
 
@@ -280,7 +280,7 @@ flatMap's scan counters, each the `idle` of what holds the routes, read
 on the scan's run split onto that branch. Settled when each former's
 leaf is a body.
 
-Members: `track-row`, `track-shows`, `end-outer`, `end-lane`, `end-close`,
+Members: `track-shows`, `end-outer`, `end-lane`, `end-close`,
 `comb-shut`, `laid-idle`, `closer-under`.
 
 #### THE BATCH RANK
