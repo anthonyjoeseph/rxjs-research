@@ -45,7 +45,7 @@ open import simultaneous.InstEmit using (begin; stop; subscribed; completed; lan
 open import Data.Product using (Σ; _,_)
 open import Data.Unit using (⊤; tt)
 import denotation.Laws.ShowsJoin as SJ
-open import simultaneous.HeldBase using (EnvHeld; Fresh; fresh-adm; module FlatHots; IH; TracksD; module Quiet; conn-ev; tracks-ev; placed-conn; empty-few; held-cold;
+open import simultaneous.HeldBase using (Ann; EnvHeld; Fresh; fresh-adm; module FlatHots; IH; TracksD; module Quiet; conn-ev; tracks-ev; placed-conn; empty-few; held-cold;
   held-empty; held-map; held-of; held-scan; held-takeWhile; ih)
 open import simultaneous.Routed using (Adm; PlacedD; Placed; adm-∪)
 open import denotation.Laws.Worlds using (plain-ix)
@@ -141,10 +141,28 @@ placed-flatMap m ρ op f s hs hf env cs g eh p ok fr ep =
             L₁ L₂ L₃ ok₁ ok₂ ok₃
             (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] ep))))
 
--- A flatMap tracks the binders in scope: its scan parks a route it would
--- stop while one of them holds a route of the instant.
+-- THE SCAN EMPTIES ONLY ONCE THE BINDERS IN SCOPE ARE DONE WITH THE
+-- INSTANT: it parks a route it would stop while one of them holds a
+-- route of the instant, and every branch tracks them.
 postulate
-  tracks-flatMap : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) op (f : A → Obs Timeline Γ B) s → TracksD m ρ (flatMap op f s)
+  laid-bind : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) op (f : A → Obs Timeline Γ B) s
+            → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s)
+            → (∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
+            → ∀ env cs → GoodEnv env → (eh : EnvHeld ρ env cs) → ∀ p → Ok (Hots env) p → Fresh eh p → Early p
+            → ∀ {X} (i : X ∈ Γ) {D} → FlatHots.Laid m ρ op f s env p D (Ann (EnvHeld.bound eh i))
+
+-- A flatMap tracks the binders in scope where its scan does: its runs are
+-- its scan's, through the connects that share its pieces.
+tracks-flatMap : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) op (f : A → Obs Timeline Γ B) s
+               → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s)
+               → (∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a)) → TracksD m ρ (flatMap op f s)
+tracks-flatMap m ρ op f s hs hf env cs g eh p ok fr ep i {D} =
+  let open FlatHots m ρ op f s env p using (trig; real; c; p₀; p₀₀; laid-tracks) in
+  tracks-ev m empty _ env g p ok λ L₀ ok₀ →
+    tracks-ev m trig _ _ (good-cons L₀ g) c ok₀ λ L₁ ok₁ →
+      tracks-ev m closer _ _ (good-cons L₁ (good-cons L₀ g)) p₀ ok₁ λ L₂ ok₂ →
+        tracks-ev m real _ _ (good-cons L₂ (good-cons L₁ (good-cons L₀ g))) p₀₀ ok₂ λ L₃ ok₃ →
+          laid-tracks (good-cons L₃ (good-cons L₂ (good-cons L₁ (good-cons L₀ g)))) ok₃ (laid-bind m ρ op f s hs hf env cs g eh p ok fr ep i {D})
 
 held-flatMap : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) op (f : A → Obs Timeline Γ B) s
              → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s)
@@ -167,7 +185,7 @@ held-flatMap m ρ op f s hs hf = ih (λ env cs g eh p ok fr ep →
                                     (Adm.step (adm-∪ {t = σ₀} (fresh-adm eh)) ok₀ (Adm.bare (fresh-adm eh) fr λ ()) plain-ix) (early-inst [ ix 1 ] ep₀))
                                   (proj₁ r) sh)
             L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃))))
-  (placed-flatMap m ρ op f s hs hf) (tracks-flatMap m ρ op f s)
+  (placed-flatMap m ρ op f s hs hf) (tracks-flatMap m ρ op f s hs hf)
 
 -- THE BOTTOM APPROXIMANT shows only skips; each further one is the body
 -- under a `defer`'s guard; the meaning is the approximants' limit, held

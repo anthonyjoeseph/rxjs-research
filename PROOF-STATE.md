@@ -257,7 +257,7 @@ past the run — the zero count must say each branch let go of it.
 Settled by a body for one `Laid` leaf, or a source looping in the
 instant past a zero count.
 
-Members: `laid-rest`, `laid-trig`, `laid-real`.
+Members: `laid-rest`, `laid-trig`, `laid-real`, `laid-bind`.
 
 #### THE BINDERS TRACKED
 
@@ -267,9 +267,9 @@ Riskiest: an older binder's source tracking a binder made inside it. Its
 rows past the zero lie under hot rows past it, finitely many, but a hot
 VALUE there could fan out without end: `Tracks` must also say no value of
 a tracked binder lies past the zero, and a program must answer a mark with
-finitely many rows and a value only under a value. Then the flatMap's.
+finitely many rows and a value only under a value.
 
-Members: `tracks-flatMap`, `src-tracks-new`.
+Members: `src-tracks-new`.
 
 #### THE HELD STREAMS
 
@@ -281,7 +281,7 @@ on the scan's run split onto that branch. Settled when each former's
 leaf is a body.
 
 Members: `track-shows`, `end-outer`, `end-lane`, `end-close`,
-`comb-shut`, `laid-idle`, `closer-under`.
+`comb-shut`, `laid-idle`.
 
 #### THE BATCH RANK
 

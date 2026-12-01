@@ -35,7 +35,7 @@ open import simultaneous.ColdFew using (fresh-tick)
 open import Data.Nat.Properties using (<-irrefl)
 open import simultaneous.ColdFew using (fresh-past)
 open import denotation.EmissionSet using (Ev; module Op; module Connecting)
-open import Data.Sum using (_⊎_; inj₂)
+open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import simultaneous.HeldIn using (HeldIn)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Shows)
 open import simultaneous.HeldMap using (held-map-den; map-back)
@@ -99,6 +99,8 @@ open import denotation.Read using (Run)
 import denotation.Read as Run
 open import Data.Bool using (Bool)
 open import denotation.Position using (Path)
+open import simultaneous.CloserRows using (closer-near)
+import simultaneous.CloserRows as CR
 open import denotation.EmissionSet using (InE; at-end; at-out; on-out)
 open import denotation.Prefixes using (prefixes; self-∈)
 import Data.List.Relation.Unary.Any as Any
@@ -796,12 +798,19 @@ module FlatHots (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   postulate
     laid-trig     : ∀ {D} → Laid D (enter (ev m trig env₀) (c ⊕ [ ix 1 ]))
 
-    -- THE CLOSER READS THE OUTER: each of its rows lies under an outer row,
-    -- at one of finitely many offsets (the reading's and the `each`'s),
-    -- or is one of its own finitely many (its subscription, the
-    -- `outerDone`, its end).
-    closer-under : Σ (List Pos) λ fs → Σ (List Path) λ Z → ∀ {k e} → enter (ev m (closer {B = B}) (hot σ₁ ∷ env₀)) (p₀ ⊕ [ ix 1 ]) k e
-                 → k ∈ fs ⊎ Σ Pos λ y → Σ (Ev (IE A)) λ e′ → enter (ev m trig env₀) (c ⊕ [ ix 1 ]) y e′ × Σ Path λ zs → zs ∈ Z × k ≡ y ⊕ zs
+  -- THE CLOSER READS THE OUTER: each of its rows lies under an outer row,
+  -- at one of finitely many offsets (the reading's and the `each`'s),
+  -- or is one of its own finitely many (its subscription, the
+  -- `outerDone`, its end).
+  closer-under : Σ (List Pos) λ fs → Σ (List Path) λ Z → ∀ {k e} → enter (ev m (closer {B = B}) (hot σ₁ ∷ env₀)) (p₀ ⊕ [ ix 1 ]) k e
+               → k ∈ fs ⊎ Σ Pos λ y → Σ (Ev (IE A)) λ e′ → enter (ev m trig env₀) (c ⊕ [ ix 1 ]) y e′ × Σ Path λ zs → zs ∈ Z × k ≡ y ⊕ zs
+  closer-under = CR.fs {A} {B} σ₁ (p₀ ⊕ [ ix 1 ]) , CR.Z {A} {B} σ₁ (p₀ ⊕ [ ix 1 ]) , λ r → near (closer-near m σ₁ env₀ (p₀ ⊕ [ ix 1 ]) r)
+    where
+      near : ∀ {k} → CR.Near {A} {B} σ₁ (p₀ ⊕ [ ix 1 ]) k
+           → k ∈ CR.fs {A} {B} σ₁ (p₀ ⊕ [ ix 1 ]) ⊎ Σ Pos λ y → Σ (Ev (IE A)) λ e′ → enter (ev m trig env₀) (c ⊕ [ ix 1 ]) y e′
+                × Σ Path λ zs → zs ∈ CR.Z {A} {B} σ₁ (p₀ ⊕ [ ix 1 ]) × _ ≡ y ⊕ zs
+      near (inj₁ f)                         = inj₁ f
+      near (inj₂ (y , e′ , σy , zs , z , eq)) = inj₂ (y , e′ , proj₁ σy , zs , z , eq)
 
   tracks-trig : ∀ {D} → GoodEnv env′ → Ok (Hots env′) P → Tracks D (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) scanned
   tracks-trig {D} g₃ ok₃ = laid-tracks g₃ ok₃ (laid-trig {D})
