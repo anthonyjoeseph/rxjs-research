@@ -50,7 +50,7 @@ open import simultaneous.Layers using (run-tail; run-after; run-++; cursor-in) r
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.ScanPast using (run-catch; past-split)
 open import simultaneous.ScanCalm using (Up; Calm; c-none; c-track; c-value; c-begin; c-stop; c-mark; done-up; past-up)
-open import simultaneous.CombSent using (closer-good; close-at)
+open import simultaneous.CombSent using (closer-good; close-sub)
 open import simultaneous.DenRows using (hot-out)
 open import simultaneous.HeldBase using (EnvHeld; module FlatHots; IH; Fresh)
 open import simultaneous.HeldSrc using (module CombSrc; o-value; o-done)
@@ -112,7 +112,7 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- THE CLOSER SENDS ONE `outerDone`: its branch is subscribed at one
   -- place, and the mark lies one fixed step under the outer's one end.
   od-one : ∀ {k z n n′} → M k (out (odx n)) → M z (out (odx n′)) → k ≡ z
-  od-one mk mz with hot-out (close-at tk env′ m P mk) | hot-out (close-at tk env′ m P mz)
+  od-one mk mz with hot-out (close-sub tk env′ m P mk) | hot-out (close-sub tk env′ m P mz)
   ... | _ , σk , _ , refl | _ , σz , _ , refl with CD.done-at (proj₁ σk) | CD.done-at (proj₁ σz)
   ...   | _ , ry , refl | _ , ry′ , refl with end-uniq I₁ (proj₁ ry) (proj₁ ry′)
   ...     | refl = refl
