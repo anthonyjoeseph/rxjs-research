@@ -74,6 +74,7 @@ open import simultaneous.HeldScanned using (comb-held)
 open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.HeldReal using (module CombReal)
 open import simultaneous.HeldIn using (HeldIn; held-in)
+open import simultaneous.LaidTrig using (module LaidTrig)
 open import denotation.Laws.Shows using (few-down)
 
 held-comb : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) op (f : A → Obs Timeline Γ B) s
@@ -173,10 +174,10 @@ held-flatMap m ρ op f s hs hf = ih (λ env cs g eh p ok fr ep →
     conn-ev m trig _ _ (p ∷ cs) (good-cons L₀ g) c ok₀ ep₀
       (λ L₁ ok₁ → tracks-ev m closer (connect real (combined op tk)) (hot σ₁ ∷ env₀) (good-cons L₁ (good-cons L₀ g)) p₀ ok₁ λ L₂ ok₂ →
                   tracks-ev m real (combined op tk) (hot σ₂ ∷ hot σ₁ ∷ env₀) (good-cons L₂ (good-cons L₁ (good-cons L₀ g))) p₀₀ ok₂ λ L₃ ok₃ →
-                  tracks-trig (good-cons L₃ (good-cons L₂ (good-cons L₁ (good-cons L₀ g)))) ok₃) λ L₁ ok₁ ep₁ → held-in (
+                  tracks-trig (LaidTrig.laid-trig m ρ op f s hs hf env cs g eh p ok fr ep) (good-cons L₃ (good-cons L₂ (good-cons L₁ (good-cons L₀ g)))) ok₃) λ L₁ ok₁ ep₁ → held-in (
       conn-ev m closer _ _ (c ∷ p ∷ cs) (good-cons L₁ (good-cons L₀ g)) p₀ ok₁ ep₁
         (λ L₂ ok₂ → tracks-ev m real (combined op tk) (hot σ₂ ∷ hot σ₁ ∷ env₀) (good-cons L₂ (good-cons L₁ (good-cons L₀ g))) p₀₀ ok₂ λ L₃ ok₃ →
-                    tracks-closer (good-cons L₃ (good-cons L₂ (good-cons L₁ (good-cons L₀ g)))) ok₃) λ L₂ ok₂ ep₂ → held-in (
+                    tracks-closer (LaidTrig.laid-trig m ρ op f s hs hf env cs g eh p ok fr ep) (good-cons L₃ (good-cons L₂ (good-cons L₁ (good-cons L₀ g)))) ok₃) λ L₂ ok₂ ep₂ → held-in (
         conn-ev m real _ _ (p₀ ∷ c ∷ p ∷ cs) (good-cons L₂ (good-cons L₁ (good-cons L₀ g))) p₀₀ ok₂ ep₂ (λ L₃ ok₃ → tracks-real (good-cons L₃ (good-cons L₂ (good-cons L₁ (good-cons L₀ g)))) ok₃) λ L₃ ok₃ ep₃ →
           held-comb m ρ op f s env cs g eh hf p ok fr ep
             (held-trigger m ρ s env cs p g ok ep (fresh-adm eh) fr

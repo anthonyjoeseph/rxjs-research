@@ -252,12 +252,12 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 
 Unproven: past a zero count only finitely many rows of the instant last
 begun remain, read off the source run that lays the scan's run out
-(`Laid`). Open: why the source has finitely many rows of that instant
-past the run — the zero count must say each branch let go of it.
-Settled by a body for one `Laid` leaf, or a source looping in the
-instant past a zero count.
+(`Laid`). Open: in a branch's own world the scan's counter for it holds
+its routes, so the zero is the branch's own (`Rest`), or the branch has
+ended. Settled by a body for `trig-own`, or a counter emptied while its
+branch still holds a route of its own world.
 
-Members: `laid-rest`, `laid-trig`, `laid-real`, `laid-bind`.
+Members: `laid-rest`, `trig-own`, `laid-real`, `laid-bind`.
 
 #### THE BINDERS TRACKED
 
@@ -267,9 +267,10 @@ Riskiest: an older binder's source tracking a binder made inside it. Its
 rows past the zero lie under hot rows past it, finitely many, but a hot
 VALUE there could fan out without end: `Tracks` must also say no value of
 a tracked binder lies past the zero, and a program must answer a mark with
-finitely many rows and a value only under a value.
+finitely many rows and a value only under a value. In a binder's
+instant the outer's rows lie under the binder's (`trig-hot`).
 
-Members: `src-tracks-new`.
+Members: `src-tracks-new`, `trig-hot`.
 
 #### THE HELD STREAMS
 
