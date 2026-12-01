@@ -281,7 +281,7 @@ on the scan's run split onto that branch. Settled when each former's
 leaf is a body.
 
 Members: `track-shows`, `end-outer`, `end-lane`, `end-close`,
-`comb-shut`, `laid-idle`, `closer-under`.
+`comb-shut`, `laid-idle`.
 
 #### THE BATCH RANK
 
