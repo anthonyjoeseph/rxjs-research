@@ -257,8 +257,8 @@ flatMap's scan counters, each the `idle` of what holds the routes, read
 on the scan's run split onto that branch. Settled when each former's
 leaf is a body.
 
-Members: `track-shows`, `end-lane`, `end-close`,
-`comb-shut`, `laid-idle`.
+Members: `track-shows`, `end-lane`, `close-met`, `od-one`,
+`close-busy`, `comb-shut`, `laid-idle`.
 
 #### THE BATCH RANK
 

@@ -625,29 +625,6 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   ... | inj₁ (_ , refl)     = under
   ... | inj₂ (_ , _ , b , refl) = done b
 
-  -- THE SCAN'S COUNTERS TRACK THE BRANCHES, row by row of a run met.
-  -- What the scan sends is its counters (`exact-past`), so these are the
-  -- sent count's.
-  EndTot : List (Pos × Ev (Maybe (Input B))) → Pos → Set
-  EndTot rx₁ q = Flat.at (proj₁ (past op init rx₁)) ≡ nameOf q × Σ ℕ λ k → tot (proj₁ (past op init rx₁)) ≡ suc k
-
-  -- PAST A BRANCH'S END, the scan still counts that branch's route, of
-  -- the end's instant: a lane's until its `laneDone`; the closer's own.
-  postulate
-    end-lane  : ∀ rx₁ {c w zs rx₂} → Met M (rx₁ ++ (c ⊕ [ sub w ] ⊕ zs , end) ∷ rx₂) → σ₃ c end → ¬ Ex cs′ (c ⊕ [ sub w ] ⊕ zs)
-              → EndTot rx₁ (c ⊕ [ sub w ] ⊕ zs)
-    end-close : ∀ rx₁ {c w zs rx₂} → Met M (rx₁ ++ (c ⊕ [ sub w ] ⊕ zs , end) ∷ rx₂) → σ₂ c end → ¬ Ex cs′ (c ⊕ [ sub w ] ⊕ zs)
-              → EndTot rx₁ (c ⊕ [ sub w ] ⊕ zs)
-
-  -- THE END FINDS A ROUTE THE SCAN COUNTS, of its instant, unless exempt:
-  -- the scan's own end lies in its subscription's burst; past a branch's
-  -- end, that branch's route.
-  end-tot : ∀ rx₁ {q rx₂} → Met M (rx₁ ++ (q , end) ∷ rx₂) → ¬ Ex cs′ q → EndTot rx₁ q
-  end-tot rx₁ mt nx with m-rows (proj₁ (run-row∈ mt (∈-++⁺ʳ rx₁ (here refl)))) tt
-  ... | under {zs} = ⊥-elim (nx (here (subst T (sym (inside-++ P P zs (inside-self P))) tt , rootOf-ext P zs)))
-  ... | done (b-lane y)  = end-lane rx₁ mt y nx
-  ... | done (b-close y) = end-close rx₁ mt y nx
-
   mq′ : ∀ {q a} → M q (out a) → CS.M′ q (out a)
   mq′ {q} {a} = subst (λ d → enter d P q (out a)) (src-op tk env′ m)
 
@@ -774,14 +751,14 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- before it keeps to that instant as `simultaneous.ScanAbove` needs, so
   -- the counter holds at least as many, unless the scan is spent.  `Ov`
   -- is what an over of that instant met before it leaves behind.
-  outer-hold : ∀ rx₁ {z e rx₂} (Ov : Set) → Met M (rx₁ ++ (z , e) ∷ rx₂)
+  outer-held : ∀ rx₁ {z e rx₂} (Ov : Set) → Met M (rx₁ ++ (z , e) ∷ rx₂)
              → (∀ {k b n} → (k , out (just (inj₁ (b , instEmit (mark over) n)))) ∈ rx₁ → instantOf k ≡ instantOf z → Ov)
              → (Flat.spent (proj₁ (past op init rx₁)) ≡ false ⊎ Ov → Flat.spent (proj₁ (past op init rx₁)) ≡ false)
              → (∀ {k n} → M k (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → k ≺ z → instantOf k ≡ instantOf z → ⊥)
              → (∀ {rs′} → BProj outerB (opening {A} {B}) OS.J (rx₁ ++ (z , e) ∷ []) rs′ → Met σ₁ rs′
                 → Σ _ λ rs → BProj outerB (opening {A} {B}) OS.J rx₁ rs × Σ ℕ λ k → cnt rs ≡ (nameOf z , suc k))
-             → Σ ℕ λ k → tot (proj₁ (past op init rx₁)) ≡ suc k
-  outer-hold rx₁ {z} {e} {rx₂} Ov mt ovf res nod cv =
+             → Flat.at (proj₁ (past op init rx₁)) ≡ nameOf z × Σ ℕ λ k → Flat.outer (proj₁ (past op init rx₁)) ≡ suc k
+  outer-held rx₁ {z} {e} {rx₂} Ov mt ovf res nod cv =
     let (_ , pr′ , rσ , _) = OS.run′ (subst (λ d → Run (enter d P) nothing (rx₁ ++ (z , e) ∷ [])) (src-op tk env′ m)
                                        (run-prefix (rx₁ ++ (z , e) ∷ []) (subst (Met M) (sym (++-assoc rx₁ ((z , e) ∷ []) rx₂)) mt)))
         (rs , pr , _ , cov) = cv pr′ rσ
@@ -826,10 +803,9 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       start = record { live = λ _ → inj₁ refl ; below = λ e → e , inj₂ z≤n ; ahead = in-root }
 
       -- The counter, read at the count the outer's rows leave.
-      hold : ∀ rs → BProj outerB (opening {A} {B}) OS.J rx₁ rs → ∀ {k} → cnt rs ≡ (N , suc k) → Σ ℕ λ k → tot S ≡ suc k
-      hold rs pr cov =
-        pos (ℕP.≤-trans (subst (ℕ._≤ Flat.outer S) (cong proj₂ cov) held′)
-                        (ℕP.≤-trans (ℕP.m≤m+n _ (Flat.lanes S)) (ℕP.≤-trans (ℕP.m≤m+n _ (Flat.held S)) (ℕP.m≤m+n _ (Flat.parked S)))))
+      hold : ∀ rs → BProj outerB (opening {A} {B}) OS.J rx₁ rs → ∀ {k} → cnt rs ≡ (N , suc k)
+           → Flat.at S ≡ N × Σ ℕ λ k → Flat.outer S ≡ suc k
+      hold rs pr cov = proj₁ (Above.below fin (cong proj₁ cov)) , pos (subst (ℕ._≤ Flat.outer S) (cong proj₂ cov) held′)
         where
           fin : Above N In Ov S (cnt rs) []
           fin = past-above OS.J op init r₀ rx₁ rs (λ r₁ r₂ eq → end-last I-M r₁ (subst (Met M) eq mx)) pr good conv start
@@ -840,6 +816,18 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
           held′ : proj₂ (cnt rs) ℕ.≤ Flat.outer S
           held′ = let (a , o) = Above.below fin (cong proj₁ cov)
                   in [ (λ t → ⊥-elim (f≢t (trans (sym (res (Above.live fin a))) t))) , (λ l → l) ]′ o
+
+  outer-hold : ∀ rx₁ {z e rx₂} (Ov : Set) → Met M (rx₁ ++ (z , e) ∷ rx₂)
+             → (∀ {k b n} → (k , out (just (inj₁ (b , instEmit (mark over) n)))) ∈ rx₁ → instantOf k ≡ instantOf z → Ov)
+             → (Flat.spent (proj₁ (past op init rx₁)) ≡ false ⊎ Ov → Flat.spent (proj₁ (past op init rx₁)) ≡ false)
+             → (∀ {k n} → M k (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → k ≺ z → instantOf k ≡ instantOf z → ⊥)
+             → (∀ {rs′} → BProj outerB (opening {A} {B}) OS.J (rx₁ ++ (z , e) ∷ []) rs′ → Met σ₁ rs′
+                → Σ _ λ rs → BProj outerB (opening {A} {B}) OS.J rx₁ rs × Σ ℕ λ k → cnt rs ≡ (nameOf z , suc k))
+             → Σ ℕ λ k → tot (proj₁ (past op init rx₁)) ≡ suc k
+  outer-hold rx₁ Ov mt ovf res nod cv =
+    let S = proj₁ (past op init rx₁)
+        (_ , k , o) = outer-held rx₁ Ov mt ovf res nod cv
+    in k ℕ.+ Flat.lanes S ℕ.+ Flat.held S ℕ.+ Flat.parked S , cong (λ x → x ℕ.+ Flat.lanes S ℕ.+ Flat.held S ℕ.+ Flat.parked S) o
 
   outer-cv : ∀ rx₁ {q′ x′} → (∀ x₀ → opening {A} {B} x₀ ≡ x′ → Carried (out x₀)) → ¬ Ex cs′ q′
            → ∀ {rs′} → BProj outerB (opening {A} {B}) OS.J (rx₁ ++ (q′ , out (just (inj₁ (outerB , x′)))) ∷ []) rs′ → Met σ₁ rs′
