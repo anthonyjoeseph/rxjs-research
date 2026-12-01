@@ -430,7 +430,7 @@ module _ {A : Set} (o : SObs [] A) where
         at : ∀ m → AgreeTo k (elaborated o) (TX.tₙ m) → AgreeTo k′ (events o) (TE.tₙ m) → AgreeTo r (events o) (TE.tₙ m) → c ∷ [] ≡ []
         at m aX aE aR =
           subst (λ q → Left [_] (TE.tₙ m) q) (Nths.nth-fun (V [_] (TE.tₙ m)) (proj₂ (proj₂ r₀)) nem)
-            (Erₙ.left-ut m o (proj₁ (proj₂ r₀)) (TX.left-down valuesOf lf m))
+            (Erₙ.left-ut m o (proj₁ (proj₂ r₀)) (TX.left-down valuesOf {k} lf m))
             (proj₁ (upto aR {r} (≼-refl {r})) er) qr ir
           where
             nxm : Nth (V valuesOf (TX.tₙ m)) i k a
