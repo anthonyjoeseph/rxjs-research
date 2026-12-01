@@ -39,7 +39,7 @@ open import denotation.EmissionSet using (Ev; out; end; skip; pin)
 open import simultaneous.SObs using (Flat; Branch; laneB; outerB; closeB; lone; isZero; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; over; stop; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
-open import simultaneous.HeldComb using (past; init)
+open import simultaneous.HeldComb using (past; init; begin-name)
 open import simultaneous.ScanCount using (markAct; pstep; past-snoc)
 open import simultaneous.LaneCount using (kStart; kDone; kCut; kOther)
 open import simultaneous.FlatLanes using (Tg; ∧-l; ∧-t; bump-at; bump-sp)
@@ -187,11 +187,6 @@ begun-cls : ∀ {B} b n s → Begun b n s (proj₁ (begun {B} b n s))
 begun-cls b n s with does (n ≟ᵖ Flat.at s) ∧ Flat.spent s in e
 ... | true  = ignored (≟-true (∧-l e)) (∧-t e) refl
 ... | false = entered-cls b n s e
-
-begin-name : ∀ {A} (c : Routes) n → proj₁ (count {A} c (instEmit (mark begin) n)) ≡ n
-begin-name {A} c n with begin-count {A} c n
-... | inj₁ (e , ce) = trans (cong proj₁ ce) e
-... | inj₂ (_ , ce) = cong proj₁ ce
 
 ------------------------------------------------------------------------
 -- The floor

@@ -707,6 +707,14 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   ... | lane _ = refl
   ... | close y = ⊥-elim (closing-mark (close-marks y) (λ ()) (λ ()))
 
+  -- An `outerDone` the run meets is the closer's: the outer routes none,
+  -- and a lane sends none.
+  done-closeB : ∀ {q b n} → M q (out (just (inj₁ (b , instEmit (mark outerDone) n)))) → b ≡ closeB
+  done-closeB x with m-rows x tt
+  ... | outer y eq with () ← Held.routing H₁ (subst (λ z → enter (ev m trig env₀) (c ⊕ [ ix 1 ]) _ (out z)) (open-mark eq (λ ())) (proj₁ y))
+  ... | lane y = ⊥-elim (Fit.fine lane-fit y)
+  ... | close _ = refl
+
   -- THE ROWS MET BEFORE `z`, READ BY `z`'S INSTANT: a begin is of it just
   -- when it names it, past a row of it every row is, and every row is
   -- where the instant is the frame's.
@@ -786,10 +794,8 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
 
       -- Only the closer sends an `outerDone`.
       nod′ : ∀ {k b n} → M k (out (just (inj₁ (b , instEmit (mark outerDone) n)))) → k ≺ z → instantOf k ≡ instantOf z → ⊥
-      nod′ r kz ik with m-rows r tt
-      ... | outer y′ eq with () ← Held.routing H₁ (subst (λ w → enter (ev m trig env₀) (c ⊕ [ ix 1 ]) _ (out w)) (open-mark eq (λ ())) (proj₁ y′))
-      ... | lane y′ = Fit.fine lane-fit y′
-      ... | close _ = nod r kz ik
+      nod′ r kz ik with done-closeB r
+      ... | refl = nod r kz ik
 
       good : ∀ {k e} → (k , e) ∈ rx₁ → Good N In Ov k e
       good {k} i = record

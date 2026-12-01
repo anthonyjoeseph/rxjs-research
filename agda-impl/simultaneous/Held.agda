@@ -174,10 +174,16 @@ held-flatMap m ρ op f s hs hf = ih (λ env cs g eh p ok fr ep →
     conn-ev m trig _ _ (p ∷ cs) (good-cons L₀ g) c ok₀ ep₀
       (λ L₁ ok₁ → tracks-ev m closer (connect real (combined op tk)) (hot σ₁ ∷ env₀) (good-cons L₁ (good-cons L₀ g)) p₀ ok₁ λ L₂ ok₂ →
                   tracks-ev m real (combined op tk) (hot σ₂ ∷ hot σ₁ ∷ env₀) (good-cons L₂ (good-cons L₁ (good-cons L₀ g))) p₀₀ ok₂ λ L₃ ok₃ →
-                  tracks-trig (LaidTrig.laid-trig m ρ op f s hs hf env cs g eh p ok fr ep) (good-cons L₃ (good-cons L₂ (good-cons L₁ (good-cons L₀ g)))) ok₃) λ L₁ ok₁ ep₁ → held-in (
+                  tracks-trig (LaidTrig.laid-trig m ρ op f s hs hf env cs g eh p ok fr ep (held-trigger m ρ s env cs p g ok ep (fresh-adm eh) fr
+              (IH.holds (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; older = EnvHeld.older eh ; newer = EnvHeld.newer eh })) (λ r sh → Fit.placed (trig-fit m ρ s env cs g eh hs p ok fr ep L₀ (c ⊕ [ ix 1 ]) (ok-step c ok₀)
+                                    (Adm.step (adm-∪ {t = σ₀} (fresh-adm eh)) ok₀ (Adm.bare (fresh-adm eh) fr λ ()) plain-ix) (early-inst [ ix 1 ] ep₀))
+                                  (proj₁ r) sh) L₁ L₂ L₃ ok₁ ok₂ ok₃ (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] ep))))) (good-cons L₃ (good-cons L₂ (good-cons L₁ (good-cons L₀ g)))) ok₃) λ L₁ ok₁ ep₁ → held-in (
       conn-ev m closer _ _ (c ∷ p ∷ cs) (good-cons L₁ (good-cons L₀ g)) p₀ ok₁ ep₁
         (λ L₂ ok₂ → tracks-ev m real (combined op tk) (hot σ₂ ∷ hot σ₁ ∷ env₀) (good-cons L₂ (good-cons L₁ (good-cons L₀ g))) p₀₀ ok₂ λ L₃ ok₃ →
-                    tracks-closer (LaidTrig.laid-trig m ρ op f s hs hf env cs g eh p ok fr ep) (good-cons L₃ (good-cons L₂ (good-cons L₁ (good-cons L₀ g)))) ok₃) λ L₂ ok₂ ep₂ → held-in (
+                    tracks-closer (LaidTrig.laid-trig m ρ op f s hs hf env cs g eh p ok fr ep (held-trigger m ρ s env cs p g ok ep (fresh-adm eh) fr
+              (IH.holds (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; older = EnvHeld.older eh ; newer = EnvHeld.newer eh })) (λ r sh → Fit.placed (trig-fit m ρ s env cs g eh hs p ok fr ep L₀ (c ⊕ [ ix 1 ]) (ok-step c ok₀)
+                                    (Adm.step (adm-∪ {t = σ₀} (fresh-adm eh)) ok₀ (Adm.bare (fresh-adm eh) fr λ ()) plain-ix) (early-inst [ ix 1 ] ep₀))
+                                  (proj₁ r) sh) L₁ L₂ L₃ ok₁ ok₂ ok₃ (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] ep))))) (good-cons L₃ (good-cons L₂ (good-cons L₁ (good-cons L₀ g)))) ok₃) λ L₂ ok₂ ep₂ → held-in (
         conn-ev m real _ _ (p₀ ∷ c ∷ p ∷ cs) (good-cons L₂ (good-cons L₁ (good-cons L₀ g))) p₀₀ ok₂ ep₂ (λ L₃ ok₃ → tracks-real (good-cons L₃ (good-cons L₂ (good-cons L₁ (good-cons L₀ g)))) ok₃) λ L₃ ok₃ ep₃ →
           held-comb m ρ op f s env cs g eh hf p ok fr ep
             (held-trigger m ρ s env cs p g ok ep (fresh-adm eh) fr
