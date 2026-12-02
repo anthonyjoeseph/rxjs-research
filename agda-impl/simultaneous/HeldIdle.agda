@@ -54,6 +54,7 @@ open import simultaneous.HeldReal using (module CombReal)
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.Stretch using (module Stretched)
 open import simultaneous.SrcFew using (few-src)
+open import simultaneous.WaitIdle using (module CombWait; outRows-++)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Out; Input; Routes; react; each)
 
@@ -134,17 +135,6 @@ same-lay q xs {y} {z = z} {w = w} iy iz yw wz with lay-in q 0 xs iy | lay-in q 0
     bw : b ⊑ w
     bw = sub-between {b} {z} {w} ([ ix j′ ] , trans ez (sym (⊕-assoc q [ ix 1 ] [ ix j′ ]))) (≺→≼ {b} {w} (≼-≺-≺ {b} {y} {w} by yw)) wz
 
--- A RUN OF THE SOURCE WITH NO END LAYS OUT THE REST from where it stands.
-outRows-++ : ∀ {B} op (o : Out B) rx zs → (∀ {c} → (c , end) ∈ rx → ⊥)
-           → outRows op o (rx ++ zs) ≡ outRows op o rx ++ outRows op (past op o rx) zs
-outRows-++ op o []                 zs ne = refl
-outRows-++ op o ((q , out x) ∷ rx) zs ne =
-  trans (cong (lay q 0 (proj₂ (react op o x)) ++_) (outRows-++ op (react op o x) rx zs (λ i → ne (there i))))
-        (sym (++-assoc (lay q 0 (proj₂ (react op o x))) (outRows op (react op o x) rx) _))
-outRows-++ op o ((q , end) ∷ rx)   zs ne = ⊥-elim (ne (here refl))
-outRows-++ op o ((q , skip) ∷ rx)  zs ne = outRows-++ op o rx zs (λ i → ne (there i))
-outRows-++ op o ((q , pin _) ∷ rx) zs ne = outRows-++ op o rx zs (λ i → ne (there i))
-
 past-++ : ∀ {B} op (o : Out B) rx zs → (∀ {c} → (c , end) ∈ rx → ⊥) → past op o (rx ++ zs) ≡ past op (past op o rx) zs
 past-++ op o []                 zs ne = refl
 past-++ op o ((q , out x) ∷ rx) zs ne = past-++ op (react op o x) rx zs (λ i → ne (there i))
@@ -200,6 +190,7 @@ module CombIdle (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   open FlatHots m ρ op f s env p
   open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (g₃; named; I-M)
   open CombReal m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (start-current)
+  open CombWait m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (src-idle)
 
   -- THE ROUTES THE SCAN LEAVES ARE NAMED FOR ITS LAST ROW'S INSTANT, or
   -- none: its last row lies in one step's output, whose begins are of
@@ -259,23 +250,6 @@ module CombIdle (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
   src-few : ∀ {w} → Few scanned w → Few M w
   src-few = few-src m op src env′ P g₃ ok₃
-
-  postulate
-    -- THE SCAN'S COUNT IS IDLE AT A WAIT ON ITS SOURCE: where every row of
-    -- the source past a run lies past a wait with few rows of the source
-    -- and of the real flatMap before it, the routes the scan counts are of
-    -- the wait's instant, or none: whatever holds them closes them in
-    -- their instant first.  `flat-current` is the case of a wait at the
-    -- source's next row.
-    -- DEAD ROUTE: through `flat-current` at the source's next visible row
-    --   past the wait, named for the wait by the begin the count rose at.
-    --   Few rows of the real flatMap before the wait say nothing of the rows
-    --   between the wait and that row, where a lane may loop silently
-    --   without end, so `flat-current`'s premise is not had there.
-    src-idle : ∀ rx → Met M rx → (∀ {c} → (c , end) ∈ rx → ⊥) → ∀ {w} → Few R w → Few M w
-             → After (cursor nothing (outRows op init rx)) w
-             → (∀ {q e} → M q e → Visible e → After (cursor nothing rx) q → w ≼ q)
-             → proj₂ (cnt (outRows op init rx)) ≡ 0 ⊎ proj₁ (cnt (outRows op init rx)) ≡ nameOf w
 
   -- A ROUTE OPEN WHERE THE SCAN STANDS BETWEEN TWO STEPS OF A RUN OF THE
   -- SOURCE KEEPS ITS INSTANT TO A WAIT: the run stretched to the wait lays
