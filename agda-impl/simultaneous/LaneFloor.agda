@@ -24,8 +24,8 @@ open import Data.List.Relation.Unary.AllPairs using () renaming ([] to []ᵖ; _�
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _⊓_; _≤_; z≤n; s≤s)
-open import Data.Nat.Properties using (≤-trans; ≤-refl; ≤-reflexive; n≤0⇒n≡0; ∸-monoˡ-≤; ∸-monoʳ-≤; m∸n≤m; +-suc; +-identityʳ;
-  +-cancelʳ-≤; +-monoʳ-≤; m≤m+n; m≤n+m; m+n∸n≡m)
+open import Data.Nat.Properties using (≤-trans; ≤-reflexive; n≤0⇒n≡0; ∸-monoˡ-≤; ∸-monoʳ-≤; m∸n≤m; +-suc; +-identityʳ; +-cancelʳ-≤;
+  +-monoʳ-≤; m≤m+n; m≤n+m; m+n∸n≡m)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 import Data.Sum as Sum
@@ -144,13 +144,13 @@ done-scan op b kd n s =
 stop-lane : ∀ {B} n s k → let s′ = proj₁ (stopped {B} laneB n s k) in
             Flat.lanes s ∸ 1 ≤ Flat.lanes s′ × Flat.at s′ ≡ Flat.at s × Flat.spent s′ ≡ Flat.spent s
 stop-lane n s zero    = m∸n≤m (Flat.lanes s) 1 , refl , refl
-stop-lane n s (suc _) = ≤-refl , refl , refl
+stop-lane n s (suc _) = let k = cut-keep 1 n (bump laneB (_∸ 1) s) in ≤-reflexive (sym (Keep.lanes≡ k)) , Keep.at≡ k , Keep.sp≡ k
 
 stop-other : ∀ {B} b n s k → (b ≡ laneB → ⊥) → Keep s (proj₁ (stopped {B} b n s k))
 stop-other b      n s zero    _  = keep refl refl refl
-stop-other outerB n s (suc _) _  = keep refl refl refl
+stop-other outerB n s (suc _) _  = keep-trans (keep refl refl refl) (cut-keep 1 n (bump outerB (_∸ 1) s))
 stop-other laneB  n s (suc _) nl = ⊥-elim (nl refl)
-stop-other closeB n s (suc _) _  = keep refl refl refl
+stop-other closeB n s (suc _) _  = keep-trans (keep refl refl refl) (cut-keep 1 n (bump closeB (_∸ 1) s))
 
 -- An over spends the instant.
 over-scan : ∀ {B} n s → Flat.at (proj₁ (overed {B} n s)) ≡ Flat.at s × Flat.spent (proj₁ (overed {B} n s)) ≡ true

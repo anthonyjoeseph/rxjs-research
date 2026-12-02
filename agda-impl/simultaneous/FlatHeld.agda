@@ -104,7 +104,7 @@ private
 
   stopped-step : ∀ {B D} b n s k → Step D s (proj₁ (stopped {B} b n s k))
   stopped-step b n s zero    = keep refl refl
-  stopped-step b n s (suc _) = keep (bump-held b (_∸ 1) s) (bump-at b (_∸ 1) s)
+  stopped-step b n s (suc _) = keep (trans (cut-held 1 n (bump b (_∸ 1) s)) (bump-held b (_∸ 1) s)) (trans (cut-at 1 n (bump b (_∸ 1) s)) (bump-at b (_∸ 1) s))
 
   overed-step : ∀ {B D} n s → Step D s (proj₁ (overed {B} n s))
   overed-step n s with Flat.spent s
@@ -255,7 +255,7 @@ private
 
   stopped-q : ∀ {B} b n s k → Q s (proj₁ (stopped {B} b n s k))
   stopped-q b n s zero    = qk refl
-  stopped-q b n s (suc _) = qk (bump-queue b (_∸ 1) s)
+  stopped-q b n s (suc _) = qk (trans (cut-queue 1 n (bump b (_∸ 1) s)) (bump-queue b (_∸ 1) s))
 
   overed-q : ∀ {B} n s → Q s (proj₁ (overed {B} n s))
   overed-q n s with Flat.spent s
@@ -365,7 +365,7 @@ private
 
   stopped-fin : ∀ {B} b n s k → Flat.finished (proj₁ (stopped {B} b n s k)) ≡ Flat.finished s
   stopped-fin b n s zero    = refl
-  stopped-fin b n s (suc _) = bump-fin b (_∸ 1) s
+  stopped-fin b n s (suc _) = trans (cut-fin 1 n (bump b (_∸ 1) s)) (bump-fin b (_∸ 1) s)
 
   overed-fin : ∀ {B} n s → Flat.finished (proj₁ (overed {B} n s)) ≡ Flat.finished s
   overed-fin n s with Flat.spent s
@@ -506,7 +506,7 @@ private
 
   stopped-dead : ∀ {B} b n s k → Flat.dead (proj₁ (stopped {B} b n s k)) ≡ Flat.dead s
   stopped-dead b n s zero    = refl
-  stopped-dead b n s (suc _) = bump-dead b (_∸ 1) s
+  stopped-dead b n s (suc _) = trans (cut-dead 1 n (bump b (_∸ 1) s)) (bump-dead b (_∸ 1) s)
 
   overed-dead : ∀ {B} n s → Flat.dead (proj₁ (overed {B} n s)) ≡ Flat.dead s
   overed-dead n s with Flat.spent s

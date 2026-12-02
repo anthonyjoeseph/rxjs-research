@@ -35,7 +35,7 @@ open import simultaneous.DenRows using (conn-out; merge-out; hot-out; map-out′
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; E; AIE; Routes; elab; srcLane; laneSrc; annotate; undone; joins;
   joinStep; annStep; tell; render; phase; passes; mapIE; scanIE; combined; react; onMark; cut; unpark; arrive; ended; burstOver;
-  left; begun; stopped; overed; share; setAt; concatˢ; marked; closer; laneˢ; each; Out; Input; going; fed)
+  left; begun; stopped; overed; share; setAt; concatˢ; marked; closer; laneˢ; each; Out; Input; going; fed; bump)
 
 ------------------------------------------------------------------------
 -- What ends no lane
@@ -160,7 +160,7 @@ begun-u b n s with does (n ≟ᵖ Flat.at s) ∧ Flat.spent s
 
 stopped-u : ∀ {B} b n s k → Sends {B} (proj₂ (stopped b n s k))
 stopped-u b n s zero    = sd-[]
-stopped-u b n s (suc _) = sd-one stop n tt
+stopped-u b n s (suc _) = cut-u 1 n (bump b (_∸ 1) s)
 
 overed-u : ∀ {B} n s → Sends {B} (proj₂ (overed n s))
 overed-u n s with Flat.spent s

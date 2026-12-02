@@ -27,7 +27,7 @@ open import simultaneous.HeldComb using (past)
 open import simultaneous.LaneCount using (Kind; kStart; kDone; kCut; kOther; stepK)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone
-  using (IE; Out; Input; anyHolds; setAt; share; react; cut; unpark; ended; burstOver; left; begun; stopped; overed; arrive)
+  using (IE; Out; Input; anyHolds; setAt; share; react; cut; unpark; ended; burstOver; left; begun; stopped; overed; arrive; bump)
 
 -- How a mark moves `active`,
 markAct : FlatOp → Mark → Kind
@@ -154,9 +154,9 @@ private
 
   stopped-act : ∀ {B} b n s k → Flat.active (proj₁ (stopped {B} b n s k)) ≡ Flat.active s × Flat.queue (proj₁ (stopped {B} b n s k)) ≡ Flat.queue s
   stopped-act b      n s 0       = refl , refl
-  stopped-act outerB n s (suc _) = refl , refl
-  stopped-act laneB  n s (suc _) = refl , refl
-  stopped-act closeB n s (suc _) = refl , refl
+  stopped-act outerB n s (suc _) = cut-act 1 n (bump outerB (_∸ 1) s)
+  stopped-act laneB  n s (suc _) = cut-act 1 n (bump laneB (_∸ 1) s)
+  stopped-act closeB n s (suc _) = cut-act 1 n (bump closeB (_∸ 1) s)
 
   overed-act : ∀ {B} n s → Flat.active (proj₁ (overed {B} n s)) ≡ Flat.active s × Flat.queue (proj₁ (overed {B} n s)) ≡ Flat.queue s
   overed-act n s with Flat.spent s

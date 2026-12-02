@@ -14,7 +14,7 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _+_; _∸_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; trans)
 open import Relation.Nullary using (yes; no; does)
 
 open import Tree using (mergeᶠ; switchᶠ; exhaustᶠ)
@@ -138,7 +138,7 @@ begun-live b n s with does (n ≟ᵖ Flat.at s) ∧ Flat.spent s
 
 stopped-live : ∀ {B} b n s k → Live s (stopped {B} b n s k)
 stopped-live b n s zero    = refl
-stopped-live b n s (suc _) = bump-live b _ s
+stopped-live b n s (suc _) = trans (cut-live 1 n (bump b (_∸ 1) s)) (bump-live b _ s)
 
 overed-live : ∀ {B} n s → Live s (overed {B} n s)
 overed-live n s with Flat.spent s

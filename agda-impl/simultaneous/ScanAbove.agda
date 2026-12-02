@@ -102,9 +102,9 @@ quiet-keeps op b subscribed    n s _  _  _  _  = keeps refl refl refl
 quiet-keeps op b completed     n s _  _  _  _  = keeps refl refl refl
 
 -- A stop lowers its branch's counter by one, or leaves it.
-stopped-cases : ∀ {B} b n s k → proj₁ (stopped {B} b n s k) ≡ s ⊎ proj₁ (stopped {B} b n s k) ≡ bump b (_∸ 1) s
-stopped-cases b n s zero    = inj₁ refl
-stopped-cases b n s (suc _) = inj₂ refl
+stopped-cases : ∀ {B} b n s k → Keeps s (proj₁ (stopped {B} b n s k)) ⊎ Keeps (bump b (_∸ 1) s) (proj₁ (stopped {B} b n s k))
+stopped-cases b n s zero    = inj₁ (keeps refl refl refl)
+stopped-cases b n s (suc _) = inj₂ (cut-keeps 1 n (bump b (_∸ 1) s))
 
 -- A begin past the instant's over is dropped; else counted, under its
 -- name kept or begun afresh.
@@ -131,8 +131,8 @@ begun-cases b n s with does (n ≟ᵖ Flat.at s) ∧ Flat.spent s in e
 at-same : ∀ {B} op b m n s → (m ≡ begin → ⊥) → Flat.at (proj₁ (onMark {B} op b s m n)) ≡ Flat.at s
 at-same op b begin n s nb = ⊥-elim (nb refl)
 at-same {B} op b stop n s _ with stopped-cases {B} b n s (if Flat.spent s then 0 else share b s)
-... | inj₁ e = cong Flat.at e
-... | inj₂ e = trans (cong Flat.at e) (bump-at b (_∸ 1) s)
+... | inj₁ e = Keeps.at≡ e
+... | inj₂ e = trans (Keeps.at≡ e) (bump-at b (_∸ 1) s)
 at-same op b over n s _ with Flat.spent s
 ... | true  = refl
 ... | false = refl
@@ -190,15 +190,17 @@ module _ {B : Set} {N : Pos} {In : Pos → Set} {Ov : Set} where
     ; ahead = λ e i → Above.ahead L (trans (sym a) e) (there i) }
 
   -- An outer stop takes one from the count and at most one from the counter.
-  stop-above : ∀ {s s′ c r rest} → s′ ≡ s ⊎ s′ ≡ bump outerB (_∸ 1) s → Ab s c (r ∷ rest) → Ab s′ (proj₁ c , proj₂ c ∸ 1) rest
-  stop-above {c = c} (inj₁ refl) L = record
-    { live  = Above.live L
-    ; below = λ e → let (a , l) = Above.below L e in a , [ inj₁ , (λ l′ → inj₂ (≤-trans (m∸n≤m (proj₂ c) 1) l′)) ]′ l
-    ; ahead = λ e i → Above.ahead L e (there i) }
-  stop-above {c = c} (inj₂ refl) L = record
-    { live  = Above.live L
-    ; below = λ e → let (a , l) = Above.below L e in a , [ inj₁ , (λ l′ → inj₂ (∸-monoˡ-≤ 1 l′)) ]′ l
-    ; ahead = λ e i → Above.ahead L e (there i) }
+  stop-above : ∀ {s s′ c r rest} → Keeps s s′ ⊎ Keeps (bump outerB (_∸ 1) s) s′ → Ab s c (r ∷ rest) → Ab s′ (proj₁ c , proj₂ c ∸ 1) rest
+  stop-above {c = c} (inj₁ (keeps a p o)) L = record
+    { live  = λ e → [ (λ f → inj₁ (trans p f)) , inj₂ ]′ (Above.live L (trans (sym a) e))
+    ; below = λ e → let (a′ , l) = Above.below L e in trans a a′
+                    , [ (λ t → inj₁ (trans p t)) , (λ l′ → inj₂ (subst (proj₂ c ∸ 1 ≤_) (sym o) (≤-trans (m∸n≤m (proj₂ c) 1) l′))) ]′ l
+    ; ahead = λ e i → Above.ahead L (trans (sym a) e) (there i) }
+  stop-above {c = c} (inj₂ (keeps a p o)) L = record
+    { live  = λ e → [ (λ f → inj₁ (trans p f)) , inj₂ ]′ (Above.live L (trans (sym a) e))
+    ; below = λ e → let (a′ , l) = Above.below L e in trans a a′
+                    , [ (λ t → inj₁ (trans p t)) , (λ l′ → inj₂ (subst (proj₂ c ∸ 1 ≤_) (sym o) (∸-monoˡ-≤ 1 l′))) ]′ l
+    ; ahead = λ e i → Above.ahead L (trans (sym a) e) (there i) }
 
   -- A begin's name is the count's or its own.
   count-name : ∀ {A₀ : Set} c n → proj₁ (count c (instEmit {A = A₀} (mark begin) n)) ≡ proj₁ c ⊎ proj₁ (count c (instEmit {A = A₀} (mark begin) n)) ≡ n
@@ -311,8 +313,8 @@ module _ {B : Set} {N : Pos} {In : Pos → Set} {Ov : Set} where
              → Ab s c ((q , out (Tg b (instEmit (mark m) n))) ∷ rest) → Ab (proj₁ (onMark {B} op b s m n)) c rest
   other-mark op b begin n s c rest nb G cv L = other-begin b n s c rest nb G cv L
   other-mark op b stop  n s c rest nb G cv L with stopped-cases {B} b n s (if Flat.spent s then 0 else share b s)
-  ... | inj₁ eq = keeps-above (subst (Keeps s) (sym eq) (keeps refl refl refl)) L
-  ... | inj₂ eq = keeps-above (subst (Keeps s) (sym eq) (keeps (bump-at b (_∸ 1) s) (bump-sp b (_∸ 1) s) (bump-other outerB b (_∸ 1) s nb))) L
+  ... | inj₁ k = keeps-above k L
+  ... | inj₂ k = keeps-above (keeps-trans (keeps (bump-at b (_∸ 1) s) (bump-sp b (_∸ 1) s) (bump-other outerB b (_∸ 1) s nb)) k) L
   other-mark op b over  n s c rest nb G cv L with Flat.at s ≟ᵖ N
   ... | yes a = over-on n s a (Good.ov G (Above.ahead L a (here refl)) refl) L
   ... | no na = off-above (λ e → na (trans (sym (at-same op b over n s (λ ()))) e)) (c-off L na)

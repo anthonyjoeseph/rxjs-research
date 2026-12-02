@@ -66,7 +66,7 @@ private
 
   stopped-park : ∀ {B} b n s k → Parks s → Parks (proj₁ (stopped {B} b n s k))
   stopped-park b n s zero    p = p
-  stopped-park b n s (suc _) p = bump-park b (_∸ 1) s p
+  stopped-park b n s (suc _) p = cut-park 1 n (bump b (_∸ 1) s) (bump-park b (_∸ 1) s p)
 
   overed-park : ∀ {B} n s → Parks s → Parks (proj₁ (overed {B} n s))
   overed-park n s p with Flat.spent s
