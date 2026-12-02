@@ -252,12 +252,12 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 
 Attempted: flatMap's scan counters idle at a wait past its source's
 last row, where few rows of the real flatMap before the wait say nothing
-of the rows up to the source's next; and whether a hot source in scope
-can re-begin an instant, or a burst carry a value of it, once the
-counters have emptied, a re-begun route then carrying no value of it by
-that source's own shut. Settled when each is a body or refuted.
+of the rows up to the source's next; whether a re-begin at empty
+counters, a reader joining at its source's over, is followed by no value
+of the instant; and whether a burst carries a value of an instant once
+the counters have emptied. Settled when each is a body or refuted.
 
-Members: `track-shows`, `rebegin-open`, `burst-open`, `src-idle`.
+Members: `track-shows`, `rejoin-dry`, `burst-open`, `src-idle`.
 
 #### THE BATCH RANK
 
