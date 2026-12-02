@@ -21,6 +21,7 @@ open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst; trans; cong)
 open import Data.Empty using (⊥; ⊥-elim)
+open import Relation.Nullary using (¬_)
 
 open import Tree using (mergeᶠ; takeWhile; flatMap; of; map; connected)
 open import denotation.Position using (Pos; Path; Label; root; _≟ᵖ_; ix; last; sub; _⊕_)
@@ -587,11 +588,17 @@ module SrcEnd {B : Set} (F G : Bool → Den (Maybe (Input B))) (T : Branch → D
                   frow : Mg.JoinT (s ⊕ [ ix 0 ]) (out nothing)
                   frow = Mg.lane (Two.snd-row true false P) tt (crow , sc≺k) (λ ()) tt
 
-  -- The source ends past its `nothing`, never at its merge's end.
+  -- The source ends one `last` past its `nothing`, which it had not
+  -- failed by, never at its merge's end.
+  src-stop : ∀ {c} → enter (Op.takeWhile false going D) P c end
+           → Σ Pos λ q → c ≡ q ⊕ [ last ] × ¬ TakeWhile.Failed false going (enter D P) q × W q
+  src-stop (TakeWhile.stop {a = just _} _ () _ , _)
+  src-stop (TakeWhile.stop {a = nothing} x _ nf , _) = _ , refl , nf , nothing-at x
+  src-stop (TakeWhile.tend x nF , _)                 = ⊥-elim (nF (failed x))
+
   src-end : ∀ {c} → enter (Op.takeWhile false going D) P c end → W c
-  src-end (TakeWhile.stop {a = just _} _ () _ , _)
-  src-end (TakeWhile.stop {a = nothing} x _ _ , _) = where-ext (nothing-at x) [ last ]
-  src-end (TakeWhile.tend x nF , _)                = ⊥-elim (nF (failed x))
+  src-end x with src-stop x
+  ... | _ , refl , _ , w = where-ext w [ last ]
 
 module _ {Δ A B} (tk : E (IE B ∷ IE B ∷ IE A ∷ Δ) (ℕ × Routes)) (env : DenEnv (IE B ∷ IE B ∷ IE A ∷ Δ)) where
 
@@ -603,3 +610,16 @@ module _ {Δ A B} (tk : E (IE B ∷ IE B ∷ IE A ∷ Δ) (ℕ × Routes)) (env 
   src-where (just n) P x = where-map (λ b → branch-ev tk env (just n) b)
     (SrcEnd.src-end (λ a → approx n (fed tk a) env) (λ a → approx n (Cat-of tk env a) env) (λ b → approx n (Tag tk env b) env)
       (λ b → approx n (branch b) env) (approx n tk env) P refl refl refl refl (λ _ → refl) x)
+
+  -- Where the scan's source stops: one `last` past a `nothing` it had not
+  -- failed by, placed as `Where` places a row.
+  src-stop : ∀ m P {c} → enter (ev m (Src tk env) env) P c end
+           → Σ Pos λ q → c ≡ q ⊕ [ last ]
+             × ¬ TakeWhile.Failed false going (enter (Op.flatMap (mergeᶠ nothing) (λ a → ev m (fed tk a) env) (Op.of (true ∷ false ∷ []))) P) q
+             × Where P (λ b → ⟦ branch {A = A} {B} b ⟧ env) q
+  src-stop nothing P x =
+    SrcEnd.src-stop (λ a → ⟦ fed tk a ⟧ env) (λ a → ⟦ Cat-of tk env a ⟧ env) (λ b → ⟦ Tag tk env b ⟧ env)
+      (λ b → ⟦ branch b ⟧ env) (⟦ tk ⟧ env) P refl refl refl refl (λ _ → refl) x
+  src-stop (just n) P x with SrcEnd.src-stop (λ a → approx n (fed tk a) env) (λ a → approx n (Cat-of tk env a) env) (λ b → approx n (Tag tk env b) env)
+      (λ b → approx n (branch b) env) (approx n tk env) P refl refl refl refl (λ _ → refl) x
+  ... | q , e , nf , w = q , e , nf , where-map (λ b → branch-ev tk env (just n) b) w

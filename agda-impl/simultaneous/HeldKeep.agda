@@ -256,6 +256,15 @@ spent-on op A o ((q , out x) ∷ rx) nm a sp =
   where
     K = react-kept op A o x (nm [] rx refl) a
 
+-- THE INSTANT SURVIVES A RUN BEGINNING NO OTHER.
+at-on : ∀ {B} op A (o : Out B) rx → Named A rx → Flat.at (proj₁ o) ≡ A → Flat.at (proj₁ (past op o rx)) ≡ A
+at-on op A o []               nm a = a
+at-on op A o ((q , end) ∷ rx) nm a = a
+at-on op A o ((q , skip) ∷ rx) nm a = at-on op A o rx (λ r₁ r₂ eq → nm ((q , skip) ∷ r₁) r₂ (cong (_ ∷_) eq)) a
+at-on op A o ((q , pin w) ∷ rx) nm a = at-on op A o rx (λ r₁ r₂ eq → nm ((q , pin w) ∷ r₁) r₂ (cong (_ ∷_) eq)) a
+at-on op A o ((q , out x) ∷ rx) nm a =
+  at-on op A (react op o x) rx (λ r₁ r₂ eq → nm ((q , out x) ∷ r₁) r₂ (cong (_ ∷_) eq)) (trans (Kept.at″ (react-kept op A o x (nm [] rx refl) a)) a)
+
 -- ROUTES HELD SURVIVE A RUN ASKING NOTHING OF THEM, unless it reads an
 -- over and the scan is live past it.
 held-on : ∀ {B} op A (o : Out B) rx → Along op A o rx → Flat.at (proj₁ o) ≡ A → ¬ Flat.held (proj₁ o) ≡ 0
