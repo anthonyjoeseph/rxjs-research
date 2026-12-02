@@ -156,16 +156,16 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- it: no row read since asks them back (`held-on`).
   lane-queued : ∀ rx₁ {y v rx₂} (Ov : Set) → Met M (rx₁ ++ (y ⊕ [ sub LS.J ] , out (Ln v)) ∷ rx₂)
               → ∀ {Q a} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out v)) → ¬ sub-at xo l ≡ Q ⊕ [ ix 1 ] → Sync (sub-at xo l) y
-              → Carried (out v) → OvBefore rx₁ (y ⊕ [ sub LS.J ]) Ov → Live? rx₁ Ov → ¬ Ex cs′ (y ⊕ [ sub LS.J ])
+              → OvBefore rx₁ (y ⊕ [ sub LS.J ]) Ov → Live? rx₁ Ov → ¬ Ex cs′ (y ⊕ [ sub LS.J ])
               → Σ ℕ λ k → tot (St rx₁) ≡ suc k
-  lane-queued rx₁ {y} Ov mt xo l nq sy car ovf res nx =
+  lane-queued rx₁ {y} Ov mt xo l nq sy ovf res nx =
     pos-tot λ z₀ → held-on op (nameOf z) o r₂ along at held lv (subst (λ S → Flat.held (proj₁ S) ≡ 0) past≡ (held-of {St rx₁} z₀))
     where
       z : Pos
       z = y ⊕ [ sub LS.J ]
 
       H : Hand rx₁ z
-      H = queued-hand rx₁ Ov mt xo l nq sy car ovf res nx
+      H = queued-hand rx₁ Ov mt xo l nq sy ovf res nx
       open Hand H
 
       o : Out B
@@ -308,12 +308,12 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- started the lane holds it, or, for a lane rxjs queued, a route an
   -- ended lane handed on (`held`).
   lane-burst : ∀ rx₁ {y v rx₂} (Ov : Set) → Met M (rx₁ ++ (y ⊕ [ sub LS.J ] , out (Ln v)) ∷ rx₂)
-             → ∀ {Q a} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out v)) → Sync (sub-at xo l) y → Carried (out v)
+             → ∀ {Q a} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out v)) → Sync (sub-at xo l) y
              → OvBefore rx₁ (y ⊕ [ sub LS.J ]) Ov → Live? rx₁ Ov → ¬ Ex cs′ (y ⊕ [ sub LS.J ])
              → Σ ℕ λ k → tot (St rx₁) ≡ suc k
-  lane-burst rx₁ Ov mt {Q} xo l sy car ovf res nx with sub-at xo l ≟ᵖ (Q ⊕ [ ix 1 ])
+  lane-burst rx₁ Ov mt {Q} xo l sy ovf res nx with sub-at xo l ≟ᵖ (Q ⊕ [ ix 1 ])
   ... | yes sq = lane-room rx₁ Ov mt xo l sq sy ovf res nx
-  ... | no nq  = lane-queued rx₁ Ov mt xo l nq sy car ovf res nx
+  ... | no nq  = lane-queued rx₁ Ov mt xo l nq sy ovf res nx
 
   -- A LANE IS LIVE AT EACH OF ITS CARRIED ROWS: started, not done, not
   -- cut.
@@ -330,7 +330,7 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
                → OvBefore rx₁ q Ov → Live? rx₁ Ov → ¬ Ex cs′ q → Σ ℕ λ k → tot (St rx₁) ≡ suc k
   lane-carried rx₁ {q} {x} Ov mt car ovf res nx with row-emit rx₁ mt
   ... | Q , a , y , xo , refl , l with sync? (sub-at xo l) y
-  ...   | yes sy = lane-burst rx₁ Ov mt xo l sy car ovf res nx
+  ...   | yes sy = lane-burst rx₁ Ov mt xo l sy ovf res nx
   ...   | no ns  = pos-tot λ z → oc-total Q rx₁ λ (c , oc) →
             let (k , c≡) = lane-own rx₁ mt xo l ns car nx oc
             in lanes-floor rx₁ Ov mt (lane-alive rx₁ mt xo l car) oc

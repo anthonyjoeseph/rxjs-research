@@ -35,7 +35,7 @@ open import Data.Bool using (_∧_)
 open import simultaneous.InstEmit using (instEmit; mark; laneDone; burstEnd)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.Routed using (Held; Early; Placed; Ex; Sync; Carried; nameOf)
+open import simultaneous.Routed using (Held; Early; Placed; Ex; Sync; nameOf)
 open import simultaneous.FlatLanes using (Tg)
 open import simultaneous.LaneSplit using (Ln)
 open import simultaneous.HeldBase using (EnvHeld; module FlatHots; IH; Fresh)
@@ -191,7 +191,6 @@ module Queued (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
       l   : RV.Lane op Q a y (out v)
       nq  : ¬ sub-at xo l ≡ Q ⊕ [ ix 1 ]
       sy  : Sync (sub-at xo l) y
-      car : Carried (out v)
       nx  : ¬ Ex cs′ (y ⊕ [ sub LS.J ])
       Ov  : Set
       ovf : OvBefore rx₁ (y ⊕ [ sub LS.J ]) Ov
@@ -848,9 +847,9 @@ module Queued (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   -- to it, from the chain's base.
   queued-hand : ∀ rx₁ {y v rx₂} (Ov : Set) → Met M (rx₁ ++ (y ⊕ [ sub LS.J ] , out (Ln v)) ∷ rx₂)
               → ∀ {Q a} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out v)) → ¬ sub-at xo l ≡ Q ⊕ [ ix 1 ] → Sync (sub-at xo l) y
-              → Carried (out v) → OvBefore rx₁ (y ⊕ [ sub LS.J ]) Ov → Live? rx₁ Ov → ¬ Ex cs′ (y ⊕ [ sub LS.J ])
+              → OvBefore rx₁ (y ⊕ [ sub LS.J ]) Ov → Live? rx₁ Ov → ¬ Ex cs′ (y ⊕ [ sub LS.J ])
               → Hand rx₁ (y ⊕ [ sub LS.J ])
-  queued-hand rx₁ Ov mt xo l nq sy car ovf res nx =
+  queued-hand rx₁ Ov mt xo l nq sy ovf res nx =
     let (r₁ , d , xd , r₂ , sp , B₀) = hand-base rx₁ T
         (hd , at) = hand-held rx₁ T r₁ r₂ sp B₀
     in record
@@ -862,4 +861,4 @@ module Queued (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
       ; bursts = hand-bursts rx₁ T r₁ r₂ sp B₀ }
     where
       T : Target rx₁
-      T = record { mt = mt ; xo = xo ; l = l ; nq = nq ; sy = sy ; car = car ; nx = nx ; Ov = Ov ; ovf = ovf ; res = res }
+      T = record { mt = mt ; xo = xo ; l = l ; nq = nq ; sy = sy ; nx = nx ; Ov = Ov ; ovf = ovf ; res = res }
