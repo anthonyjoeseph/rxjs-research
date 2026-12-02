@@ -657,7 +657,8 @@ module BranchSplit {A B : Set} (σ : EmissionSet (IE A)) (Lσ : Lawful σ) (P : 
         nf-of (TW.pass _ _ nf , _)   = nf
         nf-of (TW.fail _ _ _ () , _)
 
-        open Shown₀ shM4 shB3 shM2 shTW pinF (nf-of mq) (proj₁ (proj₂ mq) , λ x lt → proj₂ (proj₂ mq) (proj₁ x) lt tt) dshow
+        module S₀ = Shown₀ shM4 shB3 shM2 shTW pinF (nf-of mq) (proj₁ (proj₂ mq) , λ x lt → proj₂ (proj₂ mq) (proj₁ x) lt tt) dshow
+        open S₀
 
         -- A BRANCH ROW AT OR BEFORE THE SOURCE'S VALUE, as the source shows it.
         shown′ : ∀ {y e} → σ y e → (y ⊕ [ sub J ]) ≼ q
