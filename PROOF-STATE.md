@@ -250,14 +250,15 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 
 #### THE HELD STREAMS
 
-Attempted: flatMap's scan counters idle at a wait past its source's
-last row, where few rows of the real flatMap before the wait say nothing
-of the rows up to the source's next; whether a re-begin at empty
+Attempted: each of flatMap's scan counters idle at a wait before its
+source's next row, where few rows of the real flatMap before the wait say
+nothing of the rows up to that row, and no row need follow; whether a re-begin at empty
 counters, a reader joining at its source's over, is followed by no value
 of the instant; and whether a burst carries a value of an instant once
 the counters have emptied. Settled when each is a body or refuted.
 
-Members: `track-shows`, `rejoin-dry`, `burst-open`, `src-idle`.
+Members: `track-shows`, `rejoin-dry`, `burst-open`, `outer-wait`,
+`lanes-wait`, `held-wait`, `parked-wait`.
 
 #### THE BATCH RANK
 
