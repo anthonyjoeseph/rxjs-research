@@ -182,8 +182,9 @@ module CloseDone (m : Maybe ℕ) {Δ A B} (t : EmissionSet (IE A)) (env : DenEnv
 
   -- THE CLOSER'S `outerDone` LIES UNDER AN END OF THE OUTER, where the
   -- first part's end queues the second.
-  done-under : ∀ {c n} → enter (ev m (closer {Δ} {A} {B}) ρ) s c (out (instEmit (mark outerDone) n)) → Σ Pos λ y → t y end × y ⊑ c
-  done-under {c} {n} x with proj₁ (subst (λ d → enter d s c (out (instEmit (mark outerDone) n))) closer-op x)
+  done-at : ∀ {c n} → enter (ev m (closer {Δ} {A} {B}) ρ) s c (out (instEmit (mark outerDone) n))
+          → Σ Pos λ y → t y end × c ≡ y ⊕ (sub s₁ ∷ ix 1 ∷ ix 0 ∷ [])
+  done-at {c} {n} x with proj₁ (subst (λ d → enter d s c (out (instEmit (mark outerDone) n))) closer-op x)
   ... | Bd.run () _
   ... | Bd.lane _ _ (i , s′ , (nth , st) , en , _) _ _ with o-rows (nth-row nth)
   ...   | inj₁ (refl , refl) with nth-q₀ nth
@@ -191,20 +192,23 @@ module CloseDone (m : Maybe ℕ) {Δ A B} (t : EmissionSet (IE A)) (env : DenEnv
   ...       | Bd.room _ = ⊥-elim (first-quiet (subst (λ d → enter d s₁ c (out (instEmit (mark outerDone) n))) first-op en))
   ...       | Bd.freed () _
   ...       | Bd.queued () _ _ _ _
-  done-under {c} {n} x | Bd.lane _ _ (i , s′ , (nth , st) , en , _) _ _ | inj₂ (refl , refl) with nth-q₁ nth
+  done-at {c} {n} x | Bd.lane _ _ (i , s′ , (nth , st) , en , _) _ _ | inj₂ (refl , refl) with nth-q₁ nth
   ...   | refl with st
   ...     | Bd.room (s≤s ())
   ...     | Bd.freed _ (inj₂ ())
   ...     | Bd.freed _ (inj₁ (c′ , e′ , lt)) with ends0-at e′
   ...       | y , ry , refl = ⊥-elim (≺-absurd {q₁} {y} (past [ ix 1 ] ry) (≺-trans {y} {y ⊕ [ sub s₁ ]} {q₁} (≺-ext y []) lt))
-  done-under {c} {n} x | Bd.lane _ _ (i , s′ , (nth , st) , en , _) _ _ | inj₂ (refl , refl) | refl | Bd.queued _ _ (inj₂ ()) _ _
-  done-under {c} {n} x | Bd.lane _ _ (i , s′ , (nth , st) , en , _) _ _ | inj₂ (refl , refl) | refl | Bd.queued _ _ (inj₁ (c′ , e′ , refl)) _ _
+  done-at {c} {n} x | Bd.lane _ _ (i , s′ , (nth , st) , en , _) _ _ | inj₂ (refl , refl) | refl | Bd.queued _ _ (inj₂ ()) _ _
+  done-at {c} {n} x | Bd.lane _ _ (i , s′ , (nth , st) , en , _) _ _ | inj₂ (refl , refl) | refl | Bd.queued _ _ (inj₁ (c′ , e′ , refl)) _ _
     with ends0-at e′
   ... | y , ry , refl with of-in _ 0 (marked {B} outerDone ∷ []) (proj₁ (subst (λ d → enter d _ c (out (instEmit (mark outerDone) n))) second-op en))
-  ...   | here refl = y , ry , (sub s₁ ∷ ix 1 ∷ ix 0 ∷ [] , assoc³ y (sub s₁) (ix 1) (ix 0))
+  ...   | here refl = y , ry , assoc³ y (sub s₁) (ix 1) (ix 0)
   ...   | there (here refl) with of-func _ 0 (marked {B} outerDone ∷ []) (proj₁ (subst (λ d → enter d _ c (out (instEmit (mark outerDone) n))) second-op en))
                                 (of-end-row _ 0 (marked {B} outerDone ∷ []))
   ...     | ()
+
+  done-under : ∀ {c n} → enter (ev m (closer {Δ} {A} {B}) ρ) s c (out (instEmit (mark outerDone) n)) → Σ Pos λ y → t y end × y ⊑ c
+  done-under x = let (y , ry , e) = done-at x in y , ry , (sub s₁ ∷ ix 1 ∷ ix 0 ∷ [] , e)
 
   -- EVERY OUTER VALUE, AND ANYTHING UNDER A `sub` READING OF IT, LIES
   -- BEFORE THE CLOSER'S `outerDone`, whoever reads either: the outer's end
