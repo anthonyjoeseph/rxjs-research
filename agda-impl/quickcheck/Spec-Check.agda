@@ -445,7 +445,7 @@ private
       never : Obs Timeline (ℕ ∷ []) ℕ
       never = cold (fixed quiet)
 
-  pins :List (String × Obs Timeline [] ℕ × List (List ℕ))
+  pins : List (String × Obs Timeline [] ℕ × List (List ℕ))
   pins = ("timer-of" , timerOf , (3 ∷ 4 ∷ []) ∷ [])
        ∷ ("late-join" , lateJoin , (2 ∷ 3 ∷ []) ∷ [])
        ∷ ("inner-join" , innerJoin , (2 ∷ 3 ∷ []) ∷ [])
