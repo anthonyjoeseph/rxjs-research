@@ -60,6 +60,7 @@ open import simultaneous.DenRows using (hot-out)
 open import simultaneous.HeldBase using (EnvHeld; module FlatHots; IH; Fresh)
 open import simultaneous.HeldSrc using (module CombSrc; o-value; o-done)
 open import simultaneous.HeldReal using (module CombReal)
+open import simultaneous.HeldShut using (module CombShut)
 open import simultaneous.HeldLast using (module LastEnd)
 open import simultaneous.LaneTot using (module LaneTot)
 open import simultaneous.HeldLive using (module LiveEnd)
@@ -86,6 +87,7 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   open FlatHots m ρ op f s env p
   open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
   open CombReal m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
+  open CombShut m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (comb-shut)
     using (early; ends; start-current; value-open; over-open; nocb)
   open LastEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
     using (Row; odx; done-x; Quiet; Last; module Last; ex-p₀; CloseAt; close-at; end-span)

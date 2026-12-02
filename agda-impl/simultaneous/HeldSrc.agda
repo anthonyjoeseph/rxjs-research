@@ -230,9 +230,6 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   cs′ : List Pos
   cs′ = P ∷ p₀₀ ∷ p₀ ∷ c ∷ p ∷ cs
 
-  postulate
-    comb-shut     : ∀ {rx} → Met M rx → ShutRun (outRows op init rx)
-
   -- THE READINGS UNDER THE SCAN'S SOURCE: the outer at its subscription,
   -- the closer over it, the lanes over both.
   ok₀′ : Ok (Hots env₀) c
