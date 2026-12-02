@@ -27,6 +27,7 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; cong₂; subst)
 import Relation.Nullary as Nl
 open import Relation.Nullary using (¬_; does)
+open import Relation.Nullary.Decidable using (dec-true)
 
 open import Tree using (Obs; FlatOp)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_; _∙_; instant)
@@ -47,6 +48,7 @@ open import simultaneous.ColdRuns using (run-order; beg-open)
 open import simultaneous.FlatSim using (react-sent; routed; passed; tot)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldIdle using (cut-lay; comb-in)
+open import simultaneous.ScanPast using (nonempty)
 open import simultaneous.HeldBase using (EnvHeld; module FlatHots; IH; Fresh)
 open import simultaneous.HeldSrc using (module CombSrc; between-inst; o-value)
 open import simultaneous.HeldReal using (module CombReal)
@@ -109,20 +111,11 @@ begun-view b n s with does (n ≟ᵖ Flat.at s) ∧ Flat.spent s
 ... | true  = inj₁ refl
 ... | false = inj₂ (refl , refl)
 
-does-refl : ∀ n → does (n ≟ᵖ n) ≡ true
-does-refl n with n ≟ᵖ n
-... | Nl.yes _ = refl
-... | Nl.no ne = ⊥-elim (ne refl)
-
 -- What lies before a row of a step laying out one row is nothing of the step's.
 single-lay : ∀ {X : Set} (L₀ : List X) {u v ext} → L₀ ++ u ∷ ext ≡ v ∷ [] → L₀ ≡ []
 single-lay []            _  = refl
 single-lay (_ ∷ [])      ()
 single-lay (_ ∷ _ ∷ _)   ()
-
-no-lay : ∀ {X : Set} (L₀ : List X) {u ext} → L₀ ++ u ∷ ext ≡ [] → ⊥
-no-lay []      ()
-no-lay (_ ∷ _) ()
 
 module CombShut (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
                (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)
@@ -209,13 +202,13 @@ module CombShut (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   ... | inj₂ (rx₀ , q , x , rx₂ , L₀ , ext′ , refl , e₁ , e₄) with lay-in q 0 _ (subst ((p′ , _) ∈_) e₄ (∈-++⁺ʳ L₀ (here refl)))
   ...   | _ , _ , _ , refl , vi with react-sent op (past op init rx₀) x vi
   ...     | routed {b = b} _ refl with begun-view b N (proj₁ (past op init rx₀))
-  ...       | inj₁ e0 = no-lay L₀ (trans e₄ (cong (lay q 0) e0))
+  ...       | inj₁ e0 = nonempty L₀ (trans e₄ (cong (lay q 0) e0))
   ...       | inj₂ (e1 , h) =
     let rs≡ = trans e₁ (trans (cong (outRows op init rx₀ ++_) (single-lay L₀ (trans e₄ (cong (lay q 0) e1)))) (++-identityʳ _))
         c0′ = subst (λ r → cnt r ≡ (N , 0)) rs≡ c0
         (atN , pos) = zero-tot rx₀ mx c0′
         S = proj₁ (past op init rx₀)
-        sp = trans (sym (cong (_∧ Flat.spent S) (does-refl N))) (trans (cong (λ a → does (N ≟ᵖ a) ∧ Flat.spent S) atN) h)
+        sp = trans (sym (cong (_∧ Flat.spent S) (dec-true (N ≟ᵖ N) refl))) (trans (cong (λ a → does (N ≟ᵖ a) ∧ Flat.spent S) atN) h)
     in pos (proj₂ (rebegin-open rx₀ mx (sym atN) sp (subst (_ ∈_) rs≡ bk)))
 
   -- A VALUE PAST THE ROUTES' END finds the counters empty.

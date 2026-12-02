@@ -54,9 +54,9 @@ open import Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; closer; combined; laneˢ; each; coldˢ;
   Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; Out; cut; left)
-open import simultaneous.HeldComb using (ev; ShutRun; outRows; init; from; past)
+open import simultaneous.HeldComb using (ev; init; from; past)
 open import simultaneous.FlatSim using (tot)
-open import simultaneous.HeldComb using (ShutRun; ev)
+open import simultaneous.HeldComb using (ev)
 open import Data.Bool.Properties using (T-≡)
 open import Relation.Nullary using (¬_)
 import Relation.Nullary as Nl
