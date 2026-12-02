@@ -182,10 +182,10 @@ module SrcFew {B : Set} (op : FlatOp) (d : Den (Maybe (Input B))) (P : Pos)
       pass : ∀ {y e′} → E y e′ → y ≺ w → y ∈ K
       pass x lt = ∈-++⁺ˡ (proj₂ FE x lt)
 
-      row : ∀ {y e} → D y e → y ≺ w → ¬ (y ∈ K)
+      row : ∀ {y e} → D y e → y ≺ w → ¬ (y ∈ K) → ⊥
       row {y} {out a} x lt ¬i =
         fold (react op) init D (entered-few d P (λ {_} {_} → tt) x) x λ (b , ac) →
-          join-reach x (λ {q} qz yq → first-child y yq qz) (λ _ _ _ → tt) λ rj →
+          join-reach {e′ = skip} x (λ {q} qz yq → first-child y yq qz) (λ _ _ _ → tt) λ rj →
             place (MG.val (sc-row x (SC.sval ac) (λ ())) , rj)
         where
           place : E (y ⊕ [ ix 0 ]) skip → ⊥
@@ -195,14 +195,14 @@ module SrcFew {B : Set} (op : FlatOp) (d : Den (Maybe (Input B))) (P : Pos)
           ...   | inj₁ zlt = ¬i (∈-++⁺ʳ (proj₁ FE) (∈-++⁺ˡ (subst (_∈ L.map par (proj₁ FE)) (par-⊕ y (ix 0)) (∈-map⁺ par (proj₂ FE ex zlt)))))
           ...   | inj₂ z≡ = ¬i (∈-++⁺ʳ (proj₁ FE) (∈-++⁺ʳ (L.map par (proj₁ FE)) (here (trans (sym (par-⊕ y (ix 0))) (cong par z≡)))))
       row {y} {skip} x lt ¬i =
-        join-reach x (λ {q} → ≺→≼ {q} {y}) (λ _ _ _ → tt) λ rj → ¬i (pass (MG.step (sc-row x (SC.sstep x) (λ ())) , rj) lt)
+        join-reach {e′ = skip} x (λ {q} → ≺→≼ {q} {y}) (λ _ _ _ → tt) λ rj → ¬i (pass (MG.step (sc-row x (SC.sstep x) (λ ())) , rj) lt)
       row {y} {pin r} x lt ¬i =
-        join-reach x (λ {q} → ≺→≼ {q} {y})
+        join-reach {e′ = pin r} x (λ {q} → ≺→≼ {q} {y})
           (λ {q} {k} qk pe dz i → [ (λ kr → inj₁ (≼-≺-≺ {q} {k} {r} qk kr)) , (λ ek → inj₂ (pe ek)) ]′ (dz i))
           λ rj → ¬i (pass (MG.opin (sc-row x (SC.spin x) (λ { refl → refl })) , rj) lt)
       row {y} {end} x lt ¬i = ¬¬-excluded-middle {A = MG.Done y} λ
-        { (yes dn) → join-reach x (λ {q} → ≺→≼ {q} {y}) (λ _ _ _ → tt) λ rj → ¬i (pass (MG.oend (sc-row x (SC.send x) (λ ())) dn , rj) lt)
-        ; (no nd)  → join-reach x (λ {q} → ≺→≼ {q} {y}) (λ _ _ _ → tt) λ rj → ¬i (pass (MG.opass (sc-row x (SC.send x) (λ ())) nd , rj) lt) }
+        { (yes dn) → join-reach {e′ = end} x (λ {q} → ≺→≼ {q} {y}) (λ _ _ _ → tt) λ rj → ¬i (pass (MG.oend (sc-row x (SC.send x) (λ ())) dn , rj) lt)
+        ; (no nd)  → join-reach {e′ = skip} x (λ {q} → ≺→≼ {q} {y}) (λ _ _ _ → tt) λ rj → ¬i (pass (MG.opass (sc-row x (SC.send x) (λ ())) nd , rj) lt) }
 
 -- FEW ROWS OF THE EACH OF A SCAN BEFORE A WAIT, FEW OF ITS SOURCE'S, for a
 -- source read at any subscription.
