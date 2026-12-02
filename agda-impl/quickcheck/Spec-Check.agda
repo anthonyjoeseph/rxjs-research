@@ -42,7 +42,7 @@ open import Agda.Builtin.Unit using () renaming (⊤ to Unit)
 open import Data.Bool using (Bool; true; false; _∧_; _∨_; not; if_then_else_)
 open import Data.List using (List; []; _∷_; upTo; length; filter; foldr) renaming (map to mapL)
 open import Data.List.Relation.Unary.All using ([])
-open import Data.List.Relation.Unary.Any using (here)
+open import Data.List.Relation.Unary.Any using (here; there)
 open import Relation.Binary.PropositionalEquality using (refl)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Relation.Nullary.Decidable using (T?)
@@ -57,7 +57,7 @@ open import Relation.Nullary using (does)
 import Data.Nat
 
 open import Tree using (Obs; cold; empty; map; flatMap; of; mergeᶠ; connect; connected; takeWhile; merge)
-open import denotation.Events using (Timeline; fixed; From∞; done; at; emit; close; fresh)
+open import denotation.Events using (Timeline; fixed; From∞; done; quiet; at; emit; close; fresh)
 open import denotation.Position using (_≟ⁱ_; Instant; Pos; root; _≟ᵖ_; _<ᵖ_; frame)
 open import denotation.EmissionSet using (Ev; end)
 open import simultaneous.Readings using (instantOf; stamped)
@@ -398,8 +398,35 @@ private
       body = connect (cold (fixed (at 1 z≤n (emit 0 (close λ where .From∞.force → at 3 (s≤s (s≤s z≤n)) (close over))))))
         (flatMap (mergeᶠ nothing) (λ _ → of (5 ∷ [])) (takeWhile true (λ v → v <ᵇ 0) (connected (here refl))))
 
+  silent : ∀ {A t} → From∞ A t
+  silent .From∞.force = quiet
+
+  -- A flatMap's outer route stopped by a connect source that cannot see
+  -- a connect bound in its body, which still holds the instant; a lane
+  -- reading that connect joins it past the stop and carries a value of
+  -- the instant on.  `wait`, `drop` and `never` are `timer(1)`,
+  -- `mergeMap(() => EMPTY)` and `NEVER`:
+  -- `timer(2).pipe(takeWhile(() => false, true), connect(k =>
+  --    k.pipe(mergeMap(() => merge(of(1), never)), connect(d2 =>
+  --      merge(d2.pipe(drop), wait.pipe(mergeMap(() => concat(k.pipe(drop), of(3))))).pipe(
+  --        connect(d => d2.pipe(mergeMap(() => merge(of(2), d)))))))))`
+  -- [2, 3]
+  lateJoin : Obs Timeline [] ℕ
+  lateJoin = connect (takeWhile true (λ v → v <ᵇ 0) (cold (fixed (at 2 z≤n (emit 0 (close silent))))))
+    (connect (flatMap (mergeᶠ nothing) (λ _ → merge (of (1 ∷ [])) never) (connected (here refl)))
+      (connect (merge (flatMap (mergeᶠ nothing) (λ _ → empty) (connected (here refl)))
+                      (flatMap (mergeᶠ nothing) (λ _ → flatMap (mergeᶠ (just 1))
+                                 (λ i → if i ≡ᵇ 0 then flatMap (mergeᶠ nothing) (λ _ → empty) (connected (there (here refl))) else of (3 ∷ []))
+                                 (of (0 ∷ 1 ∷ [])))
+                         (cold (fixed (at 1 z≤n (emit 0 (close silent)))))))
+        (flatMap (mergeᶠ nothing) (λ _ → merge (of (2 ∷ [])) (connected (here refl))) (connected (there (here refl))))))
+    where
+      never : Obs Timeline (ℕ ∷ []) ℕ
+      never = cold (fixed quiet)
+
   pins : List (String × Obs Timeline [] ℕ × List (List ℕ))
   pins = ("timer-of" , timerOf , (3 ∷ 4 ∷ []) ∷ [])
+       ∷ ("late-join" , lateJoin , (2 ∷ 3 ∷ []) ∷ [])
        ∷ ("held-open" , heldOpen , (5 ∷ 7 ∷ []) ∷ [])
        ∷ ("cut-shared" , cutShared , (2 ∷ 3 ∷ 3 ∷ []) ∷ [])
        ∷ ("end-handed" , endHanded , (5 ∷ []) ∷ (20 ∷ []) ∷ [])
