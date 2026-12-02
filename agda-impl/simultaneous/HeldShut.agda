@@ -177,17 +177,17 @@ module CombShut (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     trans (out-named mx (in-rs (∈-++⁺ʳ r₁ (∈-++⁺ˡ bp))))
       (trans (cong (λ i → nm (i ∙ [])) (sym inst)) (sym (out-named mx (in-rs (∈-++⁺ˡ bq)))))
     where
-      R : Met scanned (r₁ ++ r₂a ++ (y , e) ∷ r₂b)
-      R = subst (Met scanned) eq (full mx)
+      Rn : Met scanned (r₁ ++ r₂a ++ (y , e) ∷ r₂b)
+      Rn = subst (Met scanned) eq (full mx)
 
       in-rs : ∀ {x} → x ∈ r₁ ++ r₂a ++ (y , e) ∷ r₂b → x ∈ outRows op init rx
       in-rs i = subst (_ ∈_) (sym eq) i
 
       qp : q ≺ p′
-      qp = run-order r₁ R bq (∈-++⁺ˡ bp)
+      qp = run-order r₁ Rn bq (∈-++⁺ˡ bp)
 
       py : p′ ≺ y
-      py = run-order (r₁ ++ r₂a) (subst (Met scanned) (sym (++-assoc r₁ r₂a ((y , e) ∷ r₂b))) R) (∈-++⁺ʳ r₁ bp) (here refl)
+      py = run-order (r₁ ++ r₂a) (subst (Met scanned) (sym (++-assoc r₁ r₂a ((y , e) ∷ r₂b))) Rn) (∈-++⁺ʳ r₁ bp) (here refl)
 
       inst : instantOf q ≡ instantOf p′
       inst = between-inst {q} {p′} {y} qp (≺→≼ {p′} {y} py) (cong instant iq)
