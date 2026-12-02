@@ -19,7 +19,7 @@ open import Data.List.Relation.Unary.Any using (here; there)
 open import Relation.Nullary using (does)
 open import simultaneous.Routed using (Routing; r-begin; r-over; r-subscribed; r-completed)
 open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _≤_; _⊓_; z≤n; s≤s)
-open import Data.Nat.Properties using (≤-trans; ≤-refl; +-suc; n≤1+n; ∸-monoˡ-≤; 0∸n≡0; ⊓-zeroʳ; +-identityʳ; m+n∸m≡n)
+open import Data.Nat.Properties using (≤-trans; ≤-refl; +-suc; n≤1+n; 0∸n≡0; ⊓-zeroʳ; +-identityʳ; m+n∸m≡n)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -115,10 +115,6 @@ cut-inv k n s {K} (fits-live sp le) rewrite sp with anyHolds (Flat.at s) (Flat.l
 ... | true  = live sp (subst (_≤ K) (sym (park (Flat.outer s) (Flat.lanes s) (Flat.held s) (Flat.parked s) k)) le)
 ... | false = subst (λ c → Inv c s) (sym (stops-after (Flat.at s) K k n)) (live sp (≤-∸ k (tot s) K le))
 
--- A stop on a live instant's route keeps what the rest hold within.
-pred-≤ : ∀ {a b} → a ≤ b → a ∸ 1 ≤ b ∸ 1
-pred-≤ {a} {b} le = ∸-monoˡ-≤ 1 le
-
 ------------------------------------------------------------------------
 -- One step
 
@@ -163,12 +159,12 @@ keep {s′ = s′} ea es et (dead sp z) =
   subst (λ a → Inv (a , 0) s′) ea (dead (trans es sp) (trans et z))
 
 private
-  outer-1 : ∀ s {j k} → Flat.outer s ≡ suc j → tot s ≤ k → (Flat.outer s ∸ 1) + Flat.lanes s + Flat.held s + Flat.parked s ≤ k ∸ 1
-  outer-1 s eq le rewrite eq = pred-≤ le
+  outer-1 : ∀ s {j k} → Flat.outer s ≡ suc j → tot s ≤ k → 1 + ((Flat.outer s ∸ 1) + Flat.lanes s + Flat.held s + Flat.parked s) ≤ k
+  outer-1 s eq le rewrite eq = le
 
-  lanes-1 : ∀ s {j k} → Flat.lanes s ≡ suc j → tot s ≤ k → Flat.outer s + (Flat.lanes s ∸ 1) + Flat.held s + Flat.parked s ≤ k ∸ 1
+  lanes-1 : ∀ s {j k} → Flat.lanes s ≡ suc j → tot s ≤ k → 1 + (Flat.outer s + (Flat.lanes s ∸ 1) + Flat.held s + Flat.parked s) ≤ k
   lanes-1 s {j} {k} eq le rewrite eq =
-    pred-≤ (subst (_≤ k) (lane+ (Flat.outer s) j (Flat.held s) (Flat.parked s)) le)
+    subst (_≤ k) (lane+ (Flat.outer s) j (Flat.held s) (Flat.parked s)) le
     where
       lane+ : ∀ a b c d → a + suc b + c + d ≡ suc (a + b + c + d)
       lane+ = solve-∀
@@ -185,10 +181,10 @@ stopped-inv : ∀ {B} b n s {c} → Inv c s → Inv (after c (stopped {B} b n s 
 stopped-inv b n s (dead sp z) rewrite sp = dead sp z
 stopped-inv outerB n s (live sp le) rewrite sp with Flat.outer s in eq
 ... | zero  = live sp (unO s eq le)
-... | suc j = live sp (outer-1 s eq (unO s eq le))
+... | suc j = cut-inv 1 n _ (fits-live sp (outer-1 s eq (unO s eq le)))
 stopped-inv laneB n s (live sp le) rewrite sp with Flat.lanes s in eq
 ... | zero  = live sp (unL s eq le)
-... | suc j = live sp (lanes-1 s eq (unL s eq le))
+... | suc j = cut-inv 1 n _ (fits-live sp (lanes-1 s eq (unL s eq le)))
 stopped-inv closeB n s (live sp le) rewrite sp = live sp le
 
 overed-inv : ∀ {B} n s {c} → Inv c s → Inv (after c (overed {B} n s)) (proj₁ (overed {B} n s))
@@ -370,9 +366,8 @@ private
   ...   | there j   = none j
 
   stopped-sent : ∀ {B} {x : Maybe (Input B)} b n s k {v} → v ∈ proj₂ (stopped {B} b n s k) → Sent x v
-  stopped-sent b n s zero    i         = none i
-  stopped-sent b n s (suc k) (here refl) = minted
-  stopped-sent b n s (suc k) (there i)   = none i
+  stopped-sent b n s zero    i = none i
+  stopped-sent b n s (suc k) i = cut-sent 1 n (bump b (_∸ 1) s) i
 
   overed-sent : ∀ {B b} n s {v} → v ∈ proj₂ (overed {B} n s) → Sent (just (inj₁ (b , instEmit (mark over) n))) v
   overed-sent n s i with Flat.spent s
@@ -414,8 +409,8 @@ NoCB : ∀ {B} → Maybe (Input B) → Set
 NoCB x = ∀ {n} → x ≡ just (inj₁ (closeB , instEmit (mark begin) n)) → ⊥
 
 private
-  dec-o : ∀ {k} a b c d j → a ≡ suc j → k ≡ suc j + b + c + d → k ∸ 1 ≡ (a ∸ 1) + b + c + d
-  dec-o a b c d j refl e = cong (_∸ 1) e
+  one-o : ∀ a b c d j → a ≡ suc j → 1 + ((a ∸ 1) + b + c + d) ≡ a + b + c + d
+  one-o a b c d j refl = refl
 
   same-o : ∀ {k} a b c d → a ≡ 0 → k ≡ 0 + b + c + d → k ≡ a + b + c + d
   same-o a b c d refl e = e
@@ -426,8 +421,8 @@ private
   lane-suc : ∀ a j c d → a + suc j + c + d ≡ suc (a + j + c + d)
   lane-suc = solve-∀
 
-  dec-l : ∀ {k} a b c d j → b ≡ suc j → k ≡ a + suc j + c + d → k ∸ 1 ≡ a + (b ∸ 1) + c + d
-  dec-l a b c d j refl e = cong (_∸ 1) (trans e (lane-suc a j c d))
+  one-l : ∀ a b c d j → b ≡ suc j → 1 + (a + (b ∸ 1) + c + d) ≡ a + b + c + d
+  one-l a b c d j refl = sym (lane-suc a j c d)
 
   moved : ∀ {K} k t → K ≡ k + t → K ∸ k ≡ t
   moved k t refl = m+n∸m≡n k t
@@ -491,10 +486,10 @@ stopped-exact : ∀ {B} b n s {c} → Inv c s → proj₂ c ≡ tot s
 stopped-exact b n s (dead sp z) e rewrite sp = e
 stopped-exact outerB n s (live sp le) e rewrite sp with Flat.outer s in eq
 ... | zero  = same-o (Flat.outer s) (Flat.lanes s) (Flat.held s) (Flat.parked s) eq e
-... | suc j = dec-o (Flat.outer s) (Flat.lanes s) (Flat.held s) (Flat.parked s) j eq e
+... | suc j = cut-exact {s = s} 1 n (bump outerB (_∸ 1) s) (live sp (unO s eq le)) (trans e (cong (λ x → x + Flat.lanes s + Flat.held s + Flat.parked s) (sym eq))) refl (one-o (Flat.outer s) (Flat.lanes s) (Flat.held s) (Flat.parked s) j eq)
 stopped-exact laneB n s (live sp le) e rewrite sp with Flat.lanes s in eq
 ... | zero  = same-l (Flat.outer s) (Flat.lanes s) (Flat.held s) (Flat.parked s) eq e
-... | suc j = dec-l (Flat.outer s) (Flat.lanes s) (Flat.held s) (Flat.parked s) j eq e
+... | suc j = cut-exact {s = s} 1 n (bump laneB (_∸ 1) s) (live sp (unL s eq le)) (trans e (cong (λ x → Flat.outer s + x + Flat.held s + Flat.parked s) (sym eq))) refl (one-l (Flat.outer s) (Flat.lanes s) (Flat.held s) (Flat.parked s) j eq)
 stopped-exact closeB n s (live sp le) e rewrite sp = e
 
 overed-exact : ∀ {B} n s {c} → Inv c s → proj₂ c ≡ tot s → proj₂ (after c (overed {B} n s)) ≡ tot (proj₁ (overed {B} n s))

@@ -127,6 +127,9 @@ record SameB (b : Branch) (s s′ : Flat Pos) : Set where
 same-trans : ∀ {s₁ s₂ s₃} → Same s₁ s₂ → Same s₂ s₃ → Same s₁ s₃
 same-trans (same l₁ o₁ a₁ p₁) (same l₂ o₂ a₂ p₂) = same (≤-trans l₂ l₁) (≤-trans o₂ o₁) (trans a₂ a₁) (trans p₂ p₁)
 
+sameB-trans : ∀ {b s₁ s₂ s₃} → SameB b s₁ s₂ → SameB b s₂ s₃ → SameB b s₁ s₃
+sameB-trans (sameB′ l₁ a₁ p₁) (sameB′ l₂ a₂ p₂) = sameB′ (≤-trans l₂ l₁) (trans a₂ a₁) (trans p₂ p₁)
+
 same-b : ∀ b {s s′} → Same s s′ → SameB b s s′
 same-b outerB (same _ o a p) = sameB′ o a p
 same-b laneB  (same l _ a p) = sameB′ l a p
@@ -257,7 +260,8 @@ begun-other b b′ n s ne L with does (n ≟ᵖ Flat.at s) ∧ Flat.spent s
 stopped-other : ∀ {B} b b′ n s k → (b′ ≡ b → ⊥) → SameB b s (proj₁ (stopped {B} b′ n s k))
 stopped-other b b′ n s zero    ne = sameB′ ≤-refl refl refl
 stopped-other b b′ n s (suc _) ne =
-  sameB′ (≤-reflexive (bump-other b b′ (_∸ 1) s ne)) (bump-at b′ (_∸ 1) s) (bump-sp b′ (_∸ 1) s)
+  sameB-trans (sameB′ (≤-reflexive (bump-other b b′ (_∸ 1) s ne)) (bump-at b′ (_∸ 1) s) (bump-sp b′ (_∸ 1) s))
+              (same-b b (cut-same 1 n (bump b′ (_∸ 1) s)))
 
 onMark-other : ∀ {B} op b b′ m n s {c} → (b′ ≡ b → ⊥) → Within b s c → Within b (proj₁ (onMark {B} op b′ s m n)) c
 onMark-other op b b′ begin      n s ne L = begun-other b b′ n s ne L
@@ -333,9 +337,10 @@ stopped-own {b = b} cb n s cm ck L with Flat.spent s in e
 ... | true  = within-zero (Within.spent L e)
 ... | false with share b s in z
 ...   | zero  = within-zero z
-...   | suc j = within (λ t → ⊥-elim (not-¬ (trans (bump-sp b (_∸ 1) s) e) t))
-                  (subst (_≤ ck ∸ 1) (sym (trans (bump-self cb (_∸ 1) s) (cong (_∸ 1) z))) (∸-monoˡ-≤ 1 (subst (_≤ ck) z (Within.le L))))
-                  nm
+...   | suc j = within-same (cut-same 1 n (bump b (_∸ 1) s))
+                  (within (λ t → ⊥-elim (not-¬ (trans (bump-sp b (_∸ 1) s) e) t))
+                    (subst (_≤ ck ∸ 1) (sym (trans (bump-self cb (_∸ 1) s) (cong (_∸ 1) z))) (∸-monoˡ-≤ 1 (subst (_≤ ck) z (Within.le L))))
+                    nm)
   where
     nm : share b (bump b (_∸ 1) s) ≡ 0 ⊎ Flat.at (bump b (_∸ 1) s) ≡ cm
     nm with Within.named L

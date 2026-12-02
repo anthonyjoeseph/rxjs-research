@@ -50,8 +50,8 @@ react-up {B} op (s , _) (c-track {x}) u = up-keeps (unpark-keeps {B} _ (record s
 react-up op (s , _) c-value u = u
 react-up op (s , _) (c-mark nb ns no nd) u = up-keeps (quiet-keeps op _ _ _ s nb ns no nd) u
 react-up {B} op (s , _) (c-stop {b} {n} nb) (a , k , o) with stopped-cases {B} b n s (if Flat.spent s then 0 else share b s)
-... | inj₁ e = subst (Up _) (sym e) (a , k , o)
-... | inj₂ e = subst (Up _) (sym e) (trans (bump-at b _ s) a , k , trans (bump-other outerB b _ s nb) o)
+... | inj₁ e = up-keeps e (a , k , o)
+... | inj₂ e = up-keeps e (trans (bump-at b _ s) a , k , trans (bump-other outerB b _ s nb) o)
 react-up {B} op (s , _) (c-begin {b} nb) (a , k , o) with begun-cases {B} b _ s
 ... | inj₁ (_ , _ , e) = subst (Up _) (sym e) (a , k , o)
 ... | inj₂ (inj₁ (_ , _ , e)) = subst (Up _) (sym e) (trans (bump-at b suc s) a , k , trans (bump-other outerB b suc s nb) o)

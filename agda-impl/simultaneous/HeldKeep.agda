@@ -131,7 +131,7 @@ private
 
   stopped-mv : ∀ {B Ov} b n s k → Moved s (proj₁ (stopped {B} b n s k)) Ov
   stopped-mv b n s zero    = mv (same refl refl refl)
-  stopped-mv b n s (suc _) = mv (bump-same b (_∸ 1) s)
+  stopped-mv b n s (suc _) = mv (same-then (bump-same b (_∸ 1) s) (cut-same 1 n (bump b (_∸ 1) s)))
 
   overed-mv : ∀ {B Ov} → Ov → ∀ n s → Moved s (proj₁ (overed {B} n s)) Ov
   overed-mv ov n s with Flat.spent s in e

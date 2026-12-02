@@ -53,7 +53,7 @@ open import simultaneous.Readings using (rootOf)
 open import simultaneous.Routed using (Held; Carried; cnt; Ex; nameOf; Early; Valued; opos; Routing; Idle)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Routes; count; Out; Input; react; each;
-  cut; unpark; arrive; burstOver; left; begun; overed; stopped; onMark; share; anyHolds; setAt)
+  cut; unpark; arrive; burstOver; left; begun; overed; stopped; onMark; share; anyHolds; setAt; bump)
   renaming (ended to laneEnded; stops to stopsᵒ)
 
 ------------------------------------------------------------------------
@@ -400,7 +400,7 @@ private
 
     stopped-l : ∀ b n s k → k ≤ K → Locals cs (m , K) (lay q 0 (proj₂ (stopped {B} b n s k)))
     stopped-l b n s zero    _        = _
-    stopped-l b n s (suc _) le = locals-stops cs m K 1 n q 0 rt cur (≤-trans (s≤s z≤n) le)
+    stopped-l b n s (suc _) le = locals-cut cs m K 1 n (bump b (_∸ 1) s) q rt cur (≤-trans (s≤s z≤n) le)
 
     ended-l : ∀ k n s → k + Flat.held s ≤ K → Locals cs (m , K) (lay q 0 (proj₂ (laneEnded {B} k n s)))
     ended-l k n s le with Flat.queue s
@@ -528,7 +528,7 @@ private
 
   sends-stopped : ∀ {B} b n s k → Sends (proj₂ (stopped {B} b n s k))
   sends-stopped b n s zero    = s-nil
-  sends-stopped b n s (suc _) = s-one _
+  sends-stopped b n s (suc _) = sends-cut 1 n (bump b (_∸ 1) s)
 
   sends-overed : ∀ {B} n s → Sends (proj₂ (overed {B} n s))
   sends-overed n s with Flat.spent s

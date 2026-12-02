@@ -55,7 +55,10 @@
 -- cut, the instant reaches the flatMap again only through a lane reading
 -- a connect late, and only while that connect still holds a route of it.
 -- So the scan watches every connect in scope, and a route it would stop
--- waits instead until none of them holds a route of the instant.
+-- waits instead until none of them holds a route of the instant.  A
+-- branch's stop waits too: it may have been sent by a connect's source,
+-- which sees no connect bound in that connect's body, so one of those
+-- can still hold the instant for a lane to join.
 --
 -- AN OVER ENDS EVERY ROUTE OF ITS INSTANT, so what a lane sends of the
 -- instant past another lane's over is dropped: a stop of a parked route
@@ -471,10 +474,10 @@ module Elaborate {C : Set → Set₁} {N : Set} (_≟_ : DecidableEquality N) (n
   share closeB s = 0
 
   -- A branch's stop, unless the branch holds no route the scan counts: a
-  -- route an over has ended is stopped by no one.
+  -- route an over has ended is stopped by no one.  Cut like any other.
   stopped : ∀ {B} → Branch → N → Flat N → ℕ → Out B
   stopped b n s zero    = s , []
-  stopped b n s (suc _) = bump b (_∸ 1) s , instEmit (mark stop) n ∷ []
+  stopped b n s (suc _) = cut 1 n (bump b (_∸ 1) s)
 
   anew : N → Flat N → Flat N
   anew n s = record s { at = n ; outer = 0 ; lanes = 0 ; held = 0 ; parked = 0 ; spent = false }
