@@ -33,8 +33,8 @@ open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Count using (child)
 open import denotation.Laws.ShowsOps using (module Take)
 open import denotation.Laws.Shows using (k-shows; sk-trunc)
-open import simultaneous.SObs using (lone; module Elaborate; Flat; laneB; closeB)
-open import simultaneous.InstEmit using (instEmit; mark; laneDone; burstEnd; outerDone)
+open import simultaneous.SObs using (lone; module Elaborate; laneB; closeB)
+open import simultaneous.InstEmit using (instEmit; mark; laneDone; laneStart; outerDone)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Held; Early; Ex; Placed)
 open import simultaneous.HeldConnect using (rootOf-ext)
@@ -90,11 +90,11 @@ module LastEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- A row no lane's end and no burst's end.
   Quiet : Maybe (Input B) → Set
   Quiet (just (inj₁ (_ , instEmit (mark (laneDone _)) _))) = ⊥
-  Quiet (just (inj₁ (_ , instEmit (mark burstEnd) _)))     = ⊥
+  Quiet (just (inj₁ (_ , instEmit (mark laneStart) _)))    = ⊥
   Quiet _                                                   = ⊤
 
   -- THE LANES' LAST `laneDone` PAST THE CLOSER'S MARK: past it, no
-  -- lane's end and no burst's end.
+  -- lane starts or ends.
   record Last (r₂ : List Row) : Set where
     field
       pre post : List Row
@@ -159,6 +159,16 @@ module LastEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   ...   | _ , _ , _ , (r-shown _ () _ , _) , _
   ...   | _ , _ , _ , (r-ended {y₂} y₂e _ , _) , _ = y₂ , y₂e
 
+  -- The outer's end lies under the closer's mark.
+  y-mark : ∀ {z n} → M z (out (odx n)) → Σ Pos λ y → σ₁ y end × y ⊑ z
+  y-mark mz = let (q′ , σk , _ , e) = hot-out (close-sub tk env′ m P mz)
+                  (y , ry , yk) = CD.done-under (proj₁ σk)
+              in y , ry , subst (y ⊑_) (sym e) (⊑-trans yk (⊑-snoc⁺ q′))
+
+  -- The real flatMap's outer ends under the outer's end.
+  ro-under : ∀ {y k} → σ₁ y end → RO k end → y ⊑ k
+  ro-under ry oe = [ sub (p₀₀ ⊕ [ ix 1 ]) ] , end-uniq I-RO oe (proj₁ (proj₂ (ro-end ry)))
+
   -- THE LAST `laneDone` LIES UNDER WHAT ENDED LAST: the outer's end, past
   -- the closer's mark, or the take point of the lane that ended last,
   -- whose `laneDone` is met no later than the last; past every exempt
@@ -197,22 +207,12 @@ module LastEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       Py : ∀ {y e} → σ₁ y e → P ≺ y
       Py {y} ry = subst (_≺ y) (⊕-identityʳ P) (outer-past [] ry)
 
-      -- The outer's end lies under the closer's mark.
-      y-mark : Σ Pos λ y → σ₁ y end × y ⊑ z
-      y-mark = let (q′ , σk , _ , e) = hot-out (close-sub tk env′ m P mz)
-                   (y , ry , yk) = CD.done-under (proj₁ σk)
-               in y , ry , subst (y ⊑_) (sym e) (⊑-trans yk (⊑-snoc⁺ q′))
-
       -- PAST THE OUTER'S END: the mark lies past it, the last `laneDone`
       -- past the mark.
       outer-w : ∀ {y} → σ₁ y end → y ⊑ Q → Span
-      outer-w {y} ry yQ with y-mark
+      outer-w {y} ry yQ with y-mark mz
       ... | y′ , ry′ , yz with end-uniq I₁ (proj₁ ry) (proj₁ ry′)
       ...   | refl = y , yQ , ≺→≼ {y} {dl} (≼-≺-≺ {y} {z} {dl} (⊑-≼ yz) zd) , Py ry
-
-      -- The real flatMap's outer ends under the outer's end.
-      ro-under : ∀ {y k} → σ₁ y end → RO k end → y ⊑ k
-      ro-under ry oe = [ sub (p₀₀ ⊕ [ ix 1 ]) ] , end-uniq I-RO oe (proj₁ (proj₂ (ro-end ry)))
 
       -- THE LANE THAT ENDED LAST: its take point lies under the end, past
       -- its subscription, and its `laneDone`, met, is no later than the
@@ -274,7 +274,7 @@ module LastEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       ... | inj₁ (y , ry , yk) = λ κ → κ (outer-w ry (⊑-trans (⊑-trans yk (⊑-snoc⁺ k)) (zs , e)))
       ... | inj₂ u = ⊥-elim (nx (let (vs , e′) = ⊑-trans (⊑-trans u (⊑-snoc⁺ k)) (zs , e) in subst (Ex cs′) (sym e′) (ex-p₀ vs)))
       span (inj₂ (_ , zs , b-lane {k} rk , e)) with join-end op fL RO (σ-join rk)
-      ... | inj₁ oe = λ κ → let (y , ry , _) = y-mark in κ (outer-w ry (⊑-trans (⊑-trans (ro-under ry oe) (⊑-snoc⁺ k)) (zs , e)))
+      ... | inj₁ oe = λ κ → let (y , ry , _) = y-mark mz in κ (outer-w ry (⊑-trans (⊑-trans (ro-under ry oe) (⊑-snoc⁺ k)) (zs , e)))
       ... | inj₂ (q , a , xo , rn , l , nc) =
             let (y₀ , kd₀ , n₀ , ld₀ , y₀k) = lane-end-done xo l
             in take-w rk (⊑-trans (⊑-snoc⁺ k) (zs , e)) xo rn l nc ld₀ y₀k

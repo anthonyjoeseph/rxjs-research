@@ -2,21 +2,21 @@
 -- falls at each lane's end and empties at a cut covers every lane
 -- started and neither ended nor cut, wherever each end is of a lane so
 -- covered and each start of at most one lane.  At zero, every lane
--- started and never cut has ended (`drained`); above it, with no cut,
--- some lane started has not (`alive`).
+-- started and never cut has ended (`drained`); above it, some lane
+-- started is live (`alive`).
 module simultaneous.LaneCount where
 
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; _++_; [_]; length)
-open import Data.List.Properties using (++-assoc; ++-identityʳ)
+open import Data.List.Properties using (++-assoc; ++-identityʳ; ∷-injective; ++-conicalʳ)
 open import Data.List.Relation.Unary.Any using (Any; here; there)
 open import Data.List.Relation.Unary.Any.Properties using (++⁺ˡ; ++⁺ʳ; ++⁻)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Nat using (ℕ; suc; _≤_; _∸_; z≤n; s≤s)
 open import Data.Nat.Properties using (∸-monoˡ-≤; n≤1+n; ≤-trans; m∸n≤m; n≤0⇒n≡0)
 open import Data.Unit using (⊤; tt)
-open import Data.Product using (Σ; _×_; _,_)
-open import Data.Sum using (inj₁; inj₂; [_,_]′)
+open import Data.Product using (Σ; _×_; _,_; proj₂)
+open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Relation.Nullary using (¬_; yes; no)
 open import Relation.Binary using (DecidableEquality)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
@@ -42,6 +42,25 @@ private
   kind-other : ∀ {k} → k ≡ kStart → k ≡ kOther → ⊥
   kind-other refl ()
 
+  start-cut : kStart ≡ kCut → ⊥
+  start-cut ()
+
+  done-cut : kDone ≡ kCut → ⊥
+  done-cut ()
+
+  other-cut : kOther ≡ kCut → ⊥
+  other-cut ()
+
+-- A list ending in a row, split anywhere: the row is in the second part,
+-- unless that part is empty.
+split-snoc : ∀ {A : Set} (a b xs : List A) x → a ++ b ≡ xs ++ [ x ] → b ≡ [] ⊎ Σ (List A) λ b′ → b ≡ b′ ++ [ x ] × xs ≡ a ++ b′
+split-snoc []      b xs        x eq = inj₂ (xs , eq , refl)
+split-snoc (y ∷ a) b []        x eq = inj₁ (++-conicalʳ a b (proj₂ (∷-injective eq)))
+split-snoc (y ∷ a) b (z ∷ xs) x eq with ∷-injective eq
+... | refl , eq′ with split-snoc a b xs x eq′
+...   | inj₁ e              = inj₁ e
+...   | inj₂ (b′ , eb , ex) = inj₂ (b′ , eb , cong (y ∷_) ex)
+
 module Count {R O : Set} (_≟_ : DecidableEquality O) (K : R → Kind) (Own : O → Set) (St Dn : O → R → Set)
              (act : List R → ℕ) (rs : List R) where
 
@@ -55,6 +74,18 @@ module Count {R O : Set} (_≟_ : DecidableEquality O) (K : R → Kind) (Own : O
 
   Live : List R → O → Set
   Live r s = Own s × StartIn r s × ¬ DoneIn r s × ¬ CutIn r s
+
+  -- No cut past a row that is none.
+  cut-back : ∀ {xs x s} → (K x ≡ kCut → ⊥) → ¬ CutIn xs s → ¬ CutIn (xs ++ [ x ]) s
+  cut-back {xs} {x} nk nc (a , b , eq , sa , cb) with split-snoc a b xs x (sym eq)
+  ... | inj₁ refl = none cb
+    where none : ∀ {P : R → Set} → Any P [] → ⊥
+          none ()
+  ... | inj₂ (b′ , refl , ex) = [ (λ c′ → nc (a , b′ , ex , sa , c′)) , (λ { (here k) → nk k }) ]′ (++⁻ b′ cb)
+
+  -- A LANE STAYS LIVE past a row that neither cuts nor ends it.
+  live-keep : ∀ {xs x s} → Live xs s → (K x ≡ kCut → ⊥) → (Dn s x → ⊥) → Live (xs ++ [ x ]) s
+  live-keep {xs} (o , si , nd , nc) nk ndn = o , ++⁺ˡ si , (λ d → [ nd , (λ { (here dn) → ndn dn }) ]′ (++⁻ xs d)) , cut-back nk nc
 
   Inv : List R → Set
   Inv r = Σ (List O) λ L → length L ≤ act r × (∀ {s} → Live r s → s ∈ L)
@@ -136,17 +167,17 @@ module Count {R O : Set} (_≟_ : DecidableEquality O) (K : R → Kind) (Own : O
         empty : ∀ {s} L → length L ≤ 0 → s ∈ L → ⊥
         empty (_ ∷ _) () _
 
-  -- A COUNTER UP COUNTS A LIVE LANE, wherever no row cuts, each start row
-  -- opens a lane not yet started, and each end row ends one lane only.
+  -- A COUNTER UP COUNTS A LIVE LANE, wherever each start row opens a lane
+  -- not yet started, and each end row ends one lane only.
   module _ (act-step : ∀ xs x ys → rs ≡ xs ++ x ∷ ys → act (xs ++ [ x ]) ≡ stepK (K x) (act xs)) (act-0 : act [] ≡ 0)
-           (dn-kind : ∀ {s x} → Dn s x → K x ≡ kDone) (no-cut : ∀ xs x ys → rs ≡ xs ++ x ∷ ys → K x ≡ kCut → ⊥)
+           (dn-kind : ∀ {s x} → Dn s x → K x ≡ kDone)
            (st-new : ∀ xs x ys → rs ≡ xs ++ x ∷ ys → K x ≡ kStart → ¬ ¬ Σ O λ s → Own s × St s x × ¬ StartIn xs s)
            (dn-one : ∀ xs x ys → rs ≡ xs ++ x ∷ ys → ∀ {s s′} → Dn s x → Dn s′ x → s ≡ s′)
            (dn-live : ∀ xs x ys → rs ≡ xs ++ x ∷ ys → K x ≡ kDone → ¬ ¬ Σ O λ s → Dn s x × Live xs s) where
 
     private
       Up : List R → O → Set
-      Up r s = Own s × StartIn r s × ¬ DoneIn r s
+      Up = Live
 
       Dist : List O → Set
       Dist []      = ⊤
@@ -184,10 +215,6 @@ module Count {R O : Set} (_≟_ : DecidableEquality O) (K : R → Kind) (Own : O
           λ (s′ , d′ , _ , si , _) → ns (subst (λ z → StartIn xs z) (dn-one as y (bs ++ x ∷ ys) (trans eq (trans (cong (_++ x ∷ ys) e) (++-assoc as (y ∷ bs) (x ∷ ys)))) d′ dy)
             (subst (λ z → StartIn z s′) (sym e) (++⁺ˡ si)))
 
-      -- A lane up past a row that ends none of it was up before it.
-      up-keep : ∀ {xs x s} → (Dn s x → ⊥) → Up xs s → Up (xs ++ [ x ]) s
-      up-keep {xs} nd (o , si , nd′) = o , ++⁺ˡ si , λ d → [ nd′ , (λ { (here dx) → nd dx }) ]′ (++⁻ xs d)
-
       kd : ∀ {k} → k ≡ kDone → k ≡ kStart → ⊥
       kd refl ()
 
@@ -195,8 +222,9 @@ module Count {R O : Set} (_≟_ : DecidableEquality O) (K : R → Kind) (Own : O
       step xs x ys eq (L , le , mem , dL) with K x in kx
       ... | kStart = λ κ → st-new xs x ys eq kx λ (s₀ , o₀ , st₀ , ns₀) →
         κ (s₀ ∷ L , subst (_≤ suc (length L)) (sym a≡) (s≤s le)
-          , (λ { (here refl) → o₀ , ++⁺ʳ xs (here st₀) , λ d → [ fresh-undone xs x ys eq ns₀ , (λ { (here dx) → kd (dn-kind dx) kx }) ]′ (++⁻ xs d)
-               ; (there i) → up-keep (λ dx → kd (dn-kind dx) kx) (mem i) })
+          , (λ { (here refl) → o₀ , ++⁺ʳ xs (here st₀) , (λ d → [ fresh-undone xs x ys eq ns₀ , (λ { (here dx) → kd (dn-kind dx) kx }) ]′ (++⁻ xs d))
+                                , cut-back (λ c → start-cut (trans (sym kx) c)) (λ (a , b , e , sa , _) → ns₀ (subst (λ r → StartIn r s₀) (sym e) (++⁺ˡ sa)))
+               ; (there i) → live-keep (mem i) (λ c → start-cut (trans (sym kx) c)) (λ dx → kd (dn-kind dx) kx) })
           , (λ i → let (_ , si , _) = mem i in ns₀ si) , dL)
         where
           a≡ : act (xs ++ [ x ]) ≡ suc (act xs)
@@ -204,15 +232,18 @@ module Count {R O : Set} (_≟_ : DecidableEquality O) (K : R → Kind) (Own : O
       ... | kDone = em {P = Σ O λ s → s ∈ L × Dn s x}
         (λ (s₀ , i₀ , d₀) κ → κ (del s₀ L
           , subst (_≤ length (del s₀ L)) (sym a≡) (subst (act xs ∸ 1 ≤_) (sym (cong (_∸ 1) (del-len i₀))) (∸-monoˡ-≤ 1 le))
-          , (λ {s} i → up-keep (λ dx → del-out dL (subst (_∈ del s₀ L) (dn-one xs x ys eq dx d₀) i)) (mem (del-sub i)))
+          , (λ {s} i → live-keep (mem (del-sub i)) (λ c → done-cut (trans (sym kx) c)) (λ dx → del-out dL (subst (_∈ del s₀ L) (dn-one xs x ys eq dx d₀) i)))
           , del-dist dL))
         (λ no κ → κ (L , subst (_≤ length L) (sym a≡) (≤-trans (∸-monoˡ-≤ 1 le) (m∸n≤m (length L) 1))
-          , (λ {s} i → up-keep (λ dx → no (s , i , dx)) (mem i)) , dL))
+          , (λ {s} i → live-keep (mem i) (λ c → done-cut (trans (sym kx) c)) (λ dx → no (s , i , dx))) , dL))
         where
           a≡ : act (xs ++ [ x ]) ≡ act xs ∸ 1
           a≡ = trans (act-step xs x ys eq) (cong (λ k → stepK k (act xs)) kx)
-      ... | kCut = ⊥-elim (no-cut xs x ys eq kx)
-      ... | kOther = λ κ → κ (L , subst (_≤ length L) (sym a≡) le , (λ i → up-keep (λ dx → kd′ (dn-kind dx)) (mem i)) , dL)
+      ... | kCut = λ κ → κ ([] , subst (_≤ 0) (sym a≡) z≤n , (λ ()) , tt)
+        where
+          a≡ : act (xs ++ [ x ]) ≡ 0
+          a≡ = trans (act-step xs x ys eq) (cong (λ k → stepK k (act xs)) kx)
+      ... | kOther = λ κ → κ (L , subst (_≤ length L) (sym a≡) le , (λ i → live-keep (mem i) (λ c → other-cut (trans (sym kx) c)) (λ dx → kd′ (dn-kind dx))) , dL)
         where
           a≡ : act (xs ++ [ x ]) ≡ act xs
           a≡ = trans (act-step xs x ys eq) (cong (λ k → stepK k (act xs)) kx)
@@ -225,7 +256,7 @@ module Count {R O : Set} (_≟_ : DecidableEquality O) (K : R → Kind) (Own : O
       go xs (y ∷ ys) eq I κ = step xs y ys eq I λ I′ → go (xs ++ [ y ]) ys (trans eq (sym (++-assoc xs [ y ] ys))) I′ κ
 
     -- ABOVE ZERO, SOME LANE STARTED HAS NOT ENDED.
-    alive : ¬ act rs ≡ 0 → ¬ ¬ Σ O λ s → Own s × StartIn rs s × ¬ DoneIn rs s
+    alive : ¬ act rs ≡ 0 → ¬ ¬ Σ O λ s → Live rs s
     alive nz κ = go [] rs refl ([] , subst (_≤ 0) (sym act-0) z≤n , (λ ()) , tt) λ where
       ([] , le , _ , _)    → nz (n≤0⇒n≡0 le)
       (s ∷ _ , _ , mem , _) → κ (s , mem (here refl))

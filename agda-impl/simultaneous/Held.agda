@@ -67,7 +67,7 @@ import denotation.EmissionSet as ES
 open import denotation.Laws.Truthful using (reached)
 open import simultaneous.HeldLim using (module LimHeld)
 open import simultaneous.HeldScanned using (comb-held)
-open import simultaneous.HeldSrc using (module CombSrc)
+open import simultaneous.HeldIdle using (module CombIdle)
 open import simultaneous.HeldEnd using (module CombEnd)
 open import simultaneous.HeldIn using (HeldIn; held-in)
 open import denotation.Laws.Shows using (few-down)
@@ -84,7 +84,7 @@ held-comb : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ)
 held-comb m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ =
   comb-held m op src env′ P _ (good-cons L₃ (good-cons L₂ (good-cons L₁ (good-cons L₀ gd)))) ok₃ (λ kw F → few-down F kw)
     (CombEnd.comb m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃)
-    (CombSrc.scan-idle m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃)
+    (CombIdle.scan-idle m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃)
   where
     open FlatHots m ρ op f s env p using (src; env′; P)
     L₀ = src-lawful {A = ⊤} {B = ⊤} {s = ev m empty env} {F = λ h → ev m empty (h ∷ env)} (inv-ev m empty env gd) (λ L → inv-ev m empty (hot _ ∷ env) (good-cons L gd)) p ok
