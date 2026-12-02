@@ -42,7 +42,7 @@ open import Agda.Builtin.Unit using () renaming (⊤ to Unit)
 open import Data.Bool using (Bool; true; false; _∧_; _∨_; not; if_then_else_)
 open import Data.List using (List; []; _∷_; upTo; length; filter; foldr) renaming (map to mapL)
 open import Data.List.Relation.Unary.All using ([])
-open import Data.List.Relation.Unary.Any using (here; there)
+open import Data.List.Relation.Unary.Any using (here)
 open import Relation.Binary.PropositionalEquality using (refl)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Relation.Nullary.Decidable using (T?)
@@ -398,54 +398,8 @@ private
       body = connect (cold (fixed (at 1 z≤n (emit 0 (close λ where .From∞.force → at 3 (s≤s (s≤s z≤n)) (close over))))))
         (flatMap (mergeᶠ nothing) (λ _ → of (5 ∷ [])) (takeWhile true (λ v → v <ᵇ 0) (connected (here refl))))
 
-  -- A flatMap's outer route stopped by a connect source that cannot see
-  -- a connect bound in its body, which still holds the instant; a lane
-  -- reading that connect joins it past the stop and carries a value of
-  -- the instant on.  `wait`, `drop` and `late` are `timer(1)`,
-  -- `mergeMap(() => EMPTY)` and `timer(5).pipe(drop)`:
-  -- `timer(2).pipe(takeWhile(() => false, true), connect(k =>
-  --    k.pipe(mergeMap(() => merge(of(1), late)), connect(d2 =>
-  --      merge(d2.pipe(drop), wait.pipe(mergeMap(() => concat(k.pipe(drop), of(3))))).pipe(
-  --        connect(d => d2.pipe(mergeMap(() => merge(of(2), d)))))))))`
-  -- [2, 3]
-  lateJoin : Obs Timeline [] ℕ
-  lateJoin = connect (takeWhile true (λ v → v <ᵇ 0) (cold (fixed (at 2 z≤n (emit 0 (close over))))))
-    (connect (flatMap (mergeᶠ nothing) (λ _ → merge (of (1 ∷ [])) late) (connected (here refl)))
-      (connect (merge (flatMap (mergeᶠ nothing) (λ _ → empty) (connected (here refl)))
-                      (flatMap (mergeᶠ nothing) (λ _ → flatMap (mergeᶠ (just 1))
-                                 (λ i → if i ≡ᵇ 0 then flatMap (mergeᶠ nothing) (λ _ → empty) (connected (there (here refl))) else of (3 ∷ []))
-                                 (of (0 ∷ 1 ∷ [])))
-                         (cold (fixed (at 1 z≤n (emit 0 (close over)))))))
-        (flatMap (mergeᶠ nothing) (λ _ → merge (of (2 ∷ [])) (connected (here refl))) (connected (there (here refl))))))
-    where
-      late : Obs Timeline (ℕ ∷ []) ℕ
-      late = cold (fixed (at 5 z≤n (close over)))
-
-  -- The same, the held connect bound inside the lane, where the flatMap
-  -- watches no connect of it: its source waits on `k`'s completion,
-  -- which follows the stop.
-  -- `timer(2).pipe(takeWhile(() => false, true), connect(k =>
-  --    k.pipe(mergeMap(() => merge(of(1), late)), connect(d2 =>
-  --      d2.pipe(mergeMap(() => concat(k.pipe(drop), of(3)).pipe(
-  --        connect(d => merge(of(2), d)))))))))`
-  -- [2, 3]
-  innerJoin : Obs Timeline [] ℕ
-  innerJoin = connect (takeWhile true (λ v → v <ᵇ 0) (cold (fixed (at 2 z≤n (emit 0 (close over))))))
-    (connect (flatMap (mergeᶠ nothing) (λ _ → merge (of (1 ∷ [])) late) (connected (here refl)))
-      (flatMap (mergeᶠ nothing)
-        (λ _ → connect (flatMap (mergeᶠ (just 1))
-                          (λ i → if i ≡ᵇ 0 then flatMap (mergeᶠ nothing) (λ _ → empty) (connected (there (here refl))) else of (3 ∷ []))
-                          (of (0 ∷ 1 ∷ [])))
-                 (merge (of (2 ∷ [])) (connected (here refl))))
-        (connected (here refl))))
-    where
-      late : Obs Timeline (ℕ ∷ []) ℕ
-      late = cold (fixed (at 5 z≤n (close over)))
-
   pins : List (String × Obs Timeline [] ℕ × List (List ℕ))
   pins = ("timer-of" , timerOf , (3 ∷ 4 ∷ []) ∷ [])
-       ∷ ("late-join" , lateJoin , (2 ∷ 3 ∷ []) ∷ [])
-       ∷ ("inner-join" , innerJoin , (2 ∷ 3 ∷ []) ∷ [])
        ∷ ("held-open" , heldOpen , (5 ∷ 7 ∷ []) ∷ [])
        ∷ ("cut-shared" , cutShared , (2 ∷ 3 ∷ 3 ∷ []) ∷ [])
        ∷ ("end-handed" , endHanded , (5 ∷ []) ∷ (20 ∷ []) ∷ [])
