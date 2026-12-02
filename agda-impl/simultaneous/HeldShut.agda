@@ -76,8 +76,8 @@ name-stays N c []                 h nb = h
 name-stays N c ((p , end) ∷ rs)   h nb = name-stays N c rs h (λ i → nb (there i))
 name-stays N c ((p , skip) ∷ rs)  h nb = name-stays N c rs h (λ i → nb (there i))
 name-stays N c ((p , pin _) ∷ rs) h nb = name-stays N c rs h (λ i → nb (there i))
-name-stays N c ((p , out x) ∷ rs) h nb with quiet-step c x
-... | inj₁ (n , refl) = name-stays N (count c x) rs (trans (cong proj₁ (proj₂ (beg-open c n))) (nb (here refl))) (λ i → nb (there i))
+name-stays {B} N c ((p , out x) ∷ rs) h nb with quiet-step c x
+... | inj₁ (n , refl) = name-stays N (count c x) rs (trans (cong proj₁ (proj₂ (beg-open {B} c n))) (nb (here refl))) (λ i → nb (there i))
 ... | inj₂ (e₁ , _)   = name-stays N (count c x) rs (trans e₁ h) (λ i → nb (there i))
 
 -- THE FIRST RISE FROM NONE: rows whose every begin is of one name raise a
