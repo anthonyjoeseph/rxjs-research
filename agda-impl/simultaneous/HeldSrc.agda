@@ -14,7 +14,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym
 
 open import Tree using (Obs; FlatOp; empty; of; map; flatMap; mergeᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_; _≟ⁱ_; ix; sub; last; _⊕_; Path; _∙_; instant)
-open import denotation.Events using (Timeline; <ᵖ-between; fresh; <ᵖ-part)
+open import denotation.Events using (Timeline; <ᵖ-between; fresh; <ᵖ-part; <ᵖ-down)
 open import denotation.EmissionSet using (hot; enter; ⟦_⟧; DenEnv; module Op; Ev; out; end; Few; _≼_; EmissionSet; Proper; _≺_)
 open import simultaneous.SObs using (lone; module Elaborate; Flat; outerB; laneB; closeB)
 open import simultaneous.Relations using (Met)
@@ -26,7 +26,7 @@ open import Relation.Nullary.Decidable using (decidable-stable; _⊎-dec_)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; ⊕-assoc; Ok; Lawful; Shows; ⊑-snoc; ⊕-identityʳ; ⊑-inside; ok-step; ok-in;
   _⊑_; InvAt; world-after; W; ⊑-≼; pinby-silent)
 open import simultaneous.LaneLocal using (inv-ev; Fit; proper-fit; held-fit; module LaneReal; late-ext)
-open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; Where; Under; AllEnded) renaming (under to w-under; past to w-past)
+open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; src-stop; Where; Under; AllEnded) renaming (under to w-under; past to w-past)
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
 open import simultaneous.DenRows using (map-out′; hot-out)
 open import simultaneous.HeldConnect using (early-inst; rootOf-ext)
@@ -47,7 +47,7 @@ import denotation.Laws.ShowsJoin as SJ
 open import denotation.Laws.ShowsOps using (sk-of; module Take)
 open import denotation.Laws.Shows using (Step; k-shows; shows-k; sk-down; sk-trunc)
 open import denotation.Laws.Worlds.Leaves using (of-inv)
-open import denotation.Laws.Modulus using (≺→≼; ≺-≼-≺; ≺-irrefl; ≺-ext; ≺-trans; ≺-absurd; ≼-refl; ≼-or-≻; ≼-split; entered-few)
+open import denotation.Laws.Modulus using (≺→≼; ≺-≼-≺; ≼-≺-≺; ≺-irrefl; ≺-ext; ≺-trans; ≺-absurd; ≼-refl; ≼-or-≻; ≼-split; entered-few)
 open import simultaneous.CombSent using (fed-op; Fed; sent-track; trackers-out; hots-at; tag-outer)
 open import simultaneous.HeldBase using (Bound; shows-ev; EnvHeld; module FlatHots; IH; ev-none; Fresh; fresh-adm)
 open import simultaneous.Routed using (Placed; Adm; adm-∪)
@@ -623,8 +623,58 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   ... | inj₁ (_ , refl)     = under
   ... | inj₂ (_ , _ , b , refl) = done b
 
-  mq′ : ∀ {q a} → M q (out a) → CS.M′ q (out a)
-  mq′ {q} {a} = subst (λ d → enter d P q (out a)) (src-op tk env′ m)
+  mq′ : ∀ {q e} → M q e → CS.M′ q e
+  mq′ {q} {e} = subst (λ d → enter d P q e) (src-op tk env′ m)
+
+  -- An end of every branch's reader: the outer's, its source's.
+  ended-σ₁ : ∀ {c} → AllEnded P (λ b → ⟦ branch {A = A} {B} b ⟧ env′) c → Σ Pos λ y → σ₁ y end
+  ended-σ₁ a with a outerB
+  ... | _ , _ , _ , (map-end (r-ended y _ , _) , _) , _ = _ , y
+  ... | _ , _ , _ , (map-end (r-late y _ , _) , _) , _  = _ , y
+  ... | _ , _ , _ , (map-end (r-shown _ () _ , _) , _) , _
+
+  -- THE CLOSER'S `outerDone` IS MET BEFORE THE SOURCE'S END, unless the
+  -- source ends under its subscription: the `nothing` that stops it lies
+  -- past every branch reader's end, the closer's past its mark.
+  done-before-end : ∀ {Q} → M Q end
+                  → (Σ Path λ zs → Q ≡ P ⊕ zs)
+                    ⊎ ¬ ¬ Σ Pos λ z → Σ Pos λ n → M z (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) × z ≺ Q
+  done-before-end x with src-stop tk env′ m P x
+  ... | _ , refl , _ , w-under zs = inj₁ (zs ++ [ last ] , ⊕-assoc P zs [ last ])
+  ... | _ , refl , nf , w-past {c = c} zs _ _ a with ended-σ₁ {c} a | a closeB
+  ...   | _ | _ , (vs , refl) , _ , (r-late y₂ es , _) , _ = ⊥-elim (es (closer-past vs y₂))
+  ...   | _ | _ , _ , _ , (r-shown _ () _ , _) , _
+  ...   | y , ry | w₂ , _ , _ , (r-ended {y₂} y₂e _ , _) , c₀c = inj₂ (go (CD.FirstEnd.closer-row ry (few-σ₁ ry) (InvAt.flat I-D₀)))
+    where
+      q : Pos
+      q = c ⊕ zs
+
+      few : Few CS.M′ q
+      few = let (ks , h) = proj₂ (mq′ x) in ks , λ {k} r lt → h (proj₁ r) (≺-trans {k} {q} {q ⊕ [ last ]} lt (≺-ext q [])) tt
+
+      go : Σ Pos (λ z₁ → instantOf z₁ ≡ instantOf y × enter (ev m (closer {B = B}) (hot σ₁ ∷ env₀)) (p₀ ⊕ [ ix 1 ]) z₁ (out (marked {B} outerDone))
+             × (∀ {c} → enter (ev m (closer {B = B}) (hot σ₁ ∷ env₀)) (p₀ ⊕ [ ix 1 ]) c end → z₁ ≺ c))
+         → ¬ ¬ Σ Pos λ z → Σ Pos λ n → M z (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) × z ≺ (q ⊕ [ last ])
+      go (z₁ , _ , r₁ , aft) ¬g =
+        CS.Rows.Shown₀.shown-before CS.dpast (k-shows λ n → FM4.sk-merge n) (k-shows λ n → FB3.Bnd.sk-bounded n 1) (k-shows λ n → FM2.sk-merge n)
+          (k-shows λ n → Take.sk-takeT false going (Op.flatMap (mergeᶠ nothing) (λ b → ev m (fed tk b) env′) (Op.of (true ∷ false ∷ []))) P I-fed (sk-trunc (FM2.sk-merge n)))
+          (λ r → proj₂ (InvAt.pinned I-fed r)) nf few (CS.dshow sh-σ₂) (r₁ , λ sc → ≺→≼ {z₁} {_} (aft sc)) zq
+          λ (z , e″ , m′ , _ , z≼q , pr) → fin m′ z≼q (pr refl)
+        where
+          z≺y₂ : z₁ ≺ y₂
+          z≺y₂ = aft (proj₁ y₂e)
+
+          apart : ∀ l ls → y₂ ≡ z₁ ⊕ (l ∷ ls) → ⊥
+          apart l ls eq = InvAt.flat I₂ r₁ (subst (λ k → enter (ev m (closer {B = B}) (hot σ₁ ∷ env₀)) (p₀ ⊕ [ ix 1 ]) k end) eq (proj₁ y₂e))
+
+          zq : (z₁ ⊕ [ sub CS.J ]) ≺ q
+          zq = ≺-≼-≺ {z₁ ⊕ [ sub CS.J ]} {c} {q}
+                 (≺-≼-≺ {z₁ ⊕ [ sub CS.J ]} {y₂ ⊕ [ sub w₂ ]} {c}
+                   (Equivalence.from T-≡ (<ᵖ-down z₁ y₂ (sub CS.J) (sub w₂) (Equivalence.to T-≡ z≺y₂) apart)) c₀c)
+                 (⊑-≼ {c} {c ⊕ zs} (zs , refl))
+
+          fin : ∀ {z e″} → CS.M′ z e″ → z ≼ q → z ≡ z₁ ⊕ [ sub CS.J ] × e″ ≡ out (CS.g (marked {B} outerDone)) → ⊥
+          fin m′ z≼q (refl , refl) = ¬g (_ , _ , toM m′ , ≼-≺-≺ {z₁ ⊕ [ sub CS.J ]} {q} {q ⊕ [ last ]} z≼q (≺-ext q []))
 
   close-done : ∀ {y q a} → σ₁ y end → M q (out a) → y ≺ q
              → ¬ ¬ Σ Pos λ z → instantOf z ≡ instantOf y

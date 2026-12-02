@@ -37,7 +37,7 @@ open import denotation.EmissionSet using (Ev; out; skip; pin; end; EmissionSet; 
   Truncate; Seen; Few; LaneOf; _≺_; _≼_; at-out; on-out; MapT; map-out; map-skip; map-pin; map-end; module Op; module TakeWhile; module Merge;
   module Bounded; module Values)
 open import denotation.Read using (Run; Least; After; Visible; cursor)
-open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≼-split; reach-few; ≺→≼; ≼-≺-≺; ≺-≼-≺; ≼-refl)
+open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≼-split; reach-few; ≺→≼; ≼-≺-≺; ≺-≼-≺; ≼-refl; ≺-irrefl)
 open import denotation.Laws.Worlds using (Lawful; ⊕-assoc; Shows; inside-⊑; ⊑-≼)
 open import denotation.Laws.Worlds.Leaves using (of-in; of-rows; of-reach)
 open import denotation.Laws.Shows using (Step; k-shows; shows-k; sk-trunc)
@@ -552,24 +552,16 @@ module BranchSplit {A B : Set} (σ : EmissionSet (IE A)) (Lσ : Lawful σ) (P : 
       -- and a branch row lifts bottom up, the concat handing a lane's end
       -- on one step down.  A hand-off that would pass the value is the
       -- value itself.  Below the tag, the chain shows its own.
-      module Shown (shM4 : Shows M4.JoinT) (shB3 : Shows B3.JoinT) (shM2 : Shows M2.JoinT)
-                   (shTW : Shows TW.TakeT) (pinF : ∀ {k r} → Fed′ k (pin r) → T (inside r k)) {q a} (mq : M′ q (out a))
-                   (dshow : Few T1 q → ∀ {y e} → σ y e → (y ⊕ [ sub J ]) ≼ q
-                          → ¬ ¬ Σ _ λ e₁ → T1 (y ⊕ [ sub J ]) e₁ × K b e₁ × (∀ {x} → e ≡ out x → e₁ ≡ out (g x))) where
+      -- Below any position the source's reader has not failed by, with
+      -- few source rows before it.
+      module Shown₀ (shM4 : Shows M4.JoinT) (shB3 : Shows B3.JoinT) (shM2 : Shows M2.JoinT)
+                    (shTW : Shows TW.TakeT) (pinF : ∀ {k r} → Fed′ k (pin r) → T (inside r k)) {q} (nfq : ¬ TW.Failed q) (f5 : Few M′ q)
+                    (dshow : Few T1 q → ∀ {y e} → σ y e → (y ⊕ [ sub J ]) ≼ q
+                           → ¬ ¬ Σ _ λ e₁ → T1 (y ⊕ [ sub J ]) e₁ × K b e₁ × (∀ {x} → e ≡ out x → e₁ ≡ out (g x))) where
         open RawMonad (¬¬-Monad {lzero}) using (_>>=_; pure)
-
-        nfq : ¬ TW.Failed q
-        nfq = nf-of mq
-          where
-            nf-of : ∀ {q a} → M′ q (out a) → ¬ TW.Failed q
-            nf-of (TW.pass _ _ nf , _)   = nf
-            nf-of (TW.fail _ _ _ () , _)
 
         nf-mono : ∀ {r k} → r ≼ k → ¬ TW.Failed k → ¬ TW.Failed r
         nf-mono {r} {k} rk nk (w , b′ , x , nb , wr) = nk (w , b′ , x , nb , ≺-≼-≺ {w} {r} {k} wr rk)
-
-        f5 : Few M′ q
-        f5 = proj₁ (proj₂ mq) , λ x lt → proj₂ (proj₂ mq) (proj₁ x) lt tt
 
         st5 : ∀ {k e} → Fed′ k e → k ≺ q → ¬ ¬ Σ Pos λ z → Σ _ (TW.TakeT z) × Step k z
         st5 {k} {out b′} r kq with going b′ in gg
@@ -617,12 +609,12 @@ module BranchSplit {A B : Set} (σ : EmissionSet (IE A)) (Lσ : Lawful σ) (P : 
         Lifted : Pos → Ev (Maybe (Input B)) → Set
         Lifted Y e = Σ Pos λ z → Σ _ λ e″ → M′ z e″ × Step Y z × z ≼ q × (∀ {v} → e ≡ out v → z ≡ Y × e″ ≡ out v)
 
-        handed-on : ∀ {Y e z e′} → K b e → Moved Y e z e′ → B3.JoinT z e′ → Y ≼ q → ¬ ¬ Lifted Y e
-        handed-on k (kept s) u3 Yq =
+        handed-on : ∀ {Y e z e′} → (Y ≡ q → ¬ ¬ Σ _ λ e″ → M′ q e″) → K b e → Moved Y e z e′ → B3.JoinT z e′ → Y ≼ q → ¬ ¬ Lifted Y e
+        handed-on _ k (kept s) u3 Yq =
           few-lift shB3 f3 u3 Yq >>= λ t3 →
           past-cat (same-K s k) t3 Yq >>= λ (e″ , t5 , s′) →
           pure (_ , e″ , t5 , inj₁ refl , Yq , λ {_} eq → refl , same-out s′ (same-out s eq))
-        handed-on {Y} k (handed refl) u3 Yq with ≼-split {Y} {q} Yq
+        handed-on {Y} atq k (handed refl) u3 Yq with ≼-split {Y} {q} Yq
         ... | inj₁ lt =
           few-lift shB3 f3 u3 zq >>= λ t3 →
           past-cat kskip t3 zq >>= λ (e″ , t5 , _) →
@@ -630,23 +622,47 @@ module BranchSplit {A B : Set} (σ : EmissionSet (IE A)) (Lσ : Lawful σ) (P : 
           where
             zq : (Y ⊕ [ ix 0 ]) ≼ q
             zq = step-≼ {Y} {Y ⊕ [ ix 0 ]} {q} (inj₂ refl) lt
-        ... | inj₂ eq = pure (q , out a , mq , inj₁ (sym eq) , ≼-refl {q} , λ {_} ())
+        ... | inj₂ eq = atq eq >>= λ (e″ , mq) → pure (q , e″ , mq , inj₁ (sym eq) , ≼-refl {q} , λ {_} ())
 
-        lifted : ∀ {Y e} → K b e → T1 Y e → Y ≼ q → ¬ ¬ Lifted Y e
-        lifted k t1 Yq =
+        lifted : ∀ {Y e} → (Y ≡ q → ¬ ¬ Σ _ λ e″ → M′ q e″) → K b e → T1 Y e → Y ≼ q → ¬ ¬ Lifted Y e
+        lifted atq k t1 Yq =
           m4-row t1 >>= λ (e₂ , u2 , s) →
           few-lift shM4 f2 u2 Yq >>= λ t2 →
           b3-row t2 >>= λ (z , e₃ , u3 , mv) →
-          handed-on (same-K s k) mv u3 Yq >>= λ (z′ , e″ , t5 , st , zq , pr) →
+          handed-on atq (same-K s k) mv u3 Yq >>= λ (z′ , e″ , t5 , st , zq , pr) →
           pure (z′ , e″ , t5 , st , zq , λ {_} eq → pr (same-out s eq))
+
+        -- A BRANCH ROW AT OR BEFORE THE POSITION, as the source shows it,
+        -- given a source row there should the branch row land on it.
+        shown-at : ∀ {y e} → ((y ⊕ [ sub J ]) ≡ q → ¬ ¬ Σ _ λ e″ → M′ q e″) → σ y e → (y ⊕ [ sub J ]) ≼ q
+                 → ¬ ¬ Σ Pos λ z → Σ _ λ e″ → M′ z e″ × Step (y ⊕ [ sub J ]) z × z ≼ q × (∀ {x} → e ≡ out x → z ≡ y ⊕ [ sub J ] × e″ ≡ out (g x))
+        shown-at atq ry Yq =
+          dshow f1 ry Yq >>= λ (e₁ , t1 , k1 , o1) →
+          lifted atq k1 t1 Yq >>= λ (z , e″ , t5 , st , zq , pr) →
+          pure (z , e″ , t5 , st , zq , λ {_} eq → pr (o1 eq))
+
+        -- A BRANCH ROW STRICTLY BEFORE THE POSITION.
+        shown-before : ∀ {y e} → σ y e → (y ⊕ [ sub J ]) ≺ q
+                     → ¬ ¬ Σ Pos λ z → Σ _ λ e″ → M′ z e″ × Step (y ⊕ [ sub J ]) z × z ≼ q × (∀ {x} → e ≡ out x → z ≡ y ⊕ [ sub J ] × e″ ≡ out (g x))
+        shown-before {y} ry Yq = shown-at (λ eq → ⊥-elim (≺-irrefl {q} (subst (_≺ q) eq Yq))) ry (≺→≼ {y ⊕ [ sub J ]} {q} Yq)
+
+      -- At a source value.
+      module Shown (shM4 : Shows M4.JoinT) (shB3 : Shows B3.JoinT) (shM2 : Shows M2.JoinT)
+                   (shTW : Shows TW.TakeT) (pinF : ∀ {k r} → Fed′ k (pin r) → T (inside r k)) {q a} (mq : M′ q (out a))
+                   (dshow : Few T1 q → ∀ {y e} → σ y e → (y ⊕ [ sub J ]) ≼ q
+                          → ¬ ¬ Σ _ λ e₁ → T1 (y ⊕ [ sub J ]) e₁ × K b e₁ × (∀ {x} → e ≡ out x → e₁ ≡ out (g x))) where
+        open RawMonad (¬¬-Monad {lzero}) using (pure)
+
+        nf-of : ∀ {q a} → M′ q (out a) → ¬ TW.Failed q
+        nf-of (TW.pass _ _ nf , _)   = nf
+        nf-of (TW.fail _ _ _ () , _)
+
+        open Shown₀ shM4 shB3 shM2 shTW pinF (nf-of mq) (proj₁ (proj₂ mq) , λ x lt → proj₂ (proj₂ mq) (proj₁ x) lt tt) dshow
 
         -- A BRANCH ROW AT OR BEFORE THE SOURCE'S VALUE, as the source shows it.
         shown′ : ∀ {y e} → σ y e → (y ⊕ [ sub J ]) ≼ q
                → ¬ ¬ Σ Pos λ z → Σ _ λ e″ → M′ z e″ × Step (y ⊕ [ sub J ]) z × z ≼ q × (∀ {x} → e ≡ out x → z ≡ y ⊕ [ sub J ] × e″ ≡ out (g x))
-        shown′ ry Yq =
-          dshow f1 ry Yq >>= λ (e₁ , t1 , k1 , o1) →
-          lifted k1 t1 Yq >>= λ (z , e″ , t5 , st , zq , pr) →
-          pure (z , e″ , t5 , st , zq , λ {_} eq → pr (o1 eq))
+        shown′ = shown-at (λ _ → pure (out a , mq))
 
     ------------------------------------------------------------------------
     -- The branch's next row, past a run met
