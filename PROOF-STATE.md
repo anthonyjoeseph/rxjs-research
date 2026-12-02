@@ -258,7 +258,7 @@ on the scan's run split onto that branch; and whether a branch can
 re-begin an instant, or a burst carry a value of it, once the counters
 have emptied. Settled when each former's leaf is a body.
 
-Members: `track-shows`, `rebegin-open`, `burst-open`, `gap-wait`.
+Members: `track-shows`, `rebegin-open`, `burst-open`, `src-few`, `src-idle`.
 
 #### THE BATCH RANK
 

@@ -10,17 +10,17 @@ import Data.List as L
 open import Data.List.Properties using (++-assoc; ++-identityʳ; ∷-injective; ∷ʳ-injective)
 open import Data.Unit using (tt)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
-open import Data.List.Relation.Unary.Any using (here)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻)
+open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero; suc)
 import Data.Nat as ℕ
 open import Data.Nat.Properties using (0≢1+n)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; cong₂; subst)
 import Relation.Nullary as Nl
 open import Relation.Nullary using (¬_)
 open import Relation.Nullary.Decidable using (decidable-stable; _⊎-dec_)
@@ -30,7 +30,7 @@ open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (hot; enter; DenEnv; Ev; out; end; skip; pin; Few; _≼_; _≺_; Den; module Op; ⟦_⟧)
 open import denotation.Read using (After; Visible; cursor; _∷_)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; ⊑-≼; InvAt; ⊕-assoc; _⊑_)
+open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; ⊑-≼; InvAt; ⊕-assoc; ⊕-identityʳ; _⊑_)
 open import denotation.Laws.Modulus using (≺→≼; ≼-≺-≺)
 open import denotation.Laws.Shows using (few-down)
 open import simultaneous.SObs using (lone; module Elaborate)
@@ -51,6 +51,9 @@ open import simultaneous.Layers using (snoc-view; module ScanLayer; module EachL
 open import simultaneous.HeldBase using (EnvHeld; module FlatHots; IH; Fresh)
 open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.HeldReal using (module CombReal)
+open import simultaneous.Project using (run-prefix)
+open import simultaneous.Stretch using (module Stretched)
+open import simultaneous.SrcFew using (few-src)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Out; Input; Routes; react; each)
 
@@ -131,6 +134,55 @@ same-lay q xs {y} {z = z} {w = w} iy iz yw wz with lay-in q 0 xs iy | lay-in q 0
     bw : b ⊑ w
     bw = sub-between {b} {z} {w} ([ ix j′ ] , trans ez (sym (⊕-assoc q [ ix 1 ] [ ix j′ ]))) (≺→≼ {b} {w} (≼-≺-≺ {b} {y} {w} by yw)) wz
 
+-- A RUN OF THE SOURCE WITH NO END LAYS OUT THE REST from where it stands.
+outRows-++ : ∀ {B} op (o : Out B) rx zs → (∀ {c} → (c , end) ∈ rx → ⊥)
+           → outRows op o (rx ++ zs) ≡ outRows op o rx ++ outRows op (past op o rx) zs
+outRows-++ op o []                 zs ne = refl
+outRows-++ op o ((q , out x) ∷ rx) zs ne =
+  trans (cong (lay q 0 (proj₂ (react op o x)) ++_) (outRows-++ op (react op o x) rx zs (λ i → ne (there i))))
+        (sym (++-assoc (lay q 0 (proj₂ (react op o x))) (outRows op (react op o x) rx) _))
+outRows-++ op o ((q , end) ∷ rx)   zs ne = ⊥-elim (ne (here refl))
+outRows-++ op o ((q , skip) ∷ rx)  zs ne = outRows-++ op o rx zs (λ i → ne (there i))
+outRows-++ op o ((q , pin _) ∷ rx) zs ne = outRows-++ op o rx zs (λ i → ne (there i))
+
+past-++ : ∀ {B} op (o : Out B) rx zs → (∀ {c} → (c , end) ∈ rx → ⊥) → past op o (rx ++ zs) ≡ past op (past op o rx) zs
+past-++ op o []                 zs ne = refl
+past-++ op o ((q , out x) ∷ rx) zs ne = past-++ op (react op o x) rx zs (λ i → ne (there i))
+past-++ op o ((q , end) ∷ rx)   zs ne = ⊥-elim (ne (here refl))
+past-++ op o ((q , skip) ∷ rx)  zs ne = past-++ op o rx zs (λ i → ne (there i))
+past-++ op o ((q , pin _) ∷ rx) zs ne = past-++ op o rx zs (λ i → ne (there i))
+
+-- The source's end is laid out.
+end-in : ∀ {B} op (o : Out B) rx {c} → (c , end) ∈ rx → Σ Pos λ c′ → (c′ , end) ∈ outRows op o rx
+end-in op o ((q , out x) ∷ rx) (there i) = let (c′ , j) = end-in op (react op o x) rx i in c′ , ∈-++⁺ʳ (lay q 0 (proj₂ (react op o x))) j
+end-in op o ((q , end) ∷ rx)   _         = q , here refl
+end-in op o ((q , skip) ∷ rx)  (there i) = end-in op o rx i
+end-in op o ((q , pin _) ∷ rx) (there i) = end-in op o rx i
+
+-- WHAT A RUN OF THE SOURCE FIRST LAYS OUT: nothing, or a first row under
+-- the row of the source that laid it, a value's step or the end.
+first-loud : ∀ {B} op (o : Out B) zs → outRows op o zs ≡ []
+           ⊎ Σ _ λ zs₀ → Σ Pos λ q → Σ _ λ e → Σ _ λ zs₁ → Σ Pos λ y → Σ _ λ e′ → Σ _ λ ext
+             → zs ≡ zs₀ ++ (q , e) ∷ zs₁ × outRows op o zs₀ ≡ []
+             × outRows op (past op o zs₀) ((q , e) ∷ zs₁) ≡ (y , e′) ∷ ext × q ⊑ y
+             × ((e ≡ end × y ≡ q) ⊎ Σ _ λ a → e ≡ out a)
+first-loud op o [] = inj₁ refl
+first-loud op o ((q , end) ∷ zs) = inj₂ ([] , q , end , zs , q , end , [] , refl , refl , refl , ([] , sym (⊕-identityʳ q)) , inj₁ (refl , refl))
+first-loud op o ((q , skip) ∷ zs) with first-loud op o zs
+... | inj₁ z = inj₁ z
+... | inj₂ (zs₀ , q′ , e , zs₁ , y , e′ , ext , refl , z0 , hd , qy , k) = inj₂ ((q , skip) ∷ zs₀ , q′ , e , zs₁ , y , e′ , ext , refl , z0 , hd , qy , k)
+first-loud op o ((q , pin r) ∷ zs) with first-loud op o zs
+... | inj₁ z = inj₁ z
+... | inj₂ (zs₀ , q′ , e , zs₁ , y , e′ , ext , refl , z0 , hd , qy , k) = inj₂ ((q , pin r) ∷ zs₀ , q′ , e , zs₁ , y , e′ , ext , refl , z0 , hd , qy , k)
+first-loud op o ((q , out x) ∷ zs) with proj₂ (react op o x) in h
+... | v ∷ vs = inj₂ ([] , q , out x , zs , q ⊕ (ix 1 ∷ ix 0 ∷ []) , out v , lay q 1 vs ++ outRows op (react op o x) zs ,
+                     refl , refl , cong (λ l → lay q 0 l ++ outRows op (react op o x) zs) h , (ix 1 ∷ ix 0 ∷ [] , refl) , inj₂ (x , refl))
+... | [] with first-loud op (react op o x) zs
+...   | inj₁ z = inj₁ z
+...   | inj₂ (zs₀ , q′ , e , zs₁ , y , e′ , ext , refl , z0 , hd , qy , k) =
+  inj₂ ((q , out x) ∷ zs₀ , q′ , e , zs₁ , y , e′ , ext , refl ,
+        trans (cong (λ l → lay q 0 l ++ outRows op (react op o x) zs₀) h) z0 , hd , qy , k)
+
 module CombIdle (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
                (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)
                (hf : ∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
@@ -146,7 +198,7 @@ module CombIdle (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p))
                (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
   open FlatHots m ρ op f s env p
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (g₃; named)
+  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (g₃; named; I-M)
   open CombReal m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (start-current)
 
   -- THE ROUTES THE SCAN LEAVES ARE NAMED FOR ITS LAST ROW'S INSTANT, or
@@ -203,23 +255,116 @@ module CombIdle (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   full : ∀ {rx} → Met M rx → Met scanned (outRows op init rx)
   full = comb-in m op src env′ P g₃ ok₃
 
+  open Stretched (ev m src env′) P I-M using (stretch)
+
+  src-few : ∀ {w} → Few scanned w → Few M w
+  src-few = few-src m op src env′ P g₃ ok₃
+
   postulate
-    -- A ROUTE OPEN WHERE THE SCAN STANDS BETWEEN TWO STEPS OF A RUN OF THE
-    -- SOURCE KEEPS ITS INSTANT TO A WAIT: where a reader of the scan waits
-    -- on nothing before a position few rows of the real flatMap precede,
-    -- a route still counted is closed in its instant by a row the reader
-    -- would meet first, so the wait is of that instant.
-    --
-    -- REFUTED: 9e244736 `scan-idle` unrestricted, by a switch whose cut lane loops: the real flatMap never gets past the loop, while the scan reads on in the clairvoyant hot outer to the closer's `outerDone`, which keeps the outer completion's route as the counts empty, and waits in a later instant still holding it
-    gap-wait : ∀ rx₁ {rx₂} → Met M (rx₁ ++ rx₂) → (∀ {c} → (c , end) ∈ outRows op init rx₁ → ⊥)
-             → ¬ proj₂ (cnt (outRows op init rx₁)) ≡ 0 → ∀ {w} → Few R w → After (cursor nothing (outRows op init rx₁)) w
-             → (∀ {y′ e′} → scanned y′ e′ → Visible e′ → After (cursor nothing (outRows op init rx₁)) y′ → w ≼ y′)
-             → proj₁ (cnt (outRows op init rx₁)) ≡ nameOf w
+    -- THE SCAN'S COUNT IS IDLE AT A WAIT ON ITS SOURCE: where every row of
+    -- the source past a run lies past a wait with few rows of the source
+    -- and of the real flatMap before it, the routes the scan counts are of
+    -- the wait's instant, or none: whatever holds them closes them in
+    -- their instant first.  `flat-current` is the case of a wait at the
+    -- source's next row.
+    src-idle : ∀ rx → Met M rx → (∀ {c} → (c , end) ∈ rx → ⊥) → ∀ {w} → Few R w → Few M w
+             → After (cursor nothing (outRows op init rx)) w
+             → (∀ {q e} → M q e → Visible e → After (cursor nothing rx) q → w ≼ q)
+             → proj₂ (cnt (outRows op init rx)) ≡ 0 ⊎ proj₁ (cnt (outRows op init rx)) ≡ nameOf w
+
+  -- A ROUTE OPEN WHERE THE SCAN STANDS BETWEEN TWO STEPS OF A RUN OF THE
+  -- SOURCE KEEPS ITS INSTANT TO A WAIT: the run stretched to the wait lays
+  -- out nothing more, so the count idles at the wait on the source; or it
+  -- lays out a row first, which the wait lies under, a value's step the
+  -- routes are of the instant of by `start-current`.
+  --
+  -- Few rows of the scanned stream lie before the wait, not only few of
+  -- the real flatMap's: a connect in scope looping forever in the instant
+  -- holds a parked stop's route open for good, the scan reading its
+  -- tracker's rows without end while the real flatMap reads on into a
+  -- later instant.
+  --
+  -- REFUTED: 9e244736 `scan-idle` unrestricted, by a switch whose cut lane loops: the real flatMap never gets past the loop, while the scan reads on in the clairvoyant hot outer to the closer's `outerDone`, which keeps the outer completion's route as the counts empty, and waits in a later instant still holding it
+  gap-wait : ∀ rx₁ {rx₂} → Met M (rx₁ ++ rx₂) → (∀ {c} → (c , end) ∈ outRows op init rx₁ → ⊥)
+           → ¬ proj₂ (cnt (outRows op init rx₁)) ≡ 0 → ∀ {w} → Few R w → Few scanned w → After (cursor nothing (outRows op init rx₁)) w
+           → (∀ {y′ e′} → scanned y′ e′ → Visible e′ → After (cursor nothing (outRows op init rx₁)) y′ → w ≼ y′)
+           → proj₁ (cnt (outRows op init rx₁)) ≡ nameOf w
+  gap-wait rx₁ {rx₂} mx ne nz {w} fR fS aw lw =
+    decidable-stable (proj₁ (cnt rs) ≟ᵖ nameOf w) λ ng →
+      stretch (run-prefix rx₁ mx) fM λ (zs , mz , below , later) → ng (body zs mz below later)
+    where
+      rs : List (Pos × Ev (IE B))
+      rs = outRows op init rx₁
+
+      fM : Few M w
+      fM = src-few fS
+
+      ne-M : ∀ {c} → (c , end) ∈ rx₁ → ⊥
+      ne-M i = ne (proj₂ (end-in op init rx₁ i))
+
+      quiet-ne : ∀ {B′} op′ (o : Out B′) zs → outRows op′ o zs ≡ [] → ∀ {c} → (c , end) ∈ zs → ⊥
+      quiet-ne op′ o zs z0 i with subst ((proj₁ (end-in op′ o zs i) , end) ∈_) z0 (proj₂ (end-in op′ o zs i))
+      ... | ()
+
+      body : ∀ zs → Met M (rx₁ ++ zs) → (∀ {k e} → (k , e) ∈ zs → k ≺ w)
+           → (∀ {q e} → M q e → Visible e → After (cursor nothing (rx₁ ++ zs)) q → w ≼ q) → proj₁ (cnt rs) ≡ nameOf w
+      body zs mz below later with first-loud op (past op init rx₁) zs
+      ... | inj₁ z0 =
+        [ (λ z → ⊥-elim (nz (subst (λ r → proj₂ (cnt r) ≡ 0) rows≡ z))) , subst (λ r → proj₁ (cnt r) ≡ nameOf w) rows≡ ]′
+          (src-idle (rx₁ ++ zs) mz ne′ fR fM (subst (λ r → After (cursor nothing r) w) (sym rows≡) aw) later)
+        where
+          rows≡ : outRows op init (rx₁ ++ zs) ≡ rs
+          rows≡ = trans (outRows-++ op init rx₁ zs ne-M) (trans (cong (rs ++_) z0) (++-identityʳ rs))
+
+          ne′ : ∀ {c} → (c , end) ∈ rx₁ ++ zs → ⊥
+          ne′ i = ne (subst ((proj₁ (end-in op init (rx₁ ++ zs) i) , end) ∈_) rows≡ (proj₂ (end-in op init (rx₁ ++ zs) i)))
+      ... | inj₂ (zs₀ , q , e , zs₁ , y , e′ , ext , refl , z0 , hd , qy , kind) = loud kind
+        where
+          ne₀ : ∀ {c} → (c , end) ∈ zs₀ → ⊥
+          ne₀ = quiet-ne op (past op init rx₁) zs₀ z0
+
+          ne₁ : ∀ {c} → (c , end) ∈ rx₁ ++ zs₀ → ⊥
+          ne₁ i with ∈-++⁻ rx₁ i
+          ... | inj₁ i₁ = ne-M i₁
+          ... | inj₂ i₂ = ne₀ i₂
+
+          rows₀ : outRows op init (rx₁ ++ zs₀) ≡ rs
+          rows₀ = trans (outRows-++ op init rx₁ zs₀ ne-M) (trans (cong (rs ++_) z0) (++-identityʳ rs))
+
+          mt′ : Met M ((rx₁ ++ zs₀) ++ (q , e) ∷ zs₁)
+          mt′ = subst (Met M) (sym (++-assoc rx₁ zs₀ ((q , e) ∷ zs₁))) mz
+
+          rows : outRows op init ((rx₁ ++ zs₀) ++ (q , e) ∷ zs₁) ≡ rs ++ (y , e′) ∷ ext
+          rows = trans (outRows-++ op init (rx₁ ++ zs₀) ((q , e) ∷ zs₁) ne₁)
+                       (cong₂ _++_ rows₀ (trans (cong (λ o → outRows op o ((q , e) ∷ zs₁)) (past-++ op init rx₁ zs₀ ne-M)) hd))
+
+          next : scanned y e′ × Visible e′ × After (cursor nothing rs) y
+          next with run-tail rs (subst (Met scanned) rows (full mt′))
+          ... | (((sy , _) , _) , vy , ay , _) ∷ _ = sy , vy , ay
+
+          wy : w ≼ y
+          wy = lw (proj₁ next) (proj₁ (proj₂ next)) (proj₂ (proj₂ next))
+
+          qw : q ≺ w
+          qw = below (∈-++⁺ʳ zs₀ (here refl))
+
+          qw′ : q ⊑ w
+          qw′ = sub-between {q} {y} {w} qy (≺→≼ {q} {w} qw) wy
+
+          wq : nameOf w ≡ nameOf q
+          wq = cong nm (trans (cong rootOf (proj₂ qw′)) (rootOf-ext q (proj₁ qw′)))
+
+          loud : ((e ≡ end × y ≡ q) ⊎ Σ _ λ a → e ≡ out a) → proj₁ (cnt rs) ≡ nameOf w
+          loud (inj₁ (_ , y≡q)) = ⊥-elim (wy (subst (_≺ w) (sym y≡q) qw))
+          loud (inj₂ (a , e≡)) with start-current (rx₁ ++ zs₀) {q} {a} {zs₁} (subst (λ e″ → Met M ((rx₁ ++ zs₀) ++ (q , e″) ∷ zs₁)) e≡ mt′)
+                                      (few-down fR (⊑-≼ qw′))
+          ... | inj₁ z  = ⊥-elim (nz (subst (λ r → proj₂ (cnt r) ≡ 0) rows₀ z))
+          ... | inj₂ nq = trans (subst (λ r → proj₁ (cnt r) ≡ nameOf q) rows₀ nq) (sym wq)
 
   at-gap : ∀ rx₁ rx₂ {rs} → Met M (rx₁ ++ rx₂) → rs ≡ outRows op init rx₁
-         → (∀ {c} → (c , end) ∈ rs → ⊥) → ¬ proj₂ (cnt rs) ≡ 0 → ∀ {w} → Few R w → After (cursor nothing rs) w
+         → (∀ {c} → (c , end) ∈ rs → ⊥) → ¬ proj₂ (cnt rs) ≡ 0 → ∀ {w} → Few R w → Few scanned w → After (cursor nothing rs) w
          → (∀ {y′ e′} → scanned y′ e′ → Visible e′ → After (cursor nothing rs) y′ → w ≼ y′) → proj₁ (cnt rs) ≡ nameOf w
-  at-gap rx₁ rx₂ mx refl ne nz fw aw lw = gap-wait rx₁ mx ne nz fw aw lw
+  at-gap rx₁ rx₂ mx refl ne nz fw fs aw lw = gap-wait rx₁ mx ne nz fw fs aw lw
 
   -- THE SCAN'S NEXT ROW PAST ITS LAST lies in the same step's output, so
   -- a wait between them is of their instant; or in a later step's, or it
@@ -227,17 +372,17 @@ module CombIdle (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   -- two steps.
   wait-at : ∀ {rx rs₀ y e} ext → Met M rx → (rs₀ ++ (y , e) ∷ []) ++ ext ≡ outRows op init rx
           → (∀ {c} → (c , end) ∈ rs₀ ++ (y , e) ∷ [] → ⊥) → ¬ proj₂ (cnt (rs₀ ++ (y , e) ∷ [])) ≡ 0
-          → ∀ {w} → Few R w → After (cursor nothing (rs₀ ++ (y , e) ∷ [])) w
+          → ∀ {w} → Few R w → Few scanned w → After (cursor nothing (rs₀ ++ (y , e) ∷ [])) w
           → (∀ {y′ e′} → scanned y′ e′ → Visible e′ → After (cursor nothing (rs₀ ++ (y , e) ∷ [])) y′ → w ≼ y′)
           → nameOf y ≡ nameOf w ⊎ proj₁ (cnt (rs₀ ++ (y , e) ∷ [])) ≡ nameOf w
-  wait-at {rx} {rs₀} {y} {e} [] mx eq ne nz fw aw lw =
-    inj₂ (at-gap rx [] (subst (Met M) (sym (++-identityʳ rx)) mx) (trans (sym (++-identityʳ _)) eq) ne nz fw aw lw)
-  wait-at {rx} {rs₀} {y} {e} ((z , ez) ∷ ext″) mx eq ne nz fw aw lw
+  wait-at {rx} {rs₀} {y} {e} [] mx eq ne nz fw fs aw lw =
+    inj₂ (at-gap rx [] (subst (Met M) (sym (++-identityʳ rx)) mx) (trans (sym (++-identityʳ _)) eq) ne nz fw fs aw lw)
+  wait-at {rx} {rs₀} {y} {e} ((z , ez) ∷ ext″) mx eq ne nz fw fs aw lw
     with run-tail (rs₀ ++ (y , e) ∷ []) (subst (Met scanned) (sym eq) (full mx))
   ... | (((sz , _) , _) , vz , az , _) ∷ _ with cut-lay op init rx (rs₀ ++ (y , e) ∷ []) ext″ eq
-  ...   | inj₁ (rx₀ , rx₂ , refl , e₁ , _) = inj₂ (at-gap rx₀ ((z , end) ∷ rx₂) mx e₁ ne nz fw aw lw)
+  ...   | inj₁ (rx₀ , rx₂ , refl , e₁ , _) = inj₂ (at-gap rx₀ ((z , end) ∷ rx₂) mx e₁ ne nz fw fs aw lw)
   ...   | inj₂ (rx₀ , q , x , rx₂ , L₀ , ext′ , refl , e₁ , e₄) with snoc-view L₀
-  ...     | inj₁ refl = inj₂ (at-gap rx₀ ((q , out x) ∷ rx₂) mx (trans e₁ (++-identityʳ _)) ne nz fw aw lw)
+  ...     | inj₁ refl = inj₂ (at-gap rx₀ ((q , out x) ∷ rx₂) mx (trans e₁ (++-identityʳ _)) ne nz fw fs aw lw)
   ...     | inj₂ (L₁ , l , refl)
     with proj₂ (∷ʳ-injective rs₀ (outRows op init rx₀ ++ L₁) (trans e₁ (sym (++-assoc (outRows op init rx₀) L₁ [ l ]))))
   ...       | refl =
@@ -249,10 +394,10 @@ module CombIdle (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   -- IDLE BETWEEN ROWS, ON A RUN OF THE SOURCE: the routes the scan counts
   -- are its last row's, which a wait shares while one is open.
   laid-idle : ∀ {rx rs ext} → Met M rx → rs ++ ext ≡ outRows op init rx → Upto (Few R) rs
-            → (∀ {c} → (c , end) ∈ rs → ⊥) → ∀ {w} → Few R w → After (cursor nothing rs) w
+            → (∀ {c} → (c , end) ∈ rs → ⊥) → ∀ {w} → Few R w → Few scanned w → After (cursor nothing rs) w
             → (∀ {y e} → scanned y e → Visible e → After (cursor nothing rs) y → w ≼ y)
             → proj₂ (cnt rs) ≡ 0 ⊎ proj₁ (cnt rs) ≡ nameOf w
-  laid-idle {rx} {rs} {ext} mx eq up ne fw aw lw with snoc-view rs
+  laid-idle {rx} {rs} {ext} mx eq up ne fw fs aw lw with snoc-view rs
   ... | inj₁ refl = inj₁ refl
   ... | inj₂ (rs₀ , (y , e) , refl)
     with last-name rs₀ ext mx (trans (sym (++-assoc rs₀ ((y , e) ∷ []) ext)) eq) (λ { refl → ne (∈-++⁺ʳ rs₀ (here refl)) })
@@ -260,13 +405,13 @@ module CombIdle (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   ...   | inj₁ z = inj₁ z
   ...   | inj₂ ny with proj₂ (cnt (rs₀ ++ (y , e) ∷ [])) ℕ.≟ 0
   ...     | Nl.yes z = inj₁ z
-  ...     | Nl.no nz with wait-at ext mx eq ne nz fw aw lw
+  ...     | Nl.no nz with wait-at ext mx eq ne nz fw fs aw lw
   ...       | inj₁ a = inj₂ (trans ny a)
   ...       | inj₂ b = inj₂ b
 
   -- IDLE BETWEEN ROWS: the counts are decidable, so the run of the source
   -- the scan's run lays out from is had classically.
   scan-idle : IdleIn (Few R) scanned
-  scan-idle {rs} mt up ne {w} fw _ aw lw =
+  scan-idle {rs} mt up ne {w} fw fs aw lw =
     decidable-stable ((proj₂ (cnt rs) ℕ.≟ 0) ⊎-dec (proj₁ (cnt rs) ≟ᵖ nameOf w)) λ ng →
-      comb-run m op src env′ P g₃ ok₃ mt λ (rx , mx , ext , eq) → ng (laid-idle mx eq up ne fw aw lw)
+      comb-run m op src env′ P g₃ ok₃ mt λ (rx , mx , ext , eq) → ng (laid-idle mx eq up ne fw fs aw lw)
