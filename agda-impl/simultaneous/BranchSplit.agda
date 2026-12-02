@@ -37,10 +37,10 @@ open import denotation.EmissionSet using (Ev; out; skip; pin; end; EmissionSet; 
   Truncate; Seen; Few; LaneOf; _≺_; _≼_; at-out; on-out; MapT; map-out; map-skip; map-pin; map-end; module Op; module TakeWhile; module Merge;
   module Bounded; module Values)
 open import denotation.Read using (Run; Least; After; Visible; cursor)
-open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≼-split; reach-few; ≺→≼; ≼-≺-≺; ≺-≼-≺; ≼-refl; ≺-irrefl)
+open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≼-split; reach-few; ≺→≼; ≼-≺-≺; ≺-≼-≺; ≼-refl; ≺-irrefl; ≼-or-≻)
 open import denotation.Laws.Worlds using (Lawful; ⊕-assoc; Shows; inside-⊑; ⊑-≼)
 open import denotation.Laws.Worlds.Leaves using (of-in; of-rows; of-reach)
-open import denotation.Laws.Shows using (Step; k-shows; shows-k; sk-trunc)
+open import denotation.Laws.Shows using (Step; step-⊑; k-shows; shows-k; sk-trunc)
 open import denotation.Laws.ShowsOps using (sk-mapT)
 open import denotation.Laws.Lift using (few-lift; few-below; step-≼)
 open import denotation.Laws.Count using (em)
@@ -55,6 +55,8 @@ open import simultaneous.SObs using (lone; module Elaborate; Branch; outerB; lan
 open import simultaneous.FlatLanes using (Tg; brTag; tagged; BProj; keep; drop)
 import simultaneous.FlatLanes as FL
 open import simultaneous.DenRows using (module Cat)
+open import simultaneous.Horizon using (sub-between)
+open import denotation.Prefixes using (prefixes; self-∈)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Input; going)
 
@@ -383,6 +385,11 @@ module BranchSplit {A B : Set} (σ : EmissionSet (IE A)) (Lσ : Lawful σ) (P : 
     after-last (just y′) iv ry am with Inv.i2 iv refl
     ... | (_ , ry′) , f = lower Lσ ry ry′ (f am)
 
+    -- Past the source's cursor, past the branch's.
+    after-cσ : ∀ {cM q} cσ → Inv cM cσ → After cM q → After cσ q
+    after-cσ nothing  _  _ = tt
+    after-cσ {q = q} (just y) iv a = ≺-trans {y} {y ⊕ [ sub J ]} {q} (≺-ext y []) (proj₂ (Inv.i2 iv refl) a)
+
     -- Past a branch row met, both cursors there.
     iv-b : ∀ {y e} → σ y e → Inv (just (y ⊕ [ sub J ])) (just y)
     Inv.i1 (iv-b ry) rk yk _ = mono ry rk yk
@@ -646,6 +653,50 @@ module BranchSplit {A B : Set} (σ : EmissionSet (IE A)) (Lσ : Lawful σ) (P : 
                      → ¬ ¬ Σ Pos λ z → Σ _ λ e″ → M′ z e″ × Step (y ⊕ [ sub J ]) z × z ≼ q × (∀ {x} → e ≡ out x → z ≡ y ⊕ [ sub J ] × e″ ≡ out (g x))
         shown-before {y} ry Yq = shown-at (λ eq → ⊥-elim (≺-irrefl {q} (subst (_≺ q) eq Yq))) ry (≺→≼ {y ⊕ [ sub J ]} {q} Yq)
 
+        -- AT THE POSITION, PAST THE SOURCE'S CURSOR, with every visible
+        -- source row past that cursor at or past it: the branch's cursor
+        -- lies before it, few branch rows do, and no branch value past that
+        -- cursor shows before it.  A branch row before it that shows past it
+        -- is one of its prefixes.
+        gap₀ : ∀ {cM cσ} → Inv cM cσ → After cM q → (∀ {k e} → M′ k e → Visible e → After cM k → q ≼ k)
+             → Few σ q × After cσ q × (∀ {y x} → σ y (out x) → After cσ y → q ≼ (y ⊕ [ sub J ]))
+        gap₀ {cM} {cσ} iv aq lq = few , after-cσ cσ iv aq , least
+          where
+            ks : List Pos
+            ks = proj₁ f5
+
+            ks′ : List Pos
+            ks′ = L.map up ks ++ L.map (λ x → up (up x)) ks ++ prefixes q
+
+            pre : ∀ {k} zs → q ≡ k ⊕ zs → k ∈ ks′
+            pre {k} zs eq = ∈-++⁺ʳ (L.map up ks) (∈-++⁺ʳ (L.map (λ x → up (up x)) ks) (subst (λ w → k ∈ prefixes w) (sym eq) (self-∈ k zs)))
+
+            pick : ∀ {k e′} → σ k e′ → k ≺ q → k ∈ ks′
+            pick {k} rk kq with ≼-or-≻ q (k ⊕ [ sub J ])
+            ... | inj₁ qY = pre (proj₁ kq′) (proj₂ kq′)
+              where
+                kq′ = sub-between {k} {k ⊕ [ sub J ]} {q} ([ sub J ] , refl) (≺→≼ {k} {q} kq) qY
+            ... | inj₂ Yq = ∈-stable λ ¬i → shown-before rk Yq λ { (z , _ , m′ , st , zq , _) → ¬i (at st (≼-split {z} {q} zq) m′) }
+              where
+                Y = k ⊕ [ sub J ]
+                uu : up (up (Y ⊕ [ ix 0 ])) ≡ k
+                uu = trans (cong up (up-⊕ Y (ix 0))) (up-⊕ k (sub J))
+                at : ∀ {z e″} → Step Y z → z ≺ q ⊎ z ≡ q → M′ z e″ → k ∈ ks′
+                at (inj₁ refl) (inj₁ lt) m′ = ∈-++⁺ˡ (subst (_∈ L.map up ks) (up-⊕ k (sub J)) (∈-map⁺ up (proj₂ f5 m′ lt)))
+                at (inj₂ refl) (inj₁ lt) m′ =
+                  ∈-++⁺ʳ (L.map up ks) (∈-++⁺ˡ (subst (_∈ L.map (λ x → up (up x)) ks) uu (∈-map⁺ (λ x → up (up x)) (proj₂ f5 m′ lt))))
+                at {z} st (inj₂ eq) _ = pre ([ sub J ] ++ proj₁ (step-⊑ st))
+                  (trans (sym eq) (trans (proj₂ (step-⊑ st)) (⊕-assoc k [ sub J ] (proj₁ (step-⊑ st)))))
+
+            few : Few σ q
+            few = ks′ , pick
+
+            least : ∀ {y x} → σ y (out x) → After cσ y → q ≼ (y ⊕ [ sub J ])
+            least {y} {x} ry ay Yq = shown-before ry Yq λ { (_ , _ , m′ , _ , _ , ev) → met (ev refl) m′ }
+              where
+                met : ∀ {z e″} → z ≡ y ⊕ [ sub J ] × e″ ≡ out (g x) → M′ z e″ → ⊥
+                met (refl , refl) m′ = lq m′ tt (Inv.i1 iv ry ay m′) Yq
+
       -- At a source value.
       module Shown (shM4 : Shows M4.JoinT) (shB3 : Shows B3.JoinT) (shM2 : Shows M2.JoinT)
                    (shTW : Shows TW.TakeT) (pinF : ∀ {k r} → Fed′ k (pin r) → T (inside r k)) {q a} (mq : M′ q (out a))
@@ -681,7 +732,7 @@ module BranchSplit {A B : Set} (σ : EmissionSet (IE A)) (Lσ : Lawful σ) (P : 
       -- met it first.
       gap : ∀ {cM cσ q a rx₂} → Inv cM cσ → Run M′ cM ((q , out a) ∷ rx₂) → brTag b (out a) ≡ nothing
           → Few σ q × After cσ q × (∀ {y x} → σ y (out x) → After cσ y → q ≼ y)
-      gap {cM} {cσ} {q} {a} iv ((((mq , _) , ks , hk) , _ , aft , lst) Run.∷ _) nl = few , af cσ iv aft , least
+      gap {cM} {cσ} {q} {a} iv ((((mq , _) , ks , hk) , _ , aft , lst) Run.∷ _) nl = few , after-cσ cσ iv aft , least
         where
           ks′ : List Pos
           ks′ = up q ∷ up (up q) ∷ L.map up ks ++ L.map (λ x → up (up x)) ks
@@ -700,9 +751,6 @@ module BranchSplit {A B : Set} (σ : EmissionSet (IE A)) (Lσ : Lawful σ) (P : 
                     there (there (∈-++⁺ʳ (L.map up ks) (subst (_∈ L.map (λ x → up (up x)) ks) uu (∈-map⁺ (λ x → up (up x)) (hk m′ lt)))))
                   at (inj₁ refl) (inj₂ eq) _  = here (trans (sym (up-⊕ k (sub J))) (cong up eq))
                   at (inj₂ refl) (inj₂ eq) _  = there (here (trans (sym uu) (cong (λ x → up (up x)) eq)))
-          af : ∀ cσ → Inv cM cσ → After cM q → After cσ q
-          af nothing  _   _ = tt
-          af (just y) iv′ a = ≺-trans {y} {y ⊕ [ sub J ]} {q} (≺-ext y []) (proj₂ (Inv.i2 iv′ refl) a)
           least : ∀ {y x} → σ y (out x) → After cσ y → q ≼ y
           least {y} {x} ry ay yq = shown ry mq J≼ λ { (_ , _ , m′ , _ , _ , ev) → met (ev refl) m′ }
             where

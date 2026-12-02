@@ -60,7 +60,7 @@ import Relation.Nullary as Nl
 open import Data.Sum using (_⊎_; [_,_]′; inj₁; inj₂)
 open import simultaneous.Layers using (run-tail; run-after; run-has) renaming (run-row to run-row∈)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.Instants using (_≺ⁱ_; ≺-instant; instant-≺; irrⁱ; triⁱ; transⁱ)
+open import simultaneous.Instants using (_≺ⁱ_; instant-≺; irrⁱ; triⁱ; transⁱ)
 open import denotation.Read using (Visible; After; cursor; Run; loud) renaming (_∷_ to _∷ᴿ_)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import Data.Bool using (true; false; _∧_)
@@ -351,10 +351,13 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       fin (_ , x , inj₂ (inj₂ refl)) = FL′.own-fails x (pst (λ zs → closer-past zs r₂) CS.J) (iJ {y₂} CS.J n₂)
 
   -- A value of the source is such a position.
-  row-ends : ∀ {q a} → M q (out a) → SrcEnds q
-  row-ends {q} {a} mq with mq′ mq
-  ... | (OE.TW.pass _ _ nf , ks , h) = src-ends-at nf (ks , λ x lt → h (proj₁ x) lt tt)
+  row-clear : ∀ {q a} → M q (out a) → ¬ OE.TW.Failed q × Few CS.M′ q
+  row-clear mq with mq′ mq
+  ... | (OE.TW.pass _ _ nf , ks , h) = nf , (ks , λ x lt → h (proj₁ x) lt tt)
   ... | (OE.TW.fail _ _ _ () , _)
+
+  row-ends : ∀ {q a} → M q (out a) → SrcEnds q
+  row-ends mq = src-ends-at (proj₁ (row-clear mq)) (proj₂ (row-clear mq))
 
   -- Before a position: not in a later instant.
   not-after : ∀ {z q} → z ≺ q → ¬ (instantOf q ≺ⁱ instantOf z)
@@ -364,7 +367,7 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   -- part's only item (`CloseDone.FirstEnd.closer-end`).
   closer-ends : ∀ {k n} → σ₂ k (out (instEmit (mark outerDone) n)) → Σ Pos λ y → σ₂ y end × instantOf y ≡ instantOf k
   closer-ends σd with CD.done-under (proj₁ σd)
-  ... | y , ry , (ws , refl) with CD.FirstEnd.closer-end ry (few-σ₁ ry) (InvAt.flat I-D₀)
+  ... | y , ry , (ws , refl) with CD.FirstEnd.closer-end ry (few-σ₁ ry tt) (InvAt.flat I-D₀)
   ...   | c′ , rc , ic = c′ , (rc , λ rc′ → subst (c′ ≼_) (end-uniq I₂ rc rc′) (≼-refl {c′})) , trans ic (sym (inst-⊕ y ws))
 
   -- WITH NO LANE RUNNING OR QUEUED BY OR PAST THE CLOSER'S `outerDone`,
@@ -465,7 +468,7 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   outer-end-at : ∀ rx₁ {q a rx₂ y} → Met M (rx₁ ++ (q , out a) ∷ rx₂) → Few R q → σ₁ y end → y ≺ q → ¬ Flat.outer (proj₁ (past op init rx₁)) ≡ 0
                → nameOf y ≡ nameOf q
   outer-end-at rx₁ {q} {a} {rx₂} {y} mt Fq ry yq nz = decidable-stable (nameOf y ≟ᵖ nameOf q) λ ne →
-    close-done ry (proj₁ (run-row∈ mt (∈-++⁺ʳ rx₁ (here refl)))) yq λ where
+    let cl = row-clear (proj₁ (run-row∈ mt (∈-++⁺ʳ rx₁ (here refl)))) in close-done ry (proj₁ cl) (proj₂ cl) λ where
       (z , zy , inj₁ qz)            → ne (cong (λ i → nm (i ∙ [])) (between-inst {y} {q} {z} yq qz zy))
       (z , zy , inj₂ (n , mz , zq)) → ne (cong (λ i → nm (i ∙ [])) (trans (sym zy) (done-met rx₁ mt mz Fq zq nz)))
 

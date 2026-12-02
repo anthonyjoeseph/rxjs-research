@@ -537,7 +537,7 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       least {e = pin _} _ () _
 
       ran : Met σ₁ (rs₀ ++ (y , end) ∷ [])
-      ran = run-++ rσ₀ ((((ry , λ rc → proj₂ ry (proj₁ rc)) , few-σ₁ ry) , tt , after-y _ refl , least) ∷ᴿ []ᴿ)
+      ran = run-++ rσ₀ ((((ry , λ rc → proj₂ ry (proj₁ rc)) , few-σ₁ ry tt) , tt , after-y _ refl , least) ∷ᴿ []ᴿ)
 
       cv : ∀ {rs′} → _ → Met σ₁ rs′ → Σ _ λ rs → _ × Σ ℕ λ k → _
       cv _ _ =

@@ -10,7 +10,7 @@ module simultaneous.WaitIdle where
 open import Data.List using (List; []; _∷_; _++_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻; ∈-∃++)
 open import Data.List.Properties using (++-assoc; ++-identityʳ)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using (_∷_)
@@ -18,6 +18,7 @@ open import Data.Bool using (T; not; true; false)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ)
 import Data.Nat as ℕ
+import Data.Nat.Properties as ℕP
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Unit using (tt)
@@ -27,7 +28,7 @@ open import Relation.Nullary using (¬_)
 open import Relation.Nullary.Decidable using (decidable-stable; _⊎-dec_)
 
 open import Tree using (Obs; FlatOp; mergeᶠ)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; last; _⊕_)
+open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_; _∙_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; hot; enter; DenEnv; Ev; out; end; skip; pin; Few; _≼_; _≺_; module Op; module TakeWhile; Truncate)
 open import denotation.Read using (After; Visible; cursor; Run; _∷_)
@@ -36,10 +37,11 @@ open import denotation.Laws.Modulus using (≼-or-≻; ≺-irrefl; ≼-≺-≺; 
 open import denotation.Laws.Shows using (k-shows; sk-trunc; few-down)
 open import denotation.Laws.ShowsOps using (module Take)
 open import denotation.Laws.Lift using (few-lift)
-open import simultaneous.SObs using (lone; module Elaborate; Flat)
+open import simultaneous.SObs using (lone; module Elaborate; Flat; closeB)
+open import simultaneous.InstEmit using (instEmit; mark; outerDone)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Held; Early; Placed; nameOf; nm; cnt)
-open import simultaneous.Readings using (rootOf)
+open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.Horizon using (sub-between)
 open import simultaneous.HeldComb using (ev; outRows; init; past; inv-past; inv-at; exact-past; lay; laid-in; laid; ended)
@@ -48,7 +50,9 @@ open import simultaneous.Layers using (run-tail; run-after; run-has; cursor-in; 
 open import simultaneous.HeldLim using (run-below)
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.HeldBase using (EnvHeld; module FlatHots; IH; Fresh)
-open import simultaneous.HeldSrc using (module CombSrc)
+open import simultaneous.HeldSrc using (module CombSrc; between-inst)
+open import simultaneous.CombSent using (src-op)
+open import simultaneous.FlatLanes using (bproj-end)
 open import simultaneous.HeldReal using (module CombReal)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; Input; Out; react; going; fed)
@@ -94,6 +98,10 @@ tail-past rx′ r (inj₂ (k₀ , e₀ , tl′ , refl , wk₀)) (here refl) = wk
 tail-past {w = w} rx′ r (inj₂ (k₀ , e₀ , tl′ , refl , wk₀)) {k} (there i) with run-tail rx′ r
 ... | _ ∷ rn = ≺→≼ {w} {k} (≼-≺-≺ {w} {k₀} {k} wk₀ (run-after rn i))
 
+-- A position under another shares its name.
+under-name : ∀ {u w} → u ⊑ w → nameOf u ≡ nameOf w
+under-name {u} (zs , eq) = sym (cong nm (trans (cong rootOf eq) (rootOf-ext u zs)))
+
 module CombWait (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
                (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)
                (hf : ∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
@@ -109,8 +117,8 @@ module CombWait (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p))
                (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
   open FlatHots m ρ op f s env p
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (m-rows; I-M; module FM2; I-fed; toM; mq′)
-  open CombReal m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (no-cb; sum-current)
+  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (m-rows; I-M; module FM2; module FM4; module FB3; module OS; module CS; I-fed; toM; mq′; outer-count; outer-idle; few-σ₁; close-done; sh-σ₁)
+  open CombReal m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (no-cb; sum-current; done-met-at; src-ends-at; not-after)
 
   St : List (Pos × Ev (Maybe (Input B))) → Flat Pos
   St rx = proj₁ (past op init rx)
@@ -233,24 +241,111 @@ module CombWait (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       ...       | zs , ℓ≡ with under-fail x₁ nk₁ nF₁ zs (proj₁ (mq′ (proj₁ (run-row∈ met ℓ∈)))) ℓ≡
       ...         | refl = ⊥-elim (≺-irrefl {ℓ} (≺-≼-≺ {ℓ} {w} {ℓ} (subst (λ c → After c w) ec aftM) (subst (w ≼_) (sym ℓ≡) wl)))
 
-      named : ∀ {q₁} → q₁ ⊑ w → nameOf q₁ ≡ nameOf w
-      named {q₁} (zs , eq) = sym (cong nm (trans (cong rootOf eq) (rootOf-ext q₁ zs)))
-
       there′ : TW.Failed w → ⊥
       there′ fw = first-fail fw λ (q₁ , b₁ , x₁ , nk₁ , nF₁ , q₁w) → under x₁ nk₁ nF₁ λ wl →
         κ (q₁ , record { met = met ; noend = noend ; fewR = few-down fewR (≺→≼ {q₁} {w} q₁w) ; fewM = few-down fewM (≺→≼ {q₁} {w} q₁w)
                        ; aftM = aft₁ x₁ nk₁ nF₁ wl ; later = λ {q} mq vq aq → ≺→≼ {q₁} {q} (≺-≼-≺ {q₁} {w} {q} q₁w (later mq vq aq)) ; nf = nF₁ }
-           , named (sub-between {q₁} {q₁ ⊕ [ last ]} {w} ([ last ] , refl) (≺→≼ {q₁} {w} q₁w) wl))
+           , under-name (sub-between {q₁} {q₁ ⊕ [ last ]} {w} ([ last ] , refl) (≺→≼ {q₁} {w} q₁w) wl))
+
+  -- A VISIBLE ROW OF THE SOURCE BEFORE A CLEAR WAIT WAS MET: past the
+  -- run's cursor, it would lie past the wait.
+  met-clear : ∀ rx {v} → Clear rx v → ∀ {z e} → M z e → Visible e → z ≺ v → (z , e) ∈ rx
+  met-clear rx {v} C {z} {e} mz vz zv = go (cursor nothing rx) refl
+    where
+      open Clear C
+
+      in-at : ∀ {ℓ} → z ≼ ℓ → nothing ≡ just ℓ ⊎ Σ _ (λ e′ → (ℓ , e′) ∈ rx) → (z , e) ∈ rx
+      in-at zℓ (inj₁ ())
+      in-at zℓ (inj₂ (_ , ℓ∈)) = run-has (InvAt.func I-M) met mz vz tt zℓ ℓ∈
+
+      go : ∀ c → cursor nothing rx ≡ c → (z , e) ∈ rx
+      go nothing  ec = ⊥-elim (later mz vz (subst (λ c → After c z) (sym ec) tt) zv)
+      go (just ℓ) ec = [ (λ zℓ → in-at zℓ (cursor-in nothing rx ec)) , (λ ℓz → ⊥-elim (later mz vz (subst (λ c → After c z) (sym ec) ℓz) zv)) ]′
+                         (≼-or-≻ z ℓ)
+
+  -- THE OUTER'S COUNTER IS OF A CLEAR WAIT'S INSTANT, OR NONE.  The outer,
+  -- idle, keeps the instant it last began up to its first visible row past
+  -- its reader, or up to the wait.  A value before the wait shows at or
+  -- past it, so lies under it; an end before it is of its instant, the
+  -- closer's `outerDone` lying there or before it, where the source met it
+  -- with the outer still counted.
+  outer-busy : ∀ rx {v} → Clear rx v → ¬ Flat.outer (St rx) ≡ 0 → (R : OS.Runs nothing nothing rx)
+             → ∀ {k} → proj₂ (cnt (proj₁ R)) ≡ ℕ.suc k → ¬ proj₁ (cnt (proj₁ R)) ≡ nameOf v → ⊥
+  outer-busy rx {v} C nz (rs , pr , mr , iv) {k} ck ng = body ng
+    where
+      open Clear C
+
+      Cr : Maybe Pos
+      Cr = cursor nothing rs
+
+      fv : Few CS.M′ v
+      fv = proj₁ fewM , λ m′ lt → proj₂ fewM (toM m′) lt
+
+      module SO = OS.Rows.Shown₀ OS.dpast (k-shows λ n → FM4.sk-merge n) (k-shows λ n → FB3.Bnd.sk-bounded n 1) (k-shows λ n → FM2.sk-merge n)
+                    shTW (λ r → proj₂ (InvAt.pinned I-fed r)) nf fv (OS.dshow sh-σ₁)
+
+      gap : Few σ₁ v × After Cr v × (∀ {y x} → σ₁ y (out x) → After Cr y → v ≼ (y ⊕ [ sub OS.J ]))
+      gap = SO.gap₀ iv aftM (λ m′ vk ak → later (toM m′) vk ak)
+
+      idle-at : ∀ {u} → Few σ₁ u → After Cr u → (∀ {y e} → σ₁ y e → Visible e → After Cr y → u ≼ y) → proj₁ (cnt rs) ≡ nameOf u
+      idle-at fu au lu = [ (λ z → ⊥-elim (ℕP.0≢1+n (trans (sym z) ck))) , (λ n → n) ]′ (outer-idle mr (λ i → bproj-end pr i) fu au lu)
+
+      -- The closer's `outerDone` before the wait was met, the outer counted.
+      done-at : ∀ {z n} → M z (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → z ≺ v → instantOf z ≡ instantOf v
+      done-at {z} {n} mz zv =
+        let (r₁ , r₂ , eq) = ∈-∃++ (met-clear rx C mz tt zv)
+        in done-met-at r₁ (subst (Met M) eq met) (subst (λ r → ¬ Flat.outer (proj₁ (past op init r)) ≡ 0) eq nz)
+             fewR (src-ends-at nf fv) (not-after {z} {v} zv)
+
+      -- An end of the outer before the wait is of its instant.
+      end-named : ∀ {y} → σ₁ y end → y ≺ v → nameOf y ≡ nameOf v
+      end-named {y} ry yv = decidable-stable (nameOf y ≟ᵖ nameOf v) λ ne →
+        close-done ry nf fv λ where
+          (z , zy , inj₁ vz)            → ne (cong (λ i → nm (i ∙ [])) (between-inst {y} {v} {z} yv vz zy))
+          (z , zy , inj₂ (n , mz , zv)) → ne (cong (λ i → nm (i ∙ [])) (trans (sym zy) (done-at mz zv)))
+
+      -- A visible row of the outer past its reader, before the wait, is of
+      -- the wait's instant.
+      named-before : ∀ {y e} → σ₁ y e → Visible e → After Cr y → y ≺ v → nameOf y ≡ nameOf v
+      named-before {y} {out x} ry _ ay yv =
+        under-name (sub-between {y} {y ⊕ [ sub OS.J ]} {v} ([ sub OS.J ] , refl) (≺→≼ {y} {v} yv) (proj₂ (proj₂ gap) ry ay))
+      named-before {y} {end}   ry _ _  yv = end-named ry yv
+      named-before {e = skip}  _  () _ _
+      named-before {e = pin _} _  () _ _
+
+      body : ¬ proj₁ (cnt rs) ≡ nameOf v → ⊥
+      body ng = ng (idle-at (proj₁ gap) (proj₁ (proj₂ gap)) λ ry ve ay yv → none ry ve ay yv)
+        where
+          -- No visible row of the outer past its reader lies before the
+          -- wait: the first would keep the counter at its instant, the wait's.
+          none : ∀ {y e} → σ₁ y e → Visible e → After Cr y → y ≺ v → ⊥
+          none {y} {e} ry ve ay yv = few-ind {t = σ₁} Pf stepF (few-σ₁ ry ve) e ry ve ay yv
+            where
+              Pf : Pos → Set
+              Pf u = ∀ e → σ₁ u e → Visible e → After Cr u → u ≺ v → ⊥
+
+              stepF : ∀ {u} → Few σ₁ u → (∀ {u′ e′} → σ₁ u′ e′ → u′ ≺ u → Pf u′) → Pf u
+              stepF {u} fu ih e ru ve′ au uv = ng (trans (idle-at fu au lu) (named-before ru ve′ au uv))
+                where
+                  lu : ∀ {y′ e′} → σ₁ y′ e′ → Visible e′ → After Cr y′ → u ≼ y′
+                  lu {y′} {e′} ry′ vy′ ay′ yu = ih ry′ yu e′ ry′ vy′ ay′ (≺-trans {y′} {u} {v} yu uv)
+
+  outer-sum : ∀ rx {v} → Clear rx v → (R : OS.Runs nothing nothing rx)
+            → Flat.outer (St rx) ≡ 0 ⊎ Flat.at (St rx) ≡ proj₁ (cnt (proj₁ R)) × Σ ℕ (λ k → proj₂ (cnt (proj₁ R)) ≡ ℕ.suc k)
+            → Flat.outer (St rx) ≡ 0 ⊎ Flat.at (St rx) ≡ nameOf v
+  outer-sum rx C R (inj₁ z) = inj₁ z
+  outer-sum rx {v} C R (inj₂ (at≡ , k , ck)) = decidable-stable ((Flat.outer (St rx) ℕ.≟ 0) ⊎-dec (Flat.at (St rx) ≟ᵖ nameOf v)) λ ng →
+    outer-busy rx C (λ z → ng (inj₁ z)) R ck (λ a → ng (inj₂ (trans at≡ a)))
+
+  outer-run : ∀ rx {v} → Clear rx v → OS.Runs nothing nothing rx → Flat.outer (St rx) ≡ 0 ⊎ Flat.at (St rx) ≡ nameOf v
+  outer-run rx C R = outer-sum rx C R (outer-count (Clear.met C) (proj₁ (proj₂ R)))
+
+  -- Opaque: `idle-wait`'s `with` would otherwise run the source's scan.
+  opaque
+    outer-clear : ∀ rx {v} → Clear rx v → Flat.outer (St rx) ≡ 0 ⊎ Flat.at (St rx) ≡ nameOf v
+    outer-clear rx C = outer-run rx C (OS.run′ (subst (λ d → Run (enter d P) nothing rx) (src-op tk env′ m) (Clear.met C)))
 
   postulate
-    -- THE OUTER'S COUNTER IS OF A CLEAR WAIT'S INSTANT, OR NONE.
-    -- DEAD ROUTE: through `flat-current` at the source's next visible row
-    --   past the wait, named for the wait by the begin the count rose at.
-    --   Few rows of the real flatMap before the wait say nothing of the rows
-    --   between the wait and that row, where a lane may loop silently
-    --   without end, so `flat-current`'s premise is not had there.
-    outer-clear : ∀ rx {v} → Clear rx v → Flat.outer (St rx) ≡ 0 ⊎ Flat.at (St rx) ≡ nameOf v
-
     -- THE LANES' COUNTER IS OF A CLEAR WAIT'S INSTANT, OR NONE.
     lanes-clear : ∀ rx {v} → Clear rx v → Flat.lanes (St rx) ≡ 0 ⊎ Flat.at (St rx) ≡ nameOf v
 
