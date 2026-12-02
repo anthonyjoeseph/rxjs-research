@@ -119,6 +119,30 @@ join-out switchᶠ           f o (Joining.run () _)
 join-out exhaustᶠ          f o (Joining.lane x r l nc _) = _ , _ , x , r , l , nc
 join-out exhaustᶠ          f o (Joining.run () _)
 
+-- A JOINER'S END IS ITS OUTER'S, or a lane's, run and not yet cut there.
+join-end : ∀ {A B} op (f : A → Den B) (o : EmissionSet A) {k} → View.Join f o op k end
+         → o k end ⊎ Σ Pos λ q → Σ A λ a → o q (out a) × View.Runs f o op q × View.Lane f o op q a k end × ¬ View.CutAt f o op q k
+join-end (mergeᶠ nothing)  f o (Joining.oend x _)          = inj₁ x
+join-end (mergeᶠ nothing)  f o (Joining.lane _ _ _ _ ())
+join-end (mergeᶠ nothing)  f o (Joining.lend x r l nc _ _) = inj₂ (_ , _ , x , r , l , nc)
+join-end (mergeᶠ nothing)  f o (Joining.run () _)
+join-end (mergeᶠ nothing)  f o (Joining.rend () _ _)
+join-end (mergeᶠ (just n)) f o (Joining.oend x _)          = inj₁ x
+join-end (mergeᶠ (just n)) f o (Joining.lane _ _ _ _ ())
+join-end (mergeᶠ (just n)) f o (Joining.lend x r l nc _ _) = inj₂ (_ , _ , x , r , l , nc)
+join-end (mergeᶠ (just n)) f o (Joining.run () _)
+join-end (mergeᶠ (just n)) f o (Joining.rend () _ _)
+join-end switchᶠ           f o (Joining.oend x _)          = inj₁ x
+join-end switchᶠ           f o (Joining.lane _ _ _ _ ())
+join-end switchᶠ           f o (Joining.lend x r l nc _ _) = inj₂ (_ , _ , x , r , l , nc)
+join-end switchᶠ           f o (Joining.run () _)
+join-end switchᶠ           f o (Joining.rend () _ _)
+join-end exhaustᶠ          f o (Joining.oend x _)          = inj₁ x
+join-end exhaustᶠ          f o (Joining.lane _ _ _ _ ())
+join-end exhaustᶠ          f o (Joining.lend x r l nc _ _) = inj₂ (_ , _ , x , r , l , nc)
+join-end exhaustᶠ          f o (Joining.run () _)
+join-end exhaustᶠ          f o (Joining.rend () _ _)
+
 -- A kill before `k` is a cut by `k`.
 kill-cut : ∀ {A B} op (f : A → Den B) (o : EmissionSet A) {q q′ k} → AC.Pol.Kill (AC.polF op f o) q q′ → q′ ≺ k → View.CutAt f o op q k
 kill-cut switchᶠ    f o (a′ , x , lt) lt′ = _ , a′ , x , lt , lt′
