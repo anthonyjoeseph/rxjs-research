@@ -267,6 +267,11 @@ module CombIdle (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     -- the wait's instant, or none: whatever holds them closes them in
     -- their instant first.  `flat-current` is the case of a wait at the
     -- source's next row.
+    -- DEAD ROUTE: through `flat-current` at the source's next visible row
+    --   past the wait, named for the wait by the begin the count rose at.
+    --   Few rows of the real flatMap before the wait say nothing of the rows
+    --   between the wait and that row, where a lane may loop silently
+    --   without end, so `flat-current`'s premise is not had there.
     src-idle : ∀ rx → Met M rx → (∀ {c} → (c , end) ∈ rx → ⊥) → ∀ {w} → Few R w → Few M w
              → After (cursor nothing (outRows op init rx)) w
              → (∀ {q e} → M q e → Visible e → After (cursor nothing rx) q → w ≼ q)
