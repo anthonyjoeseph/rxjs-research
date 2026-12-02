@@ -20,9 +20,6 @@ open import simultaneous.SObs using (lone; module Elaborate; Flat; outerB; laneB
 open import simultaneous.Relations using (Met)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Routed using (Held; Early; Idle; Ex; nameOf; nm; Valued; opos; cnt; Carried; c-done; c-over; nm-inst)
-open import simultaneous.HeldIn using (IdleIn; Upto)
-open import simultaneous.CombRun using (comb-run)
-open import Relation.Nullary.Decidable using (decidable-stable; _⊎-dec_)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; ⊕-assoc; Ok; Lawful; Shows; ⊑-snoc; ⊕-identityʳ; ⊑-inside; ok-step; ok-in;
   _⊑_; InvAt; world-after; W; ⊑-≼; pinby-silent)
 open import simultaneous.LaneLocal using (inv-ev; Fit; proper-fit; held-fit; module LaneReal; late-ext)
@@ -57,9 +54,9 @@ open import Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; closer; combined; laneˢ; each; coldˢ;
   Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; Out; cut; left)
-open import simultaneous.HeldComb using (ev; ShutRun; outRows; init; from; past)
+open import simultaneous.HeldComb using (ev; init; from; past)
 open import simultaneous.FlatSim using (tot)
-open import simultaneous.HeldComb using (ShutRun; ev)
+open import simultaneous.HeldComb using (ev)
 open import Data.Bool.Properties using (T-≡)
 open import Relation.Nullary using (¬_)
 import Relation.Nullary as Nl
@@ -232,27 +229,6 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
 
   cs′ : List Pos
   cs′ = P ∷ p₀₀ ∷ p₀ ∷ c ∷ p ∷ cs
-
-  postulate
-    comb-shut     : ∀ {rx} → Met M rx → ShutRun (outRows op init rx)
-    -- IDLE BETWEEN ROWS, ON A RUN OF THE SOURCE: where a reader of the scan
-    -- waits on nothing before a position few rows precede, over a prefix
-    -- of what a run met of the source lays out, the routes it counts are
-    -- of that position's instant, or none, wherever the real flatMap has
-    -- few rows before.
-    --
-    -- REFUTED: 9e244736 `scan-idle` unrestricted, by a switch whose cut lane loops: the real flatMap never gets past the loop, while the scan reads on in the clairvoyant hot outer to the closer's `outerDone`, which keeps the outer completion's route as the counts empty, and waits in a later instant still holding it
-    laid-idle     : ∀ {rx rs ext} → Met M rx → rs ++ ext ≡ outRows op init rx → Met scanned rs → Upto (Few R) rs
-                  → (∀ {c} → (c , end) ∈ rs → ⊥) → ∀ {w} → Few R w → Few scanned w → After (cursor nothing rs) w
-                  → (∀ {y e} → scanned y e → Visible e → After (cursor nothing rs) y → w ≼ y)
-                  → proj₂ (cnt rs) ≡ 0 ⊎ proj₁ (cnt rs) ≡ nameOf w
-
-  -- IDLE BETWEEN ROWS: the counts are decidable, so the run of the source
-  -- the scan's run lays out from is had classically.
-  scan-idle : IdleIn (Few R) scanned
-  scan-idle {rs} mt up ne {w} fw fs aw lw =
-    decidable-stable ((proj₂ (cnt rs) ℕ.≟ 0) ⊎-dec (proj₁ (cnt rs) ≟ᵖ nameOf w)) λ ng →
-      comb-run m op src env′ P g₃ ok₃ mt λ (rx , mx , ext , eq) → ng (laid-idle mx eq mt up ne fw fs aw lw)
 
   -- THE READINGS UNDER THE SCAN'S SOURCE: the outer at its subscription,
   -- the closer over it, the lanes over both.

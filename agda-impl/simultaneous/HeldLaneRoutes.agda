@@ -58,7 +58,7 @@ open import simultaneous.InstEmit using (instEmit; mark; value; laneDone; laneSt
 open import simultaneous.Project using (run-prefix)
 open import denotation.EmissionSet using (Ev; Superseded; Seen; Work)
 open import Data.Maybe using (just)
-open import simultaneous.ScanCount using (rowKind; markAct; row-cut; markQue; row-open; past-queue; que-cut)
+open import simultaneous.ScanCount using (rowKind; markAct; row-cut; markQue; row-open; past-queue)
 open import simultaneous.LaneCount using (kCut; kStart; module Count)
 open import denotation.Read using (Visible; After; cursor; Run) renaming (_∷_ to _∷ᴿ_; [] to []ᴿ)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful)
@@ -317,9 +317,9 @@ module LaneRoutes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE 
              → ¬ ¬ Σ Pos λ q → Σ A λ a → RO q (out a) × Any (OpenMark q) r₁ × ¬ Any (LaneMark laneStart q) r₁
   queue-live bd r₁ mt nz κ =
     QL.alive r₁ (λ xs y ys eq → past-queue op init xs y (no-end r₁ mt xs eq)) refl
-      (λ { (_ , _ , _ , _ , refl , _) → refl }) (λ _ x _ _ kc → que-cut op x kc) st-new (λ _ _ _ _ → start-one)
+      (λ { (_ , _ , _ , _ , refl , _) → refl }) st-new (λ _ _ _ _ → start-one)
       (λ xs x ys eq kx κ′ → start-live r₁ mt xs x ys eq kx λ (q , lm , (a , xo , _) , rest) → κ′ (q , lm , (a , xo) , rest))
-      nz λ (q , (a , xo) , oi , nd) → κ (q , a , xo , oi , nd)
+      nz λ (q , (a , xo) , oi , nd , _) → κ (q , a , xo , oi , nd)
     where
       st-new : ∀ xs x ys → r₁ ≡ xs ++ x ∷ ys → rowKind markQue op x ≡ kStart
              → ¬ ¬ Σ Pos λ q → (Σ A λ a → RO q (out a)) × OpenMark q x × ¬ Any (OpenMark q) xs

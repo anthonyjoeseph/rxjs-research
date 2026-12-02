@@ -67,6 +67,24 @@ row-done op (_ , end)   ()
 row-done op (_ , skip)  ()
 row-done op (_ , pin _) ()
 
+-- A ROW THAT RAISES THE COUNTER IS A `laneStart`.
+start-row : ∀ {B} op (x : Pos × Ev (Maybe (Input B))) → rowKind markAct op x ≡ kStart
+          → Σ Pos λ k → Σ Branch λ b → Σ _ λ n → x ≡ (k , out (just (inj₁ (b , instEmit (mark laneStart) n))))
+start-row op (k , out (just (inj₁ (b , instEmit (mark m) n)))) eq with mark-start op m eq
+  where mark-start : ∀ op m → markAct op m ≡ kStart → m ≡ laneStart
+        mark-start _ laneStart _ = refl
+        mark-start _ begin () ; mark-start _ over () ; mark-start _ stop () ; mark-start _ outerClose ()
+        mark-start _ (laneDone _) () ; mark-start _ burstEnd () ; mark-start _ outerDone ()
+        mark-start _ subscribed () ; mark-start _ completed ()
+        mark-start switchᶠ outerOpen () ; mark-start (mergeᶠ _) outerOpen () ; mark-start exhaustᶠ outerOpen ()
+... | refl = k , b , n , refl
+start-row op (_ , out (just (inj₁ (_ , instEmit (value _) _)))) ()
+start-row op (_ , out (just (inj₂ _))) ()
+start-row op (_ , out nothing) ()
+start-row op (_ , end)   ()
+start-row op (_ , skip)  ()
+start-row op (_ , pin _) ()
+
 -- ONLY A SWITCH'S ARRIVAL EMPTIES THE COUNTER.
 row-cut : ∀ {B} op (x : Pos × Ev (Maybe (Input B))) → rowKind markAct op x ≡ kCut → op ≡ switchᶠ
 row-cut switchᶠ    _                                                  _  = refl

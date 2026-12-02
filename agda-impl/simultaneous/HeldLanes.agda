@@ -284,6 +284,13 @@ module CombLanes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
 
   module AC = Count _≟ᵖ_ (rowKind markAct op) Own (LaneMark laneStart) DoneMark act
 
+  -- EACH `laneDone` IS ONE LANE'S.
+  done-lane : ∀ {x q q′} → DoneMark q x → DoneMark q′ x → q ≡ q′
+  done-lane (_ , _ , y , _ , xo , refl , l) (_ , _ , y′ , _ , xo′ , e , l′) with ⊕-injˡ y y′ (cong proj₁ e)
+  ... | refl = lane-one op (ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀)) fL
+      (inv-ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂) (λ a → inv-ev m (laneˢ (g a)) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂)
+      (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) xo xo′ l l′
+
   -- A LANE'S `laneDone` FOLLOWS ITS OWN `laneStart`, both past its
   -- subscription.
   lane-starts : ∀ {a s y kd n} → enter (fL a) s y (out (instEmit (mark (laneDone kd)) n))
@@ -722,21 +729,16 @@ module CombLanes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     ... | inj₂ (inj₁ eq) = instant-≺ k v (subst (_≺ⁱ instantOf v) (sym eq) zv)
     ... | inj₂ (inj₂ gt) = ⊥-elim (≺-absurd {k} {z} kz (instant-≺ z k gt))
 
-  -- AN IMMEDIATE LANE RUN AND NEVER CUT HAS STARTED BY OR PAST THE
-  -- CLOSER'S `outerDone`: its `laneStart` lies under its value, so before the mark,
-  -- and the real flatMap, with few rows before a later instant, shows it.
-  start-met : (∀ k → op ≡ mergeᶠ (just k) → ⊥) → ∀ r₁ {z e r₂} → Met M (r₁ ++ (z , e) ∷ r₂) → ∀ {z₀ n} → M z₀ (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → z₀ ≼ z → OutPast z
-            → ∀ {v} → Few R v → instantOf z₀ ≺ⁱ instantOf v
-            → ∀ {q a} → RO q (out a) → RV.Runs op q → ¬ RV.Cut op q → ¬ ¬ AC.StartIn [] r₁ q
-  start-met nb r₁ {z} mt mz₀ le (w , _ , mw , zw) {v} Fv zv {q} {a} xo rn nc with ro-row xo
+  -- AN IMMEDIATE LANE WHOSE `laneStart` THE LANES SHOW HAS STARTED BY OR
+  -- PAST THE CLOSER'S `outerDone`: the start lies under its value, so
+  -- before the mark.
+  start-via : (∀ k → op ≡ mergeᶠ (just k) → ⊥) → ∀ r₁ {z e r₂} → Met M (r₁ ++ (z , e) ∷ r₂) → ∀ {z₀ n} → M z₀ (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → z₀ ≼ z → OutPast z
+            → ∀ {q a} → RO q (out a)
+            → (∀ {y₀ n₀} → RV.Lane op q a y₀ (out (instEmit (mark laneStart) n₀)) → y₀ ≺ z₀ → ¬ ¬ σ₃ y₀ (out (instEmit (mark laneStart) n₀)))
+            → ¬ ¬ AC.StartIn [] r₁ q
+  start-via nb r₁ {z} mt mz₀ le (w , _ , mw , zw) {q} {a} xo shown with ro-row xo
   ... | r , _ , σr , refl with close-sent mz₀
   ...   | c , w′ , σk , refl = λ κ → lane-shows-start nb {q} {a} |>′ λ (y₀ , n₀ , l , ys , qy) →
-    join-shows op (ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀)) fL
-      (inv-ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂) (λ a → inv-ev m (laneˢ (g a)) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂)
-      (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂)
-      (shows-ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂ (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂))
-      (λ a s′ oks → shows-ev m (laneˢ (g a)) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂ s′ oks)
-      (proj₁ Fv , λ x f lt → proj₂ Fv (R-from (x , few-reach f)) lt) λ fJ →
     let q₀ = p₀₀ ⊕ [ ix 1 ]
         x₀ = y₀ ⊕ [ sub LS.J ]
         x₀-eq : x₀ ≡ r ⊕ (sub q₀ ∷ ix 1 ∷ ix 0 ∷ ys ++ [ sub LS.J ])
@@ -744,16 +746,30 @@ module CombLanes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                       (⊕-assoc r (sub q₀ ∷ ix 1 ∷ ix 0 ∷ ys) [ sub LS.J ])
         x₀≺z : x₀ ≺ (c ⊕ [ sub w′ ])
         x₀≺z = subst (_≺ (c ⊕ [ sub w′ ])) (sym x₀-eq) (CD.below-done σr (proj₁ σk) q₀ (ix 1 ∷ ix 0 ∷ ys ++ [ sub LS.J ]) w′)
-        y₀≺v : y₀ ≺ v
-        y₀≺v = before-inst {y₀} {c ⊕ [ sub w′ ]} {v} (≺-trans {y₀} {x₀} {c ⊕ [ sub w′ ]} (≺-ext y₀ []) x₀≺z) zv
-        rR : R y₀ (out (instEmit (mark laneStart) n₀))
-        rR = R-from (join-in op fL RO xo rn l (never-cut op fL RO nc) tt , proj₁ fJ , λ {k} x lt _ → proj₂ fJ x (≺-trans {k} {y₀} {v} lt y₀≺v))
-        σs : σ₃ y₀ (out (instEmit (mark laneStart) n₀))
-        σs = rR , λ {c′} rc → [ (λ le → le) , (λ lt → ⊥-elim (pin-not (InvAt.quiet I₃ rc rR lt))) ]′ (≼-or-≻ y₀ c′)
         x₀≺z′ : x₀ ≺ z
         x₀≺z′ = ≺-≼-≺ {x₀} {c ⊕ [ sub w′ ]} {z} x₀≺z le
-    in lane-shown σs (mq′ mw) (≺→≼ {x₀} {w} (≺-≼-≺ {x₀} {z} {w} x₀≺z′ zw))
+    in shown l (≺-trans {y₀} {x₀} {c ⊕ [ sub w′ ]} (≺-ext y₀ []) x₀≺z) λ σs →
+       lane-shown σs (mq′ mw) (≺→≼ {x₀} {w} (≺-≼-≺ {x₀} {z} {w} x₀≺z′ zw))
          λ (z′ , e″ , m′ , _ , _ , pr) → κ (start-caught r₁ mt xo l x₀≺z′ (shown-at′ m′ (pr refl)))
+
+  -- AN IMMEDIATE LANE RUN AND NEVER CUT HAS STARTED BY OR PAST THE
+  -- CLOSER'S `outerDone`: the real flatMap, with few rows before a later
+  -- instant, shows its `laneStart`.
+  start-met : (∀ k → op ≡ mergeᶠ (just k) → ⊥) → ∀ r₁ {z e r₂} → Met M (r₁ ++ (z , e) ∷ r₂) → ∀ {z₀ n} → M z₀ (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → z₀ ≼ z → OutPast z
+            → ∀ {v} → Few R v → instantOf z₀ ≺ⁱ instantOf v
+            → ∀ {q a} → RO q (out a) → RV.Runs op q → ¬ RV.Cut op q → ¬ ¬ AC.StartIn [] r₁ q
+  start-met nb r₁ mt {z₀} mz₀ le ow {v} Fv zv {q} {a} xo rn nc = start-via nb r₁ mt mz₀ le ow xo λ {y₀} {n₀} l y₀z κ →
+    join-shows op (ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀)) fL
+      (inv-ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂) (λ a → inv-ev m (laneˢ (g a)) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂)
+      (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂)
+      (shows-ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂ (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂))
+      (λ a s′ oks → shows-ev m (laneˢ (g a)) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂ s′ oks)
+      (proj₁ Fv , λ x f lt → proj₂ Fv (R-from (x , few-reach f)) lt) λ fJ →
+    let y₀≺v : y₀ ≺ v
+        y₀≺v = before-inst {y₀} {z₀} {v} y₀z zv
+        rR : R y₀ (out (instEmit (mark laneStart) n₀))
+        rR = R-from (join-in op fL RO xo rn l (never-cut op fL RO nc) tt , proj₁ fJ , λ {k} x lt _ → proj₂ fJ x (≺-trans {k} {y₀} {v} lt y₀≺v))
+    in κ (rR , λ {c′} rc → [ (λ le → le) , (λ lt → ⊥-elim (pin-not (InvAt.quiet I₃ rc rR lt))) ]′ (≼-or-≻ y₀ c′))
     where
       pin-not : ∀ {c′ b} → PinBy c′ (out b) → ⊥
       pin-not (_ , () , _)

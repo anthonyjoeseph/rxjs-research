@@ -14,10 +14,10 @@ module simultaneous.LaneEpoch where
 
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; _++_; [_])
-open import Data.List.Properties using (++-assoc; ++-identityʳ; ∷-injective; ++-conicalʳ)
+open import Data.List.Properties using (++-assoc; ++-identityʳ)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there; any?)
-open import Data.List.Relation.Unary.Any.Properties using (++⁺ˡ; ++⁻)
+open import Data.List.Relation.Unary.Any.Properties using (++⁺ˡ)
 open import Data.List.Relation.Unary.All using (lookup)
 open import Data.List.Relation.Unary.All.Properties using (¬Any⇒All¬; All¬⇒¬Any)
 open import Data.List.Relation.Unary.AllPairs using () renaming ([] to []ᵖ; _∷_ to _∷ᵖ_)
@@ -67,16 +67,6 @@ private
 
   done-eq : ∀ a e S → a + e ≡ S + 0 → a ≡ S ∸ e
   done-eq a e S eq = trans (sym (m+n∸n≡m a e)) (cong (_∸ e) (trans eq (+-identityʳ S)))
-
-  -- A list ending in a row, split anywhere: the row is in the second part,
-  -- unless that part is empty.
-  split-snoc : ∀ {A : Set} (a b xs : List A) x → a ++ b ≡ xs ++ [ x ] → b ≡ [] ⊎ Σ (List A) λ b′ → b ≡ b′ ++ [ x ] × xs ≡ a ++ b′
-  split-snoc []      b xs        x eq = inj₂ (xs , eq , refl)
-  split-snoc (y ∷ a) b []        x eq = inj₁ (++-conicalʳ a b (proj₂ (∷-injective eq)))
-  split-snoc (y ∷ a) b (z ∷ xs) x eq with ∷-injective eq
-  ... | refl , eq′ with split-snoc a b xs x eq′
-  ...   | inj₁ e              = inj₁ e
-  ...   | inj₂ (b′ , eb , ex) = inj₂ (b′ , eb , cong (y ∷_) ex)
 
 ------------------------------------------------------------------------
 -- A share per lane
@@ -220,17 +210,6 @@ module Lanes {B : Set} (op : FlatOp) (Own : Pos → Set) (St Dn : Pos → Pos ×
           ret : ((Σ Routes λ c′ → OC q (r ++ y ∷ ys) c′) → ⊥) → (Σ Routes λ c′ → OC q ((r ++ [ y ]) ++ ys) c′) → ⊥
           ret κ′ (c′ , o) = κ′ (c′ , subst (λ z → OC q z c′) (++-assoc r [ y ] ys) o)
 
-  -- A LANE STAYS LIVE past a row that neither cuts nor ends it.
-  live-keep : ∀ {xs x q} → AC.Live [] xs q → (rowKind markAct op x ≡ kCut → ⊥) → (Dn q x → ⊥) → AC.Live [] (xs ++ [ x ]) q
-  live-keep {xs} {x} (o , si , nd , nc) nk ndn = o , ++⁺ˡ si , (λ d → [ nd , (λ { (here dn) → ndn dn }) ]′ (++⁻ xs d)) , no-cut
-    where
-      no-cut : AC.CutIn [] (xs ++ [ x ]) _ → ⊥
-      no-cut (a , b , eq , sa , cb) with split-snoc a b xs x (sym eq)
-      ... | inj₁ refl = noAny cb
-        where noAny : ∀ {P : Row → Set} → Data.List.Relation.Unary.Any.Any P [] → ⊥
-              noAny ()
-      ... | inj₂ (b′ , refl , ex) = [ (λ c′ → nc (a , b′ , ex , sa , c′)) , (λ { (here k) → nk k }) ]′ (++⁻ b′ cb)
-
   -- What a share asks of its lane: no more than the lane's count, of the
   -- counter's name, and held only while the lane is live.
   R : Pos → List Row → Pos → Routes → ℕ → Set
@@ -276,7 +255,7 @@ module Lanes {B : Set} (op : FlatOp) (Own : Pos → Set) (St Dn : Pos → Pos ×
         where
           ent′ : ∀ {q} → q ∈ K → Σ Routes λ c → OC q (xs ++ [ x ]) c × R n (xs ++ [ x ]) q c (e q)
           ent′ i with ent i
-          ... | c , oc , le , nmd , lv = c , oc-out oc nl , le , nmd , [ inj₁ , (λ l → inj₂ (live-keep l nk (λ d → nl (proj₂ (proj₂ (dn-le d)))))) ]′ lv
+          ... | c , oc , le , nmd , lv = c , oc-out oc nl , le , nmd , [ inj₁ , (λ l → inj₂ (AC.live-keep [] l nk (λ d → nl (proj₂ (proj₂ (dn-le d)))))) ]′ lv
 
       -- A cut empties every share.
       reset-all : Ep xs → (∀ {q c} → OC q xs c → Σ Routes λ c′ → OC q (xs ++ [ x ]) c′) → Flat.lanes (Sc (xs ++ [ x ])) ≡ 0
@@ -347,12 +326,12 @@ module Lanes {B : Set} (op : FlatOp) (Own : Pos → Set) (St Dn : Pos → Pos ×
       keep : (rowKind markAct op x ≡ kCut → ⊥) → ∀ {n′} (e′ : Pos → ℕ) → n′ ≡ n → (∀ {q} → ¬ q ≡ q₀ → e′ q ≡ e q)
            → ∀ {q c} → ¬ q ≡ q₀ → R n xs q c (e q) → R n′ (xs ++ [ x ]) q c (e′ q)
       keep nk e′ refl same {q} {c} ne′ (le , nmd , lv) = subst (R n (xs ++ [ x ]) q c) (sym (same ne′))
-        (le , nmd , [ inj₁ , (λ l → inj₂ (live-keep l nk (λ d → other ne′ (proj₂ (proj₂ (dn-le d)))))) ]′ lv)
+        (le , nmd , [ inj₁ , (λ l → inj₂ (AC.live-keep [] l nk (λ d → other ne′ (proj₂ (proj₂ (dn-le d)))))) ]′ lv)
 
       -- The sending lane's own share, past a row that neither cuts nor ends it.
       live₀ : (rowKind markAct op x ≡ kCut → ⊥) → (∀ {kd n₁} → v ≡ instEmit (mark (laneDone kd)) n₁ → ⊥)
             → AC.Live [] xs q₀ → AC.Live [] (xs ++ [ x ]) q₀
-      live₀ nk nd l = live-keep l nk (λ d → nd (sym (emit≡ (proj₂ (proj₂ (dn-le d))))))
+      live₀ nk nd l = AC.live-keep [] l nk (λ d → nd (sym (emit≡ (proj₂ (proj₂ (dn-le d))))))
 
     ------------------------------------------------------------------------
     -- Each kind of lane row

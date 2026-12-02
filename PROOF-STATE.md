@@ -254,11 +254,11 @@ Probed, unproven: every elaborated stream names its begins for their
 instants, counts a route of its own instant under every row outside the
 bursts it is exempt for, and keeps dead instants dead. Hardest:
 flatMap's scan counters, each the `idle` of what holds the routes, read
-on the scan's run split onto that branch. Settled when each former's
-leaf is a body.
+on the scan's run split onto that branch; and whether a branch can
+re-begin an instant, or a burst carry a value of it, once the counters
+have emptied. Settled when each former's leaf is a body.
 
-Members: `track-shows`, `last-done`, `last-keeps`, `last-at`,
-`last-holds`, `lanes-under`, `comb-shut`, `laid-idle`.
+Members: `track-shows`, `rebegin-open`, `burst-open`, `gap-wait`.
 
 #### THE BATCH RANK
 
