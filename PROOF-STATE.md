@@ -250,15 +250,14 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 
 #### THE HELD STREAMS
 
-Probed, unproven: every elaborated stream names its begins for their
-instants, counts a route of its own instant under every row outside the
-bursts it is exempt for, and keeps dead instants dead. Hardest:
-flatMap's scan counters, each the `idle` of what holds the routes, read
-on the scan's run split onto that branch; and whether a branch can
-re-begin an instant, or a burst carry a value of it, once the counters
-have emptied. Settled when each former's leaf is a body.
+Attempted: flatMap's scan counters idle at a wait past its source's
+last row, where few rows of the real flatMap before the wait say nothing
+of the rows up to the source's next; and whether a hot source in scope
+can re-begin an instant, or a burst carry a value of it, once the
+counters have emptied, a re-begun route then carrying no value of it by
+that source's own shut. Settled when each is a body or refuted.
 
-Members: `track-shows`, `rebegin-open`, `burst-open`, `gap-wait`.
+Members: `track-shows`, `rebegin-open`, `burst-open`, `src-idle`.
 
 #### THE BATCH RANK
 
