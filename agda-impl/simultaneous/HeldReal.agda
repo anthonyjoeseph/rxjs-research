@@ -297,12 +297,17 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   -- ROWS AND EVERY BRANCH'S END: its own branches' merge ends at the last
   -- of their ends as its readers see them, and the item telling it, at
   -- once, fails the take (`simultaneous.OwnEnds`).
-  src-ends : ∀ {y₁ y₂ y₃ z e q a} → σ₁ y₁ end → σ₂ y₂ end → σ₃ y₃ end → M z e → M q (out a) → instantOf z ≺ⁱ instantOf q
-           → ¬ (instantOf z ≺ⁱ instantOf y₁) → ¬ (instantOf z ≺ⁱ instantOf y₂) → ¬ (instantOf z ≺ⁱ instantOf y₃) → ⊥
-  src-ends {y₁} {y₂} {y₃} {z} {e} {q} {a} r₁ r₂ r₃ _ mq zq n₁ n₂ n₃ =
-    OS.dend sh-σ₁ SO.S₀.f1 r₁ (Yq {y₁} OS.J n₁) λ t₁ →
-    CS.dend sh-σ₂ SC.S₀.f1 r₂ (Yq {y₂} CS.J n₂) λ t₂ →
-    LS.dend sh-σ₃ SL.S₀.f1 r₃ (Yq {y₃} LS.J n₃) λ t₃ →
+  SrcEnds : Pos → Set
+  SrcEnds q = ∀ {y₁ y₂ y₃ I} → σ₁ y₁ end → σ₂ y₂ end → σ₃ y₃ end → I ≺ⁱ instantOf q
+            → ¬ (I ≺ⁱ instantOf y₁) → ¬ (I ≺ⁱ instantOf y₂) → ¬ (I ≺ⁱ instantOf y₃) → ⊥
+
+  -- At a position no failure of the take precedes, with few rows of the
+  -- source before it.
+  src-ends-at : ∀ {q} → ¬ OE.TW.Failed q → Few CS.M′ q → SrcEnds q
+  src-ends-at {q} nf fq {y₁} {y₂} {y₃} {z} r₁ r₂ r₃ zq n₁ n₂ n₃ =
+    OS.dend sh-σ₁ SO.f1 r₁ (Yq {y₁} OS.J n₁) λ t₁ →
+    CS.dend sh-σ₂ SC.f1 r₂ (Yq {y₂} CS.J n₂) λ t₂ →
+    LS.dend sh-σ₃ SL.f1 r₃ (Yq {y₃} LS.J n₃) λ t₃ →
     fin (OE.merge-end (OS.Rows.m4-lane OS.dpast t₁ , pst (λ zs → outer-past zs r₁) OS.J)
                       (LS.Rows.m4-lane LS.dpast t₃ , pst (λ zs → lanes-past zs r₃) LS.J)
                       (CS.Rows.m4-lane CS.dpast t₂ , pst (λ zs → closer-past zs r₂) CS.J))
@@ -316,25 +321,25 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       shTW : Shows OE.TW.TakeT
       shTW = k-shows λ n → Take.sk-takeT false going (Op.flatMap (mergeᶠ nothing) (λ b → ev m (fed tk b) env′) (Op.of (true ∷ false ∷ []))) P I-fed (sk-trunc (FM2.sk-merge n))
 
-      module SL = LS.Rows.Shown LS.dpast shM4 shB3 shM2 shTW (λ r → proj₂ (InvAt.pinned I-fed r)) (mq′ mq) (LS.dshow sh-σ₃)
-      module SO = OS.Rows.Shown OS.dpast shM4 shB3 shM2 shTW (λ r → proj₂ (InvAt.pinned I-fed r)) (mq′ mq) (OS.dshow sh-σ₁)
-      module SC = CS.Rows.Shown CS.dpast shM4 shB3 shM2 shTW (λ r → proj₂ (InvAt.pinned I-fed r)) (mq′ mq) (CS.dshow sh-σ₂)
+      module SL = LS.Rows.Shown₀ LS.dpast shM4 shB3 shM2 shTW (λ r → proj₂ (InvAt.pinned I-fed r)) nf fq (LS.dshow sh-σ₃)
+      module SO = OS.Rows.Shown₀ OS.dpast shM4 shB3 shM2 shTW (λ r → proj₂ (InvAt.pinned I-fed r)) nf fq (OS.dshow sh-σ₁)
+      module SC = CS.Rows.Shown₀ CS.dpast shM4 shB3 shM2 shTW (λ r → proj₂ (InvAt.pinned I-fed r)) nf fq (CS.dshow sh-σ₂)
 
       I-own : InvAt (Hots env′) s₃ OE.Own′
       I-own = subst (λ d → InvAt (Hots env′) s₃ (enter d s₃)) (cat-op tk env′ m) (inv-ev m (Cat-of tk env′ true) env′ g₃ s₃ (FB3.val-ok 0 LS.o₂))
 
-      module FL′ = OE.Fails shM4 shB3 shM2 (end-uniq I-own) SL.S₀.f2 SL.S₀.f3 SL.S₀.f4 (SL.nf-of (mq′ mq))
+      module FL′ = OE.Fails shM4 shB3 shM2 (end-uniq I-own) SL.f2 SL.f3 SL.f4 nf
 
-      iq : ∀ {y} → ¬ (instantOf z ≺ⁱ instantOf y) → instantOf y ≺ⁱ instantOf q
-      iq {y} n with triⁱ (instantOf y) (instantOf z)
+      iq : ∀ {y} → ¬ (z ≺ⁱ instantOf y) → instantOf y ≺ⁱ instantOf q
+      iq {y} n with triⁱ (instantOf y) z
       ... | inj₁ yz        = transⁱ yz zq
       ... | inj₂ (inj₁ eq) = subst (_≺ⁱ instantOf q) (sym eq) zq
       ... | inj₂ (inj₂ zy) = ⊥-elim (n zy)
 
-      iJ : ∀ {y} J → ¬ (instantOf z ≺ⁱ instantOf y) → instantOf (y ⊕ [ sub J ]) ≺ⁱ instantOf q
+      iJ : ∀ {y} J → ¬ (z ≺ⁱ instantOf y) → instantOf (y ⊕ [ sub J ]) ≺ⁱ instantOf q
       iJ {y} J n = subst (_≺ⁱ instantOf q) (sym (inst-⊕ y [ sub J ])) (iq {y} n)
 
-      Yq : ∀ {y} J → ¬ (instantOf z ≺ⁱ instantOf y) → (y ⊕ [ sub J ]) ≼ q
+      Yq : ∀ {y} J → ¬ (z ≺ⁱ instantOf y) → (y ⊕ [ sub J ]) ≼ q
       Yq {y} J n = ≺→≼ {y ⊕ [ sub J ]} {q} (instant-≺ (y ⊕ [ sub J ]) q (iJ {y} J n))
 
       pst : ∀ {y} → (∀ zs → (P ⊕ zs) ≺ y) → ∀ J → OE.Past (y ⊕ [ sub J ])
@@ -344,6 +349,16 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       fin (_ , x , inj₁ refl)        = FL′.own-fails x (pst (λ zs → outer-past zs r₁) OS.J) (iJ {y₁} OS.J n₁)
       fin (_ , x , inj₂ (inj₁ refl)) = FL′.own-fails x (pst (λ zs → lanes-past zs r₃) LS.J) (iJ {y₃} LS.J n₃)
       fin (_ , x , inj₂ (inj₂ refl)) = FL′.own-fails x (pst (λ zs → closer-past zs r₂) CS.J) (iJ {y₂} CS.J n₂)
+
+  -- A value of the source is such a position.
+  row-ends : ∀ {q a} → M q (out a) → SrcEnds q
+  row-ends {q} {a} mq with mq′ mq
+  ... | (OE.TW.pass _ _ nf , ks , h) = src-ends-at nf (ks , λ x lt → h (proj₁ x) lt tt)
+  ... | (OE.TW.fail _ _ _ () , _)
+
+  -- Before a position: not in a later instant.
+  not-after : ∀ {z q} → z ≺ q → ¬ (instantOf q ≺ⁱ instantOf z)
+  not-after {z} {q} zq h = ≺-absurd {z} {q} zq (instant-≺ q z h)
 
   -- THE CLOSER ENDS IN ITS `outerDone`'s INSTANT: the mark is its last
   -- part's only item (`CloseDone.FirstEnd.closer-end`).
@@ -358,14 +373,14 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   -- in its instant, and the lanes by `w`'s.
   idle-ends : ∀ r₁ {z e r₂} → Met M (r₁ ++ (z , e) ∷ r₂) → ∀ {z₀ n} → M z₀ (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → z₀ ≼ z → OutPast z
             → Flat.active (proj₁ (past op init r₁)) ≡ 0 → Flat.queue (proj₁ (past op init r₁)) ≡ 0
-            → ∀ {w ew} → M w ew → (∀ {k e′} → (k , e′) ∈ r₁ → ¬ (instantOf w ≺ⁱ instantOf k)) → ¬ (instantOf w ≺ⁱ instantOf z₀)
-            → ∀ {q a} → M q (out a) → Few R q → w ≺ q → instantOf w ≡ instantOf q
-  idle-ends r₁ mt mz₀ le ow a0 q0 {w} mw rI Iz {q} mq Fq wq with close-sent mz₀
+            → ∀ {w} → (∀ {k e′} → (k , e′) ∈ r₁ → ¬ (instantOf w ≺ⁱ instantOf k)) → ¬ (instantOf w ≺ⁱ instantOf z₀)
+            → ∀ {q} → Few R q → SrcEnds q → ¬ (instantOf q ≺ⁱ instantOf w) → instantOf w ≡ instantOf q
+  idle-ends r₁ mt mz₀ le ow a0 q0 {w} rI Iz {q} Fq SE nw with close-sent mz₀
   ... | y₂′ , w′ , σd , refl with CD.done-under (proj₁ σd) | closer-ends σd
   ...   | y₁ , e₁ , (ws , refl) | y₂ , e₂ , i₂ =
     decidable-stable (instantOf w ≟ⁱ instantOf q) λ ne →
       lanes-ended r₁ mt mz₀ le ow a0 q0 rI Iz Fq (lt ne) λ (y₃ , e₃ , i₃) →
-        src-ends e₁ e₂ e₃ mw mq (lt ne)
+        SE e₁ e₂ e₃ (lt ne)
           (ins-le Iz (λ h → irrⁱ (subst (instantOf Z ≺ⁱ_) i₁ h))) (ins-le Iz (λ h → irrⁱ (subst (instantOf Z ≺ⁱ_) i₂′ h))) i₃
     where
       Z : Pos
@@ -381,34 +396,32 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       i₂′ = trans i₂ (sym iz)
 
       lt : ¬ instantOf w ≡ instantOf q → instantOf w ≺ⁱ instantOf q
-      lt = ≺-instant w q wq
+      lt ne with triⁱ (instantOf w) (instantOf q)
+      ... | inj₁ wq        = wq
+      ... | inj₂ (inj₁ eq) = ⊥-elim (ne eq)
+      ... | inj₂ (inj₂ qw) = ⊥-elim (nw qw)
 
   -- PAST THE CLOSER'S `outerDone`, A COUNTED OUTER ROUTE KEEPS THE SOURCE
   -- IN ITS INSTANT: the scan keeps the outer's routes there only with no
   -- lane running or queued, and no outer row follows to count another.
-  done-met : ∀ rx₁ {q a rx₂ z n} → Met M (rx₁ ++ (q , out a) ∷ rx₂) → M z (out (just (inj₁ (closeB , instEmit (mark outerDone) n))))
-           → Few R q → z ≺ q → ¬ Flat.outer (proj₁ (past op init rx₁)) ≡ 0 → instantOf z ≡ instantOf q
-  done-met rx₁ {q} {a} {rx₂} {z} {n} mt mz Fq zq nz with run-catch rx₁ mt mz tt tt zq
-  ... | r₁ , r₂ , e″ , refl with InvAt.func I-M (proj₁ (run-row∈ mt (∈-++⁺ˡ (∈-++⁺ʳ r₁ (here refl))))) mz
-  ...   | refl = go (isZero (Flat.active s₀) ∧ isZero (Flat.queue s₀)) refl
+  done-met-at : ∀ r₁ {r₂ z n} → Met M (r₁ ++ (z , out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) ∷ r₂)
+              → ¬ Flat.outer (proj₁ (past op init (r₁ ++ (z , out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) ∷ r₂))) ≡ 0
+              → ∀ {q} → Few R q → SrcEnds q → ¬ (instantOf q ≺ⁱ instantOf z) → instantOf z ≡ instantOf q
+  done-met-at r₁ {r₂} {z} {n} mx nz {q} Fq SE nw = go (isZero (Flat.active s₀) ∧ isZero (Flat.queue s₀)) refl
     where
       xz : Maybe (Input B)
       xz = just (inj₁ (closeB , instEmit (mark outerDone) n))
       s₀ = proj₁ (past op init r₁)
-      rest = (q , out a) ∷ rx₂
 
-      mt′ : Met M (r₁ ++ (z , out xz) ∷ (r₂ ++ rest))
-      mt′ = subst (Met M) (++-assoc r₁ ((z , out xz) ∷ r₂) rest) mt
-
-      mx : Met M (r₁ ++ (z , out xz) ∷ r₂)
-      mx = run-prefix (r₁ ++ (z , out xz) ∷ r₂) mt
+      mz : M z (out xz)
+      mz = proj₁ (run-row∈ mx (∈-++⁺ʳ r₁ (here refl)))
 
       zk : ∀ {k e} → (k , e) ∈ r₂ → z ≺ k
-      zk i with run-tail r₁ mt′
-      ... | _ ∷ᴿ rn = run-after rn (∈-++⁺ˡ i)
+      zk i with run-tail r₁ mx
+      ... | _ ∷ᴿ rn = run-after rn i
 
       rk : ∀ {k e} → (k , e) ∈ r₂ → M k e
-      rk i = proj₁ (run-row∈ mt′ (∈-++⁺ʳ r₁ (there (∈-++⁺ˡ i))))
+      rk i = proj₁ (run-row∈ mx (∈-++⁺ʳ r₁ (there i)))
 
       -- No outer row follows the mark.
       nt : ∀ {k e} → (k , e) ∈ r₂ → brTag {B} outerB e ≡ nothing
@@ -430,7 +443,7 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
       go : ∀ b → (isZero (Flat.active s₀) ∧ isZero (Flat.queue s₀)) ≡ b → instantOf z ≡ instantOf q
       go true h with both-zero (Flat.active s₀) (Flat.queue s₀) h
-      ... | a0 , q0 = idle-ends r₁ mt′ mz (≼-refl {z}) (z , _ , mz , ≼-refl {z}) a0 q0 mz (before-z r₁ mt′) irrⁱ (proj₁ (run-row∈ mt (∈-++⁺ʳ (r₁ ++ (z , out xz) ∷ r₂) (here refl)))) Fq zq
+      ... | a0 , q0 = idle-ends r₁ mx mz (≼-refl {z}) (z , _ , mz , ≼-refl {z}) a0 q0 {z} (before-z r₁ mx) irrⁱ {q} Fq SE nw
       go false h = ⊥-elim (nz (trans (cong (λ o → Flat.outer (proj₁ o)) split≡) (ℕP.n≤0⇒n≡0 (Within.le Wo))))
         where
           oz : Flat.outer (proj₁ (react op (past op init r₁) xz)) ≡ 0
@@ -438,6 +451,13 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
           Wo : Within outerB (proj₁ (past op (react op (past op init r₁) xz) r₂)) (root , 0)
           Wo = past-within {A} {B} co (opening {A} {B}) count-open OS.J op (react op (past op init r₁) xz) (root , 0) r₂ [] tl₂
                 (all-drop r₂ nt) (within (λ _ → oz) (subst (ℕ._≤ 0) (sym oz) ℕ.z≤n) (inj₁ oz))
+
+  -- At the source's next row.
+  done-met : ∀ rx₁ {q a rx₂ z n} → Met M (rx₁ ++ (q , out a) ∷ rx₂) → M z (out (just (inj₁ (closeB , instEmit (mark outerDone) n))))
+           → Few R q → z ≺ q → ¬ Flat.outer (proj₁ (past op init rx₁)) ≡ 0 → instantOf z ≡ instantOf q
+  done-met rx₁ {q} {a} {rx₂} {z} {n} mt mz Fq zq nz with run-catch rx₁ mt mz tt tt zq
+  ... | r₁ , r₂ , e″ , refl with InvAt.func I-M (proj₁ (run-row∈ mt (∈-++⁺ˡ (∈-++⁺ʳ r₁ (here refl))))) mz
+  ...   | refl = done-met-at r₁ (run-prefix (r₁ ++ (z , _) ∷ r₂) mt) nz Fq (row-ends (proj₁ (run-row∈ mt (∈-++⁺ʳ (r₁ ++ (z , _) ∷ r₂) (here refl))))) (not-after {z} {q} zq)
 
   -- WHILE THE SCAN STILL COUNTS AN OUTER ROUTE, AN OUTER END BEFORE THE
   -- SOURCE'S NEXT ROW IS OF THAT ROW'S INSTANT: the source meets that row
@@ -648,7 +668,7 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
              → Flat.active (proj₁ (past op init r₁)) ℕ.∸ 1 ≡ 0 → instantOf d ≡ instantOf q
   held-final r₁ {d} r₂ {q} {a} {rx₂} mt Fq (b , kd , nd , refl) q0 fi a0 with finished-from op r₁ fi | next-row r₂ {(q , out a)} {rx₂}
   ... | a₁ , k , _ , a₂ , r₁≡ , (bk , nk , refl) | (z , e′) , r₂′ , nx =
-    idle-ends rp mtp mz₀ (≺→≼ {k} {z} (met-before rp mtp (∈-++⁺ˡ k-in))) (q , a , mq , zq) a0′ q0′ md rI (before-z r₁ mt₁ k-in) mq Fq dq
+    idle-ends rp mtp mz₀ (≺→≼ {k} {z} (met-before rp mtp (∈-++⁺ˡ k-in))) (q , a , mq , zq) a0′ q0′ {d} rI (before-z r₁ mt₁ k-in) {q} Fq (row-ends mq) (not-after {d} {q} dq)
     where
       xd′ : Maybe (Input B)
       xd′ = just (inj₁ (b , instEmit (mark (laneDone kd)) nd))
