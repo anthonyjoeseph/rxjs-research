@@ -424,9 +424,31 @@ private
       never : Obs Timeline (ℕ ∷ []) ℕ
       never = cold (fixed quiet)
 
-  pins : List (String × Obs Timeline [] ℕ × List (List ℕ))
+  -- The same, the held connect bound inside the lane, where the flatMap
+  -- watches no connect of it: its source waits on `k`'s completion,
+  -- which follows the stop.
+  -- `timer(2).pipe(takeWhile(() => false, true), connect(k =>
+  --    k.pipe(mergeMap(() => merge(of(1), never)), connect(d2 =>
+  --      d2.pipe(mergeMap(() => concat(k.pipe(drop), of(3)).pipe(
+  --        connect(d => merge(of(2), d)))))))))`
+  -- [2, 3]
+  innerJoin : Obs Timeline [] ℕ
+  innerJoin = connect (takeWhile true (λ v → v <ᵇ 0) (cold (fixed (at 2 z≤n (emit 0 (close silent))))))
+    (connect (flatMap (mergeᶠ nothing) (λ _ → merge (of (1 ∷ [])) never) (connected (here refl)))
+      (flatMap (mergeᶠ nothing)
+        (λ _ → connect (flatMap (mergeᶠ (just 1))
+                          (λ i → if i ≡ᵇ 0 then flatMap (mergeᶠ nothing) (λ _ → empty) (connected (there (here refl))) else of (3 ∷ []))
+                          (of (0 ∷ 1 ∷ [])))
+                 (merge (of (2 ∷ [])) (connected (here refl))))
+        (connected (here refl))))
+    where
+      never : Obs Timeline (ℕ ∷ []) ℕ
+      never = cold (fixed quiet)
+
+  pins :List (String × Obs Timeline [] ℕ × List (List ℕ))
   pins = ("timer-of" , timerOf , (3 ∷ 4 ∷ []) ∷ [])
        ∷ ("late-join" , lateJoin , (2 ∷ 3 ∷ []) ∷ [])
+       ∷ ("inner-join" , innerJoin , (2 ∷ 3 ∷ []) ∷ [])
        ∷ ("held-open" , heldOpen , (5 ∷ 7 ∷ []) ∷ [])
        ∷ ("cut-shared" , cutShared , (2 ∷ 3 ∷ 3 ∷ []) ∷ [])
        ∷ ("end-handed" , endHanded , (5 ∷ []) ∷ (20 ∷ []) ∷ [])
