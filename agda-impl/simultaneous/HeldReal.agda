@@ -323,7 +323,7 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       I-own : InvAt (Hots env′) s₃ OE.Own′
       I-own = subst (λ d → InvAt (Hots env′) s₃ (enter d s₃)) (cat-op tk env′ m) (inv-ev m (Cat-of tk env′ true) env′ g₃ s₃ (FB3.val-ok 0 LS.o₂))
 
-      module FL′ = OE.Fails shM4 shB3 shM2 (end-uniq I-own) SL.S₀.f2 SL.S₀.f3 SL.S₀.f4 SL.S₀.nfq
+      module FL′ = OE.Fails shM4 shB3 shM2 (end-uniq I-own) SL.S₀.f2 SL.S₀.f3 SL.S₀.f4 (SL.nf-of (mq′ mq))
 
       iq : ∀ {y} → ¬ (instantOf z ≺ⁱ instantOf y) → instantOf y ≺ⁱ instantOf q
       iq {y} n with triⁱ (instantOf y) (instantOf z)

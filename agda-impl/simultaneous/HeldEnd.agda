@@ -97,10 +97,13 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
 
   -- Whether the end finds a route the scan counts.
   end-tot? : ∀ rx₁ q → Dec (EndTot rx₁ q)
-  end-tot? rx₁ q with Flat.at (proj₁ (past op init rx₁)) ≟ᵖ nameOf q | tot (proj₁ (past op init rx₁)) in eq
-  ... | no na | _     = no λ e → na (proj₁ e)
-  ... | yes a | zero  = no λ (_ , _ , e) → 0≢1+n (trans (sym eq) e)
-  ... | yes a | suc k = yes (a , k , eq)
+  end-tot? rx₁ q with Flat.at (proj₁ (past op init rx₁)) ≟ᵖ nameOf q
+  ... | no na = no λ e → na (proj₁ e)
+  ... | yes a = pos (tot (proj₁ (past op init rx₁))) refl
+    where
+      pos : ∀ t → tot (proj₁ (past op init rx₁)) ≡ t → Dec (EndTot rx₁ q)
+      pos zero    eq = no λ (_ , _ , e) → 0≢1+n (trans (sym eq) e)
+      pos (suc k) eq = yes (a , k , eq)
 
   -- THE SOURCE MEETS THE CLOSER'S `outerDone` BEFORE ITS END, unless
   -- exempt.
@@ -244,7 +247,7 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       from-last : Last r₂ Q → EndTot rx₁ Q
       from-last L =
         subst (λ S′ → Flat.at (proj₁ S′) ≡ N) (sym past≡) (at-on op N o post named-b at-o)
-        , suc-of (λ t0 → held-on op N o post along at-o held-o lv (subst (λ S′ → Flat.held (proj₁ S′) ≡ 0) past≡ (held-none _ t0)))
+        , suc-of (λ t0 → held-on op N o post along at-o held-o lv (subst (λ S′ → Flat.held (proj₁ S′) ≡ 0) past≡ (held-none (proj₁ (past op init rx₁)) t0)))
         where
           open Last L
 
