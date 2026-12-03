@@ -11,6 +11,7 @@ open import Agda.Builtin.Unit using () renaming (⊤ to Unit)
 open import Data.Bool using (Bool; true; false; _∧_; if_then_else_)
 open import Data.List using (List; []; _∷_) renaming (map to mapL)
 open import Data.List.Relation.Unary.Any using (here)
+import Data.List.Relation.Unary.All as All
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; _+_; _*_; _≡ᵇ_; _<ᵇ_; z≤n; s≤s)
 open import Data.Nat.Show using () renaming (show to showℕ)
@@ -161,7 +162,7 @@ private
                     else "bug-cache: FAIL pinned " +++ s +++ " batches " +++ showBatches got +++ ", wanted " +++ showBatches want
 
   pinLine : String × Obs Timeline [] ℕ × List (List ℕ) → String
-  pinLine (s , o , want) = judged s want (whole (listT pinBudget (batchSimultaneous (elaborate o)) [] root))
+  pinLine (s , o , want) = judged s want (whole (listT pinBudget (batchSimultaneous (elaborate o)) All.[] root))
 
   go : List (String × Obs Timeline [] ℕ × List (List ℕ)) → IO Unit → IO Unit
   go []       rest = rest
