@@ -36,7 +36,7 @@ open import simultaneous.HeldComb using (ev; ShutRun; ShutEndRun)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; over; stop; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
-open import simultaneous.Routed using (nm; nameOf; cnt; Carried; Ex; c-value; nm-inst)
+open import simultaneous.Routed using (nm; nameOf; cnt; Carried; Ex; c-value; c-end; c-done; Closes; cl-end; cl-done; nm-inst)
 open import simultaneous.Relations using (Met; values; values-++)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Readings using (rootOf)
@@ -255,6 +255,28 @@ module Runs {A : Set} (p : Pos) (t : EmissionSet (IE A)) (row : ∀ {y e} → t 
     ≺-irrefl {B⁰ K} (subst (λ z → B⁰ K ≺ B⁰ z) (sym (trans (sym (nm-inst K)) (trans (cong instant eqK) (nm-inst K′))))
                       (run-order r₁ (subst (Met t) eq mt) bq (∈-++⁺ˡ m′)))
 
+  closes-carried : ∀ {e′} → Closes {A = A} e′ → Carried e′
+  closes-carried cl-end  = c-end
+  closes-carried cl-done = c-done
+
+  -- A row of a begun instant lies in it.
+  at-K : ∀ {K y} → rootOf y ≡ (K ∙ []) → Σ _ λ ws → y ≡ (K ∙ ws)
+  at-K {y = J ∙ ws} refl = ws , refl
+
+  shut-end : ∀ {cs rs} → Met t rs → ShutEndRun cs rs
+  shut-end {rs = rs} mt r₁ r₂ eq z {q} bq {y} {e} yv ce ro _ with beg-name (row (proj₁ (run-row mt (inr eq (∈-++⁺ˡ bq)))) tt)
+  ... | K , refl , eqn , fK with at-K {K} {y} ro
+  ...   | ws , refl with ∈-∃++ yv
+  ...     | r₂a , r₂b , refl with covered mt (r₁ ++ r₂a) r₂b (trans eq (sym (++-assoc r₁ r₂a _))) (closes-carried ce) (fresh-ex fK)
+  ...       | k , ek with rise (cnt r₁) (values r₂a)
+                         (trans (sym (trans (cong (L.foldl count r₀) (values-++ r₁ r₂a)) (foldl-++ count r₀ (values r₁) (values r₂a)))) ek)
+  ...         | inj₂ (_ , lt) = lt0 z lt
+  ...         | inj₁ m with values-∈ r₂a m
+  ...           | q′ , m′ with beg-name (row (proj₁ (run-row mt (inr eq (∈-++⁺ʳ r₁ (∈-++⁺ˡ {ys = ((K ∙ ws) , e) ∷ r₂b} m′))))) tt)
+  ...             | K′ , refl , eqK , _ =
+    ≺-irrefl {B⁰ K} (subst (λ z → B⁰ K ≺ B⁰ z) (sym (trans (sym (nm-inst K)) (trans (cong instant eqK) (nm-inst K′))))
+                      (run-order r₁ (subst (Met t) eq mt) bq (∈-++⁺ˡ m′)))
+
 ------------------------------------------------------------------------
 -- The cold
 
@@ -270,7 +292,7 @@ cold-shut m c env p = Runs.shut p (enter (ev m (coldˢ c) env) p) (cold-rows m c
   (λ {T} {e} {i} {a} → cold-vb m c env p {T} {e} {i} {a}) (λ {T} {e} {i} → cold-ob m c env p {T} {e} {i})
   (λ {T} {e} → cold-eb m c env p {T} {e})
 
-postulate
-  -- A COLD'S DEAD INSTANT STAYS DEAD TO THE END: its end in the instant is
-  -- carried, so a second begin of the instant would follow its first.
-  cold-shut-end : ∀ m {Δ A} (c : Timeline A) (env : DenEnv Δ) p {cs rs} → Met (enter (ev m (coldˢ c) env) p) rs → ShutEndRun cs rs
+cold-shut-end : ∀ m {Δ A} (c : Timeline A) (env : DenEnv Δ) p {cs rs} → Met (enter (ev m (coldˢ c) env) p) rs → ShutEndRun cs rs
+cold-shut-end m c env p = Runs.shut-end p (enter (ev m (coldˢ c) env) p) (cold-rows m c env p)
+  (λ {T} {e} {i} {a} → cold-vb m c env p {T} {e} {i} {a}) (λ {T} {e} {i} → cold-ob m c env p {T} {e} {i})
+  (λ {T} {e} → cold-eb m c env p {T} {e})
