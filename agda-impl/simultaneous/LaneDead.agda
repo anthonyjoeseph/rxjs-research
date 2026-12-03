@@ -42,7 +42,10 @@ open import simultaneous.InstEmit using (instEmit; mark; value; begin; over; sto
   burstEnd; outerDone; subscribed; completed; valuesOf)
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Relations using (Met)
-open import simultaneous.Routed using (Held; Early; Placed; ExI; pastI; exI-ext; cnt; nameOf; nm-inst)
+open import simultaneous.Routed using (Held; Early; Placed; ExI; atI; pastI; exI-ext; cnt; nameOf; nm-inst)
+open import simultaneous.AnnHolds using (Vis; v-value; v-end; between; unflat; module Holds)
+open import simultaneous.HeldReader using (sub-exI; ∈-exI)
+open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.Counts using (Counts; pre)
 open import simultaneous.LaneEpoch using (module Lanes)
 open import simultaneous.LaneSplit using (Ln)
@@ -58,7 +61,8 @@ open import denotation.Laws.Rejoined using (lower)
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.Layers using (from≺) renaming (run-row to run-row∈)
 open import simultaneous.FlatDrop using (Dry)
-open import simultaneous.ScanLive using (LastIn; NoJ; last-holds)
+open import simultaneous.ScanLive using (LastIn; NoJ; last-holds; holds-at)
+open import simultaneous.HeldBack using (ann-proper)
 open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.HeldLanes using (module CombLanes)
 open import simultaneous.HeldLaneRoutes using (module LaneRoutes)
@@ -116,7 +120,7 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   open LaneRoutes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
   open LaneHold m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
   open LaneTot m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (row-emit; lanes-of)
-  open CombTrack m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Tt; Tr; track-row; IAn)
+  open CombTrack m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Tt; Tr; track-row; IAn; Td; module ReportPast)
   open Lanes {B} op Own (LaneMark laneStart) DoneMark act LaneEmit using (OC; oc-total; oc[]; oc-in; oc-out)
 
   -- A lane's emit is one emit.
@@ -309,11 +313,6 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     ...   | here refl = _ , [] , rx , _ , refl , nj
     ...   | there m′  = ⊥-elim (nj m′)
 
-  -- A ROW A READER IS SHOWN: an annotated value, or the told end.
-  data Vis {X : Set} : AIE X → Set where
-    v-value : ∀ {r a k} → Vis (r , just (instEmit (value a) k))
-    v-end   : ∀ {r} → Vis (r , nothing)
-
   -- AN INSTANT'S ROOT BINDER AT THE DROP: a binder whose tracker reported,
   -- before the drop, a row of the instant holding it, and whose shown row
   -- of the instant, at or past that one, a lane's value lies below.
@@ -356,26 +355,6 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                   → ¬ ExI cs′ (y ⊕ [ sub LS.J ]) → nameOf (y ⊕ [ sub LS.J ]) ≡ n
                   → ¬ ¬ Root rx₀ n (y ⊕ [ sub LS.J ])
 
-    -- A ROOT'S INDEX REPORTS NO ZERO BETWEEN ITS FIRST HELD ROW AND THE
-    -- LANE'S VALUE: a drop of the binder follows its end, which follows,
-    -- not below it, the shown row the value lies under.
-    zero-late : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {n Z} (R : Root rx₀ n Z) → (∀ {k e} → (k , e) ∈ rx₀ → k ≺ Z)
-              → ∀ {y′ r′} → (y′ , Tr (pos (Root.jR R)) r′) ∈ rx₀ → (Root.yf R ⊕ [ sub (Jt (Root.jR R) Tt) ]) ≺ y′ → proj₂ r′ ≡ 0 → ⊥
-
-    -- A BINDER HOLDING AN INSTANT PAST AN ANNOTATED ROW HOLDS IT PAST EACH
-    -- LATER ONE UP TO A SHOWN ROW a value of the instant lies under,
-    -- outside the exempt instants: a count that stopped holding it would
-    -- show no more of it.
-    -- At a shown value, the binder's `Shut` and `Idle` (read through its
-    -- exempt list, not the flatMap's); at a shown end, `Held.covered`
-    -- holds the instant at the end itself.  Suspect: a binder that stops
-    -- the instant, begins it again and ends within it, which no `Held`
-    -- field forbids, reports a zero between.
-    count-between : ∀ {X} (j : X ∈ Γ) {yf af ya a yr ar Z n}
-                  → Ann (EnvHeld.bound eh j) yf (out af) → holds n (routes-past af) ≡ true
-                  → Ann (EnvHeld.bound eh j) ya (out a) → yf ≺ ya → ya ≼ yr
-                  → Ann (EnvHeld.bound eh j) yr (out ar) → Vis ar → Rl Z yr → nameOf Z ≡ n → ¬ ExI cs′ Z
-                  → holds n (routes-past a) ≡ true
 
   private
     data SameIx {Ls : List Set} {X : Set} (j : X ∈ Ls) : ∀ {Y} → Y ∈ Ls → Set where
@@ -388,14 +367,39 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     pos-inj (there j)   (there k)   e with pos-inj j k (suc-injective e)
     ... | same = same
 
-    -- Between a position and one below it: below it.
-    between : ∀ {p q} zs → p ≺ q → q ≺ (p ⊕ zs) → Σ Path λ ws → q ≡ p ⊕ ws
-    between {p} {q} zs pq qp = <ᵖ-between p q zs (from≺ p q pq) (from≺ q (p ⊕ zs) qp)
+  -- A BINDER HOLDING AN INSTANT PAST AN ANNOTATED ROW HOLDS IT PAST EACH
+  -- LATER ONE UP TO A SHOWN ROW a value of the instant lies under, outside
+  -- the flatMap's exempt instants, which take in the binder's own.
+  count-between : ∀ {X} (j : X ∈ Γ) {yf af ya a yr ar Z n}
+                → Ann (EnvHeld.bound eh j) yf (out af) → holds n (routes-past af) ≡ true
+                → Ann (EnvHeld.bound eh j) ya (out a) → yf ≺ ya → ya ≼ yr
+                → Ann (EnvHeld.bound eh j) yr (out ar) → Vis ar → Rl Z yr → nameOf Z ≡ n → ¬ ExI cs′ Z
+                → holds n (routes-past a) ≡ true
+  count-between j af hf aa fa ay ar vr rz nz nx =
+    Holds.ann-holds b af hf aa fa ay ar vr rz nz (λ x → nx (sub-exI (λ i → there (there (there (there (there i))))) (to-cs x)))
+    where
+      b = EnvHeld.bound eh j
+      at = Bound.at b
+      to-cs : ∀ {Z} → ExI (Holds.cs₀ b) Z → ExI cs Z
+      to-cs (atI r)   = ∈-exI (Bound.under b (here refl)) (trans r (trans (rootOf-ext (at ⊕ [ ix 1 ]) [ ix 1 ]) (rootOf-ext at [ ix 1 ])))
+      to-cs (pastI e) = sub-exI (λ i → Bound.under b (there i)) e
 
-    -- No row of a flat reading lies strictly below another.
-    unflat : ∀ {C} {X : EmissionSet C} {H q} → InvAt H q X → ∀ {u v e e′} → X u e → X v e′ → u ≺ v → Σ Path (λ ws → v ≡ u ⊕ ws) → ⊥
-    unflat I {u} xu xv uv ([] , refl)     = ≺-irrefl {u} (subst (u ≺_) (⊕-identityʳ u) uv)
-    unflat I xu xv uv (l ∷ ls , refl) = InvAt.flat I xu xv
+  -- A ROOT'S DROP LIES PAST THE INSTANT'S DROP: past each of its
+  -- binder's rows and what lies under them, the shown row the lane's value
+  -- lies under among them, once its first report places the drops'
+  -- reading before the binder's end.
+  drop-late : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {n Z} (R : Root rx₀ n Z) → ∀ {y′} → y′ ≺ Z
+            → ((∀ zs {k} → Proper (Ann (EnvHeld.bound eh (Root.jR R))) k end → (Jt (Root.jR R) Td ⊕ zs) ≺ k)
+               → ∀ {y a} → Proper (Ann (EnvHeld.bound eh (Root.jR R))) y (out a) → ∀ zs → (y ⊕ zs) ≺ y′)
+            → ⊥
+  drop-late rx₀ mx {n} {Z} R {y′} y′Z u with track-row (proj₁ (run-row∈ (run-prefix rx₀ mx) (Root.f-in R)))
+  ... | inj₂ (z , _) = proj₂ (holds-at {n} {routes-past (Root.af R)} (Root.f-hold R)) z
+  ... | inj₁ Rp@(record { j = j″ ; idx = idx }) with pos-inj j″ (Root.jR R) idx
+  ...   | same = ≺-irrefl {Z} (≺-trans {Z} {y′} {Z} Zy y′Z)
+    where
+      Zy : Z ≺ y′
+      Zy = subst (_≺ y′) (sym (proj₂ (Root.r-under R)))
+             (u (ReportPast.past Rp) (ann-proper (EnvHeld.bound eh (Root.jR R)) (Root.r-ann R) tt) (proj₁ (Root.r-under R)))
 
   -- A ROOT'S LATER REPORTS BEFORE THE DROP STILL HOLD THE INSTANT: each is
   -- of an annotated row at or past the root's first, and at or before its
@@ -404,7 +408,8 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
               → nameOf Z ≡ n → ¬ ExI cs′ Z
               → ∀ {y′ r′} → (y′ , Tr (pos (Root.jR R)) r′) ∈ rx₀ → (Root.yf R ⊕ [ sub (Jt (Root.jR R) Tt) ]) ≺ y′ → holds n r′ ≡ true
   later-holds rx₀ mx {n} {Z} R bz nq nx {y′} {r′} y∈ fy with track-row (proj₁ (run-row∈ (run-prefix rx₀ mx) y∈))
-  ... | inj₂ z = ⊥-elim (zero-late rx₀ mx R bz y∈ fy z)
+  ... | inj₂ (_ , X′ , j′ , ix′ , u) with pos-inj j′ (Root.jR R) ix′
+  ...   | same = ⊥-elim (drop-late rx₀ mx R (bz y∈) u)
   ... | inj₁ record { j = j″ ; idx = idx ; ya = ya ; a = a ; ann = ann ; held = held ; sits = refl ; spot = refl } with pos-inj j″ (Root.jR R) idx
   ...   | same = subst (λ r → holds n r ≡ true) (sym held)
                    (count-between (Root.jR R) (Root.f-ann R) (Root.f-hold R) ann fa ay (Root.r-ann R) (Root.r-vis R) (Root.r-under R) nq nx)

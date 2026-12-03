@@ -50,9 +50,9 @@ open import simultaneous.HeldTake using (name-ext)
 open import simultaneous.Readings using (instantOf)
 open import Relation.Nullary.Decidable using (decidable-stable; _⊎-dec_)
 open import Data.Nat using () renaming (_≟_ to _ℕ≟_)
-open import simultaneous.HeldBack using (ann-under; ann-fin)
+open import simultaneous.HeldBack using (ann-under; ann-fin; ann-proper)
 open import simultaneous.HeldRead using (ann-end)
-open import simultaneous.HeldBase using (gap-hot)
+open import simultaneous.HeldBase using (ann-hot)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.DropShows using (Zd; zd-inst; zd-after; module Drp)
 open import denotation.Laws.Worlds using (PinBy; _⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-inside; conv; step; inW; plain-ix; ⊕-identityʳ) renaming (here to w-here)
@@ -142,13 +142,16 @@ drops-out (just n) (X ∷ Γ) i ρ env {s} r | _ , true , _ , l , _ | inj₂ (_ 
 -- a drop.
 watch-rep : ∀ m {Δ} Γ (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env : DenEnv Δ) (T : ∀ {X} → X ∈ Γ → EmissionSet (AIE X))
           → (∀ {X} (j : X ∈ Γ) → lookup env (ρ (∈-map⁺ AIE j)) ≡ hot (Proper (T j)))
-          → ∀ {s q x} → enter (ev m (watch Γ ρ) env) s q (out x) → Rep Γ ρ T 0 ((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) q x ⊎ proj₂ (proj₂ x) ≡ 0
+          → ∀ {s q x} → enter (ev m (watch Γ ρ) env) s q (out x) → Rep Γ ρ T 0 ((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) q x
+                                                                  ⊎ enter (ev m (drops Γ 0 ρ) env) ((s ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) q (out x)
 watch-rep nothing Γ ρ env T hs {s} r with merge-out (λ b → ⟦ if b then trackers Γ 0 ρ else drops Γ 0 ρ ⟧ env) (Op.of (true ∷ false ∷ [])) s r
-... | _ , false , _ , l , _ = inj₂ (drops-out nothing Γ 0 ρ env l)
+... | _ , false , oq , l , _ with tf-false oq
+...   | refl = inj₂ l
 ... | _ , true , oq , l , _ with tf-true oq
 ...   | refl = inj₁ (trackers-rep nothing Γ 0 ρ env T hs l)
 watch-rep (just n) Γ ρ env T hs {s} r with merge-out (λ b → approx n (if b then trackers Γ 0 ρ else drops Γ 0 ρ) env) (Op.of (true ∷ false ∷ [])) s r
-... | _ , false , _ , l , _ = inj₂ (drops-out (just n) Γ 0 ρ env l)
+... | _ , false , oq , l , _ with tf-false oq
+...   | refl = inj₂ l
 ... | _ , true , oq , l , _ with tf-true oq
 ...   | refl = inj₁ (trackers-rep (just n) Γ 0 ρ env T hs l)
 
@@ -290,6 +293,44 @@ module CombTrack (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
       spot : J ≡ Jt j Tt
       jy   : J ≺ ya
 
+  -- Where the drops read their binders.
+  Td : Pos
+  Td = MW.Oq false ⊕ [ ix 1 ]
+
+  -- WHERE THE DROPS READ A REPORTED BINDER LIES BEFORE ITS ENDS: under
+  -- the scan's source, before the reported row, a hot row outside it.
+  module ReportPast {y i r} (R : Report y i r) where
+    open Report R using (j; ya; ann; spot; jy)
+
+    T₀J : T₀ ⊑ Jt j Tt
+    T₀J = ⊑-trans {T₀} (⊑-trans {T₀} (⊑-snoc⁺ T₀) (⊑-snoc⁺ (T₀ ⊕ [ ix 0 ]))) (jt-⊑ j Tt)
+
+    T₀D : ∀ zs → T₀ ⊑ (Jt j Td ⊕ zs)
+    T₀D zs = ⊑-trans {T₀} (⊑-trans {T₀} (⊑-trans {T₀} (⊑-snoc⁺ T₀) (⊑-snoc⁺ (T₀ ⊕ [ ix 1 ]))) (jt-⊑ j Td)) (zs , refl)
+
+    jya : Jt j Tt ≺ ya
+    jya = subst (_≺ ya) spot jy
+
+    nT₀ : T₀ ⊑ ya → ⊥
+    nT₀ h = proj₂ ok₃ (inj₂ (inj₂ (inj₂ (inj₂ (ann-hot eh j ann))))) (step (inW (step w-here plain-ix)) plain-ix) (⊑-inside h)
+
+    before : ∀ zs → (Jt j Td ⊕ zs) ≺ ya
+    before zs with ≼-or-≻ ya (Jt j Td ⊕ zs)
+    ... | inj₂ zy′ = zy′
+    ... | inj₁ yz′ with ≼-split {ya} {Jt j Td ⊕ zs} yz′
+    ...   | inj₁ lt = ⊥-elim (nT₀ (conv T₀J (≺→≼ {Jt j Tt} {ya} jya) lt (T₀D zs)))
+    ...   | inj₂ eq = ⊥-elim (nT₀ (subst (T₀ ⊑_) (sym eq) (T₀D zs)))
+
+    past : ∀ zs {k} → Proper (Ann (EnvHeld.bound eh j)) k end → (Jt j Td ⊕ zs) ≺ k
+    past zs {k} pk = ≺-≼-≺ {Jt j Td ⊕ zs} {ya} {k} (before zs) (proj₂ (ann-proper (EnvHeld.bound eh j) ann tt) (proj₁ pk))
+
+  -- A DROP'S ROW: of a binder whose every row, and anything under it,
+  -- lies before it, when the drops read that binder before its end.
+  Dropped : Pos → ℕ → Set₁
+  Dropped y i = Σ Set λ X → Σ (X ∈ Γ) λ j → pos j ≡ i
+              × ((∀ zs {k} → Proper (Ann (EnvHeld.bound eh j)) k end → (Jt j Td ⊕ zs) ≺ k)
+                 → ∀ {y′ a} → Proper (Ann (EnvHeld.bound eh j)) y′ (out a) → ∀ zs → (y′ ⊕ zs) ≺ y)
+
   -- A TRACKER'S REPORT OF ITS BINDER'S END IS FOLLOWED, in the end's
   -- instant, by that binder's drop.
   -- The annotation's end is past its gap row, its first end, and in its
@@ -303,8 +344,7 @@ module CombTrack (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
       b = EnvHeld.bound eh j
       IA = IAn j
 
-      Td : Pos
-      Td = MW.Oq false ⊕ [ ix 1 ]
+      open ReportPast R using (past)
 
       ann′ : Ann b ya (out (proj₁ a , nothing))
       ann′ = subst (λ x → Ann b ya (out (proj₁ a , x))) na ann
@@ -329,30 +369,6 @@ module CombTrack (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
       fy = proj₁ F , λ pk lt → proj₂ F (proj₁ pk) lt
         where F = entered-few (ev (Bound.m b) (annotate (Bound.src b)) (Bound.env b)) (Bound.at b ⊕ [ ix 1 ]) {e = end}
                     (λ {k} {e′} → full {q = yE} {e = end} tt {k} {e′}) aE
-
-      -- Where the watch reads its binders lies under the scan's source, and
-      -- the gap row past it, outside it.
-      T₀J : T₀ ⊑ Jt j Tt
-      T₀J = ⊑-trans {T₀} (⊑-trans {T₀} (⊑-snoc⁺ T₀) (⊑-snoc⁺ (T₀ ⊕ [ ix 0 ]))) (jt-⊑ j Tt)
-
-      T₀D : ∀ zs → T₀ ⊑ (Jt j Td ⊕ zs)
-      T₀D zs = ⊑-trans {T₀} (⊑-trans {T₀} (⊑-trans {T₀} (⊑-snoc⁺ T₀) (⊑-snoc⁺ (T₀ ⊕ [ ix 1 ]))) (jt-⊑ j Td)) (zs , refl)
-
-      jya : Jt j Tt ≺ ya
-      jya = subst (_≺ ya) spot jy
-
-      nT₀ : T₀ ⊑ ya → ⊥
-      nT₀ h = proj₂ ok₃ (inj₂ (inj₂ (inj₂ (inj₂ (gap-hot eh j ann′))))) (step (inW (step w-here plain-ix)) plain-ix) (⊑-inside h)
-
-      before : ∀ zs → (Jt j Td ⊕ zs) ≺ ya
-      before zs with ≼-or-≻ ya (Jt j Td ⊕ zs)
-      ... | inj₂ zy′ = zy′
-      ... | inj₁ yz′ with ≼-split {ya} {Jt j Td ⊕ zs} yz′
-      ...   | inj₁ lt = ⊥-elim (nT₀ (conv T₀J (≺→≼ {Jt j Tt} {ya} jya) lt (T₀D zs)))
-      ...   | inj₂ eq = ⊥-elim (nT₀ (subst (T₀ ⊑_) (sym eq) (T₀D zs)))
-
-      past : ∀ zs {k} → Proper (Ann b) k end → (Jt j Td ⊕ zs) ≺ k
-      past zs {k} pk = ≺-≼-≺ {Jt j Td ⊕ zs} {yE} {k} (≺-trans {Jt j Td ⊕ zs} {ya} {yE} (before zs) ya≺yE) (proj₂ pe (proj₁ pk))
 
       Zp : Pos
       Zp = Zd j Td yE
@@ -401,11 +417,12 @@ module CombTrack (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
           Zv = ≺→≼ {Zp} {v} zv
 
   -- A tracker's row is its binder's annotated row, re-keyed; a drop's
-  -- holds no route.
-  track-row : ∀ {y i r} → M y (Tr i r) → Report y i r ⊎ proj₂ r ≡ 0
-  track-row r with watch-rep m Γ (λ i → there (there (there (there (ρ i))))) env′ (λ j → Ann (EnvHeld.bound eh j))
-                             (λ j → Bound.is (EnvHeld.bound eh j)) (sent-track tk env′ m P r)
-  ... | inj₂ z = inj₂ z
+  -- holds no route, and lies past its binder's rows.
+  track-row : ∀ {y i r} → M y (Tr i r) → Report y i r ⊎ (proj₂ r ≡ 0 × Dropped y i)
+  track-row {y} {i} {r} x with watch-rep m Γ (λ i → there (there (there (there (ρ i))))) env′ (λ j → Ann (EnvHeld.bound eh j))
+                             (λ j → Bound.is (EnvHeld.bound eh j)) (sent-track tk env′ m P x)
+  ... | inj₂ l with Drp.drop-under m env′ g₃ Γ 0 ρ′ (λ j → Ann (EnvHeld.bound eh j)) (λ j → Bound.is (EnvHeld.bound eh j)) LT _ l
+  ...   | X , j , e , u = inj₂ (drops-out m Γ 0 ρ′ env′ l , X , j , sym (trans e (+-identityʳ (pos j))) , u)
   ... | inj₁ (_ , j , c , a , w , tc , refl , refl , sp , wc) =
     inj₁ (record { j = j ; idx = sym (+-identityʳ (pos j)) ; ya = c ; a = a ; ann = tc ; held = refl ; J = w ; sits = refl ; spot = sp ; jy = wc })
 
@@ -615,7 +632,7 @@ module CombTrack (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     held′ : proj₂ r ≡ 0 ⊎ proj₁ r ≡ nameOf q
     held′ with track-row (proj₁ (run-row m₁ y∈))
     ... | inj₁ Rp = WithRep.held′ Rp
-    ... | inj₂ z  = inj₁ z
+    ... | inj₂ (z , _) = inj₁ z
 
   track-held : ∀ rx₁ {q} → Met M rx₁ → (∀ {k e} → (k , e) ∈ rx₁ → k ≺ q) → Nl.¬ OE.TW.Failed q → Few M q
              → (∀ {k e} → M k e → Visible e → After (cursor nothing rx₁) k → q ≼ k) → ∀ {i r} → LastIn i r rx₁

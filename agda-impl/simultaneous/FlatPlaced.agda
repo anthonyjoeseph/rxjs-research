@@ -44,7 +44,7 @@ open import simultaneous.HeldRead using (merge-end)
 open import simultaneous.LaneLocal using (Fit; of-ix)
 open import simultaneous.Layers using (pinby-vis)
 open import simultaneous.CombSent using (closing-value; closer-good)
-open import simultaneous.HeldBase using (EnvHeld; Fresh; Gap; IH; module FlatHots; apart-all; apart-at; gap-hot; fresh-adm)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; Gap; IH; module FlatHots; apart-all; apart-at; ann-hot; fresh-adm)
 open import simultaneous.HeldSrc using (module CombSrc; open-value)
 
 ------------------------------------------------------------------------
@@ -68,7 +68,7 @@ module DeepAt {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : 
     where
       off : ∀ {Y} (j : Y ∈ Γ) → Nl.¬ Gap (EnvHeld.bound eh j) (x ⊕ zs)
       off j (c , r , an , h , nl) with ⊑-cmp (c ⊕ [ ix 1 ]) x h (zs , refl)
-      ... | inj₂ xc = proj₂ ok (lift (gap-hot eh j an)) w (⊑-inside (⊑-trans xc (⊑-snoc⁺ _)))
+      ... | inj₂ xc = proj₂ ok (lift (ann-hot eh j an)) w (⊑-inside (⊑-trans xc (⊑-snoc⁺ _)))
       ... | inj₁ cx = apart-at (proj₁ fx) j (c , r , an , cx , λ l → nl (⊑-trans l (zs , refl)))
 
 ------------------------------------------------------------------------

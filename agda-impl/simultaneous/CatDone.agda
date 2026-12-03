@@ -178,31 +178,31 @@ module CatDone {X Y : Set} (f : X → List Y) (one : ∀ x → length (f x) ≤ 
   done-under : ∀ {c u} → enter C s c (out u) → Q u → Σ Pos λ y → t y end × y ⊑ c
   done-under x qu = let (y , ry , e) = done-at x qu in y , ry , (sub s₁ ∷ ix 1 ∷ ix 0 ∷ [] , e)
 
-  -- EVERY OUTER VALUE, AND ANYTHING UNDER A `sub` READING OF IT, LIES
-  -- BEFORE THE SECOND PART'S ITEM, whoever reads either: the hot's end lies
-  -- past the value, and over the item.
-  below-done : ∀ {r a c u} → t r (out a) → enter C s c (out u) → Q u
-             → ∀ w zs w′ → (r ⊕ (sub w ∷ zs)) ≺ (c ⊕ [ sub w′ ])
-  below-done {r} {a} {c} x xc qu w zs w′ with done-under xc qu
-  ... | y , ry , yc = past-sub {r} {r ⊕ (sub w ∷ zs)} {c ⊕ [ sub w′ ]} (sub w ∷ zs , refl) (≺→≼ {r} {c ⊕ [ sub w′ ]} r≺k) nk
+  -- EVERY OUTER VALUE, AND ANYTHING UNDER IT, LIES BEFORE THE SECOND
+  -- PART'S ITEM: the hot's end lies past the value, and over the item.
+  under-done : ∀ {r a c u} → t r (out a) → enter C s c (out u) → Q u → ∀ zs → (r ⊕ zs) ≺ c
+  under-done {r} {a} {c} x xc qu zs with done-under xc qu
+  ... | y , ry , yc = past-sub {r} {r ⊕ zs} {c} (zs , refl) (≺→≼ {r} {c} r≺c) nc
     where
-      yk : y ⊑ (c ⊕ [ sub w′ ])
-      yk = ⊑-trans {y} {c} {c ⊕ [ sub w′ ]} yc ([ sub w′ ] , refl)
-
       r≺y : r ≺ y
       r≺y with ≼-split {r} {y} (Lawful.proper L ry x)
       ... | inj₁ lt = lt
       ... | inj₂ eq with Lawful.func L x (subst (λ k → t k end) (sym eq) ry)
       ...   | ()
 
-      r≺k : r ≺ (c ⊕ [ sub w′ ])
-      r≺k = ≺-≼-≺ {r} {y} {c ⊕ [ sub w′ ]} r≺y (⊑-≼ {y} {c ⊕ [ sub w′ ]} yk)
+      r≺c : r ≺ c
+      r≺c = ≺-≼-≺ {r} {y} {c} r≺y (⊑-≼ {y} {c} yc)
 
-      nk : ¬ r ⊑ (c ⊕ [ sub w′ ])
-      nk rk with ⊑-cmp r y rk yk
+      nc : ¬ r ⊑ c
+      nc rc with ⊑-cmp r y rc yc
       ... | inj₁ ([] , eq)       = ≺-irrefl {r} (subst (r ≺_) (trans eq (⊕-identityʳ r)) r≺y)
       ... | inj₁ (l ∷ ls , eq)   = Lawful.flat L x (subst (λ k → t k end) eq ry)
       ... | inj₂ yr              = ⊑-≼ {y} {r} yr r≺y
+
+  -- …and before anything a `sub` reading of the item shows.
+  below-done : ∀ {r a c u} → t r (out a) → enter C s c (out u) → Q u
+             → ∀ w zs w′ → (r ⊕ (sub w ∷ zs)) ≺ (c ⊕ [ sub w′ ])
+  below-done {r} {c = c} x xc qu w zs w′ = ≺-trans {r ⊕ (sub w ∷ zs)} {c} {c ⊕ [ sub w′ ]} (under-done x xc qu (sub w ∷ zs)) (≺-ext c [])
 
   before-done : ∀ {r a c u} → t r (out a) → enter C s c (out u) → Q u
               → ∀ w w′ → (r ⊕ [ sub w ]) ≺ (c ⊕ [ sub w′ ])

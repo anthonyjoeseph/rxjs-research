@@ -68,7 +68,7 @@ open import simultaneous.Relabel using (same-mark; same-value)
 open import simultaneous.HeldConnect using (rootOf-ext; early-inst)
 open import simultaneous.HeldTake using (name-ext; ex-ext)
 open import simultaneous.HeldComb using (ev)
-open import simultaneous.HeldBase using (Bound; IH; ih; Ann; Gap; EnvHeld; Fresh; apart-at; apart-all; gap-hot; AShown; a-value; a-end; ann-ev; fresh-adm)
+open import simultaneous.HeldBase using (Bound; IH; ih; Ann; Gap; EnvHeld; Fresh; apart-at; apart-all; ann-hot; AShown; a-value; a-end; ann-ev; fresh-adm)
 open import simultaneous.HeldRead using (read-at; read-end-at)
 open import simultaneous.Routed using (Adm)
 import simultaneous.Routed as Rt
@@ -605,7 +605,7 @@ module ReadPlaced {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {en
       w = join (inj₁ (hy a sh)) here pq
       off : ∀ {Y} (j : Y ∈ Γ) → Nl.¬ Gap (EnvHeld.bound eh j) ((q₁ ⊕ [ sub p ]) ⊕ ws)
       off j (c , r , an , h , nl) with ⊑-cmp (c ⊕ [ ix 1 ]) (q₁ ⊕ [ sub p ]) h (ws , refl)
-      ... | inj₂ qc = proj₂ ok (gap-hot eh j an) w (⊑-inside (⊑-trans qc (⊑-snoc⁺ _)))
+      ... | inj₂ qc = proj₂ ok (ann-hot eh j an) w (⊑-inside (⊑-trans qc (⊑-snoc⁺ _)))
       ... | inj₁ cq with ⊑-snoc q₁ cq
       ...   | inj₁ cq′ = EnvHeld.apart eh i j a sh (c , r , an , cq′ , λ l → nl (⊑-trans l (⊑-trans (⊑-snoc⁺ q₁) (ws , refl))))
       ...   | inj₂ eq with ⊕-injʳ c q₁ eq
