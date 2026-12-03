@@ -633,11 +633,12 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                → σ₁ r (out (instEmit (value a) n′)) → nameOf r ≡ n → ¬ ExI cs′ r
                → ∀ {rs₀} → BProj outerB (opening {A} {B}) OS.J rx₀ rs₀ → Met σ₁ rs₀ → Σ ℕ λ k → cnt rs₀ ≡ (nameOf r , suc k)
   outer-across rx₀ r₁ {r₂} {r} {a} {n′} mx d bk σr nq nx {rs₀} pr₀ rσ₀
-    with OS.run′ (subst (λ d′ → Run (enter d′ P) nothing (rx₀ ++ (r₁ ++ [ qrow ]))) (src-op tk env′ m) (run-prefix (rx₀ ++ (r₁ ++ [ qrow ])) mx₁))
+    with OS.run′ (subst (λ d′ → Run (enter d′ P) nothing (rx₀ ++ (r₁ ++ [ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n′)))) ]))) (src-op tk env′ m) (run-prefix (rx₀ ++ (r₁ ++ [ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n′)))) ]))
+           (subst (Met M) (trans (cong (rx₀ ++_) (sym (++-assoc r₁ [ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n′)))) ] r₂))) (sym (++-assoc rx₀ (r₁ ++ [ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n′)))) ]) r₂))) mx)))
   ... | rsA , prA , rσA , _ with bproj-++ rx₀ prA
   ...   | rsa , rsb , refl , pa , pb with bproj-snoc r₁ pb
   ...     | rs₁ , y , x , pm , refl , qy , _ with ⊕-injˡ r y qy
-  ...       | refl with bproj-det fu pa pr₀ refl (λ i → proj₁ (run-row∈ rσA (∈-++⁺ˡ i))) (λ i → proj₁ (run-row∈ rσ₀ i))
+  ...       | refl with bproj-det (λ {y} {e} {e′} s s′ → InvAt.func I₁ (proj₁ s) (proj₁ s′)) pa pr₀ refl (λ i → proj₁ (run-row∈ rσA (∈-++⁺ˡ i))) (λ i → proj₁ (run-row∈ rσ₀ i))
   ...         | refl with InvAt.func I₁ (proj₁ (proj₁ (run-row∈ rσA (∈-++⁺ʳ rs₀ (∈-++⁺ʳ rs₁ (here refl)))))) (proj₁ σr)
   ...           | refl with Held.covered H₁ (σ₁-run rσA) (rs₀ ++ rs₁) [] (sym (++-assoc rs₀ rs₁ _)) c-value
                                (λ e → nx (exI-root (rootOf-ext r [ sub OS.J ]) (ex-exI (ex-below [ sub OS.J ] e))))
@@ -646,15 +647,6 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   ...                 | inj₂ (n≡ , i , e) = i , cong₂ _,_ (trans (sym n≡) (cong proj₁ cv)) e
   ...                 | inj₁ (q , qi) with bproj-out pm (subst (λ N → (q , out (instEmit (mark begin) N)) ∈ rs₁) (trans (cong proj₁ cv) nq) qi)
   ...                   | _ , refl , ri = ⊥-elim (outer-rebegin rx₀ r₁ mx d bk ri σr nq nx)
-    where
-      qrow : Row
-      qrow = r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n′)))
-
-      mx₁ : Met M ((rx₀ ++ (r₁ ++ [ qrow ])) ++ r₂)
-      mx₁ = subst (Met M) (trans (cong (rx₀ ++_) (sym (++-assoc r₁ [ qrow ] r₂))) (sym (++-assoc rx₀ (r₁ ++ [ qrow ]) r₂))) mx
-
-      fu : ∀ {y e e′} → σ₁ y e → σ₁ y e′ → e ≡ e′
-      fu s s′ = InvAt.func I₁ (proj₁ s) (proj₁ s′)
 
   -- NO OUTER VALUE OF A DROPPED INSTANT OPENS PAST THE DROP, outside the
   -- exempt instants: the outer's count at the drop holds its instant, and
