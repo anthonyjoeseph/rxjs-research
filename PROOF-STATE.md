@@ -250,14 +250,12 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 
 #### THE HELD STREAMS
 
-Untried: a tracker shows its binder's annotated row through the trackers'
-merges and the take, before a position no failure of the take precedes
-with few rows before it; a silent source row is annotated below it; whether a re-begin at empty counters, a reader joining at
-its source's over, is followed by no value of the instant; and whether a
+Untried: whether a re-begin at empty counters, a reader joining at its
+source's over, is followed by no value of the instant; and whether a
 burst carries a value of an instant once the counters have emptied.
 Settled when each is a body or refuted.
 
-Members: `tr-shown`, `ann-silent`, `rejoin-dry`, `burst-open`.
+Members: `rejoin-dry`, `burst-open`.
 
 #### THE BATCH RANK
 

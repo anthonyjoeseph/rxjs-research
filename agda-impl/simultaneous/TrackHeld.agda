@@ -14,7 +14,7 @@ open import Data.List.Relation.Unary.All using (_∷_; lookup)
 open import Data.Bool using (true; false; if_then_else_)
 open import Data.Nat.Properties using (+-suc; +-identityʳ)
 open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ; zero; suc; _+_)
+open import Data.Nat using (ℕ; suc; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -46,19 +46,21 @@ open import simultaneous.Layers using (cursor-snoc; cursor-in; run-has; run-row;
 open import simultaneous.HeldBack using (ann-under)
 open import denotation.Events using (<ᵖ-apart)
 open import simultaneous.ScanLive using (LastIn)
+open import simultaneous.TrackShows using (pos; Jt; map-ev; module Two; module Mapped; module Trk)
+open import simultaneous.HeldBase using (shows-ev)
+open import simultaneous.LaneLocal using (inv-ev)
+open import denotation.Laws.Worlds using (Shows; ok-step; full; inside-⊑)
+open import denotation.Laws.Modulus using (≺→≼; entered-few)
+open import denotation.Laws.Shows using (k-shows; sk-trunc; Step)
+open import denotation.Laws.ShowsOps using (module Take)
+open import denotation.Laws.Lift using (few-lift; few-below)
+open import denotation.EmissionSet using (Truncate; MapT; map-out; map-skip; Work; Bare; skip; pin)
+open import Tree using (mergeᶠ)
+open import Data.Bool using (T; not)
+open import Data.Bool.Properties using (T-≡)
+open import Function using (Equivalence)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; Input; trackers) renaming (past to routes-past)
-
--- Where a binder stands among the binders: the index its tracker reports.
-pos : ∀ {X : Set} {Γ : List Set} → X ∈ Γ → ℕ
-pos (here _)  = zero
-pos (there j) = suc (pos j)
-
--- Where the trackers merged at `s` read a binder's tracker: down the
--- merge's `false` side once per binder before it, then its `true` side.
-Jt : ∀ {X : Set} {Γ : List Set} → X ∈ Γ → Pos → Pos
-Jt (here _)  s = (s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]
-Jt (there j) s = Jt j ((s ⊕ [ ix 1 ]) ⊕ [ ix 1 ])
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; Input; trackers; annotate; going; fed) renaming (past to routes-past)
 
 -- A TRACKER'S ROW names its binder and the row it read: one `sub` below
 -- that row, the routes held past it, read where the trackers read that
@@ -112,7 +114,7 @@ module CombTrack (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p))
                (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
   open FlatHots m ρ op f s env p
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (I-M; module OE; module CS; toM)
+  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (I-M; module OE; module CS; toM; g₃; I-fed; module FM2)
 
   -- Where the scan's source reads the trackers.
   T₀ : Pos
@@ -146,17 +148,105 @@ module CombTrack (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   ... | _ , j , c , a , w , tc , refl , refl , sp , wc =
     record { j = j ; idx = sym (+-identityʳ (pos j)) ; ya = c ; a = a ; ann = tc ; held = refl ; J = w ; sits = refl ; spot = sp ; jy = wc }
 
-  postulate
-    -- A TRACKER SHOWS ITS BINDER'S ANNOTATED ROW past where it reads,
-    -- below that row, before a position no failure of the take precedes,
-    -- with few of its rows before it: a value as its routes, a silent row
-    -- silent. A value of the annotation past where the tracker reads
-    -- bounds the annotated rows it never shows.
-    tr-shown : ∀ {X} (j : X ∈ Γ) → (Σ Pos λ y₀ → Σ (AIE X) λ a₀ → Ann (EnvHeld.bound eh j) y₀ (out a₀) × Jt j T₀ ≺ y₀)
-             → ∀ {Y e₁} → Proper (Ann (EnvHeld.bound eh j)) Y e₁ → (e₁ ≡ end → ⊥) → Jt j T₀ ≺ Y
-             → ∀ {q} → Nl.¬ OE.TW.Failed q → Few CS.M′ q → (Y ⊕ [ sub (Jt j T₀) ]) ≺ q
-             → Nl.¬ Nl.¬ (Σ (Ev (Maybe (Input B))) λ e′ → M (Y ⊕ [ sub (Jt j T₀) ]) e′ × (Visible e₁ → Visible e′)
-                                 × (Visible e′ → Σ Routes λ r′ → e′ ≡ Tr (pos j) r′))
+  -- A TRACKER SHOWS ITS BINDER'S ANNOTATED ROW past where it reads,
+  -- below that row, before a position no failure of the take precedes,
+  -- with few of its rows before it: a value as its routes, a silent row
+  -- silent.  A value of the annotation past where the tracker reads
+  -- bounds the annotated rows it never shows.
+  tr-shown : ∀ {X} (j : X ∈ Γ) → (Σ Pos λ y₀ → Σ (AIE X) λ a₀ → Ann (EnvHeld.bound eh j) y₀ (out a₀) × Jt j T₀ ≺ y₀)
+           → ∀ {Y e₁} → Proper (Ann (EnvHeld.bound eh j)) Y e₁ → (e₁ ≡ end → ⊥) → Jt j T₀ ≺ Y
+           → ∀ {q} → Nl.¬ OE.TW.Failed q → Few CS.M′ q → (Y ⊕ [ sub (Jt j T₀) ]) ≺ q
+           → Nl.¬ Nl.¬ (Σ (Ev (Maybe (Input B))) λ e′ → M (Y ⊕ [ sub (Jt j T₀) ]) e′ × (Visible e₁ → Visible e′)
+                               × (Visible e′ → Σ Routes λ r′ → e′ ≡ Tr (pos j) r′))
+  tr-shown j (y₀ , a₀ , ay₀ , jy₀) {Y} {e₁} py ne jY {q} nf fq yq κ =
+    TS.shown-trk Γ 0 ρ′ (λ j′ → Ann (EnvHeld.bound eh j′)) (λ j′ → Bound.is (EnvHeld.bound eh j′)) LT ShT j T₀ (MG.okL true)
+      (y₀ , entered-few (ev (Bound.m bj) (annotate (Bound.src bj)) (Bound.env bj)) (Bound.at bj ⊕ [ ix 1 ]) {e = out a₀}
+              (λ {k} {e′} → full {q = y₀} {e = out a₀} tt {k} {e′}) ay₀ , jy₀)
+      py ne jY fk Zq λ (e′ , r , b , v₁ , v₂) → fin r b v₁ v₂ κ
+    where
+      ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ _
+      ρ′ i = there (there (there (there (ρ i))))
+
+      bj = EnvHeld.bound eh j
+
+      module TS = Trk m env′ g₃
+
+      LT : ∀ {X} (j′ : X ∈ Γ) → Lawful (Proper (Ann (EnvHeld.bound eh j′)))
+      LT j′ = record
+        { real   = λ x → InvAt.real IA (proj₁ x)
+        ; func   = λ x x′ → InvAt.func IA (proj₁ x) (proj₁ x′)
+        ; flat   = λ x x′ → InvAt.flat IA (proj₁ x) (proj₁ x′)
+        ; proper = λ c y → proj₂ y (proj₁ c)
+        }
+        where
+          b′ = EnvHeld.bound eh j′
+          IA = inv-ev (Bound.m b′) (annotate (Bound.src b′)) (Bound.env b′) (Bound.good b′) (Bound.at b′ ⊕ [ ix 1 ]) (ok-step (Bound.at b′) (Bound.ok b′))
+
+      ShT : ∀ {X} (j′ : X ∈ Γ) → Shows (Ann (EnvHeld.bound eh j′))
+      ShT j′ = shows-ev (Bound.m b′) (annotate (Bound.src b′)) (Bound.env b′) (Bound.good b′) (Bound.at b′ ⊕ [ ix 1 ]) (ok-step (Bound.at b′) (Bound.ok b′))
+        where b′ = EnvHeld.bound eh j′
+
+      Z : Pos
+      Z = Y ⊕ [ sub (Jt j T₀) ]
+
+      Zq : Z ≼ q
+      Zq = ≺→≼ {Z} {q} yq
+
+      -- THE SOURCE, LEVEL BY LEVEL: the take, the merge of its feeds, the
+      -- trackers' feed, the trackers.
+      shTW : Shows OE.TW.TakeT
+      shTW = k-shows λ n → Take.sk-takeT false going (Op.flatMap (mergeᶠ nothing) (λ b → ev m (fed tk b) env′) (Op.of (true ∷ false ∷ [])))
+               P I-fed (sk-trunc (FM2.sk-merge n))
+
+      nf-mono : ∀ {r k} → r ≼ k → Nl.¬ OE.TW.Failed k → Nl.¬ OE.TW.Failed r
+      nf-mono {r} {k} rk nk (w , b′ , x , nb , wr) = nk (w , b′ , x , nb , ≺-≼-≺ {w} {r} {k} wr rk)
+
+      st5 : ∀ {k e} → OE.Fed′ k e → k ≺ q → Nl.¬ Nl.¬ Σ Pos λ z → Σ _ (OE.TW.TakeT z) × Step k z
+      st5 {k} {out b′} r kq κ′ with going b′ in gg
+      ... | true  = κ′ (k , (_ , OE.TW.pass r (Equivalence.from T-≡ gg) (nf-mono (≺→≼ {k} {q} kq) nf)) , inj₁ refl)
+      ... | false = nf (k , b′ , r , subst (λ x → T (not x)) (sym gg) tt , kq)
+      st5 {k} {skip}  r kq κ′ = κ′ (k , (_ , OE.TW.step r (nf-mono (≺→≼ {k} {q} kq) nf)) , inj₁ refl)
+      st5 {k} {end}   r kq κ′ = κ′ (k , (_ , OE.TW.tend r (nf-mono (≺→≼ {k} {q} kq) nf)) , inj₁ refl)
+      st5 {k} {pin s′} r kq κ′ =
+        κ′ (k , (_ , OE.TW.left r (nf-mono {s′} {q} (≺→≼ {s′} {q} (≼-≺-≺ {s′} {k} {q} (⊑-≼ {s′} {k} (inside-⊑ s′ k (pinF r))) kq)) nf) (pinF r)) , inj₁ refl)
+        where pinF = λ {k′} {r′} (x : OE.Fed′ k′ (pin r′)) → proj₂ (InvAt.pinned I-fed x)
+
+      f4 : Few OE.Fed′ q
+      f4 = few-below shTW fq st5
+
+      module MG = Two (λ b → ev m (fed tk b) env′) (λ b → inv-ev m (fed tk b) env′ g₃) (λ b → shows-ev m (fed tk b) env′ g₃) P ok₃
+
+      jt : ℕ × Routes → Maybe (Input B)
+      jt x = just (inj₂ x)
+
+      fedT : ev m (fed tk true) env′ ≡ Op.map jt (ev m tk env′)
+      fedT = map-ev m jt tk env′
+
+      module MP = Mapped jt (enter (ev m tk env′) T₀) (shows-ev m tk env′ g₃ T₀ (MG.okL true))
+
+      fm : Few (Truncate (MapT jt (enter (ev m tk env′) T₀))) q
+      fm = subst (λ d → Few (enter d T₀) q) fedT (MG.down f4 true)
+
+      fk : Few (enter (ev m tk env′) T₀) q
+      fk = MP.down fm
+
+      lift-fed : ∀ {e″} → MapT jt (enter (ev m tk env′) T₀) Z e″ → Work e″ → Nl.¬ Nl.¬ OE.Fed′ Z e″
+      lift-fed {e″} mr w κ′ = few-lift MP.sh fm mr Zq λ tm → MG.lift f4 true (subst (λ d → enter d T₀ Z e″) (sym fedT) tm) w Zq κ′
+
+      lift-tw : ∀ {e″} → OE.TW.TakeT Z e″ → Nl.¬ Nl.¬ M Z e″
+      lift-tw tw κ′ = few-lift shTW fq tw Zq λ t → κ′ (toM t)
+
+      re : ∀ {x : ℕ × Routes} {n r′} → _≡_ {A = Ev (ℕ × Routes)} (out x) (out (n + 0 , r′)) → out (just (inj₂ x)) ≡ Tr n r′
+      re {n = n} {r′} refl = cong (λ k → Tr k r′) (+-identityʳ n)
+
+      fin : ∀ {e′} → enter (ev m tk env′) T₀ Z e′ → Bare e′ → (Visible e₁ → Visible e′) → (Visible e′ → Σ Routes λ r′ → e′ ≡ out (pos j + 0 , r′))
+          → Nl.¬ Nl.¬ (Σ (Ev (Maybe (Input B))) λ e″ → M Z e″ × (Visible e₁ → Visible e″) × (Visible e″ → Σ Routes λ r′ → e″ ≡ Tr (pos j) r′))
+      fin {out x} r _ _ v₂ κ′ = lift-fed (map-out r) tt λ t4 → lift-tw (OE.TW.pass t4 tt (nf-mono Zq nf)) λ mz →
+        κ′ (_ , mz , (λ _ → tt) , λ _ → proj₁ (v₂ tt) , re (proj₂ (v₂ tt)))
+      fin {skip}  r _ v₁ _ κ′ = lift-fed (map-skip r) tt λ t4 → lift-tw (OE.TW.step t4 (nf-mono Zq nf)) λ mz →
+        κ′ (_ , mz , v₁ , λ ())
+      fin {pin _} r () _ _
+      fin {end}   r () _ _
 
   -- PAST THE ROW REPORTED, THE SAME TRACKER SHOWS EACH SOURCE ROW the
   -- binder's source has few rows before and that lies before a position
@@ -171,7 +261,7 @@ module CombTrack (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
               → Nl.¬ Nl.¬ (Σ Path λ zs → Σ (Ev (Maybe (Input B))) λ e′ → M (k ⊕ zs) e′ × (Visible eₖ → Visible e′)
                            × (Visible e′ → Σ Routes λ r′ → e′ ≡ Tr i r′))
   track-shows R {pre} {w} {e} srun (zsₐ , ya≡) {k} sk wk fk lv {q} nf fq kq nu _ κ =
-    ann-under bj sk lv λ (zs , e₁ , pa , ne₁ , ve) →
+    ann-under bj sk lv fk λ (zs , e₁ , pa , ne₁ , ve) →
       tr-shown (Report.j R) (Report.ya R , Report.a R , Report.ann R , subst (_≺ Report.ya R) (Report.spot R) (Report.jy R)) pa ne₁ (jY zs) nf fq (Yq zs) λ (e′ , mz , v₁ , v₂) →
         κ (zs ++ [ sub Jj ] , e′ , subst (λ z → M z e′) (⊕-assoc k zs [ sub Jj ]) mz , (λ v → v₁ (ve v)) ,
            λ v → proj₁ (v₂ v) , subst (λ n → e′ ≡ Tr n (proj₁ (v₂ v))) (Report.idx R) (proj₂ (v₂ v)))
