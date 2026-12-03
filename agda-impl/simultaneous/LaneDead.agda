@@ -367,7 +367,7 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   root-last : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {n Z} (R : Root rx₀ n Z) → (∀ {k e} → (k , e) ∈ rx₀ → k ≺ Z)
             → nameOf Z ≡ n → ¬ ExI cs′ Z
             → Σ Routes λ r → holds n r ≡ true × LastIn (pos (Root.jR R)) r rx₀
-  root-last rx₀ {rest} mx R bz nq nx with last-of (pos (Root.jR R)) rx₀ (Root.f-in R)
+  root-last rx₀ {rest} mx {n} R bz nq nx with last-of (pos (Root.jR R)) rx₀ (Root.f-in R)
   ... | r′ , li@(xs , ys , y′ , eq , nj) = r′ , hd (≼-or-≻ y′ yF) , li
     where
       yF = Root.yf R ⊕ [ sub (Jt (Root.jR R) Tt) ]
