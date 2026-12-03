@@ -43,7 +43,7 @@ open import simultaneous.Readings using (stamped; closed; instantOf; rootOf)
 open import simultaneous.Protocol using (nameStep; lastBegin; subStep; seenSub; Fresh; fresh-all; lb-snoc; ss-snoc; lb-view; seen-sub; named; sub-async; sub-first; done-last; module Leaves; module Split)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Held using (shut)
-open import simultaneous.Routed using (cnt; Ex)
+open import simultaneous.Routed using (cnt; ExI; atI; pastI)
 open import simultaneous.Reach using (module Reached)
 open import simultaneous.Listing using (Listed; listed)
 open import simultaneous.Project using (run-prefix)
@@ -209,16 +209,16 @@ row-of o mx h = proj₁ (run-row mx h)
 -- A VALUE PAST A BEGIN LIES OUTSIDE THE FRAME'S BURST: the subscribe
 -- mark precedes every begin, and every value past it is async.
 begin-async : ∀ {A : Set} (o : SObs [] A) r₁ {r₂ b n y a j} → Met (elaborated o) (r₁ ++ r₂)
-            → (b , out (instEmit (mark Marks.begin) n)) ∈ r₁ → (y , out (instEmit (value a) j)) ∈ r₂ → ¬ Ex (root ∷ []) y
+            → (b , out (instEmit (mark Marks.begin) n)) ∈ r₁ → (y , out (instEmit (value a) j)) ∈ r₂ → ¬ ExI (root ∷ []) y
 begin-async o r₁ {b = b} {y = y} mx bm ym ex with sub-first o (row-of o mx (∈-++⁺ˡ bm)) | ∈-∃++ ym
 ... | ks , _ , xs , ksb | r₂a , r₂b , refl =
   sub-async o xs (row-of o mx (∈-++⁺ʳ r₁ ym))
     (≺-trans {ks} {b} {y} ksb (Split.run-before (r₁ ++ r₂a) (subst (Met (elaborated o)) (sym (++-assoc r₁ r₂a _)) mx) (∈-++⁺ˡ bm)))
     (in-frame ex)
   where
-    in-frame : Ex (root ∷ []) y → instantOf y ≡ frame
-    in-frame (here (_ , r)) = cong instantOf r
-    in-frame (there ())
+    in-frame : ExI (root ∷ []) y → instantOf y ≡ frame
+    in-frame (atI r) = cong instantOf r
+    in-frame (pastI ())
 
 -- PAST THE SUBSCRIBE BURST, A DEAD INSTANT STAYS DEAD at the top: the
 -- count's instant is its last begin's, named for the begin's position,

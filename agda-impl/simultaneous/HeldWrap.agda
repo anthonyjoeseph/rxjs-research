@@ -18,7 +18,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_)
 
 open import Tree using (Obs; cold; merge; of; connected)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Relation.Binary.PropositionalEquality using (refl; sym; subst)
+open import Relation.Binary.PropositionalEquality using (refl; sym; subst; trans)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; out; skip; pin; end; Den; hot; enter; Proper; Few; _≺_; _≼_; ⟦_⟧; module Op;
@@ -33,12 +33,12 @@ open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; ove
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Relations using (Met)
-open import simultaneous.Routed using (Held; HeldD; Early; Ex; cnt; nameOf; c-done)
+open import simultaneous.Routed using (Held; HeldD; Early; Ex; ExI; atI; pastI; cnt; nameOf; c-done)
 open import simultaneous.HeldTake using (module Holds; Inert; i-done)
 open import simultaneous.HeldTo using (HeldTo)
 open import simultaneous.HeldIn using (held-in)
 open import simultaneous.HeldBeside using (sb₀; beside; module Beside)
-open import simultaneous.HeldConnect using (held-conn; held-ex; module ConnRun)
+open import simultaneous.HeldConnect using (held-conn; held-ex; module ConnRun; rootOf-ext)
 open import simultaneous.HeldDefer using (sync-up)
 open import simultaneous.HeldHot using (module HotRead)
 open import simultaneous.HeldClose using (module CatClose; module Close; of-row₁; of-val₁; of-end₁)
@@ -129,13 +129,17 @@ module Closing {A : Set} (D : Den (IE A)) {H : Pos → Set} (p : Pos) (I : InvD 
 held-closing : ∀ {A} (D : Den (IE A)) {H} p cs → InvD H D → Ok H p → Shows (enter D (p ⊕ [ ix 1 ]))
              → Held (enter D (p ⊕ [ ix 1 ])) ((p ⊕ [ ix 1 ]) ∷ cs)
              → Held (Connect.β D closing p) ((p ⊕ [ ix 0 ]) ∷ p ∷ cs)
-held-closing D p cs I ok sh h = CC.held (HR.held-hot (held-ex ex h))
+held-closing D p cs I ok sh h = CC.held (HR.held-hot (held-ex ex exI h))
   where
     open Closing D p I ok sh
 
     ex : ∀ {y} → Ex (r ∷ cs) y → Ex (P ∷ p ∷ cs) y
     ex {y} (here sy) = there (here (sync-up {p} {y} [ ix 1 ] sy))
     ex (there x)     = there (there x)
+
+    exI : ∀ {y} → ExI (r ∷ cs) y → ExI (P ∷ p ∷ cs) y
+    exI (atI e)   = pastI (atI (trans e (rootOf-ext p [ ix 1 ])))
+    exI (pastI x) = pastI (pastI x)
 
 -- A PROGRAM COMPLETED BY A MARK holds what it holds, and its mark lies
 -- where its end did.

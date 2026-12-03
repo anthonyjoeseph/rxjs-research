@@ -244,23 +244,15 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 
 #### THE HELD STREAMS
 
-Past the scan's last drop of an instant (no tracker holding it), no lane
-reads a binder's row of it outside its burst, and no lane's burst of it
-follows. A timer of the lane's world is settled, and a tracker holding the
-instant at the drop contradicts it. Open: no invariant links one binder's
-instants to another's, so nothing says the binder a lane reads holds the
-instant. Settled by an `EnvHeld` field proven at the connect, or a program
-refuting it.
+Past the scan's last drop of an instant (no tracker holding it), outside
+the exempt instants, no lane reads a binder's row of it, and no lane
+subscribed in it emits. Open: the binder a lane reads holds the instant
+(trackers subscribed before it began, but no invariant links one binder's
+instants to another's); the outer holds a lane's instant across the drop.
+Settled by an `EnvHeld` field proven at the connect, or a program refuting
+either.
 
 Members: `origin-held`, `burst-dead`.
-
-#### THE LANES' READS
-
-A lane's world joins only rows of the binders in scope, never the comb's
-own hots. Untried. Settled by induction over the lane program's
-elaboration, or a lane reading the outer or the closer.
-
-Members: `lane-reads`.
 
 #### THE BATCH RANK
 

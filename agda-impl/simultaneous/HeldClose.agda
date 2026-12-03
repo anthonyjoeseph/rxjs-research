@@ -37,7 +37,7 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; completed; begin; value)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Readings using (rootOf)
-open import simultaneous.Routed using (Shut; Held; Idle; Ex; cnt; nameOf; r-completed; c-end)
+open import simultaneous.Routed using (Shut; Held; Idle; Ex; ExI; cnt; nameOf; r-completed; c-end)
 open import simultaneous.HeldConnect using (early-inst; same-refl; rows-refl)
 open import simultaneous.HeldTake using (++-split′; ex-ext; name-ext; under-of; past-end)
 open import simultaneous.HeldComb using (from-++)
@@ -315,7 +315,7 @@ module Close {A : Set} (R : EmissionSet (IE A)) (n₀ : Pos)
       where
         sht : ∀ {rs} → Shape nothing rs → ∀ r₁ r₂ → rs ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0
             → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁
-            → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂ → rootOf y ≡ rootOf q → ¬ Ex cs y → ⊥
+            → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂ → rootOf y ≡ rootOf q → ¬ ExI cs y → ⊥
         sht (open′ run _) r₁ r₂ eq z bq vy rt = Held.shut H run r₁ r₂ eq z bq vy rt
         sht (shut {cb} {r} {t} run yc tl) r₁ r₂ eq z bq vy rt with split₂ r ((mpos cb , out mk₀) ∷ t) r₁ eq
         ... | inj₁ (m , refl , e₂) = λ _ → gone (subst (_ ∈_) (sym e₂) (∈-++⁺ʳ m vy))

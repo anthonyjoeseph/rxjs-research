@@ -21,8 +21,9 @@ open import simultaneous.Relations using (Met)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Routed using (Held; Early; Idle; Ex; nameOf; nm; Valued; opos; cnt; Carried; c-done; c-over; nm-inst)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; ⊕-assoc; Ok; Lawful; Shows; ⊑-snoc; ⊕-identityʳ; ⊑-inside; ok-step; ok-in;
-  _⊑_; InvAt; world-after; W; ⊑-≼; pinby-silent; ⊑-trans; ⊑-refl; ⊑-snoc⁺)
-open import simultaneous.LaneLocal using (inv-ev; inv-leaves; leaves-watch; Fit; proper-fit; held-fit; module LaneReal; late-ext)
+  _⊑_; InvAt; InvD; world-after; W; ⊑-≼; pinby-silent; ⊑-trans; ⊑-refl; ⊑-snoc⁺)
+open import simultaneous.InvReads using (inv-evʳ; watch-r)
+open import simultaneous.LaneLocal using (inv-ev; Fit; proper-fit; held-fit; module LaneReal; late-ext)
 open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; src-stop; Where; Under; AllEnded) renaming (under to w-under; past to w-past)
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
 open import simultaneous.DenRows using (map-out′; hot-out)
@@ -50,7 +51,7 @@ open import simultaneous.HeldBase using (shows-ev; EnvHeld; module FlatHots; IH;
 open import simultaneous.Routed using (Placed; Adm; adm-∪; ok-ix)
 open import denotation.Laws.Worlds using (plain-ix; widen; Anc; anc-trans; world-anc; up; self; plain; l-root; l-in; l-hot; inW) renaming (lead to w-lead; apart to anc-apart)
 open import simultaneous.FlatLanes using (end-last; BProj; past-within; within-of; within₀; co)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; ∈-map⁺)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; closer; combined; laneˢ; each; coldˢ;
   Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; Out; cut; left)
@@ -196,7 +197,8 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   ... | r , dj = r , λ hh w ins → dj (inj₂ (inj₂ (inj₂ (inj₂ hh)))) (widen σ₃ (widen σ₂ (widen σ₁ (widen σ₀ w)))) ins
 
   I-S : InvAt (Hots env) Sw (enter (ev m tk env′) Sw)
-  I-S = inv-leaves m tk env′ (leaves-watch Γ (λ i → there (there (there (there (ρ i))))) env′ (λ j → proj₁ (gd (ρ j)))) Sw ok-S
+  I-S = inv-evʳ m tk env′ (λ i → InvD (Hots env) (lookup env′ i)) (λ n → watch-r Γ (λ i → there (there (there (there (ρ i))))) λ j → proj₁ (gd (ρ (∈-map⁺ AIE j))))
+          (λ i u → u) Sw ok-S
 
   -- WHAT LEADS A WATCH ROW: a position leading where the source reads the
   -- watch, one in that reading's world, or one leading a binder's row.

@@ -27,7 +27,7 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.Relations using (Met; values)
 open import simultaneous.Shut using (r₀)
-open import simultaneous.Routed using (Held; Carried; cnt; Ex; nameOf; Routing; Early; Valued; opos)
+open import simultaneous.Routed using (Held; Carried; cnt; Ex; ExI; nameOf; Routing; Early; Valued; opos)
 open import denotation.Laws.Worlds using (_⊑_)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; count)
@@ -63,7 +63,7 @@ record HeldIn {A : Set} (D : Pos → Set) (t : EmissionSet (IE A)) (cs : List Po
     routing : ∀ {y m n} → t y (out (instEmit (mark m) n)) → Routing m
     shut    : ∀ {rs} → Met t rs → Upto D rs → ∀ r₁ r₂ → rs ≡ r₁ ++ r₂ → proj₂ (L.foldl count r₀ (values r₁)) ≡ 0
             → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (L.foldl count r₀ (values r₁))))) ∈ r₁
-            → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂ → rootOf y ≡ rootOf q → ¬ Ex cs y → ⊥
+            → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂ → rootOf y ≡ rootOf q → ¬ ExI cs y → ⊥
     early   : ∀ {y a n} → t y (out (instEmit (value a) n)) → Early y
     ends    : ∀ {y} → t y end → Early y
     done    : ∀ {y n} → t y (out (instEmit (mark completed) n)) → Early y

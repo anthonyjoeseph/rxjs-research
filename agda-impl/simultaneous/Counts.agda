@@ -29,7 +29,7 @@ open import denotation.Laws.Worlds using (InvAt)
 open import simultaneous.InstEmit using (instEmit; mark; stop; begin; value)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Relations using (Met)
-open import simultaneous.Routed using (Held; Idle; Carried; c-stop; c-value; cnt; nameOf; nm-inst; Ex)
+open import simultaneous.Routed using (Held; Idle; Carried; c-stop; c-value; cnt; nameOf; nm-inst; Ex; ExI)
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Relabel using (ev-out; same-mark; same-value; RowsAt; _∷ᵃ_; []ᵃ; cntAt; splitAt; headAt; memAt; carried-same)
 open import simultaneous.HeldTake using (module TakeBack; ++-split′)
@@ -40,20 +40,21 @@ open import simultaneous.LiveRuns using (pre-noend)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 
 -- WHAT THE COUNT READS AT A ROW, from the rows met before it: a carried
--- row not exempt finds a route of its instant, and a stop a route.
-record Counts {A : Set} (t : EmissionSet (IE A)) (X : Pos → Set) : Set where
+-- row not exempt (`X`) finds a route of its instant, and a stop a route.
+-- A dead instant's exemption (`Z`) is whole instants.
+record Counts {A : Set} (t : EmissionSet (IE A)) (X Z : Pos → Set) : Set where
   field
     cov : ∀ r₁ {y v} → Met t (r₁ ++ [ (y , out v) ]) → Carried (out v) → ¬ X y → Σ ℕ λ k → cnt r₁ ≡ (nameOf y , suc k)
     stp : ∀ r₁ {y n} → Met t (r₁ ++ [ (y , out (instEmit (mark stop) n)) ]) → Σ ℕ λ k → proj₂ (cnt r₁) ≡ suc k
     -- A dead instant stays dead (`Shut`), read up to the value.
     sht : ∀ r₁ r₂ {y a j} → Met t ((r₁ ++ r₂) ++ [ (y , out (instEmit (value a) j)) ]) → proj₂ (cnt r₁) ≡ 0
-        → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁ → rootOf y ≡ rootOf q → ¬ X y → ⊥
+        → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁ → rootOf y ≡ rootOf q → ¬ Z y → ⊥
 
 -- A run met up to one of its rows.
 pre : ∀ {A} {t : EmissionSet A} r₁ {x} r₂ → Met t (r₁ ++ x ∷ r₂) → Met t (r₁ ++ [ x ])
 pre {t = t} r₁ {x} r₂ m = run-prefix (r₁ ++ [ x ]) (subst (Met t) (sym (++-assoc r₁ [ x ] r₂)) m)
 
-counts-held : ∀ {A} {t : EmissionSet (IE A)} {cs} → Held t cs → Counts t (Ex cs)
+counts-held : ∀ {A} {t : EmissionSet (IE A)} {cs} → Held t cs → Counts t (Ex cs) (ExI cs)
 counts-held H = record
   { cov = λ r₁ m c nx → Held.covered H m r₁ [] refl c nx
   ; stp = λ r₁ m → Held.exact H m r₁ [] refl
@@ -73,19 +74,20 @@ module Alike {X : Set} {t u : EmissionSet (IE X)} (to : ∀ {y e} → t y e → 
   idle : Idle u → Idle t
   idle iu mt ne fw aw lw = iu (run mt) ne (few fw) aw λ x v a → lw (from x) v a
 
-  counts : ∀ {Y} → Counts u Y → Counts t Y
+  counts : ∀ {Y Z} → Counts u Y Z → Counts t Y Z
   counts C = record { cov = λ r₁ m → Counts.cov C r₁ (run m) ; stp = λ r₁ m → Counts.stp C r₁ (run m)
                      ; sht = λ r₁ r₂ m → Counts.sht C r₁ r₂ (run m) }
 
 -- A STREAM WHOSE ROWS ARE ITS SOURCE'S, MOVED, counts what its source
 -- counts: the rows before are the source's, relabelled, and the row the
 -- same kind of row.
-counts-at : ∀ {A B : Set} {t : EmissionSet (IE A)} {t′ : EmissionSet (IE B)} {Y Y′ : Pos → Set} (R : Pos → Pos → Set)
+counts-at : ∀ {A B : Set} {t : EmissionSet (IE A)} {t′ : EmissionSet (IE B)} {Y Y′ Z Z′ : Pos → Set} (R : Pos → Pos → Set)
           → (∀ {y′ y} → R y′ y → nameOf y′ ≡ nameOf y)
           → (∀ {y′ y} → R y′ y → Y y → Y′ y′)
+          → (∀ {y′ y} → R y′ y → Z y → Z′ y′)
           → (∀ {rs′} → Met t′ rs′ → Σ _ λ rs → Met t rs × RowsAt R rs′ rs)
-          → Counts t Y → Counts t′ Y′
-counts-at {t = t} {t′} {Y} {Y′} R nmR exR back C = record { cov = cov ; stp = stp ; sht = sht }
+          → Counts t Y Z → Counts t′ Y′ Z′
+counts-at {t = t} {t′} {Y} {Y′} {Z} {Z′} R nmR exR exZ back C = record { cov = cov ; stp = stp ; sht = sht }
   where
     cov : ∀ r₁′ {y v} → Met t′ (r₁′ ++ [ (y , out v) ]) → Carried (out v) → ¬ Y′ y → Σ ℕ λ k → cnt r₁′ ≡ (nameOf y , suc k)
     cov r₁′ m c nx with back m
@@ -106,7 +108,7 @@ counts-at {t = t} {t′} {Y} {Y′} R nmR exR back C = record { cov = cov ; stp 
     rtR {y′} {y} r = cong (_∙ []) (trans (sym (nm-inst (instantOf y′))) (trans (cong instant (nmR r)) (nm-inst (instantOf y))))
 
     sht : ∀ r₁′ r₂′ {y a j} → Met t′ ((r₁′ ++ r₂′) ++ [ (y , out (instEmit (value a) j)) ]) → proj₂ (cnt r₁′) ≡ 0
-        → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁′)))) ∈ r₁′ → rootOf y ≡ rootOf q → ¬ Y′ y → ⊥
+        → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁′)))) ∈ r₁′ → rootOf y ≡ rootOf q → ¬ Z′ y → ⊥
     sht r₁′ r₂′ m z bq iq nx with back m
     ... | rs , run , eq with splitAt eq (r₁′ ++ r₂′) _ refl
     ...   | r₁₂ , _ , refl , e₁₂ , (ry , ev-out same-value) ∷ᵃ []ᵃ with splitAt e₁₂ r₁′ r₂′ refl
@@ -114,7 +116,7 @@ counts-at {t = t} {t′} {Y} {Y′} R nmR exR back C = record { cov = cov ; stp 
     ...       | _ , _ , bq′ , rq , same-mark e =
       Counts.sht C r₁ r₂ run (subst (λ r → proj₂ r ≡ 0) (cntAt e₁) z)
         (subst (λ n → (_ , out (instEmit (mark begin) n)) ∈ r₁) (trans (sym (e refl)) (cong proj₁ (cntAt e₁))) bq′)
-        (trans (sym (rtR ry)) (trans iq (rtR rq))) (λ ex → nx (exR ry ex))
+        (trans (sym (rtR ry)) (trans iq (rtR rq))) (λ ex → nx (exZ ry ex))
 
 -- A TAKE COUNTS WHAT ITS SOURCE COUNTS, where the count carries no row it
 -- fails at: its rows before the cut are its source's, and those under
@@ -140,7 +142,7 @@ module TakeCounts {A : Set} {H : Pos → Set} (incl : Bool) (keep : IE A → Boo
   ...   | inj₁ (n , refl , teq) with tl-val sh (subst ((y , out v) ∈_) (sym teq) (∈-++⁺ʳ n (here refl)))
   ...     | _ , refl = ⊥-elim (nc nk c)
 
-  counts : ∀ {Y} → Counts S Y → Counts Tk Y
+  counts : ∀ {Y Z} → Counts S Y Z → Counts Tk Y Z
   counts C = record
     { cov = λ r₁ m c nx → Counts.cov C r₁ (before r₁ m c) c nx
     ; stp = λ r₁ m → Counts.stp C r₁ (before r₁ m c-stop)

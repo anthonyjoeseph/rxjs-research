@@ -35,6 +35,7 @@ open import Data.Nat using (ℕ; suc)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 import Data.List as L
 open import Data.List.Relation.Unary.Any using (Any)
+import Data.List.Relation.Unary.Any as Any
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
@@ -99,19 +100,44 @@ Sync c y = T (inside c y) × rootOf y ≡ rootOf c
 Ex : List Pos → Pos → Set
 Ex cs y = Any (λ c → Sync c y) cs
 
+-- In the instant of one of the bursts `cs`.
+data InI (y : Pos) : List Pos → Set where
+  atI   : ∀ {c cs} → rootOf y ≡ rootOf c → InI y (c ∷ cs)
+  pastI : ∀ {c cs} → InI y cs → InI y (c ∷ cs)
+
+ExI : List Pos → Pos → Set
+ExI cs y = InI y cs
+
+-- A burst lies in its instant.
+ex-exI : ∀ {cs y} → Ex cs y → ExI cs y
+ex-exI (Any.here (_ , r)) = atI r
+ex-exI (Any.there e)      = pastI (ex-exI e)
+
+-- What a position causes lies in its instant.
+exI-ext : ∀ {cs y} zs → ExI cs y → ExI cs (y ⊕ zs)
+exI-ext {y = _ ∙ _} _  (atI r)   = atI r
+exI-ext {y = _ ∙ _} zs (pastI x) = pastI (exI-ext zs x)
+
 -- The routes a run's rows leave counted.
 cnt : ∀ {A} → List (Pos × Ev (IE A)) → Routes
 cnt rs = L.foldl count r₀ (values rs)
 
 -- A DEAD INSTANT STAYS DEAD: past a point where the run's count holds no
 -- route of the instant it last began, no value of that instant outside
--- the exempt bursts `cs`.  Inside one, the subscription holds the route
--- above; at the top the only burst is the subscribe frame's, which every
--- begin follows.
+-- the instants of the exempt bursts `cs`.  Inside one, the subscription
+-- holds the route above; at the top the only burst is the subscribe
+-- frame's, which every begin follows.
+--
+-- A WHOLE BURST'S INSTANT IS EXEMPT, not the burst alone.  A flatMap
+-- subscribed inside a binder's row subscribes its trackers past that
+-- row: a binder in scope that ends in the instant releases the route a
+-- lane joined from it, the scan stops it with no tracker holding the
+-- instant, and the binder above, still holding it, sends a later row of
+-- the instant the outer and a new lane read with a begin.
 Shut : ∀ {A : Set} → List Pos → EmissionSet (IE A) → Set
 Shut cs t = ∀ {rs} → Met t rs → ∀ r₁ r₂ → rs ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0
           → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁
-          → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂ → rootOf y ≡ rootOf q → ¬ Ex cs y → ⊥
+          → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂ → rootOf y ≡ rootOf q → ¬ ExI cs y → ⊥
 
 -- A row a route carries: a value, a stop, an over, a completion, and the end.
 data Carried {A : Set} : Ev (IE A) → Set where

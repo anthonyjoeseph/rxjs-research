@@ -36,7 +36,7 @@ open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; ove
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Relations using (Met; values; values-++)
 open import simultaneous.Shut using (r₀)
-open import simultaneous.Routed using (Shut; Held; Carried; c-value; c-stop; c-over; c-done; c-end; cnt; Ex; nameOf; nm)
+open import simultaneous.Routed using (Shut; Held; Carried; c-value; c-stop; c-over; c-done; c-end; cnt; Ex; ExI; nameOf; nm)
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Relabel using (Same; same-mark; same-value; EvSame; ev-out; ev-end; RowsAt; []ᵃ; _∷ᵃ_; count-same;
   splitAt; headAt; memAt; carried-same)
@@ -427,6 +427,7 @@ suc-stable {suc k} _  = k , refl
 module Join {A : Set} {t t′ : EmissionSet (IE A)} {cs cs′ : List Pos} (R : Pos → Pos → Set)
             (rt  : ∀ {y′ y} → R y′ y → rootOf y′ ≡ rootOf y)
             (exR : ∀ {y′ y} → R y′ y → Ex cs y → Ex cs′ y′)
+            (exRI : ∀ {y′ y} → R y′ y → ExI cs y → ExI cs′ y′)
             (named′ : ∀ {y n} → t′ y (out (instEmit (mark begin) n)) → n ≡ nameOf y)
             (back : ∀ {rs′} → Met t′ rs′ → ¬ ¬ Joined t R cs′ rs′)
             (H : Held t cs) where
@@ -493,7 +494,7 @@ module Join {A : Set} {t t′ : EmissionSet (IE A)} {cs cs′ : List Pos} (R : P
             → L.map proj₂ js ≡ L.map out (jl (cnt pre) e₀) → RowsAt R rs₁′ ((y₀ , e₀) ∷ rs)
             → ∀ r₁′ r₂′ → js ++ rs₁′ ≡ r₁′ ++ r₂′ → proj₂ (cnt r₁′) ≡ 0
             → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁′)))) ∈ r₁′
-            → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂′ → rootOf y ≡ rootOf q → ¬ Ex cs′ y → ⊥
+            → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂′ → rootOf y ≡ rootOf q → ¬ ExI cs′ y → ⊥
   shut-read {pre} {y₀} {e₀} {rs} {js} {rs₁′} m run jeq ra r₁′ r₂′ eq z bq vy iq nx with ++-split js rs₁′ r₁′ r₂′ eq
   ... | inj₂ (mm , js≡ , _) =
     zero-suc (trans (sym z) (proj₂ (begins-held (λ i → js-begins {r = cnt pre} {e₀} jeq (subst (_ ∈_) (sym js≡) (∈-++⁺ˡ i))) bq)))
@@ -507,7 +508,7 @@ module Join {A : Set} {t t′ : EmissionSet (IE A)} {cs cs′ : List Pos} (R : P
     with src-begin run jeq ra₁ m (λ i → subst (_ ∈_) (trans (++-assoc js r₁″ r₂′) (cong (js ++_) (sym e₂))) (∈-++⁺ˡ i)) bq (cong proj₁ ceq)
   ...         | q₀ , bq₀ , iq₀ =
     Held.shut H run (pre ++ (y₁ , e₁) ∷ r₁ᵗ) r₂ (trans (cong (pre ++_) eq₂) (sym (++-assoc pre ((y₁ , e₁) ∷ r₁ᵗ) r₂)))
-      (trans (sym (cong proj₂ ceq)) z) bq₀ vy₂ (trans (sym (rt ry)) (trans iq (sym iq₀))) (λ ex → nx (exR ry ex))
+      (trans (sym (cong proj₂ ceq)) z) bq₀ vy₂ (trans (sym (rt ry)) (trans iq (sym iq₀))) (λ ex → nx (exRI ry ex))
 
   exact′ : ∀ {rs′} → Met t′ rs′ → ∀ r₁′ {y n} r₂′ → rs′ ≡ r₁′ ++ (y , out (instEmit (mark stop) n)) ∷ r₂′
          → Σ ℕ λ k → proj₂ (cnt r₁′) ≡ suc k
@@ -515,7 +516,7 @@ module Join {A : Set} {t t′ : EmissionSet (IE A)} {cs cs′ : List Pos} (R : P
 
   shut-j : ∀ {rs′} → Met t′ rs′ → Joined t R cs′ rs′ → ∀ r₁′ r₂′ → rs′ ≡ r₁′ ++ r₂′ → proj₂ (cnt r₁′) ≡ 0
          → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁′)))) ∈ r₁′
-         → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂′ → rootOf y ≡ rootOf q → ¬ Ex cs′ y → ⊥
+         → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂′ → rootOf y ≡ rootOf q → ¬ ExI cs′ y → ⊥
   shut-j m jd r₁′ r₂′ eq z {q} bq {y} {a} {j} vy iq nx with jd
   ... | j-late h = out-end (proj₁ (h (subst ((y , _) ∈_) (sym eq) (∈-++⁺ʳ r₁′ vy))))
     where out-end : out (instEmit {A = A} (value a) j) ≡ end → ⊥

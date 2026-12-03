@@ -126,8 +126,8 @@ module Thin {X : Set} (keep : IE X → Bool) (t u : EmissionSet (IE X)) {H : Pos
 
   -- A RUN MET UP TO A ROW THE PROGRAM HOLDS is the program's, its silent
   -- values dropped, so it counts what the program's run counts.
-  counts : ∀ {Y} → (∀ {q v} → t q (out v) → Carried (out v) → u q (out v)) → Counts u Y → Counts t Y
-  counts {Y} kc C = record { cov = cov ; stp = stp ; sht = sht }
+  counts : ∀ {Y Z} → (∀ {q v} → t q (out v) → Carried (out v) → u q (out v)) → Counts u Y Z → Counts t Y Z
+  counts {Y} {Z} kc C = record { cov = cov ; stp = stp ; sht = sht }
     where
       moved : ∀ r₁ {y v} → Met t (r₁ ++ [ (y , out v) ]) → Carried (out v)
             → Σ (List Row) λ r₁′ → Met u (r₁′ ++ [ (y , out v) ]) × cnt r₁ ≡ cnt r₁′ × Thin r₁ r₁′
@@ -175,7 +175,7 @@ module Thin {X : Set} (keep : IE X → Bool) (t u : EmissionSet (IE X)) {H : Pos
       ... | inj₂ (mu , _) = ⊥-elim (moves n n (mu (n , 0)))
 
       sht : ∀ r₁ r₂ {y a j} → Met t ((r₁ ++ r₂) ++ [ (y , out (instEmit (value a) j)) ]) → proj₂ (cnt r₁) ≡ 0
-          → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁ → rootOf y ≡ rootOf q → ¬ Y y → ⊥
+          → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁ → rootOf y ≡ rootOf q → ¬ Z y → ⊥
       sht r₁ r₂ m z {q} bq iq nx with moved (r₁ ++ r₂) m c-value
       ... | _ , m′ , _ , th₁₂ with split r₁ th₁₂
       ...   | r₁′ , r₂′ , refl , th₁ =

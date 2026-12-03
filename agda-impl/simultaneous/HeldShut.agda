@@ -42,7 +42,7 @@ open import simultaneous.InstEmit using (instEmit; mark; value; begin; stop; ove
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Shut using (r₀)
-open import simultaneous.Routed using (Held; Early; Placed; Ex; nameOf; nm; cnt)
+open import simultaneous.Routed using (Held; Early; Placed; ExI; ex-exI; exI-ext; nameOf; nm; cnt)
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.HeldComb using (ev; outRows; init; from; past; lay; lay-in; from-++; run-row; laid-in; laid; ShutRun;
   inv-past; inv-at; exact-past)
@@ -59,7 +59,6 @@ open import simultaneous.HeldSrc using (module CombSrc; between-inst; o-value; o
 open import simultaneous.CombSent using (closing-value)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
 open import Data.Unit using (tt)
-open import simultaneous.HeldTake using (ex-ext)
 open import simultaneous.HeldReal using (module CombReal)
 open import simultaneous.LaneDead using (module LaneDead)
 
@@ -177,7 +176,7 @@ module CombShut (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   rejoin-dry : ∀ rx₁ {q b n rx₂} → Met M (rx₁ ++ (q , out (just (inj₁ (b , instEmit (mark begin) n)))) ∷ rx₂)
              → Flat.at (proj₁ (past op init rx₁)) ≡ n → Flat.spent (proj₁ (past op init rx₁)) ≡ false
              → tot (proj₁ (past op init rx₁)) ≡ 0 → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₁
-             → ∀ {y b′ a j} → (y , out (just (inj₁ (b′ , instEmit (value a) j)))) ∈ rx₂ → nameOf y ≡ n → ¬ Ex cs′ y → ⊥
+             → ∀ {y b′ a j} → (y , out (just (inj₁ (b′ , instEmit (value a) j)))) ∈ rx₂ → nameOf y ≡ n → ¬ ExI cs′ y → ⊥
   rejoin-dry rx₁ {q} {b} {n} {rx₂} mx at sp t0 bk {y} vy ny nx
     with value-lane (proj₁ (run-row∈ mx (∈-++⁺ʳ rx₁ (there vy))))
   ... | refl with last-drop′ op init rx₁ n (nc-of rx₁ mx) at sp t0
@@ -234,17 +233,17 @@ module CombShut (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       → Flat.at (proj₁ (past op init rx₀)) ≡ N → Flat.spent (proj₁ (past op init rx₀)) ≡ false
       → tot (proj₁ (past op init rx₀)) ≡ 0 → ∀ {k} → (k , out (instEmit (mark begin) N)) ∈ outRows op init rx₀
       → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ outRows op (react op (past op init rx₀) (just (inj₁ (b , instEmit (mark begin) N)))) rx₂
-      → nameOf y ≡ N → ¬ Ex cs′ y → ⊥
+      → nameOf y ≡ N → ¬ ExI cs′ y → ⊥
   dry rx₀ {q} {b} {N} {rx₂} mx at sp t0 bk {y} vy ny nx with laid-in op (react op (past op init rx₀) (just (inj₁ (b , instEmit (mark begin) N)))) rx₂ vy
   ... | laid rxa {q′} {x′} rxb {j′} refl vi′ with react-sent op (past op (react op (past op init rx₀) (just (inj₁ (b , instEmit (mark begin) N)))) rxa) x′ vi′
   ...   | passed refl = rejoin-dry rx₀ mx at sp t0 bk (∈-++⁺ʳ rxa (here refl)) (trans (cong nm (sym (rootOf-ext q′ (ix 1 ∷ ix j′ ∷ [])))) ny)
-                          (λ ex → nx (ex-ext (ix 1 ∷ ix j′ ∷ []) ex))
+                          (λ ex → nx (exI-ext (ix 1 ∷ ix j′ ∷ []) ex))
 
   -- A RE-BEGIN PAST THE ROUTES' END is the scan's own, sent with its
   -- counters empty and its instant not over: no value of it follows.
   rebegin : ∀ {rx} → Met M rx → ∀ rs₀ {p′ N} ext → rs₀ ++ (p′ , out (instEmit (mark begin) N)) ∷ ext ≡ outRows op init rx
           → cnt rs₀ ≡ (N , 0) → ∀ {k} → (k , out (instEmit (mark begin) N)) ∈ rs₀
-          → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ ext → nameOf y ≡ N → ¬ Ex cs′ y → ⊥
+          → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ ext → nameOf y ≡ N → ¬ ExI cs′ y → ⊥
   rebegin {rx} mx rs₀ {p′} {N} ext eq c0 bk {y} vy ny nx with cut-lay op init rx rs₀ ext eq
   ... | inj₁ (_ , _ , _ , _ , ())
   ... | inj₂ (rx₀ , q , x , rx₂ , L₀ , ext′ , refl , e₁ , e₄) with lay-in q 0 _ (subst ((p′ , _) ∈_) e₄ (∈-++⁺ʳ L₀ (here refl)))
@@ -265,7 +264,7 @@ module CombShut (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
   -- A VALUE PAST THE ROUTES' END finds the counters empty.
   value-shut : ∀ {rx} → Met M rx → ∀ rs₀ {y a j N} ext → rs₀ ++ (y , out (instEmit (value a) j)) ∷ ext ≡ outRows op init rx
-             → cnt rs₀ ≡ (N , 0) → N ≡ nameOf y → ∀ {k} → (k , out (instEmit (mark begin) N)) ∈ rs₀ → ¬ Ex cs′ y → ⊥
+             → cnt rs₀ ≡ (N , 0) → N ≡ nameOf y → ∀ {k} → (k , out (instEmit (mark begin) N)) ∈ rs₀ → ¬ ExI cs′ y → ⊥
   value-shut {rx} mx rs₀ {y} {N = N} ext eq c0 Ny bk nx with cut-lay op init rx rs₀ ext eq
   ... | inj₁ (_ , _ , _ , _ , ())
   ... | inj₂ (rx₀ , q , x , rx₂ , L₀ , ext′ , refl , e₁ , e₄) with lay-in q 0 _ (subst ((y , _) ∈_) e₄ (∈-++⁺ʳ L₀ (here refl)))
@@ -275,7 +274,7 @@ module CombShut (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
         c0′ = subst (λ r → cnt r ≡ (N , 0)) rs≡ c0
         Nq = trans Ny (cong nm (rootOf-ext q (ix 1 ∷ ix j′ ∷ [])))
         bk′ = subst (λ n → (_ , out (instEmit (mark begin) n)) ∈ outRows op init rx₀) Nq (subst (_ ∈_) rs≡ bk)
-        ne = λ ex → nx (ex-ext (ix 1 ∷ ix j′ ∷ []) ex)
+        ne = λ ex → nx (exI-ext (ix 1 ∷ ix j′ ∷ []) (ex-exI ex))
     in 0≢1+n (trans (sym (cong proj₂ c0′)) (proj₂ (value-open rx₀ mx o-value ne)))
 
   -- A DEAD INSTANT STAYS DEAD: past the point, a value of the instant

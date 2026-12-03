@@ -38,13 +38,14 @@ open import denotation.Laws.BoundedInv using (module BoundedI)
 open import simultaneous.SObs using (lone; lanePart; burstPart; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; value; mark; laneDone; burstEnd)
 open import simultaneous.Relations using (Met)
-open import simultaneous.Routed using (Held; Early; Idle; HeldD; Placed; PlacedD; Adm; Sync; Ex; Carried; c-end; cnt; nameOf)
+open import simultaneous.Routed using (Held; Early; Idle; HeldD; Placed; PlacedD; Adm; Sync; Ex; ExI; atI; pastI; exI-ext; Carried; c-end; cnt; nameOf)
 open import simultaneous.Counts using (idle-row; Counts; module Alike; counts-held; counts-at; module TakeCounts)
 open import simultaneous.HeldTake using (name-ext; sync-ext; ex-ext)
 open import simultaneous.HeldDefer using (sync-up)
 open import simultaneous.RealView using (lane-at)
 open import simultaneous.HeldComb using (ev)
-open import simultaneous.HeldConnect using (early-inst)
+open import simultaneous.HeldConnect using (early-inst; rootOf-ext)
+open import simultaneous.Readings using (rootOf)
 open import simultaneous.HeldTake using (module TakeIdle; module TakeBack)
 open import simultaneous.HeldTo using (IdleTo; Unfailed)
 open import simultaneous.LaneLocal using (inv-ev; EndsEarly; held-fit; module FlatFit; module LaneReal; undone-done; done; of-outer)
@@ -461,12 +462,21 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
     ex-move {y} (here sy)  = inj₁ (sync-ext {s} {y} [ sub z ] (sync-s₁ sy))
     ex-move {y} (there ex) = inj₂ (ex-ext {cs} {y} [ sub z ] ex)
 
+    root-s₁ : rootOf C0.s₁ ≡ rootOf s
+    root-s₁ = trans (rootOf-ext SP.cb [ ix 1 ]) (trans (rootOf-ext ((P ⊕ [ ix 1 ]) ⊕ [ last ]) [ sub SP.sb ])
+      (trans (rootOf-ext (P ⊕ [ ix 1 ]) [ last ]) (trans (rootOf-ext P [ ix 1 ])
+        (trans (rootOf-ext (s ⊕ [ ix 0 ]) [ ix 1 ]) (rootOf-ext s [ ix 0 ])))))
+
+    exI-move : ∀ {y} → ExI (C0.s₁ ∷ cs) y → rootOf (HR.shift y) ≡ rootOf s ⊎ ExI cs (HR.shift y)
+    exI-move {y} (atI r)    = inj₁ (trans (rootOf-ext y [ sub z ]) (trans r root-s₁))
+    exI-move {y} (pastI ex) = inj₂ (exI-ext {cs} {y} [ sub z ] ex)
+
     -- THE MERGE COUNTS WHAT ITS PROGRAM COUNTS, exempt for the lane's burst.
-    mg-counts : Counts Mg (λ y → Sync s y ⊎ Ex cs y)
+    mg-counts : Counts Mg (λ y → Sync s y ⊎ Ex cs y) (λ y → rootOf y ≡ rootOf s ⊎ ExI cs y)
     mg-counts =
       Thin.counts undone Mg HR.Rd (inv-ev m (merged a) env₂ g₂ s ok) (λ rc ry _ → HR.rd-proper ry rc)
         (HR.idle-hot sh-idle) rows-vis rows-few (λ x _ → HR.rd-few x) rows-shown rows-late rows-carried
-        (counts-at HR.Sh (λ { {y = y} refl → name-ext y [ sub z ] }) (λ { refl ex → ex-move ex }) HR.back
+        (counts-at HR.Sh (λ { {y = y} refl → name-ext y [ sub z ] }) (λ { refl ex → ex-move ex }) (λ { refl ex → exI-move ex }) HR.back
           (ST.counts C0.s₁ (proj₂ prog-runs) (λ x _ → sh-vis (proj₂ prog-runs) x) (counts-held (ST.Hp C0.s₁ (proj₂ prog-runs)))))
 
     ----------------------------------------------------------------
@@ -733,8 +743,8 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
 
   -- A LANE COUNTS WHAT ITS PROGRAM COUNTS at an admissible, fresh, early
   -- subscription: its take cuts only at its `laneDone`.
-  counts-sub : ∀ a s → Ok (Hots env₂) s → Fr s → Early s → Counts (enter (fL a) s) (λ y → Sync s y ⊎ Ex cs y)
-  counts-sub a s ok fs es = subst (λ d → Counts (enter d s) (λ y → Sync s y ⊎ Ex cs y)) (sym (ev-take m undone (merged a) env₂))
+  counts-sub : ∀ a s → Ok (Hots env₂) s → Fr s → Early s → Counts (enter (fL a) s) (λ y → Sync s y ⊎ Ex cs y) (λ y → rootOf y ≡ rootOf s ⊎ ExI cs y)
+  counts-sub a s ok fs es = subst (λ d → Counts (enter d s) (λ y → Sync s y ⊎ Ex cs y) (λ y → rootOf y ≡ rootOf s ⊎ ExI cs y)) (sym (ev-take m undone (merged a) env₂))
     (TakeCounts.counts true undone (ev m (merged a) env₂) s (inv-ev m (merged a) env₂ g₂ s ok) done-free (Rows.mg-counts a s ok fs es))
 
   -- A `laneDone` moves no route.
@@ -836,7 +846,8 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
   -- A LANE COUNTS WHAT ITS PROGRAM COUNTS, exempt for its own burst.
   lane-counts : ∀ op′ p (ok : Ok (Hots env₂) p) → Fr p → Early p → ∀ {q a k e} (xo : enter dR p q (out a)) (l : View.Lane fL (enter dR p) op′ q a k e)
               → Counts (View.Lane fL (enter dR p) op′ q a) (λ y → Sync (proj₁ (lane-at op′ dR fL Id Il p ok xo l)) y ⊎ Ex cs y)
+                  (λ y → rootOf y ≡ rootOf (proj₁ (lane-at op′ dR fL Id Il p ok xo l)) ⊎ ExI cs y)
   lane-counts op′ p ok fp ep {q} {a} xo l =
     let (s , oks , fs , es , to , from) = lane-sub op′ p ok fp ep xo l
-    in subst (λ c → Counts (View.Lane fL (enter dR p) op′ q a) (λ y → Sync c y ⊎ Ex cs y)) (sub-is op′ p ok fp ep xo l)
+    in subst (λ c → Counts (View.Lane fL (enter dR p) op′ q a) (λ y → Sync c y ⊎ Ex cs y) (λ y → rootOf y ≡ rootOf c ⊎ ExI cs y)) (sub-is op′ p ok fp ep xo l)
          (Alike.counts to from (counts-sub a s oks fs es))

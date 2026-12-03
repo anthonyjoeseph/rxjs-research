@@ -34,7 +34,7 @@ open import adequacy.Up using (conn-reach)
 open import simultaneous.InstEmit using (instEmit; value; mark)
 open import simultaneous.Readings using (rootOf; parent; parent-snoc)
 open import simultaneous.Relations using (Met)
-open import simultaneous.Routed using (Held; Idle; Sync; Ex; Early; Before; Valued; opos)
+open import simultaneous.Routed using (Held; Idle; Sync; Ex; ExI; atI; pastI; Early; Before; Valued; opos)
 open import simultaneous.HeldIn using (HeldIn; Upto)
 open import denotation.Events using (<ᵖ-apart; <ᵖ-shift; <ᵖ-next; <ᵖ-split; <ᵖ-step)
 open import Data.Bool.Properties using (T-≡)
@@ -78,13 +78,13 @@ sync-body {p} {y} (i , eq) =
     ... | false = ⊥-elim (subst T e (denotation.Laws.Worlds.⊑-inside le))
 
 -- Fewer bursts exempt, the same stream holds.
-held-ex : ∀ {A} {t : EmissionSet (IE A)} {cs cs′} → (∀ {y} → Ex cs′ y → Ex cs y) → Held t cs′ → Held t cs
-held-ex wd H = record
+held-ex : ∀ {A} {t : EmissionSet (IE A)} {cs cs′} → (∀ {y} → Ex cs′ y → Ex cs y) → (∀ {y} → ExI cs′ y → ExI cs y) → Held t cs′ → Held t cs
+held-ex wd wdI H = record
   { named   = Held.named H
   ; covered = λ m r₁ r₂ e c nx → Held.covered H m r₁ r₂ e c (λ x → nx (wd x))
   ; exact   = Held.exact H
   ; routing = Held.routing H
-  ; shut    = λ m r₁ r₂ e z bq vy iq nx → Held.shut H m r₁ r₂ e z bq vy iq (λ x → nx (wd x))
+  ; shut    = λ m r₁ r₂ e z bq vy iq nx → Held.shut H m r₁ r₂ e z bq vy iq (λ x → nx (wdI x))
   ; early   = Held.early H
   ; ends    = Held.ends H
   ; done    = Held.done H
@@ -377,7 +377,7 @@ held-conn s F Is IF p ok cs sh h = record
   ; covered = λ m r₁ r₂ e c nx → HeldIn.covered h (back m) (run-few m) r₁ r₂ e c (λ x → nx (ex x))
   ; exact   = λ m → HeldIn.exact h (back m) (run-few m)
   ; routing = λ x → HeldIn.routing h (row x)
-  ; shut    = λ m r₁ r₂ e z bq vy iq nx → HeldIn.shut h (back m) (run-few m) r₁ r₂ e z bq vy iq (λ x → nx (ex x))
+  ; shut    = λ m r₁ r₂ e z bq vy iq nx → HeldIn.shut h (back m) (run-few m) r₁ r₂ e z bq vy iq (λ x → nx (exI x))
   ; early   = λ x → HeldIn.early h (row x)
   ; ends    = λ x → HeldIn.ends h (end-row x)
   ; done    = λ x → HeldIn.done h (row x)
@@ -389,6 +389,10 @@ held-conn s F Is IF p ok cs sh h = record
     ex : ∀ {y} → Ex ((p ⊕ [ ix 0 ]) ∷ p ∷ cs) y → Ex (p ∷ cs) y
     ex {y} (here sy) = here (sync-body {p} {y} sy)
     ex (there x) = x
+
+    exI : ∀ {y} → ExI ((p ⊕ [ ix 0 ]) ∷ p ∷ cs) y → ExI (p ∷ cs) y
+    exI (atI r)   = atI (trans r (rootOf-ext p [ ix 0 ]))
+    exI (pastI x) = x
 
     row : ∀ {y x} → C y (out x) → Connect.β s F p y (out x)
     row (Connecting.body y , _) = y

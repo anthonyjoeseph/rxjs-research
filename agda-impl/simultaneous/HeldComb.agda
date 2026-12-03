@@ -50,7 +50,7 @@ open import simultaneous.SObs using (isZero; outerB; laneB; closeB)
 open import Relation.Nullary using (does)
 import Relation.Nullary as Nl
 open import simultaneous.Readings using (rootOf)
-open import simultaneous.Routed using (Held; Carried; cnt; Ex; nameOf; Early; Valued; opos; Routing; Idle)
+open import simultaneous.Routed using (Held; Carried; cnt; Ex; ExI; nameOf; Early; Valued; opos; Routing; Idle)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Routes; count; Out; Input; react; each;
   cut; unpark; arrive; burstOver; left; begun; overed; stopped; onMark; share; anyHolds; setAt; bump)
@@ -85,11 +85,11 @@ outRows op o ((q , pin _) ∷ rx)  = outRows op o rx
 -- Held, run by run
 
 -- Past a point where a run's count holds no route of the instant it last
--- began, no value of that instant outside the exempt bursts.
+-- began, no value of that instant outside the exempt bursts' instants.
 ShutRun : ∀ {A : Set} → List Pos → List (Pos × Ev (IE A)) → Set
 ShutRun cs rs = ∀ r₁ r₂ → rs ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0
               → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁
-              → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂ → rootOf y ≡ rootOf q → ¬ Ex cs y → ⊥
+              → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂ → rootOf y ≡ rootOf q → ¬ ExI cs y → ⊥
 
 -- What `Held` asks of one run met.
 record RunHeld {A : Set} (cs : List Pos) (rs : List (Pos × Ev (IE A))) : Set where
