@@ -15,9 +15,9 @@ open import Data.List.Properties using (++-assoc; ++-identityʳ; ∷-injective)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.List.Relation.Binary.Prefix.Heterogeneous using (Prefix; []; _∷_)
+open import Data.List.Relation.Binary.Prefix.Heterogeneous using ([]; _∷_)
 open import Data.Maybe using (just; nothing)
-open import Data.Nat using (ℕ; zero; suc; _∸_)
+open import Data.Nat using (ℕ; zero; suc)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Bool using (true; false)
@@ -49,6 +49,7 @@ open import simultaneous.IdleAt using (module SrcLaws)
 open import simultaneous.ScanLive using (holds-at)
 open import denotation.Read using () renaming (_∷_ to _∷ᴿ_)
 open import simultaneous.ColdRuns using (beg-open)
+open import simultaneous.Prefixes using (prefix-ext)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; count; holds)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past)
@@ -80,19 +81,14 @@ last-in []       {ys = _ ∷ _ ∷ _}   ()
 last-in (x ∷ xs) {ys = []}          refl = there (∈-++⁺ʳ xs (here refl))
 last-in (x ∷ xs) {ys = _ ∷ ys}      eq   = last-in xs {ys = ys} (proj₂ (∷-injective eq))
 
--- A prefix is a cut.
-pre++ : ∀ {A : Set} {xs ys : List A} → Prefix _≡_ xs ys → Σ (List A) λ zs → ys ≡ xs ++ zs
-pre++ []                = _ , refl
-pre++ (refl ∷ p) with pre++ p
-... | zs , refl = zs , refl
-
-tf : true ≡ false → ⊥
-tf ()
-
 holds-suc : ∀ n k → holds n (n , suc k) ≡ true
 holds-suc n k with n ≟ᵖ n
 ... | yes _ = refl
 ... | no ne = ⊥-elim (ne refl)
+
+held-false : ∀ n k → holds n (n , suc k) ≡ false → ⊥
+held-false n k e with trans (sym (holds-suc n k)) e
+... | ()
 
 -- A count holding no instant `n` past one row that held it: a begin of
 -- another instant, or a drop to zero of this one.
@@ -109,21 +105,21 @@ drop {X} {n} (m , k) x h h′ with holds-at {n} {m , k} h
         bc : (Σ ℕ λ j → count {X} (n , suc k) (instEmit (mark begin) n′) ≡ (n′ , suc j)) → Dec (n′ ≡ n)
            → (Σ Pos λ n″ → instEmit (mark begin) n′ ≡ instEmit (mark begin) n″ × (n″ ≡ n → ⊥))
              ⊎ (proj₁ (count {X} (n , suc k) (instEmit (mark begin) n′)) ≡ n × proj₂ (count {X} (n , suc k) (instEmit (mark begin) n′)) ≡ 0)
-        bc (j , ce) (yes eqn) = ⊥-elim (tf (trans (sym (holds-suc n j))
-                                  (trans (cong (holds n) (trans (cong (λ m → (m , suc j)) (sym eqn)) (sym ce))) e)))
+        bc (j , ce) (yes eqn) = ⊥-elim (held-false n j
+                                  (trans (cong (holds n) (trans (cong (λ m → (m , suc j)) (sym eqn)) (sym ce))) e))
         bc _        (no ne)   = inj₁ (n′ , refl , ne)
     go (suc zero)    _ (instEmit (mark stop) _) e = inj₂ (refl , refl)
-    go (suc (suc k)) _ (instEmit (mark stop) _) e = ⊥-elim (tf (trans (sym (holds-suc n k)) e))
+    go (suc (suc k)) _ (instEmit (mark stop) _) e = ⊥-elim (held-false n k e)
     go (suc k) _ (instEmit (mark over) _)            e = inj₂ (refl , refl)
-    go (suc k) _ (instEmit (mark outerOpen) _)       e = ⊥-elim (tf (trans (sym (holds-suc n k)) e))
-    go (suc k) _ (instEmit (mark outerClose) _)      e = ⊥-elim (tf (trans (sym (holds-suc n k)) e))
-    go (suc k) _ (instEmit (mark laneStart) _)       e = ⊥-elim (tf (trans (sym (holds-suc n k)) e))
-    go (suc k) _ (instEmit (mark (laneDone _)) _)    e = ⊥-elim (tf (trans (sym (holds-suc n k)) e))
-    go (suc k) _ (instEmit (mark burstEnd) _)        e = ⊥-elim (tf (trans (sym (holds-suc n k)) e))
-    go (suc k) _ (instEmit (mark outerDone) _)       e = ⊥-elim (tf (trans (sym (holds-suc n k)) e))
-    go (suc k) _ (instEmit (mark subscribed) _)      e = ⊥-elim (tf (trans (sym (holds-suc n k)) e))
-    go (suc k) _ (instEmit (mark completed) _)       e = ⊥-elim (tf (trans (sym (holds-suc n k)) e))
-    go (suc k) _ (instEmit (value _) _)              e = ⊥-elim (tf (trans (sym (holds-suc n k)) e))
+    go (suc k) _ (instEmit (mark outerOpen) _)       e = ⊥-elim (held-false n k e)
+    go (suc k) _ (instEmit (mark outerClose) _)      e = ⊥-elim (held-false n k e)
+    go (suc k) _ (instEmit (mark laneStart) _)       e = ⊥-elim (held-false n k e)
+    go (suc k) _ (instEmit (mark (laneDone _)) _)    e = ⊥-elim (held-false n k e)
+    go (suc k) _ (instEmit (mark burstEnd) _)        e = ⊥-elim (held-false n k e)
+    go (suc k) _ (instEmit (mark outerDone) _)       e = ⊥-elim (held-false n k e)
+    go (suc k) _ (instEmit (mark subscribed) _)      e = ⊥-elim (held-false n k e)
+    go (suc k) _ (instEmit (mark completed) _)       e = ⊥-elim (held-false n k e)
+    go (suc k) _ (instEmit (value _) _)              e = ⊥-elim (held-false n k e)
 
 -- A row an annotated row shows past a lane.
 data Kind {X : Set} : Ev (IE X) → Set where
@@ -155,8 +151,8 @@ module Holds {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
            → Rl ya wa → Rl yb wb → ya ≼ yb → Σ (List Row) λ zs → pb ++ [ (wb , eb) ] ≡ (pa ++ [ (wa , ea) ]) ++ zs
   in-order {pa} {wa} {ea} {pb} {wb} {eb} {ya} {yb} ma mb (za , refl) (zb , refl) ab
     with run-det (λ x _ x′ _ → InvAt.func IS x x′) ma mb
-  ... | inj₁ p = pre++ p
-  ... | inj₂ p with pre++ p
+  ... | inj₁ p = prefix-ext p
+  ... | inj₂ p with prefix-ext p
   ...   | [] , e = [] , trans (sym (++-identityʳ _)) (trans (sym e) (sym (++-identityʳ _)))
   ...   | z ∷ zs , e = ⊥-elim (unflat IS sb sa ba (between zb ba (back (≼-split {wa} {wb ⊕ zb} wab))))
     where
@@ -184,7 +180,8 @@ module Holds {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
     fails P {w} {e} {rest} eq bq h h′ = go e eq h′
       where
         same : ∀ {e′} → cnt (P ++ [ (w , e′) ]) ≡ cnt P → holds n (cnt (P ++ [ (w , e′) ])) ≡ false → ⊥
-        same s f = tf (trans (sym h) (trans (sym (cong (holds n) s)) f))
+        same s f with trans (sym h) (trans (sym (cong (holds n) s)) f)
+        ... | ()
         go : ∀ e′ → rs ≡ P ++ (w , e′) ∷ rest → holds n (cnt (P ++ [ (w , e′) ])) ≡ false → ⊥
         go end     _ f = same (from-++ r₀ P [ (w , end) ]) f
         go skip    _ f = same (from-++ r₀ P [ (w , skip) ]) f

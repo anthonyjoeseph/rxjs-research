@@ -47,7 +47,7 @@ open import simultaneous.Layers using (run-tail; run-after) renaming (run-row to
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.LaneLocal using (Fit; Fine)
 open import simultaneous.LaneEpoch using (module Lanes)
-open import simultaneous.FlatLanes using (Tg; BProj; module BProj; keep; drop; tagged; brTag)
+open import simultaneous.FlatLanes using (Tg; BProj; module BProj; keep; drop; tagged)
 open import simultaneous.LaneSplit using (Ln)
 open import simultaneous.HeldBase using (EnvHeld; module FlatHots; IH; Fresh)
 open import simultaneous.HeldComb using (ev; init; past; from-++)

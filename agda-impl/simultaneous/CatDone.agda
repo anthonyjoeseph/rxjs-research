@@ -28,7 +28,7 @@ open import denotation.Position using (Pos; ix; sub; last; _⊕_)
 open import denotation.EmissionSet using (out; end; EmissionSet; Den; hot; enter; shown; ended; late; at-out; on-out;
   module Op; module Merge; module Bounded; module Values; _≺_; _≼_; Few)
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≺-irrefl; ≺-absurd; ≼-refl; ≼-split; ≺→≼; ≺-≼-≺; ≼-or-≻)
-open import denotation.Laws.Worlds using (Lawful; ⊕-assoc; _⊑_; ⊑-trans; ⊑-cmp; ⊑-≼; ⊕-identityʳ)
+open import denotation.Laws.Worlds using (Lawful; ⊕-assoc; _⊑_; ⊑-cmp; ⊑-≼; ⊕-identityʳ)
 open import denotation.Laws.Count using (⊑?)
 open import denotation.Laws.Worlds.Leaves using (of-in; of-reach; of-end; of-end-row; of-rows; of-func)
 open import simultaneous.DenRows using (of-mem)
