@@ -73,6 +73,7 @@ open import simultaneous.HeldLanes using (module CombLanes)
 open import simultaneous.HeldLaneRoutes using (module LaneRoutes)
 open import simultaneous.LaneHold using (module LaneHold)
 open import simultaneous.LaneTot using (module LaneTot; bproj-in; bproj-out)
+open import simultaneous.LaneQueued using (module Queued)
 open import simultaneous.HeldJoin using (cnt-begin)
 open import denotation.Laws.Worlds using (⊕-assoc)
 open import simultaneous.TrackHeld using (module CombTrack)
@@ -115,6 +116,7 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   open LaneTot m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (row-emit; lanes-of; room-opened; room-tot; room-at; ro-inj; cv-in; none-past-at)
   open CombTrack m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Tt; Tr; track-row; IAn; Td; module ReportPast)
   open Lanes {B} op Own (LaneMark laneStart) DoneMark act LaneEmit using (OC; oc-total; oc[]; oc-in; oc-out)
+  open Queued m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (module CH)
 
   -- A lane's emit is one emit.
   private
@@ -548,18 +550,26 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   ... | f-hot hh _ _ hy iy  = ⊥-elim (origin-held rx₀ (subst (Met M) (++-assoc rx₀ r₁ _) mt) d bk (∈-++⁺ʳ r₁ (here refl)) o-lane hh
                                 (⊑-trans hy (⊑-snoc⁺ y)) (trans (instant-⊕ y [ sub LS.J ]) iy) nx nq)
 
-  postulate
-    -- A QUEUED LANE'S ROW IN ITS SUBSCRIPTION'S INSTANT, ONE THE OUTER'S
-    -- OWN TIMER OPENS AND THE OUTER HAS A ROW OF, FOLLOWS AN OUTER BEGIN OF
-    -- IT, outside the exempt instants: the lane ending in the instant that
-    -- freed it met the instant in its own subscription.
-    queued-leads : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Q a y x} → (y ⊕ [ sub LS.J ] , out (Ln x)) ∈ rx₀
-                 → (xo : RO Q (out a)) (l : RV.Lane op Q a y (out x)) → ¬ sub-at xo l ≡ Q ⊕ [ ix 1 ]
-                 → sub-at xo l ⊑ y → instantOf y ≡ instantOf (sub-at xo l)
-                 → ∀ {t e l′} → W HO (c ⊕ [ ix 1 ]) (fired t e ▸ l′) → instantOf y ≡ cascade t e l′
-                 → ∀ {r ev} → σ₁ r ev → instantOf r ≡ cascade t e l′ → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
-                 → ¬ ¬ Σ Pos λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf (y ⊕ [ sub LS.J ])))))) ∈ rx₀
+  -- A QUEUED LANE NEVER SUBSCRIBES IN AN INSTANT THE OUTER'S OWN TIMER
+  -- OPENS WHERE THE OUTER HAS A ROW: its chain's base lane ends in that
+  -- instant outside its subscription, so from a timer of its own world,
+  -- which holds no outer row, or a binder's row, which the outer's timer
+  -- shares no instant with.
+  queued-off : ∀ {Q a k e′} (xo : RO Q (out a)) (l : RV.Lane op Q a k e′) → ¬ sub-at xo l ≡ Q ⊕ [ ix 1 ]
+             → ∀ {t e l′} → W HO (c ⊕ [ ix 1 ]) (fired t e ▸ l′) → instantOf (sub-at xo l) ≡ cascade t e l′
+             → ∀ {r ev} → σ₁ r ev → instantOf r ≡ cascade t e l′ → ⊥
+  queued-off xo l nq {t} {e} {l′} w is {r} σr ir = go (CH.base op xo l nq)
+    where
+      go : CH.Base op (sub-at xo l) → ⊥
+      go B with from (lane-reads (CH.Base.x₀ B) (CH.Base.l₀ B))
+      ... | f-root px iy = CH.Base.out₀ B (⊑-inside px , cong (_∙ []) iy)
+      ... | f-timer wτ iy =
+        proj₂ (lane-ok (CH.Base.x₀ B) (CH.Base.l₀ B)) (inj₂ (inj₁ (_ , σr))) (w-map bh-lh wτ)
+          (⊑-inside (under-root r (trans ir (trans (sym (trans (sym (CH.chain-inst (CH.Base.chain B))) is)) iy))))
+      ... | f-hot {h} hh _ _ _ iy =
+        proj₂ ok-o (inj₂ (bh-env hh)) (w-map ho-h w) (⊑-inside (under-root h (trans (sym iy) (trans (sym (CH.chain-inst (CH.Base.chain B))) is))))
 
+  postulate
     -- NO QUEUED LANE'S VALUE IN ITS BURST'S INSTANT, OF A DROPPED INSTANT,
     -- PAST THE DROP, outside the exempt instants: the route an ended lane
     -- handed it would be held at the drop.
@@ -578,14 +588,14 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   -- OPENS AND THE OUTER HAS A ROW OF, FOLLOWS AN OUTER BEGIN OF IT,
   -- outside the exempt instants.  A lane subscribed at its value had the
   -- value's open met first, and the outer's count there holds the
-  -- instant, from a begin of it; a queued one, `queued-leads`.
+  -- instant, from a begin of it; a queued one subscribes in no such instant.
   lane-sub-leads : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Q a y x} → (y ⊕ [ sub LS.J ] , out (Ln x)) ∈ rx₀
                  → (xo : RO Q (out a)) (l : RV.Lane op Q a y (out x)) → sub-at xo l ⊑ y → instantOf y ≡ instantOf (sub-at xo l)
                  → ∀ {t e l′} → W HO (c ⊕ [ ix 1 ]) (fired t e ▸ l′) → instantOf y ≡ cascade t e l′
                  → ∀ {r ev} → σ₁ r ev → instantOf r ≡ cascade t e l′ → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
                  → ¬ ¬ Σ Pos λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf (y ⊕ [ sub LS.J ])))))) ∈ rx₀
   lane-sub-leads rx₀ mx {Q} {a} {y} {x} qi xo l px iy w iw σr ir nx with sub-at xo l ≟ᵖ (Q ⊕ [ ix 1 ])
-  ... | no nq′ = queued-leads rx₀ mx qi xo l nq′ px iy w iw σr ir nx
+  ... | no nq′ = ⊥-elim (queued-off xo l nq′ w (trans (sym iy) iw) σr ir)
   ... | yes sq with ∈-∃++ qi | ro-row xo
   ...   | xs , ys , refl | r′ , _ , σr′ , refl = λ κ → room-opened xs mx′ xo l sq sy λ oa → κ (lift (found oa))
     where
