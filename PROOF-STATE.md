@@ -250,16 +250,14 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 
 #### THE HELD STREAMS
 
-Attempted: each of flatMap's scan counters idle at a wait no failure of
-its source's take precedes, where few rows of the real flatMap before the
-wait say nothing of the rows up to the source's next row, and no row need
-follow; whether a re-begin at empty
-counters, a reader joining at its source's over, is followed by no value
-of the instant; and whether a burst carries a value of an instant once
-the counters have emptied. Settled when each is a body or refuted.
+Untried: a tracker shows each binder row before a position no failure of
+the scan's take precedes, at which few of its rows lie, not only before a
+visible row; whether a re-begin at empty counters, a reader joining at
+its source's over, is followed by no value of the instant; and whether a
+burst carries a value of an instant once the counters have emptied.
+Settled when each is a body or refuted.
 
-Members: `track-shows`, `rejoin-dry`, `burst-open`, `held-clear`,
-`parked-clear`.
+Members: `track-shows`, `rejoin-dry`, `burst-open`.
 
 #### THE BATCH RANK
 

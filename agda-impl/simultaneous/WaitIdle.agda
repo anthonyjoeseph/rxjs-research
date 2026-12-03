@@ -37,7 +37,7 @@ open import denotation.Laws.Modulus using (≼-or-≻; ≺-irrefl; ≼-≺-≺; 
 open import denotation.Laws.Shows using (k-shows; sk-trunc; few-down)
 open import denotation.Laws.ShowsOps using (module Take)
 open import denotation.Laws.Lift using (few-lift)
-open import simultaneous.SObs using (lone; module Elaborate; Flat; closeB)
+open import simultaneous.SObs using (lone; module Elaborate; Flat; closeB; laneB)
 open import simultaneous.InstEmit using (instEmit; mark; outerDone)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Held; Early; Placed; nameOf; nm; cnt)
@@ -56,6 +56,7 @@ open import simultaneous.FlatLanes using (bproj-end)
 open import simultaneous.HeldReal using (module CombReal)
 open import simultaneous.HeldLanes using (module CombLanes)
 open import simultaneous.LaneWait using (module LaneWait)
+open import simultaneous.HeldBurst using (module CombBurst)
 open import Data.List.Relation.Unary.Any using (Any) renaming (map to any-map)
 open import simultaneous.InstEmit using (value)
 
@@ -122,9 +123,10 @@ module CombWait (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
   open FlatHots m ρ op f s env p
   open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (m-rows; I-M; module FM2; module FM4; module FB3; module OS; module CS; module LS; I-fed; toM; mq′; outer-count; outer-idle; few-σ₁; close-done; sh-σ₁; sh-σ₃)
-  open CombReal m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (no-cb; sum-current; done-met-at; src-ends-at; not-after)
-  open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (OpenMark; ro-at)
+  open CombReal m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (no-cb; sum-current; done-met-at; src-ends-at; not-after; held-at; parked-at)
+  open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (OpenMark; ro-at; Upto)
   open LaneWait m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Caught; lane-idle; lane-end-shut)
+  open CombBurst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Few₃; few-shown)
 
   St : List (Pos × Ev (Maybe (Input B))) → Flat Pos
   St rx = proj₁ (past op init rx)
@@ -427,12 +429,60 @@ module CombWait (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     lanes-clear : ∀ rx {v} → Clear rx v → Flat.lanes (St rx) ≡ 0 ⊎ Flat.at (St rx) ≡ nameOf v
     lanes-clear rx C = lanes-run rx C (LS.run′ (subst (λ d → Run (enter d P) nothing rx) (src-op tk env′ m) (Clear.met C)))
 
-  postulate
-    -- THE ROUTES HELD ARE OF A CLEAR WAIT'S INSTANT, OR NONE.
-    held-clear : ∀ rx {v} → Clear rx v → Flat.held (St rx) ≡ 0 ⊎ Flat.at (St rx) ≡ nameOf v
+  -- A CLEAR WAIT IS WHERE THE SCAN STANDS: its rows lie before it, it met
+  -- every visible row before it, and the source shows there each value of
+  -- the outer and of the lanes before it.
+  upto-clear : ∀ rx {v} → Clear rx v → Upto rx v
+  upto-clear rx {v} C = record { met = mt ; below = run-below met aftM ; catch = met-clear rx C ; shows-o = ou ; shows-l = la }
+    where
+      open Clear C
 
-    -- THE ROUTES PARKED ARE OF A CLEAR WAIT'S INSTANT, OR NONE.
+      mt : Met M (rx ++ [])
+      mt = subst (Met M) (sym (++-identityʳ rx)) met
+
+      fv : Few CS.M′ v
+      fv = proj₁ fewM , λ m′ lt → proj₂ fewM (toM m′) lt
+
+      module SO = OS.Rows.Shown₀ OS.dpast (k-shows λ n → FM4.sk-merge n) (k-shows λ n → FB3.Bnd.sk-bounded n 1) (k-shows λ n → FM2.sk-merge n)
+                    shTW (λ r → proj₂ (InvAt.pinned I-fed r)) nf fv (OS.dshow sh-σ₁)
+      module SL = LS.Rows.Shown₀ LS.dpast (k-shows λ n → FM4.sk-merge n) (k-shows λ n → FB3.Bnd.sk-bounded n 1) (k-shows λ n → FM2.sk-merge n)
+                    shTW (λ r → proj₂ (InvAt.pinned I-fed r)) nf fv (LS.dshow sh-σ₃)
+
+      at : ∀ {z′ e″ k e} → M z′ e″ → z′ ≡ k × e″ ≡ e → M k e
+      at mo (refl , refl) = mo
+
+      ou : ∀ {r x} → σ₁ r (out x) → (r ⊕ [ sub OS.J ]) ≺ v → ¬ ¬ M (r ⊕ [ sub OS.J ]) (out (OS.g x))
+      ou σr jv κ = SO.shown-before σr jv λ (_ , _ , mo , _ , _ , pn) → κ (at (toM mo) (pn refl))
+
+      la : ∀ {y x} → σ₃ y (out x) → (y ⊕ [ sub LS.J ]) ≺ v → ¬ ¬ M (y ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x))))
+      la σy jv κ = SL.shown-before σy jv λ (_ , _ , mo , _ , _ , pn) → κ (at (toM mo) (pn refl))
+
+  -- Few lane rows before each instant before a clear wait.
+  few-clear : ∀ rx {v} → Clear rx v → Few₃ v
+  few-clear rx {v} C = few-shown fewM λ σk kv κ → SL.shown-before σk kv λ (z , e″ , mo , st , zv , _) → κ (z , e″ , mo , st , zv)
+    where
+      open Clear C
+
+      fv : Few CS.M′ v
+      fv = proj₁ fewM , λ m′ lt → proj₂ fewM (toM m′) lt
+
+      module SL = LS.Rows.Shown₀ LS.dpast (k-shows λ n → FM4.sk-merge n) (k-shows λ n → FB3.Bnd.sk-bounded n 1) (k-shows λ n → FM2.sk-merge n)
+                    shTW (λ r → proj₂ (InvAt.pinned I-fed r)) nf fv (LS.dshow sh-σ₃)
+
+  -- THE ROUTES HELD ARE OF A CLEAR WAIT'S INSTANT, OR NONE. Opaque, as
+  -- `outer-clear`.
+  opaque
+    held-clear : ∀ rx {v} → Clear rx v → Flat.held (St rx) ≡ 0 ⊎ Flat.at (St rx) ≡ nameOf v
+    held-clear rx {v} C = held-at rx (upto-clear rx C) (Clear.fewR C) (src-ends-at (Clear.nf C) fv) (few-clear rx C)
+      where
+        fv : Few CS.M′ v
+        fv = proj₁ (Clear.fewM C) , λ m′ lt → proj₂ (Clear.fewM C) (toM m′) lt
+
+  -- THE ROUTES PARKED ARE OF A CLEAR WAIT'S INSTANT, OR NONE. Opaque, as
+  -- `outer-clear`.
+  opaque
     parked-clear : ∀ rx {v} → Clear rx v → Flat.parked (St rx) ≡ 0 ⊎ Flat.at (St rx) ≡ nameOf v
+    parked-clear rx C = parked-at rx (upto-clear rx C) (Clear.noend C) (Clear.nf C) (Clear.fewM C) (Clear.later C)
 
   flat-clear : ∀ rx {v} → Clear rx v → tot (St rx) ≡ 0 ⊎ Flat.at (St rx) ≡ nameOf v
   flat-clear rx C = sum-current (Flat.outer (St rx)) (Flat.lanes (St rx)) (Flat.held (St rx)) (Flat.parked (St rx))

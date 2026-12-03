@@ -47,7 +47,7 @@ import denotation.Laws.ShowsJoin as SJ
 open import denotation.Laws.Count using (reach-down)
 import simultaneous.LaneLayers as LaneLayers
 import simultaneous.LaneStart as LaneStart
-open import denotation.Laws.Modulus using (entered-few; T-not; ≺-irrefl; ≼-split; ≺→≼; ≺-≼-≺; ≺-ext; ≺-trans; ≼-≺-≺; ≼-or-≻; ≺-absurd; ≼-refl)
+open import denotation.Laws.Modulus using (entered-few; T-not; ≺-irrefl; ≼-split; ≺→≼; ≺-≼-≺; ≺-ext; ≺-trans; ≼-≺-≺; ≼-or-≻; ≺-absurd)
 open import denotation.Events using (<ᵖ-part; <ᵖ-between)
 open import Data.Bool.Properties using (T-≡)
 open import Function using (Equivalence; _|>′_)
@@ -84,7 +84,7 @@ open import Tree using (Obs; FlatOp; map; connected; takeWhile; switchᶠ)
 
 open import simultaneous.LaneCount using (module Count; kCut)
 open import simultaneous.ScanCount using (rowKind; markAct)
-open import Data.List.Membership.Propositional.Properties using (∈-∃++)
+open import Data.List.Membership.Propositional.Properties using (∈-∃++; ∈-++⁻)
 open import simultaneous.HeldSrc using (module CombSrc; open-mark)
 open import simultaneous.LaneCount using (kStart; kDone)
 open import simultaneous.ScanCount using (markQue; past-queue; row-start; que-cut)
@@ -199,8 +199,8 @@ lane-of f o switchᶠ           nb l = l
 lane-of f o exhaustᶠ          nb l = l
 
 -- A list split around a row, regrouped at the row.
-end-shape : ∀ {X : Set} (a₁ : List X) c b₁ x ys z r₂ → ((a₁ ++ c ∷ b₁) ++ x ∷ ys) ++ z ∷ r₂ ≡ a₁ ++ c ∷ ((b₁ ++ x ∷ ys) ++ z ∷ r₂)
-end-shape a₁ c b₁ x ys z r₂ = trans (cong (_++ z ∷ r₂) (++-assoc a₁ (c ∷ b₁) (x ∷ ys))) (++-assoc a₁ (c ∷ (b₁ ++ x ∷ ys)) (z ∷ r₂))
+end-shape : ∀ {X : Set} (a₁ : List X) c b₁ x ys W → ((a₁ ++ c ∷ b₁) ++ x ∷ ys) ++ W ≡ a₁ ++ c ∷ ((b₁ ++ x ∷ ys) ++ W)
+end-shape a₁ c b₁ x ys W = trans (cong (_++ W) (++-assoc a₁ (c ∷ b₁) (x ∷ ys))) (++-assoc a₁ (c ∷ (b₁ ++ x ∷ ys)) W)
 
 -- A list holding a row is not empty.
 held-nonempty : ∀ {X : Set} (b₁ : List X) {x ys w} → (b₁ ++ x ∷ ys) ++ w ≡ [] → ⊥
@@ -323,9 +323,9 @@ module CombLanes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     ... | refl = refl
 
   -- The run holds no end before its last row.
-  no-end : ∀ r₁ {z e r₂} → Met M (r₁ ++ (z , e) ∷ r₂) → ∀ xs {x ys} → r₁ ≡ xs ++ x ∷ ys → ∀ {c} → (c , end) ∈ xs → ⊥
-  no-end r₁ {z} {e} {r₂} mt xs {x} {ys} refl i with ∈-∃++ i
-  ... | a₁ , b₁ , refl = held-nonempty b₁ (end-last I-M a₁ (subst (Met M) (end-shape a₁ _ b₁ x ys (z , e) r₂) mt))
+  no-end : ∀ r₁ {W} → Met M (r₁ ++ W) → ∀ xs {x ys} → r₁ ≡ xs ++ x ∷ ys → ∀ {c} → (c , end) ∈ xs → ⊥
+  no-end r₁ {W} mt xs {x} {ys} refl i with ∈-∃++ i
+  ... | a₁ , b₁ , refl = held-nonempty b₁ (end-last I-M a₁ (subst (Met M) (end-shape a₁ _ b₁ x ys W) mt))
 
   -- A ROW OF THE REAL FLATMAP'S VALUES IS A LANE'S, run and not cut there.
   opaque
@@ -574,37 +574,82 @@ module CombLanes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     shown-at : ∀ {z′ e″ k e} → M z′ e″ → z′ ≡ k × e″ ≡ e → M k e
     shown-at mo (refl , refl) = mo
 
-    open-caught : ∀ r₁ {z e r₂} → Met M (r₁ ++ (z , e) ∷ r₂) → ∀ {r a n} → σ₁ r (out (instEmit (value a) n)) → (r ⊕ [ sub OS.J ]) ≺ z
-                → M (r ⊕ [ sub OS.J ]) (out (OS.g (instEmit (value a) n))) → Any (OpenMark (ro-at r)) r₁
-    open-caught r₁ mt {r} {a} {n} σr jz mo with run-catch r₁ mt mo tt tt jz
-    ... | a₁ , b₁ , e₁ , refl with InvAt.func I-M (proj₁ (run-row∈ mt (∈-++⁺ˡ (∈-++⁺ʳ a₁ (here refl))))) mo
-    ...   | refl = any-++ʳ a₁ (here (a , r , n , σr , refl , refl))
+  -- PAST ITS ROWS, THE SCAN MEETS EVERY VISIBLE ROW OF THE SOURCE BEFORE `z`.
+  Catch : List Row → Pos → Set
+  Catch r₁ z = ∀ {y e} → M y e → Visible e → y ≺ z → (y , e) ∈ r₁
 
-  -- A VALUE THE SOURCE MEETS AT OR PAST `z`.
-  OutPast : Pos → Set
-  OutPast z = Σ Pos λ w → Σ (Maybe (Input B)) λ v → M w (out v) × z ≼ w
+  -- Before a row it meets.
+  row-catch : ∀ r₁ {z e W} → Met M (r₁ ++ (z , e) ∷ W) → Catch r₁ z
+  row-catch r₁ mt {y} {e} my vy yz with run-catch r₁ mt my vy tt yz
+  ... | a₁ , b₁ , e₁ , refl with InvAt.func I-M (proj₁ (run-row∈ mt (∈-++⁺ˡ (∈-++⁺ʳ a₁ (here refl))))) my
+  ...   | refl = ∈-++⁺ʳ a₁ (here refl)
 
-  -- AN OUTER VALUE BEFORE A ROW THE SCAN MEETS, WITH A VALUE MET AT OR
-  -- PAST IT, HAS ITS `outerOpen` MET BEFORE IT.
-  met-open-at : ∀ r₁ {z e r₂} → Met M (r₁ ++ (z , e) ∷ r₂) → OutPast z → ∀ {r a n} → σ₁ r (out (instEmit (value a) n))
+  -- WHERE THE SCAN STANDS BEFORE `z`: its rows lie before `z`, it meets
+  -- every visible row of the source before `z`, and the source shows each
+  -- value of the outer and of the lanes before `z`.
+  record Upto (r₁ : List Row) (z : Pos) : Set where
+    field
+      {W}   : List Row
+      met   : Met M (r₁ ++ W)
+      below : ∀ {k e} → (k , e) ∈ r₁ → k ≺ z
+      catch : Catch r₁ z
+      shows-o : ∀ {r x} → σ₁ r (out x) → (r ⊕ [ sub OS.J ]) ≺ z → ¬ ¬ M (r ⊕ [ sub OS.J ]) (out (OS.g x))
+      shows-l : ∀ {y x} → σ₃ y (out x) → (y ⊕ [ sub LS.J ]) ≺ z → ¬ ¬ M (y ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x))))
+
+  -- THE SCAN STANDS SO BEFORE EACH VALUE OF THE SOURCE IT MEETS.
+  upto-row : ∀ r₁ {z a W} → Met M (r₁ ++ (z , out a) ∷ W) → Upto r₁ z
+  upto-row r₁ {z} {a} mt = record { met = mt ; below = met-before r₁ mt ; catch = row-catch r₁ mt ; shows-o = ou ; shows-l = la }
+    where
+      mz : M z (out a)
+      mz = proj₁ (run-row∈ mt (∈-++⁺ʳ r₁ (here refl)))
+
+      ou : ∀ {r x} → σ₁ r (out x) → (r ⊕ [ sub OS.J ]) ≺ z → ¬ ¬ M (r ⊕ [ sub OS.J ]) (out (OS.g x))
+      ou {r} σr jz κ = outer-shown σr (mq′ mz) (≺→≼ {r ⊕ [ sub OS.J ]} {z} jz) λ (_ , _ , mo , _ , _ , pn) → κ (shown-at (toM mo) (pn refl))
+
+      la : ∀ {y x} → σ₃ y (out x) → (y ⊕ [ sub LS.J ]) ≺ z → ¬ ¬ M (y ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x))))
+      la {y} σy jz κ = lane-shown σy (mq′ mz) (≺→≼ {y ⊕ [ sub LS.J ]} {z} jz) λ (_ , _ , mo , _ , _ , pn) → κ (shown-at (toM mo) (pn refl))
+
+  -- BEFORE ONE OF ITS ROWS, the scan stands so there.
+  upto-at : ∀ {r z} → Upto r z → ∀ xs {k e} ys → r ≡ xs ++ (k , e) ∷ ys → Upto xs k
+  upto-at {z = z} U xs {k} {e} ys refl = record { met = mt′ ; below = met-before xs mt′ ; catch = ct ; shows-o = λ {r} σr jk → Upto.shows-o U σr (kz {r ⊕ [ sub OS.J ]} jk) ; shows-l = λ {y} σy jk → Upto.shows-l U σy (kz {y ⊕ [ sub LS.J ]} jk) }
+    where
+      mt′ : Met M (xs ++ (k , e) ∷ (ys ++ Upto.W U))
+      mt′ = subst (Met M) (++-assoc xs ((k , e) ∷ ys) (Upto.W U)) (Upto.met U)
+
+      kz : ∀ {y} → y ≺ k → y ≺ z
+      kz {y} yk = ≺-trans {y} {k} {z} yk (Upto.below U (∈-++⁺ʳ xs (here refl)))
+
+      ct : Catch xs k
+      ct {y} {e′} my vy yk with ∈-++⁻ xs (Upto.catch U my vy (kz {y} yk))
+      ... | inj₁ i           = i
+      ... | inj₂ (here eq)   = ⊥-elim (≺-irrefl {k} (subst (_≺ k) (cong proj₁ eq) yk))
+      ... | inj₂ (there i) with run-tail xs mt′
+      ...   | _ ∷ᴿ rn = ⊥-elim (≺-absurd {y} {k} yk (run-after rn (∈-++⁺ˡ i)))
+
+  -- PAST ONE OF ITS ROWS, the scan stands so at the next, or where it stood.
+  upto-past : ∀ xs {x ys z} → Upto (xs ++ x ∷ ys) z → Σ Pos λ z′ → Upto (xs ++ [ x ]) z′
+  upto-past xs {x} {[]}          {z} U = z , U
+  upto-past xs {x} {(k , e) ∷ ys}    U = k , upto-at U (xs ++ [ x ]) ys (sym (++-assoc xs [ x ] ((k , e) ∷ ys)))
+
+  -- AN OUTER VALUE BEFORE WHERE THE SCAN STANDS HAS ITS `outerOpen` MET.
+  met-open-at : ∀ r₁ {z} → Upto r₁ z → ∀ {r a n} → σ₁ r (out (instEmit (value a) n))
               → (r ⊕ [ sub OS.J ]) ≺ z → ¬ ¬ Any (OpenMark (ro-at r)) r₁
-  met-open-at r₁ {z} mt (w , _ , mw , zw) {r} σr jz κ =
-    outer-shown σr (mq′ mw) (≺→≼ {r ⊕ [ sub OS.J ]} {w} (≺-≼-≺ {r ⊕ [ sub OS.J ]} {z} {w} jz zw))
-      λ (_ , _ , mo , _ , _ , pn) → κ (open-caught r₁ mt σr jz (shown-at (toM mo) (pn refl)))
+  met-open-at r₁ U {r} {a} {n} σr jz κ =
+    Upto.shows-o U σr jz λ mo → κ (any-map (λ { refl → a , r , n , σr , refl , refl }) (Upto.catch U mo tt jz))
 
   -- AN OUTER VALUE BEFORE A ROW THE SCAN MEETS HAS ITS `outerOpen` MET
   -- BEFORE IT.
   met-open : ∀ r₁ {z v r₂} → Met M (r₁ ++ (z , out v) ∷ r₂) → ∀ {r a n} → σ₁ r (out (instEmit (value a) n))
            → (r ⊕ [ sub OS.J ]) ≺ z → ¬ ¬ Any (OpenMark (ro-at r)) r₁
-  met-open r₁ {z} mt = met-open-at r₁ mt (z , _ , proj₁ (run-row∈ mt (∈-++⁺ʳ r₁ (here refl))) , ≼-refl {z})
+  met-open r₁ mt = met-open-at r₁ (upto-row r₁ mt)
 
   -- EACH VALUE OF THE REAL FLATMAP'S OUTER HAS ITS `outerOpen` MET BY THE
   -- CLOSER'S `outerDone`.
-  open-met : ∀ r₁ {z e r₂} → Met M (r₁ ++ (z , e) ∷ r₂) → ∀ {z₀ n} → M z₀ (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → z₀ ≼ z → OutPast z
+  open-met : ∀ r₁ {z} → Upto r₁ z → ∀ {z₀ n} → M z₀ (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → z₀ ≼ z
            → ∀ {q a} → RO q (out a) → ¬ ¬ Any (OpenMark q) r₁
-  open-met r₁ {z} mt mz₀ le ow xo with ro-row xo
+  open-met r₁ {z} U mz₀ le xo with ro-row xo
   ... | r , _ , σr , refl with close-sent mz₀
-  ...   | c , w′ , σk , refl = met-open-at r₁ mt ow σr (≺-≼-≺ {r ⊕ [ sub OS.J ]} {c ⊕ [ sub w′ ]} {z} (CD.before-done σr (proj₁ σk) OS.J w′) le)
+  ...   | c , w′ , σk , refl = met-open-at r₁ U σr (≺-≼-≺ {r ⊕ [ sub OS.J ]} {c ⊕ [ sub w′ ]} {z} (CD.before-done σr (proj₁ σk) OS.J w′) le)
 
   -- EACH `outerOpen` QUEUES ONE LANE.
   open-one : ∀ {x q q′} → OpenMark q x → OpenMark q′ x → q ≡ q′
@@ -665,13 +710,13 @@ module CombLanes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   ... | refl = ≺-irrefl {y ⊕ [ sub LS.J ]} (subst (λ w → (w ⊕ [ sub LS.J ]) ≺ (y ⊕ [ sub LS.J ])) (sym (start-once xo l l′)) lt)
 
   -- NO `laneStart` OF A LANE PRECEDES ITS OWN IN THE SCAN.
-  start-first : ∀ r₁ {z e r₂} → Met M (r₁ ++ (z , e) ∷ r₂) → ∀ xs x ys → r₁ ≡ xs ++ x ∷ ys → ∀ {q} → LaneMark laneStart q x → ¬ QC.DoneIn [] xs q
+  start-first : ∀ r₁ {W} → Met M (r₁ ++ W) → ∀ xs x ys → r₁ ≡ xs ++ x ∷ ys → ∀ {q} → LaneMark laneStart q x → ¬ QC.DoneIn [] xs q
   start-first r₁ mt xs x ys eq (a , y , n , xo , refl , l) di with find di
   ... | _ , i , (a′ , y′ , n′ , xo′ , refl , l′) = start-twice xo l xo′ l′ (met-before xs (split-met r₁ mt xs _ ys eq) i)
 
   -- EACH `laneStart` THE SCAN MEETS STARTS A LANE IT MET QUEUED, NEVER MET
   -- START, AND NEVER EMPTIED.
-  start-live : ∀ r₁ {z e r₂} → Met M (r₁ ++ (z , e) ∷ r₂) → ∀ xs x ys → r₁ ≡ xs ++ x ∷ ys → rowKind markQue op x ≡ kDone
+  start-live : ∀ r₁ {W} → Met M (r₁ ++ W) → ∀ xs x ys → r₁ ≡ xs ++ x ∷ ys → rowKind markQue op x ≡ kDone
              → ¬ ¬ Σ Pos λ q → LaneMark laneStart q x × QC.Live [] xs q
   start-live r₁ mt xs x ys eq kx κ with row-start op x kx
   ... | k , b , n , refl with lane-mark (run-prefix r₁ mt) {k = k} {b = b} {mk = laneStart} {n = n} (in-r₁ r₁ xs _ ys eq) (inj₁ refl)
@@ -686,14 +731,14 @@ module CombLanes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   -- WITH NO LANE QUEUED BY OR PAST THE CLOSER'S `outerDone`, EACH LANE
   -- OF A BOUNDED MERGE HAS STARTED: its value's `outerOpen` was met before
   -- the mark, and the queue rises at each and falls at each lane's start.
-  queued-started : ∀ {k} → op ≡ mergeᶠ (just k) → ∀ r₁ {z e r₂} → Met M (r₁ ++ (z , e) ∷ r₂) → ∀ {z₀ n} → M z₀ (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → z₀ ≼ z → OutPast z
+  queued-started : ∀ {k} → op ≡ mergeᶠ (just k) → ∀ r₁ {z} → Upto r₁ z → ∀ {z₀ n} → M z₀ (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → z₀ ≼ z
                  → que r₁ ≡ 0 → ∀ {q a} → RO q (out a) → RV.Runs op q → ¬ ¬ AC.StartIn [] r₁ q
-  queued-started bd r₁ mt mz₀ le ow q0 xo rn κ =
-    open-met r₁ mt mz₀ le ow xo λ oi →
-      QC.drained r₁ (λ xs y ys eq → past-queue op init xs y (no-end r₁ mt xs eq))
+  queued-started bd r₁ U mz₀ le q0 xo rn κ =
+    open-met r₁ U mz₀ le xo λ oi →
+      QC.drained r₁ (λ xs y ys eq → past-queue op init xs y (no-end r₁ (Upto.met U) xs eq))
         (λ { (_ , _ , _ , _ , _ , refl) → subst (λ o → markQue o outerOpen ≡ kStart) (sym bd) refl })
         (λ { (_ , _ , _ , _ , refl , _) → refl })
-        (λ _ _ _ _ _ _ → open-one) (start-live r₁ mt) q0 (_ , xo , rn) oi
+        (λ _ _ _ _ _ _ → open-one) (start-live r₁ (Upto.met U)) q0 (_ , xo , rn) oi
         (λ (_ , _ , _ , _ , cb) → let (xc , _ , kc) = find cb in que-cut op xc kc) κ
 
   -- A LANE SUBSCRIBED AT `s` SHOWS ITS `laneStart` under `s`'s first step.
@@ -708,19 +753,14 @@ module CombLanes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
      , LaneLayers.under-trans (LaneLayers.under-⊕ (LaneLayers.under-⊕ (LaneLayers.under-refl q) (ix 1)) (ix 0)) u
 
   -- A `laneStart` the source shows before a row the scan meets is met.
-  start-caught : ∀ r₁ {z e r₂} → Met M (r₁ ++ (z , e) ∷ r₂) → ∀ {q a y₀ n₀} → RO q (out a)
+  start-caught : ∀ r₁ {z} → Catch r₁ z → ∀ {q a y₀ n₀} → RO q (out a)
                → RV.Lane op q a y₀ (out (instEmit (mark laneStart) n₀)) → (y₀ ⊕ [ sub LS.J ]) ≺ z
                → M (y₀ ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , instEmit (mark laneStart) n₀)))) → AC.StartIn [] r₁ q
-  start-caught r₁ mt xo l jz mo with run-catch r₁ mt mo tt tt jz
-  ... | a₁ , b₁ , e₁ , refl with InvAt.func I-M (proj₁ (run-row∈ mt (∈-++⁺ˡ (∈-++⁺ʳ a₁ (here refl))))) mo
-  ...   | refl = any-++ʳ a₁ (here (_ , _ , _ , xo , refl , l))
+  start-caught r₁ ct xo l jz mo = any-map (λ { refl → _ , _ , _ , xo , refl , l }) (ct mo tt jz)
 
   private
     few-reach : ∀ {X : Set} {t : EmissionSet X} {k e} → Few t k → ES.Reach t k e
     few-reach f = proj₁ f , λ x lt _ → proj₂ f x lt
-
-    shown-at′ : ∀ {z′ e″ k e} → LS.M′ z′ e″ → z′ ≡ k × e″ ≡ e → M k e
-    shown-at′ mo (refl , refl) = toM mo
 
     -- A row before one the scan meets lies before a later instant.
     before-inst : ∀ {k z v} → k ≺ z → instantOf z ≺ⁱ instantOf v → k ≺ v
@@ -732,11 +772,11 @@ module CombLanes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   -- AN IMMEDIATE LANE WHOSE `laneStart` THE LANES SHOW HAS STARTED BY OR
   -- PAST THE CLOSER'S `outerDone`: the start lies under its value, so
   -- before the mark.
-  start-via : (∀ k → op ≡ mergeᶠ (just k) → ⊥) → ∀ r₁ {z e r₂} → Met M (r₁ ++ (z , e) ∷ r₂) → ∀ {z₀ n} → M z₀ (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → z₀ ≼ z → OutPast z
+  start-via : (∀ k → op ≡ mergeᶠ (just k) → ⊥) → ∀ r₁ {z} → Upto r₁ z → ∀ {z₀ n} → M z₀ (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → z₀ ≼ z
             → ∀ {q a} → RO q (out a)
             → (∀ {y₀ n₀} → RV.Lane op q a y₀ (out (instEmit (mark laneStart) n₀)) → y₀ ≺ z₀ → ¬ ¬ σ₃ y₀ (out (instEmit (mark laneStart) n₀)))
             → ¬ ¬ AC.StartIn [] r₁ q
-  start-via nb r₁ {z} mt mz₀ le (w , _ , mw , zw) {q} {a} xo shown with ro-row xo
+  start-via nb r₁ {z} U mz₀ le {q} {a} xo shown with ro-row xo
   ... | r , _ , σr , refl with close-sent mz₀
   ...   | c , w′ , σk , refl = λ κ → lane-shows-start nb {q} {a} |>′ λ (y₀ , n₀ , l , ys , qy) →
     let q₀ = p₀₀ ⊕ [ ix 1 ]
@@ -749,16 +789,15 @@ module CombLanes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
         x₀≺z′ : x₀ ≺ z
         x₀≺z′ = ≺-≼-≺ {x₀} {c ⊕ [ sub w′ ]} {z} x₀≺z le
     in shown l (≺-trans {y₀} {x₀} {c ⊕ [ sub w′ ]} (≺-ext y₀ []) x₀≺z) λ σs →
-       lane-shown σs (mq′ mw) (≺→≼ {x₀} {w} (≺-≼-≺ {x₀} {z} {w} x₀≺z′ zw))
-         λ (z′ , e″ , m′ , _ , _ , pr) → κ (start-caught r₁ mt xo l x₀≺z′ (shown-at′ m′ (pr refl)))
+       Upto.shows-l U σs x₀≺z′ λ mo → κ (start-caught r₁ (Upto.catch U) xo l x₀≺z′ mo)
 
   -- AN IMMEDIATE LANE RUN AND NEVER CUT HAS STARTED BY OR PAST THE
   -- CLOSER'S `outerDone`: the real flatMap, with few rows before a later
   -- instant, shows its `laneStart`.
-  start-met : (∀ k → op ≡ mergeᶠ (just k) → ⊥) → ∀ r₁ {z e r₂} → Met M (r₁ ++ (z , e) ∷ r₂) → ∀ {z₀ n} → M z₀ (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → z₀ ≼ z → OutPast z
+  start-met : (∀ k → op ≡ mergeᶠ (just k) → ⊥) → ∀ r₁ {z} → Upto r₁ z → ∀ {z₀ n} → M z₀ (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → z₀ ≼ z
             → ∀ {v} → Few R v → instantOf z₀ ≺ⁱ instantOf v
             → ∀ {q a} → RO q (out a) → RV.Runs op q → ¬ RV.Cut op q → ¬ ¬ AC.StartIn [] r₁ q
-  start-met nb r₁ mt {z₀} mz₀ le ow {v} Fv zv {q} {a} xo rn nc = start-via nb r₁ mt mz₀ le ow xo λ {y₀} {n₀} l y₀z κ →
+  start-met nb r₁ U {z₀} mz₀ le {v} Fv zv {q} {a} xo rn nc = start-via nb r₁ U mz₀ le xo λ {y₀} {n₀} l y₀z κ →
     join-shows op (ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀)) fL
       (inv-ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂) (λ a → inv-ev m (laneˢ (g a)) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂)
       (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂)
@@ -776,9 +815,9 @@ module CombLanes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
 
   -- A LANE RUN AND NEVER CUT HAS STARTED BY OR PAST THE CLOSER'S
   -- `outerDone`, with no lane queued there.
-  lane-started : ∀ r₁ {z e r₂} → Met M (r₁ ++ (z , e) ∷ r₂) → ∀ {z₀ n} → M z₀ (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → z₀ ≼ z → OutPast z
+  lane-started : ∀ r₁ {z} → Upto r₁ z → ∀ {z₀ n} → M z₀ (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → z₀ ≼ z
                → Flat.queue (proj₁ (past op init r₁)) ≡ 0 → ∀ {v} → Few R v → instantOf z₀ ≺ⁱ instantOf v
                → ∀ {q a} → RO q (out a) → RV.Runs op q → ¬ RV.Cut op q → ¬ ¬ AC.StartIn [] r₁ q
-  lane-started r₁ mt mz₀ le ow q0 Fv zv xo rn nc with bounded? op
-  ... | inj₁ (_ , bd) = queued-started bd r₁ mt mz₀ le ow q0 xo rn
-  ... | inj₂ nb       = start-met nb r₁ mt mz₀ le ow Fv zv xo rn nc
+  lane-started r₁ U mz₀ le q0 Fv zv xo rn nc with bounded? op
+  ... | inj₁ (_ , bd) = queued-started bd r₁ U mz₀ le q0 xo rn
+  ... | inj₂ nb       = start-met nb r₁ U mz₀ le Fv zv xo rn nc

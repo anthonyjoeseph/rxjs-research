@@ -81,7 +81,7 @@ module LiveEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
   open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
     using (RO; module RV; fL; module AC; Own; LaneMark; DoneMark; act; no-end; split-met; in-r₁; start-twice; lane-mark; σ₃-lane;
-           open-met; ro-before; done-lane; que; queued-started; start-via; start-one; ro-func; ro-end; done-ends; I-RO)
+           open-met; upto-row; ro-before; done-lane; que; queued-started; start-via; start-one; ro-func; ro-end; done-ends; I-RO)
   open LaneRoutes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
     using (σ-join; lane-end-done; σ₃-before; opened-cut; queue-live; done-started)
   open CombReal m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (done-live; cut-never)
@@ -127,7 +127,7 @@ module LiveEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   ... | r₁ , r₂ , refl =
     let op≡ = cut-op op ct
         (q′ , a′ , xo′ , qq′) = subst (λ o → RV.Cut o q) op≡ ct
-    in open-met r₁ mt′ mz (≼-refl {z}) (z , _ , mz , ≼-refl {z}) xo′ λ oa →
+    in open-met r₁ (upto-row r₁ mt′) mz (≼-refl {z}) xo′ λ oa →
          nci (opened-cut op≡ (r₁ ++ (z , out (odx n)) ∷ r₂) mt si xo′ qq′ (++⁺ˡ oa))
     where
       mt′ : Met M (r₁ ++ (z , out (odx n)) ∷ (r₂ ++ W))
@@ -414,8 +414,8 @@ module LiveEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
           -- lanes before their end.
           started : ¬ ¬ AC.StartIn [] r₁ q
           started with bounded? op
-          ... | inj₁ (_ , bd) = queued-started bd r₁ mt₁ mz (≼-refl {z}) (z , _ , mz , ≼-refl {z}) q0 xo rn
-          ... | inj₂ nb = start-via nb r₁ mt₁ mz (≼-refl {z}) (z , _ , mz , ≼-refl {z}) xo
+          ... | inj₁ (_ , bd) = queued-started bd r₁ (upto-row r₁ mt₁) mz (≼-refl {z}) q0 xo rn
+          ... | inj₂ nb = start-via nb r₁ (upto-row r₁ mt₁) mz (≼-refl {z}) xo
                             λ ls _ κ → κ (σ₃-before xo rn ls (λ ct → uncut (cut-of op ct)) (row-end ls) rc (λ ()))
 
           -- ITS `laneDone`, MET BEFORE THE MARK, puts a take point under

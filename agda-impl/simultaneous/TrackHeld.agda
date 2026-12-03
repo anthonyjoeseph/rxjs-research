@@ -40,11 +40,9 @@ open import simultaneous.HeldRead using (Rl; Src; ann-row; ann-just; ann-none; A
 open import simultaneous.LiveRuns using (pre-noend)
 open import simultaneous.HeldJoin using (cnt-++)
 open import simultaneous.HeldScanned using (run-before)
-open import simultaneous.HeldReader using (run-head)
 open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.IdleAt using (module SrcLaws; module IdleAt)
-open import simultaneous.Layers using (run-tail; cursor-snoc; cursor-in; run-has; run-row)
-open import simultaneous.Project using (run-prefix)
+open import simultaneous.Layers using (cursor-snoc; cursor-in; run-has; run-row)
 open import simultaneous.ScanLive using (LastIn)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; Input; trackers) renaming (past to routes-past)
@@ -101,7 +99,7 @@ module CombTrack (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p))
                (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
   open FlatHots m ρ op f s env p
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (I-M)
+  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (I-M; module OE; module CS; toM)
 
   -- A tracker's row in the scan's source.
   Tr : ℕ → Routes → Ev (Maybe (Input B))
@@ -131,19 +129,22 @@ module CombTrack (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
 
   postulate
     -- PAST THE ROW REPORTED, THE SAME TRACKER SHOWS EACH SOURCE ROW the
-    -- binder's source has few rows before and that lies before a visible
-    -- row of the scan's source, not above it.
+    -- binder's source has few rows before and that lies before a position
+    -- of the scan's source no failure of its take precedes, with few of its
+    -- rows before it, not above it.
     track-shows : ∀ {y i r} (R : Report y i r) {pre w e} → Met (Src (EnvHeld.bound eh (Report.j R))) (pre ++ [ (w , e) ])
                 → Rl (Report.ya R) w → ∀ {k eₖ} → Src (EnvHeld.bound eh (Report.j R)) k eₖ → w ≺ k
                 → Few (Src (EnvHeld.bound eh (Report.j R))) k → (∀ {c₁} → Src (EnvHeld.bound eh (Report.j R)) c₁ end → k ≼ c₁)
-                → ∀ {q eq} → M q eq → Visible eq → k ≺ q → (Σ Path (λ ys → q ≡ k ⊕ ys) → ⊥)
+                → ∀ {q} → Nl.¬ OE.TW.Failed q → Few CS.M′ q → k ≺ q → (Σ Path (λ ys → q ≡ k ⊕ ys) → ⊥)
                 → (Silent eₖ → ∀ {y′} → Rl y′ k → Few M y′)
                 → Nl.¬ Nl.¬ (Σ Path λ zs → Σ (Ev (Maybe (Input B))) λ e′ → M (k ⊕ zs) e′ × (Visible eₖ → Visible e′)
                              × (Visible e′ → Σ Routes λ r′ → e′ ≡ Tr i r′))
 
-  -- THE REPORT, AT THE SCAN'S NEXT ROW: the last report of tracker `i`
-  -- before the row `q` met past `rx₁`.
-  module At rx₁ {q e rx₂} (mt : Met M (rx₁ ++ (q , e) ∷ rx₂)) (v : Visible e) {i r} (li : LastIn i r rx₁) where
+  -- THE REPORT, WHERE THE SCAN STANDS: the last report of tracker `i` in
+  -- the rows `rx₁` met, all before `q`, which no failure of the take
+  -- precedes and every visible row past them reaches.
+  module At rx₁ {q} (m₁ : Met M rx₁) (bl : ∀ {k e} → (k , e) ∈ rx₁ → k ≺ q) (nf : Nl.¬ OE.TW.Failed q) (Fq : Few M q)
+            (lq : ∀ {k e} → M k e → Visible e → After (cursor nothing rx₁) k → q ≼ k) {i r} (li : LastIn i r rx₁) where
 
     xs = proj₁ li
     ys = proj₁ (proj₂ li)
@@ -151,9 +152,6 @@ module CombTrack (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
 
     rx≡ : rx₁ ≡ xs ++ (y , Tr i r) ∷ ys
     rx≡ = proj₁ (proj₂ (proj₂ (proj₂ li)))
-
-    m₁ : Met M rx₁
-    m₁ = run-prefix rx₁ mt
 
     m₁′ : Met M (xs ++ (y , Tr i r) ∷ ys)
     m₁′ = subst (Met M) rx≡ m₁
@@ -186,11 +184,12 @@ module CombTrack (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
 
     b = EnvHeld.bound eh j
 
-    nx = run-head (run-tail rx₁ mt)
+    fq : Few CS.M′ q
+    fq = proj₁ Fq , λ m′ lt → proj₂ Fq (toM m′) lt
 
-    -- The scan's next row lies past the tracker's.
+    -- Where the scan stands lies past the tracker's row.
     yq : y ≺ q
-    yq = run-before rx₁ mt y∈
+    yq = bl y∈
 
     -- A REPORT OF A ROW MET: the source idles at `q` past it.
     module Met′ {pre w vᵥ} (srun : Met (Src b) (pre ++ [ (w , out vᵥ) ])) (zs₀ : Path) (ya≡ : ya ≡ w ⊕ zs₀) where
@@ -222,11 +221,11 @@ module CombTrack (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
             → Nl.¬ Nl.¬ (Σ Path λ zs → Σ (Ev (Maybe (Input B))) λ e′ → M (k ⊕ zs) e′ × (Visible eₖ → Visible e′)
                          × (Visible e′ → After (cursor nothing rx₁) (k ⊕ zs)))
       shown {k} sk wk fk lv kq nu sf h =
-        track-shows Rp srun (zs₀ , ya≡) sk wk fk lv (proj₁ (run-row mt (∈-++⁺ʳ rx₁ (here refl)))) v kq nu sf
+        track-shows Rp srun (zs₀ , ya≡) sk wk fk lv nf fq kq nu sf
           λ (zs , e′ , mz , vv , tr) → h (zs , e′ , mz , vv , λ v′ → past-last mz (tr v′) (y≺ zs sk wk))
 
       open IdleAt b srun ne (cursor-snoc nothing pre) (∈-++⁺ʳ pre (here refl)) M (λ z e′ → Visible e′ → After (cursor nothing rx₁) z)
-                  (proj₁ nx) wq (λ r′ v′ a′ → proj₂ (proj₂ nx) r′ v′ (a′ v′)) shown using (goal) public
+                  Fq wq (λ r′ v′ a′ → lq r′ v′ (a′ v′)) shown using (goal) public
 
     -- The annotation's row, taken apart as an argument.
     from-row : ∀ {r′ me} → r ≡ routes-past (r′ , me)
@@ -245,6 +244,7 @@ module CombTrack (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     held′ : proj₂ r ≡ 0 ⊎ proj₁ r ≡ nameOf q
     held′ = held-at a ann held
 
-  track-held : ∀ rx₁ {q e rx₂} → Met M (rx₁ ++ (q , e) ∷ rx₂) → Visible e → ∀ {i r} → LastIn i r rx₁
+  track-held : ∀ rx₁ {q} → Met M rx₁ → (∀ {k e} → (k , e) ∈ rx₁ → k ≺ q) → Nl.¬ OE.TW.Failed q → Few M q
+             → (∀ {k e} → M k e → Visible e → After (cursor nothing rx₁) k → q ≼ k) → ∀ {i r} → LastIn i r rx₁
              → proj₂ r ≡ 0 ⊎ proj₁ r ≡ nameOf q
-  track-held rx₁ mt v li = At.held′ rx₁ mt v li
+  track-held rx₁ m₁ bl nf Fq lq li = At.held′ rx₁ m₁ bl nf Fq lq li
