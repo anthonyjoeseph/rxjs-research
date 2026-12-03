@@ -258,8 +258,8 @@ counters, a reader joining at its source's over, is followed by no value
 of the instant; and whether a burst carries a value of an instant once
 the counters have emptied. Settled when each is a body or refuted.
 
-Members: `track-shows`, `rejoin-dry`, `burst-open`, `lanes-clear`,
-`held-clear`, `parked-clear`.
+Members: `track-shows`, `rejoin-dry`, `burst-open`, `held-clear`,
+`parked-clear`.
 
 #### THE BATCH RANK
 
