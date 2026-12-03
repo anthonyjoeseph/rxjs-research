@@ -48,7 +48,7 @@ open import simultaneous.HeldComb using (ev; outRows; init; from; past; lay; lay
   inv-past; inv-at; exact-past)
 open import simultaneous.ColdRuns using (run-order; beg-open)
 open import simultaneous.FlatSim using (react-sent; routed; passed; tot; NoCB)
-open import simultaneous.FlatDrop using (Dry; last-drop′)
+open import simultaneous.FlatDrop using (last-drop′)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldIdle using (cut-lay; comb-in)
 open import simultaneous.WaitIdle using (outRows-++)
