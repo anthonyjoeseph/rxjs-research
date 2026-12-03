@@ -147,12 +147,12 @@ watch-rep : ∀ m {Δ} Γ (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (en
 watch-rep nothing Γ ρ env T hs {s} r with merge-out (λ b → ⟦ if b then trackers Γ 0 ρ else drops Γ 0 ρ ⟧ env) (Op.of (true ∷ false ∷ [])) s r
 ... | _ , false , oq , l , _ with tf-false oq
 ...   | refl = inj₂ l
-... | _ , true , oq , l , _ with tf-true oq
+watch-rep nothing Γ ρ env T hs {s} r | _ , true , oq , l , _ with tf-true oq
 ...   | refl = inj₁ (trackers-rep nothing Γ 0 ρ env T hs l)
 watch-rep (just n) Γ ρ env T hs {s} r with merge-out (λ b → approx n (if b then trackers Γ 0 ρ else drops Γ 0 ρ) env) (Op.of (true ∷ false ∷ [])) s r
 ... | _ , false , oq , l , _ with tf-false oq
 ...   | refl = inj₂ l
-... | _ , true , oq , l , _ with tf-true oq
+watch-rep (just n) Γ ρ env T hs {s} r | _ , true , oq , l , _ with tf-true oq
 ...   | refl = inj₁ (trackers-rep (just n) Γ 0 ρ env T hs l)
 
 -- The watch, as a merge, under every approximant as under the meaning.
@@ -423,7 +423,7 @@ module CombTrack (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                              (λ j → Bound.is (EnvHeld.bound eh j)) (sent-track tk env′ m P x)
   ... | inj₂ l with Drp.drop-under m env′ g₃ Γ 0 ρ′ (λ j → Ann (EnvHeld.bound eh j)) (λ j → Bound.is (EnvHeld.bound eh j)) LT _ l
   ...   | X , j , e , u = inj₂ (drops-out m Γ 0 ρ′ env′ l , X , j , sym (trans e (+-identityʳ (pos j))) , u)
-  ... | inj₁ (_ , j , c , a , w , tc , refl , refl , sp , wc) =
+  track-row {y} {i} {r} x | inj₁ (_ , j , c , a , w , tc , refl , refl , sp , wc) =
     inj₁ (record { j = j ; idx = sym (+-identityʳ (pos j)) ; ya = c ; a = a ; ann = tc ; held = refl ; J = w ; sits = refl ; spot = sp ; jy = wc })
 
   -- A TRACKER SHOWS ITS BINDER'S ANNOTATED ROW past where it reads,

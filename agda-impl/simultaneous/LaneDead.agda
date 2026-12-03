@@ -60,6 +60,9 @@ open import simultaneous.WorldInst using (from; f-root; f-timer; f-hot; w-map)
 open import simultaneous.LaneTimer using (lane-lead)
 open import denotation.Laws.Rejoined using (lower)
 open import simultaneous.Project using (run-prefix)
+open import simultaneous.CombSent using (src-op)
+open import simultaneous.FlatLanes using (BProj)
+open import denotation.Read using (Run)
 open import simultaneous.Layers using (from≺) renaming (run-row to run-row∈)
 open import simultaneous.FlatDrop using (Dry)
 open import simultaneous.ScanLive using (LastIn; NoJ; last-holds; holds-at)
@@ -80,7 +83,7 @@ open import Data.Nat.Properties using (suc-injective)
 open import Data.Nat using () renaming (_≟_ to _ℕ≟_)
 open import Data.Maybe using (nothing)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; count; laneˢ; each; holds; anyHolds; annotate)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; count; laneˢ; each; holds; anyHolds; annotate; opening)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past)
 
 -- A row of one of a scope's binders, one binder at a time.
@@ -447,7 +450,7 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   later-holds rx₀ mx {n} {Z} R bz nq nx {y′} {r′} y∈ fy with track-row (proj₁ (run-row∈ (run-prefix rx₀ mx) y∈))
   ... | inj₂ (_ , X′ , j′ , ix′ , u) with pos-inj j′ (Root.jR R) ix′
   ...   | same = ⊥-elim (drop-late rx₀ mx R (bz y∈) u)
-  ... | inj₁ record { j = j″ ; idx = idx ; ya = ya ; a = a ; ann = ann ; held = held ; sits = refl ; spot = refl } with pos-inj j″ (Root.jR R) idx
+  later-holds rx₀ mx {n} {Z} R bz nq nx {y′} {r′} y∈ fy | inj₁ record { j = j″ ; idx = idx ; ya = ya ; a = a ; ann = ann ; held = held ; sits = refl ; spot = refl } with pos-inj j″ (Root.jR R) idx
   ...   | same = subst (λ r → holds n r ≡ true) (sym held)
                    (count-between (Root.jR R) (Root.f-ann R) (Root.f-hold R) ann fa ay (Root.r-ann R) (Root.r-vis R) (Root.r-under R) nq nx)
     where
@@ -473,8 +476,7 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       ay : ya ≼ yr
       ay with ≼-or-≻ ya yr
       ... | inj₁ le = le
-      ... | inj₂ lt with Root.r-under R
-      ...   | zs , e = ⊥-elim (unflat I (Root.r-ann R) ann lt
+      ... | inj₂ lt = let (zs , e) = Root.r-under R in ⊥-elim (unflat I (Root.r-ann R) ann lt
                          (between zs lt (≺-trans {ya} {ya ⊕ [ sub Jj ]} {yr ⊕ zs} (≺-ext ya []) (subst ((ya ⊕ [ sub Jj ]) ≺_) e yZ))))
 
   -- A ROOT'S TRACKER HOLDS THE INSTANT AT THE DROP: its last report there
@@ -583,12 +585,16 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   ... | f-hot hh _ _ _ iy   = ⊥-elim (origin-held rx₀ r₁ mt d bk xo l hh iy nx nq)
 
   postulate
-    -- NO OUTER VALUE OF A DROPPED INSTANT OPENS PAST THE DROP, outside the
-    -- exempt instants: the outer holds its instant until its stop, past
-    -- which its own instant stays dead.
-    outer-dead : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {n} → Dry (St rx₀) n
-               → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
-               → ∀ {q b n′} → (q , out (just (inj₁ (b , instEmit (mark outerOpen) n′)))) ∈ rest → nameOf q ≡ n → ¬ ExI cs′ q → ⊥
+    -- AN OUTER VALUE OF A DROPPED INSTANT OPENING PAST THE DROP, outside
+    -- the exempt instants, HAD ITS INSTANT HELD BY THE OUTER AT THE DROP:
+    -- the outer holds an instant from its begin until its stop, past which
+    -- its own instant stays dead.
+    outer-across : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {n} → Dry (St rx₀) n
+                 → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
+                 → ∀ {r a n′} → σ₁ r (out (instEmit (value a) n′))
+                 → (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n′)))) ∈ rest
+                 → nameOf r ≡ n → ¬ ExI cs′ r
+                 → ∀ {rs₀} → BProj outerB (opening {A} {B}) OS.J rx₀ rs₀ → Met σ₁ rs₀ → Σ ℕ λ k → cnt rs₀ ≡ (nameOf r , suc k)
 
     -- NO QUEUED LANE'S VALUE IN ITS BURST'S INSTANT, OF A DROPPED INSTANT,
     -- PAST THE DROP, outside the exempt instants: the route an ended lane
@@ -597,6 +603,36 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                 → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
                 → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out (instEmit (value a) j))) → ¬ sub-at xo l ≡ Q ⊕ [ ix 1 ]
                 → Sync (sub-at xo l) y → ¬ ExI cs′ (y ⊕ [ sub LS.J ]) → nameOf (y ⊕ [ sub LS.J ]) ≡ n → ⊥
+
+  -- NO OUTER VALUE OF A DROPPED INSTANT OPENS PAST THE DROP, outside the
+  -- exempt instants: the outer's count at the drop holds its instant, and
+  -- the scan's outer counter with it.
+  outer-dead : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {n} → Dry (St rx₀) n
+             → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
+             → ∀ {q b n′} → (q , out (just (inj₁ (b , instEmit (mark outerOpen) n′)))) ∈ rest → nameOf q ≡ n → ¬ ExI cs′ q → ⊥
+  outer-dead rx₀ {rest} mx d bk oi nq nx with open-row mx (∈-++⁺ʳ rx₀ oi) | ∈-∃++ oi
+  ... | r , a , _ , σr , refl , refl , refl | r₁′ , r₂′ , refl =
+    let (rs₀ , pr₀ , rσ₀ , _) = OS.run′ (subst (λ d′ → Run (enter d′ P) nothing rx₀) (src-op tk env′ m) (run-prefix rx₀ mx))
+        Jr = rootOf-ext r [ sub OS.J ]
+        (kk , cov) = outer-across rx₀ mx d bk σr oi (trans (cong nm (sym Jr)) nq) (λ e → nx (exI-root (sym Jr) e)) pr₀ rσ₀
+        (_ , k , o) = outer-held-at rx₀ ⊤ mx q bz (λ _ _ → tt) (λ _ → proj₁ (proj₂ d)) nod rs₀ pr₀
+                        (trans cov (cong (_, suc kk) (cong nm (sym Jr))))
+    in 0≢suc (trans (sym (proj₁ (proj₂ (proj₂ d)))) (cong (λ x → x ℕ.+ Flat.lanes S ℕ.+ Flat.held S ℕ.+ Flat.parked S) o))
+    where
+      S = St rx₀
+      q = r ⊕ [ sub OS.J ]
+
+      mx′ : Met M ((rx₀ ++ r₁′) ++ (q , out (just (inj₁ (outerB , instEmit (mark outerOpen) _)))) ∷ r₂′)
+      mx′ = subst (Met M) (sym (++-assoc rx₀ r₁′ _)) mx
+
+      bz : ∀ {k′ e′} → (k′ , e′) ∈ rx₀ → k′ ≺ q
+      bz i = met-before (rx₀ ++ r₁′) mx′ (∈-++⁺ˡ i)
+
+      nod : ∀ {k′ n″} → M k′ (out (just (inj₁ (closeB , instEmit (mark outerDone) n″)))) → k′ ≺ q → instantOf k′ ≡ instantOf q → ⊥
+      nod {k′} mk kq _ = ≺-absurd {k′} {q} kq (outer-before-done (proj₁ (run-row∈ mx′ (∈-++⁺ʳ (rx₀ ++ r₁′) (here refl)))) mk)
+
+      0≢suc : ∀ {j} → 0 ≡ suc j → ⊥
+      0≢suc ()
 
   -- NO LANE'S VALUE IN ITS SUBSCRIBE BURST, OF A DROPPED INSTANT, PAST THE
   -- DROP, outside the exempt instants: the outer value that subscribed it

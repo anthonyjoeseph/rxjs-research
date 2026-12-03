@@ -310,7 +310,7 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   ... | r , n , σr , refl =
     let (ws , Y₁) = room-at xo l sq sy
     in met-open rx₁ mt σr (≺-trans {r ⊕ [ sub OS.J ]} {ro-at r} {y ⊕ [ sub LS.J ]} (J≺ro r)
-         (subst (ro-at r ≺_) (sym Y₁) (≺-ext (ro-at r) (ix 1 ∷ ws))))
+         (subst (ro-at r ≺_) (sym Y₁) (≺-ext (ro-at r) ws)))
 
   -- WITH THE OPEN OF A VALUE MET, AT A POINT BEFORE THE BURST OF A LANE
   -- SUBSCRIBED AT IT, the outer's route of the value holds the burst's
@@ -338,7 +338,7 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       Y = y ⊕ [ sub LS.J ]
 
       zs′ : Path
-      zs′ = ix 1 ∷ ix 0 ∷ proj₁ (room-at xo l sq sy)
+      zs′ = ix 1 ∷ ix 0 ∷ ix 1 ∷ proj₁ (room-at xo l sq sy)
 
       Yr : Y ≡ r ⊕ (sub q₀ ∷ zs′)
       Yr = trans (proj₂ (room-at xo l sq sy)) (⊕-assoc r (sub q₀ ∷ ix 1 ∷ ix 0 ∷ []) (ix 1 ∷ proj₁ (room-at xo l sq sy)))
