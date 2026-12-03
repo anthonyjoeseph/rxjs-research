@@ -260,7 +260,7 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   -- The real flatMap's outer has ended by the closer's `outerDone`.
   outer-by : ∀ {z n} → M z (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → RV.OuterBy (instantOf z)
   outer-by mz with close-sent mz
-  ... | _ , w′ , σd , refl with CD.done-under (proj₁ σd)
+  ... | _ , w′ , σd , refl with CD.done-under (proj₁ σd) (_ , refl)
   ...   | y₁ , e₁ , (ws , refl) with ro-end e₁
   ...     | c′ , rc , ic = c′ , rc , λ h → irrⁱ (subst (instantOf ((y₁ ⊕ ws) ⊕ [ sub w′ ]) ≺ⁱ_) (trans ic i₁) h)
     where
@@ -362,10 +362,10 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   not-after {z} {q} zq h = ≺-absurd {z} {q} zq (instant-≺ q z h)
 
   -- THE CLOSER ENDS IN ITS `outerDone`'s INSTANT: the mark is its last
-  -- part's only item (`CloseDone.FirstEnd.closer-end`).
+  -- part's only item (`CatDone.FirstEnd.cat-end`).
   closer-ends : ∀ {k n} → σ₂ k (out (instEmit (mark outerDone) n)) → Σ Pos λ y → σ₂ y end × instantOf y ≡ instantOf k
-  closer-ends σd with CD.done-under (proj₁ σd)
-  ... | y , ry , (ws , refl) with CD.FirstEnd.closer-end ry (few-σ₁ ry tt) (InvAt.flat I-D₀)
+  closer-ends σd with CD.done-under (proj₁ σd) (_ , refl)
+  ... | y , ry , (ws , refl) with CD.FirstEnd.cat-end ry (few-σ₁ ry tt) (InvAt.flat I-D₀)
   ...   | c′ , rc , ic = c′ , (rc , λ rc′ → subst (c′ ≼_) (end-uniq I₂ rc rc′) (≼-refl {c′})) , trans ic (sym (inst-⊕ y ws))
 
   -- WITH NO LANE RUNNING OR QUEUED BY OR PAST THE CLOSER'S `outerDone`,
@@ -377,7 +377,7 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
             → ∀ {w} → (∀ {k e′} → (k , e′) ∈ r₁ → ¬ (instantOf w ≺ⁱ instantOf k)) → ¬ (instantOf w ≺ⁱ instantOf z₀)
             → ∀ {q} → Few R q → SrcEnds q → ¬ (instantOf q ≺ⁱ instantOf w) → instantOf w ≡ instantOf q
   idle-ends r₁ U mz₀ le a0 q0 {w} rI Iz {q} Fq SE nw with close-sent mz₀
-  ... | y₂′ , w′ , σd , refl with CD.done-under (proj₁ σd) | closer-ends σd
+  ... | y₂′ , w′ , σd , refl with CD.done-under (proj₁ σd) (_ , refl) | closer-ends σd
   ...   | y₁ , e₁ , (ws , refl) | y₂ , e₂ , i₂ =
     decidable-stable (instantOf w ≟ⁱ instantOf q) λ ne →
       lanes-ended r₁ U mz₀ le a0 q0 rI Iz Fq (lt ne) λ (y₃ , e₃ , i₃) →

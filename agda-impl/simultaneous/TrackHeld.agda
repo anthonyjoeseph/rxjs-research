@@ -469,7 +469,7 @@ module CombTrack (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                     → Met (Src b) (pre ++ [ (w , e) ]) × r′ ≡ cnt pre × Rl ya w × AnnEv me e)
                → proj₂ r ≡ 0 ⊎ proj₁ r ≡ nameOf q
       from-row {r′} hl na (pre , w , _ , srun , r′≡ , (zs₀ , ya≡) , ann-none) =
-        subst (λ x → proj₂ x ≡ 0 ⊎ proj₁ x ≡ nameOf q) (trans (sym r′≡) (sym hl)) (End.goal srun zs₀ ya≡ na)
+        subst (λ x → proj₂ x ≡ 0 ⊎ proj₁ x ≡ nameOf q) (trans (sym r′≡) (sym hl)) (End.goal srun zs₀ ya≡ (na refl))
       from-row hl _ (pre , w , _ , srun , r′≡ , (zs₀ , ya≡) , ann-just {v′}) =
         subst (λ x → proj₂ x ≡ 0 ⊎ proj₁ x ≡ nameOf q)
               (trans (cnt-++ pre [ (w , out v′) ]) (trans (cong (λ x → count x v′) (sym r′≡)) (sym hl)))

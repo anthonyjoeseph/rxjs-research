@@ -258,7 +258,7 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
             → ∀ {k n} → M k (out (Tg closeB (instEmit (mark outerDone) n))) → (y ⊕ [ sub LS.J ]) ≺ k
   room-mark {y = y} xo l sq sy mk with ro-row xo | close-sent mk
   ... | r , _ , σr , refl | c′ , w′ , σk , refl =
-    subst (_≺ (c′ ⊕ [ sub w′ ])) (sym Yr) (CD.below-done σr (proj₁ σk) (p₀₀ ⊕ [ ix 1 ]) zs′ w′)
+    subst (_≺ (c′ ⊕ [ sub w′ ])) (sym Yr) (CD.below-done σr (proj₁ σk) (_ , refl) (p₀₀ ⊕ [ ix 1 ]) zs′ w′)
     where
       ws : Path
       ws = proj₁ (inside-⊑ (sub-at xo l) y (proj₁ sy))

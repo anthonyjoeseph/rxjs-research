@@ -603,7 +603,7 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
               (≺-trans {c₁} {c₁ ⊕ [ ix 1 ]} {z₀} (≺-ext c₁ []) (≺-ext (c₁ ⊕ [ ix 1 ]) []))
 
       z≺y₂ : z₀ ≺ y₂
-      z≺y₂ = proj₂ (proj₂ (proj₂ (CD.FirstEnd.closer-row ry (few-σ₁ ry tt) (InvAt.flat I-D₀)))) (proj₁ y₂e)
+      z≺y₂ = proj₂ (proj₂ (proj₂ (CD.FirstEnd.item-row ry (few-σ₁ ry tt) (InvAt.flat I-D₀)))) (proj₁ y₂e)
 
   mend : ∀ {q} → Where P (λ b → ⟦ branch {A = A} {B} b ⟧ env′) q → MEnd q
   mend (w-under zs) = inj₁ (zs , refl)
@@ -655,7 +655,7 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   ... | _ , refl , nf , w-past {c = c} zs _ _ a with ended-σ₁ {c} a | a closeB
   ...   | _ | _ , (vs , refl) , _ , (r-late y₂ es , _) , _ = ⊥-elim (es (closer-past vs y₂))
   ...   | _ | _ , _ , _ , (r-shown _ () _ , _) , _
-  ...   | y , ry | w₂ , _ , _ , (r-ended {y₂} y₂e _ , _) , c₀c = inj₂ (go (CD.FirstEnd.closer-row ry (few-σ₁ ry tt) (InvAt.flat I-D₀)))
+  ...   | y , ry | w₂ , _ , _ , (r-ended {y₂} y₂e _ , _) , c₀c = inj₂ (go (CD.FirstEnd.item-row ry (few-σ₁ ry tt) (InvAt.flat I-D₀)))
     where
       q : Pos
       q = c ⊕ zs
@@ -690,7 +690,7 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   close-done : ∀ {y v} → σ₁ y end → ¬ OE.TW.Failed v → Few CS.M′ v
              → ¬ ¬ Σ Pos λ z → instantOf z ≡ instantOf y
                × (v ≼ z ⊎ Σ Pos λ n → M z (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) × z ≺ v)
-  close-done {y} {v} ry nf fv ¬g = go (CD.FirstEnd.closer-row ry (few-σ₁ ry tt) (InvAt.flat I-D₀))
+  close-done {y} {v} ry nf fv ¬g = go (CD.FirstEnd.item-row ry (few-σ₁ ry tt) (InvAt.flat I-D₀))
     where
       go : Σ Pos (λ z₁ → instantOf z₁ ≡ instantOf y × enter (ev m (closer {B = B}) (hot σ₁ ∷ env₀)) (p₀ ⊕ [ ix 1 ]) z₁ (out (marked {B} outerDone))
              × (∀ {c} → enter (ev m (closer {B = B}) (hot σ₁ ∷ env₀)) (p₀ ⊕ [ ix 1 ]) c end → z₁ ≺ c)) → ⊥
@@ -721,7 +721,7 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   outer-before-done : ∀ {k v z n} → M k (out (just (inj₁ (outerB , v)))) → M z (out (just (inj₁ (closeB , instEmit (mark outerDone) n))))
                     → k ≺ z
   outer-before-done mk mz with outer-sent mk | close-sent mz
-  ... | y₁ , w , _ , σy , _ , refl | y₂ , w′ , σy′ , refl = CD.before-done σy (proj₁ σy′) w w′
+  ... | y₁ , w , _ , σy , _ , refl | y₂ , w′ , σy′ , refl = CD.before-done σy (proj₁ σy′) (_ , refl) w w′
 
   -- A row the run met lies before its last.
   met-before : ∀ r₁ {z e r₂} → Met M (r₁ ++ (z , e) ∷ r₂) → ∀ {k e′} → (k , e′) ∈ r₁ → k ≺ z

@@ -265,7 +265,7 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- place, and the mark lies one fixed step under the outer's one end.
   od-one : ∀ {k z n n′} → M k (out (odx n)) → M z (out (odx n′)) → k ≡ z
   od-one mk mz with hot-out (close-sub tk env′ m P mk) | hot-out (close-sub tk env′ m P mz)
-  ... | _ , σk , _ , refl | _ , σz , _ , refl with CD.done-at (proj₁ σk) | CD.done-at (proj₁ σz)
+  ... | _ , σk , _ , refl | _ , σz , _ , refl with CD.done-at (proj₁ σk) (_ , refl) | CD.done-at (proj₁ σz) (_ , refl)
   ...   | _ , ry , refl | _ , ry′ , refl with end-uniq I₁ (proj₁ ry) (proj₁ ry′)
   ...     | refl = refl
 

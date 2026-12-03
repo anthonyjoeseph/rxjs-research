@@ -785,7 +785,7 @@ module CombLanes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
         x₀-eq = trans (cong (_⊕ [ sub LS.J ]) (trans qy (⊕-assoc r (sub q₀ ∷ ix 1 ∷ ix 0 ∷ []) ys)))
                       (⊕-assoc r (sub q₀ ∷ ix 1 ∷ ix 0 ∷ ys) [ sub LS.J ])
         x₀≺z : x₀ ≺ (c ⊕ [ sub w′ ])
-        x₀≺z = subst (_≺ (c ⊕ [ sub w′ ])) (sym x₀-eq) (CD.below-done σr (proj₁ σk) q₀ (ix 1 ∷ ix 0 ∷ ys ++ [ sub LS.J ]) w′)
+        x₀≺z = subst (_≺ (c ⊕ [ sub w′ ])) (sym x₀-eq) (CD.below-done σr (proj₁ σk) (_ , refl) q₀ (ix 1 ∷ ix 0 ∷ ys ++ [ sub LS.J ]) w′)
         x₀≺z′ : x₀ ≺ z
         x₀≺z′ = ≺-≼-≺ {x₀} {c ⊕ [ sub w′ ]} {z} x₀≺z le
     in shown l (≺-trans {y₀} {x₀} {c ⊕ [ sub w′ ]} (≺-ext y₀ []) x₀≺z) λ σs →
