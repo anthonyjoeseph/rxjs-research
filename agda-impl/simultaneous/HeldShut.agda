@@ -156,7 +156,7 @@ module CombShut (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     -- leaves, and the queued lane, meeting the over as its first row, joins
     -- the instant with a begin.
     --
-    -- REFUTED: a7bf44de `rebegin-open` as a route the scan counts at every re-begin, by the queued lane joining at the over
+    -- REFUTED: 6b9f42a3 `rebegin-open` as a route the scan counts at every re-begin, by the queued lane joining at the over
     rejoin-dry : ∀ rx₁ {q b n rx₂} → Met M (rx₁ ++ (q , out (just (inj₁ (b , instEmit (mark begin) n)))) ∷ rx₂)
                → Flat.at (proj₁ (past op init rx₁)) ≡ n → Flat.spent (proj₁ (past op init rx₁)) ≡ false
                → tot (proj₁ (past op init rx₁)) ≡ 0 → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₁

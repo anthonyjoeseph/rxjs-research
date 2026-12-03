@@ -244,12 +244,12 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 
 #### THE HELD STREAMS
 
-A binder's routes now drop only at its hot's completion, beside the
-tracker. Open: that drop lands in the end's instant, and that a re-begin
-at empty counters is then followed by no value of the instant. Settled
-by bodies, or a late reader the drop still precedes.
+A re-begin at empty counters must be followed by no value of the
+instant. Open: no stream fact places a stream's FIRST begin of an instant
+after the flatMap's routes of it died. Settled by a Held field ordering
+such begins (joins at an over or an end), or a program refuting it.
 
-Members: `drop-met`, `rejoin-dry`.
+Members: `rejoin-dry`.
 
 #### THE BATCH RANK
 
