@@ -77,22 +77,23 @@ private
   hand zero    (suc a) = refl
   hand (suc l) (suc a) = trans (+-suc (l ∸ a) (a ⊓ l)) (cong suc (hand l a))
 
-  -- The counters, one of them moved.
-  park : ∀ a b c d k → a + b + c + (d + k) ≡ k + (a + b + c + d)
-  park = solve-∀
+-- The counters, one of them moved.
+park : ∀ a b c d k → a + b + c + (d + k) ≡ k + (a + b + c + d)
+park = solve-∀
 
-  holdₖ : ∀ a b c d k → a + b + (c + k) + d ≡ k + (a + b + c + d)
-  holdₖ = solve-∀
+holdₖ : ∀ a b c d k → a + b + (c + k) + d ≡ k + (a + b + c + d)
+holdₖ = solve-∀
 
-  hold₀ : ∀ a b c d → c + (a + b + 0 + d) ≡ a + b + c + d
-  hold₀ = solve-∀
+hold₀ : ∀ a b c d → c + (a + b + 0 + d) ≡ a + b + c + d
+hold₀ = solve-∀
 
-  cut₀ : ∀ k a b c d → k + c + (a + b + 0 + d) ≡ k + (a + b + c + d)
-  cut₀ = solve-∀
+cut₀ : ∀ k a b c d → k + c + (a + b + 0 + d) ≡ k + (a + b + c + d)
+cut₀ = solve-∀
 
-  outer₀ : ∀ a b c d → a + (0 + b + c + d) ≡ a + b + c + d
-  outer₀ = solve-∀
+outer₀ : ∀ a b c d → a + (0 + b + c + d) ≡ a + b + c + d
+outer₀ = solve-∀
 
+private
   lanes₀ : ∀ a b c d → b + (a + 0 + c + d) ≡ a + b + c + d
   lanes₀ = solve-∀
 

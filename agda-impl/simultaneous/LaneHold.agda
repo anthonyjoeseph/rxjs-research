@@ -165,9 +165,9 @@ module LaneHold (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   done-live : ∀ xs {x rest} → Met M (xs ++ x ∷ rest) → ∀ {q kd n} → LaneEmit q x (instEmit (mark (laneDone kd)) n) → AC.Live [] xs q
   done-live xs mt le = live-of xs mt le (done-started xs mt le)
 
-  -- THE FLOOR, read at the instant of the row met next.
-  module LF (rx₁ : List Row) {z e rx₂} (mt : Met M (rx₁ ++ (z , e) ∷ rx₂)) where
-    open Inst rx₁ mt using (In; row∈; begin-name; name-begin; in-after; in-root; in-name)
+  -- THE FLOOR, read at the instant of any position past the rows met.
+  module LF (rx₁ : List Row) {z e rx₂} (mt : Met M (rx₁ ++ (z , e) ∷ rx₂)) (Z : Pos) (bz : ∀ {k e′} → (k , e′) ∈ rx₁ → k ≺ Z) where
+    open InstAt rx₁ mt Z bz using (In; row∈; begin-name; name-begin; in-after; in-root; in-name)
 
     private
       sm = split-met rx₁ mt
@@ -175,7 +175,7 @@ module LaneHold (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       fwd : ∀ xs x ys → rx₁ ≡ xs ++ x ∷ ys → (Σ Row λ u → u ∈ xs × In (proj₁ u)) → In (proj₁ x)
       fwd xs x ys eq (u , ua , iu) = in-after xs ys eq ua iu
 
-    module F = Floor.Run′ {B} op Own (LaneMark laneStart) DoneMark act LaneEmit rx₁ (nameOf z) (λ x → In (proj₁ x))
+    module F = Floor.Run′ {B} op Own (LaneMark laneStart) DoneMark act LaneEmit rx₁ (nameOf Z) (λ x → In (proj₁ x))
       (λ {c} → end-free rx₁ mt {c})
       (λ xs k v ys eq κ → κ (lane-emit rx₁ mt (in-r₁ rx₁ xs _ ys eq)))
       (λ { (_ , y , _ , eq , _) → y ⊕ [ sub LS.J ] , eq })
@@ -195,19 +195,25 @@ module LaneHold (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       (λ r i → in-root r i)
 
   -- THE LANES COUNTER KEEPS WHAT EACH LIVE LANE HOLDS OF ITS INSTANT
-  -- (`simultaneous.LaneFloor`), read at the instant of the row met next.
-  lanes-floor : ∀ rx₁ {z e rx₂} (Ov : Set) → Met M (rx₁ ++ (z , e) ∷ rx₂) → ∀ {Q c} → AC.Live [] rx₁ Q → OC Q rx₁ c
-              → proj₁ c ≡ nameOf z → ¬ proj₂ c ≡ 0 → OvBefore rx₁ z Ov → Live? rx₁ Ov → ¬ Flat.lanes (St rx₁) ≡ 0
-  lanes-floor rx₁ {z} Ov mt lv oc nm′ nz ovf res = LF.F.floor rx₁ mt lv oc nm′ nz hov
+  -- (`simultaneous.LaneFloor`), read at the instant of any position past
+  -- the rows met.
+  lanes-floor-at : ∀ rx₁ {z e rx₂} (Ov : Set) → Met M (rx₁ ++ (z , e) ∷ rx₂) → ∀ Z → (∀ {k e′} → (k , e′) ∈ rx₁ → k ≺ Z)
+                 → ∀ {Q c} → AC.Live [] rx₁ Q → OC Q rx₁ c
+                 → proj₁ c ≡ nameOf Z → ¬ proj₂ c ≡ 0 → OvBefore rx₁ Z Ov → Live? rx₁ Ov → ¬ Flat.lanes (St rx₁) ≡ 0
+  lanes-floor-at rx₁ Ov mt Z bz lv oc nm′ nz ovf res = LF.F.floor rx₁ mt Z bz lv oc nm′ nz hov
     where
-      hov : Any (LF.F.OverIn rx₁ mt) rx₁ → Flat.spent (St rx₁) ≡ false
+      hov : Any (LF.F.OverIn rx₁ mt Z bz) rx₁ → Flat.spent (St rx₁) ≡ false
       hov a with find a
       ... | _ , ua , iu , k , b , n , refl = res (inj₂ (ovf ua iu))
+
+  lanes-floor : ∀ rx₁ {z e rx₂} (Ov : Set) → Met M (rx₁ ++ (z , e) ∷ rx₂) → ∀ {Q c} → AC.Live [] rx₁ Q → OC Q rx₁ c
+              → proj₁ c ≡ nameOf z → ¬ proj₂ c ≡ 0 → OvBefore rx₁ z Ov → Live? rx₁ Ov → ¬ Flat.lanes (St rx₁) ≡ 0
+  lanes-floor rx₁ {z} Ov mt = lanes-floor-at rx₁ Ov mt z (met-before rx₁ mt)
 
   -- AND THE SCAN IS AT THAT INSTANT.
   lanes-at : ∀ rx₁ {z e rx₂} → Met M (rx₁ ++ (z , e) ∷ rx₂) → ∀ {Q c} → AC.Live [] rx₁ Q → OC Q rx₁ c
            → proj₁ c ≡ nameOf z → ¬ proj₂ c ≡ 0 → Flat.at (St rx₁) ≡ nameOf z
   lanes-at rx₁ {z} mt lv oc nm′ nz with Flat.at (St rx₁) ≟ᵖ nameOf z
   ... | yes a = a
-  ... | no na = ⊥-elim (LF.F.floor-at rx₁ mt lv oc nm′ nz na)
+  ... | no na = ⊥-elim (LF.F.floor-at rx₁ mt z (met-before rx₁ mt) lv oc nm′ nz na)
 

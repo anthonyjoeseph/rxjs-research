@@ -26,7 +26,8 @@ open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Relation.Nullary.Decidable using (decidable-stable; _⊎-dec_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; ∈-++⁻)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻)
+import Relation.Nullary
 open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; instant; _∙_)
@@ -38,8 +39,9 @@ open import denotation.Laws.Worlds using (InvAt)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Relations using (Met; values)
 open import simultaneous.Shut using (r₀)
-open import simultaneous.Routed using (Idle; cnt; nameOf; nm; Carried; c-stop)
-open import simultaneous.InstEmit using (instEmit; mark; stop)
+open import simultaneous.Routed using (Idle; cnt; nameOf; nm; Carried; c-stop; c-value)
+open import simultaneous.Readings using (rootOf)
+open import simultaneous.InstEmit using (instEmit; mark; stop; begin; value)
 open import simultaneous.Counts using (Counts)
 open import simultaneous.LiveRuns using (pre-noend)
 open import simultaneous.HeldTo using (Unfailed; IdleTo)
@@ -125,10 +127,10 @@ module Thin {X : Set} (keep : IE X → Bool) (t u : EmissionSet (IE X)) {H : Pos
   -- A RUN MET UP TO A ROW THE PROGRAM HOLDS is the program's, its silent
   -- values dropped, so it counts what the program's run counts.
   counts : ∀ {Y} → (∀ {q v} → t q (out v) → Carried (out v) → u q (out v)) → Counts u Y → Counts t Y
-  counts {Y} kc C = record { cov = cov ; stp = stp }
+  counts {Y} kc C = record { cov = cov ; stp = stp ; sht = sht }
     where
       moved : ∀ r₁ {y v} → Met t (r₁ ++ [ (y , out v) ]) → Carried (out v)
-            → Σ (List Row) λ r₁′ → Met u (r₁′ ++ [ (y , out v) ]) × cnt r₁ ≡ cnt r₁′
+            → Σ (List Row) λ r₁′ → Met u (r₁′ ++ [ (y , out v) ]) × cnt r₁ ≡ cnt r₁′ × Thin r₁ r₁′
       moved r₁ {y} {v} m c with thin m ne | kc (proj₁ (run-row m (∈-++⁺ʳ r₁ (here refl)))) c
         where
           ne : ∀ {k} → (k , end) ∈ r₁ ++ [ (y , out v) ] → ⊥
@@ -137,16 +139,50 @@ module Thin {X : Set} (keep : IE X → Bool) (t u : EmissionSet (IE X)) {H : Pos
           ... | inj₂ (here ())
           ... | inj₂ (there ())
       ... | rs′ , th | uy with snoc r₁ th uy
-      ...   | r₁′ , refl , th₁ = r₁′ , proj₁ (run m th (λ a → a) (λ _ a → a)) , fold th₁ r₀
+      ...   | r₁′ , refl , th₁ = r₁′ , proj₁ (run m th (λ a → a) (λ _ a → a)) , fold th₁ r₀ , th₁
 
       cov : ∀ r₁ {y v} → Met t (r₁ ++ [ (y , out v) ]) → Carried (out v) → ¬ Y y → Σ ℕ λ k → cnt r₁ ≡ (nameOf y , suc k)
       cov r₁ m c nx with moved r₁ m c
-      ... | r₁′ , m′ , e with Counts.cov C r₁′ m′ c nx
+      ... | r₁′ , m′ , e , _ with Counts.cov C r₁′ m′ c nx
       ...   | k , e′ = k , trans e e′
 
       stp : ∀ r₁ {y n} → Met t (r₁ ++ [ (y , out (instEmit (mark stop) n)) ]) → Σ ℕ λ k → proj₂ (cnt r₁) ≡ suc k
       stp r₁ m with moved r₁ m c-stop
-      ... | r₁′ , m′ , e = subst (λ r → Σ ℕ λ k → proj₂ r ≡ suc k) (sym e) (Counts.stp C r₁′ m′)
+      ... | r₁′ , m′ , e , _ = subst (λ r → Σ ℕ λ k → proj₂ r ≡ suc k) (sym e) (Counts.stp C r₁′ m′)
+
+      split : ∀ r₁ {r₂ rs′} → Thin (r₁ ++ r₂) rs′ → Σ (List Row) λ r₁′ → Σ (List Row) λ r₂′ → rs′ ≡ r₁′ ++ r₂′ × Thin r₁ r₁′
+      split []       th            = [] , _ , refl , []
+      split (_ ∷ r₁) (kp x th)     with split r₁ th
+      ... | r₁′ , r₂′ , refl , th₁ = _ ∷ r₁′ , r₂′ , refl , kp x th₁
+      split (_ ∷ r₁) (dp mu nu th) with split r₁ th
+      ... | r₁′ , r₂′ , refl , th₁ = r₁′ , r₂′ , refl , dp mu nu th₁
+
+      kept : ∀ {rs rs′} → Thin rs rs′ → ∀ {q v} → (q , out v) ∈ rs → u q (out v) → (q , out v) ∈ rs′
+      kept (kp _ th)   (here refl) _  = here refl
+      kept (kp _ th)   (there i)   uq = there (kept th i uq)
+      kept (dp _ nu _) (here refl) uq = ⊥-elim (nu uq)
+      kept (dp _ _ th) (there i)   uq = kept th i uq
+
+      -- A begin moves a route, so the program holds it.
+      moves : ∀ m n → count (m , 0) (instEmit {A = X} (mark begin) n) ≡ (m , 0) → ⊥
+      moves m n with n ≟ᵖ m
+      ... | Relation.Nullary.yes _ = λ ()
+      ... | Relation.Nullary.no _  = λ ()
+
+      begun : ∀ {q n} → t q (out (instEmit (mark begin) n)) → u q (out (instEmit (mark begin) n))
+      begun {n = n} x with vis x
+      ... | inj₁ y        = y
+      ... | inj₂ (mu , _) = ⊥-elim (moves n n (mu (n , 0)))
+
+      sht : ∀ r₁ r₂ {y a j} → Met t ((r₁ ++ r₂) ++ [ (y , out (instEmit (value a) j)) ]) → proj₂ (cnt r₁) ≡ 0
+          → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁ → rootOf y ≡ rootOf q → ¬ Y y → ⊥
+      sht r₁ r₂ m z {q} bq iq nx with moved (r₁ ++ r₂) m c-value
+      ... | _ , m′ , _ , th₁₂ with split r₁ th₁₂
+      ...   | r₁′ , r₂′ , refl , th₁ =
+        Counts.sht C r₁′ r₂′ m′ (trans (cong proj₂ (sym (fold th₁ r₀))) z)
+          (subst (λ n → (q , out (instEmit (mark begin) n)) ∈ r₁′) (cong proj₁ (fold th₁ r₀))
+            (kept th₁ bq (begun (proj₁ (run-row m (∈-++⁺ˡ (∈-++⁺ˡ bq)))))))
+          iq nx
 
   Goal : List Row → Pos → Set
   Goal rs w = proj₂ (cnt rs) ≡ 0 ⊎ proj₁ (cnt rs) ≡ nameOf w

@@ -244,14 +244,14 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 
 #### THE HELD STREAMS
 
-A re-begin at empty counters must be followed by no lane value of the
-instant (the closer begins nothing; only lanes send values). Open: no
-stream fact says a value of an instant past a point where a stream holds
-none of it is supplied by a binder's value from a binder then holding
-none, or by a binder still holding it that the trackers park on. Settled
-by such a supply field on every former, or a program refuting it.
+Past the scan's last drop of an instant (no tracker holding it), a branch
+with a value of the instant began it before the drop, and no lane's burst
+of it follows. Open: an instant's rows reach the scan only through the
+stream whose world made its timer, or a binder's row; no fact yet traces a
+row's instant to that world. Settled by that provenance read off
+`InvAt.world`, or a program refuting it.
 
-Members: `rejoin-outer`, `rejoin-lane`.
+Members: `lane-began`, `burst-dead`.
 
 #### THE BATCH RANK
 
