@@ -624,19 +624,6 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                 → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out (instEmit (value a) j))) → ¬ sub-at xo l ≡ Q ⊕ [ ix 1 ]
                 → Sync (sub-at xo l) y → ¬ ExI cs′ (y ⊕ [ sub LS.J ]) → nameOf (y ⊕ [ sub LS.J ]) ≡ n → ⊥
 
-  -- AN OUTER VALUE OF A DROPPED INSTANT OPENING PAST THE DROP, outside
-  -- the exempt instants, HAD ITS INSTANT HELD BY THE OUTER AT THE DROP:
-  -- the outer's count at the value holds it, and rose there from the
-  -- drop's only by a begin of it.
-  outer-across : ∀ rx₀ r₁ {r₂ r a n′} → Met M (rx₀ ++ r₁ ++ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n′)))) ∷ r₂)
-               → ∀ {n} → Dry (St rx₀) n → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
-               → σ₁ r (out (instEmit (value a) n′)) → nameOf r ≡ n → ¬ ExI cs′ r
-               → ∀ {rs₀} → BProj outerB (opening {A} {B}) OS.J rx₀ rs₀ → Met σ₁ rs₀ → Σ ℕ λ k → cnt rs₀ ≡ (nameOf r , suc k)
-  outer-across rx₀ r₁ {r₂} {r} {a} {n′} mx d bk σr nq nx {rs₀} pr₀ rσ₀ =
-    let (_ , prA , rσA , _) = OS.run′ (subst (λ d′ → Run (enter d′ P) nothing (rx₀ ++ (r₁ ++ [ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n′)))) ]))) (src-op tk env′ m) (run-prefix (rx₀ ++ (r₁ ++ [ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n′)))) ]))
-                                (subst (Met M) (trans (cong (rx₀ ++_) (sym (++-assoc r₁ [ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n′)))) ] r₂))) (sym (++-assoc rx₀ (r₁ ++ [ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n′)))) ]) r₂))) mx)))
-    in across rx₀ r₁ mx d bk σr nq nx pr₀ rσ₀ prA rσA
-
   -- The outer's run through the value, cut at the drop.
   across : ∀ rx₀ r₁ {r₂ r a n′} → Met M (rx₀ ++ r₁ ++ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n′)))) ∷ r₂)
          → ∀ {n} → Dry (St rx₀) n → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
@@ -656,6 +643,19 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   ...                 | inj₂ (n≡ , i , e) = i , cong₂ _,_ (trans (sym n≡) (cong proj₁ cv)) e
   ...                 | inj₁ (q , qi) with bproj-out pm (subst (λ N → (q , out (instEmit (mark begin) N)) ∈ rs₁) (trans (cong proj₁ cv) nq) qi)
   ...                   | _ , refl , ri = ⊥-elim (outer-rebegin rx₀ r₁ mx d bk ri σr nq nx)
+
+  -- AN OUTER VALUE OF A DROPPED INSTANT OPENING PAST THE DROP, outside
+  -- the exempt instants, HAD ITS INSTANT HELD BY THE OUTER AT THE DROP:
+  -- the outer's count at the value holds it, and rose there from the
+  -- drop's only by a begin of it.
+  outer-across : ∀ rx₀ r₁ {r₂ r a n′} → Met M (rx₀ ++ r₁ ++ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n′)))) ∷ r₂)
+               → ∀ {n} → Dry (St rx₀) n → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
+               → σ₁ r (out (instEmit (value a) n′)) → nameOf r ≡ n → ¬ ExI cs′ r
+               → ∀ {rs₀} → BProj outerB (opening {A} {B}) OS.J rx₀ rs₀ → Met σ₁ rs₀ → Σ ℕ λ k → cnt rs₀ ≡ (nameOf r , suc k)
+  outer-across rx₀ r₁ {r₂} {r} {a} {n′} mx d bk σr nq nx {rs₀} pr₀ rσ₀ =
+    let (_ , prA , rσA , _) = OS.run′ (subst (λ d′ → Run (enter d′ P) nothing (rx₀ ++ (r₁ ++ [ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n′)))) ]))) (src-op tk env′ m) (run-prefix (rx₀ ++ (r₁ ++ [ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n′)))) ]))
+                                (subst (Met M) (trans (cong (rx₀ ++_) (sym (++-assoc r₁ [ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n′)))) ] r₂))) (sym (++-assoc rx₀ (r₁ ++ [ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n′)))) ]) r₂))) mx)))
+    in across rx₀ r₁ mx d bk σr nq nx pr₀ rσ₀ prA rσA
 
   -- NO OUTER VALUE OF A DROPPED INSTANT OPENS PAST THE DROP, outside the
   -- exempt instants: the outer's count at the drop holds its instant, and
