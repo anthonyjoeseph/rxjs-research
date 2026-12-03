@@ -14,7 +14,7 @@ open import Data.String using (String; _++_; intersperse)
 open import denotation.Events using (ML; Burst; Burst∞; ML∞; done; quiet; at; emit; stall; close)
 open import denotation.Position using (Time)
 open import quickcheck.Ty using (⟦_⟧ᵀ; showᵀ)
-open import quickcheck.Code using (Code; cold; fresh; empty; of; map; scan; takeWhile; flatMap; connect; connected; μ; var; defer; Prog)
+open import quickcheck.Code using (Code; cold; fresh; empty; of; map; scan; takeWhile; flatMap; concat; connect; connected; μ; var; defer; Prog)
 
 ------------------------------------------------------------------------
 -- Traces
@@ -69,6 +69,7 @@ defers (map _ s)             = defers s
 defers (scan _ _ s)          = defers s
 defers (takeWhile _ _ s)     = defers s
 defers (flatMap _ l s)       = defers l + defers s
+defers (concat s u)          = defers s + defers u
 defers (connect s b)         = defers s + defers b
 defers (connected _)         = 0
 defers (μ c)                 = defers c
