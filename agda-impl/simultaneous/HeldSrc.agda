@@ -522,8 +522,10 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
     (inv-ev m (Clo true) (hot σ₁ ∷ env₀) (good-cons L₁ (good-cons L₀ gd)) CD.s₁
       (ok-step CD.q₀ (ok-in (ok-step p₀ ok₁) (InvAt.world Io₂ CD.o₀) (InvAt.real Io₂ CD.o₀))))
 
-  few-σ₁ : ∀ {y} → σ₁ y end → Few σ₁ y
-  few-σ₁ (r , _) with entered-few (ev m trig env₀) (c ⊕ [ ix 1 ]) {e = end} (λ {_} {_} → tt) r
+  few-σ₁ : ∀ {y e} → σ₁ y e → Visible e → Few σ₁ y
+  few-σ₁ {e = out _} (r , _) _ with entered-few (ev m trig env₀) (c ⊕ [ ix 1 ]) {e = out _} (λ {_} {_} → tt) r
+  ... | ks , h = ks , λ x lt → h (proj₁ x) lt
+  few-σ₁ {e = end} (r , _) _ with entered-few (ev m trig env₀) (c ⊕ [ ix 1 ]) {e = end} (λ {_} {_} → tt) r
   ... | ks , h = ks , λ x lt → h (proj₁ x) lt
 
   -- Where a branch's reader ends: past its source's end.
@@ -568,7 +570,7 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
               (≺-trans {c₁} {c₁ ⊕ [ ix 1 ]} {z₀} (≺-ext c₁ []) (≺-ext (c₁ ⊕ [ ix 1 ]) []))
 
       z≺y₂ : z₀ ≺ y₂
-      z≺y₂ = proj₂ (proj₂ (proj₂ (CD.FirstEnd.closer-row ry (few-σ₁ ry) (InvAt.flat I-D₀)))) (proj₁ y₂e)
+      z≺y₂ = proj₂ (proj₂ (proj₂ (CD.FirstEnd.closer-row ry (few-σ₁ ry tt) (InvAt.flat I-D₀)))) (proj₁ y₂e)
 
   mend : ∀ {q} → Where P (λ b → ⟦ branch {A = A} {B} b ⟧ env′) q → MEnd q
   mend (w-under zs) = inj₁ (zs , refl)
@@ -620,7 +622,7 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   ... | _ , refl , nf , w-past {c = c} zs _ _ a with ended-σ₁ {c} a | a closeB
   ...   | _ | _ , (vs , refl) , _ , (r-late y₂ es , _) , _ = ⊥-elim (es (closer-past vs y₂))
   ...   | _ | _ , _ , _ , (r-shown _ () _ , _) , _
-  ...   | y , ry | w₂ , _ , _ , (r-ended {y₂} y₂e _ , _) , c₀c = inj₂ (go (CD.FirstEnd.closer-row ry (few-σ₁ ry) (InvAt.flat I-D₀)))
+  ...   | y , ry | w₂ , _ , _ , (r-ended {y₂} y₂e _ , _) , c₀c = inj₂ (go (CD.FirstEnd.closer-row ry (few-σ₁ ry tt) (InvAt.flat I-D₀)))
     where
       q : Pos
       q = c ⊕ zs
@@ -652,31 +654,35 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
           fin : ∀ {z e″} → CS.M′ z e″ → z ≼ q → z ≡ z₁ ⊕ [ sub CS.J ] × e″ ≡ out (CS.g (marked {B} outerDone)) → ⊥
           fin m′ z≼q (refl , refl) = ¬g (_ , _ , toM m′ , ≼-≺-≺ {z₁ ⊕ [ sub CS.J ]} {q} {q ⊕ [ last ]} z≼q (≺-ext q []))
 
-  close-done : ∀ {y q a} → σ₁ y end → M q (out a) → y ≺ q
+  close-done : ∀ {y v} → σ₁ y end → ¬ OE.TW.Failed v → Few CS.M′ v
              → ¬ ¬ Σ Pos λ z → instantOf z ≡ instantOf y
-               × (q ≼ z ⊎ Σ Pos λ n → M z (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) × z ≺ q)
-  close-done {y} {q} ry mq _ ¬g = go (CD.FirstEnd.closer-row ry (few-σ₁ ry) (InvAt.flat I-D₀))
+               × (v ≼ z ⊎ Σ Pos λ n → M z (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) × z ≺ v)
+  close-done {y} {v} ry nf fv ¬g = go (CD.FirstEnd.closer-row ry (few-σ₁ ry tt) (InvAt.flat I-D₀))
     where
       go : Σ Pos (λ z₁ → instantOf z₁ ≡ instantOf y × enter (ev m (closer {B = B}) (hot σ₁ ∷ env₀)) (p₀ ⊕ [ ix 1 ]) z₁ (out (marked {B} outerDone))
              × (∀ {c} → enter (ev m (closer {B = B}) (hot σ₁ ∷ env₀)) (p₀ ⊕ [ ix 1 ]) c end → z₁ ≺ c)) → ⊥
-      go (z₁ , zy , r₁ , aft) = [ shown , later ]′ (≼-or-≻ (z₁ ⊕ [ sub CS.J ]) q)
+      go (z₁ , zy , r₁ , aft) = [ shown , later ]′ (≼-or-≻ Z v)
         where
-          zy′ : instantOf (z₁ ⊕ [ sub CS.J ]) ≡ instantOf y
+          Z : Pos
+          Z = z₁ ⊕ [ sub CS.J ]
+
+          zy′ : instantOf Z ≡ instantOf y
           zy′ = trans (inst-⊕ z₁ [ sub CS.J ]) zy
 
-          later : q ≺ (z₁ ⊕ [ sub CS.J ]) → ⊥
-          later qz = ¬g (z₁ ⊕ [ sub CS.J ] , zy′ , inj₁ (≺→≼ {q} {z₁ ⊕ [ sub CS.J ]} qz))
+          later : v ≺ Z → ⊥
+          later vz = ¬g (Z , zy′ , inj₁ (≺→≼ {v} {Z} vz))
 
-          case : ∀ {z e″} → z ≡ z₁ ⊕ [ sub CS.J ] × e″ ≡ out (CS.g (marked {B} outerDone)) → z ≼ q → CS.M′ z e″ → ⊥
-          case (refl , refl) z≼q m′ with ≼-split {z₁ ⊕ [ sub CS.J ]} {q} z≼q
-          ... | inj₁ lt = ¬g (z₁ ⊕ [ sub CS.J ] , zy′ , inj₂ (_ , toM m′ , lt))
-          ... | inj₂ eq = ¬g (z₁ ⊕ [ sub CS.J ] , zy′ , inj₁ (subst (q ≼_) (sym eq) (≼-refl {q})))
+          case : ∀ {z e″} → Z ≺ v → z ≡ Z × e″ ≡ out (CS.g (marked {B} outerDone)) → CS.M′ z e″ → ⊥
+          case lt (refl , refl) m′ = ¬g (Z , zy′ , inj₂ (_ , toM m′ , lt))
 
-          shown : (z₁ ⊕ [ sub CS.J ]) ≼ q → ⊥
-          shown zq = CS.Rows.Shown.shown′ CS.dpast (k-shows λ n → FM4.sk-merge n) (k-shows λ n → FB3.Bnd.sk-bounded n 1) (k-shows λ n → FM2.sk-merge n)
+          shown : Z ≼ v → ⊥
+          shown zv with ≼-split {Z} {v} zv
+          ... | inj₂ eq = ¬g (Z , zy′ , inj₁ (subst (v ≼_) (sym eq) (≼-refl {v})))
+          ... | inj₁ lt = CS.Rows.Shown₀.shown-before CS.dpast (k-shows λ n → FM4.sk-merge n) (k-shows λ n → FB3.Bnd.sk-bounded n 1)
+            (k-shows λ n → FM2.sk-merge n)
             (k-shows λ n → Take.sk-takeT false going (Op.flatMap (mergeᶠ nothing) (λ b → ev m (fed tk b) env′) (Op.of (true ∷ false ∷ []))) P I-fed (sk-trunc (FM2.sk-merge n)))
-            (λ r → proj₂ (InvAt.pinned I-fed r)) (mq′ mq) (CS.dshow sh-σ₂) (r₁ , λ sc → ≺→≼ {z₁} {_} (aft sc)) zq
-            λ (z , e″ , m′ , _ , z≼q , pr) → case (pr refl) z≼q m′
+            (λ r → proj₂ (InvAt.pinned I-fed r)) nf fv (CS.dshow sh-σ₂) (r₁ , λ sc → ≺→≼ {z₁} {_} (aft sc)) lt
+            λ (_ , _ , m′ , _ , _ , pr) → case lt (pr refl) m′
 
   -- EVERY OUTER ROW THE SOURCE MEETS LIES BEFORE THE CLOSER'S `outerDone`.
   outer-before-done : ∀ {k v z n} → M k (out (just (inj₁ (outerB , v)))) → M z (out (just (inj₁ (closeB , instEmit (mark outerDone) n))))
