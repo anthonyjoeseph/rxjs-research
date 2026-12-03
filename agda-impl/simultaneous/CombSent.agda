@@ -45,6 +45,15 @@ import Data.List.Relation.Unary.All as All
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (E; IE; Routes; Input; going; fed; branch; closer; closing; marked; each; AIE; trackers; opening) renaming (past to routes-past)
 
+-- Where a two-way merge's `of` sends each side.
+tf-true : ∀ {s q} → enter (Op.of (true ∷ false ∷ [])) s q (out true) → q ≡ s ⊕ [ ix 0 ]
+tf-true (at-out , _) = refl
+tf-true (on-out (on-out ()) , _)
+
+tf-false : ∀ {s q} → enter (Op.of (true ∷ false ∷ [])) s q (out false) → q ≡ s ⊕ [ ix 1 ]
+tf-false (on-out at-out , _) = refl
+tf-false (on-out (on-out ()) , _)
+
 -- A takeWhile that never includes its failure keeps a value where it was.
 take-at : ∀ {X} (keep : X → Bool) (d : Den X) p {k y} → enter (Op.takeWhile false keep d) p k (out y) → enter d p k (out y)
 take-at keep d p (TakeWhile.pass t _ _ , _) = t
@@ -133,10 +142,11 @@ module _ {Δ A B} (tk : E (IE B ∷ IE B ∷ IE A ∷ Δ) (ℕ × Routes)) (env 
   close-sub (just n) P r | _ , false , (on-out (on-out ()) , _) , _ , _
 
   -- A tracker's row the source sends is the trackers', at the same row.
-  sent-track : ∀ m P {q x} → enter (ev m Src env) P q (out (just (inj₂ x))) → Σ Pos λ s → enter (ev m tk env) s q (out x)
+  sent-track : ∀ m P {q x} → enter (ev m Src env) P q (out (just (inj₂ x))) → enter (ev m tk env) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) q (out x)
   sent-track nothing P r with merge-out (λ a → ⟦ fed tk a ⟧ env) (Op.of (true ∷ false ∷ [])) P (take-at going (⟦ Fed ⟧ env) P r)
-  ... | _ , true , _ , l , _ with map-out′ _ (⟦ tk ⟧ env) _ l
-  ...   | _ , l′ , refl = _ , l′
+  ... | _ , true , oq , l , _ with tf-true oq
+  ...   | refl with map-out′ _ (⟦ tk ⟧ env) _ l
+  ...     | _ , l′ , refl = l′
   sent-track nothing P r | _ , false , _ , l , _ with Cat.cat-out (λ c → ⟦ Cat-of c ⟧ env) _ l
   ... | inj₂ (_ , l′) with of-mem _ 0 (nothing ∷ []) (proj₁ l′)
   ...   | here ()
@@ -145,8 +155,9 @@ module _ {Δ A B} (tk : E (IE B ∷ IE B ∷ IE A ∷ Δ) (ℕ × Routes)) (env 
   ... | _ , b′ , _ , l″ , _ with map-out′ (λ e → just (inj₁ (b′ , e))) (⟦ branch b′ ⟧ env) _ l″
   ...   | _ , _ , ()
   sent-track (just n) P r with merge-out (λ a → approx n (fed tk a) env) (Op.of (true ∷ false ∷ [])) P (take-at going (approx n Fed env) P r)
-  ... | _ , true , _ , l , _ with map-out′ _ (approx n tk env) _ l
-  ...   | _ , l′ , refl = _ , l′
+  ... | _ , true , oq , l , _ with tf-true oq
+  ...   | refl with map-out′ _ (approx n tk env) _ l
+  ...     | _ , l′ , refl = l′
   sent-track (just n) P r | _ , false , _ , l , _ with Cat.cat-out (λ c → approx n (Cat-of c) env) _ l
   ... | inj₂ (_ , l′) with of-mem _ 0 (nothing ∷ []) (proj₁ l′)
   ...   | here ()

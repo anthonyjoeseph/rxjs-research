@@ -34,7 +34,7 @@ open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Held; Early; Placed; cnt; nameOf)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.DenRows using (merge-out; map-out′; hot-out)
-open import simultaneous.CombSent using (sent-track)
+open import simultaneous.CombSent using (sent-track; tf-true; tf-false)
 open import simultaneous.HeldBase using (Ann; Bound; EnvHeld; module FlatHots; IH; Fresh)
 open import simultaneous.HeldRead using (Rl; Src; ann-row; ann-just; ann-none; AnnEv)
 open import simultaneous.LiveRuns using (pre-noend)
@@ -42,7 +42,9 @@ open import simultaneous.HeldJoin using (cnt-++)
 open import simultaneous.HeldScanned using (run-before)
 open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.IdleAt using (module SrcLaws; module IdleAt)
-open import simultaneous.Layers using (cursor-snoc; cursor-in; run-has; run-row)
+open import simultaneous.Layers using (cursor-snoc; cursor-in; run-has; run-row; to≺; from≺)
+open import simultaneous.HeldBack using (ann-under)
+open import denotation.Events using (<ᵖ-apart)
 open import simultaneous.ScanLive using (LastIn)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; Input; trackers) renaming (past to routes-past)
@@ -52,37 +54,48 @@ pos : ∀ {X : Set} {Γ : List Set} → X ∈ Γ → ℕ
 pos (here _)  = zero
 pos (there j) = suc (pos j)
 
+-- Where the trackers merged at `s` read a binder's tracker: down the
+-- merge's `false` side once per binder before it, then its `true` side.
+Jt : ∀ {X : Set} {Γ : List Set} → X ∈ Γ → Pos → Pos
+Jt (here _)  s = (s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]
+Jt (there j) s = Jt j ((s ⊕ [ ix 1 ]) ⊕ [ ix 1 ])
+
 -- A TRACKER'S ROW names its binder and the row it read: one `sub` below
--- that row, the routes held past it.
+-- that row, the routes held past it, read where the trackers read that
+-- binder and before that row.
+Rep : ∀ {Δ} Γ (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (T : ∀ {X} → X ∈ Γ → EmissionSet (AIE X)) → ℕ → Pos → Pos → ℕ × Routes → Set₁
+Rep Γ ρ T i s q x = Σ Set λ X → Σ (X ∈ Γ) λ j → Σ Pos λ c → Σ (AIE X) λ a → Σ Pos λ w
+                  → T j c (out a) × x ≡ (pos j + i , routes-past a) × q ≡ c ⊕ [ sub w ] × w ≡ Jt j s × w ≺ c
+
 trackers-rep : ∀ m {Δ} Γ i (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env : DenEnv Δ) (T : ∀ {X} → X ∈ Γ → EmissionSet (AIE X))
              → (∀ {X} (j : X ∈ Γ) → lookup env (ρ (∈-map⁺ AIE j)) ≡ hot (Proper (T j)))
-             → ∀ {s q x} → enter (ev m (trackers Γ i ρ) env) s q (out x)
-             → Σ Set λ X → Σ (X ∈ Γ) λ j → Σ Pos λ c → Σ (AIE X) λ a → Σ Pos λ w
-                 → T j c (out a) × x ≡ (pos j + i , routes-past a) × q ≡ c ⊕ [ sub w ]
+             → ∀ {s q x} → enter (ev m (trackers Γ i ρ) env) s q (out x) → Rep Γ ρ T i s q x
 trackers-rep nothing  []      i ρ env T hs (() , _)
 trackers-rep (just n) []      i ρ env T hs (() , _)
 trackers-rep nothing  (X ∷ Γ) i ρ env T hs {s} r
   with merge-out (λ b → ⟦ if b then map (λ a → i , routes-past a) (connected (ρ (here refl))) else trackers Γ (suc i) (λ j → ρ (there j)) ⟧ env)
                  (Op.of (true ∷ false ∷ [])) s r
-... | _ , true , _ , l , _ with map-out′ (λ a → i , routes-past a) (lookup env (ρ (here refl))) _ l
-...   | a , l′ , refl with hot-out (subst (λ d → enter d _ _ _) (hs (here refl)) l′)
-...     | c , tc , _ , refl = X , here refl , c , a , _ , proj₁ tc , refl , refl
-trackers-rep nothing  (X ∷ Γ) i ρ env T hs {s} r | _ , false , _ , l , _ = shift (trackers-rep nothing Γ (suc i) (λ j → ρ (there j)) env (λ j → T (there j)) (λ j → hs (there j)) l)
+... | _ , true , oq , l , _ with tf-true oq
+...   | refl with map-out′ (λ a → i , routes-past a) (lookup env (ρ (here refl))) _ l
+...     | a , l′ , refl with hot-out (subst (λ d → enter d _ _ _) (hs (here refl)) l′)
+...       | c , tc , zc , refl = X , here refl , c , a , _ , proj₁ tc , refl , refl , refl , zc
+trackers-rep nothing  (X ∷ Γ) i ρ env T hs {s} r | _ , false , oq , l , _ with tf-false oq
+... | refl = shift (trackers-rep nothing Γ (suc i) (λ j → ρ (there j)) env (λ j → T (there j)) (λ j → hs (there j)) l)
   where
-    shift : ∀ {q x} → Σ Set (λ Y → Σ (Y ∈ Γ) λ j → Σ Pos λ c → Σ (AIE Y) λ a → Σ Pos λ w → T (there j) c (out a) × x ≡ (pos j + suc i , routes-past a) × q ≡ c ⊕ [ sub w ])
-          → Σ Set (λ Y → Σ (Y ∈ X ∷ Γ) λ j → Σ Pos λ c → Σ (AIE Y) λ a → Σ Pos λ w → T j c (out a) × x ≡ (pos j + i , routes-past a) × q ≡ c ⊕ [ sub w ])
-    shift (Y , j , c , a , w , tc , refl , eq) = Y , there j , c , a , w , tc , cong (_, routes-past a) (+-suc (pos j) i) , eq
+    shift : ∀ {q x} → Rep Γ (λ j → ρ (there j)) (λ j → T (there j)) (suc i) ((s ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) q x → Rep (X ∷ Γ) ρ T i s q x
+    shift (Y , j , c , a , w , tc , refl , eq , sp , wc) = Y , there j , c , a , w , tc , cong (_, routes-past a) (+-suc (pos j) i) , eq , sp , wc
 trackers-rep (just n) (X ∷ Γ) i ρ env T hs {s} r
   with merge-out (λ b → approx n (if b then map (λ a → i , routes-past a) (connected (ρ (here refl))) else trackers Γ (suc i) (λ j → ρ (there j))) env)
                  (Op.of (true ∷ false ∷ [])) s r
-... | _ , true , _ , l , _ with map-out′ (λ a → i , routes-past a) (lookup env (ρ (here refl))) _ l
-...   | a , l′ , refl with hot-out (subst (λ d → enter d _ _ _) (hs (here refl)) l′)
-...     | c , tc , _ , refl = X , here refl , c , a , _ , proj₁ tc , refl , refl
-trackers-rep (just n) (X ∷ Γ) i ρ env T hs {s} r | _ , false , _ , l , _ = shift (trackers-rep (just n) Γ (suc i) (λ j → ρ (there j)) env (λ j → T (there j)) (λ j → hs (there j)) l)
+... | _ , true , oq , l , _ with tf-true oq
+...   | refl with map-out′ (λ a → i , routes-past a) (lookup env (ρ (here refl))) _ l
+...     | a , l′ , refl with hot-out (subst (λ d → enter d _ _ _) (hs (here refl)) l′)
+...       | c , tc , zc , refl = X , here refl , c , a , _ , proj₁ tc , refl , refl , refl , zc
+trackers-rep (just n) (X ∷ Γ) i ρ env T hs {s} r | _ , false , oq , l , _ with tf-false oq
+... | refl = shift (trackers-rep (just n) Γ (suc i) (λ j → ρ (there j)) env (λ j → T (there j)) (λ j → hs (there j)) l)
   where
-    shift : ∀ {q x} → Σ Set (λ Y → Σ (Y ∈ Γ) λ j → Σ Pos λ c → Σ (AIE Y) λ a → Σ Pos λ w → T (there j) c (out a) × x ≡ (pos j + suc i , routes-past a) × q ≡ c ⊕ [ sub w ])
-          → Σ Set (λ Y → Σ (Y ∈ X ∷ Γ) λ j → Σ Pos λ c → Σ (AIE Y) λ a → Σ Pos λ w → T j c (out a) × x ≡ (pos j + i , routes-past a) × q ≡ c ⊕ [ sub w ])
-    shift (Y , j , c , a , w , tc , refl , eq) = Y , there j , c , a , w , tc , cong (_, routes-past a) (+-suc (pos j) i) , eq
+    shift : ∀ {q x} → Rep Γ (λ j → ρ (there j)) (λ j → T (there j)) (suc i) ((s ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) q x → Rep (X ∷ Γ) ρ T i s q x
+    shift (Y , j , c , a , w , tc , refl , eq , sp , wc) = Y , there j , c , a , w , tc , cong (_, routes-past a) (+-suc (pos j) i) , eq , sp , wc
 
 module CombTrack (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
                (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)
@@ -101,6 +114,10 @@ module CombTrack (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   open FlatHots m ρ op f s env p
   open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (I-M; module OE; module CS; toM)
 
+  -- Where the scan's source reads the trackers.
+  T₀ : Pos
+  T₀ = (P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]
+
   -- A tracker's row in the scan's source.
   Tr : ℕ → Routes → Ev (Maybe (Input B))
   Tr i r = out (just (inj₂ (i , r)))
@@ -118,27 +135,64 @@ module CombTrack (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
       held : r ≡ routes-past a
       J    : Pos
       sits : y ≡ ya ⊕ [ sub J ]
+      spot : J ≡ Jt j T₀
+      jy   : J ≺ ya
 
   -- A tracker's row is its binder's annotated row, re-keyed.
   track-row : ∀ {y i r} → M y (Tr i r) → Report y i r
   track-row r with sent-track tk env′ m P r
-  ... | _ , l with trackers-rep m Γ 0 (λ i → there (there (there (there (ρ i))))) env′ (λ j → Ann (EnvHeld.bound eh j))
+  ... | l with trackers-rep m Γ 0 (λ i → there (there (there (there (ρ i))))) env′ (λ j → Ann (EnvHeld.bound eh j))
                                 (λ j → Bound.is (EnvHeld.bound eh j)) l
-  ... | _ , j , c , a , w , tc , refl , refl =
-    record { j = j ; idx = sym (+-identityʳ (pos j)) ; ya = c ; a = a ; ann = tc ; held = refl ; J = w ; sits = refl }
+  ... | _ , j , c , a , w , tc , refl , refl , sp , wc =
+    record { j = j ; idx = sym (+-identityʳ (pos j)) ; ya = c ; a = a ; ann = tc ; held = refl ; J = w ; sits = refl ; spot = sp ; jy = wc }
 
   postulate
-    -- PAST THE ROW REPORTED, THE SAME TRACKER SHOWS EACH SOURCE ROW the
-    -- binder's source has few rows before and that lies before a position
-    -- of the scan's source no failure of its take precedes, with few of its
-    -- rows before it, not above it.
-    track-shows : ∀ {y i r} (R : Report y i r) {pre w e} → Met (Src (EnvHeld.bound eh (Report.j R))) (pre ++ [ (w , e) ])
-                → Rl (Report.ya R) w → ∀ {k eₖ} → Src (EnvHeld.bound eh (Report.j R)) k eₖ → w ≺ k
-                → Few (Src (EnvHeld.bound eh (Report.j R))) k → (∀ {c₁} → Src (EnvHeld.bound eh (Report.j R)) c₁ end → k ≼ c₁)
-                → ∀ {q} → Nl.¬ OE.TW.Failed q → Few CS.M′ q → k ≺ q → (Σ Path (λ ys → q ≡ k ⊕ ys) → ⊥)
-                → (Silent eₖ → ∀ {y′} → Rl y′ k → Few M y′)
-                → Nl.¬ Nl.¬ (Σ Path λ zs → Σ (Ev (Maybe (Input B))) λ e′ → M (k ⊕ zs) e′ × (Visible eₖ → Visible e′)
-                             × (Visible e′ → Σ Routes λ r′ → e′ ≡ Tr i r′))
+    -- A TRACKER SHOWS ITS BINDER'S ANNOTATED ROW past where it reads,
+    -- below that row, before a position no failure of the take precedes,
+    -- with few of its rows before it: a value as its routes, a silent row
+    -- silent. A value of the annotation past where the tracker reads
+    -- bounds the annotated rows it never shows.
+    tr-shown : ∀ {X} (j : X ∈ Γ) → (Σ Pos λ y₀ → Σ (AIE X) λ a₀ → Ann (EnvHeld.bound eh j) y₀ (out a₀) × Jt j T₀ ≺ y₀)
+             → ∀ {Y e₁} → Proper (Ann (EnvHeld.bound eh j)) Y e₁ → (e₁ ≡ end → ⊥) → Jt j T₀ ≺ Y
+             → ∀ {q} → Nl.¬ OE.TW.Failed q → Few CS.M′ q → (Y ⊕ [ sub (Jt j T₀) ]) ≺ q
+             → Nl.¬ Nl.¬ (Σ (Ev (Maybe (Input B))) λ e′ → M (Y ⊕ [ sub (Jt j T₀) ]) e′ × (Visible e₁ → Visible e′)
+                                 × (Visible e′ → Σ Routes λ r′ → e′ ≡ Tr (pos j) r′))
+
+  -- PAST THE ROW REPORTED, THE SAME TRACKER SHOWS EACH SOURCE ROW the
+  -- binder's source has few rows before and that lies before a position
+  -- of the scan's source no failure of its take precedes, with few of its
+  -- rows before it, not above it: the annotation shows the row below it,
+  -- and the tracker that annotated row.
+  track-shows : ∀ {y i r} (R : Report y i r) {pre w e} → Met (Src (EnvHeld.bound eh (Report.j R))) (pre ++ [ (w , e) ])
+              → Rl (Report.ya R) w → ∀ {k eₖ} → Src (EnvHeld.bound eh (Report.j R)) k eₖ → w ≺ k
+              → Few (Src (EnvHeld.bound eh (Report.j R))) k → (∀ {c₁} → Src (EnvHeld.bound eh (Report.j R)) c₁ end → k ≼ c₁)
+              → ∀ {q} → Nl.¬ OE.TW.Failed q → Few CS.M′ q → k ≺ q → (Σ Path (λ ys → q ≡ k ⊕ ys) → ⊥)
+              → (Silent eₖ → ∀ {y′} → Rl y′ k → Few M y′)
+              → Nl.¬ Nl.¬ (Σ Path λ zs → Σ (Ev (Maybe (Input B))) λ e′ → M (k ⊕ zs) e′ × (Visible eₖ → Visible e′)
+                           × (Visible e′ → Σ Routes λ r′ → e′ ≡ Tr i r′))
+  track-shows R {pre} {w} {e} srun (zsₐ , ya≡) {k} sk wk fk lv {q} nf fq kq nu _ κ =
+    ann-under bj sk lv λ (zs , e₁ , pa , ne₁ , ve) →
+      tr-shown (Report.j R) (Report.ya R , Report.a R , Report.ann R , subst (_≺ Report.ya R) (Report.spot R) (Report.jy R)) pa ne₁ (jY zs) nf fq (Yq zs) λ (e′ , mz , v₁ , v₂) →
+        κ (zs ++ [ sub Jj ] , e′ , subst (λ z → M z e′) (⊕-assoc k zs [ sub Jj ]) mz , (λ v → v₁ (ve v)) ,
+           λ v → proj₁ (v₂ v) , subst (λ n → e′ ≡ Tr n (proj₁ (v₂ v))) (Report.idx R) (proj₂ (v₂ v)))
+    where
+      bj = EnvHeld.bound eh (Report.j R)
+      open SrcLaws bj using (past)
+
+      Jj : Pos
+      Jj = Jt (Report.j R) T₀
+
+      -- The reported row lies before the source row past it.
+      ya-k : (w ⊕ zsₐ) ≺ k
+      ya-k = past zsₐ (proj₁ (run-row srun (∈-++⁺ʳ pre (here refl)))) sk wk
+
+      jY : ∀ zs → Jj ≺ (k ⊕ zs)
+      jY zs = subst (_≺ (k ⊕ zs)) (Report.spot R)
+        (≺-trans {Report.J R} {w ⊕ zsₐ} {k ⊕ zs} (subst (Report.J R ≺_) ya≡ (Report.jy R)) (≺-≼-≺ {w ⊕ zsₐ} {k} {k ⊕ zs} ya-k (⊑-≼ {k} {k ⊕ zs} (zs , refl))))
+
+      Yq : ∀ zs → ((k ⊕ zs) ⊕ [ sub Jj ]) ≺ q
+      Yq zs = subst (_≺ q) (sym (⊕-assoc k zs [ sub Jj ]))
+        (to≺ (k ⊕ (zs ++ [ sub Jj ])) q (<ᵖ-apart k q (zs ++ [ sub Jj ]) (from≺ k q kq) λ ys eq → nu (ys , eq)))
 
   -- THE REPORT, WHERE THE SCAN STANDS: the last report of tracker `i` in
   -- the rows `rx₁` met, all before `q`, which no failure of the take

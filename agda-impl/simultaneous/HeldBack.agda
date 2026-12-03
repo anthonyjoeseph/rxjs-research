@@ -33,9 +33,9 @@ open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 import Relation.Nullary as Nl
 
-open import denotation.Position using (Pos; Label; ix; last; sub; _⊕_; _<ᵖ_; _≟ᵖ_; root)
+open import denotation.Position using (Pos; Path; Label; ix; last; sub; _⊕_; _<ᵖ_; _≟ᵖ_; root)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; Den; Ev; out; end; skip; pin; enter; hot; Proper; module Op; module Scan; _≺_; _≼_)
+open import denotation.EmissionSet using (EmissionSet; Den; Ev; out; end; skip; pin; enter; hot; Proper; Silent; hush; held; module Op; module Scan; _≺_; _≼_)
   renaming (ended to r-ended; late to r-late; shown to r-shown; heard to r-heard)
 open import denotation.EmissionSet using (Rejoin)
 open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
@@ -66,7 +66,7 @@ open import simultaneous.ScanAcc using (module AccRun)
 open import simultaneous.HeldConnect using (vis-dep)
 open import simultaneous.HeldMap using (module MapRun; mapRows; mapRow)
 open import simultaneous.LaneLocal using (inv-ev)
-open import simultaneous.Layers using (module ScanLayer; scanRows; snoc-view; run-row; run-tail; run-after; run-past-end; to≺;
+open import simultaneous.Layers using (module ScanLayer; scanRows; snoc-view; run-row; run-tail; run-after; run-past-end; to≺; pinby-vis;
   snoc≢[])
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.FlatLayer using (ofVals)
@@ -509,6 +509,31 @@ src-ann-end : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {k} → Src b k en
             → Nl.¬ Nl.¬ (Σ Routes λ r → Ann b (((k ⊕ [ sub (AnnConn.sb b) ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ]) (out (r , nothing))
                                      × Ann b (((k ⊕ [ sub (AnnConn.sb b) ]) ⊕ [ ix 1 ]) ⊕ [ last ]) end)
 src-ann-end b = AnnVals.show-end b
+
+-- A visible row of the annotation lies before its end: past an end only
+-- a pin lies.
+ann-proper : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {y e} → Ann b y e → Visible e → Proper (Ann b) y e
+ann-proper b {y} ay v = ay , λ {c} ce → [ (λ yc → yc) , (λ cy → ⊥-elim (pinby-vis v (InvAt.quiet (AnnRun.IA b) ce ay cy))) ]′ (≼-or-≻ y c)
+
+postulate
+  -- A SILENT SOURCE ROW BEFORE EVERY END IS ANNOTATED BELOW IT by a row
+  -- before the annotation's end, not refuted: a skip, or a pin.
+  ann-silent : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {k e} → Src b k e → Silent e → (∀ {c} → Src b c end → k ≼ c)
+             → Nl.¬ Nl.¬ (Σ Path λ zs → Σ (Ev (AIE X)) λ e₁ → Proper (Ann b) (k ⊕ zs) e₁ × (e₁ ≡ end → ⊥))
+
+-- A SOURCE ROW BEFORE EVERY END IS ANNOTATED BELOW IT, not refuted, by a
+-- row before the annotation's end and short of it: a value by its value,
+-- the end by the nothing before the annotation's own.
+ann-under : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {k e} → Src b k e → (∀ {c} → Src b c end → k ≼ c)
+          → Nl.¬ Nl.¬ (Σ Path λ zs → Σ (Ev (AIE X)) λ e₁ → Proper (Ann b) (k ⊕ zs) e₁ × (e₁ ≡ end → ⊥) × (Visible e → Visible e₁))
+ann-under b {k} {out x} sk _ κ =
+  src-ann b sk λ (r , a) → κ ([ sub (AnnConn.sb b) ] , out (r , just x) , ann-proper b a tt , (λ ()) , λ _ → tt)
+ann-under b {k} {end} sk _ κ =
+  src-ann-end b sk λ (r , a , _) →
+    κ (sub (AnnConn.sb b) ∷ ix 1 ∷ ix 0 ∷ [] , out (r , nothing) ,
+       ann-proper b (subst (λ z → Ann b z (out (r , nothing))) (assoc³ k (sub (AnnConn.sb b)) (ix 1) (ix 0)) a) tt , (λ ()) , λ _ → tt)
+ann-under b {e = skip}  sk lv κ = ann-silent b sk hush lv λ (zs , e₁ , pa , ne) → κ (zs , e₁ , pa , ne , λ ())
+ann-under b {e = pin _} sk lv κ = ann-silent b sk held lv λ (zs , e₁ , pa , ne) → κ (zs , e₁ , pa , ne , λ ())
 
 -- The annotation's nothing is followed by its end.
 ann-fin : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {m r} → Ann b m (out (r , nothing))
