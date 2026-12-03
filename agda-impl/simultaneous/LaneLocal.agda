@@ -22,19 +22,14 @@ open import Data.Unit using (⊤; tt)
 open import denotation.Read using (Visible)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 
-open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; empty; of; takeWhile; flatMap; connect; connected; cold; map; scan; defer)
+open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; empty; of; takeWhile; flatMap; connect; connected;
+  map; scan)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh; ofᴱ)
 open import denotation.EmissionSet using (EmissionSet; map-out; map-end; Ev; Den; hot; enter; Proper; DenEnv; out; end; shown; ended;
   late; at-end; InE; at-out; on-out; Superseded; module Op; module Joiner; module Bounded;
   module Values; module Scan; module TakeWhile; module Exhaust; module Connecting)
 open import denotation.Laws using (inv-⟦⟧; inv-approx; good-cons)
-open import denotation.EmissionSet using (⟦_⟧; approx)
-open import Data.List.Relation.Unary.All using (lookup)
-open import denotation.Laws.FlatInv using (flatMap-inv)
-open import denotation.Laws.Worlds.Leaves using (empty-inv; of-inv; map-inv; scan-inv)
-open import denotation.Laws.ColdInv using (cold-inv)
-open import denotation.Laws.TakeInv using (takeWhile-inv)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import denotation.Laws.Worlds using (Ok; InvD; InvAt; Lawful; Hots; GoodEnv; _∪ʰ_; ok-step; ok-in; ⊑-trans; _⊑_; plain-ix)
 open import denotation.Laws.Worlds.Leaves using (of-end)

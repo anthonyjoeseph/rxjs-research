@@ -246,13 +246,13 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 
 Past the scan's last drop of an instant (no tracker holding it), outside
 the exempt instants, no lane reads a binder's row of it, and no lane
-subscribed in it emits. Open: the binder a lane reads holds the instant
-(trackers subscribed before it began, but no invariant links one binder's
-instants to another's); the outer holds a lane's instant across the drop.
-Settled by an `EnvHeld` field proven at the connect, or a program refuting
-either.
+subscribed in it emits. Open: the instant has a root binder, reporting a
+row of it before the drop, whose shown row the lane's value lies under (one
+timer per instant, trackers first); its later reports there hold it (suspect:
+a row nested under the shown row); the outer holds a lane's instant across the drop. Settled by
+`Held`/`EnvHeld` fields proven at the connect, or a program refuting one.
 
-Members: `origin-held`, `burst-dead`.
+Members: `root-reported`, `later-holds`, `burst-dead`.
 
 #### THE BATCH RANK
 

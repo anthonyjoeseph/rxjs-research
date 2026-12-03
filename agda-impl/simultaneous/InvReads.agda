@@ -7,33 +7,32 @@
 module simultaneous.InvReads where
 
 open import Data.Bool using (true; false)
-open import Data.Empty using (⊥)
 import Data.List as L
 open import Data.List using (List; []; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.List.Relation.Unary.All using (lookup; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; zero; suc)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (inj₁; inj₂)
+open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (refl)
 
 open import Tree using (Obs; Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 import Tree
-open import denotation.Position using (Pos; root; _≟ᵖ_)
+open import denotation.Position using (root; _≟ᵖ_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; Den; hot; enter; DenEnv; approx; ⟦_⟧)
-open import denotation.Laws.Worlds using (Ok; InvD; InvAt; Lawful; _∪ʰ_; inv-widen)
+open import denotation.Laws.Worlds using (InvD; InvAt; Lawful; _∪ʰ_; inv-widen)
 open import denotation.Laws.Worlds.Leaves using (empty-inv; of-inv; spin-inv; map-inv; scan-inv; defer-inv; lim-inv)
 open import denotation.Laws.Connect using (connect-inv)
 open import denotation.Laws.TakeInv using (takeWhile-inv)
 open import denotation.Laws.HotInv using (lawful-hot)
 open import denotation.Laws.ColdInv using (cold-inv)
 open import denotation.Laws.FlatInv using (flatMap-inv)
-open import simultaneous.SObs using (lone; ext; Tag; val; cdone; tick; Part; lanePart; burstPart; Branch; outerB; laneB; closeB; module Elaborate)
+open import simultaneous.SObs using (lone; ext; val; cdone; tick; Part; lanePart; burstPart; outerB; laneB; closeB;
+  module Elaborate)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.WorldInst using (w-map; w-map⁼)
 
