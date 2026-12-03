@@ -28,12 +28,12 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym
 open import Relation.Nullary using (¬_; yes; no)
 
 open import Tree using (Obs; FlatOp; connected)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_; _∙_)
-open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (DenEnv; Ev; out; end; skip; pin; enter; hot; _≺_; _≼_; Proper)
+open import denotation.Position using (Pos; Path; root; _≟ᵖ_; ix; sub; _⊕_; _∙_)
+open import denotation.Events using (Timeline; fresh; <ᵖ-between)
+open import denotation.EmissionSet using (EmissionSet; DenEnv; Ev; out; end; skip; pin; enter; hot; _≺_; _≼_; Proper)
 open import denotation.Laws.Count using (em)
 open import denotation.Laws.Truth using (instant-⊕)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; ok-step; Lawful; ⊕-injˡ; W; Disj; _⊑_; ⊑-inside; InvD; InvAt; _∪ʰ_)
+open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; ok-step; Lawful; ⊕-injˡ; ⊕-identityʳ; W; Disj; _⊑_; ⊑-inside; InvD; InvAt; _∪ʰ_)
 open import denotation.Laws.HotInv using (lawful-hot)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful)
 open import simultaneous.InvReads using (inv-evʳ; inv-iff; lane-r; lsrc-reads)
@@ -56,7 +56,7 @@ open import simultaneous.WorldInst using (from; f-root; f-timer; f-hot; w-map)
 open import simultaneous.LaneTimer using (lane-lead)
 open import denotation.Laws.Rejoined using (lower)
 open import simultaneous.Project using (run-prefix)
-open import simultaneous.Layers using () renaming (run-row to run-row∈)
+open import simultaneous.Layers using (from≺) renaming (run-row to run-row∈)
 open import simultaneous.FlatDrop using (Dry)
 open import simultaneous.ScanLive using (LastIn; NoJ; last-holds)
 open import simultaneous.HeldSrc using (module CombSrc)
@@ -68,7 +68,8 @@ open import simultaneous.TrackHeld using (module CombTrack)
 open import simultaneous.TrackShows using (Jt; pos)
 open import simultaneous.HeldRead using (Rl)
 open import simultaneous.HeldScanned using (run-before)
-open import denotation.Laws.Modulus using (≺-irrefl; ≺-trans; ≼-or-≻; ≼-split)
+open import denotation.Laws.Modulus using (≺-irrefl; ≺-trans; ≼-or-≻; ≼-split; ≺-ext)
+open import Data.Nat.Properties using (suc-injective)
 open import Data.Nat using () renaming (_≟_ to _ℕ≟_)
 open import Data.Maybe using (nothing)
 
@@ -115,7 +116,7 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   open LaneRoutes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
   open LaneHold m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
   open LaneTot m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (row-emit; lanes-of)
-  open CombTrack m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Tt; Tr)
+  open CombTrack m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Tt; Tr; track-row; IAn)
   open Lanes {B} op Own (LaneMark laneStart) DoneMark act LaneEmit using (OC; oc-total; oc[]; oc-in; oc-out)
 
   -- A lane's emit is one emit.
@@ -355,12 +356,79 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                   → ¬ ExI cs′ (y ⊕ [ sub LS.J ]) → nameOf (y ⊕ [ sub LS.J ]) ≡ n
                   → ¬ ¬ Root rx₀ n (y ⊕ [ sub LS.J ])
 
-    -- A ROOT'S LATER REPORTS BEFORE THE DROP STILL HOLD THE INSTANT: each is
-    -- of a row between the root's first and its shown row, and a binder
-    -- that stops holding an instant shows no more of it.
-    later-holds : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {n Z} (R : Root rx₀ n Z) → (∀ {k e} → (k , e) ∈ rx₀ → k ≺ Z)
-                → nameOf Z ≡ n → ¬ ExI cs′ Z
-                → ∀ {y′ r′} → (y′ , Tr (pos (Root.jR R)) r′) ∈ rx₀ → (Root.yf R ⊕ [ sub (Jt (Root.jR R) Tt) ]) ≺ y′ → holds n r′ ≡ true
+    -- A ROOT'S INDEX REPORTS NO ZERO BETWEEN ITS FIRST HELD ROW AND THE
+    -- LANE'S VALUE: a drop of the binder follows its end, which follows,
+    -- not below it, the shown row the value lies under.
+    zero-late : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {n Z} (R : Root rx₀ n Z) → (∀ {k e} → (k , e) ∈ rx₀ → k ≺ Z)
+              → ∀ {y′ r′} → (y′ , Tr (pos (Root.jR R)) r′) ∈ rx₀ → (Root.yf R ⊕ [ sub (Jt (Root.jR R) Tt) ]) ≺ y′ → proj₂ r′ ≡ 0 → ⊥
+
+    -- A BINDER HOLDING AN INSTANT PAST AN ANNOTATED ROW HOLDS IT PAST EACH
+    -- LATER ONE UP TO A SHOWN ROW a value of the instant lies under,
+    -- outside the exempt instants: a count that stopped holding it would
+    -- show no more of it.
+    count-between : ∀ {X} (j : X ∈ Γ) {yf af ya a yr ar Z n}
+                  → Ann (EnvHeld.bound eh j) yf (out af) → holds n (routes-past af) ≡ true
+                  → Ann (EnvHeld.bound eh j) ya (out a) → yf ≺ ya → ya ≼ yr
+                  → Ann (EnvHeld.bound eh j) yr (out ar) → Vis ar → Rl Z yr → nameOf Z ≡ n → ¬ ExI cs′ Z
+                  → holds n (routes-past a) ≡ true
+
+  private
+    data SameIx {Ls : List Set} {X : Set} (j : X ∈ Ls) : ∀ {Y} → Y ∈ Ls → Set where
+      same : SameIx j j
+
+    pos-inj : ∀ {Ls X Y} (j : X ∈ Ls) (k : Y ∈ Ls) → pos j ≡ pos k → SameIx j k
+    pos-inj (here refl) (here refl) _ = same
+    pos-inj (here _)    (there _)   ()
+    pos-inj (there _)   (here _)    ()
+    pos-inj (there j)   (there k)   e with pos-inj j k (suc-injective e)
+    ... | same = same
+
+    -- Between a position and one below it: below it.
+    between : ∀ {p q} zs → p ≺ q → q ≺ (p ⊕ zs) → Σ Path λ ws → q ≡ p ⊕ ws
+    between {p} {q} zs pq qp = <ᵖ-between p q zs (from≺ p q pq) (from≺ q (p ⊕ zs) qp)
+
+    -- No row of a flat reading lies strictly below another.
+    unflat : ∀ {C} {X : EmissionSet C} {H q} → InvAt H q X → ∀ {u v e e′} → X u e → X v e′ → u ≺ v → Σ Path (λ ws → v ≡ u ⊕ ws) → ⊥
+    unflat I {u} xu xv uv ([] , refl)     = ≺-irrefl {u} (subst (u ≺_) (⊕-identityʳ u) uv)
+    unflat I xu xv uv (l ∷ ls , refl) = InvAt.flat I xu xv
+
+  -- A ROOT'S LATER REPORTS BEFORE THE DROP STILL HOLD THE INSTANT: each is
+  -- of an annotated row at or past the root's first, and at or before its
+  -- shown row, which no row of the binder lies below.
+  later-holds : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {n Z} (R : Root rx₀ n Z) → (∀ {k e} → (k , e) ∈ rx₀ → k ≺ Z)
+              → nameOf Z ≡ n → ¬ ExI cs′ Z
+              → ∀ {y′ r′} → (y′ , Tr (pos (Root.jR R)) r′) ∈ rx₀ → (Root.yf R ⊕ [ sub (Jt (Root.jR R) Tt) ]) ≺ y′ → holds n r′ ≡ true
+  later-holds rx₀ mx {n} {Z} R bz nq nx {y′} {r′} y∈ fy with track-row (proj₁ (run-row∈ (run-prefix rx₀ mx) y∈))
+  ... | inj₂ z = ⊥-elim (zero-late rx₀ mx R bz y∈ fy z)
+  ... | inj₁ record { j = j″ ; idx = idx ; ya = ya ; a = a ; ann = ann ; held = held ; sits = refl ; spot = refl } with pos-inj j″ (Root.jR R) idx
+  ...   | same = subst (λ r → holds n r ≡ true) (sym held)
+                   (count-between (Root.jR R) (Root.f-ann R) (Root.f-hold R) ann fa ay (Root.r-ann R) (Root.r-vis R) (Root.r-under R) nq nx)
+    where
+      jR = Root.jR R
+      yf = Root.yf R
+      yr = Root.yr R
+      Jj = Jt jR Tt
+      I  = IAn jR
+
+      yZ : (ya ⊕ [ sub Jj ]) ≺ Z
+      yZ = bz y∈
+
+      -- The reported row is the root's first or past it.
+      fa : yf ≺ ya
+      fa with ≼-or-≻ ya yf
+      ... | inj₂ lt = lt
+      ... | inj₁ le with ≼-split {ya} {yf} le
+      ...   | inj₂ e    = ⊥-elim (≺-irrefl {yf ⊕ [ sub Jj ]} (subst (λ w → (yf ⊕ [ sub Jj ]) ≺ (w ⊕ [ sub Jj ])) e fy))
+      ...   | inj₁ lt   = ⊥-elim (unflat I ann (Root.f-ann R) lt
+                            (between [ sub Jj ] lt (≺-trans {yf} {yf ⊕ [ sub Jj ]} {ya ⊕ [ sub Jj ]} (≺-ext yf []) fy)))
+
+      -- …and at or before the shown row, which the lane's value lies below.
+      ay : ya ≼ yr
+      ay with ≼-or-≻ ya yr
+      ... | inj₁ le = le
+      ... | inj₂ lt with Root.r-under R
+      ...   | zs , e = ⊥-elim (unflat I (Root.r-ann R) ann lt
+                         (between zs lt (≺-trans {ya} {ya ⊕ [ sub Jj ]} {yr ⊕ zs} (≺-ext ya []) (subst ((ya ⊕ [ sub Jj ]) ≺_) e yZ))))
 
   -- A ROOT'S TRACKER HOLDS THE INSTANT AT THE DROP: its last report there
   -- is its first holding one, or a later one.
