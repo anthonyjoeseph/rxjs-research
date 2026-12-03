@@ -248,13 +248,13 @@ Past the scan's last drop of an instant (no tracker holding it), outside
 the exempt instants, no lane reads a binder's row of it, and no lane
 subscribed in it emits. Open: the instant has a root binder, reporting a
 row of it before the drop, over the lane's value (one timer per instant,
-trackers first); a lane's begin in the outer's own timer instant
-follows an outer begin; a queued lane's handed route is held at the drop; no rejoined
+trackers first); a lane subscribed in the outer's own timer
+instant follows an outer begin; a queued lane's handed route is held at the drop; no rejoined
 flatMap closes a dead instant (a re-begin past the drop is followed by no
 end or completion of it).
 Settled by proving these, or a program refuting one.
 
-Members: `root-reported`, `outer-leads`, `queued-dead`, `comb-shut-end`.
+Members: `root-reported`, `lane-sub-leads`, `queued-dead`, `comb-shut-end`.
 
 #### THE BATCH RANK
 

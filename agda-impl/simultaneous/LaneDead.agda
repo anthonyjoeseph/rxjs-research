@@ -348,6 +348,10 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     root-⊑ : ∀ x → rootOf x ⊑ x
     root-⊑ (i ∙ zs) = zs , refl
 
+    -- A position lies under its instant's root.
+    under-root : ∀ x {i} → instantOf x ≡ i → (i ∙ []) ⊑ x
+    under-root (i ∙ zs) refl = zs , refl
+
     -- One name, one instant.
     name-inst : ∀ {q z} → nameOf q ≡ nameOf z → instantOf q ≡ instantOf z
     name-inst {q} {z} e = trans (sym (nm-inst (instantOf q))) (trans (cong instantOf e) (nm-inst (instantOf z)))
@@ -392,14 +396,15 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     ho-h (inj₁ x) = inj₁ x
     ho-h (inj₂ b) = inj₂ (bh-env b)
 
+    ok-o : Ok (Hots env₀) (c ⊕ [ ix 1 ])
+    ok-o = ok-step c ok₀′
+
     -- THE OUTER'S WORLD JOINS ONLY ITS BINDERS' ROWS, and its trigger's.
     outer-reads : ∀ {y e} → enter (ev m trig env₀) (c ⊕ [ ix 1 ]) y e → W HO (c ⊕ [ ix 1 ]) y
     outer-reads =
       InvAt.world (inv-evʳ m trig env₀ U (λ n → tt , λ b → src-reads n ρ s U₀ (λ j → inv-widen {t = σ₀} {d = lookup env (ρ (∈-map⁺ AIE j))} (bind-inv j)) b) gᵒ
-                     (c ⊕ [ ix 1 ]) (proj₁ ok₁′ , λ hh w i → proj₂ ok₁′ (ho-h hh) (w-map ho-h w) i))
+                     (c ⊕ [ ix 1 ]) (proj₁ ok-o , λ hh w i → proj₂ ok-o (ho-h hh) (w-map ho-h w) i))
       where
-        ok₁′ : Ok (Hots env₀) (c ⊕ [ ix 1 ])
-        ok₁′ = ok-step c ok₀′
         U₀ : ∀ {X} → X ∈ Δ → Set
         U₀ i = InvD HO (lookup env i)
         U : ∀ {X} → X ∈ ⊤ ∷ Δ → Set
@@ -666,14 +671,15 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                                 (⊑-trans hy (⊑-snoc⁺ y)) (trans (instant-⊕ y [ sub LS.J ]) iy) nx nq)
 
   postulate
-    -- A LANE'S ROW IN AN INSTANT THE OUTER'S OWN TIMER OPENS FOLLOWS AN
-    -- OUTER BEGIN OF IT, outside the exempt instants: the lanes, the
-    -- closer and the real flatMap's outer reach the instant only by
-    -- joining an outer row of it, the timer private to the outer's world,
-    -- and the outer's first row of an instant is its begin.
-    outer-leads : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {q n} → (q , out (Ln (instEmit (mark begin) n))) ∈ rx₀
-                → ∀ {t e l} → W HO (c ⊕ [ ix 1 ]) (fired t e ▸ l) → instantOf q ≡ cascade t e l → ¬ ExI cs′ q
-                → Σ Pos λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) n)))) ∈ rx₀
+    -- A LANE ROW IN ITS SUBSCRIPTION'S INSTANT, ONE THE OUTER'S OWN TIMER
+    -- OPENS AND THE OUTER HAS A ROW OF, FOLLOWS AN OUTER BEGIN OF IT,
+    -- outside the exempt instants: an outer value of the instant subscribed
+    -- the lane, or a lane ending in it that met it the same way.
+    lane-sub-leads : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Q a y x} → (y ⊕ [ sub LS.J ] , out (Ln x)) ∈ rx₀
+                   → (xo : RO Q (out a)) (l : RV.Lane op Q a y (out x)) → sub-at xo l ⊑ y → instantOf y ≡ instantOf (sub-at xo l)
+                   → ∀ {t e l′} → W HO (c ⊕ [ ix 1 ]) (fired t e ▸ l′) → instantOf y ≡ cascade t e l′
+                   → ∀ {r ev} → σ₁ r ev → instantOf r ≡ cascade t e l′ → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
+                   → Σ Pos λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf (y ⊕ [ sub LS.J ])))))) ∈ rx₀
 
     -- NO QUEUED LANE'S VALUE IN ITS BURST'S INSTANT, OF A DROPPED INSTANT,
     -- PAST THE DROP, outside the exempt instants: the route an ended lane
@@ -683,13 +689,36 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                 → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out (instEmit (value a) j))) → ¬ sub-at xo l ≡ Q ⊕ [ ix 1 ]
                 → Sync (sub-at xo l) y → ¬ ExI cs′ (y ⊕ [ sub LS.J ]) → nameOf (y ⊕ [ sub LS.J ]) ≡ n → ⊥
 
+  -- A LANE'S BEGIN IN AN INSTANT THE OUTER'S OWN TIMER OPENS, WHERE THE
+  -- OUTER HAS A ROW, FOLLOWS AN OUTER BEGIN OF IT, outside the exempt
+  -- instants.  The instant is shared only beneath the timer: a timer of
+  -- the lane's world would lie over the outer's row, a binder's row of it
+  -- under the outer's timer, and so the lane met it in its subscription.
+  outer-leads : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {q n} → (q , out (Ln (instEmit (mark begin) n))) ∈ rx₀
+              → ∀ {t e l} → W HO (c ⊕ [ ix 1 ]) (fired t e ▸ l) → instantOf q ≡ cascade t e l
+              → ∀ {r ev} → σ₁ r ev → instantOf r ≡ cascade t e l → ¬ ExI cs′ q
+              → Σ Pos λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) n)))) ∈ rx₀
+  outer-leads rx₀ mx {q} {n} qi {t} {e} {l} w iq {r} σr ir nx with ∈-∃++ qi
+  ... | xs , ys , eq with row-emit xs (subst (Met M) eq (run-prefix rx₀ mx))
+  ...   | Q′ , a″ , y′ , xo′ , refl , l′ with from (lane-reads xo′ l′)
+  ...     | f-root px iy =
+    subst (λ n′ → Σ Pos λ w′ → (w′ , out (just (inj₁ (outerB , instEmit (mark begin) n′)))) ∈ rx₀)
+      (sym (named (proj₁ (run-row∈ (run-prefix rx₀ mx) qi))))
+      (lane-sub-leads rx₀ mx qi xo′ l′ px iy w (trans (sym (instant-⊕ y′ [ sub LS.J ])) iq) σr ir nx)
+  ...     | f-timer wτ iy =
+    ⊥-elim (proj₂ (lane-ok xo′ l′) (inj₂ (inj₁ (_ , σr))) (w-map bh-lh wτ)
+             (⊑-inside (under-root r (trans ir (trans (sym (trans (sym (instant-⊕ y′ [ sub LS.J ])) iq)) iy)))))
+  ...     | f-hot {h} hh _ _ _ iy =
+    ⊥-elim (proj₂ ok-o (inj₂ (bh-env hh)) (w-map ho-h w) (⊑-inside (under-root h (trans (sym iy) (trans (sym (instant-⊕ y′ [ sub LS.J ])) iq)))))
+
   -- AN INSTANT THE OUTER'S OWN TIMER OPENS, THE SCAN BEGAN BEFORE THE
   -- DROP, THE OUTER BEGAN THERE: the scan's begin is a source row of the
   -- instant, the outer's, never the closer's, or a lane's that follows one.
   outer-own : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {n k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
             → ∀ {t e l} → W HO (c ⊕ [ ix 1 ]) (fired t e ▸ l) → nm (cascade t e l ∙ []) ≡ n → ¬ ExI cs′ (cascade t e l ∙ [])
+            → ∀ {r ev} → σ₁ r ev → instantOf r ≡ cascade t e l
             → Σ Pos λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) n)))) ∈ rx₀
-  outer-own rx₀ mx {n} bk {t} {e} {l} w nt nx with begin-src (run-prefix rx₀ mx) bk
+  outer-own rx₀ mx {n} bk {t} {e} {l} w nt nx σr ir with begin-src (run-prefix rx₀ mx) bk
   ... | _ , b , qi = go b qi (proj₁ (run-row∈ (run-prefix rx₀ mx) qi))
     where
       go : ∀ b′ {q′} → (q′ , out (just (inj₁ (b′ , instEmit (mark begin) n)))) ∈ rx₀ → M q′ (out (just (inj₁ (b′ , instEmit (mark begin) n))))
@@ -698,7 +727,7 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       go closeB qi′ mq with close-sent mq
       ... | _ , _ , σc , _ with close-marks σc
       ...   | ()
-      go laneB {q′} qi′ mq = outer-leads rx₀ mx qi′ w it (λ x → nx (exI-root (cong (_∙ []) it) x))
+      go laneB {q′} qi′ mq = outer-leads rx₀ mx qi′ w it σr ir (λ x → nx (exI-root (cong (_∙ []) it) x))
         where
           it : instantOf q′ ≡ cascade t e l
           it = name-inst {q′} {cascade t e l ∙ []} (trans (sym (named mq)) (sym nt))
@@ -713,7 +742,7 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
               → Σ Pos λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) n)))) ∈ rx₀
   outer-origin rx₀ r₁ {r₂} {r} mx d bk σr nq nx with from (outer-reads (proj₁ σr))
   ... | f-root _ iy = ⊥-elim (nx (pastI (pastI (pastI (atI (cong (_∙ []) (trans iy (instant-⊕ c [ ix 1 ]))))))))
-  ... | f-timer w iy = outer-own rx₀ mx bk w (trans (cong (λ i → nm (i ∙ [])) (sym iy)) nq) (λ x → nx (exI-root (cong (_∙ []) (sym iy)) x))
+  ... | f-timer w iy = outer-own rx₀ mx bk w (trans (cong (λ i → nm (i ∙ [])) (sym iy)) nq) (λ x → nx (exI-root (cong (_∙ []) (sym iy)) x)) σr iy
   ... | f-hot (inj₁ (_ , s₀)) _ _ _ iy =
     ⊥-elim (nx (pastI (pastI (pastI (pastI (atI (trans (cong (_∙ []) iy) (trans (empty-at m env (p ⊕ [ ix 1 ]) (proj₁ s₀)) (rootOf-ext p [ ix 1 ])))))))))
   ... | f-hot (inj₂ bh) _ _ hy iy =
