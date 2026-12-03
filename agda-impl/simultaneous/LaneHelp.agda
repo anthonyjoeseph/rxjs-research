@@ -12,14 +12,14 @@ open import Data.List.Properties using (∷-injective)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.Maybe using (just)
-open import Data.Nat using (ℕ)
+open import Data.Nat using (ℕ; zero; suc)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Unit using (⊤; tt)
 open import Data.Bool using (T)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; cong₂; subst)
-open import Relation.Nullary using (yes; no)
+open import Relation.Nullary using (¬_; yes; no)
 
 open import Tree using (empty)
 open import denotation.Position using (Pos; root; _≟ᵖ_; sub; _∙_; path; tick; frame; cascade; fired; _▸_; last)
@@ -169,3 +169,10 @@ name-fold (v ∷ vs) c e bg = name-fold vs (count c v) (nf-step c v e (λ { refl
 empty-at : ∀ m′ {Δ′} (ρ′ : DenEnv Δ′) q {h e} → enter (ev m′ (empty {A = ⊤}) ρ′) q h e → rootOf h ≡ rootOf q
 empty-at nothing  _ q (at-end , _) = rootOf-ext q [ last ]
 empty-at (just _) _ q (at-end , _) = rootOf-ext q [ last ]
+
+-- A count's holding is decidable, so stable.
+cnt-stable : (c : Routes) (n : Pos) → ¬ ¬ (Σ ℕ λ k → c ≡ (n , suc k)) → Σ ℕ λ k → c ≡ (n , suc k)
+cnt-stable (n′ , zero)  n κ = ⊥-elim (κ λ { (_ , ()) })
+cnt-stable (n′ , suc k) n κ with n′ ≟ᵖ n
+... | yes refl = k , refl
+... | no ne    = ⊥-elim (κ λ { (_ , refl) → ne refl })

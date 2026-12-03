@@ -28,7 +28,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym
 open import Relation.Nullary using (¬_; yes; no)
 
 open import Tree using (Obs; FlatOp; connected)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_; _∙_; cascade; fired; _▸_)
+open import denotation.Position using (Pos; Path; root; _≟ᵖ_; ix; sub; _⊕_; _∙_; cascade; fired; _▸_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (DenEnv; Ev; out; end; skip; pin; enter; hot; _≺_; _≼_; Proper)
 open import denotation.Laws.Count using (em)
@@ -43,7 +43,7 @@ open import simultaneous.InstEmit using (instEmit; mark; value; begin; outerOpen
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Relations using (Met; values)
 open import simultaneous.Shut using (r₀)
-open import simultaneous.Routed using (Held; Early; Placed; ExI; atI; pastI; exI-ext; ex-exI; cnt; nameOf; nm; nm-inst; Sync)
+open import simultaneous.Routed using (Held; Early; Placed; Ex; ExI; atI; pastI; exI-ext; ex-exI; cnt; nameOf; nm; nm-inst; Sync)
 open import simultaneous.AnnHolds using (Vis; between; unflat; module Holds)
 open import simultaneous.HeldReader using (sub-exI; ∈-exI)
 open import simultaneous.HeldConnect using (rootOf-ext)
@@ -72,7 +72,9 @@ open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.HeldLanes using (module CombLanes)
 open import simultaneous.HeldLaneRoutes using (module LaneRoutes)
 open import simultaneous.LaneHold using (module LaneHold)
-open import simultaneous.LaneTot using (module LaneTot; bproj-in)
+open import simultaneous.LaneTot using (module LaneTot; bproj-in; bproj-out)
+open import simultaneous.HeldJoin using (cnt-begin)
+open import denotation.Laws.Worlds using (⊕-assoc)
 open import simultaneous.TrackHeld using (module CombTrack)
 open import simultaneous.TrackShows using (Jt; pos)
 open import simultaneous.HeldRead using (Rl)
@@ -89,7 +91,7 @@ open import Data.Maybe using (nothing)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; count; laneˢ; each; holds; anyHolds; annotate; opening; Input)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past)
 
-open import simultaneous.LaneHelp using (Binders; begin-nm; binder; binders; bproj-++; bproj-det; empty-at; exI-root; name-fold; nm-count; nonnil; open-begin; run-in-order; timer-later)
+open import simultaneous.LaneHelp using (cnt-stable; Binders; begin-nm; binder; binders; bproj-++; bproj-det; empty-at; exI-root; name-fold; nm-count; nonnil; open-begin; run-in-order; timer-later)
 
 module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
                (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)
@@ -110,7 +112,7 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
   open LaneRoutes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
   open LaneHold m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
-  open LaneTot m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (row-emit; lanes-of; room-opened; room-tot; room-at; ro-inj)
+  open LaneTot m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (row-emit; lanes-of; room-opened; room-tot; room-at; ro-inj; cv-in; none-past-at)
   open CombTrack m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Tt; Tr; track-row; IAn; Td; module ReportPast)
   open Lanes {B} op Own (LaneMark laneStart) DoneMark act LaneEmit using (OC; oc-total; oc[]; oc-in; oc-out)
 
@@ -547,15 +549,16 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                                 (⊑-trans hy (⊑-snoc⁺ y)) (trans (instant-⊕ y [ sub LS.J ]) iy) nx nq)
 
   postulate
-    -- A LANE ROW IN ITS SUBSCRIPTION'S INSTANT, ONE THE OUTER'S OWN TIMER
-    -- OPENS AND THE OUTER HAS A ROW OF, FOLLOWS AN OUTER BEGIN OF IT,
-    -- outside the exempt instants: an outer value of the instant subscribed
-    -- the lane, or a lane ending in it that met it the same way.
-    lane-sub-leads : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Q a y x} → (y ⊕ [ sub LS.J ] , out (Ln x)) ∈ rx₀
-                   → (xo : RO Q (out a)) (l : RV.Lane op Q a y (out x)) → sub-at xo l ⊑ y → instantOf y ≡ instantOf (sub-at xo l)
-                   → ∀ {t e l′} → W HO (c ⊕ [ ix 1 ]) (fired t e ▸ l′) → instantOf y ≡ cascade t e l′
-                   → ∀ {r ev} → σ₁ r ev → instantOf r ≡ cascade t e l′ → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
-                   → Σ Pos λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf (y ⊕ [ sub LS.J ])))))) ∈ rx₀
+    -- A QUEUED LANE'S ROW IN ITS SUBSCRIPTION'S INSTANT, ONE THE OUTER'S
+    -- OWN TIMER OPENS AND THE OUTER HAS A ROW OF, FOLLOWS AN OUTER BEGIN OF
+    -- IT, outside the exempt instants: the lane ending in the instant that
+    -- freed it met the instant in its own subscription.
+    queued-leads : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Q a y x} → (y ⊕ [ sub LS.J ] , out (Ln x)) ∈ rx₀
+                 → (xo : RO Q (out a)) (l : RV.Lane op Q a y (out x)) → ¬ sub-at xo l ≡ Q ⊕ [ ix 1 ]
+                 → sub-at xo l ⊑ y → instantOf y ≡ instantOf (sub-at xo l)
+                 → ∀ {t e l′} → W HO (c ⊕ [ ix 1 ]) (fired t e ▸ l′) → instantOf y ≡ cascade t e l′
+                 → ∀ {r ev} → σ₁ r ev → instantOf r ≡ cascade t e l′ → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
+                 → ¬ ¬ Σ Pos λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf (y ⊕ [ sub LS.J ])))))) ∈ rx₀
 
     -- NO QUEUED LANE'S VALUE IN ITS BURST'S INSTANT, OF A DROPPED INSTANT,
     -- PAST THE DROP, outside the exempt instants: the route an ended lane
@@ -565,6 +568,58 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                 → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out (instEmit (value a) j))) → ¬ sub-at xo l ≡ Q ⊕ [ ix 1 ]
                 → Sync (sub-at xo l) y → ¬ ExI cs′ (y ⊕ [ sub LS.J ]) → nameOf (y ⊕ [ sub LS.J ]) ≡ n → ⊥
 
+  -- A begin the outer's projection holds is the outer's row the source met.
+  ob-out : ∀ {xs rs} → BProj outerB (opening {A} {B}) OS.J xs rs → ∀ {q₁ N} → (q₁ , out (instEmit (mark begin) N)) ∈ rs
+         → Σ Pos λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) N)))) ∈ xs
+  ob-out pr bi with bproj-out pr bi
+  ... | _ , refl , i = _ , i
+
+  -- A LANE ROW IN ITS SUBSCRIPTION'S INSTANT, ONE THE OUTER'S OWN TIMER
+  -- OPENS AND THE OUTER HAS A ROW OF, FOLLOWS AN OUTER BEGIN OF IT,
+  -- outside the exempt instants.  A lane subscribed at its value had the
+  -- value's open met first, and the outer's count there holds the
+  -- instant, from a begin of it; a queued one, `queued-leads`.
+  lane-sub-leads : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Q a y x} → (y ⊕ [ sub LS.J ] , out (Ln x)) ∈ rx₀
+                 → (xo : RO Q (out a)) (l : RV.Lane op Q a y (out x)) → sub-at xo l ⊑ y → instantOf y ≡ instantOf (sub-at xo l)
+                 → ∀ {t e l′} → W HO (c ⊕ [ ix 1 ]) (fired t e ▸ l′) → instantOf y ≡ cascade t e l′
+                 → ∀ {r ev} → σ₁ r ev → instantOf r ≡ cascade t e l′ → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
+                 → ¬ ¬ Σ Pos λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf (y ⊕ [ sub LS.J ])))))) ∈ rx₀
+  lane-sub-leads rx₀ mx {Q} {a} {y} {x} qi xo l px iy w iw σr ir nx with sub-at xo l ≟ᵖ (Q ⊕ [ ix 1 ])
+  ... | no nq′ = queued-leads rx₀ mx qi xo l nq′ px iy w iw σr ir nx
+  ... | yes sq with ∈-∃++ qi | ro-row xo
+  ...   | xs , ys , refl | r′ , _ , σr′ , refl = λ κ → room-opened xs mx′ xo l sq sy λ oa → κ (lift (found oa))
+    where
+      Y : Pos
+      Y = y ⊕ [ sub LS.J ]
+
+      q₀ : Pos
+      q₀ = p₀₀ ⊕ [ ix 1 ]
+
+      sy : Sync (sub-at xo l) y
+      sy = ⊑-inside px , cong (_∙ []) iy
+
+      mx′ : Met M (xs ++ (Y , out (Ln x)) ∷ (ys ++ _))
+      mx′ = subst (Met M) (++-assoc xs _ _) mx
+
+      zs′ : Path
+      zs′ = ix 1 ∷ ix 0 ∷ ix 1 ∷ proj₁ (room-at xo l sq sy)
+
+      Yr : Y ≡ r′ ⊕ (sub q₀ ∷ zs′)
+      Yr = trans (proj₂ (room-at xo l sq sy)) (⊕-assoc r′ (sub q₀ ∷ ix 1 ∷ ix 0 ∷ []) (ix 1 ∷ proj₁ (room-at xo l sq sy)))
+
+      found : Any (OpenMark (ro-at r′)) xs → Σ Pos λ w′ → (w′ , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf Y))))) ∈ xs
+      found oa with OS.run′ (subst (λ d′ → Run (enter d′ P) nothing xs) (src-op tk env′ m) (run-prefix xs mx′))
+      ... | rs , pr , rσ , _ with cv-in xs {Y = Y} σr′ (none-past-at xs σr′ (sub q₀ ∷ zs′ , Yr) (met-before xs mx′))
+                                    (λ e′ → nx (ex-exI (subst (Ex cs′) (sym Yr) (ex-below (sub q₀ ∷ zs′) e′))))
+                                    (trans (cong rootOf Yr) (rootOf-ext r′ (sub q₀ ∷ zs′))) oa pr rσ
+      ...   | _ , cov with cnt-begin r₀ rs (cong proj₂ cov)
+      ...     | inj₁ (q₁ , bi) = ob-out pr (subst (λ N → (q₁ , out (instEmit (mark begin) N)) ∈ rs) (cong proj₁ cov) bi)
+      ...     | inj₂ (_ , _ , ())
+
+      lift : (Σ Pos λ w′ → (w′ , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf Y))))) ∈ xs)
+           → Σ Pos λ w′ → (w′ , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf Y))))) ∈ (xs ++ (Y , out (Ln x)) ∷ ys)
+      lift (w′ , i) = w′ , ∈-++⁺ˡ i
+
   -- A LANE'S BEGIN IN AN INSTANT THE OUTER'S OWN TIMER OPENS, WHERE THE
   -- OUTER HAS A ROW, FOLLOWS AN OUTER BEGIN OF IT, outside the exempt
   -- instants.  The instant is shared only beneath the timer: a timer of
@@ -573,14 +628,13 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   outer-leads : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {q n} → (q , out (Ln (instEmit (mark begin) n))) ∈ rx₀
               → ∀ {t e l} → W HO (c ⊕ [ ix 1 ]) (fired t e ▸ l) → instantOf q ≡ cascade t e l
               → ∀ {r ev} → σ₁ r ev → instantOf r ≡ cascade t e l → ¬ ExI cs′ q
-              → Σ Pos λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) n)))) ∈ rx₀
+              → ¬ ¬ Σ Pos λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) n)))) ∈ rx₀
   outer-leads rx₀ mx {q} {n} qi {t} {e} {l} w iq {r} σr ir nx with ∈-∃++ qi
   ... | xs , ys , eq with row-emit xs (subst (Met M) eq (run-prefix rx₀ mx))
   ...   | Q′ , a″ , y′ , xo′ , refl , l′ with from (lane-reads xo′ l′)
-  ...     | f-root px iy =
-    subst (λ n′ → Σ Pos λ w′ → (w′ , out (just (inj₁ (outerB , instEmit (mark begin) n′)))) ∈ rx₀)
-      (sym (named (proj₁ (run-row∈ (run-prefix rx₀ mx) qi))))
-      (lane-sub-leads rx₀ mx qi xo′ l′ px iy w (trans (sym (instant-⊕ y′ [ sub LS.J ])) iq) σr ir nx)
+  ...     | f-root px iy = λ κ →
+    lane-sub-leads rx₀ mx qi xo′ l′ px iy w (trans (sym (instant-⊕ y′ [ sub LS.J ])) iq) σr ir nx λ (w′ , i) →
+      κ (w′ , subst (λ n′ → (w′ , out (just (inj₁ (outerB , instEmit (mark begin) n′)))) ∈ rx₀) (sym (named (proj₁ (run-row∈ (run-prefix rx₀ mx) qi)))) i)
   ...     | f-timer wτ iy =
     ⊥-elim (proj₂ (lane-ok xo′ l′) (inj₂ (inj₁ (_ , σr))) (w-map bh-lh wτ)
              (⊑-inside (under-root r (trans ir (trans (sym (trans (sym (instant-⊕ y′ [ sub LS.J ])) iq)) iy)))))
@@ -593,13 +647,13 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   outer-own : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {n k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
             → ∀ {t e l} → W HO (c ⊕ [ ix 1 ]) (fired t e ▸ l) → nm (cascade t e l ∙ []) ≡ n → ¬ ExI cs′ (cascade t e l ∙ [])
             → ∀ {r ev} → σ₁ r ev → instantOf r ≡ cascade t e l
-            → Σ Pos λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) n)))) ∈ rx₀
+            → ¬ ¬ Σ Pos λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) n)))) ∈ rx₀
   outer-own rx₀ mx {n} bk {t} {e} {l} w nt nx σr ir with begin-src (run-prefix rx₀ mx) bk
   ... | _ , b , qi = go b qi (proj₁ (run-row∈ (run-prefix rx₀ mx) qi))
     where
       go : ∀ b′ {q′} → (q′ , out (just (inj₁ (b′ , instEmit (mark begin) n)))) ∈ rx₀ → M q′ (out (just (inj₁ (b′ , instEmit (mark begin) n))))
-         → Σ Pos λ w′ → (w′ , out (just (inj₁ (outerB , instEmit (mark begin) n)))) ∈ rx₀
-      go outerB qi′ _ = _ , qi′
+         → ¬ ¬ Σ Pos λ w′ → (w′ , out (just (inj₁ (outerB , instEmit (mark begin) n)))) ∈ rx₀
+      go outerB qi′ _ = λ κ → κ (_ , qi′)
       go closeB qi′ mq with close-sent mq
       ... | _ , _ , σc , _ with close-marks σc
       ...   | ()
@@ -615,7 +669,7 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   outer-origin : ∀ rx₀ r₁ {r₂ r a n′} → Met M (rx₀ ++ r₁ ++ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n′)))) ∷ r₂)
               → ∀ {n} → Dry (St rx₀) n → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
               → σ₁ r (out (instEmit (value a) n′)) → nameOf r ≡ n → ¬ ExI cs′ r
-              → Σ Pos λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) n)))) ∈ rx₀
+              → ¬ ¬ Σ Pos λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) n)))) ∈ rx₀
   outer-origin rx₀ r₁ {r₂} {r} mx d bk σr nq nx with from (outer-reads (proj₁ σr))
   ... | f-root _ iy = ⊥-elim (nx (pastI (pastI (pastI (atI (cong (_∙ []) (trans iy (instant-⊕ c [ ix 1 ]))))))))
   ... | f-timer w iy = outer-own rx₀ mx bk w (trans (cong (λ i → nm (i ∙ [])) (sym iy)) nq) (λ x → nx (exI-root (cong (_∙ []) (sym iy)) x)) σr iy
@@ -624,6 +678,13 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   ... | f-hot (inj₂ bh) _ _ hy iy =
     ⊥-elim (origin-held rx₀ mx d bk (∈-++⁺ʳ r₁ (here refl)) o-outer bh (⊑-trans hy (⊑-snoc⁺ r)) (trans (instant-⊕ r [ sub OS.J ]) iy)
               (λ x → nx (exI-root (rootOf-ext r [ sub OS.J ]) x)) (trans (cong nm (rootOf-ext r [ sub OS.J ])) nq))
+
+  -- An outer begin the source met is one of the outer's own rows.
+  begin-proj : ∀ {rx rs n} → BProj outerB (opening {A} {B}) OS.J rx rs → Σ Pos (λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) n)))) ∈ rx)
+             → Σ Pos λ x₀ → (x₀ , out (instEmit (mark begin) n)) ∈ rs
+  begin-proj pr (w , wi) with bproj-in pr wi
+  ... | y₀ , x₀ , _ , eq , x₀i with open-begin {A} {B} (sym eq)
+  ...   | refl = y₀ , x₀i
 
   -- The outer's exemptions are the source's.
   exI-up : ∀ {y} → ExI ((c ⊕ [ ix 1 ]) ∷ p ∷ cs) y → ExI cs′ y
@@ -693,10 +754,8 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   ...     | rs₁ , y , x , pm , refl , qy , _ with ⊕-injˡ r y qy
   ...       | refl with bproj-det (λ {y} {e} {e′} s s′ → InvAt.func I₁ (proj₁ s) (proj₁ s′)) pa pr₀ refl (λ i → proj₁ (run-row∈ rσA (∈-++⁺ˡ i))) (λ i → proj₁ (run-row∈ rσ₀ i))
   ...         | refl with InvAt.func I₁ (proj₁ (proj₁ (run-row∈ rσA (∈-++⁺ʳ rs₀ (∈-++⁺ʳ rs₁ (here refl)))))) (proj₁ σr)
-  ...           | refl with outer-origin rx₀ r₁ mx d bk σr nq nx
-  ...             | w , wi with bproj-in pr₀ wi
-  ...               | y₀ , x₀ , _ , eq , x₀i with open-begin {A} {B} (sym eq)
-  ...                 | refl = subst (λ n′′ → Σ ℕ λ k → cnt rs₀ ≡ (n′′ , suc k)) (sym nq) (begun rσA x₀i nq nx)
+  ...           | refl = cnt-stable (cnt rs₀) (nameOf r) λ κ → outer-origin rx₀ r₁ mx d bk σr nq nx λ ob →
+                    κ (subst (λ n′′ → Σ ℕ λ k → cnt rs₀ ≡ (n′′ , suc k)) (sym nq) (begun rσA (proj₂ (begin-proj pr₀ ob)) nq nx))
 
   -- AN OUTER VALUE OF A DROPPED INSTANT OPENING PAST THE DROP, outside
   -- the exempt instants, HAD ITS INSTANT HELD BY THE OUTER AT THE DROP:
