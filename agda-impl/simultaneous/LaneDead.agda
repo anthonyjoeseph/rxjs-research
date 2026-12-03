@@ -632,10 +632,19 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                → ∀ {n} → Dry (St rx₀) n → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
                → σ₁ r (out (instEmit (value a) n′)) → nameOf r ≡ n → ¬ ExI cs′ r
                → ∀ {rs₀} → BProj outerB (opening {A} {B}) OS.J rx₀ rs₀ → Met σ₁ rs₀ → Σ ℕ λ k → cnt rs₀ ≡ (nameOf r , suc k)
-  outer-across rx₀ r₁ {r₂} {r} {a} {n′} mx d bk σr nq nx {rs₀} pr₀ rσ₀
-    with OS.run′ (subst (λ d′ → Run (enter d′ P) nothing (rx₀ ++ (r₁ ++ [ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n′)))) ]))) (src-op tk env′ m) (run-prefix (rx₀ ++ (r₁ ++ [ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n′)))) ]))
-           (subst (Met M) (trans (cong (rx₀ ++_) (sym (++-assoc r₁ [ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n′)))) ] r₂))) (sym (++-assoc rx₀ (r₁ ++ [ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n′)))) ]) r₂))) mx)))
-  ... | rsA , prA , rσA , _ with bproj-++ rx₀ prA
+  outer-across rx₀ r₁ {r₂} {r} {a} {n′} mx d bk σr nq nx {rs₀} pr₀ rσ₀ =
+    let (_ , prA , rσA , _) = OS.run′ (subst (λ d′ → Run (enter d′ P) nothing (rx₀ ++ (r₁ ++ [ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n′)))) ]))) (src-op tk env′ m) (run-prefix (rx₀ ++ (r₁ ++ [ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n′)))) ]))
+                                (subst (Met M) (trans (cong (rx₀ ++_) (sym (++-assoc r₁ [ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n′)))) ] r₂))) (sym (++-assoc rx₀ (r₁ ++ [ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n′)))) ]) r₂))) mx)))
+    in across rx₀ r₁ mx d bk σr nq nx pr₀ rσ₀ prA rσA
+
+  -- The outer's run through the value, cut at the drop.
+  across : ∀ rx₀ r₁ {r₂ r a n′} → Met M (rx₀ ++ r₁ ++ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n′)))) ∷ r₂)
+         → ∀ {n} → Dry (St rx₀) n → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
+         → σ₁ r (out (instEmit (value a) n′)) → nameOf r ≡ n → ¬ ExI cs′ r
+         → ∀ {rs₀} → BProj outerB (opening {A} {B}) OS.J rx₀ rs₀ → Met σ₁ rs₀
+         → ∀ {rsA} → BProj outerB (opening {A} {B}) OS.J (rx₀ ++ (r₁ ++ [ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n′)))) ])) rsA → Met σ₁ rsA
+         → Σ ℕ λ k → cnt rs₀ ≡ (nameOf r , suc k)
+  across rx₀ r₁ {r₂} {r} {a} {n′} mx d bk σr nq nx {rs₀} pr₀ rσ₀ prA rσA with bproj-++ rx₀ prA
   ...   | rsa , rsb , refl , pa , pb with bproj-snoc r₁ pb
   ...     | rs₁ , y , x , pm , refl , qy , _ with ⊕-injˡ r y qy
   ...       | refl with bproj-det (λ {y} {e} {e′} s s′ → InvAt.func I₁ (proj₁ s) (proj₁ s′)) pa pr₀ refl (λ i → proj₁ (run-row∈ rσA (∈-++⁺ˡ i))) (λ i → proj₁ (run-row∈ rσ₀ i))
