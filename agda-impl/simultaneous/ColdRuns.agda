@@ -32,7 +32,7 @@ open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-absurd; ≺→≼; ≼-split)
 open import denotation.Laws.Worlds using (⊑-inside)
 open import denotation.Laws.Truth using (instant-⊑)
-open import simultaneous.HeldComb using (ev; ShutRun)
+open import simultaneous.HeldComb using (ev; ShutRun; ShutEndRun)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; over; stop; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
@@ -269,3 +269,8 @@ cold-shut : ∀ m {Δ A} (c : Timeline A) (env : DenEnv Δ) p {cs rs} → Met (e
 cold-shut m c env p = Runs.shut p (enter (ev m (coldˢ c) env) p) (cold-rows m c env p)
   (λ {T} {e} {i} {a} → cold-vb m c env p {T} {e} {i} {a}) (λ {T} {e} {i} → cold-ob m c env p {T} {e} {i})
   (λ {T} {e} → cold-eb m c env p {T} {e})
+
+postulate
+  -- A COLD'S DEAD INSTANT STAYS DEAD TO THE END: its end in the instant is
+  -- carried, so a second begin of the instant would follow its first.
+  cold-shut-end : ∀ m {Δ A} (c : Timeline A) (env : DenEnv Δ) p {cs rs} → Met (enter (ev m (coldˢ c) env) p) rs → ShutEndRun cs rs

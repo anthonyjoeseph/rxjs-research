@@ -30,7 +30,7 @@ open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; ove
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Relations using (Met; values)
 open import simultaneous.Shut using (r₀)
-open import simultaneous.Routed using (Shut; Held; Idle; Carried; c-value; c-stop; c-over; c-done; c-end; cnt; Ex; ExI; nameOf; nm; Routing; Early; Valued; opos)
+open import simultaneous.Routed using (Shut; ShutEnd; Closes; cl-end; cl-done; Held; Idle; Carried; c-value; c-stop; c-over; c-done; c-end; cnt; Ex; ExI; nameOf; nm; Routing; Early; Valued; opos)
 open import simultaneous.Readings using (rootOf)
 open import denotation.Laws.Worlds using (_⊑_)
 
@@ -101,6 +101,10 @@ carried-same (ev-out (same-mark _)) c-over = c-over
 carried-same (ev-out (same-mark _)) c-done = c-done
 carried-same ev-end              c-end   = c-end
 
+closes-same : ∀ {A B : Set} {e′ : Ev (IE B)} {e : Ev (IE A)} → EvSame e′ e → Closes e′ → Closes e
+closes-same (ev-out (same-mark _)) cl-done = cl-done
+closes-same ev-end                 cl-end  = cl-end
+
 ------------------------------------------------------------------------
 -- Held carries over
 
@@ -142,6 +146,12 @@ memAt ((r , ev-out s) ∷ᵃ _) (here refl) = _ , _ , here refl , r , s
 memAt (_ ∷ᵃ eq)             (there m)   with memAt eq m
 ... | q , x , m′ , r , s = q , x , there m′ , r , s
 
+rowAt : ∀ {A B : Set} {R} {rs′ : List (Pos × Ev (IE B))} {rs : List (Pos × Ev (IE A))} → RowsAt R rs′ rs
+      → ∀ {q′ e′} → (q′ , e′) ∈ rs′ → Σ Pos λ q → Σ _ λ e → (q , e) ∈ rs × R q′ q × EvSame e′ e
+rowAt ((r , s) ∷ᵃ _) (here refl) = _ , _ , here refl , r , s
+rowAt (_ ∷ᵃ eq)      (there m)   with rowAt eq m
+... | q , e , m′ , r , s = q , e , there m′ , r , s
+
 -- An end met of the source is met of the stream.
 endAt : ∀ {A B : Set} {R} {rs′ : List (Pos × Ev (IE B))} {rs : List (Pos × Ev (IE A))} → RowsAt R rs′ rs
       → ∀ {c} → (c , end) ∈ rs → Σ Pos λ c′ → (c′ , end) ∈ rs′ × R c′ c
@@ -167,7 +177,7 @@ held-move : ∀ {A B : Set} {t : EmissionSet (IE A)} {t′ : EmissionSet (IE B)}
           → (Idle t → Idle t′)
           → Held t cs → Held t′ cs′
 held-move {A} {t = t} {t′} {cs} {cs′} R rt exR exRI eaR laR row end-row back idle H = record
-  { named = named ; covered = covered ; exact = exact ; routing = routing ; shut = shut
+  { named = named ; covered = covered ; exact = exact ; routing = routing ; shut = shut ; shut-end = shut-end
   ; early = early ; ends = ends ; done = done ; late = late ; idle = idle (Held.idle H) }
   where
     nm-R : ∀ {y′ y} → R y′ y → nameOf y′ ≡ nameOf y
@@ -221,6 +231,15 @@ held-move {A} {t = t} {t′} {cs} {cs′} R rt exR exRI eaR laR row end-row back
     ...     | _ , _ , bq′ , rq , same-mark e | _ , _ , vy′ , ry , same-value =
       Held.shut H run r₁ r₂ refl (subst (λ r → proj₂ r ≡ 0) (cntAt e₁) z)
         (subst (λ n → (_ , out (instEmit (mark begin) n)) ∈ r₁) (trans (sym (e refl)) (cong proj₁ (cntAt e₁))) bq′) vy′
+        (trans (sym (rt ry)) (trans iq (rt rq))) (λ ex → nx (exRI ry ex))
+
+    shut-end : ShutEnd cs′ t′
+    shut-end m r₁′ r₂′ e z bq vy ce iq nx with back m
+    ... | rs , run , eq with splitAt eq r₁′ r₂′ e
+    ...   | r₁ , r₂ , refl , e₁ , e₂ with memAt e₁ bq | rowAt e₂ vy
+    ...     | _ , _ , bq′ , rq , same-mark e | _ , _ , vy′ , ry , s =
+      Held.shut-end H run r₁ r₂ refl (subst (λ r → proj₂ r ≡ 0) (cntAt e₁) z)
+        (subst (λ n → (_ , out (instEmit (mark begin) n)) ∈ r₁) (trans (sym (e refl)) (cong proj₁ (cntAt e₁))) bq′) vy′ (closes-same s ce)
         (trans (sym (rt ry)) (trans iq (rt rq))) (λ ex → nx (exRI ry ex))
 
 -- A relabelling that every row of its source a reader could wait on

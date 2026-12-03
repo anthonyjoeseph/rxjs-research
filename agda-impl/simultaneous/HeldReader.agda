@@ -552,6 +552,7 @@ module Reader {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ 
     ; exact   = J.exact′
     ; routing = routing
     ; shut    = J.shut′
+    ; shut-end = J.shut-end′
     ; early   = early
     ; ends    = ends
     ; done    = done

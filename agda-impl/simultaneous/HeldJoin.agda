@@ -36,10 +36,10 @@ open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; ove
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Relations using (Met; values; values-++)
 open import simultaneous.Shut using (r₀)
-open import simultaneous.Routed using (Shut; Held; Carried; c-value; c-stop; c-over; c-done; c-end; cnt; Ex; ExI; nameOf; nm)
+open import simultaneous.Routed using (Shut; ShutEnd; Closes; cl-end; cl-done; ex-exI; Held; Carried; c-value; c-stop; c-over; c-done; c-end; cnt; Ex; ExI; nameOf; nm)
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Relabel using (Same; same-mark; same-value; EvSame; ev-out; ev-end; RowsAt; []ᵃ; _∷ᵃ_; count-same;
-  splitAt; headAt; memAt; carried-same)
+  splitAt; headAt; memAt; rowAt; carried-same; closes-same)
 open import simultaneous.HeldIn using (++-split)
 open import simultaneous.Layers using (run-row)
 
@@ -528,3 +528,39 @@ module Join {A : Set} {t t′ : EmissionSet (IE A)} {cs cs′ : List Pos} (R : P
 
   shut′ : Shut cs′ t′
   shut′ m r₁′ r₂′ eq z bq vy iq nx = back m λ jd → shut-j m jd r₁′ r₂′ eq z bq vy iq nx
+
+  -- A dead instant of the reader's, past the joins, closes dead in the
+  -- source.
+  shut-end-read : ∀ {pre y₀ e₀ rs js rs₁′} → Met t′ (js ++ rs₁′) → Met t (pre ++ (y₀ , e₀) ∷ rs)
+                → L.map proj₂ js ≡ L.map out (jl (cnt pre) e₀) → RowsAt R rs₁′ ((y₀ , e₀) ∷ rs)
+                → ∀ r₁′ r₂′ → js ++ rs₁′ ≡ r₁′ ++ r₂′ → proj₂ (cnt r₁′) ≡ 0
+                → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁′)))) ∈ r₁′
+                → ∀ {y e} → (y , e) ∈ r₂′ → Closes e → rootOf y ≡ rootOf q → ¬ ExI cs′ y → ⊥
+  shut-end-read {pre} {y₀} {e₀} {rs} {js} {rs₁′} m run jeq ra r₁′ r₂′ eq z bq vy ce iq nx with ++-split js rs₁′ r₁′ r₂′ eq
+  ... | inj₂ (mm , js≡ , _) =
+    zero-suc (trans (sym z) (proj₂ (begins-held (λ i → js-begins {r = cnt pre} {e₀} jeq (subst (_ ∈_) (sym js≡) (∈-++⁺ˡ i))) bq)))
+  ... | inj₁ (r₁″ , refl , e₂) with splitAt ra r₁″ r₂′ e₂
+  ...   | [] , r₂ , eq₂ , []ᵃ , ra₂ =
+    zero-suc (trans (sym z) (proj₂ (begins-held {rs = js ++ []} (λ i → js-begins {r = cnt pre} {e₀} jeq (subst (_ ∈_) (++-identityʳ js) i)) bq)))
+  ...   | (y₁ , e₁) ∷ r₁ᵗ , r₂ , eq₂ , ra₁ , ra₂ with Past.sim-split R t {pre} jeq eq₂ ra₁ (λ ())
+  ...     | inj₂ (_ , _ , nb) = All.lookup nb (out-in bq) is-begin
+  ...     | inj₁ ceq with rowAt ra₂ vy
+  ...       | y₂ , _ , vy₂ , ry , sm
+    with src-begin run jeq ra₁ m (λ i → subst (_ ∈_) (trans (++-assoc js r₁″ r₂′) (cong (js ++_) (sym e₂))) (∈-++⁺ˡ i)) bq (cong proj₁ ceq)
+  ...         | q₀ , bq₀ , iq₀ =
+    Held.shut-end H run (pre ++ (y₁ , e₁) ∷ r₁ᵗ) r₂ (trans (cong (pre ++_) eq₂) (sym (++-assoc pre ((y₁ , e₁) ∷ r₁ᵗ) r₂)))
+      (trans (sym (cong proj₂ ceq)) z) bq₀ vy₂ (closes-same sm ce) (trans (sym (rt ry)) (trans iq (sym iq₀))) (λ ex → nx (exRI ry ex))
+
+  shut-end-j : ∀ {rs′} → Met t′ rs′ → Joined t R cs′ rs′ → ∀ r₁′ r₂′ → rs′ ≡ r₁′ ++ r₂′ → proj₂ (cnt r₁′) ≡ 0
+             → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁′)))) ∈ r₁′
+             → ∀ {y e} → (y , e) ∈ r₂′ → Closes e → rootOf y ≡ rootOf q → ¬ ExI cs′ y → ⊥
+  shut-end-j m (j-late h) r₁′ r₂′ eq z bq {y} {e} vy ce iq nx = nx (ex-exI (proj₂ (h (subst ((y , e) ∈_) (sym eq) (∈-++⁺ʳ r₁′ vy)))))
+  shut-end-j m (j-part h) r₁′ r₂′ eq z bq {y} {e} vy ce iq nx = not-begin ce (proj₂ (h (subst ((y , e) ∈_) (sym eq) (∈-++⁺ʳ r₁′ vy))))
+    where
+      not-begin : ∀ {e′ n} → Closes {A = A} e′ → e′ ≡ out (instEmit (mark begin) n) → ⊥
+      not-begin cl-end  ()
+      not-begin cl-done ()
+  shut-end-j m (j-read run jeq ra) r₁′ r₂′ eq z bq vy ce iq nx = shut-end-read m run jeq ra r₁′ r₂′ eq z bq vy ce iq nx
+
+  shut-end′ : ShutEnd cs′ t′
+  shut-end′ m r₁′ r₂′ eq z bq vy ce iq nx = back m λ jd → shut-end-j m jd r₁′ r₂′ eq z bq vy ce iq nx

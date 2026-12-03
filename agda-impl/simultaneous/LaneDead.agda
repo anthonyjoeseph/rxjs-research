@@ -366,6 +366,11 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     -- LATER ONE UP TO A SHOWN ROW a value of the instant lies under,
     -- outside the exempt instants: a count that stopped holding it would
     -- show no more of it.
+    -- At a shown value, the binder's `Shut` and `Idle` (read through its
+    -- exempt list, not the flatMap's); at a shown end, `Held.covered`
+    -- holds the instant at the end itself.  Suspect: a binder that stops
+    -- the instant, begins it again and ends within it, which no `Held`
+    -- field forbids, reports a zero between.
     count-between : ∀ {X} (j : X ∈ Γ) {yf af ya a yr ar Z n}
                   → Ann (EnvHeld.bound eh j) yf (out af) → holds n (routes-past af) ≡ true
                   → Ann (EnvHeld.bound eh j) ya (out a) → yf ≺ ya → ya ≼ yr

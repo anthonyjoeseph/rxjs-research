@@ -97,7 +97,7 @@ open import Data.List.Membership.Propositional.Properties using (∈-map⁻)
 open import simultaneous.HeldComb using (RunHeld)
 open import simultaneous.ColdShape using (ColdRow; now-value; now-end; step-begin; step-value; step-over; step-end; cold-rows)
 open import simultaneous.ColdBegin using (same-≺)
-open import simultaneous.ColdRuns using (quiet-fold; cold-covered; cold-shut)
+open import simultaneous.ColdRuns using (quiet-fold; cold-covered; cold-shut; cold-shut-end)
 open import simultaneous.ColdIdle using (cold-idle)
 
 ------------------------------------------------------------------------
@@ -253,7 +253,8 @@ module Quiet {A : Set} (t : EmissionSet (IE A)) (p : Pos) (cs : List Pos) (ep : 
   runs {rs} mt = record
     { covered = λ r₁ r₂ eq _ ne → let (x , v) = run-row r₁ (subst (Met t) eq mt) in ⊥-elim (ne (in-burst x v))
     ; exact   = λ r₁ r₂ eq → ⊥-elim (no-mark (proj₁ (run-row r₁ (subst (Met t) eq mt))))
-    ; shut    = λ r₁ r₂ eq _ bq _ _ _ → ⊥-elim (no-mark (proj₁ (run-row∈ mt (subst (_ ∈_) (sym eq) (∈-++⁺ˡ bq))))) }
+    ; shut    = λ r₁ r₂ eq _ bq _ _ _ → ⊥-elim (no-mark (proj₁ (run-row∈ mt (subst (_ ∈_) (sym eq) (∈-++⁺ˡ bq)))))
+    ; shut-end = λ r₁ r₂ eq _ bq _ _ _ _ → ⊥-elim (no-mark (proj₁ (run-row∈ mt (subst (_ ∈_) (sym eq) (∈-++⁺ˡ bq))))) }
 
   held : Held t (p ∷ cs)
   held = held-runs (λ x → ⊥-elim (no-mark x)) (λ x → ⊥-elim (no-mark x)) early ends (λ x → ⊥-elim (no-mark x)) (λ x → ⊥-elim (no-mark x))
@@ -425,7 +426,8 @@ held-cold m ρ c = ih (λ env cs g eh p ok fr ep →
   held-runs named routing (early ep) (ends ep) done late (cold-idle m c env p) λ mt → record
     { covered = λ r₁ r₂ eq cr ne → cold-covered m c env p mt r₁ r₂ eq cr λ { (here s) → ne (here s) ; (there ()) }
     ; exact   = λ r₁ r₂ eq → ⊥-elim (no-stop (proj₁ (run-row r₁ (subst (Met _) eq mt))))
-    ; shut    = cold-shut m c env p mt })
+    ; shut    = cold-shut m c env p mt
+    ; shut-end = cold-shut-end m c env p mt })
   (placed-cold m ρ c)
 
 held-map : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (f : A → B) s → IH m ρ s → IH m ρ (map f s)

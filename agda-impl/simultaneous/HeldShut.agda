@@ -44,7 +44,7 @@ open import simultaneous.Relations using (Met)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Routed using (Held; Early; Placed; ExI; ex-exI; exI-ext; nameOf; nm; cnt)
 open import simultaneous.Readings using (rootOf; instantOf)
-open import simultaneous.HeldComb using (ev; outRows; init; from; past; lay; lay-in; from-++; run-row; laid-in; laid; ShutRun;
+open import simultaneous.HeldComb using (ev; outRows; init; from; past; lay; lay-in; from-++; run-row; laid-in; laid; ShutRun; ShutEndRun;
   inv-past; inv-at; exact-past)
 open import simultaneous.ColdRuns using (run-order; beg-open)
 open import simultaneous.FlatSim using (react-sent; routed; passed; tot; NoCB)
@@ -276,6 +276,13 @@ module CombShut (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
         bk′ = subst (λ n → (_ , out (instEmit (mark begin) n)) ∈ outRows op init rx₀) Nq (subst (_ ∈_) rs≡ bk)
         ne = λ ex → nx (exI-ext (ix 1 ∷ ix j′ ∷ []) (ex-exI ex))
     in 0≢1+n (trans (sym (cong proj₂ c0′)) (proj₂ (value-open rx₀ mx o-value ne)))
+
+  postulate
+    -- A DEAD INSTANT STAYS DEAD TO THE END: past the point, the flatMap's
+    -- end or completion in the instant finds a route counted (its lanes'
+    -- and outer's routes carried), so the counters rose again at a
+    -- re-begin of it.
+    comb-shut-end : ∀ {rx} → Met M rx → ShutEndRun cs′ (outRows op init rx)
 
   -- A DEAD INSTANT STAYS DEAD: past the point, a value of the instant
   -- finds the counters empty, or they rose again at a re-begin of it.

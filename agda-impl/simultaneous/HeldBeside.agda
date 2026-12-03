@@ -40,7 +40,7 @@ open import denotation.Laws.Worlds using (Hots; InvAt; inW; plain-ix; w-up; not-
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; stop; over; subscribed; completed)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Relations using (Met; values)
-open import simultaneous.Routed using (Shut; Held; Ex; ExI; atI; pastI; Carried; Routing; Early; Valued; opos; cnt; nameOf; r-subscribed)
+open import simultaneous.Routed using (Shut; ShutEnd; Closes; cl-end; cl-done; Held; Ex; ExI; atI; pastI; Carried; Routing; Early; Valued; opos; cnt; nameOf; r-subscribed)
 open import simultaneous.Readings using (rootOf)
 open import denotation.Laws.Worlds using (_⊑_)
 open import simultaneous.HeldTo using (HeldTo; IdleTo)
@@ -328,6 +328,7 @@ module Beside {A : Set} (s : Obs Timeline [] (IE A))
     ; exact   = exact
     ; routing = routing
     ; shut    = shut
+    ; shut-end = shut-end
     ; early   = early
     ; ends    = ends
     ; done    = done
@@ -391,6 +392,20 @@ module Beside {A : Set} (s : Obs Timeline [] (IE A))
           ry = run-row m (subst (_ ∈_) (sym eq) (∈-++⁺ʳ r₁ vy))
           nq = off-m₁ (proj₁ rq) (proj₂ rq) λ ()
           ny = off-m₁ (proj₁ ry) (proj₂ ry) λ ()
+
+      shut-end : ShutEnd (root ∷ []) C
+      shut-end m r₁ r₂ eq z {q} bq {y} vy ce iq nx =
+        H.shut-end (met-back m) (thin r₁) (thin r₂) (trans (cong thin eq) (thin-++ r₁ r₂)) (trans (cong proj₂ ct) z)
+          (subst (λ n → (q , out (instEmit (mark begin) n)) ∈ thin r₁) (sym (cong proj₁ ct)) (thin-∈ bq nq)) (thin-∈ vy ny) ce iq (λ ex → nx (exI-up ex))
+        where
+          off : ∀ {e} → Closes e → e ≡ out mkS → ⊥
+          off cl-end ()
+          off cl-done ()
+          ct = pre m r₁ eq
+          rq = run-row m (subst (_ ∈_) (sym eq) (∈-++⁺ˡ bq))
+          ry = run-row m (subst (_ ∈_) (sym eq) (∈-++⁺ʳ r₁ vy))
+          nq = off-m₁ (proj₁ rq) (proj₂ rq) λ ()
+          ny = off-m₁ (proj₁ ry) (proj₂ ry) (off ce)
 
       idle : IdleTo unfinished C
       idle {rs} m ne {w} unf Fw aw later with back m (λ a → a) (λ _ a → a)

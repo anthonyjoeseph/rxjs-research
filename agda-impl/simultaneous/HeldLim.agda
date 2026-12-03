@@ -25,7 +25,7 @@ open import denotation.Laws.Modulus using (AgreeTo; upto; ≺→≼; ≼-refl; �
 open import denotation.Laws.Truth using (few-ag)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Project using (run-prefix)
-open import simultaneous.Routed using (Shut; Held; Idle)
+open import simultaneous.Routed using (Shut; ShutEnd; Held; Idle)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 
@@ -96,6 +96,7 @@ module LimHeld {A : Set} (t : EmissionSet (IE A)) (c : ℕ → EmissionSet (IE A
     ; exact   = λ { mt r₁ r₂ refl → let (N , m′) = lift r₁ (pre-at r₁ r₂ mt) in Held.exact (H N) m′ r₁ [] refl }
     ; routing = λ x → Held.routing (H (proj₁ (row x))) (proj₂ (row x))
     ; shut    = shut
+    ; shut-end = shut-end
     ; early   = λ x → Held.early (H (proj₁ (row x))) (proj₂ (row x))
     ; ends    = λ x → Held.ends (H (proj₁ (row x))) (proj₂ (row x))
     ; done    = λ x → Held.done (H (proj₁ (row x))) (proj₂ (row x))
@@ -106,6 +107,11 @@ module LimHeld {A : Set} (t : EmissionSet (IE A)) (c : ℕ → EmissionSet (IE A
       shut mt r₁ r₂ refl z bq yv ry with ∈-∃++ yv
       ... | a , b , refl with lift (r₁ ++ a) (pre-at (r₁ ++ a) b (subst (Met t) (sym (++-assoc r₁ a _)) mt))
       ...   | N , m′ = Held.shut (H N) (subst (Met (c N)) (++-assoc r₁ a _) m′) r₁ (a ++ [ _ ]) refl z bq (∈-++⁺ʳ a (here refl)) ry
+
+      shut-end : ShutEnd cs t
+      shut-end mt r₁ r₂ refl z bq yv ce ry with ∈-∃++ yv
+      ... | a , b , refl with lift (r₁ ++ a) (pre-at (r₁ ++ a) b (subst (Met t) (sym (++-assoc r₁ a _)) mt))
+      ...   | N , m′ = Held.shut-end (H N) (subst (Met (c N)) (++-assoc r₁ a _) m′) r₁ (a ++ [ _ ]) refl z bq (∈-++⁺ʳ a (here refl)) ce ry
 
       idle : Idle t
       idle mt ne {w} fw aw least with agree fw

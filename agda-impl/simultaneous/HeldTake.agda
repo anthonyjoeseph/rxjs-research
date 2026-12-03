@@ -45,7 +45,7 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.Relations using (Met; values; values-++)
 open import simultaneous.Shut using (r₀)
-open import simultaneous.Routed using (Shut; Held; HeldD; Early; Sync; Ex; ExI; exI-ext; Carried; c-value; Routing; r-completed; Idle; cnt; nameOf; nm;
+open import simultaneous.Routed using (Shut; ShutEnd; Closes; cl-done; ex-exI; Held; HeldD; Early; Sync; Ex; ExI; exI-ext; Carried; c-value; Routing; r-completed; Idle; cnt; nameOf; nm;
   Valued; opos)
 open import simultaneous.HeldConnect using (rootOf-ext; early-inst)
 open import denotation.Laws.Worlds using (Ok)
@@ -496,6 +496,30 @@ module Holds {X : Set} (incl : Bool) (keep : IE X → Bool) (d : Den (IE X)) {H 
   ...   | refl , refl = HS.shut run r₁ (m ++ [ (f , out a) ]) (++-assoc r₁ m _) z bq (∈-++⁺ʳ m (here refl))
                           (trans (sym (rootOf-ext f [ ix 0 ])) rt) (λ ex → nx (exI-ext [ ix 0 ] ex))
 
+  shut-end-cut : ∀ {rs} → Cut nothing rs → ∀ r₁ r₂ → rs ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0
+               → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁
+               → ∀ {y e} → (y , e) ∈ r₂ → Closes e → rootOf y ≡ rootOf q → ¬ ExI cs y → ⊥
+  shut-end-cut (cut {rs₀} {tl} {f} {a} refl run fx nk nF sh _) r₁ r₂ eq z {q} bq {y} yv ce rt nx with ++-split rs₀ tl r₁ r₂ eq
+  ... | inj₁ (m , refl , teq) with tl-row sh (subst (_ ∈_) (sym teq) (∈-++⁺ʳ m yv))
+  ...   | l , refl with fcov run rs₀ [] refl nk (λ ex → nx (exI-ext [ l ] (ex-exI ex)))
+  ...     | k , c = suc≢0 (trans (sym (cong proj₂ (trans (cnt-pre (fails nk) rs₀ m (pre-q m (tl-q sh) teq)) c))) z)
+    where
+      suc≢0 : ∀ {j} → suc j ≡ 0 → ⊥
+      suc≢0 ()
+  shut-end-cut (cut {rs₀} {tl} {f} {a} refl run fx nk nF sh _) r₁ r₂ eq z {q} bq {y} yv ce rt nx | inj₂ (m , refl , refl)
+    with ∈-++⁻ m yv
+  ... | inj₁ i = HS.shut-end run r₁ (m ++ [ (f , out a) ]) (++-assoc r₁ m _) z bq (∈-++⁺ˡ i) ce rt nx
+  ... | inj₂ i with tl-row sh i | fails nk
+  ...   | l , refl | i-value = HS.shut run r₁ (m ++ [ (f , out a) ]) (++-assoc r₁ m _) z bq (∈-++⁺ʳ m (here refl))
+                                 (trans (sym (rootOf-ext f [ l ])) rt) (λ ex → nx (exI-ext [ l ] ex))
+  ...   | l , refl | i-done  = HS.shut-end run r₁ (m ++ [ (f , out a) ]) (++-assoc r₁ m _) z bq (∈-++⁺ʳ m (here refl)) cl-done
+                                 (trans (sym (rootOf-ext f [ l ])) rt) (λ ex → nx (exI-ext [ l ] ex))
+
+  shut-end : ShutEnd cs Tk
+  shut-end m r₁ r₂ eq z bq yv ce rt nx with back c-none m
+  ... | inj₁ (m′ , _) = HS.shut-end m′ r₁ r₂ eq z bq yv ce rt nx
+  ... | inj₂ ct       = shut-end-cut ct r₁ r₂ eq z bq yv ce rt nx
+
   shut : Shut cs Tk
   shut m r₁ r₂ eq z bq yv rt nx with back c-none m
   ... | inj₁ (m′ , _) = HS.shut m′ r₁ r₂ eq z bq yv rt nx
@@ -503,7 +527,7 @@ module Holds {X : Set} (incl : Bool) (keep : IE X → Bool) (d : Den (IE X)) {H 
 
   holds : Held Tk cs
   holds = record
-    { named = named ; covered = covered ; exact = exact ; routing = routing ; shut = shut
+    { named = named ; covered = covered ; exact = exact ; routing = routing ; shut = shut ; shut-end = shut-end
     ; early = early ; ends = ends ; done = done ; late = late ; idle = idle }
 
 -- A take of a held stream, at one position.

@@ -139,6 +139,18 @@ Shut cs t = ∀ {rs} → Met t rs → ∀ r₁ r₂ → rs ≡ r₁ ++ r₂ → 
           → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁
           → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂ → rootOf y ≡ rootOf q → ¬ ExI cs y → ⊥
 
+-- What closes an instant: its end, or a completion.
+data Closes {A : Set} : Ev (IE A) → Set where
+  cl-end  : Closes end
+  cl-done : ∀ {n} → Closes (out (instEmit (mark completed) n))
+
+-- A dead instant stays dead to the end: nothing closes it after, outside
+-- the exempt instants.
+ShutEnd : ∀ {A : Set} → List Pos → EmissionSet (IE A) → Set
+ShutEnd cs t = ∀ {rs} → Met t rs → ∀ r₁ r₂ → rs ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0
+             → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁
+             → ∀ {y e} → (y , e) ∈ r₂ → Closes e → rootOf y ≡ rootOf q → ¬ ExI cs y → ⊥
+
 -- A row a route carries: a value, a stop, an over, a completion, and the end.
 data Carried {A : Set} : Ev (IE A) → Set where
   c-value : ∀ {a n} → Carried (out (instEmit (value a) n))
@@ -175,6 +187,7 @@ record Held {A : Set} (t : EmissionSet (IE A)) (cs : List Pos) : Set where
             → Σ ℕ λ k → proj₂ (cnt r₁) ≡ suc k
     routing : ∀ {y m n} → t y (out (instEmit (mark m) n)) → Routing m
     shut    : Shut cs t
+    shut-end : ShutEnd cs t
     early   : ∀ {y a n} → t y (out (instEmit (value a) n)) → Early y
     ends    : ∀ {y} → t y end → Early y
     done    : ∀ {y n} → t y (out (instEmit (mark completed) n)) → Early y
