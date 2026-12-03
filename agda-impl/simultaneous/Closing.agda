@@ -25,7 +25,7 @@ open import Data.Unit using (⊤; tt)
 open import Data.Nat using (ℕ; zero; suc; _≤_; _∸_; z≤n; s≤s; _≟_)
 open import Data.Nat.Properties using (m≤n⇒m∸n≡0)
 import Data.List.Relation.Binary.Pointwise as Pointwise
-open import Relation.Nullary using (Dec; yes; no)
+open import Relation.Nullary using (¬_; Dec; yes; no)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; cong; cong₂; sym; trans; subst)
 
 open import Tree using (scan)
@@ -34,16 +34,16 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; Seen; Few; _≺_; _≼_; ⟦_⟧)
 open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
 open import denotation.Laws using (inv-⟦⟧)
-open import denotation.Laws.Modulus using (≺-absurd; ≼-refl; ≼-split; ≼-trans; ≺→≼; ≼-≺-≺; ≺-ext)
+open import denotation.Laws.Modulus using (≺-absurd; ≺-trans; ≼-refl; ≼-split; ≼-trans; ≺→≼; ≼-≺-≺; ≺-ext)
 open import denotation.Simultaneity using (between)
 open import simultaneous.InstEmit using (instEmit; value; mark; completed; valuesOf)
 import simultaneous.InstEmit as Marks
 open import simultaneous.SObs using (SObs; plain; Batching; batching; lone; module Elaborate)
 open import simultaneous.Readings using (stamped; closed; instantOf; rootOf)
-open import simultaneous.Protocol using (nameStep; lastBegin; subStep; seenSub; Fresh; fresh-all; lb-snoc; ss-snoc; lb-view; seen-sub; named; sub-async; done-last; module Leaves; module Split)
+open import simultaneous.Protocol using (nameStep; lastBegin; subStep; seenSub; Fresh; fresh-all; lb-snoc; ss-snoc; lb-view; seen-sub; named; sub-async; sub-first; done-last; module Leaves; module Split)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Held using (shut)
-open import simultaneous.Routed using (cnt)
+open import simultaneous.Routed using (cnt; Ex)
 open import simultaneous.Reach using (module Reached)
 open import simultaneous.Listing using (Listed; listed)
 open import simultaneous.Project using (run-prefix)
@@ -206,6 +206,20 @@ split-at rs (x ∷ xs) ys e with Split.split rs [] x (xs ++ ys) e
 row-of : ∀ {A : Set} (o : SObs [] A) {rs k x} → Met (elaborated o) rs → (k , x) ∈ rs → elaborated o k x
 row-of o mx h = proj₁ (run-row mx h)
 
+-- A VALUE PAST A BEGIN LIES OUTSIDE THE FRAME'S BURST: the subscribe
+-- mark precedes every begin, and every value past it is async.
+begin-async : ∀ {A : Set} (o : SObs [] A) r₁ {r₂ b n y a j} → Met (elaborated o) (r₁ ++ r₂)
+            → (b , out (instEmit (mark Marks.begin) n)) ∈ r₁ → (y , out (instEmit (value a) j)) ∈ r₂ → ¬ Ex (root ∷ []) y
+begin-async o r₁ {b = b} {y = y} mx bm ym ex with sub-first o (row-of o mx (∈-++⁺ˡ bm)) | ∈-∃++ ym
+... | ks , _ , xs , ksb | r₂a , r₂b , refl =
+  sub-async o xs (row-of o mx (∈-++⁺ʳ r₁ ym))
+    (≺-trans {ks} {b} {y} ksb (Split.run-before (r₁ ++ r₂a) (subst (Met (elaborated o)) (sym (++-assoc r₁ r₂a _)) mx) (∈-++⁺ˡ bm)))
+    (in-frame ex)
+  where
+    in-frame : Ex (root ∷ []) y → instantOf y ≡ frame
+    in-frame (here (_ , r)) = cong instantOf r
+    in-frame (there ())
+
 -- PAST THE SUBSCRIBE BURST, A DEAD INSTANT STAYS DEAD at the top: the
 -- count's instant is its last begin's, named for the begin's position,
 -- or the subscribe frame, which no value past the burst is of.
@@ -216,6 +230,7 @@ top-shut o {rx} mx xs ys e s z {a} v with split-at rx xs ys e
 ...   | y , ym | inj₂ hb with Split.val-in r₁ (subst (λ i → instEmit (mark Marks.begin) i ∈ values r₁) (count-name r₀ (values r₁)) hb)
 ...     | q , qm = shut o mx r₁ r₂ refl z qm ym
                    (cong (_∙ []) (trans (sym (named o (row-of o mx (∈-++⁺ʳ r₁ ym)))) (named o (row-of o mx (∈-++⁺ˡ qm)))))
+                   (begin-async o r₁ mx qm ym)
 top-shut o {rx} mx xs ys e s z {a} v | r₁ , r₂ , refl , refl , refl | y , ym | inj₁ e₀ with seen-sub false (values r₁) s
 ... | inj₁ ()
 ... | inj₂ (m , hm) with Split.val-in r₁ hm | ∈-∃++ ym
@@ -627,7 +642,7 @@ module Released {A : Set} (o : SObs [] A) {rs q} (mx : Met (elaborated o) rs) (R
   beyond {y} (done xc)      xy ky iy = ≺-absurd {k} {y} ky (done-last o xy xc)
   beyond {y} (emptied z bm rb) xy ky iy =
     let ext , mx′ , yin = meet o mrk (seen xy tt) tt (subst (λ c → After c y) (sym ck) ky)
-    in shut o mx′ rk ext refl z bm yin (trans (cong (_∙ []) iy) (sym rb))
+    in shut o mx′ rk ext refl z bm yin (trans (cong (_∙ []) iy) (sym rb)) (begin-async o rk mx′ bm yin)
 
   gone : ∀ {y a j} → X y (out (instEmit (value a) j)) → q ≺ y → instantOf y ≡ instantOf q → ⊥
   gone {y} {a} {j} xy qy iy = cmp (T? (y <ᵖ k))

@@ -40,8 +40,7 @@ open import denotation.Laws.Worlds using (Hots; InvAt; inW; plain-ix; w-up; not-
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; stop; over; subscribed; completed)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Relations using (Met; values)
-open import simultaneous.Routed using (Held; Ex; Carried; Routing; Early; Valued; opos; cnt; nameOf; r-subscribed)
-open import simultaneous.Shut using (Shut)
+open import simultaneous.Routed using (Shut; Held; Ex; Carried; Routing; Early; Valued; opos; cnt; nameOf; r-subscribed)
 open import simultaneous.Readings using (rootOf)
 open import denotation.Laws.Worlds using (_⊑_)
 open import simultaneous.HeldTo using (HeldTo; IdleTo)
@@ -378,10 +377,10 @@ module Beside {A : Set} (s : Obs Timeline [] (IE A))
       exact m r₁ r₂ eq with H.exact (met-back m) (thin r₁) (thin r₂) (split m r₁ r₂ eq λ ())
       ... | k , ce = k , trans (sym (cong proj₂ (pre m r₁ eq))) ce
 
-      shut : Shut C
-      shut m r₁ r₂ eq z {q} bq {y} vy iq =
+      shut : Shut (root ∷ []) C
+      shut m r₁ r₂ eq z {q} bq {y} vy iq nx =
         H.shut (met-back m) (thin r₁) (thin r₂) (trans (cong thin eq) (thin-++ r₁ r₂)) (trans (cong proj₂ ct) z)
-          (subst (λ n → (q , out (instEmit (mark begin) n)) ∈ thin r₁) (sym (cong proj₁ ct)) (thin-∈ bq nq)) (thin-∈ vy ny) iq
+          (subst (λ n → (q , out (instEmit (mark begin) n)) ∈ thin r₁) (sym (cong proj₁ ct)) (thin-∈ bq nq)) (thin-∈ vy ny) iq (λ ex → nx (ex-up ex))
         where
           ct = pre m r₁ eq
           rq = run-row m (subst (_ ∈_) (sym eq) (∈-++⁺ˡ bq))

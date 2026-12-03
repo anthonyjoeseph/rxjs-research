@@ -85,11 +85,11 @@ outRows op o ((q , pin _) ∷ rx)  = outRows op o rx
 -- Held, run by run
 
 -- Past a point where a run's count holds no route of the instant it last
--- began, no value of that instant.
-ShutRun : ∀ {A : Set} → List (Pos × Ev (IE A)) → Set
-ShutRun rs = ∀ r₁ r₂ → rs ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0
-           → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁
-           → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂ → rootOf y ≡ rootOf q → ⊥
+-- began, no value of that instant outside the exempt bursts.
+ShutRun : ∀ {A : Set} → List Pos → List (Pos × Ev (IE A)) → Set
+ShutRun cs rs = ∀ r₁ r₂ → rs ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0
+              → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁
+              → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂ → rootOf y ≡ rootOf q → ¬ Ex cs y → ⊥
 
 -- What `Held` asks of one run met.
 record RunHeld {A : Set} (cs : List Pos) (rs : List (Pos × Ev (IE A))) : Set where
@@ -98,7 +98,7 @@ record RunHeld {A : Set} (cs : List Pos) (rs : List (Pos × Ev (IE A))) : Set wh
             → Σ ℕ λ k → cnt r₁ ≡ (nameOf y , suc k)
     exact   : ∀ r₁ {y n} r₂ → rs ≡ r₁ ++ (y , out (instEmit (mark stop) n)) ∷ r₂
             → Σ ℕ λ k → proj₂ (cnt r₁) ≡ suc k
-    shut    : ShutRun rs
+    shut    : ShutRun cs rs
 
 -- What a run holds, its prefixes hold.
 runs-prefix : ∀ {A cs} {rs : List (Pos × Ev (IE A))} ext → RunHeld cs (rs ++ ext) → RunHeld cs rs
@@ -126,7 +126,7 @@ held-runs nm rt ea en dn lt id rh = record
   ; covered = λ m → RunHeld.covered (rh m)
   ; exact = λ m → RunHeld.exact (rh m)
   ; routing = rt
-  ; shut = λ m r₁ r₂ e z bq vy iq → RunHeld.shut (rh m) r₁ r₂ e z bq vy iq
+  ; shut = λ m → RunHeld.shut (rh m)
   ; early = ea
   ; ends = en
   ; done = dn
@@ -228,7 +228,7 @@ locals-at ((_ , pin _) ∷ r₁)   (_ , ls) = locals-at r₁ ls
 
 -- A run whose rows each owe what they should holds, but for its dead
 -- instants.
-locals-runs : ∀ {B cs} {rs : List (Pos × Ev (IE B))} → Locals cs r₀ rs → ShutRun rs → RunHeld cs rs
+locals-runs : ∀ {B cs} {rs : List (Pos × Ev (IE B))} → Locals cs r₀ rs → ShutRun cs rs → RunHeld cs rs
 locals-runs {cs = cs} L sh = record
   { covered = λ r₁ r₂ eq → Local.carried (at r₁ r₂ eq)
   ; exact   = λ r₁ r₂ eq → Local.stops (at r₁ r₂ eq) refl

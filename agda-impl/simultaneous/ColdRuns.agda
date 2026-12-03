@@ -241,8 +241,8 @@ module Runs {A : Set} (p : Pos) (t : EmissionSet (IE A)) (row : ∀ {y e} → t 
   fresh-ex fK (here (_ , r)) = fresh-self (subst (Fresh p) (cong instant r) fK)
   fresh-ex fK (there ())
 
-  shut : ∀ {rs} → Met t rs → ShutRun rs
-  shut {rs} mt r₁ r₂ eq z {q} bq {y} {a} {j} yv ro with beg-name (row (proj₁ (run-row mt (inr eq (∈-++⁺ˡ bq)))) tt)
+  shut : ∀ {cs rs} → Met t rs → ShutRun cs rs
+  shut {rs = rs} mt r₁ r₂ eq z {q} bq {y} {a} {j} yv ro _ with beg-name (row (proj₁ (run-row mt (inr eq (∈-++⁺ˡ bq)))) tt)
   ... | K , refl , eqn , fK with ∈-∃++ yv
   ...   | r₂a , r₂b , refl with val-at (row (proj₁ (run-row mt (inr eq (∈-++⁺ʳ r₁ yv)))) tt) ro fK
   ...     | refl , refl with covered mt (r₁ ++ r₂a) r₂b (trans eq (sym (++-assoc r₁ r₂a _))) c-value (fresh-ex fK)
@@ -265,7 +265,7 @@ cold-covered m c env p = Runs.covered p (enter (ev m (coldˢ c) env) p) (cold-ro
   (λ {T} {e} {i} {a} → cold-vb m c env p {T} {e} {i} {a}) (λ {T} {e} {i} → cold-ob m c env p {T} {e} {i})
   (λ {T} {e} → cold-eb m c env p {T} {e})
 
-cold-shut : ∀ m {Δ A} (c : Timeline A) (env : DenEnv Δ) p {rs} → Met (enter (ev m (coldˢ c) env) p) rs → ShutRun rs
+cold-shut : ∀ m {Δ A} (c : Timeline A) (env : DenEnv Δ) p {cs rs} → Met (enter (ev m (coldˢ c) env) p) rs → ShutRun cs rs
 cold-shut m c env p = Runs.shut p (enter (ev m (coldˢ c) env) p) (cold-rows m c env p)
   (λ {T} {e} {i} {a} → cold-vb m c env p {T} {e} {i} {a}) (λ {T} {e} {i} → cold-ob m c env p {T} {e} {i})
   (λ {T} {e} → cold-eb m c env p {T} {e})

@@ -64,7 +64,7 @@ runheld-stable : ∀ {A cs} {rs : List (Pos × Ev (IE A))} → ¬ ¬ RunHeld cs 
 runheld-stable h = record
   { covered = λ r₁ r₂ eq c ne → routes-stable (cnt r₁) _ λ k → h λ R → k (RunHeld.covered R r₁ r₂ eq c ne)
   ; exact   = λ r₁ r₂ eq → suc-stable _ λ k → h λ R → k (RunHeld.exact R r₁ r₂ eq)
-  ; shut    = λ r₁ r₂ eq z bq vy iq → h λ R → RunHeld.shut R r₁ r₂ eq z bq vy iq }
+  ; shut    = λ r₁ r₂ eq z bq vy iq nx → h λ R → RunHeld.shut R r₁ r₂ eq z bq vy iq nx }
   where
     suc-stable : ∀ n → ¬ ¬ (Σ ℕ λ k → n ≡ suc k) → Σ ℕ λ k → n ≡ suc k
     suc-stable zero    h′ = ⊥-elim (h′ λ { (_ , ()) })

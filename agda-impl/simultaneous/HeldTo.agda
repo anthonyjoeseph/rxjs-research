@@ -25,8 +25,7 @@ open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; ove
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.Relations using (Met)
-open import simultaneous.Shut using (Shut)
-open import simultaneous.Routed using (Held; Early; Ex; Carried; Routing; cnt; nameOf; Valued; opos)
+open import simultaneous.Routed using (Shut; Held; Early; Ex; Carried; Routing; cnt; nameOf; Valued; opos)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 
@@ -51,7 +50,7 @@ record HeldTo {X : Set} (keep : IE X → Bool) (t : EmissionSet (IE X)) (cs : Li
     exact   : ∀ {rs} → Met t rs → ∀ r₁ {y n} r₂ → rs ≡ r₁ ++ (y , out (instEmit (mark stop) n)) ∷ r₂
             → Σ ℕ λ k → proj₂ (cnt r₁) ≡ suc k
     routing : ∀ {y m n} → t y (out (instEmit (mark m) n)) → Routing m
-    shut    : Shut t
+    shut    : Shut cs t
     early   : ∀ {y a n} → t y (out (instEmit (value a) n)) → Early y
     ends    : ∀ {y} → t y end → Early y
     done    : ∀ {y n} → t y (out (instEmit (mark completed) n)) → Early y

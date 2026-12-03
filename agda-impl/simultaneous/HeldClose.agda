@@ -37,8 +37,7 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; completed; begin; value)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Readings using (rootOf)
-open import simultaneous.Routed using (Held; Idle; Ex; cnt; nameOf; r-completed; c-end)
-open import simultaneous.Shut using (Shut)
+open import simultaneous.Routed using (Shut; Held; Idle; Ex; cnt; nameOf; r-completed; c-end)
 open import simultaneous.HeldConnect using (early-inst; same-refl; rows-refl)
 open import simultaneous.HeldTake using (++-split′; ex-ext; name-ext; under-of; past-end)
 open import simultaneous.HeldComb using (from-++)
@@ -311,15 +310,15 @@ module Close {A : Set} (R : EmissionSet (IE A)) (n₀ : Pos)
         ... | inj₁ (_ ∷ m , refl , refl) with in-tail m tl
         ...   | refl , () , _
 
-    shut′ : Shut U
+    shut′ : Shut cs U
     shut′ m = sht (shape₀ m)
       where
         sht : ∀ {rs} → Shape nothing rs → ∀ r₁ r₂ → rs ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0
             → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁
-            → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂ → rootOf y ≡ rootOf q → ⊥
+            → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂ → rootOf y ≡ rootOf q → ¬ Ex cs y → ⊥
         sht (open′ run _) r₁ r₂ eq z bq vy rt = Held.shut H run r₁ r₂ eq z bq vy rt
         sht (shut {cb} {r} {t} run yc tl) r₁ r₂ eq z bq vy rt with split₂ r ((mpos cb , out mk₀) ∷ t) r₁ eq
-        ... | inj₁ (m , refl , e₂) = gone (subst (_ ∈_) (sym e₂) (∈-++⁺ʳ m vy))
+        ... | inj₁ (m , refl , e₂) = λ _ → gone (subst (_ ∈_) (sym e₂) (∈-++⁺ʳ m vy))
           where
             gone : ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ (mpos cb , out mk₀) ∷ t → ⊥
             gone (here ())
@@ -327,7 +326,7 @@ module Close {A : Set} (R : EmissionSet (IE A)) (n₀ : Pos)
         ... | inj₂ (m , refl , refl) with ∈-++⁻ m vy
         ...   | inj₁ x = Held.shut H run r₁ (m ++ [ (cb , end) ]) (++-assoc r₁ m [ (cb , end) ]) z bq (∈-++⁺ˡ x) rt
         ...   | inj₂ (here ())
-        ...   | inj₂ (there x) = no-out tl x
+        ...   | inj₂ (there x) = λ _ → no-out tl x
 
     Goal : List (Pos × Ev (IE A)) → Pos → Set
     Goal rs w = proj₂ (cnt rs) ≡ 0 ⊎ proj₁ (cnt rs) ≡ nameOf w

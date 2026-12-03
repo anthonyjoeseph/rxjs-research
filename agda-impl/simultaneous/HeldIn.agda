@@ -63,7 +63,7 @@ record HeldIn {A : Set} (D : Pos → Set) (t : EmissionSet (IE A)) (cs : List Po
     routing : ∀ {y m n} → t y (out (instEmit (mark m) n)) → Routing m
     shut    : ∀ {rs} → Met t rs → Upto D rs → ∀ r₁ r₂ → rs ≡ r₁ ++ r₂ → proj₂ (L.foldl count r₀ (values r₁)) ≡ 0
             → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (L.foldl count r₀ (values r₁))))) ∈ r₁
-            → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂ → rootOf y ≡ rootOf q → ⊥
+            → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂ → rootOf y ≡ rootOf q → ¬ Ex cs y → ⊥
     early   : ∀ {y a n} → t y (out (instEmit (value a) n)) → Early y
     ends    : ∀ {y} → t y end → Early y
     done    : ∀ {y n} → t y (out (instEmit (mark completed) n)) → Early y

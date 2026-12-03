@@ -25,8 +25,7 @@ open import denotation.Laws.Modulus using (AgreeTo; upto; ≺→≼; ≼-refl; �
 open import denotation.Laws.Truth using (few-ag)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Project using (run-prefix)
-open import simultaneous.Routed using (Held; Idle)
-open import simultaneous.Shut using (Shut)
+open import simultaneous.Routed using (Shut; Held; Idle)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 
@@ -103,7 +102,7 @@ module LimHeld {A : Set} (t : EmissionSet (IE A)) (c : ℕ → EmissionSet (IE A
     ; late    = λ x → Held.late (H (proj₁ (row x))) (proj₂ (row x))
     ; idle    = idle }
     where
-      shut : Shut t
+      shut : Shut cs t
       shut mt r₁ r₂ refl z bq yv ry with ∈-∃++ yv
       ... | a , b , refl with lift (r₁ ++ a) (pre-at (r₁ ++ a) b (subst (Met t) (sym (++-assoc r₁ a _)) mt))
       ...   | N , m′ = Held.shut (H N) (subst (Met (c N)) (++-assoc r₁ a _) m′) r₁ (a ++ [ _ ]) refl z bq (∈-++⁺ʳ a (here refl)) ry

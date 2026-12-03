@@ -44,8 +44,8 @@ open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; ove
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.Relations using (Met; values; values-++)
-open import simultaneous.Shut using (Shut; r₀)
-open import simultaneous.Routed using (Held; HeldD; Early; Sync; Ex; Carried; c-value; Routing; r-completed; Idle; cnt; nameOf; nm;
+open import simultaneous.Shut using (r₀)
+open import simultaneous.Routed using (Shut; Held; HeldD; Early; Sync; Ex; Carried; c-value; Routing; r-completed; Idle; cnt; nameOf; nm;
   Valued; opos)
 open import simultaneous.HeldConnect using (rootOf-ext; early-inst)
 open import denotation.Laws.Worlds using (Ok)
@@ -475,13 +475,13 @@ module Holds {X : Set} (incl : Bool) (keep : IE X → Bool) (d : Den (IE X)) {H 
 
   shut-cut : ∀ {rs} → Cut nothing rs → ∀ r₁ r₂ → rs ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0
            → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁
-           → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂ → rootOf y ≡ rootOf q → ⊥
-  shut-cut (cut {rs₀} {tl} {f} {a} refl run fx nk nF sh _) r₁ r₂ eq z {q} bq {y} yv rt with ++-split rs₀ tl r₁ r₂ eq
+           → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂ → rootOf y ≡ rootOf q → ¬ Ex cs y → ⊥
+  shut-cut (cut {rs₀} {tl} {f} {a} refl run fx nk nF sh _) r₁ r₂ eq z {q} bq {y} yv rt nx with ++-split rs₀ tl r₁ r₂ eq
   ... | inj₁ (m , refl , teq) with tl-val sh (subst (_ ∈_) (sym teq) (∈-++⁺ʳ m yv))
   ...   | refl , refl =
     HS.shut run rs₀ [ (f , out a) ] refl (trans (cong proj₂ (sym E)) z)
       (subst (λ n → (q , out (instEmit (mark begin) (proj₁ n))) ∈ rs₀) E (begin-in (fails nk) sh (pre-in bq)))
-      (here refl) (trans (sym (rootOf-ext f [ ix 0 ])) rt)
+      (here refl) (trans (sym (rootOf-ext f [ ix 0 ])) rt) (λ ex → nx (ex-ext [ ix 0 ] ex))
     where
       E : cnt (rs₀ ++ m) ≡ cnt rs₀
       E = cnt-pre (fails nk) rs₀ m (pre-q m (tl-q sh) teq)
@@ -489,17 +489,17 @@ module Holds {X : Set} (incl : Bool) (keep : IE X → Bool) (d : Den (IE X)) {H 
       pre-in {x} i with ∈-++⁻ rs₀ i
       ... | inj₁ i₀ = ∈-++⁺ˡ i₀
       ... | inj₂ i₁ = ∈-++⁺ʳ rs₀ (subst (x ∈_) (sym teq) (∈-++⁺ˡ i₁))
-  shut-cut (cut {rs₀} {tl} {f} {a} refl run fx nk nF sh _) r₁ r₂ eq z {q} bq {y} yv rt | inj₂ (m , refl , refl)
+  shut-cut (cut {rs₀} {tl} {f} {a} refl run fx nk nF sh _) r₁ r₂ eq z {q} bq {y} yv rt nx | inj₂ (m , refl , refl)
     with ∈-++⁻ m yv
-  ... | inj₁ i = HS.shut run r₁ (m ++ [ (f , out a) ]) (++-assoc r₁ m _) z bq (∈-++⁺ˡ i) rt
+  ... | inj₁ i = HS.shut run r₁ (m ++ [ (f , out a) ]) (++-assoc r₁ m _) z bq (∈-++⁺ˡ i) rt nx
   ... | inj₂ i with tl-val sh i
   ...   | refl , refl = HS.shut run r₁ (m ++ [ (f , out a) ]) (++-assoc r₁ m _) z bq (∈-++⁺ʳ m (here refl))
-                          (trans (sym (rootOf-ext f [ ix 0 ])) rt)
+                          (trans (sym (rootOf-ext f [ ix 0 ])) rt) (λ ex → nx (ex-ext [ ix 0 ] ex))
 
-  shut : Shut Tk
-  shut m r₁ r₂ eq z bq yv rt with back c-none m
-  ... | inj₁ (m′ , _) = HS.shut m′ r₁ r₂ eq z bq yv rt
-  ... | inj₂ ct       = shut-cut ct r₁ r₂ eq z bq yv rt
+  shut : Shut cs Tk
+  shut m r₁ r₂ eq z bq yv rt nx with back c-none m
+  ... | inj₁ (m′ , _) = HS.shut m′ r₁ r₂ eq z bq yv rt nx
+  ... | inj₂ ct       = shut-cut ct r₁ r₂ eq z bq yv rt nx
 
   holds : Held Tk cs
   holds = record

@@ -50,7 +50,7 @@ open import simultaneous.InstEmit using (Mark; instEmit; value; mark; begin; sto
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.Relations using (Met; values)
-open import simultaneous.Shut using (Shut; r₀)
+open import simultaneous.Shut using (r₀)
 open import denotation.Laws.Worlds using (Ok; _⊑_; Plain; plain-ix; _∪ʰ_; widen; real-snoc; shrink)
 open import Data.Empty using (⊥)
 
@@ -103,6 +103,16 @@ Ex cs y = Any (λ c → Sync c y) cs
 cnt : ∀ {A} → List (Pos × Ev (IE A)) → Routes
 cnt rs = L.foldl count r₀ (values rs)
 
+-- A DEAD INSTANT STAYS DEAD: past a point where the run's count holds no
+-- route of the instant it last began, no value of that instant outside
+-- the exempt bursts `cs`.  Inside one, the subscription holds the route
+-- above; at the top the only burst is the subscribe frame's, which every
+-- begin follows.
+Shut : ∀ {A : Set} → List Pos → EmissionSet (IE A) → Set
+Shut cs t = ∀ {rs} → Met t rs → ∀ r₁ r₂ → rs ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0
+          → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁
+          → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂ → rootOf y ≡ rootOf q → ¬ Ex cs y → ⊥
+
 -- A row a route carries: a value, a stop, an over, a completion, and the end.
 data Carried {A : Set} : Ev (IE A) → Set where
   c-value : ∀ {a n} → Carried (out (instEmit (value a) n))
@@ -138,7 +148,7 @@ record Held {A : Set} (t : EmissionSet (IE A)) (cs : List Pos) : Set where
     exact   : ∀ {rs} → Met t rs → ∀ r₁ {y n} r₂ → rs ≡ r₁ ++ (y , out (instEmit (mark stop) n)) ∷ r₂
             → Σ ℕ λ k → proj₂ (cnt r₁) ≡ suc k
     routing : ∀ {y m n} → t y (out (instEmit (mark m) n)) → Routing m
-    shut    : Shut t
+    shut    : Shut cs t
     early   : ∀ {y a n} → t y (out (instEmit (value a) n)) → Early y
     ends    : ∀ {y} → t y end → Early y
     done    : ∀ {y n} → t y (out (instEmit (mark completed) n)) → Early y

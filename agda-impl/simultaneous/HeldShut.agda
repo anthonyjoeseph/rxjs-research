@@ -6,7 +6,8 @@
 -- begin between is of the instant, the first is a re-begin the scan sends
 -- with its counters empty, which no value of the instant follows
 -- (`rejoin-dry`); with none, the value finds the counters empty, which
--- `burst-open` and the branches' own counts (`value-open`) rule out.
+-- the branches' own counts (`value-open`) rule out outside the exempt
+-- bursts.  Inside one, the subscription holds the route above.
 module simultaneous.HeldShut where
 
 open import Data.List using (List; []; _∷_; _++_; [_])
@@ -14,7 +15,7 @@ import Data.List as L
 open import Data.List.Properties using (++-assoc; ++-identityʳ; ++-cancelˡ; ∷-injectiveʳ)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-∃++)
-open import Data.List.Relation.Unary.Any using (Any; here; there)
+open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.Maybe using (Maybe; just)
 open import Data.Nat using (ℕ; _∸_)
@@ -32,15 +33,15 @@ open import Relation.Nullary.Decidable using (dec-true)
 open import Tree using (Obs; FlatOp)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_; _∙_; instant)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (hot; enter; DenEnv; Ev; out; end; skip; pin; _≺_; _≼_)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; conv; ⊑-refl; ⊑-inside; inside-⊑)
-open import denotation.Laws.Modulus using (≺→≼; ≼-≺-≺)
+open import denotation.EmissionSet using (hot; enter; DenEnv; Ev; out; end; skip; pin; _≺_)
+open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful)
+open import denotation.Laws.Modulus using (≺→≼)
 open import simultaneous.SObs using (lone; module Elaborate; Flat)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Shut using (r₀)
-open import simultaneous.Routed using (Held; Early; Placed; Ex; Sync; nameOf; nm; cnt)
+open import simultaneous.Routed using (Held; Early; Placed; Ex; nameOf; nm; cnt)
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.HeldComb using (ev; outRows; init; from; past; lay; lay-in; from-++; run-row; laid-in; laid; ShutRun;
   inv-past; inv-at; exact-past)
@@ -53,6 +54,7 @@ open import simultaneous.FlatLanes using (end-last)
 open import simultaneous.ScanPast using (nonempty)
 open import simultaneous.HeldBase using (EnvHeld; module FlatHots; IH; Fresh)
 open import simultaneous.HeldSrc using (module CombSrc; between-inst; o-value)
+open import simultaneous.HeldTake using (ex-ext)
 open import simultaneous.HeldReal using (module CombReal)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; count; begun; react)
@@ -134,7 +136,7 @@ module CombShut (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p))
                (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
   open FlatHots m ρ op f s env p
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (g₃; named; cs′; I-M; under-P; m-past; met-before)
+  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (g₃; named; cs′; I-M; met-before)
   open CombReal m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (value-open; nocb)
 
   full : ∀ {rx} → Met M rx → Met scanned (outRows op init rx)
@@ -159,35 +161,6 @@ module CombShut (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                → Flat.at (proj₁ (past op init rx₁)) ≡ n → Flat.spent (proj₁ (past op init rx₁)) ≡ false
                → tot (proj₁ (past op init rx₁)) ≡ 0 → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₁
                → ∀ {y b′ a j} → (y , out (just (inj₁ (b′ , instEmit (value a) j)))) ∈ rx₂ → nameOf y ≡ n → ⊥
-
-    -- NO BRANCH BEGINS INSIDE AN EXEMPT BURST: a begin is a route of its
-    -- instant reaching the stream, and every route of an instant starts at
-    -- its step's mint, or at a reader joining a hot that holds one, never
-    -- inside a subscription made within that instant.
-    src-unbegun : ∀ {y b n} → M y (out (just (inj₁ (b , instEmit (mark begin) n)))) → ¬ Ex cs′ y
-
-  -- NO BEGIN BEFORE A VALUE IN AN EXEMPT BURST: what the scan sends past
-  -- every exempt burst's opening and before the value lies in the value's
-  -- burst (`conv`), where no branch begins.
-  burst-open : ∀ rx₁ {q b a n rx₂} → Met M (rx₁ ++ (q , out (just (inj₁ (b , instEmit (value a) n)))) ∷ rx₂) → Ex cs′ q
-             → ∀ {k N} → (k , out (instEmit (mark begin) N)) ∈ outRows op init rx₁ → ⊥
-  burst-open rx₁ {q} {rx₂ = rx₂} mx ex bk with laid-in op init rx₁ bk
-  ... | laid ra {q′} {x′} rb refl vi with react-sent op (past op init ra) x′ vi
-  ...   | routed _ refl = src-unbegun mq′ (go cs′ under-P ex)
-    where
-      mq′ = proj₁ (run-row ra (subst (Met M) (++-assoc ra ((q′ , out x′) ∷ rb) _) mx))
-
-      q′q : q′ ≺ q
-      q′q = met-before (ra ++ (q′ , _) ∷ rb) mx (∈-++⁺ʳ ra (here refl))
-
-      one : ∀ {d} → d ≼ P → Sync d q → Sync d q′
-      one {d} dP (ins , _) =
-        let (zs , e) = conv {d} {d} {q′} {q} (⊑-refl d) (≺→≼ {d} {q′} (≼-≺-≺ {d} {P} {q′} dP (m-past mq′))) q′q (inside-⊑ d q ins)
-        in ⊑-inside (zs , e) , trans (cong rootOf e) (rootOf-ext d zs)
-
-      go : ∀ ds → (∀ {d} → d ∈ ds → d ≼ P) → Any (λ d → Sync d q) ds → Any (λ d → Sync d q′) ds
-      go (d ∷ ds) b (here sy) = here (one (b (here refl)) sy)
-      go (d ∷ ds) b (there a) = there (go ds (λ i → b (there i)) a)
 
   -- A begin the scan sends is named for its row.
   out-named : ∀ {rx} → Met M rx → ∀ {k n} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx → n ≡ nameOf k
@@ -274,8 +247,8 @@ module CombShut (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
   -- A VALUE PAST THE ROUTES' END finds the counters empty.
   value-shut : ∀ {rx} → Met M rx → ∀ rs₀ {y a j N} ext → rs₀ ++ (y , out (instEmit (value a) j)) ∷ ext ≡ outRows op init rx
-             → cnt rs₀ ≡ (N , 0) → N ≡ nameOf y → ∀ {k} → (k , out (instEmit (mark begin) N)) ∈ rs₀ → ⊥
-  value-shut {rx} mx rs₀ {y} {N = N} ext eq c0 Ny bk with cut-lay op init rx rs₀ ext eq
+             → cnt rs₀ ≡ (N , 0) → N ≡ nameOf y → ∀ {k} → (k , out (instEmit (mark begin) N)) ∈ rs₀ → ¬ Ex cs′ y → ⊥
+  value-shut {rx} mx rs₀ {y} {N = N} ext eq c0 Ny bk nx with cut-lay op init rx rs₀ ext eq
   ... | inj₁ (_ , _ , _ , _ , ())
   ... | inj₂ (rx₀ , q , x , rx₂ , L₀ , ext′ , refl , e₁ , e₄) with lay-in q 0 _ (subst ((y , _) ∈_) e₄ (∈-++⁺ʳ L₀ (here refl)))
   ...   | j′ , _ , refl , refl , vi with react-sent op (past op init rx₀) x vi
@@ -284,19 +257,19 @@ module CombShut (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
         c0′ = subst (λ r → cnt r ≡ (N , 0)) rs≡ c0
         Nq = trans Ny (cong nm (rootOf-ext q (ix 1 ∷ ix j′ ∷ [])))
         bk′ = subst (λ n → (_ , out (instEmit (mark begin) n)) ∈ outRows op init rx₀) Nq (subst (_ ∈_) rs≡ bk)
-        ne = λ ex → burst-open rx₀ mx ex bk′
+        ne = λ ex → nx (ex-ext (ix 1 ∷ ix j′ ∷ []) ex)
     in 0≢1+n (trans (sym (cong proj₂ c0′)) (proj₂ (value-open rx₀ mx o-value ne)))
 
   -- A DEAD INSTANT STAYS DEAD: past the point, a value of the instant
   -- finds the counters empty, or they rose again at a re-begin of it.
-  comb-shut : ∀ {rx} → Met M rx → ShutRun (outRows op init rx)
-  comb-shut {rx} mx r₁ r₂ eq z {q} bq {y} vy iq with ∈-∃++ vy
+  comb-shut : ∀ {rx} → Met M rx → ShutRun cs′ (outRows op init rx)
+  comb-shut {rx} mx r₁ r₂ eq z {q} bq {y} vy iq nx with ∈-∃++ vy
   ... | r₂a , r₂b , refl with proj₂ (from (proj₁ (cnt r₁) , 0) r₂a) ℕ.≟ 0
   ...   | Nl.yes zz =
     value-shut mx (r₁ ++ r₂a) r₂b (trans (++-assoc r₁ r₂a _) (sym eq))
       (trans (from-++ r₀ r₁ r₂a) (trans (cong (λ c → from c r₂a) (cong (proj₁ (cnt r₁) ,_) z))
         (cong₂ _,_ (name-stays (proj₁ (cnt r₁)) (proj₁ (cnt r₁) , 0) r₂a refl (between-N mx r₁ r₂a eq bq iq)) zz)))
-      (trans (out-named mx (subst (_ ∈_) (sym eq) (∈-++⁺ˡ bq))) (cong nm (sym iq))) (∈-++⁺ˡ bq)
+      (trans (out-named mx (subst (_ ∈_) (sym eq) (∈-++⁺ˡ bq))) (cong nm (sym iq))) (∈-++⁺ˡ bq) nx
   ...   | Nl.no nz with first-rise (proj₁ (cnt r₁)) r₂a (between-N mx r₁ r₂a eq bq iq) nz
   ...     | u , p″ , w , refl , fu =
     rebegin mx (r₁ ++ u) (w ++ (y , _) ∷ r₂b)

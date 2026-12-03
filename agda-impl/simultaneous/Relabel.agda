@@ -29,8 +29,8 @@ open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; ove
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Relations using (Met; values)
-open import simultaneous.Shut using (Shut; r₀)
-open import simultaneous.Routed using (Held; Idle; Carried; c-value; c-stop; c-over; c-done; c-end; cnt; Ex; nameOf; nm; Routing; Early; Valued; opos)
+open import simultaneous.Shut using (r₀)
+open import simultaneous.Routed using (Shut; Held; Idle; Carried; c-value; c-stop; c-over; c-done; c-end; cnt; Ex; nameOf; nm; Routing; Early; Valued; opos)
 open import simultaneous.Readings using (rootOf)
 open import denotation.Laws.Worlds using (_⊑_)
 
@@ -213,14 +213,14 @@ held-move {A} {t = t} {t′} {cs} {cs′} R rt exR eaR laR row end-row back idle
     ...     | _ , _ , r₂₀ , refl , _ , ev-out (same-mark _) =
       subst (λ r → Σ _ λ k → proj₂ r ≡ _) (sym (cntAt e₁)) (Held.exact H run r₁ r₂₀ refl)
 
-    shut : Shut t′
-    shut m r₁′ r₂′ e z bq vy iq with back m
+    shut : Shut cs′ t′
+    shut m r₁′ r₂′ e z bq vy iq nx with back m
     ... | rs , run , eq with splitAt eq r₁′ r₂′ e
     ...   | r₁ , r₂ , refl , e₁ , e₂ with memAt e₁ bq | memAt e₂ vy
     ...     | _ , _ , bq′ , rq , same-mark e | _ , _ , vy′ , ry , same-value =
       Held.shut H run r₁ r₂ refl (subst (λ r → proj₂ r ≡ 0) (cntAt e₁) z)
         (subst (λ n → (_ , out (instEmit (mark begin) n)) ∈ r₁) (trans (sym (e refl)) (cong proj₁ (cntAt e₁))) bq′) vy′
-        (trans (sym (rt ry)) (trans iq (rt rq)))
+        (trans (sym (rt ry)) (trans iq (rt rq))) (λ ex → nx (exR ry ex))
 
 -- A relabelling that every row of its source a reader could wait on
 -- shows waits where its source does.

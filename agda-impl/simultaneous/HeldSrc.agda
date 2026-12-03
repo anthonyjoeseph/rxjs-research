@@ -613,18 +613,6 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   ... | inj₁ (_ , refl)     = under
   ... | inj₂ (_ , _ , b , refl) = done b
 
-  -- A branch's row lies past the scan's subscription.
-  m-past : ∀ {q x} → M q (out (just (inj₁ x))) → P ≺ q
-  m-past x = row-past (m-rows x tt)
-    where
-      ext-past : ∀ {q₀} w → P ≺ q₀ → P ≺ (q₀ ⊕ [ sub w ])
-      ext-past {q₀} w Pq = ≺-trans {P} {q₀} {q₀ ⊕ [ sub w ]} Pq (≺-ext q₀ [])
-
-      row-past : ∀ {q x} → MRow q (out (just (inj₁ x))) → P ≺ q
-      row-past (outer {q₀} {w} y _) = ext-past w (subst (_≺ q₀) (⊕-identityʳ P) (outer-past [] y))
-      row-past (lane {q₀} {w} y)    = ext-past w (subst (_≺ q₀) (⊕-identityʳ P) (lanes-past [] y))
-      row-past (close {q₀} {w} y)   = ext-past w (subst (_≺ q₀) (⊕-identityʳ P) (closer-past [] y))
-
   mq′ : ∀ {q e} → M q e → CS.M′ q e
   mq′ {q} {e} = subst (λ d → enter d P q e) (src-op tk env′ m)
 
