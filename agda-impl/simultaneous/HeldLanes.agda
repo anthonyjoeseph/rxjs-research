@@ -649,7 +649,7 @@ module CombLanes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
            → ∀ {q a} → RO q (out a) → ¬ ¬ Any (OpenMark q) r₁
   open-met r₁ {z} U mz₀ le xo with ro-row xo
   ... | r , _ , σr , refl with close-sent mz₀
-  ...   | c , w′ , σk , refl = met-open-at r₁ U σr (≺-≼-≺ {r ⊕ [ sub OS.J ]} {c ⊕ [ sub w′ ]} {z} (CD.before-done σr (proj₁ σk) OS.J w′) le)
+  ...   | c , w′ , σk , refl = met-open-at r₁ U σr (≺-≼-≺ {r ⊕ [ sub OS.J ]} {c ⊕ [ sub w′ ]} {z} (CD.before-done σr (proj₁ σk) (_ , refl) OS.J w′) le)
 
   -- EACH `outerOpen` QUEUES ONE LANE.
   open-one : ∀ {x q q′} → OpenMark q x → OpenMark q′ x → q ≡ q′
