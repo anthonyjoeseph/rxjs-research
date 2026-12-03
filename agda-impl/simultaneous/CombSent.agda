@@ -10,7 +10,6 @@ open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero; suc; s≤s; z≤n)
@@ -38,7 +37,7 @@ open import denotation.Laws.Worlds.Leaves using (of-reach; of-end; of-idx)
 open import simultaneous.TakeKit using (ix<last)
 open import simultaneous.SObs using (lone; module Elaborate; Branch; outerB; laneB; closeB)
 open import simultaneous.HeldComb using (ev)
-open import simultaneous.DenRows using (merge-out; bounded-out; map-out′; hot-out; of-mem; each-one; nth-row; module Cat)
+open import simultaneous.DenRows using (merge-out; bounded-out; map-out′; of-mem; each-one; nth-row; module Cat)
 open import simultaneous.InstEmit using (instEmit; value; mark; outerClose; outerDone)
 open import Data.List.Relation.Unary.All using (lookup; _∷_)
 import Data.List.Relation.Unary.All as All
@@ -219,31 +218,6 @@ hots-at (hot _ ∷ ρ)    (here refl) refl tc = inj₁ (_ , tc)
 hots-at (coldAt _ ∷ ρ) (here refl) ()   _
 hots-at (hot _ ∷ ρ)    (there k)   eq   tc = inj₂ (hots-at ρ k eq tc)
 hots-at (coldAt _ ∷ ρ) (there k)   eq   tc = hots-at ρ k eq tc
-
--- A TRACKER'S ROW LIES ONE `sub` BELOW A ROW OF THE HOT IT READS.
-trackers-out : ∀ m {Δ} Γ i (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env : DenEnv Δ) (H : Pos → Set)
-             → (∀ {X} (j : X ∈ Γ) → Σ (EmissionSet (AIE X)) λ t → lookup env (ρ (∈-map⁺ AIE j)) ≡ hot t × (∀ {c e} → t c e → H c))
-             → ∀ {s q x} → enter (ev m (trackers Γ i ρ) env) s q (out x) → Σ Pos λ c → Σ Pos λ w → H c × q ≡ c ⊕ [ sub w ]
-trackers-out nothing  []      i ρ env H hs (() , _)
-trackers-out (just n) []      i ρ env H hs (() , _)
-trackers-out nothing  (X ∷ Γ) i ρ env H hs {s} r
-  with merge-out (λ b → ⟦ if b then map (λ a → i , routes-past a) (connected (ρ (here refl))) else trackers Γ (suc i) (λ j → ρ (there j)) ⟧ env)
-                 (Op.of (true ∷ false ∷ [])) s r
-... | _ , true , _ , l , _ with map-out′ (λ a → i , routes-past a) (lookup env (ρ (here refl))) _ l
-...   | _ , l′ , _ with hs (here refl)
-...     | _ , eq , ht with hot-out (subst (λ d → enter d _ _ _) eq l′)
-...       | c , tc , _ , refl = c , _ , ht tc , refl
-trackers-out nothing  (X ∷ Γ) i ρ env H hs {s} r | _ , false , _ , l , _ =
-  trackers-out nothing Γ (suc i) (λ j → ρ (there j)) env H (λ j → hs (there j)) l
-trackers-out (just n) (X ∷ Γ) i ρ env H hs {s} r
-  with merge-out (λ b → approx n (if b then map (λ a → i , routes-past a) (connected (ρ (here refl))) else trackers Γ (suc i) (λ j → ρ (there j))) env)
-                 (Op.of (true ∷ false ∷ [])) s r
-... | _ , true , _ , l , _ with map-out′ (λ a → i , routes-past a) (lookup env (ρ (here refl))) _ l
-...   | _ , l′ , _ with hs (here refl)
-...     | _ , eq , ht with hot-out (subst (λ d → enter d _ _ _) eq l′)
-...       | c , tc , _ , refl = c , _ , ht tc , refl
-trackers-out (just n) (X ∷ Γ) i ρ env H hs {s} r | _ , false , _ , l , _ =
-  trackers-out (just n) Γ (suc i) (λ j → ρ (there j)) env H (λ j → hs (there j)) l
 
 -- What the closer sends: a bracket's close, then the outer's end.
 data Closing {B : Set} : IE B → Set where

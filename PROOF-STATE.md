@@ -20,13 +20,7 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-## Tier 2 — the elaboration
-
-**The elaboration:** `elaborate` makes `make spec-check` green: no seed refutes the batches joined, the grouping by name, or names agreeing with instants.
-
-### Ledger
-
-## Tier 3 — the simultaneous spec
+## Tier 2 — the simultaneous spec
 
 **The spec:** the batched run, each batch stamped by its instant, is the spec's grouping of the plain run, each value stamped by its instant.
 
@@ -250,11 +244,12 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 
 #### THE HELD STREAMS
 
-Untried: whether a re-begin at empty counters, a reader joining at its
-source's over, is followed by no value of the instant (needs a dead
-scope staying dead across the env). Settled when a body or refuted.
+A binder's routes now drop only at its hot's completion, beside the
+tracker. Open: that drop lands in the end's instant, and that a re-begin
+at empty counters is then followed by no value of the instant. Settled
+by bodies, or a late reader the drop still precedes.
 
-Members: `rejoin-dry`.
+Members: `drop-met`, `rejoin-dry`.
 
 #### THE BATCH RANK
 

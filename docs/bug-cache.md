@@ -16,6 +16,10 @@ grow with it without bound.
 The runner holds each row to `quickcheck.Quickcheck.prop` — the property the
 QuickCheck sweep samples. A row says only which program to run.
 
+Before the rows, the runner checks `quickcheck/Pins.agda`: Anthony's examples,
+each with the batches real rxjs delivers. A pin whose batches move prints
+`bug-cache: FAIL pinned <label>`.
+
 **The runner matches its verdicts in a helper, never with a `with`.** A `with` on
 the verdict makes the typechecker normalise a whole run and exhausts any heap;
 see the Agda traps in [CLAUDE.md](../CLAUDE.md).

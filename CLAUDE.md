@@ -49,7 +49,7 @@ Also: `make imports-fix`, `make postulates` (the complete remaining-work ledger,
 
 ## Autonomy
 
-Standing approval for any change — impl edits, protocol changes, new operators, refactors, experiments. Don't ask; go. Throw a lot at the wall, keep what passes QuickCheck/oracle, revert what doesn't.
+Standing approval for any change — impl edits, protocol changes, new operators, refactors, experiments. Don't ask; go.
 
 **The `Obs` tree (`Tree.agda`) is FIXED, and the engine is not (Anthony).** Its formers are not the batchSimultaneous spec, so the standing approval above reads as licensing a new one — it does not. Engine internals are free: the kernels, the runtimes, the relation, whatever makes it work and provable. A change that needs a new `Obs` former, or re-types an existing one, is a question instead.
 
@@ -62,7 +62,9 @@ Standing approval for any change — impl edits, protocol changes, new operators
 
 Every PROOF-STATE.md tier discharged: no postulates, everything typechecks.
 
-**No classical axioms (Anthony)** — the development must compile under `--safe` when done. "Passes almost all seeds" is a waypoint, not the line. One counterexample in 500 means the theorem is false.
+**No classical axioms (Anthony)** — the development must compile under `--safe` when done.
+
+**Proof is the only evidence (Anthony).** A green seed run establishes nothing about a statement; a false one surfaces when its proof is attempted.
 
 ## Delegation — do the work yourself (Anthony)
 
@@ -73,7 +75,7 @@ Every PROOF-STATE.md tier discharged: no postulates, everything typechecks.
 ## Agda builds
 
 - **CI runs `make gate`; a session does not (Anthony).** Locally: `make gate-cheap`, then `make check F=<file>` on each module touched. A PR is merge-ready when CI's gate is green on its head. Run `make agda` locally only to diagnose a CI failure.
-- **The harness never runs locally — only in CI, in the background (Anthony).** Bug cache, oracle, every `quickcheck/` binary (placing, ghosts, exact, hand, spin): never built or run in a session, so it never blocks real work. Checked by GHC and the FFI — never a proof's dependency.
+- **The harness never runs locally — only in CI, in the background (Anthony).** Bug cache, oracle, every `quickcheck/` binary (placing, ghosts, exact, hand, spin): never built or run in a session, so it never blocks real work. Checked by GHC and the FFI — never a proof's dependency. **Its whole job (Anthony): the oracle ties the engine to real rxjs; the bug cache stops regressions.** Never a source of confidence in a statement.
 - **A warning is a build failure.** Every invocation goes through the Makefile's `AGDA` (carries `-W error`). Never call bare `agda` in the Makefile. Never silence a warning to get green — a warning you believe is wrong is a finding. → [docs/agda-build.md](docs/agda-build.md)
 - **Two commands: `make bg T=<target>` as a BACKGROUND tool call, then `make bg-check T=<target>`.** `bg` blocks, logs, appends `EXIT=<code>`. `bg-check` reports GREEN / RED-with-tail / STILL-RUNNING. `bg-wait` is for a human. A `sleep N; tail` or `until` loop is the apparatus re-implemented worse. `make bg` always exits non-zero by design, so **a completion notification is never a result — `bg-check` is.**
 - **"Detached" means the Bash tool's background flag, never shell syntax (Anthony).** Type the command bare. No `&` (backgrounds a wrapper the harness already manages), no `>/dev/null 2>&1` (throws away WHERE the log is), **and never a pipe — a pipeline exits with the LAST command's status, so `make gate | tail` reports the tail's success over a RED build.** A foreground call is capped at 600 s and a build that outruns it is KILLED. **One build at a time.** → [docs/bg.md](docs/bg.md)
