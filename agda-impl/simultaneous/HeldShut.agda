@@ -6,7 +6,7 @@
 -- begin between is of the instant, the first is a re-begin the scan sends
 -- with its counters empty, past the last drop of its counters
 -- (`simultaneous.FlatDrop`), which no lane's value of the instant follows
--- (`simultaneous.LaneDead`); with none, the value finds the counters empty, which the
+-- (`simultaneous.LaneDrop`); with none, the value finds the counters empty, which the
 -- branches' own counts (`value-open`) rule out outside the exempt bursts.
 -- Inside one, the subscription holds the route above.
 module simultaneous.HeldShut where
@@ -60,7 +60,9 @@ open import simultaneous.CombSent using (closing-value)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
 open import Data.Unit using (tt)
 open import simultaneous.HeldReal using (module CombReal)
+open import simultaneous.LaneDrop using (module LaneDrop)
 open import simultaneous.LaneDead using (module LaneDead)
+open import simultaneous.Counts using (s-value)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; count; begun; react)
 
@@ -143,7 +145,8 @@ module CombShut (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   open FlatHots m ρ op f s env p
   open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (g₃; named; cs′; I-M; met-before; m-rows; close-marks; outer; close)
   open CombReal m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (value-open; nocb)
-  open LaneDead m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (dead-drop)
+  open LaneDrop m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (dead-drop)
+  open LaneDead m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (l-shuts)
 
   full : ∀ {rx} → Met M rx → Met scanned (outRows op init rx)
   full = comb-in m op src env′ P g₃ ok₃
@@ -184,7 +187,7 @@ module CombShut (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   ...   | inj₁ (rx₀ , rx₀′ , refl , d , nb) with ∈-++⁻ (outRows op init rx₀) (subst (_ ∈_) (outRows-++ op init rx₀ rx₀′ (λ i → no-end (rx₀ ++ rx₀′) mx (∈-++⁺ˡ i))) bk)
   ...     | inj₂ bk′ = nb bk′
   ...     | inj₁ bk₀ =
-    dead-drop rx₀ (subst (Met M) (++-assoc rx₀ rx₀′ _) mx) d bk₀ (∈-++⁺ʳ rx₀′ (there vy)) ny nx
+    dead-drop rx₀ (subst (Met M) (++-assoc rx₀ rx₀′ _) mx) d bk₀ (∈-++⁺ʳ rx₀′ (there vy)) (l-shuts s-value) ny nx
 
   -- A begin the scan sends is named for its row.
   out-named : ∀ {rx} → Met M rx → ∀ {k n} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx → n ≡ nameOf k

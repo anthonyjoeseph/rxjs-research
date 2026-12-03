@@ -688,6 +688,14 @@ module CombLanes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                 → Σ ℕ λ k → cnt r₁ ≡ (nameOf y , suc k)
   lane-done-own = LI.lane-done op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ (early-inst [ ix 1 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] ep))))
 
+  -- A LANE'S `laneDone` PAST A SHUT ROUTE OF ITS OWN INSTANT lies in its
+  -- subscription instant or an exempt one.
+  lane-ld-shut-own : ∀ {q a k e} (xo : RO q (out a)) (l : RV.Lane op q a k e) → ∀ r₁ r₂ {y kd n}
+                   → Met (RV.Lane op q a) ((r₁ ++ r₂) ++ [ (y , out (instEmit (mark (laneDone kd)) n)) ])
+                   → proj₂ (cnt r₁) ≡ 0 → ∀ {q′} → (q′ , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁ → rootOf y ≡ rootOf q′
+                   → ¬ ¬ (rootOf y ≡ rootOf (sub-at xo l) ⊎ ExI cs y)
+  lane-ld-shut-own = LI.lane-ld-shut op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ (early-inst [ ix 1 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] ep))))
+
   -- A LANE'S `burstEnd` CLOSES ITS SUBSCRIBE BURST.
   lane-burst-own : ∀ {q a y e yb n} (xo : RO q (out a)) (l : RV.Lane op q a y e) → Visible e → Sync (sub-at xo l) y
                  → RV.Lane op q a yb (out (instEmit (mark burstEnd) n)) → y ≼ yb

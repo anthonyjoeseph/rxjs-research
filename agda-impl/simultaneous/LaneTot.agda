@@ -9,7 +9,7 @@ module simultaneous.LaneTot where
 import Data.List as L
 open import Data.List using (List; []; _∷_; _++_; [_])
 open import Data.List.Membership.Propositional using (_∈_; find)
-open import Data.List.Properties using (++-assoc)
+open import Data.List.Properties using (++-assoc; ++-identityʳ)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; ∈-++⁺ˡ; ∈-∃++)
 open import Data.List.Relation.Unary.Any using (Any; here; there)
 open import Data.List.Relation.Unary.All using (_∷_)
@@ -96,7 +96,7 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
   open LaneRoutes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
   open LaneHold m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
-  open Queued m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Hand; queued-hand; module Hand)
+  open Queued m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Hand; queued-hand; hand-live; module Hand)
   open Lanes {B} op Own (LaneMark laneStart) DoneMark act LaneEmit using (OC; oc-total; oc[]; oc-in; oc-out)
 
   -- Whether a row lies in a subscription's burst.
@@ -148,23 +148,64 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   held-of {S} z = ℕP.n≤0⇒n≡0 (subst (Flat.held S ≤_) z
     (ℕP.≤-trans (ℕP.m≤n+m (Flat.held S) (Flat.outer S ℕ.+ Flat.lanes S)) (ℕP.m≤m+n _ (Flat.parked S))))
 
+  -- THE ROUTES HANDED STAY HELD along the rows read past the base: none
+  -- asks them back (`held-on`).
+  hand-on : ∀ rx₁ {sb z e rx₂} → Met M (rx₁ ++ (z , e) ∷ rx₂) → (H : Hand rx₁ sb z) → ∀ w {rest} → Hand.r₂ H ≡ w ++ rest
+          → ¬ Flat.held (proj₁ (react op (past op init (Hand.r₁ H)) (Hand.xd H))) ≡ 0
+          → (OverIn w → Flat.spent (proj₁ (past op (react op (past op init (Hand.r₁ H)) (Hand.xd H)) w)) ≡ false)
+          → ¬ Flat.held (proj₁ (past op (react op (past op init (Hand.r₁ H)) (Hand.xd H)) w)) ≡ 0
+  hand-on rx₁ {z = z} mt H w {rest} eqw hd lv = held-on op (nameOf z) o w along at hd lv
+    where
+      open Hand H
+
+      o : Out B
+      o = react op (past op init r₁) xd
+
+      along : Along op (nameOf z) o w
+      along a {q} {x} c eq = keeps x (trans eqw (trans (cong (_++ rest) eq) (++-assoc a ((q , out x) ∷ c) rest)))
+                               (proj₁ (run-row∈ mt (∈-++⁺ˡ in₁))) (inst i)
+        where
+          i : (q , out x) ∈ r₂
+          i = subst (_ ∈_) (sym eqw) (∈-++⁺ˡ (subst (_ ∈_) (sym eq) (∈-++⁺ʳ a (here refl))))
+
+          in₁ : (q , out x) ∈ rx₁
+          in₁ = subst (_ ∈_) (sym split) (∈-++⁺ʳ r₁ (there i))
+
+          keeps : ∀ x′ → r₂ ≡ a ++ (q , out x′) ∷ (c ++ rest) → M q (out x′) → instantOf q ≡ instantOf z
+                → Keeps (nameOf z) (proj₁ (past op o a)) x′
+          keeps nothing                                          _ _ _ = tt
+          keeps (just (inj₂ _))                                  _ _ _ = tt
+          keeps (just (inj₁ (_ , instEmit (value _) _)))         _ _ _ = tt
+          keeps (just (inj₁ (_ , instEmit (mark begin) _)))      _ mq iq = trans (named mq) (cong (λ w′ → nm (w′ ∙ [])) iq)
+          keeps (just (inj₁ (_ , instEmit (mark (laneDone _)) _))) e _ _ = dones a (c ++ rest) e
+          keeps (just (inj₁ (_ , instEmit (mark burstEnd) _)))   e _ _ = bursts a (c ++ rest) e
+          keeps (just (inj₁ (_ , instEmit (mark stop) _)))       _ _ _ = tt
+          keeps (just (inj₁ (_ , instEmit (mark over) _)))       _ _ _ = tt
+          keeps (just (inj₁ (_ , instEmit (mark outerOpen) _)))  _ _ _ = tt
+          keeps (just (inj₁ (_ , instEmit (mark outerClose) _))) _ _ _ = tt
+          keeps (just (inj₁ (_ , instEmit (mark laneStart) _)))  _ _ _ = tt
+          keeps (just (inj₁ (_ , instEmit (mark outerDone) _)))  _ _ _ = tt
+          keeps (just (inj₁ (_ , instEmit (mark subscribed) _))) _ _ _ = tt
+          keeps (just (inj₁ (_ , instEmit (mark completed) _)))  _ _ _ = tt
+
   -- IN A QUEUED LANE'S SUBSCRIBE BURST, THE SCAN IS AT ITS ROW'S INSTANT
-  -- AND HOLDS THE ROUTES HANDED IT: no row read since asks them back
-  -- (`held-on`).
+  -- AND HOLDS THE ROUTES HANDED IT.
   queued-state : ∀ rx₁ {y v rx₂} (Ov : Set) → Met M (rx₁ ++ (y ⊕ [ sub LS.J ] , out (Ln v)) ∷ rx₂)
                → ∀ {Q a} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out v)) → ¬ sub-at xo l ≡ Q ⊕ [ ix 1 ] → Sync (sub-at xo l) y
                → OvBefore rx₁ (y ⊕ [ sub LS.J ]) Ov → Live? rx₁ Ov → ¬ Ex cs′ (y ⊕ [ sub LS.J ])
                → Flat.at (St rx₁) ≡ nameOf (y ⊕ [ sub LS.J ]) × ¬ Flat.held (St rx₁) ≡ 0
   queued-state rx₁ {y} Ov mt xo l nq sy ovf res nx =
     subst (λ S → Flat.at (proj₁ S) ≡ nameOf z) (sym past≡) (at-on op (nameOf z) o r₂ named-r at)
-    , λ h₀ → held-on op (nameOf z) o r₂ along at held lv (subst (λ S → Flat.held (proj₁ S) ≡ 0) past≡ h₀)
+    , λ h₀ → hand-on rx₁ mt H r₂ (sym (++-identityʳ r₂)) (held Ov (proj₁ hl) (proj₂ hl)) lv (subst (λ S → Flat.held (proj₁ S) ≡ 0) past≡ h₀)
     where
       z : Pos
       z = y ⊕ [ sub LS.J ]
 
-      H : Hand rx₁ z
-      H = queued-hand rx₁ Ov mt xo l nq sy ovf res nx
+      H : Hand rx₁ (sub-at xo l) z
+      H = queued-hand rx₁ mt xo l nq sy nx
       open Hand H
+
+      hl = hand-live rx₁ mt H ovf res
 
       o : Out B
       o = react op (past op init r₁) xd
@@ -185,29 +226,6 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       lv (a , k , b , n , c , eq) =
         let i = subst (_ ∈_) (sym eq) (∈-++⁺ʳ a (here refl))
         in subst (λ S → Flat.spent (proj₁ S) ≡ false) past≡ (res (inj₂ (ovf (in₁ i) (inst i))))
-
-      along : Along op (nameOf z) o r₂
-      along a {q} {x} c eq = keeps x eq (proj₁ (run-row∈ mt (∈-++⁺ˡ (in₁ i)))) (inst i)
-        where
-          i : (q , out x) ∈ r₂
-          i = subst (_ ∈_) (sym eq) (∈-++⁺ʳ a (here refl))
-
-          keeps : ∀ x′ → r₂ ≡ a ++ (q , out x′) ∷ c → M q (out x′) → instantOf q ≡ instantOf z
-                → Keeps (nameOf z) (proj₁ (past op o a)) x′
-          keeps nothing                                          _ _ _ = tt
-          keeps (just (inj₂ _))                                  _ _ _ = tt
-          keeps (just (inj₁ (_ , instEmit (value _) _)))         _ _ _ = tt
-          keeps (just (inj₁ (_ , instEmit (mark begin) _)))      _ mq iq = trans (named mq) (cong (λ w → nm (w ∙ [])) iq)
-          keeps (just (inj₁ (_ , instEmit (mark (laneDone _)) _))) e _ _ = dones a c e
-          keeps (just (inj₁ (_ , instEmit (mark burstEnd) _)))   e _ _ = bursts a c e
-          keeps (just (inj₁ (_ , instEmit (mark stop) _)))       _ _ _ = tt
-          keeps (just (inj₁ (_ , instEmit (mark over) _)))       _ _ _ = tt
-          keeps (just (inj₁ (_ , instEmit (mark outerOpen) _)))  _ _ _ = tt
-          keeps (just (inj₁ (_ , instEmit (mark outerClose) _))) _ _ _ = tt
-          keeps (just (inj₁ (_ , instEmit (mark laneStart) _)))  _ _ _ = tt
-          keeps (just (inj₁ (_ , instEmit (mark outerDone) _)))  _ _ _ = tt
-          keeps (just (inj₁ (_ , instEmit (mark subscribed) _))) _ _ _ = tt
-          keeps (just (inj₁ (_ , instEmit (mark completed) _)))  _ _ _ = tt
 
   lane-queued : ∀ rx₁ {y v rx₂} (Ov : Set) → Met M (rx₁ ++ (y ⊕ [ sub LS.J ] , out (Ln v)) ∷ rx₂)
               → ∀ {Q a} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out v)) → ¬ sub-at xo l ≡ Q ⊕ [ ix 1 ] → Sync (sub-at xo l) y

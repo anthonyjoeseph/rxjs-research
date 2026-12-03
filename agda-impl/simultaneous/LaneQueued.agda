@@ -159,26 +159,6 @@ module Queued (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
     using (OvBefore; Live?; lanes-at; lanes-floor; done-live)
   open Lanes {B} op Own (LaneMark laneStart) DoneMark act LaneEmit using (oc-total; OC; oc-in)
 
-  -- ROUTES HANDED AT A LANE'S END, held to a row `z` past it: the
-  -- `laneDone` read at `d` leaves routes held of `z`'s instant, and every
-  -- row read after it lies in that instant, each lane end there finding a
-  -- lane queued or the last lane done, each burst's end its lane done.
-  record Hand (rx₁ : List Row) (z : Pos) : Set where
-    field
-      r₁ r₂ : List Row
-      d     : Pos
-      xd    : Maybe (Input B)
-      split : rx₁ ≡ r₁ ++ (d , out xd) ∷ r₂
-      ld    : LD xd
-      held  : ¬ Flat.held (proj₁ (react op (past op init r₁) xd)) ≡ 0
-      at    : Flat.at (proj₁ (react op (past op init r₁) xd)) ≡ nameOf z
-      inst  : ∀ {k e} → (k , e) ∈ r₂ → instantOf k ≡ instantOf z
-      dones : ∀ a {k b kd n} c → r₂ ≡ a ++ (k , out (Tg b (instEmit (mark (laneDone kd)) n))) ∷ c
-            → let S = proj₁ (past op (react op (past op init r₁) xd) a) in
-              ¬ Flat.queue S ≡ 0 ⊎ (Flat.finished S ≡ true × Flat.active S ℕ.∸ 1 ≡ 0)
-      bursts : ∀ a {k b n} c → r₂ ≡ a ++ (k , out (Tg b (instEmit (mark burstEnd) n))) ∷ c
-             → Flat.dead (proj₁ (past op (react op (past op init r₁) xd) a)) ≡ true
-
   -- A queued lane's row in its burst, as the scan's source reads it.
   record Target (rx₁ : List Row) : Set₁ where
     field
@@ -192,9 +172,6 @@ module Queued (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
       nq  : ¬ sub-at xo l ≡ Q ⊕ [ ix 1 ]
       sy  : Sync (sub-at xo l) y
       nx  : ¬ Ex cs′ (y ⊕ [ sub LS.J ])
-      Ov  : Set
-      ovf : OvBefore rx₁ (y ⊕ [ sub LS.J ]) Ov
-      res : Live? rx₁ Ov
 
     z : Pos
     z = y ⊕ [ sub LS.J ]
@@ -219,6 +196,30 @@ module Queued (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
       xd₀   : xd ≡ Ln (instEmit (mark (laneDone kd)) n₀)
       done₀ : y₀ ≺ CH.Base.c₀ base
       inst₀ : instantOf y₀ ≡ instantOf (CH.Base.c₀ base)
+
+  -- ROUTES HANDED AT A LANE'S END, held to a row `z` past it: the
+  -- `laneDone` read at `d` leaves routes held of `z`'s instant, and every
+  -- row read after it lies in that instant, each lane end there finding a
+  -- lane queued or the last lane done, each burst's end its lane done.
+  record Hand (rx₁ : List Row) (sb z : Pos) : Set₁ where
+    field
+      r₁ r₂ : List Row
+      d     : Pos
+      xd    : Maybe (Input B)
+      split : rx₁ ≡ r₁ ++ (d , out xd) ∷ r₂
+      ld    : LD xd
+      base  : Base sb d xd
+      held  : ∀ Ov → OvBefore r₁ d Ov → Live? r₁ Ov → ¬ Flat.held (proj₁ (react op (past op init r₁) xd)) ≡ 0
+      at    : Flat.at (proj₁ (react op (past op init r₁) xd)) ≡ nameOf z
+      at₁   : Flat.at (proj₁ (past op init r₁)) ≡ nameOf z
+      d-inst : instantOf d ≡ instantOf z
+      named₂ : Named (nameOf z) ((d , out xd) ∷ r₂)
+      inst  : ∀ {k e} → (k , e) ∈ r₂ → instantOf k ≡ instantOf z
+      dones : ∀ a {k b kd n} c → r₂ ≡ a ++ (k , out (Tg b (instEmit (mark (laneDone kd)) n))) ∷ c
+            → let S = proj₁ (past op (react op (past op init r₁) xd) a) in
+              ¬ Flat.queue S ≡ 0 ⊎ (Flat.finished S ≡ true × Flat.active S ℕ.∸ 1 ≡ 0)
+      bursts : ∀ a {k b n} c → r₂ ≡ a ++ (k , out (Tg b (instEmit (mark burstEnd) n))) ∷ c
+             → Flat.dead (proj₁ (past op (react op (past op init r₁) xd) a)) ≡ true
 
   -- The scan past the base's `laneDone`.
   After : List Row → Maybe (Input B) → List Row → Flat Pos
@@ -492,30 +493,14 @@ module Queued (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   -- route of the row's instant the live base lane holds (`lanes-floor`),
   -- the scan not spent by an over it meets.
   base-lanes : ∀ rx₁ (T : Target rx₁) r₁ {d xd} r₂ → rx₁ ≡ r₁ ++ (d , out xd) ∷ r₂ → (B₀ : Base (Target.sb T) d xd)
-             → 1 ℕ.≤ Flat.lanes (proj₁ (past op init r₁))
-  base-lanes rx₁ T r₁ {d} {xd} r₂ sp B₀ with Flat.lanes (St r₁) ℕ.≟ 0
+             → ∀ Ov → OvBefore r₁ d Ov → Live? r₁ Ov → 1 ℕ.≤ Flat.lanes (proj₁ (past op init r₁))
+  base-lanes rx₁ T r₁ {d} {xd} r₂ sp B₀ Ov ovf′ res′ with Flat.lanes (St r₁) ℕ.≟ 0
   ... | no nz = pos nz
   ... | yes z₀ = ⊥-elim (oc-total (CH.Base.q₀ (Base.base B₀)) r₁ λ (c , oc) →
                    let (nmc , nz) = AB.told oc
-                   in lanes-floor r₁ (Target.Ov T) AB.mt′ (done-live r₁ AB.mt′ AB.le) oc nmc nz ovf′ res′ z₀)
+                   in lanes-floor r₁ Ov AB.mt′ (done-live r₁ AB.mt′ AB.le) oc nmc nz ovf′ res′ z₀)
     where
       module AB = AtBase rx₁ T r₁ r₂ sp B₀
-      open Target T using (Ov; ovf; res; mt; z)
-
-      ovf′ : OvBefore r₁ d Ov
-      ovf′ i ik = ovf (subst (_ ∈_) (sym sp) (∈-++⁺ˡ i)) (trans ik (base-inst rx₁ T B₀))
-
-      past≡ : past op init rx₁ ≡ past op (past op init r₁) ((d , out xd) ∷ r₂)
-      past≡ = trans (cong (past op init) sp) (past-app op init r₁ (no-end rx₁ mt r₁ sp))
-
-      t≢f : true ≡ false → ⊥
-      t≢f ()
-
-      res′ : Live? r₁ Ov
-      res′ (inj₁ e) = e
-      res′ (inj₂ ov) = ¬-not λ e → t≢f (trans (sym (subst (λ S → Flat.spent (proj₁ S) ≡ true) (sym past≡)
-                         (spent-on op (nameOf z) (past op init r₁) ((d , out xd) ∷ r₂) AB.named-on (base-at rx₁ T r₁ r₂ sp B₀) e)))
-                         (res (inj₂ ov)))
 
   -- AT A LANE'S `laneDone`, A LANE QUEUED AT ITS END IS STILL WAITING:
   -- the queued lane is opened before the `laneDone` and started past the
@@ -824,7 +809,8 @@ module Queued (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   -- THE BASE'S `laneDone` LEAVES ROUTES HELD OF THE ROW'S INSTANT: with
   -- the queued lane waiting, it holds the routes its lane ends with.
   hand-held : ∀ rx₁ (T : Target rx₁) r₁ {d xd} r₂ → rx₁ ≡ r₁ ++ (d , out xd) ∷ r₂ → Base (Target.sb T) d xd
-            → ¬ Flat.held (proj₁ (react op (past op init r₁) xd)) ≡ 0 × Flat.at (proj₁ (react op (past op init r₁) xd)) ≡ nameOf (Target.z T)
+            → (∀ Ov → OvBefore r₁ d Ov → Live? r₁ Ov → ¬ Flat.held (proj₁ (react op (past op init r₁) xd)) ≡ 0)
+              × Flat.at (proj₁ (react op (past op init r₁) xd)) ≡ nameOf (Target.z T)
   hand-held rx₁ T r₁ {d} {xd} r₂ sp B₀ = go xd (Base.xd₀ B₀)
     where
       S = proj₁ (past op init r₁)
@@ -835,30 +821,58 @@ module Queued (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
       pos⊓ {suc _} {suc _} _   _  ()
 
       go : ∀ x → x ≡ Ln (instEmit (mark (laneDone (Base.kd B₀))) (Base.n₀ B₀))
-         → ¬ Flat.held (proj₁ (react op (past op init r₁) x)) ≡ 0 × Flat.at (proj₁ (react op (past op init r₁) x)) ≡ nameOf (Target.z T)
+         → (∀ Ov → OvBefore r₁ d Ov → Live? r₁ Ov → ¬ Flat.held (proj₁ (react op (past op init r₁) x)) ≡ 0)
+           × Flat.at (proj₁ (react op (past op init r₁) x)) ≡ nameOf (Target.z T)
       go _ refl =
         let S′ = record S { active = Flat.active S ℕ.∸ 1 ; lanes = Flat.lanes S ℕ.∸ Base.kd B₀ ; dead = true }
             k = Base.kd B₀ ℕ.⊓ Flat.lanes S
-        in (λ h → pos⊓ (AtBase.kd≥1 rx₁ T r₁ r₂ sp B₀) (base-lanes rx₁ T r₁ r₂ sp B₀)
+        in (λ Ov ovf′ res′ h → pos⊓ (AtBase.kd≥1 rx₁ T r₁ r₂ sp B₀) (base-lanes rx₁ T r₁ r₂ sp B₀ Ov ovf′ res′)
                       (m+n≡0⇒n≡0 (Flat.held S) (trans (sym (ended-held k (Base.n₀ B₀) S′ (base-queue rx₁ T r₁ r₂ sp B₀))) h)))
          , trans (ended-at k (Base.n₀ B₀) S′) (base-at rx₁ T r₁ r₂ sp B₀)
 
   -- IN A QUEUED LANE'S SUBSCRIBE BURST, an ended lane's routes are held
   -- to it, from the chain's base.
-  queued-hand : ∀ rx₁ {y v rx₂} (Ov : Set) → Met M (rx₁ ++ (y ⊕ [ sub LS.J ] , out (Ln v)) ∷ rx₂)
+  queued-hand : ∀ rx₁ {y v rx₂} → Met M (rx₁ ++ (y ⊕ [ sub LS.J ] , out (Ln v)) ∷ rx₂)
               → ∀ {Q a} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out v)) → ¬ sub-at xo l ≡ Q ⊕ [ ix 1 ] → Sync (sub-at xo l) y
-              → OvBefore rx₁ (y ⊕ [ sub LS.J ]) Ov → Live? rx₁ Ov → ¬ Ex cs′ (y ⊕ [ sub LS.J ])
-              → Hand rx₁ (y ⊕ [ sub LS.J ])
-  queued-hand rx₁ Ov mt xo l nq sy ovf res nx =
+              → ¬ Ex cs′ (y ⊕ [ sub LS.J ])
+              → Hand rx₁ (sub-at xo l) (y ⊕ [ sub LS.J ])
+  queued-hand rx₁ mt xo l nq sy nx =
     let (r₁ , d , xd , r₂ , sp , B₀) = hand-base rx₁ T
-        (hd , at) = hand-held rx₁ T r₁ r₂ sp B₀
     in record
       { r₁ = r₁ ; r₂ = r₂ ; d = d ; xd = xd ; split = sp
       ; ld = _ , Base.kd B₀ , Base.n₀ B₀ , Base.xd₀ B₀
-      ; held = hd ; at = at
+      ; base = B₀
+      ; held = proj₁ (hand-held rx₁ T r₁ r₂ sp B₀)
+      ; at = proj₂ (hand-held rx₁ T r₁ r₂ sp B₀)
+      ; at₁ = base-at rx₁ T r₁ r₂ sp B₀
+      ; d-inst = base-inst rx₁ T B₀
+      ; named₂ = AtBase.named-on rx₁ T r₁ r₂ sp B₀
       ; inst = hand-inst rx₁ T r₁ r₂ sp B₀
       ; dones = hand-dones rx₁ T r₁ r₂ sp B₀
       ; bursts = hand-bursts rx₁ T r₁ r₂ sp B₀ }
     where
       T : Target rx₁
-      T = record { mt = mt ; xo = xo ; l = l ; nq = nq ; sy = sy ; nx = nx ; Ov = Ov ; ovf = ovf ; res = res }
+      T = record { mt = mt ; xo = xo ; l = l ; nq = nq ; sy = sy ; nx = nx }
+
+  -- …HELD WHILE THE SCAN IS NOT SPENT AT THE ROW: an over before the
+  -- base's `laneDone` would leave it spent.
+  hand-live : ∀ rx₁ {sb z e rx₂} → Met M (rx₁ ++ (z , e) ∷ rx₂) → (H : Hand rx₁ sb z) → ∀ {Ov} → OvBefore rx₁ z Ov → Live? rx₁ Ov
+            → OvBefore (Hand.r₁ H) (Hand.d H) Ov × Live? (Hand.r₁ H) Ov
+  hand-live rx₁ {z = z} mt H {Ov} ovf res = ovf′ , res′
+    where
+      open Hand H
+
+      ovf′ : OvBefore r₁ d Ov
+      ovf′ i ik = ovf (subst (_ ∈_) (sym split) (∈-++⁺ˡ i)) (trans ik d-inst)
+
+      past≡ : past op init rx₁ ≡ past op (past op init r₁) ((d , out xd) ∷ r₂)
+      past≡ = trans (cong (past op init) split) (past-app op init r₁ (no-end rx₁ mt r₁ split))
+
+      t≢f : true ≡ false → ⊥
+      t≢f ()
+
+      res′ : Live? r₁ Ov
+      res′ (inj₁ e) = e
+      res′ (inj₂ ov) = ¬-not λ e → t≢f (trans (sym (subst (λ S → Flat.spent (proj₁ S) ≡ true) (sym past≡)
+                         (spent-on op (nameOf z) (past op init r₁) ((d , out xd) ∷ r₂) named₂ at₁ e)))
+                         (res (inj₂ ov)))
