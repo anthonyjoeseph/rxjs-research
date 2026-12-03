@@ -101,7 +101,7 @@ counts-at : ∀ {A B : Set} {t : EmissionSet (IE A)} {t′ : EmissionSet (IE B)}
           → (∀ {y′ y} → R y′ y → Z y → Z′ y′)
           → (∀ {rs′} → Met t′ rs′ → Σ _ λ rs → Met t rs × RowsAt R rs′ rs)
           → Counts t Y Z → Counts t′ Y′ Z′
-counts-at {t = t} {t′} {Y} {Y′} {Z} {Z′} R nmR exR exZ back C = record { cov = cov ; stp = stp ; sht = sht }
+counts-at {A} {B} {t = t} {t′} {Y} {Y′} {Z} {Z′} R nmR exR exZ back C = record { cov = cov ; stp = stp ; sht = sht }
   where
     cov : ∀ r₁′ {y v} → Met t′ (r₁′ ++ [ (y , out v) ]) → Carried (out v) → ¬ Y′ y → Σ ℕ λ k → cnt r₁′ ≡ (nameOf y , suc k)
     cov r₁′ m c nx with back m

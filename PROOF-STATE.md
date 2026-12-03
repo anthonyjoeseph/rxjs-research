@@ -245,15 +245,12 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 #### THE HELD STREAMS
 
 Past the scan's last drop of an instant (no tracker holding it), outside
-the exempt instants, no lane reads a binder's row of it, and no lane
-subscribed in it emits. Open: the instant has a root binder, reporting a
-row of it before the drop, over the lane's value (one timer per instant,
-trackers first); a queued lane's handed route is held at the drop; no rejoined
-flatMap closes a dead instant (a re-begin past the drop is followed by no
-end or completion of it).
-Settled by proving these, or a program refuting one.
+the exempt instants, no row the scan opens on of it follows. Open: an
+instant reaching the outer's world through a binder has a root binder
+reporting a row of it before the drop, over the row (one timer per
+instant, trackers first). Settled by proving it, or a program refuting it.
 
-Members: `root-reported`, `queued-dead`, `comb-shut-end`.
+Members: `root-reported`.
 
 #### THE BATCH RANK
 

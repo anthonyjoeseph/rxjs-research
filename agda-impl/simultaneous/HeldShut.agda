@@ -1,14 +1,9 @@
 {-# OPTIONS --guardedness #-}
 
--- THE SCAN'S DEAD INSTANT STAYS DEAD (`CombShut`): past a point where the
--- routes the scan has sent run out, a value of their instant would need
--- them counted again, so a begin of the instant past the point; every
--- begin between is of the instant, the first is a re-begin the scan sends
--- with its counters empty, past the last drop of its counters
--- (`simultaneous.FlatDrop`), which no lane's value of the instant follows
--- (`simultaneous.LaneDrop`); with none, the value finds the counters empty, which the
--- branches' own counts (`value-open`) rule out outside the exempt bursts.
--- Inside one, the subscription holds the route above.
+-- THE SCAN'S COUNT PAST A POINT (`CombShut`): where its rows' begins
+-- all name one instant, the count stays of it and rises from none only at
+-- a begin; the begins it sends name their rows. `simultaneous.EndDrop`
+-- reads these past a dead point.
 module simultaneous.HeldShut where
 
 open import Data.List using (List; []; _∷_; _++_; [_])
@@ -60,9 +55,6 @@ open import simultaneous.CombSent using (closing-value)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
 open import Data.Unit using (tt)
 open import simultaneous.HeldReal using (module CombReal)
-open import simultaneous.LaneDrop using (module LaneDrop)
-open import simultaneous.LaneDead using (module LaneDead)
-open import simultaneous.Counts using (s-value)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; count; begun; react)
 
@@ -145,8 +137,6 @@ module CombShut (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   open FlatHots m ρ op f s env p
   open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (g₃; named; cs′; I-M; met-before; m-rows; close-marks; outer; close)
   open CombReal m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (value-open; nocb)
-  open LaneDrop m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (dead-drop)
-  open LaneDead m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (l-shuts)
 
   full : ∀ {rx} → Met M rx → Met scanned (outRows op init rx)
   full = comb-in m op src env′ P g₃ ok₃
@@ -172,22 +162,6 @@ module CombShut (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   nc-of : ∀ rx₁ {q e rx₂} → Met M (rx₁ ++ (q , e) ∷ rx₂) → ∀ {q′ x} → (q′ , out x) ∈ rx₁ → NoCB x
   nc-of rx₁ mx i with ∈-∃++ i
   ... | r₁ , r₂ , eq = nocb rx₁ mx r₁ r₂ eq
-
-  -- A RE-BEGIN OF THE SCAN'S LIVE INSTANT AT EMPTY COUNTERS IS DRY: the
-  -- counters ran out at a last drop past the instant's begin, and only a
-  -- lane's value is a value the scan reads.
-  rejoin-dry : ∀ rx₁ {q b n rx₂} → Met M (rx₁ ++ (q , out (just (inj₁ (b , instEmit (mark begin) n)))) ∷ rx₂)
-             → Flat.at (proj₁ (past op init rx₁)) ≡ n → Flat.spent (proj₁ (past op init rx₁)) ≡ false
-             → tot (proj₁ (past op init rx₁)) ≡ 0 → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₁
-             → ∀ {y b′ a j} → (y , out (just (inj₁ (b′ , instEmit (value a) j)))) ∈ rx₂ → nameOf y ≡ n → ¬ ExI cs′ y → ⊥
-  rejoin-dry rx₁ {q} {b} {n} {rx₂} mx at sp t0 bk {y} vy ny nx
-    with value-lane (proj₁ (run-row∈ mx (∈-++⁺ʳ rx₁ (there vy))))
-  ... | refl with last-drop′ op init rx₁ n (nc-of rx₁ mx) at sp t0
-  ...   | inj₂ (_ , _ , _ , nb) = nb bk
-  ...   | inj₁ (rx₀ , rx₀′ , refl , d , nb) with ∈-++⁻ (outRows op init rx₀) (subst (_ ∈_) (outRows-++ op init rx₀ rx₀′ (λ i → no-end (rx₀ ++ rx₀′) mx (∈-++⁺ˡ i))) bk)
-  ...     | inj₂ bk′ = nb bk′
-  ...     | inj₁ bk₀ =
-    dead-drop rx₀ (subst (Met M) (++-assoc rx₀ rx₀′ _) mx) d bk₀ (∈-++⁺ʳ rx₀′ (there vy)) (l-shuts s-value) ny nx
 
   -- A begin the scan sends is named for its row.
   out-named : ∀ {rx} → Met M rx → ∀ {k n} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx → n ≡ nameOf k
@@ -230,76 +204,3 @@ module CombShut (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
             → outRows op init (rx₀ ++ (q , out x) ∷ rx₂)
               ≡ outRows op init rx₀ ++ lay q 0 (proj₂ (react op (past op init rx₀) x)) ++ outRows op (react op (past op init rx₀) x) rx₂
   rest-rows rx₀ {q} {x} {rx₂} mx = outRows-++ op init rx₀ ((q , out x) ∷ rx₂) (no-end rx₀ mx)
-
-  -- A value the re-begun source lays out past it is one of its own rows.
-  dry : ∀ rx₀ {q b N rx₂} → Met M (rx₀ ++ (q , out (just (inj₁ (b , instEmit (mark begin) N)))) ∷ rx₂)
-      → Flat.at (proj₁ (past op init rx₀)) ≡ N → Flat.spent (proj₁ (past op init rx₀)) ≡ false
-      → tot (proj₁ (past op init rx₀)) ≡ 0 → ∀ {k} → (k , out (instEmit (mark begin) N)) ∈ outRows op init rx₀
-      → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ outRows op (react op (past op init rx₀) (just (inj₁ (b , instEmit (mark begin) N)))) rx₂
-      → nameOf y ≡ N → ¬ ExI cs′ y → ⊥
-  dry rx₀ {q} {b} {N} {rx₂} mx at sp t0 bk {y} vy ny nx with laid-in op (react op (past op init rx₀) (just (inj₁ (b , instEmit (mark begin) N)))) rx₂ vy
-  ... | laid rxa {q′} {x′} rxb {j′} refl vi′ with react-sent op (past op (react op (past op init rx₀) (just (inj₁ (b , instEmit (mark begin) N)))) rxa) x′ vi′
-  ...   | passed refl = rejoin-dry rx₀ mx at sp t0 bk (∈-++⁺ʳ rxa (here refl)) (trans (cong nm (sym (rootOf-ext q′ (ix 1 ∷ ix j′ ∷ [])))) ny)
-                          (λ ex → nx (exI-ext (ix 1 ∷ ix j′ ∷ []) ex))
-
-  -- A RE-BEGIN PAST THE ROUTES' END is the scan's own, sent with its
-  -- counters empty and its instant not over: no value of it follows.
-  rebegin : ∀ {rx} → Met M rx → ∀ rs₀ {p′ N} ext → rs₀ ++ (p′ , out (instEmit (mark begin) N)) ∷ ext ≡ outRows op init rx
-          → cnt rs₀ ≡ (N , 0) → ∀ {k} → (k , out (instEmit (mark begin) N)) ∈ rs₀
-          → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ ext → nameOf y ≡ N → ¬ ExI cs′ y → ⊥
-  rebegin {rx} mx rs₀ {p′} {N} ext eq c0 bk {y} vy ny nx with cut-lay op init rx rs₀ ext eq
-  ... | inj₁ (_ , _ , _ , _ , ())
-  ... | inj₂ (rx₀ , q , x , rx₂ , L₀ , ext′ , refl , e₁ , e₄) with lay-in q 0 _ (subst ((p′ , _) ∈_) e₄ (∈-++⁺ʳ L₀ (here refl)))
-  ...   | _ , _ , _ , refl , vi with react-sent op (past op init rx₀) x vi
-  ...     | routed {b = b} _ refl with begun-view b N (proj₁ (past op init rx₀))
-  ...       | inj₁ e0 = nonempty L₀ (trans e₄ (cong (lay q 0) e0))
-  ...       | inj₂ (e1 , h) =
-    let L0 = single-lay L₀ (trans e₄ (cong (lay q 0) e1))
-        rs≡ = trans e₁ (trans (cong (outRows op init rx₀ ++_) L0) (++-identityʳ _))
-        c0′ = subst (λ r → cnt r ≡ (N , 0)) rs≡ c0
-        (atN , t0) = zero-tot rx₀ mx c0′
-        S = proj₁ (past op init rx₀)
-        sp = trans (sym (cong (_∧ Flat.spent S) (dec-true (N ≟ᵖ N) refl))) (trans (cong (λ a → does (N ≟ᵖ a) ∧ Flat.spent S) atN) h)
-        ext≡ = ∷-injectiveʳ (++-cancelˡ (outRows op init rx₀) _ _
-                 (trans (cong (_++ _) (sym rs≡)) (trans eq (trans (rest-rows rx₀ mx)
-                   (cong (λ l → outRows op init rx₀ ++ lay q 0 l ++ outRows op (react op (past op init rx₀) x) rx₂) e1)))))
-    in dry rx₀ mx (sym atN) sp t0 (subst (_ ∈_) rs≡ bk) (subst ((y , _) ∈_) ext≡ vy) ny nx
-
-  -- A VALUE PAST THE ROUTES' END finds the counters empty.
-  value-shut : ∀ {rx} → Met M rx → ∀ rs₀ {y a j N} ext → rs₀ ++ (y , out (instEmit (value a) j)) ∷ ext ≡ outRows op init rx
-             → cnt rs₀ ≡ (N , 0) → N ≡ nameOf y → ∀ {k} → (k , out (instEmit (mark begin) N)) ∈ rs₀ → ¬ ExI cs′ y → ⊥
-  value-shut {rx} mx rs₀ {y} {N = N} ext eq c0 Ny bk nx with cut-lay op init rx rs₀ ext eq
-  ... | inj₁ (_ , _ , _ , _ , ())
-  ... | inj₂ (rx₀ , q , x , rx₂ , L₀ , ext′ , refl , e₁ , e₄) with lay-in q 0 _ (subst ((y , _) ∈_) e₄ (∈-++⁺ʳ L₀ (here refl)))
-  ...   | j′ , _ , refl , refl , vi with react-sent op (past op init rx₀) x vi
-  ...     | passed refl =
-    let rs≡ = trans e₁ (trans (cong (outRows op init rx₀ ++_) (single-lay L₀ e₄)) (++-identityʳ _))
-        c0′ = subst (λ r → cnt r ≡ (N , 0)) rs≡ c0
-        Nq = trans Ny (cong nm (rootOf-ext q (ix 1 ∷ ix j′ ∷ [])))
-        bk′ = subst (λ n → (_ , out (instEmit (mark begin) n)) ∈ outRows op init rx₀) Nq (subst (_ ∈_) rs≡ bk)
-        ne = λ ex → nx (exI-ext (ix 1 ∷ ix j′ ∷ []) (ex-exI ex))
-    in 0≢1+n (trans (sym (cong proj₂ c0′)) (proj₂ (value-open rx₀ mx o-value ne)))
-
-  postulate
-    -- A DEAD INSTANT STAYS DEAD TO THE END: past the point, the flatMap's
-    -- end or completion in the instant finds a route counted (its lanes'
-    -- and outer's routes carried), so the counters rose again at a
-    -- re-begin of it.
-    comb-shut-end : ∀ {rx} → Met M rx → ShutEndRun cs′ (outRows op init rx)
-
-  -- A DEAD INSTANT STAYS DEAD: past the point, a value of the instant
-  -- finds the counters empty, or they rose again at a re-begin of it.
-  comb-shut : ∀ {rx} → Met M rx → ShutRun cs′ (outRows op init rx)
-  comb-shut {rx} mx r₁ r₂ eq z {q} bq {y} vy iq nx with ∈-∃++ vy
-  ... | r₂a , r₂b , refl with proj₂ (from (proj₁ (cnt r₁) , 0) r₂a) ℕ.≟ 0
-  ...   | Nl.yes zz =
-    value-shut mx (r₁ ++ r₂a) r₂b (trans (++-assoc r₁ r₂a _) (sym eq))
-      (trans (from-++ r₀ r₁ r₂a) (trans (cong (λ c → from c r₂a) (cong (proj₁ (cnt r₁) ,_) z))
-        (cong₂ _,_ (name-stays (proj₁ (cnt r₁)) (proj₁ (cnt r₁) , 0) r₂a refl (between-N mx r₁ r₂a eq bq iq)) zz)))
-      (trans (out-named mx (subst (_ ∈_) (sym eq) (∈-++⁺ˡ bq))) (cong nm (sym iq))) (∈-++⁺ˡ bq) nx
-  ...   | Nl.no nz with first-rise (proj₁ (cnt r₁)) r₂a (between-N mx r₁ r₂a eq bq iq) nz
-  ...     | u , p″ , w , refl , fu =
-    rebegin mx (r₁ ++ u) (w ++ (y , _) ∷ r₂b)
-      (trans (++-assoc r₁ u _) (trans (cong (r₁ ++_) (sym (++-assoc u ((p″ , _) ∷ w) ((y , _) ∷ r₂b)))) (sym eq)))
-      (trans (from-++ r₀ r₁ u) (trans (cong (λ c → from c u) (cong (proj₁ (cnt r₁) ,_) z)) fu)) (∈-++⁺ˡ bq)
-      (∈-++⁺ʳ w (here refl)) (sym (trans (out-named mx (subst (_ ∈_) (sym eq) (∈-++⁺ˡ bq))) (cong nm (sym iq)))) nx

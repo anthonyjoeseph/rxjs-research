@@ -365,13 +365,14 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   lane-row-shut l-end        xo l ns nx rs₁ rs₂ m z bq iq = lane-ld-shut-own xo l rs₁ rs₂ m z bq iq [ ns , nx ]′
 
   postulate
-    -- A BINDER'S ROW A READER JOINS PAST THE DROP, PAST A POINT THE SCAN
-    -- HAD BEGUN ITS INSTANT BEFORE, HAS A ROOT THERE: the instant comes to
-    -- the binders from one timer, in one binder's world; that binder
-    -- reports its first row of the instant before any reader copies it,
-    -- the trackers reading first, so before the scan's begin; and the
-    -- reader's value lies below one of its shown rows, a value reading
-    -- only values and ends.
+    -- A BINDER'S ROW UNDER A ROW THE SCAN OPENS ON (`Opener`: a lane's
+    -- closing row, the outer's value or completion, the closer's mark of
+    -- the outer's end) PAST THE DROP, PAST A POINT THE SCAN HAD BEGUN ITS
+    -- INSTANT BEFORE, HAS A ROOT THERE: the instant comes to the binders
+    -- from one timer, in one binder's world; that binder reports its first
+    -- row of the instant before any reader copies it, the trackers reading
+    -- first, so before the scan's begin; and the reader's row lies below
+    -- one of its shown rows, a value reading only values and ends.
     -- REFUTED: db092792 `origin-held` exempt for the bursts alone, by a
     --   flatMap subscribed inside a binder's row: its trackers subscribe
     --   past that row, a second binder in scope ends in the instant

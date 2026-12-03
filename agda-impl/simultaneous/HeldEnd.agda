@@ -1,8 +1,7 @@
 {-# OPTIONS --guardedness #-}
 
 -- THE SCAN'S SOURCE AT ITS END: past the last branch's end the scan
--- still counts a route of the end's instant (`end-tot`), and the
--- combined source's laws (`comb`).
+-- still counts a route of the end's instant (`end-tot`).
 module simultaneous.HeldEnd where
 
 open import Data.Bool using (Bool; true; false; _∧_; T)
@@ -61,7 +60,6 @@ open import simultaneous.DenRows using (hot-out)
 open import simultaneous.HeldBase using (EnvHeld; module FlatHots; IH; Fresh)
 open import simultaneous.HeldSrc using (module CombSrc; o-value; o-done)
 open import simultaneous.HeldReal using (module CombReal)
-open import simultaneous.HeldShut using (module CombShut)
 open import simultaneous.HeldLast using (module LastEnd)
 open import simultaneous.LaneTot using (module LaneTot)
 open import simultaneous.HeldLive using (module LiveEnd)
@@ -89,7 +87,6 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
   open CombReal m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
     using (early; ends; start-current; value-open; over-open; nocb)
-  open CombShut m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (comb-shut; comb-shut-end)
   open LastEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
     using (Row; odx; done-x; Quiet; Last; module Last; ex-p₀; CloseAt; close-at; end-span)
   open LaneTot m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (done-state)
@@ -696,22 +693,3 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   end-open rx₁ mt ne =
     let (a≡ , k , e) = end-tot rx₁ mt ne
     in k , ×-≡,≡→≡ (trans (inv-at (inv-past op rx₁)) a≡ , trans (exact-past op rx₁ (nocb rx₁ mt)) e)
-
-  comb-runs : ∀ {rx} → Met M rx → Upto (Few R) rx → RunHeld cs′ (outRows op init rx)
-  comb-runs {rx} mt up = locals-runs (walk op cs′ init r₀ rx step fin) (comb-shut mt) (comb-shut-end mt)
-    where
-      step : ∀ rx₁ {q x} rx₂ → rx ≡ rx₁ ++ (q , out x) ∷ rx₂
-           → Locals cs′ (from r₀ (outRows op init rx₁)) (lay q 0 (proj₂ (react op (past op init rx₁) x)))
-      step rx₁ {q} {x} rx₂ refl =
-        step-local op cs′ (past op init rx₁) (from r₀ (outRows op init rx₁)) q x (inv-past op rx₁) (start-current rx₁ mt (up (∈-++⁺ʳ rx₁ (here refl))))
-          (λ { refl → named (proj₁ (run-row rx₁ mt)) })
-          (λ { refl ne → value-open rx₁ mt o-value ne })
-          (λ { refl sp ne → over-open rx₁ mt sp ne })
-          (λ { refl ne → value-open rx₁ mt o-done ne })
-          (λ j → rootOf-ext q (ix 1 ∷ ix j ∷ []))
-
-      fin : ∀ rx₁ {q} rx₂ → rx ≡ rx₁ ++ (q , end) ∷ rx₂ → Local cs′ (from r₀ (outRows op init rx₁)) q end
-      fin rx₁ rx₂ refl = local-end (end-open rx₁ mt)
-
-  comb : CombIn (Few R) op M cs′
-  comb = record { named = named ; early = early ; ends = ends ; late = late ; done = mdone ; runs = comb-runs }
