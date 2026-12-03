@@ -45,7 +45,7 @@ open import simultaneous.InstEmit using (instEmit; mark; value; begin; over; sto
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Relations using (Met; values)
 open import simultaneous.Shut using (r₀)
-open import simultaneous.Routed using (Held; Early; Placed; ExI; atI; pastI; exI-ext; ex-exI; cnt; nameOf; nm; nm-inst; Sync; c-value)
+open import simultaneous.Routed using (Held; Early; Placed; ExI; atI; pastI; exI-ext; ex-exI; cnt; nameOf; nm; nm-inst; Sync)
 open import simultaneous.AnnHolds using (Vis; between; unflat; module Holds)
 open import simultaneous.HeldReader using (sub-exI; ∈-exI)
 open import simultaneous.HeldConnect using (rootOf-ext)
@@ -63,9 +63,8 @@ open import simultaneous.LaneTimer using (lane-lead)
 open import denotation.Laws.Rejoined using (lower)
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.CombSent using (src-op)
-open import simultaneous.FlatLanes using (BProj; module BProj; keep; drop; tagged; brTag; Tg)
+open import simultaneous.FlatLanes using (BProj; module BProj; keep; drop; tagged; brTag)
 open import simultaneous.ScanAbove using (bproj-snoc)
-open import simultaneous.HeldJoin using (cnt-begin)
 open import denotation.Read using (Run)
 open import simultaneous.Layers using (from≺; snoc≢[]; run-after) renaming (run-row to run-row∈)
 open import simultaneous.FlatDrop using (Dry)
@@ -75,7 +74,7 @@ open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.HeldLanes using (module CombLanes)
 open import simultaneous.HeldLaneRoutes using (module LaneRoutes)
 open import simultaneous.LaneHold using (module LaneHold)
-open import simultaneous.LaneTot using (module LaneTot; bproj-out)
+open import simultaneous.LaneTot using (module LaneTot; bproj-in)
 open import simultaneous.TrackHeld using (module CombTrack)
 open import simultaneous.TrackShows using (Jt; pos)
 open import simultaneous.HeldRead using (Rl)
@@ -170,23 +169,16 @@ private
   run-in-order []       (_ Run.∷ run) i = run-after run i
   run-in-order (_ ∷ xs) (_ Run.∷ run) i = run-in-order xs run i
 
--- A branch's row the source met is one of the branch's own.
-  bproj-in : ∀ {X Y : Set} {b} {h : IE X → IE Y} {J rx rs w x′} → BProj b h J rx rs → (w , out (Tg b x′)) ∈ rx
-           → Σ Pos λ y → Σ (IE X) λ x → (y , out x) ∈ rs × (y ⊕ [ sub J ] , out (Tg b (h x))) ≡ (w , out (Tg b x′))
-  bproj-in BProj.[] ()
-  bproj-in (keep pr) (here eq) = _ , _ , here refl , eq
-  bproj-in (keep pr) (there i) = let (y , x , j , e) = bproj-in pr i in y , x , there j , e
-  bproj-in {b = b} (drop t pr) (here refl) = ⊥-elim (tagged b t)
-  bproj-in (drop t pr) (there i) = bproj-in pr i
-
--- One branch's tagged row, one value.
-  tg-inj : ∀ {X : Set} {y w : Pos} {b} {v v′ : IE X} → (y , out (Tg b v)) ≡ (w , out (Tg b v′)) → v ≡ v′
-  tg-inj refl = refl
-
 -- The outer's begins reach the source as themselves.
   open-begin : ∀ {X Y : Set} {x : IE X} {n} → opening {X} {Y} x ≡ instEmit (mark begin) n → x ≡ instEmit (mark begin) n
   open-begin {x = instEmit (value _) _} ()
   open-begin {x = instEmit (mark _) _} refl = refl
+
+-- A begin names its count.
+  begin-nm : ∀ {X : Set} (c : Routes) (v : IE X) {m} → v ≡ instEmit (mark begin) m → proj₁ (count c v) ≡ m
+  begin-nm (m′ , k) (instEmit (mark begin) m) refl with m ≟ᵖ m′
+  ... | yes e = sym e
+  ... | no _  = refl
 
 -- A count's name is the last begin's.
   nm-count : ∀ {X : Set} (c : Routes) (v : IE X) → (Σ Pos λ m → v ≡ instEmit (mark begin) m × proj₁ (count c v) ≡ m)
@@ -403,7 +395,7 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     -- THE OUTER'S WORLD JOINS ONLY ITS BINDERS' ROWS, and its trigger's.
     outer-reads : ∀ {y e} → enter (ev m trig env₀) (c ⊕ [ ix 1 ]) y e → W HO (c ⊕ [ ix 1 ]) y
     outer-reads =
-      InvAt.world (inv-evʳ m trig env₀ U (λ n → tt , λ b → src-reads n ρ s U₀ (λ j → inv-widen {t = σ₀} (bind-inv j)) b) gᵒ
+      InvAt.world (inv-evʳ m trig env₀ U (λ n → tt , λ b → src-reads n ρ s U₀ (λ j → inv-widen {t = σ₀} {d = lookup env (ρ (∈-map⁺ AIE j))} (bind-inv j)) b) gᵒ
                      (c ⊕ [ ix 1 ]) (proj₁ ok₁′ , λ hh w i → proj₂ ok₁′ (ho-h hh) (w-map ho-h w) i))
       where
         ok₁′ : Ok (Hots env₀) (c ⊕ [ ix 1 ])
@@ -667,11 +659,11 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
              → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out (instEmit (value a) j))) → ¬ rootOf y ≡ rootOf (sub-at xo l)
              → ¬ ExI cs′ (y ⊕ [ sub LS.J ]) → nameOf (y ⊕ [ sub LS.J ]) ≡ n
              → Σ Row λ u → u ∈ rx₀ × LaneEmit Q u (instEmit (mark begin) n)
-  lane-began rx₀ r₁ mt d bk xo l ns nx nq with from (lane-reads xo l)
+  lane-began rx₀ r₁ {y} mt d bk xo l ns nx nq with from (lane-reads xo l)
   ... | f-root _ iy         = ⊥-elim (ns (cong (_∙ []) iy))
   ... | f-timer w iy        = lane-timer rx₀ r₁ mt bk xo l (w-map bh-lh w) (cong (_∙ []) iy) nq
   ... | f-hot hh _ _ hy iy  = ⊥-elim (origin-held rx₀ (subst (Met M) (++-assoc rx₀ r₁ _) mt) d bk (∈-++⁺ʳ r₁ (here refl)) o-lane hh
-                                (⊑-trans hy (⊑-snoc⁺ _)) (trans (instant-⊕ _ [ sub LS.J ]) iy) nx nq)
+                                (⊑-trans hy (⊑-snoc⁺ y)) (trans (instant-⊕ y [ sub LS.J ]) iy) nx nq)
 
   postulate
     -- A LANE'S ROW IN AN INSTANT THE OUTER'S OWN TIMER OPENS FOLLOWS AN
@@ -715,11 +707,11 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   -- drop.  The instant comes to the outer's world from its subscription,
   -- exempt; its trigger's end, exempt; a timer of the world; or a
   -- binder's row, which a tracker would hold at the drop.
-  outer-first : ∀ rx₀ r₁ {r₂ r a n′} → Met M (rx₀ ++ r₁ ++ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n′)))) ∷ r₂)
+  outer-origin : ∀ rx₀ r₁ {r₂ r a n′} → Met M (rx₀ ++ r₁ ++ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n′)))) ∷ r₂)
               → ∀ {n} → Dry (St rx₀) n → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
               → σ₁ r (out (instEmit (value a) n′)) → nameOf r ≡ n → ¬ ExI cs′ r
               → Σ Pos λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) n)))) ∈ rx₀
-  outer-first rx₀ r₁ {r₂} {r} mx d bk σr nq nx with from (outer-reads (proj₁ σr))
+  outer-origin rx₀ r₁ {r₂} {r} mx d bk σr nq nx with from (outer-reads (proj₁ σr))
   ... | f-root _ iy = ⊥-elim (nx (pastI (pastI (pastI (atI (cong (_∙ []) (trans iy (instant-⊕ c [ ix 1 ]))))))))
   ... | f-timer w iy = outer-own rx₀ mx bk w (trans (cong (λ i → nm (i ∙ [])) (sym iy)) nq) (λ x → nx (exI-root (cong (_∙ []) (sym iy)) x))
   ... | f-hot (inj₁ (_ , s₀)) _ _ _ iy =
@@ -762,10 +754,6 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       rσu : Met σ₁ (u ++ (x₀ , out (instEmit (mark begin) n)) ∷ (v ++ rs₁ ++ [ (r , out (instEmit (value a) j)) ]))
       rσu = subst (Met σ₁) (++-assoc u _ (rs₁ ++ _)) rσ
 
-      bg₀ : _ → proj₁ (count (cnt u) (instEmit (mark begin) n)) ≡ n
-      bg₀ (inj₁ (_ , refl , e′)) = e′
-      bg₀ (inj₂ (_ , nb))        = ⊥-elim (nb refl)
-
       bg : ∀ {m} → instEmit (mark begin) m ∈ values v → m ≡ n
       bg {m} i with values-∈ v i
       ... | f , fi =
@@ -777,7 +765,7 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
       nm₀ : proj₁ (cnt rs₀) ≡ n
       nm₀ = subst (λ c′ → proj₁ c′ ≡ n) (sym (from-++ r₀ u ((x₀ , out (instEmit (mark begin) n)) ∷ v)))
-              (name-fold (values v) (count (cnt u) (instEmit (mark begin) n)) (bg₀ (nm-count (cnt u) (instEmit (mark begin) n))) bg)
+              (name-fold {A} (values v) _ (begin-nm {A} (cnt u) (instEmit (mark begin) n) refl) bg)
 
       z₀ : proj₂ (cnt rs₀) ≡ 0 → ⊥
       z₀ z = Held.shut H₁ (σ₁-run rσ) rs₀ (rs₁ ++ [ (r , out (instEmit (value a) j)) ]) refl z
@@ -800,9 +788,9 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   ...     | rs₁ , y , x , pm , refl , qy , _ with ⊕-injˡ r y qy
   ...       | refl with bproj-det (λ {y} {e} {e′} s s′ → InvAt.func I₁ (proj₁ s) (proj₁ s′)) pa pr₀ refl (λ i → proj₁ (run-row∈ rσA (∈-++⁺ˡ i))) (λ i → proj₁ (run-row∈ rσ₀ i))
   ...         | refl with InvAt.func I₁ (proj₁ (proj₁ (run-row∈ rσA (∈-++⁺ʳ rs₀ (∈-++⁺ʳ rs₁ (here refl)))))) (proj₁ σr)
-  ...           | refl with outer-first rx₀ r₁ mx d bk σr nq nx
+  ...           | refl with outer-origin rx₀ r₁ mx d bk σr nq nx
   ...             | w , wi with bproj-in pr₀ wi
-  ...               | y₀ , x₀ , x₀i , eq with open-begin {A} {B} (tg-inj eq)
+  ...               | y₀ , x₀ , _ , eq , x₀i with open-begin {A} {B} (sym eq)
   ...                 | refl = subst (λ n′′ → Σ ℕ λ k → cnt rs₀ ≡ (n′′ , suc k)) (sym nq) (begun rσA x₀i nq nx)
 
   -- AN OUTER VALUE OF A DROPPED INSTANT OPENING PAST THE DROP, outside
@@ -892,11 +880,11 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
              → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
              → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out (instEmit (value a) j))) → rootOf y ≡ rootOf (sub-at xo l)
              → ¬ ExI cs′ (y ⊕ [ sub LS.J ]) → nameOf (y ⊕ [ sub LS.J ]) ≡ n → ⊥
-  burst-dead rx₀ r₁ mt d bk xo l ry nx nq with from (lane-reads xo l)
+  burst-dead rx₀ r₁ {y} mt d bk xo l ry nx nq with from (lane-reads xo l)
   ... | f-root px _         = burst-sync rx₀ r₁ mt d bk xo l (⊑-inside px , ry) nx nq
   ... | f-timer w iy        = timer-later w (trans (sym ry) (cong (_∙ []) iy))
   ... | f-hot hh _ _ hy iy  = origin-held rx₀ (subst (Met M) (++-assoc rx₀ r₁ _) mt) d bk (∈-++⁺ʳ r₁ (here refl)) o-lane hh
-                                (⊑-trans hy (⊑-snoc⁺ _)) (trans (instant-⊕ _ [ sub LS.J ]) iy) nx nq
+                                (⊑-trans hy (⊑-snoc⁺ y)) (trans (instant-⊕ y [ sub LS.J ]) iy) nx nq
 
   -- A LANE'S DEAD INSTANT STAYS DEAD, exempt for its burst's instant: its
   -- program's does.
