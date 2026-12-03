@@ -52,7 +52,7 @@ open import denotation.Laws.Modulus using (≺-trans; ≺-ext)
 open import denotation.EmissionSet using (_≺_)
 open import Data.Unit using (⊤; tt)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; closer; combined; laneˢ; each; coldˢ;
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; watch; closer; combined; laneˢ; each; coldˢ;
   Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; mapIE; scanIE; passes)
 open import simultaneous.HeldComb using (ev; RunHeld; run-row; held-runs)
 open import simultaneous.Routed using (valued; Routing; r-begin; r-over)
@@ -529,7 +529,7 @@ module FlatHots (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   g a k c = laneSrc (λ i → there (there (there (there (ρ i))))) (f a) k c
 
   tk : Obs Timeline (IE B ∷ IE B ∷ IE A ∷ ⊤ ∷ Δ) (ℕ × Routes)
-  tk = trackers Γ 0 (λ i → there (there (there (there (ρ i)))))
+  tk = watch Γ (λ i → there (there (there (there (ρ i)))))
 
   real : Obs Timeline (IE B ∷ IE A ∷ ⊤ ∷ Δ) (IE B)
   real = flatMap op (λ a → laneˢ (g a)) (each valuesOf (connected (there (here refl))))

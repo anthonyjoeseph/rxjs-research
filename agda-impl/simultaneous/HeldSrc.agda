@@ -22,7 +22,7 @@ open import simultaneous.Shut using (r₀)
 open import simultaneous.Routed using (Held; Early; Idle; Ex; nameOf; nm; Valued; opos; cnt; Carried; c-done; c-over; nm-inst)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; ⊕-assoc; Ok; Lawful; Shows; ⊑-snoc; ⊕-identityʳ; ⊑-inside; ok-step; ok-in;
   _⊑_; InvAt; world-after; W; ⊑-≼; pinby-silent; ⊑-trans; ⊑-refl; ⊑-snoc⁺)
-open import simultaneous.LaneLocal using (inv-ev; Fit; proper-fit; held-fit; module LaneReal; late-ext)
+open import simultaneous.LaneLocal using (inv-ev; inv-leaves; leaves-watch; Fit; proper-fit; held-fit; module LaneReal; late-ext)
 open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; src-stop; Where; Under; AllEnded) renaming (under to w-under; past to w-past)
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
 open import simultaneous.DenRows using (map-out′; hot-out)
@@ -47,8 +47,8 @@ open import denotation.Laws.Worlds.Leaves using (of-inv)
 open import denotation.Laws.Modulus using (≺→≼; ≺-≼-≺; ≼-≺-≺; ≺-irrefl; ≺-ext; ≺-trans; ≺-absurd; ≼-refl; ≼-or-≻; ≼-split; entered-few)
 open import simultaneous.CombSent using (fed-op; Fed; sent-track; trackers-out; hots-at; tag-outer)
 open import simultaneous.HeldBase using (Bound; shows-ev; EnvHeld; module FlatHots; IH; ev-none; Fresh; fresh-adm)
-open import simultaneous.Routed using (Placed; Adm; adm-∪)
-open import denotation.Laws.Worlds using (plain-ix)
+open import simultaneous.Routed using (Placed; Adm; adm-∪; ok-ix)
+open import denotation.Laws.Worlds using (plain-ix; widen; Anc; anc-trans; world-anc; up; self; plain; l-root; l-in; l-hot; inW) renaming (lead to w-lead; apart to anc-apart)
 open import simultaneous.FlatLanes using (end-last; BProj; past-within; within-of; within₀; co)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈-++⁺ʳ)
 
@@ -187,10 +187,24 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   ... | w , l with hot-out l
   ...   | c′ , σc , _ , refl = c′ , w , σc , refl
 
-  track-sent : ∀ {q x} → M q (out (just (inj₂ x))) → Σ Pos λ c → Σ Pos λ w → Hots env c × q ≡ c ⊕ [ sub w ]
-  track-sent r with sent-track tk env′ m P r
-  ... | l = trackers-out m Γ 0 (λ i → there (there (there (there (ρ i))))) env′ (Hots env)
-    (λ j → _ , Bound.is (EnvHeld.bound eh j) , λ {_} {_} t → hots-at env (ρ (∈-map⁺ AIE j)) (Bound.is (EnvHeld.bound eh j)) t) l
+  -- Where the source reads its watch, which reads only the binders' hots.
+  Sw : Pos
+  Sw = (P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]
+
+  ok-S : Ok (Hots env) Sw
+  ok-S with ok-step (P ⊕ [ ix 0 ]) (ok-ix P ok₃)
+  ... | r , dj = r , λ hh w ins → dj (inj₂ (inj₂ (inj₂ (inj₂ hh)))) (widen σ₃ (widen σ₂ (widen σ₁ (widen σ₀ w)))) ins
+
+  I-S : InvAt (Hots env) Sw (enter (ev m tk env′) Sw)
+  I-S = inv-leaves m tk env′ (leaves-watch Γ (λ i → there (there (there (there (ρ i))))) env′ (λ j → proj₁ (gd (ρ j)))) Sw ok-S
+
+  -- WHAT LEADS A WATCH ROW: a position leading where the source reads the
+  -- watch, one in that reading's world, or one leading a binder's row.
+  watch-lead : ∀ {q x y} → M q (out (just (inj₂ x))) → y ⊑ q → y ⊑ Sw ⊎ Anc P y ⊎ Σ Pos λ h → Hots env h × y ⊑ h
+  watch-lead r le with w-lead (inW (InvAt.world I-S (sent-track tk env′ m P r))) le
+  ... | l-root yS   = inj₁ yS
+  ... | l-in v      = inj₂ (inj₁ (anc-trans (up (up self (plain plain-ix refl)) (plain plain-ix refl)) (world-anc v)))
+  ... | l-hot hh yh = inj₂ (inj₂ (_ , hh , yh))
 
   -- The lanes' rows, each as it claims, over the programs they share.
   lane-fit : Fit (Fresh eh) σ₃
@@ -374,7 +388,10 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       ... | inj₂ eq = ≺-irrefl {y} (subst (y ≺_) (sym eq) lt)
       go : ∀ {q′} a′ → LS.M′ q′ (out a′) → y ≺ q′ → q′ ≺ (y ⊕ [ sub J ]) → ⊥
       go nothing r _ _ = ev-none m _ env′ P (toM r)
-      go (just (inj₂ x)) r lt lt′ = let (_ , _ , hc , eq) = track-sent (toM r) in apart (inj₂ (inj₂ (inj₂ hc))) eq lt lt′
+      go (just (inj₂ x)) r lt lt′ with watch-lead (toM r) (⊑q lt lt′)
+      ... | inj₁ yS = ⊑-≼ {y} {Sw} yS (subst (_≺ y) (sym (⊕-assoc P [ ix 0 ] [ ix 1 ])) (lanes-past (ix 0 ∷ ix 1 ∷ []) ry))
+      ... | inj₂ (inj₁ aP) = anc-apart (proj₁ ok₂) aP (world-anc (InvAt.world I₃ (proj₁ ry)))
+      ... | inj₂ (inj₂ (_ , hh , yh)) = proj₂ (ok-step p₀₀ ok₂) (inj₂ (inj₂ (inj₂ hh))) (InvAt.world I₃ (proj₁ ry)) (⊑-inside yh)
       go (just (inj₁ (outerB , x))) r lt lt′ = let (_ , _ , _ , σc , _ , eq) = outer-sent (toM r) in apart (inj₂ (inj₁ (_ , σc))) eq lt lt′
       go (just (inj₁ (closeB , x))) r lt lt′ = let (_ , _ , σc , eq) = close-sent (toM r) in apart (inj₁ (_ , σc)) eq lt lt′
       go (just (inj₁ (laneB , x))) r lt lt′ with LS.split r
@@ -475,7 +492,11 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
 
       go : ∀ {q′} a′ → OS.M′ q′ (out a′) → y ≺ q′ → q′ ≺ Y → ⊥
       go nothing r _ _ = ev-none m _ env′ P (toM r)
-      go (just (inj₂ x)) r lt lt′ = let (_ , _ , hc , eq) = track-sent (toM r) in apart (inj₂ hc) eq lt lt′
+      go (just (inj₂ x)) r lt lt′ with watch-lead (toM r) (⊑q lt lt′)
+      ... | inj₁ yS = ⊑-≼ {y} {Sw} yS (≺-trans {Sw} {q₀} {y} (subst (_≺ q₀) (sym (⊕-assoc P [ ix 0 ] [ ix 1 ])) (P≺q₀ (ix 0 ∷ ix 1 ∷ [])))
+                        (≺-trans {q₀} {p₀ ⊕ [ ix 1 ]} {y} q₀≺s₂ (≺-trans {p₀ ⊕ [ ix 1 ]} {c ⊕ [ ix 1 ]} {y} s₂≺c₁ (σ₁-after ry))))
+      ... | inj₂ (inj₁ aP) = anc-apart (proj₁ ok₀′) (anc-trans (up (up self (plain plain-ix refl)) (plain plain-ix refl)) aP) (world-anc (InvAt.world I₁ (proj₁ ry)))
+      ... | inj₂ (inj₂ (_ , hh , yh)) = env-apart (inj₂ hh) yh
       go (just (inj₁ (laneB , x))) r lt lt′ = let (_ , _ , σc , eq) = lane-sent (toM r) in sent eq (in-σ₃ σc) lt lt′
       go (just (inj₁ (closeB , x))) r lt lt′ = let (_ , _ , σc , eq) = close-sent (toM r) in sent eq (in-σ₂ q₀ q₀≼s₂ σc) lt lt′
       go (just (inj₁ (outerB , x))) r lt lt′ with OS.split r

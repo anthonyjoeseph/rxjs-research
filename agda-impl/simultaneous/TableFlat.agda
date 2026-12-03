@@ -65,7 +65,7 @@ open import simultaneous.ElabUndone using (elab-undone)
 open import simultaneous.LaneEndSched using (laneXt; laneL; laneX; readerR; emitAt; tr-in; module Share)
 open import simultaneous.LaneEnd using (corr-end; module Lane)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; each; laneˢ; laneSrc; srcLane; closer; combined; trackers)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; each; laneˢ; laneSrc; srcLane; closer; combined; watch)
 
 -- Two conditionals alike branch for branch.
 if-≡ : ∀ {X : Set} {b b′ : Bool} {x y x′ y′ : X} → b ≡ b′ → (b ≡ true → x ≡ x′) → (b ≡ false → y ≡ y′)
@@ -278,7 +278,7 @@ module Elab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   core op = flatMap op (λ a → laneˢ (λ k c → laneSrc ρι⁴ (f a) k c)) (each valuesOf (connected (there (here refl))))
 
   inner : FlatOp → Obs Timeline (IE B ∷ IE A ∷ ⊤ ∷ Δ) (IE B)
-  inner op = connect (core op) (combined op (trackers Γ 0 (wk (wk (wk (wk ρι))))))
+  inner op = connect (core op) (combined op (watch Γ (wk (wk (wk (wk ρι))))))
 
   body : FlatOp → Obs Timeline (IE A ∷ ⊤ ∷ Δ) (IE B)
   body op = connect closer (inner op)

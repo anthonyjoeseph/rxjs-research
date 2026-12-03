@@ -22,13 +22,19 @@ open import Data.Unit using (⊤; tt)
 open import denotation.Read using (Visible)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 
-open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; empty; of; takeWhile; flatMap; connect; connected)
+open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; empty; of; takeWhile; flatMap; connect; connected; cold; map; scan; defer)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh; ofᴱ)
 open import denotation.EmissionSet using (EmissionSet; map-out; map-end; Ev; Den; hot; enter; Proper; DenEnv; out; end; shown; ended;
   late; at-end; InE; at-out; on-out; Superseded; module Op; module Joiner; module Bounded;
   module Values; module Scan; module TakeWhile; module Exhaust; module Connecting)
 open import denotation.Laws using (inv-⟦⟧; inv-approx; good-cons)
+open import denotation.EmissionSet using (⟦_⟧; approx)
+open import Data.List.Relation.Unary.All using (lookup)
+open import denotation.Laws.FlatInv using (flatMap-inv)
+open import denotation.Laws.Worlds.Leaves using (empty-inv; of-inv; map-inv; scan-inv)
+open import denotation.Laws.ColdInv using (cold-inv)
+open import denotation.Laws.TakeInv using (takeWhile-inv)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import denotation.Laws.Worlds using (Ok; InvD; InvAt; Lawful; Hots; GoodEnv; _∪ʰ_; ok-step; ok-in; ⊑-trans; _⊑_; plain-ix)
 open import denotation.Laws.Worlds.Leaves using (of-end)
@@ -43,12 +49,66 @@ open import simultaneous.DenRows using (merge-out; hot-out; of-mem; nth-row)
 open import simultaneous.CombSent using (of-at; module EachEnd)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone
-  using (IE; AIE; Routes; elab; laneˢ; laneSrc; shareˢ; blockˢ; counted; framed; piece; laneStep; tell; undone; each; marked)
+  using (IE; AIE; Routes; elab; laneˢ; laneSrc; shareˢ; blockˢ; counted; framed; piece; laneStep; tell; undone; each; marked; watch; trackers; drops)
 
 -- Either reading is lawful.
 inv-ev : ∀ m {Γ A} (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → GoodEnv ρ → InvD (Hots ρ) (ev m o ρ)
 inv-ev nothing  o ρ g = inv-⟦⟧ o ρ g
 inv-ev (just n) o ρ g = inv-approx n o ρ g
+
+-- A PROGRAM THAT OPENS NO HOT keeps the invariant under any hots its
+-- handles keep it under: none of the environment's other hots reaches it.
+Leaves : ∀ {Δ A} → (Pos → Set) → DenEnv Δ → Obs Timeline Δ A → Set
+Leaves H ρ (cold c)          = ⊤
+Leaves H ρ empty             = ⊤
+Leaves H ρ (of xs)           = ⊤
+Leaves H ρ (map f s)         = Leaves H ρ s
+Leaves H ρ (scan f z s)      = Leaves H ρ s
+Leaves H ρ (takeWhile i k s) = Leaves H ρ s
+Leaves H ρ (flatMap op f s)  = Leaves H ρ s × (∀ a → Leaves H ρ (f a))
+Leaves H ρ (connect s b)     = ⊥
+Leaves H ρ (connected i)     = InvD H (lookup ρ i)
+Leaves H ρ (defer l)         = ⊥
+
+private
+  inv-l⟦⟧ : ∀ {Δ A H} (o : Obs Timeline Δ A) (ρ : DenEnv Δ) → Leaves H ρ o → InvD H (⟦ o ⟧ ρ)
+  inv-l⟦⟧ (cold c)          ρ _        = cold-inv c
+  inv-l⟦⟧ empty             ρ _        = empty-inv
+  inv-l⟦⟧ (of xs)           ρ _        = of-inv xs
+  inv-l⟦⟧ (map f s)         ρ l        = map-inv f {⟦ s ⟧ ρ} (inv-l⟦⟧ s ρ l)
+  inv-l⟦⟧ (scan f z s)      ρ l        = scan-inv f z {⟦ s ⟧ ρ} (inv-l⟦⟧ s ρ l)
+  inv-l⟦⟧ (takeWhile i k s) ρ l        = takeWhile-inv i k {⟦ s ⟧ ρ} (inv-l⟦⟧ s ρ l)
+  inv-l⟦⟧ (flatMap op f s)  ρ (l , lf) = flatMap-inv op (inv-l⟦⟧ s ρ l) λ a → inv-l⟦⟧ (f a) ρ (lf a)
+  inv-l⟦⟧ (connected i)     ρ l        = l
+
+  inv-lapprox : ∀ {Δ A H} n (o : Obs Timeline Δ A) (ρ : DenEnv Δ) → Leaves H ρ o → InvD H (approx n o ρ)
+  inv-lapprox n (cold c)          ρ _        = cold-inv c
+  inv-lapprox n empty             ρ _        = empty-inv
+  inv-lapprox n (of xs)           ρ _        = of-inv xs
+  inv-lapprox n (map f s)         ρ l        = map-inv f {approx n s ρ} (inv-lapprox n s ρ l)
+  inv-lapprox n (scan f z s)      ρ l        = scan-inv f z {approx n s ρ} (inv-lapprox n s ρ l)
+  inv-lapprox n (takeWhile i k s) ρ l        = takeWhile-inv i k {approx n s ρ} (inv-lapprox n s ρ l)
+  inv-lapprox n (flatMap op f s)  ρ (l , lf) = flatMap-inv op (inv-lapprox n s ρ l) λ a → inv-lapprox n (f a) ρ (lf a)
+  inv-lapprox n (connected i)     ρ l        = l
+
+inv-leaves : ∀ m {Δ A H} (o : Obs Timeline Δ A) (ρ : DenEnv Δ) → Leaves H ρ o → InvD H (ev m o ρ)
+inv-leaves nothing  o ρ l = inv-l⟦⟧ o ρ l
+inv-leaves (just n) o ρ l = inv-lapprox n o ρ l
+
+-- The flatMap's watch opens no hot: it reads only the binders' hots.
+leaves-watch : ∀ {Δ H} Γ (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env : DenEnv Δ)
+             → (∀ {X} (j : X ∈ L.map AIE Γ) → InvD H (lookup env (ρ j))) → Leaves H env (watch Γ ρ)
+leaves-watch {Δ} {H} Γ ρ env g = tt , λ { true → tr Γ 0 ρ g ; false → dr Γ 0 ρ g }
+  where
+    tr : ∀ Γ′ i (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ Δ) → (∀ {X} (j : X ∈ L.map AIE Γ′) → InvD H (lookup env (ρ′ j)))
+       → Leaves H env (trackers Γ′ i ρ′)
+    tr []       i ρ′ g′ = tt
+    tr (X ∷ Γ′) i ρ′ g′ = tt , λ { true → g′ (here refl) ; false → tr Γ′ (suc i) (λ j → ρ′ (there j)) (λ j → g′ (there j)) }
+
+    dr : ∀ Γ′ i (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ Δ) → (∀ {X} (j : X ∈ L.map AIE Γ′) → InvD H (lookup env (ρ′ j)))
+       → Leaves H env (drops Γ′ i ρ′)
+    dr []       i ρ′ g′ = tt
+    dr (X ∷ Γ′) i ρ′ g′ = tt , λ { true → tt , (λ { true → g′ (here refl) , (λ _ → tt) ; false → tt }) ; false → dr Γ′ (suc i) (λ j → ρ′ (there j)) (λ j → g′ (there j)) }
 
 -- Past its over, a step is as late.
 late-ext : ∀ {q} zs → Valued (rootOf q) × opos (rootOf q) ⊑ q
