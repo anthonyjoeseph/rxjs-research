@@ -21,7 +21,7 @@ open import simultaneous.Relations using (Met)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Routed using (Held; Early; Idle; Ex; nameOf; nm; Valued; opos; cnt; Carried; c-done; c-over; nm-inst)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; ⊕-assoc; Ok; Lawful; Shows; ⊑-snoc; ⊕-identityʳ; ⊑-inside; ok-step; ok-in;
-  _⊑_; InvAt; world-after; W; ⊑-≼; pinby-silent)
+  _⊑_; InvAt; world-after; W; ⊑-≼; pinby-silent; ⊑-trans; ⊑-refl; ⊑-snoc⁺)
 open import simultaneous.LaneLocal using (inv-ev; Fit; proper-fit; held-fit; module LaneReal; late-ext)
 open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; src-stop; Where; Under; AllEnded) renaming (under to w-under; past to w-past)
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
@@ -229,6 +229,18 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
 
   cs′ : List Pos
   cs′ = P ∷ p₀₀ ∷ p₀ ∷ c ∷ p ∷ cs
+
+  -- Every exempt burst opens before the flatMap's lanes.
+  pP : p ⊑ P
+  pP = ⊑-trans (⊑-snoc⁺ p) (⊑-trans (⊑-snoc⁺ c) (⊑-trans (⊑-snoc⁺ p₀) (⊑-snoc⁺ p₀₀)))
+
+  under-P : ∀ {d} → d ∈ cs′ → d ≼ P
+  under-P (here refl)                         = ⊑-≼ (⊑-refl P)
+  under-P (there (here refl))                 = ⊑-≼ (⊑-snoc⁺ p₀₀)
+  under-P (there (there (here refl)))         = ⊑-≼ (⊑-trans (⊑-snoc⁺ p₀) (⊑-snoc⁺ p₀₀))
+  under-P (there (there (there (here refl)))) = ⊑-≼ (⊑-trans (⊑-snoc⁺ c) (⊑-trans (⊑-snoc⁺ p₀) (⊑-snoc⁺ p₀₀)))
+  under-P (there (there (there (there (here refl))))) = ⊑-≼ pP
+  under-P {d} (there (there (there (there (there i))))) = ≺→≼ {d} {P} (≺-≼-≺ {d} {p} {P} (proj₂ fr i) (⊑-≼ pP))
 
   -- THE READINGS UNDER THE SCAN'S SOURCE: the outer at its subscription,
   -- the closer over it, the lanes over both.
@@ -600,6 +612,18 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   m-rows {e = end} x _ with m-ends x
   ... | inj₁ (_ , refl)     = under
   ... | inj₂ (_ , _ , b , refl) = done b
+
+  -- A branch's row lies past the scan's subscription.
+  m-past : ∀ {q x} → M q (out (just (inj₁ x))) → P ≺ q
+  m-past x = row-past (m-rows x tt)
+    where
+      ext-past : ∀ {q₀} w → P ≺ q₀ → P ≺ (q₀ ⊕ [ sub w ])
+      ext-past {q₀} w Pq = ≺-trans {P} {q₀} {q₀ ⊕ [ sub w ]} Pq (≺-ext q₀ [])
+
+      row-past : ∀ {q x} → MRow q (out (just (inj₁ x))) → P ≺ q
+      row-past (outer {q₀} {w} y _) = ext-past w (subst (_≺ q₀) (⊕-identityʳ P) (outer-past [] y))
+      row-past (lane {q₀} {w} y)    = ext-past w (subst (_≺ q₀) (⊕-identityʳ P) (lanes-past [] y))
+      row-past (close {q₀} {w} y)   = ext-past w (subst (_≺ q₀) (⊕-identityʳ P) (closer-past [] y))
 
   mq′ : ∀ {q e} → M q e → CS.M′ q e
   mq′ {q} {e} = subst (λ d → enter d P q e) (src-op tk env′ m)

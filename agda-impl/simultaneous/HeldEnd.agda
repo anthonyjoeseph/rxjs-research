@@ -31,7 +31,8 @@ open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_; _∙
 open import denotation.Events using (Timeline; fresh; inside-++; inside-self)
 open import denotation.EmissionSet using (hot; enter; DenEnv; out; end; skip; pin; Few; _≼_; _≺_)
 open import denotation.Read using (After; cursor; Run; Visible) renaming (_∷_ to _∷ᴿ_; [] to []ᴿ)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; _⊑_; ⊑-trans; ⊑-refl; ⊑-≼; ⊑-snoc; ⊑-snoc⁺; ⊑-cmp; ⊑-inside; inside-⊑; ⊕-assoc)
+open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; _⊑_; ⊑-trans; ⊑-≼; ⊑-snoc; ⊑-cmp; ⊑-inside; inside-⊑;
+  ⊕-assoc)
 open import denotation.Laws.Modulus using (≺-irrefl; ≼-split; ≺-≼-≺; ≼-≺-≺; ≺-ext; ≺-trans; ≺-absurd; ≺→≼)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import simultaneous.SObs using (lone; module Elaborate; Flat; outerB; laneB; closeB; isZero)
@@ -126,18 +127,6 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
 
   ⊑-name : ∀ {y x} → y ⊑ x → nameOf x ≡ nameOf y
   ⊑-name u = cong (λ I → nm (I ∙ [])) (⊑-inst u)
-
-  -- Every exempt burst opens before the flatMap's lanes.
-  pP : p ⊑ P
-  pP = ⊑-trans (⊑-snoc⁺ p) (⊑-trans (⊑-snoc⁺ c) (⊑-trans (⊑-snoc⁺ p₀) (⊑-snoc⁺ p₀₀)))
-
-  under-P : ∀ {d} → d ∈ cs′ → d ≼ P
-  under-P (here refl)                         = ⊑-≼ (⊑-refl P)
-  under-P (there (here refl))                 = ⊑-≼ (⊑-snoc⁺ p₀₀)
-  under-P (there (there (here refl)))         = ⊑-≼ (⊑-trans (⊑-snoc⁺ p₀) (⊑-snoc⁺ p₀₀))
-  under-P (there (there (there (here refl)))) = ⊑-≼ (⊑-trans (⊑-snoc⁺ c) (⊑-trans (⊑-snoc⁺ p₀) (⊑-snoc⁺ p₀₀)))
-  under-P (there (there (there (there (here refl))))) = ⊑-≼ pP
-  under-P {d} (there (there (there (there (there i))))) = ≺→≼ {d} {P} (≺-≼-≺ {d} {p} {P} (proj₂ fr i) (⊑-≼ pP))
 
   -- AN EXEMPT ROW UNDER WHAT LIES PAST EVERY EXEMPT BURST lies in the
   -- burst of everything under it.

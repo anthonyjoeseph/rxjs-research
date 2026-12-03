@@ -251,11 +251,12 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 #### THE HELD STREAMS
 
 Untried: whether a re-begin at empty counters, a reader joining at its
-source's over, is followed by no value of the instant; and whether a
-burst carries a value of an instant once the counters have emptied.
+source's over, is followed by no value of the instant (needs a dead
+scope staying dead across the env); and whether no begin lies in an
+exempt burst, a `Held`/`Fit` field carried through every former.
 Settled when each is a body or refuted.
 
-Members: `rejoin-dry`, `burst-open`.
+Members: `rejoin-dry`, `src-unbegun`.
 
 #### THE BATCH RANK
 
