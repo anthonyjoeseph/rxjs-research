@@ -42,6 +42,7 @@ open import simultaneous.Relations using (Met)
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Routed using (Held; Early; Placed; Ex; Sync; Carried; cnt; c-value; c-stop; c-done; c-over; nameOf; nm; Valued; opos)
 open import simultaneous.HeldConnect using (early-inst; rootOf-ext)
+open import simultaneous.CombSent using (src-op)
 open import simultaneous.Layers using (run-tail; run-after) renaming (run-row to run-row∈)
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.LaneLocal using (Fit; Fine)
@@ -61,13 +62,6 @@ open import simultaneous.HeldKeep using (Keeps; Along; OverIn; held-on; at-on; N
 open import simultaneous.HeldTake using (ex-ext)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; each; laneˢ; count; opening; Input; Out; react)
-
--- A projection keeps nothing of another branch's last row.
-bproj-init : ∀ {A B b} {h : IE A → IE B} {J} rx {q e rs} → BProj b h J (rx ++ (q , e) ∷ []) rs → brTag b e ≡ nothing → BProj b h J rx rs
-bproj-init {b = b} [] (keep BProj.[]) nl = ⊥-elim (tagged b nl)
-bproj-init []       (drop _ BProj.[]) _  = BProj.[]
-bproj-init (_ ∷ rx) (keep pr)          nl = keep (bproj-init rx pr nl)
-bproj-init (_ ∷ rx) (drop t pr)        nl = drop t (bproj-init rx pr nl)
 
 -- A branch's row met is a row of its projection, and back.
 bproj-in : ∀ {A B b} {h : IE A → IE B} {J rx rs k v} → BProj b h J rx rs → (k , out (Tg b v)) ∈ rx
@@ -232,24 +226,47 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       rw : ∀ x → ((x ⊕ [ sub q₀ ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ] ≡ ro-at x
       rw x = trans (⊕-assoc (x ⊕ [ sub q₀ ]) [ ix 1 ] [ ix 0 ]) (⊕-assoc x [ sub q₀ ] (ix 1 ∷ ix 0 ∷ []))
 
-  -- WITH THE OUTER VALUE'S OPEN MET AND NOTHING PAST THE VALUE MET BEFORE
-  -- THE BURST, the outer holds the value's route.
-  cv-at : ∀ rx₁ {r a n Y v} → σ₁ r (out (instEmit (value a) n))
+  -- WITH THE OUTER VALUE'S OPEN MET AND NOTHING PAST THE VALUE MET, the
+  -- outer holds the value's route.
+  cv-in : ∀ rx₁ {r a n Y} → σ₁ r (out (instEmit (value a) n))
         → (∀ rs₁ {x′} rs₂ → BProj outerB (opening {A} {B}) OS.J rx₁ (rs₁ ++ (r , out x′) ∷ rs₂) → Met σ₁ (rs₁ ++ (r , out x′) ∷ rs₂) → rs₂ ≡ [])
         → ¬ Ex ((c ⊕ [ ix 1 ]) ∷ p ∷ cs) r → rootOf Y ≡ rootOf r → Any (OpenMark (ro-at r)) rx₁
-        → ∀ {rs′} → BProj outerB (opening {A} {B}) OS.J (rx₁ ++ (Y , out (Ln v)) ∷ []) rs′ → Met σ₁ rs′
-        → Σ _ λ rs → BProj outerB (opening {A} {B}) OS.J rx₁ rs × Σ ℕ λ k → cnt rs ≡ (nameOf Y , suc k)
-  cv-at rx₁ {r} {a} {n} σr none-past nr ro oa pr′ rσ with find oa
+        → ∀ {rs} → BProj outerB (opening {A} {B}) OS.J rx₁ rs → Met σ₁ rs → Σ ℕ λ k → cnt rs ≡ (nameOf Y , suc k)
+  cv-in rx₁ {r} {a} {n} σr none-past nr ro oa pr rσ with find oa
   ... | _ , xi , (_ , r′ , _ , _ , eq , refl) with ro-inj r r′ eq
-  ...   | refl with bproj-in (bproj-init rx₁ pr′ refl) xi
+  ...   | refl with bproj-in pr xi
   ...     | y′ , x′ , e₁ , _ , j with ⊕-injˡ r y′ e₁
   ...       | refl with ∈-∃++ j
-  ...         | rs₁ , rs₂ , refl with none-past rs₁ rs₂ (bproj-init rx₁ pr′ refl) rσ
+  ...         | rs₁ , rs₂ , refl with none-past rs₁ rs₂ pr rσ
   ...           | refl with InvAt.func I₁ (proj₁ (proj₁ (run-row∈ rσ (∈-++⁺ʳ rs₁ (here refl))))) (proj₁ σr)
   ...             | refl =
     let (k , cov) = Held.covered H₁ (σ₁-run rσ) rs₁ [] refl c-value nr
-    in _ , bproj-init rx₁ pr′ refl , k
-     , trans (from-++ r₀ rs₁ ((r , out (instEmit (value a) n)) ∷ [])) (trans cov (cong (_, suc k) (cong nm (sym ro))))
+    in k , trans (from-++ r₀ rs₁ ((r , out (instEmit (value a) n)) ∷ [])) (trans cov (cong (_, suc k) (cong nm (sym ro))))
+
+  -- Past the value, the outer meets nothing before a row under it that
+  -- everything met lies before.
+  none-past-at : ∀ rx₁ {r a n Y} → σ₁ r (out (instEmit (value a) n)) → r ⊑ Y → (∀ {k e} → (k , e) ∈ rx₁ → k ≺ Y)
+               → ∀ rs₁ {x′} rs₂ → BProj outerB (opening {A} {B}) OS.J rx₁ (rs₁ ++ (r , out x′) ∷ rs₂) → Met σ₁ (rs₁ ++ (r , out x′) ∷ rs₂) → rs₂ ≡ []
+  none-past-at rx₁ σr rY before rs₁ []             _  _  = refl
+  none-past-at rx₁ {r} {Y = Y} σr rY before rs₁ ((k , e) ∷ rs₃) pr rσ = ⊥-elim (≺-absurd {k ⊕ [ sub OS.J ]} {Y} kY Yk)
+    where
+      rk : r ≺ k
+      rk with run-tail rs₁ rσ
+      ... | _ ∷ᴿ rn = run-after rn (here refl)
+
+      σk : σ₁ k e
+      σk = proj₁ (run-row∈ rσ (∈-++⁺ʳ rs₁ (there (here refl))))
+
+      kY : (k ⊕ [ sub OS.J ]) ≺ Y
+      kY = before (proj₂ (proj₂ (bproj-out pr (∈-++⁺ʳ rs₁ (there (here refl))))))
+
+      nk : r ⊑ (k ⊕ [ sub OS.J ]) → ⊥
+      nk rk′ with ⊑-snoc k rk′
+      ... | inj₁ r⊑k = ≺-irrefl {r} (subst (r ≺_) (OuterRow.σ₁-lead σr σk r⊑k) rk)
+      ... | inj₂ eq  = ≺-absurd {r} {k} rk (subst (k ≺_) (sym eq) (≺-ext k []))
+
+      Yk : Y ≺ (k ⊕ [ sub OS.J ])
+      Yk = past-sub {r} {Y} {k ⊕ [ sub OS.J ]} rY (≺→≼ {r} {k ⊕ [ sub OS.J ]} (≺-trans {r} {k} {k ⊕ [ sub OS.J ]} rk (≺-ext k []))) nk
 
   -- A LANE SUBSCRIBED AT ITS OUTER VALUE HAS ITS BURST BEFORE THE
   -- CLOSER'S `outerDone`, which lies past everything under the value
@@ -272,72 +289,74 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
                (trans (⊕-assoc (ro-at r) [ ix 1 ] (ws L.++ [ sub LS.J ]))
                  (⊕-assoc r (sub (p₀₀ ⊕ [ ix 1 ]) ∷ ix 1 ∷ ix 0 ∷ []) (ix 1 ∷ ws L.++ [ sub LS.J ]))))
 
-  -- IN THE BURST OF A LANE SUBSCRIBED AT ITS OUTER VALUE, the outer's
-  -- route of that value holds it: the outer meets nothing past the value
-  -- before the burst does, and the closer's `outerDone` lies past
-  -- everything under the value (`simultaneous.CloseDone`).
-  lane-room : ∀ rx₁ {y v rx₂} (Ov : Set) → Met M (rx₁ ++ (y ⊕ [ sub LS.J ] , out (Ln v)) ∷ rx₂)
-            → ∀ {Q a} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out v)) → sub-at xo l ≡ Q ⊕ [ ix 1 ] → Sync (sub-at xo l) y
-            → OvBefore rx₁ (y ⊕ [ sub LS.J ]) Ov → Live? rx₁ Ov → ¬ Ex cs′ (y ⊕ [ sub LS.J ])
-            → Σ ℕ λ k → tot (St rx₁) ≡ suc k
-  lane-room rx₁ {y} {v} {rx₂} Ov mt {a = a} xo l sq sy ovf res nx with ro-row xo
-  ... | r , n , σr , refl = pos-tot λ z₀ → met-open rx₁ mt σr rJ λ oa →
-          let (_ , t) = outer-hold rx₁ Ov mt ovf res nod (cv-at rx₁ {Y = Y} {v = v} σr none-past (λ e → nx (subst (Ex cs′) (sym Yr) (ex-below (sub q₀ ∷ zs′) e))) (trans (cong rootOf Yr) (rootOf-ext r (sub q₀ ∷ zs′))) oa) in 0≢suc (trans (sym z₀) t)
+  -- A LANE SUBSCRIBED AT ITS OUTER VALUE BURSTS BELOW THE VALUE'S OUTER
+  -- ROW.
+  room-at : ∀ {r a y v} (xo : RO (ro-at r) (out a)) (l : RV.Lane op (ro-at r) a y (out v)) → sub-at xo l ≡ ro-at r ⊕ [ ix 1 ]
+          → Sync (sub-at xo l) y → Σ Path λ ws → (y ⊕ [ sub LS.J ]) ≡ ro-at r ⊕ (ix 1 ∷ ws)
+  room-at {r} {y = y} xo l sq sy =
+    ws L.++ [ sub LS.J ]
+    , trans (cong (_⊕ [ sub LS.J ]) (trans (proj₂ (inside-⊑ (sub-at xo l) y (proj₁ sy))) (cong (_⊕ ws) sq)))
+        (trans (⊕-assoc ((ro-at r) ⊕ [ ix 1 ]) ws [ sub LS.J ]) (⊕-assoc (ro-at r) [ ix 1 ] (ws L.++ [ sub LS.J ])))
     where
+      ws : Path
+      ws = proj₁ (inside-⊑ (sub-at xo l) y (proj₁ sy))
+
+  -- BEFORE THE BURST OF A LANE SUBSCRIBED AT ITS OUTER VALUE, the scan met
+  -- the value's open.
+  room-opened : ∀ rx₁ {y v rx₂} → Met M (rx₁ ++ (y ⊕ [ sub LS.J ] , out (Ln v)) ∷ rx₂)
+              → ∀ {Q a} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out v)) → sub-at xo l ≡ Q ⊕ [ ix 1 ] → Sync (sub-at xo l) y
+              → ¬ ¬ Any (OpenMark Q) rx₁
+  room-opened rx₁ {y} mt xo l sq sy with ro-row xo
+  ... | r , n , σr , refl =
+    let (ws , Y₁) = room-at xo l sq sy
+    in met-open rx₁ mt σr (≺-trans {r ⊕ [ sub OS.J ]} {ro-at r} {y ⊕ [ sub LS.J ]} (J≺ro r)
+         (subst (ro-at r ≺_) (sym Y₁) (≺-ext (ro-at r) (ix 1 ∷ ws))))
+
+  -- WITH THE OPEN OF A VALUE MET, AT A POINT BEFORE THE BURST OF A LANE
+  -- SUBSCRIBED AT IT, the outer's route of the value holds the burst's
+  -- instant: the outer meets nothing past the value before the burst does,
+  -- and the closer's `outerDone` lies past everything under the value
+  -- (`simultaneous.CloseDone`).
+  room-tot : ∀ rx₁ {W} (Ov : Set) → Met M (rx₁ ++ W) → ∀ {Q a y v} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out v))
+           → sub-at xo l ≡ Q ⊕ [ ix 1 ] → Sync (sub-at xo l) y → (∀ {k e} → (k , e) ∈ rx₁ → k ≺ (y ⊕ [ sub LS.J ]))
+           → OvBefore rx₁ (y ⊕ [ sub LS.J ]) Ov → Live? rx₁ Ov → ¬ Ex cs′ (y ⊕ [ sub LS.J ]) → Any (OpenMark Q) rx₁
+           → Σ ℕ λ k → tot (St rx₁) ≡ suc k
+  room-tot rx₁ Ov mw {y = y} xo l sq sy before ovf res nx oa with ro-row xo
+  ... | r , n , σr , refl =
+    let (rs , pr , rσ , _) = OS.run′ (subst (λ d → Run (enter d P) nothing rx₁) (src-op tk env′ m) (run-prefix rx₁ mw))
+        (_ , cov) = cv-in rx₁ {Y = Y} σr (none-past-at rx₁ σr (sub q₀ ∷ zs′ , Yr) before)
+                      (λ e → nx (subst (Ex cs′) (sym Yr) (ex-below (sub q₀ ∷ zs′) e))) (trans (cong rootOf Yr) (rootOf-ext r (sub q₀ ∷ zs′))) oa pr rσ
+        (_ , k , o) = outer-held-at rx₁ Ov mw Y before ovf res nod rs pr cov
+    in k ℕ.+ Flat.lanes S ℕ.+ Flat.held S ℕ.+ Flat.parked S , cong (λ x → x ℕ.+ Flat.lanes S ℕ.+ Flat.held S ℕ.+ Flat.parked S) o
+    where
+      S = St rx₁
+
       q₀ : Pos
       q₀ = p₀₀ ⊕ [ ix 1 ]
 
       Y : Pos
       Y = y ⊕ [ sub LS.J ]
 
-      0≢suc : ∀ {k} → 0 ≡ suc k → ⊥
-      0≢suc ()
-
-      ws : Path
-      ws = proj₁ (inside-⊑ (sub-at xo l) y (proj₁ sy))
-
       zs′ : Path
-      zs′ = ix 1 ∷ ix 0 ∷ ix 1 ∷ ws L.++ [ sub LS.J ]
-
-      Y₁ : Y ≡ ro-at r ⊕ (ix 1 ∷ ws L.++ [ sub LS.J ])
-      Y₁ = trans (cong (_⊕ [ sub LS.J ]) (trans (proj₂ (inside-⊑ (sub-at xo l) y (proj₁ sy))) (cong (_⊕ ws) sq)))
-             (trans (⊕-assoc ((ro-at r) ⊕ [ ix 1 ]) ws [ sub LS.J ]) (⊕-assoc (ro-at r) [ ix 1 ] (ws L.++ [ sub LS.J ])))
+      zs′ = ix 1 ∷ ix 0 ∷ proj₁ (room-at xo l sq sy)
 
       Yr : Y ≡ r ⊕ (sub q₀ ∷ zs′)
-      Yr = trans Y₁ (⊕-assoc r (sub q₀ ∷ ix 1 ∷ ix 0 ∷ []) (ix 1 ∷ ws L.++ [ sub LS.J ]))
-
-      rY : r ⊑ Y
-      rY = sub q₀ ∷ zs′ , Yr
-
-      rJ : (r ⊕ [ sub OS.J ]) ≺ Y
-      rJ = ≺-trans {r ⊕ [ sub OS.J ]} {ro-at r} {Y} (J≺ro r) (subst (ro-at r ≺_) (sym Y₁) (≺-ext (ro-at r) (ws L.++ [ sub LS.J ])))
+      Yr = trans (proj₂ (room-at xo l sq sy)) (⊕-assoc r (sub q₀ ∷ ix 1 ∷ ix 0 ∷ []) (ix 1 ∷ proj₁ (room-at xo l sq sy)))
 
       nod : ∀ {k n} → M k (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → k ≺ Y → instantOf k ≡ instantOf Y → ⊥
       nod {k} mk kY _ = ≺-absurd {k} {Y} kY (room-mark xo l sq sy mk)
 
-      -- Past the value, the outer meets nothing before the burst.
-      none-past : ∀ rs₁ {x′} rs₂ → BProj outerB (opening {A} {B}) OS.J rx₁ (rs₁ ++ (r , out x′) ∷ rs₂)
-                → Met σ₁ (rs₁ ++ (r , out x′) ∷ rs₂) → rs₂ ≡ []
-      none-past rs₁ []             _  _  = refl
-      none-past rs₁ ((k , e) ∷ rs₃) pr rσ = ⊥-elim (≺-absurd {k ⊕ [ sub OS.J ]} {Y} kY Yk)
-        where
-          rk : r ≺ k
-          rk with run-tail rs₁ rσ
-          ... | _ ∷ᴿ rn = run-after rn (here refl)
-
-          σk : σ₁ k e
-          σk = proj₁ (run-row∈ rσ (∈-++⁺ʳ rs₁ (there (here refl))))
-
-          kY : (k ⊕ [ sub OS.J ]) ≺ Y
-          kY = met-before rx₁ mt (proj₂ (proj₂ (bproj-out pr (∈-++⁺ʳ rs₁ (there (here refl))))))
-
-          nk : r ⊑ (k ⊕ [ sub OS.J ]) → ⊥
-          nk rk′ with ⊑-snoc k rk′
-          ... | inj₁ r⊑k = ≺-irrefl {r} (subst (r ≺_) (OuterRow.σ₁-lead σr σk r⊑k) rk)
-          ... | inj₂ eq  = ≺-absurd {r} {k} rk (subst (k ≺_) (sym eq) (≺-ext k []))
-
-          Yk : Y ≺ (k ⊕ [ sub OS.J ])
-          Yk = past-sub {r} {Y} {k ⊕ [ sub OS.J ]} rY (≺→≼ {r} {k ⊕ [ sub OS.J ]} (≺-trans {r} {k} {k ⊕ [ sub OS.J ]} rk (≺-ext k []))) nk
+  -- IN THE BURST OF A LANE SUBSCRIBED AT ITS OUTER VALUE, the outer's
+  -- route of that value holds it.
+  lane-room : ∀ rx₁ {y v rx₂} (Ov : Set) → Met M (rx₁ ++ (y ⊕ [ sub LS.J ] , out (Ln v)) ∷ rx₂)
+            → ∀ {Q a} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out v)) → sub-at xo l ≡ Q ⊕ [ ix 1 ] → Sync (sub-at xo l) y
+            → OvBefore rx₁ (y ⊕ [ sub LS.J ]) Ov → Live? rx₁ Ov → ¬ Ex cs′ (y ⊕ [ sub LS.J ])
+            → Σ ℕ λ k → tot (St rx₁) ≡ suc k
+  lane-room rx₁ Ov mt xo l sq sy ovf res nx = pos-tot λ z₀ → room-opened rx₁ mt xo l sq sy λ oa →
+    0≢suc (trans (sym z₀) (proj₂ (room-tot rx₁ Ov mt xo l sq sy (met-before rx₁ mt) ovf res nx oa)))
+    where
+      0≢suc : ∀ {k} → 0 ≡ suc k → ⊥
+      0≢suc ()
 
   -- IN A LANE'S OWN SUBSCRIBE BURST, a route of the outer value that
   -- started the lane holds it, or, for a lane rxjs queued, a route an
