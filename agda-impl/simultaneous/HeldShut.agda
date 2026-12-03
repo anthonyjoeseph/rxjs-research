@@ -36,7 +36,7 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (hot; enter; DenEnv; Ev; out; end; skip; pin; _≺_)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful)
 open import denotation.Laws.Modulus using (≺→≼)
-open import simultaneous.SObs using (lone; module Elaborate; Flat)
+open import simultaneous.SObs using (lone; module Elaborate; Flat; outerB; laneB; closeB)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Relations using (Met)
@@ -53,7 +53,10 @@ open import simultaneous.WaitIdle using (outRows-++)
 open import simultaneous.FlatLanes using (end-last)
 open import simultaneous.ScanPast using (nonempty)
 open import simultaneous.HeldBase using (EnvHeld; module FlatHots; IH; Fresh)
-open import simultaneous.HeldSrc using (module CombSrc; between-inst; o-value)
+open import simultaneous.HeldSrc using (module CombSrc; between-inst; o-value; open-value)
+open import simultaneous.CombSent using (closing-mark; closing-value)
+open import simultaneous.Layers using () renaming (run-row to run-row∈)
+open import Data.Unit using (tt)
 open import simultaneous.HeldTake using (ex-ext)
 open import simultaneous.HeldReal using (module CombReal)
 
@@ -136,18 +139,35 @@ module CombShut (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p))
                (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
   open FlatHots m ρ op f s env p
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (g₃; named; cs′; I-M; met-before)
+  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (g₃; named; cs′; I-M; met-before; m-rows; close-marks; outer; close)
   open CombReal m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (value-open; nocb)
 
   full : ∀ {rx} → Met M rx → Met scanned (outRows op init rx)
   full = comb-in m op src env′ P g₃ ok₃
 
+  -- A value the scan reads is a lane's: the outer's open, the closer's close.
+  value-lane : ∀ {y b′ a j} → M y (out (just (inj₁ (b′ , instEmit (value a) j)))) → b′ ≡ laneB
+  value-lane {b′ = laneB} x = refl
+  value-lane {b′ = outerB} x with m-rows x tt
+  ... | outer _ eq = ⊥-elim (open-value eq)
+  value-lane {b′ = closeB} x with m-rows x tt
+  ... | close y = ⊥-elim (closing-value (close-marks y))
+
   postulate
-    -- A RE-BEGIN OF THE SCAN'S LIVE INSTANT AT EMPTY COUNTERS IS DRY: once
-    -- the scan has sent a begin of its instant, and no over since, a
-    -- branch beginning that instant again with every counted route of it
+    -- AN OUTER RE-BEGIN OF THE SCAN'S LIVE INSTANT AT EMPTY COUNTERS IS
+    -- DRY: once the scan has sent a begin of its instant, and no over
+    -- since, the outer beginning that instant again with every counted
+    -- route of it stopped is a reader joining it late, and no lane's
+    -- value of the instant follows.
+    rejoin-outer : ∀ rx₁ {q n rx₂} → Met M (rx₁ ++ (q , out (just (inj₁ (outerB , instEmit (mark begin) n)))) ∷ rx₂)
+                 → Flat.at (proj₁ (past op init rx₁)) ≡ n → Flat.spent (proj₁ (past op init rx₁)) ≡ false
+                 → tot (proj₁ (past op init rx₁)) ≡ 0 → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₁
+                 → ∀ {y a j} → (y , out (just (inj₁ (laneB , instEmit (value a) j)))) ∈ rx₂ → nameOf y ≡ n → ⊥
+
+    -- A LANE RE-BEGIN OF THE SCAN'S LIVE INSTANT AT EMPTY COUNTERS IS DRY:
+    -- a lane beginning the instant again with every counted route of it
     -- stopped is a reader joining it at its over, or at its source's end,
-    -- and no value of the instant follows.
+    -- and no lane's value of the instant follows.
     --
     -- The counters can be empty there.  A bounded merge whose lane ends on
     -- a hot source's value hands its route to the queued lane, whose burst
@@ -157,10 +177,23 @@ module CombShut (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     -- the instant with a begin.
     --
     -- REFUTED: 6b9f42a3 `rebegin-open` as a route the scan counts at every re-begin, by the queued lane joining at the over
-    rejoin-dry : ∀ rx₁ {q b n rx₂} → Met M (rx₁ ++ (q , out (just (inj₁ (b , instEmit (mark begin) n)))) ∷ rx₂)
-               → Flat.at (proj₁ (past op init rx₁)) ≡ n → Flat.spent (proj₁ (past op init rx₁)) ≡ false
-               → tot (proj₁ (past op init rx₁)) ≡ 0 → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₁
-               → ∀ {y b′ a j} → (y , out (just (inj₁ (b′ , instEmit (value a) j)))) ∈ rx₂ → nameOf y ≡ n → ⊥
+    rejoin-lane : ∀ rx₁ {q n rx₂} → Met M (rx₁ ++ (q , out (just (inj₁ (laneB , instEmit (mark begin) n)))) ∷ rx₂)
+                → Flat.at (proj₁ (past op init rx₁)) ≡ n → Flat.spent (proj₁ (past op init rx₁)) ≡ false
+                → tot (proj₁ (past op init rx₁)) ≡ 0 → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₁
+                → ∀ {y a j} → (y , out (just (inj₁ (laneB , instEmit (value a) j)))) ∈ rx₂ → nameOf y ≡ n → ⊥
+
+  -- A RE-BEGIN OF THE SCAN'S LIVE INSTANT AT EMPTY COUNTERS IS DRY: the
+  -- closer begins nothing, and only a lane's value is a value the scan reads.
+  rejoin-dry : ∀ rx₁ {q b n rx₂} → Met M (rx₁ ++ (q , out (just (inj₁ (b , instEmit (mark begin) n)))) ∷ rx₂)
+             → Flat.at (proj₁ (past op init rx₁)) ≡ n → Flat.spent (proj₁ (past op init rx₁)) ≡ false
+             → tot (proj₁ (past op init rx₁)) ≡ 0 → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₁
+             → ∀ {y b′ a j} → (y , out (just (inj₁ (b′ , instEmit (value a) j)))) ∈ rx₂ → nameOf y ≡ n → ⊥
+  rejoin-dry rx₁ {b = closeB} mx at sp t0 bk vy ny with m-rows (proj₁ (run-row∈ mx (∈-++⁺ʳ rx₁ (here refl)))) tt
+  ... | close y = closing-mark (close-marks y) (λ ()) (λ ())
+  rejoin-dry rx₁ {b = outerB} mx at sp t0 bk vy ny with value-lane (proj₁ (run-row∈ mx (∈-++⁺ʳ rx₁ (there vy))))
+  ... | refl = rejoin-outer rx₁ mx at sp t0 bk vy ny
+  rejoin-dry rx₁ {b = laneB} mx at sp t0 bk vy ny with value-lane (proj₁ (run-row∈ mx (∈-++⁺ʳ rx₁ (there vy))))
+  ... | refl = rejoin-lane rx₁ mx at sp t0 bk vy ny
 
   -- A begin the scan sends is named for its row.
   out-named : ∀ {rx} → Met M rx → ∀ {k n} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx → n ≡ nameOf k

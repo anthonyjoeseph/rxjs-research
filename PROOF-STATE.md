@@ -244,12 +244,14 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 
 #### THE HELD STREAMS
 
-A re-begin at empty counters must be followed by no value of the
-instant. Open: no stream fact places a stream's FIRST begin of an instant
-after the flatMap's routes of it died. Settled by a Held field ordering
-such begins (joins at an over or an end), or a program refuting it.
+A re-begin at empty counters must be followed by no lane value of the
+instant (the closer begins nothing; only lanes send values). Open: no
+stream fact says a value of an instant past a point where a stream holds
+none of it is supplied by a binder's value from a binder then holding
+none, or by a binder still holding it that the trackers park on. Settled
+by such a supply field on every former, or a program refuting it.
 
-Members: `rejoin-dry`.
+Members: `rejoin-outer`, `rejoin-lane`.
 
 #### THE BATCH RANK
 
