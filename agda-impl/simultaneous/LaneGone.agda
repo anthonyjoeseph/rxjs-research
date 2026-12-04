@@ -201,7 +201,10 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     -- the exempt instants: the lane's `outerOpen` met past the drop lies
     -- under the end too (`outer-gone`); met before it, the lane subscribed
     -- to the binder inside the instant, pinned to a route holding it, and
-    -- holds it at the drop (`room-tot` without its `Sync`).
+    -- holds it at the drop (`room-tot` without its `Sync`).  A queued
+    -- lane's hand-off from a lane ended under a binder's row reaches that
+    -- earlier opener, so the queued case needs this family by induction on
+    -- the opener's place in the run, as `close-kept` does.
     end-burst : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → LRow x
               → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → rootOf y ≡ rootOf (sub-at xo l)
               → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
