@@ -256,13 +256,13 @@ Members: `shuts-begun`, `lane-off`.
 
 Past the scan's last drop of an instant (no tracker holding it), outside
 the exempt instants, no row the scan opens on of it follows. Open: a
-reader's begin copies a binder row holding the instant, its tracker
-reporting first; no reader's opening row lies under a binder's mark
-or silent row; under the end past the binder's drop, a lane in its burst,
-the outer or the closer meets the instant held. Settled by proving them,
-or a program refuting one.
+reader's begin of another world's instant lies over a binder row holding
+it, past its tracker; no reader's opening row lies under a binder's mark
+or silent row; under the end past the binder's drop: a row over a hot
+binder row, a queued lane's burst, a closer's mark after a completion met
+before the drop. Settled by proving them, or a program refuting one.
 
-Members: `lane-quiet`, `outer-quiet`, `close-quiet`, `begin-copied`, `burst-dropped`, `close-dropped`.
+Members: `lane-quiet`, `outer-quiet`, `close-quiet`, `begin-read`, `hot-dropped`, `queued-dropped`, `close-follows`, `close-kept`.
 
 #### WHAT AN ELABORATED PROGRAM SENDS
 

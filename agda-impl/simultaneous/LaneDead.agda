@@ -537,37 +537,6 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     -- world, outside every reader's (`FlatBegun.off-σ₃` for the merged lanes).
     lane-off : ∀ {Q a′ w x} → RV.Lane op Q a′ w (out x) → ∀ {Y} (J : Y ∈ Γ) {yE} → Ann (EnvHeld.bound eh J) yE end → ¬ w ⊑ yE
 
-    -- A LANE'S ROW IN ITS SUBSCRIBE BURST UNDER A BINDER TIMER'S END, PAST
-    -- THAT BINDER'S DROP, OF THE DROPPED INSTANT, outside the exempt
-    -- instants: the outer value that subscribed it lies under the end too.
-    burst-dropped : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → LRow x
-                  → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → rootOf y ≡ rootOf (sub-at xo l)
-                  → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
-                  → ∀ {X} (J : X ∈ Γ) {t e l′} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l′)
-                  → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → Rl (y ⊕ [ sub LS.J ]) yE → instant yE ≡ cascade t e l′
-                  → ∀ {yD eD} → (yD , eD) ∈ rx₀ → yE ≺ yD
-                  → ∀ {n} → nameOf (y ⊕ [ sub LS.J ]) ≡ n → Dry (St rx₀) n → ⊥
-
-    -- A CLOSER'S OPENING ROW UNDER A BINDER TIMER'S END, PAST THAT BINDER'S
-    -- DROP, OF THE DROPPED INSTANT, outside the exempt instants: the outer's
-    -- end it follows lies under the binder's end, and the outer began the
-    -- instant before it.
-    close-dropped : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z n′} → (Z , out (just (inj₁ (closeB , instEmit (mark outerDone) n′)))) ∈ rest
-                  → ¬ ExI cs′ Z
-                  → ∀ {X} (J : X ∈ Γ) {t e l′} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l′)
-                  → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → Rl Z yE → instant yE ≡ cascade t e l′
-                  → ∀ {yD eD} → (yD , eD) ∈ rx₀ → yE ≺ yD
-                  → ∀ {n} → nameOf Z ≡ n → Dry (St rx₀) n → ⊥
-
-    -- A READER'S BEGIN OF A BINDER TIMER'S INSTANT COPIES A BINDER ROW
-    -- HOLDING THE INSTANT before or past it, whose tracker reports it
-    -- first: the trackers subscribe to each binder before any reader.
-    begin-copied : ∀ {rx} → Met M rx → ∀ {q b n} → (q , out (just (inj₁ (b , instEmit (mark begin) n)))) ∈ rx
-                 → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-                 → nm (cascade t e l ∙ []) ≡ n → (∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs′ y)
-                 → ¬ ¬ (Σ Set λ Y → Σ (Y ∈ Γ) λ Js → Σ Pos λ hq → Σ (AIE Y) λ aq → Ann (EnvHeld.bound eh Js) hq (out aq)
-                        × (holds n (proj₁ aq) ∨ holds n (routes-past aq)) ≡ true × instant hq ≡ cascade t e l
-                        × M (hq ⊕ [ sub (Jt Js Tt) ]) (Tr (pos Js) (routes-past aq)) × (hq ⊕ [ sub (Jt Js Tt) ]) ≺ q)
 
   -- A LANE SUBSCRIBED BEFORE A BINDER TIMER'S INSTANT THAT SENDS A ROW
   -- OF IT UNDER THE BINDER'S END BEGAN IT BEFORE THAT END: its row follows
