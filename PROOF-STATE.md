@@ -246,24 +246,23 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 
 A program's begin of a binder timer's instant, outside the exempt
 instants, has a first begin of its name before the binder's end
-(`IH.first`). Open: a lanes' begin in its lane's own subscribe instant
-(an outer value of the instant, or, for a queued lane, the begin before
-the end of the lane that queued it), and lanes/outers inheriting it.
+(`IH.first`). Open: a lane's value or completion past its burst follows
+a begin of its name in the lane; no lane row lies over a binder's end.
 Settled by proofs, or a refuting program.
 
-Members: `sub-first`, `lane-begun`, `outer-begun-end`.
+Members: `shuts-begun`, `lane-off`.
 
 #### THE HELD STREAMS
 
 Past the scan's last drop of an instant (no tracker holding it), outside
 the exempt instants, no row the scan opens on of it follows. Open: a
 reader's begin copies a binder row holding the instant, its tracker
-reporting first; a reader's opening row lies under a shown row or the
-binder's end; under the end past the binder's drop, a lane in its burst,
+reporting first; no reader's opening row lies under a binder's mark
+or silent row; under the end past the binder's drop, a lane in its burst,
 the outer or the closer meets the instant held. Settled by proving them,
 or a program refuting one.
 
-Members: `opener-shown`, `begin-copied`, `burst-dropped`, `close-dropped`.
+Members: `opener-quiet`, `begin-copied`, `burst-dropped`, `close-dropped`.
 
 #### WHAT AN ELABORATED PROGRAM SENDS
 

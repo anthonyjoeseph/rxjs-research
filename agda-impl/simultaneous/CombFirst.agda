@@ -243,7 +243,7 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
             rc₀ : ∀ {z} → instantOf z ≡ instantOf S → rootOf z ≡ rootOf c₀
             rc₀ e = cong (λ i → i ∙ []) (trans e (sym ic))
             ns : Nl.¬ Sync (sub-at x₀ ld₀) y₀
-            ns (_ , rt) = nr (trans (cong rootOf (CH.sub-one op x₀ l₀ ld₀)) (trans (sym rt) (rc₀ iy₀)))
+            ns (_ , rt) = nr (trans (cong rootOf (CH.sub-one op x₀ l₀ ld₀)) (trans (sym rt) (rc₀ {y₀} iy₀)))
             nx₀ : Nl.¬ Ex cs y₀
             nx₀ ex = nx (exI-at {y = S} {y₀} (sym iy₀) (pastI (ex-exI ex)))
         in lane-done-begun x₀ ld₀ ns nx₀ λ (w , lw , wy₀) →
@@ -251,7 +251,7 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                  iw : instant w ≡ instant S
                  iw = trans (sym (name-eq {y₀} {w} nw)) iy₀
                  ne : Nl.¬ rootOf w ≡ rootOf (sub-at x₀ lw)
-                 ne r = nr (trans (cong rootOf (CH.sub-one op x₀ l₀ lw)) (trans (sym r) (rc₀ iw)))
+                 ne r = nr (trans (cong rootOf (CH.sub-one op x₀ l₀ lw)) (trans (sym r) (rc₀ {w} iw)))
              in lane-first x₀ lw lw (λ { (atI r) → ne r ; (pastI x) → nx (pastI (exI-at {y = S} {w} (sym iw) x)) }) J wt aE (trans iw iy) iE
                   λ (w′ , lw′ , w′w , w′E , _) →
                     κ (inj₂ (q₀ , a₀ , w′ , x₀ , rn , nc
