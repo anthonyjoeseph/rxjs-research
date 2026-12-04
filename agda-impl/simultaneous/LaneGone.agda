@@ -100,9 +100,6 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       mt′ : Met M ((rx₀ ++ a) ++ u ∷ (b ++ W))
       mt′ = subst (Met M) (trans (++-assoc rx₀ (a ++ u ∷ b) W) (trans (cong (rx₀ ++_) (++-assoc a (u ∷ b) W)) (sym (++-assoc rx₀ a (u ∷ b ++ W))))) mt
 
-  out-inj : ∀ {a b : IE B} → _≡_ {A = Ev (IE B)} (out a) (out b) → a ≡ b
-  out-inj refl = refl
-
   -- A lane's row its rows before a met row show is one the prefix met.
   rows-out : ∀ {q xs c} (oc : OC q xs c) {k e′} → (k , e′) ∈ lane-rows oc
            → Σ Row λ u → u ∈ xs × Σ (IE B) λ v → LaneEmit q u v × u ≡ (k ⊕ [ sub LS.J ] , out (Ln v)) × e′ ≡ out v
