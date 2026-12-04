@@ -25,7 +25,6 @@ open import Data.Bool using (true; false; _∨_)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; cong₂; subst)
 open import Relation.Nullary using (¬_; yes; no)
-open import Relation.Binary.Definitions using (tri<; tri≈; tri>)
 
 open import Tree using (Obs; FlatOp; connected)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_; _∙_; cascade; fired; _▸_; instant)
@@ -37,7 +36,7 @@ open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; ok-step; Lawful; �
   inv-widen; ⊑-trans; ⊑-refl; ⊑-snoc⁺; inside-⊑)
 open import denotation.Laws.HotInv using (lawful-hot)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful)
-open import simultaneous.InvReads using (inv-evʳ; inv-iff; lane-r; lsrc-reads; src-reads; extᵛ)
+open import simultaneous.InvReads using (inv-evʳ; lane-r; lsrc-reads; src-reads; extᵛ)
 open import simultaneous.SObs using (lone; module Elaborate; laneB; outerB; closeB; Flat)
 open import simultaneous.InstEmit using (instEmit; mark; begin; outerOpen; laneStart; laneDone; outerDone; completed; valuesOf)
 open import simultaneous.Readings using (rootOf; instantOf)
@@ -50,8 +49,7 @@ open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.Counts using (Counts; Shuts)
 open import simultaneous.LaneEpoch using (module Lanes)
 open import simultaneous.LaneSplit using (Ln)
-open import simultaneous.HeldBase using (EnvHeld; module FlatHots; IH; Fresh; Bound; Ann; module Binds; Binders; binder; Outside)
-open import simultaneous.CombSent using (hots-at)
+open import simultaneous.HeldBase using (EnvHeld; module FlatHots; IH; Fresh; Bound; Ann; module Binds; Binders; Outside)
 open import simultaneous.HeldComb using (ev; init; past; outRows; laid-in; laid)
 open import simultaneous.FlatSim using (react-sent; routed)
 open import simultaneous.RealView using (lane-at)
@@ -255,23 +253,6 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   climb : ∀ {X} (j : X ∈ Γ) {y} → BR j y → ¬ ExI cs′ y → Timed y
   climb j = climb-go (L.length Γ) j (ℕP.m≤m+n (L.length Γ) (pos j))
 
-  -- A binder later in scope is bound outside.
-  outside-of : ∀ (Γ′ : List Set) (R : ∀ {X} → X ∈ Γ′ → Pos → Set) {X Y} (i : X ∈ Γ′) (k : Y ∈ Γ′) → pos i ℕ.< pos k → ∀ {h} → R k h → Outside Γ′ R i h
-  outside-of (_ ∷ Γ′) R (here _)  (there k) _            r = binder Γ′ (λ j → R (there j)) k r
-  outside-of (_ ∷ Γ′) R (there i) (there k) (ℕ.s≤s lt) r = outside-of Γ′ (λ j → R (there j)) i k lt r
-
-  -- A TIMER OF A BINDER'S OWN WORLD OPENS AN INSTANT NO BINDER BOUND
-  -- OUTSIDE IT HAS A ROW OF: that row would lie under the timer, inside
-  -- the world, where no row of the hots its source reads lies.
-  timer-alone : ∀ {Y Y′} (J : Y ∈ Γ) (J′ : Y′ ∈ Γ) → pos J ℕ.< pos J′
-              → ∀ {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-              → ∀ {h′} → BR J′ h′ → instant h′ ≡ cascade t e l → ⊥
-  timer-alone J J′ lt w {h′} r ih =
-    proj₂ (ok-step (Bound.at bJ) (Bound.ok bJ)) (EnvHeld.outside eh J (outside-of Γ BR J J′ lt r)) (w-map (EnvHeld.outside eh J) w)
-      (⊑-inside (under-root h′ ih))
-    where
-      bJ = EnvHeld.bound eh J
-
   -- A POSITION OF A LANE'S WORLD LEADING AN EARLIER LANE ROW leads its
   -- own lane's.
   lanes-lead : ∀ {Q Q′ a a′ y y′ b b′ τ} (xo : RO Q (out a)) → RO Q′ (out a′) → (l : RV.Lane op Q a y (out b)) → RV.Lane op Q′ a′ y′ (out b′)
@@ -417,18 +398,6 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   pos-inj (there j)   (there k)   e with pos-inj j k (suc-injective e)
   ... | same = same
 
-  -- ONE INSTANT, ONE TIMER'S BINDER: of two binders with rows of an
-  -- instant whose timer lies in each one's own world, neither is bound
-  -- outside the other.
-  timed-one : ∀ {Y Y′} (J : Y ∈ Γ) (J′ : Y′ ∈ Γ) {y₀ y₀′ t e l t′ e′ l′}
-            → BR J y₀ → instant y₀ ≡ cascade t e l → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-            → BR J′ y₀′ → instant y₀′ ≡ cascade t′ e′ l′ → W (Outside Γ BR J′) (Bound.at (EnvHeld.bound eh J′) ⊕ [ ix 1 ]) (fired t′ e′ ▸ l′)
-            → cascade t e l ≡ cascade t′ e′ l′ → SameIx J J′
-  timed-one J J′ r i w r′ i′ w′ c with ℕP.<-cmp (pos J) (pos J′)
-  ... | tri< lt _ _ = ⊥-elim (timer-alone J J′ lt w r′ (trans i′ (sym c)))
-  ... | tri≈ _ eq _ = pos-inj J J′ eq
-  ... | tri> _ _ gt = ⊥-elim (timer-alone J′ J gt w′ r (trans i c))
-
   -- A prefix a row follows holds no end.
   ends-not : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z e₀} → (Z , e₀) ∈ rest → ∀ {c} → (c , end) ∈ rx₀ → ⊥
   ends-not rx₀ mx zi with ∈-∃++ zi
@@ -463,6 +432,8 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     -- NO BINDER STOPS HOLDING A TIMER BINDER'S INSTANT UNDER ITS FIRST
     -- BEGIN: a later report not holding it, of a binder that held it,
     -- follows the timer binder's report of that begin.
+    -- RECOVERY: git show b017792f restores `timed-one`, the timer binder of
+    --   an instant unique, for the binder that stops holding it.
     begin-first : ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
                 → ∀ {n yf af} → Ann (EnvHeld.bound eh J) yf (out af) → proj₂ af ≡ just (instEmit (mark begin) n) → instant yf ≡ cascade t e l
                 → (∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs′ y)
