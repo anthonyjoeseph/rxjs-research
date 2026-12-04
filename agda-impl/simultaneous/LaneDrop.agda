@@ -301,7 +301,7 @@ module LaneDrop (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
         in trans (Held.named H₁ (proj₁ σf)) (trans (cong (λ i′ → nm (i′ ∙ [])) fx) (sym nx₀))
 
       nm₀ : proj₁ (cnt rs₀) ≡ n
-      nm₀ = subst (λ c′ → proj₁ c′ ≡ n) (sym (from-++ r₀ u ((x₀ , out (instEmit (mark begin) n)) ∷ v)))
+      nm₀ = subst (λ c′ → proj₁ c′ ≡ n) (sym (from-++ r₀ u ((x₀ , out (instEmit (mark begin) n)) ∷ v′)))
               (name-fold {A} (values v′) _ (begin-nm {A} (cnt u) (instEmit (mark begin) n) refl) bg)
 
       z₀ : proj₂ (cnt rs₀) ≡ 0 → ⊥
@@ -312,6 +312,11 @@ module LaneDrop (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       decide : ∀ c′ → proj₁ c′ ≡ n → (proj₂ c′ ≡ 0 → ⊥) → Σ ℕ λ k → c′ ≡ (n , suc k)
       decide (_ , 0)     _    z = ⊥-elim (z refl)
       decide (_ , suc k) refl _ = k , refl
+
+  -- The scan's view of an outer's closing row.
+  opener : ∀ {v : IE A} → Shuts v → Opener (out (just (inj₁ (outerB , opening {A} {B} v))))
+  opener s-value = o-outer
+  opener s-done  = o-done
 
   -- The outer's run through the value, cut at the drop.
   across : ∀ rx₀ r₁ {r₂ r v} → Met M (rx₀ ++ r₁ ++ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , opening {A} {B} v)))) ∷ r₂)
@@ -340,11 +345,6 @@ module LaneDrop (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     let (_ , prA , rσA , _) = OS.run′ (subst (λ d′ → Run (enter d′ P) nothing (rx₀ ++ (r₁ ++ [ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , opening {A} {B} v)))) ]))) (src-op tk env′ m) (run-prefix (rx₀ ++ (r₁ ++ [ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , opening {A} {B} v)))) ]))
                                 (subst (Met M) (trans (cong (rx₀ ++_) (sym (++-assoc r₁ [ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , opening {A} {B} v)))) ] r₂))) (sym (++-assoc rx₀ (r₁ ++ [ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , opening {A} {B} v)))) ]) r₂))) mx)))
     in across rx₀ r₁ mx d bk sv σr nq nx pr₀ rσ₀ prA rσA
-
-  -- The scan's view of an outer's closing row.
-  opener : ∀ {v : IE A} → Shuts v → Opener (out (just (inj₁ (outerB , opening {A} {B} v))))
-  opener s-value = o-outer
-  opener s-done  = o-done
 
   -- An outer completion the source met is the outer's own.
   done-row : ∀ {rx} → Met M rx → ∀ {k n} → (k , out (just (inj₁ (outerB , instEmit (mark completed) n)))) ∈ rx
