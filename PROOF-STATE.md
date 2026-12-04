@@ -244,13 +244,13 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 
 #### BEGUN BEFORE A BINDER'S END
 
-A program's carried row of a binder timer's instant, outside the exempt
-instants, follows a begin of it before the binder's end (`IH.begun`).
-Open: the flatMap's scan. A branch began the instant before the end (a
-lane subscribed earlier, else the outer), and the scan forwards that
-begin unless past its over. Settled by the scan's proofs, or a refuting program.
+A program's begin of a binder timer's instant, outside the exempt
+instants, has a first begin of its name before the binder's end
+(`IH.first`). Open: the flatMap's scan (a branch's first begin, and the
+scan sending it or one before it), a reader's join begin (the exempt
+subscription instant), and lanes/outers inheriting it. Settled by proofs, or a refuting program.
 
-Members: `m-begun`, `comb-forward`, `lane-begun`, `outer-begun-end`.
+Members: `branch-first`, `comb-react`, `join-exempt`, `lane-begun`, `outer-begun-end`.
 
 #### THE HELD STREAMS
 
