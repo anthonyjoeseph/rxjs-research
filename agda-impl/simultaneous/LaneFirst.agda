@@ -318,16 +318,16 @@ module LaneFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
           lt : yf ≺ y₀
           lt = [ (λ x → x) , (λ q → ⊥-elim (ne q)) ]′ (≼-split le₀)
 
-      go : Timed y′ → yf ≺ y′ × (∀ ys → y′ ≡ yf ⊕ ys → ⊥)
-      go (timed J′ r₀ u₀ i₀ w′ r′) with timed-one J J′ (out af , ann-proper (EnvHeld.bound eh J) fa tt) fi w r₀ (trans i₀ r′) w′ (trans (sym iy) r′)
-      ... | same = at-row (proj₁ r₀) (proj₁ (proj₂ r₀)) u₀ (trans i₀ iy)
-
       -- A silent row of the timer binder has no stop under it.
       at-row : ∀ e₀ {y₀} → Ann (EnvHeld.bound eh J) y₀ e₀ → y₀ ⊑ y′ → instant y₀ ≡ cascade t e l → yf ≺ y′ × (∀ ys → y′ ≡ yf ⊕ ys → ⊥)
       at-row skip    a₀ u₀ i₀ = ⊥-elim (quiet-stop (echo-go (L.length Γ) J w quiet a₀ f-skip i₀ ex Js (ℕP.m≤m+n _ (pos Js)) ay u₀) st)
       at-row (pin _) a₀ u₀ i₀ = ⊥-elim (quiet-stop (echo-go (L.length Γ) J w quiet a₀ f-pin i₀ ex Js (ℕP.m≤m+n _ (pos Js)) ay u₀) st)
       at-row (out _) a₀ u₀ i₀ = from-first a₀ u₀ (first a₀ tt i₀)
       at-row end     a₀ u₀ i₀ = from-first a₀ u₀ (first a₀ tt i₀)
+
+      go : Timed y′ → yf ≺ y′ × (∀ ys → y′ ≡ yf ⊕ ys → ⊥)
+      go (timed J′ r₀ u₀ i₀ w′ r′) with timed-one J J′ (out af , ann-proper (EnvHeld.bound eh J) fa tt) fi w r₀ (trans i₀ r′) w′ (trans (sym iy) r′)
+      ... | same = at-row (proj₁ r₀) (proj₁ (proj₂ r₀)) u₀ (trans i₀ iy)
 
   -- Instants are equal or not.
   inst-dec : ∀ i j → (i ≡ j) ⊎ (i ≡ j → ⊥)
