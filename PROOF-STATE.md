@@ -252,17 +252,28 @@ Settled by proofs, or a refuting program.
 
 Members: `shuts-begun`, `lane-off`.
 
+#### THE LATE LANES
+
+A lane subscribed inside an instant holds the instant's route from its
+value's open (or its hand-off) to its rows of that instant, when it reads
+the instant off a hot rather than its subscription. Open: the outer's
+route may be released by a later outer row before the lane starts.
+Settled by proofs over the flat counters, or a program dropping the instant
+between the open and the lane's row.
+
+Members: `late-tot`, `late-queued`.
+
 #### THE HELD STREAMS
 
 Past the scan's last drop of an instant, outside the exempt instants, no
 row the scan opens on of it follows. Open: a reader's begin of another world's instant lies over a binder row holding
 it, past its tracker; no reader's opening row lies under any binder's mark
 or silent row; under the end past the binder's drop: a binder's shown row
-follows its begin reported before the drop, a lane subscribed to a binder
-inside its burst's instant was pinned to the instant.
+follows its begin reported before the drop; an opener of a timer's
+instant lies under its end or before it; a lane follows its value's open.
 Settled by proofs, or a program refuting one.
 
-Members: `lane-quiet`, `outer-quiet`, `close-quiet`, `begin-read`, `react-begun`, `end-late`, `close-follows`.
+Members: `lane-quiet`, `outer-quiet`, `close-quiet`, `begin-read`, `react-begun`, `close-follows`, `opener-split`, `late-open-met`.
 
 #### WHAT AN ELABORATED PROGRAM SENDS
 

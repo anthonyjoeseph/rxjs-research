@@ -28,7 +28,7 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.Read using (Visible)
 open import denotation.EmissionSet using (DenEnv; out; end; skip; pin; enter; hot; _≺_; _≼_; Proper)
 open import denotation.Laws.Truth using (instant-⊕)
-open import denotation.Laws.Worlds using (⊕-identityʳ; ⊕-injʳ; Hots; GoodEnv; Ok; Lawful; W; W⁼; Disj; _⊑_; ⊑-inside; InvAt; ⊑-trans; ⊑-snoc⁺;
+open import denotation.Laws.Worlds using (⊕-identityʳ; ⊕-injʳ; Hots; GoodEnv; Ok; Lawful; W; Disj; _⊑_; ⊑-inside; InvAt; ⊑-trans; ⊑-snoc⁺;
   inside-⊑; ⊑-cmp; ⊑-≼; ⊑-snoc)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful)
 open import simultaneous.SObs using (lone; module Elaborate; laneB; outerB; closeB; Flat)
@@ -210,29 +210,94 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                 → ¬ ¬ Σ Pos λ yf → Σ (AIE Y) λ af → Ann (EnvHeld.bound eh Js) yf (out af) × proj₂ af ≡ just (instEmit (mark begin) n)
                        × yf ≼ h × (yf ⊕ [ sub (Jt Js Tt) ] , Tr (pos Js) (routes-past af)) ∈ rx₀
 
-    -- A LANE'S ROW IN ITS SUBSCRIBE BURST'S INSTANT, READING A BINDER IT
-    -- SUBSCRIBED TO INSIDE THE INSTANT, READING A BINDER'S END UNDER A
-    -- BINDER TIMER'S END, PAST THAT TIMER BINDER'S DROP, outside the
-    -- exempt instants: the lane's `outerOpen` met past the drop lies under
-    -- the end too (`outer-gone`); met before it, the lane subscribed inside
-    -- the instant, pinned to a route holding it, and holds it at the drop
+    -- A ROW OPENING AN INSTANT OF A BINDER TIMER LIES UNDER THAT TIMER'S
+    -- END OR BEFORE IT, outside the exempt instants: the row climbs to a
+    -- row of the instant's one timer binder (`climb`, `timed-one`), whose
+    -- rows are flat and of which none follows the end.
+    opener-split : ∀ {rx} → Met M rx → ∀ {Z′ e′} → (Z′ , e′) ∈ rx → Opener e′ → ¬ ExI cs′ Z′
+                 → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
+                 → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant yE ≡ cascade t e l → instant Z′ ≡ cascade t e l
+                 → Rl Z′ yE ⊎ Z′ ≺ yE
+
+    -- A LANE SUBSCRIBED AT AN OUTER VALUE MEETS THE VALUE'S OPEN BEFORE ANY
+    -- ROW OF ITS OWN: the open lies at the value, the lane's rows past its
+    -- subscription under it.
+    late-open-met : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂)
+                  → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → sub-at xo l ≡ Q ⊕ [ ix 1 ]
+                  → ¬ ¬ Any (OpenMark Q) (rx₀ ++ r₁)
+
+    -- A LANE SUBSCRIBED AT AN OUTER VALUE, SENDING A ROW OF ITS SUBSCRIBE
+    -- BURST'S INSTANT PAST A PREFIX THAT MET THE VALUE'S OPEN, outside the
+    -- exempt instants: the prefix does not drop that instant.  The route
+    -- the open starts is the outer's until the lane starts and the lane's
+    -- after, and nothing shuts it inside the instant it was subscribed in
     -- (`room-tot` without its `Sync`).
-    end-late : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → LRow x
-             → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → rootOf y ≡ rootOf (sub-at xo l)
-             → ∀ {h′ e′} → BH h′ → W⁼ BH (sub-at xo l) e′ → e′ ≺ h′ → (h′ ⊕ [ sub e′ ]) ⊑ y → instant y ≡ instant h′
-             → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
-              → ∀ {X} (J : X ∈ Γ) {t e l′} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l′)
-             → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant yE ≡ cascade t e l′
-             → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → yE ⊑ h → ∀ {e₁} → (h ⊕ [ sub e₁ ]) ⊑ (y ⊕ [ sub LS.J ])
-             → ∀ {yD eD} → (yD , eD) ∈ rx₀ → yE ≺ yD
-             → ∀ {n} → nameOf (y ⊕ [ sub LS.J ]) ≡ n → Dry (St rx₀) n → Earlier rx₀ (r₁ ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) n (y ⊕ [ sub LS.J ]) → ⊥
+    late-tot : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂)
+             → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → sub-at xo l ≡ Q ⊕ [ ix 1 ]
+             → rootOf y ≡ rootOf (sub-at xo l) → ¬ ExI cs′ (y ⊕ [ sub LS.J ]) → Any (OpenMark Q) rx₀
+             → ∀ {n} → nameOf (y ⊕ [ sub LS.J ]) ≡ n → Dry (St rx₀) n → ⊥
+
+    -- A QUEUED LANE SENDING A ROW OF ITS SUBSCRIBE BURST'S INSTANT PAST A
+    -- PREFIX DROPPING THAT INSTANT, outside the exempt instants, FOLLOWS AN
+    -- OPENING ROW OF THE INSTANT PAST THE PREFIX: the lane ended that handed
+    -- it its route did so in the instant (`queued-core` without its
+    -- `Sync`), and a hand-off the prefix met holds the route at the drop.
+    late-queued : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → LRow x
+                → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → ¬ sub-at xo l ≡ Q ⊕ [ ix 1 ]
+                → rootOf y ≡ rootOf (sub-at xo l) → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
+                → ∀ {n} → nameOf (y ⊕ [ sub LS.J ]) ≡ n → Dry (St rx₀) n
+                → ¬ ¬ Σ Row λ u → u ∈ r₁ × Opener (proj₂ u) × rootOf (proj₁ u) ≡ rootOf (y ⊕ [ sub LS.J ])
+
+  -- A ROW OF THE RUN PAST THE PREFIX FOLLOWS EVERY ROW OF IT.
+  past-of : ∀ rx₀ r₁ {R} → Met M ((rx₀ ++ r₁) ++ R) → ∀ {u} → u ∈ r₁ → ∀ {yD eD} → (yD , eD) ∈ rx₀ → yD ≺ proj₁ u
+  past-of rx₀ r₁ {R} mt {u} ui yi with ∈-∃++ ui
+  ... | a , b , refl = met-before (rx₀ ++ a)
+          (subst (Met M) (trans (++-assoc rx₀ (a ++ u ∷ b) R) (trans (cong (rx₀ ++_) (++-assoc a (u ∷ b) R)) (sym (++-assoc rx₀ a (u ∷ b ++ R))))) mt)
+          (∈-++⁺ˡ yi)
+
+  -- AN OPENING ROW PAST A BINDER TIMER'S DROP, OF ITS INSTANT, outside the
+  -- exempt instants, LIES UNDER THE TIMER'S END: one before the end would
+  -- precede the drop (`opener-split`).
+  opener-under : ∀ rx₀ r₁ {R} → Met M ((rx₀ ++ r₁) ++ R) → ∀ {Z′ e′} → (Z′ , e′) ∈ r₁ → Opener e′ → ¬ ExI cs′ Z′
+               → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
+               → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant yE ≡ cascade t e l
+               → ∀ {yD eD} → (yD , eD) ∈ rx₀ → yE ≺ yD → instant Z′ ≡ cascade t e l → Rl Z′ yE
+  opener-under rx₀ r₁ mt {Z′} zi oz nx J w {yE} aE iE {yD} yi ey iz =
+    [ (λ r → r) , (λ lt → ⊥-elim (≺-irrefl {yD} (≺-trans {yD} {Z′} {yD} (past-of rx₀ r₁ mt zi yi) (≺-trans {Z′} {yE} {yD} lt ey)))) ]′
+      (opener-split mt (∈-++⁺ˡ (∈-++⁺ʳ rx₀ zi)) oz nx J w aE iE iz)
+
+  -- A LANE'S ROW IN ITS SUBSCRIBE BURST'S INSTANT PAST A PREFIX DROPPING
+  -- THAT INSTANT, outside the exempt instants, FOLLOWS AN OPENING ROW OF
+  -- THE INSTANT PAST THE PREFIX: a lane subscribed at an outer value
+  -- follows the value's open (`late-open-met`), which the prefix met
+  -- only if it held the instant (`late-tot`); a queued lane is
+  -- `late-queued`'s.
+  late-reopened : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → LRow x
+                → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → rootOf y ≡ rootOf (sub-at xo l)
+                → ¬ ExI cs′ (y ⊕ [ sub LS.J ]) → ∀ {n} → nameOf (y ⊕ [ sub LS.J ]) ≡ n → Dry (St rx₀) n
+                → ¬ ¬ Σ Row λ u → u ∈ r₁ × Opener (proj₂ u) × rootOf (proj₁ u) ≡ rootOf (y ⊕ [ sub LS.J ])
+  late-reopened rx₀ r₁ mt lr {Q} xo l ry nx nq d κ with sub-at xo l ≟ᵖ (Q ⊕ [ ix 1 ])
+  ... | no nsq = late-queued rx₀ r₁ mt lr xo l nsq ry nx nq d κ
+  late-reopened rx₀ r₁ {y} mt lr {Q} xo l ry nx nq d κ | yes sq = late-open-met rx₀ r₁ mt xo l sq λ oa → split (++⁻ rx₀ oa)
+    where
+      rr : ∀ r → Q ≡ ro-at r → rootOf (r ⊕ [ sub OS.J ]) ≡ rootOf (y ⊕ [ sub LS.J ])
+      rr r qr = trans (rootOf-ext r [ sub OS.J ])
+        (sym (trans (rootOf-ext y [ sub LS.J ]) (trans ry (trans (cong rootOf (trans sq (cong (_⊕ [ ix 1 ]) qr)))
+          (trans (rootOf-ext (ro-at r) [ ix 1 ]) (rootOf-ext r (sub (p₀₀ ⊕ [ ix 1 ]) ∷ ix 1 ∷ ix 0 ∷ [])))))))
+
+      split : Any (OpenMark Q) rx₀ ⊎ Any (OpenMark Q) r₁ → ⊥
+      split (inj₁ oa₀) = late-tot rx₀ r₁ mt xo l sq ry nx oa₀ nq d
+      split (inj₂ oa₁) with find oa₁
+      ... | _ , ui , (_ , r , _ , _ , qr , refl) = κ (_ , ui , o-outer , rr r qr)
 
   -- A LANE'S ROW IN ITS SUBSCRIBE BURST'S INSTANT READING A BINDER'S END
   -- UNDER A BINDER TIMER'S END, PAST THAT TIMER BINDER'S DROP, outside
   -- the exempt instants: the lane reads the instant off its subscription
-  -- (`burst-sync-dropped`), off a binder it subscribed to inside the
-  -- instant (`end-late`), or off a timer of its world, which fires past
-  -- the subscription's instant.
+  -- (`burst-sync-dropped`), off a timer of its world, which fires past
+  -- the subscription's instant, or off a hot row inside the instant, when
+  -- the opening row of the instant past the drop it follows
+  -- (`late-reopened`) lies under the end too (`opener-under`), and is
+  -- `Earlier`'s.
   end-burst : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → LRow x
             → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → rootOf y ≡ rootOf (sub-at xo l)
             → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
@@ -553,7 +618,17 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   end-burst rx₀ r₁ mt lr xo l ry nx J w {yE} aE iE Js {h} aH yh {e₁} hz yi ey nq d ihE with from (lane-reads xo l)
   ... | f-root px _         = burst-sync-dropped rx₀ r₁ mt lr xo l (⊑-inside px , ry) nx J w aE (rl-of {yE} {h} {e₁} yh hz) iE yi ey nq d ihE
   ... | f-timer w′ iy       = timer-later w′ (trans (sym ry) (cong (_∙ []) iy))
-  ... | f-hot hh′ w″ e≺ hy iy = end-late rx₀ r₁ mt lr xo l ry hh′ w″ e≺ hy iy nx J w aE iE Js aH yh hz yi ey nq d ihE
+  end-burst rx₀ r₁ {y} mt lr xo l ry nx J {t} {e} {l′} w {yE} aE iE Js {h} aH yh {e₁} hz yi ey nq d ihE | f-hot _ _ _ _ _ =
+    late-reopened rx₀ r₁ mt lr xo l ry nx nq d λ ((Z′ , e′) , zi′ , oz′ , rz) →
+      let nx′ = λ ex → nx (exI-root rz ex)
+      in ihE (∈-++⁺ˡ zi′) (met-before (rx₀ ++ r₁) mt (∈-++⁺ʳ rx₀ zi′)) oz′ nx′ J w aE
+           (opener-under rx₀ r₁ mt zi′ oz′ nx′ J w aE iE yi ey (trans (cong instant rz) iZ)) iE yi ey (trans (cong nm rz) nq)
+    where
+      rE : Rl (y ⊕ [ sub LS.J ]) yE
+      rE = rl-of {yE} {h} {e₁} yh hz
+
+      iZ : instant (y ⊕ [ sub LS.J ]) ≡ cascade t e l′
+      iZ = trans (cong instant (proj₂ rE)) (trans (instant-⊕ yE (proj₁ rE)) iE)
 
   postulate
     -- THE CLOSER'S `outerDone` SHARES ITS INSTANT WITH AN OUTER COMPLETION:
