@@ -392,9 +392,9 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       -- The source's subscription and the outer bursts are exempt for the
       -- scan, whose exempt instants the timer's is not.
       unexempt : TF.Unexempt I
-      unexempt iw (here (_ , r)) = ex iw (sub-exI (λ i → there (there (there (there (there i))))) (∈-exI (Bound.under b (here refl))
+      unexempt {w} iw (here (_ , r)) = ex {w} iw (sub-exI (λ i → there (there (there (there (there i))))) (∈-exI (Bound.under b (here refl))
         (trans r (cong (_∙ []) (trans (instant-⊕ (Bound.at b ⊕ [ ix 1 ]) [ ix 1 ]) (instant-⊕ (Bound.at b) [ ix 1 ]))))))
-      unexempt iw (there o) = ex iw (sub-exI (λ i → there (there (there (there (there (Bound.under b (there i))))))) (ex-exI o))
+      unexempt {w} iw (there o) = ex {w} iw (sub-exI (λ i → there (there (there (there (there (Bound.under b (there i))))))) (ex-exI o))
 
       shown-at : ∀ e″ {y′} → Ann b y′ e″ → instant y′ ≡ I → ¬ ¬ (Σ Pos λ y₀ → Σ (AIE X) λ x₀ → Ann b y₀ (out x₀) × instant y₀ ≡ I)
       shown-at (out x) a i k = k (_ , x , a , i)
