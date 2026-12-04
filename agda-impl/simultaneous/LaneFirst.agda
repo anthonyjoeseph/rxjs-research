@@ -46,6 +46,7 @@ open import simultaneous.ColdRuns using (beg-open)
 open import simultaneous.Horizon using (past-sub)
 open import simultaneous.HeldLaneRoutes using (module LaneRoutes)
 open import simultaneous.LaneChain using (module Chains)
+open import simultaneous.LaneRooted using (module Roots)
 open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.Reach using (module Reached)
 open import simultaneous.Relations using (Met)
@@ -79,8 +80,8 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                  (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p))
                  (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
   open FlatHots m ρ op f s env p
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (g; g₂; ad₂; fr₁; eh₄)
-  open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (RO; module RV; sub-at; ro-row; done-ends)
+  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (g₂; ad₂; fr₁; eh₄)
+  open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (RO; module RV; sub-at; ro-row; done-ends; fL)
   open LaneRoutes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lane-end-done)
 
   ρ₄ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ ⊤ ∷ IE B ∷ IE A ∷ ⊤ ∷ Δ
@@ -172,6 +173,9 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                     , past-sub (⊑-snoc⁺ w) (≺→≼ {w} {yE} wE) (off pw J aE)
                     , trans (instant-⊕ w [ sub z ]) (trans iw ik₀) )
 
+  ep₁ : Early (p₀₀ ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 0 ] ⊕ [ ix 0 ])
+  ep₁ = early-inst [ ix 1 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] ep)))
+
   lane-first : ∀ {Q a k e} (xo : RO Q (out a)) (l : RV.Lane op Q a k e) → FirstBegun eh (RV.Lane op Q a) (sub-at xo l)
   lane-first {Q} {a} xo l =
     let (s′ , oks , fs , es , to , from) = LI.lane-sub op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ ep₁ xo l in
@@ -197,10 +201,13 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   module CH = Chains (ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀)) fL
     (inv-ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂) (λ a → inv-ev m (laneˢ (g a)) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂)
     (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂)
+  module CR = Roots (ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀)) fL
+    (inv-ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂) (λ a → inv-ev m (laneˢ (g a)) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂)
+    (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂)
 
   -- A lane's rows follow its subscription.
   sub-past : ∀ {Q a k e} (xo : RO Q (out a)) (l : RV.Lane op Q a k e) → sub-at xo l ≺ k
-  sub-past = CH.sub-before op
+  sub-past = CR.sub-before op
 
   -- What a lane's subscription leans on in its instant: a value of the
   -- instant before it, or a begin of the instant's name, before it and
@@ -219,16 +226,16 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
            → ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
            → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant (sub-at xo l) ≡ instant yE → instant yE ≡ cascade tm ev′ l′
            → Nl.¬ Nl.¬ SubLean (sub-at xo l) yE
-  sub-lean xo l nx J wt {yE} aE iy iE = from (CH.rooted op xo l)
+  sub-lean xo l nx J wt {yE} aE iy iE = from (CR.rooted op xo l)
     where
       S = sub-at xo l
 
-      from : CH.Rooted op S → Nl.¬ Nl.¬ SubLean S yE
-      from (CH.by-value {q} x iq qS) κ =
+      from : CR.Rooted op S → Nl.¬ Nl.¬ SubLean S yE
+      from (CR.by-value {q} x iq qS) κ =
         let (r , k , σr , qe) = ro-row x in
         κ (inj₁ (r , _ , k , σr , ≺-trans {r} {q} {S} (subst (r ≺_) (sym qe) (≺-ext r (ix 1 ∷ ix 0 ∷ []))) qS
                 , trans (sym (instant-⊕ r _)) (trans (cong instant (sym qe)) iq)))
-      from (CH.by-end {q₀} {a₀} {c₀} x₀ l₀ rn nc nr ic c₀S) κ =
+      from (CR.by-end {q₀} {a₀} {c₀} x₀ l₀ rn nc nr ic c₀S) κ =
         let (y₀ , kd , n₀ , ld₀ , y₀c₀) = lane-end-done x₀ l₀
             (c′ , lc′ , ic′ , _) = done-ends x₀ ld₀
             iy₀ : instantOf y₀ ≡ instantOf S
@@ -251,6 +258,3 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                             , subst (λ z → RV.Lane op q₀ a₀ w′ (out (instEmit (mark begin) z))) (inst-name {y₀} {S} iy₀) lw′
                             , ≼-≺-≺ {w′} {w} {S} w′w (≺-trans {w} {y₀} {S} wy₀ (≺-trans {y₀} {c₀} {S} y₀c₀ c₀S))
                             , w′E))
-
-  ep₁ : Early (p₀₀ ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 0 ] ⊕ [ ix 0 ])
-  ep₁ = early-inst [ ix 1 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] ep)))
