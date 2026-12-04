@@ -248,11 +248,11 @@ Past the scan's last drop of an instant (no tracker holding it), outside
 the exempt instants, no row the scan opens on of it follows. Open: a
 reader's begin copies a binder row holding the instant, its tracker
 reporting first; a reader's opening row lies under a shown row or the
-binder's end; under the end, a reader still carries the instant (the
-binder's `shut-end` keeps it held to its end; untried per reader).
+binder's end; under the end, past the binder's drop, the reader (or a
+binder between) still holds the instant.
 Settled by proving them, or a program refuting one.
 
-Members: `end-wet`, `opener-shown`, `begin-copied`.
+Members: `end-dropped`, `opener-shown`, `begin-copied`.
 
 #### WHAT AN ELABORATED PROGRAM SENDS
 
