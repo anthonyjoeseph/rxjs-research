@@ -83,7 +83,7 @@ open import Data.Nat using () renaming (_≟_ to _ℕ≟_)
 open import Data.Maybe using (nothing)
 
 open import simultaneous.LaneHelp using (cnt-stable; bproj-++; bproj-det; open-begin; exI-root; nm-count; nonnil; timer-later; name-fold; begin-nm; run-in-order)
-open import simultaneous.HeldBurst using (sandwich)
+open import simultaneous.HeldBase using (sandwich)
 open import simultaneous.ColdRuns using (values-∈; run-has-ex)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.LaneDead using (module LaneDead)

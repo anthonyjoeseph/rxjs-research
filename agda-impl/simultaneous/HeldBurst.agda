@@ -50,7 +50,7 @@ open import adequacy.SubOne using (below-or-under)
 open import simultaneous.SObs using (lone; module Elaborate; laneB; Part; lanePart; burstPart)
 open import simultaneous.InstEmit using (instEmit; mark; laneStart; laneDone; burstEnd; valuesOf)
 open import simultaneous.Routed using (Held; Early; Placed)
-open import simultaneous.HeldBase using (EnvHeld; module FlatHots; IH; Fresh; shows-ev)
+open import simultaneous.HeldBase using (EnvHeld; module FlatHots; IH; Fresh; shows-ev; sandwich)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.Readings using (instantOf)
@@ -89,15 +89,6 @@ inst-le {k} {v} {q} kv vq with triⁱ (instantOf k) (instantOf v)
 ... | inj₂ (inj₁ eq) = subst (_≺ⁱ instantOf q) (sym eq) vq
 ... | inj₂ (inj₂ gt) = ⊥-elim (≺-absurd {k} {v} kv (instant-≺ v k gt))
 
--- Between two positions of one instant lies that instant.
-sandwich : ∀ {x f e} → x ≺ f → f ≺ e → instantOf e ≡ instantOf x → instantOf f ≡ instantOf x
-sandwich {x} {f} {e} xf fe ex with triⁱ (instantOf x) (instantOf f)
-... | inj₂ (inj₁ eq) = sym eq
-... | inj₂ (inj₂ fx) = ⊥-elim (≺-absurd {x} {f} xf (instant-≺ f x fx))
-... | inj₁ xf′ with triⁱ (instantOf f) (instantOf e)
-...   | inj₁ fe′       = ⊥-elim (irrⁱ (subst (instantOf x ≺ⁱ_) ex (transⁱ xf′ fe′)))
-...   | inj₂ (inj₁ eq) = ⊥-elim (irrⁱ (subst (instantOf x ≺ⁱ_) (trans eq ex) xf′))
-...   | inj₂ (inj₂ ef) = ⊥-elim (≺-absurd {f} {e} fe (instant-≺ e f ef))
 
 ------------------------------------------------------------------------
 -- The lane's parts' merge, elaborated, is the core's

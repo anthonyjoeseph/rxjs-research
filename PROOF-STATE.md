@@ -244,15 +244,16 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 
 #### BEGUN BEFORE A BINDER'S END
 
-A program's carried row in a binder timer's instant, outside its burst's,
-follows its begin of that instant, before the binder's end (`IH.begun`,
-with `EnvHeld.begun` for binders). Open: a flatMap lane subscribed in the
+A program's carried row, outside the exempt instants, follows a begin of
+its instant (`IH.opens`), and in a binder timer's instant one before the
+binder's end (`IH.begun`). Open: a flatMap lane subscribed in the
 instant, the annotation copying its source's begin, a reader copying the
 binder's (no lemma yet carries an annotated row forward into the reader).
 Settled by the per-former proofs, or a refuting program.
 
 Members: `lane-begun`, `outer-begun-end`, `begun-flatMap`,
-`begun-connected`, `begun-own-new`, `begun-read-new`, `begun-connect`.
+`begun-connected`, `begun-read-new`, `begun-connect`, `opens-cold`,
+`opens-flatMap`, `opens-connect`, `opens-connected`, `opens-new`.
 
 #### THE HELD STREAMS
 
