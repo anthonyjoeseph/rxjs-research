@@ -242,18 +242,26 @@ bodies, or a row whose creator chain is cut unlike its image's.
 Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 `scan-order`, `take-order`, `defer-order`.
 
+#### BEGUN BEFORE A BINDER'S END
+
+A program subscribed before a binder timer's instant that sends a row of
+it under the binder's end began it before the end. Open: which law states
+it per former (an `IH` field, or `Held`'s), and whether `flatMap` needs
+the scan's own drop to be final. Settled by the law, or a refuting program.
+
+Members: `lane-begun-end`.
+
 #### THE HELD STREAMS
 
 Past the scan's last drop of an instant (no tracker holding it), outside
 the exempt instants, no row the scan opens on of it follows. Open: a
 reader's begin copies a binder row holding the instant, its tracker
 reporting first; a reader's opening row lies under a shown row or the
-binder's end; under the end, past the binder's drop, the reader (or a
-binder between) still holds the instant: owed per former, a program that
-sends a row of the instant under the end began it before the end.
-Settled by proving them, or a program refuting one.
+binder's end; under the end past the binder's drop, a lane in its burst,
+the outer or the closer meets the instant held. Settled by proving them,
+or a program refuting one.
 
-Members: `end-dropped`, `opener-shown`, `begin-copied`.
+Members: `opener-shown`, `begin-copied`, `burst-dropped`, `outer-dropped`.
 
 #### WHAT AN ELABORATED PROGRAM SENDS
 

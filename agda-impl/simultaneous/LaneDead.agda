@@ -42,7 +42,7 @@ open import simultaneous.SObs using (lone; module Elaborate; laneB; outerB; clos
 open import simultaneous.InstEmit using (instEmit; mark; begin; outerOpen; laneStart; laneDone; outerDone; completed; valuesOf)
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Relations using (Met; values)
-open import simultaneous.Routed using (Held; Early; Placed; ExI; atI; pastI; ex-exI; cnt; nameOf; nm; nm-inst; Sync; cl-end)
+open import simultaneous.Routed using (Held; Early; Placed; ExI; atI; pastI; exI-ext; ex-exI; cnt; nameOf; nm; nm-inst; Sync; cl-end)
 open import simultaneous.AnnHolds using (Vis; v-end; between; unflat; module Holds)
 open import simultaneous.HeldReader using (sub-exI; ∈-exI)
 open import simultaneous.HeldConnect using (rootOf-ext)
@@ -78,7 +78,7 @@ open import simultaneous.HeldTake using (++-split′)
 open import simultaneous.FlatHeld using (past-app)
 open import simultaneous.HeldKeep using (spent-on) renaming (Named to NamedRows)
 open import Data.Bool.Properties using (¬-not)
-open import denotation.Laws.Modulus using (≺-irrefl; ≺-trans; ≼-or-≻; ≼-split; ≺-ext; ≺→≼; ≼-refl)
+open import denotation.Laws.Modulus using (≺-irrefl; ≺-trans; ≼-or-≻; ≼-split; ≺-ext; ≺→≼; ≼-refl; ≼-≺-≺)
 import Data.Nat as ℕ
 import Data.Nat.Properties as ℕP
 open import Data.Nat using () renaming (_≟_ to _ℕ≟_)
@@ -415,6 +415,66 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       decide (_ , 0)     _    z = ⊥-elim (z refl)
       decide (_ , suc k) refl _ = k , refl
 
+  -- A LANE ROW PAST THE DROP, OF THE DROPPED INSTANT, WHOSE LANE BEGAN
+  -- THE INSTANT BEFORE THE DROP AND NEVER SHUTS A ROUTE OF IT BEFORE THE
+  -- ROW, HELD ITS ROUTE AT THE DROP: its count there names the instant,
+  -- and one it had stopped would shut it.
+  kept-at : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → ∀ {n} → nameOf (y ⊕ [ sub LS.J ]) ≡ n
+          → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x))
+          → ∀ {u} → u ∈ rx₀ → LaneEmit Q u (instEmit (mark begin) n)
+          → (∀ rs₁ rs₂ → Met (RV.Lane op Q a′) ((rs₁ ++ rs₂) ++ [ (y , out x) ]) → proj₂ (cnt rs₁) ≡ 0
+              → ∀ {q′} → (q′ , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → rootOf y ≡ rootOf q′ → ⊥)
+          → ∀ {c₀} → OC Q rx₀ c₀ → AC.Live [] rx₀ Q × proj₁ c₀ ≡ n × ¬ proj₂ c₀ ≡ 0
+  kept-at rx₀ r₁ {y} {x} {r₂} mt {n} nq {Q} {a′} xo l {u} ui leb@(_ , yb , _ , refl , _) shut {c₀} oc₀ = live₀ , trans nm₀ nq , nz
+    where
+      Z = y ⊕ [ sub LS.J ]
+
+      mw : Met M (rx₀ ++ (r₁ ++ (Z , out (Ln x)) ∷ r₂))
+      mw = subst (Met M) (++-assoc rx₀ r₁ _) mt
+
+      bz : ∀ {k′ e′} → (k′ , e′) ∈ rx₀ → k′ ≺ Z
+      bz i = met-before (rx₀ ++ r₁) mt (∈-++⁺ˡ i)
+
+      open Named rx₀ mw Z bz Q using (name-at; begin-in)
+
+      leZ : LaneEmit Q u (instEmit (mark begin) (nameOf Z))
+      leZ = subst (λ m → LaneEmit Q u (instEmit (mark begin) m)) (sym nq) leb
+
+      nm₀ : proj₁ c₀ ≡ nameOf Z
+      nm₀ = name-at oc₀ [] (++-identityʳ rx₀) (u , ui , leZ)
+
+      ley : LaneEmit Q (Z , out (Ln x)) x
+      ley = a′ , y , xo , refl , l
+
+      live₀ : AC.Live [] rx₀ Q
+      live₀ with ∈-∃++ ui
+      ... | xs , ys , eq =
+        let (own , si , _ , _) = emit-live rx₀ mw xs u ys eq leb
+        in own , subst (λ z → AC.StartIn [] z Q) (sym eq) (++⁺ˡ si) , (λ dn → done-final (rx₀ ++ r₁) mt ley (++⁺ˡ dn)) ,
+           λ (a₁ , b₁ , e , sa , cb) → cut-final (rx₀ ++ r₁) mt ley (a₁ , b₁ ++ r₁ , trans (cong (_++ r₁) e) (++-assoc a₁ b₁ r₁) , sa , ++⁺ˡ cb)
+
+      nz : ¬ proj₂ c₀ ≡ 0
+      nz z = ext oc₀ r₁ λ (c₁ , oc₁ , ws , eq) →
+        shut (lane-rows oc₀) ws (subst (Met (RV.Lane op Q a′)) (cong (_++ [ (y , out x) ]) eq) (own-snoc (rx₀ ++ r₁) mt xo oc₁ ley))
+          (trans (cong proj₂ (cnt-lane oc₀)) z)
+          (subst (λ m → (yb , out (instEmit (mark begin) m)) ∈ lane-rows oc₀) (sym (trans (cong proj₁ (cnt-lane oc₀)) (trans nm₀ nq)))
+            (in-rows′ oc₀ ui leb))
+          (cong (_∙ []) (trans (sym (instant-⊕ y [ sub LS.J ])) (trans (sym (begin-in ui leZ)) (instant-⊕ yb [ sub LS.J ]))))
+
+  -- A DROPPED INSTANT'S LANE ROW PAST THE DROP whose lane held its route
+  -- at the drop: the lanes counter keeps what a live lane holds, which the
+  -- drop left empty.
+  dead-at : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → ∀ {n} → Dry (St rx₀) n → nameOf (y ⊕ [ sub LS.J ]) ≡ n
+          → ∀ {Q} → (∀ {c₀} → OC Q rx₀ c₀ → AC.Live [] rx₀ Q × proj₁ c₀ ≡ n × ¬ proj₂ c₀ ≡ 0) → ⊥
+  dead-at rx₀ r₁ {y} {x} {r₂} mt d nq {Q} kept = oc-total Q rx₀ λ (c₀ , oc₀) →
+    let (lv , cn , nz) = kept oc₀
+        (z , w , eq) = nonnil r₁ (y ⊕ [ sub LS.J ] , out (Ln x)) r₂
+        (_ , sp , t0 , _) = d
+        mx₀ = subst (Met M) (trans (++-assoc rx₀ r₁ _) (cong (rx₀ ++_) eq)) mt
+    in lanes-floor-at rx₀ {proj₁ z} {proj₂ z} {w} ⊤ mx₀ (y ⊕ [ sub LS.J ])
+         (λ i → met-before (rx₀ ++ r₁) mt (∈-++⁺ˡ i)) lv oc₀ (trans cn (sym nq)) nz (λ _ _ → tt) (λ _ → sp)
+         (lanes-of {St rx₀} t0)
+
   postulate
     -- A TIMER BINDER'S ROW A READER'S OPENING ROW LIES UNDER IS SHOWN THERE,
     -- or one of its instant is: a value, the annotation's end, or the end
@@ -429,22 +489,38 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                  → (Σ Pos λ yr → Σ (AIE X) λ ar → Ann (EnvHeld.bound eh J) yr (out ar) × Vis ar × Rl Z yr × instant yr ≡ cascade t e l)
                    ⊎ (Σ Pos λ yE → Ann (EnvHeld.bound eh J) yE end × Rl Z yE × instant yE ≡ cascade t e l)
 
-    -- UNDER THE TIMER BINDER'S END, PAST THAT BINDER'S DROP, A READER'S
-    -- OPENING ROW FINDS ITS INSTANT STILL HELD AT THE SCAN'S DROP: by the
-    -- reader, which began it under a row of the binder before the end, so
-    -- before the binder's drop, and holds its route to the opening row; or
-    -- by a binder between the end and the opening row, whose shown row the
-    -- opening row lies below.  Owed per former: a program subscribed before
-    -- the instant that sends a row of it under the binder's end sent a
-    -- begin of it before that end.
-    -- DEAD ROUTE: through the outer's begin before the drop, as the
-    --   source's end does in `EndDrop`.  `LaneDrop.outer-origin` closes its
-    --   hot-row case by `origin-held`, which reaches this leaf.
-    end-dropped : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z e₀} → (Z , e₀) ∈ rest → Opener e₀ → ¬ ExI cs′ Z
-                → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-                → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → Rl Z yE → instant yE ≡ cascade t e l
-                → ∀ {yD r} → (yD , Tr (pos J) r) ∈ rx₀ → Dropped yD (pos J)
-                → ∀ {n} → nameOf Z ≡ n → Dry (St rx₀) n → ⊥
+    -- A LANE SUBSCRIBED BEFORE A BINDER TIMER'S INSTANT THAT SENDS A ROW
+    -- OF IT UNDER THE BINDER'S END BEGAN IT BEFORE THAT END: it met the
+    -- binder's begin of the instant, which every reader copies.  Owed per
+    -- former.
+    lane-begun-end : ∀ rx₁ {y x rx₂} → Met M (rx₁ ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ rx₂) → LRow x
+                   → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → ¬ rootOf y ≡ rootOf (sub-at xo l)
+                   → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
+                   → ∀ {X} (J : X ∈ Γ) {t e l′} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l′)
+                   → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → Rl (y ⊕ [ sub LS.J ]) yE → instant yE ≡ cascade t e l′
+                   → Σ Row λ u → u ∈ rx₁ × proj₁ u ≺ yE × LaneEmit Q u (instEmit (mark begin) (nameOf (y ⊕ [ sub LS.J ])))
+
+    -- A LANE'S ROW IN ITS SUBSCRIBE BURST UNDER A BINDER TIMER'S END, PAST
+    -- THAT BINDER'S DROP, OF THE DROPPED INSTANT, outside the exempt
+    -- instants: the outer value that subscribed it lies under the end too.
+    burst-dropped : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → LRow x
+                  → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → rootOf y ≡ rootOf (sub-at xo l)
+                  → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
+                  → ∀ {X} (J : X ∈ Γ) {t e l′} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l′)
+                  → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → Rl (y ⊕ [ sub LS.J ]) yE → instant yE ≡ cascade t e l′
+                  → ∀ {yD eD} → (yD , eD) ∈ rx₀ → yE ≺ yD
+                  → ∀ {n} → nameOf (y ⊕ [ sub LS.J ]) ≡ n → Dry (St rx₀) n → ⊥
+
+    -- AN OUTER'S OR CLOSER'S OPENING ROW UNDER A BINDER TIMER'S END, PAST
+    -- THAT BINDER'S DROP, OF THE DROPPED INSTANT, outside the exempt
+    -- instants: the outer began the instant before the end, and held it at
+    -- the drop.
+    outer-dropped : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z e₀} → (Z , e₀) ∈ rest → Opener e₀ → (∀ {x} → e₀ ≡ out (Ln x) → ⊥)
+                  → ¬ ExI cs′ Z
+                  → ∀ {X} (J : X ∈ Γ) {t e l′} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l′)
+                  → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → Rl Z yE → instant yE ≡ cascade t e l′
+                  → ∀ {yD eD} → (yD , eD) ∈ rx₀ → yE ≺ yD
+                  → ∀ {n} → nameOf Z ≡ n → Dry (St rx₀) n → ⊥
 
     -- A READER'S BEGIN OF A BINDER TIMER'S INSTANT COPIES A BINDER ROW
     -- HOLDING THE INSTANT before or past it, whose tracker reports it
@@ -455,6 +531,61 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                  → ¬ ¬ (Σ Set λ Y → Σ (Y ∈ Γ) λ Js → Σ Pos λ hq → Σ (AIE Y) λ aq → Ann (EnvHeld.bound eh Js) hq (out aq)
                         × (holds n (proj₁ aq) ∨ holds n (routes-past aq)) ≡ true × instant hq ≡ cascade t e l
                         × M (hq ⊕ [ sub (Jt Js Tt) ]) (Tr (pos Js) (routes-past aq)) × (hq ⊕ [ sub (Jt Js Tt) ]) ≺ q)
+
+  -- A row of the run before a row of the prefix lies in the prefix.
+  pre-of : ∀ rx₀ r₁ {W} → Met M ((rx₀ ++ r₁) ++ W) → ∀ {yD eD} → (yD , eD) ∈ rx₀ → ∀ {u} → u ∈ rx₀ ++ r₁ → proj₁ u ≺ yD → u ∈ rx₀
+  pre-of rx₀ r₁ {W} mt {yD} yi {u} ui uy with ∈-++⁻ rx₀ ui
+  ... | inj₁ i = i
+  ... | inj₂ i with ∈-∃++ i
+  ...   | a , b , refl = ⊥-elim (≺-irrefl {yD} (≺-trans {yD} {proj₁ u} {yD} (met-before (rx₀ ++ a) mt′ (∈-++⁺ˡ yi)) uy))
+    where
+      mt′ : Met M ((rx₀ ++ a) ++ u ∷ (b ++ W))
+      mt′ = subst (Met M) (trans (++-assoc rx₀ (a ++ u ∷ b) W) (trans (cong (rx₀ ++_) (++-assoc a (u ∷ b) W)) (sym (++-assoc rx₀ a (u ∷ b ++ W))))) mt
+
+  -- A LANE READ PAST ITS BURST UNDER A BINDER TIMER'S END, PAST THAT
+  -- BINDER'S DROP: it began the instant before the end, so before the
+  -- drop, and held its route there, which the drop rules out.
+  lane-gone : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → LRow x
+            → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → ¬ rootOf y ≡ rootOf (sub-at xo l)
+            → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
+            → ∀ {X} (J : X ∈ Γ) {t e l′} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l′)
+            → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → Rl (y ⊕ [ sub LS.J ]) yE → instant yE ≡ cascade t e l′
+            → ∀ {yD eD} → (yD , eD) ∈ rx₀ → yE ≺ yD
+            → ∀ {n} → nameOf (y ⊕ [ sub LS.J ]) ≡ n → Dry (St rx₀) n → ⊥
+  lane-gone rx₀ r₁ {y} mt lr {Q} xo l ns nx J w {yE} aE rE iE {yD} yi ey {n} nq d =
+    let (u , ui , uy , leb) = lane-begun-end (rx₀ ++ r₁) mt lr xo l ns nx J w aE rE iE
+    in dead-at rx₀ r₁ mt d nq (kept-at rx₀ r₁ mt nq xo l (pre-of rx₀ r₁ mt yi ui (≺-trans {proj₁ u} {yE} {yD} uy ey))
+         (subst (λ m′ → LaneEmit Q u (instEmit (mark begin) m′)) nq leb)
+         λ rs₁ rs₂ m′ z bq iq → lane-row-shut lr xo l ns (λ ex → nx (pastI (pastI (pastI (pastI (pastI (exI-ext [ sub LS.J ] ex))))))) rs₁ rs₂ m′ z bq iq)
+
+  -- A lane's row under a binder timer's end, past that binder's drop.
+  lane-dropped : ∀ rx₀ r₁ {q x r₂} → Met M ((rx₀ ++ r₁) ++ (q , out (Ln x)) ∷ r₂) → LRow x → ¬ ExI cs′ q
+               → ∀ {X} (J : X ∈ Γ) {t e l′} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l′)
+               → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → Rl q yE → instant yE ≡ cascade t e l′
+               → ∀ {yD eD} → (yD , eD) ∈ rx₀ → yE ≺ yD
+               → ∀ {n} → nameOf q ≡ n → Dry (St rx₀) n → ⊥
+  lane-dropped rx₀ r₁ mt lr nx J w aE rE iE yi ey nq d with row-emit (rx₀ ++ r₁) mt
+  ... | Q , a , y , xo , refl , l with rootOf y ≟ᵖ rootOf (sub-at xo l)
+  ...   | yes ry = burst-dropped rx₀ r₁ mt lr xo l ry nx J w aE rE iE yi ey nq d
+  ...   | no ns  = lane-gone rx₀ r₁ mt lr xo l ns nx J w aE rE iE yi ey nq d
+
+  -- UNDER A BINDER TIMER'S END, PAST THAT BINDER'S DROP, NO READER'S
+  -- OPENING ROW OF THE DROPPED INSTANT, outside the exempt instants: the
+  -- lane or outer that sends it began the instant before the end, so
+  -- before the drop, and held it there.
+  -- DEAD ROUTE: through the outer's begin before the drop, as the
+  --   source's end does in `EndDrop`.  `LaneDrop.outer-origin` closes its
+  --   hot-row case by `origin-held`, which reaches this leaf.
+  end-dropped : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z e₀} → (Z , e₀) ∈ rest → Opener e₀ → ¬ ExI cs′ Z
+              → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
+              → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → Rl Z yE → instant yE ≡ cascade t e l
+              → ∀ {yD eD} → (yD , eD) ∈ rx₀ → yE ≺ yD
+              → ∀ {n} → nameOf Z ≡ n → Dry (St rx₀) n → ⊥
+  end-dropped rx₀ mx zi (o-lane lr) nx J w aE rE iE yi ey nq d with ∈-∃++ zi
+  ... | r₁ , r₂ , refl = lane-dropped rx₀ r₁ (subst (Met M) (sym (++-assoc rx₀ r₁ _)) mx) lr nx J w aE rE iE yi ey nq d
+  end-dropped rx₀ mx zi o-outer nx = outer-dropped rx₀ mx zi o-outer (λ ()) nx
+  end-dropped rx₀ mx zi o-done  nx = outer-dropped rx₀ mx zi o-done (λ ()) nx
+  end-dropped rx₀ mx zi o-close nx = outer-dropped rx₀ mx zi o-close (λ ()) nx
 
   -- A TIMER OF A BINDER'S OWN WORLD OPENS ITS INSTANT IN THAT BINDER WITH
   -- A BEGIN, before any other shown row of the instant there: the first
@@ -624,9 +755,23 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
           hfa : holds n (routes-past af) ≡ true
           hfa = begin-holds af fb
 
+          -- The drops read the binder before its end: its first report.
+          early : ∀ zs {k} → Proper (Ann b) k end → (Jt J Td ⊕ zs) ≺ k
+          early with track-row (proj₁ (run-row∈ mx₀ fin))
+          ... | inj₂ (z , _) = ⊥-elim (proj₂ (holds-at {n} {routes-past af} hfa) z)
+          ... | inj₁ Rp@(record { j = j″ ; idx = idx }) with pos-inj j″ J idx
+          ...   | same = ReportPast.past Rp
+
+          -- So its drop lies under its end.
+          past-end : ∀ {y″} → Dropped y″ (pos J) → yE ≺ y″
+          past-end (_ , j′ , pj , _ , loc) with pos-inj j′ J pj
+          ... | same with loc early
+          ...   | w′ , yE′ , pE , refl =
+            ≼-≺-≺ {yE} {yE′} {yE′ ⊕ (sub w′ ∷ ix 1 ∷ ix 0 ∷ [])} (proj₂ (ann-proper b aE tt) (proj₁ pE)) (≺-ext yE′ (ix 1 ∷ ix 0 ∷ []))
+
           later : ∀ {y″ r″} → (y″ , Tr (pos J) r″) ∈ rx₀ → yF ≺ y″ → holds n r″ ≡ true
           later {y″} {r″} y∈′ fy with track-row (proj₁ (run-row∈ mx₀ y∈′))
-          ... | inj₂ (_ , dp) = ⊥-elim (end-dropped rx₀ mx zi oz nx J w aE rE iE y∈′ dp nq d)
+          ... | inj₂ (_ , dp) = ⊥-elim (end-dropped rx₀ mx zi oz nx J w aE rE iE y∈′ (past-end dp) nq d)
           ... | inj₁ record { j = j″ ; idx = idx ; ya = ya ; a = a ; ann = ann ; held = held ; sits = refl ; spot = refl } with pos-inj j″ J idx
           ...   | same = subst (λ r → holds n r ≡ true) (sym held)
                            (count-between J fa hfa ann fa′ ay aN v-end ([] , sym (⊕-identityʳ yN)) nN (ex iN))
@@ -863,66 +1008,6 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
           (⊑-inside (under-root r (trans ir (trans (sym (trans (sym (CH.chain-inst (CH.Base.chain B))) is)) iy))))
       ... | f-hot {h} hh _ _ _ iy =
         proj₂ ok-o (inj₂ (bh-env hh)) (w-map ho-h w) (⊑-inside (under-root h (trans (sym iy) (trans (sym (CH.chain-inst (CH.Base.chain B))) is))))
-
-  -- A LANE ROW PAST THE DROP, OF THE DROPPED INSTANT, WHOSE LANE BEGAN
-  -- THE INSTANT BEFORE THE DROP AND NEVER SHUTS A ROUTE OF IT BEFORE THE
-  -- ROW, HELD ITS ROUTE AT THE DROP: its count there names the instant,
-  -- and one it had stopped would shut it.
-  kept-at : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → ∀ {n} → nameOf (y ⊕ [ sub LS.J ]) ≡ n
-          → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x))
-          → ∀ {u} → u ∈ rx₀ → LaneEmit Q u (instEmit (mark begin) n)
-          → (∀ rs₁ rs₂ → Met (RV.Lane op Q a′) ((rs₁ ++ rs₂) ++ [ (y , out x) ]) → proj₂ (cnt rs₁) ≡ 0
-              → ∀ {q′} → (q′ , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → rootOf y ≡ rootOf q′ → ⊥)
-          → ∀ {c₀} → OC Q rx₀ c₀ → AC.Live [] rx₀ Q × proj₁ c₀ ≡ n × ¬ proj₂ c₀ ≡ 0
-  kept-at rx₀ r₁ {y} {x} {r₂} mt {n} nq {Q} {a′} xo l {u} ui leb@(_ , yb , _ , refl , _) shut {c₀} oc₀ = live₀ , trans nm₀ nq , nz
-    where
-      Z = y ⊕ [ sub LS.J ]
-
-      mw : Met M (rx₀ ++ (r₁ ++ (Z , out (Ln x)) ∷ r₂))
-      mw = subst (Met M) (++-assoc rx₀ r₁ _) mt
-
-      bz : ∀ {k′ e′} → (k′ , e′) ∈ rx₀ → k′ ≺ Z
-      bz i = met-before (rx₀ ++ r₁) mt (∈-++⁺ˡ i)
-
-      open Named rx₀ mw Z bz Q using (name-at; begin-in)
-
-      leZ : LaneEmit Q u (instEmit (mark begin) (nameOf Z))
-      leZ = subst (λ m → LaneEmit Q u (instEmit (mark begin) m)) (sym nq) leb
-
-      nm₀ : proj₁ c₀ ≡ nameOf Z
-      nm₀ = name-at oc₀ [] (++-identityʳ rx₀) (u , ui , leZ)
-
-      ley : LaneEmit Q (Z , out (Ln x)) x
-      ley = a′ , y , xo , refl , l
-
-      live₀ : AC.Live [] rx₀ Q
-      live₀ with ∈-∃++ ui
-      ... | xs , ys , eq =
-        let (own , si , _ , _) = emit-live rx₀ mw xs u ys eq leb
-        in own , subst (λ z → AC.StartIn [] z Q) (sym eq) (++⁺ˡ si) , (λ dn → done-final (rx₀ ++ r₁) mt ley (++⁺ˡ dn)) ,
-           λ (a₁ , b₁ , e , sa , cb) → cut-final (rx₀ ++ r₁) mt ley (a₁ , b₁ ++ r₁ , trans (cong (_++ r₁) e) (++-assoc a₁ b₁ r₁) , sa , ++⁺ˡ cb)
-
-      nz : ¬ proj₂ c₀ ≡ 0
-      nz z = ext oc₀ r₁ λ (c₁ , oc₁ , ws , eq) →
-        shut (lane-rows oc₀) ws (subst (Met (RV.Lane op Q a′)) (cong (_++ [ (y , out x) ]) eq) (own-snoc (rx₀ ++ r₁) mt xo oc₁ ley))
-          (trans (cong proj₂ (cnt-lane oc₀)) z)
-          (subst (λ m → (yb , out (instEmit (mark begin) m)) ∈ lane-rows oc₀) (sym (trans (cong proj₁ (cnt-lane oc₀)) (trans nm₀ nq)))
-            (in-rows′ oc₀ ui leb))
-          (cong (_∙ []) (trans (sym (instant-⊕ y [ sub LS.J ])) (trans (sym (begin-in ui leZ)) (instant-⊕ yb [ sub LS.J ]))))
-
-  -- A DROPPED INSTANT'S LANE ROW PAST THE DROP whose lane held its route
-  -- at the drop: the lanes counter keeps what a live lane holds, which the
-  -- drop left empty.
-  dead-at : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → ∀ {n} → Dry (St rx₀) n → nameOf (y ⊕ [ sub LS.J ]) ≡ n
-          → ∀ {Q} → (∀ {c₀} → OC Q rx₀ c₀ → AC.Live [] rx₀ Q × proj₁ c₀ ≡ n × ¬ proj₂ c₀ ≡ 0) → ⊥
-  dead-at rx₀ r₁ {y} {x} {r₂} mt d nq {Q} kept = oc-total Q rx₀ λ (c₀ , oc₀) →
-    let (lv , cn , nz) = kept oc₀
-        (z , w , eq) = nonnil r₁ (y ⊕ [ sub LS.J ] , out (Ln x)) r₂
-        (_ , sp , t0 , _) = d
-        mx₀ = subst (Met M) (trans (++-assoc rx₀ r₁ _) (cong (rx₀ ++_) eq)) mt
-    in lanes-floor-at rx₀ {proj₁ z} {proj₂ z} {w} ⊤ mx₀ (y ⊕ [ sub LS.J ])
-         (λ i → met-before (rx₀ ++ r₁) mt (∈-++⁺ˡ i)) lv oc₀ (trans cn (sym nq)) nz (λ _ _ → tt) (λ _ → sp)
-         (lanes-of {St rx₀} t0)
 
   -- NO QUEUED LANE'S VALUE IN ITS BURST'S INSTANT, OF A DROPPED INSTANT,
   -- PAST THE DROP, outside the exempt instants: an ended lane handed it a
