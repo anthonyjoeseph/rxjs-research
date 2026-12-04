@@ -772,7 +772,7 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
             → ∀ q₀ → rootOf q ≡ rootOf q₀ → (q₀ , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ rp₁ → ⊥
         fin E se l zs′ ev rp mpE rp₁ rp₂ e₃ ce q₀ qq bp =
           [ (λ eq → Held.shut-end PT.Hp mpE rp₁ (rp₂ ++ [ (c , end) ]) eqP z′ bp′ (∈-++⁺ʳ rp₂ (here refl)) cl-end (rq eq)
-                      (λ ex → nx [ (λ r → inj₁ (trans (sym (rS eq)) r)) , (λ x → inj₂ (exI-root (rS eq) x)) ]′ (exI-move ex)))
+                      (λ ex → nx ([ (λ r → inj₁ (trans (sym (rS eq)) r)) , (λ x → inj₂ (exI-root (rS eq) x)) ]′ (exI-move ex))))
           , (λ sE → nx (inj₁ (trans (rY E l zs′ ev) (proj₂ sE)))) ]′ (proj₂ (proj₂ (proj₂ (sh-prog-end se))))
           where
             c : Pos
