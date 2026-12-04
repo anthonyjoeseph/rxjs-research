@@ -25,7 +25,9 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; FlatOp)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_; cascade; fired; _▸_; instant)
+open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_; _∙_; cascade; fired; _▸_; instant; cmpInstant) renaming (lt to lt′; eq to eq′; gt to gt′)
+open import denotation.Simultaneity using (eqⁱ)
+open import denotation.Laws.Truth using (instant-⊕)
 open import denotation.Events using (Timeline; fresh; <ᵖ-apart)
 open import denotation.EmissionSet using (DenEnv; Ev; out; end; enter; hot; _≺_; _≼_; Proper)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; ⊕-injˡ; ⊕-injʳ; ⊕-identityʳ; W; step; timer; join; InvAt;
@@ -33,7 +35,7 @@ open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; ⊕-injˡ; 
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-trans; ≺-ext; ≺-≼-≺)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; begin)
-open import simultaneous.Routed using (Held; Early; Placed; ExI)
+open import simultaneous.Routed using (Held; Early; Placed; ExI; atI)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.HeldBase using (EnvHeld; module FlatHots; IH; Fresh; Bound; Ann; module Binds; Outside)
 open import simultaneous.HeldBack using (ann-proper)
@@ -143,18 +145,49 @@ module LaneFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     -- NO BINDER STOPS HOLDING A TIMER BINDER'S INSTANT UNDER ITS FIRST
     -- BEGIN: a binder that held the instant at a row past where its
     -- tracker reads ends, or stops holding it, only past that begin and
-    -- outside it; the begin lies past where the timer binder's tracker
-    -- reads.
+    -- outside it.
     -- RECOVERY: git show b017792f restores `timed-one`, the timer binder of
     --   an instant unique, for the binder that stops holding it.
-    begin-under : ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-                → ∀ {n yf af} → Ann (EnvHeld.bound eh J) yf (out af) → proj₂ af ≡ just (instEmit (mark begin) n) → instant yf ≡ cascade t e l
-                → (∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs′ y)
-                → (∀ {y′ e′} → Ann (EnvHeld.bound eh J) y′ e′ → instant y′ ≡ cascade t e l → yf ≼ y′)
-                → ∀ {Y} (Js : Y ∈ Γ) {hq aq} → Ann (EnvHeld.bound eh Js) hq (out aq) → (holds n (proj₁ aq) ∨ holds n (routes-past aq)) ≡ true
-                → instant hq ≡ cascade t e l → Jt Js Tt ≺ hq
-                → ∀ {y′ e′} → Ann (EnvHeld.bound eh Js) y′ e′ → hq ≼ y′ → Stops n e′
-                → Jt J Tt ≺ yf × yf ≺ y′ × (∀ ys → y′ ≡ yf ⊕ ys → ⊥)
+    stop-outside : ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
+                 → ∀ {n yf af} → Ann (EnvHeld.bound eh J) yf (out af) → proj₂ af ≡ just (instEmit (mark begin) n) → instant yf ≡ cascade t e l
+                 → (∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs′ y)
+                 → (∀ {y′ e′} → Ann (EnvHeld.bound eh J) y′ e′ → instant y′ ≡ cascade t e l → yf ≼ y′)
+                 → ∀ {Y} (Js : Y ∈ Γ) {hq aq} → Ann (EnvHeld.bound eh Js) hq (out aq) → (holds n (proj₁ aq) ∨ holds n (routes-past aq)) ≡ true
+                 → instant hq ≡ cascade t e l → Jt Js Tt ≺ hq
+                 → ∀ {y′ e′} → Ann (EnvHeld.bound eh Js) y′ e′ → hq ≼ y′ → Stops n e′
+                 → yf ≺ y′ × (∀ ys → y′ ≡ yf ⊕ ys → ⊥)
+
+  -- A tracker reads at the scan's subscription instant.
+  jt-inst : ∀ {Ls : List Set} {Z} (j : Z ∈ Ls) s → instant (Jt j s) ≡ instant s
+  jt-inst (here _)  s = trans (instant-⊕ (s ⊕ [ ix 0 ]) [ ix 1 ]) (instant-⊕ s [ ix 0 ])
+  jt-inst (there j) s = trans (jt-inst j ((s ⊕ [ ix 1 ]) ⊕ [ ix 1 ])) (trans (instant-⊕ (s ⊕ [ ix 1 ]) [ ix 1 ]) (instant-⊕ s [ ix 1 ]))
+
+  tt-inst : instant Tt ≡ instant P
+  tt-inst = trans (instant-⊕ (((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ]) [ ix 1 ]) (trans (instant-⊕ ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) [ ix 0 ])
+    (trans (instant-⊕ (P ⊕ [ ix 0 ]) [ ix 1 ]) (instant-⊕ P [ ix 0 ])))
+
+  -- Rows of two instants are in the order of their instants.
+  inst-≺ : ∀ {x y x′ y′} → x ≺ y → instant x′ ≡ instant x → instant y′ ≡ instant y → (instant x ≡ instant y → ⊥) → x′ ≺ y′
+  inst-≺ {i ∙ _} {j ∙ _} {_ ∙ _} {_ ∙ _} h refl refl ne with cmpInstant i j in ce
+  ... | lt′ = tt
+  ... | eq′ = ⊥-elim (ne (eqⁱ i j ce))
+  ... | gt′ = h
+
+  -- A TIMER BINDER'S BEGIN LIES PAST WHERE ITS TRACKER READS, AND NO BINDER
+  -- STOPS HOLDING ITS INSTANT UNDER IT: the instant is not the scan's
+  -- subscription's, which a row of another binder's lies past.
+  begin-under : ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
+              → ∀ {n yf af} → Ann (EnvHeld.bound eh J) yf (out af) → proj₂ af ≡ just (instEmit (mark begin) n) → instant yf ≡ cascade t e l
+              → (∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs′ y)
+              → (∀ {y′ e′} → Ann (EnvHeld.bound eh J) y′ e′ → instant y′ ≡ cascade t e l → yf ≼ y′)
+              → ∀ {Y} (Js : Y ∈ Γ) {hq aq} → Ann (EnvHeld.bound eh Js) hq (out aq) → (holds n (proj₁ aq) ∨ holds n (routes-past aq)) ≡ true
+              → instant hq ≡ cascade t e l → Jt Js Tt ≺ hq
+              → ∀ {y′ e′} → Ann (EnvHeld.bound eh Js) y′ e′ → hq ≼ y′ → Stops n e′
+              → Jt J Tt ≺ yf × yf ≺ y′ × (∀ ys → y′ ≡ yf ⊕ ys → ⊥)
+  begin-under J w {yf = yf} fa fb fi ex first Js {hq} aqa hh hi jq ay le st =
+    inst-≺ {Jt Js Tt} {hq} {Jt J Tt} {yf} jq (trans (jt-inst J Tt) (sym (jt-inst Js Tt))) (trans fi (sym hi))
+      (λ eq → ex {P} (trans (sym tt-inst) (trans (sym (jt-inst Js Tt)) (trans eq hi))) (atI refl))
+    , stop-outside J w fa fb fi ex first Js aqa hh hi jq ay le st
 
   -- A LATER REPORT NOT HOLDING THE INSTANT, of a binder that held it at a
   -- reported row, lies past the timer binder's tracker's row of its first

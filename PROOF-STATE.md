@@ -247,13 +247,12 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 Past the scan's last drop of an instant (no tracker holding it), outside
 the exempt instants, no row the scan opens on of it follows. Open: no
 binder that held the instant at a reported row stops holding it under the
-timer binder's begin, which lies past where that binder's tracker reads,
-so its report precedes the scan's drop; a reader's begin copies a binder
+timer binder's begin, so its report precedes the scan's drop; a reader's begin copies a binder
 row holding the instant; a reader's opening row lies under a shown row.
 Per former, over elaborated programs. Settled by proving them, or a
 program refuting one.
 
-Members: `begin-under`, `begin-copied`, `opener-shown`.
+Members: `stop-outside`, `begin-copied`, `opener-shown`.
 
 #### A TIMER IN ITS BINDER
 
