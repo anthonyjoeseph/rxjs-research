@@ -91,6 +91,11 @@ sent-opens (passed {b = b} e)   s-value = b , _ , e , o-value
 sent-opens (routed {b = b} _ e) s-done  = b , _ , e , o-done
 sent-opens minted               ()
 
+-- The scan sends a closing row it reads on alone.
+one-lay : ∀ {B} op {b} {x : IE B} → Opens x → ∀ S → Σ (IE B) λ v → proj₂ (react op S (just (inj₁ (b , x)))) ≡ v ∷ []
+one-lay op o-value S = _ , refl
+one-lay op o-done  S = _ , refl
+
 module CombDrop (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
                (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)
                (hf : ∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
@@ -166,7 +171,7 @@ module CombDrop (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
               (∈-++⁺ˡ (subst (_ ∈_) (sym r₁′≡) (∈-++⁺ʳ w (here refl)))) l-end
               (trans (cong (λ I → nm (I ∙ [])) (proj₁ sp)) nq) (λ x → nx (exI-root (cong (_∙ []) (proj₁ sp)) x))
           place (inj₂ (w , rx₀≡ , post≡)) =
-            dry-tot d (proj₂ (proj₂ (subst (λ r → EndTot r Q) (sym rx₀≡) (last-on r₁ mt ne L sp w post≡))))
+            dry-tot {proj₁ (past op init rx₀)} d (proj₂ (proj₂ (subst (λ r → EndTot r Q) (sym rx₀≡) (last-on r₁ mt ne L sp w post≡))))
   ...     | true = idle (++-split′ rx₀ r₁′ r₁ (z , out (odx n′)) r₂ (sym ea))
     where
       ne : ¬ Ex cs′ Q
@@ -177,7 +182,7 @@ module CombDrop (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
       idle : (Σ _ λ w → r₁ ≡ rx₀ ++ w × r₁′ ≡ w ++ (z , out (odx n′)) ∷ r₂) ⊎ (Σ _ λ w → rx₀ ≡ r₁ ++ (z , out (odx n′)) ∷ w × r₂ ≡ w ++ r₁′) → ⊥
       idle (inj₂ (w , rx₀≡ , r₂≡)) =
-        dry-tot d (proj₂ (proj₂ (subst (λ r → EndTot r Q) (sym rx₀≡) (end-idle r₁ mt mz zq ne h und w r₂≡))))
+        dry-tot {proj₁ (past op init rx₀)} d (proj₂ (proj₂ (subst (λ r → EndTot r Q) (sym rx₀≡) (end-idle r₁ mt mz zq ne h und w r₂≡))))
       idle (inj₁ (w , r₁≡ , r₁′≡)) =
         outer-origin rx₀ w mxz o-close d bk ry yz ny nxy λ (b , bi) →
           let (rsa , rsb , rs≡ , pa , _) = bproj-++ rx₀ (subst (λ r → BProj outerB (opening {A} {B}) OS.J r rs₀) r₁≡ pr₀)
@@ -186,7 +191,7 @@ module CombDrop (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
               (kk , cov) = begun ranA or-end x₀i ny nxy
               (_ , _ , o) = outer-held-at rx₀ ⊤ mxz z bz (λ _ _ → tt) (λ _ → proj₁ (proj₂ d)) nod rsa pa
                                (trans cov (cong (_, suc kk) (sym (trans (⊑-name yz) ny))))
-          in dry-tot d (cong (λ x → x ℕ.+ Flat.lanes S ℕ.+ Flat.held S ℕ.+ Flat.parked S) o)
+          in dry-tot {proj₁ (past op init rx₀)} d (cong (λ x → x ℕ.+ Flat.lanes S ℕ.+ Flat.held S ℕ.+ Flat.parked S) o)
         where
           S = proj₁ (past op init rx₀)
 
@@ -302,7 +307,7 @@ module CombDrop (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   ... | inj₂ (rx₀ , q , x , rx₂ , L₀ , ext′ , refl , e₁ , e₄) with lay-in q 0 _ (subst ((y , _) ∈_) e₄ (∈-++⁺ʳ L₀ (here refl)))
   ...   | j′ , _ , refl , refl , vi with sent-opens (react-sent op (past op init rx₀) x vi) sv
   ...     | _ , _ , refl , o =
-    let rs≡ = trans e₁ (trans (cong (outRows op init rx₀ ++_) (single-lay L₀ e₄)) (++-identityʳ _))
+    let rs≡ = trans e₁ (trans (cong (outRows op init rx₀ ++_) (single-lay L₀ (trans e₄ (cong (lay q 0) (proj₂ (one-lay op o (past op init rx₀))))))) (++-identityʳ _))
         c0′ = subst (λ r → cnt r ≡ (N , 0)) rs≡ c0
     in 0≢1+n (trans (sym (cong proj₂ c0′)) (proj₂ (value-open rx₀ mx o (λ ex → nx (exI-ext (ix 1 ∷ ix j′ ∷ []) (ex-exI ex))))))
 
