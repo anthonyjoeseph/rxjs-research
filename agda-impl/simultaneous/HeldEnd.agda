@@ -361,18 +361,6 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       past≡ : past op init rw ≡ past op o w
       past≡ = past-split op init ra (λ a₁ a₂ eq → end-last I-M a₁ (subst (Met M) eq mw))
 
-      in-w : ∀ r {q x} r′ → w ≡ r ++ (q , out x) ∷ r′ → post ≡ r ++ (q , out x) ∷ (r′ ++ w′)
-      in-w r r′ eq = trans eqw (trans (cong (_++ w′) eq) (++-assoc r _ w′))
-
-      named-w : ∀ r {q x} r′ → w ≡ r ++ (q , out x) ∷ r′ → Names N x
-      named-w r r′ eq = named-b r (r′ ++ w′) (in-w r r′ eq)
-
-      along-w : Along op N o w
-      along-w r r′ eq = along r (r′ ++ w′) (in-w r r′ eq)
-
-      lv-w : OverIn w → Flat.spent (proj₁ (past op o w)) ≡ false
-      lv-w (r , k , b , n′ , r′ , eq) = lv (r , k , b , n′ , r′ ++ w′ , in-w r r′ eq)
-
       ek = ended-keeps (kd ⊓ Flat.lanes S) nl (record S { active = Flat.active S ∸ 1 ; lanes = Flat.lanes S ∸ kd ; dead = true })
              (last-keeps r₁ mt nx L)
 
@@ -441,6 +429,18 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       lv (r , k , b , n′ , r′ , eq) =
         let i = subst (_ ∈_) (sym eq) (∈-++⁺ʳ r (here refl))
         in ⊥-elim (over-before eQ (proj₁ (run-row∈ mx (in-rx i))) (met-before rx₁ mt (in-rx i)) (inst-b i))
+
+      in-w : ∀ r {q x} r′ → w ≡ r ++ (q , out x) ∷ r′ → post ≡ r ++ (q , out x) ∷ (r′ ++ w′)
+      in-w r r′ eq = trans eqw (trans (cong (_++ w′) eq) (++-assoc r _ w′))
+
+      named-w : ∀ r {q x} r′ → w ≡ r ++ (q , out x) ∷ r′ → Names N x
+      named-w r r′ eq = named-b r (r′ ++ w′) (in-w r r′ eq)
+
+      along-w : Along op N o w
+      along-w r r′ eq = along r (r′ ++ w′) (in-w r r′ eq)
+
+      lv-w : OverIn w → Flat.spent (proj₁ (past op o w)) ≡ false
+      lv-w (r , k , b , n′ , r′ , eq) = lv (r , k , b , n′ , r′ ++ w′ , in-w r r′ eq)
 
   -- WITH A LANE RUNNING OR QUEUED AT THE CLOSER'S `outerDone`, the end
   -- still finds a route the scan counts: the lanes' last `laneDone`, past
