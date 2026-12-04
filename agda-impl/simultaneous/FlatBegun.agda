@@ -16,7 +16,7 @@ open import Data.Product using (Σ; _×_; _,_; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 import Relation.Nullary as Nl
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; subst)
-open import Data.Empty using (⊥)
+open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Bool using (true; false; _∧_)
 open import Relation.Nullary using (does; yes; no)
 open import Data.Bool.Properties using (T-≡)
@@ -35,27 +35,34 @@ open import simultaneous.HeldScanned using (run-before)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
 open import simultaneous.HeldIdle using (comb-in)
 open import simultaneous.WaitIdle using (outRows-++)
-open import simultaneous.FlatLanes using (end-last; bump-at)
+open import simultaneous.FlatLanes using (end-last; bump-at; Tg)
 open import simultaneous.ScanAbove using (at-same; unpark-keeps; Keeps)
 open import simultaneous.TimerFirst using (name-inst)
 open import simultaneous.InstEmit using (value; stop; over; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed)
 open import Data.Nat using (suc)
 open import Data.List.Relation.Unary.Any using (there)
 
-open import Tree using (Obs; FlatOp; connect)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_; instant; cascade; fired; _▸_; frame)
+open import Tree using (Obs; FlatOp; connect; flatMap; mergeᶠ; empty; of)
+open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_; instant; cascade; fired; _▸_; frame)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (hot; enter; Proper; DenEnv; ⟦_⟧; approx; module Connecting; out; end; skip; pin; _≺_; _≼_)
+open import denotation.EmissionSet using (EmissionSet; hot; enter; Proper; DenEnv; ⟦_⟧; approx; module Connecting; out; end; skip; pin; _≺_; _≼_)
 open import denotation.Laws using (good-cons; inv-⟦⟧; inv-approx)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvD; _∪ʰ_; ok-step; W; InvAt; _⊑_; ⊑-inside; ⊑-trans; ⊑-snoc⁺; ⊑-≼; ⊕-identityʳ)
+open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvD; _∪ʰ_; ok-step; W; InvAt; world-after; _⊑_; ⊑-inside; ⊑-trans; ⊑-snoc⁺; ⊑-≼; ⊕-identityʳ)
 open import denotation.Laws.Modulus using (≺→≼; ≺-trans; ≺-≼-≺; ≼-trans; ≼-split; ≼-refl; ≺-irrefl)
-open import denotation.Laws.Truth using (instant-⊑)
+open import denotation.Laws.Truth using (instant-⊑; instant-⊕)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Routed using (Held; Early; Placed; ExI; atI; pastI)
 open import simultaneous.InstEmit using (instEmit; mark; begin)
-open import simultaneous.SObs using (Branch)
-open import simultaneous.HeldSrc using (module CombSrc)
+open import simultaneous.SObs using (Branch; outerB; laneB; closeB)
+open import simultaneous.HeldSrc using (module CombSrc; open-mark)
+open import simultaneous.HeldLanes using (module CombLanes)
+open import simultaneous.HeldLaneRoutes using (module LaneRoutes)
+open import simultaneous.LaneFirst using (module CombFirst)
+open import simultaneous.CombSent using (closing-mark)
+open import simultaneous.OpensHeld using (Opens; opens-held)
+open import simultaneous.Routed using (exI-ext; nameOf; nm; c-value)
+open import simultaneous.Readings using (rootOf)
 open import simultaneous.Horizon using (past-sub)
 open import Data.Unit using (tt)
 open import simultaneous.HeldComb using (ev)
@@ -65,9 +72,10 @@ open import simultaneous.FlatSim using (routed)
 open import simultaneous.TimerFirst using (name-eq)
 open import simultaneous.HeldRead using (nameOf-rl)
 open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; exI-at; IH; module FlatHots; shows-ev; Bound; Ann; Rows; Outside;
-  ann-hot-end)
+  ann-hot-end; root-inst; FirstD; fresh-adm)
+open import simultaneous.HeldTrigger using (module Trig; module Cat; module Spots)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; annotate; begun; react; onMark; anew; setAt; Out)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; srcLane; annotate; begun; react; onMark; anew; setAt; Out)
 
 -- A connect's body is exempt in the instants the connect is.
 body-exI : ∀ p {cs y} → ExI ((p ⊕ [ ix 0 ]) ∷ cs) y → ExI (p ∷ cs) y
@@ -183,6 +191,51 @@ at-sent op o ((q , skip) ∷ rx)  = at-sent op o rx
 at-sent op o ((q , pin _) ∷ rx) = at-sent op o rx
 
 ------------------------------------------------------------------------
+-- The outer
+
+-- A stream's first begins survive dropping rows past its end.
+first-proper : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} (eh : EnvHeld ρ env cs) {A} {t : EmissionSet (IE A)} {p}
+             → FirstBegun eh t p → FirstBegun eh (Proper t) p
+first-proper eh T {b} (x , px) nx J wt aE iy iE κ =
+  T x nx J wt aE iy iE λ (w , tw , wb , wE , iw) → κ (w , (tw , λ {c} ce → ≼-trans {w} {b} {c} wb (px ce)) , wb , wE , iw)
+
+-- The binders, read past one more hot.
+eh-there : ∀ {Γ Δ X} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y ∈ Δ} {env : DenEnv Δ} {cs} (t : EmissionSet X) → EnvHeld ρ env cs
+         → EnvHeld (λ i → there (ρ i)) (hot t ∷ env) cs
+eh-there t eh = record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; worlds = EnvHeld.worlds eh ; outside = EnvHeld.outside eh
+                       ; echo = EnvHeld.echo eh ; plain = EnvHeld.plain eh ; first = EnvHeld.first eh }
+
+-- THE TRIGGER KEEPS ITS SOURCE'S FIRST BEGINS: its visible rows are its
+-- second lane's, the source, subscribed in the share's own instant.
+module TrigFirst (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
+                 (g : GoodEnv env) (ok : Ok (Hots env) p) (ep : Early p) (eh : EnvHeld ρ env cs) (fr : Fresh eh p) where
+  open Trig m ρ s env cs p g ok ep (fresh-adm eh) fr
+  open Spots p
+
+  module Ct = Cat G P cb Bk sb≺cb q₁≺cb e₁≺cb (λ y → world-after (InvAt.world I₁ y) (InvAt.real I₁ y)) (λ y → proj₂ (InvAt.pinned I₁ y))
+
+  rP : rootOf P ≡ rootOf p
+  rP = trans (rootOf-ext (p ⊕ [ ix 0 ]) [ ix 1 ]) (rootOf-ext p [ ix 0 ])
+
+  ex₁ : ∀ {y} → ExI (s₁ ∷ cs) y → ExI (P ∷ cs) y
+  ex₁ (atI e)   = atI (trans e (trans (cong rootOf eq-s₁) (trans (rootOf-ext p (ix 1 ∷ last ∷ sub sb ∷ ix 1 ∷ [])) (sym rP))))
+  ex₁ (pastI x) = pastI x
+
+  first : FirstD (eh-there σ₀ eh) (ev m (elab (λ i → there (ρ i)) s) env′) → FirstBegun eh Ct.C P
+  first fd x nx J wt aE iy iE κ =
+    fd s₁ ok₁ fr₁ ep₁ (Ct.row x) (λ e → nx (ex₁ e)) J wt aE iy iE λ (w , iw , wb , wE , ii) → κ (w , Ct.lift iw , wb , wE , ii)
+
+first-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
+              → (g : GoodEnv env) → Ok (Hots env) p → Early p → (eh : EnvHeld ρ env cs) → Fresh eh p
+              → let σ₀ = Proper (enter (ev m empty env) (p ⊕ [ ix 1 ])) in
+                FirstD (eh-there σ₀ eh) (ev m (elab (λ i → there (ρ i)) s) (hot σ₀ ∷ env))
+              → FirstBegun eh (enter (ev m (flatMap (mergeᶠ (just 1)) (λ c → srcLane ρ s c) (of (true ∷ false ∷ []))) (hot σ₀ ∷ env))
+                                     ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ]))
+                              ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ])
+first-trigger nothing  ρ s env cs p g ok ep eh fr fd = TrigFirst.first nothing ρ s env cs p g ok ep eh fr fd
+first-trigger (just n) ρ s env cs p g ok ep eh fr fd = TrigFirst.first (just n) ρ s env cs p g ok ep eh fr fd
+
+------------------------------------------------------------------------
 -- The scan
 
 module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
@@ -191,6 +244,8 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                  (p : Pos) (ok : Ok (Hots env) p) (fr : Fresh eh p) (ep : Early p)
                  (H₁ : Held (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]))
                             ((FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]) ∷ p ∷ cs))
+                 (T₁ : FirstBegun eh (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]))
+                                  (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]))
                  (tp : Placed (Fresh eh) (FlatHots.σ₁ m ρ op f s env p))
                  (L₁ : Lawful (FlatHots.σ₁ m ρ op f s env p)) (L₂ : Lawful (FlatHots.σ₂ m ρ op f s env p))
                  (L₃ : Lawful (FlatHots.σ₃ m ρ op f s env p))
@@ -200,7 +255,11 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                  (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p))
                  (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
   open FlatHots m ρ op f s env p
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (I-M; named; g₃)
+  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
+    using (I-M; named; g₃; I₁; I₃; ok₀′; mq′; toM; outer-shown; lane-shown; module OS; module LS; close-sent; close-marks)
+  open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (RO; module RV; σ₃-lane; sub-at)
+  open LaneRoutes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (σ₃-before)
+  open CombFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lane-first)
 
   -- A BEGIN OF THE SCAN IS ONE A BRANCH'S BEGIN SENT, one lane below it.
   begin-src : ∀ {b n} → scanned b (out (instEmit (mark begin) n))
@@ -219,17 +278,156 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   off-M : ∀ {q a} → M q (out a) → ∀ {Y} (J : Y ∈ Γ) {yE} → Ann (EnvHeld.bound eh J) yE end → Nl.¬ q ⊑ yE
   off-M xq J aE qE = proj₂ ok₃ (inj₂ (inj₂ (inj₂ (inj₂ (ann-hot-end eh J aE))))) (InvAt.world I-M xq) (⊑-inside qE)
 
-  postulate
-    -- A BRANCH'S BEGIN OF A BINDER TIMER'S INSTANT, outside the exempt
-    -- instants, HAS A BRANCH'S BEGIN OF ITS NAME AT OR BEFORE IT, BEFORE
-    -- THE BINDER'S END: a lane subscribed before the instant began it
-    -- before the end (`IH.first`), and so did the outer, whose value
-    -- subscribed a lane in the instant, for its own rows and the closer's.
-    branch-first : ∀ {q br n} → M q (out (just (inj₁ (br , instEmit (mark begin) n)))) → Nl.¬ ExI (P ∷ cs) q
-                 → ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
-                 → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant q ≡ instant yE → instant yE ≡ cascade tm ev′ l′
-                 → Nl.¬ Nl.¬ Σ Pos λ q′ → Σ Branch λ br′ → M q′ (out (just (inj₁ (br′ , instEmit (mark begin) n)))) × q′ ≼ q × q′ ≺ yE
+  -- The flatMap's three connects share the instant of its subscription.
+  rP : rootOf P ≡ rootOf p
+  rP = trans (rootOf-ext p₀₀ [ ix 0 ]) (trans (rootOf-ext p₀ [ ix 0 ]) (trans (rootOf-ext c [ ix 0 ]) (rootOf-ext p [ ix 0 ])))
 
+  ex-trig : ∀ {y} → ExI ((c ⊕ [ ix 1 ]) ∷ p ∷ cs) y → ExI (P ∷ cs) y
+  ex-trig (atI r)           = atI (trans r (trans (rootOf-ext c [ ix 1 ]) (trans (rootOf-ext p [ ix 0 ]) (sym rP))))
+  ex-trig (pastI (atI r))   = atI (trans r (sym rP))
+  ex-trig (pastI (pastI x)) = pastI x
+
+  ex-σ₁ : ∀ {y} → ExI ((c ⊕ [ ix 1 ]) ∷ cs) y → ExI (P ∷ cs) y
+  ex-σ₁ (atI r)   = ex-trig (atI r)
+  ex-σ₁ (pastI x) = pastI x
+
+  ex-σ₃ : ∀ {y} → ExI ((p₀₀ ⊕ [ ix 1 ]) ∷ cs) y → ExI (P ∷ cs) y
+  ex-σ₃ (atI r)   = atI (trans r (trans (rootOf-ext p₀₀ [ ix 1 ]) (sym (rootOf-ext p₀₀ [ ix 0 ]))))
+  ex-σ₃ (pastI x) = pastI x
+
+  -- A binder's end lies under no row of the outer or the lanes.
+  off-σ₁ : ∀ {w a} → σ₁ w (out a) → ∀ {Y} (J : Y ∈ Γ) {yE} → Ann (EnvHeld.bound eh J) yE end → Nl.¬ w ⊑ yE
+  off-σ₁ xw J aE wE = proj₂ (ok-step c ok₀′) (inj₂ (ann-hot-end eh J aE)) (InvAt.world I₁ (proj₁ xw)) (⊑-inside wE)
+
+  off-σ₃ : ∀ {w a} → σ₃ w (out a) → ∀ {Y} (J : Y ∈ Γ) {yE} → Ann (EnvHeld.bound eh J) yE end → Nl.¬ w ⊑ yE
+  off-σ₃ xw J aE wE = proj₂ (ok-step p₀₀ ok₂) (inj₂ (inj₂ (inj₂ (ann-hot-end eh J aE)))) (InvAt.world I₃ (proj₁ xw)) (⊑-inside wE)
+
+  -- Two rows of the outer lie apart.
+  apart₁ : ∀ {w v e e′} → σ₁ w e → σ₁ v e′ → w ≺ v → Nl.¬ w ⊑ v
+  apart₁ {w} xw xv lt ([] , refl)    = ≺-irrefl {w} (subst (w ≺_) (⊕-identityʳ w) lt)
+  apart₁ xw xv lt (_ ∷ _ , refl)     = Lawful.flat L₁ xw xv
+
+  tg-inj : ∀ {b} {x x′ : IE B} → Tg b x ≡ Tg b x′ → x ≡ x′
+  tg-inj refl = refl
+
+  shown : ∀ {z′ e″ k e} → M z′ e″ → z′ ≡ k × e″ ≡ e → M k e
+  shown mo (refl , refl) = mo
+
+  Before : Pos → Pos → Pos → Set
+  Before n q yE = Σ Pos λ q′ → Σ Branch λ br′ → M q′ (out (just (inj₁ (br′ , instEmit (mark begin) n)))) × q′ ≼ q × q′ ≺ yE
+
+  -- AN OUTER BEGIN BEFORE A SOURCE ROW, BEFORE A BINDER'S END, IS ONE THE
+  -- SOURCE MET there.
+  lift-o : ∀ {q a w n} → M q (out a) → σ₁ w (out (instEmit (mark begin) n)) → (w ⊕ [ sub OS.J ]) ≼ q
+         → ∀ {Y} (J : Y ∈ Γ) {yE} → Ann (EnvHeld.bound eh J) yE end → w ≺ yE → Nl.¬ Nl.¬ Before n q yE
+  lift-o {w = w} mq σw wq J {yE} aE wE κ = outer-shown σw (mq′ mq) wq λ (_ , _ , mo , _ , _ , pn) →
+    κ (w ⊕ [ sub OS.J ] , outerB , shown (toM mo) (pn refl) , wq , past-sub (⊑-snoc⁺ w) (≺→≼ {w} {yE} wE) (off-σ₁ σw J aE))
+
+  -- A LANE BEGIN BEFORE A SOURCE ROW, BEFORE A BINDER'S END, IS ONE THE
+  -- SOURCE MET there.
+  lift-l : ∀ {q a w n} → M q (out a) → σ₃ w (out (instEmit (mark begin) n)) → (w ⊕ [ sub LS.J ]) ≼ q
+         → ∀ {Y} (J : Y ∈ Γ) {yE} → Ann (EnvHeld.bound eh J) yE end → w ≺ yE → Nl.¬ Nl.¬ Before n q yE
+  lift-l {w = w} mq σw wq J {yE} aE wE κ = lane-shown σw (mq′ mq) wq λ (_ , _ , mo , _ , _ , pn) →
+    κ (w ⊕ [ sub LS.J ] , laneB , shown (toM mo) (pn refl) , wq , past-sub (⊑-snoc⁺ w) (≺→≼ {w} {yE} wE) (off-σ₃ σw J aE))
+
+  mono-o : ∀ {w y e e′} → σ₁ w e → σ₁ y e′ → w ≼ y → (w ⊕ [ sub OS.J ]) ≼ (y ⊕ [ sub OS.J ])
+  mono-o {w} {y} σw σy wy with ≼-split {w} {y} wy
+  ... | inj₁ lt   = ≺→≼ {w ⊕ [ sub OS.J ]} {y ⊕ [ sub OS.J ]} (OS.mono σw σy lt)
+  ... | inj₂ refl = ≼-refl {w ⊕ [ sub OS.J ]}
+
+  mono-l : ∀ {w y e e′} → σ₃ w e → σ₃ y e′ → w ≼ y → (w ⊕ [ sub LS.J ]) ≼ (y ⊕ [ sub LS.J ])
+  mono-l {w} {y} σw σy wy with ≼-split {w} {y} wy
+  ... | inj₁ lt   = ≺→≼ {w ⊕ [ sub LS.J ]} {y ⊕ [ sub LS.J ]} (LS.mono σw σy lt)
+  ... | inj₂ refl = ≼-refl {w ⊕ [ sub LS.J ]}
+
+  -- The trigger's carried rows follow a begin of their instant.
+  opens₁ : Opens (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ]) (p ∷ cs)
+  opens₁ = opens-held (ev m trig env₀) (c ⊕ [ ix 1 ]) I₁ H₁
+
+  trig-first : FirstBegun eh σ₁ (c ⊕ [ ix 1 ])
+  trig-first = first-proper eh T₁
+
+  -- What a lanes' begin of a binder timer's instant leans on: a lanes'
+  -- begin of its name no later, before the binder's end, or an outer value
+  -- no later in its instant.
+  Leans : Pos → Pos → Pos → Set
+  Leans b n yE = (Σ Pos λ w → σ₃ w (out (instEmit (mark begin) n)) × w ≼ b × w ≺ yE)
+                 ⊎ (Σ Pos λ v → Σ A λ a → Σ Pos λ k → σ₁ v (out (instEmit (value a) k)) × v ≼ b × instant v ≡ instant b)
+
+  postulate
+    -- A LANES' BEGIN IN ITS LANE'S SUBSCRIBE INSTANT LEANS ON AN OUTER VALUE
+    -- of that instant, or on the lanes' begin ahead of the end of the lane
+    -- whose end queued it.
+    sub-first : ∀ {Q a b n} (xo : RO Q (out a)) (l : RV.Lane op Q a b (out (instEmit (mark begin) n))) → RV.Runs op Q
+              → Nl.¬ RV.CutAt op Q b → σ₃ b (out (instEmit (mark begin) n)) → rootOf b ≡ rootOf (sub-at xo l)
+              → Nl.¬ ExI ((p₀₀ ⊕ [ ix 1 ]) ∷ cs) b
+              → ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
+              → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant b ≡ instant yE → instant yE ≡ cascade tm ev′ l′
+              → Nl.¬ Nl.¬ Leans b n yE
+
+  -- A LANES' BEGIN OF A BINDER TIMER'S INSTANT, outside the exempt
+  -- instants, LEANS ON AN EARLIER ONE: its lane's first begin, where the
+  -- lane was subscribed before the instant; else `sub-first`.
+  real-first : ∀ {b n} → σ₃ b (out (instEmit (mark begin) n)) → Nl.¬ ExI ((p₀₀ ⊕ [ ix 1 ]) ∷ cs) b
+             → ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
+             → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant b ≡ instant yE → instant yE ≡ cascade tm ev′ l′
+             → Nl.¬ Nl.¬ Leans b n yE
+  real-first {b} {n} σb nx J wt {yE} aE iy iE =
+    let (Q , a , xo , rn , l , nc) = σ₃-lane σb in pick xo rn l nc (rootOf b ≟ᵖ rootOf (sub-at xo l))
+    where
+      pick : ∀ {Q a} (xo : RO Q (out a)) → RV.Runs op Q → (l : RV.Lane op Q a b (out (instEmit (mark begin) n))) → Nl.¬ RV.CutAt op Q b
+           → Nl.Dec (rootOf b ≡ rootOf (sub-at xo l)) → Nl.¬ Nl.¬ Leans b n yE
+      pick xo rn l nc (yes r) = sub-first xo l rn nc σb r nx J wt aE iy iE
+      pick xo rn l nc (no ne) κ =
+        lane-first xo l l (λ { (atI r) → ne r ; (pastI x) → nx (pastI x) }) J wt aE iy iE λ (w , lw , wb , wE , _) →
+          κ (inj₁ (w , [ (λ lt → σ₃-before xo rn lw nc lt σb (λ ())) , (λ eq → subst (λ z → σ₃ z (out (instEmit (mark begin) n))) (sym eq) σb) ]′ (≼-split {w} {b} wb) , wb , wE))
+
+  -- A BRANCH'S BEGIN OF A BINDER TIMER'S INSTANT, outside the exempt
+  -- instants, HAS A BRANCH'S BEGIN OF ITS NAME AT OR BEFORE IT, BEFORE THE
+  -- BINDER'S END: the outer's first begin, or the lanes', or, for a lane
+  -- subscribed in the instant, the outer's begin ahead of the value that
+  -- subscribed it.  The closer sends no begin.
+  branch-first : ∀ {q br n} → M q (out (just (inj₁ (br , instEmit (mark begin) n)))) → Nl.¬ ExI (P ∷ cs) q
+               → ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
+               → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant q ≡ instant yE → instant yE ≡ cascade tm ev′ l′
+               → Nl.¬ Nl.¬ Before n q yE
+  branch-first {br = outerB} {n} mq nx J wt aE iq iE κ with OS.split (mq′ mq)
+  ... | x , ex , y , refl , σy , _ with open-mark {A} {B} (tg-inj ex) (λ ())
+  ...   | refl =
+    trig-first σy (λ e → nx (exI-ext [ sub OS.J ] (ex-σ₁ e))) J wt aE (trans (sym (instant-⊕ y [ sub OS.J ])) iq) iE
+      λ (w , σw , wy , wE , _) → lift-o mq σw (mono-o σw σy wy) J aE wE κ
+  branch-first {br = laneB} {n} mq nx J wt {yE} aE iq iE κ with LS.split (mq′ mq)
+  ... | x , ex , y , refl , σy , _ with tg-inj ex
+  ...   | refl = real-first σy (λ e → nx (exI-ext [ sub LS.J ] (ex-σ₃ e))) J wt aE iy iE
+                   [ (λ (w , σw , wy , wE) → lift-l mq σw (mono-l σw σy wy) J aE wE κ) , burst ]′
+    where
+      Q = y ⊕ [ sub LS.J ]
+      iy : instant y ≡ instant yE
+      iy = trans (sym (instant-⊕ y [ sub LS.J ])) iq
+      burst : (Σ Pos λ v → Σ A λ a → Σ Pos λ k → σ₁ v (out (instEmit (value a) k)) × v ≼ y × instant v ≡ instant y) → ⊥
+      burst (v , a , k , σv , vy , iv) =
+        opens₁ (proj₁ σv) c-value (λ e → nx (exI-at {y = Q} {v} iQv (ex-trig e))) λ (w₁ , tw₁ , w₁v , iw₁) →
+          trig-first (σw₁ tw₁ w₁v) (λ e → nx (exI-at {y = Q} {w₁} (trans iQv (sym iw₁)) (ex-σ₁ e))) J wt aE
+            (trans iw₁ (trans iv iy)) iE λ (w , σw , ww₁ , wE , _) →
+          lift-o mq σw (ord σw (σw₁ tw₁ w₁v) ww₁ w₁v) J aE wE κ
+        where
+          iQv : instant Q ≡ instant v
+          iQv = trans (instant-⊕ y [ sub LS.J ]) (sym iv)
+          nn : nameOf v ≡ n
+          nn = trans (cong nm (root-inst {v} {Q} (sym iQv))) (sym (named mq))
+          σw₁ : ∀ {w₁} → enter (ev m trig env₀) (c ⊕ [ ix 1 ]) w₁ (out (instEmit (mark begin) (nameOf v))) → w₁ ≺ v
+              → σ₁ w₁ (out (instEmit (mark begin) n))
+          σw₁ {w₁} tw₁ w₁v = subst (λ z → σ₁ w₁ (out (instEmit (mark begin) z))) nn
+                               (tw₁ , λ {c₁} ce → ≺→≼ {w₁} {c₁} (≺-≼-≺ {w₁} {v} {c₁} w₁v (proj₂ σv ce)))
+          ord : ∀ {w w₁} → σ₁ w (out (instEmit (mark begin) n)) → σ₁ w₁ (out (instEmit (mark begin) n)) → w ≼ w₁ → w₁ ≺ v
+              → (w ⊕ [ sub OS.J ]) ≼ Q
+          ord {w} {w₁} σw _ ww₁ w₁v =
+            let wv = [ (λ lt → ≺-trans {w} {w₁} {v} lt w₁v) , (λ eq → subst (_≺ v) (sym eq) w₁v) ]′ (≼-split {w} {w₁} ww₁)
+            in ≺→≼ {w ⊕ [ sub OS.J ]} {Q}
+                 (≺-≼-≺ {w ⊕ [ sub OS.J ]} {v} {Q} (past-sub (⊑-snoc⁺ w) (≺→≼ {w} {v} wv) (apart₁ σw σv wv))
+                   (≼-trans {v} {y} {Q} vy (⊑-≼ (⊑-snoc⁺ y))))
+  branch-first {br = closeB} mq _ _ _ _ _ _ _ with close-sent mq
+  ... | _ , _ , σy , _ = ⊥-elim (closing-mark (close-marks σy) (λ ()) (λ ()))
 
   -- Two rows of the scan's source lie apart.
   m-apart : ∀ {q′ q a a′} → M q′ (out a′) → M q (out a) → q′ ≺ q → Nl.¬ q′ ⊑ q
@@ -309,9 +507,10 @@ first-comb : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ
            → (∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
            → ∀ p → Ok (Hots env) p → Fresh eh p → Early p
            → let open FlatHots m ρ op f s env p in
-             Held (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) ((c ⊕ [ ix 1 ]) ∷ p ∷ cs) → Placed (Fresh eh) σ₁
+             Held (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) ((c ⊕ [ ix 1 ]) ∷ p ∷ cs)
+           → FirstBegun eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ]) → Placed (Fresh eh) σ₁
            → Lawful σ₁ → Lawful σ₂ → Lawful σ₃ → Ok (Hots (hot σ₁ ∷ env₀)) p₀ → Ok (Hots (hot σ₂ ∷ hot σ₁ ∷ env₀)) p₀₀
            → Ok (Hots env′) P → Early P
            → FirstBegun eh scanned P
-first-comb m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ =
-  CombBegun.first m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
+first-comb m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ =
+  CombBegun.first m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃

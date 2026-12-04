@@ -246,10 +246,12 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 
 A program's begin of a binder timer's instant, outside the exempt
 instants, has a first begin of its name before the binder's end
-(`IH.first`). Open: the flatMap's scan (a branch's first begin), and
-lanes/outers inheriting it. Settled by proofs, or a refuting program.
+(`IH.first`). Open: a lanes' begin in its lane's own subscribe instant
+(an outer value of the instant, or, for a queued lane, the begin before
+the end of the lane that queued it), and lanes/outers inheriting it.
+Settled by proofs, or a refuting program.
 
-Members: `branch-first`, `lane-begun`, `outer-begun-end`.
+Members: `sub-first`, `lane-begun`, `outer-begun-end`.
 
 #### THE HELD STREAMS
 
