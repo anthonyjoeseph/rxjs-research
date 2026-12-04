@@ -246,22 +246,22 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 
 Past the scan's last drop of an instant (no tracker holding it), outside
 the exempt instants, no row the scan opens on of it follows. Open: no
-binder that held the instant at a reported row stops holding it under the
-timer binder's begin, so its report precedes the scan's drop; a reader's begin copies a binder
+other binder stops holding the instant in the cascade under the timer
+binder's first begin of it (a scan's `unpark` sends stops `count` takes
+against any name); a reader's begin copies a binder
 row holding the instant; a reader's opening row lies under a shown row.
 Per former, over elaborated programs. Settled by proving them, or a
 program refuting one.
 
-Members: `stop-outside`, `begin-copied`, `opener-shown`.
+Members: `under-other`, `begin-copied`, `opener-shown`.
 
 #### A TIMER IN ITS BINDER
 
-A timer of a binder's own world fires outside its source's exempt bursts,
-the binder shows no subscription mark in its instant, and a silent row of
-the instant lies at or past a shown one. Settled by proving them per
+A binder shows no subscription mark in a timer's instant of its own world,
+and a silent row of the instant lies at or past a shown one. Settled by proving them per
 former, or a program with a silent row first in a timer's instant.
 
-Members: `timer-unexempt`, `timer-unsubscribed`, `silent-shown`.
+Members: `timer-unsubscribed`, `silent-shown`.
 
 #### THE BATCH RANK
 
