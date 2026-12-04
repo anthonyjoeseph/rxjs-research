@@ -19,6 +19,7 @@ open import Data.List.Properties using (++-assoc; ++-identityʳ; ++-cancelˡ; �
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻; ∈-∃++)
 open import Data.List.Relation.Unary.Any using (here; there)
+open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.Maybe using (Maybe; just)
 open import Data.Nat using (ℕ; suc; _+_)
 import Data.Nat as ℕ
