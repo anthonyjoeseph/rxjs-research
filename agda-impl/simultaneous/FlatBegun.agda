@@ -14,7 +14,7 @@ open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 import Relation.Nullary as Nl
-open import Relation.Binary.PropositionalEquality using (trans)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans)
 
 open import Tree using (Obs; FlatOp; connect)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_; instant; cascade; fired; _▸_)
