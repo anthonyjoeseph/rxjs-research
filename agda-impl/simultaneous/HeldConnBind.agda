@@ -48,7 +48,7 @@ import Relation.Nullary as Nl
 open import Data.Product using (Σ; proj₂)
 open import simultaneous.Layers using (run-tail) renaming (run-row to run-row∈)
 open import denotation.Read using (Visible)
-open import denotation.EmissionSet using (out; end; module Connecting)
+open import denotation.EmissionSet using (out; end; skip; pin; module Connecting)
 open import denotation.Laws.Worlds using (ok-step; _⊑_)
 open import denotation.Laws.Worlds using (Anc; anc-lead; anc-view; parent-fun; step-parent; world-anc; real-snoc)
 open import denotation.Laws.Modulus using (ticks)
