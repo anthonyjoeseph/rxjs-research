@@ -560,22 +560,10 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     -- the outer ends in its completion's instant, the trigger's last lane
     -- (`trig`) sending the mark and ending, and the closer sends its mark
     -- in the outer end's instant (`CloseDone`).
+    -- REFUTED: 6c7726fd a completion under the mark: the outer's end lies
+    --   under it, and no outer row lies over or under the outer's end.
     close-follows : ∀ {c n} → σ₂ c (out (instEmit (mark outerDone) n))
                   → ¬ ¬ Σ Pos λ k → Σ Pos λ n₀ → σ₁ k (out (instEmit (mark completed) n₀)) × instant k ≡ instant c
-
-  -- No outer completion lies under the closer's mark: the outer's end
-  -- does, and no row of the outer lies over or under its end.
-  close-follows-false : ∀ {c n} → σ₂ c (out (instEmit (mark outerDone) n))
-                      → ¬ Σ Pos λ k → Σ Pos λ n₀ → σ₁ k (out (instEmit (mark completed) n₀)) × k ⊑ c
-  close-follows-false σc (k , _ , σk , kc) with CD.done-under (proj₁ σc) (_ , refl)
-  ... | y , ry , yc with ⊑-cmp k y kc yc
-  ...   | inj₁ (L.[] , eq) with Lawful.func L₁ σk (subst (λ q → σ₁ q end) (trans eq (⊕-identityʳ k)) ry)
-  ...     | ()
-  close-follows-false σc (k , _ , σk , kc) | y , ry , yc | inj₁ (l L.∷ ls , eq) = Lawful.flat L₁ σk (subst (λ q → σ₁ q end) eq ry)
-  close-follows-false σc (k , _ , σk , kc) | y , ry , yc | inj₂ (L.[] , eq) with Lawful.func L₁ ry (subst (λ q → σ₁ q (out (instEmit (mark completed) _))) (trans eq (⊕-identityʳ y)) σk)
-  ...     | ()
-  close-follows-false σc (k , _ , σk , kc) | y , ry , yc | inj₂ (l L.∷ ls , eq) = Lawful.flat L₁ ry (subst (λ q → σ₁ q (out (instEmit (mark completed) _))) eq σk)
-
 
   -- A CLOSER'S `outerDone` PAST THE DROP, OF AN INSTANT THE OUTER BEGAN
   -- BEFORE IT, outside the exempt instants, NEVER COMES: the outer's end
