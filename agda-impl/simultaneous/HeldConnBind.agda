@@ -252,11 +252,11 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   ec (there i)   = EnvHeld.echo eh i
 
   eh′ : EnvHeld (ext ρ) (hot σ ∷ env) (p ∷ cs)
-  pl : ∀ {X} (i : X ∈ A ∷ Γ) {y r mk n} → Ann (bd i) y (out (r , just (instEmit (mark mk) n))) → Nl.¬ Wrap mk
-  pl (here refl) = plain-elab m ρ s env cs g eh p ok
-  pl (there i)   = EnvHeld.plain eh i
+  pn : ∀ {X} (i : X ∈ A ∷ Γ) {y r mk n} → Ann (bd i) y (out (r , just (instEmit (mark mk) n))) → Nl.¬ Wrap mk
+  pn (here refl) = plain-elab m ρ s env cs g eh p ok
+  pn (there i)   = EnvHeld.plain eh i
 
-  eh′ = record { bound = bd ; apart = ap ; worlds = wd ; outside = od ; echo = ec ; plain = pl }
+  eh′ = record { bound = bd ; apart = ap ; worlds = wd ; outside = od ; echo = ec ; plain = pn }
 
   fr′ : Fresh eh′ (p ⊕ [ ix 0 ])
   fr′ = (body-fresh m ρ s env g p ok , proj₁ (Adm.bare ad fr (λ ())))
