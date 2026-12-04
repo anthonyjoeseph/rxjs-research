@@ -420,7 +420,7 @@ first-connect nothing ρ s b hs hb env cs g eh p ok fr ep {y} {n′} (Connecting
     sh = shows-ev nothing (annotate (elab ρ s)) env g (p ⊕ [ ix 1 ]) (ok-step p ok)
     up : ∀ {w} → w ≼ y → enter (F (hot (Proper (enter S (p ⊕ [ ix 1 ]))))) (p ⊕ [ ix 0 ]) w (out (instEmit (mark begin) n′))
        → enter (ev nothing (elab ρ (connect s b)) env) p w (out (instEmit (mark begin) n′))
-    up wy xw with ≼-split wy
+    up {w} wy xw with ≼-split {w} {y} wy
     ... | inj₁ lt   = ConnRun.lift S F Is IF p ok sh (Connecting.body xb , rr) tt xw lt
     ... | inj₂ refl = Connecting.body xb , rr
 first-connect (just n) ρ s b hs hb env cs g eh p ok fr ep {y} {n′} (Connecting.body xb , rr) nx J wt aE iy iE k =
@@ -439,7 +439,7 @@ first-connect (just n) ρ s b hs hb env cs g eh p ok fr ep {y} {n′} (Connectin
     sh = shows-ev (just n) (annotate (elab ρ s)) env g (p ⊕ [ ix 1 ]) (ok-step p ok)
     up : ∀ {w} → w ≼ y → enter (F (hot (Proper (enter S (p ⊕ [ ix 1 ]))))) (p ⊕ [ ix 0 ]) w (out (instEmit (mark begin) n′))
        → enter (ev (just n) (elab ρ (connect s b)) env) p w (out (instEmit (mark begin) n′))
-    up wy xw with ≼-split wy
+    up {w} wy xw with ≼-split {w} {y} wy
     ... | inj₁ lt   = ConnRun.lift S F Is IF p ok sh (Connecting.body xb , rr) tt xw lt
     ... | inj₂ refl = Connecting.body xb , rr
 

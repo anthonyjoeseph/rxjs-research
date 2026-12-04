@@ -78,7 +78,7 @@ first-conn nothing eh A′ B′ env g p ok ep k {b} {n} (Connecting.body xb , rr
     sh = shows-ev nothing A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok)
     up : ∀ {w} → w ≼ b → enter (F (hot (Proper (enter S (p ⊕ [ ix 1 ]))))) (p ⊕ [ ix 0 ]) w (out (instEmit (mark begin) n))
        → enter (ev nothing (connect A′ B′) env) p w (out (instEmit (mark begin) n))
-    up wb xw with ≼-split wb
+    up {w} wb xw with ≼-split {w} {b} wb
     ... | inj₁ lt   = ConnRun.lift S F Is IF p ok sh (Connecting.body xb , rr) tt xw lt
     ... | inj₂ refl = Connecting.body xb , rr
 first-conn (just m′) eh A′ B′ env g p ok ep k {b} {n} (Connecting.body xb , rr) nx J wt aE iy iE κ =
@@ -96,7 +96,7 @@ first-conn (just m′) eh A′ B′ env g p ok ep k {b} {n} (Connecting.body xb 
     sh = shows-ev (just m′) A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok)
     up : ∀ {w} → w ≼ b → enter (F (hot (Proper (enter S (p ⊕ [ ix 1 ]))))) (p ⊕ [ ix 0 ]) w (out (instEmit (mark begin) n))
        → enter (ev (just m′) (connect A′ B′) env) p w (out (instEmit (mark begin) n))
-    up wb xw with ≼-split wb
+    up {w} wb xw with ≼-split {w} {b} wb
     ... | inj₁ lt   = ConnRun.lift S F Is IF p ok sh (Connecting.body xb , rr) tt xw lt
     ... | inj₂ refl = Connecting.body xb , rr
 
