@@ -325,11 +325,14 @@ module CombTrack (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     past zs {k} pk = ≺-≼-≺ {Jt j Td ⊕ zs} {ya} {k} (before zs) (proj₂ (ann-proper (EnvHeld.bound eh j) ann tt) (proj₁ pk))
 
   -- A DROP'S ROW: of a binder whose every row, and anything under it,
-  -- lies before it, when the drops read that binder before its end.
+  -- lies before it, when the drops read that binder before its end, and
+  -- then under that end.
   Dropped : Pos → ℕ → Set₁
   Dropped y i = Σ Set λ X → Σ (X ∈ Γ) λ j → pos j ≡ i
               × ((∀ zs {k} → Proper (Ann (EnvHeld.bound eh j)) k end → (Jt j Td ⊕ zs) ≺ k)
                  → ∀ {y′ a} → Proper (Ann (EnvHeld.bound eh j)) y′ (out a) → ∀ zs → (y′ ⊕ zs) ≺ y)
+              × ((∀ zs {k} → Proper (Ann (EnvHeld.bound eh j)) k end → (Jt j Td ⊕ zs) ≺ k)
+                 → Σ Pos λ w → Σ Pos λ yE → Proper (Ann (EnvHeld.bound eh j)) yE end × y ≡ yE ⊕ (sub w ∷ ix 1 ∷ ix 0 ∷ []))
 
   -- A TRACKER'S REPORT OF ITS BINDER'S END IS FOLLOWED, in the end's
   -- instant, by that binder's drop.
@@ -422,7 +425,7 @@ module CombTrack (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   track-row {y} {i} {r} x with watch-rep m Γ (λ i → there (there (there (there (ρ i))))) env′ (λ j → Ann (EnvHeld.bound eh j))
                              (λ j → Bound.is (EnvHeld.bound eh j)) (sent-track tk env′ m P x)
   ... | inj₂ l with Drp.drop-under m env′ g₃ Γ 0 ρ′ (λ j → Ann (EnvHeld.bound eh j)) (λ j → Bound.is (EnvHeld.bound eh j)) LT _ l
-  ...   | X , j , e , u = inj₂ (drops-out m Γ 0 ρ′ env′ l , X , j , sym (trans e (+-identityʳ (pos j))) , u)
+  ...   | X , j , e , u , d = inj₂ (drops-out m Γ 0 ρ′ env′ l , X , j , sym (trans e (+-identityʳ (pos j))) , u , d)
   track-row {y} {i} {r} x | inj₁ (_ , j , c , a , w , tc , refl , refl , sp , wc) =
     inj₁ (record { j = j ; idx = sym (+-identityʳ (pos j)) ; ya = c ; a = a ; ann = tc ; held = refl ; J = w ; sits = refl ; spot = sp ; jy = wc })
 

@@ -162,13 +162,16 @@ module Drp (m : Maybe ℕ) {Δ} (env : DenEnv Δ) (g : GoodEnv env) where
       row = proj₁ (proj₂ (proj₂ FE.item-row))
 
   -- EVERY ROW OF A BINDER, AND ANYTHING UNDER IT, LIES BEFORE ITS DROP,
-  -- when the drops read the binder before its end.
+  -- when the drops read the binder before its end; the drop lies under
+  -- that end.
   drop-under : ∀ Γ i (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (T : ∀ {X} → X ∈ Γ → EmissionSet (AIE X))
              → (∀ {X} (j : X ∈ Γ) → lookup env (ρ (∈-map⁺ AIE j)) ≡ hot (Proper (T j)))
              → (∀ {X} (j : X ∈ Γ) → Lawful (Proper (T j)))
              → ∀ s {q x} → enter (ev m (drops Γ i ρ) env) s q (out x)
              → Σ Set λ X → Σ (X ∈ Γ) λ j → proj₁ x ≡ pos j + i
                × ((∀ zs {k} → Proper (T j) k end → (Jt j s ⊕ zs) ≺ k) → ∀ {y a} → Proper (T j) y (out a) → ∀ zs → (y ⊕ zs) ≺ q)
+               × ((∀ zs {k} → Proper (T j) k end → (Jt j s ⊕ zs) ≺ k)
+                  → Σ Pos λ w → Σ Pos λ yE → Proper (T j) yE end × q ≡ yE ⊕ (sub w ∷ ix 1 ∷ ix 0 ∷ []))
   drop-under [] i ρ T hs LT s r = ⊥-elim (none m r)
     where
       none : ∀ m′ {s q x} → enter (ev m′ (drops [] i ρ) env) s q (out x) → ⊥
@@ -177,8 +180,9 @@ module Drp (m : Maybe ℕ) {Δ} (env : DenEnv Δ) (g : GoodEnv env) where
   drop-under (X ∷ Γ) i ρ T hs LT s {q} {x} r
     with merge-out (λ b → ev m (Side Γ i ρ b) env) (Op.of (true ∷ false ∷ [])) s (subst (λ d → enter d s q (out x)) (drp-op Γ i ρ) r)
   ... | _ , true , oq , l , _ with tf-true oq
-  ...   | refl = X , here refl , cong proj₁ (own-row _ l) , λ past ry zs → OwnCD.under-done _ past ry l tt zs
+  ...   | refl = X , here refl , cong proj₁ (own-row _ l) , (λ past ry zs → OwnCD.under-done _ past ry l tt zs)
+                 , λ past → let (yE , rE , eq) = OwnCD.done-at _ past l tt in _ , yE , rE , eq
     where open Own Γ i ρ (T (here refl)) (hs (here refl)) (LT (here refl))
   drop-under (X ∷ Γ) i ρ T hs LT s {q} {x} r | _ , false , oq , l , _ with tf-false oq
   ... | refl with drop-under Γ (suc i) (λ j → ρ (there j)) (λ j → T (there j)) (λ j → hs (there j)) (λ j → LT (there j)) _ l
-  ...   | Y , j , e , u = Y , there j , trans e (+-suc (pos j) i) , u
+  ...   | Y , j , e , u , d = Y , there j , trans e (+-suc (pos j) i) , u , d

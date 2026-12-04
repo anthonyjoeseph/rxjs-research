@@ -253,7 +253,7 @@ row holding the instant; a reader's opening row lies under a shown row; a
 timer opens its instant with a begin. Per former, over elaborated
 programs. Settled by proving them, or a program refuting one.
 
-Members: `begin-before`, `begin-copied`, `opener-shown`, `timer-begun`.
+Members: `begin-under`, `begin-copied`, `opener-shown`, `timer-begun`.
 
 #### THE BATCH RANK
 
