@@ -477,8 +477,8 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     oo-open : OuterOpen outerOpen
     oo-done : OuterOpen completed
 
-  -- NO READER'S OPENING ROW LIES UNDER A QUIET ROW OF A TIMER BINDER'S
-  -- INSTANT: under a mark or a silent row the outer and the lanes send no
+  -- NO READER'S OPENING ROW LIES UNDER A BINDER'S QUIET ROW OF A TIMER
+  -- BINDER'S INSTANT: under a mark or a silent row the outer and the lanes send no
   -- value and no end (each program's `IH.echo`), and each opening row
   -- answers one, lying under it.
   postulate
@@ -486,21 +486,21 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     -- lies below it (`RV.Lane`, `lane-begins`); the lane program echoes.
     lane-quiet : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z x} → (Z , out (Ln x)) ∈ rest → LRow x → ¬ ExI cs′ Z
                 → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-                → ∀ {y e′} → Proper (Ann (EnvHeld.bound eh J)) y e′ → Quiet e′ → y ⊑ Z → instant y ≡ cascade t e l → ⊥
+                → ∀ {Y} (Js : Y ∈ Γ) {y e′} → Proper (Ann (EnvHeld.bound eh Js)) y e′ → Quiet e′ → y ⊑ Z → instant y ≡ cascade t e l → ⊥
     -- The outer's opening mark answers the trigger's value or end, below
     -- it (`ro-row`, `outer-shown`); the trigger echoes as its source does.
     outer-quiet : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z mk n′} → (Z , out (just (inj₁ (outerB , instEmit (mark mk) n′)))) ∈ rest → OuterOpen mk
                 → ¬ ExI cs′ Z
                 → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-                → ∀ {y e′} → Proper (Ann (EnvHeld.bound eh J)) y e′ → Quiet e′ → y ⊑ Z → instant y ≡ cascade t e l → ⊥
+                → ∀ {Y} (Js : Y ∈ Γ) {y e′} → Proper (Ann (EnvHeld.bound eh Js)) y e′ → Quiet e′ → y ⊑ Z → instant y ≡ cascade t e l → ⊥
     -- The closer's mark answers the outer's end, below it.
     close-quiet : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z n′} → (Z , out (just (inj₁ (closeB , instEmit (mark outerDone) n′)))) ∈ rest → ¬ ExI cs′ Z
                 → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-                → ∀ {y e′} → Proper (Ann (EnvHeld.bound eh J)) y e′ → Quiet e′ → y ⊑ Z → instant y ≡ cascade t e l → ⊥
+                → ∀ {Y} (Js : Y ∈ Γ) {y e′} → Proper (Ann (EnvHeld.bound eh Js)) y e′ → Quiet e′ → y ⊑ Z → instant y ≡ cascade t e l → ⊥
 
   opener-quiet : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z e₀} → (Z , e₀) ∈ rest → Opener e₀ → ¬ ExI cs′ Z
                 → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-                → ∀ {y e′} → Proper (Ann (EnvHeld.bound eh J)) y e′ → Quiet e′ → y ⊑ Z → instant y ≡ cascade t e l → ⊥
+                → ∀ {Y} (Js : Y ∈ Γ) {y e′} → Proper (Ann (EnvHeld.bound eh Js)) y e′ → Quiet e′ → y ⊑ Z → instant y ≡ cascade t e l → ⊥
   opener-quiet rx₀ mx zi (o-lane lr) = lane-quiet rx₀ mx zi lr
   opener-quiet rx₀ mx zi o-outer     = outer-quiet rx₀ mx zi oo-open
   opener-quiet rx₀ mx zi o-done      = outer-quiet rx₀ mx zi oo-done
@@ -520,9 +520,9 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   opener-shown rx₀ mx zi oz nx J w {y} {out (r , nothing)} (a , _) yZ iy = inj₁ (y , _ , a , v-end , yZ , iy)
   opener-shown rx₀ mx zi oz nx J w {y} {out (r , just (instEmit (value v) n))} (a , _) yZ iy = inj₁ (y , _ , a , v-value , yZ , iy)
   opener-shown rx₀ mx zi oz nx J w {y} {end} (a , _) yZ iy = inj₂ (y , a , yZ , iy)
-  opener-shown rx₀ mx zi oz nx J w {y} {out (r , just (instEmit (mark mk) n))} pa yZ iy = ⊥-elim (opener-quiet rx₀ mx zi oz nx J w pa q-mark yZ iy)
-  opener-shown rx₀ mx zi oz nx J w {y} {skip} pa yZ iy = ⊥-elim (opener-quiet rx₀ mx zi oz nx J w pa q-skip yZ iy)
-  opener-shown rx₀ mx zi oz nx J w {y} {pin q} pa yZ iy = ⊥-elim (opener-quiet rx₀ mx zi oz nx J w pa q-pin yZ iy)
+  opener-shown rx₀ mx zi oz nx J w {y} {out (r , just (instEmit (mark mk) n))} pa yZ iy = ⊥-elim (opener-quiet rx₀ mx zi oz nx J w J pa q-mark yZ iy)
+  opener-shown rx₀ mx zi oz nx J w {y} {skip} pa yZ iy = ⊥-elim (opener-quiet rx₀ mx zi oz nx J w J pa q-skip yZ iy)
+  opener-shown rx₀ mx zi oz nx J w {y} {pin q} pa yZ iy = ⊥-elim (opener-quiet rx₀ mx zi oz nx J w J pa q-pin yZ iy)
 
   postulate
     -- A LANE'S VALUE OR COMPLETION PAST ITS BURST, outside the exempt
