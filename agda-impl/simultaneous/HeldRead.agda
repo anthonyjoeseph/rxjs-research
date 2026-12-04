@@ -50,7 +50,7 @@ open import Data.List.Relation.Unary.All using (lookup) renaming ([] to []ᵉ; _
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (just; nothing)
 open import Data.Product using (Σ; _×_; _,_)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 
 open import Tree using (connected)
@@ -477,9 +477,7 @@ read-at {X} b p {y} {x} r = row-hot (subst (λ D → enter (RD D) p y (out x)) (
         clash : true ≡ false → ⊥
         clash ()
         fst : ∀ {k a} → enter (hot (Proper (Ann b))) p k (out a) → (q₁ ⊕ [ sub p ]) ≼ k
-        fst with fs
-        ... | inj₁ (_ , mn)          = mn
-        ... | inj₂ (st′ , a′ , eq) = ⊥-elim (clash (trans (sym t₀) (trans (cong proj₁ eq) (js-false st′ a′))))
+        fst x′ = [ (λ (_ , mn) → mn x′) , (λ (st′ , a′ , eq) → ⊥-elim (clash (trans (sym t₀) (trans (cong proj₁ eq) (js-false st′ a′))))) ]′ fs
         pk : proj₂ (cnt pre) ≡ suc (proj₁ (proj₂ (jl-in rt e ji)))
         pk = trans (cong proj₂ (sym rc)) (proj₂ (proj₂ (jl-in rt e ji)))
         sent : Σ Pos λ q′ → (q′ , out (instEmit (mark begin) (nameOf y))) ∈ pre

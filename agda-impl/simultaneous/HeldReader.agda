@@ -70,7 +70,7 @@ open import simultaneous.HeldTake using (name-ext; ex-ext)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.HeldBase using (Bound; Ann; Gap; EnvHeld; Fresh; apart-all; ann-hot; AShown; a-value; a-end; ann-ev;
   fresh-adm)
-open import simultaneous.HeldRead using (read-at; read-end-at)
+open import simultaneous.HeldRead using (read-at; read-end-at; Joined)
 open import simultaneous.Routed using (Adm)
 import simultaneous.Routed as Rt
 open import simultaneous.InstEmit using (laneDone)
@@ -620,15 +620,15 @@ module ReadPlaced {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {en
 
   Read : Pos → IE A → Set
   Read y x = Σ Pos λ q₁ → Σ Routes λ r → Σ (Maybe (IE A)) λ me → Ann b q₁ (out (r , me)) × p ≺ q₁ × Rl y (q₁ ⊕ [ sub p ])
-             × (me ≡ just x ⊎ x ≡ instEmit (mark begin) (nameOf y))
+             × (me ≡ just x ⊎ (x ≡ instEmit (mark begin) (nameOf y) × Joined b p q₁ y))
 
   read-val : ∀ {y a n} → Read y (instEmit (value a) n) → Fresh eh y
   read-val (q₁ , r , _ , aq , pq , (ws , refl) , inj₁ refl) = joined aq a-value pq ws
-  read-val (_ , _ , _ , _ , _ , _ , inj₂ ())
+  read-val (_ , _ , _ , _ , _ , _ , inj₂ (() , _))
 
   read-done : ∀ {y k n} → Read y (instEmit (mark (laneDone k)) n) → ⊥
   read-done (_ , _ , _ , aq , _ , _ , inj₁ refl) = no-done aq
-  read-done (_ , _ , _ , _ , _ , _ , inj₂ ())
+  read-done (_ , _ , _ , _ , _ , _ , inj₂ (() , _))
 
   read-fin : ∀ {y} → (Σ Pos λ c → Ann b c end × p ≺ c × y ≡ c ⊕ [ sub p ]) ⊎ y ≡ p ⊕ [ last ] → Fresh eh y
   read-fin (inj₁ (c , ce , pc , refl)) = subst (Fresh eh) (⊕-identityʳ (c ⊕ [ sub p ])) (joined ce a-end pc [])

@@ -54,7 +54,6 @@ open import simultaneous.HeldBase using (sandwich)
 open import denotation.Laws.Worlds using (⊕-identityʳ)
 open import denotation.Laws.Modulus using (≼-split; ≺-irrefl; ≼-refl; ≺→≼)
 open import simultaneous.Horizon using (past-sub)
-open import Data.Sum using (_⊎_)
 open import simultaneous.HeldRead using (Rl)
 open import denotation.Events using (<ᵖ-apart)
 open import denotation.EmissionSet using (_≼_)
@@ -165,13 +164,13 @@ module ReadBegun {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env
       iw = trans (instant-⊑ (⊑-snoc⁺ q′))
              (name-eq {q′} {q₁} (trans (sym (Held.named (held-src b) sq′)) (nameOf-rl (Rl-trans yq ([ sub p ] , refl)))))
       wq : w″ ≺ q₁
-      wq = ≺-≼-≺ {w″} {w} {q₁} (apart (InvAt.flat IS) q′ [ sub (AnnConn.sb b) ] sw (run-before pre run i) sq′) (⊑-≼ qw)
+      wq = ≺-≼-≺ {w″} {w} {q₁} (apart {t = Src b} (λ a c → InvAt.flat IS a c) q′ [ sub (AnnConn.sb b) ] sw (run-before pre run i) sq′) (⊑-≼ qw)
       go : ∀ r′ → Ann b w″ (out (r′ , just (instEmit (mark begin) (nameOf y)))) → ⊥
       go r′ aw with ≼-or-≻ w″ p
       ... | inj₁ le = ne (trans (instant-⊑ qy) (trans (sym iw) (at-p w″ le pq iw)))
       ... | inj₂ pw =
         fst (Show.hot-row b p ng pw aw)
-          (≺-≼-≺ {w″ ⊕ [ sub p ]} {q₁} {q₁ ⊕ [ sub p ]} (apart (InvAt.flat IA) w″ [ sub p ] aq wq aw) (⊑-≼ (⊑-snoc⁺ q₁)))
+          (≺-≼-≺ {w″ ⊕ [ sub p ]} {q₁} {q₁ ⊕ [ sub p ]} (apart {t = Ann b} (λ a c → InvAt.flat IA a c) w″ [ sub p ] aq wq aw) (⊑-≼ (⊑-snoc⁺ q₁)))
 
   -- A begin the reader copies from an annotated begin: the binder's first
   -- begin of the instant, copied, or the subscription's instant.
@@ -199,9 +198,9 @@ module ReadBegun {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env
            , trans (instant-⊑ (wv wb)) (trans iw (sym (instant-⊑ qy))) )
 
   first : FirstBegun eh T′ p
-  first x nx J wt aE iy iE κ with read-at b p x
+  first {y} x nx J wt aE iy iE κ with read-at b p x
   ... | q₁ , r , me , aq , pq , yq , inj₁ refl = from aq pq yq x nx J wt aE iy iE κ
-  ... | q₁ , r , me , aq , pq , yq , inj₂ (refl , jn) = joined aq pq yq jn (λ e → nx (atI (root-inst e)))
+  ... | q₁ , r , me , aq , pq , yq , inj₂ (refl , jn) = joined aq pq yq jn (λ e → nx (atI (root-inst {y} {p} e)))
 
 first-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ) (env : DenEnv Δ) cs → GoodEnv env
                 → (eh : EnvHeld ρ env cs) → FirstD eh (ev m (elab ρ (connected i)) env)
