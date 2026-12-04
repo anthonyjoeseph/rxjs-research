@@ -483,7 +483,7 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       zeq : z ≡ z₀ ⊕ [ sub w′ ]
       zeq = proj₂ (proj₂ (proj₂ zc))
 
-      du = CD.done-under (proj₁ σz)
+      du = CD.done-under (proj₁ σz) (_ , refl)
       y = proj₁ du
       ry : σ₁ y end
       ry = proj₁ (proj₂ du)
