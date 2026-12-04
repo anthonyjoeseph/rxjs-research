@@ -359,7 +359,7 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
   -- A begin of an instant holds it past.
   begin-holds : ∀ {X n} (af : AIE X) → proj₂ af ≡ just (instEmit (mark begin) n) → holds n (routes-past af) ≡ true
-  begin-holds {n = n} (r , just _) refl = subst (λ c → holds n c ≡ true) (sym (proj₂ (beg-open r n))) (holds-suc n (proj₁ (beg-open r n)))
+  begin-holds {X} {n} (r , just _) refl = subst (λ c → holds n c ≡ true) (sym (proj₂ (beg-open {X} r n))) (holds-suc n (proj₁ (beg-open {X} r n)))
 
   -- AN INSTANT'S ROOT BINDER AT THE DROP: a binder whose tracker reported,
   -- before the drop, its begin of the instant, and whose shown row
