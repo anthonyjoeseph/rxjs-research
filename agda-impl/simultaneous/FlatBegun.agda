@@ -58,7 +58,7 @@ open import simultaneous.SObs using (Branch; outerB; laneB; closeB)
 open import simultaneous.HeldSrc using (module CombSrc; open-mark)
 open import simultaneous.HeldLanes using (module CombLanes)
 open import simultaneous.HeldLaneRoutes using (module LaneRoutes)
-open import simultaneous.LaneFirst using (module CombFirst)
+open import simultaneous.CombFirst using (module CombFirst)
 open import simultaneous.CombSent using (closing-mark)
 open import simultaneous.OpensHeld using (Opens; opens-held)
 open import simultaneous.Routed using (exI-ext; nameOf; nm; c-value)
@@ -364,7 +364,7 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
             → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant b ≡ instant yE → instant yE ≡ cascade tm ev′ l′
             → Nl.¬ Nl.¬ Leans b n yE
   sub-first {Q} {a} {b} {n} xo l rn nc σb rb nx J wt {yE} aE iy iE κ =
-    sub-lean xo l (λ e → nx (exI-at {b} {S} iSb′ e)) J wt aE (trans iSb iy) iE
+    sub-lean xo l (λ e → nx (exI-at {y = b} {S} iSb′ e)) J wt aE (trans iSb iy) iE
       [ (λ (v , a′ , k , σv , vS , ivS) → κ (inj₂ (v , a′ , k , σv , ≺→≼ {v} {b} (≺-trans {v} {S} {b} vS Sb) , trans ivS iSb)))
       , (λ (q₀ , a₀ , w , x₀ , rn₀ , nc₀ , lw , wS , wE) → κ (inj₁
           ( w
