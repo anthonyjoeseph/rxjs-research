@@ -38,7 +38,7 @@ open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.Unit using (tt)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.HeldConnect using (early-inst; module ConnRun; rootOf-ext)
-open import simultaneous.HeldBase using (EnvHeld; Fresh; Begun; IH; module FlatHots; carried-vis; shows-ev; Bound; Ann; Rows; Outside)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; Begun; IH; module FlatHots; carried-vis; shows-ev; Bound; Ann; Rows; Outside; ann-hot-end)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; annotate)
 
@@ -128,17 +128,9 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                  → nameOf y ≡ n → q ≺ y → Nl.¬ q ⊑ y
                  → Nl.¬ Nl.¬ Σ Pos λ w → scanned w (out (instEmit (mark begin) n)) × (w ≺ q ⊎ q ⊑ w) × instant w ≡ instant y
 
-  -- A binder's end is a hot row: its hot is read past it.
-  end-hot : ∀ {Y} (J : Y ∈ Γ) {yE} → Ann (EnvHeld.bound eh J) yE end → Hots env yE
-  end-hot J aE =
-    hots-at env (ρ (∈-map⁺ AIE J)) (Bound.is b) (aE , λ ce cq → pinby-vis tt (InvAt.quiet IA ce aE cq))
-    where
-      b  = EnvHeld.bound eh J
-      IA = inv-ev (Bound.m b) (annotate (Bound.src b)) (Bound.env b) (Bound.good b) (Bound.at b ⊕ [ ix 1 ]) (ok-step (Bound.at b) (Bound.ok b))
-
   -- A binder's end lies under no row of the scan's source.
   off-M : ∀ {q a} → M q (out a) → ∀ {Y} (J : Y ∈ Γ) {yE} → Ann (EnvHeld.bound eh J) yE end → Nl.¬ q ⊑ yE
-  off-M xq J aE qE = proj₂ ok₃ (inj₂ (inj₂ (inj₂ (inj₂ (end-hot J aE))))) (InvAt.world I-M xq) (⊑-inside qE)
+  off-M xq J aE qE = proj₂ ok₃ (inj₂ (inj₂ (inj₂ (inj₂ (ann-hot-end eh J aE))))) (InvAt.world I-M xq) (⊑-inside qE)
 
   begun : Begun eh scanned P
   begun {y} x c nx J wt {yE} aE iy iE κ =
