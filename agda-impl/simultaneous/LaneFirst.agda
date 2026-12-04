@@ -263,7 +263,7 @@ module LaneFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                       (sub-exI (λ i → there (there (there (there (there i))))) (∈-exI (Bound.under b (here refl)) refl))
       prem : ∀ {y′} → Outside Γ (Off (λ j → Ann (EnvHeld.bound eh j)) k yf) j y′ → ⊥
       prem o with outside-at Γ (Off (λ j → Ann (EnvHeld.bound eh j)) k yf) j o
-      ... | _ , k′ , lt′ , (_ , ak , uk , nf) = nf (echo-go f J w k fa fk fi ex k′ (step-le f le lt′) ak uk)
+      ... | _ , k′ , lo , (_ , ak , uk , nf) = nf (echo-go f J w k fa fk fi ex k′ (step-le f le lo) ak uk)
   ... | tri> _ _ gt = ⊥-elim (timer-alone J j gt w (e′ , ann-proper (EnvHeld.bound eh j) a v) (trans (instant-⊕ yf zs) fi))
   ... | tri≈ _ q _ with pos-inj J j (sym q)
   ...   | same = own zs a
