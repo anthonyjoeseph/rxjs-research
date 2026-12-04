@@ -31,16 +31,21 @@ open import simultaneous.SObs using (Flat)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Reach using (module Reached)
 open import simultaneous.HeldComb using (past; init; outRows; lay; laid-in; laid)
-open import simultaneous.HeldScanned using (run-before; run-init)
+open import simultaneous.HeldScanned using (run-before)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
 open import simultaneous.HeldIdle using (comb-in)
 open import simultaneous.WaitIdle using (outRows-++)
-open import simultaneous.FlatLanes using (end-last)
+open import simultaneous.FlatLanes using (end-last; bump-at)
+open import simultaneous.ScanAbove using (at-same; unpark-keeps; Keeps)
+open import simultaneous.TimerFirst using (name-inst)
+open import simultaneous.InstEmit using (value; stop; over; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed)
+open import Data.Nat using (suc)
+open import Data.List.Relation.Unary.Any using (there)
 
 open import Tree using (Obs; FlatOp; connect)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_; instant; cascade; fired; _▸_)
+open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_; instant; cascade; fired; _▸_; frame)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (hot; enter; Proper; DenEnv; ⟦_⟧; approx; module Connecting; out; end; _≺_; _≼_)
+open import denotation.EmissionSet using (hot; enter; Proper; DenEnv; ⟦_⟧; approx; module Connecting; out; end; skip; pin; _≺_; _≼_)
 open import denotation.Laws using (good-cons; inv-⟦⟧; inv-approx)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvD; _∪ʰ_; ok-step; W; InvAt; _⊑_; ⊑-inside; ⊑-trans; ⊑-snoc⁺; ⊑-≼; ⊕-identityʳ)
@@ -62,7 +67,7 @@ open import simultaneous.HeldRead using (nameOf-rl)
 open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; exI-at; IH; module FlatHots; shows-ev; Bound; Ann; Rows; Outside;
   ann-hot-end)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; annotate; begun)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; annotate; begun; react; onMark; anew; setAt; Out)
 
 -- A connect's body is exempt in the instants the connect is.
 body-exI : ∀ p {cs y} → ExI ((p ⊕ [ ix 0 ]) ∷ cs) y → ExI (p ∷ cs) y
@@ -117,6 +122,67 @@ first-conn (just m′) eh A′ B′ env g p ok ep k {b} {n} (Connecting.body xb 
     ... | inj₂ refl = Connecting.body xb , rr
 
 ------------------------------------------------------------------------
+-- The scan's instant
+
+frame-not : ∀ {t e l} → frame ≡ cascade t e l → ⊥
+frame-not ()
+
+-- A begin keeps the scan's instant, or sends a begin of the new one.
+begun-at : ∀ {B} b n s → Flat.at (proj₁ (begun {B} b n s)) ≡ Flat.at s
+         ⊎ (n ≡ Flat.at (proj₁ (begun {B} b n s)) × proj₂ (begun {B} b n s) ≡ instEmit (mark begin) n ∷ [])
+begun-at b n s with does (n ≟ᵖ Flat.at s) ∧ Flat.spent s
+... | true  = inj₁ refl
+... | false with does (n ≟ᵖ Flat.at s)
+...   | true  = inj₁ (bump-at b suc s)
+...   | false = inj₂ (sym (bump-at b suc (anew n s)) , refl)
+
+-- What a step sends a begin of when it moves the instant.
+Moved : ∀ {B} → Flat Pos → Out B → Set
+Moved s o = Flat.at (proj₁ o) ≡ Flat.at s ⊎ instEmit (mark begin) (Flat.at (proj₁ o)) ∈ proj₂ o
+
+mark-at : ∀ {B} op b m n s → Moved s (onMark {B} op b s m n)
+mark-at op b begin n s with begun-at b n s
+... | inj₁ e        = inj₁ e
+... | inj₂ (e , e₂) = inj₂ (subst (instEmit (mark begin) (Flat.at (proj₁ (begun b n s))) ∈_) (sym e₂) (here (cong (instEmit (mark begin)) (sym e))))
+mark-at {B} op b stop          n s = inj₁ (at-same {B} op b stop n s (λ ()))
+mark-at {B} op b over          n s = inj₁ (at-same {B} op b over n s (λ ()))
+mark-at {B} op b outerDone     n s = inj₁ (at-same {B} op b outerDone n s (λ ()))
+mark-at {B} op b outerOpen     n s = inj₁ (at-same {B} op b outerOpen n s (λ ()))
+mark-at {B} op b outerClose    n s = inj₁ (at-same {B} op b outerClose n s (λ ()))
+mark-at {B} op b laneStart     n s = inj₁ (at-same {B} op b laneStart n s (λ ()))
+mark-at {B} op b (laneDone kd) n s = inj₁ (at-same {B} op b (laneDone kd) n s (λ ()))
+mark-at {B} op b burstEnd      n s = inj₁ (at-same {B} op b burstEnd n s (λ ()))
+mark-at {B} op b subscribed    n s = inj₁ (at-same {B} op b subscribed n s (λ ()))
+mark-at {B} op b completed     n s = inj₁ (at-same {B} op b completed n s (λ ()))
+
+react-at : ∀ {B} op (o : Out B) x → Moved (proj₁ o) (react op o x)
+react-at op o (just (inj₁ (b , instEmit (value v) n))) = inj₁ refl
+react-at op o (just (inj₁ (b , instEmit (mark m) n)))  = mark-at op b m n (proj₁ o)
+react-at op o (just (inj₂ (i , r)))                    =
+  inj₁ (Keeps.at≡ (unpark-keeps _ (record (proj₁ o) { live = setAt i r (Flat.live (proj₁ o)) })))
+react-at op o nothing                                  = inj₁ refl
+
+lay-at : ∀ {B} q j {v} (xs : List (IE B)) → v ∈ xs → Σ Pos λ w → (w , out v) ∈ lay q j xs
+lay-at q j (x ∷ xs) (here refl) = _ , here refl
+lay-at q j (x ∷ xs) (there i)   = let (w , wi) = lay-at q (suc j) xs i in w , there wi
+
+-- THE SCAN'S INSTANT IS ITS FIRST, OR ONE IT SENT A BEGIN OF: only a
+-- begin it sends moves it.
+at-sent : ∀ {B} op (o : Out B) rx → Flat.at (proj₁ (past op o rx)) ≡ Flat.at (proj₁ o)
+        ⊎ Σ Pos λ w → (w , out (instEmit (mark begin) (Flat.at (proj₁ (past op o rx))))) ∈ outRows op o rx
+at-sent op o [] = inj₁ refl
+at-sent op o ((q , out x) ∷ rx) with at-sent op (react op o x) rx
+... | inj₂ (w , i) = inj₂ (w , ∈-++⁺ʳ (lay q 0 (proj₂ (react op o x))) i)
+... | inj₁ e with react-at op o x
+...   | inj₁ e′ = inj₁ (trans e e′)
+...   | inj₂ i  =
+  let (w , wi) = lay-at q 0 (proj₂ (react op o x)) (subst (λ a → instEmit (mark begin) a ∈ proj₂ (react op o x)) (sym e) i)
+  in inj₂ (w , ∈-++⁺ˡ wi)
+at-sent op o ((q , end) ∷ rx)   = inj₁ refl
+at-sent op o ((q , skip) ∷ rx)  = at-sent op o rx
+at-sent op o ((q , pin _) ∷ rx) = at-sent op o rx
+
+------------------------------------------------------------------------
 -- The scan
 
 module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
@@ -164,11 +230,6 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                  → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant q ≡ instant yE → instant yE ≡ cascade tm ev′ l′
                  → Nl.¬ Nl.¬ Σ Pos λ q′ → Σ Branch λ br′ → M q′ (out (just (inj₁ (br′ , instEmit (mark begin) n)))) × q′ ≼ q × q′ ≺ yE
 
-    -- A SPENT SCAN SENT A BEGIN OF ITS INSTANT: an over spends it, and
-    -- every over of its source follows a begin, which the unspent scan
-    -- sent, setting its instant.
-    spent-begun : ∀ {rx} → Met M rx → Flat.spent (proj₁ (past op init rx)) ≡ true
-                → Nl.¬ Nl.¬ Σ Pos λ w → (w , out (instEmit (mark begin) (Flat.at (proj₁ (past op init rx))))) ∈ outRows op init rx
 
   -- Two rows of the scan's source lie apart.
   m-apart : ∀ {q′ q a a′} → M q′ (out a′) → M q (out a) → q′ ≺ q → Nl.¬ q′ ⊑ q
@@ -202,16 +263,18 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
 
   -- THE SCAN SENDS A BRANCH'S BEGIN BELOW IT, OR SENT ONE OF ITS NAME
   -- BEFORE IT: it ignores a begin only of the instant it is spent at.
-  comb-react : ∀ {q br n} → M q (out (just (inj₁ (br , instEmit (mark begin) n))))
+  comb-react : ∀ {q br n} → Nl.¬ n ≡ root → M q (out (just (inj₁ (br , instEmit (mark begin) n))))
              → Nl.¬ Nl.¬ Σ Pos λ w → scanned w (out (instEmit (mark begin) n)) × (q ⊑ w ⊎ w ≺ q)
-  comb-react {q} {br} {n} mq k = reach mq tt λ (rx₁ , mt) →
+  comb-react {q} {br} {n} nr mq k = reach mq tt λ (rx₁ , mt) →
     let st = proj₁ (past op init rx₁)
         rows = trans (outRows-++ op init rx₁ ((q , out (just (inj₁ (br , instEmit (mark begin) n)))) ∷ []) (noend rx₁ mt))
                      (cong (outRows op init rx₁ ++_) (++-identityʳ (lay q 0 (proj₂ (begun {B} br n st)))))
         sh = λ {w} {v} (i : (w , out v) ∈ outRows op init rx₁ ++ lay q 0 (proj₂ (begun {B} br n st))) →
                proj₁ (run-row∈ (comb-in m op src env′ P g₃ ok₃ mt) (subst ((w , out v) ∈_) (sym rows) i))
-    in [ (λ (eq , sp) → spent-begun (run-init rx₁ mt) sp λ (w , wi) →
-            k (w , subst (λ n′ → scanned w (out (instEmit (mark begin) n′))) (sym eq) (sh (∈-++⁺ˡ wi)) , inj₂ (laid-before mt wi mq)))
+    in [ (λ (eq , _) → [ (λ ar → nr (trans eq ar))
+                         , (λ (w , wi) → k (w , subst (λ n′ → scanned w (out (instEmit (mark begin) n′))) (sym eq) (sh (∈-++⁺ˡ wi))
+                                           , inj₂ (laid-before mt wi mq)))
+                         ]′ (at-sent op init rx₁))
        , (λ eo → k (q ⊕ (ix 1 ∷ ix 0 ∷ []) , sh (∈-++⁺ʳ (outRows op init rx₁) (subst (λ zs → (q ⊕ (ix 1 ∷ ix 0 ∷ []) , out (instEmit (mark begin) n)) ∈ lay q 0 zs) (sym eo) (here refl)))
                   , inj₁ (ix 1 ∷ ix 0 ∷ [] , refl)))
        ]′ (begun-out br n st)
@@ -226,8 +289,11 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
       go : Σ Pos (λ q → Σ Branch λ br → M q (out (just (inj₁ (br , instEmit (mark begin) n)))) × q ⊑ b) → ⊥
       go (q , br , mq , qb) =
         branch-first mq (λ e → nx (exI-at {y = b} {q} (instant-⊑ qb) e)) J wt aE (trans (sym (instant-⊑ qb)) ib) iE λ (q′ , br′ , mq′ , q′q , q′E) →
-        comb-react mq′ λ (w , sw , wq′) → pick q′q q′E mq′ sw wq′
+        comb-react nr mq′ λ (w , sw , wq′) → pick q′q q′E mq′ sw wq′
         where
+          nr : Nl.¬ n ≡ root
+          nr e = frame-not (trans (cong instant (trans (sym e) (trans (named mq) (sym (nameOf-rl qb))))) (trans (name-inst b) (trans ib iE)))
+
           pick : ∀ {q′ br′ w} → q′ ≼ q → q′ ≺ yE → M q′ (out (just (inj₁ (br′ , instEmit (mark begin) n))))
                → scanned w (out (instEmit (mark begin) n)) → q′ ⊑ w ⊎ w ≺ q′ → ⊥
           pick {q′} {w = w} q′q q′E mq′ sw (inj₂ wq) =
