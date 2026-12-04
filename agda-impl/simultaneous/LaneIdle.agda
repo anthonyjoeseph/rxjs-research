@@ -770,45 +770,38 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
              × Σ (List (Pos × Ev (IE B))) λ rp → PT.Thin rs₀ rp × Met (Prog C0.s₁) (rp ++ [ (proj₁ (sh-prog-end se) , end) ]))
            → ⊥
         at E se l zs′ ev (r′ , th , rs₀ , ms , eqB , rp , thp , mpE) =
-          [ (λ eq → Held.shut-end PT.Hp mpE rp₁ (rp₂ ++ [ (c , end) ]) eqP z′ bp (∈-++⁺ʳ rp₂ (here refl)) cl-end (rq eq)
+          MT.split r₁ th |>′ λ { (r₁′ , r₂′ , e₁ , th₁) →
+          splitAt (subst (λ w → RowsAt HR.Sh w rs₀) (sym eqB) (HR.rows-at ms)) r₁′ r₂′ e₁ |>′ λ { (rs₁ , _ , e₂ , ea₁ , _) →
+          PT.split rs₁ (subst (λ w → PT.Thin w rp) e₂ thp) |>′ λ { (rp₁ , rp₂ , e₃ , thp₁) →
+          beginAt ea₁ (MT.kept th₁ bq (MT.begun (proj₁ (run-row mg (∈-++⁺ˡ (∈-++⁺ˡ bq)))))) |>′ λ { (q₀ , i₀ , r₀q) →
+          fin E se l zs′ ev rp mpE rp₁ rp₂ e₃ (trans (MT.fold th₁ r₀) (trans (cntAt ea₁) (PT.fold thp₁ r₀)))
+            q₀ (trans (cong rootOf r₀q) (rootOf-ext q₀ [ sub z ]))
+            (PT.kept thp₁ i₀ (PT.begun (proj₁ (run-row ms (subst (_ ∈_) (sym e₂) (∈-++⁺ˡ i₀)))))) } } } }
+
+        -- The program's run cut at the begin, counting what the run does.
+        fin : ∀ E (se : Sh E end) l zs′ → v₂ ≡ HR.shift E ⊕ (l ∷ zs′)
+            → ∀ rp → Met (Prog C0.s₁) (rp ++ [ (proj₁ (sh-prog-end se) , end) ])
+            → ∀ rp₁ rp₂ → rp ≡ rp₁ ++ rp₂ → cnt r₁ ≡ cnt rp₁
+            → ∀ q₀ → rootOf q ≡ rootOf q₀ → (q₀ , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ rp₁ → ⊥
+        fin E se l zs′ ev rp mpE rp₁ rp₂ e₃ ce q₀ qq bp =
+          [ (λ eq → Held.shut-end PT.Hp mpE rp₁ (rp₂ ++ [ (c , end) ]) eqP z′ bp′ (∈-++⁺ʳ rp₂ (here refl)) cl-end (rq eq)
                       (λ ex → nx [ (λ r → inj₁ (trans (sym (rS eq)) r)) , (λ x → inj₂ (exI-root (rS eq) x)) ]′ (exI-move ex)))
           , (λ sE → nx (inj₁ (trans (rY E l zs′ ev) (proj₂ sE)))) ]′ (proj₂ (proj₂ (proj₂ (sh-prog-end se))))
           where
             c : Pos
             c = proj₁ (sh-prog-end se)
 
-            -- The run cut at the begin, thinned, moved back and thinned again.
-            S₁ = MT.split r₁ th
-            r₁′ = proj₁ S₁
-            th₁ = proj₂ (proj₂ (proj₂ S₁))
-            S₂ = splitAt (subst (λ w → RowsAt HR.Sh w rs₀) (sym eqB) (HR.rows-at ms)) r₁′ (proj₁ (proj₂ S₁)) (proj₁ (proj₂ (proj₂ S₁)))
-            rs₁ = proj₁ S₂
-            e₂ = proj₁ (proj₂ (proj₂ S₂))
-            ea₁ = proj₁ (proj₂ (proj₂ (proj₂ S₂)))
-            S₃ = PT.split rs₁ (subst (λ w → PT.Thin w rp) e₂ thp)
-            rp₁ = proj₁ S₃
-            rp₂ = proj₁ (proj₂ S₃)
-            thp₁ = proj₂ (proj₂ (proj₂ S₃))
-
-            -- The begin, in the share's run.
-            B₀ = beginAt ea₁ (MT.kept th₁ bq (MT.begun (proj₁ (run-row mg (∈-++⁺ˡ (∈-++⁺ˡ bq))))))
-            q₀ = proj₁ B₀
-
-            ce : cnt r₁ ≡ cnt rp₁
-            ce = trans (MT.fold th₁ r₀) (trans (cntAt ea₁) (PT.fold thp₁ r₀))
-
-            bp : (q₀ , out (instEmit (mark begin) (proj₁ (cnt rp₁)))) ∈ rp₁
-            bp = subst (λ k → (q₀ , out (instEmit (mark begin) k)) ∈ rp₁) (cong proj₁ ce)
-                   (PT.kept thp₁ (proj₁ (proj₂ B₀)) (PT.begun (proj₁ (run-row ms (subst (_ ∈_) (sym e₂) (∈-++⁺ˡ (proj₁ (proj₂ B₀))))))))
+            bp′ : (q₀ , out (instEmit (mark begin) (proj₁ (cnt rp₁)))) ∈ rp₁
+            bp′ = subst (λ k → (q₀ , out (instEmit (mark begin) k)) ∈ rp₁) (cong proj₁ ce) bp
 
             eqP : rp ++ [ (c , end) ] ≡ rp₁ ++ (rp₂ ++ [ (c , end) ])
-            eqP = trans (cong (_++ [ (c , end) ]) (proj₁ (proj₂ (proj₂ S₃)))) (++-assoc rp₁ rp₂ [ (c , end) ])
+            eqP = trans (cong (_++ [ (c , end) ]) e₃) (++-assoc rp₁ rp₂ [ (c , end) ])
 
             z′ : proj₂ (cnt rp₁) ≡ 0
             z′ = trans (cong proj₂ (sym ce)) z₀
 
             rq : E ≡ c → rootOf c ≡ rootOf q₀
-            rq eq = trans (cong rootOf (sym eq)) (trans (sym (rY E l zs′ ev)) (trans iq (trans (cong rootOf (proj₂ (proj₂ B₀))) (rootOf-ext q₀ [ sub z ]))))
+            rq eq = trans (cong rootOf (sym eq)) (trans (sym (rY E l zs′ ev)) (trans iq qq))
 
             rS : E ≡ c → rootOf (HR.shift c) ≡ rootOf (v₂ ⊕ zs)
             rS eq = trans (rootOf-ext c [ sub z ]) (trans (cong rootOf (sym eq)) (sym (rY E l zs′ ev)))
