@@ -57,16 +57,16 @@ open import denotation.Read using (Visible)
 open import Data.Sum using (inj₁)
 open import Data.Unit using (tt)
 open import Data.Empty using (⊥-elim)
-open import Relation.Binary.PropositionalEquality using (sym; subst)
+open import Relation.Binary.PropositionalEquality using (sym; subst; trans)
 open import denotation.Read using (Run)
 import denotation.Read as Run
 
 open import simultaneous.HeldBase using (AShown; a-value; a-end; GapIn; Gap; Ann; Bound; EnvHeld; Fresh; IH; ih; fresh-adm; widen; ev-undone; eh-u;
-  conn-ev; placed-conn; apart-at; ann-hot)
+  conn-ev; placed-conn; apart-at; ann-hot; ann-hot-end; under-root)
 open import simultaneous.HeldRead using (s₀; Src; ann-row; ann-end; module AnnConn; ann-just; ann-none)
 open import simultaneous.HeldBack using (ann-last; src-ann-end)
 open import simultaneous.HeldComb using () renaming (run-row to run-row⁺)
-open import simultaneous.HeldBase using (Rows; Outside; module Binds; Binders; Off; Fits; Wrap; ACarried; BegunD)
+open import simultaneous.HeldBase using (Rows; Outside; module Binds; Binders; Off; Fits; Wrap; ACarried; ac-out; ac-end; BegunD)
 open import simultaneous.Routed using (ExI; pastI; nameOf)
 open import denotation.Position using (fired; _▸_; instant; cascade; Path)
 open import simultaneous.InstEmit using (instEmit; mark; begin)
@@ -259,19 +259,41 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   pn (here refl) = plain-elab m ρ s env cs g eh p ok
   pn (there i)   = EnvHeld.plain eh i
 
-  -- THE NEW BINDER'S CARRIED ROW UNDER A BINDER TIMER'S END FOLLOWS ITS
-  -- BEGIN OF THE INSTANT BEFORE THAT END: its source's does, and the
-  -- annotation copies it.  An older binder's source reads no row of the
-  -- new one's.
+  -- THE NEW BINDER'S CARRIED ROW IN A BINDER TIMER'S INSTANT FOLLOWS ITS
+  -- BEGIN OF THAT INSTANT: its source's does, and the annotation copies it.
+  begun-new : ∀ {Y} (J : Y ∈ A ∷ Γ) {y e} → AnnAt m ρ s env p y e → ACarried e → Nl.¬ ExI (p ∷ cs) y
+            → ∀ {t ev′ l′} → W (Outside (A ∷ Γ) (λ j → Rows (bd j)) J) (Bound.at (bd J) ⊕ [ ix 1 ]) (fired t ev′ ▸ l′)
+            → ∀ {yE} → Ann (bd J) yE end → instant y ≡ instant yE → instant yE ≡ cascade t ev′ l′
+            → Nl.¬ Nl.¬ Σ Pos λ w → Σ Routes λ r → AnnAt m ρ s env p w (out (r , just (instEmit (mark begin) (nameOf y)))) × w ≺ y × w ≺ yE × instant w ≡ instant y
+
   postulate
-    begun-new : ∀ {Y} (J : Y ∈ A ∷ Γ) {y e} → AnnAt m ρ s env p y e → ACarried e → Nl.¬ ExI (p ∷ cs) y
-              → ∀ {t ev′ l′} → W (Outside (A ∷ Γ) (λ j → Rows (bd j)) J) (Bound.at (bd J) ⊕ [ ix 1 ]) (fired t ev′ ▸ l′)
-              → ∀ {yE} → Ann (bd J) yE end → instant y ≡ instant yE → instant yE ≡ cascade t ev′ l′
-              → Nl.¬ Nl.¬ Σ Pos λ w → Σ Routes λ r → AnnAt m ρ s env p w (out (r , just (instEmit (mark begin) (nameOf y)))) × w ≺ y × w ≺ yE × instant w ≡ instant y
-    begun-old : ∀ {X} (i : X ∈ Γ) {y e} → Ann (EnvHeld.bound eh i) y e → ACarried e → Nl.¬ ExI (p ∷ cs) y
-              → ∀ {t ev′ l′} → W BH (p ⊕ [ ix 1 ]) (fired t ev′ ▸ l′)
-              → ∀ {yE} → AnnAt m ρ s env p yE end → instant y ≡ instant yE → instant yE ≡ cascade t ev′ l′
-              → Nl.¬ Nl.¬ Σ Pos λ w → Σ Routes λ r → Ann (EnvHeld.bound eh i) w (out (r , just (instEmit (mark begin) (nameOf y)))) × w ≺ y × w ≺ yE × instant w ≡ instant y
+    -- IN AN INSTANT OF THE NEW BINDER'S OWN TIMER, where it ends, its
+    -- carried row follows its begin: the source's own timer opened the
+    -- instant with a begin, and the annotation copies the source's rows.
+    begun-own-new : ∀ {y e} → AnnAt m ρ s env p y e → ACarried e → Nl.¬ ExI (p ∷ cs) y
+                  → ∀ {t ev′ l′} → W (Outside (A ∷ Γ) (λ j → Rows (bd j)) (here refl)) (Bound.at (bd (here refl)) ⊕ [ ix 1 ]) (fired t ev′ ▸ l′)
+                  → ∀ {yE} → Ann (bd (here refl)) yE end → instant y ≡ instant yE → instant yE ≡ cascade t ev′ l′
+                  → Nl.¬ Nl.¬ Σ Pos λ w → Σ Routes λ r → AnnAt m ρ s env p w (out (r , just (instEmit (mark begin) (nameOf y)))) × w ≺ y × w ≺ yE × instant w ≡ instant y
+
+    -- IN AN OLDER BINDER'S TIMER INSTANT, the new binder's carried row
+    -- follows its begin before that binder's end: the source's row does
+    -- (`IH.begun`), and the annotation copies the source's begin below it.
+    begun-read-new : ∀ {Y} (j : Y ∈ Γ) {y e} → AnnAt m ρ s env p y e → ACarried e → Nl.¬ ExI (p ∷ cs) y
+                   → ∀ {t ev′ l′} → W (Outside (A ∷ Γ) (λ j′ → Rows (bd j′)) (there j)) (Bound.at (bd (there j)) ⊕ [ ix 1 ]) (fired t ev′ ▸ l′)
+                   → ∀ {yE} → Ann (bd (there j)) yE end → instant y ≡ instant yE → instant yE ≡ cascade t ev′ l′
+                   → Nl.¬ Nl.¬ Σ Pos λ w → Σ Routes λ r → AnnAt m ρ s env p w (out (r , just (instEmit (mark begin) (nameOf y)))) × w ≺ y × w ≺ yE × instant w ≡ instant y
+
+  begun-new (here refl) = begun-own-new
+  begun-new (there j)   = begun-read-new j
+
+  -- AN OLDER BINDER HAS NO ROW IN THE NEW ONE'S TIMER INSTANT: it would
+  -- lie, a hot row, inside the new binder's world.
+  begun-old : ∀ {X} (i : X ∈ Γ) {y e} → Ann (EnvHeld.bound eh i) y e → ACarried e → Nl.¬ ExI (p ∷ cs) y
+            → ∀ {t ev′ l′} → W BH (p ⊕ [ ix 1 ]) (fired t ev′ ▸ l′)
+            → ∀ {yE} → AnnAt m ρ s env p yE end → instant y ≡ instant yE → instant yE ≡ cascade t ev′ l′
+            → Nl.¬ Nl.¬ Σ Pos λ w → Σ Routes λ r → Ann (EnvHeld.bound eh i) w (out (r , just (instEmit (mark begin) (nameOf y)))) × w ≺ y × w ≺ yE × instant w ≡ instant y
+  begun-old i {y} a (ac-out _) nx w aE iy iE = ⊥-elim (proj₂ (ok-step p ok) (ann-hot eh i a) (w-map bh-env w) (⊑-inside (under-root y (trans iy iE))))
+  begun-old i {y} a ac-end     nx w aE iy iE = ⊥-elim (proj₂ (ok-step p ok) (ann-hot-end eh i a) (w-map bh-env w) (⊑-inside (under-root y (trans iy iE))))
 
   bg : ∀ {X Y} (i : X ∈ A ∷ Γ) (J : Y ∈ A ∷ Γ) {y e} → Ann (bd i) y e → ACarried e → Nl.¬ ExI (p ∷ cs) y
      → ∀ {t ev′ l′} → W (Outside (A ∷ Γ) (λ j → Rows (bd j)) J) (Bound.at (bd J) ⊕ [ ix 1 ]) (fired t ev′ ▸ l′)

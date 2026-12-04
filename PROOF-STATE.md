@@ -252,7 +252,7 @@ binder's (no lemma yet carries an annotated row forward into the reader).
 Settled by the per-former proofs, or a refuting program.
 
 Members: `lane-begun`, `outer-begun-end`, `begun-flatMap`,
-`begun-connected`, `begun-new`, `begun-old`, `begun-connect`.
+`begun-connected`, `begun-own-new`, `begun-read-new`, `begun-connect`.
 
 #### THE HELD STREAMS
 
