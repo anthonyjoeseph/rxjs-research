@@ -407,35 +407,6 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   lane-row-shut (l-shuts sv) xo l ns nx rs₁ rs₂ m z bq iq = Counts.sht (lane-counts-own xo l) rs₁ rs₂ m sv z bq iq [ ns , nx ]′
   lane-row-shut l-end        xo l ns nx rs₁ rs₂ m z bq iq = lane-ld-shut-own xo l rs₁ rs₂ m z bq iq [ ns , nx ]′
 
-  postulate
-    -- A BINDER'S ROW UNDER A ROW THE SCAN OPENS ON (`Opener`: a lane's
-    -- closing row, the outer's value or completion, the closer's mark of
-    -- the outer's end) PAST THE DROP, PAST A POINT THE SCAN HAD BEGUN ITS
-    -- INSTANT BEFORE, HAS A ROOT THERE: the instant comes to the binders
-    -- from one timer, in one binder's world (`climb`, `timed-one`); that
-    -- binder reports its begin of the instant before the scan can drop it,
-    -- every binder the scan began it from holding it until a later row of
-    -- the root's; and the reader's row lies below one of the root's shown
-    -- rows, a value reading only values and ends.
-    -- REFUTED: db092792 `origin-held` exempt for the bursts alone, by a
-    --   flatMap subscribed inside a binder's row: its trackers subscribe
-    --   past that row, a second binder in scope ends in the instant
-    --   releasing the route the lane joined from it, the scan stops it with
-    --   no tracker holding it, and the first binder sends a later row of
-    --   the instant a new lane reads.
-    -- REFUTED: without the drop, by a binder copying the root's begin
-    --   before the flatMap's tracker sees it: the scan begins the instant
-    --   from that copy, the prefix ends short of the root's report, and a
-    --   later reader joins the root's row, under no row of the copier's.
-    -- DEAD ROUTE: the root's begin reported before any reader copies it,
-    --   the trackers subscribing first.  A binder whose source reads the
-    --   root, subscribed before the flatMap, copies the root's begin ahead
-    --   of the flatMap's tracker, so the scan can begin the instant from
-    --   that copy first.
-    root-reported : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {n} → Dry (St rx₀) n → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
-                  → ∀ {Z e₀} → (Z , e₀) ∈ rest → Opener e₀ → ∀ {h e} → BH h → (h ⊕ [ sub e ]) ⊑ Z → instantOf Z ≡ instantOf h
-                  → ¬ ExI cs′ Z → nameOf Z ≡ n → ¬ ¬ Root rx₀ n Z
-
   data SameIx {Ls : List Set} {X : Set} (j : X ∈ Ls) : ∀ {Y} → Y ∈ Ls → Set where
     same : SameIx j j
 
@@ -457,6 +428,70 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   ... | tri< lt _ _ = ⊥-elim (timer-alone J J′ lt w r′ (trans i′ (sym c)))
   ... | tri≈ _ eq _ = pos-inj J J′ eq
   ... | tri> _ _ gt = ⊥-elim (timer-alone J′ J gt w′ r (trans i c))
+
+  postulate
+    -- A TIMER BINDER'S ROW A READER'S OPENING ROW LIES UNDER IS SHOWN THERE,
+    -- or one of its instant is: a value or the end, the opening row below it.
+    opener-shown : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z e₀} → (Z , e₀) ∈ rest → Opener e₀ → ¬ ExI cs′ Z
+                 → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
+                 → ∀ {y e′} → Proper (Ann (EnvHeld.bound eh J)) y e′ → y ⊑ Z → instant y ≡ cascade t e l
+                 → Σ Pos λ yr → Σ (AIE X) λ ar → Ann (EnvHeld.bound eh J) yr (out ar) × Vis ar × Rl Z yr × instant yr ≡ cascade t e l
+
+    -- A TIMER OF A BINDER'S OWN WORLD OPENS ITS INSTANT IN THAT BINDER WITH
+    -- A BEGIN, before any other row of the instant there.
+    timer-begun : ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
+                → ∀ {y e′} → Ann (EnvHeld.bound eh J) y e′ → instant y ≡ cascade t e l
+                → Σ Pos λ yf → Σ (AIE X) λ af → Ann (EnvHeld.bound eh J) yf (out af) × proj₂ af ≡ just (instEmit (mark begin) (nameOf yf))
+                  × instant yf ≡ cascade t e l × (∀ {y′ e″} → Ann (EnvHeld.bound eh J) y′ e″ → instant y′ ≡ cascade t e l → yf ≼ y′)
+
+    -- THE TIMER BINDER'S FIRST BEGIN IS REPORTED BEFORE THE SCAN DROPS ITS
+    -- INSTANT: the scan began it from a reader's copy of a binder row
+    -- holding it, that binder's tracker reporting the row first; the drop
+    -- needs that binder's later report not holding it, and no binder stops
+    -- holding the instant under the timer binder's begin.
+    -- DEAD ROUTE: the root's begin reported before any reader copies it,
+    --   the trackers subscribing first.  A binder whose source reads the
+    --   root, subscribed before the flatMap, copies the root's begin ahead
+    --   of the flatMap's tracker, so the scan can begin the instant from
+    --   that copy first.
+    root-in : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {n} → Dry (St rx₀) n → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
+            → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
+            → ∀ {yf af} → Ann (EnvHeld.bound eh J) yf (out af) → proj₂ af ≡ just (instEmit (mark begin) n) → instant yf ≡ cascade t e l
+            → ¬ ExI cs′ yf → (∀ {y′ e′} → Ann (EnvHeld.bound eh J) y′ e′ → instant y′ ≡ cascade t e l → yf ≼ y′)
+            → ¬ ¬ ((yf ⊕ [ sub (Jt J Tt) ] , Tr (pos J) (routes-past af)) ∈ rx₀)
+
+  -- A BINDER'S ROW UNDER A ROW THE SCAN OPENS ON (`Opener`: a lane's
+  -- closing row, the outer's value or completion, the closer's mark of
+  -- the outer's end) PAST THE DROP, PAST A POINT THE SCAN HAD BEGUN ITS
+  -- INSTANT BEFORE, HAS A ROOT THERE: the binder whose own timer opened
+  -- the instant (`climb`), its first begin reported before the drop, and
+  -- a shown row of it the reader's row lies below.
+  -- REFUTED: db092792 `origin-held` exempt for the bursts alone, by a
+  --   flatMap subscribed inside a binder's row: its trackers subscribe
+  --   past that row, a second binder in scope ends in the instant
+  --   releasing the route the lane joined from it, the scan stops it with
+  --   no tracker holding it, and the first binder sends a later row of
+  --   the instant a new lane reads.
+  -- REFUTED: 2acbccd4 without the drop, by a binder copying the root's begin
+  --   before the flatMap's tracker sees it: the scan begins the instant
+  --   from that copy, the prefix ends short of the root's report, and a
+  --   later reader joins the root's row, under no row of the copier's.
+  root-reported : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {n} → Dry (St rx₀) n → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
+                → ∀ {Z e₀} → (Z , e₀) ∈ rest → Opener e₀ → ∀ {h e} → BH h → (h ⊕ [ sub e ]) ⊑ Z → instantOf Z ≡ instantOf h
+                → ¬ ExI cs′ Z → nameOf Z ≡ n → ¬ ¬ Root rx₀ n Z
+
+  root-reported rx₀ mx d bk zi oz {h} hh hz iz nx nq κ =
+    let (_ , J₀ , r₀) = in-binders Γ BR hh in go (climb J₀ r₀ (λ x → nx (exI-root (cong (_∙ []) (sym iz)) x)))
+    where
+      go : Timed h → ⊥
+      go (timed J (_ , pT) u iT w rc) =
+        let (yf , af , fa , fb , fi , first) = timer-begun J w (proj₁ pT) (trans iT rc)
+            (yr , ar , ra , rv , ru , ri) = opener-shown rx₀ mx zi oz nx J w pT (⊑-trans u (⊑-trans (⊑-snoc⁺ h) hz)) (trans iT rc)
+            fZ = trans fi (trans (sym rc) (sym iz))
+            fb′ = trans fb (cong (λ x → just (instEmit (mark begin) x)) (trans (cong (λ i → nm (i ∙ [])) fZ) nq))
+        in root-in rx₀ mx d bk J w fa fb′ fi (λ x → nx (exI-root (cong (_∙ []) fZ) x)) first λ fin →
+             κ (record { jR = J ; yf = yf ; af = af ; f-ann = fa ; f-begin = fb′ ; f-in = fin
+                       ; yr = yr ; ar = ar ; r-ann = ra ; r-vis = rv ; r-under = ru ; f≼r = first ra ri })
 
   -- A BINDER HOLDING AN INSTANT PAST AN ANNOTATED ROW HOLDS IT PAST EACH
   -- LATER ONE UP TO A SHOWN ROW a value of the instant lies under, outside
