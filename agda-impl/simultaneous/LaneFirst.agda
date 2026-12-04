@@ -41,13 +41,12 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; begin)
 open import simultaneous.Routed using (Held; Early; Placed; ExI; atI)
 open import simultaneous.HeldComb using (ev)
-open import simultaneous.HeldBase using (EnvHeld; module FlatHots; IH; Fresh; Bound; Ann; module Binds; Binders; binder; Outside; Fits; f-skip; f-pin; f-begin; Off; begins; quiet)
+open import simultaneous.HeldBase using (under-root; EnvHeld; module FlatHots; IH; Fresh; Bound; Ann; module Binds; Binders; binder; Outside; Fits; f-skip; f-pin; f-begin; Off; begins; quiet)
 open import simultaneous.WorldInst using (from; f-root; f-timer; f-hot; w-map)
 open import simultaneous.HeldReader using (sub-exI; ∈-exI)
 open import simultaneous.LaneHelp using (exI-root)
 open import simultaneous.AnnHolds using (unflat; holds-suc)
 open import simultaneous.ColdRuns using (beg-open)
-open import simultaneous.Readings using (instantOf)
 open import simultaneous.HeldBack using (ann-proper)
 open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.TrackHeld using (module CombTrack)
@@ -67,10 +66,6 @@ pos-inj (here _)    (there _)   ()
 pos-inj (there _)   (here _)    ()
 pos-inj (there j)   (there k)   e with pos-inj j k (suc-injective e)
 ... | same = same
-
--- A position lies under its instant's root.
-under-root : ∀ x {i} → instantOf x ≡ i → (i ∙ []) ⊑ x
-under-root (i ∙ zs) refl = zs , refl
 
 -- A binder bound outside another lies later in scope.
 in-binders : ∀ (Γ′ : List Set) (R : ∀ {X} → X ∈ Γ′ → Pos → Set) {h} → Binders Γ′ R h → Σ Set λ Y → Σ (Y ∈ Γ′) λ k → R k h

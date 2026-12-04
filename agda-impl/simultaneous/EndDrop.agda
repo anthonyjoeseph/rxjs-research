@@ -120,8 +120,8 @@ module CombDrop (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   open CombEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
     using (EndTot; Idle; end-met; ⊑-inst; ⊑-name; last-span; last-done; last-on; od-one; OuterRan; outer-ran; end-idle; end-under; end-open)
   open LaneDrop m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
-    using (dead-drop; outer-origin; begin-proj; done-row; outer-row-dead)
-  open LaneDead m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (l-shuts; l-end; o-close; or-end; begun)
+    using (dead-drop; outer-origin; outer-row-dead)
+  open LaneDead m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (l-shuts; l-end; o-close; or-end; begun; begin-proj; done-row)
 
   -- A row the source meets that the scan opens on: a closing row of a
   -- branch, or the source's end.

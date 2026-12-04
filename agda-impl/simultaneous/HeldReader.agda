@@ -68,7 +68,8 @@ open import simultaneous.Relabel using (same-mark; same-value)
 open import simultaneous.HeldConnect using (rootOf-ext; early-inst)
 open import simultaneous.HeldTake using (name-ext; ex-ext)
 open import simultaneous.HeldComb using (ev)
-open import simultaneous.HeldBase using (Bound; IH; ih; Ann; Gap; EnvHeld; Fresh; apart-at; apart-all; ann-hot; AShown; a-value; a-end; ann-ev; fresh-adm)
+open import simultaneous.HeldBase using (Bound; Ann; Gap; EnvHeld; Fresh; apart-all; ann-hot; AShown; a-value; a-end; ann-ev;
+  fresh-adm)
 open import simultaneous.HeldRead using (read-at; read-end-at)
 open import simultaneous.Routed using (Adm)
 import simultaneous.Routed as Rt
@@ -97,6 +98,7 @@ open import denotation.Laws.Modulus using (≼-refl)
 open import simultaneous.HeldRead using (RD; Rl; Src; Under; body; read-end; read-row; s₀; z₀)
 open import simultaneous.LiveRuns using (pre-noend)
 open import simultaneous.HeldShow using (read-shows)
+open import simultaneous.HeldBase using (ACarried; ac-out; ac-end; root-inst) renaming (sandwich to inst-sandwich)
 open import simultaneous.IdleAt using (module SrcLaws; module IdleAt; Goal)
 open import simultaneous.HeldReadBack using (read-back; read-part; Part; Further; further)
 open import simultaneous.HeldJoin using (begin-name; cnt-++; mem-of; jl-in; Begins)
@@ -123,7 +125,6 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import denotation.Laws.Worlds using (Ok)
 open import denotation.Laws.Worlds.Leaves using (ine-pin)
 open import denotation.EmissionSet using (coldAt)
-open import simultaneous.TableEnv using (ok-mono)
 open import simultaneous.CombSent using (hots-at)
 open import simultaneous.HeldReadBack using (read-joined)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
@@ -642,9 +643,3 @@ placed-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X �
                  → (eh : EnvHeld ρ env cs) → PlacedD (Hots env) (Fresh eh) (ev m (elab ρ (connected i)) env)
 placed-connected nothing  ρ i env cs g eh p ok fr ep x sh = ReadPlaced.placed eh i ok fr x sh
 placed-connected (just n) ρ i env cs g eh p ok fr ep x sh = ReadPlaced.placed eh i ok fr x sh
-
-held-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ) → IH m ρ (connected i)
-held-connected nothing  ρ i = ih (λ env cs g eh p ok fr ep → Reader.held (EnvHeld.bound eh i) p (apart-at (proj₁ fr) i) ep
-                                 (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok)) (placed-connected nothing ρ i)
-held-connected (just n) ρ i = ih (λ env cs g eh p ok fr ep → Reader.held (EnvHeld.bound eh i) p (apart-at (proj₁ fr) i) ep
-                                 (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok)) (placed-connected (just n) ρ i)

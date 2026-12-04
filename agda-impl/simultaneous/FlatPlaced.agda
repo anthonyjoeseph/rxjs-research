@@ -83,12 +83,9 @@ private
   out≢end : ∀ {X : Set} {a : X} → out a ≡ end → ⊥
   out≢end ()
 
--- THE SCAN'S ROWS, over any source: each value one lane below a branch
--- value's row, each end the source's or a lane's past it.
-module ScanPlaced {B : Set} (op : FlatOp) (d : Den (Maybe (Input B))) (P : Pos) (F : Pos → Set)
-                  (fv : ∀ {q b v n} → enter d P q (out (just (inj₁ (b , instEmit (value v) n)))) → ∀ zs → F (q ⊕ zs))
-                  (fe : ∀ {k} → enter d P k end → F k)
-                  (fl : ∀ {q a} → enter d P q (out a) → Ended (enter d P) ((q ⊕ [ ix 1 ]) ⊕ [ last ]) → ⊥) where
+-- THE SCAN'S ROW, over any source, is one a source row sent, one lane
+-- below it.
+module ScanSent {B : Set} (op : FlatOp) (d : Den (Maybe (Input B))) (P : Pos) where
 
   Sc : Den (Out B)
   Sc = Op.scan (react op) init d
@@ -101,6 +98,14 @@ module ScanPlaced {B : Set} (op : FlatOp) (d : Den (Maybe (Input B))) (P : Pos) 
   sent-at r with merge-out (λ x → Op.of (proj₂ x)) Sc P r
   ... | q , st , sq , (l , _) , _ with scan-out (react op) init d P sq
   ...   | st₀ , x , dq , refl = q , x , dq , react-sent op st₀ x (of-mem (q ⊕ [ ix 1 ]) 0 _ l) , of-ix (q ⊕ [ ix 1 ]) 0 _ l
+
+-- THE SCAN'S ROWS, over any source: each value one lane below a branch
+-- value's row, each end the source's or a lane's past it.
+module ScanPlaced {B : Set} (op : FlatOp) (d : Den (Maybe (Input B))) (P : Pos) (F : Pos → Set)
+                  (fv : ∀ {q b v n} → enter d P q (out (just (inj₁ (b , instEmit (value v) n)))) → ∀ zs → F (q ⊕ zs))
+                  (fe : ∀ {k} → enter d P k end → F k)
+                  (fl : ∀ {q a} → enter d P q (out a) → Ended (enter d P) ((q ⊕ [ ix 1 ]) ⊕ [ last ]) → ⊥) where
+  open ScanSent op d P
 
   value-at : ∀ {y v n} → Σ Pos (λ q → Σ (Maybe (Input B)) λ x → enter d P q (out x) × Sent x (instEmit (value v) n)
                                      × Σ ℕ λ j → y ≡ (q ⊕ [ ix 1 ]) ⊕ [ ix j ]) → F y
