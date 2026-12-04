@@ -245,23 +245,24 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 #### THE HELD STREAMS
 
 Past the scan's last drop of an instant (no tracker holding it), outside
-the exempt instants, no row the scan opens on of it follows. Open: no
-other binder stops holding the instant in the cascade under the timer
-binder's first begin of it (a scan's `unpark` sends stops `count` takes
-against any name); a reader's begin copies a binder
-row holding the instant; a reader's opening row lies under a shown row.
-Per former, over elaborated programs. Settled by proving them, or a
-program refuting one.
+the exempt instants, no row the scan opens on of it follows. Open: a
+reader's begin copies a binder row holding the instant, its tracker
+reporting first; a reader's opening row lies under a shown row or the
+binder's end; under the end, a reader still carries the instant (the
+binder's `shut-end` keeps it held to its end; untried per reader).
+Settled by proving them, or a program refuting one.
 
-Members: `under-other`, `begin-copied`, `opener-shown`.
+Members: `end-wet`, `opener-shown`, `begin-copied`.
 
-#### A TIMER IN ITS BINDER
+#### WHAT AN ELABORATED PROGRAM SENDS
 
-A binder shows no subscription mark in a timer's instant of its own world,
-and a silent row of the instant lies at or past a shown one. Settled by proving them per
-former, or a program with a silent row first in a timer's instant.
+Under a binder row it did not subscribe under, an elaborated program's
+rows fit the row's kind (silent, a begin of its instant, a mark); it sends
+no top-level mark. Open per former; a scan's `unpark` under a begin is
+settled by `FlatPark` and `HeldReal.live-at`. Settled by the per-former
+induction, or a program sending a value under a mark.
 
-Members: `timer-unsubscribed`, `silent-shown`.
+Members: `echo-elab`, `plain-elab`.
 
 #### THE BATCH RANK
 

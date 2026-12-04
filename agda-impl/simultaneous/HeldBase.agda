@@ -29,7 +29,7 @@ open import Data.List.Relation.Unary.All using (All)
 import Data.List.Relation.Unary.All.Properties as AllP
 open import denotation.Position using (_∙_; instant; inside; cascade) renaming (tick to tickᵖ)
 open import simultaneous.ColdFew using (fresh-past)
-open import denotation.EmissionSet using (Ev; module Op; module Connecting)
+open import denotation.EmissionSet using (Ev; skip; pin; module Op; module Connecting)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import simultaneous.HeldIn using (HeldIn)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Shows)
@@ -58,7 +58,7 @@ open import simultaneous.HeldComb using (ev; RunHeld; run-row; held-runs)
 open import simultaneous.Routed using (valued; Routing; r-begin; r-over)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ)
 open import denotation.Laws.Worlds using (⊑-inside)
-open import simultaneous.InstEmit using (stop; completed)
+open import simultaneous.InstEmit using (stop; completed; subscribed; Mark)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Routed using (Ex)
 import Relation.Nullary as Nl
@@ -168,6 +168,31 @@ Outside : ∀ (Γ′ : List Set) → (∀ {X} → X ∈ Γ′ → Pos → Set) �
 Outside (_ ∷ Γ′) R (here _)  = Binders Γ′ (λ j → R (there j))
 Outside (_ ∷ Γ′) R (there i) = Outside Γ′ (λ j → R (there j)) i
 
+-- WHAT A ROW UNDER A HOT ROW CARRIES: nothing shown (`quiet`, under a
+-- silent row), a begin of the hot row's instant (`begins`, under a
+-- begin), or a mark (`marks`, under a mark).  A row under one sends no
+-- value and no end, so nothing subscribes and nothing completes there.
+data Kind : Set where
+  quiet  : Kind
+  begins : Pos → Kind
+  marks  : Kind
+
+data Fits {X : Set} : Kind → Ev (AIE X) → Set where
+  f-skip  : ∀ {k} → Fits k skip
+  f-pin   : ∀ {k r} → Fits k (pin r)
+  f-begin : ∀ {r n} → Fits (begins n) (out (r , just (instEmit (mark begin) n)))
+  f-mark  : ∀ {r m n} → Fits marks (out (r , just (instEmit (mark m) n)))
+
+-- The marks only the top level sends: its subscription's and its
+-- completion's.  An elaborated program sends neither.
+data Wrap : Mark → Set where
+  w-sub  : Wrap subscribed
+  w-done : Wrap completed
+
+-- A binder's row under `h` its kind does not fit.
+Off : ∀ {Γ} → (∀ {X} → X ∈ Γ → Pos → Ev (AIE X) → Set) → Kind → Pos → ∀ {X} → X ∈ Γ → Pos → Set
+Off A k h {X} j y = Σ (Ev (AIE X)) λ e → A j y e × h ⊑ y × Nl.¬ Fits k e
+
 -- EVERY BINDER IN SCOPE HELD, no row a reader of one can hang a lane on
 -- in any binder's last gap; each binder's rows in its own world, joined
 -- only to the rows of the binders bound outside it, which its source's
@@ -178,6 +203,12 @@ record EnvHeld {Γ Δ} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env :
     apart : ∀ {X Y} (i : X ∈ Γ) (j : Y ∈ Γ) {y e} → Ann (bound i) y e → AShown e → Nl.¬ Gap (bound j) y
     worlds : ∀ {X} (i : X ∈ Γ) {y e} → Ann (bound i) y e → W (Outside Γ (λ j → Rows (bound j)) i) (Bound.at (bound i) ⊕ [ ix 1 ]) y
     outside : ∀ {X} (i : X ∈ Γ) {h} → Outside Γ (λ j → Rows (bound j)) i h → Hots (Bound.env (bound i)) h
+    -- Under a row its source did not subscribe under, a binder's rows fit
+    -- what the binders bound outside it send there.
+    echo : ∀ {X} (i : X ∈ Γ) k {h} → Nl.¬ (h ⊑ Bound.at (bound i)) → (∀ {y} → Outside Γ (Off (λ j → Ann (bound j)) k h) i y → ⊥)
+         → ∀ {y e} → Ann (bound i) y e → h ⊑ y → Fits k e
+    -- A binder's source is elaborated, not wrapped.
+    plain : ∀ {X} (i : X ∈ Γ) {y r m n} → Ann (bound i) y (out (r , just (instEmit (mark m) n))) → Nl.¬ Wrap m
 
 -- The rows of the binders in scope.
 module Binds {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) where

@@ -29,7 +29,8 @@ open import Relation.Nullary using (¬_; yes; no)
 open import Tree using (Obs; FlatOp; connected)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_; _∙_; cascade; fired; _▸_; instant)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (DenEnv; Ev; out; end; skip; pin; enter; hot; _≺_; _≼_; Proper; Silent; hush) renaming (held to s-held)
+open import denotation.Read using (Visible)
+open import denotation.EmissionSet using (DenEnv; Ev; out; end; skip; pin; enter; hot; _≺_; _≼_; Proper)
 open import denotation.Laws.Count using (em)
 open import denotation.Laws.Truth using (instant-⊕)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; ok-step; Lawful; ⊕-injˡ; W; Disj; _⊑_; ⊑-inside; InvD; InvAt; _∪ʰ_;
@@ -48,7 +49,7 @@ open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.Counts using (Counts; Shuts)
 open import simultaneous.LaneEpoch using (module Lanes)
 open import simultaneous.LaneSplit using (Ln)
-open import simultaneous.HeldBase using (EnvHeld; module FlatHots; IH; Fresh; Bound; Ann; module Binds; Outside)
+open import simultaneous.HeldBase using (EnvHeld; module FlatHots; IH; Fresh; Bound; Ann; module Binds; Outside; w-sub)
 open import simultaneous.HeldComb using (ev; init; past; outRows; laid-in; laid)
 open import simultaneous.FlatSim using (react-sent; routed)
 open import simultaneous.RealView using (lane-at)
@@ -345,22 +346,27 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
   postulate
     -- A TIMER BINDER'S ROW A READER'S OPENING ROW LIES UNDER IS SHOWN THERE,
-    -- or one of its instant is: a value or the end, the opening row below it.
+    -- or one of its instant is: a value, the annotation's end, or the end
+    -- itself, the opening row below it.  Under a mark or a silent row no
+    -- reader opens: it sends no value and no end there (`EnvHeld.echo`).
+    -- REFUTED: without the end itself, by `concat` of the binder and a
+    --   cold lane: the lane's value lies under the binder's end, below no
+    --   shown row of the binder's, the annotation's rows lying flat.
     opener-shown : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z e₀} → (Z , e₀) ∈ rest → Opener e₀ → ¬ ExI cs′ Z
                  → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
                  → ∀ {y e′} → Proper (Ann (EnvHeld.bound eh J)) y e′ → y ⊑ Z → instant y ≡ cascade t e l
-                 → Σ Pos λ yr → Σ (AIE X) λ ar → Ann (EnvHeld.bound eh J) yr (out ar) × Vis ar × Rl Z yr × instant yr ≡ cascade t e l
+                 → (Σ Pos λ yr → Σ (AIE X) λ ar → Ann (EnvHeld.bound eh J) yr (out ar) × Vis ar × Rl Z yr × instant yr ≡ cascade t e l)
+                   ⊎ (Σ Pos λ yE → Ann (EnvHeld.bound eh J) yE end × Rl Z yE × instant yE ≡ cascade t e l)
 
-    -- A BINDER SHOWS NO SUBSCRIPTION MARK IN A TIMER'S INSTANT of its own
-    -- world.
-    timer-unsubscribed : ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-                       → ∀ {y r n} → Ann (EnvHeld.bound eh J) y (out (r , just (instEmit (mark subscribed) n))) → instant y ≡ cascade t e l → ⊥
-
-    -- A BINDER'S SILENT ROW IN A TIMER'S INSTANT of its own world lies at
-    -- or past a shown row of the instant.
-    silent-shown : ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-                 → ∀ {y e′} → Ann (EnvHeld.bound eh J) y e′ → Silent e′ → instant y ≡ cascade t e l
-                 → ¬ ¬ (Σ Pos λ y₀ → Σ (AIE X) λ x₀ → Ann (EnvHeld.bound eh J) y₀ (out x₀) × y₀ ≼ y × instant y₀ ≡ instant y)
+    -- UNDER THE TIMER BINDER'S END, A READER'S OPENING ROW FINDS ITS
+    -- INSTANT STILL CARRIED: a reader ending under the end took the
+    -- binder's begin of the instant and holds its route until it closes.
+    -- Its tracker drops the binder's own route first, so no root of the
+    -- binder's lies past the drop.
+    end-wet : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z e₀} → (Z , e₀) ∈ rest → Opener e₀ → ¬ ExI cs′ Z
+            → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
+            → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → Rl Z yE → instant yE ≡ cascade t e l
+            → ∀ {n} → nameOf Z ≡ n → Dry (St rx₀) n → ⊥
 
     -- A READER'S BEGIN OF A BINDER TIMER'S INSTANT COPIES A BINDER ROW
     -- HOLDING THE INSTANT before or past it, whose tracker reports it
@@ -373,16 +379,18 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                         × M (hq ⊕ [ sub (Jt Js Tt) ]) (Tr (pos Js) (routes-past aq)) × (hq ⊕ [ sub (Jt Js Tt) ]) ≺ q)
 
   -- A TIMER OF A BINDER'S OWN WORLD OPENS ITS INSTANT IN THAT BINDER WITH
-  -- A BEGIN, before any other row of the instant there: the first shown
-  -- row of the instant opens it, and a silent row lies past a shown one.
+  -- A BEGIN, before any other shown row of the instant there: the first
+  -- shown row of the instant opens it.  A silent row may come first.
+  -- REFUTED: before every row, silent ones too, by `coldˢ`'s subscription
+  --   of its render's lane: that skip lies before the begin of the
+  --   timer's instant it renders.
   timer-begun : ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
               → (∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs′ y)
-              → ∀ {y e′} → Ann (EnvHeld.bound eh J) y e′ → instant y ≡ cascade t e l
+              → ∀ {y x} → Ann (EnvHeld.bound eh J) y (out x) → instant y ≡ cascade t e l
               → ¬ ¬ (Σ Pos λ yf → Σ (AIE X) λ af → Ann (EnvHeld.bound eh J) yf (out af) × proj₂ af ≡ just (instEmit (mark begin) (nameOf yf))
-                     × instant yf ≡ cascade t e l × (∀ {y′ e″} → Ann (EnvHeld.bound eh J) y′ e″ → instant y′ ≡ cascade t e l → yf ≼ y′))
-  timer-begun {X} J {t} {e} {l} w ex {y} {e′} ay iy κ =
-    shown-at e′ ay iy λ (y₀ , x₀ , a₀ , i₀) →
-      TF.first-begin unexempt a₀ i₀ λ (y₁ , a₁ , r₁ , op , i₁ , fst) → opens y₁ a₁ r₁ op i₁ fst
+                     × instant yf ≡ cascade t e l × (∀ {y′ e″} → Ann (EnvHeld.bound eh J) y′ e″ → Visible e″ → instant y′ ≡ cascade t e l → yf ≼ y′))
+  timer-begun {X} J {t} {e} {l} w ex {y} ay iy κ =
+    TF.first-begin unexempt ay iy λ (y₁ , a₁ , r₁ , op , i₁ , fst) → opens y₁ a₁ r₁ op i₁ fst
     where
       b = EnvHeld.bound eh J
       module TF = TimerFirst b
@@ -395,23 +403,12 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
         (trans r (cong (_∙ []) (trans (instant-⊕ (Bound.at b ⊕ [ ix 1 ]) [ ix 1 ]) (instant-⊕ (Bound.at b) [ ix 1 ]))))))
       unexempt {w} iw (there o) = ex {w} iw (sub-exI (λ i → there (there (there (there (there (Bound.under b (there i))))))) (ex-exI o))
 
-      shown-at : ∀ e″ {y′} → Ann b y′ e″ → instant y′ ≡ I → ¬ ¬ (Σ Pos λ y₀ → Σ (AIE X) λ x₀ → Ann b y₀ (out x₀) × instant y₀ ≡ I)
-      shown-at (out x) a i k = k (_ , x , a , i)
-      shown-at end     a i k = TF.end-shown a λ (y₀ , r , a₀ , _ , i₀) → k (y₀ , (r , nothing) , a₀ , trans i₀ i)
-      shown-at skip    a i k = silent-shown J w a hush i λ (y₀ , x₀ , a₀ , _ , i₀) → k (y₀ , x₀ , a₀ , trans i₀ i)
-      shown-at (pin _) a i k = silent-shown J w a s-held i λ (y₀ , x₀ , a₀ , _ , i₀) → k (y₀ , x₀ , a₀ , trans i₀ i)
-
-      least : ∀ {y₁} → TF.Earliest I y₁ → ∀ {y′ e″} → Ann b y′ e″ → instant y′ ≡ I → y₁ ≼ y′
-      least fst {e″ = out _} a i lt = fst a tt lt i
-      least fst {e″ = end}   a i lt = fst a tt lt i
-      least {y₁} fst {y′} {skip} a i lt =
-        silent-shown J w a hush i λ (y₀ , _ , a₀ , le , i₀) → fst a₀ tt (≼-≺-≺ {y₀} {y′} {y₁} le lt) (trans i₀ i)
-      least {y₁} fst {y′} {pin _} a i lt =
-        silent-shown J w a s-held i λ (y₀ , _ , a₀ , le , i₀) → fst a₀ tt (≼-≺-≺ {y₀} {y′} {y₁} le lt) (trans i₀ i)
+      least : ∀ {y₁} → TF.Earliest I y₁ → ∀ {y′ e″} → Ann b y′ e″ → Visible e″ → instant y′ ≡ I → y₁ ≼ y′
+      least fst a v i lt = fst a v lt i
 
       opens : ∀ y₁ (a₁ : AIE X) → Ann b y₁ (out a₁) → TF.Opens y₁ (proj₂ a₁) → instant y₁ ≡ I → TF.Earliest I y₁ → ⊥
       opens y₁ (r , _) r₁ (TF.o-begin refl) i₁ fst = κ (y₁ , _ , r₁ , refl , i₁ , least fst)
-      opens y₁ (r , _) r₁ TF.o-sub          i₁ _   = timer-unsubscribed J w r₁ i₁
+      opens y₁ (r , _) r₁ TF.o-sub          i₁ _   = EnvHeld.plain eh J r₁ w-sub
 
   -- THE TIMER BINDER'S FIRST BEGIN IS REPORTED BEFORE THE SCAN DROPS ITS
   -- INSTANT: the scan began it from a reader's copy of a binder row
@@ -427,7 +424,7 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
           → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
           → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
           → ∀ {yf af} → Ann (EnvHeld.bound eh J) yf (out af) → proj₂ af ≡ just (instEmit (mark begin) n) → instant yf ≡ cascade t e l
-          → nameOf yf ≡ n → ¬ ExI cs′ yf → (∀ {y′ e′} → Ann (EnvHeld.bound eh J) y′ e′ → instant y′ ≡ cascade t e l → yf ≼ y′)
+          → nameOf yf ≡ n → ¬ ExI cs′ yf → (∀ {y′ e′} → Ann (EnvHeld.bound eh J) y′ e′ → Visible e′ → instant y′ ≡ cascade t e l → yf ≼ y′)
           → ¬ ¬ ((yf ⊕ [ sub (Jt J Tt) ] , Tr (pos J) (routes-past af)) ∈ rx₀)
   root-in rx₀ mx ne {n} d bk J {t} {e} {l} w {yf} fa fb fi fn nf first κ =
     let (q , _ , qi) = begin-src mx₀ bk in
@@ -478,18 +475,22 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                 → ∀ {Z e₀} → (Z , e₀) ∈ rest → Opener e₀ → ∀ {h e} → BH h → (h ⊕ [ sub e ]) ⊑ Z → instantOf Z ≡ instantOf h
                 → ¬ ExI cs′ Z → nameOf Z ≡ n → ¬ ¬ Root rx₀ n Z
 
-  root-reported rx₀ mx d bk zi oz {h} hh hz iz nx nq κ =
+  root-reported rx₀ mx d bk {Z = Z} zi oz {h} hh hz iz nx nq κ =
     let (_ , J₀ , r₀) = in-binders Γ BR hh in go (climb J₀ r₀ (λ x → nx (exI-root (cong (_∙ []) (sym iz)) x)))
     where
       go : Timed h → ⊥
-      go (timed J (_ , pT) u iT w rc) =
-        timer-begun J w (λ {y} iy x → nx (exI-root (cong (_∙ []) (trans iy (trans (sym rc) (sym iz)))) x)) (proj₁ pT) (trans iT rc) λ (yf , af , fa , fb , fi , first) →
-        let (yr , ar , ra , rv , ru , ri) = opener-shown rx₀ mx zi oz nx J w pT (⊑-trans u (⊑-trans (⊑-snoc⁺ h) hz)) (trans iT rc)
-            fZ = trans fi (trans (sym rc) (sym iz))
-            fb′ = trans fb (cong (λ x → just (instEmit (mark begin) x)) (trans (cong (λ i → nm (i ∙ [])) fZ) nq))
-        in root-in rx₀ mx (ends-not rx₀ mx zi) d bk J w fa fb′ fi (trans (cong (λ i → nm (i ∙ [])) fZ) nq) (λ x → nx (exI-root (cong (_∙ []) fZ) x)) first λ fin →
-             κ (record { jR = J ; yf = yf ; af = af ; f-ann = fa ; f-begin = fb′ ; f-in = fin
-                       ; yr = yr ; ar = ar ; r-ann = ra ; r-vis = rv ; r-under = ru ; f≼r = first ra ri })
+      go (timed J (_ , pT) u iT {t′} {e″} {l′} w rc) =
+        [ shown , (λ (_ , aE , rE , iE) → end-wet rx₀ mx zi oz nx J w aE rE iE nq d) ]′
+          (opener-shown rx₀ mx zi oz nx J w pT (⊑-trans u (⊑-trans (⊑-snoc⁺ h) hz)) (trans iT rc))
+          where
+            shown : (Σ Pos λ yr → Σ _ λ ar → Ann (EnvHeld.bound eh J) yr (out ar) × Vis ar × Rl Z yr × instant yr ≡ cascade t′ e″ l′) → ⊥
+            shown (yr , ar , ra , rv , ru , ri) =
+              timer-begun J w (λ {y} iy x → nx (exI-root (cong (_∙ []) (trans iy (trans (sym rc) (sym iz)))) x)) ra ri λ (yf , af , fa , fb , fi , first) →
+              let fZ = trans fi (trans (sym rc) (sym iz))
+                  fb′ = trans fb (cong (λ x → just (instEmit (mark begin) x)) (trans (cong (λ i → nm (i ∙ [])) fZ) nq))
+              in root-in rx₀ mx (ends-not rx₀ mx zi) d bk J w fa fb′ fi (trans (cong (λ i → nm (i ∙ [])) fZ) nq) (λ x → nx (exI-root (cong (_∙ []) fZ) x)) first λ fin →
+                   κ (record { jR = J ; yf = yf ; af = af ; f-ann = fa ; f-begin = fb′ ; f-in = fin
+                             ; yr = yr ; ar = ar ; r-ann = ra ; r-vis = rv ; r-under = ru ; f≼r = first ra tt ri })
 
   -- A BINDER HOLDING AN INSTANT PAST AN ANNOTATED ROW HOLDS IT PAST EACH
   -- LATER ONE UP TO A SHOWN ROW a value of the instant lies under, outside
