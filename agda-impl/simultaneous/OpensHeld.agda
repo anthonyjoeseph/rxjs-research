@@ -47,7 +47,7 @@ opens-held d p IS hd {y} {e} x c nx k = Reached.reach d p IS x (carried-vis c) �
     from rs run with Held.covered hd run rs [] refl c (λ ex → nx (ex-exI ex))
     ... | j , eq with cnt-begin r₀ rs (cong proj₂ eq)
     ...   | inj₂ (_ , _ , ())
-    ...   | inj₁ (w , i) = k (w , xw , run-before rs run i′ , name-eq (sym (Held.named hd xw)))
+    ...   | inj₁ (w , i) = k (w , xw , run-before rs run i′ , name-eq {w} {y} (sym (Held.named hd xw)))
       where
         i′ = subst (λ n → (w , out (instEmit (mark begin) n)) ∈ rs) (cong proj₁ eq) i
         xw = proj₁ (run-row run (∈-++⁺ˡ i′))
