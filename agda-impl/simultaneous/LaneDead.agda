@@ -21,7 +21,7 @@ open import Data.Nat using (ℕ; zero; suc)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Unit using (⊤; tt)
-open import Data.Bool using (true; false)
+open import Data.Bool using (true; false; _∨_)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; cong₂; subst)
 open import Relation.Nullary using (¬_; yes; no)
@@ -60,7 +60,7 @@ open import simultaneous.WorldInst using (From; from; f-root; f-timer; f-hot; w-
 open import simultaneous.LaneTimer using (lane-lead)
 open import denotation.Laws.Rejoined using (lower)
 open import simultaneous.Project using (run-prefix)
-open import simultaneous.Layers using (from≺; snoc≢[]; run-after) renaming (run-row to run-row∈)
+open import simultaneous.Layers using (from≺; snoc≢[]; run-after; run-has) renaming (run-row to run-row∈)
 open import simultaneous.FlatDrop using (Dry)
 open import simultaneous.ScanLive using (LastIn; NoJ; last-holds; holds-at)
 open import simultaneous.HeldBack using (ann-proper)
@@ -78,7 +78,7 @@ open import simultaneous.HeldTake using (++-split′)
 open import simultaneous.FlatHeld using (past-app)
 open import simultaneous.HeldKeep using (spent-on) renaming (Named to NamedRows)
 open import Data.Bool.Properties using (¬-not)
-open import denotation.Laws.Modulus using (≺-irrefl; ≺-trans; ≼-or-≻; ≼-split; ≺-ext)
+open import denotation.Laws.Modulus using (≺-irrefl; ≺-trans; ≼-or-≻; ≼-split; ≺-ext; ≺→≼; ≼-refl)
 import Data.Nat as ℕ
 import Data.Nat.Properties as ℕP
 open import Data.Nat.Properties using (suc-injective)
@@ -429,6 +429,12 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   ... | tri≈ _ eq _ = pos-inj J J′ eq
   ... | tri> _ _ gt = ⊥-elim (timer-alone J′ J gt w′ r (trans i c))
 
+  -- A prefix a row follows holds no end.
+  ends-not : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z e₀} → (Z , e₀) ∈ rest → ∀ {c} → (c , end) ∈ rx₀ → ⊥
+  ends-not rx₀ mx zi with ∈-∃++ zi
+  ... | r₁ , r₂ , refl with nonnil r₁ _ r₂
+  ...   | z , w , eq = no-end (rx₀ ++ z ∷ w) {[]} (subst (Met M) (sym (++-identityʳ _)) (subst (Met M) (cong (rx₀ ++_) eq) mx)) rx₀ refl
+
   postulate
     -- A TIMER BINDER'S ROW A READER'S OPENING ROW LIES UNDER IS SHOWN THERE,
     -- or one of its instant is: a value or the end, the opening row below it.
@@ -444,21 +450,71 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                 → Σ Pos λ yf → Σ (AIE X) λ af → Ann (EnvHeld.bound eh J) yf (out af) × proj₂ af ≡ just (instEmit (mark begin) (nameOf yf))
                   × instant yf ≡ cascade t e l × (∀ {y′ e″} → Ann (EnvHeld.bound eh J) y′ e″ → instant y′ ≡ cascade t e l → yf ≼ y′)
 
-    -- THE TIMER BINDER'S FIRST BEGIN IS REPORTED BEFORE THE SCAN DROPS ITS
-    -- INSTANT: the scan began it from a reader's copy of a binder row
-    -- holding it, that binder's tracker reporting the row first; the drop
-    -- needs that binder's later report not holding it, and no binder stops
-    -- holding the instant under the timer binder's begin.
-    -- DEAD ROUTE: the root's begin reported before any reader copies it,
-    --   the trackers subscribing first.  A binder whose source reads the
-    --   root, subscribed before the flatMap, copies the root's begin ahead
-    --   of the flatMap's tracker, so the scan can begin the instant from
-    --   that copy first.
-    root-in : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {n} → Dry (St rx₀) n → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
-            → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-            → ∀ {yf af} → Ann (EnvHeld.bound eh J) yf (out af) → proj₂ af ≡ just (instEmit (mark begin) n) → instant yf ≡ cascade t e l
-            → ¬ ExI cs′ yf → (∀ {y′ e′} → Ann (EnvHeld.bound eh J) y′ e′ → instant y′ ≡ cascade t e l → yf ≼ y′)
-            → ¬ ¬ ((yf ⊕ [ sub (Jt J Tt) ] , Tr (pos J) (routes-past af)) ∈ rx₀)
+    -- A READER'S BEGIN OF A BINDER TIMER'S INSTANT COPIES A BINDER ROW
+    -- HOLDING THE INSTANT before or past it, whose tracker reports it
+    -- first: the trackers subscribe to each binder before any reader.
+    begin-copied : ∀ {rx} → Met M rx → ∀ {q b n} → (q , out (just (inj₁ (b , instEmit (mark begin) n)))) ∈ rx
+                 → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
+                 → nm (cascade t e l ∙ []) ≡ n → (∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs′ y)
+                 → ¬ ¬ (Σ Set λ Y → Σ (Y ∈ Γ) λ Js → Σ Pos λ hq → Σ (AIE Y) λ aq → Ann (EnvHeld.bound eh Js) hq (out aq)
+                        × (holds n (proj₁ aq) ∨ holds n (routes-past aq)) ≡ true × instant hq ≡ cascade t e l
+                        × M (hq ⊕ [ sub (Jt Js Tt) ]) (Tr (pos Js) (routes-past aq)) × (hq ⊕ [ sub (Jt Js Tt) ]) ≺ q)
+
+    -- NO BINDER STOPS HOLDING A TIMER BINDER'S INSTANT UNDER ITS FIRST
+    -- BEGIN: a later report not holding it, of a binder that held it,
+    -- follows the timer binder's report of that begin.
+    begin-first : ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
+                → ∀ {n yf af} → Ann (EnvHeld.bound eh J) yf (out af) → proj₂ af ≡ just (instEmit (mark begin) n) → instant yf ≡ cascade t e l
+                → (∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs′ y)
+                → (∀ {y′ e′} → Ann (EnvHeld.bound eh J) y′ e′ → instant y′ ≡ cascade t e l → yf ≼ y′)
+                → ∀ {Y} (Js : Y ∈ Γ) {hq aq} → Ann (EnvHeld.bound eh Js) hq (out aq) → (holds n (proj₁ aq) ∨ holds n (routes-past aq)) ≡ true
+                → instant hq ≡ cascade t e l → ∀ {y″ r″} → M y″ (Tr (pos Js) r″) → holds n r″ ≡ false → (hq ⊕ [ sub (Jt Js Tt) ]) ≼ y″
+                → ¬ ¬ (M (yf ⊕ [ sub (Jt J Tt) ]) (Tr (pos J) (routes-past af)) × (yf ⊕ [ sub (Jt J Tt) ]) ≺ y″)
+
+  -- THE TIMER BINDER'S FIRST BEGIN IS REPORTED BEFORE THE SCAN DROPS ITS
+  -- INSTANT: the scan began it from a reader's copy of a binder row
+  -- holding it, that binder's tracker reporting the row first; the drop
+  -- needs that binder's later report not holding it, and no binder stops
+  -- holding the instant under the timer binder's begin.
+  -- DEAD ROUTE: the root's begin reported before any reader copies it,
+  --   the trackers subscribing first.  A binder whose source reads the
+  --   root, subscribed before the flatMap, copies the root's begin ahead
+  --   of the flatMap's tracker, so the scan can begin the instant from
+  --   that copy first.
+  root-in : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → (∀ {c} → (c , end) ∈ rx₀ → ⊥) → ∀ {n} → Dry (St rx₀) n
+          → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
+          → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
+          → ∀ {yf af} → Ann (EnvHeld.bound eh J) yf (out af) → proj₂ af ≡ just (instEmit (mark begin) n) → instant yf ≡ cascade t e l
+          → nameOf yf ≡ n → ¬ ExI cs′ yf → (∀ {y′ e′} → Ann (EnvHeld.bound eh J) y′ e′ → instant y′ ≡ cascade t e l → yf ≼ y′)
+          → ¬ ¬ ((yf ⊕ [ sub (Jt J Tt) ] , Tr (pos J) (routes-past af)) ∈ rx₀)
+  root-in rx₀ mx ne {n} d bk J {t} {e} {l} w {yf} fa fb fi fn nf first κ =
+    let (q , _ , qi) = begin-src mx₀ bk in
+    begin-copied mx₀ qi J w (trans (cong (λ i → nm (i ∙ [])) (sym fi)) fn) ex λ (_ , Js , hq , aq , aqa , hh , hi , hm , hq≺) →
+      let i∈ = run-has (InvAt.func I-M) mx₀ hm tt tt (≺→≼ {_} {q} hq≺) qi
+          (r′ , xs , ys , y′ , eq , nj) = last-of (pos Js) rx₀ i∈
+          y∈ = subst ((y′ , Tr (pos Js) r′) ∈_) (sym eq) (∈-++⁺ʳ xs (here refl))
+          nh = ¬-not (λ h → true≢false (trans (sym (last-holds op rx₀ ne h (xs , ys , y′ , eq , nj))) dr))
+      in begin-first J w fa fb fi ex first Js aqa hh hi (proj₁ (run-row∈ mx₀ y∈)) nh (past-of xs ys eq nj i∈) λ (fm , f≺) →
+           κ (run-has (InvAt.func I-M) mx₀ fm tt tt (≺→≼ {_} {y′} f≺) y∈)
+    where
+      mx₀ : Met M rx₀
+      mx₀ = run-prefix rx₀ mx
+
+      ex : ∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs′ y
+      ex iy x = nf (exI-root (cong (_∙ []) (trans iy (sym fi))) x)
+
+      dr : anyHolds n (Flat.live (St rx₀)) ≡ false
+      dr = subst (λ m → anyHolds m (Flat.live (St rx₀)) ≡ false) (proj₁ d) (proj₂ (proj₂ (proj₂ d)))
+
+      true≢false : true ≡ false → ⊥
+      true≢false ()
+
+      -- A tracker row is at or before its index's last.
+      past-of : ∀ xs ys {y′ i r′} → rx₀ ≡ xs ++ (y′ , Tr i r′) ∷ ys → NoJ i ys → ∀ {k r} → (k , Tr i r) ∈ rx₀ → k ≼ y′
+      past-of xs ys {y′} eq nj {k} ki with ∈-++⁻ xs (subst ((k , _) ∈_) eq ki)
+      ... | inj₁ xi         = ≺→≼ {k} {y′} (run-before xs (subst (Met M) eq mx₀) xi)
+      ... | inj₂ (here e′)  = subst (_≼ y′) (sym (cong proj₁ e′)) (≼-refl {y′})
+      ... | inj₂ (there iy) = ⊥-elim (nj iy)
 
   -- A BINDER'S ROW UNDER A ROW THE SCAN OPENS ON (`Opener`: a lane's
   -- closing row, the outer's value or completion, the closer's mark of
@@ -489,7 +545,7 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
             (yr , ar , ra , rv , ru , ri) = opener-shown rx₀ mx zi oz nx J w pT (⊑-trans u (⊑-trans (⊑-snoc⁺ h) hz)) (trans iT rc)
             fZ = trans fi (trans (sym rc) (sym iz))
             fb′ = trans fb (cong (λ x → just (instEmit (mark begin) x)) (trans (cong (λ i → nm (i ∙ [])) fZ) nq))
-        in root-in rx₀ mx d bk J w fa fb′ fi (λ x → nx (exI-root (cong (_∙ []) fZ) x)) first λ fin →
+        in root-in rx₀ mx (ends-not rx₀ mx zi) d bk J w fa fb′ fi (trans (cong (λ i → nm (i ∙ [])) fZ) nq) (λ x → nx (exI-root (cong (_∙ []) fZ) x)) first λ fin →
              κ (record { jR = J ; yf = yf ; af = af ; f-ann = fa ; f-begin = fb′ ; f-in = fin
                        ; yr = yr ; ar = ar ; r-ann = ra ; r-vis = rv ; r-under = ru ; f≼r = first ra ri })
 
@@ -606,8 +662,7 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       mt = subst (Met M) (sym (++-assoc rx₀ r₁ _)) mx
 
       ne : ∀ {c} → (c , end) ∈ rx₀ → ⊥
-      ne with nonnil r₁ (Z , e₀) r₂
-      ... | z , w , eq = no-end (rx₀ ++ z ∷ w) {[]} (subst (Met M) (sym (++-identityʳ _)) (subst (Met M) (cong (rx₀ ++_) eq) mx)) rx₀ refl
+      ne = ends-not rx₀ mx zi
 
       dr : anyHolds _ (Flat.live (St rx₀)) ≡ false
       dr = subst (λ m → anyHolds m (Flat.live (St rx₀)) ≡ false) (proj₁ d) (proj₂ (proj₂ (proj₂ d)))
