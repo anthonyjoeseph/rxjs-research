@@ -17,7 +17,7 @@ open import Data.Maybe using (Maybe; just)
 open import Data.Nat using (ℕ)
 open import Data.Nat.Properties using (suc-injective)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (inj₁; inj₂; [_,_]′)
+open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Unit using (tt)
 open import Data.Bool using (true; false; _∨_)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -26,7 +26,7 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; FlatOp)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_; _∙_; cascade; fired; _▸_; instant; cmpInstant) renaming (lt to lt′; eq to eq′; gt to gt′)
-open import denotation.Simultaneity using (eqⁱ)
+open import denotation.Simultaneity using (eqⁱ; reflⁱ; gtⁱ)
 open import denotation.Laws.Truth using (instant-⊕)
 open import denotation.Events using (Timeline; fresh; <ᵖ-apart)
 open import denotation.EmissionSet using (DenEnv; Ev; out; end; enter; hot; _≺_; _≼_; Proper)
@@ -143,19 +143,42 @@ module LaneFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
 
   postulate
     -- NO BINDER STOPS HOLDING A TIMER BINDER'S INSTANT UNDER ITS FIRST
-    -- BEGIN: a binder that held the instant at a row past where its
-    -- tracker reads ends, or stops holding it, only past that begin and
-    -- outside it.
+    -- BEGIN, AT THAT INSTANT: a binder that held the instant at a row past
+    -- where its tracker reads ends, or stops holding it, at the instant
+    -- only past that begin and outside it.
     -- RECOVERY: git show b017792f restores `timed-one`, the timer binder of
     --   an instant unique, for the binder that stops holding it.
-    stop-outside : ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-                 → ∀ {n yf af} → Ann (EnvHeld.bound eh J) yf (out af) → proj₂ af ≡ just (instEmit (mark begin) n) → instant yf ≡ cascade t e l
-                 → (∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs′ y)
-                 → (∀ {y′ e′} → Ann (EnvHeld.bound eh J) y′ e′ → instant y′ ≡ cascade t e l → yf ≼ y′)
-                 → ∀ {Y} (Js : Y ∈ Γ) {hq aq} → Ann (EnvHeld.bound eh Js) hq (out aq) → (holds n (proj₁ aq) ∨ holds n (routes-past aq)) ≡ true
-                 → instant hq ≡ cascade t e l → Jt Js Tt ≺ hq
-                 → ∀ {y′ e′} → Ann (EnvHeld.bound eh Js) y′ e′ → hq ≼ y′ → Stops n e′
-                 → yf ≺ y′ × (∀ ys → y′ ≡ yf ⊕ ys → ⊥)
+    stop-at : ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
+            → ∀ {n yf af} → Ann (EnvHeld.bound eh J) yf (out af) → proj₂ af ≡ just (instEmit (mark begin) n) → instant yf ≡ cascade t e l
+            → (∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs′ y)
+            → (∀ {y′ e′} → Ann (EnvHeld.bound eh J) y′ e′ → instant y′ ≡ cascade t e l → yf ≼ y′)
+            → ∀ {Y} (Js : Y ∈ Γ) {hq aq} → Ann (EnvHeld.bound eh Js) hq (out aq) → (holds n (proj₁ aq) ∨ holds n (routes-past aq)) ≡ true
+            → instant hq ≡ cascade t e l → Jt Js Tt ≺ hq
+            → ∀ {y′ e′} → Ann (EnvHeld.bound eh Js) y′ e′ → hq ≼ y′ → Stops n e′ → instant y′ ≡ cascade t e l
+            → yf ≺ y′ × (∀ ys → y′ ≡ yf ⊕ ys → ⊥)
+
+  -- Instants are equal or not.
+  inst-dec : ∀ i j → (i ≡ j) ⊎ (i ≡ j → ⊥)
+  inst-dec i j with cmpInstant i j in ce
+  ... | eq′ = inj₁ (eqⁱ i j ce)
+  ... | lt′ = inj₂ λ { refl → lt≢eq (trans (sym ce) (reflⁱ i)) }
+    where
+      lt≢eq : lt′ ≡ eq′ → ⊥
+      lt≢eq ()
+  ... | gt′ = inj₂ λ { refl → gt≢eq (trans (sym ce) (reflⁱ i)) }
+    where
+      gt≢eq : gt′ ≡ eq′ → ⊥
+      gt≢eq ()
+
+  lt-≺ : ∀ {i j p q} → cmpInstant i j ≡ lt′ → (i ∙ p) ≺ (j ∙ q)
+  lt-≺ e rewrite e = tt
+
+  -- A row not before another, at another instant, is after it.
+  later-inst : ∀ {x y} → (y ≺ x → ⊥) → (instant x ≡ instant y → ⊥) → x ≺ y
+  later-inst {i ∙ ps} {j ∙ qs} nyx ne with cmpInstant i j in ce
+  ... | lt′ = tt
+  ... | eq′ = ⊥-elim (ne (eqⁱ i j ce))
+  ... | gt′ = ⊥-elim (nyx (lt-≺ {j} {i} {qs} {ps} (gtⁱ i j ce)))
 
   -- A tracker reads at the scan's subscription instant.
   jt-inst : ∀ {Ls : List Set} {Z} (j : Z ∈ Ls) s → instant (Jt j s) ≡ instant s
@@ -172,6 +195,24 @@ module LaneFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   ... | lt′ = tt
   ... | eq′ = ⊥-elim (ne (eqⁱ i j ce))
   ... | gt′ = h
+
+  -- NO BINDER STOPS HOLDING A TIMER BINDER'S INSTANT UNDER ITS FIRST
+  -- BEGIN: a stop at a later instant lies past the begin and outside it.
+  stop-outside : ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
+               → ∀ {n yf af} → Ann (EnvHeld.bound eh J) yf (out af) → proj₂ af ≡ just (instEmit (mark begin) n) → instant yf ≡ cascade t e l
+               → (∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs′ y)
+               → (∀ {y′ e′} → Ann (EnvHeld.bound eh J) y′ e′ → instant y′ ≡ cascade t e l → yf ≼ y′)
+               → ∀ {Y} (Js : Y ∈ Γ) {hq aq} → Ann (EnvHeld.bound eh Js) hq (out aq) → (holds n (proj₁ aq) ∨ holds n (routes-past aq)) ≡ true
+               → instant hq ≡ cascade t e l → Jt Js Tt ≺ hq
+               → ∀ {y′ e′} → Ann (EnvHeld.bound eh Js) y′ e′ → hq ≼ y′ → Stops n e′
+               → yf ≺ y′ × (∀ ys → y′ ≡ yf ⊕ ys → ⊥)
+  stop-outside J {t} {e} {l} w {yf = yf} fa fb fi ex first Js {hq} aqa hh hi jq {y′} ay le st =
+    [ stop-at J w fa fb fi ex first Js aqa hh hi jq ay le st , later ]′ (inst-dec (instant y′) (cascade t e l))
+    where
+      later : (instant y′ ≡ cascade t e l → ⊥) → yf ≺ y′ × (∀ ys → y′ ≡ yf ⊕ ys → ⊥)
+      later ne = later-inst {yf} {y′} (λ yy → le (inst-≺ {y′} {yf} {y′} {hq} yy refl (trans hi (sym fi)) (λ q → ne (trans q fi))))
+                   (λ q → ne (trans (sym q) fi))
+               , λ ys q → ne (trans (cong instant q) (trans (instant-⊕ yf ys) fi))
 
   -- A TIMER BINDER'S BEGIN LIES PAST WHERE ITS TRACKER READS, AND NO BINDER
   -- STOPS HOLDING ITS INSTANT UNDER IT: the instant is not the scan's
