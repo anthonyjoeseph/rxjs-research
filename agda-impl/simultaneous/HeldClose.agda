@@ -37,9 +37,8 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; completed; begin; value)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Readings using (rootOf)
-open import simultaneous.Routed using (Held; Idle; Ex; cnt; nameOf; r-completed; c-end)
-open import simultaneous.Shut using (Shut)
-open import simultaneous.HeldConnect using (early-inst; same-refl; rows-refl)
+open import simultaneous.Routed using (Shut; ShutEnd; Closes; cl-end; exI-ext; Held; Idle; Ex; ExI; cnt; nameOf; r-completed; c-end)
+open import simultaneous.HeldConnect using (rootOf-ext; early-inst; same-refl; rows-refl)
 open import simultaneous.HeldTake using (++-split′; ex-ext; name-ext; under-of; past-end)
 open import simultaneous.HeldComb using (from-++)
 open import simultaneous.HeldHot using (em)
@@ -311,15 +310,15 @@ module Close {A : Set} (R : EmissionSet (IE A)) (n₀ : Pos)
         ... | inj₁ (_ ∷ m , refl , refl) with in-tail m tl
         ...   | refl , () , _
 
-    shut′ : Shut U
+    shut′ : Shut cs U
     shut′ m = sht (shape₀ m)
       where
         sht : ∀ {rs} → Shape nothing rs → ∀ r₁ r₂ → rs ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0
             → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁
-            → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂ → rootOf y ≡ rootOf q → ⊥
+            → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂ → rootOf y ≡ rootOf q → ¬ ExI cs y → ⊥
         sht (open′ run _) r₁ r₂ eq z bq vy rt = Held.shut H run r₁ r₂ eq z bq vy rt
         sht (shut {cb} {r} {t} run yc tl) r₁ r₂ eq z bq vy rt with split₂ r ((mpos cb , out mk₀) ∷ t) r₁ eq
-        ... | inj₁ (m , refl , e₂) = gone (subst (_ ∈_) (sym e₂) (∈-++⁺ʳ m vy))
+        ... | inj₁ (m , refl , e₂) = λ _ → gone (subst (_ ∈_) (sym e₂) (∈-++⁺ʳ m vy))
           where
             gone : ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ (mpos cb , out mk₀) ∷ t → ⊥
             gone (here ())
@@ -327,7 +326,50 @@ module Close {A : Set} (R : EmissionSet (IE A)) (n₀ : Pos)
         ... | inj₂ (m , refl , refl) with ∈-++⁻ m vy
         ...   | inj₁ x = Held.shut H run r₁ (m ++ [ (cb , end) ]) (++-assoc r₁ m [ (cb , end) ]) z bq (∈-++⁺ˡ x) rt
         ...   | inj₂ (here ())
-        ...   | inj₂ (there x) = no-out tl x
+        ...   | inj₂ (there x) = λ _ → no-out tl x
+
+    shut-end′ : ShutEnd cs U
+    shut-end′ m = she (shape₀ m)
+      where
+        root-f : ∀ c → rootOf (fpos c) ≡ rootOf c
+        root-f c = trans (rootOf-ext (c ⊕ [ ix 1 ]) [ last ]) (rootOf-ext c [ ix 1 ])
+
+        exI-f : ∀ {c} → ExI cs c → ExI cs (fpos c)
+        exI-f x = exI-ext [ last ] (exI-ext [ ix 1 ] x)
+
+        -- A closing row is of the instant that closed.
+        in-cl : ∀ {cb t y e} → Tail cb t → (y , e) ∈ (mpos cb , out mk₀) ∷ t → rootOf y ≡ rootOf cb × (ExI cs cb → ExI cs y)
+        in-cl {cb} _ (here refl) = trans (rootOf-ext (cb ⊕ [ ix 1 ]) [ ix 0 ]) (rootOf-ext cb [ ix 1 ]) , λ x → exI-ext [ ix 0 ] (exI-ext [ ix 1 ] x)
+        in-cl {cb} t-fin (there (here refl)) = root-f cb , exI-f
+        in-cl t-fin  (there (there ()))
+        in-cl t-none (there ())
+
+        -- What the closing rows before a cut add: no count, no begin.
+        pre-mk : ∀ {cb t} m {r₂} → Tail cb t → (mpos cb , out mk₀) ∷ t ≡ m ++ r₂
+               → (∀ r → cnt (r ++ m) ≡ cnt r) × (∀ {q n} → (q , out (instEmit (mark begin) n)) ∈ m → ⊥)
+        pre-mk []                _     _    = (λ r → cong cnt (++-identityʳ r)) , λ ()
+        pre-mk (_ ∷ [])          _     refl = (λ r → cnt-mk r _) , λ { (here ()) ; (there ()) }
+        pre-mk (_ ∷ _ ∷ [])      t-fin refl = (λ r → from-++ _ r _) , λ { (here ()) ; (there (here ())) ; (there (there ())) }
+        pre-mk (_ ∷ _ ∷ [])      t-none ()
+        pre-mk (_ ∷ _ ∷ _ ∷ _)   t-fin ()
+        pre-mk (_ ∷ _ ∷ _ ∷ _)   t-none ()
+
+        she : ∀ {rs} → Shape nothing rs → ∀ r₁ r₂ → rs ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0
+            → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁
+            → ∀ {y e} → (y , e) ∈ r₂ → Closes e → rootOf y ≡ rootOf q → ¬ ExI cs y → ⊥
+        she (open′ run _) r₁ r₂ eq z bq vy ce rt nx = Held.shut-end H run r₁ r₂ eq z bq vy ce rt nx
+        she (shut {cb} {r} {t} run yc tl) r₁ r₂ eq z {q} bq {y} vy ce rt nx with split₂ r ((mpos cb , out mk₀) ∷ t) r₁ eq
+        ... | inj₂ (m , refl , refl) with ∈-++⁻ m vy
+        ...   | inj₁ x = Held.shut-end H run r₁ (m ++ [ (cb , end) ]) (++-assoc r₁ m [ (cb , end) ]) z bq (∈-++⁺ˡ x) ce rt nx
+        ...   | inj₂ x with in-cl tl x
+        ...     | ry , ex = Held.shut-end H run r₁ (m ++ [ (cb , end) ]) (++-assoc r₁ m [ (cb , end) ]) z bq (∈-++⁺ʳ m (here refl)) cl-end
+                              (trans (sym ry) rt) (λ x′ → nx (ex x′))
+        she (shut {cb} {r} {t} run yc tl) r₁ r₂ eq z {q} bq {y} vy ce rt nx | inj₁ (m , refl , e₂) with pre-mk m tl e₂ | ∈-++⁻ r bq
+        ... | _ , nb  | inj₂ x = nb x
+        ... | cc , _  | inj₁ x with in-cl tl (subst (_ ∈_) (sym e₂) (∈-++⁺ʳ m vy))
+        ...   | ry , ex = Held.shut-end H run r [ (cb , end) ] refl (trans (cong proj₂ (sym (cc r))) z)
+                            (subst (λ n → (q , out (instEmit (mark begin) n)) ∈ r) (cong proj₁ (cc r)) x) (here refl) cl-end
+                            (trans (sym ry) rt) (λ x′ → nx (ex x′))
 
     Goal : List (Pos × Ev (IE A)) → Pos → Set
     Goal rs w = proj₂ (cnt rs) ≡ 0 ⊎ proj₁ (cnt rs) ≡ nameOf w
@@ -388,6 +430,7 @@ module Close {A : Set} (R : EmissionSet (IE A)) (n₀ : Pos)
       ; exact   = exact
       ; routing = λ { (src y _) → Held.routing H y ; (mk _) → r-completed }
       ; shut    = shut′
+      ; shut-end = shut-end′
       ; early   = λ { (src y _) → Held.early H y }
       ; ends    = λ { (src y ne) → ⊥-elim (ne refl) ; (fin {c} y) → early-inst [ last ] (early-inst [ ix 1 ] (Held.ends H y)) }
       ; done    = λ { (src y _) → Held.done H y ; (mk {c} y) → early-inst [ ix 0 ] (early-inst [ ix 1 ] (Held.ends H y)) }

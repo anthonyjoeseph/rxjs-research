@@ -62,13 +62,13 @@ open import denotation.EmissionSet using (EmissionSet; Den; enter; out; end)
 open import denotation.Laws.Worlds using (ok-step; ⊑-inside; inside-⊑; ⊑-trans; _⊑_)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; over; completed)
 open import simultaneous.Relations using (Met)
-open import simultaneous.Routed using (Held; Early; Ex; Sync; nameOf; r-begin; Routing; Valued; opos)
+open import simultaneous.Routed using (Held; Early; Ex; ExI; atI; pastI; exI-ext; Sync; nameOf; r-begin; Routing; Valued; opos)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.Relabel using (same-mark; same-value)
 open import simultaneous.HeldConnect using (rootOf-ext; early-inst)
 open import simultaneous.HeldTake using (name-ext; ex-ext)
 open import simultaneous.HeldComb using (ev)
-open import simultaneous.HeldBase using (Bound; IH; ih; Ann; Gap; EnvHeld; Fresh; apart-at; apart-all; gap-hot; AShown; a-value; a-end; ann-ev; fresh-adm)
+open import simultaneous.HeldBase using (Bound; IH; ih; Ann; Gap; EnvHeld; Fresh; apart-at; apart-all; ann-hot; AShown; a-value; a-end; ann-ev; fresh-adm)
 open import simultaneous.HeldRead using (read-at; read-end-at)
 open import simultaneous.Routed using (Adm)
 import simultaneous.Routed as Rt
@@ -330,6 +330,14 @@ sub-ex : ∀ {os cs y} → (∀ {c} → c ∈ os → c ∈ cs) → Ex os y → E
 sub-ex f (here s)  = ∈-ex (f (here refl)) s
 sub-ex f (there e) = sub-ex (λ i → f (there i)) e
 
+∈-exI : ∀ {cs c y} → c ∈ cs → rootOf y ≡ rootOf c → ExI cs y
+∈-exI (here refl) s = atI s
+∈-exI (there i)   s = pastI (∈-exI i s)
+
+sub-exI : ∀ {os cs y} → (∀ {c} → c ∈ os → c ∈ cs) → ExI os y → ExI cs y
+sub-exI f (atI s)   = ∈-exI (f (here refl)) s
+sub-exI f (pastI e) = sub-exI (λ i → f (there i)) e
+
 -- Two runs a row apart move their cursors alike, onto a row met.
 cur-just : ∀ {A B} {R : Pos → Pos → Set} {y′ y} {e : Ev (IE A)} {rs′ : List (Pos × Ev (IE B))} {rs} → R y′ y → RowsAt R rs′ rs
          → Σ Pos λ c′ → Σ Pos λ c → cursor (just y′) rs′ ≡ just c′ × cursor (just y) rs ≡ just c × R c′ c
@@ -364,6 +372,14 @@ module Reader {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ 
   exR : ∀ {y′ y} → Rl y′ y → Ex (s₀ b ∷ Bound.outer b) y → Ex (p ∷ cs) y′
   exR (zs , refl) e = lift (ex-ext zs e)
 
+  liftI : ∀ {y} → ExI (s₀ b ∷ Bound.outer b) y → ExI (p ∷ cs) y
+  liftI (atI s) = pastI (∈-exI (Bound.under b (here refl))
+    (trans s (trans (rootOf-ext (Bound.at b ⊕ [ ix 1 ]) [ ix 1 ]) (rootOf-ext (Bound.at b) [ ix 1 ]))))
+  liftI (pastI e) = pastI (sub-exI (λ i → Bound.under b (there i)) e)
+
+  exRI : ∀ {y′ y} → Rl y′ y → ExI (s₀ b ∷ Bound.outer b) y → ExI (p ∷ cs) y′
+  exRI (zs , refl) e = liftI (exI-ext zs e)
+
   named : ∀ {y n} → T′ y (out (instEmit (mark begin) n)) → n ≡ nameOf y
   named x with read-row b p x
   ... | inj₁ (y₀ , _ , (zs , refl) , s , same-mark e) = trans (e refl) (trans (Held.named HS s) (sym (name-ext y₀ zs)))
@@ -374,7 +390,7 @@ module Reader {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ 
   ... | inj₁ (_ , (zs , refl) , s) = early-inst zs (Held.ends HS s)
   ... | inj₂ refl                  = early-inst [ last ] ep
 
-  module J = Join Rl rt exR named (read-joined b p ng) HS
+  module J = Join Rl rt exR exRI named (read-joined b p ng) HS
 
   quiet : ∀ {y} → Under b y
         → (Σ Pos λ y₀ → Σ (Ev (IE X)) λ e₀ → Rl y y₀ × Src b y₀ e₀) ⊎ y ≡ p ⊕ [ last ] ⊎ Rl y (body b)
@@ -536,6 +552,7 @@ module Reader {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ 
     ; exact   = J.exact′
     ; routing = routing
     ; shut    = J.shut′
+    ; shut-end = J.shut-end′
     ; early   = early
     ; ends    = ends
     ; done    = done
@@ -588,7 +605,7 @@ module ReadPlaced {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {en
       w = join (inj₁ (hy a sh)) here pq
       off : ∀ {Y} (j : Y ∈ Γ) → Nl.¬ Gap (EnvHeld.bound eh j) ((q₁ ⊕ [ sub p ]) ⊕ ws)
       off j (c , r , an , h , nl) with ⊑-cmp (c ⊕ [ ix 1 ]) (q₁ ⊕ [ sub p ]) h (ws , refl)
-      ... | inj₂ qc = proj₂ ok (gap-hot eh j an) w (⊑-inside (⊑-trans qc (⊑-snoc⁺ _)))
+      ... | inj₂ qc = proj₂ ok (ann-hot eh j an) w (⊑-inside (⊑-trans qc (⊑-snoc⁺ _)))
       ... | inj₁ cq with ⊑-snoc q₁ cq
       ...   | inj₁ cq′ = EnvHeld.apart eh i j a sh (c , r , an , cq′ , λ l → nl (⊑-trans l (⊑-trans (⊑-snoc⁺ q₁) (ws , refl))))
       ...   | inj₂ eq with ⊕-injʳ c q₁ eq

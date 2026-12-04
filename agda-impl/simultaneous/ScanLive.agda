@@ -14,7 +14,8 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _+_; _∸_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; trans)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; trans; sym; cong)
+open import Data.Nat using () renaming (_≟_ to _≟ℕ_)
 open import Relation.Nullary using (yes; no; does)
 
 open import Tree using (mergeᶠ; switchᶠ; exhaustᶠ)
@@ -197,3 +198,59 @@ live-last op rx ne h with any-at _ h
 ... | i , r , a , hr with last-from op init rx ne a hr
 ...   | inj₁ (() , _)
 ...   | inj₂ l = i , r , hr , l
+
+------------------------------------------------------------------------
+-- The last report is held
+
+set-here : ∀ i r l → setAt i r l [ i ]≔ r
+set-here zero    r []      = at-here
+set-here zero    r (_ ∷ σ) = at-here
+set-here (suc i) r []      = at-there (set-here i r [])
+set-here (suc i) r (_ ∷ σ) = at-there (set-here i r σ)
+
+set-other : ∀ {i j r r′} l → (j ≡ i → ⊥) → l [ j ]≔ r′ → setAt i r l [ j ]≔ r′
+set-other {zero}  (x ∷ σ) ne at-here      = ⊥-elim (ne refl)
+set-other {suc i} (x ∷ σ) ne at-here      = at-here
+set-other {zero}  (x ∷ σ) ne (at-there a) = at-there a
+set-other {suc i} (x ∷ σ) ne (at-there a) = at-there (set-other σ (λ e → ne (cong suc e)) a)
+
+any-of : ∀ {n l i r} → l [ i ]≔ r → holds n r ≡ true → anyHolds n l ≡ true
+any-of {n} {r ∷ σ} at-here h rewrite h = refl
+any-of {n} {x ∷ σ} (at-there a) h with holds n x
+... | true  = refl
+... | false = any-of a h
+
+-- A row reporting no other index keeps what the scan holds at one.
+keep-at : ∀ {B} op (o : Out B) x {i r} → (∀ {r′} → x ≡ just (inj₂ (i , r′)) → ⊥)
+        → Flat.live (proj₁ o) [ i ]≔ r → Flat.live (proj₁ (react op o x)) [ i ]≔ r
+keep-at op o (just (inj₂ (i′ , r′))) {i} nt a with i′ ≟ℕ i
+... | yes refl = ⊥-elim (nt refl)
+... | no ne    = subst (_[ i ]≔ _) (sym (unpark-live root (record (proj₁ o) { live = setAt i′ r′ (Flat.live (proj₁ o)) })))
+                   (set-other (Flat.live (proj₁ o)) (λ e → ne (sym e)) a)
+keep-at op o (just (inj₁ v)) nt a = subst (_[ _ ]≔ _) (sym (react-live op o (just (inj₁ v)) (λ ()))) a
+keep-at op o nothing         nt a = a
+
+private
+  tail-keep : ∀ {B} op (o : Out B) (ys : List (Row B)) → (∀ {c} → (c , end) ∈ ys → ⊥) → ∀ {i r} → NoJ i ys
+            → Flat.live (proj₁ o) [ i ]≔ r → Flat.live (proj₁ (past op o ys)) [ i ]≔ r
+  tail-keep op o []                ne nj a = a
+  tail-keep op o ((k , end) ∷ ys)   ne nj a = ⊥-elim (ne (here refl))
+  tail-keep op o ((k , skip) ∷ ys)  ne nj a = tail-keep op o ys (λ c → ne (there c)) (λ c → nj (there c)) a
+  tail-keep op o ((k , pin _) ∷ ys) ne nj a = tail-keep op o ys (λ c → ne (there c)) (λ c → nj (there c)) a
+  tail-keep op o ((k , out x) ∷ ys) ne nj a =
+    tail-keep op (react op o x) ys (λ c → ne (there c)) (λ c → nj (there c)) (keep-at op o x (λ { refl → nj (here refl) }) a)
+
+  last-at : ∀ {B} op (o : Out B) (xs : List (Row B)) {y i r ys} → (∀ {c} → (c , end) ∈ xs ++ (y , out (just (inj₂ (i , r)))) ∷ ys → ⊥)
+          → NoJ i ys → Flat.live (proj₁ (past op o (xs ++ (y , out (just (inj₂ (i , r)))) ∷ ys))) [ i ]≔ r
+  last-at op o [] {i = i} {r} {ys} ne nj =
+    tail-keep op (react op o (just (inj₂ (i , r)))) ys (λ c → ne (there c)) nj
+      (subst (_[ i ]≔ r) (sym (unpark-live root (record (proj₁ o) { live = setAt i r (Flat.live (proj₁ o)) }))) (set-here i r (Flat.live (proj₁ o))))
+  last-at op o ((k , end) ∷ xs)   ne nj = ⊥-elim (ne (here refl))
+  last-at op o ((k , skip) ∷ xs)  ne nj = last-at op o xs (λ c → ne (there c)) nj
+  last-at op o ((k , pin _) ∷ xs) ne nj = last-at op o xs (λ c → ne (there c)) nj
+  last-at op o ((k , out x) ∷ xs) ne nj = last-at op (react op o x) xs (λ c → ne (there c)) nj
+
+-- WHAT A CONNECT LAST REPORTED HOLDING, THE SCAN HOLDS.
+last-holds : ∀ {B} op (rx : List (Row B)) → (∀ {c} → (c , end) ∈ rx → ⊥) → ∀ {n i r} → holds n r ≡ true → LastIn i r rx
+           → anyHolds n (Flat.live (proj₁ (past op init rx))) ≡ true
+last-holds op rx ne h (xs , ys , y , refl , nj) = any-of (last-at op init xs ne nj) h

@@ -18,7 +18,7 @@ open import denotation.Laws.Modulus using (entered-reach)
 open import denotation.Laws.Worlds using (⊑-trans; ⊑-inside; inside-⊑)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Relations using (Met)
-open import simultaneous.Routed using (Held; Sync; Ex; Placed)
+open import simultaneous.Routed using (Held; Sync; Ex; ExI; atI; pastI; Placed)
 open import simultaneous.Relabel using (held-same; Same; Rows≈)
 open import simultaneous.HeldConnect using (rootOf-ext; held-ex; same-refl; rows-refl)
 
@@ -55,13 +55,17 @@ defer-back : ∀ {X : Set} (s : Den (IE X)) p → ∀ {rs′} → Met (DeferRun.
 defer-back s p m = _ , DeferRun.back s p m , rows-refl m
 
 held-defer : ∀ {X : Set} (s : Den (IE X)) p cs → Held (enter s (p ⊕ [ ix 1 ])) ((p ⊕ [ ix 1 ]) ∷ cs) → Held (enter (Op.defer s) p) (p ∷ cs)
-held-defer {X} s p cs H = held-ex ex (held-same row end-row (defer-back s p) (λ _ x _ k → k (_ , lift x , λ v → v)) H)
+held-defer {X} s p cs H = held-ex ex exI (held-same row end-row (defer-back s p) (λ _ x _ k → k (_ , lift x , λ v → v)) H)
   where
     open DeferRun s p
 
     ex : ∀ {y} → Ex ((p ⊕ [ ix 1 ]) ∷ cs) y → Ex (p ∷ cs) y
     ex {y} (here sy) = here (sync-up {p} {y} [ ix 1 ] sy)
     ex (there x) = there x
+
+    exI : ∀ {y} → ExI ((p ⊕ [ ix 1 ]) ∷ cs) y → ExI (p ∷ cs) y
+    exI (atI r)   = atI (trans r (rootOf-ext p [ ix 1 ]))
+    exI (pastI x) = pastI x
 
     row : ∀ {y x′} → D y (out x′) → Σ (IE X) λ x → B y (out x) × Same x′ x
     row (body x , _) = _ , x , same-refl _

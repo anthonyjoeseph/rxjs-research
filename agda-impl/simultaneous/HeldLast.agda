@@ -162,7 +162,7 @@ module LastEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- The outer's end lies under the closer's mark.
   y-mark : ∀ {z n} → M z (out (odx n)) → Σ Pos λ y → σ₁ y end × y ⊑ z
   y-mark mz = let (q′ , σk , _ , e) = hot-out (close-sub tk env′ m P mz)
-                  (y , ry , yk) = CD.done-under (proj₁ σk)
+                  (y , ry , yk) = CD.done-under (proj₁ σk) (_ , refl)
               in y , ry , subst (y ⊑_) (sym e) (⊑-trans yk (⊑-snoc⁺ q′))
 
   -- The real flatMap's outer ends under the outer's end.

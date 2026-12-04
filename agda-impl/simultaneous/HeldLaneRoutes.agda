@@ -5,17 +5,14 @@
 -- its counter; a cut empties it, a new instant or
 -- an over restarts it.  So the counter is at most what the lanes started,
 -- never done nor cut, hold of its instant (`lanes-live`): where it is not
--- empty, some such lane holds a route of it.  A live lane holding a route
--- waits on its own next row, so the lanes are idle where it is
--- (`live-idle`), and a live lane still shows a row before the lanes' end
--- (`live-row`).
+-- empty, some such lane holds a route of it.
 module simultaneous.HeldLaneRoutes where
 
 open import Data.List using (List; []; _∷_; _++_; [_])
 open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.List.Properties using (++-assoc; map-++; foldl-++; ∷-injective; ++-conicalʳ)
 open import Data.List.Membership.Propositional using (find)
-open import Data.List.Membership.Propositional.Properties using (∈-∃++; ∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻; ∈-map⁺)
+open import Data.List.Membership.Propositional.Properties using (∈-∃++; ∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻)
 open import Data.List.Relation.Unary.Any using (Any; here; there; any?) renaming (map to any-map)
 open import Data.List.Relation.Unary.Any.Properties using (++⁻; ++⁺ˡ)
 open import Data.Unit using (tt)
@@ -29,14 +26,13 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 import Data.Sum as Sum
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; cong₂; subst)
-open import Relation.Nullary using (¬_; yes; no; Dec)
+open import Relation.Nullary using (¬_)
 open import Function.Base using (_∋_)
-open import Relation.Nullary.Decidable using (decidable-stable)
 
 open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; connected; takeWhile; flatMap; of)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (DenEnv; out; end; skip; pin; Few; _≼_; _≺_; enter; hot; EmissionSet; Den; Ended; module Joining)
+open import denotation.EmissionSet using (DenEnv; out; end; skip; pin; _≼_; _≺_; enter; hot; EmissionSet; Den; Ended; module Joining)
 open import Data.Empty using (⊥; ⊥-elim)
 open import denotation.Laws.Worlds using (InvAt; ⊕-injˡ; ⊕-identityʳ; full; ⊕-assoc)
 open import denotation.Laws.Modulus using (entered-few; ≺-trans; ≺-ext; ≺-≼-≺; ≼-≺-≺; ≺→≼; ≼-or-≻; ≺-irrefl; ≼-refl; ≼-trans; ≼-split; ≺-absurd)
@@ -44,7 +40,7 @@ open import denotation.Laws.Truth.Connect.Cuts using (step≼; next≺)
 open import denotation.Laws.Fold using (latest)
 open import denotation.EmissionSet using (Reach; Dep; module Switch)
 open import denotation.Laws.Count using (em; reach-down; child)
-open import simultaneous.RealView using (module View; real-to; join-in; cutat-up; lane-at; lane-at₂; lane-fwd; lane-one; join-shows; kill-cut)
+open import simultaneous.RealView using (module View; real-to; join-in; cutat-up; lane-at; lane-at₂; lane-fwd; lane-one; kill-cut)
 open import adequacy.LaneEnd using (join-end; done-over)
 open import adequacy.Settle using (done-use)
 open import simultaneous.LaneSite using (FoldOf; f-none; f-step; fold-map; Sited; lane-site)
@@ -56,7 +52,7 @@ open import simultaneous.ColdIdle using (aft-or-in)
 open import simultaneous.CombSent using (src-op; closing-mark)
 open import simultaneous.InstEmit using (instEmit; mark; value; laneDone; laneStart; begin; burstEnd; outerOpen; valuesOf)
 open import simultaneous.Project using (run-prefix)
-open import denotation.EmissionSet using (Ev; Superseded; Seen; Work)
+open import denotation.EmissionSet using (Ev; Superseded; Seen)
 open import Data.Maybe using (just)
 open import simultaneous.ScanCount using (rowKind; markAct; row-cut; markQue; row-open; past-queue)
 open import simultaneous.LaneCount using (kCut; kStart; module Count)
@@ -78,12 +74,11 @@ open import simultaneous.Relations using (Met; outs; outs-++; values)
 open import simultaneous.LaneEpoch using (module Lanes)
 open import simultaneous.Routed using (Held; Early; Placed; nameOf; nm; cnt)
 open import simultaneous.HeldConnect using (rootOf-ext)
-open import simultaneous.HeldBase using (EnvHeld; module FlatHots; IH; Fresh; shows-ev)
-open import denotation.Laws.Shows using (few-reach; ∈-stable)
+open import simultaneous.HeldBase using (EnvHeld; module FlatHots; IH; Fresh)
 open import simultaneous.HeldComb using (ev; init; past)
 open import simultaneous.FlatLanes using (BProj; Tg; brTag; end-last; tagged; bproj-end) renaming (keep to bkeep; drop to bdrop)
 open import simultaneous.LaneSplit using (Ln)
-open import simultaneous.HeldSrc using (module CombSrc; named-at)
+open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.HeldLanes using (module CombLanes)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; marked; Out; Input; react; opening; laneˢ; each; shareˢ; counted; framed; undone)
@@ -255,7 +250,7 @@ module LaneRoutes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE 
   ... | a₁ , b₁ , refl = (((z , e) ∷ rx₂ ≡ [] → ⊥) ∋ λ ()) (++-conicalʳ b₁ _ (end-last I-M a₁ (subst (Met M) (++-assoc a₁ _ ((z , e) ∷ rx₂)) mt)))
 
   -- EVERY LANE ROW THE SCAN MEETS IS SOME LANE'S EMIT.
-  lane-emit : ∀ rx₁ {z e rx₂} → Met M (rx₁ ++ (z , e) ∷ rx₂) → ∀ {k v} → (k , out (Tg laneB v)) ∈ rx₁
+  lane-emit : ∀ rx₁ {W} → Met M (rx₁ ++ W) → ∀ {k v} → (k , out (Tg laneB v)) ∈ rx₁
             → Σ Pos λ q → LaneEmit q (k , out (Tg laneB v)) v
   lane-emit rx₁ mt {k} {v} i =
     let (rs , pr , run , _) = lane-run mt
@@ -313,7 +308,7 @@ module LaneRoutes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE 
 
   -- WITH A BOUNDED MERGE'S QUEUE UP, A VALUE THE SCAN MET OPENED HAS NOT
   -- STARTED: the queue counts the opens met less the starts.
-  queue-live : ∀ {k} → op ≡ mergeᶠ (just k) → ∀ r₁ {z e r₂} → Met M (r₁ ++ (z , e) ∷ r₂) → ¬ que r₁ ≡ 0
+  queue-live : ∀ {k} → op ≡ mergeᶠ (just k) → ∀ r₁ {W} → Met M (r₁ ++ W) → ¬ que r₁ ≡ 0
              → ¬ ¬ Σ Pos λ q → Σ A λ a → RO q (out a) × Any (OpenMark q) r₁ × ¬ Any (LaneMark laneStart q) r₁
   queue-live bd r₁ mt nz κ =
     QL.alive r₁ (λ xs y ys eq → past-queue op init xs y (no-end r₁ mt xs eq)) refl
@@ -353,25 +348,20 @@ module LaneRoutes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE 
 
   -- A SWITCH'S ARRIVAL THE SCAN MEETS PAST A LANE'S START IS A LATER
   -- VALUE'S, before every lane row the scan meets next.
-  switch-cut : op ≡ switchᶠ → ∀ r₁ {z e r₂} → Met M (r₁ ++ (z , e) ∷ r₂) → ∀ {q} → AC.CutIn [] r₁ q
-             → Σ Pos λ q′ → Σ A λ a′ → RO q′ (out a′) × q ≺ q′ × (∀ {y b} → σ₃ y (out b) → z ≡ y ⊕ [ sub LS.J ] → q′ ≺ y)
-  switch-cut op≡ r₁ {z} {e} {r₂} mt {q} (xs , ys , r≡ , si , cb) with find si | find cb
+  switch-cut : op ≡ switchᶠ → ∀ r₁ {W} → Met M (r₁ ++ W) → ∀ {q} → AC.CutIn [] r₁ q
+             → Σ Pos λ q′ → Σ A λ a′ → RO q′ (out a′) × q ≺ q′
+               × (∀ {y b} → σ₃ y (out b) → (∀ {k e} → (k , e) ∈ r₁ → k ≺ (y ⊕ [ sub LS.J ])) → q′ ≺ y)
+  switch-cut op≡ r₁ {W} mt {q} (xs , ys , r≡ , si , cb) with find si | find cb
   ... | x₀ , i₀ , (a , y₀ , n , xo , refl , l) | xc , ic , kc with ∈-∃++ ic
   ...   | ys₁ , ys₂ , refl with cut-row (run-prefix r₁ mt) (subst (xc ∈_) (sym r≡) (∈-++⁺ʳ xs (∈-++⁺ʳ ys₁ (here refl))))
                                (subst (λ o′ → rowKind markAct o′ xc ≡ kCut) op≡ kc)
   ...     | c , a′ , n′ , σc , pc , v , mc = ro-at c , a′ , ro-of σc , q≺ , later
     where
-      W : List Row
-      W = (z , e) ∷ r₂
-
       eqL : r₁ ++ W ≡ (xs ++ ys₁) ++ xc ∷ (ys₂ ++ W)
       eqL = regroup r₁ W xs ys₁ xc ys₂ r≡
 
       x₀≺xc : (y₀ ⊕ [ sub LS.J ]) ≺ (c ⊕ [ sub OS.J ])
       x₀≺xc = subst ((y₀ ⊕ [ sub LS.J ]) ≺_) pc (met-before (xs ++ ys₁) {proj₁ xc} {proj₂ xc} {ys₂ ++ W} (subst (Met M) eqL mt) (∈-++⁺ˡ i₀))
-
-      xc≺z : (c ⊕ [ sub OS.J ]) ≺ z
-      xc≺z = subst (_≺ z) pc (met-before r₁ mt (subst (xc ∈_) (sym r≡) (∈-++⁺ʳ xs (∈-++⁺ʳ ys₁ (here refl)))))
 
       q≺y₀ : q ≺ y₀
       q≺y₀ = ≺-trans {q} {q ⊕ [ ix 1 ]} {y₀} (≺-ext q []) (proj₂ (subst (λ o′ → RV.Lane o′ q a y₀ (out (instEmit (mark laneStart) n))) op≡ l))
@@ -383,12 +373,15 @@ module LaneRoutes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE 
                         (≺-trans {c ⊕ [ sub OS.J ]} {ro-at c} {y₀ ⊕ [ sub LS.J ]} (J≺ro c)
                           (≼-≺-≺ {ro-at c} {q} {y₀ ⊕ [ sub LS.J ]} le (≺-trans {q} {y₀} {y₀ ⊕ [ sub LS.J ]} q≺y₀ (≺-ext y₀ [])))))
 
-      later : ∀ {y b} → σ₃ y (out b) → z ≡ y ⊕ [ sub LS.J ] → ro-at c ≺ y
-      later {y} σy refl with ≼-or-≻ y (ro-at c)
+      xc≺ : ∀ {w} → (∀ {k e} → (k , e) ∈ r₁ → k ≺ w) → (c ⊕ [ sub OS.J ]) ≺ w
+      xc≺ {w} bl = subst (_≺ w) pc (bl (subst (xc ∈_) (sym r≡) (∈-++⁺ʳ xs (∈-++⁺ʳ ys₁ (here refl)))))
+
+      later : ∀ {y b} → σ₃ y (out b) → (∀ {k e} → (k , e) ∈ r₁ → k ≺ (y ⊕ [ sub LS.J ])) → ro-at c ≺ y
+      later {y} σy bl with ≼-or-≻ y (ro-at c)
       ... | inj₂ lt = lt
       ... | inj₁ le with ≼-or-≻ (c ⊕ [ sub OS.J ]) y
       ...   | inj₁ xy = ⊥-elim (lane-in-outer op≡ σc σy xy le)
-      ...   | inj₂ yx = ⊥-elim (≺-irrefl {c ⊕ [ sub OS.J ]} (≺-≼-≺ {c ⊕ [ sub OS.J ]} {y ⊕ [ sub LS.J ]} {c ⊕ [ sub OS.J ]} xc≺z
+      ...   | inj₂ yx = ⊥-elim (≺-irrefl {c ⊕ [ sub OS.J ]} (≺-≼-≺ {c ⊕ [ sub OS.J ]} {y ⊕ [ sub LS.J ]} {c ⊕ [ sub OS.J ]} (xc≺ bl)
                           (lane-under σy (subst (λ d → enter d P (c ⊕ [ sub OS.J ]) (out v)) (src-op tk env′ m) mc) yx)))
 
   -- A lane's row before a row of the lanes, never cut by it, is the lanes'.
@@ -531,10 +524,10 @@ module LaneRoutes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE 
   next-row : ∀ r {x rx₂} → Met M (r ++ x ∷ rx₂) → ∀ {q a c y v} → RO q (out a) → (oc : OC q r c) → x ≡ (y ⊕ [ sub LS.J ] , out (Ln v))
            → RV.Lane op q a y (out v)
            → After (cursor nothing (lane-rows oc)) y × (∀ {k e′} → RV.Lane op q a k e′ → Visible e′ → After (cursor nothing (lane-rows oc)) k → y ≼ k)
-  own-run : ∀ r {z e rx₂} → Met M (r ++ (z , e) ∷ rx₂) → ∀ {q a c} → RO q (out a) → (oc : OC q r c) → Met (RV.Lane op q a) (lane-rows oc)
+  own-run : ∀ r {W} → Met M (r ++ W) → ∀ {q a c} → RO q (out a) → (oc : OC q r c) → Met (RV.Lane op q a) (lane-rows oc)
   own-run _ mt xo oc[] = []ᴿ
-  own-run _ {z} {e} {rx₂} mt xo (oc-in {r} {x = x} oc le) = own-snoc r (subst (Met M) (++-assoc r [ x ] ((z , e) ∷ rx₂)) mt) xo oc le
-  own-run _ {z} {e} {rx₂} mt xo (oc-out {r} {x = x} oc _) = own-run r (subst (Met M) (++-assoc r [ x ] ((z , e) ∷ rx₂)) mt) xo oc
+  own-run _ {W} mt xo (oc-in {r} {x = x} oc le) = own-snoc r (subst (Met M) (++-assoc r [ x ] W) mt) xo oc le
+  own-run _ {W} mt xo (oc-out {r} {x = x} oc _) = own-run r (subst (Met M) (++-assoc r [ x ] W) mt) xo oc
 
   own-snoc r mt {q} {a} {v = v} xo oc (a′ , y , xo′ , x≡ , l′) =
     let (af , lt) = next-row r mt xo oc x≡ l in run-++ (own-run r mt xo oc) ((lane-seen xo l , tt , af , lt) ∷ᴿ []ᴿ)
@@ -615,7 +608,7 @@ module LaneRoutes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE 
         op≡ = row-cut op xc kc
         (q′ , a′ , xo′ , qq′ , later) = switch-cut op≡ xs mt ci
         (y , px , σy , rn , nc) = emit-σ mt (∈-++⁺ʳ xs (here refl)) le
-    in nc (subst (λ o₀ → RV.CutAt o₀ q y) (sym op≡) (q′ , a′ , xo′ , qq′ , later σy px))
+    in nc (subst (λ o₀ → RV.CutAt o₀ q y) (sym op≡) (q′ , a′ , xo′ , qq′ , later σy λ {k} i → subst (k ≺_) px (met-before xs mt i)))
 
   -- A LANE EMITS ONLY WHILE LIVE: its undone row, no piece's mark,
   -- follows its `laneStart`, and neither its `laneDone` nor a cut of it.
@@ -629,7 +622,7 @@ module LaneRoutes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE 
             → T (undone v) → (v ≡ marked laneStart → ⊥) → (v ≡ marked burstEnd → ⊥) → AC.Live [] xs q
   lane-live xs mt le u nl nb = live-of xs mt le (started xs mt le u nl nb)
 
-  emit-live : ∀ rx₁ {z e rx₂} → Met M (rx₁ ++ (z , e) ∷ rx₂) → ∀ xs x ys → rx₁ ≡ xs ++ x ∷ ys
+  emit-live : ∀ rx₁ {W} → Met M (rx₁ ++ W) → ∀ xs x ys → rx₁ ≡ xs ++ x ∷ ys
             → ∀ {q n} → LaneEmit q x (instEmit (mark begin) n) → AC.Live [] xs q
   emit-live rx₁ mt xs x ys eq le = lane-live xs (split-met rx₁ mt xs x ys eq) le tt (λ ()) (λ ())
 
@@ -763,14 +756,14 @@ module LaneRoutes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE 
 
   -- A LANE'S `laneDone` TELLS ITS COUNT AS THE RUN MET IT: the run met
   -- every row of the lane before the `laneDone` first, and none after.
-  done-told : ∀ rx₁ {z e rx₂} → Met M (rx₁ ++ (z , e) ∷ rx₂) → ∀ xs x ys → rx₁ ≡ xs ++ x ∷ ys
+  done-told : ∀ rx₁ {W} → Met M (rx₁ ++ W) → ∀ xs x ys → rx₁ ≡ xs ++ x ∷ ys
             → ∀ {q kd n c} → LaneEmit q x (instEmit (mark (laneDone kd)) n) → OC q xs c → proj₂ c ≡ kd
-  done-told rx₁ {z} {e} {rx₂} mt xs x ys eq {q} {kd} {n} {c} (a , yd , xo , refl , ld) oc =
+  done-told rx₁ {W} mt xs x ys eq {q} {kd} {n} {c} (a , yd , xo , refl , ld) oc =
     let (r , told , fd) = done-site xo ld
-    in trans (cong proj₂ (fold-oc xo fd xs (x ∷ ys ++ (z , e) ∷ rx₂) mt′ h₁ h₂ oc)) (sym told)
+    in trans (cong proj₂ (fold-oc xo fd xs (x ∷ ys ++ W) mt′ h₁ h₂ oc)) (sym told)
     where
-      mt′ : Met M (xs ++ x ∷ ys ++ (z , e) ∷ rx₂)
-      mt′ = subst (Met M) (trans (cong (_++ (z , e) ∷ rx₂) eq) (++-assoc xs (x ∷ ys) ((z , e) ∷ rx₂))) mt
+      mt′ : Met M (xs ++ x ∷ ys ++ W)
+      mt′ = subst (Met M) (trans (cong (_++ W) eq) (++-assoc xs (x ∷ ys) W)) mt
 
       h₁ : ∀ {y v} → RV.Lane op q a y (out v) → y ≺ yd → (y ⊕ [ sub LS.J ] , out (Ln v)) ∈ xs
       h₁ l yy = catch xs (split-met rx₁ mt xs _ ys eq) xo refl ld l yy
@@ -782,10 +775,10 @@ module LaneRoutes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE 
   -- THE COUNTER IS AT MOST WHAT THE LIVE LANES HOLD OF ITS INSTANT: where
   -- it is not empty, a lane started, never done nor cut, holds a route of
   -- the scan's instant.
-  lanes-live : ∀ rx₁ {z e rx₂} → Met M (rx₁ ++ (z , e) ∷ rx₂) → ¬ Flat.lanes (St rx₁) ≡ 0
+  lanes-live : ∀ rx₁ {W} → Met M (rx₁ ++ W) → (∀ {c} → (c , end) ∈ rx₁ → ⊥) → ¬ Flat.lanes (St rx₁) ≡ 0
              → ¬ ¬ Σ Pos λ q → AC.Live [] rx₁ q × Σ Routes λ c → OC q rx₁ c × proj₁ c ≡ Flat.at (St rx₁) × Σ ℕ λ k → proj₂ c ≡ suc k
-  lanes-live rx₁ mt =
-    Run.lanes-held rx₁ (λ {c} → end-free rx₁ mt {c})
+  lanes-live rx₁ mt ne =
+    Run.lanes-held rx₁ (λ {c} → ne {c})
       (λ xs x ys eq {k} {v} x≡ κ → κ (emit-at (subst (_∈ rx₁) x≡ (in-r₁ rx₁ xs x ys eq)) x≡))
       (λ { {q} {x} {v} (_ , y , _ , eq , _) → y ⊕ [ sub LS.J ] , eq })
       (λ {q} {q′} {x} {v} {v′} → emit-one {q} {q′} {x} {v} {v′})
@@ -891,12 +884,12 @@ module LaneRoutes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE 
                        ; (there j) → ⊥-elim (opened (met-order xs₁ mt′ j)) }) ]′
                   (++⁻ xs₁ (subst (_ ∈_) E i₀))
 
-  cut-at : op ≡ switchᶠ → ∀ xs ys {z e rx₂ q q′ a′ k b} → Met M ((xs ++ (k ⊕ [ sub LS.J ] , out (Tg laneB b)) ∷ ys) ++ (z , e) ∷ rx₂)
+  cut-at : op ≡ switchᶠ → ∀ xs ys {W q q′ a′ k b} → Met M ((xs ++ (k ⊕ [ sub LS.J ] , out (Tg laneB b)) ∷ ys) ++ W)
          → ∀ {x₀} → x₀ ∈ xs ++ (k ⊕ [ sub LS.J ] , out (Tg laneB b)) ∷ ys → LaneMark laneStart q x₀
          → RO q′ (out a′) → q ≺ q′ → RV.Lane op q′ a′ k (out b)
          → ∀ {r′ n′} → σ₁ r′ (out (instEmit (value a′) n′)) → q′ ≡ ro-at r′
          → ¬ ¬ AC.CutIn [] (xs ++ (k ⊕ [ sub LS.J ] , out (Tg laneB b)) ∷ ys) q
-  cut-at op≡ xs ys {z} {e} {rx₂} {q} {q′} {a′} {k} {b} mt {x₀} i₀ mk xo′ qq′ l′ {r′} σr′ q′≡ nc =
+  cut-at op≡ xs ys {W} {q} {q′} {a′} {k} {b} mt {x₀} i₀ mk xo′ qq′ l′ {r′} σr′ q′≡ nc =
     met-open xs (split-met (xs ++ row ∷ ys) mt xs _ ys refl) σr′ jz
       λ oa → nc (opened-cut op≡ (xs ++ row ∷ ys) mt (any-map (λ eq → subst (LaneMark laneStart q) eq mk) i₀) xo′ qq′
                    (++⁺ˡ (subst (λ q₀ → Any (OpenMark q₀) xs) (sym q′≡) oa)))
@@ -910,14 +903,14 @@ module LaneRoutes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE 
   -- A LATER VALUE'S LANE ROW THE SCAN MET PAST A LANE'S START CUTS IT IN
   -- THE SCAN: the later value's `outerOpen` lies before its lane's rows,
   -- and past the first lane's start, which no later value had cut.
-  cut-met : op ≡ switchᶠ → ∀ rx₁ {z e rx₂} → Met M (rx₁ ++ (z , e) ∷ rx₂) → ∀ {q} → AC.StartIn [] rx₁ q
+  cut-met : op ≡ switchᶠ → ∀ rx₁ {W} → Met M (rx₁ ++ W) → ∀ {q} → AC.StartIn [] rx₁ q
           → ∀ {q′ a′ k b} → RO q′ (out a′) → q ≺ q′ → RV.Lane op q′ a′ k (out b)
           → (k ⊕ [ sub LS.J ] , out (Tg laneB b)) ∈ rx₁ → ¬ ¬ AC.CutIn [] rx₁ q
-  cut-met op≡ rx₁ {z} {e} {rx₂} mt {q} si {q′} {a′} {k} {b} xo′ qq′ l′ i κ =
+  cut-met op≡ rx₁ {W} mt {q} si {q′} {a′} {k} {b} xo′ qq′ l′ i κ =
     let (x₀ , i₀ , mk₀) = find si
         (xs , ys , eq) = ∈-∃++ i
         (r′ , _ , σr′ , q′≡) = ro-row xo′
-    in cut-at op≡ xs ys (subst (λ r → Met M (r ++ (z , e) ∷ rx₂)) eq mt) (subst (x₀ ∈_) eq i₀) mk₀ xo′ qq′ l′ σr′ q′≡
+    in cut-at op≡ xs ys (subst (λ r → Met M (r ++ W)) eq mt) (subst (x₀ ∈_) eq i₀) mk₀ xo′ qq′ l′ σr′ q′≡
          (λ c → κ (subst (λ r → AC.CutIn [] r q) (sym eq) c))
 
   -- An uncut running lane shows its `laneDone` before the lanes' end.
@@ -955,7 +948,7 @@ module LaneRoutes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE 
       done-row e = kd , a* , yd , n , xo , sym e , ld
 
   -- The lanes' run a prefix met.
-  met-shown : ∀ rx₁ {z e rx₂ rs} → Met M (rx₁ ++ (z , e) ∷ rx₂) → BProj laneB (λ x → x) LS.J rx₁ rs → Met σ₃ rs
+  met-shown : ∀ rx₁ {W rs} → Met M (rx₁ ++ W) → BProj laneB (λ x → x) LS.J rx₁ rs → Met σ₃ rs
   met-shown rx₁ mt pr = let (rs′ , pr′ , run′ , _) = lane-run (run-prefix rx₁ mt) in subst (Met σ₃) (bproj-one pr′ pr refl) run′
 
   end-σ : ∀ {c} → R c end → σ₃ c end
@@ -968,189 +961,3 @@ module LaneRoutes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE 
   ... | inj₁ a = a
   ... | inj₂ (e′ , i) with InvAt.func I₃ (proj₁ σc) (proj₁ (proj₁ (run-row∈ run i)))
   ...   | refl = ⊥-elim (bproj-end pr i)
-
-  -- BEFORE A WAIT PAST THE LANES' CURSOR AND BEFORE THEIR NEXT, THE REAL
-  -- FLATMAP'S ROWS ARE THE LANES': an end before one would be a lanes'
-  -- row past the cursor before the wait.
-  wait-proper : ∀ {rx rs} → BProj laneB (λ x → x) LS.J rx rs → Met σ₃ rs → ∀ {w}
-              → (∀ {y e} → σ₃ y e → Visible e → After (cursor nothing rs) y → w ≼ y)
-              → ∀ {k e} → R k e → k ≺ w → σ₃ k e
-  wait-proper pr run {w} lw {k} rk kw = rk , λ {c} rc ck → lw (end-σ rc) tt (end-after pr run (end-σ rc)) (≺-trans {c} {k} {w} ck kw)
-
-  -- A JOINER ROW BEFORE SUCH A WAIT, where the lanes' rows before it are
-  -- few, is the lanes': so are the real flatMap's, so the joiner, which
-  -- shows its hangs, has few before it.
-  wait-shown : ∀ {rx rs} → BProj laneB (λ x → x) LS.J rx rs → Met σ₃ rs → ∀ {w} → Few σ₃ w
-             → (∀ {y e} → σ₃ y e → Visible e → After (cursor nothing rs) y → w ≼ y)
-             → ∀ {k e} → RV.Join op k e → k ≺ w → ¬ ¬ σ₃ k e
-  wait-shown pr run {w} (ks , h) lw {k} jk kw κ =
-    join-shows op (ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀)) fL
-      (inv-ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂) (λ a → inv-ev m (laneˢ (g a)) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂)
-      (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂)
-      (shows-ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂ (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂))
-      (λ a s′ oks → shows-ev m (laneˢ (g a)) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂ s′ oks)
-      (ks , λ x f lt → h (wait-proper pr run lw (R-from (x , few-reach f)) lt) lt) λ fJ →
-        κ (wait-proper pr run lw (R-from (jk , proj₁ fJ , λ {k′} x lt _ → proj₂ fJ x (≺-trans {k′} {k} {w} lt kw))) kw)
-
-  -- AN UNCUT LANE ROW THE SOURCE NEVER MET LIES NO EARLIER THAN SUCH A
-  -- WAIT: it is the lanes', past their cursor.
-  uncut-past : ∀ {rx rs} → BProj laneB (λ x → x) LS.J rx rs → Met σ₃ rs → ∀ {w} → Few σ₃ w
-             → (∀ {y e} → σ₃ y e → Visible e → After (cursor nothing rs) y → w ≼ y)
-             → ∀ {q a k b} → RO q (out a) → RV.Runs op q → RV.Lane op q a k (out b) → ¬ RV.CutAt op q k
-             → ((k ⊕ [ sub LS.J ] , out (Ln b)) ∈ rx → ⊥) → w ≼ k
-  uncut-past pr run fw lw xo rn l nc nm kw =
-    wait-shown pr run fw lw (join-in op fL RO xo rn l nc tt) kw λ σk → lw σk tt (after-of pr run σk nm) kw
-
-  -- A LIVE LANE'S ROW CUT THERE LIES PAST THE SOURCE'S NEXT ROW: the
-  -- cutter's `outerOpen` lies before it, and, before the next row, would
-  -- have been met, cutting the lane in the scan.
-  cut-past : ∀ rx₁ {z v rx₂} → Met M (rx₁ ++ (z , out v) ∷ rx₂) → ∀ {q a} → RO q (out a)
-           → AC.Live [] rx₁ q → ∀ {w} → w ≼ z → ∀ {k e′} → RV.Lane op q a k e′ → RV.CutAt op q k → w ≼ k
-  cut-past rx₁ {z} mt {q} xo (_ , si , _ , nci) {w} wz {k} l ct kw =
-    go (subst (λ o₀ → RV.CutAt o₀ q k → Superseded RO q k) (sym op≡) (λ c → c) ct)
-    where
-      op≡ = cut-switch op fL RO ct
-
-      go : Superseded RO q k → ⊥
-      go (q′ , a′ , xo′ , qq′ , q′k) =
-        let (r′ , _ , σr′ , q′≡) = ro-row xo′
-            Jk = ≺-trans {r′ ⊕ [ sub OS.J ]} {ro-at r′} {k} (J≺ro r′) (subst (_≺ k) q′≡ q′k)
-        in [ (λ zJ → wz (≼-≺-≺ {z} {r′ ⊕ [ sub OS.J ]} {w} zJ (≺-trans {r′ ⊕ [ sub OS.J ]} {k} {w} Jk kw)))
-           , (λ Jz → met-open rx₁ mt σr′ Jz λ oa → nci (opened-cut op≡ rx₁ mt si xo′ qq′ (subst (λ q₀ → Any (OpenMark q₀) rx₁) (sym q′≡) oa))) ]′
-           (≼-or-≻ z (r′ ⊕ [ sub OS.J ]))
-
-  -- A LIVE LANE'S ROW THE SOURCE NEVER MET LIES NO EARLIER THAN SUCH A WAIT,
-  unmet-past : ∀ rx₁ {z v rx₂ rs} → Met M (rx₁ ++ (z , out v) ∷ rx₂) → BProj laneB (λ x → x) LS.J rx₁ rs → ∀ {q a} → RO q (out a)
-             → AC.Live [] rx₁ q → ∀ {w} → w ≼ z → Few σ₃ w → (∀ {y e} → σ₃ y e → Visible e → After (cursor nothing rs) y → w ≼ y)
-             → ∀ {k b} → RV.Lane op q a k (out b) → ((k ⊕ [ sub LS.J ] , out (Ln b)) ∈ rx₁ → ⊥) → w ≼ k
-  unmet-past rx₁ mt pr {q} xo lv@((_ , _ , rn) , _) {w} wz fw lw {k} l nm kw =
-    em {P = RV.CutAt op q k} {G = ⊥}
-      (λ ct _ → cut-past rx₁ mt xo lv wz l ct kw)
-      (λ nc _ → uncut-past pr (met-shown rx₁ mt pr) fw lw xo rn l nc nm kw)
-      (λ ())
-
-  -- and so does its end: its `laneDone` lies before it, which, met, would
-  -- have done it.
-  end-past : ∀ rx₁ {z v rx₂ rs} → Met M (rx₁ ++ (z , out v) ∷ rx₂) → BProj laneB (λ x → x) LS.J rx₁ rs → ∀ {q a} → RO q (out a)
-           → AC.Live [] rx₁ q → ∀ {w} → w ≼ z → Few σ₃ w → (∀ {y e} → σ₃ y e → Visible e → After (cursor nothing rs) y → w ≼ y)
-           → ∀ {k} → RV.Lane op q a k end → w ≼ k
-  end-past rx₁ mt pr xo lv@(_ , _ , nd , _) {w} wz fw lw {k} l kw =
-    let (yd , kd , n , ld , ydk) = lane-end-done xo l
-    in unmet-past rx₁ mt pr xo lv wz fw lw ld (λ i → nd (done-in refl xo ld i)) (≺-trans {yd} {k} {w} ydk kw)
-
-  -- A LIVE LANE'S ROWS BEFORE SUCH A WAIT ARE FEW: its visible ones the
-  -- source met, and its quiet ones the lanes'.
-  lane-few : ∀ rx₁ {z v rx₂ rs} → Met M (rx₁ ++ (z , out v) ∷ rx₂) → BProj laneB (λ x → x) LS.J rx₁ rs → ∀ {q a} → RO q (out a)
-           → AC.Live [] rx₁ q → ∀ {w} → w ≼ z → Few σ₃ w
-           → (∀ {y e} → σ₃ y e → Visible e → After (cursor nothing rs) y → w ≼ y) → Few (RV.Lane op q a) w
-  lane-few rx₁ {rs = rs} mt pr {q} {a} xo lv@((_ , _ , rn) , _) {w} wz fw lw = L.map proj₁ rs ++ proj₁ fw , pick
-    where
-      quiet : ∀ {k e′} → RV.Lane op q a k e′ → Work e′ → k ≺ w → k ∈ proj₁ fw
-      quiet {k} l wk kw = ∈-stable λ ¬i → em {P = RV.CutAt op q k} {G = ⊥}
-        (λ ct _ → cut-past rx₁ mt xo lv wz l ct kw)
-        (λ nc _ → wait-shown pr (met-shown rx₁ mt pr) fw lw (join-in op fL RO xo rn l nc wk) kw λ σk → ¬i (proj₂ fw σk kw))
-        (λ ())
-
-      pick : ∀ {k e′} → RV.Lane op q a k e′ → k ≺ w → k ∈ L.map proj₁ rs ++ proj₁ fw
-      pick {e′ = skip}  l kw = ∈-++⁺ʳ (L.map proj₁ rs) (quiet l tt kw)
-      pick {e′ = pin _} l kw = ∈-++⁺ʳ (L.map proj₁ rs) (quiet l tt kw)
-      pick {k} {end} l kw = ⊥-elim (end-past rx₁ mt pr xo lv wz fw lw l kw)
-      pick {k} {out b} l kw = pick-dec (any? (k ≟ᵖ_) (L.map proj₁ rs))
-        where
-          pick-dec : Dec (k ∈ L.map proj₁ rs) → k ∈ L.map proj₁ rs ++ proj₁ fw
-          pick-dec (yes i) = ∈-++⁺ˡ i
-          pick-dec (no ni) = ⊥-elim (unmet-past rx₁ mt pr xo lv wz fw lw l
-                      (λ i → let (y′ , e′ , j) = bproj-mem pr i in ni (subst (_∈ L.map proj₁ rs) (sym (⊕-injˡ k y′ e′)) (∈-map⁺ proj₁ j))) kw)
-
-  -- A WAIT PAST THE LANES' CURSOR AND BEFORE THEIR NEXT ROW IS PAST A
-  -- LIVE LANE'S CURSOR AND BEFORE ITS NEXT: the lane's last row the source
-  -- met is the lanes'; a later row of it the source met is among its own,
-  -- one it never met lies no earlier than a lanes' row past their cursor,
-  -- and its end follows its `laneDone`, which, met, would have done it.
-  lane-least : ∀ rx₁ {z v rx₂ rs} → Met M (rx₁ ++ (z , out v) ∷ rx₂) → BProj laneB (λ x → x) LS.J rx₁ rs → ∀ {q a c} → RO q (out a)
-             → AC.Live [] rx₁ q → (oc : OC q rx₁ c)
-             → ∀ {w} → w ≼ z → Few σ₃ w → After (cursor nothing rs) w → (∀ {y e} → σ₃ y e → Visible e → After (cursor nothing rs) y → w ≼ y)
-             → After (cursor nothing (lane-rows oc)) w × (∀ {y e} → RV.Lane op q a y e → Visible e → After (cursor nothing (lane-rows oc)) y → w ≼ y)
-  lane-least rx₁ {z} {v} {rx₂} {rs} mt pr {q} {a} xo lv oc {w} wz fw af lw = first (rows-last oc) , second
-    where
-      shown : Met σ₃ rs
-      shown = met-shown rx₁ mt pr
-
-      first : _ → After (cursor nothing (lane-rows oc)) w
-      first (inj₁ eq) = subst (λ c → After c w) (sym eq) tt
-      first (inj₂ (y₀ , eq , v₀ , i , _)) =
-        let (y′ , e′ , j) = bproj-mem pr i
-        in subst (λ c → After c w) (sym eq) (subst (_≺ w) (sym (⊕-injˡ y₀ y′ e′)) (run-below shown af j))
-
-      second : ∀ {y e} → RV.Lane op q a y e → Visible e → After (cursor nothing (lane-rows oc)) y → w ≼ y
-      second {y} {end} l _ _ = end-past rx₁ mt pr xo lv wz fw lw l
-      second {y} {out b} l _ ay =
-        unmet-past rx₁ mt pr xo lv wz fw lw l (λ i → let (_ , j) = in-rows oc i (a , y , xo , refl , l) in ≺-irrefl {y} (run-below (own-run rx₁ mt xo oc) ay j))
-      second {e = skip}  _ () _
-      second {e = pin _} _ () _
-
-  -- A LIVE LANE IS IDLE WHERE THE LANES ARE: holding a route, it is of the
-  -- instant of any position before every lane row still to come.
-  live-idle : ∀ rx₁ {z v rx₂ rs} → Met M (rx₁ ++ (z , out v) ∷ rx₂) → BProj laneB (λ x → x) LS.J rx₁ rs → ∀ {q c} → AC.Live [] rx₁ q → OC q rx₁ c
-            → ∀ {w} → w ≼ z → Few σ₃ w → After (cursor nothing rs) w → (∀ {y e} → σ₃ y e → Visible e → After (cursor nothing rs) y → w ≼ y)
-            → proj₂ c ≡ 0 ⊎ proj₁ c ≡ nameOf w
-  live-idle rx₁ mt pr lv@((a , xo , _) , _) oc {w} wz fw af lw =
-    let (af′ , lw′) = lane-least rx₁ mt pr xo lv oc wz fw af lw
-    in subst (λ r → proj₂ r ≡ 0 ⊎ proj₁ r ≡ nameOf w) (cnt-lane oc)
-         (lane-idle-own xo (own-run rx₁ mt xo oc) (lane-rows-end oc) (lane-few rx₁ mt pr xo lv wz fw lw) af′ lw′)
-
-
-  -- The uncut value standing for a live lane shows its `laneDone`, a row
-  -- the scan never met.
-  live-shows : ∀ rx₁ {z e rx₂ rs} → Met M (rx₁ ++ (z , e) ∷ rx₂) → BProj laneB (λ x → x) LS.J rx₁ rs → Met σ₃ rs
-             → ∀ {q} → AC.StartIn [] rx₁ q → ¬ AC.DoneIn [] rx₁ q → ¬ AC.CutIn [] rx₁ q
-             → ∀ {y q* a*} → σ₃ y end → RO q* (out a*) → RV.Runs op q* → ¬ RV.CutAt op q* y → (q* ≡ q ⊎ (op ≡ switchᶠ × q ≺ q*))
-             → Σ Pos λ k → Σ (IE B) λ x → σ₃ k (out x) × After (cursor nothing rs) k × k ≺ y
-  live-shows rx₁ {z} {e} {rx₂} {rs} mt pr run {q} si nd nc {y} {q*} {a*} ry xo* rn* nc* rel = shown (done-before xo* rn* nc* ry)
-    where
-      shown : Σ Pos (λ yd → Σ ℕ λ kd → Σ Pos λ n → RV.Lane op q* a* yd (out (instEmit (mark (laneDone kd)) n)) × yd ≺ y)
-            → Σ Pos λ k → Σ (IE B) λ x → σ₃ k (out x) × After (cursor nothing rs) k × k ≺ y
-      shown (yd , kd , n , ld , yd≺y) = yd , instEmit (mark (laneDone kd)) n , σd , after-of pr run σd unmet , yd≺y
-        where
-          σd : σ₃ yd (out (instEmit (mark (laneDone kd)) n))
-          σd = σ₃-before xo* rn* ld nc* yd≺y ry end-pin
-          unmet : (yd ⊕ [ sub LS.J ] , out (Tg laneB (instEmit (mark (laneDone kd)) n))) ∈ rx₁ → ⊥
-          unmet i = [ (λ eq → nd (done-in eq xo* ld i))
-                    , (λ (op≡ , qq*) → cut-met op≡ rx₁ mt si xo* qq* ld i nc) ]′ rel
-
-  -- A LIVE LANE STILL SHOWS A ROW BEFORE THE LANES' END: its `laneDone`,
-  -- or, where a later value cuts it, the last value's.
-  live-row : ∀ rx₁ {z e rx₂ rs} → Met M (rx₁ ++ (z , e) ∷ rx₂) → BProj laneB (λ x → x) LS.J rx₁ rs → Met σ₃ rs → ∀ {q} → AC.Live [] rx₁ q
-           → ∀ {y} → σ₃ y end → ¬ ¬ Σ Pos λ k → Σ (IE B) λ x → σ₃ k (out x) × After (cursor nothing rs) k × k ≺ y
-  live-row rx₁ mt pr run {q} ((a , xo , rn) , si , nd , nc) {y} ry κ = live-pick xo rn ry λ (q* , a* , xo* , rn* , nc* , rel) →
-    κ (live-shows rx₁ mt pr run si nd nc ry xo* rn* nc* rel)
-
-  -- THE LANES END WITH THE SCAN HOLDING NONE OF THEIR ROUTES: where the
-  -- lanes' next row past what the source met is their end, no lane is live.
-  --
-  -- REFUTED: cf901010 lane-end-shut over the lanes' own count, by a lane whose inner completes asynchronously: its completion's begin is carried, never stopped
-  lane-end-shut : ∀ rx₁ {q a rx₂ rs y} → Met M (rx₁ ++ (q , out a) ∷ rx₂) → BProj laneB (λ x → x) LS.J rx₁ rs → Met σ₃ rs → σ₃ y end
-                → (∀ {k x} → σ₃ k (out x) → After (cursor nothing rs) k → y ≼ k) → Flat.lanes (St rx₁) ≡ 0
-  lane-end-shut rx₁ mt pr run ry all = decidable-stable (Flat.lanes (St rx₁) ℕ.≟ 0) λ nz →
-    lanes-live rx₁ mt nz λ (_ , lv , _) → live-row rx₁ mt pr run lv ry λ (_ , _ , rk , ak , ky) → all rk ak ky
-
-  -- WHILE THE SCAN STILL COUNTS A LANE ROUTE, THE LANES' NEXT ROW IS OF
-  -- THE SCAN'S INSTANT: a live lane holds a route of it, and is idle there.
-  --
-  -- REFUTED: 1e9665c7 lane-idle as the lanes' own `Idle`, by a merge whose first lane completes asynchronously while a second is pending: the completion's begin is carried, so the lanes' count keeps its instant as the second lane begins another
-  lane-idle : ∀ rx₁ {q a rx₂ rs} → Met M (rx₁ ++ (q , out a) ∷ rx₂) → BProj laneB (λ x → x) LS.J rx₁ rs → ¬ Flat.lanes (St rx₁) ≡ 0
-            → ∀ {w} → w ≼ q → Few σ₃ w → After (cursor nothing rs) w → (∀ {y e} → σ₃ y e → Visible e → After (cursor nothing rs) y → w ≼ y)
-            → Flat.at (St rx₁) ≡ nameOf w
-  lane-idle rx₁ mt pr nz {w} wz fw af lw = decidable-stable (Flat.at (St rx₁) ≟ᵖ nameOf w) λ ng →
-    lanes-live rx₁ mt nz λ (_ , lv , c , oc , c-at , k , ck) →
-      [ (λ z → ℕP.0≢1+n (trans (sym z) ck)) , (λ nm → ng (trans (sym c-at) nm)) ]′ (live-idle rx₁ mt pr lv oc wz fw af lw)
-
-  lanes-current : ∀ rx₁ {q a rx₂} → Met M (rx₁ ++ (q , out a) ∷ rx₂)
-                → Flat.lanes (St rx₁) ≡ 0 ⊎ Flat.at (St rx₁) ≡ nameOf q
-  lanes-current rx₁ mt with lane-next rx₁ mt
-  ... | rs , pr , run , w , wq , fw , af , outl , endl with Flat.lanes (St rx₁) ℕ.≟ 0
-  ...   | yes z = inj₁ z
-  ...   | no nz = inj₂ (trans (lane-idle rx₁ mt pr nz (next-≼ LS.J wq) fw af
-                         (LN.idle-least {cursor nothing rs} {w} (λ ry ay all → nz (lane-end-shut rx₁ mt pr run ry all)) outl endl))
-                         (named-at LS.J wq))
-

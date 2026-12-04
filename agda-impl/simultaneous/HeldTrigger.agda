@@ -36,9 +36,10 @@ open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; �
 open import denotation.Laws.Worlds using (Ok; InvAt; Hots; GoodEnv; ok-step; ok-in; world-after; ⊕-assoc; ⊕-injˡ; plain-ix)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Routed using (Held; HeldD; Early; Ex; Sync; Adm; adm-∪)
+open import simultaneous.Routed using (Held; HeldD; Early; Ex; ExI; atI; pastI; Sync; Adm; adm-∪)
 open import simultaneous.Relabel using (held-same)
-open import simultaneous.HeldConnect using (early-inst; held-ex; same-refl; rows-refl)
+open import simultaneous.HeldConnect using (early-inst; held-ex; same-refl; rows-refl; rootOf-ext)
+open import simultaneous.Readings using (rootOf)
 open import simultaneous.HeldDefer using (sync-up)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.CombSent using (assoc³; of-two)
@@ -509,10 +510,14 @@ module Trig (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X
   ex {y} (here sy) = there (here (sync-up {p} {y} (ix 1 ∷ last ∷ sub sb ∷ ix 1 ∷ []) (subst (λ z → Sync z y) eq-s₁ sy)))
   ex (there x) = there (there x)
 
+  exI : ∀ {y} → ExI (s₁ ∷ cs) y → ExI (P ∷ p ∷ cs) y
+  exI (atI e) = pastI (atI (trans e (trans (cong rootOf eq-s₁) (rootOf-ext p (ix 1 ∷ last ∷ sub sb ∷ ix 1 ∷ [])))))
+  exI (pastI x) = pastI (pastI x)
+
   held : HeldD (Hots env′) F (ev m (elab (λ i → there (ρ i)) s) env′) cs
        → Held (enter (Op.flatMap (mergeᶠ (just 1)) G (Op.of (true ∷ false ∷ []))) P) (P ∷ p ∷ cs)
   held hd = Cat.held G P cb Bk sb≺cb q₁≺cb e₁≺cb (λ y → world-after (InvAt.world I₁ y) (InvAt.real I₁ y))
-    (λ y → proj₂ (InvAt.pinned I₁ y)) (held-ex ex (hd s₁ ok₁ fr₁ ep₁))
+    (λ y → proj₂ (InvAt.pinned I₁ y)) (held-ex ex exI (hd s₁ ok₁ fr₁ ep₁))
 
 -- A SHARED OUTER HOLDS as the outer does: the trigger's lane holds
 -- nothing, and the outer is subscribed once, as the trigger ends, inside

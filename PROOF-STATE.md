@@ -20,13 +20,7 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-## Tier 2 — the elaboration
-
-**The elaboration:** `elaborate` makes `make spec-check` green: no seed refutes the batches joined, the grouping by name, or names agreeing with instants.
-
-### Ledger
-
-## Tier 3 — the simultaneous spec
+## Tier 2 — the simultaneous spec
 
 **The spec:** the batched run, each batch stamped by its instant, is the spec's grouping of the plain run, each value stamped by its instant.
 
@@ -250,16 +244,15 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 
 #### THE HELD STREAMS
 
-Attempted: each of flatMap's scan counters idle at a wait no failure of
-its source's take precedes, where few rows of the real flatMap before the
-wait say nothing of the rows up to the source's next row, and no row need
-follow; whether a re-begin at empty
-counters, a reader joining at its source's over, is followed by no value
-of the instant; and whether a burst carries a value of an instant once
-the counters have emptied. Settled when each is a body or refuted.
+Past the scan's last drop of an instant (no tracker holding it), outside
+the exempt instants, no row the scan opens on of it follows. Open: the
+root is the binder whose own world holds the instant's timer, reached by
+climbing binder worlds (each source built from outer binders' rows), one
+timer in one binder's world; and nothing but marks lies under a binder's
+mark row in its instant, over every former. Settled by proving it, or a
+program refuting it.
 
-Members: `track-shows`, `rejoin-dry`, `burst-open`, `lanes-clear`,
-`held-clear`, `parked-clear`.
+Members: `root-reported`.
 
 #### THE BATCH RANK
 

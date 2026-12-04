@@ -65,6 +65,7 @@ export type Code =
   | ["scan", Tm, Tm, Code]
   | ["takeWhile", boolean, Tm, Code]
   | ["flatMap", FlatOp, Code, Code]
+  | ["concat", Code, Code]
   | ["connect", Code, Code]
   | ["connected", number]
   | ["mu", Code]
@@ -220,6 +221,8 @@ export const compile = (s: Scope, code: Code): Observable<Value> => {
         flatMapOf(op, (a) => compile({ ...s, th: [a, ...s.th] }, l)),
       );
     }
+    case "concat":
+      return concat(compile(s, code[1]), compile(s, code[2]));
     case "connect": {
       const b = code[2];
       return compile(s, code[1]).pipe(

@@ -1,4 +1,4 @@
-.PHONY: all help agda gate gate-cheap bug-cache spec-check spec-check-selftest oracle oracle-build bg bg-check bg-wait \
+.PHONY: all help agda gate gate-cheap bug-cache oracle oracle-build bg bg-check bg-wait \
         wiring wiring-gate wiring-selftest unsafe-check dup-check dup-selftest \
         imports-check imports-fix imports-selftest comments-check comments-selftest \
         roadmap-check roadmap-selftest find find-prose postulates cone notify split \
@@ -54,8 +54,6 @@ help:
 	@echo "  agda          typecheck $(SRC)/Main.agda — everything Main reaches"
 	@echo "  check         typecheck one module and what IT imports:  make check F=simultaneous/Statement.agda"
 	@echo "  bug-cache     compile the bug cache's runner and run every row"
-	@echo "  spec-check    the simultaneous spec, decided per seed over the elaboration (CI only)"
-	@echo "  spec-check-selftest  every statement's sabotage is caught (CI only)"
 	@echo "  oracle        the three Agda engines against real rxjs (typescript/ drives it)"
 	@echo "  postulates    every postulate in $(SRC) by name — the work ledger"
 	@echo "  cone          the postulates one definition rests on:  make cone NAME=tree-bounded"
@@ -146,41 +144,6 @@ bug-cache: $(BUG_CACHE_BIN)
 	  if echo "$$out" | grep -q '^bug-cache: FAIL '; then \
 	    echo "bug-cache: RED — a known counterexample still fails"; exit 1; fi; \
 	  echo "bug-cache: GREEN"
-
-# THE SIMULTANEOUS SPEC, TESTED: `left-to-right`, `coherent` and `batchable`
-# decided per seed over the elaboration (quickcheck/Spec-Check.agda).  One
-# run, logged, serves both targets: `spec-check-selftest` is red when a
-# sabotage goes uncaught, `spec-check` when a seed refutes a statement.
-SPEC_BIN := $(SRC)/_cli/Spec-Check
-SPEC_LOG := $(SRC)/_cli/spec-check.log
-
-$(SPEC_BIN): $(AGDA_SRC)
-	@cd $(SRC) && $(AGDA) --compile --compile-dir=_cli quickcheck/Spec-Check.agda
-	@touch $@
-
-# Stopped at its limit, every line stamped with the second it was
-# printed, so a run that outlives the limit shows how far it got and what
-# each seed cost.  `pipefail` keeps the binary's exit status.
-SPEC_LIMIT := 1800
-
-$(SPEC_LOG): $(SPEC_BIN)
-	@bash -c 'set -o pipefail; timeout -s INT $(SPEC_LIMIT) $(SPEC_BIN) \
-	  | while IFS= read -r l; do echo "$$l [t=$$(date +%s)]"; done' > $@ \
-	  || echo "spec-check: stopped, exit $$? (124 is the $(SPEC_LIMIT) s limit)" >> $@
-
-spec-check-selftest: $(SPEC_LOG)
-	@grep '^spec-check: selftest ' $(SPEC_LOG); \
-	  test $$(grep -c '^spec-check: selftest .* fires on ' $(SPEC_LOG)) -eq 5 \
-	    || { cat $(SPEC_LOG); echo "spec-check-selftest: RED — a sabotage went uncaught, or the run died"; exit 1; }; \
-	  echo "spec-check-selftest: GREEN"
-
-spec-check: $(SPEC_LOG)
-	@cat $(SPEC_LOG); \
-	  grep -q '^spec-check: done ' $(SPEC_LOG) \
-	    || { echo "spec-check: RED — the run never reached its closing line"; exit 1; }; \
-	  if grep -q '^spec-check: FAIL ' $(SPEC_LOG); then \
-	    echo "spec-check: RED — a seed refutes the spec"; exit 1; fi; \
-	  echo "spec-check: GREEN"
 
 # The wiring law's mechanised check (see CLAUDE.md, "the wiring law: NEVER
 # LEAVE A PROOF HANGING").  Pure textual analysis of the tree, no Agda

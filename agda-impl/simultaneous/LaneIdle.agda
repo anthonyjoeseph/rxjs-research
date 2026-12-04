@@ -36,15 +36,16 @@ open import denotation.Read using ([]; _∷_; Run)
 open import denotation.Laws.Worlds using (Ok; InvAt; InvD; Lawful; Hots; GoodEnv; ok-step; plain-ix; world-after; ⊕-identityʳ; ⊕-assoc)
 open import denotation.Laws.BoundedInv using (module BoundedI)
 open import simultaneous.SObs using (lone; lanePart; burstPart; module Elaborate)
-open import simultaneous.InstEmit using (instEmit; value; mark; laneDone; burstEnd)
+open import simultaneous.InstEmit using (instEmit; value; mark; laneDone; burstEnd; begin)
 open import simultaneous.Relations using (Met)
-open import simultaneous.Routed using (Held; Early; Idle; HeldD; Placed; PlacedD; Adm; Sync; Ex; Carried; c-end; cnt; nameOf)
+open import simultaneous.Routed using (Held; Early; Idle; HeldD; Placed; PlacedD; Adm; Sync; Ex; ExI; atI; pastI; exI-ext; Carried; c-end; cl-end; cnt; nameOf)
 open import simultaneous.Counts using (idle-row; Counts; module Alike; counts-held; counts-at; module TakeCounts)
 open import simultaneous.HeldTake using (name-ext; sync-ext; ex-ext)
 open import simultaneous.HeldDefer using (sync-up)
 open import simultaneous.RealView using (lane-at)
 open import simultaneous.HeldComb using (ev)
-open import simultaneous.HeldConnect using (early-inst)
+open import simultaneous.HeldConnect using (early-inst; rootOf-ext)
+open import simultaneous.Readings using (rootOf)
 open import simultaneous.HeldTake using (module TakeIdle; module TakeBack)
 open import simultaneous.HeldTo using (IdleTo; Unfailed)
 open import simultaneous.LaneLocal using (inv-ev; EndsEarly; held-fit; module FlatFit; module LaneReal; undone-done; done; of-outer)
@@ -72,11 +73,13 @@ open import simultaneous.LiveRuns using (pre-noend)
 open import denotation.Read using (Visible; cursor)
 import denotation.Read as Rd
 import simultaneous.Layers as Layers
-open import simultaneous.Relabel using (RowsAt; cntAt)
+open import simultaneous.Relabel using (RowsAt; cntAt; splitAt; memAt; same-mark)
 open import simultaneous.Shut using (r₀)
 open import denotation.Position using (Label)
 open import denotation.Laws.Worlds using (full; notT; _⊑_; inside-⊑)
 open import simultaneous.LaneChain using (module Chains)
+open import simultaneous.LaneHelp using (exI-root)
+open import Function using (_|>′_)
 import simultaneous.LaneBurst as LaneBurst
 open import denotation.Laws.Truth using (instant-⊕; past)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≺-trans; entered-few; ≺-ext)
@@ -139,6 +142,12 @@ hot-each-nopin : ∀ {X Y} (t : EmissionSet X) s {k r} → enter (Op.flatMap (me
 hot-each-nopin t s (Merge.opin (shown _ () _ , _) , _)
 hot-each-nopin t s (Merge.left _ _ ((l , _) , _) _ _ , _) = ine-pin l
 hot-each-nopin t s (Merge.run () _ , _)
+
+-- A begin a relabelled run holds, in the run it relabels.
+beginAt : ∀ {A B : Set} {R} {rs′ : List (Pos × Ev (IE B))} {rs : List (Pos × Ev (IE A))} → RowsAt R rs′ rs
+        → ∀ {q′ k} → (q′ , out (instEmit (mark begin) k)) ∈ rs′ → Σ Pos λ q → (q , out (instEmit (mark begin) k)) ∈ rs × R q′ q
+beginAt ra i with memAt ra i
+... | q , _ , i′ , r , same-mark e = q , subst (λ j → (q , out (instEmit (mark begin) j)) ∈ _) (sym (e refl)) i′ , r
 
 module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f : A → Obs Timeline Γ B)
                 (ρ₄ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ ⊤ ∷ IE B ∷ IE A ∷ Θ)
@@ -461,12 +470,21 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
     ex-move {y} (here sy)  = inj₁ (sync-ext {s} {y} [ sub z ] (sync-s₁ sy))
     ex-move {y} (there ex) = inj₂ (ex-ext {cs} {y} [ sub z ] ex)
 
+    root-s₁ : rootOf C0.s₁ ≡ rootOf s
+    root-s₁ = trans (rootOf-ext SP.cb [ ix 1 ]) (trans (rootOf-ext ((P ⊕ [ ix 1 ]) ⊕ [ last ]) [ sub SP.sb ])
+      (trans (rootOf-ext (P ⊕ [ ix 1 ]) [ last ]) (trans (rootOf-ext P [ ix 1 ])
+        (trans (rootOf-ext (s ⊕ [ ix 0 ]) [ ix 1 ]) (rootOf-ext s [ ix 0 ])))))
+
+    exI-move : ∀ {y} → ExI (C0.s₁ ∷ cs) y → rootOf (HR.shift y) ≡ rootOf s ⊎ ExI cs (HR.shift y)
+    exI-move {y} (atI r)    = inj₁ (trans (rootOf-ext y [ sub z ]) (trans r root-s₁))
+    exI-move {y} (pastI ex) = inj₂ (exI-ext {cs} {y} [ sub z ] ex)
+
     -- THE MERGE COUNTS WHAT ITS PROGRAM COUNTS, exempt for the lane's burst.
-    mg-counts : Counts Mg (λ y → Sync s y ⊎ Ex cs y)
+    mg-counts : Counts Mg (λ y → Sync s y ⊎ Ex cs y) (λ y → rootOf y ≡ rootOf s ⊎ ExI cs y)
     mg-counts =
       Thin.counts undone Mg HR.Rd (inv-ev m (merged a) env₂ g₂ s ok) (λ rc ry _ → HR.rd-proper ry rc)
         (HR.idle-hot sh-idle) rows-vis rows-few (λ x _ → HR.rd-few x) rows-shown rows-late rows-carried
-        (counts-at HR.Sh (λ { {y = y} refl → name-ext y [ sub z ] }) (λ { refl ex → ex-move ex }) HR.back
+        (counts-at HR.Sh (λ { {y = y} refl → name-ext y [ sub z ] }) (λ { refl ex → ex-move ex }) (λ { refl ex → exI-move ex }) HR.back
           (ST.counts C0.s₁ (proj₂ prog-runs) (λ x _ → sh-vis (proj₂ prog-runs) x) (counts-held (ST.Hp C0.s₁ (proj₂ prog-runs)))))
 
     ----------------------------------------------------------------
@@ -582,11 +600,13 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
     -- The program's rows lie at or before its end.
 
     -- A RUN OF THE MERGE MET UP TO A ROW PAST THE READING OF THE SHARE'S
-    -- END COUNTS WHAT THE PROGRAM'S RUN UP TO ITS END DOES.
-    count-at : ∀ r₁ {v₂ e₂ E} → Met Mg (r₁ ++ [ (v₂ , e₂) ]) → Sh E end → HR.shift E ≺ v₂
-             → (∀ {c} → E ≡ c ⊎ Sync s E → ¬ Ex (C0.s₁ ∷ cs) c)
-             → Σ ℕ λ k → proj₂ (cnt r₁) ≡ suc k
-    count-at r₁ {v₂} {e₂} {E} mg se Ev₂ nxc = proj₁ H , trans (cong proj₂ (trans cnt₁ (trans cnt₂ cnt₃))) (cong proj₂ (proj₂ H))
+    -- END IS THE PROGRAM'S RUN UP TO ITS END: thinned, the frame's reading
+    -- of the share; moved back, the share's; thinned again, the
+    -- program's, which meets the program's end next.
+    chain-at : ∀ r₁ {v₂ e₂ E} → Met Mg (r₁ ++ [ (v₂ , e₂) ]) → (se : Sh E end) → HR.shift E ≺ v₂
+             → Σ (List (Pos × Ev (IE B))) λ r₁′ → MT.Thin r₁ r₁′ × Σ (List (Pos × Ev (IE B))) λ rs₀ → Met Sh rs₀ × r₁′ ≡ L.map HR.shR rs₀
+             × Σ (List (Pos × Ev (IE B))) λ rp → PT.Thin rs₀ rp × Met (Prog C0.s₁) (rp ++ [ (proj₁ (sh-prog-end se) , end) ])
+    chain-at r₁ {v₂} {e₂} {E} mg se Ev₂ = r₁′ , th , rs₀ , ms , eqB , rp , thp , mpE
       where
         mg₁ : Met Mg r₁
         mg₁ = run-prefix r₁ mg
@@ -612,8 +632,6 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
         i1 : ∀ {k v} → HR.Rd k (out v) → Rd.After (cursor nothing r₁′) k → Rd.After (cursor nothing r₁) k
         i1 = proj₂ (proj₂ (MT.run mg₁ th (λ x → x) (λ _ x → x)))
 
-        cnt₁ : cnt r₁ ≡ cnt r₁′
-        cnt₁ = MT.fold th r₀
 
         -- The reading's run, moved back: the share's.
         rs₀ : List (Pos × Ev (IE B))
@@ -625,8 +643,6 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
         eqB : r₁′ ≡ L.map HR.shR rs₀
         eqB = proj₂ (proj₂ (HR.run-back HR.none mr))
 
-        cnt₂ : cnt r₁′ ≡ cnt rs₀
-        cnt₂ = cntAt (subst (λ z → RowsAt HR.Sh z rs₀) (sym eqB) (HR.rows-at ms))
 
         neS : ∀ {k} → (k , end) ∈ rs₀ → ⊥
         neS {k} i = ne (MT.ends th (subst ((HR.shift k , end) ∈_) (sym eqB) (∈-map⁺ HR.shR i)))
@@ -670,8 +686,6 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
         ip1 : ∀ {k v} → Prog C0.s₁ k (out v) → Rd.After (cursor nothing rp) k → Rd.After (cursor nothing rs₀) k
         ip1 = proj₂ (proj₂ (PT.run ms thp (λ x → x) (λ _ x → x)))
 
-        cnt₃ : cnt rs₀ ≡ cnt rp
-        cnt₃ = PT.fold thp r₀
 
         c : Pos
         c = proj₁ (sh-prog-end se)
@@ -703,8 +717,19 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
         mpE = run-++ mp ((((pc , λ ce → pv ce pc tt) , enter-few (ev m (elab ρ₄ (f a)) env′) C0.s₁ pc tt) , tt
                 , aftC (cursor nothing rp) (last-met mp) , lstC) ∷ [])
 
-        H : Σ ℕ λ k → cnt rp ≡ (nameOf c , suc k)
-        H = Held.covered PT.Hp mpE rp [] refl c-end (nxc (proj₂ (proj₂ (proj₂ (sh-prog-end se)))))
+    -- The chain counts as it goes.
+    chain-cnt : ∀ {r₁ r₁′ rs₀ rp} → MT.Thin r₁ r₁′ → Met Sh rs₀ → r₁′ ≡ L.map HR.shR rs₀ → PT.Thin rs₀ rp → cnt r₁ ≡ cnt rp
+    chain-cnt {rs₀ = rs₀} th ms eqB thp =
+      trans (MT.fold th r₀) (trans (cntAt (subst (λ z → RowsAt HR.Sh z rs₀) (sym eqB) (HR.rows-at ms))) (PT.fold thp r₀))
+
+    -- …SO IT COUNTS WHAT THE PROGRAM'S RUN UP TO ITS END DOES.
+    count-at : ∀ r₁ {v₂ e₂ E} → Met Mg (r₁ ++ [ (v₂ , e₂) ]) → Sh E end → HR.shift E ≺ v₂
+             → (∀ {c} → E ≡ c ⊎ Sync s E → ¬ Ex (C0.s₁ ∷ cs) c)
+             → Σ ℕ λ k → proj₂ (cnt r₁) ≡ suc k
+    count-at r₁ mg se Ev₂ nxc =
+      chain-at r₁ mg se Ev₂ |>′ λ { (_ , th , rs₀ , ms , eqB , rp , thp , mpE) →
+        let H = Held.covered PT.Hp mpE rp [] refl c-end (nxc (proj₂ (proj₂ (proj₂ (sh-prog-end se)))))
+        in proj₁ H , trans (cong proj₂ (chain-cnt th ms eqB thp)) (cong proj₂ (proj₂ H)) }
 
     -- THE RUN MET UP TO A `laneDone` HOLDS A ROUTE, outside the lane's burst
     -- and every exemption.
@@ -726,6 +751,61 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
         nxc E l zs′ ev (inj₁ refl) (here sy)  = ns (subst (λ w → Sync s (w ⊕ zs)) (sym ev) (sy-up l zs′ zs (sync-s₁ sy)))
         nxc E l zs′ ev (inj₁ refl) (there ex) = nx (subst (λ w → Ex cs (w ⊕ zs)) (sym ev) (ex-up l zs′ zs ex))
 
+    -- A `laneDone` PAST A SHUT ROUTE OF ITS OWN INSTANT lies in the lane's
+    -- instant or an exempt one: it is the program's end, which the program
+    -- never meets past a shut route of its instant.
+    ld-shut : ∀ r₁ r₂ {y kd n} → Met (enter (fL a) s) ((r₁ ++ r₂) ++ [ (y , out (instEmit (mark (laneDone kd)) n)) ])
+            → proj₂ (cnt r₁) ≡ 0 → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁ → rootOf y ≡ rootOf q
+            → ¬ ¬ (rootOf y ≡ rootOf s ⊎ ExI cs y)
+    ld-shut r₁ r₂ mt z₀ {q} bq iq nx with take-ld (r₁ ++ r₂) mt
+    ... | v₂ , mg , zs , refl =
+      ld-past (proj₁ (run-row mg (∈-++⁺ʳ (r₁ ++ r₂) (here refl)))) λ { (E , se , l , zs′ , ev) →
+        at E se l zs′ ev (chain-at (r₁ ++ r₂) mg se (subst (HR.shift E ≺_) (sym ev) (≺-ext (HR.shift E) {l} zs′))) }
+      where
+        rY : ∀ E l zs′ → v₂ ≡ HR.shift E ⊕ (l ∷ zs′) → rootOf (v₂ ⊕ zs) ≡ rootOf E
+        rY E l zs′ ev = trans (rootOf-ext v₂ zs) (trans (cong rootOf ev) (trans (rootOf-ext (HR.shift E) (l ∷ zs′)) (rootOf-ext E [ sub z ])))
+
+        -- The program's run cut at the begin, counting what the run does.
+        fin : ∀ E (se : Sh E end) l zs′ → v₂ ≡ HR.shift E ⊕ (l ∷ zs′)
+            → ∀ rp → Met (Prog C0.s₁) (rp ++ [ (proj₁ (sh-prog-end se) , end) ])
+            → ∀ rp₁ rp₂ → rp ≡ rp₁ ++ rp₂ → cnt r₁ ≡ cnt rp₁
+            → ∀ q₀ → rootOf q ≡ rootOf q₀ → (q₀ , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ rp₁ → ⊥
+        fin E se l zs′ ev rp mpE rp₁ rp₂ e₃ ce q₀ qq bp =
+          [ (λ eq → Held.shut-end PT.Hp mpE rp₁ (rp₂ ++ [ (c , end) ]) eqP z′ bp′ (∈-++⁺ʳ rp₂ (here refl)) cl-end (rq eq)
+                      (λ ex → nx ([ (λ r → inj₁ (trans (sym (rS eq)) r)) , (λ x → inj₂ (exI-root (rS eq) x)) ]′ (exI-move ex))))
+          , (λ sE → nx (inj₁ (trans (rY E l zs′ ev) (proj₂ sE)))) ]′ (proj₂ (proj₂ (proj₂ (sh-prog-end se))))
+          where
+            c : Pos
+            c = proj₁ (sh-prog-end se)
+
+            bp′ : (q₀ , out (instEmit (mark begin) (proj₁ (cnt rp₁)))) ∈ rp₁
+            bp′ = subst (λ k → (q₀ , out (instEmit (mark begin) k)) ∈ rp₁) (cong proj₁ ce) bp
+
+            eqP : rp ++ [ (c , end) ] ≡ rp₁ ++ (rp₂ ++ [ (c , end) ])
+            eqP = trans (cong (_++ [ (c , end) ]) e₃) (++-assoc rp₁ rp₂ [ (c , end) ])
+
+            z′ : proj₂ (cnt rp₁) ≡ 0
+            z′ = trans (cong proj₂ (sym ce)) z₀
+
+            rq : E ≡ c → rootOf c ≡ rootOf q₀
+            rq eq = trans (cong rootOf (sym eq)) (trans (sym (rY E l zs′ ev)) (trans iq qq))
+
+            rS : E ≡ c → rootOf (HR.shift c) ≡ rootOf (v₂ ⊕ zs)
+            rS eq = trans (rootOf-ext c [ sub z ]) (trans (cong rootOf (sym eq)) (sym (rY E l zs′ ev)))
+
+        at : ∀ E (se : Sh E end) l zs′ → v₂ ≡ HR.shift E ⊕ (l ∷ zs′)
+           → (Σ (List (Pos × Ev (IE B))) λ r₁′ → MT.Thin (r₁ ++ r₂) r₁′ × Σ (List (Pos × Ev (IE B))) λ rs₀ → Met Sh rs₀ × r₁′ ≡ L.map HR.shR rs₀
+             × Σ (List (Pos × Ev (IE B))) λ rp → PT.Thin rs₀ rp × Met (Prog C0.s₁) (rp ++ [ (proj₁ (sh-prog-end se) , end) ]))
+           → ⊥
+        at E se l zs′ ev (r′ , th , rs₀ , ms , eqB , rp , thp , mpE) =
+          MT.split r₁ th |>′ λ { (r₁′ , r₂′ , e₁ , th₁) →
+          splitAt (subst (λ w → RowsAt HR.Sh w rs₀) (sym eqB) (HR.rows-at ms)) r₁′ r₂′ e₁ |>′ λ { (rs₁ , _ , e₂ , ea₁ , _) →
+          PT.split rs₁ (subst (λ w → PT.Thin w rp) e₂ thp) |>′ λ { (rp₁ , rp₂ , e₃ , thp₁) →
+          beginAt ea₁ (MT.kept th₁ bq (MT.begun (proj₁ (run-row mg (∈-++⁺ˡ (∈-++⁺ˡ bq)))))) |>′ λ { (q₀ , i₀ , r₀q) →
+          fin E se l zs′ ev rp mpE rp₁ rp₂ e₃ (trans (MT.fold th₁ r₀) (trans (cntAt ea₁) (PT.fold thp₁ r₀)))
+            q₀ (trans (cong rootOf r₀q) (rootOf-ext q₀ [ sub z ]))
+            (PT.kept thp₁ i₀ (PT.begun (proj₁ (run-row ms (subst (_ ∈_) (sym e₂) (∈-++⁺ˡ i₀)))))) } } } }
+
   -- No route carries a `laneDone`.
   done-free : ∀ {v : IE B} → T (not (undone v)) → Carried (out v) → ⊥
   done-free nk c with undone-done nk | c
@@ -733,8 +813,8 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
 
   -- A LANE COUNTS WHAT ITS PROGRAM COUNTS at an admissible, fresh, early
   -- subscription: its take cuts only at its `laneDone`.
-  counts-sub : ∀ a s → Ok (Hots env₂) s → Fr s → Early s → Counts (enter (fL a) s) (λ y → Sync s y ⊎ Ex cs y)
-  counts-sub a s ok fs es = subst (λ d → Counts (enter d s) (λ y → Sync s y ⊎ Ex cs y)) (sym (ev-take m undone (merged a) env₂))
+  counts-sub : ∀ a s → Ok (Hots env₂) s → Fr s → Early s → Counts (enter (fL a) s) (λ y → Sync s y ⊎ Ex cs y) (λ y → rootOf y ≡ rootOf s ⊎ ExI cs y)
+  counts-sub a s ok fs es = subst (λ d → Counts (enter d s) (λ y → Sync s y ⊎ Ex cs y) (λ y → rootOf y ≡ rootOf s ⊎ ExI cs y)) (sym (ev-take m undone (merged a) env₂))
     (TakeCounts.counts true undone (ev m (merged a) env₂) s (inv-ev m (merged a) env₂ g₂ s ok) done-free (Rows.mg-counts a s ok fs es))
 
   -- A `laneDone` moves no route.
@@ -816,6 +896,17 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
     let (s , oks , fs , es , to , from) = lane-sub op′ p ok fp ep xo l
     in done-sub a s oks fs es r₁ (Alike.run to from mt) (subst (λ c → ¬ Sync c _) (sym (sub-is op′ p ok fp ep xo l)) ns) nx
 
+  -- A LANE'S `laneDone` PAST A SHUT ROUTE OF ITS OWN INSTANT lies in the
+  -- lane's subscription instant or an exempt one.
+  lane-ld-shut : ∀ op′ p (ok : Ok (Hots env₂) p) → Fr p → Early p → ∀ {q a k e} (xo : enter dR p q (out a)) (l : View.Lane fL (enter dR p) op′ q a k e)
+               → ∀ r₁ r₂ {y kd n} → Met (View.Lane fL (enter dR p) op′ q a) ((r₁ ++ r₂) ++ [ (y , out (instEmit (mark (laneDone kd)) n)) ])
+               → proj₂ (cnt r₁) ≡ 0 → ∀ {q′} → (q′ , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁ → rootOf y ≡ rootOf q′
+               → ¬ ¬ (rootOf y ≡ rootOf (proj₁ (lane-at op′ dR fL Id Il p ok xo l)) ⊎ ExI cs y)
+  lane-ld-shut op′ p ok fp ep {q} {a} xo l r₁ r₂ {y} mt z bq iq =
+    let (s , oks , fs , es , to , from) = lane-sub op′ p ok fp ep xo l
+    in subst (λ c → ¬ ¬ (rootOf y ≡ rootOf c ⊎ ExI cs y)) (sub-is op′ p ok fp ep xo l)
+         (Rows.ld-shut a s oks fs es r₁ r₂ (Alike.run to from mt) z bq iq)
+
   -- A LANE'S SUBSCRIPTION IS ADMISSIBLE.
   lane-fresh : ∀ op′ p (ok : Ok (Hots env₂) p) → Fr p → Early p → ∀ {q a k e} (xo : enter dR p q (out a)) (l : View.Lane fL (enter dR p) op′ q a k e)
              → Fr (proj₁ (lane-at op′ dR fL Id Il p ok xo l))
@@ -836,7 +927,8 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
   -- A LANE COUNTS WHAT ITS PROGRAM COUNTS, exempt for its own burst.
   lane-counts : ∀ op′ p (ok : Ok (Hots env₂) p) → Fr p → Early p → ∀ {q a k e} (xo : enter dR p q (out a)) (l : View.Lane fL (enter dR p) op′ q a k e)
               → Counts (View.Lane fL (enter dR p) op′ q a) (λ y → Sync (proj₁ (lane-at op′ dR fL Id Il p ok xo l)) y ⊎ Ex cs y)
+                  (λ y → rootOf y ≡ rootOf (proj₁ (lane-at op′ dR fL Id Il p ok xo l)) ⊎ ExI cs y)
   lane-counts op′ p ok fp ep {q} {a} xo l =
     let (s , oks , fs , es , to , from) = lane-sub op′ p ok fp ep xo l
-    in subst (λ c → Counts (View.Lane fL (enter dR p) op′ q a) (λ y → Sync c y ⊎ Ex cs y)) (sub-is op′ p ok fp ep xo l)
+    in subst (λ c → Counts (View.Lane fL (enter dR p) op′ q a) (λ y → Sync c y ⊎ Ex cs y) (λ y → rootOf y ≡ rootOf c ⊎ ExI cs y)) (sub-is op′ p ok fp ep xo l)
          (Alike.counts to from (counts-sub a s oks fs es))

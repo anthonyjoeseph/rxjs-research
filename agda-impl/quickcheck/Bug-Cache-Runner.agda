@@ -1,7 +1,8 @@
 {-# OPTIONS --guardedness #-}
 
--- THE BUG CACHE'S RUNNER: checks `prop` of every row and
--- prints a `FAIL` line per failing row, then a closing `done` line.
+-- THE BUG CACHE'S RUNNER: checks `quickcheck.Pins`'s pinned batches and
+-- `prop` of every row, and prints a `FAIL` line per failing one, then a
+-- closing `done` line.
 -- `make bug-cache`
 -- demands the `done` line — so a runner that died part-way is red — and
 -- refuses any `FAIL`.
@@ -24,6 +25,7 @@ open import quickcheck.Ty using (natᵗ)
 open import quickcheck.Code using (Prog)
 open import quickcheck.Quickcheck using (prop)
 open import quickcheck.Bug-Cache using (cases)
+open import quickcheck.Pins using (pinned)
 
 -- MATCHED IN A HELPER, NEVER BY A `with` ON THE VERDICT: a `with prop p`
 -- makes the TYPECHECKER normalise the run it abstracts, which exhausts
@@ -38,4 +40,4 @@ private
   report ((l , p) ∷ rs) = verdict l (prop natᵗ p) (report rs)
 
 main : IO Unit
-main = report cases
+main = pinned (report cases)

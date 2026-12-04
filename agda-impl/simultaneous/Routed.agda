@@ -35,6 +35,7 @@ open import Data.Nat using (ℕ; suc)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 import Data.List as L
 open import Data.List.Relation.Unary.Any using (Any)
+import Data.List.Relation.Unary.Any as Any
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
@@ -50,7 +51,7 @@ open import simultaneous.InstEmit using (Mark; instEmit; value; mark; begin; sto
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.Relations using (Met; values)
-open import simultaneous.Shut using (Shut; r₀)
+open import simultaneous.Shut using (r₀)
 open import denotation.Laws.Worlds using (Ok; _⊑_; Plain; plain-ix; _∪ʰ_; widen; real-snoc; shrink)
 open import Data.Empty using (⊥)
 
@@ -99,9 +100,56 @@ Sync c y = T (inside c y) × rootOf y ≡ rootOf c
 Ex : List Pos → Pos → Set
 Ex cs y = Any (λ c → Sync c y) cs
 
+-- In the instant of one of the bursts `cs`.
+data InI (y : Pos) : List Pos → Set where
+  atI   : ∀ {c cs} → rootOf y ≡ rootOf c → InI y (c ∷ cs)
+  pastI : ∀ {c cs} → InI y cs → InI y (c ∷ cs)
+
+ExI : List Pos → Pos → Set
+ExI cs y = InI y cs
+
+-- A burst lies in its instant.
+ex-exI : ∀ {cs y} → Ex cs y → ExI cs y
+ex-exI (Any.here (_ , r)) = atI r
+ex-exI (Any.there e)      = pastI (ex-exI e)
+
+-- What a position causes lies in its instant.
+exI-ext : ∀ {cs y} zs → ExI cs y → ExI cs (y ⊕ zs)
+exI-ext {y = _ ∙ _} _  (atI r)   = atI r
+exI-ext {y = _ ∙ _} zs (pastI x) = pastI (exI-ext zs x)
+
 -- The routes a run's rows leave counted.
 cnt : ∀ {A} → List (Pos × Ev (IE A)) → Routes
 cnt rs = L.foldl count r₀ (values rs)
+
+-- A DEAD INSTANT STAYS DEAD: past a point where the run's count holds no
+-- route of the instant it last began, no value of that instant outside
+-- the instants of the exempt bursts `cs`.  Inside one, the subscription
+-- holds the route above; at the top the only burst is the subscribe
+-- frame's, which every begin follows.
+--
+-- A WHOLE BURST'S INSTANT IS EXEMPT, not the burst alone.  A flatMap
+-- subscribed inside a binder's row subscribes its trackers past that
+-- row: a binder in scope that ends in the instant releases the route a
+-- lane joined from it, the scan stops it with no tracker holding the
+-- instant, and the binder above, still holding it, sends a later row of
+-- the instant the outer and a new lane read with a begin.
+Shut : ∀ {A : Set} → List Pos → EmissionSet (IE A) → Set
+Shut cs t = ∀ {rs} → Met t rs → ∀ r₁ r₂ → rs ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0
+          → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁
+          → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂ → rootOf y ≡ rootOf q → ¬ ExI cs y → ⊥
+
+-- What closes an instant: its end, or a completion.
+data Closes {A : Set} : Ev (IE A) → Set where
+  cl-end  : Closes end
+  cl-done : ∀ {n} → Closes (out (instEmit (mark completed) n))
+
+-- A dead instant stays dead to the end: nothing closes it after, outside
+-- the exempt instants.
+ShutEnd : ∀ {A : Set} → List Pos → EmissionSet (IE A) → Set
+ShutEnd cs t = ∀ {rs} → Met t rs → ∀ r₁ r₂ → rs ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0
+             → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁
+             → ∀ {y e} → (y , e) ∈ r₂ → Closes e → rootOf y ≡ rootOf q → ¬ ExI cs y → ⊥
 
 -- A row a route carries: a value, a stop, an over, a completion, and the end.
 data Carried {A : Set} : Ev (IE A) → Set where
@@ -138,7 +186,8 @@ record Held {A : Set} (t : EmissionSet (IE A)) (cs : List Pos) : Set where
     exact   : ∀ {rs} → Met t rs → ∀ r₁ {y n} r₂ → rs ≡ r₁ ++ (y , out (instEmit (mark stop) n)) ∷ r₂
             → Σ ℕ λ k → proj₂ (cnt r₁) ≡ suc k
     routing : ∀ {y m n} → t y (out (instEmit (mark m) n)) → Routing m
-    shut    : Shut t
+    shut    : Shut cs t
+    shut-end : ShutEnd cs t
     early   : ∀ {y a n} → t y (out (instEmit (value a) n)) → Early y
     ends    : ∀ {y} → t y end → Early y
     done    : ∀ {y n} → t y (out (instEmit (mark completed) n)) → Early y

@@ -22,8 +22,8 @@ open import Relation.Binary.PropositionalEquality using (refl)
 
 open import Tree using (mergeᶠ; exhaustᶠ; switchᶠ)
 open import quickcheck.Ty using (natᵗ)
-open import quickcheck.Code using (Prog; script; cold; empty; of; map; scan; flatMap; connect; connected; μ; defer)
-open import quickcheck.Tm using (var; nat; plus)
+open import quickcheck.Code using (Prog; script; cold; empty; of; map; scan; takeWhile; flatMap; concat; connect; connected; μ; defer)
+open import quickcheck.Tm using (var; nat; plus; bool; less)
 
 cases : List (String × Prog natᵗ)
 cases =
@@ -47,4 +47,11 @@ cases =
   ∷ -- a source torn down by its body's end with its own end owed that tick: the pure engine still completed it
   ("connect, torn source's end owed" ,
     connect (cold (script ((1 , 7 ∷ []) ∷ []) true false)) (cold (script ((1 , []) ∷ []) true false)))
+  ∷ -- a queued lane joining its source at the source's end, after the tracker dropped the instant: the engine split one instant in two
+  ("concat, queued lane joining a source at its end" ,
+    connect (takeWhile true (bool false) (cold (script ((1 , 5 ∷ []) ∷ []) false false)))
+            (flatMap (mergeᶠ (just 1))
+                     (concat (takeWhile true (less (nat 0) (var (there (here refl)))) (connected (here refl)))
+                             (takeWhile false (less (nat 0) (var (there (here refl)))) (of (nat 7 ∷ []))))
+                     (of (nat 0 ∷ nat 1 ∷ []))))
   ∷ []

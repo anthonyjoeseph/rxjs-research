@@ -50,7 +50,7 @@ open import simultaneous.SObs using (isZero; outerB; laneB; closeB)
 open import Relation.Nullary using (does)
 import Relation.Nullary as Nl
 open import simultaneous.Readings using (rootOf)
-open import simultaneous.Routed using (Held; Carried; cnt; Ex; nameOf; Early; Valued; opos; Routing; Idle)
+open import simultaneous.Routed using (Held; Closes; Carried; cnt; Ex; ExI; nameOf; Early; Valued; opos; Routing; Idle)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Routes; count; Out; Input; react; each;
   cut; unpark; arrive; burstOver; left; begun; overed; stopped; onMark; share; anyHolds; setAt; bump)
@@ -85,11 +85,17 @@ outRows op o ((q , pin _) ∷ rx)  = outRows op o rx
 -- Held, run by run
 
 -- Past a point where a run's count holds no route of the instant it last
--- began, no value of that instant.
-ShutRun : ∀ {A : Set} → List (Pos × Ev (IE A)) → Set
-ShutRun rs = ∀ r₁ r₂ → rs ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0
-           → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁
-           → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂ → rootOf y ≡ rootOf q → ⊥
+-- began, no value of that instant outside the exempt bursts' instants.
+ShutRun : ∀ {A : Set} → List Pos → List (Pos × Ev (IE A)) → Set
+ShutRun cs rs = ∀ r₁ r₂ → rs ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0
+              → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁
+              → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂ → rootOf y ≡ rootOf q → ¬ ExI cs y → ⊥
+
+-- …nor its end.
+ShutEndRun : ∀ {A : Set} → List Pos → List (Pos × Ev (IE A)) → Set
+ShutEndRun cs rs = ∀ r₁ r₂ → rs ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0
+                 → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁
+                 → ∀ {y e} → (y , e) ∈ r₂ → Closes e → rootOf y ≡ rootOf q → ¬ ExI cs y → ⊥
 
 -- What `Held` asks of one run met.
 record RunHeld {A : Set} (cs : List Pos) (rs : List (Pos × Ev (IE A))) : Set where
@@ -98,14 +104,16 @@ record RunHeld {A : Set} (cs : List Pos) (rs : List (Pos × Ev (IE A))) : Set wh
             → Σ ℕ λ k → cnt r₁ ≡ (nameOf y , suc k)
     exact   : ∀ r₁ {y n} r₂ → rs ≡ r₁ ++ (y , out (instEmit (mark stop) n)) ∷ r₂
             → Σ ℕ λ k → proj₂ (cnt r₁) ≡ suc k
-    shut    : ShutRun rs
+    shut    : ShutRun cs rs
+    shut-end : ShutEndRun cs rs
 
 -- What a run holds, its prefixes hold.
 runs-prefix : ∀ {A cs} {rs : List (Pos × Ev (IE A))} ext → RunHeld cs (rs ++ ext) → RunHeld cs rs
 runs-prefix {rs = rs} ext h = record
   { covered = λ r₁ r₂ eq → RunHeld.covered h r₁ (r₂ ++ ext) (ext-eq r₁ r₂ eq)
   ; exact   = λ r₁ r₂ eq → RunHeld.exact h r₁ (r₂ ++ ext) (ext-eq r₁ r₂ eq)
-  ; shut    = λ r₁ r₂ eq z bq vy iq → RunHeld.shut h r₁ (r₂ ++ ext) (trans (cong (_++ ext) eq) (++-assoc r₁ r₂ ext)) z bq (∈-++⁺ˡ vy) iq }
+  ; shut    = λ r₁ r₂ eq z bq vy iq → RunHeld.shut h r₁ (r₂ ++ ext) (trans (cong (_++ ext) eq) (++-assoc r₁ r₂ ext)) z bq (∈-++⁺ˡ vy) iq
+  ; shut-end = λ r₁ r₂ eq z bq vy iq → RunHeld.shut-end h r₁ (r₂ ++ ext) (trans (cong (_++ ext) eq) (++-assoc r₁ r₂ ext)) z bq (∈-++⁺ˡ vy) iq }
   where
     ext-eq : ∀ r₁ {y} r₂ → rs ≡ r₁ ++ y ∷ r₂ → rs ++ ext ≡ r₁ ++ y ∷ (r₂ ++ ext)
     ext-eq r₁ {y} r₂ eq = trans (cong (_++ ext) eq) (++-assoc r₁ (y ∷ r₂) ext)
@@ -126,7 +134,8 @@ held-runs nm rt ea en dn lt id rh = record
   ; covered = λ m → RunHeld.covered (rh m)
   ; exact = λ m → RunHeld.exact (rh m)
   ; routing = rt
-  ; shut = λ m r₁ r₂ e z bq vy iq → RunHeld.shut (rh m) r₁ r₂ e z bq vy iq
+  ; shut = λ m → RunHeld.shut (rh m)
+  ; shut-end = λ m → RunHeld.shut-end (rh m)
   ; early = ea
   ; ends = en
   ; done = dn
@@ -228,11 +237,12 @@ locals-at ((_ , pin _) ∷ r₁)   (_ , ls) = locals-at r₁ ls
 
 -- A run whose rows each owe what they should holds, but for its dead
 -- instants.
-locals-runs : ∀ {B cs} {rs : List (Pos × Ev (IE B))} → Locals cs r₀ rs → ShutRun rs → RunHeld cs rs
-locals-runs {cs = cs} L sh = record
+locals-runs : ∀ {B cs} {rs : List (Pos × Ev (IE B))} → Locals cs r₀ rs → ShutRun cs rs → ShutEndRun cs rs → RunHeld cs rs
+locals-runs {cs = cs} L sh she = record
   { covered = λ r₁ r₂ eq → Local.carried (at r₁ r₂ eq)
   ; exact   = λ r₁ r₂ eq → Local.stops (at r₁ r₂ eq) refl
-  ; shut    = sh }
+  ; shut    = sh
+  ; shut-end = she }
   where
     at : ∀ r₁ {y e} r₂ → _ ≡ r₁ ++ (y , e) ∷ r₂ → Local cs (cnt r₁) y e
     at r₁ r₂ eq = locals-at r₁ (subst (Locals cs r₀) eq L)

@@ -284,15 +284,29 @@ module Elaborate {C : Set → Set₁} {N : Set} (_≟_ : DecidableEquality N) (n
   reader : ∀ {Γ A} → E Γ (AIE A) → E Γ (IE A)
   reader s = each₂ (λ x → proj₁ (proj₂ x)) (λ x → proj₂ (proj₂ x)) (scan joinStep (true , ([] , [])) s)
 
-  -- The routes a connect holds past an emit, or past its end.
+  -- The routes a connect holds past an emit, or at its end.
   past : ∀ {X} → AIE X → Routes
   past (r , just e)  = count r e
-  past (r , nothing) = proj₁ r , 0
+  past (r , nothing) = r
 
   -- Every connect in scope, from index `i`, telling the routes it holds.
   trackers : ∀ {Δ} (Γ : List Set) → ℕ → (∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) → E Δ (ℕ × Routes)
   trackers []      i ρ = empty
   trackers (X ∷ Γ) i ρ = merge (map (λ a → i , past a) (connected (ρ (here refl)))) (trackers Γ (suc i) (λ j → ρ (there j)))
+
+  -- Every connect in scope, from index `i`, telling it holds no route
+  -- once it is done.  A READER SUBSCRIBED IN THE END'S INSTANT JOINS AT
+  -- THE END ROW, which still tells the routes held: the drop waits for
+  -- the completion, which follows every reader's end row.
+  drops : ∀ {Δ} (Γ : List Set) → ℕ → (∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) → E Δ (ℕ × Routes)
+  drops []      i ρ = empty
+  drops (X ∷ Γ) i ρ =
+    merge (concatˢ (each (λ _ → []) (connected (ρ (here refl)))) (of ((i , (name , 0)) ∷ [])))
+          (drops Γ (suc i) (λ j → ρ (there j)))
+
+  -- What a flatMap watches of the connects in scope.
+  watch : ∀ {Δ} (Γ : List Set) → (∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) → E Δ (ℕ × Routes)
+  watch Γ ρ = merge (trackers Γ 0 ρ) (drops Γ 0 ρ)
 
   ------------------------------------------------------------------------
   -- The leaves and the one-to-one formers
@@ -590,7 +604,7 @@ module Elaborate {C : Set → Set₁} {N : Set} (_≟_ : DecidableEquality N) (n
     elab ρ (scan f z s)      = scanˢ f z (elab ρ s)
     elab ρ (takeWhile i p s) = takeWhileˢ i p (elab ρ s)
     elab {Γ} ρ (flatMap op f s) =
-      flatMapˢ op (trackers Γ 0 (λ i → there (there (there (there (ρ i))))))
+      flatMapˢ op (watch Γ (λ i → there (there (there (there (ρ i))))))
         (λ a k c → laneSrc (λ i → there (there (there (there (ρ i))))) (f a) k c) (λ c → srcLane ρ s c)
     elab ρ (connect s b)     = connect (annotate (elab ρ s)) (elab (ext ρ) b)
     elab ρ (connected i)     = reader (connected (ρ (∈-map⁺ AIE i)))
