@@ -249,8 +249,8 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                 → ¬ ¬ Σ Row λ u → u ∈ r₁ × Opener (proj₂ u) × rootOf (proj₁ u) ≡ rootOf (y ⊕ [ sub LS.J ])
 
   -- A ROW OF THE RUN PAST THE PREFIX FOLLOWS EVERY ROW OF IT.
-  past-of : ∀ rx₀ r₁ {R} → Met M ((rx₀ ++ r₁) ++ R) → ∀ {u} → u ∈ r₁ → ∀ {yD eD} → (yD , eD) ∈ rx₀ → yD ≺ proj₁ u
-  past-of rx₀ r₁ {R} mt {u} ui yi with ∈-∃++ ui
+  after-pre : ∀ rx₀ r₁ {R} → Met M ((rx₀ ++ r₁) ++ R) → ∀ {u} → u ∈ r₁ → ∀ {yD eD} → (yD , eD) ∈ rx₀ → yD ≺ proj₁ u
+  after-pre rx₀ r₁ {R} mt {u} ui yi with ∈-∃++ ui
   ... | a , b , refl = met-before (rx₀ ++ a)
           (subst (Met M) (trans (++-assoc rx₀ (a ++ u ∷ b) R) (trans (cong (rx₀ ++_) (++-assoc a (u ∷ b) R)) (sym (++-assoc rx₀ a (u ∷ b ++ R))))) mt)
           (∈-++⁺ˡ yi)
@@ -263,7 +263,7 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant yE ≡ cascade t e l
                → ∀ {yD eD} → (yD , eD) ∈ rx₀ → yE ≺ yD → instant Z′ ≡ cascade t e l → Rl Z′ yE
   opener-under rx₀ r₁ mt {Z′} zi oz nx J w {yE} aE iE {yD} yi ey iz =
-    [ (λ r → r) , (λ lt → ⊥-elim (≺-irrefl {yD} (≺-trans {yD} {Z′} {yD} (past-of rx₀ r₁ mt zi yi) (≺-trans {Z′} {yE} {yD} lt ey)))) ]′
+    [ (λ r → r) , (λ lt → ⊥-elim (≺-irrefl {yD} (≺-trans {yD} {Z′} {yD} (after-pre rx₀ r₁ mt zi yi) (≺-trans {Z′} {yE} {yD} lt ey)))) ]′
       (opener-split mt (∈-++⁺ˡ (∈-++⁺ʳ rx₀ zi)) oz nx J w aE iE iz)
 
   -- A LANE'S ROW IN ITS SUBSCRIBE BURST'S INSTANT PAST A PREFIX DROPPING
