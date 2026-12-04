@@ -42,7 +42,7 @@ open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.Counts using (Counts; Shuts; s-value; s-done; counts-held)
 open import simultaneous.LaneEpoch using (module Lanes)
 open import simultaneous.LaneSplit using (Ln)
-open import simultaneous.HeldBase using (EnvHeld; module FlatHots; IH; Fresh)
+open import simultaneous.HeldBase using (EnvHeld; module FlatHots; IH; Fresh; module Binds)
 open import simultaneous.HeldComb using (ev; init; past; outRows; from-++)
 open import simultaneous.WorldInst using (from; f-root; f-timer; f-hot; w-map)
 open import simultaneous.Project using (run-prefix)
@@ -103,6 +103,7 @@ module LaneDrop (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   open Lanes {B} op Own (LaneMark laneStart) DoneMark act LaneEmit using (OC; oc-total; oc[]; oc-in; oc-out)
   open Queued m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (module CH; Hand; module Hand; queued-hand; module Base)
   open LaneDead m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
+  open Binds eh using (bh-env)
 
   -- A begin the outer's projection holds is the outer's row the source met.
   ob-out : ∀ {xs rs} → BProj outerB (opening {A} {B}) OS.J xs rs → ∀ {q₁ N} → (q₁ , out (instEmit (mark begin) N)) ∈ rs
