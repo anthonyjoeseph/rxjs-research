@@ -765,19 +765,6 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
         rY : ∀ E l zs′ → v₂ ≡ HR.shift E ⊕ (l ∷ zs′) → rootOf (v₂ ⊕ zs) ≡ rootOf E
         rY E l zs′ ev = trans (rootOf-ext v₂ zs) (trans (cong rootOf ev) (trans (rootOf-ext (HR.shift E) (l ∷ zs′)) (rootOf-ext E [ sub z ])))
 
-        at : ∀ E (se : Sh E end) l zs′ → v₂ ≡ HR.shift E ⊕ (l ∷ zs′)
-           → (Σ (List (Pos × Ev (IE B))) λ r₁′ → MT.Thin (r₁ ++ r₂) r₁′ × Σ (List (Pos × Ev (IE B))) λ rs₀ → Met Sh rs₀ × r₁′ ≡ L.map HR.shR rs₀
-             × Σ (List (Pos × Ev (IE B))) λ rp → PT.Thin rs₀ rp × Met (Prog C0.s₁) (rp ++ [ (proj₁ (sh-prog-end se) , end) ]))
-           → ⊥
-        at E se l zs′ ev (r′ , th , rs₀ , ms , eqB , rp , thp , mpE) =
-          MT.split r₁ th |>′ λ { (r₁′ , r₂′ , e₁ , th₁) →
-          splitAt (subst (λ w → RowsAt HR.Sh w rs₀) (sym eqB) (HR.rows-at ms)) r₁′ r₂′ e₁ |>′ λ { (rs₁ , _ , e₂ , ea₁ , _) →
-          PT.split rs₁ (subst (λ w → PT.Thin w rp) e₂ thp) |>′ λ { (rp₁ , rp₂ , e₃ , thp₁) →
-          beginAt ea₁ (MT.kept th₁ bq (MT.begun (proj₁ (run-row mg (∈-++⁺ˡ (∈-++⁺ˡ bq)))))) |>′ λ { (q₀ , i₀ , r₀q) →
-          fin E se l zs′ ev rp mpE rp₁ rp₂ e₃ (trans (MT.fold th₁ r₀) (trans (cntAt ea₁) (PT.fold thp₁ r₀)))
-            q₀ (trans (cong rootOf r₀q) (rootOf-ext q₀ [ sub z ]))
-            (PT.kept thp₁ i₀ (PT.begun (proj₁ (run-row ms (subst (_ ∈_) (sym e₂) (∈-++⁺ˡ i₀)))))) } } } }
-
         -- The program's run cut at the begin, counting what the run does.
         fin : ∀ E (se : Sh E end) l zs′ → v₂ ≡ HR.shift E ⊕ (l ∷ zs′)
             → ∀ rp → Met (Prog C0.s₁) (rp ++ [ (proj₁ (sh-prog-end se) , end) ])
@@ -805,6 +792,19 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
 
             rS : E ≡ c → rootOf (HR.shift c) ≡ rootOf (v₂ ⊕ zs)
             rS eq = trans (rootOf-ext c [ sub z ]) (trans (cong rootOf (sym eq)) (sym (rY E l zs′ ev)))
+
+        at : ∀ E (se : Sh E end) l zs′ → v₂ ≡ HR.shift E ⊕ (l ∷ zs′)
+           → (Σ (List (Pos × Ev (IE B))) λ r₁′ → MT.Thin (r₁ ++ r₂) r₁′ × Σ (List (Pos × Ev (IE B))) λ rs₀ → Met Sh rs₀ × r₁′ ≡ L.map HR.shR rs₀
+             × Σ (List (Pos × Ev (IE B))) λ rp → PT.Thin rs₀ rp × Met (Prog C0.s₁) (rp ++ [ (proj₁ (sh-prog-end se) , end) ]))
+           → ⊥
+        at E se l zs′ ev (r′ , th , rs₀ , ms , eqB , rp , thp , mpE) =
+          MT.split r₁ th |>′ λ { (r₁′ , r₂′ , e₁ , th₁) →
+          splitAt (subst (λ w → RowsAt HR.Sh w rs₀) (sym eqB) (HR.rows-at ms)) r₁′ r₂′ e₁ |>′ λ { (rs₁ , _ , e₂ , ea₁ , _) →
+          PT.split rs₁ (subst (λ w → PT.Thin w rp) e₂ thp) |>′ λ { (rp₁ , rp₂ , e₃ , thp₁) →
+          beginAt ea₁ (MT.kept th₁ bq (MT.begun (proj₁ (run-row mg (∈-++⁺ˡ (∈-++⁺ˡ bq)))))) |>′ λ { (q₀ , i₀ , r₀q) →
+          fin E se l zs′ ev rp mpE rp₁ rp₂ e₃ (trans (MT.fold th₁ r₀) (trans (cntAt ea₁) (PT.fold thp₁ r₀)))
+            q₀ (trans (cong rootOf r₀q) (rootOf-ext q₀ [ sub z ]))
+            (PT.kept thp₁ i₀ (PT.begun (proj₁ (run-row ms (subst (_ ∈_) (sym e₂) (∈-++⁺ˡ i₀)))))) } } } }
 
   -- No route carries a `laneDone`.
   done-free : ∀ {v : IE B} → T (not (undone v)) → Carried (out v) → ⊥
