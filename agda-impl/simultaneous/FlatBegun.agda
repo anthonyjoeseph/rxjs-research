@@ -69,7 +69,7 @@ open import simultaneous.HeldComb using (ev)
 open import simultaneous.HeldConnect using (early-inst; module ConnRun; rootOf-ext)
 open import simultaneous.FlatPlaced using (module ScanSent; comb-view)
 open import simultaneous.FlatSim using (routed)
-open import simultaneous.TimerFirst using (name-eq)
+open import simultaneous.TimerFirst using (name-eq; inst-name)
 open import simultaneous.HeldRead using (nameOf-rl)
 open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; exI-at; IH; module FlatHots; shows-ev; Bound; Ann; Rows; Outside;
   ann-hot-end; root-inst; FirstD; fresh-adm)
@@ -259,7 +259,7 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     using (I-M; named; g₃; I₁; I₃; ok₀′; mq′; toM; outer-shown; lane-shown; module OS; module LS; close-sent; close-marks)
   open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (RO; module RV; σ₃-lane; sub-at)
   open LaneRoutes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (σ₃-before)
-  open CombFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lane-first)
+  open CombFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lane-first; sub-lean; sub-past; lane-named)
 
   -- A BEGIN OF THE SCAN IS ONE A BRANCH'S BEGIN SENT, one lane below it.
   begin-src : ∀ {b n} → scanned b (out (instEmit (mark begin) n))
@@ -354,16 +354,33 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   Leans b n yE = (Σ Pos λ w → σ₃ w (out (instEmit (mark begin) n)) × w ≼ b × w ≺ yE)
                  ⊎ (Σ Pos λ v → Σ A λ a → Σ Pos λ k → σ₁ v (out (instEmit (value a) k)) × v ≼ b × instant v ≡ instant b)
 
-  postulate
-    -- A LANES' BEGIN IN ITS LANE'S SUBSCRIBE INSTANT LEANS ON AN OUTER VALUE
-    -- of that instant, or on the lanes' begin ahead of the end of the lane
-    -- whose end queued it.
-    sub-first : ∀ {Q a b n} (xo : RO Q (out a)) (l : RV.Lane op Q a b (out (instEmit (mark begin) n))) → RV.Runs op Q
-              → Nl.¬ RV.CutAt op Q b → σ₃ b (out (instEmit (mark begin) n)) → rootOf b ≡ rootOf (sub-at xo l)
-              → Nl.¬ ExI ((p₀₀ ⊕ [ ix 1 ]) ∷ cs) b
-              → ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
-              → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant b ≡ instant yE → instant yE ≡ cascade tm ev′ l′
-              → Nl.¬ Nl.¬ Leans b n yE
+  -- A LANES' BEGIN IN ITS LANE'S SUBSCRIBE INSTANT LEANS ON WHAT THE
+  -- SUBSCRIPTION LEANS ON: an outer value of the instant, or a begin of its
+  -- name in an earlier lane, which the lanes show below the begin.
+  sub-first : ∀ {Q a b n} (xo : RO Q (out a)) (l : RV.Lane op Q a b (out (instEmit (mark begin) n))) → RV.Runs op Q
+            → Nl.¬ RV.CutAt op Q b → σ₃ b (out (instEmit (mark begin) n)) → rootOf b ≡ rootOf (sub-at xo l)
+            → Nl.¬ ExI ((p₀₀ ⊕ [ ix 1 ]) ∷ cs) b
+            → ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
+            → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant b ≡ instant yE → instant yE ≡ cascade tm ev′ l′
+            → Nl.¬ Nl.¬ Leans b n yE
+  sub-first {Q} {a} {b} {n} xo l rn nc σb rb nx J wt {yE} aE iy iE κ =
+    sub-lean xo l (λ e → nx (exI-at {b} {S} iSb′ e)) J wt aE (trans iSb iy) iE
+      [ (λ (v , a′ , k , σv , vS , ivS) → κ (inj₂ (v , a′ , k , σv , ≺→≼ {v} {b} (≺-trans {v} {S} {b} vS Sb) , trans ivS iSb)))
+      , (λ (q₀ , a₀ , w , x₀ , rn₀ , nc₀ , lw , wS , wE) → κ (inj₁
+          ( w
+          , σ₃-before x₀ rn₀ (subst (λ z → RV.Lane op q₀ a₀ w (out (instEmit (mark begin) z))) nm lw) nc₀ (≺-trans {w} {S} {b} wS Sb) σb (λ ())
+          , ≺→≼ {w} {b} (≺-trans {w} {S} {b} wS Sb)
+          , wE))) ]′
+    where
+      S = sub-at xo l
+      Sb : S ≺ b
+      Sb = sub-past xo l
+      iSb : instant S ≡ instant b
+      iSb = sym (cong instant rb)
+      iSb′ : instant b ≡ instant S
+      iSb′ = cong instant rb
+      nm : nameOf S ≡ n
+      nm = trans (inst-name {S} {b} iSb) (sym (lane-named xo l))
 
   -- A LANES' BEGIN OF A BINDER TIMER'S INSTANT, outside the exempt
   -- instants, LEANS ON AN EARLIER ONE: its lane's first begin, where the

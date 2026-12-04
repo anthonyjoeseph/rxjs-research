@@ -10,7 +10,7 @@
 module simultaneous.LaneFirst where
 
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; [_])
+open import Data.List using (List; []; _∷_; [_]; _++_)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Maybe using (Maybe)
@@ -20,21 +20,22 @@ open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
 import Relation.Nullary as Nl
-open import Data.List.Relation.Unary.Any using (there)
+open import Data.List.Relation.Unary.Any using (here; there)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ)
 open import Data.List.Relation.Unary.All using (_∷_)
 
-open import Tree using (Obs; FlatOp)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_; instant)
+open import Tree using (Obs; FlatOp; connected)
+open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_; instant; cascade; fired; _▸_; _∙_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; DenEnv; hot; enter; out; end; _≺_; _≼_)
-open import denotation.Laws.Modulus using (≼-split; ≺→≼; ≼-refl)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; ok-step; InvAt; ⊑-snoc⁺; ⊑-inside; _⊑_)
+open import denotation.Laws.Modulus using (≼-split; ≺→≼; ≼-refl; ≺-trans; ≺-ext; ≼-≺-≺)
+open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; ok-step; InvAt; W; ⊑-snoc⁺; ⊑-inside; _⊑_)
 open import denotation.Laws using (good-cons)
 open import denotation.Laws.Truth using (instant-⊕)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.InstEmit using (instEmit; mark; begin)
-open import simultaneous.Routed using (Held; Early; Placed; ExI; atI; pastI)
-open import simultaneous.HeldBase using (EnvHeld; module FlatHots; IH; Fresh; FirstBegun; Ann; ann-hot-end; ev-undone; eh-u)
+open import simultaneous.InstEmit using (instEmit; mark; begin; laneDone; value; valuesOf)
+open import simultaneous.Routed using (Held; Early; Placed; ExI; atI; pastI; Sync; Ex; ex-exI; nameOf)
+open import simultaneous.HeldBase using (EnvHeld; module FlatHots; IH; Fresh; FirstBegun; Ann; ann-hot-end; ev-undone; eh-u; exI-at; Bound; Rows; Outside)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.HeldConnect using (early-inst)
 open import simultaneous.HeldSrc using (module CombSrc)
@@ -43,8 +44,19 @@ open import simultaneous.LaneIdle using (module LaneIdle; ev-take)
 open import simultaneous.LaneOnce using (module LaneOnce)
 open import simultaneous.ColdRuns using (beg-open)
 open import simultaneous.Horizon using (past-sub)
+open import simultaneous.HeldLaneRoutes using (module LaneRoutes)
+open import simultaneous.LaneChain using (module Chains)
+open import simultaneous.LaneLocal using (inv-ev)
+open import simultaneous.Reach using (module Reached)
+open import simultaneous.Relations using (Met)
+open import simultaneous.Layers using (run-row)
+open import simultaneous.HeldScanned using (run-before)
+open import simultaneous.HeldJoin using (cnt-begin)
+open import simultaneous.Shut using (r₀)
+open import simultaneous.TimerFirst using (name-eq; inst-name)
+open import simultaneous.Readings using (rootOf; instantOf)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; undone; count)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; undone; count; each; laneˢ)
 
 -- A begin moves its route, so it is no frame mark.
 begin-moves : ∀ {B} n → (∀ r → count {B} r (instEmit (mark begin) n) ≡ r) → ⊥
@@ -67,8 +79,9 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                  (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p))
                  (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
   open FlatHots m ρ op f s env p
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (g₂; ad₂; fr₁; eh₄)
-  open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (RO; module RV; sub-at)
+  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (g; g₂; ad₂; fr₁; eh₄)
+  open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (RO; module RV; sub-at; ro-row; done-ends)
+  open LaneRoutes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lane-end-done)
 
   ρ₄ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ ⊤ ∷ IE B ∷ IE A ∷ ⊤ ∷ Δ
   ρ₄ i = there (there (there (there (ρ i))))
@@ -104,6 +117,27 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     -- Below a kept row, a row of the merge is the take's.
     take-out : ∀ {b w e} → Nl.¬ TB.Failed b → Mg w e → w ≺ b → Ln w e
     take-out nF mw wb = subst (λ d → enter d s′ _ _) (sym (ev-take m undone (LI.merged a) (hot σ₂ ∷ hot σ₁ ∷ env₀))) (TB.below nF mw wb)
+
+    -- A BEGIN OF THE LANE IS NAMED FOR ITS INSTANT: it is its program's,
+    -- one `sub` up.
+    begin-named : ∀ {b n} → Ln b (out (instEmit (mark begin) n)) → n ≡ nameOf b
+    begin-named {b} {n} x =
+      [ (λ rd → let (k₀ , eb , σk₀) = HR.src-vis (proj₁ rd) tt
+                    (eS , okS , fS) = runs-at (proj₂ prog-runs)
+                in trans (Held.named (IH.holds (hf a ρ₄) (hot tS ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs (good-cons Lt g₂) (eh₄ {tS}) C0.s₁ okS fS eS)
+                                     (sh-vis (proj₂ prog-runs) (proj₁ σk₀)))
+                         (inst-name {k₀} {b} (trans (sym (instant-⊕ k₀ [ sub z ])) (cong instant (sym eb)))))
+      , (λ (sv , _) → ⊥-elim (begin-moves {B} n sv)) ]′ (rows-vis (proj₁ (take-in x)))
+
+    -- A `laneDone` OUTSIDE THE LANE'S BURST AND EVERY EXEMPTION FOLLOWS A
+    -- BEGIN OF ITS NAME: the run met up to it holds a route of its name.
+    done-begun : ∀ {y kd n′} → Ln y (out (instEmit (mark (laneDone kd)) n′)) → Nl.¬ Sync s′ y → Nl.¬ Ex cs y
+               → Nl.¬ Nl.¬ Σ Pos λ w → Ln w (out (instEmit (mark begin) (nameOf y))) × w ≺ y
+    done-begun {y} x ns nx κ = Reached.reach (LO.fL a) s′ (LO.Il a s′ oks) x tt λ (rs , run) →
+      let (j , eq) = LI.done-sub a s′ oks fs es rs run ns nx in
+      [ (λ (w , i) → let i′ = subst (λ n → (w , out (instEmit (mark begin) n)) ∈ rs) (cong proj₁ eq) i
+                     in κ (w , proj₁ (run-row run (∈-++⁺ˡ i′)) , run-before rs run i′))
+      , (λ { (_ , _ , ()) }) ]′ (cnt-begin r₀ rs (cong proj₂ eq))
 
     -- A program row shows one `sub` up, in the merge.
     shift-≼ : ∀ {w k e e′} → Sh w e → Sh k e′ → w ≼ k → HR.shift w ≼ HR.shift k
@@ -143,4 +177,80 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     let (s′ , oks , fs , es , to , from) = LI.lane-sub op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ ep₁ xo l in
     subst (FirstBegun eh (RV.Lane op Q a)) (LI.sub-is op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ ep₁ xo l)
       λ x nx J wt aE iy iE κ → Sub.first a s′ oks fs es (to x) nx J wt aE iy iE λ (w , iw , wb , wE , ii) → κ (w , from iw , wb , wE , ii)
-    where ep₁ = early-inst [ ix 1 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] ep)))
+
+  -- A LANE'S BEGIN IS NAMED FOR ITS INSTANT.
+  lane-named : ∀ {Q a b n} (xo : RO Q (out a)) → RV.Lane op Q a b (out (instEmit (mark begin) n)) → n ≡ nameOf b
+  lane-named {Q} {a} xo l = let (s′ , oks , fs , es , to , _) = LI.lane-sub op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ ep₁ xo l in
+    Sub.begin-named a s′ oks fs es (to l)
+
+  -- A LANE'S `laneDone`, OUTSIDE ITS BURST AND EVERY EXEMPTION, FOLLOWS A
+  -- BEGIN OF ITS NAME.
+  lane-done-begun : ∀ {Q a y kd n′} (xo : RO Q (out a)) (ld : RV.Lane op Q a y (out (instEmit (mark (laneDone kd)) n′)))
+                  → Nl.¬ Sync (sub-at xo ld) y → Nl.¬ Ex cs y
+                  → Nl.¬ Nl.¬ Σ Pos λ w → RV.Lane op Q a w (out (instEmit (mark begin) (nameOf y))) × w ≺ y
+  lane-done-begun {Q} {a} {y} xo ld ns nx κ =
+    let (s′ , oks , fs , es , to , from) = LI.lane-sub op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ ep₁ xo ld in
+    Sub.done-begun a s′ oks fs es (to ld) (subst (λ c → Nl.¬ Sync c y) (sym (LI.sub-is op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ ep₁ xo ld)) ns) nx
+      λ (w , lw , wy) → κ (w , from lw , wy)
+
+  -- The real flatMap's chains of lane ends.
+  module CH = Chains (ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀)) fL
+    (inv-ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂) (λ a → inv-ev m (laneˢ (g a)) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂)
+    (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂)
+
+  -- A lane's rows follow its subscription.
+  sub-past : ∀ {Q a k e} (xo : RO Q (out a)) (l : RV.Lane op Q a k e) → sub-at xo l ≺ k
+  sub-past = CH.sub-before op
+
+  -- What a lane's subscription leans on in its instant: a value of the
+  -- instant before it, or a begin of the instant's name, before it and
+  -- before a binder's end, in a run, uncut lane.
+  SubLean : Pos → Pos → Set
+  SubLean S yE = (Σ Pos λ v → Σ A λ a′ → Σ Pos λ k → σ₁ v (out (instEmit (value a′) k)) × v ≺ S × instant v ≡ instant S)
+               ⊎ (Σ Pos λ q₀ → Σ A λ a₀ → Σ Pos λ w → RO q₀ (out a₀) × RV.Runs op q₀ × (∀ {y} → Nl.¬ RV.CutAt op q₀ y)
+                  × RV.Lane op q₀ a₀ w (out (instEmit (mark begin) (nameOf S))) × w ≺ S × w ≺ yE)
+
+  -- A LANE SUBSCRIBED IN A BINDER TIMER'S INSTANT, outside the exempt
+  -- instants, LEANS ON IT: the lane hangs from a value of the instant, or
+  -- from the end there of a lane subscribed in another instant, whose
+  -- `laneDone` follows a begin of the instant, which that lane, subscribed
+  -- before the instant, keeps from its first.
+  sub-lean : ∀ {Q a k e} (xo : RO Q (out a)) (l : RV.Lane op Q a k e) → Nl.¬ ExI ((p₀₀ ⊕ [ ix 1 ]) ∷ cs) (sub-at xo l)
+           → ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
+           → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant (sub-at xo l) ≡ instant yE → instant yE ≡ cascade tm ev′ l′
+           → Nl.¬ Nl.¬ SubLean (sub-at xo l) yE
+  sub-lean xo l nx J wt {yE} aE iy iE = from (CH.rooted op xo l)
+    where
+      S = sub-at xo l
+
+      from : CH.Rooted op S → Nl.¬ Nl.¬ SubLean S yE
+      from (CH.by-value {q} x iq qS) κ =
+        let (r , k , σr , qe) = ro-row x in
+        κ (inj₁ (r , _ , k , σr , ≺-trans {r} {q} {S} (subst (r ≺_) (sym qe) (≺-ext r (ix 1 ∷ ix 0 ∷ []))) qS
+                , trans (sym (instant-⊕ r _)) (trans (cong instant (sym qe)) iq)))
+      from (CH.by-end {q₀} {a₀} {c₀} x₀ l₀ rn nc nr ic c₀S) κ =
+        let (y₀ , kd , n₀ , ld₀ , y₀c₀) = lane-end-done x₀ l₀
+            (c′ , lc′ , ic′ , _) = done-ends x₀ ld₀
+            iy₀ : instantOf y₀ ≡ instantOf S
+            iy₀ = trans (sym ic′) (trans (cong instantOf (CH.end-one op x₀ lc′ l₀)) ic)
+            rc₀ : ∀ {z} → instantOf z ≡ instantOf S → rootOf z ≡ rootOf c₀
+            rc₀ e = cong (λ i → i ∙ []) (trans e (sym ic))
+            ns : Nl.¬ Sync (sub-at x₀ ld₀) y₀
+            ns (_ , rt) = nr (trans (cong rootOf (CH.sub-one op x₀ l₀ ld₀)) (trans (sym rt) (rc₀ iy₀)))
+            nx₀ : Nl.¬ Ex cs y₀
+            nx₀ ex = nx (exI-at {S} {y₀} (sym iy₀) (pastI (ex-exI ex)))
+        in lane-done-begun x₀ ld₀ ns nx₀ λ (w , lw , wy₀) →
+             let nw = lane-named x₀ lw
+                 iw : instant w ≡ instant S
+                 iw = trans (sym (name-eq {y₀} {w} nw)) iy₀
+                 ne : Nl.¬ rootOf w ≡ rootOf (sub-at x₀ lw)
+                 ne r = nr (trans (cong rootOf (CH.sub-one op x₀ l₀ lw)) (trans (sym r) (rc₀ iw)))
+             in lane-first x₀ lw lw (λ { (atI r) → ne r ; (pastI x) → nx (pastI (exI-at {S} {w} (sym iw) x)) }) J wt aE (trans iw iy) iE
+                  λ (w′ , lw′ , w′w , w′E , _) →
+                    κ (inj₂ (q₀ , a₀ , w′ , x₀ , rn , nc
+                            , subst (λ z → RV.Lane op q₀ a₀ w′ (out (instEmit (mark begin) z))) (inst-name {y₀} {S} iy₀) lw′
+                            , ≼-≺-≺ {w′} {w} {S} w′w (≺-trans {w} {y₀} {S} wy₀ (≺-trans {y₀} {c₀} {S} y₀c₀ c₀S))
+                            , w′E))
+
+  ep₁ : Early (p₀₀ ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 0 ] ⊕ [ ix 0 ])
+  ep₁ = early-inst [ ix 1 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] ep)))
