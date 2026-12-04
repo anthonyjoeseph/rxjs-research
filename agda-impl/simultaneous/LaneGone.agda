@@ -341,8 +341,6 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
               → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → Rl Z yE → instant yE ≡ cascade t e l
               → ∀ {yD eD} → (yD , eD) ∈ rx₀ → yE ≺ yD
               → ∀ {n} → nameOf Z ≡ n → Dry (St rx₀) n → Earlier rx₀ rest n Z → ⊥
-  hot-dropped rx₀ mx zi oz hh hz iz nx J w aE rE iE yi ey nq d ihE =
-    hot-end rx₀ mx zi oz hh hz nx J w aE (hot-under hh hz iz nx J w aE rE iE) iE yi ey nq d ihE
 
   -- A HOT ROW OF AN INSTANT UNDER A BINDER TIMER'S END, A ROW UNDER IT LIES
   -- UNDER, LIES UNDER THAT END: it climbs to a row of the instant's one
@@ -368,6 +366,9 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
           ... | inj₁ yE′ with ≼-split {y₀} {yE} (proj₂ p₀ aE)
           ...   | inj₁ lt = ⊥-elim (unflat (IAn J) (proj₁ p₀) aE lt yE′)
           ...   | inj₂ e′ = e′
+
+  hot-dropped rx₀ mx zi oz hh hz iz nx J w aE rE iE yi ey nq d ihE =
+    hot-end rx₀ mx zi oz hh hz nx J w aE (hot-under hh hz iz nx J w aE rE iE) iE yi ey nq d ihE
 
   -- A TIMER OF THE LANE'S WORLD: the scan's begin of the instant is a
   -- source row of the instant, which no outer or closer row is, the lanes'
