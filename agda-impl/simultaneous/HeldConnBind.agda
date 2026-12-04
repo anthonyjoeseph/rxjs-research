@@ -65,6 +65,10 @@ open import simultaneous.HeldBase using (AShown; a-value; a-end; GapIn; Gap; Ann
 open import simultaneous.HeldRead using (s₀; Src; ann-row; ann-end; module AnnConn; ann-just; ann-none)
 open import simultaneous.HeldBack using (ann-last; src-ann-end)
 open import simultaneous.HeldComb using () renaming (run-row to run-row⁺)
+open import simultaneous.HeldBase using (Rows; Outside; module Binds)
+open import simultaneous.InvReads using (inv-evʳ; ann-reads; elab-reads)
+open import simultaneous.WorldInst using (w-map)
+open import denotation.Laws.Worlds using (InvD)
 open import denotation.Laws.Worlds using (⊑-cmp; ⊑-refl; same-lead)
 open import denotation.Laws.Modulus using (≼-split; ≺-ext)
 
@@ -199,8 +203,29 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   ap (there i)   (here refl) = apart-old m ρ s env cs g eh p ok i
   ap (there i)   (there j)   = EnvHeld.apart eh i j
 
+  open Binds eh using (BH; bh-env; bind-inv)
+
+  -- THE NEW BINDER'S ROWS LIE IN ITS OWN WORLD, joined only to the older
+  -- binders' rows: its source reads no hot but theirs.
+  nb-world : ∀ {y e} → Ann nb y e → W BH (p ⊕ [ ix 1 ]) y
+  nb-world = InvAt.world (inv-evʳ m (annotate (elab ρ s)) env U (λ n → ann-reads {n} {s = elab ρ s} (elab-reads n ρ s U (λ {X} j → bind-inv j)))
+                            (λ i u → u) (p ⊕ [ ix 1 ]) okB)
+    where
+      U : ∀ {X} → X ∈ Δ → Set
+      U i = InvD BH (lookup env i)
+      okB : Ok BH (p ⊕ [ ix 1 ])
+      okB = proj₁ (ok-step p ok) , λ hh w i → proj₂ (ok-step p ok) (bh-env hh) (w-map bh-env w) i
+
+  wd : ∀ {X} (i : X ∈ A ∷ Γ) {y e} → Ann (bd i) y e → W (Outside (A ∷ Γ) (λ j → Rows (bd j)) i) (Bound.at (bd i) ⊕ [ ix 1 ]) y
+  wd (here refl) = nb-world
+  wd (there i)   = EnvHeld.worlds eh i
+
+  od : ∀ {X} (i : X ∈ A ∷ Γ) {h} → Outside (A ∷ Γ) (λ j → Rows (bd j)) i h → Hots (Bound.env (bd i)) h
+  od (here refl) = bh-env
+  od (there i)   = EnvHeld.outside eh i
+
   eh′ : EnvHeld (ext ρ) (hot σ ∷ env) (p ∷ cs)
-  eh′ = record { bound = bd ; apart = ap }
+  eh′ = record { bound = bd ; apart = ap ; worlds = wd ; outside = od }
 
   fr′ : Fresh eh′ (p ⊕ [ ix 0 ])
   fr′ = (body-fresh m ρ s env g p ok , proj₁ (Adm.bare ad fr (λ ())))

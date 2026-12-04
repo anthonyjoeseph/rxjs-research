@@ -245,12 +245,11 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 #### THE HELD STREAMS
 
 Past the scan's last drop of an instant (no tracker holding it), outside
-the exempt instants, no row the scan opens on of it follows. Open: the
-root is the binder whose own world holds the instant's timer, reached by
-climbing binder worlds (each source built from outer binders' rows), one
-timer in one binder's world; and nothing but marks lies under a binder's
-mark row in its instant, over every former. Settled by proving it, or a
-program refuting it.
+the exempt instants, no row the scan opens on of it follows. Open: no
+binder drops the instant under the root's begin, so the root's report
+precedes the scan's drop; and nothing but marks lies under a binder's mark
+row in its instant. Both per former, over elaborated programs. Settled by
+proving them, or a program refuting one.
 
 Members: `root-reported`.
 

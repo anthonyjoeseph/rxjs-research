@@ -99,6 +99,8 @@ open import simultaneous.ColdShape using (ColdRow; now-value; now-end; step-begi
 open import simultaneous.ColdBegin using (same-≺)
 open import simultaneous.ColdRuns using (quiet-fold; cold-covered; cold-shut; cold-shut-end)
 open import simultaneous.ColdIdle using (cold-idle)
+open import denotation.Laws.HotInv using (lawful-hot)
+open import simultaneous.InvReads using (inv-iff)
 
 ------------------------------------------------------------------------
 -- Programs and their binders
@@ -143,12 +145,62 @@ data AShown {X : Set} : Ev (AIE X) → Set where
   a-value : ∀ {r a n} → AShown (out (r , just (instEmit (value a) n)))
   a-end   : AShown end
 
+-- A binder's rows, as its hot shows them.
+Rows : ∀ {X} {d : Den (AIE X)} {cs} → Bound d cs → Pos → Set
+Rows {X} b h = Σ (Ev (AIE X)) λ e → Proper (Ann b) h e
+
+-- A row of one of a scope's binders, one binder at a time.
+Binders : ∀ (Γ′ : List Set) → (∀ {X} → X ∈ Γ′ → Pos → Set) → Pos → Set
+Binders []       R h = ⊥
+Binders (_ ∷ Γ′) R h = R (here refl) h ⊎ Binders Γ′ (λ i → R (there i)) h
+
+binders : ∀ {P : Pos → Set} (Γ′ : List Set) (R : ∀ {X} → X ∈ Γ′ → Pos → Set) → (∀ {X} (j : X ∈ Γ′) {h} → R j h → P h)
+        → ∀ {h} → Binders Γ′ R h → P h
+binders (_ ∷ Γ′) R k (inj₁ r) = k (here refl) r
+binders (_ ∷ Γ′) R k (inj₂ b) = binders Γ′ (λ i → R (there i)) (λ i → k (there i)) b
+
+binder : ∀ (Γ′ : List Set) (R : ∀ {X} → X ∈ Γ′ → Pos → Set) {X} (j : X ∈ Γ′) {h} → R j h → Binders Γ′ R h
+binder (_ ∷ Γ′) R (here refl) r = inj₁ r
+binder (_ ∷ Γ′) R (there j)   r = inj₂ (binder Γ′ (λ i → R (there i)) j r)
+
+-- A row of a binder bound outside the `i`th.
+Outside : ∀ (Γ′ : List Set) → (∀ {X} → X ∈ Γ′ → Pos → Set) → ∀ {X} → X ∈ Γ′ → Pos → Set
+Outside (_ ∷ Γ′) R (here _)  = Binders Γ′ (λ j → R (there j))
+Outside (_ ∷ Γ′) R (there i) = Outside Γ′ (λ j → R (there j)) i
+
 -- EVERY BINDER IN SCOPE HELD, no row a reader of one can hang a lane on
--- in any binder's last gap.
+-- in any binder's last gap; each binder's rows in its own world, joined
+-- only to the rows of the binders bound outside it, which its source's
+-- hots take in.
 record EnvHeld {Γ Δ} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env : DenEnv Δ) (cs : List Pos) : Set₁ where
   field
     bound : ∀ {X} (i : X ∈ Γ) → Bound (lookup env (ρ (∈-map⁺ AIE i))) cs
     apart : ∀ {X Y} (i : X ∈ Γ) (j : Y ∈ Γ) {y e} → Ann (bound i) y e → AShown e → Nl.¬ Gap (bound j) y
+    worlds : ∀ {X} (i : X ∈ Γ) {y e} → Ann (bound i) y e → W (Outside Γ (λ j → Rows (bound j)) i) (Bound.at (bound i) ⊕ [ ix 1 ]) y
+    outside : ∀ {X} (i : X ∈ Γ) {h} → Outside Γ (λ j → Rows (bound j)) i h → Hots (Bound.env (bound i)) h
+
+-- The rows of the binders in scope.
+module Binds {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) where
+  BR : ∀ {X} → X ∈ Γ → Pos → Set
+  BR j = Rows (EnvHeld.bound eh j)
+
+  BH : Pos → Set
+  BH = Binders Γ BR
+
+  bh-env : ∀ {h} → BH h → Hots env h
+  bh-env = binders {P = Hots env} Γ BR λ j r → hots-at env (ρ (∈-map⁺ AIE j)) (Bound.is (EnvHeld.bound eh j)) (proj₂ r)
+
+  -- A BINDER'S HOT KEEPS THE INVARIANT UNDER THE BINDERS' ROWS: it is
+  -- lawful, its source read past a subscription the invariant holds at.
+  bind-inv : ∀ {X} (j : X ∈ Γ) → InvD BH (lookup env (ρ (∈-map⁺ AIE j)))
+  bind-inv j = subst (InvD BH) (sym (Bound.is b))
+    (inv-iff {H = BH ∪ʰ Proper (Ann b)} {BH} {hot (Proper (Ann b))} (λ { (inj₁ (_ , x)) → binder Γ BR j (_ , x) ; (inj₂ hh) → hh }) inj₂ (lawful-hot {H = BH} Lb))
+    where
+      b : Bound (lookup env (ρ (∈-map⁺ AIE j))) cs
+      b = EnvHeld.bound eh j
+      Lb : Lawful (Proper (Ann b))
+      Lb = src-lawful {s = ev (Bound.m b) (annotate (Bound.src b)) (Bound.env b)} {F = λ d → d}
+             (inv-ev (Bound.m b) (annotate (Bound.src b)) (Bound.env b) (Bound.good b)) (λ L → lawful-hot L) (Bound.at b) (Bound.ok b)
 
 -- An elaborated program ends no lane where its binders end none.
 ev-undone : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvU ρ env → Undone (ev m (elab ρ o) env)
