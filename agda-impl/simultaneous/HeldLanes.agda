@@ -305,14 +305,22 @@ module CombLanes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
       (inv-ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂) (λ a → inv-ev m (laneˢ (g a)) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂)
       (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) xo xo′ l l′
 
-  -- A LANE ENDS IN ITS `laneDone`'s INSTANT.
-  done-ends : ∀ {q a y kd n} → RO q (out a) → RV.Lane op q a y (out (instEmit (mark (laneDone kd)) n))
-            → Σ Pos λ c → RV.Lane op q a c end × instantOf c ≡ instantOf y × y ≺ c
-  done-ends x l with lane-at op (ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀)) fL
+  -- A LANE'S `laneDone` AND ITS END ARE SIBLINGS: its `takeWhile` fails
+  -- at one row, telling it at `ix 0` and ending at `last`.
+  lane-done-at : ∀ {q a y kd n} → RO q (out a) → RV.Lane op q a y (out (instEmit (mark (laneDone kd)) n))
+          → Σ Pos λ w → y ≡ w ⊕ [ ix 0 ] × RV.Lane op q a (w ⊕ [ last ]) end
+  lane-done-at x l with lane-at op (ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀)) fL
       (inv-ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂) (λ a → inv-ev m (laneˢ (g a)) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂)
       (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) x l
   ... | s , oks , r , sk , back with lane-take m undone _ (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂ s oks r tt
-  ...   | w , refl , e = w ⊕ [ last ] , back e (≺-trans {s} {w ⊕ [ ix 0 ]} {w ⊕ [ last ]} sk (ix<last w)) , trans (inst-⊕ w [ last ]) (sym (inst-⊕ w [ ix 0 ])) , ix<last w
+  ...   | w , refl , e = w , refl , back e (≺-trans {s} {w ⊕ [ ix 0 ]} {w ⊕ [ last ]} sk (ix<last w))
+
+  -- A LANE ENDS IN ITS `laneDone`'s INSTANT.
+  done-ends : ∀ {q a y kd n} → RO q (out a) → RV.Lane op q a y (out (instEmit (mark (laneDone kd)) n))
+            → Σ Pos λ c → RV.Lane op q a c end × instantOf c ≡ instantOf y × y ≺ c
+  done-ends {y = y} x l =
+    let (w , yw , lc) = lane-done-at x l
+    in w ⊕ [ last ] , lc , trans (inst-⊕ w [ last ]) (sym (trans (cong instantOf yw) (inst-⊕ w [ ix 0 ]))) , subst (_≺ (w ⊕ [ last ])) (sym yw) (ix<last w)
 
   I-RO : InvAt (Hots (hot σ₂ ∷ hot σ₁ ∷ env₀)) (p₀₀ ⊕ [ ix 1 ]) RO
   I-RO = inv-ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂ (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂)

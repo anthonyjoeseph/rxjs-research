@@ -574,17 +574,17 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   ex-cs′ (atI r)   = atI r
   ex-cs′ (pastI x) = pastI (pastI (pastI (pastI (pastI x))))
 
-  -- AN OUTER SENDING A CLOSING ROW OF A BINDER TIMER'S INSTANT UNDER THE
-  -- BINDER'S END, outside the exempt instants, BEGAN IT BEFORE THAT END:
-  -- the trigger's row follows a begin of its instant (`CombBegun.opens₁`),
-  -- which follows the trigger's first begin, before the end
-  -- (`CombBegun.trig-first`); the outer shows it, so the source met it.
-  outer-begun-end : ∀ rx₁ {r v rx₂} → Met M (rx₁ ++ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , opening {A} {B} v)))) ∷ rx₂)
-                  → Shuts v → σ₁ r (out v) → ¬ ExI cs′ (r ⊕ [ sub OS.J ])
-                  → ∀ {X} (J : X ∈ Γ) {t e l′} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l′)
-                  → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → Rl (r ⊕ [ sub OS.J ]) yE → instant yE ≡ cascade t e l′
-                  → ¬ ¬ Σ Pos λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf (r ⊕ [ sub OS.J ])))))) ∈ rx₁ × w ≺ yE
-  outer-begun-end rx₁ {r} {v} mx sv σr nx J wt {yE} aE (zs , eq) iE κ =
+  -- AN OUTER SENDING A CLOSING ROW OF A BINDER TIMER'S INSTANT, outside
+  -- the exempt instants, BEGAN IT BEFORE THE BINDER'S END: the trigger's
+  -- row follows a begin of its instant (`CombBegun.opens₁`), which follows
+  -- the trigger's first begin, before the end (`CombBegun.trig-first`);
+  -- the outer shows it, so the source met it.
+  outer-begun-inst : ∀ rx₁ {r v rx₂} → Met M (rx₁ ++ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , opening {A} {B} v)))) ∷ rx₂)
+                   → Shuts v → σ₁ r (out v) → ¬ ExI cs′ (r ⊕ [ sub OS.J ])
+                   → ∀ {X} (J : X ∈ Γ) {t e l′} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l′)
+                   → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant r ≡ instant yE → instant yE ≡ cascade t e l′
+                   → ¬ ¬ Σ Pos λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf (r ⊕ [ sub OS.J ])))))) ∈ rx₁ × w ≺ yE
+  outer-begun-inst rx₁ {r} {v} mx sv σr nx J wt {yE} aE irE iE κ =
     opens₁ (proj₁ σr) (shuts-carried sv) (λ e′ → nx (ex-cs′ (exI-ext [ sub OS.J ] (ex-trig e′)))) λ (w₁ , tw₁ , w₁r , iw₁) →
       trig-first (σw₁ tw₁ w₁r) (λ e′ → nx (ex-cs′ (exI-at {y = r ⊕ [ sub OS.J ]} {w₁} (trans (instant-⊕ r [ sub OS.J ]) (sym iw₁)) (ex-σ₁ e′))))
         J wt aE (trans iw₁ irE) iE λ (w , σw , ww₁ , wE , _) →
@@ -598,11 +598,18 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     where
       mr : M (r ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , opening {A} {B} v))))
       mr = proj₁ (run-row∈ mx (∈-++⁺ʳ rx₁ (here refl)))
-      irE : instant r ≡ instant yE
-      irE = trans (sym (instant-⊕ r [ sub OS.J ])) (trans (cong instant eq) (instant-⊕ yE zs))
       σw₁ : ∀ {w₁} → enter (ev m trig env₀) (c ⊕ [ ix 1 ]) w₁ (out (instEmit (mark begin) (nameOf r))) → w₁ ≺ r
           → σ₁ w₁ (out (instEmit (mark begin) (nameOf r)))
       σw₁ {w₁} tw₁ w₁r = tw₁ , λ {c₁} ce → ≺→≼ {w₁} {c₁} (≺-≼-≺ {w₁} {r} {c₁} w₁r (proj₂ σr ce))
+
+  -- …under the binder's end, in its instant.
+  outer-begun-end : ∀ rx₁ {r v rx₂} → Met M (rx₁ ++ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , opening {A} {B} v)))) ∷ rx₂)
+                  → Shuts v → σ₁ r (out v) → ¬ ExI cs′ (r ⊕ [ sub OS.J ])
+                  → ∀ {X} (J : X ∈ Γ) {t e l′} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l′)
+                  → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → Rl (r ⊕ [ sub OS.J ]) yE → instant yE ≡ cascade t e l′
+                  → ¬ ¬ Σ Pos λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf (r ⊕ [ sub OS.J ])))))) ∈ rx₁ × w ≺ yE
+  outer-begun-end rx₁ {r} mx sv σr nx J wt {yE} aE (zs , eq) =
+    outer-begun-inst rx₁ mx sv σr nx J wt aE (trans (sym (instant-⊕ r [ sub OS.J ])) (trans (cong instant eq) (instant-⊕ yE zs)))
 
   -- An outer begin the source met is one of the outer's own rows.
   begin-proj : ∀ {rx rs n} → BProj outerB (opening {A} {B}) OS.J rx rs → Σ Pos (λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) n)))) ∈ rx)
