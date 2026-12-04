@@ -1,7 +1,6 @@
 {-# OPTIONS --guardedness #-}
 
--- The lane-dead proofs' small facts: binder rows one binder at a time,
--- worlds, runs and counts.
+-- The lane-dead proofs' small facts: worlds, runs and counts.
 
 module simultaneous.LaneHelp where
 
@@ -46,20 +45,6 @@ open import Data.Maybe using (nothing)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; count; laneˢ; each; holds; anyHolds; annotate; opening; Input)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past)
-
--- A row of one of a scope's binders, one binder at a time.
-Binders : ∀ (Γ′ : List Set) → (∀ {X} → X ∈ Γ′ → Pos → Set) → Pos → Set
-Binders []       R h = ⊥
-Binders (_ ∷ Γ′) R h = R (here refl) h ⊎ Binders Γ′ (λ i → R (there i)) h
-
-binders : ∀ {P : Pos → Set} (Γ′ : List Set) (R : ∀ {X} → X ∈ Γ′ → Pos → Set) → (∀ {X} (j : X ∈ Γ′) {h} → R j h → P h)
-        → ∀ {h} → Binders Γ′ R h → P h
-binders (_ ∷ Γ′) R k (inj₁ r) = k (here refl) r
-binders (_ ∷ Γ′) R k (inj₂ b) = binders Γ′ (λ i → R (there i)) (λ i → k (there i)) b
-
-binder : ∀ (Γ′ : List Set) (R : ∀ {X} → X ∈ Γ′ → Pos → Set) {X} (j : X ∈ Γ′) {h} → R j h → Binders Γ′ R h
-binder (_ ∷ Γ′) R (here refl) r = inj₁ r
-binder (_ ∷ Γ′) R (there j)   r = inj₂ (binder Γ′ (λ i → R (there i)) j r)
 
 -- A WORLD'S POSITIONS LIE NO EARLIER IN TIME THAN THE WORLD, and a timer
 -- it creates fires strictly later than its creator.

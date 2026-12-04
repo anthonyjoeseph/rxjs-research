@@ -38,7 +38,7 @@ open import simultaneous.WorldInst using (w-map; w-map⁼)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone
   using (IE; AIE; elab; srcLane; laneSrc; laneˢ; blockˢ; concatˢ; closer; piece; framed; render; branch; own; fed; combined;
-  watch; trackers; drops)
+  watch; trackers; drops; annotate)
 
 ------------------------------------------------------------------------
 -- What a program reads
@@ -193,6 +193,10 @@ lane-r : ∀ {n Θ B} {U : Vars Θ} (x : Part → _ → Obs Timeline (⊤ ∷ Θ
        → Reads n U (laneˢ x)
 lane-r {n} {U = U} x rx = tt , λ k → tt , ((tt , rx k) , (tt , λ i → piece-r {n} {U = extᵛ U} k i))
 
+-- An annotated source reads what the source reads.
+ann-reads : ∀ {n Γ X} {U : Vars Γ} {s : Obs Timeline Γ (IE X)} → Reads n U s → Reads n U (annotate s)
+ann-reads r = r , concat-r tt tt
+
 mutual
   elab-reads : ∀ n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (U : Vars Δ)
              → (∀ {X} (i : X ∈ Γ) → U (ρ (∈-map⁺ AIE i))) → Reads n U (elab ρ o)
@@ -210,7 +214,7 @@ mutual
                      λ k c → lsrc-reads n (λ i → there (there (there (there (ρ i))))) (f a) (extᵛ (extᵛ (extᵛ U))) h k c) ,
             combined-r {n} {U = extᵛ U} op {watch Γ (λ i → there (there (there (there (ρ i)))))}
               (watch-r {n} {U = extᵛ (extᵛ (extᵛ (extᵛ U)))} Γ (λ i → there (there (there (there (ρ i))))) h))))
-  elab-reads n       ρ (connect s b)     U h = (elab-reads n ρ s U h , concat-r tt tt) , elab-reads n (ext ρ) b (extᵛ U) (ext-h ρ h)
+  elab-reads n       ρ (connect s b)     U h = ann-reads {s = elab ρ s} (elab-reads n ρ s U h) , elab-reads n (ext ρ) b (extᵛ U) (ext-h ρ h)
   elab-reads n       ρ (connected i)     U h = h i , λ _ → tt , λ _ → tt
   elab-reads zero    ρ (defer l)         U h = tt
   elab-reads (suc n) ρ (defer l)         U h = elab-reads n ρ (Later.force l) U h

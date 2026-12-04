@@ -10,7 +10,8 @@ import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.List.Relation.Unary.All using (lookup; _∷_) renaming ([] to []ᵉ)
-open import Data.Maybe using (Maybe; nothing)
+open import Data.Maybe using (Maybe; nothing; just)
+open import simultaneous.InstEmit using (instEmit; mark)
 open import Data.Nat using (ℕ)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym)
 
@@ -65,6 +66,10 @@ open import simultaneous.HeldBase using (AShown; a-value; a-end; GapIn; Gap; Ann
 open import simultaneous.HeldRead using (s₀; Src; ann-row; ann-end; module AnnConn; ann-just; ann-none)
 open import simultaneous.HeldBack using (ann-last; src-ann-end)
 open import simultaneous.HeldComb using () renaming (run-row to run-row⁺)
+open import simultaneous.HeldBase using (Rows; Outside; module Binds; Binders; Off; Fits; Wrap)
+open import simultaneous.InvReads using (inv-evʳ; ann-reads; elab-reads)
+open import simultaneous.WorldInst using (w-map)
+open import denotation.Laws.Worlds using (InvD)
 open import denotation.Laws.Worlds using (⊑-cmp; ⊑-refl; same-lead)
 open import denotation.Laws.Modulus using (≼-split; ≺-ext)
 
@@ -147,6 +152,27 @@ body-fresh m ρ s env g p ok (c , r , a , h , _) =
     lane x | inj₂ (_ , y , pb) with parent-fun pb (step-parent (c ⊕ [ ix 1 ]) plain-ix)
     ...   | refl = y
 
+-- AN ELABORATED SOURCE ECHOES ITS BINDERS: under a row it did not
+-- subscribe under, its annotated rows fit what the binders in scope send
+-- there.  No value or end comes under a mark, so no former subscribes or
+-- completes there, and each passes a mark on as a mark.  Under a begin,
+-- a scan's tracker report frees no parked stop: parked routes wait only
+-- on a connect holding the scan's instant (`FlatPark`), which is then the
+-- next position's (`HeldReal.live-at`), the begin's own.
+postulate
+  echo-elab : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs → GoodEnv env
+            → (eh : EnvHeld ρ env cs) → ∀ p → Ok (Hots env) p → Fresh eh p → Early p
+            → ∀ k {h} → Nl.¬ (h ⊑ p) → (∀ {y} → Binders Γ (Off (λ j → Ann (EnvHeld.bound eh j)) k h) y → ⊥)
+            → ∀ {y e} → AnnAt m ρ s env p y e → h ⊑ y → Fits k e
+
+-- AN ELABORATED SOURCE SENDS NO TOP-LEVEL MARK: only `wrapped` sends a
+-- subscription or completion mark, and each former passes its children's
+-- marks on, its binders' too, which are elaborated in turn.
+postulate
+  plain-elab : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs → GoodEnv env
+             → (eh : EnvHeld ρ env cs) → ∀ p → Ok (Hots env) p
+             → ∀ {y r mk n} → AnnAt m ρ s env p y (out (r , just (instEmit (mark mk) n))) → Nl.¬ Wrap mk
+
 -- A CONNECT'S BINDER, made at `p`: its source held below the annotation,
 -- and the binders in scope widened past it.
 module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (hs : IH m ρ s)
@@ -199,8 +225,38 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   ap (there i)   (here refl) = apart-old m ρ s env cs g eh p ok i
   ap (there i)   (there j)   = EnvHeld.apart eh i j
 
+  open Binds eh using (BH; bh-env; bind-inv)
+
+  -- THE NEW BINDER'S ROWS LIE IN ITS OWN WORLD, joined only to the older
+  -- binders' rows: its source reads no hot but theirs.
+  nb-world : ∀ {y e} → Ann nb y e → W BH (p ⊕ [ ix 1 ]) y
+  nb-world = InvAt.world (inv-evʳ m (annotate (elab ρ s)) env U (λ n → ann-reads {n} {s = elab ρ s} (elab-reads n ρ s U (λ {X} j → bind-inv j)))
+                            (λ i u → u) (p ⊕ [ ix 1 ]) okB)
+    where
+      U : ∀ {X} → X ∈ Δ → Set
+      U i = InvD BH (lookup env i)
+      okB : Ok BH (p ⊕ [ ix 1 ])
+      okB = proj₁ (ok-step p ok) , λ hh w i → proj₂ (ok-step p ok) (bh-env hh) (w-map bh-env w) i
+
+  wd : ∀ {X} (i : X ∈ A ∷ Γ) {y e} → Ann (bd i) y e → W (Outside (A ∷ Γ) (λ j → Rows (bd j)) i) (Bound.at (bd i) ⊕ [ ix 1 ]) y
+  wd (here refl) = nb-world
+  wd (there i)   = EnvHeld.worlds eh i
+
+  od : ∀ {X} (i : X ∈ A ∷ Γ) {h} → Outside (A ∷ Γ) (λ j → Rows (bd j)) i h → Hots (Bound.env (bd i)) h
+  od (here refl) = bh-env
+  od (there i)   = EnvHeld.outside eh i
+
+  ec : ∀ {X} (i : X ∈ A ∷ Γ) k {h} → Nl.¬ (h ⊑ Bound.at (bd i)) → (∀ {y} → Outside (A ∷ Γ) (Off (λ j → Ann (bd j)) k h) i y → ⊥)
+     → ∀ {y e} → Ann (bd i) y e → h ⊑ y → Fits k e
+  ec (here refl) = echo-elab m ρ s env cs g eh p ok fr ep
+  ec (there i)   = EnvHeld.echo eh i
+
   eh′ : EnvHeld (ext ρ) (hot σ ∷ env) (p ∷ cs)
-  eh′ = record { bound = bd ; apart = ap }
+  pn : ∀ {X} (i : X ∈ A ∷ Γ) {y r mk n} → Ann (bd i) y (out (r , just (instEmit (mark mk) n))) → Nl.¬ Wrap mk
+  pn (here refl) = plain-elab m ρ s env cs g eh p ok
+  pn (there i)   = EnvHeld.plain eh i
+
+  eh′ = record { bound = bd ; apart = ap ; worlds = wd ; outside = od ; echo = ec ; plain = pn }
 
   fr′ : Fresh eh′ (p ⊕ [ ix 0 ])
   fr′ = (body-fresh m ρ s env g p ok , proj₁ (Adm.bare ad fr (λ ())))

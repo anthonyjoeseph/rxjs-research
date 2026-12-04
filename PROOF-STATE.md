@@ -245,14 +245,24 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 #### THE HELD STREAMS
 
 Past the scan's last drop of an instant (no tracker holding it), outside
-the exempt instants, no row the scan opens on of it follows. Open: the
-root is the binder whose own world holds the instant's timer, reached by
-climbing binder worlds (each source built from outer binders' rows), one
-timer in one binder's world; and nothing but marks lies under a binder's
-mark row in its instant, over every former. Settled by proving it, or a
-program refuting it.
+the exempt instants, no row the scan opens on of it follows. Open: a
+reader's begin copies a binder row holding the instant, its tracker
+reporting first; a reader's opening row lies under a shown row or the
+binder's end; under the end, past the binder's drop, the reader (or a
+binder between) still holds the instant.
+Settled by proving them, or a program refuting one.
 
-Members: `root-reported`.
+Members: `end-dropped`, `opener-shown`, `begin-copied`.
+
+#### WHAT AN ELABORATED PROGRAM SENDS
+
+Under a binder row it did not subscribe under, an elaborated program's
+rows fit the row's kind (silent, a begin of its instant, a mark); it sends
+no top-level mark. Open per former; a scan's `unpark` under a begin is
+settled by `FlatPark` and `HeldReal.live-at`. Settled by the per-former
+induction, or a program sending a value under a mark.
+
+Members: `echo-elab`, `plain-elab`.
 
 #### THE BATCH RANK
 
