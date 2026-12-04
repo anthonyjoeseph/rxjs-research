@@ -249,7 +249,8 @@ the exempt instants, no row the scan opens on of it follows. Open: a
 reader's begin copies a binder row holding the instant, its tracker
 reporting first; a reader's opening row lies under a shown row or the
 binder's end; under the end, past the binder's drop, the reader (or a
-binder between) still holds the instant.
+binder between) still holds the instant: owed per former, a program that
+sends a row of the instant under the end began it before the end.
 Settled by proving them, or a program refuting one.
 
 Members: `end-dropped`, `opener-shown`, `begin-copied`.

@@ -434,7 +434,9 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     -- reader, which began it under a row of the binder before the end, so
     -- before the binder's drop, and holds its route to the opening row; or
     -- by a binder between the end and the opening row, whose shown row the
-    -- opening row lies below.
+    -- opening row lies below.  Owed per former: a program subscribed before
+    -- the instant that sends a row of it under the binder's end sent a
+    -- begin of it before that end.
     -- DEAD ROUTE: through the outer's begin before the drop, as the
     --   source's end does in `EndDrop`.  `LaneDrop.outer-origin` closes its
     --   hot-row case by `origin-held`, which reaches this leaf.
