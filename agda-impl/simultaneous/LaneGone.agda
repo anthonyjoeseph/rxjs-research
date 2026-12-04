@@ -534,7 +534,7 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                  → ∀ {yD eD} → (yD , eD) ∈ rx₀ → yE ≺ yD
                  → ∀ {n} → nameOf (y ⊕ [ sub LS.J ]) ≡ n → Dry (St rx₀) n → Earlier rx₀ (r₁ ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) n (y ⊕ [ sub LS.J ]) → ⊥
   queued-dropped rx₀ r₁ {y} mt lr xo l nq sy nx J {t} {e} {l′} w {yE} aE rE iE yi ey nq′ d ihE =
-    queued-core rx₀ r₁ mt lr d (proj₂ (dry-begun rx₀ d nq′ iZ)) xo l nq sy nx nq′ λ {h} {e₀} hh hz iz {Z₀} zi₀ lr₀ hz₀ →
+    queued-core rx₀ r₁ mt lr d (proj₂ (dry-begun rx₀ d {y ⊕ [ sub LS.J ]} nq′ iZ)) xo l nq sy nx nq′ λ {h} {e₀} hh hz iz {Z₀} zi₀ lr₀ hz₀ →
       let i₀ : instantOf Z₀ ≡ instantOf (y ⊕ [ sub LS.J ])
           i₀ = trans (cong instantOf (proj₂ hz₀)) (trans (instant-⊕ (h ⊕ [ sub e₀ ]) (proj₁ hz₀)) (trans (instant-⊕ h [ sub e₀ ]) (sym iz)))
       in ihE (∈-++⁺ˡ zi₀) (met-before (rx₀ ++ r₁) mt (∈-++⁺ʳ rx₀ zi₀)) (o-lane lr₀)
