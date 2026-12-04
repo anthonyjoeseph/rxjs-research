@@ -278,7 +278,7 @@ module LaneFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
 
   -- A begin fits no stop of its instant, and a silent row is none.
   fits-stop : ∀ {Y n} {e′ : Ev (AIE Y)} → Fits (begins n) e′ → Stops n e′ → ⊥
-  fits-stop (f-begin {r}) (s-out h) = tf (trans (sym (begin-holds (r , just _) refl)) h)
+  fits-stop {Y} {n} (f-begin {r}) (s-out h) = tf (trans (sym (begin-holds {Y} {n} (r , just (instEmit (mark begin) n)) refl)) h)
     where
       tf : true ≡ false → ⊥
       tf ()
