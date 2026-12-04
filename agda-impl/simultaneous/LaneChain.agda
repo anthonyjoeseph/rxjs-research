@@ -73,6 +73,22 @@ module Chains {A B H} (d : Den A) (f : A → Den B) (Id : InvD H d) (If : ∀ a 
   sub-row : ∀ op {q a k e k′ e′} (x : O q (out a)) (l : Lane op q a k e) → Lane op q a k′ e′ → enter (f a) (subOf op x l) k′ e′
   sub-row op x l l′ = lane-fwd op d f Id If p ok x l l′
 
+  -- A lane's rows follow its subscription.
+  sub-before : ∀ op {q a k e} (x : O q (out a)) (l : Lane op q a k e) → subOf op x l ≺ k
+  sub-before op x l = proj₁ (proj₂ (proj₂ (proj₂ (lane-at op d f Id If p ok x l))))
+
+  -- A LANE SUBSCRIBED IN AN INSTANT HANGS FROM IT: from a value of the
+  -- instant before it, or from the end, in the instant before it, of a
+  -- run, uncut lane subscribed in another instant.
+  data Rooted (op : FlatOp) (s : Pos) : Set where
+    by-value : ∀ {q a} → O q (out a) → instantOf q ≡ instantOf s → q ≺ s → Rooted op s
+    by-end   : ∀ {q₀ a₀ c₀} (x₀ : O q₀ (out a₀)) (l₀ : Lane op q₀ a₀ c₀ end) → Runs op q₀ → (∀ {y} → ¬ CutAt op q₀ y)
+             → ¬ rootOf (subOf op x₀ l₀) ≡ rootOf c₀ → instantOf c₀ ≡ instantOf s → c₀ ≺ s → Rooted op s
+
+  rooted-up : ∀ {op s′ s} → Rooted op s′ → instantOf s′ ≡ instantOf s → s′ ≺ s → Rooted op s
+  rooted-up {s′ = s′} {s} (by-value {q} x i qs) e lt = by-value x (trans i e) (≺-trans {q} {s′} {s} qs lt)
+  rooted-up {s′ = s′} {s} (by-end {c₀ = c₀} x₀ l₀ rn nc nr i cs) e lt = by-end x₀ l₀ rn nc nr (trans i e) (≺-trans {c₀} {s′} {s} cs lt)
+
   -- A lane not at its value's `ix 1` is a bounded merge's.
   bounded : ∀ op {q a k e} (x : O q (out a)) (l : Lane op q a k e) → ¬ subOf op x l ≡ q ⊕ [ ix 1 ] → Σ ℕ λ n → op ≡ mergeᶠ (just n)
   bounded (mergeᶠ nothing)  x l nq = ⊥-elim (nq refl)
@@ -293,6 +309,21 @@ module Chains {A B H} (d : Den A) (f : A → Den B) (Id : InvD H d) (If : ∀ a 
       in record { x₀ = Base.x₀ B′ ; l₀ = Base.l₀ B′ ; out₀ = Base.out₀ B′
                 ; chain = link (nth-val nj) (j , sj , (nj , stj) , ac) (j , sj , (nj , stj) , ac) (ins , rt) (Base.chain B′)
                 ; x₁ = Base.x₁ B′ ; l₁ = Base.l₁ B′ ; sub₁ = Base.sub₁ B′ ; before₁ = Base.before₁ B′ }
+
+    rooted : ∀ i → Acc _<_ i → ∀ {q s a} → Sub i q s a → Rooted (mergeᶠ (just n)) s
+    rooted i _ {q} (ni , room _)    = by-value (nth-val ni) (sym (inst-⊕ q [ ix 1 ])) (≺-ext q [])
+    rooted i _ {q} (ni , freed _ _) = by-value (nth-val ni) (sym (inst-⊕ q [ ix 1 ])) (≺-ext q [])
+    rooted i (acc rs) (ni , queued {c} n≤i qc kc kl nk) with kth-lane i kc
+    ... | ending {j} j<i (qj , aj , sj , nj , stj , ac) refl with rootOf sj ≟ᵖ rootOf c
+    ...   | no nr = by-end (nth-val nj) (j , sj , (nj , stj) , ac) (j , aj , nj) (λ ()) nr (sym (inst-⊕ c [ ix 1 ])) (≺-ext c [])
+    ...   | yes r = rooted-up (rooted j (rs j<i) (nj , stj)) (trans (cong instantOf r) (sym (inst-⊕ c [ ix 1 ]))) (≺-trans {sj} {c} {c ⊕ [ ix 1 ]} (proj₂ ac) (≺-ext c []))
+
+  -- A LANE IS ROOTED IN ITS SUBSCRIPTION'S INSTANT.
+  rooted : ∀ op {q a k e} (x : O q (out a)) (l : Lane op q a k e) → Rooted op (subOf op x l)
+  rooted (mergeᶠ nothing)  {q} x l = by-value x (sym (inst-⊕ q [ ix 1 ])) (≺-ext q [])
+  rooted switchᶠ           {q} x l = by-value x (sym (inst-⊕ q [ ix 1 ])) (≺-ext q [])
+  rooted exhaustᶠ          {q} x l = by-value x (sym (inst-⊕ q [ ix 1 ])) (≺-ext q [])
+  rooted (mergeᶠ (just n)) x (i , s , sb , r) = Down.rooted n i (<-wellFounded i) sb
 
   -- A LANE NOT AT ITS VALUE'S `ix 1` WAS QUEUED DOWN A CHAIN FROM A BASE.
   base : ∀ op {q a k e} (x : O q (out a)) (l : Lane op q a k e) → ¬ subOf op x l ≡ q ⊕ [ ix 1 ] → Base op (subOf op x l)
