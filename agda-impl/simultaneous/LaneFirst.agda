@@ -126,10 +126,8 @@ module LaneFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   -- Two annotated rows of a binder in order one label under each: in order.
   snoc-≼ : ∀ {Y} (j : Y ∈ Γ) {x y ex ey l} → Ann (EnvHeld.bound eh j) x ex → Ann (EnvHeld.bound eh j) y ey
          → (x ⊕ [ l ]) ≼ (y ⊕ [ l ]) → x ≼ y
-  snoc-≼ j {x} {y} {ex} {ey} {l} ax ay le with ≼-or-≻ x y
-  ... | inj₁ xy = xy
-  ... | inj₂ yx = ≺-irrefl {y ⊕ [ l ]} (≺-≼-≺ {y ⊕ [ l ]} {x ⊕ [ l ]} {y ⊕ [ l ]}
-                    (≺-trans {y ⊕ [ l ]} {x} {x ⊕ [ l ]} (to≺ (y ⊕ [ l ]) x (<ᵖ-apart y x [ l ] (from≺ y x yx) ne)) (≺-ext x [])) le)
+  snoc-≼ j {x} {y} {ex} {ey} {l} ax ay le yx = ≺-irrefl {y ⊕ [ l ]} (≺-≼-≺ {y ⊕ [ l ]} {x ⊕ [ l ]} {y ⊕ [ l ]}
+    (≺-trans {y ⊕ [ l ]} {x} {x ⊕ [ l ]} (to≺ (y ⊕ [ l ]) x (<ᵖ-apart y x [ l ] (from≺ y x yx) ne)) (≺-ext x [])) le)
     where
       ne : ∀ ys → x ≡ y ⊕ ys → ⊥
       ne []       eq = ≺-irrefl {y} (subst (y ≺_) (trans eq (⊕-identityʳ y)) yx)
