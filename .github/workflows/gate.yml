@@ -48,8 +48,8 @@ jobs:
   gate:
     runs-on: ubuntu-latest
     # A cold interface cache rechecks the stdlib and the whole adequacy
-    # tower, and runs past 45; a job killed there saves no cache, so every
-    # rerun is cold again.
+    # tower, and runs past 45.  The gate step stops short of the job's
+    # limit so the save below still runs: a rerun resumes where it stopped.
     timeout-minutes: 90
     steps:
       - name: Checkout
@@ -91,9 +91,22 @@ jobs:
       # line opens a module before its imports, so the gaps between them
       # misattribute a parent's body to its last child.
       - name: make gate
+        id: gate
+        timeout-minutes: 80
         run: make gate
         env:
           AGDA_PROFILE: --profile=modules
+
+      # The restore step's own save runs only on success; this one keeps the
+      # interfaces a red or cut-off gate checked.
+      - name: Save Agda interfaces
+        if: always() && steps.gate.outcome != 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            agda-impl/_build
+            ~/agda-stdlib-2.3/_build
+          key: agda-interfaces-${{ runner.os }}-${{ github.sha }}-${{ github.run_attempt }}
 
   # The bug cache's rows, then the pinned programs (quickcheck/Pins.agda),
   # which compile the elaboration and the batcher: hence the longer limit.
