@@ -29,7 +29,7 @@ open import Relation.Nullary using (¬_; yes; no)
 open import Tree using (Obs; FlatOp; connected)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_; _∙_; cascade; fired; _▸_; instant)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (DenEnv; Ev; out; end; skip; pin; enter; hot; _≺_; _≼_; Proper)
+open import denotation.EmissionSet using (DenEnv; Ev; out; end; skip; pin; enter; hot; _≺_; _≼_; Proper; Silent; hush; held)
 open import denotation.Laws.Count using (em)
 open import denotation.Laws.Truth using (instant-⊕)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; ok-step; Lawful; ⊕-injˡ; W; Disj; _⊑_; ⊑-inside; InvD; InvAt; _∪ʰ_;
@@ -38,10 +38,10 @@ open import denotation.Laws.HotInv using (lawful-hot)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful)
 open import simultaneous.InvReads using (inv-evʳ; lane-r; lsrc-reads; src-reads; extᵛ)
 open import simultaneous.SObs using (lone; module Elaborate; laneB; outerB; closeB; Flat)
-open import simultaneous.InstEmit using (instEmit; mark; begin; outerOpen; laneStart; laneDone; outerDone; completed; valuesOf)
+open import simultaneous.InstEmit using (instEmit; mark; begin; outerOpen; laneStart; laneDone; outerDone; completed; subscribed; valuesOf)
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Relations using (Met)
-open import simultaneous.Routed using (Held; Early; Placed; ExI; atI; pastI; ex-exI; cnt; nameOf; nm; nm-inst; Sync)
+open import simultaneous.Routed using (Held; Early; Placed; Ex; ExI; atI; pastI; ex-exI; cnt; nameOf; nm; nm-inst; Sync)
 open import simultaneous.AnnHolds using (Vis; between; unflat; holds-suc; module Holds)
 open import simultaneous.ColdRuns using (beg-open)
 open import simultaneous.HeldReader using (sub-exI; ∈-exI)
@@ -71,13 +71,14 @@ open import simultaneous.LaneQueued using (module Queued)
 open import simultaneous.TrackHeld using (module CombTrack)
 open import simultaneous.LaneFirst using (same; pos-inj; module LaneFirst)
 open import simultaneous.TrackShows using (Jt; pos)
-open import simultaneous.HeldRead using (Rl)
+open import simultaneous.HeldRead using (Rl; s₀)
+open import simultaneous.TimerFirst using (module TimerFirst)
 open import simultaneous.HeldScanned using (run-before)
 open import simultaneous.HeldTake using (++-split′)
 open import simultaneous.FlatHeld using (past-app)
 open import simultaneous.HeldKeep using (spent-on) renaming (Named to NamedRows)
 open import Data.Bool.Properties using (¬-not)
-open import denotation.Laws.Modulus using (≺-irrefl; ≺-trans; ≼-or-≻; ≼-split; ≺-ext; ≺→≼; ≼-refl)
+open import denotation.Laws.Modulus using (≺-irrefl; ≺-trans; ≼-or-≻; ≼-split; ≺-ext; ≺→≼; ≼-refl; ≼-≺-≺)
 import Data.Nat as ℕ
 import Data.Nat.Properties as ℕP
 open import Data.Nat using () renaming (_≟_ to _ℕ≟_)
@@ -403,12 +404,21 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                  → ∀ {y e′} → Proper (Ann (EnvHeld.bound eh J)) y e′ → y ⊑ Z → instant y ≡ cascade t e l
                  → Σ Pos λ yr → Σ (AIE X) λ ar → Ann (EnvHeld.bound eh J) yr (out ar) × Vis ar × Rl Z yr × instant yr ≡ cascade t e l
 
-    -- A TIMER OF A BINDER'S OWN WORLD OPENS ITS INSTANT IN THAT BINDER WITH
-    -- A BEGIN, before any other row of the instant there.
-    timer-begun : ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-                → ∀ {y e′} → Ann (EnvHeld.bound eh J) y e′ → instant y ≡ cascade t e l
-                → Σ Pos λ yf → Σ (AIE X) λ af → Ann (EnvHeld.bound eh J) yf (out af) × proj₂ af ≡ just (instEmit (mark begin) (nameOf yf))
-                  × instant yf ≡ cascade t e l × (∀ {y′ e″} → Ann (EnvHeld.bound eh J) y′ e″ → instant y′ ≡ cascade t e l → yf ≼ y′)
+    -- A TIMER OF A BINDER'S OWN WORLD FIRES OUTSIDE ITS SOURCE'S EXEMPT
+    -- BURSTS: the source's subscription and the outer ones lie earlier.
+    timer-unexempt : ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
+                   → ∀ {w} → instant w ≡ cascade t e l → ¬ Ex (s₀ (EnvHeld.bound eh J) ∷ Bound.outer (EnvHeld.bound eh J)) w
+
+    -- A BINDER SHOWS NO SUBSCRIPTION MARK IN A TIMER'S INSTANT of its own
+    -- world.
+    timer-unsubscribed : ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
+                       → ∀ {y r n} → Ann (EnvHeld.bound eh J) y (out (r , just (instEmit (mark subscribed) n))) → instant y ≡ cascade t e l → ⊥
+
+    -- A BINDER'S SILENT ROW IN A TIMER'S INSTANT of its own world lies at
+    -- or past a shown row of the instant.
+    silent-shown : ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
+                 → ∀ {y e′} → Ann (EnvHeld.bound eh J) y e′ → Silent e′ → instant y ≡ cascade t e l
+                 → ¬ ¬ (Σ Pos λ y₀ → Σ (AIE X) λ x₀ → Ann (EnvHeld.bound eh J) y₀ (out x₀) × y₀ ≼ y × instant y₀ ≡ instant y)
 
     -- A READER'S BEGIN OF A BINDER TIMER'S INSTANT COPIES A BINDER ROW
     -- HOLDING THE INSTANT before or past it, whose tracker reports it
@@ -419,6 +429,39 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                  → ¬ ¬ (Σ Set λ Y → Σ (Y ∈ Γ) λ Js → Σ Pos λ hq → Σ (AIE Y) λ aq → Ann (EnvHeld.bound eh Js) hq (out aq)
                         × (holds n (proj₁ aq) ∨ holds n (routes-past aq)) ≡ true × instant hq ≡ cascade t e l
                         × M (hq ⊕ [ sub (Jt Js Tt) ]) (Tr (pos Js) (routes-past aq)) × (hq ⊕ [ sub (Jt Js Tt) ]) ≺ q)
+
+  -- A TIMER OF A BINDER'S OWN WORLD OPENS ITS INSTANT IN THAT BINDER WITH
+  -- A BEGIN, before any other row of the instant there: the first shown
+  -- row of the instant opens it, and a silent row lies past a shown one.
+  timer-begun : ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
+              → ∀ {y e′} → Ann (EnvHeld.bound eh J) y e′ → instant y ≡ cascade t e l
+              → ¬ ¬ (Σ Pos λ yf → Σ (AIE X) λ af → Ann (EnvHeld.bound eh J) yf (out af) × proj₂ af ≡ just (instEmit (mark begin) (nameOf yf))
+                     × instant yf ≡ cascade t e l × (∀ {y′ e″} → Ann (EnvHeld.bound eh J) y′ e″ → instant y′ ≡ cascade t e l → yf ≼ y′))
+  timer-begun {X} J {t} {e} {l} w {y} {e′} ay iy κ =
+    shown-at e′ ay iy λ (y₀ , x₀ , a₀ , i₀) →
+      TF.first-begin (timer-unexempt J w) a₀ i₀ λ (y₁ , a₁ , r₁ , op , i₁ , fst) → opens y₁ a₁ r₁ op i₁ fst
+    where
+      b = EnvHeld.bound eh J
+      module TF = TimerFirst b
+      I = cascade t e l
+
+      shown-at : ∀ e″ {y′} → Ann b y′ e″ → instant y′ ≡ I → ¬ ¬ (Σ Pos λ y₀ → Σ (AIE X) λ x₀ → Ann b y₀ (out x₀) × instant y₀ ≡ I)
+      shown-at (out x) a i k = k (_ , x , a , i)
+      shown-at end     a i k = TF.end-shown a λ (y₀ , r , a₀ , _ , i₀) → k (y₀ , (r , nothing) , a₀ , trans i₀ i)
+      shown-at skip    a i k = silent-shown J w a hush i λ (y₀ , x₀ , a₀ , _ , i₀) → k (y₀ , x₀ , a₀ , trans i₀ i)
+      shown-at (pin _) a i k = silent-shown J w a held i λ (y₀ , x₀ , a₀ , _ , i₀) → k (y₀ , x₀ , a₀ , trans i₀ i)
+
+      least : ∀ {y₁} → TF.Earliest I y₁ → ∀ {y′ e″} → Ann b y′ e″ → instant y′ ≡ I → y₁ ≼ y′
+      least fst {e″ = out _} a i lt = fst a tt lt i
+      least fst {e″ = end}   a i lt = fst a tt lt i
+      least {y₁} fst {y′} {skip} a i lt =
+        silent-shown J w a hush i λ (y₀ , _ , a₀ , le , i₀) → fst a₀ tt (≼-≺-≺ {y₀} {y′} {y₁} le lt) (trans i₀ i)
+      least {y₁} fst {y′} {pin _} a i lt =
+        silent-shown J w a held i λ (y₀ , _ , a₀ , le , i₀) → fst a₀ tt (≼-≺-≺ {y₀} {y′} {y₁} le lt) (trans i₀ i)
+
+      opens : ∀ y₁ (a₁ : AIE X) → Ann b y₁ (out a₁) → TF.Opens y₁ (proj₂ a₁) → instant y₁ ≡ I → TF.Earliest I y₁ → ⊥
+      opens y₁ (r , _) r₁ (TF.o-begin refl) i₁ fst = κ (y₁ , _ , r₁ , refl , i₁ , least fst)
+      opens y₁ (r , _) r₁ TF.o-sub          i₁ _   = timer-unsubscribed J w r₁ i₁
 
   -- THE TIMER BINDER'S FIRST BEGIN IS REPORTED BEFORE THE SCAN DROPS ITS
   -- INSTANT: the scan began it from a reader's copy of a binder row
@@ -490,8 +533,8 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     where
       go : Timed h → ⊥
       go (timed J (_ , pT) u iT w rc) =
-        let (yf , af , fa , fb , fi , first) = timer-begun J w (proj₁ pT) (trans iT rc)
-            (yr , ar , ra , rv , ru , ri) = opener-shown rx₀ mx zi oz nx J w pT (⊑-trans u (⊑-trans (⊑-snoc⁺ h) hz)) (trans iT rc)
+        timer-begun J w (proj₁ pT) (trans iT rc) λ (yf , af , fa , fb , fi , first) →
+        let (yr , ar , ra , rv , ru , ri) = opener-shown rx₀ mx zi oz nx J w pT (⊑-trans u (⊑-trans (⊑-snoc⁺ h) hz)) (trans iT rc)
             fZ = trans fi (trans (sym rc) (sym iz))
             fb′ = trans fb (cong (λ x → just (instEmit (mark begin) x)) (trans (cong (λ i → nm (i ∙ [])) fZ) nq))
         in root-in rx₀ mx (ends-not rx₀ mx zi) d bk J w fa fb′ fi (trans (cong (λ i → nm (i ∙ [])) fZ) nq) (λ x → nx (exI-root (cong (_∙ []) fZ) x)) first λ fin →
