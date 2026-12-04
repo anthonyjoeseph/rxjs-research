@@ -36,7 +36,16 @@ open import simultaneous.Routed using (ExI; atI; pastI; nameOf)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.HeldBase using (EnvHeld; Bound; Ann; Outside; IH; ih; FirstBegun; FirstD;
   root-inst; under-root; apart-at; module Binds; Fresh)
-open import simultaneous.HeldRead using (read-at)
+open import simultaneous.HeldRead using (read-at; Joined; Src; s₀; held-src; nameOf-rl; module AnnConn)
+open import simultaneous.HeldBack using (src-ann)
+open import simultaneous.Layers using (run-row)
+open import simultaneous.HeldScanned using (run-before)
+open import simultaneous.TimerFirst using (name-eq)
+open import simultaneous.Routed using (Held)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
+open import Data.List.Relation.Unary.Any using (here)
+open import denotation.EmissionSet using (EmissionSet)
+open import simultaneous.HeldRead using (Rl-trans)
 open import simultaneous.HeldReader using (module Reader; placed-connected; hots-one)
 open import simultaneous.HeldRead using (RD)
 open import simultaneous.HeldShow using (module Show; to-rd)
@@ -127,12 +136,42 @@ module ReadBegun {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env
   off J wt {w} aw aE iw wE ([] , refl) = ≺-irrefl {w} (subst (w ≺_) (⊕-identityʳ w) wE)
   off J wt aw aE iw wE (l ∷ ls , refl) = over J wt aw aE iw l ls refl
 
-  postulate
-    -- A READER'S BEGIN NO ANNOTATED BEGIN SENT IS A JOIN, sent at the
-    -- first annotated row past the subscription, of an instant begun no
-    -- later than it: the subscription's own.
-    join-exempt : ∀ {q₁ r me y} → Ann b q₁ (out (r , me)) → p ≺ q₁ → Rl y (q₁ ⊕ [ sub p ]) → T′ y (out (instEmit (mark begin) (nameOf y)))
-                → me ≡ just (instEmit (mark begin) (nameOf y)) ⊎ ExI (p ∷ cs) y
+  IS = inv-ev (Bound.m b) (Bound.src b) (Bound.env b) (Bound.good b) (s₀ b) (ok-step _ (ok-step (Bound.at b) (Bound.ok b)))
+
+  -- A row before another of a flat stream, extended, is still before it.
+  apart : ∀ {Z} {t : EmissionSet Z} → (∀ {y e l ys e′} → t y e → t (y ⊕ (l ∷ ys)) e′ → ⊥)
+        → ∀ w {q e e′} zs → t q e → w ≺ q → t w e′ → (w ⊕ zs) ≺ q
+  apart {t = t} fl w {q} {e} zs tq wq tw = Equivalence.from T-≡ (<ᵖ-apart w q zs (Equivalence.to T-≡ wq) noext)
+    where
+      noext : ∀ ys → q ≡ w ⊕ ys → ⊥
+      noext []       eq′ = ≺-irrefl {w} (subst (w ≺_) (trans eq′ (⊕-identityʳ w)) wq)
+      noext (l ∷ ls) eq′ = fl tw (subst (λ z → t z e) eq′ tq)
+
+  -- A JOIN IS OF THE SUBSCRIPTION'S INSTANT: the source's begin of its
+  -- name, annotated, lies no later than the subscription, the join being
+  -- the reader's first row.
+  joined : ∀ {q₁ r me y} → Ann b q₁ (out (r , me)) → p ≺ q₁ → Rl y (q₁ ⊕ [ sub p ]) → Joined b p q₁ y
+         → Nl.¬ instant y ≡ instant p → ⊥
+  joined {q₁} {y = y} aq pq yq (fst , pre , w , e , run , qw , q′ , i) ne = src-ann b sq′ λ (r′ , aw) → go r′ aw
+    where
+      sq′ : Src b q′ (out (instEmit (mark begin) (nameOf y)))
+      sq′ = proj₁ (run-row run (∈-++⁺ˡ i))
+      sw : Src b w e
+      sw = proj₁ (run-row run (∈-++⁺ʳ pre (here refl)))
+      w″ = q′ ⊕ [ sub (AnnConn.sb b) ]
+      qy : q₁ ⊑ y
+      qy = ⊑-trans (⊑-snoc⁺ q₁) yq
+      iw : instant w″ ≡ instant q₁
+      iw = trans (instant-⊑ (⊑-snoc⁺ q′))
+             (name-eq {q′} {q₁} (trans (sym (Held.named (held-src b) sq′)) (nameOf-rl (Rl-trans yq ([ sub p ] , refl)))))
+      wq : w″ ≺ q₁
+      wq = ≺-≼-≺ {w″} {w} {q₁} (apart (InvAt.flat IS) q′ [ sub (AnnConn.sb b) ] sw (run-before pre run i) sq′) (⊑-≼ qw)
+      go : ∀ r′ → Ann b w″ (out (r′ , just (instEmit (mark begin) (nameOf y)))) → ⊥
+      go r′ aw with ≼-or-≻ w″ p
+      ... | inj₁ le = ne (trans (instant-⊑ qy) (trans (sym iw) (at-p w″ le pq iw)))
+      ... | inj₂ pw =
+        fst (Show.hot-row b p ng pw aw)
+          (≺-≼-≺ {w″ ⊕ [ sub p ]} {q₁} {q₁ ⊕ [ sub p ]} (apart (InvAt.flat IA) w″ [ sub p ] aq wq aw) (⊑-≼ (⊑-snoc⁺ q₁)))
 
   -- A begin the reader copies from an annotated begin: the binder's first
   -- begin of the instant, copied, or the subscription's instant.
@@ -162,9 +201,7 @@ module ReadBegun {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env
   first : FirstBegun eh T′ p
   first x nx J wt aE iy iE κ with read-at b p x
   ... | q₁ , r , me , aq , pq , yq , inj₁ refl = from aq pq yq x nx J wt aE iy iE κ
-  ... | q₁ , r , me , aq , pq , yq , inj₂ refl with join-exempt aq pq yq x
-  ...   | inj₁ refl = from aq pq yq x nx J wt aE iy iE κ
-  ...   | inj₂ e    = nx e
+  ... | q₁ , r , me , aq , pq , yq , inj₂ (refl , jn) = joined aq pq yq jn (λ e → nx (atI (root-inst e)))
 
 first-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ) (env : DenEnv Δ) cs → GoodEnv env
                 → (eh : EnvHeld ρ env cs) → FirstD eh (ev m (elab ρ (connected i)) env)
