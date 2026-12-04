@@ -41,16 +41,16 @@ open import simultaneous.InvReads using (inv-evʳ; lane-r; lsrc-reads; src-reads
 open import simultaneous.SObs using (lone; module Elaborate; laneB; outerB; closeB; Flat)
 open import simultaneous.InstEmit using (instEmit; mark; begin; outerOpen; laneStart; laneDone; outerDone; completed; valuesOf)
 open import simultaneous.Readings using (rootOf; instantOf)
-open import simultaneous.Relations using (Met)
-open import simultaneous.Routed using (Held; Early; Placed; ExI; atI; pastI; ex-exI; cnt; nameOf; nm; nm-inst; Sync)
+open import simultaneous.Relations using (Met; values)
+open import simultaneous.Routed using (Held; Early; Placed; ExI; atI; pastI; ex-exI; cnt; nameOf; nm; nm-inst; Sync; cl-end)
 open import simultaneous.AnnHolds using (Vis; between; unflat; module Holds)
 open import simultaneous.HeldReader using (sub-exI; ∈-exI)
 open import simultaneous.HeldConnect using (rootOf-ext)
-open import simultaneous.Counts using (Counts; Shuts)
+open import simultaneous.Counts using (Counts; Shuts; counts-held)
 open import simultaneous.LaneEpoch using (module Lanes)
 open import simultaneous.LaneSplit using (Ln)
 open import simultaneous.HeldBase using (EnvHeld; module FlatHots; IH; Fresh; Bound; Ann; module Binds; Outside; w-sub)
-open import simultaneous.HeldComb using (ev; init; past; outRows; laid-in; laid)
+open import simultaneous.HeldComb using (ev; init; past; outRows; laid-in; laid; from-++)
 open import simultaneous.FlatSim using (react-sent; routed)
 open import simultaneous.RealView using (lane-at)
 open import simultaneous.LaneLocal using (inv-ev)
@@ -87,7 +87,10 @@ open import Data.Maybe using (nothing)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; count; laneˢ; each; holds; anyHolds; annotate; opening; Input; react)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past)
 
-open import simultaneous.LaneHelp using (exI-root; nm-count; nonnil; timer-later)
+open import simultaneous.LaneHelp using (exI-root; nm-count; nonnil; timer-later; name-fold; begin-nm)
+open import simultaneous.HeldBurst using (sandwich)
+open import simultaneous.ColdRuns using (values-∈)
+open import simultaneous.Shut using (r₀)
 
 module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
                (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)
@@ -344,6 +347,74 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   ... | r₁ , r₂ , refl with nonnil r₁ _ r₂
   ...   | z , w , eq = no-end (rx₀ ++ z ∷ w) {[]} (subst (Met M) (sym (++-identityʳ _)) (subst (Met M) (cong (rx₀ ++_) eq) mx)) rx₀ refl
 
+  -- The outer's exemptions are the source's.
+  exI-up : ∀ {y} → ExI ((c ⊕ [ ix 1 ]) ∷ p ∷ cs) y → ExI cs′ y
+  exI-up (atI e)           = pastI (pastI (pastI (atI (trans e (rootOf-ext c [ ix 1 ])))))
+  exI-up (pastI (atI e))   = pastI (pastI (pastI (pastI (atI e))))
+  exI-up (pastI (pastI x)) = pastI (pastI (pastI (pastI (pastI x))))
+
+  -- An outer's row an instant it shut never meets again: a value, a
+  -- completion, or its end.
+  data ORow : Ev (IE A) → Set where
+    or-sh  : ∀ {v} → Shuts v → ORow (out v)
+    or-end : ORow end
+
+  outer-row-shut : ∀ {e} → ORow e → ∀ r₁ r₂ {y} → Met σ₁ ((r₁ ++ r₂) ++ [ (y , e) ]) → proj₂ (cnt r₁) ≡ 0
+                 → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁ → rootOf y ≡ rootOf q → ¬ ExI cs′ y → ⊥
+  outer-row-shut (or-sh sv) r₁ r₂ m z bq iq nx = Counts.sht (counts-held H₁) r₁ r₂ (σ₁-run m) sv z bq iq (λ x → nx (exI-up x))
+  outer-row-shut or-end     r₁ r₂ m z bq iq nx =
+    Held.shut-end H₁ (σ₁-run m) r₁ (r₂ ++ [ (_ , end) ]) (++-assoc r₁ r₂ _) z bq (∈-++⁺ʳ r₂ (here refl)) cl-end iq (λ x → nx (exI-up x))
+
+  -- AN OUTER BEGIN OF AN INSTANT AT THE DROP, AND A VALUE OF IT PAST:
+  -- the outer's count at the drop names the instant, every begin past the
+  -- first lying inside it, and holds a route of it, a dead one keeping the
+  -- value from opening.
+  begun : ∀ {rs₀ rs₁ r e} → Met σ₁ (rs₀ ++ rs₁ ++ [ (r , e) ]) → ORow e → ∀ {x₀ n}
+        → (x₀ , out (instEmit (mark begin) n)) ∈ rs₀ → nameOf r ≡ n → ¬ ExI cs′ r
+        → Σ ℕ λ k → cnt rs₀ ≡ (n , suc k)
+  begun {rs₁ = rs₁} {r} {e} rσ ov {x₀} {n} xi nq nx with ∈-∃++ xi
+  ... | u , v′ , refl = decide (cnt (u ++ (x₀ , out (instEmit (mark begin) n)) ∷ v′)) nm₀ z₀
+    where
+      rs₀ : List (Pos × Ev (IE A))
+      rs₀ = u ++ (x₀ , out (instEmit (mark begin) n)) ∷ v′
+
+      σx : σ₁ x₀ (out (instEmit (mark begin) n))
+      σx = proj₁ (run-row∈ rσ (∈-++⁺ˡ xi))
+
+      nx₀ : n ≡ nameOf x₀
+      nx₀ = Held.named H₁ (proj₁ σx)
+
+      ir : instantOf r ≡ instantOf x₀
+      ir = name-inst {r} {x₀} (trans nq nx₀)
+
+      rσ′ : Met σ₁ ((rs₀ ++ rs₁) ++ (r , e) ∷ [])
+      rσ′ = subst (Met σ₁) (sym (++-assoc rs₀ rs₁ _)) rσ
+
+      rσu : Met σ₁ (u ++ (x₀ , out (instEmit (mark begin) n)) ∷ (v′ ++ rs₁ ++ [ (r , e) ]))
+      rσu = subst (Met σ₁) (++-assoc u _ (rs₁ ++ _)) rσ
+
+      bg : ∀ {m} → instEmit (mark begin) m ∈ values v′ → m ≡ n
+      bg {m} i with values-∈ v′ i
+      ... | f , fi =
+        let xf = run-in-order u rσu (∈-++⁺ˡ fi)
+            fr = run-before (rs₀ ++ rs₁) rσ′ (∈-++⁺ˡ (∈-++⁺ʳ u (there fi)))
+            fx = sandwich {x₀} {f} {r} xf fr ir
+            σf = proj₁ (run-row∈ rσ (∈-++⁺ˡ (∈-++⁺ʳ u (there fi))))
+        in trans (Held.named H₁ (proj₁ σf)) (trans (cong (λ i′ → nm (i′ ∙ [])) fx) (sym nx₀))
+
+      nm₀ : proj₁ (cnt rs₀) ≡ n
+      nm₀ = subst (λ c′ → proj₁ c′ ≡ n) (sym (from-++ r₀ u ((x₀ , out (instEmit (mark begin) n)) ∷ v′)))
+              (name-fold {A} (values v′) _ (begin-nm {A} (cnt u) (instEmit (mark begin) n) refl) bg)
+
+      z₀ : proj₂ (cnt rs₀) ≡ 0 → ⊥
+      z₀ z = outer-row-shut ov rs₀ rs₁ rσ′ z
+               (subst (λ n′ → (x₀ , out (instEmit (mark begin) n′)) ∈ rs₀) (sym nm₀) xi)
+               (cong (_∙ []) ir) nx
+
+      decide : ∀ c′ → proj₁ c′ ≡ n → (proj₂ c′ ≡ 0 → ⊥) → Σ ℕ λ k → c′ ≡ (n , suc k)
+      decide (_ , 0)     _    z = ⊥-elim (z refl)
+      decide (_ , suc k) refl _ = k , refl
+
   postulate
     -- A TIMER BINDER'S ROW A READER'S OPENING ROW LIES UNDER IS SHOWN THERE,
     -- or one of its instant is: a value, the annotation's end, or the end
@@ -362,7 +433,12 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     -- INSTANT STILL CARRIED: a reader ending under the end took the
     -- binder's begin of the instant and holds its route until it closes.
     -- Its tracker drops the binder's own route first, so no root of the
-    -- binder's lies past the drop.
+    -- binder's lies past the drop.  The binder holds the instant to its end
+    -- (`Held.shut-end`); a reader that met the binder's first begin of it
+    -- (`EnvHeld.echo`: a begin or silent under it) holds it in turn.
+    -- DEAD ROUTE: through the outer's begin before the drop, as the
+    --   source's end does in `EndDrop`.  `LaneDrop.outer-origin` closes its
+    --   hot-row case by `origin-held`, which reaches this leaf.
     end-wet : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z e₀} → (Z , e₀) ∈ rest → Opener e₀ → ¬ ExI cs′ Z
             → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
             → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → Rl Z yE → instant yE ≡ cascade t e l
