@@ -8,15 +8,14 @@ module simultaneous.HeldShut where
 
 open import Data.List using (List; []; _∷_; _++_; [_])
 import Data.List as L
-open import Data.List.Properties using (++-assoc; ++-identityʳ; ++-cancelˡ; ∷-injectiveʳ)
+open import Data.List.Properties using (++-assoc)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻; ∈-∃++)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-∃++)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.Maybe using (Maybe; just)
 open import Data.Nat using (ℕ; _∸_)
 import Data.Nat as ℕ
-open import Data.Nat.Properties using (0≢1+n)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Bool using (true; false; _∧_)
@@ -24,7 +23,6 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; cong₂; subst)
 import Relation.Nullary as Nl
 open import Relation.Nullary using (¬_; does)
-open import Relation.Nullary.Decidable using (dec-true)
 
 open import Tree using (Obs; FlatOp)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_; _∙_; instant)
@@ -36,21 +34,18 @@ open import simultaneous.SObs using (lone; module Elaborate; Flat; outerB; laneB
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Relations using (Met)
-open import simultaneous.Shut using (r₀)
-open import simultaneous.Routed using (Held; Early; Placed; ExI; ex-exI; exI-ext; nameOf; nm; cnt)
+open import simultaneous.Routed using (Held; Early; Placed; nameOf; nm; cnt)
 open import simultaneous.Readings using (rootOf; instantOf)
-open import simultaneous.HeldComb using (ev; outRows; init; from; past; lay; lay-in; from-++; run-row; laid-in; laid; ShutRun; ShutEndRun;
-  inv-past; inv-at; exact-past)
+open import simultaneous.HeldComb using (ev; outRows; init; from; past; lay; from-++; run-row; laid-in; laid; inv-past; inv-at;
+  exact-past)
 open import simultaneous.ColdRuns using (run-order; beg-open)
-open import simultaneous.FlatSim using (react-sent; routed; passed; tot; NoCB)
-open import simultaneous.FlatDrop using (last-drop′)
+open import simultaneous.FlatSim using (react-sent; routed; tot; NoCB)
 open import simultaneous.HeldConnect using (rootOf-ext)
-open import simultaneous.HeldIdle using (cut-lay; comb-in)
+open import simultaneous.HeldIdle using (comb-in)
 open import simultaneous.WaitIdle using (outRows-++)
 open import simultaneous.FlatLanes using (end-last)
-open import simultaneous.ScanPast using (nonempty)
 open import simultaneous.HeldBase using (EnvHeld; module FlatHots; IH; Fresh)
-open import simultaneous.HeldSrc using (module CombSrc; between-inst; o-value; open-value)
+open import simultaneous.HeldSrc using (module CombSrc; between-inst; open-value)
 open import simultaneous.CombSent using (closing-value)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
 open import Data.Unit using (tt)
