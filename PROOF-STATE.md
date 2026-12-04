@@ -244,12 +244,15 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 
 #### BEGUN BEFORE A BINDER'S END
 
-A program subscribed before a binder timer's instant that sends a row of
-it under the binder's end began it before the end. Open: which law states
-it per former (an `IH` field, or `Held`'s), and whether `flatMap` needs
-the scan's own drop to be final. Settled by the law, or a refuting program.
+A program's carried row in a binder timer's instant, outside its burst's,
+follows its begin of that instant, before the binder's end (`IH.begun`,
+with `EnvHeld.begun` for binders). Open: a flatMap lane subscribed in the
+instant, the annotation copying its source's begin, a reader copying the
+binder's (no lemma yet carries an annotated row forward into the reader).
+Settled by the per-former proofs, or a refuting program.
 
-Members: `lane-begun-end`.
+Members: `lane-begun`, `outer-begun-end`, `begun-flatMap`,
+`begun-connected`, `begun-new`, `begun-old`, `begun-connect`.
 
 #### THE HELD STREAMS
 
@@ -261,7 +264,7 @@ binder's end; under the end past the binder's drop, a lane in its burst,
 the outer or the closer meets the instant held. Settled by proving them,
 or a program refuting one.
 
-Members: `opener-shown`, `begin-copied`, `burst-dropped`, `outer-dropped`.
+Members: `opener-shown`, `begin-copied`, `burst-dropped`, `close-dropped`.
 
 #### WHAT AN ELABORATED PROGRAM SENDS
 

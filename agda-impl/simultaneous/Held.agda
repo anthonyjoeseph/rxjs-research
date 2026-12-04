@@ -14,7 +14,7 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (lookup; _∷_) renaming ([] to []ᵉ)
 open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; zero; suc)
-open import Relation.Binary.PropositionalEquality using (refl)
+open import Relation.Binary.PropositionalEquality using (refl; trans)
 
 open import Tree using (Obs; Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer; mergeᶠ)
 open import denotation.Position using (root; _≟ᵖ_; ix; _⊕_)
@@ -22,17 +22,17 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (hot; enter; ⟦_⟧; DenEnv; approx; spin; Few)
 open import simultaneous.SObs using (SObs; plain; lone; module Elaborate)
 open import simultaneous.Relations using (elaborated)
-open import simultaneous.Routed using (Shut; Held; Early)
+open import simultaneous.Routed using (Shut; Held; Early; ExI; atI; pastI)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; ok-step)
 open import simultaneous.Relabel using (same-mark; same-value)
 open import simultaneous.HeldWrap using (held-wrapped)
 open import simultaneous.HeldScan using (held-scan-at; Relabels)
-open import simultaneous.HeldDefer using (held-defer; placed-defer)
+open import simultaneous.HeldDefer using (held-defer; placed-defer; module DeferRun)
 open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.HeldTrigger using (held-trigger)
 open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; Where) renaming (under to w-under; past to w-past)
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
-open import simultaneous.HeldConnect using (early-inst)
+open import simultaneous.HeldConnect using (early-inst; rootOf-ext)
 open import denotation.Laws using (good-cons)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import Data.List.Relation.Unary.Any using (there)
@@ -40,7 +40,7 @@ open import simultaneous.InstEmit using (begin; stop; subscribed; completed; lan
 open import Data.Product using (Σ; _,_)
 open import Data.Unit using (⊤; tt)
 import denotation.Laws.ShowsJoin as SJ
-open import simultaneous.HeldBase using (EnvHeld; Fresh; fresh-adm; module FlatHots; IH; module Quiet; conn-ev; placed-conn;
+open import simultaneous.HeldBase using (EnvHeld; Fresh; Begun; BegunD; fresh-adm; module FlatHots; IH; module Quiet; conn-ev; placed-conn;
   held-cold; held-empty; held-map; held-of; held-scan; held-takeWhile; ih)
 open import simultaneous.Routed using (Adm; PlacedD; Placed; adm-∪)
 open import denotation.Laws.Worlds using (plain-ix)
@@ -70,6 +70,8 @@ open import simultaneous.HeldIdle using (module CombIdle)
 open import simultaneous.EndDrop using (module CombDrop)
 open import simultaneous.HeldIn using (HeldIn; held-in)
 open import denotation.Laws.Shows using (few-down)
+open import denotation.Laws.Modulus using (upto; ≼-refl; ≺→≼; entered-few)
+open import simultaneous.Routed using (Carried; c-value; c-stop; c-over; c-done; c-end)
 
 held-comb : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) op (f : A → Obs Timeline Γ B) s
             (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs)
@@ -106,7 +108,7 @@ trig-fit m {A = A} ρ s env cs g eh hs p ok fr ep L₀ =
     ad₀ : Adm (Hots (hot σ₀ ∷ env)) (Fresh eh)
     ad₀ = adm-∪ {t = σ₀} (fresh-adm eh)
     eh₀ : EnvHeld (λ i → there (ρ i)) (hot σ₀ ∷ env) cs
-    eh₀ = record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; worlds = EnvHeld.worlds eh ; outside = EnvHeld.outside eh ; echo = EnvHeld.echo eh ; plain = EnvHeld.plain eh }
+    eh₀ = record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; worlds = EnvHeld.worlds eh ; outside = EnvHeld.outside eh ; echo = EnvHeld.echo eh ; plain = EnvHeld.plain eh ; begun = EnvHeld.begun eh }
     E = empty-ends m env (fresh-adm eh) (p ⊕ [ ix 1 ]) (early-inst [ ix 1 ] ep) (Adm.step (fresh-adm eh) ok fr plain-ix)
     lane : ∀ c → FitD (Hots (hot σ₀ ∷ env)) (Fresh eh) (ev m (srcLane ρ s c) (hot σ₀ ∷ env))
     lane true  = blockE m σ₀ env ad₀ L₀ (proj₁ E) (proj₂ E)
@@ -127,13 +129,22 @@ placed-flatMap m ρ op f s hs hf env cs g eh p ok fr ep =
         placed-conn m real _ _ (good-cons L₂ (good-cons L₁ (good-cons L₀ g))) {F = Fresh eh} {G = Fresh eh} (λ x → x) p₀₀ ok₂ λ L₃ ok₃ →
           FlatPlaced.placed m ρ op f s env cs g eh hf p ok fr ep
             (held-trigger m ρ s env cs p g ok ep (fresh-adm eh) fr
-              (IH.holds (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; worlds = EnvHeld.worlds eh ; outside = EnvHeld.outside eh ; echo = EnvHeld.echo eh ; plain = EnvHeld.plain eh }))
+              (IH.holds (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; worlds = EnvHeld.worlds eh ; outside = EnvHeld.outside eh ; echo = EnvHeld.echo eh ; plain = EnvHeld.plain eh ; begun = EnvHeld.begun eh }))
             (λ r sh → Fit.placed (trig-fit m ρ s env cs g eh hs p ok fr ep L₀ (c ⊕ [ ix 1 ]) (ok-step c ok₀)
                                     (Adm.step (adm-∪ {t = σ₀} (fresh-adm eh)) ok₀ (Adm.bare (fresh-adm eh) fr λ ()) plain-ix)
                                     (early-inst [ ix 1 ] (early-inst [ ix 0 ] ep)))
                                   (proj₁ r) sh)
             L₁ L₂ L₃ ok₁ ok₂ ok₃
             (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] ep))))
+
+-- A FLATMAP KEEPS ITS BEGINS AHEAD OF A BINDER TIMER'S END: a lane or
+-- its outer subscribed before the instant began it first, and the scan
+-- forwards every begin outside its own subscription's instant.
+postulate
+  begun-flatMap : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) op (f : A → Obs Timeline Γ B) s
+                → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s)
+                → (∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
+                → ∀ env cs → GoodEnv env → (eh : EnvHeld ρ env cs) → BegunD eh (ev m (elab ρ (flatMap op f s)) env)
 
 held-flatMap : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) op (f : A → Obs Timeline Γ B) s
              → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s)
@@ -146,12 +157,13 @@ held-flatMap m ρ op f s hs hf = ih (λ env cs g eh p ok fr ep →
         conn-ev m real _ _ (p₀ ∷ c ∷ p ∷ cs) (good-cons L₂ (good-cons L₁ (good-cons L₀ g))) p₀₀ ok₂ ep₂ λ L₃ ok₃ ep₃ →
           held-comb m ρ op f s env cs g eh hf p ok fr ep
             (held-trigger m ρ s env cs p g ok ep (fresh-adm eh) fr
-              (IH.holds (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; worlds = EnvHeld.worlds eh ; outside = EnvHeld.outside eh ; echo = EnvHeld.echo eh ; plain = EnvHeld.plain eh }))
+              (IH.holds (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; worlds = EnvHeld.worlds eh ; outside = EnvHeld.outside eh ; echo = EnvHeld.echo eh ; plain = EnvHeld.plain eh ; begun = EnvHeld.begun eh }))
             (λ r sh → Fit.placed (trig-fit m ρ s env cs g eh hs p ok fr ep L₀ (c ⊕ [ ix 1 ]) (ok-step c ok₀)
                                     (Adm.step (adm-∪ {t = σ₀} (fresh-adm eh)) ok₀ (Adm.bare (fresh-adm eh) fr λ ()) plain-ix) (early-inst [ ix 1 ] ep₀))
                                   (proj₁ r) sh)
             L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃))))
   (placed-flatMap m ρ op f s hs hf)
+  (begun-flatMap m ρ op f s hs hf)
 
 -- THE BOTTOM APPROXIMANT shows only skips; each further one is the body
 -- under a `defer`'s guard; the meaning is the approximants' limit, held
@@ -161,6 +173,36 @@ lim-row : ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : 
         → enter (⟦ elab ρ (defer l) ⟧ env) p y e → Σ ℕ λ N → enter (approx N (elab ρ (defer l)) env) p y e
 lim-row ρ l env p (ES.from N h , _) = N , h N ℕP.≤-refl
 
+-- THE LIMIT'S ROW IS AN APPROXIMANT'S agreeing with it that far, and so
+-- is the begin before it.
+carried-few : ∀ {A} (d : ES.Den (IE A)) p {y e} → Carried e → enter d p y e → Few (enter d p) y
+carried-few d p c-value x = entered-few d p tt x
+carried-few d p c-stop  x = entered-few d p tt x
+carried-few d p c-over  x = entered-few d p tt x
+carried-few d p c-done  x = entered-few d p tt x
+carried-few d p c-end   x = entered-few d p tt x
+
+begun-lim : ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A) env cs → GoodEnv env → (eh : EnvHeld ρ env cs)
+          → (∀ n → BegunD eh (approx n (elab ρ (defer l)) env)) → BegunD eh (⟦ elab ρ (defer l) ⟧ env)
+begun-lim ρ l env cs g eh bgs p ok fr ep {y} x c nx J w aE iy iE k =
+  let (N , ag) = reached (elab ρ (defer l)) env g p ok (carried-few (⟦ elab ρ (defer l) ⟧ env) p c x)
+      a = ag N ℕP.≤-refl
+  in bgs N p ok fr ep (proj₁ (upto a (≼-refl {y})) x) c nx J w aE iy iE
+       λ (w′ , xw , wy , wE) → k (w′ , proj₂ (upto a (≺→≼ {w′} {y} wy)) xw , wy , wE)
+
+-- A deferral's carried row is its body's, one step down, and so is the
+-- begin before it: whatever names the body's label names the defer's.
+begun-next : ∀ n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A) env cs (eh : EnvHeld ρ env cs) p
+           → Begun eh (enter (approx n (elab ρ (Later.force l)) env) (p ⊕ [ ix 1 ])) (p ⊕ [ ix 1 ])
+           → Begun eh (enter (approx (suc n) (elab ρ (defer l)) env) p) p
+begun-next n ρ l env cs eh p bg (ES.body x , _) c nx J w aE rE iE k =
+  bg x c (λ e → nx (exI e)) J w aE rE iE λ (w′ , wb , lt) → k (w′ , DeferRun.lift (approx n (elab ρ (Later.force l)) env) p wb , lt)
+  where
+    exI : ∀ {y} → ExI ((p ⊕ [ ix 1 ]) ∷ cs) y → ExI (p ∷ cs) y
+    exI (atI r)   = atI (trans r (rootOf-ext p [ ix 1 ]))
+    exI (pastI x) = pastI x
+begun-next n ρ l env cs eh p bg (ES.guard , _) () nx J w aE rE iE k
+
 held-lim : ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A)
          → (∀ n → IH (just n) ρ (defer l)) → IH nothing ρ (defer l)
 held-lim ρ l hs = ih (λ env cs g eh p ok fr ep →
@@ -169,18 +211,22 @@ held-lim ρ l hs = ih (λ env cs g eh p ok fr ep →
     (λ fw → let (N , ag) = reached (elab ρ (defer l)) env g p ok fw in N , ag N ℕP.≤-refl)
     (λ n → IH.holds (hs n) env cs g eh p ok fr ep))
   (λ env cs g eh p ok fr ep x sh → let (N , h) = lim-row ρ l env p x in IH.placed (hs N) env cs g eh p ok fr ep h sh)
+  (λ env cs g eh → begun-lim ρ l env cs g eh (λ n → IH.begun (hs n) env cs g eh))
 
 held-⊥ : ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A) → IH (just zero) ρ (defer l)
 held-⊥ ρ l = ih (λ env cs g eh p ok fr ep → Quiet.held _ p cs ep (λ { (spin _ , _) () }) λ { (() , _) })
   (λ { env cs g eh p ok fr ep (spin _ , _) () })
+  (λ env cs g eh p ok fr ep → Quiet.begun (enter (ev (just zero) (elab ρ (defer l)) env) p) p cs ep (λ { (spin _ , _) () }) (λ { (() , _) }) eh)
 
 held-next : ∀ n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A)
           → IH (just n) ρ (Later.force l) → IH (just (suc n)) ρ (defer l)
-held-next n ρ l (ih h pl) = ih
+held-next n ρ l (ih h pl bg) = ih
   (λ env cs g eh p ok fr ep →
     held-defer (approx n (elab ρ (Later.force l)) env) p cs (h env cs g eh (p ⊕ [ ix 1 ]) (ok-step p ok) (Adm.step (fresh-adm eh) ok fr plain-ix) (early-inst [ ix 1 ] ep)))
   (λ env cs g eh p ok fr ep →
     placed-defer (approx n (elab ρ (Later.force l)) env) p (pl env cs g eh (p ⊕ [ ix 1 ]) (ok-step p ok) (Adm.step (fresh-adm eh) ok fr plain-ix) (early-inst [ ix 1 ] ep)))
+  (λ env cs g eh p ok fr ep →
+    begun-next n ρ l env cs eh p (bg env cs g eh (p ⊕ [ ix 1 ]) (ok-step p ok) (Adm.step (fresh-adm eh) ok fr plain-ix) (early-inst [ ix 1 ] ep)))
 
 held-approx : ∀ n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (o : Obs Timeline Γ A) → IH (just n) ρ o
 held-approx n       ρ (cold c)          = held-cold (just n) ρ c
@@ -228,7 +274,7 @@ same-restamp st (instEmit (mark completed) _)  = same-mark λ ()
 -- THE BATCHER'S SOURCE HOLDS: the wrapped program, restamped.
 held-top : ∀ {A} (o : SObs [] A) → IH nothing (λ i → i) (plain o) → Held (elaborated o) (root ∷ [])
 held-top o hy = held-scan-at restamp same-restamp (root , marked begin) (⟦ wrapped s ⟧ []ᵉ) root
-  (held-wrapped s (tt , λ ()) (IH.holds hy []ᵉ [] (λ ()) record { bound = λ () ; apart = λ () ; worlds = λ () ; outside = λ () ; echo = λ () ; plain = λ () }))
+  (held-wrapped s (tt , λ ()) (IH.holds hy []ᵉ [] (λ ()) record { bound = λ () ; apart = λ () ; worlds = λ () ; outside = λ () ; echo = λ () ; plain = λ () ; begun = λ () }))
   where
     s = elab (λ i → i) (plain o)
 
