@@ -12,6 +12,7 @@ import Data.List as L
 open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
+open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.Maybe using (Maybe; just)
 open import Data.Nat using (ℕ)
 open import Data.Nat.Properties using (suc-injective)
