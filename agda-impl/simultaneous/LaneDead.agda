@@ -29,7 +29,7 @@ open import Relation.Nullary using (¬_; yes; no)
 open import Tree using (Obs; FlatOp; connected)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_; _∙_; cascade; fired; _▸_; instant)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (DenEnv; Ev; out; end; skip; pin; enter; hot; _≺_; _≼_; Proper; Silent; hush; held)
+open import denotation.EmissionSet using (DenEnv; Ev; out; end; skip; pin; enter; hot; _≺_; _≼_; Proper; Silent; hush) renaming (held to s-held)
 open import denotation.Laws.Count using (em)
 open import denotation.Laws.Truth using (instant-⊕)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; ok-step; Lawful; ⊕-injˡ; W; Disj; _⊑_; ⊑-inside; InvD; InvAt; _∪ʰ_;
@@ -449,7 +449,7 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       shown-at (out x) a i k = k (_ , x , a , i)
       shown-at end     a i k = TF.end-shown a λ (y₀ , r , a₀ , _ , i₀) → k (y₀ , (r , nothing) , a₀ , trans i₀ i)
       shown-at skip    a i k = silent-shown J w a hush i λ (y₀ , x₀ , a₀ , _ , i₀) → k (y₀ , x₀ , a₀ , trans i₀ i)
-      shown-at (pin _) a i k = silent-shown J w a held i λ (y₀ , x₀ , a₀ , _ , i₀) → k (y₀ , x₀ , a₀ , trans i₀ i)
+      shown-at (pin _) a i k = silent-shown J w a s-held i λ (y₀ , x₀ , a₀ , _ , i₀) → k (y₀ , x₀ , a₀ , trans i₀ i)
 
       least : ∀ {y₁} → TF.Earliest I y₁ → ∀ {y′ e″} → Ann b y′ e″ → instant y′ ≡ I → y₁ ≼ y′
       least fst {e″ = out _} a i lt = fst a tt lt i
@@ -457,7 +457,7 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       least {y₁} fst {y′} {skip} a i lt =
         silent-shown J w a hush i λ (y₀ , _ , a₀ , le , i₀) → fst a₀ tt (≼-≺-≺ {y₀} {y′} {y₁} le lt) (trans i₀ i)
       least {y₁} fst {y′} {pin _} a i lt =
-        silent-shown J w a held i λ (y₀ , _ , a₀ , le , i₀) → fst a₀ tt (≼-≺-≺ {y₀} {y′} {y₁} le lt) (trans i₀ i)
+        silent-shown J w a s-held i λ (y₀ , _ , a₀ , le , i₀) → fst a₀ tt (≼-≺-≺ {y₀} {y′} {y₁} le lt) (trans i₀ i)
 
       opens : ∀ y₁ (a₁ : AIE X) → Ann b y₁ (out a₁) → TF.Opens y₁ (proj₂ a₁) → instant y₁ ≡ I → TF.Earliest I y₁ → ⊥
       opens y₁ (r , _) r₁ (TF.o-begin refl) i₁ fst = κ (y₁ , _ , r₁ , refl , i₁ , least fst)
