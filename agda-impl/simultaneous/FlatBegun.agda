@@ -345,7 +345,7 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   opens₁ = opens-held (ev m trig env₀) (c ⊕ [ ix 1 ]) I₁ H₁
 
   trig-first : FirstBegun eh σ₁ (c ⊕ [ ix 1 ])
-  trig-first = first-proper eh T₁
+  trig-first = first-proper eh {t = enter (ev m trig env₀) (c ⊕ [ ix 1 ])} T₁
 
   -- What a lanes' begin of a binder timer's instant leans on: a lanes'
   -- begin of its name no later, before the binder's end, or an outer value

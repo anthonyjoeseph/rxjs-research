@@ -21,6 +21,7 @@ open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
 import Relation.Nullary as Nl
 open import Data.List.Relation.Unary.Any using (there)
+open import Data.List.Relation.Unary.All using (_∷_)
 
 open import Tree using (Obs; FlatOp)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_; instant)
@@ -33,7 +34,7 @@ open import denotation.Laws.Truth using (instant-⊕)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; begin)
 open import simultaneous.Routed using (Held; Early; Placed; ExI; atI; pastI)
-open import simultaneous.HeldBase using (EnvHeld; module FlatHots; IH; Fresh; FirstBegun; ann-hot-end; ev-undone; eh-u)
+open import simultaneous.HeldBase using (EnvHeld; module FlatHots; IH; Fresh; FirstBegun; Ann; ann-hot-end; ev-undone; eh-u)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.HeldConnect using (early-inst)
 open import simultaneous.HeldSrc using (module CombSrc)
@@ -47,7 +48,7 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 
 -- A begin moves its route, so it is no frame mark.
 begin-moves : ∀ {B} n → (∀ r → count {B} r (instEmit (mark begin) n) ≡ r) → ⊥
-begin-moves n h with beg-open (n , 0) n
+begin-moves {B} n h with beg-open {B} (n , 0) n
 ... | k , e with trans (sym e) (h (n , 0))
 ...   | ()
 
@@ -116,7 +117,7 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     first {b} {n} x nx J wt {yE} aE iy iE κ =
       let (mx , nF) = take-in x in
       [ (λ rd → let (k₀ , eb , σk₀) = HR.src-vis (proj₁ rd) tt in at k₀ eb (proj₁ σk₀) nF)
-      , (λ (sv , _) → ⊥-elim (begin-moves n sv)) ]′ (rows-vis mx)
+      , (λ (sv , _) → ⊥-elim (begin-moves {B} n sv)) ]′ (rows-vis mx)
       where
         at : ∀ k₀ → b ≡ HR.shift k₀ → Sh k₀ (out (instEmit (mark begin) n)) → Nl.¬ TB.Failed b → ⊥
         at k₀ eb sk₀ nF =
