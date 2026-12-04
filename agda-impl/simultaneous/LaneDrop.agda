@@ -78,6 +78,7 @@ open import simultaneous.LaneHelp using (cnt-stable; begin-nm; bproj-++; bproj-d
   run-in-order; timer-later)
 
 open import simultaneous.LaneDead using (module LaneDead)
+open import simultaneous.LaneFirst using (under-root)
 
 module LaneDrop (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
                (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)
