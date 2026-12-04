@@ -38,7 +38,7 @@ open import denotation.Laws.HotInv using (lawful-hot)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful)
 open import simultaneous.InvReads using (inv-evʳ; lane-r; lsrc-reads; src-reads; extᵛ)
 open import simultaneous.SObs using (lone; module Elaborate; outerB; closeB; Flat)
-open import simultaneous.InstEmit using (instEmit; value; mark; begin; outerOpen; laneStart; laneDone; outerDone; completed; valuesOf)
+open import simultaneous.InstEmit using (instEmit; value; mark; begin; outerOpen; laneStart; laneDone; outerDone; completed; valuesOf; Mark)
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Relations using (Met; values)
 open import simultaneous.Routed using (Held; Early; Placed; ExI; atI; pastI; ex-exI; exI-ext; cnt; nameOf; nm; nm-inst; cl-end)
@@ -472,14 +472,39 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     q-skip : Quiet skip
     q-pin  : ∀ {r} → Quiet (pin r)
 
+  -- An outer's mark a reader opens on: its value's, or its completion.
+  data OuterOpen : Mark → Set where
+    oo-open : OuterOpen outerOpen
+    oo-done : OuterOpen completed
+
+  -- NO READER'S OPENING ROW LIES UNDER A QUIET ROW OF A TIMER BINDER'S
+  -- INSTANT: under a mark or a silent row the outer and the lanes send no
+  -- value and no end (each program's `IH.echo`), and each opening row
+  -- answers one, lying under it.
   postulate
-    -- NO READER'S OPENING ROW LIES UNDER A QUIET ROW OF A TIMER BINDER'S
-    -- INSTANT: under a mark or a silent row the outer and the lanes send
-    -- no value and no end (`EnvHeld.echo`), and each opening row answers
-    -- one.
-    opener-quiet : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z e₀} → (Z , e₀) ∈ rest → Opener e₀ → ¬ ExI cs′ Z
-                 → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-                 → ∀ {y e′} → Proper (Ann (EnvHeld.bound eh J)) y e′ → Quiet e′ → y ⊑ Z → instant y ≡ cascade t e l → ⊥
+    -- A lane's closing row answers the lane program's value or end, and
+    -- lies below it (`RV.Lane`, `lane-begins`); the lane program echoes.
+    lane-quiet : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z x} → (Z , out (Ln x)) ∈ rest → LRow x → ¬ ExI cs′ Z
+                → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
+                → ∀ {y e′} → Proper (Ann (EnvHeld.bound eh J)) y e′ → Quiet e′ → y ⊑ Z → instant y ≡ cascade t e l → ⊥
+    -- The outer's opening mark answers the trigger's value or end, below
+    -- it (`ro-row`, `outer-shown`); the trigger echoes as its source does.
+    outer-quiet : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z mk n′} → (Z , out (just (inj₁ (outerB , instEmit (mark mk) n′)))) ∈ rest → OuterOpen mk
+                → ¬ ExI cs′ Z
+                → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
+                → ∀ {y e′} → Proper (Ann (EnvHeld.bound eh J)) y e′ → Quiet e′ → y ⊑ Z → instant y ≡ cascade t e l → ⊥
+    -- The closer's mark answers the outer's end, below it.
+    close-quiet : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z n′} → (Z , out (just (inj₁ (closeB , instEmit (mark outerDone) n′)))) ∈ rest → ¬ ExI cs′ Z
+                → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
+                → ∀ {y e′} → Proper (Ann (EnvHeld.bound eh J)) y e′ → Quiet e′ → y ⊑ Z → instant y ≡ cascade t e l → ⊥
+
+  opener-quiet : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z e₀} → (Z , e₀) ∈ rest → Opener e₀ → ¬ ExI cs′ Z
+                → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
+                → ∀ {y e′} → Proper (Ann (EnvHeld.bound eh J)) y e′ → Quiet e′ → y ⊑ Z → instant y ≡ cascade t e l → ⊥
+  opener-quiet rx₀ mx zi (o-lane lr) = lane-quiet rx₀ mx zi lr
+  opener-quiet rx₀ mx zi o-outer     = outer-quiet rx₀ mx zi oo-open
+  opener-quiet rx₀ mx zi o-done      = outer-quiet rx₀ mx zi oo-done
+  opener-quiet rx₀ mx zi o-close     = close-quiet rx₀ mx zi
 
   -- A TIMER BINDER'S ROW A READER'S OPENING ROW LIES UNDER IS SHOWN THERE,
   -- or one of its instant is: a value, the annotation's end, or the end

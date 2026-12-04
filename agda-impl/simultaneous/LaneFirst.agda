@@ -235,11 +235,11 @@ module LaneFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   -- binder bound outside it has no row of the instant; one bound inside it
   -- echoes the binders bound outside it.
   echo-go : ∀ fuel {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-          → ∀ k {yf ef} → Ann (EnvHeld.bound eh J) yf ef → Fits k ef → instant yf ≡ cascade t e l
+          → ∀ k {yf ef} → Proper (Ann (EnvHeld.bound eh J)) yf ef → Fits k ef → instant yf ≡ cascade t e l
           → (∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs′ y)
           → ∀ {Y} (j : Y ∈ Γ) → L.length Γ ℕ.≤ fuel ℕ.+ pos j → ∀ {y e′} → Ann (EnvHeld.bound eh j) y e′ → yf ⊑ y → Fits k e′
   echo-vis : ∀ fuel {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-           → ∀ k {yf ef} → Ann (EnvHeld.bound eh J) yf ef → Fits k ef → instant yf ≡ cascade t e l
+           → ∀ k {yf ef} → Proper (Ann (EnvHeld.bound eh J)) yf ef → Fits k ef → instant yf ≡ cascade t e l
            → (∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs′ y)
            → ∀ {Y} (j : Y ∈ Γ) → L.length Γ ℕ.≤ fuel ℕ.+ pos j → ∀ {y e′} → Ann (EnvHeld.bound eh j) y e′ → yf ⊑ y → Visible e′
            → Fits k e′
@@ -250,7 +250,7 @@ module LaneFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
 
   echo-vis zero    J w k fa fk fi ex j le a u v = ⊥-elim (ℕP.≤⇒≯ le (pos-< j))
   echo-vis (suc f) J w k {yf} {ef} fa fk fi ex j le {e′ = e′} a (zs , refl) v with ℕP.<-cmp (pos j) (pos J)
-  ... | tri< lt _ _ = EnvHeld.echo eh j k {yf} nh prem a (zs , refl)
+  ... | tri< lt _ _ = EnvHeld.echo eh j k {yf} (outside-of Γ BR j J lt (ef , fa)) nh prem a (zs , refl)
     where
       b = EnvHeld.bound eh j
       nh : ¬ (yf ⊑ Bound.at b)
@@ -264,8 +264,8 @@ module LaneFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   ...   | same = own zs a
     where
       own : ∀ ws {e″} → Ann (EnvHeld.bound eh J) (yf ⊕ ws) e″ → Fits k e″
-      own [] ay = subst (Fits k) (sym (InvAt.func (IAn J) (subst (λ z → Ann (EnvHeld.bound eh J) z _) (⊕-identityʳ yf) ay) fa)) fk
-      own (w′ ∷ ws) ay = ⊥-elim (unflat (IAn J) fa ay (≺-ext yf ws) (w′ ∷ ws , refl))
+      own [] ay = subst (Fits k) (sym (InvAt.func (IAn J) (subst (λ z → Ann (EnvHeld.bound eh J) z _) (⊕-identityʳ yf) ay) (proj₁ fa))) fk
+      own (w′ ∷ ws) ay = ⊥-elim (unflat (IAn J) (proj₁ fa) ay (≺-ext yf ws) (w′ ∷ ws , refl))
 
   -- A begin row fits its instant's kind.
   begin-fits : ∀ {Y n} (x : AIE Y) → proj₂ x ≡ just (instEmit (mark begin) n) → Fits (begins n) (out x)
@@ -305,7 +305,7 @@ module LaneFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
 
       from-first : ∀ {y₀ e₀} → Ann (EnvHeld.bound eh J) y₀ e₀ → y₀ ⊑ y′ → yf ≼ y₀ → yf ≺ y′ × (∀ ys → y′ ≡ yf ⊕ ys → ⊥)
       from-first {y₀} a₀ u₀ le₀ with yf ≟ᵖ y₀
-      ... | yes refl = ⊥-elim (fits-stop (echo-go (L.length Γ) J w (begins n) fa (begin-fits af fb) fi ex Js (ℕP.m≤m+n _ (pos Js)) ay u₀) st)
+      ... | yes refl = ⊥-elim (fits-stop (echo-go (L.length Γ) J w (begins n) (ann-proper (EnvHeld.bound eh J) fa tt) (begin-fits af fb) fi ex Js (ℕP.m≤m+n _ (pos Js)) ay u₀) st)
       ... | no ne    = ≺-≼-≺ {yf} {y₀} {y′} lt (⊑-≼ u₀)
                      , λ ys q → ⊑-≼ u₀ (subst (_≺ y₀) (sym q) (to≺ (yf ⊕ ys) y₀ (<ᵖ-apart yf y₀ ys (from≺ yf y₀ lt)
                          λ ws q′ → unflat (IAn J) fa a₀ lt (ws , q′))))
@@ -314,15 +314,15 @@ module LaneFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
           lt = [ (λ x → x) , (λ q → ⊥-elim (ne q)) ]′ (≼-split le₀)
 
       -- A silent row of the timer binder has no stop under it.
-      at-row : ∀ e₀ {y₀} → Ann (EnvHeld.bound eh J) y₀ e₀ → y₀ ⊑ y′ → instant y₀ ≡ cascade t e l → yf ≺ y′ × (∀ ys → y′ ≡ yf ⊕ ys → ⊥)
+      at-row : ∀ e₀ {y₀} → Proper (Ann (EnvHeld.bound eh J)) y₀ e₀ → y₀ ⊑ y′ → instant y₀ ≡ cascade t e l → yf ≺ y′ × (∀ ys → y′ ≡ yf ⊕ ys → ⊥)
       at-row skip    a₀ u₀ i₀ = ⊥-elim (quiet-stop (echo-go (L.length Γ) J w quiet a₀ f-skip i₀ ex Js (ℕP.m≤m+n _ (pos Js)) ay u₀) st)
       at-row (pin _) a₀ u₀ i₀ = ⊥-elim (quiet-stop (echo-go (L.length Γ) J w quiet a₀ f-pin i₀ ex Js (ℕP.m≤m+n _ (pos Js)) ay u₀) st)
-      at-row (out _) a₀ u₀ i₀ = from-first a₀ u₀ (first a₀ tt i₀)
-      at-row end     a₀ u₀ i₀ = from-first a₀ u₀ (first a₀ tt i₀)
+      at-row (out _) a₀ u₀ i₀ = from-first (proj₁ a₀) u₀ (first (proj₁ a₀) tt i₀)
+      at-row end     a₀ u₀ i₀ = from-first (proj₁ a₀) u₀ (first (proj₁ a₀) tt i₀)
 
       go : Timed y′ → yf ≺ y′ × (∀ ys → y′ ≡ yf ⊕ ys → ⊥)
       go (timed J′ r₀ u₀ i₀ w′ r′) with timed-one J J′ (out af , ann-proper (EnvHeld.bound eh J) fa tt) fi w r₀ (trans i₀ r′) w′ (trans (sym iy) r′)
-      ... | same = at-row (proj₁ r₀) (proj₁ (proj₂ r₀)) u₀ (trans i₀ iy)
+      ... | same = at-row (proj₁ r₀) (proj₂ r₀) u₀ (trans i₀ iy)
 
   -- Instants are equal or not.
   inst-dec : ∀ i j → (i ≡ j) ⊎ (i ≡ j → ⊥)

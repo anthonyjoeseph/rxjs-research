@@ -262,17 +262,18 @@ or silent row; under the end past the binder's drop, a lane in its burst,
 the outer or the closer meets the instant held. Settled by proving them,
 or a program refuting one.
 
-Members: `opener-quiet`, `begin-copied`, `burst-dropped`, `close-dropped`.
+Members: `lane-quiet`, `outer-quiet`, `close-quiet`, `begin-copied`, `burst-dropped`, `close-dropped`.
 
 #### WHAT AN ELABORATED PROGRAM SENDS
 
-Under a binder row it did not subscribe under, an elaborated program's
-rows fit the row's kind (silent, a begin of its instant, a mark); it sends
-no top-level mark. Open per former; a scan's `unpark` under a begin is
-settled by `FlatPark` and `HeldReal.live-at`. Settled by the per-former
-induction, or a program sending a value under a mark.
+Per former, from its children: under a binder row it did not subscribe
+under, a program's rows fit the row's kind (silent, a begin of its
+instant, a mark); it sends no top-level mark. Only a read shows a row
+under a binder's; a scan's `unpark` under a begin is settled by `FlatPark`
+and `HeldReal.live-at`. Settled per leaf, or by a former sending a value
+under a mark.
 
-Members: `echo-elab`, `plain-elab`.
+Members: `echo-connected`, `plain-connected`, `echo-connect`, `plain-connect`, `echo-flatMap`, `plain-flatMap`, `echo-scan`, `plain-scan`, `echo-take`, `plain-take`, `echo-map`, `plain-map`, `echo-lim`, `plain-lim`, `echo-next`, `plain-next`, `echo-cold`, `plain-cold`, `echo-of`, `echo-empty`.
 
 #### THE BATCH RANK
 
