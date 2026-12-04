@@ -236,10 +236,9 @@ record EnvHeld {Γ Δ} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env :
     worlds : ∀ {X} (i : X ∈ Γ) {y e} → Ann (bound i) y e → W (Outside Γ (λ j → Rows (bound j)) i) (Bound.at (bound i) ⊕ [ ix 1 ]) y
     outside : ∀ {X} (i : X ∈ Γ) {h} → Outside Γ (λ j → Rows (bound j)) i h → Hots (Bound.env (bound i)) h
     -- Under a row its source did not subscribe under, a binder's rows fit
-    -- what the binders bound outside it send there.
-    -- REFUTED: without the row premise, by `of` read as the outermost
-    --   binder: under its value's own annotated position no binder sends
-    --   anything, and the value fits no mark.
+    -- what the binders bound outside it send there.  The row premise is
+    -- needed: under the value of `of` read as the outermost binder no
+    -- binder sends anything, and the value fits no mark.
     echo : ∀ {X} (i : X ∈ Γ) k {h} → Outside Γ (λ j → Rows (bound j)) i h → Nl.¬ (h ⊑ Bound.at (bound i)) → (∀ {y} → Outside Γ (Off (λ j → Ann (bound j)) k h) i y → ⊥)
          → ∀ {y e} → Ann (bound i) y e → h ⊑ y → Fits k e
     -- A binder's source is elaborated, not wrapped.
