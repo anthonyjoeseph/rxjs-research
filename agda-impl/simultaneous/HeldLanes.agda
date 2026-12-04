@@ -570,9 +570,9 @@ module CombLanes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
 
   module QC = Count _≟ᵖ_ (rowKind markQue op) Own OpenMark (LaneMark laneStart) que
 
-  private
-    shown-at : ∀ {z′ e″ k e} → M z′ e″ → z′ ≡ k × e″ ≡ e → M k e
-    shown-at mo (refl , refl) = mo
+  -- A source row shown at a position is the source's row there.
+  shown-at : ∀ {z′ e″ k e} → M z′ e″ → z′ ≡ k × e″ ≡ e → M k e
+  shown-at mo (refl , refl) = mo
 
   -- PAST ITS ROWS, THE SCAN MEETS EVERY VISIBLE ROW OF THE SOURCE BEFORE `z`.
   Catch : List Row → Pos → Set

@@ -257,7 +257,7 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   open FlatHots m ρ op f s env p
   open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
     using (I-M; named; g₃; I₁; I₃; ok₀′; mq′; toM; outer-shown; lane-shown; module OS; module LS; close-sent; close-marks)
-  open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (RO; module RV; σ₃-lane; sub-at)
+  open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (RO; module RV; σ₃-lane; sub-at; shown-at)
   open LaneRoutes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (σ₃-before)
   open CombFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lane-first; sub-lean; sub-past; lane-named)
 
@@ -310,9 +310,6 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   tg-inj : ∀ {b} {x x′ : IE B} → Tg b x ≡ Tg b x′ → x ≡ x′
   tg-inj refl = refl
 
-  shown : ∀ {z′ e″ k e} → M z′ e″ → z′ ≡ k × e″ ≡ e → M k e
-  shown mo (refl , refl) = mo
-
   Before : Pos → Pos → Pos → Set
   Before n q yE = Σ Pos λ q′ → Σ Branch λ br′ → M q′ (out (just (inj₁ (br′ , instEmit (mark begin) n)))) × q′ ≼ q × q′ ≺ yE
 
@@ -321,14 +318,14 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   lift-o : ∀ {q a w n} → M q (out a) → σ₁ w (out (instEmit (mark begin) n)) → (w ⊕ [ sub OS.J ]) ≼ q
          → ∀ {Y} (J : Y ∈ Γ) {yE} → Ann (EnvHeld.bound eh J) yE end → w ≺ yE → Nl.¬ Nl.¬ Before n q yE
   lift-o {w = w} mq σw wq J {yE} aE wE κ = outer-shown σw (mq′ mq) wq λ (_ , _ , mo , _ , _ , pn) →
-    κ (w ⊕ [ sub OS.J ] , outerB , shown (toM mo) (pn refl) , wq , past-sub (⊑-snoc⁺ w) (≺→≼ {w} {yE} wE) (off-σ₁ σw J aE))
+    κ (w ⊕ [ sub OS.J ] , outerB , shown-at (toM mo) (pn refl) , wq , past-sub (⊑-snoc⁺ w) (≺→≼ {w} {yE} wE) (off-σ₁ σw J aE))
 
   -- A LANE BEGIN BEFORE A SOURCE ROW, BEFORE A BINDER'S END, IS ONE THE
   -- SOURCE MET there.
   lift-l : ∀ {q a w n} → M q (out a) → σ₃ w (out (instEmit (mark begin) n)) → (w ⊕ [ sub LS.J ]) ≼ q
          → ∀ {Y} (J : Y ∈ Γ) {yE} → Ann (EnvHeld.bound eh J) yE end → w ≺ yE → Nl.¬ Nl.¬ Before n q yE
   lift-l {w = w} mq σw wq J {yE} aE wE κ = lane-shown σw (mq′ mq) wq λ (_ , _ , mo , _ , _ , pn) →
-    κ (w ⊕ [ sub LS.J ] , laneB , shown (toM mo) (pn refl) , wq , past-sub (⊑-snoc⁺ w) (≺→≼ {w} {yE} wE) (off-σ₃ σw J aE))
+    κ (w ⊕ [ sub LS.J ] , laneB , shown-at (toM mo) (pn refl) , wq , past-sub (⊑-snoc⁺ w) (≺→≼ {w} {yE} wE) (off-σ₃ σw J aE))
 
   mono-o : ∀ {w y e e′} → σ₁ w e → σ₁ y e′ → w ≼ y → (w ⊕ [ sub OS.J ]) ≼ (y ⊕ [ sub OS.J ])
   mono-o {w} {y} σw σy wy with ≼-split {w} {y} wy
@@ -368,7 +365,7 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
       [ (λ (v , a′ , k , σv , vS , ivS) → κ (inj₂ (v , a′ , k , σv , ≺→≼ {v} {b} (≺-trans {v} {S} {b} vS Sb) , trans ivS iSb)))
       , (λ (q₀ , a₀ , w , x₀ , rn₀ , nc₀ , lw , wS , wE) → κ (inj₁
           ( w
-          , σ₃-before x₀ rn₀ (subst (λ z → RV.Lane op q₀ a₀ w (out (instEmit (mark begin) z))) nm lw) nc₀ (≺-trans {w} {S} {b} wS Sb) σb (λ ())
+          , σ₃-before x₀ rn₀ (subst (λ z → RV.Lane op q₀ a₀ w (out (instEmit (mark begin) z))) nmS lw) nc₀ (≺-trans {w} {S} {b} wS Sb) σb (λ ())
           , ≺→≼ {w} {b} (≺-trans {w} {S} {b} wS Sb)
           , wE))) ]′
     where
@@ -379,8 +376,8 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
       iSb = sym (cong instant rb)
       iSb′ : instant b ≡ instant S
       iSb′ = cong instant rb
-      nm : nameOf S ≡ n
-      nm = trans (inst-name {S} {b} iSb) (sym (lane-named xo l))
+      nmS : nameOf S ≡ n
+      nmS = trans (inst-name {S} {b} iSb) (sym (lane-named xo l))
 
   -- A LANES' BEGIN OF A BINDER TIMER'S INSTANT, outside the exempt
   -- instants, LEANS ON AN EARLIER ONE: its lane's first begin, where the

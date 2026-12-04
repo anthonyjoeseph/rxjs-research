@@ -6,12 +6,12 @@
 -- or at its value's `ix 1`.
 module simultaneous.LaneRooted where
 
-open import Data.List using ([]; _∷_; [_])
+open import Data.List using ([]; [_])
 open import Data.Maybe using (nothing; just)
 open import Data.Nat using (ℕ; _<_)
 open import Data.Nat.Induction using (<-wellFounded)
 open import Induction.WellFounded using (Acc; acc)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product using (_,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong)
 open import Relation.Nullary using (¬_; yes; no)
 

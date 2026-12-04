@@ -98,7 +98,7 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   open FlatHots m ρ op f s env p
   open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
   open CombFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lane-first; lane-done-begun; lane-named)
-  open CombBegun m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (opens₁; trig-first; off-σ₁; ex-trig; ex-σ₁; shown)
+  open CombBegun m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (opens₁; trig-first; off-σ₁; ex-trig; ex-σ₁)
   open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
   open LaneRoutes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
   open LaneHold m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
@@ -599,7 +599,7 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
           κ ( w ⊕ [ sub OS.J ]
             , subst (λ n → (w ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark begin) n))))) ∈ rx₁)
                 (sym (nameOf-rl {r ⊕ [ sub OS.J ]} {r} ([ sub OS.J ] , refl)))
-                (in-prefix rx₁ mx (run-has (InvAt.func I-M) mx (shown (toM mo) (pn refl)) tt tt (≺→≼ {w ⊕ [ sub OS.J ]} {r ⊕ [ sub OS.J ]} wr) (∈-++⁺ʳ rx₁ (here refl))) wr)
+                (in-prefix rx₁ mx (run-has (InvAt.func I-M) mx (shown-at (toM mo) (pn refl)) tt tt (≺→≼ {w ⊕ [ sub OS.J ]} {r ⊕ [ sub OS.J ]} wr) (∈-++⁺ʳ rx₁ (here refl))) wr)
             , past-sub {w} {w ⊕ [ sub OS.J ]} {yE} ([ sub OS.J ] , refl) (≺→≼ {w} {yE} wE) (off-σ₁ σw J aE))
     where
       mr : M (r ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , opening {A} {B} v))))

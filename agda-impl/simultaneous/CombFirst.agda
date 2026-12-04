@@ -10,7 +10,7 @@
 module simultaneous.CombFirst where
 
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; [_]; _++_)
+open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Maybe using (Maybe)
@@ -49,7 +49,6 @@ open import simultaneous.LaneChain using (module Chains)
 open import simultaneous.LaneRooted using (module Roots)
 open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.Reach using (module Reached)
-open import simultaneous.Relations using (Met)
 open import simultaneous.Layers using (run-row)
 open import simultaneous.HeldScanned using (run-before)
 open import simultaneous.HeldJoin using (cnt-begin)
