@@ -54,7 +54,7 @@ open import simultaneous.HeldBase using (EnvHeld; module FlatHots; IH; Fresh; sh
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.Instants using (_≺ⁱ_; instant-≺; irrⁱ; triⁱ; transⁱ)
+open import simultaneous.Instants using (_≺ⁱ_; instant-≺; triⁱ; transⁱ)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.DenRows using (merge-out)
 open import simultaneous.RealView using (module View; lane-at; lane-fwd; join-in; join-shows; cutat-up)

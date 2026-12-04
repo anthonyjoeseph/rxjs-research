@@ -5,7 +5,7 @@
 -- body subscribed outside every binder's last gap.
 module simultaneous.HeldConnBind where
 
-open import Data.List using (List; _∷_; [_])
+open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
@@ -66,11 +66,10 @@ open import simultaneous.HeldBase using (AShown; a-value; a-end; GapIn; Gap; Ann
 open import simultaneous.HeldRead using (s₀; Src; ann-row; ann-end; module AnnConn; ann-just; ann-none)
 open import simultaneous.HeldBack using (ann-last; src-ann-end)
 open import simultaneous.HeldComb using () renaming (run-row to run-row⁺)
-open import simultaneous.HeldBase using (Rows; Outside; module Binds; Binders; Off; Fits; Wrap; ACarried; ac-out; ac-end; BegunD; OpensD; shows-ev; carried-vis)
+open import simultaneous.HeldBase using (Rows; Outside; module Binds; Binders; Off; Fits; Wrap; ACarried; ac-out; ac-end; BegunD; shows-ev; carried-vis)
 open import simultaneous.Routed using (ExI; atI; pastI; nameOf; nm)
-open import simultaneous.Readings using (rootOf)
 open import Data.Sum using ([_,_]′)
-open import denotation.Position using (fired; _▸_; instant; cascade; Path; _∙_)
+open import denotation.Position using (fired; _▸_; instant; cascade)
 open import simultaneous.InstEmit using (instEmit; mark; begin)
 open import simultaneous.InvReads using (inv-evʳ; ann-reads; elab-reads)
 open import simultaneous.WorldInst using (w-map)
@@ -85,7 +84,8 @@ open import Data.Bool.Properties using (T-≡)
 open import Function using (Equivalence)
 open import simultaneous.HeldBack using (src-ann)
 open import simultaneous.HeldRead using (nameOf-rl)
-open import simultaneous.HeldBase using (Opens; root-inst; exI-at)
+open import simultaneous.HeldBase using (root-inst; exI-at)
+open import simultaneous.OpensHeld using (Opens; opens-held)
 open import simultaneous.Routed using (Carried; c-end; exI-ext)
 
 -- A connect's annotated source, read at its own subscription.
@@ -284,7 +284,7 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   IS = inv-ev m (elab ρ s) env g (s₀ nb) ok₂
 
   OS : Opens (Src nb) (s₀ nb) cs
-  OS = IH.opens hs env cs g eh (s₀ nb) ok₂ fr₂ ep₂
+  OS = opens-held (ev m (elab ρ s) env) (s₀ nb) IS (IH.holds hs env cs g eh (s₀ nb) ok₂ fr₂ ep₂)
 
   -- A carried annotated row's source row, at or above it.
   Row : Pos → Set
@@ -315,7 +315,7 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
       noext (l ∷ ls) eq = InvAt.flat IS sb (subst (λ z → Src nb z e₀) eq sw)
 
   -- THE NEW BINDER'S CARRIED ROW, outside the exempt instants, FOLLOWS
-  -- A BEGIN OF ITS INSTANT: its source's row does (`IH.opens`), and the
+  -- A BEGIN OF ITS INSTANT: its source's row does (`opens-held`), and the
   -- annotation copies the source's begin below it.
   opens-new : ∀ {y e} → AnnAt m ρ s env p y e → ACarried e → Nl.¬ ExI (p ∷ cs) y
             → Nl.¬ Nl.¬ Σ Pos λ w → Σ Routes λ r → AnnAt m ρ s env p w (out (r , just (instEmit (mark begin) (nameOf y)))) × w ≺ y × instant w ≡ instant y
@@ -380,37 +380,25 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   bg (there i)   (here refl) = begun-old i
   bg (there i)   (there J) a c nx = EnvHeld.begun eh i J a c (λ x → nx (pastI x))
 
-  op : ∀ {X} (i : X ∈ A ∷ Γ) {y e} → Ann (bd i) y e → ACarried e → Nl.¬ ExI (p ∷ cs) y
-     → Nl.¬ Nl.¬ Σ Pos λ w → Σ Routes λ r → Ann (bd i) w (out (r , just (instEmit (mark begin) (nameOf y)))) × w ≺ y × instant w ≡ instant y
-  op (here refl) = opens-new
-  op (there i) a c nx = EnvHeld.opens eh i a c (λ x → nx (pastI x))
-
-  eh′ = record { bound = bd ; apart = ap ; worlds = wd ; outside = od ; echo = ec ; plain = pn ; begun = bg ; opens = op }
+  eh′ = record { bound = bd ; apart = ap ; worlds = wd ; outside = od ; echo = ec ; plain = pn ; begun = bg }
 
   fr′ : Fresh eh′ (p ⊕ [ ix 0 ])
   fr′ = (body-fresh m ρ s env g p ok , proj₁ (Adm.bare ad fr (λ ())))
       , λ { (here refl) → ≺-ext p L.[] ; (there ci) → proj₂ (Adm.bare ad fr (λ ())) ci }
 
--- A CONNECT KEEPS ITS BEGINS AHEAD OF A BINDER TIMER'S END: its rows are
--- its body's, held under the binders widened by the new one.
-postulate
-  begun-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
-                → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
-                → ∀ env cs → GoodEnv env → (eh : EnvHeld ρ env cs) → BegunD eh (ev m (elab ρ (connect s b)) env)
-
--- A CONNECT KEEPS A BEGIN AHEAD OF ITS CARRIED ROWS: they are its body's,
--- exempt in no instant the connect is not, and a body row before a
--- visible connect row is the connect's.
+-- A connect's body is exempt in no instant the connect is not.
 conn-exI : ∀ p {cs y} → Nl.¬ ExI (p ∷ cs) y → Nl.¬ ExI ((p ⊕ [ ix 0 ]) ∷ p ∷ cs) y
 conn-exI p nx (atI r)   = nx (atI (trans r (rootOf-ext p [ ix 0 ])))
 conn-exI p nx (pastI e) = nx e
 
-opens-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
+-- A CONNECT KEEPS ITS BEGINS AHEAD OF A BINDER TIMER'S END: its rows are
+-- its body's, held under the binders widened by the new one.
+begun-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
               → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
-              → ∀ env cs → GoodEnv env → (eh : EnvHeld ρ env cs) → OpensD eh (ev m (elab ρ (connect s b)) env)
-opens-connect nothing ρ s b hs hb env cs g eh p ok fr ep {y} (Connecting.body xb , rr) c nx k =
-  IH.opens (hb _) _ (p ∷ cs) (good-cons L g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ (early-inst [ ix 0 ] ep) xb c (conn-exI p nx)
-    λ (w , xw , wy , iw) → k (w , ConnRun.lift S F Is IF p ok sh (Connecting.body xb , rr) (carried-vis c) xw wy , wy , iw)
+              → ∀ env cs → GoodEnv env → (eh : EnvHeld ρ env cs) → BegunD eh (ev m (elab ρ (connect s b)) env)
+begun-connect nothing ρ s b hs hb env cs g eh p ok fr ep {y} (Connecting.body xb , rr) c nx J wt aE iy iE k =
+  IH.begun (hb _) _ (p ∷ cs) (good-cons L g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ (early-inst [ ix 0 ] ep) xb c (conn-exI p nx) (there J) wt aE iy iE
+    λ (w , xw , wy , wE , iw) → k (w , ConnRun.lift S F Is IF p ok sh (Connecting.body xb , rr) (carried-vis c) xw wy , wy , wE , iw)
   where
     open ConnBind nothing ρ s hs env cs g eh p ok fr ep
     S = ⟦ annotate (elab ρ s) ⟧ env
@@ -422,9 +410,9 @@ opens-connect nothing ρ s b hs hb env cs g eh p ok fr ep {y} (Connecting.body x
     L = src-lawful {s = S} {F = F} Is IF p ok
     ok₀ = body-ok {s = S} {F = F} Is IF p ok
     sh = shows-ev nothing (annotate (elab ρ s)) env g (p ⊕ [ ix 1 ]) (ok-step p ok)
-opens-connect (just n) ρ s b hs hb env cs g eh p ok fr ep {y} (Connecting.body xb , rr) c nx k =
-  IH.opens (hb _) _ (p ∷ cs) (good-cons L g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ (early-inst [ ix 0 ] ep) xb c (conn-exI p nx)
-    λ (w , xw , wy , iw) → k (w , ConnRun.lift S F Is IF p ok sh (Connecting.body xb , rr) (carried-vis c) xw wy , wy , iw)
+begun-connect (just n) ρ s b hs hb env cs g eh p ok fr ep {y} (Connecting.body xb , rr) c nx J wt aE iy iE k =
+  IH.begun (hb _) _ (p ∷ cs) (good-cons L g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ (early-inst [ ix 0 ] ep) xb c (conn-exI p nx) (there J) wt aE iy iE
+    λ (w , xw , wy , wE , iw) → k (w , ConnRun.lift S F Is IF p ok sh (Connecting.body xb , rr) (carried-vis c) xw wy , wy , wE , iw)
   where
     open ConnBind (just n) ρ s hs env cs g eh p ok fr ep
     S = approx n (annotate (elab ρ s)) env
@@ -436,12 +424,12 @@ opens-connect (just n) ρ s b hs hb env cs g eh p ok fr ep {y} (Connecting.body 
     L = src-lawful {s = S} {F = F} Is IF p ok
     ok₀ = body-ok {s = S} {F = F} Is IF p ok
     sh = shows-ev (just n) (annotate (elab ρ s)) env g (p ⊕ [ ix 1 ]) (ok-step p ok)
-opens-connect nothing  ρ s b hs hb env cs g eh p ok fr ep (Connecting.burst _ _ , _) ()
-opens-connect nothing  ρ s b hs hb env cs g eh p ok fr ep (Connecting.echo _ _ _ _ , _) ()
-opens-connect nothing  ρ s b hs hb env cs g eh p ok fr ep (Connecting.kept _ _ _ _ , _) ()
-opens-connect (just n) ρ s b hs hb env cs g eh p ok fr ep (Connecting.burst _ _ , _) ()
-opens-connect (just n) ρ s b hs hb env cs g eh p ok fr ep (Connecting.echo _ _ _ _ , _) ()
-opens-connect (just n) ρ s b hs hb env cs g eh p ok fr ep (Connecting.kept _ _ _ _ , _) ()
+begun-connect nothing  ρ s b hs hb env cs g eh p ok fr ep (Connecting.burst _ _ , _) ()
+begun-connect nothing  ρ s b hs hb env cs g eh p ok fr ep (Connecting.echo _ _ _ _ , _) ()
+begun-connect nothing  ρ s b hs hb env cs g eh p ok fr ep (Connecting.kept _ _ _ _ , _) ()
+begun-connect (just n) ρ s b hs hb env cs g eh p ok fr ep (Connecting.burst _ _ , _) ()
+begun-connect (just n) ρ s b hs hb env cs g eh p ok fr ep (Connecting.echo _ _ _ _ , _) ()
+begun-connect (just n) ρ s b hs hb env cs g eh p ok fr ep (Connecting.kept _ _ _ _ , _) ()
 
 held-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
              → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b) → IH m ρ (connect s b)
@@ -453,4 +441,3 @@ held-connect m ρ s b hs hb = ih
     placed-conn m (annotate (elab ρ s)) _ env g (λ { ((_ , a) , b) → a , λ {c} ci → b (there ci) }) p ok λ L ok₀ →
       IH.placed (hb _) _ (p ∷ cs) (good-cons L g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ (early-inst [ ix 0 ] ep))
   (begun-connect m ρ s b hs hb)
-  (opens-connect m ρ s b hs hb)

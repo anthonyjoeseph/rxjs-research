@@ -164,7 +164,7 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   eh₄ = record { bound = λ {X} i → EnvHeld.bound eh {X} i ; apart = λ {X} {Y} i j → EnvHeld.apart eh {X} {Y} i j
               ; worlds = λ {X} i → EnvHeld.worlds eh {X} i ; outside = λ {X} i → EnvHeld.outside eh {X} i
               ; echo = λ {X} i → EnvHeld.echo eh {X} i ; plain = λ {X} i → EnvHeld.plain eh {X} i
-              ; begun = λ {X} {Y} i j → EnvHeld.begun eh {X} {Y} i j ; opens = λ {X} i → EnvHeld.opens eh {X} i }
+              ; begun = λ {X} {Y} i j → EnvHeld.begun eh {X} {Y} i j }
 
   g₃ : GoodEnv env′
   g₃ = good-cons L₃ g₂
