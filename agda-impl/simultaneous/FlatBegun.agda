@@ -6,7 +6,7 @@
 -- instant follows one it sent before the binder's end (`first-comb`).
 module simultaneous.FlatBegun where
 
-open import Data.List using (List; []; _∷_; [_])
+open import Data.List using (List; []; _∷_; [_]; _++_)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (_∷_)
