@@ -17,6 +17,25 @@ open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 import Relation.Nullary as Nl
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; subst)
 open import Data.Empty using (⊥)
+open import Data.Bool using (true; false; _∧_)
+open import Relation.Nullary using (does; yes; no)
+open import Data.Bool.Properties using (T-≡)
+open import Function using (Equivalence)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; ∈-++⁺ˡ; ∈-∃++)
+open import Data.List.Relation.Unary.Any using (here)
+open import Data.List.Properties using (++-identityʳ; ++-assoc)
+open import Relation.Binary.PropositionalEquality using (cong)
+open import Data.Product using (proj₁)
+open import denotation.Events using (<ᵖ-apart)
+open import simultaneous.SObs using (Flat)
+open import simultaneous.Relations using (Met)
+open import simultaneous.Reach using (module Reached)
+open import simultaneous.HeldComb using (past; init; outRows; lay; laid-in; laid)
+open import simultaneous.HeldScanned using (run-before; run-init)
+open import simultaneous.Layers using () renaming (run-row to run-row∈)
+open import simultaneous.HeldIdle using (comb-in)
+open import simultaneous.WaitIdle using (outRows-++)
+open import simultaneous.FlatLanes using (end-last)
 
 open import Tree using (Obs; FlatOp; connect)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_; instant; cascade; fired; _▸_)
@@ -43,7 +62,7 @@ open import simultaneous.HeldRead using (nameOf-rl)
 open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; exI-at; IH; module FlatHots; shows-ev; Bound; Ann; Rows; Outside;
   ann-hot-end)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; annotate)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; annotate; begun)
 
 -- A connect's body is exempt in the instants the connect is.
 body-exI : ∀ p {cs y} → ExI ((p ⊕ [ ix 0 ]) ∷ cs) y → ExI (p ∷ cs) y
@@ -115,7 +134,7 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                  (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p))
                  (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
   open FlatHots m ρ op f s env p
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (I-M; named)
+  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (I-M; named; g₃)
 
   -- A BEGIN OF THE SCAN IS ONE A BRANCH'S BEGIN SENT, one lane below it.
   begin-src : ∀ {b n} → scanned b (out (instEmit (mark begin) n))
@@ -145,16 +164,61 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                  → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant q ≡ instant yE → instant yE ≡ cascade tm ev′ l′
                  → Nl.¬ Nl.¬ Σ Pos λ q′ → Σ Branch λ br′ → M q′ (out (just (inj₁ (br′ , instEmit (mark begin) n)))) × q′ ≼ q × q′ ≺ yE
 
-    -- THE SCAN SENDS A BRANCH'S BEGIN BELOW IT, OR SENT ONE OF ITS NAME
-    -- BEFORE IT: it ignores a begin only of the instant it is at, which a
-    -- begin it sent set it to.
-    comb-react : ∀ {q br n} → M q (out (just (inj₁ (br , instEmit (mark begin) n))))
-               → Nl.¬ Nl.¬ Σ Pos λ w → scanned w (out (instEmit (mark begin) n)) × (q ⊑ w ⊎ w ≺ q)
+    -- A SPENT SCAN SENT A BEGIN OF ITS INSTANT: an over spends it, and
+    -- every over of its source follows a begin, which the unspent scan
+    -- sent, setting its instant.
+    spent-begun : ∀ {rx} → Met M rx → Flat.spent (proj₁ (past op init rx)) ≡ true
+                → Nl.¬ Nl.¬ Σ Pos λ w → (w , out (instEmit (mark begin) (Flat.at (proj₁ (past op init rx))))) ∈ outRows op init rx
 
   -- Two rows of the scan's source lie apart.
   m-apart : ∀ {q′ q a a′} → M q′ (out a′) → M q (out a) → q′ ≺ q → Nl.¬ q′ ⊑ q
   m-apart {q′} mq′ mq lt ([] , refl) = ≺-irrefl {q′} (subst (q′ ≺_) (⊕-identityʳ q′) lt)
   m-apart mq′ mq lt (_ ∷ _ , refl) = InvAt.flat I-M mq′ mq
+
+  open Reached (ev m src env′) P I-M using (reach)
+
+  -- A begin the scan reads is sent, unless it is spent at the name.
+  begun-out : ∀ br n (st : Flat Pos) → (n ≡ Flat.at st × Flat.spent st ≡ true) ⊎ (proj₂ (begun {B} br n st) ≡ instEmit (mark begin) n ∷ [])
+  begun-out br n st with does (n ≟ᵖ Flat.at st) ∧ Flat.spent st in e
+  ... | false = inj₂ refl
+  ... | true with n ≟ᵖ Flat.at st
+  ...   | yes eq = inj₁ (eq , e)
+  ...   | no _ with e
+  ...     | ()
+
+  -- A row laid out under a run of the source lies before what follows it.
+  laid-before : ∀ {rx₁ q x w v} → Met M (rx₁ ++ (q , out x) ∷ []) → (w , out v) ∈ outRows op init rx₁ → M q (out x) → w ≺ q
+  laid-before {rx₁} {q} {w = w} mt wi mq with laid-in op init rx₁ wi
+  ... | laid r₁ {q₁} r₂ refl _ =
+    Equivalence.from T-≡ (<ᵖ-apart q₁ q (ix 1 ∷ _ ∷ []) (Equivalence.to T-≡ lt) (λ ys eq → m-apart mq₁ mq lt (ys , eq)))
+    where
+      i₁ = ∈-++⁺ʳ r₁ (here refl)
+      lt = run-before (r₁ ++ (q₁ , _) ∷ r₂) mt i₁
+      mq₁ = proj₁ (run-row∈ mt (∈-++⁺ˡ i₁))
+
+  snoc-nil : ∀ {X : Set} (r : List X) {x} → r ++ x ∷ [] ≡ [] → ⊥
+  snoc-nil []      ()
+  snoc-nil (_ ∷ _) ()
+
+  -- THE SCAN SENDS A BRANCH'S BEGIN BELOW IT, OR SENT ONE OF ITS NAME
+  -- BEFORE IT: it ignores a begin only of the instant it is spent at.
+  comb-react : ∀ {q br n} → M q (out (just (inj₁ (br , instEmit (mark begin) n))))
+             → Nl.¬ Nl.¬ Σ Pos λ w → scanned w (out (instEmit (mark begin) n)) × (q ⊑ w ⊎ w ≺ q)
+  comb-react {q} {br} {n} mq k = reach mq tt λ (rx₁ , mt) →
+    let st = proj₁ (past op init rx₁)
+        rows = trans (outRows-++ op init rx₁ ((q , out (just (inj₁ (br , instEmit (mark begin) n)))) ∷ []) (noend rx₁ mt))
+                     (cong (outRows op init rx₁ ++_) (++-identityʳ (lay q 0 (proj₂ (begun {B} br n st)))))
+        sh = λ {w} {v} (i : (w , out v) ∈ outRows op init rx₁ ++ lay q 0 (proj₂ (begun {B} br n st))) →
+               proj₁ (run-row∈ (comb-in m op src env′ P g₃ ok₃ mt) (subst ((w , out v) ∈_) (sym rows) i))
+    in [ (λ (eq , sp) → spent-begun (run-init rx₁ mt) sp λ (w , wi) →
+            k (w , subst (λ n′ → scanned w (out (instEmit (mark begin) n′))) (sym eq) (sh (∈-++⁺ˡ wi)) , inj₂ (laid-before mt wi mq)))
+       , (λ eo → k (q ⊕ (ix 1 ∷ ix 0 ∷ []) , sh (∈-++⁺ʳ (outRows op init rx₁) (subst (λ zs → (q ⊕ (ix 1 ∷ ix 0 ∷ []) , out (instEmit (mark begin) n)) ∈ lay q 0 zs) (sym eo) (here refl)))
+                  , inj₁ (ix 1 ∷ ix 0 ∷ [] , refl)))
+       ]′ (begun-out br n st)
+    where
+      noend : ∀ rx₁ → Met M (rx₁ ++ (q , out (just (inj₁ (br , instEmit (mark begin) n)))) ∷ []) → ∀ {c} → (c , end) ∈ rx₁ → ⊥
+      noend rx₁ mt i with ∈-∃++ i
+      ... | r₁ , r₂ , refl = snoc-nil r₂ (end-last I-M r₁ (subst (Met M) (++-assoc r₁ (_ ∷ r₂) _) mt))
 
   first : FirstBegun eh scanned P
   first {b} {n} x nx J wt {yE} aE ib iE κ = go (begin-src x)
