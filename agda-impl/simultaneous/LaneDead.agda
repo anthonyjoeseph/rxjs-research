@@ -476,7 +476,7 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
     -- A LANE SUBSCRIBED BEFORE A BINDER TIMER'S INSTANT THAT SENDS A ROW
     -- OF IT UNDER THE BINDER'S END BEGAN IT BEFORE THAT END: its program
-    -- did (`IH.begun`), and the lane copies its program's begins.
+    -- did (`IH.first`, `begun-of`), and the lane copies its program's begins.
     lane-begun : ∀ {Q a′ y x} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → LRow x → ¬ rootOf y ≡ rootOf (sub-at xo l)
                → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
                → ∀ {X} (J : X ∈ Γ) {t e l′} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l′)

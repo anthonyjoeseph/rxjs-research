@@ -1,9 +1,10 @@
 {-# OPTIONS --guardedness #-}
 
--- A READER KEEPS ITS BEGINS AHEAD OF A BINDER TIMER'S END: it copies
--- the binder's, which come first (`EnvHeld.begun`), and shows every
--- annotated row past its subscription; a begin no later than the
--- subscription shares the exempt instant.  The copy lies before the end too: the end is no row
+-- A READER KEEPS ITS FIRST BEGIN AHEAD OF A BINDER TIMER'S END: it
+-- copies the binder's begins, whose first comes before the end
+-- (`EnvHeld.first`), and shows every annotated row past its subscription;
+-- a begin no later than the subscription shares the exempt instant, and
+-- so does a join.  The copy lies before the end too: the end is no row
 -- under the binder's begin, since one binder's annotation is flat, a
 -- binder bound outside another has no row in an instant of the inner
 -- one's own timer, and an inner binder's world holds no row of an outer
@@ -34,7 +35,7 @@ open import simultaneous.InstEmit using (instEmit; mark; begin)
 open import simultaneous.Routed using (Carried; c-value; c-stop; c-over; c-done; c-end; ExI; atI; pastI; nameOf)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.HeldConnect using (rootOf-ext)
-open import simultaneous.HeldBase using (EnvHeld; Bound; Ann; Outside; IH; ih; BegunD; ACarried; ac-out; ac-end; begin-uncarried;
+open import simultaneous.HeldBase using (EnvHeld; Bound; Ann; Outside; IH; ih; FirstBegun; FirstD;
   root-inst; under-root; apart-at; module Binds; Fresh)
 open import simultaneous.HeldRead using (read-at; read-end-at)
 open import simultaneous.HeldReader using (module Reader; placed-connected; hots-one)
@@ -43,7 +44,10 @@ open import simultaneous.HeldShow using (module Show; to-rd)
 open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.HeldBase using (sandwich)
 open import denotation.Laws.Worlds using (⊕-identityʳ)
-open import denotation.Laws.Modulus using (≼-split; ≺-irrefl)
+open import denotation.Laws.Modulus using (≼-split; ≺-irrefl; ≼-refl; ≺→≼)
+open import simultaneous.Horizon using (past-sub)
+open import Data.Sum using (_⊎_)
+open import simultaneous.HeldRead using (Rl)
 open import denotation.Events using (<ᵖ-apart)
 open import denotation.EmissionSet using (_≼_)
 open import Data.Bool.Properties using (T-≡)
@@ -99,11 +103,6 @@ module ReadBegun {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env
   before : ∀ w {q e e′} → Ann b q e → w ≺ q → Ann b w e′ → Wv w ≺ q
   before w {q} {e} aq wq aw = past w wq λ l ls eq → InvAt.flat IA aw (subst (λ z → Ann b z e) eq aq)
 
-  -- The reader's begin, given the binder's past the subscription.
-  shown : ∀ {q y wb r} → q ⊑ y → p ≺ wb → Ann b wb (out (r , just (instEmit (mark begin) (nameOf q))))
-        → T′ (Wv wb) (out (instEmit (mark begin) (nameOf y)))
-  shown {wb = wb} {r} qy pw ab = subst (λ n → T′ (Wv wb) (out (instEmit (mark begin) n))) (sym (nameOf-rl qy)) (to-rd b p ng (Show.val-row b p ng pw ab))
-
   -- No binder's end lies under another's row in an instant of the end
   -- binder's own timer.
   over : ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
@@ -123,54 +122,58 @@ module ReadBegun {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env
       flat : ∀ {Y} {J′ : Y ∈ Γ} → SameIx i J′ → Ann (EnvHeld.bound eh J′) yE end → ⊥
       flat same aE′ = InvAt.flat IA aw (subst (λ z → Ann b z end) eq aE′)
 
-  Begun : Pos → Pos → Set
-  Begun y yE = Σ Pos λ w → T′ w (out (instEmit (mark begin) (nameOf y))) × w ≺ y × w ≺ yE × instant w ≡ instant y
+  -- A binder's end lies under no annotated row in its timer's instant.
+  off : ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
+      → ∀ {w yE r′} → Ann b w (out r′) → Ann (EnvHeld.bound eh J) yE end → instant w ≡ cascade tm ev′ l′ → w ≺ yE → Nl.¬ w ⊑ yE
+  off J wt {w} aw aE iw wE ([] , refl) = ≺-irrefl {w} (subst (w ≺_) (⊕-identityʳ w) wE)
+  off J wt aw aE iw wE (l ∷ ls , refl) = over J wt aw aE iw l ls refl
 
-  from : ∀ {q e y} → Ann b q e → ACarried e → p ≺ q → q ⊑ y → Nl.¬ ExI (p ∷ cs) y
+  postulate
+    -- A READER'S BEGIN NO ANNOTATED BEGIN SENT IS A JOIN, sent at the
+    -- first annotated row past the subscription, of an instant begun no
+    -- later than it: the subscription's own.
+    join-exempt : ∀ {q₁ r me y} → Ann b q₁ (out (r , me)) → p ≺ q₁ → Rl y (q₁ ⊕ [ sub p ]) → T′ y (out (instEmit (mark begin) (nameOf y)))
+                → me ≡ just (instEmit (mark begin) (nameOf y)) ⊎ ExI (p ∷ cs) y
+
+  -- A begin the reader copies from an annotated begin: the binder's first
+  -- begin of the instant, copied, or the subscription's instant.
+  from : ∀ {q₁ r n y} → Ann b q₁ (out (r , just (instEmit (mark begin) n))) → p ≺ q₁ → Rl y (q₁ ⊕ [ sub p ])
+       → T′ y (out (instEmit (mark begin) n)) → Nl.¬ ExI (p ∷ cs) y
        → ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
        → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant y ≡ instant yE → instant yE ≡ cascade tm ev′ l′
-       → Nl.¬ Nl.¬ Begun y yE
-  from {q} {e} {y} aq c pq qy nx J wt {yE} aE iy iE k =
-    EnvHeld.begun eh i J aq c (λ x → nx (pastI (ext qy x))) wt aE iq iE λ (wb , r , ab , wq , wE , iw) →
+       → Nl.¬ Nl.¬ Σ Pos λ w → T′ w (out (instEmit (mark begin) n)) × w ≼ y × w ≺ yE × instant w ≡ instant y
+  from {q₁} {_} {n} {y} aq pq yq x nx J wt {yE} aE iy iE k =
+    EnvHeld.first eh i J aq (λ e → nx (pastI (ext qy e))) wt aE iq iE λ (wb , r′ , ab , wq , wE , iw) →
     [ (λ le → nx (atI (root-inst {y} {p} (trans (instant-⊑ qy) (trans (sym iw) (at-p wb le pq iw))))))
-    , (λ pw → k (Wv wb , shown qy pw ab , ≺-≼-≺ {Wv wb} {q} {y} (before wb aq wq ab) (⊑-≼ qy)
-               , past wb wE (over J wt ab aE (trans iw (trans iq iE)))
-               , trans (instant-⊑ (wv wb)) (trans iw (sym (instant-⊑ qy)))))
+    , (λ pw → pick pw ab wq wE iw)
     ]′ (≼-or-≻ wb p)
     where
-      iq : instant q ≡ instant yE
+      qy : q₁ ⊑ y
+      qy = ⊑-trans (⊑-snoc⁺ q₁) yq
+      iq : instant q₁ ≡ instant yE
       iq = trans (sym (instant-⊑ qy)) iy
+      pick : ∀ {wb r′} → p ≺ wb → Ann b wb (out (r′ , just (instEmit (mark begin) n))) → wb ≼ q₁ → wb ≺ yE → instant wb ≡ instant q₁ → ⊥
+      pick {wb} pw ab wq wE iw with ≼-split {wb} {q₁} wq
+      ... | inj₂ refl = k (y , x , ≼-refl {y} , past-sub qy (≺→≼ {q₁} {yE} wE) (off J wt aq aE (trans iq iE) wE) , refl)
+      ... | inj₁ lt   =
+        k ( Wv wb , to-rd b p ng (Show.val-row b p ng pw ab) , ≺→≼ {Wv wb} {y} (≺-≼-≺ {Wv wb} {q₁} {y} (before wb aq lt ab) (⊑-≼ qy))
+           , past wb wE (over J wt ab aE (trans iw (trans iq iE)))
+           , trans (instant-⊑ (wv wb)) (trans iw (sym (instant-⊑ qy))) )
 
-  Goal : Set₁
-  Goal = ∀ {y e} → T′ y e → Carried e → Nl.¬ ExI (p ∷ cs) y
-       → ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
-       → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant y ≡ instant yE → instant yE ≡ cascade tm ev′ l′
-       → Nl.¬ Nl.¬ Begun y yE
+  first : FirstBegun eh T′ p
+  first x nx J wt aE iy iE κ with read-at b p x
+  ... | q₁ , r , me , aq , pq , yq , inj₁ refl = from aq pq yq x nx J wt aE iy iE κ
+  ... | q₁ , r , me , aq , pq , yq , inj₂ refl with join-exempt aq pq yq x
+  ...   | inj₁ refl = from aq pq yq x nx J wt aE iy iE κ
+  ...   | inj₂ e    = nx e
 
-  val : ∀ {y x′} → T′ y (out x′) → Carried (out x′) → Nl.¬ ExI (p ∷ cs) y
-      → ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
-      → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant y ≡ instant yE → instant yE ≡ cascade tm ev′ l′
-      → Nl.¬ Nl.¬ Begun y yE
-  val x c nx with read-at b p x
-  ... | q , r , _ , aq , pq , (ws , refl) , inj₁ refl = from aq (ac-out c) pq (⊑-trans (⊑-snoc⁺ q) (ws , refl)) nx
-  ... | _ , _ , _ , _ , _ , _ , inj₂ refl = λ _ _ _ _ _ _ → begin-uncarried c
-
-  begun : Goal
-  begun x c-value nx = val x c-value nx
-  begun x c-stop  nx = val x c-stop nx
-  begun x c-over  nx = val x c-over nx
-  begun x c-done  nx = val x c-done nx
-  begun x c-end   nx with read-end-at b p x
-  ... | inj₁ (q , aq , pq , refl) = from aq ac-end pq ([ sub p ] , refl) nx
-  ... | inj₂ refl                 = λ _ _ _ _ _ _ → nx (atI (rootOf-ext p [ last ]))
-
-begun-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ) (env : DenEnv Δ) cs → GoodEnv env
-                → (eh : EnvHeld ρ env cs) → BegunD eh (ev m (elab ρ (connected i)) env)
-begun-connected nothing  ρ i env cs g eh p ok fr ep = ReadBegun.begun eh i fr
-begun-connected (just n) ρ i env cs g eh p ok fr ep = ReadBegun.begun eh i fr
+first-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ) (env : DenEnv Δ) cs → GoodEnv env
+                → (eh : EnvHeld ρ env cs) → FirstD eh (ev m (elab ρ (connected i)) env)
+first-connected nothing  ρ i env cs g eh p ok fr ep = ReadBegun.first eh i fr
+first-connected (just n) ρ i env cs g eh p ok fr ep = ReadBegun.first eh i fr
 
 held-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ) → IH m ρ (connected i)
 held-connected nothing  ρ i = ih (λ env cs g eh p ok fr ep → Reader.held (EnvHeld.bound eh i) p (apart-at (proj₁ fr) i) ep
-                                 (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok)) (placed-connected nothing ρ i) (begun-connected nothing ρ i)
+                                 (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok)) (placed-connected nothing ρ i) (first-connected nothing ρ i)
 held-connected (just n) ρ i = ih (λ env cs g eh p ok fr ep → Reader.held (EnvHeld.bound eh i) p (apart-at (proj₁ fr) i) ep
-                                 (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok)) (placed-connected (just n) ρ i) (begun-connected (just n) ρ i)
+                                 (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok)) (placed-connected (just n) ρ i) (first-connected (just n) ρ i)

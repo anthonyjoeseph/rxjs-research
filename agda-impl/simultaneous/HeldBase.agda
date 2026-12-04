@@ -51,8 +51,8 @@ open import Data.Empty using (⊥)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import simultaneous.InstEmit using (begin; valuesOf)
 open import Data.Product using (_×_; _,_; proj₁)
-open import denotation.Laws.Modulus using (≺-trans; ≺-ext)
-open import denotation.EmissionSet using (_≺_)
+open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≺-≼-≺)
+open import denotation.EmissionSet using (_≺_; _≼_)
 open import Data.Unit using (⊤; tt)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; watch; closer; combined; laneˢ; each; coldˢ;
@@ -229,12 +229,12 @@ record EnvHeld {Γ Δ} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env :
          → ∀ {y e} → Ann (bound i) y e → h ⊑ y → Fits k e
     -- A binder's source is elaborated, not wrapped.
     plain : ∀ {X} (i : X ∈ Γ) {y r m n} → Ann (bound i) y (out (r , just (instEmit (mark m) n))) → Nl.¬ Wrap m
-    -- A BINDER'S CARRIED ROW IN A BINDER TIMER'S INSTANT, outside the
-    -- exempt instants, FOLLOWS ITS BEGIN OF THAT INSTANT, BEFORE ITS END.
-    begun : ∀ {X Y} (i : X ∈ Γ) (J : Y ∈ Γ) {y e} → Ann (bound i) y e → ACarried e → Nl.¬ ExI cs y
+    -- A BINDER'S BEGIN OF A BINDER TIMER'S INSTANT, outside the exempt
+    -- instants, HAS A BEGIN OF ITS NAME AT OR BEFORE IT, BEFORE THE END.
+    first : ∀ {X Y} (i : X ∈ Γ) (J : Y ∈ Γ) {b r n} → Ann (bound i) b (out (r , just (instEmit (mark begin) n))) → Nl.¬ ExI cs b
           → ∀ {t ev l′} → W (Outside Γ (λ j → Rows (bound j)) J) (Bound.at (bound J) ⊕ [ ix 1 ]) (fired t ev ▸ l′)
-          → ∀ {yE} → Ann (bound J) yE end → instant y ≡ instant yE → instant yE ≡ cascade t ev l′
-          → Nl.¬ Nl.¬ Σ Pos λ w → Σ Routes λ r → Ann (bound i) w (out (r , just (instEmit (mark begin) (nameOf y)))) × w ≺ y × w ≺ yE × instant w ≡ instant y
+          → ∀ {yE} → Ann (bound J) yE end → instant b ≡ instant yE → instant yE ≡ cascade t ev l′
+          → Nl.¬ Nl.¬ Σ Pos λ w → Σ Routes λ r′ → Ann (bound i) w (out (r′ , just (instEmit (mark begin) n))) × w ≼ b × w ≺ yE × instant w ≡ instant b
 
 -- The rows of the binders in scope.
 module Binds {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) where
@@ -303,8 +303,18 @@ Begun {Γ} {cs = cs} eh t p = ∀ {y e} → t y e → Carried e → Nl.¬ ExI (p
   → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant y ≡ instant yE → instant yE ≡ cascade tm ev l′
   → Nl.¬ Nl.¬ Σ Pos λ w → t w (out (instEmit (mark begin) (nameOf y))) × w ≺ y × w ≺ yE × instant w ≡ instant y
 
-BegunD : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → ∀ {A} → Den (IE A) → Set₁
-BegunD {env = env} eh d = ∀ p → Ok (Hots env) p → Fresh eh p → Early p → Begun eh (enter d p) p
+-- A STREAM'S BEGIN OF A BINDER TIMER'S INSTANT, outside its own burst's
+-- instant and the exempt ones, HAS A BEGIN OF ITS NAME AT OR BEFORE IT,
+-- BEFORE THE BINDER'S END: the instant's first begin reached it from the
+-- timer, ahead of the end.
+FirstBegun : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → ∀ {A} → EmissionSet (IE A) → Pos → Set₁
+FirstBegun {Γ} {cs = cs} eh t p = ∀ {b n} → t b (out (instEmit (mark begin) n)) → Nl.¬ ExI (p ∷ cs) b
+  → ∀ {Y} (J : Y ∈ Γ) {tm ev l′} → W (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev ▸ l′)
+  → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant b ≡ instant yE → instant yE ≡ cascade tm ev l′
+  → Nl.¬ Nl.¬ Σ Pos λ w → t w (out (instEmit (mark begin) n)) × w ≼ b × w ≺ yE × instant w ≡ instant b
+
+FirstD : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → ∀ {A} → Den (IE A) → Set₁
+FirstD {env = env} eh d = ∀ p → Ok (Hots env) p → Fresh eh p → Early p → FirstBegun eh (enter d p) p
 
 -- A binder's annotated row is a hot row: its hot is read past it.
 ann-hot : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) {X} (i : X ∈ Γ) {n x}
@@ -386,7 +396,7 @@ record IH (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X �
   field
     holds  : ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → HeldD (Hots env) (Fresh eh) (ev m (elab ρ o) env) cs
     placed : ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → PlacedD (Hots env) (Fresh eh) (ev m (elab ρ o) env)
-    begun  : ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → BegunD eh (ev m (elab ρ o) env)
+    first  : ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → FirstD eh (ev m (elab ρ o) env)
 
 ------------------------------------------------------------------------
 -- The formers
@@ -412,8 +422,8 @@ module Quiet {A : Set} (t : EmissionSet (IE A)) (p : Pos) (cs : List Pos) (ep : 
     ; shut-end = λ r₁ r₂ eq _ bq _ _ _ _ → ⊥-elim (no-mark (proj₁ (run-row∈ mt (subst (_ ∈_) (sym eq) (∈-++⁺ˡ bq))))) }
 
   -- Nothing it shows lies past its own instant.
-  begun : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env} (eh : EnvHeld ρ env cs) → Begun eh t p
-  begun eh x c nx = ⊥-elim (nx (ex-exI (in-burst x (carried-vis c))))
+  first : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env} (eh : EnvHeld ρ env cs) → FirstBegun eh t p
+  first eh x = ⊥-elim (no-mark x)
 
 
   held : Held t (p ∷ cs)
@@ -440,20 +450,20 @@ of-mark p xs r with ∈-map⁻ (λ x → instEmit (value x) root) (of-vals p 0 _
 held-empty : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) → IH m ρ (empty {A = A})
 held-empty nothing  ρ = ih (λ env cs g eh p ok fr ep → Quiet.held _ p cs ep (λ { (at-end , _) _ → [ last ] , refl }) λ { (() , _) })
                           (λ env cs g eh p ok fr ep → Fit.placed (emptyE nothing env (fresh-adm eh) p ok fr ep))
-                          (λ env cs g eh p ok fr ep → Quiet.begun (enter (ev nothing (elab ρ empty) env) p) p cs ep (λ { (at-end , _) _ → [ last ] , refl }) (λ { (() , _) }) eh)
+                          (λ env cs g eh p ok fr ep → Quiet.first (enter (ev nothing (elab ρ empty) env) p) p cs ep (λ { (at-end , _) _ → [ last ] , refl }) (λ { (() , _) }) eh)
 held-empty (just n) ρ = ih (λ env cs g eh p ok fr ep → Quiet.held _ p cs ep (λ { (at-end , _) _ → [ last ] , refl }) λ { (() , _) })
                           (λ env cs g eh p ok fr ep → Fit.placed (emptyE (just n) env (fresh-adm eh) p ok fr ep))
-                          (λ env cs g eh p ok fr ep → Quiet.begun (enter (ev (just n) (elab ρ empty) env) p) p cs ep (λ { (at-end , _) _ → [ last ] , refl }) (λ { (() , _) }) eh)
+                          (λ env cs g eh p ok fr ep → Quiet.first (enter (ev (just n) (elab ρ empty) env) p) p cs ep (λ { (at-end , _) _ → [ last ] , refl }) (λ { (() , _) }) eh)
 
 held-of : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (xs : L.List A) → IH m ρ (of xs)
 held-of nothing  ρ xs = ih
   (λ env cs g eh p ok fr ep → Quiet.held _ p cs ep (λ (x , _) _ → of-below p 0 _ x) λ (x , _) → of-mark p xs x)
   (λ env cs g eh p ok fr ep r sh → proj₂ (proj₂ (of-outer nothing _ env (fresh-adm eh) p ok fr ep)) r (shown-vis sh))
-  (λ env cs g eh p ok fr ep → Quiet.begun (enter (ev nothing (elab ρ (of xs)) env) p) p cs ep (λ (x , _) _ → of-below p 0 _ x) (λ (x , _) → of-mark p xs x) eh)
+  (λ env cs g eh p ok fr ep → Quiet.first (enter (ev nothing (elab ρ (of xs)) env) p) p cs ep (λ (x , _) _ → of-below p 0 _ x) (λ (x , _) → of-mark p xs x) eh)
 held-of (just n) ρ xs = ih
   (λ env cs g eh p ok fr ep → Quiet.held _ p cs ep (λ (x , _) _ → of-below p 0 _ x) λ (x , _) → of-mark p xs x)
   (λ env cs g eh p ok fr ep r sh → proj₂ (proj₂ (of-outer (just n) _ env (fresh-adm eh) p ok fr ep)) r (shown-vis sh))
-  (λ env cs g eh p ok fr ep → Quiet.begun (enter (ev (just n) (elab ρ (of xs)) env) p) p cs ep (λ (x , _) _ → of-below p 0 _ x) (λ (x , _) → of-mark p xs x) eh)
+  (λ env cs g eh p ok fr ep → Quiet.first (enter (ev (just n) (elab ρ (of xs)) env) p) p cs ep (λ (x , _) _ → of-below p 0 _ x) (λ (x , _) → of-mark p xs x) eh)
 
 -- WHAT EACH ROW OF THE COLD HOLDS, read off its shape.
 module ColdHeld {A : Set} (p : Pos) (t : EmissionSet (IE A)) (row : ∀ {y e} → t y e → Visible e → ColdRow p y e) where
@@ -601,44 +611,37 @@ placed-take-den incl kp d ad pl p ok fp ep (TakeWhile.tend t _ , _)      s-end =
 begin-uncarried : ∀ {A n} → Carried {A} (out (instEmit (mark begin) n)) → ⊥
 begin-uncarried ()
 
-begun-cold : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (c : Timeline A)
-           → ∀ env cs → GoodEnv env → (eh : EnvHeld ρ env cs) → BegunD eh (ev m (elab ρ (cold c)) env)
-begun-cold m ρ c env cs g eh p ok fr ep x c′ nx J w aE iy iE k with cold-rows m c env p x (carried-vis c′)
-... | now-value pl zs = nx (atI (rootOf-ext p (_ ∷ zs)))
-... | now-end pl zs   = nx (atI (rootOf-ext p (_ ∷ zs)))
-... | step-begin _    = ⊥-elim (begin-uncarried c′)
-... | step-value _    = ColdPlaced.step-alone eh ok fr (plain-ix ∷ plain-ix ∷ plain-ix ∷ plain-ix ∷ []ᵉ)
-                          (InvAt.world (inv-ev m (elab ρ (cold c)) env g p ok) x) nx J aE (sym iy)
-... | step-over _     = ColdPlaced.step-alone eh ok fr (plain-ix ∷ plain-ix ∷ plain-ix ∷ plain-ix ∷ []ᵉ)
-                          (InvAt.world (inv-ev m (elab ρ (cold c)) env g p ok) x) nx J aE (sym iy)
-... | step-end _      = ColdPlaced.step-alone eh ok fr (plain-ix ∷ plain-last ∷ []ᵉ)
-                          (InvAt.world (inv-ev m (elab ρ (cold c)) env g p ok) x) nx J aE (sym iy)
+first-cold : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (c : Timeline A)
+           → ∀ env cs → GoodEnv env → (eh : EnvHeld ρ env cs) → FirstD eh (ev m (elab ρ (cold c)) env)
+first-cold m ρ c env cs g eh p ok fr ep x nx J w aE iy iE k with cold-rows m c env p x tt
+... | step-begin _ = ColdPlaced.step-alone eh ok fr (plain-ix ∷ plain-ix ∷ plain-ix ∷ plain-ix ∷ []ᵉ)
+                       (InvAt.world (inv-ev m (elab ρ (cold c)) env g p ok) x) nx J aE (sym iy)
 
--- A map's carried row is its source's, and the begin before it maps to itself.
-carried-back : ∀ {A B : Set} {f : A → B} (e : Ev (IE A)) → Carried (mapEv (mapIE f) e) → Carried e
-carried-back (out (instEmit (value _) _)) _ = c-value
-carried-back (out (instEmit (mark _) _))  c-stop = c-stop
-carried-back (out (instEmit (mark _) _))  c-over = c-over
-carried-back (out (instEmit (mark _) _))  c-done = c-done
-carried-back end                          c-end  = c-end
+-- A map's begin is its source's.
+map-begin : ∀ {A B : Set} {f : A → B} {n} (e : Ev (IE A)) → out (instEmit (mark begin) n) ≡ mapEv (mapIE f) e → e ≡ out (instEmit (mark begin) n)
+map-begin (out (instEmit (mark _) _)) refl = refl
+map-begin (out (instEmit (value _) _)) ()
+map-begin skip ()
+map-begin (pin _) ()
+map-begin end ()
 
-begun-map-den : ∀ {Γ Δ A B} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} (f : A → B) (d : Den (IE A)) (eh : EnvHeld ρ env cs)
-              → BegunD eh d → BegunD eh (Op.map (mapIE f) d)
-begun-map-den f d eh bg p ok fr ep x c nx J w aE rE iE with MapRun.unmap (mapIE f) d p x
-... | e , y , refl = λ k → bg p ok fr ep y (carried-back e c) nx J w aE rE iE λ (w′ , wb , lt) → k (w′ , MapRun.lift (mapIE f) d p wb , lt)
+first-map-den : ∀ {Γ Δ A B} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} (f : A → B) (d : Den (IE A)) (eh : EnvHeld ρ env cs)
+              → FirstD eh d → FirstD eh (Op.map (mapIE f) d)
+first-map-den f d eh bg p ok fr ep x nx J w aE rE iE with MapRun.unmap (mapIE f) d p x
+... | e , y , eq with map-begin {f = f} e eq
+...   | refl = λ k → bg p ok fr ep y nx J w aE rE iE λ (w′ , wb , lt) → k (w′ , MapRun.lift (mapIE f) d p wb , lt)
 
-begun-map : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (f : A → B) s env cs (eh : EnvHeld ρ env cs)
-          → BegunD eh (ev m (elab ρ s) env) → BegunD eh (ev m (elab ρ (map f s)) env)
-begun-map nothing  ρ f s env cs eh bg = begun-map-den f (⟦ elab ρ s ⟧ env) eh bg
-begun-map (just n) ρ f s env cs eh bg = begun-map-den f (approx n (elab ρ s) env) eh bg
+first-map : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (f : A → B) s env cs (eh : EnvHeld ρ env cs)
+          → FirstD eh (ev m (elab ρ s) env) → FirstD eh (ev m (elab ρ (map f s)) env)
+first-map nothing  ρ f s env cs eh bg = first-map-den f (⟦ elab ρ s ⟧ env) eh bg
+first-map (just n) ρ f s env cs eh bg = first-map-den f (approx n (elab ρ s) env) eh bg
 
--- A scan's carried row is its source's, relabelled, and the source's
--- begin before it is folded into a begin of its own.
-carried-same : ∀ {A B : Set} {x′ : IE B} {x : IE A} → Same x′ x → Carried (out x′) → Carried (out x)
-carried-same same-value    c-value = c-value
-carried-same (same-mark _) c-stop  = c-stop
-carried-same (same-mark _) c-over  = c-over
-carried-same (same-mark _) c-done  = c-done
+-- A scan's begin is its source's, relabelled, and the source's begin
+-- before it is folded into a begin of its own.
+scan-begin-back : ∀ {A B : Set} (f : B → A → B) (st : B × IE B) (a : IE A) {n}
+                → out (instEmit (mark begin) n) ≡ mapEv proj₂ (out (scanIE f st a)) → a ≡ instEmit (mark begin) n
+scan-begin-back f st (instEmit (mark _) _) refl = refl
+scan-begin-back f st (instEmit (value _) _) ()
 
 scan-begin : ∀ {A B : Set} (f : B → A → B) (z : B × IE B) (d : Den (IE A)) p {w n}
            → enter d p w (out (instEmit (mark begin) n))
@@ -647,53 +650,34 @@ scan-begin f z d p sw k =
   fold (scanIE f) z (enter d p) (entered-few d p tt sw) sw λ (_ , ac) →
     k (MapRun.lift proj₂ (Op.scan (scanIE f) z d) p (ScanRun.toSc (scanIE f) z d p (Scan.sval ac)))
 
-begun-scan-den : ∀ {Γ Δ A B} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} (f : B → A → B) (z : B × IE B) (d : Den (IE A)) (eh : EnvHeld ρ env cs)
-               → BegunD eh d → BegunD eh (Op.map proj₂ (Op.scan (scanIE f) z d))
-begun-scan-den f z d eh bg p ok fr ep x c nx J w aE rE iE k with MapRun.unmap proj₂ (Op.scan (scanIE f) z d) p x
-... | _ , (Scan.sval ac , _) , refl with ScanRun.accv (scanIE f) z d p ac
-...   | s , a , sy , refl =
-  bg p ok fr ep sy (carried-same (same-scanIE f s a) c) nx J w aE rE iE λ (w′ , sw , lt) → scan-begin f z d p sw λ m → k (w′ , m , lt)
-begun-scan-den f z d eh bg p ok fr ep x c nx J w aE rE iE k | _ , (Scan.send sy , _) , refl =
-  bg p ok fr ep sy c-end nx J w aE rE iE λ (w′ , sw , lt) → scan-begin f z d p sw λ m → k (w′ , m , lt)
-begun-scan-den f z d eh bg p ok fr ep x c nx J w aE rE iE k | _ , (Scan.sstep _ , _) , refl = ⊥-elim (carried-vis c)
-begun-scan-den f z d eh bg p ok fr ep x c nx J w aE rE iE k | _ , (Scan.spin _ , _) , refl  = ⊥-elim (carried-vis c)
+first-scan-den : ∀ {Γ Δ A B} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} (f : B → A → B) (z : B × IE B) (d : Den (IE A)) (eh : EnvHeld ρ env cs)
+               → FirstD eh d → FirstD eh (Op.map proj₂ (Op.scan (scanIE f) z d))
+first-scan-den f z d eh bg p ok fr ep x nx J w aE rE iE k with MapRun.unmap proj₂ (Op.scan (scanIE f) z d) p x
+... | _ , (Scan.sval ac , _) , eq with ScanRun.accv (scanIE f) z d p ac
+...   | s , a , sy , refl with scan-begin-back f s a eq
+...     | refl = bg p ok fr ep sy nx J w aE rE iE λ (w′ , sw , lt) → scan-begin f z d p sw λ m → k (w′ , m , lt)
+first-scan-den f z d eh bg p ok fr ep x nx J w aE rE iE k | _ , (Scan.send _ , _) , ()
+first-scan-den f z d eh bg p ok fr ep x nx J w aE rE iE k | _ , (Scan.sstep _ , _) , ()
+first-scan-den f z d eh bg p ok fr ep x nx J w aE rE iE k | _ , (Scan.spin _ , _) , ()
 
--- A takeWhile's carried row is its source's, at most one step below it,
--- and the source's begin before it, before any failure, passes.
-fails-carried : ∀ {X} (kp : X → Bool) {x : IE X} → T (not (passes kp x)) → Carried (out x)
-fails-carried kp {instEmit (value _) _} _ = c-value
-fails-carried kp {instEmit (mark _) _} ()
+-- A takeWhile's begin is its source's, before any failure, and so is
+-- the source's begin at or before it.
+first-take-den : ∀ {Γ Δ A} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} incl (kp : A → Bool) (d : Den (IE A)) (eh : EnvHeld ρ env cs)
+               → InvD (Hots env) d → FirstD eh d → FirstD eh (Op.takeWhile incl (passes kp) d)
+first-take-den incl kp d eh inv bg p ok fr ep {b} (TakeWhile.pass t _ nf , _) nx J w aE iy iE k =
+  bg p ok fr ep t nx J w aE iy iE λ (w′ , sw , wb , wE , iw) →
+    k (w′ , TakeBack.up incl (passes kp) d p (inv p ok) (TakeWhile.pass sw tt λ (q′ , a′ , x′ , nk , lt) → nf (q′ , a′ , x′ , nk , ≺-≼-≺ {q′} {w′} {b} lt wb)) , wb , wE , iw)
+first-take-den incl kp d eh inv bg p ok fr ep (TakeWhile.fail t () nf _ , _)
 
-begun-take-den : ∀ {Γ Δ A} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} incl (kp : A → Bool) (d : Den (IE A)) (eh : EnvHeld ρ env cs)
-               → InvD (Hots env) d → BegunD eh d → BegunD eh (Op.takeWhile incl (passes kp) d)
-begun-take-den {cs = cs} incl kp d eh inv bg p ok fr ep {y} (TakeWhile.pass t _ nf , _) c nx J w aE iy iE k =
-  bg p ok fr ep t c nx J w aE iy iE λ (w′ , sw , wy , wE) →
-    k (w′ , TakeBack.up incl (passes kp) d p (inv p ok) (TakeWhile.pass sw tt λ (q′ , a′ , x′ , nk , lt) → nf (q′ , a′ , x′ , nk , ≺-trans {q′} {w′} {y} lt wy)) , wy , wE)
-begun-take-den {cs = cs} incl kp d eh inv bg p ok fr ep (TakeWhile.tend t nf , _) c nx J w aE iy iE k =
-  bg p ok fr ep t c nx J w aE iy iE λ (w′ , sw , wy , wE) →
-    k (w′ , TakeBack.up incl (passes kp) d p (inv p ok) (TakeWhile.pass sw tt λ (q′ , a′ , x′ , nk , lt) → nf (q′ , a′ , x′ , nk , ≺-trans {q′} {w′} lt wy)) , wy , wE)
-begun-take-den {cs = cs} incl kp d eh inv bg p ok fr ep (TakeWhile.fail {q} t nk nf _ , _) c nx J w aE iy iE k =
-  bg p ok fr ep t c (λ e → nx (exI-ext [ ix 0 ] e)) J w aE (trans (sym (instant-⊕ q [ ix 0 ])) iy) iE λ (w′ , sw , wq , wE , iw) →
-    k (w′ , subst (λ n → enter (Op.takeWhile incl (passes kp) d) p w′ (out (instEmit (mark begin) n))) (sym (cong nm (rootOf-ext q [ ix 0 ])))
-              (TakeBack.up incl (passes kp) d p (inv p ok) (TakeWhile.pass sw tt λ (q′ , a′ , x′ , nk′ , lt) → nf (q′ , a′ , x′ , nk′ , ≺-trans {q′} {w′} lt wq)))
-      , ≺-trans {w′} {q} wq (≺-ext q []) , wE , trans iw (sym (instant-⊕ q [ ix 0 ])))
-begun-take-den {cs = cs} incl kp d eh inv bg p ok fr ep (TakeWhile.stop {q} t nk nf , _) c nx J w aE iy iE k =
-  bg p ok fr ep t (fails-carried kp nk) (λ e → nx (exI-ext [ last ] e)) J w aE (trans (sym (instant-⊕ q [ last ])) iy) iE λ (w′ , sw , wq , wE , iw) →
-    k (w′ , subst (λ n → enter (Op.takeWhile incl (passes kp) d) p w′ (out (instEmit (mark begin) n))) (sym (cong nm (rootOf-ext q [ last ])))
-              (TakeBack.up incl (passes kp) d p (inv p ok) (TakeWhile.pass sw tt λ (q′ , a′ , x′ , nk′ , lt) → nf (q′ , a′ , x′ , nk′ , ≺-trans {q′} {w′} lt wq)))
-      , ≺-trans {w′} {q} wq (≺-ext q []) , wE , trans iw (sym (instant-⊕ q [ last ])))
-begun-take-den incl kp d eh inv bg p ok fr ep (TakeWhile.step _ _ , _) c = ⊥-elim (carried-vis c)
-begun-take-den incl kp d eh inv bg p ok fr ep (TakeWhile.left _ _ _ , _) c = ⊥-elim (carried-vis c)
+first-take : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) i (p : A → _) s env cs → GoodEnv env → (eh : EnvHeld ρ env cs)
+           → FirstD eh (ev m (elab ρ s) env) → FirstD eh (ev m (elab ρ (takeWhile i p s)) env)
+first-take nothing  ρ i kp s env cs g eh bg = first-take-den i kp (⟦ elab ρ s ⟧ env) eh (inv-⟦⟧ (elab ρ s) env g) bg
+first-take (just n) ρ i kp s env cs g eh bg = first-take-den i kp (approx n (elab ρ s) env) eh (inv-approx n (elab ρ s) env g) bg
 
-begun-take : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) i (p : A → _) s env cs → GoodEnv env → (eh : EnvHeld ρ env cs)
-           → BegunD eh (ev m (elab ρ s) env) → BegunD eh (ev m (elab ρ (takeWhile i p s)) env)
-begun-take nothing  ρ i kp s env cs g eh bg = begun-take-den i kp (⟦ elab ρ s ⟧ env) eh (inv-⟦⟧ (elab ρ s) env g) bg
-begun-take (just n) ρ i kp s env cs g eh bg = begun-take-den i kp (approx n (elab ρ s) env) eh (inv-approx n (elab ρ s) env g) bg
-
-begun-scan : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (f : B → A → B) z s env cs (eh : EnvHeld ρ env cs)
-           → BegunD eh (ev m (elab ρ s) env) → BegunD eh (ev m (elab ρ (scan f z s)) env)
-begun-scan nothing  ρ f z s env cs eh bg = begun-scan-den f (z , marked begin) (⟦ elab ρ s ⟧ env) eh bg
-begun-scan (just n) ρ f z s env cs eh bg = begun-scan-den f (z , marked begin) (approx n (elab ρ s) env) eh bg
+first-scan : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (f : B → A → B) z s env cs (eh : EnvHeld ρ env cs)
+           → FirstD eh (ev m (elab ρ s) env) → FirstD eh (ev m (elab ρ (scan f z s)) env)
+first-scan nothing  ρ f z s env cs eh bg = first-scan-den f (z , marked begin) (⟦ elab ρ s ⟧ env) eh bg
+first-scan (just n) ρ f z s env cs eh bg = first-scan-den f (z , marked begin) (approx n (elab ρ s) env) eh bg
 
 held-cold : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (c : Timeline A) → IH m ρ (cold c)
 held-cold m ρ c = ih (λ env cs g eh p ok fr ep →
@@ -704,33 +688,33 @@ held-cold m ρ c = ih (λ env cs g eh p ok fr ep →
     ; shut    = cold-shut m c env p mt
     ; shut-end = cold-shut-end m c env p mt })
   (placed-cold m ρ c)
-  (begun-cold m ρ c)
+  (first-cold m ρ c)
 
 held-map : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (f : A → B) s → IH m ρ s → IH m ρ (map f s)
 held-map nothing  ρ f s (ih h pl bg) = ih (λ env cs g eh → held-map-den f (⟦ elab ρ s ⟧ env) cs (h env cs g eh))
                                       (λ env cs g eh → placed-map-den f (⟦ elab ρ s ⟧ env) (pl env cs g eh))
-                                      (λ env cs g eh → begun-map nothing ρ f s env cs eh (bg env cs g eh))
+                                      (λ env cs g eh → first-map nothing ρ f s env cs eh (bg env cs g eh))
 held-map (just n) ρ f s (ih h pl bg) = ih (λ env cs g eh → held-map-den f (approx n (elab ρ s) env) cs (h env cs g eh))
                                       (λ env cs g eh → placed-map-den f (approx n (elab ρ s) env) (pl env cs g eh))
-                                      (λ env cs g eh → begun-map (just n) ρ f s env cs eh (bg env cs g eh))
+                                      (λ env cs g eh → first-map (just n) ρ f s env cs eh (bg env cs g eh))
 
 held-takeWhile : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) i (p : A → _) s → IH m ρ s → IH m ρ (takeWhile i p s)
 held-takeWhile nothing  ρ i p s (ih h pl bg) = ih
   (λ env cs g eh → held-take-den i p (⟦ elab ρ s ⟧ env) cs (h env cs g eh) (inv-⟦⟧ (elab ρ s) env g))
   (λ env cs g eh → placed-take-den i p (⟦ elab ρ s ⟧ env) (fresh-adm eh) (pl env cs g eh))
-  (λ env cs g eh → begun-take nothing ρ i p s env cs g eh (bg env cs g eh))
+  (λ env cs g eh → first-take nothing ρ i p s env cs g eh (bg env cs g eh))
 held-takeWhile (just n) ρ i p s (ih h pl bg) = ih
   (λ env cs g eh → held-take-den i p (approx n (elab ρ s) env) cs (h env cs g eh) (inv-approx n (elab ρ s) env g))
   (λ env cs g eh → placed-take-den i p (approx n (elab ρ s) env) (fresh-adm eh) (pl env cs g eh))
-  (λ env cs g eh → begun-take (just n) ρ i p s env cs g eh (bg env cs g eh))
+  (λ env cs g eh → first-take (just n) ρ i p s env cs g eh (bg env cs g eh))
 
 held-scan : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (f : B → A → B) z s → IH m ρ s → IH m ρ (scan f z s)
 held-scan nothing  ρ f z s (ih h pl bg) = ih (λ env cs g eh → held-scan-den f (z , marked begin) (⟦ elab ρ s ⟧ env) cs (h env cs g eh))
                                          (λ env cs g eh → placed-scan-den f (z , marked begin) (⟦ elab ρ s ⟧ env) (pl env cs g eh))
-                                         (λ env cs g eh → begun-scan nothing ρ f z s env cs eh (bg env cs g eh))
+                                         (λ env cs g eh → first-scan nothing ρ f z s env cs eh (bg env cs g eh))
 held-scan (just n) ρ f z s (ih h pl bg) = ih (λ env cs g eh → held-scan-den f (z , marked begin) (approx n (elab ρ s) env) cs (h env cs g eh))
                                          (λ env cs g eh → placed-scan-den f (z , marked begin) (approx n (elab ρ s) env) (pl env cs g eh))
-                                         (λ env cs g eh → begun-scan (just n) ρ f z s env cs eh (bg env cs g eh))
+                                         (λ env cs g eh → first-scan (just n) ρ f z s env cs eh (bg env cs g eh))
 
 -- A binder held under `cs` is held under more.
 widen : ∀ {X} {d : Den (AIE X)} {c cs} → Bound d cs → Bound d (c ∷ cs)
