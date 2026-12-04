@@ -591,7 +591,7 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
         let wr = OS.mono σw σr (≼-≺-≺ {w} {w₁} {r} ww₁ w₁r) in
         outer-shown σw (mq′ mr) (≺→≼ {w ⊕ [ sub OS.J ]} {r ⊕ [ sub OS.J ]} wr) λ (_ , _ , mo , _ , _ , pn) →
           κ ( w ⊕ [ sub OS.J ]
-            , subst (λ n → (w ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark begin) n))))) ∈ rx₁)
+            , subst (λ n → (w ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark begin) n)))) ∈ rx₁)
                 (sym (nameOf-rl {r ⊕ [ sub OS.J ]} {r} ([ sub OS.J ] , refl)))
                 (in-prefix rx₁ mx (run-has (InvAt.func I-M) mx (shown-at (toM mo) (pn refl)) tt tt (≺→≼ {w ⊕ [ sub OS.J ]} {r ⊕ [ sub OS.J ]} wr) (∈-++⁺ʳ rx₁ (here refl))) wr)
             , past-sub {w} {w ⊕ [ sub OS.J ]} {yE} ([ sub OS.J ] , refl) (≺→≼ {w} {yE} wE) (off-σ₁ σw J aE))
