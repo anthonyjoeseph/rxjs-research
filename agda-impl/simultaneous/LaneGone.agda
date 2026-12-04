@@ -497,11 +497,11 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
               cw : CH.Base.c₀ Bs ≡ w₀ ⊕ [ last ]
               cw = CH.end-one op x₀ (CH.Base.l₀ Bs) (proj₂ (proj₂ W₀))
 
+              sub≢last : sub e ≡ last → ⊥
+              sub≢last ()
+
               hw : (h ⊕ [ sub e ]) ⊑ w₀
-              hw with ⊑-snoc w₀ (subst ((h ⊕ [ sub e ]) ⊑_) cw hy)
-              ... | inj₁ u = u
-              ... | inj₂ q with ⊕-injʳ h w₀ q
-              ...   | ()
+              hw = [ (λ u → u) , (λ q → ⊥-elim (sub≢last (⊕-injʳ h w₀ q))) ]′ (⊑-snoc w₀ (subst ((h ⊕ [ sub e ]) ⊑_) cw hy))
 
               d∈ : (y₀ ⊕ [ sub LS.J ] , out (Ln (instEmit (mark (laneDone (Base.kd B₀))) (Base.n₀ B₀)))) ∈ r₁
               d∈ = subst (λ u → u ∈ r₁) (cong₂ _,_ (Base.at₀ B₀) (cong out (Base.xd₀ B₀)))
