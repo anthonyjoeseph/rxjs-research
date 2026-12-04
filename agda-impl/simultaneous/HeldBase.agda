@@ -34,8 +34,7 @@ open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import simultaneous.HeldIn using (HeldIn)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Shows)
 open import simultaneous.HeldMap using (held-map-den; module MapRun; mapEv)
-open import simultaneous.HeldScan using (held-scan-den; module ScanRun; same-scanIE)
-open import simultaneous.Relabel using (Same; same-value; same-mark)
+open import simultaneous.HeldScan using (held-scan-den; module ScanRun)
 open import denotation.Laws.Fold using (fold)
 open import denotation.Laws.Modulus using (entered-few)
 open import simultaneous.HeldTake using (held-take-den; module TakeBack)
@@ -67,7 +66,7 @@ open import simultaneous.Routed using (Ex)
 import Relation.Nullary as Nl
 open import Data.Product using (Σ; proj₂)
 open import simultaneous.InstEmit using (instEmit; value; mark; over)
-open import simultaneous.Routed using (nameOf; Valued; opos; Carried; ExI; ex-exI; c-value; c-stop; c-over; c-done; c-end; exI-ext; nm; atI; pastI)
+open import simultaneous.Routed using (nameOf; Valued; opos; Carried; ExI; c-value; c-stop; c-over; c-done; c-end; atI; pastI)
 open import simultaneous.Instants using (_≺ⁱ_; instant-≺; irrⁱ; triⁱ; transⁱ)
 open import denotation.Laws.Modulus using (≺-absurd)
 open import denotation.Position using (fired; _▸_)
@@ -77,7 +76,6 @@ open import simultaneous.ColdFew using (of-below)
 open import simultaneous.Relations using (Met)
 open import denotation.EmissionSet using (out; end)
 open import simultaneous.HeldConnect using (rootOf-ext)
-open import denotation.Laws.Truth using (instant-⊕)
 open import denotation.Read using (Visible)
 open import denotation.EmissionSet using (out; end)
 open import denotation.Laws.Worlds using (ok-step; _⊑_)
@@ -291,17 +289,6 @@ apart-all {_ ∷ Γ} f = f (here refl) , apart-all {Γ} (λ {X} i → f {X} (the
 -- subscription the binders list.
 Fresh : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → Pos → Set
 Fresh {Γ} {cs = cs} eh p = Apart Γ (λ {X} i → Gap (EnvHeld.bound eh {X} i)) p × (∀ {c} → c ∈ cs → c ≺ p)
-
--- A STREAM'S CARRIED ROW IN A BINDER TIMER'S INSTANT, outside its own
--- burst's instant and the exempt ones, FOLLOWS ITS BEGIN OF THAT INSTANT,
--- BEFORE THE BINDER'S END: subscribed before the instant, it met the
--- binder's begin of it first, and all the instant holds descends from
--- the timer.  Classically: a scan's begin row is a fold.
-Begun : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → ∀ {A} → EmissionSet (IE A) → Pos → Set₁
-Begun {Γ} {cs = cs} eh t p = ∀ {y e} → t y e → Carried e → Nl.¬ ExI (p ∷ cs) y
-  → ∀ {Y} (J : Y ∈ Γ) {tm ev l′} → W (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev ▸ l′)
-  → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant y ≡ instant yE → instant yE ≡ cascade tm ev l′
-  → Nl.¬ Nl.¬ Σ Pos λ w → t w (out (instEmit (mark begin) (nameOf y))) × w ≺ y × w ≺ yE × instant w ≡ instant y
 
 -- A STREAM'S BEGIN OF A BINDER TIMER'S INSTANT, outside its own burst's
 -- instant and the exempt ones, HAS A BEGIN OF ITS NAME AT OR BEFORE IT,
@@ -608,9 +595,6 @@ placed-take-den incl kp d ad pl p ok fp ep (TakeWhile.tend t _ , _)      s-end =
 -- child does: a step relabels the child's rows and copies its begins.
 -- A cold's rows lie in its burst or in its own timer's world, in no
 -- binder timer's instant.
-begin-uncarried : ∀ {A n} → Carried {A} (out (instEmit (mark begin) n)) → ⊥
-begin-uncarried ()
-
 first-cold : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (c : Timeline A)
            → ∀ env cs → GoodEnv env → (eh : EnvHeld ρ env cs) → FirstD eh (ev m (elab ρ (cold c)) env)
 first-cold m ρ c env cs g eh p ok fr ep x nx J w aE iy iE k with cold-rows m c env p x tt

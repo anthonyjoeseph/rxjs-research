@@ -23,7 +23,7 @@ open import Tree using (Obs; FlatOp)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_; _∙_; cascade; fired; _▸_; instant)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.Read using (Visible)
-open import denotation.EmissionSet using (DenEnv; Ev; out; end; enter; hot; _≺_; _≼_; Proper)
+open import denotation.EmissionSet using (DenEnv; out; end; enter; hot; _≺_; _≼_; Proper)
 open import denotation.Laws.Truth using (instant-⊕)
 open import denotation.Laws.Worlds using (⊕-identityʳ; Hots; GoodEnv; Ok; Lawful; W; Disj; _⊑_; ⊑-inside; InvAt; ⊑-trans; ⊑-snoc⁺;
   inside-⊑)

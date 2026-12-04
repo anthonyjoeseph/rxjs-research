@@ -71,8 +71,7 @@ open import simultaneous.HeldIdle using (module CombIdle)
 open import simultaneous.EndDrop using (module CombDrop)
 open import simultaneous.HeldIn using (HeldIn; held-in)
 open import denotation.Laws.Shows using (few-down)
-open import denotation.Laws.Modulus using (upto; ≼-refl; ≺→≼; entered-few)
-open import simultaneous.Routed using (Carried; c-value; c-stop; c-over; c-done; c-end)
+open import denotation.Laws.Modulus using (upto; ≼-refl; entered-few)
 
 held-comb : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) op (f : A → Obs Timeline Γ B) s
             (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs)
