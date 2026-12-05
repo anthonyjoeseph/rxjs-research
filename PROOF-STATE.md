@@ -254,14 +254,13 @@ Members: `shuts-begun`, `lane-off`.
 
 #### THE LATE LANES
 
-A lane subscribed inside an instant holds the instant's route from its
-value's open (or its hand-off) to its rows of that instant, when it reads
-the instant off a hot rather than its subscription. Open: the outer's
-route may be released by a later outer row before the lane starts.
-Settled by proofs over the flat counters, or a program dropping the instant
-between the open and the lane's row.
+A lane subscribed inside an instant that reads it off a hot binder's row
+past the prefix's drop: the binder holds the instant at the drop. Open: the
+counters cannot carry it, and `origin-held` cycles inside the opener
+induction. Settled by a hold argument that recurses only on earlier
+openers, or a program dropping the instant before the binder's row.
 
-Members: `late-tot`, `late-queued`.
+Members: `late-hot`, `late-queued`.
 
 #### THE HELD STREAMS
 
