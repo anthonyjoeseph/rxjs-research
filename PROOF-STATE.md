@@ -246,33 +246,44 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 
 A program's begin of a binder timer's instant, outside the exempt
 instants, has a first begin of its name before the binder's end
-(`IH.first`). Open: the flatMap's scan (a branch's first begin, and the
-scan sending it or one before it), a reader's join begin (the exempt
-subscription instant), and lanes/outers inheriting it. Settled by proofs, or a refuting program.
+(`IH.first`). Open: a lane's value or completion past its burst follows
+a begin of its name in the lane; no lane row lies over a binder's end.
+Settled by proofs, or a refuting program.
 
-Members: `branch-first`, `comb-react`, `join-exempt`, `lane-begun`, `outer-begun-end`.
+Members: `shuts-begun`, `lane-off`.
+
+#### THE LATE LANES
+
+A lane subscribed inside an instant that reads it off a hot binder's row
+past the prefix's drop: the binder holds the instant at the drop. Open: the
+counters cannot carry it, and `origin-held` cycles inside the opener
+induction. Settled by a hold argument that recurses only on earlier
+openers, or a program dropping the instant before the binder's row.
+
+Members: `late-hot`, `late-queued`.
 
 #### THE HELD STREAMS
 
-Past the scan's last drop of an instant (no tracker holding it), outside
-the exempt instants, no row the scan opens on of it follows. Open: a
-reader's begin copies a binder row holding the instant, its tracker
-reporting first; a reader's opening row lies under a shown row or the
-binder's end; under the end past the binder's drop, a lane in its burst,
-the outer or the closer meets the instant held. Settled by proving them,
-or a program refuting one.
+Past the scan's last drop of an instant, outside the exempt instants, no
+row the scan opens on of it follows. Open: a reader's begin of another world's instant lies over a binder row holding
+it, past its tracker; no reader's opening row lies under any binder's mark
+or silent row; under the end past the binder's drop: a binder's shown row
+follows its begin reported before the drop; an opener of a timer's
+instant lies under its end or before it; a lane follows its value's open.
+Settled by proofs, or a program refuting one.
 
-Members: `opener-shown`, `begin-copied`, `burst-dropped`, `close-dropped`.
+Members: `lane-quiet`, `outer-quiet`, `close-quiet`, `begin-read`, `react-begun`, `close-follows`, `opener-split`, `late-open-met`.
 
 #### WHAT AN ELABORATED PROGRAM SENDS
 
-Under a binder row it did not subscribe under, an elaborated program's
-rows fit the row's kind (silent, a begin of its instant, a mark); it sends
-no top-level mark. Open per former; a scan's `unpark` under a begin is
-settled by `FlatPark` and `HeldReal.live-at`. Settled by the per-former
-induction, or a program sending a value under a mark.
+Per former, from its children: under a binder row it did not subscribe
+under, a program's rows fit the row's kind (silent, a begin of its
+instant, a mark); it sends no top-level mark. Only a read shows a row
+under a binder's; a scan's `unpark` under a begin is settled by `FlatPark`
+and `HeldReal.live-at`. Settled per leaf, or by a former sending a value
+under a mark.
 
-Members: `echo-elab`, `plain-elab`.
+Members: `echo-connected`, `plain-connected`, `echo-connect`, `plain-connect`, `echo-flatMap`, `plain-flatMap`, `echo-scan`, `plain-scan`, `echo-take`, `plain-take`, `echo-map`, `plain-map`, `echo-lim`, `plain-lim`, `echo-next`, `plain-next`, `echo-cold`, `plain-cold`, `echo-of`, `echo-empty`.
 
 #### THE BATCH RANK
 
