@@ -426,8 +426,6 @@ Likewise: do not WEAKEN the parent, do not close an arm with a vacuous postulate
 
 **For the first shape, suspect a MISPLACED CALL before a missing lemma.** Often nothing is unproven — the statement is being made at the wrong INDEX and the caller is what is misplaced. **Tell: the gap is a fixed small offset (one level, one frame, one `suc`)** rather than a missing fact about the domain. The check is cheap: find the same operation where it is already PROVEN and **diff the ARGUMENTS, not the statements.** Which families mirror which is recorded in the source headers, never in a list here. Two postulates fell to moving the call, with no new mathematics. **But a mirrored counterpart is a property some parts happen to have** — don't force the analogy.
 
-**Adding a hypothesis is a RESTATEMENT and needs a restatement's justification.** `A → B` is weaker than `B`, and a hypothesis is invisible to the ledger where a postulate greps, gets counted and sits in a PROOF-STATE group. **The one sufficient justification is that the unconditional form has been REFUTED.** **"The call site happens to supply it" is NOT a reason** — today's call sites are an artifact of today's assembly.
-
 ## CODE BEATS PROSE (Anthony)
 
 **A finding written in English that could have been written in Agda is not done — it is deferred.** If you have just worked out that A follows from B, the deliverable is the assembly, not a header paragraph saying so.
