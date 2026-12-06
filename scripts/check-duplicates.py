@@ -267,7 +267,9 @@ def declarations(path):
             i += 1
             continue
         m = DECL.match(line)
-        if m and m.group(2) not in KEYWORDS:
+        # An anonymous `_ : T` is a PIN — a restatement checked against a
+        # named claim — never a second proof of it.
+        if m and m.group(2) not in KEYWORDS and m.group(2) != "_":
             name, rest = m.group(2), m.group(3)
             # A type ends at the first NON-BLANK line indented no deeper
             # than the declaration.  Blank lines and interleaved comments
