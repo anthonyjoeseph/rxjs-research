@@ -88,7 +88,7 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   ro-late r = world-after (InvAt.world I-RO r) (InvAt.real I-RO r)
 
   sub-late : ∀ {Q a k e₀} (xo : RO Q (out a)) (l : RV.Lane op Q a k e₀) → (p₀₀ ⊕ [ ix 1 ]) ≺ sub-at xo l
-  sub-late {Q} xo l = go (sub-at xo l ≟ᵖ Q ⊕ [ ix 1 ])
+  sub-late {Q} xo l = go (sub-at xo l ≟ᵖ (Q ⊕ [ ix 1 ]))
     where
     go : Dec (sub-at xo l ≡ Q ⊕ [ ix 1 ]) → (p₀₀ ⊕ [ ix 1 ]) ≺ sub-at xo l
     go (yes eq) = subst ((p₀₀ ⊕ [ ix 1 ]) ≺_) (sym eq) (≺-trans {p₀₀ ⊕ [ ix 1 ]} {Q} {Q ⊕ [ ix 1 ]} (ro-late xo) (≺-ext Q []))
@@ -194,7 +194,7 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                       eh hq (trans (sym ih) c₀I))
 
       root-read : sub-at xo l ⊑ y → ¬ ¬ Read q
-      root-read sy = pick (sub-at xo l ≟ᵖ Q ⊕ [ ix 1 ])
+      root-read sy = pick (sub-at xo l ≟ᵖ (Q ⊕ [ ix 1 ]))
         where
         pick : Dec (sub-at xo l ≡ Q ⊕ [ ix 1 ]) → ¬ ¬ Read q
         pick (no ne) = base-read (CH.base op xo l ne) sy
