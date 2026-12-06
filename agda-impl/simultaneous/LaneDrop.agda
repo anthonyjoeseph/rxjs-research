@@ -73,6 +73,7 @@ open import simultaneous.LaneHelp using (empty-at; exI-root; timer-later)
 
 open import simultaneous.LaneDead using (module LaneDead)
 open import simultaneous.LaneGone using (module LaneGone)
+open import simultaneous.LaneRoot using (module LaneRoot)
 open import simultaneous.HeldBase using (under-root)
 
 module LaneDrop (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
@@ -100,6 +101,7 @@ module LaneDrop (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   open Queued m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (module CH; Hand; module Hand; queued-hand; module Base)
   open LaneDead m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
   open LaneGone m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
+  open LaneRoot m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
   open Binds eh using (bh-env)
 
   -- A begin the outer's projection holds is the outer's row the source met.
