@@ -272,16 +272,33 @@ source sending such a mark first in an instant.
 
 Members: `row-holds`.
 
+#### SILENT UNDER SILENT
+
+Under a binder's silent row of a timer binder's instant, every binder row
+is silent and no lane subscribes. Open: a binder subscribed under the row,
+which `EnvHeld.echo` does not constrain. Settled by proofs, or a program
+whose binder subscribes under another's silent row.
+
+Members: `silent-under`, `lane-sub-off`.
+
+#### THE READERS ECHO
+
+The scan's outer and each lane echo the binders at their subscriptions.
+Open: carrying `IH.echo` through the trigger and the lane wrappers, as
+`IH.first` is carried. Settled by those proofs.
+
+Members: `outer-echo`, `lane-echo`.
+
 #### THE HELD STREAMS
 
 Past the scan's last drop of an instant, outside the exempt instants, no
-row the scan opens on of it follows. Open: no reader's opening row or
-begin lies under a binder's quiet row; under the end past the binder's
+row the scan opens on of it follows. Open: no reader's opening row lies
+under a binder's quiet row; under the end past the binder's
 drop: a binder's shown row follows its begin reported before the drop; an
 opener of a timer's instant lies under its end or before it; a lane
 follows its value's open. Settled by proofs, or a program refuting one.
 
-Members: `lane-quiet`, `outer-quiet`, `close-quiet`, `begin-quiet`, `react-begun`, `close-follows`, `opener-split`, `late-open-met`.
+Members: `lane-quiet`, `outer-quiet`, `close-quiet`, `react-begun`, `close-follows`, `opener-split`, `late-open-met`.
 
 #### WHAT AN ELABORATED PROGRAM SENDS
 
