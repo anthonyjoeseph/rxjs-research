@@ -41,8 +41,8 @@ open import simultaneous.InstEmit using (instEmit; mark; begin)
 open import simultaneous.Routed using (Held; Early; Placed; ExI; atI; pastI; nm)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldComb using (ev)
-open import simultaneous.HeldBase using (EnvHeld; FirstBegun; module FlatHots; IH; Fresh; Bound; Ann; module Binds; Outside)
-open import simultaneous.WorldInst using (from; f-root; f-timer; f-hot)
+open import simultaneous.HeldBase using (EnvHeld; FirstBegun; module FlatHots; IH; Fresh; Bound; Ann; module Binds; Outside; under-root)
+open import simultaneous.WorldInst using (from; f-root; f-timer; f-hot; w-map)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
 open import simultaneous.Relations using (Met)
 open import simultaneous.HeldSrc using (module CombSrc)
@@ -61,13 +61,13 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () r
 
 module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs) (hf : ∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a)) (p : Pos) (ok : Ok (Hots env) p) (fr : Fresh eh p) (ep : Early p) (H₁ : Held (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ])) ((FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]) ∷ p ∷ cs)) (T₁ : FirstBegun eh (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ])) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ])) (tp : Placed (Fresh eh) (FlatHots.σ₁ m ρ op f s env p)) (L₁ : Lawful (FlatHots.σ₁ m ρ op f s env p)) (L₂ : Lawful (FlatHots.σ₂ m ρ op f s env p)) (L₃ : Lawful (FlatHots.σ₃ m ρ op f s env p)) (ok₁ : Ok (Hots (hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p)) (FlatHots.p₀ m ρ op f s env p)) (ok₂ : Ok (Hots (hot (FlatHots.σ₂ m ρ op f s env p) ∷ hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p)) (FlatHots.p₀₀ m ρ op f s env p)) (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p)) (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
   open FlatHots m ρ op f s env p
-  open Binds eh using (BR; BH)
+  open Binds eh using (BR; BH; bh-env)
   open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ hiding (lane-named)
   open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
   open CombEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (⊑-inst)
   open CombTrack m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Tt; T₀)
   open LaneFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (inst-≺; jt-inst; tt-inst)
-  open LaneDead m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (HO; lane-reads; outer-reads; name-inst)
+  open LaneDead m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (HO; ho-h; ok-o; lane-ok; bh-lh; lane-reads; outer-reads; name-inst)
   open Queued m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (module CH)
 
   -- A WORLD POSITION A ROW OF THE SCAN'S OUTER OR LANES REACHES LIES PAST
@@ -124,24 +124,17 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                 → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
                 → ∀ {Y} (Js : Y ∈ Γ) {y e′} → Proper (Ann (EnvHeld.bound eh Js)) y e′ → Silent e′ → y ⊑ q → instant y ≡ cascade t e l → ⊥
 
-    -- NO TIMER OF THE OUTER'S WORLD IS A BINDER TIMER: the outer's world
-    -- lies below the scan's fresh subscription, joined only to binder
-    -- rows, and a binder's world never reaches below it.  Open: no
-    -- invariant yet keeps a binder's world off a fresh subscription.
-    timer-outer : ∀ {t′ e′ l′} → W HO (c ⊕ [ ix 1 ]) (fired t′ e′ ▸ l′)
-                → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-                → cascade t′ e′ l′ ≡ cascade t e l → ⊥
-
-    -- Likewise a lane's world.
-    timer-lane : ∀ {Q a k e₀} (xo : RO Q (out a)) (l : RV.Lane op Q a k e₀) → ∀ {t′ e′ l′} → W BH (sub-at xo l) (fired t′ e′ ▸ l′)
-               → ∀ {X} (J : X ∈ Γ) {t e l″} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l″)
-               → cascade t′ e′ l′ ≡ cascade t e l″ → ⊥
 
   -- What the reader's begin reads, for a timer binder's instant.
   module At {X} (J : X ∈ Γ) {t e l} (w : W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l))
-            (ex : ∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs′ y) where
+            (ex : ∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs′ y) {hJ} (bJ : BH hJ) (iJ : instant hJ ≡ cascade t e l) where
     I : Instant
     I = cascade t e l
+
+    -- NO TIMER OF A READER'S WORLD OPENS THE INSTANT: the binder's row
+    -- of it would lie in that world.
+    timer-off : ∀ {H : Pos → Set} {x t′ e′ l′} → Ok H x → (∀ {h} → BH h → H h) → W H x (fired t′ e′ ▸ l′) → cascade t′ e′ l′ ≡ I → ⊥
+    timer-off ok bh w′ k = proj₂ ok (bh bJ) w′ (⊑-inside (under-root hJ (trans iJ (sym k))))
 
     -- A binder's row of the instant the reader's world joined at a
     -- position past every tracker, the row under `q`.
@@ -165,7 +158,7 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     outer-read : ∀ {r ev q} → σ₁ r ev → r ⊑ q → instant r ≡ I → Real q → ¬ ¬ Read q
     outer-read {r} σr rq ir realq κ with from (outer-reads (proj₁ σr))
     ... | f-root _ iy = ex {r} ir (pastI (pastI (pastI (atI (cong (_∙ []) (trans iy (instant-⊕ c [ ix 1 ])))))))
-    ... | f-timer w′ iy = timer-outer w′ J w (trans (sym iy) ir)
+    ... | f-timer w′ iy = timer-off ok-o (λ hh → inj₂ (bh-env hh)) (w-map ho-h w′) (trans (sym iy) ir)
     ... | f-hot (inj₁ (_ , s₀)) _ _ _ iy =
       ex {r} ir (pastI (pastI (pastI (pastI (atI (trans (cong (_∙ []) iy) (trans (empty-at m env (p ⊕ [ ix 1 ]) (proj₁ s₀)) (rootOf-ext p [ ix 1 ]))))))))
     ... | f-hot {h} {e′} (inj₂ hh) w⁼ eh hz iy =
@@ -183,7 +176,7 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
       base-read B₀ sy κ with from (lane-reads (CH.Base.x₀ B₀) (CH.Base.l₀ B₀))
       ... | f-root px iy′ = CH.Base.out₀ B₀ (⊑-inside px , cong (_∙ []) iy′)
       ... | f-timer w′ iy′ =
-        timer-lane (CH.Base.x₀ B₀) (CH.Base.l₀ B₀) w′ J w (trans (sym iy′) (trans (sym (CH.chain-inst (CH.Base.chain B₀))) (trans (sym (⊑-inst sy)) iy)))
+        timer-off (lane-ok (CH.Base.x₀ B₀) (CH.Base.l₀ B₀)) bh-lh (w-map bh-lh w′) (trans (sym iy′) (trans (sym (CH.chain-inst (CH.Base.chain B₀))) (trans (sym (⊑-inst sy)) iy)))
       ... | f-hot {h} {e′} hh w⁼ eh hz ih =
         let hq = ⊑-trans {h ⊕ [ sub e′ ]} hz (⊑-trans {CH.Base.c₀ B₀} (CH.chain-⊑ (CH.Base.chain B₀)) (sq sy))
             c₀I = trans (sym (CH.chain-inst (CH.Base.chain B₀))) (trans (sym (⊑-inst sy)) iy)
@@ -208,7 +201,7 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
       lane-read : ¬ ¬ Read q
       lane-read κ with from (lane-reads xo l)
       ... | f-root sy _ = root-read sy κ
-      ... | f-timer w′ iy′ = timer-lane xo l w′ J w (trans (sym iy′) iy)
+      ... | f-timer w′ iy′ = timer-off (lane-ok xo l) bh-lh (w-map bh-lh w′) (trans (sym iy′) iy)
       ... | f-hot {h} {e′} hh w⁼ eh hz ih =
         let hq = ⊑-trans {h ⊕ [ sub e′ ]} hz yq
         in κ (mk-read hh (λ zs → ≺-≼-≺ {P ⊕ zs} {sub-at xo l} {e′} (≺-trans {P ⊕ zs} {p₀₀ ⊕ [ ix 1 ]} {sub-at xo l} (P≺q₀ zs) (sub-late xo l))
@@ -268,20 +261,21 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   begin-read : ∀ {rx} → Met M rx → ∀ {q b n} → (q , out (just (inj₁ (b , instEmit (mark begin) n)))) ∈ rx
              → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
              → nm (cascade t e l ∙ []) ≡ n → (∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs′ y)
+             → ∀ {hJ} → BH hJ → instant hJ ≡ cascade t e l
              → ¬ ¬ (Σ Set λ Y → Σ (Y ∈ Γ) λ Js → Σ Pos λ hq → Σ (AIE Y) λ aq → Ann (EnvHeld.bound eh Js) hq (out aq)
                     × (holds n (proj₁ aq) ∨ holds n (routes-past aq)) ≡ true × instant hq ≡ cascade t e l
                     × Jt Js Tt ≺ hq × (hq ⊕ [ sub (Jt Js Tt) ]) ≺ q)
-  begin-read mx {q} {outerB} {n} qi J {t} {e} {l} w nn ex κ =
+  begin-read mx {q} {outerB} {n} qi J {t} {e} {l} w nn ex bJ iJ κ =
     let mq = proj₁ (run-row∈ mx qi)
         iq = name-inst {q} {cascade t e l ∙ []} (trans (sym (named mq)) (sym nn))
         (c′ , w′ , _ , σc , _ , qeq) = outer-sent mq
-    in At.outer-read J w ex σc ([ sub w′ ] , qeq) (trans (sym (instant-⊕ c′ [ sub w′ ])) (trans (cong instant (sym qeq)) iq)) (InvAt.real I-M mq)
-         λ r → At.finish J w ex mx qi iq nn r κ
-  begin-read mx {q} {laneB} {n} qi J {t} {e} {l} w nn ex κ =
+    in At.outer-read J w ex bJ iJ σc ([ sub w′ ] , qeq) (trans (sym (instant-⊕ c′ [ sub w′ ])) (trans (cong instant (sym qeq)) iq)) (InvAt.real I-M mq)
+         λ r → At.finish J w ex bJ iJ mx qi iq nn r κ
+  begin-read mx {q} {laneB} {n} qi J {t} {e} {l} w nn ex bJ iJ κ =
     let mq = proj₁ (run-row∈ mx qi)
         iq = name-inst {q} {cascade t e l ∙ []} (trans (sym (named mq)) (sym nn))
         (y , qeq , _ , σy) = lane-row-lane mx qi
         (_ , _ , xo , _ , l′ , _) = σ₃-lane σy
-    in At.lane-read J w ex xo l′ ([ sub LS.J ] , qeq) (trans (sym (instant-⊕ y [ sub LS.J ])) (trans (cong instant (sym qeq)) iq)) (InvAt.real I-M mq)
-         λ r → At.finish J w ex mx qi iq nn r κ
-  begin-read mx {b = closeB} qi J w nn ex κ = close-no (proj₁ (run-row∈ mx qi))
+    in At.lane-read J w ex bJ iJ xo l′ ([ sub LS.J ] , qeq) (trans (sym (instant-⊕ y [ sub LS.J ])) (trans (cong instant (sym qeq)) iq)) (InvAt.real I-M mq)
+         λ r → At.finish J w ex bJ iJ mx qi iq nn r κ
+  begin-read mx {b = closeB} qi J w nn ex _ _ κ = close-no (proj₁ (run-row∈ mx qi))

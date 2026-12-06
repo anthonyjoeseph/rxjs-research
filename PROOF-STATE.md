@@ -263,15 +263,6 @@ before its end.
 
 Members: `js-first`, `js-holds`, `end-joined`.
 
-#### THE READER'S OWN TIMERS
-
-No timer of the scan's outer's or a lane's world is a binder timer. Open:
-no invariant keeps a binder's world off a fresh subscription; a binder row
-of the instant would refute it by disjointness. Settled by a disjointness
-invariant on `EnvHeld`, or a program whose binder and reader share a timer.
-
-Members: `timer-outer`, `timer-lane`.
-
 #### A BINDER ROW HOLDS ITS NAME
 
 A binder's shown row outside the exempt instants holds its instant's

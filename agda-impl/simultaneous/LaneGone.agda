@@ -59,7 +59,7 @@ open import simultaneous.LaneTot using (module LaneTot)
 open import simultaneous.LaneQueued using (module Queued)
 open import simultaneous.TrackHeld using (module CombTrack)
 open import simultaneous.LaneFirst using (same; pos-inj; in-binders; begin-holds; module LaneFirst)
-open import simultaneous.HeldBase using (under-root)
+open import simultaneous.HeldBase using (under-root; binder)
 open import simultaneous.TrackShows using (Jt; pos)
 open import simultaneous.HeldRead using (Rl; Src; ann-end; module AnnConn)
 open import simultaneous.TimerFirst using (module TimerFirst)
@@ -1005,11 +1005,12 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   begin-copied : ∀ {rx} → Met M rx → ∀ {q b n} → (q , out (just (inj₁ (b , instEmit (mark begin) n)))) ∈ rx
                → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
                → nm (cascade t e l ∙ []) ≡ n → (∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs′ y)
+               → ∀ {hJ} → BH hJ → instant hJ ≡ cascade t e l
                → ¬ ¬ (Σ Set λ Y → Σ (Y ∈ Γ) λ Js → Σ Pos λ hq → Σ (AIE Y) λ aq → Ann (EnvHeld.bound eh Js) hq (out aq)
                       × (holds n (proj₁ aq) ∨ holds n (routes-past aq)) ≡ true × instant hq ≡ cascade t e l
                       × M (hq ⊕ [ sub (Jt Js Tt) ]) (Tr (pos Js) (routes-past aq)) × (hq ⊕ [ sub (Jt Js Tt) ]) ≺ q)
-  begin-copied mx qi J w nn ex κ =
-    begin-read mx qi J w nn ex λ (Y , Js , hq , aq , aqa , hh , hi , jq , hJ) →
+  begin-copied mx qi J w nn ex bJ iJ κ =
+    begin-read mx qi J w nn ex bJ iJ λ (Y , Js , hq , aq , aqa , hh , hi , jq , hJ) →
       begin-shown Js aqa jq (proj₁ (run-row∈ mx qi)) hJ λ mt → κ (Y , Js , hq , aq , aqa , hh , hi , mt , hJ)
 
   -- THE TIMER BINDER'S FIRST BEGIN IS REPORTED BEFORE THE SCAN DROPS ITS
@@ -1030,7 +1031,7 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
           → ¬ ¬ ((yf ⊕ [ sub (Jt J Tt) ] , Tr (pos J) (routes-past af)) ∈ rx₀)
   root-in rx₀ mx ne {n} d bk J {t} {e} {l} w {yf} fa fb fi fn nf first κ =
     let (q , _ , qi) = begin-src mx₀ bk in
-    begin-copied mx₀ qi J w (trans (cong (λ i → nm (i ∙ [])) (sym fi)) fn) ex λ (_ , Js , hq , aq , aqa , hh , hi , hm , hq≺) →
+    begin-copied mx₀ qi J w (trans (cong (λ i → nm (i ∙ [])) (sym fi)) fn) ex (binder Γ BR J (_ , ann-proper (EnvHeld.bound eh J) fa tt)) fi λ (_ , Js , hq , aq , aqa , hh , hi , hm , hq≺) →
       let i∈ = run-has (InvAt.func I-M) mx₀ hm tt tt (≺→≼ {_} {q} hq≺) qi
           (r′ , xs , ys , y′ , eq , nj) = last-of (pos Js) rx₀ i∈
           y∈ = subst ((y′ , Tr (pos Js) r′) ∈_) (sym eq) (∈-++⁺ʳ xs (here refl))
