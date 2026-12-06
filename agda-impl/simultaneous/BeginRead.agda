@@ -231,14 +231,14 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     -- nothing before it; never silent.
     finish : ∀ {rx} → Met M rx → ∀ {q b n} → (q , out (just (inj₁ (b , instEmit (mark begin) n)))) ∈ rx → instant q ≡ I → nm (I ∙ []) ≡ n
            → Read q → ¬ ¬ Goal q n
-    finish mx {q} qi iq nn (rd Js {h} {e′} (out aq) pr late eh hz ih) κ =
-      κ (_ , Js , h , aq , proj₁ pr , held-at Js (proj₁ pr) ih nn , ih , ≺-trans {Jt Js Tt} {e′} {h} late eh
+    finish mx {q} qi iq nn (rd Js {h} {e′} (out aq) pr late eh′ hz ih) κ =
+      κ (_ , Js , h , aq , proj₁ pr , held-at Js (proj₁ pr) ih nn , ih , ≺-trans {Jt Js Tt} {e′} {h} late eh′
         , ≺-≼-≺ {h ⊕ [ sub (Jt Js Tt) ]} {h ⊕ [ sub e′ ]} {q} (sub-≺ h late) (⊑-≼ hz))
-    finish mx {q} qi iq nn (rd Js {h} skip pr late eh hz ih) _ =
+    finish mx {q} qi iq nn (rd Js {h} skip pr late eh′ hz ih) _ =
       begin-quiet mx qi (ex iq) J w Js pr hush (⊑-trans {h} (⊑-snoc⁺ h) hz) ih
-    finish mx {q} qi iq nn (rd Js {h} (pin _) pr late eh hz ih) _ =
+    finish mx {q} qi iq nn (rd Js {h} (pin _) pr late eh′ hz ih) _ =
       begin-quiet mx qi (ex iq) J w Js pr held (⊑-trans {h} (⊑-snoc⁺ h) hz) ih
-    finish mx {q} qi iq nn (rd {Y} Js {h} {e′} end pr late eh hz ih) κ =
+    finish mx {q} qi iq nn (rd {Y} Js {h} {e′} end pr late eh′ hz ih) κ =
       let b = EnvHeld.bound eh Js
           (w₀ , _ , se) = ann-end b (proj₁ pr)
           u = (w₀ ⊕ [ sub (AnnConn.sb b) ]) ⊕ [ ix 1 ]
@@ -248,7 +248,7 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
             hq = u ⊕ [ ix 0 ]
             ih′ : instant hq ≡ instant h
             ih′ = trans (instant-⊕ u [ ix 0 ]) (trans (sym (instant-⊕ u [ last ])) (cong instant (sym hL)))
-            jh = ≺-trans {Jt Js Tt} {e′} {h} late eh
+            jh = ≺-trans {Jt Js Tt} {e′} {h} late eh′
             under : (hq ⊕ [ sub (Jt Js Tt) ]) ≺ h
             under = subst (λ z → (hq ⊕ [ sub (Jt Js Tt) ]) ≺ z) (sym hL)
                       (subst (_≺ (u ⊕ [ last ])) (sym (⊕-assoc u [ ix 0 ] [ sub (Jt Js Tt) ]))
