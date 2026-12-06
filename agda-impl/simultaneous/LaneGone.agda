@@ -76,6 +76,7 @@ open import Data.Maybe using (nothing)
 
 open import simultaneous.LaneHelp using (exI-root; timer-later; bproj-++)
 open import simultaneous.HeldEnd using (module CombEnd)
+open import simultaneous.BeginRead using (module BeginRead)
 open import simultaneous.ColdRuns using (run-has-ex)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.LaneDead using (module LaneDead)
@@ -98,6 +99,7 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   open Queued m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (module CH; Hand; module Hand; queued-hand; module Base)
   open CombBegun m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (off-σ₁)
   open LaneDead m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (HO; LH; LRow; l-end; Opener; begun; begin-proj; or-end; outer-begun-inst; Root; opener-quiet; q-mark; q-skip; q-pin; begin-src; bh-lh; dead-at; done-row; ends-not; ho-h; kept-at; lane-begun; lane-ok; lane-reads; lane-row-shut; lanes-lead; last-of; name-inst; o-close; o-done; o-lane; o-outer; ok-o; opener-shown; outer-begun-end; outer-kept; root-⊑; shift⁻)
+  open BeginRead m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (begin-read)
 
   -- A row of the run before a row of the prefix lies in the prefix.
   pre-of : ∀ rx₀ r₁ {W} → Met M ((rx₀ ++ r₁) ++ W) → ∀ {yD eD} → (yD , eD) ∈ rx₀ → ∀ {u} → u ∈ rx₀ ++ r₁ → proj₁ u ≺ yD → u ∈ rx₀
@@ -997,18 +999,6 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       opens : ∀ y₁ (a₁ : AIE X) → Ann b y₁ (out a₁) → TF.Opens y₁ (proj₂ a₁) → instant y₁ ≡ I → TF.Earliest I y₁ → ⊥
       opens y₁ (r , _) r₁ (TF.o-begin refl) i₁ fst = κ (y₁ , _ , r₁ , refl , i₁ , least fst)
       opens y₁ (r , _) r₁ TF.o-sub          i₁ _   = EnvHeld.plain eh J r₁ w-sub
-
-  postulate
-    -- A READER'S BEGIN OF A BINDER TIMER'S INSTANT LIES OVER A BINDER ROW
-    -- HOLDING THE INSTANT, past where that binder's tracker reads: a
-    -- program begins an instant of another world only by copying a row it
-    -- reads, and the trackers subscribe to each binder before any reader.
-    begin-read : ∀ {rx} → Met M rx → ∀ {q b n} → (q , out (just (inj₁ (b , instEmit (mark begin) n)))) ∈ rx
-               → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-               → nm (cascade t e l ∙ []) ≡ n → (∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs′ y)
-               → ¬ ¬ (Σ Set λ Y → Σ (Y ∈ Γ) λ Js → Σ Pos λ hq → Σ (AIE Y) λ aq → Ann (EnvHeld.bound eh Js) hq (out aq)
-                      × (holds n (proj₁ aq) ∨ holds n (routes-past aq)) ≡ true × instant hq ≡ cascade t e l
-                      × Jt Js Tt ≺ hq × (hq ⊕ [ sub (Jt Js Tt) ]) ≺ q)
 
   -- A READER'S BEGIN OF A BINDER TIMER'S INSTANT COPIES A BINDER ROW
   -- HOLDING THE INSTANT before or past it, whose tracker reports it first.

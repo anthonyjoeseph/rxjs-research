@@ -263,17 +263,34 @@ before its end.
 
 Members: `js-first`, `js-holds`, `end-joined`.
 
+#### THE READER'S OWN TIMERS
+
+No timer of the scan's outer's or a lane's world is a binder timer. Open:
+no invariant keeps a binder's world off a fresh subscription; a binder row
+of the instant would refute it by disjointness. Settled by a disjointness
+invariant on `EnvHeld`, or a program whose binder and reader share a timer.
+
+Members: `timer-outer`, `timer-lane`.
+
+#### A BINDER ROW HOLDS ITS NAME
+
+A binder's shown row outside the exempt instants holds its instant's
+name, before it or past a begin. Open: the marks a source does not carry,
+which `Held.covered` does not count. Settled by a proof, or a binder
+source sending such a mark first in an instant.
+
+Members: `row-holds`.
+
 #### THE HELD STREAMS
 
 Past the scan's last drop of an instant, outside the exempt instants, no
-row the scan opens on of it follows. Open: a reader's begin of another world's instant lies over a binder row holding
-it, past its tracker; no reader's opening row lies under any binder's mark
-or silent row; under the end past the binder's drop: a binder's shown row
-follows its begin reported before the drop; an opener of a timer's
-instant lies under its end or before it; a lane follows its value's open.
-Settled by proofs, or a program refuting one.
+row the scan opens on of it follows. Open: no reader's opening row or
+begin lies under a binder's quiet row; under the end past the binder's
+drop: a binder's shown row follows its begin reported before the drop; an
+opener of a timer's instant lies under its end or before it; a lane
+follows its value's open. Settled by proofs, or a program refuting one.
 
-Members: `lane-quiet`, `outer-quiet`, `close-quiet`, `begin-read`, `react-begun`, `close-follows`, `opener-split`, `late-open-met`.
+Members: `lane-quiet`, `outer-quiet`, `close-quiet`, `begin-quiet`, `react-begun`, `close-follows`, `opener-split`, `late-open-met`.
 
 #### WHAT AN ELABORATED PROGRAM SENDS
 
