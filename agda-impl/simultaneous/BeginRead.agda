@@ -164,10 +164,10 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     -- AN OUTER ROW OF THE INSTANT under `q`.
     outer-read : ∀ {r ev q} → σ₁ r ev → r ⊑ q → instant r ≡ I → Real q → ¬ ¬ Read q
     outer-read {r} σr rq ir realq κ with from (outer-reads (proj₁ σr))
-    ... | f-root _ iy = ex ir (pastI (pastI (pastI (atI (cong (_∙ []) (trans iy (instant-⊕ c [ ix 1 ])))))))
+    ... | f-root _ iy = ex {r} ir (pastI (pastI (pastI (atI (cong (_∙ []) (trans iy (instant-⊕ c [ ix 1 ])))))))
     ... | f-timer w′ iy = timer-outer w′ J w (trans (sym iy) ir)
     ... | f-hot (inj₁ (_ , s₀)) _ _ _ iy =
-      ex ir (pastI (pastI (pastI (pastI (atI (trans (cong (_∙ []) iy) (trans (empty-at m env (p ⊕ [ ix 1 ]) (proj₁ s₀)) (rootOf-ext p [ ix 1 ]))))))))
+      ex {r} ir (pastI (pastI (pastI (pastI (atI (trans (cong (_∙ []) iy) (trans (empty-at m env (p ⊕ [ ix 1 ]) (proj₁ s₀)) (rootOf-ext p [ ix 1 ]))))))))
     ... | f-hot {h} {e′} (inj₂ hh) w⁼ eh hz iy =
       let hq = ⊑-trans {h ⊕ [ sub e′ ]} hz rq
       in κ (mk-read hh (λ zs → ≺-≼-≺ {P ⊕ zs} {c ⊕ [ ix 1 ]} {e′} (P≺o zs) (world-after⁼ w⁼ (real-sub hq realq))) eh hq (trans (sym iy) ir))
@@ -225,7 +225,7 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
             → (holds n (proj₁ aq) ∨ holds n (routes-past aq)) ≡ true
     held-at Js {hq} {aq} a ih nn =
       subst (λ k → (holds k (proj₁ aq) ∨ holds k (routes-past aq)) ≡ true) (trans (cong (λ i → nm (i ∙ [])) ih) nn)
-        (row-holds Js a (λ x → ex ih (pastI (pastI (pastI (pastI (pastI x)))))))
+        (row-holds Js a (λ x → ex {hq} ih (pastI (pastI (pastI (pastI (pastI x)))))))
 
     -- THE ROW READ IS THE ONE SOUGHT: shown, or the end, read as the
     -- nothing before it; never silent.
@@ -235,9 +235,9 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
       κ (_ , Js , h , aq , proj₁ pr , held-at Js (proj₁ pr) ih nn , ih , ≺-trans {Jt Js Tt} {e′} {h} late eh′
         , ≺-≼-≺ {h ⊕ [ sub (Jt Js Tt) ]} {h ⊕ [ sub e′ ]} {q} (sub-≺ h late) (⊑-≼ hz))
     finish mx {q} qi iq nn (rd Js {h} skip pr late eh′ hz ih) _ =
-      begin-quiet mx qi (ex iq) J w Js pr hush (⊑-trans {h} (⊑-snoc⁺ h) hz) ih
+      begin-quiet mx qi (ex {q} iq) J w Js pr hush (⊑-trans {h} (⊑-snoc⁺ h) hz) ih
     finish mx {q} qi iq nn (rd Js {h} (pin _) pr late eh′ hz ih) _ =
-      begin-quiet mx qi (ex iq) J w Js pr held (⊑-trans {h} (⊑-snoc⁺ h) hz) ih
+      begin-quiet mx qi (ex {q} iq) J w Js pr held (⊑-trans {h} (⊑-snoc⁺ h) hz) ih
     finish mx {q} qi iq nn (rd {Y} Js {h} {e′} end pr late eh′ hz ih) κ =
       let b = EnvHeld.bound eh Js
           (w₀ , _ , se) = ann-end b (proj₁ pr)
