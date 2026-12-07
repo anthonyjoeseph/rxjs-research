@@ -209,7 +209,7 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   -- (`echo-of`); one bound outside has its rows outside the row's world;
   -- and the row's own binder keeps its silence (`quiet-own`).
   quiet-under : ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-               → ∀ {Y} (Js : Y ∈ Γ) {y e′} → Proper (Ann (EnvHeld.bound eh Js)) y e′ → (qe : Quiet e′) → instant y ≡ cascade t e l
+               → ∀ {Y} (Js : Y ∈ Γ) {y e′} → Proper (Ann (EnvHeld.bound eh Js)) y e′ → (sl : Quiet e′) → instant y ≡ cascade t e l
                → ∀ {q} → y ⊑ q → ¬ ExI cs′ q → ∀ {y′} → Binders Γ (Off (λ j → Ann (EnvHeld.bound eh j)) (kq sl) y) y′ → ⊥
   quiet-under J w Js {y} {e′} pr sl iy {q} yq nq ob =
     let (_ , k , (e₀ , a₀ , yy , nf)) = in-binders Γ (Off (λ j → Ann (EnvHeld.bound eh j)) (kq sl) y) ob
