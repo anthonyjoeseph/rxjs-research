@@ -181,7 +181,7 @@ cursor-row : ∀ {A} {t : EmissionSet A} {rs y e} → Run t nothing rs → (y , 
 cursor-row {rs = (k , e) ∷ xs} (_ ∷ run) _ = at (cursor-≽ xs run)
   where
     at : (Σ Pos λ c → cursor (just k) xs ≡ just c × k ≼ c) → Σ Pos λ c → Σ _ λ ec → cursor (just k) xs ≡ just c × (c , ec) ∈ (k , e) ∷ xs
-    at (c , eq , _) = row (cursor-in (just k) xs eq)
+    at (c , eq , _) = c , row (cursor-in (just k) xs eq)
       where
         row : (just k ≡ just c ⊎ Σ _ λ e′ → (c , e′) ∈ xs) → Σ _ λ ec → cursor (just k) xs ≡ just c × (c , ec) ∈ (k , e) ∷ xs
         row (inj₁ refl)     = e , eq , here refl
