@@ -246,10 +246,32 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 
 A lane reading a binder's end past the binder's drop. Open: its reader's
 first row of the instant (forwarded begin, or `joinStep` replay) reaches the
-lane before the drop, and the lane holds what a still-subscribed reader holds.
-Settled by the lane-level hold, or an over/unsubscribe that shuts it first.
+lane before the drop. Settled by a proof, or a late joiner whose first row
+comes after the drop.
 
-Members: `end-lane-begun`, `end-lane-unshut`.
+Members: `end-lane-begun`.
+
+#### THE KEPT INSTANT
+
+Each former keeps a held binder's instant from a begin it took off the
+binder's row to a row it leaves on under the binder's end. Open: whether a
+reader's own stop or `over` can zero the count before that end row — the
+reader first (`keeps-connected`), then the flatMap, whose lanes and outer
+can each shut it. Settled by proving the reader, then the flatMap.
+
+Members: `keeps-connected`, `keeps-flatMap`, `keeps-connect`,
+`keeps-map-den`, `keeps-scan-den`, `keeps-take-den`, `keeps-lim`,
+`keeps-next`, `keeps-⊥`, `keeps-empty`, `keeps-of`, `keeps-cold`.
+
+#### THE LANE'S KEEP
+
+A lane run shut back to nothing past a begin is its program's, one `sub` up.
+Open: whether the merge's other parts — a switch's `over` under the binder's
+end — can zero the lane's count while the program's holds; `run-done` is the
+suspect, since a `laneDone` follows exactly such an unsubscribe. Settled by
+the run translation, or that switch counterexample.
+
+Members: `run-done`, `run-shuts`, `shift-under`.
 
 #### NO SUBSCRIBE BELOW THE TOP
 

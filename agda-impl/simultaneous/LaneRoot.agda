@@ -441,7 +441,7 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       hr : ∀ {h′ e′} → BH h′ → (h′ ⊕ [ sub e′ ]) ⊑ (y ⊕ [ sub LS.J ]) → instantOf (y ⊕ [ sub LS.J ]) ≡ instantOf h′ → ⊥
       hr {h′} {e′} hh′ hz″ iz′ =
         hot-by rx₀ (subst (Met M) (++-assoc rx₀ r₁ _) mt) (∈-++⁺ʳ r₁ (here refl)) (o-lane lr) hh′ hz″ nx J w aE yh′ iE yi ey nq d
-          λ Js′ aH′ → end-dry rx₀ r₁ mt nx J w aE iE Js′ aH′ yh′ hz″ yi ey nq d
+          λ Js′ aH′ → end-dry rx₀ r₁ mt lr nx J w aE iE Js′ aH′ yh′ hz″ yi ey nq d
         where
           yh′ : yE ⊑ h′
           yh′ = hot-under hh′ hz″ iz′ nx J w aE rE iE

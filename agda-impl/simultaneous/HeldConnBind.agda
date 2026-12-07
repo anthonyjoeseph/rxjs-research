@@ -71,7 +71,7 @@ open import simultaneous.HeldConnEv using (shows-ev)
 open import simultaneous.Routed using (ExI; atI; pastI; nameOf; nm)
 open import simultaneous.Sends using (Sort; NoWrap; shape; ashape; Derives; d-same; d-end; w-in)
 open import simultaneous.ConnSends using (sends-conn)
-open import simultaneous.HeldBase using (Outer)
+open import simultaneous.HeldBase using (Outer; KeepsD)
 open import denotation.Laws.Worlds using (W⁼)
 open import Data.Sum using ([_,_]′)
 open import denotation.Position using (fired; _▸_; instant; cascade)
@@ -485,6 +485,13 @@ sends-connect m {Γ} {A = A} ρ s b hs hb env cs g eh S p ok fr ep bo own cl =
     cl′ : ∀ {w y} → (∀ {h} → Binders (A ∷ Γ) (λ j → Rows (bd j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y
     cl′ H = cl λ hb → H (inj₂ hb)
 
+-- WHAT A CONNECT KEEPS of a held binder's instant: its body's, under a
+-- binder added for its source.
+postulate
+  keeps-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
+                → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
+                → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → KeepsD eh (ev m (elab ρ (connect s b)) env)
+
 held-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
              → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b) → IH m ρ (connect s b)
 held-connect m ρ s b hs hb = ih
@@ -496,3 +503,4 @@ held-connect m ρ s b hs hb = ih
       IH.placed (hb _) _ (p ∷ cs) (good-cons L g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ (early-inst [ ix 0 ] ep))
   (first-connect m ρ s b hs hb)
   (sends-connect m ρ s b hs hb)
+  (keeps-connect m ρ s b hs hb)
