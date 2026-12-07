@@ -175,7 +175,7 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     -- cut lies at the outer's value (`outer-echo`).
     lane-echo : ∀ {Q a} (xo : RO Q (out a)) → ∀ k {h} → BH h → (∀ {k′ e₀} (l : RV.Lane op Q a k′ e₀) → ¬ (h ⊑ sub-at xo l))
               → (∀ {y} → Binders Γ (Off (λ j → Ann (EnvHeld.bound eh j)) k h) y → ⊥)
-              → ∀ {y e′} → RV.Lane op Q a y e′ → h ⊑ y → FitsI k e′
+              → ∀ {y e′} → RV.Lane op Q a y e′ → h ⊑ y → FitsI k e′ × ¬ Closes e′
 
     -- A BINDER'S OWN ROWS UNDER ITS OWN QUIET ROW of a timer binder's
     -- instant, outside the exempt instants, FIT ITS KIND.  Every silent row
@@ -299,7 +299,7 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
         (yl , qeq , _ , σy) = lane-row-lane mx qi
         (_ , _ , xo , _ , l′ , _) = σ₃-lane σy
         hh = binder Γ BR Js (_ , pr)
-    in [ (λ yy → no-fit sl (lane-echo xo (kq (sq sl)) hh (lane-sub-off J w Js pr (sq sl) iy yq nq xo) (quiet-under J w Js pr (sq sl) iy yq nq) l′ yy))
+    in [ (λ yy → no-fit sl (proj₁ (lane-echo xo (kq (sq sl)) hh (lane-sub-off J w Js pr (sq sl) iy yq nq xo) (quiet-under J w Js pr (sq sl) iy yq nq) l′ yy)))
        , (λ y≡ → m-not-bh mq hh (trans y≡ (sym qeq))) ]′ (⊑-snoc yl (subst (y ⊑_) qeq yq))
   begin-quiet mx {b = closeB} qi _ _ _ _ _ _ _ _ = close-no (proj₁ (run-row∈ mx qi))
 
