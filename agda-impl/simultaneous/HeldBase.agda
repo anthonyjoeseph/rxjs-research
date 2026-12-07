@@ -681,12 +681,12 @@ held-empty nothing  ρ = ih (λ env cs g eh p ok fr ep → Quiet.held _ p cs ep 
                           (λ env cs g eh p ok fr ep → Fit.placed (emptyE nothing env (fresh-adm eh) p ok fr ep))
                           (λ env cs g eh p ok fr ep → Quiet.first (enter (ev nothing (elab ρ empty) env) p) p cs ep (λ { (at-end , _) _ → [ last ] , refl }) (λ { (() , _) }) eh)
                           (λ env cs g eh S p ok fr ep bd own cl → λ { (at-end , _) → own _ tt (step here plain-last) })
-                          (keeps-empty _ ρ)
+                          (λ env cs g eh → keeps-empty _ ρ env cs eh)
 held-empty (just n) ρ = ih (λ env cs g eh p ok fr ep → Quiet.held _ p cs ep (λ { (at-end , _) _ → [ last ] , refl }) λ { (() , _) })
                           (λ env cs g eh p ok fr ep → Fit.placed (emptyE (just n) env (fresh-adm eh) p ok fr ep))
                           (λ env cs g eh p ok fr ep → Quiet.first (enter (ev (just n) (elab ρ empty) env) p) p cs ep (λ { (at-end , _) _ → [ last ] , refl }) (λ { (() , _) }) eh)
                           (λ env cs g eh S p ok fr ep bd own cl → λ { (at-end , _) → own _ tt (step here plain-last) })
-                          (keeps-empty _ ρ)
+                          (λ env cs g eh → keeps-empty _ ρ env cs eh)
 
 held-of : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (xs : L.List A) → IH m ρ (of xs)
 held-of nothing  ρ xs = ih
@@ -694,13 +694,13 @@ held-of nothing  ρ xs = ih
   (λ env cs g eh p ok fr ep r sh → proj₂ (proj₂ (of-outer nothing _ env (fresh-adm eh) p ok fr ep)) r (shown-vis sh))
   (λ env cs g eh p ok fr ep → Quiet.first (enter (ev nothing (elab ρ (of xs)) env) p) p cs ep (λ (x , _) _ → of-below p 0 _ x) (λ (x , _) → of-mark p xs x) eh)
   (λ env cs g eh S p ok fr ep bd own cl (x , _) → of-sends S p xs own x)
-  (keeps-of _ ρ xs)
+  (λ env cs g eh → keeps-of _ ρ xs env cs eh)
 held-of (just n) ρ xs = ih
   (λ env cs g eh p ok fr ep → Quiet.held _ p cs ep (λ (x , _) _ → of-below p 0 _ x) λ (x , _) → of-mark p xs x)
   (λ env cs g eh p ok fr ep r sh → proj₂ (proj₂ (of-outer (just n) _ env (fresh-adm eh) p ok fr ep)) r (shown-vis sh))
   (λ env cs g eh p ok fr ep → Quiet.first (enter (ev (just n) (elab ρ (of xs)) env) p) p cs ep (λ (x , _) _ → of-below p 0 _ x) (λ (x , _) → of-mark p xs x) eh)
   (λ env cs g eh S p ok fr ep bd own cl (x , _) → of-sends S p xs own x)
-  (keeps-of _ ρ xs)
+  (λ env cs g eh → keeps-of _ ρ xs env cs eh)
 
 -- WHAT EACH ROW OF THE COLD HOLDS, read off its shape.
 module ColdHeld {A : Set} (p : Pos) (t : EmissionSet (IE A)) (row : ∀ {y e} → t y e → Visible e → ColdRow p y e) where
@@ -976,7 +976,7 @@ held-cold m ρ c = ih (λ env cs g eh p ok fr ep →
   (placed-cold m ρ c)
   (first-cold m ρ c)
   (sends-cold m ρ c)
-  (keeps-cold m ρ c)
+  (λ env cs g eh → keeps-cold m ρ c env cs eh)
 
 held-map : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (f : A → B) s → IH m ρ s → IH m ρ (map f s)
 held-map nothing  ρ f s hs@(ih h pl bg _ kp) = ih (λ env cs g eh → held-map-den f (⟦ elab ρ s ⟧ env) cs (h env cs g eh))
