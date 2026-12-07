@@ -5,6 +5,7 @@
 module simultaneous.ConnSends where
 
 open import Data.List using (_∷_; [_])
+open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.Maybe using (just; nothing)
 open import Data.Product using (_,_)
 
