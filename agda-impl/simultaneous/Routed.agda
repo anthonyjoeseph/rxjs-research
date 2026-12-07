@@ -38,7 +38,7 @@ open import Data.List.Relation.Unary.Any using (Any)
 import Data.List.Relation.Unary.Any as Any
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; sym; trans)
 open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; last; sub; inside; _⊕_; cascade; _∙_; frame; instant)
@@ -49,7 +49,7 @@ open import Data.Maybe using (nothing)
 open import Data.List.Membership.Propositional using (_∈_)
 open import simultaneous.InstEmit using (Mark; instEmit; value; mark; begin; stop; over; subscribed; completed; laneDone)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Readings using (rootOf)
+open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Relations using (Met; values)
 open import simultaneous.Shut using (r₀)
 open import denotation.Laws.Worlds using (Ok; _⊑_; Plain; plain-ix; _∪ʰ_; widen; real-snoc; shrink)
@@ -75,6 +75,10 @@ nm-inst frame                 = refl
 nm-inst (cascade t e last)    = refl
 nm-inst (cascade t e (ix _))  = refl
 nm-inst (cascade t e (sub _)) = refl
+
+-- One name, one instant.
+root-inj : ∀ {a b} → nameOf a ≡ nameOf b → rootOf a ≡ rootOf b
+root-inj {a} {b} e = cong (_∙ []) (trans (sym (nm-inst (instantOf a))) (trans (cong instant e) (nm-inst (instantOf b))))
 
 -- A cold's value step.
 data Valued : Pos → Set where

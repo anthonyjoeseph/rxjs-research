@@ -42,7 +42,7 @@ open import Relation.Nullary using (yes; no; ¬?)
 
 open import denotation.Position using (Pos; _≟ᵖ_; Instant; frame; root; _≟ⁱ_; _∙_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; Seen; Few; ⟦_⟧)
+open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Seen; Few; ⟦_⟧)
 open import denotation.Read using (Run; []; _∷_; Visible)
 open import simultaneous.Reaching using (visible-unpinned)
 open import simultaneous.EnterFew using (enter-few)

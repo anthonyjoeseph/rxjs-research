@@ -22,14 +22,14 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 import Data.Sum
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Unit using (⊤; tt)
-open import Data.Nat using (ℕ; zero; suc; _≤_; _∸_; z≤n; s≤s; _≟_)
+open import Data.Nat using (ℕ; zero; suc; _≤_; z≤n; s≤s; _≟_)
 open import Data.Nat.Properties using (m≤n⇒m∸n≡0)
 import Data.List.Relation.Binary.Pointwise as Pointwise
 open import Relation.Nullary using (¬_; Dec; yes; no)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; cong; cong₂; sym; trans; subst; subst₂)
 
 open import Tree using (scan)
-open import denotation.Position using (Pos; root; frame; instant; _∙_; _≟ᵖ_; _<ᵖ_; ix; _⊕_)
+open import denotation.Position using (Pos; root; frame; _∙_; _≟ᵖ_; _<ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; Seen; Few; _≺_; _≼_; ⟦_⟧)
 open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
@@ -43,7 +43,7 @@ open import simultaneous.Readings using (stamped; closed; instantOf; rootOf)
 open import simultaneous.Protocol using (count-name; Stamps; stamps-of; carried-name; sub-frame; frame-below; exempt-frame; nameStep; lastBegin; subStep; seenSub; Fresh; fresh-all; lb-snoc; ss-snoc; lb-view; seen-sub; named; sub-async; sub-first; done-last; module Leaves; module Split)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Held using (held; shut)
-open import simultaneous.Routed using (Held; cnt; ExI; atI; pastI; nm; nm-inst; nameOf; c-value)
+open import simultaneous.Routed using (Held; cnt; ExI; atI; pastI; nm; nameOf; c-value; root-inj)
 open import simultaneous.Reach using (module Reached)
 open import simultaneous.Listing using (Listed; listed)
 open import simultaneous.Project using (run-prefix)
@@ -713,10 +713,6 @@ postulate
 cnt-snoc : ∀ {A : Set} (r₁ : List (Pos × Ev (IE A))) k w → cnt (r₁ ++ [ (k , out w) ]) ≡ count (cnt r₁) w
 cnt-snoc r₁ k w = trans (cong (L.foldl count r₀) (values-++ r₁ [ (k , out w) ])) (foldl-++ count r₀ (values r₁) [ w ])
 
--- One name, one instant.
-name-root : ∀ {b q} → nameOf b ≡ nameOf q → rootOf b ≡ rootOf q
-name-root {b} {q} e = cong (_∙ []) (trans (sym (nm-inst (instantOf b))) (trans (cong instant e) (nm-inst (instantOf q))))
-
 -- WHERE THE BATCH WENT: past the last value met, with nothing held, a
 -- mark of the run released it, and its cause says how the instant was
 -- left: a begin of a new name is of another instant (`Held.named`, the
@@ -751,7 +747,7 @@ release-at {A} o {rx} {q} mxr pe lv with first-release o mxr pe lv
     ... | inj₁ e0 = ⊥-elim (sub-async o xs xq ksq (trans (sym (named o xq)) (cong instantOf (trans (sym lb) e0))))
     ... | inj₂ h with Split.val-in r₁ h
     ...   | b , mem = emptied (trans (cong proj₂ (cnt-snoc r₁ k w)) z) (∈-++⁺ˡ (subst (λ i → (b , out (instEmit (mark Marks.begin) i)) ∈ r₁) eL mem))
-                        (name-root {b} {q} (trans (sym (Held.named (held o) (row-of o mrk (∈-++⁺ˡ mem)))) (trans lb jq)))
+                        (root-inj {b} {q} (trans (sym (Held.named (held o) (row-of o mrk (∈-++⁺ˡ mem)))) (trans lb jq)))
       where
         L = lastBegin root (values r₁)
         eL : L ≡ proj₁ (cnt rk)

@@ -16,9 +16,9 @@ open import Data.List.Properties using (++-assoc; ++-identityʳ; map-++; concat-
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 import Data.Sum
 open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Unit using (⊤)
 open import Relation.Nullary using (yes; no)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; cong₂; sym; trans; subst; module ≡-Reasoning)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; cong₂; sym; trans; module ≡-Reasoning)
 
 open import Tree using (scan; map; takeWhile)
 open import denotation.Position using (Pos; root; _≟ᵖ_)
@@ -28,7 +28,7 @@ open import simultaneous.InstEmit using (InstEmit; instEmit; value; mark; comple
 import simultaneous.InstEmit as Marks
 open import simultaneous.SObs using (SObs; plain; Batching; lone; module Elaborate)
 open import simultaneous.Readings using (stamped; closed)
-open import simultaneous.Protocol using (nameStep; Fresh)
+open import simultaneous.Protocol using (Fresh)
 import simultaneous.Spec as Spec
 open Spec _≟ᵖ_ using (batchFrom; batchSimultaneousᴰ)
 open import simultaneous.Prefixes using (prefix-++)

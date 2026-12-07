@@ -321,23 +321,20 @@ Members: `batch-home`, `batch-instant`, `elab-instant`.
 
 #### THE RELEASE
 
-Untried: the batcher releases exactly at the protocol's marks. Past the
-last value with nothing held, a mark released it: a begin of another
-instant, over or last stop (batcher state is `cnt` once subscribed), the
-completion, or the subscribe mark, whose values lie in the frame. A held
-batch is released before the run leaves its instant.
+Untried, batcher-only: past the last value with nothing held, the first
+mark releasing it is a begin renamed, the subscribe mark, the completion,
+or a mark emptying the count (`first-release`). A held batch is released
+before the run leaves its instant (`release-on`).
 
-Members: `release-at`, `release-on`.
+Members: `first-release`, `release-on`.
 
 #### THE PROTOCOL
 
-Untried: carried emits are named for their instant (a run reaching the
-row stamps it with the count's name, `Held.covered`, once `stamps-of`
-sits below this); one value name per instant; the subscribe mark sits
-once, before every begin, every value past it async, and every value
-precedes the completion.
+Untried: the subscribe mark sits in the frame, once, before every
+begin, every value past it async, and every value precedes the
+completion. Settled per leaf over the elaboration.
 
-Members: `named-carried`, `named-sub`, `named-done`, `one-value-name`, `sub-first`, `sub-one`, `sub-async`, `done-last`.
+Members: `sub-frame`, `sub-first`, `sub-one`, `sub-async`, `done-last`.
 
 #### THE TOP
 
