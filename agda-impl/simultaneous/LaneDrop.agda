@@ -37,7 +37,7 @@ open import simultaneous.InstEmit using (instEmit; mark; begin; outerOpen; laneS
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Shut using (r₀)
-open import simultaneous.Routed using (Held; Early; Placed; Ex; ExI; atI; pastI; exI-ext; ex-exI; nameOf; nm; Sync)
+open import simultaneous.Routed using (Held; Early; Placed; Ex; ExI; atI; pastI; exI-ext; ex-exI; nameOf; nm; Sync; name-inst)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.Counts using (Shuts; s-value; s-done)
 open import simultaneous.LaneEpoch using (module Lanes)
