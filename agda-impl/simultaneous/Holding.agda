@@ -475,7 +475,7 @@ batch-home {A} o {q} {vs} {p} xb = at (batch-release o xb)
            × Σ Pos λ q′ → Σ A λ a → (q′ , out (instEmit (value a) p)) ∈ rx)
        → Σ Pos λ q′ → Σ A λ v → X q′ (out (instEmit (value v) p)) × instantOf q′ ≡ instantOf q
     at (rx , k , m , n , mk , kq , rel , pl , noend , q′ , a , q′m) =
-      q′ , a , xq′ , trans (home (Held.routing (held o) xk) xk rel nk) kq
+      q′ , a , xq′ , trans (home (Held.routing (held o) xk) mk xk rel nk) kq
       where
         s = after bstart (values rx)
 
@@ -509,13 +509,13 @@ batch-home {A} o {q} {vs} {p} xb = at (batch-release o xb)
                 sub : (Σ Pos λ s₁ → Σ Pos λ m₁ → X s₁ (out (instEmit (mark Marks.subscribed) m₁)) × s₁ ≺ q′) → ⊥
                 sub (s₁ , m₁ , x₁ , sq) = ≺-absurd {k} {q′} (subst (_≺ q′) (sub-one o x₁ xs) sq) q′k
 
-        home : ∀ {m n} → Routing m → X k (out (instEmit (mark m) n)) → proj₂ (bstep s (instEmit (mark m) n)) ≢ []
+        home : ∀ {m n} → Routing m → Met X (rx ++ [ (k , out (instEmit (mark m) n)) ]) → X k (out (instEmit (mark m) n)) → proj₂ (bstep s (instEmit (mark m) n)) ≢ []
              → NameOk (lastBegin root (values rx)) (instEmit {A = A} (mark m) n) → instantOf q′ ≡ instantOf k
-        home r-stop       xk′ _ e = named-k (trans (sym (carried-name o xk′ c-stop)) (trans e (sym pl)))
-        home r-over       xk′ _ e = named-k (trans (sym (carried-name o xk′ c-over)) (trans e (sym pl)))
-        home r-completed  xk′ _ e = named-k (trans (sym (carried-name o xk′ c-done)) (trans e (sym pl)))
-        home r-subscribed xk′ _ _ = trans (q′-frame xk′) (sym (sub-frame o xk′))
-        home {n = n′} r-begin xk′ rl _ = lat (Batching.late (proj₁ s)) refl
+        home r-stop       _ xk′ _ e = named-k (trans (sym (carried-name o xk′ c-stop)) (trans e (sym pl)))
+        home r-over       _ xk′ _ e = named-k (trans (sym (carried-name o xk′ c-over)) (trans e (sym pl)))
+        home r-completed  _ xk′ _ e = named-k (trans (sym (carried-name o xk′ c-done)) (trans e (sym pl)))
+        home r-subscribed _ xk′ _ _ = trans (q′-frame xk′) (sym (sub-frame o xk′))
+        home {n = n′} r-begin mk′ xk′ rl _ = lat (Batching.late (proj₁ s)) refl
           where
             lat : ∀ l → Batching.late (proj₁ s) ≡ l → instantOf q′ ≡ instantOf k
             lat false lf = ⊥-elim (sub (sub-first o xk′))
@@ -528,7 +528,7 @@ batch-home {A} o {q} {vs} {p} xb = at (batch-release o xb)
                     kk : k ≺ k
                     kk = subst (_≺ k) (cong proj₁ e) sk
                 ... | inj₂ (there ())
-            lat true lte = idle (run-tail rx mk)
+            lat true lte = idle (run-tail rx mk′)
               where
                 pend : pending (proj₁ s) ≢ []
                 pend pe = [ (λ z → rl (proj₁ z)) , (λ e → rl (trans (proj₁ e) (cong asEmits pe))) ]′
