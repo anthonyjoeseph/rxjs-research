@@ -119,7 +119,7 @@ module Pinned where
   _ = after-creator
 
   _ : ∀ {a b c} → a <ᵖ b ≡ true → b <ᵖ c ≡ true → Simultaneous a c → Simultaneous b a
-  _ = between
+  _ = λ {a} {b} {c} → between {a} {b} {c}
 
   _ : ∀ {a b} → Ok a → Ok b → (flat a <ᶠ flat b) ≡ (a <ᵖ b)
   _ = flat-order
