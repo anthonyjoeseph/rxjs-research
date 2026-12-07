@@ -233,6 +233,9 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
       quiet : ∀ {Z} (k : Z ∈ Γ) {y′ e₀} → Ann (EnvHeld.bound eh k) y′ e₀ → y ⊑ y′ → Fits (kq sl) e₀
       quiet = outer-ind (λ k → ∀ {y′ e₀} → Ann (EnvHeld.bound eh k) y′ e₀ → y ⊑ y′ → Fits (kq sl) e₀) step-k
         where
+          own : ∀ {Z} {k : Z ∈ Γ} → SameIx k Js → ∀ {y′ e₀} → Ann (EnvHeld.bound eh k) y′ e₀ → y ⊑ y′ → Fits (kq sl) e₀
+          own same = quiet-own J w Js pr sl iy yq nq
+
           step-k : ∀ {Z} (k : Z ∈ Γ) → (∀ {Z′} (k′ : Z′ ∈ Γ) → Outer k k′ → ∀ {y′ e₀} → Ann (EnvHeld.bound eh k′) y′ e₀ → y ⊑ y′ → Fits (kq sl) e₀)
                  → ∀ {y′ e₀} → Ann (EnvHeld.bound eh k) y′ e₀ → y ⊑ y′ → Fits (kq sl) e₀
           step-k k ih {e₀ = skip}  _ _ = f-skip
@@ -250,8 +253,6 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
           ... | tri≈ _ eq _ = own (pos-inj k Js eq) a₀ yy
           ... | tri> _ _ gt = ⊥-elim (outer-off k gt a₀ tt yy)
 
-          own : ∀ {Z} {k : Z ∈ Γ} → SameIx k Js → ∀ {y′ e₀} → Ann (EnvHeld.bound eh k) y′ e₀ → y ⊑ y′ → Fits (kq sl) e₀
-          own same = quiet-own J w Js pr sl iy yq nq
 
   -- A prefix of a one-step extension is the extension or a prefix of its base.
   ⊑-snoc : ∀ {y} x {l′} → y ⊑ (x ⊕ [ l′ ]) → y ⊑ x ⊎ y ≡ x ⊕ [ l′ ]
