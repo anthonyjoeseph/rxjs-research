@@ -63,7 +63,7 @@ module Pinned where
   open import Data.Maybe using (just)
   open import Data.Nat using (_<_)
   open import Data.Product using (Σ; _×_)
-  open import Function using (_∘_)
+  open import Function using (_∘_; _∋_)
   open import Relation.Binary.PropositionalEquality using (_≡_)
   open import Tree using (Obs; map)
   open import denotation.Events using (Timeline)
@@ -118,8 +118,7 @@ module Pinned where
   _ : ∀ {t} e l → tick e < t → e <ᵖ (fired t e ▸ l) ≡ true
   _ = after-creator
 
-  _ : ∀ {a b c} → a <ᵖ b ≡ true → b <ᵖ c ≡ true → Simultaneous a c → Simultaneous b a
-  _ = λ {a} {b} {c} → between {a} {b} {c}
+  _ = (∀ {a b c} → a <ᵖ b ≡ true → b <ᵖ c ≡ true → Simultaneous a c → Simultaneous b a) ∋ λ {a} {b} {c} → between {a} {b} {c}
 
   _ : ∀ {a b} → Ok a → Ok b → (flat a <ᶠ flat b) ≡ (a <ᵖ b)
   _ = flat-order
