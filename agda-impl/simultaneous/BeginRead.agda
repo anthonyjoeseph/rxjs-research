@@ -299,7 +299,7 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
         (yl , qeq , _ , σy) = lane-row-lane mx qi
         (_ , _ , xo , _ , l′ , _) = σ₃-lane σy
         hh = binder Γ BR Js (_ , pr)
-    in [ (λ yy → no-fit sl (proj₁ (lane-echo xo (kq (sq sl)) hh (lane-sub-off J w Js pr (sq sl) iy yq nq xo) (quiet-under J w Js pr (sq sl) iy yq nq) l′ yy)))
+    in [ (λ yy → no-fit sl (lane-echo xo (kq (sq sl)) hh (lane-sub-off J w Js pr (sq sl) iy yq nq xo) (quiet-under J w Js pr (sq sl) iy yq nq) l′ yy))
        , (λ y≡ → m-not-bh mq hh (trans y≡ (sym qeq))) ]′ (⊑-snoc yl (subst (y ⊑_) qeq yq))
   begin-quiet mx {b = closeB} qi _ _ _ _ _ _ _ _ = close-no (proj₁ (run-row∈ mx qi))
 
