@@ -274,12 +274,12 @@ Members: `row-holds`.
 
 #### SILENT UNDER SILENT
 
-Under a binder's silent row of a timer binder's instant, every binder row
-is silent and no lane subscribes. Open: a binder subscribed under the row,
-which `EnvHeld.echo` does not constrain. Settled by proofs, or a program
-whose binder subscribes under another's silent row.
+Nothing loud lies under a silent row: every silent row is a first effect
+(`ix 0`) whose work goes to `ix 1`. Open: a binder's own rows under its own
+silent row; no lane subscribing there. Settled by a per-former proof, or a
+program loud under its own silent row.
 
-Members: `silent-under`, `lane-sub-off`.
+Members: `silent-own`, `lane-sub-off`.
 
 #### THE READERS ECHO
 
