@@ -1,0 +1,348 @@
+{-# OPTIONS --guardedness #-}
+
+-- WHERE A BEGIN THE READER SENDS OF A TIMER BINDER'S INSTANT CAME FROM,
+-- outside the exempt instants: a binder's row of that instant the
+-- reader's world joined, past where the binder's tracker reads, holding
+-- the instant's name, and the begin below it (`begin-read`).
+--
+-- The begin is the outer's or a lane's (the closer sends none).  Its
+-- branch's world reached the instant from its subscription, which is
+-- exempt; from a timer of its own, which no binder timer shares
+-- (`timer-outer`, `timer-lane`); or from a hot row.  A hot row of the
+-- trigger's is exempt; a binder's is the row sought, unless it is
+-- silent, under which nothing begins (`begin-quiet`).  A binder's end
+-- stands for the annotation's nothing just before it.
+module simultaneous.BeginRead where
+
+import Data.List as L
+open import Data.List using (List; []; _∷_; [_]; InitLast; _∷ʳ′_; initLast)
+open import Data.List.Properties using (∷ʳ-injectiveˡ; ++-assoc)
+open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List.Relation.Unary.All using (_∷_)
+open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Nat using (ℕ)
+open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
+open import Data.Bool using (true; _∨_)
+open import Data.Bool.Properties using (T-≡)
+open import Data.Empty using (⊥)
+open import Function using (Equivalence)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; cong₂; subst)
+open import Relation.Nullary using (¬_; Dec; yes; no)
+
+open import Tree using (Obs; FlatOp)
+open import denotation.Position using (Pos; Instant; root; _≟ᵖ_; ix; sub; last; _⊕_; _∙_; cascade; fired; _▸_; instant; path)
+open import denotation.Events using (Timeline; fresh; <ᵖ-part)
+open import denotation.EmissionSet using (DenEnv; EmissionSet; Ev; out; end; skip; pin; enter; hot; _≺_; Proper; Silent; hush; held)
+open import denotation.Laws.Truth using (instant-⊕)
+open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; W; _⊑_; ⊑-refl; ⊕-identityʳ; ⊑-trans; ⊑-snoc⁺; ⊑-≼; ⊑-inside; ⊕-assoc; Real; real-init; real-last; world-after; world-after⁼)
+open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≺-≼-≺; ≼-antisym)
+open import simultaneous.SObs using (lone; module Elaborate; outerB; laneB; closeB)
+open import simultaneous.InstEmit using (instEmit; mark; begin)
+open import simultaneous.Routed using (Held; Early; Placed; ExI; atI; pastI; nm; name-inst)
+open import simultaneous.HeldConnect using (rootOf-ext)
+open import simultaneous.HeldComb using (ev)
+open import simultaneous.HeldBase using (EnvHeld; FirstBegun; module FlatHots; IH; Fresh; Bound; Ann; module Binds; Outside; under-root; Binders; Off; Kind; FitsI; binder)
+open import simultaneous.WorldInst using (from; f-root; f-timer; f-hot; w-map)
+open import simultaneous.Layers using () renaming (run-row to run-row∈)
+open import simultaneous.Relations using (Met)
+open import simultaneous.HeldSrc using (module CombSrc)
+open import simultaneous.HeldLanes using (module CombLanes)
+open import simultaneous.HeldEnd using (module CombEnd)
+open import simultaneous.HeldRead using (ann-end; module AnnConn)
+open import simultaneous.HeldBack using (ann-proper; src-ann-end)
+open import simultaneous.LaneQueued using (module Queued)
+open import simultaneous.TrackHeld using (module CombTrack; jt-⊑)
+open import simultaneous.TrackShows using (Jt)
+open import simultaneous.LaneFirst using (in-binders; module LaneFirst)
+open import simultaneous.LaneDead using (module LaneDead)
+open import simultaneous.LaneHelp using (empty-at)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; holds)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past)
+
+module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs) (hf : ∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a)) (p : Pos) (ok : Ok (Hots env) p) (fr : Fresh eh p) (ep : Early p) (H₁ : Held (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ])) ((FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]) ∷ p ∷ cs)) (T₁ : FirstBegun eh (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ])) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ])) (tp : Placed (Fresh eh) (FlatHots.σ₁ m ρ op f s env p)) (L₁ : Lawful (FlatHots.σ₁ m ρ op f s env p)) (L₂ : Lawful (FlatHots.σ₂ m ρ op f s env p)) (L₃ : Lawful (FlatHots.σ₃ m ρ op f s env p)) (ok₁ : Ok (Hots (hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p)) (FlatHots.p₀ m ρ op f s env p)) (ok₂ : Ok (Hots (hot (FlatHots.σ₂ m ρ op f s env p) ∷ hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p)) (FlatHots.p₀₀ m ρ op f s env p)) (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p)) (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
+  open FlatHots m ρ op f s env p
+  open Binds eh using (BR; BH; bh-env)
+  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ hiding (lane-named)
+  open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
+  open CombEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (⊑-inst)
+  open CombTrack m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Tt; T₀)
+  open LaneFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (inst-≺; jt-inst; tt-inst)
+  open LaneDead m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (HO; ho-h; ok-o; lane-ok; bh-lh; lane-reads; outer-reads)
+  open Queued m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (module CH)
+
+  -- A WORLD POSITION A ROW OF THE SCAN'S OUTER OR LANES REACHES LIES PAST
+  -- EVERY ROW UNDER THE SCAN'S SUBSCRIPTION, so past every tracker.
+  P≺o : ∀ zs → (P ⊕ zs) ≺ (c ⊕ [ ix 1 ])
+  P≺o zs = subst (_≺ (c ⊕ [ ix 1 ])) (sym (trans (⊕-assoc p₀₀ [ ix 0 ] zs) (trans (⊕-assoc p₀ [ ix 0 ] (ix 0 ∷ zs)) (⊕-assoc c [ ix 0 ] (ix 0 ∷ ix 0 ∷ zs)))))
+    (Equivalence.from T-≡ (<ᵖ-part c {ix 0} {ix 1} (ix 0 ∷ ix 0 ∷ zs) [] refl))
+
+  P⊑Jt : ∀ {Y} (Js : Y ∈ Γ) → P ⊑ Jt Js Tt
+  P⊑Jt Js = ⊑-trans {P} (⊑-trans {P} (⊑-trans {P} (⊑-trans {P} (⊑-snoc⁺ P) (⊑-snoc⁺ (P ⊕ [ ix 0 ]))) (⊑-snoc⁺ T₀)) (⊑-snoc⁺ (T₀ ⊕ [ ix 0 ]))) (jt-⊑ Js Tt)
+
+  jt-past : ∀ {Y} (Js : Y ∈ Γ) {x} → (∀ zs → (P ⊕ zs) ≺ x) → Jt Js Tt ≺ x
+  jt-past Js {x} past = let (zs , eq) = P⊑Jt Js in subst (_≺ x) (sym eq) (past zs)
+
+  -- An RO row lies past the lanes' outer's subscription, and so does a
+  -- lane's subscription: its value's, or past a queued value's.
+  ro-late : ∀ {Q a} → RO Q (out a) → (p₀₀ ⊕ [ ix 1 ]) ≺ Q
+  ro-late r = world-after (InvAt.world I-RO r) (InvAt.real I-RO r)
+
+  sub-late : ∀ {Q a k e₀} (xo : RO Q (out a)) (l : RV.Lane op Q a k e₀) → (p₀₀ ⊕ [ ix 1 ]) ≺ sub-at xo l
+  sub-late {Q} xo l = go (sub-at xo l ≟ᵖ (Q ⊕ [ ix 1 ]))
+    where
+    go : Dec (sub-at xo l ≡ Q ⊕ [ ix 1 ]) → (p₀₀ ⊕ [ ix 1 ]) ≺ sub-at xo l
+    go (yes eq) = subst ((p₀₀ ⊕ [ ix 1 ]) ≺_) (sym eq) (≺-trans {p₀₀ ⊕ [ ix 1 ]} {Q} {Q ⊕ [ ix 1 ]} (ro-late xo) (≺-ext Q []))
+    go (no ne) =
+      let B₀ = CH.base op xo l ne
+      in ≺-≼-≺ {p₀₀ ⊕ [ ix 1 ]} {CH.Base.c₀ B₀} {sub-at xo l}
+           (≺-trans {p₀₀ ⊕ [ ix 1 ]} {CH.Base.q₁ B₀} {CH.Base.c₀ B₀} (ro-late (CH.Base.x₁ B₀)) (CH.Base.before₁ B₀))
+           (⊑-≼ (CH.chain-⊑ (CH.Base.chain B₀)))
+
+  -- A row's sub-labelled prefix is real.
+  real-sub : ∀ {h e′ q} → (h ⊕ [ sub e′ ]) ⊑ q → Real q → Real e′
+  real-sub {h} {e′} (zs , refl) rq = real-last h (real-init (h ⊕ [ sub e′ ]) zs rq)
+
+  -- Two rows under one row, in the order of their sub-labels.
+  sub-≺ : ∀ h {x y} → x ≺ y → (h ⊕ [ sub x ]) ≺ (h ⊕ [ sub y ])
+  sub-≺ h xy = Equivalence.from T-≡ (<ᵖ-part h [] [] (Equivalence.to T-≡ xy))
+
+  postulate
+    -- A BINDER'S SHOWN ROW OUTSIDE THE EXEMPT INSTANTS HOLDS ITS NAME:
+    -- before it, or past it for a begin.  A value, a carried mark and
+    -- the nothing before the end answer a carried source row, which the
+    -- source's `Held.covered` counts open (`Bound.held`); a begin opens
+    -- its own name (`begin-holds`).  Open: the marks a source does not
+    -- carry.
+    row-holds : ∀ {Y} (Js : Y ∈ Γ) {h a} → Ann (EnvHeld.bound eh Js) h (out a) → ¬ ExI cs h
+              → (holds (nm (instant h ∙ [])) (proj₁ a) ∨ holds (nm (instant h ∙ [])) (routes-past a)) ≡ true
+
+
+  -- A READER ECHOES: under a binder row it did not subscribe under, with
+  -- every binder row there of a kind, its rows are of that kind.
+  EchoAt : ∀ {Z} → EmissionSet (IE Z) → Pos → Set
+  EchoAt t x = ∀ k {h} → BH h → ¬ (h ⊑ x) → (∀ {y} → Binders Γ (Off (λ j → Ann (EnvHeld.bound eh j)) k h) y → ⊥)
+             → ∀ {y e′} → t y e′ → h ⊑ y → FitsI k e′
+
+  postulate
+    -- THE OUTER ECHOES at its subscription: its source's `IH.echo`,
+    -- carried through the trigger as `FlatBegun.first-trigger` carries
+    -- `IH.first`.
+    outer-echo : EchoAt σ₁ (c ⊕ [ ix 1 ])
+
+    -- A LANE ECHOES at its subscription: its program's `IH.echo`, one
+    -- `sub` up, as `CombFirst.Sub.first` carries `IH.first`.
+    lane-echo : ∀ {Q a} (xo : RO Q (out a)) → ∀ k {h} → BH h → (∀ {k′ e₀} (l : RV.Lane op Q a k′ e₀) → ¬ (h ⊑ sub-at xo l))
+              → (∀ {y} → Binders Γ (Off (λ j → Ann (EnvHeld.bound eh j)) k h) y → ⊥)
+              → ∀ {y e′} → RV.Lane op Q a y e′ → h ⊑ y → FitsI k e′
+
+    -- UNDER A BINDER'S SILENT ROW OF A TIMER BINDER'S INSTANT EVERY BINDER
+    -- ROW IS SILENT: a binder bound inside echoes it (`EnvHeld.echo`), one
+    -- bound outside has its rows outside its world.
+    silent-under : ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
+                 → ∀ {Y} (Js : Y ∈ Γ) {y e′} → Proper (Ann (EnvHeld.bound eh Js)) y e′ → Silent e′ → instant y ≡ cascade t e l
+                 → ∀ {q} → y ⊑ q → ¬ ExI cs′ q → ∀ {y′} → Binders Γ (Off (λ j → Ann (EnvHeld.bound eh j)) Kind.quiet y) y′ → ⊥
+
+    -- NO LANE SUBSCRIBES UNDER A BINDER'S SILENT ROW OF A TIMER BINDER'S
+    -- INSTANT: it subscribes at an outer value, or a queued lane's end,
+    -- which the outer's and lanes' echoes keep off it.
+    lane-sub-off : ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
+                 → ∀ {Y} (Js : Y ∈ Γ) {y e′} → Proper (Ann (EnvHeld.bound eh Js)) y e′ → Silent e′ → instant y ≡ cascade t e l
+                 → ∀ {q} → y ⊑ q → ¬ ExI cs′ q → ∀ {Q a k e₀} (xo : RO Q (out a)) (l : RV.Lane op Q a k e₀) → ¬ (y ⊑ sub-at xo l)
+
+  -- A prefix of a one-step extension is the extension or a prefix of its base.
+  ⊑-snoc : ∀ {y} x {l′} → y ⊑ (x ⊕ [ l′ ]) → y ⊑ x ⊎ y ≡ x ⊕ [ l′ ]
+  ⊑-snoc {i ∙ ys} (j ∙ xs) {l′} (zs , eq) = go zs (initLast zs) eq
+    where
+    go : ∀ zs → InitLast zs → (j ∙ xs) ⊕ [ l′ ] ≡ (i ∙ ys) ⊕ zs → (i ∙ ys) ⊑ (j ∙ xs) ⊎ (i ∙ ys) ≡ (j ∙ xs) ⊕ [ l′ ]
+    go .[] [] eq′ = inj₂ (sym (trans eq′ (⊕-identityʳ (i ∙ ys))))
+    go .(zs′ L.∷ʳ z) (zs′ ∷ʳ′ z) eq′ =
+      inj₁ (zs′ , cong₂ _∙_ (cong instant eq′) (∷ʳ-injectiveˡ xs (ys L.++ zs′) (trans (cong path eq′) (sym (++-assoc ys zs′ [ z ])))))
+
+  -- No binder row is a row of the scan.
+  m-not-bh : ∀ {q e₀ h} → M q e₀ → BH h → h ≡ q → ⊥
+  m-not-bh {q} mq hh refl = proj₂ ok₃ (inj₂ (inj₂ (inj₂ (inj₂ (bh-env hh))))) (InvAt.world I-M mq) (⊑-inside (⊑-refl q))
+
+  -- No row out of a reader fits a quiet kind.
+  no-fit : ∀ {Z} {x : IE Z} → FitsI Kind.quiet (out x) → ⊥
+  no-fit ()
+
+  -- The closer sends no begin.
+  close-no : ∀ {q n} → M q (out (just (inj₁ (closeB , instEmit (mark begin) n)))) → ⊥
+  close-no x with close-sent x
+  ... | _ , _ , σc , _ with close-marks σc
+  ... | ()
+
+  -- NO BEGIN THE READER SENDS LIES UNDER A BINDER'S SILENT ROW of a
+  -- timer binder's instant: the begin is a row of the outer or a lane, one
+  -- `sub` up, and under a silent row every binder row is silent, so the
+  -- reader's echo makes its row silent.
+  begin-quiet : ∀ {rx} → Met M rx → ∀ {q b n} → (q , out (just (inj₁ (b , instEmit (mark begin) n)))) ∈ rx → ¬ ExI cs′ q
+              → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
+              → ∀ {Y} (Js : Y ∈ Γ) {y e′} → Proper (Ann (EnvHeld.bound eh Js)) y e′ → Silent e′ → y ⊑ q → instant y ≡ cascade t e l → ⊥
+  begin-quiet mx {q} {outerB} qi nq J w Js {y} pr sl yq iy =
+    let mq = proj₁ (run-row∈ mx qi)
+        (c′ , w′ , x , σc , _ , qeq) = outer-sent mq
+        hh = binder Γ BR Js (_ , pr)
+        off = silent-under J w Js pr sl iy yq nq
+        not-sub : ¬ (y ⊑ (c ⊕ [ ix 1 ]))
+        not-sub yc = nq (pastI (pastI (pastI (atI (cong (_∙ []) (trans (trans (⊑-inst yq) (sym (⊑-inst yc))) (instant-⊕ c [ ix 1 ])))))))
+    in [ (λ yc → no-fit (outer-echo Kind.quiet hh not-sub off σc yc))
+       , (λ y≡ → m-not-bh mq hh (trans y≡ (sym qeq))) ]′ (⊑-snoc c′ (subst (y ⊑_) qeq yq))
+  begin-quiet mx {q} {laneB} qi nq J w Js {y} pr sl yq iy =
+    let mq = proj₁ (run-row∈ mx qi)
+        (yl , qeq , _ , σy) = lane-row-lane mx qi
+        (_ , _ , xo , _ , l′ , _) = σ₃-lane σy
+        hh = binder Γ BR Js (_ , pr)
+    in [ (λ yy → no-fit (lane-echo xo Kind.quiet hh (lane-sub-off J w Js pr sl iy yq nq xo) (silent-under J w Js pr sl iy yq nq) l′ yy))
+       , (λ y≡ → m-not-bh mq hh (trans y≡ (sym qeq))) ]′ (⊑-snoc yl (subst (y ⊑_) qeq yq))
+  begin-quiet mx {b = closeB} qi _ _ _ _ _ _ _ _ = close-no (proj₁ (run-row∈ mx qi))
+
+  -- What the reader's begin reads, for a timer binder's instant.
+  module At {X} (J : X ∈ Γ) {t e l} (w : W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l))
+            (ex : ∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs′ y) {hJ} (bJ : BH hJ) (iJ : instant hJ ≡ cascade t e l) where
+    I : Instant
+    I = cascade t e l
+
+    -- NO TIMER OF A READER'S WORLD OPENS THE INSTANT: the binder's row
+    -- of it would lie in that world.
+    timer-off : ∀ {H : Pos → Set} {x t′ e′ l′} → Ok H x → (∀ {h} → BH h → H h) → W H x (fired t′ e′ ▸ l′) → cascade t′ e′ l′ ≡ I → ⊥
+    timer-off ok bh w′ k = proj₂ ok (bh bJ) w′ (⊑-inside (under-root hJ (trans iJ (sym k))))
+
+    -- A binder's row of the instant the reader's world joined at a
+    -- position past every tracker, the row under `q`.
+    record Read (q : Pos) : Set₁ where
+      constructor rd
+      field
+        {r-Y}   : Set
+        r-Js    : r-Y ∈ Γ
+        {r-h r-e} : Pos
+        r-v     : Ev (AIE r-Y)
+        r-pr    : Proper (Ann (EnvHeld.bound eh r-Js)) r-h r-v
+        r-late  : Jt r-Js Tt ≺ r-e
+        r-e≺h   : r-e ≺ r-h
+        r-hz    : (r-h ⊕ [ sub r-e ]) ⊑ q
+        r-ih    : instant r-h ≡ I
+
+    mk-read : ∀ {q h e′} → BH h → (∀ zs → (P ⊕ zs) ≺ e′) → e′ ≺ h → (h ⊕ [ sub e′ ]) ⊑ q → instant h ≡ I → Read q
+    mk-read hh past eh hz ih = let (_ , Js , v , pr) = in-binders Γ BR hh in rd Js v pr (jt-past Js past) eh hz ih
+
+    -- AN OUTER ROW OF THE INSTANT under `q`.
+    outer-read : ∀ {r ev q} → σ₁ r ev → r ⊑ q → instant r ≡ I → Real q → ¬ ¬ Read q
+    outer-read {r} σr rq ir realq κ with from (outer-reads (proj₁ σr))
+    ... | f-root _ iy = ex {r} ir (pastI (pastI (pastI (atI (cong (_∙ []) (trans iy (instant-⊕ c [ ix 1 ])))))))
+    ... | f-timer w′ iy = timer-off ok-o (λ hh → inj₂ (bh-env hh)) (w-map ho-h w′) (trans (sym iy) ir)
+    ... | f-hot (inj₁ (_ , s₀)) _ _ _ iy =
+      ex {r} ir (pastI (pastI (pastI (pastI (atI (trans (cong (_∙ []) iy) (trans (empty-at m env (p ⊕ [ ix 1 ]) (proj₁ s₀)) (rootOf-ext p [ ix 1 ]))))))))
+    ... | f-hot {h} {e′} (inj₂ hh) w⁼ eh hz iy =
+      let hq = ⊑-trans {h ⊕ [ sub e′ ]} hz rq
+      in κ (mk-read hh (λ zs → ≺-≼-≺ {P ⊕ zs} {c ⊕ [ ix 1 ]} {e′} (P≺o zs) (world-after⁼ w⁼ (real-sub hq realq))) eh hq (trans (sym iy) ir))
+
+    -- A LANE'S ROW OF THE INSTANT under `q`.
+    module _ {Q a y e₀ q} (xo : RO Q (out a)) (l : RV.Lane op Q a y e₀) (yq : y ⊑ q) (iy : instant y ≡ I) (realq : Real q) where
+      sq : sub-at xo l ⊑ y → sub-at xo l ⊑ q
+      sq sy = ⊑-trans {sub-at xo l} sy yq
+
+      -- Under the lane's own subscription: its value's outer row, or the
+      -- end of its chain's base lane, outside the base's subscription.
+      base-read : CH.Base op (sub-at xo l) → sub-at xo l ⊑ y → ¬ ¬ Read q
+      base-read B₀ sy κ with from (lane-reads (CH.Base.x₀ B₀) (CH.Base.l₀ B₀))
+      ... | f-root px iy′ = CH.Base.out₀ B₀ (⊑-inside px , cong (_∙ []) iy′)
+      ... | f-timer w′ iy′ =
+        timer-off (lane-ok (CH.Base.x₀ B₀) (CH.Base.l₀ B₀)) bh-lh (w-map bh-lh w′) (trans (sym iy′) (trans (sym (CH.chain-inst (CH.Base.chain B₀))) (trans (sym (⊑-inst sy)) iy)))
+      ... | f-hot {h} {e′} hh w⁼ eh hz ih =
+        let hq = ⊑-trans {h ⊕ [ sub e′ ]} hz (⊑-trans {CH.Base.c₀ B₀} (CH.chain-⊑ (CH.Base.chain B₀)) (sq sy))
+            c₀I = trans (sym (CH.chain-inst (CH.Base.chain B₀))) (trans (sym (⊑-inst sy)) iy)
+            x₀ = CH.Base.x₀ B₀
+            l₀ = CH.Base.l₀ B₀
+        in κ (mk-read hh (λ zs → ≺-≼-≺ {P ⊕ zs} {sub-at x₀ l₀} {e′} (≺-trans {P ⊕ zs} {p₀₀ ⊕ [ ix 1 ]} {sub-at x₀ l₀} (P≺q₀ zs) (sub-late x₀ l₀))
+                                    (world-after⁼ w⁼ (real-sub hq realq)))
+                      eh hq (trans (sym ih) c₀I))
+
+      root-read : sub-at xo l ⊑ y → ¬ ¬ Read q
+      root-read sy = pick (sub-at xo l ≟ᵖ (Q ⊕ [ ix 1 ]))
+        where
+        pick : Dec (sub-at xo l ≡ Q ⊕ [ ix 1 ]) → ¬ ¬ Read q
+        pick (no ne) = base-read (CH.base op xo l ne) sy
+        pick (yes eq) =
+          let (r , _ , σr , Qr) = ro-row xo
+              rQ = subst (r ⊑_) (sym Qr) ((sub (p₀₀ ⊕ [ ix 1 ]) ∷ ix 1 ∷ ix 0 ∷ []) , refl)
+              rs = subst (r ⊑_) (sym eq) (⊑-trans {r} rQ (⊑-snoc⁺ Q))
+              rq = ⊑-trans {r} rs (sq sy)
+          in outer-read σr rq (trans (sym (⊑-inst (⊑-trans {r} rs sy))) iy) realq
+
+      lane-read : ¬ ¬ Read q
+      lane-read κ with from (lane-reads xo l)
+      ... | f-root sy _ = root-read sy κ
+      ... | f-timer w′ iy′ = timer-off (lane-ok xo l) bh-lh (w-map bh-lh w′) (trans (sym iy′) iy)
+      ... | f-hot {h} {e′} hh w⁼ eh hz ih =
+        let hq = ⊑-trans {h ⊕ [ sub e′ ]} hz yq
+        in κ (mk-read hh (λ zs → ≺-≼-≺ {P ⊕ zs} {sub-at xo l} {e′} (≺-trans {P ⊕ zs} {p₀₀ ⊕ [ ix 1 ]} {sub-at xo l} (P≺q₀ zs) (sub-late xo l))
+                                    (world-after⁼ w⁼ (real-sub hq realq)))
+                      eh hq (trans (sym ih) iy))
+
+    Goal : Pos → Pos → Set₁
+    Goal q n = Σ Set λ Y → Σ (Y ∈ Γ) λ Js → Σ Pos λ hq → Σ (AIE Y) λ aq → Ann (EnvHeld.bound eh Js) hq (out aq)
+             × (holds n (proj₁ aq) ∨ holds n (routes-past aq)) ≡ true × instant hq ≡ I
+             × Jt Js Tt ≺ hq × (hq ⊕ [ sub (Jt Js Tt) ]) ≺ q
+
+    -- The row read holds the instant's name.
+    held-at : ∀ {Y} (Js : Y ∈ Γ) {hq aq n} → Ann (EnvHeld.bound eh Js) hq (out aq) → instant hq ≡ I → nm (I ∙ []) ≡ n
+            → (holds n (proj₁ aq) ∨ holds n (routes-past aq)) ≡ true
+    held-at Js {hq} {aq} a ih nn =
+      subst (λ k → (holds k (proj₁ aq) ∨ holds k (routes-past aq)) ≡ true) (trans (cong (λ i → nm (i ∙ [])) ih) nn)
+        (row-holds Js a (λ x → ex {hq} ih (pastI (pastI (pastI (pastI (pastI x)))))))
+
+    -- THE ROW READ IS THE ONE SOUGHT: shown, or the end, read as the
+    -- nothing before it; never silent.
+    finish : ∀ {rx} → Met M rx → ∀ {q b n} → (q , out (just (inj₁ (b , instEmit (mark begin) n)))) ∈ rx → instant q ≡ I → nm (I ∙ []) ≡ n
+           → Read q → ¬ ¬ Goal q n
+    finish mx {q} qi iq nn (rd Js {h} {e′} (out aq) pr late eh′ hz ih) κ =
+      κ (_ , Js , h , aq , proj₁ pr , held-at Js (proj₁ pr) ih nn , ih , ≺-trans {Jt Js Tt} {e′} {h} late eh′
+        , ≺-≼-≺ {h ⊕ [ sub (Jt Js Tt) ]} {h ⊕ [ sub e′ ]} {q} (sub-≺ h late) (⊑-≼ hz))
+    finish mx {q} qi iq nn (rd Js {h} skip pr late eh′ hz ih) _ =
+      begin-quiet mx qi (ex {q} iq) J w Js pr hush (⊑-trans {h} (⊑-snoc⁺ h) hz) ih
+    finish mx {q} qi iq nn (rd Js {h} (pin _) pr late eh′ hz ih) _ =
+      begin-quiet mx qi (ex {q} iq) J w Js pr held (⊑-trans {h} (⊑-snoc⁺ h) hz) ih
+    finish mx {q} qi iq nn (rd {Y} Js {h} {e′} end pr late eh′ hz ih) κ =
+      let b = EnvHeld.bound eh Js
+          (w₀ , _ , se) = ann-end b (proj₁ pr)
+          u = (w₀ ⊕ [ sub (AnnConn.sb b) ]) ⊕ [ ix 1 ]
+      in src-ann-end b se λ (r , a₀ , aL) →
+        let hL : h ≡ u ⊕ [ last ]
+            hL = ≼-antisym {h} {u ⊕ [ last ]} (proj₂ pr aL) (proj₂ (ann-proper b aL _) (proj₁ pr))
+            hq = u ⊕ [ ix 0 ]
+            ih′ : instant hq ≡ instant h
+            ih′ = trans (instant-⊕ u [ ix 0 ]) (trans (sym (instant-⊕ u [ last ])) (cong instant (sym hL)))
+            jh = ≺-trans {Jt Js Tt} {e′} {h} late eh′
+            under : (hq ⊕ [ sub (Jt Js Tt) ]) ≺ h
+            under = subst (λ z → (hq ⊕ [ sub (Jt Js Tt) ]) ≺ z) (sym hL)
+                      (subst (_≺ (u ⊕ [ last ])) (sym (⊕-assoc u [ ix 0 ] [ sub (Jt Js Tt) ]))
+                        (Equivalence.from T-≡ (<ᵖ-part u {ix 0} {last} [ sub (Jt Js Tt) ] [] refl)))
+        in κ (Y , Js , hq , (r , nothing) , a₀ , held-at Js a₀ (trans ih′ ih) nn , trans ih′ ih
+             , inst-≺ {Jt Js Tt} {h} {Jt Js Tt} {hq} jh refl ih′
+                 (λ eq → ex {P} (trans (sym tt-inst) (trans (sym (jt-inst Js Tt)) (trans eq ih))) (atI refl))
+             , ≺-≼-≺ {hq ⊕ [ sub (Jt Js Tt) ]} {h} {q} under (⊑-≼ (⊑-trans {h} (⊑-snoc⁺ h) hz)))
+
+  -- WHERE A READER'S BEGIN OF A TIMER BINDER'S INSTANT CAME FROM.
+  begin-read : ∀ {rx} → Met M rx → ∀ {q b n} → (q , out (just (inj₁ (b , instEmit (mark begin) n)))) ∈ rx
+             → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
+             → nm (cascade t e l ∙ []) ≡ n → (∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs′ y)
+             → ∀ {hJ} → BH hJ → instant hJ ≡ cascade t e l
+             → ¬ ¬ (Σ Set λ Y → Σ (Y ∈ Γ) λ Js → Σ Pos λ hq → Σ (AIE Y) λ aq → Ann (EnvHeld.bound eh Js) hq (out aq)
+                    × (holds n (proj₁ aq) ∨ holds n (routes-past aq)) ≡ true × instant hq ≡ cascade t e l
+                    × Jt Js Tt ≺ hq × (hq ⊕ [ sub (Jt Js Tt) ]) ≺ q)
+  begin-read mx {q} {outerB} {n} qi J {t} {e} {l} w nn ex bJ iJ κ =
+    let mq = proj₁ (run-row∈ mx qi)
+        iq = name-inst {q} {cascade t e l ∙ []} (trans (sym (named mq)) (sym nn))
+        (c′ , w′ , _ , σc , _ , qeq) = outer-sent mq
+    in At.outer-read J w ex bJ iJ σc ([ sub w′ ] , qeq) (trans (sym (instant-⊕ c′ [ sub w′ ])) (trans (cong instant (sym qeq)) iq)) (InvAt.real I-M mq)
+         λ r → At.finish J w ex bJ iJ mx qi iq nn r κ
+  begin-read mx {q} {laneB} {n} qi J {t} {e} {l} w nn ex bJ iJ κ =
+    let mq = proj₁ (run-row∈ mx qi)
+        iq = name-inst {q} {cascade t e l ∙ []} (trans (sym (named mq)) (sym nn))
+        (y , qeq , _ , σy) = lane-row-lane mx qi
+        (_ , _ , xo , _ , l′ , _) = σ₃-lane σy
+    in At.lane-read J w ex bJ iJ xo l′ ([ sub LS.J ] , qeq) (trans (sym (instant-⊕ y [ sub LS.J ])) (trans (cong instant (sym qeq)) iq)) (InvAt.real I-M mq)
+         λ r → At.finish J w ex bJ iJ mx qi iq nn r κ
+  begin-read mx {b = closeB} qi J w nn ex _ _ κ = close-no (proj₁ (run-row∈ mx qi))

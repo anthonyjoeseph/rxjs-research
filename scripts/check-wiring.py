@@ -140,8 +140,10 @@ def read_main_claims(src_dir):
     bare = []
     # Each `open import M` optionally followed by `using ( a ; b ; c )`, where
     # the clause may span lines (this file wraps them one name per line).
-    for m in re.finditer(r"open\s+import\s+(\S+)([^\n]*(?:\n(?!\s*(?:open|module)\b)[^\n]*)*)",
-                         text):
+    # Only a TOP-LEVEL import claims: an indented one belongs to a nested
+    # module (the pins' own vocabulary), whose anonymous pins are seeds.
+    for m in re.finditer(r"^open\s+import\s+(\S+)([^\n]*(?:\n(?!\s*(?:open|module)\b)[^\n]*)*)",
+                         text, re.M):
         module, tail = m.group(1), m.group(2)
         u = re.search(r"using\s*\((.*?)\)", tail, re.DOTALL)
         if not u:

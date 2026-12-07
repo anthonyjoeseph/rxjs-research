@@ -53,3 +53,84 @@ open import quickcheck.Oracle using (oracle)
 -- rows exactly, so the oracle comparing it with rxjs is testing the
 -- emission set itself.
 open import quickcheck.Tabled.Exact using (tabled-exact)
+
+-- THE CLAIMS' STATEMENTS, PINNED: each claim restated at its own type, so
+-- a hypothesis climbing into a claim's signature is a type error here.
+module Pinned where
+  open import Data.Bool using (true)
+  open import Data.List using ([])
+  open import Data.List.Relation.Unary.All using ([])
+  open import Data.Maybe using (just)
+  open import Data.Nat using (_<_)
+  open import Data.Product using (Σ; _×_)
+  open import Function using (_∘_; _∋_)
+  open import Relation.Binary.PropositionalEquality using (_≡_)
+  open import Tree using (Obs; map)
+  open import denotation.Events using (Timeline)
+  open import denotation.Position using (Pos; root; frame; cascade; fired; _▸_; path; _⊕_; inside; _<ᵖ_; _<ⁱ_; _<ˡ_; tick)
+  open import denotation.EmissionSet using (DenEnv; ⟦_⟧; approx; enter)
+  open import denotation.Laws using (Compositional; _≅_)
+  open import denotation.Simultaneity using (Simultaneous)
+  open import denotation.Flat using (Ok; Flat; flat; _<ᶠ_; insideᶠ)
+  open import operation.Key using (flex; fkey; keyAt; _<ᴷ_)
+  open import operation.PureObservable using (PureObs)
+  open import adequacy.Adequacy using (Sound; Complete)
+  open import simultaneous.Statement using (Spec)
+  open import quickcheck.Tabled using (listT)
+  open import quickcheck.Tabled.Exact.Base using (Exactly)
+
+  _ : ∀ {R} (o : PureObs [] R) → Sound o × Complete o
+  _ = adequacy
+
+  _ : Compositional
+  _ = compositional
+
+  _ : ∀ {Γ A B C} (f : B → C) (g : A → B) (s : Obs Timeline Γ A) (ρ : DenEnv Γ) → ⟦ map (f ∘ g) s ⟧ ρ ≅ ⟦ map f (map g s) ⟧ ρ
+  _ = map-fusion
+
+  _ : Spec
+  _ = spec
+
+  _ : ∀ p q → Simultaneous (p ⊕ q) p
+  _ = effect-instant
+
+  _ : ∀ t e l p → Simultaneous p (fired t e ▸ l) → p ≡ (fired t e ▸ l) ⊕ path p
+  _ = cascade-own
+
+  _ : ∀ p → Simultaneous p root → p ≡ root ⊕ path p
+  _ = frame-own
+
+  _ : ∀ {t e l t′ e′ l′} → cascade t e l ≡ cascade t′ e′ l′ → t ≡ t′ × e ≡ e′ × l ≡ l′
+  _ = cascade-inj
+
+  _ : ∀ t e l → frame <ⁱ cascade t e l ≡ true
+  _ = frame-first
+
+  _ : ∀ {t t′} e e′ l l′ → t < t′ → cascade t e l <ⁱ cascade t′ e′ l′ ≡ true
+  _ = later-tick
+
+  _ : ∀ t {e e′} l l′ → e <ᵖ e′ ≡ true → cascade t e l <ⁱ cascade t e′ l′ ≡ true
+  _ = same-tick
+
+  _ : ∀ t e l l′ → (cascade t e l <ⁱ cascade t e l′) ≡ (l <ˡ l′)
+  _ = same-timer
+
+  _ : ∀ {t} e l → tick e < t → e <ᵖ (fired t e ▸ l) ≡ true
+  _ = after-creator
+
+  _ = (∀ {a b c} → a <ᵖ b ≡ true → b <ᵖ c ≡ true → Simultaneous a c → Simultaneous b a) ∋ λ {a} {b} {c} → between {a} {b} {c}
+
+  _ : ∀ {a b} → Ok a → Ok b → (flat a <ᶠ flat b) ≡ (a <ᵖ b)
+  _ = flat-order
+
+  _ : ∀ {r k} → Ok r → Ok k → insideᶠ (flat r) (flat k) ≡ inside r k
+  _ = flat-inside
+
+  _ : ∀ {f} → Flat f → Σ Pos λ a → Ok a × flat a ≡ f
+  _ = flat-onto
+
+  _ : ∀ b b′ {a c} → Ok a → Ok c → flex (fkey b a) (fkey b′ c) ≡ keyAt b a <ᴷ keyAt b′ c
+  _ = flat-key
+
+  _ : ∀ {A} n (o : Obs Timeline [] A) p {l} → listT n o [] p ≡ just l → Exactly l (enter (approx n o []) p)
+  _ = tabled-exact

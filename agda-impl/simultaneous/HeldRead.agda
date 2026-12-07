@@ -26,7 +26,9 @@ open import simultaneous.DenRows using (merge-out; hot-out; of-mem; scan-out)
 open import simultaneous.Layers using (run-row; run-tail)
 open import simultaneous.LiveRuns using (pre-noend)
 open import simultaneous.Project using (run-prefix)
-open import simultaneous.HeldJoin using (jl; jl-in; zero-suc)
+open import simultaneous.HeldJoin using (jl; jl-in; zero-suc; cnt-begin)
+open import simultaneous.Shut using (r₀)
+open import Data.Nat using (suc)
 open import Tree using (Obs; connect; map; of)
 open import denotation.EmissionSet using (map-end)
 open import denotation.Laws.Modulus using (entered-few)
@@ -48,7 +50,7 @@ open import Data.List.Relation.Unary.All using (lookup) renaming ([] to []ᵉ; _
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (just; nothing)
 open import Data.Product using (Σ; _×_; _,_)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 
 open import Tree using (connected)
@@ -400,17 +402,47 @@ row-each {X} D p r
 -- What a scan step sends: joins, or the emit it read.
 js-mem : ∀ {X} (st : JS X) r me {x e} → AnnEv me e
        → x ∈ proj₁ (proj₂ (joinStep st (r , me))) ⊎ x ∈ proj₂ (proj₂ (joinStep st (r , me)))
-       → x ∈ jl r e ⊎ me ≡ just x
-js-mem (true , _)  r (just _) ann-just (inj₁ i)          = inj₁ i
+       → (x ∈ jl r e × proj₁ st ≡ true) ⊎ me ≡ just x
+js-mem (true , _)  r (just _) ann-just (inj₁ i)          = inj₁ (i , refl)
 js-mem (true , _)  r (just _) ann-just (inj₂ (here refl)) = inj₂ refl
 js-mem (true , _)  r (just _) ann-just (inj₂ (there ()))
-js-mem (true , _)  r nothing  ann-none (inj₁ i)          = inj₁ i
+js-mem (true , _)  r nothing  ann-none (inj₁ i)          = inj₁ (i , refl)
 js-mem (true , _)  r nothing  ann-none (inj₂ ())
 js-mem (false , _) r (just _) ann-just (inj₁ ())
 js-mem (false , _) r (just _) ann-just (inj₂ (here refl)) = inj₂ refl
 js-mem (false , _) r (just _) ann-just (inj₂ (there ()))
 js-mem (false , _) r nothing  ann-none (inj₁ ())
 js-mem (false , _) r nothing  ann-none (inj₂ ())
+
+module _ {A B : Set} (f : B → A → B) (z : B) (d : Den A) (p : Pos) where
+  private module Sc = Scan f z (enter d p)
+
+  -- A SCAN'S VALUE FOLDS ITS SOURCE'S VALUE AT ITS ROW, from its first
+  -- state at its source's first row, else from a state a step left.
+  scan-first : ∀ {k y} → enter (Op.scan f z d) p k (out y)
+             → Σ B λ st → Σ A λ a → enter d p k (out a) × y ≡ f st a
+               × ((st ≡ z × ∀ {k′ a′} → enter d p k′ (out a′) → k ≼ k′) ⊎ Σ B λ st′ → Σ A λ a′ → st ≡ f st′ a′)
+  scan-first (Sc.sval (Sc.acc₀ t mn) , _)    = z , _ , t , refl , inj₁ (refl , mn)
+  scan-first (Sc.sval (Sc.acc ac t _ _) , _) = _ , _ , t , refl , inj₂ (stepped ac)
+    where
+      stepped : ∀ {q st} → Sc.Acc q st → Σ B λ st′ → Σ A λ a′ → st ≡ f st′ a′
+      stepped (Sc.acc₀ _ _)    = z , _ , refl
+      stepped (Sc.acc _ _ _ _) = _ , _ , refl
+
+-- A scan step leaves its first state behind.
+js-false : ∀ {X} (st : JS X) a → proj₁ (joinStep st a) ≡ false
+js-false (true , _)  (r , just _) = refl
+js-false (true , _)  (r , nothing) = refl
+js-false (false , _) (r , just _) = refl
+js-false (false , _) (r , nothing) = refl
+
+-- A JOIN IS SENT AT THE READER'S FIRST ROW, past a begin of its name the
+-- source sent before the annotated row it is sent at.
+Joined : ∀ {X} {d : Den (AIE X)} {cs} → Bound d cs → Pos → Pos → Pos → Set
+Joined {X} b p q₁ y =
+  (∀ {k a} → enter (hot (Proper (Ann b))) p k (out a) → (q₁ ⊕ [ sub p ]) ≼ k)
+  × Σ (List (Pos × Ev (IE X))) λ pre → Σ Pos λ w → Σ (Ev (IE X)) λ e → Met (Src b) (pre ++ [ (w , e) ]) × Rl q₁ w
+    × Σ Pos λ q′ → (q′ , out (instEmit (mark begin) (nameOf y))) ∈ pre
 
 -- A join names the instant of the row it is sent before: the source
 -- idles there.
@@ -425,21 +457,33 @@ join-name b pre {e = e} run refl {x} ji with jl-in (cnt pre) e ji | run-tail pre
 -- row past it, which carries the row's value, or a join's begin.
 read-at : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) p {y} {x : IE X} → enter (RD d) p y (out x)
         → Σ Pos λ q₁ → Σ Routes λ r → Σ (Maybe (IE X)) λ me → Ann b q₁ (out (r , me)) × p ≺ q₁ × Rl y (q₁ ⊕ [ sub p ])
-          × (me ≡ just x ⊎ x ≡ instEmit (mark begin) (nameOf y))
+          × (me ≡ just x ⊎ (x ≡ instEmit (mark begin) (nameOf y) × Joined b p q₁ y))
 read-at {X} b p {y} {x} r = row-hot (subst (λ D → enter (RD D) p y (out x)) (Bound.is b) r)
   where
     row-hot : enter (RD (hot (Proper (Ann b)))) p y (out x)
             → Σ Pos λ q₁ → Σ Routes λ r → Σ (Maybe (IE X)) λ me → Ann b q₁ (out (r , me)) × p ≺ q₁ × Rl y (q₁ ⊕ [ sub p ])
-              × (me ≡ just x ⊎ x ≡ instEmit (mark begin) (nameOf y))
+              × (me ≡ just x ⊎ (x ≡ instEmit (mark begin) (nameOf y) × Joined b p q₁ y))
     row-hot r′ with row-each (hot (Proper (Ann b))) p r′
-    ... | q , st , sq , xi , yq with scan-out joinStep (true , ([] , [])) (hot (Proper (Ann b))) p sq
-    ...   | st₀ , (rt , me) , hq , refl with hot-out hq
+    ... | q , st , sq , xi , yq with scan-first joinStep (true , ([] , [])) (hot (Proper (Ann b))) p sq
+    ...   | st₀ , (rt , me) , hq , refl , fs with hot-out hq
     ...     | q₁ , (aq , _) , pq , refl with ann-row b aq
     ...       | pre , w , e , run , rc , qw , ann with js-mem st₀ rt me ann xi
     ...         | inj₂ refl = q₁ , rt , me , aq , pq , yq , inj₁ refl
-    ...         | inj₁ ji with join-name b pre run rc ji
-    ...           | xb , nw = q₁ , rt , me , aq , pq , yq ,
-      inj₂ (trans xb (cong (λ n → instEmit (mark begin) n) (trans nw (sym (nameOf-rl (Rl-trans yq (Rl-trans ([ sub p ] , refl) qw)))))))
+    ...         | inj₁ (ji , t₀) with join-name b pre run rc ji
+    ...           | xb , nw = q₁ , rt , me , aq , pq , yq , inj₂ (trans xb (cong (λ n → instEmit (mark begin) n) ny) , fst , pre , w , e , run , qw , sent)
+      where
+        ny : proj₁ rt ≡ nameOf y
+        ny = trans nw (sym (nameOf-rl (Rl-trans yq (Rl-trans ([ sub p ] , refl) qw))))
+        clash : true ≡ false → ⊥
+        clash ()
+        fst : ∀ {k a} → enter (hot (Proper (Ann b))) p k (out a) → (q₁ ⊕ [ sub p ]) ≼ k
+        fst x′ = [ (λ (_ , mn) → mn x′) , (λ (st′ , a′ , eq) → ⊥-elim (clash (trans (sym t₀) (trans (cong proj₁ eq) (js-false st′ a′))))) ]′ fs
+        pk : proj₂ (cnt pre) ≡ suc (proj₁ (proj₂ (jl-in rt e ji)))
+        pk = trans (cong proj₂ (sym rc)) (proj₂ (proj₂ (jl-in rt e ji)))
+        sent : Σ Pos λ q′ → (q′ , out (instEmit (mark begin) (nameOf y))) ∈ pre
+        sent with cnt-begin r₀ pre pk
+        ... | inj₁ (q′ , i)     = q′ , subst (λ n → (q′ , out (instEmit (mark begin) n)) ∈ pre) (trans (cong proj₁ (sym rc)) ny) i
+        ... | inj₂ (_ , _ , ())
 
 opaque
   -- A ROW THE READER SHOWS: a source row moved below, or a join.
@@ -456,11 +500,11 @@ opaque
       src = proj₁ (run-row run (∈-++⁺ʳ pre (here refl)))
       moved : ∀ {x′} → AnnEv (just x′) e → Src b w (out x′)
       moved ann-just = src
-      go : (me ≡ just x ⊎ x ≡ instEmit (mark begin) (nameOf y)) → AnnEv me e
+      go : (me ≡ just x ⊎ (x ≡ instEmit (mark begin) (nameOf y) × Joined b p q₁ y)) → AnnEv me e
          → (Σ Pos λ y₀ → Σ (IE X) λ x₀ → Rl y y₀ × Src b y₀ (out x₀) × Same x x₀)
            ⊎ (x ≡ instEmit (mark begin) (nameOf y) × Σ Pos λ w → Σ (Ev (IE X)) λ e → Rl y w × Src b w e)
       go (inj₁ refl) an = inj₁ (w , x , yw , moved an , same-refl x)
-      go (inj₂ xb)   _  = inj₂ (xb , w , e , yw , src)
+      go (inj₂ (xb , _)) _ = inj₂ (xb , w , e , yw , src)
 
 ------------------------------------------------------------------------
 -- A reader end

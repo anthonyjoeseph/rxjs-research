@@ -1,8 +1,8 @@
 {-# OPTIONS --guardedness #-}
 
--- THE BATCHER BATCHES AS THE SPEC GROUPS: walked along an elaborated run,
--- it meets the protocol at every mark, and it holds nothing exactly where
--- the run has closed its last instant.
+-- THE BATCHER MEETS THE PROTOCOL: walked along an elaborated run, it
+-- meets the protocol at every mark, and where it holds nothing, a mark
+-- has released the last instant met.
 module simultaneous.Closing where
 
 open import Data.Bool using (Bool; true; false; T)
@@ -22,41 +22,39 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 import Data.Sum
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Unit using (⊤; tt)
-open import Data.Nat using (ℕ; zero; suc; _≤_; _∸_; z≤n; s≤s; _≟_)
+open import Data.Nat using (ℕ; zero; suc; _≤_; z≤n; s≤s)
 open import Data.Nat.Properties using (m≤n⇒m∸n≡0)
 import Data.List.Relation.Binary.Pointwise as Pointwise
 open import Relation.Nullary using (¬_; Dec; yes; no)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; cong; cong₂; sym; trans; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; cong; cong₂; sym; trans; subst; subst₂)
 
-open import Tree using (scan)
-open import denotation.Position using (Pos; root; frame; _∙_; _≟ᵖ_; _<ᵖ_; ix; _⊕_)
+open import denotation.Position using (Pos; root; frame; _∙_; _≟ᵖ_; _<ᵖ_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; Seen; Few; _≺_; _≼_; ⟦_⟧)
 open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
 open import denotation.Laws using (inv-⟦⟧)
-open import denotation.Laws.Modulus using (≺-absurd; ≺-trans; ≼-refl; ≼-split; ≼-trans; ≺→≼; ≼-≺-≺; ≺-ext)
+open import denotation.Laws.Modulus using (≺-absurd; ≺-trans; ≼-refl; ≼-split; ≼-trans; ≺→≼)
 open import denotation.Simultaneity using (between)
 open import simultaneous.InstEmit using (instEmit; value; mark; completed; valuesOf)
 import simultaneous.InstEmit as Marks
 open import simultaneous.SObs using (SObs; plain; Batching; batching; lone; module Elaborate)
-open import simultaneous.Readings using (stamped; closed; instantOf; rootOf)
-open import simultaneous.Protocol using (nameStep; lastBegin; subStep; seenSub; Fresh; fresh-all; lb-snoc; ss-snoc; lb-view; seen-sub; named; sub-async; sub-first; done-last; module Leaves; module Split)
+open import simultaneous.Readings using (stamped; instantOf; rootOf)
+open import simultaneous.Protocol using (count-name; Stamps; stamps-of; carried-name; sub-frame; frame-below; exempt-frame; nameStep; lastBegin; subStep; seenSub; Fresh; fresh-all; lb-snoc; ss-snoc; lb-view; seen-sub; named; sub-async; sub-first; done-last; module Leaves; module Split)
 open import simultaneous.Shut using (r₀)
-open import simultaneous.Held using (shut)
-open import simultaneous.Routed using (cnt; ExI; atI; pastI)
+open import simultaneous.Held using (held; shut)
+open import simultaneous.Routed using (Held; cnt; ExI; atI; pastI; nm; nameOf; c-value; root-inj)
 open import simultaneous.Reach using (module Reached)
 open import simultaneous.Listing using (Listed; listed)
 open import simultaneous.Project using (run-prefix)
 import simultaneous.Spec as Spec
 open Spec _≟ᵖ_ using (batchSimultaneousᴰ)
-open import simultaneous.Prefixes using (prefix-≡; prefix-trans; prefix-++; closed-prefix; prefix-ext)
-open import simultaneous.Relations using (Met; values; values-++; ranked; Left; Exits; Over; Settled; Settles; lastValue; carried; stampedᴮ; grouped; Closes; Batches; elaborated; batched)
-open import simultaneous.Ranks using (unrank; Carries; carried-rel; closed-rel; module Relabel; ranks-x; ranks-b; batch-rank; name-rank; rank-name; visible-unpinned)
+open import simultaneous.Prefixes using (prefix-≡; prefix-trans; prefix-++; prefix-ext)
+open import simultaneous.Relations using (Met; values; values-++; ranked; Left; Settled; Settles; lastValue; carried; elaborated)
+open import simultaneous.Ranks using (unrank; ranks-x)
 open import simultaneous.EnterFew using (enter-few)
-open import simultaneous.Erasure using (module Reaching)
-open import simultaneous.Layers using (scan-out; scan-in; each-out; each-in; run-row; at-func; cursor-snoc; cursor-in; pre-∈; run-has; from≺; run-det; run-++; after-≺)
-open import simultaneous.Batcher using (released; released-held; after; after-snoc; released-++; Stamps; stamps-of; Named; Good; stamped-prefix; stamped-++;
-  grouped-run; pending-one; closed-snoc; stamped-asEmits)
+open import simultaneous.Reaching using (module Reaching; visible-unpinned)
+open import simultaneous.Layers using (run-row; at-func; cursor-snoc; cursor-in; pre-∈; run-has; from≺; run-det; run-++; after-≺)
+open import simultaneous.Batcher using (released; released-held; after; after-snoc; Named; Good; stamped-++; stamped-asEmits)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elaborate; Step; bstep; bstart; pending; pendingOf; asEmits; mark-step; Routes; count)
 
@@ -146,24 +144,6 @@ tally-run : ∀ {A : Set} (s : Step A) r (xs : List (IE A)) → Tally s r → Fi
 tally-run s r []       t _        = t
 tally-run s r (w ∷ ws) t (f , fs) with tally-step s r w t f
 ... | t′ , e = tally-run (bstep s w) (count r w) ws t′ (subst (λ b → FitsRun b ws) (sym e) fs)
-
--- The count's instant is the last begin's.
-count-name : ∀ {A : Set} (r : Routes) (xs : List (IE A)) → L.foldl nameStep (proj₁ r) xs ≡ proj₁ (L.foldl count r xs)
-count-name r       []                                     = refl
-count-name (m , k) (instEmit (mark Marks.begin) n ∷ xs) with n ≟ᵖ m
-... | yes refl = count-name (n , suc k) xs
-... | no _     = count-name (n , 1) xs
-count-name (m , k) (instEmit (mark Marks.stop) _ ∷ xs)  = count-name (m , k ∸ 1) xs
-count-name (m , k) (instEmit (mark Marks.over) _ ∷ xs)  = count-name (m , 0) xs
-count-name r       (instEmit (value _) _ ∷ xs)            = count-name r xs
-count-name r       (instEmit (mark Marks.subscribed) _ ∷ xs) = count-name r xs
-count-name r       (instEmit (mark completed) _ ∷ xs)        = count-name r xs
-count-name r       (instEmit (mark Marks.outerOpen) _ ∷ xs)  = count-name r xs
-count-name r       (instEmit (mark Marks.outerClose) _ ∷ xs) = count-name r xs
-count-name r       (instEmit (mark Marks.laneStart) _ ∷ xs)  = count-name r xs
-count-name r       (instEmit (mark (Marks.laneDone _)) _ ∷ xs)   = count-name r xs
-count-name r       (instEmit (mark Marks.burstEnd) _ ∷ xs)   = count-name r xs
-count-name r       (instEmit (mark Marks.outerDone) _ ∷ xs)  = count-name r xs
 
 -- The run meets what the count needs, up to its completion.
 module Count {A : Set} (o : SObs [] A) {rx} (mx : Met (elaborated o) rx) where
@@ -347,6 +327,104 @@ module Walk {A : Set} (o : SObs [] A) {rx} (mx : Met (elaborated o) rx) where
 -- protocol at every mark.
 good-run : ∀ {A : Set} (o : SObs [] A) {rx} → Met (elaborated o) rx → Good bstart (values rx)
 good-run o {rx} mx = Walk.go o mx bstart [] (values rx) refl refl refl refl (λ _ → refl) (stamps-of o mx)
+
+------------------------------------------------------------------------
+-- Holding past the burst
+
+after-++ : ∀ {A : Set} (s : Step A) xs ys → after s (xs ++ ys) ≡ after (after s xs) ys
+after-++ s []       ys = refl
+after-++ s (w ∷ xs) ys = after-++ (bstep s w) xs ys
+
+-- Past the burst, what is held has a route open.
+Holds : ∀ {A : Set} → Step A → Set
+Holds s = pending (proj₁ s) ≢ [] → Batching.late (proj₁ s) ≡ true → Batching.routes (proj₁ s) ≢ 0
+
+-- A value comes with its route open; a mark that keeps the batch closes
+-- none of the last, and one that closes it releases the batch.
+open-step : ∀ {A : Set} (s : Step A) w → Holds s
+          → (∀ {a j} → w ≡ instEmit (value a) j → Batching.late (proj₁ s) ≡ true → Batching.routes (proj₁ s) ≢ 0) → Holds (bstep s w)
+open-step (batching l a h r , rel) (instEmit (value _) _) _ cov _ lt = cov refl lt
+open-step (batching true a h r , rel) (instEmit (mark Marks.begin) n) _ _ with n ≟ᵖ a
+... | yes refl = λ _ _ ()
+... | no _     = λ ne _ _ → ne refl
+open-step (batching false a h r , rel) (instEmit (mark Marks.begin) n) _ _ = λ _ ()
+open-step (batching true a h zero , rel) (instEmit (mark Marks.stop) n) _ _ = λ ne _ _ → ne refl
+open-step (batching true a h (suc zero) , rel) (instEmit (mark Marks.stop) n) _ _ = λ ne _ _ → ne refl
+open-step (batching true a h (suc (suc r)) , rel) (instEmit (mark Marks.stop) n) _ _ = λ _ _ ()
+open-step (batching false a h r , rel) (instEmit (mark Marks.stop) n) _ _ = λ _ ()
+open-step (batching true a h r , rel) (instEmit (mark Marks.over) n) _ _ = λ ne _ _ → ne refl
+open-step (batching false a h r , rel) (instEmit (mark Marks.over) n) _ _ = λ _ ()
+open-step (batching l a h r , rel) (instEmit (mark Marks.subscribed) n) _ _ = λ ne _ _ → ne refl
+open-step (batching l a h r , rel) (instEmit (mark completed) n) _ _ = λ ne _ _ → ne refl
+open-step (batching l a h r , rel) (instEmit (mark Marks.outerOpen) n) hs _  = hs
+open-step (batching l a h r , rel) (instEmit (mark Marks.outerClose) n) hs _ = hs
+open-step (batching l a h r , rel) (instEmit (mark Marks.laneStart) n) hs _  = hs
+open-step (batching l a h r , rel) (instEmit (mark (Marks.laneDone _)) n) hs _ = hs
+open-step (batching l a h r , rel) (instEmit (mark Marks.burstEnd) n) hs _  = hs
+open-step (batching l a h r , rel) (instEmit (mark Marks.outerDone) n) hs _ = hs
+
+-- With nothing held and no value left, nothing is held after.
+stays-empty : ∀ {A : Set} (s : Step A) ys → pending (proj₁ s) ≡ [] → stamped ys ≡ [] → pending (proj₁ (after s ys)) ≡ []
+stays-empty s [] e _ = e
+stays-empty (b , rel) (instEmit (mark m) n ∷ ys) e st with mark-step (Batching.late b) m n b
+... | inj₁ (_ , ep) = stays-empty (bstep (b , rel) (instEmit (mark m) n)) ys (trans ep e) st
+... | inj₂ (_ , ep) = stays-empty (bstep (b , rel) (instEmit (mark m) n)) ys ep st
+stays-empty s (instEmit (value _) _ ∷ ys) e ()
+
+-- The count, read off a held step past the burst.
+open-count : ∀ {A : Set} (s : Step A) c → Tally s c → Holds s → pending (proj₁ s) ≢ [] → Batching.late (proj₁ s) ≡ true
+           → Σ ℕ λ k → c ≡ (Batching.at (proj₁ s) , suc k)
+open-count s (m , zero)  (er , ea , _) hs ne lt = ⊥-elim (hs ne lt er)
+open-count s (m , suc k) (er , ea , _) hs ne lt = k , cong (_, suc k) (sym ea)
+
+-- HOLDING PAST THE BURST, THE COUNT HOLDS A ROUTE OF THE BATCH'S NAME.
+-- Every value past the burst comes with a route of its own instant open
+-- (`Held.covered`), and the batcher's routes are the count (`Tally`).
+module Open {A : Set} (o : SObs [] A) {rx} (mx : Met (elaborated o) rx) where
+  open Leaves o mx using (completed-end)
+
+  ws = values rx
+
+  Goal : List (IE A) → Set
+  Goal zs = pending (proj₁ (after bstart zs)) ≢ [] → Batching.late (proj₁ (after bstart zs)) ≡ true
+          → Σ ℕ λ k → L.foldl count r₀ zs ≡ (Batching.at (proj₁ (after bstart zs)) , suc k)
+
+  -- A value past the burst comes with a route open.
+  covers : ∀ xs {a j} ys → ws ≡ xs ++ instEmit (value a) j ∷ ys → Tally (after bstart xs) (L.foldl count r₀ xs)
+         → Batching.late (proj₁ (after bstart xs)) ≡ seenSub xs
+         → Batching.late (proj₁ (after bstart xs)) ≡ true → Batching.routes (proj₁ (after bstart xs)) ≢ 0
+  covers xs ys e (er , _) l lt with Split.split rx xs _ ys e
+  ... | r₁ , r₂ , k , eq , refl , _ with seen-sub false (values r₁) (trans (sym l) lt)
+  ...   | inj₁ ()
+  ...   | inj₂ (m , hm) with Split.val-in r₁ hm
+  ...     | ks , km = λ z → zero≢suc (trans (sym z) (trans er (cong proj₂ (proj₂ cov))))
+    where
+      cov = Held.covered (held o) mx r₁ r₂ eq c-value
+              (λ ex → sub-async o (row-of o mx (subst (λ zs → _ ∈ zs) (sym eq) (∈-++⁺ˡ km)))
+                        (row-of o mx (subst (λ zs → _ ∈ zs) (sym eq) (∈-++⁺ʳ r₁ (here refl))))
+                        (Split.run-before r₁ (subst (Met (elaborated o)) eq mx) km) (exempt-frame ex))
+      zero≢suc : ∀ {n} → 0 ≢ suc n
+      zero≢suc ()
+
+  go : ∀ xs ys → ws ≡ xs ++ ys → Tally (after bstart xs) (L.foldl count r₀ xs) → Batching.late (proj₁ (after bstart xs)) ≡ seenSub xs
+     → Holds (after bstart xs) → Goal ws
+  go xs [] e t l hs = subst Goal (sym (trans e (++-identityʳ xs))) (open-count (after bstart xs) (L.foldl count r₀ xs) t hs)
+  go xs (w ∷ ys) e t l hs with Count.fit o mx xs w ys e
+  ... | inj₂ (m , refl) = subst Goal (sym e) λ ne _ → ⊥-elim (ne (subst (λ s → pending (proj₁ s) ≡ []) (sym (after-++ bstart xs (w ∷ ys)))
+                            (stays-empty (bstep (after bstart xs) w) ys refl (completed-end xs m ys e))))
+  ... | inj₁ f with tally-step (after bstart xs) (L.foldl count r₀ xs) w t (subst (λ b → Fits b w) (sym l) f)
+  ...   | t′ , l′ =
+    go (xs ++ [ w ]) ys (trans e (sym (++-assoc xs [ w ] ys)))
+       (subst₂ Tally (sym (after-snoc bstart xs w)) (sym (foldl-++ count r₀ xs [ w ])) t′)
+       (trans (cong (λ s → Batching.late (proj₁ s)) (after-snoc bstart xs w)) (trans l′ (trans (cong (λ b → subStep b w) l) (sym (ss-snoc xs w)))))
+       (subst Holds (sym (after-snoc bstart xs w)) (open-step (after bstart xs) w hs (value-cov w e)))
+    where
+      value-cov : ∀ w → ws ≡ xs ++ w ∷ ys → ∀ {a j} → w ≡ instEmit (value a) j
+                → Batching.late (proj₁ (after bstart xs)) ≡ true → Batching.routes (proj₁ (after bstart xs)) ≢ 0
+      value-cov _ e′ refl = covers xs ys e′ t l
+
+  held-open : Goal ws
+  held-open = go [] ws refl (refl , refl , λ _ → refl) refl (λ _ ())
 
 ------------------------------------------------------------------------
 -- Runs met on
@@ -605,16 +683,74 @@ record Release {A : Set} (o : SObs [] A) (rs : List (Pos × Ev (IE A))) (q : Pos
     none  : ∀ {y a j} → elaborated o y (out (instEmit (value a) j)) → q ≺ y → y ≺ k → ⊥
     how   : How o q (r₁ ++ [ (k , out (instEmit (mark mk) nk)) ]) k
 
--- WHERE THE BATCH WENT: past the last value met, with nothing held, a
--- mark of the run released it.  The batcher releases only at a mark,
--- each release named by `marking`: a begin of a name other than the one
--- held, of another instant (`one-name`, `named`); the subscribe mark,
--- whose burst is the frame's; the completion; an over or the last
--- route's stop, which leave the count at zero under the instant's begin.
+-- Why the batcher released at the mark `w`, met past `r₁` and the value
+-- `q`: a begin of a name other than the last, the subscribe mark, the
+-- completion, or an over or stop leaving no route open past the burst.
+data Cause {A : Set} (o : SObs [] A) (q : Pos) (r₁ : List (Pos × Ev (IE A))) : IE A → Set where
+  renamed : ∀ {n} → n ≢ lastBegin root (values r₁) → Cause o q r₁ (instEmit (mark Marks.begin) n)
+  subbed  : ∀ {n} → Cause o q r₁ (instEmit (mark Marks.subscribed) n)
+  ended   : ∀ {n} → Cause o q r₁ (instEmit (mark completed) n)
+  emptied : ∀ {m n} → (∀ a → nameStep a (instEmit {A = A} (mark m) n) ≡ a) → proj₂ (count (cnt r₁) (instEmit {A = A} (mark m) n)) ≡ 0
+          → (Σ Pos λ ks → Σ Pos λ ms → elaborated o ks (out (instEmit (mark Marks.subscribed) ms)) × ks ≺ q)
+          → Cause o q r₁ (instEmit (mark m) n)
+
+-- THE FIRST RELEASE PAST THE LAST VALUE.  With nothing held at the end,
+-- some step past the last value `q` emptied the batch: the first is a
+-- mark, no value between.  The batcher names the cause (`marking`): past
+-- `q` it walks only marks that keep the batch, so the last begin is still
+-- the one `q` was stamped with; a late over or stop empties the routes
+-- only past the subscribe mark, which, met past `q`, would have released.
 postulate
-  release-at : ∀ {A : Set} (o : SObs [] A) {rx q} → Met (ranked (elaborated o)) rx
-             → pending (proj₁ (after bstart (values (unrank rx)))) ≡ [] → lastValue valuesOf rx ≡ just q
-             → Release o (unrank rx) q
+  first-release : ∀ {A : Set} (o : SObs [] A) {rx q} → Met (ranked (elaborated o)) rx
+                → pending (proj₁ (after bstart (values (unrank rx)))) ≡ [] → lastValue valuesOf rx ≡ just q
+                → Σ _ λ r₁ → Σ _ λ r₂ → Σ Pos λ k → Σ Marks.Mark λ mk → Σ Pos λ nk → Σ A λ a → Σ Pos λ j →
+                  unrank rx ≡ (r₁ ++ [ (k , out (instEmit (mark mk) nk)) ]) ++ r₂ × (q , out (instEmit (value a) j)) ∈ r₁
+                  × (∀ {y a j} → elaborated o y (out (instEmit (value a) j)) → q ≺ y → y ≺ k → ⊥)
+                  × lastBegin root (values r₁) ≡ j × Cause o q r₁ (instEmit (mark mk) nk)
+
+cnt-snoc : ∀ {A : Set} (r₁ : List (Pos × Ev (IE A))) k w → cnt (r₁ ++ [ (k , out w) ]) ≡ count (cnt r₁) w
+cnt-snoc r₁ k w = trans (cong (L.foldl count r₀) (values-++ r₁ [ (k , out w) ])) (foldl-++ count r₀ (values r₁) [ w ])
+
+-- WHERE THE BATCH WENT: past the last value met, with nothing held, a
+-- mark of the run released it, and its cause says how the instant was
+-- left: a begin of a new name is of another instant (`Held.named`, the
+-- value's own name by `carried-name`); the subscribe mark's burst is the
+-- frame's; an emptied count names the begin of the value's instant.
+release-at : ∀ {A : Set} (o : SObs [] A) {rx q} → Met (ranked (elaborated o)) rx
+           → pending (proj₁ (after bstart (values (unrank rx)))) ≡ [] → lastValue valuesOf rx ≡ just q
+           → Release o (unrank rx) q
+release-at {A} o {rx} {q} mxr pe lv with first-release o mxr pe lv
+... | r₁ , r₂ , k , mk , nk , a , j , sp , qm , none , lb , c =
+  record { r₁ = r₁ ; r₂ = r₂ ; k = k ; mk = mk ; nk = nk ; split = sp ; past = qk ; none = none ; how = how c }
+  where
+    X = elaborated o
+    w = instEmit {A = A} (mark mk) nk
+    rk = r₁ ++ [ (k , out w) ]
+    mrk : Met X rk
+    mrk = run-prefix rk (subst (Met X) sp (proj₂ (ranks-x o) mxr))
+    xk : X k (out w)
+    xk = row-of o mrk (∈-++⁺ʳ r₁ (here refl))
+    xq : X q (out (instEmit (value a) j))
+    xq = row-of o mrk (∈-++⁺ˡ qm)
+    qk : q ≺ k
+    qk = Split.run-before r₁ mrk qm
+    jq : j ≡ nameOf q
+    jq = carried-name o xq c-value
+
+    how : Cause o q r₁ w → How o q rk k
+    how (renamed ne) = apart λ ik → ne (trans (Held.named (held o) xk) (trans (cong (λ i → nm (i ∙ [])) ik) (sym (trans lb jq))))
+    how subbed       = sub xk (frame-below {q} {k} qk (sub-frame o xk))
+    how ended        = done xk
+    how (emptied ns z (ks , ms , xs , ksq)) with lb-view root (values r₁)
+    ... | inj₁ e0 = ⊥-elim (sub-async o xs xq ksq (trans (sym (named o xq)) (cong instantOf (trans (sym lb) e0))))
+    ... | inj₂ h with Split.val-in r₁ h
+    ...   | b , mem = emptied (trans (cong proj₂ (cnt-snoc r₁ k w)) z) (∈-++⁺ˡ (subst (λ i → (b , out (instEmit (mark Marks.begin) i)) ∈ r₁) eL mem))
+                        (root-inj {b} {q} (trans (sym (Held.named (held o) (row-of o mrk (∈-++⁺ˡ mem)))) (trans lb jq)))
+      where
+        L = lastBegin root (values r₁)
+        eL : L ≡ proj₁ (cnt rk)
+        eL = trans (sym (ns L)) (trans (sym (lb-snoc (values r₁) w))
+               (trans (cong (lastBegin root) (sym (values-++ r₁ [ (k , out w) ]))) (count-name r₀ (values rk))))
 
 -- PAST A RELEASE, NO VALUE OF THE INSTANT IS LEFT.
 module Released {A : Set} (o : SObs [] A) {rs q} (mx : Met (elaborated o) rs) (R : Release o rs q) where
@@ -668,147 +804,3 @@ flush-settles o {rx} mxr e = go (lastValue valuesOf rx) refl
     go nothing  _  = tt
     go (just q) lv = left
       where open Released o (proj₂ (ranks-x o) mxr) (release-at o mxr e lv)
-
--- Where a run met past `q` has left `q`'s instant: through a row of
--- another instant or the end, or with no visible row left.
-data Gone {A : Set} (o : SObs [] A) (q : Pos) (rs : List (Pos × Ev (IE A))) : Set where
-  moved : ∀ {k e} → elaborated o k e → q ≺ k → (instantOf k ≢ instantOf q ⊎ e ≡ end) → Covers (elaborated o) rs k → Gone o q rs
-  dry   : Dry (elaborated o) rs → Gone o q rs
-
--- A HELD BATCH IS RELEASED BEFORE THE RUN LEAVES ITS INSTANT, by marks
--- only.  The run meets no value of the held instant (`Left`), and a value
--- of another is named for a begin of its own (`Stamps`), which releases;
--- the end follows the completion, which releases; and once no visible row
--- is left, the instant's last over or stop has been met, which releases.
-postulate
-  release-on : ∀ {A : Set} (o : SObs [] A) {rx q ext} → Met (ranked (elaborated o)) rx → lastValue valuesOf rx ≡ just q
-             → Left valuesOf (elaborated o) q → Met (elaborated o) (unrank rx ++ ext) → Gone o q (unrank rx ++ ext)
-             → pending (proj₁ (after bstart (values (unrank rx)))) ≢ []
-             → Σ _ λ e₁ → Σ _ λ e₂ → ext ≡ e₁ ++ e₂ × Releases (after bstart (values (unrank rx))) (values e₁)
-
--- A CLOSED INSTANT IS RELEASED: met on, the run reaches a mark releasing
--- what is held, with no value before it.
-releases : ∀ {A : Set} (o : SObs [] A) {rx} → Met (ranked (elaborated o)) rx → Closes valuesOf (elaborated o) rx true
-         → pending (proj₁ (after bstart (values (unrank rx)))) ≢ []
-         → Σ _ λ ext → Met (elaborated o) (unrank rx ++ ext) × Releases (after bstart (values (unrank rx))) (values ext)
-releases {A} o {rx} mxr cl ne = go (lastValue valuesOf rx) refl cl
-  where
-    X = elaborated o
-    mx = proj₂ (ranks-x o) mxr
-    open Reached (⟦ elaborate (plain o) ⟧ []ᴬ) root (inv-⟦⟧ (elaborate (plain o)) []ᴬ (λ ()) root (tt , λ ())) using (seen)
-
-    leave : ∀ {q} → Σ (IE A) (λ x → X q (out x)) → Exits X q → Σ _ λ ext → Met X (unrank rx ++ ext) × Gone o q (unrank rx ++ ext)
-    leave _ (inj₁ (k , e , ((xk , pk) , fk) , qk , ne′)) with pass o mx ((xk , pk) , fk)
-    ... | ext , mx′ , cv = ext , mx′ , moved xk qk ne′ cv
-    leave {q} (_ , xq) (inj₂ (ks , h)) with pass< o mx (few-past (proj₂ (seen xq tt)) (λ xy qy → proj₁ (h xy qy)) {maxᵖ q ks ⊕ [ ix 0 ]})
-    ... | ext , mx′ , cv = ext , mx′ , dry λ {k} xk vi ak →
-      cv xk vi (≼-≺-≺ {k} {maxᵖ q ks} {maxᵖ q ks ⊕ [ ix 0 ]} (below k xk) (≺-ext (maxᵖ q ks) {ix 0} [])) ak
-      where
-        below : ∀ k {e} → X k e → k ≼ maxᵖ q ks
-        below k xk with T? (q <ᵖ k)
-        ... | yes qk = max-∈ q ks (proj₁ (h xk qk))
-        ... | no kq  = ≼-trans {k} {q} {maxᵖ q ks} kq (max-≽ q ks)
-
-    go : ∀ v → lastValue valuesOf rx ≡ v → Over valuesOf X v
-       → Σ _ λ ext → Met X (unrank rx ++ ext) × Releases (after bstart (values (unrank rx))) (values ext)
-    go nothing  lv _ = ⊥-elim (ne (none-held rx lv))
-    go (just q) lv (left , ex) with leave (last-row o mxr lv) ex
-    ... | ext , mx′ , g with release-on o mxr lv left mx′ g ne
-    ...   | e₁ , e₂ , refl , r = e₁ , run-prefix (unrank rx ++ e₁) (subst (Met X) (sym (++-assoc (unrank rx) e₁ e₂)) mx′) , r
-
--- Closed or not, what is held is released along some extension.
-Flushes : ∀ {A : Set} (o : SObs [] A) → List (Pos × Ev (IE A)) → Bool → Set
-Flushes o rx false = ⊤
-Flushes o rx true  = Σ _ λ ext → Met (elaborated o) (rx ++ ext)
-                   × Prefix _≡_ (pending (proj₁ (after bstart (values rx)))) (stamped (released (after bstart (values rx)) (values ext)))
-
-closes-flush : ∀ {A : Set} (o : SObs [] A) {rx} → Met (ranked (elaborated o)) rx → Closes valuesOf (elaborated o) rx true
-             → Flushes o (unrank rx) true
-closes-flush o {rx} mx cl with pending-one (proj₁ (after bstart (values (unrank rx))))
-... | inj₁ e = [] , subst (Met (elaborated o)) (sym (++-identityʳ (unrank rx))) (proj₂ (ranks-x o) mx) , subst (λ P → Prefix _≡_ P _) (sym e) Prefix.[]
-... | inj₂ (g , e) with releases o mx cl (λ e′ → one≢[] (trans (sym e) e′))
-...   | ext , mx′ , r = ext , mx′ , released-pending _ r (λ e′ → one≢[] (trans (sym e) e′))
-
-------------------------------------------------------------------------
--- The batcher batches as the spec groups
-
--- The batches, by name: what the batcher has released is the spec's
--- grouping of the run's values by name, the last group once nothing is held.
-byName : ∀ {A : Set} → Bool → List (Pos × Ev (IE A)) → List (Pos × List A)
-byName ov rx = closed ov (batchSimultaneousᴰ (stamped (values rx)))
-
-batches : ∀ {A : Set} (o : SObs [] A) → Batches (batched o) (elaborated o)
-batches o = early , late
-  where
-    S = scan bstep bstart (elaborate (plain o))
-    X = elaborated o
-    B = batched o
-    open Relabel _≟ᵖ_ _≟_ (Carries X) using (Lab; group-rel; prefix-rel)
-
-    -- Names to ranks: the batches carry the ranks of the values they release.
-    bs-rel : ∀ {rs} → Met (ranked B) rs → Pointwise.Pointwise Lab (stamped (values (unrank rs))) (stampedᴮ rs)
-    bs-rel mb = Pointwise.map (λ ce → batch-rank o (proj₁ ce) , proj₂ ce) (carried-rel {t = B} mb)
-
-    groups : ∀ ov {rx} → Met (ranked X) rx → Pointwise.Pointwise Lab (byName ov (unrank rx)) (grouped ov (stampedᴮ rx))
-    groups ov mx = closed-rel ov (group-rel (name-rank o) (rank-name o) (carried-rel {t = X} mx))
-
-    opaque
-      early₀ : ∀ {rs} → Met B rs → Σ _ λ rx → Met X rx
-             × ((pending (proj₁ (after bstart (values rx))) ≡ [] × Prefix _≡_ (stamped (values rs)) (byName true rx))
-               ⊎ Prefix _≡_ (stamped (values rs)) (byName false rx))
-      early₀ {rs} mb =
-        let sc , ms , pre , ok = each-out proj₂ S mb
-            rx , mx , eqs , ok′ = scan-out bstep bstart (elaborate (plain o)) ms
-            out⊑ = stamped-prefix (prefix-trans pre (prefix-≡ (cong (concatMap proj₂) eqs)))
-            run = grouped-run bstart (values rx) (good-run o mx)
-        in rx , mx , [ (λ e → inj₁ (e ,
-                         prefix-trans out⊑ (prefix-≡ (trans (sym (++-identityʳ _)) (trans (cong (stamped (released bstart (values rx)) ++_) (sym e)) run)))))
-                     , (λ { (g , e) → inj₂
-                         (prefix-trans out⊑ (prefix-≡ (sym (trans (cong (closed false) (sym (trans (cong (stamped (released bstart (values rx)) ++_) (sym e)) run)))
-                                                                  (closed-snoc (stamped (released bstart (values rx))) g))))) }) ]′
-                     (pending-one (proj₁ (after bstart (values rx))))
-
-    early : ∀ {rs} → Met (ranked B) rs → Σ _ λ rx → Σ Bool λ ov → Met (ranked X) rx × Settles valuesOf X rx ov
-          × Prefix _≡_ (stampedᴮ rs) (grouped ov (stampedᴮ rx))
-    early {rs} mbr with early₀ (proj₂ (ranks-b o) mbr)
-    ... | rx₀ , mx , c with proj₁ (ranks-x o) mx
-    ...   | rx , mxr , refl with c
-    ...     | inj₁ (e , pre) = rx , true , mxr , flush-settles o mxr e , prefix-rel (name-rank o) (bs-rel mbr) (groups true mxr) pre
-    ...     | inj₂ pre       = rx , false , mxr , tt , prefix-rel (name-rank o) (bs-rel mbr) (groups false mxr) pre
-
-    opaque
-      -- what is met of the batched program, from what is met of the elaborated
-      met-from : ∀ {rx} → Met X rx → Σ _ λ rs → Met B rs × stamped (values rs) ≡ stamped (released bstart (values rx))
-      met-from mx =
-        let sc , ms , eqs , ok = scan-in bstep bstart (elaborate (plain o)) mx
-            rs , mb , eqb , ok′ = each-in proj₂ S ms
-        in rs , mb , cong stamped (trans eqb (cong (concatMap proj₂) eqs))
-
-      late₀ : ∀ {rs′ ov} → Met X rs′ → Flushes o rs′ ov → Σ _ λ rs → Met B rs × Prefix _≡_ (byName ov rs′) (stamped (values rs))
-      late₀ {rs′} {false} mx _ =
-        let rs , mb , eq = met-from mx
-            run′ = grouped-run bstart (values rs′) (good-run o mx)
-        in rs , mb ,
-           [ (λ e → prefix-trans (closed-prefix false _)
-                      (prefix-≡ (trans (sym run′) (trans (cong (stamped (released bstart (values rs′)) ++_) e) (trans (++-identityʳ _) (sym eq))))))
-           , (λ { (g , e) → prefix-≡ (trans (cong (closed false) (sym (trans (cong (stamped (released bstart (values rs′)) ++_) (sym e)) run′)))
-                                            (trans (closed-snoc _ g) (sym eq))) }) ]′
-           (pending-one (proj₁ (after bstart (values rs′))))
-      late₀ {rs′} {true} mx (ext , mx′ , pre) =
-        let rs , mb , eq = met-from mx′ in rs , mb ,
-            prefix-trans (prefix-≡ (sym (grouped-run bstart (values rs′) (good-run o mx))))
-              (prefix-trans (prefix-++ (stamped (released bstart (values rs′))) pre)
-                (prefix-≡ (sym (trans eq (trans (cong (λ ws → stamped (released bstart ws)) (values-++ rs′ ext))
-                  (trans (cong stamped (released-++ bstart (values rs′) (values ext)))
-                         (stamped-++ (released bstart (values rs′)) _)))))))
-
-    flush : ∀ {rx} ov → Met (ranked X) rx → Closes valuesOf X rx ov → Flushes o (unrank rx) ov
-    flush false _   _  = tt
-    flush true  mxr cl = closes-flush o mxr cl
-
-    late : ∀ {rx ov} → Met (ranked X) rx → Closes valuesOf X rx ov → Σ _ λ rs → Met (ranked B) rs × Prefix _≡_ (grouped ov (stampedᴮ rx)) (stampedᴮ rs)
-    late {rx} {ov} mxr cl =
-      let rs₀ , mb , pre = late₀ {unrank rx} {ov} (proj₂ (ranks-x o) mxr) (flush ov mxr cl)
-          rs , mbr , eq = proj₁ (ranks-b o) mb
-      in rs , mbr , prefix-rel (name-rank o) (groups ov mxr) (bs-rel mbr)
-           (subst (λ r → Prefix _≡_ (byName ov (unrank rx)) (stamped (values r))) (sym eq) pre)

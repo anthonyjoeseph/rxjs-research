@@ -117,6 +117,12 @@ module Show {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ Ga
     where
       ig = ScanLayer.in-go joinStep z D p fuD ScanLayer.none mD
 
+  -- AN ANNOTATED ROW PAST THE SUBSCRIBE is the hot's.
+  hot-row : ∀ {q a} → p ≺ q → A q (out a) → enter D p (q ⊕ [ sub p ]) (out a)
+  hot-row {q} {a} pq aq with ann-run b aq
+  ... | ra , mA with cut p ra (run-prefix ra mA)
+  ...   | ra₁ , ra₂ , refl , b₁ , b₂ = proj₁ (run-row (hot-run b₁ b₂ pq mA) (∈-++⁺ʳ (L.map (mvh p) ra₂) (here refl)))
+
   -- AN ANNOTATED VALUE PAST THE SUBSCRIBE is its lane's emit.
   val-row : ∀ {q r x} → p ≺ q → A q (out (r , just x)) → O.E (((((q ⊕ [ sub p ]) ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ]) (out x)
   val-row {q} {r} {x} pq aq = go (ann-run b aq)

@@ -4,7 +4,7 @@
 -- stream's first values in order (`Enumerate`), each before every end;
 -- past an ended run no value is left.  Wherever finitely many rows
 -- precede and they are listed, a visible row before every end is met at
--- the end of a run (`Reaching`).
+-- the end of a run (`simultaneous.Reaching`).
 --
 -- So the elaborated run and the plain one are matched value by value:
 -- each side's last value has a counterpart of the same index on the
@@ -19,39 +19,38 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; _++_; [_]; length)
 import Data.List as L
 open import Data.List.Properties using (length-++; length-map; map-++; ++-identityʳ; ++-assoc)
-open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Relation.Unary.Any using (here; there)
+open import Data.List.Relation.Unary.Any using (here)
 open import Data.List.Relation.Unary.All using ([])
 import Data.List.Relation.Unary.Any.Properties as AnyP
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; suc; _<_; _≤_; _+_; z≤n)
 open import Data.Nat.Properties using (+-suc; +-identityʳ; +-comm; ≤-antisym; ≤-pred; n<1+n; _<?_; ≮⇒≥; m≤n⇒m<n∨m≡n; suc-injective)
 open import Data.Bool using (true; false)
-open import Data.Bool.Properties using (T?)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
-open import Relation.Nullary using (Dec; yes; no)
+open import Relation.Nullary using (yes; no)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_; _<ᵖ_)
+open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Few; _≺_; _≼_; module Values; ⟦_⟧)
+open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; _≺_; _≼_; module Values; ⟦_⟧)
 open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
-open import denotation.Laws.Modulus using (≼-split; ≼-antisym; ≼-refl; ≺→≼; ≼-trans; ≼-≺-≺; ≺-trans; few-ind)
+open import denotation.Laws.Modulus using (≼-split; ≼-antisym; ≼-refl; ≺→≼; ≼-trans; ≼-≺-≺)
 open import denotation.Laws.Nth using (module Nths)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.SObs using (SObs; plain; lone; module Elaborate)
 open import simultaneous.Readings using (stamped)
 open import simultaneous.Relations using (Met; ranked; Rank; values; outs; vals; stampedᴮ; stampedᴰ; carried; Over; Closes; Settled; Settles; Ends; Erases;
   elaborated; events)
-open import simultaneous.Ranks using (unrank; ranks-x; ranks-e; instant-rank; visible-unpinned)
+open import simultaneous.Ranks using (unrank; ranks-x; ranks-e; instant-rank)
 open import simultaneous.EnterFew using (enter-few)
-open import simultaneous.Listing using (Listing; listed)
-open import simultaneous.Layers using (at-func; run-tail; run-++; cursor-snoc; ends-last; snoc-view)
+open import simultaneous.Listing using (listed)
+open import simultaneous.Layers using (at-func; run-tail; ends-last; snoc-view)
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.Attribution using (Live; Single; V; vrow)
+open import simultaneous.Reaching using (module Reaching; visible-unpinned)
 open import simultaneous.Approximants using (VX; VE; single-values; erase-x; erase-e; erase-rank; erase-over; erase-left; erase-end)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elaborate)
@@ -163,50 +162,6 @@ module Enumerate {X A : Set} {f : X → List A} (sv : Single f) {t : EmissionSet
   ...   | k₁ , b , n₁ , k₁k | pv | ((((xc , _) , _) , _ , _ , least) ∷ []) with vrow-row (N.nth-val n₁)
   ...     | x , r₁ with ≼-antisym {c} {k₁} (least r₁ tt (after-nth pv n₁)) (≼-trans {k₁} {k} {c} k₁k (lk xc))
   ...       | refl with () ← func xc r₁
-
-module Reaching {X : Set} {t : EmissionSet X} (func : ∀ {y e e′} → t y e → t y e′ → e ≡ e′)
-                (few : ∀ {q e} → t q e → Visible e → Few t q) (listing : Listing t) where
-  private
-    vis? : (e : Ev X) → Dec (Visible e)
-    vis? (out _) = yes tt
-    vis? end     = yes tt
-    vis? skip    = no λ ()
-    vis? (pin _) = no λ ()
-
-    Latest : List Pos → Set
-    Latest ks = (∀ {k e} → k ∈ ks → t k e → Visible e → ⊥)
-              ⊎ Σ Pos λ v → Σ (Ev X) λ ev → v ∈ ks × t v ev × Visible ev × (∀ {k e} → k ∈ ks → t k e → Visible e → k ≼ v)
-
-    -- The last visible row of a listing, if any.
-    latest : (ks : List Pos) → (∀ {k} → k ∈ ks → Σ (Ev X) (t k)) → Latest ks
-    latest []       _ = inj₁ λ ()
-    latest (k ∷ ks) s with latest ks (λ m → s (there m)) | s (here refl)
-    ... | r | e₁ , x₁ with vis? e₁
-    ...   | no nv with r
-    ...     | inj₁ none = inj₁ λ { (here refl) x v → nv (subst Visible (sym (func x₁ x)) v) ; (there m) x v → none m x v }
-    ...     | inj₂ (v , ev , m , xv , vv , all) =
-      inj₂ (v , ev , there m , xv , vv , λ { (here refl) x vi → ⊥-elim (nv (subst Visible (sym (func x₁ x)) vi)) ; (there m′) x vi → all m′ x vi })
-    latest (k ∷ ks) s | inj₁ none | e₁ , x₁ | yes v₁ =
-      inj₂ (k , e₁ , here refl , x₁ , v₁ , λ { (here refl) _ _ → ≼-refl {k} ; (there m) x vi → ⊥-elim (none m x vi) })
-    latest (k ∷ ks) s | inj₂ (v , ev , m , xv , vv , all) | e₁ , x₁ | yes v₁ with T? (v <ᵖ k)
-    ... | yes vk = inj₂ (k , e₁ , here refl , x₁ , v₁ , λ { (here refl) _ _ → ≼-refl {k} ; {k′} (there m′) x vi → ≼-trans {k′} {v} {k} (all m′ x vi) (≺→≼ {v} {k} vk) })
-    ... | no kv  = inj₂ (v , ev , there m , xv , vv , λ { (here refl) _ _ → kv ; (there m′) x vi → all m′ x vi })
-
-    Reaches : Pos → Set
-    Reaches w = ∀ {e} → t w e → Live t w → Visible e → Σ _ λ rs → Met t (rs ++ [ (w , e) ])
-
-    step : ∀ {w} → Few t w → (∀ {u e} → t u e → u ≺ w → Reaches u) → Reaches w
-    step {w} F ih {e} x lw vi with listing F
-    ... | ks , cover , sound with latest ks (λ m → proj₂ (sound m))
-    ...   | inj₁ none = [] , (((x , lw) , F) , vi , tt , λ y vy _ yw → none (cover y yw) y vy) ∷ []
-    ...   | inj₂ (u , eu , m , xu , vu , all) with ih xu (proj₁ (sound m)) xu (λ {c} ce cu → lw ce (≺-trans {c} {u} {w} cu (proj₁ (sound m)))) vu
-    ...     | rs , run = rs ++ [ (u , eu) ] ,
-      run-++ run (subst (λ c → Run t c [ (w , e) ]) (sym (cursor-snoc nothing rs))
-        ((((x , lw) , F) , vi , proj₁ (sound m) , λ y vy uy yw → all (cover y yw) y vy uy) ∷ []))
-
-  -- A visible row before every end is met at the end of a run.
-  reach : ∀ {w e} → t w e → Live t w → Visible e → Σ _ λ rs → Met t (rs ++ [ (w , e) ])
-  reach x lw vi = few-ind Reaches step (few x vi) x lw vi
 
 ------------------------------------------------------------------------
 -- A ranked run's values

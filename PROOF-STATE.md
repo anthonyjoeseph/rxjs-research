@@ -246,61 +246,101 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 
 A program's begin of a binder timer's instant, outside the exempt
 instants, has a first begin of its name before the binder's end
-(`IH.first`). Open: the flatMap's scan (a branch's first begin, and the
-scan sending it or one before it), a reader's join begin (the exempt
-subscription instant), and lanes/outers inheriting it. Settled by proofs, or a refuting program.
+(`IH.first`). Open: a lane's value or completion past its burst follows
+a begin of its name in the lane; no lane row lies over a binder's end.
+Settled by proofs, or a refuting program.
 
-Members: `branch-first`, `comb-react`, `join-exempt`, `lane-begun`, `outer-begun-end`.
+Members: `shuts-begun`, `lane-off`.
+
+#### THE LATE LANES
+
+A row reading a binder's end under a binder timer's end, past that timer
+binder's drop: the reading binder's begin was reported before the drop.
+Open: the binder holds the instant from its begin through its own end; a
+reader of its end holds the end's routes past the binder's drop. Settled
+by those holds, or a program whose reading binder stops the instant
+before its end.
+
+Members: `js-first`, `js-holds`, `end-joined`.
+
+#### A BINDER ROW HOLDS ITS NAME
+
+A binder's shown row outside the exempt instants holds its instant's
+name, before it or past a begin. Open: the marks a source does not carry,
+which `Held.covered` does not count. Settled by a proof, or a binder
+source sending such a mark first in an instant.
+
+Members: `row-holds`.
+
+#### SILENT UNDER SILENT
+
+Under a binder's silent row of a timer binder's instant, every binder row
+is silent and no lane subscribes. Open: a binder subscribed under the row,
+which `EnvHeld.echo` does not constrain. Settled by proofs, or a program
+whose binder subscribes under another's silent row.
+
+Members: `silent-under`, `lane-sub-off`.
+
+#### THE READERS ECHO
+
+The scan's outer and each lane echo the binders at their subscriptions.
+Open: carrying `IH.echo` through the trigger and the lane wrappers, as
+`IH.first` is carried. Settled by those proofs.
+
+Members: `outer-echo`, `lane-echo`.
 
 #### THE HELD STREAMS
 
-Past the scan's last drop of an instant (no tracker holding it), outside
-the exempt instants, no row the scan opens on of it follows. Open: a
-reader's begin copies a binder row holding the instant, its tracker
-reporting first; a reader's opening row lies under a shown row or the
-binder's end; under the end past the binder's drop, a lane in its burst,
-the outer or the closer meets the instant held. Settled by proving them,
-or a program refuting one.
+Past the scan's last drop of an instant, outside the exempt instants, no
+row the scan opens on of it follows. Open: no reader's opening row lies
+under a binder's quiet row; under the end past the binder's
+drop: a binder's shown row follows its begin reported before the drop; an
+opener of a timer's instant lies under its end or before it; a lane
+follows its value's open. Settled by proofs, or a program refuting one.
 
-Members: `opener-shown`, `begin-copied`, `burst-dropped`, `close-dropped`.
+Members: `lane-quiet`, `outer-quiet`, `close-quiet`, `react-begun`, `close-follows`, `opener-split`, `late-open-met`.
 
 #### WHAT AN ELABORATED PROGRAM SENDS
 
-Under a binder row it did not subscribe under, an elaborated program's
-rows fit the row's kind (silent, a begin of its instant, a mark); it sends
-no top-level mark. Open per former; a scan's `unpark` under a begin is
-settled by `FlatPark` and `HeldReal.live-at`. Settled by the per-former
-induction, or a program sending a value under a mark.
+Per former, from its children: under a binder row it did not subscribe
+under, a program's rows fit the row's kind (silent, a begin of its
+instant, a mark); it sends no top-level mark. Only a read shows a row
+under a binder's; a scan's `unpark` under a begin is settled by `FlatPark`
+and `HeldReal.live-at`. Settled per leaf, or by a former sending a value
+under a mark.
 
-Members: `echo-elab`, `plain-elab`.
+Members: `echo-connected`, `plain-connected`, `echo-connect`, `plain-connect`, `echo-flatMap`, `plain-flatMap`, `echo-scan`, `plain-scan`, `echo-take`, `plain-take`, `echo-map`, `plain-map`, `echo-lim`, `plain-lim`, `echo-next`, `plain-next`, `echo-cold`, `plain-cold`, `echo-of`, `echo-empty`.
 
 #### THE BATCH RANK
 
-Untried: the batcher keeps the elaborated run's instants, an `each`
-over a `scan` adding rows only within an instant of its source, and a
-batch leaves in an instant holding a value of its name.
+Untried, batcher-only: the batcher keeps the elaborated run's instants,
+an `each` over a `scan` adding rows only within an instant of its
+source; a batch leaves in the instant of the mark releasing it, named
+for the last begin, as a value it held is (`batch-release`).
 
-Members: `batch-home`, `batch-instant`, `elab-instant`.
+Members: `batch-release`, `batch-instant`, `elab-instant`.
 
 #### THE RELEASE
 
-Untried: the batcher releases exactly at the protocol's marks. Past the
-last value with nothing held, a mark released it: a begin of another
-instant, over or last stop (batcher state is `cnt` once subscribed), the
-completion, or the subscribe mark, whose values lie in the frame. A held
-batch is released before the run leaves its instant.
+Untried, batcher-only: past the last value with nothing held, the first
+mark releasing it is a begin renamed, the subscribe mark, the completion,
+or a mark emptying the count (`first-release`); holding, the marks kept
+are begins, stops and overs of the held name (`kept-past`); the burst
+lasts until the subscribe mark (`late-sub`). Settled by walking the
+batcher with `Tally`.
 
-Members: `release-at`, `release-on`.
+Members: `first-release`, `kept-past`, `late-sub`.
 
 #### THE PROTOCOL
 
-Untried: carried emits are named for their instant (a run reaching the
-row stamps it with the count's name, `Held.covered`, once `stamps-of`
-sits below this); one value name per instant; the subscribe mark sits
-once, before every begin, every value past it async, and every value
-precedes the completion.
+Untried: the subscribe mark sits in the frame, once, before every
+begin and every async value, every value past it async; every value
+precedes the completion, and the completion the end; a frame value is
+closed by a frame mark, the subscribe mark or the completion. Settled
+per leaf over the elaboration.
 
-Members: `named-carried`, `named-sub`, `named-done`, `one-value-name`, `sub-first`, `sub-one`, `sub-async`, `done-last`.
+Members: `sub-frame`, `sub-first`, `sub-one`, `sub-async`, `done-last`,
+`done-before-end`, `async-after`, `frame-closes`.
 
 #### THE TOP
 

@@ -412,11 +412,7 @@ P = <real body applying l₁ …>            -- the composition is CHECKED
 
 **Enforced as a corollary of reachability:** `wiring-gate` gives a name passed to a postulate no credit, so a lemma whose only use is being handed to one has no route home. No grandfather list, no name-based heuristic. → [docs/wiring.md](docs/wiring.md)
 
-**Writing the body does not licence breaking other laws (Anthony).** The temptation is sharp: **writing a body turns an unpaid premise into a TYPE ERROR, and the fastest way to clear one is to add a hypothesis to the parent** — which launders TRACKED debt into UNTRACKED debt, and *feels* like progress because the file goes green.
-
-**So a missing invariant found by a fit test goes in the INVARIANT RECORD, not in a signature (Anthony).** A field obliges every producer and consumer; a hypothesis obliges only whoever calls today. **Cascading through the record's consumers is the COST OF THE FACT BEING TRUE.**
-
-Likewise: do not WEAKEN the parent, do not close an arm with a vacuous postulate, do not seal a gap in prose. **If a body cannot land without breaking one of these, it has FOUND something and it STOPS.**
+Do not close an arm with a vacuous postulate, do not seal a gap in prose. **If a body cannot land without breaking one of these, it has FOUND something and it STOPS.**
 
 **A stop is a FINDING, not a discharge (Anthony).** The postulate STAYS in its group and the parent is still a parent until the body lands. A good finding is the most convincing thing there is to mistake for progress.
 
@@ -425,8 +421,6 @@ Likewise: do not WEAKEN the parent, do not close an arm with a vacuous postulate
 **Two shapes that are almost always wrong — check every new postulate for both.** A conclusion needing information in NONE of its hypotheses; and a Σ-statement upward-closed in its witness. These are refutation targets, not `SUSPECT:` notes.
 
 **For the first shape, suspect a MISPLACED CALL before a missing lemma.** Often nothing is unproven — the statement is being made at the wrong INDEX and the caller is what is misplaced. **Tell: the gap is a fixed small offset (one level, one frame, one `suc`)** rather than a missing fact about the domain. The check is cheap: find the same operation where it is already PROVEN and **diff the ARGUMENTS, not the statements.** Which families mirror which is recorded in the source headers, never in a list here. Two postulates fell to moving the call, with no new mathematics. **But a mirrored counterpart is a property some parts happen to have** — don't force the analogy.
-
-**Adding a hypothesis is a RESTATEMENT and needs a restatement's justification.** `A → B` is weaker than `B`, and a hypothesis is invisible to the ledger where a postulate greps, gets counted and sits in a PROOF-STATE group. **The one sufficient justification is that the unconditional form has been REFUTED.** **"The call site happens to supply it" is NOT a reason** — today's call sites are an artifact of today's assembly.
 
 ## CODE BEATS PROSE (Anthony)
 

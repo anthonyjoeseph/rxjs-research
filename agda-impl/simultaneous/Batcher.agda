@@ -16,9 +16,9 @@ open import Data.List.Properties using (++-assoc; ++-identityʳ; map-++; concat-
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 import Data.Sum
 open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Unit using (⊤)
 open import Relation.Nullary using (yes; no)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; cong₂; sym; trans; subst; module ≡-Reasoning)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; cong₂; sym; trans; module ≡-Reasoning)
 
 open import Tree using (scan; map; takeWhile)
 open import denotation.Position using (Pos; root; _≟ᵖ_)
@@ -28,7 +28,7 @@ open import simultaneous.InstEmit using (InstEmit; instEmit; value; mark; comple
 import simultaneous.InstEmit as Marks
 open import simultaneous.SObs using (SObs; plain; Batching; lone; module Elaborate)
 open import simultaneous.Readings using (stamped; closed)
-open import simultaneous.Protocol using (nameStep; Fresh)
+open import simultaneous.Protocol using (Fresh)
 import simultaneous.Spec as Spec
 open Spec _≟ᵖ_ using (batchFrom; batchSimultaneousᴰ)
 open import simultaneous.Prefixes using (prefix-++)
@@ -304,43 +304,3 @@ released-++ : ∀ {A : Set} (s : Step A) u v → released s (u ++ v) ≡ release
 released-++ s []       v = refl
 released-++ s (w ∷ u) v = trans (cong (proj₂ (bstep s w) ++_) (released-++ (bstep s w) u v))
                                 (sym (++-assoc (proj₂ (bstep s w)) (released (bstep s w) u) _))
-
-------------------------------------------------------------------------
--- The protocol, stream by stream
-
-NameOk : ∀ {A : Set} → Pos → IE A → Set
-NameOk a (instEmit (mark Marks.begin) _) = ⊤
-NameOk a (instEmit _ n)                  = n ≡ a
-
--- Every emit but a begin carries the name of the last begin before it.
-Stamps : ∀ {A : Set} → Pos → List (IE A) → Set
-Stamps a []       = ⊤
-Stamps a (w ∷ ws) = NameOk a w × Stamps (nameStep a w) ws
-
-restamp-ok : ∀ {A : Set} a (e : IE A) k → NameOk a (proj₂ (restamp (a , e) k)) × proj₁ (restamp (a , e) k) ≡ nameStep a (proj₂ (restamp (a , e) k))
-restamp-ok a e (instEmit (value _) _)             = refl , refl
-restamp-ok a e (instEmit (mark Marks.begin) _)      = tt , refl
-restamp-ok a e (instEmit (mark Marks.over) _)       = refl , refl
-restamp-ok a e (instEmit (mark Marks.stop) _)       = refl , refl
-restamp-ok a e (instEmit (mark Marks.outerOpen) _)  = refl , refl
-restamp-ok a e (instEmit (mark Marks.outerClose) _) = refl , refl
-restamp-ok a e (instEmit (mark Marks.laneStart) _)  = refl , refl
-restamp-ok a e (instEmit (mark (Marks.laneDone _)) _)   = refl , refl
-restamp-ok a e (instEmit (mark Marks.burstEnd) _)   = refl , refl
-restamp-ok a e (instEmit (mark Marks.outerDone) _)  = refl , refl
-restamp-ok a e (instEmit (mark Marks.subscribed) _) = refl , refl
-restamp-ok a e (instEmit (mark completed) _)        = refl , refl
-
-stamps-restamp : ∀ {A : Set} a (e : IE A) ks → Stamps a (L.map proj₂ (scans restamp (a , e) ks))
-stamps-restamp a e []       = tt
-stamps-restamp a e (k ∷ ks) =
-  proj₁ (restamp-ok a e k) ,
-  subst (λ b → Stamps b (L.map proj₂ (scans restamp (restamp (a , e) k) ks))) (proj₂ (restamp-ok a e k))
-        (stamps-restamp (proj₁ (restamp (a , e) k)) (proj₂ (restamp (a , e) k)) ks)
-
--- An elaborated run's values are named by its begins.
-stamps-of : ∀ {A : Set} (o : SObs [] A) {rx} → Met (elaborated o) rx → Stamps root (values rx)
-stamps-of o {rx} mx with map-back proj₂ (scan restamp stamp₀ (takeWhile true unfinished (sourced o))) mx
-... | sc , msc , eqm , _ with scan-out restamp stamp₀ (takeWhile true unfinished (sourced o)) msc
-...   | kx , _ , eqs , _ =
-  subst (Stamps root) (sym (trans eqm (cong (L.map proj₂) eqs))) (stamps-restamp root (marked Marks.begin) (values kx))

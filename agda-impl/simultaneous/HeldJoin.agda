@@ -28,7 +28,7 @@ open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Relation.Nullary using (¬_; yes; no)
 
-open import denotation.Position using (Pos; root; frame; cascade; ix; sub; last; _∙_; _≟ᵖ_)
+open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; end; skip; pin)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
@@ -36,8 +36,8 @@ open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; ove
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Relations using (Met; values; values-++)
 open import simultaneous.Shut using (r₀)
-open import simultaneous.Routed using (Shut; ShutEnd; Closes; cl-end; cl-done; ex-exI; Held; Carried; c-value; c-stop; c-over; c-done; c-end; cnt; Ex; ExI; nameOf; nm)
-open import simultaneous.Readings using (rootOf; instantOf)
+open import simultaneous.Routed using (Shut; ShutEnd; Closes; cl-end; cl-done; ex-exI; Held; Carried; c-value; c-stop; c-over; c-done; c-end; cnt; Ex; ExI; nameOf; nm; root-inj)
+open import simultaneous.Readings using (rootOf)
 open import simultaneous.Relabel using (Same; same-mark; same-value; EvSame; ev-out; ev-end; RowsAt; []ᵃ; _∷ᵃ_; count-same;
   splitAt; headAt; memAt; rowAt; carried-same; closes-same)
 open import simultaneous.HeldIn using (++-split)
@@ -332,31 +332,6 @@ sim-cons r {r₁ᵗ = r₁ᵗ} {y′ = y′} {r₁ᵗ′ = r₁ᵗ′} js jeq ((
   where
     vq : values (js ++ (y′ , end) ∷ r₁ᵗ′) ≡ held-begins r ++ values r₁ᵗ′
     vq = trans (values-++ js ((y′ , end) ∷ r₁ᵗ′)) (cong (_++ values r₁ᵗ′) (values-of jeq))
-
-------------------------------------------------------------------------
--- Instants by name
-
--- An instant's name tells it apart.
-inst-inj : ∀ i j → nm (i ∙ []) ≡ nm (j ∙ []) → i ≡ j
-inst-inj frame                 frame                 _    = refl
-inst-inj frame                 (cascade _ _ last)    ()
-inst-inj frame                 (cascade _ _ (ix _))  ()
-inst-inj frame                 (cascade _ _ (sub _)) ()
-inst-inj (cascade _ _ last)    frame                 ()
-inst-inj (cascade _ _ (ix _))  frame                 ()
-inst-inj (cascade _ _ (sub _)) frame                 ()
-inst-inj (cascade _ _ last)    (cascade _ _ last)    refl = refl
-inst-inj (cascade _ _ last)    (cascade _ _ (ix _))  ()
-inst-inj (cascade _ _ last)    (cascade _ _ (sub _)) ()
-inst-inj (cascade _ _ (ix _))  (cascade _ _ last)    ()
-inst-inj (cascade _ _ (ix _))  (cascade _ _ (ix _))  refl = refl
-inst-inj (cascade _ _ (ix _))  (cascade _ _ (sub _)) ()
-inst-inj (cascade _ _ (sub _)) (cascade _ _ last)    ()
-inst-inj (cascade _ _ (sub _)) (cascade _ _ (ix _))  ()
-inst-inj (cascade _ _ (sub _)) (cascade _ _ (sub _)) refl = refl
-
-root-inj : ∀ {a b} → nameOf a ≡ nameOf b → rootOf a ≡ rootOf b
-root-inj {a} {b} eq = cong (_∙ []) (inst-inj (instantOf a) (instantOf b) eq)
 
 ------------------------------------------------------------------------
 -- What the reader holds

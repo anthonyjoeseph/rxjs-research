@@ -48,7 +48,7 @@ import Relation.Nullary as Nl
 open import Data.Product using (Σ; proj₂)
 open import simultaneous.Layers using (run-tail) renaming (run-row to run-row∈)
 open import denotation.Read using (Visible)
-open import denotation.EmissionSet using (out; end; module Connecting)
+open import denotation.EmissionSet using (out; end; skip; pin; module Connecting)
 open import denotation.Laws.Worlds using (ok-step; _⊑_)
 open import denotation.Laws.Worlds using (Anc; anc-lead; anc-view; parent-fun; step-parent; world-anc; real-snoc)
 open import denotation.Laws.Modulus using (ticks)
@@ -62,8 +62,9 @@ open import denotation.Read using (Run)
 import denotation.Read as Run
 
 open import simultaneous.HeldBase using (AShown; a-value; a-end; GapIn; Gap; Ann; Bound; EnvHeld; Fresh; IH; ih; fresh-adm; widen; ev-undone; eh-u;
-  conn-ev; placed-conn; apart-at; ann-hot; ann-hot-end; under-root)
-open import simultaneous.HeldRead using (s₀; Src; ann-row; ann-end; module AnnConn; ann-just; ann-none)
+  conn-ev; placed-conn; apart-at; ann-hot; ann-hot-end; under-root; FitsI; i-begin; i-mark; i-skip; i-pin; f-begin; f-mark; f-skip; f-pin; EchoD; PlainD)
+open import simultaneous.HeldRead using (s₀; Src; ann-row; ann-end; module AnnConn; ann-just; ann-none; AnnEv)
+open import denotation.Laws.Worlds using (⊑-snoc)
 open import simultaneous.HeldBack using (ann-last; src-ann-end)
 open import simultaneous.HeldComb using () renaming (run-row to run-row⁺)
 open import simultaneous.HeldBase using (Rows; Outside; module Binds; Binders; Off; Fits; Wrap; ACarried; ac-out; ac-end; FirstD; shows-ev)
@@ -171,26 +172,16 @@ body-fresh m ρ s env g p ok (c , r , a , h , _) =
     lane x | inj₂ (_ , y , pb) with parent-fun pb (step-parent (c ⊕ [ ix 1 ]) plain-ix)
     ...   | refl = y
 
--- AN ELABORATED SOURCE ECHOES ITS BINDERS: under a row it did not
--- subscribe under, its annotated rows fit what the binders in scope send
--- there.  No value or end comes under a mark, so no former subscribes or
--- completes there, and each passes a mark on as a mark.  Under a begin,
--- a scan's tracker report frees no parked stop: parked routes wait only
--- on a connect holding the scan's instant (`FlatPark`), which is then the
--- next position's (`HeldReal.live-at`), the begin's own.
-postulate
-  echo-elab : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs → GoodEnv env
-            → (eh : EnvHeld ρ env cs) → ∀ p → Ok (Hots env) p → Fresh eh p → Early p
-            → ∀ k {h} → Nl.¬ (h ⊑ p) → (∀ {y} → Binders Γ (Off (λ j → Ann (EnvHeld.bound eh j)) k h) y → ⊥)
-            → ∀ {y e} → AnnAt m ρ s env p y e → h ⊑ y → Fits k e
+-- An annotated row fits as the source row it wraps.
+fit-ann : ∀ {X} {k r} {me : Maybe (IE X)} {e₀} → FitsI k e₀ → AnnEv me e₀ → Fits k (out (r , me))
+fit-ann i-begin ann-just = f-begin
+fit-ann i-mark  ann-just = f-mark
+fit-ann i-skip  ()
+fit-ann i-pin   ()
 
--- AN ELABORATED SOURCE SENDS NO TOP-LEVEL MARK: only `wrapped` sends a
--- subscription or completion mark, and each former passes its children's
--- marks on, its binders' too, which are elaborated in turn.
-postulate
-  plain-elab : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs → GoodEnv env
-             → (eh : EnvHeld ρ env cs) → ∀ p → Ok (Hots env) p
-             → ∀ {y r mk n} → AnnAt m ρ s env p y (out (r , just (instEmit (mark mk) n))) → Nl.¬ Wrap mk
+-- No end fits a kind.
+no-end : ∀ {X k} → FitsI {X} k end → ⊥
+no-end ()
 
 -- A CONNECT'S BINDER, made at `p`: its source held below the annotation,
 -- and the binders in scope widened past it.
@@ -265,20 +256,57 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   od (here refl) = bh-env
   od (there i)   = EnvHeld.outside eh i
 
-  ec : ∀ {X} (i : X ∈ A ∷ Γ) k {h} → Nl.¬ (h ⊑ Bound.at (bd i)) → (∀ {y} → Outside (A ∷ Γ) (Off (λ j → Ann (bd j)) k h) i y → ⊥)
+  echo-nb : ∀ k {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → Nl.¬ (h ⊑ p)
+          → (∀ {y} → Binders Γ (Off (λ j → Ann (EnvHeld.bound eh j)) k h) y → ⊥)
+          → ∀ {y e} → Ann nb y e → h ⊑ y → Fits k e
+  plain-nb : ∀ {y r mk n} → Ann nb y (out (r , just (instEmit (mark mk) n))) → Nl.¬ Wrap mk
+
+  ec : ∀ {X} (i : X ∈ A ∷ Γ) k {h} → Outside (A ∷ Γ) (λ j → Rows (bd j)) i h → Nl.¬ (h ⊑ Bound.at (bd i)) → (∀ {y} → Outside (A ∷ Γ) (Off (λ j → Ann (bd j)) k h) i y → ⊥)
      → ∀ {y e} → Ann (bd i) y e → h ⊑ y → Fits k e
-  ec (here refl) = echo-elab m ρ s env cs g eh p ok fr ep
+  ec (here refl) = echo-nb
   ec (there i)   = EnvHeld.echo eh i
 
   eh′ : EnvHeld (ext ρ) (hot σ ∷ env) (p ∷ cs)
   pn : ∀ {X} (i : X ∈ A ∷ Γ) {y r mk n} → Ann (bd i) y (out (r , just (instEmit (mark mk) n))) → Nl.¬ Wrap mk
-  pn (here refl) = plain-elab m ρ s env cs g eh p ok
+  pn (here refl) = plain-nb
   pn (there i)   = EnvHeld.plain eh i
 
   ok₂ = ok-step (p ⊕ [ ix 1 ]) (ok-step p ok)
   fr₂ = Adm.step ad (ok-step p ok) (Adm.step ad ok fr plain-ix) plain-ix
   ep₂ = early-inst [ ix 1 ] (early-inst [ ix 1 ] ep)
   IS = inv-ev m (elab ρ s) env g (s₀ nb) ok₂
+
+  -- A BINDER'S ROW ABOVE A SOURCE ROW LIES AT OR ABOVE IT: no hot row lies
+  -- below a row of the source's world.
+  src-above : ∀ {h y w e₀} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → Src nb w e₀ → h ⊑ y → w ⊑ y → h ⊑ w
+  src-above {h} {y} {w} hb sw hy wy with ⊑-cmp h w hy wy
+  ... | inj₁ hw = hw
+  ... | inj₂ wh = ⊥-elim (proj₂ ok₂ (bh-env hb) (InvAt.world IS sw) (⊑-inside wh))
+
+  -- A binder's row not above the subscription is not above the source's.
+  nh₂ : ∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → Nl.¬ (h ⊑ p) → Nl.¬ (h ⊑ s₀ nb)
+  nh₂ {h} hb nh hs₀ with ⊑-snoc (p ⊕ [ ix 1 ]) hs₀
+  ... | inj₂ refl = proj₂ ok (bh-env hb) (step here plain-ix) (⊑-inside (⊑-snoc⁺ (p ⊕ [ ix 1 ])))
+  ... | inj₁ h₁ with ⊑-snoc p h₁
+  ...   | inj₁ hp   = nh hp
+  ...   | inj₂ refl = proj₂ ok (bh-env hb) (step here plain-ix) (⊑-inside (⊑-refl (p ⊕ [ ix 1 ])))
+
+  -- THE NEW BINDER ECHOES THE OLDER ONES: a row it wraps lies under its
+  -- source row, so a binder's row above it lies above the source row, and
+  -- the source echoes; the annotation's nothing and end wrap the source's
+  -- end, which fits no kind.
+  echo-nb k hb nh off {e = skip}  a hy = f-skip
+  echo-nb k hb nh off {e = pin _} a hy = f-pin
+  echo-nb k hb nh off {e = out (r , me)} a hy with ann-row nb a
+  ... | pre , w , e₀ , run , _ , rl , an =
+    let sw = proj₁ (run-row⁺ pre run) in
+    fit-ann (IH.echo hs env cs g eh (s₀ nb) ok₂ fr₂ ep₂ k hb (nh₂ hb nh) off sw (src-above hb sw hy rl)) an
+  echo-nb k hb nh off {e = end} a hy with ann-end nb a
+  ... | w , rl , se = ⊥-elim (no-end (IH.echo hs env cs g eh (s₀ nb) ok₂ fr₂ ep₂ k hb (nh₂ hb nh) off se (src-above hb se hy rl)))
+
+  -- The new binder's marks are its source's.
+  plain-nb a with ann-row nb a
+  ... | pre , w , e₀ , run , _ , rl , ann-just = IH.plain hs env cs g eh (s₀ nb) ok₂ (proj₁ (run-row⁺ pre run))
 
   OS : Opens (Src nb) (s₀ nb) cs
   OS = opens-held (ev m (elab ρ s) env) (s₀ nb) IS (IH.holds hs env cs g eh (s₀ nb) ok₂ fr₂ ep₂)
@@ -443,6 +471,16 @@ first-connect (just n) ρ s b hs hb env cs g eh p ok fr ep {y} {n′} (Connectin
     ... | inj₁ lt   = ConnRun.lift S F Is IF p ok sh (Connecting.body xb , rr) tt xw lt
     ... | inj₂ refl = Connecting.body xb , rr
 
+-- A CONNECT ECHOES ITS BINDERS AND SENDS NO TOP-LEVEL MARK when its
+-- source and body do, its body under the binders widened by the new one.
+postulate
+  echo-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
+               → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
+               → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → EchoD eh (ev m (elab ρ (connect s b)) env)
+  plain-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
+                → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
+                → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → PlainD eh (ev m (elab ρ (connect s b)) env)
+
 held-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
              → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b) → IH m ρ (connect s b)
 held-connect m ρ s b hs hb = ih
@@ -453,3 +491,5 @@ held-connect m ρ s b hs hb = ih
     placed-conn m (annotate (elab ρ s)) _ env g (λ { ((_ , a) , b) → a , λ {c} ci → b (there ci) }) p ok λ L ok₀ →
       IH.placed (hb _) _ (p ∷ cs) (good-cons L g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ (early-inst [ ix 0 ] ep))
   (first-connect m ρ s b hs hb)
+  (echo-connect m ρ s b hs hb)
+  (plain-connect m ρ s b hs hb)

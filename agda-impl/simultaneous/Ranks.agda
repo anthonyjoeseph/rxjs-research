@@ -40,20 +40,20 @@ open import Relation.Binary.Definitions using (DecidableEquality)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; sym; trans; subst; subst₂)
 open import Relation.Nullary using (yes; no; ¬?)
 
-open import denotation.Position using (Pos; _≟ᵖ_; Instant; frame; root; _≟ⁱ_)
+open import denotation.Position using (Pos; _≟ᵖ_; Instant; frame; root; _≟ⁱ_; _∙_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; Seen; Few; ⟦_⟧)
+open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Seen; Few; ⟦_⟧)
 open import denotation.Read using (Run; []; _∷_; Visible)
+open import simultaneous.Reaching using (visible-unpinned)
 open import simultaneous.EnterFew using (enter-few)
 open import simultaneous.InstEmit using (InstEmit; instEmit; value; mark)
 open import simultaneous.SObs using (SObs; plain; lone; module Elaborate)
 open import simultaneous.Readings using (instantOf; stamped; closed)
 open import simultaneous.Relations using (Met; values; ranked; Rank; Before; stampedᴮ; events; elaborated; batched; batchedObs)
 open import simultaneous.Instants using (_≺ⁱ_; Sorted; irrⁱ; transⁱ; triⁱ; frame-least; insertⁱ; sorted-insert; ∈-insert⁻; ∈-insert⁺; sorted-⊆; sorted-⊂; ≺-instant; instant-≺)
-open import simultaneous.Protocol using (named)
+open import simultaneous.Protocol using (named; carried-name)
+open import simultaneous.Routed using (nm; c-value)
 open import simultaneous.Listing using (Listed; Listing; listed)
-open import simultaneous.Reach using (module Reached)
-open import denotation.Laws using (inv-⟦⟧)
 import simultaneous.Spec as Spec
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (elaborate; IE)
@@ -241,10 +241,6 @@ rank-instant {q = q} {q′} x x′ r r′ with triⁱ (instantOf q) (instantOf q
 
 
 -- A visible row is unpinned.
-visible-unpinned : ∀ {A} {e : Ev A} → Visible e → Unpinned e
-visible-unpinned {e = out _} _ = tt
-visible-unpinned {e = end}   _ = tt
-
 -- A ranked row is a row.
 ranked→ : ∀ {A} {t : EmissionSet A} {q e} → ranked t q e → t q (unrankᴱ e)
 ranked→ {e = out _} r = proj₁ r
@@ -297,36 +293,9 @@ ranks-b o = ranks (λ {q} {e} r v → enter-few (⟦ batchedObs o ⟧ []) root {
 
 -- THE VALUES OF ONE INSTANT CARRY ONE NAME: each carries its instant's
 -- last begin, or the root through the subscribe burst.
-postulate
-  one-value-name : ∀ {A} (o : SObs [] A) {q q′ v v′ p p′} → elaborated o q (out (instEmit (value v) p))
-                 → elaborated o q′ (out (instEmit (value v′) p′)) → instantOf q ≡ instantOf q′ → p ≡ p′
-
--- A BATCH LEAVES IN ITS OWN INSTANT: released when its instant is over,
--- it leaves within it, an instant holding a value of its name.
-postulate
-  batch-home : ∀ {A} (o : SObs [] A) {q vs p} → batched o q (out (instEmit (value vs) p))
-             → Σ Pos λ q′ → Σ A λ v → elaborated o q′ (out (instEmit (value v) p)) × instantOf q′ ≡ instantOf q
-
--- THE BATCHER KEEPS THE INSTANTS: an `each` over a `scan`, every row of
--- it lies in an instant a row of its source does, and every row of its
--- source in one of its own.
-postulate
-  batch-instant : ∀ {A} (o : SObs [] A) {k e} → batched o k e
-                → Σ Pos λ k′ → Σ (Ev (IE A)) λ e′ → elaborated o k′ e′ × instantOf k′ ≡ instantOf k
-  elab-instant  : ∀ {A} (o : SObs [] A) {k e} → elaborated o k e
-                → Σ Pos λ k′ → Σ (Ev (IE (List A))) λ e′ → batched o k′ e′ × instantOf k′ ≡ instantOf k
-
--- So a batch leaves at the rank its values carry: the rows before it
--- lie in the instants the rows before them do.
-batch-rank : ∀ {A} (o : SObs [] A) {p n} → Carries (batched o) p n → Carries (elaborated o) p n
-batch-rank o {p} {n} (q , vs , ((rb , rk) , _) , _) with batch-home o rb
-... | q′ , v , x , same with rank-of (listed (elaborate (plain o)) (enter-few (⟦ elaborate (plain o) ⟧ []) root x tt))
-...   | m , rk′ =
-  q′ , v , seen-ranked (seen x tt)
-    (subst (Rank (elaborated o) q′)
-      (sym (before-rank (carry-before (λ {k} {e} → batch-instant o {k} {e}) (sym same)) (carry-before (λ {k} {e} → elab-instant o {k} {e}) same) rk rk′)) rk′)
-  where
-    open Reached (⟦ elaborate (plain o) ⟧ []) root (inv-⟦⟧ (elaborate (plain o)) [] (λ ()) root (tt , λ ())) using (seen)
+one-value-name : ∀ {A} (o : SObs [] A) {q q′ v v′ p p′} → elaborated o q (out (instEmit (value v) p))
+               → elaborated o q′ (out (instEmit (value v′) p′)) → instantOf q ≡ instantOf q′ → p ≡ p′
+one-value-name o x x′ e = trans (carried-name o x c-value) (trans (cong (λ i → nm (i ∙ [])) e) (sym (carried-name o x′ c-value)))
 
 module _ {A : Set} (o : SObs [] A) where
   private
