@@ -10,7 +10,7 @@
 module simultaneous.CombFirst where
 
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; [_])
+open import Data.List using (List; []; _∷_; [_]; _++_)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Maybe using (Maybe)
@@ -51,6 +51,9 @@ open import simultaneous.LaneRooted using (module Roots)
 open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.Reach using (module Reached)
 open import simultaneous.Layers using (run-row)
+open import simultaneous.Counts using (module Alike)
+open import simultaneous.Relations using (Met)
+open import denotation.Read using (Visible)
 open import simultaneous.HeldScanned using (run-before)
 open import simultaneous.HeldJoin using (cnt-begin)
 open import simultaneous.Shut using (r₀)
@@ -196,6 +199,14 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     let (s′ , oks , fs , es , to , from) = LI.lane-sub op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ ep₁ xo ld in
     Sub.done-begun a s′ oks fs es (to ld) (subst (λ c → Nl.¬ Sync c y) (sym (LI.sub-is op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ ep₁ xo ld)) ns) nx
       λ (w , lw , wy) → κ (w , from lw , wy)
+
+  -- A LANE'S SHOWN ROW IS MET AT THE END OF A RUN of the lane,
+  -- classically: the lane's rows are its take's past one subscription.
+  lane-reach : ∀ {Q a y e} (xo : RO Q (out a)) (l : RV.Lane op Q a y e) → Visible e
+             → Nl.¬ Nl.¬ Σ _ λ rs → Met (RV.Lane op Q a) (rs ++ [ (y , e) ])
+  lane-reach {Q} {a} xo l v κ =
+    let (s′ , oks , fs , es , to , from) = LI.lane-sub op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ ep₁ xo l in
+    Reached.reach (LO.fL a) s′ (LO.Il a s′ oks) (to l) v λ (rs , run) → κ (rs , Alike.run from to run)
 
   -- The real flatMap's chains of lane ends.
   module CH = Chains (ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀)) fL

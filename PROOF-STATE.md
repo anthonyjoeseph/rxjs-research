@@ -242,26 +242,14 @@ bodies, or a row whose creator chain is cut unlike its image's.
 Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 `scan-order`, `take-order`, `defer-order`.
 
-#### BEGUN BEFORE A BINDER'S END
-
-A program's begin of a binder timer's instant, outside the exempt
-instants, has a first begin of its name before the binder's end
-(`IH.first`). Open: a lane's value or completion past its burst follows
-a begin of its name in the lane; no lane row lies over a binder's end.
-Settled by proofs, or a refuting program.
-
-Members: `shuts-begun`, `lane-off`.
-
 #### THE LATE LANES
 
 A row reading a binder's end under a binder timer's end, past that timer
-binder's drop: the reading binder's begin was reported before the drop.
-Open: the binder holds the instant from its begin through its own end; a
-reader of its end holds the end's routes past the binder's drop. Settled
-by those holds, or a program whose reading binder stops the instant
-before its end.
+binder's drop. Open: a reader of the end holds the end's routes past the
+binder's drop, until its last row. Settled by a proof over the connect's
+joins, or a program whose reader lets the instant go first.
 
-Members: `js-first`, `js-holds`, `end-joined`.
+Members: `end-joined`.
 
 #### A BINDER ROW HOLDS ITS NAME
 
@@ -272,33 +260,45 @@ source sending such a mark first in an instant.
 
 Members: `row-holds`.
 
-#### SILENT UNDER SILENT
+#### QUIET UNDER QUIET
 
-Nothing loud lies under a silent row: every silent row is a first effect
-(`ix 0`) whose work goes to `ix 1`. Open: a binder's own rows under its own
-silent row; no lane subscribing there. Settled by a per-former proof, or a
-program loud under its own silent row.
+Under a binder's silent row every binder row is silent, under a mark only
+marks: every silent row is a first effect (`ix 0`) whose work goes to
+`ix 1`. Open: a binder's own rows under its own quiet row; no lane
+subscribing there. Settled by a per-former proof, or a program loud under
+its own quiet row.
 
-Members: `silent-own`, `lane-sub-off`.
+Members: `quiet-own`, `lane-sub-off`.
 
 #### THE READERS ECHO
 
-The scan's outer and each lane echo the binders at their subscriptions.
-Open: carrying `IH.echo` through the trigger and the lane wrappers, as
-`IH.first` is carried. Settled by those proofs.
+The scan's outer, its closer and each lane echo the binders at their
+subscriptions, sending no closing mark there. Open: carrying `IH.echo`
+through the trigger, the closer and the lane wrappers, as `IH.first` is
+carried; a closing mark answers an end or a switch's cut, neither of a
+kind. Settled by those proofs.
 
-Members: `outer-echo`, `lane-echo`.
+Members: `outer-echo`, `close-echo`, `lane-echo`.
 
 #### THE HELD STREAMS
 
 Past the scan's last drop of an instant, outside the exempt instants, no
-row the scan opens on of it follows. Open: no reader's opening row lies
-under a binder's quiet row; under the end past the binder's
-drop: a binder's shown row follows its begin reported before the drop; an
-opener of a timer's instant lies under its end or before it; a lane
-follows its value's open. Settled by proofs, or a program refuting one.
+row the scan opens on of it follows. Open: an opener of a binder timer's
+instant, outside the exempt instants, lies under a hot binder's row: its
+reader cannot read the instant off its subscription or its own world's
+timer. Settled by a proof over the reader's worlds (`From`), or a program refuting it.
 
-Members: `lane-quiet`, `outer-quiet`, `close-quiet`, `react-begun`, `close-follows`, `opener-split`, `late-open-met`.
+Members: `opener-hot`.
+
+#### THE FIRST BEGINS REPORTED
+
+A binder's row of a binder timer's instant, under the timer's end: the
+binder's first begin is reported before the drop. Open: a binder's row
+follows a begin of its name (its source's `Held`, through the
+annotation); the tracker precedes it; no binder row lies over the end.
+Settled by proofs, or a binder whose source carries a row before a begin.
+
+Members: `ann-begun`, `jt-late`, `off-end`.
 
 #### A REPORTED BEGIN RELEASES NOTHING
 

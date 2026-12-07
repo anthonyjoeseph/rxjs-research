@@ -35,7 +35,7 @@ open import simultaneous.InstEmit using (instEmit; mark; value; begin; stop; ove
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.Relations using (Met)
-open import simultaneous.Routed using (Held; ExI; exI-ext; ex-exI; Carried; nm; cnt; nameOf; c-value; c-end; cl-end; root-inj)
+open import simultaneous.Routed using (Held; ExI; exI-root; exI-ext; ex-exI; Carried; nm; cnt; nameOf; c-value; c-end; cl-end; root-inj)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Counts using (idle-row)
 open import simultaneous.Project using (run-prefix)
@@ -234,14 +234,14 @@ module Holds {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
       go k-end   win = Held.shut-end HS mt r₁ (u ∷ us) eq z bq′ win cl-end rq nx
 
   -- A BINDER HOLDING AN INSTANT PAST AN ANNOTATED ROW HOLDS IT PAST EACH
-  -- LATER ONE UP TO A SHOWN ROW of the instant, outside its exempt
+  -- LATER ONE UP TO A SHOWN ROW OF THE INSTANT, outside its exempt
   -- instants.
   ann-holds : ∀ {yf af ya a yr ar Z n}
             → Ann b yf (out af) → holds n (routes-past af) ≡ true
             → Ann b ya (out a) → yf ≺ ya → ya ≼ yr
-            → Ann b yr (out ar) → Vis ar → Rl Z yr → nameOf Z ≡ n → ¬ ExI cs₀ Z
+            → Ann b yr (out ar) → Vis ar → rootOf Z ≡ rootOf yr → nameOf Z ≡ n → ¬ ExI cs₀ Z
             → holds n (routes-past a) ≡ true
-  ann-holds {yf} {rf , mf} {ya} {ra , ma} {yr} {rr , mr} {Z} {n} af hf aa fa ay ar vr (zz , refl) nz nx
+  ann-holds {yf} {rf , mf} {ya} {ra , ma} {yr} {rr , mr} {Z} {n} af hf aa fa ay ar vr rZ nz nx
     with ann-row b af | ann-row b aa | ann-row b ar
   ... | pf , wf , ef , mtf , cf , lf , ef′ | pa , wa , ea , mta , ca , la , ea′ | pr , wr , er , mtr , cr , lr , er′
     with in-order mtf mta lf la (≺→≼ {yf} {ya} fa) | in-order mta mtr la lr ay
@@ -264,12 +264,12 @@ module Holds {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
       Q = bq-of (cnt-begin r₀ Rf (proj₂ pos))
       bq = proj₂ Q
       -- The shown row: of the instant, not exempt.
-      lZ : rootOf (yr ⊕ zz) ≡ rootOf wr
-      lZ = trans (rootOf-ext yr zz) (trans (cong rootOf (proj₂ lr)) (rootOf-ext wr (proj₁ lr)))
+      lZ : rootOf Z ≡ rootOf wr
+      lZ = trans rZ (trans (cong rootOf (proj₂ lr)) (rootOf-ext wr (proj₁ lr)))
       nw : nameOf wr ≡ n
       nw = trans (cong nm (sym lZ)) nz
       nxw : ¬ ExI cs₀ wr
-      nxw x = nx (exI-ext zz (subst (ExI cs₀) (sym (proj₂ lr)) (exI-ext (proj₁ lr) x)))
+      nxw x = nx (exI-root (sym lZ) x)
       fin : ∀ r₁ r₂ → pr ++ [ (wr , er) ] ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0 → proj₁ (cnt r₁) ≡ n
           → (proj₁ Q , out (instEmit (mark begin) n)) ∈ r₁ → ⊥
       fin = fin-at {q = proj₁ Q} mtr (kind vr er′) nw nxw

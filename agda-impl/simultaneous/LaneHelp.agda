@@ -72,10 +72,6 @@ timer-inv (join {_ ∙ q} {e} _ _ _)  eq   = ⊥-elim (snoc≢[] q (sub e) (cong
 timer-later : ∀ {H p t e l} → W H p (fired t e ▸ l) → rootOf p ≡ fired t e ▸ l → ⊥
 timer-later {p = _ ∙ _} w refl = let (pe , et) = timer-inv w refl in ℕP.<-irrefl refl (ℕP.≤-<-trans pe et)
 
-exI-root : ∀ {cs y y′} → rootOf y ≡ rootOf y′ → ExI cs y → ExI cs y′
-exI-root e (atI r)   = atI (trans (sym e) r)
-exI-root e (pastI x) = pastI (exI-root e x)
-
 -- A projection of a cut run is the cut of its projection.
 bproj-++ : ∀ {X Y : Set} {b} {h : IE X → IE Y} {J} xs {ys rs} → BProj b h J (xs ++ ys) rs
          → Σ _ λ rs₁ → Σ _ λ rs₂ → rs ≡ rs₁ ++ rs₂ × BProj b h J xs rs₁ × BProj b h J ys rs₂
