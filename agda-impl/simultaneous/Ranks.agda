@@ -40,17 +40,19 @@ open import Relation.Binary.Definitions using (DecidableEquality)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; sym; trans; subst; subst₂)
 open import Relation.Nullary using (yes; no; ¬?)
 
-open import denotation.Position using (Pos; _≟ᵖ_; Instant; frame; root; _≟ⁱ_)
+open import denotation.Position using (Pos; _≟ᵖ_; Instant; frame; root; _≟ⁱ_; _∙_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; Seen; Few; ⟦_⟧)
 open import denotation.Read using (Run; []; _∷_; Visible)
+open import simultaneous.Reaching using (visible-unpinned)
 open import simultaneous.EnterFew using (enter-few)
 open import simultaneous.InstEmit using (InstEmit; instEmit; value; mark)
 open import simultaneous.SObs using (SObs; plain; lone; module Elaborate)
 open import simultaneous.Readings using (instantOf; stamped; closed)
 open import simultaneous.Relations using (Met; values; ranked; Rank; Before; stampedᴮ; events; elaborated; batched; batchedObs)
 open import simultaneous.Instants using (_≺ⁱ_; Sorted; irrⁱ; transⁱ; triⁱ; frame-least; insertⁱ; sorted-insert; ∈-insert⁻; ∈-insert⁺; sorted-⊆; sorted-⊂; ≺-instant; instant-≺)
-open import simultaneous.Protocol using (named)
+open import simultaneous.Protocol using (named; carried-name)
+open import simultaneous.Routed using (nm; c-value)
 open import simultaneous.Listing using (Listed; Listing; listed)
 open import simultaneous.Reach using (module Reached)
 open import denotation.Laws using (inv-⟦⟧)
@@ -241,10 +243,6 @@ rank-instant {q = q} {q′} x x′ r r′ with triⁱ (instantOf q) (instantOf q
 
 
 -- A visible row is unpinned.
-visible-unpinned : ∀ {A} {e : Ev A} → Visible e → Unpinned e
-visible-unpinned {e = out _} _ = tt
-visible-unpinned {e = end}   _ = tt
-
 -- A ranked row is a row.
 ranked→ : ∀ {A} {t : EmissionSet A} {q e} → ranked t q e → t q (unrankᴱ e)
 ranked→ {e = out _} r = proj₁ r
@@ -297,9 +295,9 @@ ranks-b o = ranks (λ {q} {e} r v → enter-few (⟦ batchedObs o ⟧ []) root {
 
 -- THE VALUES OF ONE INSTANT CARRY ONE NAME: each carries its instant's
 -- last begin, or the root through the subscribe burst.
-postulate
-  one-value-name : ∀ {A} (o : SObs [] A) {q q′ v v′ p p′} → elaborated o q (out (instEmit (value v) p))
-                 → elaborated o q′ (out (instEmit (value v′) p′)) → instantOf q ≡ instantOf q′ → p ≡ p′
+one-value-name : ∀ {A} (o : SObs [] A) {q q′ v v′ p p′} → elaborated o q (out (instEmit (value v) p))
+               → elaborated o q′ (out (instEmit (value v′) p′)) → instantOf q ≡ instantOf q′ → p ≡ p′
+one-value-name o x x′ e = trans (carried-name o x c-value) (trans (cong (λ i → nm (i ∙ [])) e) (sym (carried-name o x′ c-value)))
 
 -- A BATCH LEAVES IN ITS OWN INSTANT: released when its instant is over,
 -- it leaves within it, an instant holding a value of its name.
