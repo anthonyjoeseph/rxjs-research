@@ -65,7 +65,7 @@ open import simultaneous.Sends using (w-in)
 open import denotation.Laws.Worlds using (step; here; inW; plain-ix)
 open import denotation.Laws.Truth using (instant-⊑)
 open import denotation.Read using (Visible)
-open import Data.List.Relation.Unary.Any as Any using ()
+import Data.List.Relation.Unary.Any as Any
 import Data.Nat as ℕ
 import Data.Nat.Properties as ℕP
 open import Relation.Binary.Definitions using (tri<; tri≈; tri>)
