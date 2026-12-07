@@ -200,8 +200,8 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
 
   -- A binder later in scope is bound outside.
   lt-outer : ∀ {Ls : List Set} {X Y} (i : X ∈ Ls) (k : Y ∈ Ls) → pos i ℕ.< pos k → Outer i k
-  lt-outer (here _)  (there _) _          = tt
-  lt-outer (there i) (there k) (ℕ.s≤s lt) = lt-outer i k lt
+  lt-outer (Any.here _)  (Any.there _) _          = tt
+  lt-outer (Any.there i) (Any.there k) (ℕ.s≤s lt) = lt-outer i k lt
 
   -- UNDER A BINDER'S QUIET ROW OF A TIMER BINDER'S INSTANT EVERY BINDER
   -- ROW FITS ITS KIND: no binder in scope subscribed under it, the row's
