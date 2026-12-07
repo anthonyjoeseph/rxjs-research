@@ -65,7 +65,7 @@ open import Data.Nat using (_+_; _<_)
 open import Data.Nat.Properties using (m≤m+n; m≤n+m; <-irrefl)
 open import denotation.Position using (Instant; cascade; last; _≟ⁱ_; lt; isLt; lexi)
 open import denotation.Simultaneity using (ℕ-lt)
-open import simultaneous.Routed using (Routing; r-subscribed; r-completed; name-inst)
+open import simultaneous.Routed using (Routing; r-begin; r-stop; r-over; r-subscribed; r-completed; c-stop; c-over; c-done; name-inst)
 open import simultaneous.Protocol using (Async; stamps-at; NameOk; sub-one)
 open import simultaneous.Closing using (Releases; now; wait; asEmits-[]; one≢[]; released-pending; after-++; row-of; split-at; module Open;
   cursor-≽; Covers; Dry; module Pass; few-past; maxᵖ; max-∈; max-≽; last-row; none-held; flush-settles; good-run)
@@ -267,7 +267,7 @@ module Past {A : Set} (o : SObs [] A) {rx q} (mxr : Met (ranked (elaborated o)) 
 
   -- Past the burst, a route is open.
   routed : Late true → proj₂ (cnt r) ≢ 0
-  routed lt z = zero≢suc (trans (sym z) (cong proj₂ (proj₂ (Open.held-open o mr held-r lt))))
+  routed lte z = zero≢suc (trans (sym z) (cong proj₂ (proj₂ (Open.held-open o mr held-r lte))))
     where
       zero≢suc : ∀ {n} → 0 ≢ suc n
       zero≢suc ()
@@ -275,7 +275,7 @@ module Past {A : Set} (o : SObs [] A) {rx q} (mxr : Met (ranked (elaborated o)) 
   -- Idle past the run, the count's name is the next row's.
   idle-at : ∀ {w} → Few X w → After (cursor nothing r) w → (∀ {y e} → X y e → Visible e → After (cursor nothing r) y → w ≼ y)
           → Late true → instantOf w ≡ instantOf q
-  idle-at F aw all lt = [ (λ z → ⊥-elim (routed lt z)) , (λ e → name-inst (trans (sym e) cnt-name)) ]′ (Held.idle (held o) mr no-end F aw all)
+  idle-at F aw all lte = [ (λ z → ⊥-elim (routed lte z)) , (λ e → name-inst (trans (sym e) cnt-name)) ]′ (Held.idle (held o) mr no-end F aw all)
 
   -- In the burst, `q` is the frame's.
   q-frame : Late false → instantOf q ≡ frame
@@ -341,7 +341,7 @@ module Past {A : Set} (o : SObs [] A) {rx q} (mxr : Met (ranked (elaborated o)) 
         past (yes ck) = late (Batching.late (proj₁ (after bstart (values r)))) refl
           where
             late : ∀ b → Late b → ⊥
-            late true  lt = nk (idle-at F (aft ck) (λ {y} xy vy ay yk → cov xy vy (≺→≼ {y} {k} yk) ay) lt)
+            late true  lte = nk (idle-at F (aft ck) (λ {y} xy vy ay yk → cov xy vy (≺→≼ {y} {k} yk) ay) lte)
             late false lf = hold′ (closer lf)
               where
                 hold′ : (Σ Pos λ s → Σ _ λ e → X s e × Visible e × q ≺ s × instantOf s ≡ instantOf q × ((s , e) ∈ r → ⊥)) → ⊥
@@ -354,7 +354,7 @@ module Past {A : Set} (o : SObs [] A) {rx q} (mxr : Met (ranked (elaborated o)) 
     gone (dry dr few) = late (Batching.late (proj₁ (after bstart (values r)))) refl
       where
         late : ∀ b → Late b → ⊥
-        late true  lt = beyond-other c q (idle-at (few {beyond c q}) (aft (beyond-after c q)) (λ xy vy ay → ⊥-elim (dr xy vy ay)) lt)
+        late true  lte = beyond-other c q (idle-at (few {beyond c q}) (aft (beyond-after c q)) (λ xy vy ay → ⊥-elim (dr xy vy ay)) lte)
         late false lf = hold′ (closer lf)
           where
             hold′ : (Σ Pos λ s → Σ _ λ e → X s e × Visible e × q ≺ s × instantOf s ≡ instantOf q × ((s , e) ∈ r → ⊥)) → ⊥
@@ -525,7 +525,7 @@ batch-home {A} o {q} {vs} {p} xb = at (batch-release o xb)
                 ... | inj₁ sm         = late-sub o mrx lf sm
                 ... | inj₂ (here ())
                 ... | inj₂ (there ())
-            lat true lt = idle (run-tail rx mk)
+            lat true lte = idle (run-tail rx mk)
               where
                 pend : pending (proj₁ s) ≢ []
                 pend pe = [ (λ z → rl (proj₁ z)) , (λ e → rl (trans (proj₁ e) (cong asEmits pe))) ]′
@@ -536,7 +536,7 @@ batch-home {A} o {q} {vs} {p} xb = at (batch-release o xb)
 
                 idle : Run X (cursor nothing rx) [ (k , out (instEmit (mark Marks.begin) n′)) ] → instantOf q′ ≡ instantOf k
                 idle ((((_ , _) , F) , _ , aft , lst) ∷ []) =
-                  [ (λ z → ⊥-elim (zero≢suc (trans (sym z) (cong proj₂ (proj₂ (Open.held-open o mrx pend lt))))))
+                  [ (λ z → ⊥-elim (zero≢suc (trans (sym z) (cong proj₂ (proj₂ (Open.held-open o mrx pend lte))))))
                   , (λ e → named-k (trans (sym e) (trans (sym (count-name r₀ (values rx))) (sym pl)))) ]′
                   (Held.idle (held o) mrx noend F aft lst)
 
