@@ -80,6 +80,9 @@ nm-inst (cascade t e (sub _)) = refl
 root-inj : ∀ {a b} → nameOf a ≡ nameOf b → rootOf a ≡ rootOf b
 root-inj {a} {b} e = cong (_∙ []) (trans (sym (nm-inst (instantOf a))) (trans (cong instant e) (nm-inst (instantOf b))))
 
+name-inst : ∀ {a b} → nameOf a ≡ nameOf b → instantOf a ≡ instantOf b
+name-inst {a} {b} e = cong instantOf (root-inj {a} {b} e)
+
 -- A cold's value step.
 data Valued : Pos → Set where
   valued : ∀ {t e i} → Valued (cascade t e (ix i) ∙ [])

@@ -41,7 +41,7 @@ open import simultaneous.SObs using (lone; module Elaborate; outerB; closeB; Fla
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; outerOpen; laneStart; laneDone; outerDone; completed; valuesOf; Mark)
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Relations using (Met; values)
-open import simultaneous.Routed using (Held; Early; Placed; ExI; atI; pastI; ex-exI; exI-ext; cnt; nameOf; nm; nm-inst; cl-end)
+open import simultaneous.Routed using (Held; Early; Placed; ExI; atI; pastI; ex-exI; exI-ext; cnt; nameOf; nm; nm-inst; cl-end; name-inst)
 open import simultaneous.AnnHolds using (Vis; v-value; v-end)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.Counts using (Counts; Shuts; counts-held; shuts-carried)
@@ -196,10 +196,6 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   -- An instant's root leads each of its positions.
   root-⊑ : ∀ x → rootOf x ⊑ x
   root-⊑ (i ∙ zs) = zs , refl
-
-  -- One name, one instant.
-  name-inst : ∀ {q z} → nameOf q ≡ nameOf z → instantOf q ≡ instantOf z
-  name-inst {q} {z} e = trans (sym (nm-inst (instantOf q))) (trans (cong instantOf e) (nm-inst (instantOf z)))
 
   -- A POSITION OF A LANE'S WORLD LEADING AN EARLIER LANE ROW leads its
   -- own lane's.

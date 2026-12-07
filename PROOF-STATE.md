@@ -313,28 +313,34 @@ Members: `echo-connected`, `plain-connected`, `echo-connect`, `plain-connect`, `
 
 #### THE BATCH RANK
 
-Untried: the batcher keeps the elaborated run's instants, an `each`
-over a `scan` adding rows only within an instant of its source, and a
-batch leaves in an instant holding a value of its name.
+Untried, batcher-only: the batcher keeps the elaborated run's instants,
+an `each` over a `scan` adding rows only within an instant of its
+source; a batch leaves in the instant of the mark releasing it, named
+for the last begin, as a value it held is (`batch-release`).
 
-Members: `batch-home`, `batch-instant`, `elab-instant`.
+Members: `batch-release`, `batch-instant`, `elab-instant`.
 
 #### THE RELEASE
 
 Untried, batcher-only: past the last value with nothing held, the first
 mark releasing it is a begin renamed, the subscribe mark, the completion,
-or a mark emptying the count (`first-release`). A held batch is released
-before the run leaves its instant (`release-on`).
+or a mark emptying the count (`first-release`); holding, the marks kept
+are begins, stops and overs of the held name (`kept-past`); the burst
+lasts until the subscribe mark (`late-sub`). Settled by walking the
+batcher with `Tally`.
 
-Members: `first-release`, `release-on`.
+Members: `first-release`, `kept-past`, `late-sub`.
 
 #### THE PROTOCOL
 
 Untried: the subscribe mark sits in the frame, once, before every
-begin, every value past it async, and every value precedes the
-completion. Settled per leaf over the elaboration.
+begin and every async value, every value past it async; every value
+precedes the completion, and the completion the end; a frame value is
+closed by a frame mark, the subscribe mark or the completion. Settled
+per leaf over the elaboration.
 
-Members: `sub-frame`, `sub-first`, `sub-one`, `sub-async`, `done-last`.
+Members: `sub-frame`, `sub-first`, `sub-one`, `sub-async`, `done-last`,
+`done-before-end`, `async-after`, `frame-closes`.
 
 #### THE TOP
 

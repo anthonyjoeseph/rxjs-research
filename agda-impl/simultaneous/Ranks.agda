@@ -299,33 +299,6 @@ one-value-name : ∀ {A} (o : SObs [] A) {q q′ v v′ p p′} → elaborated o
                → elaborated o q′ (out (instEmit (value v′) p′)) → instantOf q ≡ instantOf q′ → p ≡ p′
 one-value-name o x x′ e = trans (carried-name o x c-value) (trans (cong (λ i → nm (i ∙ [])) e) (sym (carried-name o x′ c-value)))
 
--- A BATCH LEAVES IN ITS OWN INSTANT: released when its instant is over,
--- it leaves within it, an instant holding a value of its name.
-postulate
-  batch-home : ∀ {A} (o : SObs [] A) {q vs p} → batched o q (out (instEmit (value vs) p))
-             → Σ Pos λ q′ → Σ A λ v → elaborated o q′ (out (instEmit (value v) p)) × instantOf q′ ≡ instantOf q
-
--- THE BATCHER KEEPS THE INSTANTS: an `each` over a `scan`, every row of
--- it lies in an instant a row of its source does, and every row of its
--- source in one of its own.
-postulate
-  batch-instant : ∀ {A} (o : SObs [] A) {k e} → batched o k e
-                → Σ Pos λ k′ → Σ (Ev (IE A)) λ e′ → elaborated o k′ e′ × instantOf k′ ≡ instantOf k
-  elab-instant  : ∀ {A} (o : SObs [] A) {k e} → elaborated o k e
-                → Σ Pos λ k′ → Σ (Ev (IE (List A))) λ e′ → batched o k′ e′ × instantOf k′ ≡ instantOf k
-
--- So a batch leaves at the rank its values carry: the rows before it
--- lie in the instants the rows before them do.
-batch-rank : ∀ {A} (o : SObs [] A) {p n} → Carries (batched o) p n → Carries (elaborated o) p n
-batch-rank o {p} {n} (q , vs , ((rb , rk) , _) , _) with batch-home o rb
-... | q′ , v , x , same with rank-of (listed (elaborate (plain o)) (enter-few (⟦ elaborate (plain o) ⟧ []) root x tt))
-...   | m , rk′ =
-  q′ , v , seen-ranked (seen x tt)
-    (subst (Rank (elaborated o) q′)
-      (sym (before-rank (carry-before (λ {k} {e} → batch-instant o {k} {e}) (sym same)) (carry-before (λ {k} {e} → elab-instant o {k} {e}) same) rk rk′)) rk′)
-  where
-    open Reached (⟦ elaborate (plain o) ⟧ []) root (inv-⟦⟧ (elaborate (plain o)) [] (λ ()) root (tt , λ ())) using (seen)
-
 module _ {A : Set} (o : SObs [] A) where
   private
     X = elaborated o

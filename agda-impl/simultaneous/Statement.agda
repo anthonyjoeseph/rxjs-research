@@ -47,7 +47,7 @@ open import simultaneous.SObs using (SObs)
 open import simultaneous.Relations using (events; batched; Met; ranked; Closes; Settles; Ends; joined; values; stampedᴰ; stampedᴮ; grouped;
   Groups; Batches; Erases; EndsWith)
 open import simultaneous.Batcher using (batcher-ends)
-open import simultaneous.Closing using (batches)
+open import simultaneous.Holding using (batches)
 open import simultaneous.Erasure using (erases)
 
 ------------------------------------------------------------------------
