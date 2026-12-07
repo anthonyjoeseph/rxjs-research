@@ -101,9 +101,9 @@ walk s (instEmit (mark m) n ∷ ws)  = at (proj₂ (bstep s (instEmit (mark m) n
     w = instEmit (mark m) n
 
     at : ∀ es → proj₂ (bstep s w) ≡ es → (Σ _ λ v₁ → Σ _ λ v₂ → w ∷ ws ≡ v₁ ++ v₂ × Releases s v₁) ⊎ Stuck s (w ∷ ws)
-    at (_ ∷ _) e = inj₁ ([ w ] , ws , refl , now (λ z → cons≢ (trans (sym e) z)))
+    at (x ∷ xs) e = inj₁ ([ w ] , ws , refl , now (λ z → cons≢ (trans (sym e) z)))
       where
-        cons≢ : ∀ {X : Set} {x : X} {xs} → x ∷ xs ≢ []
+        cons≢ : x ∷ xs ≢ []
         cons≢ ()
     at [] e with walk (bstep s w) ws
     ... | inj₁ (v₁ , v₂ , eq , r)        = inj₁ (w ∷ v₁ , v₂ , cong (w ∷_) eq , wait e r)
@@ -223,16 +223,16 @@ module Past {A : Set} (o : SObs [] A) {rx q} (mxr : Met (ranked (elaborated o)) 
   jq = carried-name o xq c-value
 
   inst : ∀ {c} → j ≡ nameOf c → instantOf c ≡ instantOf q
-  inst jc = name-inst (trans (sym jc) jq)
+  inst {c} jc = name-inst {c} {q} (trans (sym jc) jq)
 
   -- A mark kept past `q` is of `q`'s instant.
   kept-inst : ∀ {c x} → (c , out x) ∈ r → q ≺ c → instantOf c ≡ instantOf q
   kept-inst {c} cm qc = go (keeps cm qc) (row-of o mr cm)
     where
       go : ∀ {x} → Keeps j x → X c (out x) → instantOf c ≡ instantOf q
-      go k-begin     xc = inst (Held.named (held o) xc)
-      go k-stop      xc = inst (carried-name o xc c-stop)
-      go k-over      xc = inst (carried-name o xc c-over)
+      go k-begin     xc = inst {c} (Held.named (held o) xc)
+      go k-stop      xc = inst {c} (carried-name o xc c-stop)
+      go k-over      xc = inst {c} (carried-name o xc c-over)
       go (k-lane nr) xc = ⊥-elim (nr (Held.routing (held o) xc))
 
   -- Neither the subscribe mark nor the completion is kept past `q`.
@@ -275,7 +275,7 @@ module Past {A : Set} (o : SObs [] A) {rx q} (mxr : Met (ranked (elaborated o)) 
   -- Idle past the run, the count's name is the next row's.
   idle-at : ∀ {w} → Few X w → After (cursor nothing r) w → (∀ {y e} → X y e → Visible e → After (cursor nothing r) y → w ≼ y)
           → Late true → instantOf w ≡ instantOf q
-  idle-at F aw all lte = [ (λ z → ⊥-elim (routed lte z)) , (λ e → name-inst (trans (sym e) cnt-name)) ]′ (Held.idle (held o) mr no-end F aw all)
+  idle-at {w} F aw all lte = [ (λ z → ⊥-elim (routed lte z)) , (λ e → name-inst {w} {q} (trans (sym e) cnt-name)) ]′ (Held.idle (held o) mr no-end F aw all)
 
   -- In the burst, `q` is the frame's.
   q-frame : Late false → instantOf q ≡ frame
@@ -299,7 +299,7 @@ module Past {A : Set} (o : SObs [] A) {rx q} (mxr : Met (ranked (elaborated o)) 
 
   -- A value met next is of another instant, so `Left` leaves it nothing.
   value-next : ∀ {y a′ jy r₂} → Met X (r ++ (y , out (instEmit (value a′) jy)) ∷ r₂) → Left valuesOf X q → ⊥
-  value-next {y} {a′} {jy} {r₂} m left = one≢[] (left xy (Split.run-before r m qm) (inst (trans (sym (trans st lb)) (carried-name o xy c-value))))
+  value-next {y} {a′} {jy} {r₂} m left = one≢[] (left xy (Split.run-before r m qm) (inst {y} (trans (sym (trans st lb)) (carried-name o xy c-value))))
     where
       xy : X y (out (instEmit (value a′) jy))
       xy = row-of o m (∈-++⁺ʳ r (here refl))
