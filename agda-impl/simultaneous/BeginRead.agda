@@ -42,7 +42,7 @@ open import simultaneous.InstEmit using (Mark; instEmit; mark; value; begin; com
 open import simultaneous.Routed using (Held; Early; Placed; ExI; atI; pastI; nm; name-inst; Routing)
 open import simultaneous.Counts using (s-value; s-done)
 open import simultaneous.LaneSplit using (Ln)
-open import simultaneous.AnnHolds using (Vis; v-value; v-end)
+open import simultaneous.AnnHolds using (Vis; v-value; v-end; module Holds)
 open import simultaneous.HeldRead using (Rl)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ)
 open import simultaneous.HeldConnect using (rootOf-ext)
@@ -128,15 +128,11 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   sub-≺ : ∀ h {x y} → x ≺ y → (h ⊕ [ sub x ]) ≺ (h ⊕ [ sub y ])
   sub-≺ h xy = Equivalence.from T-≡ (<ᵖ-part h [] [] (Equivalence.to T-≡ xy))
 
-  postulate
-    -- A BINDER'S SHOWN ROW OUTSIDE THE EXEMPT INSTANTS HOLDS ITS NAME:
-    -- before it, or past it for a begin.  A value, a carried mark and
-    -- the nothing before the end answer a carried source row, which the
-    -- source's `Held.covered` counts open (`Bound.held`); a begin opens
-    -- its own name (`begin-holds`).  Open: the marks a source does not
-    -- carry.
-    row-holds : ∀ {Y} (Js : Y ∈ Γ) {h a} → Ann (EnvHeld.bound eh Js) h (out a) → ¬ ExI cs h
-              → (holds (nm (instant h ∙ [])) (proj₁ a) ∨ holds (nm (instant h ∙ [])) (routes-past a)) ≡ true
+  -- A BINDER'S SHOWN ROW OUTSIDE THE EXEMPT INSTANTS HOLDS ITS NAME:
+  -- before it, or past it for a begin (`Holds.row-held`).
+  row-holds : ∀ {Y} (Js : Y ∈ Γ) {h a} → Ann (EnvHeld.bound eh Js) h (out a) → ¬ ExI cs h
+            → (holds (nm (instant h ∙ [])) (proj₁ a) ∨ holds (nm (instant h ∙ [])) (routes-past a)) ≡ true
+  row-holds Js {a = r , me} ah nx = Holds.row-held (EnvHeld.bound eh Js) ah nx
 
 
   -- A reader's row that ends it or one of its lanes.

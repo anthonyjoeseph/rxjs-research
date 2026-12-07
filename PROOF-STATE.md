@@ -244,21 +244,20 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 
 #### THE LATE LANES
 
-A row reading a binder's end under a binder timer's end, past that timer
-binder's drop. Open: a reader of the end holds the end's routes past the
-binder's drop, until its last row. Settled by a proof over the connect's
-joins, or a program whose reader lets the instant go first.
+A lane reading a binder's end past the binder's drop. Open: its reader's
+first row of the instant (forwarded begin, or `joinStep` replay) reaches the
+lane before the drop, and the lane holds what a still-subscribed reader holds.
+Settled by the lane-level hold, or an over/unsubscribe that shuts it first.
 
-Members: `end-joined`.
+Members: `end-lane-begun`, `end-lane-unshut`.
 
-#### A BINDER ROW HOLDS ITS NAME
+#### NO SUBSCRIBE BELOW THE TOP
 
-A binder's shown row outside the exempt instants holds its instant's
-name, before it or past a begin. Open: the marks a source does not carry,
-which `Held.covered` does not count. Settled by a proof, or a binder
-source sending such a mark first in an instant.
+No elaborated program, nor any binder it reads, tells a `subscribed`:
+only `wrapped` mints one. Open: the per-former sweep, as `elab-undone`
+and `ann-ev` do it for `laneDone`. Settled by that sweep.
 
-Members: `row-holds`.
+Members: `ev-unsub`, `ann-unsub`.
 
 #### QUIET UNDER QUIET
 

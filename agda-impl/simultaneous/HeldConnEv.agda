@@ -136,7 +136,7 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 widen : ∀ {X} {d : Den (AIE X)} {c cs} → Bound d cs → Bound d (c ∷ cs)
 widen b = record
   { m = Bound.m b ; src = Bound.src b ; env = Bound.env b ; at = Bound.at b ; outer = Bound.outer b
-  ; held = Bound.held b ; good = Bound.good b ; undone = Bound.undone b ; ok = Bound.ok b ; ep = Bound.ep b ; under = λ i → there (Bound.under b i) ; is = Bound.is b }
+  ; held = Bound.held b ; good = Bound.good b ; undone = Bound.undone b ; unsub = Bound.unsub b ; ok = Bound.ok b ; ep = Bound.ep b ; under = λ i → there (Bound.under b i) ; is = Bound.is b }
 
 -- EVERY HANG SHOWS: past a position, a reader reaching few rows before
 -- it finds few rows there, for every size of the reach.

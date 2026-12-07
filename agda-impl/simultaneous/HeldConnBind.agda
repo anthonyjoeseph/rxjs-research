@@ -61,7 +61,7 @@ open import Relation.Binary.PropositionalEquality using (sym; subst; trans; cong
 open import denotation.Read using (Run)
 import denotation.Read as Run
 
-open import simultaneous.HeldBase using (AShown; a-value; a-end; GapIn; Gap; Ann; Bound; EnvHeld; Fresh; IH; ih; fresh-adm; ev-undone; eh-u; apart-at; ann-hot; ann-hot-end; under-root; SendsD)
+open import simultaneous.HeldBase using (AShown; a-value; a-end; GapIn; Gap; Ann; Bound; EnvHeld; Fresh; IH; ih; fresh-adm; ev-undone; eh-u; ev-unsub; eh-s; apart-at; ann-hot; ann-hot-end; under-root; SendsD)
 open import simultaneous.HeldConnEv using (widen; conn-ev; placed-conn)
 open import simultaneous.HeldRead using (s₀; Src; ann-row; ann-end; module AnnConn; ann-just; ann-none; AnnEv)
 open import simultaneous.HeldBack using (ann-last; src-ann-end)
@@ -197,7 +197,7 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
     { m = m ; src = elab ρ s ; env = env ; at = p ; outer = cs
     ; held = IH.holds hs env cs g eh ((p ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) (ok-step _ (ok-step p ok))
                (Adm.step ad (ok-step p ok) (Adm.step ad ok fr plain-ix) plain-ix) (early-inst [ ix 1 ] (early-inst [ ix 1 ] ep))
-    ; good = g ; undone = ev-undone m ρ s env (eh-u eh) ; ok = ok ; ep = ep ; under = λ i → i ; is = refl }
+    ; good = g ; undone = ev-undone m ρ s env (eh-u eh) ; unsub = ev-unsub m ρ s env (eh-s eh) ; ok = ok ; ep = ep ; under = λ i → i ; is = refl }
 
   bd : ∀ {X} (i : X ∈ A ∷ Γ) → Bound (lookup (hot σ ∷ env) (ext ρ (∈-map⁺ AIE i))) (p ∷ cs)
   bd (here refl) = nb

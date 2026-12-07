@@ -45,7 +45,7 @@ open import denotation.Laws.Worlds using (Ok; InvD; Lawful; _∪ʰ_)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import Data.Empty using (⊥)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import simultaneous.InstEmit using (begin)
+open import simultaneous.InstEmit using (begin; subscribed)
 open import Data.Product using (_×_; _,_; proj₁)
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≺-≼-≺)
 open import denotation.EmissionSet using (_≺_; _≼_)
@@ -110,6 +110,18 @@ open import Data.Sum using ([_,_]′)
 ------------------------------------------------------------------------
 -- Programs and their binders
 
+-- A program that never tells a subscribe: `wrapped`, above every
+-- elaboration, is what mints `subscribed`.
+Unsub : ∀ {X} → Den (IE X) → Set
+Unsub d = ∀ p {k n} → enter d p k (out (instEmit (mark subscribed) n)) → ⊥
+
+AUnsub : ∀ {X} → Den (AIE X) → Set
+AUnsub d = ∀ p {k r n} → enter d p k (out (r , just (instEmit (mark subscribed) n))) → ⊥
+
+-- No hot a program reads tells a subscribe.
+EnvS : ∀ {Γ Δ} → (∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) → DenEnv Δ → Set₁
+EnvS {Γ} ρ env = ∀ {X} (i : X ∈ Γ) → AUnsub (lookup env (ρ (∈-map⁺ AIE i)))
+
 -- A connect's binder: its source annotated, read hot past the connect
 -- at `at`, the source holding, every burst it is exempt for one the
 -- reader is exempt for too, and the source ending no lane: a binder
@@ -126,6 +138,7 @@ record Bound {X : Set} (d : Den (AIE X)) (cs : List Pos) : Set₁ where
     held  : Held (enter (ev m src env) ((at ⊕ [ ix 1 ]) ⊕ [ ix 1 ])) (((at ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) ∷ outer)
     good  : GoodEnv env
     undone : Undone (ev m src env)
+    unsub : Unsub (ev m src env)
     ok    : Ok (Hots env) at
     ep    : Early at
     under : ∀ {c} → c ∈ at ∷ outer → c ∈ cs
@@ -350,6 +363,23 @@ ann-ev (just n) src env u = ann-uᵃ n src env u
 -- No binder in scope ends a lane: each annotates a source that ends none.
 eh-u : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → EnvU ρ env
 eh-u eh i = subst AUndone (sym (Bound.is b)) (hot-u (ev (Bound.m b) (annotate (Bound.src b)) (Bound.env b)) (ann-ev (Bound.m b) (Bound.src b) (Bound.env b) (Bound.undone b)))
+  where b = EnvHeld.bound eh i
+
+postulate
+  -- AN ELABORATED PROGRAM TELLS NO SUBSCRIBE where its binders tell none:
+  -- no former mints `subscribed`, and each passes on only what its
+  -- children and hots told.  Per former, as `elab-undone`.
+  ev-unsub : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvS ρ env
+           → Unsub (ev m (elab ρ o) env)
+
+  -- AN ANNOTATED SOURCE, READ HOT, TELLS NO SUBSCRIBE where the source
+  -- tells none: its marks are the source's, as `ann-ev` and `hot-u`.
+  ann-unsub : ∀ m {Θ X} (src : Obs Timeline Θ (IE X)) (env : DenEnv Θ) → Unsub (ev m src env)
+            → ∀ q → AUnsub (hot (Proper (enter (ev m (annotate src) env) q)))
+
+-- No binder in scope tells a subscribe.
+eh-s : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → EnvS ρ env
+eh-s eh i = subst AUnsub (sym (Bound.is b)) (ann-unsub (Bound.m b) (Bound.src b) (Bound.env b) (Bound.unsub b) (Bound.at b ⊕ [ ix 1 ]))
   where b = EnvHeld.bound eh i
 
 -- Outside every gap of a scope, one binder at a time.

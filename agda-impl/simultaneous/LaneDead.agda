@@ -405,16 +405,16 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       decide (_ , suc k) refl _ = k , refl
 
   -- A LANE ROW PAST THE DROP, OF THE DROPPED INSTANT, WHOSE LANE BEGAN
-  -- THE INSTANT BEFORE THE DROP AND NEVER SHUTS A ROUTE OF IT BEFORE THE
-  -- ROW, HELD ITS ROUTE AT THE DROP: its count there names the instant,
-  -- and one it had stopped would shut it.
-  kept-at : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → ∀ {n} → nameOf (y ⊕ [ sub LS.J ]) ≡ n
-          → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x))
-          → ∀ {u} → u ∈ rx₀ → LaneEmit Q u (instEmit (mark begin) n)
-          → (∀ rs₁ rs₂ → Met (RV.Lane op Q a′) ((rs₁ ++ rs₂) ++ [ (y , out x) ]) → proj₂ (cnt rs₁) ≡ 0
-              → ∀ {q′} → (q′ , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → rootOf y ≡ rootOf q′ → ⊥)
-          → ∀ {c₀} → OC Q rx₀ c₀ → AC.Live [] rx₀ Q × proj₁ c₀ ≡ n × ¬ proj₂ c₀ ≡ 0
-  kept-at rx₀ r₁ {y} {x} {r₂} mt {n} nq {Q} {a′} xo l {u} ui leb@(_ , yb , _ , refl , _) shut {c₀} oc₀ = live₀ , trans nm₀ nq , nz
+  -- THE INSTANT BEFORE THE DROP AND NEVER SHUTS THAT BEGIN BEFORE THE ROW,
+  -- HELD ITS ROUTE AT THE DROP: its count there names the instant, and
+  -- one it had stopped would shut it.
+  kept-past : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → ∀ {n} → nameOf (y ⊕ [ sub LS.J ]) ≡ n
+            → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x))
+            → ∀ {u} → u ∈ rx₀ → (leb : LaneEmit Q u (instEmit (mark begin) n))
+            → (∀ rs₁ rs₂ → Met (RV.Lane op Q a′) ((rs₁ ++ rs₂) ++ [ (y , out x) ]) → proj₂ (cnt rs₁) ≡ 0
+                → (proj₁ (proj₂ leb) , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
+            → ∀ {c₀} → OC Q rx₀ c₀ → AC.Live [] rx₀ Q × proj₁ c₀ ≡ n × ¬ proj₂ c₀ ≡ 0
+  kept-past rx₀ r₁ {y} {x} {r₂} mt {n} nq {Q} {a′} xo l {u} ui leb@(_ , yb , _ , refl , _) shut {c₀} oc₀ = live₀ , trans nm₀ nq , nz
     where
       Z = y ⊕ [ sub LS.J ]
 
@@ -424,7 +424,7 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       bz : ∀ {k′ e′} → (k′ , e′) ∈ rx₀ → k′ ≺ Z
       bz i = met-before (rx₀ ++ r₁) mt (∈-++⁺ˡ i)
 
-      open Named rx₀ mw Z bz Q using (name-at; begin-in)
+      open Named rx₀ mw Z bz Q using (name-at)
 
       leZ : LaneEmit Q u (instEmit (mark begin) (nameOf Z))
       leZ = subst (λ m → LaneEmit Q u (instEmit (mark begin) m)) (sym nq) leb
@@ -448,7 +448,33 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
           (trans (cong proj₂ (cnt-lane oc₀)) z)
           (subst (λ m → (yb , out (instEmit (mark begin) m)) ∈ lane-rows oc₀) (sym (trans (cong proj₁ (cnt-lane oc₀)) (trans nm₀ nq)))
             (in-rows′ oc₀ ui leb))
-          (cong (_∙ []) (trans (sym (instant-⊕ y [ sub LS.J ])) (trans (sym (begin-in ui leZ)) (instant-⊕ yb [ sub LS.J ]))))
+
+  -- SO DID ONE NEVER SHUTTING ANY ROUTE OF THE ROW'S INSTANT BEFORE THE
+  -- ROW: the begin is of the row's instant (`Named.begin-in`).
+  kept-at : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → ∀ {n} → nameOf (y ⊕ [ sub LS.J ]) ≡ n
+          → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x))
+          → ∀ {u} → u ∈ rx₀ → LaneEmit Q u (instEmit (mark begin) n)
+          → (∀ rs₁ rs₂ → Met (RV.Lane op Q a′) ((rs₁ ++ rs₂) ++ [ (y , out x) ]) → proj₂ (cnt rs₁) ≡ 0
+              → ∀ {q′} → (q′ , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → rootOf y ≡ rootOf q′ → ⊥)
+          → ∀ {c₀} → OC Q rx₀ c₀ → AC.Live [] rx₀ Q × proj₁ c₀ ≡ n × ¬ proj₂ c₀ ≡ 0
+  kept-at rx₀ r₁ {y} {x} {r₂} mt {n} nq {Q} {a′} xo l {u} ui leb@(_ , yb , _ , refl , _) shut {c₀} =
+    kept-past rx₀ r₁ mt nq xo l ui leb (λ rs₁ rs₂ m z bi → shut rs₁ rs₂ m z bi iq) {c₀}
+    where
+      Z = y ⊕ [ sub LS.J ]
+
+      mw : Met M (rx₀ ++ (r₁ ++ (Z , out (Ln x)) ∷ r₂))
+      mw = subst (Met M) (++-assoc rx₀ r₁ _) mt
+
+      bz : ∀ {k′ e′} → (k′ , e′) ∈ rx₀ → k′ ≺ Z
+      bz i = met-before (rx₀ ++ r₁) mt (∈-++⁺ˡ i)
+
+      open Named rx₀ mw Z bz Q using (begin-in)
+
+      leZ : LaneEmit Q u (instEmit (mark begin) (nameOf Z))
+      leZ = subst (λ m → LaneEmit Q u (instEmit (mark begin) m)) (sym nq) leb
+
+      iq : rootOf y ≡ rootOf yb
+      iq = cong (_∙ []) (trans (sym (instant-⊕ y [ sub LS.J ])) (trans (sym (begin-in ui leZ)) (instant-⊕ yb [ sub LS.J ])))
 
   -- A DROPPED INSTANT'S LANE ROW PAST THE DROP whose lane held its route
   -- at the drop: the lanes counter keeps what a live lane holds, which the
