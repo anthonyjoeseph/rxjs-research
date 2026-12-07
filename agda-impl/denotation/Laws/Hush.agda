@@ -73,16 +73,18 @@ private
   ... | inj₁ hx   = fr hx
   ... | inj₂ refl = free-w ok (step w pl) hh
 
-  mutual
-    mono : ∀ {H p w} → W (λ _ → ⊥) p w → W H p w
-    mono (step w l)              = step (mono⁼ w) l
-    mono (timer i w lt pl)       = timer i (mono⁼ w) lt pl
-    mono (join (inj₁ ()) _ _)
-    mono (join (inj₂ v) w eh)    = join (inj₂ (mono v)) (mono⁼ w) eh
 
-    mono⁼ : ∀ {H p w} → W⁼ (λ _ → ⊥) p w → W⁼ H p w
-    mono⁼ here    = here
-    mono⁼ (inW w) = inW (mono w)
+-- A world under no hot row is a world under any.
+mutual
+  mono : ∀ {H p w} → W (λ _ → ⊥) p w → W H p w
+  mono (step w l)              = step (mono⁼ w) l
+  mono (timer i w lt pl)       = timer i (mono⁼ w) lt pl
+  mono (join (inj₁ ()) _ _)
+  mono (join (inj₂ v) w eh)    = join (inj₂ (mono v)) (mono⁼ w) eh
+
+  mono⁼ : ∀ {H p w} → W⁼ (λ _ → ⊥) p w → W⁼ H p w
+  mono⁼ here    = here
+  mono⁼ (inW w) = inW (mono w)
 
 -- A LEAF HUSHES: it joins no hot, so a row of `S` leading one of its rows
 -- would lie in its world.

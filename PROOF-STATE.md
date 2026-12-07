@@ -302,14 +302,13 @@ Members: `lane-quiet`, `outer-quiet`, `close-quiet`, `react-begun`, `close-follo
 
 #### WHAT AN ELABORATED PROGRAM SENDS
 
-Per former, from its children: under a binder row it did not subscribe
-under, a program's rows fit the row's kind (silent, a begin of its
-instant, a mark); it sends no top-level mark. Only a read shows a row
-under a binder's; a scan's `unpark` under a begin is settled by `FlatPark`
-and `HeldReal.live-at`. Settled per leaf, or by a former sending a value
-under a mark.
+One law per former (`simultaneous.Sends.Sort`): rows of a sort in its
+children, binders and own world give rows of that sort. Open: whether a
+row a former derives lies above its cause or below a clear one — flatMap's
+stops at tracker rows, a connect's annotated gaps, a lane under its value.
+Settled per leaf, or by a derived row the sort's fields cannot place.
 
-Members: `echo-connected`, `plain-connected`, `echo-connect`, `plain-connect`, `echo-flatMap`, `plain-flatMap`, `echo-scan`, `plain-scan`, `echo-take`, `plain-take`, `echo-map`, `plain-map`, `echo-lim`, `plain-lim`, `echo-next`, `plain-next`, `echo-cold`, `plain-cold`, `echo-of`, `echo-empty`.
+Members: `sends-connected`, `sends-connect`, `sends-flatMap`, `sends-cold`.
 
 #### THE BATCH RANK
 

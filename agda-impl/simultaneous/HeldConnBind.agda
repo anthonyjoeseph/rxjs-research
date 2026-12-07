@@ -62,13 +62,14 @@ open import denotation.Read using (Run)
 import denotation.Read as Run
 
 open import simultaneous.HeldBase using (AShown; a-value; a-end; GapIn; Gap; Ann; Bound; EnvHeld; Fresh; IH; ih; fresh-adm; widen; ev-undone; eh-u;
-  conn-ev; placed-conn; apart-at; ann-hot; ann-hot-end; under-root; FitsI; i-begin; i-mark; i-skip; i-pin; f-begin; f-mark; f-skip; f-pin; EchoD; PlainD)
+  conn-ev; placed-conn; apart-at; ann-hot; ann-hot-end; under-root; FitsI; i-begin; i-mark; i-skip; i-pin; f-begin; f-mark; f-skip; f-pin; SendsD; echo-sends; plain-sends)
 open import simultaneous.HeldRead using (s₀; Src; ann-row; ann-end; module AnnConn; ann-just; ann-none; AnnEv)
 open import denotation.Laws.Worlds using (⊑-snoc)
 open import simultaneous.HeldBack using (ann-last; src-ann-end)
 open import simultaneous.HeldComb using () renaming (run-row to run-row⁺)
-open import simultaneous.HeldBase using (Rows; Outside; module Binds; Binders; Off; Fits; Wrap; ACarried; ac-out; ac-end; FirstD; shows-ev)
+open import simultaneous.HeldBase using (Rows; Outside; module Binds; Binders; Off; Fits; ACarried; ac-out; ac-end; FirstD; shows-ev)
 open import simultaneous.Routed using (ExI; atI; pastI; nameOf; nm)
+open import simultaneous.Sends using (Wrap)
 open import Data.Sum using ([_,_]′)
 open import denotation.Position using (fired; _▸_; instant; cascade)
 open import simultaneous.InstEmit using (instEmit; mark; begin)
@@ -300,13 +301,13 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   echo-nb k hb nh off {e = out (r , me)} a hy with ann-row nb a
   ... | pre , w , e₀ , run , _ , rl , an =
     let sw = proj₁ (run-row⁺ pre run) in
-    fit-ann (IH.echo hs env cs g eh (s₀ nb) ok₂ fr₂ ep₂ k hb (nh₂ hb nh) off sw (src-above hb sw hy rl)) an
+    fit-ann (echo-sends eh (IH.sends hs env cs g eh) (s₀ nb) ok₂ fr₂ ep₂ k hb (nh₂ hb nh) off sw (src-above hb sw hy rl)) an
   echo-nb k hb nh off {e = end} a hy with ann-end nb a
-  ... | w , rl , se = ⊥-elim (no-end (IH.echo hs env cs g eh (s₀ nb) ok₂ fr₂ ep₂ k hb (nh₂ hb nh) off se (src-above hb se hy rl)))
+  ... | w , rl , se = ⊥-elim (no-end (echo-sends eh (IH.sends hs env cs g eh) (s₀ nb) ok₂ fr₂ ep₂ k hb (nh₂ hb nh) off se (src-above hb se hy rl)))
 
   -- The new binder's marks are its source's.
   plain-nb a with ann-row nb a
-  ... | pre , w , e₀ , run , _ , rl , ann-just = IH.plain hs env cs g eh (s₀ nb) ok₂ (proj₁ (run-row⁺ pre run))
+  ... | pre , w , e₀ , run , _ , rl , ann-just = plain-sends eh (IH.sends hs env cs g eh) (s₀ nb) ok₂ fr₂ ep₂ (proj₁ (run-row⁺ pre run))
 
   OS : Opens (Src nb) (s₀ nb) cs
   OS = opens-held (ev m (elab ρ s) env) (s₀ nb) IS (IH.holds hs env cs g eh (s₀ nb) ok₂ fr₂ ep₂)
@@ -471,15 +472,12 @@ first-connect (just n) ρ s b hs hb env cs g eh p ok fr ep {y} {n′} (Connectin
     ... | inj₁ lt   = ConnRun.lift S F Is IF p ok sh (Connecting.body xb , rr) tt xw lt
     ... | inj₂ refl = Connecting.body xb , rr
 
--- A CONNECT ECHOES ITS BINDERS AND SENDS NO TOP-LEVEL MARK when its
--- source and body do, its body under the binders widened by the new one.
+-- A CONNECT SENDS ROWS OF EVERY SORT its source and body send, its body
+-- under the binders widened by the new one, whose rows are its source's.
 postulate
-  echo-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
-               → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
-               → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → EchoD eh (ev m (elab ρ (connect s b)) env)
-  plain-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
+  sends-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
                 → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
-                → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → PlainD eh (ev m (elab ρ (connect s b)) env)
+                → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → SendsD eh (ev m (elab ρ (connect s b)) env)
 
 held-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
              → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b) → IH m ρ (connect s b)
@@ -491,5 +489,4 @@ held-connect m ρ s b hs hb = ih
     placed-conn m (annotate (elab ρ s)) _ env g (λ { ((_ , a) , b) → a , λ {c} ci → b (there ci) }) p ok λ L ok₀ →
       IH.placed (hb _) _ (p ∷ cs) (good-cons L g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ (early-inst [ ix 0 ] ep))
   (first-connect m ρ s b hs hb)
-  (echo-connect m ρ s b hs hb)
-  (plain-connect m ρ s b hs hb)
+  (sends-connect m ρ s b hs hb)

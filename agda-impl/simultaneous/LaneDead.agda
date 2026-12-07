@@ -475,7 +475,7 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
   -- NO READER'S OPENING ROW LIES UNDER A BINDER'S QUIET ROW OF A TIMER
   -- BINDER'S INSTANT: under a mark or a silent row the outer and the lanes send no
-  -- value and no end (each program's `IH.echo`), and each opening row
+  -- value and no end (each program's `IH.sends`, as `echo-sends`), and each opening row
   -- answers one, lying under it.
   postulate
     -- A lane's closing row answers the lane program's value or end, and

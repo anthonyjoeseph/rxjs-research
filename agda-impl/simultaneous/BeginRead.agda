@@ -125,12 +125,12 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
              → ∀ {y e′} → t y e′ → h ⊑ y → FitsI k e′
 
   postulate
-    -- THE OUTER ECHOES at its subscription: its source's `IH.echo`,
+    -- THE OUTER ECHOES at its subscription: its source's `IH.sends`,
     -- carried through the trigger as `FlatBegun.first-trigger` carries
     -- `IH.first`.
     outer-echo : EchoAt σ₁ (c ⊕ [ ix 1 ])
 
-    -- A LANE ECHOES at its subscription: its program's `IH.echo`, one
+    -- A LANE ECHOES at its subscription: its program's `IH.sends`, one
     -- `sub` up, as `CombFirst.Sub.first` carries `IH.first`.
     lane-echo : ∀ {Q a} (xo : RO Q (out a)) → ∀ k {h} → BH h → (∀ {k′ e₀} (l : RV.Lane op Q a k′ e₀) → ¬ (h ⊑ sub-at xo l))
               → (∀ {y} → Binders Γ (Off (λ j → Ann (EnvHeld.bound eh j)) k h) y → ⊥)

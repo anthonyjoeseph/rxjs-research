@@ -35,7 +35,7 @@ open import simultaneous.InstEmit using (instEmit; mark; begin)
 open import simultaneous.Routed using (ExI; atI; pastI; nameOf)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.HeldBase using (EnvHeld; Bound; Ann; Outside; IH; ih; FirstBegun; FirstD;
-  root-inst; under-root; apart-at; module Binds; Fresh; EchoD; PlainD)
+  root-inst; under-root; apart-at; module Binds; Fresh; SendsD)
 open import simultaneous.HeldRead using (read-at; Joined; Src; s₀; held-src; nameOf-rl; module AnnConn)
 open import simultaneous.HeldBack using (src-ann)
 open import simultaneous.Layers using (run-row)
@@ -207,20 +207,17 @@ first-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈
 first-connected nothing  ρ i env cs g eh p ok fr ep = ReadBegun.first eh i fr
 first-connected (just n) ρ i env cs g eh p ok fr ep = ReadBegun.first eh i fr
 
--- A READ OF A BINDER ECHOES THE BINDERS AND SENDS NO TOP-LEVEL MARK: it
--- shows the binder's own rows, whose kinds are the binder's, under the
--- binder's rows, echoing those bound outside it (`EnvHeld.echo`), and its
--- marks are the binder's (`EnvHeld.plain`).
+-- A READ OF A BINDER SENDS ROWS OF EVERY SORT ITS BINDERS SEND: it shows
+-- the binder's own rows, each a sort's when the binder's annotated row
+-- is, under the binder's rows.
 postulate
-  echo-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ) (env : DenEnv Δ) cs → GoodEnv env
-                 → (eh : EnvHeld ρ env cs) → EchoD eh (ev m (elab ρ (connected i)) env)
-  plain-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ) (env : DenEnv Δ) cs → GoodEnv env
-                  → (eh : EnvHeld ρ env cs) → PlainD eh (ev m (elab ρ (connected i)) env)
+  sends-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ) (env : DenEnv Δ) cs → GoodEnv env
+                  → (eh : EnvHeld ρ env cs) → SendsD eh (ev m (elab ρ (connected i)) env)
 
 held-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ) → IH m ρ (connected i)
 held-connected nothing  ρ i = ih (λ env cs g eh p ok fr ep → Reader.held (EnvHeld.bound eh i) p (apart-at (proj₁ fr) i) ep
                                  (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok)) (placed-connected nothing ρ i) (first-connected nothing ρ i)
-                                 (echo-connected nothing ρ i) (plain-connected nothing ρ i)
+                                 (sends-connected nothing ρ i)
 held-connected (just n) ρ i = ih (λ env cs g eh p ok fr ep → Reader.held (EnvHeld.bound eh i) p (apart-at (proj₁ fr) i) ep
                                  (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok)) (placed-connected (just n) ρ i) (first-connected (just n) ρ i)
-                                 (echo-connected (just n) ρ i) (plain-connected (just n) ρ i)
+                                 (sends-connected (just n) ρ i)
