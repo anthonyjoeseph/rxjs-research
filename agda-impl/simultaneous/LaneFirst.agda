@@ -41,7 +41,7 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; begin)
 open import simultaneous.Routed using (Held; Early; Placed; ExI; atI)
 open import simultaneous.HeldComb using (ev)
-open import simultaneous.HeldBase using (under-root; EnvHeld; module FlatHots; IH; Fresh; Bound; Ann; module Binds; Binders; binder; Outside; Fits; f-skip; f-pin; f-begin; Off; begins; quiet)
+open import simultaneous.HeldBase using (under-root; EnvHeld; module FlatHots; IH; Fresh; Bound; Ann; module Binds; Binders; binder; Outside; Fits; f-skip; f-pin; f-begin; Off; begins; quiet; echo-of)
 open import simultaneous.WorldInst using (from; f-root; f-timer; f-hot; w-map)
 open import simultaneous.HeldReader using (sub-exI; ∈-exI)
 open import simultaneous.LaneHelp using (exI-root)
@@ -250,7 +250,7 @@ module LaneFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
 
   echo-vis zero    J w k fa fk fi ex j le a u v = ⊥-elim (ℕP.≤⇒≯ le (pos-< j))
   echo-vis (suc f) J w k {yf} {ef} fa fk fi ex j le {e′ = e′} a (zs , refl) v with ℕP.<-cmp (pos j) (pos J)
-  ... | tri< lt _ _ = EnvHeld.echo eh j k {yf} (outside-of Γ BR j J lt (ef , fa)) nh prem a (zs , refl)
+  ... | tri< lt _ _ = echo-of eh j k {yf} (outside-of Γ BR j J lt (ef , fa)) nh prem a (zs , refl)
     where
       b = EnvHeld.bound eh j
       nh : ¬ (yf ⊑ Bound.at b)

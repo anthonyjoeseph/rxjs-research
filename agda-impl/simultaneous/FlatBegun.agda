@@ -203,7 +203,7 @@ first-proper eh T {b} (x , px) nx J wt aE iy iE κ =
 eh-there : ∀ {Γ Δ X} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y ∈ Δ} {env : DenEnv Δ} {cs} (t : EmissionSet X) → EnvHeld ρ env cs
          → EnvHeld (λ i → there (ρ i)) (hot t ∷ env) cs
 eh-there t eh = record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; worlds = EnvHeld.worlds eh ; outside = EnvHeld.outside eh
-                       ; echo = EnvHeld.echo eh ; plain = EnvHeld.plain eh ; first = EnvHeld.first eh }
+                       ; sends = EnvHeld.sends eh ; first = EnvHeld.first eh }
 
 -- THE TRIGGER KEEPS ITS SOURCE'S FIRST BEGINS: its visible rows are its
 -- second lane's, the source, subscribed in the share's own instant.

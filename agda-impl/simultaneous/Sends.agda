@@ -8,7 +8,7 @@
 -- a statement per former.
 module simultaneous.Sends where
 
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Empty using (⊥)
 open import Data.List using ([]; _∷_; [_])
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (_×_; _,_)
@@ -114,17 +114,6 @@ plain-sort = record
     der _ (d-end nw)    = nw
     der _ (d-none nw)   = nw
     der _ (d-mark _ nw) = nw
-
--- An annotated row's top-level marks are its source's.
-plain-ann : ∀ {R X} {t : Pos → Ev (R × Maybe (InstEmit Pos X)) → Set}
-          → (∀ {y r m n} → t y (out (r , just (instEmit (mark m) n))) → Nl.¬ Wrap m)
-          → ∀ {y} e → t y e → NoWrap (ashape e)
-plain-ann pl (out (_ , just (instEmit (mark _) _)))  a = pl a
-plain-ann pl (out (_ , just (instEmit (value _) _))) a = tt
-plain-ann pl (out (_ , nothing))                     a = tt
-plain-ann pl skip                                    a = tt
-plain-ann pl end                                     a = tt
-plain-ann pl (pin _)                                 a = tt
 
 ------------------------------------------------------------------------
 -- A stream's own world: its steps and timers, and its joins at its own

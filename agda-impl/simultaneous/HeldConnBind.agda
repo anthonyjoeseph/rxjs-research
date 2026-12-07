@@ -61,15 +61,16 @@ open import Relation.Binary.PropositionalEquality using (sym; subst; trans; cong
 open import denotation.Read using (Run)
 import denotation.Read as Run
 
-open import simultaneous.HeldBase using (AShown; a-value; a-end; GapIn; Gap; Ann; Bound; EnvHeld; Fresh; IH; ih; fresh-adm; widen; ev-undone; eh-u;
-  conn-ev; placed-conn; apart-at; ann-hot; ann-hot-end; under-root; FitsI; i-begin; i-mark; i-skip; i-pin; f-begin; f-mark; f-skip; f-pin; SendsD; echo-sends; plain-sends)
+open import simultaneous.HeldBase using (AShown; a-value; a-end; GapIn; Gap; Ann; Bound; EnvHeld; Fresh; IH; ih; fresh-adm; widen;
+  ev-undone; eh-u; conn-ev; placed-conn; apart-at; ann-hot; ann-hot-end; under-root; SendsD)
 open import simultaneous.HeldRead using (s₀; Src; ann-row; ann-end; module AnnConn; ann-just; ann-none; AnnEv)
-open import denotation.Laws.Worlds using (⊑-snoc)
 open import simultaneous.HeldBack using (ann-last; src-ann-end)
 open import simultaneous.HeldComb using () renaming (run-row to run-row⁺)
-open import simultaneous.HeldBase using (Rows; Outside; module Binds; Binders; Off; Fits; ACarried; ac-out; ac-end; FirstD; shows-ev)
+open import simultaneous.HeldBase using (Rows; Outside; module Binds; Binders; ACarried; ac-out; ac-end; FirstD; shows-ev)
 open import simultaneous.Routed using (ExI; atI; pastI; nameOf; nm)
-open import simultaneous.Sends using (Wrap)
+open import simultaneous.Sends using (Sort; NoWrap; shape; ashape; Derives; d-same; d-end; w-in)
+open import simultaneous.HeldBase using (Outer)
+open import denotation.Laws.Worlds using (W⁼)
 open import Data.Sum using ([_,_]′)
 open import denotation.Position using (fired; _▸_; instant; cascade)
 open import simultaneous.InstEmit using (instEmit; mark; begin)
@@ -173,16 +174,10 @@ body-fresh m ρ s env g p ok (c , r , a , h , _) =
     lane x | inj₂ (_ , y , pb) with parent-fun pb (step-parent (c ⊕ [ ix 1 ]) plain-ix)
     ...   | refl = y
 
--- An annotated row fits as the source row it wraps.
-fit-ann : ∀ {X} {k r} {me : Maybe (IE X)} {e₀} → FitsI k e₀ → AnnEv me e₀ → Fits k (out (r , me))
-fit-ann i-begin ann-just = f-begin
-fit-ann i-mark  ann-just = f-mark
-fit-ann i-skip  ()
-fit-ann i-pin   ()
-
--- No end fits a kind.
-no-end : ∀ {X k} → FitsI {X} k end → ⊥
-no-end ()
+-- An annotated row is derived from the source row it wraps.
+ann-der : ∀ {X} {r : Routes} {me : Maybe (IE X)} {e₀} → AnnEv me e₀ → Derives (shape e₀) (ashape {R = Routes} (out (r , me)))
+ann-der ann-just = d-same
+ann-der ann-none = d-end tt
 
 -- A CONNECT'S BINDER, made at `p`: its source held below the annotation,
 -- and the binders in scope widened past it.
@@ -257,20 +252,20 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   od (here refl) = bh-env
   od (there i)   = EnvHeld.outside eh i
 
-  echo-nb : ∀ k {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → Nl.¬ (h ⊑ p)
-          → (∀ {y} → Binders Γ (Off (λ j → Ann (EnvHeld.bound eh j)) k h) y → ⊥)
-          → ∀ {y e} → Ann nb y e → h ⊑ y → Fits k e
-  plain-nb : ∀ {y r mk n} → Ann nb y (out (r , just (instEmit (mark mk) n))) → Nl.¬ Wrap mk
+  sends-nb : ∀ (S : Sort) → (∀ {Y} (j : Y ∈ Γ) {y e} → Ann (EnvHeld.bound eh j) y e → Sort.Fit S y (ashape e))
+           → (∀ {y} s → NoWrap s → W (λ _ → ⊥) p y → Sort.Fit S y s)
+           → (∀ {w} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ w) → Sort.Clear S w)
+           → ∀ {y e} → Ann nb y e → Sort.Fit S y (ashape e)
 
-  ec : ∀ {X} (i : X ∈ A ∷ Γ) k {h} → Outside (A ∷ Γ) (λ j → Rows (bd j)) i h → Nl.¬ (h ⊑ Bound.at (bd i)) → (∀ {y} → Outside (A ∷ Γ) (Off (λ j → Ann (bd j)) k h) i y → ⊥)
-     → ∀ {y e} → Ann (bd i) y e → h ⊑ y → Fits k e
-  ec (here refl) = echo-nb
-  ec (there i)   = EnvHeld.echo eh i
+  sn : ∀ {X} (i : X ∈ A ∷ Γ) (S : Sort)
+     → (∀ {Y} (j : Y ∈ A ∷ Γ) → Outer i j → ∀ {y e} → Ann (bd j) y e → Sort.Fit S y (ashape e))
+     → (∀ {y} s → NoWrap s → W (λ _ → ⊥) (Bound.at (bd i)) y → Sort.Fit S y s)
+     → (∀ {w} → (∀ {h} → Outside (A ∷ Γ) (λ j → Rows (bd j)) i h → w ⊑ h → h ⊑ w) → Sort.Clear S w)
+     → ∀ {y e} → Ann (bd i) y e → Sort.Fit S y (ashape e)
+  sn (here refl) S bo own cl = sends-nb S (λ j → bo (there j) tt) own cl
+  sn (there i)   S bo own cl = EnvHeld.sends eh i S (λ j o → bo (there j) o) own cl
 
   eh′ : EnvHeld (ext ρ) (hot σ ∷ env) (p ∷ cs)
-  pn : ∀ {X} (i : X ∈ A ∷ Γ) {y r mk n} → Ann (bd i) y (out (r , just (instEmit (mark mk) n))) → Nl.¬ Wrap mk
-  pn (here refl) = plain-nb
-  pn (there i)   = EnvHeld.plain eh i
 
   ok₂ = ok-step (p ⊕ [ ix 1 ]) (ok-step p ok)
   fr₂ = Adm.step ad (ok-step p ok) (Adm.step ad ok fr plain-ix) plain-ix
@@ -284,30 +279,26 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   ... | inj₁ hw = hw
   ... | inj₂ wh = ⊥-elim (proj₂ ok₂ (bh-env hb) (InvAt.world IS sw) (⊑-inside wh))
 
-  -- A binder's row not above the subscription is not above the source's.
-  nh₂ : ∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → Nl.¬ (h ⊑ p) → Nl.¬ (h ⊑ s₀ nb)
-  nh₂ {h} hb nh hs₀ with ⊑-snoc (p ⊕ [ ix 1 ]) hs₀
-  ... | inj₂ refl = proj₂ ok (bh-env hb) (step here plain-ix) (⊑-inside (⊑-snoc⁺ (p ⊕ [ ix 1 ])))
-  ... | inj₁ h₁ with ⊑-snoc p h₁
-  ...   | inj₁ hp   = nh hp
-  ...   | inj₂ refl = proj₂ ok (bh-env hb) (step here plain-ix) (⊑-inside (⊑-refl (p ⊕ [ ix 1 ])))
+  -- THE NEW BINDER'S ROWS ARE OF EVERY SORT ITS SOURCE'S ARE: a row it
+  -- wraps lies under its source row, derived from it, and no older
+  -- binder's row lies strictly below a source row.
+  src-fit : ∀ S → (∀ {Y} (j : Y ∈ Γ) {y e} → Ann (EnvHeld.bound eh j) y e → Sort.Fit S y (ashape e))
+          → (∀ {y} s → NoWrap s → W (λ _ → ⊥) p y → Sort.Fit S y s)
+          → (∀ {w} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ w) → Sort.Clear S w)
+          → ∀ {y w e₀} → Src nb w e₀ → w ⊑ y → Sort.Fit S y (shape e₀)
+  src-fit S bo own cl sw wy =
+    Sort.down S (cl λ hb wh → src-above hb sw (⊑-refl _) wh)
+      (IH.sends hs env cs g eh S (s₀ nb) ok₂ fr₂ ep₂ bo (λ s nw w′ → own s nw (w-in ps₀ w′)) cl sw) wy
+    where
+      ps₀ : W⁼ (λ _ → ⊥) p (s₀ nb)
+      ps₀ = inW (step (inW (step here plain-ix)) plain-ix)
 
-  -- THE NEW BINDER ECHOES THE OLDER ONES: a row it wraps lies under its
-  -- source row, so a binder's row above it lies above the source row, and
-  -- the source echoes; the annotation's nothing and end wrap the source's
-  -- end, which fits no kind.
-  echo-nb k hb nh off {e = skip}  a hy = f-skip
-  echo-nb k hb nh off {e = pin _} a hy = f-pin
-  echo-nb k hb nh off {e = out (r , me)} a hy with ann-row nb a
-  ... | pre , w , e₀ , run , _ , rl , an =
-    let sw = proj₁ (run-row⁺ pre run) in
-    fit-ann (echo-sends eh (IH.sends hs env cs g eh) (s₀ nb) ok₂ fr₂ ep₂ k hb (nh₂ hb nh) off sw (src-above hb sw hy rl)) an
-  echo-nb k hb nh off {e = end} a hy with ann-end nb a
-  ... | w , rl , se = ⊥-elim (no-end (echo-sends eh (IH.sends hs env cs g eh) (s₀ nb) ok₂ fr₂ ep₂ k hb (nh₂ hb nh) off se (src-above hb se hy rl)))
-
-  -- The new binder's marks are its source's.
-  plain-nb a with ann-row nb a
-  ... | pre , w , e₀ , run , _ , rl , ann-just = plain-sends eh (IH.sends hs env cs g eh) (s₀ nb) ok₂ fr₂ ep₂ (proj₁ (run-row⁺ pre run))
+  sends-nb S bo own cl {e = skip}  a = Sort.fit-skip S
+  sends-nb S bo own cl {e = pin _} a = Sort.fit-pin S
+  sends-nb S bo own cl {e = out (r , me)} a with ann-row nb a
+  ... | pre , w , e₀ , run , _ , rl , an = Sort.derive S (src-fit S bo own cl (proj₁ (run-row⁺ pre run)) rl) (ann-der an)
+  sends-nb S bo own cl {e = end} a with ann-end nb a
+  ... | w , rl , se = src-fit S bo own cl se rl
 
   OS : Opens (Src nb) (s₀ nb) cs
   OS = opens-held (ev m (elab ρ s) env) (s₀ nb) IS (IH.holds hs env cs g eh (s₀ nb) ok₂ fr₂ ep₂)
@@ -417,7 +408,7 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   fb (there i)   (here refl) = first-old i
   fb (there i)   (there J) a nx = EnvHeld.first eh i J a (λ x → nx (pastI x))
 
-  eh′ = record { bound = bd ; apart = ap ; worlds = wd ; outside = od ; echo = ec ; plain = pn ; first = fb }
+  eh′ = record { bound = bd ; apart = ap ; worlds = wd ; outside = od ; sends = sn ; first = fb }
 
   fr′ : Fresh eh′ (p ⊕ [ ix 0 ])
   fr′ = (body-fresh m ρ s env g p ok , proj₁ (Adm.bare ad fr (λ ())))

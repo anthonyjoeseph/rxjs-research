@@ -60,7 +60,7 @@ open import simultaneous.HeldComb using (ev; RunHeld; run-row; held-runs)
 open import simultaneous.Routed using (valued; Routing; r-begin; r-over)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ)
 open import denotation.Laws.Worlds using (⊑-inside)
-open import simultaneous.InstEmit using (stop; completed; subscribed; Mark)
+open import simultaneous.InstEmit using (stop; completed)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Routed using (Ex)
 import Relation.Nullary as Nl
@@ -107,8 +107,8 @@ open import simultaneous.ColdRuns using (quiet-fold; cold-covered; cold-shut; co
 open import simultaneous.ColdIdle using (cold-idle)
 open import denotation.Laws.HotInv using (lawful-hot)
 open import simultaneous.InvReads using (inv-iff)
-open import simultaneous.Sends using (Shape; sh-mark; sh-skip; sh-pin; shape; ashape; Wrap; NoWrap; Derives; d-same; d-value; d-end; d-none; d-mark; Sort;
-  plain-sort; plain-ann; own-clear; begin?)
+open import simultaneous.Sends using (Shape; sh-mark; sh-skip; sh-pin; shape; ashape; NoWrap; Derives; d-same; d-value; d-end;
+  d-none; d-mark; Sort; plain-sort; own-clear; begin?)
 open import Relation.Nullary using (yes; no)
 open import Data.Sum using ([_,_]′)
 
@@ -178,6 +178,33 @@ Outside : ∀ (Γ′ : List Set) → (∀ {X} → X ∈ Γ′ → Pos → Set) �
 Outside (_ ∷ Γ′) R (here _)  = Binders Γ′ (λ j → R (there j))
 Outside (_ ∷ Γ′) R (there i) = Outside Γ′ (λ j → R (there j)) i
 
+-- The `j`th binder is bound outside the `i`th.
+Outer : ∀ {Γ′ : List Set} {X Y} → X ∈ Γ′ → Y ∈ Γ′ → Set
+Outer (here _)  (here _)  = ⊥
+Outer (here _)  (there _) = ⊤
+Outer (there _) (here _)  = ⊥
+Outer (there i) (there j) = Outer i j
+
+outer-in : ∀ (Γ′ : List Set) (R : ∀ {X} → X ∈ Γ′ → Pos → Set) {X Y} (i : X ∈ Γ′) (j : Y ∈ Γ′) → Outer i j → ∀ {h} → R j h → Outside Γ′ R i h
+outer-in (_ ∷ Γ′) R (here _)  (here _)  () r
+outer-in (_ ∷ Γ′) R (here _)  (there j) _  r = binder Γ′ (λ k → R (there k)) j r
+outer-in (_ ∷ Γ′) R (there _) (here _)  () r
+outer-in (_ ∷ Γ′) R (there i) (there j) o  r = outer-in Γ′ (λ k → R (there k)) i j o r
+
+-- WHAT HOLDS OF A BINDER WHEN IT HOLDS OF THE ONES OUTSIDE IT HOLDS OF
+-- EVERY BINDER.
+outer-ind : ∀ {Γ′ : List Set} (P : ∀ {X} → X ∈ Γ′ → Set)
+          → (∀ {X} (i : X ∈ Γ′) → (∀ {Y} (j : Y ∈ Γ′) → Outer i j → P j) → P i)
+          → ∀ {X} (i : X ∈ Γ′) → P i
+outer-ind {_ ∷ Γ′} P st = go
+  where
+    tl : ∀ {X} (k : X ∈ Γ′) → P (there k)
+    tl = outer-ind (λ k → P (there k)) (λ k ih → st (there k) λ { (here _) () ; (there j) o → ih j o })
+
+    go : ∀ {X} (i : X ∈ _ ∷ Γ′) → P i
+    go (here eq) = st (here eq) λ { (here _) () ; (there j) _ → tl j }
+    go (there k) = tl k
+
 -- WHAT A ROW UNDER A HOT ROW CARRIES: nothing shown (`quiet`, under a
 -- silent row), a begin of the hot row's instant (`begins`, under a
 -- begin), or a mark (`marks`, under a mark).  A row under one sends no
@@ -206,14 +233,6 @@ data FitsS : Kind → Shape → Set where
   s-pin   : ∀ {k r} → FitsS k (sh-pin r)
   s-begin : ∀ {n} → FitsS (begins n) (sh-mark begin n)
   s-mark  : ∀ {m n} → FitsS marks (sh-mark m n)
-
-fits-i : ∀ {A k} (e : Ev (IE A)) → FitsS k (shape e) → FitsI k e
-fits-i skip                         s-skip  = i-skip
-fits-i (pin _)                      s-pin   = i-pin
-fits-i (out (instEmit (mark _) _))  s-begin = i-begin
-fits-i (out (instEmit (mark _) _))  s-mark  = i-mark
-fits-i (out (instEmit (value _) _)) ()
-fits-i end                          ()
 
 -- An annotated row not off its kind fits it.
 fits-or : ∀ {X} k (e : Ev (AIE X)) → (Nl.¬ Fits k e → ⊥) → FitsS k (ashape e)
@@ -285,14 +304,14 @@ record EnvHeld {Γ Δ} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env :
     apart : ∀ {X Y} (i : X ∈ Γ) (j : Y ∈ Γ) {y e} → Ann (bound i) y e → AShown e → Nl.¬ Gap (bound j) y
     worlds : ∀ {X} (i : X ∈ Γ) {y e} → Ann (bound i) y e → W (Outside Γ (λ j → Rows (bound j)) i) (Bound.at (bound i) ⊕ [ ix 1 ]) y
     outside : ∀ {X} (i : X ∈ Γ) {h} → Outside Γ (λ j → Rows (bound j)) i h → Hots (Bound.env (bound i)) h
-    -- Under a row its source did not subscribe under, a binder's rows fit
-    -- what the binders bound outside it send there.  The row premise is
-    -- needed: under the value of `of` read as the outermost binder no
-    -- binder sends anything, and the value fits no mark.
-    echo : ∀ {X} (i : X ∈ Γ) k {h} → Outside Γ (λ j → Rows (bound j)) i h → Nl.¬ (h ⊑ Bound.at (bound i)) → (∀ {y} → Outside Γ (Off (λ j → Ann (bound j)) k h) i y → ⊥)
-         → ∀ {y e} → Ann (bound i) y e → h ⊑ y → Fits k e
-    -- A binder's source is elaborated, not wrapped.
-    plain : ∀ {X} (i : X ∈ Γ) {y r m n} → Ann (bound i) y (out (r , just (instEmit (mark m) n))) → Nl.¬ Wrap m
+    -- A BINDER'S ROWS ARE OF EVERY SORT its outer binders' rows are and
+    -- its own world's rows are, clear wherever no outer binder's row
+    -- lies strictly below.
+    sends : ∀ {X} (i : X ∈ Γ) (S : Sort)
+          → (∀ {Y} (j : Y ∈ Γ) → Outer i j → ∀ {y e} → Ann (bound j) y e → Sort.Fit S y (ashape e))
+          → (∀ {y} s → NoWrap s → W (λ _ → ⊥) (Bound.at (bound i)) y → Sort.Fit S y s)
+          → (∀ {w} → (∀ {h} → Outside Γ (λ j → Rows (bound j)) i h → w ⊑ h → h ⊑ w) → Sort.Clear S w)
+          → ∀ {y e} → Ann (bound i) y e → Sort.Fit S y (ashape e)
     -- A BINDER'S BEGIN OF A BINDER TIMER'S INSTANT, outside the exempt
     -- instants, HAS A BEGIN OF ITS NAME AT OR BEFORE IT, BEFORE THE END.
     first : ∀ {X Y} (i : X ∈ Γ) (J : Y ∈ Γ) {b r n} → Ann (bound i) b (out (r , just (instEmit (mark begin) n))) → Nl.¬ ExI cs b
@@ -380,35 +399,38 @@ SendsD {Γ} {env = env} eh d = ∀ (S : Sort) p → Ok (Hots env) p → Fresh eh
   → (∀ {w} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ w) → Sort.Clear S w)
   → ∀ {y e} → enter d p y e → Sort.Fit S y (shape e)
 
--- A STREAM ECHOES ITS BINDERS: under a binder's row it did not subscribe
--- under, its rows fit what the binders send there.
-EchoD : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → ∀ {A} → Den (IE A) → Set
-EchoD {Γ} {env = env} eh d = ∀ p → Ok (Hots env) p → Fresh eh p → Early p
-  → ∀ k {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → Nl.¬ (h ⊑ p)
-  → (∀ {y} → Binders Γ (Off (λ j → Ann (EnvHeld.bound eh j)) k h) y → ⊥)
-  → ∀ {y e} → enter d p y e → h ⊑ y → FitsI k e
+-- A binder's row of the shape a kind admits fits the kind.
+fits-a : ∀ {X k} (e : Ev (AIE X)) → FitsS k (ashape e) → Fits k e
+fits-a skip                                    s-skip  = f-skip
+fits-a (pin _)                                 s-pin   = f-pin
+fits-a (out (_ , just (instEmit (mark _) _)))  s-begin = f-begin
+fits-a (out (_ , just (instEmit (mark _) _)))  s-mark  = f-mark
+fits-a (out (_ , just (instEmit (value _) _))) ()
+fits-a (out (_ , nothing))                     ()
+fits-a end                                     ()
 
--- A STREAM SENDS NO TOP-LEVEL MARK.
-PlainD : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → ∀ {A} → Den (IE A) → Set
-PlainD {env = env} eh d = ∀ p → Ok (Hots env) p → Fresh eh p → Early p → ∀ {y mk n} → enter d p y (out (instEmit (mark mk) n)) → Nl.¬ Wrap mk
-
--- ECHOING IS SENDING ROWS UNDER `h` OF ITS KIND: a binder's row there
--- is off the kind or fits it, and no binder's row lies above the
--- stream's own world.
-echo-sends : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) {A} {d : Den (IE A)}
-           → SendsD eh d → EchoD eh d
-echo-sends {Γ} eh sd p ok fr ep k {h} hb nh off {e = e} x hy =
-  fits-i e (sd (echo-sort k h) p ok fr ep bind (λ _ _ w hw → ⊥-elim (own-clear (proj₂ ok) (Binds.bh-env eh hb) nh w hw)) (λ f → f hb) x hy)
+-- UNDER A ROW ITS SOURCE DID NOT SUBSCRIBE UNDER, A BINDER'S ROWS FIT
+-- what the binders bound outside it send there.  The row premise is
+-- needed: under the value of `of` read as the outermost binder no
+-- binder sends anything, and the value fits no mark.
+echo-of : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) {X} (i : X ∈ Γ) k {h}
+        → Outside Γ (λ j → Rows (EnvHeld.bound eh j)) i h → Nl.¬ (h ⊑ Bound.at (EnvHeld.bound eh i))
+        → (∀ {y} → Outside Γ (Off (λ j → Ann (EnvHeld.bound eh j)) k h) i y → ⊥)
+        → ∀ {y e} → Ann (EnvHeld.bound eh i) y e → h ⊑ y → Fits k e
+echo-of {Γ} eh i k {h} hb nh off {e = e} a hy =
+  fits-a e (EnvHeld.sends eh i (echo-sort k h) bo own (λ f → f hb) a hy)
   where
-    bind : ∀ {X} (j : X ∈ Γ) {y e} → Ann (EnvHeld.bound eh j) y e → h ⊑ y → FitsS k (ashape e)
-    bind j {e = e} a hy′ = fits-or k e λ nf → off (binder Γ (Off (λ i → Ann (EnvHeld.bound eh i)) k h) j (e , a , hy′ , nf))
+    bo : ∀ {Y} (j : Y ∈ Γ) → Outer i j → ∀ {y e} → Ann (EnvHeld.bound eh j) y e → h ⊑ y → FitsS k (ashape e)
+    bo j o {e = e′} a′ hy′ = fits-or k e′ λ nf → off (outer-in Γ (Off (λ j′ → Ann (EnvHeld.bound eh j′)) k h) i j o (e′ , a′ , hy′ , nf))
 
--- SENDING NO TOP-LEVEL MARK IS SENDING ROWS OF THE PLAIN SORT: the
--- binders send none.
-plain-sends : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) {A} {d : Den (IE A)}
-            → SendsD eh d → PlainD eh d
-plain-sends eh sd p ok fr ep x =
-  sd plain-sort p ok fr ep (λ j {e = e} a → plain-ann {t = Ann (EnvHeld.bound eh j)} (EnvHeld.plain eh j) e a) (λ _ nw _ → nw) (λ _ → tt) x
+    own : ∀ {y} s → NoWrap s → W (λ _ → ⊥) (Bound.at (EnvHeld.bound eh i)) y → h ⊑ y → FitsS k s
+    own _ _ w hw = ⊥-elim (own-clear (proj₂ (Bound.ok (EnvHeld.bound eh i))) (EnvHeld.outside eh i hb) nh w hw)
+
+-- A BINDER SENDS NO TOP-LEVEL MARK: nor do the ones outside it.
+plain-of : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) {X} (i : X ∈ Γ)
+         → ∀ {y e} → Ann (EnvHeld.bound eh i) y e → NoWrap (ashape e)
+plain-of eh = outer-ind (λ i → ∀ {y e} → Ann (EnvHeld.bound eh i) y e → NoWrap (ashape e))
+                        (λ i ih → EnvHeld.sends eh i plain-sort (λ j o {y} {e} → ih j o {y} {e}) (λ _ nw _ → nw) (λ _ → tt))
 
 -- A binder's annotated row is a hot row: its hot is read past it.
 ann-hot : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) {X} (i : X ∈ Γ) {n x}

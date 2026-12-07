@@ -59,7 +59,7 @@ open import simultaneous.LaneTot using (module LaneTot)
 open import simultaneous.LaneQueued using (module Queued)
 open import simultaneous.TrackHeld using (module CombTrack)
 open import simultaneous.LaneFirst using (same; pos-inj; in-binders; begin-holds; module LaneFirst)
-open import simultaneous.HeldBase using (under-root; binder)
+open import simultaneous.HeldBase using (under-root; binder; plain-of)
 open import simultaneous.TrackShows using (Jt; pos)
 open import simultaneous.HeldRead using (Rl; Src; ann-end; module AnnConn)
 open import simultaneous.TimerFirst using (module TimerFirst)
@@ -629,7 +629,7 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
       opens : ∀ y₁ (a₁ : AIE X) → Ann b y₁ (out a₁) → TF.Opens y₁ (proj₂ a₁) → instant y₁ ≡ I → TF.Earliest I y₁ → ⊥
       opens y₁ (r , _) r₁ (TF.o-begin refl) i₁ fst = κ (y₁ , _ , r₁ , refl , i₁ , least fst)
-      opens y₁ (r , _) r₁ TF.o-sub          i₁ _   = EnvHeld.plain eh J r₁ w-sub
+      opens y₁ (r , _) r₁ TF.o-sub          i₁ _   = plain-of eh J r₁ w-sub
 
   -- A READER'S BEGIN OF A BINDER TIMER'S INSTANT COPIES A BINDER ROW
   -- HOLDING THE INSTANT before or past it, whose tracker reports it first.

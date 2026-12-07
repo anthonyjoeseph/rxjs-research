@@ -137,7 +137,7 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
               → ∀ {y e′} → RV.Lane op Q a y e′ → h ⊑ y → FitsI k e′
 
     -- UNDER A BINDER'S SILENT ROW OF A TIMER BINDER'S INSTANT EVERY BINDER
-    -- ROW IS SILENT: a binder bound inside echoes it (`EnvHeld.echo`), one
+    -- ROW IS SILENT: a binder bound inside echoes it (`echo-of`), one
     -- bound outside has its rows outside its world.
     silent-under : ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
                  → ∀ {Y} (Js : Y ∈ Γ) {y e′} → Proper (Ann (EnvHeld.bound eh Js)) y e′ → Silent e′ → instant y ≡ cascade t e l
