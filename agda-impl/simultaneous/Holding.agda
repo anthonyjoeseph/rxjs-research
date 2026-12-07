@@ -165,7 +165,7 @@ beyond : Pos → Pos → Pos
 beyond (i ∙ _) (j ∙ _) = cascade (suc (timeOf i + timeOf j)) root last ∙ []
 
 beyond-after : ∀ c q → c ≺ beyond c q
-beyond-after (frame ∙ _)         _       = tt
+beyond-after (frame ∙ _)         (_ ∙ _) = tt
 beyond-after (cascade t e l ∙ p) (j ∙ _) = bump (ℕ-lt (s≤s (m≤m+n t (timeOf j))))
   where
     bump : ∀ {c r s} → c ≡ lt → T (isLt (lexi (lexi c r) s))
