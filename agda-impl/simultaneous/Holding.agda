@@ -523,7 +523,10 @@ batch-home {A} o {q} {vs} {p} xb = at (batch-release o xb)
                 sub : (Σ Pos λ s₁ → Σ Pos λ m₁ → X s₁ (out (instEmit (mark Marks.subscribed) m₁)) × s₁ ≺ k) → ⊥
                 sub (s₁ , m₁ , x₁ , sk) with ∈-++⁻ rx (run-has fu mk x₁ tt tt (≺→≼ {s₁} {k} sk) (∈-++⁺ʳ rx (here refl)))
                 ... | inj₁ sm         = late-sub o mrx lf sm
-                ... | inj₂ (here ())
+                ... | inj₂ (here e)   = ≺-absurd {k} {k} kk kk
+                  where
+                    kk : k ≺ k
+                    kk = subst (_≺ k) (cong proj₁ e) sk
                 ... | inj₂ (there ())
             lat true lte = idle (run-tail rx mk)
               where
