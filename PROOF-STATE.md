@@ -300,15 +300,29 @@ follows its value's open. Settled by proofs, or a program refuting one.
 
 Members: `lane-quiet`, `outer-quiet`, `close-quiet`, `react-begun`, `close-follows`, `opener-split`, `late-open-met`.
 
+#### A REPORTED BEGIN RELEASES NOTHING
+
+Untried, needs a scan-state invariant: a binder begin's tracker row never
+unparks lanes (parked > 0 ⇒ some route holds the instant). `Derives`
+forbids a begin causing a stop, so a refutation restates the sort's law.
+
+Members: `report-begin`.
+
 #### WHAT AN ELABORATED PROGRAM SENDS
 
-One law per former (`simultaneous.Sends.Sort`): rows of a sort in its
-children, binders and own world give rows of that sort. Open: whether a
-row a former derives lies above its cause or below a clear one — flatMap's
-stops at tracker rows, a connect's annotated gaps, a lane under its value.
-Settled per leaf, or by a derived row the sort's fields cannot place.
+One law per former (`simultaneous.Sends.Sort`). Open: whether a derived
+row lies below a clear cause — a branch row under its σ row, a tracker
+stop under its binder row, a drop under the binder's end, a connect's
+annotated gaps. Settled per leaf via Disj of the σ worlds.
 
-Members: `sends-connected`, `sends-connect`, `sends-flatMap`, `sends-cold`.
+Members: `sends-connected`, `sends-connect`, `branch-fit`, `branch-clear`, `report-clear`, `drop-sends`, `source-end`.
+
+#### COLD TIMERS IN THEIR OWN WORLD
+
+Positional: `ColdFew.Fresh` keeps only `p ⊑ e` of a timer's creator.
+Settled by carrying `W⁼ ⊥` for the creator through the leaf analysis.
+
+Members: `cold-world`.
 
 #### THE BATCH RANK
 

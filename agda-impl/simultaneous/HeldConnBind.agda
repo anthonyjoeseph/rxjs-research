@@ -254,13 +254,13 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
 
   sends-nb : ∀ (S : Sort) → (∀ {Y} (j : Y ∈ Γ) {y e} → Ann (EnvHeld.bound eh j) y e → Sort.Fit S y (ashape e))
            → (∀ {y} s → NoWrap s → W (λ _ → ⊥) p y → Sort.Fit S y s)
-           → (∀ {w} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ w) → Sort.Clear S w)
+           → (∀ {w y} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y)
            → ∀ {y e} → Ann nb y e → Sort.Fit S y (ashape e)
 
   sn : ∀ {X} (i : X ∈ A ∷ Γ) (S : Sort)
      → (∀ {Y} (j : Y ∈ A ∷ Γ) → Outer i j → ∀ {y e} → Ann (bd j) y e → Sort.Fit S y (ashape e))
      → (∀ {y} s → NoWrap s → W (λ _ → ⊥) (Bound.at (bd i)) y → Sort.Fit S y s)
-     → (∀ {w} → (∀ {h} → Outside (A ∷ Γ) (λ j → Rows (bd j)) i h → w ⊑ h → h ⊑ w) → Sort.Clear S w)
+     → (∀ {w y} → (∀ {h} → Outside (A ∷ Γ) (λ j → Rows (bd j)) i h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y)
      → ∀ {y e} → Ann (bd i) y e → Sort.Fit S y (ashape e)
   sn (here refl) S bo own cl = sends-nb S (λ j → bo (there j) tt) own cl
   sn (there i)   S bo own cl = EnvHeld.sends eh i S (λ j o → bo (there j) o) own cl
@@ -284,10 +284,10 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   -- binder's row lies strictly below a source row.
   src-fit : ∀ S → (∀ {Y} (j : Y ∈ Γ) {y e} → Ann (EnvHeld.bound eh j) y e → Sort.Fit S y (ashape e))
           → (∀ {y} s → NoWrap s → W (λ _ → ⊥) p y → Sort.Fit S y s)
-          → (∀ {w} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ w) → Sort.Clear S w)
+          → (∀ {w y} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y)
           → ∀ {y w e₀} → Src nb w e₀ → w ⊑ y → Sort.Fit S y (shape e₀)
   src-fit S bo own cl sw wy =
-    Sort.down S (cl λ hb wh → src-above hb sw (⊑-refl _) wh)
+    Sort.down S (cl λ hb wh _ → src-above hb sw (⊑-refl _) wh)
       (IH.sends hs env cs g eh S (s₀ nb) ok₂ fr₂ ep₂ bo (λ s nw w′ → own s nw (w-in ps₀ w′)) cl sw) wy
     where
       ps₀ : W⁼ (λ _ → ⊥) p (s₀ nb)

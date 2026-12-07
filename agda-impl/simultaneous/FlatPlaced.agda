@@ -93,11 +93,25 @@ module ScanSent {B : Set} (op : FlatOp) (d : Den (Maybe (Input B))) (P : Pos) wh
   Shows : EmissionSet (IE B)
   Shows = enter (Op.flatMap (mergeᶠ nothing) (λ x → Op.of (proj₂ x)) Sc) P
 
+  -- With the step's state, and the row among what that step sent.
+  sent-in : ∀ {y v} → Shows y (out v)
+          → Σ Pos λ q → Σ (Maybe (Input B)) λ x → Σ (Out B) λ st → enter d P q (out x) × v ∈ proj₂ (react op st x)
+          × Σ ℕ λ j → y ≡ (q ⊕ [ ix 1 ]) ⊕ [ ix j ]
+  sent-in r with merge-out (λ x → Op.of (proj₂ x)) Sc P r
+  ... | q , st , sq , (l , _) , _ with scan-out (react op) init d P sq
+  ...   | st₀ , x , dq , refl = q , x , st₀ , dq , of-mem (q ⊕ [ ix 1 ]) 0 _ l , of-ix (q ⊕ [ ix 1 ]) 0 _ l
+
   sent-at : ∀ {y v} → Shows y (out v)
           → Σ Pos λ q → Σ (Maybe (Input B)) λ x → enter d P q (out x) × Sent x v × Σ ℕ λ j → y ≡ (q ⊕ [ ix 1 ]) ⊕ [ ix j ]
-  sent-at r with merge-out (λ x → Op.of (proj₂ x)) Sc P r
-  ... | q , st , sq , (l , _) , _ with scan-out (react op) init d P sq
-  ...   | st₀ , x , dq , refl = q , x , dq , react-sent op st₀ x (of-mem (q ⊕ [ ix 1 ]) 0 _ l) , of-ix (q ⊕ [ ix 1 ]) 0 _ l
+  sent-at r with sent-in r
+  ... | q , x , st , dq , iv , jy = q , x , dq , react-sent op st x iv , jy
+
+  -- THE SCAN ENDS WHERE ITS SOURCE DOES, when no lane ends past it.
+  end-from : (∀ {q a} → enter d P q (out a) → Ended (enter d P) ((q ⊕ [ ix 1 ]) ⊕ [ last ]) → ⊥) → ∀ {k} → Shows k end → enter d P k end
+  end-from fl r with merge-end (λ x → Op.of (proj₂ x)) Sc P r
+  ... | inj₁ (Scan.send h , _) = h
+  ... | inj₂ (q , st , sq , (l , _) , c₀ , (Scan.send h₀ , _) , c₀k) with scan-out (react op) init d P sq | of-end (q ⊕ [ ix 1 ]) 0 _ l
+  ...   | _ , _ , dq , _ | refl = ⊥-elim (fl dq (c₀ , h₀ , c₀k))
 
 -- THE SCAN'S ROWS, over any source: each value one lane below a branch
 -- value's row, each end the source's or a lane's past it.
@@ -117,10 +131,7 @@ module ScanPlaced {B : Set} (op : FlatOp) (d : Den (Maybe (Input B))) (P : Pos) 
   done-at (_ , _ , _ , s , _) = no-done s
 
   end-at : ∀ {k} → Shows k end → F k
-  end-at r with merge-end (λ x → Op.of (proj₂ x)) Sc P r
-  ... | inj₁ (Scan.send h , _) = fe h
-  ... | inj₂ (q , st , sq , (l , _) , c₀ , (Scan.send h₀ , _) , c₀k) with scan-out (react op) init d P sq | of-end (q ⊕ [ ix 1 ]) 0 _ l
-  ...   | _ , _ , dq , _ | refl = ⊥-elim (fl dq (c₀ , h₀ , c₀k))
+  end-at r = fe (end-from fl r)
 
   placed : Placed F Shows
   placed r s-value = value-at (sent-at r)

@@ -85,23 +85,24 @@ data Derives : Shape → Shape → Set where
   d-none  : ∀ {s} → NoWrap s → Derives sh-none s
   d-mark  : ∀ {m n m′ n′} → Nl.¬ (m ≡ begin) → Nl.¬ Wrap m′ → Derives (sh-mark m n) (sh-mark m′ n′)
 
--- A SORT OF ROW.  `Clear` marks the positions a row may move below:
--- a row derived under its cause, at a clear cause, keeps the sort.
+-- A SORT OF ROW.  `Clear w y`: a row may move from `w` down to `y`.
+-- A row derived under its cause keeps the sort when nothing between
+-- them stops it.
 record Sort : Set₁ where
   field
     Fit    : Pos → Shape → Set
-    Clear  : Pos → Set
+    Clear  : Pos → Pos → Set
     fit-skip : ∀ {y} → Fit y sh-skip
     fit-pin  : ∀ {y r} → Fit y (sh-pin r)
     derive : ∀ {y s′ s} → Fit y s′ → Derives s′ s → Fit y s
     up     : ∀ {y y′ s} → Fit y′ s → y ⊑ y′ → Fit y s
-    down   : ∀ {w y s} → Clear w → Fit w s → w ⊑ y → Fit y s
+    down   : ∀ {w y s} → Clear w y → Fit w s → w ⊑ y → Fit y s
 
 -- NOTHING SENT AT THE TOP LEVEL is a sort.
 plain-sort : Sort
 plain-sort = record
   { Fit    = λ _ s → NoWrap s
-  ; Clear  = λ _ → ⊤
+  ; Clear  = λ _ _ → ⊤
   ; fit-skip = tt
   ; fit-pin  = tt
   ; derive = der

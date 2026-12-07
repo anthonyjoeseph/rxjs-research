@@ -28,7 +28,7 @@ open import denotation.Laws.Worlds using (InvAt; W; step; here; inW; plain-ix; p
 open import Data.List.Relation.Unary.All using (All)
 import Data.List.Relation.Unary.All.Properties as AllP
 open import denotation.Position using (_∙_; instant; inside; cascade) renaming (tick to tickᵖ)
-open import simultaneous.ColdFew using (fresh-past)
+open import simultaneous.ColdFew using (fresh-past) renaming (Fresh to CFresh)
 open import denotation.EmissionSet using (Ev; skip; pin; module Op; module Connecting)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import simultaneous.HeldIn using (HeldIn)
@@ -263,12 +263,12 @@ fits-der s-mark  (d-mark _ _)   = s-mark
 echo-sort : Kind → Pos → Sort
 echo-sort k h = record
   { Fit      = λ y s → h ⊑ y → FitsS k s
-  ; Clear    = λ w → w ⊑ h → h ⊑ w
+  ; Clear    = λ w y → w ⊑ h → h ⊑ y → h ⊑ w
   ; fit-skip = λ _ → s-skip
   ; fit-pin  = λ _ → s-pin
   ; derive   = λ f d hy → fits-der (f hy) d
   ; up       = λ f yy hy → f (⊑-trans hy yy)
-  ; down     = λ {w} c f wy hy → [ f , (λ wh → f (c wh)) ]′ (⊑-cmp h w hy wy) }
+  ; down     = λ {w} c f wy hy → [ f , (λ wh → f (c wh hy)) ]′ (⊑-cmp h w hy wy) }
 
 -- A stream showing nothing sends every sort.
 quiet-sends : ∀ {A} {t : EmissionSet (IE A)} → (∀ {y e} → t y e → Visible e → ⊥) → ∀ (S : Sort) {y e} → t y e → Sort.Fit S y (shape e)
@@ -310,7 +310,7 @@ record EnvHeld {Γ Δ} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env :
     sends : ∀ {X} (i : X ∈ Γ) (S : Sort)
           → (∀ {Y} (j : Y ∈ Γ) → Outer i j → ∀ {y e} → Ann (bound j) y e → Sort.Fit S y (ashape e))
           → (∀ {y} s → NoWrap s → W (λ _ → ⊥) (Bound.at (bound i)) y → Sort.Fit S y s)
-          → (∀ {w} → (∀ {h} → Outside Γ (λ j → Rows (bound j)) i h → w ⊑ h → h ⊑ w) → Sort.Clear S w)
+          → (∀ {w y} → (∀ {h} → Outside Γ (λ j → Rows (bound j)) i h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y)
           → ∀ {y e} → Ann (bound i) y e → Sort.Fit S y (ashape e)
     -- A BINDER'S BEGIN OF A BINDER TIMER'S INSTANT, outside the exempt
     -- instants, HAS A BEGIN OF ITS NAME AT OR BEFORE IT, BEFORE THE END.
@@ -396,7 +396,7 @@ SendsD : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : D
 SendsD {Γ} {env = env} eh d = ∀ (S : Sort) p → Ok (Hots env) p → Fresh eh p → Early p
   → (∀ {X} (j : X ∈ Γ) {y e} → Ann (EnvHeld.bound eh j) y e → Sort.Fit S y (ashape e))
   → (∀ {y} s → NoWrap s → W (λ _ → ⊥) p y → Sort.Fit S y s)
-  → (∀ {w} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ w) → Sort.Clear S w)
+  → (∀ {w y} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y)
   → ∀ {y e} → enter d p y e → Sort.Fit S y (shape e)
 
 -- A binder's row of the shape a kind admits fits the kind.
@@ -515,11 +515,44 @@ record IH (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X �
     first  : ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → FirstD eh (ev m (elab ρ o) env)
     sends  : ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → SendsD eh (ev m (elab ρ o) env)
 
+-- A COLD'S TIMER ROWS LIE IN ITS OWN WORLD: each fired instant's timer
+-- was set at a row of the cold's own world, its subscribe burst or an
+-- earlier fired instant.
+postulate
+  cold-world : ∀ m {Δ A} (c : Timeline A) (env : DenEnv Δ) p {y e} → enter (ev m (coldˢ c) env) p y e → CFresh p (instant y)
+             → W (λ _ → ⊥) p y
+
+-- A ROW UNDER A PLAIN STEP OF A SUBSCRIPTION IS ITS OWN: no binder row
+-- lies below a world row.
+own-burst : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) (S : Sort) p → Ok (Hots env) p
+          → (∀ {y} s → NoWrap s → W (λ _ → ⊥) p y → Sort.Fit S y s)
+          → (∀ {w y} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y)
+          → ∀ {l} zs {s} → Plain l → NoWrap s → Sort.Fit S (p ⊕ (l ∷ zs)) s
+own-burst eh S p ok own cl {l} zs pl nw =
+  Sort.down S (cl λ {h} hb wh _ → ⊥-elim (proj₂ ok (Binds.bh-env eh hb) (step here pl) (⊑-inside {p ⊕ [ l ]} {h} wh)))
+    (own _ nw (step here pl)) (zs , sym (⊕-assoc p [ l ] zs))
+
+-- A COLD'S ROW IS ITS OWN: in its subscribe burst, or in its own world.
+cold-fit : ∀ m {Γ Δ A} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} (c : Timeline A) (env : DenEnv Δ) {cs} (eh : EnvHeld ρ env cs) (S : Sort) p
+         → Ok (Hots env) p
+         → (∀ {y} s → NoWrap s → W (λ _ → ⊥) p y → Sort.Fit S y s)
+         → (∀ {w y} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y)
+         → ∀ {y e} → enter (ev m (coldˢ c) env) p y e → ColdRow p y e → Sort.Fit S y (shape e)
+cold-fit m c env eh S p ok own cl x (now-value pl zs) = own-burst eh S p ok own cl zs pl tt
+cold-fit m c env eh S p ok own cl x (now-end pl zs)   = own-burst eh S p ok own cl zs pl tt
+cold-fit m c env eh S p ok own cl x (step-begin f)    = own _ (λ ()) (cold-world m c env p x f)
+cold-fit m c env eh S p ok own cl x (step-value f)    = own _ tt (cold-world m c env p x f)
+cold-fit m c env eh S p ok own cl x (step-over f)     = own _ (λ ()) (cold-world m c env p x f)
+cold-fit m c env eh S p ok own cl x (step-end f)      = own _ tt (cold-world m c env p x f)
+
 -- EACH FORMER SENDS ROWS OF EVERY SORT its children send: a row it
 -- shows is its own, a read binder's, or derived from a child's.
-postulate
-  sends-cold : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (c : Timeline A) (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs)
-             → SendsD eh (ev m (elab ρ (cold c)) env)
+sends-cold : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (c : Timeline A) (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs)
+           → SendsD eh (ev m (elab ρ (cold c)) env)
+sends-cold m ρ c env cs g eh S p ok fr ep bo own cl {e = skip}  x = Sort.fit-skip S
+sends-cold m ρ c env cs g eh S p ok fr ep bo own cl {e = pin _} x = Sort.fit-pin S
+sends-cold m ρ c env cs g eh S p ok fr ep bo own cl {e = out _} x = cold-fit m c env eh S p ok own cl x (cold-rows m c env p x tt)
+sends-cold m ρ c env cs g eh S p ok fr ep bo own cl {e = end}   x = cold-fit m c env eh S p ok own cl x (cold-rows m c env p x tt)
 
 ------------------------------------------------------------------------
 -- The formers
@@ -764,11 +797,11 @@ sends-take-den : ∀ {A : Set} incl (kp : A → Bool) (d : Den (IE A)) {Γ Δ} {
                  (eh : EnvHeld ρ env cs) → InvD (Hots env) d → SendsD eh d → SendsD eh (Op.takeWhile incl (passes kp) d)
 sends-take-den incl kp d eh iv sd S p ok fr ep bd own cl (TakeWhile.pass t _ _ , _) = sd S p ok fr ep bd own cl t
 sends-take-den incl kp d eh iv sd S p ok fr ep bd own cl (TakeWhile.fail {q = q} {a = instEmit (value _) _} t _ _ _ , _) =
-  Sort.down S (cl λ {h} hb qh → ⊥-elim (proj₂ ok (Binds.bh-env eh hb) (InvAt.world (iv p ok) t) (⊑-inside {q} {h} qh)))
+  Sort.down S (cl λ {h} hb qh _ → ⊥-elim (proj₂ ok (Binds.bh-env eh hb) (InvAt.world (iv p ok) t) (⊑-inside {q} {h} qh)))
     (sd S p ok fr ep bd own cl t) (⊑-snoc⁺ q)
 sends-take-den incl kp d eh iv sd S p ok fr ep bd own cl (TakeWhile.fail {a = instEmit (mark _) _} t () _ _ , _)
 sends-take-den incl kp d eh iv sd S p ok fr ep bd own cl (TakeWhile.stop {q = q} {a = instEmit (value _) _} t _ _ , _) =
-  Sort.down S (cl λ {h} hb qh → ⊥-elim (proj₂ ok (Binds.bh-env eh hb) (InvAt.world (iv p ok) t) (⊑-inside {q} {h} qh)))
+  Sort.down S (cl λ {h} hb qh _ → ⊥-elim (proj₂ ok (Binds.bh-env eh hb) (InvAt.world (iv p ok) t) (⊑-inside {q} {h} qh)))
     (Sort.derive S (sd S p ok fr ep bd own cl t) (d-value tt)) (⊑-snoc⁺ q)
 sends-take-den incl kp d eh iv sd S p ok fr ep bd own cl (TakeWhile.stop {a = instEmit (mark _) _} t () _ , _)
 sends-take-den incl kp d eh iv sd S p ok fr ep bd own cl (TakeWhile.step t _ , _)   = sd S p ok fr ep bd own cl t
