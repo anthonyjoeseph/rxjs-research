@@ -35,7 +35,7 @@ open import simultaneous.InstEmit using (instEmit; mark; value; begin; stop; ove
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.Relations using (Met)
-open import simultaneous.Routed using (Held; ExI; exI-root; exI-ext; ex-exI; Carried; nm; cnt; nameOf; c-value; c-end; cl-end; root-inj)
+open import simultaneous.Routed using (Held; ExI; exI-root; ex-exI; Carried; nm; cnt; nameOf; c-value; c-end; cl-end; root-inj)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Counts using (idle-row)
 open import simultaneous.Project using (run-prefix)

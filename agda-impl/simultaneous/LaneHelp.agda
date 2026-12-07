@@ -31,7 +31,6 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; over; stop; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Readings using (rootOf)
-open import simultaneous.Routed using (ExI; atI; pastI)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldComb using (ev; past)
 open import simultaneous.FlatLanes using (BProj; module BProj; keep; drop; tagged; brTag)
