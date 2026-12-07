@@ -37,6 +37,17 @@ open import simultaneous.HeldComb using (ev)
 open import simultaneous.HeldBase using (EnvHeld; Bound; Ann; Outside; IH; ih; FirstBegun; FirstD;
   root-inst; under-root; apart-at; module Binds; Fresh; SendsD)
 open import simultaneous.HeldRead using (read-at; Joined; Src; s₀; held-src; nameOf-rl; module AnnConn)
+open import simultaneous.HeldRead using (read-end-at; ann-row; ann-just)
+open import simultaneous.HeldComb using () renaming (run-row to run-row⁺)
+open import simultaneous.HeldBase using (Binders; Rows; ann-hot; ann-hot-end)
+open import simultaneous.Sends using (Sort; shape; ashape; sh-end; sh-mark; Derives; d-same; d-value; d-none; d-mark; begin?)
+open import denotation.EmissionSet using (skip; pin)
+open import denotation.Laws.Worlds using (join; here; step; plain-last; ⊑-cmp; ⊑-snoc; ⊑-refl)
+open import simultaneous.InstEmit using (value)
+open import Data.Sum using (_⊎_)
+open import Data.Empty using (⊥-elim)
+open import denotation.Laws.Worlds using (Ok; Hots)
+open import simultaneous.Sends using (NoWrap)
 open import simultaneous.HeldBack using (src-ann)
 open import simultaneous.Layers using (run-row)
 open import simultaneous.HeldScanned using (run-before)
@@ -210,9 +221,65 @@ first-connected (just n) ρ i env cs g eh p ok fr ep = ReadBegun.first eh i fr
 -- A READ OF A BINDER SENDS ROWS OF EVERY SORT ITS BINDERS SEND: it shows
 -- the binder's own rows, each a sort's when the binder's annotated row
 -- is, under the binder's rows.
-postulate
-  sends-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ) (env : DenEnv Δ) cs → GoodEnv env
-                  → (eh : EnvHeld ρ env cs) → SendsD eh (ev m (elab ρ (connected i)) env)
+read-sends : ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ) (env : DenEnv Δ) {cs} (eh : EnvHeld ρ env cs) (S : Sort) p
+           → Ok (Hots env) p
+           → (∀ {X} (j : X ∈ Γ) {y e} → Ann (EnvHeld.bound eh j) y e → Sort.Fit S y (ashape e))
+           → (∀ {y} s → NoWrap s → W (λ _ → ⊥) p y → Sort.Fit S y s)
+           → (∀ {w y} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y)
+           → ∀ {y e} → enter (RD (lookup env (ρ (∈-map⁺ AIE i)))) p y e → Sort.Fit S y (shape e)
+read-sends {Γ} ρ i env eh S p ok bo own cl {y} {e} r = row e r
+  where
+    b = EnvHeld.bound eh i
+
+    -- No binder row lies at or below a row the reader joins.
+    no : ∀ {q h} → Hots env q → p ≺ q → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → (q ⊕ [ sub p ]) ⊑ h → ⊥
+    no {q} {h} hq pq hb jh = proj₂ ok (Binds.bh-env eh hb) (join (inj₁ hq) here pq) (⊑-inside {q ⊕ [ sub p ]} {h} jh)
+
+    clear : ∀ {q} → Hots env q → p ≺ q → (q ⊕ [ sub p ]) ⊑ y → Sort.Clear S q y
+    clear {q} hq pq jy = cl λ {h} hb _ hy → cmp hb (⊑-cmp h (q ⊕ [ sub p ]) hy jy)
+      where
+        cmp : ∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → h ⊑ (q ⊕ [ sub p ]) ⊎ (q ⊕ [ sub p ]) ⊑ h → h ⊑ q
+        cmp hb (inj₂ jh) = ⊥-elim (no hq pq hb jh)
+        cmp hb (inj₁ hj) = snoc hb (⊑-snoc q hj)
+          where
+            snoc : ∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → h ⊑ q ⊎ h ≡ q ⊕ [ sub p ] → h ⊑ q
+            snoc hb′ (inj₁ hq′) = hq′
+            snoc hb′ (inj₂ refl) = ⊥-elim (no hq pq hb′ (⊑-refl (q ⊕ [ sub p ])))
+
+    named-der : ∀ {n′ n} → n′ ≡ n → Derives (sh-mark begin n′) (sh-mark begin n)
+    named-der refl = d-same
+
+    -- A JOINED BEGIN is its binder's row: a gap, a value, a mark that is
+    -- no begin, or a begin of the joining row's name.
+    joined : ∀ {q₁ r} me → Ann b q₁ (out (r , me)) → Rl y (q₁ ⊕ [ sub p ])
+           → Derives (ashape (out (r , me))) (sh-mark begin (nameOf y))
+    joined nothing                          aq yq = d-none λ ()
+    joined (just (instEmit (value _) _))    aq yq = d-value λ ()
+    joined (just (instEmit (mark m′) n′))   aq yq with begin? m′
+    ... | inj₂ nb   = d-mark nb λ ()
+    ... | inj₁ refl with ann-row b aq
+    ...   | pre , w , _ , run , _ , qw , ann-just =
+      named-der (trans (Held.named (held-src b) (proj₁ (run-row⁺ pre run))) (sym (nameOf-rl (Rl-trans yq (Rl-trans ([ sub p ] , refl) qw)))))
+
+    der : ∀ {q₁ r me x} → Ann b q₁ (out (r , me)) → Rl y (q₁ ⊕ [ sub p ])
+        → (me ≡ just x ⊎ (x ≡ instEmit (mark begin) (nameOf y) × Joined b p q₁ y)) → Derives (ashape (out (r , me))) (shape (out x))
+    der aq yq (inj₁ refl)          = d-same
+    der aq yq (inj₂ (refl , _))    = joined _ aq yq
+
+    row : ∀ e → enter (RD (lookup env (ρ (∈-map⁺ AIE i)))) p y e → Sort.Fit S y (shape e)
+    row skip    _ = Sort.fit-skip S
+    row (pin _) _ = Sort.fit-pin S
+    row (out x) r′ with read-at b p r′
+    ... | q₁ , _ , _ , aq , pq , yq , how =
+      Sort.down S (clear (ann-hot eh i aq) pq yq) (Sort.derive S (bo i aq) (der aq yq how)) (⊑-trans (⊑-snoc⁺ q₁) yq)
+    row end r′ with read-end-at b p r′
+    ... | inj₁ (c , ce , pc , refl) = Sort.down S (clear (ann-hot-end eh i ce) pc (⊑-refl _)) (bo i ce) (⊑-snoc⁺ c)
+    ... | inj₂ refl                 = own sh-end tt (step here plain-last)
+
+sends-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ) (env : DenEnv Δ) cs → GoodEnv env
+                → (eh : EnvHeld ρ env cs) → SendsD eh (ev m (elab ρ (connected i)) env)
+sends-connected nothing  ρ i env cs g eh S p ok fr ep = read-sends ρ i env eh S p ok
+sends-connected (just n) ρ i env cs g eh S p ok fr ep = read-sends ρ i env eh S p ok
 
 held-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ) → IH m ρ (connected i)
 held-connected nothing  ρ i = ih (λ env cs g eh p ok fr ep → Reader.held (EnvHeld.bound eh i) p (apart-at (proj₁ fr) i) ep

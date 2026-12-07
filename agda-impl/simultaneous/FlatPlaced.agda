@@ -44,7 +44,8 @@ open import simultaneous.HeldRead using (merge-end)
 open import simultaneous.LaneLocal using (Fit; of-ix)
 open import simultaneous.Layers using (pinby-vis)
 open import simultaneous.CombSent using (closing-value; closer-good)
-open import simultaneous.HeldBase using (EnvHeld; Fresh; Gap; IH; module FlatHots; apart-all; apart-at; ann-hot; fresh-adm)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; Gap; IH; apart-all; apart-at; ann-hot; fresh-adm)
+open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.HeldSrc using (module CombSrc; open-value)
 
 ------------------------------------------------------------------------

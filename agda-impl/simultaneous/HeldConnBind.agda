@@ -61,14 +61,16 @@ open import Relation.Binary.PropositionalEquality using (sym; subst; trans; cong
 open import denotation.Read using (Run)
 import denotation.Read as Run
 
-open import simultaneous.HeldBase using (AShown; a-value; a-end; GapIn; Gap; Ann; Bound; EnvHeld; Fresh; IH; ih; fresh-adm; widen;
-  ev-undone; eh-u; conn-ev; placed-conn; apart-at; ann-hot; ann-hot-end; under-root; SendsD)
+open import simultaneous.HeldBase using (AShown; a-value; a-end; GapIn; Gap; Ann; Bound; EnvHeld; Fresh; IH; ih; fresh-adm; ev-undone; eh-u; apart-at; ann-hot; ann-hot-end; under-root; SendsD)
+open import simultaneous.HeldConnEv using (widen; conn-ev; placed-conn)
 open import simultaneous.HeldRead using (s₀; Src; ann-row; ann-end; module AnnConn; ann-just; ann-none; AnnEv)
 open import simultaneous.HeldBack using (ann-last; src-ann-end)
 open import simultaneous.HeldComb using () renaming (run-row to run-row⁺)
-open import simultaneous.HeldBase using (Rows; Outside; module Binds; Binders; ACarried; ac-out; ac-end; FirstD; shows-ev)
+open import simultaneous.HeldBase using (Rows; Outside; module Binds; Binders; ACarried; ac-out; ac-end; FirstD)
+open import simultaneous.HeldConnEv using (shows-ev)
 open import simultaneous.Routed using (ExI; atI; pastI; nameOf; nm)
 open import simultaneous.Sends using (Sort; NoWrap; shape; ashape; Derives; d-same; d-end; w-in)
+open import simultaneous.ConnSends using (sends-conn)
 open import simultaneous.HeldBase using (Outer)
 open import denotation.Laws.Worlds using (W⁼)
 open import Data.Sum using ([_,_]′)
@@ -464,11 +466,24 @@ first-connect (just n) ρ s b hs hb env cs g eh p ok fr ep {y} {n′} (Connectin
     ... | inj₂ refl = Connecting.body xb , rr
 
 -- A CONNECT SENDS ROWS OF EVERY SORT its source and body send, its body
--- under the binders widened by the new one, whose rows are its source's.
-postulate
-  sends-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
-                → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
-                → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → SendsD eh (ev m (elab ρ (connect s b)) env)
+-- under the binders widened by the new one, whose rows are its source's:
+-- the body's own world lies in the connect's, and a binder row the body
+-- must clear is the new binder's, no clearer than the older ones.
+sends-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
+              → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
+              → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → SendsD eh (ev m (elab ρ (connect s b)) env)
+sends-connect m {Γ} {A = A} ρ s b hs hb env cs g eh S p ok fr ep bo own cl =
+  sends-conn m (annotate (elab ρ s)) (elab (ext ρ) b) env g p ok ep S λ L ok₀ ep₀ →
+    IH.sends (hb _) _ (p ∷ cs) (good-cons L g) eh′ S (p ⊕ [ ix 0 ]) ok₀ fr′ ep₀ bo′ own′ cl′
+  where
+    open ConnBind m ρ s hs env cs g eh p ok fr ep
+    bo′ : ∀ {X} (j : X ∈ A ∷ Γ) {y e} → Ann (bd j) y e → Sort.Fit S y (ashape e)
+    bo′ (here refl) = sends-nb S bo own cl
+    bo′ (there j)   = bo j
+    own′ : ∀ {y} sh → NoWrap sh → W (λ _ → ⊥) (p ⊕ [ ix 0 ]) y → Sort.Fit S y sh
+    own′ sh nw w = own sh nw (w-in (inW (step here plain-ix)) w)
+    cl′ : ∀ {w y} → (∀ {h} → Binders (A ∷ Γ) (λ j → Rows (bd j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y
+    cl′ H = cl λ hb → H (inj₂ hb)
 
 held-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
              → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b) → IH m ρ (connect s b)

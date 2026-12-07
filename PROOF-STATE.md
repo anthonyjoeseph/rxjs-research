@@ -310,12 +310,11 @@ Members: `report-begin`.
 
 #### WHAT AN ELABORATED PROGRAM SENDS
 
-One law per former (`simultaneous.Sends.Sort`). Open: whether a derived
-row lies below a clear cause — a branch row under its σ row, a tracker
-stop under its binder row, a drop under the binder's end, a connect's
-annotated gaps. Settled per leaf via Disj of the σ worlds.
+Open for the flatMap only: whether a derived row lies below a clear
+cause — a branch row under its σ row, a tracker stop under its binder
+row, a drop under the binder's end. Settled per leaf via Disj of the σ worlds.
 
-Members: `sends-connected`, `sends-connect`, `branch-fit`, `branch-clear`, `report-clear`, `drop-sends`, `source-end`.
+Members: `branch-fit`, `branch-clear`, `report-clear`, `drop-sends`, `source-end`.
 
 #### COLD TIMERS IN THEIR OWN WORLD
 

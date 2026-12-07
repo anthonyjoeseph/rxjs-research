@@ -40,8 +40,8 @@ open import simultaneous.InstEmit using (begin; stop; subscribed; completed; lan
 open import Data.Product using (Σ; _,_)
 open import Data.Unit using (⊤; tt)
 import denotation.Laws.ShowsJoin as SJ
-open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; FirstD; fresh-adm; module FlatHots; IH; module Quiet; conn-ev; placed-conn;
-  held-cold; held-empty; held-map; held-of; held-scan; held-takeWhile; ih; SendsD; quiet-sends)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; FirstD; fresh-adm; IH; module Quiet; held-cold; held-empty; held-map; held-of; held-scan; held-takeWhile; ih; SendsD; quiet-sends)
+open import simultaneous.HeldConnEv using (module FlatHots; conn-ev; placed-conn)
 open import simultaneous.Sends using (Sort; w-in)
 open import Relation.Binary.PropositionalEquality using (refl)
 open import denotation.Laws.Worlds using (step; here)
@@ -58,7 +58,8 @@ open import simultaneous.ReaderBegun using (held-connected)
 open import simultaneous.FlatPlaced using (module FlatPlaced)
 open import simultaneous.FlatBegun using (first-conn; first-comb; first-trigger; eh-there)
 open import simultaneous.HeldConnBind using (held-connect)
-open import simultaneous.FlatSends using (sends-conn; module CombSends)
+open import simultaneous.FlatSends using (module CombSends)
+open import simultaneous.ConnSends using (sends-conn)
 open import simultaneous.HeldComb using (ev)
 import Relation.Nullary as Nl
 open import Data.Sum using ([_,_]′)
