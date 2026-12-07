@@ -54,8 +54,6 @@ open import simultaneous.Instants using (_≺ⁱ_; Sorted; irrⁱ; transⁱ; tri
 open import simultaneous.Protocol using (named; carried-name)
 open import simultaneous.Routed using (nm; c-value)
 open import simultaneous.Listing using (Listed; Listing; listed)
-open import simultaneous.Reach using (module Reached)
-open import denotation.Laws using (inv-⟦⟧)
 import simultaneous.Spec as Spec
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (elaborate; IE)
