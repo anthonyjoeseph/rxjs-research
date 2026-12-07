@@ -176,11 +176,6 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                     , past-sub (⊑-snoc⁺ w) (≺→≼ {w} {yE} wE) (off pw J aE)
                     , trans (instant-⊕ w [ sub z ]) (trans iw ik₀) )
 
-    -- WHAT THE PROGRAM KEEPS of a held binder's instant, at its run.
-    keeps-prog : Keeps (eh₄ {tS}) (Prog C0.s₁)
-    keeps-prog = let (eS , okS , fS) = runs-at (proj₂ prog-runs) in
-      IH.keeps (hf a ρ₄) (hot tS ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs (good-cons Lt g₂) (eh₄ {tS}) C0.s₁ okS fS eS
-
     -- A LANE RUN SHUT BACK TO NOTHING PAST A BEGIN IS ITS PROGRAM'S, one
     -- `sub` up: the take cuts only at `laneDone`, and the merge's other
     -- parts move no route of the program's instant.  A value or
