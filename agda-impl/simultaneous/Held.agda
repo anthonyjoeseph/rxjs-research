@@ -254,7 +254,7 @@ held-⊥ : ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l :
 held-⊥ ρ l = ih (λ env cs g eh p ok fr ep → Quiet.held _ p cs ep (λ { (spin _ , _) () }) λ { (() , _) })
   (λ { env cs g eh p ok fr ep (spin _ , _) () })
   (λ env cs g eh p ok fr ep → Quiet.first (enter (ev (just zero) (elab ρ (defer l)) env) p) p cs ep (λ { (spin _ , _) () }) (λ { (() , _) }) eh)
-  (λ env cs g eh p ok fr ep k hb nh off x hy → quiet-echo (λ { (spin _ , _) () }) k x)
+  (λ env cs g eh p ok fr ep k hb nh off x hy → quiet-echo {t = enter (ev (just zero) (elab ρ (defer l)) env) p} (λ { (spin _ , _) () }) k x)
   (λ env cs g eh p ok → λ { (() , _) })
 
 held-next : ∀ n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A)
