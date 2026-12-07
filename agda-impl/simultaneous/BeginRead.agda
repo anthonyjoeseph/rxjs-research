@@ -438,8 +438,8 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
 
     -- A LANE'S ROW OF THE INSTANT under `q`.
     module _ {Q a y e₀ q} (xo : RO Q (out a)) (l : RV.Lane op Q a y e₀) (yq : y ⊑ q) (iy : instant y ≡ I) (realq : Real q) where
-      sq : sub-at xo l ⊑ y → sub-at xo l ⊑ q
-      sq sy = ⊑-trans {sub-at xo l} sy yq
+      sq′ : sub-at xo l ⊑ y → sub-at xo l ⊑ q
+      sq′ sy = ⊑-trans {sub-at xo l} sy yq
 
       -- Under the lane's own subscription: its value's outer row, or the
       -- end of its chain's base lane, outside the base's subscription.
@@ -449,7 +449,7 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
       ... | f-timer w′ iy′ =
         timer-off (lane-ok (CH.Base.x₀ B₀) (CH.Base.l₀ B₀)) bh-lh (w-map bh-lh w′) (trans (sym iy′) (trans (sym (CH.chain-inst (CH.Base.chain B₀))) (trans (sym (⊑-inst sy)) iy)))
       ... | f-hot {h} {e′} hh w⁼ eh hz ih =
-        let hq = ⊑-trans {h ⊕ [ sub e′ ]} hz (⊑-trans {CH.Base.c₀ B₀} (CH.chain-⊑ (CH.Base.chain B₀)) (sq sy))
+        let hq = ⊑-trans {h ⊕ [ sub e′ ]} hz (⊑-trans {CH.Base.c₀ B₀} (CH.chain-⊑ (CH.Base.chain B₀)) (sq′ sy))
             c₀I = trans (sym (CH.chain-inst (CH.Base.chain B₀))) (trans (sym (⊑-inst sy)) iy)
             x₀ = CH.Base.x₀ B₀
             l₀ = CH.Base.l₀ B₀
@@ -466,7 +466,7 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
           let (r , _ , σr , Qr) = ro-row xo
               rQ = subst (r ⊑_) (sym Qr) ((sub (p₀₀ ⊕ [ ix 1 ]) ∷ ix 1 ∷ ix 0 ∷ []) , refl)
               rs = subst (r ⊑_) (sym eq) (⊑-trans {r} rQ (⊑-snoc⁺ Q))
-              rq = ⊑-trans {r} rs (sq sy)
+              rq = ⊑-trans {r} rs (sq′ sy)
           in outer-read σr rq (trans (sym (⊑-inst (⊑-trans {r} rs sy))) iy) realq
 
       lane-read : ¬ ¬ Read q
