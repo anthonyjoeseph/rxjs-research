@@ -184,7 +184,7 @@ entry-set (suc i) r (_ ∷ σ) = entry-set i r σ
 
 entry-other : ∀ i i′ r σ {m} → (i ≡ i′ → ⊥) → holds m (entry i (setAt i′ r σ)) ≡ true → holds m (entry i σ) ≡ true
 entry-other zero    zero     r σ       ne h = ⊥-elim (ne refl)
-entry-other zero    (suc i′) r []      ne h = ⊥-elim (holds-zero h)
+entry-other zero    (suc i′) r []      {m} ne h = ⊥-elim (holds-zero {m} {root} h)
 entry-other zero    (suc i′) r (x ∷ σ) ne h = h
 entry-other (suc i) zero     r []      ne h = h
 entry-other (suc i) zero     r (x ∷ σ) ne h = h
