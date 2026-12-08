@@ -44,7 +44,7 @@ open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; FirstD; fre
 open import simultaneous.HeldConnEv using (module FlatHots; conn-ev; placed-conn)
 open import simultaneous.Sends using (Sort; w-in)
 open import Relation.Binary.PropositionalEquality using (refl)
-open import denotation.Laws.Worlds using (step; here)
+open import denotation.Laws.Worlds using (step; here; inW)
 open import simultaneous.Routed using (Adm; PlacedD; Placed; adm-∪)
 open import denotation.Laws.Worlds using (plain-ix)
 open import simultaneous.LaneLocal using (Fit; FitD; held-fit; flatE; blockE; of-outer; empty-ends)
