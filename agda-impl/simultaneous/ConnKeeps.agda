@@ -7,6 +7,7 @@ module simultaneous.ConnKeeps where
 open import Data.List using (_∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.Maybe using (just; nothing)
 
 open import Tree using (Obs; connect)
