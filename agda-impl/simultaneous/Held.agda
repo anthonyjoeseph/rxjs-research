@@ -40,7 +40,8 @@ open import simultaneous.InstEmit using (begin; stop; subscribed; completed; lan
 open import Data.Product using (Σ; _,_)
 open import Data.Unit using (⊤; tt)
 import denotation.Laws.ShowsJoin as SJ
-open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; FirstD; fresh-adm; IH; module Quiet; held-cold; held-empty; held-map; held-of; held-scan; held-takeWhile; ih; SendsD; quiet-sends; KeepsD)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; FirstD; fresh-adm; IH; module Quiet; held-empty; held-of; ih; SendsD; quiet-sends; KeepsD)
+open import simultaneous.HeldFormers using (held-cold; held-map; held-scan; held-takeWhile)
 open import simultaneous.HeldConnEv using (module FlatHots; conn-ev; placed-conn)
 open import simultaneous.Sends using (Sort; w-in)
 open import Relation.Binary.PropositionalEquality using (refl)

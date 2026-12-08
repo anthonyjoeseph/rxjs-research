@@ -32,11 +32,6 @@ open import simultaneous.ColdFew using (fresh-past) renaming (Fresh to CFresh)
 open import denotation.EmissionSet using (Ev; skip; pin; module Op)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import denotation.Laws.Worlds using (Hots; GoodEnv)
-open import simultaneous.HeldMap using (held-map-den; module MapRun; mapEv)
-open import simultaneous.HeldScan using (held-scan-den; module ScanRun)
-open import denotation.Laws.Fold using (fold)
-open import denotation.Laws.Modulus using (entered-few)
-open import simultaneous.HeldTake using (held-take-den; module TakeBack)
 open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; Where) renaming (under to w-under; past to w-past)
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
 open import simultaneous.HeldConnect using (early-inst)
@@ -47,7 +42,7 @@ open import Data.Empty using (⊥)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import simultaneous.InstEmit using (begin; subscribed)
 open import Data.Product using (_×_; _,_; proj₁)
-open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≺-≼-≺)
+open import denotation.Laws.Modulus using (≺-trans; ≺-ext)
 open import denotation.EmissionSet using (_≺_; _≼_)
 open import Data.Unit using (⊤; tt)
 
@@ -101,8 +96,7 @@ open import Data.List.Membership.Propositional.Properties using (∈-map⁻)
 open import simultaneous.HeldComb using (RunHeld)
 open import simultaneous.ColdShape using (ColdRow; now-value; now-end; step-begin; step-value; step-over; step-end; cold-rows)
 open import simultaneous.ColdBegin using (same-≺)
-open import simultaneous.ColdRuns using (quiet-fold; cold-covered; cold-shut; cold-shut-end)
-open import simultaneous.ColdIdle using (cold-idle)
+open import simultaneous.ColdRuns using (quiet-fold)
 open import denotation.Laws.HotInv using (lawful-hot)
 open import simultaneous.InvReads using (inv-iff)
 open import simultaneous.Sends using (Shape; sh-mark; sh-skip; sh-pin; shape; ashape; NoWrap; Derives; d-same; d-value; d-end;
@@ -892,126 +886,3 @@ placed-take-den incl kp d ad pl p ok fp ep (TakeWhile.pass t _ _ , _)    sh    =
 placed-take-den incl kp d ad pl p ok fp ep (TakeWhile.fail t nk _ _ , _) _     = Adm.bare ad (pl p ok fp ep t (fails-shown kp nk)) λ ()
 placed-take-den incl kp d ad pl p ok fp ep (TakeWhile.stop t nk _ , _)   s-end = Adm.bare ad (pl p ok fp ep t (fails-shown kp nk)) λ ()
 placed-take-den incl kp d ad pl p ok fp ep (TakeWhile.tend t _ , _)      s-end = pl p ok fp ep t s-end
-
--- EACH FORMER KEEPS ITS BEGINS AHEAD OF A BINDER TIMER'S END when its
--- child does: a step relabels the child's rows and copies its begins.
--- A cold's rows lie in its burst or in its own timer's world, in no
--- binder timer's instant.
-first-cold : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (c : Timeline A)
-           → ∀ env cs → GoodEnv env → (eh : EnvHeld ρ env cs) → FirstD eh (ev m (elab ρ (cold c)) env)
-first-cold m ρ c env cs g eh p ok fr ep x nx J w aE iy iE k with cold-rows m c env p x tt
-... | step-begin _ = ColdPlaced.step-alone eh ok fr (plain-ix ∷ plain-ix ∷ plain-ix ∷ plain-ix ∷ []ᵉ)
-                       (InvAt.world (inv-ev m (elab ρ (cold c)) env g p ok) x) nx J aE (sym iy)
-
--- A map's begin is its source's.
-map-begin : ∀ {A B : Set} {f : A → B} {n} (e : Ev (IE A)) → out (instEmit (mark begin) n) ≡ mapEv (mapIE f) e → e ≡ out (instEmit (mark begin) n)
-map-begin (out (instEmit (mark _) _)) refl = refl
-map-begin (out (instEmit (value _) _)) ()
-map-begin skip ()
-map-begin (pin _) ()
-map-begin end ()
-
-first-map-den : ∀ {Γ Δ A B} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} (f : A → B) (d : Den (IE A)) (eh : EnvHeld ρ env cs)
-              → FirstD eh d → FirstD eh (Op.map (mapIE f) d)
-first-map-den f d eh bg p ok fr ep x nx J w aE rE iE with MapRun.unmap (mapIE f) d p x
-... | e , y , eq with map-begin {f = f} e eq
-...   | refl = λ k → bg p ok fr ep y nx J w aE rE iE λ (w′ , wb , lt) → k (w′ , MapRun.lift (mapIE f) d p wb , lt)
-
-first-map : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (f : A → B) s env cs (eh : EnvHeld ρ env cs)
-          → FirstD eh (ev m (elab ρ s) env) → FirstD eh (ev m (elab ρ (map f s)) env)
-first-map nothing  ρ f s env cs eh bg = first-map-den f (⟦ elab ρ s ⟧ env) eh bg
-first-map (just n) ρ f s env cs eh bg = first-map-den f (approx n (elab ρ s) env) eh bg
-
--- A scan's begin is its source's, relabelled, and the source's begin
--- before it is folded into a begin of its own.
-scan-begin-back : ∀ {A B : Set} (f : B → A → B) (st : B × IE B) (a : IE A) {n}
-                → out (instEmit (mark begin) n) ≡ mapEv proj₂ (out (scanIE f st a)) → a ≡ instEmit (mark begin) n
-scan-begin-back f st (instEmit (mark _) _) refl = refl
-scan-begin-back f st (instEmit (value _) _) ()
-
-scan-begin : ∀ {A B : Set} (f : B → A → B) (z : B × IE B) (d : Den (IE A)) p {w n}
-           → enter d p w (out (instEmit (mark begin) n))
-           → Nl.¬ Nl.¬ enter (Op.map proj₂ (Op.scan (scanIE f) z d)) p w (out (instEmit (mark begin) n))
-scan-begin f z d p sw k =
-  fold (scanIE f) z (enter d p) (entered-few d p tt sw) sw λ (_ , ac) →
-    k (MapRun.lift proj₂ (Op.scan (scanIE f) z d) p (ScanRun.toSc (scanIE f) z d p (Scan.sval ac)))
-
-first-scan-den : ∀ {Γ Δ A B} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} (f : B → A → B) (z : B × IE B) (d : Den (IE A)) (eh : EnvHeld ρ env cs)
-               → FirstD eh d → FirstD eh (Op.map proj₂ (Op.scan (scanIE f) z d))
-first-scan-den f z d eh bg p ok fr ep x nx J w aE rE iE k with MapRun.unmap proj₂ (Op.scan (scanIE f) z d) p x
-... | _ , (Scan.sval ac , _) , eq with ScanRun.accv (scanIE f) z d p ac
-...   | s , a , sy , refl with scan-begin-back f s a eq
-...     | refl = bg p ok fr ep sy nx J w aE rE iE λ (w′ , sw , lt) → scan-begin f z d p sw λ m → k (w′ , m , lt)
-first-scan-den f z d eh bg p ok fr ep x nx J w aE rE iE k | _ , (Scan.send _ , _) , ()
-first-scan-den f z d eh bg p ok fr ep x nx J w aE rE iE k | _ , (Scan.sstep _ , _) , ()
-first-scan-den f z d eh bg p ok fr ep x nx J w aE rE iE k | _ , (Scan.spin _ , _) , ()
-
--- A takeWhile's begin is its source's, before any failure, and so is
--- the source's begin at or before it.
-first-take-den : ∀ {Γ Δ A} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} incl (kp : A → Bool) (d : Den (IE A)) (eh : EnvHeld ρ env cs)
-               → InvD (Hots env) d → FirstD eh d → FirstD eh (Op.takeWhile incl (passes kp) d)
-first-take-den incl kp d eh inv bg p ok fr ep {b} (TakeWhile.pass t _ nf , _) nx J w aE iy iE k =
-  bg p ok fr ep t nx J w aE iy iE λ (w′ , sw , wb , wE , iw) →
-    k (w′ , TakeBack.up incl (passes kp) d p (inv p ok) (TakeWhile.pass sw tt λ (q′ , a′ , x′ , nk , lt) → nf (q′ , a′ , x′ , nk , ≺-≼-≺ {q′} {w′} {b} lt wb)) , wb , wE , iw)
-first-take-den incl kp d eh inv bg p ok fr ep (TakeWhile.fail t () nf _ , _)
-
-first-take : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) i (p : A → _) s env cs → GoodEnv env → (eh : EnvHeld ρ env cs)
-           → FirstD eh (ev m (elab ρ s) env) → FirstD eh (ev m (elab ρ (takeWhile i p s)) env)
-first-take nothing  ρ i kp s env cs g eh bg = first-take-den i kp (⟦ elab ρ s ⟧ env) eh (inv-⟦⟧ (elab ρ s) env g) bg
-first-take (just n) ρ i kp s env cs g eh bg = first-take-den i kp (approx n (elab ρ s) env) eh (inv-approx n (elab ρ s) env g) bg
-
-first-scan : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (f : B → A → B) z s env cs (eh : EnvHeld ρ env cs)
-           → FirstD eh (ev m (elab ρ s) env) → FirstD eh (ev m (elab ρ (scan f z s)) env)
-first-scan nothing  ρ f z s env cs eh bg = first-scan-den f (z , marked begin) (⟦ elab ρ s ⟧ env) eh bg
-first-scan (just n) ρ f z s env cs eh bg = first-scan-den f (z , marked begin) (approx n (elab ρ s) env) eh bg
-
-held-cold : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (c : Timeline A) → IH m ρ (cold c)
-held-cold m ρ c = ih (λ env cs g eh p ok fr ep →
-  let open ColdHeld p (enter (ev m (elab ρ (cold c)) env) p) (cold-rows m c env p) in
-  held-runs named routing (early ep) (ends ep) done late (cold-idle m c env p) λ mt → record
-    { covered = λ r₁ r₂ eq cr ne → cold-covered m c env p mt r₁ r₂ eq cr λ { (here s) → ne (here s) ; (there ()) }
-    ; exact   = λ r₁ r₂ eq → ⊥-elim (no-stop (proj₁ (run-row r₁ (subst (Met _) eq mt))))
-    ; shut    = cold-shut m c env p mt
-    ; shut-end = cold-shut-end m c env p mt })
-  (placed-cold m ρ c)
-  (first-cold m ρ c)
-  (sends-cold m ρ c)
-  (λ env cs g eh → keeps-cold m ρ c env cs eh)
-
-held-map : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (f : A → B) s → IH m ρ s → IH m ρ (map f s)
-held-map nothing  ρ f s hs@(ih h pl bg _ kp) = ih (λ env cs g eh → held-map-den f (⟦ elab ρ s ⟧ env) cs (h env cs g eh))
-                                      (λ env cs g eh → placed-map-den f (⟦ elab ρ s ⟧ env) (pl env cs g eh))
-                                      (λ env cs g eh → first-map nothing ρ f s env cs eh (bg env cs g eh))
-                                      (sends-map nothing ρ f s hs)
-                                      (λ env cs g eh → keeps-map-den f (⟦ elab ρ s ⟧ env) eh (kp env cs g eh))
-held-map (just n) ρ f s hs@(ih h pl bg _ kp) = ih (λ env cs g eh → held-map-den f (approx n (elab ρ s) env) cs (h env cs g eh))
-                                      (λ env cs g eh → placed-map-den f (approx n (elab ρ s) env) (pl env cs g eh))
-                                      (λ env cs g eh → first-map (just n) ρ f s env cs eh (bg env cs g eh))
-                                      (sends-map (just n) ρ f s hs)
-                                      (λ env cs g eh → keeps-map-den f (approx n (elab ρ s) env) eh (kp env cs g eh))
-
-held-takeWhile : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) i (p : A → _) s → IH m ρ s → IH m ρ (takeWhile i p s)
-held-takeWhile nothing  ρ i p s hs@(ih h pl bg _ kp) = ih
-  (λ env cs g eh → held-take-den i p (⟦ elab ρ s ⟧ env) cs (h env cs g eh) (inv-⟦⟧ (elab ρ s) env g))
-  (λ env cs g eh → placed-take-den i p (⟦ elab ρ s ⟧ env) (fresh-adm eh) (pl env cs g eh))
-  (λ env cs g eh → first-take nothing ρ i p s env cs g eh (bg env cs g eh))
-  (sends-take nothing ρ i p s hs)
-  (λ env cs g eh → keeps-take-den i p (⟦ elab ρ s ⟧ env) eh (inv-⟦⟧ (elab ρ s) env g) (kp env cs g eh))
-held-takeWhile (just n) ρ i p s hs@(ih h pl bg _ kp) = ih
-  (λ env cs g eh → held-take-den i p (approx n (elab ρ s) env) cs (h env cs g eh) (inv-approx n (elab ρ s) env g))
-  (λ env cs g eh → placed-take-den i p (approx n (elab ρ s) env) (fresh-adm eh) (pl env cs g eh))
-  (λ env cs g eh → first-take (just n) ρ i p s env cs g eh (bg env cs g eh))
-  (sends-take (just n) ρ i p s hs)
-  (λ env cs g eh → keeps-take-den i p (approx n (elab ρ s) env) eh (inv-approx n (elab ρ s) env g) (kp env cs g eh))
-
-held-scan : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (f : B → A → B) z s → IH m ρ s → IH m ρ (scan f z s)
-held-scan nothing  ρ f z s hs@(ih h pl bg _ kp) = ih (λ env cs g eh → held-scan-den f (z , marked begin) (⟦ elab ρ s ⟧ env) cs (h env cs g eh))
-                                         (λ env cs g eh → placed-scan-den f (z , marked begin) (⟦ elab ρ s ⟧ env) (pl env cs g eh))
-                                         (λ env cs g eh → first-scan nothing ρ f z s env cs eh (bg env cs g eh))
-                                         (sends-scan nothing ρ f z s hs)
-                                         (λ env cs g eh → keeps-scan-den f (z , marked begin) (⟦ elab ρ s ⟧ env) eh (kp env cs g eh))
-held-scan (just n) ρ f z s hs@(ih h pl bg _ kp) = ih (λ env cs g eh → held-scan-den f (z , marked begin) (approx n (elab ρ s) env) cs (h env cs g eh))
-                                         (λ env cs g eh → placed-scan-den f (z , marked begin) (approx n (elab ρ s) env) (pl env cs g eh))
-                                         (λ env cs g eh → first-scan (just n) ρ f z s env cs eh (bg env cs g eh))
-                                         (sends-scan (just n) ρ f z s hs)
-                                         (λ env cs g eh → keeps-scan-den f (z , marked begin) (approx n (elab ρ s) env) eh (kp env cs g eh))
