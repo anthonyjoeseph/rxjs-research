@@ -258,10 +258,10 @@ Members: `run-shuts`, `shift-under`, `burst-under`.
 Each former keeps a held binder's instant from a begin it took off the
 binder's row to a row it leaves on under the binder's end. Open: the
 flatMap's own subscription instant, which its scan's shut exempts
-(`kept-own`), and a connect's, which its body's exempts. Settled by
+(`kept-own`), and a connect's, which its body's exempts (`kept-conn-own`). Settled by
 proving `kept-own`, or a binder ending in the instant a flatMap subscribes.
 
-Members: `kept-own`, `keeps-connect`,
+Members: `kept-own`, `kept-conn-own`,
 `keeps-map-den`, `keeps-scan-den`, `keeps-take-den`, `keeps-lim`,
 `keeps-next`, `keeps-⊥`, `keeps-empty`, `keeps-of`, `keeps-cold`.
 

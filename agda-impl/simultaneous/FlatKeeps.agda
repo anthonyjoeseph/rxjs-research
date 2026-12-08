@@ -38,41 +38,9 @@ open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; IH; Ann; Ke
 open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.EndDrop using (module CombDrop; SRow; sr-out; sr-end)
 open import simultaneous.CombRun using (comb-run)
+open import simultaneous.ConnKeeps using (keeps-conn)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE)
-
--- A CONNECT KEEPS WHAT ITS BODY KEEPS: a run it meets is its body's.
-keeps-conn : ∀ m {Γ Δ′ Δ X B} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y ∈ Δ′} {env′ : DenEnv Δ′} {cs} (eh : EnvHeld ρ env′ cs)
-             (A′ : Obs Timeline Δ X) (B′ : Obs Timeline (X ∷ Δ) (IE B)) (env : DenEnv Δ) → GoodEnv env
-           → ∀ p → Ok (Hots env) p → Early p
-           → (Lawful (Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ])))
-              → Ok (Hots env ∪ʰ Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) (p ⊕ [ ix 0 ]) → Early (p ⊕ [ ix 0 ])
-              → Keeps eh (enter (ev m B′ (hot (Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) ∷ env)) (p ⊕ [ ix 0 ])))
-           → Keeps eh (enter (ev m (connect A′ B′) env) p)
-keeps-conn nothing eh A′ B′ env g p ok ep k Js aH hy lv nx a1 i1 h1 rs₁ rs₂ mt =
-  k L ok′ (early-inst [ ix 0 ] ep) Js aH hy lv nx a1 i1 h1 rs₁ rs₂ (ConnRun.back S F Is IF p ok sh mt)
-  where
-    S = ⟦ A′ ⟧ env
-    F : _ → _
-    F h = ⟦ B′ ⟧ (h ∷ env)
-    Is = inv-⟦⟧ A′ env g
-    IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (F (hot t))
-    IF L′ = inv-⟦⟧ B′ (hot _ ∷ env) (good-cons L′ g)
-    L = src-lawful {s = S} {F = F} Is IF p ok
-    ok′ = body-ok {s = S} {F = F} Is IF p ok
-    sh = shows-ev nothing A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok)
-keeps-conn (just m′) eh A′ B′ env g p ok ep k Js aH hy lv nx a1 i1 h1 rs₁ rs₂ mt =
-  k L ok′ (early-inst [ ix 0 ] ep) Js aH hy lv nx a1 i1 h1 rs₁ rs₂ (ConnRun.back S F Is IF p ok sh mt)
-  where
-    S = approx m′ A′ env
-    F : _ → _
-    F h = approx m′ B′ (h ∷ env)
-    Is = inv-approx m′ A′ env g
-    IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (F (hot t))
-    IF L′ = inv-approx m′ B′ (hot _ ∷ env) (good-cons L′ g)
-    L = src-lawful {s = S} {F = F} Is IF p ok
-    ok′ = body-ok {s = S} {F = F} Is IF p ok
-    sh = shows-ev (just m′) A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok)
 
 -- A row that leaves an instant, as the scan shuts it.
 sr-of : ∀ {B} {e : _} → Leaves {B} e → SRow e
