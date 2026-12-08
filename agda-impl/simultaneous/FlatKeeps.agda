@@ -6,40 +6,38 @@
 -- one the scan shuts (`CombDrop.shut`).
 module simultaneous.FlatKeeps where
 
-open import Data.List using (List; []; _∷_; [_]; _++_)
+open import Data.List using (List; _∷_; [_]; _++_)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Relation.Unary.Any using (here)
 open import Data.List.Properties using (++-assoc)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ)
 open import Data.Product using (_,_; proj₁; proj₂)
 open import Data.Empty using (⊥)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong)
 import Relation.Nullary as Nl
 
-open import Tree using (Obs; FlatOp; connect)
+open import Tree using (Obs; FlatOp)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_; instant)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (hot; enter; Proper; DenEnv; ⟦_⟧; approx; out; end)
-open import denotation.Laws using (good-cons; inv-⟦⟧; inv-approx)
+open import denotation.EmissionSet using (hot; enter; DenEnv; out; end)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvD; _∪ʰ_; ok-step; _⊑_)
+open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; _⊑_)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Held; Early; Placed; ExI; atI; pastI; cnt)
 open import simultaneous.InstEmit using (instEmit; mark; begin)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.HeldComb using (ev; init; outRows)
-open import simultaneous.HeldConnect using (early-inst; module ConnRun; rootOf-ext)
-open import simultaneous.HeldConnEv using (module FlatHots; shows-ev)
+open import simultaneous.HeldConnect using (rootOf-ext)
+open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; IH; Ann; Keeps; Leaves; lv-out; lv-end; root-inst)
 open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.EndDrop using (module CombDrop; SRow; sr-out; sr-end)
 open import simultaneous.CombRun using (comb-run)
-open import simultaneous.ConnKeeps using (keeps-conn)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE)
 
