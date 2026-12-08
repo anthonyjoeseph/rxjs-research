@@ -324,11 +324,10 @@ Members: `ann-begun`, `jt-late`, `off-end`.
 
 #### A REPORTED BEGIN RELEASES NOTHING
 
-Untried, needs a scan-state invariant: a binder begin's tracker row never
-unparks lanes (parked > 0 ⇒ some route holds the instant). `Derives`
-forbids a begin causing a stop, so a refutation restates the sort's law.
+Untried: whether the tracker shows every binder row between two it shows
+(`track-shows`), and the annotation's scan carries the count row to row.
 
-Members: `report-begin`.
+Members: `report-prev`, `ann-next`.
 
 #### WHAT AN ELABORATED PROGRAM SENDS
 
