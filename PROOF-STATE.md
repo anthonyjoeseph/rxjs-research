@@ -242,14 +242,15 @@ bodies, or a row whose creator chain is cut unlike its image's.
 Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 `scan-order`, `take-order`, `defer-order`.
 
-#### THE LATE LANES
+#### THE LANE'S KEEP
 
-A lane reading a binder's end past the binder's drop. Open: its reader's
-first row of the instant (forwarded begin, or `joinStep` replay) reaches the
-lane before the drop. Settled by a proof, or a late joiner whose first row
-comes after the drop.
+A lane run shut back to nothing past a begin is its program's, one `sub` up.
+Open: whether the merge's other parts — a switch's `over` under the binder's
+end — can zero the lane's count while the program's holds; `run-done` is the
+suspect, since a `laneDone` follows exactly such an unsubscribe. Settled by
+the run translation, or that switch counterexample.
 
-Members: `end-lane-begun`.
+Members: `run-done`, `run-shuts`, `shift-under`.
 
 #### THE KEPT INSTANT
 
@@ -263,15 +264,14 @@ Members: `keeps-connected`, `keeps-flatMap`, `keeps-connect`,
 `keeps-map-den`, `keeps-scan-den`, `keeps-take-den`, `keeps-lim`,
 `keeps-next`, `keeps-⊥`, `keeps-empty`, `keeps-of`, `keeps-cold`.
 
-#### THE LANE'S KEEP
+#### THE LATE LANES
 
-A lane run shut back to nothing past a begin is its program's, one `sub` up.
-Open: whether the merge's other parts — a switch's `over` under the binder's
-end — can zero the lane's count while the program's holds; `run-done` is the
-suspect, since a `laneDone` follows exactly such an unsubscribe. Settled by
-the run translation, or that switch counterexample.
+A lane reading a binder's end past the binder's drop. Open: its reader's
+first row of the instant (forwarded begin, or `joinStep` replay) reaches the
+lane before the drop. Settled by a proof, or a late joiner whose first row
+comes after the drop.
 
-Members: `run-done`, `run-shuts`, `shift-under`.
+Members: `end-lane-begun`.
 
 #### NO SUBSCRIBE BELOW THE TOP
 
