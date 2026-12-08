@@ -171,7 +171,7 @@ module CombSends (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   open FlatPlaced m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (fl)
   open ScanSent op (ev m src env′) P using (sent-in; end-from)
   open CombTrack m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Report; Dropped; track-row)
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (g₃; I-M; no-end)
+  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (g₃; I-M; end-free)
 
   postulate
     -- A BRANCH'S ROW FITS: the outer's, a lane's or the closer's, at its
@@ -230,7 +230,7 @@ module CombSends (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   prior : ∀ {q i r rt n′} (R : Report q i r) → Report.a R ≡ (rt , just (instEmit (mark begin) n′))
         → ∀ rx₁ {rx₂} → Met M (rx₁ ++ (q , out (just (inj₂ (i , r)))) ∷ rx₂)
         → ∀ {m} → holds m (entry i (Flat.live (St rx₁))) ≡ true → m ≡ n′
-  prior {i = i} R e rx₁ mx {m} h with live-last op init rx₁ i (no-end rx₁ mx) h
+  prior {i = i} R e rx₁ mx {m} h with live-last op init rx₁ i (end-free rx₁ mx) h
   ... | inj₁ (h₀ , _) = ⊥-elim (proj₂ (holds-at {m} {entry i (Flat.live (proj₁ (init {B})))} h₀) refl)
   ... | inj₂ (ra , q′ , r′ , rb , refl , nb , hr) =
         binder-at R e (report-consec ra rb (subst (Met M) (++-assoc ra _ _) mx) nb R hr)

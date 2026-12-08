@@ -113,7 +113,7 @@ module CombDrop (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
   open FlatHots m ρ op f s env p
   open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
-    using (named; cs′; I-M; I₁; module OS; met-before; no-end; m-rows; close-marks; close; late; mdone; outer-held-at)
+    using (named; cs′; I-M; I₁; module OS; met-before; end-free; m-rows; close-marks; close; late; mdone; outer-held-at)
   open CombReal m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (early; ends; value-open; over-open; start-current)
   open CombShut m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
     using (value-lane; nc-of; out-named; between-N; zero-tot; rest-rows)
@@ -255,7 +255,7 @@ module CombDrop (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
              → ∀ {y e} → (y , e) ∈ rx₂ → MRowC e → nameOf y ≡ n → ¬ ExI cs′ y → ⊥
   rejoin-dry rx₁ {q} {b} {n} {rx₂} mx at sp t0 bk {y} vy mc ny nx with last-drop′ op init rx₁ n (nc-of rx₁ mx) at sp t0
   ... | inj₂ (_ , _ , _ , nb) = nb bk
-  ... | inj₁ (rx₀ , rx₀′ , refl , d , nb) with ∈-++⁻ (outRows op init rx₀) (subst (_ ∈_) (outRows-++ op init rx₀ rx₀′ (λ i → no-end (rx₀ ++ rx₀′) mx (∈-++⁺ˡ i))) bk)
+  ... | inj₁ (rx₀ , rx₀′ , refl , d , nb) with ∈-++⁻ (outRows op init rx₀) (subst (_ ∈_) (outRows-++ op init rx₀ rx₀′ (λ i → end-free (rx₀ ++ rx₀′) mx (∈-++⁺ˡ i))) bk)
   ...   | inj₂ bk′ = nb bk′
   ...   | inj₁ bk₀ =
     drop-dead rx₀ (subst (Met M) (++-assoc rx₀ rx₀′ _) mx) d bk₀ (∈-++⁺ʳ rx₀′ (there vy)) mc ny nx

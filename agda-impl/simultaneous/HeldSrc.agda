@@ -736,8 +736,8 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   ...   | _ ∷ᴿ rn = run-after rn (∈-++⁺ʳ b₁ (here refl))
 
   -- No end before a row of the source.
-  no-end : ∀ rx₁ {q e rx₂} → Met M (rx₁ ++ (q , e) ∷ rx₂) → ∀ {c} → (c , end) ∈ rx₁ → ⊥
-  no-end rx₁ {q} {e} {rx₂} mx i with ∈-∃++ i
+  end-free : ∀ rx₁ {q e rx₂} → Met M (rx₁ ++ (q , e) ∷ rx₂) → ∀ {c} → (c , end) ∈ rx₁ → ⊥
+  end-free rx₁ {q} {e} {rx₂} mx i with ∈-∃++ i
   ... | u , v , refl = nonnil v (end-last I-M u (subst (Met M) (++-assoc u ((_ , end) ∷ v) _) mx))
     where
       nonnil : ∀ v → v ++ (q , e) ∷ rx₂ ≡ [] → ⊥
