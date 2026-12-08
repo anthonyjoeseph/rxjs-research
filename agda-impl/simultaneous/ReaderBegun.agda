@@ -402,10 +402,10 @@ module ReadTook {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env 
       row hz nx (lv-out sx) ty′ with read-at b p ty′
       ... | q₁ , r , me , aq , pq , yq , how with ⊑-cmp (h ⊕ [ sub e₁ ]) (q₁ ⊕ [ sub p ]) hz yq
       ...   | inj₂ qh = [ (λ qh′ → ⊥-elim (no (ann-hot eh i aq) pq hb qh′))
-                        , (λ eq → ⊥-elim (clash (same-at Js aq tt aH tt) aq (subst (λ z → Ann (EnvHeld.bound eh Js) z end) (sym (⊕-injˡ q₁ h eq)) aH)))
+                        , (λ eq → let aH′ = subst (λ z → Ann (EnvHeld.bound eh Js) z end) (sym (⊕-injˡ q₁ h eq)) aH in ⊥-elim (clash (same-at Js aq tt aH′ tt) aq aH′))
                         ]′ (⊑-snoc h qh)
       ...   | inj₁ hq = [ (λ hq′ → took-under Js aH (inj₂ (fwd sx how)) aq pq hq′ np yq nx)
-                        , (λ eq → ⊥-elim (clash (same-at Js aq tt aH tt) aq (subst (λ z → Ann (EnvHeld.bound eh Js) z end) (⊕-injˡ h q₁ eq) aH)))
+                        , (λ eq → let aH′ = subst (λ z → Ann (EnvHeld.bound eh Js) z end) (⊕-injˡ h q₁ eq) aH in ⊥-elim (clash (same-at Js aq tt aH′ tt) aq aH′))
                         ]′ (⊑-snoc q₁ hq)
 
 took-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ)
