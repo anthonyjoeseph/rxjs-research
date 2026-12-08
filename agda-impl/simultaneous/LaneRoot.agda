@@ -752,7 +752,7 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
           ... | inj₂ (_ , dp) = ⊥-elim (end-dropped rx₀ mx zi oz nx J w aE rE iE y∈′ (past-end dp) nq d ihE)
           ... | inj₁ record { j = j″ ; idx = idx ; ya = ya ; a = a ; ann = ann ; held = held ; sits = refl ; spot = refl } with pos-inj j″ J idx
           ...   | same = subst (λ r → holds n r ≡ true) (sym held)
-                           (count-between J fa hfa ann fa′ ay aN v-end refl nN (ex iN))
+                           (count-between J {Z = yN} fa hfa ann fa′ ay aN v-end refl nN (ex iN))
             where
               fa′ : yf ≺ ya
               fa′ with ≼-or-≻ ya yf
