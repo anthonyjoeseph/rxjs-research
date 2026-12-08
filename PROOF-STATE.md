@@ -242,6 +242,17 @@ bodies, or a row whose creator chain is cut unlike its image's.
 Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 `scan-order`, `take-order`, `defer-order`.
 
+#### THE LATE LANES
+
+A lane reading a binder's end past the binder's drop. Open: the lane's
+reader began the instant before that row, under its own row of an out-row of
+the binder (forwarded begin, or `joinStep` replay). Settled by a per-former
+reader law, or a late joiner whose first row of the instant is the end —
+suspected: one joined past the binder's last out-row of the instant reads a
+lone end, with no row to replay a begin from.
+
+Members: `reader-begun`.
+
 #### THE LANE'S KEEP
 
 A lane run shut back to nothing past a begin is its program's, one `sub` up.
@@ -259,20 +270,11 @@ Each former keeps a held binder's instant from a begin it took off the
 binder's row to a row it leaves on under the binder's end. Open: the
 flatMap's own subscription instant, which its scan's shut exempts
 (`kept-own`), and a connect's, which its body's exempts (`kept-conn-own`). Settled by
-proving `kept-own`, or a binder ending in the instant a flatMap subscribes.
+proving both, or a binder ending in the instant a flatMap or connect subscribes.
 
 Members: `kept-own`, `kept-conn-own`,
 `keeps-map-den`, `keeps-scan-den`, `keeps-take-den`, `keeps-lim`,
 `keeps-next`, `keeps-⊥`, `keeps-empty`, `keeps-of`, `keeps-cold`.
-
-#### THE LATE LANES
-
-A lane reading a binder's end past the binder's drop. Open: the lane's
-reader began the instant before that row, under its own row of an out-row of
-the binder (forwarded begin, or `joinStep` replay). Settled by a per-former
-reader law, or a late joiner whose first row of the instant is the end.
-
-Members: `reader-begun`.
 
 #### NO SUBSCRIBE BELOW THE TOP
 
