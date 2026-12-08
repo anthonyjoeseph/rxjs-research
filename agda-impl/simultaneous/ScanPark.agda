@@ -91,7 +91,7 @@ overed-kept n s with Flat.spent s
 arrive-kept : ∀ {B} op n s → Kept s (proj₁ (arrive {B} op n s))
 arrive-kept (mergeᶠ (just _)) n s = kept refl (λ x → x)
 arrive-kept (mergeᶠ nothing)  n s = kept refl (λ x → x)
-arrive-kept switchᶠ           n s = kept-trans kept refl (λ x → x) (cut-kept (Flat.lanes s) n (record s { active = 0 ; lanes = 0 }))
+arrive-kept switchᶠ           n s = kept-trans (kept refl (λ x → x)) (cut-kept (Flat.lanes s) n (record s { active = 0 ; lanes = 0 }))
 arrive-kept exhaustᶠ          n s = kept refl (λ x → x)
 
 ended-kept : ∀ {B} k n s → Kept s (proj₁ (ended {B} k n s))
@@ -99,16 +99,16 @@ ended-kept k n s with isZero (Flat.queue s)
 ... | false = kept refl (λ x → x)
 ... | true with Flat.finished s ∧ isZero (Flat.active s)
 ...   | true  = kept refl (λ x → x)
-...   | false = kept-trans kept refl (λ x → x) (cut-kept (k + Flat.held s) n (record s { held = 0 }))
+...   | false = kept-trans (kept refl (λ x → x)) (cut-kept (k + Flat.held s) n (record s { held = 0 }))
 
 burst-kept : ∀ {B} h n s → Kept s (proj₁ (burstOver {B} h n s))
 burst-kept true  n s = kept refl (λ x → x)
-burst-kept false n s = kept-trans kept refl (λ x → x) (cut-kept (Flat.held s) n (record s { held = 0 }))
+burst-kept false n s = kept-trans (kept refl (λ x → x)) (cut-kept (Flat.held s) n (record s { held = 0 }))
 
 left-kept : ∀ {B} n s → Kept s (proj₁ (left {B} n s))
 left-kept n s with isZero (Flat.active s) ∧ isZero (Flat.queue s)
 ... | true  = kept refl (λ x → x)
-... | false = kept-trans kept refl (λ x → x) (cut-kept (Flat.outer s) n (record s { outer = 0 }))
+... | false = kept-trans (kept refl (λ x → x)) (cut-kept (Flat.outer s) n (record s { outer = 0 }))
 
 onMark-kept : ∀ {B} op b mk n s → Kept s (proj₁ (onMark {B} op b s mk n))
 onMark-kept op b begin         n s = begun-kept b n s
@@ -118,9 +118,9 @@ onMark-kept op b outerOpen     n s = arrive-kept op n s
 onMark-kept op b outerClose    n s = kept refl (λ x → x)
 onMark-kept op b laneStart     n s = kept refl (λ x → x)
 onMark-kept op b (laneDone kd) n s =
-  kept-trans kept refl (λ x → x) (ended-kept (kd ⊓ Flat.lanes s) n (record s { active = Flat.active s ∸ 1 ; lanes = Flat.lanes s ∸ kd ; dead = true }))
+  kept-trans (kept refl (λ x → x)) (ended-kept (kd ⊓ Flat.lanes s) n (record s { active = Flat.active s ∸ 1 ; lanes = Flat.lanes s ∸ kd ; dead = true }))
 onMark-kept op b burstEnd      n s = burst-kept (isZero (Flat.held s) ∨ Flat.dead s) n s
-onMark-kept op b outerDone     n s = kept-trans kept refl (λ x → x) (left-kept n (record s { finished = true }))
+onMark-kept op b outerDone     n s = kept-trans (kept refl (λ x → x)) (left-kept n (record s { finished = true }))
 onMark-kept op b subscribed    n s = kept refl (λ x → x)
 onMark-kept op b completed     n s = kept refl (λ x → x)
 
