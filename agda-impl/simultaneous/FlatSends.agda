@@ -131,11 +131,12 @@ module AnnNext {X} {d : Den (AIE X)} {cs′} (b : Bound d cs′) where
          → (∀ {y″ a″} → A′ y″ (out a″) → y′ ≺ y″ → y″ ≺ y → ⊥) → proj₁ a ≡ routes-past a′
     next {y′} {y = y} ay′ (map-out (Sc.sval (Sc.acc₀ _ mn) , _) , _) yy _ =
       ⊥-elim (≺-irrefl {y′} (≺-≼-≺ {y′} {y} {y′} yy (mn (proj₂ (val-src ay′)))))
-    next {y′} {a′} {y} ay′ (map-out (Sc.sval (Sc.acc {q = y₀} {b = st₀} {a′ = x} ac _ y₀y nx) , rS) , rM) yy none =
+    next {y′} {a′} {y} {a} ay′ (map-out (Sc.sval (Sc.acc {q = y₀} {b = st₀} {a′ = x} ac _ y₀y nx) , rS) , rM) yy none =
       trans (cong proj₁ (ann-snd st₀ x)) (trans (acc-past ac) (cong routes-past (sym (pick (≼-or-≻ y′ y₀)))))
       where
         r₀ : A′ y₀ (out (proj₂ st₀))
-        r₀ = map-out (Sc.sval ac , reach-down {q = y} {w = y₀} rS y₀y tt) , reach-down {q = y} {w = y₀} rM y₀y tt
+        r₀ = map-out (Sc.sval ac , reach-down {q = y} {w = y₀} {e = out (annStep st₀ x)} {e₁ = out st₀} rS y₀y tt)
+           , reach-down {q = y} {w = y₀} {e = out a} {e₁ = out (proj₂ st₀)} rM y₀y tt
 
         pick : y′ ≼ y₀ ⊎ y₀ ≺ y′ → a′ ≡ proj₂ st₀
         pick (inj₂ y₀y′) = ⊥-elim (≺-irrefl {y′} (≺-≼-≺ {y′} {y} {y′} yy (nx (proj₂ (val-src ay′)) y₀y′)))
