@@ -58,6 +58,8 @@ open import Data.List.Relation.Unary.Any using (here)
 open import denotation.EmissionSet using (EmissionSet)
 open import simultaneous.HeldRead using (Rl-trans)
 open import simultaneous.HeldReader using (module Reader; placed-connected; hots-one)
+open import simultaneous.Readings using (rootOf)
+open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldRead using (RD)
 open import simultaneous.HeldShow using (module Show; to-rd)
 open import simultaneous.LaneLocal using (inv-ev)
@@ -281,12 +283,22 @@ sends-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈
 sends-connected nothing  ρ i env cs g eh S p ok fr ep = read-sends ρ i env eh S p ok
 sends-connected (just n) ρ i env cs g eh S p ok fr ep = read-sends ρ i env eh S p ok
 
--- A READER KEEPS ITS BINDER'S INSTANT: past the begin it took from the
--- binder's row, the binder holds the instant until its end, and so does
--- the reader until it leaves on that end.
-postulate
-  keeps-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ)
-                  → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → KeepsD eh (ev m (elab ρ (connected i)) env)
+-- A READER KEEPS A HELD BINDER'S INSTANT: a row it leaves on under the
+-- binder's end and a begin it took under the binder's row share the
+-- binder's instant, and the reader keeps that instant as its source does.
+keeps-read-at : ∀ {Γ Δ A} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} (i : A ∈ Γ) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs)
+              → KeepsD eh (RD (lookup env (ρ (∈-map⁺ AIE i))))
+keeps-read-at {ρ = ρ} i env cs eh p ok fr ep Js {h} aH {e₁} {y} hy lv nx {h₁} a1 i1 {yb} h1 rs₁ rs₂ mt zc bi =
+  Reader.keeps-read (EnvHeld.bound eh i) p (apart-at (proj₁ fr) i) ep (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok)
+    rs₁ rs₂ mt lv zc bi (trans (under h y hy) (sym (trans (under h₁ yb h1) (root-inst {h₁} {h} i1)))) nx
+  where
+    under : ∀ q v → (q ⊕ [ sub e₁ ]) ⊑ v → rootOf v ≡ rootOf q
+    under q v (zs , refl) = trans (rootOf-ext (q ⊕ [ sub e₁ ]) zs) (rootOf-ext q [ sub e₁ ])
+
+keeps-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ)
+                → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → KeepsD eh (ev m (elab ρ (connected i)) env)
+keeps-connected nothing  ρ i env cs g eh = keeps-read-at i env cs eh
+keeps-connected (just n) ρ i env cs g eh = keeps-read-at i env cs eh
 
 held-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ) → IH m ρ (connected i)
 held-connected nothing  ρ i = ih (λ env cs g eh p ok fr ep → Reader.held (EnvHeld.bound eh i) p (apart-at (proj₁ fr) i) ep

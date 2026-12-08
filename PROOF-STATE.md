@@ -256,23 +256,23 @@ Members: `run-shuts`, `shift-under`, `burst-under`.
 #### THE KEPT INSTANT
 
 Each former keeps a held binder's instant from a begin it took off the
-binder's row to a row it leaves on under the binder's end. Open: whether a
-reader's own stop or `over` can zero the count before that end row — the
-reader first (`keeps-connected`), then the flatMap, whose lanes and outer
-can each shut it. Settled by proving the reader, then the flatMap.
+binder's row to a row it leaves on under the binder's end. Open: the
+flatMap's own subscription instant, which its scan's shut exempts
+(`kept-own`), and a connect's, which its body's exempts (`kept-conn-own`). Settled by
+proving `kept-own`, or a binder ending in the instant a flatMap subscribes.
 
-Members: `keeps-connected`, `keeps-flatMap`, `keeps-connect`,
+Members: `kept-own`, `kept-conn-own`,
 `keeps-map-den`, `keeps-scan-den`, `keeps-take-den`, `keeps-lim`,
 `keeps-next`, `keeps-⊥`, `keeps-empty`, `keeps-of`, `keeps-cold`.
 
 #### THE LATE LANES
 
-A lane reading a binder's end past the binder's drop. Open: its reader's
-first row of the instant (forwarded begin, or `joinStep` replay) reaches the
-lane before the drop. Settled by a proof, or a late joiner whose first row
-comes after the drop.
+A lane reading a binder's end past the binder's drop. Open: the lane's
+reader began the instant before that row, under its own row of an out-row of
+the binder (forwarded begin, or `joinStep` replay). Settled by a per-former
+reader law, or a late joiner whose first row of the instant is the end.
 
-Members: `end-lane-begun`.
+Members: `reader-begun`.
 
 #### NO SUBSCRIBE BELOW THE TOP
 
@@ -305,12 +305,12 @@ Members: `outer-echo`, `close-echo`, `lane-echo`.
 #### THE HELD STREAMS
 
 Past the scan's last drop of an instant, outside the exempt instants, no
-row the scan opens on of it follows. Open: an opener of a binder timer's
-instant, outside the exempt instants, lies under a hot binder's row: its
-reader cannot read the instant off its subscription or its own world's
-timer. Settled by a proof over the reader's worlds (`From`), or a program refuting it.
+row the scan opens on of it follows. Open: a row of an enclosing hot in
+a binder timer's instant, outside the exempt instants, is a binder's row or
+under one. Settled by an `EnvHeld` field each flatMap's lanes meet by the
+scan's own climb, or an enclosing hot refuting it.
 
-Members: `opener-hot`.
+Members: `env-climb`.
 
 #### THE FIRST BEGINS REPORTED
 
