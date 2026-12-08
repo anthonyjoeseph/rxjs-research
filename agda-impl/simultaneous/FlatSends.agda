@@ -30,7 +30,7 @@ open import simultaneous.Layers using (run-row)
 open import simultaneous.FlatLanes using (end-last)
 open import simultaneous.ScanLive using (holds-at)
 open import simultaneous.LaneFirst using (begin-holds)
-open import simultaneous.ScanPark using (Row; Parked; past-park; init-park; unpark-free; entry; holds-zero; setAt-holds; setAt-keeps; NoI; live-last)
+open import simultaneous.ScanPark using (Row; Parked; past-park; init-park; unpark-free; entry; setAt-holds; setAt-keeps; NoI; live-last)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here)
@@ -218,8 +218,8 @@ module CombSends (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   -- binder: a route the earlier tells held, the later's row read held.
   report-consec : ∀ ra {q′ r′} rb {q i r rc} → Met M (ra ++ (q′ , out (just (inj₂ (i , r′)))) ∷ rb ++ (q , out (just (inj₂ (i , r)))) ∷ rc)
                 → NoI i rb → (R : Report q i r) → ∀ {m} → holds m r′ ≡ true → holds m (proj₁ (Report.a R)) ≡ true
-  report-consec ra rb mx nb R {m} hr =
-    let (y′ , a′ , ann′ , r≡ , yy , none) = report-prev ra rb mx nb R (proj₂ (holds-at hr))
+  report-consec ra {r′ = r′} rb mx nb R {m} hr =
+    let (y′ , a′ , ann′ , r≡ , yy , none) = report-prev ra rb mx nb R (proj₂ (holds-at {m} {r′} hr))
     in subst (λ c → holds m c ≡ true) (trans r≡ (sym (AnnNext.ann-next (EnvHeld.bound eh (Report.j R)) ann′ (Report.ann R) yy none))) hr
 
   -- A route the reported begin's binder held before it is of the begin's
@@ -241,8 +241,8 @@ module CombSends (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   prior : ∀ {q i r rt n′} (R : Report q i r) → Report.a R ≡ (rt , just (instEmit (mark begin) n′))
         → ∀ rx₁ {rx₂} → Met M (rx₁ ++ (q , out (just (inj₂ (i , r)))) ∷ rx₂)
         → ∀ {m} → holds m (entry i (Flat.live (St rx₁))) ≡ true → m ≡ n′
-  prior {i = i} R e rx₁ mx h with live-last op init rx₁ i (no-end rx₁ mx) h
-  ... | inj₁ (h₀ , _) = ⊥-elim (holds-zero h₀)
+  prior {i = i} R e rx₁ mx {m} h with live-last op init rx₁ i (no-end rx₁ mx) h
+  ... | inj₁ (h₀ , _) = ⊥-elim (proj₂ (holds-at {m} {entry i (Flat.live (proj₁ (init {B})))} h₀) refl)
   ... | inj₂ (ra , q′ , r′ , rb , refl , nb , hr) =
         binder-at R e (report-consec ra rb (subst (Met M) (++-assoc ra _ _) mx) nb R hr)
 
@@ -251,7 +251,7 @@ module CombSends (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   parks : ∀ {q i r rt n′} (R : Report q i r) → Report.a R ≡ (rt , just (instEmit (mark begin) n′))
         → ∀ rx₁ {rx₂} → Met M (rx₁ ++ (q , out (just (inj₂ (i , r)))) ∷ rx₂)
         → Parked (record (St rx₁) { live = setAt i r (Flat.live (St rx₁)) })
-  parks {i = i} {r} {n′ = n′} R e rx₁ mx = go (past-park op init rx₁ init-park) (Flat.at (St rx₁) ≟ᵖ n′)
+  parks {i = i} {r} {n′ = n′} R e rx₁ mx = go (past-park {B} op init rx₁ (init-park {B})) (Flat.at (St rx₁) ≟ᵖ n′)
     where
       hb : holds n′ r ≡ true
       hb = subst (λ c → holds n′ c ≡ true) (sym (Report.held R)) (begin-holds (Report.a R) (cong proj₂ e))
@@ -263,9 +263,9 @@ module CombSends (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   -- The stop a reported begin's row would send, laid out by a run.
   at-laid : ∀ {q i r rx y′ n rt n′} (R : Report q i r) → Report.a R ≡ (rt , just (instEmit (mark begin) n′)) → M q (out (just (inj₂ (i , r))))
           → Met M rx → Laid op init rx y′ (out (instEmit (mark stop) n)) → ∀ {j} → y′ ≡ (q ⊕ [ ix 1 ]) ⊕ [ ix j ] → ⊥
-  at-laid {q} R e dq mx (laid rx₁ {q′} rx₂ {j′} refl vi) ey with ⊕-injˡ q′ q (⊕-injˡ (q′ ⊕ [ ix 1 ]) (q ⊕ [ ix 1 ]) (trans (⊕-assoc q′ [ ix 1 ] [ ix j′ ]) ey))
+  at-laid {q} {i} {r} R e dq mx (laid rx₁ {q′} rx₂ {j′} refl vi) ey with ⊕-injˡ q′ q (⊕-injˡ (q′ ⊕ [ ix 1 ]) (q ⊕ [ ix 1 ]) (trans (⊕-assoc q′ [ ix 1 ] [ ix j′ ]) ey))
   ... | refl with InvAt.func I-M (proj₁ (run-row mx (∈-++⁺ʳ rx₁ (here refl)))) dq
-  ...   | refl = unpark-free (record (St rx₁) { live = setAt _ _ (Flat.live (St rx₁)) }) (parks R e rx₁ mx) vi
+  ...   | refl = unpark-free {B} (record (St rx₁) { live = setAt i r (Flat.live (St rx₁)) }) (parks R e rx₁ mx) vi
 
   -- A BINDER'S BEGIN, REPORTED, RELEASES NO PARKED LANE: the scan parks
   -- only while a route of its instant is held, and the begin holds its
