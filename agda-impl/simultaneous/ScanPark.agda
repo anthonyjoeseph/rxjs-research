@@ -248,4 +248,4 @@ live-last {B} op o ((q , out x) ∷ rx) i {m} ne h = step x (live-last op (react
     ... | no ne′ = cons q _ (λ { refl → ne′ refl })
                      (inj₁ (entry-other i i′ r (Flat.live (proj₁ o)) ne′
                               (subst (λ σ → holds m (entry i σ) ≡ true) (unpark-live _ (record (proj₁ o) { live = setAt i′ r (Flat.live (proj₁ o)) })) h′)
-                           , λ ()))
+                           , nb))
