@@ -238,7 +238,7 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                → ¬ ¬ Σ Pos λ wb → RV.Lane op Q a′ wb (out (instEmit (mark begin) n)) × wb ≺ y
                       × Σ Pos λ h₁ → Σ (AIE Y) λ a₁ → Ann (EnvHeld.bound eh Js) h₁ (out a₁) × instant h₁ ≡ instant h
                       × (h₁ ⊕ [ sub e₁ ]) ⊑ (wb ⊕ [ sub LS.J ])
-  reader-begun {Q} {a′} {y} xo l lr nx {Y} Js {h} aH {e₁} hz {n} nq κ = row lr
+  reader-begun {Q} {a′} {y} {x} xo l lr nx {Y} Js {h} aH {e₁} hz {n} nq κ = row lr
     where
       nx′ : ¬ ExI cs y
       nx′ ex = nx (pastI (pastI (pastI (pastI (pastI (exI-ext [ sub LS.J ] ex))))))
@@ -248,7 +248,7 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                     × Σ Pos λ h₁ → Σ (AIE Y) λ a₁ → Ann (EnvHeld.bound eh Js) h₁ (out a₁) × instant h₁ ≡ instant h
                     × (h₁ ⊕ [ sub e₁ ]) ⊑ (wb ⊕ [ sub LS.J ])) → ⊥
       give (wb , lb , rest) = κ (wb , subst (λ k → RV.Lane op Q a′ wb (out (instEmit (mark begin) k))) nm lb , rest)
-      row : ∀ {x} → LRow x → ⊥
+      row : LRow x → ⊥
       row (l-shuts sx) = lane-took-shuts xo l Js aH hz sx l nx′ give
       row l-end        = lane-took-done xo l Js aH hz l nx′ give
 
