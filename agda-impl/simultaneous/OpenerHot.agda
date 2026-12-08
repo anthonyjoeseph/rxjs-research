@@ -14,7 +14,6 @@ module simultaneous.OpenerHot where
 import Data.List as L
 open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using (_∷_; lookup)
 open import Data.Maybe using (Maybe)

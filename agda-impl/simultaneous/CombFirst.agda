@@ -35,7 +35,7 @@ open import denotation.Laws.Truth using (instant-⊕)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; begin; laneDone; value; valuesOf)
 open import simultaneous.Routed using (exI-ext; exI-root; cnt; Held; Early; Placed; ExI; atI; pastI; Sync; Ex; ex-exI; nameOf)
-open import simultaneous.HeldBase using (EnvHeld; IH; Fresh; FirstBegun; Keeps; lv-out; lv-end; Ann; ann-hot-end; ev-undone; eh-u; exI-at; Bound; Rows; Outside)
+open import simultaneous.HeldBase using (EnvHeld; IH; Fresh; FirstBegun; Keeps; Took; lv-out; lv-end; Ann; ann-hot-end; ev-undone; eh-u; exI-at; Bound; Rows; Outside)
 open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.HeldConnect using (early-inst)
@@ -51,7 +51,8 @@ open import simultaneous.LaneRooted using (module Roots)
 open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.Reach using (module Reached)
 open import simultaneous.Layers using (run-row)
-open import simultaneous.Counts using (module Alike; Shuts)
+open import simultaneous.Counts using (module Alike; Shuts; s-value; s-done; shuts-carried)
+open import simultaneous.HeldRead using (nameOf-rl)
 open import simultaneous.Relations using (Met)
 open import denotation.Read using (Visible)
 open import simultaneous.HeldScanned using (run-before)
@@ -242,6 +243,55 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
              rp₁ rp₂ mpE (trans (cong proj₂ (sym ce)) zc)
              (subst (λ k → (q₀ , out (instEmit (mark begin) k)) ∈ rp₁) (cong proj₁ ce) bp)
 
+    -- WHAT THE PROGRAM TOOK from a held binder's reader, at its run.
+    took-prog : Took (eh₄ {tS}) (Prog C0.s₁)
+    took-prog = let (eS , okS , fS) = runs-at (proj₂ prog-runs) in
+      IH.took (hf a ρ₄) (hot tS ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs (good-cons Lt g₂) (eh₄ {tS}) C0.s₁ okS fS eS
+
+    -- A row of the take that shuts is its merge's, before any failure.
+    take-shuts : ∀ {b x} → Ln b (out x) → Shuts x → Mg b (out x) × Nl.¬ TB.Failed b
+    take-shuts x sx = go sx (proj₁ (subst (λ d → enter d s′ _ _) (ev-take m undone (LI.merged a) (hot σ₂ ∷ hot σ₁ ∷ env₀)) x))
+      where
+        go : ∀ {b x} → Shuts x → TB.TakeT b (out x) → Mg b (out x) × Nl.¬ TB.Failed b
+        go _       (TB.pass mx _ nF) = mx , nF
+        go s-value (TB.fail _ () _ _)
+        go s-done  (TB.fail _ () _ _)
+
+    -- THE LANE TOOK WHAT ITS PROGRAM TOOK, read one `sub` down: a row it
+    -- shuts on is its program's, and the program's begin before it shows
+    -- below it.
+    took-shuts : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁ j y x} → (h ⊕ [ sub e₁ ]) ⊑ (y ⊕ [ sub j ]) → Shuts x
+               → Ln y (out x) → Nl.¬ ExI cs y
+               → Nl.¬ Nl.¬ Σ Pos λ yb → Ln yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y
+                    × Σ Pos λ h₁ → Σ (AIE Y) λ a₁ → Ann (EnvHeld.bound eh Js) h₁ (out a₁) × instant h₁ ≡ instant h × (h₁ ⊕ [ sub e₁ ]) ⊑ (yb ⊕ [ sub j ])
+    took-shuts Js aH {y = y} hz sx ly nx κ =
+      let (my , nF) = take-shuts ly sx
+          (k₀ , ey , σk₀) = HR.src-vis (rows-carried my (shuts-carried sx)) tt
+          pk = sh-vis (proj₂ prog-runs) (proj₁ σk₀)
+          nm : nameOf k₀ ≡ nameOf y
+          nm = trans (sym (nameOf-rl {HR.shift k₀} {k₀} ([ sub z ] , refl))) (cong nameOf (sym ey))
+      in took-prog Js aH (shift-under pk Js aH hz (subst (λ w → w ⊑ _) ey (⊑-snoc⁺ y))) (lv-out sx) pk
+           (λ e → nx (subst (ExI cs) (sym ey) (exI-ext [ sub z ] e))) λ (kb , pb , kbk , h₁ , a₁ , a1 , i1 , hb) →
+         let sb = sh-shown (proj₂ prog-runs) pb
+             lt : HR.shift kb ≺ y
+             lt = subst (HR.shift kb ≺_) (sym ey) (HR.down sb (proj₁ σk₀) kbk)
+         in rows-shown (HR.lift-vis sb tt) λ mb →
+              κ ( HR.shift kb
+                , subst (λ n → Ln (HR.shift kb) (out (instEmit (mark begin) n))) nm (take-out nF mb lt)
+                , lt , h₁ , a₁ , a1 , i1
+                , ⊑-trans hb (⊑-trans (⊑-snoc⁺ kb) (⊑-snoc⁺ (HR.shift kb))) )
+
+    -- A LANE'S `laneDone` UNDER A READER'S ROW OF A BINDER'S END, outside
+    -- the exempt instants, FOLLOWS A BEGIN OF ITS NAME UNDER THAT READER'S
+    -- ROW OF AN EMIT OF THE INSTANT: the `laneDone` answers its program's
+    -- end under that row (`end-under`), which took the begin
+    -- (`took-prog`), shown in the merge ahead of the `laneDone`.
+    postulate
+      took-done : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁ j y kd n′} → (h ⊕ [ sub e₁ ]) ⊑ (y ⊕ [ sub j ])
+                → Ln y (out (instEmit (mark (laneDone kd)) n′)) → Nl.¬ ExI cs y
+                → Nl.¬ Nl.¬ Σ Pos λ yb → Ln yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y
+                     × Σ Pos λ h₁ → Σ (AIE Y) λ a₁ → Ann (EnvHeld.bound eh Js) h₁ (out a₁) × instant h₁ ≡ instant h × (h₁ ⊕ [ sub e₁ ]) ⊑ (yb ⊕ [ sub j ])
+
   ep₁ : Early (p₀₀ ⊕ [ ix 1 ])
   ep₁ = early-inst [ ix 1 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] ep)))
 
@@ -270,6 +320,27 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   lane-keeps-done {Q} {a} xo l Js aH hz nx a1 i1 h1 rs₁ rs₂ mt =
     let (s′ , oks , fs , es , to , from) = LI.lane-sub op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ ep₁ xo l in
     Sub.keeps-done a s′ oks fs es Js aH hz nx a1 i1 h1 rs₁ rs₂ (Alike.run to from mt)
+
+  -- A LANE TOOK A HELD BINDER'S INSTANT FROM ITS READER: a row it leaves
+  -- on under the reader's row of the binder's end follows a begin of its
+  -- name under that reader's row of an emit of the instant.
+  lane-took-shuts : ∀ {Q a k e} (xo : RO Q (out a)) (l : RV.Lane op Q a k e)
+                  → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁ j y x} → (h ⊕ [ sub e₁ ]) ⊑ (y ⊕ [ sub j ]) → Shuts x
+                  → RV.Lane op Q a y (out x) → Nl.¬ ExI cs y
+                  → Nl.¬ Nl.¬ Σ Pos λ yb → RV.Lane op Q a yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y
+                       × Σ Pos λ h₁ → Σ (AIE Y) λ a₁ → Ann (EnvHeld.bound eh Js) h₁ (out a₁) × instant h₁ ≡ instant h × (h₁ ⊕ [ sub e₁ ]) ⊑ (yb ⊕ [ sub j ])
+  lane-took-shuts {Q} {a} xo l Js aH hz sx ly nx κ =
+    let (s′ , oks , fs , es , to , from) = LI.lane-sub op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ ep₁ xo l in
+    Sub.took-shuts a s′ oks fs es Js aH hz sx (to ly) nx λ (yb , lb , rest) → κ (yb , from lb , rest)
+
+  lane-took-done : ∀ {Q a k e} (xo : RO Q (out a)) (l : RV.Lane op Q a k e)
+                 → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁ j y kd n′} → (h ⊕ [ sub e₁ ]) ⊑ (y ⊕ [ sub j ])
+                 → RV.Lane op Q a y (out (instEmit (mark (laneDone kd)) n′)) → Nl.¬ ExI cs y
+                 → Nl.¬ Nl.¬ Σ Pos λ yb → RV.Lane op Q a yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y
+                      × Σ Pos λ h₁ → Σ (AIE Y) λ a₁ → Ann (EnvHeld.bound eh Js) h₁ (out a₁) × instant h₁ ≡ instant h × (h₁ ⊕ [ sub e₁ ]) ⊑ (yb ⊕ [ sub j ])
+  lane-took-done {Q} {a} xo l Js aH hz ly nx κ =
+    let (s′ , oks , fs , es , to , from) = LI.lane-sub op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ ep₁ xo l in
+    Sub.took-done a s′ oks fs es Js aH hz (to ly) nx λ (yb , lb , rest) → κ (yb , from lb , rest)
 
   -- A LANE'S BEGIN IS NAMED FOR ITS INSTANT.
   lane-named : ∀ {Q a b n} (xo : RO Q (out a)) → RV.Lane op Q a b (out (instEmit (mark begin) n)) → n ≡ nameOf b

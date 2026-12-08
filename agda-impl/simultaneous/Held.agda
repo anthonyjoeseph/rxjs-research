@@ -40,7 +40,7 @@ open import simultaneous.InstEmit using (begin; stop; subscribed; completed; lan
 open import Data.Product using (Σ; _,_)
 open import Data.Unit using (⊤; tt)
 import denotation.Laws.ShowsJoin as SJ
-open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; FirstD; fresh-adm; IH; module Quiet; held-empty; held-of; ih; SendsD; quiet-sends; KeepsD)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; FirstD; fresh-adm; IH; module Quiet; held-empty; held-of; ih; SendsD; quiet-sends; KeepsD; TookD)
 open import simultaneous.HeldFormers using (held-cold; held-map; held-scan; held-takeWhile)
 open import simultaneous.HeldConnEv using (module FlatHots; conn-ev; placed-conn)
 open import simultaneous.Sends using (Sort; w-in)
@@ -236,6 +236,25 @@ postulate
   keeps-next : ∀ n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs)
              → KeepsD eh (approx n (elab ρ (Later.force l)) env) → KeepsD eh (approx (suc n) (elab ρ (defer l)) env)
 
+-- WHAT A FLATMAP TOOK from a held binder's reader: a row it leaves on is
+-- an outer's or a lane's, which took it, and the batcher passes every
+-- route's begin (`begun`) short of the instant's over, which no row of
+-- the instant follows.
+postulate
+  took-flatMap : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) op (f : A → Obs Timeline Γ B) s
+               → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s)
+               → (∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
+               → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → TookD eh (ev m (elab ρ (flatMap op f s)) env)
+
+-- WHAT A DEFERRAL AND ITS LIMIT TOOK from a held binder's reader.
+postulate
+  took-lim : ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A) env cs → GoodEnv env → (eh : EnvHeld ρ env cs)
+           → (∀ n → TookD eh (approx n (elab ρ (defer l)) env)) → TookD eh (⟦ elab ρ (defer l) ⟧ env)
+  took-⊥ : ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs)
+         → TookD eh (approx zero (elab ρ (defer l)) env)
+  took-next : ∀ n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs)
+            → TookD eh (approx n (elab ρ (Later.force l)) env) → TookD eh (approx (suc n) (elab ρ (defer l)) env)
+
 held-flatMap : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) op (f : A → Obs Timeline Γ B) s
              → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s)
              → (∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a)) → IH m ρ (flatMap op f s)
@@ -245,6 +264,7 @@ held-flatMap m ρ op f s hs hf = ih
   (first-flatMap m ρ op f s hs hf)
   (sends-flatMap m ρ op f s hs hf)
   (keeps-flatMap m ρ op f s hs hf)
+  (took-flatMap m ρ op f s hs hf)
 
 -- THE BOTTOM APPROXIMANT shows only skips; each further one is the body
 -- under a `defer`'s guard; the meaning is the approximants' limit, held
@@ -301,6 +321,7 @@ held-lim ρ l hs = ih (λ env cs g eh p ok fr ep →
   (λ env cs g eh → first-lim ρ l env cs g eh (λ n → IH.first (hs n) env cs g eh))
   (sends-lim ρ l hs)
   (λ env cs g eh → keeps-lim ρ l env cs g eh (λ n → IH.keeps (hs n) env cs g eh))
+  (λ env cs g eh → took-lim ρ l env cs g eh (λ n → IH.took (hs n) env cs g eh))
 
 held-⊥ : ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A) → IH (just zero) ρ (defer l)
 held-⊥ ρ l = ih (λ env cs g eh p ok fr ep → Quiet.held _ p cs ep (λ { (spin _ , _) () }) λ { (() , _) })
@@ -308,10 +329,11 @@ held-⊥ ρ l = ih (λ env cs g eh p ok fr ep → Quiet.held _ p cs ep (λ { (sp
   (λ env cs g eh p ok fr ep → Quiet.first (enter (ev (just zero) (elab ρ (defer l)) env) p) p cs ep (λ { (spin _ , _) () }) (λ { (() , _) }) eh)
   (λ env cs g eh S p ok fr ep bd own cl x → quiet-sends {t = enter (ev (just zero) (elab ρ (defer l)) env) p} (λ { (spin _ , _) () }) S x)
   (λ env cs g eh → keeps-⊥ ρ l env cs eh)
+  (λ env cs g eh → took-⊥ ρ l env cs eh)
 
 held-next : ∀ n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A)
           → IH (just n) ρ (Later.force l) → IH (just (suc n)) ρ (defer l)
-held-next n ρ l hs@(ih h pl bg _ kp) = ih
+held-next n ρ l hs@(ih h pl bg _ kp tk) = ih
   (λ env cs g eh p ok fr ep →
     held-defer (approx n (elab ρ (Later.force l)) env) p cs (h env cs g eh (p ⊕ [ ix 1 ]) (ok-step p ok) (Adm.step (fresh-adm eh) ok fr plain-ix) (early-inst [ ix 1 ] ep)))
   (λ env cs g eh p ok fr ep →
@@ -320,6 +342,7 @@ held-next n ρ l hs@(ih h pl bg _ kp) = ih
     first-next n ρ l env cs eh p (bg env cs g eh (p ⊕ [ ix 1 ]) (ok-step p ok) (Adm.step (fresh-adm eh) ok fr plain-ix) (early-inst [ ix 1 ] ep)))
   (sends-next n ρ l hs)
   (λ env cs g eh → keeps-next n ρ l env cs eh (kp env cs g eh))
+  (λ env cs g eh → took-next n ρ l env cs eh (tk env cs g eh))
 
 held-approx : ∀ n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (o : Obs Timeline Γ A) → IH (just n) ρ o
 held-approx n       ρ (cold c)          = held-cold (just n) ρ c

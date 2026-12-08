@@ -97,7 +97,7 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   open Lanes {B} op Own (LaneMark laneStart) DoneMark act LaneEmit using (OC; oc-total; oc[]; oc-in; oc-out)
   open Queued m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (module CH; Hand; module Hand; queued-hand; module Base)
   open CombBegun m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (off-σ₁)
-  open CombFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (sub-past; lane-keeps-shuts; lane-keeps-done)
+  open CombFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (sub-past; lane-keeps-shuts; lane-keeps-done; lane-took-shuts; lane-took-done)
   open BeginRead m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (opener-shown)
   open OpenerHot m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (module Climb)
   open LaneDead m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (HO; LH; LRow; l-end; Opener; begun; begin-proj; or-end; outer-begun-inst; Root; q-mark; q-skip; q-pin; begin-src; bh-lh; dead-at; done-row; ends-not; ho-h; kept-at; lane-begun; lane-ok; lane-reads; lane-row-shut; lanes-lead; last-of; l-shuts; o-close; o-done; o-lane; o-outer; ok-o; outer-begun-end; outer-kept; root-⊑; shift⁻; kept-past)
@@ -228,16 +228,29 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
             → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
             → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant yE ≡ cascade t e l → ¬ yf ⊑ yE
 
-    -- THE READER OF A BINDER'S END IN A LANE, outside the exempt instants,
-    -- BEGAN THE END'S INSTANT BEFORE IT, UNDER ITS OWN ROW OF THE INSTANT:
-    -- its first row of the instant tells it the binder's routes, a begin
-    -- it forwards or, joined later, the begins it replays (`joinStep`).
-    reader-begun : ∀ {Q a′ y x} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → LRow x → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
-                 → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → (h ⊕ [ sub e₁ ]) ⊑ (y ⊕ [ sub LS.J ])
-                 → ∀ {n} → nameOf (y ⊕ [ sub LS.J ]) ≡ n
-                 → ¬ ¬ Σ Pos λ wb → RV.Lane op Q a′ wb (out (instEmit (mark begin) n)) × wb ≺ y
-                        × Σ Pos λ h₁ → Σ (AIE Y) λ a₁ → Ann (EnvHeld.bound eh Js) h₁ (out a₁) × instant h₁ ≡ instant h
-                        × (h₁ ⊕ [ sub e₁ ]) ⊑ (wb ⊕ [ sub LS.J ])
+
+  -- THE READER OF A BINDER'S END IN A LANE, outside the exempt instants,
+  -- BEGAN THE END'S INSTANT BEFORE IT, UNDER ITS OWN ROW OF THE INSTANT:
+  -- the lane took it from that reader (`CombFirst.lane-took-shuts`).
+  reader-begun : ∀ {Q a′ y x} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → LRow x → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
+               → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → (h ⊕ [ sub e₁ ]) ⊑ (y ⊕ [ sub LS.J ])
+               → ∀ {n} → nameOf (y ⊕ [ sub LS.J ]) ≡ n
+               → ¬ ¬ Σ Pos λ wb → RV.Lane op Q a′ wb (out (instEmit (mark begin) n)) × wb ≺ y
+                      × Σ Pos λ h₁ → Σ (AIE Y) λ a₁ → Ann (EnvHeld.bound eh Js) h₁ (out a₁) × instant h₁ ≡ instant h
+                      × (h₁ ⊕ [ sub e₁ ]) ⊑ (wb ⊕ [ sub LS.J ])
+  reader-begun {Q} {a′} {y} xo l lr nx {Y} Js {h} aH {e₁} hz {n} nq κ = row lr
+    where
+      nx′ : ¬ ExI cs y
+      nx′ ex = nx (pastI (pastI (pastI (pastI (pastI (exI-ext [ sub LS.J ] ex))))))
+      nm : nameOf y ≡ n
+      nm = trans (sym (nameOf-rl {y ⊕ [ sub LS.J ]} {y} ([ sub LS.J ] , refl))) nq
+      give : Σ Pos (λ wb → RV.Lane op Q a′ wb (out (instEmit (mark begin) (nameOf y))) × wb ≺ y
+                    × Σ Pos λ h₁ → Σ (AIE Y) λ a₁ → Ann (EnvHeld.bound eh Js) h₁ (out a₁) × instant h₁ ≡ instant h
+                    × (h₁ ⊕ [ sub e₁ ]) ⊑ (wb ⊕ [ sub LS.J ])) → ⊥
+      give (wb , lb , rest) = κ (wb , subst (λ k → RV.Lane op Q a′ wb (out (instEmit (mark begin) k))) nm lb , rest)
+      row : ∀ {x} → LRow x → ⊥
+      row (l-shuts sx) = lane-took-shuts xo l Js aH hz sx l nx′ give
+      row l-end        = lane-took-done xo l Js aH hz l nx′ give
 
   -- A LANE READING A BINDER'S END, PAST A PREFIX HOLDING THE BINDER'S
   -- DROP, outside the exempt instants, BEGAN THE END'S INSTANT IN THE

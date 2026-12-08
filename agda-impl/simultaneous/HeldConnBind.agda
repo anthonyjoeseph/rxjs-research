@@ -71,7 +71,7 @@ open import simultaneous.HeldConnEv using (shows-ev)
 open import simultaneous.Routed using (ExI; atI; pastI; nameOf; nm)
 open import simultaneous.Sends using (Sort; NoWrap; shape; ashape; Derives; d-same; d-end; w-in)
 open import simultaneous.ConnSends using (sends-conn)
-open import simultaneous.HeldBase using (Outer; KeepsD)
+open import simultaneous.HeldBase using (Outer; KeepsD; TookD)
 open import denotation.Laws.Worlds using (W⁼)
 open import Data.Sum using ([_,_]′)
 open import denotation.Position using (fired; _▸_; instant; cascade)
@@ -518,6 +518,14 @@ keeps-connect m ρ s b hs hb env cs g eh p ok fr ep =
         a1 i1 h1 rs₁ rs₂ mt zc bi
   where open ConnBind m ρ s hs env cs g eh p ok fr ep
 
+-- WHAT A CONNECT TOOK from a held binder's reader: its body's, under a
+-- binder added for its source; in the connect's own instant, which its
+-- body's binders exempt, the older binder's end places the row.
+postulate
+  took-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
+               → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
+               → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → TookD eh (ev m (elab ρ (connect s b)) env)
+
 held-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
              → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b) → IH m ρ (connect s b)
 held-connect m ρ s b hs hb = ih
@@ -530,3 +538,4 @@ held-connect m ρ s b hs hb = ih
   (first-connect m ρ s b hs hb)
   (sends-connect m ρ s b hs hb)
   (keeps-connect m ρ s b hs hb)
+  (took-connect m ρ s b hs hb)

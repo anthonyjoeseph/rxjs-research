@@ -242,16 +242,26 @@ bodies, or a row whose creator chain is cut unlike its image's.
 Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 `scan-order`, `take-order`, `defer-order`.
 
-#### THE LATE LANES
+#### THE LATE READER
 
-A lane reading a binder's end past the binder's drop. Open: the lane's
-reader began the instant before that row, under its own row of an out-row of
-the binder (forwarded begin, or `joinStep` replay). Settled by a per-former
-reader law, or a late joiner whose first row of the instant is the end —
-suspected: one joined past the binder's last out-row of the instant reads a
-lone end, with no row to replay a begin from.
+A reader's row it leaves on under a binder's end follows a begin under its
+row of an out-row of the instant (`Took`). Open: a reader joined past the
+binder's last out-row of the instant meets a lone end, with no row to
+replay a begin under. Settled by proving `joinStep` meets an out-row
+first, or that lone end.
 
-Members: `reader-begun`.
+Members: `took-connected`.
+
+#### THE TAKEN INSTANT
+
+Each former passes on the begin it took from a reader. Open: a flatMap
+dropping a begin past the instant's over (`begun`) ahead of a row it
+leaves on; a connect's own instant; a lane's `laneDone` past its program's
+end. Settled by those proofs, or a row of the instant past its over.
+
+Members: `took-flatMap`, `took-connect`, `took-done`, `took-empty`,
+`took-of`, `took-cold`, `took-map-den`, `took-scan-den`, `took-take-den`,
+`took-lim`, `took-next`, `took-⊥`.
 
 #### THE LANE'S KEEP
 
@@ -303,16 +313,6 @@ carried; a closing mark answers an end or a switch's cut, neither of a
 kind. Settled by those proofs.
 
 Members: `outer-echo`, `close-echo`, `lane-echo`.
-
-#### THE HELD STREAMS
-
-Past the scan's last drop of an instant, outside the exempt instants, no
-row the scan opens on of it follows. Open: a row of an enclosing hot in
-a binder timer's instant, outside the exempt instants, is a binder's row or
-under one. Settled by an `EnvHeld` field each flatMap's lanes meet by the
-scan's own climb, or an enclosing hot refuting it.
-
-Members: `env-climb`.
 
 #### THE FIRST BEGINS REPORTED
 
