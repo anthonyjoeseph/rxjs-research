@@ -9,7 +9,7 @@ module simultaneous.FlatSends where
 
 open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.List.Properties using (++-assoc)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-∃++)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.Unit using (tt)
 open import Data.Product using (Σ; _×_)
 open import Data.Sum using ([_,_]′; _⊎_)
@@ -27,10 +27,10 @@ open import simultaneous.HeldRead using (Src; ann-row; AnnEv; ann-just; ev-ann; 
 open import simultaneous.IdleAt using (module SrcLaws)
 open import simultaneous.Counts using (idle-row)
 open import simultaneous.Layers using (run-row)
-open import simultaneous.FlatLanes using (end-last)
 open import simultaneous.ScanLive using (holds-at)
 open import simultaneous.LaneFirst using (begin-holds)
 open import simultaneous.ScanPark using (Row; Parked; past-park; init-park; unpark-free; entry; setAt-holds; setAt-keeps; NoI; live-last)
+open import denotation.Laws.Worlds.Leaves using (out-inj)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here)
@@ -124,9 +124,6 @@ module AnnNext {X} {d : Den (AIE X)} {cs′} (b : Bound d cs′) where
     val-src (map-out (Sc.sval (Sc.acc₀ t _) , _) , _)     = _ , t
     val-src (map-out (Sc.sval (Sc.acc _ t _ _) , _) , _)  = _ , t
 
-    out-inj : ∀ {u v : AIE X} → out u ≡ out v → u ≡ v
-    out-inj refl = refl
-
     next : ∀ {y′ a′ y a} → A′ y′ (out a′) → A′ y (out a) → y′ ≺ y
          → (∀ {y″ a″} → A′ y″ (out a″) → y′ ≺ y″ → y″ ≺ y → ⊥) → proj₁ a ≡ routes-past a′
     next {y′} {y = y} ay′ (map-out (Sc.sval (Sc.acc₀ _ mn) , _) , _) yy _ =
@@ -174,7 +171,7 @@ module CombSends (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   open FlatPlaced m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (fl)
   open ScanSent op (ev m src env′) P using (sent-in; end-from)
   open CombTrack m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Report; Dropped; track-row)
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (g₃; I-M)
+  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (g₃; I-M; no-end)
 
   postulate
     -- A BRANCH'S ROW FITS: the outer's, a lane's or the closer's, at its
@@ -205,14 +202,6 @@ module CombSends (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
 
   St : List (Row B) → Flat Pos
   St rx = proj₁ (past op init rx)
-
-  no-end : ∀ rx₁ {q e rx₂} → Met M (rx₁ ++ (q , e) ∷ rx₂) → ∀ {k} → (k , end) ∈ rx₁ → ⊥
-  no-end rx₁ {q} {e} {rx₂} mx i with ∈-∃++ i
-  ... | u , v , refl = nonnil v (end-last I-M u (subst (Met M) (++-assoc u ((_ , end) ∷ v) _) mx))
-    where
-      nonnil : ∀ v → v ++ (q , e) ∷ rx₂ ≡ [] → ⊥
-      nonnil []      ()
-      nonnil (_ ∷ _) ()
 
   -- CONSECUTIVE REPORTS OF ONE INDEX READ CONSECUTIVE ROWS of its
   -- binder: a route the earlier tells held, the later's row read held.

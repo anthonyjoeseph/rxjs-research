@@ -21,7 +21,7 @@ open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; subst; sym; cong)
 open import Relation.Nullary using (does; yes; no)
 
-open import Tree using (FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
+open import Tree using (mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin)
