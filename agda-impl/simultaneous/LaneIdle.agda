@@ -750,29 +750,47 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
         nxc E l zs′ ev (inj₁ refl) (here sy)  = ns (subst (λ w → Sync s (w ⊕ zs)) (sym ev) (sy-up l zs′ zs (sync-s₁ sy)))
         nxc E l zs′ ev (inj₁ refl) (there ex) = nx (subst (λ w → Ex cs (w ⊕ zs)) (sym ev) (ex-up l zs′ zs ex))
 
+    -- A `laneDone` PAST A ROUTE'S BEGIN IS ITS PROGRAM'S END, past the
+    -- share's: the run met up to it, thinned, is the program's run up to
+    -- its end, counting alike, the begin read one `sub` down.
+    ld-prog : ∀ r₁ r₂ {y kd n} → Met (enter (fL a) s) ((r₁ ++ r₂) ++ [ (y , out (instEmit (mark (laneDone kd)) n)) ])
+            → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁
+            → ¬ ¬ (Σ Pos λ E → Σ (Sh E end) λ se → HR.shift E ⊑ y × rootOf y ≡ rootOf E
+                   × Σ (List (Pos × Ev (IE B))) λ rp₁ → Σ (List (Pos × Ev (IE B))) λ rp₂
+                   → Met (Prog C0.s₁) ((rp₁ ++ rp₂) ++ [ (proj₁ (sh-prog-end se) , end) ]) × cnt r₁ ≡ cnt rp₁
+                   × Σ Pos λ q₀ → q ≡ HR.shift q₀ × (q₀ , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ rp₁)
+    ld-prog r₁ r₂ mt {q} bq κ with take-ld (r₁ ++ r₂) mt
+    ... | v₂ , mg , zs , refl =
+      ld-past (proj₁ (run-row mg (∈-++⁺ʳ (r₁ ++ r₂) (here refl)))) λ { (E , se , l , zs′ , ev) →
+        chain-at (r₁ ++ r₂) mg se (subst (HR.shift E ≺_) (sym ev) (≺-ext (HR.shift E) {l} zs′)) |>′ λ { (_ , th , rs₀ , ms , eqB , rp , thp , mpE) →
+        MT.split r₁ th |>′ λ { (r₁′ , r₂′ , e₁ , th₁) →
+        splitAt (subst (λ w → RowsAt HR.Sh w rs₀) (sym eqB) (HR.rows-at ms)) r₁′ r₂′ e₁ |>′ λ { (rs₁ , _ , e₂ , ea₁ , _) →
+        PT.split rs₁ (subst (λ w → PT.Thin w rp) e₂ thp) |>′ λ { (rp₁ , rp₂ , e₃ , thp₁) →
+        beginAt ea₁ (MT.kept th₁ bq (MT.begun (proj₁ (run-row mg (∈-++⁺ˡ (∈-++⁺ˡ bq)))))) |>′ λ { (q₀ , i₀ , r₀q) →
+        κ ( E , se
+          , ((l ∷ zs′) ++ zs , trans (cong (_⊕ zs) ev) (⊕-assoc (HR.shift E) (l ∷ zs′) zs))
+          , trans (rootOf-ext v₂ zs) (trans (cong rootOf ev) (trans (rootOf-ext (HR.shift E) (l ∷ zs′)) (rootOf-ext E [ sub z ])))
+          , rp₁ , rp₂ , subst (λ w → Met (Prog C0.s₁) (w ++ [ (proj₁ (sh-prog-end se) , end) ])) e₃ mpE
+          , trans (MT.fold th₁ r₀) (trans (cntAt ea₁) (PT.fold thp₁ r₀))
+          , q₀ , r₀q
+          , PT.kept thp₁ i₀ (PT.begun (proj₁ (run-row ms (subst (_ ∈_) (sym e₂) (∈-++⁺ˡ i₀)))))) } } } } } }
+
     -- A `laneDone` PAST A SHUT ROUTE OF ITS OWN INSTANT lies in the lane's
-    -- instant or an exempt one: it is the program's end, which the program
-    -- never meets past a shut route of its instant.
+    -- instant or an exempt one: it is the program's end (`ld-prog`), which
+    -- the program never meets past a shut route of its instant.
     ld-shut : ∀ r₁ r₂ {y kd n} → Met (enter (fL a) s) ((r₁ ++ r₂) ++ [ (y , out (instEmit (mark (laneDone kd)) n)) ])
             → proj₂ (cnt r₁) ≡ 0 → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁ → rootOf y ≡ rootOf q
             → ¬ ¬ (rootOf y ≡ rootOf s ⊎ ExI cs y)
-    ld-shut r₁ r₂ mt z₀ {q} bq iq nx with take-ld (r₁ ++ r₂) mt
-    ... | v₂ , mg , zs , refl =
-      ld-past (proj₁ (run-row mg (∈-++⁺ʳ (r₁ ++ r₂) (here refl)))) λ { (E , se , l , zs′ , ev) →
-        at E se l zs′ ev (chain-at (r₁ ++ r₂) mg se (subst (HR.shift E ≺_) (sym ev) (≺-ext (HR.shift E) {l} zs′))) }
+    ld-shut r₁ r₂ {y} mt z₀ {q} bq iq nx =
+      ld-prog r₁ r₂ mt bq λ (E , se , _ , rY , rp₁ , rp₂ , mpE , ce , q₀ , r₀q , bp) → fin E se rY rp₁ rp₂ mpE ce q₀ r₀q bp
       where
-        rY : ∀ E l zs′ → v₂ ≡ HR.shift E ⊕ (l ∷ zs′) → rootOf (v₂ ⊕ zs) ≡ rootOf E
-        rY E l zs′ ev = trans (rootOf-ext v₂ zs) (trans (cong rootOf ev) (trans (rootOf-ext (HR.shift E) (l ∷ zs′)) (rootOf-ext E [ sub z ])))
-
-        -- The program's run cut at the begin, counting what the run does.
-        fin : ∀ E (se : Sh E end) l zs′ → v₂ ≡ HR.shift E ⊕ (l ∷ zs′)
-            → ∀ rp → Met (Prog C0.s₁) (rp ++ [ (proj₁ (sh-prog-end se) , end) ])
-            → ∀ rp₁ rp₂ → rp ≡ rp₁ ++ rp₂ → cnt r₁ ≡ cnt rp₁
-            → ∀ q₀ → rootOf q ≡ rootOf q₀ → (q₀ , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ rp₁ → ⊥
-        fin E se l zs′ ev rp mpE rp₁ rp₂ e₃ ce q₀ qq bp =
-          [ (λ eq → Held.shut-end PT.Hp mpE rp₁ (rp₂ ++ [ (c , end) ]) eqP z′ bp′ (∈-++⁺ʳ rp₂ (here refl)) cl-end (rq eq)
+        fin : ∀ E (se : Sh E end) → rootOf y ≡ rootOf E
+            → ∀ rp₁ rp₂ → Met (Prog C0.s₁) ((rp₁ ++ rp₂) ++ [ (proj₁ (sh-prog-end se) , end) ]) → cnt r₁ ≡ cnt rp₁
+            → ∀ q₀ → q ≡ HR.shift q₀ → (q₀ , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ rp₁ → ⊥
+        fin E se rY rp₁ rp₂ mpE ce q₀ r₀q bp =
+          [ (λ eq → Held.shut-end PT.Hp mpE rp₁ (rp₂ ++ [ (c , end) ]) (++-assoc rp₁ rp₂ [ (c , end) ]) z′ bp′ (∈-++⁺ʳ rp₂ (here refl)) cl-end (rq eq)
                       (λ ex → nx ([ (λ r → inj₁ (trans (sym (rS eq)) r)) , (λ x → inj₂ (exI-root (rS eq) x)) ]′ (exI-move ex))))
-          , (λ sE → nx (inj₁ (trans (rY E l zs′ ev) (proj₂ sE)))) ]′ (proj₂ (proj₂ (proj₂ (sh-prog-end se))))
+          , (λ sE → nx (inj₁ (trans rY (proj₂ sE)))) ]′ (proj₂ (proj₂ (proj₂ (sh-prog-end se))))
           where
             c : Pos
             c = proj₁ (sh-prog-end se)
@@ -780,30 +798,14 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
             bp′ : (q₀ , out (instEmit (mark begin) (proj₁ (cnt rp₁)))) ∈ rp₁
             bp′ = subst (λ k → (q₀ , out (instEmit (mark begin) k)) ∈ rp₁) (cong proj₁ ce) bp
 
-            eqP : rp ++ [ (c , end) ] ≡ rp₁ ++ (rp₂ ++ [ (c , end) ])
-            eqP = trans (cong (_++ [ (c , end) ]) e₃) (++-assoc rp₁ rp₂ [ (c , end) ])
-
             z′ : proj₂ (cnt rp₁) ≡ 0
             z′ = trans (cong proj₂ (sym ce)) z₀
 
             rq : E ≡ c → rootOf c ≡ rootOf q₀
-            rq eq = trans (cong rootOf (sym eq)) (trans (sym (rY E l zs′ ev)) (trans iq qq))
+            rq eq = trans (cong rootOf (sym eq)) (trans (sym rY) (trans iq (trans (cong rootOf r₀q) (rootOf-ext q₀ [ sub z ]))))
 
-            rS : E ≡ c → rootOf (HR.shift c) ≡ rootOf (v₂ ⊕ zs)
-            rS eq = trans (rootOf-ext c [ sub z ]) (trans (cong rootOf (sym eq)) (sym (rY E l zs′ ev)))
-
-        at : ∀ E (se : Sh E end) l zs′ → v₂ ≡ HR.shift E ⊕ (l ∷ zs′)
-           → (Σ (List (Pos × Ev (IE B))) λ r₁′ → MT.Thin (r₁ ++ r₂) r₁′ × Σ (List (Pos × Ev (IE B))) λ rs₀ → Met Sh rs₀ × r₁′ ≡ L.map HR.shR rs₀
-             × Σ (List (Pos × Ev (IE B))) λ rp → PT.Thin rs₀ rp × Met (Prog C0.s₁) (rp ++ [ (proj₁ (sh-prog-end se) , end) ]))
-           → ⊥
-        at E se l zs′ ev (r′ , th , rs₀ , ms , eqB , rp , thp , mpE) =
-          MT.split r₁ th |>′ λ { (r₁′ , r₂′ , e₁ , th₁) →
-          splitAt (subst (λ w → RowsAt HR.Sh w rs₀) (sym eqB) (HR.rows-at ms)) r₁′ r₂′ e₁ |>′ λ { (rs₁ , _ , e₂ , ea₁ , _) →
-          PT.split rs₁ (subst (λ w → PT.Thin w rp) e₂ thp) |>′ λ { (rp₁ , rp₂ , e₃ , thp₁) →
-          beginAt ea₁ (MT.kept th₁ bq (MT.begun (proj₁ (run-row mg (∈-++⁺ˡ (∈-++⁺ˡ bq)))))) |>′ λ { (q₀ , i₀ , r₀q) →
-          fin E se l zs′ ev rp mpE rp₁ rp₂ e₃ (trans (MT.fold th₁ r₀) (trans (cntAt ea₁) (PT.fold thp₁ r₀)))
-            q₀ (trans (cong rootOf r₀q) (rootOf-ext q₀ [ sub z ]))
-            (PT.kept thp₁ i₀ (PT.begun (proj₁ (run-row ms (subst (_ ∈_) (sym e₂) (∈-++⁺ˡ i₀)))))) } } } }
+            rS : E ≡ c → rootOf (HR.shift c) ≡ rootOf y
+            rS eq = trans (rootOf-ext c [ sub z ]) (trans (cong rootOf (sym eq)) (sym rY))
 
   -- No route carries a `laneDone`.
   done-free : ∀ {v : IE B} → T (not (undone v)) → Carried (out v) → ⊥

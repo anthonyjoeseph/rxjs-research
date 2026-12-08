@@ -29,12 +29,12 @@ open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_; inst
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; DenEnv; hot; enter; out; end; _≺_; _≼_; Ev)
 open import denotation.Laws.Modulus using (≼-split; ≺→≼; ≼-refl; ≺-trans; ≺-ext; ≼-≺-≺)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; ok-step; InvAt; W; ⊑-snoc⁺; ⊑-inside; _⊑_)
+open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; ok-step; InvAt; W; ⊑-snoc⁺; ⊑-inside; ⊑-trans; _⊑_)
 open import denotation.Laws using (good-cons)
 open import denotation.Laws.Truth using (instant-⊕)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; begin; laneDone; value; valuesOf)
-open import simultaneous.Routed using (exI-ext; cnt; Held; Early; Placed; ExI; atI; pastI; Sync; Ex; ex-exI; nameOf)
+open import simultaneous.Routed using (exI-ext; exI-root; cnt; Held; Early; Placed; ExI; atI; pastI; Sync; Ex; ex-exI; nameOf)
 open import simultaneous.HeldBase using (EnvHeld; IH; Fresh; FirstBegun; Keeps; lv-out; lv-end; Ann; ann-hot-end; ev-undone; eh-u; exI-at; Bound; Rows; Outside)
 open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.HeldComb using (ev)
@@ -176,10 +176,10 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                     , past-sub (⊑-snoc⁺ w) (≺→≼ {w} {yE} wE) (off pw J aE)
                     , trans (instant-⊕ w [ sub z ]) (trans iw ik₀) )
 
-    -- A LANE RUN SHUT BACK TO NOTHING PAST A BEGIN IS ITS PROGRAM'S, one
-    -- `sub` up: the take cuts only at `laneDone`, and the merge's other
-    -- parts move no route of the program's instant.  A value or
-    -- completion is the program's; a `laneDone`, the program's end.
+    -- A LANE RUN SHUT BACK TO NOTHING PAST A BEGIN, ON A VALUE OR A
+    -- COMPLETION, IS ITS PROGRAM'S, one `sub` up: the take cuts only at
+    -- `laneDone`, and the merge's other parts move no route of the
+    -- program's instant.
     postulate
       run-shuts : ∀ rs₁ rs₂ {y x} → Met Ln ((rs₁ ++ rs₂) ++ [ (y , out x) ]) → Shuts x → proj₂ (cnt rs₁) ≡ 0
                 → ∀ {yb} → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁
@@ -188,17 +188,29 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                   × (kb , out (instEmit (mark begin) (proj₁ (cnt qs₁)))) ∈ qs₁
                   × Prog C0.s₁ k₀ (out x) × Prog C0.s₁ kb (out (instEmit (mark begin) (proj₁ (cnt qs₁))))
                   × y ≡ HR.shift k₀ × yb ≡ HR.shift kb
-      run-done : ∀ rs₁ rs₂ {y kd n} → Met Ln ((rs₁ ++ rs₂) ++ [ (y , out (instEmit (mark (laneDone kd)) n)) ]) → proj₂ (cnt rs₁) ≡ 0
-               → ∀ {yb} → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁
-               → Σ (List (Pos × Ev (IE B))) λ qs₁ → Σ (List (Pos × Ev (IE B))) λ qs₂ → Σ Pos λ k₀ → Σ Pos λ kb
-                 → Met (Prog C0.s₁) ((qs₁ ++ qs₂) ++ [ (k₀ , end) ]) × proj₂ (cnt qs₁) ≡ 0
-                 × (kb , out (instEmit (mark begin) (proj₁ (cnt qs₁)))) ∈ qs₁
-                 × Prog C0.s₁ k₀ end × Prog C0.s₁ kb (out (instEmit (mark begin) (proj₁ (cnt qs₁))))
-                 × y ≡ HR.shift k₀ × yb ≡ HR.shift kb
-      -- A program row under a binder's row one `sub` up is under it in
-      -- place: no program row lies on a binder's row or above it.
+      -- A binder's row and a program row one `sub` up, on one path, put
+      -- the binder's row under the program row in place: no program row
+      -- lies on a binder's row or above it.
       shift-under : ∀ {w e} → Prog C0.s₁ w e → ∀ {Y} (J : Y ∈ Γ) {h e′} → Ann (EnvHeld.bound eh J) h e′
-                  → ∀ {e₁ j} → (h ⊕ [ sub e₁ ]) ⊑ (HR.shift w ⊕ [ sub j ]) → (h ⊕ [ sub e₁ ]) ⊑ w
+                  → ∀ {e₁ v} → (h ⊕ [ sub e₁ ]) ⊑ v → HR.shift w ⊑ v → (h ⊕ [ sub e₁ ]) ⊑ w
+      -- A SHARE ENDING IN THE LANE'S SUBSCRIBE BURST, one `sub` below a
+      -- path through a binder's row, ends past the program's end, which
+      -- lies under that row, in its instant: the lane's subscription
+      -- lies under the binder's row, never above it (`Fresh`), and the
+      -- program's rows of that instant lie under the subscription.
+      burst-under : ∀ {E} (se : Sh E end) → Sync s′ E → ∀ {Y} (J : Y ∈ Γ) {h e′} → Ann (EnvHeld.bound eh J) h e′
+                  → ∀ {e₁ v} → (h ⊕ [ sub e₁ ]) ⊑ v → HR.shift E ⊑ v
+                  → (h ⊕ [ sub e₁ ]) ⊑ proj₁ (sh-prog-end se) × rootOf (proj₁ (sh-prog-end se)) ≡ rootOf E
+
+    -- THE SHARE'S END, ON A PATH THROUGH A BINDER'S ROW, PUTS THE
+    -- PROGRAM'S END UNDER IT, in the share's end's instant: the program's
+    -- end is the share's, or the share ends in the lane's burst.
+    end-under : ∀ {E} (se : Sh E end) → ∀ {Y} (J : Y ∈ Γ) {h e′} → Ann (EnvHeld.bound eh J) h e′
+              → ∀ {e₁ v} → (h ⊕ [ sub e₁ ]) ⊑ v → HR.shift E ⊑ v
+              → (h ⊕ [ sub e₁ ]) ⊑ proj₁ (sh-prog-end se) × rootOf (proj₁ (sh-prog-end se)) ≡ rootOf E
+    end-under se J aH hv Ev =
+      [ (λ eq → shift-under (proj₁ (proj₂ (sh-prog-end se))) J aH hv (subst (λ w → HR.shift w ⊑ _) eq Ev) , cong rootOf (sym eq))
+      , (λ sE → burst-under se sE J aH hv Ev) ]′ (proj₂ (proj₂ (proj₂ (sh-prog-end se))))
 
     -- WHAT THE PROGRAM KEEPS of a held binder's instant, at its run.
     keeps-prog : Keeps (eh₄ {tS}) (Prog C0.s₁)
@@ -212,19 +224,23 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                 → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥
     keeps-shuts Js aH {y = y} hz sx nx a1 i1 {yb} h1 rs₁ rs₂ mt zc bi =
       let (qs₁ , qs₂ , k₀ , kb , mq , zq , bq , pk , pb , ey , eb) = run-shuts rs₁ rs₂ mt sx zc bi in
-      keeps-prog Js aH (shift-under pk Js aH (subst (λ w → _ ⊑ (w ⊕ [ sub _ ])) ey hz)) (lv-out sx)
+      keeps-prog Js aH (shift-under pk Js aH hz (subst (λ w → w ⊑ _) ey (⊑-snoc⁺ y))) (lv-out sx)
         (λ e → nx (subst (ExI cs) (sym ey) (exI-ext [ sub z ] e)))
-        a1 i1 (shift-under pb Js a1 (subst (λ w → _ ⊑ (w ⊕ [ sub _ ])) eb h1)) qs₁ qs₂ mq zq bq
+        a1 i1 (shift-under pb Js a1 h1 (subst (λ w → w ⊑ _) eb (⊑-snoc⁺ yb))) qs₁ qs₂ mq zq bq
 
     keeps-done : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁ j y kd n} → (h ⊕ [ sub e₁ ]) ⊑ (y ⊕ [ sub j ]) → Nl.¬ ExI cs y
                → ∀ {h₁ a₁} → Ann (EnvHeld.bound eh Js) h₁ (out a₁) → instant h₁ ≡ instant h → ∀ {yb} → (h₁ ⊕ [ sub e₁ ]) ⊑ (yb ⊕ [ sub j ])
                → ∀ rs₁ rs₂ → Met Ln ((rs₁ ++ rs₂) ++ [ (y , out (instEmit (mark (laneDone kd)) n)) ]) → proj₂ (cnt rs₁) ≡ 0
                → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥
     keeps-done Js aH {y = y} hz nx a1 i1 {yb} h1 rs₁ rs₂ mt zc bi =
-      let (qs₁ , qs₂ , k₀ , kb , mq , zq , bq , pk , pb , ey , eb) = run-done rs₁ rs₂ mt zc bi in
-      keeps-prog Js aH (shift-under pk Js aH (subst (λ w → _ ⊑ (w ⊕ [ sub _ ])) ey hz)) lv-end
-        (λ e → nx (subst (ExI cs) (sym ey) (exI-ext [ sub z ] e)))
-        a1 i1 (shift-under pb Js a1 (subst (λ w → _ ⊑ (w ⊕ [ sub _ ])) eb h1)) qs₁ qs₂ mq zq bq
+      ld-prog rs₁ rs₂ mt bi λ (E , se , Ey , rY , rp₁ , rp₂ , mpE , ce , q₀ , r₀q , bp) →
+        let (hc , rc) = end-under se Js aH hz (⊑-trans Ey (⊑-snoc⁺ y))
+            pq₀ = proj₁ (run-row mpE (∈-++⁺ˡ (∈-++⁺ˡ bp)))
+        in keeps-prog Js aH hc lv-end
+             (λ e → nx (exI-root (trans rc (sym rY)) e))
+             a1 i1 (shift-under pq₀ Js a1 h1 (subst (λ w → w ⊑ _) r₀q (⊑-snoc⁺ yb)))
+             rp₁ rp₂ mpE (trans (cong proj₂ (sym ce)) zc)
+             (subst (λ k → (q₀ , out (instEmit (mark begin) k)) ∈ rp₁) (cong proj₁ ce) bp)
 
   ep₁ : Early (p₀₀ ⊕ [ ix 1 ])
   ep₁ = early-inst [ ix 1 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] ep)))

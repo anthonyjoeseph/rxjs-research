@@ -7,7 +7,30 @@
 -- (`branch-der`); a tracker's row sends the stops of binders it parks.
 module simultaneous.FlatSends where
 
-open import Data.List using (List; []; _∷_; [_])
+open import Data.List using (List; []; _∷_; [_]; _++_)
+open import Data.List.Properties using (++-assoc)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
+open import Data.Unit using (tt)
+open import Data.Product using (Σ; _×_)
+open import Data.Sum using ([_,_]′; _⊎_)
+open import Relation.Nullary using (Dec; yes; no)
+open import Relation.Binary.PropositionalEquality using (trans; sym; cong; subst)
+open import denotation.Laws.Worlds using (InvAt; ⊕-injˡ; ok-step)
+open import simultaneous.Relations using (Met)
+open import simultaneous.Routed using (cnt)
+open import simultaneous.Reach using (module Reached)
+open import simultaneous.LaneLocal using (inv-ev)
+open import simultaneous.CombRun using (comb-run)
+open import simultaneous.HeldComb using (past; init; Laid; laid; laid-in)
+open import simultaneous.HeldSrc using (module CombSrc)
+open import simultaneous.HeldRead using (Src; ann-row; AnnEv; ann-just; ev-ann; CnO; z₀; ann-snd)
+open import simultaneous.IdleAt using (module SrcLaws)
+open import simultaneous.Counts using (idle-row)
+open import simultaneous.Layers using (run-row)
+open import simultaneous.ScanLive using (holds-at)
+open import simultaneous.LaneFirst using (begin-holds)
+open import simultaneous.ScanPark using (Row; Parked; past-park; init-park; unpark-free; entry; setAt-holds; setAt-keeps; NoI; live-last)
+open import denotation.Laws.Worlds.Leaves using (out-inj)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here)
@@ -17,14 +40,16 @@ open import Data.Nat using (ℕ)
 open import Data.Product using (_,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Bool using (false; _∧_)
+open import Data.Bool using (true; false; _∧_)
 open import Relation.Nullary using (does)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
 open import Tree using (Obs; FlatOp)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (hot; enter; DenEnv; out; end; skip; pin)
+open import denotation.EmissionSet using (hot; enter; DenEnv; out; end; skip; pin; Den; _≺_; _≼_; EmissionSet; module Scan; Truncate; MapT; map-out)
+open import denotation.Laws.Count using (reach-down)
+open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≼-or-≻; ≼-split)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; W; _⊑_; ⊕-assoc; ⊑-trans; ⊑-snoc⁺)
 open import simultaneous.SObs using (lone; module Elaborate; Flat)
@@ -34,12 +59,12 @@ open import simultaneous.HeldComb using (ev)
 open import simultaneous.FlatSim using (Sent; react-sent; passed; routed; minted)
 open import simultaneous.TrackHeld using (module CombTrack)
 open import simultaneous.FlatPlaced using (module ScanSent; comb-view; module FlatPlaced)
-open import simultaneous.HeldBase using (EnvHeld; Fresh; IH; Ann; Binders; Rows)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; IH; Ann; Binders; Rows; Bound)
 open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.Sends using (Sort; NoWrap; shape; ashape; sh-end; sh-mark; Derives; d-same; d-value; d-none; d-mark;
   begin?)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Input; Out; react; begun)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Input; Out; react; begun; holds; setAt; combined; Routes; annStep; annotate) renaming (past to routes-past)
 
 ------------------------------------------------------------------------
 -- What a branch's row sends
@@ -59,6 +84,66 @@ branch-der op st b (instEmit (mark mk) n) {v} iv with begin? mk
 branch-der op st b (instEmit (mark mk) n) {v} iv | inj₂ nb with react-sent op st (just (inj₁ (b , instEmit (mark mk) n))) iv
 ...   | routed _ refl = d-same
 ...   | minted        = d-mark nb λ ()
+
+------------------------------------------------------------------------
+-- An annotation's rows in turn
+
+-- AN ANNOTATED ROW READS THE ROUTES ITS PREDECESSOR TELLS: the
+-- annotation is a scan, each row the count past the one before.
+module AnnNext {X} {d : Den (AIE X)} {cs′} (b : Bound d cs′) where
+  private
+    p₁ : Pos
+    p₁ = Bound.at b ⊕ [ ix 1 ]
+
+    C : EmissionSet (Maybe (IE X))
+    C = enter (ev (Bound.m b) (CnO (Bound.src b)) (Bound.env b)) p₁
+
+    module Sc = Scan annStep z₀ C
+
+    A′ : EmissionSet (AIE X)
+    A′ = Truncate (MapT proj₂ (Truncate Sc.ScanT))
+
+    from : ∀ {y e} → A′ y e → Ann b y e
+    from {y} {e} r = subst (λ D → enter D p₁ y e) (sym (ev-ann (Bound.m b) (Bound.src b) (Bound.env b))) r
+
+    to : ∀ {y e} → Ann b y e → A′ y e
+    to {y} {e} r = subst (λ D → enter D p₁ y e) (ev-ann (Bound.m b) (Bound.src b) (Bound.env b)) r
+
+    IA : InvAt (Hots (Bound.env b)) p₁ (Ann b)
+    IA = inv-ev (Bound.m b) (annotate (Bound.src b)) (Bound.env b) (Bound.good b) p₁ (ok-step (Bound.at b) (Bound.ok b))
+
+    step-past : ∀ (st : Routes × AIE X) x → proj₁ (annStep st x) ≡ routes-past (proj₂ (annStep st x))
+    step-past (r , _) (just _) = refl
+    step-past (r , _) nothing  = refl
+
+    acc-past : ∀ {q st} → Sc.Acc q st → proj₁ st ≡ routes-past (proj₂ st)
+    acc-past (Sc.acc₀ {a = x} _ _)             = step-past z₀ x
+    acc-past (Sc.acc {b = st} {a′ = x} _ _ _ _) = step-past st x
+
+    val-src : ∀ {y a} → A′ y (out a) → Σ (Maybe (IE X)) λ x → C y (out x)
+    val-src (map-out (Sc.sval (Sc.acc₀ t _) , _) , _)     = _ , t
+    val-src (map-out (Sc.sval (Sc.acc _ t _ _) , _) , _)  = _ , t
+
+    next : ∀ {y′ a′ y a} → A′ y′ (out a′) → A′ y (out a) → y′ ≺ y
+         → (∀ {y″ a″} → A′ y″ (out a″) → y′ ≺ y″ → y″ ≺ y → ⊥) → proj₁ a ≡ routes-past a′
+    next {y′} {y = y} ay′ (map-out (Sc.sval (Sc.acc₀ _ mn) , _) , _) yy _ =
+      ⊥-elim (≺-irrefl {y′} (≺-≼-≺ {y′} {y} {y′} yy (mn (proj₂ (val-src ay′)))))
+    next {y′} {a′} {y} {a} ay′ (map-out (Sc.sval (Sc.acc {q = y₀} {b = st₀} {a′ = x} ac _ y₀y nx) , rS) , rM) yy none =
+      trans (cong proj₁ (ann-snd st₀ x)) (trans (acc-past ac) (cong routes-past (sym (pick (≼-or-≻ y′ y₀)))))
+      where
+        r₀ : A′ y₀ (out (proj₂ st₀))
+        r₀ = map-out (Sc.sval ac , reach-down {q = y} {w = y₀} {e = out (annStep st₀ x)} {e₁ = out st₀} rS y₀y tt)
+           , reach-down {q = y} {w = y₀} {e = out a} {e₁ = out (proj₂ st₀)} rM y₀y tt
+
+        pick : y′ ≼ y₀ ⊎ y₀ ≺ y′ → a′ ≡ proj₂ st₀
+        pick (inj₂ y₀y′) = ⊥-elim (≺-irrefl {y′} (≺-≼-≺ {y′} {y} {y′} yy (nx (proj₂ (val-src ay′)) y₀y′)))
+        pick (inj₁ y′y₀) with ≼-split {y′} {y₀} y′y₀
+        ... | inj₁ lt = ⊥-elim (none r₀ lt y₀y)
+        ... | inj₂ eq = out-inj (InvAt.func IA (from (subst (λ z → A′ z (out a′)) eq ay′)) (from r₀))
+
+  ann-next : ∀ {y′ a′ y a} → Ann b y′ (out a′) → Ann b y (out a) → y′ ≺ y
+           → (∀ {y″ a″} → Ann b y″ (out a″) → y′ ≺ y″ → y″ ≺ y → ⊥) → proj₁ a ≡ routes-past a′
+  ann-next ay′ ay yy none = next (to ay′) (to ay) yy (λ r → none (from r))
 
 ------------------------------------------------------------------------
 -- The flatMap's own scan
@@ -86,6 +171,7 @@ module CombSends (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   open FlatPlaced m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (fl)
   open ScanSent op (ev m src env′) P using (sent-in; end-from)
   open CombTrack m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Report; Dropped; track-row)
+  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (g₃; I-M; end-free)
 
   postulate
     -- A BRANCH'S ROW FITS: the outer's, a lane's or the closer's, at its
@@ -95,11 +181,13 @@ module CombSends (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     -- NOTHING STOPS A ROW between a source row and the lane below it.
     branch-clear : ∀ {q x} j → M q (out x) → Sort.Clear S q ((q ⊕ [ ix 1 ]) ⊕ [ ix j ])
 
-    -- A BINDER'S BEGIN, REPORTED, RELEASES NO PARKED LANE: a step's begin
-    -- holds its instant until an over or a stop of it, or its binder's
-    -- drop, so the instant's lanes still have a holder.
-    report-begin : ∀ {q i r y n rt n′} (R : Report q i r) → Report.a R ≡ (rt , just (instEmit (mark begin) n′))
-                 → scanned y (out (instEmit (mark stop) n)) → M q (out (just (inj₂ (i , r)))) → ∀ j → y ≡ (q ⊕ [ ix 1 ]) ⊕ [ ix j ] → ⊥
+    -- AN EARLIER REPORT OF THE INDEX, holding a route, is of the binder's
+    -- row just before the reported one: the index names one binder, and
+    -- the tracker shows every row of it past the first it shows.
+    report-prev : ∀ ra {q′ r′} rb {q i r rc} → Met M (ra ++ (q′ , out (just (inj₂ (i , r′)))) ∷ rb ++ (q , out (just (inj₂ (i , r)))) ∷ rc)
+                → NoI i rb → (R : Report q i r) → (proj₂ r′ ≡ 0 → ⊥)
+                → Σ Pos λ y′ → Σ (AIE (Report.X R)) λ a′ → Ann (EnvHeld.bound eh (Report.j R)) y′ (out a′) × r′ ≡ routes-past a′
+                  × y′ ≺ Report.ya R × (∀ {y″ a″} → Ann (EnvHeld.bound eh (Report.j R)) y″ (out a″) → y′ ≺ y″ → y″ ≺ Report.ya R → ⊥)
 
     -- NOTHING STOPS A ROW between a reported binder row and the lane below
     -- its report.
@@ -111,6 +199,72 @@ module CombSends (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
 
     -- THE SOURCE'S END FITS: under its subscription, or past a branch's end.
     source-end : ∀ {k} → M k end → Sort.Fit S k sh-end
+
+  St : List (Row B) → Flat Pos
+  St rx = proj₁ (past op init rx)
+
+  -- CONSECUTIVE REPORTS OF ONE INDEX READ CONSECUTIVE ROWS of its
+  -- binder: a route the earlier tells held, the later's row read held.
+  report-consec : ∀ ra {q′ r′} rb {q i r rc} → Met M (ra ++ (q′ , out (just (inj₂ (i , r′)))) ∷ rb ++ (q , out (just (inj₂ (i , r)))) ∷ rc)
+                → NoI i rb → (R : Report q i r) → ∀ {m} → holds m r′ ≡ true → holds m (proj₁ (Report.a R)) ≡ true
+  report-consec ra {r′ = r′} rb mx nb R {m} hr =
+    let (y′ , a′ , ann′ , r≡ , yy , none) = report-prev ra rb mx nb R (proj₂ (holds-at {m} {r′} hr))
+    in subst (λ c → holds m c ≡ true) (trans r≡ (sym (AnnNext.ann-next (EnvHeld.bound eh (Report.j R)) ann′ (Report.ann R) yy none))) hr
+
+  -- A route the reported begin's binder held before it is of the begin's
+  -- instant: its source idles between instants.
+  binder-at : ∀ {q i r rt n′} (R : Report q i r) → Report.a R ≡ (rt , just (instEmit (mark begin) n′))
+            → ∀ {m} → holds m (proj₁ (Report.a R)) ≡ true → m ≡ n′
+  binder-at {n′ = n′} R e {m} h with ann-row (EnvHeld.bound eh (Report.j R)) (Report.ann R)
+  ... | pre , w , ev′ , mt , r≡ , _ , ae = go ev′ (subst (λ me → AnnEv me ev′) (cong proj₂ e) ae) mt
+    where
+      b = EnvHeld.bound eh (Report.j R)
+      go : ∀ ev′ → AnnEv (just (instEmit (mark begin) n′)) ev′ → Met (Src b) (pre ++ [ (w , ev′) ]) → m ≡ n′
+      go _ ann-just mt′ with holds-at {m} {cnt pre} (subst (λ c → holds m c ≡ true) r≡ h)
+      ... | pm , nz = [ (λ z → ⊥-elim (nz z))
+                      , (λ nw → trans (sym pm) (trans nw (sym (Held.named (SrcLaws.HS b) (proj₁ (run-row mt′ (∈-++⁺ʳ pre (here refl))))))))
+                      ]′ (idle-row (Held.idle (SrcLaws.HS b)) pre mt′)
+
+  -- What the reported binder's index held before its report is of the
+  -- begin's instant.
+  prior : ∀ {q i r rt n′} (R : Report q i r) → Report.a R ≡ (rt , just (instEmit (mark begin) n′))
+        → ∀ rx₁ {rx₂} → Met M (rx₁ ++ (q , out (just (inj₂ (i , r)))) ∷ rx₂)
+        → ∀ {m} → holds m (entry i (Flat.live (St rx₁))) ≡ true → m ≡ n′
+  prior {i = i} R e rx₁ mx {m} h with live-last op init rx₁ i (end-free rx₁ mx) h
+  ... | inj₁ (h₀ , _) = ⊥-elim (proj₂ (holds-at {m} {entry i (Flat.live (proj₁ (init {B})))} h₀) refl)
+  ... | inj₂ (ra , q′ , r′ , rb , refl , nb , hr) =
+        binder-at R e (report-consec ra rb (subst (Met M) (++-assoc ra _ _) mx) nb R hr)
+
+  -- A REPORTED BEGIN LEAVES THE PARK HELD: nothing parked, or its instant
+  -- held still, by the begin or by another.
+  parks : ∀ {q i r rt n′} (R : Report q i r) → Report.a R ≡ (rt , just (instEmit (mark begin) n′))
+        → ∀ rx₁ {rx₂} → Met M (rx₁ ++ (q , out (just (inj₂ (i , r)))) ∷ rx₂)
+        → Parked (record (St rx₁) { live = setAt i r (Flat.live (St rx₁)) })
+  parks {i = i} {r} {n′ = n′} R e rx₁ mx = go (past-park {B} op init rx₁ (init-park {B})) (Flat.at (St rx₁) ≟ᵖ n′)
+    where
+      hb : holds n′ r ≡ true
+      hb = subst (λ c → holds n′ c ≡ true) (sym (Report.held R)) (begin-holds (Report.a R) (cong proj₂ e))
+      go : Parked (St rx₁) → Dec (Flat.at (St rx₁) ≡ n′) → Parked (record (St rx₁) { live = setAt i r (Flat.live (St rx₁)) })
+      go (inj₁ z) _        = inj₁ z
+      go (inj₂ h) (yes eq) = inj₂ (setAt-holds i r _ (subst (λ c → holds c r ≡ true) (sym eq) hb))
+      go (inj₂ h) (no ne)  = inj₂ (setAt-keeps i r _ h λ hi → ne (prior R e rx₁ mx hi))
+
+  -- The stop a reported begin's row would send, laid out by a run.
+  at-laid : ∀ {q i r rx y′ n rt n′} (R : Report q i r) → Report.a R ≡ (rt , just (instEmit (mark begin) n′)) → M q (out (just (inj₂ (i , r))))
+          → Met M rx → Laid op init rx y′ (out (instEmit (mark stop) n)) → ∀ {j} → y′ ≡ (q ⊕ [ ix 1 ]) ⊕ [ ix j ] → ⊥
+  at-laid {q} {i} {r} R e dq mx (laid rx₁ {q′} rx₂ {j′} refl vi) ey with ⊕-injˡ q′ q (⊕-injˡ (q′ ⊕ [ ix 1 ]) (q ⊕ [ ix 1 ]) (trans (⊕-assoc q′ [ ix 1 ] [ ix j′ ]) ey))
+  ... | refl with InvAt.func I-M (proj₁ (run-row mx (∈-++⁺ʳ rx₁ (here refl)))) dq
+  ...   | refl = unpark-free {B} (record (St rx₁) { live = setAt i r (Flat.live (St rx₁)) }) (parks R e rx₁ mx) vi
+
+  -- A BINDER'S BEGIN, REPORTED, RELEASES NO PARKED LANE: the scan parks
+  -- only while a route of its instant is held, and the begin holds its
+  -- own instant, its binder before it no other.
+  report-begin : ∀ {q i r y n rt n′} (R : Report q i r) → Report.a R ≡ (rt , just (instEmit (mark begin) n′))
+               → scanned y (out (instEmit (mark stop) n)) → M q (out (just (inj₂ (i , r)))) → ∀ j → y ≡ (q ⊕ [ ix 1 ]) ⊕ [ ix j ] → ⊥
+  report-begin {y = y} {n} R e sy dq j ey =
+    Reached.reach (ev m (combined op tk) env′) P (inv-ev m (combined op tk) env′ g₃ P ok₃) sy tt λ (rs , mt) →
+      comb-run m op src env′ P g₃ ok₃ mt λ (rx , mx , ext , eq) →
+        at-laid R e dq mx (laid-in op init rx (subst ((y , out (instEmit (mark stop) n)) ∈_) eq (∈-++⁺ˡ (∈-++⁺ʳ rs (here refl))))) ey
 
   -- A REPORTED ROW SENDS A STOP derived from the binder's row, below it.
   report-der : ∀ {q i r y n} (R : Report q i r) → scanned y (out (instEmit (mark stop) n)) → M q (out (just (inj₂ (i , r))))

@@ -10,7 +10,7 @@ module simultaneous.HeldLaneRoutes where
 
 open import Data.List using (List; []; _∷_; _++_; [_])
 open import Data.List.Relation.Unary.All using (_∷_)
-open import Data.List.Properties using (++-assoc; map-++; foldl-++; ∷-injective; ++-conicalʳ)
+open import Data.List.Properties using (++-assoc; map-++; foldl-++; ∷-injective)
 open import Data.List.Membership.Propositional using (find)
 open import Data.List.Membership.Propositional.Properties using (∈-∃++; ∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻)
 open import Data.List.Relation.Unary.Any using (Any; here; there; any?) renaming (map to any-map)
@@ -27,7 +27,6 @@ open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 import Data.Sum as Sum
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; cong₂; subst)
 open import Relation.Nullary using (¬_)
-open import Function.Base using (_∋_)
 
 open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; connected; takeWhile; flatMap; of)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
@@ -244,11 +243,6 @@ module LaneRoutes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE 
     trans (cong (L.foldl count r₀) (trans (cong (L.map proj₂) (outs-++ (lane-rows oc) [ (y , out v) ])) (map-++ proj₂ (outs (lane-rows oc)) [ (y , v) ])))
           (trans (foldl-++ count r₀ (values (lane-rows oc)) [ v ]) (cong (λ r → count r v) (cnt-lane oc)))
   cnt-lane (oc-out oc _) = cnt-lane oc
-
-  -- The run holds no end short of its last row.
-  end-free : ∀ rx₁ {z e rx₂} → Met M (rx₁ ++ (z , e) ∷ rx₂) → ∀ {c} → (c , end) ∈ rx₁ → ⊥
-  end-free rx₁ {z} {e} {rx₂} mt i with ∈-∃++ i
-  ... | a₁ , b₁ , refl = (((z , e) ∷ rx₂ ≡ [] → ⊥) ∋ λ ()) (++-conicalʳ b₁ _ (end-last I-M a₁ (subst (Met M) (++-assoc a₁ _ ((z , e) ∷ rx₂)) mt)))
 
   -- EVERY LANE ROW THE SCAN MEETS IS SOME LANE'S EMIT.
   lane-emit : ∀ rx₁ {W} → Met M (rx₁ ++ W) → ∀ {k v} → (k , out (Tg laneB v)) ∈ rx₁

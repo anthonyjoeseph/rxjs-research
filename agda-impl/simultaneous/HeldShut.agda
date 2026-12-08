@@ -19,7 +19,7 @@ import Data.Nat as ℕ
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Bool using (true; false; _∧_)
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Empty using (⊥-elim)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; cong₂; subst)
 import Relation.Nullary as Nl
 open import Relation.Nullary using (¬_; does)
@@ -43,7 +43,6 @@ open import simultaneous.FlatSim using (react-sent; routed; tot; NoCB)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldIdle using (comb-in)
 open import simultaneous.WaitIdle using (outRows-++)
-open import simultaneous.FlatLanes using (end-last)
 open import simultaneous.HeldBase using (EnvHeld; IH; Fresh)
 open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.HeldSrc using (module CombSrc; between-inst; open-value)
@@ -131,7 +130,7 @@ module CombShut (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p))
                (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
   open FlatHots m ρ op f s env p
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (g₃; named; cs′; I-M; met-before; m-rows; close-marks; outer; close)
+  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (g₃; named; cs′; I-M; met-before; end-free; m-rows; close-marks; outer; close)
   open CombReal m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (value-open; nocb)
 
   full : ∀ {rx} → Met M rx → Met scanned (outRows op init rx)
@@ -144,15 +143,6 @@ module CombShut (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   ... | outer _ eq = ⊥-elim (open-value eq)
   value-lane {b′ = closeB} x with m-rows x tt
   ... | close y = ⊥-elim (closing-value (close-marks y))
-
-  -- No end before a row of the source.
-  no-end : ∀ rx₁ {q e rx₂} → Met M (rx₁ ++ (q , e) ∷ rx₂) → ∀ {c} → (c , end) ∈ rx₁ → ⊥
-  no-end rx₁ {q} {e} {rx₂} mx i with ∈-∃++ i
-  ... | u , v , refl = nonnil v (end-last I-M u (subst (Met M) (++-assoc u ((_ , end) ∷ v) _) mx))
-    where
-      nonnil : ∀ v → v ++ (q , e) ∷ rx₂ ≡ [] → ⊥
-      nonnil []      ()
-      nonnil (_ ∷ _) ()
 
   -- No closer's begin before a row of the source.
   nc-of : ∀ rx₁ {q e rx₂} → Met M (rx₁ ++ (q , e) ∷ rx₂) → ∀ {q′ x} → (q′ , out x) ∈ rx₁ → NoCB x
@@ -199,4 +189,4 @@ module CombShut (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   rest-rows : ∀ rx₀ {q x rx₂} → Met M (rx₀ ++ (q , out x) ∷ rx₂)
             → outRows op init (rx₀ ++ (q , out x) ∷ rx₂)
               ≡ outRows op init rx₀ ++ lay q 0 (proj₂ (react op (past op init rx₀) x)) ++ outRows op (react op (past op init rx₀) x) rx₂
-  rest-rows rx₀ {q} {x} {rx₂} mx = outRows-++ op init rx₀ ((q , out x) ∷ rx₂) (no-end rx₀ mx)
+  rest-rows rx₀ {q} {x} {rx₂} mx = outRows-++ op init rx₀ ((q , out x) ∷ rx₂) (end-free rx₀ mx)

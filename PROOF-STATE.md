@@ -245,12 +245,13 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 #### THE LANE'S KEEP
 
 A lane run shut back to nothing past a begin is its program's, one `sub` up.
-Open: whether the merge's other parts — a switch's `over` under the binder's
-end — can zero the lane's count while the program's holds; `run-done` is the
-suspect, since a `laneDone` follows exactly such an unsubscribe. Settled by
-the run translation, or that switch counterexample.
+Open: on a value or completion, whether the merge's other parts can zero the
+lane's count while the program's holds (`run-shuts`); the positional facts
+putting a binder's row under the program's rows (`shift-under`, and
+`burst-under` for a share ending in the lane's own subscribe burst).
+Settled by those proofs, or a binder row above a program row.
 
-Members: `run-done`, `run-shuts`, `shift-under`.
+Members: `run-shuts`, `shift-under`, `burst-under`.
 
 #### THE KEPT INSTANT
 
@@ -323,11 +324,10 @@ Members: `ann-begun`, `jt-late`, `off-end`.
 
 #### A REPORTED BEGIN RELEASES NOTHING
 
-Untried, needs a scan-state invariant: a binder begin's tracker row never
-unparks lanes (parked > 0 ⇒ some route holds the instant). `Derives`
-forbids a begin causing a stop, so a refutation restates the sort's law.
+Untried: whether the tracker shows every binder row between two of one
+index it shows (`track-shows`), the index naming one binder.
 
-Members: `report-begin`.
+Members: `report-prev`.
 
 #### WHAT AN ELABORATED PROGRAM SENDS
 
