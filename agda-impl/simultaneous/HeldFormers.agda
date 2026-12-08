@@ -10,8 +10,10 @@ open import Data.Maybe using (just; nothing)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym)
 
 open import Tree using (cold; map; scan; takeWhile)
-open import denotation.Events using (Timeline)
+open import denotation.Position using (root; _≟ᵖ_)
+open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Den; enter; ⟦_⟧; approx)
+open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.LaneLocal using (inv-ev)
 open import denotation.Laws.Worlds using (InvAt; here; plain-ix)
 import Data.List.Relation.Unary.All.Properties as AllP
@@ -34,6 +36,29 @@ open import simultaneous.InstEmit using (begin)
 open import Data.Product using (_×_; _,_; proj₁)
 open import denotation.Laws.Modulus using (≺-≼-≺)
 open import Data.Unit using (tt)
+
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; watch; closer; combined; laneˢ; each; coldˢ;
+  Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; mapIE; scanIE; passes)
+open import simultaneous.HeldComb using (ev; run-row; held-runs)
+import Relation.Nullary as Nl
+open import Data.Product using (proj₂)
+open import simultaneous.InstEmit using (instEmit; value; mark)
+open import simultaneous.Layers using (run-tail) renaming (run-row to run-row∈)
+open import simultaneous.Relations using (Met)
+open import denotation.EmissionSet using (out; end)
+open import denotation.EmissionSet using (out; end)
+open import Data.Unit using (tt)
+open import Data.Empty using (⊥-elim)
+open import Relation.Binary.PropositionalEquality using (sym; subst)
+open import denotation.EmissionSet using (module TakeWhile; module Scan)
+open import denotation.Read using (Run)
+import denotation.Read as Run
+open import Data.Bool using (Bool)
+import Data.List.Relation.Unary.Any as Any
+open import simultaneous.ColdShape using (step-begin; cold-rows)
+open import simultaneous.ColdRuns using (cold-covered; cold-shut; cold-shut-end)
+open import simultaneous.ColdIdle using (cold-idle)
+open import Data.Sum using ([_,_]′)
 open import simultaneous.HeldBase using (module ColdHeld; module ColdPlaced; EnvHeld; FirstD; IH; fresh-adm; ih; keeps-cold; keeps-map-den; keeps-scan-den; keeps-take-den; placed-cold; placed-map-den; placed-scan-den; placed-take-den; sends-cold; sends-map; sends-scan; sends-take)
 
 -- EACH FORMER KEEPS ITS BEGINS AHEAD OF A BINDER TIMER'S END when its
