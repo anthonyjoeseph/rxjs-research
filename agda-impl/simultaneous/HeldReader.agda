@@ -127,6 +127,11 @@ open import denotation.Laws.Worlds.Leaves using (ine-pin)
 open import denotation.EmissionSet using (coldAt)
 open import simultaneous.CombSent using (hots-at)
 open import simultaneous.HeldReadBack using (read-joined)
+open import simultaneous.HeldBase using (Leaves; lv-out; lv-end)
+open import simultaneous.Counts using (s-value; s-done)
+open import simultaneous.Routed using (cl-end; cl-done)
+open import simultaneous.HeldJoin using () renaming (Joined to JoinedRun)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.Bool using (if_then_else_)
 
@@ -373,10 +378,15 @@ module Reader {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ 
   exR : ∀ {y′ y} → Rl y′ y → Ex (s₀ b ∷ Bound.outer b) y → Ex (p ∷ cs) y′
   exR (zs , refl) e = lift (ex-ext zs e)
 
+  -- The source's exempt instants are the binder's, never the reader's
+  -- own subscription.
+  liftI-cs : ∀ {y} → ExI (s₀ b ∷ Bound.outer b) y → ExI cs y
+  liftI-cs (atI s) = ∈-exI (Bound.under b (here refl))
+    (trans s (trans (rootOf-ext (Bound.at b ⊕ [ ix 1 ]) [ ix 1 ]) (rootOf-ext (Bound.at b) [ ix 1 ])))
+  liftI-cs (pastI e) = sub-exI (λ i → Bound.under b (there i)) e
+
   liftI : ∀ {y} → ExI (s₀ b ∷ Bound.outer b) y → ExI (p ∷ cs) y
-  liftI (atI s) = pastI (∈-exI (Bound.under b (here refl))
-    (trans s (trans (rootOf-ext (Bound.at b ⊕ [ ix 1 ]) [ ix 1 ]) (rootOf-ext (Bound.at b) [ ix 1 ]))))
-  liftI (pastI e) = pastI (sub-exI (λ i → Bound.under b (there i)) e)
+  liftI e = pastI (liftI-cs e)
 
   exRI : ∀ {y′ y} → Rl y′ y → ExI (s₀ b ∷ Bound.outer b) y → ExI (p ∷ cs) y′
   exRI (zs , refl) e = liftI (exI-ext zs e)
@@ -392,6 +402,35 @@ module Reader {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ 
   ... | inj₂ refl                  = early-inst [ last ] ep
 
   module J = Join Rl rt exR exRI named (read-joined b p ng) HS
+
+  -- A READER KEEPS ITS SOURCE'S DEAD INSTANTS DEAD up to a row it leaves
+  -- on, exempt only where its source is: the subscription's own burst
+  -- exempts only rows of the joins, each a begin or an end, and past the
+  -- joins a dead instant of the reader's is dead in the source.
+  keeps-read : ∀ rs₁ rs₂ {y e} → Met T′ ((rs₁ ++ rs₂) ++ [ (y , e) ]) → Leaves e → proj₂ (cnt rs₁) ≡ 0
+             → ∀ {yb} → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → rootOf y ≡ rootOf yb → Nl.¬ ExI cs y → ⊥
+  keeps-read rs₁ rs₂ {y} {e} m lv z {yb} bi iq nx = read-joined b p ng m (go m (++-assoc rs₁ rs₂ _) lv)
+    where
+      nxs : ∀ {y₂} → Rl y y₂ → Nl.¬ ExI (s₀ b ∷ Bound.outer b) y₂
+      nxs (zs , refl) ex = nx (liftI-cs (exI-ext zs ex))
+
+      vy : (y , e) ∈ rs₂ ++ [ (y , e) ]
+      vy = ∈-++⁺ʳ rs₂ (here refl)
+
+      begin-end : ∀ {n} → out (instEmit {A = X} (mark begin) n) ≡ end → ⊥
+      begin-end ()
+
+      leaves-begin : ∀ {e′ n} → Leaves e′ → e′ ≡ out (instEmit {A = X} (mark begin) n) → ⊥
+      leaves-begin (lv-out s-value) ()
+      leaves-begin (lv-out s-done)  ()
+      leaves-begin lv-end           ()
+
+      go : ∀ {rs′} → Met T′ rs′ → rs′ ≡ rs₁ ++ (rs₂ ++ [ (y , e) ]) → Leaves e → JoinedRun (Src b) Rl (p ∷ cs) rs′ → ⊥
+      go m′ eq _ (j-late h) = begin-end (proj₁ (h (subst (_ ∈_) (sym eq) (∈-++⁺ˡ bi))))
+      go m′ eq l (j-part h) = leaves-begin l (proj₂ (h (subst (_ ∈_) (sym eq) (∈-++⁺ʳ rs₁ vy))))
+      go m′ eq (lv-out s-value) (j-read run jeq ra) = J.shut-read m′ run jeq ra rs₁ (rs₂ ++ [ (y , e) ]) eq z bi vy iq nxs
+      go m′ eq (lv-out s-done)  (j-read run jeq ra) = J.shut-end-read m′ run jeq ra rs₁ (rs₂ ++ [ (y , e) ]) eq z bi vy cl-done iq nxs
+      go m′ eq lv-end           (j-read run jeq ra) = J.shut-end-read m′ run jeq ra rs₁ (rs₂ ++ [ (y , e) ]) eq z bi vy cl-end iq nxs
 
   quiet : ∀ {y} → Under b y
         → (Σ Pos λ y₀ → Σ (Ev (IE X)) λ e₀ → Rl y y₀ × Src b y₀ e₀) ⊎ y ≡ p ⊕ [ last ] ⊎ Rl y (body b)
