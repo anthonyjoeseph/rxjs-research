@@ -242,74 +242,107 @@ bodies, or a row whose creator chain is cut unlike its image's.
 Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 `scan-order`, `take-order`, `defer-order`.
 
-#### BEGUN BEFORE A BINDER'S END
+#### THE LANE'S KEEP
 
-A program's begin of a binder timer's instant, outside the exempt
-instants, has a first begin of its name before the binder's end
-(`IH.first`). Open: a lane's value or completion past its burst follows
-a begin of its name in the lane; no lane row lies over a binder's end.
-Settled by proofs, or a refuting program.
+A lane run shut back to nothing past a begin is its program's, one `sub` up.
+Open: whether the merge's other parts — a switch's `over` under the binder's
+end — can zero the lane's count while the program's holds; `run-done` is the
+suspect, since a `laneDone` follows exactly such an unsubscribe. Settled by
+the run translation, or that switch counterexample.
 
-Members: `shuts-begun`, `lane-off`.
+Members: `run-done`, `run-shuts`, `shift-under`.
+
+#### THE KEPT INSTANT
+
+Each former keeps a held binder's instant from a begin it took off the
+binder's row to a row it leaves on under the binder's end. Open: whether a
+reader's own stop or `over` can zero the count before that end row — the
+reader first (`keeps-connected`), then the flatMap, whose lanes and outer
+can each shut it. Settled by proving the reader, then the flatMap.
+
+Members: `keeps-connected`, `keeps-flatMap`, `keeps-connect`,
+`keeps-map-den`, `keeps-scan-den`, `keeps-take-den`, `keeps-lim`,
+`keeps-next`, `keeps-⊥`, `keeps-empty`, `keeps-of`, `keeps-cold`.
 
 #### THE LATE LANES
 
-A row reading a binder's end under a binder timer's end, past that timer
-binder's drop: the reading binder's begin was reported before the drop.
-Open: the binder holds the instant from its begin through its own end; a
-reader of its end holds the end's routes past the binder's drop. Settled
-by those holds, or a program whose reading binder stops the instant
-before its end.
+A lane reading a binder's end past the binder's drop. Open: its reader's
+first row of the instant (forwarded begin, or `joinStep` replay) reaches the
+lane before the drop. Settled by a proof, or a late joiner whose first row
+comes after the drop.
 
-Members: `js-first`, `js-holds`, `end-joined`.
+Members: `end-lane-begun`.
 
-#### A BINDER ROW HOLDS ITS NAME
+#### NO SUBSCRIBE BELOW THE TOP
 
-A binder's shown row outside the exempt instants holds its instant's
-name, before it or past a begin. Open: the marks a source does not carry,
-which `Held.covered` does not count. Settled by a proof, or a binder
-source sending such a mark first in an instant.
+No elaborated program, nor any binder it reads, tells a `subscribed`:
+only `wrapped` mints one. Open: the per-former sweep, as `elab-undone`
+and `ann-ev` do it for `laneDone`. Settled by that sweep.
 
-Members: `row-holds`.
+Members: `ev-unsub`, `ann-unsub`.
 
-#### SILENT UNDER SILENT
+#### QUIET UNDER QUIET
 
-Under a binder's silent row of a timer binder's instant, every binder row
-is silent and no lane subscribes. Open: a binder subscribed under the row,
-which `EnvHeld.echo` does not constrain. Settled by proofs, or a program
-whose binder subscribes under another's silent row.
+Under a binder's silent row every binder row is silent, under a mark only
+marks: every silent row is a first effect (`ix 0`) whose work goes to
+`ix 1`. Open: a binder's own rows under its own quiet row; no lane
+subscribing there. Settled by a per-former proof, or a program loud under
+its own quiet row.
 
-Members: `silent-under`, `lane-sub-off`.
+Members: `quiet-own`, `lane-sub-off`.
 
 #### THE READERS ECHO
 
-The scan's outer and each lane echo the binders at their subscriptions.
-Open: carrying `IH.echo` through the trigger and the lane wrappers, as
-`IH.first` is carried. Settled by those proofs.
+The scan's outer, its closer and each lane echo the binders at their
+subscriptions, sending no closing mark there. Open: carrying `IH.echo`
+through the trigger, the closer and the lane wrappers, as `IH.first` is
+carried; a closing mark answers an end or a switch's cut, neither of a
+kind. Settled by those proofs.
 
-Members: `outer-echo`, `lane-echo`.
+Members: `outer-echo`, `close-echo`, `lane-echo`.
 
 #### THE HELD STREAMS
 
 Past the scan's last drop of an instant, outside the exempt instants, no
-row the scan opens on of it follows. Open: no reader's opening row lies
-under a binder's quiet row; under the end past the binder's
-drop: a binder's shown row follows its begin reported before the drop; an
-opener of a timer's instant lies under its end or before it; a lane
-follows its value's open. Settled by proofs, or a program refuting one.
+row the scan opens on of it follows. Open: an opener of a binder timer's
+instant, outside the exempt instants, lies under a hot binder's row: its
+reader cannot read the instant off its subscription or its own world's
+timer. Settled by a proof over the reader's worlds (`From`), or a program refuting it.
 
-Members: `lane-quiet`, `outer-quiet`, `close-quiet`, `react-begun`, `close-follows`, `opener-split`, `late-open-met`.
+Members: `opener-hot`.
+
+#### THE FIRST BEGINS REPORTED
+
+A binder's row of a binder timer's instant, under the timer's end: the
+binder's first begin is reported before the drop. Open: a binder's row
+follows a begin of its name (its source's `Held`, through the
+annotation); the tracker precedes it; no binder row lies over the end.
+Settled by proofs, or a binder whose source carries a row before a begin.
+
+Members: `ann-begun`, `jt-late`, `off-end`.
+
+#### A REPORTED BEGIN RELEASES NOTHING
+
+Untried, needs a scan-state invariant: a binder begin's tracker row never
+unparks lanes (parked > 0 ⇒ some route holds the instant). `Derives`
+forbids a begin causing a stop, so a refutation restates the sort's law.
+
+Members: `report-begin`.
 
 #### WHAT AN ELABORATED PROGRAM SENDS
 
-Per former, from its children: under a binder row it did not subscribe
-under, a program's rows fit the row's kind (silent, a begin of its
-instant, a mark); it sends no top-level mark. Only a read shows a row
-under a binder's; a scan's `unpark` under a begin is settled by `FlatPark`
-and `HeldReal.live-at`. Settled per leaf, or by a former sending a value
-under a mark.
+Open for the flatMap only: whether a derived row lies below a clear
+cause — a branch row under its σ row, a tracker stop under its binder
+row, a drop under the binder's end. Settled per leaf via Disj of the σ worlds.
 
-Members: `echo-connected`, `plain-connected`, `echo-connect`, `plain-connect`, `echo-flatMap`, `plain-flatMap`, `echo-scan`, `plain-scan`, `echo-take`, `plain-take`, `echo-map`, `plain-map`, `echo-lim`, `plain-lim`, `echo-next`, `plain-next`, `echo-cold`, `plain-cold`, `echo-of`, `echo-empty`.
+Members: `branch-fit`, `branch-clear`, `report-clear`, `drop-sends`, `source-end`.
+
+#### COLD TIMERS IN THEIR OWN WORLD
+
+Positional: `ColdFew.Fresh` keeps only `p ⊑ e` of a timer's creator.
+Settled by carrying `W⁼ ⊥` for the creator through the leaf analysis.
+
+Members: `cold-world`.
 
 #### THE BATCH RANK
 

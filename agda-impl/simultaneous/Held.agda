@@ -40,8 +40,12 @@ open import simultaneous.InstEmit using (begin; stop; subscribed; completed; lan
 open import Data.Product using (Σ; _,_)
 open import Data.Unit using (⊤; tt)
 import denotation.Laws.ShowsJoin as SJ
-open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; FirstD; fresh-adm; module FlatHots; IH; module Quiet; conn-ev; placed-conn;
-  held-cold; held-empty; held-map; held-of; held-scan; held-takeWhile; ih; EchoD; PlainD; quiet-echo)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; FirstD; fresh-adm; IH; module Quiet; held-empty; held-of; ih; SendsD; quiet-sends; KeepsD)
+open import simultaneous.HeldFormers using (held-cold; held-map; held-scan; held-takeWhile)
+open import simultaneous.HeldConnEv using (module FlatHots; conn-ev; placed-conn)
+open import simultaneous.Sends using (Sort; w-in)
+open import Relation.Binary.PropositionalEquality using (refl)
+open import denotation.Laws.Worlds using (step; here; inW)
 open import simultaneous.Routed using (Adm; PlacedD; Placed; adm-∪)
 open import denotation.Laws.Worlds using (plain-ix)
 open import simultaneous.LaneLocal using (Fit; FitD; held-fit; flatE; blockE; of-outer; empty-ends)
@@ -55,6 +59,8 @@ open import simultaneous.ReaderBegun using (held-connected)
 open import simultaneous.FlatPlaced using (module FlatPlaced)
 open import simultaneous.FlatBegun using (first-conn; first-comb; first-trigger; eh-there)
 open import simultaneous.HeldConnBind using (held-connect)
+open import simultaneous.FlatSends using (module CombSends)
+open import simultaneous.ConnSends using (sends-conn)
 open import simultaneous.HeldComb using (ev)
 import Relation.Nullary as Nl
 open import Data.Sum using ([_,_]′)
@@ -109,7 +115,7 @@ trig-fit m {A = A} ρ s env cs g eh hs p ok fr ep L₀ =
     ad₀ : Adm (Hots (hot σ₀ ∷ env)) (Fresh eh)
     ad₀ = adm-∪ {t = σ₀} (fresh-adm eh)
     eh₀ : EnvHeld (λ i → there (ρ i)) (hot σ₀ ∷ env) cs
-    eh₀ = record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; worlds = EnvHeld.worlds eh ; outside = EnvHeld.outside eh ; echo = EnvHeld.echo eh ; plain = EnvHeld.plain eh ; first = EnvHeld.first eh }
+    eh₀ = record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; worlds = EnvHeld.worlds eh ; outside = EnvHeld.outside eh ; sends = EnvHeld.sends eh ; first = EnvHeld.first eh }
     E = empty-ends m env (fresh-adm eh) (p ⊕ [ ix 1 ]) (early-inst [ ix 1 ] ep) (Adm.step (fresh-adm eh) ok fr plain-ix)
     lane : ∀ c → FitD (Hots (hot σ₀ ∷ env)) (Fresh eh) (ev m (srcLane ρ s c) (hot σ₀ ∷ env))
     lane true  = blockE m σ₀ env ad₀ L₀ (proj₁ E) (proj₂ E)
@@ -130,7 +136,7 @@ placed-flatMap m ρ op f s hs hf env cs g eh p ok fr ep =
         placed-conn m real _ _ (good-cons L₂ (good-cons L₁ (good-cons L₀ g))) {F = Fresh eh} {G = Fresh eh} (λ x → x) p₀₀ ok₂ λ L₃ ok₃ →
           FlatPlaced.placed m ρ op f s env cs g eh hf p ok fr ep
             (held-trigger m ρ s env cs p g ok ep (fresh-adm eh) fr
-              (IH.holds (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; worlds = EnvHeld.worlds eh ; outside = EnvHeld.outside eh ; echo = EnvHeld.echo eh ; plain = EnvHeld.plain eh ; first = EnvHeld.first eh }))
+              (IH.holds (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; worlds = EnvHeld.worlds eh ; outside = EnvHeld.outside eh ; sends = EnvHeld.sends eh ; first = EnvHeld.first eh }))
             (λ r sh → Fit.placed (trig-fit m ρ s env cs g eh hs p ok fr ep L₀ (c ⊕ [ ix 1 ]) (ok-step c ok₀)
                                     (Adm.step (adm-∪ {t = σ₀} (fresh-adm eh)) ok₀ (Adm.bare (fresh-adm eh) fr λ ()) plain-ix)
                                     (early-inst [ ix 1 ] (early-inst [ ix 0 ] ep)))
@@ -152,7 +158,7 @@ first-flatMap m ρ op f s hs hf env cs g eh p ok fr ep =
         first-conn m eh real _ _ (good-cons L₂ (good-cons L₁ (good-cons L₀ g))) p₀₀ ok₂ ep₂ λ L₃ ok₃ ep₃ →
           first-comb m ρ op f s env cs g eh hf p ok fr ep
             (held-trigger m ρ s env cs p g ok ep (fresh-adm eh) fr
-              (IH.holds (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; worlds = EnvHeld.worlds eh ; outside = EnvHeld.outside eh ; echo = EnvHeld.echo eh ; plain = EnvHeld.plain eh ; first = EnvHeld.first eh }))
+              (IH.holds (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; worlds = EnvHeld.worlds eh ; outside = EnvHeld.outside eh ; sends = EnvHeld.sends eh ; first = EnvHeld.first eh }))
             (first-trigger m ρ s env cs p g ok ep eh fr (IH.first (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) (eh-there σ₀ eh)))
             (λ r sh → Fit.placed (trig-fit m ρ s env cs g eh hs p ok fr ep L₀ (c ⊕ [ ix 1 ]) (ok-step c ok₀)
                                     (Adm.step (adm-∪ {t = σ₀} (fresh-adm eh)) ok₀ (Adm.bare (fresh-adm eh) fr λ ()) plain-ix) (early-inst [ ix 1 ] ep₀))
@@ -171,32 +177,46 @@ holds-flatMap m ρ op f s hs hf env cs g eh p ok fr ep =
         conn-ev m real _ _ (p₀ ∷ c ∷ p ∷ cs) (good-cons L₂ (good-cons L₁ (good-cons L₀ g))) p₀₀ ok₂ ep₂ λ L₃ ok₃ ep₃ →
           held-comb m ρ op f s env cs g eh hf p ok fr ep
             (held-trigger m ρ s env cs p g ok ep (fresh-adm eh) fr
-              (IH.holds (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; worlds = EnvHeld.worlds eh ; outside = EnvHeld.outside eh ; echo = EnvHeld.echo eh ; plain = EnvHeld.plain eh ; first = EnvHeld.first eh }))
+              (IH.holds (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; worlds = EnvHeld.worlds eh ; outside = EnvHeld.outside eh ; sends = EnvHeld.sends eh ; first = EnvHeld.first eh }))
             (first-trigger m ρ s env cs p g ok ep eh fr (IH.first (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) (eh-there σ₀ eh)))
             (λ r sh → Fit.placed (trig-fit m ρ s env cs g eh hs p ok fr ep L₀ (c ⊕ [ ix 1 ]) (ok-step c ok₀)
                                     (Adm.step (adm-∪ {t = σ₀} (fresh-adm eh)) ok₀ (Adm.bare (fresh-adm eh) fr λ ()) plain-ix) (early-inst [ ix 1 ] ep₀))
                                   (proj₁ r) sh)
             L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃)))
 
--- A FLATMAP, A LIMIT AND A DEFERRAL ECHO THEIR BINDERS AND SEND NO
--- TOP-LEVEL MARK when their children do.
+-- A FLATMAP SENDS ROWS OF EVERY SORT its source and lanes send: its
+-- scan's, read past the connects that share its outer.
+sends-flatMap : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) op (f : A → Obs Timeline Γ B) s
+              → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s)
+              → (∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
+              → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → SendsD eh (ev m (elab ρ (flatMap op f s)) env)
+sends-flatMap m ρ op f s hs hf env cs g eh S p ok fr ep bo own cl =
+  let open FlatHots m ρ op f s env p using (trig; real; c; p₀; p₀₀; σ₀) in
+  sends-conn m empty _ env g p ok ep S λ L₀ ok₀ ep₀ →
+    sends-conn m trig _ _ (good-cons L₀ g) c ok₀ ep₀ S λ L₁ ok₁ ep₁ →
+      sends-conn m closer _ _ (good-cons L₁ (good-cons L₀ g)) p₀ ok₁ ep₁ S λ L₂ ok₂ ep₂ →
+        sends-conn m real _ _ (good-cons L₂ (good-cons L₁ (good-cons L₀ g))) p₀₀ ok₂ ep₂ S λ L₃ ok₃ ep₃ →
+          CombSends.sends m ρ op f s env cs g eh hf p ok fr ep
+            (held-trigger m ρ s env cs p g ok ep (fresh-adm eh) fr
+              (IH.holds (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; worlds = EnvHeld.worlds eh ; outside = EnvHeld.outside eh ; sends = EnvHeld.sends eh ; first = EnvHeld.first eh }))
+            (λ r sh → Fit.placed (trig-fit m ρ s env cs g eh hs p ok fr ep L₀ (c ⊕ [ ix 1 ]) (ok-step c ok₀)
+                                    (Adm.step (adm-∪ {t = σ₀} (fresh-adm eh)) ok₀ (Adm.bare (fresh-adm eh) fr λ ()) plain-ix) (early-inst [ ix 1 ] ep₀))
+                                  (proj₁ r) sh)
+            L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ hs S bo own cl
+
+-- WHAT A FLATMAP, A DEFERRAL AND ITS LIMIT KEEP of a held binder's
+-- instant.
 postulate
-  echo-flatMap : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) op (f : A → Obs Timeline Γ B) s
-               → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s)
-               → (∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
-               → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → EchoD eh (ev m (elab ρ (flatMap op f s)) env)
-  plain-flatMap : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) op (f : A → Obs Timeline Γ B) s
+  keeps-flatMap : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) op (f : A → Obs Timeline Γ B) s
                 → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s)
                 → (∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
-                → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → PlainD eh (ev m (elab ρ (flatMap op f s)) env)
-  echo-lim  : ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A) → (∀ n → IH (just n) ρ (defer l))
-            → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → EchoD eh (⟦ elab ρ (defer l) ⟧ env)
-  plain-lim : ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A) → (∀ n → IH (just n) ρ (defer l))
-            → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → PlainD eh (⟦ elab ρ (defer l) ⟧ env)
-  echo-next  : ∀ n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A) → IH (just n) ρ (Later.force l)
-             → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → EchoD eh (approx (suc n) (elab ρ (defer l)) env)
-  plain-next : ∀ n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A) → IH (just n) ρ (Later.force l)
-             → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → PlainD eh (approx (suc n) (elab ρ (defer l)) env)
+                → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → KeepsD eh (ev m (elab ρ (flatMap op f s)) env)
+  keeps-lim : ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A) env cs → GoodEnv env → (eh : EnvHeld ρ env cs)
+            → (∀ n → KeepsD eh (approx n (elab ρ (defer l)) env)) → KeepsD eh (⟦ elab ρ (defer l) ⟧ env)
+  keeps-⊥ : ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs)
+          → KeepsD eh (approx zero (elab ρ (defer l)) env)
+  keeps-next : ∀ n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs)
+             → KeepsD eh (approx n (elab ρ (Later.force l)) env) → KeepsD eh (approx (suc n) (elab ρ (defer l)) env)
 
 held-flatMap : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) op (f : A → Obs Timeline Γ B) s
              → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s)
@@ -205,8 +225,8 @@ held-flatMap m ρ op f s hs hf = ih
   (holds-flatMap m ρ op f s hs hf)
   (placed-flatMap m ρ op f s hs hf)
   (first-flatMap m ρ op f s hs hf)
-  (echo-flatMap m ρ op f s hs hf)
-  (plain-flatMap m ρ op f s hs hf)
+  (sends-flatMap m ρ op f s hs hf)
+  (keeps-flatMap m ρ op f s hs hf)
 
 -- THE BOTTOM APPROXIMANT shows only skips; each further one is the body
 -- under a `defer`'s guard; the meaning is the approximants' limit, held
@@ -238,6 +258,20 @@ first-next n ρ l env cs eh p bg (ES.body x , _) nx J w aE rE iE k =
     exI (atI r)   = atI (trans r (rootOf-ext p [ ix 1 ]))
     exI (pastI x) = pastI x
 
+-- THE LIMIT SENDS what its approximants send: each of its rows is one's.
+sends-lim : ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A) → (∀ n → IH (just n) ρ (defer l))
+          → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → SendsD eh (⟦ elab ρ (defer l) ⟧ env)
+sends-lim ρ l hs env cs g eh S p ok fr ep bd own cl x =
+  let (N , h) = lim-row ρ l env p x in IH.sends (hs N) env cs g eh S p ok fr ep bd own cl h
+
+-- A DEFERRAL SENDS what its body sends, one step down, and a skip.
+sends-next : ∀ n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A) → IH (just n) ρ (Later.force l)
+           → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → SendsD eh (approx (suc n) (elab ρ (defer l)) env)
+sends-next n ρ l hs env cs g eh S p ok fr ep bd own cl (ES.guard , _) = Sort.fit-skip S
+sends-next n ρ l hs env cs g eh S p ok fr ep bd own cl (ES.body x , _) =
+  IH.sends hs env cs g eh S (p ⊕ [ ix 1 ]) (ok-step p ok) (Adm.step (fresh-adm eh) ok fr plain-ix) (early-inst [ ix 1 ] ep) bd
+    (λ s nw w → own s nw (w-in (inW (step here plain-ix)) w)) cl x
+
 held-lim : ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A)
          → (∀ n → IH (just n) ρ (defer l)) → IH nothing ρ (defer l)
 held-lim ρ l hs = ih (λ env cs g eh p ok fr ep →
@@ -247,27 +281,27 @@ held-lim ρ l hs = ih (λ env cs g eh p ok fr ep →
     (λ n → IH.holds (hs n) env cs g eh p ok fr ep))
   (λ env cs g eh p ok fr ep x sh → let (N , h) = lim-row ρ l env p x in IH.placed (hs N) env cs g eh p ok fr ep h sh)
   (λ env cs g eh → first-lim ρ l env cs g eh (λ n → IH.first (hs n) env cs g eh))
-  (echo-lim ρ l hs)
-  (plain-lim ρ l hs)
+  (sends-lim ρ l hs)
+  (λ env cs g eh → keeps-lim ρ l env cs g eh (λ n → IH.keeps (hs n) env cs g eh))
 
 held-⊥ : ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A) → IH (just zero) ρ (defer l)
 held-⊥ ρ l = ih (λ env cs g eh p ok fr ep → Quiet.held _ p cs ep (λ { (spin _ , _) () }) λ { (() , _) })
   (λ { env cs g eh p ok fr ep (spin _ , _) () })
   (λ env cs g eh p ok fr ep → Quiet.first (enter (ev (just zero) (elab ρ (defer l)) env) p) p cs ep (λ { (spin _ , _) () }) (λ { (() , _) }) eh)
-  (λ env cs g eh p ok fr ep k hb nh off x hy → quiet-echo {t = enter (ev (just zero) (elab ρ (defer l)) env) p} (λ { (spin _ , _) () }) k x)
-  (λ env cs g eh p ok → λ { (() , _) })
+  (λ env cs g eh S p ok fr ep bd own cl x → quiet-sends {t = enter (ev (just zero) (elab ρ (defer l)) env) p} (λ { (spin _ , _) () }) S x)
+  (λ env cs g eh → keeps-⊥ ρ l env cs eh)
 
 held-next : ∀ n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A)
           → IH (just n) ρ (Later.force l) → IH (just (suc n)) ρ (defer l)
-held-next n ρ l hs@(ih h pl bg _ _) = ih
+held-next n ρ l hs@(ih h pl bg _ kp) = ih
   (λ env cs g eh p ok fr ep →
     held-defer (approx n (elab ρ (Later.force l)) env) p cs (h env cs g eh (p ⊕ [ ix 1 ]) (ok-step p ok) (Adm.step (fresh-adm eh) ok fr plain-ix) (early-inst [ ix 1 ] ep)))
   (λ env cs g eh p ok fr ep →
     placed-defer (approx n (elab ρ (Later.force l)) env) p (pl env cs g eh (p ⊕ [ ix 1 ]) (ok-step p ok) (Adm.step (fresh-adm eh) ok fr plain-ix) (early-inst [ ix 1 ] ep)))
   (λ env cs g eh p ok fr ep →
     first-next n ρ l env cs eh p (bg env cs g eh (p ⊕ [ ix 1 ]) (ok-step p ok) (Adm.step (fresh-adm eh) ok fr plain-ix) (early-inst [ ix 1 ] ep)))
-  (echo-next n ρ l hs)
-  (plain-next n ρ l hs)
+  (sends-next n ρ l hs)
+  (λ env cs g eh → keeps-next n ρ l env cs eh (kp env cs g eh))
 
 held-approx : ∀ n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (o : Obs Timeline Γ A) → IH (just n) ρ o
 held-approx n       ρ (cold c)          = held-cold (just n) ρ c
@@ -315,7 +349,7 @@ same-restamp st (instEmit (mark completed) _)  = same-mark λ ()
 -- THE BATCHER'S SOURCE HOLDS: the wrapped program, restamped.
 held-top : ∀ {A} (o : SObs [] A) → IH nothing (λ i → i) (plain o) → Held (elaborated o) (root ∷ [])
 held-top o hy = held-scan-at restamp same-restamp (root , marked begin) (⟦ wrapped s ⟧ []ᵉ) root
-  (held-wrapped s (tt , λ ()) (IH.holds hy []ᵉ [] (λ ()) record { bound = λ () ; apart = λ () ; worlds = λ () ; outside = λ () ; echo = λ () ; plain = λ () ; first = λ () }))
+  (held-wrapped s (tt , λ ()) (IH.holds hy []ᵉ [] (λ ()) record { bound = λ () ; apart = λ () ; worlds = λ () ; outside = λ () ; sends = λ () ; first = λ () }))
   where
     s = elab (λ i → i) (plain o)
 

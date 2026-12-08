@@ -45,7 +45,7 @@ import denotation.Laws.ShowsJoin as SJ
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.LaneLocal using (inv-ev)
-open import simultaneous.HeldBase using (shows-ev)
+open import simultaneous.HeldConnEv using (shows-ev)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; Routes; trackers) renaming (past to routes-past)
 

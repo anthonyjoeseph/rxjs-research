@@ -71,8 +71,8 @@ open import simultaneous.FlatPlaced using (module ScanSent; comb-view)
 open import simultaneous.FlatSim using (routed)
 open import simultaneous.TimerFirst using (name-eq; inst-name)
 open import simultaneous.HeldRead using (nameOf-rl)
-open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; exI-at; IH; module FlatHots; shows-ev; Bound; Ann; Rows; Outside;
-  ann-hot-end; root-inst; FirstD; fresh-adm)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; exI-at; IH; Bound; Ann; Rows; Outside; ann-hot-end; root-inst; FirstD; fresh-adm)
+open import simultaneous.HeldConnEv using (module FlatHots; shows-ev)
 open import simultaneous.HeldTrigger using (module Trig; module Cat; module Spots)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; srcLane; annotate; begun; react; onMark; anew; setAt; Out)
@@ -203,7 +203,7 @@ first-proper eh T {b} (x , px) nx J wt aE iy iE κ =
 eh-there : ∀ {Γ Δ X} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y ∈ Δ} {env : DenEnv Δ} {cs} (t : EmissionSet X) → EnvHeld ρ env cs
          → EnvHeld (λ i → there (ρ i)) (hot t ∷ env) cs
 eh-there t eh = record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; worlds = EnvHeld.worlds eh ; outside = EnvHeld.outside eh
-                       ; echo = EnvHeld.echo eh ; plain = EnvHeld.plain eh ; first = EnvHeld.first eh }
+                       ; sends = EnvHeld.sends eh ; first = EnvHeld.first eh }
 
 -- THE TRIGGER KEEPS ITS SOURCE'S FIRST BEGINS: its visible rows are its
 -- second lane's, the source, subscribed in the share's own instant.

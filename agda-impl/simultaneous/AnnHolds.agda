@@ -20,7 +20,7 @@ open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; zero; suc)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Bool using (true; false)
+open import Data.Bool using (true; false; _∨_)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; subst)
 open import Relation.Nullary using (¬_; yes; no; Dec)
@@ -35,7 +35,9 @@ open import simultaneous.InstEmit using (instEmit; mark; value; begin; stop; ove
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.Relations using (Met)
-open import simultaneous.Routed using (Held; ExI; exI-ext; ex-exI; Carried; nm; cnt; nameOf; c-value; c-end; cl-end; root-inj)
+open import simultaneous.Routed using (Held; Ex; ExI; atI; pastI; exI-root; ex-exI; Carried; nm; cnt; nameOf; c-value; c-stop; c-over; c-done; c-end; cl-end; root-inj)
+open import simultaneous.HeldReader using (sub-exI; ∈-exI)
+open import denotation.Position using (ix)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Counts using (idle-row)
 open import simultaneous.Project using (run-prefix)
@@ -234,14 +236,14 @@ module Holds {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
       go k-end   win = Held.shut-end HS mt r₁ (u ∷ us) eq z bq′ win cl-end rq nx
 
   -- A BINDER HOLDING AN INSTANT PAST AN ANNOTATED ROW HOLDS IT PAST EACH
-  -- LATER ONE UP TO A SHOWN ROW of the instant, outside its exempt
+  -- LATER ONE UP TO A SHOWN ROW OF THE INSTANT, outside its exempt
   -- instants.
   ann-holds : ∀ {yf af ya a yr ar Z n}
             → Ann b yf (out af) → holds n (routes-past af) ≡ true
             → Ann b ya (out a) → yf ≺ ya → ya ≼ yr
-            → Ann b yr (out ar) → Vis ar → Rl Z yr → nameOf Z ≡ n → ¬ ExI cs₀ Z
+            → Ann b yr (out ar) → Vis ar → rootOf Z ≡ rootOf yr → nameOf Z ≡ n → ¬ ExI cs₀ Z
             → holds n (routes-past a) ≡ true
-  ann-holds {yf} {rf , mf} {ya} {ra , ma} {yr} {rr , mr} {Z} {n} af hf aa fa ay ar vr (zz , refl) nz nx
+  ann-holds {yf} {rf , mf} {ya} {ra , ma} {yr} {rr , mr} {Z} {n} af hf aa fa ay ar vr rZ nz nx
     with ann-row b af | ann-row b aa | ann-row b ar
   ... | pf , wf , ef , mtf , cf , lf , ef′ | pa , wa , ea , mta , ca , la , ea′ | pr , wr , er , mtr , cr , lr , er′
     with in-order mtf mta lf la (≺→≼ {yf} {ya} fa) | in-order mta mtr la lr ay
@@ -264,12 +266,76 @@ module Holds {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
       Q = bq-of (cnt-begin r₀ Rf (proj₂ pos))
       bq = proj₂ Q
       -- The shown row: of the instant, not exempt.
-      lZ : rootOf (yr ⊕ zz) ≡ rootOf wr
-      lZ = trans (rootOf-ext yr zz) (trans (cong rootOf (proj₂ lr)) (rootOf-ext wr (proj₁ lr)))
+      lZ : rootOf Z ≡ rootOf wr
+      lZ = trans rZ (trans (cong rootOf (proj₂ lr)) (rootOf-ext wr (proj₁ lr)))
       nw : nameOf wr ≡ n
       nw = trans (cong nm (sym lZ)) nz
       nxw : ¬ ExI cs₀ wr
-      nxw x = nx (exI-ext zz (subst (ExI cs₀) (sym (proj₂ lr)) (exI-ext (proj₁ lr) x)))
+      nxw x = nx (exI-root (sym lZ) x)
       fin : ∀ r₁ r₂ → pr ++ [ (wr , er) ] ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0 → proj₁ (cnt r₁) ≡ n
           → (proj₁ Q , out (instEmit (mark begin) n)) ∈ r₁ → ⊥
       fin = fin-at {q = proj₁ Q} mtr (kind vr er′) nw nxw
+
+  -- The source's exempt instants are the binder's.
+  to-cs : ∀ {Z} → ExI cs₀ Z → ExI cs Z
+  to-cs (atI r)   = ∈-exI (Bound.under b (here refl))
+                      (trans r (trans (rootOf-ext (Bound.at b ⊕ [ ix 1 ]) [ ix 1 ]) (rootOf-ext (Bound.at b) [ ix 1 ])))
+  to-cs (pastI e) = sub-exI (λ i → Bound.under b (there i)) e
+
+  -- A SHOWN ROW HOLDS ITS NAME, outside the exempt instants: before it
+  -- for a row the source carries (`Held.covered`), past it for a begin
+  -- (`Held.named`).  The source tells no subscribe (`Bound.unsub`) and
+  -- routes no other mark (`Held.routing`).
+  row-held : ∀ {h r me} → Ann b h (out (r , me)) → ¬ ExI cs h
+           → (holds (nameOf h) r ∨ holds (nameOf h) (routes-past (r , me))) ≡ true
+  row-held {h} {r} {me} ah nx with ann-row b ah
+  ... | pr , w , _ , mt , cr , lr , ae = go mt ae
+    where
+      rhw : rootOf h ≡ rootOf w
+      rhw = trans (cong rootOf (proj₂ lr)) (rootOf-ext w (proj₁ lr))
+
+      nhw : nameOf h ≡ nameOf w
+      nhw = cong nm rhw
+
+      nxw : ¬ Ex cs₀ w
+      nxw ex = nx (to-cs (exI-root (sym rhw) (ex-exI ex)))
+
+      or-l : ∀ {x y} → x ≡ true → (x ∨ y) ≡ true
+      or-l refl = refl
+
+      or-r : ∀ x {y} → y ≡ true → (x ∨ y) ≡ true
+      or-r true  _ = refl
+      or-r false e = e
+
+      before : ∀ {e} → Met (Src b) (pr ++ [ (w , e) ]) → Carried e → holds (nameOf h) r ≡ true
+      before mt′ c with Held.covered HS mt′ pr [] refl c nxw
+      ... | k , ck = subst (λ q → holds (nameOf h) q ≡ true) (sym (trans cr ck))
+                       (subst (λ n → holds n (nameOf w , suc k) ≡ true) (sym nhw) (holds-suc (nameOf w) k))
+
+      sw : ∀ {e} → Met (Src b) (pr ++ [ (w , e) ]) → Src b w e
+      sw mt′ = proj₁ (run-row mt′ (∈-++⁺ʳ pr (here refl)))
+
+      go : ∀ {me′ e} → Met (Src b) (pr ++ [ (w , e) ]) → AnnEv me′ e
+         → (holds (nameOf h) r ∨ holds (nameOf h) (routes-past (r , me′))) ≡ true
+      go mt′ ann-none = or-l (before mt′ c-end)
+      go mt′ (ann-just {e = instEmit (value _) _})        = or-l (before mt′ c-value)
+      go mt′ (ann-just {e = instEmit (mark stop) _})      = or-l (before mt′ c-stop)
+      go mt′ (ann-just {e = instEmit (mark over) _})      = or-l (before mt′ c-over)
+      go mt′ (ann-just {e = instEmit (mark completed) _}) = or-l (before mt′ c-done)
+      go mt′ (ann-just {e = instEmit (mark begin) n}) with beg-open {X} r n
+      ... | k , ce = or-r (holds (nameOf h) r)
+                       (subst (λ q → holds (nameOf h) q ≡ true) (sym ce)
+                         (subst (λ m → holds m (n , suc k) ≡ true) (trans (Held.named HS (sw mt′)) (sym nhw)) (holds-suc n k)))
+      go mt′ (ann-just {e = instEmit (mark subscribed) _}) = ⊥-elim (Bound.unsub b (s₀ b) (sw mt′))
+      go mt′ (ann-just {e = instEmit (mark outerOpen) _}) with Held.routing HS (sw mt′)
+      ... | ()
+      go mt′ (ann-just {e = instEmit (mark outerClose) _}) with Held.routing HS (sw mt′)
+      ... | ()
+      go mt′ (ann-just {e = instEmit (mark laneStart) _}) with Held.routing HS (sw mt′)
+      ... | ()
+      go mt′ (ann-just {e = instEmit (mark (laneDone _)) _}) with Held.routing HS (sw mt′)
+      ... | ()
+      go mt′ (ann-just {e = instEmit (mark burstEnd) _}) with Held.routing HS (sw mt′)
+      ... | ()
+      go mt′ (ann-just {e = instEmit (mark outerDone) _}) with Held.routing HS (sw mt′)
+      ... | ()

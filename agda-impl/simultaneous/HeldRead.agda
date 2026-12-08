@@ -75,7 +75,7 @@ open import denotation.Laws.Worlds using (InvD; Lawful; _∪ʰ_; Ok; world-after
 open import denotation.Laws using (good-cons)
 open import denotation.Read using (Visible)
 open import denotation.Laws.Modulus using (≺-trans)
-open import simultaneous.HeldBase using (shows-ev)
+open import simultaneous.HeldConnEv using (shows-ev)
 open import simultaneous.HeldConnect using (module ConnRun)
 open import simultaneous.HeldMap using (module MapRun; mapEv; mapRows)
 open import simultaneous.HeldHot using (module HotRun)

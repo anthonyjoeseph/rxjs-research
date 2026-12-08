@@ -125,6 +125,11 @@ exI-ext : ∀ {cs y} zs → ExI cs y → ExI cs (y ⊕ zs)
 exI-ext {y = _ ∙ _} _  (atI r)   = atI r
 exI-ext {y = _ ∙ _} zs (pastI x) = pastI (exI-ext zs x)
 
+-- Positions of one instant are exempt together.
+exI-root : ∀ {cs y y′} → rootOf y ≡ rootOf y′ → ExI cs y → ExI cs y′
+exI-root e (atI r)   = atI (trans (sym e) r)
+exI-root e (pastI x) = pastI (exI-root e x)
+
 -- The routes a run's rows leave counted.
 cnt : ∀ {A} → List (Pos × Ev (IE A)) → Routes
 cnt rs = L.foldl count r₀ (values rs)

@@ -31,7 +31,6 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; over; stop; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Readings using (rootOf)
-open import simultaneous.Routed using (ExI; atI; pastI)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldComb using (ev; past)
 open import simultaneous.FlatLanes using (BProj; module BProj; keep; drop; tagged; brTag)
@@ -71,10 +70,6 @@ timer-inv (join {_ ∙ q} {e} _ _ _)  eq   = ⊥-elim (snoc≢[] q (sub e) (cong
 
 timer-later : ∀ {H p t e l} → W H p (fired t e ▸ l) → rootOf p ≡ fired t e ▸ l → ⊥
 timer-later {p = _ ∙ _} w refl = let (pe , et) = timer-inv w refl in ℕP.<-irrefl refl (ℕP.≤-<-trans pe et)
-
-exI-root : ∀ {cs y y′} → rootOf y ≡ rootOf y′ → ExI cs y → ExI cs y′
-exI-root e (atI r)   = atI (trans (sym e) r)
-exI-root e (pastI x) = pastI (exI-root e x)
 
 -- A projection of a cut run is the cut of its projection.
 bproj-++ : ∀ {X Y : Set} {b} {h : IE X → IE Y} {J} xs {ys rs} → BProj b h J (xs ++ ys) rs

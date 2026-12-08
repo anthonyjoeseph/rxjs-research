@@ -47,7 +47,8 @@ open import denotation.Laws.Shows using (Step; k-shows; shows-k; sk-down; sk-tru
 open import denotation.Laws.Worlds.Leaves using (of-inv)
 open import denotation.Laws.Modulus using (≺→≼; ≺-≼-≺; ≼-≺-≺; ≺-irrefl; ≺-ext; ≺-trans; ≺-absurd; ≼-refl; ≼-or-≻; ≼-split; entered-few)
 open import simultaneous.CombSent using (fed-op; Fed; sent-track; tag-outer)
-open import simultaneous.HeldBase using (shows-ev; EnvHeld; module FlatHots; IH; ev-none; Fresh; fresh-adm)
+open import simultaneous.HeldBase using (EnvHeld; IH; Fresh; fresh-adm)
+open import simultaneous.HeldConnEv using (shows-ev; module FlatHots; ev-none)
 open import simultaneous.Routed using (Placed; Adm; adm-∪; ok-ix)
 open import denotation.Laws.Worlds using (plain-ix; widen; Anc; anc-trans; world-anc; up; self; plain; l-root; l-in; l-hot; inW) renaming (lead to w-lead; apart to anc-apart)
 open import simultaneous.FlatLanes using (end-last; BProj; past-within; within-of; within₀; co)
@@ -163,7 +164,7 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   eh₄ : ∀ {t : EmissionSet ⊤} → EnvHeld (λ i → there (there (there (there (ρ i))))) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs
   eh₄ = record { bound = λ {X} i → EnvHeld.bound eh {X} i ; apart = λ {X} {Y} i j → EnvHeld.apart eh {X} {Y} i j
               ; worlds = λ {X} i → EnvHeld.worlds eh {X} i ; outside = λ {X} i → EnvHeld.outside eh {X} i
-              ; echo = λ {X} i → EnvHeld.echo eh {X} i ; plain = λ {X} i → EnvHeld.plain eh {X} i
+              ; sends = λ {X} i → EnvHeld.sends eh {X} i
               ; first = λ {X} {Y} i j → EnvHeld.first eh {X} {Y} i j }
 
   g₃ : GoodEnv env′
