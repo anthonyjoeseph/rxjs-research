@@ -40,7 +40,7 @@ open import Data.Nat using (ℕ)
 open import Data.Product using (_,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Bool using (false; _∧_)
+open import Data.Bool using (true; false; _∧_)
 open import Relation.Nullary using (does)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
