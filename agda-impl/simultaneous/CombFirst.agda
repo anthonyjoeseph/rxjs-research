@@ -35,7 +35,7 @@ open import denotation.Laws.Truth using (instant-⊕)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; begin; laneDone; value; valuesOf)
 open import simultaneous.Routed using (exI-ext; exI-root; cnt; Held; Early; Placed; ExI; atI; pastI; Sync; Ex; ex-exI; nameOf)
-open import simultaneous.HeldBase using (EnvHeld; IH; Fresh; FirstBegun; Keeps; lv-out; lv-end; Ann; ann-hot-end; ev-undone; eh-u; exI-at; Bound; Rows; Outside)
+open import simultaneous.HeldBase using (EnvHeld; IH; Fresh; FirstBegun; Keeps; Took; lv-out; lv-end; Ann; ann-hot-end; ev-undone; eh-u; exI-at; Bound; Rows; Outside)
 open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.HeldConnect using (early-inst)
@@ -51,7 +51,8 @@ open import simultaneous.LaneRooted using (module Roots)
 open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.Reach using (module Reached)
 open import simultaneous.Layers using (run-row)
-open import simultaneous.Counts using (module Alike; Shuts)
+open import simultaneous.Counts using (module Alike; Shuts; s-value; s-done; shuts-carried)
+open import simultaneous.HeldRead using (nameOf-rl)
 open import simultaneous.Relations using (Met)
 open import denotation.Read using (Visible)
 open import simultaneous.HeldScanned using (run-before)
@@ -176,18 +177,45 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                     , past-sub (⊑-snoc⁺ w) (≺→≼ {w} {yE} wE) (off pw J aE)
                     , trans (instant-⊕ w [ sub z ]) (trans iw ik₀) )
 
-    -- A LANE RUN SHUT BACK TO NOTHING PAST A BEGIN, ON A VALUE OR A
-    -- COMPLETION, IS ITS PROGRAM'S, one `sub` up: the take cuts only at
-    -- `laneDone`, and the merge's other parts move no route of the
-    -- program's instant.
     postulate
-      run-shuts : ∀ rs₁ rs₂ {y x} → Met Ln ((rs₁ ++ rs₂) ++ [ (y , out x) ]) → Shuts x → proj₂ (cnt rs₁) ≡ 0
-                → ∀ {yb} → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁
-                → Σ (List (Pos × Ev (IE B))) λ qs₁ → Σ (List (Pos × Ev (IE B))) λ qs₂ → Σ Pos λ k₀ → Σ Pos λ kb
-                  → Met (Prog C0.s₁) ((qs₁ ++ qs₂) ++ [ (k₀ , out x) ]) × proj₂ (cnt qs₁) ≡ 0
-                  × (kb , out (instEmit (mark begin) (proj₁ (cnt qs₁)))) ∈ qs₁
-                  × Prog C0.s₁ k₀ (out x) × Prog C0.s₁ kb (out (instEmit (mark begin) (proj₁ (cnt qs₁))))
-                  × y ≡ HR.shift k₀ × yb ≡ HR.shift kb
+      -- A RUN OF THE TAKE UP TO A ROW IT SHUTS ON IS ITS MERGE'S: the take
+      -- passes every row before one it passes.
+      run-take : ∀ rs {y x} → Met Ln (rs ++ [ (y , out x) ]) → Shuts x → Met Mg (rs ++ [ (y , out x) ])
+      -- A RUN OF THE MERGE, READ FOR ITS FRAME'S ROWS, IS THE FRAME'S RUN:
+      -- its other rows move no route (`rows-vis`), a carried row or a begin
+      -- is the frame's (`rows-carried`, `begin-moves`), and a frame row is
+      -- the merge's (`rows-shown`).
+      run-frame : ∀ rs₁ rs₂ {y x} → Met Mg ((rs₁ ++ rs₂) ++ [ (y , out x) ]) → Shuts x → ∀ {yb n} → (yb , out (instEmit (mark begin) n)) ∈ rs₁
+                → Nl.¬ Nl.¬ Σ (List (Pos × Ev (IE B))) λ qs₁ → Σ (List (Pos × Ev (IE B))) λ qs₂
+                  → Met HR.Rd ((qs₁ ++ qs₂) ++ [ (y , out x) ]) × cnt qs₁ ≡ cnt rs₁ × (yb , out (instEmit (mark begin) n)) ∈ qs₁
+      -- A RUN OF THE FRAME IS ITS PROGRAM'S, one `sub` up: the frame reads
+      -- the share, whose rows short of its end are the program's
+      -- (`sh-vis`, `sh-shown`), in order (`HR.down`).
+      run-unshift : ∀ qs₁ qs₂ {y x} → Met HR.Rd ((qs₁ ++ qs₂) ++ [ (y , out x) ]) → ∀ {yb n} → (yb , out (instEmit (mark begin) n)) ∈ qs₁
+                  → Σ (List (Pos × Ev (IE B))) λ ps₁ → Σ (List (Pos × Ev (IE B))) λ ps₂ → Σ Pos λ k₀ → Σ Pos λ kb
+                    → Met (Prog C0.s₁) ((ps₁ ++ ps₂) ++ [ (k₀ , out x) ]) × cnt ps₁ ≡ cnt qs₁
+                    × (kb , out (instEmit (mark begin) n)) ∈ ps₁
+                    × Prog C0.s₁ k₀ (out x) × Prog C0.s₁ kb (out (instEmit (mark begin) n))
+                    × y ≡ HR.shift k₀ × yb ≡ HR.shift kb
+
+    -- A LANE RUN SHUT BACK TO NOTHING PAST A BEGIN, ON A VALUE OR A
+    -- COMPLETION, IS ITS PROGRAM'S, one `sub` up.
+    run-shuts : ∀ rs₁ rs₂ {y x} → Met Ln ((rs₁ ++ rs₂) ++ [ (y , out x) ]) → Shuts x → proj₂ (cnt rs₁) ≡ 0
+              → ∀ {yb} → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁
+              → Nl.¬ Nl.¬ Σ (List (Pos × Ev (IE B))) λ qs₁ → Σ (List (Pos × Ev (IE B))) λ qs₂ → Σ Pos λ k₀ → Σ Pos λ kb
+                → Met (Prog C0.s₁) ((qs₁ ++ qs₂) ++ [ (k₀ , out x) ]) × proj₂ (cnt qs₁) ≡ 0
+                × (kb , out (instEmit (mark begin) (proj₁ (cnt qs₁)))) ∈ qs₁
+                × Prog C0.s₁ k₀ (out x) × Prog C0.s₁ kb (out (instEmit (mark begin) (proj₁ (cnt qs₁))))
+                × y ≡ HR.shift k₀ × yb ≡ HR.shift kb
+    run-shuts rs₁ rs₂ mt sx zc bi κ =
+      run-frame rs₁ rs₂ (run-take (rs₁ ++ rs₂) mt sx) sx bi λ (qs₁ , qs₂ , mq , cq , bq) →
+        let (ps₁ , ps₂ , k₀ , kb , mp , cp , bp , pk , pb , ey , eb) = run-unshift qs₁ qs₂ mq bq
+            c = trans cp cq
+        in κ ( ps₁ , ps₂ , k₀ , kb , mp , trans (cong proj₂ c) zc
+             , subst (λ r → (kb , out (instEmit (mark begin) (proj₁ r))) ∈ ps₁) (sym c) bp , pk
+             , subst (λ r → Prog C0.s₁ kb (out (instEmit (mark begin) (proj₁ r)))) (sym c) pb , ey , eb )
+
+    postulate
       -- A binder's row and a program row one `sub` up, on one path, put
       -- the binder's row under the program row in place: no program row
       -- lies on a binder's row or above it.
@@ -223,7 +251,7 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                 → ∀ rs₁ rs₂ → Met Ln ((rs₁ ++ rs₂) ++ [ (y , out x) ]) → proj₂ (cnt rs₁) ≡ 0
                 → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥
     keeps-shuts Js aH {y = y} hz sx nx a1 i1 {yb} h1 rs₁ rs₂ mt zc bi =
-      let (qs₁ , qs₂ , k₀ , kb , mq , zq , bq , pk , pb , ey , eb) = run-shuts rs₁ rs₂ mt sx zc bi in
+      run-shuts rs₁ rs₂ mt sx zc bi λ (qs₁ , qs₂ , k₀ , kb , mq , zq , bq , pk , pb , ey , eb) →
       keeps-prog Js aH (shift-under pk Js aH hz (subst (λ w → w ⊑ _) ey (⊑-snoc⁺ y))) (lv-out sx)
         (λ e → nx (subst (ExI cs) (sym ey) (exI-ext [ sub z ] e)))
         a1 i1 (shift-under pb Js a1 h1 (subst (λ w → w ⊑ _) eb (⊑-snoc⁺ yb))) qs₁ qs₂ mq zq bq
@@ -241,6 +269,71 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
              a1 i1 (shift-under pq₀ Js a1 h1 (subst (λ w → w ⊑ _) r₀q (⊑-snoc⁺ yb)))
              rp₁ rp₂ mpE (trans (cong proj₂ (sym ce)) zc)
              (subst (λ k → (q₀ , out (instEmit (mark begin) k)) ∈ rp₁) (cong proj₁ ce) bp)
+
+    postulate
+      -- A LANE WHOSE PROGRAM IS SUBSCRIBED UNDER A READER'S ROW OF A
+      -- BINDER'S END took that instant all the same.  The program's own
+      -- `Took` exempts it: a lane queued behind another's end there
+      -- (`Bounded.queued`, concat) can read a binder long done and shut
+      -- with no begin of its own, the lane ahead of it having taken the
+      -- begin.  A refutation target: the begin the consumers need may lie
+      -- in an earlier lane, not this one.
+      took-queued : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁ j y x} → (h ⊕ [ sub e₁ ]) ⊑ (y ⊕ [ sub j ])
+                  → (h ⊕ [ sub e₁ ]) ⊑ C0.s₁ → Shuts x → Ln y (out x) → Nl.¬ ExI cs y
+                  → Nl.¬ Nl.¬ Σ Pos λ yb → Ln yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y
+                       × Σ Pos λ h₁ → Σ (AIE Y) λ a₁ → Ann (EnvHeld.bound eh Js) h₁ (out a₁) × instant h₁ ≡ instant h × (h₁ ⊕ [ sub e₁ ]) ⊑ (yb ⊕ [ sub j ])
+
+    -- WHAT THE PROGRAM TOOK from a held binder's reader, at its run.
+    took-prog : Took (eh₄ {tS}) (Prog C0.s₁) C0.s₁
+    took-prog = let (eS , okS , fS) = runs-at (proj₂ prog-runs) in
+      IH.took (hf a ρ₄) (hot tS ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs (good-cons Lt g₂) (eh₄ {tS}) C0.s₁ okS fS eS
+
+    -- A row of the take that shuts is its merge's, before any failure.
+    take-shuts : ∀ {b x} → Ln b (out x) → Shuts x → Mg b (out x) × Nl.¬ TB.Failed b
+    take-shuts x sx = go sx (proj₁ (subst (λ d → enter d s′ _ _) (ev-take m undone (LI.merged a) (hot σ₂ ∷ hot σ₁ ∷ env₀)) x))
+      where
+        go : ∀ {b x} → Shuts x → TB.TakeT b (out x) → Mg b (out x) × Nl.¬ TB.Failed b
+        go _       (TB.pass mx _ nF) = mx , nF
+        go s-value (TB.fail _ () _ _)
+        go s-done  (TB.fail _ () _ _)
+
+    -- THE LANE TOOK WHAT ITS PROGRAM TOOK, read one `sub` down: a row it
+    -- shuts on is its program's, and the program's begin before it shows
+    -- below it.
+    took-shuts : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁ j y x} → (h ⊕ [ sub e₁ ]) ⊑ (y ⊕ [ sub j ]) → Shuts x
+               → Ln y (out x) → Nl.¬ ExI cs y
+               → Nl.¬ Nl.¬ Σ Pos λ yb → Ln yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y
+                    × Σ Pos λ h₁ → Σ (AIE Y) λ a₁ → Ann (EnvHeld.bound eh Js) h₁ (out a₁) × instant h₁ ≡ instant h × (h₁ ⊕ [ sub e₁ ]) ⊑ (yb ⊕ [ sub j ])
+    took-shuts Js {h} aH {e₁} {j} {y} hz sx ly nx κ = outside λ ns →
+      let (my , nF) = take-shuts ly sx
+          (k₀ , ey , σk₀) = HR.src-vis (proj₁ (rows-carried my (shuts-carried sx))) tt
+          pk = sh-vis (proj₂ prog-runs) (proj₁ σk₀)
+          nm : nameOf k₀ ≡ nameOf y
+          nm = trans (sym (nameOf-rl {HR.shift k₀} {k₀} ([ sub z ] , refl))) (cong nameOf (sym ey))
+      in took-prog Js aH (shift-under pk Js aH hz (subst (λ w → w ⊑ _) ey (⊑-snoc⁺ y))) ns (lv-out sx) pk
+           (λ e → nx (subst (ExI cs) (sym ey) (exI-ext [ sub z ] e))) λ (kb , pb , kbk , h₁ , a₁ , a1 , i1 , hb) →
+         let sb = sh-shown (proj₂ prog-runs) pb
+             lt : HR.shift kb ≺ y
+             lt = subst (HR.shift kb ≺_) (sym ey) (HR.down sb (proj₁ σk₀) kbk)
+         in rows-shown (HR.lift-vis sb tt) λ mb →
+              κ ( HR.shift kb
+                , subst (λ n → Ln (HR.shift kb) (out (instEmit (mark begin) n))) nm (take-out nF mb lt)
+                , lt , h₁ , a₁ , a1 , i1
+                , ⊑-trans hb (⊑-trans (⊑-snoc⁺ kb) (⊑-snoc⁺ (HR.shift kb))) )
+      where
+        outside : (Nl.¬ (h ⊕ [ sub e₁ ]) ⊑ C0.s₁ → ⊥) → ⊥
+        outside k = k λ hs → took-queued Js aH hz hs sx ly nx κ
+
+    -- A LANE'S `laneDone` UNDER A READER'S ROW OF A BINDER'S END, outside
+    -- the exempt instants, FOLLOWS A BEGIN OF ITS NAME UNDER THAT READER'S
+    -- ROW OF AN EMIT OF THE INSTANT: the `laneDone` answers its program's
+    -- end under that row (`end-under`), which took the begin
+    -- (`took-prog`), shown in the merge ahead of the `laneDone`.
+    postulate
+      took-done : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁ j y kd n′} → (h ⊕ [ sub e₁ ]) ⊑ (y ⊕ [ sub j ])
+                → Ln y (out (instEmit (mark (laneDone kd)) n′)) → Nl.¬ ExI cs y
+                → Nl.¬ Nl.¬ Σ Pos λ yb → Ln yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y
+                     × Σ Pos λ h₁ → Σ (AIE Y) λ a₁ → Ann (EnvHeld.bound eh Js) h₁ (out a₁) × instant h₁ ≡ instant h × (h₁ ⊕ [ sub e₁ ]) ⊑ (yb ⊕ [ sub j ])
 
   ep₁ : Early (p₀₀ ⊕ [ ix 1 ])
   ep₁ = early-inst [ ix 1 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] ep)))
@@ -270,6 +363,27 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   lane-keeps-done {Q} {a} xo l Js aH hz nx a1 i1 h1 rs₁ rs₂ mt =
     let (s′ , oks , fs , es , to , from) = LI.lane-sub op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ ep₁ xo l in
     Sub.keeps-done a s′ oks fs es Js aH hz nx a1 i1 h1 rs₁ rs₂ (Alike.run to from mt)
+
+  -- A LANE TOOK A HELD BINDER'S INSTANT FROM ITS READER: a row it leaves
+  -- on under the reader's row of the binder's end follows a begin of its
+  -- name under that reader's row of an emit of the instant.
+  lane-took-shuts : ∀ {Q a k e} (xo : RO Q (out a)) (l : RV.Lane op Q a k e)
+                  → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁ j y x} → (h ⊕ [ sub e₁ ]) ⊑ (y ⊕ [ sub j ]) → Shuts x
+                  → RV.Lane op Q a y (out x) → Nl.¬ ExI cs y
+                  → Nl.¬ Nl.¬ Σ Pos λ yb → RV.Lane op Q a yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y
+                       × Σ Pos λ h₁ → Σ (AIE Y) λ a₁ → Ann (EnvHeld.bound eh Js) h₁ (out a₁) × instant h₁ ≡ instant h × (h₁ ⊕ [ sub e₁ ]) ⊑ (yb ⊕ [ sub j ])
+  lane-took-shuts {Q} {a} xo l Js aH hz sx ly nx κ =
+    let (s′ , oks , fs , es , to , from) = LI.lane-sub op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ ep₁ xo l in
+    Sub.took-shuts a s′ oks fs es Js aH hz sx (to ly) nx λ (yb , lb , rest) → κ (yb , from lb , rest)
+
+  lane-took-done : ∀ {Q a k e} (xo : RO Q (out a)) (l : RV.Lane op Q a k e)
+                 → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁ j y kd n′} → (h ⊕ [ sub e₁ ]) ⊑ (y ⊕ [ sub j ])
+                 → RV.Lane op Q a y (out (instEmit (mark (laneDone kd)) n′)) → Nl.¬ ExI cs y
+                 → Nl.¬ Nl.¬ Σ Pos λ yb → RV.Lane op Q a yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y
+                      × Σ Pos λ h₁ → Σ (AIE Y) λ a₁ → Ann (EnvHeld.bound eh Js) h₁ (out a₁) × instant h₁ ≡ instant h × (h₁ ⊕ [ sub e₁ ]) ⊑ (yb ⊕ [ sub j ])
+  lane-took-done {Q} {a} xo l Js aH hz ly nx κ =
+    let (s′ , oks , fs , es , to , from) = LI.lane-sub op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ ep₁ xo l in
+    Sub.took-done a s′ oks fs es Js aH hz (to ly) nx λ (yb , lb , rest) → κ (yb , from lb , rest)
 
   -- A LANE'S BEGIN IS NAMED FOR ITS INSTANT.
   lane-named : ∀ {Q a b n} (xo : RO Q (out a)) → RV.Lane op Q a b (out (instEmit (mark begin) n)) → n ≡ nameOf b

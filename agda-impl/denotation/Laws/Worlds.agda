@@ -650,9 +650,9 @@ private
   sub-inj : ∀ {a b} → sub a ≡ sub b → a ≡ b
   sub-inj refl = refl
 
-  -- Where two shapes name a closing `sub`, they name one position.
-  same-sub : ∀ {x x′ e e′} → x ⊕ [ sub e ] ≡ x′ ⊕ [ sub e′ ] → e ≡ e′
-  same-sub {x} {x′} eq = sub-inj (⊕-injʳ x x′ eq)
+-- Where two shapes name a closing `sub`, they name one position.
+same-sub : ∀ {x x′ e e′} → x ⊕ [ sub e ] ≡ x′ ⊕ [ sub e′ ] → e ≡ e′
+same-sub {x} {x′} eq = sub-inj (⊕-injʳ x x′ eq)
 
 -- THE WORLDS OF TWO CHILDREN ARE APART when they are two, and neither
 -- child's parent lies in the other's world.
