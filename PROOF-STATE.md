@@ -267,12 +267,12 @@ Members: `kept-own`, `keeps-connect`,
 
 #### THE LATE LANES
 
-A lane reading a binder's end past the binder's drop. Open: its reader's
-first row of the instant (forwarded begin, or `joinStep` replay) reaches the
-lane before the drop. Settled by a proof, or a late joiner whose first row
-comes after the drop.
+A lane reading a binder's end past the binder's drop. Open: the lane's
+reader began the instant before that row, under its own row of an out-row of
+the binder (forwarded begin, or `joinStep` replay). Settled by a per-former
+reader law, or a late joiner whose first row of the instant is the end.
 
-Members: `end-lane-begun`.
+Members: `reader-begun`.
 
 #### NO SUBSCRIBE BELOW THE TOP
 
@@ -305,12 +305,12 @@ Members: `outer-echo`, `close-echo`, `lane-echo`.
 #### THE HELD STREAMS
 
 Past the scan's last drop of an instant, outside the exempt instants, no
-row the scan opens on of it follows. Open: an opener of a binder timer's
-instant, outside the exempt instants, lies under a hot binder's row: its
-reader cannot read the instant off its subscription or its own world's
-timer. Settled by a proof over the reader's worlds (`From`), or a program refuting it.
+row the scan opens on of it follows. Open: a row of an enclosing hot in
+a binder timer's instant, outside the exempt instants, is a binder's row or
+under one. Settled by an `EnvHeld` field each flatMap's lanes meet by the
+scan's own climb, or an enclosing hot refuting it.
 
-Members: `opener-hot`.
+Members: `env-climb`.
 
 #### THE FIRST BEGINS REPORTED
 
