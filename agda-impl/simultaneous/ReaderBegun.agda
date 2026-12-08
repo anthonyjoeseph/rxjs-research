@@ -374,9 +374,9 @@ module ReadTook {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env 
   fwd () (inj₂ (refl , _))
 
   -- Subscribed under the end's reader row, the reader's lone end owes nothing.
-  lone : ∀ {h e₁} → Nl.¬ (h ⊕ [ sub e₁ ]) ⊑ p → (h ⊕ [ sub e₁ ]) ⊑ p ⊎ (h ⊕ [ sub e₁ ]) ≡ p ⊕ [ last ] → ⊥
-  lone np (inj₁ u)  = np u
-  lone {h} np (inj₂ eq) with ⊕-injʳ h p eq
+  lone-end : ∀ {h e₁} → Nl.¬ (h ⊕ [ sub e₁ ]) ⊑ p → (h ⊕ [ sub e₁ ]) ⊑ p ⊎ (h ⊕ [ sub e₁ ]) ≡ p ⊕ [ last ] → ⊥
+  lone-end np (inj₁ u)  = np u
+  lone-end {h} np (inj₂ eq) with ⊕-injʳ h p eq
   ... | ()
 
   -- The reader's end of its own binder's end.
@@ -395,7 +395,7 @@ module ReadTook {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env 
 
       row : ∀ {y e} → (h ⊕ [ sub e₁ ]) ⊑ y → Nl.¬ ExI cs y → Leaves e → T′ y e → Nl.¬ Nl.¬ Begun Js h e₁ y
       row hz nx lv-end ty′ with read-end-at b p ty′
-      ... | inj₂ refl = ⊥-elim (lone np (⊑-snoc p hz))
+      ... | inj₂ refl = ⊥-elim (lone-end np (⊑-snoc p hz))
       ... | inj₁ (c , ce , pc , refl) with ⊑-snoc c hz
       ...   | inj₁ hc = took-under Js aH (inj₁ refl) ce pc hc np (⊑-refl _) nx
       ...   | inj₂ eq = own (same-at Js ce tt aH tt) ce pc (⊕-injˡ h c eq) (sub-inj (⊕-injʳ h c eq)) refl nx
