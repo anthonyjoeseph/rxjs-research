@@ -26,6 +26,16 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
+#### THE QUEUED LANE
+
+A concat lane queued behind a reader's end row can read a binder long done
+and shut with no begin of its own. `Took` exempts a stream subscribed under
+that row; the lane laws above it still ask the lane itself for the begin.
+Open: whether such a lane program can shut there. Settled by proving it, or
+restating the lane laws to take the begin from the lane ahead.
+
+Members: `took-queued`.
+
 #### THE PARTS AT THE TREE'S BOUNDARIES
 
 A late row put past a tree boundary (`mg-o-pb`); then the lanes under
@@ -241,16 +251,6 @@ bodies, or a row whose creator chain is cut unlike its image's.
 
 Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 `scan-order`, `take-order`, `defer-order`.
-
-#### THE QUEUED LANE
-
-A concat lane queued behind a reader's end row can read a binder long done
-and shut with no begin of its own. `Took` exempts a stream subscribed under
-that row; the lane laws above it still ask the lane itself for the begin.
-Open: whether such a lane program can shut there. Settled by proving it, or
-restating the lane laws to take the begin from the lane ahead.
-
-Members: `took-queued`.
 
 #### THE LATE READER
 
