@@ -88,7 +88,7 @@ gate-cheap:
 # a cold cone over the held tower outgrows the heap in one process though
 # no module does alone.  Each stage writes its interfaces and exits; the
 # next loads them.  Main is still the last stage, and the claim graph.
-AGDA_STAGES := simultaneous/Held.agda simultaneous/Erasure.agda simultaneous/Closing.agda
+AGDA_STAGES := simultaneous/HeldIdle.agda simultaneous/HeldLive.agda simultaneous/Held.agda simultaneous/Erasure.agda simultaneous/Closing.agda
 
 agda:
 	@cd $(SRC) && for f in $(AGDA_STAGES) Main.agda; do $(AGDA) $(AGDA_PROFILE) $$f || exit $$?; done
