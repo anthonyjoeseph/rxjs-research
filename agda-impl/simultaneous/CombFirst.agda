@@ -266,7 +266,7 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                     × Σ Pos λ h₁ → Σ (AIE Y) λ a₁ → Ann (EnvHeld.bound eh Js) h₁ (out a₁) × instant h₁ ≡ instant h × (h₁ ⊕ [ sub e₁ ]) ⊑ (yb ⊕ [ sub j ])
     took-shuts Js aH {y = y} hz sx ly nx κ =
       let (my , nF) = take-shuts ly sx
-          (k₀ , ey , σk₀) = HR.src-vis (rows-carried my (shuts-carried sx)) tt
+          (k₀ , ey , σk₀) = HR.src-vis (proj₁ (rows-carried my (shuts-carried sx))) tt
           pk = sh-vis (proj₂ prog-runs) (proj₁ σk₀)
           nm : nameOf k₀ ≡ nameOf y
           nm = trans (sym (nameOf-rl {HR.shift k₀} {k₀} ([ sub z ] , refl))) (cong nameOf (sym ey))
