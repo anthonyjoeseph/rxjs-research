@@ -24,7 +24,7 @@ open import Relation.Nullary.Decidable.Core using (T?)
 open import Tree using (Obs; FlatOp)
 open import denotation.Position using (Pos; root; _≟ᵖ_; inside; ix; sub; _⊕_; _∙_; cascade; frame; fired; _▸_; instant)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (DenEnv; out; end; enter; hot; _≺_; _≼_)
+open import denotation.EmissionSet using (DenEnv; out; skip; pin; end; enter; hot; _≺_; _≼_)
 open import denotation.Laws.Truth using (instant-⊕)
 open import denotation.Laws.Worlds using (⊕-injˡ; Hots; GoodEnv; Ok; Lawful; W; _⊑_; ⊑-inside; InvAt; ⊑-trans; ⊑-snoc⁺)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful)
@@ -77,6 +77,7 @@ open import simultaneous.ColdRuns using (run-has-ex)
 open import simultaneous.LaneDead using (module LaneDead)
 open import simultaneous.CombFirst using (module CombFirst)
 open import simultaneous.FlatBegun using (module CombBegun; at-sent)
+open import simultaneous.FlatLanes using (end-last)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; count; laneˢ; each; holds; anyHolds; annotate; opening; Input; react)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past)
 
@@ -358,6 +359,17 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       f≢t : false ≡ true → ⊥
       f≢t ()
 
+  -- A ROW OF THE PREFIX, A ROW OF THE RUN PAST IT, IS A VALUE: nothing
+  -- is met past the end (`end-last`).
+  pre-out : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z e₀} → (Z , e₀) ∈ rest
+          → ∀ {yD eD} → (yD , eD) ∈ rx₀ → Σ _ λ a → M yD (out a)
+  pre-out rx₀ mx zi {eD = out a} yi = a , proj₁ (run-row∈ mx (∈-++⁺ˡ yi))
+  pre-out rx₀ mx zi {eD = skip} yi = ⊥-elim (proj₂ (run-row∈ mx (∈-++⁺ˡ yi)))
+  pre-out rx₀ mx zi {eD = pin _} yi = ⊥-elim (proj₂ (run-row∈ mx (∈-++⁺ˡ yi)))
+  pre-out rx₀ {rest} mx zi {eD = end} yi with ∈-∃++ yi
+  ... | a , b , refl with end-last I-M a (subst (Met M) (++-assoc a _ rest) mx)
+  ... | eq with () ← subst (λ l → _ ∈ l) eq (∈-++⁺ʳ b zi)
+
   -- A BINDER'S BEGIN OF A BINDER TIMER'S INSTANT, outside the exempt
   -- instants, UNDER THE TIMER'S END, PAST WHICH A ROW OF THE PREFIX LIES,
   -- HAS ITS INSTANT'S FIRST BEGIN IN THAT BINDER REPORTED IN THE PREFIX:
@@ -376,7 +388,7 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       let rep≺ = ≺-trans {yf ⊕ [ sub (Jt Js Tt) ]} {yE} {yD}
                    (past-sub {yf} {yf ⊕ [ sub (Jt Js Tt) ]} {yE} ([ sub (Jt Js Tt) ] , refl) (≺→≼ {yf} {yE} fE) (off-end Js fa J w aE iE))
                    ey
-      in begin-shown Js fa (jt-late Js mZ (trans ify (trans ibE iEZ)) nx) (proj₁ (run-row∈ mx (∈-++⁺ˡ yi))) rep≺ λ mrep →
+      in begin-shown Js fa (jt-late Js mZ (trans ify (trans ibE iEZ)) nx) (proj₂ (pre-out rx₀ mx zi yi)) rep≺ λ mrep →
            κ (yf , _ , fa , refl , fyb , in-pre (run-has (InvAt.func I-M) mx mrep tt tt (≺→≼ {_} {yD} rep≺) (∈-++⁺ˡ yi)) rep≺)
     where
       mZ = proj₁ (run-row∈ mx (∈-++⁺ʳ rx₀ zi))
