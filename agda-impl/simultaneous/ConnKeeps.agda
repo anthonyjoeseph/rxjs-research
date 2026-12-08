@@ -30,8 +30,6 @@ open import denotation.Laws.Worlds using (_⊑_; ⊑-snoc; ⊕-injʳ)
 open import Data.Product using (_,_)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (tt)
-open import Data.Empty using (⊥)
-open import Relation.Binary.PropositionalEquality using (_≡_)
 import Relation.Nullary as Nl
 
 

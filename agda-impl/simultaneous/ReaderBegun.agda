@@ -86,7 +86,7 @@ open import denotation.Read using (Visible)
 open import simultaneous.Counts using (Shuts)
 open import simultaneous.Routed using (Early)
 open import simultaneous.HeldBase using (Took; Leaves; lv-out; lv-end; binder)
-open import denotation.Laws.Worlds using (⊕-injˡ; ⊕-injʳ)
+open import denotation.Laws.Worlds using (⊕-injˡ; ⊕-injʳ; same-sub)
 open import Data.Maybe using (Maybe)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; elab; annotate)
@@ -384,9 +384,6 @@ module ReadTook {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env 
       → Nl.¬ ExI cs y → Nl.¬ Nl.¬ Begun J h e₁ y
   own same ce pc refl refl refl nx = took-own ce pc nx
 
-  sub-inj : ∀ {u v} → sub u ≡ sub v → u ≡ v
-  sub-inj refl = refl
-
   took : Took eh T′ p
   took {Y} Js {h} aH {e₁} hz np lv ty nx = row hz nx lv ty
     where
@@ -398,7 +395,7 @@ module ReadTook {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env 
       ... | inj₂ refl = ⊥-elim (lone-end np (⊑-snoc p hz))
       ... | inj₁ (c , ce , pc , refl) with ⊑-snoc c hz
       ...   | inj₁ hc = took-under Js aH (inj₁ refl) ce pc hc np (⊑-refl _) nx
-      ...   | inj₂ eq = own (same-at Js ce tt (subst (λ z → Ann (EnvHeld.bound eh Js) z end) (⊕-injˡ h c eq) aH) tt) ce pc (⊕-injˡ h c eq) (sub-inj (⊕-injʳ h c eq)) refl nx
+      ...   | inj₂ eq = own (same-at Js ce tt (subst (λ z → Ann (EnvHeld.bound eh Js) z end) (⊕-injˡ h c eq) aH) tt) ce pc (⊕-injˡ h c eq) (same-sub eq) refl nx
       row hz nx (lv-out sx) ty′ with read-at b p ty′
       ... | q₁ , r , me , aq , pq , yq , how with ⊑-cmp (h ⊕ [ sub e₁ ]) (q₁ ⊕ [ sub p ]) hz yq
       ...   | inj₂ qh = [ (λ qh′ → ⊥-elim (no (ann-hot eh i aq) pq hb qh′))
