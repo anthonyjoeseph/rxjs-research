@@ -242,37 +242,48 @@ bodies, or a row whose creator chain is cut unlike its image's.
 Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 `scan-order`, `take-order`, `defer-order`.
 
+#### THE QUEUED LANE
+
+A concat lane queued behind a reader's end row can read a binder long done
+and shut with no begin of its own. `Took` exempts a stream subscribed under
+that row; the lane laws above it still ask the lane itself for the begin.
+Open: whether such a lane program can shut there. Settled by proving it, or
+restating the lane laws to take the begin from the lane ahead.
+
+Members: `took-queued`.
+
 #### THE LATE READER
 
 A reader's row it leaves on under a binder's end follows a begin under its
-row of an out-row of the instant (`Took`). Open: a reader joined past the
-binder's last out-row of the instant meets a lone end, with no row to
-replay a begin under. Settled by proving `joinStep` meets an out-row
-first, or that lone end.
+row of an out-row of the instant (`Took`). Open: its binder's leaving row
+under another binder's reader, which the binder's source took; and its end
+of its own binder's end, where a join past the last out-row meets a lone
+end. Settled by those proofs, or that lone end.
 
-Members: `took-connected`.
+Members: `took-under`, `took-own`.
 
 #### THE TAKEN INSTANT
 
-Each former passes on the begin it took from a reader. Open: a flatMap
-dropping a begin past the instant's over (`begun`) ahead of a row it
+Each former passes on the begin it took from a reader. Open: a flatMap's
+scan dropping a begin past the instant's over (`begun`) ahead of a row it
 leaves on; a connect's own instant; a lane's `laneDone` past its program's
 end. Settled by those proofs, or a row of the instant past its over.
 
-Members: `took-flatMap`, `took-connect`, `took-done`, `took-empty`,
+Members: `took-comb`, `took-connect`, `took-done`, `took-empty`,
 `took-of`, `took-cold`, `took-map-den`, `took-scan-den`, `took-take-den`,
 `took-lim`, `took-next`, `took-⊥`.
 
 #### THE LANE'S KEEP
 
 A lane run shut back to nothing past a begin is its program's, one `sub` up.
-Open: on a value or completion, whether the merge's other parts can zero the
-lane's count while the program's holds (`run-shuts`); the positional facts
+Open: a run carried through the take, the merge's frame rows and the
+share (whether the merge's other parts can zero the lane's count while
+the program's holds); the positional facts
 putting a binder's row under the program's rows (`shift-under`, and
 `burst-under` for a share ending in the lane's own subscribe burst).
 Settled by those proofs, or a binder row above a program row.
 
-Members: `run-shuts`, `shift-under`, `burst-under`.
+Members: `run-take`, `run-frame`, `run-unshift`, `shift-under`, `burst-under`.
 
 #### THE KEPT INSTANT
 

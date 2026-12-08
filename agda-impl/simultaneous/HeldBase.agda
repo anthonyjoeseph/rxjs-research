@@ -547,15 +547,18 @@ KeepsD {env = env} eh d = ∀ p → Ok (Hots env) p → Fresh eh p → Early p �
 -- on under a reader's row of the binder's end, outside the exempt
 -- instants, follows a begin of its name under that reader's row of an
 -- emit of the instant — the begin the reader forwards, or, joined late,
--- replays before the first emit it meets (`joinStep`).
-Took : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → ∀ {A} → EmissionSet (IE A) → Set₁
-Took {Γ} {cs = cs} eh t = ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁ y e} → (h ⊕ [ sub e₁ ]) ⊑ y → Leaves e → t y e
-  → Nl.¬ ExI cs y
+-- replays before the first emit it meets (`joinStep`).  Subscribed under
+-- that end row itself, a stream owes nothing: a lane queued behind the
+-- reader's end there (`Bounded.queued`) reads a binder long done and
+-- ends alone; the lane ahead of it took the begin.
+Took : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → ∀ {A} → EmissionSet (IE A) → Pos → Set₁
+Took {Γ} {cs = cs} eh t s = ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁ y e} → (h ⊕ [ sub e₁ ]) ⊑ y → Nl.¬ (h ⊕ [ sub e₁ ]) ⊑ s
+  → Leaves e → t y e → Nl.¬ ExI cs y
   → Nl.¬ Nl.¬ Σ Pos λ yb → t yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y
        × Σ Pos λ h₁ → Σ (AIE Y) λ a₁ → Ann (EnvHeld.bound eh Js) h₁ (out a₁) × instant h₁ ≡ instant h × (h₁ ⊕ [ sub e₁ ]) ⊑ yb
 
 TookD : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → ∀ {A} → Den (IE A) → Set₁
-TookD {env = env} eh d = ∀ p → Ok (Hots env) p → Fresh eh p → Early p → Took eh (enter d p)
+TookD {env = env} eh d = ∀ p → Ok (Hots env) p → Fresh eh p → Early p → Took eh (enter d p) p
 
 -- Held under every environment of held binders, at every position
 -- admissible under them, with every row a lane can hang on admissible.
