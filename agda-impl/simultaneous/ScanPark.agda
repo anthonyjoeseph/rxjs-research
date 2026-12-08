@@ -7,7 +7,7 @@
 -- an index holds is the last report of that index, or none.
 module simultaneous.ScanPark where
 
-open import Data.Bool using (true; false; _∧_; _∨_)
+open import Data.Bool using (true; false; _∧_; _∨_; if_then_else_)
 open import Data.Bool.Properties using (∨-zeroʳ)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; _++_)
@@ -32,7 +32,7 @@ open import simultaneous.HeldComb using (past; init)
 open import simultaneous.ScanLive using (holds-at)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Routes; Out; Input; react; onMark; begun; entered;
-  bump; stopped; overed; cut; unpark; arrive; ended; burstOver; left; anyHolds; holds; setAt; anew; stops)
+  bump; share; stopped; overed; cut; unpark; arrive; ended; burstOver; left; anyHolds; holds; setAt; anew; stops)
 
 Row : Set → Set
 Row B = Pos × Ev (Maybe (Input B))
@@ -112,7 +112,7 @@ left-kept n s with isZero (Flat.active s) ∧ isZero (Flat.queue s)
 
 onMark-kept : ∀ {B} op b mk n s → Kept s (proj₁ (onMark {B} op b s mk n))
 onMark-kept op b begin         n s = begun-kept b n s
-onMark-kept op b stop          n s = stopped-kept b n s _
+onMark-kept op b stop          n s = stopped-kept b n s (if Flat.spent s then 0 else share b s)
 onMark-kept op b over          n s = overed-kept n s
 onMark-kept op b outerOpen     n s = arrive-kept op n s
 onMark-kept op b outerClose    n s = kept refl (λ x → x)
@@ -174,7 +174,7 @@ entry zero    (x ∷ _) = x
 entry (suc i) (_ ∷ σ) = entry i σ
 
 holds-zero : ∀ {m n} → holds m (n , 0) ≡ true → ⊥
-holds-zero h = proj₂ (holds-at h) refl
+holds-zero {m} {n} h = proj₂ (holds-at {m} {n , 0} h) refl
 
 entry-set : ∀ i r σ → entry i (setAt i r σ) ≡ r
 entry-set zero    r []      = refl
@@ -223,8 +223,8 @@ Last {B} o rx i m = (holds m (entry i (Flat.live (proj₁ o))) ≡ true × NoI i
 private
   cons : ∀ {B} {o : Out B} {rx i m} q e → (∀ {k r} → (q , e) ≡ (k , out (just (inj₂ (i , r)))) → ⊥) → Last o rx i m
        → Last o ((q , e) ∷ rx) i m
-  cons q e ne (inj₁ (h , nb)) = inj₁ (h , λ { (here eq) → ne (sym eq) ; (there x) → nb x })
-  cons q e ne (inj₂ (ra , q′ , r , rb , refl , nb , hr)) = inj₂ ((q , e) ∷ ra , q′ , r , rb , refl , nb , hr)
+  cons {o = o} q e ne (inj₁ (h , nb)) = inj₁ (h , λ { (here eq) → ne (sym eq) ; (there x) → nb x })
+  cons {o = o} q e ne (inj₂ (ra , q′ , r , rb , refl , nb , hr)) = inj₂ ((q , e) ∷ ra , q′ , r , rb , refl , nb , hr)
 
 -- THE ENTRY AN INDEX HOLDS past a run is its last report there, or the
 -- start's.
@@ -232,20 +232,20 @@ live-last : ∀ {B} op (o : Out B) rx i {m} → (∀ {k} → (k , end) ∈ rx �
           → holds m (entry i (Flat.live (proj₁ (past op o rx)))) ≡ true → Last o rx i m
 live-last op o []                 i ne h = inj₁ (h , λ ())
 live-last op o ((q , end) ∷ rx)   i ne h = ⊥-elim (ne (here refl))
-live-last op o ((q , skip) ∷ rx)  i ne h = cons q skip (λ ()) (live-last op o rx i (λ e → ne (there e)) h)
-live-last op o ((q , pin c) ∷ rx) i ne h = cons q (pin c) (λ ()) (live-last op o rx i (λ e → ne (there e)) h)
+live-last op o ((q , skip) ∷ rx)  i ne h = cons {o = o} q skip (λ ()) (live-last op o rx i (λ e → ne (there e)) h)
+live-last op o ((q , pin c) ∷ rx) i ne h = cons {o = o} q (pin c) (λ ()) (live-last op o rx i (λ e → ne (there e)) h)
 live-last {B} op o ((q , out x) ∷ rx) i {m} ne h = step x (live-last op (react op o x) rx i (λ e → ne (there e)) h)
   where
     step : ∀ x → Last (react op o x) rx i m → Last o ((q , out x) ∷ rx) i m
     step x (inj₂ (ra , q′ , r , rb , refl , nb , hr)) = inj₂ ((q , out x) ∷ ra , q′ , r , rb , refl , nb , hr)
     step (just (inj₁ (b , v))) (inj₁ (h′ , nb)) =
-      cons q _ (λ ()) (inj₁ (subst (λ σ → holds m (entry i σ) ≡ true) (Kept.live≡ (react-kept op o b v)) h′ , nb))
-    step nothing (inj₁ (h′ , nb)) = cons q _ (λ ()) (inj₁ (h′ , nb))
+      cons {o = o} q _ (λ ()) (inj₁ (subst (λ σ → holds m (entry i σ) ≡ true) (Kept.live≡ (react-kept op o b v)) h′ , nb))
+    step nothing (inj₁ (h′ , nb)) = cons {o = o} q _ (λ ()) (inj₁ (h′ , nb))
     step (just (inj₂ (i′ , r))) (inj₁ (h′ , nb)) with i ℕ.≟ i′
     ... | yes refl = inj₂ ([] , q , r , rx , refl , nb ,
                        subst (λ c → holds m c ≡ true) (entry-set i r (Flat.live (proj₁ o)))
                          (subst (λ σ → holds m (entry i σ) ≡ true) (unpark-live _ (record (proj₁ o) { live = setAt i r (Flat.live (proj₁ o)) })) h′))
-    ... | no ne′ = cons q _ (λ { refl → ne′ refl })
+    ... | no ne′ = cons {o = o} q _ (λ { refl → ne′ refl })
                      (inj₁ (entry-other i i′ r (Flat.live (proj₁ o)) ne′
                               (subst (λ σ → holds m (entry i σ) ≡ true) (unpark-live _ (record (proj₁ o) { live = setAt i′ r (Flat.live (proj₁ o)) })) h′)
                            , nb))
