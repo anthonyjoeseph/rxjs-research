@@ -99,8 +99,8 @@ module KeepsComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   keeps : Keeps eh scanned
   keeps Js {h} aH {e₁} {y} {e} hy lv nx {h₁} a1 i1 {yb} h1 rs₁ rs₂ mt zc bi =
     comb-run m op src env′ P g₃ ok₃ mt λ (rx , mx , ext , eq) →
-      shut mx rs₁ ((rs₂ ++ [ (y , e) ]) ++ ext) (eq′ ext eq) zc bi (vy ext) (sr-of lv) iq
-        (exempt nx (kept-own Js aH hy lv a1 i1 h1 mx rs₁ _ (eq′ ext eq) zc bi (vy ext)))
+      shut mx rs₁ ((rs₂ ++ [ (y , e) ]) ++ ext) (eq′ {rx} ext eq) zc bi (vy ext) (sr-of lv) iq
+        (exempt nx (kept-own Js aH hy lv a1 i1 h1 mx rs₁ _ (eq′ {rx} ext eq) zc bi (vy ext)))
     where
       under : ∀ q v → (q ⊕ [ sub e₁ ]) ⊑ v → rootOf v ≡ rootOf q
       under q v (zs , refl) = trans (rootOf-ext (q ⊕ [ sub e₁ ]) zs) (rootOf-ext q [ sub e₁ ])
