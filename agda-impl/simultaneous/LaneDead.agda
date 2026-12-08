@@ -75,6 +75,7 @@ open import simultaneous.CombFirst using (module CombFirst)
 open import simultaneous.FlatBegun using (module CombBegun)
 open import simultaneous.Horizon using (past-sub)
 open import simultaneous.TimerFirst using (name-eq)
+open import simultaneous.OpenerHot using (module OpenerHot)
 open import simultaneous.TrackShows using (Jt; pos)
 open import simultaneous.HeldRead using (Rl; nameOf-rl)
 open import simultaneous.HeldScanned using (run-before)
@@ -109,6 +110,7 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   open LaneFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (begin-first; Timed; timed; climb)
   open Lanes {B} op Own (LaneMark laneStart) DoneMark act LaneEmit using (OC; oc-total; oc[]; oc-in; oc-out)
   open Queued m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (module CH; Hand; module Hand; queued-hand; module Base)
+  open OpenerHot m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ public using (HO; ho-h; ok-o; outer-reads)
 
   -- A lane's emit is one emit.
   ln-inj : ∀ {v v′ : IE B} → out (Ln v) ≡ out (Ln v′) → v ≡ v′
@@ -230,31 +232,6 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       U i = InvD BH (lookup (hot σ₂ ∷ hot σ₁ ∷ env₀) i)
       ol : Ok LH (sub-at xo l)
       ol = lane-ok xo l
-
-  -- The hots the outer reads: the binders' rows, and its trigger's.
-  HO : Pos → Set
-  HO = BH ∪ʰ σ₀
-
-  ho-h : ∀ {h} → HO h → Hots env₀ h
-  ho-h (inj₁ x) = inj₁ x
-  ho-h (inj₂ b) = inj₂ (bh-env b)
-
-  ok-o : Ok (Hots env₀) (c ⊕ [ ix 1 ])
-  ok-o = ok-step c ok₀′
-
-  -- THE OUTER'S WORLD JOINS ONLY ITS BINDERS' ROWS, and its trigger's.
-  outer-reads : ∀ {y e} → enter (ev m trig env₀) (c ⊕ [ ix 1 ]) y e → W HO (c ⊕ [ ix 1 ]) y
-  outer-reads =
-    InvAt.world (inv-evʳ m trig env₀ U (λ n → tt , λ b → src-reads n ρ s U₀ (λ j → inv-widen {t = σ₀} {d = lookup env (ρ (∈-map⁺ AIE j))} (bind-inv j)) b) gᵒ
-                   (c ⊕ [ ix 1 ]) (proj₁ ok-o , λ hh w i → proj₂ ok-o (ho-h hh) (w-map ho-h w) i))
-    where
-      U₀ : ∀ {X} → X ∈ Δ → Set
-      U₀ i = InvD HO (lookup env i)
-      U : ∀ {X} → X ∈ ⊤ ∷ Δ → Set
-      U = extᵛ U₀
-      gᵒ : ∀ {X} (i : X ∈ ⊤ ∷ Δ) → U i → InvD HO (lookup env₀ i)
-      gᵒ (here refl) _ = lawful-hot {H = BH} L₀
-      gᵒ (there i) u   = u
 
   -- THE LAST REPORT OF A TRACKER that reported.
   isJ : ∀ i (x : Row) → (Σ Pos λ z → Σ Routes λ r → x ≡ (z , Tr i r)) ⊎ (∀ {z r} → x ≡ (z , Tr i r) → ⊥)
