@@ -326,7 +326,7 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
                → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant yE ≡ cascade t e l → instant Z′ ≡ cascade t e l
                → ¬ ¬ (Rl Z′ yE ⊎ Z′ ≺ yE)
-  opener-split mt {Z′} zi _ nx J w {yE} aE iE iz κ =
+  opener-split mt {Z′} zi oz nx J w {yE} aE iE iz κ =
     Climb.m-hot J w aE iE (proj₁ (run-row∈ mt zi)) iz nx λ (h , e₂ , hh , hz) →
       let (_ , J₀ , r₀) = in-binders Γ BR hh
           ihZ = sym (trans (cong instant (proj₂ hz)) (trans (instant-⊕ (h ⊕ [ sub e₂ ]) (proj₁ hz)) (instant-⊕ h [ sub e₂ ])))
