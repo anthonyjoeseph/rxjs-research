@@ -245,12 +245,13 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 #### THE LANE'S KEEP
 
 A lane run shut back to nothing past a begin is its program's, one `sub` up.
-Open: whether the merge's other parts — a switch's `over` under the binder's
-end — can zero the lane's count while the program's holds; `run-done` is the
-suspect, since a `laneDone` follows exactly such an unsubscribe. Settled by
-the run translation, or that switch counterexample.
+Open: on a value or completion, whether the merge's other parts can zero the
+lane's count while the program's holds (`run-shuts`); the positional facts
+putting a binder's row under the program's rows (`shift-under`, and
+`burst-under` for a share ending in the lane's own subscribe burst).
+Settled by those proofs, or a binder row above a program row.
 
-Members: `run-done`, `run-shuts`, `shift-under`.
+Members: `run-shuts`, `shift-under`, `burst-under`.
 
 #### THE KEPT INSTANT
 
