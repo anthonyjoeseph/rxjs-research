@@ -398,7 +398,7 @@ module ReadTook {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env 
       ... | inj₂ refl = ⊥-elim (lone-end np (⊑-snoc p hz))
       ... | inj₁ (c , ce , pc , refl) with ⊑-snoc c hz
       ...   | inj₁ hc = took-under Js aH (inj₁ refl) ce pc hc np (⊑-refl _) nx
-      ...   | inj₂ eq = own (same-at Js ce tt aH tt) ce pc (⊕-injˡ h c eq) (sub-inj (⊕-injʳ h c eq)) refl nx
+      ...   | inj₂ eq = own (same-at Js ce tt (subst (λ z → Ann (EnvHeld.bound eh Js) z end) (⊕-injˡ h c eq) aH) tt) ce pc (⊕-injˡ h c eq) (sub-inj (⊕-injʳ h c eq)) refl nx
       row hz nx (lv-out sx) ty′ with read-at b p ty′
       ... | q₁ , r , me , aq , pq , yq , how with ⊑-cmp (h ⊕ [ sub e₁ ]) (q₁ ⊕ [ sub p ]) hz yq
       ...   | inj₂ qh = [ (λ qh′ → ⊥-elim (no (ann-hot eh i aq) pq hb qh′))
