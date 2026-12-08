@@ -324,10 +324,10 @@ Members: `ann-begun`, `jt-late`, `off-end`.
 
 #### A REPORTED BEGIN RELEASES NOTHING
 
-Untried: whether the tracker shows every binder row between two it shows
-(`track-shows`), and the annotation's scan carries the count row to row.
+Untried: whether the tracker shows every binder row between two of one
+index it shows (`track-shows`), the index naming one binder.
 
-Members: `report-prev`, `ann-next`.
+Members: `report-prev`.
 
 #### WHAT AN ELABORATED PROGRAM SENDS
 

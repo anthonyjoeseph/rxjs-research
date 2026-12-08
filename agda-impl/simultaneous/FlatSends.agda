@@ -12,10 +12,10 @@ open import Data.List.Properties using (++-assoc)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-∃++)
 open import Data.Unit using (tt)
 open import Data.Product using (Σ; _×_)
-open import Data.Sum using ([_,_]′)
+open import Data.Sum using ([_,_]′; _⊎_)
 open import Relation.Nullary using (Dec; yes; no)
 open import Relation.Binary.PropositionalEquality using (trans; sym; cong; subst)
-open import denotation.Laws.Worlds using (InvAt; ⊕-injˡ)
+open import denotation.Laws.Worlds using (InvAt; ⊕-injˡ; ok-step)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (cnt)
 open import simultaneous.Reach using (module Reached)
@@ -23,7 +23,7 @@ open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.CombRun using (comb-run)
 open import simultaneous.HeldComb using (past; init; Laid; laid; laid-in)
 open import simultaneous.HeldSrc using (module CombSrc)
-open import simultaneous.HeldRead using (Src; ann-row; AnnEv; ann-just)
+open import simultaneous.HeldRead using (Src; ann-row; AnnEv; ann-just; ev-ann; CnO; z₀; ann-snd)
 open import simultaneous.IdleAt using (module SrcLaws)
 open import simultaneous.Counts using (idle-row)
 open import simultaneous.Layers using (run-row)
@@ -47,7 +47,9 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Tree using (Obs; FlatOp)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (hot; enter; DenEnv; out; end; skip; pin; Den; _≺_)
+open import denotation.EmissionSet using (hot; enter; DenEnv; out; end; skip; pin; Den; _≺_; _≼_; EmissionSet; module Scan; Truncate; MapT; map-out)
+open import denotation.Laws.Count using (reach-down)
+open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≼-or-≻; ≼-split)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; W; _⊑_; ⊕-assoc; ⊑-trans; ⊑-snoc⁺)
 open import simultaneous.SObs using (lone; module Elaborate; Flat)
@@ -62,7 +64,7 @@ open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.Sends using (Sort; NoWrap; shape; ashape; sh-end; sh-mark; Derives; d-same; d-value; d-none; d-mark;
   begin?)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Input; Out; react; begun; holds; setAt; combined) renaming (past to routes-past)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Input; Out; react; begun; holds; setAt; combined; Routes; annStep; annotate) renaming (past to routes-past)
 
 ------------------------------------------------------------------------
 -- What a branch's row sends
@@ -82,6 +84,68 @@ branch-der op st b (instEmit (mark mk) n) {v} iv with begin? mk
 branch-der op st b (instEmit (mark mk) n) {v} iv | inj₂ nb with react-sent op st (just (inj₁ (b , instEmit (mark mk) n))) iv
 ...   | routed _ refl = d-same
 ...   | minted        = d-mark nb λ ()
+
+------------------------------------------------------------------------
+-- An annotation's rows in turn
+
+-- AN ANNOTATED ROW READS THE ROUTES ITS PREDECESSOR TELLS: the
+-- annotation is a scan, each row the count past the one before.
+module AnnNext {X} {d : Den (AIE X)} {cs′} (b : Bound d cs′) where
+  private
+    p₁ : Pos
+    p₁ = Bound.at b ⊕ [ ix 1 ]
+
+    C : EmissionSet (Maybe (IE X))
+    C = enter (ev (Bound.m b) (CnO (Bound.src b)) (Bound.env b)) p₁
+
+    module Sc = Scan annStep z₀ C
+
+    A′ : EmissionSet (AIE X)
+    A′ = Truncate (MapT proj₂ (Truncate Sc.ScanT))
+
+    from : ∀ {y e} → A′ y e → Ann b y e
+    from {y} {e} r = subst (λ D → enter D p₁ y e) (sym (ev-ann (Bound.m b) (Bound.src b) (Bound.env b))) r
+
+    to : ∀ {y e} → Ann b y e → A′ y e
+    to {y} {e} r = subst (λ D → enter D p₁ y e) (ev-ann (Bound.m b) (Bound.src b) (Bound.env b)) r
+
+    IA : InvAt (Hots (Bound.env b)) p₁ (Ann b)
+    IA = inv-ev (Bound.m b) (annotate (Bound.src b)) (Bound.env b) (Bound.good b) p₁ (ok-step (Bound.at b) (Bound.ok b))
+
+    step-past : ∀ (st : Routes × AIE X) x → proj₁ (annStep st x) ≡ routes-past (proj₂ (annStep st x))
+    step-past (r , _) (just _) = refl
+    step-past (r , _) nothing  = refl
+
+    acc-past : ∀ {q st} → Sc.Acc q st → proj₁ st ≡ routes-past (proj₂ st)
+    acc-past (Sc.acc₀ {a = x} _ _)             = step-past z₀ x
+    acc-past (Sc.acc {b = st} {a′ = x} _ _ _ _) = step-past st x
+
+    val-src : ∀ {y a} → A′ y (out a) → Σ (Maybe (IE X)) λ x → C y (out x)
+    val-src (map-out (Sc.sval (Sc.acc₀ t _) , _) , _)     = _ , t
+    val-src (map-out (Sc.sval (Sc.acc _ t _ _) , _) , _)  = _ , t
+
+    out-inj : ∀ {u v : AIE X} → out u ≡ out v → u ≡ v
+    out-inj refl = refl
+
+    next : ∀ {y′ a′ y a} → A′ y′ (out a′) → A′ y (out a) → y′ ≺ y
+         → (∀ {y″ a″} → A′ y″ (out a″) → y′ ≺ y″ → y″ ≺ y → ⊥) → proj₁ a ≡ routes-past a′
+    next {y′} {y = y} ay′ (map-out (Sc.sval (Sc.acc₀ _ mn) , _) , _) yy _ =
+      ⊥-elim (≺-irrefl {y′} (≺-≼-≺ {y′} {y} {y′} yy (mn (proj₂ (val-src ay′)))))
+    next {y′} {a′} {y} ay′ (map-out (Sc.sval (Sc.acc {q = y₀} {b = st₀} {a′ = x} ac _ y₀y nx) , rS) , rM) yy none =
+      trans (cong proj₁ (ann-snd st₀ x)) (trans (acc-past ac) (cong routes-past (sym (pick (≼-or-≻ y′ y₀)))))
+      where
+        r₀ : A′ y₀ (out (proj₂ st₀))
+        r₀ = map-out (Sc.sval ac , reach-down {q = y} {w = y₀} rS y₀y tt) , reach-down {q = y} {w = y₀} rM y₀y tt
+
+        pick : y′ ≼ y₀ ⊎ y₀ ≺ y′ → a′ ≡ proj₂ st₀
+        pick (inj₂ y₀y′) = ⊥-elim (≺-irrefl {y′} (≺-≼-≺ {y′} {y} {y′} yy (nx (proj₂ (val-src ay′)) y₀y′)))
+        pick (inj₁ y′y₀) with ≼-split {y′} {y₀} y′y₀
+        ... | inj₁ lt = ⊥-elim (none r₀ lt y₀y)
+        ... | inj₂ eq = out-inj (InvAt.func IA (from (subst (λ z → A′ z (out a′)) eq ay′)) (from r₀))
+
+  ann-next : ∀ {y′ a′ y a} → Ann b y′ (out a′) → Ann b y (out a) → y′ ≺ y
+           → (∀ {y″ a″} → Ann b y″ (out a″) → y′ ≺ y″ → y″ ≺ y → ⊥) → proj₁ a ≡ routes-past a′
+  ann-next ay′ ay yy none = next (to ay′) (to ay) yy (λ r → none (from r))
 
 ------------------------------------------------------------------------
 -- The flatMap's own scan
@@ -127,11 +191,6 @@ module CombSends (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                 → Σ Pos λ y′ → Σ (AIE (Report.X R)) λ a′ → Ann (EnvHeld.bound eh (Report.j R)) y′ (out a′) × r′ ≡ routes-past a′
                   × y′ ≺ Report.ya R × (∀ {y″ a″} → Ann (EnvHeld.bound eh (Report.j R)) y″ (out a″) → y′ ≺ y″ → y″ ≺ Report.ya R → ⊥)
 
-    -- AN ANNOTATED ROW READS THE ROUTES ITS PREDECESSOR TELLS: the
-    -- annotation is a scan, each row the count past the one before.
-    ann-next : ∀ {X} {d : Den (AIE X)} {cs′} (b : Bound d cs′) {y′ a′ y a} → Ann b y′ (out a′) → Ann b y (out a) → y′ ≺ y
-             → (∀ {y″ a″} → Ann b y″ (out a″) → y′ ≺ y″ → y″ ≺ y → ⊥) → proj₁ a ≡ routes-past a′
-
     -- NOTHING STOPS A ROW between a reported binder row and the lane below
     -- its report.
     report-clear : ∀ {q i r} (R : Report q i r) j → Sort.Clear S (Report.ya R) ((q ⊕ [ ix 1 ]) ⊕ [ ix j ])
@@ -160,7 +219,7 @@ module CombSends (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                 → NoI i rb → (R : Report q i r) → ∀ {m} → holds m r′ ≡ true → holds m (proj₁ (Report.a R)) ≡ true
   report-consec ra rb mx nb R {m} hr =
     let (y′ , a′ , ann′ , r≡ , yy , none) = report-prev ra rb mx nb R (proj₂ (holds-at hr))
-    in subst (λ c → holds m c ≡ true) (trans r≡ (sym (ann-next (EnvHeld.bound eh (Report.j R)) ann′ (Report.ann R) yy none))) hr
+    in subst (λ c → holds m c ≡ true) (trans r≡ (sym (AnnNext.ann-next (EnvHeld.bound eh (Report.j R)) ann′ (Report.ann R) yy none))) hr
 
   -- A route the reported begin's binder held before it is of the begin's
   -- instant: its source idles between instants.
