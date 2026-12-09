@@ -14,6 +14,7 @@ import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻)
 open import Data.List.Relation.Unary.Any using (here; there)
+open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.List.Properties using (++-assoc; ++-identityʳ)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ)
@@ -67,7 +68,7 @@ open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.HeldTrigger using (module Trig; module Cat; module Spots)
 open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; IH; Ann; Took; TookD; Leaves; lv-out; lv-end; ann-hot-end; root-inst; fresh-adm)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; srcLane; react)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; srcLane; react; combined)
 
 sub≢ix : ∀ {e n} → sub e ≡ ix n → ⊥
 sub≢ix ()
@@ -268,15 +269,15 @@ module TookComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   -- BRANCH'S BEGIN OF ITS NAME: its branch took one.
   m-begun : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁ q b x′} → (h ⊕ [ sub e₁ ]) ⊑ q → Nl.¬ (h ⊕ [ sub e₁ ]) ⊑ P
           → M q (out (just (inj₁ (b , x′)))) → Opens x′ → Nl.¬ ExI cs q → Nl.¬ Nl.¬ Begun Js h e₁ q
-  m-begun {b = outerB} Js aH hz np mq o-value nx with OS.split (mq′ mq)
+  m-begun Js aH {b = outerB} hz np mq o-value nx with OS.split (mq′ mq)
   ... | _ , ex , _ , refl , _ , _ = ⊥-elim (open-value (tg-inj ex))
-  m-begun {b = outerB} Js aH hz np mq o-done nx with OS.split (mq′ mq)
+  m-begun Js aH {b = outerB} hz np mq o-done nx with OS.split (mq′ mq)
   ... | _ , ex , y₀ , refl , σy₀ , _ with open-mark {A} {B} (tg-inj ex) (λ ())
   ...   | refl = outer-begun Js aH hz np σy₀ mq (lv-out s-done) nx
-  m-begun {b = laneB} Js aH hz np mq ox nx with LS.split (mq′ mq)
+  m-begun Js aH {b = laneB} hz np mq ox nx with LS.split (mq′ mq)
   ... | _ , ex , y₀ , refl , σy₀ , _ with tg-inj ex
   ...   | refl = lane-begun Js aH hz σy₀ mq (shuts-of ox) nx
-  m-begun {b = closeB} Js aH hz np mq ox nx with close-sent mq
+  m-begun Js aH {b = closeB} hz np mq ox nx with close-sent mq
   ... | _ , _ , σc , _ = ⊥-elim (closing-opens (close-marks σc) ox)
 
   -- Rows the scan laid out before a source row lie before it.
@@ -346,7 +347,7 @@ module TookComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       pick (inj₁ (na , sp)) with rootOf y ≟ᵖ rootOf p
       ... | yes ry =
         took-spent Js aH A1 i1 r₁ hb (subst (λ z → Met M (r₁ ++ (qb , out (just (inj₁ (br , instEmit (mark begin) z)))) ∷ tl)) na mx′) sp
-          (trans (root-inst (name-eq (sym (named mqb)))) (trans (sym iqy) ry))
+          (trans (root-inst {qb} {q} (name-eq {qb} {q} (sym (named mqb)))) (trans (sym iqy) ry))
       ... | no ne with at-sent op init r₁
       ...   | inj₁ fa = ne (trans iqy (trans (frame-own mq (trans na fa)) rP))
       ...   | inj₂ (w , wi) = shut mx′ R₁ R₂ (outRows-++ op init r₁ ((qb , eb) ∷ tl) noend) (cong proj₂ cz) bq vy (sr-of lv) iq (exempt nx ne)
@@ -365,7 +366,7 @@ module TookComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
           ... | inj₁ v₁ = ⊥-elim (≺-irrefl {y} (≺-trans {y} {qb} {y} (prefix-before r₁ mx′ v₁) (≺-≼-≺ {qb} {q} {y} qbq (⊑-≼ qy))))
           iq : rootOf y ≡ rootOf w
           iq = let (qw , _ , mw , qww) = begin-src (sh (∈-++⁺ˡ wi))
-               in trans iqy (root-inst (name-eq (sym (trans (nameOf-rl qww) (trans (sym (named mw)) (sym na))))))
+               in trans iqy (root-inst {q} {w} (name-eq {q} {w} (sym (trans (nameOf-rl qww) (trans (sym (named mw)) (sym na))))))
 
   -- What the scan leaves on, it left on under a source row.
   took-at : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁ y e} → (h ⊕ [ sub e₁ ]) ⊑ y → Nl.¬ (h ⊕ [ sub e₁ ]) ⊑ P
