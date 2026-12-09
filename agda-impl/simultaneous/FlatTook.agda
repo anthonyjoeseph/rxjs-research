@@ -67,7 +67,7 @@ open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.HeldTrigger using (module Trig; module Cat; module Spots)
 open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; IH; Ann; Took; TookD; Leaves; lv-out; lv-end; ann-hot-end; root-inst; fresh-adm)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; srcLane)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; srcLane; react)
 
 sub≢ix : ∀ {e n} → sub e ≡ ix n → ⊥
 sub≢ix ()
