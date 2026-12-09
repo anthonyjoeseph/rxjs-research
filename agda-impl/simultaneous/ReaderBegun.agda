@@ -265,7 +265,7 @@ read-sends {Γ} ρ i env eh S p ok bo own cl {y} {e} r = row e r
     joined nothing                          aq yq = d-none λ ()
     joined (just (instEmit (value _) _))    aq yq = d-value λ ()
     joined (just (instEmit (mark m′) n′))   aq yq with begin? m′
-    ... | inj₂ nb   = d-mark nb λ ()
+    ... | inj₂ nb   = d-mark nb (λ ()) (λ ())
     ... | inj₁ refl with ann-row b aq
     ...   | pre , w , _ , run , _ , qw , ann-just =
       named-der (trans (Held.named (held-src b) (proj₁ (run-row⁺ pre run))) (sym (nameOf-rl (Rl-trans yq (Rl-trans ([ sub p ] , refl) qw)))))

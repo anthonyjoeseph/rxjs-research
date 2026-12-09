@@ -28,10 +28,10 @@ open import Tree using (Obs; FlatOp; connected)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_; instant; cascade; fired; _▸_; _∙_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; DenEnv; hot; enter; out; end; _≺_; _≼_; Ev)
-open import denotation.Laws.Modulus using (≼-split; ≺→≼; ≼-refl; ≺-trans; ≺-ext; ≼-≺-≺)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; ok-step; InvAt; W; ⊑-snoc⁺; ⊑-inside; ⊑-trans; _⊑_)
+open import denotation.Laws.Modulus using (≼-split; ≺→≼; ≼-refl; ≺-trans; ≺-ext; ≼-≺-≺; ≺-≼-≺)
+open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; ok-step; InvAt; W; ⊑-snoc⁺; ⊑-inside; ⊑-trans; _⊑_; ⊑-refl; ⊑-≼)
 open import denotation.Laws using (good-cons)
-open import denotation.Laws.Truth using (instant-⊕)
+open import denotation.Laws.Truth using (instant-⊕; instant-⊑)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; begin; laneDone; value; valuesOf)
 open import simultaneous.Routed using (exI-ext; exI-root; cnt; Held; Early; Placed; ExI; atI; pastI; Sync; Ex; ex-exI; nameOf)
@@ -279,7 +279,7 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
       -- begin.  A refutation target: the begin the consumers need may lie
       -- in an earlier lane, not this one.
       took-queued : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁ j y x} → (h ⊕ [ sub e₁ ]) ⊑ (y ⊕ [ sub j ])
-                  → (h ⊕ [ sub e₁ ]) ⊑ C0.s₁ → Shuts x → Ln y (out x) → Nl.¬ ExI cs y
+                  → (h ⊕ [ sub e₁ ]) ⊑ C0.s₁ → (Shuts x ⊎ Σ ℕ λ kd → Σ _ λ n → x ≡ instEmit (mark (laneDone kd)) n) → Ln y (out x) → Nl.¬ ExI cs y
                   → Nl.¬ Nl.¬ Σ Pos λ yb → Ln yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y
                        × Σ Pos λ h₁ → Σ (AIE Y) λ a₁ → Ann (EnvHeld.bound eh Js) h₁ (out a₁) × instant h₁ ≡ instant h × (h₁ ⊕ [ sub e₁ ]) ⊑ (yb ⊕ [ sub j ])
 
@@ -322,18 +322,55 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                 , ⊑-trans hb (⊑-trans (⊑-snoc⁺ kb) (⊑-snoc⁺ (HR.shift kb))) )
       where
         outside : (Nl.¬ (h ⊕ [ sub e₁ ]) ⊑ C0.s₁ → ⊥) → ⊥
-        outside k = k λ hs → took-queued Js aH hz hs sx ly nx κ
+        outside k = k λ hs → took-queued Js aH hz hs (inj₁ sx) ly nx κ
+
+    -- A `laneDone` of the take is its merge's, before any failure, read
+    -- at or past it.
+    take-done : ∀ {b kd n} → Ln b (out (instEmit (mark (laneDone kd)) n))
+              → Σ Pos λ v₂ → Mg v₂ (out (instEmit (mark (laneDone kd)) n)) × Nl.¬ TB.Failed v₂ × v₂ ⊑ b
+    take-done x = go (proj₁ (subst (λ d → enter d s′ _ _) (ev-take m undone (LI.merged a) (hot σ₂ ∷ hot σ₁ ∷ env₀)) x))
+      where
+        go : ∀ {b kd n} → TB.TakeT b (out (instEmit (mark (laneDone kd)) n))
+           → Σ Pos λ v₂ → Mg v₂ (out (instEmit (mark (laneDone kd)) n)) × Nl.¬ TB.Failed v₂ × v₂ ⊑ b
+        go {b} (TB.pass mx _ nF)   = b , mx , nF , ⊑-refl b
+        go (TB.fail {q} mx _ nF _) = q , mx , nF , ⊑-snoc⁺ q
 
     -- A LANE'S `laneDone` UNDER A READER'S ROW OF A BINDER'S END, outside
     -- the exempt instants, FOLLOWS A BEGIN OF ITS NAME UNDER THAT READER'S
     -- ROW OF AN EMIT OF THE INSTANT: the `laneDone` answers its program's
     -- end under that row (`end-under`), which took the begin
     -- (`took-prog`), shown in the merge ahead of the `laneDone`.
-    postulate
-      took-done : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁ j y kd n′} → (h ⊕ [ sub e₁ ]) ⊑ (y ⊕ [ sub j ])
-                → Ln y (out (instEmit (mark (laneDone kd)) n′)) → Nl.¬ ExI cs y
-                → Nl.¬ Nl.¬ Σ Pos λ yb → Ln yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y
-                     × Σ Pos λ h₁ → Σ (AIE Y) λ a₁ → Ann (EnvHeld.bound eh Js) h₁ (out a₁) × instant h₁ ≡ instant h × (h₁ ⊕ [ sub e₁ ]) ⊑ (yb ⊕ [ sub j ])
+    took-done : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁ j y kd n′} → (h ⊕ [ sub e₁ ]) ⊑ (y ⊕ [ sub j ])
+              → Ln y (out (instEmit (mark (laneDone kd)) n′)) → Nl.¬ ExI cs y
+              → Nl.¬ Nl.¬ Σ Pos λ yb → Ln yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y
+                   × Σ Pos λ h₁ → Σ (AIE Y) λ a₁ → Ann (EnvHeld.bound eh Js) h₁ (out a₁) × instant h₁ ≡ instant h × (h₁ ⊕ [ sub e₁ ]) ⊑ (yb ⊕ [ sub j ])
+    took-done Js {h} aH {e₁} {j} {y} {kd} {n′} hz ly nx κ = outside λ ns →
+      let (v₂ , mv , nF , vy) = take-done ly in
+      ld-past mv λ (E , se , l , zs′ , ev) →
+      let c  = proj₁ (sh-prog-end se)
+          pc = proj₁ (proj₂ (sh-prog-end se))
+          cE = proj₁ (proj₂ (proj₂ (sh-prog-end se)))
+          Ev : HR.shift E ⊑ y
+          Ev = ⊑-trans (l ∷ zs′ , ev) vy
+          iy : instant y ≡ instant E
+          iy = instant-⊑ (⊑-trans (⊑-snoc⁺ E) Ev)
+          hr = end-under se Js aH hz (⊑-trans Ev (⊑-snoc⁺ y))
+          ic : instant c ≡ instant y
+          ic = trans (cong instant (proj₂ hr)) (sym iy)
+      in took-prog Js aH (proj₁ hr) ns lv-end pc (λ e → nx (exI-root (cong (_∙ []) ic) e)) λ (kb , pb , kbk , h₁ , a₁ , a1 , i1 , hb) →
+         let sb = sh-shown (proj₂ prog-runs) pb
+             lt : HR.shift kb ≺ v₂
+             lt = subst (HR.shift kb ≺_) (sym ev)
+                    (≺-trans {HR.shift kb} {HR.shift E} (HR.down sb se (≺-≼-≺ {kb} {c} {E} kbk cE)) (≺-ext (HR.shift E) {l} zs′))
+         in rows-shown (HR.lift-vis sb tt) λ mb →
+              κ ( HR.shift kb
+                , subst (λ k → Ln (HR.shift kb) (out (instEmit (mark begin) k))) (inst-name ic) (take-out nF mb lt)
+                , ≺-≼-≺ {HR.shift kb} {v₂} {y} lt (⊑-≼ vy)
+                , h₁ , a₁ , a1 , i1
+                , ⊑-trans hb (⊑-trans (⊑-snoc⁺ kb) (⊑-snoc⁺ (HR.shift kb))) )
+      where
+        outside : (Nl.¬ (h ⊕ [ sub e₁ ]) ⊑ C0.s₁ → ⊥) → ⊥
+        outside k = k λ hs → took-queued Js aH hz hs (inj₂ (kd , n′ , refl)) ly nx κ
 
   ep₁ : Early (p₀₀ ⊕ [ ix 1 ])
   ep₁ = early-inst [ ix 1 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] ep)))

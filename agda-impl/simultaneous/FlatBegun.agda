@@ -72,6 +72,9 @@ open import simultaneous.FlatSim using (routed)
 open import simultaneous.TimerFirst using (name-eq; inst-name)
 open import simultaneous.HeldRead using (nameOf-rl)
 open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; exI-at; IH; Bound; Ann; Rows; Outside; ann-hot-end; root-inst; FirstD; fresh-adm)
+open import simultaneous.HeldBase using (SendsD; echo-sort; FitsS; s-skip; s-pin; Binders; module Binds)
+open import simultaneous.Sends using (shape; ashape; NoWrap; own-clear)
+open import denotation.Laws.Worlds using (inW; step; join; plain-ix; plain-last; ⊑-snoc; ⊑-refl) renaming (here to here⁼)
 open import simultaneous.HeldConnEv using (module FlatHots; shows-ev)
 open import simultaneous.HeldTrigger using (module Trig; module Cat; module Spots)
 
@@ -225,6 +228,53 @@ module TrigFirst (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   first fd x nx J wt aE iy iE κ =
     fd s₁ ok₁ fr₁ ep₁ (Ct.row x) (λ e → nx (ex₁ e)) J wt aE iy iE λ (w , iw , wb , wE , ii) → κ (w , Ct.lift iw , wb , wE , ii)
 
+  -- THE TRIGGER ECHOES ITS SOURCE under a binder row not at or above
+  -- its subscription: its visible rows are its second lane's, subscribed
+  -- at `s₁`, every position on the way there a world position of `p`.
+  echo : SendsD (eh-there σ₀ eh) (ev m (elab (λ i → there (ρ i)) s) env′)
+       → ∀ k {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → Nl.¬ (h ⊑ P)
+       → (∀ {X} (j : X ∈ Γ) {y e} → Ann (EnvHeld.bound eh j) y e → h ⊑ y → FitsS k (ashape e))
+       → ∀ {y e} → Ct.C y e → h ⊑ y → FitsS k (shape e)
+  echo sd k {h} hh nh bo {y} {e} = go e
+    where
+      hv : Hots env h
+      hv = Binds.bh-env eh hh
+
+      off : ∀ {w} → W (Hots env) p w → Nl.¬ (h ≡ w)
+      off w refl = proj₂ ok hv w (⊑-inside (⊑-refl h))
+
+      w₁ : W (Hots env) p (p ⊕ [ ix 1 ])
+      w₁ = step here⁼ plain-ix
+      wₑ : W (Hots env) p ((p ⊕ [ ix 1 ]) ⊕ [ last ])
+      wₑ = step (inW w₁) plain-last
+      wb : W (Hots env) p sb
+      wb = step (inW (step (inW (step (inW (step here⁼ plain-ix)) plain-ix)) plain-ix)) plain-ix
+      wc : W (Hots env) p cb
+      wc = join (inj₂ wₑ) (inW wb) sb≺e₀
+
+      nh₁ : Nl.¬ (h ⊑ s₁)
+      nh₁ hs with ⊑-snoc cb hs
+      ... | inj₂ eq = off (step (inW wc) plain-ix) eq
+      ... | inj₁ hc with ⊑-snoc ((p ⊕ [ ix 1 ]) ⊕ [ last ]) hc
+      ...   | inj₂ eq = off wc eq
+      ...   | inj₁ he with ⊑-snoc (p ⊕ [ ix 1 ]) he
+      ...     | inj₂ eq = off wₑ eq
+      ...     | inj₁ h1 with ⊑-snoc p h1
+      ...       | inj₂ eq = off w₁ eq
+      ...       | inj₁ hp = nh (⊑-trans {h} hp (⊑-trans {p} (⊑-snoc⁺ p) (⊑-snoc⁺ (p ⊕ [ ix 0 ]))))
+
+      own : ∀ {y′} sh → NoWrap sh → W (λ _ → ⊥) s₁ y′ → h ⊑ y′ → FitsS k sh
+      own _ _ w hw = ⊥-elim (own-clear (proj₂ ok₁) (inj₂ hv) nh₁ w hw)
+
+      cl : ∀ {w y′} → (∀ {h′} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h′ → w ⊑ h′ → h′ ⊑ y′ → h′ ⊑ w) → w ⊑ h → h ⊑ y′ → h ⊑ w
+      cl k′ = k′ hh
+
+      go : ∀ e → Ct.C y e → h ⊑ y → FitsS k (shape e)
+      go (out _) x = sd (echo-sort k h) s₁ ok₁ fr₁ ep₁ bo own cl (Ct.row x)
+      go end     x = sd (echo-sort k h) s₁ ok₁ fr₁ ep₁ bo own cl (Ct.end-row x)
+      go skip    _ _ = s-skip
+      go (pin _) _ _ = s-pin
+
 first-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
               → (g : GoodEnv env) → Ok (Hots env) p → Early p → (eh : EnvHeld ρ env cs) → Fresh eh p
               → let σ₀ = Proper (enter (ev m empty env) (p ⊕ [ ix 1 ])) in
@@ -234,6 +284,18 @@ first-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ �
                               ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ])
 first-trigger nothing  ρ s env cs p g ok ep eh fr fd = TrigFirst.first nothing ρ s env cs p g ok ep eh fr fd
 first-trigger (just n) ρ s env cs p g ok ep eh fr fd = TrigFirst.first (just n) ρ s env cs p g ok ep eh fr fd
+
+echo-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
+             → (g : GoodEnv env) → Ok (Hots env) p → Early p → (eh : EnvHeld ρ env cs) → Fresh eh p
+             → let σ₀ = Proper (enter (ev m empty env) (p ⊕ [ ix 1 ])) in
+               SendsD (eh-there σ₀ eh) (ev m (elab (λ i → there (ρ i)) s) (hot σ₀ ∷ env))
+             → ∀ k {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → Nl.¬ (h ⊑ ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ]))
+             → (∀ {X} (j : X ∈ Γ) {y e} → Ann (EnvHeld.bound eh j) y e → h ⊑ y → FitsS k (ashape e))
+             → ∀ {y e} → enter (ev m (flatMap (mergeᶠ (just 1)) (λ c → srcLane ρ s c) (of (true ∷ false ∷ []))) (hot σ₀ ∷ env))
+                               ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) y e
+             → h ⊑ y → FitsS k (shape e)
+echo-trigger nothing  ρ s env cs p g ok ep eh fr sd = TrigFirst.echo nothing ρ s env cs p g ok ep eh fr sd
+echo-trigger (just n) ρ s env cs p g ok ep eh fr sd = TrigFirst.echo (just n) ρ s env cs p g ok ep eh fr sd
 
 ------------------------------------------------------------------------
 -- The scan

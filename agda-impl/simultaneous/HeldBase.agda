@@ -100,7 +100,7 @@ open import simultaneous.ColdRuns using (quiet-fold)
 open import denotation.Laws.HotInv using (lawful-hot)
 open import simultaneous.InvReads using (inv-iff)
 open import simultaneous.Sends using (Shape; sh-mark; sh-skip; sh-pin; shape; ashape; NoWrap; Derives; d-same; d-value; d-end;
-  d-none; d-mark; Sort; plain-sort; own-clear; begin?)
+  d-none; d-mark; Sort; plain-sort; own-clear; begin?; Wrap; Ender)
 open import Relation.Nullary using (yes; no)
 open import Data.Sum using ([_,_]′)
 
@@ -212,8 +212,9 @@ outer-ind {_ ∷ Γ′} P st = go
 
 -- WHAT A ROW UNDER A HOT ROW CARRIES: nothing shown (`quiet`, under a
 -- silent row), a begin of the hot row's instant (`begins`, under a
--- begin), or a mark (`marks`, under a mark).  A row under one sends no
--- value and no end, so nothing subscribes and nothing completes there.
+-- begin), or a mark neither top-level nor an ender (`marks`, under a
+-- mark).  A row under one sends no value and no end, so nothing
+-- subscribes and nothing completes there.
 data Kind : Set where
   quiet  : Kind
   begins : Pos → Kind
@@ -223,21 +224,21 @@ data Fits {X : Set} : Kind → Ev (AIE X) → Set where
   f-skip  : ∀ {k} → Fits k skip
   f-pin   : ∀ {k r} → Fits k (pin r)
   f-begin : ∀ {r n} → Fits (begins n) (out (r , just (instEmit (mark begin) n)))
-  f-mark  : ∀ {r m n} → Fits marks (out (r , just (instEmit (mark m) n)))
+  f-mark  : ∀ {r m n} → Nl.¬ Wrap m → Nl.¬ Ender m → Fits marks (out (r , just (instEmit (mark m) n)))
 
 -- A program's row a kind admits, before its annotation.
 data FitsI {X : Set} : Kind → Ev (IE X) → Set where
   i-skip  : ∀ {k} → FitsI k skip
   i-pin   : ∀ {k r} → FitsI k (pin r)
   i-begin : ∀ {n} → FitsI (begins n) (out (instEmit (mark begin) n))
-  i-mark  : ∀ {m n} → FitsI marks (out (instEmit (mark m) n))
+  i-mark  : ∀ {m n} → Nl.¬ Wrap m → Nl.¬ Ender m → FitsI marks (out (instEmit (mark m) n))
 
 -- A shape a kind admits.
 data FitsS : Kind → Shape → Set where
   s-skip  : ∀ {k} → FitsS k sh-skip
   s-pin   : ∀ {k r} → FitsS k (sh-pin r)
   s-begin : ∀ {n} → FitsS (begins n) (sh-mark begin n)
-  s-mark  : ∀ {m n} → FitsS marks (sh-mark m n)
+  s-mark  : ∀ {m n} → Nl.¬ Wrap m → Nl.¬ Ender m → FitsS marks (sh-mark m n)
 
 -- An annotated row not off its kind fits it.
 fits-or : ∀ {X} k (e : Ev (AIE X)) → (Nl.¬ Fits k e → ⊥) → FitsS k (ashape e)
@@ -246,7 +247,8 @@ fits-or k           (pin _)                                   nf = s-pin
 fits-or k           end                                       nf = ⊥-elim (nf λ ())
 fits-or k           (out (_ , nothing))                       nf = ⊥-elim (nf λ ())
 fits-or k           (out (_ , just (instEmit (value _) _)))   nf = ⊥-elim (nf λ ())
-fits-or marks       (out (_ , just (instEmit (mark _) _)))    nf = s-mark
+fits-or marks       (out (_ , just (instEmit (mark _) _)))    nf =
+  s-mark (λ w → nf λ { (f-mark nw _) → nw w }) (λ en → nf λ { (f-mark _ ne) → ne en })
 fits-or quiet       (out (_ , just (instEmit (mark _) _)))    nf = ⊥-elim (nf λ ())
 fits-or (begins n′) (out (_ , just (instEmit (mark m) n)))    nf with begin? m | n ≟ᵖ n′
 ... | inj₁ refl | yes refl = s-begin
@@ -259,8 +261,8 @@ fits-der f       d-same         = f
 fits-der ()      (d-value _)
 fits-der ()      (d-end _)
 fits-der ()      (d-none _)
-fits-der s-begin (d-mark nb _)  = ⊥-elim (nb refl)
-fits-der s-mark  (d-mark _ _)   = s-mark
+fits-der s-begin       (d-mark nb _ _)  = ⊥-elim (nb refl)
+fits-der (s-mark _ _) (d-mark _ nw ne)   = s-mark nw ne
 
 -- ROWS OF ONE KIND UNDER A ROW `h` are a sort: a row a position leads
 -- lies under `h` when the position does, and a row below a position at
@@ -426,7 +428,7 @@ fits-a : ∀ {X k} (e : Ev (AIE X)) → FitsS k (ashape e) → Fits k e
 fits-a skip                                    s-skip  = f-skip
 fits-a (pin _)                                 s-pin   = f-pin
 fits-a (out (_ , just (instEmit (mark _) _)))  s-begin = f-begin
-fits-a (out (_ , just (instEmit (mark _) _)))  s-mark  = f-mark
+fits-a (out (_ , just (instEmit (mark _) _)))  (s-mark nw ne) = f-mark nw ne
 fits-a (out (_ , just (instEmit (value _) _))) ()
 fits-a (out (_ , nothing))                     ()
 fits-a end                                     ()

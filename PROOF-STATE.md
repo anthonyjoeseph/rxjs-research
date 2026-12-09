@@ -266,10 +266,11 @@ Members: `took-under`, `took-own`.
 
 Each former passes on the begin it took from a reader. Open: a flatMap's
 scan dropping a begin past the instant's over (`begun`) ahead of a row it
-leaves on; a connect's own instant; a lane's `laneDone` past its program's
-end. Settled by those proofs, or a row of the instant past its over.
+leaves on; a connect's body in the connect's own instant
+(`took-conn-own`). Settled by those proofs, or a row of the instant past
+its over.
 
-Members: `took-comb`, `took-connect`, `took-done`, `took-empty`,
+Members: `took-comb`, `took-conn-own`, `took-empty`,
 `took-of`, `took-cold`, `took-map-den`, `took-scan-den`, `took-take-den`,
 `took-lim`, `took-next`, `took-⊥`.
 
@@ -317,13 +318,13 @@ Members: `quiet-own`, `lane-sub-off`.
 
 #### THE READERS ECHO
 
-The scan's outer, its closer and each lane echo the binders at their
-subscriptions, sending no closing mark there. Open: carrying `IH.echo`
-through the trigger, the closer and the lane wrappers, as `IH.first` is
-carried; a closing mark answers an end or a switch's cut, neither of a
-kind. Settled by those proofs.
+The scan's closer and each lane echo the binders at their subscriptions.
+Open: every closer row lies under a join with an outer value or end it
+answers (`close-under`); a lane sends what its program and the outer
+send, carried through the lane wrapper as `IH.first` is (`lane-sends`).
+Settled by those proofs, or a closer row with no outer row above it.
 
-Members: `outer-echo`, `close-echo`, `lane-echo`.
+Members: `close-under`, `lane-sends`.
 
 #### THE FIRST BEGINS REPORTED
 
@@ -337,10 +338,11 @@ Members: `ann-begun`, `jt-late`, `off-end`.
 
 #### A REPORTED BEGIN RELEASES NOTHING
 
-Untried: whether the tracker shows every binder row between two of one
-index it shows (`track-shows`), the index naming one binder.
+Untried: whether two reports of one binder come in the order of its rows
+(`report-order`), and whether the tracker shows every binder row between
+them (`report-gap`).
 
-Members: `report-prev`.
+Members: `report-order`, `report-gap`.
 
 #### WHAT AN ELABORATED PROGRAM SENDS
 

@@ -77,10 +77,17 @@ open import Relation.Binary.Definitions using (tri<; tri≈; tri>)
 open import Data.Unit using (tt)
 open import Data.Empty using (⊥-elim)
 open import simultaneous.LaneHelp using (empty-at)
+open import denotation.Laws.Worlds using (⊑-snoc; ⊑-cmp; ok-step)
+open import simultaneous.HeldBase using (echo-sort)
+open import denotation.Laws using (good-cons)
+open import simultaneous.FlatBegun using (eh-there; echo-trigger)
+open import simultaneous.HeldBase using (FitsS; s-skip; s-pin; s-begin; s-mark; i-skip; i-pin; i-begin; i-mark; fits-or)
+open import simultaneous.Sends using (shape; ashape; w-done; en-lane; en-outer; Sort; NoWrap; own-clear)
+open import Data.List.Relation.Unary.Any using (there)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; holds; opening)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past)
 
-module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs) (hf : ∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a)) (p : Pos) (ok : Ok (Hots env) p) (fr : Fresh eh p) (ep : Early p) (H₁ : Held (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ])) ((FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]) ∷ p ∷ cs)) (T₁ : FirstBegun eh (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ])) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ])) (tp : Placed (Fresh eh) (FlatHots.σ₁ m ρ op f s env p)) (L₁ : Lawful (FlatHots.σ₁ m ρ op f s env p)) (L₂ : Lawful (FlatHots.σ₂ m ρ op f s env p)) (L₃ : Lawful (FlatHots.σ₃ m ρ op f s env p)) (ok₁ : Ok (Hots (hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p)) (FlatHots.p₀ m ρ op f s env p)) (ok₂ : Ok (Hots (hot (FlatHots.σ₂ m ρ op f s env p) ∷ hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p)) (FlatHots.p₀₀ m ρ op f s env p)) (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p)) (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
+module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs) (hf : ∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a)) (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s) (p : Pos) (ok : Ok (Hots env) p) (fr : Fresh eh p) (ep : Early p) (H₁ : Held (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ])) ((FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]) ∷ p ∷ cs)) (T₁ : FirstBegun eh (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ])) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ])) (tp : Placed (Fresh eh) (FlatHots.σ₁ m ρ op f s env p)) (L₁ : Lawful (FlatHots.σ₁ m ρ op f s env p)) (L₂ : Lawful (FlatHots.σ₂ m ρ op f s env p)) (L₃ : Lawful (FlatHots.σ₃ m ρ op f s env p)) (ok₁ : Ok (Hots (hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p)) (FlatHots.p₀ m ρ op f s env p)) (ok₂ : Ok (Hots (hot (FlatHots.σ₂ m ρ op f s env p) ∷ hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p)) (FlatHots.p₀₀ m ρ op f s env p)) (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p)) (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
   open FlatHots m ρ op f s env p
   open Binds eh using (BR; BH; bh-env)
   open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ hiding (lane-named)
@@ -160,23 +167,125 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   sq hush = q-skip
   sq held = q-pin
 
+  -- A row of a kind's shape is of that kind.
+  fitsI-of : ∀ {Z k} (e : Ev (IE Z)) → FitsS k (shape e) → FitsI k e
+  fitsI-of skip                           s-skip          = i-skip
+  fitsI-of (pin _)                        s-pin           = i-pin
+  fitsI-of (out (instEmit (mark _) _))    s-begin         = i-begin
+  fitsI-of (out (instEmit (mark _) _))    (s-mark nw ne)  = i-mark nw ne
+  fitsI-of (out (instEmit (value _) _))   ()
+  fitsI-of end                            ()
+
+  -- A row of a kind closes nothing: a kind's mark is no completion and
+  -- no ender.
+  closes-not : ∀ {Z k} {e : Ev (IE Z)} → FitsI k e → ¬ Closes e
+  closes-not (i-mark nw _) cl-done  = nw w-done
+  closes-not (i-mark _ ne) cl-lane  = ne en-lane
+  closes-not (i-mark _ ne) cl-outer = ne en-outer
+
+  -- A reader echoes where its rows' shapes fit every kind they are under.
+  echo-at : ∀ {Z} {t : EmissionSet (IE Z)} {x}
+          → (∀ k {h} → BH h → ¬ (h ⊑ x) → (∀ {y} → Binders Γ (Off (λ j → Ann (EnvHeld.bound eh j)) k h) y → ⊥)
+             → ∀ {y e′} → t y e′ → h ⊑ y → FitsS k (shape e′))
+          → EchoAt t x
+  echo-at fs k hh nh off {e′ = e′} r hy = let fi = fitsI-of e′ (fs k hh nh off r hy) in fi , closes-not fi
+
+  -- Under a binder row with every binder row there of a kind, each
+  -- binder row's shape fits the kind.
+  off-fits : ∀ k {h} → (∀ {y} → Binders Γ (Off (λ j → Ann (EnvHeld.bound eh j)) k h) y → ⊥)
+           → ∀ {X} (j : X ∈ Γ) {y e} → Ann (EnvHeld.bound eh j) y e → h ⊑ y → FitsS k (ashape e)
+  off-fits k {h} off j {e = e} a hy = fits-or k e λ nf → off (binder Γ (Off (λ j′ → Ann (EnvHeld.bound eh j′)) k h) j (e , a , hy , nf))
+
+  -- THE OUTER ECHOES at its subscription: its source's `IH.sends`,
+  -- carried through the trigger (`FlatBegun.echo-trigger`).
+  outer-echo : EchoAt σ₁ (c ⊕ [ ix 1 ])
+  outer-echo = echo-at λ k hh nh off r →
+    echo-trigger m ρ s env cs p gd ok ep eh fr (IH.sends (hs (λ i → there (ρ i))) env₀ cs (good-cons L₀ gd) (eh-there σ₀ eh))
+      k hh nh (off-fits k off) (proj₁ r)
+
+  -- A row of the outer the closer answers: a value, or the end.
+  data Answered : Ev (IE A) → Set where
+    an-value : ∀ {v n} → Answered (out (instEmit (value v) n))
+    an-end   : Answered end
+
   postulate
-    -- THE OUTER ECHOES at its subscription: its source's `IH.sends`,
-    -- carried through the trigger as `FlatBegun.first-trigger` carries
-    -- `IH.first`.
-    outer-echo : EchoAt σ₁ (c ⊕ [ ix 1 ])
+    -- EVERY ROW THE CLOSER SHOWS LIES UNDER ITS JOIN WITH AN OUTER ROW IT
+    -- ANSWERS: an `outerClose` under a value's, `outerDone` and the
+    -- closer's end under the end's; each join a world position of the
+    -- connect's.
+    close-under : ∀ {y e′} → σ₂ y e′ → Visible e′
+                → Σ Pos λ c′ → Σ Pos λ w → Σ (Ev (IE A)) λ e → σ₁ c′ e × Answered e
+                  × W (Hots (hot σ₁ ∷ env₀)) p₀ (c′ ⊕ [ sub w ]) × (c′ ⊕ [ sub w ]) ⊑ y
 
-    -- THE CLOSER ECHOES at its subscription: it reads only the outer, its
-    -- marks answering the outer's values and end (`outer-echo`).
-    close-echo : EchoAt σ₂ (p₀ ⊕ [ ix 1 ])
+  -- THE CLOSER ECHOES at its subscription, showing nothing under the
+  -- binder row: what it shows lies under an outer value or end, which the
+  -- outer, echoing, does not show there (`outer-echo`).
+  close-echo : EchoAt σ₂ (p₀ ⊕ [ ix 1 ])
+  close-echo k {h} hh nh off {y} {e′} r hy = go e′ r hy
+    where
+      hv : Hots env h
+      hv = bh-env hh
 
-    -- A LANE ECHOES at its subscription: its program's `IH.sends`, one
-    -- `sub` up, as `CombFirst.Sub.first` carries `IH.first`; a switch's
-    -- cut lies at the outer's value (`outer-echo`).
-    lane-echo : ∀ {Q a} (xo : RO Q (out a)) → ∀ k {h} → BH h → (∀ {k′ e₀} (l : RV.Lane op Q a k′ e₀) → ¬ (h ⊑ sub-at xo l))
-              → (∀ {y} → Binders Γ (Off (λ j → Ann (EnvHeld.bound eh j)) k h) y → ⊥)
-              → ∀ {y e′} → RV.Lane op Q a y e′ → h ⊑ y → FitsI k e′ × ¬ Closes e′
+      nh₀ : ¬ (h ⊑ (c ⊕ [ ix 1 ]))
+      nh₀ hc with ⊑-snoc c hc
+      ... | inj₂ refl = proj₂ ok hv (step (inW (step here plain-ix)) plain-ix) (⊑-inside (⊑-refl (c ⊕ [ ix 1 ])))
+      ... | inj₁ hc′  = nh (⊑-trans {h} hc′ (⊑-trans {c} (⊑-snoc⁺ c) (⊑-snoc⁺ p₀)))
 
+      answered : ∀ {e} → Answered e → FitsI k e × ¬ Closes e → ⊥
+      answered an-value (() , _)
+      answered an-end   (() , _)
+
+      shown : ∀ {y′ e″} → σ₂ y′ e″ → Visible e″ → h ⊑ y′ → ⊥
+      shown r′ v hy′ with close-under r′ v
+      ... | c′ , w , e , σc , an , ww , cy with ⊑-cmp h (c′ ⊕ [ sub w ]) hy′ cy
+      ...   | inj₂ ch = proj₂ ok₁ (inj₂ (inj₂ hv)) ww (⊑-inside ch)
+      ...   | inj₁ hc with ⊑-snoc c′ hc
+      ...     | inj₂ refl = proj₂ ok₁ (inj₂ (inj₂ hv)) ww (⊑-inside (⊑-refl (c′ ⊕ [ sub w ])))
+      ...     | inj₁ hc′  = answered an (outer-echo k hh nh₀ off σc hc′)
+
+      go : ∀ e″ → σ₂ y e″ → h ⊑ y → FitsI k e″ × ¬ Closes e″
+      go skip    _  _   = i-skip , λ ()
+      go (pin _) _  _   = i-pin , λ ()
+      go (out _) r′ hy′ = ⊥-elim (shown r′ tt hy′)
+      go end     r′ hy′ = ⊥-elim (shown r′ tt hy′)
+
+  postulate
+    -- A LANE SENDS EVERY SORT ITS PROGRAM AND THE OUTER DO, at its
+    -- subscription: its rows are its program's (`IH.sends`), one `sub` up,
+    -- as `CombFirst.Sub.first` carries `IH.first`; its own marks, its
+    -- `laneStart` under its subscription and its `laneDone` its program's
+    -- end's or a switch's cut, at the outer's value.
+    lane-sends : ∀ {Q a} (xo : RO Q (out a)) (S : Sort)
+               → (∀ {X} (j : X ∈ Γ) {y e} → Ann (EnvHeld.bound eh j) y e → Sort.Fit S y (ashape e))
+               → (∀ {c′ e y} → σ₁ c′ e → c′ ⊑ y → Sort.Fit S y (shape e))
+               → (∀ {k′ e₀} (l : RV.Lane op Q a k′ e₀) → ∀ {y} sh → NoWrap sh → W (λ _ → ⊥) (sub-at xo l) y → Sort.Fit S y sh)
+               → (∀ {w y} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y)
+               → ∀ {y e′} → RV.Lane op Q a y e′ → Sort.Fit S y (shape e′)
+
+  -- A row of a kind has a shape of it.
+  fitsS-of : ∀ {Z k} {e : Ev (IE Z)} → FitsI k e → FitsS k (shape e)
+  fitsS-of i-skip         = s-skip
+  fitsS-of i-pin          = s-pin
+  fitsS-of i-begin        = s-begin
+  fitsS-of (i-mark nw ne) = s-mark nw ne
+
+  -- A LANE ECHOES at its subscription: it sends the sorts its program and
+  -- the outer send, and the outer echoes (`outer-echo`).
+  lane-echo : ∀ {Q a} (xo : RO Q (out a)) → ∀ k {h} → BH h → (∀ {k′ e₀} (l : RV.Lane op Q a k′ e₀) → ¬ (h ⊑ sub-at xo l))
+            → ¬ (h ⊑ (c ⊕ [ ix 1 ])) → (∀ {y} → Binders Γ (Off (λ j → Ann (EnvHeld.bound eh j)) k h) y → ⊥)
+            → ∀ {y e′} → RV.Lane op Q a y e′ → h ⊑ y → FitsI k e′ × ¬ Closes e′
+  lane-echo {Q} {a} xo k {h} hh nl nh₀ off {e′ = e′} l hy =
+    let fi = fitsI-of e′ (lane-sends xo (echo-sort k h) (off-fits k off) outer own (λ k′ → k′ hh) l hy) in fi , closes-not fi
+    where
+      outer : ∀ {c′ e y′} → σ₁ c′ e → c′ ⊑ y′ → h ⊑ y′ → FitsS k (shape e)
+      outer {c′} σc cy hy′ with ⊑-cmp h c′ hy′ cy
+      ... | inj₁ hc = fitsS-of (proj₁ (outer-echo k hh nh₀ off σc hc))
+      ... | inj₂ ch = ⊥-elim (proj₂ (ok-step c ok₀′) (inj₂ (bh-env hh)) (InvAt.world I₁ (proj₁ σc)) (⊑-inside ch))
+
+      own : ∀ {k′ e₀} (l′ : RV.Lane op Q a k′ e₀) → ∀ {y′} sh → NoWrap sh → W (λ _ → ⊥) (sub-at xo l′) y′ → h ⊑ y′ → FitsS k sh
+      own l′ _ _ w hw = ⊥-elim (own-clear (proj₂ (lane-ok xo l′)) (bh-lh hh) (nl l′) w hw)
+
+  postulate
     -- A BINDER'S OWN ROWS UNDER ITS OWN QUIET ROW of a timer binder's
     -- instant, outside the exempt instants, FIT ITS KIND.  Every silent row
     -- the denotation makes is a first effect, `ix 0` of its cause, whose
@@ -254,15 +363,6 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
           ... | tri> _ _ gt = ⊥-elim (outer-off k gt a₀ tt yy)
 
 
-  -- A prefix of a one-step extension is the extension or a prefix of its base.
-  ⊑-snoc : ∀ {y} x {l′} → y ⊑ (x ⊕ [ l′ ]) → y ⊑ x ⊎ y ≡ x ⊕ [ l′ ]
-  ⊑-snoc {i ∙ ys} (j ∙ xs) {l′} (zs , eq) = go zs (initLast zs) eq
-    where
-    go : ∀ zs → InitLast zs → (j ∙ xs) ⊕ [ l′ ] ≡ (i ∙ ys) ⊕ zs → (i ∙ ys) ⊑ (j ∙ xs) ⊎ (i ∙ ys) ≡ (j ∙ xs) ⊕ [ l′ ]
-    go .[] [] eq′ = inj₂ (sym (trans eq′ (⊕-identityʳ (i ∙ ys))))
-    go .(zs′ L.∷ʳ z) (zs′ ∷ʳ′ z) eq′ =
-      inj₁ (zs′ , cong₂ _∙_ (cong instant eq′) (∷ʳ-injectiveˡ xs (ys L.++ zs′) (trans (cong path eq′) (sym (++-assoc ys zs′ [ z ])))))
-
   -- No binder row is a row of the scan.
   m-not-bh : ∀ {q e₀ h} → M q e₀ → BH h → h ≡ q → ⊥
   m-not-bh {q} mq hh refl = proj₂ ok₃ (inj₂ (inj₂ (inj₂ (inj₂ (bh-env hh))))) (InvAt.world I-M mq) (⊑-inside (⊑-refl q))
@@ -299,7 +399,9 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
         (yl , qeq , _ , σy) = lane-row-lane mx qi
         (_ , _ , xo , _ , l′ , _) = σ₃-lane σy
         hh = binder Γ BR Js (_ , pr)
-    in [ (λ yy → no-fit sl (proj₁ (lane-echo xo (kq (sq sl)) hh (lane-sub-off J w Js pr (sq sl) iy yq nq xo) (quiet-under J w Js pr (sq sl) iy yq nq) l′ yy)))
+        not-sub : ¬ (y ⊑ (c ⊕ [ ix 1 ]))
+        not-sub yc = nq (pastI (pastI (pastI (atI (cong (_∙ []) (trans (trans (⊑-inst yq) (sym (⊑-inst yc))) (instant-⊕ c [ ix 1 ])))))))
+    in [ (λ yy → no-fit sl (proj₁ (lane-echo xo (kq (sq sl)) hh (lane-sub-off J w Js pr (sq sl) iy yq nq xo) not-sub (quiet-under J w Js pr (sq sl) iy yq nq) l′ yy)))
        , (λ y≡ → m-not-bh mq hh (trans y≡ (sym qeq))) ]′ (⊑-snoc yl (subst (y ⊑_) qeq yq))
   begin-quiet mx {b = closeB} qi _ _ _ _ _ _ _ _ = close-no (proj₁ (run-row∈ mx qi))
 
@@ -339,7 +441,9 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
         (yl , qeq , _ , σy) = lane-row-lane mx qi
         (_ , _ , xo , _ , l′ , _) = σ₃-lane σy
         hh = binder Γ BR Js (_ , pr)
-    in [ (λ yy → lrow-off lr (lane-echo xo (kq qe) hh (lane-sub-off J w Js pr qe iy yZ nx xo) (quiet-under J w Js pr qe iy yZ nx) l′ yy))
+        not-sub : ¬ (y ⊑ (c ⊕ [ ix 1 ]))
+        not-sub yc = nx (pastI (pastI (pastI (atI (cong (_∙ []) (trans (trans (⊑-inst yZ) (sym (⊑-inst yc))) (instant-⊕ c [ ix 1 ])))))))
+    in [ (λ yy → lrow-off lr (lane-echo xo (kq qe) hh (lane-sub-off J w Js pr qe iy yZ nx xo) not-sub (quiet-under J w Js pr qe iy yZ nx) l′ yy))
        , (λ y≡ → m-not-bh mq hh (trans y≡ (sym qeq))) ]′ (⊑-snoc yl (subst (y ⊑_) qeq yZ))
 
   outer-quiet : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z mk n′} → (Z , out (just (inj₁ (outerB , instEmit (mark mk) n′)))) ∈ rest → OuterOpen mk
