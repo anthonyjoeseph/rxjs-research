@@ -38,7 +38,7 @@ import simultaneous.InstEmit as Marks
 open import simultaneous.SObs using (SObs; plain; lone; module Elaborate)
 open import simultaneous.Routed using (Held; Valued; opos; nm; nameOf; Carried; c-value; c-stop; c-over; c-done; r-begin; r-stop; r-over; r-subscribed; r-completed; Ex)
 open import simultaneous.Shut using (r₀)
-open import simultaneous.Instants using (_≺ⁱ_; frame-least; ≺-instant; frame-below)
+open import simultaneous.Instants using (frame-below)
 open import simultaneous.Reaching using (reach-row)
 open import simultaneous.Held using (held)
 open import simultaneous.HeldConnect using (⊑-≼)
