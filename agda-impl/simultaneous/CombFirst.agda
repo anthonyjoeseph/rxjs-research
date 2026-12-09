@@ -364,7 +364,7 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                     (≺-trans {HR.shift kb} {HR.shift E} (HR.down sb se (≺-≼-≺ {kb} {c} {E} kbk cE)) (≺-ext (HR.shift E) {l} zs′))
          in rows-shown (HR.lift-vis sb tt) λ mb →
               κ ( HR.shift kb
-                , subst (λ k → Ln (HR.shift kb) (out (instEmit (mark begin) k))) (inst-name ic) (take-out nF mb lt)
+                , subst (λ k → Ln (HR.shift kb) (out (instEmit (mark begin) k))) (inst-name {c} {y} ic) (take-out nF mb lt)
                 , ≺-≼-≺ {HR.shift kb} {v₂} {y} lt (⊑-≼ vy)
                 , h₁ , a₁ , a1 , i1
                 , ⊑-trans hb (⊑-trans (⊑-snoc⁺ kb) (⊑-snoc⁺ (HR.shift kb))) )
