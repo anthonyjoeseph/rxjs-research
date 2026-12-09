@@ -75,15 +75,21 @@ NoWrap (sh-pin _)    = ⊤
 NoWrap (sh-value _)  = ⊤
 NoWrap (sh-mark m _) = Nl.¬ Wrap m
 
+-- The marks that end a lane or an outer: only an end causes one.
+data Ender : Mark → Set where
+  en-lane  : ∀ {k} → Ender (laneDone k)
+  en-outer : Ender outerDone
+
 -- WHAT A ROW CAN CAUSE ONE FORMER UP: itself; anything but a top-level
 -- mark, from a value, an end or a gap; and from a mark other than a
--- begin, any mark but a top-level one.  A begin causes only itself.
+-- begin, any mark but a top-level one or an ender.  A begin causes only
+-- itself.
 data Derives : Shape → Shape → Set where
   d-same  : ∀ {s} → Derives s s
   d-value : ∀ {n s} → NoWrap s → Derives (sh-value n) s
   d-end   : ∀ {s} → NoWrap s → Derives sh-end s
   d-none  : ∀ {s} → NoWrap s → Derives sh-none s
-  d-mark  : ∀ {m n m′ n′} → Nl.¬ (m ≡ begin) → Nl.¬ Wrap m′ → Derives (sh-mark m n) (sh-mark m′ n′)
+  d-mark  : ∀ {m n m′ n′} → Nl.¬ (m ≡ begin) → Nl.¬ Wrap m′ → Nl.¬ Ender m′ → Derives (sh-mark m n) (sh-mark m′ n′)
 
 -- A SORT OF ROW.  `Clear w y`: a row may move from `w` down to `y`.
 -- A row derived under its cause keeps the sort when nothing between
@@ -114,7 +120,7 @@ plain-sort = record
     der _ (d-value nw)  = nw
     der _ (d-end nw)    = nw
     der _ (d-none nw)   = nw
-    der _ (d-mark _ nw) = nw
+    der _ (d-mark _ nw _) = nw
 
 ------------------------------------------------------------------------
 -- A stream's own world: its steps and timers, and its joins at its own

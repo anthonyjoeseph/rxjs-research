@@ -28,7 +28,7 @@ open import simultaneous.IdleAt using (module SrcLaws)
 open import simultaneous.Counts using (idle-row)
 open import simultaneous.Layers using (run-row)
 open import simultaneous.ScanLive using (holds-at)
-open import simultaneous.LaneFirst using (begin-holds)
+open import simultaneous.LaneFirst using (begin-holds; pos-inj; SameIx; same)
 open import simultaneous.ScanPark using (Row; Parked; past-park; init-park; unpark-free; entry; setAt-holds; setAt-keeps; NoI; live-last)
 open import denotation.Laws.Worlds.Leaves using (out-inj)
 import Data.List as L
@@ -83,7 +83,7 @@ branch-der op st b (instEmit (mark mk) n) {v} iv with begin? mk
 ...   | refl = d-same
 branch-der op st b (instEmit (mark mk) n) {v} iv | inj₂ nb with react-sent op st (just (inj₁ (b , instEmit (mark mk) n))) iv
 ...   | routed _ refl = d-same
-...   | minted        = d-mark nb λ ()
+...   | minted        = d-mark nb (λ ()) (λ ())
 
 ------------------------------------------------------------------------
 -- An annotation's rows in turn
@@ -181,13 +181,18 @@ module CombSends (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     -- NOTHING STOPS A ROW between a source row and the lane below it.
     branch-clear : ∀ {q x} j → M q (out x) → Sort.Clear S q ((q ⊕ [ ix 1 ]) ⊕ [ ix j ])
 
-    -- AN EARLIER REPORT OF THE INDEX, holding a route, is of the binder's
-    -- row just before the reported one: the index names one binder, and
-    -- the tracker shows every row of it past the first it shows.
-    report-prev : ∀ ra {q′ r′} rb {q i r rc} → Met M (ra ++ (q′ , out (just (inj₂ (i , r′)))) ∷ rb ++ (q , out (just (inj₂ (i , r)))) ∷ rc)
-                → NoI i rb → (R : Report q i r) → (proj₂ r′ ≡ 0 → ⊥)
-                → Σ Pos λ y′ → Σ (AIE (Report.X R)) λ a′ → Ann (EnvHeld.bound eh (Report.j R)) y′ (out a′) × r′ ≡ routes-past a′
-                  × y′ ≺ Report.ya R × (∀ {y″ a″} → Ann (EnvHeld.bound eh (Report.j R)) y″ (out a″) → y′ ≺ y″ → y″ ≺ Report.ya R → ⊥)
+    -- TWO REPORTS OF ONE INDEX READ THEIR BINDER'S ROWS IN THE ORDER THE
+    -- SCAN MET THEM: both sit one `sub` below their row, at the tracker's
+    -- one read point.
+    report-order : ∀ ra {q′ r′} rb {q i r rc} → Met M (ra ++ (q′ , out (just (inj₂ (i , r′)))) ∷ rb ++ (q , out (just (inj₂ (i , r)))) ∷ rc)
+                 → (R′ : Report q′ i r′) (R : Report q i r) → Report.ya R′ ≺ Report.ya R
+
+    -- NO ROW OF A REPORTED BINDER LIES BETWEEN TWO REPORTS OF ITS INDEX
+    -- with none between them: the tracker shows every row of it past the
+    -- first it shows (`track-shows`).
+    report-gap : ∀ ra {q′ r′} rb {q i r rc} → Met M (ra ++ (q′ , out (just (inj₂ (i , r′)))) ∷ rb ++ (q , out (just (inj₂ (i , r)))) ∷ rc)
+               → NoI i rb → (R′ : Report q′ i r′) (R : Report q i r)
+               → ∀ {y″ a″} → Ann (EnvHeld.bound eh (Report.j R)) y″ (out a″) → Report.ya R′ ≺ y″ → y″ ≺ Report.ya R → ⊥
 
     -- NOTHING STOPS A ROW between a reported binder row and the lane below
     -- its report.
@@ -199,6 +204,24 @@ module CombSends (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
 
     -- THE SOURCE'S END FITS: under its subscription, or past a branch's end.
     source-end : ∀ {k} → M k end → Sort.Fit S k sh-end
+
+  -- One index, one binder: a row of the one is a row of the other.
+  same-bind : ∀ {X X′} {j : X ∈ Γ} {j′ : X′ ∈ Γ} → SameIx j′ j → ∀ {y′} {a′ : AIE X′} → Ann (EnvHeld.bound eh j′) y′ (out a′)
+            → Σ (AIE X) λ a → Ann (EnvHeld.bound eh j) y′ (out a) × routes-past a′ ≡ routes-past a
+  same-bind same an = _ , an , refl
+
+  -- AN EARLIER REPORT OF THE INDEX, holding a route, is of the binder's
+  -- row just before the reported one: a held route is no drop's, so the
+  -- earlier row is a report, of the one binder the index names.
+  report-prev : ∀ ra {q′ r′} rb {q i r rc} → Met M (ra ++ (q′ , out (just (inj₂ (i , r′)))) ∷ rb ++ (q , out (just (inj₂ (i , r)))) ∷ rc)
+              → NoI i rb → (R : Report q i r) → (proj₂ r′ ≡ 0 → ⊥)
+              → Σ Pos λ y′ → Σ (AIE (Report.X R)) λ a′ → Ann (EnvHeld.bound eh (Report.j R)) y′ (out a′) × r′ ≡ routes-past a′
+                × y′ ≺ Report.ya R × (∀ {y″ a″} → Ann (EnvHeld.bound eh (Report.j R)) y″ (out a″) → y′ ≺ y″ → y″ ≺ Report.ya R → ⊥)
+  report-prev ra rb mx nb R nz with track-row (proj₁ (run-row mx (∈-++⁺ʳ ra (here refl))))
+  ... | inj₂ (z , _) = ⊥-elim (nz z)
+  ... | inj₁ R′ =
+    let (a , an , eq) = same-bind (pos-inj (Report.j R′) (Report.j R) (trans (Report.idx R′) (sym (Report.idx R)))) (Report.ann R′)
+    in Report.ya R′ , a , an , trans (Report.held R′) eq , report-order ra rb mx R′ R , report-gap ra rb mx nb R′ R
 
   St : List (Row B) → Flat Pos
   St rx = proj₁ (past op init rx)
@@ -276,7 +299,7 @@ module CombSends (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
       der (_ , just (instEmit (value _) _))  _  = d-value λ ()
       der (_ , just (instEmit (mark mk) _))  nb with begin? mk
       ... | inj₁ refl = ⊥-elim (nb refl)
-      ... | inj₂ b    = d-mark b λ ()
+      ... | inj₂ b    = d-mark b (λ ()) (λ ())
 
   report-sends : ∀ {q i r y n} (R : Report q i r) → scanned y (out (instEmit (mark stop) n)) → M q (out (just (inj₂ (i , r))))
                → ∀ j → y ≡ (q ⊕ [ ix 1 ]) ⊕ [ ix j ] → Sort.Fit S y (sh-mark stop n)
