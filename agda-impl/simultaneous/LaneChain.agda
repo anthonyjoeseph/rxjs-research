@@ -24,7 +24,7 @@ open import Tree using (FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; ix; _⊕_; _≟ᵖ_; inside)
 open import denotation.EmissionSet using (EmissionSet; Den; Ev; After; enter; out; end; _≺_; module Bounded)
 open import denotation.Laws.Worlds using (InvD; InvAt; Ok; W⁼; here; nest⁼; plain-ix; inside-⊑; conv; ⊕-identityʳ; ⊑-refl; ⊑-trans;
-  ⊑-snoc⁺; _⊑_; nest; inW; ⊕-injˡ; world-after; nest-in; ⊑-inside; step)
+  ⊑-snoc⁺; _⊑_; nest; inW; ⊕-injˡ; world-after; nest-in; ⊑-inside; step; W; ⊑-snoc)
 open import denotation.Laws.Modulus using (≺→≼; ≺-irrefl; ≺-ext; ≺-trans; ≼-or-≻; ≼-antisym)
 open import denotation.Laws.JoinInv using (end≢out)
 open import denotation.Laws.Nth using (module Nths)
@@ -300,3 +300,42 @@ module Chains {A B H} (d : Den A) (f : A → Den B) (Id : InvD H d) (If : ∀ a 
   base switchᶠ           x l nq = ⊥-elim (nq refl)
   base exhaustᶠ          x l nq = ⊥-elim (nq refl)
   base (mergeᶠ (just n)) x (i , s , sb , r) nq = Down.go n i (<-wellFounded i) sb r nq
+
+  -- A lane's subscription lies in the merge's world.
+  sub-world : ∀ op {q a k e} (x : O q (out a)) (l : Lane op q a k e) → W H p (subOf op x l)
+  sub-world op x l = let (_ , _ , xr , rw) = seated op x l in nest-in (step (inW (InvAt.world (Id p ok) xr)) plain-ix) rw
+
+  -- So does the `ix 1` of a lane's end.
+  end-world : ∀ op {q a c} (x : O q (out a)) (l : Lane op q a c end) → W H p (c ⊕ [ ix 1 ])
+  end-world op x l = step (inW (nest-in (sub-world op x l) (inW (InvAt.world (sub-inv op x l) (sub-row op x l l))))) plain-ix
+
+  -- A row off the merge's world over no value lies over no value's `ix 1`.
+  at-val : ∀ {y} → (∀ {w} → W H p w → y ≡ w → ⊥) → (∀ {q a} → O q (out a) → y ⊑ q → ⊥)
+         → ∀ {q a} → O q (out a) → y ⊑ (q ⊕ [ ix 1 ]) → ⊥
+  at-val nw nv {q} x ys with ⊑-snoc q ys
+  ... | inj₁ yq = nv x yq
+  ... | inj₂ eq = nw (step (inW (InvAt.world (Id p ok) x)) plain-ix) eq
+
+  -- NO LANE SUBSCRIBES UNDER A ROW `y` OFF THE MERGE'S WORLD, when no value
+  -- lies under `y`, and no lane ends under it whose own subscription is
+  -- not under it: a lane subscribes at its value's `ix 1`, or, queued, at
+  -- the `ix 1` of an earlier lane's end.
+  sub-off : ∀ op {y} → (∀ {w} → W H p w → y ≡ w → ⊥) → (∀ {q a} → O q (out a) → y ⊑ q → ⊥)
+          → (∀ {q a c} (x : O q (out a)) (l : Lane op q a c end) → (y ⊑ subOf op x l → ⊥) → y ⊑ c → ⊥)
+          → ∀ {q a k e} (x : O q (out a)) (l : Lane op q a k e) → y ⊑ subOf op x l → ⊥
+  sub-off (mergeᶠ nothing)  nw nv ne x l ys = at-val nw nv x ys
+  sub-off switchᶠ           nw nv ne x l ys = at-val nw nv x ys
+  sub-off exhaustᶠ          nw nv ne x l ys = at-val nw nv x ys
+  sub-off (mergeᶠ (just n)) {y} nw nv ne x (i , s , sb , r) ys = go i (<-wellFounded i) sb ys
+    where
+      open Bounded n f O using (Sub; room; freed; queued)
+      open BoundedI ok n f If (Id p ok) using (kth-lane; ending)
+      open Nths O using (nth-val)
+
+      go : ∀ i → Acc _<_ i → ∀ {q s a} → Sub i q s a → y ⊑ s → ⊥
+      go i _ (ni , room _)    ys′ = at-val nw nv (nth-val ni) ys′
+      go i _ (ni , freed _ _) ys′ = at-val nw nv (nth-val ni) ys′
+      go i (acc rs) (ni , queued {c} n≤i qc kc kl nk) ys′ with kth-lane i kc
+      ... | ending {j} j<i (qj , aj , sj , nj , stj , ac) refl with ⊑-snoc c ys′
+      ...   | inj₁ yc = ne (nth-val nj) (j , sj , (nj , stj) , ac) (go j (rs j<i) (nj , stj)) yc
+      ...   | inj₂ eq = nw (end-world (mergeᶠ (just n)) (nth-val nj) (j , sj , (nj , stj) , ac)) eq

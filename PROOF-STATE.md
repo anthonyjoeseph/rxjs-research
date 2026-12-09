@@ -28,13 +28,13 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 #### THE QUEUED LANE
 
-A concat lane queued behind a reader's end row can read a binder long done
-and shut with no begin of its own. `Took` exempts a stream subscribed under
-that row; the lane laws above it still ask the lane itself for the begin.
-Open: whether such a lane program can shut there. Settled by proving it, or
-restating the lane laws to take the begin from the lane ahead.
+A concat lane queued behind a reader's end row reads a binder long done,
+with its begin possibly in the lane ahead. Open: whether the routes that
+lane hands it at its `laneDone` (`ended`) still hold the instant past a
+prefix holding the binder's drop. Settled by that proof, or a queued
+lane whose row lies past its own burst end.
 
-Members: `took-queued`.
+Members: `queued-joined`.
 
 #### THE PARTS AT THE TREE'S BOUNDARIES
 
@@ -305,16 +305,6 @@ only `wrapped` mints one. Open: the per-former sweep, as `elab-undone`
 and `ann-ev` do it for `laneDone`. Settled by that sweep.
 
 Members: `ev-unsub`, `ann-unsub`.
-
-#### QUIET UNDER QUIET
-
-Under a binder's silent row every binder row is silent, under a mark only
-marks: every silent row is a first effect (`ix 0`) whose work goes to
-`ix 1`. Open: a binder's own rows under its own quiet row; no lane
-subscribing there. Settled by a per-former proof, or a program loud under
-its own quiet row.
-
-Members: `quiet-own`, `lane-sub-off`.
 
 #### THE READERS ECHO
 

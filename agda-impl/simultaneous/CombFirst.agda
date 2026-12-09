@@ -43,6 +43,8 @@ open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.HeldLanes using (module CombLanes)
 open import simultaneous.LaneIdle using (module LaneIdle; ev-take)
 open import simultaneous.LaneOnce using (module LaneOnce)
+open import simultaneous.LaneStart using (laneAt)
+open import simultaneous.HeldTrigger using (module Spots)
 open import simultaneous.ColdRuns using (beg-open)
 open import simultaneous.Horizon using (past-sub)
 open import simultaneous.HeldLaneRoutes using (module LaneRoutes)
@@ -102,6 +104,11 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                   (λ a {t} L → IH.holds (hf a ρ₄) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs (good-cons L g₂) (eh₄ {t}))
                   (λ a {t} L → IH.placed (hf a ρ₄) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs (good-cons L g₂) (eh₄ {t}))
                   (λ a {t} → ev-undone m ρ₄ (f a) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) (eh-u (eh₄ {t})))
+
+  -- WHERE A LANE SUBSCRIBED AT A POSITION SUBSCRIBES ITS PROGRAM: past
+  -- the share's blocker.
+  prog-at : Pos → Pos
+  prog-at s₀ = Spots.cb (laneAt s₀) ⊕ [ ix 1 ]
 
   -- THE LANE AT ONE SUBSCRIPTION KEEPS ITS PROGRAM'S FIRST BEGINS.
   module Sub (a : A) (s′ : Pos) (oks : Ok (Hots (hot σ₂ ∷ hot σ₁ ∷ env₀)) s′) (fs : Fresh eh s′) (es : Early s′) where
@@ -270,19 +277,6 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
              rp₁ rp₂ mpE (trans (cong proj₂ (sym ce)) zc)
              (subst (λ k → (q₀ , out (instEmit (mark begin) k)) ∈ rp₁) (cong proj₁ ce) bp)
 
-    postulate
-      -- A LANE WHOSE PROGRAM IS SUBSCRIBED UNDER A READER'S ROW OF A
-      -- BINDER'S END took that instant all the same.  The program's own
-      -- `Took` exempts it: a lane queued behind another's end there
-      -- (`Bounded.queued`, concat) can read a binder long done and shut
-      -- with no begin of its own, the lane ahead of it having taken the
-      -- begin.  A refutation target: the begin the consumers need may lie
-      -- in an earlier lane, not this one.
-      took-queued : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁ j y x} → (h ⊕ [ sub e₁ ]) ⊑ (y ⊕ [ sub j ])
-                  → (h ⊕ [ sub e₁ ]) ⊑ C0.s₁ → (Shuts x ⊎ Σ ℕ λ kd → Σ _ λ n → x ≡ instEmit (mark (laneDone kd)) n) → Ln y (out x) → Nl.¬ ExI cs y
-                  → Nl.¬ Nl.¬ Σ Pos λ yb → Ln yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y
-                       × Σ Pos λ h₁ → Σ (AIE Y) λ a₁ → Ann (EnvHeld.bound eh Js) h₁ (out a₁) × instant h₁ ≡ instant h × (h₁ ⊕ [ sub e₁ ]) ⊑ (yb ⊕ [ sub j ])
-
     -- WHAT THE PROGRAM TOOK from a held binder's reader, at its run.
     took-prog : Took (eh₄ {tS}) (Prog C0.s₁) C0.s₁
     took-prog = let (eS , okS , fS) = runs-at (proj₂ prog-runs) in
@@ -302,8 +296,9 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     -- below it.
     took-shuts : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁ j y x} → (h ⊕ [ sub e₁ ]) ⊑ (y ⊕ [ sub j ]) → Shuts x
                → Ln y (out x) → Nl.¬ ExI cs y
-               → Nl.¬ Nl.¬ Σ Pos λ yb → Ln yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y
-                    × Σ Pos λ h₁ → Σ (AIE Y) λ a₁ → Ann (EnvHeld.bound eh Js) h₁ (out a₁) × instant h₁ ≡ instant h × (h₁ ⊕ [ sub e₁ ]) ⊑ (yb ⊕ [ sub j ])
+               → Nl.¬ Nl.¬ ((Σ Pos λ yb → Ln yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y
+                    × Σ Pos λ h₁ → Σ (AIE Y) λ a₁ → Ann (EnvHeld.bound eh Js) h₁ (out a₁) × instant h₁ ≡ instant h × (h₁ ⊕ [ sub e₁ ]) ⊑ (yb ⊕ [ sub j ]))
+                    ⊎ (h ⊕ [ sub e₁ ]) ⊑ prog-at s′)
     took-shuts Js {h} aH {e₁} {j} {y} hz sx ly nx κ = outside λ ns →
       let (my , nF) = take-shuts ly sx
           (k₀ , ey , σk₀) = HR.src-vis (proj₁ (rows-carried my (shuts-carried sx))) tt
@@ -316,13 +311,13 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
              lt : HR.shift kb ≺ y
              lt = subst (HR.shift kb ≺_) (sym ey) (HR.down sb (proj₁ σk₀) kbk)
          in rows-shown (HR.lift-vis sb tt) λ mb →
-              κ ( HR.shift kb
+              κ (inj₁ ( HR.shift kb
                 , subst (λ n → Ln (HR.shift kb) (out (instEmit (mark begin) n))) nm (take-out nF mb lt)
                 , lt , h₁ , a₁ , a1 , i1
-                , ⊑-trans hb (⊑-trans (⊑-snoc⁺ kb) (⊑-snoc⁺ (HR.shift kb))) )
+                , ⊑-trans hb (⊑-trans (⊑-snoc⁺ kb) (⊑-snoc⁺ (HR.shift kb))) ))
       where
         outside : (Nl.¬ (h ⊕ [ sub e₁ ]) ⊑ C0.s₁ → ⊥) → ⊥
-        outside k = k λ hs → took-queued Js aH hz hs (inj₁ sx) ly nx κ
+        outside k = k λ hs → κ (inj₂ hs)
 
     -- A `laneDone` of the take is its merge's, before any failure, read
     -- at or past it.
@@ -342,8 +337,9 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     -- (`took-prog`), shown in the merge ahead of the `laneDone`.
     took-done : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁ j y kd n′} → (h ⊕ [ sub e₁ ]) ⊑ (y ⊕ [ sub j ])
               → Ln y (out (instEmit (mark (laneDone kd)) n′)) → Nl.¬ ExI cs y
-              → Nl.¬ Nl.¬ Σ Pos λ yb → Ln yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y
-                   × Σ Pos λ h₁ → Σ (AIE Y) λ a₁ → Ann (EnvHeld.bound eh Js) h₁ (out a₁) × instant h₁ ≡ instant h × (h₁ ⊕ [ sub e₁ ]) ⊑ (yb ⊕ [ sub j ])
+              → Nl.¬ Nl.¬ ((Σ Pos λ yb → Ln yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y
+                   × Σ Pos λ h₁ → Σ (AIE Y) λ a₁ → Ann (EnvHeld.bound eh Js) h₁ (out a₁) × instant h₁ ≡ instant h × (h₁ ⊕ [ sub e₁ ]) ⊑ (yb ⊕ [ sub j ]))
+                   ⊎ (h ⊕ [ sub e₁ ]) ⊑ prog-at s′)
     took-done Js {h} aH {e₁} {j} {y} {kd} {n′} hz ly nx κ = outside λ ns →
       let (v₂ , mv , nF , vy) = take-done ly in
       ld-past mv λ (E , se , l , zs′ , ev) →
@@ -363,14 +359,14 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
              lt = subst (HR.shift kb ≺_) (sym ev)
                     (≺-trans {HR.shift kb} {HR.shift E} (HR.down sb se (≺-≼-≺ {kb} {c} {E} kbk cE)) (≺-ext (HR.shift E) {l} zs′))
          in rows-shown (HR.lift-vis sb tt) λ mb →
-              κ ( HR.shift kb
+              κ (inj₁ ( HR.shift kb
                 , subst (λ k → Ln (HR.shift kb) (out (instEmit (mark begin) k))) (inst-name {c} {y} ic) (take-out nF mb lt)
                 , ≺-≼-≺ {HR.shift kb} {v₂} {y} lt (⊑-≼ vy)
                 , h₁ , a₁ , a1 , i1
-                , ⊑-trans hb (⊑-trans (⊑-snoc⁺ kb) (⊑-snoc⁺ (HR.shift kb))) )
+                , ⊑-trans hb (⊑-trans (⊑-snoc⁺ kb) (⊑-snoc⁺ (HR.shift kb))) ))
       where
         outside : (Nl.¬ (h ⊕ [ sub e₁ ]) ⊑ C0.s₁ → ⊥) → ⊥
-        outside k = k λ hs → took-queued Js aH hz hs (inj₂ (kd , n′ , refl)) ly nx κ
+        outside k = k λ hs → κ (inj₂ hs)
 
   ep₁ : Early (p₀₀ ⊕ [ ix 1 ])
   ep₁ = early-inst [ ix 1 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] ep)))
@@ -407,20 +403,24 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   lane-took-shuts : ∀ {Q a k e} (xo : RO Q (out a)) (l : RV.Lane op Q a k e)
                   → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁ j y x} → (h ⊕ [ sub e₁ ]) ⊑ (y ⊕ [ sub j ]) → Shuts x
                   → RV.Lane op Q a y (out x) → Nl.¬ ExI cs y
-                  → Nl.¬ Nl.¬ Σ Pos λ yb → RV.Lane op Q a yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y
-                       × Σ Pos λ h₁ → Σ (AIE Y) λ a₁ → Ann (EnvHeld.bound eh Js) h₁ (out a₁) × instant h₁ ≡ instant h × (h₁ ⊕ [ sub e₁ ]) ⊑ (yb ⊕ [ sub j ])
-  lane-took-shuts {Q} {a} xo l Js aH hz sx ly nx κ =
+                  → Nl.¬ Nl.¬ ((Σ Pos λ yb → RV.Lane op Q a yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y
+                       × Σ Pos λ h₁ → Σ (AIE Y) λ a₁ → Ann (EnvHeld.bound eh Js) h₁ (out a₁) × instant h₁ ≡ instant h × (h₁ ⊕ [ sub e₁ ]) ⊑ (yb ⊕ [ sub j ]))
+                       ⊎ (h ⊕ [ sub e₁ ]) ⊑ prog-at (sub-at xo l))
+  lane-took-shuts {Q} {a} xo l Js {h} aH {e₁} hz sx ly nx κ =
     let (s′ , oks , fs , es , to , from) = LI.lane-sub op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ ep₁ xo l in
-    Sub.took-shuts a s′ oks fs es Js aH hz sx (to ly) nx λ (yb , lb , rest) → κ (yb , from lb , rest)
+    Sub.took-shuts a s′ oks fs es Js aH hz sx (to ly) nx λ d → κ ([ (λ (yb , lb , rest) → inj₁ (yb , from lb , rest))
+                                                              , (λ hs → inj₂ (subst (λ c → (h ⊕ [ sub e₁ ]) ⊑ prog-at c) (LI.sub-is op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ ep₁ xo l) hs)) ]′ d)
 
   lane-took-done : ∀ {Q a k e} (xo : RO Q (out a)) (l : RV.Lane op Q a k e)
                  → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁ j y kd n′} → (h ⊕ [ sub e₁ ]) ⊑ (y ⊕ [ sub j ])
                  → RV.Lane op Q a y (out (instEmit (mark (laneDone kd)) n′)) → Nl.¬ ExI cs y
-                 → Nl.¬ Nl.¬ Σ Pos λ yb → RV.Lane op Q a yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y
-                      × Σ Pos λ h₁ → Σ (AIE Y) λ a₁ → Ann (EnvHeld.bound eh Js) h₁ (out a₁) × instant h₁ ≡ instant h × (h₁ ⊕ [ sub e₁ ]) ⊑ (yb ⊕ [ sub j ])
-  lane-took-done {Q} {a} xo l Js aH hz ly nx κ =
+                 → Nl.¬ Nl.¬ ((Σ Pos λ yb → RV.Lane op Q a yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y
+                      × Σ Pos λ h₁ → Σ (AIE Y) λ a₁ → Ann (EnvHeld.bound eh Js) h₁ (out a₁) × instant h₁ ≡ instant h × (h₁ ⊕ [ sub e₁ ]) ⊑ (yb ⊕ [ sub j ]))
+                      ⊎ (h ⊕ [ sub e₁ ]) ⊑ prog-at (sub-at xo l))
+  lane-took-done {Q} {a} xo l Js {h} aH {e₁} hz ly nx κ =
     let (s′ , oks , fs , es , to , from) = LI.lane-sub op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ ep₁ xo l in
-    Sub.took-done a s′ oks fs es Js aH hz (to ly) nx λ (yb , lb , rest) → κ (yb , from lb , rest)
+    Sub.took-done a s′ oks fs es Js aH hz (to ly) nx λ d → κ ([ (λ (yb , lb , rest) → inj₁ (yb , from lb , rest))
+                                                             , (λ hs → inj₂ (subst (λ c → (h ⊕ [ sub e₁ ]) ⊑ prog-at c) (LI.sub-is op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ ep₁ xo l) hs)) ]′ d)
 
   -- A LANE'S BEGIN IS NAMED FOR ITS INSTANT.
   lane-named : ∀ {Q a b n} (xo : RO Q (out a)) → RV.Lane op Q a b (out (instEmit (mark begin) n)) → n ≡ nameOf b

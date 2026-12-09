@@ -97,7 +97,7 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   open Lanes {B} op Own (LaneMark laneStart) DoneMark act LaneEmit using (OC; oc-total; oc[]; oc-in; oc-out)
   open Queued m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (module CH; Hand; module Hand; queued-hand; module Base)
   open CombBegun m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (off-σ₁)
-  open CombFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (sub-past; lane-keeps-shuts; lane-keeps-done; lane-took-shuts; lane-took-done)
+  open CombFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (sub-past; lane-keeps-shuts; lane-keeps-done; lane-took-shuts; lane-took-done; prog-at)
   open BeginRead m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (opener-shown)
   open OpenerHot m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (module Climb)
   open LaneDead m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (HO; LH; LRow; l-end; Opener; begun; begin-proj; or-end; outer-begun-inst; Root; q-mark; q-skip; q-pin; begin-src; bh-lh; dead-at; done-row; ends-not; ho-h; kept-at; lane-begun; lane-ok; lane-reads; lane-row-shut; lanes-lead; last-of; l-shuts; o-close; o-done; o-lane; o-outer; ok-o; outer-begun-end; outer-kept; root-⊑; shift⁻; kept-past)
@@ -208,6 +208,20 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     → ∀ {yD eD} → (yD , eD) ∈ rx₀ → yE ≺ yD → nameOf Z′ ≡ n → ⊥
 
   postulate
+    -- A LANE ROW READING A BINDER'S END, PAST THE PREFIX, outside the exempt
+    -- instants, LEAVES THE PREFIX HOLDING THE INSTANT WHEN THE LANE'S
+    -- PROGRAM WAS SUBSCRIBED UNDER THAT END'S READER ROW and the binder's
+    -- tracker dropped within the prefix: the lane was queued, and the lane
+    -- whose `laneDone` there let it in handed it the routes it held
+    -- (`ended`), which only the queued lane's own burst end cuts
+    -- (`burstOver`).  The begin the lane holds may lie in the lane ahead.
+    queued-joined : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → LRow x → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
+                  → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x))
+                  → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → (h ⊕ [ sub e₁ ]) ⊑ (y ⊕ [ sub LS.J ])
+                  → (h ⊕ [ sub e₁ ]) ⊑ prog-at (sub-at xo l)
+                  → ∀ {n} → nameOf (y ⊕ [ sub LS.J ]) ≡ n → ∀ {yd rd} → (yd , Tr (pos Js) rd) ∈ rx₀ → Dropped yd (pos Js)
+                  → (∀ zs {k} → Proper (Ann (EnvHeld.bound eh Js)) k end → (Jt Js Td ⊕ zs) ≺ k) → Dry (St rx₀) n → ⊥
+
     -- A BINDER'S VISIBLE ROW OR END, OUTSIDE THE EXEMPT INSTANTS, FOLLOWS A
     -- BEGIN OF ITS NAME IN ITS INSTANT: the row answers a carried row of the
     -- binder's source, which `Bound.held` covers (`OpensHeld.opens-held`).
@@ -235,19 +249,21 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   reader-begun : ∀ {Q a′ y x} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → LRow x → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
                → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → (h ⊕ [ sub e₁ ]) ⊑ (y ⊕ [ sub LS.J ])
                → ∀ {n} → nameOf (y ⊕ [ sub LS.J ]) ≡ n
-               → ¬ ¬ Σ Pos λ wb → RV.Lane op Q a′ wb (out (instEmit (mark begin) n)) × wb ≺ y
+               → ¬ ¬ ((Σ Pos λ wb → RV.Lane op Q a′ wb (out (instEmit (mark begin) n)) × wb ≺ y
                       × Σ Pos λ h₁ → Σ (AIE Y) λ a₁ → Ann (EnvHeld.bound eh Js) h₁ (out a₁) × instant h₁ ≡ instant h
-                      × (h₁ ⊕ [ sub e₁ ]) ⊑ (wb ⊕ [ sub LS.J ])
+                      × (h₁ ⊕ [ sub e₁ ]) ⊑ (wb ⊕ [ sub LS.J ]))
+                      ⊎ (h ⊕ [ sub e₁ ]) ⊑ prog-at (sub-at xo l))
   reader-begun {Q} {a′} {y} {x} xo l lr nx {Y} Js {h} aH {e₁} hz {n} nq κ = row lr
     where
       nx′ : ¬ ExI cs y
       nx′ ex = nx (pastI (pastI (pastI (pastI (pastI (exI-ext [ sub LS.J ] ex))))))
       nm : nameOf y ≡ n
       nm = trans (sym (nameOf-rl {y ⊕ [ sub LS.J ]} {y} ([ sub LS.J ] , refl))) nq
-      give : Σ Pos (λ wb → RV.Lane op Q a′ wb (out (instEmit (mark begin) (nameOf y))) × wb ≺ y
+      give : (Σ Pos (λ wb → RV.Lane op Q a′ wb (out (instEmit (mark begin) (nameOf y))) × wb ≺ y
                     × Σ Pos λ h₁ → Σ (AIE Y) λ a₁ → Ann (EnvHeld.bound eh Js) h₁ (out a₁) × instant h₁ ≡ instant h
-                    × (h₁ ⊕ [ sub e₁ ]) ⊑ (wb ⊕ [ sub LS.J ])) → ⊥
-      give (wb , lb , rest) = κ (wb , subst (λ k → RV.Lane op Q a′ wb (out (instEmit (mark begin) k))) nm lb , rest)
+                    × (h₁ ⊕ [ sub e₁ ]) ⊑ (wb ⊕ [ sub LS.J ])) ⊎ (h ⊕ [ sub e₁ ]) ⊑ prog-at (sub-at xo l)) → ⊥
+      give (inj₁ (wb , lb , rest)) = κ (inj₁ (wb , subst (λ k → RV.Lane op Q a′ wb (out (instEmit (mark begin) k))) nm lb , rest))
+      give (inj₂ hs)               = κ (inj₂ hs)
       row : LRow x → ⊥
       row (l-shuts sx) = lane-took-shuts xo l Js aH hz sx l nx′ give
       row l-end        = lane-took-done xo l Js aH hz l nx′ give
@@ -263,13 +279,15 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                  → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → (h ⊕ [ sub e₁ ]) ⊑ (y ⊕ [ sub LS.J ])
                  → ∀ {n} → nameOf (y ⊕ [ sub LS.J ]) ≡ n → ∀ {yd rd} → (yd , Tr (pos Js) rd) ∈ rx₀ → Dropped yd (pos Js)
                  → (∀ zs {k} → Proper (Ann (EnvHeld.bound eh Js)) k end → (Jt Js Td ⊕ zs) ≺ k)
-                 → ¬ ¬ Σ Row λ u → u ∈ rx₀ × Σ (LaneEmit Q u (instEmit (mark begin) n)) λ leb
+                 → ¬ ¬ ((Σ Row λ u → u ∈ rx₀ × Σ (LaneEmit Q u (instEmit (mark begin) n)) λ leb
                         → Σ Pos λ h₁ → Σ (AIE Y) λ a₁ → Ann (EnvHeld.bound eh Js) h₁ (out a₁) × instant h₁ ≡ instant h
-                        × (h₁ ⊕ [ sub e₁ ]) ⊑ (proj₁ (proj₂ leb) ⊕ [ sub LS.J ])
+                        × (h₁ ⊕ [ sub e₁ ]) ⊑ (proj₁ (proj₂ leb) ⊕ [ sub LS.J ]))
+                        ⊎ (h ⊕ [ sub e₁ ]) ⊑ prog-at (sub-at xo l))
   end-lane-begun rx₀ r₁ mt lr nx {Q} xo l Js aH {e₁} hz {n} nq {yd} yi dp early κ =
-    reader-begun xo l lr nx Js aH hz nq λ (wb , lb , wy , h₁ , a₁ , a1 , i1 , hb) →
-    lane-met (rx₀ ++ r₁) mt xo l lb wy λ (u , ui , uq , le) →
-      κ (u , pre-of rx₀ r₁ mt yi ui (subst (_≺ yd) (sym uq) (below dp a1 hb)) , le , h₁ , a₁ , a1 , i1 , subst ((h₁ ⊕ [ sub e₁ ]) ⊑_) (lq le uq) hb)
+    reader-begun xo l lr nx Js aH hz nq λ d → [ (λ (wb , lb , wy , h₁ , a₁ , a1 , i1 , hb) →
+      lane-met (rx₀ ++ r₁) mt xo l lb wy λ (u , ui , uq , le) →
+        κ (inj₁ (u , pre-of rx₀ r₁ mt yi ui (subst (_≺ yd) (sym uq) (below dp a1 hb)) , le , h₁ , a₁ , a1 , i1 , subst ((h₁ ⊕ [ sub e₁ ]) ⊑_) (lq le uq) hb)))
+      , (λ hs → κ (inj₂ hs)) ]′ d
     where
       below : Dropped yd (pos Js) → ∀ {h₁ a₁} → Ann (EnvHeld.bound eh Js) h₁ (out a₁) → ∀ {wb} → (h₁ ⊕ [ sub e₁ ]) ⊑ (wb ⊕ [ sub LS.J ])
             → (wb ⊕ [ sub LS.J ]) ≺ yd
@@ -304,9 +322,10 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
              → (∀ zs {k} → Proper (Ann (EnvHeld.bound eh Js)) k end → (Jt Js Td ⊕ zs) ≺ k) → Dry (St rx₀) n → ⊥
   end-joined rx₀ r₁ mt lr nx Js aH hz nq yi dp early d with row-emit (rx₀ ++ r₁) mt
   ... | Q , a , y , xo , refl , l =
-    end-lane-begun rx₀ r₁ mt lr nx xo l Js aH hz nq yi dp early λ (u , ui , leb , h₁ , a₁ , a1 , i1 , h1) →
+    end-lane-begun rx₀ r₁ mt lr nx xo l Js aH hz nq yi dp early λ e → [ (λ (u , ui , leb , h₁ , a₁ , a1 , i1 , h1) →
       dead-at rx₀ r₁ mt d nq (λ {c₀} → kept-past rx₀ r₁ mt nq xo l ui leb
-        (end-lane-unshut xo l lr nx Js aH hz a1 i1 h1) {c₀})
+        (end-lane-unshut xo l lr nx Js aH hz a1 i1 h1) {c₀}))
+      , (λ hs → queued-joined rx₀ r₁ mt lr nx xo l Js aH hz hs nq yi dp early d) ]′ e
 
   -- A LANE SUBSCRIBED AT AN OUTER VALUE MEETS THE VALUE'S OPEN BEFORE ANY
   -- ROW OF ITS OWN: the lane's rows lie past its subscription

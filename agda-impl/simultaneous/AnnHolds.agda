@@ -35,7 +35,7 @@ open import simultaneous.InstEmit using (instEmit; mark; value; begin; stop; ove
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.Relations using (Met)
-open import simultaneous.Routed using (Held; Ex; ExI; atI; pastI; exI-root; ex-exI; Carried; nm; cnt; nameOf; c-value; c-stop; c-over; c-done; c-end; cl-end; root-inj)
+open import simultaneous.Routed using (Held; Routing; Ex; ExI; atI; pastI; exI-root; ex-exI; Carried; nm; cnt; nameOf; c-value; c-stop; c-over; c-done; c-end; cl-end; root-inj)
 open import simultaneous.HeldReader using (sub-exI; ∈-exI)
 open import denotation.Position using (ix)
 open import simultaneous.Shut using (r₀)
@@ -339,3 +339,9 @@ module Holds {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
       ... | ()
       go mt′ (ann-just {e = instEmit (mark outerDone) _}) with Held.routing HS (sw mt′)
       ... | ()
+
+  -- A BINDER'S MARK IS A ROUTING MARK: its source's (`ann-row`), which
+  -- routes no other (`Held.routing`).
+  ann-routing : ∀ {h r m n} → Ann b h (out (r , just (instEmit (mark m) n))) → Routing m
+  ann-routing ah with ann-row b ah
+  ... | pr , _ , _ , mt , _ , _ , ann-just = Held.routing HS (proj₁ (run-row mt (∈-++⁺ʳ pr (here refl))))

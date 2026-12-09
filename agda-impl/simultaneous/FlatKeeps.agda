@@ -70,6 +70,11 @@ module KeepsComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     -- end, follows the count's fall past a begin under the binder's row
     -- of that instant. `CombDrop.shut` exempts the subscription's instant;
     -- here the binder's end, not the subscription, places the row.
+    -- DEAD ROUTE: exempting the subscription's instant in `Keeps` itself
+    -- only moves this to the lane level, where a lane program subscribed
+    -- in the instant a binder ends there is a real run. Narrowing the
+    -- shut's exemption to the subscription's burst fails too: its dead
+    -- ends read the whole instant (`exI-root`).
     kept-own : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁ y e} → (h ⊕ [ sub e₁ ]) ⊑ y → Leaves e
         → ∀ {h₁ a₁} → Ann (EnvHeld.bound eh Js) h₁ (out a₁) → instant h₁ ≡ instant h → ∀ {yb} → (h₁ ⊕ [ sub e₁ ]) ⊑ yb
         → ∀ {rx} → Met M rx → ∀ r₁ r₂ → outRows op init rx ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0
