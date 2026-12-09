@@ -405,17 +405,17 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
       ...   | inj₁ eq = nP (⊑-trans {y} yx′ (subst (x ⊑_) (sym eq) (⊑-snoc⁺ x)))
       ...   | inj₂ v′ = κ v′ yx′
 
-      no-val : ∀ {a′ n} → FitsI (kq qe) (out (instEmit (value a′) n)) → ⊥
-      no-val ()
+      no-vl : ∀ {a′ n} → FitsI (kq qe) (out (instEmit (value a′) n)) → ⊥
+      no-vl ()
 
-      no-end : ∀ {Z} → FitsI {Z} (kq qe) end → ⊥
-      no-end ()
+      no-fin : ∀ {Z} → FitsI {Z} (kq qe) end → ⊥
+      no-fin ()
 
       at-outer : ∀ r {a′ n} → σ₁ r (out (instEmit (value a′) n)) → W⁼ LH (p₀₀ ⊕ [ ix 1 ]) (r ⊕ [ sub (p₀₀ ⊕ [ ix 1 ]) ])
                → y ⊑ (r ⊕ [ sub (p₀₀ ⊕ [ ix 1 ]) ]) → ⊥
       at-outer r σr v ys with ⊑-snoc r ys
       ... | inj₂ eq = nw⁼ v eq
-      ... | inj₁ yr = no-val (proj₁ (outer-echo (kq qe) hh not-sub off σr yr))
+      ... | inj₁ yr = no-vl (proj₁ (outer-echo (kq qe) hh not-sub off σr yr))
 
       asc : ∀ x → x ⊕ (sub (p₀₀ ⊕ [ ix 1 ]) ∷ ix 1 ∷ ix 0 ∷ []) ≡ ((x ⊕ [ sub (p₀₀ ⊕ [ ix 1 ]) ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ]
       asc x = sym (trans (⊕-assoc (x ⊕ [ sub (p₀₀ ⊕ [ ix 1 ]) ]) [ ix 1 ] [ ix 0 ]) (⊕-assoc x [ sub (p₀₀ ⊕ [ ix 1 ]) ] (ix 1 ∷ ix 0 ∷ [])))
@@ -428,7 +428,7 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
           λ v₁ y₁ → peel (r ⊕ [ sub (p₀₀ ⊕ [ ix 1 ]) ]) plain-ix v₁ y₁ (at-outer r σr)
 
       ne : ∀ {Q′ a′ c′} (x : RO Q′ (out a′)) (l′ : RV.Lane op Q′ a′ c′ end) → (y ⊑ sub-at x l′ → ⊥) → y ⊑ c′ → ⊥
-      ne x l′ nl yc = no-end (proj₁ (lane-echo x (kq qe) hh (λ l″ → subst (λ z → ¬ (y ⊑ z)) (CH.sub-one op x l′ l″) nl) not-sub off l′ yc))
+      ne x l′ nl yc = no-fin (proj₁ (lane-echo x (kq qe) hh (λ l″ → subst (λ z → ¬ (y ⊑ z)) (CH.sub-one op x l′ l″) nl) not-sub off l′ yc))
 
   -- No binder row is a row of the scan.
   m-not-bh : ∀ {q e₀ h} → M q e₀ → BH h → h ≡ q → ⊥
