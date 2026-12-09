@@ -75,6 +75,12 @@ module KeepsComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     --   subscribed in the instant a binder ends there is a real run.
     -- DEAD ROUTE: narrowing the shut's exemption to the subscription's
     --   burst.  Its dead ends read the whole instant (`exI-root`).
+    -- DEAD ROUTE: re-running the shut on the binder's rows past the
+    --   subscription's burst.  Its zero branch needs only the source
+    --   rows' bursts (`Ex`), but its re-begin branch reaches the trigger's
+    --   and lanes' rows of the instant through `Held.shut`, which exempts
+    --   their subscription's whole instant, and `LaneDrop` refutes the
+    --   timer rooted at the trigger's subscription by that exemption.
     kept-own : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁ y e} → (h ⊕ [ sub e₁ ]) ⊑ y → Leaves e
         → ∀ {h₁ a₁} → Ann (EnvHeld.bound eh Js) h₁ (out a₁) → instant h₁ ≡ instant h → ∀ {yb} → (h₁ ⊕ [ sub e₁ ]) ⊑ yb
         → ∀ {rx} → Met M rx → ∀ r₁ r₂ → outRows op init rx ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0

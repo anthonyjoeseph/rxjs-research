@@ -38,7 +38,7 @@ import simultaneous.InstEmit as Marks
 open import simultaneous.SObs using (SObs; plain; lone; module Elaborate)
 open import simultaneous.Routed using (Held; Valued; opos; nm; nameOf; Carried; c-value; c-stop; c-over; c-done; r-begin; r-stop; r-over; r-subscribed; r-completed; Ex)
 open import simultaneous.Shut using (r₀)
-open import simultaneous.Instants using (_≺ⁱ_; frame-least; ≺-instant)
+open import simultaneous.Instants using (_≺ⁱ_; frame-least; ≺-instant; frame-below)
 open import simultaneous.Reaching using (reach-row)
 open import simultaneous.Held using (held)
 open import simultaneous.HeldConnect using (⊑-≼)
@@ -314,12 +314,6 @@ stamp-at o {k} {x} xk = at (reach-row o xk tt)
     at : (Σ _ λ rs → Met (elaborated o) (rs ++ [ (k , out x) ]))
        → Σ _ λ rs → Met (elaborated o) (rs ++ [ (k , out x) ]) × NameOk (lastBegin root (values rs)) x
     at (rs , m) = rs , m , stamps-at root (values rs) (subst (Stamps root) (values-++ rs [ (k , out x) ]) (stamps-of o m))
-
--- Before a frame position, only the frame.
-frame-below : ∀ {q k} → q ≺ k → instantOf k ≡ frame → instantOf q ≡ frame
-frame-below {q} {k} qk fr with instantOf q ≟ⁱ instantOf k
-... | yes e = trans e fr
-... | no ne = ⊥-elim (frame-least (subst (λ i → instantOf q ≺ⁱ i) fr (≺-instant q k qk ne)))
 
 -- Before a frame row every begin is the frame's: the last names the root.
 frame-prefix : ∀ {A} (o : SObs [] A) {k e} rs → Met (elaborated o) (rs ++ [ (k , e) ]) → instantOf k ≡ frame
