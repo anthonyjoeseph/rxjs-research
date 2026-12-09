@@ -275,15 +275,15 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
             → ¬ (h ⊑ (c ⊕ [ ix 1 ])) → (∀ {y} → Binders Γ (Off (λ j → Ann (EnvHeld.bound eh j)) k h) y → ⊥)
             → ∀ {y e′} → RV.Lane op Q a y e′ → h ⊑ y → FitsI k e′ × ¬ Closes e′
   lane-echo {Q} {a} xo k {h} hh nl nh₀ off {e′ = e′} l hy =
-    let fi = fitsI-of e′ (lane-sends xo (echo-sort k h) (off-fits k off) outer own (λ k′ → k′ hh) l hy) in fi , closes-not fi
+    let fi = fitsI-of e′ (lane-sends xo (echo-sort k h) (off-fits k off) outer-fit own-fit (λ k′ → k′ hh) l hy) in fi , closes-not fi
     where
-      outer : ∀ {c′ e y′} → σ₁ c′ e → c′ ⊑ y′ → h ⊑ y′ → FitsS k (shape e)
-      outer {c′} σc cy hy′ with ⊑-cmp h c′ hy′ cy
+      outer-fit : ∀ {c′ e y′} → σ₁ c′ e → c′ ⊑ y′ → h ⊑ y′ → FitsS k (shape e)
+      outer-fit {c′} σc cy hy′ with ⊑-cmp h c′ hy′ cy
       ... | inj₁ hc = fitsS-of (proj₁ (outer-echo k hh nh₀ off σc hc))
       ... | inj₂ ch = ⊥-elim (proj₂ (ok-step c ok₀′) (inj₂ (bh-env hh)) (InvAt.world I₁ (proj₁ σc)) (⊑-inside ch))
 
-      own : ∀ {k′ e₀} (l′ : RV.Lane op Q a k′ e₀) → ∀ {y′} sh → NoWrap sh → W (λ _ → ⊥) (sub-at xo l′) y′ → h ⊑ y′ → FitsS k sh
-      own l′ _ _ w hw = ⊥-elim (own-clear (proj₂ (lane-ok xo l′)) (bh-lh hh) (nl l′) w hw)
+      own-fit : ∀ {k′ e₀} (l′ : RV.Lane op Q a k′ e₀) → ∀ {y′} sh → NoWrap sh → W (λ _ → ⊥) (sub-at xo l′) y′ → h ⊑ y′ → FitsS k sh
+      own-fit l′ _ _ w hw = ⊥-elim (own-clear (proj₂ (lane-ok xo l′)) (bh-lh hh) (nl l′) w hw)
 
   postulate
     -- A BINDER'S OWN ROWS UNDER ITS OWN QUIET ROW of a timer binder's
