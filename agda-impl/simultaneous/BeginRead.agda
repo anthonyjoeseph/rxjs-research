@@ -39,7 +39,7 @@ open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; W; _
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≺-≼-≺; ≼-antisym)
 open import simultaneous.SObs using (lone; module Elaborate; outerB; laneB; closeB)
 open import simultaneous.InstEmit using (Mark; instEmit; mark; value; begin; completed; laneDone; outerDone; outerOpen)
-open import simultaneous.Routed using (Held; Routing; Early; Placed; ExI; atI; pastI; nm; name-inst; Routing)
+open import simultaneous.Routed using (Held; Routing; Early; Placed; ExI; atI; pastI; nm; name-inst)
 open import simultaneous.Counts using (s-value; s-done)
 open import simultaneous.LaneSplit using (Ln)
 open import simultaneous.AnnHolds using (Vis; v-value; v-end; module Holds)
