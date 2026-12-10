@@ -30,14 +30,14 @@ open import denotation.EmissionSet using (EmissionSet; Ev; hot; enter; DenEnv; o
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; W; W⁼; world-after; world-after⁼; Real; real-last; real-init; _⊑_; ⊑-inside; ⊑-cmp; ⊑-trans; ⊑-snoc; ⊑-snoc⁺;
   ⊑-refl; ⊑-≼; ok-step; ⊕-injˡ; ⊕-injʳ; ⊕-assoc; ⊕-identityʳ; inW; step; join; plain-ix; plain-last; plain-sub; step≢root; lead; l-root; l-in; l-hot;
   shape; sh-root; sh-plain; sh-sub; sh-timer) renaming (here to here⁼)
-open import denotation.Laws.Modulus using (≺-≼-≺; ≼-≺-≺; ≼-trans; ≺-irrefl; ≺-trans; ≺-ext)
+open import denotation.Laws.Modulus using (≺-≼-≺; ≼-≺-≺; ≺-irrefl; ≺-trans; ≺-ext)
 open import denotation.Laws.Worlds using (inside-⊑)
 open import denotation.Laws.Worlds.Leaves using (out-inj)
 open import simultaneous.SObs using (lone; module Elaborate; Flat; Branch; outerB; laneB; closeB)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
 open import simultaneous.ScanPast using (run-catch)
-open import simultaneous.Routed using (Held; Early; Placed; nameOf; nm; cnt; ExI; Ex; exI-root)
+open import simultaneous.Routed using (Held; Early; Placed; nameOf; nm; cnt; ExI; Ex; exI-root; Sync)
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.InstEmit using (instEmit; mark; begin; laneDone; value; outerDone; laneStart)
 open import simultaneous.FlatLanes using (BProj)
@@ -58,6 +58,10 @@ open import simultaneous.CombFirst using (module CombFirst)
 open import simultaneous.LaneDead using (module LaneDead)
 open import simultaneous.LaneHold using (module LaneHold)
 open import simultaneous.LaneTot using (module LaneTot; bproj-in)
+open import simultaneous.LaneQueued using (module Queued)
+open import simultaneous.TakeKit using (ix<last)
+open import simultaneous.LaneSplit using (Ln)
+open import simultaneous.HeldTake using (++-split′)
 open import simultaneous.LaneEpoch using (module Lanes)
 open import simultaneous.LaneHelp using (nonnil; open-begin; timer-later)
 open import simultaneous.WorldInst using (from; f-root; f-timer; f-hot)
@@ -90,13 +94,14 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   open Binds eh using (BR; BH; bh-env)
   open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
     using (met-before; late; g₃; I-M; I₁; I₃; ok₀′; mq′; toM; m-rows; under; done; b-lane; b-close; outer-shown; lane-shown; module OS; module LS; module CD; close-sent; close-marks; σ₁-after; end-free; named; done-before-end; outer-held-at; outer-before-done; σ₁-run; outer-sent)
-  open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (RO; module RV; fL; σ₃-lane; sub-at; shown-at; ro-row; ro-at; done-ends; LaneMark; DoneMark; act; OpenMark) renaming (Own to LOwn)
+  open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (RO; module RV; fL; σ₃-lane; sub-at; shown-at; ro-row; ro-at; done-ends; done-one; Row; LaneMark; DoneMark; act; OpenMark) renaming (Own to LOwn)
   open LaneRoutes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (σ₃-before; σ-join; lane-end-at; LaneEmit)
   open LastEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (ro-under; lane-before-end; odx; y-mark; Last; done-x)
   open CombEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
     using (Idle; OuterRan; module OuterRan; outer-ran; end-idle-by; od-one; ⊑-name; ⊑-inst; last-state)
   open LaneHold m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lanes-floor-at)
-  open LaneTot m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lanes-of; room-tot-at; room-opened; ro-inj)
+  open LaneTot m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lanes-of; room-tot-at; room-opened; ro-inj; hand-before)
+  open Queued m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Hand; queued-hand; module Hand) renaming (module Base to QB)
   open Lanes {B} op LOwn (LaneMark laneStart) DoneMark act LaneEmit using (oc-total)
   open CombFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lane-own-shuts; lane-own-done; sub-past; module CH)
   open CombBegun m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
@@ -136,47 +141,6 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   Begun : Pos → Pos → Set
   Begun h q = Σ Pos λ qb → Σ Branch λ br → M qb (out (just (inj₁ (br , instEmit (mark begin) (nameOf q))))) × qb ≺ q × qb ≺ h × KeptAt qb q
 
-  -- The lane down a queued lane's chain whose `laneDone` lies under `j`.
-  record Based {Q a′ k e} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ k e) (j : Pos) : Set where
-    field
-      {q₀ w₀ n₀} : Pos
-      {a₀}       : A
-      {kd₀}      : ℕ
-      x₀      : RO q₀ (out a₀)
-      ld₀     : RV.Lane op q₀ a₀ (w₀ ⊕ [ ix 0 ]) (out (instEmit (mark (laneDone kd₀)) n₀))
-      runs₀   : RV.Runs op q₀
-      uncut₀  : ∀ {k′} → Nl.¬ RV.CutAt op q₀ k′
-      under₀  : j ⊑ w₀
-      before₀ : (w₀ ⊕ [ ix 0 ]) ≺ sub-at xo l
-      how₀    : sub-at x₀ ld₀ ≡ q₀ ⊕ [ ix 1 ] ⊎ Nl.¬ j ⊑ sub-at x₀ ld₀
-
-  -- A QUEUED LANE, SUBSCRIBED UNDER A POINT NO LANE ENDS ON OR ABOVE,
-  -- FOLLOWS A LANE'S `laneDone` UNDER THAT POINT, the lane seated at its
-  -- value or subscribed off the point (`LaneChain.Chains.queued-foot`).
-  queue-base : ∀ {Q a′ k e} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ k e) → Nl.¬ sub-at xo l ≡ Q ⊕ [ ix 1 ]
-             → ∀ {j} → j ⊑ sub-at xo l → (∀ {q a c} → RO q (out a) → RV.Lane op q a c end → Nl.¬ c ⊑ j) → Based xo l j
-  queue-base xo l ns {j} hj ne = record
-    { x₀ = Ft.x₀ ; ld₀ = ld ; runs₀ = CH.runs-of op bq Ft.l₀ ; uncut₀ = CH.uncut-of op bq ; under₀ = jw
-    ; before₀ = ≺-≼-≺ {w₀ ⊕ [ ix 0 ]} {Ft.c₀} {sub-at xo l} wc
-                  (≼-trans {Ft.c₀} {Ft.c₀ ⊕ [ ix 1 ]} {sub-at xo l} (⊑-≼ (⊑-snoc⁺ Ft.c₀)) Ft.before₀)
-    ; how₀ = [ (λ se → inj₁ (trans (sym so) se)) , (λ nj → inj₂ (λ js → nj (subst (j ⊑_) (sym so) js))) ]′ Ft.how₀ }
-    where
-      bq = proj₂ (CH.bounded op xo l ns)
-      module Ft = CH.Foot (CH.queued-foot op xo l ns hj ne)
-      E = lane-end-at Ft.x₀ Ft.l₀
-      w₀ : Pos
-      w₀ = proj₁ E
-      ld = proj₁ (proj₂ (proj₂ (proj₂ E)))
-      ce : Ft.c₀ ≡ w₀ ⊕ [ last ]
-      ce = proj₂ (proj₂ (proj₂ (proj₂ E)))
-      jw : j ⊑ w₀
-      jw = [ (λ le → le) , (λ eq → ⊥-elim (ne Ft.x₀ Ft.l₀ (subst (_⊑ j) (sym (trans ce (sym eq))) (⊑-refl j)))) ]′
-             (⊑-snoc w₀ (subst (j ⊑_) ce Ft.under₀))
-      wc : (w₀ ⊕ [ ix 0 ]) ≺ Ft.c₀
-      wc = let (c , lc , _ , yc) = done-ends Ft.x₀ ld in subst ((w₀ ⊕ [ ix 0 ]) ≺_) (CH.end-one op Ft.x₀ lc Ft.l₀) yc
-      so : CH.subOf op Ft.x₀ Ft.l₀ ≡ sub-at Ft.x₀ ld
-      so = CH.sub-one op Ft.x₀ Ft.l₀ ld
-
   ann-early : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → Early h
   ann-early Js aH =
     let (w , (zs , eq) , sw) = ann-end (EnvHeld.bound eh Js) aH
@@ -206,25 +170,6 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       past-join {c} ci zc =
         ≺-irrefl {c} (≺-≼-≺ {c} {Z} {c} (≺-trans {c} {h} {Z} (≺-trans {c} {e₁} {h} (≺-≼-≺ {c} {p} {e₁} (proj₁ (proj₂ fr) ci) (world-after⁼ w (real-last h rz))) lt)
                                                 (≺-ext h [])) (⊑-≼ {Z} {c} zc))
-
-  postulate
-    -- The outer's begin, kept to an outer value, up to a row of a lane
-    -- queued down a chain from the lane seated at the value.
-    queue-seat-kept : ∀ {yb r v} → σ₁ yb (out (instEmit (mark begin) (nameOf r))) → σ₁ r (out v) → yb ≺ r → KeepIn T₀ yb r (out v)
-                    → ∀ {Q a′ y x j} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) (bs : Based xo l j)
-                    → sub-at (Based.x₀ bs) (Based.ld₀ bs) ≡ ro-at r ⊕ [ ix 1 ]
-                    → rootOf y ≡ rootOf p → M (y ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x)))) → KeptAt (yb ⊕ [ sub OS.J ]) (y ⊕ [ sub LS.J ])
-
-    -- A lane's begin, kept to its `laneDone`, up to a row of a lane queued
-    -- down a chain from it.  The drop's hand-off (`queued-hand`) needs its
-    -- row outside the exempt bursts only to keep the chain's base outside
-    -- the environment's `cs`; this consumer holds only the binder's
-    -- exemptions (`BEx`), so the hand-off needs that base fact separately.
-    queue-kept : ∀ {Q a′ y x j} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) (bs : Based xo l j)
-               → ∀ {wb} → RV.Lane op (Based.q₀ bs) (Based.a₀ bs) wb (out (instEmit (mark begin) (nameOf (Based.w₀ bs ⊕ [ ix 0 ]))))
-               → wb ≺ (Based.w₀ bs ⊕ [ ix 0 ])
-               → KeepIn (RV.Lane op (Based.q₀ bs) (Based.a₀ bs)) wb (Based.w₀ bs ⊕ [ ix 0 ]) (out (instEmit (mark (laneDone (Based.kd₀ bs))) (Based.n₀ bs)))
-               → rootOf y ≡ rootOf p → M (y ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x)))) → KeptAt (wb ⊕ [ sub LS.J ]) (y ⊕ [ sub LS.J ])
 
   -- THE LANES' LAST `laneDone` PAST THE CLOSER'S MARK, UNDER A JOIN OF A
   -- BINDER'S END in the flatMap's own instant, finds the scan at the
@@ -475,3 +420,94 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   ...   | a , b , e″ , eq with ∈-++⁻ rx₀ (subst ((r , e″) ∈_) (sym eq) (∈-++⁺ʳ a (here refl)))
   ...     | inj₂ i = k₁ rx₀ mx bi (∈-++⁺ˡ i) (trans at (sym nr)) sp t0
   ...     | inj₁ i = k₂ rx₀ mx (e″ , i) qi at sp t0
+
+  -- THE BASE OF A QUEUED LANE'S CHAIN (`LaneChain.Chains.base`), and the
+  -- `laneDone` it reads before its end.
+  module Queue {Q a′ y x} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) (ns : Nl.¬ sub-at xo l ≡ Q ⊕ [ ix 1 ]) where
+    opaque
+      B₀ : CH.Base op (sub-at xo l)
+      B₀ = CH.base op xo l ns
+
+      B₀-is : B₀ ≡ CH.base op xo l ns
+      B₀-is = refl
+
+    q₀ c₀ : Pos
+    q₀ = CH.Base.q₀ B₀
+    c₀ = CH.Base.c₀ B₀
+
+    a₀ : A
+    a₀ = CH.Base.a₀ B₀
+
+    x₀ : RO q₀ (out a₀)
+    x₀ = CH.Base.x₀ B₀
+
+    l₀ : RV.Lane op q₀ a₀ c₀ end
+    l₀ = CH.Base.l₀ B₀
+
+    -- Opaque: a position computed from it would otherwise run the chain.
+    opaque
+      E : Σ Pos λ w → Σ ℕ λ kd → Σ Pos λ n → RV.Lane op q₀ a₀ (w ⊕ [ ix 0 ]) (out (instEmit (mark (laneDone kd)) n)) × c₀ ≡ w ⊕ [ last ]
+      E = lane-end-at x₀ l₀
+
+    w₀ n₀ : Pos
+    w₀ = proj₁ E
+    n₀ = proj₁ (proj₂ (proj₂ E))
+
+    kd₀ : ℕ
+    kd₀ = proj₁ (proj₂ E)
+
+    ld₀ : RV.Lane op q₀ a₀ (w₀ ⊕ [ ix 0 ]) (out (instEmit (mark (laneDone kd₀)) n₀))
+    ld₀ = proj₁ (proj₂ (proj₂ (proj₂ E)))
+
+    ce : c₀ ≡ w₀ ⊕ [ last ]
+    ce = proj₂ (proj₂ (proj₂ (proj₂ E)))
+
+    runs₀ : RV.Runs op q₀
+    runs₀ = CH.runs-of op (proj₂ (CH.bounded op xo l ns)) ld₀
+
+    uncut₀ : ∀ {k′} → Nl.¬ RV.CutAt op q₀ k′
+    uncut₀ = CH.uncut-of op (proj₂ (CH.bounded op xo l ns))
+
+    -- The base's `laneDone` precedes its end, which the chain lies under.
+    before₀ : (w₀ ⊕ [ ix 0 ]) ≺ sub-at xo l
+    before₀ = ≺-≼-≺ {w₀ ⊕ [ ix 0 ]} {c₀} {sub-at xo l} (subst ((w₀ ⊕ [ ix 0 ]) ≺_) (sym ce) (ix<last w₀))
+                (⊑-≼ (CH.chain-⊑ (CH.Base.chain B₀)))
+
+    -- THE QUEUED LANE KEEPS THE BASE'S BEGIN, KEPT TO ITS `laneDone`, UP
+    -- TO ITS ROW: a cut holding the hand-off at the base's `laneDone`
+    -- (`queued-hand`) leaves its routes held (`hand-before`); one ahead of
+    -- it is the base's keep (`lane-kept`).
+    queue-kept : ∀ {wb} → RV.Lane op q₀ a₀ wb (out (instEmit (mark begin) (nameOf (w₀ ⊕ [ ix 0 ]))))
+               → KeepIn (RV.Lane op q₀ a₀) wb (w₀ ⊕ [ ix 0 ]) (out (instEmit (mark (laneDone kd₀)) n₀))
+               → M (wb ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , instEmit (mark begin) (nameOf (w₀ ⊕ [ ix 0 ]))))))
+               → M ((w₀ ⊕ [ ix 0 ]) ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , instEmit (mark (laneDone kd₀)) n₀))))
+               → Sync (sub-at xo l) y → Nl.¬ Ex cs (y ⊕ [ sub LS.J ])
+               → M (y ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x)))) → KeptAt (wb ⊕ [ sub LS.J ]) (y ⊕ [ sub LS.J ])
+    done-at : ∀ {B′ : CH.Base op (sub-at xo l)} → B′ ≡ B₀ → ∀ {y′ kd n}
+            → RV.Lane op (CH.Base.q₀ B′) (CH.Base.a₀ B′) y′ (out (instEmit (mark (laneDone kd)) n)) → y′ ≡ w₀ ⊕ [ ix 0 ]
+    done-at refl ld = done-one x₀ ld ld₀
+
+    queue-kept lb kp mb md sy nx mq rx₀ mx bi {e₀} qi at sp t0 with ∈-∃++ qi
+    ... | r₁ , r₂ , refl = handed (queued-hand (rx₀ ++ r₁) mt xo l ns sy nx) (sym B₀-is)
+      where
+        mt : Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂)
+        mt = subst (λ ev → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , ev) ∷ r₂))
+               (InvAt.func I-M (proj₁ (run-row∈ mx (∈-++⁺ʳ rx₀ (∈-++⁺ʳ r₁ (here refl))))) mq)
+               (subst (Met M) (sym (++-assoc rx₀ r₁ _)) mx)
+
+        -- The hand-off passed as a variable: its fields do not unfold.
+        handed : (H : Hand (rx₀ ++ r₁) (sub-at xo l) (y ⊕ [ sub LS.J ])) → QB.base (Hand.base H) ≡ B₀ → ⊥
+        handed H eb =
+          [ ahead , hand-before rx₀ r₁ mt H sp t0 ]′ (++-split′ rx₀ r₁ (Hand.r₁ H) (Hand.d H , out (Hand.xd H)) (Hand.r₂ H) (Hand.split H))
+          where
+            module Hd = Hand H
+
+            dq : Hd.d ≡ (w₀ ⊕ [ ix 0 ]) ⊕ [ sub LS.J ]
+            dq = trans (QB.at₀ Hd.base) (cong (_⊕ [ sub LS.J ]) (done-at eb (QB.ld₀ Hd.base)))
+
+            ahead : (Σ (List Row) λ m → Hd.r₁ ≡ rx₀ ++ m × r₁ ≡ m ++ (Hd.d , out Hd.xd) ∷ Hd.r₂) → ⊥
+            ahead (m , _ , e₂) =
+              lane-kept x₀ ld₀ lb kp mb md rx₀ mx bi
+                (∈-++⁺ˡ (subst (λ r → ((w₀ ⊕ [ ix 0 ]) ⊕ [ sub LS.J ] , out Hd.xd) ∈ r) (sym e₂)
+                   (∈-++⁺ʳ m (subst (λ k → (k , out Hd.xd) ∈ ((Hd.d , out Hd.xd) ∷ Hd.r₂)) dq (here refl)))))
+                (trans at (cong (λ i → nm (i ∙ [])) (trans (sym Hd.d-inst) (cong instantOf dq)))) sp t0

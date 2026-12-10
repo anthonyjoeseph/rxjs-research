@@ -26,14 +26,6 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-#### THE QUEUED LANES' KEEPS
-
-A queued lane's keep runs through its chain's base (`LaneChain.Chains.base`),
-which lies under the join; untried. Settled by bodies over `queued-hand` at
-that base, or a base whose `laneDone` falls outside the join.
-
-Members: `queue-seat-kept`, `queue-kept`.
-
 #### THE CONNECT'S SOURCE WORLD
 
 A connect's body row leaving under a join above one of its source's rows.

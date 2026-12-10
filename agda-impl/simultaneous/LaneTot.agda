@@ -59,7 +59,8 @@ open import simultaneous.HeldLaneRoutes using (module LaneRoutes)
 open import simultaneous.LaneQueued using (module Queued)
 open import simultaneous.LaneHold using (module LaneHold)
 open import simultaneous.FlatHeld using (past-app)
-open import simultaneous.HeldKeep using (Keeps; Along; OverIn; held-on; at-on; Named; names-of)
+open import simultaneous.HeldKeep using (Keeps; Along; OverIn; held-on; at-on; Named; names-of; spent-on)
+open import Data.Bool.Properties using (¬-not)
 open import simultaneous.HeldTake using (ex-ext)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; each; laneˢ; count; opening; Input; Out; react)
@@ -188,6 +189,31 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
           keeps (just (inj₁ (_ , instEmit (mark outerDone) _)))  _ _ _ = tt
           keeps (just (inj₁ (_ , instEmit (mark subscribed) _))) _ _ _ = tt
           keeps (just (inj₁ (_ , instEmit (mark completed) _)))  _ _ _ = tt
+
+  -- A HAND-OFF WHOSE `laneDone` LIES IN A PREFIX LEAVES THE SCAN PAST THE
+  -- PREFIX HOLDING, unspent: the routes handed stay held (`hand-on`).
+  hand-before : ∀ rx₀ r₁ {Z e r₂} → Met M ((rx₀ ++ r₁) ++ (Z , e) ∷ r₂) → ∀ {sb} (H : Hand (rx₀ ++ r₁) sb Z)
+              → Flat.spent (St rx₀) ≡ false → tot (St rx₀) ≡ 0
+              → (Σ (List Row) λ m′ → rx₀ ≡ Hand.r₁ H ++ (Hand.d H , out (Hand.xd H)) ∷ m′ × Hand.r₂ H ≡ m′ ++ r₁) → ⊥
+  hand-before rx₀ r₁ {Z} mt H sp₀ t0 (m′ , e₁ , e₂) =
+    hand-on (rx₀ ++ r₁) mt H m′ e₂ (Hd.held ⊤ (λ _ _ → tt) res) (λ _ → subst (λ S → Flat.spent (proj₁ S) ≡ false) pastA sp₀)
+      (subst (λ S → Flat.held (proj₁ S) ≡ 0) pastA (held-of {St rx₀} t0))
+    where
+      module Hd = Hand H
+
+      t≢f : true ≡ false → ⊥
+      t≢f ()
+
+      pastA : past op init rx₀ ≡ past op (react op (past op init Hd.r₁) Hd.xd) m′
+      pastA = trans (cong (past op init) e₁) (past-app op init Hd.r₁ (no-end (rx₀ ++ r₁) mt Hd.r₁ Hd.split))
+
+      named′ : Named (nameOf Z) ((Hd.d , out Hd.xd) ∷ m′)
+      named′ b {q} {x} c eq = Hd.named₂ b (c ++ r₁)
+        (trans (cong ((Hd.d , out Hd.xd) ∷_) e₂) (trans (cong (_++ r₁) eq) (++-assoc b ((q , out x) ∷ c) r₁)))
+
+      res : Live? Hd.r₁ ⊤
+      res _ = ¬-not λ e → t≢f (trans (sym (subst (λ S → Flat.spent (proj₁ S) ≡ true) (sym pastA)
+                (spent-on op (nameOf Z) (past op init Hd.r₁) ((Hd.d , out Hd.xd) ∷ m′) named′ Hd.at₁ e))) sp₀)
 
   -- IN A QUEUED LANE'S SUBSCRIBE BURST, THE SCAN IS AT ITS ROW'S INSTANT
   -- AND HOLDS THE ROUTES HANDED IT.
