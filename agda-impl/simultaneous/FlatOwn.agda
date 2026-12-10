@@ -240,7 +240,10 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
                   → KeptAt (wb ⊕ [ sub LS.J ]) q
 
     -- A lane's begin, kept to its `laneDone`, up to a row of a lane queued
-    -- down a chain from it.
+    -- down a chain from it.  The drop's hand-off (`queued-hand`) needs its
+    -- row outside the exempt bursts only to keep the chain's base outside
+    -- the environment's `cs`; this consumer holds only the binder's
+    -- exemptions (`BEx`), so the hand-off needs that base fact separately.
     queue-kept : ∀ {Q a′ y x j} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) (bs : Based xo l j)
                → ∀ {wb} → RV.Lane op (Based.q₀ bs) (Based.a₀ bs) wb (out (instEmit (mark begin) (nameOf (Based.w₀ bs ⊕ [ ix 0 ]))))
                → wb ≺ (Based.w₀ bs ⊕ [ ix 0 ])
