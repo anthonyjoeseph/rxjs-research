@@ -871,7 +871,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       hy = ⊑-trans {h ⊕ [ sub e₁ ]} hq qy
 
       ey : Early y
-      ey = subst Early (proj₂ hy) (early-inst (proj₁ hy) (early-inst [ sub e₁ ] eh′))
+      ey = subst Early (sym (proj₂ hy)) (early-inst (proj₁ hy) (early-inst [ sub e₁ ] eh′))
 
       pick : (n ≡ Flat.at st × Flat.spent st ≡ true) ⊎ (proj₂ (react op (past op init r₁) (just (inj₁ (br , instEmit (mark begin) n)))) ≡ instEmit (mark begin) n ∷ [])
            → ⊥
