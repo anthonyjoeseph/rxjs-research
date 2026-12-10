@@ -496,6 +496,13 @@ sends-connect m {Γ} {A = A} ρ s b hs hb env cs g eh S p ok fr ep bo own cl =
 -- the count's fall past a begin under the binder's row of that instant.
 -- The body's binders exempt the connect's instant; here the older
 -- binder's end, not the subscription, places the row.
+-- DEAD ROUTE: calling the body without the subscription in its list.
+--   The new binder's `Bound.under` lists its subscription, which
+--   `LaneRoot`'s unexemption reads for a reader of its subscribe burst.
+-- DEAD ROUTE: exempting, in `Keeps` and `Took`, only the instants the
+--   binder's own source is exempt for.  The connect's leaves vanish, but
+--   a flatMap's scan then owes every instant an inner connect subscribed
+--   in, which its source's `Held.shut` exempts, as it owes its own.
 postulate
   kept-conn-own : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
                 → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → ∀ p → Ok (Hots env) p → Fresh eh p → Early p
