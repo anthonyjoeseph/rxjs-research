@@ -442,7 +442,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
         mq₀ = proj₁ (run-row∈ mx (∈-++⁺ʳ rx₁ (here refl)))
         mq  = subst (λ z → M q (out z)) ex₁ mq₀
         hz  = sub-up h q (sub-up h (q ⊕ [ ix 1 ]) (subst ((h ⊕ [ sub e₁ ]) ⊑_) (sym (⊕-assoc q [ ix 1 ] [ ix j ])) hy) (λ ())) (λ ())
-        rq  = trans (sym (trans (rootOf-ext (q ⊕ [ ix 1 ]) [ ix j ]) (rootOf-ext q [ ix 1 ]))) ry
+        rq  = trans (sym (rootOf-ext q (ix 1 ∷ ix j ∷ []))) ry
     in λ κ → m-begun Js aH w lt hz rq mq ox (λ e → nx (exI-ext (ix 1 ∷ ix j ∷ []) e)) λ bg →
        scan-own Js aH w lt ry rx₁ mx mq₀ hz (ix 1 ∷ ix j ∷ [] , refl) yi bg κ
   own-at Js aH w lt hy ry lv nx mx yi (ended rx₁ {q} rx₂ refl) κ =
@@ -461,7 +461,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
            → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥
       keep ybh rs₁ rs₂ mt zc bi =
         comb-run m op src env′ P g₃ ok₃ mt λ (rx , mx , ext , eq) →
-          kept-own Js aH w lt hy ry lv ybh mx rs₁ ((rs₂ ++ [ (y , e) ]) ++ ext) (eq′ ext eq) zc bi (∈-++⁺ˡ (∈-++⁺ʳ rs₂ (here refl)))
+          kept-own Js aH w lt hy ry lv ybh mx rs₁ ((rs₂ ++ [ (y , e) ]) ++ ext) (eq′ {rx} ext eq) zc bi (∈-++⁺ˡ (∈-++⁺ʳ rs₂ (here refl)))
         where
           eq′ : ∀ {rx} ext → ((rs₁ ++ rs₂) ++ [ (y , e) ]) ++ ext ≡ outRows op init rx → outRows op init rx ≡ rs₁ ++ ((rs₂ ++ [ (y , e) ]) ++ ext)
           eq′ ext eq = trans (sym eq) (trans (cong (_++ ext) (++-assoc rs₁ rs₂ [ (y , e) ])) (++-assoc rs₁ (rs₂ ++ [ (y , e) ]) ext))
