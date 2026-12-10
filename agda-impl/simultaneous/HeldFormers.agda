@@ -35,7 +35,6 @@ open import Data.List.Properties using (foldl-++; ∷-injective; ++-conicalˡ; �
 open import Data.List.Membership.Propositional.Properties using (∈-++⁻)
 open import Relation.Binary.PropositionalEquality using (cong₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Bool using (T; not)
 open import simultaneous.Relations using (values-++; values)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Routed using (exI-ext)
