@@ -497,8 +497,8 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       seat (Nl.yes se) hs = at xo rn ld nc (inj₁ (se , hs)) hz wE wq
       seat (Nl.no ns)  hs =
         at B.x₀ B.runs₀ B.ld₀ B.uncut₀
-          [ (λ hs′ → [ (λ se → inj₁ (se , hs′)) , (λ nj → ⊥-elim (nj hs′)) ]′ B.how₀) , inj₂ ]′
-            (reader-moves (inW (lane-reads B.x₀ B.ld₀)) (⊑-trans {h ⊕ [ sub e₁ ]} B.under₀ (⊑-snoc⁺ B.w₀)) nh)
+          ([ (λ hs′ → [ (λ se → inj₁ (se , hs′)) , (λ nj → ⊥-elim (nj hs′)) ]′ B.how₀) , inj₂ ]′
+            (reader-moves (inW (lane-reads B.x₀ B.ld₀)) (⊑-trans {h ⊕ [ sub e₁ ]} B.under₀ (⊑-snoc⁺ B.w₀)) nh))
           B.under₀ (≺-trans {B.w₀ ⊕ [ ix 0 ]} {w₀ ⊕ [ ix 0 ]} {w₀ ⊕ [ last ]} wb wE) (≺-trans {B.w₀ ⊕ [ ix 0 ]} {w₀ ⊕ [ ix 0 ]} {q} wb wq)
         where
           module B = Based (queue-base xo ld ns hs (off-join Js aH))
