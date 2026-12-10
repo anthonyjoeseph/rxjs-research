@@ -46,15 +46,6 @@ with no begin of the body's before the end.
 
 Members: `own-conn-src`.
 
-#### THE READER'S LONE END
-
-A reader with no annotated begin to show between its subscription and its
-binder's end, in its own instant, replays one before the end. Open: its
-first annotated row lies short of the end, and that row's routes hold the
-instant open. Settled by that proof, or a lone end.
-
-Members: `read-join`.
-
 #### THE PARTS AT THE TREE'S BOUNDARIES
 
 A late row put past a tree boundary (`mg-o-pb`); then the lanes under

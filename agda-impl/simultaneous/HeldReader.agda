@@ -364,15 +364,16 @@ cur-run js pre {y} {e} {rs} {(y′ , e′) ∷ rsᵗ′} ((r , _) ∷ᵃ ra) wit
 ... | c′ , c , e₁ , e₂ , rc , ev , i =
   c′ , c , trans (cursor-++ nothing js ((y′ , e′) ∷ rsᵗ′)) e₁ , trans (cursor-++ nothing pre ((y , e) ∷ rs)) e₂ , rc , ev , i
 
+-- A row and its wrapping share a root.
+rl-root : ∀ {y′ y} → Rl y′ y → rootOf y′ ≡ rootOf y
+rl-root {y = y} (zs , refl) = rootOf-ext y zs
+
 module Reader {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ Gap b p) (ep : Early p) (okr : Ok (Hots (d ∷ᵉ []ᵉ)) p) where
 
   open SrcLaws b using (HS; IS; past; few-vis; live; shS)
 
   T′ : EmissionSet (IE X)
   T′ = enter (RD d) p
-
-  rt : ∀ {y′ y} → Rl y′ y → rootOf y′ ≡ rootOf y
-  rt {y = y} (zs , refl) = rootOf-ext y zs
 
   lift : ∀ {y} → Ex (s₀ b ∷ Bound.outer b) y → Ex (p ∷ cs) y
   lift {y} (here s) = there (∈-ex (Bound.under b (here refl))
@@ -410,7 +411,7 @@ module Reader {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ 
   ... | inj₁ (_ , (zs , refl) , s) = early-inst zs (Held.ends HS s)
   ... | inj₂ refl                  = early-inst [ last ] ep
 
-  module J = Join Rl rt exR exRI named (read-joined b p ng) HS
+  module J = Join Rl rl-root exR exRI named (read-joined b p ng) HS
 
   -- A READER KEEPS ITS SOURCE'S DEAD INSTANTS DEAD up to a row it leaves
   -- on, exempt only where its source is: the subscription's own burst
