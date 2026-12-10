@@ -161,12 +161,12 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- THE LAST `laneDone`, UNEXEMPT AND IN THE END'S INSTANT, finds the
   -- scan at its instant, and leaves routes held: past the closer's mark
   -- and before the end, no over of its instant precedes it.
-  last-state : ∀ r₁ {z n r₂ Q rx₂} → Met M ((r₁ ++ (z , out (odx n)) ∷ r₂) ++ (Q , end) ∷ rx₂) → ¬ Ex cs′ Q → (L : Last r₂)
-             → ¬ Ex cs′ (Last.dl L) → instantOf (Last.dl L) ≡ instantOf Q
+  last-state : ∀ r₁ {z n r₂ Q rx₂} → Met M ((r₁ ++ (z , out (odx n)) ∷ r₂) ++ (Q , end) ∷ rx₂) → (L : Last r₂)
+             → ¬ Ex cs (Last.dl L) → instantOf (Last.dl L) ≡ instantOf Q
              → Flat.at (proj₁ (past op init (r₁ ++ (z , out (odx n)) ∷ Last.pre L))) ≡ nameOf (Last.dl L)
              × ¬ Flat.held (proj₁ (past op init (r₁ ++ (z , out (odx n)) ∷ Last.pre L)))
                  + Last.kd L ⊓ Flat.lanes (proj₁ (past op init (r₁ ++ (z , out (odx n)) ∷ Last.pre L))) ≡ 0
-  last-state r₁ {z} {n} {r₂} {Q} {rx₂} mt nx L nd il = done-state ra post mt₂ nd ovf (z , n , mz , zd)
+  last-state r₁ {z} {n} {r₂} {Q} {rx₂} mt L nd il = done-state ra post mt₂ nd ovf (z , n , mz , zd)
     where
       open Last L
 
@@ -247,7 +247,7 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
           → instantOf (Last.dl L) ≡ instantOf Q × ¬ Ex cs′ (Last.dl L)
           → Flat.at (proj₁ (past op init (r₁ ++ (z , out (odx n)) ∷ Last.pre L))) ≡ nameOf Q
   last-at r₁ mt nx L (il , nd) =
-    trans (proj₁ (last-state r₁ mt nx L nd il)) (cong (λ I → nm (I ∙ [])) il)
+    trans (proj₁ (last-state r₁ mt L (λ e → nd (there (there (there (there (there e)))))) il)) (cong (λ I → nm (I ∙ [])) il)
 
   -- THE LAST `laneDone` LEAVES ROUTES HELD.
   last-holds : ∀ r₁ {z n r₂ Q rx₂} → Met M ((r₁ ++ (z , out (odx n)) ∷ r₂) ++ (Q , end) ∷ rx₂) → ¬ Ex cs′ Q → (L : Last r₂)
@@ -255,7 +255,7 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
              → ¬ Flat.held (proj₁ (past op init (r₁ ++ (z , out (odx n)) ∷ Last.pre L)))
                  + Last.kd L ⊓ Flat.lanes (proj₁ (past op init (r₁ ++ (z , out (odx n)) ∷ Last.pre L))) ≡ 0
   last-holds r₁ mt nx L (il , nd) =
-    proj₂ (last-state r₁ mt nx L nd il)
+    proj₂ (last-state r₁ mt L (λ e → nd (there (there (there (there (there e)))))) il)
 
   -- THE CLOSER SENDS ONE `outerDone`: its branch is subscribed at one
   -- place, and the mark lies one fixed step under the outer's one end.

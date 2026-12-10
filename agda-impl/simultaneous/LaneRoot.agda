@@ -255,7 +255,7 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       Wr = (Z , out (Ln x)) ∷ r₂
 
       H : Hand (rx₀ ++ r₁) (sub-at xo l) Z
-      H = queued-hand (rx₀ ++ r₁) mt xo l nq sy (λ e → nx (ex-exI e))
+      H = queued-hand (rx₀ ++ r₁) mt xo l nq sy (λ e → nx (ex-exI (there (there (there (there (there e)))))))
       module Hd = Hand H
 
       -- The hand-off read past the drop: where the base lane's instant began.

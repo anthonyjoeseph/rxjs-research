@@ -193,7 +193,7 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- AND HOLDS THE ROUTES HANDED IT.
   queued-state : ∀ rx₁ {y v rx₂} (Ov : Set) → Met M (rx₁ ++ (y ⊕ [ sub LS.J ] , out (Ln v)) ∷ rx₂)
                → ∀ {Q a} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out v)) → ¬ sub-at xo l ≡ Q ⊕ [ ix 1 ] → Sync (sub-at xo l) y
-               → OvBefore rx₁ (y ⊕ [ sub LS.J ]) Ov → Live? rx₁ Ov → ¬ Ex cs′ (y ⊕ [ sub LS.J ])
+               → OvBefore rx₁ (y ⊕ [ sub LS.J ]) Ov → Live? rx₁ Ov → ¬ Ex cs (y ⊕ [ sub LS.J ])
                → Flat.at (St rx₁) ≡ nameOf (y ⊕ [ sub LS.J ]) × ¬ Flat.held (St rx₁) ≡ 0
   queued-state rx₁ {y} Ov mt xo l nq sy ovf res nx =
     subst (λ S → Flat.at (proj₁ S) ≡ nameOf z) (sym past≡) (at-on op (nameOf z) o r₂ named-r at)
@@ -232,7 +232,7 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
               → ∀ {Q a} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out v)) → ¬ sub-at xo l ≡ Q ⊕ [ ix 1 ] → Sync (sub-at xo l) y
               → OvBefore rx₁ (y ⊕ [ sub LS.J ]) Ov → Live? rx₁ Ov → ¬ Ex cs′ (y ⊕ [ sub LS.J ])
               → Σ ℕ λ k → tot (St rx₁) ≡ suc k
-  lane-queued rx₁ Ov mt xo l nq sy ovf res nx = pos-tot λ z₀ → proj₂ (queued-state rx₁ Ov mt xo l nq sy ovf res nx) (held-of {St rx₁} z₀)
+  lane-queued rx₁ Ov mt xo l nq sy ovf res nx = pos-tot λ z₀ → proj₂ (queued-state rx₁ Ov mt xo l nq sy ovf res (λ e → nx (there (there (there (there (there e))))))) (held-of {St rx₁} z₀)
 
   -- The real flatMap's outer holds each outer row once.
   ro-inj : ∀ r r′ → ro-at r ≡ ro-at r′ → r ≡ r′
@@ -484,7 +484,7 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- queued lane's burst, those handed it.  A lane subscribed at its value
   -- has its burst before the mark.
   done-state : ∀ rx₁ {q kd nl} r {z′ e′ rx₂} → Met M (rx₁ ++ (q , out (Ln (instEmit (mark (laneDone kd)) nl))) ∷ (r ++ (z′ , e′) ∷ rx₂))
-             → ¬ Ex cs′ q → OvBefore rx₁ q ⊥ → (Σ Pos λ k → Σ Pos λ n → M k (out (Tg closeB (instEmit (mark outerDone) n))) × k ≺ q)
+             → ¬ Ex cs q → OvBefore rx₁ q ⊥ → (Σ Pos λ k → Σ Pos λ n → M k (out (Tg closeB (instEmit (mark outerDone) n))) × k ≺ q)
              → Flat.at (St rx₁) ≡ nameOf q × ¬ Flat.held (St rx₁) ℕ.+ kd ℕ.⊓ Flat.lanes (St rx₁) ≡ 0
   done-state rx₁ {q} {kd} {nl} r {z′} {e′} {rx₂} mt nx ovf (k , _ , mk , kq) with row-emit rx₁ mt
   ... | Q , a , y , xo , refl , l with sync? (sub-at xo l) y
@@ -510,7 +510,7 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       told : ∀ {c} → OC Q rx₁ c → proj₁ c ≡ nameOf (y ⊕ [ sub LS.J ]) × ¬ proj₂ c ≡ 0
       told oc =
         let (j , e) = lane-done-own xo l (lane-rows oc) (own-snoc rx₁ mt xo oc le) ns
-                        (λ ex → nx (there (there (there (there (there (ex-ext [ sub LS.J ] ex)))))))
+                        (λ ex → nx (ex-ext [ sub LS.J ] ex))
             c≡ = trans (sym (cnt-lane oc)) e
         in trans (cong proj₁ c≡) (cong nm (sym (rootOf-ext y [ sub LS.J ]))) , λ z₀ → 0≢suc (trans (sym z₀) (cong proj₂ c≡))
 

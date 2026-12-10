@@ -26,22 +26,15 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-#### THE FLATMAP'S OWN INSTANT, THE LANES' LAST END
+#### THE FLATMAP'S OWN INSTANT, THE ENVIRONMENT'S BURSTS
 
-At the lanes' last `laneDone` past the closer's mark, under a join of a
-binder's end, the scan is at the end's instant and holds routes. `done-state`
-proves it unexempt; open: the lane's own count from its kept begin
-(`lane-own-done`, `kept-past`) in place of `told`, and a queued lane's burst.
+Under a join of a binder's end in the flatMap's own instant, no environment
+burst holds a row the binder does not exempt (`own-cs-free`); untried. The
+queued lanes' keeps also need the chain's base outside those bursts, which
+that fact gives once `queued-hand` is applied at the base. Settled by
+`own-cs-free`'s proof, or an environment burst synchronous with such a row.
 
-Members: `last-state-own`.
-
-#### THE FLATMAP'S OWN INSTANT, QUEUED
-
-A begin kept up to a row of a queued lane's chain. The hand-off
-(`queued-hand`) needs the chain's base outside the environment's bursts,
-which the binder's exemptions alone do not give. Settled by that base fact.
-
-Members: `queue-seat-kept`, `queue-kept`.
+Members: `own-cs-free`, `queue-seat-kept`, `queue-kept`.
 
 #### THE CONNECT'S SOURCE WORLD
 

@@ -660,7 +660,7 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       in-burst ins = [ past-drop , hand-before rx₀ r₁ mt H d ]′ (++-split′ rx₀ r₁ (Hand.r₁ H) (Hand.d H , out (Hand.xd H)) (Hand.r₂ H) (Hand.split H))
         where
           H : Hand (rx₀ ++ r₁) (sub-at xo l) (y ⊕ [ sub LS.J ])
-          H = queued-hand (rx₀ ++ r₁) mt xo l nsq (ins , ry) (λ e → nx (ex-exI e))
+          H = queued-hand (rx₀ ++ r₁) mt xo l nsq (ins , ry) (λ e → nx (ex-exI (there (there (there (there (there e)))))))
 
           past-drop : (Σ (List Row) λ m′ → Hand.r₁ H ≡ rx₀ ++ m′ × r₁ ≡ m′ ++ (Hand.d H , out (Hand.xd H)) ∷ Hand.r₂ H) → ⊥
           past-drop (m′ , _ , e₂) =

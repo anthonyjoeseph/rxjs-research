@@ -36,7 +36,7 @@ open import simultaneous.SObs using (lone; module Elaborate; Flat; Branch; outer
 open import simultaneous.Relations using (Met)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
 open import simultaneous.ScanPast using (run-catch)
-open import simultaneous.Routed using (Held; Early; Placed; nameOf; nm; cnt; ExI)
+open import simultaneous.Routed using (Held; Early; Placed; nameOf; nm; cnt; ExI; Ex; exI-root)
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.InstEmit using (instEmit; mark; begin; laneDone; value; outerDone; laneStart)
 open import simultaneous.FlatLanes using (BProj)
@@ -93,7 +93,7 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   open LaneRoutes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (σ₃-before; σ-join; lane-end-at; LaneEmit)
   open LastEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (ro-under; lane-before-end; odx; y-mark; Last; done-x)
   open CombEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
-    using (Idle; OuterRan; module OuterRan; outer-ran; end-idle-by; od-one; ⊑-name; ⊑-inst)
+    using (Idle; OuterRan; module OuterRan; outer-ran; end-idle-by; od-one; ⊑-name; ⊑-inst; last-state)
   open LaneHold m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lanes-floor-at)
   open LaneTot m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lanes-of; room-tot-at; room-opened; ro-inj)
   open Lanes {B} op LOwn (LaneMark laneStart) DoneMark act LaneEmit using (oc-total)
@@ -185,16 +185,10 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- the route's own stream keeps the begin up to the row's source row, in
   -- the flatMap's own instant.  One per way a row reaches its begin.
   postulate
-    -- THE LANES' LAST `laneDone` PAST THE CLOSER'S MARK, UNDER A JOIN OF A
-    -- BINDER'S END in the flatMap's own instant, finds the scan at the
-    -- source's end's instant, holding routes: its own lane's, which it
-    -- tells, or, in a queued lane's burst, those handed it.  The unexempt
-    -- counterpart is `done-state`.
-    last-state-own : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
-                   → ∀ r₁ {z n r₂ Q rx₂} → Met M ((r₁ ++ (z , out (odx n)) ∷ r₂) ++ (Q , end) ∷ rx₂) → (L : Last r₂)
-                   → (h ⊕ [ sub e₁ ]) ⊑ Last.dl L → (h ⊕ [ sub e₁ ]) ⊑ Q → rootOf Q ≡ rootOf p → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) Q
-                   → Flat.at (St (r₁ ++ (z , out (odx n)) ∷ Last.pre L)) ≡ nameOf Q
-                     × Nl.¬ Flat.held (St (r₁ ++ (z , out (odx n)) ∷ Last.pre L)) + Last.kd L ⊓ Flat.lanes (St (r₁ ++ (z , out (odx n)) ∷ Last.pre L)) ≡ 0
+    -- NO ENVIRONMENT BURST HOLDS A ROW UNDER A JOIN OF A BINDER'S END in
+    -- the flatMap's own instant, outside the binder's exemptions.
+    own-cs-free : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
+                → ∀ {y} → (h ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf p → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y → Nl.¬ Ex cs y
 
     -- The outer's begin, kept to an outer value, up to a row of a lane
     -- queued down a chain from the lane seated at the value.
@@ -213,6 +207,27 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
                → wb ≺ (Based.w₀ bs ⊕ [ ix 0 ])
                → KeepIn (RV.Lane op (Based.q₀ bs) (Based.a₀ bs)) wb (Based.w₀ bs ⊕ [ ix 0 ]) (out (instEmit (mark (laneDone (Based.kd₀ bs))) (Based.n₀ bs)))
                → rootOf y ≡ rootOf p → M (y ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x)))) → KeptAt (wb ⊕ [ sub LS.J ]) (y ⊕ [ sub LS.J ])
+
+  -- THE LANES' LAST `laneDone` PAST THE CLOSER'S MARK, UNDER A JOIN OF A
+  -- BINDER'S END in the flatMap's own instant, finds the scan at the
+  -- source's end's instant, holding routes: no environment burst holds it
+  -- (`own-cs-free`), so the unexempt reading applies (`last-state`).
+  last-state-own : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
+                 → ∀ r₁ {z n r₂ Q rx₂} → Met M ((r₁ ++ (z , out (odx n)) ∷ r₂) ++ (Q , end) ∷ rx₂) → (L : Last r₂)
+                 → (h ⊕ [ sub e₁ ]) ⊑ Last.dl L → (h ⊕ [ sub e₁ ]) ⊑ Q → rootOf Q ≡ rootOf p → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) Q
+                 → Flat.at (St (r₁ ++ (z , out (odx n)) ∷ Last.pre L)) ≡ nameOf Q
+                   × Nl.¬ Flat.held (St (r₁ ++ (z , out (odx n)) ∷ Last.pre L)) + Last.kd L ⊓ Flat.lanes (St (r₁ ++ (z , out (odx n)) ∷ Last.pre L)) ≡ 0
+  last-state-own Js {h} aH {e₁} w lt r₁ {Q = Q} mt L hd hq rq nx =
+    let st = last-state r₁ mt L (own-cs-free Js aH w lt hd (trans dq rq) (λ e → nx (exI-root dq e))) (trans (⊑-inst hd) (sym (⊑-inst hq)))
+    in trans (proj₁ st) (trans (⊑-name hd) (sym (⊑-name hq))) , proj₂ st
+    where
+      Z = h ⊕ [ sub e₁ ]
+
+      jr : ∀ {x} → Z ⊑ x → rootOf x ≡ rootOf Z
+      jr (vs , refl) = rootOf-ext Z vs
+
+      dq : rootOf (Last.dl L) ≡ rootOf Q
+      dq = trans (jr hd) (sym (jr hq))
 
   -- An outer begin the source met lies in the outer rows it projects.
   outer-in : ∀ {rx rs w n} → BProj outerB (opening {A} {B}) OS.J rx rs
