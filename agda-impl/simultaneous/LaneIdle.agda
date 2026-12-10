@@ -124,6 +124,11 @@ flat-of-from : ∀ m {Γ X Y} op (g : X → Obs Timeline Γ Y) (xs : List X) (ρ
 flat-of-from nothing  op g xs ρ p r = r
 flat-of-from (just _) op g xs ρ p r = r
 
+met-flat-of-to : ∀ m {Γ X Y} op (g : X → Obs Timeline Γ Y) (xs : List X) (ρ : DenEnv Γ) p {rs}
+               → Met (enter (ev m (flatMap op g (of xs)) ρ) p) rs → Met (enter (Op.flatMap op (λ c → ev m (g c) ρ) (Op.of xs)) p) rs
+met-flat-of-to nothing  op g xs ρ p r = r
+met-flat-of-to (just _) op g xs ρ p r = r
+
 -- A bounded merge's lane over an `of` is the same lane read either way.
 sub-of-to : ∀ m {Γ X Y} n (G : X → Den Y) (xs : List X) (ρ : DenEnv Γ) p {i q s a}
           → Bounded.Sub n G (enter (ev m (of xs) ρ) p) i q s a → Bounded.Sub n G (enter (Op.of xs) p) i q s a
@@ -296,6 +301,12 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
     -- its values shown as they are.
     sh-shown : ∀ {s′} → Runs s′ → ∀ {q v} → Prog s′ q (out v) → Sh q (out v)
     sh-shown rn r = flat-of-from m (mergeᶠ (just 1)) (x a lanePart) (true ∷ false ∷ []) env′ Q (CC.lift (to-s₁ rn r))
+
+    -- A RUN OF THE READING IS ITS PROGRAM'S, moved: the share's, which is
+    -- its concat's, whose runs are the program's.
+    rd-prog : ∀ {rs′} → Met HR.Rd rs′ → Σ _ λ rs → Met (Prog C0.s₁) rs × rs′ ≡ L.map HR.shR rs
+    rd-prog mr = let (rs , ms , eq) = HR.run-back HR.none mr in
+      rs , CC.back (met-flat-of-to m (mergeᶠ (just 1)) (x a lanePart) (true ∷ false ∷ []) env′ Q ms) , eq
 
     -- EACH ROW OF THE READING BUT ITS END LIES AT A ROW OF THE MERGE.  The
     -- end, the frame's connected piece's, hands the frame to its queued
@@ -543,8 +554,8 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
     -- THE SHARE ENDS AT ITS PROGRAM'S END, OR AT ITS OUTER'S, in the
     -- subscribing burst: never at its blocker's, which the program starts
     -- past.
-    sh-prog-end : ∀ {E} → Sh E end → Σ Pos λ c → Prog C0.s₁ c end × c ≼ E × (E ≡ c ⊎ Sync s E)
-    sh-prog-end {E} se = c , pc , cE , at jt cE
+    sh-prog-at : ∀ {E} → Sh E end → Σ Pos λ c → Prog C0.s₁ c end × c ≼ E × (E ≡ c ⊎ E ≡ Q ⊕ [ last ])
+    sh-prog-at {E} se = c , pc , cE , at jt cE
       where
         jt : BQ.JoinT E end
         jt = proj₁ (flat-to m (mergeᶠ (just 1)) (x a lanePart) (of (true ∷ false ∷ [])) env′ Q se)
@@ -584,13 +595,18 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
         ...   | refl = ≺-irrefl {E′} (≺-≼-≺ {E′} {c} {E′}
                   (T2.End.c₀c₁ {E′} {c} {s′} aft (λ e′ → BoundedI.lane-end okQ 1 fc fi Io T2.sub₀ e′ aft) St (proj₂ (proj₂ (proj₂ ln)))) cE′)
 
-        at : ∀ {E′} → BQ.JoinT E′ end → c ≼ E′ → E′ ≡ c ⊎ Sync s E′
+        at : ∀ {E′} → BQ.JoinT E′ end → c ≼ E′ → E′ ≡ c ⊎ E′ ≡ Q ⊕ [ last ]
         at (BQ.oend x′ _) _ with T2.o-row x′
-        ... | T2.rL = inj₂ (sync-ext {s} {Q} [ last ] sQ)
+        ... | T2.rL = inj₂ refl
         at {E′} (BQ.lend {a = false} _ _ (i , _ , sb′ , aft) _ _ _) cE′ =
           inj₁ (≼-antisym {E′} {c} (pv pc (to-s₁ (i , _ , sb′) (proj₁ aft)) tt) cE′)
         at (BQ.lend {a = true} _ _ (_ , _ , sb′ , aft) _ _ _) cE′ = ⊥-elim (blk-past sb′ aft cE′)
         at (BQ.rend () _ _)
+
+    -- …in the subscribing burst, at its outer's end.
+    sh-prog-end : ∀ {E} → Sh E end → Σ Pos λ c → Prog C0.s₁ c end × c ≼ E × (E ≡ c ⊎ Sync s E)
+    sh-prog-end se = let (c , pc , cE , at) = sh-prog-at se in
+      c , pc , cE , [ inj₁ , (λ eq → inj₂ (subst (Sync s) (sym eq) (sync-ext {s} {Q} [ last ] sQ))) ]′ at
 
     module MT = Thin undone Mg HR.Rd (inv-ev m (merged a) env₂ g₂ s ok) (λ rc ry _ → HR.rd-proper ry rc)
                   (HR.idle-hot sh-idle) rows-vis rows-few (λ x _ → HR.rd-few x) rows-shown rows-late

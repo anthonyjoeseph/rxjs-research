@@ -126,10 +126,13 @@ module LastEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- A LANE'S ROW BEFORE THE LANES' END IS SHOWN BEFORE THE SOURCE'S END,
   -- unexempt: the `nothing` that stops the source lies past the lanes'
   -- reader's end.
-  lane-before-end : ∀ {Q} → M Q end → ¬ Ex cs′ Q → ∀ {y e} → σ₃ y e → (∀ {k} → σ₃ k end → (y ⊕ [ sub LS.J ]) ≺ k)
+  off-ex : ∀ {Q} → ¬ Ex cs′ Q → ∀ zs → Q ≡ (P ⊕ zs) ⊕ [ last ] → ⊥
+  off-ex nx zs refl = nx (subst (Ex cs′) (sym (⊕-assoc P zs [ last ])) (ex-in (here refl) (zs ++ [ last ])))
+
+  lane-before-end : ∀ {Q} → M Q end → (∀ zs → Q ≡ (P ⊕ zs) ⊕ [ last ] → ⊥) → ∀ {y e} → σ₃ y e → (∀ {k} → σ₃ k end → (y ⊕ [ sub LS.J ]) ≺ k)
                   → ¬ ¬ Σ Pos λ z → Σ _ λ e″ → M z e″ × z ≺ Q × (∀ {x} → e ≡ out x → z ≡ y ⊕ [ sub LS.J ] × e″ ≡ out (Ln x))
-  lane-before-end x nx {y} ry yk with src-stop tk env′ m P x
-  ... | _ , refl , _ , w-under zs = ⊥-elim (nx (subst (Ex cs′) (sym (⊕-assoc P zs [ last ])) (ex-in (here refl) (zs ++ [ last ]))))
+  lane-before-end x nu {y} ry yk with src-stop tk env′ m P x
+  ... | _ , refl , _ , w-under zs = ⊥-elim (nu zs refl)
   ... | _ , refl , nf , w-past {c = c} zs _ _ a with a laneB
   ...   | _ , (vs , refl) , _ , (r-late y₂ es , _) , _ = ⊥-elim (es (lanes-past vs y₂))
   ...   | _ , _ , _ , (r-shown _ () _ , _) , _
@@ -154,7 +157,7 @@ module LastEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- reader's end.
   lanes-end : ∀ {Q} → M Q end → ¬ Ex cs′ Q → Σ Pos λ y → σ₃ y end
   lanes-end x nx with src-stop tk env′ m P x
-  ... | _ , refl , _ , w-under zs = ⊥-elim (nx (subst (Ex cs′) (sym (⊕-assoc P zs [ last ])) (ex-in (here refl) (zs ++ [ last ]))))
+  ... | _ , refl , _ , w-under zs = ⊥-elim (off-ex nx zs refl)
   ... | _ , refl , _ , w-past zs _ _ a with a laneB
   ...   | _ , (vs , refl) , _ , (r-late y₂ es , _) , _ = ⊥-elim (es (lanes-past vs y₂))
   ...   | _ , _ , _ , (r-shown _ () _ , _) , _
@@ -264,7 +267,7 @@ module LastEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
           ...     | refl = quiet i
 
           past-dl : dl ≺ w₀ → ⊥
-          past-dl dw = lane-before-end mQ nx σy₀ yk λ (z′ , e″ , mz′ , zQ , pr) →
+          past-dl dw = lane-before-end mQ (off-ex nx) σy₀ yk λ (z′ , e″ , mz′ , zQ , pr) →
             caught (pr refl) mz′ zQ (subst (dl ≺_) (sym (proj₁ (pr refl)))
               (≺-trans {dl} {w₀} {y₀ ⊕ [ sub LS.J ]} dw (subst (λ t → w₀ ≺ (t ⊕ [ sub LS.J ])) (sym ey)
                 (≺-trans {w₀} {w₀ ⊕ [ ix 0 ]} {(w₀ ⊕ [ ix 0 ]) ⊕ [ sub LS.J ]} (≺-ext w₀ []) (≺-ext (w₀ ⊕ [ ix 0 ]) [])))))

@@ -13,21 +13,23 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Maybe using (Maybe)
+open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
+open import Data.Bool using (T; not)
+open import Data.List.Properties using (∷ʳ-injectiveʳ; ++-assoc; ∷-injective)
+open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; subst; cong)
 import Relation.Nullary as Nl
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻; ∈-map⁻)
 open import Data.List.Relation.Unary.All using (_∷_)
 
-open import Tree using (Obs; FlatOp; connected)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_; instant; cascade; fired; _▸_; _∙_)
+open import Tree using (Obs; FlatOp; connected; empty)
+open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_; instant; cascade; fired; _▸_; _∙_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; DenEnv; hot; enter; out; end; _≺_; _≼_; Ev)
+open import denotation.EmissionSet using (EmissionSet; DenEnv; hot; enter; out; end; skip; pin; at-end; _≺_; _≼_; Ev)
 open import denotation.Laws.Modulus using (≼-split; ≺→≼; ≼-refl; ≺-trans; ≺-ext; ≼-≺-≺; ≺-≼-≺)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; ok-step; InvAt; W; ⊑-snoc⁺; ⊑-inside; ⊑-trans; _⊑_; ⊑-refl; ⊑-≼)
 open import denotation.Laws using (good-cons)
@@ -51,9 +53,10 @@ open import simultaneous.LaneRooted using (module Roots)
 open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.Reach using (module Reached)
 open import simultaneous.Layers using (run-row)
+open import simultaneous.LiveRuns using (pre-noend)
 open import simultaneous.Counts using (module Alike; Shuts; s-value; s-done; shuts-carried)
 open import simultaneous.HeldRead using (nameOf-rl)
-open import simultaneous.Relations using (Met)
+open import simultaneous.Relations using (Met; values)
 open import denotation.Read using (Visible)
 open import simultaneous.HeldScanned using (run-before)
 open import simultaneous.HeldJoin using (cnt-begin)
@@ -62,10 +65,51 @@ open import simultaneous.TimerFirst using (name-eq; inst-name)
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.HeldBase using (module Binds)
 open import simultaneous.HeldConnect using (rootOf-ext)
-open import denotation.Laws.Worlds using (W⁼; ⊕-injˡ)
+open import denotation.Laws.Worlds using (W⁼; ⊕-injˡ; ⊕-injʳ; ⊑-snoc; ⊑-cmp; step; join; inW; plain-ix; plain-last) renaming (here to here⁼)
+open import simultaneous.ReaderMoves using (reader-moves; off-world; sub-up; sub≢ix; sub≢last)
+open import simultaneous.WorldInst using (w-map⁼)
 open import denotation.Laws.BoundedInv using (end-uniq)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; undone; count; each; laneˢ)
+
+-- An empty source's one row ends it where it is subscribed.
+empty-row : ∀ m {Δ} (env : DenEnv Δ) q {h e} → enter (ev m (empty {A = ⊤}) env) q h e → h ≡ q ⊕ [ last ]
+empty-row nothing  _ q (at-end , _) = refl
+empty-row (just _) _ q (at-end , _) = refl
+
+-- A row moved by `sh`.
+mv : ∀ {X : Set} → (Pos → Pos) → Pos × Ev X → Pos × Ev X
+mv sh r = sh (proj₁ r) , proj₂ r
+
+-- Moving rows moves no value.
+values-mv : ∀ {X : Set} (sh : Pos → Pos) (rs : List (Pos × Ev X)) → values (L.map (mv sh) rs) ≡ values rs
+values-mv sh []                  = refl
+values-mv sh ((_ , out x) ∷ rs)  = cong (x ∷_) (values-mv sh rs)
+values-mv sh ((_ , end) ∷ rs)    = values-mv sh rs
+values-mv sh ((_ , skip) ∷ rs)   = values-mv sh rs
+values-mv sh ((_ , pin _) ∷ rs)  = values-mv sh rs
+
+-- A list mapped onto two parts is two parts, mapped.
+map-split : ∀ {X Y : Set} (f : X → Y) xs ys zs → L.map f xs ≡ ys ++ zs
+          → Σ (List X) λ xs₁ → Σ (List X) λ xs₂ → xs ≡ xs₁ ++ xs₂ × L.map f xs₁ ≡ ys × L.map f xs₂ ≡ zs
+map-split f xs       []       zs eq = [] , xs , refl , refl , eq
+map-split f []       (_ ∷ _)  zs ()
+map-split f (x ∷ xs) (y ∷ ys) zs eq with ∷-injective eq
+... | refl , eq′ with map-split f xs ys zs eq′
+...   | xs₁ , xs₂ , refl , refl , e₂ = x ∷ xs₁ , xs₂ , refl , refl , e₂
+
+-- A RUN MOVED ROW BY ROW, CUT AT A ROW OF ITS FIRST PART AND AT ITS LAST
+-- ROW, IS ITS SOURCE'S, CUT THE SAME WAY.
+unmove : ∀ {X : Set} (sh : Pos → Pos) (rs : List (Pos × Ev X)) qs₁ qs₂ {y x yb e}
+       → (qs₁ ++ qs₂) ++ [ (y , out x) ] ≡ L.map (mv sh) rs → (yb , e) ∈ qs₁
+       → Σ (List (Pos × Ev X)) λ ps₁ → Σ (List (Pos × Ev X)) λ ps₂ → Σ Pos λ k₀ → Σ Pos λ kb
+         → rs ≡ (ps₁ ++ ps₂) ++ [ (k₀ , out x) ] × qs₁ ≡ L.map (mv sh) ps₁ × (kb , e) ∈ ps₁ × y ≡ sh k₀ × yb ≡ sh kb
+unmove sh rs qs₁ qs₂ eq i with map-split (mv sh) rs (qs₁ ++ qs₂) _ (sym eq)
+... | ps₁₂ , (k₀ , e₀) ∷ [] , refl , m₁₂ , refl with map-split (mv sh) ps₁₂ qs₁ qs₂ m₁₂
+...   | ps₁ , ps₂ , refl , refl , refl with ∈-map⁻ (mv sh) i
+...     | (kb , _) , ib , refl = ps₁ , ps₂ , k₀ , kb , refl , refl , ib , refl , refl
+unmove sh rs qs₁ qs₂ eq i | _ , [] , _ , _ , ()
+unmove sh rs qs₁ qs₂ eq i | _ , _ ∷ _ ∷ _ , _ , _ , ()
 
 -- A begin moves its route, so it is no frame mark.
 begin-moves : ∀ {B} n → (∀ r → count {B} r (instEmit (mark begin) n) ≡ r) → ⊥
@@ -181,26 +225,61 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                     , past-sub (⊑-snoc⁺ w) (≺→≼ {w} {yE} wE) (off pw J aE)
                     , trans (instant-⊕ w [ sub z ]) (trans iw ik₀) )
 
-    postulate
-      -- A RUN OF THE TAKE UP TO A ROW IT SHUTS ON IS ITS MERGE'S: the take
-      -- passes every row before one it passes.
-      run-take : ∀ rs {y x} → Met Ln (rs ++ [ (y , out x) ]) → Shuts x → Met Mg (rs ++ [ (y , out x) ])
-      -- A RUN OF THE MERGE, READ FOR ITS FRAME'S ROWS, IS THE FRAME'S RUN:
-      -- its other rows move no route (`rows-vis`), a carried row or a begin
-      -- is the frame's (`rows-carried`, `begin-moves`), and a frame row is
-      -- the merge's (`rows-shown`).
-      run-frame : ∀ rs₁ rs₂ {y x} → Met Mg ((rs₁ ++ rs₂) ++ [ (y , out x) ]) → Shuts x → ∀ {yb n} → (yb , out (instEmit (mark begin) n)) ∈ rs₁
-                → Nl.¬ Nl.¬ Σ (List (Pos × Ev (IE B))) λ qs₁ → Σ (List (Pos × Ev (IE B))) λ qs₂
-                  → Met HR.Rd ((qs₁ ++ qs₂) ++ [ (y , out x) ]) × cnt qs₁ ≡ cnt rs₁ × (yb , out (instEmit (mark begin) n)) ∈ qs₁
-      -- A RUN OF THE FRAME IS ITS PROGRAM'S, one `sub` up: the frame reads
-      -- the share, whose rows short of its end are the program's
-      -- (`sh-vis`, `sh-shown`), in order (`HR.down`).
-      run-unshift : ∀ qs₁ qs₂ {y x} → Met HR.Rd ((qs₁ ++ qs₂) ++ [ (y , out x) ]) → ∀ {yb n} → (yb , out (instEmit (mark begin) n)) ∈ qs₁
-                  → Σ (List (Pos × Ev (IE B))) λ ps₁ → Σ (List (Pos × Ev (IE B))) λ ps₂ → Σ Pos λ k₀ → Σ Pos λ kb
-                    → Met (Prog C0.s₁) ((ps₁ ++ ps₂) ++ [ (k₀ , out x) ]) × cnt ps₁ ≡ cnt qs₁
-                    × (kb , out (instEmit (mark begin) n)) ∈ ps₁
-                    × Prog C0.s₁ k₀ (out x) × Prog C0.s₁ kb (out (instEmit (mark begin) n))
-                    × y ≡ HR.shift k₀ × yb ≡ HR.shift kb
+    -- A RUN OF THE TAKE UP TO A ROW IT SHUTS ON IS ITS MERGE'S: read
+    -- back, it is the merge's run, or one cut at a failing value, which
+    -- ends in that value or an end, neither a row the take shuts on.
+    run-take : ∀ rs {y x} → Met Ln (rs ++ [ (y , out x) ]) → Shuts x → Met Mg (rs ++ [ (y , out x) ])
+    run-take rs {y} {x} mt sx =
+      [ proj₁ , (λ ct → ⊥-elim (cut-off ct)) ]′
+        (TB.back TB.c-none (subst (λ d → Met (enter d s′) (rs ++ [ (y , out x) ])) (ev-take m undone (LI.merged a) (hot σ₂ ∷ hot σ₁ ∷ env₀)) mt))
+      where
+        kept : ∀ {x′} → Shuts x′ → T (not (undone x′)) → ⊥
+        kept s-value ()
+        kept s-done  ()
+
+        val-off : ∀ {q a′} → (y , out x) ≡ (q , out a′) → T (not (undone a′)) → ⊥
+        val-off refl nk = kept sx nk
+
+        end-off : ∀ {q} → (y , out x) ≢ (q , end)
+        end-off ()
+
+        cut-off : TB.Cut nothing (rs ++ [ (y , out x) ]) → ⊥
+        cut-off (TB.cut {rs₀} sp _ _ nk _ (TB.tl-v _) _) = val-off (∷ʳ-injectiveʳ rs rs₀ sp) nk
+        cut-off (TB.cut {rs₀} {f = f} {a = a′} sp _ _ _ _ (TB.tl-ve _) _) =
+          end-off (∷ʳ-injectiveʳ rs (rs₀ ++ [ (f ⊕ [ ix 0 ] , out a′) ])
+                     (trans sp (sym (++-assoc rs₀ [ (f ⊕ [ ix 0 ] , out a′) ] [ (f ⊕ [ last ] , end) ]))))
+        cut-off (TB.cut {rs₀} sp _ _ _ _ TB.tl-e _) = end-off (∷ʳ-injectiveʳ rs rs₀ sp)
+
+    -- A RUN OF THE MERGE, READ FOR ITS FRAME'S ROWS, IS THE FRAME'S RUN:
+    -- thinned of the rows that move no route (`MT.thin`), it keeps the
+    -- row it shuts on, which is carried, and a begin (`MT.begun`).
+    run-frame : ∀ rs₁ rs₂ {y x} → Met Mg ((rs₁ ++ rs₂) ++ [ (y , out x) ]) → Shuts x → ∀ {yb n} → (yb , out (instEmit (mark begin) n)) ∈ rs₁
+              → Nl.¬ Nl.¬ Σ (List (Pos × Ev (IE B))) λ qs₁ → Σ (List (Pos × Ev (IE B))) λ qs₂
+                → Met HR.Rd ((qs₁ ++ qs₂) ++ [ (y , out x) ]) × cnt qs₁ ≡ cnt rs₁ × (yb , out (instEmit (mark begin) n)) ∈ qs₁
+    run-frame rs₁ rs₂ {y} {x} mg sx bq κ =
+      let ne : ∀ {k} → (k , end) ∈ ((rs₁ ++ rs₂) ++ [ (y , out x) ]) → ⊥
+          ne i = [ pre-noend (rs₁ ++ rs₂) mg , (λ { (here ()) ; (there ()) }) ]′ (∈-++⁻ (rs₁ ++ rs₂) i)
+          (rs′ , th) = MT.thin mg ne
+          my = proj₁ (run-row mg (∈-++⁺ʳ (rs₁ ++ rs₂) (here refl)))
+          (r′ , eq′ , th′) = MT.snoc (rs₁ ++ rs₂) th (rows-carried my (shuts-carried sx))
+          (r₁′ , r₂′ , e₁ , th₁) = MT.split rs₁ th′
+          mr = proj₁ (MT.run mg th (λ a′ → a′) (λ _ a′ → a′))
+      in κ ( r₁′ , r₂′ , subst (Met HR.Rd) (trans eq′ (cong (_++ [ (y , out x) ]) e₁)) mr , sym (MT.fold th₁ r₀)
+           , MT.kept th₁ bq (MT.begun (proj₁ (run-row mg (∈-++⁺ˡ (∈-++⁺ˡ bq))))) )
+
+    -- A RUN OF THE FRAME IS ITS PROGRAM'S, one `sub` up (`rd-prog`).
+    run-unshift : ∀ qs₁ qs₂ {y x} → Met HR.Rd ((qs₁ ++ qs₂) ++ [ (y , out x) ]) → ∀ {yb n} → (yb , out (instEmit (mark begin) n)) ∈ qs₁
+                → Σ (List (Pos × Ev (IE B))) λ ps₁ → Σ (List (Pos × Ev (IE B))) λ ps₂ → Σ Pos λ k₀ → Σ Pos λ kb
+                  → Met (Prog C0.s₁) ((ps₁ ++ ps₂) ++ [ (k₀ , out x) ]) × cnt ps₁ ≡ cnt qs₁
+                  × (kb , out (instEmit (mark begin) n)) ∈ ps₁
+                  × Prog C0.s₁ k₀ (out x) × Prog C0.s₁ kb (out (instEmit (mark begin) n))
+                  × y ≡ HR.shift k₀ × yb ≡ HR.shift kb
+    run-unshift qs₁ qs₂ mq bq =
+      let (rs , mp , eq) = rd-prog mq
+          (ps₁ , ps₂ , k₀ , kb , er , eq₁ , ib , ey , eb) = unmove HR.shift rs qs₁ qs₂ eq bq
+          mp′ = subst (Met (Prog C0.s₁)) er mp
+      in ps₁ , ps₂ , k₀ , kb , mp′ , sym (trans (cong cnt eq₁) (cong (L.foldl count r₀) (values-mv HR.shift ps₁))) , ib
+         , proj₁ (run-row mp′ (∈-++⁺ʳ (ps₁ ++ ps₂) (here refl))) , proj₁ (run-row mp′ (∈-++⁺ˡ (∈-++⁺ˡ ib))) , ey , eb
 
     -- A LANE RUN SHUT BACK TO NOTHING PAST A BEGIN, ON A VALUE OR A
     -- COMPLETION, IS ITS PROGRAM'S, one `sub` up.
@@ -219,46 +298,106 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
              , subst (λ r → (kb , out (instEmit (mark begin) (proj₁ r))) ∈ ps₁) (sym c) bp , pk
              , subst (λ r → Prog C0.s₁ kb (out (instEmit (mark begin) (proj₁ r)))) (sym c) pb , ey , eb )
 
-    postulate
-      -- A binder's row and a program row one `sub` up, on one path, put
-      -- the binder's row under the program row in place: no program row
-      -- lies on a binder's row or above it.
-      shift-under : ∀ {w e} → Prog C0.s₁ w e → ∀ {Y} (J : Y ∈ Γ) {h e′} → Ann (EnvHeld.bound eh J) h e′
-                  → ∀ {e₁ v} → (h ⊕ [ sub e₁ ]) ⊑ v → HR.shift w ⊑ v → (h ⊕ [ sub e₁ ]) ⊑ w
-      -- A SHARE ENDING IN THE LANE'S SUBSCRIBE BURST, one `sub` below a
-      -- path through a binder's row, ends past the program's end, which
-      -- lies under that row, in its instant: the lane's subscription
-      -- lies under the binder's row, never above it (`Fresh`), and the
-      -- program's rows of that instant lie under the subscription.
-      burst-under : ∀ {E} (se : Sh E end) → Sync s′ E → ∀ {Y} (J : Y ∈ Γ) {h e′} → Ann (EnvHeld.bound eh J) h e′
-                  → ∀ {e₁ v} → (h ⊕ [ sub e₁ ]) ⊑ v → HR.shift E ⊑ v
-                  → (h ⊕ [ sub e₁ ]) ⊑ proj₁ (sh-prog-end se) × rootOf (proj₁ (sh-prog-end se)) ≡ rootOf E
+    -- A binder's end and a program row one `sub` up, on one path, put
+    -- the binder's end under the program row in place: no program row
+    -- lies on a binder's end or above it (`off`).
+    shift-under : ∀ {w e} → Prog C0.s₁ w e → ∀ {Y} (J : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh J) h end
+                → ∀ {e₁ v} → (h ⊕ [ sub e₁ ]) ⊑ v → HR.shift w ⊑ v → (h ⊕ [ sub e₁ ]) ⊑ w
+    shift-under {w} pw J {h} aE {e₁} hv sv =
+      [ (λ hs → [ (λ hw → hw) , (λ eq → ⊥-elim (off pw J aE (subst (w ⊑_) (sym (⊕-injˡ h w eq)) (⊑-refl w)))) ]′ (⊑-snoc w hs))
+      , (λ sh → ⊥-elim ([ (λ wh → off pw J aE (⊑-trans (⊑-snoc⁺ w) wh))
+                        , (λ eq → off pw J aE (subst (w ⊑_) (⊕-injˡ w h eq) (⊑-refl w))) ]′ (⊑-snoc h sh))) ]′
+      (⊑-cmp (h ⊕ [ sub e₁ ]) (HR.shift w) hv sv)
 
-    -- THE SHARE'S END, ON A PATH THROUGH A BINDER'S ROW, PUTS THE
+    -- The hots the lane reads, the binders' rows among them.
+    LH : Pos → Set
+    LH = Hots (hot σ₂ ∷ hot σ₁ ∷ env₀)
+
+    bh-lh : ∀ {h} → Binds.BH eh h → LH h
+    bh-lh b = inj₂ (inj₂ (inj₂ (Binds.bh-env eh b)))
+
+    -- The lane's part, and that part's share's subscription.
+    Pl Ql : Pos
+    Pl = (s′ ⊕ [ ix 0 ]) ⊕ [ ix 1 ]
+    Ql = (Pl ⊕ [ ix 0 ]) ⊕ [ ix 1 ]
+
+    -- THE SHARE'S END, ON A PATH THROUGH A BINDER'S END, PUTS THE
     -- PROGRAM'S END UNDER IT, in the share's end's instant: the program's
-    -- end is the share's, or the share ends in the lane's burst.
-    end-under : ∀ {E} (se : Sh E end) → ∀ {Y} (J : Y ∈ Γ) {h e′} → Ann (EnvHeld.bound eh J) h e′
-              → ∀ {e₁ v} → (h ⊕ [ sub e₁ ]) ⊑ v → HR.shift E ⊑ v
+    -- end is the share's, or the share ends at its outer's end, a plain
+    -- step past the lane's subscription, which no such path passes.
+    end-under : ∀ {E} (se : Sh E end) → ∀ {Y} (J : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh J) h end
+              → ∀ {e₁} → W⁼ (Binds.BH eh) s′ e₁ → e₁ ≺ h → ∀ {v} → (h ⊕ [ sub e₁ ]) ⊑ v → HR.shift E ⊑ v
               → (h ⊕ [ sub e₁ ]) ⊑ proj₁ (sh-prog-end se) × rootOf (proj₁ (sh-prog-end se)) ≡ rootOf E
-    end-under se J aH hv Ev =
-      [ (λ eq → shift-under (proj₁ (proj₂ (sh-prog-end se))) J aH hv (subst (λ w → HR.shift w ⊑ _) eq Ev) , cong rootOf (sym eq))
-      , (λ sE → burst-under se sE J aH hv Ev) ]′ (proj₂ (proj₂ (proj₂ (sh-prog-end se))))
+    end-under se J {h} aH {e₁} w lt {v} hv Ev =
+      [ (λ eq → shift-under (proj₁ (proj₂ (sh-prog-at se))) J aH hv (subst (λ y → HR.shift y ⊑ _) eq Ev) , cong rootOf (sym eq))
+      , (λ eq → ⊥-elim (burst-off (subst (λ y → HR.shift y ⊑ _) eq Ev))) ]′ (proj₂ (proj₂ (proj₂ (sh-prog-at se))))
+      where
+        Qe : Pos
+        Qe = Ql ⊕ [ last ]
+
+        wQ : W LH s′ Qe
+        wQ = step (inW (step (inW (step (inW (step (inW (step here⁼ plain-ix)) plain-ix)) plain-ix)) plain-ix)) plain-last
+
+        clear-Q : Nl.¬ (Qe ⊑ h)
+        clear-Q le = proj₂ oks (inj₂ (inj₂ (inj₂ (ann-hot-end eh J aH)))) wQ (⊑-inside le)
+
+        under-Q : Nl.¬ ((h ⊕ [ sub e₁ ]) ⊑ Qe)
+        under-Q le = off-world (proj₁ oks) (w-map⁼ bh-lh w) lt
+          (sub-up h s′ (sub-up h (s′ ⊕ [ ix 0 ]) (sub-up h Pl (sub-up h (Pl ⊕ [ ix 0 ]) (sub-up h Ql le sub≢last) sub≢ix) sub≢ix) sub≢ix) sub≢ix)
+
+        burst-off : Nl.¬ (HR.shift Qe ⊑ v)
+        burst-off qv =
+          [ (λ hq → [ under-Q , (λ eq → clear-Q (subst (Qe ⊑_) (sym (⊕-injˡ h Qe eq)) (⊑-refl Qe))) ]′ (⊑-snoc Qe hq))
+          , (λ qh → [ (λ qh′ → clear-Q (⊑-trans (⊑-snoc⁺ Qe) qh′)) , (λ eq → clear-Q (subst (Qe ⊑_) (⊕-injˡ Qe h eq) (⊑-refl Qe))) ]′ (⊑-snoc h qh)) ]′
+          (⊑-cmp (h ⊕ [ sub e₁ ]) (HR.shift Qe) hv qv)
 
     -- WHAT THE PROGRAM OWNS of a held binder's instant, at its run.
     own-prog : Own (eh₄ {tS}) (Prog C0.s₁) C0.s₁
     own-prog = let (eS , okS , fS) = runs-at (proj₂ prog-runs) in
       IH.own (hf a ρ₄) (hot tS ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs (good-cons Lt g₂) (eh₄ {tS}) C0.s₁ okS fS eS
 
-    postulate
-      -- A READER OF THE LANE'S WORLD, JOINED AT A BINDER'S END ABOVE A
-      -- PROGRAM ROW, IS OF THE PROGRAM'S WORLD: the program row's world
-      -- leads the join from the program's subscription, which lies one
-      -- plain path below the lane's and so under no join of the lane's
-      -- world, or from a hot row, which the lane's world keeps clear of,
-      -- unless it is the share's — a program row, one step back.
-      prog-world : ∀ {w e} → Prog C0.s₁ w e → ∀ {Y} (J : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh J) h end
-                 → ∀ {e₁} → W⁼ (Binds.BH eh) s′ e₁ → e₁ ≺ h → (h ⊕ [ sub e₁ ]) ⊑ w
-                 → W⁼ (Hots (hot tS ∷ hot σ₂ ∷ hot σ₁ ∷ env₀)) C0.s₁ e₁
+    -- A READER OF THE LANE'S WORLD, JOINED AT A BINDER'S END ABOVE A
+    -- PROGRAM ROW, IS OF THE PROGRAM'S WORLD: the program row's world
+    -- leads the join from the program's subscription, which lies below
+    -- the lane's past the blocker's end, under no join of the lane's
+    -- world; or from a hot row: the blocker's end, under none either, or
+    -- one the lane's world keeps clear of.
+    prog-world : ∀ {w e} → Prog C0.s₁ w e → ∀ {Y} (J : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh J) h end
+               → ∀ {e₁} → W⁼ (Binds.BH eh) s′ e₁ → e₁ ≺ h → (h ⊕ [ sub e₁ ]) ⊑ w
+               → W⁼ (Hots (hot tS ∷ hot σ₂ ∷ hot σ₁ ∷ env₀)) C0.s₁ e₁
+    prog-world pw J {h} aH {e₁} w₀ lt hz =
+      [ (λ hs → ⊥-elim (nr hs)) , (λ v → v) ]′ (reader-moves (inW (InvAt.world I₁ pw)) hz nh)
+      where
+        e₀ : Pos
+        e₀ = (Pl ⊕ [ ix 1 ]) ⊕ [ last ]
+
+        wL : W⁼ LH s′ e₁
+        wL = w-map⁼ bh-lh w₀
+
+        hv : LH h
+        hv = inj₂ (inj₂ (inj₂ (ann-hot-end eh J aH)))
+
+        wj : W LH s′ (h ⊕ [ sub e₁ ])
+        wj = join (inj₁ hv) wL lt
+
+        wₑ : W LH s′ e₀
+        wₑ = step (inW (step (inW (step (inW (step here⁼ plain-ix)) plain-ix)) plain-ix)) plain-last
+
+        -- The join lies under nothing below the blocker's end.
+        under-e : Nl.¬ ((h ⊕ [ sub e₁ ]) ⊑ e₀)
+        under-e he = off-world (proj₁ oks) wL lt
+          (sub-up h s′ (sub-up h (s′ ⊕ [ ix 0 ]) (sub-up h Pl (sub-up h (Pl ⊕ [ ix 1 ]) he sub≢last) sub≢ix) sub≢ix) sub≢ix)
+
+        nh : ∀ {h′} → Hots (hot tS ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) h′ → (h ⊕ [ sub e₁ ]) ⊑ h′ → ⊥
+        nh (inj₁ (_ , x₀)) le = under-e (subst ((h ⊕ [ sub e₁ ]) ⊑_) (empty-row m _ (Pl ⊕ [ ix 1 ]) (proj₁ x₀)) le)
+        nh (inj₂ hl)       le = proj₂ oks hl wj (⊑-inside le)
+
+        nr : Nl.¬ ((h ⊕ [ sub e₁ ]) ⊑ C0.s₁)
+        nr hs with ⊑-snoc SP.cb hs
+        ... | inj₂ eq = sub≢ix (⊕-injʳ h SP.cb eq)
+        ... | inj₁ hc with ⊑-snoc e₀ hc
+        ...   | inj₂ eq = proj₂ oks (subst LH (⊕-injˡ h e₀ eq) hv) wₑ (⊑-inside (⊑-refl e₀))
+        ...   | inj₁ he = under-e he
 
     -- A row of the take that shuts is its merge's, before any failure.
     take-shuts : ∀ {b x} → Ln b (out x) → Shuts x → Mg b (out x) × Nl.¬ TB.Failed b
@@ -335,7 +474,7 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
           Ev = ⊑-trans (l ∷ zs′ , ev) vy
           iy : instant y ≡ instant E
           iy = instant-⊑ (⊑-trans (⊑-snoc⁺ E) Ev)
-          hr = end-under se Js aH hz Ev
+          hr = end-under se Js aH w lt hz Ev
           ic : instant c ≡ instant y
           ic = trans (cong instant (proj₂ hr)) (sym iy)
           rc : rootOf c ≡ rootOf y

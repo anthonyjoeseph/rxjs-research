@@ -86,7 +86,7 @@ module LiveEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   open LaneRoutes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
     using (σ-join; lane-end-done; σ₃-before; opened-cut; queue-live; done-started)
   open CombReal m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (done-live; cut-never)
-  open LastEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Row; odx; Quiet; Last; lane-before-end; lanes-end; y-mark; ro-under)
+  open LastEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Row; odx; Quiet; Last; lane-before-end; off-ex; lanes-end; y-mark; ro-under)
   open Queued m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
     using (module TakePoint; module CH)
 
@@ -146,7 +146,7 @@ module LiveEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   ...   | (c₀ , oe , c₀c) , dn with dn xo rn (≺-≼-≺ {q} {c₀} {c₃} (ro-before xo oe) c₀c) (λ ct → nc (cut-of op ct))
   ...     | cq , lq , cqc with lane-end-done xo lq
   ...       | y , kd , n′ , ld , ycq =
-    lane-before-end mQ nx σy yk λ (z′ , e″ , mz′ , zQ , pr) → caught (pr refl) mz′ zQ
+    lane-before-end mQ (off-ex nx) σy yk λ (z′ , e″ , mz′ , zQ , pr) → caught (pr refl) mz′ zQ
     where
       mQ : M Q end
       mQ = proj₁ (run-row∈ mt (∈-++⁺ʳ rx (here refl)))
