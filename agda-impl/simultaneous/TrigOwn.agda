@@ -17,8 +17,8 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym
 import Relation.Nullary as Nl
 
 open import Tree using (Obs; flatMap; mergeᶠ; empty; of)
-open import denotation.Position using (ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline)
+open import denotation.Position using (root; _≟ᵖ_; ix; sub; last; _⊕_)
+open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (hot; enter; Proper; DenEnv)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; W; W⁼; world-after; _⊑_; ⊑-inside; ⊑-cmp; ⊑-trans; ⊑-snoc; ⊑-snoc⁺;
   ⊑-refl; ⊑-≼; ok-step; ⊕-injˡ; ⊕-injʳ; ⊕-assoc; ⊕-identityʳ; inW; step; join; plain-ix; plain-last; plain-sub; step≢root; lead; l-root; l-in; l-hot;
@@ -32,7 +32,10 @@ open import simultaneous.CombFirst using (empty-row)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldTrigger using (module Trig; module Cat; module Spots)
 open import simultaneous.ReaderMoves using (off-world; sub≢ix; sub≢last; sub-up; reader-moves)
+open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.HeldBase using (EnvHeld; Fresh; Own; OwnD; Leaves; lv-out; lv-end; ann-hot-end; fresh-adm)
+
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; elab; srcLane)
 
 -- THE TRIGGER OWNS WHAT ITS SOURCE OWNS: its visible rows are its second
 -- lane's, the source, subscribed at `s₁`, and a reader of the flatMap's
