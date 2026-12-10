@@ -53,7 +53,7 @@ open import simultaneous.Horizon using (past-sub)
 open import simultaneous.InstEmit using (instEmit; mark; begin; laneDone; laneStart)
 open import simultaneous.HeldConnect using (early-inst)
 open import simultaneous.Routed using (opos)
-open import simultaneous.Counts using (Shuts; s-value; s-done)
+open import simultaneous.Counts using (s-value; s-done)
 open import simultaneous.TimerFirst using (name-eq)
 open import simultaneous.HeldRead using (nameOf-rl)
 open import simultaneous.HeldComb using (ev; init; past; outRows; Laid; laid; ended; laid-in; lay)
@@ -113,10 +113,10 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   open LaneHold m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lanes-floor-at)
   open LaneTot m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lanes-of; room-tot-at; room-opened; ro-inj)
   open Lanes {B} op LOwn (LaneMark laneStart) DoneMark act LaneEmit using (oc-total)
-  open CombFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lane-own-shuts; lane-own-done; sub-past; module CH)
+  open CombFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lane-own-shuts; lane-own-done; LaneOwn; sub-past; module CH)
   open CombBegun m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
     using (begin-src; off-σ₁; mono-o; mono-l; tg-inj; begun-out)
-  open LaneDead m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (bh-lh; lane-ok; lane-reads; kept-past; begun-at; outer-cut)
+  open LaneDead m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (bh-lh; lane-ok; lane-reads; kept-past; begun-at; outer-cut; LRow; l-shuts; l-end)
   open BeginRead m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (sub-late)
   open KeptComb m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (St; Kept; kept-run; own-spent; yO)
 
@@ -186,153 +186,6 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   ... | w₀ , _ , _ , _ , refl with ⊑-snoc h ch
   ...   | inj₁ ch′ = off-lane xo lc Js aH ch′
   ...   | inj₂ eq  = sub≢last (sym (⊕-injʳ w₀ h eq))
-
-  -- A LANE'S BEGIN BEFORE A LANES' END AND A BINDER'S END IS SHOWN BEFORE
-  -- THE SOURCE'S END UNDER A JOIN OF THAT END: the source ends past the
-  -- lanes' reader's end (`lane-before-end`), never at the scan's own
-  -- subscription's end.
-  lane-begin-end : ∀ {Q a′ wb n E} (xo : RO Q (out a′)) → RV.Runs op Q → RV.Lane op Q a′ wb (out (instEmit (mark begin) n))
-                 → Nl.¬ RV.CutAt op Q E → σ₃ E end → wb ≺ E
-                 → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h → wb ≺ h
-                 → ∀ {q} → (h ⊕ [ sub e₁ ]) ⊑ q → n ≡ nameOf q → M q end → KeptAt (wb ⊕ [ sub LS.J ]) q → Nl.¬ Nl.¬ Begun h q
-  lane-begin-end {wb = wb} {E = E} xo rn lb nc σc wE Js {h} aH {e₁} w lt wbh {q} hq nq mq kq κ =
-    lane-before-end mq nu σb yk λ (z , e″ , mz , zq , pr) →
-      κ ( wb ⊕ [ sub LS.J ] , laneB
-        , subst (λ k → M (wb ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , instEmit (mark begin) k))))) nq (shown-at mz (pr refl))
-        , subst (_≺ q) (proj₁ (pr refl)) zq , past-sub (⊑-snoc⁺ wb) (≺→≼ {wb} {h} wbh) (off-lane xo lb Js aH) , kq )
-    where
-      σb : σ₃ wb (out (instEmit (mark begin) _))
-      σb = σ₃-before xo rn lb nc wE σc (λ ())
-
-      nu : ∀ zs → q ≡ (P ⊕ zs) ⊕ [ last ] → ⊥
-      nu zs eq = off-P Js aH w lt (zs ++ [ last ]) (subst ((h ⊕ [ sub e₁ ]) ⊑_) (trans eq (⊕-assoc P zs [ last ])) hq)
-
-      yk : ∀ {k} → σ₃ k end → (wb ⊕ [ sub LS.J ]) ≺ k
-      yk σk = subst ((wb ⊕ [ sub LS.J ]) ≺_) (end-uniq I₃ (proj₁ σc) (proj₁ σk))
-                (past-sub (⊑-snoc⁺ wb) (≺→≼ {wb} {E} wE) (unflat I₃ (proj₁ σb) (proj₁ σc) wE))
-
-  -- How a lane whose `laneDone` lies under a join of a binder's end
-  -- reaches its begin: seated at its value under the join, or subscribed
-  -- in the join's reader's world.
-  Seat : ∀ {Q a′ k e} → RO Q (out a′) → RV.Lane op Q a′ k e → Pos → Pos → Set
-  Seat {Q} xo l h e₁ = (sub-at xo l ≡ Q ⊕ [ ix 1 ] × (h ⊕ [ sub e₁ ]) ⊑ sub-at xo l) ⊎ W⁼ BH (sub-at xo l) e₁
-
-  -- A LANE'S `laneDone` UNDER A JOIN OF A BINDER'S END, before a lanes'
-  -- end, LEAVES THE SOURCE'S END FOLLOWING A BRANCH'S BEGIN BEFORE THE
-  -- END: seated, the join lies over its outer value, whose begin is shown
-  -- before the end; else its `laneDone` owns its begin.
-  done-end : ∀ {Q a′ w₀ kd n E} (xo : RO Q (out a′)) → RV.Runs op Q
-           → (ld : RV.Lane op Q a′ (w₀ ⊕ [ ix 0 ]) (out (instEmit (mark (laneDone kd)) n))) → Nl.¬ RV.CutAt op Q E → σ₃ E end
-           → (w₀ ⊕ [ ix 0 ]) ≺ E
-           → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
-           → (h ⊕ [ sub e₁ ]) ⊑ w₀ → Seat xo ld h e₁ → ∀ {q} → (w₀ ⊕ [ ix 0 ]) ≺ q → (h ⊕ [ sub e₁ ]) ⊑ q → rootOf q ≡ rootOf p
-           → M q end → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q → Nl.¬ Nl.¬ Begun h q
-  done-end {Q} {w₀ = w₀} {E = E} xo rn ld nc σc wE Js {h} aH {e₁} w lt hz st {q} wq hq rq mq nx = go st
-    where
-      sq : sub-at xo ld ≺ q
-      sq = ≺-trans {sub-at xo ld} {w₀ ⊕ [ ix 0 ]} {q} (sub-past xo ld) wq
-      ps : p ≺ sub-at xo ld
-      ps = ≼-≺-≺ {p} {p₀₀ ⊕ [ ix 1 ]} {sub-at xo ld} (⊑-≼ p⊑) (sub-late xo ld)
-      ry₀ : rootOf (w₀ ⊕ [ ix 0 ]) ≡ rootOf p
-      ry₀ = root-mid {p} {w₀ ⊕ [ ix 0 ]} {q} (≺-trans {p} {sub-at xo ld} {w₀ ⊕ [ ix 0 ]} ps (sub-past xo ld)) wq rq
-      hz₀ : (h ⊕ [ sub e₁ ]) ⊑ (w₀ ⊕ [ ix 0 ])
-      hz₀ = ⊑-trans {h ⊕ [ sub e₁ ]} hz (⊑-snoc⁺ w₀)
-
-      go : Seat xo ld h e₁ → Nl.¬ Nl.¬ Begun h q
-      go (inj₁ (se , hs)) with ro-row xo
-      ... | r , _ , σr , eQ = λ κ →
-        let se′ : sub-at xo ld ≡ ro-at r ⊕ [ ix 1 ]
-            se′ = trans se (cong (_⊕ [ ix 1 ]) eQ)
-            hr : (h ⊕ [ sub e₁ ]) ⊑ r
-            hr = seat-join σr Js aH (subst ((h ⊕ [ sub e₁ ]) ⊑_) se′ hs)
-            rq′ : rootOf r ≡ rootOf q
-            rq′ = trans (root-mid {p} {r} {q} (p≺σ₁ σr) (≼-≺-≺ {r} {sub-at xo ld} {q} (⊑-≼ (subst (r ⊑_) (sym se′) (seat-⊑ r))) sq) rq) (sym rq)
-        in TO Js aH w lt hr (trans rq′ rq) (lv-out s-value) (proj₁ σr) (λ e → nx (exI-root rq′ e)) λ (yb , tb , ybr , ybh , kp) →
-           let σyb : σ₁ yb (out (instEmit (mark begin) (nameOf r)))
-               σyb = tb , λ {c′} ce → ≼-trans {yb} {r} {c′} (≺→≼ {yb} {r} ybr) (proj₂ σr ce)
-           in shown-end Js aH w lt σyb (cong nm rq′) ybh hq mq (λ mb → seat-end-kept Js aH w lt σyb mb σr ybr kp hr xo ld se′ wq hq rq mq nx) κ
-      go (inj₂ w′) κ =
-        lane-own-done xo ld Js aH w′ lt hz₀ (trans ry₀ (sym (root-mid {p} {sub-at xo ld} {w₀ ⊕ [ ix 0 ]} ps (sub-past xo ld) ry₀))) ld
-          (λ e → nx (exI-root (trans ry₀ (sym rq)) e))
-          λ (wb , lb , wby , wbh , kp) →
-            lane-begin-end xo rn lb nc σc (≺-trans {wb} {w₀ ⊕ [ ix 0 ]} {E} wby wE) Js aH w lt wbh hq (cong nm (trans ry₀ (sym rq))) mq
-              (lane-end-kept xo rn lb ld wby kp nc σc wE wq rq mq) κ
-
-  -- A LANE ENDING THE LANES, ITS `laneDone` UNDER A JOIN OF A BINDER'S
-  -- END in the flatMap's own instant, LEAVES THE SOURCE'S END FOLLOWING A
-  -- BRANCH'S BEGIN BEFORE THE END: the lane is seated at an outer value
-  -- under the join, or subscribed in the join's reader's world, or queued
-  -- down a chain from one that is (`queue-base`).
-  own-lane-done : ∀ {Q a′ w₀ kd n} (xo : RO Q (out a′)) → RV.Runs op Q → RV.Lane op Q a′ (w₀ ⊕ [ ix 0 ]) (out (instEmit (mark (laneDone kd)) n))
-                → σ₃ (w₀ ⊕ [ last ]) end → Nl.¬ RV.CutAt op Q (w₀ ⊕ [ last ])
-                → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
-                → (h ⊕ [ sub e₁ ]) ⊑ w₀ → ∀ {q} → (w₀ ⊕ [ last ]) ⊑ q → rootOf q ≡ rootOf p → M q end
-                → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q → Nl.¬ Nl.¬ Begun h q
-  own-lane-done {Q} {w₀ = w₀} xo rn ld σc nc Js {h} aH {e₁} w lt hz {q} qw rq mq nx =
-    [ seat (sub-at xo ld ≟ᵖ (Q ⊕ [ ix 1 ])) , (λ w′ → at xo rn ld nc (inj₂ w′) hz wE wq) ]′ (reader-moves (inW (lane-reads xo ld)) hz₀ nh)
-    where
-      hz₀ : (h ⊕ [ sub e₁ ]) ⊑ (w₀ ⊕ [ ix 0 ])
-      hz₀ = ⊑-trans {h ⊕ [ sub e₁ ]} hz (⊑-snoc⁺ w₀)
-      hq : (h ⊕ [ sub e₁ ]) ⊑ q
-      hq = ⊑-trans {h ⊕ [ sub e₁ ]} hz (⊑-trans {w₀} (⊑-snoc⁺ w₀) qw)
-      nh : ∀ {h′} → BH h′ → (h ⊕ [ sub e₁ ]) ⊑ h′ → ⊥
-      nh b le = proj₂ ok (bh-env b) (join (inj₁ (ann-hot-end eh Js aH)) w lt) (⊑-inside le)
-      wE : (w₀ ⊕ [ ix 0 ]) ≺ (w₀ ⊕ [ last ])
-      wE = ix<last w₀
-      wq : (w₀ ⊕ [ ix 0 ]) ≺ q
-      wq = ≺-≼-≺ {w₀ ⊕ [ ix 0 ]} {w₀ ⊕ [ last ]} {q} wE (⊑-≼ qw)
-
-      at : ∀ {Q′ a″ w′ kd′ n′} (x : RO Q′ (out a″)) → RV.Runs op Q′
-         → (l′ : RV.Lane op Q′ a″ (w′ ⊕ [ ix 0 ]) (out (instEmit (mark (laneDone kd′)) n′))) → Nl.¬ RV.CutAt op Q′ (w₀ ⊕ [ last ])
-         → Seat x l′ h e₁ → (h ⊕ [ sub e₁ ]) ⊑ w′ → (w′ ⊕ [ ix 0 ]) ≺ (w₀ ⊕ [ last ]) → (w′ ⊕ [ ix 0 ]) ≺ q → Nl.¬ Nl.¬ Begun h q
-      at x r l′ nc′ st hz′ wE′ wq′ = done-end x r l′ nc′ σc wE′ Js aH w lt hz′ st wq′ hq rq mq nx
-
-      seat : Nl.Dec (sub-at xo ld ≡ Q ⊕ [ ix 1 ]) → (h ⊕ [ sub e₁ ]) ⊑ sub-at xo ld → Nl.¬ Nl.¬ Begun h q
-      seat (Nl.yes se) hs = at xo rn ld nc (inj₁ (se , hs)) hz wE wq
-      seat (Nl.no ns)  hs =
-        at B.x₀ B.runs₀ B.ld₀ B.uncut₀
-          ([ (λ hs′ → [ (λ se → inj₁ (se , hs′)) , (λ nj → ⊥-elim (nj hs′)) ]′ B.how₀) , inj₂ ]′
-            (reader-moves (inW (lane-reads B.x₀ B.ld₀)) (⊑-trans {h ⊕ [ sub e₁ ]} B.under₀ (⊑-snoc⁺ B.w₀)) nh))
-          B.under₀ (≺-trans {B.w₀ ⊕ [ ix 0 ]} {w₀ ⊕ [ ix 0 ]} {w₀ ⊕ [ last ]} wb wE) (≺-trans {B.w₀ ⊕ [ ix 0 ]} {w₀ ⊕ [ ix 0 ]} {q} wb wq)
-        where
-          module B = Based (queue-base xo ld ns hs (off-join Js aH))
-          wb : (B.w₀ ⊕ [ ix 0 ]) ≺ (w₀ ⊕ [ ix 0 ])
-          wb = ≺-trans {B.w₀ ⊕ [ ix 0 ]} {sub-at xo ld} {w₀ ⊕ [ ix 0 ]} B.before₀ (sub-past xo ld)
-
-  -- THE LANES' READER, ENDING THE SCAN'S SOURCE UNDER A JOIN OF A
-  -- BINDER'S END in the flatMap's own instant, FOLLOWS A BRANCH'S BEGIN
-  -- BEFORE THE END: the lanes end at the outer's reading, under its end,
-  -- or at a lane's end, beside its `laneDone`.
-  own-lanes-end : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
-                → ∀ {c′ w′} → σ₃ c′ end → ∀ zs → (h ⊕ [ sub e₁ ]) ⊑ ((c′ ⊕ [ sub w′ ]) ⊕ zs)
-                → rootOf ((c′ ⊕ [ sub w′ ]) ⊕ zs) ≡ rootOf p → M ((c′ ⊕ [ sub w′ ]) ⊕ zs) end
-                → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) ((c′ ⊕ [ sub w′ ]) ⊕ zs) → Nl.¬ Nl.¬ Begun h ((c′ ⊕ [ sub w′ ]) ⊕ zs)
-  own-lanes-end Js {h} aH {e₁} w lt {c′} {w′} σc zs hz rq mq nx with join-end op fL RO (σ-join σc)
-  ... | inj₁ oe = λ κ →
-        [ (λ (us , eq) → off-P Js aH w lt us (subst ((h ⊕ [ sub e₁ ]) ⊑_) eq hz))
-        , (λ nn → nn λ (z , n , mz , _) →
-            let (z₁ , _ , σz₁ , _) = close-sent mz
-                (y , ry , _) = CD.done-under (proj₁ σz₁) (n , refl)
-            in outer-end-begun Js aH w lt ry (subst (_⊑ ((c′ ⊕ [ sub w′ ]) ⊕ zs)) (proj₂ (ro-under ry oe)) (⊑-trans {c′} (⊑-snoc⁺ c′) (zs , refl)))
-                 hz rq mq nx κ) ]′
-        (done-before-end mq)
-  ... | inj₂ (_ , _ , xo , rn , l , nc) with lane-end-at xo l
-  ...   | w₀ , kd , n , ld , refl =
-          own-lane-done xo rn ld σc nc Js aH w lt
-            (sub-up h w₀ (join-over (w₀ ⊕ [ last ]) (off-σ₃-end σc Js aH) hz (zs , refl)) sub≢last)
-            (⊑-trans {w₀ ⊕ [ last ]} (⊑-snoc⁺ (w₀ ⊕ [ last ])) (zs , refl)) rq mq nx
-
-  -- THE SCAN'S SOURCE, ENDING UNDER A JOIN OF A BINDER'S END in the
-  -- flatMap's own instant, FOLLOWS A BRANCH'S BEGIN BEFORE THE END: it
-  -- ends past the lanes' or the closer's end, never under its own
-  -- subscription.
-  own-src-end : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
-              → ∀ {q} → (h ⊕ [ sub e₁ ]) ⊑ q → rootOf q ≡ rootOf p → M q end → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q
-              → Nl.¬ Nl.¬ Begun h q
-  own-src-end Js aH w lt hz rq mq nx with m-rows mq tt
-  ... | under {zs}                        = ⊥-elim (off-P Js aH w lt zs hz)
-  ... | done {zs = zs} (b-lane σc)  = own-lanes-end Js aH w lt σc zs hz rq mq nx
-  ... | done {zs = zs} (b-close σc) = own-close-end Js aH w lt σc zs hz rq mq nx
 
   -- AN OUTER ROW LEAVING UNDER A JOIN OF A BINDER'S END IS THE OUTER'S
   -- COMPLETION, which the trigger owns; the source shows the outer's
@@ -478,7 +331,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- subscribed under the join.
   lane-begun : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
              → ∀ {y₀ x} → (h ⊕ [ sub e₁ ]) ⊑ (y₀ ⊕ [ sub LS.J ]) → rootOf (y₀ ⊕ [ sub LS.J ]) ≡ rootOf p
-             → σ₃ y₀ (out x) → M (y₀ ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x)))) → Shuts x
+             → σ₃ y₀ (out x) → M (y₀ ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x)))) → LRow x
              → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) (y₀ ⊕ [ sub LS.J ]) → Nl.¬ Nl.¬ Begun h (y₀ ⊕ [ sub LS.J ])
   lane-begun Js {h} aH {e₁} w lt {y₀} {x} hz rq σy₀ mq sx nx =
     let (Q , a , xo , rn , l , nc) = σ₃-lane σy₀
@@ -501,7 +354,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
           seat (Nl.yes se) = own-seated xo l se Js aH w lt hq hz ry₀ mq nx
           seat (Nl.no ns)  = own-queued xo l ns σy₀ Js aH w lt hq ry₀ mq nx
       go xo rn l nc hz₀ ry₀ (inj₂ w′) κ =
-        lane-own-shuts xo l Js aH w′ lt hz₀ ry-sub sx l nx₀ λ (yb , lb , yby₀ , ybh , kp) →
+        own sx λ (yb , lb , yby₀ , ybh , kp) →
         let σyb = σ₃-before xo rn lb nc yby₀ σy₀ (λ ()) in
         lane-shown σyb (mq′ mq) (mono-l σyb σy₀ (≺→≼ {yb} {y₀} yby₀)) λ (_ , _ , mo , _ , _ , pn) →
         κ ( yb ⊕ [ sub LS.J ] , laneB
@@ -515,6 +368,9 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
           sy = world-after (lane-reads xo l) (Lawful.real L₃ σy₀)
           ry-sub : rootOf y₀ ≡ rootOf (sub-at xo l)
           ry-sub = trans ry₀ (sym (root-mid {p} {sub-at xo l} {y₀} ps sy ry₀))
+          own : LRow x → Nl.¬ Nl.¬ LaneOwn xo Js h y₀ (out x)
+          own (l-shuts sx′) = lane-own-shuts xo l Js aH w′ lt hz₀ ry-sub sx′ l nx₀
+          own l-end         = lane-own-done xo l Js aH w′ lt hz₀ ry-sub l nx₀
 
   -- A SOURCE ROW THE SCAN LEAVES ON, UNDER A JOIN OF A BINDER'S END,
   -- FOLLOWS A BRANCH'S BEGIN OF ITS NAME before the end: its branch took
@@ -529,8 +385,85 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   ...   | refl = outer-begun Js aH w lt hz rq σy₀ mq (lv-out s-done) nx
   m-begun Js aH w lt {b = laneB} hz rq mq ox nx with LS.split (mq′ mq)
   ... | _ , ex , y₀ , refl , σy₀ , _ with tg-inj ex
-  ...   | refl = lane-begun Js aH w lt hz rq σy₀ mq (shuts-of ox) nx
+  ...   | refl = lane-begun Js aH w lt hz rq σy₀ mq (l-shuts (shuts-of ox)) nx
   m-begun Js aH w lt {b = closeB} hz rq mq ox nx = let (_ , _ , σc , _) = close-sent mq in ⊥-elim (closing-opens (close-marks σc) ox)
+
+  -- A LANE ENDING THE LANES, ITS `laneDone` UNDER A JOIN OF A BINDER'S
+  -- END in the flatMap's own instant, LEAVES THE SOURCE'S END FOLLOWING A
+  -- BRANCH'S BEGIN BEFORE THE END: the `laneDone` follows one, kept up to
+  -- it (`lane-begun`), and past it the scan keeps counting
+  -- (`last-done-kept`).
+  own-lane-done : ∀ {Q a′ w₀ kd n} (xo : RO Q (out a′)) → RV.Runs op Q → RV.Lane op Q a′ (w₀ ⊕ [ ix 0 ]) (out (instEmit (mark (laneDone kd)) n))
+                → σ₃ (w₀ ⊕ [ last ]) end → Nl.¬ RV.CutAt op Q (w₀ ⊕ [ last ])
+                → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
+                → (h ⊕ [ sub e₁ ]) ⊑ w₀ → ∀ {q} → (w₀ ⊕ [ last ]) ⊑ q → rootOf q ≡ rootOf p → M q end
+                → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q → Nl.¬ Nl.¬ Begun h q
+  own-lane-done {Q} {w₀ = w₀} {kd} {n} xo rn ld σc nc Js {h} aH {e₁} w lt hz {q} qw rq mq nx κ =
+    lane-before-end mq nu σd yk λ (z , e″ , mz , zq , pr) →
+      let md = shown-at mz (pr refl)
+          dq : d ≺ q
+          dq = subst (_≺ q) (proj₁ (pr refl)) zq
+      in lane-begun Js aH w lt hd (trans rd rq) σd md l-end (λ e → nx (exI-root rd e)) λ (qb , br , mqb , qbd , qbh , kqd) →
+         κ ( qb , br , subst (λ k → M qb (out (just (inj₁ (br , instEmit (mark begin) k))))) nd mqb
+           , ≺-trans {qb} {d} {q} qbd dq , qbh
+           , keep-trans md dq nd kqd (last-done-kept Js aH w lt xo rn ld σc nc hz qw rq mq) )
+    where
+      Z = h ⊕ [ sub e₁ ]
+      d = (w₀ ⊕ [ ix 0 ]) ⊕ [ sub LS.J ]
+      wE : (w₀ ⊕ [ ix 0 ]) ≺ (w₀ ⊕ [ last ])
+      wE = ix<last w₀
+      hq : Z ⊑ q
+      hq = ⊑-trans {Z} hz (⊑-trans {w₀} (⊑-snoc⁺ w₀) qw)
+      hd : Z ⊑ d
+      hd = ⊑-trans {Z} hz (⊑-trans {w₀} (⊑-snoc⁺ w₀) (⊑-snoc⁺ (w₀ ⊕ [ ix 0 ])))
+      jr : ∀ {x} → Z ⊑ x → rootOf x ≡ rootOf Z
+      jr (vs , refl) = rootOf-ext Z vs
+      rd : rootOf d ≡ rootOf q
+      rd = trans (jr hd) (sym (jr hq))
+      nd : nameOf d ≡ nameOf q
+      nd = trans (⊑-name hd) (sym (⊑-name hq))
+      σd : σ₃ (w₀ ⊕ [ ix 0 ]) (out (instEmit (mark (laneDone kd)) n))
+      σd = σ₃-before xo rn ld nc wE σc (λ ())
+      nu : ∀ zs → q ≡ (P ⊕ zs) ⊕ [ last ] → ⊥
+      nu zs eq = off-P Js aH w lt (zs ++ [ last ]) (subst (Z ⊑_) (trans eq (⊕-assoc P zs [ last ])) hq)
+      yk : ∀ {k} → σ₃ k end → d ≺ k
+      yk σk = subst (d ≺_) (end-uniq I₃ (proj₁ σc) (proj₁ σk))
+                (past-sub (⊑-snoc⁺ (w₀ ⊕ [ ix 0 ])) (≺→≼ {w₀ ⊕ [ ix 0 ]} {w₀ ⊕ [ last ]} wE) (unflat I₃ (proj₁ σd) (proj₁ σc) wE))
+
+  -- THE LANES' READER, ENDING THE SCAN'S SOURCE UNDER A JOIN OF A
+  -- BINDER'S END in the flatMap's own instant, FOLLOWS A BRANCH'S BEGIN
+  -- BEFORE THE END: the lanes end at the outer's reading, under its end,
+  -- or at a lane's end, beside its `laneDone`.
+  own-lanes-end : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
+                → ∀ {c′ w′} → σ₃ c′ end → ∀ zs → (h ⊕ [ sub e₁ ]) ⊑ ((c′ ⊕ [ sub w′ ]) ⊕ zs)
+                → rootOf ((c′ ⊕ [ sub w′ ]) ⊕ zs) ≡ rootOf p → M ((c′ ⊕ [ sub w′ ]) ⊕ zs) end
+                → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) ((c′ ⊕ [ sub w′ ]) ⊕ zs) → Nl.¬ Nl.¬ Begun h ((c′ ⊕ [ sub w′ ]) ⊕ zs)
+  own-lanes-end Js {h} aH {e₁} w lt {c′} {w′} σc zs hz rq mq nx with join-end op fL RO (σ-join σc)
+  ... | inj₁ oe = λ κ →
+        [ (λ (us , eq) → off-P Js aH w lt us (subst ((h ⊕ [ sub e₁ ]) ⊑_) eq hz))
+        , (λ nn → nn λ (z , n , mz , _) →
+            let (z₁ , _ , σz₁ , _) = close-sent mz
+                (y , ry , _) = CD.done-under (proj₁ σz₁) (n , refl)
+            in outer-end-begun Js aH w lt ry (subst (_⊑ ((c′ ⊕ [ sub w′ ]) ⊕ zs)) (proj₂ (ro-under ry oe)) (⊑-trans {c′} (⊑-snoc⁺ c′) (zs , refl)))
+                 hz rq mq nx κ) ]′
+        (done-before-end mq)
+  ... | inj₂ (_ , _ , xo , rn , l , nc) with lane-end-at xo l
+  ...   | w₀ , kd , n , ld , refl =
+          own-lane-done xo rn ld σc nc Js aH w lt
+            (sub-up h w₀ (join-over (w₀ ⊕ [ last ]) (off-σ₃-end σc Js aH) hz (zs , refl)) sub≢last)
+            (⊑-trans {w₀ ⊕ [ last ]} (⊑-snoc⁺ (w₀ ⊕ [ last ])) (zs , refl)) rq mq nx
+
+  -- THE SCAN'S SOURCE, ENDING UNDER A JOIN OF A BINDER'S END in the
+  -- flatMap's own instant, FOLLOWS A BRANCH'S BEGIN BEFORE THE END: it
+  -- ends past the lanes' or the closer's end, never under its own
+  -- subscription.
+  own-src-end : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
+              → ∀ {q} → (h ⊕ [ sub e₁ ]) ⊑ q → rootOf q ≡ rootOf p → M q end → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q
+              → Nl.¬ Nl.¬ Begun h q
+  own-src-end Js aH w lt hz rq mq nx with m-rows mq tt
+  ... | under {zs}                        = ⊥-elim (off-P Js aH w lt zs hz)
+  ... | done {zs = zs} (b-lane σc)  = own-lanes-end Js aH w lt σc zs hz rq mq nx
+  ... | done {zs = zs} (b-close σc) = own-close-end Js aH w lt σc zs hz rq mq nx
 
   -- What a reader of a binder's end owes a row the scan leaves on.
   Owned : Pos → Pos → Ev (IE B) → Set

@@ -28,15 +28,12 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 #### THE FLATMAP'S OWN INSTANT, ENDED BY THE LANES
 
-A route's begin, kept to a row the flatMap sends in its own instant, keeps
-the scan counting up to a source end that the lanes' end triggers. Suspect: a
-lane reading the binder, its count stopped, still active at the closer's
-mark, and reading the binder's end under the same join after the outer.
-`left` cuts the outer and the drop has cleared the binder, so the total falls
-to nothing mid-instant. Settled by such a program, which would restate `Own`'s
-keep, or by proofs.
+Past the lanes' last `laneDone` under a join of a binder's end, the scan counts
+up to the source's end. `last-on` proves it when the closer's mark precedes the
+`laneDone` and the end is unexempt; open: the join premise in place of
+unexemption, and a mark after the `laneDone`. Settled by proof.
 
-Members: `seat-lane-kept`, `lane-end-kept`.
+Members: `last-done-kept`.
 
 #### THE FLATMAP'S OWN INSTANT, ENDED BY THE CLOSER
 
