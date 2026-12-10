@@ -33,10 +33,11 @@ binder's end, follows a branch's begin before that end, and the scan's count
 stays up from it. Open: whether the count can fall to nothing between
 (`kept-own`; `CombDrop.shut` exempts that instant) or the scan be spent at
 the begin (`own-spent`); a lane subscribed under the join (`own-queue`); the
-scan's source ending there (`own-src-end`). Settled by those proofs, or a
-binder ending in a flatMap's own instant after its scan fell quiet.
+lanes' or the closer's reader ending the scan's source there. Settled by
+those proofs, or a binder ending in a flatMap's own instant after its scan
+fell quiet.
 
-Members: `kept-own`, `own-spent`, `own-queue`, `own-src-end`.
+Members: `kept-own`, `own-spent`, `own-queue`, `own-lanes-end`, `own-close-end`.
 
 #### THE CONNECT'S SOURCE WORLD
 

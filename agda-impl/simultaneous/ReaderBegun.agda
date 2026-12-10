@@ -74,6 +74,7 @@ open import Data.Bool.Properties using (T-≡)
 open import Function using (Equivalence)
 open import simultaneous.Routed using (exI-ext)
 open import simultaneous.TableEnv using (ok-mono)
+open import simultaneous.ReaderMoves using (off-world)
 open import simultaneous.HeldBack using (ann-proper)
 open import simultaneous.WorldInst using (w-map)
 open import simultaneous.TrackShows using (pos)
@@ -85,8 +86,7 @@ open import denotation.Position using (last)
 open import denotation.Read using (Visible)
 open import simultaneous.Routed using (Early)
 open import simultaneous.HeldBase using (Leaves; lv-out; lv-end; binder)
-open import denotation.Laws.Worlds using (W⁼; Real; world-after⁼; real-last; real-init)
-open import denotation.Laws.Modulus using (≼-≺-≺)
+open import denotation.Laws.Worlds using (W⁼)
 open import simultaneous.Routed using (cnt)
 open import simultaneous.Relations using (Met)
 open import denotation.Laws.Worlds using (⊕-injˡ; ⊕-injʳ; same-sub)
@@ -291,15 +291,6 @@ sends-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈
                 → (eh : EnvHeld ρ env cs) → SendsD eh (ev m (elab ρ (connected i)) env)
 sends-connected nothing  ρ i env cs g eh S p ok fr ep = read-sends ρ i env eh S p ok
 sends-connected (just n) ρ i env cs g eh S p ok fr ep = read-sends ρ i env eh S p ok
-
--- NO JOIN OF A STREAM'S OWN WORLD LIES ABOVE IT: the joined reader is
--- past the stream, and the join is past its reader.
-off-world : ∀ {H p h e₁} → Real p → W⁼ H p e₁ → e₁ ≺ h → (h ⊕ [ sub e₁ ]) ⊑ p → ⊥
-off-world {p = p} {h} {e₁} rp w lt (zs , eq) =
-  ≺-irrefl {p} (≺-≼-≺ {p} {h} {p} (≼-≺-≺ {p} {e₁} {h} (world-after⁼ w re) lt) (⊑-≼ (⊑-trans (⊑-snoc⁺ h) (zs , eq))))
-  where
-    re : Real e₁
-    re = real-last h (real-init (h ⊕ [ sub e₁ ]) zs (subst Real (sym eq) rp))
 
 -- A READER OWNS WHAT ITS BINDER GAVE IT IN ITS OWN INSTANT.  Its row
 -- under a binder's end, read by its own world, is its own end of its

@@ -30,7 +30,7 @@ open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (hot; enter; Proper; DenEnv; out; end; _≺_; at-end)
 open import denotation.Read using (Visible)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; W; W⁼; world-after; _⊑_; ⊑-inside; ⊑-trans; ⊑-snoc; ⊑-snoc⁺;
+open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; W; W⁼; world-after; _⊑_; ⊑-inside; ⊑-cmp; ⊑-trans; ⊑-snoc; ⊑-snoc⁺;
   ⊑-refl; ⊑-≼; ⊕-injˡ; ⊕-injʳ; ⊕-assoc; ⊕-identityʳ; inW; step; join; plain-ix; plain-last; plain-sub; step≢root; lead; l-root; l-in; l-hot;
   shape; sh-root; sh-plain; sh-sub; sh-timer) renaming (here to here⁼)
 open import denotation.Laws.Modulus using (≺→≼; ≺-≼-≺; ≼-≺-≺; ≼-trans; ≺-irrefl)
@@ -67,24 +67,11 @@ open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.HeldTrigger using (module Trig; module Cat; module Spots)
 open import simultaneous.HeldBack using (ann-proper)
 open import simultaneous.WorldInst using (w-map)
-open import simultaneous.ReaderBegun using (off-world)
+open import simultaneous.ReaderMoves using (off-world; sub≢ix; sub≢last; sub-up; reader-moves)
 open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; IH; Ann; Own; OwnD; BEx; Leaves; lv-out; lv-end; ann-hot-end; root-inst;
   fresh-adm; sandwich; binder; module Binds)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; srcLane; react; combined)
-
-sub≢ix : ∀ {e n} → sub e ≡ ix n → ⊥
-sub≢ix ()
-
-sub≢last : ∀ {e} → sub e ≡ last → ⊥
-sub≢last ()
-
--- A row below a sub step lies below what the step hangs on, unless the
--- step is the one it ends in.
-sub-up : ∀ a b {e l} → (a ⊕ [ sub e ]) ⊑ (b ⊕ [ l ]) → (sub e ≡ l → ⊥) → (a ⊕ [ sub e ]) ⊑ b
-sub-up a b hs nl with ⊑-snoc b hs
-... | inj₁ h  = h
-... | inj₂ eq = ⊥-elim (nl (⊕-injʳ a b eq))
 
 -- A row below a step lies below what the step hangs on, unless it hangs
 -- on the step's own row.
@@ -100,22 +87,6 @@ inst-root {_ ∙ _} {_ ∙ _} refl = refl
 -- A row between two rows of one instant is of that instant.
 root-mid : ∀ {a b c} → a ≺ b → b ≺ c → rootOf c ≡ rootOf a → rootOf b ≡ rootOf a
 root-mid {a} {b} {c} ab bc ca = root-inst {b} {a} (sandwich {a} {b} {c} ab bc (inst-root {c} {a} ca))
-
--- A READER JOINED ABOVE A ROW OF A WORLD IS A READER OF THAT WORLD,
--- unless the join leads the world's subscription or one of its hot rows:
--- what leads a world position is the subscription, a world position, or
--- a hot row, and a join in the world names a reader of it.
-reader-moves : ∀ {H b y h e₁} → W⁼ H b y → (h ⊕ [ sub e₁ ]) ⊑ y → (∀ {h′} → H h′ → (h ⊕ [ sub e₁ ]) ⊑ h′ → ⊥)
-             → (h ⊕ [ sub e₁ ]) ⊑ b ⊎ W⁼ H b e₁
-reader-moves {H} {b} {h = h} {e₁} wy le nh with lead wy le
-... | l-root r   = inj₁ r
-... | l-hot hh r = ⊥-elim (nh hh r)
-... | l-in v with shape (inW v)
-...   | sh-root eq           = inj₁ (subst ((h ⊕ [ sub e₁ ]) ⊑_) eq (⊑-refl (h ⊕ [ sub e₁ ])))
-...   | sh-plain {x} _ pl eq = ⊥-elim (plain-sub pl (sym (⊕-injʳ h x eq)))
-...   | sh-sub {x} we eq with ⊕-injʳ h x eq
-...     | refl = inj₂ we
-reader-moves {h = h} wy le nh | l-in v | sh-timer _ eq = ⊥-elim (step≢root h _ eq)
 
 -- An empty source's one row ends it where it is subscribed.
 empty-row : ∀ m {Δ} (env : DenEnv Δ) q {h e} → enter (ev m (empty {A = ⊤}) env) q h e → h ≡ q ⊕ [ last ]
@@ -225,7 +196,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   open FlatHots m ρ op f s env p
   open Binds eh using (BR; BH; bh-env)
   open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
-    using (g₃; I-M; mq′; toM; outer-shown; lane-shown; module OS; module LS; close-sent; close-marks; end-free; named)
+    using (g₃; I-M; mq′; toM; m-rows; under; done; b-lane; b-close; outer-shown; lane-shown; module OS; module LS; close-sent; close-marks; end-free; named)
   open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (RO; module RV; σ₃-lane; sub-at; shown-at)
   open LaneRoutes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (σ₃-before)
   open CombFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lane-own-shuts)
@@ -249,12 +220,23 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
               → (h ⊕ [ sub e₁ ]) ⊑ sub-at xo l → rootOf y ≡ rootOf p → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) (y ⊕ [ sub LS.J ])
               → Nl.¬ Nl.¬ Begun h (y ⊕ [ sub LS.J ])
 
-    -- THE SCAN'S SOURCE, ENDING UNDER A JOIN OF A BINDER'S END in the
-    -- flatMap's own instant, FOLLOWS A BRANCH'S BEGIN BEFORE THE END: its
-    -- end is its last branch's, which took one.
-    own-src-end : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
-                → ∀ {q} → (h ⊕ [ sub e₁ ]) ⊑ q → rootOf q ≡ rootOf p → M q end → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q
-                → Nl.¬ Nl.¬ Begun h q
+    -- THE LANES' READER, ENDING THE SCAN'S SOURCE UNDER A JOIN OF A
+    -- BINDER'S END in the flatMap's own instant, FOLLOWS A BRANCH'S BEGIN
+    -- BEFORE THE END: the lanes end past their last lane's row, which
+    -- took one.
+    own-lanes-end : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
+                  → ∀ {c′ w′} → σ₃ c′ end → ∀ zs → (h ⊕ [ sub e₁ ]) ⊑ ((c′ ⊕ [ sub w′ ]) ⊕ zs)
+                  → rootOf ((c′ ⊕ [ sub w′ ]) ⊕ zs) ≡ rootOf p → M ((c′ ⊕ [ sub w′ ]) ⊕ zs) end
+                  → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) ((c′ ⊕ [ sub w′ ]) ⊕ zs) → Nl.¬ Nl.¬ Begun h ((c′ ⊕ [ sub w′ ]) ⊕ zs)
+
+    -- THE CLOSER'S READER, ENDING THE SCAN'S SOURCE UNDER A JOIN OF A
+    -- BINDER'S END in the flatMap's own instant, FOLLOWS A BRANCH'S BEGIN
+    -- BEFORE THE END: the closer ends past the outer's completion, which
+    -- took one.
+    own-close-end : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
+                  → ∀ {c′ w′} → σ₂ c′ end → ∀ zs → (h ⊕ [ sub e₁ ]) ⊑ ((c′ ⊕ [ sub w′ ]) ⊕ zs)
+                  → rootOf ((c′ ⊕ [ sub w′ ]) ⊕ zs) ≡ rootOf p → M ((c′ ⊕ [ sub w′ ]) ⊕ zs) end
+                  → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) ((c′ ⊕ [ sub w′ ]) ⊕ zs) → Nl.¬ Nl.¬ Begun h ((c′ ⊕ [ sub w′ ]) ⊕ zs)
 
     -- A BRANCH'S BEGIN BEFORE A BINDER'S END, ahead of a source row under
     -- a join of that end, NEVER FINDS THE SCAN SPENT in the flatMap's own
@@ -267,6 +249,16 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
     -- THE SCAN'S COUNT NEVER FALLS TO NOTHING past a begin before a
     -- binder's end and ahead of a row leaving under a join of that end,
     -- in the flatMap's own instant.  `CombDrop.shut` exempts that instant.
+    -- DEAD ROUTE: exempting the subscription's instant in `Own` itself.
+    --   It only moves this to the lane level, where a lane program
+    --   subscribed in the instant a binder ends there is a real run.
+    -- DEAD ROUTE: narrowing the shut's exemption to the subscription's
+    --   burst.  Its dead ends read the whole instant (`exI-root`).
+    -- DEAD ROUTE: re-running the shut on the binder's rows past the
+    --   subscription's burst.  Its zero branch needs only the source
+    --   rows' bursts, but its re-begin branch reaches the trigger's and
+    --   lanes' rows of the instant through `Held.shut`, which exempts
+    --   their subscription's whole instant.
     kept-own : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
              → ∀ {y e} → (h ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf p → Leaves e → ∀ {yb} → yb ≺ h
              → ∀ {rx} → Met M rx → ∀ r₁ r₂ → outRows op init rx ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0
@@ -278,6 +270,30 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- A source row of the scan lies under no binder's row.
   off-M : ∀ {q e₀} → M q e₀ → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → Nl.¬ q ⊑ h
   off-M mq Js aH le = proj₂ ok₃ (hot-M (ann-hot-end eh Js aH)) (InvAt.world I-M mq) (⊑-inside le)
+
+  -- The scan's own subscription lies under no join of a reader of the
+  -- flatMap's world: the join would lead the flatMap, or lie under a
+  -- binder's end.
+  off-P : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
+        → ∀ zs → Nl.¬ (h ⊕ [ sub e₁ ]) ⊑ (P ⊕ zs)
+  off-P Js {h} aH {e₁} w lt zs hz with ⊑-cmp (h ⊕ [ sub e₁ ]) P hz (zs , refl)
+  ... | inj₁ hP = off-world (proj₁ ok) w lt (sub-up h p (sub-up h c (sub-up h p₀ (sub-up h p₀₀ hP sub≢ix) sub≢ix) sub≢ix) sub≢ix)
+  ... | inj₂ Ph with ⊑-snoc h Ph
+  ...   | inj₂ eq  = sub≢ix (sym (⊕-injʳ p₀₀ h eq))
+  ...   | inj₁ Ph′ = proj₂ ok (ann-hot-end eh Js aH) (step here⁼ plain-ix)
+                       (⊑-inside (⊑-trans {c} (⊑-trans {c} (⊑-snoc⁺ c) (⊑-trans {p₀} (⊑-snoc⁺ p₀) (⊑-snoc⁺ p₀₀))) Ph′))
+
+  -- THE SCAN'S SOURCE, ENDING UNDER A JOIN OF A BINDER'S END in the
+  -- flatMap's own instant, FOLLOWS A BRANCH'S BEGIN BEFORE THE END: it
+  -- ends past the lanes' or the closer's end, never under its own
+  -- subscription.
+  own-src-end : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
+              → ∀ {q} → (h ⊕ [ sub e₁ ]) ⊑ q → rootOf q ≡ rootOf p → M q end → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q
+              → Nl.¬ Nl.¬ Begun h q
+  own-src-end Js aH w lt hz rq mq nx with m-rows mq tt
+  ... | under {zs}                        = ⊥-elim (off-P Js aH w lt zs hz)
+  ... | done {zs = zs} (b-lane σc)  = own-lanes-end Js aH w lt σc zs hz rq mq nx
+  ... | done {zs = zs} (b-close σc) = own-close-end Js aH w lt σc zs hz rq mq nx
 
   -- A lane row lies under no binder's end.
   off-lane : ∀ {Q a k e} (xo : RO Q (out a)) (l : RV.Lane op Q a k e) → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → Nl.¬ k ⊑ h
