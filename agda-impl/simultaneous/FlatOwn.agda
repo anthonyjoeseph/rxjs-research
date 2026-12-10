@@ -259,12 +259,12 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
 
   -- The outer's row at a value's open carries the value's opening.
   outer-x : ∀ {y₀ x₀ x′} → σ₁ y₀ (out x₀) → M (y₀ ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , x′))))
-          → out (just (inj₁ (outerB , x′))) ≡ out (just (inj₁ (outerB , opening x₀)))
+          → out (just (inj₁ (outerB , x′))) ≡ out (just (inj₁ (outerB , opening {A} {B} x₀)))
   outer-x {y₀} σy₀ mq = let (c′ , _ , _ , σc , ox , qc) = outer-sent mq in open-at σy₀ ox (⊕-injˡ y₀ c′ qc) σc
     where
-      open-at : ∀ {y₀ x₀ c x x′} → σ₁ y₀ (out x₀) → opening x ≡ x′ → y₀ ≡ c → σ₁ c (out x)
-              → out (just (inj₁ (outerB , x′))) ≡ out (just (inj₁ (outerB , opening x₀)))
-      open-at σy₀ refl refl σc = cong (λ v → out (just (inj₁ (outerB , opening v)))) (sym (out-inj (InvAt.func I₁ (proj₁ σy₀) (proj₁ σc))))
+      open-at : ∀ {y₀ x₀ c x x′} → σ₁ y₀ (out x₀) → opening {A} {B} x ≡ x′ → y₀ ≡ c → σ₁ c (out x)
+              → out (just (inj₁ (outerB , x′))) ≡ out (just (inj₁ (outerB , opening {A} {B} x₀)))
+      open-at σy₀ refl refl σc = cong (λ v → out (just (inj₁ (outerB , opening {A} {B} v)))) (sym (out-inj (InvAt.func I₁ (proj₁ σy₀) (proj₁ σc))))
 
   -- THE OUTER'S BEGIN, KEPT BY THE OUTER UP TO A VALUE, KEEPS THE SCAN
   -- COUNTING up to the value's row: at a cut holding the begin's row, ahead
