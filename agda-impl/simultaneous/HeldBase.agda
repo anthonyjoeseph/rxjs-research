@@ -87,7 +87,8 @@ open import Data.Bool using (T; not)
 open import denotation.Read using (Run)
 import denotation.Read as Run
 open import Data.Bool using (Bool)
-open import denotation.Position using (Path)
+open import denotation.Position using (Path; Label)
+open import simultaneous.ReaderMoves using (off-plain)
 open import denotation.EmissionSet using (InE; at-end; at-out; on-out)
 import Data.List.Relation.Unary.Any as Any
 open import denotation.Laws.Worlds using (⊕-identityʳ)
@@ -672,10 +673,28 @@ of-sends S p xs own {e = e} x with of-idx p 0 _ x | of-nw p xs e x
 ... | inj₂ refl           | nw = own (shape e) nw (step here plain-last)
 
 -- WHAT EACH FORMER OWNS of a held binder's instant, from its source's.
+-- A STREAM WHOSE ROWS OF ITS INSTANT LIE A PLAIN STEP BELOW IT OWNS
+-- NOTHING THERE: no join of a binder's end lies above them.
+own-below : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) {A} (t : EmissionSet (IE A)) p
+          → Ok (Hots env) p → (∀ {y e} → t y e → Leaves e → rootOf y ≡ rootOf p → Σ Label λ l → Plain l × Σ Path λ zs → y ≡ p ⊕ (l ∷ zs))
+          → Own eh t p
+own-below eh t p ok bl Js aH w lt hy ry lv x nx κ with bl x lv ry
+... | l , pl , zs , refl = off-plain ok (ann-hot-end eh Js aH) w lt pl zs hy
+
+of-step : ∀ {X} p (ys : List X) {y e} → InE (ofᴱ p 0 ys) y e → Σ Label λ l → Plain l × Σ Path λ zs → y ≡ p ⊕ (l ∷ zs)
+of-step p ys x with of-idx p 0 ys x
+... | inj₁ (j , _ , refl) = ix j , plain-ix , [] , refl
+... | inj₂ refl           = last , plain-last , [] , refl
+
+own-empty : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → OwnD eh (ev m (elab ρ (empty {A = A})) env)
+own-empty nothing  ρ env cs eh p ok fr ep = own-below eh _ p ok λ { (at-end , _) _ _ → last , plain-last , [] , refl }
+own-empty (just n) ρ env cs eh p ok fr ep = own-below eh _ p ok λ { (at-end , _) _ _ → last , plain-last , [] , refl }
+
+own-of : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (xs : L.List A) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → OwnD eh (ev m (elab ρ (of xs)) env)
+own-of nothing  ρ xs env cs eh p ok fr ep = own-below eh _ p ok λ (x , _) _ _ → of-step p _ x
+own-of (just n) ρ xs env cs eh p ok fr ep = own-below eh _ p ok λ (x , _) _ _ → of-step p _ x
+
 postulate
-  own-empty : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → OwnD eh (ev m (elab ρ (empty {A = A})) env)
-  own-of : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (xs : L.List A) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → OwnD eh (ev m (elab ρ (of xs)) env)
-  own-cold : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (c : Timeline A) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → OwnD eh (ev m (elab ρ (cold c)) env)
   own-map-den : ∀ {A B : Set} (f : A → B) (d : Den (IE A)) {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs}
                 (eh : EnvHeld ρ env cs) → OwnD eh d → OwnD eh (Op.map (mapIE f) d)
   own-scan-den : ∀ {A B : Set} (f : B → A → B) (z : B × IE B) (d : Den (IE A)) {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs}

@@ -4,8 +4,8 @@
 -- world's own reader leads its subscription (`off-world`).
 module simultaneous.ReaderMoves where
 
-open import Data.List using ([_])
-open import Data.Product using (_,_)
+open import Data.List using ([_]; _∷_)
+open import Data.Product using (_,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
@@ -14,6 +14,7 @@ open import denotation.Position using (sub; ix; last; _⊕_)
 open import denotation.EmissionSet using (_≺_)
 open import denotation.Laws.Worlds using (W⁼; Real; world-after⁼; real-last; real-init; _⊑_; ⊑-snoc; ⊑-snoc⁺; ⊑-trans; ⊑-refl; ⊑-≼;
   ⊕-injʳ; inW; plain-sub; step≢root; lead; l-root; l-in; l-hot; shape; sh-root; sh-plain; sh-sub; sh-timer)
+open import denotation.Laws.Worlds using (Ok; Plain; step; here; ⊑-cmp; ⊑-inside; ⊕-assoc)
 open import denotation.Laws.Modulus using (≺-≼-≺; ≼-≺-≺; ≺-irrefl)
 
 sub≢ix : ∀ {e n} → sub e ≡ ix n → ⊥
@@ -37,6 +38,16 @@ off-world {p = p} {h} {e₁} rp w lt (zs , eq) =
   where
     re : Real e₁
     re = real-last h (real-init (h ⊕ [ sub e₁ ]) zs (subst Real eq rp))
+
+-- NO JOIN OF A WORLD'S READER LIES ABOVE A ROW A PLAIN STEP BELOW THE
+-- WORLD'S SUBSCRIPTION: above the step it leads the subscription, and
+-- below it the reader's hot row lies in the world.
+off-plain : ∀ {H p h e₁ l} → Ok H p → H h → W⁼ H p e₁ → e₁ ≺ h → Plain l → ∀ zs → (h ⊕ [ sub e₁ ]) ⊑ (p ⊕ (l ∷ zs)) → ⊥
+off-plain {p = p} {h} {e₁} {l} ok hh w lt pl zs hz with ⊑-cmp (h ⊕ [ sub e₁ ]) (p ⊕ [ l ]) hz (zs , sym (⊕-assoc p [ l ] zs))
+... | inj₁ hl = off-world (proj₁ ok) w lt (sub-up h p hl (λ eq → plain-sub pl (sym eq)))
+... | inj₂ lh with ⊑-snoc h lh
+...   | inj₂ eq  = plain-sub pl (⊕-injʳ p h eq)
+...   | inj₁ lh′ = proj₂ ok hh (step here pl) (⊑-inside lh′)
 
 -- A READER JOINED ABOVE A ROW OF A WORLD IS A READER OF THAT WORLD,
 -- unless the join leads the world's subscription or one of its hot rows:

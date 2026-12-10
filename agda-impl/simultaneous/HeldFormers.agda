@@ -12,7 +12,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym
 open import Tree using (cold; map; scan; takeWhile)
 open import denotation.Position using (root; _≟ᵖ_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Den; enter; ⟦_⟧; approx)
+open import denotation.EmissionSet using (Den; enter; ⟦_⟧; approx; DenEnv)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.LaneLocal using (inv-ev)
 open import denotation.Laws.Worlds using (InvAt; here; plain-ix)
@@ -55,11 +55,17 @@ open import denotation.Read using (Run)
 import denotation.Read as Run
 open import Data.Bool using (Bool)
 import Data.List.Relation.Unary.Any as Any
-open import simultaneous.ColdShape using (step-begin; cold-rows)
+open import simultaneous.ColdShape using (step-begin; cold-rows; ColdRow; now-value; now-end; step-value; step-over; step-end)
+open import simultaneous.ColdFew using (fresh-self)
+open import denotation.Laws.Worlds using (Plain; ∙-inj)
+open import denotation.Position using (Label; Path; _⊕_)
+open import simultaneous.Readings using (rootOf)
+open import denotation.Read using (Visible)
+open import Data.Product using (Σ)
 open import simultaneous.ColdRuns using (cold-covered; cold-shut; cold-shut-end)
 open import simultaneous.ColdIdle using (cold-idle)
 open import Data.Sum using ([_,_]′)
-open import simultaneous.HeldBase using (module ColdHeld; module ColdPlaced; EnvHeld; FirstD; IH; fresh-adm; ih; own-cold; own-map-den; own-scan-den; own-take-den; placed-cold; placed-map-den; placed-scan-den; placed-take-den; sends-cold; sends-map; sends-scan; sends-take)
+open import simultaneous.HeldBase using (module ColdHeld; module ColdPlaced; EnvHeld; FirstD; IH; fresh-adm; ih; own-map-den; own-below; OwnD; Leaves; lv-out; lv-end; own-scan-den; own-take-den; placed-cold; placed-map-den; placed-scan-den; placed-take-den; sends-cold; sends-map; sends-scan; sends-take)
 
 -- EACH FORMER KEEPS ITS BEGINS AHEAD OF A BINDER TIMER'S END when its
 -- child does: a step relabels the child's rows and copies its begins.
@@ -132,6 +138,23 @@ first-scan : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ
            → FirstD eh (ev m (elab ρ s) env) → FirstD eh (ev m (elab ρ (scan f z s)) env)
 first-scan nothing  ρ f z s env cs eh bg = first-scan-den f (z , marked begin) (⟦ elab ρ s ⟧ env) eh bg
 first-scan (just n) ρ f z s env cs eh bg = first-scan-den f (z , marked begin) (approx n (elab ρ s) env) eh bg
+
+-- A COLD OWNS NOTHING OF A BINDER'S INSTANT: its rows there lie a plain
+-- step below it, the rest in its own fresh timers' instants.
+cold-step : ∀ {A p y} {e : Ev (IE A)} → ColdRow p y e → rootOf y ≡ rootOf p → Σ Label λ l → Plain l × Σ Path λ zs → y ≡ p ⊕ (l ∷ zs)
+cold-step (now-value pl zs) ry = _ , pl , zs , refl
+cold-step (now-end pl zs)   ry = _ , pl , zs , refl
+cold-step {p = p} (step-begin f) ry = ⊥-elim (fresh-self (subst (CFresh p) (proj₁ (∙-inj ry)) f))
+cold-step {p = p} (step-value f) ry = ⊥-elim (fresh-self (subst (CFresh p) (proj₁ (∙-inj ry)) f))
+cold-step {p = p} (step-over f)  ry = ⊥-elim (fresh-self (subst (CFresh p) (proj₁ (∙-inj ry)) f))
+cold-step {p = p} (step-end f)   ry = ⊥-elim (fresh-self (subst (CFresh p) (proj₁ (∙-inj ry)) f))
+
+own-cold : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (c : Timeline A) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → OwnD eh (ev m (elab ρ (cold c)) env)
+own-cold m ρ c env cs eh p ok fr ep = own-below eh _ p ok λ x lv ry → cold-step (cold-rows m c env p x (vis lv)) ry
+  where
+    vis : ∀ {A} {e : Ev (IE A)} → Leaves e → Visible e
+    vis (lv-out _) = tt
+    vis lv-end     = tt
 
 held-cold : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (c : Timeline A) → IH m ρ (cold c)
 held-cold m ρ c = ih (λ env cs g eh p ok fr ep →
