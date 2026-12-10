@@ -90,6 +90,7 @@ open import denotation.Laws.Worlds using (W⁼)
 open import simultaneous.Routed using (cnt)
 open import simultaneous.Relations using (Met)
 open import denotation.Laws.Worlds using (⊕-injˡ; ⊕-injʳ; same-sub)
+open import denotation.Laws.Modulus using (≺-trans; ≺-ext)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; elab; annotate)
 
@@ -338,15 +339,41 @@ module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
   end-lone {h} eq with ⊕-injʳ h p eq
   ... | ()
 
+  open ReadBegun eh i fr using (ng; Wv; wv; before)
+
+  rl-root : ∀ {y w} → Rl y w → rootOf y ≡ rootOf w
+  rl-root {w = w} (zs , refl) = rootOf-ext w zs
+
+  Begun : Pos → Set
+  Begun c = Nl.¬ Nl.¬ Σ Pos λ yb → T′ yb (out (instEmit (mark begin) (nameOf (c ⊕ [ sub p ])))) × yb ≺ (c ⊕ [ sub p ]) × yb ≺ c
+              × rootOf yb ≡ rootOf c
+
   postulate
-    -- A READER'S END OF ITS BINDER'S END IN ITS OWN INSTANT, outside the
-    -- instants its binder is exempt for, FOLLOWS ITS BEGIN OF THE INSTANT
-    -- BEFORE THAT END: subscribed before the binder's begin, it forwards
-    -- it; past it, it replays it at its first row, which a binder's gap
-    -- (`Fresh`) keeps short of the end.
-    read-own : ∀ {c} → Ann b c end → p ≺ c → rootOf c ≡ rootOf p → Nl.¬ ExI (BEx b) (c ⊕ [ sub p ])
-             → Nl.¬ Nl.¬ Σ Pos λ yb → T′ yb (out (instEmit (mark begin) (nameOf (c ⊕ [ sub p ])))) × yb ≺ (c ⊕ [ sub p ]) × yb ≺ c
-                 × rootOf yb ≡ rootOf c
+    -- A READER WITH NO BEGIN TO SHOW BETWEEN ITS SUBSCRIPTION AND ITS
+    -- BINDER'S END IN ITS OWN INSTANT, outside the instants its binder is
+    -- exempt for, REPLAYS ONE BEFORE THAT END: it joins at its first
+    -- annotated row past the subscription, which a binder's gap (`Fresh`)
+    -- keeps short of the end, and that row's routes hold the instant open,
+    -- since the source's end is covered and no begin of the instant lies
+    -- between.
+    read-join : ∀ {c} → Ann b c end → p ≺ c → rootOf c ≡ rootOf p → Nl.¬ ExI (BEx b) (c ⊕ [ sub p ])
+              → (∀ {w r} → Ann b w (out (r , just (instEmit (mark begin) (nameOf c)))) → p ≺ w → w ≺ c → rootOf w ≡ rootOf c → ⊥)
+              → Begun c
+
+  -- A READER'S END OF ITS BINDER'S END IN ITS OWN INSTANT, outside the
+  -- instants its binder is exempt for, FOLLOWS ITS BEGIN OF THE INSTANT
+  -- BEFORE THAT END: an annotated begin of it past the subscription, the
+  -- reader shows, below it and before the end; with none, it joins.
+  read-own : ∀ {c} → Ann b c end → p ≺ c → rootOf c ≡ rootOf p → Nl.¬ ExI (BEx b) (c ⊕ [ sub p ]) → Begun c
+  read-own {c} ce pc rc nx k = read-join ce pc rc nx shows k
+    where
+      shows : ∀ {w r} → Ann b w (out (r , just (instEmit (mark begin) (nameOf c)))) → p ≺ w → w ≺ c → rootOf w ≡ rootOf c → ⊥
+      shows {w} {r} aw pw wc rw = k ( Wv w , to-rd b p ng (Show.val-row b p ng pw aw′)
+                                    , ≺-trans {Wv w} {c} {c ⊕ [ sub p ]} vc (≺-ext c []) , vc , trans (rl-root (wv w)) rw )
+        where
+          aw′ : Ann b w (out (r , just (instEmit (mark begin) (nameOf (c ⊕ [ sub p ])))))
+          aw′ = subst (λ n → Ann b w (out (r , just (instEmit (mark begin) n)))) (sym (nameOf-rl {c ⊕ [ sub p ]} {c} ([ sub p ] , refl))) aw
+          vc = before w ce wc aw′
 
   -- Its own end keeps the begin it follows: the reader keeps its source's
   -- instant.
