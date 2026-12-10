@@ -217,11 +217,8 @@ module TrigFirst (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
 
   module Ct = Cat G P cb Bk sb≺cb q₁≺cb e₁≺cb (λ y → world-after (InvAt.world I₁ y) (InvAt.real I₁ y)) (λ y → proj₂ (InvAt.pinned I₁ y))
 
-  rP : rootOf P ≡ rootOf p
-  rP = trans (rootOf-ext (p ⊕ [ ix 0 ]) [ ix 1 ]) (rootOf-ext p [ ix 0 ])
-
   ex₁ : ∀ {y} → ExI (s₁ ∷ cs) y → ExI (P ∷ cs) y
-  ex₁ (atI e)   = atI (trans e (trans (cong rootOf eq-s₁) (trans (rootOf-ext p (ix 1 ∷ last ∷ sub sb ∷ ix 1 ∷ [])) (sym rP))))
+  ex₁ (atI e)   = atI (trans e (trans (cong rootOf eq-s₁) (trans (rootOf-ext p (ix 1 ∷ last ∷ sub sb ∷ ix 1 ∷ [])) (sym (trans (rootOf-ext (p ⊕ [ ix 0 ]) [ ix 1 ]) (rootOf-ext p [ ix 0 ]))))))
   ex₁ (pastI x) = pastI x
 
   first : FirstD (eh-there σ₀ eh) (ev m (elab (λ i → there (ρ i)) s) env′) → FirstBegun eh Ct.C P
@@ -318,7 +315,7 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                  (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
   open FlatHots m ρ op f s env p
   open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
-    using (I-M; named; g₃; I₁; I₃; ok₀′; mq′; toM; outer-shown; lane-shown; module OS; module LS; close-sent; close-marks)
+    using (I-M; named; g₃; I₁; I₃; ok₀′; mq′; toM; outer-shown; lane-shown; module OS; module LS; close-sent; close-marks; rP)
   open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (RO; module RV; σ₃-lane; sub-at; shown-at)
   open LaneRoutes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (σ₃-before)
   open CombFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lane-first; sub-lean; sub-past; lane-named)
@@ -339,10 +336,6 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   -- A binder's end lies under no row of the scan's source.
   off-M : ∀ {q a} → M q (out a) → ∀ {Y} (J : Y ∈ Γ) {yE} → Ann (EnvHeld.bound eh J) yE end → Nl.¬ q ⊑ yE
   off-M xq J aE qE = proj₂ ok₃ (inj₂ (inj₂ (inj₂ (inj₂ (ann-hot-end eh J aE))))) (InvAt.world I-M xq) (⊑-inside qE)
-
-  -- The flatMap's three connects share the instant of its subscription.
-  rP : rootOf P ≡ rootOf p
-  rP = trans (rootOf-ext p₀₀ [ ix 0 ]) (trans (rootOf-ext p₀ [ ix 0 ]) (trans (rootOf-ext c [ ix 0 ]) (rootOf-ext p [ ix 0 ])))
 
   ex-trig : ∀ {y} → ExI ((c ⊕ [ ix 1 ]) ∷ p ∷ cs) y → ExI (P ∷ cs) y
   ex-trig (atI r)           = atI (trans r (trans (rootOf-ext c [ ix 1 ]) (trans (rootOf-ext p [ ix 0 ]) (sym rP))))

@@ -173,6 +173,10 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   I-M : InvAt (Hots env′) P M
   I-M = inv-ev m src env′ g₃ P ok₃
 
+  -- The flatMap's three connects share the instant of its subscription.
+  rP : rootOf P ≡ rootOf p
+  rP = trans (rootOf-ext p₀₀ [ ix 0 ]) (trans (rootOf-ext p₀ [ ix 0 ]) (trans (rootOf-ext c [ ix 0 ]) (rootOf-ext p [ ix 0 ])))
+
   -- WHAT EACH BRANCH SENT, row by row: a row of the outer, the closer or
   -- the lanes, one `sub` below where that branch shows it.
   outer-sent : ∀ {q y} → M q (out (just (inj₁ (outerB , y))))
