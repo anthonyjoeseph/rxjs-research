@@ -31,22 +31,11 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 A flatMap's row leaving in its own subscription instant, under a join of a
 binder's end, follows a branch's begin before that end, and the scan's count
 stays up from it. Open: whether the count can fall to nothing between
-(`kept-own`; `CombDrop.shut` exempts that instant), the scan be spent at the
-begin (`own-spent`), or a lane's own begin miss the source before its end
-(`own-done-owned`; `HeldLast.lane-before-end` needs that end unexempt).
-Settled by those proofs, or a binder ending in a flatMap's own instant after
-its scan fell quiet.
+(`kept-own`; `CombDrop.shut` exempts that instant), or the scan be spent at
+the begin (`own-spent`). Settled by those proofs, or a binder ending in a
+flatMap's own instant after its scan fell quiet.
 
-Members: `kept-own`, `own-spent`, `own-done-owned`.
-
-#### THE QUEUED LANES
-
-A bounded merge's lane queued at another lane's end, subscribed under a join
-of a binder's end, follows a branch's begin before the end. Open: walking
-the queue's chain (`LaneChain.Base`) back to the lane whose end let it in.
-Settled by that induction, or a queued lane whose chain leaves the instant.
-
-Members: `own-queued`, `own-done-queued`.
+Members: `kept-own`, `own-spent`.
 
 #### THE CONNECT'S SOURCE WORLD
 
@@ -64,14 +53,6 @@ follows a begin of its own before both. Open: the begin's place, the join
 past the reader's last out-row. Settled by that proof, or a lone end.
 
 Members: `read-own`.
-
-#### THE PROGRAM'S WORLD
-
-A reader of a lane's world joined above a program row is a reader of the
-program's world. Open: the share's rows, one step back. Settled by that
-proof, or a join leading the program's subscription.
-
-Members: `prog-world`.
 
 #### THE PARTS AT THE TREE'S BOUNDARIES
 
@@ -288,18 +269,6 @@ bodies, or a row whose creator chain is cut unlike its image's.
 
 Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 `scan-order`, `take-order`, `defer-order`.
-
-#### THE LANE'S KEEP
-
-A lane run shut back to nothing past a begin is its program's, one `sub` up.
-Open: a run carried through the take, the merge's frame rows and the
-share (whether the merge's other parts can zero the lane's count while
-the program's holds); the positional facts
-putting a binder's row under the program's rows (`shift-under`, and
-`burst-under` for a share ending in the lane's own subscribe burst).
-Settled by those proofs, or a binder row above a program row.
-
-Members: `run-take`, `run-frame`, `run-unshift`, `shift-under`, `burst-under`.
 
 #### NO SUBSCRIBE BELOW THE TOP
 
