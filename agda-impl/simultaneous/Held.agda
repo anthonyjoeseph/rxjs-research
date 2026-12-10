@@ -244,7 +244,7 @@ own-flatMap m ρ op f s hs hf env cs g eh p ok fr ep =
 own-lim : ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A) env cs → GoodEnv env → (eh : EnvHeld ρ env cs)
         → (∀ n → OwnD eh (approx n (elab ρ (defer l)) env)) → OwnD eh (⟦ elab ρ (defer l) ⟧ env)
 own-lim ρ l env cs g eh ows p ok fr ep Js aH w lt {y} hy ry lv x nx κ =
-  let (N , ag) = reached (elab ρ (defer l)) env g p ok (entered-few (⟦ elab ρ (defer l) ⟧ env) p (λ {k} {e′} → dep {k} {e′} lv) x)
+  let (N , ag) = reached (elab ρ (defer l)) env g p ok (entered-few (⟦ elab ρ (defer l) ⟧ env) p (λ {k} {e′} → dep {k = k} {e′ = e′} lv) x)
       a = ag N ℕP.≤-refl
   in ows N p ok fr ep Js aH w lt hy ry lv (proj₁ (upto a (≼-refl {y})) x) nx
        λ (yb , b , yby , ybh , k) → κ (yb , proj₂ (upto a (≺→≼ {yb} {y} yby)) b , yby , ybh ,
