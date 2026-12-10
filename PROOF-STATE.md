@@ -26,22 +26,14 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-#### THE FLATMAP'S OWN INSTANT, ENDED BY THE LANES
+#### THE FLATMAP'S OWN INSTANT, THE LANES' LAST END
 
-Past the lanes' last `laneDone` under a join of a binder's end, the scan counts
-up to the source's end. `last-on` proves it when the closer's mark precedes the
-`laneDone` and the end is unexempt; open: the join premise in place of
-unexemption, and a mark after the `laneDone`. Settled by proof.
+At the lanes' last `laneDone` past the closer's mark, under a join of a
+binder's end, the scan is at the end's instant and holds routes. `done-state`
+proves it unexempt; open: the lane's own count from its kept begin
+(`lane-own-done`, `kept-past`) in place of `told`, and a queued lane's burst.
 
-Members: `last-done-kept`.
-
-#### THE FLATMAP'S OWN INSTANT, ENDED BY THE CLOSER
-
-No lane runs or is queued at the closer's mark when the source's end lies
-under the outer's end and under the join. Untried: a `laneDone` past the mark
-would lie between two rows under the outer's end. Settled by that proof.
-
-Members: `idle-at-mark`.
+Members: `last-state-own`.
 
 #### THE FLATMAP'S OWN INSTANT, QUEUED
 

@@ -14,12 +14,12 @@ open import Data.List.Relation.Unary.Any using (Any; here; there)
 open import Data.List.Relation.Unary.Any.Properties using (++⁻)
 open import Data.List.Properties using (++-assoc; ++-identityʳ)
 open import Data.Maybe using (Maybe; just)
-open import Data.Nat using (ℕ; suc; _+_)
+open import Data.Nat using (ℕ; suc; _+_; _⊓_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (⊤; tt)
-open import Data.Bool using (true; false)
+open import Data.Bool using (false)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; subst; cong)
 import Relation.Nullary as Nl
 
@@ -36,8 +36,7 @@ open import simultaneous.SObs using (lone; module Elaborate; Flat; Branch; outer
 open import simultaneous.Relations using (Met)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
 open import simultaneous.ScanPast using (run-catch)
-open import simultaneous.Routed using (Held; Early; Placed; nameOf; nm; cnt)
-open import denotation.Laws.BoundedInv using (end-uniq)
+open import simultaneous.Routed using (Held; Early; Placed; nameOf; nm; cnt; ExI)
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.InstEmit using (instEmit; mark; begin; laneDone; value; outerDone; laneStart)
 open import simultaneous.FlatLanes using (BProj)
@@ -59,13 +58,13 @@ open import simultaneous.LaneDead using (module LaneDead)
 open import simultaneous.LaneHold using (module LaneHold)
 open import simultaneous.LaneTot using (module LaneTot; bproj-in)
 open import simultaneous.LaneEpoch using (module Lanes)
-open import simultaneous.LaneHelp using (nonnil; open-begin; timer-later; bproj-++)
+open import simultaneous.LaneHelp using (nonnil; open-begin; timer-later)
 open import simultaneous.WorldInst using (from; f-root; f-timer; f-hot)
 open import simultaneous.BeginRead using (module BeginRead)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.ReaderMoves using (off-world; sub≢ix; sub-up)
-open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; IH; Ann; Own; ann-hot-end; module Binds)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; IH; Ann; Own; BEx; ann-hot-end; module Binds)
 open import simultaneous.OwnKit using (drop-sub)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; react; combined; opening)
@@ -92,9 +91,9 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
     using (met-before; late; g₃; I-M; I₁; I₃; ok₀′; mq′; toM; m-rows; under; done; b-lane; b-close; outer-shown; lane-shown; module OS; module LS; module CD; close-sent; close-marks; σ₁-after; end-free; named; done-before-end; outer-held-at; outer-before-done; σ₁-run; outer-sent)
   open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (RO; module RV; fL; σ₃-lane; sub-at; shown-at; ro-row; ro-at; done-ends; LaneMark; DoneMark; act; OpenMark) renaming (Own to LOwn)
   open LaneRoutes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (σ₃-before; σ-join; lane-end-at; LaneEmit)
-  open LastEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (ro-under; lane-before-end; odx)
+  open LastEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (ro-under; lane-before-end; odx; y-mark; Last; done-x)
   open CombEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
-    using (Idle; OuterRan; module OuterRan; outer-ran; end-idle-by; od-one; ⊑-name)
+    using (Idle; OuterRan; module OuterRan; outer-ran; end-idle-by; od-one; ⊑-name; ⊑-inst)
   open LaneHold m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lanes-floor-at)
   open LaneTot m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lanes-of; room-tot-at; room-opened; ro-inj)
   open Lanes {B} op LOwn (LaneMark laneStart) DoneMark act LaneEmit using (oc-total)
@@ -186,23 +185,16 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- the route's own stream keeps the begin up to the row's source row, in
   -- the flatMap's own instant.  One per way a row reaches its begin.
   postulate
-    -- With the source's end under the outer's, under a join of a binder's
-    -- end in the flatMap's own instant, no lane runs or is queued at the
-    -- closer's `outerDone`: a lane's `laneDone` past the mark lies between
-    -- two rows under the outer's end.
-    idle-at-mark : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
-                 → ∀ r₁ {z n r₂ Q rx₂} → Met M ((r₁ ++ (z , out (odx n)) ∷ r₂) ++ (Q , end) ∷ rx₂) → (h ⊕ [ sub e₁ ]) ⊑ Q
-                 → ∀ {y s′} → σ₁ y end → (y ⊕ [ sub s′ ]) ⊑ Q → rootOf Q ≡ rootOf p → Idle r₁ ≡ true
-
-    -- Past the lanes' last `laneDone`, under a join of a binder's end in
-    -- the flatMap's own instant, the scan keeps counting up to the source's
-    -- end under the lanes' end.
-    last-done-kept : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
-                   → ∀ {Q a′ w₀ kd n} (xo : RO Q (out a′)) → RV.Runs op Q
-                   → RV.Lane op Q a′ (w₀ ⊕ [ ix 0 ]) (out (instEmit (mark (laneDone kd)) n)) → σ₃ (w₀ ⊕ [ last ]) end
-                   → Nl.¬ RV.CutAt op Q (w₀ ⊕ [ last ]) → (h ⊕ [ sub e₁ ]) ⊑ w₀
-                   → ∀ {q} → (w₀ ⊕ [ last ]) ⊑ q → rootOf q ≡ rootOf p → M q end
-                   → KeptAt ((w₀ ⊕ [ ix 0 ]) ⊕ [ sub LS.J ]) q
+    -- THE LANES' LAST `laneDone` PAST THE CLOSER'S MARK, UNDER A JOIN OF A
+    -- BINDER'S END in the flatMap's own instant, finds the scan at the
+    -- source's end's instant, holding routes: its own lane's, which it
+    -- tells, or, in a queued lane's burst, those handed it.  The unexempt
+    -- counterpart is `done-state`.
+    last-state-own : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
+                   → ∀ r₁ {z n r₂ Q rx₂} → Met M ((r₁ ++ (z , out (odx n)) ∷ r₂) ++ (Q , end) ∷ rx₂) → (L : Last r₂)
+                   → (h ⊕ [ sub e₁ ]) ⊑ Last.dl L → (h ⊕ [ sub e₁ ]) ⊑ Q → rootOf Q ≡ rootOf p → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) Q
+                   → Flat.at (St (r₁ ++ (z , out (odx n)) ∷ Last.pre L)) ≡ nameOf Q
+                     × Nl.¬ Flat.held (St (r₁ ++ (z , out (odx n)) ∷ Last.pre L)) + Last.kd L ⊓ Flat.lanes (St (r₁ ++ (z , out (odx n)) ∷ Last.pre L)) ≡ 0
 
     -- The outer's begin, kept to an outer value, up to a row of a lane
     -- queued down a chain from the lane seated at the value.
@@ -436,93 +428,6 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   ran-cov {yb} {y} {rs} σyb yby kp rn =
     begun-at {rs₀ = rs} {rs₁ = []} rn (in-ran rn σyb yby) refl
       λ z b → kp rs [] (σ₁-run (subst (λ r → Met σ₁ (r ++ [ (y , end) ])) (sym (++-identityʳ rs)) rn)) z b
-
-  -- THE OUTER'S BEGIN, KEPT BY THE OUTER TO ITS END, KEEPS THE SCAN
-  -- COUNTING up to the source's end under the outer's, under a join of a
-  -- binder's end: ahead of the closer's `outerDone`, the outer counts it
-  -- (`outer-held-at`); past the mark no lane runs or is queued, and the
-  -- outer's route stays counted (`end-idle-by`).
-  outer-end-kept : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
-                 → ∀ {yb y s′ q} → σ₁ yb (out (instEmit (mark begin) (nameOf y)))
-                 → M (yb ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , instEmit (mark begin) (nameOf y)))))
-                 → σ₁ y end → yb ≺ y → KeepIn T₀ yb y end
-                 → (y ⊕ [ sub s′ ]) ⊑ q → (h ⊕ [ sub e₁ ]) ⊑ q → rootOf q ≡ rootOf p → M q end → KeptAt (yb ⊕ [ sub OS.J ]) q
-  outer-end-kept Js {h} aH {e₁} w lt {yb} {y} {s′} {q} σyb mb ry yby kp sq hq rq mq rx₀ mx (e , ybi) {e₀} qi _ sp t0 with ∈-∃++ qi
-  ... | r₁ , r₂ , refl =
-    [ (λ (us , eq) → off-P Js aH w lt us (subst ((h ⊕ [ sub e₁ ]) ⊑_) eq hq))
-    , (λ nn → nn λ (z , n , mz , zq) → at-mark mz zq) ]′ (done-before-end mq)
-    where
-      mt : Met M ((rx₀ ++ r₁) ++ (q , e₀) ∷ r₂)
-      mt = subst (Met M) (sym (++-assoc rx₀ r₁ _)) mx
-
-      e0 : e₀ ≡ end
-      e0 = InvAt.func I-M (proj₁ (run-row∈ mx (∈-++⁺ʳ rx₀ (∈-++⁺ʳ r₁ (here refl))))) mq
-
-      yq : y ⊑ q
-      yq = ⊑-trans {y} (⊑-snoc⁺ y) sq
-
-      eb : e ≡ out (just (inj₁ (outerB , instEmit (mark begin) (nameOf y))))
-      eb = InvAt.func I-M (proj₁ (run-row∈ mx (∈-++⁺ˡ ybi))) mb
-
-      0≢suc : ∀ {j} → 0 ≡ suc j → ⊥
-      0≢suc ()
-
-      nod : ∀ {z n} → M z (out (odx n)) → ∀ {k n′} → M k (out (odx n′)) → k ≺ z → instantOf k ≡ instantOf z → ⊥
-      nod {z} mz mk kz _ = ≺-irrefl {z} (subst (_≺ z) (od-one mk mz) kz)
-
-      at-y : ∀ {y′ rs} → y ≡ y′ → Met σ₁ (rs ++ [ (y′ , end) ]) → Σ ℕ λ k → cnt rs ≡ (nameOf y′ , suc k)
-      at-y refl rn = ran-cov σyb yby kp rn
-
-      cvr : ∀ {r z} (R′ : OuterRan r z) → Σ ℕ λ k → cnt (OuterRan.rs R′) ≡ (nameOf (OuterRan.y R′) , suc k)
-      cvr R′ = at-y (end-uniq I₁ (proj₁ ry) (proj₁ (OuterRan.ry R′))) (OuterRan.ran R′)
-
-      -- Past the mark, the outer's route stays counted.
-      past-mark : ∀ a₀ w′ {z n e″} → rx₀ ≡ a₀ ++ (z , e″) ∷ w′ → e″ ≡ out (odx n) → M z (out (odx n)) → z ≺ q → ⊥
-      past-mark a₀ w′ {z} {n} eq refl mz zq =
-        0≢suc (trans (sym (subst (λ r → tot (St r) ≡ 0) eq t0)) (proj₂ (proj₂ et)))
-        where
-          x = out (odx n)
-          X = (q , end) ∷ r₂
-          mt′ : Met M ((a₀ ++ (z , x) ∷ (w′ ++ r₁)) ++ X)
-          mt′ = subst (Met M)
-                  (trans (++-assoc a₀ ((z , x) ∷ w′) (r₁ ++ X))
-                    (trans (cong (λ v → a₀ ++ (z , x) ∷ v) (sym (++-assoc w′ r₁ X))) (sym (++-assoc a₀ ((z , x) ∷ (w′ ++ r₁)) X))))
-                  (subst (λ v → Met M ((a₀ ++ (z , x) ∷ w′) ++ r₁ ++ (q , v) ∷ r₂)) e0
-                    (subst (λ r → Met M (r ++ r₁ ++ (q , e₀) ∷ r₂)) eq mx))
-          et = end-idle-by a₀ mt′ mz zq cvr (idle-at-mark Js aH w lt a₀ mt′ hq ry sq rq) (y , ry , yq) w′ refl
-
-      -- Ahead of the mark, the outer counts it.
-      before-mark : ∀ a₁ b₁ {z n e″} → r₁ ≡ a₁ ++ (z , e″) ∷ b₁ → e″ ≡ out (odx n) → M z (out (odx n)) → ⊥
-      before-mark a₁ b₁ {z} {n} eq refl mz = from-ran (OuterRan.pr OR) (OuterRan.ran OR) (end-uniq I₁ (proj₁ ry) (proj₁ (OuterRan.ry OR))) (OuterRan.yz OR)
-        where
-          x = out (odx n)
-          mtA : Met M ((rx₀ ++ a₁) ++ (z , x) ∷ (b₁ ++ (q , e₀) ∷ r₂))
-          mtA = subst (Met M)
-                  (trans (cong (rx₀ ++_) (++-assoc a₁ ((z , x) ∷ b₁) ((q , e₀) ∷ r₂))) (sym (++-assoc rx₀ a₁ ((z , x) ∷ (b₁ ++ (q , e₀) ∷ r₂)))))
-                  (subst (λ r → Met M (rx₀ ++ r ++ (q , e₀) ∷ r₂)) eq mx)
-          OR = outer-ran (rx₀ ++ a₁) mtA mz
-          from-ran : ∀ {rs y′} → BProj outerB (opening {A} {B}) OS.J (rx₀ ++ a₁) rs → Met σ₁ (rs ++ [ (y′ , end) ]) → y ≡ y′ → y′ ⊑ z → ⊥
-          from-ran pr rn refl yz =
-            let (rsa , rsb , eqr , pa , _) = bproj-++ rx₀ pr
-                rn″ = subst (λ r → Met σ₁ (r ++ [ (y , end) ])) eqr rn
-                (k , cov) = begun-at {rs₀ = rsa} {rs₁ = rsb} (subst (Met σ₁) (++-assoc rsa rsb _) rn″)
-                              (outer-in pa (subst (λ v → (yb ⊕ [ sub OS.J ] , v) ∈ rx₀) eb ybi)) refl
-                              λ z′ b → kp rsa rsb (σ₁-run rn″) z′ b
-                (_ , _ , o) = outer-held-at rx₀ ⊤ mx z (λ i → met-before (rx₀ ++ a₁) mtA (∈-++⁺ˡ i)) (λ _ _ → tt) (λ _ → sp) (nod mz) rsa pa
-                                (trans cov (cong (_, suc k) (sym (⊑-name yz))))
-            in 0≢suc (trans (sym t0) (cong (λ n′ → n′ + Flat.lanes (St rx₀) + Flat.held (St rx₀) + Flat.parked (St rx₀)) o))
-
-      at-mark : ∀ {z n} → M z (out (odx n)) → z ≺ q → ⊥
-      at-mark {z} {n} mz zq = caught (run-catch (rx₀ ++ r₁) mt mz tt tt zq)
-        where
-          caught : (Σ _ λ a → Σ _ λ b → Σ _ λ e″ → rx₀ ++ r₁ ≡ a ++ (z , e″) ∷ b) → ⊥
-          caught (a , b , e″ , eqab) = split (∈-++⁻ rx₀ zi) (InvAt.func I-M (proj₁ (run-row∈ mt (∈-++⁺ˡ zi))) mz)
-            where
-              zi : (z , e″) ∈ rx₀ ++ r₁
-              zi = subst ((z , e″) ∈_) (sym eqab) (∈-++⁺ʳ a (here refl))
-              split : (z , e″) ∈ rx₀ ⊎ (z , e″) ∈ r₁ → e″ ≡ out (odx n) → ⊥
-              split (inj₁ i) ez = let (a₀ , w′ , eq) = ∈-∃++ i in past-mark a₀ w′ eq ez mz zq
-              split (inj₂ i) ez = let (a₁ , b₁ , eq) = ∈-∃++ i in before-mark a₁ b₁ eq ez mz
 
   -- A BEGIN KEPT TO A ROW, AND THE ROW'S BEGIN-LESS KEEP PAST IT TO A
   -- LATER ROW OF ITS INSTANT, KEEP THE BEGIN TO THE LATER ROW: a cut ahead

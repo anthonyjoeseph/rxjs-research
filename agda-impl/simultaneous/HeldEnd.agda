@@ -87,7 +87,7 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   open CombReal m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
     using (early; ends; start-current; value-open; over-open; nocb)
   open LastEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
-    using (Row; odx; done-x; Quiet; Last; module Last; ex-p₀; CloseAt; close-at; end-span)
+    using (Row; odx; done-x; Quiet; Last; module Last; ex-p₀; CloseAt; close-at; end-span; Unstopped; off-ex; y-mark)
   open LaneTot m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (done-state)
   open LiveEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (act-live; live-done; met-at; busy-done; last-of; done-turn; lanes-under)
   open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (no-end; DoneMark)
@@ -196,9 +196,9 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- THE LAST `laneDone` FINDS THE FLATMAP ENDING WITH IT, or a lane
   -- queued: the closer's mark has finished the scan, and a lane still
   -- running past it would end in a later `laneDone` before the end.
-  last-keeps : ∀ r₁ {z n r₂ Q rx₂} → Met M ((r₁ ++ (z , out (odx n)) ∷ r₂) ++ (Q , end) ∷ rx₂) → ¬ Ex cs′ Q → (L : Last r₂)
+  last-keeps : ∀ r₁ {z n r₂ Q rx₂} → Met M ((r₁ ++ (z , out (odx n)) ∷ r₂) ++ (Q , end) ∷ rx₂) → Unstopped Q → (L : Last r₂)
              → Keeps (nameOf Q) (proj₁ (past op init (r₁ ++ (z , out (odx n)) ∷ Last.pre L))) (done-x (Last.kd L) (Last.nl L))
-  last-keeps r₁ {z} {n} {r₂} {Q} {rx₂} mt nx L = keep (Flat.queue (proj₁ (past op init ra)) ≟ℕ 0)
+  last-keeps r₁ {z} {n} {r₂} {Q} {rx₂} mt nu L = keep (Flat.queue (proj₁ (past op init ra)) ≟ℕ 0)
     where
       open Last L
 
@@ -236,7 +236,7 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
 
       act0 : Flat.active (proj₁ (past op init rb)) ≡ 0
       act0 = decidable-stable (Flat.active (proj₁ (past op init rb)) ≟ℕ 0) λ nz →
-        act-live rb mtc nz λ (q , lv) → live-done rb post mtb nx (∈-++⁺ˡ (∈-++⁺ʳ r₁ (here refl))) lv no-dm
+        act-live rb mtc nz λ (q , lv) → live-done rb post mtb nu (∈-++⁺ˡ (∈-++⁺ʳ r₁ (here refl))) lv no-dm
 
       keep : Dec (Flat.queue (proj₁ (past op init ra)) ≡ 0) → Keeps (nameOf Q) (proj₁ (past op init ra)) (done-x kd nl)
       keep (no q)  = inj₁ q
@@ -288,11 +288,11 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
 
   -- WITH A LANE RUNNING OR QUEUED AT THE CLOSER'S `outerDone`, a lane
   -- ends past it, so a last one does.
-  last-done : ∀ r₁ {z n r₂ Q rx₂} → Met M ((r₁ ++ (z , out (odx n)) ∷ r₂) ++ (Q , end) ∷ rx₂) → ¬ Ex cs′ Q
+  last-done : ∀ r₁ {z n r₂ Q rx₂} → Met M ((r₁ ++ (z , out (odx n)) ∷ r₂) ++ (Q , end) ∷ rx₂) → Unstopped Q
             → Idle r₁ ≡ false → ¬ ¬ Last r₂
-  last-done r₁ mt nx h κ =
-    busy-done r₁ mt nx (busy (Flat.active (proj₁ (past op init r₁))) (Flat.queue (proj₁ (past op init r₁))) h) λ a →
-      last-of r₁ mt nx (Any.map done-turn a) κ
+  last-done r₁ mt nu h κ =
+    busy-done r₁ mt nu (busy (Flat.active (proj₁ (past op init r₁))) (Flat.queue (proj₁ (past op init r₁))) h) λ a →
+      last-of r₁ mt nu (Any.map done-turn a) κ
     where
       busy : ∀ a q → isZero a ∧ isZero q ≡ false → ¬ a ≡ 0 ⊎ ¬ q ≡ 0
       busy zero    zero    ()
@@ -308,14 +308,17 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   held-none : ∀ s → tot s ≡ 0 → Flat.held s ≡ 0
   held-none s t0 = m+n≡0⇒n≡0 (Flat.outer s + Flat.lanes s) (m+n≡0⇒m≡0 (Flat.outer s + Flat.lanes s + Flat.held s) t0)
 
-  -- THE LAST `laneDone`'S ROUTES STAY HELD TO THE END: past it, at every
-  -- point before the source's end, the scan counts a route of the end's
-  -- instant, nothing read past it asking them back.
-  last-on : ∀ r₁ {z n r₂ Q rx₂} → Met M ((r₁ ++ (z , out (odx n)) ∷ r₂) ++ (Q , end) ∷ rx₂) → ¬ Ex cs′ Q → (L : Last r₂)
-          → instantOf (Last.dl L) ≡ instantOf Q × ¬ Ex cs′ (Last.dl L)
-          → ∀ w {w′} → Last.post L ≡ w ++ w′
-          → EndTot ((r₁ ++ (z , out (odx n)) ∷ Last.pre L) ++ (Last.dl L , out (done-x (Last.kd L) (Last.nl L))) ∷ w) Q
-  last-on r₁ {z} {n} {r₂} {Q} {rx₂} mt nx L sp w {w′} eqw =
+  -- THE ROUTES THE LAST `laneDone` FINDS AT ITS INSTANT STAY HELD TO THE
+  -- END: it finds the flatMap ending with it or a lane queued, so holds
+  -- them; past it nothing turns, and nothing read asks them back.
+  last-held : ∀ r₁ {z n r₂ Q rx₂} → Met M ((r₁ ++ (z , out (odx n)) ∷ r₂) ++ (Q , end) ∷ rx₂) → Unstopped Q → (L : Last r₂)
+            → instantOf (Last.dl L) ≡ instantOf Q
+            → Flat.at (proj₁ (past op init (r₁ ++ (z , out (odx n)) ∷ Last.pre L))) ≡ nameOf Q
+            → ¬ Flat.held (proj₁ (past op init (r₁ ++ (z , out (odx n)) ∷ Last.pre L)))
+                + Last.kd L ⊓ Flat.lanes (proj₁ (past op init (r₁ ++ (z , out (odx n)) ∷ Last.pre L))) ≡ 0
+            → ∀ w {w′} → Last.post L ≡ w ++ w′
+            → EndTot ((r₁ ++ (z , out (odx n)) ∷ Last.pre L) ++ (Last.dl L , out (done-x (Last.kd L) (Last.nl L))) ∷ w) Q
+  last-held r₁ {z} {n} {r₂} {Q} {rx₂} mt nu L il at-a held-a w {w′} eqw =
     subst (λ S′ → Flat.at (proj₁ S′) ≡ N) (sym past≡) (at-on op N o w named-w at-o)
     , suc-of (λ t0 → held-on op N o w along-w at-o held-o lv-w (subst (λ S′ → Flat.held (proj₁ S′) ≡ 0) past≡ (held-none (proj₁ (past op init rw)) t0)))
     where
@@ -361,13 +364,13 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       past≡ = past-split op init ra (λ a₁ a₂ eq → end-last I-M a₁ (subst (Met M) eq mw))
 
       ek = ended-keeps (kd ⊓ Flat.lanes S) nl (record S { active = Flat.active S ∸ 1 ; lanes = Flat.lanes S ∸ kd ; dead = true })
-             (last-keeps r₁ mt nx L)
+             (last-keeps r₁ mt nu L)
 
       at-o : Flat.at (proj₁ o) ≡ N
-      at-o = trans (proj₁ (proj₂ ek)) (last-at r₁ mt nx L sp)
+      at-o = trans (proj₁ (proj₂ ek)) at-a
 
       held-o : ¬ Flat.held (proj₁ o) ≡ 0
-      held-o e = last-holds r₁ mt nx L sp (trans (sym (proj₁ ek)) e)
+      held-o e = held-a (trans (sym (proj₁ ek)) e)
 
       mt₂ : Met M (ra ++ (dl , out xd) ∷ (post ++ (Q , end) ∷ rx₂))
       mt₂ = subst (Met M) (trans (cong (_++ (Q , end) ∷ rx₂) rx≡) (++-assoc ra ((dl , out xd) ∷ post) ((Q , end) ∷ rx₂))) mt
@@ -388,7 +391,7 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       ... | _ ∷ᴿ rn = run-after rn (∈-++⁺ˡ i)
 
       inst-b : ∀ {k e} → (k , e) ∈ post → instantOf k ≡ instantOf Q
-      inst-b {k} i = let il = proj₁ sp in trans (btw dl k Q (dk i) (met-before rx₁ mt (in-rx i)) il) il
+      inst-b {k} i = trans (btw dl k Q (dk i) (met-before rx₁ mt (in-rx i)) il) il
 
       name-b : ∀ {k x} → (k , out x) ∈ post → Names N x
       name-b {x = x} i = names-of x λ { refl → trans (named (proj₁ (run-row∈ mx (in-rx i)))) (cong (λ w → nm (w ∙ [])) (inst-b i)) }
@@ -441,13 +444,22 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       lv-w : OverIn w → Flat.spent (proj₁ (past op o w)) ≡ false
       lv-w (r , k , b , n′ , r′ , eq) = lv (r , k , b , n′ , r′ ++ w′ , in-w r r′ eq)
 
+  -- THE LAST `laneDone`'S ROUTES STAY HELD TO THE END: past it, at every
+  -- point before the source's end, the scan counts a route of the end's
+  -- instant, nothing read past it asking them back.
+  last-on : ∀ r₁ {z n r₂ Q rx₂} → Met M ((r₁ ++ (z , out (odx n)) ∷ r₂) ++ (Q , end) ∷ rx₂) → ¬ Ex cs′ Q → (L : Last r₂)
+          → instantOf (Last.dl L) ≡ instantOf Q × ¬ Ex cs′ (Last.dl L)
+          → ∀ w {w′} → Last.post L ≡ w ++ w′
+          → EndTot ((r₁ ++ (z , out (odx n)) ∷ Last.pre L) ++ (Last.dl L , out (done-x (Last.kd L) (Last.nl L))) ∷ w) Q
+  last-on r₁ mt nx L sp = last-held r₁ mt (off-ex nx) L (proj₁ sp) (last-at r₁ mt nx L sp) (last-holds r₁ mt nx L sp)
+
   -- WITH A LANE RUNNING OR QUEUED AT THE CLOSER'S `outerDone`, the end
   -- still finds a route the scan counts: the lanes' last `laneDone`, past
   -- the mark, leaves routes held, and nothing read past it asks them back.
   end-busy : ∀ r₁ {z n r₂ Q rx₂} → Met M ((r₁ ++ (z , out (odx n)) ∷ r₂) ++ (Q , end) ∷ rx₂) → ¬ Ex cs′ Q
            → Idle r₁ ≡ false → EndTot (r₁ ++ (z , out (odx n)) ∷ r₂) Q
   end-busy r₁ {z} {n} {r₂} {Q} {rx₂} mt nx h =
-    decidable-stable (end-tot? rx₁ Q) λ ¬e → last-done r₁ mt nx h λ L → last-span r₁ mt nx L λ sp → ¬e (from-last L sp)
+    decidable-stable (end-tot? rx₁ Q) λ ¬e → last-done r₁ mt (off-ex nx) h λ L → last-span r₁ mt nx L λ sp → ¬e (from-last L sp)
     where
       rx₁ : List Row
       rx₁ = r₁ ++ (z , out (odx n)) ∷ r₂
@@ -537,9 +549,9 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- source's end.
   end-idle-by : ∀ r₁ {z n r₂ Q rx₂} → Met M ((r₁ ++ (z , out (odx n)) ∷ r₂) ++ (Q , end) ∷ rx₂) → M z (out (odx n)) → z ≺ Q
               → (∀ (R : OuterRan r₁ z) → Σ ℕ λ k → cnt (OuterRan.rs R) ≡ (nameOf (OuterRan.y R) , suc k))
-              → Idle r₁ ≡ true → (Σ Pos λ y → σ₁ y end × y ⊑ Q)
+              → Idle r₁ ≡ true → instantOf z ≡ instantOf Q
               → ∀ w {w′} → r₂ ≡ w ++ w′ → EndTot (r₁ ++ (z , out (odx n)) ∷ w) Q
-  end-idle-by r₁ {z} {n} {r₂} {Q} {rx₂} mt mz zq cvr h und w {w′} eqw =
+  end-idle-by r₁ {z} {n} {r₂} {Q} {rx₂} mt mz zq cvr h izQ w {w′} eqw =
     let S = proj₁ (past op init (r₁ ++ (z , out xz) ∷ w))
         (a , k , o) = up
     in a , k + Flat.lanes S + Flat.held S + Flat.parked S , cong (λ x → x + Flat.lanes S + Flat.held S + Flat.parked S) o
@@ -565,13 +577,6 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       OR : OuterRan r₁ z
       OR = outer-ran r₁ mt₁ mz
       open OuterRan OR using (y; ry; yz; ran) renaming (rs to rs₀; pr to pr₀)
-
-      -- The source's end, under the outer's.
-      yQ : y ⊑ Q
-      yQ = let (y′ , ry′ , u) = und in subst (_⊑ Q) (end-uniq I₁ (proj₁ ry′) (proj₁ ry)) u
-
-      izQ : instantOf z ≡ instantOf Q
-      izQ = trans (⊑-inst yz) (sym (⊑-inst yQ))
 
       nzQ : nameOf z ≡ nameOf Q
       nzQ = cong (λ I → nm (I ∙ [])) izQ
@@ -652,8 +657,13 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   end-idle : ∀ r₁ {z n r₂ Q rx₂} → Met M ((r₁ ++ (z , out (odx n)) ∷ r₂) ++ (Q , end) ∷ rx₂) → M z (out (odx n)) → z ≺ Q
            → ¬ Ex cs′ Q → Idle r₁ ≡ true → (Σ Pos λ y → σ₁ y end × y ⊑ Q)
            → ∀ w {w′} → r₂ ≡ w ++ w′ → EndTot (r₁ ++ (z , out (odx n)) ∷ w) Q
-  end-idle r₁ {z} {Q = Q} mt mz zq nx h und = end-idle-by r₁ mt mz zq cvr h und
+  end-idle r₁ {z} {Q = Q} mt mz zq nx h und = end-idle-by r₁ mt mz zq cvr h izQ
     where
+      izQ : instantOf z ≡ instantOf Q
+      izQ = let (y , ry , yz) = y-mark mz
+                (y′ , ry′ , u) = und
+            in trans (⊑-inst yz) (sym (⊑-inst (subst (_⊑ Q) (end-uniq I₁ (proj₁ ry′) (proj₁ ry)) u)))
+
       cvr : ∀ (R : OuterRan r₁ z) → Σ ℕ λ k → cnt (OuterRan.rs R) ≡ (nameOf (OuterRan.y R) , suc k)
       cvr R = Held.covered H₁ (σ₁-run (OuterRan.ran R)) (OuterRan.rs R) [] refl c-end λ e →
         let (y′ , ry′ , u) = und
