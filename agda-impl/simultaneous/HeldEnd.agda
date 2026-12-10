@@ -39,7 +39,7 @@ open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; ove
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Shut using (r₀)
-open import simultaneous.Routed using (Held; Early; Ex; Sync; Valued; opos; nameOf; nm; c-end; Placed)
+open import simultaneous.Routed using (Held; Early; Ex; Sync; Valued; opos; nameOf; nm; c-end; Placed; cnt)
 open import simultaneous.Readings using (instantOf; rootOf)
 open import simultaneous.Instants using (btw)
 open import simultaneous.TakeCut using (inst-⊕)
@@ -535,10 +535,11 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- closer's `outerDone`, the outer's route of the instant, which the
   -- outer's end left counted, stays counted at every point to the
   -- source's end.
-  end-idle : ∀ r₁ {z n r₂ Q rx₂} → Met M ((r₁ ++ (z , out (odx n)) ∷ r₂) ++ (Q , end) ∷ rx₂) → M z (out (odx n)) → z ≺ Q
-           → ¬ Ex cs′ Q → Idle r₁ ≡ true → (Σ Pos λ y → σ₁ y end × y ⊑ Q)
-           → ∀ w {w′} → r₂ ≡ w ++ w′ → EndTot (r₁ ++ (z , out (odx n)) ∷ w) Q
-  end-idle r₁ {z} {n} {r₂} {Q} {rx₂} mt mz zq nx h und w {w′} eqw =
+  end-idle-by : ∀ r₁ {z n r₂ Q rx₂} → Met M ((r₁ ++ (z , out (odx n)) ∷ r₂) ++ (Q , end) ∷ rx₂) → M z (out (odx n)) → z ≺ Q
+              → (∀ (R : OuterRan r₁ z) → Σ ℕ λ k → cnt (OuterRan.rs R) ≡ (nameOf (OuterRan.y R) , suc k))
+              → Idle r₁ ≡ true → (Σ Pos λ y → σ₁ y end × y ⊑ Q)
+              → ∀ w {w′} → r₂ ≡ w ++ w′ → EndTot (r₁ ++ (z , out (odx n)) ∷ w) Q
+  end-idle-by r₁ {z} {n} {r₂} {Q} {rx₂} mt mz zq cvr h und w {w′} eqw =
     let S = proj₁ (past op init (r₁ ++ (z , out xz) ∷ w))
         (a , k , o) = up
     in a , k + Flat.lanes S + Flat.held S + Flat.parked S , cong (λ x → x + Flat.lanes S + Flat.held S + Flat.parked S) o
@@ -569,9 +570,6 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       yQ : y ⊑ Q
       yQ = let (y′ , ry′ , u) = und in subst (_⊑ Q) (end-uniq I₁ (proj₁ ry′) (proj₁ ry)) u
 
-      ex-y : Ex ((c ⊕ [ ix 1 ]) ∷ p ∷ cs) y → ⊥
-      ex-y e = nx (subst (Ex cs′) (sym (proj₂ yQ)) (ex-below (proj₁ yQ) e))
-
       izQ : instantOf z ≡ instantOf Q
       izQ = trans (⊑-inst yz) (sym (⊑-inst yQ))
 
@@ -583,7 +581,7 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
 
       cv : ∀ {rs′} → _ → Met σ₁ rs′ → Σ _ λ rs → _ × Σ ℕ λ k → _
       cv _ _ =
-        let (k , cov) = Held.covered H₁ (σ₁-run ran) rs₀ [] refl c-end ex-y
+        let (k , cov) = cvr OR
         in rs₀ , pr₀ , k , trans cov (cong (_, suc k) (sym (⊑-name yz)))
 
       at-z : Flat.at S₁ ≡ nameOf z × Σ ℕ λ k → Flat.outer S₁ ≡ suc k
@@ -648,6 +646,19 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
              in subst (λ o′ → Up N (proj₁ o′)) (sym split≡)
                   (past-up op (react op (past op init r₁) xz) w calm-w (done-up op (past op init r₁) {closeB} n h (trans a nzQ , k , o)))
 
+
+  -- Outside the exempt instants, the outer's run to its end covers its
+  -- instant.
+  end-idle : ∀ r₁ {z n r₂ Q rx₂} → Met M ((r₁ ++ (z , out (odx n)) ∷ r₂) ++ (Q , end) ∷ rx₂) → M z (out (odx n)) → z ≺ Q
+           → ¬ Ex cs′ Q → Idle r₁ ≡ true → (Σ Pos λ y → σ₁ y end × y ⊑ Q)
+           → ∀ w {w′} → r₂ ≡ w ++ w′ → EndTot (r₁ ++ (z , out (odx n)) ∷ w) Q
+  end-idle r₁ {z} {Q = Q} mt mz zq nx h und = end-idle-by r₁ mt mz zq cvr h und
+    where
+      cvr : ∀ (R : OuterRan r₁ z) → Σ ℕ λ k → cnt (OuterRan.rs R) ≡ (nameOf (OuterRan.y R) , suc k)
+      cvr R = Held.covered H₁ (σ₁-run (OuterRan.ran R)) (OuterRan.rs R) [] refl c-end λ e →
+        let (y′ , ry′ , u) = und
+            yQ = subst (_⊑ Q) (end-uniq I₁ (proj₁ ry′) (proj₁ (OuterRan.ry R))) u
+        in nx (subst (Ex cs′) (sym (proj₂ yQ)) (ex-below (proj₁ yQ) e))
 
   -- AN END SPLIT AT THE CLOSER'S MARK: busy, or idle with the end under
   -- the outer's.

@@ -26,18 +26,33 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-#### THE FLATMAP'S OWN INSTANT
+#### THE FLATMAP'S OWN INSTANT, ENDED BY THE LANES
 
-A route's begin row, kept up to a row the flatMap sends in its own instant,
-keeps the scan counting at every cut between them; the instant is exempt, so
-the drop's hand-off and covering do not apply. Suspect: a lane silent at the
-outer's end and woken later in the instant by a binder's row. `left` cuts
-the outer's count first (`late-tot`'s dead route), so only the binder's
-connect holds the instant; the end leaves fall to nothing only this way
-(`ended` holds the last lane's routes). Settled by such a program, restating
-`Begun` to accept a binder's connect, or by proofs of the leaves.
+A route's begin, kept to a row the flatMap sends in its own instant, keeps
+the scan counting up to a source end that the lanes' end triggers. Suspect: a
+lane reading the binder, its count stopped, still active at the closer's
+mark, and reading the binder's end under the same join after the outer.
+`left` cuts the outer and the drop has cleared the binder, so the total falls
+to nothing mid-instant. Settled by such a program, which would restate `Own`'s
+keep, or by proofs.
 
-Members: `outer-end-kept`, `seat-hot-kept`, `seat-end-kept`, `queue-seat-kept`, `lane-end-kept`, `queue-kept`.
+Members: `seat-lane-kept`, `lane-end-kept`.
+
+#### THE FLATMAP'S OWN INSTANT, ENDED BY THE CLOSER
+
+No lane runs or is queued at the closer's mark when the source's end lies
+under the outer's end and under the join. Untried: a `laneDone` past the mark
+would lie between two rows under the outer's end. Settled by that proof.
+
+Members: `idle-at-mark`.
+
+#### THE FLATMAP'S OWN INSTANT, QUEUED
+
+A begin kept up to a row of a queued lane's chain. The hand-off
+(`queued-hand`) needs the chain's base outside the environment's bursts,
+which the binder's exemptions alone do not give. Settled by that base fact.
+
+Members: `queue-seat-kept`, `queue-kept`.
 
 #### THE CONNECT'S SOURCE WORLD
 
