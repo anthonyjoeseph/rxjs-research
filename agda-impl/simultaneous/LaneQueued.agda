@@ -229,7 +229,7 @@ module Queued (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   -- NO ENVIRONMENT BURST STARTS AT A LANE'S `laneDone`: the binders list
   -- only subscriptions before the lane's, which lies before its rows.
   done-unlisted : ∀ {q a y kd n} → RO q (out a) → RV.Lane op q a y (out (instEmit (mark (laneDone kd)) n)) → y ∈ cs → ⊥
-  done-unlisted {y = y} xo ld ci = ≺-irrefl {y} (≺-trans {y} {CH.subOf op xo ld} {y} (proj₂ (lane-fresh-own xo ld) ci)
+  done-unlisted {y = y} xo ld ci = ≺-irrefl {y} (≺-trans {y} {CH.subOf op xo ld} {y} (proj₁ (proj₂ (lane-fresh-own xo ld)) ci)
     (world-after (InvAt.world (CH.sub-inv op xo ld) (CH.sub-row op xo ld ld)) (InvAt.real (CH.sub-inv op xo ld) (CH.sub-row op xo ld ld))))
 
   -- A lane queued at a lane's end, its value met before that end.

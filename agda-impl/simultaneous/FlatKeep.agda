@@ -30,7 +30,8 @@ open import denotation.EmissionSet using (EmissionSet; Ev; hot; enter; DenEnv; o
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; W; W⁼; world-after; world-after⁼; Real; real-last; real-init; _⊑_; ⊑-inside; ⊑-cmp; ⊑-trans; ⊑-snoc; ⊑-snoc⁺;
   ⊑-refl; ⊑-≼; ok-step; ⊕-injˡ; ⊕-injʳ; ⊕-assoc; ⊕-identityʳ; inW; step; join; plain-ix; plain-last; plain-sub; step≢root; lead; l-root; l-in; l-hot;
   shape; sh-root; sh-plain; sh-sub; sh-timer) renaming (here to here⁼)
-open import denotation.Laws.Modulus using (≺-≼-≺; ≼-≺-≺; ≼-trans; ≺-irrefl; ≺-trans)
+open import denotation.Laws.Modulus using (≺-≼-≺; ≼-≺-≺; ≼-trans; ≺-irrefl; ≺-trans; ≺-ext)
+open import denotation.Laws.Worlds using (inside-⊑)
 open import denotation.Laws.Worlds.Leaves using (out-inj)
 open import simultaneous.SObs using (lone; module Elaborate; Flat; Branch; outerB; laneB; closeB)
 open import simultaneous.Relations using (Met)
@@ -184,12 +185,29 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- THE SCAN'S COUNTERS HOLD A ROUTE FROM ITS BEGIN TO A ROW OF IT, given
   -- the route's own stream keeps the begin up to the row's source row, in
   -- the flatMap's own instant.  One per way a row reaches its begin.
-  postulate
-    -- NO ENVIRONMENT BURST HOLDS A ROW UNDER A JOIN OF A BINDER'S END in
-    -- the flatMap's own instant, outside the binder's exemptions.
-    own-cs-free : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
-                → ∀ {y} → (h ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf p → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y → Nl.¬ Ex cs y
+  -- NO LISTED SUBSCRIPTION LIES OVER A ROW UNDER A JOIN OF A BINDER'S
+  -- END outside the binder's exemptions: one at or under the join would
+  -- follow the flatMap's subscription, which it precedes, and one over the
+  -- end is clear of it (`EnvHeld.clear`).
+  own-cs-free : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
+              → Real (h ⊕ [ sub e₁ ]) → ∀ {y} → (h ⊕ [ sub e₁ ]) ⊑ y → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y → Nl.¬ Ex cs y
+  own-cs-free Js {h} aH {e₁} w lt rz {y} (zs , refl) nx ex =
+    let (c , ci , iy , rc) = find ex
+    in [ (λ cz → [ (λ ch → nx (exI-root (sym ryh) (EnvHeld.clear eh ci Js aH (⊑-inside ch , trans (sym ryh) rc))))
+                 , (λ cZ → past-join ci (subst (Z ⊑_) (sym cZ) (⊑-refl Z))) ]′ (⊑-snoc h cz))
+       , past-join ci ]′ (⊑-cmp c Z (inside-⊑ _ _ iy) (zs , refl))
+    where
+      Z = h ⊕ [ sub e₁ ]
 
+      ryh : rootOf (Z ⊕ zs) ≡ rootOf h
+      ryh = trans (rootOf-ext Z zs) (rootOf-ext h [ sub e₁ ])
+
+      past-join : ∀ {c} → c ∈ cs → Z ⊑ c → ⊥
+      past-join {c} ci zc =
+        ≺-irrefl {c} (≺-≼-≺ {c} {Z} {c} (≺-trans {c} {h} {Z} (≺-trans {c} {e₁} {h} (≺-≼-≺ {c} {p} {e₁} (proj₁ (proj₂ fr) ci) (world-after⁼ w (real-last h rz))) lt)
+                                                (≺-ext h [])) (⊑-≼ {Z} {c} zc))
+
+  postulate
     -- The outer's begin, kept to an outer value, up to a row of a lane
     -- queued down a chain from the lane seated at the value.
     queue-seat-kept : ∀ {yb r v} → σ₁ yb (out (instEmit (mark begin) (nameOf r))) → σ₁ r (out v) → yb ≺ r → KeepIn T₀ yb r (out v)
@@ -217,8 +235,9 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
                  → (h ⊕ [ sub e₁ ]) ⊑ Last.dl L → (h ⊕ [ sub e₁ ]) ⊑ Q → rootOf Q ≡ rootOf p → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) Q
                  → Flat.at (St (r₁ ++ (z , out (odx n)) ∷ Last.pre L)) ≡ nameOf Q
                    × Nl.¬ Flat.held (St (r₁ ++ (z , out (odx n)) ∷ Last.pre L)) + Last.kd L ⊓ Flat.lanes (St (r₁ ++ (z , out (odx n)) ∷ Last.pre L)) ≡ 0
-  last-state-own Js {h} aH {e₁} w lt r₁ {Q = Q} mt L hd hq rq nx =
-    let st = last-state r₁ mt L (own-cs-free Js aH w lt hd (trans dq rq) (λ e → nx (exI-root dq e))) (trans (⊑-inst hd) (sym (⊑-inst hq)))
+  last-state-own Js {h} aH {e₁} w lt r₁ {Q = Q} mt L hd hq _ nx =
+    let st = last-state r₁ mt L (own-cs-free Js aH w lt (real-up hq (InvAt.real I-M (proj₁ (run-row∈ mt (∈-++⁺ʳ _ (here refl)))))) hd (λ e → nx (exI-root dq e)))
+                        (trans (⊑-inst hd) (sym (⊑-inst hq)))
     in trans (proj₁ st) (trans (⊑-name hd) (sym (⊑-name hq))) , proj₂ st
     where
       Z = h ⊕ [ sub e₁ ]
@@ -228,6 +247,9 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
 
       dq : rootOf (Last.dl L) ≡ rootOf Q
       dq = trans (jr hd) (sym (jr hq))
+
+      real-up : ∀ {x} → Z ⊑ x → Real x → Real Z
+      real-up (vs , refl) r = real-init Z vs r
 
   -- An outer begin the source met lies in the outer rows it projects.
   outer-in : ∀ {rx rs w n} → BProj outerB (opening {A} {B}) OS.J rx rs

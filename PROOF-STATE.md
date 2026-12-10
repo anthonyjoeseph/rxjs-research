@@ -26,15 +26,13 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-#### THE FLATMAP'S OWN INSTANT, THE ENVIRONMENT'S BURSTS
+#### THE QUEUED LANES' KEEPS
 
-Under a join of a binder's end in the flatMap's own instant, no environment
-burst holds a row the binder does not exempt (`own-cs-free`); untried. The
-queued lanes' keeps also need the chain's base outside those bursts, which
-that fact gives once `queued-hand` is applied at the base. Settled by
-`own-cs-free`'s proof, or an environment burst synchronous with such a row.
+A queued lane's keep runs through its chain's base (`LaneChain.Chains.base`),
+which lies under the join; untried. Settled by bodies over `queued-hand` at
+that base, or a base whose `laneDone` falls outside the join.
 
-Members: `own-cs-free`, `queue-seat-kept`, `queue-kept`.
+Members: `queue-seat-kept`, `queue-kept`.
 
 #### THE CONNECT'S SOURCE WORLD
 
