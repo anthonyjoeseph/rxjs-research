@@ -57,11 +57,12 @@ open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; �
 open import Data.List.Relation.Unary.Any using (here)
 open import denotation.EmissionSet using (EmissionSet)
 open import simultaneous.HeldRead using (Rl-trans)
-open import simultaneous.HeldReader using (module Reader; placed-connected; hots-one)
+open import simultaneous.HeldReader using (module Reader; placed-connected; hots-one; rl-root)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldRead using (RD)
 open import simultaneous.HeldShow using (module Show; to-rd)
+open import simultaneous.ReaderJoin using (join-begun)
 open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.HeldBase using (sandwich; Own; OwnD; BEx)
 open import denotation.Laws.Worlds using (⊕-identityʳ)
@@ -90,6 +91,7 @@ open import denotation.Laws.Worlds using (W⁼)
 open import simultaneous.Routed using (cnt)
 open import simultaneous.Relations using (Met)
 open import denotation.Laws.Worlds using (⊕-injˡ; ⊕-injʳ; same-sub)
+open import denotation.Laws.Modulus using (≺-trans; ≺-ext)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; elab; annotate)
 
@@ -338,15 +340,31 @@ module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
   end-lone {h} eq with ⊕-injʳ h p eq
   ... | ()
 
-  postulate
-    -- A READER'S END OF ITS BINDER'S END IN ITS OWN INSTANT, outside the
-    -- instants its binder is exempt for, FOLLOWS ITS BEGIN OF THE INSTANT
-    -- BEFORE THAT END: subscribed before the binder's begin, it forwards
-    -- it; past it, it replays it at its first row, which a binder's gap
-    -- (`Fresh`) keeps short of the end.
-    read-own : ∀ {c} → Ann b c end → p ≺ c → rootOf c ≡ rootOf p → Nl.¬ ExI (BEx b) (c ⊕ [ sub p ])
-             → Nl.¬ Nl.¬ Σ Pos λ yb → T′ yb (out (instEmit (mark begin) (nameOf (c ⊕ [ sub p ])))) × yb ≺ (c ⊕ [ sub p ]) × yb ≺ c
-                 × rootOf yb ≡ rootOf c
+  open ReadBegun eh i fr using (ng; Wv; wv; before)
+
+  Begun : Pos → Set
+  Begun c = Nl.¬ Nl.¬ Σ Pos λ yb → T′ yb (out (instEmit (mark begin) (nameOf (c ⊕ [ sub p ])))) × yb ≺ (c ⊕ [ sub p ]) × yb ≺ c
+              × rootOf yb ≡ rootOf c
+
+  -- A READER'S END OF ITS BINDER'S END IN ITS OWN INSTANT, outside the
+  -- instants its binder is exempt for, FOLLOWS ITS BEGIN OF THE INSTANT
+  -- BEFORE THAT END: an annotated begin of it past the subscription, the
+  -- reader shows, below it and before the end; with none, it joins.
+  read-own : ∀ {c} → Ann b c end → p ≺ c → rootOf c ≡ rootOf p → Nl.¬ ExI (BEx b) (c ⊕ [ sub p ]) → Begun c
+  read-own {c} ce pc rc nx k =
+    join-begun b p ng ce pc rc nx shows λ (yb , x , yc , ry) →
+      k (yb , subst (λ n → T′ yb (out (instEmit (mark begin) n))) nm (to-rd b p ng x) , ≺-trans {yb} {c} {c ⊕ [ sub p ]} yc (≺-ext c []) , yc , ry)
+    where
+      nm : nameOf c ≡ nameOf (c ⊕ [ sub p ])
+      nm = sym (nameOf-rl {c ⊕ [ sub p ]} {c} ([ sub p ] , refl))
+
+      shows : ∀ {w r} → Ann b w (out (r , just (instEmit (mark begin) (nameOf c)))) → p ≺ w → w ≺ c → rootOf w ≡ rootOf c → ⊥
+      shows {w} {r} aw pw wc rw = k ( Wv w , to-rd b p ng (Show.val-row b p ng pw aw′)
+                                    , ≺-trans {Wv w} {c} {c ⊕ [ sub p ]} vc (≺-ext c []) , vc , trans (rl-root (wv w)) rw )
+        where
+          aw′ : Ann b w (out (r , just (instEmit (mark begin) (nameOf (c ⊕ [ sub p ])))))
+          aw′ = subst (λ n → Ann b w (out (r , just (instEmit (mark begin) n)))) nm aw
+          vc = before w ce wc aw′
 
   -- Its own end keeps the begin it follows: the reader keeps its source's
   -- instant.

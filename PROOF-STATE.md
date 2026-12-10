@@ -46,14 +46,6 @@ with no begin of the body's before the end.
 
 Members: `own-conn-src`.
 
-#### THE READER'S LONE END
-
-A reader's end under its own binder's end, joined by a reader of its world,
-follows a begin of its own before both. Open: the begin's place, the join
-past the reader's last out-row. Settled by that proof, or a lone end.
-
-Members: `read-own`.
-
 #### THE PARTS AT THE TREE'S BOUNDARIES
 
 A late row put past a tree boundary (`mg-o-pb`); then the lanes under
