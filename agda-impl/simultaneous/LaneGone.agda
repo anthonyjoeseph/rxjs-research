@@ -253,11 +253,13 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
       -- The drop waits past the binder's end.
       hd : h ≺ yd
-      hd with dp
-      ... | _ , j′ , pj , _ , dE with pos-inj j′ Js pj
-      ...   | same with dE early
-      ...     | _ , yE , pE , eq =
-        subst (_≺ yd) (end-uniq (IAn Js) (proj₁ pE) aH) (subst (yE ≺_) (sym eq) (≺-ext yE (ix 1 ∷ ix 0 ∷ [])))
+      hd = waits dp
+        where
+          waits : Dropped yd (pos Js) → h ≺ yd
+          waits (_ , j′ , pj , _ , dE) with pos-inj j′ Js pj
+          ... | same with dE early
+          ...   | _ , yE , pE , eq =
+            subst (_≺ yd) (end-uniq (IAn Js) (proj₁ pE) aH) (subst (yE ≺_) (sym eq) (≺-ext yE (ix 1 ∷ ix 0 ∷ [])))
 
       lq : ∀ {u wb} (le : LaneEmit Q u (instEmit (mark begin) n)) → proj₁ u ≡ wb ⊕ [ sub LS.J ] → wb ≡ proj₁ (proj₂ le)
       lq (_ , _ , _ , refl , _) uq = ⊕-injˡ _ _ (sym uq)
