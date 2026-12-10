@@ -256,16 +256,30 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     run-frame : ∀ rs₁ rs₂ {y x} → Met Mg ((rs₁ ++ rs₂) ++ [ (y , out x) ]) → Shuts x → ∀ {yb n} → (yb , out (instEmit (mark begin) n)) ∈ rs₁
               → Nl.¬ Nl.¬ Σ (List (Pos × Ev (IE B))) λ qs₁ → Σ (List (Pos × Ev (IE B))) λ qs₂
                 → Met HR.Rd ((qs₁ ++ qs₂) ++ [ (y , out x) ]) × cnt qs₁ ≡ cnt rs₁ × (yb , out (instEmit (mark begin) n)) ∈ qs₁
-    run-frame rs₁ rs₂ {y} {x} mg sx bq κ =
-      let ne : ∀ {k} → (k , end) ∈ ((rs₁ ++ rs₂) ++ [ (y , out x) ]) → ⊥
-          ne i = [ pre-noend (rs₁ ++ rs₂) mg , (λ { (here ()) ; (there ()) }) ]′ (∈-++⁻ (rs₁ ++ rs₂) i)
-          (rs′ , th) = MT.thin mg ne
-          my = proj₁ (run-row mg (∈-++⁺ʳ (rs₁ ++ rs₂) (here refl)))
-          (r′ , eq′ , th′) = MT.snoc (rs₁ ++ rs₂) th (rows-carried my (shuts-carried sx))
-          (r₁′ , r₂′ , e₁ , th₁) = MT.split rs₁ th′
-          mr = proj₁ (MT.run mg th (λ a′ → a′) (λ _ a′ → a′))
-      in κ ( r₁′ , r₂′ , subst (Met HR.Rd) (trans eq′ (cong (_++ [ (y , out x) ]) e₁)) mr , sym (MT.fold th₁ r₀)
-           , MT.kept th₁ bq (MT.begun (proj₁ (run-row mg (∈-++⁺ˡ (∈-++⁺ˡ bq))))) )
+    run-frame rs₁ rs₂ {y} {x} mg sx {yb} {n} bq κ = frame (MT.thin mg ne)
+      where
+        Rw : Set
+        Rw = Pos × Ev (IE B)
+
+        ne : ∀ {k} → (k , end) ∈ ((rs₁ ++ rs₂) ++ [ (y , out x) ]) → ⊥
+        ne i = [ pre-noend (rs₁ ++ rs₂) mg , (λ { (here ()) ; (there ()) }) ]′ (∈-++⁻ (rs₁ ++ rs₂) i)
+
+        my : Mg y (out x)
+        my = proj₁ (run-row mg (∈-++⁺ʳ (rs₁ ++ rs₂) (here refl)))
+
+        mb : Mg yb (out (instEmit (mark begin) n))
+        mb = proj₁ (run-row mg (∈-++⁺ˡ (∈-++⁺ˡ bq)))
+
+        cut : ∀ r₁′ → Met HR.Rd (r₁′ ++ [ (y , out x) ])
+            → (Σ (List Rw) λ a → Σ (List Rw) λ b → r₁′ ≡ a ++ b × MT.Thin rs₁ a) → ⊥
+        cut _ mr (a , b , refl , th₁) = κ (a , b , mr , sym (MT.fold th₁ r₀) , MT.kept th₁ bq (MT.begun mb))
+
+        last′ : ∀ rs′ → Met HR.Rd rs′ → (Σ (List Rw) λ r₁′ → rs′ ≡ r₁′ ++ [ (y , out x) ] × MT.Thin (rs₁ ++ rs₂) r₁′) → ⊥
+        last′ _ mr (r₁′ , refl , th′) = cut r₁′ mr (MT.split rs₁ th′)
+
+        frame : Σ (List Rw) (MT.Thin ((rs₁ ++ rs₂) ++ [ (y , out x) ])) → ⊥
+        frame (rs′ , th) = last′ rs′ (proj₁ (MT.run {c′ = nothing} mg th (λ a′ → a′) (λ _ a′ → a′)))
+                                 (MT.snoc (rs₁ ++ rs₂) th (rows-carried my (shuts-carried sx)))
 
     -- A RUN OF THE FRAME IS ITS PROGRAM'S, one `sub` up (`rd-prog`).
     run-unshift : ∀ qs₁ qs₂ {y x} → Met HR.Rd ((qs₁ ++ qs₂) ++ [ (y , out x) ]) → ∀ {yb n} → (yb , out (instEmit (mark begin) n)) ∈ qs₁
