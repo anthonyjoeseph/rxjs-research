@@ -178,6 +178,36 @@ module CatDone {X Y : Set} (f : X → List Y) (one : ∀ x → length (f x) ≤ 
   done-under : ∀ {c u} → enter C s c (out u) → Q u → Σ Pos λ y → t y end × y ⊑ c
   done-under x qu = let (y , ry , e) = done-at x qu in y , ry , (sub s₁ ∷ ix 1 ∷ ix 0 ∷ [] , e)
 
+  -- THE CONCAT ENDS UNDER THE FIRST PART'S END: at it, or at the end of
+  -- the second part it queues; its outer ends before the hot does.
+  end-under : ∀ {c} → enter C s c end → Σ Pos λ y → t y end × (y ⊕ [ sub s₁ ]) ⊑ c
+  end-under {c} x with proj₁ (subst (λ d → enter d s c end) cat-op x)
+  ... | Bd.oend xo (_ , dn) with of-end s 0 (true ∷ false ∷ []) (proj₁ xo)
+  ...   | refl with dn o₀ (0 , true , nth₀) (ix≺last s 0) (λ ())
+  ...     | c₀ , (i , s′ , (nth , st) , en) , c₀c with nth-q₀ nth
+  ...       | refl with ends0-at (q₀ , true , s′ , nth , st , en)
+  ...         | y , ry , refl = ⊥-elim (≺-irrefl {s ⊕ [ last ]}
+                  (≺-≼-≺ {s ⊕ [ last ]} {y ⊕ [ sub s₁ ]} {s ⊕ [ last ]}
+                    (≺-trans {s ⊕ [ last ]} {y} {y ⊕ [ sub s₁ ]} (past [ last ] ry) (≺-ext y [])) c₀c))
+  end-under {c} x | Bd.lane _ _ _ _ ()
+  end-under {c} x | Bd.run () _
+  end-under {c} x | Bd.rend () _ _
+  end-under {c} x | Bd.lend xo _ (i , s′ , (nth , st) , en) _ _ _ with o-rows (nth-row nth)
+  ... | inj₁ (refl , refl) with nth-q₀ nth
+  ...   | refl with ends0-at (q₀ , true , s′ , nth , st , en)
+  ...     | y , ry , refl = y , ry , [] , sym (⊕-identityʳ (y ⊕ [ sub s₁ ]))
+  end-under {c} x | Bd.lend xo _ (i , s′ , (nth , st) , en) _ _ _ | inj₂ (refl , refl) with nth-q₁ nth
+  ...   | refl with st
+  ...     | Bd.room (s≤s ())
+  ...     | Bd.freed _ (inj₂ ())
+  ...     | Bd.freed _ (inj₁ (c′ , e′ , lt)) with ends0-at e′
+  ...       | y , ry , refl = ⊥-elim (≺-absurd {q₁} {y} (past [ ix 1 ] ry) (≺-trans {y} {y ⊕ [ sub s₁ ]} {q₁} (≺-ext y []) lt))
+  end-under {c} x | Bd.lend xo _ (i , s′ , (nth , st) , en) _ _ _ | inj₂ (refl , refl) | refl | Bd.queued _ _ (inj₂ ()) _ _
+  end-under {c} x | Bd.lend xo _ (i , s′ , (nth , st) , en) _ _ _ | inj₂ (refl , refl) | refl | Bd.queued _ _ (inj₁ (c′ , e′ , refl)) _ _
+    with ends0-at e′
+  ... | y , ry , refl with of-end _ 0 (v ∷ []) (proj₁ (subst (λ d → enter d _ c end) second-op (proj₁ en)))
+  ...   | refl = y , ry , ix 1 ∷ last ∷ [] , ⊕-assoc (y ⊕ [ sub s₁ ]) [ ix 1 ] [ last ]
+
   -- EVERY OUTER VALUE, AND ANYTHING UNDER IT, LIES BEFORE THE SECOND
   -- PART'S ITEM: the hot's end lies past the value, and over the item.
   under-done : ∀ {r a c u} → t r (out a) → enter C s c (out u) → Q u → ∀ zs → (r ⊕ zs) ≺ c

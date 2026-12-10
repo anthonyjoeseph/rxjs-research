@@ -26,16 +26,52 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-#### THE QUEUED LANE
+#### THE FLATMAP'S OWN INSTANT
 
-A lane queued behind a reader's end row reads a binder long done, with its
-begin possibly in the lane ahead. Open: whether the routes that lane hands
-it at its `laneDone` (`ended`) still hold the instant past a prefix holding
-the binder's drop; for a flatMap's lanes, that a lane ahead sent the begin
-(`took-queue`). Settled by those proofs, or a queued lane whose row lies
-past its own burst end.
+A flatMap's row leaving in its own subscription instant, under a join of a
+binder's end, follows a branch's begin before that end, and the scan's count
+stays up from it. Open: whether the count can fall to nothing between
+(`kept-own`; `CombDrop.shut` exempts that instant), the scan be spent at the
+begin (`own-spent`), or a lane's own begin miss the source before its end
+(`own-done-owned`; `HeldLast.lane-before-end` needs that end unexempt).
+Settled by those proofs, or a binder ending in a flatMap's own instant after
+its scan fell quiet.
 
-Members: `queued-joined`, `took-queue`.
+Members: `kept-own`, `own-spent`, `own-done-owned`.
+
+#### THE QUEUED LANES
+
+A bounded merge's lane queued at another lane's end, subscribed under a join
+of a binder's end, follows a branch's begin before the end. Open: walking
+the queue's chain (`LaneChain.Base`) back to the lane whose end let it in.
+Settled by that induction, or a queued lane whose chain leaves the instant.
+
+Members: `own-queued`, `own-done-queued`.
+
+#### THE CONNECT'S SOURCE WORLD
+
+A connect's body row leaving under a join above one of its source's rows.
+Open: passing the source's begin, which the source owns, through the
+body's read of it. Settled by that proof, or a body row under a source row
+with no begin of the body's before the end.
+
+Members: `own-conn-src`.
+
+#### THE READER'S LONE END
+
+A reader's end under its own binder's end, joined by a reader of its world,
+follows a begin of its own before both. Open: the begin's place, the join
+past the reader's last out-row. Settled by that proof, or a lone end.
+
+Members: `read-own`.
+
+#### THE PROGRAM'S WORLD
+
+A reader of a lane's world joined above a program row is a reader of the
+program's world. Open: the share's rows, one step back. Settled by that
+proof, or a join leading the program's subscription.
+
+Members: `prog-world`.
 
 #### THE PARTS AT THE TREE'S BOUNDARIES
 
@@ -253,27 +289,6 @@ bodies, or a row whose creator chain is cut unlike its image's.
 Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 `scan-order`, `take-order`, `defer-order`.
 
-#### THE LATE READER
-
-A reader's row it leaves on under a binder's end follows a begin under its
-row of an out-row of the instant (`Took`). Open: its binder's leaving row
-under another binder's reader, which the binder's source took; and its end
-of its own binder's end, where a join past the last out-row meets a lone
-end. Settled by those proofs, or that lone end.
-
-Members: `took-under`, `took-own`.
-
-#### THE TAKEN INSTANT
-
-Each former passes on the begin it took from a reader. Open: a flatMap's
-source ending under a binder's end after a branch's begin (`took-src-end`);
-a connect's body in the connect's own instant (`took-conn-own`). Settled by
-those proofs, or a source end under a binder's end with no begin before.
-
-Members: `took-src-end`, `took-conn-own`, `took-empty`,
-`took-of`, `took-cold`, `took-map-den`, `took-scan-den`, `took-take-den`,
-`took-lim`, `took-next`, `took-⊥`.
-
 #### THE LANE'S KEEP
 
 A lane run shut back to nothing past a begin is its program's, one `sub` up.
@@ -285,19 +300,6 @@ putting a binder's row under the program's rows (`shift-under`, and
 Settled by those proofs, or a binder row above a program row.
 
 Members: `run-take`, `run-frame`, `run-unshift`, `shift-under`, `burst-under`.
-
-#### THE KEPT INSTANT
-
-Each former keeps a held binder's instant from a begin it took off the
-binder's row to a row it leaves on under the binder's end. Open: the
-flatMap's own subscription instant, which its scan's shut exempts
-(`kept-own`, and `took-spent`: the scan spent there at a binder's begin),
-and a connect's, which its body's exempts (`kept-conn-own`). Settled by
-proving them, or a binder ending in the instant a flatMap or connect subscribes.
-
-Members: `kept-own`, `took-spent`, `kept-conn-own`,
-`keeps-map-den`, `keeps-scan-den`, `keeps-take-den`, `keeps-lim`,
-`keeps-next`, `keeps-⊥`, `keeps-empty`, `keeps-of`, `keeps-cold`.
 
 #### NO SUBSCRIBE BELOW THE TOP
 

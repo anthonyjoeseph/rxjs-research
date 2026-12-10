@@ -71,7 +71,7 @@ open import simultaneous.HeldConnEv using (shows-ev)
 open import simultaneous.Routed using (ExI; atI; pastI; nameOf; nm)
 open import simultaneous.Sends using (Sort; NoWrap; shape; ashape; Derives; d-same; d-end; w-in)
 open import simultaneous.ConnSends using (sends-conn)
-open import simultaneous.HeldBase using (Outer; KeepsD; TookD)
+open import simultaneous.HeldBase using (Outer; OwnD; BEx)
 open import denotation.Laws.Worlds using (W⁼)
 open import Data.Sum using ([_,_]′)
 open import denotation.Position using (fired; _▸_; instant; cascade)
@@ -93,7 +93,9 @@ open import simultaneous.HeldBase using (root-inst; exI-at)
 open import simultaneous.OpensHeld using (Opens; opens-held)
 open import simultaneous.Routed using (Carried; c-end; exI-ext)
 open import simultaneous.Routed using (Held)
-open import simultaneous.ConnKeeps using (keeps-conn; took-conn)
+open import simultaneous.ConnOwn using (own-conn)
+open import simultaneous.ReaderMoves using (off-world; sub≢ix; sub-up; reader-moves)
+open import denotation.Laws.Worlds using (join)
 open import simultaneous.HeldBase using (Leaves)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (cnt)
@@ -491,67 +493,42 @@ sends-connect m {Γ} {A = A} ρ s b hs hb env cs g eh S p ok fr ep bo own cl =
     cl′ : ∀ {w y} → (∀ {h} → Binders (A ∷ Γ) (λ j → Rows (bd j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y
     cl′ H = cl λ hb → H (inj₂ hb)
 
--- A DEAD INSTANT OF A HELD BINDER'S END STAYS DEAD IN A CONNECT'S OWN
--- INSTANT: no row its body leaves on, under the binder's end, follows
--- the count's fall past a begin under the binder's row of that instant.
--- The body's binders exempt the connect's instant; here the older
--- binder's end, not the subscription, places the row.
--- DEAD ROUTE: calling the body without the subscription in its list.
---   The new binder's `Bound.under` lists its subscription, which
---   `LaneRoot`'s unexemption reads for a reader of its subscribe burst.
--- DEAD ROUTE: exempting, in `Keeps` and `Took`, only the instants the
---   binder's own source is exempt for.  The connect's leaves vanish, but
---   a flatMap's scan then owes every instant an inner connect subscribed
---   in, which its source's `Held.shut` exempts, as it owes its own.
+-- A CONNECT'S BODY OWNS WHAT A READER JOINED ABOVE ONE OF ITS SOURCE'S
+-- ROWS GAVE IT: the source owns its row there, and the body reads it.
+-- DEAD ROUTE: the body's own `Own` at its binder for the source.  It
+--   places the body's begin before the source's end, which lies under
+--   the older binder's end, not before that end.
 postulate
-  kept-conn-own : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
-                → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → ∀ p → Ok (Hots env) p → Fresh eh p → Early p
-                → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁ y e} → (h ⊕ [ sub e₁ ]) ⊑ y → Leaves e
-                → ∀ {h₁ a₁} → Ann (EnvHeld.bound eh Js) h₁ (out a₁) → instant h₁ ≡ instant h → ∀ {yb} → (h₁ ⊕ [ sub e₁ ]) ⊑ yb
-                → ∀ rs₁ rs₂ → Met (enter (ev m (elab (ext ρ) b) (hot (Proper (enter (ev m (annotate (elab ρ s)) env) (p ⊕ [ ix 1 ]))) ∷ env)) (p ⊕ [ ix 0 ]))
-                                  ((rs₁ ++ rs₂) ++ [ (y , e) ])
-                → proj₂ (cnt rs₁) ≡ 0 → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → rootOf y ≡ rootOf p → ⊥
+  own-conn-src : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
+               → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → ∀ p → Ok (Hots env) p → Fresh eh p → Early p
+               → let σ = Proper (enter (ev m (annotate (elab ρ s)) env) (p ⊕ [ ix 1 ])) in
+                 ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end
+               → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h → ∀ {h′ e′} → σ h′ e′ → (h ⊕ [ sub e₁ ]) ⊑ h′
+               → ∀ {y e} → (h ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf p → Leaves e
+               → enter (ev m (elab (ext ρ) b) (hot σ ∷ env)) (p ⊕ [ ix 0 ]) y e → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
+               → Nl.¬ Nl.¬ Σ Pos λ yb → enter (ev m (elab (ext ρ) b) (hot σ ∷ env)) (p ⊕ [ ix 0 ]) yb (out (instEmit (mark begin) (nameOf y)))
+                    × yb ≺ y × yb ≺ h
+                    × (∀ rs₁ rs₂ → Met (enter (ev m (elab (ext ρ) b) (hot σ ∷ env)) (p ⊕ [ ix 0 ])) ((rs₁ ++ rs₂) ++ [ (y , e) ])
+                        → proj₂ (cnt rs₁) ≡ 0 → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
 
--- WHAT A CONNECT KEEPS of a held binder's instant: its body's, under a
--- binder added for its source, outside the connect's own instant.
-keeps-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
-              → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
-              → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → KeepsD eh (ev m (elab ρ (connect s b)) env)
-keeps-connect m ρ s b hs hb env cs g eh p ok fr ep =
-  keeps-conn m eh (annotate (elab ρ s)) (elab (ext ρ) b) env g p ok ep
-    λ L ok₀ ep₀ Js aH hy lv nx a1 i1 h1 rs₁ rs₂ mt zc bi →
-      IH.keeps (hb _) _ (p ∷ cs) (good-cons L g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ ep₀ (there Js) aH hy lv
-        (λ { (atI r) → kept-conn-own m ρ s b env cs g eh p ok fr ep Js aH hy lv a1 i1 h1 rs₁ rs₂ mt zc bi r ; (pastI e) → nx e })
-        a1 i1 h1 rs₁ rs₂ mt zc bi
-  where open ConnBind m ρ s hs env cs g eh p ok fr ep
-
--- A CONNECT'S BODY TOOK A HELD BINDER'S INSTANT IN THE CONNECT'S OWN
--- INSTANT: a row it leaves on there, under a reader's row of the binder's
--- end, follows a begin of its name under that reader's row of an emit of
--- the instant.  The body's binders exempt the connect's instant; here the
--- older binder's end, not the subscription, places the row.
-postulate
-  took-conn-own : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
-                → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → ∀ p → Ok (Hots env) p → Fresh eh p → Early p
-                → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁ y e} → (h ⊕ [ sub e₁ ]) ⊑ y
-                → Nl.¬ (h ⊕ [ sub e₁ ]) ⊑ (p ⊕ [ ix 0 ]) → Leaves e
-                → enter (ev m (elab (ext ρ) b) (hot (Proper (enter (ev m (annotate (elab ρ s)) env) (p ⊕ [ ix 1 ]))) ∷ env)) (p ⊕ [ ix 0 ]) y e
-                → Nl.¬ ExI cs y → rootOf y ≡ rootOf p
-                → Nl.¬ Nl.¬ Σ Pos λ yb → enter (ev m (elab (ext ρ) b) (hot (Proper (enter (ev m (annotate (elab ρ s)) env) (p ⊕ [ ix 1 ]))) ∷ env)) (p ⊕ [ ix 0 ])
-                                           yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y
-                     × Σ Pos λ h₁ → Σ (AIE Y) λ a₁ → Ann (EnvHeld.bound eh Js) h₁ (out a₁) × instant h₁ ≡ instant h × (h₁ ⊕ [ sub e₁ ]) ⊑ yb
-
--- WHAT A CONNECT TOOK from a held binder's reader: its body's, under a
--- binder added for its source, outside the connect's own instant.
-took-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
-             → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
-             → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → TookD eh (ev m (elab ρ (connect s b)) env)
-took-connect m ρ s b hs hb env cs g eh p ok fr ep =
-  took-conn m eh (annotate (elab ρ s)) (elab (ext ρ) b) env g p ok ep
-    λ L ok₀ ep₀ Js aH hz np lv xy nx κ →
-      IH.took (hb _) _ (p ∷ cs) (good-cons L g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ ep₀ (there Js) aH hz np lv xy
-        (λ { (atI r) → took-conn-own m ρ s b env cs g eh p ok fr ep Js aH hz np lv xy nx r κ ; (pastI e) → nx e })
-        κ
+-- WHAT A CONNECT OWNS of a held binder's instant: its body's, under a
+-- binder added for its source, for a reader the body's row moves into its
+-- own world; a join above a source row, from its source; never a join
+-- leading the connect.
+own-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
+            → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
+            → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → OwnD eh (ev m (elab ρ (connect s b)) env)
+own-connect m ρ s b hs hb env cs g eh p ok fr ep =
+  own-conn m eh (annotate (elab ρ s)) (elab (ext ρ) b) env g p ok ep p
+    λ L ok₀ ep₀ Js {h} aH {e₁} w lt {y} hy ry lv xy nx κ →
+      let I = inv-ev m (elab (ext ρ) b) (hot σ ∷ env) (good-cons L g) (p ⊕ [ ix 0 ]) ok₀
+          nh : ∀ {h′} → Hots (hot σ ∷ env) h′ → (h ⊕ [ sub e₁ ]) ⊑ h′ → ⊥
+          nh = λ hh le → [ (λ x → own-conn-src m ρ s b env cs g eh p ok fr ep Js aH w lt (proj₂ x) le hy ry lv xy nx κ)
+                         , (λ hv → proj₂ ok hv (join (inj₁ (ann-hot-end eh Js aH)) w lt) (⊑-inside le)) ]′ hh
+      in [ (λ h0 → off-world (proj₁ ok) w lt (sub-up h p h0 sub≢ix))
+         , (λ w′ → IH.own (hb _) _ (p ∷ cs) (good-cons L g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ ep₀ (there Js) aH w′ lt hy
+                     (trans ry (sym (rootOf-ext p [ ix 0 ]))) lv xy nx κ) ]′
+         (reader-moves (inW (InvAt.world I xy)) hy nh)
   where open ConnBind m ρ s hs env cs g eh p ok fr ep
 
 held-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
@@ -565,5 +542,4 @@ held-connect m ρ s b hs hb = ih
       IH.placed (hb _) _ (p ∷ cs) (good-cons L g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ (early-inst [ ix 0 ] ep))
   (first-connect m ρ s b hs hb)
   (sends-connect m ρ s b hs hb)
-  (keeps-connect m ρ s b hs hb)
-  (took-connect m ρ s b hs hb)
+  (own-connect m ρ s b hs hb)

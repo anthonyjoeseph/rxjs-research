@@ -789,19 +789,26 @@ module LaneRoutes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE 
   inner-done a {s} re nf = inner-ends _ (f a) (hot σ₂ ∷ hot σ₁ ∷ env₀) m s re nf
 
   opaque
-    -- A LANE'S END FOLLOWS ITS `laneDone`: the take stops just past it.
-    lane-end-done : ∀ {q a c} → RO q (out a) → RV.Lane op q a c end
-                  → Σ Pos λ y → Σ _ λ kd → Σ _ λ n → RV.Lane op q a y (out (instEmit (mark (laneDone kd)) n)) × y ≺ c
-    lane-end-done {q} {a} {c} xo l with lane-at op (ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀)) fL
+    -- A LANE'S END LIES BESIDE ITS `laneDone`: the take stops just past
+    -- it, one step over.
+    lane-end-at : ∀ {q a c} → RO q (out a) → RV.Lane op q a c end
+                → Σ Pos λ w → Σ _ λ kd → Σ _ λ n → RV.Lane op q a (w ⊕ [ ix 0 ]) (out (instEmit (mark (laneDone kd)) n)) × c ≡ w ⊕ [ last ]
+    lane-end-at {q} {a} {c} xo l with lane-at op (ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀)) fL
         (inv-ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂) (λ a → inv-ev m (laneˢ (g a)) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂)
         (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) xo l
     ... | s , oks , r , _ , back with lane-end m undone (inner a) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂ s oks r
     ...   | inj₂ (re , nf) = ⊥-elim (inner-done a re nf)
     ...   | inj₁ (w , a′ , refl , rf , nk) with done-of a′ nk
-    ...     | kd , n , refl = w ⊕ [ ix 0 ] , kd , n
+    ...     | kd , n , refl = w , kd , n
                        , back rf (world-after (InvAt.world (inv-ev m (laneˢ (g a)) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂ s oks) rf)
                                               (InvAt.real (inv-ev m (laneˢ (g a)) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂ s oks) rf))
-                       , ix<last w
+                       , refl
+
+    -- A LANE'S END FOLLOWS ITS `laneDone`.
+    lane-end-done : ∀ {q a c} → RO q (out a) → RV.Lane op q a c end
+                  → Σ Pos λ y → Σ _ λ kd → Σ _ λ n → RV.Lane op q a y (out (instEmit (mark (laneDone kd)) n)) × y ≺ c
+    lane-end-done xo l with lane-end-at xo l
+    ... | w , kd , n , ld , refl = w ⊕ [ ix 0 ] , kd , n , ld , ix<last w
 
   opaque
     -- The lanes' rows, as the joiner shows them.
