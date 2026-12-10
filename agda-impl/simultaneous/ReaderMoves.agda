@@ -36,7 +36,7 @@ off-world {p = p} {h} {e₁} rp w lt (zs , eq) =
   ≺-irrefl {p} (≺-≼-≺ {p} {h} {p} (≼-≺-≺ {p} {e₁} {h} (world-after⁼ w re) lt) (⊑-≼ (⊑-trans (⊑-snoc⁺ h) (zs , eq))))
   where
     re : Real e₁
-    re = real-last h (real-init (h ⊕ [ sub e₁ ]) zs (subst Real (sym eq) rp))
+    re = real-last h (real-init (h ⊕ [ sub e₁ ]) zs (subst Real eq rp))
 
 -- A READER JOINED ABOVE A ROW OF A WORLD IS A READER OF THAT WORLD,
 -- unless the join leads the world's subscription or one of its hot rows:
