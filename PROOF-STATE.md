@@ -37,15 +37,6 @@ flatMap's own instant after its scan fell quiet.
 
 Members: `kept-own`, `own-spent`.
 
-#### THE QUEUED LANES
-
-A bounded merge's lane queued at another lane's end, under a join that no
-lane's end lies on, has a lane down its chain whose `laneDone` lies under
-the join. Open: walking the chain (`LaneChain.Base`) by lane index. Settled
-by that induction, or a chain leaving the join before reaching a lane.
-
-Members: `queue-base`.
-
 #### THE CONNECT'S SOURCE WORLD
 
 A connect's body row leaving under a join above one of its source's rows.
