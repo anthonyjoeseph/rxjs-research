@@ -41,10 +41,10 @@ Members: `kept-own`, `own-spent`, `own-queue`, `own-lanes-end`, `own-close-end`.
 
 #### THE CONNECT'S SOURCE WORLD
 
-A connect's body row leaving under a join of a reader outside the body's
-world lies under a source row, which the source owns. Open: passing the
-source's begin through the body's read of it. Settled by that proof, or a
-body row under a source row with no begin of the body's before the end.
+A connect's body row leaving under a join above one of its source's rows.
+Open: passing the source's begin, which the source owns, through the
+body's read of it. Settled by that proof, or a body row under a source row
+with no begin of the body's before the end.
 
 Members: `own-conn-src`.
 
