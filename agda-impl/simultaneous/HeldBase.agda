@@ -532,35 +532,29 @@ data Leaves {A : Set} : Ev (IE A) → Set where
   lv-out : ∀ {v} → Shuts v → Leaves (out v)
   lv-end : Leaves end
 
--- A STREAM KEEPS WHAT A HELD BINDER GAVE IT: from a begin it took from a
--- binder's row, to a row it leaves on under that binder's end of the same
--- instant, its count never falls to nothing — the binder holds the
--- instant until its end, and so does each reader still subscribed.
-Keeps : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → ∀ {A} → EmissionSet (IE A) → Set₁
-Keeps {Γ} {cs = cs} eh t = ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁ y e} → (h ⊕ [ sub e₁ ]) ⊑ y → Leaves e → Nl.¬ ExI cs y
-  → ∀ {h₁ a₁} → Ann (EnvHeld.bound eh Js) h₁ (out a₁) → instant h₁ ≡ instant h → ∀ {yb} → (h₁ ⊕ [ sub e₁ ]) ⊑ yb
-  → ∀ rs₁ rs₂ → Met t ((rs₁ L.++ rs₂) L.++ [ (y , e) ]) → proj₂ (cnt rs₁) ≡ 0
-  → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥
+-- The instants a binder's own source is exempt for: its subscription's,
+-- and its source's.
+BEx : ∀ {X} {d : Den (AIE X)} {cs} → Bound d cs → List Pos
+BEx b = Bound.at b ∷ Bound.outer b
 
-KeepsD : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → ∀ {A} → Den (IE A) → Set₁
-KeepsD {env = env} eh d = ∀ p → Ok (Hots env) p → Fresh eh p → Early p → Keeps eh (enter d p)
+-- A STREAM OWNS WHAT A HELD BINDER GAVE IT IN ITS OWN INSTANT: a row it
+-- leaves on under a binder's end, read by a reader of its own world, in
+-- its own instant, outside the instants the binder is exempt for,
+-- follows a begin of its name before that end, and its count never
+-- falls to nothing between the two — the binder holds the instant until
+-- its end, and so does every stream it gave a begin to.  The exemption
+-- is the binder's own, not the scope's: a body under a connect is exempt
+-- for the connect's instant only for the connect's own binder.
+Own : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → ∀ {A} → EmissionSet (IE A) → Pos → Set₁
+Own {Γ} {env = env} {cs} eh t s = ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end
+  → ∀ {e₁} → W⁼ (Hots env) s e₁ → e₁ ≺ h
+  → ∀ {y e} → (h ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf s → Leaves e → t y e → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
+  → Nl.¬ Nl.¬ Σ Pos λ yb → t yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y × yb ≺ h
+       × (∀ rs₁ rs₂ → Met t ((rs₁ L.++ rs₂) L.++ [ (y , e) ]) → proj₂ (cnt rs₁) ≡ 0
+           → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
 
--- A STREAM TOOK A HELD BINDER'S INSTANT FROM ITS READER: a row it leaves
--- on under a reader's row of the binder's end, outside the exempt
--- instants, follows a begin of its name under that reader's row of an
--- emit of the instant — the begin the reader forwards, or, joined late,
--- replays before the first emit it meets (`joinStep`).  Subscribed under
--- that end row itself, a stream owes nothing: a lane queued behind the
--- reader's end there (`Bounded.queued`) reads a binder long done and
--- ends alone; the lane ahead of it took the begin.
-Took : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → ∀ {A} → EmissionSet (IE A) → Pos → Set₁
-Took {Γ} {cs = cs} eh t s = ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁ y e} → (h ⊕ [ sub e₁ ]) ⊑ y → Nl.¬ (h ⊕ [ sub e₁ ]) ⊑ s
-  → Leaves e → t y e → Nl.¬ ExI cs y
-  → Nl.¬ Nl.¬ Σ Pos λ yb → t yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y
-       × Σ Pos λ h₁ → Σ (AIE Y) λ a₁ → Ann (EnvHeld.bound eh Js) h₁ (out a₁) × instant h₁ ≡ instant h × (h₁ ⊕ [ sub e₁ ]) ⊑ yb
-
-TookD : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → ∀ {A} → Den (IE A) → Set₁
-TookD {env = env} eh d = ∀ p → Ok (Hots env) p → Fresh eh p → Early p → Took eh (enter d p) p
+OwnD : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → ∀ {A} → Den (IE A) → Set₁
+OwnD {env = env} eh d = ∀ p → Ok (Hots env) p → Fresh eh p → Early p → Own eh (enter d p) p
 
 -- Held under every environment of held binders, at every position
 -- admissible under them, with every row a lane can hang on admissible.
@@ -573,8 +567,7 @@ record IH (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X �
     placed : ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → PlacedD (Hots env) (Fresh eh) (ev m (elab ρ o) env)
     first  : ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → FirstD eh (ev m (elab ρ o) env)
     sends  : ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → SendsD eh (ev m (elab ρ o) env)
-    keeps  : ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → KeepsD eh (ev m (elab ρ o) env)
-    took   : ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → TookD eh (ev m (elab ρ o) env)
+    own    : ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → OwnD eh (ev m (elab ρ o) env)
 
 -- A COLD'S TIMER ROWS LIE IN ITS OWN WORLD: each fired instant's timer
 -- was set at a row of the cold's own world, its subscribe burst or an
@@ -678,43 +671,29 @@ of-sends S p xs own {e = e} x with of-idx p 0 _ x | of-nw p xs e x
 ... | inj₁ (_ , _ , refl) | nw = own (shape e) nw (step here plain-ix)
 ... | inj₂ refl           | nw = own (shape e) nw (step here plain-last)
 
--- WHAT EACH FORMER KEEPS of a held binder's instant, from its source's.
+-- WHAT EACH FORMER OWNS of a held binder's instant, from its source's.
 postulate
-  keeps-empty : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → KeepsD eh (ev m (elab ρ (empty {A = A})) env)
-  keeps-of : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (xs : L.List A) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → KeepsD eh (ev m (elab ρ (of xs)) env)
-  keeps-cold : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (c : Timeline A) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → KeepsD eh (ev m (elab ρ (cold c)) env)
-  keeps-map-den : ∀ {A B : Set} (f : A → B) (d : Den (IE A)) {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs}
-                  (eh : EnvHeld ρ env cs) → KeepsD eh d → KeepsD eh (Op.map (mapIE f) d)
-  keeps-scan-den : ∀ {A B : Set} (f : B → A → B) (z : B × IE B) (d : Den (IE A)) {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs}
-                   (eh : EnvHeld ρ env cs) → KeepsD eh d → KeepsD eh (Op.map proj₂ (Op.scan (scanIE f) z d))
-  keeps-take-den : ∀ {A : Set} incl (kp : A → Bool) (d : Den (IE A)) {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs}
-                   (eh : EnvHeld ρ env cs) → InvD (Hots env) d → KeepsD eh d → KeepsD eh (Op.takeWhile incl (passes kp) d)
-
--- WHAT EACH FORMER TOOK from a held binder's reader, from its source's.
-postulate
-  took-empty : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → TookD eh (ev m (elab ρ (empty {A = A})) env)
-  took-of : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (xs : L.List A) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → TookD eh (ev m (elab ρ (of xs)) env)
-  took-cold : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (c : Timeline A) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → TookD eh (ev m (elab ρ (cold c)) env)
-  took-map-den : ∀ {A B : Set} (f : A → B) (d : Den (IE A)) {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs}
-                 (eh : EnvHeld ρ env cs) → TookD eh d → TookD eh (Op.map (mapIE f) d)
-  took-scan-den : ∀ {A B : Set} (f : B → A → B) (z : B × IE B) (d : Den (IE A)) {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs}
-                  (eh : EnvHeld ρ env cs) → TookD eh d → TookD eh (Op.map proj₂ (Op.scan (scanIE f) z d))
-  took-take-den : ∀ {A : Set} incl (kp : A → Bool) (d : Den (IE A)) {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs}
-                  (eh : EnvHeld ρ env cs) → InvD (Hots env) d → TookD eh d → TookD eh (Op.takeWhile incl (passes kp) d)
+  own-empty : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → OwnD eh (ev m (elab ρ (empty {A = A})) env)
+  own-of : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (xs : L.List A) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → OwnD eh (ev m (elab ρ (of xs)) env)
+  own-cold : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (c : Timeline A) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → OwnD eh (ev m (elab ρ (cold c)) env)
+  own-map-den : ∀ {A B : Set} (f : A → B) (d : Den (IE A)) {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs}
+                (eh : EnvHeld ρ env cs) → OwnD eh d → OwnD eh (Op.map (mapIE f) d)
+  own-scan-den : ∀ {A B : Set} (f : B → A → B) (z : B × IE B) (d : Den (IE A)) {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs}
+                 (eh : EnvHeld ρ env cs) → OwnD eh d → OwnD eh (Op.map proj₂ (Op.scan (scanIE f) z d))
+  own-take-den : ∀ {A : Set} incl (kp : A → Bool) (d : Den (IE A)) {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs}
+                 (eh : EnvHeld ρ env cs) → InvD (Hots env) d → OwnD eh d → OwnD eh (Op.takeWhile incl (passes kp) d)
 
 held-empty : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) → IH m ρ (empty {A = A})
 held-empty nothing  ρ = ih (λ env cs g eh p ok fr ep → Quiet.held _ p cs ep (λ { (at-end , _) _ → [ last ] , refl }) λ { (() , _) })
                           (λ env cs g eh p ok fr ep → Fit.placed (emptyE nothing env (fresh-adm eh) p ok fr ep))
                           (λ env cs g eh p ok fr ep → Quiet.first (enter (ev nothing (elab ρ empty) env) p) p cs ep (λ { (at-end , _) _ → [ last ] , refl }) (λ { (() , _) }) eh)
                           (λ env cs g eh S p ok fr ep bd own cl → λ { (at-end , _) → own _ tt (step here plain-last) })
-                          (λ env cs g eh → keeps-empty nothing ρ env cs eh)
-                          (λ env cs g eh → took-empty nothing ρ env cs eh)
+                          (λ env cs g eh → own-empty nothing ρ env cs eh)
 held-empty (just n) ρ = ih (λ env cs g eh p ok fr ep → Quiet.held _ p cs ep (λ { (at-end , _) _ → [ last ] , refl }) λ { (() , _) })
                           (λ env cs g eh p ok fr ep → Fit.placed (emptyE (just n) env (fresh-adm eh) p ok fr ep))
                           (λ env cs g eh p ok fr ep → Quiet.first (enter (ev (just n) (elab ρ empty) env) p) p cs ep (λ { (at-end , _) _ → [ last ] , refl }) (λ { (() , _) }) eh)
                           (λ env cs g eh S p ok fr ep bd own cl → λ { (at-end , _) → own _ tt (step here plain-last) })
-                          (λ env cs g eh → keeps-empty (just n) ρ env cs eh)
-                          (λ env cs g eh → took-empty (just n) ρ env cs eh)
+                          (λ env cs g eh → own-empty (just n) ρ env cs eh)
 
 held-of : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (xs : L.List A) → IH m ρ (of xs)
 held-of nothing  ρ xs = ih
@@ -722,15 +701,13 @@ held-of nothing  ρ xs = ih
   (λ env cs g eh p ok fr ep r sh → proj₂ (proj₂ (of-outer nothing _ env (fresh-adm eh) p ok fr ep)) r (shown-vis sh))
   (λ env cs g eh p ok fr ep → Quiet.first (enter (ev nothing (elab ρ (of xs)) env) p) p cs ep (λ (x , _) _ → of-below p 0 _ x) (λ (x , _) → of-mark p xs x) eh)
   (λ env cs g eh S p ok fr ep bd own cl (x , _) → of-sends S p xs own x)
-  (λ env cs g eh → keeps-of nothing ρ xs env cs eh)
-  (λ env cs g eh → took-of nothing ρ xs env cs eh)
+  (λ env cs g eh → own-of nothing ρ xs env cs eh)
 held-of (just n) ρ xs = ih
   (λ env cs g eh p ok fr ep → Quiet.held _ p cs ep (λ (x , _) _ → of-below p 0 _ x) λ (x , _) → of-mark p xs x)
   (λ env cs g eh p ok fr ep r sh → proj₂ (proj₂ (of-outer (just n) _ env (fresh-adm eh) p ok fr ep)) r (shown-vis sh))
   (λ env cs g eh p ok fr ep → Quiet.first (enter (ev (just n) (elab ρ (of xs)) env) p) p cs ep (λ (x , _) _ → of-below p 0 _ x) (λ (x , _) → of-mark p xs x) eh)
   (λ env cs g eh S p ok fr ep bd own cl (x , _) → of-sends S p xs own x)
-  (λ env cs g eh → keeps-of (just n) ρ xs env cs eh)
-  (λ env cs g eh → took-of (just n) ρ xs env cs eh)
+  (λ env cs g eh → own-of (just n) ρ xs env cs eh)
 
 -- WHAT EACH ROW OF THE COLD HOLDS, read off its shape.
 module ColdHeld {A : Set} (p : Pos) (t : EmissionSet (IE A)) (row : ∀ {y e} → t y e → Visible e → ColdRow p y e) where

@@ -49,7 +49,7 @@ open import Tree using (mergeᶠ)
 open import denotation.Position using (Pos; ix; _⊕_; sub)
 open import denotation.EmissionSet using (EmissionSet; Den; enter; hot; Proper; module Op; module Merge; module Scan; heard; out; LaneOf) renaming (shown to r-shown; ended to r-ended; late to r-late)
 open import denotation.Read using (Visible)
-open import simultaneous.HeldBase using (Bound)
+open import simultaneous.HeldBase using (Bound; BEx)
 open import simultaneous.HeldRead using (JS; Fl; lane-in)
 open import simultaneous.DenRows using (scan-out; hot-out)
 open import denotation.EmissionSet using (Ended; _≺_; end)
@@ -344,6 +344,10 @@ sub-exI : ∀ {os cs y} → (∀ {c} → c ∈ os → c ∈ cs) → ExI os y →
 sub-exI f (atI s)   = ∈-exI (f (here refl)) s
 sub-exI f (pastI e) = sub-exI (λ i → f (there i)) e
 
+-- A binder's exempt instants are its scope's.
+bex-cs : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {y} → ExI (BEx b) y → ExI cs y
+bex-cs b = sub-exI (λ i → Bound.under b i)
+
 -- Two runs a row apart move their cursors alike, onto a row met.
 cur-just : ∀ {A B} {R : Pos → Pos → Set} {y′ y} {e : Ev (IE A)} {rs′ : List (Pos × Ev (IE B))} {rs} → R y′ y → RowsAt R rs′ rs
          → Σ Pos λ c′ → Σ Pos λ c → cursor (just y′) rs′ ≡ just c′ × cursor (just y) rs ≡ just c × R c′ c
@@ -385,6 +389,11 @@ module Reader {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ 
     (trans s (trans (rootOf-ext (Bound.at b ⊕ [ ix 1 ]) [ ix 1 ]) (rootOf-ext (Bound.at b) [ ix 1 ])))
   liftI-cs (pastI e) = sub-exI (λ i → Bound.under b (there i)) e
 
+  -- The source's exempt instants are its binder's own.
+  toB : ∀ {y} → ExI (s₀ b ∷ Bound.outer b) y → ExI (BEx b) y
+  toB (atI s) = atI (trans s (trans (rootOf-ext (Bound.at b ⊕ [ ix 1 ]) [ ix 1 ]) (rootOf-ext (Bound.at b) [ ix 1 ])))
+  toB (pastI e) = pastI e
+
   liftI : ∀ {y} → ExI (s₀ b ∷ Bound.outer b) y → ExI (p ∷ cs) y
   liftI e = pastI (liftI-cs e)
 
@@ -408,11 +417,11 @@ module Reader {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ 
   -- exempts only rows of the joins, each a begin or an end, and past the
   -- joins a dead instant of the reader's is dead in the source.
   keeps-read : ∀ rs₁ rs₂ {y e} → Met T′ ((rs₁ ++ rs₂) ++ [ (y , e) ]) → Leaves e → proj₂ (cnt rs₁) ≡ 0
-             → ∀ {yb} → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → rootOf y ≡ rootOf yb → Nl.¬ ExI cs y → ⊥
+             → ∀ {yb} → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → rootOf y ≡ rootOf yb → Nl.¬ ExI (BEx b) y → ⊥
   keeps-read rs₁ rs₂ {y} {e} m lv z {yb} bi iq nx = read-joined b p ng m (go m (++-assoc rs₁ rs₂ _) lv)
     where
       nxs : ∀ {y₂} → Rl y y₂ → Nl.¬ ExI (s₀ b ∷ Bound.outer b) y₂
-      nxs (zs , refl) ex = nx (liftI-cs (exI-ext zs ex))
+      nxs (zs , refl) ex = nx (toB (exI-ext zs ex))
 
       vy : (y , e) ∈ rs₂ ++ [ (y , e) ]
       vy = ∈-++⁺ʳ rs₂ (here refl)

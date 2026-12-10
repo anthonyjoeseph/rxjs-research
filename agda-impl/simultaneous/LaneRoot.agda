@@ -28,7 +28,7 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.Read using (Visible)
 open import denotation.EmissionSet using (DenEnv; out; end; skip; pin; enter; hot; _≺_; _≼_; Proper)
 open import denotation.Laws.Truth using (instant-⊕)
-open import denotation.Laws.Worlds using (⊕-injʳ; Hots; GoodEnv; Ok; Lawful; W; Disj; _⊑_; ⊑-inside; InvAt; ⊑-trans; ⊑-snoc⁺; inside-⊑;
+open import denotation.Laws.Worlds using (W⁼; ⊕-injʳ; Hots; GoodEnv; Ok; Lawful; W; Disj; _⊑_; ⊑-inside; InvAt; ⊑-trans; ⊑-snoc⁺; inside-⊑;
   ⊑-cmp; ⊑-≼; ⊑-snoc)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful)
 open import simultaneous.SObs using (lone; module Elaborate; laneB; outerB; closeB; Flat)
@@ -438,11 +438,14 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       iZ : instant (y ⊕ [ sub LS.J ]) ≡ cascade t e l′
       iZ = trans (cong instant (proj₂ rE)) (trans (instant-⊕ yE (proj₁ rE)) iE)
 
-      hr : ∀ {h′ e′} → BH h′ → (h′ ⊕ [ sub e′ ]) ⊑ (y ⊕ [ sub LS.J ]) → instantOf (y ⊕ [ sub LS.J ]) ≡ instantOf h′ → ⊥
-      hr {h′} {e′} hh′ hz″ iz′ =
+      hr : ∀ {h′ e′} → BH h′ → W⁼ BH (sub-at xo l) e′ → e′ ≺ h′ → (h′ ⊕ [ sub e′ ]) ⊑ y → instantOf (y ⊕ [ sub LS.J ]) ≡ instantOf h′ → ⊥
+      hr {h′} {e′} hh′ we′ lt′ hy′ iz′ =
         hot-by rx₀ (subst (Met M) (++-assoc rx₀ r₁ _) mt) (∈-++⁺ʳ r₁ (here refl)) (o-lane lr) hh′ hz″ nx J w aE yh′ iE yi ey nq d
-          λ Js′ aH′ → end-dry rx₀ r₁ mt lr nx J w aE iE Js′ aH′ yh′ hz″ yi ey nq d
+          λ Js′ aH′ → end-dry rx₀ r₁ mt lr nx xo l ry J w aE iE Js′ aH′ yh′ we′ lt′ hy′ yi ey nq d
         where
+          hz″ : (h′ ⊕ [ sub e′ ]) ⊑ (y ⊕ [ sub LS.J ])
+          hz″ = ⊑-trans {h′ ⊕ [ sub e′ ]} {y} {y ⊕ [ sub LS.J ]} hy′ (⊑-snoc⁺ y)
+
           yh′ : yE ⊑ h′
           yh′ = hot-under hh′ hz″ iz′ nx J w aE rE iE
 
