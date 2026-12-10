@@ -31,10 +31,22 @@ open import Data.List using (List; []; _++_; [_])
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ)
 open import Relation.Binary.PropositionalEquality using (cong; trans)
 open import Data.Empty using (⊥)
+open import Data.List.Properties using (foldl-++; ∷-injective; ++-conicalˡ; ∷ʳ-injective; ++-assoc; ++-identityʳ)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁻)
+open import Relation.Binary.PropositionalEquality using (cong₂)
+open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Bool using (T; not)
+open import simultaneous.Relations using (values-++; values)
+open import simultaneous.Shut using (r₀)
+open import simultaneous.Routed using (exI-ext)
+open import denotation.Laws.Worlds using (plain-last; plain-sub)
+open import denotation.Laws.Modulus using (≺-trans; ≺-ext)
+open import simultaneous.ReaderMoves using (sub-up)
+open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldScan using (held-scan-den; module ScanRun)
 open import denotation.Laws.Fold using (fold)
 open import denotation.Laws.Modulus using (entered-few)
-open import simultaneous.HeldTake using (held-take-den; module TakeBack)
+open import simultaneous.HeldTake using (held-take-den; module TakeBack; name-ext)
 open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; Where) renaming (under to w-under; past to w-past)
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
 open import denotation.Laws using (inv-⟦⟧; inv-approx)
@@ -67,14 +79,14 @@ import Data.List.Relation.Unary.Any as Any
 open import simultaneous.ColdShape using (step-begin; cold-rows; ColdRow; now-value; now-end; step-value; step-over; step-end)
 open import simultaneous.ColdFew using (fresh-self)
 open import denotation.Laws.Worlds using (Plain; ∙-inj)
-open import denotation.Position using (Label; Path; _⊕_; Pos)
+open import denotation.Position using (Label; Path; _⊕_; Pos; ix; last)
 open import simultaneous.Readings using (rootOf)
 open import denotation.Read using (Visible)
 open import Data.Product using (Σ)
 open import simultaneous.ColdRuns using (cold-covered; cold-shut; cold-shut-end)
 open import simultaneous.ColdIdle using (cold-idle)
 open import Data.Sum using ([_,_]′)
-open import simultaneous.HeldBase using (module ColdHeld; module ColdPlaced; EnvHeld; FirstD; IH; fresh-adm; ih; own-below; Own; OwnD; Leaves; lv-out; lv-end; own-take-den; placed-cold; placed-map-den; placed-scan-den; placed-take-den; sends-cold; sends-map; sends-scan; sends-take)
+open import simultaneous.HeldBase using (module ColdHeld; module ColdPlaced; EnvHeld; FirstD; IH; fresh-adm; ih; own-below; Own; OwnD; Leaves; lv-out; lv-end; placed-cold; placed-map-den; placed-scan-den; placed-take-den; sends-cold; sends-map; sends-scan; sends-take)
 
 -- EACH FORMER KEEPS ITS BEGINS AHEAD OF A BINDER TIMER'S END when its
 -- child does: a step relabels the child's rows and copies its begins.
@@ -148,6 +160,10 @@ first-scan : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ
 first-scan nothing  ρ f z s env cs eh bg = first-scan-den f (z , marked begin) (⟦ elab ρ s ⟧ env) eh bg
 first-scan (just n) ρ f z s env cs eh bg = first-scan-den f (z , marked begin) (approx n (elab ρ s) env) eh bg
 
+leaves-vis : ∀ {A} {e : Ev (IE A)} → Leaves e → Visible e
+leaves-vis (lv-out _) = tt
+leaves-vis lv-end     = tt
+
 -- A COLD OWNS NOTHING OF A BINDER'S INSTANT: its rows there lie a plain
 -- step below it, the rest in its own fresh timers' instants.
 cold-step : ∀ {A p y} {e : Ev (IE A)} → ColdRow p y e → rootOf y ≡ rootOf p → Σ Label λ l → Plain l × Σ Path λ zs → y ≡ p ⊕ (l ∷ zs)
@@ -159,11 +175,7 @@ cold-step {p = p} (step-over f)  ry = ⊥-elim (fresh-self (subst (CFresh p) (pr
 cold-step {p = p} (step-end f)   ry = ⊥-elim (fresh-self (subst (CFresh p) (proj₁ (∙-inj ry)) f))
 
 own-cold : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (c : Timeline A) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → OwnD eh (ev m (elab ρ (cold c)) env)
-own-cold m ρ c env cs eh p ok fr ep = own-below eh _ p ok λ x lv ry → cold-step (cold-rows m c env p x (vis lv)) ry
-  where
-    vis : ∀ {A} {e : Ev (IE A)} → Leaves e → Visible e
-    vis (lv-out _) = tt
-    vis lv-end     = tt
+own-cold m ρ c env cs eh p ok fr ep = own-below eh _ p ok λ x lv ry → cold-step (cold-rows m c env p x (leaves-vis lv)) ry
 
 held-cold : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (c : Timeline A) → IH m ρ (cold c)
 held-cold m ρ c = ih (λ env cs g eh p ok fr ep →
@@ -198,10 +210,6 @@ module OwnSame {A B : Set} {t : EmissionSet (IE A)} {t′ : EmissionSet (IE B)}
   leaves (ev-out (same-mark _)) (lv-out s-done)  = lv-out s-done
   leaves ev-end                 lv-end           = lv-end
 
-  vis : ∀ {e′ : Ev (IE B)} → Leaves e′ → Visible e′
-  vis (lv-out _) = tt
-  vis lv-end     = tt
-
   ≈-++ : ∀ (a : List (Pos × Ev (IE B))) {b} {rs : List (Pos × Ev (IE A))} → Rows≈ {A} {B} (a ++ b) rs
        → Σ _ λ r₁ → Σ _ λ r₂ → rs ≡ r₁ ++ r₂ × Rows≈ {A} {B} a r₁ × Rows≈ {A} {B} b r₂
   ≈-++ []      eq       = [] , _ , refl , [] , eq
@@ -225,7 +233,7 @@ module OwnSame {A B : Set} {t : EmissionSet (IE A)} {t′ : EmissionSet (IE B)}
 
   own : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) {p} → Own eh t p → Own eh t′ p
   own eh ow Js aH w lt hy ry lv′ x′ nx κ =
-    let (e , x , se) = row x′ (vis lv′) in
+    let (e , x , se) = row x′ (leaves-vis lv′) in
     ow Js aH w lt hy ry (leaves se lv′) x nx λ (yb , b , yby , ybh , k) →
       lift b λ b′ → κ (yb , b′ , yby , ybh , keep x k)
 
@@ -248,6 +256,95 @@ own-scan-den f z d eh inv ow p ok fr ep = OwnSame.own (InvAt.func (inv p ok)) ro
     row′ : ∀ {y e′} → Mr.M y e′ → Visible e′ → Σ _ λ e → Sr.S y e × EvSame e′ e
     row′ {e′ = out _} m _ = let (x , y , s) = row m in out x , y , ev-out s
     row′ {e′ = end}   m _ = end , end-row m , ev-end
+
+-- A TAKE OWNS WHAT ITS SOURCE OWNS: a kept row is its source's, and a row
+-- under the first failing value follows what that value follows; the
+-- source's runs are the take's, cut under the failing value, which the
+-- count does not read.
+cnt-val : ∀ {A : Set} rs {q} {b : A} {n} → cnt (rs ++ [ (q , out (instEmit (value b) n)) ]) ≡ cnt rs
+cnt-val rs {q} {b} {n} = trans (cong (L.foldl count r₀) (values-++ rs [ (q , out (instEmit (value b) n)) ])) (foldl-++ count r₀ (values rs) _)
+
+snoc-split : ∀ {X : Set} (xs ys : List X) {zs v} → xs ++ ys ≡ zs ++ [ v ] → (Σ (List X) λ ys′ → xs ++ ys′ ≡ zs) ⊎ xs ≡ zs ++ [ v ]
+snoc-split []       ys {zs}     eq = inj₁ (zs , refl)
+snoc-split (x ∷ xs) ys {[]}     eq with ∷-injective eq
+... | xv , e = inj₂ (cong₂ _∷_ xv (++-conicalˡ xs ys e))
+snoc-split (x ∷ xs) ys {z ∷ zs} eq with ∷-injective eq
+... | xz , e with snoc-split xs ys e
+...   | inj₁ (ys′ , e′) = inj₁ (ys′ , cong₂ _∷_ xz e′)
+...   | inj₂ e′         = inj₂ (cong₂ _∷_ xz e′)
+
+-- A keep of the failing value's row is a keep of the take's rows past it.
+pre-keep : ∀ {A : Set} {t : EmissionSet (IE A)} {f a yb} rs₀ {q b n}
+         → (∀ r₁ r₂ → Met t ((r₁ ++ r₂) ++ [ (f , a) ]) → proj₂ (cnt r₁) ≡ 0 → (yb , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁ → ⊥)
+         → Met t (rs₀ ++ [ (f , a) ])
+         → ∀ rs₁ rs₂ tl′ → rs₁ ++ rs₂ ≡ rs₀ ++ tl′ → (tl′ ≡ [] ⊎ tl′ ≡ [ (q , out (instEmit (value b) n)) ])
+         → proj₂ (cnt rs₁) ≡ 0 → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥
+pre-keep {t = t} {f} {a} rs₀ k mt rs₁ rs₂ _ eq (inj₁ refl) zc bi =
+  k rs₁ rs₂ (subst (λ z → Met t (z ++ [ (f , a) ])) (sym (trans eq (++-identityʳ rs₀))) mt) zc bi
+pre-keep {t = t} {f} {a} {yb} rs₀ {q} {b} {n} k mt rs₁ rs₂ _ eq (inj₂ refl) zc bi with snoc-split rs₁ rs₂ eq
+... | inj₁ (ys′ , e) = k rs₁ ys′ (subst (λ z → Met t (z ++ [ (f , a) ])) (sym e) mt) zc bi
+... | inj₂ refl =
+  k rs₀ [] (subst (λ z → Met t (z ++ [ (f , a) ])) (sym (++-identityʳ rs₀)) mt) (trans (cong proj₂ (sym (cnt-val rs₀))) zc) mem
+  where
+    mem : (yb , out (instEmit (mark begin) (proj₁ (cnt rs₀)))) ∈ rs₀
+    mem with ∈-++⁻ rs₀ (subst (λ m → (yb , out (instEmit (mark begin) m)) ∈ (rs₀ ++ [ (q , out (instEmit (value b) n)) ])) (cong proj₁ (cnt-val rs₀)) bi)
+    ... | inj₁ m       = m
+    ... | inj₂ (here ())
+    ... | inj₂ (there ())
+
+own-take-den : ∀ {A : Set} incl (kp : A → Bool) (d : Den (IE A)) {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs}
+               (eh : EnvHeld ρ env cs) → InvD (Hots env) d → OwnD eh d → OwnD eh (Op.takeWhile incl (passes kp) d)
+own-take-den {A} incl kp d eh inv ow p ok fr ep Js {h} aH {e₁} w lt {y} {e} hy ry lv x nx κ =
+  go (kind (proj₁ x) (vis-un (leaves-vis lv)))
+  where
+    open TakeBack incl (passes kp) d p (inv p ok)
+
+    fl : ∀ {f e₀ l e′} → S f e₀ → S (f ⊕ [ l ]) e′ → ⊥
+    fl = InvAt.flat (inv p ok)
+
+    plain : ∀ {a l e′} → Made a l e′ → Plain l
+    plain (at0 _) = plain-ix
+    plain atl     = plain-last
+
+    tl-snoc : ∀ {f a tl} → Tl f a tl → Σ _ λ tl′ → Σ _ λ l → Σ _ λ e′ → tl ≡ tl′ ++ [ (f ⊕ [ l ] , e′) ] × (tl′ ≡ [] ⊎ tl′ ≡ [ (f ⊕ [ ix 0 ] , out a) ])
+    tl-snoc (tl-v _)  = [] , ix 0 , _ , refl , inj₁ refl
+    tl-snoc (tl-ve _) = _ , last , end , refl , inj₂ refl
+    tl-snoc tl-e      = [] , last , end , refl , inj₁ refl
+
+    -- The take's rows met up to a row of its, cut under the first failure.
+    split : ∀ {rs₀ tl f′ a′} rs → rs ++ [ (y , e) ] ≡ rs₀ ++ tl → Tl f′ a′ tl
+          → Σ _ λ tl′ → Σ _ λ l → rs ≡ rs₀ ++ tl′ × y ≡ f′ ⊕ [ l ] × (tl′ ≡ [] ⊎ tl′ ≡ [ (f′ ⊕ [ ix 0 ] , out a′) ])
+    split {rs₀} rs sp sh with tl-snoc sh
+    ... | tl′ , l , e′ , refl , tc with ∷ʳ-injective rs (rs₀ ++ tl′) (trans sp (sym (++-assoc rs₀ tl′ [ (_ , e′) ])))
+    ...   | r , ye = tl′ , l , r , cong proj₁ ye , tc
+
+    keep-kept : S y e → ∀ {yb} → (∀ r₁ r₂ → Met S ((r₁ ++ r₂) ++ [ (y , e) ]) → proj₂ (cnt r₁) ≡ 0 → (yb , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁ → ⊥)
+              → ∀ rs₁ rs₂ → Met Tk ((rs₁ ++ rs₂) ++ [ (y , e) ]) → proj₂ (cnt rs₁) ≡ 0 → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥
+    keep-kept xs k rs₁ rs₂ mt zc bi with back c-none mt
+    ... | inj₁ (run , _) = k rs₁ rs₂ run zc bi
+    ... | inj₂ (cut sp _ fx _ _ sh _) with split (rs₁ ++ rs₂) sp sh
+    ...   | _ , _ , _ , refl , _ = fl fx xs
+
+    go : Kind y e → ⊥
+    go (kept xs nF _) = ow p ok fr ep Js aH w lt hy ry lv xs nx λ (yb , b , yby , ybh , k) →
+      κ (yb , below nF b yby , yby , ybh , keep-kept xs k)
+    go (made {a = instEmit (mark _) _} _ () _ _)
+    go (made {f} {instEmit (value v) n} xf nk nF (l , refl , m)) =
+      ow p ok fr ep Js aH w lt (sub-up h f hy (λ eq → plain-sub (plain m) (sym eq))) (trans (sym (rootOf-ext f [ l ])) ry) (lv-out s-value) xf
+        (λ ex → nx (exI-ext [ l ] ex)) λ (yb , b , ybf , ybh , k) →
+        κ (yb , subst (λ nn → Tk yb (out (instEmit (mark begin) nn))) (sym (name-ext f [ l ])) (below nF b ybf)
+          , ≺-trans {yb} {f} {f ⊕ [ l ]} ybf (≺-ext f []) , ybh , keep-made k)
+      where
+        keep-made : ∀ {yb} → (∀ r₁ r₂ → Met S ((r₁ ++ r₂) ++ [ (f , out (instEmit (value v) n)) ]) → proj₂ (cnt r₁) ≡ 0
+                                → (yb , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁ → ⊥)
+                  → ∀ rs₁ rs₂ → Met Tk ((rs₁ ++ rs₂) ++ [ (f ⊕ [ l ] , e) ]) → proj₂ (cnt rs₁) ≡ 0
+                  → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥
+        keep-made k rs₁ rs₂ mt zc bi with back c-none mt
+        ... | inj₁ (run , _) = fl xf (proj₁ (run-row∈ run (∈-++⁺ʳ (rs₁ ++ rs₂) (here refl))))
+        ... | inj₂ (cut {rs₀} sp r fx nk′ nF′ sh _) with first-uniq xf nk nF fx nk′ nF′
+        ...   | refl with InvAt.func (inv p ok) xf fx
+        ...     | refl with split (rs₁ ++ rs₂) sp sh
+        ...       | tl′ , _ , eq , _ , tc = pre-keep rs₀ k r rs₁ rs₂ tl′ eq tc zc bi
 
 held-map : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (f : A → B) s → IH m ρ s → IH m ρ (map f s)
 held-map nothing  ρ f s hs@(ih h pl bg _ ow) = ih (λ env cs g eh → held-map-den f (⟦ elab ρ s ⟧ env) cs (h env cs g eh))
