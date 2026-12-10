@@ -108,36 +108,27 @@ module ScanBack {A B X : Set} (g : X × IE B → IE A → X × IE B) (sm : Relab
   ... | sc , run , refl with Sr.back run
   ...   | rx , run′ , rel = rx , run′ , rows rel
 
+  row : ∀ {y x′} → Mr.M y (out x′) → Σ _ λ x → Sr.S y (out x) × Same x′ x
+  row m with Mr.unmap m
+  ... | out _ , (Scan.sval ac , _) , refl with Sr.accv ac
+  ...   | c , x , y , eq = x , y , sm′ c x eq
+
+  end-row : ∀ {y} → Mr.M y end → Sr.S y end
+  end-row m with Mr.unmap m
+  ... | end , (Scan.send y , _) , refl = y
+
+  -- Every source row is the scan's, its value classically folded.
+  fwd₀ : ∀ {k e} → Sr.S k e → ¬ ¬ Σ _ λ e′ → Mr.M k e′ × (Visible e → Visible e′)
+  fwd₀ {e = out _} x no = fold g z Sr.S (entered-few d p tt x) x λ (_ , ac) → no (_ , Mr.lift (Sr.toSc (Scan.sval ac)) , λ _ → tt)
+  fwd₀ {e = skip}  x no = no (_ , Mr.lift (Sr.toSc (Scan.sstep x)) , λ ())
+  fwd₀ {e = pin _} x no = no (_ , Mr.lift (Sr.toSc (Scan.spin x)) , λ ())
+  fwd₀ {e = end}   x no = no (_ , Mr.lift (Sr.toSc (Scan.send x)) , λ _ → tt)
+
 held-scan-at : ∀ {A B X : Set} (g : X × IE B → IE A → X × IE B) → Relabels g → ∀ z (d : Den (IE A)) p {cs}
              → Held (enter d p) cs → Held (enter (Op.map proj₂ (Op.scan g z d)) p) cs
-held-scan-at g sm z d p H = held-same row end-row back′ fwd H
+held-scan-at g sm z d p H = held-same row end-row back′ (λ _ x _ → fwd₀ x) H
   where
     open ScanBack g sm z d p
-
-    row : ∀ {y x′} → Mr.M y (out x′) → Σ _ λ x → Sr.S y (out x) × Same x′ x
-    row m with Mr.unmap m
-    ... | out _ , (Scan.sval ac , _) , refl with Sr.accv ac
-    ...   | c , x , y , eq = x , y , sm′ c x eq
-
-    -- Every row of the scan lies where one of its source's does.
-    every : ∀ {y e′} → Mr.M y e′ → Σ _ (Sr.S y)
-    every m with Mr.unmap m
-    ... | _ , (Scan.sval ac , _) , _ = _ , proj₁ (proj₂ (proj₂ (Sr.accv ac)))
-    ... | _ , (Scan.sstep x , _) , _ = _ , x
-    ... | _ , (Scan.spin x , _) , _  = _ , x
-    ... | _ , (Scan.send x , _) , _  = _ , x
-
-    end-row : ∀ {y} → Mr.M y end → Sr.S y end
-    end-row m with Mr.unmap m
-    ... | end , (Scan.send y , _) , refl = y
-
-
-    -- Every source row is the scan's, its value classically folded.
-    fwd : ∀ {w} → Few Mr.M w → ∀ {k e} → Sr.S k e → k ≺ w → ¬ ¬ Σ _ λ e′ → Mr.M k e′ × (Visible e → Visible e′)
-    fwd _ {e = out _} x _ no = fold g z Sr.S (entered-few d p tt x) x λ (_ , ac) → no (_ , Mr.lift (Sr.toSc (Scan.sval ac)) , λ _ → tt)
-    fwd _ {e = skip}  x _ no = no (_ , Mr.lift (Sr.toSc (Scan.sstep x)) , λ ())
-    fwd _ {e = pin _} x _ no = no (_ , Mr.lift (Sr.toSc (Scan.spin x)) , λ ())
-    fwd _ {e = end}   x _ no = no (_ , Mr.lift (Sr.toSc (Scan.send x)) , λ _ → tt)
 
 
 held-scan-den : ∀ {A B : Set} (f : B → A → B) (z : B × IE B) (d : Den (IE A)) {W F} cs → HeldD W F d cs
