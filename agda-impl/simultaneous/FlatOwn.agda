@@ -311,6 +311,32 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- (`outer-kept`); past it, the outer's route of the value holds the
   -- burst (`room-tot-at`), its count ahead of the value kept
   -- (`begun-at`).  A timer fires past the burst's instant.
+  -- The outer's count at a cut ahead of a value the outer keeps its begin
+  -- to holds the begin's instant (`begun-at`).  The two equations are
+  -- matched in small helpers, so neither abstracts `seat-kept`'s context.
+  seat-cv : ∀ {yb r a₀ n₀ rx₀ N} → σ₁ r (out (instEmit (value a₀) n₀)) → KeepIn T₀ yb r (out (instEmit (value a₀) n₀))
+          → (yb ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf r))))) ∈ rx₀ → nameOf r ≡ N
+          → ∀ {r′ a′ n′} → σ₁ r′ (out (instEmit (value a′) n′)) → ro-at r ≡ ro-at r′
+          → ∀ rs₁ → BProj outerB (opening {A} {B}) OS.J rx₀ (rs₁ ++ [ (r′ , out (instEmit (value a′) n′)) ])
+          → Met σ₁ (rs₁ ++ [ (r′ , out (instEmit (value a′) n′)) ]) → Σ ℕ λ k → cnt rs₁ ≡ (N , suc k)
+  seat-cv {r = r} {rx₀ = rx₀} σr kp ybi refl {r′} σr′ eq = same (ro-inj r r′ eq) σr′
+    where
+      same : ∀ {r″ a′ n′} → r ≡ r″ → σ₁ r″ (out (instEmit (value a′) n′))
+           → ∀ rs₁ → BProj outerB (opening {A} {B}) OS.J rx₀ (rs₁ ++ [ (r″ , out (instEmit (value a′) n′)) ])
+           → Met σ₁ (rs₁ ++ [ (r″ , out (instEmit (value a′) n′)) ]) → Σ ℕ λ k → cnt rs₁ ≡ (nameOf r , suc k)
+      same refl σr″ = seat-begun σr kp ybi (InvAt.func I₁ (proj₁ σr) (proj₁ σr″))
+
+  seat-begun : ∀ {yb r a₀ n₀ rx₀ a′ n′} → σ₁ r (out (instEmit (value a₀) n₀)) → KeepIn T₀ yb r (out (instEmit (value a₀) n₀))
+             → (yb ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf r))))) ∈ rx₀
+             → out (instEmit (value a₀) n₀) ≡ out (instEmit (value a′) n′)
+             → ∀ rs₁ → BProj outerB (opening {A} {B}) OS.J rx₀ (rs₁ ++ [ (r , out (instEmit (value a′) n′)) ])
+             → Met σ₁ (rs₁ ++ [ (r , out (instEmit (value a′) n′)) ]) → Σ ℕ λ k → cnt rs₁ ≡ (nameOf r , suc k)
+  seat-begun {yb} {r} {a₀} {n₀} σr kp ybi refl rs₁ pr rσ =
+    begun-at {rs₁ = []} rσ bi refl λ z b →
+      kp rs₁ [] (subst (λ z′ → Met T₀ (z′ ++ [ (r , out (instEmit (value a₀) n₀)) ])) (sym (++-identityʳ rs₁)) (σ₁-run rσ)) z b
+    where
+      bi = [ (λ i → i) , (λ { (here ()) ; (there ()) }) ]′ (∈-++⁻ rs₁ (outer-in pr ybi))
+
   seat-kept : ∀ {yb r a₀ n₀} → σ₁ r (out (instEmit (value a₀) n₀)) → KeepIn T₀ yb r (out (instEmit (value a₀) n₀))
             → M (yb ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , instEmit (mark begin) (nameOf r)))))
             → ∀ {y x} (xo : RO (ro-at r) (out a₀)) (l : RV.Lane op (ro-at r) a₀ y (out x)) → sub-at xo l ≡ ro-at r ⊕ [ ix 1 ]
@@ -338,14 +364,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       cv : ∀ {r′ a′ n′} → σ₁ r′ (out (instEmit (value a′) n′)) → ro-at r ≡ ro-at r′
          → ∀ rs₁ → BProj outerB (opening {A} {B}) OS.J rx₀ (rs₁ ++ [ (r′ , out (instEmit (value a′) n′)) ])
          → Met σ₁ (rs₁ ++ [ (r′ , out (instEmit (value a′) n′)) ]) → Σ ℕ λ k → cnt rs₁ ≡ (nameOf Z , suc k)
-      cv {r′} σr′ eq rs₁ pr rσ with ro-inj r r′ eq
-      ... | refl with InvAt.func I₁ (proj₁ σr) (proj₁ σr′)
-      ...   | refl =
-        let bi = [ (λ i → i) , (λ { (here ()) ; (there ()) }) ]′
-                   (∈-++⁻ rs₁ (outer-in pr (subst (λ v → (yb ⊕ [ sub OS.J ] , v) ∈ rx₀) eb ybi)))
-            (k , cov) = begun-at {rs₁ = []} rσ bi refl λ z b →
-                          kp rs₁ [] (subst (λ z′ → Met T₀ (z′ ++ [ (r , out (instEmit (value a₀) n₀)) ])) (sym (++-identityʳ rs₁)) (σ₁-run rσ)) z b
-        in k , trans cov (cong (_, suc k) (cong nm (sym (trans Zr (rootOf-ext r [ sub OS.J ])))))
+      cv = seat-cv σr kp (subst (λ v → (yb ⊕ [ sub OS.J ] , v) ∈ rx₀) eb ybi) (cong nm (sym (trans Zr (rootOf-ext r [ sub OS.J ]))))
 
       0≢suc : ∀ {j} → 0 ≡ suc j → ⊥
       0≢suc ()
@@ -717,8 +736,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       ryJ = trans (rootOf-ext y [ sub LS.J ]) ry
 
       seated : sub-at B.x₀ B.ld₀ ≡ B.q₀ ⊕ [ ix 1 ] → (h ⊕ [ sub e₁ ]) ⊑ sub-at B.x₀ B.ld₀ → Nl.¬ Nl.¬ Begun h (y ⊕ [ sub LS.J ])
-      seated se hs with ro-row B.x₀
-      ... | r , _ , σr , eQ = λ κ →
+      seated se hs = let (r , _ , σr , eQ) = ro-row B.x₀ in λ κ →
         let se′ : sub-at B.x₀ B.ld₀ ≡ ro-at r ⊕ [ ix 1 ]
             se′ = trans se (cong (_⊕ [ ix 1 ]) eQ)
             ry′ : r ≺ y
