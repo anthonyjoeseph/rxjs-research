@@ -43,8 +43,6 @@ open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.HeldLanes using (module CombLanes)
 open import simultaneous.LaneIdle using (module LaneIdle; ev-take)
 open import simultaneous.LaneOnce using (module LaneOnce)
-open import simultaneous.LaneStart using (laneAt)
-open import simultaneous.HeldTrigger using (module Spots)
 open import simultaneous.ColdRuns using (beg-open)
 open import simultaneous.Horizon using (past-sub)
 open import simultaneous.HeldLaneRoutes using (module LaneRoutes)
@@ -108,11 +106,6 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                   (λ a {t} L → IH.holds (hf a ρ₄) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs (good-cons L g₂) (eh₄ {t}))
                   (λ a {t} L → IH.placed (hf a ρ₄) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs (good-cons L g₂) (eh₄ {t}))
                   (λ a {t} → ev-undone m ρ₄ (f a) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) (eh-u (eh₄ {t})))
-
-  -- WHERE A LANE SUBSCRIBED AT A POSITION SUBSCRIBES ITS PROGRAM: past
-  -- the share's blocker.
-  prog-at : Pos → Pos
-  prog-at s₀ = Spots.cb (laneAt s₀) ⊕ [ ix 1 ]
 
   -- THE LANE AT ONE SUBSCRIPTION KEEPS ITS PROGRAM'S FIRST BEGINS.
   module Sub (a : A) (s′ : Pos) (oks : Ok (Hots (hot σ₂ ∷ hot σ₁ ∷ env₀)) s′) (fs : Fresh eh s′) (es : Early s′) where

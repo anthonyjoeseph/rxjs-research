@@ -28,7 +28,7 @@ import Relation.Nullary as Nl
 open import Tree using (Obs; FlatOp; flatMap; mergeᶠ; empty; of)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_; instant; _∙_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; hot; enter; Proper; DenEnv; out; end; _≺_; at-end)
+open import denotation.EmissionSet using (hot; enter; Proper; DenEnv; out; end; _≺_; at-end)
 open import denotation.Read using (Visible)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; W; W⁼; world-after; _⊑_; ⊑-inside; ⊑-trans; ⊑-snoc; ⊑-snoc⁺;
   ⊑-refl; ⊑-≼; ⊕-injˡ; ⊕-injʳ; ⊕-assoc; ⊕-identityʳ; inW; step; join; plain-ix; plain-last; plain-sub; step≢root; lead; l-root; l-in; l-hot;
@@ -73,9 +73,6 @@ open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; IH; Ann; Ow
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; srcLane; react; combined)
 
-sub-inj : ∀ {a b} → sub a ≡ sub b → a ≡ b
-sub-inj refl = refl
-
 sub≢ix : ∀ {e n} → sub e ≡ ix n → ⊥
 sub≢ix ()
 
@@ -116,8 +113,9 @@ reader-moves {H} {b} {h = h} {e₁} wy le nh with lead wy le
 ... | l-in v with shape (inW v)
 ...   | sh-root eq           = inj₁ (subst ((h ⊕ [ sub e₁ ]) ⊑_) eq (⊑-refl (h ⊕ [ sub e₁ ])))
 ...   | sh-plain {x} _ pl eq = ⊥-elim (plain-sub pl (sym (⊕-injʳ h x eq)))
-...   | sh-sub {x} we eq     = inj₂ (subst (W⁼ H b) (sym (sub-inj (⊕-injʳ h x eq))) we)
-...   | sh-timer _ eq        = ⊥-elim (step≢root h _ eq)
+...   | sh-sub {x} we eq with ⊕-injʳ h x eq
+...     | refl = inj₂ we
+reader-moves {h = h} wy le nh | l-in v | sh-timer _ eq = ⊥-elim (step≢root h _ eq)
 
 -- An empty source's one row ends it where it is subscribed.
 empty-row : ∀ m {Δ} (env : DenEnv Δ) q {h e} → enter (ev m (empty {A = ⊤}) env) q h e → h ≡ q ⊕ [ last ]

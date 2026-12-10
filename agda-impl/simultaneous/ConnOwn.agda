@@ -25,11 +25,8 @@ open import simultaneous.HeldConnect using (early-inst; module ConnRun)
 open import simultaneous.HeldConnEv using (shows-ev)
 open import simultaneous.HeldBase using (EnvHeld; Own; Leaves; lv-out; lv-end)
 open import denotation.EmissionSet using (module Connecting)
-open import denotation.Position using (sub)
 open import denotation.Read using (Visible)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-snoc; ⊕-injʳ)
 open import Data.Product using (_,_)
-open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (tt)
 import Relation.Nullary as Nl
 
