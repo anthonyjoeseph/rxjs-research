@@ -34,7 +34,7 @@ between them. Open: whether the route's keep carries to the scan's counters
 at the source row the route reads. Settled by those proofs, or a route that
 keeps its begin while the scan's count falls to nothing under it.
 
-Members: `outer-kept`, `outer-end-kept`, `seat-kept`, `seat-end-kept`, `queue-seat-kept`, `lane-kept`, `lane-end-kept`, `queue-kept`.
+Members: `outer-kept`, `outer-end-kept`, `seat-kept`, `seat-end-kept`, `queue-seat-kept`, `lane-end-kept`, `queue-kept`.
 
 #### THE CONNECT'S SOURCE WORLD
 
