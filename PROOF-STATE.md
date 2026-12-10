@@ -31,13 +31,22 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 A flatMap's row leaving in its own subscription instant, under a join of a
 binder's end, follows a branch's begin before that end, and the scan's count
 stays up from it. Open: whether the count can fall to nothing between
-(`kept-own`; `CombDrop.shut` exempts that instant) or the scan be spent at
-the begin (`own-spent`); a lane subscribed under the join (`own-queue`); the
-lanes' or the closer's reader ending the scan's source there. Settled by
-those proofs, or a binder ending in a flatMap's own instant after its scan
-fell quiet.
+(`kept-own`; `CombDrop.shut` exempts that instant), the scan be spent at the
+begin (`own-spent`), or a lane's own begin miss the source before its end
+(`own-done-owned`; `HeldLast.lane-before-end` needs that end unexempt).
+Settled by those proofs, or a binder ending in a flatMap's own instant after
+its scan fell quiet.
 
-Members: `kept-own`, `own-spent`, `own-queue`, `own-lanes-end`, `own-close-end`.
+Members: `kept-own`, `own-spent`, `own-done-owned`.
+
+#### THE QUEUED LANES
+
+A bounded merge's lane queued at another lane's end, subscribed under a join
+of a binder's end, follows a branch's begin before the end. Open: walking
+the queue's chain (`LaneChain.Base`) back to the lane whose end let it in.
+Settled by that induction, or a queued lane whose chain leaves the instant.
+
+Members: `own-queued`, `own-done-queued`.
 
 #### THE CONNECT'S SOURCE WORLD
 
@@ -63,14 +72,6 @@ program's world. Open: the share's rows, one step back. Settled by that
 proof, or a join leading the program's subscription.
 
 Members: `prog-world`.
-
-#### THE FORMERS' OWN INSTANT
-
-Each plain former passes on what its source owns. Open: every member,
-untried. Settled by those proofs.
-
-Members: `own-empty`, `own-of`, `own-cold`, `own-map-den`, `own-scan-den`,
-`own-take-den`, `own-lim`, `own-next`, `own-⊥`.
 
 #### THE PARTS AT THE TREE'S BOUNDARIES
 
