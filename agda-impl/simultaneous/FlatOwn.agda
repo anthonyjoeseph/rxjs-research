@@ -188,9 +188,8 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       ce : Ft.c₀ ≡ w₀ ⊕ [ last ]
       ce = proj₂ (proj₂ (proj₂ (proj₂ E)))
       jw : j ⊑ w₀
-      jw with ⊑-snoc w₀ (subst (j ⊑_) ce Ft.under₀)
-      ... | inj₁ le = le
-      ... | inj₂ eq = ⊥-elim (ne Ft.x₀ Ft.l₀ (subst (_⊑ j) (sym (trans ce (sym eq))) (⊑-refl j)))
+      jw = [ (λ le → le) , (λ eq → ⊥-elim (ne Ft.x₀ Ft.l₀ (subst (_⊑ j) (sym (trans ce (sym eq))) (⊑-refl j)))) ]′
+             (⊑-snoc w₀ (subst (j ⊑_) ce Ft.under₀))
       wc : (w₀ ⊕ [ ix 0 ]) ≺ Ft.c₀
       wc = let (c , lc , _ , yc) = done-ends Ft.x₀ ld in subst ((w₀ ⊕ [ ix 0 ]) ≺_) (CH.end-one op Ft.x₀ lc Ft.l₀) yc
       so : CH.subOf op Ft.x₀ Ft.l₀ ≡ sub-at Ft.x₀ ld
@@ -835,12 +834,26 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   m-begun Js aH w lt {b = laneB} hz rq mq ox nx with LS.split (mq′ mq)
   ... | _ , ex , y₀ , refl , σy₀ , _ with tg-inj ex
   ...   | refl = lane-begun Js aH w lt hz rq σy₀ mq (shuts-of ox) nx
-  m-begun Js aH w lt {b = closeB} hz rq mq ox nx with close-sent mq
-  ... | _ , _ , σc , _ = ⊥-elim (closing-opens (close-marks σc) ox)
+  m-begun Js aH w lt {b = closeB} hz rq mq ox nx = let (_ , _ , σc , _) = close-sent mq in ⊥-elim (closing-opens (close-marks σc) ox)
 
   -- What a reader of a binder's end owes a row the scan leaves on.
   Owned : Pos → Pos → Ev (IE B) → Set
   Owned h y e = Σ Pos λ yb → scanned yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y × yb ≺ h × KeepIn scanned yb y e
+
+  -- A begin the scan reacts to by passing it on is scanned under its row.
+  scan-begin : ∀ r₁ {qb br n tl} → Met M (r₁ ++ (qb , out (just (inj₁ (br , instEmit (mark begin) n)))) ∷ tl)
+             → proj₂ (react op (past op init r₁) (just (inj₁ (br , instEmit (mark begin) n)))) ≡ instEmit (mark begin) n ∷ []
+             → scanned (qb ⊕ (ix 1 ∷ ix 0 ∷ [])) (out (instEmit (mark begin) n))
+  scan-begin r₁ {qb} {br} {n} {tl} mx eo =
+    proj₁ (run-row∈ (comb-in m op src env′ P g₃ ok₃ mt₁) (subst (_ ∈_) (sym rows) (∈-++⁺ʳ (outRows op init r₁) (subst (λ zs → (qb ⊕ (ix 1 ∷ ix 0 ∷ []) , out (instEmit (mark begin) n)) ∈ lay qb 0 zs) (sym eo) (here refl)))))
+    where
+      ls = lay qb 0 (proj₂ (react op (past op init r₁) (just (inj₁ (br , instEmit (mark begin) n)))))
+
+      mt₁ : Met M (r₁ ++ (qb , out (just (inj₁ (br , instEmit (mark begin) n)))) ∷ [])
+      mt₁ = run-prefix (r₁ ++ (qb , out (just (inj₁ (br , instEmit (mark begin) n)))) ∷ []) (subst (Met M) (sym (++-assoc r₁ [ (qb , out (just (inj₁ (br , instEmit (mark begin) n)))) ] tl)) mx)
+
+      rows : outRows op init (r₁ ++ (qb , out (just (inj₁ (br , instEmit (mark begin) n)))) ∷ []) ≡ outRows op init r₁ ++ ls
+      rows = trans (outRows-++ op init r₁ ((qb , out (just (inj₁ (br , instEmit (mark begin) n)))) ∷ []) (end-free r₁ mx)) (cong (outRows op init r₁ ++_) (++-identityʳ ls))
 
   -- A BRANCH'S BEGIN BEFORE A SOURCE ROW OVER A LEAVING ROW IS PASSED ON:
   -- the scan sends it, or is spent at its instant; sent, it is kept up to
@@ -862,20 +875,6 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
 
       mx′ : Met M (r₁ ++ (qb , eb) ∷ tl)
       mx′ = subst (Met M) (++-assoc r₁ ((qb , eb) ∷ r₂) ((q , e₀) ∷ rx₂)) mx
-
-      mt₁ : Met M (r₁ ++ (qb , eb) ∷ [])
-      mt₁ = run-prefix (r₁ ++ (qb , eb) ∷ []) (subst (Met M) (sym (++-assoc r₁ [ (qb , eb) ] tl)) mx′)
-
-      noend : ∀ {c′} → (c′ , end) ∈ r₁ → ⊥
-      noend = end-free r₁ mx′
-
-      rows : outRows op init (r₁ ++ (qb , eb) ∷ []) ≡ outRows op init r₁ ++ lay qb 0 (proj₂ (react op (past op init r₁) (just (inj₁ (br , instEmit (mark begin) n)))))
-      rows = trans (outRows-++ op init r₁ ((qb , eb) ∷ []) noend)
-                   (cong (outRows op init r₁ ++_) (++-identityʳ (lay qb 0 (proj₂ (react op (past op init r₁) (just (inj₁ (br , instEmit (mark begin) n))))))))
-
-      sh : ∀ {v′ x′} → (v′ , out x′) ∈ outRows op init r₁ ++ lay qb 0 (proj₂ (react op (past op init r₁) (just (inj₁ (br , instEmit (mark begin) n)))))
-         → scanned v′ (out x′)
-      sh i = proj₁ (run-row∈ (comb-in m op src env′ P g₃ ok₃ mt₁) (subst (_ ∈_) (sym rows) i))
 
       qb-apart : Nl.¬ qb ⊑ q
       qb-apart ([] , refl)    = ≺-irrefl {qb} (subst (qb ≺_) (⊕-identityʳ qb) qbq)
@@ -906,8 +905,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
            → ⊥
       pick (inj₂ eo) =
         κ ( v
-          , subst (λ z → scanned v (out (instEmit (mark begin) z))) (sym (nameOf-rl qy))
-              (sh (∈-++⁺ʳ (outRows op init r₁) (subst (λ zs → (v , out (instEmit (mark begin) n)) ∈ lay qb 0 zs) (sym eo) (here refl))))
+          , subst (λ z → scanned v (out (instEmit (mark begin) z))) (sym (nameOf-rl qy)) (scan-begin r₁ mx′ eo)
           , ≺-≼-≺ {v} {q} {y} (past-sub {qb} {v} {q} (ix 1 ∷ ix 0 ∷ [] , refl) (≺→≼ {qb} {q} qbq) qb-apart) (⊑-≼ qy)
           , past-sub {qb} {v} {h} (ix 1 ∷ ix 0 ∷ [] , refl) (≺→≼ {qb} {h} qbh) (off-M mqb Js aH)
           , λ rs₁ rs₂ mt zc bi → comb-run m op src env′ P g₃ ok₃ mt λ (rx′ , mx″ , ext , eq) →
