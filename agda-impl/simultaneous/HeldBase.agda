@@ -533,6 +533,10 @@ data Leaves {A : Set} : Ev (IE A) → Set where
   lv-out : ∀ {v} → Shuts v → Leaves (out v)
   lv-end : Leaves end
 
+leaves-vis : ∀ {A} {e : Ev (IE A)} → Leaves e → Visible e
+leaves-vis (lv-out _) = tt
+leaves-vis lv-end     = tt
+
 -- The instants a binder's own source is exempt for: its subscription's,
 -- and its source's.
 BEx : ∀ {X} {d : Den (AIE X)} {cs} → Bound d cs → List Pos

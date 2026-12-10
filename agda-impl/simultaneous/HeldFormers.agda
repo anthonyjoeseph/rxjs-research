@@ -86,7 +86,7 @@ open import Data.Product using (Σ)
 open import simultaneous.ColdRuns using (cold-covered; cold-shut; cold-shut-end)
 open import simultaneous.ColdIdle using (cold-idle)
 open import Data.Sum using ([_,_]′)
-open import simultaneous.HeldBase using (module ColdHeld; module ColdPlaced; EnvHeld; FirstD; IH; fresh-adm; ih; own-below; Own; OwnD; Leaves; lv-out; lv-end; placed-cold; placed-map-den; placed-scan-den; placed-take-den; sends-cold; sends-map; sends-scan; sends-take)
+open import simultaneous.HeldBase using (module ColdHeld; module ColdPlaced; EnvHeld; FirstD; IH; fresh-adm; ih; own-below; Own; leaves-vis; OwnD; Leaves; lv-out; lv-end; placed-cold; placed-map-den; placed-scan-den; placed-take-den; sends-cold; sends-map; sends-scan; sends-take)
 
 -- EACH FORMER KEEPS ITS BEGINS AHEAD OF A BINDER TIMER'S END when its
 -- child does: a step relabels the child's rows and copies its begins.
@@ -159,10 +159,6 @@ first-scan : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ
            → FirstD eh (ev m (elab ρ s) env) → FirstD eh (ev m (elab ρ (scan f z s)) env)
 first-scan nothing  ρ f z s env cs eh bg = first-scan-den f (z , marked begin) (⟦ elab ρ s ⟧ env) eh bg
 first-scan (just n) ρ f z s env cs eh bg = first-scan-den f (z , marked begin) (approx n (elab ρ s) env) eh bg
-
-leaves-vis : ∀ {A} {e : Ev (IE A)} → Leaves e → Visible e
-leaves-vis (lv-out _) = tt
-leaves-vis lv-end     = tt
 
 -- A COLD OWNS NOTHING OF A BINDER'S INSTANT: its rows there lie a plain
 -- step below it, the rest in its own fresh timers' instants.
