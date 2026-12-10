@@ -21,7 +21,7 @@ open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Unit using (⊤; tt)
+open import Data.Unit using (tt)
 open import Data.Bool using (true; false)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; subst; cong)
 import Relation.Nullary as Nl
@@ -29,7 +29,7 @@ import Relation.Nullary as Nl
 open import Tree using (Obs; FlatOp; flatMap; mergeᶠ; empty; of)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_; instant; _∙_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (hot; enter; Proper; DenEnv; out; end; _≺_; _≼_; at-end)
+open import denotation.EmissionSet using (hot; enter; Proper; DenEnv; out; end; _≺_; _≼_)
 open import denotation.Read using (Visible)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; W; W⁼; world-after; _⊑_; ⊑-inside; ⊑-cmp; ⊑-trans; ⊑-snoc; ⊑-snoc⁺;
   ⊑-refl; ⊑-≼; ok-step; ⊕-injˡ; ⊕-injʳ; ⊕-assoc; ⊕-identityʳ; inW; step; join; plain-ix; plain-last; plain-sub; step≢root; lead; l-root; l-in; l-hot;
