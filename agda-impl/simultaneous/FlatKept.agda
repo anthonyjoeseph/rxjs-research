@@ -64,14 +64,13 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE
 
 -- A SCAN IS SPENT ONLY PAST AN OVER: no other mark sets it, a begin of
 -- another instant clears it.
-f≢t : false ≡ true → ⊥
-f≢t ()
-
 spent-mark : ∀ {B} op b m n (s : Flat Pos) → Flat.spent (proj₁ (onMark {B} op b s m n)) ≡ true → Flat.spent s ≡ true ⊎ m ≡ over
 spent-mark op b begin n s e with begun-cases b n s
 ... | inj₁ (_ , _ , eq)        = inj₁ (subst (λ z → Flat.spent z ≡ true) eq e)
 ... | inj₂ (inj₁ (_ , _ , eq)) = inj₁ (trans (sym (bump-sp b suc s)) (subst (λ z → Flat.spent z ≡ true) eq e))
 ... | inj₂ (inj₂ (_ , eq))     = ⊥-elim (f≢t (trans (sym (bump-sp b suc (anew n s))) (subst (λ z → Flat.spent z ≡ true) eq e)))
+  where f≢t : false ≡ true → ⊥
+        f≢t ()
 spent-mark {B} op b stop n s e with stopped-cases {B} b n s (if Flat.spent s then 0 else share b s)
 ... | inj₁ k = inj₁ (trans (sym (Keeps.sp≡ k)) e)
 ... | inj₂ k = inj₁ (trans (sym (bump-sp b (_∸ 1) s)) (trans (sym (Keeps.sp≡ k)) e))
@@ -144,14 +143,11 @@ module KeptComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                 (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p))
                 (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
   open FlatHots m ρ op f s env p
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (met-before; late; I-M)
+  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (met-before; late; I-M; rP)
   open CombShut m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (out-named; between-N; zero-tot; rest-rows)
 
   St : List (Pos × Ev (Maybe (Input B))) → Flat Pos
   St rx = proj₁ (past op init rx)
-
-  rP : rootOf P ≡ rootOf p
-  rP = trans (rootOf-ext p₀₀ [ ix 0 ]) (trans (rootOf-ext p₀ [ ix 0 ]) (trans (rootOf-ext c [ ix 0 ]) (rootOf-ext p [ ix 0 ])))
 
   -- A ROW OF THE FLATMAP'S OWN INSTANT AHEAD OF ITS OVER POINT NEVER FINDS
   -- THE SCAN SPENT: an over spent it, and an over lies past that point.
