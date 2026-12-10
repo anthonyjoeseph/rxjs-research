@@ -334,8 +334,8 @@ module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
   above Js aH w lt hc hz = proj₂ ok hc (join (inj₁ (ann-hot-end eh Js aH)) w lt) (⊑-inside hz)
 
   -- The reader's lone end is no join.
-  lone : ∀ {h e₁} → h ⊕ [ sub e₁ ] ≡ p ⊕ [ last ] → ⊥
-  lone {h} eq with ⊕-injʳ h p eq
+  end-lone : ∀ {h e₁} → h ⊕ [ sub e₁ ] ≡ p ⊕ [ last ] → ⊥
+  end-lone {h} eq with ⊕-injʳ h p eq
   ... | ()
 
   postulate
@@ -372,7 +372,7 @@ module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
               × (∀ rs₁ rs₂ → Met T′ ((rs₁ L.++ rs₂) L.++ [ (y , e) ]) → proj₂ (cnt rs₁) ≡ 0
                   → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
       row hz ry lv-end ty′ nx′ with read-end-at b p ty′
-      ... | inj₂ refl = ⊥-elim [ off-world (proj₁ ok) w lt , lone ]′ (⊑-snoc p hz)
+      ... | inj₂ refl = ⊥-elim [ off-world (proj₁ ok) w lt , end-lone ]′ (⊑-snoc p hz)
       ... | inj₁ (c , ce , pc , refl) with ⊑-snoc c hz
       ...   | inj₁ hc = ⊥-elim (above Js aH w lt (ann-hot-end eh i ce) hc)
       ...   | inj₂ eq = own-end (same-at Js ce tt (subst (λ z → Ann (EnvHeld.bound eh Js) z end) (⊕-injˡ h c eq) aH) tt) ce pc
