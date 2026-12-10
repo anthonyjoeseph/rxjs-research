@@ -35,6 +35,7 @@ open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; W; W
   ⊑-refl; ⊑-≼; ok-step; ⊕-injˡ; ⊕-injʳ; ⊕-assoc; ⊕-identityʳ; inW; step; join; plain-ix; plain-last; plain-sub; step≢root; lead; l-root; l-in; l-hot;
   shape; sh-root; sh-plain; sh-sub; sh-timer) renaming (here to here⁼)
 open import denotation.Laws.Modulus using (≺→≼; ≺-≼-≺; ≼-≺-≺; ≼-trans; ≺-irrefl; ≺-trans)
+open import denotation.Laws.Worlds.Leaves using (out-inj)
 open import simultaneous.SObs using (lone; module Elaborate; Flat; Branch; outerB; laneB; closeB)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Reach using (module Reached)
@@ -257,6 +258,15 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   ... | y , x , kq , vq , j with ⊕-injˡ w y kq | open-begin {A} {B} (sym vq)
   ...   | refl | refl = j
 
+  -- The outer's row at a value's open carries the value's opening.
+  outer-x : ∀ {y₀ x₀ x′} → σ₁ y₀ (out x₀) → M (y₀ ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , x′))))
+          → out (just (inj₁ (outerB , x′))) ≡ out (just (inj₁ (outerB , opening x₀)))
+  outer-x {y₀} σy₀ mq = let (c′ , _ , _ , σc , ox , qc) = outer-sent mq in open-at σy₀ ox (⊕-injˡ y₀ c′ qc) σc
+    where
+      open-at : ∀ {y₀ x₀ c x x′} → σ₁ y₀ (out x₀) → opening x ≡ x′ → y₀ ≡ c → σ₁ c (out x)
+              → out (just (inj₁ (outerB , x′))) ≡ out (just (inj₁ (outerB , opening x₀)))
+      open-at σy₀ refl refl σc = cong (λ v → out (just (inj₁ (outerB , opening v)))) (sym (out-inj (InvAt.func I₁ (proj₁ σy₀) (proj₁ σc))))
+
   -- THE OUTER'S BEGIN, KEPT BY THE OUTER UP TO A VALUE, KEEPS THE SCAN
   -- COUNTING up to the value's row: at a cut holding the begin's row, ahead
   -- of the value's, the outer's count holds the instant (`begun-at`), and
@@ -264,11 +274,8 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   outer-kept : ∀ {yb y₀ x₀} → σ₁ y₀ (out x₀) → KeepIn T₀ yb y₀ (out x₀)
              → M (yb ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , instEmit (mark begin) (nameOf y₀)))))
              → ∀ {x′} → M (y₀ ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , x′)))) → KeptAt (yb ⊕ [ sub OS.J ]) (y₀ ⊕ [ sub OS.J ])
-  outer-kept {yb} {y₀} {x₀} σy₀ kp mb mq rx₀ mx (e , ybi) {e₀} qi _ sp t0 with outer-sent mq
-  ... | c′ , w , x , σc , refl , qc with ⊕-injˡ y₀ c′ qc
-  ...   | refl with InvAt.func I₁ (proj₁ σy₀) (proj₁ σc)
-  ...     | refl with ∈-∃++ qi
-  ...       | r₁ , r₂ , refl =
+  outer-kept {yb} {y₀} {x₀} σy₀ kp mb mq rx₀ mx (e , ybi) {e₀} qi _ sp t0 with ∈-∃++ qi
+  ... | r₁ , r₂ , refl =
     let (rs₀ , pr₀ , rs₁ , rσ) = outer-cut rx₀ r₁ mx′ σy₀
         bi = outer-in pr₀ (subst (λ v → (yb ⊕ [ sub OS.J ] , v) ∈ rx₀) eb ybi)
         (k , cov) = begun-at rσ bi refl λ z b → kp rs₀ rs₁ (σ₁-run (subst (Met σ₁) (sym (++-assoc rs₀ rs₁ _)) rσ)) z b
@@ -279,7 +286,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       Z = y₀ ⊕ [ sub OS.J ]
 
       e0 : e₀ ≡ out (just (inj₁ (outerB , opening x₀)))
-      e0 = InvAt.func I-M (proj₁ (run-row∈ mx (∈-++⁺ʳ rx₀ (∈-++⁺ʳ r₁ (here refl))))) mq
+      e0 = trans (InvAt.func I-M (proj₁ (run-row∈ mx (∈-++⁺ʳ rx₀ (∈-++⁺ʳ r₁ (here refl))))) mq) (outer-x σy₀ mq)
 
       eb : e ≡ out (just (inj₁ (outerB , instEmit (mark begin) (nameOf y₀))))
       eb = InvAt.func I-M (proj₁ (run-row∈ mx (∈-++⁺ˡ ybi))) mb
@@ -305,15 +312,20 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
             → rootOf (sub-at xo l) ≡ rootOf r
   seat-root {r} xo l se = let (zs , eq) = subst (r ⊑_) (sym se) (seat-⊑ r) in trans (cong rootOf eq) (rootOf-ext r zs)
 
-  -- THE OUTER'S BEGIN, KEPT BY THE OUTER UP TO A VALUE, KEEPS THE SCAN
-  -- COUNTING up to a row the lane seated at the value reads in its
-  -- subscribe burst: at a cut ahead of the value's open, the outer keeps it
-  -- (`outer-kept`); past it, the outer's route of the value holds the
-  -- burst (`room-tot-at`), its count ahead of the value kept
-  -- (`begun-at`).  A timer fires past the burst's instant.
   -- The outer's count at a cut ahead of a value the outer keeps its begin
   -- to holds the begin's instant (`begun-at`).  The two equations are
   -- matched in small helpers, so neither abstracts `seat-kept`'s context.
+  seat-begun : ∀ {yb r a₀ n₀ rx₀ a′ n′} → σ₁ r (out (instEmit (value a₀) n₀)) → KeepIn T₀ yb r (out (instEmit (value a₀) n₀))
+             → (yb ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf r))))) ∈ rx₀
+             → out (instEmit (value a₀) n₀) ≡ out (instEmit (value a′) n′)
+             → ∀ rs₁ → BProj outerB (opening {A} {B}) OS.J rx₀ (rs₁ ++ [ (r , out (instEmit (value a′) n′)) ])
+             → Met σ₁ (rs₁ ++ [ (r , out (instEmit (value a′) n′)) ]) → Σ ℕ λ k → cnt rs₁ ≡ (nameOf r , suc k)
+  seat-begun {yb} {r} {a₀} {n₀} σr kp ybi refl rs₁ pr rσ =
+    begun-at {rs₁ = []} rσ bi refl λ z b →
+      kp rs₁ [] (subst (λ z′ → Met T₀ (z′ ++ [ (r , out (instEmit (value a₀) n₀)) ])) (sym (++-identityʳ rs₁)) (σ₁-run rσ)) z b
+    where
+      bi = [ (λ i → i) , (λ { (here ()) ; (there ()) }) ]′ (∈-++⁻ rs₁ (outer-in pr ybi))
+
   seat-cv : ∀ {yb r a₀ n₀ rx₀ N} → σ₁ r (out (instEmit (value a₀) n₀)) → KeepIn T₀ yb r (out (instEmit (value a₀) n₀))
           → (yb ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf r))))) ∈ rx₀ → nameOf r ≡ N
           → ∀ {r′ a′ n′} → σ₁ r′ (out (instEmit (value a′) n′)) → ro-at r ≡ ro-at r′
@@ -326,17 +338,12 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
            → Met σ₁ (rs₁ ++ [ (r″ , out (instEmit (value a′) n′)) ]) → Σ ℕ λ k → cnt rs₁ ≡ (nameOf r , suc k)
       same refl σr″ = seat-begun σr kp ybi (InvAt.func I₁ (proj₁ σr) (proj₁ σr″))
 
-  seat-begun : ∀ {yb r a₀ n₀ rx₀ a′ n′} → σ₁ r (out (instEmit (value a₀) n₀)) → KeepIn T₀ yb r (out (instEmit (value a₀) n₀))
-             → (yb ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf r))))) ∈ rx₀
-             → out (instEmit (value a₀) n₀) ≡ out (instEmit (value a′) n′)
-             → ∀ rs₁ → BProj outerB (opening {A} {B}) OS.J rx₀ (rs₁ ++ [ (r , out (instEmit (value a′) n′)) ])
-             → Met σ₁ (rs₁ ++ [ (r , out (instEmit (value a′) n′)) ]) → Σ ℕ λ k → cnt rs₁ ≡ (nameOf r , suc k)
-  seat-begun {yb} {r} {a₀} {n₀} σr kp ybi refl rs₁ pr rσ =
-    begun-at {rs₁ = []} rσ bi refl λ z b →
-      kp rs₁ [] (subst (λ z′ → Met T₀ (z′ ++ [ (r , out (instEmit (value a₀) n₀)) ])) (sym (++-identityʳ rs₁)) (σ₁-run rσ)) z b
-    where
-      bi = [ (λ i → i) , (λ { (here ()) ; (there ()) }) ]′ (∈-++⁻ rs₁ (outer-in pr ybi))
-
+  -- THE OUTER'S BEGIN, KEPT BY THE OUTER UP TO A VALUE, KEEPS THE SCAN
+  -- COUNTING up to a row the lane seated at the value reads in its
+  -- subscribe burst: at a cut ahead of the value's open, the outer keeps it
+  -- (`outer-kept`); past it, the outer's route of the value holds the
+  -- burst (`room-tot-at`), its count ahead of the value kept
+  -- (`begun-at`).  A timer fires past the burst's instant.
   seat-kept : ∀ {yb r a₀ n₀} → σ₁ r (out (instEmit (value a₀) n₀)) → KeepIn T₀ yb r (out (instEmit (value a₀) n₀))
             → M (yb ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , instEmit (mark begin) (nameOf r)))))
             → ∀ {y x} (xo : RO (ro-at r) (out a₀)) (l : RV.Lane op (ro-at r) a₀ y (out x)) → sub-at xo l ≡ ro-at r ⊕ [ ix 1 ]
