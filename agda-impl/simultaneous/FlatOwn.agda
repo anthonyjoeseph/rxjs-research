@@ -17,26 +17,25 @@ open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; �
 open import Data.List.Relation.Unary.Any using (Any; here; there)
 open import Data.List.Relation.Unary.Any.Properties using (++⁻)
 open import Data.List.Properties using (++-assoc; ++-identityʳ)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ; suc; _∸_; _+_)
+open import Data.Maybe using (Maybe; just)
+open import Data.Nat using (ℕ; suc; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (⊤; tt)
-open import Data.Bool using (true; false; _∧_; if_then_else_)
+open import Data.Bool using (true; false)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; subst; cong)
 import Relation.Nullary as Nl
 
-open import Tree using (Obs; FlatOp; flatMap; mergeᶠ; empty; of)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_; instant; _∙_)
-open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; Ev; hot; enter; Proper; DenEnv; out; end; _≺_; _≼_)
-open import denotation.Read using (Visible)
+open import Tree using (Obs; FlatOp)
+open import denotation.Position using (Pos; _≟ᵖ_; ix; sub; last; _⊕_; instant; _∙_)
+open import denotation.Events using (Timeline)
+open import denotation.EmissionSet using (EmissionSet; Ev; hot; enter; DenEnv; out; end; _≺_; _≼_)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; W; W⁼; world-after; _⊑_; ⊑-inside; ⊑-cmp; ⊑-trans; ⊑-snoc; ⊑-snoc⁺;
   ⊑-refl; ⊑-≼; ok-step; ⊕-injˡ; ⊕-injʳ; ⊕-assoc; ⊕-identityʳ; inW; step; join; plain-ix; plain-last; plain-sub; step≢root; lead; l-root; l-in; l-hot;
   shape; sh-root; sh-plain; sh-sub; sh-timer) renaming (here to here⁼)
 open import denotation.Laws.Modulus using (≺→≼; ≺-≼-≺; ≼-≺-≺; ≼-trans; ≺-irrefl; ≺-trans)
-open import simultaneous.SObs using (lone; module Elaborate; Flat; Branch; outerB; laneB; closeB; isZero)
+open import simultaneous.SObs using (Flat; Branch; outerB; laneB; closeB)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Reach using (module Reached)
 open import simultaneous.LaneLocal using (inv-ev)
@@ -52,13 +51,11 @@ open import denotation.Laws.BoundedInv using (end-uniq)
 open import simultaneous.TakeKit using (ix<last)
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Horizon using (past-sub)
-open import simultaneous.InstEmit using (instEmit; mark; begin; laneDone; value; over; stop; outerDone; outerOpen; outerClose; laneStart; burstEnd;
-  subscribed; completed)
-open import simultaneous.ScanAbove using (begun-cases; stopped-cases; quiet-keeps; Keeps; cut-keeps; unpark-keeps)
-open import simultaneous.FlatLanes using (bump-sp; BProj)
+open import simultaneous.InstEmit using (instEmit; mark; begin; laneDone; value; outerDone; laneStart)
+open import simultaneous.FlatLanes using (BProj)
 open import simultaneous.HeldConnect using (early-inst)
 open import simultaneous.HeldRead using (ann-end)
-open import simultaneous.Routed using (Valued; opos)
+open import simultaneous.Routed using (opos)
 open import simultaneous.HeldBase using (Bound)
 open import simultaneous.Counts using (Shuts; s-value; s-done)
 open import simultaneous.TimerFirst using (name-eq)
@@ -67,130 +64,28 @@ open import simultaneous.HeldComb using (ev; init; past; outRows; Laid; laid; en
 open import simultaneous.FlatSim using (react-sent; tot)
 open import simultaneous.EndDrop using (sent-opens)
 open import simultaneous.FlatKept using (module KeptComb)
-open import simultaneous.FlatBegun using (module CombBegun; eh-there)
+open import simultaneous.FlatBegun using (module CombBegun)
 open import simultaneous.HeldSrc using (module CombSrc; Opens; o-value; o-done; open-mark; open-value)
-open import simultaneous.CombSent using (Closing; closing-mark; closing-value)
 open import simultaneous.HeldLanes using (module CombLanes)
 open import simultaneous.HeldLast using (module LastEnd)
 open import simultaneous.RealView using (join-end)
 open import simultaneous.HeldLaneRoutes using (module LaneRoutes)
-open import simultaneous.CombFirst using (module CombFirst; empty-row)
+open import simultaneous.CombFirst using (module CombFirst)
 open import simultaneous.LaneDead using (module LaneDead)
 open import simultaneous.LaneHold using (module LaneHold)
 open import simultaneous.LaneTot using (module LaneTot; bproj-in)
 open import simultaneous.LaneEpoch using (module Lanes)
 open import simultaneous.LaneHelp using (nonnil; open-begin; timer-later)
-open import simultaneous.WorldInst using (From; from; f-root; f-timer; f-hot)
+open import simultaneous.WorldInst using (from; f-root; f-timer; f-hot)
 open import simultaneous.BeginRead using (module BeginRead)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldConnEv using (module FlatHots)
-open import simultaneous.HeldTrigger using (module Trig; module Cat; module Spots)
 open import simultaneous.HeldBack using (ann-proper)
 open import simultaneous.WorldInst using (w-map)
 open import simultaneous.ReaderMoves using (off-world; sub≢ix; sub≢last; sub-up; reader-moves)
-open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; IH; Ann; Own; OwnD; BEx; Leaves; lv-out; lv-end; ann-hot-end; root-inst;
-  fresh-adm; sandwich; binder; module Binds)
-
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; srcLane; react; combined; Out; onMark; anew; share; Input; opening)
-
--- A row below a step lies below what the step hangs on, unless it hangs
--- on the step's own row.
-drop-sub : ∀ {h e₁} y₀ {l} → Nl.¬ y₀ ⊑ h → (h ⊕ [ sub e₁ ]) ⊑ (y₀ ⊕ [ l ]) → (h ⊕ [ sub e₁ ]) ⊑ y₀
-drop-sub {h} y₀ nh hz with ⊑-snoc y₀ hz
-... | inj₁ h0 = h0
-... | inj₂ eq = ⊥-elim (nh (subst (y₀ ⊑_) (⊕-injˡ y₀ h (sym eq)) (⊑-refl y₀)))
-
--- Rows sharing a root share an instant.
-inst-root : ∀ {a b} → rootOf a ≡ rootOf b → instant a ≡ instant b
-inst-root {_ ∙ _} {_ ∙ _} refl = refl
-
--- A row between two rows of one instant is of that instant.
-root-mid : ∀ {a b c} → a ≺ b → b ≺ c → rootOf c ≡ rootOf a → rootOf b ≡ rootOf a
-root-mid {a} {b} {c} ab bc ca = root-inst {b} {a} (sandwich {a} {b} {c} ab bc (inst-root {c} {a} ca))
-
-shuts-lv : ∀ {B} {v : IE B} → Leaves (out v) → Shuts v
-shuts-lv (lv-out s) = s
-
-vis-lv : ∀ {B} {e : _} → Leaves {B} e → Visible e
-vis-lv (lv-out _) = tt
-vis-lv lv-end     = tt
-
-shuts-of : ∀ {B} {x : IE B} → Opens x → Shuts x
-shuts-of o-value = s-value
-shuts-of o-done  = s-done
-
--- A closing row opens nothing.
-closing-opens : ∀ {B} {x : IE B} → Closing x → Opens x → ⊥
-closing-opens cl o-value = closing-value cl
-closing-opens cl o-done  = closing-mark cl (λ ()) (λ ())
-
--- THE TRIGGER OWNS WHAT ITS SOURCE OWNS: its visible rows are its second
--- lane's, the source, subscribed at `s₁`, and a reader of the flatMap's
--- world joined above a source row is a reader of the source's world: the
--- join lies under no hot row, the empty's end being the trigger's own.
-module TrigOwn (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
-               (g : GoodEnv env) (ok : Ok (Hots env) p) (ep : Early p) (eh : EnvHeld ρ env cs) (fr : Fresh eh p) where
-  open Trig m ρ s env cs p g ok ep (fresh-adm eh) fr
-  open Spots p
-
-  module Ct = Cat G P cb Bk sb≺cb q₁≺cb e₁≺cb (λ y → world-after (InvAt.world I₁ y) (InvAt.real I₁ y)) (λ y → proj₂ (InvAt.pinned I₁ y))
-
-  rw : ∀ {y e} → Leaves e → Ct.C y e → Ct.In y e
-  rw (lv-out _) x = Ct.row x
-  rw lv-end     x = Ct.end-row x
-
-  rs₁ : rootOf s₁ ≡ rootOf p
-  rs₁ = trans (cong rootOf eq-s₁) (rootOf-ext p (ix 1 ∷ last ∷ sub sb ∷ ix 1 ∷ []))
-
-  own : OwnD (eh-there σ₀ eh) (ev m (elab (λ i → there (ρ i)) s) env′) → Own eh Ct.C p
-  own od Js {h} aH {e₁} w lt {y} {e} hy ry lv x nx κ =
-    od s₁ ok₁ fr₁ ep₁ Js aH w₁ lt hy (trans ry (sym rs₁)) lv y₁ nx λ (yb , xb , yby , ybh , kp) →
-      κ (yb , Ct.lift xb , yby , ybh , λ r₁ r₂ mt → kp r₁ r₂ (Ct.back mt))
-    where
-      y₁ = rw lv x
-      hv : Hots env h
-      hv = ann-hot-end eh Js aH
-      wj : W (Hots env) p (h ⊕ [ sub e₁ ])
-      wj = join (inj₁ hv) w lt
-      rp = proj₁ ok
-
-      off : ∀ {v} → W (Hots env) p v → Nl.¬ (h ≡ v)
-      off v refl = proj₂ ok hv v (⊑-inside (⊑-refl h))
-
-      w₁₁ : W (Hots env) p (p ⊕ [ ix 1 ])
-      w₁₁ = step here⁼ plain-ix
-      wₑ : W (Hots env) p ((p ⊕ [ ix 1 ]) ⊕ [ last ])
-      wₑ = step (inW w₁₁) plain-last
-
-      -- The join lies under nothing below the empty's end.
-      under-e : Nl.¬ ((h ⊕ [ sub e₁ ]) ⊑ ((p ⊕ [ ix 1 ]) ⊕ [ last ]))
-      under-e he = off-world rp w lt (sub-up h p (sub-up h (p ⊕ [ ix 1 ]) he sub≢last) sub≢ix)
-
-      nh : ∀ {h′} → Hots env′ h′ → (h ⊕ [ sub e₁ ]) ⊑ h′ → ⊥
-      nh (inj₁ (_ , x₀)) le = under-e (subst ((h ⊕ [ sub e₁ ]) ⊑_) (empty-row m env (p ⊕ [ ix 1 ]) (proj₁ x₀)) le)
-      nh (inj₂ hv′)      le = proj₂ ok hv′ wj (⊑-inside le)
-
-      nr : Nl.¬ ((h ⊕ [ sub e₁ ]) ⊑ s₁)
-      nr hs with ⊑-snoc cb hs
-      ... | inj₂ eq = sub≢ix (⊕-injʳ h cb eq)
-      ... | inj₁ hc with ⊑-snoc ((p ⊕ [ ix 1 ]) ⊕ [ last ]) hc
-      ...   | inj₂ eq = off wₑ (⊕-injˡ h ((p ⊕ [ ix 1 ]) ⊕ [ last ]) eq)
-      ...   | inj₁ he = under-e he
-
-      w₁ : W⁼ (Hots env′) s₁ e₁
-      w₁ with reader-moves (inW (InvAt.world I₁ y₁)) hy nh
-      ... | inj₁ hs = ⊥-elim (nr hs)
-      ... | inj₂ v  = v
-
-own-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
-            → (g : GoodEnv env) → Ok (Hots env) p → Early p → (eh : EnvHeld ρ env cs) → Fresh eh p
-            → let σ₀ = Proper (enter (ev m empty env) (p ⊕ [ ix 1 ])) in
-              OwnD (eh-there σ₀ eh) (ev m (elab (λ i → there (ρ i)) s) (hot σ₀ ∷ env))
-            → Own eh (enter (ev m (flatMap (mergeᶠ (just 1)) (λ c → srcLane ρ s c) (of (true ∷ false ∷ []))) (hot σ₀ ∷ env))
-                            ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ]))
-                     p
-own-trigger nothing  ρ s env cs p g ok ep eh fr od = TrigOwn.own nothing ρ s env cs p g ok ep eh fr od
-own-trigger (just n) ρ s env cs p g ok ep eh fr od = TrigOwn.own (just n) ρ s env cs p g ok ep eh fr od
+open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; IH; Ann; Own; BEx; Leaves; lv-out; lv-end; ann-hot-end;
+  root-inst; binder; module Binds)
+open import simultaneous.OwnKit using (closing-opens; drop-sub; root-mid; shuts-lv; shuts-of; vis-lv)
 
 module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
                 (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)

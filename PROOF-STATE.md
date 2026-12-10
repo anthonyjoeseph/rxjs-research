@@ -30,11 +30,13 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 A route's begin row, kept by its own stream up to a row the flatMap sends in
 its own instant, keeps the scan counting at every cut of the source's run
-between them. Open: whether the route's keep carries to the scan's counters
-at the source row the route reads. Settled by those proofs, or a route that
-keeps its begin while the scan's count falls to nothing under it.
+between them. The own instant is exempt, so the drop's hand-off and
+covering lemmas do not apply. Open: a lane read off a binder's row, a lane
+queued down a chain, and the source's end, where a lane still active at the
+outer's end lets `left` cut the outer's count. Settled by those proofs, or
+a route that keeps its begin while the scan's count falls to nothing.
 
-Members: `outer-kept`, `outer-end-kept`, `seat-kept`, `seat-end-kept`, `queue-seat-kept`, `lane-end-kept`, `queue-kept`.
+Members: `outer-end-kept`, `seat-hot-kept`, `seat-end-kept`, `queue-seat-kept`, `lane-end-kept`, `queue-kept`.
 
 #### THE CONNECT'S SOURCE WORLD
 
