@@ -304,9 +304,10 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
 
     -- A RUN OF THE READING IS ITS PROGRAM'S, moved: the share's, which is
     -- its concat's, whose runs are the program's.
-    rd-prog : ∀ {rs′} → Met HR.Rd rs′ → Σ _ λ rs → Met (Prog C0.s₁) rs × rs′ ≡ L.map HR.shR rs
-    rd-prog mr = let (rs , ms , eq) = HR.run-back HR.none mr in
-      rs , CC.back (met-flat-of-to m (mergeᶠ (just 1)) (x a lanePart) (true ∷ false ∷ []) env′ Q ms) , eq
+    opaque
+      rd-prog : ∀ {rs′} → Met HR.Rd rs′ → Σ _ λ rs → Met (Prog C0.s₁) rs × rs′ ≡ L.map HR.shR rs
+      rd-prog mr = let (rs , ms , eq) = HR.run-back HR.none mr in
+        rs , CC.back (met-flat-of-to m (mergeᶠ (just 1)) (x a lanePart) (true ∷ false ∷ []) env′ Q ms) , eq
 
     -- EACH ROW OF THE READING BUT ITS END LIES AT A ROW OF THE MERGE.  The
     -- end, the frame's connected piece's, hands the frame to its queued
@@ -465,10 +466,11 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
 
     -- A carried value of the merge is the reading's: the frame's marks
     -- are carried by nothing.
-    rows-carried : ∀ {q v} → Mg q (out v) → Carried (out v) → HR.Rd q (out v)
-    rows-carried r c with lane-vis ρ₄ (f a) env₂ m (λ {t} → pu a {t}) s r
-    ... | inj₁ h       = h
-    ... | inj₂ (_ , sv) = ⊥-elim (proj₂ sv c)
+    opaque
+      rows-carried : ∀ {q v} → Mg q (out v) → Carried (out v) → HR.Rd q (out v)
+      rows-carried r c with lane-vis ρ₄ (f a) env₂ m (λ {t} → pu a {t}) s r
+      ... | inj₁ h       = h
+      ... | inj₂ (_ , sv) = ⊥-elim (proj₂ sv c)
 
     -- THE PROGRAM'S BURST LIES IN THE LANE'S, read where the frame reads it.
     sync-s₁ : ∀ {y} → Sync C0.s₁ y → Sync s y
