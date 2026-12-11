@@ -37,11 +37,13 @@ Members: `held-lane-origin`, `held-queue-origin`.
 
 #### THE HELD BINDER'S REPORT
 
-The binder's report of its begin before the end, and its watch holding the
-instant from there to a row under the held row's join. Untried. Settled by
-bodies over `HeldRow.owns` and the tracker, or a binder report between.
+The binder's annotated begin of the row's instant, past the subscription
+and wholly before the end; its count still open at its last report before
+a row under the held row's join. Untried. Settled by bodies over
+`HeldRow.owns` (no Leaves row of the binder need lie under the held row),
+or a binder report between.
 
-Members: `held-track`, `held-holds`.
+Members: `held-ann`, `held-open`.
 
 #### THE PARTS AT THE TREE'S BOUNDARIES
 
