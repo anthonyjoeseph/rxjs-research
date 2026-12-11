@@ -46,7 +46,7 @@ open import denotation.Laws.Worlds using (InvAt; Hots; GoodEnv; Ok; Lawful; W⁼
   world-after⁼; real-last; ⊕-identityʳ; inside-⊑)
 open import denotation.Laws.Modulus using (≺-≼-≺; ≺-irrefl; ≺-trans; ≺-ext; ≺→≼)
 open import simultaneous.HeldConnect using (rootOf-ext)
-open import simultaneous.SObs using (lone; module Elaborate; Branch; Flat)
+open import simultaneous.SObs using (lone; module Elaborate; Branch; Flat; laneB)
 open import simultaneous.Routed using (Held; Early; Placed; ExI; Ex; exI-ext; exI-root; nameOf; nm)
 open import simultaneous.HeldLanes using (module CombLanes)
 open import simultaneous.LaneDead using (module LaneDead)
