@@ -281,13 +281,6 @@ Settled by the inner binder's world reaching the timer only through it.
 
 Members: `off-end-inner`.
 
-#### A REPORTED BEGIN RELEASES NOTHING
-
-Untried: whether the tracker shows every binder row between two reports
-of one binder (`report-gap`).
-
-Members: `report-gap`.
-
 #### WHAT AN ELABORATED PROGRAM SENDS
 
 Open for the flatMap only: whether a branch row fits under its σ row,
