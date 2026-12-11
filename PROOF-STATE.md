@@ -275,20 +275,18 @@ Members: `close-under`, `lane-sends`.
 #### THE FIRST BEGINS REPORTED
 
 A binder's row of a binder timer's instant, under the timer's end: the
-binder's first begin is reported before the drop. Open: a binder's row
-follows a begin of its name (its source's `Held`, through the
-annotation); the tracker precedes it; no binder row lies over the end.
-Settled by proofs, or a binder whose source carries a row before a begin.
+binder's first begin is reported before the drop. Open: no row of a
+binder bound inside the timer's binder lies over the timer binder's end.
+Settled by the inner binder's world reaching the timer only through it.
 
-Members: `ann-begun`, `jt-late`, `off-end`.
+Members: `off-end-inner`.
 
 #### A REPORTED BEGIN RELEASES NOTHING
 
-Untried: whether two reports of one binder come in the order of its rows
-(`report-order`), and whether the tracker shows every binder row between
-them (`report-gap`).
+Untried: whether the tracker shows every binder row between two reports
+of one binder (`report-gap`).
 
-Members: `report-order`, `report-gap`.
+Members: `report-gap`.
 
 #### WHAT AN ELABORATED PROGRAM SENDS
 

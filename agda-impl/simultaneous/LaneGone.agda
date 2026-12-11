@@ -20,6 +20,7 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; subst)
 open import Relation.Nullary using (¬_; Dec; yes; no)
 open import Relation.Nullary.Decidable.Core using (T?)
+open import Relation.Binary using (tri<; tri≈; tri>)
 
 open import Tree using (Obs; FlatOp)
 open import denotation.Position using (Pos; root; _≟ᵖ_; inside; ix; sub; _⊕_; _∙_; cascade; frame; fired; _▸_; instant)
@@ -151,7 +152,7 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   open LaneTot m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (row-emit; lanes-of; room-opened; room-tot; room-at; ro-inj; cv-in; none-past-at; hand-on; held-of; hand-before)
   open CombEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (OuterRan; outer-ran; od-one; ⊑-name; ⊑-inst)
   open CombTrack m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Tt; Tr; track-row; IAn; Td; Dropped; module ReportPast)
-  open LaneFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (begin-first; begin-shown; Timed; timed; climb; timed-one)
+  open LaneFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (begin-first; begin-shown; Timed; timed; climb; timed-one; timer-alone)
   open Lanes {B} op Own (LaneMark laneStart) DoneMark act LaneEmit using (OC; oc-total; oc[]; oc-in; oc-out)
   open Queued m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (module CH; Hand; module Hand; queued-hand; module Base)
   open CombBegun m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (off-σ₁)
@@ -305,13 +306,25 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
            (≺-instant P Z (world-after (InvAt.world I-M mZ) (InvAt.real I-M mZ)) (λ e → nx (atI (cong (_∙ []) (sym e)))))))
 
   postulate
-    -- NO BINDER'S ROW LIES OVER A BINDER TIMER'S END: a binder with a row
-    -- of the timer's instant is the timer's binder, whose rows are flat
-    -- (`unflat`), or bound inside it (`LaneFirst.timer-alone`), and the
-    -- timer binder's rows lie under none of an inner binder's.
-    off-end : ∀ {Y} (Js : Y ∈ Γ) {yf e₁} → Ann (EnvHeld.bound eh Js) yf e₁
-            → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-            → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant yE ≡ cascade t e l → ¬ yf ⊑ yE
+    -- NO ROW OF A BINDER BOUND INSIDE A TIMER'S BINDER LIES OVER THE
+    -- TIMER BINDER'S END in the timer's instant.
+    off-end-inner : ∀ {Y X} (Js : Y ∈ Γ) (J : X ∈ Γ) → pos Js ℕ.< pos J → ∀ {yf af} → Ann (EnvHeld.bound eh Js) yf (out af)
+                  → ∀ {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
+                  → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant yE ≡ cascade t e l → yf ≺ yE → ¬ yf ⊑ yE
+
+  -- NO BINDER'S ROW BEFORE A BINDER TIMER'S END LIES OVER IT: the timer's
+  -- binder's own rows are flat (`unflat`), one bound outside it has no row
+  -- of the instant (`timer-alone`), one bound inside it as
+  -- `off-end-inner` says.
+  off-end : ∀ {Y} (Js : Y ∈ Γ) {yf af} → Ann (EnvHeld.bound eh Js) yf (out af)
+          → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
+          → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant yE ≡ cascade t e l → yf ≺ yE → ¬ yf ⊑ yE
+  off-end Js {yf} {af} fa J w {yE} aE iE fE (zs , eq) with ℕP.<-cmp (pos Js) (pos J)
+  ... | tri< lt _ _ = off-end-inner Js J lt fa w aE iE fE (zs , eq)
+  ... | tri> _ _ gt = timer-alone J Js gt w (out af , ann-proper (EnvHeld.bound eh Js) fa tt)
+                        (trans (sym (trans (cong instant eq) (instant-⊕ yf zs))) iE)
+  ... | tri≈ _ q _ with pos-inj Js J q
+  ...   | same = unflat (IAn J) fa aE fE (zs , eq)
 
 
   -- A LANE ROW READING A BINDER'S END FROM ITS OWN WORLD, PAST A PREFIX
@@ -482,7 +495,7 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   begin-reported rx₀ {rest} mx {Z} zi nx J w {yE} aE iE iEZ Js {yb} ab ibE {yD} yi ey κ =
     EnvHeld.first eh Js J ab nb w aE ibE iE λ (yf , rf , fa , fyb , fE , ify) →
       let rep≺ = ≺-trans {yf ⊕ [ sub (Jt Js Tt) ]} {yE} {yD}
-                   (past-sub {yf} {yf ⊕ [ sub (Jt Js Tt) ]} {yE} ([ sub (Jt Js Tt) ] , refl) (≺→≼ {yf} {yE} fE) (off-end Js fa J w aE iE))
+                   (past-sub {yf} {yf ⊕ [ sub (Jt Js Tt) ]} {yE} ([ sub (Jt Js Tt) ] , refl) (≺→≼ {yf} {yE} fE) (off-end Js fa J w aE iE fE))
                    ey
       in begin-shown Js fa (jt-late Js mZ (trans ify (trans ibE iEZ)) nx) (proj₂ (pre-out rx₀ mx zi yi)) rep≺ λ mrep →
            κ (yf , _ , fa , refl , fyb , in-pre (run-has (InvAt.func I-M) mx mrep tt tt (≺→≼ {_} {yD} rep≺) (∈-++⁺ˡ yi)) rep≺)
