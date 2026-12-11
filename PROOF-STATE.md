@@ -290,11 +290,11 @@ Members: `report-gap`.
 
 #### WHAT AN ELABORATED PROGRAM SENDS
 
-Open for the flatMap only: whether a derived row lies below a clear
-cause — a branch row under its σ row, a tracker stop under its binder
-row, a drop under the binder's end. Settled per leaf via Disj of the σ worlds.
+Open for the flatMap only: whether a branch row fits under its σ row,
+a drop's stop under the binder's end, the source's end under its
+subscription. Settled per leaf via Disj of the σ worlds.
 
-Members: `branch-fit`, `branch-clear`, `report-clear`, `drop-sends`, `source-end`.
+Members: `branch-fit`, `drop-sends`, `source-end`.
 
 #### COLD TIMERS IN THEIR OWN WORLD
 
