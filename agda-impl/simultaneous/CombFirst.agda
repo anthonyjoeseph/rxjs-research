@@ -283,11 +283,11 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
         mb : Mg yb (out (instEmit (mark begin) n))
         mb = proj₁ (run-row mg (∈-++⁺ˡ (∈-++⁺ˡ bq)))
 
-        cut : ∀ r₁′ → Met HR.Rd (r₁′ ++ [ (y , out x) ])
+        cut : ∀ (r₁′ : List Rw) → Met HR.Rd (r₁′ ++ [ (y , out x) ])
             → (Σ (List Rw) λ a → Σ (List Rw) λ b → r₁′ ≡ a ++ b × MT.Thin rs₁ a) → ⊥
         cut _ mr (a , b , refl , th₁) = κ (a , b , mr , sym (MT.fold th₁ r₀) , MT.kept th₁ bq (MT.begun mb))
 
-        last′ : ∀ rs′ → Met HR.Rd rs′ → (Σ (List Rw) λ r₁′ → rs′ ≡ r₁′ ++ [ (y , out x) ] × MT.Thin (rs₁ ++ rs₂) r₁′) → ⊥
+        last′ : ∀ (rs′ : List Rw) → Met HR.Rd rs′ → (Σ (List Rw) λ r₁′ → rs′ ≡ r₁′ ++ [ (y , out x) ] × MT.Thin (rs₁ ++ rs₂) r₁′) → ⊥
         last′ _ mr (r₁′ , refl , th′) = cut r₁′ mr (MT.split rs₁ th′)
 
         frame : Σ (List Rw) (MT.Thin ((rs₁ ++ rs₂) ++ [ (y , out x) ])) → ⊥
@@ -351,8 +351,8 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     -- PROGRAM'S END UNDER IT, in the share's end's instant: the program's
     -- end is the share's, or the share ends at its outer's end, a plain
     -- step past the lane's subscription, which no such path passes.
-    end-under : ∀ {E} (se : Sh E end) → ∀ {h} → Hots env h
-              → ∀ {e₁} → W⁼ (Binds.BH eh) s′ e₁ → e₁ ≺ h → ∀ {v} → (h ⊕ [ sub e₁ ]) ⊑ v → HR.shift E ⊑ v
+    end-under : ∀ {E : Pos} (se : Sh E end) → ∀ {h : Pos} → Hots env h
+              → ∀ {e₁ : Pos} → W⁼ (Binds.BH eh) s′ e₁ → e₁ ≺ h → ∀ {v : Pos} → (h ⊕ [ sub e₁ ]) ⊑ v → HR.shift E ⊑ v
               → (h ⊕ [ sub e₁ ]) ⊑ proj₁ (sh-prog-end se) × rootOf (proj₁ (sh-prog-end se)) ≡ rootOf E
     end-under se {h} uh {e₁} w lt {v} hv Ev =
       [ (λ eq → shift-under (proj₁ (proj₂ (sh-prog-at se))) uh hv (subst (λ y → HR.shift y ⊑ _) eq Ev) , cong rootOf (sym eq))
