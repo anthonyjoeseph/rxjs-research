@@ -33,7 +33,7 @@ open import simultaneous.InstEmit using (instEmit; mark; begin; laneStart)
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (cnt; exI-root; Held; Early; Placed; ExI; pastI; exI-ext; ex-exI; nameOf; nm-inst)
-open import simultaneous.AnnHolds using (Vis; v-end; between; unflat; module Holds)
+open import simultaneous.AnnHolds using (Vis; v-value; v-end; between; unflat; module Holds)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.Counts using (Shuts)
 open import simultaneous.LaneEpoch using (module Lanes)
@@ -56,7 +56,16 @@ open import simultaneous.TrackHeld using (module CombTrack)
 open import simultaneous.LaneFirst using (same; pos-inj; begin-holds; in-binders; module LaneFirst)
 open import simultaneous.TrackShows using (Jt; pos)
 open import simultaneous.HeldRead using (Rl; nameOf-rl; ann-end; module AnnConn)
-open import simultaneous.HeldBack using (src-ann-end; ann-last; ann-proper)
+open import simultaneous.HeldBack using (src-ann-end; ann-last; ann-proper; src-ann)
+open import simultaneous.HeldRead using (Src; ann-row; AnnEv; ann-just; ann-none; Rl-trans)
+open import simultaneous.IdleAt using (module SrcLaws)
+open import simultaneous.HeldJoin using (cnt-begin)
+open import simultaneous.Shut using (r₀)
+open import simultaneous.Routed using (Carried; c-value; c-end; name-inst) renaming (nm to nmʳ)
+open import simultaneous.LaneHelp using (run-in-order)
+open import denotation.EmissionSet using (Den; Ev)
+open import denotation.Laws.Worlds using (⊑-≼)
+open import denotation.Laws.Modulus using (≺-≼-≺)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import simultaneous.BeginRead using (module BeginRead)
 open import simultaneous.HeldScanned using (run-before)
@@ -82,6 +91,52 @@ open import simultaneous.FlatLanes using (end-last)
 open import simultaneous.OpenerHot using (module OpenerHot)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; count; laneˢ; each; holds; anyHolds; annotate; opening; Input; react)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past)
+
+
+-- A visible annotated row answers a carried source row.
+vis-carried : ∀ {X} {r : Routes} {me : Maybe (IE X)} {e : Ev (IE X)} → Vis (r , me) → AnnEv me e → Carried e
+vis-carried v-value ann-just = c-value
+vis-carried v-end   ann-none = c-end
+
+-- A BINDER'S VISIBLE ROW, OUTSIDE ITS EXEMPT INSTANTS, FOLLOWS AN
+-- ANNOTATED BEGIN OF ITS NAME, before the source row it shows: that row
+-- is carried, so the count before it holds its name (`Held.covered`),
+-- begun by a row of the run (`cnt-begin`), which the annotation shows
+-- (`src-ann`).
+vis-begun : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {y r me} → Ann b y (out (r , me)) → Vis (r , me) → ¬ ExI cs y
+          → ¬ ¬ Σ Pos λ yb → Σ Routes λ rb → Ann b yb (out (rb , just (instEmit (mark begin) (nameOf y))))
+                 × instant yb ≡ instant y × Σ Pos λ w → Σ (Ev (IE X)) λ e → Src b w e × Rl y w × yb ≺ w
+vis-begun b {y} {r} {me} ay vy nx κ with ann-row b ay
+... | pre , w , e , mt , cr , lr , ae
+    with Held.covered (SrcLaws.HS b) mt pre [] refl (vis-carried vy ae)
+           (λ ex → nx (Holds.to-cs b (exI-root (sym (trans (cong rootOf (proj₂ lr)) (rootOf-ext w (proj₁ lr)))) (ex-exI ex))))
+...   | k , ck with cnt-begin r₀ pre (cong proj₂ ck)
+...     | inj₂ (_ , _ , ())
+...     | inj₁ (q , qi₀) =
+  src-ann b sq λ (rb , aq) →
+    κ ( q ⊕ [ sub (AnnConn.sb b) ] , rb , subst (λ n → Ann b (q ⊕ [ sub (AnnConn.sb b) ]) (out (rb , just (instEmit (mark begin) n)))) nq aq
+      , trans (instant-⊕ q [ sub (AnnConn.sb b) ]) (trans (name-inst {q} {w} (sym (Held.named (SrcLaws.HS b) sq))) (sym (inst-rl lr)))
+      , w , e , sw , lr
+      , past-sub {q} {q ⊕ [ sub (AnnConn.sb b) ]} {w} ([ sub (AnnConn.sb b) ] , refl) (≺→≼ {q} {w} qw) (unflat (SrcLaws.IS b) sq sw qw) )
+  where
+    qi : (q , out (instEmit (mark begin) (nameOf w))) ∈ pre
+    qi = subst (λ n → (q , out (instEmit (mark begin) n)) ∈ pre) (cong proj₁ ck) qi₀
+
+    sq : Src b q (out (instEmit (mark begin) (nameOf w)))
+    sq = proj₁ (run-row∈ mt (∈-++⁺ˡ qi))
+
+    sw : Src b w e
+    sw = proj₁ (run-row∈ mt (∈-++⁺ʳ pre (here refl)))
+
+    nq : nameOf w ≡ nameOf y
+    nq = sym (nameOf-rl lr)
+
+    qw : q ≺ w
+    qw = let (u , v , eq) = ∈-∃++ qi in
+      run-in-order u (subst (Met (Src b)) (trans (cong (_++ [ (w , e) ]) eq) (++-assoc u _ [ (w , e) ])) mt) (∈-++⁺ʳ v (here refl))
+
+    inst-rl : ∀ {y′ w′} → Rl y′ w′ → instant y′ ≡ instant w′
+    inst-rl {w′ = w′} (zs , refl) = instant-⊕ w′ zs
 
 
 module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs) (hf : ∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a)) (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s) (p : Pos) (ok : Ok (Hots env) p) (fr : Fresh eh p) (ep : Early p) (H₁ : Held (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ])) ((FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]) ∷ p ∷ cs)) (T₁ : FirstBegun eh (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ])) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ])) (tp : Placed (Fresh eh) (FlatHots.σ₁ m ρ op f s env p)) (L₁ : Lawful (FlatHots.σ₁ m ρ op f s env p)) (L₂ : Lawful (FlatHots.σ₂ m ρ op f s env p)) (L₃ : Lawful (FlatHots.σ₃ m ρ op f s env p)) (ok₁ : Ok (Hots (hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p)) (FlatHots.p₀ m ρ op f s env p)) (ok₂ : Ok (Hots (hot (FlatHots.σ₂ m ρ op f s env p) ∷ hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p)) (FlatHots.p₀₀ m ρ op f s env p)) (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p)) (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
@@ -208,14 +263,33 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → Rl Z′ yE → instant yE ≡ cascade t e l
     → ∀ {yD eD} → (yD , eD) ∈ rx₀ → yE ≺ yD → nameOf Z′ ≡ n → ⊥
 
-  postulate
-    -- A BINDER'S VISIBLE ROW OR END, OUTSIDE THE EXEMPT INSTANTS, FOLLOWS A
-    -- BEGIN OF ITS NAME IN ITS INSTANT: the row answers a carried row of the
-    -- binder's source, which `Bound.held` covers (`OpensHeld.opens-held`).
-    ann-begun : ∀ {Y} (Js : Y ∈ Γ) {h e₁} → Ann (EnvHeld.bound eh Js) h e₁ → (Σ (AIE Y) λ ar → e₁ ≡ out ar × Vis ar) ⊎ e₁ ≡ end → ¬ ExI cs h
-              → ¬ ¬ Σ Pos λ yb → Σ Routes λ rb → Ann (EnvHeld.bound eh Js) yb (out (rb , just (instEmit (mark begin) (nameOf h))))
-                     × yb ≼ h × instant yb ≡ instant h
+  -- A BINDER'S VISIBLE ROW OR END, OUTSIDE THE EXEMPT INSTANTS, FOLLOWS A
+  -- BEGIN OF ITS NAME IN ITS INSTANT: a visible row as `vis-begun` says;
+  -- an end as the `nothing` row its source's end leaves just before it.
+  ann-begun : ∀ {Y} (Js : Y ∈ Γ) {h e₁} → Ann (EnvHeld.bound eh Js) h e₁ → (Σ (AIE Y) λ ar → e₁ ≡ out ar × Vis ar) ⊎ e₁ ≡ end → ¬ ExI cs h
+            → ¬ ¬ Σ Pos λ yb → Σ Routes λ rb → Ann (EnvHeld.bound eh Js) yb (out (rb , just (instEmit (mark begin) (nameOf h))))
+                   × yb ≼ h × instant yb ≡ instant h
+  ann-begun Js {h} aH (inj₁ ((r , me) , refl , v)) nx κ =
+    vis-begun (EnvHeld.bound eh Js) aH v nx λ (yb , rb , ab , iyb , w , e , sw , rlw , ybw) →
+      κ (yb , rb , ab , ≺→≼ {yb} {h} (≺-≼-≺ {yb} {w} {h} ybw (⊑-≼ rlw)) , iyb)
+  ann-begun Js {h} aH (inj₂ refl) nx κ =
+    let b = EnvHeld.bound eh Js ; (k , kh , sE) = ann-end b aH in
+    src-ann-end b sE λ (rN , aN , _) →
+    let yN = ((k ⊕ [ sub (AnnConn.sb b) ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ]
+        rNh : rootOf yN ≡ rootOf h
+        rNh = trans (trans (rootOf-ext ((k ⊕ [ sub (AnnConn.sb b) ]) ⊕ [ ix 1 ]) [ ix 0 ])
+                (trans (rootOf-ext (k ⊕ [ sub (AnnConn.sb b) ]) [ ix 1 ]) (rootOf-ext k [ sub (AnnConn.sb b) ])))
+                (sym (trans (cong rootOf (proj₂ kh)) (rootOf-ext k (proj₁ kh))))
+        rNk : Rl yN k
+        rNk = Rl-trans {yN} {(k ⊕ [ sub (AnnConn.sb b) ]) ⊕ [ ix 1 ]} {k} ([ ix 0 ] , refl)
+                (Rl-trans {(k ⊕ [ sub (AnnConn.sb b) ]) ⊕ [ ix 1 ]} {k ⊕ [ sub (AnnConn.sb b) ]} {k} ([ ix 1 ] , refl) ([ sub (AnnConn.sb b) ] , refl))
+    in
+    vis-begun b aN v-end (λ e → nx (exI-root rNh e)) λ (yb , rb , ab , iyb , w , e , sw , rlw , ybw) →
+      κ ( yb , rb , subst (λ n → Ann b yb (out (rb , just (instEmit (mark begin) n)))) (cong nmʳ rNh) ab
+        , ≺→≼ {yb} {h} (≺-≼-≺ {yb} {k} {h} (subst (yb ≺_) (Holds.src-one b sw sE rlw rNk) ybw) (⊑-≼ kh))
+        , trans iyb (cong instant rNh) )
 
+  postulate
     -- A POSITION OF A ROW'S INSTANT, outside the exempt instants, LIES PAST
     -- EVERY TRACKER: the row's instant is past the scan's subscription's,
     -- which is exempt.

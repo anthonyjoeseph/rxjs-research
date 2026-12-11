@@ -49,7 +49,9 @@ open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (hot; enter; DenEnv; out; end; skip; pin; Den; _≺_; _≼_; EmissionSet; module Scan; Truncate; MapT; map-out)
 open import denotation.Laws.Count using (reach-down)
-open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≼-or-≻; ≼-split)
+open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≼-or-≻; ≼-split; ≺-absurd; ≺-trans; ≺-ext)
+open import simultaneous.Horizon using (past-sub)
+open import simultaneous.AnnHolds using (unflat)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; W; _⊑_; ⊕-assoc; ⊑-trans; ⊑-snoc⁺)
 open import simultaneous.SObs using (lone; module Elaborate; Flat)
@@ -170,8 +172,8 @@ module CombSends (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   open FlatHots m ρ op f s env p
   open FlatPlaced m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (fl)
   open ScanSent op (ev m src env′) P using (sent-in; end-from)
-  open CombTrack m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Report; Dropped; track-row)
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (g₃; I-M; end-free)
+  open CombTrack m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Report; Dropped; track-row; IAn)
+  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (g₃; I-M; end-free; met-before)
 
   postulate
     -- A BRANCH'S ROW FITS: the outer's, a lane's or the closer's, at its
@@ -180,12 +182,6 @@ module CombSends (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
 
     -- NOTHING STOPS A ROW between a source row and the lane below it.
     branch-clear : ∀ {q x} j → M q (out x) → Sort.Clear S q ((q ⊕ [ ix 1 ]) ⊕ [ ix j ])
-
-    -- TWO REPORTS OF ONE INDEX READ THEIR BINDER'S ROWS IN THE ORDER THE
-    -- SCAN MET THEM: both sit one `sub` below their row, at the tracker's
-    -- one read point.
-    report-order : ∀ ra {q′ r′} rb {q i r rc} → Met M (ra ++ (q′ , out (just (inj₂ (i , r′)))) ∷ rb ++ (q , out (just (inj₂ (i , r)))) ∷ rc)
-                 → (R′ : Report q′ i r′) (R : Report q i r) → Report.ya R′ ≺ Report.ya R
 
     -- NO ROW OF A REPORTED BINDER LIES BETWEEN TWO REPORTS OF ITS INDEX
     -- with none between them: the tracker shows every row of it past the
@@ -213,6 +209,31 @@ module CombSends (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   -- AN EARLIER REPORT OF THE INDEX, holding a route, is of the binder's
   -- row just before the reported one: a held route is no drop's, so the
   -- earlier row is a report, of the one binder the index names.
+  -- TWO REPORTS OF ONE INDEX READ THEIR BINDER'S ROWS IN THE ORDER THE
+  -- SCAN MET THEM: both sit one `sub` below their row, at the tracker's
+  -- one read point, and a binder's rows are flat (`unflat`).
+  report-order : ∀ ra {q′ r′} rb {q i r rc} → Met M (ra ++ (q′ , out (just (inj₂ (i , r′)))) ∷ rb ++ (q , out (just (inj₂ (i , r)))) ∷ rc)
+               → (R′ : Report q′ i r′) (R : Report q i r) → Report.ya R′ ≺ Report.ya R
+  report-order ra {q′} {r′} rb {q} {i} {r} {rc} mt
+    record { j = j′ ; idx = i′ ; ya = ya′ ; ann = an′ ; J = J′ ; sits = st′ ; spot = sp′ }
+    record { j = j ; idx = i₀ ; ya = ya ; ann = an ; J = J ; sits = st ; spot = sp }
+    with pos-inj j′ j (trans i′ (sym i₀))
+  ... | same with ≼-or-≻ ya ya′
+  ...   | inj₂ lt = lt
+  ...   | inj₁ le with ≼-split {ya} {ya′} le
+  ...     | inj₂ refl = ⊥-elim (≺-irrefl {q} (subst (_≺ q) (trans st′ (trans (cong (λ K → ya ⊕ [ sub K ]) (trans sp′ (sym sp))) (sym st))) qq))
+    where
+      qq : q′ ≺ q
+      qq = met-before (ra ++ (q′ , _) ∷ rb) (subst (Met M) (sym (++-assoc ra ((q′ , _) ∷ rb) ((q , _) ∷ rc))) mt) (∈-++⁺ʳ ra (here refl))
+  ...     | inj₁ lt = ⊥-elim (≺-absurd {q′} {q} qq (≺-trans {q} {ya′} {q′} qy′ y′q′))
+    where
+      qq : q′ ≺ q
+      qq = met-before (ra ++ (q′ , _) ∷ rb) (subst (Met M) (sym (++-assoc ra ((q′ , _) ∷ rb) ((q , _) ∷ rc))) mt) (∈-++⁺ʳ ra (here refl))
+      qy′ : q ≺ ya′
+      qy′ = past-sub {ya} {q} {ya′} ([ sub J ] , st) le (unflat (IAn j) an an′ lt)
+      y′q′ : ya′ ≺ q′
+      y′q′ = subst (ya′ ≺_) (sym st′) (≺-ext ya′ [])
+
   report-prev : ∀ ra {q′ r′} rb {q i r rc} → Met M (ra ++ (q′ , out (just (inj₂ (i , r′)))) ∷ rb ++ (q , out (just (inj₂ (i , r)))) ∷ rc)
               → NoI i rb → (R : Report q i r) → (proj₂ r′ ≡ 0 → ⊥)
               → Σ Pos λ y′ → Σ (AIE (Report.X R)) λ a′ → Ann (EnvHeld.bound eh (Report.j R)) y′ (out a′) × r′ ≡ routes-past a′
