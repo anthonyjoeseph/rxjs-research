@@ -284,10 +284,10 @@ Members: `off-end-inner`.
 #### WHAT AN ELABORATED PROGRAM SENDS
 
 Open for the flatMap only: whether a branch row fits under its σ row,
-a drop's stop under the binder's end, the source's end under its
-subscription. Settled per leaf via Disj of the σ worlds.
+and the source's end under its subscription or a branch's end. Settled
+per leaf via Disj of the σ worlds.
 
-Members: `branch-fit`, `drop-sends`, `source-end`.
+Members: `branch-fit`, `source-end`.
 
 #### COLD TIMERS IN THEIR OWN WORLD
 

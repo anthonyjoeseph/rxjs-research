@@ -351,7 +351,7 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       hd = waits dp
         where
           waits : Dropped yd (pos Js) → h ≺ yd
-          waits (_ , j′ , pj , _ , dE) with pos-inj j′ Js pj
+          waits (_ , j′ , pj , _ , dE , _) with pos-inj j′ Js pj
           ... | same with dE early
           ...   | _ , yE , pE , eq =
             subst (_≺ yd) (end-uniq (IAn Js) (proj₁ pE) aH) (subst (yE ≺_) (sym eq) (≺-ext yE (ix 1 ∷ ix 0 ∷ [])))

@@ -451,7 +451,7 @@ module LaneFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
         in jy , subst (Yf ≺_) (sym eE) (≺-trans {Yf} {yE} {yE ⊕ (sub w′ ∷ ix 1 ∷ ix 0 ∷ [])} (past-row lt ne) (≺-ext yE (ix 1 ∷ ix 0 ∷ [])))
 
       drop-case : Dropped y″ (pos Js) → Jt J Tt ≺ yf × Yf ≺ y″
-      drop-case (_ , j , idx , _ , d) = dgo j (pos-inj Js j (sym idx)) d
+      drop-case (_ , j , idx , _ , d , _) = dgo j (pos-inj Js j (sym idx)) d
 
   -- The timer binder's first begin is shown before a later report not
   -- holding its instant, of a binder that held it at a row its tracker

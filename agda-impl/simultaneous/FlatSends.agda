@@ -54,7 +54,10 @@ open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≼-or-≻; 
 open import simultaneous.Horizon using (past-sub)
 open import simultaneous.AnnHolds using (unflat)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; W; _⊑_; ⊕-assoc; ⊑-trans; ⊑-snoc⁺; ⊑-cmp; ⊑-inside; ⊕-cancelˡ; ⊕-identityʳ)
+open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; W; _⊑_; ⊕-assoc; ⊑-trans; ⊑-snoc⁺; ⊑-cmp; ⊑-inside; ⊕-cancelˡ; ⊕-identityʳ;
+  W⁼; inW; step; plain-ix; w-up; ⊑-snoc; ⊕-injʳ) renaming (here to here⁼)
+open import simultaneous.CombSent using (assoc³)
+open import denotation.Laws.JoinInv using (ix01)
 open import simultaneous.SObs using (lone; module Elaborate; Flat)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop)
 open import simultaneous.Routed using (Held; Early; Placed)
@@ -64,7 +67,7 @@ open import simultaneous.TrackHeld using (module CombTrack)
 open import simultaneous.FlatPlaced using (module ScanSent; comb-view; module FlatPlaced)
 open import simultaneous.HeldBase using (EnvHeld; Fresh; IH; Ann; Binders; Rows; Bound; module Binds)
 open import simultaneous.HeldConnEv using (module FlatHots)
-open import simultaneous.Sends using (Sort; NoWrap; shape; ashape; sh-end; sh-mark; Derives; d-same; d-value; d-none; d-mark;
+open import simultaneous.Sends using (Sort; NoWrap; shape; ashape; sh-end; sh-mark; Derives; d-same; d-value; d-none; d-mark; d-end; w⁼-in;
   begin?)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Input; Out; react; begun; holds; setAt; combined; Routes; annStep; annotate) renaming (past to routes-past)
@@ -175,17 +178,13 @@ module CombSends (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   open LaneFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (begin-shown)
   open FlatPlaced m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (fl)
   open ScanSent op (ev m src env′) P using (sent-in; end-from)
-  open CombTrack m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Report; Dropped; track-row; IAn; Tt)
+  open CombTrack m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Report; Dropped; track-row; IAn; Tt; Td)
   open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (g₃; I-M; end-free; met-before)
 
   postulate
     -- A BRANCH'S ROW FITS: the outer's, a lane's or the closer's, at its
     -- row of the source.
     branch-fit : ∀ {q b u} → M q (out (just (inj₁ (b , u)))) → Sort.Fit S q (shape (out u))
-
-    -- A DROP'S STOPS FIT: each closes a binder's routes at its end.
-    drop-sends : ∀ {q i r y n} → Dropped q i → proj₂ r ≡ 0 → scanned y (out (instEmit (mark stop) n)) → M q (out (just (inj₂ (i , r))))
-               → ∀ j → y ≡ (q ⊕ [ ix 1 ]) ⊕ [ ix j ] → Sort.Fit S y (sh-mark stop n)
 
     -- THE SOURCE'S END FITS: under its subscription, or past a branch's end.
     source-end : ∀ {k} → M k end → Sort.Fit S k sh-end
@@ -392,6 +391,55 @@ module CombSends (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
       der (_ , just (instEmit (mark mk) _))  nb with begin? mk
       ... | inj₁ refl = ⊥-elim (nb refl)
       ... | inj₂ b    = d-mark b (λ ()) (λ ())
+
+  ix-sub : ∀ {w} → ix 0 ≡ sub w → ⊥
+  ix-sub ()
+
+  strict : ∀ {H s₀ z} → W⁼ H s₀ z → (s₀ ≡ z → ⊥) → W H s₀ z
+  strict here⁼   ne = ⊥-elim (ne refl)
+  strict (inW v) _  = v
+
+  -- A WORLD POSITION AT A `sub` BELOW A SOURCE ROW: two plain steps up.
+  sub-world : ∀ {q e₀ yE w} → M q e₀ → q ≡ yE ⊕ (sub w ∷ ix 1 ∷ ix 0 ∷ []) → W (Hots env′) P (yE ⊕ [ sub w ])
+  sub-world {q} {yE = yE} {w} mq refl with w-up plain-ix (subst (W⁼ (Hots env′) P) (sym (assoc³ yE (sub w) (ix 1) (ix 0))) (inW (InvAt.world I-M mq)))
+  ... | inj₁ e = ⊥-elim (ix01 (⊕-injʳ p₀ (yE ⊕ [ sub w ]) (⊕-injˡ p₀₀ ((yE ⊕ [ sub w ]) ⊕ [ ix 1 ]) e)))
+  ... | inj₂ v with w-up plain-ix v
+  ...   | inj₁ e  = ⊥-elim (ix01 (⊕-injʳ p₀₀ (yE ⊕ [ sub w ]) e))
+  ...   | inj₂ v′ = strict v′ λ e → ix-sub (⊕-injʳ p₀₀ yE e)
+
+  -- A DROP UNDER ITS BINDER'S END lies under no other binder row: one
+  -- would lie under the world position the source joined the end at.
+  drop-clear : ∀ {q e₀ yE w} → M q e₀ → q ≡ yE ⊕ (sub w ∷ ix 1 ∷ ix 0 ∷ []) → ∀ j → Sort.Clear S yE ((q ⊕ [ ix 1 ]) ⊕ [ ix j ])
+  drop-clear {q} {yE = yE} {w} mq eq j = cl go
+    where
+      no-sub : ∀ {h} → BH h → (yE ⊕ [ sub w ]) ⊑ h → ⊥
+      no-sub bh Yh = proj₂ ok₃ (inj₂ (inj₂ (inj₂ (inj₂ (bh-env bh))))) (sub-world mq eq) (⊑-inside Yh)
+
+      Yq : (yE ⊕ [ sub w ]) ⊑ q
+      Yq = ix 1 ∷ ix 0 ∷ [] , trans eq (sym (⊕-assoc yE [ sub w ] (ix 1 ∷ ix 0 ∷ [])))
+
+      under : ∀ {h} → BH h → h ⊑ (yE ⊕ [ sub w ]) → h ⊑ yE
+      under bh hY = [ (λ hE → hE) , (λ e → ⊥-elim (no-sub bh (subst ((yE ⊕ [ sub w ]) ⊑_) (sym e) ([] , sym (⊕-identityʳ _))))) ]′ (⊑-snoc yE hY)
+
+      go : ∀ {h} → BH h → yE ⊑ h → h ⊑ ((q ⊕ [ ix 1 ]) ⊕ [ ix j ]) → h ⊑ yE
+      go {h} bh _ hy =
+        [ (λ hq → [ under bh , (λ Yh → ⊥-elim (no-sub bh Yh)) ]′ (⊑-cmp h (yE ⊕ [ sub w ]) hq Yq))
+        , (λ qh → ⊥-elim (off-bh mq bh qh)) ]′ (⊑-cmp h q hy (ix 1 ∷ ix j ∷ [] , ⊕-assoc q [ ix 1 ] [ ix j ]))
+
+  -- WHERE THE DROPS READ, in the stream's own world.
+  td-own : W⁼ (λ _ → ⊥) p Td
+  td-own = st (st (st (st (st (st (st (st here⁼)))))))
+    where st : ∀ {x i} → W⁼ (λ _ → ⊥) p x → W⁼ (λ _ → ⊥) p (x ⊕ [ ix i ])
+          st v = inW (step v plain-ix)
+
+  -- A DROP'S STOPS FIT: under its binder's end, where that end fits; or,
+  -- for a binder ended before the drops read it, in the own world.
+  drop-sends : ∀ {q i r y n} → Dropped q i → proj₂ r ≡ 0 → scanned y (out (instEmit (mark stop) n)) → M q (out (just (inj₂ (i , r))))
+             → ∀ j → y ≡ (q ⊕ [ ix 1 ]) ⊕ [ ix j ] → Sort.Fit S y (sh-mark stop n)
+  drop-sends (_ , _ , _ , _ , _ , inj₂ o) _ _ _ j refl = own (sh-mark stop _) (λ ()) (step (inW (step (w⁼-in td-own o) plain-ix)) plain-ix)
+  drop-sends {q} (_ , jb , _ , _ , _ , inj₁ (w , yE , pE , eq)) _ _ dq j refl =
+    Sort.down S (drop-clear dq eq j) (Sort.derive S (bo jb (proj₁ pE)) (d-end (λ ())))
+      (⊑-trans {yE} (sub w ∷ ix 1 ∷ ix 0 ∷ [] , eq) (ix 1 ∷ ix j ∷ [] , ⊕-assoc q [ ix 1 ] [ ix j ]))
 
   report-sends : ∀ {q i r y n} (R : Report q i r) → scanned y (out (instEmit (mark stop) n)) → M q (out (just (inj₂ (i , r))))
                → ∀ j → y ≡ (q ⊕ [ ix 1 ]) ⊕ [ ix j ] → Sort.Fit S y (sh-mark stop n)

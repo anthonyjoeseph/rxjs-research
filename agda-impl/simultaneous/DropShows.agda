@@ -17,7 +17,7 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; suc; _+_; z≤n)
 open import Data.Nat.Properties using (+-suc)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (inj₁; inj₂)
+open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
@@ -28,13 +28,14 @@ open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; Den; Proper; module Op; hot; enter; DenEnv; out; end; Few; Truncate; _≺_; _≼_)
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; ok-step; ok-in)
+open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; ok-step; ok-in; W⁼; inW; step; plain-ix) renaming (here to here⁼)
+open import simultaneous.Sends using (w⁼-in)
 open import denotation.Laws.Worlds.Leaves using (of-inv)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.HeldConnEv using (shows-ev)
-open import simultaneous.CatDone using (module CatDone)
+open import simultaneous.CatDone using (module CatBase; module CatDone)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TrackShows using (pos; Jt; conn-ev; module Two)
@@ -101,6 +102,10 @@ module Drp (m : Maybe ℕ) {Δ} (env : DenEnv Δ) (g : GoodEnv env) where
     second-op′ : ∀ m′ → ev m′ (of (v ∷ [])) env ≡ Op.of (v ∷ [])
     second-op′ nothing  = refl
     second-op′ (just _) = refl
+
+    module OwnCB (J : Pos) =
+      CatBase (λ (_ : AIE X) → []) (λ _ → z≤n) (λ _ → ⊤) v (λ _ ()) PT L₀ J
+              (ev m (Side Γ i ρ true) env) G (cat-op′ m) first-op (second-op′ m)
 
     module OwnCD (J : Pos) (past : ∀ zs {k} → PT k end → (J ⊕ zs) ≺ k) =
       CatDone (λ (_ : AIE X) → []) (λ _ → z≤n) (λ _ → ⊤) v (λ _ ()) PT L₀ J past
@@ -172,6 +177,7 @@ module Drp (m : Maybe ℕ) {Δ} (env : DenEnv Δ) (g : GoodEnv env) where
                × ((∀ zs {k} → Proper (T j) k end → (Jt j s ⊕ zs) ≺ k) → ∀ {y a} → Proper (T j) y (out a) → ∀ zs → (y ⊕ zs) ≺ q)
                × ((∀ zs {k} → Proper (T j) k end → (Jt j s ⊕ zs) ≺ k)
                   → Σ Pos λ w → Σ Pos λ yE → Proper (T j) yE end × q ≡ yE ⊕ (sub w ∷ ix 1 ∷ ix 0 ∷ []))
+               × ((Σ Pos λ w → Σ Pos λ yE → Proper (T j) yE end × q ≡ yE ⊕ (sub w ∷ ix 1 ∷ ix 0 ∷ [])) ⊎ W⁼ (λ _ → ⊥) s q)
   drop-under [] i ρ T hs LT s r = ⊥-elim (none m r)
     where
       none : ∀ m′ {s q x} → enter (ev m′ (drops [] i ρ) env) s q (out x) → ⊥
@@ -181,8 +187,11 @@ module Drp (m : Maybe ℕ) {Δ} (env : DenEnv Δ) (g : GoodEnv env) where
     with merge-out (λ b → ev m (Side Γ i ρ b) env) (Op.of (true ∷ false ∷ [])) s (subst (λ d → enter d s q (out x)) (drp-op Γ i ρ) r)
   ... | _ , true , oq , l , _ with tf-true oq
   ...   | refl = X , here refl , cong proj₁ (own-row _ l) , (λ past ry zs → OwnCD.under-done _ past ry l tt zs)
-                 , λ past → let (yE , rE , eq) = OwnCD.done-at _ past l tt in _ , yE , rE , eq
+                 , (λ past → let (yE , rE , eq) = OwnCD.done-at _ past l tt in _ , yE , rE , eq)
+                 , [ (λ (yE , rE , eq) → inj₁ (_ , yE , rE , eq)) , (λ w → inj₂ (w⁼-in (inW (step (inW (step here⁼ plain-ix)) plain-ix)) w)) ]′
+                     (OwnCB.item-own _ l tt)
     where open Own Γ i ρ (T (here refl)) (hs (here refl)) (LT (here refl))
   drop-under (X ∷ Γ) i ρ T hs LT s {q} {x} r | _ , false , oq , l , _ with tf-false oq
   ... | refl with drop-under Γ (suc i) (λ j → ρ (there j)) (λ j → T (there j)) (λ j → hs (there j)) (λ j → LT (there j)) _ l
-  ...   | Y , j , e , u , d = Y , there j , trans e (+-suc (pos j) i) , u , d
+  ...   | Y , j , e , u , d , o = Y , there j , trans e (+-suc (pos j) i) , u , d
+                                , [ inj₁ , (λ w → inj₂ (w⁼-in (inW (step (inW (step here⁼ plain-ix)) plain-ix)) w)) ]′ o
