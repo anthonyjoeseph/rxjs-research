@@ -59,7 +59,8 @@ open import simultaneous.HeldLaneRoutes using (module LaneRoutes)
 open import simultaneous.LaneQueued using (module Queued)
 open import simultaneous.LaneHold using (module LaneHold)
 open import simultaneous.FlatHeld using (past-app)
-open import simultaneous.HeldKeep using (Keeps; Along; OverIn; held-on; at-on; Named; names-of)
+open import simultaneous.HeldKeep using (Keeps; Along; OverIn; held-on; at-on; Named; names-of; spent-on)
+open import Data.Bool.Properties using (¬-not)
 open import simultaneous.HeldTake using (ex-ext)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; each; laneˢ; count; opening; Input; Out; react)
@@ -189,11 +190,36 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
           keeps (just (inj₁ (_ , instEmit (mark subscribed) _))) _ _ _ = tt
           keeps (just (inj₁ (_ , instEmit (mark completed) _)))  _ _ _ = tt
 
+  -- A HAND-OFF WHOSE `laneDone` LIES IN A PREFIX LEAVES THE SCAN PAST THE
+  -- PREFIX HOLDING, unspent: the routes handed stay held (`hand-on`).
+  hand-before : ∀ rx₀ r₁ {Z e r₂} → Met M ((rx₀ ++ r₁) ++ (Z , e) ∷ r₂) → ∀ {sb} (H : Hand (rx₀ ++ r₁) sb Z)
+              → Flat.spent (St rx₀) ≡ false → tot (St rx₀) ≡ 0
+              → (Σ (List Row) λ m′ → rx₀ ≡ Hand.r₁ H ++ (Hand.d H , out (Hand.xd H)) ∷ m′ × Hand.r₂ H ≡ m′ ++ r₁) → ⊥
+  hand-before rx₀ r₁ {Z} mt H sp₀ t0 (m′ , e₁ , e₂) =
+    hand-on (rx₀ ++ r₁) mt H m′ e₂ (Hd.held ⊤ (λ _ _ → tt) res) (λ _ → subst (λ S → Flat.spent (proj₁ S) ≡ false) pastA sp₀)
+      (subst (λ S → Flat.held (proj₁ S) ≡ 0) pastA (held-of {St rx₀} t0))
+    where
+      module Hd = Hand H
+
+      t≢f : true ≡ false → ⊥
+      t≢f ()
+
+      pastA : past op init rx₀ ≡ past op (react op (past op init Hd.r₁) Hd.xd) m′
+      pastA = trans (cong (past op init) e₁) (past-app op init Hd.r₁ (no-end (rx₀ ++ r₁) mt Hd.r₁ Hd.split))
+
+      named′ : Named (nameOf Z) ((Hd.d , out Hd.xd) ∷ m′)
+      named′ b {q} {x} c eq = Hd.named₂ b (c ++ r₁)
+        (trans (cong ((Hd.d , out Hd.xd) ∷_) e₂) (trans (cong (_++ r₁) eq) (++-assoc b ((q , out x) ∷ c) r₁)))
+
+      res : Live? Hd.r₁ ⊤
+      res _ = ¬-not λ e → t≢f (trans (sym (subst (λ S → Flat.spent (proj₁ S) ≡ true) (sym pastA)
+                (spent-on op (nameOf Z) (past op init Hd.r₁) ((Hd.d , out Hd.xd) ∷ m′) named′ Hd.at₁ e))) sp₀)
+
   -- IN A QUEUED LANE'S SUBSCRIBE BURST, THE SCAN IS AT ITS ROW'S INSTANT
   -- AND HOLDS THE ROUTES HANDED IT.
   queued-state : ∀ rx₁ {y v rx₂} (Ov : Set) → Met M (rx₁ ++ (y ⊕ [ sub LS.J ] , out (Ln v)) ∷ rx₂)
                → ∀ {Q a} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out v)) → ¬ sub-at xo l ≡ Q ⊕ [ ix 1 ] → Sync (sub-at xo l) y
-               → OvBefore rx₁ (y ⊕ [ sub LS.J ]) Ov → Live? rx₁ Ov → ¬ Ex cs′ (y ⊕ [ sub LS.J ])
+               → OvBefore rx₁ (y ⊕ [ sub LS.J ]) Ov → Live? rx₁ Ov → ¬ Ex cs (y ⊕ [ sub LS.J ])
                → Flat.at (St rx₁) ≡ nameOf (y ⊕ [ sub LS.J ]) × ¬ Flat.held (St rx₁) ≡ 0
   queued-state rx₁ {y} Ov mt xo l nq sy ovf res nx =
     subst (λ S → Flat.at (proj₁ S) ≡ nameOf z) (sym past≡) (at-on op (nameOf z) o r₂ named-r at)
@@ -232,7 +258,7 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
               → ∀ {Q a} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out v)) → ¬ sub-at xo l ≡ Q ⊕ [ ix 1 ] → Sync (sub-at xo l) y
               → OvBefore rx₁ (y ⊕ [ sub LS.J ]) Ov → Live? rx₁ Ov → ¬ Ex cs′ (y ⊕ [ sub LS.J ])
               → Σ ℕ λ k → tot (St rx₁) ≡ suc k
-  lane-queued rx₁ Ov mt xo l nq sy ovf res nx = pos-tot λ z₀ → proj₂ (queued-state rx₁ Ov mt xo l nq sy ovf res nx) (held-of {St rx₁} z₀)
+  lane-queued rx₁ Ov mt xo l nq sy ovf res nx = pos-tot λ z₀ → proj₂ (queued-state rx₁ Ov mt xo l nq sy ovf res (λ e → nx (there (there (there (there (there e))))))) (held-of {St rx₁} z₀)
 
   -- The real flatMap's outer holds each outer row once.
   ro-inj : ∀ r r′ → ro-at r ≡ ro-at r′ → r ≡ r′
@@ -484,7 +510,7 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- queued lane's burst, those handed it.  A lane subscribed at its value
   -- has its burst before the mark.
   done-state : ∀ rx₁ {q kd nl} r {z′ e′ rx₂} → Met M (rx₁ ++ (q , out (Ln (instEmit (mark (laneDone kd)) nl))) ∷ (r ++ (z′ , e′) ∷ rx₂))
-             → ¬ Ex cs′ q → OvBefore rx₁ q ⊥ → (Σ Pos λ k → Σ Pos λ n → M k (out (Tg closeB (instEmit (mark outerDone) n))) × k ≺ q)
+             → ¬ Ex cs q → OvBefore rx₁ q ⊥ → (Σ Pos λ k → Σ Pos λ n → M k (out (Tg closeB (instEmit (mark outerDone) n))) × k ≺ q)
              → Flat.at (St rx₁) ≡ nameOf q × ¬ Flat.held (St rx₁) ℕ.+ kd ℕ.⊓ Flat.lanes (St rx₁) ≡ 0
   done-state rx₁ {q} {kd} {nl} r {z′} {e′} {rx₂} mt nx ovf (k , _ , mk , kq) with row-emit rx₁ mt
   ... | Q , a , y , xo , refl , l with sync? (sub-at xo l) y
@@ -510,7 +536,7 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       told : ∀ {c} → OC Q rx₁ c → proj₁ c ≡ nameOf (y ⊕ [ sub LS.J ]) × ¬ proj₂ c ≡ 0
       told oc =
         let (j , e) = lane-done-own xo l (lane-rows oc) (own-snoc rx₁ mt xo oc le) ns
-                        (λ ex → nx (there (there (there (there (there (ex-ext [ sub LS.J ] ex)))))))
+                        (λ ex → nx (ex-ext [ sub LS.J ] ex))
             c≡ = trans (sym (cnt-lane oc)) e
         in trans (cong proj₁ c≡) (cong nm (sym (rootOf-ext y [ sub LS.J ]))) , λ z₀ → 0≢suc (trans (sym z₀) (cong proj₂ c≡))
 

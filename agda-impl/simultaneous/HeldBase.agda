@@ -13,6 +13,7 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; suc)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym)
 open import simultaneous.ElabUndone using (Undone; AUndone; EnvU; hot-u; ann-u⟦⟧; ann-uᵃ; elab-undone⟦⟧; elab-undoneᵃ)
+open import simultaneous.ElabUnsub using (Unsub; AUnsub; EnvS; ann-unsub)
 
 open import Tree using (Obs; cold; empty; of; map; scan; takeWhile)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; last; _⊕_; cascade)
@@ -40,7 +41,7 @@ open import denotation.Laws.Worlds using (Ok; InvD; Lawful; _∪ʰ_)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import Data.Empty using (⊥)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import simultaneous.InstEmit using (begin; subscribed)
+open import simultaneous.InstEmit using (begin)
 open import Data.Product using (_×_; _,_; proj₁)
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext)
 open import denotation.EmissionSet using (_≺_; _≼_)
@@ -54,7 +55,8 @@ open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ)
 open import denotation.Laws.Worlds using (⊑-inside)
 open import simultaneous.InstEmit using (stop; completed)
 open import simultaneous.Shut using (r₀)
-open import simultaneous.Routed using (Ex)
+open import simultaneous.Routed using (Ex; Sync)
+open import denotation.Laws.Worlds using (inside-⊑)
 import Relation.Nullary as Nl
 open import Data.Product using (Σ; proj₂)
 open import simultaneous.InstEmit using (instEmit; value; mark; over)
@@ -108,18 +110,6 @@ open import Data.Sum using ([_,_]′)
 ------------------------------------------------------------------------
 -- Programs and their binders
 
--- A program that never tells a subscribe: `wrapped`, above every
--- elaboration, is what mints `subscribed`.
-Unsub : ∀ {X} → Den (IE X) → Set
-Unsub d = ∀ p {k n} → enter d p k (out (instEmit (mark subscribed) n)) → ⊥
-
-AUnsub : ∀ {X} → Den (AIE X) → Set
-AUnsub d = ∀ p {k r n} → enter d p k (out (r , just (instEmit (mark subscribed) n))) → ⊥
-
--- No hot a program reads tells a subscribe.
-EnvS : ∀ {Γ Δ} → (∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) → DenEnv Δ → Set₁
-EnvS {Γ} ρ env = ∀ {X} (i : X ∈ Γ) → AUnsub (lookup env (ρ (∈-map⁺ AIE i)))
-
 -- A connect's binder: its source annotated, read hot past the connect
 -- at `at`, the source holding, every burst it is exempt for one the
 -- reader is exempt for too, and the source ending no lane: a binder
@@ -145,6 +135,11 @@ record Bound {X : Set} (d : Den (AIE X)) (cs : List Pos) : Set₁ where
 -- The binder's annotated source, as the connect's source shows it.
 Ann : ∀ {X} {d : Den (AIE X)} {cs} → Bound d cs → EmissionSet (AIE X)
 Ann b = enter (ev (Bound.m b) (annotate (Bound.src b)) (Bound.env b)) (Bound.at b ⊕ [ ix 1 ])
+
+-- The instants a binder's own source is exempt for: its subscription's,
+-- and its source's.
+BEx : ∀ {X} {d : Den (AIE X)} {cs} → Bound d cs → List Pos
+BEx b = Bound.at b ∷ Bound.outer b
 
 -- AN ANNOTATED HOT'S LAST GAP: under the queued lane that tells its
 -- `nothing`, short of that lane's end.  A reader joined there meets a
@@ -326,6 +321,9 @@ record EnvHeld {Γ Δ} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env :
           → ∀ {t ev l′} → W (Outside Γ (λ j → Rows (bound j)) J) (Bound.at (bound J) ⊕ [ ix 1 ]) (fired t ev ▸ l′)
           → ∀ {yE} → Ann (bound J) yE end → instant b ≡ instant yE → instant yE ≡ cascade t ev l′
           → Nl.¬ Nl.¬ Σ Pos λ w → Σ Routes λ r′ → Ann (bound i) w (out (r′ , just (instEmit (mark begin) n))) × w ≼ b × w ≺ yE × instant w ≡ instant b
+    -- NO LISTED SUBSCRIPTION LIES OVER A BINDER'S END in an instant the
+    -- binder is not exempt for.
+    clear : ∀ {c} → c ∈ cs → ∀ {X} (i : X ∈ Γ) {y} → Ann (bound i) y end → Sync c y → ExI (BEx (bound i)) y
 
 -- The rows of the binders in scope.
 module Binds {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) where
@@ -365,18 +363,6 @@ eh-u : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : Den
 eh-u eh i = subst AUndone (sym (Bound.is b)) (hot-u (ev (Bound.m b) (annotate (Bound.src b)) (Bound.env b)) (ann-ev (Bound.m b) (Bound.src b) (Bound.env b) (Bound.undone b)))
   where b = EnvHeld.bound eh i
 
-postulate
-  -- AN ELABORATED PROGRAM TELLS NO SUBSCRIBE where its binders tell none:
-  -- no former mints `subscribed`, and each passes on only what its
-  -- children and hots told.  Per former, as `elab-undone`.
-  ev-unsub : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvS ρ env
-           → Unsub (ev m (elab ρ o) env)
-
-  -- AN ANNOTATED SOURCE, READ HOT, TELLS NO SUBSCRIBE where the source
-  -- tells none: its marks are the source's, as `ann-ev` and `hot-u`.
-  ann-unsub : ∀ m {Θ X} (src : Obs Timeline Θ (IE X)) (env : DenEnv Θ) → Unsub (ev m src env)
-            → ∀ q → AUnsub (hot (Proper (enter (ev m (annotate src) env) q)))
-
 -- No binder in scope tells a subscribe.
 eh-s : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → EnvS ρ env
 eh-s eh i = subst AUnsub (sym (Bound.is b)) (ann-unsub (Bound.m b) (Bound.src b) (Bound.env b) (Bound.unsub b) (Bound.at b ⊕ [ ix 1 ]))
@@ -395,10 +381,30 @@ apart-all : ∀ {Γ} {G : ∀ {X} → X ∈ Γ → Pos → Set} {y} → (∀ {X}
 apart-all {[]}    f = tt
 apart-all {_ ∷ Γ} f = f (here refl) , apart-all {Γ} (λ {X} i → f {X} (there i))
 
--- ADMISSIBLE UNDER THE BINDERS: in no binder's last gap, and past every
--- subscription the binders list.
+Each : ∀ (Γ : List Set) → (∀ {X} → X ∈ Γ → Set) → Set
+Each []      G = ⊤
+Each (_ ∷ Γ) G = G (here refl) × Each Γ (λ {X} i → G {X} (there i))
+
+each-at : ∀ {Γ} {G : ∀ {X} → X ∈ Γ → Set} → Each Γ G → ∀ {X} (i : X ∈ Γ) → G i
+each-at (g , _) (here refl) = g
+each-at (_ , e) (there i)   = each-at e i
+
+each-all : ∀ {Γ} {G : ∀ {X} → X ∈ Γ → Set} → (∀ {X} (i : X ∈ Γ) → G i) → Each Γ G
+each-all {[]}    f = tt
+each-all {_ ∷ Γ} f = f (here refl) , each-all {Γ} (λ {X} i → f {X} (there i))
+
+-- Over no binder's end in an instant the binder is not exempt for.
+Clear : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → Pos → Set
+Clear {Γ} eh q = Each Γ (λ {X} i → ∀ {y} → Ann (EnvHeld.bound eh {X} i) y end → Sync q y → ExI (BEx (EnvHeld.bound eh i)) y)
+
+-- What lies under a clear position is clear.
+clear-pre : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} (eh : EnvHeld ρ env cs) q zs → Clear eh q → Clear eh (q ⊕ zs)
+clear-pre eh q zs cq = each-all λ i {y} a (iy , r) → each-at cq i a (⊑-inside {q} {y} (⊑-trans (zs , refl) (inside-⊑ (q ⊕ zs) y iy)) , trans r (rootOf-ext q zs))
+
+-- ADMISSIBLE UNDER THE BINDERS: in no binder's last gap, past every
+-- subscription the binders list, and clear.
 Fresh : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → Pos → Set
-Fresh {Γ} {cs = cs} eh p = Apart Γ (λ {X} i → Gap (EnvHeld.bound eh {X} i)) p × (∀ {c} → c ∈ cs → c ≺ p)
+Fresh {Γ} {cs = cs} eh p = Apart Γ (λ {X} i → Gap (EnvHeld.bound eh {X} i)) p × (∀ {c} → c ∈ cs → c ≺ p) × Clear eh p
 
 -- A STREAM'S BEGIN OF A BINDER TIMER'S INSTANT, outside its own burst's
 -- instant and the exempt ones, HAS A BEGIN OF ITS NAME AT OR BEFORE IT,
@@ -497,6 +503,13 @@ ann-hot-end {ρ = ρ} {env} eh i a =
     b  = EnvHeld.bound eh i
     IA = inv-ev (Bound.m b) (annotate (Bound.src b)) (Bound.env b) (Bound.good b) (Bound.at b ⊕ [ ix 1 ]) (ok-step (Bound.at b) (Bound.ok b))
 
+-- A CLEAR POSITION'S WORLD IS CLEAR: no hot row, a binder's end among
+-- them, lies under a position of the world.
+clear-world : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) {q x}
+            → Ok (Hots env) q → Clear eh q → W⁼ (Hots env) q x → Clear eh x
+clear-world eh ok cq here = cq
+clear-world eh ok cq (inW w) = each-all λ i {_} a (iy , _) → ⊥-elim (proj₂ ok (ann-hot-end eh i a) w iy)
+
 -- A gap is entered at its own second child alone.
 gap-bare : ∀ {X} (t : EmissionSet (AIE X)) {q l} → GapIn t (q ⊕ [ l ]) → (l ≡ ix 1 → ⊥) → GapIn t q
 gap-bare t {q} (c , r , a , h , ne) nl with ⊑-snoc q h
@@ -507,7 +520,7 @@ gap-bare t {q} (c , r , a , h , ne) nl with ⊑-snoc q h
 -- below it is a hot row in its world.
 fresh-step : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) {q}
            → Ok (Hots env) q → Fresh eh q → Fresh eh (q ⊕ [ ix 1 ])
-fresh-step eh {q} (_ , dj) (fq , bq) = apart-all (λ i → go i) , λ {c} ci → ≺-trans {c} {q} {q ⊕ [ ix 1 ]} (bq ci) (≺-ext q [])
+fresh-step eh {q} (_ , dj) (fq , bq , cq) = apart-all (λ i → go i) , (λ {c} ci → ≺-trans {c} {q} {q ⊕ [ ix 1 ]} (bq ci) (≺-ext q [])) , clear-pre eh q [ ix 1 ] cq
   where
     go : ∀ {X} (i : X ∈ _) → Nl.¬ Gap (EnvHeld.bound eh i) (q ⊕ [ ix 1 ])
     go i (c , r , a , h , ne) with ⊑-snoc q h
@@ -520,8 +533,8 @@ fresh-adm : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env 
 fresh-adm eh = record { step = st ; bare = bare ; copy = λ fq → bare fq λ () }
   where
     bare : ∀ {q l} → Fresh eh q → (l ≡ ix 1 → ⊥) → Fresh eh (q ⊕ [ l ])
-    bare {q} {l} (fq , bq) nl = apart-all (λ i g → apart-at fq i (gap-bare (Ann (EnvHeld.bound eh i)) g nl))
-                              , λ {c} ci → ≺-trans {c} {q} {q ⊕ [ l ]} (bq ci) (≺-ext q [])
+    bare {q} {l} (fq , bq , cq) nl = apart-all (λ i g → apart-at fq i (gap-bare (Ann (EnvHeld.bound eh i)) g nl))
+                                   , (λ {c} ci → ≺-trans {c} {q} {q ⊕ [ l ]} (bq ci) (≺-ext q [])) , clear-pre eh q [ l ] cq
     st : ∀ {q l} → Ok _ q → Fresh eh q → Plain l → Fresh eh (q ⊕ [ l ])
     st ok fq (plain-ix {1})             = fresh-step eh ok fq
     st ok fq (plain-ix {0})             = bare fq λ ()
@@ -536,11 +549,6 @@ data Leaves {A : Set} : Ev (IE A) → Set where
 leaves-vis : ∀ {A} {e : Ev (IE A)} → Leaves e → Visible e
 leaves-vis (lv-out _) = tt
 leaves-vis lv-end     = tt
-
--- The instants a binder's own source is exempt for: its subscription's,
--- and its source's.
-BEx : ∀ {X} {d : Den (AIE X)} {cs} → Bound d cs → List Pos
-BEx b = Bound.at b ∷ Bound.outer b
 
 -- A STREAM OWNS WHAT A HELD BINDER GAVE IT IN ITS OWN INSTANT: a row it
 -- leaves on under a binder's end, read by a reader of its own world, in
@@ -810,10 +818,12 @@ module ColdPlaced {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {en
   ... | inj₂ ((zs , refl) , _) = nx (atI refl)
 
   now-fresh : ∀ {l} → Plain l → ∀ zs → Fresh eh (p ⊕ (l ∷ zs))
-  now-fresh pl zs = apart-all (λ j → now-apart pl zs j) , λ {c} ci → ≺-trans {c} {p} {p ⊕ (_ ∷ zs)} (proj₂ fr ci) (≺-ext p zs)
+  now-fresh {l} pl zs = apart-all (λ j → now-apart pl zs j) , (λ {c} ci → ≺-trans {c} {p} {p ⊕ (_ ∷ zs)} (proj₁ (proj₂ fr) ci) (≺-ext p zs))
+                      , each-all λ i {y} a (iy , _) → ⊥-elim (proj₂ ok (ann-hot-end eh i a) (step here pl) (⊑-inside {p ⊕ [ l ]} {y} (⊑-trans (zs , sym (⊕-assoc p [ l ] zs)) (inside-⊑ (p ⊕ (l ∷ zs)) y iy))))
 
   step-fresh : ∀ {i ws} → All Plain ws → W⁼ (Hots env) p (i ∙ ws) → p ≺ (i ∙ ws) → Fresh eh (i ∙ ws)
-  step-fresh {i} {ws} ps w lt = apart-all (λ j → step-apart ps w j) , λ {c} ci → ≺-trans {c} {p} {i ∙ ws} (proj₂ fr ci) lt
+  step-fresh {i} {ws} ps w lt = apart-all (λ j → step-apart ps w j) , (λ {c} ci → ≺-trans {c} {p} {i ∙ ws} (proj₁ (proj₂ fr) ci) lt)
+                              , clear-world eh ok (proj₂ (proj₂ fr)) w
 
 no-begin : ∀ {A n} → Shown {A} (out (instEmit (mark begin) n)) → ⊥
 no-begin ()

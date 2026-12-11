@@ -45,7 +45,7 @@ open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; ove
   outerDone; subscribed; completed; valuesOf)
 open import simultaneous.LaneSplit using (Ln)
 open import simultaneous.Relations using (Met)
-open import simultaneous.Routed using (Held; Early; Ex; Placed)
+open import simultaneous.Routed using (Held; Early; Placed)
 open import simultaneous.HeldComb using (ev; init)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
 open import simultaneous.Project using (run-prefix)
@@ -86,7 +86,7 @@ module LiveEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   open LaneRoutes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
     using (σ-join; lane-end-done; σ₃-before; opened-cut; queue-live; done-started)
   open CombReal m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (done-live; cut-never)
-  open LastEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Row; odx; Quiet; Last; lane-before-end; off-ex; lanes-end; y-mark; ro-under)
+  open LastEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Row; odx; Quiet; Last; lane-before-end; off-ex; Unstopped; lanes-end; y-mark; ro-under)
   open Queued m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
     using (module TakePoint; module CH)
 
@@ -138,15 +138,15 @@ module LiveEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       mz = proj₁ (run-row∈ mt (∈-++⁺ˡ (∈-++⁺ʳ r₁ (here refl))))
 
   -- AN OWNED LANE NEVER CUT ENDS IN A `laneDone` THE SCAN MEETS BEFORE
-  -- THE SOURCE'S UNEXEMPT END: the lanes' end finds it ended, and its
+  -- THE SOURCE'S UNSTOPPED END: the lanes' end finds it ended, and its
   -- `laneDone`, shown before the source's end, is read there.
-  owned-done : ∀ rx {Q rx₂} → Met M (rx ++ (Q , end) ∷ rx₂) → ¬ Ex cs′ Q → ∀ {q} → Own q → ¬ RV.Cut op q → ¬ ¬ Any (DoneMark q) rx
-  owned-done rx {Q} {rx₂} mt nx {q} (a , xo , rn) nc κ with lanes-end (proj₁ (run-row∈ mt (∈-++⁺ʳ rx (here refl)))) nx
+  owned-done : ∀ rx {Q rx₂} → Met M (rx ++ (Q , end) ∷ rx₂) → Unstopped Q → ∀ {q} → Own q → ¬ RV.Cut op q → ¬ ¬ Any (DoneMark q) rx
+  owned-done rx {Q} {rx₂} mt nu {q} (a , xo , rn) nc κ with lanes-end (proj₁ (run-row∈ mt (∈-++⁺ʳ rx (here refl)))) nu
   ... | c₃ , rc with join-done op fL RO (σ-join rc)
   ...   | (c₀ , oe , c₀c) , dn with dn xo rn (≺-≼-≺ {q} {c₀} {c₃} (ro-before xo oe) c₀c) (λ ct → nc (cut-of op ct))
   ...     | cq , lq , cqc with lane-end-done xo lq
   ...       | y , kd , n′ , ld , ycq =
-    lane-before-end mQ (off-ex nx) σy yk λ (z′ , e″ , mz′ , zQ , pr) → caught (pr refl) mz′ zQ
+    lane-before-end mQ nu σy yk λ (z′ , e″ , mz′ , zQ , pr) → caught (pr refl) mz′ zQ
     where
       mQ : M Q end
       mQ = proj₁ (run-row∈ mt (∈-++⁺ʳ rx (here refl)))
@@ -174,8 +174,8 @@ module LiveEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       ...     | refl = κ (Any.map (λ { refl → dm }) j)
 
   -- A LANE LIVE PAST THE CLOSER'S `outerDone` ENDS PAST IT, before the
-  -- source's unexempt end.
-  live-done : ∀ rx₀ rest {Q rx₂} → Met M ((rx₀ ++ rest) ++ (Q , end) ∷ rx₂) → ¬ Ex cs′ Q → ∀ {z n} → (z , out (odx n)) ∈ rx₀
+  -- source's unstopped end.
+  live-done : ∀ rx₀ rest {Q rx₂} → Met M ((rx₀ ++ rest) ++ (Q , end) ∷ rx₂) → Unstopped Q → ∀ {z n} → (z , out (odx n)) ∈ rx₀
             → ∀ {q} → AC.Live [] rx₀ q → ¬ ¬ Any (DoneMark q) rest
   live-done rx₀ rest {Q} {rx₂} mt nx i lv@(own , _ , nd , _) κ =
     owned-done (rx₀ ++ rest) mt nx own (live-uncut rx₀ (subst (Met M) (++-assoc rx₀ rest ((Q , end) ∷ rx₂)) mt) i lv)
@@ -194,9 +194,9 @@ module LiveEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   merge-cut ()
 
   -- WITH A LANE RUNNING OR QUEUED AT THE CLOSER'S `outerDone`, a lane
-  -- ends past it before the source's unexempt end: a running one is
+  -- ends past it before the source's unstopped end: a running one is
   -- live, and a queued one, not started by the mark, ends unmet by it.
-  busy-done : ∀ r₁ {z n r₂ Q rx₂} → Met M ((r₁ ++ (z , out (odx n)) ∷ r₂) ++ (Q , end) ∷ rx₂) → ¬ Ex cs′ Q
+  busy-done : ∀ r₁ {z n r₂ Q rx₂} → Met M ((r₁ ++ (z , out (odx n)) ∷ r₂) ++ (Q , end) ∷ rx₂) → Unstopped Q
             → ¬ act r₁ ≡ 0 ⊎ ¬ que r₁ ≡ 0 → ¬ ¬ Any AnyDone r₂
   busy-done r₁ {z} {n} {r₂} {Q} {rx₂} mt nx (inj₁ nz) κ =
     act-live rz (proj₂ (proj₂ (proj₂ mc))) (λ e → nz (trans (sym (past-active op init r₁ (z , out (odx n)) ne₁)) e)) λ (q , lv) →
@@ -290,7 +290,7 @@ module LiveEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
 
   -- PAST THE CLOSER'S `outerDone`, THE LANES' LAST TURN IS AN END: a
   -- start would leave a lane live, ending later.
-  last-of : ∀ r₁ {z n r₂ Q rx₂} → Met M ((r₁ ++ (z , out (odx n)) ∷ r₂) ++ (Q , end) ∷ rx₂) → ¬ Ex cs′ Q
+  last-of : ∀ r₁ {z n r₂ Q rx₂} → Met M ((r₁ ++ (z , out (odx n)) ∷ r₂) ++ (Q , end) ∷ rx₂) → Unstopped Q
           → Any Turn r₂ → ¬ ¬ Last r₂
   last-of r₁ {z} {n} {r₂} {Q} {rx₂} mt nx a κ with last-turn r₂ a
   ... | pre , _ , post , refl , t-start {k} {b} {nl} , cp =

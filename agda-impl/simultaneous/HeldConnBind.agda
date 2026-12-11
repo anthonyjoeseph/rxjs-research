@@ -61,7 +61,8 @@ open import Relation.Binary.PropositionalEquality using (sym; subst; trans; cong
 open import denotation.Read using (Run)
 import denotation.Read as Run
 
-open import simultaneous.HeldBase using (AShown; a-value; a-end; GapIn; Gap; Ann; Bound; EnvHeld; Fresh; IH; ih; fresh-adm; ev-undone; eh-u; ev-unsub; eh-s; apart-at; ann-hot; ann-hot-end; under-root; SendsD)
+open import simultaneous.ElabUnsub using (ev-unsub)
+open import simultaneous.HeldBase using (AShown; a-value; a-end; GapIn; Gap; Ann; Bound; EnvHeld; Fresh; IH; ih; fresh-adm; ev-undone; eh-u; eh-s; apart-at; ann-hot; ann-hot-end; under-root; SendsD)
 open import simultaneous.HeldConnEv using (widen; conn-ev; placed-conn)
 open import simultaneous.HeldRead using (s₀; Src; ann-row; ann-end; module AnnConn; ann-just; ann-none; AnnEv)
 open import simultaneous.HeldBack using (ann-last; src-ann-end)
@@ -71,7 +72,14 @@ open import simultaneous.HeldConnEv using (shows-ev)
 open import simultaneous.Routed using (ExI; atI; pastI; nameOf; nm)
 open import simultaneous.Sends using (Sort; NoWrap; shape; ashape; Derives; d-same; d-end; w-in)
 open import simultaneous.ConnSends using (sends-conn)
-open import simultaneous.HeldBase using (Outer; OwnD; BEx)
+open import simultaneous.HeldBase using (Outer; OwnD; BEx; Clear; each-at)
+open import simultaneous.Routed using (Sync; ex-exI)
+open import Data.List.Membership.Propositional using (lose)
+open import denotation.Laws.Connect using () renaming (module Apart to CApart)
+open import denotation.Laws.Worlds using (inside-⊑)
+open import denotation.Position using (inside)
+open import Data.Bool using (T)
+open import Data.Unit using (⊤)
 open import denotation.Laws.Worlds using (W⁼)
 open import Data.Sum using ([_,_]′)
 open import denotation.Position using (fired; _▸_; instant; cascade)
@@ -418,11 +426,30 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   fb (there i)   (here refl) = first-old i
   fb (there i)   (there J) a nx = EnvHeld.first eh i J a (λ x → nx (pastI x))
 
-  eh′ = record { bound = bd ; apart = ap ; worlds = wd ; outside = od ; sends = sn ; first = fb }
+  -- NO LISTED SUBSCRIPTION LIES OVER A BINDER'S END outside its exempt
+  -- instants: the new binder is exempt for all of them, and the connect's
+  -- own subscription is clear of the older binders.
+  clr : ∀ {c} → c ∈ p ∷ cs → ∀ {X} (i : X ∈ A ∷ Γ) {y} → Ann (bd i) y end → Sync c y → ExI (BEx (bd i)) y
+  clr ci          (here refl) a sy = ex-exI (lose ci sy)
+  clr (here refl) (there i)   a sy = each-at (proj₂ (proj₂ fr)) i a sy
+  clr (there ci)  (there i)   a sy = EnvHeld.clear eh ci i a sy
+
+  eh′ = record { bound = bd ; apart = ap ; worlds = wd ; outside = od ; sends = sn ; first = fb ; clear = clr }
+
+  frb : Fresh eh (p ⊕ [ ix 0 ])
+  frb = Adm.bare ad fr (λ ())
+
+  -- The body's subscription lies over no row of the source's world.
+  body-src : ∀ {y} → Ann nb y end → T (inside (p ⊕ [ ix 0 ]) y) → ⊥
+  body-src a iy = CApart.body-leads {⊤} {Hots env} (λ _ _ → ⊥) p ok (λ ()) here (inW (w-map bh-env (nb-world a))) (inside-⊑ _ _ iy)
+
+  cl₀ : Clear eh′ (p ⊕ [ ix 0 ])
+  cl₀ = (λ {_} a (iy , _) → ⊥-elim (body-src a iy)) , proj₂ (proj₂ frb)
 
   fr′ : Fresh eh′ (p ⊕ [ ix 0 ])
-  fr′ = (body-fresh m ρ s env g p ok , proj₁ (Adm.bare ad fr (λ ())))
-      , λ { (here refl) → ≺-ext p L.[] ; (there ci) → proj₂ (Adm.bare ad fr (λ ())) ci }
+  fr′ = (body-fresh m ρ s env g p ok , proj₁ frb)
+      , (λ { (here refl) → ≺-ext p L.[] ; (there ci) → proj₁ (proj₂ frb) ci })
+      , cl₀
 
 -- A connect's body is exempt in no instant the connect is not.
 conn-exI : ∀ p {cs y} → Nl.¬ ExI (p ∷ cs) y → Nl.¬ ExI ((p ⊕ [ ix 0 ]) ∷ p ∷ cs) y
@@ -538,7 +565,7 @@ held-connect m ρ s b hs hb = ih
     conn-ev m (annotate (elab ρ s)) _ env cs g p ok ep λ L ok₀ ep₀ →
       held-in (IH.holds (hb _) _ (p ∷ cs) (good-cons L g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ ep₀))
   (λ env cs g eh p ok fr ep → let open ConnBind m ρ s hs env cs g eh p ok fr ep in
-    placed-conn m (annotate (elab ρ s)) _ env g (λ { ((_ , a) , b) → a , λ {c} ci → b (there ci) }) p ok λ L ok₀ →
+    placed-conn m (annotate (elab ρ s)) _ env g (λ { ((_ , a) , b , k) → a , (λ {c} ci → b (there ci)) , proj₂ k }) p ok λ L ok₀ →
       IH.placed (hb _) _ (p ∷ cs) (good-cons L g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ (early-inst [ ix 0 ] ep))
   (first-connect m ρ s b hs hb)
   (sends-connect m ρ s b hs hb)

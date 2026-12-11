@@ -172,7 +172,7 @@ module Queued (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
       l   : RV.Lane op Q a y (out v)
       nq  : ¬ sub-at xo l ≡ Q ⊕ [ ix 1 ]
       sy  : Sync (sub-at xo l) y
-      nx  : ¬ Ex cs′ (y ⊕ [ sub LS.J ])
+      nx  : ¬ Ex cs (y ⊕ [ sub LS.J ])
 
     z : Pos
     z = y ⊕ [ sub LS.J ]
@@ -229,7 +229,7 @@ module Queued (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   -- NO ENVIRONMENT BURST STARTS AT A LANE'S `laneDone`: the binders list
   -- only subscriptions before the lane's, which lies before its rows.
   done-unlisted : ∀ {q a y kd n} → RO q (out a) → RV.Lane op q a y (out (instEmit (mark (laneDone kd)) n)) → y ∈ cs → ⊥
-  done-unlisted {y = y} xo ld ci = ≺-irrefl {y} (≺-trans {y} {CH.subOf op xo ld} {y} (proj₂ (lane-fresh-own xo ld) ci)
+  done-unlisted {y = y} xo ld ci = ≺-irrefl {y} (≺-trans {y} {CH.subOf op xo ld} {y} (proj₁ (proj₂ (lane-fresh-own xo ld)) ci)
     (world-after (InvAt.world (CH.sub-inv op xo ld) (CH.sub-row op xo ld ld)) (InvAt.real (CH.sub-inv op xo ld) (CH.sub-row op xo ld ld))))
 
   -- A lane queued at a lane's end, its value met before that end.
@@ -436,7 +436,7 @@ module Queued (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
     free ex with find ex
     ... | c′ , ci , (ins , rt) with ⊑-snoc w₀ (subst (c′ ⊑_) (proj₁ (proj₂ sib)) (inside-⊑ c′ y₀ ins))
     ...   | inj₂ q = done-unlisted (CH.Base.x₀ base) ld₀ (subst (_∈ cs) (trans q (sym (proj₁ (proj₂ sib)))) ci)
-    ...   | inj₁ h = nx (there (there (there (there (there (lose ci (⊑-inside cz , rz)))))))
+    ...   | inj₁ h = nx (lose ci (⊑-inside cz , rz))
       where
         cz : c′ ⊑ z
         cz = ⊑-trans (⊑-trans (⊑-trans (subst (c′ ⊑_) (sym (proj₂ (proj₂ sib))) (⊑-trans h (⊑-snoc⁺ w₀))) (CH.chain-⊑ (CH.Base.chain base)))
@@ -835,7 +835,7 @@ module Queued (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   -- to it, from the chain's base.
   queued-hand : ∀ rx₁ {y v rx₂} → Met M (rx₁ ++ (y ⊕ [ sub LS.J ] , out (Ln v)) ∷ rx₂)
               → ∀ {Q a} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out v)) → ¬ sub-at xo l ≡ Q ⊕ [ ix 1 ] → Sync (sub-at xo l) y
-              → ¬ Ex cs′ (y ⊕ [ sub LS.J ])
+              → ¬ Ex cs (y ⊕ [ sub LS.J ])
               → Hand rx₁ (sub-at xo l) (y ⊕ [ sub LS.J ])
   queued-hand rx₁ mt xo l nq sy nx =
     let (r₁ , d , xd , r₂ , sp , B₀) = hand-base rx₁ T

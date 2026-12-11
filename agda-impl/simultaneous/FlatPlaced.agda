@@ -44,7 +44,7 @@ open import simultaneous.HeldRead using (merge-end)
 open import simultaneous.LaneLocal using (Fit; of-ix)
 open import simultaneous.Layers using (pinby-vis)
 open import simultaneous.CombSent using (closing-value; closer-good)
-open import simultaneous.HeldBase using (EnvHeld; Fresh; Gap; IH; apart-all; apart-at; ann-hot; fresh-adm)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; Gap; IH; apart-all; apart-at; ann-hot; fresh-adm; clear-pre)
 open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.HeldSrc using (module CombSrc; open-value)
 
@@ -65,7 +65,7 @@ module DeepAt {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : 
   -- A FRESH WORLD POSITION IS FRESH ALL THE WAY DOWN: a gap below it would
   -- hang its `nothing`, a binder's hot row, under the position.
   deep : ∀ {H a x} → Ok H a → (∀ {h} → Hots env h → H h) → W H a x → Fresh eh x → Deep x
-  deep {x = x} ok lift w fx zs = apart-all off , λ {c} ci → ≺-≼-≺ {c} {x} {x ⊕ zs} (proj₂ fx ci) (⊑-≼ {x} {x ⊕ zs} (zs , refl))
+  deep {x = x} ok lift w fx zs = apart-all off , (λ {c} ci → ≺-≼-≺ {c} {x} {x ⊕ zs} (proj₁ (proj₂ fx) ci) (⊑-≼ {x} {x ⊕ zs} (zs , refl))) , clear-pre eh x zs (proj₂ (proj₂ fx))
     where
       off : ∀ {Y} (j : Y ∈ Γ) → Nl.¬ Gap (EnvHeld.bound eh j) (x ⊕ zs)
       off j (c , r , an , h , nl) with ⊑-cmp (c ⊕ [ ix 1 ]) x h (zs , refl)

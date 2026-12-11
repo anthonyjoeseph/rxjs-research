@@ -126,7 +126,10 @@ module LastEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- A LANE'S ROW BEFORE THE LANES' END IS SHOWN BEFORE THE SOURCE'S END,
   -- unexempt: the `nothing` that stops the source lies past the lanes'
   -- reader's end.
-  off-ex : ∀ {Q} → ¬ Ex cs′ Q → ∀ zs → Q ≡ (P ⊕ zs) ⊕ [ last ] → ⊥
+  Unstopped : Pos → Set
+  Unstopped Q = ∀ zs → Q ≡ (P ⊕ zs) ⊕ [ last ] → ⊥
+
+  off-ex : ∀ {Q} → ¬ Ex cs′ Q → Unstopped Q
   off-ex nx zs refl = nx (subst (Ex cs′) (sym (⊕-assoc P zs [ last ])) (ex-in (here refl) (zs ++ [ last ])))
 
   lane-before-end : ∀ {Q} → M Q end → (∀ zs → Q ≡ (P ⊕ zs) ⊕ [ last ] → ⊥) → ∀ {y e} → σ₃ y e → (∀ {k} → σ₃ k end → (y ⊕ [ sub LS.J ]) ≺ k)
@@ -153,11 +156,11 @@ module LastEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
              (≺-≼-≺ {y ⊕ [ sub LS.J ]} {y₂ ⊕ [ sub w₂ ]} {c} (≺-trans {y ⊕ [ sub LS.J ]} {y₂} {y₂ ⊕ [ sub w₂ ]} (yk y₂e) (≺-ext y₂ [])) c₀c)
              (⊑-≼ {c} {c ⊕ zs} (zs , refl))
 
-  -- THE LANES END where the source's end is unexempt: it lies past their
-  -- reader's end.
-  lanes-end : ∀ {Q} → M Q end → ¬ Ex cs′ Q → Σ Pos λ y → σ₃ y end
-  lanes-end x nx with src-stop tk env′ m P x
-  ... | _ , refl , _ , w-under zs = ⊥-elim (off-ex nx zs refl)
+  -- THE LANES END where the source's end is not the `nothing` stopping
+  -- it: it lies past their reader's end.
+  lanes-end : ∀ {Q} → M Q end → Unstopped Q → Σ Pos λ y → σ₃ y end
+  lanes-end x nu with src-stop tk env′ m P x
+  ... | _ , refl , _ , w-under zs = ⊥-elim (nu zs refl)
   ... | _ , refl , _ , w-past zs _ _ a with a laneB
   ...   | _ , (vs , refl) , _ , (r-late y₂ es , _) , _ = ⊥-elim (es (lanes-past vs y₂))
   ...   | _ , _ , _ , (r-shown _ () _ , _) , _

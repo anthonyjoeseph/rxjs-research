@@ -105,120 +105,137 @@ env-ext uh eu (there i)   = eu i
 ------------------------------------------------------------------------
 -- Lists sent
 
--- A list none of whose emits ends a lane.
-Sends : ∀ {B} → List (IE B) → Set
-Sends xs = ∀ {y} → y ∈ xs → T (undone y)
+-- What the flatMap's scan and a reader send satisfy `P`, wherever `P`
+-- holds of every route, value and completion: each sends routes, or an
+-- emit it read.
+module Sent {B : Set} (P : IE B → Set)
+  (p-begin : ∀ n → P (instEmit (mark begin) n)) (p-stop : ∀ n → P (instEmit (mark stop) n))
+  (p-over : ∀ n → P (instEmit (mark over) n)) (p-value : ∀ v n → P (instEmit (value v) n))
+  (p-done : ∀ n → P (instEmit (mark completed) n)) where
 
-sd-[] : ∀ {B} → Sends {B} []
-sd-[] ()
+  -- A list each of whose emits satisfies `P`.
+  Sends : List (IE B) → Set
+  Sends xs = ∀ {y} → y ∈ xs → P y
 
-sd-one : ∀ {B} m n → T (undone {B} (instEmit (mark m) n)) → Sends {B} (instEmit (mark m) n ∷ [])
-sd-one m n u (here refl) = u
-sd-one m n u (there ())
+  sd-[] : Sends []
+  sd-[] ()
 
-sd-rep : ∀ {B} k m n → T (undone {B} (instEmit (mark m) n)) → Sends {B} (replicate k (instEmit (mark m) n))
-sd-rep (suc k) m n u (here refl) = u
-sd-rep (suc k) m n u (there i)   = sd-rep k m n u i
+  sd-one : ∀ {y} → P y → Sends (y ∷ [])
+  sd-one u (here refl) = u
+  sd-one u (there ())
 
-cut-u : ∀ {B} k n s → Sends {B} (proj₂ (cut k n s))
-cut-u k n s with Flat.spent s | Elaborate.anyHolds {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone (Flat.at s) (Flat.live s)
-... | true  | _     = sd-[]
-... | false | true  = sd-[]
-... | false | false = sd-rep k stop n tt
+  sd-rep : ∀ k {y} → P y → Sends (replicate k y)
+  sd-rep (suc k) u (here refl) = u
+  sd-rep (suc k) u (there i)   = sd-rep k u i
 
-unpark-u : ∀ {B} n s → Sends {B} (proj₂ (unpark n s))
-unpark-u n s with Elaborate.anyHolds {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone (Flat.at s) (Flat.live s)
-... | true  = sd-[]
-... | false = sd-rep (Flat.parked s) stop n tt
+  cut-u : ∀ k n s → Sends (proj₂ (cut k n s))
+  cut-u k n s with Flat.spent s | Elaborate.anyHolds {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone (Flat.at s) (Flat.live s)
+  ... | true  | _     = sd-[]
+  ... | false | true  = sd-[]
+  ... | false | false = sd-rep k (p-stop n)
 
-arrive-u : ∀ {B} op n s → Sends {B} (proj₂ (arrive op n s))
-arrive-u (mergeᶠ (just _)) n s = sd-[]
-arrive-u (mergeᶠ nothing)  n s = sd-[]
-arrive-u Tree.switchᶠ      n s = cut-u (Flat.lanes s) n (record s { active = 0 ; lanes = 0 })
-arrive-u Tree.exhaustᶠ     n s = sd-[]
+  unpark-u : ∀ n s → Sends (proj₂ (unpark n s))
+  unpark-u n s with Elaborate.anyHolds {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone (Flat.at s) (Flat.live s)
+  ... | true  = sd-[]
+  ... | false = sd-rep (Flat.parked s) (p-stop n)
 
-ended-u : ∀ {B} k n s → Sends {B} (proj₂ (ended k n s))
-ended-u k n s with isZero (Flat.queue s)
-... | false = sd-[]
-... | true with Flat.finished s ∧ isZero (Flat.active s)
-...   | true  = sd-[]
-...   | false = cut-u (k + Flat.held s) n (record s { held = 0 })
+  arrive-u : ∀ op n s → Sends (proj₂ (arrive op n s))
+  arrive-u (mergeᶠ (just _)) n s = sd-[]
+  arrive-u (mergeᶠ nothing)  n s = sd-[]
+  arrive-u Tree.switchᶠ      n s = cut-u (Flat.lanes s) n (record s { active = 0 ; lanes = 0 })
+  arrive-u Tree.exhaustᶠ     n s = sd-[]
 
-burstOver-u : ∀ {B} b n s → Sends {B} (proj₂ (burstOver b n s))
-burstOver-u true  n s = sd-[]
-burstOver-u false n s = cut-u (Flat.held s) n (record s { held = 0 })
+  ended-u : ∀ k n s → Sends (proj₂ (ended k n s))
+  ended-u k n s with isZero (Flat.queue s)
+  ... | false = sd-[]
+  ... | true with Flat.finished s ∧ isZero (Flat.active s)
+  ...   | true  = sd-[]
+  ...   | false = cut-u (k + Flat.held s) n (record s { held = 0 })
 
-left-u : ∀ {B} n s → Sends {B} (proj₂ (left n s))
-left-u n s with isZero (Flat.active s) ∧ isZero (Flat.queue s)
-... | true  = sd-[]
-... | false = cut-u (Flat.outer s) n (record s { outer = 0 })
+  burstOver-u : ∀ b n s → Sends (proj₂ (burstOver b n s))
+  burstOver-u true  n s = sd-[]
+  burstOver-u false n s = cut-u (Flat.held s) n (record s { held = 0 })
 
-begun-u : ∀ {B} b n s → Sends {B} (proj₂ (begun b n s))
-begun-u b n s with does (n ≟ᵖ Flat.at s) ∧ Flat.spent s
-... | true  = sd-[]
-... | false = sd-one begin n tt
+  left-u : ∀ n s → Sends (proj₂ (left n s))
+  left-u n s with isZero (Flat.active s) ∧ isZero (Flat.queue s)
+  ... | true  = sd-[]
+  ... | false = cut-u (Flat.outer s) n (record s { outer = 0 })
 
-stopped-u : ∀ {B} b n s k → Sends {B} (proj₂ (stopped b n s k))
-stopped-u b n s zero    = sd-[]
-stopped-u b n s (suc _) = cut-u 1 n (bump b (_∸ 1) s)
+  begun-u : ∀ b n s → Sends (proj₂ (begun b n s))
+  begun-u b n s with does (n ≟ᵖ Flat.at s) ∧ Flat.spent s
+  ... | true  = sd-[]
+  ... | false = sd-one (p-begin n)
 
-overed-u : ∀ {B} n s → Sends {B} (proj₂ (overed n s))
-overed-u n s with Flat.spent s
-... | true  = sd-[]
-... | false = sd-one over n tt
+  stopped-u : ∀ b n s k → Sends (proj₂ (stopped b n s k))
+  stopped-u b n s zero    = sd-[]
+  stopped-u b n s (suc _) = cut-u 1 n (bump b (_∸ 1) s)
 
-onMark-u : ∀ {B} op b s m n → Sends {B} (proj₂ (onMark op b s m n))
-onMark-u op b s begin      n = begun-u b n s
-onMark-u op b s stop       n = stopped-u b n s (if Flat.spent s then 0 else share b s)
-onMark-u op b s over       n = overed-u n s
-onMark-u op b s outerOpen  n = arrive-u op n s
-onMark-u op b s outerClose n = sd-[]
-onMark-u op b s laneStart  n = sd-[]
-onMark-u op b s (laneDone k) n =
-  ended-u (k ⊓ Flat.lanes s) n
-    (record s { active = Flat.active s ∸ 1 ; lanes = Flat.lanes s ∸ k ; dead = true })
-onMark-u op b s burstEnd   n = burstOver-u (isZero (Flat.held s) Data.Bool.∨ Flat.dead s) n s
-onMark-u op b s outerDone  n = left-u n (record s { finished = true })
-onMark-u op b s subscribed n = sd-one subscribed n tt
-onMark-u op b s completed  n = sd-one completed n tt
+  overed-u : ∀ n s → Sends (proj₂ (overed n s))
+  overed-u n s with Flat.spent s
+  ... | true  = sd-[]
+  ... | false = sd-one (p-over n)
 
--- THE SCAN ENDS NO LANE: it sends a value, or routes.
-react-sends : ∀ {B} op (st : Out B) inp → Sends (proj₂ (react op st inp))
-react-sends op (s , _) (just (inj₁ (br , instEmit (value v) nm))) (here refl) = tt
-react-sends op (s , _) (just (inj₁ (br , instEmit (value v) nm))) (there ())
-react-sends op (s , _) (just (inj₁ (br , instEmit (mark m) nm))) i = onMark-u op br s m nm i
-react-sends op (s , _) (just (inj₂ (ix′ , r))) i = unpark-u root (record s { live = setAt ix′ r (Flat.live s) }) i
-react-sends op (s , _) nothing ()
+  -- A mark the scan reads is sent on only as a subscribe or completion.
+  onMark-u : ∀ op b s m n → (m ≡ subscribed → P (instEmit (mark m) n)) → Sends (proj₂ (onMark op b s m n))
+  onMark-u op b s begin      n _ = begun-u b n s
+  onMark-u op b s stop       n _ = stopped-u b n s (if Flat.spent s then 0 else share b s)
+  onMark-u op b s over       n _ = overed-u n s
+  onMark-u op b s outerOpen  n _ = arrive-u op n s
+  onMark-u op b s outerClose n _ = sd-[]
+  onMark-u op b s laneStart  n _ = sd-[]
+  onMark-u op b s (laneDone k) n _ =
+    ended-u (k ⊓ Flat.lanes s) n
+      (record s { active = Flat.active s ∸ 1 ; lanes = Flat.lanes s ∸ k ; dead = true })
+  onMark-u op b s burstEnd   n _ = burstOver-u (isZero (Flat.held s) Data.Bool.∨ Flat.dead s) n s
+  onMark-u op b s outerDone  n _ = left-u n (record s { finished = true })
+  onMark-u op b s subscribed n u = sd-one (u refl)
+  onMark-u op b s completed  n _ = sd-one (p-done n)
 
-joins-u : ∀ {X} (r : Routes) (e : IE X) → Sends (joins r e)
-joins-u (m , k) (instEmit (value _) _) i = sd-rep k begin m tt i
-joins-u (m , k) (instEmit (mark begin) n) i with does (n ≟ᵖ m)
-... | true  = sd-rep k begin m tt i
-joins-u (m , k) (instEmit (mark begin) n) () | false
-joins-u (m , k) (instEmit (mark over) _)       i = sd-rep k begin m tt i
-joins-u (m , k) (instEmit (mark stop) _)       i = sd-rep k begin m tt i
-joins-u (m , k) (instEmit (mark outerOpen) _)  i = sd-rep k begin m tt i
-joins-u (m , k) (instEmit (mark outerClose) _) i = sd-rep k begin m tt i
-joins-u (m , k) (instEmit (mark laneStart) _)  i = sd-rep k begin m tt i
-joins-u (m , k) (instEmit (mark (laneDone _)) _)   i = sd-rep k begin m tt i
-joins-u (m , k) (instEmit (mark burstEnd) _)   i = sd-rep k begin m tt i
-joins-u (m , k) (instEmit (mark outerDone) _)  i = sd-rep k begin m tt i
-joins-u (m , k) (instEmit (mark subscribed) _) i = sd-rep k begin m tt i
-joins-u (m , k) (instEmit (mark completed) _)  i = sd-rep k begin m tt i
+  -- THE SCAN SENDS A VALUE, ROUTES, OR A SUBSCRIBE IT READ.
+  react-sends : ∀ op (st : Out B) inp → (∀ {br m n} → inp ≡ just (inj₁ (br , instEmit (mark m) n)) → m ≡ subscribed → P (instEmit (mark m) n))
+              → Sends (proj₂ (react op st inp))
+  react-sends op (s , _) (just (inj₁ (br , instEmit (value v) nm))) _ (here refl) = p-value v nm
+  react-sends op (s , _) (just (inj₁ (br , instEmit (value v) nm))) _ (there ())
+  react-sends op (s , _) (just (inj₁ (br , instEmit (mark m) nm))) u i = onMark-u op br s m nm (u refl) i
+  react-sends op (s , _) (just (inj₂ (ix′ , r))) _ i = unpark-u root (record s { live = setAt ix′ r (Flat.live s) }) i
+  react-sends op (s , _) nothing _ ()
 
--- A reader's step sends routes, or the emit it met.
-join-u : ∀ {X} (β : Bool × (List (IE X) × List (IE X))) (a : AIE X) (b : Bool) {y}
-       → y ∈ (if b then proj₁ (proj₂ (joinStep β a)) else proj₂ (proj₂ (joinStep β a))) → T (undone y) ⊎ proj₂ a ≡ just y
-join-u (true , _)  (r , just e) true  i = inj₁ (joins-u r e i)
-join-u (true , _)  (r , just e) false (here refl) = inj₂ refl
-join-u (true , _)  (r , just e) false (there ())
-join-u (true , _)  ((m , k) , nothing) true i = inj₁ (sd-rep k begin m tt i)
-join-u (true , _)  ((m , k) , nothing) false ()
-join-u (false , _) (r , just e) true ()
-join-u (false , _) (r , just e) false (here refl) = inj₂ refl
-join-u (false , _) (r , just e) false (there ())
-join-u (false , _) (r , nothing) true ()
-join-u (false , _) (r , nothing) false ()
+  joins-u : (r : Routes) (e : IE B) → Sends (joins r e)
+  joins-u (m , k) (instEmit (value _) _) i = sd-rep k (p-begin m) i
+  joins-u (m , k) (instEmit (mark begin) n) i with does (n ≟ᵖ m)
+  ... | true  = sd-rep k (p-begin m) i
+  joins-u (m , k) (instEmit (mark begin) n) () | false
+  joins-u (m , k) (instEmit (mark over) _)       i = sd-rep k (p-begin m) i
+  joins-u (m , k) (instEmit (mark stop) _)       i = sd-rep k (p-begin m) i
+  joins-u (m , k) (instEmit (mark outerOpen) _)  i = sd-rep k (p-begin m) i
+  joins-u (m , k) (instEmit (mark outerClose) _) i = sd-rep k (p-begin m) i
+  joins-u (m , k) (instEmit (mark laneStart) _)  i = sd-rep k (p-begin m) i
+  joins-u (m , k) (instEmit (mark (laneDone _)) _)   i = sd-rep k (p-begin m) i
+  joins-u (m , k) (instEmit (mark burstEnd) _)   i = sd-rep k (p-begin m) i
+  joins-u (m , k) (instEmit (mark outerDone) _)  i = sd-rep k (p-begin m) i
+  joins-u (m , k) (instEmit (mark subscribed) _) i = sd-rep k (p-begin m) i
+  joins-u (m , k) (instEmit (mark completed) _)  i = sd-rep k (p-begin m) i
+
+  -- A reader's step sends routes, or the emit it met.
+  join-u : ∀ (β : Bool × (List (IE B) × List (IE B))) (a : AIE B) (b : Bool) {y}
+         → y ∈ (if b then proj₁ (proj₂ (joinStep β a)) else proj₂ (proj₂ (joinStep β a))) → P y ⊎ proj₂ a ≡ just y
+  join-u (true , _)  (r , just e) true  i = inj₁ (joins-u r e i)
+  join-u (true , _)  (r , just e) false (here refl) = inj₂ refl
+  join-u (true , _)  (r , just e) false (there ())
+  join-u (true , _)  ((m , k) , nothing) true i = inj₁ (sd-rep k (p-begin m) i)
+  join-u (true , _)  ((m , k) , nothing) false ()
+  join-u (false , _) (r , just e) true ()
+  join-u (false , _) (r , just e) false (here refl) = inj₂ refl
+  join-u (false , _) (r , just e) false (there ())
+  join-u (false , _) (r , nothing) true ()
+  join-u (false , _) (r , nothing) false ()
+
+-- Ending no lane.
+module U {B : Set} = Sent {B} (λ y → T (undone y)) (λ _ → tt) (λ _ → tt) (λ _ → tt) (λ _ _ → tt) (λ _ → tt)
+
+-- A subscribe ends no lane.
+u-sub : ∀ {B} {inp : Maybe (Input B)} {br m n} → inp ≡ just (inj₁ (br , instEmit (mark m) n)) → m ≡ subscribed → T (undone {B} (instEmit (mark m) n))
+u-sub _ refl = tt
 
 -- A mark ends no lane at any type, or at every one.
 mark-u : ∀ {A B} m n → T (undone {A} (instEmit (mark m) n)) → T (undone {B} (instEmit (mark m) n))
@@ -276,7 +293,7 @@ render-u N n (true , tick)   env p (() , _)
 react-u : ∀ {B} op (z : Out B) (d : Den (Maybe (Input B))) → Undone (Op.flatMap (mergeᶠ nothing) (λ x → Op.of (proj₂ x)) (Op.scan (react op) z d))
 react-u op z d p r with each-one proj₂ (Op.scan (react op) z d) p r
 ... | _ , x , dx , yi with scan-out (react op) z d p dx
-...   | st , inp , _ , eq = react-sends op st inp (subst (λ w → _ ∈ proj₂ w) eq yi)
+...   | st , inp , _ , eq = U.react-sends op st inp u-sub (subst (λ w → _ ∈ proj₂ w) eq yi)
 
 comb-u : ∀ N n {Δ A B} op (tk : E (IE B ∷ IE B ∷ IE A ∷ Δ) (ℕ × Routes)) (env : DenEnv (IE B ∷ IE B ∷ IE A ∷ Δ)) → Undone (capprox N n (combined op tk) env)
 comb-u N n op tk env = react-u op (flat root 0 0 false false false 0 0 0 0 [] , [])
@@ -372,7 +389,7 @@ elab-undone N n ρ (connected i) env eu p r
          (Op.scan joinStep (true , ([] , [])) (lookup env (ρ (∈-map⁺ AIE i)))) p r
 ... | _ , x , dx , l₁ , _ with merge-out (λ b → Op.of (if b then proj₁ (proj₂ x) else proj₂ (proj₂ x))) (Op.of (true ∷ false ∷ [])) _ l₁
 ...   | _ , b , _ , (l₂ , _) , _ with scan-out joinStep (true , ([] , [])) (lookup env (ρ (∈-map⁺ AIE i))) p dx
-...     | st , a , da , refl with join-u st a b (of-mem _ 0 _ l₂)
+...     | st , a , da , refl with U.join-u st a b (of-mem _ 0 _ l₂)
 ...       | inj₁ u = u
 ...       | inj₂ e = eu i p (subst (λ m → enter (lookup env (ρ (∈-map⁺ AIE i))) p _ (out (proj₁ a , m))) e da)
 elab-undone N zero    ρ (defer l) env eu p (((), _) , _)
@@ -415,8 +432,11 @@ render-u⟦⟧ (false , cdone) env p (() , _)
 render-u⟦⟧ (false , tick)  env p (() , _)
 render-u⟦⟧ (true , tick)   env p (() , _)
 
-ann-uᵃ : ∀ n {Δ A} (s : E Δ (IE A)) (env : DenEnv Δ) → Undone (approx n s env) → AUndone (approx n (annotate s) env)
-ann-uᵃ n s env us p {y = y} rw with map-out′ proj₂ (Op.scan annStep z₀ (approx n (connect (map just s) (concatˢ (connected (here refl)) (of (nothing ∷ [])))) env)) p rw
+-- An annotated source shows the source's emits: what holds of each of
+-- the source's emits holds of each the annotation shows.
+ann-pᵃ : ∀ n {Δ A} (P : IE A → Set) (s : E Δ (IE A)) (env : DenEnv Δ) → (∀ p {k y} → enter (approx n s env) p k (out y) → P y)
+       → ∀ p {k r y} → enter (approx n (annotate s) env) p k (out (r , just y)) → P y
+ann-pᵃ n P s env us p {y = y} rw with map-out′ proj₂ (Op.scan annStep z₀ (approx n (connect (map just s) (concatˢ (connected (here refl)) (of (nothing ∷ [])))) env)) p rw
 ... | x , sx , eq with scan-out annStep z₀ (approx n (connect (map just s) (concatˢ (connected (here refl)) (of (nothing ∷ [])))) env) p sx
 ...   | st , a , ca , eq′ with ann-step st a (trans eq (cong proj₂ eq′))
 ...     | refl with Cat.cat-out (λ c → approx n (if c then connected (here refl) else of (nothing ∷ []))
@@ -426,12 +446,16 @@ ann-uᵃ n s env us p {y = y} rw with map-out′ proj₂ (Op.scan annStep z₀ (
 ...       | inj₂ (_ , (l , _)) with of-mem _ 0 _ l
 ...         | here ()
 ...         | there ()
-ann-uᵃ n s env us p {y = y} rw | x , sx , eq | st , a , ca , eq′ | refl | inj₁ l with hot-out {b = just y} l
+ann-pᵃ n P s env us p {y = y} rw | x , sx , eq | st , a , ca , eq′ | refl | inj₁ l with hot-out {b = just y} l
 ... | _ , (σx , _) , _ , _ with map-out′ just (approx n s env) (p ⊕ (ix 1 ∷ [])) σx
 ...   | _ , sy , refl = us _ sy
 
-ann-u⟦⟧ : ∀ {Δ A} (s : E Δ (IE A)) (env : DenEnv Δ) → Undone (⟦ s ⟧ env) → AUndone (⟦ annotate s ⟧ env)
-ann-u⟦⟧ s env us p {y = y} rw with map-out′ proj₂ (Op.scan annStep z₀ (⟦ connect (map just s) (concatˢ (connected (here refl)) (of (nothing ∷ []))) ⟧ env)) p rw
+ann-uᵃ : ∀ n {Δ A} (s : E Δ (IE A)) (env : DenEnv Δ) → Undone (approx n s env) → AUndone (approx n (annotate s) env)
+ann-uᵃ n = ann-pᵃ n (λ y → T (undone y))
+
+ann-p⟦⟧ : ∀ {Δ A} (P : IE A → Set) (s : E Δ (IE A)) (env : DenEnv Δ) → (∀ p {k y} → enter (⟦ s ⟧ env) p k (out y) → P y)
+        → ∀ p {k r y} → enter (⟦ annotate s ⟧ env) p k (out (r , just y)) → P y
+ann-p⟦⟧ P s env us p {y = y} rw with map-out′ proj₂ (Op.scan annStep z₀ (⟦ connect (map just s) (concatˢ (connected (here refl)) (of (nothing ∷ []))) ⟧ env)) p rw
 ... | x , sx , eq with scan-out annStep z₀ (⟦ connect (map just s) (concatˢ (connected (here refl)) (of (nothing ∷ []))) ⟧ env) p sx
 ...   | st , a , ca , eq′ with ann-step st a (trans eq (cong proj₂ eq′))
 ...     | refl with Cat.cat-out (λ c → ⟦ if c then connected (here refl) else of (nothing ∷ []) ⟧
@@ -441,9 +465,12 @@ ann-u⟦⟧ s env us p {y = y} rw with map-out′ proj₂ (Op.scan annStep z₀ 
 ...       | inj₂ (_ , (l , _)) with of-mem _ 0 _ l
 ...         | here ()
 ...         | there ()
-ann-u⟦⟧ s env us p {y = y} rw | x , sx , eq | st , a , ca , eq′ | refl | inj₁ l with hot-out {b = just y} l
+ann-p⟦⟧ P s env us p {y = y} rw | x , sx , eq | st , a , ca , eq′ | refl | inj₁ l with hot-out {b = just y} l
 ... | _ , (σx , _) , _ , _ with map-out′ just (⟦ s ⟧ env) (p ⊕ (ix 1 ∷ [])) σx
 ...   | _ , sy , refl = us _ sy
+
+ann-u⟦⟧ : ∀ {Δ A} (s : E Δ (IE A)) (env : DenEnv Δ) → Undone (⟦ s ⟧ env) → AUndone (⟦ annotate s ⟧ env)
+ann-u⟦⟧ = ann-p⟦⟧ (λ y → T (undone y))
 
 -- A binder's hot ends no lane where its annotated source ends none.
 hot-u : ∀ {X} (d : Den (AIE X)) {q} → AUndone d → AUndone (hot (Proper (enter d q)))
@@ -474,7 +501,7 @@ elab-undoneᵃ n ρ (connected i) env eu p r
          (Op.scan joinStep (true , ([] , [])) (lookup env (ρ (∈-map⁺ AIE i)))) p r
 ... | _ , x , dx , l₁ , _ with merge-out (λ b → Op.of (if b then proj₁ (proj₂ x) else proj₂ (proj₂ x))) (Op.of (true ∷ false ∷ [])) _ l₁
 ...   | _ , b , _ , (l₂ , _) , _ with scan-out joinStep (true , ([] , [])) (lookup env (ρ (∈-map⁺ AIE i))) p dx
-...     | st , a , da , refl with join-u st a b (of-mem _ 0 _ l₂)
+...     | st , a , da , refl with U.join-u st a b (of-mem _ 0 _ l₂)
 ...       | inj₁ u = u
 ...       | inj₂ e = eu i p (subst (λ m → enter (lookup env (ρ (∈-map⁺ AIE i))) p _ (out (proj₁ a , m))) e da)
 elab-undoneᵃ zero    ρ (defer l) env eu p (() , _)
@@ -505,7 +532,7 @@ elab-undone⟦⟧ ρ (connected i) env eu p r
          (Op.scan joinStep (true , ([] , [])) (lookup env (ρ (∈-map⁺ AIE i)))) p r
 ... | _ , x , dx , l₁ , _ with merge-out (λ b → Op.of (if b then proj₁ (proj₂ x) else proj₂ (proj₂ x))) (Op.of (true ∷ false ∷ [])) _ l₁
 ...   | _ , b , _ , (l₂ , _) , _ with scan-out joinStep (true , ([] , [])) (lookup env (ρ (∈-map⁺ AIE i))) p dx
-...     | st , a , da , refl with join-u st a b (of-mem _ 0 _ l₂)
+...     | st , a , da , refl with U.join-u st a b (of-mem _ 0 _ l₂)
 ...       | inj₁ u = u
 ...       | inj₂ e = eu i p (subst (λ m → enter (lookup env (ρ (∈-map⁺ AIE i))) p _ (out (proj₁ a , m))) e da)
 elab-undone⟦⟧ ρ (defer l) env eu p (from N h , _) = elab-undoneᵃ N ρ (defer l) env eu p (h N ≤-refl)

@@ -18,15 +18,14 @@ open import Induction.WellFounded using (Acc; acc)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Maybe using (nothing; just)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst; trans; cong)
-open import Relation.Nullary using (¬_; yes; no; Dec)
+open import Relation.Nullary using (¬_; yes; no)
 
 open import Tree using (FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; ix; _⊕_; _≟ᵖ_; inside)
-open import denotation.EmissionSet using (EmissionSet; Den; Ev; After; enter; out; end; _≺_; _≼_; module Bounded)
+open import denotation.EmissionSet using (EmissionSet; Den; Ev; After; enter; out; end; _≺_; module Bounded)
 open import denotation.Laws.Worlds using (InvD; InvAt; Ok; W⁼; here; nest⁼; plain-ix; inside-⊑; conv; ⊕-identityʳ; ⊑-refl; ⊑-trans;
-  ⊑-snoc⁺; _⊑_; nest; inW; ⊕-injˡ; world-after; nest-in; ⊑-inside; step; W; ⊑-snoc; ⊑-≼)
-open import denotation.Laws.Modulus using (≺→≼; ≺-irrefl; ≺-ext; ≺-trans; ≼-or-≻; ≼-antisym; ≼-refl; ≼-trans; ≺-≼-≺)
-open import denotation.Laws.Count using (⊑?)
+  ⊑-snoc⁺; _⊑_; nest; inW; ⊕-injˡ; world-after; nest-in; ⊑-inside; step; W; ⊑-snoc)
+open import denotation.Laws.Modulus using (≺→≼; ≺-irrefl; ≺-ext; ≺-trans; ≼-or-≻; ≼-antisym)
 open import denotation.Laws.JoinInv using (end≢out)
 open import denotation.Laws.Nth using (module Nths)
 open import denotation.Laws.BoundedInv using (module BoundedI; end-uniq)
@@ -301,62 +300,6 @@ module Chains {A B H} (d : Den A) (f : A → Den B) (Id : InvD H d) (If : ∀ a 
   base switchᶠ           x l nq = ⊥-elim (nq refl)
   base exhaustᶠ          x l nq = ⊥-elim (nq refl)
   base (mergeᶠ (just n)) x (i , s , sb , r) nq = Down.go n i (<-wellFounded i) sb r nq
-
-  -- A lane ending under `j`, its end's `ix 1` no later than `t`, seated
-  -- at its value's `ix 1` or subscribed off `j`.
-  record Foot (op : FlatOp) (j t : Pos) : Set where
-    field
-      {q₀ c₀} : Pos
-      {a₀}    : A
-      x₀      : O q₀ (out a₀)
-      l₀      : Lane op q₀ a₀ c₀ end
-      under₀  : j ⊑ c₀
-      before₀ : (c₀ ⊕ [ ix 1 ]) ≼ t
-      how₀    : subOf op x₀ l₀ ≡ q₀ ⊕ [ ix 1 ] ⊎ ¬ j ⊑ subOf op x₀ l₀
-
-  -- A QUEUED LANE UNDER `j`, ON NO LANE'S END, HAS A FOOT: down the lane
-  -- index, each lane whose end let the next in ends under `j`, until one
-  -- is seated or subscribed off `j`.
-  queued-foot : ∀ op {q a k e} (x : O q (out a)) (l : Lane op q a k e) → ¬ subOf op x l ≡ q ⊕ [ ix 1 ]
-              → ∀ {j} → j ⊑ subOf op x l → (∀ {q a c} → O q (out a) → Lane op q a c end → ¬ c ⊑ j) → Foot op j (subOf op x l)
-  queued-foot (mergeᶠ nothing)  x l nq = ⊥-elim (nq refl)
-  queued-foot switchᶠ           x l nq = ⊥-elim (nq refl)
-  queued-foot exhaustᶠ          x l nq = ⊥-elim (nq refl)
-  queued-foot (mergeᶠ (just n)) x (i , s , sb , r) nq {j} js ne = go i (<-wellFounded i) sb r nq js
-    where
-      open Bounded n f O using (Sub; room; freed; queued)
-      open BoundedI ok n f If (Id p ok) using (kth-lane; ending)
-      open Nths O using (nth-val)
-
-      go : ∀ i → Acc _<_ i → ∀ {q s a k e} → Sub i q s a → After (f a) s k e → ¬ s ≡ q ⊕ [ ix 1 ] → j ⊑ s → Foot (mergeᶠ (just n)) j s
-      go i _ (_ , room _)    _ nq′ _ = ⊥-elim (nq′ refl)
-      go i _ (_ , freed _ _) _ nq′ _ = ⊥-elim (nq′ refl)
-      go i (acc rs) (ni , queued {c} n≤i qc kc kl nk) r′ _ js′ with kth-lane i kc
-      ... | ending {j′} j<i (qj , aj , sj , nj , stj , ac) refl = pick (sj ≟ᵖ (qj ⊕ [ ix 1 ])) (⊑? j sj)
-        where
-          lj : Lane (mergeᶠ (just n)) qj aj c end
-          lj = j′ , sj , (nj , stj) , ac
-
-          jc : j ⊑ c
-          jc with ⊑-snoc c js′
-          ... | inj₁ le = le
-          ... | inj₂ eq = ⊥-elim (ne (nth-val nj) lj (subst (c ⊑_) (sym eq) (⊑-snoc⁺ c)))
-
-          sc : (c ⊕ [ ix 1 ]) ≼ (c ⊕ [ ix 1 ])
-          sc = ≼-refl {c ⊕ [ ix 1 ]}
-
-          pick : Dec (sj ≡ qj ⊕ [ ix 1 ]) → Dec (j ⊑ sj) → Foot (mergeᶠ (just n)) j (c ⊕ [ ix 1 ])
-          pick (yes se) _      = record { x₀ = nth-val nj ; l₀ = lj ; under₀ = jc ; before₀ = sc ; how₀ = inj₁ se }
-          pick (no _)   (no nj′) = record { x₀ = nth-val nj ; l₀ = lj ; under₀ = jc ; before₀ = sc ; how₀ = inj₂ nj′ }
-          pick (no ns)  (yes js″) =
-            let F = go j′ (rs j<i) (nj , stj) ac ns js″
-                wj : sj ≺ c
-                wj = world-after (InvAt.world (sub-inv (mergeᶠ (just n)) (nth-val nj) lj) (sub-row (mergeᶠ (just n)) (nth-val nj) lj lj))
-                                 (InvAt.real (sub-inv (mergeᶠ (just n)) (nth-val nj) lj) (sub-row (mergeᶠ (just n)) (nth-val nj) lj lj))
-            in record { x₀ = Foot.x₀ F ; l₀ = Foot.l₀ F ; under₀ = Foot.under₀ F
-                      ; before₀ = ≼-trans {Foot.c₀ F ⊕ [ ix 1 ]} {sj} {c ⊕ [ ix 1 ]} (Foot.before₀ F)
-                                    (≺→≼ {sj} {c ⊕ [ ix 1 ]} (≺-≼-≺ {sj} {c} {c ⊕ [ ix 1 ]} wj (⊑-≼ (⊑-snoc⁺ c))))
-                      ; how₀ = Foot.how₀ F }
 
   -- A lane's subscription lies in the merge's world.
   sub-world : ∀ op {q a k e} (x : O q (out a)) (l : Lane op q a k e) → W H p (subOf op x l)
