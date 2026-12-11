@@ -745,7 +745,7 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
           -- So its drop lies under its end.
           past-end : ∀ {y″} → Dropped y″ (pos J) → yE ≺ y″
-          past-end (_ , j′ , pj , _ , loc) with pos-inj j′ J pj
+          past-end (_ , j′ , pj , _ , loc , _) with pos-inj j′ J pj
           ... | same with loc early
           ...   | w′ , yE′ , pE , refl =
             ≼-≺-≺ {yE} {yE′} {yE′ ⊕ (sub w′ ∷ ix 1 ∷ ix 0 ∷ [])} (proj₂ (ann-proper b aE tt) (proj₁ pE)) (≺-ext yE′ (ix 1 ∷ ix 0 ∷ []))
