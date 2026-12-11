@@ -67,8 +67,8 @@ open import simultaneous.HeldBack using (ann-proper; module AnnRun)
 open import simultaneous.LaneFirst using (outside-of; outside-at; pos-inj; SameIx; same)
 open import simultaneous.TrackShows using (pos)
 open import simultaneous.Sends using (w-in)
-open import denotation.Laws.Worlds using (step; here; inW; plain-ix; W⁼; w-up; Plain; ⊕-identityʳ; join)
-open import simultaneous.CombSent using (Closing; c-close; c-done)
+open import denotation.Laws.Worlds using (step; here; inW; plain-ix; W⁼; ⊕-identityʳ; join)
+open import simultaneous.CombSent using (c-close; c-done)
 open import denotation.Laws.Truth using (instant-⊑)
 open import denotation.Read using (Visible)
 import Data.List.Relation.Unary.Any as Any
@@ -78,12 +78,12 @@ open import Relation.Binary.Definitions using (tri<; tri≈; tri>)
 open import Data.Unit using (tt)
 open import Data.Empty using (⊥-elim)
 open import simultaneous.LaneHelp using (empty-at)
-open import denotation.Laws.Worlds using (⊑-snoc; ⊑-cmp; ok-step)
+open import denotation.Laws.Worlds using (⊑-snoc; ⊑-cmp)
 open import simultaneous.HeldBase using (echo-sort)
 open import denotation.Laws using (good-cons)
 open import simultaneous.FlatBegun using (eh-there; echo-trigger)
 open import simultaneous.HeldBase using (FitsS; s-skip; s-pin; s-begin; s-mark; i-skip; i-pin; i-begin; i-mark; fits-or)
-open import simultaneous.Sends using (shape; ashape; w-done; en-lane; en-outer; Ender; Sort; NoWrap; own-clear)
+open import simultaneous.Sends using (shape; ashape; w-done; en-lane; en-outer; Ender; Sort; NoWrap)
 open import Data.List.Relation.Unary.Any using (there)
 open import simultaneous.Sends using (Derives; root-⊑; OwnRow)
 open import denotation.Laws.Worlds using (Disj; timer)
@@ -276,9 +276,9 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
       ... | inj₂ refl = proj₂ ok hv (step (inW (step here plain-ix)) plain-ix) (⊑-inside (⊑-refl (c ⊕ [ ix 1 ])))
       ... | inj₁ hc′  = nh (⊑-trans {h} hc′ (⊑-trans {c} (⊑-snoc⁺ c) (⊑-snoc⁺ p₀)))
 
-      answered : ∀ {e} → Answered e → FitsI k e × ¬ Closes e → ⊥
-      answered an-value (() , _)
-      answered an-end   (() , _)
+      unfit : ∀ {e} → Answered e → FitsI k e × ¬ Closes e → ⊥
+      unfit an-value (() , _)
+      unfit an-end   (() , _)
 
       shown : ∀ {y′ e″} → σ₂ y′ e″ → Visible e″ → h ⊑ y′ → ⊥
       shown r′ v hy′ with close-under r′ v
@@ -286,7 +286,7 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
       ...   | inj₂ ch = proj₂ ok₁ (inj₂ (inj₂ hv)) ww (⊑-inside ch)
       ...   | inj₁ hc with ⊑-snoc c′ hc
       ...     | inj₂ refl = proj₂ ok₁ (inj₂ (inj₂ hv)) ww (⊑-inside (⊑-refl (c′ ⊕ [ sub w ])))
-      ...     | inj₁ hc′  = answered an (outer-echo k hh nh₀ off σc hc′)
+      ...     | inj₁ hc′  = unfit an (outer-echo k hh nh₀ off σc hc′)
 
       go : ∀ e″ → σ₂ y e″ → h ⊑ y → FitsI k e″ × ¬ Closes e″
       go skip    _  _   = i-skip , λ ()

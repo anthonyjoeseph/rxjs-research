@@ -11,8 +11,7 @@ module simultaneous.FlatOwnHeld where
 open import Data.List using (List; _∷_; [_]; []; _++_)
 open import Data.List.Properties using (++-assoc)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-∃++; ∈-++⁻)
-open import Data.Bool using (true; false) renaming (_≟_ to _≟ᵇ_)
-open import Relation.Nullary.Decidable using (decidable-stable)
+open import Data.Bool using (true; false)
 open import simultaneous.Relations using (Met)
 open import simultaneous.LaneFirst using (module LaneFirst)
 open import simultaneous.TrackHeld using (module CombTrack; jt-⊑)
@@ -80,7 +79,6 @@ open import simultaneous.WorldInst using (w-map)
 open import denotation.Read using (Visible)
 open import denotation.EmissionSet using (Den)
 import denotation.Laws.Worlds as Wl
-open import denotation.Laws.Worlds using (W)
 import Data.Nat as ℕ
 import Data.Nat.Properties as ℕP
 open import Relation.Binary.Definitions using (tri<; tri≈; tri>)
@@ -141,8 +139,8 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   ...   | here refl = _ , [] , rx , _ , refl , nj
   ...   | there m″  = ⊥-elim (nj m″)
 
-  f≢t : false ≡ true → ⊥
-  f≢t ()
+  unheld : ∀ {b} → b ≡ false → b ≡ true → ⊥
+  unheld refl ()
 
   -- A count of its own name, open, holds that name.
   holds-of : ∀ {n r} → proj₁ r ≡ n → (proj₂ r ≡ 0 → ⊥) → holds n r ≡ true
@@ -716,8 +714,8 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   held-holds : ∀ {h} (hr : HeldRow eh p h) → ∀ {e₁ q x} → (HeldRow.g hr ⊕ [ sub e₁ ]) ⊑ q → M q (out x)
              → (B : BeginReport hr q) → Emit hr → Keeping (BeginReport.ya B ⊕ [ sub (BeginReport.J B) ]) q
   held-holds hr hz mq B ao rx₀ mx ti qi at _ af _ =
-    f≢t (trans (sym af) (subst (λ n → anyHolds n (Flat.live (St rx₀)) ≡ true) (sym at)
-      (open-holds hr mq B rx₀ mx ti qi (report-open hr hz B ao rx₀ mx ti qi))))
+    unheld af (subst (λ n → anyHolds n (Flat.live (St rx₀)) ≡ true) (sym at)
+      (open-holds hr mq B rx₀ mx ti qi (report-open hr hz B ao rx₀ mx ti qi)))
 
   -- THE HELD END'S DROP LIES PAST IT: the drops read the binder before
   -- its end, past its begin's report (`BeginReport.early`), so under it.
@@ -739,8 +737,8 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                → anyHolds (Flat.at (St rx₀)) (Flat.live (St rx₀)) ≡ false
                → Nl.¬ Nl.¬ Σ Pos λ z → Σ _ (λ e → (z , e) ∈ rx₀) × HeldRow.g hr ≺ z
   end-reported hr {q = q} hz mq B ee rx₀ mx ti qi at af κ =
-    f≢t (trans (sym af) (subst (λ n → anyHolds n (Flat.live (St rx₀)) ≡ true) (sym at)
-      (open-holds hr mq B rx₀ mx ti qi λ li r0 → open-end (last-report hr B rx₀ mx ti qi li) r0)))
+    unheld af (subst (λ n → anyHolds n (Flat.live (St rx₀)) ≡ true) (sym at)
+      (open-holds hr mq B rx₀ mx ti qi λ li r0 → open-end (last-report hr B rx₀ mx ti qi li) r0))
     where
       open-end : ∀ {r} → Σ Pos (λ z → (z , out (just (inj₂ (pos (HeldRow.k hr) , r)))) ∈ rx₀
                    × (BeginReport.ya B ⊕ [ sub (BeginReport.J B) ]) ≼ z × z ≺ q
