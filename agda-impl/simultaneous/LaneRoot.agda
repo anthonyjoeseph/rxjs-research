@@ -20,7 +20,7 @@ open import Data.Unit using (⊤; tt)
 open import Data.Bool using (T; true; false; _∨_)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; cong₂; subst)
-open import Relation.Nullary using (¬_; yes; no)
+open import Relation.Nullary using (¬_; yes; no; Dec)
 
 open import Tree using (Obs; FlatOp)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_; _∙_; cascade; fired; _▸_; instant)
@@ -346,22 +346,16 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       iZ : instant (y ⊕ [ sub LS.J ]) ≡ cascade t e l′
       iZ = trans (cong instant (proj₂ rE)) (trans (instant-⊕ yE (proj₁ rE)) iE)
 
-  -- A LANE'S VALUE IN ITS SUBSCRIBE BURST, SUBSCRIBED AT ITS VALUE, UNDER
-  -- A BINDER TIMER'S END, PAST THAT BINDER'S DROP, OF THE DROPPED INSTANT,
-  -- outside the exempt instants: the value lies under the end too, the
-  -- binder's rows lying off the outer's world; its `outerOpen` was met
-  -- before the drop, which then holds the lane's route, or past it.
-  burst-sync-dropped : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → LRow x
+  -- `burst-sync-dropped`'s cases, split by a left-hand side.
+  sync-cut : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → LRow x
                      → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → Sync (sub-at xo l) y
                      → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
                      → ∀ {X} (J : X ∈ Γ) {t e l′} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l′)
                      → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → Rl (y ⊕ [ sub LS.J ]) yE → instant yE ≡ cascade t e l′
                      → ∀ {yD eD} → (yD , eD) ∈ rx₀ → yE ≺ yD
-                     → ∀ {n} → nameOf (y ⊕ [ sub LS.J ]) ≡ n → Dry (St rx₀) n → Earlier rx₀ (r₁ ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) n (y ⊕ [ sub LS.J ]) → ⊥
-  burst-sync-dropped rx₀ r₁ mt lr {Q} xo l sy nx J w aE rE iE yi ey nq d ihE with sub-at xo l ≟ᵖ (Q ⊕ [ ix 1 ])
-  ... | no nq′ = queued-dropped rx₀ r₁ mt lr xo l nq′ sy nx J w aE rE iE yi ey nq d ihE
-  burst-sync-dropped rx₀ r₁ {y} {x} {r₂} mt lr xo l sy nx J w {yE} aE rE iE {yD} yi ey {n} nq d _ | yes sq with ro-row xo
-  ...   | r , _ , σr , refl = room-opened (rx₀ ++ r₁) mt xo l sq sy λ oa → split (++⁻ rx₀ oa)
+                     → ∀ {n} → nameOf (y ⊕ [ sub LS.J ]) ≡ n → Dry (St rx₀) n → Earlier rx₀ (r₁ ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) n (y ⊕ [ sub LS.J ]) → Dec (sub-at xo l ≡ Q ⊕ [ ix 1 ]) → (Σ Pos λ r → Σ _ λ n → σ₁ r (out (instEmit (value a′) n)) × Q ≡ ro-at r) → ⊥
+  sync-cut rx₀ r₁ mt lr xo l sy nx J w aE rE iE yi ey nq d ihE (no nq′) _ = queued-dropped rx₀ r₁ mt lr xo l nq′ sy nx J w aE rE iE yi ey nq d ihE
+  sync-cut rx₀ r₁ {y} {x} {r₂} mt lr xo l sy nx J w {yE} aE rE iE {yD} yi ey {n} nq d _ (yes sq) (r , _ , σr , refl) = room-opened (rx₀ ++ r₁) mt xo l sq sy λ oa → split (++⁻ rx₀ oa)
     where
       Z = y ⊕ [ sub LS.J ]
 
@@ -398,6 +392,21 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       ... | _ , xi , (_ , r′ , _ , σr′ , eq , refl) with ro-inj r r′ eq
       ...   | refl with ∈-∃++ xi
       ...     | xs , ys , e₁ = [ off-σ₁ σr J aE , opened xs ys σr′ e₁ ]′ (⊑-cmp r yE rZ rE)
+
+  -- A LANE'S VALUE IN ITS SUBSCRIBE BURST, SUBSCRIBED AT ITS VALUE, UNDER
+  -- A BINDER TIMER'S END, PAST THAT BINDER'S DROP, OF THE DROPPED INSTANT,
+  -- outside the exempt instants: the value lies under the end too, the
+  -- binder's rows lying off the outer's world; its `outerOpen` was met
+  -- before the drop, which then holds the lane's route, or past it.
+  burst-sync-dropped : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → LRow x
+                     → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → Sync (sub-at xo l) y
+                     → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
+                     → ∀ {X} (J : X ∈ Γ) {t e l′} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l′)
+                     → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → Rl (y ⊕ [ sub LS.J ]) yE → instant yE ≡ cascade t e l′
+                     → ∀ {yD eD} → (yD , eD) ∈ rx₀ → yE ≺ yD
+                     → ∀ {n} → nameOf (y ⊕ [ sub LS.J ]) ≡ n → Dry (St rx₀) n → Earlier rx₀ (r₁ ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) n (y ⊕ [ sub LS.J ]) → ⊥
+  burst-sync-dropped rx₀ r₁ mt lr {Q} xo l sy nx J w aE rE iE yi ey nq d ihE =
+    sync-cut rx₀ r₁ mt lr xo l sy nx J w aE rE iE yi ey nq d ihE (sub-at xo l ≟ᵖ (Q ⊕ [ ix 1 ])) (ro-row xo)
 
   -- A LANE'S VALUE IN ITS SUBSCRIBE BURST UNDER A BINDER TIMER'S END,
   -- PAST THAT BINDER'S DROP, OF THE DROPPED INSTANT, outside the exempt
