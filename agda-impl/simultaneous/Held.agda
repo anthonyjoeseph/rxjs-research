@@ -51,7 +51,7 @@ open import Relation.Binary.PropositionalEquality using (subst)
 open import denotation.Laws.Worlds using (⊕-assoc)
 open import denotation.EmissionSet using (_≺_)
 open import simultaneous.ConnOwn using (own-conn; own-conn-h)
-open import simultaneous.TrigOwn using (own-trigger)
+open import simultaneous.TrigOwn using (own-trigger; own-held-trigger)
 open import simultaneous.FlatOwn using (module OwnComb)
 open import simultaneous.FlatOwnHeld using (module OwnCombH)
 open import simultaneous.HeldFormers using (held-cold; held-map; held-scan; held-takeWhile)
@@ -242,6 +242,7 @@ own-held-flatMap m ρ op f s hs hf env cs g eh p ok fr ep =
                                     (Adm.step (adm-∪ {t = σ₀} (fresh-adm eh)) ok₀ (Adm.bare (fresh-adm eh) fr λ ()) plain-ix) (early-inst [ ix 1 ] ep₀))
                                   (proj₁ r) sh)
             L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
+            (own-held-trigger m ρ s env cs p g ok ep eh fr (IH.own-held (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) (eh-there σ₀ eh)))
 
 -- WHAT A FLATMAP OWNS of a held binder's instant: its scan's, read past
 -- the connects that share its outer.

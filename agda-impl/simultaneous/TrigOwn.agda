@@ -19,7 +19,7 @@ import Relation.Nullary as Nl
 open import Tree using (Obs; flatMap; mergeᶠ; empty; of)
 open import denotation.Position using (root; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (hot; enter; Proper; DenEnv)
+open import denotation.EmissionSet using (hot; enter; Proper; DenEnv; EmissionSet)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; W; W⁼; world-after; _⊑_; ⊑-inside; ⊑-cmp; ⊑-trans; ⊑-snoc; ⊑-snoc⁺;
   ⊑-refl; ⊑-≼; ok-step; ⊕-injˡ; ⊕-injʳ; ⊕-assoc; ⊕-identityʳ; inW; step; join; plain-ix; plain-last; plain-sub; step≢root; lead; l-root; l-in; l-hot;
   shape; sh-root; sh-plain; sh-sub; sh-timer) renaming (here to here⁼)
@@ -33,9 +33,17 @@ open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldTrigger using (module Trig; module Cat; module Spots)
 open import simultaneous.ReaderMoves using (off-world; sub≢ix; sub≢last; sub-up; reader-moves)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.HeldBase using (EnvHeld; Fresh; Own; OwnD; Leaves; lv-out; lv-end; ann-hot-end; fresh-adm)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; Own; OwnD; Leaves; lv-out; lv-end; ann-hot-end; fresh-adm; OwnH; OwnHD; HeldRow; Prior; prior-sub)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; elab; srcLane)
+
+-- A held row, for an environment with a hot more and a subscription below.
+row-trig : ∀ {Γ Δ X} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y ∈ Δ} {env : DenEnv Δ} {cs} {eh : EnvHeld ρ env cs} (t : EmissionSet X) {s s′ h} ys
+         → s′ ≡ s ⊕ ys → HeldRow eh s h → HeldRow (eh-there t eh) s′ h
+row-trig t {s} {s′} {h} ys eq hr = record
+  { k = HeldRow.k hr ; g = HeldRow.g hr ; row = HeldRow.row hr ; g-hot = inj₂ (HeldRow.g-hot hr) ; e₀ = HeldRow.e₀ hr ; under = HeldRow.under hr
+  ; before = subst (λ z → Prior z h) (sym eq) (prior-sub {s} {h} ys (HeldRow.before hr))
+  ; owns   = λ gl sg lv k → HeldRow.owns hr gl sg lv λ (yb , a , b , c , d , e) → k (yb , a , b , c , subst (λ z → Prior z yb) (sym eq) (prior-sub {s} {yb} ys d) , e) }
 
 -- THE TRIGGER OWNS WHAT ITS SOURCE OWNS: its visible rows are its second
 -- lane's, the source, subscribed at `s₁`, and a reader of the flatMap's
@@ -95,6 +103,47 @@ module TrigOwn (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
       ... | inj₁ hs = ⊥-elim (nr hs)
       ... | inj₂ v  = v
 
+  -- So for a held row, whose join lies under no hot row either.
+  own-h : OwnHD (eh-there σ₀ eh) (ev m (elab (λ i → there (ρ i)) s) env′) → OwnH eh Ct.C p
+  own-h od Js {h} aH hr {e₁} w lt {y} {e} hy ry lv x nx κ =
+    od s₁ ok₁ fr₁ ep₁ Js aH (row-trig σ₀ (ix 1 ∷ last ∷ sub sb ∷ ix 1 ∷ []) eq-s₁ hr) w₁ lt hy (trans ry (sym rs₁)) lv y₁ nx
+      λ (yb , xb , yby , ybh , kp) → κ (yb , Ct.lift xb , yby , ybh , λ r₁ r₂ mt → kp r₁ r₂ (Ct.back mt))
+    where
+      gr = HeldRow.g hr
+      y₁ = rw lv x
+      hv : Hots env gr
+      hv = HeldRow.g-hot hr
+      wj : W (Hots env) p (gr ⊕ [ sub e₁ ])
+      wj = join (inj₁ hv) w lt
+      rp = proj₁ ok
+
+      off : ∀ {v} → W (Hots env) p v → Nl.¬ (gr ≡ v)
+      off v refl = proj₂ ok hv v (⊑-inside (⊑-refl gr))
+
+      w₁₁ : W (Hots env) p (p ⊕ [ ix 1 ])
+      w₁₁ = step here⁼ plain-ix
+      wₑ : W (Hots env) p ((p ⊕ [ ix 1 ]) ⊕ [ last ])
+      wₑ = step (inW w₁₁) plain-last
+
+      under-e : Nl.¬ ((gr ⊕ [ sub e₁ ]) ⊑ ((p ⊕ [ ix 1 ]) ⊕ [ last ]))
+      under-e he = off-world rp w lt (sub-up gr p (sub-up gr (p ⊕ [ ix 1 ]) he sub≢last) sub≢ix)
+
+      nh : ∀ {h′} → Hots env′ h′ → (gr ⊕ [ sub e₁ ]) ⊑ h′ → ⊥
+      nh (inj₁ (_ , x₀)) le = under-e (subst ((gr ⊕ [ sub e₁ ]) ⊑_) (empty-row m env (p ⊕ [ ix 1 ]) (proj₁ x₀)) le)
+      nh (inj₂ hv′)      le = proj₂ ok hv′ wj (⊑-inside le)
+
+      nr : Nl.¬ ((gr ⊕ [ sub e₁ ]) ⊑ s₁)
+      nr hs with ⊑-snoc cb hs
+      ... | inj₂ eq = sub≢ix (⊕-injʳ gr cb eq)
+      ... | inj₁ hc with ⊑-snoc ((p ⊕ [ ix 1 ]) ⊕ [ last ]) hc
+      ...   | inj₂ eq = off wₑ (⊕-injˡ gr ((p ⊕ [ ix 1 ]) ⊕ [ last ]) eq)
+      ...   | inj₁ he = under-e he
+
+      w₁ : W⁼ (Hots env′) s₁ e₁
+      w₁ with reader-moves (inW (InvAt.world I₁ y₁)) hy nh
+      ... | inj₁ hs = ⊥-elim (nr hs)
+      ... | inj₂ v  = v
+
 own-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
             → (g : GoodEnv env) → Ok (Hots env) p → Early p → (eh : EnvHeld ρ env cs) → Fresh eh p
             → let σ₀ = Proper (enter (ev m empty env) (p ⊕ [ ix 1 ])) in
@@ -104,3 +153,13 @@ own-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ)
                      p
 own-trigger nothing  ρ s env cs p g ok ep eh fr od = TrigOwn.own nothing ρ s env cs p g ok ep eh fr od
 own-trigger (just n) ρ s env cs p g ok ep eh fr od = TrigOwn.own (just n) ρ s env cs p g ok ep eh fr od
+
+own-held-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
+                 → (g : GoodEnv env) → Ok (Hots env) p → Early p → (eh : EnvHeld ρ env cs) → Fresh eh p
+                 → let σ₀ = Proper (enter (ev m empty env) (p ⊕ [ ix 1 ])) in
+                   OwnHD (eh-there σ₀ eh) (ev m (elab (λ i → there (ρ i)) s) (hot σ₀ ∷ env))
+                 → OwnH eh (enter (ev m (flatMap (mergeᶠ (just 1)) (λ c → srcLane ρ s c) (of (true ∷ false ∷ []))) (hot σ₀ ∷ env))
+                                 ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ]))
+                          p
+own-held-trigger nothing  ρ s env cs p g ok ep eh fr od = TrigOwn.own-h nothing ρ s env cs p g ok ep eh fr od
+own-held-trigger (just n) ρ s env cs p g ok ep eh fr od = TrigOwn.own-h (just n) ρ s env cs p g ok ep eh fr od

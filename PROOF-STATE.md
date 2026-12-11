@@ -28,13 +28,14 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 #### THE FLATMAP'S HELD ROW
 
-A flatMap's scan source row under a join of a held row follows a branch's
-begin before the older end. Open: a lane subscribed past the end, and the
-outer's routes the scan parks while the row's binder holds the instant
-(`SObs.cut`). Untried. Settled by bodies over `m-begun`'s dispatch, or a
+A flatMap's lane row, or its lanes' or closer's end, under a join of a
+held row follows a branch's begin before the older end. Open: a lane
+subscribed past the end, and the outer's routes the scan parks while the
+row's binder holds the instant (`SObs.cut`). Untried. Settled by bodies
+copying `OwnComb`'s lane and end arms over the trigger's held own, or a
 lane woken by the row whose count falls to nothing first.
 
-Members: `src-begun-h`, `end-begun-h`.
+Members: `lane-begun-h`, `lanes-end-h`, `close-end-h`.
 
 #### THE READER'S HELD ROW
 
