@@ -37,11 +37,12 @@ Members: `held-lane-origin`, `held-queue-origin`.
 
 #### THE HELD BINDER'S REPORT
 
-The binder's count still open at its last report before a row under the
-held row's join. Untried. Settled by a body over `HeldRow.owns`'s count
-conjunct, read through the annotation's routes, or a report between.
+A held binder's report at or past its begin's, before a row under the
+held row's join, holds a route; and no drop of it comes first. Untried.
+Settled by a body over `HeldRow.owns`'s count conjunct, read through the
+annotation's routes; the drop when the held row is the binder's end.
 
-Members: `report-open`.
+Members: `held-count`, `held-undropped`.
 
 #### THE PARTS AT THE TREE'S BOUNDARIES
 
