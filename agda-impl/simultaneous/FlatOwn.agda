@@ -133,7 +133,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
                → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) (y₀ ⊕ [ sub LS.J ]) → Nl.¬ Nl.¬ Begun h (y₀ ⊕ [ sub LS.J ])
       queue-out : ∀ {Q a′ y x} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) (ns : Nl.¬ sub-at xo l ≡ Q ⊕ [ ix 1 ])
                 → σ₃ y (out x) → (u ⊕ [ sub e₁ ]) ⊑ sub-at xo l → (u ⊕ [ sub e₁ ]) ⊑ (y ⊕ [ sub LS.J ]) → rootOf y ≡ rootOf p
-                → M (y ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x)))) → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) (y ⊕ [ sub LS.J ])
+                → M (y ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x)))) → LRow x → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) (y ⊕ [ sub LS.J ])
                 → W⁼ BH (sub-at (Queue.x₀ xo l ns) (Queue.ld₀ xo l ns)) e₁ → Nl.¬ Nl.¬ Begun h (y ⊕ [ sub LS.J ])
 
     Z : Pos
@@ -296,10 +296,10 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   own-queued : ∀ {Q a′ y x} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → (ns : Nl.¬ sub-at xo l ≡ Q ⊕ [ ix 1 ]) → σ₃ y (out x)
              → ∀ {Y} (Js : Y ∈ Γ) {h} → (F : Foot Js h)
              → (Foot.Z F) ⊑ sub-at xo l → (Foot.Z F) ⊑ (y ⊕ [ sub LS.J ]) → rootOf y ≡ rootOf p
-             → M (y ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x))))
+             → M (y ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x)))) → LRow x
              → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) (y ⊕ [ sub LS.J ]) → Nl.¬ Nl.¬ Begun h (y ⊕ [ sub LS.J ])
-  own-queued {y = y} xo l ns σy Js F hq hz ry mq nx =
-    [ (λ hs → ⊥-elim (base-off hs)) , Foot.queue-out F xo l ns σy hq hz ry mq nx ]′ (reader-moves (inW (lane-reads B.x₀ B.ld₀)) hz₀ nh)
+  own-queued {y = y} xo l ns σy Js F hq hz ry mq sx nx =
+    [ (λ hs → ⊥-elim (base-off hs)) , Foot.queue-out F xo l ns σy hq hz ry mq sx nx ]′ (reader-moves (inW (lane-reads B.x₀ B.ld₀)) hz₀ nh)
     where
       open QueueAt (Foot.bh F) xo l ns hq ry
 
@@ -342,7 +342,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
         where
           seat : Nl.Dec (sub-at xo l ≡ Q ⊕ [ ix 1 ]) → Nl.¬ Nl.¬ Begun h (y₀ ⊕ [ sub LS.J ])
           seat (Nl.yes se) = own-seated xo l se Js aH F hq hz ry₀ mq nx
-          seat (Nl.no ns)  = own-queued xo l ns σy₀ Js F hq hz ry₀ mq nx
+          seat (Nl.no ns)  = own-queued xo l ns σy₀ Js F hq hz ry₀ mq sx nx
       go xo rn l nc hz₀ ry₀ (inj₂ w′) = Foot.lane-out F xo rn l nc hz₀ ry₀ w′ σy₀ mq sx nx
 
   -- A LANE QUEUED AT ANOTHER LANE'S END, SUBSCRIBED UNDER A JOIN OF A
@@ -395,9 +395,9 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   queue-end : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
             → ∀ {Q a′ y x} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) (ns : Nl.¬ sub-at xo l ≡ Q ⊕ [ ix 1 ])
             → σ₃ y (out x) → (h ⊕ [ sub e₁ ]) ⊑ sub-at xo l → (h ⊕ [ sub e₁ ]) ⊑ (y ⊕ [ sub LS.J ]) → rootOf y ≡ rootOf p
-            → M (y ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x)))) → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) (y ⊕ [ sub LS.J ])
+            → M (y ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x)))) → LRow x → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) (y ⊕ [ sub LS.J ])
             → W⁼ BH (sub-at (Queue.x₀ xo l ns) (Queue.ld₀ xo l ns)) e₁ → Nl.¬ Nl.¬ Begun h (y ⊕ [ sub LS.J ])
-  queue-end Js {h} aH {e₁} w lt {y = y} xo l ns σy hq hz ry mq nx w′ =
+  queue-end Js {h} aH {e₁} w lt {y = y} xo l ns σy hq hz ry mq _ nx w′ =
     queue-owned Js aH bu (ann-hot-end eh Js aH) w lt (own-cs-free Js aH w lt) xo l ns σy hq hz ry mq nx
       (lane-own-done B.x₀ B.ld₀ Js aH w′ lt hz₀ rs B.ld₀ (λ e → nx (exI-root (trans rw (sym (trans (rootOf-ext y [ sub LS.J ]) ry))) e)))
     where

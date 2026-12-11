@@ -35,15 +35,16 @@ that subscribed it, or such a lane whose outer begins only past the end.
 
 Members: `held-lane-origin`, `held-queue-origin`.
 
-#### THE HELD BINDER'S REPORT
+#### THE HELD BINDER'S END
 
-The binder's annotated begin of the row's instant, past the subscription
-and wholly before the end; its count still open at its last report before
-a row under the held row's join. Untried. Settled by bodies over
-`HeldRow.owns` (no Leaves row of the binder need lie under the held row),
-or a binder report between.
+A lane row under a join of a held binder's end, past the binder's drop,
+keeps a begin from before the older end. Untried. Likely route: a lane
+reading the binder joins it at the latest at its `nothing` row, before
+the drop, re-beginning the binder's routes (`joinStep`), so the count
+kept up to that join stays open to the row. Refuted by a lane woken at
+the end that never read the binder.
 
-Members: `held-ann`, `report-open`.
+Members: `held-end-begun`.
 
 #### THE PARTS AT THE TREE'S BOUNDARIES
 

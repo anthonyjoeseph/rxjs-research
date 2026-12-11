@@ -13,7 +13,7 @@ import Data.List as L
 open import Data.List using (List; []; _∷_; _++_; [_])
 open import Data.List.Properties using (++-assoc; ++-identityʳ; ∷-injective)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Binary.Prefix.Heterogeneous using ([]; _∷_)
 open import Data.Maybe using (just; nothing)
@@ -29,7 +29,7 @@ open import denotation.Position using (Pos; Path; root; _≟ᵖ_; _⊕_)
 open import denotation.Events using (Timeline; fresh; <ᵖ-between)
 open import denotation.EmissionSet using (EmissionSet; Den; Ev; out; end; skip; pin; _≺_; _≼_)
 open import denotation.Laws.Modulus using (≺-irrefl; ≼-split; ≺-ext; ≼-trans; ≺→≼; ≼-refl)
-open import denotation.Laws.Worlds using (InvAt; ⊕-identityʳ)
+open import denotation.Laws.Worlds using (InvAt; ⊕-identityʳ; ⊑-cmp)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
@@ -345,3 +345,80 @@ module Holds {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
   ann-routing : ∀ {h r m n} → Ann b h (out (r , just (instEmit (mark m) n))) → Routing m
   ann-routing ah with ann-row b ah
   ... | pr , _ , _ , mt , _ , _ , ann-just = Held.routing HS (proj₁ (run-row mt (∈-++⁺ʳ pr (here refl))))
+
+  -- Two rows of the source at or above one position are one row: the
+  -- source is flat.
+  src-one : ∀ {u v x e e′} → Src b u e → Src b v e′ → Rl x u → Rl x v → u ≡ v
+  src-one {u} {v} su sv xu xv with ⊑-cmp u v xu xv
+  ... | inj₁ ([] , eq)       = sym (trans eq (⊕-identityʳ u))
+  ... | inj₁ (_ ∷ _ , refl)  = ⊥-elim (InvAt.flat IS su sv)
+  ... | inj₂ ([] , eq)       = trans eq (⊕-identityʳ v)
+  ... | inj₂ (_ ∷ _ , refl)  = ⊥-elim (InvAt.flat IS sv su)
+
+  -- A shown row's row leaves the count as it was, and begins nothing.
+  kind-cnt : ∀ (pre : List Row) {w e} → Kind e → cnt (pre ++ [ (w , e) ]) ≡ cnt pre
+  kind-cnt pre {w} (k-value {a} {j}) = from-++ r₀ pre [ (w , out (instEmit (value a) j)) ]
+  kind-cnt pre {w} k-end             = from-++ r₀ pre [ (w , end) ]
+
+  -- A cut of a run before its last row is a cut of the run before it.
+  init-cut : ∀ {A : Set} (xs : List A) {a ys z zs} → xs ++ [ a ] ≡ ys ++ z ∷ zs → Σ (List A) λ ws → xs ≡ ys ++ ws
+  init-cut []       {ys = []}        refl = [] , refl
+  init-cut []       {ys = _ ∷ []}    ()
+  init-cut []       {ys = _ ∷ _ ∷ _} ()
+  init-cut (x ∷ xs) {ys = []}        refl = x ∷ xs , refl
+  init-cut (x ∷ xs) {ys = y ∷ ys}    eq with ∷-injective eq
+  ... | refl , eq′ = let (ws , e) = init-cut xs {ys = ys} eq′ in ws , cong (x ∷_) e
+
+  -- A BINDER HOLDS AN INSTANT FROM AN ANNOTATED BEGIN AT EACH LATER
+  -- ANNOTATED ROW UP TO A SHOWN ONE, when the source's count never falls
+  -- to nothing past that begin before the shown row's own row: `Walk`,
+  -- the shown row's run its run, needing no exemption.
+  ann-held : ∀ {yf rf n yb ya a yr ar g₀ e}
+           → Ann b yf (out (rf , just (instEmit (mark begin) n))) → Rl yf yb → Src b yb (out (instEmit (mark begin) n))
+           → Ann b ya (out a) → yf ≼ ya → ya ≼ yr → Ann b yr (out ar) → Vis ar → Rl yr g₀ → Src b g₀ e
+           → (∀ rs₁ rs₂ → Met (Src b) ((rs₁ ++ rs₂) ++ [ (g₀ , e) ]) → proj₂ (cnt rs₁) ≡ 0
+               → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
+           → holds n (routes-past a) ≡ true
+  ann-held {yf} {rf} {n} {yb} {ya} {ra , ma} {yr} {rr , mr} {g₀} {e} af fb sb aa fa ay ar vr rg sg nz
+    with ann-row b af | ann-row b aa | ann-row b ar
+  ... | pf , wf , _ , mtf , cf , lf , ann-just | pa , wa , ea , mta , ca , la , ea′ | pr , wr , er , mtr , cr , lr , er′
+    with src-one sb (proj₁ (run-row mtf (∈-++⁺ʳ pf (here refl)))) fb lf
+       | src-one sg (proj₁ (run-row mtr (∈-++⁺ʳ pr (here refl)))) rg lr
+  ... | refl | refl
+    with in-order mtf mta lf la fa | in-order mta mtr la lr ay
+  ...   | M , eM | N , eN =
+    subst (λ r → holds n r ≡ true) (sym (past-cnt {pre = pa} {w = wa} ca ea′))
+      (subst (λ l → holds n (cnt l) ≡ true) (sym eM)
+        (Walk.walk {n = n} {q = yb} mtr fin Rf M (trans eN (cong (_++ N) eM)) (∈-++⁺ʳ pf (here refl)) hRf))
+    where
+      Rf = pf ++ [ (yb , out (instEmit (mark begin) n)) ]
+
+      hRf : holds n (cnt Rf) ≡ true
+      hRf = let (k , ce) = beg-open {X} rf n
+            in subst (λ c → holds n c ≡ true) (trans (sym ce) (past-cnt {pre = pf} {w = yb} cf ann-just)) (holds-suc n k)
+
+      ke : Kind er
+      ke = kind vr er′
+
+      ee : e ≡ er
+      ee = InvAt.func IS sg (proj₁ (run-row mtr (∈-++⁺ʳ pr (here refl))))
+
+      not-begin : ∀ {k w} {e′ : Ev (IE X)} → Kind e′ → _≡_ {A = Row} (yb , out (instEmit (mark begin) k)) (w , e′) → ⊥
+      not-begin k-value ()
+      not-begin k-end   ()
+
+      fin : ∀ r₁ r₂ → pr ++ [ (g₀ , er) ] ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0 → proj₁ (cnt r₁) ≡ n
+          → (yb , out (instEmit (mark begin) n)) ∈ r₁ → ⊥
+      fin r₁ [] eq z nm′ bi with ∈-++⁻ pr (subst ((yb , out (instEmit (mark begin) n)) ∈_) (sym (trans eq (++-identityʳ r₁))) bi)
+      ... | inj₂ (here ne) = not-begin ke ne
+      ... | inj₁ bp =
+        nz pr [] (subst (λ l → Met (Src b) (l ++ [ (g₀ , e) ])) (sym (++-identityʳ pr)) (subst (λ e′ → Met (Src b) (pr ++ [ (g₀ , e′) ])) (sym ee) mtr))
+           (trans (cong proj₂ (sym c≡)) z)
+           (subst (λ m → (yb , out (instEmit (mark begin) m)) ∈ pr) (sym (trans (cong proj₁ (sym c≡)) nm′)) bp)
+        where
+          c≡ : cnt r₁ ≡ cnt pr
+          c≡ = trans (cong cnt (sym (trans eq (++-identityʳ r₁)))) (kind-cnt pr ke)
+      fin r₁ (x ∷ xs) eq z nm′ bi =
+        let (ws , pe) = init-cut pr eq
+        in nz r₁ ws (subst (λ l → Met (Src b) (l ++ [ (g₀ , e) ])) pe (subst (λ e′ → Met (Src b) (pr ++ [ (g₀ , e′) ])) (sym ee) mtr)) z
+              (subst (λ m → (yb , out (instEmit (mark begin) m)) ∈ r₁) (sym nm′) bi)
