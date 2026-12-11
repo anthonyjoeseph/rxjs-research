@@ -529,7 +529,7 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   -- rest split around it: matched under no context but `P`'s.
   outer-cut : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z n} → (Z , out (just (inj₁ (outerB , instEmit (mark outerOpen) n)))) ∈ rest
             → (P : Pos → Set) → P Z
-            → (∀ r₁′ {r₂′ r a} → Met M (rx₀ ++ r₁′ ++ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , opening {A} {B} (instEmit (value a) n))))) ∷ r₂′)
+            → (∀ r₁′ {r₂′ r a} → Met M (rx₀ ++ r₁′ ++ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n)))) ∷ r₂′)
                → σ₁ r (out (instEmit (value a) n)) → P (r ⊕ [ sub OS.J ]) → ⊥) → ⊥
   outer-cut rx₀ mx zi P pz k with open-row mx (∈-++⁺ʳ rx₀ zi) | ∈-∃++ zi
   ... | _ , _ , _ , σr , refl , refl , refl | r₁′ , _ , refl = k r₁′ mx σr pz
@@ -537,7 +537,7 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   -- An outer's completion in a run's rest, likewise.
   done-cut : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z n} → (Z , out (just (inj₁ (outerB , instEmit (mark completed) n)))) ∈ rest
            → (P : Pos → Set) → P Z
-           → (∀ r₁′ {r₂′ r} → Met M (rx₀ ++ r₁′ ++ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , opening {A} {B} (instEmit (mark completed) n))))) ∷ r₂′)
+           → (∀ r₁′ {r₂′ r} → Met M (rx₀ ++ r₁′ ++ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark completed) n)))) ∷ r₂′)
               → σ₁ r (out (instEmit (mark completed) n)) → P (r ⊕ [ sub OS.J ]) → ⊥) → ⊥
   done-cut rx₀ mx zi P pz k with done-row mx (∈-++⁺ʳ rx₀ zi) | ∈-∃++ zi
   ... | _ , σc , refl | r₁′ , _ , refl = k r₁′ mx σc pz
@@ -568,11 +568,11 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   end-dropped rx₀ mx zi (o-lane lr) nx J w aE rE iE yi ey nq d ihE =
     lane-cut rx₀ mx zi ihE λ r₁ mt ih′ → lane-dropped rx₀ r₁ mt lr nx J w aE rE iE yi ey nq d ih′
   end-dropped rx₀ mx zi o-outer nx J w {yE} aE rE iE yi ey {n} nq d _ =
-    outer-cut rx₀ mx zi (λ Z → ¬ ExI cs′ Z × Rl Z yE × nameOf Z ≡ n) (nx , rE , nq) λ r₁′ mt σr (nx′ , rE′ , nq′) →
-    outer-gone rx₀ r₁′ mt s-value σr nx′ J w aE rE′ iE yi ey nq′ d
+    outer-cut rx₀ mx zi (λ Z → ¬ ExI cs′ Z × Rl Z yE × nameOf Z ≡ n) (nx , rE , nq) λ r₁′ mt σr q →
+    outer-gone rx₀ r₁′ mt s-value σr (proj₁ q) J w aE (proj₁ (proj₂ q)) iE yi ey (proj₂ (proj₂ q)) d
   end-dropped rx₀ mx zi (o-done {n′}) nx J w {yE} aE rE iE yi ey {n} nq d _ =
-    done-cut rx₀ mx zi (λ Z → ¬ ExI cs′ Z × Rl Z yE × nameOf Z ≡ n) (nx , rE , nq) λ r₁′ mt σc (nx′ , rE′ , nq′) →
-    outer-gone rx₀ r₁′ {v = instEmit (mark completed) n′} mt s-done σc nx′ J w aE rE′ iE yi ey nq′ d
+    done-cut rx₀ mx zi (λ Z → ¬ ExI cs′ Z × Rl Z yE × nameOf Z ≡ n) (nx , rE , nq) λ r₁′ mt σc q →
+    outer-gone rx₀ r₁′ {v = instEmit (mark completed) n′} mt s-done σc (proj₁ q) J w aE (proj₁ (proj₂ q)) iE yi ey (proj₂ (proj₂ q)) d
   end-dropped rx₀ mx zi o-close nx = close-dropped rx₀ mx zi nx
 
   -- A lane's row reading a binder's end under a binder timer's end, past
@@ -591,11 +591,11 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   end-read rx₀ mx zi (o-lane lr) nx J w aE iE Js aH yh hz yi ey nq d ihE =
     lane-cut rx₀ mx zi ihE λ r₁ mt ih′ → end-lane rx₀ r₁ mt lr nx J w aE iE Js aH yh hz yi ey nq d ih′
   end-read rx₀ mx zi o-outer nx J w {yE} aE iE Js {h} aH yh {e₁} hz yi ey {n} nq d _ =
-    outer-cut rx₀ mx zi (λ Z → ¬ ExI cs′ Z × (h ⊕ [ sub e₁ ]) ⊑ Z × nameOf Z ≡ n) (nx , hz , nq) λ r₁′ mt σr (nx′ , hz′ , nq′) →
-    outer-gone rx₀ r₁′ mt s-value σr nx′ J w aE (rl-of {yE} {h} {e₁} yh hz′) iE yi ey nq′ d
+    outer-cut rx₀ mx zi (λ Z → ¬ ExI cs′ Z × (h ⊕ [ sub e₁ ]) ⊑ Z × nameOf Z ≡ n) (nx , hz , nq) λ r₁′ mt σr q →
+    outer-gone rx₀ r₁′ mt s-value σr (proj₁ q) J w aE (rl-of {yE} {h} {e₁} yh (proj₁ (proj₂ q))) iE yi ey (proj₂ (proj₂ q)) d
   end-read rx₀ mx zi (o-done {n′}) nx J w {yE} aE iE Js {h} aH yh {e₁} hz yi ey {n} nq d _ =
-    done-cut rx₀ mx zi (λ Z → ¬ ExI cs′ Z × (h ⊕ [ sub e₁ ]) ⊑ Z × nameOf Z ≡ n) (nx , hz , nq) λ r₁′ mt σc (nx′ , hz′ , nq′) →
-    outer-gone rx₀ r₁′ {v = instEmit (mark completed) n′} mt s-done σc nx′ J w aE (rl-of {yE} {h} {e₁} yh hz′) iE yi ey nq′ d
+    done-cut rx₀ mx zi (λ Z → ¬ ExI cs′ Z × (h ⊕ [ sub e₁ ]) ⊑ Z × nameOf Z ≡ n) (nx , hz , nq) λ r₁′ mt σc q →
+    outer-gone rx₀ r₁′ {v = instEmit (mark completed) n′} mt s-done σc (proj₁ q) J w aE (rl-of {yE} {h} {e₁} yh (proj₁ (proj₂ q))) iE yi ey (proj₂ (proj₂ q)) d
   end-read rx₀ mx zi o-close nx J w {yE} aE iE Js {h} aH yh {e₁} hz yi ey nq d ihE =
     close-dropped rx₀ mx zi nx J w aE (rl-of {yE} {h} {e₁} yh hz) iE yi ey nq d ihE
 
