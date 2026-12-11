@@ -46,16 +46,17 @@ open import Relation.Nullary using (does)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
 open import Tree using (Obs; FlatOp)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
+open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_)
+open import denotation.Read using (Visible)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (hot; enter; DenEnv; out; end; skip; pin; Den; _≺_; _≼_; EmissionSet; module Scan; Truncate; MapT; map-out)
+open import denotation.EmissionSet using (hot; enter; DenEnv; out; end; skip; pin; Den; _≺_; _≼_; EmissionSet; module Scan; Truncate; MapT; map-out; Ev)
 open import denotation.Laws.Count using (reach-down)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≼-or-≻; ≼-split; ≺-absurd; ≺-trans; ≺-ext; ≺→≼)
 open import simultaneous.Horizon using (past-sub)
 open import simultaneous.AnnHolds using (unflat)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; W; _⊑_; ⊕-assoc; ⊑-trans; ⊑-snoc⁺; ⊑-cmp; ⊑-inside; ⊕-cancelˡ; ⊕-identityʳ;
-  W⁼; inW; step; plain-ix; w-up; ⊑-snoc; ⊕-injʳ) renaming (here to here⁼)
+  W⁼; inW; step; plain-ix; plain-last; w-up; ⊑-snoc; ⊕-injʳ; ⊑-refl) renaming (here to here⁼)
 open import simultaneous.CombSent using (assoc³)
 open import denotation.Laws.JoinInv using (ix01)
 open import simultaneous.SObs using (lone; module Elaborate; Flat)
@@ -65,12 +66,18 @@ open import simultaneous.HeldComb using (ev)
 open import simultaneous.FlatSim using (Sent; react-sent; passed; routed; minted)
 open import simultaneous.TrackHeld using (module CombTrack)
 open import simultaneous.FlatPlaced using (module ScanSent; comb-view; module FlatPlaced)
-open import simultaneous.HeldBase using (EnvHeld; Fresh; IH; Ann; Binders; Rows; Bound; module Binds)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; IH; Ann; Binders; Rows; Bound; module Binds; FirstBegun)
+open import simultaneous.BeginRead using (module BeginRead)
+open import simultaneous.HeldLanes using (module CombLanes)
+open import simultaneous.FlatBegun using (sends-trigger; eh-there)
+open import simultaneous.CombSent using (Closing; c-close; c-done)
+open import simultaneous.SObs using (outerB; closeB; laneB)
+open import denotation.Laws using (good-cons)
 open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.Sends using (Sort; NoWrap; shape; ashape; sh-end; sh-mark; Derives; d-same; d-value; d-none; d-mark; d-end; w⁼-in;
-  begin?)
+  begin?; OwnRow)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Input; Out; react; begun; holds; setAt; combined; Routes; annStep; annotate) renaming (past to routes-past)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Input; Out; react; begun; holds; setAt; combined; Routes; annStep; annotate; opening) renaming (past to routes-past)
 
 ------------------------------------------------------------------------
 -- What a branch's row sends
@@ -160,6 +167,8 @@ module CombSends (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                  (p : Pos) (ok : Ok (Hots env) p) (fr : Fresh eh p) (ep : Early p)
                  (H₁ : Held (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]))
                             ((FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]) ∷ p ∷ cs))
+                 (T₁ : FirstBegun eh (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]))
+                                  (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]))
                  (tp : Placed (Fresh eh) (FlatHots.σ₁ m ρ op f s env p))
                  (L₁ : Lawful (FlatHots.σ₁ m ρ op f s env p)) (L₂ : Lawful (FlatHots.σ₂ m ρ op f s env p))
                  (L₃ : Lawful (FlatHots.σ₃ m ρ op f s env p))
@@ -171,7 +180,7 @@ module CombSends (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                  (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s)
                  (S : Sort)
                  (bo : ∀ {X} (j : X ∈ Γ) {y e} → Ann (EnvHeld.bound eh j) y e → Sort.Fit S y (ashape e))
-                 (own : ∀ {y} sh → NoWrap sh → W (λ _ → ⊥) p y → Sort.Fit S y sh)
+                 (own : ∀ {y} sh → NoWrap sh → OwnRow (Binders Γ (λ j → Rows (EnvHeld.bound eh j))) p y → Sort.Fit S y sh)
                  (cl : ∀ {w y} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y) where
   open FlatHots m ρ op f s env p
   open Binds eh using (BH; bh-env)
@@ -179,15 +188,10 @@ module CombSends (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   open FlatPlaced m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (fl)
   open ScanSent op (ev m src env′) P using (sent-in; end-from)
   open CombTrack m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Report; Dropped; track-row; IAn; Tt; Td)
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (g₃; I-M; end-free; met-before)
-
-  postulate
-    -- A BRANCH'S ROW FITS: the outer's, a lane's or the closer's, at its
-    -- row of the source.
-    branch-fit : ∀ {q b u} → M q (out (just (inj₁ (b , u)))) → Sort.Fit S q (shape (out u))
-
-    -- THE SOURCE'S END FITS: under its subscription, or past a branch's end.
-    source-end : ∀ {k} → M k end → Sort.Fit S k sh-end
+  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (g₃; I-M; end-free; met-before; L₀; outer-sent; close-sent; lane-sent; close-marks;
+    m-ends; b-lane; b-close; I₂; I₃)
+  open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (σ₃-lane; σ₃-end; RO; I-RO; ro-ended)
+  open BeginRead m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (close-under; Answered; an-value; an-end; lane-sends)
 
   -- One index, one binder: a row of the one is a row of the other.
   same-bind : ∀ {X X′} {j : X ∈ Γ} {j′ : X′ ∈ Γ} → SameIx j′ j → ∀ {y′} {a′ : AIE X′} → Ann (EnvHeld.bound eh j′) y′ (out a′)
@@ -197,6 +201,103 @@ module CombSends (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   -- A source row lies under no binder's row: binders' rows are hot.
   off-bh : ∀ {q e₀} → M q e₀ → ∀ {h} → BH h → q ⊑ h → ⊥
   off-bh mq bh qh = proj₂ ok₃ (inj₂ (inj₂ (inj₂ (inj₂ (bh-env bh))))) (InvAt.world I-M mq) (⊑-inside qh)
+
+  -- THE OUTER'S ROWS FIT: they are the trigger's, its source's rows
+  -- (`FlatBegun.sends-trigger`).
+  trig-sends : ∀ {y e} → σ₁ y e → Sort.Fit S y (shape e)
+  trig-sends r = sends-trigger m ρ s env cs p gd ok ep eh fr
+    (IH.sends (hs (λ i → there (ρ i))) env₀ cs (good-cons L₀ gd) (eh-there σ₀ eh)) S bo own cl (proj₁ r)
+
+  -- The scan opens on an outer row as it shows it.
+  open-der : ∀ {Z} (x : IE A) → Derives (shape (out x)) (shape (out (opening {B = Z} x)))
+  open-der (instEmit (value _) _) = d-value (λ ())
+  open-der (instEmit (mark _) _)  = d-same
+
+  -- The closer answers an outer value or end with a mark.
+  ans-der : ∀ {e : Ev (IE A)} {s′} → Answered e → NoWrap s′ → Derives (shape e) s′
+  ans-der an-value nw = d-value nw
+  ans-der an-end   nw = d-end nw
+
+  closing-nw : ∀ {Z} {x : IE Z} → Closing x → NoWrap (shape (out x))
+  closing-nw c-close = λ ()
+  closing-nw c-done  = λ ()
+
+  -- THE CLOSER'S ROWS FIT: each lies under its join with an outer row it
+  -- answers (`close-under`), no binder's row between, the join being a
+  -- world position of the closer's connect.
+  close-row : ∀ {y e′} → σ₂ y e′ → Visible e′ → NoWrap (shape e′) → Sort.Fit S y (shape e′)
+  close-row {y} r v nw with close-under r v
+  ... | c″ , w″ , e , σc , an , ww , cy =
+    Sort.down S (cl go) (Sort.derive S (trig-sends σc) (ans-der an nw)) (⊑-trans {c″} (⊑-snoc⁺ c″) cy)
+    where
+      go : ∀ {h} → BH h → c″ ⊑ h → h ⊑ y → h ⊑ c″
+      go {h} hb _ hy with ⊑-cmp h (c″ ⊕ [ sub w″ ]) hy cy
+      ... | inj₂ ch = ⊥-elim (proj₂ ok₁ (inj₂ (inj₂ (bh-env hb))) ww (⊑-inside ch))
+      ... | inj₁ hc with ⊑-snoc c″ hc
+      ...   | inj₁ hc′ = hc′
+      ...   | inj₂ refl = ⊥-elim (proj₂ ok₁ (inj₂ (inj₂ (bh-env hb))) ww (⊑-inside (⊑-refl (c″ ⊕ [ sub w″ ]))))
+
+  close-fit : ∀ {y x} → σ₂ y (out x) → Sort.Fit S y (shape (out x))
+  close-fit r = close-row r tt (closing-nw (close-marks r))
+
+  -- A LANE'S ROWS FIT: they are its program's and its own, under the
+  -- outer's (`lane-sends`).
+  lane-fit : ∀ {y x} → σ₃ y (out x) → Sort.Fit S y (shape (out x))
+  lane-fit σy with σ₃-lane σy
+  ... | _ , _ , xo , _ , l , _ = lane-sends xo S bo trig-sends (λ sh nw o → own sh nw (inj₂ o)) cl l
+
+  -- WHERE THE OUTER'S READING ENDS, the outer's end fits: one `sub` below
+  -- it, no binder's row between, the reading's end being a world position
+  -- of the real flatMap's connect; or at once, in the flatMap's own world.
+  ro-fit : ∀ {c} → RO c end → Sort.Fit S c sh-end
+  ro-fit oe with ro-ended oe
+  ... | inj₂ refl = own sh-end tt (inj₁ (step (inW (step (inW (step (inW (step (inW (step here⁼ plain-ix)) plain-ix)) plain-ix)) plain-ix)) plain-last))
+  ... | inj₁ (y , σy , refl) = Sort.down S (cl go) (trig-sends σy) (⊑-snoc⁺ y)
+    where
+      go : ∀ {h} → BH h → y ⊑ h → h ⊑ (y ⊕ [ sub (p₀₀ ⊕ [ ix 1 ]) ]) → h ⊑ y
+      go {h} hb _ hc = [ (λ hy → hy)
+                       , (λ e → ⊥-elim (proj₂ (ok-step p₀₀ ok₂) (inj₂ (inj₂ (inj₂ (bh-env hb)))) (InvAt.world I-RO oe) (⊑-inside (subst (_⊑ h) e (⊑-refl h))))) ]′
+                       (⊑-snoc y hc)
+
+  -- WHERE THE REAL FLATMAP ENDS, its end fits: its outer reading's, or a
+  -- lane's (`lane-sends`).
+  real-end-fit : ∀ {c} → σ₃ c end → Sort.Fit S c sh-end
+  real-end-fit σc with σ₃-end σc
+  ... | inj₁ oe = ro-fit oe
+  ... | inj₂ (_ , _ , xo , _ , l , _) = lane-sends xo S bo trig-sends (λ sh nw o → own sh nw (inj₂ o)) cl l
+
+  -- The source's subscription, in the flatMap's own world.
+  wP : ∀ {H} → W H p P
+  wP = step (inW (step (inW (step (inW (step here⁼ plain-ix)) plain-ix)) plain-ix)) plain-ix
+
+  -- THE SOURCE'S END FITS: under its subscription, in the flatMap's own
+  -- world, past which no binder's row lies; or past a branch's end, a
+  -- world position of that branch's connect, past which none lies either.
+  source-end : ∀ {k} → M k end → Sort.Fit S k sh-end
+  source-end mk with m-ends mk
+  ... | inj₁ (zs , refl) =
+    Sort.down S (cl λ hb Ph _ → ⊥-elim (proj₂ ok (bh-env hb) wP (⊑-inside Ph))) (own sh-end tt (inj₁ wP)) (zs , refl)
+  ... | inj₂ (_ , zs , b-close {c} σc , refl) =
+    Sort.down S (cl λ hb ch _ → ⊥-elim (proj₂ (ok-step p₀ ok₁) (inj₂ (inj₂ (bh-env hb))) (InvAt.world I₂ (proj₁ σc)) (⊑-inside ch)))
+      (close-row σc tt tt) (⊑-trans {c} (⊑-snoc⁺ c) (zs , refl))
+  ... | inj₂ (_ , zs , b-lane {c} σc , refl) =
+    Sort.down S (cl λ hb ch _ → ⊥-elim (proj₂ (ok-step p₀₀ ok₂) (inj₂ (inj₂ (inj₂ (bh-env hb)))) (InvAt.world I₃ (proj₁ σc)) (⊑-inside ch)))
+      (real-end-fit σc) (⊑-trans {c} (⊑-snoc⁺ c) (zs , refl))
+
+  -- NOTHING STOPS A ROW between a branch's row and the source row one
+  -- `sub` below it: that is a source row, no binder's (`off-bh`).
+  sub-clear : ∀ {c′ w e₀} → M (c′ ⊕ [ sub w ]) e₀ → Sort.Clear S c′ (c′ ⊕ [ sub w ])
+  sub-clear {c′} mq = cl λ {h} hb _ hq → [ (λ hc → hc) , (λ e → ⊥-elim (off-bh mq hb (subst (_⊑ h) e (⊑-refl h)))) ]′ (⊑-snoc c′ hq)
+
+  -- A BRANCH'S ROW FITS: the outer's, a lane's or the closer's, at its
+  -- row of the source.
+  branch-fit : ∀ {q b u} → M q (out (just (inj₁ (b , u)))) → Sort.Fit S q (shape (out u))
+  branch-fit {b = outerB} dq with outer-sent dq
+  ... | c′ , _ , x , σc , refl , refl = Sort.down S (sub-clear dq) (Sort.derive S (trig-sends σc) (open-der x)) (⊑-snoc⁺ c′)
+  branch-fit {b = closeB} dq with close-sent dq
+  ... | c′ , _ , σc , refl = Sort.down S (sub-clear dq) (close-fit σc) (⊑-snoc⁺ c′)
+  branch-fit {b = laneB} dq with lane-sent dq
+  ... | c′ , _ , σc , refl = Sort.down S (sub-clear dq) (lane-fit σc) (⊑-snoc⁺ c′)
 
   -- NOTHING STOPS A ROW between a source row and the lane below it: no
   -- binder's row lies under the source row (`off-bh`).
@@ -436,7 +537,7 @@ module CombSends (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   -- for a binder ended before the drops read it, in the own world.
   drop-sends : ∀ {q i r y n} → Dropped q i → proj₂ r ≡ 0 → scanned y (out (instEmit (mark stop) n)) → M q (out (just (inj₂ (i , r))))
              → ∀ j → y ≡ (q ⊕ [ ix 1 ]) ⊕ [ ix j ] → Sort.Fit S y (sh-mark stop n)
-  drop-sends (_ , _ , _ , _ , _ , inj₂ o) _ _ _ j refl = own (sh-mark stop _) (λ ()) (step (inW (step (w⁼-in td-own o) plain-ix)) plain-ix)
+  drop-sends (_ , _ , _ , _ , _ , inj₂ o) _ _ _ j refl = own (sh-mark stop _) (λ ()) (inj₁ (step (inW (step (w⁼-in td-own o) plain-ix)) plain-ix))
   drop-sends {q} (_ , jb , _ , _ , _ , inj₁ (w , yE , pE , eq)) _ _ dq j refl =
     Sort.down S (drop-clear dq eq j) (Sort.derive S (bo jb (proj₁ pE)) (d-end (λ ())))
       (⊑-trans {yE} (sub w ∷ ix 1 ∷ ix 0 ∷ [] , eq) (ix 1 ∷ ix j ∷ [] , ⊕-assoc q [ ix 1 ] [ ix j ]))

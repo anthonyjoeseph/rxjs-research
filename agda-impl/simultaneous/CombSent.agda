@@ -384,11 +384,10 @@ module CatGood {X : Set} (G : Bool → Den X) (Good : Pos → Set) (ext : ∀ {c
 assoc³ : ∀ r a b c → ((r ⊕ [ a ]) ⊕ [ b ]) ⊕ [ c ] ≡ r ⊕ (a ∷ b ∷ c ∷ [])
 assoc³ r a b c = trans (cong (_⊕ [ c ]) (⊕-assoc r [ a ] [ b ])) (⊕-assoc r (a ∷ b ∷ []) [ c ])
 
--- AN `each` OVER A LAWFUL HOT ENDS where the hot does, or where it is
--- subscribed: no row lies under another, so a lane of a row before the
--- hot's end ends before it too.
-module EachEnd {X Y : Set} (g : X → List Y) (t : EmissionSet X) (L : Lawful t) (Good : Pos → Set)
-               (ext : ∀ {c} → Good c → ∀ l → (l ≡ ix 1 → ⊥) → Good (c ⊕ [ l ])) (t-end : ∀ {c} → t c end → Good c) (s : Pos) (gs : Good s) where
+-- AN `each` OVER A LAWFUL HOT ENDS one `sub` under the hot's end, or at
+-- once: no row lies under another, so a lane of a row before the hot's
+-- end ends before it too.
+module EachAt {X Y : Set} (g : X → List Y) (t : EmissionSet X) (L : Lawful t) (s : Pos) where
   private
     module Mg = Merge (λ x → Op.of (g x)) (enter (hot t) s)
 
@@ -410,16 +409,26 @@ module EachEnd {X Y : Set} (g : X → List Y) (t : EmissionSet X) (L : Lawful t)
   lane-past {r} x sr (late {e} y es) _ = es (≺-≼-≺ {s} {r} {e} sr (Lawful.proper L y x))
   lane-past x _ (shown _ () _) _
 
-  each-end : ∀ {c} → enter (Op.flatMap (mergeᶠ nothing) (λ x → Op.of (g x)) (hot t)) s c end → Good c
-  each-end (Mg.oend (ended y _ , _) _ , _) = ext (t-end y) (sub s) λ ()
-  each-end (Mg.oend (late _ _ , _) _ , _)  = ext gs last λ ()
-  each-end (Mg.oend (shown _ () _ , _) _ , _)
-  each-end (Mg.lane _ _ _ _ () , _)
-  each-end (Mg.lend {q} {a} (shown x _ sr , _) _ (l , _) _ _ ((_ , (rj , _) , c₀c) , _) , _)
+  each-ends : ∀ {c} → enter (Op.flatMap (mergeᶠ nothing) (λ x → Op.of (g x)) (hot t)) s c end
+            → (Σ Pos λ y → t y end × c ≡ y ⊕ [ sub s ]) ⊎ c ≡ s ⊕ [ last ]
+  each-ends (Mg.oend (ended {y} r _ , _) _ , _) = inj₁ (y , r , refl)
+  each-ends (Mg.oend (late _ _ , _) _ , _)      = inj₂ refl
+  each-ends (Mg.oend (shown _ () _ , _) _ , _)
+  each-ends (Mg.lane _ _ _ _ () , _)
+  each-ends (Mg.lend {q} {a} (shown x _ sr , _) _ (l , _) _ _ ((_ , (rj , _) , c₀c) , _) , _)
     with of-end (q ⊕ [ ix 1 ]) 0 (g a) (proj₁ l)
   ... | refl = ⊥-elim (lane-past x sr rj c₀c)
-  each-end (Mg.run () _ , _)
-  each-end (Mg.rend () _ _ , _)
+  each-ends (Mg.run () _ , _)
+  each-ends (Mg.rend () _ _ , _)
+
+-- An `each` over a lawful hot ends where the hot does, or where it is
+-- subscribed.
+module EachEnd {X Y : Set} (g : X → List Y) (t : EmissionSet X) (L : Lawful t) (Good : Pos → Set)
+               (ext : ∀ {c} → Good c → ∀ l → (l ≡ ix 1 → ⊥) → Good (c ⊕ [ l ])) (t-end : ∀ {c} → t c end → Good c) (s : Pos) (gs : Good s) where
+  each-end : ∀ {c} → enter (Op.flatMap (mergeᶠ nothing) (λ x → Op.of (g x)) (hot t)) s c end → Good c
+  each-end x with EachAt.each-ends g t L s x
+  ... | inj₁ (_ , y , refl) = ext (t-end y) (sub s) λ ()
+  ... | inj₂ refl           = ext gs last λ ()
 
 -- The closer's two lanes.
 Clo : ∀ {Δ A B} → Bool → E (IE A ∷ Δ) (IE B)

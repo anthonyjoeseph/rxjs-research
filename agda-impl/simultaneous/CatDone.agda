@@ -31,11 +31,11 @@ open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≺-irrefl; ≺-a
 open import denotation.Laws.Worlds using (Lawful; ⊕-assoc; _⊑_; ⊑-cmp; ⊑-≼; ⊕-identityʳ; W⁼; inW; step; plain-ix; plain-last) renaming (here to here⁼)
 open import denotation.Laws.Count using (⊑?)
 open import denotation.Laws.Worlds.Leaves using (of-in; of-reach; of-end; of-end-row; of-rows; of-func)
-open import simultaneous.DenRows using (of-mem)
+open import simultaneous.DenRows using (of-mem; merge-out; hot-out)
 open import denotation.Laws.Rejoined using (row-reach)
 open import denotation.Laws.Cut using (ix-asc)
 open import denotation.Laws.Truth using () renaming (past to ix≺last)
-open import simultaneous.CombSent using (assoc³; of-two; module EachEnd)
+open import simultaneous.CombSent using (assoc³; of-two; module EachAt; of-at)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.Horizon using (past-sub)
@@ -64,7 +64,7 @@ module CatBase {X Y : Set} (f : X → List Y) (one : ∀ x → length (f x) ≤ 
   s₁ = q₀ ⊕ [ ix 1 ]
 
   module Mg = Merge (λ x → Op.of (f x)) (enter (hot t) s₁)
-  module EE = EachEnd f t L (λ _ → ⊤) (λ _ _ _ → tt) (λ _ → tt) s₁ tt
+  module EE = EachAt f t L s₁
 
   ------------------------------------------------------------------------
   -- The concat's outer: the first part's value, then the second's
@@ -124,23 +124,37 @@ module CatBase {X Y : Set} (f : X → List Y) (one : ∀ x → length (f x) ≤ 
   first-quiet (Mg.lane {a = a} _ _ (l , _) _ _ , _) qw = quiet a (of-mem _ 0 _ (proj₁ l)) qw
   first-quiet (Mg.run () _ , _)
 
-  -- The first part ends one `sub` under an end of the hot, or at once.
-  end-any : ∀ {c} → enter D₀ s₁ c end → (Σ Pos λ y → t y end × c ≡ y ⊕ [ sub s₁ ]) ⊎ c ≡ s₁ ⊕ [ last ]
-  end-any (Mg.oend (ended {y′} r′ _ , _) _ , _) = inj₁ (y′ , r′ , refl)
-  end-any (Mg.oend (late _ _ , _) _ , _) = inj₂ refl
-  end-any (Mg.oend (shown _ () _ , _) _ , _)
-  end-any (Mg.lane _ _ _ _ () , _)
-  end-any (Mg.lend {q} {a} (shown x _ sr , _) _ (l , _) _ _ ((_ , (rj , _) , c₀c) , _) , _)
-    with of-end (q ⊕ [ ix 1 ]) 0 (f a) (proj₁ l)
-  ... | refl = ⊥-elim (EE.lane-past x sr rj c₀c)
-  end-any (Mg.run () _ , _)
-  end-any (Mg.rend () _ _ , _)
-
   ends0-any : ∀ {c} → Bd.Ends 0 [] c → (Σ Pos λ y → t y end × c ≡ y ⊕ [ sub s₁ ]) ⊎ c ≡ s₁ ⊕ [ last ]
   ends0-any (q , a , s′ , nth , Bd.room _ , en) with nth-first nth
-  ... | refl , refl = end-any (subst (λ d → enter d s₁ _ end) first-op (proj₁ en))
+  ... | refl , refl = EE.each-ends (subst (λ d → enter d s₁ _ end) first-op (proj₁ en))
   ends0-any (_ , _ , _ , _ , Bd.freed () _ , _)
   ends0-any (_ , _ , _ , _ , Bd.queued () _ _ _ _ , _)
+
+  -- THE FIRST PART'S ITEM LIES UNDER THE HOT ROW IT IS READ FROM, past the
+  -- row's `sub` reading, which lies past the part's subscription.
+  first-row : ∀ {c u} → enter D₀ s₁ c (out u)
+            → Σ Pos λ r → Σ X λ a → t r (out a) × s₁ ≺ r × u ∈ f a × (r ⊕ [ sub s₁ ]) ⊑ c
+  first-row x with merge-out (λ x → Op.of (f x)) (hot t) s₁ x
+  ... | k , a , hk , l , _ with hot-out hk
+  ...   | r , tr , sr , refl with of-at ((r ⊕ [ sub s₁ ]) ⊕ [ ix 1 ]) 0 (f a) (proj₁ l)
+  ...     | l₀ , refl = r , a , tr , sr , of-mem _ 0 (f a) (proj₁ l) , ix 1 ∷ l₀ ∷ [] , ⊕-assoc (r ⊕ [ sub s₁ ]) [ ix 1 ] [ l₀ ]
+
+  -- THE CONCAT'S ITEM IS THE FIRST PART'S, under the hot row it is read
+  -- from, or the second part's.
+  item-first : ∀ {c u} → enter C s c (out u)
+             → (Σ Pos λ r → Σ X λ a → t r (out a) × s₁ ≺ r × u ∈ f a × (r ⊕ [ sub s₁ ]) ⊑ c) ⊎ u ≡ v
+  item-first {c} {u} x with proj₁ (subst (λ d → enter d s c (out u)) cat-op x)
+  ... | Bd.run () _
+  ... | Bd.lane _ _ (i , s′ , (nth , st) , en , _) _ _ with o-rows (nth-row nth)
+  ...   | inj₁ (refl , refl) with nth-q₀ nth
+  ...     | refl with st
+  ...       | Bd.room _ = inj₁ (first-row (subst (λ d → enter d s₁ c (out u)) first-op en))
+  ...       | Bd.freed () _
+  ...       | Bd.queued () _ _ _ _
+  item-first {c} {u} x | Bd.lane _ _ (i , s′ , (nth , st) , en , _) _ _ | inj₂ (refl , refl)
+    with of-mem _ 0 (v ∷ []) (proj₁ (subst (λ d → enter d s′ c (out u)) second-op en))
+  ... | here eq = inj₂ eq
+  ... | there ()
 
   -- The second part's `of` sends its item one step down.
   second-row : ∀ {s′ c u} → enter (G false) s′ c (out u) → c ≡ s′ ⊕ [ ix 0 ]

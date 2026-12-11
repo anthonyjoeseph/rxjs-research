@@ -31,7 +31,7 @@ open import simultaneous.CombSent using (starts-after)
 open import denotation.Laws.Count using (⊑?; child)
 open import Relation.Nullary using (yes; no)
 open import denotation.Laws.HotBelow using (under-hot)
-open import simultaneous.EachRow using (each-row; each-at; each-end; each-before)
+open import simultaneous.EachRow using (each-row; each-at; each-end; each-before; each-ended)
 open import denotation.EmissionSet using (LaneOf)
 open import simultaneous.LaneLocal using (inv-ev; Fit)
 open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; Where) renaming (under to w-under; past to w-past)
@@ -74,7 +74,7 @@ import Data.Nat as ℕ
 import Data.Nat.Properties as ℕP
 import denotation.EmissionSet as ES
 open import adequacy.Bound using (lane-st)
-open import simultaneous.RealView using (module View; real-from; real-to; lane-at; lane-at₂; lane-one; join-out; join-in; cutat-up; join-shows)
+open import simultaneous.RealView using (module View; real-from; real-to; lane-at; lane-at₂; lane-one; join-out; join-end; join-in; cutat-up; join-shows)
 open import simultaneous.HeldTake using (module TakeBack)
 open import simultaneous.TakeKit using (ix<last)
 open import denotation.EmissionSet using (Den; Truncate)
@@ -263,6 +263,10 @@ module CombLanes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   ro-end : ∀ {y} → σ₁ y end → Σ Pos λ c → RO c end × instantOf c ≡ instantOf y
   ro-end {y} σy = y ⊕ [ sub (p₀₀ ⊕ [ ix 1 ]) ] , each-end m σ₂ σ₁ env₀ L₁ (p₀₀ ⊕ [ ix 1 ]) σy (q₀≺σ₁ σy) (few-end σy) , inst-⊕ y _
 
+  -- One `sub` below an end of the hot outer, or at once.
+  ro-ended : ∀ {c} → RO c end → (Σ Pos λ y → σ₁ y end × c ≡ y ⊕ [ sub (p₀₀ ⊕ [ ix 1 ]) ]) ⊎ c ≡ (p₀₀ ⊕ [ ix 1 ]) ⊕ [ last ]
+  ro-ended = each-ended m σ₂ σ₁ env₀ L₁ (p₀₀ ⊕ [ ix 1 ])
+
   -- THE ROWS OF THE SCAN'S SOURCE, AS THE LANE COUNT READS THEM: a value
   -- `q` of the real flatMap's outer owns its lane's marks, each read one
   -- `sub` below where the lanes show it.
@@ -340,6 +344,10 @@ module CombLanes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   opaque
     σ₃-lane : ∀ {y b} → σ₃ y (out b) → Σ Pos λ q → Σ A λ a → RO q (out a) × RV.Runs op q × RV.Lane op q a y (out b) × ¬ RV.CutAt op q y
     σ₃-lane (r , _) = join-out op fL RO (proj₁ (real-to m op (λ a → laneˢ (g a)) (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) (p₀₀ ⊕ [ ix 1 ]) r))
+
+    -- AN END OF THE REAL FLATMAP IS ITS OUTER'S, or a lane's, run and not cut there.
+    σ₃-end : ∀ {y} → σ₃ y end → RO y end ⊎ Σ Pos λ q → Σ A λ a → RO q (out a) × RV.Runs op q × RV.Lane op q a y end × ¬ RV.CutAt op q y
+    σ₃-end (r , _) = join-end op fL RO (proj₁ (real-to m op (λ a → laneˢ (g a)) (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) (p₀₀ ⊕ [ ix 1 ]) r))
 
   -- A LANE'S `laneDone` IN THE REAL FLATMAP FOLLOWS ITS `laneStart` THERE.
   lane-begins : ∀ {q a y kd n} → RO q (out a) → RV.Lane op q a y (out (instEmit (mark (laneDone kd)) n)) → σ₃ y (out (instEmit (mark (laneDone kd)) n))

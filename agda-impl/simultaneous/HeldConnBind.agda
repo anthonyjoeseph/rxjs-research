@@ -70,7 +70,7 @@ open import simultaneous.HeldComb using () renaming (run-row to run-row⁺)
 open import simultaneous.HeldBase using (Rows; Outside; module Binds; Binders; ACarried; ac-out; ac-end; FirstD)
 open import simultaneous.HeldConnEv using (shows-ev)
 open import simultaneous.Routed using (ExI; atI; pastI; nameOf; nm)
-open import simultaneous.Sends using (Sort; NoWrap; shape; ashape; Derives; d-same; d-end; w-in)
+open import simultaneous.Sends using (Sort; NoWrap; shape; ashape; Derives; d-same; d-end; w-in; OwnRow; own-in)
 open import simultaneous.ConnSends using (sends-conn)
 open import simultaneous.HeldBase using (Outer; OwnD; BEx; Clear; each-at)
 open import simultaneous.Routed using (Sync; ex-exI)
@@ -289,13 +289,13 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   od (there i)   = EnvHeld.outside eh i
 
   sends-nb : ∀ (S : Sort) → (∀ {Y} (j : Y ∈ Γ) {y e} → Ann (EnvHeld.bound eh j) y e → Sort.Fit S y (ashape e))
-           → (∀ {y} s → NoWrap s → W (λ _ → ⊥) p y → Sort.Fit S y s)
+           → (∀ {y} s → NoWrap s → OwnRow (Binders Γ (λ j → Rows (EnvHeld.bound eh j))) p y → Sort.Fit S y s)
            → (∀ {w y} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y)
            → ∀ {y e} → Ann nb y e → Sort.Fit S y (ashape e)
 
   sn : ∀ {X} (i : X ∈ A ∷ Γ) (S : Sort)
      → (∀ {Y} (j : Y ∈ A ∷ Γ) → Outer i j → ∀ {y e} → Ann (bd j) y e → Sort.Fit S y (ashape e))
-     → (∀ {y} s → NoWrap s → W (λ _ → ⊥) (Bound.at (bd i)) y → Sort.Fit S y s)
+     → (∀ {y} s → NoWrap s → OwnRow (Outside (A ∷ Γ) (λ j → Rows (bd j)) i) (Bound.at (bd i)) y → Sort.Fit S y s)
      → (∀ {w y} → (∀ {h} → Outside (A ∷ Γ) (λ j → Rows (bd j)) i h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y)
      → ∀ {y e} → Ann (bd i) y e → Sort.Fit S y (ashape e)
   sn (here refl) S bo own cl = sends-nb S (λ j → bo (there j) tt) own cl
@@ -319,12 +319,12 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   -- wraps lies under its source row, derived from it, and no older
   -- binder's row lies strictly below a source row.
   src-fit : ∀ S → (∀ {Y} (j : Y ∈ Γ) {y e} → Ann (EnvHeld.bound eh j) y e → Sort.Fit S y (ashape e))
-          → (∀ {y} s → NoWrap s → W (λ _ → ⊥) p y → Sort.Fit S y s)
+          → (∀ {y} s → NoWrap s → OwnRow (Binders Γ (λ j → Rows (EnvHeld.bound eh j))) p y → Sort.Fit S y s)
           → (∀ {w y} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y)
           → ∀ {y w e₀} → Src nb w e₀ → w ⊑ y → Sort.Fit S y (shape e₀)
   src-fit S bo own cl sw wy =
     Sort.down S (cl λ hb wh _ → src-above hb sw (⊑-refl _) wh)
-      (IH.sends hs env cs g eh S (s₀ nb) ok₂ fr₂ ep₂ bo (λ s nw w′ → own s nw (w-in ps₀ w′)) cl sw) wy
+      (IH.sends hs env cs g eh S (s₀ nb) ok₂ fr₂ ep₂ bo (λ s nw w′ → own s nw (own-in ps₀ w′)) cl sw) wy
     where
       ps₀ : W⁼ (λ _ → ⊥) p (s₀ nb)
       ps₀ = inW (step (inW (step here plain-ix)) plain-ix)
@@ -623,8 +623,9 @@ sends-connect m {Γ} {A = A} ρ s b hs hb env cs g eh S p ok fr ep bo own cl =
     bo′ : ∀ {X} (j : X ∈ A ∷ Γ) {y e} → Ann (bd j) y e → Sort.Fit S y (ashape e)
     bo′ (here refl) = sends-nb S bo own cl
     bo′ (there j)   = bo j
-    own′ : ∀ {y} sh → NoWrap sh → W (λ _ → ⊥) (p ⊕ [ ix 0 ]) y → Sort.Fit S y sh
-    own′ sh nw w = own sh nw (w-in (inW (step here plain-ix)) w)
+    own′ : ∀ {y} sh → NoWrap sh → OwnRow (Binders (A ∷ Γ) (λ j → Rows (bd j))) (p ⊕ [ ix 0 ]) y → Sort.Fit S y sh
+    own′ sh nw (inj₁ w) = own sh nw (inj₁ (w-in (inW (step here plain-ix)) w))
+    own′ sh nw (inj₂ o) = own sh nw (inj₂ λ hb → o (inj₂ hb))
     cl′ : ∀ {w y} → (∀ {h} → Binders (A ∷ Γ) (λ j → Rows (bd j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y
     cl′ H = cl λ hb → H (inj₂ hb)
 

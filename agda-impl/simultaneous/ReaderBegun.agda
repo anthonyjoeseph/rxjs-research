@@ -48,7 +48,7 @@ open import simultaneous.InstEmit using (value)
 open import Data.Sum using (_⊎_)
 open import Data.Empty using (⊥-elim)
 open import denotation.Laws.Worlds using (Ok; Hots)
-open import simultaneous.Sends using (NoWrap)
+open import simultaneous.Sends using (NoWrap; OwnRow)
 open import simultaneous.HeldBack using (src-ann)
 open import simultaneous.Layers using (run-row)
 open import simultaneous.HeldScanned using (run-before)
@@ -238,7 +238,7 @@ first-connected (just n) ρ i env cs g eh p ok fr ep = ReadBegun.first eh i fr
 read-sends : ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ) (env : DenEnv Δ) {cs} (eh : EnvHeld ρ env cs) (S : Sort) p
            → Ok (Hots env) p
            → (∀ {X} (j : X ∈ Γ) {y e} → Ann (EnvHeld.bound eh j) y e → Sort.Fit S y (ashape e))
-           → (∀ {y} s → NoWrap s → W (λ _ → ⊥) p y → Sort.Fit S y s)
+           → (∀ {y} s → NoWrap s → OwnRow (Binders Γ (λ j → Rows (EnvHeld.bound eh j))) p y → Sort.Fit S y s)
            → (∀ {w y} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y)
            → ∀ {y e} → enter (RD (lookup env (ρ (∈-map⁺ AIE i)))) p y e → Sort.Fit S y (shape e)
 read-sends {Γ} ρ i env eh S p ok bo own cl {y} {e} r = row e r
@@ -288,7 +288,7 @@ read-sends {Γ} ρ i env eh S p ok bo own cl {y} {e} r = row e r
       Sort.down S (clear (ann-hot eh i aq) pq yq) (Sort.derive S (bo i aq) (der aq yq how)) (⊑-trans (⊑-snoc⁺ q₁) yq)
     row end r′ with read-end-at b p r′
     ... | inj₁ (c , ce , pc , refl) = Sort.down S (clear (ann-hot-end eh i ce) pc (⊑-refl _)) (bo i ce) (⊑-snoc⁺ c)
-    ... | inj₂ refl                 = own sh-end tt (step here plain-last)
+    ... | inj₂ refl                 = own sh-end tt (inj₁ (step here plain-last))
 
 sends-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ) (env : DenEnv Δ) cs → GoodEnv env
                 → (eh : EnvHeld ρ env cs) → SendsD eh (ev m (elab ρ (connected i)) env)

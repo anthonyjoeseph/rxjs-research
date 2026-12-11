@@ -213,6 +213,7 @@ sends-flatMap m ρ op f s hs hf env cs g eh S p ok fr ep bo own cl =
           CombSends.sends m ρ op f s env cs g eh hf p ok fr ep
             (held-trigger m ρ s env cs p g ok ep (fresh-adm eh) fr
               (IH.holds (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; worlds = EnvHeld.worlds eh ; outside = EnvHeld.outside eh ; sends = EnvHeld.sends eh ; first = EnvHeld.first eh ; clear = EnvHeld.clear eh }))
+            (first-trigger m ρ s env cs p g ok ep eh fr (IH.first (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) (eh-there σ₀ eh)))
             (λ r sh → Fit.placed (trig-fit m ρ s env cs g eh hs p ok fr ep L₀ (c ⊕ [ ix 1 ]) (ok-step c ok₀)
                                     (Adm.step (adm-∪ {t = σ₀} (fresh-adm eh)) ok₀ (Adm.bare (fresh-adm eh) fr λ ()) plain-ix) (early-inst [ ix 1 ] ep₀))
                                   (proj₁ r) sh)
@@ -382,7 +383,7 @@ sends-next : ∀ n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) 
 sends-next n ρ l hs env cs g eh S p ok fr ep bd own cl (ES.guard , _) = Sort.fit-skip S
 sends-next n ρ l hs env cs g eh S p ok fr ep bd own cl (d-body x , _) =
   IH.sends hs env cs g eh S (p ⊕ [ ix 1 ]) (ok-step p ok) (Adm.step (fresh-adm eh) ok fr plain-ix) (early-inst [ ix 1 ] ep) bd
-    (λ s nw w → own s nw (w-in (inW (step here plain-ix)) w)) cl x
+    (λ s nw w → own s nw (own-in (inW (step here plain-ix)) w)) cl x
 
 held-lim : ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A)
          → (∀ n → IH (just n) ρ (defer l)) → IH nothing ρ (defer l)
