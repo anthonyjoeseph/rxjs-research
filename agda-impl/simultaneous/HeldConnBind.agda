@@ -502,16 +502,19 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
     end-before : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
                → ∀ {y e} → (h ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf p → Body y e → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
                → Prior p h
-    end-before Js {h} aH {e₁} w lt {y} (zs′ , eq) ry xy nx zs =
-      [ (λ pl → ⊥-elim (nx (exI-root (trans (sym (rootOf-ext h [ sub e₁ ])) (sym ry′)) (each-at (proj₂ (proj₂ fr)) Js aH (⊑-inside pl , rh)))))
-      , (λ x → x) ]′ (child* zs (≼-≺-≺ {p} {e₁} {h} (world-after⁼ w re) lt))
+    end-before Js {h} aH {e₁} w lt {y} (zs′ , eq) ry xy nx zs = sides (child* {p} {h} zs (≼-≺-≺ {p} {e₁} {h} (world-after⁼ w re) lt))
       where
+        cl : ∀ {y′} → Ann (EnvHeld.bound eh Js) y′ end → Sync p y′ → ExI (BEx (EnvHeld.bound eh Js)) y′
+        cl = each-at (proj₂ (proj₂ fr)) Js
         re : Real e₁
-        re = real-last h (real-init (h ⊕ [ sub e₁ ]) zs′ (subst Real (sym eq) (InvAt.real I xy)))
+        re = real-last h (real-init (h ⊕ [ sub e₁ ]) zs′ (subst Real eq (InvAt.real I xy)))
         ry′ : rootOf y ≡ rootOf (h ⊕ [ sub e₁ ])
         ry′ = rt (zs′ , eq)
         rh : rootOf h ≡ rootOf p
         rh = trans (sym (trans ry′ (rootOf-ext h [ sub e₁ ]))) ry
+        sides : p ⊑ h ⊎ (p ⊕ zs) ≺ h → (p ⊕ zs) ≺ h
+        sides (inj₁ pl) = ⊥-elim (nx (exI-root (trans (sym (rootOf-ext h [ sub e₁ ])) (sym ry′)) (cl aH (⊑-inside pl , rh))))
+        sides (inj₂ x)  = x
 
     join-own : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end
              → ∀ {top e₁} → Hots env top → W⁼ (Hots env) p e₁ → e₁ ≺ top
@@ -550,11 +553,11 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
                 r₀ : rootOf g₀ ≡ rootOf (s₀ nb)
                 r₀ = trans (rt jg) (trans (sym (rt hy)) (trans ry (sym (trans (rootOf-ext (p ⊕ [ ix 1 ]) [ ix 1 ]) (rootOf-ext p [ ix 1 ])))))
                 nx₀ : Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) g₀
-                nx₀ x = nx (exI-root (trans (rt hy) (sym (rt jg))) x)
+                nx₀ x = nx (exI-root (trans (rt jg) (sym (rt hy))) x)
             hr : HeldRow eh′ (p ⊕ [ ix 0 ]) h
             hr = record
               { k = here refl ; g = g′ ; row = σr ; g-hot = inj₁ (e′ , σr) ; e₀ = e₀ ; under = ⊑-trans an r
-              ; before = prior-sub [ ix 0 ] bf ; owns = owns }
+              ; before = prior-sub {p} {h} [ ix 0 ] bf ; owns = owns }
 
 -- A connect's body is exempt in no instant the connect is not.
 conn-exI : ∀ p {cs y} → Nl.¬ ExI (p ∷ cs) y → Nl.¬ ExI ((p ⊕ [ ix 0 ]) ∷ p ∷ cs) y
