@@ -369,7 +369,7 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       mx = subst (Met M) (++-assoc rx₀ r₁ _) mt
 
       bz : ∀ {k′ e′} → (k′ , e′) ∈ rx₀ → k′ ≺ Z
-      bz i = met-before (rx₀ ++ r₁) mt (∈-++⁺ˡ i)
+      bz i = met-before (rx₀ ++ r₁) {Z} {out (Ln x)} {r₂} mt (∈-++⁺ˡ i)
 
       0≢suc : ∀ {k} → 0 ≡ suc k → ⊥
       0≢suc ()
@@ -479,7 +479,7 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       open OuterRan OR using (y; yz; pr; ran)
 
       bz : ∀ {k′ e′} → (k′ , e′) ∈ rx₀ → k′ ≺ Z
-      bz i = met-before (rx₀ ++ w′) mt (∈-++⁺ˡ i)
+      bz i = met-before (rx₀ ++ w′) {Z} {proj₂ zrow} {r₂} mt (∈-++⁺ˡ i)
 
       nod : ∀ {k′ n″} → M k′ (out (just (inj₁ (closeB , instEmit (mark outerDone) n″)))) → k′ ≺ Z → instantOf k′ ≡ instantOf Z → ⊥
       nod {k′} mk′ kz _ = ≺-irrefl {Z} (subst (_≺ Z) (od-one mk′ mz) kz)
@@ -540,12 +540,12 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
               → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → Rl Z yE → instant yE ≡ cascade t e l
               → ∀ {yD eD} → (yD , eD) ∈ rx₀ → yE ≺ yD
               → ∀ {n} → nameOf Z ≡ n → Dry (St rx₀) n → Earlier rx₀ rest n Z → ⊥
-  end-dropped rx₀ mx zi (o-lane lr) nx J w aE rE iE yi ey nq d ihE with ∈-∃++ zi
-  ... | r₁ , r₂ , refl = lane-dropped rx₀ r₁ (subst (Met M) (sym (++-assoc rx₀ r₁ _)) mx) lr nx J w aE rE iE yi ey nq d ihE
-  end-dropped rx₀ mx zi o-outer nx J w aE rE iE yi ey nq d _ with open-row mx (∈-++⁺ʳ rx₀ zi) | ∈-∃++ zi
-  ... | _ , _ , _ , σr , refl , refl , refl | r₁′ , _ , refl = outer-gone rx₀ r₁′ mx s-value σr nx J w aE rE iE yi ey nq d
+  end-dropped rx₀ mx {Z} {e₀} zi (o-lane lr) nx J w aE rE iE yi ey nq d ihE with ∈-∃++ zi
+  ... | r₁ , r₂ , refl = lane-dropped rx₀ r₁ (subst (Met M) (sym (++-assoc rx₀ r₁ ((Z , e₀) ∷ r₂))) mx) lr nx J w aE rE iE yi ey nq d ihE
+  end-dropped rx₀ mx zi (o-outer {n′}) nx J w aE rE iE yi ey nq d _ with open-row mx (∈-++⁺ʳ rx₀ zi) | ∈-∃++ zi
+  ... | c , a , _ , σr , refl , refl , refl | r₁′ , r₂ , refl = outer-gone rx₀ r₁′ {r₂} {c} {instEmit (value a) n′} mx s-value σr nx J w aE rE iE yi ey nq d
   end-dropped rx₀ mx zi (o-done {n′}) nx J w aE rE iE yi ey nq d _ with done-row mx (∈-++⁺ʳ rx₀ zi) | ∈-∃++ zi
-  ... | _ , σc , refl | r₁′ , _ , refl = outer-gone rx₀ r₁′ {v = instEmit (mark completed) n′} mx s-done σc nx J w aE rE iE yi ey nq d
+  ... | c , σc , refl | r₁′ , r₂ , refl = outer-gone rx₀ r₁′ {r₂} {c} {instEmit (mark completed) n′} mx s-done σc nx J w aE rE iE yi ey nq d
   end-dropped rx₀ mx zi o-close nx = close-dropped rx₀ mx zi nx
 
   -- A lane's row reading a binder's end under a binder timer's end, past
@@ -561,13 +561,13 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   ...   | yes ry = end-burst rx₀ r₁ mt lr xo l ry nx J w aE iE Js aH yh hz yi ey nq d ihE
   ...   | no ns  = lane-gone rx₀ r₁ mt lr xo l ns nx J w aE (rl-of {yE} {h} {e₁} yh hz) iE yi ey nq d
 
-  end-read rx₀ mx zi (o-lane lr) nx J w aE iE Js aH yh hz yi ey nq d ihE with ∈-∃++ zi
-  ... | r₁ , r₂ , refl = end-lane rx₀ r₁ (subst (Met M) (sym (++-assoc rx₀ r₁ _)) mx) lr nx J w aE iE Js aH yh hz yi ey nq d ihE
-  end-read rx₀ mx zi o-outer nx J w {yE} aE iE Js {h} aH yh {e₁} hz yi ey nq d _ with open-row mx (∈-++⁺ʳ rx₀ zi) | ∈-∃++ zi
-  ... | _ , _ , _ , σr , refl , refl , refl | r₁′ , _ , refl = outer-gone rx₀ r₁′ mx s-value σr nx J w aE (rl-of {yE} {h} {e₁} yh hz) iE yi ey nq d
+  end-read rx₀ mx {Z} {e₀} zi (o-lane lr) nx J w aE iE Js aH yh hz yi ey nq d ihE with ∈-∃++ zi
+  ... | r₁ , r₂ , refl = end-lane rx₀ r₁ (subst (Met M) (sym (++-assoc rx₀ r₁ ((Z , e₀) ∷ r₂))) mx) lr nx J w aE iE Js aH yh hz yi ey nq d ihE
+  end-read rx₀ mx zi (o-outer {n′}) nx J w {yE} aE iE Js {h} aH yh {e₁} hz yi ey nq d _ with open-row mx (∈-++⁺ʳ rx₀ zi) | ∈-∃++ zi
+  ... | c , a , _ , σr , refl , refl , refl | r₁′ , r₂ , refl = outer-gone rx₀ r₁′ {r₂} {c} {instEmit (value a) n′} mx s-value σr nx J w aE (rl-of {yE} {h} {e₁} yh hz) iE yi ey nq d
   end-read rx₀ mx zi (o-done {n′}) nx J w {yE} aE iE Js {h} aH yh {e₁} hz yi ey nq d _ with done-row mx (∈-++⁺ʳ rx₀ zi) | ∈-∃++ zi
-  ... | _ , σc , refl | r₁′ , _ , refl =
-    outer-gone rx₀ r₁′ {v = instEmit (mark completed) n′} mx s-done σc nx J w aE (rl-of {yE} {h} {e₁} yh hz) iE yi ey nq d
+  ... | c , σc , refl | r₁′ , r₂ , refl =
+    outer-gone rx₀ r₁′ {r₂} {c} {instEmit (mark completed) n′} mx s-done σc nx J w aE (rl-of {yE} {h} {e₁} yh hz) iE yi ey nq d
   end-read rx₀ mx zi o-close nx J w {yE} aE iE Js {h} aH yh {e₁} hz yi ey nq d ihE =
     close-dropped rx₀ mx zi nx J w aE (rl-of {yE} {h} {e₁} yh hz) iE yi ey nq d ihE
 
