@@ -9,6 +9,7 @@
 module simultaneous.FlatOwnHeld where
 
 open import Data.List using (List; _∷_; [_]; [])
+open import Data.List.Relation.Unary.All using (_∷_)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_; find)
 open import Data.Maybe using (Maybe; just)
