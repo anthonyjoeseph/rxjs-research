@@ -26,14 +26,23 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-#### THE CONNECT'S SOURCE WORLD
+#### THE FLATMAP'S HELD ROW
 
-A connect's body row leaving under a join above one of its source's rows.
-Open: passing the source's begin, which the source owns, through the
-body's read of it. Settled by that proof, or a body row under a source row
-with no begin of the body's before the end.
+A flatMap owns a held binder's row below an older end (`OwnH`). Open: a
+lane subscribed past the end, and the outer's routes the scan parks while
+the row's binder holds the instant (`SObs.cut`). Untried. Settled by the
+body, or a lane woken by the row whose count falls to nothing first.
 
-Members: `own-conn-src`.
+Members: `own-held-flatMap`.
+
+#### THE READER'S HELD ROW
+
+A reader leaving on its binder's held row, below an older end. Open: its
+begin before that end, the source's past its subscription shown through
+the annotation, and its count read back to the source's. Untried.
+Settled by the body, or a shown begin past the end.
+
+Members: `read-held`.
 
 #### THE PARTS AT THE TREE'S BOUNDARIES
 

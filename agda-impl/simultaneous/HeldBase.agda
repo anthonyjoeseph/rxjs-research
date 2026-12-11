@@ -569,6 +569,62 @@ Own {Γ} {env = env} {cs} eh t s = ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.
 OwnD : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → ∀ {A} → Den (IE A) → Set₁
 OwnD {env = env} eh d = ∀ p → Ok (Hots env) p → Fresh eh p → Early p → Own eh (enter d p) p
 
+-- Past `s` and everything below it.
+Prior : Pos → Pos → Set
+Prior s y = ∀ zs → (s ⊕ zs) ≺ y
+
+prior-sub : ∀ {s y} ys → Prior s y → Prior (s ⊕ ys) y
+prior-sub {s} {y} ys f zs = subst (_≺ y) (sym (⊕-assoc s ys zs)) (f (ys L.++ zs))
+
+-- A HELD BINDER'S ROW BELOW AN OLDER BINDER'S END: binder `k`'s row `g`
+-- lies below a join of the end `h`, which comes past everything at or
+-- below the subscription `s`, and `k`'s source owns each leaving row `g`
+-- shows as a stream owns the end's instant (`Own`), with a begin past the
+-- subscription: a stream subscribed later replays its begin only at its
+-- next row, which may come past the end.
+record HeldRow {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) (s h : Pos) : Set₁ where
+  field
+    {X}    : Set
+    k      : X ∈ Γ
+    g      : Pos
+    {ag}   : Ev (AIE X)
+    row    : Ann (EnvHeld.bound eh k) g ag
+    g-hot  : Hots env g
+    {e₀}   : Pos
+    under  : (h ⊕ [ sub e₀ ]) ⊑ g
+    before : Prior s h
+  Bk = EnvHeld.bound eh k
+  Sk = enter (ev (Bound.m Bk) (Bound.src Bk) (Bound.env Bk)) ((Bound.at Bk ⊕ [ ix 1 ]) ⊕ [ ix 1 ])
+  field
+    owns   : ∀ {g₀ e} → g₀ ⊑ g → Sk g₀ e → Leaves e
+           → Nl.¬ Nl.¬ Σ Pos λ yb → Sk yb (out (instEmit (mark begin) (nameOf g₀))) × yb ≺ g₀ × yb ≺ h × Prior s yb
+                × (∀ rs₁ rs₂ → Met Sk ((rs₁ L.++ rs₂) L.++ [ (g₀ , e) ]) → proj₂ (cnt rs₁) ≡ 0
+                    → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
+
+-- A held row, for a subscription below.
+row-sub : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} {eh : EnvHeld ρ env cs} {s h} ys
+        → HeldRow eh s h → HeldRow eh (s ⊕ ys) h
+row-sub ys hr = record hr
+  { before = prior-sub ys (HeldRow.before hr)
+  ; owns   = λ gl sg lv k → HeldRow.owns hr gl sg lv λ (yb , a , b , c , d , e) → k (yb , a , b , c , prior-sub ys d , e) }
+
+-- A STREAM OWNS WHAT A HELD BINDER'S ROW GAVE IT IN ITS OWN INSTANT, the
+-- row below an older binder's end and owned by its binder's source: a row
+-- it leaves on under a join of the row, read by a reader of its own
+-- world, outside the instants the older binder is exempt for, follows a
+-- begin of its name before that end, and its count never falls to
+-- nothing between the two.
+OwnH : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → ∀ {A} → EmissionSet (IE A) → Pos → Set₁
+OwnH {Γ} {env = env} eh t s = ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → (hr : HeldRow eh s h)
+  → ∀ {e₁} → W⁼ (Hots env) s e₁ → e₁ ≺ HeldRow.g hr
+  → ∀ {y e} → (HeldRow.g hr ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf s → Leaves e → t y e → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
+  → Nl.¬ Nl.¬ Σ Pos λ yb → t yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y × yb ≺ h
+       × (∀ rs₁ rs₂ → Met t ((rs₁ L.++ rs₂) L.++ [ (y , e) ]) → proj₂ (cnt rs₁) ≡ 0
+           → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
+
+OwnHD : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → ∀ {A} → Den (IE A) → Set₁
+OwnHD {env = env} eh d = ∀ p → Ok (Hots env) p → Fresh eh p → Early p → OwnH eh (enter d p) p
+
 -- Held under every environment of held binders, at every position
 -- admissible under them, with every row a lane can hang on admissible.
 -- A record, so that a statement about a former is compared by its
@@ -581,6 +637,7 @@ record IH (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X �
     first  : ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → FirstD eh (ev m (elab ρ o) env)
     sends  : ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → SendsD eh (ev m (elab ρ o) env)
     own    : ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → OwnD eh (ev m (elab ρ o) env)
+    own-held : ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → OwnHD eh (ev m (elab ρ o) env)
 
 -- A COLD'S TIMER ROWS LIE IN ITS OWN WORLD: each fired instant's timer
 -- was set at a row of the cold's own world, its subscribe burst or an
@@ -693,6 +750,12 @@ own-below : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env 
 own-below eh t p ok bl Js aH w lt hy ry lv x nx κ with bl x lv ry
 ... | l , pl , zs , refl = off-plain ok (ann-hot-end eh Js aH) w lt pl zs hy
 
+own-below-h : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) {A} (t : EmissionSet (IE A)) p
+            → Ok (Hots env) p → (∀ {y e} → t y e → Leaves e → rootOf y ≡ rootOf p → Σ Label λ l → Plain l × Σ Path λ zs → y ≡ p ⊕ (l ∷ zs))
+            → OwnH eh t p
+own-below-h eh t p ok bl Js aH hr w lt hy ry lv x nx κ with bl x lv ry
+... | l , pl , zs , refl = off-plain ok (HeldRow.g-hot hr) w lt pl zs hy
+
 of-step : ∀ {X} p (ys : List X) {y e} → InE (ofᴱ p 0 ys) y e → Σ Label λ l → Plain l × Σ Path λ zs → y ≡ p ⊕ (l ∷ zs)
 of-step p ys x with of-idx p 0 ys x
 ... | inj₁ (j , _ , refl) = ix j , plain-ix , [] , refl
@@ -706,17 +769,27 @@ own-of : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (xs 
 own-of nothing  ρ xs env cs eh p ok fr ep = own-below eh _ p ok λ (x , _) _ _ → of-step p _ x
 own-of (just n) ρ xs env cs eh p ok fr ep = own-below eh _ p ok λ (x , _) _ _ → of-step p _ x
 
+own-held-empty : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → OwnHD eh (ev m (elab ρ (empty {A = A})) env)
+own-held-empty nothing  ρ env cs eh p ok fr ep = own-below-h eh _ p ok λ { (at-end , _) _ _ → last , plain-last , [] , refl }
+own-held-empty (just n) ρ env cs eh p ok fr ep = own-below-h eh _ p ok λ { (at-end , _) _ _ → last , plain-last , [] , refl }
+
+own-held-of : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (xs : L.List A) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → OwnHD eh (ev m (elab ρ (of xs)) env)
+own-held-of nothing  ρ xs env cs eh p ok fr ep = own-below-h eh _ p ok λ (x , _) _ _ → of-step p _ x
+own-held-of (just n) ρ xs env cs eh p ok fr ep = own-below-h eh _ p ok λ (x , _) _ _ → of-step p _ x
+
 held-empty : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) → IH m ρ (empty {A = A})
 held-empty nothing  ρ = ih (λ env cs g eh p ok fr ep → Quiet.held _ p cs ep (λ { (at-end , _) _ → [ last ] , refl }) λ { (() , _) })
                           (λ env cs g eh p ok fr ep → Fit.placed (emptyE nothing env (fresh-adm eh) p ok fr ep))
                           (λ env cs g eh p ok fr ep → Quiet.first (enter (ev nothing (elab ρ empty) env) p) p cs ep (λ { (at-end , _) _ → [ last ] , refl }) (λ { (() , _) }) eh)
                           (λ env cs g eh S p ok fr ep bd own cl → λ { (at-end , _) → own _ tt (step here plain-last) })
                           (λ env cs g eh → own-empty nothing ρ env cs eh)
+                          (λ env cs g eh → own-held-empty nothing ρ env cs eh)
 held-empty (just n) ρ = ih (λ env cs g eh p ok fr ep → Quiet.held _ p cs ep (λ { (at-end , _) _ → [ last ] , refl }) λ { (() , _) })
                           (λ env cs g eh p ok fr ep → Fit.placed (emptyE (just n) env (fresh-adm eh) p ok fr ep))
                           (λ env cs g eh p ok fr ep → Quiet.first (enter (ev (just n) (elab ρ empty) env) p) p cs ep (λ { (at-end , _) _ → [ last ] , refl }) (λ { (() , _) }) eh)
                           (λ env cs g eh S p ok fr ep bd own cl → λ { (at-end , _) → own _ tt (step here plain-last) })
                           (λ env cs g eh → own-empty (just n) ρ env cs eh)
+                          (λ env cs g eh → own-held-empty (just n) ρ env cs eh)
 
 held-of : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (xs : L.List A) → IH m ρ (of xs)
 held-of nothing  ρ xs = ih
@@ -725,12 +798,14 @@ held-of nothing  ρ xs = ih
   (λ env cs g eh p ok fr ep → Quiet.first (enter (ev nothing (elab ρ (of xs)) env) p) p cs ep (λ (x , _) _ → of-below p 0 _ x) (λ (x , _) → of-mark p xs x) eh)
   (λ env cs g eh S p ok fr ep bd own cl (x , _) → of-sends S p xs own x)
   (λ env cs g eh → own-of nothing ρ xs env cs eh)
+  (λ env cs g eh → own-held-of nothing ρ xs env cs eh)
 held-of (just n) ρ xs = ih
   (λ env cs g eh p ok fr ep → Quiet.held _ p cs ep (λ (x , _) _ → of-below p 0 _ x) λ (x , _) → of-mark p xs x)
   (λ env cs g eh p ok fr ep r sh → proj₂ (proj₂ (of-outer (just n) _ env (fresh-adm eh) p ok fr ep)) r (shown-vis sh))
   (λ env cs g eh p ok fr ep → Quiet.first (enter (ev (just n) (elab ρ (of xs)) env) p) p cs ep (λ (x , _) _ → of-below p 0 _ x) (λ (x , _) → of-mark p xs x) eh)
   (λ env cs g eh S p ok fr ep bd own cl (x , _) → of-sends S p xs own x)
   (λ env cs g eh → own-of (just n) ρ xs env cs eh)
+  (λ env cs g eh → own-held-of (just n) ρ xs env cs eh)
 
 -- WHAT EACH ROW OF THE COLD HOLDS, read off its shape.
 module ColdHeld {A : Set} (p : Pos) (t : EmissionSet (IE A)) (row : ∀ {y e} → t y e → Visible e → ColdRow p y e) where

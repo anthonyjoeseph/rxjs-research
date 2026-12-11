@@ -64,7 +64,7 @@ open import simultaneous.HeldRead using (RD)
 open import simultaneous.HeldShow using (module Show; to-rd)
 open import simultaneous.ReaderJoin using (join-begun)
 open import simultaneous.LaneLocal using (inv-ev)
-open import simultaneous.HeldBase using (sandwich; Own; OwnD; BEx)
+open import simultaneous.HeldBase using (sandwich; Own; OwnD; OwnH; OwnHD; HeldRow; BEx)
 open import denotation.Laws.Worlds using (⊕-identityʳ)
 open import denotation.Laws.Modulus using (≼-split; ≺-irrefl; ≼-refl; ≺→≼)
 open import simultaneous.Horizon using (past-sub)
@@ -294,6 +294,21 @@ sends-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈
 sends-connected nothing  ρ i env cs g eh S p ok fr ep = read-sends ρ i env eh S p ok
 sends-connected (just n) ρ i env cs g eh S p ok fr ep = read-sends ρ i env eh S p ok
 
+-- A READER OWNS WHAT ITS BINDER'S HELD ROW GAVE IT: the row's binder's
+-- source has a begin past the reader's subscription, before the older end,
+-- whose annotation the reader shows (`Show.val-row`) before that end; its
+-- count is the source's, read back through the annotation.
+postulate
+  read-held : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs)
+              {A} (i : A ∈ Γ) {p} → Ok (Hots env) p → Fresh eh p → Early p
+            → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → (hr : HeldRow eh p h)
+            → ∀ {c e₀} → Ann (EnvHeld.bound eh i) c e₀ → Visible e₀ → p ≺ c → HeldRow.g hr ≡ c → ∀ {e₁} → e₁ ≡ p
+            → ∀ {y e} → (HeldRow.g hr ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf p → Leaves e → enter (RD (lookup env (ρ (∈-map⁺ AIE i)))) p y e
+            → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
+            → Nl.¬ Nl.¬ Σ Pos λ yb → enter (RD (lookup env (ρ (∈-map⁺ AIE i)))) p yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y × yb ≺ h
+                 × (∀ rs₁ rs₂ → Met (enter (RD (lookup env (ρ (∈-map⁺ AIE i)))) p) ((rs₁ L.++ rs₂) L.++ [ (y , e) ]) → proj₂ (cnt rs₁) ≡ 0
+                     → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
+
 -- A READER OWNS WHAT ITS BINDER GAVE IT IN ITS OWN INSTANT.  Its row
 -- under a binder's end, read by its own world, is its own end of its
 -- own binder's end: a binder's row lies under no join of the reader's
@@ -404,17 +419,57 @@ module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
                                  , (λ eq → let aH′ = subst (λ z → Ann (EnvHeld.bound eh Js) z end) (⊕-injˡ h q₁ eq) aH in clash (same-at Js aq tt aH′ tt) aq aH′)
                                  ]′ (⊑-snoc q₁ hq))
 
+  -- A JOIN OF A HELD ROW THE READER LEAVES UNDER is its own join of
+  -- its binder's row there: a hot row lies under no join of its world,
+  -- and no join of its own lies under a hot row.
+  own-h : OwnH eh T′ p
+  own-h {Y} Js {h} aH hr {e₁} w lt = row
+    where
+      g : Pos
+      g = HeldRow.g hr
+
+      gh : Hots env g
+      gh = HeldRow.g-hot hr
+
+      row : ∀ {y e} → (g ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf p → Leaves e → T′ y e → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
+          → Nl.¬ Nl.¬ Σ Pos λ yb → T′ yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y × yb ≺ h
+              × (∀ rs₁ rs₂ → Met T′ ((rs₁ L.++ rs₂) L.++ [ (y , e) ]) → proj₂ (cnt rs₁) ≡ 0
+                  → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
+      row hz ry lv-end ty′ nx′ with read-end-at b p ty′
+      ... | inj₂ refl = ⊥-elim ([ off-world (proj₁ ok) w lt , end-lone ]′ (⊑-snoc p hz))
+      ... | inj₁ (c , ce , pc , refl) with ⊑-snoc c hz
+      ...   | inj₁ hc = ⊥-elim (proj₂ ok (ann-hot-end eh i ce) (join (inj₁ gh) w lt) (⊑-inside hc))
+      ...   | inj₂ eq = read-held eh i ok fr ep Js aH hr ce tt pc (⊕-injˡ g c eq) (same-sub eq) hz ry lv-end ty′ nx′
+      row hz ry (lv-out sx) ty′ nx′ with read-at b p ty′
+      ... | q₁ , r , me , aq , pq , yq , how with ⊑-cmp (g ⊕ [ sub e₁ ]) (q₁ ⊕ [ sub p ]) hz yq
+      ...   | inj₂ qh = [ (λ qh′ → ⊥-elim (proj₂ ok gh (join (inj₁ (ann-hot eh i aq)) here pq) (⊑-inside qh′)))
+                        , (λ eq → read-held eh i ok fr ep Js aH hr aq tt pq (sym (⊕-injˡ q₁ g eq)) (sym (same-sub eq)) hz ry (lv-out sx) ty′ nx′)
+                        ]′ (⊑-snoc g qh)
+      ...   | inj₁ hq = [ (λ hq′ → ⊥-elim (proj₂ ok (ann-hot eh i aq) (join (inj₁ gh) w lt) (⊑-inside hq′)))
+                        , (λ eq → read-held eh i ok fr ep Js aH hr aq tt pq (⊕-injˡ g q₁ eq) (same-sub eq) hz ry (lv-out sx) ty′ nx′)
+                        ]′ (⊑-snoc q₁ hq)
+
 own-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ)
               → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → OwnD eh (ev m (elab ρ (connected i)) env)
 own-connected nothing  ρ i env cs g eh p ok fr ep = ReadOwn.own eh i ok fr ep
 own-connected (just n) ρ i env cs g eh p ok fr ep = ReadOwn.own eh i ok fr ep
+
+own-held-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ)
+                   → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → OwnHD eh (ev m (elab ρ (connected i)) env)
+own-held-connected nothing  ρ i env cs g eh p ok fr ep = ReadOwn.own-h eh i ok fr ep
+own-held-connected (just n) ρ i env cs g eh p ok fr ep = ReadOwn.own-h eh i ok fr ep
+
+held-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ)
+                     → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → OwnHD eh (ev m (elab ρ (connected i)) env)
 
 held-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ) → IH m ρ (connected i)
 held-connected nothing  ρ i = ih (λ env cs g eh p ok fr ep → Reader.held (EnvHeld.bound eh i) p (apart-at (proj₁ fr) i) ep
                                  (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok)) (placed-connected nothing ρ i) (first-connected nothing ρ i)
                                  (sends-connected nothing ρ i)
                                  (own-connected nothing ρ i)
+                                 (own-held-connected nothing ρ i)
 held-connected (just n) ρ i = ih (λ env cs g eh p ok fr ep → Reader.held (EnvHeld.bound eh i) p (apart-at (proj₁ fr) i) ep
                                  (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok)) (placed-connected (just n) ρ i) (first-connected (just n) ρ i)
                                  (sends-connected (just n) ρ i)
                                  (own-connected (just n) ρ i)
+                                 (own-held-connected (just n) ρ i)
