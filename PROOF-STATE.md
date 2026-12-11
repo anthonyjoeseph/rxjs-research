@@ -28,21 +28,20 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 #### THE FLATMAP'S HELD ROW
 
-A row under a join of a held row has a branch's begin before the older
-end, past the binder's report of its begin or counted up to it
-(`held-origin`). Open: a lane subscribed after the binder's begin, by an
-outer value whose own begin must stay counted to the report. Settled by a
-body splitting on the lane's subscription, or an outer completion between.
+A lane, or a queued lane's chain base, subscribed under a held row's join
+but not before the row's begins (`EarlyFor`) has a begin placed against
+the binder's begin report. Untried. Settled by a body over the outer value
+that subscribed it, or such a lane whose outer begins only past the end.
 
-Members: `held-origin`.
+Members: `held-lane-origin`, `held-queue-origin`.
 
 #### THE HELD BINDER'S REPORT
 
-The binder reports its begin before the older end, and holds the instant
-from that report to a row under the join. Untried. Settled by a body over
-the tracker's order and `HeldRow.owns`, or a binder report that lapses.
+The binder's report of its begin before the end, and its watch holding the
+instant from there to a row under the held row's join. Untried. Settled by
+bodies over `HeldRow.owns` and the tracker, or a binder report between.
 
-Members: `held-track`.
+Members: `held-track`, `held-holds`.
 
 #### THE PARTS AT THE TREE'S BOUNDARIES
 
