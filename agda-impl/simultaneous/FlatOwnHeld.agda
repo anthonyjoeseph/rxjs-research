@@ -64,8 +64,26 @@ open import simultaneous.FlatOwn using (module OwnComb)
 open import simultaneous.FlatOwnEnd using (module OwnEnd)
 open import simultaneous.ParkKept using (module ParkKeep)
 open import simultaneous.TrackShows using (pos; Jt)
-open import simultaneous.InstEmit using (instEmit; mark; begin)
-open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; IH; Ann; Own; OwnH; HeldRow; BEx; binder; module Binds; Prior; Leaves)
+open import simultaneous.InstEmit using (instEmit; mark; begin; value)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; IH; Ann; Own; OwnH; HeldRow; BEx; binder; module Binds; Prior; Leaves;
+  lv-out; lv-end; Bound; Rows; Binders; Fits; f-skip; f-pin; f-begin; f-mark; FitsS; s-skip; s-pin; s-begin; s-mark; Outer; outer-ind; echo-of; echo-sort; Off)
+open import simultaneous.BeginRead using (module BeginRead)
+open import simultaneous.FlatSends using (module CombSends)
+open import simultaneous.HeldRead using (Src; ann-row; ann-end; ann-just; ann-none)
+open import simultaneous.HeldBack using (ann-proper)
+open import simultaneous.LaneFirst using (outside-of; outside-at; pos-inj; SameIx; same)
+open import simultaneous.Sends using (shape; ashape; NoWrap; Sort; own-clear; w-in; w-done; en-lane)
+open import simultaneous.Counts using (s-value; s-done)
+open import simultaneous.WorldInst using (w-map)
+open import denotation.Read using (Visible)
+open import denotation.EmissionSet using (Den)
+import denotation.Laws.Worlds as Wl
+open import denotation.Laws.Worlds using (W)
+import Data.Nat as ℕ
+import Data.Nat.Properties as ℕP
+open import Relation.Binary.Definitions using (tri<; tri≈; tri>)
+open import Data.Unit using (tt)
+open import Data.Maybe using (nothing)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; holds; anyHolds; Input) renaming (past to routes-past)
 
@@ -90,7 +108,7 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   open FlatHots m ρ op f s env p using (scanned; σ₃; M; P)
   open OwnComb m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ TO tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Foot; lane-owned; lane-root; queue-owned; module QueueAt)
   open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (RO; module RV; sub-at)
-  open LaneDead m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (LRow; l-shuts; l-end; findJ)
+  open LaneDead m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (LRow; l-shuts; l-end; findJ; Quiet; q-mark; q-skip; q-pin)
   open CombFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lane-own-shuts-h; lane-own-done-h; LaneOwn)
   open OwnEnd m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ TO tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (own-under; m-begun; own-src-end)
   open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (module LS; end-free; pP; met-before; I-M)
@@ -98,6 +116,7 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   open OwnKeep m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ TO tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Begun; KeptAt; module Queue)
   open Binds eh using (BR; BH)
   open LaneFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (begin-shown)
+  open BeginRead m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (kq; quiet-own; lt-outer)
   open CombTrack m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (T₀; Tt; track-held)
   open CombReal m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (row-clear)
 
@@ -178,15 +197,118 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       before  : (ya ⊕ [ sub J ]) ≺ q
       same-in : instantOf (ya ⊕ [ sub J ]) ≡ instantOf q
 
-  postulate
-    -- A LANE'S LEAVING ROW UNDER A JOIN OF A HELD ROW IS OF A LEAVING ROW
-    -- OF THE BINDER'S SOURCE at or above the held row: a mark the binder
-    -- sends causes only marks (`Sends.Derives`), and a lane leaves only on
-    -- a value, a completion or its end.
-    held-leaf : ∀ {h} (hr : HeldRow eh p h)
-              → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ HeldRow.g hr
-              → ∀ {q x} → (HeldRow.g hr ⊕ [ sub e₁ ]) ⊑ q → rootOf q ≡ rootOf p → M q (out (just (inj₁ (laneB , x)))) → LRow x
-              → Nl.¬ Nl.¬ Σ Pos λ g₀ → Σ (Ev (IE (HeldRow.X hr))) λ e → g₀ ⊑ HeldRow.g hr × HeldRow.Sk hr g₀ e × Leaves e
+  -- A BINDER'S ROW IS QUIET, OR SHOWS A LEAVING ROW OF ITS SOURCE at or
+  -- above it: a value, the source's end, or the end itself.
+  quiet-or : ∀ {X} {d : Den (AIE X)} {cs′} (b : Bound d cs′) {g} (ag : Ev (AIE X)) → Ann b g ag
+           → Quiet ag ⊎ Σ Pos λ g₀ → Σ (Ev (IE X)) λ e → g₀ ⊑ g × Src b g₀ e × Leaves e
+  quiet-or b skip                                    _ = inj₁ q-skip
+  quiet-or b (pin _)                                 _ = inj₁ q-pin
+  quiet-or b (out (_ , just (instEmit (mark _) _)))  _ = inj₁ q-mark
+  quiet-or b (out (_ , just (instEmit (value _) _))) a with ann-row b a
+  ... | pre , w , _ , mt , _ , rl , ann-just = inj₂ (w , _ , rl , proj₁ (run-row mt (∈-++⁺ʳ pre (here refl))) , lv-out s-value)
+  quiet-or b (out (_ , nothing))                     a with ann-row b a
+  ... | pre , w , _ , mt , _ , rl , ann-none = inj₂ (w , end , rl , proj₁ (run-row mt (∈-++⁺ʳ pre (here refl))) , lv-end)
+  quiet-or b end                                     a = let (w , rl , se) = ann-end b a in inj₂ (w , end , rl , se , lv-end)
+
+  -- A binder's row of a kind has a shape of it.
+  fitsS-ann : ∀ {X k} {e : Ev (AIE X)} → Fits k e → FitsS k (ashape e)
+  fitsS-ann f-skip         = s-skip
+  fitsS-ann f-pin          = s-pin
+  fitsS-ann f-begin        = s-begin
+  fitsS-ann (f-mark nw ne) = s-mark nw ne
+
+  -- A lane's leaving row is of no kind.
+  lrow-not : ∀ {k x} → LRow x → FitsS k (shape (out x)) → ⊥
+  lrow-not (l-shuts s-value) ()
+  lrow-not (l-shuts s-done)  (s-mark nw _) = nw w-done
+  lrow-not l-end             (s-mark _ ne) = ne en-lane
+
+  -- UNDER A HELD ROW'S QUIET ROW EVERY BINDER ROW FITS ITS KIND: no binder
+  -- subscribed under it, the row lying past the subscription; a binder
+  -- bound inside echoes it (`echo-of`); one bound outside has its rows
+  -- outside the row's world; and the row's own binder keeps its silence
+  -- (`quiet-own`).
+  held-quiet : ∀ {h} (hr : HeldRow eh p h) (qe : Quiet (HeldRow.ag hr))
+             → ∀ {Z} (k : Z ∈ Γ) {y′ e₀} → Ann (EnvHeld.bound eh k) y′ e₀ → HeldRow.g hr ⊑ y′ → Fits (kq qe) e₀
+  held-quiet {h} hr qe = outer-ind (λ k → ∀ {y′ e₀} → Ann (EnvHeld.bound eh k) y′ e₀ → HeldRow.g hr ⊑ y′ → Fits (kq qe) e₀) step-k
+    where
+      Js = HeldRow.k hr
+      g  = HeldRow.g hr
+      pr = HeldRow.row hr
+      bJs = EnvHeld.bound eh Js
+
+      ph : p ≺ h
+      ph = subst (_≺ h) (⊕-identityʳ p) (HeldRow.before hr [])
+
+      hg : h ⊑ g
+      hg = ⊑-trans {h} (⊑-snoc⁺ h) (HeldRow.under hr)
+
+      not-at : ∀ {Z} (k : Z ∈ Γ) → Nl.¬ (g ⊑ Bound.at (EnvHeld.bound eh k))
+      not-at k ga = ≺-irrefl {a} (≺-trans {a} {p} {a} (proj₁ (proj₂ fr) (Bound.under (EnvHeld.bound eh k) (here refl)))
+                                   (≺-≼-≺ {p} {h} {a} ph (⊑-≼ {h} {a} (⊑-trans {h} hg ga))))
+        where
+          a : Pos
+          a = Bound.at (EnvHeld.bound eh k)
+
+      outer-off : ∀ {Z} (k : Z ∈ Γ) → pos Js ℕ.< pos k → ∀ {y′ e₀} → Ann (EnvHeld.bound eh k) y′ e₀ → Visible e₀ → g ⊑ y′ → ⊥
+      outer-off k lt a₀ v yy =
+        let hb = outside-of Γ (λ j → Rows (EnvHeld.bound eh j)) Js k lt (_ , ann-proper (EnvHeld.bound eh k) a₀ v)
+            wy = w-in (Wl.inW (Wl.step Wl.here Wl.plain-ix)) (w-map (EnvHeld.outside eh Js) (EnvHeld.worlds eh Js (proj₁ pr)))
+        in proj₂ (Bound.ok bJs) (EnvHeld.outside eh Js hb) wy (⊑-inside yy)
+
+      echo : ∀ {Z} (k : Z ∈ Γ) → pos k ℕ.< pos Js
+           → (∀ {Z′} (k′ : Z′ ∈ Γ) → Outer k k′ → ∀ {y′ e₀} → Ann (EnvHeld.bound eh k′) y′ e₀ → g ⊑ y′ → Fits (kq qe) e₀)
+           → ∀ {y′ e₀} → Ann (EnvHeld.bound eh k) y′ e₀ → g ⊑ y′ → Fits (kq qe) e₀
+      echo k lt ih = echo-of eh k (kq qe) (outside-of Γ (λ j → Rows (EnvHeld.bound eh j)) k Js lt (_ , pr)) (not-at k)
+                       (λ o → let (_ , k′ , lt′ , (_ , a₁ , h₁ , nf₁)) = outside-at Γ (Off (λ j → Ann (EnvHeld.bound eh j)) (kq qe) g) k o
+                              in nf₁ (ih k′ (lt-outer k k′ lt′) a₁ h₁))
+
+      own : ∀ {Z} {k : Z ∈ Γ} → SameIx k Js → ∀ {y′ e₀} → Ann (EnvHeld.bound eh k) y′ e₀ → g ⊑ y′ → Fits (kq qe) e₀
+      own same = quiet-own Js pr qe
+
+      cmp : ∀ {Z} (k : Z ∈ Γ) → (∀ {Z′} (k′ : Z′ ∈ Γ) → Outer k k′ → ∀ {y′ e₀} → Ann (EnvHeld.bound eh k′) y′ e₀ → g ⊑ y′ → Fits (kq qe) e₀)
+          → ∀ {y′ e₀} → Ann (EnvHeld.bound eh k) y′ e₀ → Visible e₀ → g ⊑ y′ → Fits (kq qe) e₀
+      cmp k ih a₀ v yy with ℕP.<-cmp (pos k) (pos Js)
+      ... | tri< lt _ _ = echo k lt ih a₀ yy
+      ... | tri≈ _ eq _ = own (pos-inj k Js eq) a₀ yy
+      ... | tri> _ _ gt = ⊥-elim (outer-off k gt a₀ v yy)
+
+      step-k : ∀ {Z} (k : Z ∈ Γ) → (∀ {Z′} (k′ : Z′ ∈ Γ) → Outer k k′ → ∀ {y′ e₀} → Ann (EnvHeld.bound eh k′) y′ e₀ → g ⊑ y′ → Fits (kq qe) e₀)
+             → ∀ {y′ e₀} → Ann (EnvHeld.bound eh k) y′ e₀ → g ⊑ y′ → Fits (kq qe) e₀
+      step-k k ih {e₀ = skip}  _  _  = f-skip
+      step-k k ih {e₀ = pin _} _  _  = f-pin
+      step-k k ih {e₀ = out _} a₀ yy = cmp k ih a₀ tt yy
+      step-k k ih {e₀ = end}   a₀ yy = cmp k ih a₀ tt yy
+
+  -- A LANE'S LEAVING ROW UNDER A JOIN OF A HELD ROW IS OF A LEAVING ROW
+  -- OF THE BINDER'S SOURCE at or above the held row: under a quiet held
+  -- row every row fits the row's kind (`held-quiet`, `CombSends.branch-fit`),
+  -- which no leaving row does.
+  held-leaf : ∀ {h} (hr : HeldRow eh p h)
+            → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ HeldRow.g hr
+            → ∀ {q x} → (HeldRow.g hr ⊕ [ sub e₁ ]) ⊑ q → rootOf q ≡ rootOf p → M q (out (just (inj₁ (laneB , x)))) → LRow x
+            → Nl.¬ Nl.¬ Σ Pos λ g₀ → Σ (Ev (IE (HeldRow.X hr))) λ e → g₀ ⊑ HeldRow.g hr × HeldRow.Sk hr g₀ e × Leaves e
+  held-leaf {h} hr _ _ {q} hz _ mq lx κ =
+    [ (λ qe → lrow-not lx (CombSends.branch-fit m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ hs
+                             (echo-sort (kq qe) g) (λ {X} j {y} {e} a gy → fitsS-ann (held-quiet hr qe j {y} {e} a gy))
+                             (λ {y} sh nw w′ → own {kq qe} {y} sh nw w′) (λ {w} {y} c → cl {kq qe} {w} {y} c) mq gq))
+    , κ ]′ (quiet-or (EnvHeld.bound eh (HeldRow.k hr)) (HeldRow.ag hr) (proj₁ (HeldRow.row hr)))
+    where
+      g : Pos
+      g = HeldRow.g hr
+
+      gq : g ⊑ q
+      gq = ⊑-trans {g} (⊑-snoc⁺ g) hz
+
+      ng : Nl.¬ (g ⊑ p)
+      ng gp = ≺-irrefl {p} (≺-≼-≺ {p} {h} {p} (subst (_≺ h) (⊕-identityʳ p) (HeldRow.before hr []))
+                              (⊑-≼ {h} {p} (⊑-trans {h} (⊑-trans {h} (⊑-snoc⁺ h) (HeldRow.under hr)) gp)))
+
+      own : ∀ {k y} sh → NoWrap sh → W (λ _ → ⊥) p y → g ⊑ y → FitsS k sh
+      own _ _ w′ gy = ⊥-elim (own-clear (proj₂ ok) (HeldRow.g-hot hr) ng w′ gy)
+
+      cl : ∀ {k w y} → (∀ {h′} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h′ → w ⊑ h′ → h′ ⊑ y → h′ ⊑ w) → Sort.Clear (echo-sort k g) w y
+      cl c = c (binder Γ (λ j → Rows (EnvHeld.bound eh j)) (HeldRow.k hr) (_ , HeldRow.row hr))
 
   -- THE HELD BINDER'S ANNOTATION BEGINS A LANE ROW'S INSTANT UNDER A JOIN
   -- OF THE HELD ROW past the flatMap's subscription, wholly before the

@@ -43,15 +43,6 @@ conjunct, read through the annotation's routes, or a report between.
 
 Members: `report-open`.
 
-#### MARKS CAUSE NO LEAVING ROWS
-
-A lane's leaving row under a held row's join is of a leaving row of the
-binder's source at or above the held row. Untried. Settled by a `Sends`
-sort over `CombSends.branch-fit`: its fit must hold AT the held row (the
-reader derives from it), so binder rows below the row need placing.
-
-Members: `held-leaf`.
-
 #### THE PARTS AT THE TREE'S BOUNDARIES
 
 A late row put past a tree boundary (`mg-o-pb`); then the lanes under
