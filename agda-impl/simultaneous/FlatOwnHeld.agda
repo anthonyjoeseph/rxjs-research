@@ -163,17 +163,13 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
         ≺-irrefl {c} (≺-≼-≺ {c} {Z} {c} (≺-trans {c} {g} {Z} (≺-trans {c} {e₁} {g} (≺-≼-≺ {c} {p} {e₁} (proj₁ (proj₂ fr) ci) (world-after⁼ w (real-last g rz))) lt)
                                                 (≺-ext g [])) (⊑-≼ {Z} {c} zc))
 
-  -- THE SCAN'S REPORT OF A HELD BINDER'S BEGIN of an instant, before the
-  -- older end: the tracker's row under the binder's begin row, before a
-  -- row of the instant.
+  -- THE SCAN'S REPORT OF A HELD BINDER'S BEGIN of an instant: the
+  -- tracker's row under the binder's begin row, before a row of the
+  -- instant and in it.
   record BeginReport {h} (hr : HeldRow eh p h) (q : Pos) : Set where
     field
       ya      : Pos
-      a       : AIE (HeldRow.X hr)
       J       : Pos
-      ann     : Ann (EnvHeld.bound eh (HeldRow.k hr)) ya (out a)
-      begins  : proj₂ a ≡ just (instEmit (mark begin) (nameOf q))
-      ya-h    : ya ≺ h
       r       : Routes
       row     : M (ya ⊕ [ sub J ]) (out (just (inj₂ (pos (HeldRow.k hr) , r))))
       before  : (ya ⊕ [ sub J ]) ≺ q
@@ -226,8 +222,7 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
              → Nl.¬ Nl.¬ BeginReport hr q
       report {ya} {r₀} ab yh pya κ′ =
         begin-shown (HeldRow.k hr) ab jya mq bq λ row →
-        κ′ (record { ya = ya ; a = a₀ ; J = Jk ; ann = ab ; begins = refl
-                   ; ya-h = yah ; r = routes-past a₀ ; row = row ; before = bq ; same-in = si })
+        κ′ (record { ya = ya ; J = Jk ; r = routes-past a₀ ; row = row ; before = bq ; same-in = si })
         where
           a₀ : AIE (HeldRow.X hr)
           a₀ = r₀ , just (instEmit (mark begin) (nameOf q))
@@ -238,14 +233,11 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
           bq : (ya ⊕ [ sub Jk ]) ≺ q
           bq = ≺-≼-≺ {ya ⊕ [ sub Jk ]} {h} {q} (yh [ sub Jk ]) (⊑-≼ hq)
 
-          yah : ya ≺ h
-          yah = subst (_≺ h) (⊕-identityʳ ya) (yh [])
-
           py : p ≺ ya
           py = subst (_≺ ya) (⊕-identityʳ p) (pya [])
 
           si : instantOf (ya ⊕ [ sub Jk ]) ≡ instantOf q
-          si = trans (inst-⊕ ya [ sub Jk ]) (trans (sym (between-inst {p} {ya} {h} py (≺→≼ {ya} {h} yah) hp)) (sym qp))
+          si = trans (inst-⊕ ya [ sub Jk ]) (trans (sym (between-inst {p} {ya} {h} py (≺→≼ {ya} {h} (subst (_≺ h) (⊕-identityʳ ya) (yh []))) hp)) (sym qp))
 
   postulate
     -- THE BINDER'S COUNT STAYS OPEN FROM ITS BEGIN TO A ROW UNDER A JOIN
@@ -253,7 +245,7 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     -- its begin, holds some route: the count, kept from its begin to the
     -- held row (`HeldRow.owns`), stays open in every report between, and
     -- its next report falls past the held row's cascade.
-    held-open : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → (hr : HeldRow eh p h)
+    report-open : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → (hr : HeldRow eh p h)
               → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ HeldRow.g hr
               → ∀ {q x} → (HeldRow.g hr ⊕ [ sub e₁ ]) ⊑ q → rootOf q ≡ rootOf p → M q (out x)
               → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q → (B : BeginReport hr q)
@@ -262,7 +254,7 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
   -- THE BINDER'S LAST REPORT BEFORE A ROW UNDER A JOIN OF THE HELD ROW,
   -- PAST ITS REPORT OF ITS BEGIN, HOLDS THE ROW'S INSTANT: open
-  -- (`held-open`), it names the scan's next row past it (`track-next`),
+  -- (`report-open`), it names the scan's next row past it (`track-next`),
   -- which lies between the begin's report and the row, in their instant.
   held-watch : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → (hr : HeldRow eh p h)
              → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ HeldRow.g hr
@@ -290,9 +282,9 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       li = proj₂ found
 
       nz : proj₂ r′ ≡ 0 → ⊥
-      nz = held-open Js aH hr w lt hz rq mq nx B rx₀ mx (e , ti) qi li
+      nz = report-open Js aH hr w lt hz rq mq nx B rx₀ mx (e , ti) qi li
 
-      oe : ∀ {a} → _≡_ {A = Ev (Maybe (Input B))} (out a) end → ⊥
+      oe : ∀ {X : Set} {a : X} → out a ≡ end → ⊥
       oe ()
 
       later : ∀ {q′ x′} rest′ → Met M (rx₀ ++ (q′ , x′) ∷ rest′) → ∀ {e₂} → (q , e₂) ∈ rest′ → q′ ≺ q
@@ -327,9 +319,9 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
              → ∀ {q x} → (HeldRow.g hr ⊕ [ sub e₁ ]) ⊑ q → rootOf q ≡ rootOf p → M q (out x)
              → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q → (B : BeginReport hr q)
              → Holding (BeginReport.ya B ⊕ [ sub (BeginReport.J B) ]) q
-  held-holds Js aH hr w lt hz rq mq nx B rx₀ {rest} mx ti {e₀} qi at _ =
+  held-holds Js aH hr w lt {q} hz rq mq nx B rx₀ {rest} mx ti {e₀} qi at _ =
     subst (λ n → anyHolds n (Flat.live (St rx₀)) ≡ true) (sym at)
-      (decidable-stable (anyHolds (nameOf _) (Flat.live (St rx₀)) ≟ᵇ true) λ ¬h →
+      (decidable-stable (anyHolds (nameOf q) (Flat.live (St rx₀)) ≟ᵇ true) λ ¬h →
         held-watch Js aH hr w lt hz rq mq nx B rx₀ mx ti qi λ (r , hl , li) →
         ¬h (last-holds op rx₀ no-end hl li))
     where

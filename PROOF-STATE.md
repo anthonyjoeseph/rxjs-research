@@ -43,7 +43,7 @@ a row under the held row's join. Untried. Settled by bodies over
 `HeldRow.owns` (no Leaves row of the binder need lie under the held row),
 or a binder report between.
 
-Members: `held-ann`, `held-open`.
+Members: `held-ann`, `report-open`.
 
 #### THE PARTS AT THE TREE'S BOUNDARIES
 
