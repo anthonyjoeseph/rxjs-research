@@ -254,10 +254,10 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 #### NO SUBSCRIBE BELOW THE TOP
 
 No elaborated program, nor any binder it reads, tells a `subscribed`:
-only `wrapped` mints one. Open: the per-former sweep, as `elab-undone`
-and `ann-ev` do it for `laneDone`. Settled by that sweep.
+only `wrapped` mints one. Open: the per-former sweep over the
+elaboration, as `elab-undone` does it for `laneDone`. Settled by that sweep.
 
-Members: `ev-unsub`, `ann-unsub`.
+Members: `ev-unsub`.
 
 #### THE READERS ECHO
 

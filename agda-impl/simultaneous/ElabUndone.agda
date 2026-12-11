@@ -415,8 +415,11 @@ render-u⟦⟧ (false , cdone) env p (() , _)
 render-u⟦⟧ (false , tick)  env p (() , _)
 render-u⟦⟧ (true , tick)   env p (() , _)
 
-ann-uᵃ : ∀ n {Δ A} (s : E Δ (IE A)) (env : DenEnv Δ) → Undone (approx n s env) → AUndone (approx n (annotate s) env)
-ann-uᵃ n s env us p {y = y} rw with map-out′ proj₂ (Op.scan annStep z₀ (approx n (connect (map just s) (concatˢ (connected (here refl)) (of (nothing ∷ [])))) env)) p rw
+-- An annotated source shows the source's emits: what holds of each of
+-- the source's emits holds of each the annotation shows.
+ann-pᵃ : ∀ n {Δ A} (P : IE A → Set) (s : E Δ (IE A)) (env : DenEnv Δ) → (∀ p {k y} → enter (approx n s env) p k (out y) → P y)
+       → ∀ p {k r y} → enter (approx n (annotate s) env) p k (out (r , just y)) → P y
+ann-pᵃ n P s env us p {y = y} rw with map-out′ proj₂ (Op.scan annStep z₀ (approx n (connect (map just s) (concatˢ (connected (here refl)) (of (nothing ∷ [])))) env)) p rw
 ... | x , sx , eq with scan-out annStep z₀ (approx n (connect (map just s) (concatˢ (connected (here refl)) (of (nothing ∷ [])))) env) p sx
 ...   | st , a , ca , eq′ with ann-step st a (trans eq (cong proj₂ eq′))
 ...     | refl with Cat.cat-out (λ c → approx n (if c then connected (here refl) else of (nothing ∷ []))
@@ -426,12 +429,16 @@ ann-uᵃ n s env us p {y = y} rw with map-out′ proj₂ (Op.scan annStep z₀ (
 ...       | inj₂ (_ , (l , _)) with of-mem _ 0 _ l
 ...         | here ()
 ...         | there ()
-ann-uᵃ n s env us p {y = y} rw | x , sx , eq | st , a , ca , eq′ | refl | inj₁ l with hot-out {b = just y} l
+ann-pᵃ n P s env us p {y = y} rw | x , sx , eq | st , a , ca , eq′ | refl | inj₁ l with hot-out {b = just y} l
 ... | _ , (σx , _) , _ , _ with map-out′ just (approx n s env) (p ⊕ (ix 1 ∷ [])) σx
 ...   | _ , sy , refl = us _ sy
 
-ann-u⟦⟧ : ∀ {Δ A} (s : E Δ (IE A)) (env : DenEnv Δ) → Undone (⟦ s ⟧ env) → AUndone (⟦ annotate s ⟧ env)
-ann-u⟦⟧ s env us p {y = y} rw with map-out′ proj₂ (Op.scan annStep z₀ (⟦ connect (map just s) (concatˢ (connected (here refl)) (of (nothing ∷ []))) ⟧ env)) p rw
+ann-uᵃ : ∀ n {Δ A} (s : E Δ (IE A)) (env : DenEnv Δ) → Undone (approx n s env) → AUndone (approx n (annotate s) env)
+ann-uᵃ n = ann-pᵃ n (λ y → T (undone y))
+
+ann-p⟦⟧ : ∀ {Δ A} (P : IE A → Set) (s : E Δ (IE A)) (env : DenEnv Δ) → (∀ p {k y} → enter (⟦ s ⟧ env) p k (out y) → P y)
+        → ∀ p {k r y} → enter (⟦ annotate s ⟧ env) p k (out (r , just y)) → P y
+ann-p⟦⟧ P s env us p {y = y} rw with map-out′ proj₂ (Op.scan annStep z₀ (⟦ connect (map just s) (concatˢ (connected (here refl)) (of (nothing ∷ []))) ⟧ env)) p rw
 ... | x , sx , eq with scan-out annStep z₀ (⟦ connect (map just s) (concatˢ (connected (here refl)) (of (nothing ∷ []))) ⟧ env) p sx
 ...   | st , a , ca , eq′ with ann-step st a (trans eq (cong proj₂ eq′))
 ...     | refl with Cat.cat-out (λ c → ⟦ if c then connected (here refl) else of (nothing ∷ []) ⟧
@@ -441,9 +448,12 @@ ann-u⟦⟧ s env us p {y = y} rw with map-out′ proj₂ (Op.scan annStep z₀ 
 ...       | inj₂ (_ , (l , _)) with of-mem _ 0 _ l
 ...         | here ()
 ...         | there ()
-ann-u⟦⟧ s env us p {y = y} rw | x , sx , eq | st , a , ca , eq′ | refl | inj₁ l with hot-out {b = just y} l
+ann-p⟦⟧ P s env us p {y = y} rw | x , sx , eq | st , a , ca , eq′ | refl | inj₁ l with hot-out {b = just y} l
 ... | _ , (σx , _) , _ , _ with map-out′ just (⟦ s ⟧ env) (p ⊕ (ix 1 ∷ [])) σx
 ...   | _ , sy , refl = us _ sy
+
+ann-u⟦⟧ : ∀ {Δ A} (s : E Δ (IE A)) (env : DenEnv Δ) → Undone (⟦ s ⟧ env) → AUndone (⟦ annotate s ⟧ env)
+ann-u⟦⟧ = ann-p⟦⟧ (λ y → T (undone y))
 
 -- A binder's hot ends no lane where its annotated source ends none.
 hot-u : ∀ {X} (d : Den (AIE X)) {q} → AUndone d → AUndone (hot (Proper (enter d q)))

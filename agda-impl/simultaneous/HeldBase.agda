@@ -12,7 +12,8 @@ open import Data.List.Relation.Unary.All using (lookup; _∷_) renaming ([] to [
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; suc)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym)
-open import simultaneous.ElabUndone using (Undone; AUndone; EnvU; hot-u; ann-u⟦⟧; ann-uᵃ; elab-undone⟦⟧; elab-undoneᵃ)
+open import simultaneous.ElabUndone using (Undone; AUndone; EnvU; hot-u; ann-u⟦⟧; ann-uᵃ; elab-undone⟦⟧; elab-undoneᵃ; ann-p⟦⟧; ann-pᵃ)
+open import simultaneous.DenRows using (hot-out)
 
 open import Tree using (Obs; cold; empty; of; map; scan; takeWhile)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; last; _⊕_; cascade)
@@ -381,10 +382,24 @@ postulate
   ev-unsub : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvS ρ env
            → Unsub (ev m (elab ρ o) env)
 
-  -- AN ANNOTATED SOURCE, READ HOT, TELLS NO SUBSCRIBE where the source
-  -- tells none: its marks are the source's, as `ann-ev` and `hot-u`.
-  ann-unsub : ∀ m {Θ X} (src : Obs Timeline Θ (IE X)) (env : DenEnv Θ) → Unsub (ev m src env)
-            → ∀ q → AUnsub (hot (Proper (enter (ev m (annotate src) env) q)))
+
+-- An emit that is no subscribe.
+NoSub : ∀ {X} → IE X → Set
+NoSub y = ∀ {n} → y ≡ instEmit (mark subscribed) n → ⊥
+
+no-sub : ∀ {X} {d : Den (IE X)} → Unsub d → ∀ p {k y} → enter d p k (out y) → NoSub y
+no-sub u p x refl = u p x
+
+-- AN ANNOTATED SOURCE, READ HOT, TELLS NO SUBSCRIBE where the source
+-- tells none: its marks are the source's (`ann-p⟦⟧`, `ann-pᵃ`).
+ann-unsub : ∀ m {Θ X} (src : Obs Timeline Θ (IE X)) (env : DenEnv Θ) → Unsub (ev m src env)
+          → ∀ q → AUnsub (hot (Proper (enter (ev m (annotate src) env) q)))
+ann-unsub nothing src env u q p r =
+  let (_ , (x , _) , _) = hot-out {t = Proper (enter (⟦ annotate src ⟧ env) q)} r
+  in ann-p⟦⟧ NoSub src env (no-sub {d = ⟦ src ⟧ env} u) q x refl
+ann-unsub (just n) src env u q p r =
+  let (_ , (x , _) , _) = hot-out {t = Proper (enter (approx n (annotate src) env) q)} r
+  in ann-pᵃ n NoSub src env (no-sub {d = approx n src env} u) q x refl
 
 -- No binder in scope tells a subscribe.
 eh-s : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → EnvS ρ env
