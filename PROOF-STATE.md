@@ -38,20 +38,13 @@ Members: `held-lane-origin`, `held-queue-origin`.
 #### THE HELD BINDER'S END
 
 A lane row under a join of a held binder's end, past the binder's drop,
-keeps a begin from before the older end. Untried. Settled by a body over
-the lane's own join at the binder's last row, or the outer value that
-subscribed it; or a lane woken only at the end, its outer already done.
+keeps a begin from before the older end. Untried. Likely route: a lane
+reading the binder joins it at the latest at its `nothing` row, before
+the drop, re-beginning the binder's routes (`joinStep`), so the count
+kept up to that join stays open to the row. Refuted by a lane woken at
+the end that never read the binder.
 
 Members: `held-end-begun`.
-
-#### THE HELD BINDER'S REPORT
-
-A held binder's report at or past its begin's, before a row under a join
-of an emit of it, holds a route. Untried. Settled by a body over
-`HeldRow.owns`'s count conjunct, read through the annotation's routes,
-with the begin report pinned to the begin `owns` gives.
-
-Members: `held-count`.
 
 #### THE PARTS AT THE TREE'S BOUNDARIES
 

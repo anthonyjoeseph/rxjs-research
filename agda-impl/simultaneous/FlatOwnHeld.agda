@@ -21,14 +21,14 @@ open import simultaneous.HeldReal using (module CombReal)
 open import simultaneous.HeldReader using (run-head)
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.AnnHolds using (holds-suc)
+open import simultaneous.AnnHolds using (holds-suc; Vis; v-value; v-end; unflat; module Holds)
 open import simultaneous.Layers using (run-row; run-tail; to≺; from≺)
 open import simultaneous.IdleAt using (module SrcLaws)
 open import simultaneous.HeldRead using (module AnnConn; nameOf-rl)
 open import simultaneous.HeldBack using (src-ann)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ)
-open import simultaneous.ScanLive using (LastIn; last-holds)
+open import simultaneous.ScanLive using (LastIn; last-holds; holds-at)
 open import simultaneous.FlatKept using (module KeptComb)
 open import Data.List.Relation.Unary.All using (_∷_)
 import Data.List as L
@@ -47,10 +47,11 @@ open import denotation.Events using (Timeline; fresh; <ᵖ-apart)
 open import denotation.EmissionSet using (hot; enter; DenEnv; Ev; out; end; skip; pin; _≺_; _≼_; Proper)
 open import denotation.Laws.Worlds using (InvAt; Hots; GoodEnv; Ok; Lawful; W⁼; Real; _⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-inside; ⊑-cmp; ⊑-snoc; ⊑-refl; ⊑-≼;
   world-after⁼; real-last; ⊕-identityʳ; inside-⊑; ⊕-assoc)
-open import denotation.Laws.Modulus using (≺-≼-≺; ≺-irrefl; ≺-trans; ≺-ext; ≺→≼; ≼-refl; ≺-absurd)
+open import denotation.Laws.Modulus using (≺-≼-≺; ≺-irrefl; ≺-trans; ≺-ext; ≺→≼; ≼-refl; ≺-absurd; ≼-or-≻)
 open import simultaneous.HeldConnect using (rootOf-ext)
+open import simultaneous.Horizon using (past-sub)
 open import simultaneous.SObs using (lone; module Elaborate; Branch; Flat; laneB)
-open import simultaneous.Routed using (Held; Early; Placed; ExI; Ex; exI-ext; exI-root; nameOf; nm)
+open import simultaneous.Routed using (Held; Early; Placed; ExI; Ex; exI-ext; exI-root; nameOf; nm; cnt)
 open import simultaneous.HeldLanes using (module CombLanes)
 open import simultaneous.LaneDead using (module LaneDead)
 open import simultaneous.CombFirst using (EarlyFor; module CombFirst)
@@ -69,7 +70,7 @@ open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; IH; Ann; Ow
   lv-out; lv-end; Bound; Rows; Binders; Fits; f-skip; f-pin; f-begin; f-mark; FitsS; s-skip; s-pin; s-begin; s-mark; Outer; outer-ind; echo-of; echo-sort; Off)
 open import simultaneous.BeginRead using (module BeginRead)
 open import simultaneous.FlatSends using (module CombSends)
-open import simultaneous.HeldRead using (Src; ann-row; ann-end; ann-just; ann-none)
+open import simultaneous.HeldRead using (Src; ann-row; ann-end; ann-just; ann-none; Rl)
 open import simultaneous.HeldBack using (ann-proper)
 open import simultaneous.LaneFirst using (outside-of; outside-at; pos-inj; SameIx; same)
 open import simultaneous.Sends using (shape; ashape; NoWrap; Sort; own-clear; w-in; w-done; en-lane)
@@ -117,7 +118,7 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   open Binds eh using (BR; BH)
   open LaneFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (begin-shown)
   open BeginRead m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (kq; quiet-own; lt-outer)
-  open CombTrack m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (T₀; Tt; Td; module ReportPast; track-held; Report; Dropped; track-row)
+  open CombTrack m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (T₀; Tt; Td; module ReportPast; track-held; Report; Dropped; track-row; IAn)
   open CombReal m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (row-clear)
 
   -- A BINDER'S LAST REPORT BEFORE THE SCAN'S NEXT ROW holds no route, or
@@ -185,18 +186,47 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
         ≺-irrefl {c} (≺-≼-≺ {c} {Z} {c} (≺-trans {c} {g} {Z} (≺-trans {c} {e₁} {g} (≺-≼-≺ {c} {p} {e₁} (proj₁ (proj₂ fr) ci) (world-after⁼ w (real-last g rz))) lt)
                                                 (≺-ext g [])) (⊑-≼ {Z} {c} zc))
 
+  -- THE HELD BINDER'S ANNOTATED BEGIN of an instant, past the flatMap's
+  -- subscription and wholly before the older end, showing a begin of its
+  -- source from which the source's count stays open up to a leaving row
+  -- at or above the held row (`HeldRow.owns`).
+  record BeginAnn {h} (hr : HeldRow eh p h) (q : Pos) : Set where
+    field
+      ya   : Pos
+      r₀   : Routes
+      ann  : Ann (HeldRow.Bk hr) ya (out (r₀ , just (instEmit (mark begin) (nameOf q))))
+      yh   : Prior ya h
+      pya  : Prior p ya
+      yb   : Pos
+      rb   : Rl ya yb
+      sb   : HeldRow.Sk hr yb (out (instEmit (mark begin) (nameOf q)))
+      g₀   : Pos
+      e    : Ev (IE (HeldRow.X hr))
+      g₀g  : g₀ ⊑ HeldRow.g hr
+      sg   : HeldRow.Sk hr g₀ e
+      kept : ∀ rs₁ rs₂ → Met (HeldRow.Sk hr) ((rs₁ ++ rs₂) ++ [ (g₀ , e) ]) → proj₂ (cnt rs₁) ≡ 0
+             → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥
+
   -- THE SCAN'S REPORT OF A HELD BINDER'S BEGIN of an instant: the
   -- tracker's row under the binder's begin row, before a row of the
   -- instant and in it.
   record BeginReport {h} (hr : HeldRow eh p h) (q : Pos) : Set where
     field
-      ya      : Pos
-      J       : Pos
+      ba      : BeginAnn hr q
+    ya : Pos
+    ya = BeginAnn.ya ba
+    J : Pos
+    J = Jt (HeldRow.k hr) Tt
+    field
       r       : Routes
       row     : M (ya ⊕ [ sub J ]) (out (just (inj₂ (pos (HeldRow.k hr) , r))))
       before  : (ya ⊕ [ sub J ]) ≺ q
       same-in : instantOf (ya ⊕ [ sub J ]) ≡ instantOf q
       early   : ∀ zs {k} → Proper (Ann (EnvHeld.bound eh (HeldRow.k hr))) k end → (Jt (HeldRow.k hr) Td ⊕ zs) ≺ k
+
+  -- A held row that shows a value or the source's end.
+  Emit : ∀ {h} → HeldRow eh p h → Set
+  Emit hr = Σ (AIE (HeldRow.X hr)) λ a → HeldRow.ag hr ≡ out a × Vis a
 
   -- A BINDER'S ROW IS QUIET, OR SHOWS A LEAVING ROW OF ITS SOURCE at or
   -- above it: a value, the source's end, or the end itself.
@@ -320,10 +350,11 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     [ held-quiet-lane hr w lt hz rq mq lx , κ ]′ (quiet-or (EnvHeld.bound eh (HeldRow.k hr)) (HeldRow.ag hr) (proj₁ (HeldRow.row hr)))
 
   -- A held row is an emit, the end, or quiet.
-  held-kind : ∀ {h} (hr : HeldRow eh p h)
-            → (Σ (AIE (HeldRow.X hr)) λ a → HeldRow.ag hr ≡ out a) ⊎ HeldRow.ag hr ≡ end ⊎ Quiet (HeldRow.ag hr)
+  held-kind : ∀ {h} (hr : HeldRow eh p h) → Emit hr ⊎ HeldRow.ag hr ≡ end ⊎ Quiet (HeldRow.ag hr)
   held-kind hr with HeldRow.ag hr
-  ... | out a = inj₁ (a , refl)
+  ... | out (_ , just (instEmit (value _) _)) = inj₁ (_ , refl , v-value)
+  ... | out (_ , just (instEmit (mark _) _))  = inj₂ (inj₂ q-mark)
+  ... | out (_ , nothing)                     = inj₁ (_ , refl , v-end)
   ... | end   = inj₂ (inj₁ refl)
   ... | skip  = inj₂ (inj₂ q-skip)
   ... | pin _ = inj₂ (inj₂ q-pin)
@@ -337,15 +368,18 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   held-ann : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → (hr : HeldRow eh p h)
            → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ HeldRow.g hr
            → ∀ {q x} → (HeldRow.g hr ⊕ [ sub e₁ ]) ⊑ q → rootOf q ≡ rootOf p → M q (out (just (inj₁ (laneB , x)))) → LRow x
-           → Nl.¬ Nl.¬ Σ Pos λ ya → Σ Routes λ r₀ → Ann (EnvHeld.bound eh (HeldRow.k hr)) ya (out (r₀ , just (instEmit (mark begin) (nameOf q))))
-                × Prior ya h × Prior p ya
+           → Nl.¬ Nl.¬ BeginAnn hr q
   held-ann Js {h} aH hr {e₁} w lt {q} hz rq mq lx κ =
     held-leaf hr w lt hz rq mq lx λ (g₀ , e , gg , sg , lv) →
-    HeldRow.owns hr gg sg lv λ (ys , sy , ysg , ysh , pys , _) →
+    HeldRow.owns hr gg sg lv λ (ys , sy , ysg , ysh , pys , cl) →
     src-ann bk sy λ (r , aa) →
-    κ ( ys ⊕ [ sub (AnnConn.sb bk) ] , r
-      , subst (λ n → Ann bk (ys ⊕ [ sub (AnnConn.sb bk) ]) (out (r , just (instEmit (mark begin) n)))) (sym (nameOf-rl (g₀q gg))) aa
-      , yh gg sg sy ysg ysh , (λ zs → ≺-≼-≺ {p ⊕ zs} {ys} {ys ⊕ [ sub (AnnConn.sb bk) ]} (pys zs) (⊑-≼ (⊑-snoc⁺ ys))) )
+    κ (record
+      { ya = ys ⊕ [ sub (AnnConn.sb bk) ] ; r₀ = r
+      ; ann = subst (λ n → Ann bk (ys ⊕ [ sub (AnnConn.sb bk) ]) (out (r , just (instEmit (mark begin) n)))) (sym (nameOf-rl (g₀q gg))) aa
+      ; yh = yh gg sg sy ysg ysh ; pya = λ zs → ≺-≼-≺ {p ⊕ zs} {ys} {ys ⊕ [ sub (AnnConn.sb bk) ]} (pys zs) (⊑-≼ (⊑-snoc⁺ ys))
+      ; yb = ys ; rb = [ sub (AnnConn.sb bk) ] , refl
+      ; sb = subst (λ n → HeldRow.Sk hr ys (out (instEmit (mark begin) n))) (sym (nameOf-rl (g₀q gg))) sy
+      ; g₀ = g₀ ; e = e ; g₀g = gg ; sg = sg ; kept = cl })
     where
       bk = EnvHeld.bound eh (HeldRow.k hr)
 
@@ -380,7 +414,7 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
              → ∀ {q x} → (HeldRow.g hr ⊕ [ sub e₁ ]) ⊑ q → rootOf q ≡ rootOf p → M q (out (just (inj₁ (laneB , x)))) → LRow x
              → Nl.¬ Nl.¬ BeginReport hr q
   held-track Js {h} aH hr {e₁} w lt {q} hz rq mq lx κ =
-    held-ann Js aH hr w lt hz rq mq lx λ (ya , r₀ , ab , yh , pya) → report ab yh pya κ
+    held-ann Js aH hr w lt hz rq mq lx λ A → report A κ
     where
       bk = EnvHeld.bound eh (HeldRow.k hr)
 
@@ -403,16 +437,20 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       hp : instantOf h ≡ instantOf p
       hp = let (ks , eq) = hq in trans (sym (inst-⊕ h ks)) (trans (cong instantOf (sym eq)) qp)
 
-      report : ∀ {ya r₀} → Ann bk ya (out (r₀ , just (instEmit (mark begin) (nameOf q)))) → Prior ya h → Prior p ya
-             → Nl.¬ Nl.¬ BeginReport hr q
-      report {ya} {r₀} ab yh pya κ′ =
+      report : BeginAnn hr q → Nl.¬ Nl.¬ BeginReport hr q
+      report A κ′ =
         begin-shown (HeldRow.k hr) ab jya mq bq λ row →
-        κ′ (record { ya = ya ; J = Jk ; r = routes-past a₀ ; row = row ; before = bq ; same-in = si
+        κ′ (record { ba = A ; r = routes-past a₀ ; row = row ; before = bq ; same-in = si
                    ; early = ReportPast.past (record { j = HeldRow.k hr ; idx = refl ; ya = ya ; a = a₀ ; ann = ab ; held = refl
                                                      ; J = Jk ; sits = refl ; spot = refl ; jy = jya }) })
         where
+          ya = BeginAnn.ya A
+          ab = BeginAnn.ann A
+          yh = BeginAnn.yh A
+          pya = BeginAnn.pya A
+
           a₀ : AIE (HeldRow.X hr)
-          a₀ = r₀ , just (instEmit (mark begin) (nameOf q))
+          a₀ = BeginAnn.r₀ A , just (instEmit (mark begin) (nameOf q))
 
           jya : Jk ≺ ya
           jya = let (zs , eq) = pJ in subst (_≺ ya) (sym eq) (pya zs)
@@ -426,29 +464,67 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
           si : instantOf (ya ⊕ [ sub Jk ]) ≡ instantOf q
           si = trans (inst-⊕ ya [ sub Jk ]) (trans (sym (between-inst {p} {ya} {h} py (≺→≼ {ya} {h} (subst (_≺ h) (⊕-identityʳ ya) (yh []))) hp)) (sym qp))
 
-  postulate
-    -- THE BINDER'S COUNT STAYS OPEN FROM ITS BEGIN TO A ROW UNDER A JOIN
-    -- OF THE HELD ROW: a report of the held binder at or past its report
-    -- of its begin, before the row, holds some route: the count, kept from
-    -- its begin to the held row (`HeldRow.owns`), stays open in every
-    -- report between, and its next report falls past the held row's
-    -- cascade.
-    held-count : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → (hr : HeldRow eh p h)
-               → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ HeldRow.g hr
-               → ∀ {q x} → (HeldRow.g hr ⊕ [ sub e₁ ]) ⊑ q → rootOf q ≡ rootOf p → M q (out x)
-               → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q → (B : BeginReport hr q) → Σ (AIE (HeldRow.X hr)) (λ a → HeldRow.ag hr ≡ out a)
-               → ∀ {z r} → Report z (pos (HeldRow.k hr)) r → (BeginReport.ya B ⊕ [ sub (BeginReport.J B) ]) ≼ z → z ≺ q
-               → proj₂ r ≡ 0 → ⊥
+  -- THE BINDER'S COUNT STAYS OPEN FROM ITS BEGIN TO A ROW UNDER A JOIN
+  -- OF THE HELD ROW: a report of the held binder at or past its report
+  -- of its begin, before the row, holds the row's instant: the report's
+  -- annotated row lies between the begin's and the held row's, and the
+  -- source's count, kept from that begin to its row at or above the held
+  -- row (`BeginAnn.kept`), stays open in each (`Holds.ann-held`).
+  held-count : ∀ {h} (hr : HeldRow eh p h) → ∀ {e₁ q} → (HeldRow.g hr ⊕ [ sub e₁ ]) ⊑ q
+             → (B : BeginReport hr q) → Emit hr
+             → ∀ {z r} → Report z (pos (HeldRow.k hr)) r → (BeginReport.ya B ⊕ [ sub (BeginReport.J B) ]) ≼ z → z ≺ q
+             → proj₂ r ≡ 0 → ⊥
+  held-count hr {e₁} {q} hz B (a , ea , va) {z} {r}
+             record { j = j′ ; idx = pj ; ya = ya′ ; a = a′ ; ann = an′ ; held = hd ; sits = st ; spot = sp } tz zq r0
+    with pos-inj j′ (HeldRow.k hr) pj
+  ... | same = proj₂ (holds-at {nameOf q} {r} (subst (λ c → holds (nameOf q) c ≡ true) (sym hd) H)) r0
+    where
+      bk = EnvHeld.bound eh (HeldRow.k hr)
+      BA = BeginReport.ba B
+      ya = BeginAnn.ya BA
+      Jk = Jt (HeldRow.k hr) Tt
+      g = HeldRow.g hr
 
+      ag : Ann bk g (out a)
+      ag = subst (Ann bk g) ea (proj₁ (HeldRow.row hr))
+
+      zs : z ≡ ya′ ⊕ [ sub Jk ]
+      zs = trans st (cong (λ J′ → ya′ ⊕ [ sub J′ ]) sp)
+
+      gq : g ⊑ q
+      gq = ⊑-trans {g} (⊑-snoc⁺ g) hz
+
+      o₁ : ya ≼ ya′
+      o₁ with ≼-or-≻ ya ya′
+      ... | inj₁ le = le
+      ... | inj₂ lt =
+        ⊥-elim (≺-irrefl {z} (≺-≼-≺ {z} {ya ⊕ [ sub Jk ]} {z}
+          (≺-trans {z} {ya} {ya ⊕ [ sub Jk ]}
+            (subst (_≺ ya) (sym zs) (past-sub {ya′} {ya′ ⊕ [ sub Jk ]} {ya} ([ sub Jk ] , refl) (≺→≼ {ya′} {ya} lt)
+              (unflat (IAn (HeldRow.k hr)) an′ (BeginAnn.ann BA) lt)))
+            (≺-ext ya []))
+          tz))
+
+      o₂ : ya′ ≼ g
+      o₂ with ≼-or-≻ ya′ g
+      ... | inj₁ le = le
+      ... | inj₂ lt =
+        ⊥-elim (≺-absurd {z} {q} zq (≺-≼-≺ {q} {ya′} {z}
+          (past-sub {g} {q} {ya′} gq (≺→≼ {g} {ya′} lt) (unflat (IAn (HeldRow.k hr)) ag an′ lt))
+          (subst (ya′ ≼_) (sym zs) (⊑-≼ {ya′} ([ sub Jk ] , refl)))))
+
+      H : holds (nameOf q) (routes-past a′) ≡ true
+      H = Holds.ann-held bk (BeginAnn.ann BA) (BeginAnn.rb BA) (BeginAnn.sb BA) an′ o₁ o₂ ag va
+            (BeginAnn.g₀g BA) (BeginAnn.sg BA) (BeginAnn.kept BA)
 
   -- THE HELD BINDER IS NOT DROPPED BEFORE A ROW UNDER A JOIN OF AN EMIT
   -- OF IT: the drops read the binder before its end, past its begin's
   -- report (`BeginReport.early`), so every emit of it, and its cascade,
   -- comes first.
   held-undropped : ∀ {h} (hr : HeldRow eh p h)
-                 → ∀ {e₁ q} → (HeldRow.g hr ⊕ [ sub e₁ ]) ⊑ q → BeginReport hr q → Σ (AIE (HeldRow.X hr)) (λ a → HeldRow.ag hr ≡ out a)
+                 → ∀ {e₁ q} → (HeldRow.g hr ⊕ [ sub e₁ ]) ⊑ q → BeginReport hr q → Emit hr
                  → ∀ {z} → Dropped z (pos (HeldRow.k hr)) → z ≺ q → ⊥
-  held-undropped hr {e₁} {q} hz B (a , ea) {z} (_ , j′ , pj , under , _) zq with pos-inj j′ (HeldRow.k hr) pj
+  held-undropped hr {e₁} {q} hz B (a , ea , _) {z} (_ , j′ , pj , under , _) zq with pos-inj j′ (HeldRow.k hr) pj
   ... | same =
     let (zs , eq) = ⊑-trans {HeldRow.g hr} (⊑-snoc⁺ (HeldRow.g hr)) hz
     in ≺-absurd {z} {q} zq
@@ -461,11 +537,11 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   report-open : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → (hr : HeldRow eh p h)
               → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ HeldRow.g hr
               → ∀ {q x} → (HeldRow.g hr ⊕ [ sub e₁ ]) ⊑ q → rootOf q ≡ rootOf p → M q (out x)
-              → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q → (B : BeginReport hr q) → Σ (AIE (HeldRow.X hr)) (λ a → HeldRow.ag hr ≡ out a)
+              → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q → (B : BeginReport hr q) → Emit hr
               → ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → (Σ _ λ e → (BeginReport.ya B ⊕ [ sub (BeginReport.J B) ] , e) ∈ rx₀)
               → ∀ {e₀} → (q , e₀) ∈ rest → ∀ {r} → LastIn (pos (HeldRow.k hr)) r rx₀ → proj₂ r ≡ 0 → ⊥
   report-open Js aH hr w lt {q} hz rq mq nx B ao rx₀ {rest} mx (e , ti) {e₀} qi {r} (xs , ys , z , eq , nj) r0 =
-    [ (λ R → held-count Js aH hr w lt hz rq mq nx B ao R tz zq r0)
+    [ (λ R → held-count hr hz B ao R tz zq r0)
     , (λ (_ , D) → held-undropped hr hz B ao D zq) ]′ (track-row mz)
     where
       t : Pos
@@ -504,7 +580,7 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   held-watch : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → (hr : HeldRow eh p h)
              → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ HeldRow.g hr
              → ∀ {q x} → (HeldRow.g hr ⊕ [ sub e₁ ]) ⊑ q → rootOf q ≡ rootOf p → M q (out x)
-             → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q → (B : BeginReport hr q) → Σ (AIE (HeldRow.X hr)) (λ a → HeldRow.ag hr ≡ out a)
+             → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q → (B : BeginReport hr q) → Emit hr
              → ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → (Σ _ λ e → (BeginReport.ya B ⊕ [ sub (BeginReport.J B) ] , e) ∈ rx₀)
              → ∀ {e₀} → (q , e₀) ∈ rest
              → Nl.¬ Nl.¬ Σ Routes λ r → holds (nameOf q) r ≡ true × LastIn (pos (HeldRow.k hr)) r rx₀
@@ -562,7 +638,7 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   held-holds : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → (hr : HeldRow eh p h)
              → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ HeldRow.g hr
              → ∀ {q x} → (HeldRow.g hr ⊕ [ sub e₁ ]) ⊑ q → rootOf q ≡ rootOf p → M q (out x)
-             → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q → (B : BeginReport hr q) → Σ (AIE (HeldRow.X hr)) (λ a → HeldRow.ag hr ≡ out a)
+             → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q → (B : BeginReport hr q) → Emit hr
              → Holding (BeginReport.ya B ⊕ [ sub (BeginReport.J B) ]) q
   held-holds Js aH hr w lt {q} hz rq mq nx B ao rx₀ {rest} mx ti {e₀} qi at _ =
     subst (λ n → anyHolds n (Flat.live (St rx₀)) ≡ true) (sym at)
