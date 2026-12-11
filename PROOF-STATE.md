@@ -28,14 +28,23 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 #### THE FLATMAP'S HELD ROW
 
-A held row is a foot of its readers' joins (`OwnComb.Foot`) but for the
-lanes subscribed off the join. Open: a branch's begin of the instant in the
-scan before the older end. Past it the scan's total never falls while the
-held binder's tracker holds the instant, since every cut parks; the
-tracker holds it through the held row. Settled by a body, or an instant
-whose first scan begin falls past the older end.
+A row under a join of a held row follows a branch's begin before the
+older end once the scan's report of the row does (`held-begun`): past it
+the instant is held, so the scan parks rather than drops. Open: the count
+from the begin up to the report, while an outer may complete, every lane
+silent, before the binder holds the instant. Settled by a body, or such an
+outer completion ahead of the binder's begin.
 
-Members: `lane-out-h`, `queue-out-h`.
+Members: `held-start`.
+
+#### THE HELD BINDER'S REPORT
+
+The scan's tracker reads the held row before its readers and no other
+report of the binder falls before a row under the join. Untried. Settled
+by a body over the tracker's order, or a report of the binder inside the
+row's cascade.
+
+Members: `held-track`.
 
 #### THE PARTS AT THE TREE'S BOUNDARIES
 
