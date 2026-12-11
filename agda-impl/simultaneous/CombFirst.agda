@@ -37,7 +37,7 @@ open import denotation.Laws.Truth using (instant-⊕; instant-⊑)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; begin; laneDone; value; valuesOf)
 open import simultaneous.Routed using (exI-ext; exI-root; cnt; Held; Early; Placed; ExI; atI; pastI; Sync; Ex; ex-exI; nameOf)
-open import simultaneous.HeldBase using (EnvHeld; IH; Fresh; FirstBegun; Own; BEx; lv-out; lv-end; Ann; ann-hot-end; ev-undone; eh-u; exI-at; Bound; Rows; Outside)
+open import simultaneous.HeldBase using (EnvHeld; IH; Fresh; FirstBegun; Own; OwnH; HeldRow; Prior; prior-sub; Leaves; BEx; lv-out; lv-end; Ann; ann-hot-end; ev-undone; eh-u; exI-at; Bound; Rows; Outside)
 open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.HeldConnect using (early-inst)
@@ -116,6 +116,16 @@ begin-moves : ∀ {B} n → (∀ r → count {B} r (instEmit (mark begin) n) ≡
 begin-moves {B} n h with beg-open {B} (n , 0) n
 ... | k , e with trans (sym e) (h (n , 0))
 ...   | ()
+
+-- A SUBSCRIPTION BEFORE A HELD ROW'S END AND BEFORE EVERY BEGIN ITS
+-- SOURCE SHOWS UNDER THE ROW: a stream subscribed there reads the row as
+-- the row's own stream does.
+EarlyFor : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} {eh : EnvHeld ρ env cs} {s h} → HeldRow eh s h → Pos → Set
+EarlyFor {h = h} hr S = Prior S h × (∀ {g₀ yb} → g₀ ⊑ HeldRow.g hr → HeldRow.Sk hr yb (out (instEmit (mark begin) (nameOf g₀))) → yb ≺ g₀ → Prior S yb)
+
+early-snoc : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} {eh : EnvHeld ρ env cs} {s h} {hr : HeldRow eh s h} {S} x
+           → EarlyFor hr S → EarlyFor hr (S ⊕ [ x ])
+early-snoc {h = h} {S = S} x (ph , py) = prior-sub {S} {h} [ x ] ph , λ {_} {yb} gl b c → prior-sub {S} {yb} [ x ] (py gl b c)
 
 module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
                  (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)
@@ -196,9 +206,12 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     shift-≼ : ∀ {w k e e′} → Sh w e → Sh k e′ → w ≼ k → HR.shift w ≼ HR.shift k
     shift-≼ {w} {k} sw sk wk = [ (λ lt → ≺→≼ {HR.shift w} {HR.shift k} (HR.down sw sk lt)) , (λ eq → subst (λ z → HR.shift w ≼ HR.shift z) eq (≼-refl {HR.shift w})) ]′ (≼-split {w} {k} wk)
 
-    -- No program row lies over a binder's end.
+    -- No program row lies over a hot row, a binder's end among them.
+    off-hot : ∀ {w e} → Prog C0.s₁ w e → ∀ {u} → Hots env u → Nl.¬ w ⊑ u
+    off-hot pw uh wE = proj₂ (proj₁ (proj₂ (runs-at (proj₂ prog-runs)))) (inj₂ (inj₂ (inj₂ (inj₂ uh)))) (InvAt.world I₁ pw) (⊑-inside wE)
+
     off : ∀ {w e} → Prog C0.s₁ w e → ∀ {Y} (J : Y ∈ Γ) {yE} → Ann (EnvHeld.bound eh J) yE end → Nl.¬ w ⊑ yE
-    off pw J aE wE = proj₂ (proj₁ (proj₂ (runs-at (proj₂ prog-runs)))) (inj₂ (inj₂ (inj₂ (inj₂ (ann-hot-end eh J aE))))) (InvAt.world I₁ pw) (⊑-inside wE)
+    off pw J aE = off-hot pw (ann-hot-end eh J aE)
 
     first : FirstBegun eh Ln s′
     first {b} {n} x nx J wt {yE} aE iy iE κ =
@@ -315,12 +328,11 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     -- A binder's end and a program row one `sub` up, on one path, put
     -- the binder's end under the program row in place: no program row
     -- lies on a binder's end or above it (`off`).
-    shift-under : ∀ {w e} → Prog C0.s₁ w e → ∀ {Y} (J : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh J) h end
-                → ∀ {e₁ v} → (h ⊕ [ sub e₁ ]) ⊑ v → HR.shift w ⊑ v → (h ⊕ [ sub e₁ ]) ⊑ w
-    shift-under {w} pw J {h} aE {e₁} hv sv =
-      [ (λ hs → [ (λ hw → hw) , (λ eq → ⊥-elim (off pw J aE (subst (w ⊑_) (sym (⊕-injˡ h w eq)) (⊑-refl w)))) ]′ (⊑-snoc w hs))
-      , (λ sh → ⊥-elim ([ (λ wh → off pw J aE (⊑-trans (⊑-snoc⁺ w) wh))
-                        , (λ eq → off pw J aE (subst (w ⊑_) (⊕-injˡ w h eq) (⊑-refl w))) ]′ (⊑-snoc h sh))) ]′
+    shift-under : ∀ {w e} → Prog C0.s₁ w e → ∀ {h} → Hots env h → ∀ {e₁ v} → (h ⊕ [ sub e₁ ]) ⊑ v → HR.shift w ⊑ v → (h ⊕ [ sub e₁ ]) ⊑ w
+    shift-under {w} pw {h} uh {e₁} hv sv =
+      [ (λ hs → [ (λ hw → hw) , (λ eq → ⊥-elim (off-hot pw uh (subst (w ⊑_) (sym (⊕-injˡ h w eq)) (⊑-refl w)))) ]′ (⊑-snoc w hs))
+      , (λ sh → ⊥-elim ([ (λ wh → off-hot pw uh (⊑-trans (⊑-snoc⁺ w) wh))
+                        , (λ eq → off-hot pw uh (subst (w ⊑_) (⊕-injˡ w h eq) (⊑-refl w))) ]′ (⊑-snoc h sh))) ]′
       (⊑-cmp (h ⊕ [ sub e₁ ]) (HR.shift w) hv sv)
 
     -- The hots the lane reads, the binders' rows among them.
@@ -339,11 +351,11 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     -- PROGRAM'S END UNDER IT, in the share's end's instant: the program's
     -- end is the share's, or the share ends at its outer's end, a plain
     -- step past the lane's subscription, which no such path passes.
-    end-under : ∀ {E} (se : Sh E end) → ∀ {Y} (J : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh J) h end
+    end-under : ∀ {E} (se : Sh E end) → ∀ {h} → Hots env h
               → ∀ {e₁} → W⁼ (Binds.BH eh) s′ e₁ → e₁ ≺ h → ∀ {v} → (h ⊕ [ sub e₁ ]) ⊑ v → HR.shift E ⊑ v
               → (h ⊕ [ sub e₁ ]) ⊑ proj₁ (sh-prog-end se) × rootOf (proj₁ (sh-prog-end se)) ≡ rootOf E
-    end-under se J {h} aH {e₁} w lt {v} hv Ev =
-      [ (λ eq → shift-under (proj₁ (proj₂ (sh-prog-at se))) J aH hv (subst (λ y → HR.shift y ⊑ _) eq Ev) , cong rootOf (sym eq))
+    end-under se {h} uh {e₁} w lt {v} hv Ev =
+      [ (λ eq → shift-under (proj₁ (proj₂ (sh-prog-at se))) uh hv (subst (λ y → HR.shift y ⊑ _) eq Ev) , cong rootOf (sym eq))
       , (λ eq → ⊥-elim (burst-off (subst (λ y → HR.shift y ⊑ _) eq Ev))) ]′ (proj₂ (proj₂ (proj₂ (sh-prog-at se))))
       where
         Qe : Pos
@@ -353,7 +365,7 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
         wQ = step (inW (step (inW (step (inW (step (inW (step here⁼ plain-ix)) plain-ix)) plain-ix)) plain-ix)) plain-last
 
         clear-Q : Nl.¬ (Qe ⊑ h)
-        clear-Q le = proj₂ oks (inj₂ (inj₂ (inj₂ (ann-hot-end eh J aH)))) wQ (⊑-inside le)
+        clear-Q le = proj₂ oks (inj₂ (inj₂ (inj₂ uh))) wQ (⊑-inside le)
 
         under-Q : Nl.¬ ((h ⊕ [ sub e₁ ]) ⊑ Qe)
         under-Q le = off-world (proj₁ oks) (w-map⁼ bh-lh w) lt
@@ -370,16 +382,48 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     own-prog = let (eS , okS , fS) = runs-at (proj₂ prog-runs) in
       IH.own (hf a ρ₄) (hot tS ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs (good-cons Lt g₂) (eh₄ {tS}) C0.s₁ okS fS eS
 
+    -- WHAT THE PROGRAM OWNS of a held binder's row's instant, at its run.
+    own-held-prog : OwnH (eh₄ {tS}) (Prog C0.s₁) C0.s₁
+    own-held-prog = let (eS , okS , fS) = runs-at (proj₂ prog-runs) in
+      IH.own-held (hf a ρ₄) (hot tS ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs (good-cons Lt g₂) (eh₄ {tS}) C0.s₁ okS fS eS
+
+    -- The program is subscribed below the lane.
+    early-prog : ∀ {s₀ h} {hr : HeldRow eh s₀ h} → EarlyFor hr s′ → EarlyFor hr C0.s₁
+    early-prog {hr = hr} e =
+      early-snoc {hr = hr} {S = c₅} (ix 1) (early-snoc {hr = hr} {S = c₄} (sub SP.sb) (early-snoc {hr = hr} {S = c₃} last
+        (early-snoc {hr = hr} {S = c₂} (ix 1) (early-snoc {hr = hr} {S = c₁} (ix 1) (early-snoc {hr = hr} {S = s′} (ix 0) e)))))
+      where
+        c₁ c₂ c₃ c₄ c₅ : Pos
+        c₁ = s′ ⊕ [ ix 0 ]
+        c₂ = c₁ ⊕ [ ix 1 ]
+        c₃ = c₂ ⊕ [ ix 1 ]
+        c₄ = c₃ ⊕ [ last ]
+        c₅ = c₄ ⊕ [ sub SP.sb ]
+
+    -- A held row, for the program subscribed before it.
+    row-prog : ∀ {s₀ h} (hr : HeldRow eh s₀ h) → EarlyFor hr C0.s₁ → HeldRow (eh₄ {tS}) C0.s₁ h
+    row-prog hr (ph , py) = record
+      { k = HeldRow.k hr ; g = HeldRow.g hr ; row = HeldRow.row hr ; g-hot = inj₂ (inj₂ (inj₂ (inj₂ (HeldRow.g-hot hr)))) ; e₀ = HeldRow.e₀ hr
+      ; under = HeldRow.under hr ; before = ph
+      ; owns = λ gl sg lv k → HeldRow.owns hr gl sg lv λ (yb , b , c , d , _ , e) → k (yb , b , c , d , py gl b c , e) }
+
+    -- What the program owes at a row under a join `Z`, of a binder's end `h`.
+    ProgOwes : ∀ {Y} → Y ∈ Γ → Pos → Pos → Set
+    ProgOwes Js h Z = ∀ {y e} → Z ⊑ y → rootOf y ≡ rootOf C0.s₁ → Leaves e → Prog C0.s₁ y e → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
+      → Nl.¬ Nl.¬ Σ Pos λ yb → Prog C0.s₁ yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y × yb ≺ h
+           × (∀ rs₁ rs₂ → Met (Prog C0.s₁) ((rs₁ ++ rs₂) ++ [ (y , e) ]) → proj₂ (cnt rs₁) ≡ 0
+               → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
+
     -- A READER OF THE LANE'S WORLD, JOINED AT A BINDER'S END ABOVE A
     -- PROGRAM ROW, IS OF THE PROGRAM'S WORLD: the program row's world
     -- leads the join from the program's subscription, which lies below
     -- the lane's past the blocker's end, under no join of the lane's
     -- world; or from a hot row: the blocker's end, under none either, or
     -- one the lane's world keeps clear of.
-    prog-world : ∀ {w e} → Prog C0.s₁ w e → ∀ {Y} (J : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh J) h end
+    prog-world : ∀ {w e} → Prog C0.s₁ w e → ∀ {h} → Hots env h
                → ∀ {e₁} → W⁼ (Binds.BH eh) s′ e₁ → e₁ ≺ h → (h ⊕ [ sub e₁ ]) ⊑ w
                → W⁼ (Hots (hot tS ∷ hot σ₂ ∷ hot σ₁ ∷ env₀)) C0.s₁ e₁
-    prog-world pw J {h} aH {e₁} w₀ lt hz =
+    prog-world pw {h} uh {e₁} w₀ lt hz =
       [ (λ hs → ⊥-elim (nr hs)) , (λ v → v) ]′ (reader-moves (inW (InvAt.world I₁ pw)) hz nh)
       where
         e₀ : Pos
@@ -389,7 +433,7 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
         wL = w-map⁼ bh-lh w₀
 
         hv : LH h
-        hv = inj₂ (inj₂ (inj₂ (ann-hot-end eh J aH)))
+        hv = inj₂ (inj₂ (inj₂ uh))
 
         wj : W LH s′ (h ⊕ [ sub e₁ ])
         wj = join (inj₁ hv) wL lt
@@ -432,19 +476,19 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     -- shuts on is its program's, the program's begin before it shows
     -- below it, and a run of the lane shut past that begin is the
     -- program's (`run-shuts`).
-    own-shuts : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Binds.BH eh) s′ e₁ → e₁ ≺ h
-              → ∀ {y x} → (h ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf s′ → Shuts x → Ln y (out x) → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
-              → Nl.¬ Nl.¬ LnOwn Js h y (out x)
-    own-shuts Js {h} aH {e₁} w lt {y} {x} hz ry sx ly nx κ =
+    own-shuts-at : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {u} → Hots env u → ∀ {e₁} → ProgOwes Js h (u ⊕ [ sub e₁ ])
+                 → ∀ {y x} → (u ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf s′ → Shuts x → Ln y (out x) → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
+                 → Nl.¬ Nl.¬ LnOwn Js h y (out x)
+    own-shuts-at Js {h} aH uh {e₁} po {y} {x} hz ry sx ly nx κ =
       let (my , nF) = take-shuts ly sx
           (k₀ , ey , σk₀) = HR.src-vis (proj₁ (rows-carried my (shuts-carried sx))) tt
           pk = sh-vis (proj₂ prog-runs) (proj₁ σk₀)
           nm : nameOf k₀ ≡ nameOf y
           nm = trans (sym (nameOf-rl {HR.shift k₀} {k₀} ([ sub z ] , refl))) (cong nameOf (sym ey))
-          hk = shift-under pk Js aH hz (subst (λ v → v ⊑ y) ey (⊑-refl y))
+          hk = shift-under pk uh hz (subst (λ v → v ⊑ y) ey (⊑-refl y))
           rk : rootOf k₀ ≡ rootOf C0.s₁
           rk = trans (sym (rootOf-ext k₀ [ sub z ])) (trans (cong rootOf (sym ey)) (trans ry (sym root-s₁)))
-      in own-prog Js aH (prog-world pk Js aH w lt hk) lt hk rk (lv-out sx) pk
+      in po hk rk (lv-out sx) pk
            (λ e → nx (subst (ExI (BEx (EnvHeld.bound eh Js))) (sym ey) (exI-ext [ sub z ] e))) λ (kb , pb , kbk , kbh , kp) →
          let sb = sh-shown (proj₂ prog-runs) pb
              lt′ : HR.shift kb ≺ y
@@ -475,10 +519,11 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     -- (`end-under`), whose begin shows in the merge ahead of the
     -- `laneDone`, and a run of the lane to it is the program's to its
     -- one end (`ld-prog`, `end-uniq`).
-    own-done : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Binds.BH eh) s′ e₁ → e₁ ≺ h
-             → ∀ {y kd n′} → (h ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf s′ → Ln y (out (instEmit (mark (laneDone kd)) n′)) → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
-             → Nl.¬ Nl.¬ LnOwn Js h y (out (instEmit (mark (laneDone kd)) n′))
-    own-done Js {h} aH {e₁} w lt {y} {kd} {n′} hz ry ly nx κ =
+    own-done-at : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {u} → Hots env u → ∀ {e₁} → W⁼ (Binds.BH eh) s′ e₁ → e₁ ≺ u
+                → ProgOwes Js h (u ⊕ [ sub e₁ ])
+                → ∀ {y kd n′} → (u ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf s′ → Ln y (out (instEmit (mark (laneDone kd)) n′)) → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
+                → Nl.¬ Nl.¬ LnOwn Js h y (out (instEmit (mark (laneDone kd)) n′))
+    own-done-at Js {h} aH uh {e₁} w lt po {y} {kd} {n′} hz ry ly nx κ =
       let (v₂ , mv , nF , vy) = take-done ly in
       ld-past mv λ (E , se , l , zs′ , ev) →
       let c  = proj₁ (sh-prog-end se)
@@ -488,12 +533,12 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
           Ev = ⊑-trans (l ∷ zs′ , ev) vy
           iy : instant y ≡ instant E
           iy = instant-⊑ (⊑-trans (⊑-snoc⁺ E) Ev)
-          hr = end-under se Js aH w lt hz Ev
+          hr = end-under se uh w lt hz Ev
           ic : instant c ≡ instant y
           ic = trans (cong instant (proj₂ hr)) (sym iy)
           rc : rootOf c ≡ rootOf y
           rc = cong (_∙ []) ic
-      in own-prog Js aH (prog-world pc Js aH w lt (proj₁ hr)) lt (proj₁ hr) (trans rc (trans ry (sym root-s₁))) lv-end pc
+      in po (proj₁ hr) (trans rc (trans ry (sym root-s₁))) lv-end pc
            (λ e → nx (exI-root rc e)) λ (kb , pb , kbc , kbh , kp) →
          let sb = sh-shown (proj₂ prog-runs) pb
              lt′ : HR.shift kb ≺ v₂
@@ -511,6 +556,34 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                           (subst (λ v → (v , out (instEmit (mark begin) (proj₁ (cnt rp₁)))) ∈ rp₁) kbq
                             (subst (λ k → (q₀ , out (instEmit (mark begin) k)) ∈ rp₁) (cong proj₁ ce) bp)) )
 
+
+    -- THE LANE OWNS WHAT ITS PROGRAM OWNS of a binder's end, or of a held
+    -- row its program was subscribed before.
+    own-shuts : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Binds.BH eh) s′ e₁ → e₁ ≺ h
+              → ∀ {y x} → (h ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf s′ → Shuts x → Ln y (out x) → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
+              → Nl.¬ Nl.¬ LnOwn Js h y (out x)
+    own-shuts Js aH w lt = own-shuts-at Js aH (ann-hot-end eh Js aH)
+      λ hk rk lv pk → own-prog Js aH (prog-world pk (ann-hot-end eh Js aH) w lt hk) lt hk rk lv pk
+
+    own-done : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Binds.BH eh) s′ e₁ → e₁ ≺ h
+             → ∀ {y kd n′} → (h ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf s′ → Ln y (out (instEmit (mark (laneDone kd)) n′)) → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
+             → Nl.¬ Nl.¬ LnOwn Js h y (out (instEmit (mark (laneDone kd)) n′))
+    own-done Js aH w lt = own-done-at Js aH (ann-hot-end eh Js aH) w lt
+      λ hk rk lv pk → own-prog Js aH (prog-world pk (ann-hot-end eh Js aH) w lt hk) lt hk rk lv pk
+
+    own-shuts-h : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {s₀} (hr : HeldRow eh s₀ h) → EarlyFor hr C0.s₁
+                → ∀ {e₁} → W⁼ (Binds.BH eh) s′ e₁ → e₁ ≺ HeldRow.g hr
+                → ∀ {y x} → (HeldRow.g hr ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf s′ → Shuts x → Ln y (out x) → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
+                → Nl.¬ Nl.¬ LnOwn Js h y (out x)
+    own-shuts-h Js aH hr ea w lt = own-shuts-at Js aH (HeldRow.g-hot hr)
+      λ hk rk lv pk → own-held-prog Js aH (row-prog hr ea) (prog-world pk (HeldRow.g-hot hr) w lt hk) lt hk rk lv pk
+
+    own-done-h : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {s₀} (hr : HeldRow eh s₀ h) → EarlyFor hr C0.s₁
+               → ∀ {e₁} → W⁼ (Binds.BH eh) s′ e₁ → e₁ ≺ HeldRow.g hr
+               → ∀ {y kd n′} → (HeldRow.g hr ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf s′ → Ln y (out (instEmit (mark (laneDone kd)) n′)) → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
+               → Nl.¬ Nl.¬ LnOwn Js h y (out (instEmit (mark (laneDone kd)) n′))
+    own-done-h Js aH hr ea w lt = own-done-at Js aH (HeldRow.g-hot hr) w lt
+      λ hk rk lv pk → own-held-prog Js aH (row-prog hr ea) (prog-world pk (HeldRow.g-hot hr) w lt hk) lt hk rk lv pk
   ep₁ : Early (p₀₀ ⊕ [ ix 1 ])
   ep₁ = early-inst [ ix 1 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] ep)))
 
@@ -546,6 +619,31 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     let (s′ , oks , fs , es , to , from) = LI.lane-sub op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ ep₁ xo l
         eq = LI.sub-is op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ ep₁ xo l in
     Sub.own-done a s′ oks fs es Js aH (subst (λ c → W⁼ (Binds.BH eh) c e₁) (sym eq) w) lt hz (trans ry (cong rootOf (sym eq))) (to ly) nx
+      λ (wb , lb , wy , wh , kp) → κ (wb , from lb , wy , wh , λ rs₁ rs₂ mt → kp rs₁ rs₂ (Alike.run to from mt))
+
+  lane-own-shuts-h : ∀ {Q a k e} (xo : RO Q (out a)) (l : RV.Lane op Q a k e)
+                   → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {s₀} (hr : HeldRow eh s₀ h) → EarlyFor hr (sub-at xo l)
+                   → ∀ {e₁} → W⁼ (Binds.BH eh) (sub-at xo l) e₁ → e₁ ≺ HeldRow.g hr
+                   → ∀ {y x} → (HeldRow.g hr ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf (sub-at xo l) → Shuts x → RV.Lane op Q a y (out x)
+                   → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y → Nl.¬ Nl.¬ LaneOwn xo Js h y (out x)
+  lane-own-shuts-h {Q} {a} xo l Js aH hr ea {e₁} w lt hz ry sx ly nx κ =
+    let (s′ , oks , fs , es , to , from) = LI.lane-sub op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ ep₁ xo l
+        eq = LI.sub-is op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ ep₁ xo l in
+    Sub.own-shuts-h a s′ oks fs es Js aH hr (Sub.early-prog a s′ oks fs es {hr = hr} (subst (EarlyFor hr) (sym eq) ea))
+      (subst (λ c → W⁼ (Binds.BH eh) c e₁) (sym eq) w) lt hz (trans ry (cong rootOf (sym eq))) sx (to ly) nx
+      λ (wb , lb , wy , wh , kp) → κ (wb , from lb , wy , wh , λ rs₁ rs₂ mt → kp rs₁ rs₂ (Alike.run to from mt))
+
+  lane-own-done-h : ∀ {Q a k e} (xo : RO Q (out a)) (l : RV.Lane op Q a k e)
+                  → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {s₀} (hr : HeldRow eh s₀ h) → EarlyFor hr (sub-at xo l)
+                  → ∀ {e₁} → W⁼ (Binds.BH eh) (sub-at xo l) e₁ → e₁ ≺ HeldRow.g hr
+                  → ∀ {y kd n′} → (HeldRow.g hr ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf (sub-at xo l)
+                  → RV.Lane op Q a y (out (instEmit (mark (laneDone kd)) n′)) → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
+                  → Nl.¬ Nl.¬ LaneOwn xo Js h y (out (instEmit (mark (laneDone kd)) n′))
+  lane-own-done-h {Q} {a} xo l Js aH hr ea {e₁} w lt hz ry ly nx κ =
+    let (s′ , oks , fs , es , to , from) = LI.lane-sub op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ ep₁ xo l
+        eq = LI.sub-is op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ ep₁ xo l in
+    Sub.own-done-h a s′ oks fs es Js aH hr (Sub.early-prog a s′ oks fs es {hr = hr} (subst (EarlyFor hr) (sym eq) ea))
+      (subst (λ c → W⁼ (Binds.BH eh) c e₁) (sym eq) w) lt hz (trans ry (cong rootOf (sym eq))) (to ly) nx
       λ (wb , lb , wy , wh , kp) → κ (wb , from lb , wy , wh , λ rs₁ rs₂ mt → kp rs₁ rs₂ (Alike.run to from mt))
 
   -- A LANE'S BEGIN IS NAMED FOR ITS INSTANT.
