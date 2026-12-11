@@ -295,20 +295,6 @@ sends-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈
 sends-connected nothing  ρ i env cs g eh S p ok fr ep = read-sends ρ i env eh S p ok
 sends-connected (just n) ρ i env cs g eh S p ok fr ep = read-sends ρ i env eh S p ok
 
--- A READER KEEPS ITS SOURCE'S KEPT BEGIN: below a source row it leaves
--- on, the reader's showing of a begin past the subscription has a count
--- that never falls to nothing, when the source's begin has one up to
--- that row.
-postulate
-  read-keep : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) p → Nl.¬ Gap b p → Early p
-            → ∀ {w e₁ ys} → Src b w e₁ → Leaves e₁ → Src b ys (out (instEmit (mark begin) (nameOf w))) → ys ≺ w → Prior p ys
-            → (∀ rs₁ rs₂ → Met (Src b) ((rs₁ L.++ rs₂) L.++ [ (w , e₁) ]) → proj₂ (cnt rs₁) ≡ 0
-                → (ys , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
-            → ∀ {y e} → Rl y w → Leaves e → enter (RD d) p y e
-            → ∀ rs₁ rs₂ → Met (enter (RD d) p) ((rs₁ L.++ rs₂) L.++ [ (y , e) ]) → proj₂ (cnt rs₁) ≡ 0
-            → (((((((ys ⊕ [ sub (AnnConn.sb b) ]) ⊕ [ sub p ]) ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ])
-                , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥
-
 -- A READER OWNS WHAT ITS BINDER GAVE IT IN ITS OWN INSTANT.  Its row
 -- under a binder's end, read by its own world, is its own end of its
 -- own binder's end: a binder's row lies under no join of the reader's
@@ -487,7 +473,7 @@ module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
             × (∀ rs₁ rs₂ → Met T′ ((rs₁ L.++ rs₂) L.++ [ (y , e) ]) → proj₂ (cnt rs₁) ≡ 0
                 → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
   shown {h} {c} ac hc {y} {e} hz lv ty {w} {e₁} {ys} wc sw l₁ sy ysw ysh pr ks aa =
-    Wv ya , xb , ay , ah , read-keep b p ng ep sw l₁ sy ysw pr ks wy lv ty
+    Wv ya , xb , ay , ah , Reader.keep-read b p ng ep (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok) sw sy ks wy lv (Rl-trans (wv ya) ([ sub (AnnConn.sb b) ] , refl))
     where
       ya : Pos
       ya = ys ⊕ [ sub (AnnConn.sb b) ]
