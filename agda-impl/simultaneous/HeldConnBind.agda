@@ -553,7 +553,7 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
                 nx₀ x = nx (exI-root (trans (rt hy) (sym (rt jg))) x)
             hr : HeldRow eh′ (p ⊕ [ ix 0 ]) h
             hr = record
-              { k = here refl ; g = g′ ; row = proj₁ σr ; g-hot = inj₁ (e′ , σr) ; e₀ = e₀ ; under = ⊑-trans an r
+              { k = here refl ; g = g′ ; row = σr ; g-hot = inj₁ (e′ , σr) ; e₀ = e₀ ; under = ⊑-trans an r
               ; before = prior-sub [ ix 0 ] bf ; owns = owns }
 
 -- A connect's body is exempt in no instant the connect is not.

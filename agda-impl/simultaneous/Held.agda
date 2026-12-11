@@ -50,9 +50,10 @@ open import Relation.Binary.PropositionalEquality using (sym)
 open import Relation.Binary.PropositionalEquality using (subst)
 open import denotation.Laws.Worlds using (⊕-assoc)
 open import denotation.EmissionSet using (_≺_)
-open import simultaneous.ConnOwn using (own-conn)
+open import simultaneous.ConnOwn using (own-conn; own-conn-h)
 open import simultaneous.TrigOwn using (own-trigger)
 open import simultaneous.FlatOwn using (module OwnComb)
+open import simultaneous.FlatOwnHeld using (module OwnCombH)
 open import simultaneous.HeldFormers using (held-cold; held-map; held-scan; held-takeWhile)
 open import simultaneous.HeldConnEv using (module FlatHots; conn-ev; placed-conn)
 open import simultaneous.Sends using (Sort; w-in)
@@ -221,15 +222,26 @@ sends-flatMap m ρ op f s hs hf env cs g eh S p ok fr ep bo own cl =
             L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ hs S bo own cl
 
 -- WHAT A FLATMAP OWNS of a held binder's row below an older binder's
--- end, when the row's binder owns it.  A lane subscribed past that end
--- began nothing before it: the flatMap's begin is its outer's or an older
--- lane's, and the scan parks a route it cuts while the row's binder, a
--- connect it watches, holds a route of the instant (`SObs.cut`).
-postulate
-  own-held-flatMap : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) op (f : A → Obs Timeline Γ B) s
-                   → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s)
-                   → (∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
-                   → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → OwnHD eh (ev m (elab ρ (flatMap op f s)) env)
+-- end: its scan's, read past the connects that share its outer.
+own-held-flatMap : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) op (f : A → Obs Timeline Γ B) s
+                 → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s)
+                 → (∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
+                 → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → OwnHD eh (ev m (elab ρ (flatMap op f s)) env)
+own-held-flatMap m ρ op f s hs hf env cs g eh p ok fr ep =
+  let open FlatHots m ρ op f s env p using (trig; real; c; p₀; p₀₀; σ₀) in
+  own-conn-h m eh empty _ env g p ok ep p λ L₀ ok₀ ep₀ →
+    own-conn-h m eh trig _ _ (good-cons L₀ g) c ok₀ ep₀ p λ L₁ ok₁ ep₁ →
+      own-conn-h m eh closer _ _ (good-cons L₁ (good-cons L₀ g)) p₀ ok₁ ep₁ p λ L₂ ok₂ ep₂ →
+        own-conn-h m eh real _ _ (good-cons L₂ (good-cons L₁ (good-cons L₀ g))) p₀₀ ok₂ ep₂ p λ L₃ ok₃ ep₃ →
+          OwnCombH.own-comb-h m ρ op f s env cs g eh hf hs p ok fr ep
+            (held-trigger m ρ s env cs p g ok ep (fresh-adm eh) fr
+              (IH.holds (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; worlds = EnvHeld.worlds eh ; outside = EnvHeld.outside eh ; sends = EnvHeld.sends eh ; first = EnvHeld.first eh ; clear = EnvHeld.clear eh }))
+            (first-trigger m ρ s env cs p g ok ep eh fr (IH.first (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) (eh-there σ₀ eh)))
+            (own-trigger m ρ s env cs p g ok ep eh fr (IH.own (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) (eh-there σ₀ eh)))
+            (λ r sh → Fit.placed (trig-fit m ρ s env cs g eh hs p ok fr ep L₀ (c ⊕ [ ix 1 ]) (ok-step c ok₀)
+                                    (Adm.step (adm-∪ {t = σ₀} (fresh-adm eh)) ok₀ (Adm.bare (fresh-adm eh) fr λ ()) plain-ix) (early-inst [ ix 1 ] ep₀))
+                                  (proj₁ r) sh)
+            L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
 
 -- WHAT A FLATMAP OWNS of a held binder's instant: its scan's, read past
 -- the connects that share its outer.

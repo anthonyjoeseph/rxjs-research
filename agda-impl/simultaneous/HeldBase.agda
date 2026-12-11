@@ -588,7 +588,7 @@ record HeldRow {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
     k      : X ∈ Γ
     g      : Pos
     {ag}   : Ev (AIE X)
-    row    : Ann (EnvHeld.bound eh k) g ag
+    row    : Proper (Ann (EnvHeld.bound eh k)) g ag
     g-hot  : Hots env g
     {e₀}   : Pos
     under  : (h ⊕ [ sub e₀ ]) ⊑ g
@@ -604,9 +604,10 @@ record HeldRow {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
 -- A held row, for a subscription below.
 row-sub : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} {eh : EnvHeld ρ env cs} {s h} ys
         → HeldRow eh s h → HeldRow eh (s ⊕ ys) h
-row-sub ys hr = record hr
-  { before = prior-sub ys (HeldRow.before hr)
-  ; owns   = λ gl sg lv k → HeldRow.owns hr gl sg lv λ (yb , a , b , c , d , e) → k (yb , a , b , c , prior-sub ys d , e) }
+row-sub {s = s} {h} ys hr = record
+  { k = HeldRow.k hr ; g = HeldRow.g hr ; row = HeldRow.row hr ; g-hot = HeldRow.g-hot hr ; e₀ = HeldRow.e₀ hr ; under = HeldRow.under hr
+  ; before = prior-sub {s} {h} ys (HeldRow.before hr)
+  ; owns   = λ gl sg lv k → HeldRow.owns hr gl sg lv λ (yb , a , b , c , d , e) → k (yb , a , b , c , prior-sub {s} {yb} ys d , e) }
 
 -- A STREAM OWNS WHAT A HELD BINDER'S ROW GAVE IT IN ITS OWN INSTANT, the
 -- row below an older binder's end and owned by its binder's source: a row

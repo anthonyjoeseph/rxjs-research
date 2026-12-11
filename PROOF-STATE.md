@@ -28,21 +28,22 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 #### THE FLATMAP'S HELD ROW
 
-A flatMap owns a held binder's row below an older end (`OwnH`). Open: a
-lane subscribed past the end, and the outer's routes the scan parks while
-the row's binder holds the instant (`SObs.cut`). Untried. Settled by the
-body, or a lane woken by the row whose count falls to nothing first.
+A flatMap's scan source row under a join of a held row follows a branch's
+begin before the older end. Open: a lane subscribed past the end, and the
+outer's routes the scan parks while the row's binder holds the instant
+(`SObs.cut`). Untried. Settled by bodies over `m-begun`'s dispatch, or a
+lane woken by the row whose count falls to nothing first.
 
-Members: `own-held-flatMap`.
+Members: `src-begun-h`, `end-begun-h`.
 
 #### THE READER'S HELD ROW
 
-A reader leaving on its binder's held row, below an older end. Open: its
-begin before that end, the source's past its subscription shown through
-the annotation, and its count read back to the source's. Untried.
-Settled by the body, or a shown begin past the end.
+A reader owns what its source owns past its subscription. Open: the
+source's begin, past the subscription, shown through the annotation below
+the row, and the count read back through the joins (`Join.shut-read`'s
+shape, from the source's keep rather than `Held.shut`). Untried.
 
-Members: `read-held`.
+Members: `read-owns`.
 
 #### THE PARTS AT THE TREE'S BOUNDARIES
 
