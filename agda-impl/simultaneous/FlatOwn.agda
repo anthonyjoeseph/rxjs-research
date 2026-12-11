@@ -9,21 +9,18 @@
 -- comes before the binder's end, and the scan passes it on.
 module simultaneous.FlatOwn where
 
-open import Data.List using (List; []; _∷_; [_]; _++_)
+open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Relation.Unary.All using (_∷_)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-∃++; ∈-++⁻)
-open import Data.List.Relation.Unary.Any using (here; there)
 import Data.List.Relation.Unary.Any as Any
-open import Data.List.Properties using (++-assoc; ++-identityʳ)
 open import Data.Maybe using (Maybe; just)
-open import Data.Nat using (ℕ; suc; _+_)
+open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Unit using (⊤; tt)
-open import Data.Bool using (T; true; false)
+open import Data.Unit using (tt)
+open import Data.Bool using (T)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; subst; cong)
 import Relation.Nullary as Nl
 
@@ -34,46 +31,25 @@ open import denotation.EmissionSet using (Ev; hot; enter; DenEnv; out; end; _≺
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; W; W⁼; world-after; world-after⁼; Real; real-last; real-init; _⊑_; ⊑-inside; ⊑-cmp; ⊑-trans; ⊑-snoc; ⊑-snoc⁺;
   ⊑-refl; ⊑-≼; ok-step; ⊕-injˡ; ⊕-injʳ; ⊕-assoc; ⊕-identityʳ; inW; step; join; plain-ix; plain-last; plain-sub; step≢root; lead; l-root; l-in; l-hot;
   shape; sh-root; sh-plain; sh-sub; sh-timer) renaming (here to here⁼)
-open import denotation.Laws.Modulus using (≺→≼; ≺-≼-≺; ≼-≺-≺; ≼-trans; ≺-irrefl; ≺-trans; ≺-ext; ≼-or-≻)
-open import adequacy.Rows using (≼-≢)
-open import simultaneous.SObs using (lone; module Elaborate; Flat; outerB; laneB; closeB)
-open import simultaneous.Relations using (Met)
-open import simultaneous.Reach using (module Reached)
-open import simultaneous.LaneLocal using (inv-ev)
+open import denotation.Laws.Modulus using (≺→≼; ≺-≼-≺; ≼-≺-≺; ≼-trans; ≺-irrefl; ≺-trans; ≺-ext)
+open import simultaneous.SObs using (lone; module Elaborate; outerB; laneB)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
-open import simultaneous.Project using (run-prefix)
-open import simultaneous.ScanPast using (run-catch)
-open import simultaneous.HeldIdle using (comb-in)
-open import simultaneous.WaitIdle using (outRows-++)
-open import simultaneous.CombRun using (comb-run)
-open import simultaneous.Routed using (Held; Early; Placed; ExI; Ex; exI-ext; exI-root; nameOf; nm; cnt; Sync)
+open import simultaneous.Routed using (Held; Early; Placed; ExI; Ex; exI-ext; exI-root; nameOf; nm; Sync)
 open import simultaneous.AnnHolds using (unflat)
-open import denotation.Laws.BoundedInv using (end-uniq)
-open import simultaneous.TakeKit using (ix<last)
-open import simultaneous.Readings using (rootOf; instantOf)
-open import simultaneous.Horizon using (past-sub; sub-between)
-open import simultaneous.HeldTake using (++-split′)
+open import simultaneous.Readings using (rootOf)
+open import simultaneous.Horizon using (past-sub)
 open import simultaneous.HeldLive using (module LiveEnd)
-open import simultaneous.FlatSim using (tot)
-open import simultaneous.LaneHelp using (bproj-++)
-open import simultaneous.FlatLanes using (BProj)
 open import simultaneous.InstEmit using (instEmit; mark; begin; laneDone; laneStart)
-open import simultaneous.HeldConnect using (early-inst)
-open import simultaneous.Routed using (opos)
-open import simultaneous.Counts using (s-value; s-done)
-open import simultaneous.TimerFirst using (name-eq)
+open import simultaneous.Counts using (s-value)
 open import simultaneous.HeldRead using (nameOf-rl)
-open import simultaneous.HeldComb using (ev; init; past; outRows; Laid; laid; ended; laid-in; lay)
-open import simultaneous.FlatSim using (react-sent)
-open import simultaneous.EndDrop using (sent-opens)
+open import simultaneous.HeldComb using (ev)
 open import simultaneous.FlatKept using (module KeptComb)
 open import simultaneous.FlatKeep using (module OwnKeep)
 open import simultaneous.FlatBegun using (module CombBegun)
-open import simultaneous.HeldSrc using (module CombSrc; Opens; o-value; o-done; open-mark; open-value)
+open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.HeldLanes using (module CombLanes)
 open import simultaneous.HeldLast using (module LastEnd)
 open import simultaneous.HeldEnd using (module CombEnd)
-open import simultaneous.RealView using (join-end)
 open import simultaneous.HeldLaneRoutes using (module LaneRoutes)
 open import simultaneous.CombFirst using (module CombFirst)
 open import simultaneous.LaneDead using (module LaneDead)
@@ -85,14 +61,14 @@ open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.HeldBack using (ann-proper)
 open import simultaneous.WorldInst using (w-map)
-open import simultaneous.ReaderMoves using (sub≢last; sub≢ix; sub-up; reader-moves)
+open import simultaneous.ReaderMoves using (sub≢last; sub≢ix; reader-moves)
 open import simultaneous.WorldInst using (from; f-root; f-timer; f-hot)
 open import simultaneous.LaneHelp using (timer-later)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import denotation.Laws.Worlds using (inside-⊑)
-open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; IH; Ann; Own; BEx; Leaves; lv-out; lv-end; ann-hot-end;
-  root-inst; binder; module Binds)
-open import simultaneous.OwnKit using (closing-opens; drop-sub; root-mid; shuts-lv; shuts-of; vis-lv)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; IH; Ann; Own; BEx; Leaves; lv-out; ann-hot-end; binder;
+  module Binds)
+open import simultaneous.OwnKit using (drop-sub; root-mid)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; react; combined; opening)
 
@@ -369,16 +345,21 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
           seat (Nl.no ns)  = own-queued xo l ns σy₀ Js F hq hz ry₀ mq nx
       go xo rn l nc hz₀ ry₀ (inj₂ w′) = Foot.lane-out F xo rn l nc hz₀ ry₀ w′ σy₀ mq sx nx
 
-  -- A LANE QUEUED AT ANOTHER LANE'S END, ITS CHAIN'S BASE SUBSCRIBED OFF A
-  -- JOIN OF A BINDER'S END in its world, its row leaving under the join:
-  -- the base owns its begin before the end, and the queue keeps it.
-  queue-end : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
-            → ∀ {Q a′ y x} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) (ns : Nl.¬ sub-at xo l ≡ Q ⊕ [ ix 1 ])
-            → σ₃ y (out x) → (h ⊕ [ sub e₁ ]) ⊑ sub-at xo l → (h ⊕ [ sub e₁ ]) ⊑ (y ⊕ [ sub LS.J ]) → rootOf y ≡ rootOf p
-            → M (y ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x)))) → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) (y ⊕ [ sub LS.J ])
-            → W⁼ BH (sub-at (Queue.x₀ xo l ns) (Queue.ld₀ xo l ns)) e₁ → Nl.¬ Nl.¬ Begun h (y ⊕ [ sub LS.J ])
-  queue-end Js {h} aH {e₁} w lt {y = y} xo l ns σy hq hz ry mq nx w′ κ =
-    lane-own-done B.x₀ B.ld₀ Js aH w′ lt hz₀ rs B.ld₀ (λ e → nx (exI-root (trans rw (sym ryJ)) e)) λ (wb , lb , wby , wbh , kp) →
+  -- A LANE QUEUED AT ANOTHER LANE'S END, SUBSCRIBED UNDER A JOIN OF A
+  -- BINDER ROW, ITS CHAIN'S BASE OWNING A BEGIN BEFORE THE END at its
+  -- `laneDone`, FOLLOWS THAT BEGIN: the source shows it, and the queue
+  -- keeps it.
+  queue-owned : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end
+              → ∀ {u} → BH u → Hots env u → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ u
+              → (Real (u ⊕ [ sub e₁ ]) → ∀ {y} → (u ⊕ [ sub e₁ ]) ⊑ y → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y → Nl.¬ Ex cs y)
+              → ∀ {Q a′ y x} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) (ns : Nl.¬ sub-at xo l ≡ Q ⊕ [ ix 1 ])
+              → σ₃ y (out x) → (u ⊕ [ sub e₁ ]) ⊑ sub-at xo l → (u ⊕ [ sub e₁ ]) ⊑ (y ⊕ [ sub LS.J ]) → rootOf y ≡ rootOf p
+              → M (y ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x)))) → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) (y ⊕ [ sub LS.J ])
+              → Nl.¬ Nl.¬ LaneOwn (Queue.x₀ xo l ns) Js h (Queue.w₀ xo l ns ⊕ [ ix 0 ])
+                    (out (instEmit (mark (laneDone (Queue.kd₀ xo l ns))) (Queue.n₀ xo l ns)))
+              → Nl.¬ Nl.¬ Begun h (y ⊕ [ sub LS.J ])
+  queue-owned Js {h} aH bu uh {e₁} w lt free {y = y} xo l ns σy hq hz ry mq nx own κ =
+    own λ (wb , lb , wby , wbh , kp) →
     let wy′ : wb ≺ y
         wy′ = ≺-trans {wb} {B.w₀ ⊕ [ ix 0 ]} {y} wby wy
         σwb = σ₃-before B.x₀ B.runs₀ lb B.uncut₀ wy′ σy (λ ())
@@ -389,9 +370,9 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
          , subst (λ z → M (wb ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , instEmit (mark begin) z))))) (cong nm (trans rw (sym ryJ)))
              (shown-at (toM mo) (pn refl))
          , LS.mono σwb σy wy′ , past-sub (⊑-snoc⁺ wb) (≺→≼ {wb} {h} wbh) (off-lane B.x₀ lb Js aH)
-         , B.queue-kept lb kp (shown-at (toM mo) (pn refl)) (shown-at (toM mo′) (pn′ refl)) sy (own-cs-free Js aH w lt rZ hz nx) mq )
+         , B.queue-kept lb kp (shown-at (toM mo) (pn refl)) (shown-at (toM mo′) (pn′ refl)) sy (free rZ hz nx) mq )
     where
-      open QueueAt (binder Γ BR Js (end , ann-proper (EnvHeld.bound eh Js) aH tt)) xo l ns hq ry
+      open QueueAt bu xo l ns hq ry
 
       ryJ : rootOf (y ⊕ [ sub LS.J ]) ≡ rootOf p
       ryJ = trans (rootOf-ext y [ sub LS.J ]) ry
@@ -403,36 +384,64 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       sy with from (lane-reads xo l)
       ... | f-root px _ = ⊑-inside {sub-at xo l} {y} px , ys
       ... | f-timer w″ iy = ⊥-elim (timer-later w″ (trans (sym ys) (cong (_∙ []) iy)))
-      ... | f-hot {hh} {e′} bh w″ lt′ hy _ = ⊥-elim (no-hot (ann-hot-end eh Js aH) w lt hq hz (InvAt.real I-M mq) bh w″ lt′ (⊑-trans {hh ⊕ [ sub e′ ]} hy (⊑-snoc⁺ y)))
+      ... | f-hot {hh} {e′} bh w″ lt′ hy _ = ⊥-elim (no-hot uh w lt hq hz (InvAt.real I-M mq) bh w″ lt′ (⊑-trans {hh ⊕ [ sub e′ ]} hy (⊑-snoc⁺ y)))
 
       rZ : Real Z
       rZ = real-init Z (proj₁ hz) (subst Real (proj₂ hz) (InvAt.real I-M mq))
 
-  -- A LANE ROW LEAVING UNDER A JOIN OF A BINDER'S END, ITS LANE
-  -- SUBSCRIBED OFF THE JOIN in its world, FOLLOWS ITS LANE'S BEGIN, which
-  -- the lane owns and the source shows.
-  lane-end : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → e₁ ≺ h
-           → ∀ {Q a y₀ x} (xo : RO Q (out a)) → RV.Runs op Q → (l : RV.Lane op Q a y₀ (out x)) → Nl.¬ RV.CutAt op Q y₀
-           → (h ⊕ [ sub e₁ ]) ⊑ y₀ → rootOf y₀ ≡ rootOf p → W⁼ BH (sub-at xo l) e₁
-           → σ₃ y₀ (out x) → M (y₀ ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x)))) → LRow x
-           → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) (y₀ ⊕ [ sub LS.J ]) → Nl.¬ Nl.¬ Begun h (y₀ ⊕ [ sub LS.J ])
-  lane-end Js {h} aH {e₁} lt {y₀ = y₀} {x} xo rn l nc hz₀ ry₀ w′ σy₀ mq sx nx κ =
-    own sx λ (yb , lb , yby₀ , ybh , kp) →
+  -- A LANE QUEUED AT ANOTHER LANE'S END, ITS CHAIN'S BASE SUBSCRIBED OFF A
+  -- JOIN OF A BINDER'S END in its world, its row leaving under the join:
+  -- the base owns its begin before the end (`lane-own-done`).
+  queue-end : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
+            → ∀ {Q a′ y x} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) (ns : Nl.¬ sub-at xo l ≡ Q ⊕ [ ix 1 ])
+            → σ₃ y (out x) → (h ⊕ [ sub e₁ ]) ⊑ sub-at xo l → (h ⊕ [ sub e₁ ]) ⊑ (y ⊕ [ sub LS.J ]) → rootOf y ≡ rootOf p
+            → M (y ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x)))) → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) (y ⊕ [ sub LS.J ])
+            → W⁼ BH (sub-at (Queue.x₀ xo l ns) (Queue.ld₀ xo l ns)) e₁ → Nl.¬ Nl.¬ Begun h (y ⊕ [ sub LS.J ])
+  queue-end Js {h} aH {e₁} w lt {y = y} xo l ns σy hq hz ry mq nx w′ =
+    queue-owned Js aH bu (ann-hot-end eh Js aH) w lt (own-cs-free Js aH w lt) xo l ns σy hq hz ry mq nx
+      (lane-own-done B.x₀ B.ld₀ Js aH w′ lt hz₀ rs B.ld₀ (λ e → nx (exI-root (trans rw (sym (trans (rootOf-ext y [ sub LS.J ]) ry))) e)))
+    where
+      bu : BH h
+      bu = binder Γ BR Js (end , ann-proper (EnvHeld.bound eh Js) aH tt)
+      open QueueAt bu xo l ns hq ry
+
+  -- A lane row lies in its subscription's instant.
+  lane-root : ∀ {Q a y₀ x} (xo : RO Q (out a)) (l : RV.Lane op Q a y₀ (out x)) → σ₃ y₀ (out x) → rootOf y₀ ≡ rootOf p
+            → rootOf y₀ ≡ rootOf (sub-at xo l)
+  lane-root {y₀ = y₀} xo l σy₀ ry₀ =
+    trans ry₀ (sym (root-mid {p} {sub-at xo l} {y₀} (≼-≺-≺ {p} {p₀₀ ⊕ [ ix 1 ]} {sub-at xo l} (⊑-≼ p⊑) (sub-late xo l))
+                     (world-after (lane-reads xo l) (Lawful.real L₃ σy₀)) ry₀))
+
+  -- A LANE ROW OF A LANE OWNING A BEGIN BEFORE THE END FOLLOWS THAT
+  -- BEGIN, which the source shows and the lane keeps.
+  lane-owned : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end
+             → ∀ {Q a y₀ x} (xo : RO Q (out a)) → RV.Runs op Q → (l : RV.Lane op Q a y₀ (out x)) → Nl.¬ RV.CutAt op Q y₀
+             → σ₃ y₀ (out x) → M (y₀ ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x))))
+             → Nl.¬ Nl.¬ LaneOwn xo Js h y₀ (out x) → Nl.¬ Nl.¬ Begun h (y₀ ⊕ [ sub LS.J ])
+  lane-owned Js {h} aH {y₀ = y₀} {x} xo rn l nc σy₀ mq own κ =
+    own λ (yb , lb , yby₀ , ybh , kp) →
     let σyb = σ₃-before xo rn lb nc yby₀ σy₀ (λ ()) in
     lane-shown σyb (mq′ mq) (mono-l σyb σy₀ (≺→≼ {yb} {y₀} yby₀)) λ (_ , _ , mo , _ , _ , pn) →
     κ ( yb ⊕ [ sub LS.J ] , laneB
       , subst (λ z → M (yb ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , instEmit (mark begin) z))))) (sym (nameOf-rl (⊑-snoc⁺ y₀))) (shown-at (toM mo) (pn refl))
       , LS.mono σyb σy₀ yby₀ , past-sub (⊑-snoc⁺ yb) (≺→≼ {yb} {h} ybh) (off-lane xo lb Js aH)
       , lane-kept xo l lb kp (shown-at (toM mo) (pn refl)) mq)
+
+  -- A LANE ROW LEAVING UNDER A JOIN OF A BINDER'S END, ITS LANE
+  -- SUBSCRIBED OFF THE JOIN in its world: the lane owns its begin before
+  -- the end (`lane-own-shuts`, `lane-own-done`).
+  lane-end : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → e₁ ≺ h
+           → ∀ {Q a y₀ x} (xo : RO Q (out a)) → RV.Runs op Q → (l : RV.Lane op Q a y₀ (out x)) → Nl.¬ RV.CutAt op Q y₀
+           → (h ⊕ [ sub e₁ ]) ⊑ y₀ → rootOf y₀ ≡ rootOf p → W⁼ BH (sub-at xo l) e₁
+           → σ₃ y₀ (out x) → M (y₀ ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x)))) → LRow x
+           → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) (y₀ ⊕ [ sub LS.J ]) → Nl.¬ Nl.¬ Begun h (y₀ ⊕ [ sub LS.J ])
+  lane-end Js {h} aH {e₁} lt {y₀ = y₀} {x} xo rn l nc hz₀ ry₀ w′ σy₀ mq sx nx =
+    lane-owned Js aH xo rn l nc σy₀ mq (own sx)
     where
       nx₀ : Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y₀
       nx₀ e = nx (exI-ext [ sub LS.J ] e)
-      ps : p ≺ sub-at xo l
-      ps = ≼-≺-≺ {p} {p₀₀ ⊕ [ ix 1 ]} {sub-at xo l} (⊑-≼ p⊑) (sub-late xo l)
-      sy : sub-at xo l ≺ y₀
-      sy = world-after (lane-reads xo l) (Lawful.real L₃ σy₀)
       ry-sub : rootOf y₀ ≡ rootOf (sub-at xo l)
-      ry-sub = trans ry₀ (sym (root-mid {p} {sub-at xo l} {y₀} ps sy ry₀))
+      ry-sub = lane-root xo l σy₀ ry₀
       own : LRow x → Nl.¬ Nl.¬ LaneOwn xo Js h y₀ (out x)
       own (l-shuts sx′) = lane-own-shuts xo l Js aH w′ lt hz₀ ry-sub sx′ l nx₀
       own l-end         = lane-own-done xo l Js aH w′ lt hz₀ ry-sub l nx₀

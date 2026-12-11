@@ -133,16 +133,11 @@ module TrigOwn (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
       nh (inj₂ hv′)      le = proj₂ ok hv′ wj (⊑-inside le)
 
       nr : Nl.¬ ((gr ⊕ [ sub e₁ ]) ⊑ s₁)
-      nr hs with ⊑-snoc cb hs
-      ... | inj₂ eq = sub≢ix (⊕-injʳ gr cb eq)
-      ... | inj₁ hc with ⊑-snoc ((p ⊕ [ ix 1 ]) ⊕ [ last ]) hc
-      ...   | inj₂ eq = off wₑ (⊕-injˡ gr ((p ⊕ [ ix 1 ]) ⊕ [ last ]) eq)
-      ...   | inj₁ he = under-e he
+      nr hs = [ (λ hc → [ under-e , (λ eq → off wₑ (⊕-injˡ gr ((p ⊕ [ ix 1 ]) ⊕ [ last ]) eq)) ]′ (⊑-snoc ((p ⊕ [ ix 1 ]) ⊕ [ last ]) hc))
+              , (λ eq → sub≢ix (⊕-injʳ gr cb eq)) ]′ (⊑-snoc cb hs)
 
       w₁ : W⁼ (Hots env′) s₁ e₁
-      w₁ with reader-moves (inW (InvAt.world I₁ y₁)) hy nh
-      ... | inj₁ hs = ⊥-elim (nr hs)
-      ... | inj₂ v  = v
+      w₁ = [ (λ hs → ⊥-elim (nr hs)) , (λ v → v) ]′ (reader-moves (inW (InvAt.world I₁ y₁)) hy nh)
 
 own-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
             → (g : GoodEnv env) → Ok (Hots env) p → Early p → (eh : EnvHeld ρ env cs) → Fresh eh p

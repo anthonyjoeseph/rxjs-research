@@ -366,10 +366,6 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   ...   | inj₁ Ph′ = proj₂ ok hh (step here⁼ plain-ix)
                        (⊑-inside (⊑-trans {c} (⊑-trans {c} (⊑-snoc⁺ c) (⊑-trans {p₀} (⊑-snoc⁺ p₀) (⊑-snoc⁺ p₀₀))) Ph′))
 
-  off-P : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
-        → ∀ zs → Nl.¬ (h ⊕ [ sub e₁ ]) ⊑ (P ⊕ zs)
-  off-P Js aH = off-Pʰ (ann-hot-end eh Js aH)
-
   -- A row of the outer lies under no hot row.
   off-σ₁ʰ : ∀ {w a} → σ₁ w a → ∀ {u} → Hots env u → Nl.¬ w ⊑ u
   off-σ₁ʰ xw hu wE = proj₂ (ok-step c ok₀′) (inj₂ hu) (InvAt.world I₁ (proj₁ xw)) (⊑-inside wE)
@@ -381,10 +377,6 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- A row of the lanes lies under no hot row.
   off-σ₃ʰ : ∀ {w a} → σ₃ w a → ∀ {u} → Hots env u → Nl.¬ w ⊑ u
   off-σ₃ʰ xw hu wE = proj₂ (ok-step p₀₀ ok₂) (inj₂ (inj₂ (inj₂ hu))) (InvAt.world I₃ (proj₁ xw)) (⊑-inside wE)
-
-  -- The lanes' end lies under no binder's end.
-  off-σ₃-end : ∀ {w} → σ₃ w end → ∀ {Y} (J : Y ∈ Γ) {yE} → Ann (EnvHeld.bound eh J) yE end → Nl.¬ w ⊑ yE
-  off-σ₃-end xw J aE = off-σ₃ʰ xw (ann-hot-end eh J aE)
 
   -- A join over a row read one `sub` below `y`, at no binder's end, lies
   -- over `y`.

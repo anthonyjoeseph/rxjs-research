@@ -72,7 +72,16 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   postulate
     -- A LANE ROW LEAVING UNDER A JOIN OF A HELD ROW, ITS LANE SUBSCRIBED
     -- OFF THE JOIN in its world, in the flatMap's own instant, FOLLOWS A
-    -- BRANCH'S BEGIN BEFORE THE OLDER END.
+    -- BRANCH'S BEGIN BEFORE THE OLDER END.  The scan's count (`KeptAt`)
+    -- takes in parked routes: a cut while a connect in scope holds a route
+    -- of the instant parks rather than stops (`cut`), so a silent lane
+    -- woken by the held row past its outer's end is kept by the held
+    -- row's binder, which holds the instant from its begin before the end
+    -- up to the row (`HeldRow.owns`).
+    --
+    -- DEAD ROUTE: the lane's own held ownership, for a lane subscribed
+    --   before the end — one subscribed past the binder's begin replays it
+    --   only at its next row, the held row, past the end.
     lane-out-h : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → (hr : HeldRow eh p h)
                → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ HeldRow.g hr
                → ∀ {Q a y₀ x} (xo : RO Q (out a)) → RV.Runs op Q → (l : RV.Lane op Q a y₀ (out x)) → Nl.¬ RV.CutAt op Q y₀
