@@ -28,7 +28,7 @@ open import denotation.Position using (Pos; ix; sub; last; _⊕_)
 open import denotation.EmissionSet using (out; end; EmissionSet; Den; hot; enter; shown; ended; late; at-out; on-out;
   module Op; module Merge; module Bounded; module Values; _≺_; _≼_; Few)
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≺-irrefl; ≺-absurd; ≼-refl; ≼-split; ≺→≼; ≺-≼-≺; ≼-or-≻)
-open import denotation.Laws.Worlds using (Lawful; ⊕-assoc; _⊑_; ⊑-cmp; ⊑-≼; ⊕-identityʳ)
+open import denotation.Laws.Worlds using (Lawful; ⊕-assoc; _⊑_; ⊑-cmp; ⊑-≼; ⊕-identityʳ; W⁼; inW; step; plain-ix; plain-last) renaming (here to here⁼)
 open import denotation.Laws.Count using (⊑?)
 open import denotation.Laws.Worlds.Leaves using (of-in; of-reach; of-end; of-end-row; of-rows; of-func)
 open import simultaneous.DenRows using (of-mem)
@@ -41,9 +41,10 @@ open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.Horizon using (past-sub)
 
 -- `Q` marks the second part's item; no item of the first part is marked.
-module CatDone {X Y : Set} (f : X → List Y) (one : ∀ x → length (f x) ≤ 1) (Q : Y → Set) (v : Y)
+-- The hot may end anywhere.
+module CatBase {X Y : Set} (f : X → List Y) (one : ∀ x → length (f x) ≤ 1) (Q : Y → Set) (v : Y)
                (quiet : ∀ x {w} → w ∈ f x → Q w → ⊥)
-               (t : EmissionSet X) (L : Lawful t) (s : Pos) (past : ∀ zs {k} → t k end → (s ⊕ zs) ≺ k)
+               (t : EmissionSet X) (L : Lawful t) (s : Pos)
                (C : Den Y) (G : Bool → Den Y)
                (cat-op : C ≡ Op.flatMap (mergeᶠ (just 1)) G (Op.of (true ∷ false ∷ [])))
                (first-op : G true ≡ Op.flatMap (mergeᶠ nothing) (λ x → Op.of (f x)) (hot t))
@@ -61,9 +62,6 @@ module CatDone {X Y : Set} (f : X → List Y) (one : ∀ x → length (f x) ≤ 
   q₀ = s ⊕ [ ix 0 ]
   q₁ = s ⊕ [ ix 1 ]
   s₁ = q₀ ⊕ [ ix 1 ]
-
-  pastS : ∀ {k} → t k end → s₁ ≺ k
-  pastS {k} r = subst (_≺ k) (sym (⊕-assoc s [ ix 0 ] [ ix 1 ])) (past (ix 0 ∷ ix 1 ∷ []) r)
 
   module Mg = Merge (λ x → Op.of (f x)) (enter (hot t) s₁)
   module EE = EachEnd f t L (λ _ → ⊤) (λ _ _ _ → tt) (λ _ → tt) s₁ tt
@@ -121,6 +119,73 @@ module CatDone {X Y : Set} (f : X → List Y) (one : ∀ x → length (f x) ≤ 
   ... | inj₁ eqs = eqs
   ... | inj₂ (refl , _) = ⊥-elim (least o₀ q₀≺q₁)
 
+  -- The first part tells no marked item.
+  first-quiet : ∀ {k w} → enter D₀ s₁ k (out w) → Q w → ⊥
+  first-quiet (Mg.lane {a = a} _ _ (l , _) _ _ , _) qw = quiet a (of-mem _ 0 _ (proj₁ l)) qw
+  first-quiet (Mg.run () _ , _)
+
+  -- The first part ends one `sub` under an end of the hot, or at once.
+  end-any : ∀ {c} → enter D₀ s₁ c end → (Σ Pos λ y → t y end × c ≡ y ⊕ [ sub s₁ ]) ⊎ c ≡ s₁ ⊕ [ last ]
+  end-any (Mg.oend (ended {y′} r′ _ , _) _ , _) = inj₁ (y′ , r′ , refl)
+  end-any (Mg.oend (late _ _ , _) _ , _) = inj₂ refl
+  end-any (Mg.oend (shown _ () _ , _) _ , _)
+  end-any (Mg.lane _ _ _ _ () , _)
+  end-any (Mg.lend {q} {a} (shown x _ sr , _) _ (l , _) _ _ ((_ , (rj , _) , c₀c) , _) , _)
+    with of-end (q ⊕ [ ix 1 ]) 0 (f a) (proj₁ l)
+  ... | refl = ⊥-elim (EE.lane-past x sr rj c₀c)
+  end-any (Mg.run () _ , _)
+  end-any (Mg.rend () _ _ , _)
+
+  ends0-any : ∀ {c} → Bd.Ends 0 [] c → (Σ Pos λ y → t y end × c ≡ y ⊕ [ sub s₁ ]) ⊎ c ≡ s₁ ⊕ [ last ]
+  ends0-any (q , a , s′ , nth , Bd.room _ , en) with nth-first nth
+  ... | refl , refl = end-any (subst (λ d → enter d s₁ _ end) first-op (proj₁ en))
+  ends0-any (_ , _ , _ , _ , Bd.freed () _ , _)
+  ends0-any (_ , _ , _ , _ , Bd.queued () _ _ _ _ , _)
+
+  -- The second part's `of` sends its item one step down.
+  second-row : ∀ {s′ c u} → enter (G false) s′ c (out u) → c ≡ s′ ⊕ [ ix 0 ]
+  second-row {s′} {c} {u} en with of-in s′ 0 (v ∷ []) (proj₁ (subst (λ d → enter d s′ c (out u)) second-op en))
+  ... | here refl = refl
+  ... | there (here refl) with of-func s′ 0 (v ∷ []) (proj₁ (subst (λ d → enter d s′ c (out u)) second-op en)) (of-end-row s′ 0 (v ∷ []))
+  ...   | ()
+
+  -- THE SECOND PART'S ITEM LIES UNDER AN END OF THE HOT, or in the
+  -- concat's own world: past a hot ended before it was read.
+  item-own : ∀ {c u} → enter C s c (out u) → Q u
+           → (Σ Pos λ y → t y end × c ≡ y ⊕ (sub s₁ ∷ ix 1 ∷ ix 0 ∷ [])) ⊎ W⁼ (λ _ → ⊥) s c
+  item-own {c} {u} x qu with proj₁ (subst (λ d → enter d s c (out u)) cat-op x)
+  ... | Bd.run () _
+  ... | Bd.lane _ _ (i , s′ , (nth , st) , en , _) _ _ with o-rows (nth-row nth)
+  ...   | inj₁ (refl , refl) with nth-q₀ nth
+  ...     | refl with st
+  ...       | Bd.room _ = ⊥-elim (first-quiet (subst (λ d → enter d s₁ c (out u)) first-op en) qu)
+  ...       | Bd.freed () _
+  ...       | Bd.queued () _ _ _ _
+  item-own {c} {u} x qu | Bd.lane _ _ (i , s′ , (nth , st) , en , _) _ _ | inj₂ (refl , refl) with nth-q₁ nth
+  ...   | refl with st
+  ...     | Bd.room (s≤s ())
+  ...     | Bd.freed _ _ with second-row en
+  ...       | refl = inj₂ (inW (step (inW (step (inW (step here⁼ plain-ix)) plain-ix)) plain-ix))
+  item-own {c} {u} x qu | Bd.lane _ _ (i , s′ , (nth , st) , en , _) _ _ | inj₂ (refl , refl) | refl | Bd.queued _ _ (inj₂ ()) _ _
+  item-own {c} {u} x qu | Bd.lane _ _ (i , s′ , (nth , st) , en , _) _ _ | inj₂ (refl , refl) | refl | Bd.queued _ _ (inj₁ (c′ , e′ , refl)) _ _
+    with ends0-any e′ | second-row en
+  ... | inj₁ (y , ry , refl) | refl = inj₁ (y , ry , assoc³ y (sub s₁) (ix 1) (ix 0))
+  ... | inj₂ refl | refl =
+    inj₂ (inW (step (inW (step (inW (step (inW (step (inW (step here⁼ plain-ix)) plain-ix)) plain-last)) plain-ix)) plain-ix))
+
+-- …and where it ends past the concat's subscription.
+module CatDone {X Y : Set} (f : X → List Y) (one : ∀ x → length (f x) ≤ 1) (Q : Y → Set) (v : Y)
+               (quiet : ∀ x {w} → w ∈ f x → Q w → ⊥)
+               (t : EmissionSet X) (L : Lawful t) (s : Pos) (past : ∀ zs {k} → t k end → (s ⊕ zs) ≺ k)
+               (C : Den Y) (G : Bool → Den Y)
+               (cat-op : C ≡ Op.flatMap (mergeᶠ (just 1)) G (Op.of (true ∷ false ∷ [])))
+               (first-op : G true ≡ Op.flatMap (mergeᶠ nothing) (λ x → Op.of (f x)) (hot t))
+               (second-op : G false ≡ Op.of (v ∷ [])) where
+  open CatBase f one Q v quiet t L s C G cat-op first-op second-op public
+
+  pastS : ∀ {k} → t k end → s₁ ≺ k
+  pastS {k} r = subst (_≺ k) (sym (⊕-assoc s [ ix 0 ] [ ix 1 ])) (past (ix 0 ∷ ix 1 ∷ []) r)
+
   ------------------------------------------------------------------------
   -- Wherever the hot ends
 
@@ -142,11 +207,6 @@ module CatDone {X Y : Set} (f : X → List Y) (one : ∀ x → length (f x) ≤ 
   ... | refl , refl = end-at (subst (λ d → enter d s₁ _ end) first-op (proj₁ en))
   ends0-at (_ , _ , _ , _ , Bd.freed () _ , _)
   ends0-at (_ , _ , _ , _ , Bd.queued () _ _ _ _ , _)
-
-  -- The first part tells no marked item.
-  first-quiet : ∀ {k w} → enter D₀ s₁ k (out w) → Q w → ⊥
-  first-quiet (Mg.lane {a = a} _ _ (l , _) _ _ , _) qw = quiet a (of-mem _ 0 _ (proj₁ l)) qw
-  first-quiet (Mg.run () _ , _)
 
   -- THE SECOND PART'S ITEM LIES UNDER AN END OF THE HOT, where the
   -- first part's end queues the second.
