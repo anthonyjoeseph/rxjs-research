@@ -366,7 +366,7 @@ module LaneRoutes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE 
   ... | x₀ , i₀ , (a , y₀ , n , xo , refl , l) | xc , ic , kc with ∈-∃++ ic
   ...   | ys₁ , ys₂ , refl with cut-row (run-prefix r₁ mt) (subst (xc ∈_) (sym r≡) (∈-++⁺ʳ xs (∈-++⁺ʳ ys₁ (here refl))))
                                (subst (λ o′ → rowKind markAct o′ xc ≡ kCut) op≡ kc)
-  ...     | c , a′ , n′ , σc , pc , v , mc = ro-at c , a′ , ro-of σc , q≺ , later
+  ...     | c , a′ , n′ , σc , pc , v , mc = ro-at c , a′ , ro-of σc , q≺ , λ σy bl → cut-later op≡ σc mc σy (subst (_≺ _) pc (row-under xi bl))
     where
       eqL : r₁ ++ W ≡ (xs ++ ys₁) ++ xc ∷ (ys₂ ++ W)
       eqL = regroup r₁ W xs ys₁ xc ys₂ r≡
@@ -385,12 +385,6 @@ module LaneRoutes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE 
 
       xi : xc ∈ r₁
       xi = subst (xc ∈_) (sym r≡) (∈-++⁺ʳ xs (∈-++⁺ʳ ys₁ (here refl)))
-
-      xc≺ : ∀ {w} → (∀ {k e} → (k , e) ∈ r₁ → k ≺ w) → (c ⊕ [ sub OS.J ]) ≺ w
-      xc≺ {w} bl = subst (_≺ w) pc (row-under xi bl)
-
-      later : ∀ {y b} → σ₃ y (out b) → (∀ {k e} → (k , e) ∈ r₁ → k ≺ (y ⊕ [ sub LS.J ])) → ro-at c ≺ y
-      later σy bl = cut-later op≡ σc mc σy (xc≺ bl)
 
   -- A lane's row before a row of the lanes, never cut by it, is the lanes'.
   -- (The later row is no timer: a timer's reach counts only rows before its root.)
