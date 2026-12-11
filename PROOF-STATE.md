@@ -251,14 +251,6 @@ bodies, or a row whose creator chain is cut unlike its image's.
 Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 `scan-order`, `take-order`, `defer-order`.
 
-#### NO SUBSCRIBE BELOW THE TOP
-
-No elaborated program, nor any binder it reads, tells a `subscribed`:
-only `wrapped` mints one. Open: the per-former sweep over the
-elaboration, as `elab-undone` does it for `laneDone`. Settled by that sweep.
-
-Members: `ev-unsub`.
-
 #### THE READERS ECHO
 
 The scan's closer and each lane echo the binders at their subscriptions.

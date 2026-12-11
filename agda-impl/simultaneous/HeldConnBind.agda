@@ -61,7 +61,8 @@ open import Relation.Binary.PropositionalEquality using (sym; subst; trans; cong
 open import denotation.Read using (Run)
 import denotation.Read as Run
 
-open import simultaneous.HeldBase using (AShown; a-value; a-end; GapIn; Gap; Ann; Bound; EnvHeld; Fresh; IH; ih; fresh-adm; ev-undone; eh-u; ev-unsub; eh-s; apart-at; ann-hot; ann-hot-end; under-root; SendsD)
+open import simultaneous.ElabUnsub using (ev-unsub)
+open import simultaneous.HeldBase using (AShown; a-value; a-end; GapIn; Gap; Ann; Bound; EnvHeld; Fresh; IH; ih; fresh-adm; ev-undone; eh-u; eh-s; apart-at; ann-hot; ann-hot-end; under-root; SendsD)
 open import simultaneous.HeldConnEv using (widen; conn-ev; placed-conn)
 open import simultaneous.HeldRead using (s₀; Src; ann-row; ann-end; module AnnConn; ann-just; ann-none; AnnEv)
 open import simultaneous.HeldBack using (ann-last; src-ann-end)

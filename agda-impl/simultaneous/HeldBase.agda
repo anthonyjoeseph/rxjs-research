@@ -12,8 +12,8 @@ open import Data.List.Relation.Unary.All using (lookup; _∷_) renaming ([] to [
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; suc)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym)
-open import simultaneous.ElabUndone using (Undone; AUndone; EnvU; hot-u; ann-u⟦⟧; ann-uᵃ; elab-undone⟦⟧; elab-undoneᵃ; ann-p⟦⟧; ann-pᵃ)
-open import simultaneous.DenRows using (hot-out)
+open import simultaneous.ElabUndone using (Undone; AUndone; EnvU; hot-u; ann-u⟦⟧; ann-uᵃ; elab-undone⟦⟧; elab-undoneᵃ)
+open import simultaneous.ElabUnsub using (Unsub; AUnsub; EnvS; ann-unsub)
 
 open import Tree using (Obs; cold; empty; of; map; scan; takeWhile)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; last; _⊕_; cascade)
@@ -41,7 +41,7 @@ open import denotation.Laws.Worlds using (Ok; InvD; Lawful; _∪ʰ_)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import Data.Empty using (⊥)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import simultaneous.InstEmit using (begin; subscribed)
+open import simultaneous.InstEmit using (begin)
 open import Data.Product using (_×_; _,_; proj₁)
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext)
 open import denotation.EmissionSet using (_≺_; _≼_)
@@ -109,18 +109,6 @@ open import Data.Sum using ([_,_]′)
 
 ------------------------------------------------------------------------
 -- Programs and their binders
-
--- A program that never tells a subscribe: `wrapped`, above every
--- elaboration, is what mints `subscribed`.
-Unsub : ∀ {X} → Den (IE X) → Set
-Unsub d = ∀ p {k n} → enter d p k (out (instEmit (mark subscribed) n)) → ⊥
-
-AUnsub : ∀ {X} → Den (AIE X) → Set
-AUnsub d = ∀ p {k r n} → enter d p k (out (r , just (instEmit (mark subscribed) n))) → ⊥
-
--- No hot a program reads tells a subscribe.
-EnvS : ∀ {Γ Δ} → (∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) → DenEnv Δ → Set₁
-EnvS {Γ} ρ env = ∀ {X} (i : X ∈ Γ) → AUnsub (lookup env (ρ (∈-map⁺ AIE i)))
 
 -- A connect's binder: its source annotated, read hot past the connect
 -- at `at`, the source holding, every burst it is exempt for one the
@@ -374,32 +362,6 @@ ann-ev (just n) src env u = ann-uᵃ n src env u
 eh-u : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → EnvU ρ env
 eh-u eh i = subst AUndone (sym (Bound.is b)) (hot-u (ev (Bound.m b) (annotate (Bound.src b)) (Bound.env b)) (ann-ev (Bound.m b) (Bound.src b) (Bound.env b) (Bound.undone b)))
   where b = EnvHeld.bound eh i
-
-postulate
-  -- AN ELABORATED PROGRAM TELLS NO SUBSCRIBE where its binders tell none:
-  -- no former mints `subscribed`, and each passes on only what its
-  -- children and hots told.  Per former, as `elab-undone`.
-  ev-unsub : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvS ρ env
-           → Unsub (ev m (elab ρ o) env)
-
-
--- An emit that is no subscribe.
-NoSub : ∀ {X} → IE X → Set
-NoSub y = ∀ {n} → y ≡ instEmit (mark subscribed) n → ⊥
-
-no-sub : ∀ {X} {d : Den (IE X)} → Unsub d → ∀ p {k y} → enter d p k (out y) → NoSub y
-no-sub u p x refl = u p x
-
--- AN ANNOTATED SOURCE, READ HOT, TELLS NO SUBSCRIBE where the source
--- tells none: its marks are the source's (`ann-p⟦⟧`, `ann-pᵃ`).
-ann-unsub : ∀ m {Θ X} (src : Obs Timeline Θ (IE X)) (env : DenEnv Θ) → Unsub (ev m src env)
-          → ∀ q → AUnsub (hot (Proper (enter (ev m (annotate src) env) q)))
-ann-unsub nothing src env u q p r =
-  let (_ , (x , _) , _) = hot-out {t = Proper (enter (⟦ annotate src ⟧ env) q)} r
-  in ann-p⟦⟧ NoSub src env (no-sub {d = ⟦ src ⟧ env} u) q x refl
-ann-unsub (just n) src env u q p r =
-  let (_ , (x , _) , _) = hot-out {t = Proper (enter (approx n (annotate src) env) q)} r
-  in ann-pᵃ n NoSub src env (no-sub {d = approx n src env} u) q x refl
 
 -- No binder in scope tells a subscribe.
 eh-s : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → EnvS ρ env
