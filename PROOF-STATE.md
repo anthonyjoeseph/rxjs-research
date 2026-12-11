@@ -28,23 +28,23 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 #### THE FLATMAP'S HELD ROW
 
-A flatMap's lane row, or its lanes' or closer's end, under a join of a
-held row follows a branch's begin before the older end. Open: a lane
-subscribed past the end, and the outer's routes the scan parks while the
-row's binder holds the instant (`SObs.cut`). Untried. Settled by bodies
-copying `OwnComb`'s lane and end arms over the trigger's held own, or a
-lane woken by the row whose count falls to nothing first.
+A held row is a foot of its readers' joins (`OwnComb.Foot`) but for two
+fields. Open: a lane row under the join follows a begin before the older
+end, when the lane subscribed past the end; and no listed subscription
+lies between the end and the held row outside the end's exemptions.
+Untried. Settled by bodies, or a lane woken by the row whose count falls
+to nothing first.
 
-Members: `lane-begun-h`, `lanes-end-h`, `close-end-h`.
+Members: `lane-begun-h`, `free-h`.
 
 #### THE READER'S HELD ROW
 
-A reader owns what its source owns past its subscription. Open: the
-source's begin, past the subscription, shown through the annotation below
-the row, and the count read back through the joins (`Join.shut-read`'s
-shape, from the source's keep rather than `Held.shut`). Untried.
+A reader keeps its source's kept begin. Open: the count read back through
+the joins (`Join.shut-read`'s shape, from the source's keep of one begin
+rather than `Held.shut`); the reader's begin is a source begin's shown
+row, met past the joins. Untried.
 
-Members: `read-owns`.
+Members: `read-keep`.
 
 #### THE PARTS AT THE TREE'S BOUNDARIES
 

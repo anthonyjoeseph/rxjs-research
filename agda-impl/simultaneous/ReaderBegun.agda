@@ -37,7 +37,8 @@ open import simultaneous.HeldComb using (ev)
 open import simultaneous.HeldBase using (EnvHeld; Bound; Ann; Outside; IH; ih; FirstBegun; FirstD;
   root-inst; under-root; apart-at; module Binds; Fresh; SendsD)
 open import simultaneous.HeldRead using (read-at; Joined; Src; s₀; held-src; nameOf-rl; module AnnConn)
-open import simultaneous.HeldRead using (read-end-at; ann-row; ann-just)
+open import simultaneous.HeldRead using (read-end-at; ann-row; ann-just; ann-end; AnnEv)
+open import simultaneous.Counts using (Shuts)
 open import simultaneous.HeldComb using () renaming (run-row to run-row⁺)
 open import simultaneous.HeldBase using (Binders; Rows; ann-hot; ann-hot-end)
 open import simultaneous.Sends using (Sort; shape; ashape; sh-end; sh-mark; Derives; d-same; d-value; d-none; d-mark; begin?)
@@ -55,7 +56,7 @@ open import simultaneous.TimerFirst using (name-eq)
 open import simultaneous.Routed using (Held)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Relation.Unary.Any using (here)
-open import denotation.EmissionSet using (EmissionSet; Den; Proper)
+open import denotation.EmissionSet using (EmissionSet; Den; Proper; Ev)
 open import simultaneous.HeldRead using (Rl-trans)
 open import simultaneous.HeldReader using (module Reader; placed-connected; hots-one; rl-root)
 open import simultaneous.Readings using (rootOf)
@@ -294,22 +295,19 @@ sends-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈
 sends-connected nothing  ρ i env cs g eh S p ok fr ep = read-sends ρ i env eh S p ok
 sends-connected (just n) ρ i env cs g eh S p ok fr ep = read-sends ρ i env eh S p ok
 
--- A READER OWNS WHAT ITS SOURCE OWNS PAST ITS SUBSCRIPTION: below its
--- join of an annotated row, a row it leaves on follows a begin of its
--- name before `h` whose count never falls to nothing, when each source
--- row at or below that annotated row has a begin past the subscription
--- that does the same in the source.
+-- A READER KEEPS ITS SOURCE'S KEPT BEGIN: below a source row it leaves
+-- on, the reader's showing of a begin past the subscription has a count
+-- that never falls to nothing, when the source's begin has one up to
+-- that row.
 postulate
-  read-owns : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) p → Nl.¬ Gap b p → Early p
-            → ∀ {h c e₀} → Ann b c e₀ → Visible e₀ → p ≺ c
-            → (∀ {g₀ e} → g₀ ⊑ c → Src b g₀ e → Leaves e
-                → Nl.¬ Nl.¬ Σ Pos λ yb → Src b yb (out (instEmit (mark begin) (nameOf g₀))) × yb ≺ g₀ × yb ≺ h × Prior p yb
-                     × (∀ rs₁ rs₂ → Met (Src b) ((rs₁ L.++ rs₂) L.++ [ (g₀ , e) ]) → proj₂ (cnt rs₁) ≡ 0
-                         → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥))
-            → ∀ {y e} → (c ⊕ [ sub p ]) ⊑ y → rootOf y ≡ rootOf p → Leaves e → enter (RD d) p y e
-            → Nl.¬ Nl.¬ Σ Pos λ yb → enter (RD d) p yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y × yb ≺ h
-                 × (∀ rs₁ rs₂ → Met (enter (RD d) p) ((rs₁ L.++ rs₂) L.++ [ (y , e) ]) → proj₂ (cnt rs₁) ≡ 0
-                     → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
+  read-keep : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) p → Nl.¬ Gap b p → Early p
+            → ∀ {w e₁ ys} → Src b w e₁ → Leaves e₁ → Src b ys (out (instEmit (mark begin) (nameOf w))) → ys ≺ w → Prior p ys
+            → (∀ rs₁ rs₂ → Met (Src b) ((rs₁ L.++ rs₂) L.++ [ (w , e₁) ]) → proj₂ (cnt rs₁) ≡ 0
+                → (ys , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
+            → ∀ {y e} → Rl y w → Leaves e → enter (RD d) p y e
+            → ∀ rs₁ rs₂ → Met (enter (RD d) p) ((rs₁ L.++ rs₂) L.++ [ (y , e) ]) → proj₂ (cnt rs₁) ≡ 0
+            → (((((((ys ⊕ [ sub (AnnConn.sb b) ]) ⊕ [ sub p ]) ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ])
+                , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥
 
 -- A READER OWNS WHAT ITS BINDER GAVE IT IN ITS OWN INSTANT.  Its row
 -- under a binder's end, read by its own world, is its own end of its
@@ -360,7 +358,7 @@ module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
   end-lone {h} eq with ⊕-injʳ h p eq
   ... | ()
 
-  open ReadBegun eh i fr using (ng; Wv; wv; before)
+  open ReadBegun eh i fr using (ng; Wv; wv; before; apart; IS)
 
   Begun : Pos → Set
   Begun c = Nl.¬ Nl.¬ Σ Pos λ yb → T′ yb (out (instEmit (mark begin) (nameOf (c ⊕ [ sub p ])))) × yb ≺ (c ⊕ [ sub p ]) × yb ≺ c
@@ -424,6 +422,124 @@ module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
                                  , (λ eq → let aH′ = subst (λ z → Ann (EnvHeld.bound eh Js) z end) (⊕-injˡ h q₁ eq) aH in clash (same-at Js aq tt aH′ tt) aq aH′)
                                  ]′ (⊑-snoc q₁ hq))
 
+  hot-of : ∀ {c e₀} → Ann b c e₀ → Visible e₀ → Hots env c
+  hot-of {e₀ = out _} a _ = ann-hot eh i a
+  hot-of {e₀ = end}   a _ = ann-hot-end eh i a
+  hot-of {e₀ = skip}  _ ()
+  hot-of {e₀ = pin _} _ ()
+
+  no-begin : ∀ {n} → Shuts (instEmit {A = A} (mark begin) n) → ⊥
+  no-begin ()
+
+  sub-last : sub p ≡ last → ⊥
+  sub-last ()
+
+  -- A READER ROW BELOW ITS JOIN OF AN ANNOTATED ROW lies below that
+  -- row's own source row: no binder row lies below a join of another.
+  src-of : ∀ {c e₀} → Ann b c e₀ → Visible e₀ → p ≺ c → ∀ {y e} → (c ⊕ [ sub p ]) ⊑ y → Leaves e → T′ y e
+         → Σ Pos λ w → Σ (Ev (IE A)) λ e₁ → w ⊑ c × Src b w e₁ × Leaves e₁
+  src-of {c} {e₀} ac vc pc {y} hz lv-end ty = at (read-end-at b p ty)
+    where
+      at : (Σ Pos λ c′ → Ann b c′ end × p ≺ c′ × y ≡ c′ ⊕ [ sub p ]) ⊎ y ≡ p ⊕ [ last ]
+         → Σ Pos λ w → Σ (Ev (IE A)) λ e₁ → w ⊑ c × Src b w e₁ × Leaves e₁
+      at (inj₂ eq) = ⊥-elim ([ (λ cp → ≺-irrefl {p} (≺-≼-≺ {p} {c} {p} pc (⊑-≼ (⊑-trans {c} {c ⊕ [ sub p ]} {p} (⊑-snoc⁺ c) cp))))
+                             , (λ e′ → sub-last (⊕-injʳ c p e′)) ]′ (⊑-snoc p (subst ((c ⊕ [ sub p ]) ⊑_) eq hz)))
+      at (inj₁ (c′ , ce , pc′ , eq)) =
+        [ (λ cc → ⊥-elim (no (hot-of ac vc) pc (binder Γ BR i (end , ann-proper b ce tt)) cc))
+        , (λ ceq → fin (⊕-injˡ c c′ ceq) (ann-end b ce)) ]′ (⊑-snoc c′ (subst ((c ⊕ [ sub p ]) ⊑_) eq hz))
+        where
+          fin : c ≡ c′ → (Σ Pos λ w → Rl c′ w × Src b w end) → Σ Pos λ w → Σ (Ev (IE A)) λ e₁ → w ⊑ c × Src b w e₁ × Leaves e₁
+          fin cc (w , wc , sw) = w , end , subst (w ⊑_) (sym cc) wc , sw , lv-end
+  src-of {c} {e₀} ac vc pc {y} hz (lv-out {x} sx) ty =
+    let (q₁ , _ , _ , aq , pq , yq , how) = read-at b p ty in at aq pq yq how
+    where
+      at : ∀ {q₁ r me} → Ann b q₁ (out (r , me)) → p ≺ q₁ → Rl y (q₁ ⊕ [ sub p ])
+         → (me ≡ just x ⊎ (x ≡ instEmit (mark begin) (nameOf y) × Joined b p q₁ y))
+         → Σ Pos λ w → Σ (Ev (IE A)) λ e₁ → w ⊑ c × Src b w e₁ × Leaves e₁
+      at {q₁} {me = me} aq pq yq how = fin cq how
+        where
+          cq : c ≡ q₁
+          cq = [ (λ cq′ → [ (λ c′ → ⊥-elim (no (hot-of ac vc) pc (binder Γ BR i (_ , ann-proper b aq tt)) c′))
+                          , (λ eq → ⊕-injˡ c q₁ eq) ]′ (⊑-snoc q₁ cq′))
+               , (λ qc → [ (λ q′ → ⊥-elim (no (ann-hot eh i aq) pq (binder Γ BR i (e₀ , ann-proper b ac vc)) q′))
+                         , (λ eq → sym (⊕-injˡ q₁ c eq)) ]′ (⊑-snoc c qc))
+               ]′ (⊑-cmp (c ⊕ [ sub p ]) (q₁ ⊕ [ sub p ]) {y} hz yq)
+
+          lv-of : ∀ {e₁} → me ≡ just x → AnnEv me e₁ → Leaves e₁
+          lv-of refl ann-just = lv-out sx
+
+          fin : c ≡ q₁ → (me ≡ just x ⊎ (x ≡ instEmit (mark begin) (nameOf y) × Joined b p q₁ y))
+              → Σ Pos λ w → Σ (Ev (IE A)) λ e₁ → w ⊑ c × Src b w e₁ × Leaves e₁
+          fin cq′ (inj₂ (xeq , _)) = ⊥-elim (no-begin (subst Shuts xeq sx))
+          fin cq′ (inj₁ meq) =
+            let (pre , w , e₁ , run , _ , qw , ae) = ann-row b aq
+            in w , e₁ , subst (w ⊑_) (sym cq′) qw , proj₁ (run-row⁺ pre run) , lv-of meq ae
+
+  -- THE SOURCE'S BEGIN, ANNOTATED, the reader shows before the row and
+  -- before `h`: the annotation is flat, and `h`, below the annotated
+  -- row, lies below no source begin before that row's own source row.
+  shown : ∀ {h c e₀} → Ann b c e₀ → h ⊑ c → ∀ {y e} → (c ⊕ [ sub p ]) ⊑ y → Leaves e → T′ y e
+        → ∀ {w e₁ ys} → w ⊑ c → Src b w e₁ → Leaves e₁ → Src b ys (out (instEmit (mark begin) (nameOf w))) → ys ≺ w → ys ≺ h → Prior p ys
+        → (∀ rs₁ rs₂ → Met (Src b) ((rs₁ L.++ rs₂) L.++ [ (w , e₁) ]) → proj₂ (cnt rs₁) ≡ 0
+            → (ys , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
+        → ∀ {r} → Ann b (ys ⊕ [ sub (AnnConn.sb b) ]) (out (r , just (instEmit (mark begin) (nameOf w))))
+        → Σ Pos λ yb → T′ yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y × yb ≺ h
+            × (∀ rs₁ rs₂ → Met T′ ((rs₁ L.++ rs₂) L.++ [ (y , e) ]) → proj₂ (cnt rs₁) ≡ 0
+                → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
+  shown {h} {c} ac hc {y} {e} hz lv ty {w} {e₁} {ys} wc sw l₁ sy ysw ysh pr ks aa =
+    Wv ya , xb , ay , ah , read-keep b p ng ep sw l₁ sy ysw pr ks wy lv ty
+    where
+      ya : Pos
+      ya = ys ⊕ [ sub (AnnConn.sb b) ]
+
+      wy : w ⊑ y
+      wy = ⊑-trans {w} {c} {y} wc (⊑-trans {c} {c ⊕ [ sub p ]} {y} (⊑-snoc⁺ c) hz)
+
+      pa : p ≺ ya
+      pa = ≺-trans {p} {ys} {ya} (subst (_≺ ys) (⊕-identityʳ p) (pr [])) (≺-ext ys [])
+
+      xb : T′ (Wv ya) (out (instEmit (mark begin) (nameOf y)))
+      xb = subst (λ n → T′ (Wv ya) (out (instEmit (mark begin) n))) (sym (nameOf-rl {y} {w} wy))
+             (to-rd b p ng (Show.val-row b p ng pa aa))
+
+      yc : ya ≺ c
+      yc = ≺-≼-≺ {ya} {w} {c} (apart {t = Src b} (λ s s′ → InvAt.flat IS s s′) ys [ sub (AnnConn.sb b) ] sw ysw sy) (⊑-≼ wc)
+
+      ay : Wv ya ≺ y
+      ay = ≺-≼-≺ {Wv ya} {c ⊕ [ sub p ]} {y} (≺-trans {Wv ya} {c} {c ⊕ [ sub p ]} (before ya ac yc aa) (≺-ext c [])) (⊑-≼ hz)
+
+      ext-flat : ys ⊑ w → ⊥
+      ext-flat ([] , e″)     = ≺-irrefl {ys} (subst (ys ≺_) (trans e″ (⊕-identityʳ ys)) ysw)
+      ext-flat (_ ∷ _ , e″)  = InvAt.flat IS sy (subst (λ z → Src b z e₁) e″ sw)
+
+      noext : ∀ ks → h ≡ ys ⊕ ks → ⊥
+      noext []       e′ = ≺-irrefl {ys} (subst (ys ≺_) (trans e′ (⊕-identityʳ ys)) ysh)
+      noext (l ∷ ls) e′ = [ ext-flat , (λ wy′ → ≺-irrefl {ys} (≺-≼-≺ {ys} {w} {ys} ysw (⊑-≼ wy′))) ]′
+                            (⊑-cmp ys w {c} (⊑-trans {ys} {h} {c} (l ∷ ls , e′) hc) wc)
+
+      ah : Wv ya ≺ h
+      ah = let (zs , eq) = ⊑-trans {ys} {ya} {Wv ya} (⊑-snoc⁺ ys) (wv ya)
+           in subst (_≺ h) (sym eq) (Equivalence.from T-≡ (<ᵖ-apart ys h zs (Equivalence.to T-≡ ysh) noext))
+
+  -- A READER OWNS WHAT ITS SOURCE OWNS PAST ITS SUBSCRIPTION: below its
+  -- join of an annotated row, a row it leaves on follows a begin of its
+  -- name before `h` whose count never falls to nothing, when each source
+  -- row at or below that annotated row has a begin past the subscription
+  -- that does the same in the source.
+  owns : ∀ {h c e₀} → Ann b c e₀ → Visible e₀ → p ≺ c → h ⊑ c
+       → (∀ {g₀ e} → g₀ ⊑ c → Src b g₀ e → Leaves e
+           → Nl.¬ Nl.¬ Σ Pos λ yb → Src b yb (out (instEmit (mark begin) (nameOf g₀))) × yb ≺ g₀ × yb ≺ h × Prior p yb
+                × (∀ rs₁ rs₂ → Met (Src b) ((rs₁ L.++ rs₂) L.++ [ (g₀ , e) ]) → proj₂ (cnt rs₁) ≡ 0
+                    → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥))
+       → ∀ {y e} → (c ⊕ [ sub p ]) ⊑ y → rootOf y ≡ rootOf p → Leaves e → T′ y e
+       → Nl.¬ Nl.¬ Σ Pos λ yb → T′ yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y × yb ≺ h
+            × (∀ rs₁ rs₂ → Met T′ ((rs₁ L.++ rs₂) L.++ [ (y , e) ]) → proj₂ (cnt rs₁) ≡ 0
+                → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
+  owns ac vc pc hc o hz ry lv ty κ =
+    let (w , e₁ , wc , sw , l₁) = src-of ac vc pc hz lv ty
+    in o wc sw l₁ λ (ys , sy , ysw , ysh , pr , ks) →
+         src-ann b sy λ (r , aa) → κ (shown ac hc hz lv ty wc sw l₁ sy ysw ysh pr ks aa)
+
   -- A HELD ROW AT THE READER'S OWN ANNOTATED ROW is its own binder's,
   -- and its source's ownership reads back through the reader.
   held : ∀ {h} → (hr : HeldRow eh p h)
@@ -443,7 +559,7 @@ module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
           → Nl.¬ Nl.¬ Σ Pos λ yb → T′ yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y × yb ≺ h
                × (∀ rs₁ rs₂ → Met T′ ((rs₁ L.++ rs₂) L.++ [ (y , e) ]) → proj₂ (cnt rs₁) ≡ 0
                    → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
-      via .i same o = read-owns b p ng ep ac vc pc o hz ry lv ty
+      via .i same o = owns ac vc pc (⊑-trans {h} (⊑-snoc⁺ h) (HeldRow.under hr)) o hz ry lv ty
 
   -- A JOIN OF A HELD ROW THE READER LEAVES UNDER is its own join of
   -- its binder's row there: a hot row lies under no join of its world,
