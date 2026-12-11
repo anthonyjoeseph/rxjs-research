@@ -165,26 +165,28 @@ data Laid {B} (op : FlatOp) (o : Out B) (rx : List (Pos × Ev (Maybe (Input B)))
         → Laid op o rx (q ⊕ (ix 1 ∷ ix j ∷ [])) (out v)
   ended : ∀ rx₁ {q} rx₂ → rx ≡ rx₁ ++ (q , end) ∷ rx₂ → Laid op o rx q end
 
-lay-in : ∀ {B} q j (xs : List (IE B)) {y e} → (y , e) ∈ lay q j xs
-       → Σ ℕ λ j′ → Σ (IE B) λ v → y ≡ q ⊕ (ix 1 ∷ ix j′ ∷ []) × e ≡ out v × v ∈ xs
-lay-in q j (x ∷ xs) (here refl) = j , x , refl , refl , here refl
-lay-in q j (x ∷ xs) (there i) with lay-in q (suc j) xs i
-... | j′ , v , ey , ee , vi = j′ , v , ey , ee , there vi
+opaque
+  lay-in : ∀ {B} q j (xs : List (IE B)) {y e} → (y , e) ∈ lay q j xs
+         → Σ ℕ λ j′ → Σ (IE B) λ v → y ≡ q ⊕ (ix 1 ∷ ix j′ ∷ []) × e ≡ out v × v ∈ xs
+  lay-in q j (x ∷ xs) (here refl) = j , x , refl , refl , here refl
+  lay-in q j (x ∷ xs) (there i) with lay-in q (suc j) xs i
+  ... | j′ , v , ey , ee , vi = j′ , v , ey , ee , there vi
 
-laid-in : ∀ {B} op (o : Out B) rx {y e} → (y , e) ∈ outRows op o rx → Laid op o rx y e
-laid-in op o ((q , out x) ∷ rx) i with ∈-++⁻ (lay q 0 (proj₂ (react op o x))) i
-... | inj₁ li with lay-in q 0 _ li
-...   | j′ , v , refl , refl , vi = laid [] rx refl vi
-laid-in op o ((q , out x) ∷ rx) i | inj₂ ri with laid-in op (react op o x) rx ri
-... | laid rx₁ rx₂ refl vi = laid ((q , out x) ∷ rx₁) rx₂ refl vi
-... | ended rx₁ rx₂ refl   = ended ((q , out x) ∷ rx₁) rx₂ refl
-laid-in op o ((q , end) ∷ rx) (here refl) = ended [] rx refl
-laid-in op o ((q , skip) ∷ rx) i with laid-in op o rx i
-... | laid rx₁ rx₂ refl vi = laid ((q , skip) ∷ rx₁) rx₂ refl vi
-... | ended rx₁ rx₂ refl   = ended ((q , skip) ∷ rx₁) rx₂ refl
-laid-in op o ((q , pin r) ∷ rx) i with laid-in op o rx i
-... | laid rx₁ rx₂ refl vi = laid ((q , pin r) ∷ rx₁) rx₂ refl vi
-... | ended rx₁ rx₂ refl   = ended ((q , pin r) ∷ rx₁) rx₂ refl
+opaque
+  laid-in : ∀ {B} op (o : Out B) rx {y e} → (y , e) ∈ outRows op o rx → Laid op o rx y e
+  laid-in op o ((q , out x) ∷ rx) i with ∈-++⁻ (lay q 0 (proj₂ (react op o x))) i
+  ... | inj₁ li with lay-in q 0 _ li
+  ...   | j′ , v , refl , refl , vi = laid [] rx refl vi
+  laid-in op o ((q , out x) ∷ rx) i | inj₂ ri with laid-in op (react op o x) rx ri
+  ... | laid rx₁ rx₂ refl vi = laid ((q , out x) ∷ rx₁) rx₂ refl vi
+  ... | ended rx₁ rx₂ refl   = ended ((q , out x) ∷ rx₁) rx₂ refl
+  laid-in op o ((q , end) ∷ rx) (here refl) = ended [] rx refl
+  laid-in op o ((q , skip) ∷ rx) i with laid-in op o rx i
+  ... | laid rx₁ rx₂ refl vi = laid ((q , skip) ∷ rx₁) rx₂ refl vi
+  ... | ended rx₁ rx₂ refl   = ended ((q , skip) ∷ rx₁) rx₂ refl
+  laid-in op o ((q , pin r) ∷ rx) i with laid-in op o rx i
+  ... | laid rx₁ rx₂ refl vi = laid ((q , pin r) ∷ rx₁) rx₂ refl vi
+  ... | ended rx₁ rx₂ refl   = ended ((q , pin r) ∷ rx₁) rx₂ refl
 
 -- THE SHORTEST RUN LAYING OUT A ROW: what a run lays out up to a row,
 -- the run up to the source row that row lies under lays out too.

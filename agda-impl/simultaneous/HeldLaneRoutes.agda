@@ -288,16 +288,17 @@ module LaneRoutes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE 
   open-at {x = instEmit (value a) n′} σc refl refl = _ , a , n′ , σc , refl , refl , refl
   open-at {x = instEmit (mark _) _}   σc _    refl = ⊥-elim (open-routing (Held.routing H₁ (proj₁ σc)))
 
-  open-row : ∀ {rx} → Met M rx → ∀ {k b n} → (k , out (just (inj₁ (b , instEmit (mark outerOpen) n)))) ∈ rx
-           → Σ Pos λ c → Σ A λ a → Σ _ λ n′ → σ₁ c (out (instEmit (value a) n′)) × k ≡ c ⊕ [ sub OS.J ] × b ≡ outerB × n ≡ n′
-  open-row mt {b = laneB} i with lane-sent (proj₁ (run-row∈ mt i))
-  ... | _ , _ , σc , _ = ⊥-elim (σ₃-open σc)
-  open-row mt {b = closeB} i with close-sent (proj₁ (run-row∈ mt i))
-  ... | _ , _ , cx , _ = ⊥-elim (closing-mark (close-marks cx) (λ ()) (λ ()))
-  open-row {rx} mt {b = outerB} i =
-    let (rs , pr , run , _) = OS.run′ (subst (λ d → Run (enter d P) nothing rx) (src-op tk env′ m) mt)
-        (c′ , x , k≡ , j , hx) = bproj-memʰ pr i
-    in open-at (proj₁ (run-row∈ run j)) k≡ hx
+  opaque
+    open-row : ∀ {rx} → Met M rx → ∀ {k b n} → (k , out (just (inj₁ (b , instEmit (mark outerOpen) n)))) ∈ rx
+             → Σ Pos λ c → Σ A λ a → Σ _ λ n′ → σ₁ c (out (instEmit (value a) n′)) × k ≡ c ⊕ [ sub OS.J ] × b ≡ outerB × n ≡ n′
+    open-row mt {b = laneB} i with lane-sent (proj₁ (run-row∈ mt i))
+    ... | _ , _ , σc , _ = ⊥-elim (σ₃-open σc)
+    open-row mt {b = closeB} i with close-sent (proj₁ (run-row∈ mt i))
+    ... | _ , _ , cx , _ = ⊥-elim (closing-mark (close-marks cx) (λ ()) (λ ()))
+    open-row {rx} mt {b = outerB} i =
+      let (rs , pr , run , _) = OS.run′ (subst (λ d → Run (enter d P) nothing rx) (src-op tk env′ m) mt)
+          (c′ , x , k≡ , j , hx) = bproj-memʰ pr i
+      in open-at (proj₁ (run-row∈ run j)) k≡ hx
 
   module QL = Count _≟ᵖ_ (rowKind markQue op) (λ q → Σ A λ a → RO q (out a)) OpenMark (LaneMark laneStart) que
 

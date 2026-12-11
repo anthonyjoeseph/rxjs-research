@@ -30,15 +30,16 @@ open import simultaneous.FlatLanes using (BProj; brTag; drop)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Out; react; cut; left; anyHolds)
 
 -- A visible row before one a run meets is met before it.
-run-catch : ∀ {X} {t : EmissionSet X} {c} r {q e r′ k e′} → Run t c (r ++ (q , e) ∷ r′) → t k e′ → Visible e′ → After c k → k ≺ q
-          → Σ (List (Pos × Ev X)) λ r₁ → Σ (List (Pos × Ev X)) λ r₂ → Σ (Ev X) λ e″ → r ≡ r₁ ++ (k , e″) ∷ r₂
-run-catch [] ((_ , _ , _ , lst) ∷ _) tk vk ak kq = ⊥-elim (lst tk vk ak kq)
-run-catch ((q₀ , e₀) ∷ r) {k = k} ((_ , _ , _ , lst) ∷ rn) tk vk ak kq with q₀ ≟ᵖ k
-... | Nl.yes refl = [] , r , e₀ , refl
-... | Nl.no ne with ≼-split {q₀} {k} (lst tk vk ak)
-...   | inj₂ eq = ⊥-elim (ne eq)
-...   | inj₁ lt with run-catch r rn tk vk lt kq
-...     | r₁ , r₂ , e″ , refl = (q₀ , e₀) ∷ r₁ , r₂ , e″ , refl
+opaque
+  run-catch : ∀ {X} {t : EmissionSet X} {c} r {q e r′ k e′} → Run t c (r ++ (q , e) ∷ r′) → t k e′ → Visible e′ → After c k → k ≺ q
+            → Σ (List (Pos × Ev X)) λ r₁ → Σ (List (Pos × Ev X)) λ r₂ → Σ (Ev X) λ e″ → r ≡ r₁ ++ (k , e″) ∷ r₂
+  run-catch [] ((_ , _ , _ , lst) ∷ _) tk vk ak kq = ⊥-elim (lst tk vk ak kq)
+  run-catch ((q₀ , e₀) ∷ r) {k = k} ((_ , _ , _ , lst) ∷ rn) tk vk ak kq with q₀ ≟ᵖ k
+  ... | Nl.yes refl = [] , r , e₀ , refl
+  ... | Nl.no ne with ≼-split {q₀} {k} (lst tk vk ak)
+  ...   | inj₂ eq = ⊥-elim (ne eq)
+  ...   | inj₁ lt with run-catch r rn tk vk lt kq
+  ...     | r₁ , r₂ , e″ , refl = (q₀ , e₀) ∷ r₁ , r₂ , e″ , refl
 
 -- No list ends before its last element.
 nonempty : ∀ {X : Set} (r : List X) {y r′} → r ++ y ∷ r′ ≡ [] → ⊥

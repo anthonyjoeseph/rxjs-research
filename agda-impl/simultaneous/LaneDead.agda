@@ -190,11 +190,12 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
 
   -- A begin the scan sent is a source row's.
-  begin-src : ∀ {rx} → Met M rx → ∀ {k n} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx
-            → Σ Pos λ q → Σ _ λ b → (q , out (just (inj₁ (b , instEmit (mark begin) n)))) ∈ rx
-  begin-src {rx} mx i with laid-in op init rx i
-  ... | laid rx₁ {q} {x} rx₂ refl vi with react-sent op (past op init rx₁) x vi
-  ...   | routed {b = b} _ refl = q , b , ∈-++⁺ʳ rx₁ (here refl)
+  opaque
+    begin-src : ∀ {rx} → Met M rx → ∀ {k n} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx
+              → Σ Pos λ q → Σ _ λ b → (q , out (just (inj₁ (b , instEmit (mark begin) n)))) ∈ rx
+    begin-src {rx} mx i with laid-in op init rx i
+    ... | laid rx₁ {q} {x} rx₂ refl vi with react-sent op (past op init rx₁) x vi
+    ...   | routed {b = b} _ refl = q , b , ∈-++⁺ʳ rx₁ (here refl)
 
   -- An instant's root leads each of its positions.
   root-⊑ : ∀ x → rootOf x ⊑ x
@@ -202,11 +203,12 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
   -- A POSITION OF A LANE'S WORLD LEADING AN EARLIER LANE ROW leads its
   -- own lane's.
-  lanes-lead : ∀ {Q Q′ a a′ y y′ b b′ τ} (xo : RO Q (out a)) → RO Q′ (out a′) → (l : RV.Lane op Q a y (out b)) → RV.Lane op Q′ a′ y′ (out b′)
-             → W LH (sub-at xo l) τ → τ ⊑ y′ → y′ ≺ y → Q ≡ Q′
-  lanes-lead = lane-lead op (ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀)) fL
-    (inv-ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂) (λ a → inv-ev m (laneˢ (g a)) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂)
-    (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂)
+  opaque
+    lanes-lead : ∀ {Q Q′ a a′ y y′ b b′ τ} (xo : RO Q (out a)) → RO Q′ (out a′) → (l : RV.Lane op Q a y (out b)) → RV.Lane op Q′ a′ y′ (out b′)
+               → W LH (sub-at xo l) τ → τ ⊑ y′ → y′ ≺ y → Q ≡ Q′
+    lanes-lead = lane-lead op (ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀)) fL
+      (inv-ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂) (λ a → inv-ev m (laneˢ (g a)) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂)
+      (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂)
 
   -- Two lane rows the scan met, in order, are in order a label up.
   shift⁻ : ∀ {rx} → Met M rx → ∀ {y y′ x x′} → (y′ ⊕ [ sub LS.J ] , out (Ln x′)) ∈ rx → (y ⊕ [ sub LS.J ] , out (Ln x)) ∈ rx
@@ -218,19 +220,20 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   -- A LANE'S WORLD JOINS ONLY ITS BINDERS' ROWS: its program reads no
   -- hot but the binders in scope, its own frame and the connects inside
   -- it, never the flatMap's outer or closer.
-  lane-reads : ∀ {Q a y e} (xo : RO Q (out a)) (l : RV.Lane op Q a y e) → W BH (sub-at xo l) y
-  lane-reads {a = a} xo l =
-    InvAt.world (inv-evʳ m (laneˢ (g a)) (hot σ₂ ∷ hot σ₁ ∷ env₀) U
-                   (λ n → lane-r {n} {U = U} (g a) λ k c → lsrc-reads n (λ i → there (there (there (there (ρ i))))) (f a) U (λ {X} j → bind-inv j) k c)
-                   (λ i u → u) (sub-at xo l) (proj₁ ol , λ hh w i → proj₂ ol (bh-lh hh) (w-map bh-lh w) i))
-      (proj₁ (proj₂ (proj₂ (lane-at op (ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀)) fL
-        (inv-ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂) (λ a → inv-ev m (laneˢ (g a)) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂)
-        (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) xo l))))
-    where
-      U : ∀ {X} → X ∈ IE B ∷ IE A ∷ ⊤ ∷ Δ → Set
-      U i = InvD BH (lookup (hot σ₂ ∷ hot σ₁ ∷ env₀) i)
-      ol : Ok LH (sub-at xo l)
-      ol = lane-ok xo l
+  opaque
+    lane-reads : ∀ {Q a y e} (xo : RO Q (out a)) (l : RV.Lane op Q a y e) → W BH (sub-at xo l) y
+    lane-reads {a = a} xo l =
+      InvAt.world (inv-evʳ m (laneˢ (g a)) (hot σ₂ ∷ hot σ₁ ∷ env₀) U
+                     (λ n → lane-r {n} {U = U} (g a) λ k c → lsrc-reads n (λ i → there (there (there (there (ρ i))))) (f a) U (λ {X} j → bind-inv j) k c)
+                     (λ i u → u) (sub-at xo l) (proj₁ ol , λ hh w i → proj₂ ol (bh-lh hh) (w-map bh-lh w) i))
+        (proj₁ (proj₂ (proj₂ (lane-at op (ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀)) fL
+          (inv-ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂) (λ a → inv-ev m (laneˢ (g a)) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂)
+          (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) xo l))))
+      where
+        U : ∀ {X} → X ∈ IE B ∷ IE A ∷ ⊤ ∷ Δ → Set
+        U i = InvD BH (lookup (hot σ₂ ∷ hot σ₁ ∷ env₀) i)
+        ol : Ok LH (sub-at xo l)
+        ol = lane-ok xo l
 
   -- THE LAST REPORT OF A TRACKER that reported.
   isJ : ∀ i (x : Row) → (Σ Pos λ z → Σ Routes λ r → x ≡ (z , Tr i r)) ⊎ (∀ {z r} → x ≡ (z , Tr i r) → ⊥)
@@ -243,22 +246,24 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   isJ i (z , pin _)               = inj₂ λ ()
   isJ i (z , end)                 = inj₂ λ ()
 
-  findJ : ∀ i (rx : List Row) → (Σ Pos λ z → Σ Routes λ r → (z , Tr i r) ∈ rx) ⊎ NoJ i rx
-  findJ i []       = inj₂ λ ()
-  findJ i (x ∷ rx) with isJ i x | findJ i rx
-  ... | inj₁ (z , r , refl) | _               = inj₁ (z , r , here refl)
-  ... | inj₂ _              | inj₁ (z , r , m) = inj₁ (z , r , there m)
-  ... | inj₂ nx             | inj₂ nj          = inj₂ λ { (here e) → nx (sym e) ; (there m) → nj m }
+  opaque
+    findJ : ∀ i (rx : List Row) → (Σ Pos λ z → Σ Routes λ r → (z , Tr i r) ∈ rx) ⊎ NoJ i rx
+    findJ i []       = inj₂ λ ()
+    findJ i (x ∷ rx) with isJ i x | findJ i rx
+    ... | inj₁ (z , r , refl) | _               = inj₁ (z , r , here refl)
+    ... | inj₂ _              | inj₁ (z , r , m) = inj₁ (z , r , there m)
+    ... | inj₂ nx             | inj₂ nj          = inj₂ λ { (here e) → nx (sym e) ; (there m) → nj m }
 
-  last-of : ∀ i (rx : List Row) {z r} → (z , Tr i r) ∈ rx → Σ Routes λ r′ → LastIn i r′ rx
-  last-of i (x ∷ rx) m with findJ i rx
-  ... | inj₁ (_ , _ , m′) = shift (last-of i rx m′)
-    where
-      shift : Σ Routes (λ r′ → LastIn i r′ rx) → Σ Routes λ r′ → LastIn i r′ (x ∷ rx)
-      shift (r′ , xs , ys , y , eq , nj) = r′ , x ∷ xs , ys , y , cong (x ∷_) eq , nj
-  ... | inj₂ nj with m
-  ...   | here refl = _ , [] , rx , _ , refl , nj
-  ...   | there m′  = ⊥-elim (nj m′)
+  opaque
+    last-of : ∀ i (rx : List Row) {z r} → (z , Tr i r) ∈ rx → Σ Routes λ r′ → LastIn i r′ rx
+    last-of i (x ∷ rx) m with findJ i rx
+    ... | inj₁ (_ , _ , m′) = shift (last-of i rx m′)
+      where
+        shift : Σ Routes (λ r′ → LastIn i r′ rx) → Σ Routes λ r′ → LastIn i r′ (x ∷ rx)
+        shift (r′ , xs , ys , y , eq , nj) = r′ , x ∷ xs , ys , y , cong (x ∷_) eq , nj
+    ... | inj₂ nj with m
+    ...   | here refl = _ , [] , rx , _ , refl , nj
+    ...   | there m′  = ⊥-elim (nj m′)
 
   -- AN INSTANT'S ROOT BINDER AT THE DROP: a binder whose tracker reported,
   -- before the drop, its begin of the instant, and whose shown row
@@ -644,12 +649,13 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
          κ (subst (λ n′′ → Σ ℕ λ k → cnt rs₀ ≡ (n′′ , suc k)) (sym nq) (begun rσ (or-sh sv) (proj₂ (begin-proj pr₀ ob)) nq nx))
 
   -- An outer completion the source met is the outer's own.
-  done-row : ∀ {rx} → Met M rx → ∀ {k n} → (k , out (just (inj₁ (outerB , instEmit (mark completed) n)))) ∈ rx
-           → Σ Pos λ c → σ₁ c (out (instEmit (mark completed) n)) × k ≡ c ⊕ [ sub OS.J ]
-  done-row {rx} mt i =
-    let (rs , pr , run , _) = OS.run′ (subst (λ d → Run (enter d P) nothing rx) (src-op tk env′ m) mt)
-        (c′ , x , k≡ , j , hx) = bproj-memʰ pr i
-    in c′ , subst (λ x′ → σ₁ c′ (out x′)) (open-mark hx (λ ())) (proj₁ (run-row∈ run j)) , k≡
+  opaque
+    done-row : ∀ {rx} → Met M rx → ∀ {k n} → (k , out (just (inj₁ (outerB , instEmit (mark completed) n)))) ∈ rx
+             → Σ Pos λ c → σ₁ c (out (instEmit (mark completed) n)) × k ≡ c ⊕ [ sub OS.J ]
+    done-row {rx} mt i =
+      let (rs , pr , run , _) = OS.run′ (subst (λ d → Run (enter d P) nothing rx) (src-op tk env′ m) mt)
+          (c′ , x , k≡ , j , hx) = bproj-memʰ pr i
+      in c′ , subst (λ x′ → σ₁ c′ (out x′)) (open-mark hx (λ ())) (proj₁ (run-row∈ run j)) , k≡
 
   -- NO OUTER CLOSING ROW OF A DROPPED INSTANT PAST THE DROP THE OUTER
   -- BEGAN BEFORE IT, outside the exempt instants: the outer's count at the

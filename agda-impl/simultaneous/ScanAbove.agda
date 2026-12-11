@@ -102,9 +102,10 @@ quiet-keeps op b subscribed    n s _  _  _  _  = keeps refl refl refl
 quiet-keeps op b completed     n s _  _  _  _  = keeps refl refl refl
 
 -- A stop lowers its branch's counter by one, or leaves it.
-stopped-cases : ∀ {B} b n s k → Keeps s (proj₁ (stopped {B} b n s k)) ⊎ Keeps (bump b (_∸ 1) s) (proj₁ (stopped {B} b n s k))
-stopped-cases b n s zero    = inj₁ (keeps refl refl refl)
-stopped-cases b n s (suc _) = inj₂ (cut-keeps 1 n (bump b (_∸ 1) s))
+opaque
+  stopped-cases : ∀ {B} b n s k → Keeps s (proj₁ (stopped {B} b n s k)) ⊎ Keeps (bump b (_∸ 1) s) (proj₁ (stopped {B} b n s k))
+  stopped-cases b n s zero    = inj₁ (keeps refl refl refl)
+  stopped-cases b n s (suc _) = inj₂ (cut-keeps 1 n (bump b (_∸ 1) s))
 
 -- A begin past the instant's over is dropped; else counted, under its
 -- name kept or begun afresh.
@@ -118,14 +119,15 @@ does-yes {n} {m} e with n ≟ᵖ m
 ... | yes _ = refl
 ... | no ne = ⊥-elim (ne e)
 
-begun-cases : ∀ {B} b n s → (n ≡ Flat.at s × Flat.spent s ≡ true × proj₁ (begun {B} b n s) ≡ s)
-            ⊎ (n ≡ Flat.at s × Flat.spent s ≡ false × proj₁ (begun {B} b n s) ≡ bump b suc s)
-            ⊎ (¬ n ≡ Flat.at s × proj₁ (begun {B} b n s) ≡ bump b suc (anew n s))
-begun-cases b n s with does (n ≟ᵖ Flat.at s) ∧ Flat.spent s in e
-... | true  = inj₁ (≟-true {n} {Flat.at s} (∧-l {does (n ≟ᵖ Flat.at s)} {Flat.spent s} e) , ∧-t {does (n ≟ᵖ Flat.at s)} {Flat.spent s} e , refl)
-... | false with entered-cases b n s
-...   | inj₁ (nat , eq) = inj₂ (inj₁ (nat , subst (λ d → d ∧ Flat.spent s ≡ false) (does-yes nat) e , eq))
-...   | inj₂ ne = inj₂ (inj₂ ne)
+opaque
+  begun-cases : ∀ {B} b n s → (n ≡ Flat.at s × Flat.spent s ≡ true × proj₁ (begun {B} b n s) ≡ s)
+              ⊎ (n ≡ Flat.at s × Flat.spent s ≡ false × proj₁ (begun {B} b n s) ≡ bump b suc s)
+              ⊎ (¬ n ≡ Flat.at s × proj₁ (begun {B} b n s) ≡ bump b suc (anew n s))
+  begun-cases b n s with does (n ≟ᵖ Flat.at s) ∧ Flat.spent s in e
+  ... | true  = inj₁ (≟-true {n} {Flat.at s} (∧-l {does (n ≟ᵖ Flat.at s)} {Flat.spent s} e) , ∧-t {does (n ≟ᵖ Flat.at s)} {Flat.spent s} e , refl)
+  ... | false with entered-cases b n s
+  ...   | inj₁ (nat , eq) = inj₂ (inj₁ (nat , subst (λ d → d ∧ Flat.spent s ≡ false) (does-yes nat) e , eq))
+  ...   | inj₂ ne = inj₂ (inj₂ ne)
 
 -- Every mark but a begin keeps the instant.
 at-same : ∀ {B} op b m n s → (m ≡ begin → ⊥) → Flat.at (proj₁ (onMark {B} op b s m n)) ≡ Flat.at s

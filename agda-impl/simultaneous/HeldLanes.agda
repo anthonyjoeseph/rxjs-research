@@ -409,8 +409,9 @@ module CombLanes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   ro-at c = c ⊕ (sub (p₀₀ ⊕ [ ix 1 ]) ∷ ix 1 ∷ ix 0 ∷ [])
 
   -- A VALUE OF THE REAL FLATMAP'S OUTER IS AN OUTER VALUE'S, at `ro-at`.
-  ro-row : ∀ {q a} → RO q (out a) → Σ Pos λ r → Σ _ λ n → σ₁ r (out (instEmit (value a) n)) × q ≡ ro-at r
-  ro-row = each-row m σ₂ σ₁ env₀ (p₀₀ ⊕ [ ix 1 ])
+  opaque
+    ro-row : ∀ {q a} → RO q (out a) → Σ Pos λ r → Σ _ λ n → σ₁ r (out (instEmit (value a) n)) × q ≡ ro-at r
+    ro-row = each-row m σ₂ σ₁ env₀ (p₀₀ ⊕ [ ix 1 ])
 
   private
     Qo : Pos

@@ -105,9 +105,10 @@ run-in-order []       (_ Run.∷ run) i = run-after run i
 run-in-order (_ ∷ xs) (_ Run.∷ run) i = run-in-order xs run i
 
 -- The outer's begins reach the source as themselves.
-open-begin : ∀ {X Y : Set} {x : IE X} {n} → opening {X} {Y} x ≡ instEmit (mark begin) n → x ≡ instEmit (mark begin) n
-open-begin {x = instEmit (value _) _} ()
-open-begin {x = instEmit (mark _) _} refl = refl
+opaque
+  open-begin : ∀ {X Y : Set} {x : IE X} {n} → opening {X} {Y} x ≡ instEmit (mark begin) n → x ≡ instEmit (mark begin) n
+  open-begin {x = instEmit (value _) _} ()
+  open-begin {x = instEmit (mark _) _} refl = refl
 
 -- A begin names its count.
 begin-nm : ∀ {X : Set} (c : Routes) (v : IE X) {m} → v ≡ instEmit (mark begin) m → proj₁ (count c v) ≡ m

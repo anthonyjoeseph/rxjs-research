@@ -66,18 +66,20 @@ open import simultaneous.HeldTake using (ex-ext)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; each; laneˢ; count; opening; Input; Out; react)
 
 -- A branch's row met is a row of its projection, and back.
-bproj-in : ∀ {A B b} {h : IE A → IE B} {J rx rs k v} → BProj b h J rx rs → (k , out (Tg b v)) ∈ rx
-         → Σ Pos λ y → Σ (IE A) λ x → k ≡ y ⊕ [ sub J ] × v ≡ h x × (y , out x) ∈ rs
-bproj-in (keep pr) (here refl) = _ , _ , refl , refl , here refl
-bproj-in (keep pr) (there i) = let (y , x , e₁ , e₂ , j) = bproj-in pr i in y , x , e₁ , e₂ , there j
-bproj-in {b = b} (drop nl pr) (here refl) = ⊥-elim (tagged b nl)
-bproj-in (drop nl pr) (there i) = bproj-in pr i
+opaque
+  bproj-in : ∀ {A B b} {h : IE A → IE B} {J rx rs k v} → BProj b h J rx rs → (k , out (Tg b v)) ∈ rx
+           → Σ Pos λ y → Σ (IE A) λ x → k ≡ y ⊕ [ sub J ] × v ≡ h x × (y , out x) ∈ rs
+  bproj-in (keep pr) (here refl) = _ , _ , refl , refl , here refl
+  bproj-in (keep pr) (there i) = let (y , x , e₁ , e₂ , j) = bproj-in pr i in y , x , e₁ , e₂ , there j
+  bproj-in {b = b} (drop nl pr) (here refl) = ⊥-elim (tagged b nl)
+  bproj-in (drop nl pr) (there i) = bproj-in pr i
 
-bproj-out : ∀ {A B b} {h : IE A → IE B} {J rx rs y e} → BProj b h J rx rs → (y , e) ∈ rs
-          → Σ (IE A) λ x → e ≡ out x × (y ⊕ [ sub J ] , out (Tg b (h x))) ∈ rx
-bproj-out (keep pr) (here refl) = _ , refl , here refl
-bproj-out (keep pr) (there j) = let (x , e , i) = bproj-out pr j in x , e , there i
-bproj-out (drop _ pr) j = let (x , e , i) = bproj-out pr j in x , e , there i
+opaque
+  bproj-out : ∀ {A B b} {h : IE A → IE B} {J rx rs y e} → BProj b h J rx rs → (y , e) ∈ rs
+            → Σ (IE A) λ x → e ≡ out x × (y ⊕ [ sub J ] , out (Tg b (h x))) ∈ rx
+  bproj-out (keep pr) (here refl) = _ , refl , here refl
+  bproj-out (keep pr) (there j) = let (x , e , i) = bproj-out pr j in x , e , there i
+  bproj-out (drop _ pr) j = let (x , e , i) = bproj-out pr j in x , e , there i
 
 module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
                (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)
@@ -261,15 +263,16 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   lane-queued rx₁ Ov mt xo l nq sy ovf res nx = pos-tot λ z₀ → proj₂ (queued-state rx₁ Ov mt xo l nq sy ovf res (λ e → nx (there (there (there (there (there e))))))) (held-of {St rx₁} z₀)
 
   -- The real flatMap's outer holds each outer row once.
-  ro-inj : ∀ r r′ → ro-at r ≡ ro-at r′ → r ≡ r′
-  ro-inj r r′ e = ⊕-injˡ r r′ (⊕-injˡ (r ⊕ [ sub q₀ ]) (r′ ⊕ [ sub q₀ ]) (⊕-injˡ ((r ⊕ [ sub q₀ ]) ⊕ [ ix 1 ]) ((r′ ⊕ [ sub q₀ ]) ⊕ [ ix 1 ])
-                    (trans (rw r) (trans e (sym (rw r′))))))
-    where
-      q₀ : Pos
-      q₀ = p₀₀ ⊕ [ ix 1 ]
+  opaque
+    ro-inj : ∀ r r′ → ro-at r ≡ ro-at r′ → r ≡ r′
+    ro-inj r r′ e = ⊕-injˡ r r′ (⊕-injˡ (r ⊕ [ sub q₀ ]) (r′ ⊕ [ sub q₀ ]) (⊕-injˡ ((r ⊕ [ sub q₀ ]) ⊕ [ ix 1 ]) ((r′ ⊕ [ sub q₀ ]) ⊕ [ ix 1 ])
+                      (trans (rw r) (trans e (sym (rw r′))))))
+      where
+        q₀ : Pos
+        q₀ = p₀₀ ⊕ [ ix 1 ]
 
-      rw : ∀ x → ((x ⊕ [ sub q₀ ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ] ≡ ro-at x
-      rw x = trans (⊕-assoc (x ⊕ [ sub q₀ ]) [ ix 1 ] [ ix 0 ]) (⊕-assoc x [ sub q₀ ] (ix 1 ∷ ix 0 ∷ []))
+        rw : ∀ x → ((x ⊕ [ sub q₀ ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ] ≡ ro-at x
+        rw x = trans (⊕-assoc (x ⊕ [ sub q₀ ]) [ ix 1 ] [ ix 0 ]) (⊕-assoc x [ sub q₀ ] (ix 1 ∷ ix 0 ∷ []))
 
   -- WITH THE OUTER VALUE'S OPEN MET AND NOTHING PAST THE VALUE MET, the
   -- outer's count is its count ahead of the value, which `cov` holds.
@@ -291,12 +294,13 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
     in k , trans (from-++ r₀ rs₁ ((r , out (instEmit (value a) n)) ∷ [])) c′
 
   -- …outside the exempt instants, which the outer covers.
-  cv-in : ∀ rx₁ {r a n Y} → σ₁ r (out (instEmit (value a) n))
-        → (∀ rs₁ {x′} rs₂ → BProj outerB (opening {A} {B}) OS.J rx₁ (rs₁ ++ (r , out x′) ∷ rs₂) → Met σ₁ (rs₁ ++ (r , out x′) ∷ rs₂) → rs₂ ≡ [])
-        → ¬ Ex ((c ⊕ [ ix 1 ]) ∷ p ∷ cs) r → rootOf Y ≡ rootOf r → Any (OpenMark (ro-at r)) rx₁
-        → ∀ {rs} → BProj outerB (opening {A} {B}) OS.J rx₁ rs → Met σ₁ rs → Σ ℕ λ k → cnt rs ≡ (nameOf Y , suc k)
-  cv-in rx₁ σr none-past nr ro = cv-at rx₁ σr none-past λ rs₁ _ rσ →
-    let (k , c′) = Held.covered H₁ (σ₁-run rσ) rs₁ [] refl c-value nr in k , trans c′ (cong (_, suc k) (cong nm (sym ro)))
+  opaque
+    cv-in : ∀ rx₁ {r a n Y} → σ₁ r (out (instEmit (value a) n))
+          → (∀ rs₁ {x′} rs₂ → BProj outerB (opening {A} {B}) OS.J rx₁ (rs₁ ++ (r , out x′) ∷ rs₂) → Met σ₁ (rs₁ ++ (r , out x′) ∷ rs₂) → rs₂ ≡ [])
+          → ¬ Ex ((c ⊕ [ ix 1 ]) ∷ p ∷ cs) r → rootOf Y ≡ rootOf r → Any (OpenMark (ro-at r)) rx₁
+          → ∀ {rs} → BProj outerB (opening {A} {B}) OS.J rx₁ rs → Met σ₁ rs → Σ ℕ λ k → cnt rs ≡ (nameOf Y , suc k)
+    cv-in rx₁ σr none-past nr ro = cv-at rx₁ σr none-past λ rs₁ _ rσ →
+      let (k , c′) = Held.covered H₁ (σ₁-run rσ) rs₁ [] refl c-value nr in k , trans c′ (cong (_, suc k) (cong nm (sym ro)))
 
   -- Past the value, the outer meets nothing before a row under it that
   -- everything met lies before.
