@@ -32,7 +32,7 @@ open import simultaneous.SObs using (lone; module Elaborate; outerB; Flat)
 open import simultaneous.InstEmit using (instEmit; mark; begin; laneStart)
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Relations using (Met)
-open import simultaneous.Routed using (cnt; exI-root; Held; Early; Placed; ExI; pastI; exI-ext; ex-exI; nameOf; nm-inst)
+open import simultaneous.Routed using (cnt; exI-root; atI; Held; Early; Placed; ExI; pastI; exI-ext; ex-exI; nameOf; nm-inst)
 open import simultaneous.AnnHolds using (Vis; v-value; v-end; between; unflat; module Holds)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.Counts using (Shuts)
@@ -66,6 +66,8 @@ open import simultaneous.LaneHelp using (run-in-order)
 open import denotation.EmissionSet using (Den; Ev)
 open import denotation.Laws.Worlds using (⊑-≼)
 open import denotation.Laws.Modulus using (≺-≼-≺)
+open import simultaneous.Instants using (_≺ⁱ_; ≺-instant; instant-≺)
+open import denotation.Laws.Worlds using (world-after)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import simultaneous.BeginRead using (module BeginRead)
 open import simultaneous.HeldScanned using (run-before)
@@ -154,7 +156,7 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   open Queued m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (module CH; Hand; module Hand; queued-hand; module Base)
   open CombBegun m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (off-σ₁)
   open CombFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (sub-past; lane-own-shuts; lane-own-done; LaneOwn)
-  open BeginRead m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (opener-shown)
+  open BeginRead m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (opener-shown; P⊑Jt)
   open OpenerHot m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (module Climb)
   open LaneDead m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (HO; LH; LRow; l-end; Opener; begun; begin-proj; or-end; outer-begun-inst; Root; q-mark; q-skip; q-pin; begin-src; bh-lh; dead-at; done-row; ends-not; ho-h; kept-at; lane-begun; lane-ok; lane-reads; lane-row-shut; lanes-lead; last-of; l-shuts; o-close; o-done; o-lane; o-outer; ok-o; outer-begun-end; outer-kept; root-⊑; shift⁻; kept-past)
 
@@ -289,12 +291,20 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
         , ≺→≼ {yb} {h} (≺-≼-≺ {yb} {k} {h} (subst (yb ≺_) (Holds.src-one b sw sE rlw rNk) ybw) (⊑-≼ kh))
         , trans iyb (cong instant rNh) )
 
-  postulate
-    -- A POSITION OF A ROW'S INSTANT, outside the exempt instants, LIES PAST
-    -- EVERY TRACKER: the row's instant is past the scan's subscription's,
-    -- which is exempt.
-    jt-late : ∀ {Y} (Js : Y ∈ Γ) {yf Z e₀} → M Z e₀ → instant yf ≡ instant Z → ¬ ExI cs′ Z → Jt Js Tt ≺ yf
+  -- A POSITION OF A ROW'S INSTANT, outside the exempt instants, LIES PAST
+  -- EVERY TRACKER: the row lies past the scan's subscription, in the
+  -- world the scan's rows keep (`world-after`), and not in its instant,
+  -- which is exempt; every tracker is of that instant (`P⊑Jt`).
+  jt-late : ∀ {Y} (Js : Y ∈ Γ) {yf Z e₀} → M Z e₀ → instant yf ≡ instant Z → ¬ ExI cs′ Z → Jt Js Tt ≺ yf
+  jt-late Js {yf} {Z} mZ iyf nx =
+    let (zs , eq) = P⊑Jt Js
+        iJ : instant (Jt Js Tt) ≡ instant P
+        iJ = trans (cong instant eq) (instant-⊕ P zs)
+    in instant-≺ (Jt Js Tt) yf
+         (subst (_≺ⁱ instant yf) (sym iJ) (subst (instant P ≺ⁱ_) (sym iyf)
+           (≺-instant P Z (world-after (InvAt.world I-M mZ) (InvAt.real I-M mZ)) (λ e → nx (atI (cong (_∙ []) (sym e)))))))
 
+  postulate
     -- NO BINDER'S ROW LIES OVER A BINDER TIMER'S END: a binder with a row
     -- of the timer's instant is the timer's binder, whose rows are flat
     -- (`unflat`), or bound inside it (`LaneFirst.timer-alone`), and the
