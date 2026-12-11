@@ -49,13 +49,10 @@ open import simultaneous.Layers using (after-≺; Last; last-met; run-row)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; count)
 
-module Thin {X : Set} (keep : IE X → Bool) (t u : EmissionSet (IE X)) {H : Pos → Set} {q₁ : Pos} (It : InvAt H q₁ t)
-            (proper-vis : ∀ {c y e} → u c end → u y e → Visible e → y ≼ c) (iu : Idle u)
-            (vis : ∀ {q v} → t q (out v) → u q (out v) ⊎ ((∀ r → count r v ≡ r) × (∀ {e′} → u q e′ → ⊥)))
-            (few-to : ∀ {w} → Few t w → ¬ ¬ Few u w) (u-few : ∀ {q e} → u q e → Visible e → Few u q)
-            (lift-vis : ∀ {q v} → u q (out v) → ¬ ¬ t q (out v))
-            (late : ∀ {c} → u c end → ∀ {w} → c ≺ w → Few t w → Unfailed keep t w → (∀ {c′} → t c′ end → w ≼ c′) → ¬ ¬ (instant w ≡ instant c)) where
-
+-- The thinning relation, over the kept relation alone: a `Thin` type
+-- names no other parameter of the run's laws, so two spellings of those
+-- laws never meet in its indices.
+module Thinned {X : Set} (u : EmissionSet (IE X)) where
   Row : Set
   Row = Pos × Ev (IE X)
 
@@ -64,6 +61,15 @@ module Thin {X : Set} (keep : IE X → Bool) (t u : EmissionSet (IE X)) {H : Pos
     []  : Thin [] []
     kp  : ∀ {q e rs rs′} → u q e → Thin rs rs′ → Thin ((q , e) ∷ rs) ((q , e) ∷ rs′)
     dp  : ∀ {q v rs rs′} → (∀ r → count r v ≡ r) → (∀ {e′} → u q e′ → ⊥) → Thin rs rs′ → Thin ((q , out v) ∷ rs) rs′
+
+module Thin {X : Set} (keep : IE X → Bool) (t u : EmissionSet (IE X)) {H : Pos → Set} {q₁ : Pos} (It : InvAt H q₁ t)
+            (proper-vis : ∀ {c y e} → u c end → u y e → Visible e → y ≼ c) (iu : Idle u)
+            (vis : ∀ {q v} → t q (out v) → u q (out v) ⊎ ((∀ r → count r v ≡ r) × (∀ {e′} → u q e′ → ⊥)))
+            (few-to : ∀ {w} → Few t w → ¬ ¬ Few u w) (u-few : ∀ {q e} → u q e → Visible e → Few u q)
+            (lift-vis : ∀ {q v} → u q (out v) → ¬ ¬ t q (out v))
+            (late : ∀ {c} → u c end → ∀ {w} → c ≺ w → Few t w → Unfailed keep t w → (∀ {c′} → t c′ end → w ≼ c′) → ¬ ¬ (instant w ≡ instant c)) where
+
+  open Thinned {X} u public
 
   opaque
     thin : ∀ {c rs} → Run t c rs → (∀ {k} → (k , end) ∈ rs → ⊥) → Σ (List Row) (Thin rs)
