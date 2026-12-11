@@ -101,8 +101,15 @@ open import simultaneous.HeldBase using (root-inst; exI-at)
 open import simultaneous.OpensHeld using (Opens; opens-held)
 open import simultaneous.Routed using (Carried; c-end; exI-ext)
 open import simultaneous.Routed using (Held)
-open import simultaneous.ConnOwn using (own-conn)
-open import simultaneous.ReaderMoves using (off-world; sub≢ix; sub-up; reader-moves)
+open import simultaneous.ConnOwn using (own-conn; own-conn-h)
+open import simultaneous.ReaderMoves using (off-world; sub≢ix; sub-up; reader-moves; reader-hop; Above; a-root; a-in; a-hot)
+open import simultaneous.HeldBase using (HeldRow; OwnHD; Prior; prior-sub; row-sub)
+open import Relation.Binary.PropositionalEquality using (subst₂)
+open import denotation.Events using (<ᵖ-part)
+open import simultaneous.Routed using (exI-root)
+open import simultaneous.ValsRow using (child*)
+open import denotation.Laws.Worlds using (Real; real-last; real-init; world-after⁼; ⊑-snoc; ⊑-snoc⁺; ⊕-assoc)
+open import denotation.Laws.Modulus using (≼-≺-≺)
 open import denotation.Laws.Worlds using (join)
 open import simultaneous.HeldBase using (Leaves)
 open import simultaneous.Relations using (Met)
@@ -196,6 +203,17 @@ body-fresh m ρ s env g p ok (c , r , a , h , _) =
 ann-der : ∀ {X} {r : Routes} {me : Maybe (IE X)} {e₀} → AnnEv me e₀ → Derives (shape e₀) (ashape {R = Routes} (out (r , me)))
 ann-der ann-just = d-same
 ann-der ann-none = d-end tt
+
+-- What a stream owns of a row `y` it leaves on, against an end `h`: a
+-- begin of its name before both, its count never falling to nothing
+-- between the begin and the row.
+Owned : ∀ {Z} → EmissionSet (IE Z) → Pos → Pos → Ev (IE Z) → Set
+Owned t h y e = Σ Pos λ yb → t yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y × yb ≺ h
+  × (∀ rs₁ rs₂ → Met t ((rs₁ ++ rs₂) ++ [ (y , e) ]) → proj₂ (cnt rs₁) ≡ 0 → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
+
+-- Rows above one another share their instant's root.
+rt : ∀ {a c} → a ⊑ c → rootOf c ≡ rootOf a
+rt {a} (zs , refl) = rootOf-ext a zs
 
 -- A CONNECT'S BINDER, made at `p`: its source held below the annotation,
 -- and the binders in scope widened past it.
@@ -451,6 +469,96 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
       , (λ { (here refl) → ≺-ext p L.[] ; (there ci) → proj₁ (proj₂ frb) ci })
       , cl₀
 
+  -- A held row, an older binder's under the body's binders.
+  row-body : ∀ {h} → HeldRow eh p h → HeldRow eh′ (p ⊕ [ ix 0 ]) h
+  row-body {h} hr = record
+    { k = there (HeldRow.k r) ; g = HeldRow.g r ; row = HeldRow.row r ; g-hot = inj₂ (HeldRow.g-hot r) ; e₀ = HeldRow.e₀ r
+    ; under = HeldRow.under r ; before = HeldRow.before r ; owns = HeldRow.owns r }
+    where r = row-sub [ ix 0 ] hr
+
+  -- A source row lies past the body's subscription and all below it.
+  src-prior : ∀ {y e} → Src nb y e → Prior (p ⊕ [ ix 0 ]) y
+  src-prior {y} sy zs = ≺-≼-≺ {(p ⊕ [ ix 0 ]) ⊕ zs} {s₀ nb} {y} lt (world-after⁼ (inW (InvAt.world IS sy)) (InvAt.real IS sy))
+    where
+      lt : ((p ⊕ [ ix 0 ]) ⊕ zs) ≺ s₀ nb
+      lt = subst₂ _≺_ (sym (⊕-assoc p [ ix 0 ] zs)) (sym (⊕-assoc p [ ix 1 ] [ ix 1 ])) (Equivalence.from T-≡ (<ᵖ-part p zs [ ix 1 ] refl))
+
+  -- THE BODY OWNS A JOIN ABOVE ITS ROW of a hot row `top` an older
+  -- binder's end `h` lies under: its reader holds the join in its own
+  -- world (`IN`), or hops to a row of the new binder at or above it.  Then
+  -- that row, held below the end, is owned by the source (`SO`), each of
+  -- whose rows below it lies at or above the join.
+  module Join {B} (b : Obs Timeline (A ∷ Γ) B) (hb : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
+              (Lw : Lawful σ) (ok₀ : Ok (Hots env ∪ʰ σ) (p ⊕ [ ix 0 ])) (ep₀ : Early (p ⊕ [ ix 0 ])) where
+
+    Body : EmissionSet (IE B)
+    Body = enter (ev m (elab (ext ρ) b) (hot σ ∷ env)) (p ⊕ [ ix 0 ])
+
+    I = inv-ev m (elab (ext ρ) b) (hot σ ∷ env) (good-cons Lw g) (p ⊕ [ ix 0 ]) ok₀
+
+    -- AN OLDER BINDER'S END IS PAST THE CONNECT'S SUBSCRIPTION and all
+    -- under it: a reader of its world lies before it, and the
+    -- subscription is clear of the end's instant.
+    end-before : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
+               → ∀ {y e} → (h ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf p → Body y e → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
+               → Prior p h
+    end-before Js {h} aH {e₁} w lt {y} (zs′ , eq) ry xy nx zs = sides (child* {p} {h} zs (≼-≺-≺ {p} {e₁} {h} (world-after⁼ w re) lt))
+      where
+        cl : ∀ {y′} → Ann (EnvHeld.bound eh Js) y′ end → Sync p y′ → ExI (BEx (EnvHeld.bound eh Js)) y′
+        cl = each-at (proj₂ (proj₂ fr)) Js
+        re : Real e₁
+        re = real-last h (real-init (h ⊕ [ sub e₁ ]) zs′ (subst Real eq (InvAt.real I xy)))
+        ry′ : rootOf y ≡ rootOf (h ⊕ [ sub e₁ ])
+        ry′ = rt (zs′ , eq)
+        rh : rootOf h ≡ rootOf p
+        rh = trans (sym (trans ry′ (rootOf-ext h [ sub e₁ ]))) ry
+        sides : p ⊑ h ⊎ (p ⊕ zs) ≺ h → (p ⊕ zs) ≺ h
+        sides (inj₁ pl) = ⊥-elim (nx (exI-root (trans (sym (rootOf-ext h [ sub e₁ ])) (sym ry′)) (cl aH (⊑-inside pl , rh))))
+        sides (inj₂ x)  = x
+
+    join-own : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end
+             → ∀ {top e₁} → Hots env top → W⁼ (Hots env) p e₁ → e₁ ≺ top
+             → ∀ {e₀} → (h ⊕ [ sub e₀ ]) ⊑ (top ⊕ [ sub e₁ ]) → Prior p h
+             → ∀ {y e} → (top ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf p → Leaves e → Body y e → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
+             → (∀ {g₀ e′} → (top ⊕ [ sub e₁ ]) ⊑ g₀ → W⁼ (Hots env) (s₀ nb) e₁ → rootOf g₀ ≡ rootOf (s₀ nb) → Leaves e′ → Src nb g₀ e′
+                 → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) g₀ → Nl.¬ Nl.¬ Owned (Src nb) h g₀ e′)
+             → (W⁼ (Hots (hot σ ∷ env)) (p ⊕ [ ix 0 ]) e₁ → Nl.¬ Nl.¬ Owned Body h y e)
+             → Nl.¬ Nl.¬ Owned Body h y e
+    join-own Js {h} aH {top} {e₁} th w lt {e₀} an bf {y} {e} hy ry lv xy nx SO IN = go (reader-hop (inW (InvAt.world I xy)) hy)
+      where
+        nh : ∀ {h′} → Hots env h′ → (top ⊕ [ sub e₁ ]) ⊑ h′ → ⊥
+        nh hv le = proj₂ ok hv (join (inj₁ th) w lt) (⊑-inside le)
+        go : Above (Hots (hot σ ∷ env)) (p ⊕ [ ix 0 ]) top e₁ y → Nl.¬ Nl.¬ Owned Body h y e
+        go (a-root r) _ = off-world (proj₁ ok) w lt (sub-up top p r sub≢ix)
+        go (a-in w′) = IN w′
+        go (a-hot (inj₂ hv) _ _ r _) _ = nh hv r
+        go (a-hot {g′} {e₂} (inj₁ (e′ , σr)) v lt′ r jx) =
+          IH.own-held (hb _) _ (p ∷ cs) (good-cons Lw g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ ep₀ (there Js) aH hr v lt′ jx
+            (trans ry (sym (rootOf-ext p [ ix 0 ]))) lv xy nx
+          where
+            owns : ∀ {g₀ e″} → g₀ ⊑ g′ → Src nb g₀ e″ → Leaves e″
+                 → Nl.¬ Nl.¬ Σ Pos λ yb → Src nb yb (out (instEmit (mark begin) (nameOf g₀))) × yb ≺ g₀ × yb ≺ h × Prior (p ⊕ [ ix 0 ]) yb
+                      × (∀ rs₁ rs₂ → Met (Src nb) ((rs₁ ++ rs₂) ++ [ (g₀ , e″) ]) → proj₂ (cnt rs₁) ≡ 0
+                          → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
+            owns {g₀} gl sg lv₀ k = SO jg w₁ r₀ lv₀ sg nx₀ λ (yb , a , c , d , f) → k (yb , a , c , d , src-prior a , f)
+              where
+                jg : (top ⊕ [ sub e₁ ]) ⊑ g₀
+                jg = [ (λ le → le)
+                     , (λ ge → [ (λ gt → ⊥-elim (proj₂ ok₂ th (InvAt.world IS sg) (⊑-inside gt)))
+                               , (λ eq → subst ((top ⊕ [ sub e₁ ]) ⊑_) (sym eq) (⊑-refl _)) ]′ (⊑-snoc top ge)) ]′
+                     (⊑-cmp (top ⊕ [ sub e₁ ]) g₀ r gl)
+                w₁ : W⁼ (Hots env) (s₀ nb) e₁
+                w₁ = [ (λ r′ → ⊥-elim (off-world (proj₁ ok) w lt (sub-up top p (sub-up top (p ⊕ [ ix 1 ]) r′ sub≢ix) sub≢ix))) , (λ w″ → w″) ]′
+                       (reader-moves (inW (InvAt.world IS sg)) jg nh)
+                r₀ : rootOf g₀ ≡ rootOf (s₀ nb)
+                r₀ = trans (rt jg) (trans (sym (rt hy)) (trans ry (sym (trans (rootOf-ext (p ⊕ [ ix 1 ]) [ ix 1 ]) (rootOf-ext p [ ix 1 ])))))
+                nx₀ : Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) g₀
+                nx₀ x = nx (exI-root (trans (rt jg) (sym (rt hy))) x)
+            hr : HeldRow eh′ (p ⊕ [ ix 0 ]) h
+            hr = record
+              { k = here refl ; g = g′ ; row = σr ; g-hot = inj₁ (e′ , σr) ; e₀ = e₀ ; under = ⊑-trans an r
+              ; before = prior-sub {p} {h} [ ix 0 ] bf ; owns = owns }
+
 -- A connect's body is exempt in no instant the connect is not.
 conn-exI : ∀ p {cs y} → Nl.¬ ExI (p ∷ cs) y → Nl.¬ ExI ((p ⊕ [ ix 0 ]) ∷ p ∷ cs) y
 conn-exI p nx (atI r)   = nx (atI (trans r (rootOf-ext p [ ix 0 ])))
@@ -520,24 +628,6 @@ sends-connect m {Γ} {A = A} ρ s b hs hb env cs g eh S p ok fr ep bo own cl =
     cl′ : ∀ {w y} → (∀ {h} → Binders (A ∷ Γ) (λ j → Rows (bd j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y
     cl′ H = cl λ hb → H (inj₂ hb)
 
--- A CONNECT'S BODY OWNS WHAT A READER JOINED ABOVE ONE OF ITS SOURCE'S
--- ROWS GAVE IT: the source owns its row there, and the body reads it.
--- DEAD ROUTE: the body's own `Own` at its binder for the source.  It
---   places the body's begin before the source's end, which lies under
---   the older binder's end, not before that end.
-postulate
-  own-conn-src : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
-               → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → ∀ p → Ok (Hots env) p → Fresh eh p → Early p
-               → let σ = Proper (enter (ev m (annotate (elab ρ s)) env) (p ⊕ [ ix 1 ])) in
-                 ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end
-               → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h → ∀ {h′ e′} → σ h′ e′ → (h ⊕ [ sub e₁ ]) ⊑ h′
-               → ∀ {y e} → (h ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf p → Leaves e
-               → enter (ev m (elab (ext ρ) b) (hot σ ∷ env)) (p ⊕ [ ix 0 ]) y e → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
-               → Nl.¬ Nl.¬ Σ Pos λ yb → enter (ev m (elab (ext ρ) b) (hot σ ∷ env)) (p ⊕ [ ix 0 ]) yb (out (instEmit (mark begin) (nameOf y)))
-                    × yb ≺ y × yb ≺ h
-                    × (∀ rs₁ rs₂ → Met (enter (ev m (elab (ext ρ) b) (hot σ ∷ env)) (p ⊕ [ ix 0 ])) ((rs₁ ++ rs₂) ++ [ (y , e) ])
-                        → proj₂ (cnt rs₁) ≡ 0 → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
-
 -- WHAT A CONNECT OWNS of a held binder's instant: its body's, under a
 -- binder added for its source, for a reader the body's row moves into its
 -- own world; a join above a source row, from its source; never a join
@@ -547,15 +637,27 @@ own-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ �
             → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → OwnD eh (ev m (elab ρ (connect s b)) env)
 own-connect m ρ s b hs hb env cs g eh p ok fr ep =
   own-conn m eh (annotate (elab ρ s)) (elab (ext ρ) b) env g p ok ep p
-    λ L ok₀ ep₀ Js {h} aH {e₁} w lt {y} hy ry lv xy nx κ →
-      let I = inv-ev m (elab (ext ρ) b) (hot σ ∷ env) (good-cons L g) (p ⊕ [ ix 0 ]) ok₀
-          nh : ∀ {h′} → Hots (hot σ ∷ env) h′ → (h ⊕ [ sub e₁ ]) ⊑ h′ → ⊥
-          nh = λ hh le → [ (λ x → own-conn-src m ρ s b env cs g eh p ok fr ep Js aH w lt (proj₂ x) le hy ry lv xy nx κ)
-                         , (λ hv → proj₂ ok hv (join (inj₁ (ann-hot-end eh Js aH)) w lt) (⊑-inside le)) ]′ hh
-      in [ (λ h0 → off-world (proj₁ ok) w lt (sub-up h p h0 sub≢ix))
-         , (λ w′ → IH.own (hb _) _ (p ∷ cs) (good-cons L g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ ep₀ (there Js) aH w′ lt hy
-                     (trans ry (sym (rootOf-ext p [ ix 0 ]))) lv xy nx κ) ]′
-         (reader-moves (inW (InvAt.world I xy)) hy nh)
+    λ Lw ok₀ ep₀ Js {h} aH {e₁} w lt {y} hy ry lv xy nx →
+      let open Join b hb Lw ok₀ ep₀ in
+      join-own Js aH (ann-hot-end eh Js aH) w lt (⊑-refl _) (end-before Js aH w lt hy ry xy nx) hy ry lv xy nx
+        (λ jg w₁ r₀ lv₀ sg nx₀ → IH.own hs env cs g eh (s₀ nb) ok₂ fr₂ ep₂ Js aH w₁ lt jg r₀ lv₀ sg nx₀)
+        (λ w′ → IH.own (hb _) _ (p ∷ cs) (good-cons Lw g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ ep₀ (there Js) aH w′ lt hy
+                  (trans ry (sym (rootOf-ext p [ ix 0 ]))) lv xy nx)
+  where open ConnBind m ρ s hs env cs g eh p ok fr ep
+
+-- WHAT A CONNECT OWNS of a held row's instant: as of an end's, the row
+-- taking the end's place as the join's foot.
+own-held-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
+                 → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
+                 → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → OwnHD eh (ev m (elab ρ (connect s b)) env)
+own-held-connect m ρ s b hs hb env cs g eh p ok fr ep =
+  own-conn-h m eh (annotate (elab ρ s)) (elab (ext ρ) b) env g p ok ep p
+    λ Lw ok₀ ep₀ Js {h} aH hr {e₁} w lt {y} hy ry lv xy nx →
+      let open Join b hb Lw ok₀ ep₀ in
+      join-own Js aH (HeldRow.g-hot hr) w lt (⊑-trans (HeldRow.under hr) (⊑-snoc⁺ _)) (HeldRow.before hr) hy ry lv xy nx
+        (λ jg w₁ r₀ lv₀ sg nx₀ → IH.own-held hs env cs g eh (s₀ nb) ok₂ fr₂ ep₂ Js aH (row-sub [ ix 1 ] (row-sub [ ix 1 ] hr)) w₁ lt jg r₀ lv₀ sg nx₀)
+        (λ w′ → IH.own-held (hb _) _ (p ∷ cs) (good-cons Lw g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ ep₀ (there Js) aH (row-body hr) w′ lt hy
+                  (trans ry (sym (rootOf-ext p [ ix 0 ]))) lv xy nx)
   where open ConnBind m ρ s hs env cs g eh p ok fr ep
 
 held-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
@@ -570,3 +672,4 @@ held-connect m ρ s b hs hb = ih
   (first-connect m ρ s b hs hb)
   (sends-connect m ρ s b hs hb)
   (own-connect m ρ s b hs hb)
+  (own-held-connect m ρ s b hs hb)

@@ -21,6 +21,16 @@ open import simultaneous.Routed using (cnt)
 open import simultaneous.DenRows using (hot-out; scan-out)
 open import simultaneous.Layers using (run-row)
 open import simultaneous.HeldJoin using (jl; zero-suc)
+open import simultaneous.HeldJoin using (begins-held; js-begins; out-in; is-begin; head-eq)
+open import simultaneous.HeldIn using (++-split)
+open import simultaneous.Relabel using (splitAt; memAt; rowAt; EvSame; []ᵃ; RowsAt)
+open import simultaneous.Project using (run-prefix)
+open import simultaneous.HeldRead using (nameOf-rl)
+open import denotation.Laws.Worlds using (⊑-cmp)
+open import Data.List.Membership.Propositional.Properties using (∈-∃++; ∈-++⁻; ∈-++⁺ˡ)
+open import Data.List.Properties using (++-assoc; ++-identityʳ)
+open import Relation.Binary.PropositionalEquality using (cong₂)
+open import Data.Sum using ([_,_]′)
 open import Tree using (map)
 open import simultaneous.Relations using (values)
 open import denotation.Position using (last)
@@ -414,6 +424,14 @@ module Reader {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ 
 
   module J = Join Rl rl-root exR exRI named (read-joined b p ng) HS
 
+  begin-end : ∀ {n : Pos} → out (instEmit {A = X} (mark begin) n) ≡ end → ⊥
+  begin-end ()
+
+  leaves-begin : ∀ {e′} {n : Pos} → Leaves e′ → e′ ≡ out (instEmit {A = X} (mark begin) n) → ⊥
+  leaves-begin (lv-out s-value) ()
+  leaves-begin (lv-out s-done)  ()
+  leaves-begin lv-end           ()
+
   -- A READER KEEPS ITS SOURCE'S DEAD INSTANTS DEAD up to a row it leaves
   -- on, exempt only where its source is: the subscription's own burst
   -- exempts only rows of the joins, each a begin or an end, and past the
@@ -428,20 +446,112 @@ module Reader {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ 
       vy : (y , e) ∈ rs₂ ++ [ (y , e) ]
       vy = ∈-++⁺ʳ rs₂ (here refl)
 
-      begin-end : ∀ {n} → out (instEmit {A = X} (mark begin) n) ≡ end → ⊥
-      begin-end ()
-
-      leaves-begin : ∀ {e′ n} → Leaves e′ → e′ ≡ out (instEmit {A = X} (mark begin) n) → ⊥
-      leaves-begin (lv-out s-value) ()
-      leaves-begin (lv-out s-done)  ()
-      leaves-begin lv-end           ()
-
       go : ∀ {rs′} → Met T′ rs′ → rs′ ≡ rs₁ ++ (rs₂ ++ [ (y , e) ]) → Leaves e → JoinedRun (Src b) Rl (p ∷ cs) rs′ → ⊥
       go m′ eq _ (j-late h) = begin-end (proj₁ (h (subst (_ ∈_) (sym eq) (∈-++⁺ˡ bi))))
       go m′ eq l (j-part h) = leaves-begin l (proj₂ (h (subst (_ ∈_) (sym eq) (∈-++⁺ʳ rs₁ vy))))
-      go m′ eq (lv-out s-value) (j-read run jeq ra) = J.shut-read m′ run jeq ra rs₁ (rs₂ ++ [ (y , e) ]) eq z bi vy iq nxs
-      go m′ eq (lv-out s-done)  (j-read run jeq ra) = J.shut-end-read m′ run jeq ra rs₁ (rs₂ ++ [ (y , e) ]) eq z bi vy cl-done iq nxs
-      go m′ eq lv-end           (j-read run jeq ra) = J.shut-end-read m′ run jeq ra rs₁ (rs₂ ++ [ (y , e) ]) eq z bi vy cl-end iq nxs
+      go m′ eq (lv-out s-value) (j-read run jeq _ ra) = J.shut-read m′ run jeq ra rs₁ (rs₂ ++ [ (y , e) ]) eq z bi vy iq nxs
+      go m′ eq (lv-out s-done)  (j-read run jeq _ ra) = J.shut-end-read m′ run jeq ra rs₁ (rs₂ ++ [ (y , e) ]) eq z bi vy cl-done iq nxs
+      go m′ eq lv-end           (j-read run jeq _ ra) = J.shut-end-read m′ run jeq ra rs₁ (rs₂ ++ [ (y , e) ]) eq z bi vy cl-end iq nxs
+
+  -- Rows of the source are flat: two of them below one position are one.
+  src-above : ∀ {q₁ q₂ e₁ e₂} → Src b q₁ e₁ → Src b q₂ e₂ → q₁ ⊑ q₂ → q₁ ≡ q₂
+  src-above {q₁} _  _  ([] , eq)     = sym (trans eq (⊕-identityʳ q₁))
+  src-above      s₁ s₂ (_ ∷ _ , refl) = ⊥-elim (InvAt.flat IS s₁ s₂)
+
+  src-one : ∀ {y q₁ q₂ e₁ e₂} → Src b q₁ e₁ → Src b q₂ e₂ → Rl y q₁ → Rl y q₂ → q₁ ≡ q₂
+  src-one {q₁ = q₁} {q₂} s₁ s₂ r₁ r₂ = [ src-above s₁ s₂ , (λ h → sym (src-above s₂ s₁ h)) ]′ (⊑-cmp q₁ q₂ r₁ r₂)
+
+  -- A SOURCE RUN CUT WHERE IT HOLDS NOTHING, past a row the reader's begin
+  -- lies below and before the row its leaving row lies below, has the
+  -- source's begin before the cut.
+  keep-cut : ∀ {w e₁ ys} → Src b w e₁ → Src b ys (out (instEmit (mark begin) (nameOf w)))
+           → (∀ rs₁ rs₂ → Met (Src b) ((rs₁ ++ rs₂) ++ [ (w , e₁) ]) → proj₂ (cnt rs₁) ≡ 0
+               → (ys , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
+           → ∀ {y} {e : Ev (IE X)} {yb} → Rl y w → Rl yb ys → ∀ X₀ r₂ → Met (Src b) (X₀ ++ r₂)
+           → (Σ Pos λ q₀ → Σ (Ev (IE X)) λ e′ → (q₀ , e′) ∈ X₀ × Rl yb q₀) → nameOf yb ≡ proj₁ (cnt X₀) → proj₂ (cnt X₀) ≡ 0
+           → (Σ Pos λ y₂ → Σ (Ev (IE X)) λ e₂ → (y₂ , e₂) ∈ r₂ × Rl y y₂ × EvSame e e₂) → ⊥
+  keep-cut {w} {e₁} {ys} sw sy ks {y} {e} {yb} yw rb X₀ r₂ run (q₀ , e′ , iq , rq) nx z (y₂ , e₂ , i₂ , ry , _) =
+    cut (∈-∃++ (subst (_∈ r₂) (cong₂ _,_ y₂≡ e₂≡) i₂))
+    where
+      sq : Src b q₀ e′
+      sq = proj₁ (run-row run (∈-++⁺ˡ iq))
+
+      s₂ : Src b y₂ e₂
+      s₂ = proj₁ (run-row run (∈-++⁺ʳ X₀ i₂))
+
+      q≡ : q₀ ≡ ys
+      q≡ = src-one sq sy rq rb
+
+      y₂≡ : y₂ ≡ w
+      y₂≡ = src-one s₂ sw ry yw
+
+      e₂≡ : e₂ ≡ e₁
+      e₂≡ = InvAt.func IS (subst (λ v → Src b v e₂) y₂≡ s₂) sw
+
+      nm : nameOf w ≡ proj₁ (cnt X₀)
+      nm = trans (Held.named HS sy) (trans (sym (nameOf-rl rb)) nx)
+
+      e′≡ : e′ ≡ out (instEmit (mark begin) (proj₁ (cnt X₀)))
+      e′≡ = trans (InvAt.func IS (subst (λ v → Src b v e′) q≡ sq) sy) (cong (λ n → out (instEmit (mark begin) n)) nm)
+
+      bq : (ys , out (instEmit (mark begin) (proj₁ (cnt X₀)))) ∈ X₀
+      bq = subst (_∈ X₀) (cong₂ _,_ q≡ e′≡) iq
+
+      cut : (Σ _ λ a → Σ _ λ c → r₂ ≡ a ++ [ (w , e₁) ] ++ c) → ⊥
+      cut (a , c , refl) =
+        ks X₀ a (run-prefix ((X₀ ++ a) ++ [ (w , e₁) ])
+                  (subst (Met (Src b)) (sym (trans (++-assoc (X₀ ++ a) [ (w , e₁) ] c) (++-assoc X₀ a ((w , e₁) ∷ c)))) run)) z bq
+
+  -- Past the joins, the reader's begin is the source's: a join lies below
+  -- the source's first row met, and a row past them below a source row.
+  keep-past : ∀ {w e₁ ys} → Src b w e₁ → Src b ys (out (instEmit (mark begin) (nameOf w)))
+            → (∀ rs₁ rs₂ → Met (Src b) ((rs₁ ++ rs₂) ++ [ (w , e₁) ]) → proj₂ (cnt rs₁) ≡ 0
+                → (ys , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
+            → ∀ {y e yb} → Rl y w → Rl yb ys
+            → ∀ {pre y₀ e₀ rs js rs₁′} → Met (Src b) (pre ++ (y₀ , e₀) ∷ rs) → L.map proj₂ js ≡ L.map out (jl (cnt pre) e₀)
+            → (∀ {q e′} → (q , e′) ∈ js → Rl q y₀) → RowsAt Rl rs₁′ ((y₀ , e₀) ∷ rs)
+            → ∀ r₁′ r₂′ → js ++ rs₁′ ≡ r₁′ ++ r₂′ → proj₂ (cnt r₁′) ≡ 0 → proj₁ (cnt r₁′) ≡ nameOf yb
+            → (yb , out (instEmit (mark begin) (proj₁ (cnt r₁′)))) ∈ r₁′ → (y , e) ∈ r₂′ → ⊥
+  keep-past sw sy ks {y} {e} {yb} yw rb {pre} {y₀} {e₀} {rs} {js} {rs₁′} run jeq jr ra r₁′ r₂′ eq z nyb bi vy
+    with ++-split js rs₁′ r₁′ r₂′ eq
+  ... | inj₂ (_ , js≡ , _) =
+    zero-suc (trans (sym z) (proj₂ (begins-held (λ i → js-begins {r = cnt pre} {e₀} jeq (subst (_ ∈_) (sym js≡) (∈-++⁺ˡ i))) bi)))
+  ... | inj₁ (r₁″ , refl , e₂) with splitAt ra r₁″ r₂′ e₂
+  ...   | [] , _ , _ , []ᵃ , _ =
+    zero-suc (trans (sym z) (proj₂ (begins-held {rs = js ++ []} (λ i → js-begins {r = cnt pre} {e₀} jeq (subst (_ ∈_) (++-identityʳ js) i)) bi)))
+  ...   | (y₁ , e₁′) ∷ r₁ᵗ , r₂ , eq₂ , ra₁ , ra₂ with Past.sim-split Rl (Src b) {pre} jeq eq₂ ra₁ (λ ())
+  ...     | inj₂ (_ , _ , nb) = lookup nb (out-in bi) is-begin
+  ...     | inj₁ ceq =
+    keep-cut sw sy ks yw rb (pre ++ (y₁ , e₁′) ∷ r₁ᵗ) r₂
+      (subst (Met (Src b)) (trans (cong (pre ++_) eq₂) (sym (++-assoc pre ((y₁ , e₁′) ∷ r₁ᵗ) r₂))) run)
+      (located (∈-++⁻ js bi)) (trans (sym nyb) (cong proj₁ ceq)) (trans (sym (cong proj₂ ceq)) z) (rowAt ra₂ vy)
+    where
+      located : (yb , out (instEmit (mark begin) (proj₁ (cnt (js ++ r₁″))))) ∈ js ⊎ (yb , out (instEmit (mark begin) (proj₁ (cnt (js ++ r₁″))))) ∈ r₁″
+              → Σ Pos λ q₀ → Σ (Ev (IE X)) λ e′ → (q₀ , e′) ∈ pre ++ (y₁ , e₁′) ∷ r₁ᵗ × Rl yb q₀
+      located (inj₁ i) = y₁ , e₁′ , ∈-++⁺ʳ pre (here refl) , subst (Rl yb) (sym (proj₁ (head-eq {rr = r₁ᵗ} eq₂))) (jr i)
+      located (inj₂ i) = let (q , x , iq , rq , _) = memAt ra₁ i in q , out x , ∈-++⁺ʳ pre iq , rq
+
+  -- A READER KEEPS ITS SOURCE'S KEPT BEGIN: below a source row it leaves
+  -- on, a begin below the source's begin has a count that never falls to
+  -- nothing, when the source's begin has one up to that row.
+  keep-read : ∀ {w e₁ ys} → Src b w e₁ → Src b ys (out (instEmit (mark begin) (nameOf w)))
+            → (∀ rs₁ rs₂ → Met (Src b) ((rs₁ ++ rs₂) ++ [ (w , e₁) ]) → proj₂ (cnt rs₁) ≡ 0
+                → (ys , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
+            → ∀ {y e} → Rl y w → Leaves e → ∀ {yb} → Rl yb ys
+            → ∀ rs₁ rs₂ → Met T′ ((rs₁ ++ rs₂) ++ [ (y , e) ]) → proj₂ (cnt rs₁) ≡ 0
+            → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥
+  keep-read sw sy ks {y} {e} yw lv {yb} rb rs₁ rs₂ m z bi = read-joined b p ng m (go (++-assoc rs₁ rs₂ _) lv)
+    where
+      vy : (y , e) ∈ rs₂ ++ [ (y , e) ]
+      vy = ∈-++⁺ʳ rs₂ (here refl)
+
+      nyb : proj₁ (cnt rs₁) ≡ nameOf yb
+      nyb = named (proj₁ (run-row m (∈-++⁺ˡ (∈-++⁺ˡ bi))))
+
+      go : ∀ {rs′} → rs′ ≡ rs₁ ++ (rs₂ ++ [ (y , e) ]) → Leaves e → JoinedRun (Src b) Rl (p ∷ cs) rs′ → ⊥
+      go eq _ (j-late h) = begin-end (proj₁ (h (subst (_ ∈_) (sym eq) (∈-++⁺ˡ bi))))
+      go eq l (j-part h) = leaves-begin l (proj₂ (h (subst (_ ∈_) (sym eq) (∈-++⁺ʳ rs₁ vy))))
+      go eq _ (j-read run jeq jr ra) = keep-past sw sy ks yw rb run jeq jr ra rs₁ (rs₂ ++ [ (y , e) ]) eq z nyb bi vy
 
   quiet : ∀ {y} → Under b y
         → (Σ Pos λ y₀ → Σ (Ev (IE X)) λ e₀ → Rl y y₀ × Src b y₀ e₀) ⊎ y ≡ p ⊕ [ last ] ⊎ Rl y (body b)
@@ -550,7 +660,7 @@ module Reader {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ 
       qi = subst ((q , e) ∈_) (sym eq) (∈-++⁺ʳ ys (here refl))
 
       from-further : Further b rs′ → Goal rs′ w
-      from-further (further eq′ run jeq ra) = read-goal eq′ run jeq ra m ne′ F aw lw
+      from-further (further eq′ run jeq _ ra) = read-goal eq′ run jeq ra m ne′ F aw lw
 
       from-part : Part b p rs′ → Goal rs′ w
       from-part (sc₁ , w₁ , e₁ , S₀ , js , mS , jeq , pr , rl , u , e′ , ru , vu , au , rlu) =
@@ -594,7 +704,7 @@ module Reader {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ 
   ... | inj₂ ((_ , ei) , _)     = ⊥-elim (ne′ ei)
   ... | inj₁ (j-late h)          = late-goal {rs′} {w} h ne′
   ... | inj₁ (j-part h)          = part-any (snoc-view rs′) m h ne′ F aw lw
-  ... | inj₁ (j-read run jeq ra) = read-goal refl run jeq ra m ne′ F aw lw
+  ... | inj₁ (j-read run jeq _ ra) = read-goal refl run jeq ra m ne′ F aw lw
 
   held : Held T′ (p ∷ cs)
   held = record

@@ -292,7 +292,7 @@ data Joined {A : Set} (t : EmissionSet (IE A)) (R : Pos → Pos → Set) (cs′ 
   j-late : ∀ {rs′} → (∀ {y e} → (y , e) ∈ rs′ → e ≡ end × Ex cs′ y) → Joined t R cs′ rs′
   j-part : ∀ {rs′} → Begins rs′ → Joined t R cs′ rs′
   j-read : ∀ {pre y e rs js rs₁′} → Met t (pre ++ (y , e) ∷ rs) → L.map proj₂ js ≡ L.map out (jl (cnt pre) e)
-         → RowsAt R rs₁′ ((y , e) ∷ rs) → Joined t R cs′ (js ++ rs₁′)
+         → (∀ {q e′} → (q , e′) ∈ js → R q y) → RowsAt R rs₁′ ((y , e) ∷ rs) → Joined t R cs′ (js ++ rs₁′)
 
 -- The rows past the joins.
 split-begins : ∀ {A} (js rs₁′ r₁′ : List (Pos × Ev (IE A))) {y e′} r₂′ → Begins js → (∀ {n} → e′ ≡ out (instEmit (mark begin) n) → ⊥)
@@ -412,7 +412,7 @@ module Join {A : Set} {t t′ : EmissionSet (IE A)} {cs cs′ : List Pos} (R : P
   covered-j j r₁′ {y} {e′} r₂′ eq c nx with j
   ... | j-late h = ⊥-elim (nx (proj₂ (h (subst ((y , e′) ∈_) (sym eq) (∈-++⁺ʳ r₁′ (here refl))))))
   ... | j-part h = ⊥-elim (carried-nb c (proj₂ (h (subst ((y , e′) ∈_) (sym eq) (∈-++⁺ʳ r₁′ (here refl))))))
-  ... | j-read {pre} {e = e₀} {js = js} {rs₁′} run jeq ra with split-begins js rs₁′ r₁′ r₂′ (js-begins {r = cnt pre} {e₀} jeq) (carried-nb c) eq
+  ... | j-read {pre} {e = e₀} {js = js} {rs₁′} run jeq _ ra with split-begins js rs₁′ r₁′ r₂′ (js-begins {r = cnt pre} {e₀} jeq) (carried-nb c) eq
   ...   | r₁″ , refl , e₂ with Past.at-row R t {pre} jeq ra e₂ (carried-nob c)
   ...     | y₁ , e₁ , r₁ , r₂₀ , eq₁ , r , s , _ , sim
     with Held.covered H run (pre ++ r₁) r₂₀ (trans (cong (pre ++_) eq₁) (sym (++-assoc pre r₁ _))) (carried-same s c) (λ ex → nx (exR r ex))
@@ -432,7 +432,7 @@ module Join {A : Set} {t t′ : EmissionSet (IE A)} {cs cs′ : List Pos} (R : P
     where out-end : out (instEmit {A = A} (mark stop) n) ≡ end → ⊥
           out-end ()
   ... | j-part h = ⊥-elim (carried-nb c-stop (proj₂ (h (subst ((y , _) ∈_) (sym eq) (∈-++⁺ʳ r₁′ (here refl))))))
-  ... | j-read {pre} {e = e₀} {js = js} {rs₁′} run jeq ra with split-begins js rs₁′ r₁′ r₂′ (js-begins {r = cnt pre} {e₀} jeq) (carried-nb c-stop) eq
+  ... | j-read {pre} {e = e₀} {js = js} {rs₁′} run jeq _ ra with split-begins js rs₁′ r₁′ r₂′ (js-begins {r = cnt pre} {e₀} jeq) (carried-nb c-stop) eq
   ...   | r₁″ , refl , e₂ with Past.at-row R t {pre} jeq ra e₂ (carried-nob c-stop)
   ...     | y₁ , _ , r₁ , r₂₀ , eq₁ , r , ev-out (same-mark _) , _ , sim
     with Held.exact H run (pre ++ r₁) r₂₀ (trans (cong (pre ++_) eq₁) (sym (++-assoc pre r₁ _)))
@@ -499,7 +499,7 @@ module Join {A : Set} {t t′ : EmissionSet (IE A)} {cs cs′ : List Pos} (R : P
   ... | j-part h = val-begin (proj₂ (h (subst ((y , _) ∈_) (sym eq) (∈-++⁺ʳ r₁′ vy))))
     where val-begin : ∀ {n} → out (instEmit {A = A} (value a) j) ≡ out (instEmit (mark begin) n) → ⊥
           val-begin ()
-  ... | j-read run jeq ra = shut-read m run jeq ra r₁′ r₂′ eq z bq vy iq (λ ry ex → nx (exRI ry ex))
+  ... | j-read run jeq _ ra = shut-read m run jeq ra r₁′ r₂′ eq z bq vy iq (λ ry ex → nx (exRI ry ex))
 
   shut′ : Shut cs′ t′
   shut′ m r₁′ r₂′ eq z bq vy iq nx = back m λ jd → shut-j m jd r₁′ r₂′ eq z bq vy iq nx
@@ -535,7 +535,7 @@ module Join {A : Set} {t t′ : EmissionSet (IE A)} {cs cs′ : List Pos} (R : P
       not-begin : ∀ {e′ n} → Closes {A = A} e′ → e′ ≡ out (instEmit (mark begin) n) → ⊥
       not-begin cl-end  ()
       not-begin cl-done ()
-  shut-end-j m (j-read run jeq ra) r₁′ r₂′ eq z bq vy ce iq nx = shut-end-read m run jeq ra r₁′ r₂′ eq z bq vy ce iq (λ ry ex → nx (exRI ry ex))
+  shut-end-j m (j-read run jeq _ ra) r₁′ r₂′ eq z bq vy ce iq nx = shut-end-read m run jeq ra r₁′ r₂′ eq z bq vy ce iq (λ ry ex → nx (exRI ry ex))
 
   shut-end′ : ShutEnd cs′ t′
   shut-end′ m r₁′ r₂′ eq z bq vy ce iq nx = back m λ jd → shut-end-j m jd r₁′ r₂′ eq z bq vy ce iq nx

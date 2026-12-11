@@ -10,11 +10,11 @@ open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
 
-open import denotation.Position using (sub; ix; last; _⊕_)
+open import denotation.Position using (Pos; sub; ix; last; _⊕_)
 open import denotation.EmissionSet using (_≺_)
 open import denotation.Laws.Worlds using (W⁼; Real; world-after⁼; real-last; real-init; _⊑_; ⊑-snoc; ⊑-snoc⁺; ⊑-trans; ⊑-refl; ⊑-≼;
-  ⊕-injʳ; inW; plain-sub; step≢root; lead; l-root; l-in; l-hot; shape; sh-root; sh-plain; sh-sub; sh-timer)
-open import denotation.Laws.Worlds using (Ok; Plain; step; here; ⊑-cmp; ⊑-inside; ⊕-assoc)
+  ⊕-injʳ; inW; plain-sub; step≢root; shape; sh-root; sh-plain; sh-sub; sh-timer)
+open import denotation.Laws.Worlds using (Ok; Plain; step; here; ⊑-cmp; ⊑-inside; ⊕-assoc; W; timer; join; ⊑-unit)
 open import denotation.Laws.Modulus using (≺-≼-≺; ≼-≺-≺; ≺-irrefl)
 
 sub≢ix : ∀ {e n} → sub e ≡ ix n → ⊥
@@ -49,18 +49,60 @@ off-plain {p = p} {h} {e₁} {l} ok hh w lt pl zs hz with ⊑-cmp (h ⊕ [ sub e
 ...   | inj₂ eq  = plain-sub pl (⊕-injʳ p h eq)
 ...   | inj₁ lh′ = proj₂ ok hh (step here pl) (⊑-inside lh′)
 
+-- WHAT LEADS A WORLD POSITION, with the join a hot lead hangs on: the
+-- subscription, a world position, or a hot row the world joins below the
+-- lead and at or above the row.
+data Hop (H : Pos → Set) (b w x : Pos) : Set where
+  h-root : w ⊑ b → Hop H b w x
+  h-in   : W H b w → Hop H b w x
+  h-hot  : ∀ {g e} → H g → W⁼ H b e → e ≺ g → w ⊑ g → (g ⊕ [ sub e ]) ⊑ x → Hop H b w x
+
+hop-up : ∀ {H b w x x′} → x ⊑ x′ → Hop H b w x → Hop H b w x′
+hop-up _  (h-root r)            = h-root r
+hop-up _  (h-in v)              = h-in v
+hop-up xx (h-hot hh v lt r jx)  = h-hot hh v lt r (⊑-trans jx xx)
+
+mutual
+  hop : ∀ {H b x w} → W⁼ H b x → w ⊑ x → Hop H b w x
+  hop here    le = h-root le
+  hop (inW v) le = hop′ v le
+
+  hop′ : ∀ {H b x w} → W H b x → w ⊑ x → Hop H b w x
+  hop′ (step {x′} v pl) le with ⊑-snoc x′ le
+  ... | inj₁ le′  = hop-up (⊑-snoc⁺ x′) (hop v le′)
+  ... | inj₂ refl = h-in (step v pl)
+  hop′ (timer t v lt pl) le with ⊑-unit _ le
+  ... | refl = h-in (timer t v lt pl)
+  hop′ (join {g} (inj₁ hh) v eh) le with ⊑-snoc g le
+  ... | inj₁ le′  = h-hot hh v eh le′ (⊑-refl _)
+  ... | inj₂ refl = h-in (join (inj₁ hh) v eh)
+  hop′ (join {g} (inj₂ u) v eh) le with ⊑-snoc g le
+  ... | inj₁ le′  = hop-up (⊑-snoc⁺ g) (hop′ u le′)
+  ... | inj₂ refl = h-in (join (inj₂ u) v eh)
+
 -- A READER JOINED ABOVE A ROW OF A WORLD IS A READER OF THAT WORLD,
--- unless the join leads the world's subscription or one of its hot rows:
--- what leads a world position is the subscription, a world position, or
--- a hot row, and a join in the world names a reader of it.
-reader-moves : ∀ {H b y h e₁} → W⁼ H b y → (h ⊕ [ sub e₁ ]) ⊑ y → (∀ {h′} → H h′ → (h ⊕ [ sub e₁ ]) ⊑ h′ → ⊥)
-             → (h ⊕ [ sub e₁ ]) ⊑ b ⊎ W⁼ H b e₁
-reader-moves {H} {b} {h = h} {e₁} wy le nh with lead wy le
-... | l-root r   = inj₁ r
-... | l-hot hh r = ⊥-elim (nh hh r)
-... | l-in v with shape (inW v)
-...   | sh-root eq           = inj₁ (subst ((h ⊕ [ sub e₁ ]) ⊑_) eq (⊑-refl (h ⊕ [ sub e₁ ])))
+-- unless the join leads the world's subscription, or lies at or above a
+-- hot row the world joins on the way to the row: a join in the world
+-- names a reader of it.
+data Above (H : Pos → Set) (b h e₁ y : Pos) : Set where
+  a-root : (h ⊕ [ sub e₁ ]) ⊑ b → Above H b h e₁ y
+  a-in   : W⁼ H b e₁ → Above H b h e₁ y
+  a-hot  : ∀ {g e₂} → H g → W⁼ H b e₂ → e₂ ≺ g → (h ⊕ [ sub e₁ ]) ⊑ g → (g ⊕ [ sub e₂ ]) ⊑ y → Above H b h e₁ y
+
+reader-hop : ∀ {H b y h e₁} → W⁼ H b y → (h ⊕ [ sub e₁ ]) ⊑ y → Above H b h e₁ y
+reader-hop {H} {b} {h = h} {e₁} wy le with hop wy le
+... | h-root r              = a-root r
+... | h-hot hh v lt r jx    = a-hot hh v lt r jx
+... | h-in v with shape (inW v)
+...   | sh-root eq           = a-root (subst ((h ⊕ [ sub e₁ ]) ⊑_) eq (⊑-refl (h ⊕ [ sub e₁ ])))
 ...   | sh-plain {x} _ pl eq = ⊥-elim (plain-sub pl (sym (⊕-injʳ h x eq)))
 ...   | sh-sub {x} we eq with ⊕-injʳ h x eq
-...     | refl = inj₂ we
-reader-moves {h = h} wy le nh | l-in v | sh-timer _ eq = ⊥-elim (step≢root h _ eq)
+...     | refl = a-in we
+reader-hop {h = h} wy le | h-in v | sh-timer _ eq = ⊥-elim (step≢root h _ eq)
+
+reader-moves : ∀ {H b y h e₁} → W⁼ H b y → (h ⊕ [ sub e₁ ]) ⊑ y → (∀ {h′} → H h′ → (h ⊕ [ sub e₁ ]) ⊑ h′ → ⊥)
+             → (h ⊕ [ sub e₁ ]) ⊑ b ⊎ W⁼ H b e₁
+reader-moves wy le nh with reader-hop wy le
+... | a-root r              = inj₁ r
+... | a-in we               = inj₂ we
+... | a-hot hh _ _ r _      = ⊥-elim (nh hh r)

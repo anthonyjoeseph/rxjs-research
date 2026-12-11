@@ -174,19 +174,19 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- THE LANES' LAST `laneDone` PAST THE CLOSER'S MARK, UNDER A JOIN OF A
   -- BINDER'S END in the flatMap's own instant, finds the scan at the
   -- source's end's instant, holding routes: no environment burst holds it
-  -- (`own-cs-free`), so the unexempt reading applies (`last-state`).
-  last-state-own : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
+  -- (`own-cs-free`, or its like at a join past the end), so the
+  -- unexempt reading applies (`last-state`).
+  last-state-own : ∀ {Y} (Js : Y ∈ Γ) {Z}
+                 → (Real Z → ∀ {y} → Z ⊑ y → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y → Nl.¬ Ex cs y)
                  → ∀ r₁ {z n r₂ Q rx₂} → Met M ((r₁ ++ (z , out (odx n)) ∷ r₂) ++ (Q , end) ∷ rx₂) → (L : Last r₂)
-                 → (h ⊕ [ sub e₁ ]) ⊑ Last.dl L → (h ⊕ [ sub e₁ ]) ⊑ Q → rootOf Q ≡ rootOf p → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) Q
+                 → Z ⊑ Last.dl L → Z ⊑ Q → rootOf Q ≡ rootOf p → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) Q
                  → Flat.at (St (r₁ ++ (z , out (odx n)) ∷ Last.pre L)) ≡ nameOf Q
                    × Nl.¬ Flat.held (St (r₁ ++ (z , out (odx n)) ∷ Last.pre L)) + Last.kd L ⊓ Flat.lanes (St (r₁ ++ (z , out (odx n)) ∷ Last.pre L)) ≡ 0
-  last-state-own Js {h} aH {e₁} w lt r₁ {Q = Q} mt L hd hq _ nx =
-    let st = last-state r₁ mt L (own-cs-free Js aH w lt (real-up hq (InvAt.real I-M (proj₁ (run-row∈ mt (∈-++⁺ʳ _ (here refl)))))) hd (λ e → nx (exI-root dq e)))
+  last-state-own Js {Z} free r₁ {Q = Q} mt L hd hq _ nx =
+    let st = last-state r₁ mt L (free (real-up hq (InvAt.real I-M (proj₁ (run-row∈ mt (∈-++⁺ʳ _ (here refl)))))) hd (λ e → nx (exI-root dq e)))
                         (trans (⊑-inst hd) (sym (⊑-inst hq)))
     in trans (proj₁ st) (trans (⊑-name hd) (sym (⊑-name hq))) , proj₂ st
     where
-      Z = h ⊕ [ sub e₁ ]
-
       jr : ∀ {x} → Z ⊑ x → rootOf x ≡ rootOf Z
       jr (vs , refl) = rootOf-ext Z vs
 
@@ -357,22 +357,26 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- The scan's own subscription lies under no join of a reader of the
   -- flatMap's world: the join would lead the flatMap, or lie under a
   -- binder's end.
-  off-P : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
-        → ∀ zs → Nl.¬ (h ⊕ [ sub e₁ ]) ⊑ (P ⊕ zs)
-  off-P Js {h} aH {e₁} w lt zs hz with ⊑-cmp (h ⊕ [ sub e₁ ]) P hz (zs , refl)
+  off-Pʰ : ∀ {h} → Hots env h → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
+         → ∀ zs → Nl.¬ (h ⊕ [ sub e₁ ]) ⊑ (P ⊕ zs)
+  off-Pʰ {h} hh {e₁} w lt zs hz with ⊑-cmp (h ⊕ [ sub e₁ ]) P hz (zs , refl)
   ... | inj₁ hP = off-world (proj₁ ok) w lt (sub-up h p (sub-up h c (sub-up h p₀ (sub-up h p₀₀ hP sub≢ix) sub≢ix) sub≢ix) sub≢ix)
   ... | inj₂ Ph with ⊑-snoc h Ph
   ...   | inj₂ eq  = sub≢ix (sym (⊕-injʳ p₀₀ h eq))
-  ...   | inj₁ Ph′ = proj₂ ok (ann-hot-end eh Js aH) (step here⁼ plain-ix)
+  ...   | inj₁ Ph′ = proj₂ ok hh (step here⁼ plain-ix)
                        (⊑-inside (⊑-trans {c} (⊑-trans {c} (⊑-snoc⁺ c) (⊑-trans {p₀} (⊑-snoc⁺ p₀) (⊑-snoc⁺ p₀₀))) Ph′))
+
+  -- A row of the outer lies under no hot row.
+  off-σ₁ʰ : ∀ {w a} → σ₁ w a → ∀ {u} → Hots env u → Nl.¬ w ⊑ u
+  off-σ₁ʰ xw hu wE = proj₂ (ok-step c ok₀′) (inj₂ hu) (InvAt.world I₁ (proj₁ xw)) (⊑-inside wE)
 
   -- The outer's end lies under no binder's end.
   off-end : ∀ {w} → σ₁ w end → ∀ {Y} (J : Y ∈ Γ) {yE} → Ann (EnvHeld.bound eh J) yE end → Nl.¬ w ⊑ yE
-  off-end xw J aE wE = proj₂ (ok-step c ok₀′) (inj₂ (ann-hot-end eh J aE)) (InvAt.world I₁ (proj₁ xw)) (⊑-inside wE)
+  off-end xw J aE = off-σ₁ʰ xw (ann-hot-end eh J aE)
 
-  -- The lanes' end lies under no binder's end.
-  off-σ₃-end : ∀ {w} → σ₃ w end → ∀ {Y} (J : Y ∈ Γ) {yE} → Ann (EnvHeld.bound eh J) yE end → Nl.¬ w ⊑ yE
-  off-σ₃-end xw J aE wE = proj₂ (ok-step p₀₀ ok₂) (inj₂ (inj₂ (inj₂ (ann-hot-end eh J aE)))) (InvAt.world I₃ (proj₁ xw)) (⊑-inside wE)
+  -- A row of the lanes lies under no hot row.
+  off-σ₃ʰ : ∀ {w a} → σ₃ w a → ∀ {u} → Hots env u → Nl.¬ w ⊑ u
+  off-σ₃ʰ xw hu wE = proj₂ (ok-step p₀₀ ok₂) (inj₂ (inj₂ (inj₂ hu))) (InvAt.world I₃ (proj₁ xw)) (⊑-inside wE)
 
   -- A join over a row read one `sub` below `y`, at no binder's end, lies
   -- over `y`.
@@ -391,9 +395,9 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
 
   -- A join over the seat of an outer value's lane lies over the outer's
   -- row.
-  seat-join : ∀ {r x} → σ₁ r (out x) → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁}
-            → (h ⊕ [ sub e₁ ]) ⊑ (ro-at r ⊕ [ ix 1 ]) → (h ⊕ [ sub e₁ ]) ⊑ r
-  seat-join {r} σr Js aH hs = join-over r (off-σ₁ σr Js aH) hs
+  seat-join : ∀ {r x} → σ₁ r (out x) → ∀ {u} → Hots env u → ∀ {e₁}
+            → (u ⊕ [ sub e₁ ]) ⊑ (ro-at r ⊕ [ ix 1 ]) → (u ⊕ [ sub e₁ ]) ⊑ r
+  seat-join {r} σr hu hs = join-over r (off-σ₁ʰ σr hu) hs
     ( ix 1 ∷ ix 0 ∷ ix 1 ∷ []
     , trans (⊕-assoc r (sub (p₀₀ ⊕ [ ix 1 ]) ∷ ix 1 ∷ ix 0 ∷ []) [ ix 1 ]) (sym (⊕-assoc r [ sub (p₀₀ ⊕ [ ix 1 ]) ] (ix 1 ∷ ix 0 ∷ ix 1 ∷ []))))
 

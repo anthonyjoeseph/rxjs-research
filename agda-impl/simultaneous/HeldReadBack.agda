@@ -63,7 +63,7 @@ Part {X} {d} b p rs′ =
 
 data Further {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (rs′ : List (Pos × Ev (IE X))) : Set where
   further : ∀ {pre y e rs js rs₁′} → rs′ ≡ js ++ rs₁′ → Met (Src b) (pre ++ (y , e) ∷ rs)
-          → L.map proj₂ js ≡ L.map out (jl (cnt pre) e) → RowsAt Rl rs₁′ ((y , e) ∷ rs) → Further b rs′
+          → L.map proj₂ js ≡ L.map out (jl (cnt pre) e) → (∀ {q e′} → (q , e′) ∈ js → Rl q y) → RowsAt Rl rs₁′ ((y , e) ∷ rs) → Further b rs′
 
 module Back {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ Gap b p) where
   A : EmissionSet (AIE X)
@@ -253,7 +253,7 @@ module Back {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ Ga
   ... | inj₁ pj = part-of mS jeq pj jr pa
   ... | inj₂ (m , M′ , refl , pm) with at-pre pm at
   ...   | (y , e) ∷ rs , ex , refl , at₁ with eq
-  ...     | refl = b-read (further refl (run-prefix (sc₁ ++ (y , e) ∷ rs) (subst (Met (Src b)) shift mS)) jeq at₁)
+  ...     | refl = b-read (further refl (run-prefix (sc₁ ++ (y , e) ∷ rs) (subst (Met (Src b)) shift mS)) jeq jr at₁)
     where
       shift : sc₁ ++ (y , e) ∷ ((rs ++ ex) ++ rest) ≡ (sc₁ ++ (y , e) ∷ rs) ++ (ex ++ rest)
       shift = trans (cong (λ Z → sc₁ ++ (y , e) ∷ Z) (++-assoc rs ex rest)) (sym (++-assoc sc₁ ((y , e) ∷ rs) (ex ++ rest)))
@@ -540,7 +540,7 @@ module Back {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ Ga
   to-joined (b-late h)                                          = j-late h
   to-joined (b-nil refl)                                        = j-part (λ ())
   to-joined (b-part {sc₁ = sc₁} {e₁ = e₁} _ jeq pj _ _)         = j-part (λ i → js-begins {r = cnt sc₁} {e = e₁} jeq (pre-∈ pj i))
-  to-joined (b-read (further refl mS jeq at))                   = j-read mS jeq at
+  to-joined (b-read (further refl mS jeq jr at))                = j-read mS jeq jr at
 
   to-joined⁺ : ∀ {rs′} → Back⁺ rs′
              → Joined (Src b) Rl (p ∷ cs) rs′ ⊎ (Σ Pos (λ q → (q , end) ∈ rs′) × Nl.¬ Nl.¬ (Joined (Src b) Rl (p ∷ cs) rs′))
