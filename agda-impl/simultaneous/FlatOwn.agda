@@ -118,7 +118,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   record Foot {Y} (Js : Y ∈ Γ) (h : Pos) : Set where
     field
       u e₁ : Pos
-      hot  : Hots env u
+      u-hot : Hots env u
       hu   : h ⊑ u
       w    : W⁼ (Hots env) p e₁
       lt   : e₁ ≺ u
@@ -143,7 +143,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
     hZ = ≼-≺-≺ {h} {u} {Z} (⊑-≼ hu) (≺-ext u [])
 
     off : ∀ zs → Nl.¬ Z ⊑ (P ⊕ zs)
-    off = off-Pʰ hot w lt
+    off = off-Pʰ u-hot w lt
 
   -- AN OUTER BEGIN BEFORE A BINDER'S END, OF THE INSTANT OF THE SCAN'S
   -- SOURCE'S END, IS SHOWN BEFORE THAT END: the closer's `outerDone`,
@@ -188,7 +188,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
               → σ₁ y₀ (out x₀) → M (y₀ ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , x′))))
               → Leaves {A} (out x₀) → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) (y₀ ⊕ [ sub OS.J ]) → Nl.¬ Nl.¬ Begun h (y₀ ⊕ [ sub OS.J ])
   outer-begun Js {h} aH F {y₀} hz rq σy₀ mq lv nx κ =
-    Foot.to F (drop-sub y₀ (off-σ₁ʰ σy₀ (Foot.hot F)) hz) (trans (sym (rootOf-ext y₀ [ sub OS.J ])) rq) lv (proj₁ σy₀)
+    Foot.to F (drop-sub y₀ (off-σ₁ʰ σy₀ (Foot.u-hot F)) hz) (trans (sym (rootOf-ext y₀ [ sub OS.J ])) rq) lv (proj₁ σy₀)
       (λ e → nx (exI-ext [ sub OS.J ] e)) λ (yb , tb , yby₀ , ybh , kp) →
     let σyb : σ₁ yb (out (instEmit (mark begin) (nameOf y₀)))
         σyb = tb , λ {c′} ce → ≼-trans {yb} {y₀} {c′} (≺→≼ {yb} {y₀} yby₀) (proj₂ σy₀ ce)
@@ -238,7 +238,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
         rr = root-mid {p} {r} {y} (p≺σ₁ σr) ry′ ry
         rq : rootOf r ≡ rootOf (y ⊕ [ sub LS.J ])
         rq = trans rr (sym (trans (rootOf-ext y [ sub LS.J ]) ry))
-    in Foot.to F (seat-join σr (Foot.hot F) (subst ((Foot.Z F) ⊑_) se hq)) rr (lv-out s-value) (proj₁ σr) (λ e → nx (exI-root rq e)) λ (yb , tb , ybr , ybh , kp) →
+    in Foot.to F (seat-join σr (Foot.u-hot F) (subst ((Foot.Z F) ⊑_) se hq)) rr (lv-out s-value) (proj₁ σr) (λ e → nx (exI-root rq e)) λ (yb , tb , ybr , ybh , kp) →
     let σyb : σ₁ yb (out (instEmit (mark begin) (nameOf r)))
         σyb = tb , λ {c′} ce → ≼-trans {yb} {r} {c′} (≺→≼ {yb} {r} ybr) (proj₂ σr ce)
         bz : (yb ⊕ [ sub OS.J ]) ≺ (y ⊕ [ sub LS.J ])
@@ -250,7 +250,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       , subst (λ z → M (yb ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , instEmit (mark begin) z))))) (cong nm rq) (shown-at (toM mo) (pn refl))
       , bz , past-sub (⊑-snoc⁺ yb) (≺→≼ {yb} {h} ybh) (off-σ₁ σyb Js aH)
       , seat-kept σr kp (shown-at (toM mo) (pn refl)) xo l se (trans ry (sym (trans (seat-root xo l se) rr))) mq
-          (λ {hh} {e′} bh w′ lt′ hy → no-hot (Foot.hot F) (Foot.w F) (Foot.lt F) hq hz (InvAt.real I-M mq) bh w′ lt′ (⊑-trans {hh ⊕ [ sub e′ ]} hy (⊑-snoc⁺ y))))
+          (λ {hh} {e′} bh w′ lt′ hy → no-hot (Foot.u-hot F) (Foot.w F) (Foot.lt F) hq hz (InvAt.real I-M mq) bh w′ lt′ (⊑-trans {hh ⊕ [ sub e′ ]} hy (⊑-snoc⁺ y))))
 
   -- A CHAIN OF ENDS DOWN TO A SUBSCRIPTION UNDER A JOIN OF A BINDER ROW
   -- STARTS UNDER THE JOIN: a link subscribed over the join would lie over
@@ -304,7 +304,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       open QueueAt (Foot.bh F) xo l ns hq ry
 
       nh : ∀ {h′} → BH h′ → Z ⊑ h′ → ⊥
-      nh b le = proj₂ ok (bh-env b) (join (inj₁ (Foot.hot F)) (Foot.w F) (Foot.lt F)) (⊑-inside le)
+      nh b le = proj₂ ok (bh-env b) (join (inj₁ (Foot.u-hot F)) (Foot.w F) (Foot.lt F)) (⊑-inside le)
 
       in-c : sub-at B.x₀ B.ld₀ ⊑ B.w₀ ⊎ sub-at B.x₀ B.ld₀ ≡ B.w₀ ⊕ [ ix 0 ] → T (inside (sub-at B.x₀ B.ld₀) B.c₀)
       in-c (inj₁ sw) = ⊑-inside {sub-at B.x₀ B.ld₀} {B.c₀} (subst (sub-at B.x₀ B.ld₀ ⊑_) (sym B.ce) (⊑-trans {sub-at B.x₀ B.ld₀} sw (⊑-snoc⁺ B.w₀)))
@@ -317,7 +317,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       base-off hs with from (lane-reads B.x₀ B.ld₀)
       ... | f-root px _ = CH.Base.out₀ B.B₀ (subst (λ t → Sync t B.c₀) (sym (CH.sub-one op B.x₀ B.l₀ B.ld₀)) (in-c (⊑-snoc B.w₀ px) , cr))
       ... | f-timer w′ iy = timer-later w′ (trans (sym rs) (cong (_∙ []) iy))
-      ... | f-hot bh w′ lt′ hy _ = no-hot (Foot.hot F) (Foot.w F) (Foot.lt F) hs hz₀ (InvAt.real (CH.sub-inv op B.x₀ B.ld₀) (CH.sub-row op B.x₀ B.ld₀ B.ld₀)) bh w′ lt′ hy
+      ... | f-hot bh w′ lt′ hy _ = no-hot (Foot.u-hot F) (Foot.w F) (Foot.lt F) hs hz₀ (InvAt.real (CH.sub-inv op B.x₀ B.ld₀) (CH.sub-row op B.x₀ B.ld₀ B.ld₀)) bh w′ lt′ hy
 
   -- A LANE ROW LEAVING UNDER A JOIN AT A FOOT FOLLOWS A BRANCH'S BEGIN
   -- BEFORE THE END: its lane is subscribed under the join, or off it in
@@ -332,7 +332,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
         ry₀ : rootOf y₀ ≡ rootOf p
         ry₀ = trans (sym (rootOf-ext y₀ [ sub LS.J ])) rq
         nh : ∀ {h′} → BH h′ → (Foot.Z F) ⊑ h′ → ⊥
-        nh = λ b le → proj₂ ok (bh-env b) (join (inj₁ (Foot.hot F)) (Foot.w F) (Foot.lt F)) (⊑-inside le)
+        nh = λ b le → proj₂ ok (bh-env b) (join (inj₁ (Foot.u-hot F)) (Foot.w F) (Foot.lt F)) (⊑-inside le)
     in go xo rn l nc hz₀ ry₀ (reader-moves (inW (lane-reads xo l)) hz₀ nh)
     where
       go : ∀ {Q a} (xo : RO Q (out a)) → RV.Runs op Q → (l : RV.Lane op Q a y₀ (out x)) → Nl.¬ RV.CutAt op Q y₀
@@ -449,7 +449,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- A binder's end is a foot of the joins its readers make.
   foot : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h → Foot Js h
   foot Js {h} aH {e₁} w lt = record
-    { u = h ; e₁ = e₁ ; hot = ann-hot-end eh Js aH ; hu = ⊑-refl h ; w = w ; lt = lt
+    { u = h ; e₁ = e₁ ; u-hot = ann-hot-end eh Js aH ; hu = ⊑-refl h ; w = w ; lt = lt
     ; to = TO Js aH w lt ; free = own-cs-free Js aH w lt
     ; bh = binder Γ BR Js (end , ann-proper (EnvHeld.bound eh Js) aH tt)
     ; lane-out = lane-end Js aH lt ; queue-out = queue-end Js aH w lt }

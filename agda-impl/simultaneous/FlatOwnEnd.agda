@@ -409,7 +409,7 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
           ry : σ₁ y end
           ry = proj₁ (proj₂ Y′)
           hy : Z ⊑ y
-          hy = join-over y (off-σ₁ʰ ry (Foot.hot F)) hz (proj₂ (proj₂ Y′))
+          hy = join-over y (off-σ₁ʰ ry (Foot.u-hot F)) hz (proj₂ (proj₂ Y′))
 
       -- The mark ahead of the `laneDone`: the lanes end past the mark no
       -- earlier than it.
@@ -479,12 +479,12 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
         yq = ⊑-trans {y} (⊑-snoc⁺ y) sq
         ry′ : rootOf y ≡ rootOf p
         ry′ = trans (sym (rootOf-ext y (proj₁ yq))) (trans (cong rootOf (sym (proj₂ yq))) rq)
-    in Foot.to F (join-over y (off-σ₁ʰ ry (Foot.hot F)) hz sq) ry′ lv-end (proj₁ ry)
+    in Foot.to F (join-over y (off-σ₁ʰ ry (Foot.u-hot F)) hz sq) ry′ lv-end (proj₁ ry)
          (λ e → nx (subst (ExI (BEx (EnvHeld.bound eh Js))) (sym (proj₂ yq)) (exI-ext (proj₁ yq) e)))
          λ (yb , tb , yby , ybh , kp) →
        let σyb : σ₁ yb (out (instEmit (mark begin) (nameOf y)))
            σyb = tb , λ {c″} ce → ≼-trans {yb} {y} {c″} (≺→≼ {yb} {y} yby) (proj₂ ry ce)
-       in shown-end Js aH F {yb} σyb (sym (nameOf-rl yq)) ybh hz mq (λ mb → mark-kept Js aH F σyb mb ry yby kp (join-over y (off-σ₁ʰ ry (Foot.hot F)) hz sq) hz rq mq nx) κ
+       in shown-end Js aH F {yb} σyb (sym (nameOf-rl yq)) ybh hz mq (λ mb → mark-kept Js aH F σyb mb ry yby kp (join-over y (off-σ₁ʰ ry (Foot.u-hot F)) hz sq) hz rq mq nx) κ
 
   -- THE CLOSER'S READER, ENDING THE SCAN'S SOURCE UNDER A JOIN OF A
   -- BINDER'S END in the flatMap's own instant, FOLLOWS A BRANCH'S BEGIN
@@ -559,7 +559,7 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   ... | inj₂ (_ , _ , xo , rn , l , nc) with lane-end-at xo l
   ...   | w₀ , kd , n , ld , refl =
           own-lane-done xo rn ld σc nc Js aH F
-            (sub-up (Foot.u F) w₀ (join-over (w₀ ⊕ [ last ]) (off-σ₃ʰ σc (Foot.hot F)) hz (zs , refl)) sub≢last)
+            (sub-up (Foot.u F) w₀ (join-over (w₀ ⊕ [ last ]) (off-σ₃ʰ σc (Foot.u-hot F)) hz (zs , refl)) sub≢last)
             (⊑-trans {w₀ ⊕ [ last ]} (⊑-snoc⁺ (w₀ ⊕ [ last ])) (zs , refl)) rq mq nx
 
   -- THE SCAN'S SOURCE, ENDING UNDER A JOIN OF A BINDER'S END in the

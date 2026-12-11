@@ -145,7 +145,7 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   foot-h : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → (hr : HeldRow eh p h)
          → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ HeldRow.g hr → Foot Js h
   foot-h Js {h} aH hr {e₁} w lt = record
-    { u = HeldRow.g hr ; e₁ = e₁ ; hot = HeldRow.g-hot hr ; hu = ⊑-trans {h} (⊑-snoc⁺ h) (HeldRow.under hr) ; w = w ; lt = lt
+    { u = HeldRow.g hr ; e₁ = e₁ ; u-hot = HeldRow.g-hot hr ; hu = ⊑-trans {h} (⊑-snoc⁺ h) (HeldRow.under hr) ; w = w ; lt = lt
     ; to = TOH Js aH hr w lt ; free = free-h Js aH hr w lt
     ; bh = binder Γ BR (HeldRow.k hr) (_ , HeldRow.row hr)
     ; lane-out = lane-out-h Js aH hr w lt ; queue-out = queue-out-h Js aH hr w lt }
