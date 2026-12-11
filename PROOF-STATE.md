@@ -26,6 +26,19 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
+#### THE FLATMAP'S HELD ROW
+
+A lane, or a queued lane's chain base, subscribed under a held row's join
+but not before the row's begins (`EarlyFor`) has a begin placed against
+the binder's begin report. Suspected false, and with it `OwnH`'s begin
+before the end: an outer reading a binder in scope that shows the
+instant only before the subscription and past the end joins past the
+end (`held-lane-origin`). The enclosing flatMap parks on that binder.
+Settled by restating `OwnH` as a begin before the end or a binder in
+scope holding the instant up to it, and re-proving its consumers.
+
+Members: `held-lane-origin`, `held-queue-origin`.
+
 #### THE HELD BINDER'S EXEMPT END
 
 A lane row under a join of a held binder's end, in the instant that
@@ -36,15 +49,6 @@ keeps a begin before the end (`lane-end`). Refuted by a lane whose count
 dies past the drop and revives through a binder the scan does not watch.
 
 Members: `end-exempt`.
-
-#### THE FLATMAP'S HELD ROW
-
-A lane, or a queued lane's chain base, subscribed under a held row's join
-but not before the row's begins (`EarlyFor`) has a begin placed against
-the binder's begin report. Untried. Settled by a body over the outer value
-that subscribed it, or such a lane whose outer begins only past the end.
-
-Members: `held-lane-origin`, `held-queue-origin`.
 
 #### THE PARTS AT THE TREE'S BOUNDARIES
 

@@ -837,6 +837,16 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     -- BEGINS, HAS A BEGIN OF ITS ROW'S INSTANT PLACED AGAINST THE BINDER'S
     -- REPORT: subscribed past a begin of the binder's source, by an outer
     -- value past it, the outer's begin is counted up to the report.
+    --
+    -- SUSPECTED FALSE. The flatMap's outer reads a binder `B` in scope.
+    -- `B` begins the instant before the flatMap's subscription, and shows
+    -- no other row of the instant until a value past the end (a concat
+    -- after a reader of the end's binder). The outer joins at that value,
+    -- past the end, and the lane the value subscribes reads the held
+    -- binder's end. So the flatMap sends no begin of the instant before
+    -- the end. The enclosing flatMap keeps the batch by parking on `B`
+    -- (`anyHolds`), so the instant is held without a begin. No
+    -- `held-lane-origin`, and no `OwnH` begin before the end.
     held-lane-origin : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → (hr : HeldRow eh p h)
                      → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ HeldRow.g hr
                      → ∀ {Q a y₀ x} (xo : RO Q (out a)) → RV.Runs op Q → (l : RV.Lane op Q a y₀ (out x)) → Nl.¬ RV.CutAt op Q y₀
