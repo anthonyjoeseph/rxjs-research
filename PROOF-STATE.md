@@ -28,14 +28,13 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 #### THE FLATMAP'S HELD ROW
 
-A held row is a foot of its readers' joins (`OwnComb.Foot`) but for two
-fields. Open: a lane row under the join follows a begin before the older
-end, when the lane subscribed past the end; and no listed subscription
-lies between the end and the held row outside the end's exemptions.
-Untried. Settled by bodies, or a lane woken by the row whose count falls
-to nothing first.
+A held row is a foot of its readers' joins (`OwnComb.Foot`) but for the
+lanes subscribed off the join. Open: such a lane's row (or a queued lane's
+base's) follows a begin before the older end, though the lane may have
+subscribed past it. Untried. Settled by a body, or a lane woken by the row
+whose count falls to nothing first.
 
-Members: `lane-begun-h`, `free-h`.
+Members: `lane-out-h`, `queue-out-h`.
 
 #### THE READER'S HELD ROW
 

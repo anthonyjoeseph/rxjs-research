@@ -403,9 +403,9 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
 
   -- A join over the seat of an outer value's lane lies over the outer's
   -- row.
-  seat-join : ∀ {r x} → σ₁ r (out x) → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁}
-            → (h ⊕ [ sub e₁ ]) ⊑ (ro-at r ⊕ [ ix 1 ]) → (h ⊕ [ sub e₁ ]) ⊑ r
-  seat-join {r} σr Js aH hs = join-over r (off-σ₁ σr Js aH) hs
+  seat-join : ∀ {r x} → σ₁ r (out x) → ∀ {u} → Hots env u → ∀ {e₁}
+            → (u ⊕ [ sub e₁ ]) ⊑ (ro-at r ⊕ [ ix 1 ]) → (u ⊕ [ sub e₁ ]) ⊑ r
+  seat-join {r} σr hu hs = join-over r (off-σ₁ʰ σr hu) hs
     ( ix 1 ∷ ix 0 ∷ ix 1 ∷ []
     , trans (⊕-assoc r (sub (p₀₀ ⊕ [ ix 1 ]) ∷ ix 1 ∷ ix 0 ∷ []) [ ix 1 ]) (sym (⊕-assoc r [ sub (p₀₀ ⊕ [ ix 1 ]) ] (ix 1 ∷ ix 0 ∷ ix 1 ∷ []))))
 

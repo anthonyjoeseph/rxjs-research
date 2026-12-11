@@ -52,7 +52,7 @@ open import denotation.Laws.Worlds using (⊕-assoc)
 open import denotation.EmissionSet using (_≺_)
 open import simultaneous.ConnOwn using (own-conn; own-conn-h)
 open import simultaneous.TrigOwn using (own-trigger; own-held-trigger)
-open import simultaneous.FlatOwn using (module OwnComb)
+open import simultaneous.FlatOwnEnd using (module OwnEnd)
 open import simultaneous.FlatOwnHeld using (module OwnCombH)
 open import simultaneous.HeldFormers using (held-cold; held-map; held-scan; held-takeWhile)
 open import simultaneous.HeldConnEv using (module FlatHots; conn-ev; placed-conn)
@@ -256,7 +256,7 @@ own-flatMap m ρ op f s hs hf env cs g eh p ok fr ep =
     own-conn m eh trig _ _ (good-cons L₀ g) c ok₀ ep₀ p λ L₁ ok₁ ep₁ →
       own-conn m eh closer _ _ (good-cons L₁ (good-cons L₀ g)) p₀ ok₁ ep₁ p λ L₂ ok₂ ep₂ →
         own-conn m eh real _ _ (good-cons L₂ (good-cons L₁ (good-cons L₀ g))) p₀₀ ok₂ ep₂ p λ L₃ ok₃ ep₃ →
-          OwnComb.own-comb m ρ op f s env cs g eh hf hs p ok fr ep
+          OwnEnd.own-comb m ρ op f s env cs g eh hf hs p ok fr ep
             (held-trigger m ρ s env cs p g ok ep (fresh-adm eh) fr
               (IH.holds (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; worlds = EnvHeld.worlds eh ; outside = EnvHeld.outside eh ; sends = EnvHeld.sends eh ; first = EnvHeld.first eh ; clear = EnvHeld.clear eh }))
             (first-trigger m ρ s env cs p g ok ep eh fr (IH.first (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) (eh-there σ₀ eh)))
