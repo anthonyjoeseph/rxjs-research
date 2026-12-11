@@ -29,6 +29,7 @@ open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (hot; enter; DenEnv; out; end; _≺_)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt)
+open import denotation.Laws.Modulus using (≺-irrefl; ≺-trans)
 open import simultaneous.SObs using (lone; module Elaborate; Flat)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
@@ -67,7 +68,7 @@ module ParkKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                 (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
 
   open FlatHots m ρ op f s env p using (M)
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (I-M; end-free)
+  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (I-M; end-free; met-before)
   open CombShut m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (nc-of)
   open KeptComb m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (St)
   open OwnKeep m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ TO tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (KeptAt)
@@ -77,6 +78,14 @@ module ParkKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   Holding : Pos → Pos → Set
   Holding t q = ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → (Σ _ λ e → (t , e) ∈ rx₀) → ∀ {e₀} → (q , e₀) ∈ rest
             → Flat.at (St rx₀) ≡ nameOf q → Flat.spent (St rx₀) ≡ false → anyHolds (Flat.at (St rx₀)) (Flat.live (St rx₀)) ≡ true
+
+  -- A begin keeps every row before it: no cut holds the begin ahead of one.
+  kept-after : ∀ {qb t} → t ≺ qb → KeptAt qb t
+  kept-after {qb} {t} tb rx₀ {rest} mx (e , bi) {e₀} ti _ _ _ =
+    ≺-irrefl {t} (≺-trans {t} {qb} {t} tb (met-before (rx₀ ++ proj₁ (∈-∃++ ti)) mx′ (∈-++⁺ˡ bi)))
+    where
+      mx′ : Met M ((rx₀ ++ proj₁ (∈-∃++ ti)) ++ (t , e₀) ∷ proj₁ (proj₂ (∈-∃++ ti)))
+      mx′ = subst (Met M) (trans (cong (rx₀ ++_) (proj₂ (proj₂ (∈-∃++ ti)))) (sym (++-assoc rx₀ (proj₁ (∈-∃++ ti)) _))) mx
 
   park-kept : ∀ {qb br n t xt q} → M qb (out (just (inj₁ (br , instEmit (mark begin) n)))) → M t (out xt) → t ≺ q → nameOf t ≡ nameOf q
             → KeptAt qb t → Holding t q → KeptAt qb q
