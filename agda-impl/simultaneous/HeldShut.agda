@@ -196,6 +196,30 @@ module CombShut (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
               ≡ outRows op init rx₀ ++ lay q 0 (proj₂ (react op (past op init rx₀) x)) ++ outRows op (react op (past op init rx₀) x) rx₂
   rest-rows rx₀ {q} {x} {rx₂} mx = outRows-++ op init rx₀ ((q , out x) ∷ rx₂) (end-free rx₀ mx)
 
+  -- What a re-begin's step lays out, read at its lone row: the run before
+  -- it, the run after it, and the counters it was sent at.
+  begun-at : ∀ rx₀ {q b N rx₂} → Met M (rx₀ ++ (q , out (just (inj₁ (b , instEmit (mark begin) N)))) ∷ rx₂)
+           → ∀ rs₀ L₀ {p′ ext ext′}
+           → rs₀ ++ (p′ , out (instEmit (mark begin) N)) ∷ ext ≡ outRows op init (rx₀ ++ (q , out (just (inj₁ (b , instEmit (mark begin) N)))) ∷ rx₂)
+           → cnt rs₀ ≡ (N , 0) → rs₀ ≡ outRows op init rx₀ ++ L₀
+           → L₀ ++ (p′ , out (instEmit (mark begin) N)) ∷ ext′ ≡ lay q 0 (proj₂ (begun b N (proj₁ (past op init rx₀))))
+           → proj₂ (begun b N (proj₁ (past op init rx₀))) ≡ instEmit (mark begin) N ∷ []
+           → (does (N ≟ᵖ Flat.at (proj₁ (past op init rx₀))) ∧ Flat.spent (proj₁ (past op init rx₀))) ≡ false
+           → rs₀ ≡ outRows op init rx₀
+             × ext ≡ outRows op (react op (past op init rx₀) (just (inj₁ (b , instEmit (mark begin) N)))) rx₂
+             × N ≡ Flat.at (proj₁ (past op init rx₀)) × Flat.spent (proj₁ (past op init rx₀)) ≡ false
+             × tot (proj₁ (past op init rx₀)) ≡ 0
+  begun-at rx₀ {q} {b} {N} {rx₂} mx rs₀ L₀ eq c0 e₁ e₄ e1 h =
+    let L0 = single-lay L₀ (trans e₄ (cong (lay q 0) e1))
+        rs≡ = trans e₁ (trans (cong (outRows op init rx₀ ++_) L0) (++-identityʳ _))
+        (atN , t0) = zero-tot rx₀ mx (subst (λ r → cnt r ≡ (N , 0)) rs≡ c0)
+        S = proj₁ (past op init rx₀)
+        sp = trans (sym (cong (_∧ Flat.spent S) (dec-true (N ≟ᵖ N) refl))) (trans (cong (λ a → does (N ≟ᵖ a) ∧ Flat.spent S) atN) h)
+        ext≡ = ∷-injectiveʳ (++-cancelˡ (outRows op init rx₀) _ _
+                 (trans (cong (_++ _) (sym rs≡)) (trans eq (trans (rest-rows rx₀ mx)
+                   (cong (λ l → outRows op init rx₀ ++ lay q 0 l ++ outRows op (react op (past op init rx₀) (just (inj₁ (b , instEmit (mark begin) N)))) rx₂) e1)))))
+    in rs≡ , ext≡ , atN , sp , t0
+
   -- A RE-BEGIN THE SCAN SENDS AT EMPTY COUNTERS is the lone row of its
   -- source row's step, sent with its instant not over.
   opaque
@@ -212,13 +236,4 @@ module CombShut (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     ...   | _ , _ , _ , refl , vi with react-sent op (past op init rx₀) x vi
     ...     | routed {b = b} _ refl with begun-view b N (proj₁ (past op init rx₀))
     ...       | inj₁ e0 = ⊥-elim (nonempty L₀ (trans e₄ (cong (lay q 0) e0)))
-    ...       | inj₂ (e1 , h) =
-      let L0 = single-lay L₀ (trans e₄ (cong (lay q 0) e1))
-          rs≡ = trans e₁ (trans (cong (outRows op init rx₀ ++_) L0) (++-identityʳ _))
-          (atN , t0) = zero-tot rx₀ mx (subst (λ r → cnt r ≡ (N , 0)) rs≡ c0)
-          S = proj₁ (past op init rx₀)
-          sp = trans (sym (cong (_∧ Flat.spent S) (dec-true (N ≟ᵖ N) refl))) (trans (cong (λ a → does (N ≟ᵖ a) ∧ Flat.spent S) atN) h)
-          ext≡ = ∷-injectiveʳ (++-cancelˡ (outRows op init rx₀) _ _
-                   (trans (cong (_++ _) (sym rs≡)) (trans eq (trans (rest-rows rx₀ mx)
-                     (cong (λ l → outRows op init rx₀ ++ lay q 0 l ++ outRows op (react op (past op init rx₀) x) rx₂) e1)))))
-      in rx₀ , q , b , rx₂ , mx , rs≡ , ext≡ , atN , sp , t0
+    ...       | inj₂ (e1 , h) = rx₀ , q , b , rx₂ , mx , begun-at rx₀ mx rs₀ L₀ eq c0 e₁ e₄ e1 h
