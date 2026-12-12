@@ -194,14 +194,11 @@ module CombIdle (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   open CombReal m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (start-current)
   open CombWait m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (src-idle)
 
-  -- THE ROUTES THE SCAN LEAVES ARE NAMED FOR ITS LAST ROW'S INSTANT, or
-  -- none: its last row lies in one step's output, whose begins are of
-  -- the step's instant, and the routes counted before the step are too.
-  last-name : ∀ {rx} rs₀ {y e} ext → Met M rx → rs₀ ++ (y , e) ∷ ext ≡ outRows op init rx → (e ≡ end → ⊥) → Few R y
-            → proj₂ (cnt (rs₀ ++ (y , e) ∷ [])) ≡ 0 ⊎ proj₁ (cnt (rs₀ ++ (y , e) ∷ [])) ≡ nameOf y
-  last-name {rx} rs₀ {y} {e} ext mx eq ne fy with cut-lay op init rx rs₀ ext eq
-  ... | inj₁ (_ , _ , _ , _ , refl) = ⊥-elim (ne refl)
-  ... | inj₂ (rx₀ , q , x , rx₂ , L₀ , ext′ , refl , refl , e₄) =
+  -- The arm of `last-name` at a step laying out the last row.
+  last-at : ∀ rx₀ {q x rx₂} L₀ {y e ext′} → Met M (rx₀ ++ (q , out x) ∷ rx₂)
+          → L₀ ++ (y , e) ∷ ext′ ≡ lay q 0 (proj₂ (react op (past op init rx₀) x)) → Few R y
+          → proj₂ (cnt ((outRows op init rx₀ ++ L₀) ++ (y , e) ∷ [])) ≡ 0 ⊎ proj₁ (cnt ((outRows op init rx₀ ++ L₀) ++ (y , e) ∷ [])) ≡ nameOf y
+  last-at rx₀ {q} {x} {rx₂} L₀ {y} {e} {ext′} mx e₄ fy =
     subst (λ c → proj₂ c ≡ 0 ⊎ proj₁ c ≡ nameOf y) (sym cnt≡) goal
     where
       xs : List (IE B)
@@ -245,6 +242,15 @@ module CombIdle (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       ...     | inj₁ z = ⊥-elim (0≢1+n (trans (sym z) e″))
       ...     | inj₂ a = inj₂ (trans n≡ (trans a (sym y≡)))
 
+  -- THE ROUTES THE SCAN LEAVES ARE NAMED FOR ITS LAST ROW'S INSTANT, or
+  -- none: its last row lies in one step's output, whose begins are of
+  -- the step's instant, and the routes counted before the step are too.
+  last-name : ∀ {rx} rs₀ {y e} ext → Met M rx → rs₀ ++ (y , e) ∷ ext ≡ outRows op init rx → (e ≡ end → ⊥) → Few R y
+            → proj₂ (cnt (rs₀ ++ (y , e) ∷ [])) ≡ 0 ⊎ proj₁ (cnt (rs₀ ++ (y , e) ∷ [])) ≡ nameOf y
+  last-name {rx} rs₀ {y} {e} ext mx eq ne fy with cut-lay op init rx rs₀ ext eq
+  ... | inj₁ (_ , _ , _ , _ , refl) = ⊥-elim (ne refl)
+  ... | inj₂ (rx₀ , q , x , rx₂ , L₀ , ext′ , refl , refl , e₄) = last-at rx₀ L₀ mx e₄ fy
+
   full : ∀ {rx} → Met M rx → Met scanned (outRows op init rx)
   full = comb-in m op src env′ P g₃ ok₃
 
@@ -252,6 +258,64 @@ module CombIdle (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
   src-few : ∀ {w} → Few scanned w → Few M w
   src-few = few-src m op src env′ P g₃ ok₃
+
+  quiet-ne : ∀ {B′} op′ (o : Out B′) zs → outRows op′ o zs ≡ [] → ∀ {c} → (c , end) ∈ zs → ⊥
+  quiet-ne op′ o zs z0 i with subst ((proj₁ (end-in op′ o zs i) , end) ∈_) z0 (proj₂ (end-in op′ o zs i))
+  ... | ()
+
+  -- The arm of `gap-wait` at a run of the source laying out a row first.
+  gap-loud : ∀ rx₁ zs₀ {q e zs₁ y e′ ext} → Met M (rx₁ ++ zs₀ ++ (q , e) ∷ zs₁) → (∀ {c} → (c , end) ∈ rx₁ → ⊥)
+           → ¬ proj₂ (cnt (outRows op init rx₁)) ≡ 0 → ∀ {w} → Few R w
+           → (∀ {y′ e″} → scanned y′ e″ → Visible e″ → After (cursor nothing (outRows op init rx₁)) y′ → w ≼ y′)
+           → (∀ {k e″} → (k , e″) ∈ zs₀ ++ (q , e) ∷ zs₁ → k ≺ w)
+           → outRows op (past op init rx₁) zs₀ ≡ []
+           → outRows op (past op (past op init rx₁) zs₀) ((q , e) ∷ zs₁) ≡ (y , e′) ∷ ext → q ⊑ y
+           → ((e ≡ end × y ≡ q) ⊎ Σ _ λ a → e ≡ out a) → proj₁ (cnt (outRows op init rx₁)) ≡ nameOf w
+  gap-loud rx₁ zs₀ {q} {e} {zs₁} {y} {e′} {ext} mz ne-M nz fR {w} lw below z0 hd qy kind = loud kind
+    where
+      rs : List (Pos × Ev (IE B))
+      rs = outRows op init rx₁
+
+      ne₀ : ∀ {c} → (c , end) ∈ zs₀ → ⊥
+      ne₀ = quiet-ne op (past op init rx₁) zs₀ z0
+
+      ne₁ : ∀ {c} → (c , end) ∈ rx₁ ++ zs₀ → ⊥
+      ne₁ i with ∈-++⁻ rx₁ i
+      ... | inj₁ i₁ = ne-M i₁
+      ... | inj₂ i₂ = ne₀ i₂
+
+      rows₀ : outRows op init (rx₁ ++ zs₀) ≡ rs
+      rows₀ = trans (outRows-++ op init rx₁ zs₀ ne-M) (trans (cong (rs ++_) z0) (++-identityʳ rs))
+
+      mt′ : Met M ((rx₁ ++ zs₀) ++ (q , e) ∷ zs₁)
+      mt′ = subst (Met M) (sym (++-assoc rx₁ zs₀ ((q , e) ∷ zs₁))) mz
+
+      rows : outRows op init ((rx₁ ++ zs₀) ++ (q , e) ∷ zs₁) ≡ rs ++ (y , e′) ∷ ext
+      rows = trans (outRows-++ op init (rx₁ ++ zs₀) ((q , e) ∷ zs₁) ne₁)
+                   (cong₂ _++_ rows₀ (trans (cong (λ o → outRows op o ((q , e) ∷ zs₁)) (past-++ op init rx₁ zs₀ ne-M)) hd))
+
+      next : scanned y e′ × Visible e′ × After (cursor nothing rs) y
+      next with run-tail rs (subst (Met scanned) rows (full mt′))
+      ... | (((sy , _) , _) , vy , ay , _) ∷ _ = sy , vy , ay
+
+      wy : w ≼ y
+      wy = lw (proj₁ next) (proj₁ (proj₂ next)) (proj₂ (proj₂ next))
+
+      qw : q ≺ w
+      qw = below (∈-++⁺ʳ zs₀ (here refl))
+
+      qw′ : q ⊑ w
+      qw′ = sub-between {q} {y} {w} qy (≺→≼ {q} {w} qw) wy
+
+      wq : nameOf w ≡ nameOf q
+      wq = cong nm (trans (cong rootOf (proj₂ qw′)) (rootOf-ext q (proj₁ qw′)))
+
+      loud : ((e ≡ end × y ≡ q) ⊎ Σ _ λ a → e ≡ out a) → proj₁ (cnt rs) ≡ nameOf w
+      loud (inj₁ (_ , y≡q)) = ⊥-elim (wy (subst (_≺ w) (sym y≡q) qw))
+      loud (inj₂ (a , e≡)) with start-current (rx₁ ++ zs₀) {q} {a} {zs₁} (subst (λ e″ → Met M ((rx₁ ++ zs₀) ++ (q , e″) ∷ zs₁)) e≡ mt′)
+                                  (few-down fR (⊑-≼ qw′))
+      ... | inj₁ z  = ⊥-elim (nz (subst (λ r → proj₂ (cnt r) ≡ 0) rows₀ z))
+      ... | inj₂ nq = trans (subst (λ r → proj₁ (cnt r) ≡ nameOf q) rows₀ nq) (sym wq)
 
   -- A ROUTE OPEN WHERE THE SCAN STANDS BETWEEN TWO STEPS OF A RUN OF THE
   -- SOURCE KEEPS ITS INSTANT TO A WAIT: the run stretched to the wait lays
@@ -283,10 +347,6 @@ module CombIdle (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       ne-M : ∀ {c} → (c , end) ∈ rx₁ → ⊥
       ne-M i = ne (proj₂ (end-in op init rx₁ i))
 
-      quiet-ne : ∀ {B′} op′ (o : Out B′) zs → outRows op′ o zs ≡ [] → ∀ {c} → (c , end) ∈ zs → ⊥
-      quiet-ne op′ o zs z0 i with subst ((proj₁ (end-in op′ o zs i) , end) ∈_) z0 (proj₂ (end-in op′ o zs i))
-      ... | ()
-
       body : ∀ zs → Met M (rx₁ ++ zs) → (∀ {k e} → (k , e) ∈ zs → k ≺ w)
            → (∀ {q e} → M q e → Visible e → After (cursor nothing (rx₁ ++ zs)) q → w ≼ q) → proj₁ (cnt rs) ≡ nameOf w
       body zs mz below later with first-loud op (past op init rx₁) zs
@@ -299,53 +359,22 @@ module CombIdle (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
           ne′ : ∀ {c} → (c , end) ∈ rx₁ ++ zs → ⊥
           ne′ i = ne (subst ((proj₁ (end-in op init (rx₁ ++ zs) i) , end) ∈_) rows≡ (proj₂ (end-in op init (rx₁ ++ zs) i)))
-      ... | inj₂ (zs₀ , q , e , zs₁ , y , e′ , ext , refl , z0 , hd , qy , kind) = loud kind
-        where
-          ne₀ : ∀ {c} → (c , end) ∈ zs₀ → ⊥
-          ne₀ = quiet-ne op (past op init rx₁) zs₀ z0
-
-          ne₁ : ∀ {c} → (c , end) ∈ rx₁ ++ zs₀ → ⊥
-          ne₁ i with ∈-++⁻ rx₁ i
-          ... | inj₁ i₁ = ne-M i₁
-          ... | inj₂ i₂ = ne₀ i₂
-
-          rows₀ : outRows op init (rx₁ ++ zs₀) ≡ rs
-          rows₀ = trans (outRows-++ op init rx₁ zs₀ ne-M) (trans (cong (rs ++_) z0) (++-identityʳ rs))
-
-          mt′ : Met M ((rx₁ ++ zs₀) ++ (q , e) ∷ zs₁)
-          mt′ = subst (Met M) (sym (++-assoc rx₁ zs₀ ((q , e) ∷ zs₁))) mz
-
-          rows : outRows op init ((rx₁ ++ zs₀) ++ (q , e) ∷ zs₁) ≡ rs ++ (y , e′) ∷ ext
-          rows = trans (outRows-++ op init (rx₁ ++ zs₀) ((q , e) ∷ zs₁) ne₁)
-                       (cong₂ _++_ rows₀ (trans (cong (λ o → outRows op o ((q , e) ∷ zs₁)) (past-++ op init rx₁ zs₀ ne-M)) hd))
-
-          next : scanned y e′ × Visible e′ × After (cursor nothing rs) y
-          next with run-tail rs (subst (Met scanned) rows (full mt′))
-          ... | (((sy , _) , _) , vy , ay , _) ∷ _ = sy , vy , ay
-
-          wy : w ≼ y
-          wy = lw (proj₁ next) (proj₁ (proj₂ next)) (proj₂ (proj₂ next))
-
-          qw : q ≺ w
-          qw = below (∈-++⁺ʳ zs₀ (here refl))
-
-          qw′ : q ⊑ w
-          qw′ = sub-between {q} {y} {w} qy (≺→≼ {q} {w} qw) wy
-
-          wq : nameOf w ≡ nameOf q
-          wq = cong nm (trans (cong rootOf (proj₂ qw′)) (rootOf-ext q (proj₁ qw′)))
-
-          loud : ((e ≡ end × y ≡ q) ⊎ Σ _ λ a → e ≡ out a) → proj₁ (cnt rs) ≡ nameOf w
-          loud (inj₁ (_ , y≡q)) = ⊥-elim (wy (subst (_≺ w) (sym y≡q) qw))
-          loud (inj₂ (a , e≡)) with start-current (rx₁ ++ zs₀) {q} {a} {zs₁} (subst (λ e″ → Met M ((rx₁ ++ zs₀) ++ (q , e″) ∷ zs₁)) e≡ mt′)
-                                      (few-down fR (⊑-≼ qw′))
-          ... | inj₁ z  = ⊥-elim (nz (subst (λ r → proj₂ (cnt r) ≡ 0) rows₀ z))
-          ... | inj₂ nq = trans (subst (λ r → proj₁ (cnt r) ≡ nameOf q) rows₀ nq) (sym wq)
+      ... | inj₂ (zs₀ , q , e , zs₁ , y , e′ , ext , refl , z0 , hd , qy , kind) = gap-loud rx₁ zs₀ mz ne-M nz fR lw below z0 hd qy kind
 
   at-gap : ∀ rx₁ rx₂ {rs} → Met M (rx₁ ++ rx₂) → rs ≡ outRows op init rx₁
          → (∀ {c} → (c , end) ∈ rs → ⊥) → ¬ proj₂ (cnt rs) ≡ 0 → ∀ {w} → Few R w → Few scanned w → After (cursor nothing rs) w
          → (∀ {y′ e′} → scanned y′ e′ → Visible e′ → After (cursor nothing rs) y′ → w ≼ y′) → proj₁ (cnt rs) ≡ nameOf w
   at-gap rx₁ rx₂ mx refl ne nz fw fs aw lw = gap-wait rx₁ mx ne nz fw fs aw lw
+
+  -- The arm of `wait-at` at a next row in the last row's step.
+  wait-last : ∀ {rx₀ q x} L₁ {rs₀ y e z ez ext′ w}
+            → (L₁ ++ (y , e) ∷ []) ++ (z , ez) ∷ ext′ ≡ lay q 0 (proj₂ (react op (past op init rx₀) x))
+            → After (cursor nothing (rs₀ ++ (y , e) ∷ [])) w → w ≼ z → nameOf y ≡ nameOf w
+  wait-last {rx₀} {q} {x} L₁ {rs₀} {y} {e} {z} {ez} e₄ aw wz =
+    same-lay q (proj₂ (react op (past op init rx₀) x))
+             (subst ((y , e) ∈_) e₄ (∈-++⁺ˡ (∈-++⁺ʳ L₁ (here refl))))
+             (subst ((z , ez) ∈_) e₄ (∈-++⁺ʳ (L₁ ++ (y , e) ∷ []) (here refl)))
+             (subst (λ c → After c _) (cursor-snoc nothing rs₀) aw) wz
 
   -- THE SCAN'S NEXT ROW PAST ITS LAST lies in the same step's output, so
   -- a wait between them is of their instant; or in a later step's, or it
@@ -366,11 +395,7 @@ module CombIdle (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   ...     | inj₁ refl = inj₂ (at-gap rx₀ ((q , out x) ∷ rx₂) mx (trans e₁ (++-identityʳ _)) ne nz fw fs aw lw)
   ...     | inj₂ (L₁ , l , refl)
     with proj₂ (∷ʳ-injective rs₀ (outRows op init rx₀ ++ L₁) (trans e₁ (sym (++-assoc (outRows op init rx₀) L₁ [ l ]))))
-  ...       | refl =
-    inj₁ (same-lay q (proj₂ (react op (past op init rx₀) x))
-                   (subst ((y , e) ∈_) e₄ (∈-++⁺ˡ (∈-++⁺ʳ L₁ (here refl))))
-                   (subst ((z , ez) ∈_) e₄ (∈-++⁺ʳ (L₁ ++ (y , e) ∷ []) (here refl)))
-                   (subst (λ c → After c _) (cursor-snoc nothing rs₀) aw) (lw sz vz az))
+  ...       | refl = inj₁ (wait-last L₁ e₄ aw (lw sz vz az))
 
   -- IDLE BETWEEN ROWS, ON A RUN OF THE SOURCE: the routes the scan counts
   -- are its last row's, which a wait shares while one is open.
