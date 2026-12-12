@@ -367,7 +367,7 @@ module CombIdle (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   at-gap rx₁ rx₂ mx refl ne nz fw fs aw lw = gap-wait rx₁ mx ne nz fw fs aw lw
 
   -- The arm of `wait-at` at a next row in the last row's step.
-  wait-last : ∀ {rx₀ q x} L₁ {rs₀ y e z ez ext′ w}
+  wait-last : ∀ {rx₀ q} {x : A} L₁ {rs₀ y e z ez ext′ w}
             → (L₁ ++ (y , e) ∷ []) ++ (z , ez) ∷ ext′ ≡ lay q 0 (proj₂ (react op (past op init rx₀) x))
             → After (cursor nothing (rs₀ ++ (y , e) ∷ [])) w → w ≼ z → nameOf y ≡ nameOf w
   wait-last {rx₀} {q} {x} L₁ {rs₀} {y} {e} {z} {ez} e₄ aw wz =
