@@ -502,8 +502,13 @@ module Core {B : Set} (SH : Part → Den ⊤ → Den (IE B)) (PC : Part → ℕ 
     split : (Σ Pos λ kq → Σ Part λ k → enter (Op.of (lanePart ∷ burstPart ∷ [])) s kq (out k)
                × enter (Sv k) (kq ⊕ [ ix 1 ]) q (out a) × (kq ⊕ [ ix 1 ]) ≺ q)
           → Σ Pos λ y₀ → enter LaneD s y₀ (out ls) × s ≺ y₀ × y₀ ≺ (q ⊕ [ ix 0 ])
-    split (kq , k , okq , svr , _) with down k (kq ⊕ [ ix 1 ]) svr nk
-    ... | refl , _ , _ , _ , _ , vlt = E₀ , take₀ , s-E₀ , ≺-trans {E₀} {q} {q ⊕ [ ix 0 ]} lt₀ (≺-ext q [])
+    split (kq , k , okq , svr , _) =
+      let (ek , _ , _ , _ , _ , vlt) = down k (kq ⊕ [ ix 1 ]) svr nk in fin kq k okq (ek , vlt)
+
+    fin : ∀ kq k → enter (Op.of (lanePart ∷ burstPart ∷ [])) s kq (out k)
+        → (k ≡ lanePart × (∀ {u} → Under (Bp (kq ⊕ [ ix 1 ]) ⊕ [ ix 0 ]) u → u ≺ q))
+        → Σ Pos λ y₀ → enter LaneD s y₀ (out ls) × s ≺ y₀ × y₀ ≺ (q ⊕ [ ix 0 ])
+    fin kq k okq (refl , vlt) = E₀ , take₀ , s-E₀ , ≺-trans {E₀} {q} {q ⊕ [ ix 0 ]} lt₀ (≺-ext q [])
      where
       P : Pos
       P = kq ⊕ [ ix 1 ]
