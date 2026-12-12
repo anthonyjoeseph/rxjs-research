@@ -346,13 +346,13 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   ... | f-root px _ | r₁ , r₂ , refl = seat-at σr kp mb xo l se ys mq px rx₀ r₁ r₂ mx (e , ybi) at sp t0
 
   -- The body of `lane-kept`, with the lane's row located.
-  lane-at : ∀ {Q a y₀ x yb} (xo : RO Q (out a)) → RV.Lane op Q a y₀ (out x)
+  lane-keep-at : ∀ {Q a y₀ x yb} (xo : RO Q (out a)) → RV.Lane op Q a y₀ (out x)
           → RV.Lane op Q a yb (out (instEmit (mark begin) (nameOf y₀))) → KeepIn (RV.Lane op Q a) yb y₀ (out x)
           → M (yb ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , instEmit (mark begin) (nameOf y₀)))))
           → M (y₀ ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x))))
           → ∀ rx₀ r₁ r₂ {e₀} → Met M (rx₀ ++ r₁ ++ (y₀ ⊕ [ sub LS.J ] , e₀) ∷ r₂) → (Σ _ λ e → (yb ⊕ [ sub LS.J ] , e) ∈ rx₀)
           → Flat.spent (St rx₀) ≡ false → tot (St rx₀) ≡ 0 → ⊥
-  lane-at {Q} {a} {y₀} {x} {yb} xo l lb kp mb mq rx₀ r₁ r₂ {e₀} mx (e , ybi) sp t0 = oc-total Q rx₀ λ (c₀ , oc₀) →
+  lane-keep-at {Q} {a} {y₀} {x} {yb} xo l lb kp mb mq rx₀ r₁ r₂ {e₀} mx (e , ybi) sp t0 = oc-total Q rx₀ λ (c₀ , oc₀) →
     let Z = y₀ ⊕ [ sub LS.J ]
         nq = nameOf-rl (⊑-snoc⁺ y₀)
         e0 = InvAt.func I-M (proj₁ (run-row∈ mx (∈-++⁺ʳ rx₀ (∈-++⁺ʳ r₁ (here refl))))) mq
@@ -372,7 +372,7 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
             → M (yb ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , instEmit (mark begin) (nameOf y₀)))))
             → M (y₀ ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x)))) → KeptAt (yb ⊕ [ sub LS.J ]) (y₀ ⊕ [ sub LS.J ])
   lane-kept {Q} {a} {y₀} {x} {yb} xo l lb kp mb mq rx₀ mx (e , ybi) {e₀} qi _ sp t0 with ∈-∃++ qi
-  ... | r₁ , r₂ , refl = lane-at xo l lb kp mb mq rx₀ r₁ r₂ mx (e , ybi) sp t0
+  ... | r₁ , r₂ , refl = lane-keep-at xo l lb kp mb mq rx₀ r₁ r₂ mx (e , ybi) sp t0
 
   hot-M : ∀ {h} → Hots env h → Hots env′ h
   hot-M hv = inj₂ (inj₂ (inj₂ (inj₂ hv)))
