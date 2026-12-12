@@ -424,13 +424,14 @@ module CombTrack (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
 
   -- A tracker's row is its binder's annotated row, re-keyed; a drop's
   -- holds no route, and lies past its binder's rows.
-  track-row : ∀ {y i r} → M y (Tr i r) → Report y i r ⊎ (proj₂ r ≡ 0 × Dropped y i)
-  track-row {y} {i} {r} x with watch-rep m Γ (λ i → there (there (there (there (ρ i))))) env′ (λ j → Ann (EnvHeld.bound eh j))
-                             (λ j → Bound.is (EnvHeld.bound eh j)) (sent-track tk env′ m P x)
-  ... | inj₂ l with Drp.drop-under m env′ g₃ Γ 0 ρ′ (λ j → Ann (EnvHeld.bound eh j)) (λ j → Bound.is (EnvHeld.bound eh j)) LT _ l
-  ...   | X , j , e , u , d , o = inj₂ (drops-out m Γ 0 ρ′ env′ l , X , j , sym (trans e (+-identityʳ (pos j))) , u , d , o)
-  track-row {y} {i} {r} x | inj₁ (_ , j , c , a , w , tc , refl , refl , sp , wc) =
-    inj₁ (record { j = j ; idx = sym (+-identityʳ (pos j)) ; ya = c ; a = a ; ann = tc ; held = refl ; J = w ; sits = refl ; spot = sp ; jy = wc })
+  opaque
+    track-row : ∀ {y i r} → M y (Tr i r) → Report y i r ⊎ (proj₂ r ≡ 0 × Dropped y i)
+    track-row {y} {i} {r} x with watch-rep m Γ (λ i → there (there (there (there (ρ i))))) env′ (λ j → Ann (EnvHeld.bound eh j))
+                               (λ j → Bound.is (EnvHeld.bound eh j)) (sent-track tk env′ m P x)
+    ... | inj₂ l with Drp.drop-under m env′ g₃ Γ 0 ρ′ (λ j → Ann (EnvHeld.bound eh j)) (λ j → Bound.is (EnvHeld.bound eh j)) LT _ l
+    ...   | X , j , e , u , d , o = inj₂ (drops-out m Γ 0 ρ′ env′ l , X , j , sym (trans e (+-identityʳ (pos j))) , u , d , o)
+    track-row {y} {i} {r} x | inj₁ (_ , j , c , a , w , tc , refl , refl , sp , wc) =
+      inj₁ (record { j = j ; idx = sym (+-identityʳ (pos j)) ; ya = c ; a = a ; ann = tc ; held = refl ; J = w ; sits = refl ; spot = sp ; jy = wc })
 
   -- A TRACKER SHOWS ITS BINDER'S ANNOTATED ROW past where it reads,
   -- below that row, before a position no failure of the take precedes,

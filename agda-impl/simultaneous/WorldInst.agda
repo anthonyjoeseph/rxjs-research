@@ -25,12 +25,13 @@ private
   shift _ e (f-timer w r) = f-timer w (trans e r)
   shift xy e (f-hot h w eh hy r) = f-hot h w eh (⊑-trans hy xy) (trans e r)
 
-mutual
+opaque
   from⁼ : ∀ {H p y} → W⁼ H p y → From H p y
+  from : ∀ {H p y} → W H p y → From H p y
+
   from⁼ {p = p} here = f-root (⊑-refl p) refl
   from⁼ (inW w) = from w
 
-  from : ∀ {H p y} → W H p y → From H p y
   from (step {x} {l} v _)               = shift (⊑-snoc⁺ x) (instant-⊕ x [ l ]) (from⁼ v)
   from (timer t v lt pl)                = f-timer (timer t v lt pl) refl
   from (join {h} {e} (inj₁ hh) v eh)   = f-hot hh v eh (⊑-refl (h ⊕ [ sub e ])) (instant-⊕ h _)

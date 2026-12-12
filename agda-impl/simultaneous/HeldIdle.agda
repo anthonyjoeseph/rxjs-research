@@ -61,46 +61,47 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE
 
 -- WHERE A RUN OF THE SCAN STOPS IN WHAT ITS SOURCE LAYS OUT: at the
 -- source's end, or inside one step's output, past every earlier step's.
-cut-lay : ∀ {B} op (o : Out B) rx rs₀ {y e} ext → rs₀ ++ (y , e) ∷ ext ≡ outRows op o rx
-        → (Σ _ λ rx₀ → Σ _ λ rx₂ → rx ≡ rx₀ ++ (y , end) ∷ rx₂ × rs₀ ≡ outRows op o rx₀ × e ≡ end)
-        ⊎ Σ _ λ rx₀ → Σ Pos λ q → Σ _ λ x → Σ _ λ rx₂ → Σ _ λ L₀ → Σ _ λ ext′
-          → rx ≡ rx₀ ++ (q , out x) ∷ rx₂ × rs₀ ≡ outRows op o rx₀ ++ L₀
-          × L₀ ++ (y , e) ∷ ext′ ≡ lay q 0 (proj₂ (react op (past op o rx₀) x))
-cut-lay op o []                []          _   ()
-cut-lay op o []                (_ ∷ _)     _   ()
-cut-lay op o ((q , end) ∷ rx)  []          ext refl = inj₁ ([] , rx , refl , refl , refl)
-cut-lay op o ((q , end) ∷ rx)  (_ ∷ [])    _   ()
-cut-lay op o ((q , end) ∷ rx)  (_ ∷ _ ∷ _) _   ()
-cut-lay op o ((q , skip) ∷ rx) rs₀ ext eq with cut-lay op o rx rs₀ ext eq
-... | inj₁ (rx₀ , rx₂ , refl , e₁ , e₂) = inj₁ ((q , skip) ∷ rx₀ , rx₂ , refl , e₁ , e₂)
-... | inj₂ (rx₀ , q′ , x , rx₂ , L₀ , ext′ , refl , e₁ , e₂) = inj₂ ((q , skip) ∷ rx₀ , q′ , x , rx₂ , L₀ , ext′ , refl , e₁ , e₂)
-cut-lay op o ((q , pin r) ∷ rx) rs₀ ext eq with cut-lay op o rx rs₀ ext eq
-... | inj₁ (rx₀ , rx₂ , refl , e₁ , e₂) = inj₁ ((q , pin r) ∷ rx₀ , rx₂ , refl , e₁ , e₂)
-... | inj₂ (rx₀ , q′ , x , rx₂ , L₀ , ext′ , refl , e₁ , e₂) = inj₂ ((q , pin r) ∷ rx₀ , q′ , x , rx₂ , L₀ , ext′ , refl , e₁ , e₂)
-cut-lay op o ((q , out x) ∷ rx) rs₀ {y} {e} ext eq
-  with ++-split rs₀ ((y , e) ∷ ext) (lay q 0 (proj₂ (react op o x))) (outRows op (react op o x) rx) eq
-... | inj₁ ([] , e₁ , e₂) with cut-lay op (react op o x) rx [] ext e₂
-...   | inj₁ (rx₀ , rx₂ , refl , e₃ , e₅) =
-  inj₁ ((q , out x) ∷ rx₀ , rx₂ , refl ,
-        trans (trans (sym (++-identityʳ rs₀)) (sym e₁))
-              (trans (sym (++-identityʳ (lay q 0 (proj₂ (react op o x))))) (cong (lay q 0 (proj₂ (react op o x)) ++_) e₃)) ,
-        e₅)
-...   | inj₂ (rx₀ , q′ , x′ , rx₂ , L₀ , ext′ , refl , e₃ , e₄) =
-  inj₂ ((q , out x) ∷ rx₀ , q′ , x′ , rx₂ , L₀ , ext′ , refl ,
-        trans (trans (sym (++-identityʳ rs₀)) (sym e₁))
-              (trans (sym (++-identityʳ (lay q 0 (proj₂ (react op o x)))))
-                     (trans (cong (lay q 0 (proj₂ (react op o x)) ++_) e₃)
-                            (sym (++-assoc (lay q 0 (proj₂ (react op o x))) (outRows op (react op o x) rx₀) L₀)))) ,
-        e₄)
-cut-lay op o ((q , out x) ∷ rx) rs₀ {y} {e} ext eq | inj₁ ((y′ , e′) ∷ m′ , e₁ , e₂) with ∷-injective e₂
-... | refl , _ = inj₂ ([] , q , x , rx , rs₀ , m′ , refl , refl , sym e₁)
-cut-lay op o ((q , out x) ∷ rx) rs₀ {y} {e} ext eq | inj₂ (m , e₁ , e₂) with cut-lay op (react op o x) rx m ext (sym e₂)
-... | inj₁ (rx₀ , rx₂ , refl , e₃ , e₅) = inj₁ ((q , out x) ∷ rx₀ , rx₂ , refl , trans e₁ (cong (lay q 0 (proj₂ (react op o x)) ++_) e₃) , e₅)
-... | inj₂ (rx₀ , q′ , x′ , rx₂ , L₀ , ext′ , refl , e₃ , e₄) =
-  inj₂ ((q , out x) ∷ rx₀ , q′ , x′ , rx₂ , L₀ , ext′ , refl ,
-        trans e₁ (trans (cong (lay q 0 (proj₂ (react op o x)) ++_) e₃)
-                        (sym (++-assoc (lay q 0 (proj₂ (react op o x))) (outRows op (react op o x) rx₀) L₀))) ,
-        e₄)
+opaque
+  cut-lay : ∀ {B} op (o : Out B) rx rs₀ {y e} ext → rs₀ ++ (y , e) ∷ ext ≡ outRows op o rx
+          → (Σ _ λ rx₀ → Σ _ λ rx₂ → rx ≡ rx₀ ++ (y , end) ∷ rx₂ × rs₀ ≡ outRows op o rx₀ × e ≡ end)
+          ⊎ Σ _ λ rx₀ → Σ Pos λ q → Σ _ λ x → Σ _ λ rx₂ → Σ _ λ L₀ → Σ _ λ ext′
+            → rx ≡ rx₀ ++ (q , out x) ∷ rx₂ × rs₀ ≡ outRows op o rx₀ ++ L₀
+            × L₀ ++ (y , e) ∷ ext′ ≡ lay q 0 (proj₂ (react op (past op o rx₀) x))
+  cut-lay op o []                []          _   ()
+  cut-lay op o []                (_ ∷ _)     _   ()
+  cut-lay op o ((q , end) ∷ rx)  []          ext refl = inj₁ ([] , rx , refl , refl , refl)
+  cut-lay op o ((q , end) ∷ rx)  (_ ∷ [])    _   ()
+  cut-lay op o ((q , end) ∷ rx)  (_ ∷ _ ∷ _) _   ()
+  cut-lay op o ((q , skip) ∷ rx) rs₀ ext eq with cut-lay op o rx rs₀ ext eq
+  ... | inj₁ (rx₀ , rx₂ , refl , e₁ , e₂) = inj₁ ((q , skip) ∷ rx₀ , rx₂ , refl , e₁ , e₂)
+  ... | inj₂ (rx₀ , q′ , x , rx₂ , L₀ , ext′ , refl , e₁ , e₂) = inj₂ ((q , skip) ∷ rx₀ , q′ , x , rx₂ , L₀ , ext′ , refl , e₁ , e₂)
+  cut-lay op o ((q , pin r) ∷ rx) rs₀ ext eq with cut-lay op o rx rs₀ ext eq
+  ... | inj₁ (rx₀ , rx₂ , refl , e₁ , e₂) = inj₁ ((q , pin r) ∷ rx₀ , rx₂ , refl , e₁ , e₂)
+  ... | inj₂ (rx₀ , q′ , x , rx₂ , L₀ , ext′ , refl , e₁ , e₂) = inj₂ ((q , pin r) ∷ rx₀ , q′ , x , rx₂ , L₀ , ext′ , refl , e₁ , e₂)
+  cut-lay op o ((q , out x) ∷ rx) rs₀ {y} {e} ext eq
+    with ++-split rs₀ ((y , e) ∷ ext) (lay q 0 (proj₂ (react op o x))) (outRows op (react op o x) rx) eq
+  ... | inj₁ ([] , e₁ , e₂) with cut-lay op (react op o x) rx [] ext e₂
+  ...   | inj₁ (rx₀ , rx₂ , refl , e₃ , e₅) =
+    inj₁ ((q , out x) ∷ rx₀ , rx₂ , refl ,
+          trans (trans (sym (++-identityʳ rs₀)) (sym e₁))
+                (trans (sym (++-identityʳ (lay q 0 (proj₂ (react op o x))))) (cong (lay q 0 (proj₂ (react op o x)) ++_) e₃)) ,
+          e₅)
+  ...   | inj₂ (rx₀ , q′ , x′ , rx₂ , L₀ , ext′ , refl , e₃ , e₄) =
+    inj₂ ((q , out x) ∷ rx₀ , q′ , x′ , rx₂ , L₀ , ext′ , refl ,
+          trans (trans (sym (++-identityʳ rs₀)) (sym e₁))
+                (trans (sym (++-identityʳ (lay q 0 (proj₂ (react op o x)))))
+                       (trans (cong (lay q 0 (proj₂ (react op o x)) ++_) e₃)
+                              (sym (++-assoc (lay q 0 (proj₂ (react op o x))) (outRows op (react op o x) rx₀) L₀)))) ,
+          e₄)
+  cut-lay op o ((q , out x) ∷ rx) rs₀ {y} {e} ext eq | inj₁ ((y′ , e′) ∷ m′ , e₁ , e₂) with ∷-injective e₂
+  ... | refl , _ = inj₂ ([] , q , x , rx , rs₀ , m′ , refl , refl , sym e₁)
+  cut-lay op o ((q , out x) ∷ rx) rs₀ {y} {e} ext eq | inj₂ (m , e₁ , e₂) with cut-lay op (react op o x) rx m ext (sym e₂)
+  ... | inj₁ (rx₀ , rx₂ , refl , e₃ , e₅) = inj₁ ((q , out x) ∷ rx₀ , rx₂ , refl , trans e₁ (cong (lay q 0 (proj₂ (react op o x)) ++_) e₃) , e₅)
+  ... | inj₂ (rx₀ , q′ , x′ , rx₂ , L₀ , ext′ , refl , e₃ , e₄) =
+    inj₂ ((q , out x) ∷ rx₀ , q′ , x′ , rx₂ , L₀ , ext′ , refl ,
+          trans e₁ (trans (cong (lay q 0 (proj₂ (react op o x)) ++_) e₃)
+                          (sym (++-assoc (lay q 0 (proj₂ (react op o x))) (outRows op (react op o x) rx₀) L₀))) ,
+          e₄)
 
 -- WHAT THE SOURCE MEETS, LAID OUT, IS MET OF THE SCANNED STREAM: the scan
 -- meets its source's rows, each folded, and the each lays every fold's

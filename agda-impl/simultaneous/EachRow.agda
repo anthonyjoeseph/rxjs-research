@@ -9,10 +9,12 @@ open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.Maybe using (just; nothing)
 open import Data.Product using (Σ; _×_; _,_)
+open import Data.Sum using (_⊎_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans)
 
 open import Tree using (mergeᶠ; connected)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
+open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_)
+open import simultaneous.CombSent using (module EachAt)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; hot; enter; DenEnv; module Op; out; end; Few; _≺_; at-out; on-out)
 open import denotation.Laws.Worlds using (Lawful; ⊕-assoc)
@@ -55,6 +57,13 @@ each-end : ∀ m {Θ A B} (t₂ : EmissionSet (IE B)) (t₁ : EmissionSet (IE A)
          → enter (ev m (each valuesOf (connected (there (here refl)))) (hot t₂ ∷ hot t₁ ∷ env₀)) p (c ⊕ [ sub p ]) end
 each-end nothing  t₂ t₁ env₀ L p tc pc fc = VR.vals-end t₁ L p tc pc fc refl
 each-end (just _) t₂ t₁ env₀ L p tc pc fc = VR.vals-end t₁ L p tc pc fc refl
+
+-- THE READING ENDS one `sub` below an end of the outer, or at once.
+each-ended : ∀ m {Θ A B} (t₂ : EmissionSet (IE B)) (t₁ : EmissionSet (IE A)) (env₀ : DenEnv Θ) → Lawful t₁ → ∀ p {c}
+           → enter (ev m (each valuesOf (connected (there (here refl)))) (hot t₂ ∷ hot t₁ ∷ env₀)) p c end
+           → (Σ Pos λ y → t₁ y end × c ≡ y ⊕ [ sub p ]) ⊎ c ≡ p ⊕ [ last ]
+each-ended nothing  t₂ t₁ env₀ L p = EachAt.each-ends valuesOf t₁ L p
+each-ended (just _) t₂ t₁ env₀ L p = EachAt.each-ends valuesOf t₁ L p
 
 -- WHERE THE OUTER'S VALUES PRECEDE ITS ENDS, THE READING'S DO.
 each-before : ∀ m {Θ A B} (t₂ : EmissionSet (IE B)) (t₁ : EmissionSet (IE A)) (env₀ : DenEnv Θ) → Lawful t₁

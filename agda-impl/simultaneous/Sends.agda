@@ -162,3 +162,12 @@ mutual
   w⁼-in : ∀ {H p q y} → W⁼ H p q → W⁼ H q y → W⁼ H p y
   w⁼-in pq here    = pq
   w⁼-in pq (inW w) = inW (w-in pq w)
+
+-- A ROW A SUBSCRIPTION MAY CALL ITS OWN: one of its own world, or one
+-- under no row of `B`.
+OwnRow : (Pos → Set) → Pos → Pos → Set
+OwnRow B p y = W (λ _ → ⊥) p y ⊎ (∀ {h} → B h → h ⊑ y → ⊥)
+
+own-in : ∀ {B p q y} → W⁼ (λ _ → ⊥) p q → OwnRow B q y → OwnRow B p y
+own-in pq (inj₁ w) = inj₁ (w-in pq w)
+own-in pq (inj₂ o) = inj₂ o

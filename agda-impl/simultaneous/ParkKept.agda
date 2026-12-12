@@ -1,7 +1,7 @@
 {-# OPTIONS --guardedness #-}
 
 -- A BEGIN KEPT UP TO A ROW STAYS KEPT PAST IT WHILE A CONNECT PARKS THE
--- INSTANT (`park-kept`).  The scan's counters run out, live, only past a
+-- INSTANT OR THE SCAN COUNTS A ROUTE (`park-kept`).  The scan's counters run out, live, only past a
 -- last drop no connect holds (`simultaneous.FlatDrop`): the parked stretch
 -- puts the row past any such drop, the keep puts the begin past it too,
 -- and a run past a drop sends no begin, so meets none
@@ -17,7 +17,7 @@ open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.List.Properties using (++-assoc)
 open import Data.Maybe using (Maybe; just)
 open import Data.Nat using (ℕ)
-open import Data.Bool using (true; false)
+open import Data.Bool using (false)
 open import Data.Product using (Σ; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥)
@@ -36,7 +36,7 @@ open import simultaneous.Layers using () renaming (run-row to run-row∈)
 open import simultaneous.ScanPast using (run-catch)
 open import simultaneous.Routed using (Held; Early; Placed; nameOf)
 open import simultaneous.InstEmit using (instEmit; mark; begin)
-open import simultaneous.FlatSim using (NoCB)
+open import simultaneous.FlatSim using (NoCB; tot)
 open import simultaneous.FlatDrop using (Drop; last-drop′)
 open import simultaneous.HeldComb using (ev; past; init)
 open import simultaneous.HeldIdle using (past-++)
@@ -73,11 +73,13 @@ module ParkKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   open KeptComb m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (St)
   open OwnKeep m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ TO tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (KeptAt)
 
-  -- A connect in scope holds the instant at every cut holding a row,
-  -- ahead of another's, the scan at the instant and unspent.
-  Holding : Pos → Pos → Set
-  Holding t q = ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → (Σ _ λ e → (t , e) ∈ rx₀) → ∀ {e₀} → (q , e₀) ∈ rest
-            → Flat.at (St rx₀) ≡ nameOf q → Flat.spent (St rx₀) ≡ false → anyHolds (Flat.at (St rx₀)) (Flat.live (St rx₀)) ≡ true
+  -- At every cut holding a row, ahead of another's, the scan at the
+  -- instant and unspent, a connect in scope holds the instant or the scan
+  -- counts a route.
+  Keeping : Pos → Pos → Set
+  Keeping t q = ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → (Σ _ λ e → (t , e) ∈ rx₀) → ∀ {e₀} → (q , e₀) ∈ rest
+              → Flat.at (St rx₀) ≡ nameOf q → Flat.spent (St rx₀) ≡ false → anyHolds (Flat.at (St rx₀)) (Flat.live (St rx₀)) ≡ false
+              → tot (St rx₀) ≡ 0 → ⊥
 
   -- A begin keeps every row before it: no cut holds the begin ahead of one.
   kept-after : ∀ {qb t} → t ≺ qb → KeptAt qb t
@@ -88,7 +90,7 @@ module ParkKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       mx′ = subst (Met M) (trans (cong (rx₀ ++_) (proj₂ (proj₂ (∈-∃++ ti)))) (sym (++-assoc rx₀ (proj₁ (∈-∃++ ti)) _))) mx
 
   park-kept : ∀ {qb br n t xt q} → M qb (out (just (inj₁ (br , instEmit (mark begin) n)))) → M t (out xt) → t ≺ q → nameOf t ≡ nameOf q
-            → KeptAt qb t → Holding t q → KeptAt qb q
+            → KeptAt qb t → Keeping t q → KeptAt qb q
   park-kept {qb} {br} {n} {t} {xt} {q} mb mt tq nt kt pk rx₀ {rest} mx (e , bi) {e₀} qi at sp t0 =
     split (last-drop′ op init rx₀ (nameOf q) nc at sp t0)
     where
@@ -137,8 +139,5 @@ module ParkKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
           side (inj₂ b′) _ = begin-free op (past op init d₀) d₀′ (λ i → ne₁ (∈-++⁺ʳ d₀ i)) nb sp′ b′
           side (inj₁ b₀) (inj₂ tr) = kt d₀ md (_ , b₀) (∈-++⁺ʳ d₀′ (subst (λ l → (t , proj₁ ti) ∈ l) (sym eqr) (∈-++⁺ˡ tr))) t-at spD t0D
           side (inj₁ b₀) (inj₁ td) =
-            [ (λ t₀ → f≢t (trans (sym dr) (pk d₀ md (_ , t₀) (∈-++⁺ʳ d₀′ qi) atD spD)))
+            [ (λ t₀ → pk d₀ md (_ , t₀) (∈-++⁺ʳ d₀′ qi) atD spD dr t0D)
             , (λ t₁ → kt d₀ md (_ , b₀) (∈-++⁺ˡ t₁) t-at spD t0D) ]′ (∈-++⁻ d₀ td)
-            where
-              f≢t : false ≡ true → ⊥
-              f≢t ()

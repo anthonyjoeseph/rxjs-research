@@ -89,25 +89,27 @@ Rise N rs = Σ _ λ u → Σ Pos λ p″ → Σ _ λ w → rs ≡ u ++ (p″ , o
 rise-cons : ∀ {B} N (r : Pos × Ev (IE B)) {rs} → from (N , 0) (r ∷ []) ≡ (N , 0) → Rise N rs → Rise N (r ∷ rs)
 rise-cons N r f₁ (u , p″ , w , refl , fu) = r ∷ u , p″ , w , refl , trans (from-++ (N , 0) (r ∷ []) u) (trans (cong (λ c → from c u) f₁) fu)
 
-first-rise : ∀ {B} N (rs : List (Pos × Ev (IE B))) → (∀ {p n} → (p , out (instEmit (mark begin) n)) ∈ rs → n ≡ N)
-           → ¬ proj₂ (from (N , 0) rs) ≡ 0 → Rise N rs
-first-rise N [] nb nz = ⊥-elim (nz refl)
-first-rise N ((p , end) ∷ rs)   nb nz = rise-cons N _ refl (first-rise N rs (λ i → nb (there i)) nz)
-first-rise N ((p , skip) ∷ rs)  nb nz = rise-cons N _ refl (first-rise N rs (λ i → nb (there i)) nz)
-first-rise N ((p , pin _) ∷ rs) nb nz = rise-cons N _ refl (first-rise N rs (λ i → nb (there i)) nz)
-first-rise N ((p , out x) ∷ rs) nb nz with quiet-step (N , 0) x
-... | inj₁ (n , refl) = [] , p , rs , cong (λ n′ → (p , out (instEmit (mark begin) n′)) ∷ rs) (nb (here refl)) , refl
-... | inj₂ (e₁ , e₂) =
-  rise-cons N _ (cong₂ _,_ e₁ (e₂ refl))
-    (first-rise N rs (λ i → nb (there i)) (λ z → nz (subst (λ c → proj₂ (from c rs) ≡ 0) (sym (cong₂ _,_ e₁ (e₂ refl))) z)))
+opaque
+  first-rise : ∀ {B} N (rs : List (Pos × Ev (IE B))) → (∀ {p n} → (p , out (instEmit (mark begin) n)) ∈ rs → n ≡ N)
+             → ¬ proj₂ (from (N , 0) rs) ≡ 0 → Rise N rs
+  first-rise N [] nb nz = ⊥-elim (nz refl)
+  first-rise N ((p , end) ∷ rs)   nb nz = rise-cons N _ refl (first-rise N rs (λ i → nb (there i)) nz)
+  first-rise N ((p , skip) ∷ rs)  nb nz = rise-cons N _ refl (first-rise N rs (λ i → nb (there i)) nz)
+  first-rise N ((p , pin _) ∷ rs) nb nz = rise-cons N _ refl (first-rise N rs (λ i → nb (there i)) nz)
+  first-rise N ((p , out x) ∷ rs) nb nz with quiet-step (N , 0) x
+  ... | inj₁ (n , refl) = [] , p , rs , cong (λ n′ → (p , out (instEmit (mark begin) n′)) ∷ rs) (nb (here refl)) , refl
+  ... | inj₂ (e₁ , e₂) =
+    rise-cons N _ (cong₂ _,_ e₁ (e₂ refl))
+      (first-rise N rs (λ i → nb (there i)) (λ z → nz (subst (λ c → proj₂ (from c rs) ≡ 0) (sym (cong₂ _,_ e₁ (e₂ refl))) z)))
 
 -- A begin the scan reads is sent alone, or not at all: not when the
 -- instant's routes are over.
-begun-view : ∀ {B} b n (s : Flat Pos) → proj₂ (begun {B} b n s) ≡ []
-           ⊎ (proj₂ (begun {B} b n s) ≡ instEmit (mark begin) n ∷ [] × (does (n ≟ᵖ Flat.at s) ∧ Flat.spent s) ≡ false)
-begun-view b n s with does (n ≟ᵖ Flat.at s) ∧ Flat.spent s
-... | true  = inj₁ refl
-... | false = inj₂ (refl , refl)
+opaque
+  begun-view : ∀ {B} b n (s : Flat Pos) → proj₂ (begun {B} b n s) ≡ []
+             ⊎ (proj₂ (begun {B} b n s) ≡ instEmit (mark begin) n ∷ [] × (does (n ≟ᵖ Flat.at s) ∧ Flat.spent s) ≡ false)
+  begun-view b n s with does (n ≟ᵖ Flat.at s) ∧ Flat.spent s
+  ... | true  = inj₁ refl
+  ... | false = inj₂ (refl , refl)
 
 -- What lies before a row of a step laying out one row is nothing of the step's.
 single-lay : ∀ {X : Set} (L₀ : List X) {u v ext} → L₀ ++ u ∷ ext ≡ v ∷ [] → L₀ ≡ []
@@ -137,12 +139,13 @@ module CombShut (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   full = comb-in m op src env′ P g₃ ok₃
 
   -- A value the scan reads is a lane's: the outer's open, the closer's close.
-  value-lane : ∀ {y b′ a j} → M y (out (just (inj₁ (b′ , instEmit (value a) j)))) → b′ ≡ laneB
-  value-lane {b′ = laneB} x = refl
-  value-lane {b′ = outerB} x with m-rows x tt
-  ... | outer _ eq = ⊥-elim (open-value eq)
-  value-lane {b′ = closeB} x with m-rows x tt
-  ... | close y = ⊥-elim (closing-value (close-marks y))
+  opaque
+    value-lane : ∀ {y b′ a j} → M y (out (just (inj₁ (b′ , instEmit (value a) j)))) → b′ ≡ laneB
+    value-lane {b′ = laneB} x = refl
+    value-lane {b′ = outerB} x with m-rows x tt
+    ... | outer _ eq = ⊥-elim (open-value eq)
+    value-lane {b′ = closeB} x with m-rows x tt
+    ... | close y = ⊥-elim (closing-value (close-marks y))
 
   -- No closer's begin before a row of the source.
   nc-of : ∀ rx₁ {q e rx₂} → Met M (rx₁ ++ (q , e) ∷ rx₂) → ∀ {q′ x} → (q′ , out x) ∈ rx₁ → NoCB x

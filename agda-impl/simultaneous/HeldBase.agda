@@ -37,7 +37,7 @@ open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-trac
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
 open import simultaneous.HeldConnect using (early-inst)
 open import denotation.Laws using (inv-⟦⟧; inv-approx)
-open import denotation.Laws.Worlds using (Ok; InvD; Lawful; _∪ʰ_)
+open import denotation.Laws.Worlds using (Ok; InvD; Lawful; _∪ʰ_; Real)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import Data.Empty using (⊥)
 open import Data.List.Relation.Unary.Any using (here; there)
@@ -101,9 +101,9 @@ open import simultaneous.ColdShape using (ColdRow; now-value; now-end; step-begi
 open import simultaneous.ColdBegin using (same-≺)
 open import simultaneous.ColdRuns using (quiet-fold)
 open import denotation.Laws.HotInv using (lawful-hot)
-open import simultaneous.InvReads using (inv-iff)
+open import simultaneous.InvReads using (inv-iff; inv-evʳ; elab-reads)
 open import simultaneous.Sends using (Shape; sh-mark; sh-skip; sh-pin; shape; ashape; NoWrap; Derives; d-same; d-value; d-end;
-  d-none; d-mark; Sort; plain-sort; own-clear; begin?; Wrap; Ender)
+  d-none; d-mark; Sort; plain-sort; own-clear; begin?; Wrap; Ender; OwnRow)
 open import Relation.Nullary using (yes; no)
 open import Data.Sum using ([_,_]′)
 
@@ -312,7 +312,7 @@ record EnvHeld {Γ Δ} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env :
     -- lies strictly below.
     sends : ∀ {X} (i : X ∈ Γ) (S : Sort)
           → (∀ {Y} (j : Y ∈ Γ) → Outer i j → ∀ {y e} → Ann (bound j) y e → Sort.Fit S y (ashape e))
-          → (∀ {y} s → NoWrap s → W (λ _ → ⊥) (Bound.at (bound i)) y → Sort.Fit S y s)
+          → (∀ {y} s → NoWrap s → OwnRow (Outside Γ (λ j → Rows (bound j)) i) (Bound.at (bound i)) y → Sort.Fit S y s)
           → (∀ {w y} → (∀ {h} → Outside Γ (λ j → Rows (bound j)) i h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y)
           → ∀ {y e} → Ann (bound i) y e → Sort.Fit S y (ashape e)
     -- A BINDER'S BEGIN OF A BINDER TIMER'S INSTANT, outside the exempt
@@ -426,7 +426,7 @@ FirstD {env = env} eh d = ∀ p → Ok (Hots env) p → Fresh eh p → Early p �
 SendsD : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → ∀ {A} → Den (IE A) → Set₁
 SendsD {Γ} {env = env} eh d = ∀ (S : Sort) p → Ok (Hots env) p → Fresh eh p → Early p
   → (∀ {X} (j : X ∈ Γ) {y e} → Ann (EnvHeld.bound eh j) y e → Sort.Fit S y (ashape e))
-  → (∀ {y} s → NoWrap s → W (λ _ → ⊥) p y → Sort.Fit S y s)
+  → (∀ {y} s → NoWrap s → OwnRow (Binders Γ (λ j → Rows (EnvHeld.bound eh j))) p y → Sort.Fit S y s)
   → (∀ {w y} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y)
   → ∀ {y e} → enter d p y e → Sort.Fit S y (shape e)
 
@@ -454,8 +454,9 @@ echo-of {Γ} eh i k {h} hb nh off {e = e} a hy =
     bo : ∀ {Y} (j : Y ∈ Γ) → Outer i j → ∀ {y e} → Ann (EnvHeld.bound eh j) y e → h ⊑ y → FitsS k (ashape e)
     bo j o {e = e′} a′ hy′ = fits-or k e′ λ nf → off (outer-in Γ (Off (λ j′ → Ann (EnvHeld.bound eh j′)) k h) i j o (e′ , a′ , hy′ , nf))
 
-    own : ∀ {y} s → NoWrap s → W (λ _ → ⊥) (Bound.at (EnvHeld.bound eh i)) y → h ⊑ y → FitsS k s
-    own _ _ w hw = ⊥-elim (own-clear (proj₂ (Bound.ok (EnvHeld.bound eh i))) (EnvHeld.outside eh i hb) nh w hw)
+    own : ∀ {y} s → NoWrap s → OwnRow (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) i) (Bound.at (EnvHeld.bound eh i)) y → h ⊑ y → FitsS k s
+    own _ _ (inj₁ w) hw = ⊥-elim (own-clear (proj₂ (Bound.ok (EnvHeld.bound eh i))) (EnvHeld.outside eh i hb) nh w hw)
+    own _ _ (inj₂ o) hw = ⊥-elim (o hb hw)
 
 -- A BINDER SENDS NO TOP-LEVEL MARK: nor do the ones outside it.
 plain-of : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) {X} (i : X ∈ Γ)
@@ -640,35 +641,35 @@ record IH (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X �
     own    : ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → OwnD eh (ev m (elab ρ o) env)
     own-held : ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → OwnHD eh (ev m (elab ρ o) env)
 
--- A COLD'S TIMER ROWS LIE IN ITS OWN WORLD: each fired instant's timer
--- was set at a row of the cold's own world, its subscribe burst or an
--- earlier fired instant.
-postulate
-  cold-world : ∀ m {Δ A} (c : Timeline A) (env : DenEnv Δ) p {y e} → enter (ev m (coldˢ c) env) p y e → CFresh p (instant y)
-             → W (λ _ → ⊥) p y
+-- A COLD'S ROWS LIE IN ITS OWN WORLD: it reads no hot, so its world is
+-- its world under none.
+cold-world : ∀ m {Δ A} (c : Timeline A) (env : DenEnv Δ) p → Real p → ∀ {y e} → enter (ev m (coldˢ c) env) p y e → W (λ _ → ⊥) p y
+cold-world m c env p rp x =
+  InvAt.world (inv-evʳ m {H = λ _ → ⊥} (coldˢ c) env (λ _ → ⊥) (λ n → elab-reads n {Γ = []} (λ ()) (cold c) (λ _ → ⊥) (λ ())) (λ _ ())
+                 p (rp , λ ())) x
 
 -- A ROW UNDER A PLAIN STEP OF A SUBSCRIPTION IS ITS OWN: no binder row
 -- lies below a world row.
 own-burst : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) (S : Sort) p → Ok (Hots env) p
-          → (∀ {y} s → NoWrap s → W (λ _ → ⊥) p y → Sort.Fit S y s)
+          → (∀ {y} s → NoWrap s → OwnRow (Binders Γ (λ j → Rows (EnvHeld.bound eh j))) p y → Sort.Fit S y s)
           → (∀ {w y} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y)
           → ∀ {l} zs {s} → Plain l → NoWrap s → Sort.Fit S (p ⊕ (l ∷ zs)) s
 own-burst eh S p ok own cl {l} zs pl nw =
   Sort.down S (cl λ {h} hb wh _ → ⊥-elim (proj₂ ok (Binds.bh-env eh hb) (step here pl) (⊑-inside {p ⊕ [ l ]} {h} wh)))
-    (own _ nw (step here pl)) (zs , sym (⊕-assoc p [ l ] zs))
+    (own _ nw (inj₁ (step here pl))) (zs , sym (⊕-assoc p [ l ] zs))
 
 -- A COLD'S ROW IS ITS OWN: in its subscribe burst, or in its own world.
 cold-fit : ∀ m {Γ Δ A} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} (c : Timeline A) (env : DenEnv Δ) {cs} (eh : EnvHeld ρ env cs) (S : Sort) p
          → Ok (Hots env) p
-         → (∀ {y} s → NoWrap s → W (λ _ → ⊥) p y → Sort.Fit S y s)
+         → (∀ {y} s → NoWrap s → OwnRow (Binders Γ (λ j → Rows (EnvHeld.bound eh j))) p y → Sort.Fit S y s)
          → (∀ {w y} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y)
          → ∀ {y e} → enter (ev m (coldˢ c) env) p y e → ColdRow p y e → Sort.Fit S y (shape e)
 cold-fit m c env eh S p ok own cl x (now-value pl zs) = own-burst eh S p ok own cl zs pl tt
 cold-fit m c env eh S p ok own cl x (now-end pl zs)   = own-burst eh S p ok own cl zs pl tt
-cold-fit m c env eh S p ok own cl x (step-begin f)    = own _ (λ ()) (cold-world m c env p x f)
-cold-fit m c env eh S p ok own cl x (step-value f)    = own _ tt (cold-world m c env p x f)
-cold-fit m c env eh S p ok own cl x (step-over f)     = own _ (λ ()) (cold-world m c env p x f)
-cold-fit m c env eh S p ok own cl x (step-end f)      = own _ tt (cold-world m c env p x f)
+cold-fit m c env eh S p ok own cl x (step-begin _)    = own _ (λ ()) (inj₁ (cold-world m c env p (proj₁ ok) x))
+cold-fit m c env eh S p ok own cl x (step-value _)    = own _ tt (inj₁ (cold-world m c env p (proj₁ ok) x))
+cold-fit m c env eh S p ok own cl x (step-over _)     = own _ (λ ()) (inj₁ (cold-world m c env p (proj₁ ok) x))
+cold-fit m c env eh S p ok own cl x (step-end _)      = own _ tt (inj₁ (cold-world m c env p (proj₁ ok) x))
 
 -- EACH FORMER SENDS ROWS OF EVERY SORT its children send: a row it
 -- shows is its own, a read binder's, or derived from a child's.
@@ -736,11 +737,11 @@ of-nw p xs skip                         x = tt
 of-nw p xs end                          x = tt
 of-nw p xs (pin _)                      x = tt
 
-of-sends : ∀ {A} (S : Sort) p (xs : List A) → (∀ {y} s → NoWrap s → W (λ _ → ⊥) p y → Sort.Fit S y s)
+of-sends : ∀ {A B} (S : Sort) p (xs : List A) → (∀ {y} s → NoWrap s → OwnRow B p y → Sort.Fit S y s)
          → ∀ {y e} → InE (ofᴱ p 0 (L.map (λ x → instEmit (value x) root) xs)) y e → Sort.Fit S y (shape e)
 of-sends S p xs own {e = e} x with of-idx p 0 _ x | of-nw p xs e x
-... | inj₁ (_ , _ , refl) | nw = own (shape e) nw (step here plain-ix)
-... | inj₂ refl           | nw = own (shape e) nw (step here plain-last)
+... | inj₁ (_ , _ , refl) | nw = own (shape e) nw (inj₁ (step here plain-ix))
+... | inj₂ refl           | nw = own (shape e) nw (inj₁ (step here plain-last))
 
 -- WHAT EACH FORMER OWNS of a held binder's instant, from its source's.
 -- A STREAM WHOSE ROWS OF ITS INSTANT LIE A PLAIN STEP BELOW IT OWNS
@@ -782,13 +783,13 @@ held-empty : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) 
 held-empty nothing  ρ = ih (λ env cs g eh p ok fr ep → Quiet.held _ p cs ep (λ { (at-end , _) _ → [ last ] , refl }) λ { (() , _) })
                           (λ env cs g eh p ok fr ep → Fit.placed (emptyE nothing env (fresh-adm eh) p ok fr ep))
                           (λ env cs g eh p ok fr ep → Quiet.first (enter (ev nothing (elab ρ empty) env) p) p cs ep (λ { (at-end , _) _ → [ last ] , refl }) (λ { (() , _) }) eh)
-                          (λ env cs g eh S p ok fr ep bd own cl → λ { (at-end , _) → own _ tt (step here plain-last) })
+                          (λ env cs g eh S p ok fr ep bd own cl → λ { (at-end , _) → own _ tt (inj₁ (step here plain-last)) })
                           (λ env cs g eh → own-empty nothing ρ env cs eh)
                           (λ env cs g eh → own-held-empty nothing ρ env cs eh)
 held-empty (just n) ρ = ih (λ env cs g eh p ok fr ep → Quiet.held _ p cs ep (λ { (at-end , _) _ → [ last ] , refl }) λ { (() , _) })
                           (λ env cs g eh p ok fr ep → Fit.placed (emptyE (just n) env (fresh-adm eh) p ok fr ep))
                           (λ env cs g eh p ok fr ep → Quiet.first (enter (ev (just n) (elab ρ empty) env) p) p cs ep (λ { (at-end , _) _ → [ last ] , refl }) (λ { (() , _) }) eh)
-                          (λ env cs g eh S p ok fr ep bd own cl → λ { (at-end , _) → own _ tt (step here plain-last) })
+                          (λ env cs g eh S p ok fr ep bd own cl → λ { (at-end , _) → own _ tt (inj₁ (step here plain-last)) })
                           (λ env cs g eh → own-empty (just n) ρ env cs eh)
                           (λ env cs g eh → own-held-empty (just n) ρ env cs eh)
 

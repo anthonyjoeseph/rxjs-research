@@ -288,16 +288,17 @@ module LaneRoutes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE 
   open-at {x = instEmit (value a) n′} σc refl refl = _ , a , n′ , σc , refl , refl , refl
   open-at {x = instEmit (mark _) _}   σc _    refl = ⊥-elim (open-routing (Held.routing H₁ (proj₁ σc)))
 
-  open-row : ∀ {rx} → Met M rx → ∀ {k b n} → (k , out (just (inj₁ (b , instEmit (mark outerOpen) n)))) ∈ rx
-           → Σ Pos λ c → Σ A λ a → Σ _ λ n′ → σ₁ c (out (instEmit (value a) n′)) × k ≡ c ⊕ [ sub OS.J ] × b ≡ outerB × n ≡ n′
-  open-row mt {b = laneB} i with lane-sent (proj₁ (run-row∈ mt i))
-  ... | _ , _ , σc , _ = ⊥-elim (σ₃-open σc)
-  open-row mt {b = closeB} i with close-sent (proj₁ (run-row∈ mt i))
-  ... | _ , _ , cx , _ = ⊥-elim (closing-mark (close-marks cx) (λ ()) (λ ()))
-  open-row {rx} mt {b = outerB} i =
-    let (rs , pr , run , _) = OS.run′ (subst (λ d → Run (enter d P) nothing rx) (src-op tk env′ m) mt)
-        (c′ , x , k≡ , j , hx) = bproj-memʰ pr i
-    in open-at (proj₁ (run-row∈ run j)) k≡ hx
+  opaque
+    open-row : ∀ {rx} → Met M rx → ∀ {k b n} → (k , out (just (inj₁ (b , instEmit (mark outerOpen) n)))) ∈ rx
+             → Σ Pos λ c → Σ A λ a → Σ _ λ n′ → σ₁ c (out (instEmit (value a) n′)) × k ≡ c ⊕ [ sub OS.J ] × b ≡ outerB × n ≡ n′
+    open-row mt {b = laneB} i with lane-sent (proj₁ (run-row∈ mt i))
+    ... | _ , _ , σc , _ = ⊥-elim (σ₃-open σc)
+    open-row mt {b = closeB} i with close-sent (proj₁ (run-row∈ mt i))
+    ... | _ , _ , cx , _ = ⊥-elim (closing-mark (close-marks cx) (λ ()) (λ ()))
+    open-row {rx} mt {b = outerB} i =
+      let (rs , pr , run , _) = OS.run′ (subst (λ d → Run (enter d P) nothing rx) (src-op tk env′ m) mt)
+          (c′ , x , k≡ , j , hx) = bproj-memʰ pr i
+      in open-at (proj₁ (run-row∈ run j)) k≡ hx
 
   module QL = Count _≟ᵖ_ (rowKind markQue op) (λ q → Σ A λ a → RO q (out a)) OpenMark (LaneMark laneStart) que
 
@@ -341,6 +342,21 @@ module LaneRoutes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE 
   cut-row mt {_ , skip} i ()
   cut-row mt {_ , pin _} i ()
 
+  -- A row of a run's prefix bounded with the prefix.
+  row-under : ∀ {R : Set} {r₁ : List (Pos × R)} {x w} → x ∈ r₁ → (∀ {k e} → (k , e) ∈ r₁ → k ≺ w) → proj₁ x ≺ w
+  row-under i bl = bl i
+
+  -- A LANE ROW PAST A SWITCH'S CUT LIES PAST THE CUT VALUE'S OPENING:
+  -- not inside the outer value's lane, and not under the cut.
+  cut-later : op ≡ switchᶠ → ∀ {c x v} → σ₁ c (out x) → M (c ⊕ [ sub OS.J ]) (out v)
+            → ∀ {y b} → σ₃ y (out b) → (c ⊕ [ sub OS.J ]) ≺ (y ⊕ [ sub LS.J ]) → ro-at c ≺ y
+  cut-later op≡ {c} {x} {v} σc mc {y} σy cj =
+    [ (λ le → [ (λ xy → ⊥-elim (lane-in-outer op≡ σc σy xy le))
+              , (λ yx → ⊥-elim (≺-irrefl {c ⊕ [ sub OS.J ]} (≺-≼-≺ {c ⊕ [ sub OS.J ]} {y ⊕ [ sub LS.J ]} {c ⊕ [ sub OS.J ]} cj
+                      (lane-under σy (subst (λ d → enter d P (c ⊕ [ sub OS.J ]) (out v)) (src-op tk env′ m) mc) yx)))) ]′
+              (≼-or-≻ (c ⊕ [ sub OS.J ]) y))
+    , (λ lt → lt) ]′ (≼-or-≻ y (ro-at c))
+
   -- A SWITCH'S ARRIVAL THE SCAN MEETS PAST A LANE'S START IS A LATER
   -- VALUE'S, before every lane row the scan meets next.
   switch-cut : op ≡ switchᶠ → ∀ r₁ {W} → Met M (r₁ ++ W) → ∀ {q} → AC.CutIn [] r₁ q
@@ -350,7 +366,7 @@ module LaneRoutes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE 
   ... | x₀ , i₀ , (a , y₀ , n , xo , refl , l) | xc , ic , kc with ∈-∃++ ic
   ...   | ys₁ , ys₂ , refl with cut-row (run-prefix r₁ mt) (subst (xc ∈_) (sym r≡) (∈-++⁺ʳ xs (∈-++⁺ʳ ys₁ (here refl))))
                                (subst (λ o′ → rowKind markAct o′ xc ≡ kCut) op≡ kc)
-  ...     | c , a′ , n′ , σc , pc , v , mc = ro-at c , a′ , ro-of σc , q≺ , later
+  ...     | c , a′ , n′ , σc , pc , v , mc = ro-at c , a′ , ro-of σc , q≺ , λ σy bl → cut-later op≡ σc mc σy (subst (_≺ _) pc (row-under xi bl))
     where
       eqL : r₁ ++ W ≡ (xs ++ ys₁) ++ xc ∷ (ys₂ ++ W)
       eqL = regroup r₁ W xs ys₁ xc ys₂ r≡
@@ -362,22 +378,13 @@ module LaneRoutes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE 
       q≺y₀ = ≺-trans {q} {q ⊕ [ ix 1 ]} {y₀} (≺-ext q []) (proj₂ (subst (λ o′ → RV.Lane o′ q a y₀ (out (instEmit (mark laneStart) n))) op≡ l))
 
       q≺ : q ≺ ro-at c
-      q≺ with ≼-or-≻ (ro-at c) q
-      ... | inj₂ lt = lt
-      ... | inj₁ le = ⊥-elim (≺-absurd {y₀ ⊕ [ sub LS.J ]} {c ⊕ [ sub OS.J ]} x₀≺xc
+      q≺ = [ (λ le → ⊥-elim (≺-absurd {y₀ ⊕ [ sub LS.J ]} {c ⊕ [ sub OS.J ]} x₀≺xc
                         (≺-trans {c ⊕ [ sub OS.J ]} {ro-at c} {y₀ ⊕ [ sub LS.J ]} (J≺ro c)
-                          (≼-≺-≺ {ro-at c} {q} {y₀ ⊕ [ sub LS.J ]} le (≺-trans {q} {y₀} {y₀ ⊕ [ sub LS.J ]} q≺y₀ (≺-ext y₀ [])))))
+                          (≼-≺-≺ {ro-at c} {q} {y₀ ⊕ [ sub LS.J ]} le (≺-trans {q} {y₀} {y₀ ⊕ [ sub LS.J ]} q≺y₀ (≺-ext y₀ []))))))
+           , (λ lt → lt) ]′ (≼-or-≻ (ro-at c) q)
 
-      xc≺ : ∀ {w} → (∀ {k e} → (k , e) ∈ r₁ → k ≺ w) → (c ⊕ [ sub OS.J ]) ≺ w
-      xc≺ {w} bl = subst (_≺ w) pc (bl (subst (xc ∈_) (sym r≡) (∈-++⁺ʳ xs (∈-++⁺ʳ ys₁ (here refl)))))
-
-      later : ∀ {y b} → σ₃ y (out b) → (∀ {k e} → (k , e) ∈ r₁ → k ≺ (y ⊕ [ sub LS.J ])) → ro-at c ≺ y
-      later {y} σy bl with ≼-or-≻ y (ro-at c)
-      ... | inj₂ lt = lt
-      ... | inj₁ le with ≼-or-≻ (c ⊕ [ sub OS.J ]) y
-      ...   | inj₁ xy = ⊥-elim (lane-in-outer op≡ σc σy xy le)
-      ...   | inj₂ yx = ⊥-elim (≺-irrefl {c ⊕ [ sub OS.J ]} (≺-≼-≺ {c ⊕ [ sub OS.J ]} {y ⊕ [ sub LS.J ]} {c ⊕ [ sub OS.J ]} (xc≺ bl)
-                          (lane-under σy (subst (λ d → enter d P (c ⊕ [ sub OS.J ]) (out v)) (src-op tk env′ m) mc) yx)))
+      xi : xc ∈ r₁
+      xi = subst (xc ∈_) (sym r≡) (∈-++⁺ʳ xs (∈-++⁺ʳ ys₁ (here refl)))
 
   -- A lane's row before a row of the lanes, never cut by it, is the lanes'.
   -- (The later row is no timer: a timer's reach counts only rows before its root.)

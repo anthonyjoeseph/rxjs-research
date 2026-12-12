@@ -304,9 +304,10 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
 
     -- A RUN OF THE READING IS ITS PROGRAM'S, moved: the share's, which is
     -- its concat's, whose runs are the program's.
-    rd-prog : ∀ {rs′} → Met HR.Rd rs′ → Σ _ λ rs → Met (Prog C0.s₁) rs × rs′ ≡ L.map HR.shR rs
-    rd-prog mr = let (rs , ms , eq) = HR.run-back HR.none mr in
-      rs , CC.back (met-flat-of-to m (mergeᶠ (just 1)) (x a lanePart) (true ∷ false ∷ []) env′ Q ms) , eq
+    opaque
+      rd-prog : ∀ {rs′} → Met HR.Rd rs′ → Σ _ λ rs → Met (Prog C0.s₁) rs × rs′ ≡ L.map HR.shR rs
+      rd-prog mr = let (rs , ms , eq) = HR.run-back HR.none mr in
+        rs , CC.back (met-flat-of-to m (mergeᶠ (just 1)) (x a lanePart) (true ∷ false ∷ []) env′ Q ms) , eq
 
     -- EACH ROW OF THE READING BUT ITS END LIES AT A ROW OF THE MERGE.  The
     -- end, the frame's connected piece's, hands the frame to its queued
@@ -465,10 +466,11 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
 
     -- A carried value of the merge is the reading's: the frame's marks
     -- are carried by nothing.
-    rows-carried : ∀ {q v} → Mg q (out v) → Carried (out v) → HR.Rd q (out v)
-    rows-carried r c with lane-vis ρ₄ (f a) env₂ m (λ {t} → pu a {t}) s r
-    ... | inj₁ h       = h
-    ... | inj₂ (_ , sv) = ⊥-elim (proj₂ sv c)
+    opaque
+      rows-carried : ∀ {q v} → Mg q (out v) → Carried (out v) → HR.Rd q (out v)
+      rows-carried r c with lane-vis ρ₄ (f a) env₂ m (λ {t} → pu a {t}) s r
+      ... | inj₁ h       = h
+      ... | inj₂ (_ , sv) = ⊥-elim (proj₂ sv c)
 
     -- THE PROGRAM'S BURST LIES IN THE LANE'S, read where the frame reads it.
     sync-s₁ : ∀ {y} → Sync C0.s₁ y → Sync s y
@@ -554,54 +556,55 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
     -- THE SHARE ENDS AT ITS PROGRAM'S END, OR AT ITS OUTER'S, in the
     -- subscribing burst: never at its blocker's, which the program starts
     -- past.
-    sh-prog-at : ∀ {E} → Sh E end → Σ Pos λ c → Prog C0.s₁ c end × c ≼ E × (E ≡ c ⊎ E ≡ Q ⊕ [ last ])
-    sh-prog-at {E} se = c , pc , cE , at jt cE
-      where
-        jt : BQ.JoinT E end
-        jt = proj₁ (flat-to m (mergeᶠ (just 1)) (x a lanePart) (of (true ∷ false ∷ [])) env′ Q se)
+    opaque
+      sh-prog-at : ∀ {E} → Sh E end → Σ Pos λ c → Prog C0.s₁ c end × c ≼ E × (E ≡ c ⊎ E ≡ Q ⊕ [ last ])
+      sh-prog-at {E} se = c , pc , cE , at jt cE
+        where
+          jt : BQ.JoinT E end
+          jt = proj₁ (flat-to m (mergeᶠ (just 1)) (x a lanePart) (of (true ∷ false ∷ [])) env′ Q se)
 
-        over : ∀ {c′} → enter dQ Q c′ end → c′ ≼ E → T2.qL ≼ E
-        over x′ le with T2.o-row x′
-        ... | T2.rL = le
+          over : ∀ {c′} → enter dQ Q c′ end → c′ ≼ E → T2.qL ≼ E
+          over x′ le with T2.o-row x′
+          ... | T2.rL = le
 
-        Lp : Ended (BQ.Lane T2.q₁ false) E
-        Lp = proj₂ (end-done jt) T2.ob₁ (1 , false , T2.nth₁)
-               (≺-≼-≺ {T2.q₁} {T2.qL} {E} (past Q 1) (over (proj₁ (proj₂ (proj₁ (end-done jt)))) (proj₂ (proj₂ (proj₁ (end-done jt)))))) (λ ())
+          Lp : Ended (BQ.Lane T2.q₁ false) E
+          Lp = proj₂ (end-done jt) T2.ob₁ (1 , false , T2.nth₁)
+                 (≺-≼-≺ {T2.q₁} {T2.qL} {E} (past Q 1) (over (proj₁ (proj₂ (proj₁ (end-done jt)))) (proj₂ (proj₂ (proj₁ (end-done jt)))))) (λ ())
 
-        c : Pos
-        c = proj₁ Lp
+          c : Pos
+          c = proj₁ Lp
 
-        ln : BQ.Lane T2.q₁ false c end
-        ln = proj₁ (proj₂ Lp)
+          ln : BQ.Lane T2.q₁ false c end
+          ln = proj₁ (proj₂ Lp)
 
-        cE : c ≼ E
-        cE = proj₂ (proj₂ Lp)
+          cE : c ≼ E
+          cE = proj₂ (proj₂ Lp)
 
-        s′ : Pos
-        s′ = proj₁ (proj₂ ln)
+          s′ : Pos
+          s′ = proj₁ (proj₂ ln)
 
-        sb : BQ.Sub (proj₁ ln) T2.q₁ s′ false
-        sb = proj₁ (proj₂ (proj₂ ln))
+          sb : BQ.Sub (proj₁ ln) T2.q₁ s′ false
+          sb = proj₁ (proj₂ (proj₂ ln))
 
-        pc : Prog C0.s₁ c end
-        pc = to-s₁ (proj₁ ln , T2.q₁ , sb) (proj₁ (proj₂ (proj₂ (proj₂ ln))))
+          pc : Prog C0.s₁ c end
+          pc = to-s₁ (proj₁ ln , T2.q₁ , sb) (proj₁ (proj₂ (proj₂ (proj₂ ln))))
 
-        St : BQ.Starts 1 T2.q₁ (BQ.Sched 1) s′
-        St = T2.second (λ ()) refl sb
+          St : BQ.Starts 1 T2.q₁ (BQ.Sched 1) s′
+          St = T2.second (λ ()) refl sb
 
-        blk-past : ∀ {i q s″ E′} → BQ.Sub i q s″ true → After (fc true) s″ E′ end → c ≼ E′ → ⊥
-        blk-past {E′ = E′} (n , st) aft cE′ with T2.nth-c n
-        ... | T2.n₀ with starts₀ st
-        ...   | refl = ≺-irrefl {E′} (≺-≼-≺ {E′} {c} {E′}
-                  (T2.End.c₀c₁ {E′} {c} {s′} aft (λ e′ → BoundedI.lane-end okQ 1 fc fi Io T2.sub₀ e′ aft) St (proj₂ (proj₂ (proj₂ ln)))) cE′)
+          blk-past : ∀ {i q s″ E′} → BQ.Sub i q s″ true → After (fc true) s″ E′ end → c ≼ E′ → ⊥
+          blk-past {E′ = E′} (n , st) aft cE′ with T2.nth-c n
+          ... | T2.n₀ with starts₀ st
+          ...   | refl = ≺-irrefl {E′} (≺-≼-≺ {E′} {c} {E′}
+                    (T2.End.c₀c₁ {E′} {c} {s′} aft (λ e′ → BoundedI.lane-end okQ 1 fc fi Io T2.sub₀ e′ aft) St (proj₂ (proj₂ (proj₂ ln)))) cE′)
 
-        at : ∀ {E′} → BQ.JoinT E′ end → c ≼ E′ → E′ ≡ c ⊎ E′ ≡ Q ⊕ [ last ]
-        at (BQ.oend x′ _) _ with T2.o-row x′
-        ... | T2.rL = inj₂ refl
-        at {E′} (BQ.lend {a = false} _ _ (i , _ , sb′ , aft) _ _ _) cE′ =
-          inj₁ (≼-antisym {E′} {c} (pv pc (to-s₁ (i , _ , sb′) (proj₁ aft)) tt) cE′)
-        at (BQ.lend {a = true} _ _ (_ , _ , sb′ , aft) _ _ _) cE′ = ⊥-elim (blk-past sb′ aft cE′)
-        at (BQ.rend () _ _)
+          at : ∀ {E′} → BQ.JoinT E′ end → c ≼ E′ → E′ ≡ c ⊎ E′ ≡ Q ⊕ [ last ]
+          at (BQ.oend x′ _) _ with T2.o-row x′
+          ... | T2.rL = inj₂ refl
+          at {E′} (BQ.lend {a = false} _ _ (i , _ , sb′ , aft) _ _ _) cE′ =
+            inj₁ (≼-antisym {E′} {c} (pv pc (to-s₁ (i , _ , sb′) (proj₁ aft)) tt) cE′)
+          at (BQ.lend {a = true} _ _ (_ , _ , sb′ , aft) _ _ _) cE′ = ⊥-elim (blk-past sb′ aft cE′)
+          at (BQ.rend () _ _)
 
     -- …in the subscribing burst, at its outer's end.
     sh-prog-end : ∀ {E} → Sh E end → Σ Pos λ c → Prog C0.s₁ c end × c ≼ E × (E ≡ c ⊎ Sync s E)

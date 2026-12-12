@@ -216,19 +216,20 @@ private
   end-nb q (here ())
   end-nb q (there ())
 
-last-drop′ : ∀ {B} op (o : Out B) rx n → (∀ {q x} → (q , out x) ∈ rx → NoCB x)
-           → Flat.at (proj₁ (past op o rx)) ≡ n → Flat.spent (proj₁ (past op o rx)) ≡ false → tot (proj₁ (past op o rx)) ≡ 0
-           → Drop op o rx n
-last-drop′ op o [] n nc at sp t0 = inj₂ (at , sp , t0 , λ ())
-last-drop′ op o ((q , out x) ∷ rx) n nc at sp t0 with last-drop′ op (react op o x) rx n (λ i → nc (there i)) at sp t0
-... | inj₁ (rx₀ , rx₀′ , refl , d , nb) = inj₁ ((q , out x) ∷ rx₀ , rx₀′ , refl , d , nb)
-... | inj₂ (at′ , sp′ , t0′ , nb′) with Step.run (react-step op o x (nc (here refl))) sp′ t0′
-...   | inj₁ (ea , es , et , nbx) = inj₂ (trans ea at′ , es , et , ++-nb (lay q 0 (proj₂ (react op o x))) (lay-nb q 0 _ nbx) nb′)
-...   | inj₂ dr = inj₁ ((q , out x) ∷ [] , rx , refl , (at′ , sp′ , t0′ , dr) , nb′)
-last-drop′ op o ((q , end) ∷ rx) n nc at sp t0 = inj₂ (at , sp , t0 , end-nb q)
-last-drop′ op o ((q , skip) ∷ rx) n nc at sp t0 with last-drop′ op o rx n (λ i → nc (there i)) at sp t0
-... | inj₁ (rx₀ , rx₀′ , refl , d , nb) = inj₁ ((q , skip) ∷ rx₀ , rx₀′ , refl , d , nb)
-... | inj₂ r = inj₂ r
-last-drop′ op o ((q , pin p) ∷ rx) n nc at sp t0 with last-drop′ op o rx n (λ i → nc (there i)) at sp t0
-... | inj₁ (rx₀ , rx₀′ , refl , d , nb) = inj₁ ((q , pin p) ∷ rx₀ , rx₀′ , refl , d , nb)
-... | inj₂ r = inj₂ r
+opaque
+  last-drop′ : ∀ {B} op (o : Out B) rx n → (∀ {q x} → (q , out x) ∈ rx → NoCB x)
+             → Flat.at (proj₁ (past op o rx)) ≡ n → Flat.spent (proj₁ (past op o rx)) ≡ false → tot (proj₁ (past op o rx)) ≡ 0
+             → Drop op o rx n
+  last-drop′ op o [] n nc at sp t0 = inj₂ (at , sp , t0 , λ ())
+  last-drop′ op o ((q , out x) ∷ rx) n nc at sp t0 with last-drop′ op (react op o x) rx n (λ i → nc (there i)) at sp t0
+  ... | inj₁ (rx₀ , rx₀′ , refl , d , nb) = inj₁ ((q , out x) ∷ rx₀ , rx₀′ , refl , d , nb)
+  ... | inj₂ (at′ , sp′ , t0′ , nb′) with Step.run (react-step op o x (nc (here refl))) sp′ t0′
+  ...   | inj₁ (ea , es , et , nbx) = inj₂ (trans ea at′ , es , et , ++-nb (lay q 0 (proj₂ (react op o x))) (lay-nb q 0 _ nbx) nb′)
+  ...   | inj₂ dr = inj₁ ((q , out x) ∷ [] , rx , refl , (at′ , sp′ , t0′ , dr) , nb′)
+  last-drop′ op o ((q , end) ∷ rx) n nc at sp t0 = inj₂ (at , sp , t0 , end-nb q)
+  last-drop′ op o ((q , skip) ∷ rx) n nc at sp t0 with last-drop′ op o rx n (λ i → nc (there i)) at sp t0
+  ... | inj₁ (rx₀ , rx₀′ , refl , d , nb) = inj₁ ((q , skip) ∷ rx₀ , rx₀′ , refl , d , nb)
+  ... | inj₂ r = inj₂ r
+  last-drop′ op o ((q , pin p) ∷ rx) n nc at sp t0 with last-drop′ op o rx n (λ i → nc (there i)) at sp t0
+  ... | inj₁ (rx₀ , rx₀′ , refl , d , nb) = inj₁ ((q , pin p) ∷ rx₀ , rx₀′ , refl , d , nb)
+  ... | inj₂ r = inj₂ r

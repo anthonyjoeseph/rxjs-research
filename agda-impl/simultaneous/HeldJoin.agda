@@ -186,25 +186,26 @@ rep-from {A} m j (suc k) =
 
 -- WHERE A ROUTE IS HELD, SOME BEGIN OF ITS NAME WAS MET: the count's name
 -- is the last begin's, or the start's with a route held from the start.
-cnt-begin : ∀ {A} c (rs : List (Pos × Ev (IE A))) {k} → proj₂ (L.foldl count c (values rs)) ≡ suc k
-          → (Σ Pos λ q → (q , out (instEmit (mark begin) (proj₁ (L.foldl count c (values rs))))) ∈ rs)
-          ⊎ (proj₁ (L.foldl count c (values rs)) ≡ proj₁ c × Σ ℕ λ i → proj₂ c ≡ suc i)
-cnt-begin c []                    e = inj₂ (refl , _ , e)
-cnt-begin c ((q , skip) ∷ rs)     e with cnt-begin c rs e
-... | inj₁ (q′ , i) = inj₁ (q′ , there i)
-... | inj₂ h        = inj₂ h
-cnt-begin c ((q , pin _) ∷ rs)    e with cnt-begin c rs e
-... | inj₁ (q′ , i) = inj₁ (q′ , there i)
-... | inj₂ h        = inj₂ h
-cnt-begin c ((q , end) ∷ rs)      e with cnt-begin c rs e
-... | inj₁ (q′ , i) = inj₁ (q′ , there i)
-... | inj₂ h        = inj₂ h
-cnt-begin {A} c ((q , out x) ∷ rs)    e with cnt-begin (count c x) rs e
-... | inj₁ (q′ , i) = inj₁ (q′ , there i)
-... | inj₂ (n≡ , i , e′) with begin? x
-...   | inj₁ (is-begin {n}) =
-  inj₁ (q , subst (λ n′ → (q , out (instEmit (mark begin) n′)) ∈ ((q , out x) ∷ rs)) (sym (trans n≡ (begin-name {A} c n))) (here refl))
-...   | inj₂ nb = let (n₁ , j) = nb-back x c nb e′ in inj₂ (trans n≡ n₁ , j)
+opaque
+  cnt-begin : ∀ {A} c (rs : List (Pos × Ev (IE A))) {k} → proj₂ (L.foldl count c (values rs)) ≡ suc k
+            → (Σ Pos λ q → (q , out (instEmit (mark begin) (proj₁ (L.foldl count c (values rs))))) ∈ rs)
+            ⊎ (proj₁ (L.foldl count c (values rs)) ≡ proj₁ c × Σ ℕ λ i → proj₂ c ≡ suc i)
+  cnt-begin c []                    e = inj₂ (refl , _ , e)
+  cnt-begin c ((q , skip) ∷ rs)     e with cnt-begin c rs e
+  ... | inj₁ (q′ , i) = inj₁ (q′ , there i)
+  ... | inj₂ h        = inj₂ h
+  cnt-begin c ((q , pin _) ∷ rs)    e with cnt-begin c rs e
+  ... | inj₁ (q′ , i) = inj₁ (q′ , there i)
+  ... | inj₂ h        = inj₂ h
+  cnt-begin c ((q , end) ∷ rs)      e with cnt-begin c rs e
+  ... | inj₁ (q′ , i) = inj₁ (q′ , there i)
+  ... | inj₂ h        = inj₂ h
+  cnt-begin {A} c ((q , out x) ∷ rs)    e with cnt-begin (count c x) rs e
+  ... | inj₁ (q′ , i) = inj₁ (q′ , there i)
+  ... | inj₂ (n≡ , i , e′) with begin? x
+  ...   | inj₁ (is-begin {n}) =
+    inj₁ (q , subst (λ n′ → (q , out (instEmit (mark begin) n′)) ∈ ((q , out x) ∷ rs)) (sym (trans n≡ (begin-name {A} c n))) (here refl))
+  ...   | inj₂ nb = let (n₁ , j) = nb-back x c nb e′ in inj₂ (trans n≡ n₁ , j)
 
 -- A run of begins holds a route.
 Begins : ∀ {A} → List (Pos × Ev (IE A)) → Set

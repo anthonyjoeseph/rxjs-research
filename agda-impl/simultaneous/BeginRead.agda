@@ -67,7 +67,8 @@ open import simultaneous.HeldBack using (ann-proper; module AnnRun)
 open import simultaneous.LaneFirst using (outside-of; outside-at; pos-inj; SameIx; same)
 open import simultaneous.TrackShows using (pos)
 open import simultaneous.Sends using (w-in)
-open import denotation.Laws.Worlds using (step; here; inW; plain-ix; W⁼; w-up; Plain; ⊕-identityʳ)
+open import denotation.Laws.Worlds using (step; here; inW; plain-ix; W⁼; ⊕-identityʳ; join)
+open import simultaneous.CombSent using (c-close; c-done)
 open import denotation.Laws.Truth using (instant-⊑)
 open import denotation.Read using (Visible)
 import Data.List.Relation.Unary.Any as Any
@@ -77,15 +78,39 @@ open import Relation.Binary.Definitions using (tri<; tri≈; tri>)
 open import Data.Unit using (tt)
 open import Data.Empty using (⊥-elim)
 open import simultaneous.LaneHelp using (empty-at)
-open import denotation.Laws.Worlds using (⊑-snoc; ⊑-cmp; ok-step)
+open import denotation.Laws.Worlds using (⊑-snoc; ⊑-cmp)
 open import simultaneous.HeldBase using (echo-sort)
 open import denotation.Laws using (good-cons)
 open import simultaneous.FlatBegun using (eh-there; echo-trigger)
 open import simultaneous.HeldBase using (FitsS; s-skip; s-pin; s-begin; s-mark; i-skip; i-pin; i-begin; i-mark; fits-or)
-open import simultaneous.Sends using (shape; ashape; w-done; en-lane; en-outer; Ender; Sort; NoWrap; own-clear)
+open import simultaneous.Sends using (shape; ashape; w-done; en-lane; en-outer; Ender; Sort; NoWrap)
 open import Data.List.Relation.Unary.Any using (there)
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; holds; opening)
+open import simultaneous.Sends using (Derives; root-⊑; OwnRow)
+open import denotation.Laws.Worlds using (Disj; timer)
+open import denotation.Laws.Hush using (mono)
+open import denotation.Laws.Count using (⊑?)
+open import simultaneous.LaneLocal using (inv-ev)
+open import Data.Unit using (⊤)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; holds; opening; closing; elab)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past)
+
+-- A ROW OF A STREAM'S OWN WORLD WITH A HOT ROW ABOVE IT LIES UNDER THE
+-- SUBSCRIPTION, and the hot row above the subscription: the first own row
+-- below the hot row would be a world row below a hot row.
+mutual
+  own-down : ∀ {H p h y} → Disj H p → H h → W (λ _ → ⊥) p y → h ⊑ y → p ⊑ y × h ⊑ p
+  own-down {p = p} dj hh (step {x} {l} x′ pl) hy with ⊑-snoc x hy
+  ... | inj₁ hx   = let (px , hp) = own-down⁼ dj hh x′ hx in ⊑-trans {p} px (⊑-snoc⁺ x) , hp
+  ... | inj₂ refl = ⊥-elim (dj hh (mono (step x′ pl)) (⊑-inside {x ⊕ [ l ]} (⊑-refl (x ⊕ [ l ]))))
+  own-down dj hh (timer t x′ lt pl) hy = ⊥-elim (dj hh (mono (timer t x′ lt pl)) (⊑-inside (root-⊑ hy)))
+  own-down dj hh (join (inj₁ ()) x′ lt) hy
+  own-down {p = p} dj hh (join {h′} {e} (inj₂ w′) x′ lt) hy with ⊑-snoc h′ hy
+  ... | inj₁ hx   = let (ph , hp) = own-down dj hh w′ hx in ⊑-trans {p} ph (⊑-snoc⁺ h′) , hp
+  ... | inj₂ refl = ⊥-elim (dj hh (mono (join (inj₂ w′) x′ lt)) (⊑-inside {h′ ⊕ [ sub e ]} (⊑-refl (h′ ⊕ [ sub e ]))))
+
+  own-down⁼ : ∀ {H p h y} → Disj H p → H h → W⁼ (λ _ → ⊥) p y → h ⊑ y → p ⊑ y × h ⊑ p
+  own-down⁼ {p = p} dj hh here    hy = ⊑-refl p , hy
+  own-down⁼ dj hh (inW w) hy = own-down dj hh w hy
 
 module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs) (hf : ∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a)) (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s) (p : Pos) (ok : Ok (Hots env) p) (fr : Fresh eh p) (ep : Early p) (H₁ : Held (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ])) ((FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]) ∷ p ∷ cs)) (T₁ : FirstBegun eh (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ])) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ])) (tp : Placed (Fresh eh) (FlatHots.σ₁ m ρ op f s env p)) (L₁ : Lawful (FlatHots.σ₁ m ρ op f s env p)) (L₂ : Lawful (FlatHots.σ₂ m ρ op f s env p)) (L₃ : Lawful (FlatHots.σ₃ m ρ op f s env p)) (ok₁ : Ok (Hots (hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p)) (FlatHots.p₀ m ρ op f s env p)) (ok₂ : Ok (Hots (hot (FlatHots.σ₂ m ρ op f s env p) ∷ hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p)) (FlatHots.p₀₀ m ρ op f s env p)) (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p)) (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
   open FlatHots m ρ op f s env p
@@ -208,14 +233,34 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     an-value : ∀ {v n} → Answered (out (instEmit (value v) n))
     an-end   : Answered end
 
-  postulate
-    -- EVERY ROW THE CLOSER SHOWS LIES UNDER ITS JOIN WITH AN OUTER ROW IT
-    -- ANSWERS: an `outerClose` under a value's, `outerDone` and the
-    -- closer's end under the end's; each join a world position of the
-    -- connect's.
-    close-under : ∀ {y e′} → σ₂ y e′ → Visible e′
-                → Σ Pos λ c′ → Σ Pos λ w → Σ (Ev (IE A)) λ e → σ₁ c′ e × Answered e
-                  × W (Hots (hot σ₁ ∷ env₀)) p₀ (c′ ⊕ [ sub w ]) × (c′ ⊕ [ sub w ]) ⊑ y
+  -- An outer row a closer item is read from is answered: a value.
+  answered : ∀ (a : IE A) {u} → u ∈ closing {A} {B} a → Answered (out a)
+  answered (instEmit (value _) _) _ = an-value
+  answered (instEmit (mark _) _) ()
+
+  -- The closer's join with an outer row past its first part's
+  -- subscription: a world position of the connect's.
+  join-at : ∀ {r e} → σ₁ r e → CD.s₁ ≺ r → W (Hots (hot σ₁ ∷ env₀)) p₀ (r ⊕ [ sub CD.s₁ ])
+  join-at {e = e} tr lt = join (inj₁ (inj₁ (e , tr))) (inW (step (inW (step (inW (step here plain-ix)) plain-ix)) plain-ix)) lt
+
+  -- EVERY ROW THE CLOSER SHOWS LIES UNDER ITS JOIN WITH AN OUTER ROW IT
+  -- ANSWERS: an `outerClose` under a value's, `outerDone` and the
+  -- closer's end under the end's; each join a world position of the
+  -- connect's.
+  close-under : ∀ {y e′} → σ₂ y e′ → Visible e′
+              → Σ Pos λ c′ → Σ Pos λ w → Σ (Ev (IE A)) λ e → σ₁ c′ e × Answered e
+                × W (Hots (hot σ₁ ∷ env₀)) p₀ (c′ ⊕ [ sub w ]) × (c′ ⊕ [ sub w ]) ⊑ y
+  close-under {e′ = end} r _ with CD.end-under (proj₁ r)
+  ... | y₀ , ry , u = y₀ , CD.s₁ , end , ry , an-end , join-at ry (CD.pastS ry) , u
+  close-under {e′ = out x} r _ with close-marks r
+  ... | c-done {n} with CD.done-at (proj₁ r) (n , refl)
+  ...   | y₀ , ry , e = y₀ , CD.s₁ , end , ry , an-end , join-at ry (CD.pastS ry)
+                      , ix 1 ∷ ix 0 ∷ [] , trans e (sym (⊕-assoc y₀ [ sub CD.s₁ ] (ix 1 ∷ ix 0 ∷ [])))
+  close-under {e′ = out x} r _ | c-close with CD.item-first (proj₁ r)
+  ... | inj₁ (r₀ , a , tr , sr , mem , u) = r₀ , CD.s₁ , out a , tr , answered a mem , join-at tr sr , u
+  ... | inj₂ ()
+  close-under {e′ = skip}  _ ()
+  close-under {e′ = pin _} _ ()
 
   -- THE CLOSER ECHOES at its subscription, showing nothing under the
   -- binder row: what it shows lies under an outer value or end, which the
@@ -231,9 +276,9 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
       ... | inj₂ refl = proj₂ ok hv (step (inW (step here plain-ix)) plain-ix) (⊑-inside (⊑-refl (c ⊕ [ ix 1 ])))
       ... | inj₁ hc′  = nh (⊑-trans {h} hc′ (⊑-trans {c} (⊑-snoc⁺ c) (⊑-snoc⁺ p₀)))
 
-      answered : ∀ {e} → Answered e → FitsI k e × ¬ Closes e → ⊥
-      answered an-value (() , _)
-      answered an-end   (() , _)
+      unfit : ∀ {e} → Answered e → FitsI k e × ¬ Closes e → ⊥
+      unfit an-value (() , _)
+      unfit an-end   (() , _)
 
       shown : ∀ {y′ e″} → σ₂ y′ e″ → Visible e″ → h ⊑ y′ → ⊥
       shown r′ v hy′ with close-under r′ v
@@ -241,7 +286,7 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
       ...   | inj₂ ch = proj₂ ok₁ (inj₂ (inj₂ hv)) ww (⊑-inside ch)
       ...   | inj₁ hc with ⊑-snoc c′ hc
       ...     | inj₂ refl = proj₂ ok₁ (inj₂ (inj₂ hv)) ww (⊑-inside (⊑-refl (c′ ⊕ [ sub w ])))
-      ...     | inj₁ hc′  = answered an (outer-echo k hh nh₀ off σc hc′)
+      ...     | inj₁ hc′  = unfit an (outer-echo k hh nh₀ off σc hc′)
 
       go : ∀ e″ → σ₂ y e″ → h ⊑ y → FitsI k e″ × ¬ Closes e″
       go skip    _  _   = i-skip , λ ()
@@ -249,18 +294,93 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
       go (out _) r′ hy′ = ⊥-elim (shown r′ tt hy′)
       go end     r′ hy′ = ⊥-elim (shown r′ tt hy′)
 
+  ρ₄ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ ⊤ ∷ IE B ∷ IE A ∷ ⊤ ∷ Δ
+  ρ₄ i = there (there (there (there (ρ i))))
+
+  -- A ROW OF A LANE'S PROGRAM, subscribed in the lane's own world, that a
+  -- lane's row derives from, at or above it.
+  record ProgRow (a : A) (s′ y : Pos) (e′ : Ev (IE B)) : Set₁ where
+    field
+      t    : EmissionSet ⊤
+      lt   : Lawful t
+      s₁ k : Pos
+      e₀   : Ev (IE B)
+      okS  : Ok (Hots (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀)) s₁
+      fS   : Fresh eh s₁
+      eS   : Early s₁
+      ws   : W⁼ (λ _ → ⊥) s′ s₁
+      pk   : enter (ev m (elab ρ₄ (f a)) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀)) s₁ k e₀
+      ky   : k ⊑ y
+      der  : Derives (shape e₀) (shape e′)
+
   postulate
-    -- A LANE SENDS EVERY SORT ITS PROGRAM AND THE OUTER DO, at its
-    -- subscription: its rows are its program's (`IH.sends`), one `sub` up,
-    -- as `CombFirst.Sub.first` carries `IH.first`; its own marks, its
-    -- `laneStart` under its subscription and its `laneDone` its program's
-    -- end's or a switch's cut, at the outer's value.
-    lane-sends : ∀ {Q a} (xo : RO Q (out a)) (S : Sort)
+    -- A LANE'S VISIBLE ROW IS ITS OWN, OR DERIVED AT OR UNDER ITS
+    -- PROGRAM'S: the take passes or cuts its merge's rows, the merge its
+    -- parts', and a part shows its frame's marks, in the lane's own world,
+    -- its share's reading of the program, one `sub` below the program's
+    -- row, and its closing marks under the program's end.
+    lane-from : ∀ {Q a} (xo : RO Q (out a)) {y e′} (l : RV.Lane op Q a y e′) → Visible e′
+              → (W (λ _ → ⊥) (sub-at xo l) y × NoWrap (shape e′)) ⊎ ProgRow a (sub-at xo l) y e′
+
+    -- A LANE'S SUBSCRIPTION FITS EVERY SORT ITS OUTER AND BINDERS DO, of
+    -- any shape short of a top-level mark: one `sub` and one step below its
+    -- outer value, no binder's row between; or, queued, under the end of
+    -- the lane it waited for.
+    lane-start : ∀ {Q a} (xo : RO Q (out a)) (S : Sort)
                → (∀ {X} (j : X ∈ Γ) {y e} → Ann (EnvHeld.bound eh j) y e → Sort.Fit S y (ashape e))
-               → (∀ {c′ e y} → σ₁ c′ e → c′ ⊑ y → Sort.Fit S y (shape e))
-               → (∀ {k′ e₀} (l : RV.Lane op Q a k′ e₀) → ∀ {y} sh → NoWrap sh → W (λ _ → ⊥) (sub-at xo l) y → Sort.Fit S y sh)
+               → (∀ {c′ e} → σ₁ c′ e → Sort.Fit S c′ (shape e))
+               → (∀ {y} sh → NoWrap sh → (∀ {h} → BH h → h ⊑ y → ⊥) → Sort.Fit S y sh)
                → (∀ {w y} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y)
-               → ∀ {y e′} → RV.Lane op Q a y e′ → Sort.Fit S y (shape e′)
+               → ∀ {y e′} (l : RV.Lane op Q a y e′) → ∀ sh → NoWrap sh → Sort.Fit S (sub-at xo l) sh
+
+  -- A ROW OF A LANE'S OWN WORLD FITS where the lane's subscription does:
+  -- under it, no binder's row between; off it, under no binder's row
+  -- (`own-down`).
+  lane-own : ∀ {Q a} (xo : RO Q (out a)) {y₁ e₁} (l : RV.Lane op Q a y₁ e₁) (S : Sort)
+           → (∀ {y} sh → NoWrap sh → (∀ {h} → BH h → h ⊑ y → ⊥) → Sort.Fit S y sh)
+           → (∀ {w y} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y)
+           → (∀ sh → NoWrap sh → Sort.Fit S (sub-at xo l) sh)
+           → ∀ {y} → W (λ _ → ⊥) (sub-at xo l) y → ∀ sh → NoWrap sh → Sort.Fit S y sh
+  lane-own xo l S own cl st {y} w sh nw with ⊑? (sub-at xo l) y
+  ... | yes sy = Sort.down S (cl λ hb _ hy → proj₂ (own-down (proj₂ (lane-ok xo l)) (bh-lh hb) w hy)) (st sh nw) sy
+  ... | no ny  = own sh nw λ hb hy → ny (proj₁ (own-down (proj₂ (lane-ok xo l)) (bh-lh hb) w hy))
+
+  -- A LANE'S VISIBLE ROW FITS: its own, where its subscription does; or
+  -- its program's (`IH.sends`), derived, at or under it, the program's
+  -- row lying under no binder's row.
+  lane-vis : ∀ {Q a} (xo : RO Q (out a)) (S : Sort)
+           → (∀ {X} (j : X ∈ Γ) {y e} → Ann (EnvHeld.bound eh j) y e → Sort.Fit S y (ashape e))
+           → (∀ {c′ e} → σ₁ c′ e → Sort.Fit S c′ (shape e))
+           → (∀ {y} sh → NoWrap sh → (∀ {h} → BH h → h ⊑ y → ⊥) → Sort.Fit S y sh)
+           → (∀ {w y} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y)
+           → ∀ {y e′} (l : RV.Lane op Q a y e′) → (W (λ _ → ⊥) (sub-at xo l) y × NoWrap (shape e′)) ⊎ ProgRow a (sub-at xo l) y e′
+           → Sort.Fit S y (shape e′)
+  lane-vis xo S bo ofit own cl {e′ = e′} l (inj₁ (w , nw)) = lane-own xo l S own cl (lane-start xo S bo ofit own cl l) w (shape e′) nw
+  lane-vis {a = a} xo S bo ofit own cl l (inj₂ pr) =
+    Sort.down S (cl λ hb kh _ → ⊥-elim (proj₂ okS (inj₂ (inj₂ (inj₂ (inj₂ (bh-env hb))))) (InvAt.world Ip pk) (⊑-inside kh)))
+      (Sort.derive S (IH.sends (hf a ρ₄) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs (good-cons lt g₂) (eh₄ {t}) S s₁ okS fS eS bo own′ cl pk) der) ky
+    where
+      open ProgRow pr
+
+      Ip : InvAt (Hots (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀)) s₁ (enter (ev m (elab ρ₄ (f a)) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀)) s₁)
+      Ip = inv-ev m (elab ρ₄ (f a)) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) (good-cons lt g₂) s₁ okS
+
+      own′ : ∀ {y′} sh → NoWrap sh → OwnRow (Binders Γ (λ j → Rows (EnvHeld.bound eh j))) s₁ y′ → Sort.Fit S y′ sh
+      own′ sh nw (inj₁ w′) = lane-own xo l S own cl (lane-start xo S bo ofit own cl l) (w-in ws w′) sh nw
+      own′ sh nw (inj₂ o)  = own sh nw o
+
+  -- A LANE SENDS EVERY SORT ITS PROGRAM AND THE OUTER DO, at its
+  -- subscription.
+  lane-sends : ∀ {Q a} (xo : RO Q (out a)) (S : Sort)
+             → (∀ {X} (j : X ∈ Γ) {y e} → Ann (EnvHeld.bound eh j) y e → Sort.Fit S y (ashape e))
+             → (∀ {c′ e} → σ₁ c′ e → Sort.Fit S c′ (shape e))
+             → (∀ {y} sh → NoWrap sh → (∀ {h} → BH h → h ⊑ y → ⊥) → Sort.Fit S y sh)
+             → (∀ {w y} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y)
+             → ∀ {y e′} → RV.Lane op Q a y e′ → Sort.Fit S y (shape e′)
+  lane-sends xo S bo ofit own cl {e′ = skip}  l = Sort.fit-skip S
+  lane-sends xo S bo ofit own cl {e′ = pin _} l = Sort.fit-pin S
+  lane-sends xo S bo ofit own cl {e′ = out _} l = lane-vis xo S bo ofit own cl l (lane-from xo l tt)
+  lane-sends xo S bo ofit own cl {e′ = end}   l = lane-vis xo S bo ofit own cl l (lane-from xo l tt)
 
   -- A row of a kind has a shape of it.
   fitsS-of : ∀ {Z k} {e : Ev (IE Z)} → FitsI k e → FitsS k (shape e)
@@ -271,19 +391,17 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
 
   -- A LANE ECHOES at its subscription: it sends the sorts its program and
   -- the outer send, and the outer echoes (`outer-echo`).
-  lane-echo : ∀ {Q a} (xo : RO Q (out a)) → ∀ k {h} → BH h → (∀ {k′ e₀} (l : RV.Lane op Q a k′ e₀) → ¬ (h ⊑ sub-at xo l))
+  lane-echo : ∀ {Q a} (xo : RO Q (out a)) → ∀ k {h} → BH h
             → ¬ (h ⊑ (c ⊕ [ ix 1 ])) → (∀ {y} → Binders Γ (Off (λ j → Ann (EnvHeld.bound eh j)) k h) y → ⊥)
             → ∀ {y e′} → RV.Lane op Q a y e′ → h ⊑ y → FitsI k e′ × ¬ Closes e′
-  lane-echo {Q} {a} xo k {h} hh nl nh₀ off {e′ = e′} l hy =
+  lane-echo {Q} {a} xo k {h} hh nh₀ off {e′ = e′} l hy =
     let fi = fitsI-of e′ (lane-sends xo (echo-sort k h) (off-fits k off) outer-fit own-fit (λ k′ → k′ hh) l hy) in fi , closes-not fi
     where
-      outer-fit : ∀ {c′ e y′} → σ₁ c′ e → c′ ⊑ y′ → h ⊑ y′ → FitsS k (shape e)
-      outer-fit {c′} σc cy hy′ with ⊑-cmp h c′ hy′ cy
-      ... | inj₁ hc = fitsS-of (proj₁ (outer-echo k hh nh₀ off σc hc))
-      ... | inj₂ ch = ⊥-elim (proj₂ (ok-step c ok₀′) (inj₂ (bh-env hh)) (InvAt.world I₁ (proj₁ σc)) (⊑-inside ch))
+      outer-fit : ∀ {c′ e} → σ₁ c′ e → h ⊑ c′ → FitsS k (shape e)
+      outer-fit σc hc = fitsS-of (proj₁ (outer-echo k hh nh₀ off σc hc))
 
-      own-fit : ∀ {k′ e₀} (l′ : RV.Lane op Q a k′ e₀) → ∀ {y′} sh → NoWrap sh → W (λ _ → ⊥) (sub-at xo l′) y′ → h ⊑ y′ → FitsS k sh
-      own-fit l′ _ _ w hw = ⊥-elim (own-clear (proj₂ (lane-ok xo l′)) (bh-lh hh) (nl l′) w hw)
+      own-fit : ∀ {y′} sh → NoWrap sh → (∀ {h′} → BH h′ → h′ ⊑ y′ → ⊥) → h ⊑ y′ → FitsS k sh
+      own-fit _ _ o hw = ⊥-elim (o hh hw)
 
   -- A routing mark ends nothing.
   routing-ender : ∀ {mk} → Routing mk → Ender mk → ⊥
@@ -368,68 +486,6 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
           ... | tri> _ _ gt = ⊥-elim (outer-off k gt a₀ tt yy)
 
 
-  -- NO LANE SUBSCRIBES UNDER A BINDER'S QUIET ROW OF A TIMER BINDER'S
-  -- INSTANT: it subscribes at an outer value, or a queued lane's end
-  -- (`CH.sub-off`).  The row is a binder's, so off the merge's world; an
-  -- outer value's position climbs through that world to the outer's row,
-  -- which echoes; a lane's end echoes.
-  lane-sub-off : ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-               → ∀ {Y} (Js : Y ∈ Γ) {y e′} → Proper (Ann (EnvHeld.bound eh Js)) y e′ → (qe : Quiet e′) → instant y ≡ cascade t e l
-               → ∀ {q} → y ⊑ q → ¬ ExI cs′ q → ∀ {Q a k e₀} (xo : RO Q (out a)) (l : RV.Lane op Q a k e₀) → ¬ (y ⊑ sub-at xo l)
-  lane-sub-off J w Js {y} pr qe iy {q} yq nq xo l = CH.sub-off op nw nv ne xo l
-    where
-      hh : BH y
-      hh = binder Γ BR Js (_ , pr)
-
-      off : ∀ {y′} → Binders Γ (Off (λ j → Ann (EnvHeld.bound eh j)) (kq qe) y) y′ → ⊥
-      off = quiet-under J w Js pr qe iy yq nq
-
-      not-sub : ¬ (y ⊑ (c ⊕ [ ix 1 ]))
-      not-sub yc = nq (pastI (pastI (pastI (atI (cong (_∙ []) (trans (trans (⊑-inst yq) (sym (⊑-inst yc))) (instant-⊕ c [ ix 1 ])))))))
-
-      nP : ¬ (y ⊑ (p₀₀ ⊕ [ ix 1 ]))
-      nP yP = nq (pastI (atI (cong (_∙ []) (trans (trans (⊑-inst yq) (sym (⊑-inst yP))) (instant-⊕ p₀₀ [ ix 1 ])))))
-
-      nw : ∀ {w′} → W LH (p₀₀ ⊕ [ ix 1 ]) w′ → y ≡ w′ → ⊥
-      nw ww eq = proj₂ (ok-step p₀₀ ok₂) (bh-lh hh) ww (⊑-inside (subst (_⊑ y) eq (⊑-refl y)))
-
-      nw⁼ : ∀ {w′} → W⁼ LH (p₀₀ ⊕ [ ix 1 ]) w′ → y ≡ w′ → ⊥
-      nw⁼ here     eq = nP (subst (y ⊑_) eq (⊑-refl y))
-      nw⁼ (inW ww) eq = nw ww eq
-
-      peel : ∀ x {l′} → Plain l′ → W⁼ LH (p₀₀ ⊕ [ ix 1 ]) (x ⊕ [ l′ ]) → y ⊑ (x ⊕ [ l′ ])
-           → (W⁼ LH (p₀₀ ⊕ [ ix 1 ]) x → y ⊑ x → ⊥) → ⊥
-      peel x pl v yx κ with ⊑-snoc x yx
-      ... | inj₂ eq = nw⁼ v eq
-      ... | inj₁ yx′ with w-up pl v
-      ...   | inj₁ eq = nP (⊑-trans {y} yx′ (subst (x ⊑_) (sym eq) (⊑-snoc⁺ x)))
-      ...   | inj₂ v′ = κ v′ yx′
-
-      no-vl : ∀ {a′ n} → FitsI (kq qe) (out (instEmit (value a′) n)) → ⊥
-      no-vl ()
-
-      no-fin : ∀ {Z} → FitsI {Z} (kq qe) end → ⊥
-      no-fin ()
-
-      at-outer : ∀ r {a′ n} → σ₁ r (out (instEmit (value a′) n)) → W⁼ LH (p₀₀ ⊕ [ ix 1 ]) (r ⊕ [ sub (p₀₀ ⊕ [ ix 1 ]) ])
-               → y ⊑ (r ⊕ [ sub (p₀₀ ⊕ [ ix 1 ]) ]) → ⊥
-      at-outer r σr v ys with ⊑-snoc r ys
-      ... | inj₂ eq = nw⁼ v eq
-      ... | inj₁ yr = no-vl (proj₁ (outer-echo (kq qe) hh not-sub off σr yr))
-
-      asc : ∀ x → x ⊕ (sub (p₀₀ ⊕ [ ix 1 ]) ∷ ix 1 ∷ ix 0 ∷ []) ≡ ((x ⊕ [ sub (p₀₀ ⊕ [ ix 1 ]) ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ]
-      asc x = sym (trans (⊕-assoc (x ⊕ [ sub (p₀₀ ⊕ [ ix 1 ]) ]) [ ix 1 ] [ ix 0 ]) (⊕-assoc x [ sub (p₀₀ ⊕ [ ix 1 ]) ] (ix 1 ∷ ix 0 ∷ [])))
-
-      nv : ∀ {Q′ a′} → RO Q′ (out a′) → y ⊑ Q′ → ⊥
-      nv xq yQ with ro-row xq
-      ... | r , _ , σr , refl =
-        peel ((r ⊕ [ sub (p₀₀ ⊕ [ ix 1 ]) ]) ⊕ [ ix 1 ]) plain-ix
-          (inW (subst (W LH (p₀₀ ⊕ [ ix 1 ])) (asc r) (InvAt.world I-RO xq))) (subst (y ⊑_) (asc r) yQ)
-          λ v₁ y₁ → peel (r ⊕ [ sub (p₀₀ ⊕ [ ix 1 ]) ]) plain-ix v₁ y₁ (at-outer r σr)
-
-      ne : ∀ {Q′ a′ c′} (x : RO Q′ (out a′)) (l′ : RV.Lane op Q′ a′ c′ end) → (y ⊑ sub-at x l′ → ⊥) → y ⊑ c′ → ⊥
-      ne x l′ nl yc = no-fin (proj₁ (lane-echo x (kq qe) hh (λ l″ → subst (λ z → ¬ (y ⊑ z)) (CH.sub-one op x l′ l″) nl) not-sub off l′ yc))
-
   -- No binder row is a row of the scan.
   m-not-bh : ∀ {q e₀ h} → M q e₀ → BH h → h ≡ q → ⊥
   m-not-bh {q} mq hh refl = proj₂ ok₃ (inj₂ (inj₂ (inj₂ (inj₂ (bh-env hh))))) (InvAt.world I-M mq) (⊑-inside (⊑-refl q))
@@ -468,7 +524,7 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
         hh = binder Γ BR Js (_ , pr)
         not-sub : ¬ (y ⊑ (c ⊕ [ ix 1 ]))
         not-sub yc = nq (pastI (pastI (pastI (atI (cong (_∙ []) (trans (trans (⊑-inst yq) (sym (⊑-inst yc))) (instant-⊕ c [ ix 1 ])))))))
-    in [ (λ yy → no-fit sl (proj₁ (lane-echo xo (kq (sq sl)) hh (lane-sub-off J w Js pr (sq sl) iy yq nq xo) not-sub (quiet-under J w Js pr (sq sl) iy yq nq) l′ yy)))
+    in [ (λ yy → no-fit sl (proj₁ (lane-echo xo (kq (sq sl)) hh not-sub (quiet-under J w Js pr (sq sl) iy yq nq) l′ yy)))
        , (λ y≡ → m-not-bh mq hh (trans y≡ (sym qeq))) ]′ (⊑-snoc yl (subst (y ⊑_) qeq yq))
   begin-quiet mx {b = closeB} qi _ _ _ _ _ _ _ _ = close-no (proj₁ (run-row∈ mx qi))
 
@@ -510,7 +566,7 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
         hh = binder Γ BR Js (_ , pr)
         not-sub : ¬ (y ⊑ (c ⊕ [ ix 1 ]))
         not-sub yc = nx (pastI (pastI (pastI (atI (cong (_∙ []) (trans (trans (⊑-inst yZ) (sym (⊑-inst yc))) (instant-⊕ c [ ix 1 ])))))))
-    in [ (λ yy → lrow-off lr (lane-echo xo (kq qe) hh (lane-sub-off J w Js pr qe iy yZ nx xo) not-sub (quiet-under J w Js pr qe iy yZ nx) l′ yy))
+    in [ (λ yy → lrow-off lr (lane-echo xo (kq qe) hh not-sub (quiet-under J w Js pr qe iy yZ nx) l′ yy))
        , (λ y≡ → m-not-bh mq hh (trans y≡ (sym qeq))) ]′ (⊑-snoc yl (subst (y ⊑_) qeq yZ))
 
   outer-quiet : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z mk n′} → (Z , out (just (inj₁ (outerB , instEmit (mark mk) n′)))) ∈ rest → OuterOpen mk

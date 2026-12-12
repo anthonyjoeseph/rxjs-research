@@ -73,8 +73,8 @@ open import simultaneous.TimerFirst using (name-eq; inst-name)
 open import simultaneous.HeldRead using (nameOf-rl)
 open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; exI-at; IH; Bound; Ann; Rows; Outside; ann-hot-end; root-inst; FirstD; fresh-adm)
 open import simultaneous.HeldBase using (SendsD; echo-sort; FitsS; s-skip; s-pin; Binders; module Binds)
-open import simultaneous.Sends using (shape; ashape; NoWrap; own-clear)
-open import denotation.Laws.Worlds using (inW; step; join; plain-ix; plain-last; ⊑-snoc; ⊑-refl) renaming (here to here⁼)
+open import simultaneous.Sends using (shape; ashape; NoWrap; own-clear; OwnRow; own-in; Sort)
+open import denotation.Laws.Worlds using (inW; step; join; plain-ix; plain-last; ⊑-snoc; ⊑-refl; W⁼) renaming (here to here⁼)
 open import simultaneous.HeldConnEv using (module FlatHots; shows-ev)
 open import simultaneous.HeldTrigger using (module Trig; module Cat; module Spots)
 
@@ -217,6 +217,11 @@ module TrigFirst (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
 
   module Ct = Cat G P cb Bk sb≺cb q₁≺cb e₁≺cb (λ y → world-after (InvAt.world I₁ y) (InvAt.real I₁ y)) (λ y → proj₂ (InvAt.pinned I₁ y))
 
+  -- The trigger's source subscribes in `p`'s own world.
+  ps₁ : W⁼ (λ _ → ⊥) p s₁
+  ps₁ = inW (step (inW (join (inj₂ (step (inW (step here⁼ plain-ix)) plain-last))
+                             (inW (step (inW (step (inW (step (inW (step here⁼ plain-ix)) plain-ix)) plain-ix)) plain-ix)) sb≺e₀)) plain-ix)
+
   ex₁ : ∀ {y} → ExI (s₁ ∷ cs) y → ExI (P ∷ cs) y
   ex₁ (atI e)   = atI (trans e (trans (cong rootOf eq-s₁) (trans (rootOf-ext p (ix 1 ∷ last ∷ sub sb ∷ ix 1 ∷ [])) (sym (trans (rootOf-ext (p ⊕ [ ix 0 ]) [ ix 1 ]) (rootOf-ext p [ ix 0 ]))))))
   ex₁ (pastI x) = pastI x
@@ -224,6 +229,18 @@ module TrigFirst (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   first : FirstD (eh-there σ₀ eh) (ev m (elab (λ i → there (ρ i)) s) env′) → FirstBegun eh Ct.C P
   first fd x nx J wt aE iy iE κ =
     fd s₁ ok₁ fr₁ ep₁ (Ct.row x) (λ e → nx (ex₁ e)) J wt aE iy iE λ (w , iw , wb , wE , ii) → κ (w , Ct.lift iw , wb , wE , ii)
+
+  -- THE TRIGGER SENDS EVERY SORT ITS SOURCE DOES: its visible rows are
+  -- its second lane's, subscribed at `s₁`, a world position of `p`.
+  sends : SendsD (eh-there σ₀ eh) (ev m (elab (λ i → there (ρ i)) s) env′) → ∀ (S : Sort)
+        → (∀ {X} (j : X ∈ Γ) {y e} → Ann (EnvHeld.bound eh j) y e → Sort.Fit S y (ashape e))
+        → (∀ {y} sh → NoWrap sh → OwnRow (Binders Γ (λ j → Rows (EnvHeld.bound eh j))) p y → Sort.Fit S y sh)
+        → (∀ {w y} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y)
+        → ∀ {y e} → Ct.C y e → Sort.Fit S y (shape e)
+  sends sd S bo own cl {e = out _} x = sd S s₁ ok₁ fr₁ ep₁ bo (λ sh nw w → own sh nw (own-in ps₁ w)) cl (Ct.row x)
+  sends sd S bo own cl {e = end}   x = sd S s₁ ok₁ fr₁ ep₁ bo (λ sh nw w → own sh nw (own-in ps₁ w)) cl (Ct.end-row x)
+  sends sd S bo own cl {e = skip}  _ = Sort.fit-skip S
+  sends sd S bo own cl {e = pin _} _ = Sort.fit-pin S
 
   -- THE TRIGGER ECHOES ITS SOURCE under a binder row not at or above
   -- its subscription: its visible rows are its second lane's, subscribed
@@ -260,8 +277,9 @@ module TrigFirst (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       ...       | inj₂ eq = off w₁ eq
       ...       | inj₁ hp = nh (⊑-trans {h} hp (⊑-trans {p} (⊑-snoc⁺ p) (⊑-snoc⁺ (p ⊕ [ ix 0 ]))))
 
-      own : ∀ {y′} sh → NoWrap sh → W (λ _ → ⊥) s₁ y′ → h ⊑ y′ → FitsS k sh
-      own _ _ w hw = ⊥-elim (own-clear (proj₂ ok₁) (inj₂ hv) nh₁ w hw)
+      own : ∀ {y′} sh → NoWrap sh → OwnRow (Binders Γ (λ j → Rows (EnvHeld.bound eh j))) s₁ y′ → h ⊑ y′ → FitsS k sh
+      own _ _ (inj₁ w) hw = ⊥-elim (own-clear (proj₂ ok₁) (inj₂ hv) nh₁ w hw)
+      own _ _ (inj₂ o) hw = ⊥-elim (o hh hw)
 
       cl : ∀ {w y′} → (∀ {h′} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h′ → w ⊑ h′ → h′ ⊑ y′ → h′ ⊑ w) → w ⊑ h → h ⊑ y′ → h ⊑ w
       cl k′ = k′ hh
@@ -271,6 +289,19 @@ module TrigFirst (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       go end     x = sd (echo-sort k h) s₁ ok₁ fr₁ ep₁ bo own cl (Ct.end-row x)
       go skip    _ _ = s-skip
       go (pin _) _ _ = s-pin
+
+sends-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
+              → (g : GoodEnv env) → Ok (Hots env) p → Early p → (eh : EnvHeld ρ env cs) → Fresh eh p
+              → let σ₀ = Proper (enter (ev m empty env) (p ⊕ [ ix 1 ])) in
+                SendsD (eh-there σ₀ eh) (ev m (elab (λ i → there (ρ i)) s) (hot σ₀ ∷ env))
+              → ∀ (S : Sort) → (∀ {X} (j : X ∈ Γ) {y e} → Ann (EnvHeld.bound eh j) y e → Sort.Fit S y (ashape e))
+              → (∀ {y} sh → NoWrap sh → OwnRow (Binders Γ (λ j → Rows (EnvHeld.bound eh j))) p y → Sort.Fit S y sh)
+              → (∀ {w y} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y)
+              → ∀ {y e} → enter (ev m (flatMap (mergeᶠ (just 1)) (λ c → srcLane ρ s c) (of (true ∷ false ∷ []))) (hot σ₀ ∷ env))
+                                ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) y e
+              → Sort.Fit S y (shape e)
+sends-trigger nothing  ρ s env cs p g ok ep eh fr sd = TrigFirst.sends nothing ρ s env cs p g ok ep eh fr sd
+sends-trigger (just n) ρ s env cs p g ok ep eh fr sd = TrigFirst.sends (just n) ρ s env cs p g ok ep eh fr sd
 
 first-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
               → (g : GoodEnv env) → Ok (Hots env) p → Early p → (eh : EnvHeld ρ env cs) → Fresh eh p

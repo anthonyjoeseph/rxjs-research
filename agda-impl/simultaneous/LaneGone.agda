@@ -82,9 +82,9 @@ open import Data.Nat using () renaming (_≟_ to _ℕ≟_)
 open import simultaneous.LaneHelp using (timer-later)
 open import simultaneous.HeldReader using (sub-exI; bex-cs)
 open import simultaneous.Horizon using (past-sub)
-open import denotation.Laws.Worlds using (W⁼)
+open import denotation.Laws.Worlds using (W⁼; ok-step)
 open import simultaneous.WorldInst using (w-map)
-open import simultaneous.HeldBase using (binder)
+open import simultaneous.HeldBase using (binder; Outer; outer-in)
 open import simultaneous.HeldEnd using (module CombEnd)
 open import simultaneous.ColdRuns using (run-has-ex)
 open import simultaneous.LaneDead using (module LaneDead)
@@ -141,6 +141,13 @@ vis-begun b {y} {r} {me} ay vy nx κ with ann-row b ay
     inst-rl : ∀ {y′ w′} → Rl y′ w′ → instant y′ ≡ instant w′
     inst-rl {w′ = w′} (zs , refl) = instant-⊕ w′ zs
 
+
+-- A binder later in scope is bound outside.
+lt-outer : ∀ {Γ′ : List Set} {X Y} (i : X ∈ Γ′) (j : Y ∈ Γ′) → pos i ℕ.< pos j → Outer i j
+lt-outer (here _)  (here _)  ()
+lt-outer (here _)  (there _) _ = tt
+lt-outer (there _) (here _)  ()
+lt-outer (there i) (there j) (ℕ.s≤s lt) = lt-outer i j lt
 
 module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs) (hf : ∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a)) (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s) (p : Pos) (ok : Ok (Hots env) p) (fr : Fresh eh p) (ep : Early p) (H₁ : Held (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ])) ((FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]) ∷ p ∷ cs)) (T₁ : FirstBegun eh (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ])) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ])) (tp : Placed (Fresh eh) (FlatHots.σ₁ m ρ op f s env p)) (L₁ : Lawful (FlatHots.σ₁ m ρ op f s env p)) (L₂ : Lawful (FlatHots.σ₂ m ρ op f s env p)) (L₃ : Lawful (FlatHots.σ₃ m ρ op f s env p)) (ok₁ : Ok (Hots (hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p)) (FlatHots.p₀ m ρ op f s env p)) (ok₂ : Ok (Hots (hot (FlatHots.σ₂ m ρ op f s env p) ∷ hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p)) (FlatHots.p₀₀ m ρ op f s env p)) (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p)) (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
   open FlatHots m ρ op f s env p
@@ -305,12 +312,15 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
          (subst (_≺ⁱ instant yf) (sym iJ) (subst (instant P ≺ⁱ_) (sym iyf)
            (≺-instant P Z (world-after (InvAt.world I-M mZ) (InvAt.real I-M mZ)) (λ e → nx (atI (cong (_∙ []) (sym e)))))))
 
-  postulate
-    -- NO ROW OF A BINDER BOUND INSIDE A TIMER'S BINDER LIES OVER THE
-    -- TIMER BINDER'S END in the timer's instant.
-    off-end-inner : ∀ {Y X} (Js : Y ∈ Γ) (J : X ∈ Γ) → pos Js ℕ.< pos J → ∀ {yf af} → Ann (EnvHeld.bound eh Js) yf (out af)
-                  → ∀ {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-                  → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant yE ≡ cascade t e l → yf ≺ yE → ¬ yf ⊑ yE
+  -- NO ROW OF A BINDER BOUND INSIDE ANOTHER LIES OVER THE OTHER'S END:
+  -- the row lies in its binder's world, the end is a hot row of that
+  -- binder's environment, and no hot row lies over a world row.
+  off-end-inner : ∀ {Y X} (Js : Y ∈ Γ) (J : X ∈ Γ) → pos Js ℕ.< pos J → ∀ {yf af} → Ann (EnvHeld.bound eh Js) yf (out af)
+                → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → ¬ yf ⊑ yE
+  off-end-inner Js J lt fa aE yy =
+    proj₂ (ok-step (Bound.at (EnvHeld.bound eh Js)) (Bound.ok (EnvHeld.bound eh Js)))
+      (EnvHeld.outside eh Js (outer-in Γ BR Js J (lt-outer Js J lt) (end , ann-proper (EnvHeld.bound eh J) aE tt)))
+      (w-map (EnvHeld.outside eh Js) (EnvHeld.worlds eh Js fa)) (⊑-inside yy)
 
   -- NO BINDER'S ROW BEFORE A BINDER TIMER'S END LIES OVER IT: the timer's
   -- binder's own rows are flat (`unflat`), one bound outside it has no row
@@ -320,7 +330,7 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
           → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
           → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant yE ≡ cascade t e l → yf ≺ yE → ¬ yf ⊑ yE
   off-end Js {yf} {af} fa J w {yE} aE iE fE (zs , eq) with ℕP.<-cmp (pos Js) (pos J)
-  ... | tri< lt _ _ = off-end-inner Js J lt fa w aE iE fE (zs , eq)
+  ... | tri< lt _ _ = off-end-inner Js J lt fa aE (zs , eq)
   ... | tri> _ _ gt = timer-alone J Js gt w (out af , ann-proper (EnvHeld.bound eh Js) fa tt)
                         (trans (sym (trans (cong instant eq) (instant-⊕ yf zs))) iE)
   ... | tri≈ _ q _ with pos-inj Js J q

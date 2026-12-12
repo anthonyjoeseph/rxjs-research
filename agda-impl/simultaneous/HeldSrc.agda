@@ -95,9 +95,10 @@ between-inst {y} {q} {z} yq qz zy with instantOf y ≟ⁱ instantOf q
 ... | Nl.no ne = ⊥-elim (qz (instant-≺ z q (subst (_≺ⁱ instantOf q) (sym zy) (≺-instant y q yq ne))))
 
 -- An opened outer row is a mark it was, unless it opens.
-open-mark : ∀ {A B} {x : IE A} {m n} → opening {B = B} x ≡ instEmit (mark m) n → (m ≡ outerOpen → ⊥) → x ≡ instEmit (mark m) n
-open-mark {x = instEmit (value _) _} refl no = ⊥-elim (no refl)
-open-mark {x = instEmit (mark _) _}  refl _  = refl
+opaque
+  open-mark : ∀ {A B} {x : IE A} {m n} → opening {B = B} x ≡ instEmit (mark m) n → (m ≡ outerOpen → ⊥) → x ≡ instEmit (mark m) n
+  open-mark {x = instEmit (value _) _} refl no = ⊥-elim (no refl)
+  open-mark {x = instEmit (mark _) _}  refl _  = refl
 
 open-value : ∀ {A B} {x : IE A} {a n} → opening {B = B} x ≡ instEmit (value a) n → ⊥
 open-value {x = instEmit (value _) _} ()
@@ -179,22 +180,24 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
 
   -- WHAT EACH BRANCH SENT, row by row: a row of the outer, the closer or
   -- the lanes, one `sub` below where that branch shows it.
-  outer-sent : ∀ {q y} → M q (out (just (inj₁ (outerB , y))))
-             → Σ Pos λ c → Σ Pos λ w → Σ (IE A) λ x → σ₁ c (out x) × opening x ≡ y × q ≡ c ⊕ [ sub w ]
-  outer-sent r with sent-branch tk env′ m P r
-  ... | w , l with map-out′ opening (hot σ₁) w l
-  ...   | x , l′ , refl with hot-out l′
-  ...     | c′ , σc , _ , refl = c′ , w , x , σc , refl , refl
+  opaque
+    outer-sent : ∀ {q y} → M q (out (just (inj₁ (outerB , y))))
+               → Σ Pos λ c → Σ Pos λ w → Σ (IE A) λ x → σ₁ c (out x) × opening x ≡ y × q ≡ c ⊕ [ sub w ]
+    outer-sent r with sent-branch tk env′ m P r
+    ... | w , l with map-out′ opening (hot σ₁) w l
+    ...   | x , l′ , refl with hot-out l′
+    ...     | c′ , σc , _ , refl = c′ , w , x , σc , refl , refl
 
   lane-sent : ∀ {q x} → M q (out (just (inj₁ (laneB , x)))) → Σ Pos λ c → Σ Pos λ w → σ₃ c (out x) × q ≡ c ⊕ [ sub w ]
   lane-sent r with sent-branch tk env′ m P r
   ... | w , l with hot-out l
   ...   | c′ , σc , _ , refl = c′ , w , σc , refl
 
-  close-sent : ∀ {q x} → M q (out (just (inj₁ (closeB , x)))) → Σ Pos λ c → Σ Pos λ w → σ₂ c (out x) × q ≡ c ⊕ [ sub w ]
-  close-sent r with sent-branch tk env′ m P r
-  ... | w , l with hot-out l
-  ...   | c′ , σc , _ , refl = c′ , w , σc , refl
+  opaque
+    close-sent : ∀ {q x} → M q (out (just (inj₁ (closeB , x)))) → Σ Pos λ c → Σ Pos λ w → σ₂ c (out x) × q ≡ c ⊕ [ sub w ]
+    close-sent r with sent-branch tk env′ m P r
+    ... | w , l with hot-out l
+    ...   | c′ , σc , _ , refl = c′ , w , σc , refl
 
   -- Where the source reads its watch, which reads only the binders' hots.
   Sw : Pos
@@ -248,8 +251,9 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
     closer-good m σ₁ env₀ L₁ Early (λ e zs → early-inst zs e) (λ y → Held.ends H₁ (proj₁ y))
       (p₀ ⊕ [ ix 1 ]) (early-inst [ ix 1 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] ep))) r
 
-  close-marks : ∀ {q x} → σ₂ q (out x) → Closing x
-  close-marks (r , _) = closer-marks m (hot σ₁ ∷ env₀) _ r
+  opaque
+    close-marks : ∀ {q x} → σ₂ q (out x) → Closing x
+    close-marks (r , _) = closer-marks m (hot σ₁ ∷ env₀) _ r
 
   cs′ : List Pos
   cs′ = P ∷ p₀₀ ∷ p₀ ∷ c ∷ p ∷ cs
@@ -631,18 +635,19 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   m-ends x = mend (src-where tk env′ m P x)
 
   -- Every row the scan's source meets is one of these.
-  m-rows : ∀ {q e} → M q e → Visible e → MRow q e
-  m-rows {e = out (just (inj₂ _))} _ _ = tracker
-  m-rows {e = out (just (inj₁ (outerB , _)))} x _ with outer-sent x
-  ... | _ , _ , _ , y , o , refl = outer y o
-  m-rows {e = out (just (inj₁ (laneB , _)))} x _ with lane-sent x
-  ... | _ , _ , y , refl = lane y
-  m-rows {e = out (just (inj₁ (closeB , _)))} x _ with close-sent x
-  ... | _ , _ , y , refl = close y
-  m-rows {e = out nothing} x _ = ⊥-elim (ev-none m _ env′ P x)
-  m-rows {e = end} x _ with m-ends x
-  ... | inj₁ (_ , refl)     = under
-  ... | inj₂ (_ , _ , b , refl) = done b
+  opaque
+    m-rows : ∀ {q e} → M q e → Visible e → MRow q e
+    m-rows {e = out (just (inj₂ _))} _ _ = tracker
+    m-rows {e = out (just (inj₁ (outerB , _)))} x _ with outer-sent x
+    ... | _ , _ , _ , y , o , refl = outer y o
+    m-rows {e = out (just (inj₁ (laneB , _)))} x _ with lane-sent x
+    ... | _ , _ , y , refl = lane y
+    m-rows {e = out (just (inj₁ (closeB , _)))} x _ with close-sent x
+    ... | _ , _ , y , refl = close y
+    m-rows {e = out nothing} x _ = ⊥-elim (ev-none m _ env′ P x)
+    m-rows {e = end} x _ with m-ends x
+    ... | inj₁ (_ , refl)     = under
+    ... | inj₂ (_ , _ , b , refl) = done b
 
   mq′ : ∀ {q e} → M q e → CS.M′ q e
   mq′ {q} {e} = subst (λ d → enter d P q e) (src-op tk env′ m)

@@ -60,12 +60,13 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () r
 data SameIx {Ls : List Set} {X : Set} (j : X ∈ Ls) : ∀ {Y} → Y ∈ Ls → Set where
   same : SameIx j j
 
-pos-inj : ∀ {Ls X Y} (j : X ∈ Ls) (k : Y ∈ Ls) → pos j ≡ pos k → SameIx j k
-pos-inj (here refl) (here refl) _ = same
-pos-inj (here _)    (there _)   ()
-pos-inj (there _)   (here _)    ()
-pos-inj (there j)   (there k)   e with pos-inj j k (suc-injective e)
-... | same = same
+opaque
+  pos-inj : ∀ {Ls X Y} (j : X ∈ Ls) (k : Y ∈ Ls) → pos j ≡ pos k → SameIx j k
+  pos-inj (here refl) (here refl) _ = same
+  pos-inj (here _)    (there _)   ()
+  pos-inj (there _)   (here _)    ()
+  pos-inj (there j)   (there k)   e with pos-inj j k (suc-injective e)
+  ... | same = same
 
 -- A binder bound outside another lies later in scope.
 in-binders : ∀ (Γ′ : List Set) (R : ∀ {X} → X ∈ Γ′ → Pos → Set) {h} → Binders Γ′ R h → Σ Set λ Y → Σ (Y ∈ Γ′) λ k → R k h
@@ -221,14 +222,15 @@ module LaneFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   -- ONE INSTANT, ONE TIMER'S BINDER: of two binders with rows of an
   -- instant whose timer lies in each one's own world, neither is bound
   -- outside the other.
-  timed-one : ∀ {Y Y′} (J : Y ∈ Γ) (J′ : Y′ ∈ Γ) {y₀ y₀′ t e l t′ e′ l′}
-            → BR J y₀ → instant y₀ ≡ cascade t e l → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-            → BR J′ y₀′ → instant y₀′ ≡ cascade t′ e′ l′ → W (Outside Γ BR J′) (Bound.at (EnvHeld.bound eh J′) ⊕ [ ix 1 ]) (fired t′ e′ ▸ l′)
-            → cascade t e l ≡ cascade t′ e′ l′ → SameIx J J′
-  timed-one J J′ r i w r′ i′ w′ c with ℕP.<-cmp (pos J) (pos J′)
-  ... | tri< lt _ _ = ⊥-elim (timer-alone J J′ lt w r′ (trans i′ (sym c)))
-  ... | tri≈ _ eq _ = pos-inj J J′ eq
-  ... | tri> _ _ gt = ⊥-elim (timer-alone J′ J gt w′ r (trans i c))
+  opaque
+    timed-one : ∀ {Y Y′} (J : Y ∈ Γ) (J′ : Y′ ∈ Γ) {y₀ y₀′ t e l t′ e′ l′}
+              → BR J y₀ → instant y₀ ≡ cascade t e l → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
+              → BR J′ y₀′ → instant y₀′ ≡ cascade t′ e′ l′ → W (Outside Γ BR J′) (Bound.at (EnvHeld.bound eh J′) ⊕ [ ix 1 ]) (fired t′ e′ ▸ l′)
+              → cascade t e l ≡ cascade t′ e′ l′ → SameIx J J′
+    timed-one J J′ r i w r′ i′ w′ c with ℕP.<-cmp (pos J) (pos J′)
+    ... | tri< lt _ _ = ⊥-elim (timer-alone J J′ lt w r′ (trans i′ (sym c)))
+    ... | tri≈ _ eq _ = pos-inj J J′ eq
+    ... | tri> _ _ gt = ⊥-elim (timer-alone J′ J gt w′ r (trans i c))
 
   -- UNDER A ROW OF THE TIMER BINDER IN ITS INSTANT, EVERY BINDER'S ROW
   -- FITS THAT ROW'S KIND: the timer binder's own row there is that row; a

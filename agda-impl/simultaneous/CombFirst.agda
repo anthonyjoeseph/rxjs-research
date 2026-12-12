@@ -354,9 +354,10 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     end-under : ∀ {E} (se : Sh E end) → ∀ {h} → Hots env h
               → ∀ {e₁} → W⁼ (Binds.BH eh) s′ e₁ → e₁ ≺ h → ∀ {v} → (h ⊕ [ sub e₁ ]) ⊑ v → HR.shift E ⊑ v
               → (h ⊕ [ sub e₁ ]) ⊑ proj₁ (sh-prog-end se) × rootOf (proj₁ (sh-prog-end se)) ≡ rootOf E
-    end-under se {h} uh {e₁} w lt {v} hv Ev =
-      [ (λ eq → shift-under (proj₁ (proj₂ (sh-prog-at se))) uh hv (subst (λ y → HR.shift y ⊑ _) eq Ev) , cong rootOf (sym eq))
-      , (λ eq → ⊥-elim (burst-off (subst (λ y → HR.shift y ⊑ _) eq Ev))) ]′ (proj₂ (proj₂ (proj₂ (sh-prog-at se))))
+    end-under {E} se {h} uh {e₁} w lt {v} hv Ev =
+      [_,_]′ {C = (h ⊕ [ sub e₁ ]) ⊑ proj₁ (sh-prog-end se) × rootOf (proj₁ (sh-prog-end se)) ≡ rootOf E}
+        (λ eq → shift-under (proj₁ (proj₂ (sh-prog-at se))) uh hv (subst (λ y → HR.shift y ⊑ _) eq Ev) , cong rootOf (sym eq))
+        (λ eq → ⊥-elim (burst-off (subst (λ y → HR.shift y ⊑ _) eq Ev))) (proj₂ (proj₂ (proj₂ (sh-prog-at se))))
       where
         Qe : Pos
         Qe = Ql ⊕ [ last ]

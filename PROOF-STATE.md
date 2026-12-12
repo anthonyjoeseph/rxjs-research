@@ -30,21 +30,25 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 A lane, or a queued lane's chain base, subscribed under a held row's join
 but not before the row's begins (`EarlyFor`) has a begin placed against
-the binder's begin report. Untried. Settled by a body over the outer value
-that subscribed it, or such a lane whose outer begins only past the end.
+the binder's begin report. Suspected false, and with it `OwnH`'s begin
+before the end: an outer reading a binder in scope that shows the
+instant only before the subscription and past the end joins past the
+end (`held-lane-origin`). The enclosing flatMap parks on that binder.
+Settled by restating `OwnH` as a begin before the end or a binder in
+scope holding the instant up to it, and re-proving its consumers.
 
 Members: `held-lane-origin`, `held-queue-origin`.
 
-#### THE HELD BINDER'S END
+#### THE HELD BINDER'S EXEMPT END
 
-A lane row under a join of a held binder's end, past the binder's drop,
-keeps a begin from before the older end. Untried. Likely route: a lane
-reading the binder joins it at the latest at its `nothing` row, before
-the drop, re-beginning the binder's routes (`joinStep`), so the count
-kept up to that join stays open to the row. Refuted by a lane woken at
-the end that never read the binder.
+A lane row under a join of a held binder's end, in the instant that
+binder is exempt for, is counted past the binder's drop. Untried, and
+the main case: a connect's own source is exempt in its subscription's
+instant, where every held row of it lies. Outside that instant the lane
+keeps a begin before the end (`lane-end`). Refuted by a lane whose count
+dies past the drop and revives through a binder the scan does not watch.
 
-Members: `held-end-begun`.
+Members: `end-exempt`.
 
 #### THE PARTS AT THE TREE'S BOUNDARIES
 
@@ -264,37 +268,13 @@ Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 
 #### THE READERS ECHO
 
-The scan's closer and each lane echo the binders at their subscriptions.
-Open: every closer row lies under a join with an outer value or end it
-answers (`close-under`); a lane sends what its program and the outer
-send, carried through the lane wrapper as `IH.first` is (`lane-sends`).
-Settled by those proofs, or a closer row with no outer row above it.
+Each lane echoes the binders at its subscription. Open: a lane row is a
+plain row at its subscription or a row of its program (`lane-from`),
+through the lane wrapper; and a plain row there fits wherever the outer
+value's does (`lane-start`). Settled by those proofs, or a lane row of
+neither kind.
 
-Members: `close-under`, `lane-sends`.
-
-#### THE FIRST BEGINS REPORTED
-
-A binder's row of a binder timer's instant, under the timer's end: the
-binder's first begin is reported before the drop. Open: no row of a
-binder bound inside the timer's binder lies over the timer binder's end.
-Settled by the inner binder's world reaching the timer only through it.
-
-Members: `off-end-inner`.
-
-#### WHAT AN ELABORATED PROGRAM SENDS
-
-Open for the flatMap only: whether a branch row fits under its σ row,
-and the source's end under its subscription or a branch's end. Settled
-per leaf via Disj of the σ worlds.
-
-Members: `branch-fit`, `source-end`.
-
-#### COLD TIMERS IN THEIR OWN WORLD
-
-Positional: `ColdFew.Fresh` keeps only `p ⊑ e` of a timer's creator.
-Settled by carrying `W⁼ ⊥` for the creator through the leaf analysis.
-
-Members: `cold-world`.
+Members: `lane-from`, `lane-start`.
 
 #### THE BATCH RANK
 

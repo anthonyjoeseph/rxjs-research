@@ -395,12 +395,13 @@ private
   onMark-sent op b completed  n s (here refl) = routed r-completed refl
   onMark-sent op b completed  n s (there i)   = none i
 
-react-sent : ∀ {B} op (o : Out B) x {v} → v ∈ proj₂ (react op o x) → Sent x v
-react-sent op o (just (inj₁ (b , instEmit (value v) n))) (here refl) = passed refl
-react-sent op o (just (inj₁ (b , instEmit (value v) n))) (there i)   = none i
-react-sent op o (just (inj₁ (b , instEmit (mark m) n)))  i = onMark-sent op b m n (proj₁ o) i
-react-sent op o (just (inj₂ (j , r)))                    i = unpark-sent root (record (proj₁ o) { live = setAt j r (Flat.live (proj₁ o)) }) i
-react-sent op o nothing                                  i = none i
+opaque
+  react-sent : ∀ {B} op (o : Out B) x {v} → v ∈ proj₂ (react op o x) → Sent x v
+  react-sent op o (just (inj₁ (b , instEmit (value v) n))) (here refl) = passed refl
+  react-sent op o (just (inj₁ (b , instEmit (value v) n))) (there i)   = none i
+  react-sent op o (just (inj₁ (b , instEmit (mark m) n)))  i = onMark-sent op b m n (proj₁ o) i
+  react-sent op o (just (inj₂ (j , r)))                    i = unpark-sent root (record (proj₁ o) { live = setAt j r (Flat.live (proj₁ o)) }) i
+  react-sent op o nothing                                  i = none i
 
 ------------------------------------------------------------------------
 -- Exactly the counters
