@@ -326,8 +326,6 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
                   (trans (cong (rx₀ ++_) (++-assoc a₁ ((z , x) ∷ b₁) ((q , e₀) ∷ r₂))) (sym (++-assoc rx₀ a₁ ((z , x) ∷ (b₁ ++ (q , e₀) ∷ r₂)))))
                   (subst (λ r → Met M (rx₀ ++ r ++ (q , e₀) ∷ r₂)) eq mx)
           OR = outer-ran (rx₀ ++ a₁) mtA mz
-          from-ran : ∀ {rs y′} → BProj outerB (opening {A} {B}) OS.J (rx₀ ++ a₁) rs → Met σ₁ (rs ++ [ (y′ , end) ]) → y ≡ y′ → y′ ⊑ z → ⊥
-          from-ran pr rn refl yz = split-ran (bproj-++ rx₀ pr) rn yz
           split-ran : ∀ {rs} → (Σ _ λ rsa → Σ _ λ rsb → rs ≡ rsa ++ rsb × BProj outerB (opening {A} {B}) OS.J rx₀ rsa × BProj outerB (opening {A} {B}) OS.J a₁ rsb)
                     → Met σ₁ (rs ++ [ (y , end) ]) → y ⊑ z → ⊥
           split-ran (rsa , rsb , refl , pa , _) rn yz =
@@ -340,6 +338,8 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
                 let (_ , _ , o) = outer-held-at rx₀ ⊤ mx z (λ i → met-before (rx₀ ++ a₁) mtA (∈-++⁺ˡ i)) (λ _ _ → tt) (λ _ → sp) (nod mz) rsa pa
                                     (trans cov (cong (_, suc k) (sym (⊑-name yz))))
                 in 0≢suc (trans (sym t0) (cong (λ n′ → n′ + Flat.lanes (St rx₀) + Flat.held (St rx₀) + Flat.parked (St rx₀)) o))
+          from-ran : ∀ {rs y′} → BProj outerB (opening {A} {B}) OS.J (rx₀ ++ a₁) rs → Met σ₁ (rs ++ [ (y′ , end) ]) → y ≡ y′ → y′ ⊑ z → ⊥
+          from-ran pr rn refl yz = split-ran (bproj-++ rx₀ pr) rn yz
 
       at-mark : ∀ {z n} → M z (out (odx n)) → z ≺ q → ⊥
       at-mark {z} {n} mz zq = caught (run-catch (rx₀ ++ r₁) mt mz tt tt zq)
