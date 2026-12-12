@@ -407,13 +407,12 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       nod : ∀ {k n} → M k (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → k ≺ Y → instantOf k ≡ instantOf Y → ⊥
       nod {k} mk kY _ = ≺-absurd {k} {Y} kY (room-mark xo l sq sy mk)
 
-  -- …outside the exempt instants, which the outer covers.
-  room-tot : ∀ rx₁ {W} (Ov : Set) → Met M (rx₁ ++ W) → ∀ {Q a y v} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out v))
-           → sub-at xo l ≡ Q ⊕ [ ix 1 ] → Sync (sub-at xo l) y → (∀ {k e} → (k , e) ∈ rx₁ → k ≺ (y ⊕ [ sub LS.J ]))
-           → OvBefore rx₁ (y ⊕ [ sub LS.J ]) Ov → Live? rx₁ Ov → ¬ Ex cs′ (y ⊕ [ sub LS.J ]) → Any (OpenMark Q) rx₁
-           → Σ ℕ λ k → tot (St rx₁) ≡ suc k
-  room-tot rx₁ Ov mw {y = y} xo l sq sy before ovf res nx with ro-row xo
-  ... | r , n , σr , refl = room-tot-at rx₁ Ov mw xo l sq sy before ovf res cv
+  -- The body of `room-tot`, at the value's row.
+  room-tot-r : ∀ rx₁ {W} (Ov : Set) → Met M (rx₁ ++ W) → ∀ {r a y v} (xo : RO (ro-at r) (out a)) (l : RV.Lane op (ro-at r) a y (out v))
+             → sub-at xo l ≡ ro-at r ⊕ [ ix 1 ] → Sync (sub-at xo l) y → (∀ {k e} → (k , e) ∈ rx₁ → k ≺ (y ⊕ [ sub LS.J ]))
+             → OvBefore rx₁ (y ⊕ [ sub LS.J ]) Ov → Live? rx₁ Ov → ¬ Ex cs′ (y ⊕ [ sub LS.J ]) → Any (OpenMark (ro-at r)) rx₁
+             → Σ ℕ λ k → tot (St rx₁) ≡ suc k
+  room-tot-r rx₁ Ov mw {r} {y = y} xo l sq sy before ovf res nx = room-tot-at rx₁ Ov mw xo l sq sy before ovf res cv
     where
       q₀ : Pos
       q₀ = p₀₀ ⊕ [ ix 1 ]
@@ -431,6 +430,14 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       ... | refl =
         let (k , c′) = Held.covered H₁ (σ₁-run rσ) rs₁ [] refl c-value (λ e → nx (subst (Ex cs′) (sym Yr) (ex-below (sub q₀ ∷ zs′) e)))
         in k , trans c′ (cong (_, suc k) (cong nm (sym (trans (cong rootOf Yr) (rootOf-ext r (sub q₀ ∷ zs′))))))
+
+  -- …outside the exempt instants, which the outer covers.
+  room-tot : ∀ rx₁ {W} (Ov : Set) → Met M (rx₁ ++ W) → ∀ {Q a y v} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out v))
+           → sub-at xo l ≡ Q ⊕ [ ix 1 ] → Sync (sub-at xo l) y → (∀ {k e} → (k , e) ∈ rx₁ → k ≺ (y ⊕ [ sub LS.J ]))
+           → OvBefore rx₁ (y ⊕ [ sub LS.J ]) Ov → Live? rx₁ Ov → ¬ Ex cs′ (y ⊕ [ sub LS.J ]) → Any (OpenMark Q) rx₁
+           → Σ ℕ λ k → tot (St rx₁) ≡ suc k
+  room-tot rx₁ Ov mw {y = y} xo l sq sy before ovf res nx with ro-row xo
+  ... | r , _ , _ , refl = room-tot-r rx₁ Ov mw xo l sq sy before ovf res nx
 
   -- IN THE BURST OF A LANE SUBSCRIBED AT ITS OUTER VALUE, the outer's
   -- route of that value holds it.
