@@ -66,7 +66,7 @@ open import simultaneous.HeldSrc using (module CombSrc; Opens; o-value; o-done)
 open import simultaneous.CombSent using (closing-mark)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
 open import simultaneous.HeldReal using (module CombReal)
-open import simultaneous.HeldShut using (module CombShut; name-stays; first-rise; begun-view; single-lay)
+open import simultaneous.HeldShut using (module CombShut; name-stays; first-rise; Rise; begun-view; single-lay)
 open import simultaneous.HeldLast using (module LastEnd)
 open import simultaneous.HeldEnd using (module CombEnd)
 open import simultaneous.LaneDrop using (module LaneDrop)
@@ -147,13 +147,13 @@ module CombDrop (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   -- the drop; with none busy, the mark past the drop finds the outer's
   -- count of the instant held, which the outer's begin before the drop
   -- (`outer-origin`) opened.
-  end-in : ∀ rx₀ r₁′ rx₁ {Q rx₂} → rx₁ ≡ rx₀ ++ r₁′ → Met M (rx₁ ++ (Q , end) ∷ rx₂)
+  -- The end past a busy mark: a lane's last `laneDone` places it.
+  end-busy-at : ∀ rx₀ r₁′ r₁ r₂ {Q rx₂ z n′} → r₁ ++ (z , out (odx n′)) ∷ r₂ ≡ rx₀ ++ r₁′
+         → Met M ((r₁ ++ (z , out (odx n′)) ∷ r₂) ++ (Q , end) ∷ rx₂)
          → ∀ {n} → Dry (proj₁ (past op init rx₀)) n → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
-         → nameOf Q ≡ n → ¬ ExI cs′ Q → ∀ {z n′} → M z (out (odx n′)) → z ≺ Q → ⊥
-  end-in rx₀ r₁′ rx₁ {Q} {rx₂} ea mt {n} d bk nq nx {z} {n′} mz zq with run-catch rx₁ mt mz tt tt zq
-  ... | r₁ , r₂ , e″ , refl with InvAt.func I-M (proj₁ (run-row∈ mt (∈-++⁺ˡ (∈-++⁺ʳ r₁ (here refl))))) mz
-  ...   | refl with Idle r₁ in h
-  ...     | false = last-done r₁ mt (off-ex ne) h λ L → last-span r₁ mt ne L λ sp → busy L sp
+         → nameOf Q ≡ n → ¬ ExI cs′ Q → M z (out (odx n′)) → z ≺ Q → Idle r₁ ≡ false → ⊥
+  end-busy-at rx₀ r₁′ r₁ r₂ {Q} {rx₂} {z} {n′} ea mt {n} d bk nq nx mz zq h =
+    last-done r₁ mt (off-ex ne) h λ L → last-span r₁ mt ne L λ sp → busy L sp
     where
       ne : ¬ Ex cs′ Q
       ne e = nx (ex-exI e)
@@ -179,7 +179,14 @@ module CombDrop (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
               (trans (cong (λ I → nm (I ∙ [])) (proj₁ sp)) nq) (λ x → nx (exI-root (cong (_∙ []) (proj₁ sp)) x))
           place (inj₂ (w , rx₀≡ , post≡)) =
             dry-tot {proj₁ (past op init rx₀)} d (proj₂ (proj₂ (subst (λ r → EndTot r Q) (sym rx₀≡) (last-on r₁ mt ne L sp w post≡))))
-  ...     | true = idle (++-split′ rx₀ r₁′ r₁ (z , out (odx n′)) r₂ (sym ea))
+
+  -- The end past an idle mark: the outer's count of the instant is held.
+  end-idle-at : ∀ rx₀ r₁′ r₁ r₂ {Q rx₂ z n′} → r₁ ++ (z , out (odx n′)) ∷ r₂ ≡ rx₀ ++ r₁′
+         → Met M ((r₁ ++ (z , out (odx n′)) ∷ r₂) ++ (Q , end) ∷ rx₂)
+         → ∀ {n} → Dry (proj₁ (past op init rx₀)) n → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
+         → nameOf Q ≡ n → ¬ ExI cs′ Q → M z (out (odx n′)) → z ≺ Q → Idle r₁ ≡ true → ⊥
+  end-idle-at rx₀ r₁′ r₁ r₂ {Q} {rx₂} {z} {n′} ea mt {n} d bk nq nx mz zq h =
+    idle (++-split′ rx₀ r₁′ r₁ (z , out (odx n′)) r₂ (sym ea))
     where
       ne : ¬ Ex cs′ Q
       ne e = nx (ex-exI e)
@@ -227,6 +234,15 @@ module CombDrop (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
           nod : ∀ {k′ n″} → M k′ (out (just (inj₁ (closeB , instEmit (mark outerDone) n″)))) → k′ ≺ z → instantOf k′ ≡ instantOf z → ⊥
           nod {k′} mk kz _ = ≺-irrefl {z} (subst (_≺ z) (od-one mk mz) kz)
+
+  end-in : ∀ rx₀ r₁′ rx₁ {Q rx₂} → rx₁ ≡ rx₀ ++ r₁′ → Met M (rx₁ ++ (Q , end) ∷ rx₂)
+         → ∀ {n} → Dry (proj₁ (past op init rx₀)) n → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
+         → nameOf Q ≡ n → ¬ ExI cs′ Q → ∀ {z n′} → M z (out (odx n′)) → z ≺ Q → ⊥
+  end-in rx₀ r₁′ rx₁ {Q} {rx₂} ea mt {n} d bk nq nx {z} {n′} mz zq with run-catch rx₁ mt mz tt tt zq
+  ... | r₁ , r₂ , e″ , refl with InvAt.func I-M (proj₁ (run-row∈ mt (∈-++⁺ˡ (∈-++⁺ʳ r₁ (here refl))))) mz
+  ...   | refl with Idle r₁ in h
+  ...     | false = end-busy-at rx₀ r₁′ r₁ r₂ ea mt d bk nq nx mz zq h
+  ...     | true  = end-idle-at rx₀ r₁′ r₁ r₂ ea mt d bk nq nx mz zq h
 
   end-dead : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {n} → Dry (proj₁ (past op init rx₀)) n
            → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
@@ -313,21 +329,32 @@ module CombDrop (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
   -- A DEAD INSTANT STAYS DEAD: past the point, a closing row of the
   -- instant finds the counters empty, or they rose again at a re-begin.
-  shut : ∀ {rx} → Met M rx → ∀ r₁ r₂ → outRows op init rx ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0
-       → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁
-       → ∀ {y e} → (y , e) ∈ r₂ → SRow e → rootOf y ≡ rootOf q → ¬ ExI cs′ y → ⊥
-  shut {rx} mx r₁ r₂ eq z {q} bq {y} vy sr iq nx with ∈-∃++ vy
-  ... | r₂a , r₂b , refl with proj₂ (from (proj₁ (cnt r₁) , 0) r₂a) ℕ.≟ 0
-  ...   | Nl.yes zz =
-    zero-shut mx (r₁ ++ r₂a) r₂b (trans (++-assoc r₁ r₂a _) (sym eq)) sr
-      (trans (from-++ r₀ r₁ r₂a) (trans (cong (λ c → from c r₂a) (cong (proj₁ (cnt r₁) ,_) z))
-        (cong₂ _,_ (name-stays (proj₁ (cnt r₁)) (proj₁ (cnt r₁) , 0) r₂a refl (between-N mx r₁ r₂a eq bq iq)) zz))) nx
-  ...   | Nl.no nz with first-rise (proj₁ (cnt r₁)) r₂a (between-N mx r₁ r₂a eq bq iq) nz
-  ...     | u , p″ , w , refl , fu =
+  -- A dead instant's closing row past a rise: the rise is a re-begin.
+  shut-rise : ∀ {rx} → Met M rx → ∀ r₁ r₂a {y e r₂b} → outRows op init rx ≡ r₁ ++ r₂a ++ (y , e) ∷ r₂b → proj₂ (cnt r₁) ≡ 0
+            → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁ → SRow e → rootOf y ≡ rootOf q → ¬ ExI cs′ y
+            → Rise (proj₁ (cnt r₁)) r₂a → ⊥
+  shut-rise mx r₁ _ {y} {_} {r₂b} eq z bq sr iq nx (u , p″ , w , refl , fu) =
     rebegin mx (r₁ ++ u) (w ++ (y , _) ∷ r₂b)
       (trans (++-assoc r₁ u _) (trans (cong (r₁ ++_) (sym (++-assoc u ((p″ , _) ∷ w) ((y , _) ∷ r₂b)))) (sym eq)))
       (trans (from-++ r₀ r₁ u) (trans (cong (λ c → from c u) (cong (proj₁ (cnt r₁) ,_) z)) fu)) (∈-++⁺ˡ bq)
       (∈-++⁺ʳ w (here refl)) sr (sym (trans (out-named mx (subst (_ ∈_) (sym eq) (∈-++⁺ˡ bq))) (cong nm (sym iq)))) nx
+
+  -- A dead instant's closing row: the count up to it stayed none, or rose.
+  shut-at : ∀ {rx} → Met M rx → ∀ r₁ r₂a {y e r₂b} → outRows op init rx ≡ r₁ ++ r₂a ++ (y , e) ∷ r₂b → proj₂ (cnt r₁) ≡ 0
+          → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁ → SRow e → rootOf y ≡ rootOf q → ¬ ExI cs′ y
+          → Nl.Dec (proj₂ (from (proj₁ (cnt r₁) , 0) r₂a) ≡ 0) → ⊥
+  shut-at mx r₁ r₂a {r₂b = r₂b} eq z bq sr iq nx (Nl.yes zz) =
+    zero-shut mx (r₁ ++ r₂a) r₂b (trans (++-assoc r₁ r₂a _) (sym eq)) sr
+      (trans (from-++ r₀ r₁ r₂a) (trans (cong (λ c → from c r₂a) (cong (proj₁ (cnt r₁) ,_) z))
+        (cong₂ _,_ (name-stays (proj₁ (cnt r₁)) (proj₁ (cnt r₁) , 0) r₂a refl (between-N mx r₁ r₂a eq bq iq)) zz))) nx
+  shut-at mx r₁ r₂a eq z bq sr iq nx (Nl.no nz) =
+    shut-rise mx r₁ r₂a eq z bq sr iq nx (first-rise (proj₁ (cnt r₁)) r₂a (between-N mx r₁ r₂a eq bq iq) nz)
+
+  shut : ∀ {rx} → Met M rx → ∀ r₁ r₂ → outRows op init rx ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0
+       → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁
+       → ∀ {y e} → (y , e) ∈ r₂ → SRow e → rootOf y ≡ rootOf q → ¬ ExI cs′ y → ⊥
+  shut mx r₁ r₂ eq z bq vy sr iq nx with ∈-∃++ vy
+  ... | r₂a , r₂b , refl = shut-at mx r₁ r₂a eq z bq sr iq nx (proj₂ (from (proj₁ (cnt r₁) , 0) r₂a) ℕ.≟ 0)
 
   comb-shut : ∀ {rx} → Met M rx → ShutRun cs′ (outRows op init rx)
   comb-shut mx r₁ r₂ eq z bq vy iq nx = shut mx r₁ r₂ eq z bq vy (sr-out s-value) iq nx
