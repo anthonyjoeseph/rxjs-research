@@ -1,0 +1,4 @@
+Total                                    40,000ms 
+Miscellaneous                            20,000ms 
+simultaneous.A.slow                      12,345ms 
+simultaneous.A._.fine                     9,999ms 

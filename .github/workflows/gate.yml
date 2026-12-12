@@ -87,15 +87,12 @@ jobs:
             agda-interfaces-${{ runner.os }}-
 
       # Agda's heap cap lives in the Makefile's AGDA, so a session hits the
-      # same ceiling CI does.  Per-module times close the log: a "Checking"
-      # line opens a module before its imports, so the gaps between them
-      # misattribute a parent's body to its last child.
+      # same ceiling CI does.  The gate profiles definitions itself: the
+      # table closing each stage's log is what `time-check` reads.
       - name: make gate
         id: gate
         timeout-minutes: 80
         run: make gate
-        env:
-          AGDA_PROFILE: --profile=modules
 
       # The restore step's own save runs only on success; this one keeps the
       # interfaces a red or cut-off gate checked.

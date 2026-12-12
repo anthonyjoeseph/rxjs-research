@@ -1,7 +1,8 @@
 .PHONY: all help agda gate gate-cheap bug-cache oracle oracle-build bg bg-check bg-wait \
         wiring wiring-gate wiring-selftest unsafe-check dup-check dup-selftest \
         imports-check imports-fix imports-selftest comments-check comments-selftest \
-        roadmap-check roadmap-selftest find find-prose postulates cone notify split \
+        roadmap-check roadmap-selftest time-check time-lets time-selftest \
+        find find-prose postulates cone notify split \
         ts-check ts-lint ts-format-check ts-gate
 
 # UTF-8 locale for em-dashes and special characters in Agda output
@@ -61,6 +62,7 @@ help:
 	@echo "  find-prose    search comment blocks and docs for a finding:  make find-prose Q='dead route'"
 	@echo "  wiring        the wiring report (wiring-gate: the same, exiting 1)"
 	@echo "  imports-fix   delete unused imports and names"
+	@echo "  time-check    every definition the last gate timed within budget:  make time-check TIME_LOG=<agda log>"
 	@echo "  split         cut a long module:  make split F=<file> (lists cuts);  make split F=<file> P='Mod Mod.B@120'"
 	@echo "                a nested one, in place:  make split F=<file> SUB='Inner Inner2@300'"
 	@echo "  bg / bg-check / bg-wait   run a long target detached; read its verdict"
@@ -77,6 +79,7 @@ GATE_CHEAP = wiring-selftest wiring-gate \
              imports-selftest imports-check \
              roadmap-selftest roadmap-check \
              comments-selftest comments-check \
+             time-selftest time-lets \
              ts-gate
 
 gate-cheap:
@@ -101,9 +104,53 @@ check:
 
 gate:
 	@$(MAKE) --no-print-directory gate-cheap || { scripts/notify.py "RED (cheap checks)"; exit 1; }
-	@$(MAKE) --no-print-directory agda || { scripts/notify.py "RED (agda)"; exit 1; }
+	@mkdir -p $(dir $(TIME_LOG))
+	@bash -o pipefail -c '$(MAKE) --no-print-directory agda AGDA_PROFILE=--profile=definitions 2>&1 | tee $(TIME_LOG)' \
+	  || { scripts/notify.py "RED (agda)"; exit 1; }
+	@$(MAKE) --no-print-directory time-check || { scripts/notify.py "RED (time-check)"; exit 1; }
 	@echo "gate: ALL GREEN"
 	@scripts/notify.py "GREEN"
+
+# ─────────────────────────────────────────────────────────────────────────
+# TIME-CHECK: what only the clock reports.  The gate's Agda run profiles
+# definitions into TIME_LOG; every definition it rechecked is held to the
+# budget unless the exemption list names it, and that list may only shrink
+# against origin/main.  `time-lets` is the runtime half, cheap: no pattern
+# `let` in a module the compiled binaries import.  docs/time-check.md.
+# ─────────────────────────────────────────────────────────────────────────
+TIME_LOG ?= $(SRC)/_build/time-check.log
+TIME_BUDGET_MS ?= 10000
+TIME_EXEMPT := $(SRC)/slow-definitions.txt
+
+time-lets:
+	@scripts/check-time.py lets --src $(SRC)
+
+time-check: time-lets
+	@base=$$(git rev-parse --verify -q origin/main > /dev/null && echo --base=origin/main); \
+	  scripts/check-time.py profile --log $(TIME_LOG) --budget-ms $(TIME_BUDGET_MS) --exempt $(TIME_EXEMPT) $$base
+
+# PROVES time-check IS LOAD-BEARING: each failing fixture must FAIL naming its
+# check, each passing one must PASS.
+time-selftest:
+	@fail=0; S=scripts/time-selftest; T=scripts/check-time.py; \
+	  for c in "OVER.BUDGET --exempt $$S/empty.txt" \
+	           "NEW.EXEMPTION --exempt $$S/listed.txt --base-list $$S/empty.txt"; do \
+	    set -- $$c; k=$$1; shift; \
+	    if out=$$($$T profile --log $$S/profile.log "$$@" 2>&1); then \
+	      echo "SELFTEST FAIL: $$* PASSED — the $$k check is dead"; fail=1; \
+	    elif ! echo "$$out" | grep -q "$$k"; then \
+	      echo "SELFTEST FAIL: $$* failed without reporting $$k"; fail=1; fi; \
+	  done; \
+	  $$T profile --log $$S/profile.log --exempt $$S/listed.txt --base-list $$S/listed.txt > /dev/null \
+	    || { echo "SELFTEST FAIL: an exempted definition, its exemption unchanged, was rejected"; fail=1; }; \
+	  if out=$$($$T lets --src $$S/let-bad 2>&1); then \
+	    echo "SELFTEST FAIL: a pattern let in a runtime module PASSED — the lets check is dead"; fail=1; \
+	  elif ! echo "$$out" | grep -q "PATTERN LET"; then \
+	    echo "SELFTEST FAIL: let-bad failed without reporting PATTERN LET"; fail=1; fi; \
+	  $$T lets --src $$S/let-ok > /dev/null \
+	    || { echo "SELFTEST FAIL: a let in a proof module, or in a comment, was rejected"; fail=1; }; \
+	  if [ $$fail -eq 0 ]; then echo "time-selftest: PASS (over budget, a new exemption and a runtime pattern let fire; an exempted definition, a proof-module let and a commented let do not)"; \
+	  else exit 1; fi
 
 # ─────────────────────────────────────────────────────────────────────────
 # THE BUG CACHE: every program that ever made the semantics disagree,
