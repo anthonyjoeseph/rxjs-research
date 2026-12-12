@@ -8,7 +8,7 @@ module simultaneous.HeldShut where
 
 open import Data.List using (List; []; _∷_; _++_; [_])
 import Data.List as L
-open import Data.List.Properties using (++-assoc)
+open import Data.List.Properties using (++-assoc; ++-identityʳ; ++-cancelˡ; ∷-injectiveʳ)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-∃++)
 open import Data.List.Relation.Unary.Any using (here; there)
@@ -16,13 +16,14 @@ open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.Maybe using (Maybe; just)
 open import Data.Nat using (ℕ; _∸_)
 import Data.Nat as ℕ
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product using (Σ; ∃; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Bool using (true; false; _∧_)
 open import Data.Empty using (⊥-elim)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; cong₂; subst)
 import Relation.Nullary as Nl
 open import Relation.Nullary using (¬_; does)
+open import Relation.Nullary.Decidable using (dec-true)
 
 open import Tree using (Obs; FlatOp)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_; _∙_; instant)
@@ -36,12 +37,13 @@ open import simultaneous.InstEmit using (instEmit; mark; value; begin; stop; ove
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Held; Early; Placed; nameOf; nm; cnt)
 open import simultaneous.Readings using (rootOf; instantOf)
-open import simultaneous.HeldComb using (ev; outRows; init; from; past; lay; from-++; run-row; laid-in; laid; inv-past; inv-at;
+open import simultaneous.HeldComb using (ev; outRows; init; from; past; lay; lay-in; from-++; run-row; laid-in; laid; inv-past; inv-at;
   exact-past)
 open import simultaneous.ColdRuns using (run-order; beg-open)
 open import simultaneous.FlatSim using (react-sent; routed; tot; NoCB)
 open import simultaneous.HeldConnect using (rootOf-ext)
-open import simultaneous.HeldIdle using (comb-in)
+open import simultaneous.HeldIdle using (comb-in; cut-lay)
+open import simultaneous.ScanPast using (nonempty)
 open import simultaneous.WaitIdle using (outRows-++)
 open import simultaneous.HeldBase using (EnvHeld; IH; Fresh)
 open import simultaneous.HeldConnEv using (module FlatHots)
@@ -193,3 +195,30 @@ module CombShut (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
             → outRows op init (rx₀ ++ (q , out x) ∷ rx₂)
               ≡ outRows op init rx₀ ++ lay q 0 (proj₂ (react op (past op init rx₀) x)) ++ outRows op (react op (past op init rx₀) x) rx₂
   rest-rows rx₀ {q} {x} {rx₂} mx = outRows-++ op init rx₀ ((q , out x) ∷ rx₂) (end-free rx₀ mx)
+
+  -- A RE-BEGIN THE SCAN SENDS AT EMPTY COUNTERS is the lone row of its
+  -- source row's step, sent with its instant not over.
+  opaque
+    rebegun : ∀ {rx} → Met M rx → ∀ rs₀ {p′ N} ext → rs₀ ++ (p′ , out (instEmit (mark begin) N)) ∷ ext ≡ outRows op init rx
+            → cnt rs₀ ≡ (N , 0)
+            → ∃ λ rx₀ → ∃ λ q → ∃ λ b → ∃ λ rx₂ → Met M (rx₀ ++ (q , out (just (inj₁ (b , instEmit (mark begin) N)))) ∷ rx₂)
+              × rs₀ ≡ outRows op init rx₀
+              × ext ≡ outRows op (react op (past op init rx₀) (just (inj₁ (b , instEmit (mark begin) N)))) rx₂
+              × N ≡ Flat.at (proj₁ (past op init rx₀)) × Flat.spent (proj₁ (past op init rx₀)) ≡ false
+              × tot (proj₁ (past op init rx₀)) ≡ 0
+    rebegun {rx} mx rs₀ {p′} {N} ext eq c0 with cut-lay op init rx rs₀ ext eq
+    ... | inj₁ (_ , _ , _ , _ , ())
+    ... | inj₂ (rx₀ , q , x , rx₂ , L₀ , ext′ , refl , e₁ , e₄) with lay-in q 0 _ (subst ((p′ , _) ∈_) e₄ (∈-++⁺ʳ L₀ (here refl)))
+    ...   | _ , _ , _ , refl , vi with react-sent op (past op init rx₀) x vi
+    ...     | routed {b = b} _ refl with begun-view b N (proj₁ (past op init rx₀))
+    ...       | inj₁ e0 = ⊥-elim (nonempty L₀ (trans e₄ (cong (lay q 0) e0)))
+    ...       | inj₂ (e1 , h) =
+      let L0 = single-lay L₀ (trans e₄ (cong (lay q 0) e1))
+          rs≡ = trans e₁ (trans (cong (outRows op init rx₀ ++_) L0) (++-identityʳ _))
+          (atN , t0) = zero-tot rx₀ mx (subst (λ r → cnt r ≡ (N , 0)) rs≡ c0)
+          S = proj₁ (past op init rx₀)
+          sp = trans (sym (cong (_∧ Flat.spent S) (dec-true (N ≟ᵖ N) refl))) (trans (cong (λ a → does (N ≟ᵖ a) ∧ Flat.spent S) atN) h)
+          ext≡ = ∷-injectiveʳ (++-cancelˡ (outRows op init rx₀) _ _
+                   (trans (cong (_++ _) (sym rs≡)) (trans eq (trans (rest-rows rx₀ mx)
+                     (cong (λ l → outRows op init rx₀ ++ lay q 0 l ++ outRows op (react op (past op init rx₀) x) rx₂) e1)))))
+      in rx₀ , q , b , rx₂ , mx , rs≡ , ext≡ , atN , sp , t0

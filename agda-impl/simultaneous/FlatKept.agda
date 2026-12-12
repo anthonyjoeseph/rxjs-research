@@ -144,7 +144,7 @@ module KeptComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                 (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
   open FlatHots m ρ op f s env p
   open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (met-before; late; I-M; rP)
-  open CombShut m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (out-named; between-N; zero-tot; rest-rows)
+  open CombShut m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (out-named; between-N; zero-tot; rebegun)
 
   St : List (Pos × Ev (Maybe (Input B))) → Flat Pos
   St rx = proj₁ (past op init rx)
@@ -221,23 +221,10 @@ module KeptComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   -- counters, at a step between the two rows.
   rise-keep : ∀ {qb y e} → Kept qb y → ∀ {rx} → Met M rx → ∀ rs₀ {p′ N} ext → rs₀ ++ (p′ , out (instEmit (mark begin) N)) ∷ ext ≡ outRows op init rx
             → cnt rs₀ ≡ (N , 0) → N ≡ nameOf y → (qb ⊕ (ix 1 ∷ ix 0 ∷ []) , out (instEmit (mark begin) N)) ∈ rs₀ → (y , e) ∈ ext → ⊥
-  rise-keep {qb} {y} {e} kp {rx} mx rs₀ {p′} {N} ext eq c0 Ny bi vy with cut-lay op init rx rs₀ ext eq
-  ... | inj₁ (_ , _ , _ , _ , ())
-  ... | inj₂ (rx₀ , q , x , rx₂ , L₀ , ext′ , refl , e₁ , e₄) with lay-in q 0 _ (subst ((p′ , _) ∈_) e₄ (∈-++⁺ʳ L₀ (here refl)))
-  ...   | _ , _ , _ , refl , vi with react-sent op (past op init rx₀) x vi
-  ...     | routed {b = b} _ refl with begun-view b N (St rx₀)
-  ...       | inj₁ e0 = nonempty L₀ (trans e₄ (cong (lay q 0) e0))
-  ...       | inj₂ (e1 , h) =
-    let L0 = single-lay L₀ (trans e₄ (cong (lay q 0) e1))
-        rs≡ = trans e₁ (trans (cong (outRows op init rx₀ ++_) L0) (++-identityʳ _))
-        (atN , t0) = zero-tot rx₀ mx (subst (λ r → cnt r ≡ (N , 0)) rs≡ c0)
-        S = St rx₀
-        sp = trans (sym (cong (_∧ Flat.spent S) (dec-true (N ≟ᵖ N) refl))) (trans (cong (λ a → does (N ≟ᵖ a) ∧ Flat.spent S) atN) h)
-        ext≡ = ∷-injectiveʳ (++-cancelˡ (outRows op init rx₀) _ _
-                 (trans (cong (_++ _) (sym rs≡)) (trans eq (trans (rest-rows rx₀ mx)
-                   (cong (λ l → outRows op init rx₀ ++ lay q 0 l ++ outRows op (react op (past op init rx₀) x) rx₂) e1)))))
-        (q′ , _ , qi , qy) = laid-under (laid-in op (react op (past op init rx₀) x) rx₂ (subst ((y , e) ∈_) ext≡ vy))
-    in kp rx₀ mx (laid-src (laid-in op init rx₀ (subst (_ ∈_) rs≡ bi)) refl) (there qi) qy (trans (sym atN) Ny) sp t0
+  rise-keep {qb} {y} {e} kp mx rs₀ ext eq c0 Ny bi vy =
+    let (rx₀ , _ , _ , rx₂ , mx′ , rs≡ , ext≡ , atN , sp , t0) = rebegun mx rs₀ ext eq c0
+        (_ , _ , qi , qy) = laid-under (laid-in op _ rx₂ (subst ((y , e) ∈_) ext≡ vy))
+    in kp rx₀ mx′ (laid-src (laid-in op init rx₀ (subst (_ ∈_) rs≡ bi)) refl) (there qi) qy (trans (sym atN) Ny) sp t0
 
   -- THE SCAN KEEPS ITS BEGIN UP TO A ROW IT LEAVES ON: past a count of
   -- nothing, the count stays nothing up to the row, or rises again at a
