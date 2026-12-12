@@ -116,7 +116,7 @@ module CombDrop (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     using (named; cs′; I-M; I₁; module OS; met-before; end-free; m-rows; close-marks; close; late; mdone; outer-held-at)
   open CombReal m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (early; ends; value-open; over-open; start-current)
   open CombShut m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
-    using (value-lane; nc-of; out-named; between-N; zero-tot; rest-rows)
+    using (value-lane; nc-of; out-named; between-N; zero-tot; rest-rows; rebegun)
   open LastEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Row; odx; done-x; Last; module Last; off-ex)
   open CombEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
     using (EndTot; Idle; end-met; ⊑-inst; ⊑-name; last-span; last-done; last-on; od-one; OuterRan; outer-ran; end-idle; end-under; end-open)
