@@ -518,8 +518,16 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
             → RV.Lane op (CH.Base.q₀ B′) (CH.Base.a₀ B′) y′ (out (instEmit (mark (laneDone kd)) n)) → y′ ≡ w₀ ⊕ [ ix 0 ]
     done-at refl ld = done-one x₀ ld ld₀
 
-    queue-kept lb kp mb md sy nx mq rx₀ mx bi {e₀} qi at sp t0 with ∈-∃++ qi
-    ... | r₁ , r₂ , refl = handed (queued-hand (rx₀ ++ r₁) mt xo l ns sy nx) (sym B₀-is)
+    -- The body of `queue-kept`, with the lane's row located.
+    queue-at : ∀ {wb} → RV.Lane op q₀ a₀ wb (out (instEmit (mark begin) (nameOf (w₀ ⊕ [ ix 0 ]))))
+             → KeepIn (RV.Lane op q₀ a₀) wb (w₀ ⊕ [ ix 0 ]) (out (instEmit (mark (laneDone kd₀)) n₀))
+             → M (wb ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , instEmit (mark begin) (nameOf (w₀ ⊕ [ ix 0 ]))))))
+             → M ((w₀ ⊕ [ ix 0 ]) ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , instEmit (mark (laneDone kd₀)) n₀))))
+             → Sync (sub-at xo l) y → Nl.¬ Ex cs (y ⊕ [ sub LS.J ])
+             → M (y ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x))))
+             → ∀ rx₀ r₁ r₂ {e₀} → Met M (rx₀ ++ r₁ ++ (y ⊕ [ sub LS.J ] , e₀) ∷ r₂) → (Σ _ λ e → (wb ⊕ [ sub LS.J ] , e) ∈ rx₀)
+             → Flat.at (St rx₀) ≡ nameOf (y ⊕ [ sub LS.J ]) → Flat.spent (St rx₀) ≡ false → tot (St rx₀) ≡ 0 → ⊥
+    queue-at lb kp mb md sy nx mq rx₀ r₁ r₂ {e₀} mx bi at sp t0 = handed (queued-hand (rx₀ ++ r₁) mt xo l ns sy nx) (sym B₀-is)
       where
         mt : Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂)
         mt = subst (λ ev → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , ev) ∷ r₂))
@@ -542,3 +550,6 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
                 (∈-++⁺ˡ (subst (λ r → ((w₀ ⊕ [ ix 0 ]) ⊕ [ sub LS.J ] , out Hd.xd) ∈ r) (sym e₂)
                    (∈-++⁺ʳ m (subst (λ k → (k , out Hd.xd) ∈ ((Hd.d , out Hd.xd) ∷ Hd.r₂)) dq (here refl)))))
                 (trans at (cong (λ i → nm (i ∙ [])) (trans (sym Hd.d-inst) (cong instantOf dq)))) sp t0
+
+    queue-kept lb kp mb md sy nx mq rx₀ mx bi qi at sp t0 with ∈-∃++ qi
+    ... | r₁ , r₂ , refl = queue-at lb kp mb md sy nx mq rx₀ r₁ r₂ mx bi at sp t0
