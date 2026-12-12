@@ -395,7 +395,7 @@ module CombIdle (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   ...     | inj₁ refl = inj₂ (at-gap rx₀ ((q , out x) ∷ rx₂) mx (trans e₁ (++-identityʳ _)) ne nz fw fs aw lw)
   ...     | inj₂ (L₁ , l , refl)
     with proj₂ (∷ʳ-injective rs₀ (outRows op init rx₀ ++ L₁) (trans e₁ (sym (++-assoc (outRows op init rx₀) L₁ [ l ]))))
-  ...       | refl = inj₁ (wait-last L₁ e₄ aw (lw sz vz az))
+  ...       | refl = inj₁ (wait-last {rx₀} {q} {x} L₁ {rs₀} e₄ aw (lw sz vz az))
 
   -- IDLE BETWEEN ROWS, ON A RUN OF THE SOURCE: the routes the scan counts
   -- are its last row's, which a wait shares while one is open.
