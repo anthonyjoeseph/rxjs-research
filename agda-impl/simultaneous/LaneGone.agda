@@ -389,10 +389,10 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       owns l-end        = lane-own-done xo l Js aH w lt hz ry l (λ e → nx′ (bex-cs (EnvHeld.bound eh Js) e)) (use refl)
 
   -- The arm of `late-open-met` at the value's row.
-  open-at : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂)
+  value-open : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂)
           → ∀ {r a′ n} (xo : RO (ro-at r) (out a′)) (l : RV.Lane op (ro-at r) a′ y (out x)) → sub-at xo l ≡ ro-at r ⊕ [ ix 1 ]
           → σ₁ r (out (instEmit (value a′) n)) → ¬ ¬ Any (OpenMark (ro-at r)) (rx₀ ++ r₁)
-  open-at rx₀ r₁ {y} mt {r} xo l sq σr = met-open (rx₀ ++ r₁) mt σr rq
+  value-open rx₀ r₁ {y} mt {r} xo l sq σr = met-open (rx₀ ++ r₁) mt σr rq
     where
       ry : r ≺ y
       ry = ≺-trans {r} {ro-at r} {y} (≺-ext r (ix 1 ∷ ix 0 ∷ []))
@@ -413,7 +413,7 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                 → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → sub-at xo l ≡ Q ⊕ [ ix 1 ]
                 → ¬ ¬ Any (OpenMark Q) (rx₀ ++ r₁)
   late-open-met rx₀ r₁ mt xo l sq with ro-row xo
-  ... | r , _ , σr , refl = open-at rx₀ r₁ mt xo l sq σr
+  ... | r , _ , σr , refl = value-open rx₀ r₁ mt xo l sq σr
 
   -- A ROW OPENING AN INSTANT OF A BINDER TIMER LIES UNDER THAT TIMER'S
   -- END OR BEFORE IT, outside the exempt instants: the row lies under a
