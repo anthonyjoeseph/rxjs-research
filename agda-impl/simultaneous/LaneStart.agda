@@ -499,11 +499,10 @@ module Core {B : Set} (SH : Part → Den ⊤ → Den (IE B)) (PC : Part → ℕ 
   core s (TakeWhile.pass _ u _ , _) nu = ⊥-elim (notT _ nu u)
   core s {a = a} x@(TakeWhile.fail {q = q} r nk nF _ , _) _ = split (merge-out Sv (Op.of (lanePart ∷ burstPart ∷ [])) s r)
     where
-    split : (Σ Pos λ kq → Σ Part λ k → enter (Op.of (lanePart ∷ burstPart ∷ [])) s kq (out k)
-               × enter (Sv k) (kq ⊕ [ ix 1 ]) q (out a) × (kq ⊕ [ ix 1 ]) ≺ q)
-          → Σ Pos λ y₀ → enter LaneD s y₀ (out ls) × s ≺ y₀ × y₀ ≺ (q ⊕ [ ix 0 ])
-    split (kq , k , okq , svr , _) with down k (kq ⊕ [ ix 1 ]) svr nk
-    ... | refl , _ , _ , _ , _ , vlt = E₀ , take₀ , s-E₀ , ≺-trans {E₀} {q} {q ⊕ [ ix 0 ]} lt₀ (≺-ext q [])
+    fin : ∀ kq k → enter (Op.of (lanePart ∷ burstPart ∷ [])) s kq (out k)
+        → (k ≡ lanePart × (∀ {u} → Under (Bp (kq ⊕ [ ix 1 ]) ⊕ [ ix 0 ]) u → u ≺ q))
+        → Σ Pos λ y₀ → enter LaneD s y₀ (out ls) × s ≺ y₀ × y₀ ≺ (q ⊕ [ ix 0 ])
+    fin kq k okq (refl , vlt) = E₀ , take₀ , s-E₀ , ≺-trans {E₀} {q} {q ⊕ [ ix 0 ]} lt₀ (≺-ext q [])
      where
       P : Pos
       P = kq ⊕ [ ix 1 ]
@@ -526,6 +525,12 @@ module Core {B : Set} (SH : Part → Den ⊤ → Den (IE B)) (PC : Part → ℕ 
 
       take₀ : enter LaneD s E₀ (out ls)
       take₀ = TakeWhile.pass mm₀ tt nF₀ , reach-down {q = q ⊕ [ ix 0 ]} {w = E₀} {e = out a} {e₁ = out ls} (proj₂ x) (≺-trans {E₀} {q} {q ⊕ [ ix 0 ]} lt₀ (≺-ext q [])) tt
+
+    split : (Σ Pos λ kq → Σ Part λ k → enter (Op.of (lanePart ∷ burstPart ∷ [])) s kq (out k)
+               × enter (Sv k) (kq ⊕ [ ix 1 ]) q (out a) × (kq ⊕ [ ix 1 ]) ≺ q)
+          → Σ Pos λ y₀ → enter LaneD s y₀ (out ls) × s ≺ y₀ × y₀ ≺ (q ⊕ [ ix 0 ])
+    split (kq , k , okq , svr , _) =
+      let (ek , _ , _ , _ , _ , vlt) = down k (kq ⊕ [ ix 1 ]) svr nk in fin kq k okq (ek , vlt)
 
 ------------------------------------------------------------------------
 -- The lane, read at either meaning

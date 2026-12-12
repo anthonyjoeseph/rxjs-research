@@ -248,20 +248,15 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
           t0′ = subst (λ r → tot (St r) ≡ 0) (sym (++-assoc r₁ ((z , out (odx n)) ∷ pre) ((dl , out xd) ∷ m)))
                   (subst (λ u → tot (St (r₁ ++ (z , out (odx n)) ∷ u)) ≡ 0) vm t0)
 
-  -- THE OUTER'S BEGIN, KEPT BY THE OUTER TO ITS END OVER A JOIN OF A
-  -- BINDER'S END, KEEPS THE SCAN COUNTING up to the source's end under the
-  -- join in the flatMap's own instant: ahead of the closer's `outerDone`,
-  -- the outer counts it (`outer-held-at`); past the mark, with no lane
-  -- running or queued, the outer's route stays counted (`end-idle-by`),
-  -- and else the lanes end past the mark (`last-kept`).
-  mark-kept : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → (F : Foot Js h)
-            → ∀ {yb y} → σ₁ yb (out (instEmit (mark begin) (nameOf y)))
-            → M (yb ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , instEmit (mark begin) (nameOf y)))))
-            → σ₁ y end → yb ≺ y → KeepIn T₀ yb y end → (Foot.Z F) ⊑ y
-            → ∀ {q} → (Foot.Z F) ⊑ q → rootOf q ≡ rootOf p → M q end → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q
-            → KeptAt (yb ⊕ [ sub OS.J ]) q
-  mark-kept Js {h} aH F {yb} {y} σyb mb ry yby kp hy {q} hq rq mq nx rx₀ mx (e , ybi) {e₀} qi at sp t0 with ∈-∃++ qi
-  ... | r₁ , r₂ , refl =
+  -- The body of `mark-kept`, with the source's end located.
+  mark-at : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → (F : Foot Js h)
+          → ∀ {yb y} → σ₁ yb (out (instEmit (mark begin) (nameOf y)))
+          → M (yb ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , instEmit (mark begin) (nameOf y)))))
+          → σ₁ y end → yb ≺ y → KeepIn T₀ yb y end → (Foot.Z F) ⊑ y
+          → ∀ {q} → (Foot.Z F) ⊑ q → rootOf q ≡ rootOf p → M q end → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q
+          → ∀ rx₀ r₁ r₂ {e₀} → Met M (rx₀ ++ r₁ ++ (q , e₀) ∷ r₂) → (Σ _ λ e → (yb ⊕ [ sub OS.J ] , e) ∈ rx₀)
+          → Flat.at (St rx₀) ≡ nameOf q → Flat.spent (St rx₀) ≡ false → tot (St rx₀) ≡ 0 → ⊥
+  mark-at Js {h} aH F {yb} {y} σyb mb ry yby kp hy {q} hq rq mq nx rx₀ r₁ r₂ {e₀} mx (e , ybi) at sp t0 =
     [ (λ (us , eq) → Foot.off F us (subst (Foot.Z F ⊑_) eq hq))
     , (λ nn → nn λ (z , n , mz , zq) → at-mark mz zq) ]′ (done-before-end mq)
     where
@@ -331,16 +326,20 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
                   (trans (cong (rx₀ ++_) (++-assoc a₁ ((z , x) ∷ b₁) ((q , e₀) ∷ r₂))) (sym (++-assoc rx₀ a₁ ((z , x) ∷ (b₁ ++ (q , e₀) ∷ r₂)))))
                   (subst (λ r → Met M (rx₀ ++ r ++ (q , e₀) ∷ r₂)) eq mx)
           OR = outer-ran (rx₀ ++ a₁) mtA mz
+          split-ran : ∀ {rs} → (Σ _ λ rsa → Σ _ λ rsb → rs ≡ rsa ++ rsb × BProj outerB (opening {A} {B}) OS.J rx₀ rsa × BProj outerB (opening {A} {B}) OS.J a₁ rsb)
+                    → Met σ₁ (rs ++ [ (y , end) ]) → y ⊑ z → ⊥
+          split-ran (rsa , rsb , refl , pa , _) rn yz =
+            fin (begun-at {rs₀ = rsa} {rs₁ = rsb} (subst (Met σ₁) (++-assoc rsa rsb _) rn)
+                   (outer-in pa (subst (λ v → (yb ⊕ [ sub OS.J ] , v) ∈ rx₀) eb ybi)) refl
+                   λ z′ b → kp rsa rsb (σ₁-run rn) z′ b)
+            where
+              fin : Σ ℕ (λ k → cnt rsa ≡ (nameOf y , suc k)) → ⊥
+              fin (k , cov) =
+                let (_ , _ , o) = outer-held-at rx₀ ⊤ mx z (λ i → met-before (rx₀ ++ a₁) mtA (∈-++⁺ˡ i)) (λ _ _ → tt) (λ _ → sp) (nod mz) rsa pa
+                                    (trans cov (cong (_, suc k) (sym (⊑-name yz))))
+                in 0≢suc (trans (sym t0) (cong (λ n′ → n′ + Flat.lanes (St rx₀) + Flat.held (St rx₀) + Flat.parked (St rx₀)) o))
           from-ran : ∀ {rs y′} → BProj outerB (opening {A} {B}) OS.J (rx₀ ++ a₁) rs → Met σ₁ (rs ++ [ (y′ , end) ]) → y ≡ y′ → y′ ⊑ z → ⊥
-          from-ran pr rn refl yz =
-            let (rsa , rsb , eqr , pa , _) = bproj-++ rx₀ pr
-                rn″ = subst (λ r → Met σ₁ (r ++ [ (y , end) ])) eqr rn
-                (k , cov) = begun-at {rs₀ = rsa} {rs₁ = rsb} (subst (Met σ₁) (++-assoc rsa rsb _) rn″)
-                              (outer-in pa (subst (λ v → (yb ⊕ [ sub OS.J ] , v) ∈ rx₀) eb ybi)) refl
-                              λ z′ b → kp rsa rsb (σ₁-run rn″) z′ b
-                (_ , _ , o) = outer-held-at rx₀ ⊤ mx z (λ i → met-before (rx₀ ++ a₁) mtA (∈-++⁺ˡ i)) (λ _ _ → tt) (λ _ → sp) (nod mz) rsa pa
-                                (trans cov (cong (_, suc k) (sym (⊑-name yz))))
-            in 0≢suc (trans (sym t0) (cong (λ n′ → n′ + Flat.lanes (St rx₀) + Flat.held (St rx₀) + Flat.parked (St rx₀)) o))
+          from-ran pr rn refl yz = split-ran (bproj-++ rx₀ pr) rn yz
 
       at-mark : ∀ {z n} → M z (out (odx n)) → z ≺ q → ⊥
       at-mark {z} {n} mz zq = caught (run-catch (rx₀ ++ r₁) mt mz tt tt zq)
@@ -353,6 +352,21 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
               split : (z , e″) ∈ rx₀ ⊎ (z , e″) ∈ r₁ → e″ ≡ out (odx n) → ⊥
               split (inj₁ i) ez = let (a₀ , w′ , eq) = ∈-∃++ i in past-mark a₀ w′ eq ez mz zq
               split (inj₂ i) ez = let (a₁ , b₁ , eq) = ∈-∃++ i in before-mark a₁ b₁ eq ez mz
+
+  -- THE OUTER'S BEGIN, KEPT BY THE OUTER TO ITS END OVER A JOIN OF A
+  -- BINDER'S END, KEEPS THE SCAN COUNTING up to the source's end under the
+  -- join in the flatMap's own instant: ahead of the closer's `outerDone`,
+  -- the outer counts it (`outer-held-at`); past the mark, with no lane
+  -- running or queued, the outer's route stays counted (`end-idle-by`),
+  -- and else the lanes end past the mark (`last-kept`).
+  mark-kept : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → (F : Foot Js h)
+            → ∀ {yb y} → σ₁ yb (out (instEmit (mark begin) (nameOf y)))
+            → M (yb ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , instEmit (mark begin) (nameOf y)))))
+            → σ₁ y end → yb ≺ y → KeepIn T₀ yb y end → (Foot.Z F) ⊑ y
+            → ∀ {q} → (Foot.Z F) ⊑ q → rootOf q ≡ rootOf p → M q end → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q
+            → KeptAt (yb ⊕ [ sub OS.J ]) q
+  mark-kept Js aH F σyb mb ry yby kp hy hq rq mq nx rx₀ mx bi qi at sp t0 with ∈-∃++ qi
+  ... | r₁ , r₂ , refl = mark-at Js aH F σyb mb ry yby kp hy hq rq mq nx rx₀ r₁ r₂ mx bi at sp t0
 
   -- A LANE'S `laneDone` UNDER A JOIN OF A BINDER'S END, BEFORE THE
   -- SOURCE'S END UNDER IT in the flatMap's own instant, KEEPS THE SCAN

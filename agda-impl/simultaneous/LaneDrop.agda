@@ -33,7 +33,7 @@ open import denotation.Laws.Truth using (instant-⊕)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; W; _⊑_; ⊑-inside; ⊑-trans; ⊑-snoc⁺)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful)
 open import simultaneous.SObs using (lone; module Elaborate; laneB; outerB; closeB)
-open import simultaneous.InstEmit using (instEmit; mark; begin; outerOpen; laneStart)
+open import simultaneous.InstEmit using (instEmit; mark; begin; outerOpen; laneStart; value)
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Shut using (r₀)
@@ -111,20 +111,12 @@ module LaneDrop (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   ob-out pr bi with bproj-out pr bi
   ... | _ , refl , i = _ , i
 
-  -- A LANE ROW IN ITS SUBSCRIPTION'S INSTANT, ONE THE OUTER'S OWN TIMER
-  -- OPENS AND THE OUTER HAS A ROW OF, FOLLOWS AN OUTER BEGIN OF IT,
-  -- outside the exempt instants.  A lane subscribed at its value had the
-  -- value's open met first, and the outer's count there holds the
-  -- instant, from a begin of it; a queued one subscribes in no such instant.
-  lane-sub-leads : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Q a y x} → (y ⊕ [ sub LS.J ] , out (Ln x)) ∈ rx₀
-                 → (xo : RO Q (out a)) (l : RV.Lane op Q a y (out x)) → sub-at xo l ⊑ y → instantOf y ≡ instantOf (sub-at xo l)
-                 → ∀ {t e l′} → W HO (c ⊕ [ ix 1 ]) (fired t e ▸ l′) → instantOf y ≡ cascade t e l′
-                 → ∀ {r ev} → σ₁ r ev → instantOf r ≡ cascade t e l′ → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
-                 → ¬ ¬ Σ Pos λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf (y ⊕ [ sub LS.J ])))))) ∈ rx₀
-  lane-sub-leads rx₀ mx {Q} {a} {y} {x} qi xo l px iy w iw σr ir nx with sub-at xo l ≟ᵖ (Q ⊕ [ ix 1 ])
-  ... | no nq′ = ⊥-elim (queued-off xo l nq′ w (trans (sym iy) iw) σr ir)
-  ... | yes sq with ∈-∃++ qi | ro-row xo
-  ...   | xs , ys , refl | r′ , _ , σr′ , refl = λ κ → room-opened xs mx′ xo l sq sy λ oa → κ (lift (found oa))
+  -- The arm of `lane-sub-leads` at a lane subscribed at its value.
+  sub-leads-at : ∀ xs ys {rest y x r′ a n} → Met M ((xs ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ ys) ++ rest)
+               → σ₁ r′ (out (instEmit (value a) n)) → (xo : RO (ro-at r′) (out a)) (l : RV.Lane op (ro-at r′) a y (out x))
+               → sub-at xo l ≡ ro-at r′ ⊕ [ ix 1 ] → sub-at xo l ⊑ y → instantOf y ≡ instantOf (sub-at xo l) → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
+               → ¬ ¬ Σ Pos λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf (y ⊕ [ sub LS.J ])))))) ∈ (xs ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ ys)
+  sub-leads-at xs ys {rest} {y} {x} {r′} mx σr′ xo l sq px iy nx = λ κ → room-opened xs mx′ xo l sq sy λ oa → κ (lift (found oa))
     where
       Y : Pos
       Y = y ⊕ [ sub LS.J ]
@@ -156,6 +148,21 @@ module LaneDrop (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       lift : (Σ Pos λ w′ → (w′ , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf Y))))) ∈ xs)
            → Σ Pos λ w′ → (w′ , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf Y))))) ∈ (xs ++ (Y , out (Ln x)) ∷ ys)
       lift (w′ , i) = w′ , ∈-++⁺ˡ i
+
+  -- A LANE ROW IN ITS SUBSCRIPTION'S INSTANT, ONE THE OUTER'S OWN TIMER
+  -- OPENS AND THE OUTER HAS A ROW OF, FOLLOWS AN OUTER BEGIN OF IT,
+  -- outside the exempt instants.  A lane subscribed at its value had the
+  -- value's open met first, and the outer's count there holds the
+  -- instant, from a begin of it; a queued one subscribes in no such instant.
+  lane-sub-leads : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Q a y x} → (y ⊕ [ sub LS.J ] , out (Ln x)) ∈ rx₀
+                 → (xo : RO Q (out a)) (l : RV.Lane op Q a y (out x)) → sub-at xo l ⊑ y → instantOf y ≡ instantOf (sub-at xo l)
+                 → ∀ {t e l′} → W HO (c ⊕ [ ix 1 ]) (fired t e ▸ l′) → instantOf y ≡ cascade t e l′
+                 → ∀ {r ev} → σ₁ r ev → instantOf r ≡ cascade t e l′ → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
+                 → ¬ ¬ Σ Pos λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf (y ⊕ [ sub LS.J ])))))) ∈ rx₀
+  lane-sub-leads rx₀ mx {Q} {a} {y} {x} qi xo l px iy w iw σr ir nx with sub-at xo l ≟ᵖ (Q ⊕ [ ix 1 ])
+  ... | no nq′ = ⊥-elim (queued-off xo l nq′ w (trans (sym iy) iw) σr ir)
+  ... | yes sq with ∈-∃++ qi | ro-row xo
+  ...   | xs , ys , refl | r′ , _ , σr′ , refl = sub-leads-at xs ys mx σr′ xo l sq px iy nx
 
   -- A LANE'S BEGIN IN AN INSTANT THE OUTER'S OWN TIMER OPENS, WHERE THE
   -- OUTER HAS A ROW, FOLLOWS AN OUTER BEGIN OF IT, outside the exempt
@@ -242,17 +249,12 @@ module LaneDrop (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   outer-dead rx₀ mx d bk oi nq nx with open-row mx (∈-++⁺ʳ rx₀ oi) | ∈-∃++ oi
   ... | _ , _ , _ , σr , refl , refl , refl | r₁′ , _ , refl = outer-row-dead rx₀ r₁′ mx d bk s-value σr nq nx
 
-  -- NO LANE'S VALUE IN ITS SUBSCRIBE BURST, OF A DROPPED INSTANT, PAST THE
-  -- DROP, outside the exempt instants: the outer value that subscribed it
-  -- opened before the drop, holding its route there, or past it.
-  burst-sync : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → LRow x → ∀ {n} → Dry (St rx₀) n
-             → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
-             → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → Sync (sub-at xo l) y
-             → ¬ ExI cs′ (y ⊕ [ sub LS.J ]) → nameOf (y ⊕ [ sub LS.J ]) ≡ n → ⊥
-  burst-sync rx₀ r₁ mt lr d bk {Q} xo l sy nx nq with sub-at xo l ≟ᵖ (Q ⊕ [ ix 1 ])
-  ... | no nq′ = queued-dead rx₀ r₁ mt lr d bk xo l nq′ sy nx nq
-  burst-sync rx₀ r₁ {y} {x} {r₂} mt lr d bk xo l sy nx nq | yes sq with ro-row xo
-  ...   | r , _ , _ , refl = room-opened (rx₀ ++ r₁) mt xo l sq sy λ oa → split (++⁻ rx₀ oa)
+  -- The arm of `burst-sync` at a lane subscribed at its value.
+  burst-at : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → ∀ {n} → Dry (St rx₀) n
+           → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
+           → ∀ {r a′} (xo : RO (ro-at r) (out a′)) (l : RV.Lane op (ro-at r) a′ y (out x)) → sub-at xo l ≡ ro-at r ⊕ [ ix 1 ]
+           → Sync (sub-at xo l) y → ¬ ExI cs′ (y ⊕ [ sub LS.J ]) → nameOf (y ⊕ [ sub LS.J ]) ≡ n → ⊥
+  burst-at rx₀ r₁ {y} {x} {r₂} mt {n} d bk {r} xo l sq sy nx nq = room-opened (rx₀ ++ r₁) mt xo l sq sy λ oa → split (++⁻ rx₀ oa)
     where
       Z = y ⊕ [ sub LS.J ]
 
@@ -277,6 +279,18 @@ module LaneDrop (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       ...   | refl =
         let Jr = rootOf-ext r [ sub OS.J ]
         in outer-dead rx₀ mx d bk (∈-++⁺ˡ xi) (trans (cong nm (trans Jr (sym Zr))) nq) (λ e → nx (exI-root (trans Jr (sym Zr)) e))
+
+  -- NO LANE'S VALUE IN ITS SUBSCRIBE BURST, OF A DROPPED INSTANT, PAST THE
+  -- DROP, outside the exempt instants: the outer value that subscribed it
+  -- opened before the drop, holding its route there, or past it.
+  burst-sync : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → LRow x → ∀ {n} → Dry (St rx₀) n
+             → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
+             → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → Sync (sub-at xo l) y
+             → ¬ ExI cs′ (y ⊕ [ sub LS.J ]) → nameOf (y ⊕ [ sub LS.J ]) ≡ n → ⊥
+  burst-sync rx₀ r₁ mt lr d bk {Q} xo l sy nx nq with sub-at xo l ≟ᵖ (Q ⊕ [ ix 1 ])
+  ... | no nq′ = queued-dead rx₀ r₁ mt lr d bk xo l nq′ sy nx nq
+  burst-sync rx₀ r₁ {y} {x} {r₂} mt lr d bk xo l sy nx nq | yes sq with ro-row xo
+  ...   | r , _ , _ , refl = burst-at rx₀ r₁ mt d bk xo l sq sy nx nq
 
   -- NO LANE'S VALUE IN ITS BURST'S INSTANT, OF A DROPPED INSTANT, PAST
   -- THE DROP, outside the exempt instants: a row of the instant the lane

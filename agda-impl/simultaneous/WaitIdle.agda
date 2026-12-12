@@ -504,15 +504,13 @@ module CombWait (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   ... | inj₁ z = inj₁ (trans (exact-past op rx (met-nocb (Wait.met W))) z)
   ... | inj₂ a = inj₂ (trans (inv-at (inv-past op rx)) a)
 
-  -- THE SCAN'S COUNT IS IDLE AT A WAIT ON ITS SOURCE: the run's rows at or
-  -- past the wait lay out nothing, the scan standing before it, so the
-  -- run cut at the wait leaves the same count.
-  src-idle : ∀ rx → Met M rx → (∀ {c} → (c , end) ∈ rx → ⊥) → ∀ {w} → Few R w → Few M w
-           → After (cursor nothing (outRows op init rx)) w
-           → (∀ {q e} → M q e → Visible e → After (cursor nothing rx) q → w ≼ q)
-           → proj₂ (cnt (outRows op init rx)) ≡ 0 ⊎ proj₁ (cnt (outRows op init rx)) ≡ nameOf w
-  src-idle rx mx ne {w} fR fM aw lw with split-at w rx
-  ... | rx′ , tl , refl , bl , hd = subst (λ r → proj₂ (cnt r) ≡ 0 ⊎ proj₁ (cnt r) ≡ nameOf w) rows≡ (idle-wait rx′ W′)
+  -- The body of `src-idle`, with the run cut at the wait.
+  src-at : ∀ rx′ tl → Met M (rx′ ++ tl) → (∀ {c} → (c , end) ∈ rx′ ++ tl → ⊥) → ∀ {w} → Few R w → Few M w
+         → After (cursor nothing (outRows op init (rx′ ++ tl))) w
+         → (∀ {q e} → M q e → Visible e → After (cursor nothing (rx′ ++ tl)) q → w ≼ q)
+         → (∀ {k e} → (k , e) ∈ rx′ → k ≺ w) → (tl ≡ [] ⊎ Σ Pos λ k → Σ _ λ e → Σ _ λ tl′ → tl ≡ (k , e) ∷ tl′ × w ≼ k)
+         → proj₂ (cnt (outRows op init (rx′ ++ tl))) ≡ 0 ⊎ proj₁ (cnt (outRows op init (rx′ ++ tl))) ≡ nameOf w
+  src-at rx′ tl mx ne {w} fR fM aw lw bl hd = subst (λ r → proj₂ (cnt r) ≡ 0 ⊎ proj₁ (cnt r) ≡ nameOf w) rows≡ (idle-wait rx′ W′)
     where
       mx′ : Met M rx′
       mx′ = run-prefix rx′ mx
@@ -558,3 +556,13 @@ module CombWait (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       W′ : Wait rx′ w
       W′ = record { met = mx′ ; noend = ne′ ; fewR = fR ; fewM = fM
                   ; aftM = aM ; later = later′ }
+
+  -- THE SCAN'S COUNT IS IDLE AT A WAIT ON ITS SOURCE: the run's rows at or
+  -- past the wait lay out nothing, the scan standing before it, so the
+  -- run cut at the wait leaves the same count.
+  src-idle : ∀ rx → Met M rx → (∀ {c} → (c , end) ∈ rx → ⊥) → ∀ {w} → Few R w → Few M w
+           → After (cursor nothing (outRows op init rx)) w
+           → (∀ {q e} → M q e → Visible e → After (cursor nothing rx) q → w ≼ q)
+           → proj₂ (cnt (outRows op init rx)) ≡ 0 ⊎ proj₁ (cnt (outRows op init rx)) ≡ nameOf w
+  src-idle rx mx ne {w} fR fM aw lw with split-at w rx
+  ... | rx′ , tl , refl , bl , hd = src-at rx′ tl mx ne fR fM aw lw bl hd

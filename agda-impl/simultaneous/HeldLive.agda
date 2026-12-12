@@ -137,15 +137,11 @@ module LiveEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       mz : M z (out (odx n))
       mz = proj₁ (run-row∈ mt (∈-++⁺ˡ (∈-++⁺ʳ r₁ (here refl))))
 
-  -- AN OWNED LANE NEVER CUT ENDS IN A `laneDone` THE SCAN MEETS BEFORE
-  -- THE SOURCE'S UNSTOPPED END: the lanes' end finds it ended, and its
-  -- `laneDone`, shown before the source's end, is read there.
-  owned-done : ∀ rx {Q rx₂} → Met M (rx ++ (Q , end) ∷ rx₂) → Unstopped Q → ∀ {q} → Own q → ¬ RV.Cut op q → ¬ ¬ Any (DoneMark q) rx
-  owned-done rx {Q} {rx₂} mt nu {q} (a , xo , rn) nc κ with lanes-end (proj₁ (run-row∈ mt (∈-++⁺ʳ rx (here refl)))) nu
-  ... | c₃ , rc with join-done op fL RO (σ-join rc)
-  ...   | (c₀ , oe , c₀c) , dn with dn xo rn (≺-≼-≺ {q} {c₀} {c₃} (ro-before xo oe) c₀c) (λ ct → nc (cut-of op ct))
-  ...     | cq , lq , cqc with lane-end-done xo lq
-  ...       | y , kd , n′ , ld , ycq =
+  -- The arm of `owned-done` at the lane's `laneDone`.
+  owned-at : ∀ rx {Q rx₂} → Met M (rx ++ (Q , end) ∷ rx₂) → Unstopped Q → ∀ {q a} → RO q (out a) → RV.Runs op q → ¬ RV.Cut op q
+           → ¬ Any (DoneMark q) rx → ∀ {c₃} → σ₃ c₃ end → ∀ {cq} → cq ≼ c₃
+           → ∀ {y kd n′} → RV.Lane op q a y (out (instEmit (mark (laneDone kd)) n′)) → y ≺ cq → ⊥
+  owned-at rx {Q} {rx₂} mt nu {q} {a} xo rn nc κ {c₃} rc {cq} cqc {y} {kd} {n′} ld ycq =
     lane-before-end mQ nu σy yk λ (z′ , e″ , mz′ , zQ , pr) → caught (pr refl) mz′ zQ
     where
       mQ : M Q end
@@ -173,6 +169,16 @@ module LiveEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       ...   | j with InvAt.func I-M (proj₁ (run-row∈ mt (∈-++⁺ˡ j))) mz′
       ...     | refl = κ (Any.map (λ { refl → dm }) j)
 
+  -- AN OWNED LANE NEVER CUT ENDS IN A `laneDone` THE SCAN MEETS BEFORE
+  -- THE SOURCE'S UNSTOPPED END: the lanes' end finds it ended, and its
+  -- `laneDone`, shown before the source's end, is read there.
+  owned-done : ∀ rx {Q rx₂} → Met M (rx ++ (Q , end) ∷ rx₂) → Unstopped Q → ∀ {q} → Own q → ¬ RV.Cut op q → ¬ ¬ Any (DoneMark q) rx
+  owned-done rx {Q} {rx₂} mt nu {q} (a , xo , rn) nc κ with lanes-end (proj₁ (run-row∈ mt (∈-++⁺ʳ rx (here refl)))) nu
+  ... | c₃ , rc with join-done op fL RO (σ-join rc)
+  ...   | (c₀ , oe , c₀c) , dn with dn xo rn (≺-≼-≺ {q} {c₀} {c₃} (ro-before xo oe) c₀c) (λ ct → nc (cut-of op ct))
+  ...     | cq , lq , cqc with lane-end-done xo lq
+  ...       | y , kd , n′ , ld , ycq = owned-at rx mt nu xo rn nc κ rc cqc ld ycq
+
   -- A LANE LIVE PAST THE CLOSER'S `outerDone` ENDS PAST IT, before the
   -- source's unstopped end.
   live-done : ∀ rx₀ rest {Q rx₂} → Met M ((rx₀ ++ rest) ++ (Q , end) ∷ rx₂) → Unstopped Q → ∀ {z n} → (z , out (odx n)) ∈ rx₀
@@ -192,6 +198,28 @@ module LiveEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
 
   merge-cut : ∀ {k} → mergeᶠ k ≡ switchᶠ → ⊥
   merge-cut ()
+
+  -- The queued arm of `busy-done`, at a bounded merge.
+  busy-queued : ∀ r₁ {z n r₂ Q rx₂} → Met M ((r₁ ++ (z , out (odx n)) ∷ r₂) ++ (Q , end) ∷ rx₂) → Unstopped Q
+              → ¬ que r₁ ≡ 0 → ¬ Any AnyDone r₂ → ∀ {k} → op ≡ mergeᶠ (just k) → ⊥
+  busy-queued r₁ {z} {n} {r₂} {Q} {rx₂} mt nx nq κ bd =
+    queue-live bd r₁ mtq nq λ (q , a , xo , oi , ns) →
+      few-nth RO (entered-few (ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀)) (p₀₀ ⊕ [ ix 1 ]) {q} {out a} (λ {_} {_} → tt) xo) xo
+        λ (iv , nv) → owned-done (r₁ ++ (z , out (odx n)) ∷ r₂) mt nx (a , xo , subst (λ o → RV.Runs o q) (sym bd) (iv , a , nv))
+          (λ ct → merge-cut (trans (sym bd) (cut-op op ct))) λ d → place ns d
+    where
+      mtq : Met M (r₁ ++ (z , out (odx n)) ∷ (r₂ ++ (Q , end) ∷ rx₂))
+      mtq = subst (Met M) (++-assoc r₁ ((z , out (odx n)) ∷ r₂) ((Q , end) ∷ rx₂)) mt
+
+      place : ∀ {q} → ¬ Any (LaneMark laneStart q) r₁ → Any (DoneMark q) (r₁ ++ (z , out (odx n)) ∷ r₂) → ⊥
+      place {q} ns d with ++⁻ r₁ d
+      ... | inj₂ (here (_ , _ , _ , _ , _ , () , _))
+      ... | inj₂ (there d₂) = κ (Any.map (q ,_) d₂)
+      ... | inj₁ d₁ with find d₁
+      ...   | x , i , (kd , a′ , y , n′ , xo′ , e , l) with ∈-∃++ i
+      ...     | xs , ys , eq =
+        ns (subst (Any (LaneMark laneStart q)) (sym eq)
+              (++⁺ˡ (done-started xs (split-met r₁ mtq xs x ys eq) (a′ , y , xo′ , e , l))))
 
   -- WITH A LANE RUNNING OR QUEUED AT THE CLOSER'S `outerDone`, a lane
   -- ends past it before the source's unstopped end: a running one is
@@ -215,24 +243,7 @@ module LiveEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       ne₁ = no-end rz (proj₂ (proj₂ (proj₂ mc))) r₁ refl
   busy-done r₁ {z} {n} {r₂} {Q} {rx₂} mt nx (inj₂ nq) κ with bounded? op
   ... | inj₂ nb = nq (queue-free op nb r₁)
-  ... | inj₁ (k , bd) =
-    queue-live bd r₁ mtq nq λ (q , a , xo , oi , ns) →
-      few-nth RO (entered-few (ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀)) (p₀₀ ⊕ [ ix 1 ]) {q} {out a} (λ {_} {_} → tt) xo) xo
-        λ (iv , nv) → owned-done (r₁ ++ (z , out (odx n)) ∷ r₂) mt nx (a , xo , subst (λ o → RV.Runs o q) (sym bd) (iv , a , nv))
-          (λ ct → merge-cut (trans (sym bd) (cut-op op ct))) λ d → place ns d
-    where
-      mtq : Met M (r₁ ++ (z , out (odx n)) ∷ (r₂ ++ (Q , end) ∷ rx₂))
-      mtq = subst (Met M) (++-assoc r₁ ((z , out (odx n)) ∷ r₂) ((Q , end) ∷ rx₂)) mt
-
-      place : ∀ {q} → ¬ Any (LaneMark laneStart q) r₁ → Any (DoneMark q) (r₁ ++ (z , out (odx n)) ∷ r₂) → ⊥
-      place {q} ns d with ++⁻ r₁ d
-      ... | inj₂ (here (_ , _ , _ , _ , _ , () , _))
-      ... | inj₂ (there d₂) = κ (Any.map (q ,_) d₂)
-      ... | inj₁ d₁ with find d₁
-      ...   | x , i , (kd , a′ , y , n′ , xo′ , e , l) with ∈-∃++ i
-      ...     | xs , ys , eq =
-        ns (subst (Any (LaneMark laneStart q)) (sym eq)
-              (++⁺ˡ (done-started xs (split-met r₁ mtq xs x ys eq) (a′ , y , xo′ , e , l))))
+  ... | inj₁ (_ , bd) = busy-queued r₁ mt nx nq κ bd
 
   -- A row the lanes turn at: a lane's start or its end.
   data Turn : Row → Set where

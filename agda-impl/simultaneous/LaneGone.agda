@@ -30,7 +30,7 @@ open import denotation.Laws.Truth using (instant-⊕)
 open import denotation.Laws.Worlds using (⊕-injˡ; Hots; GoodEnv; Ok; Lawful; W; _⊑_; ⊑-inside; InvAt; ⊑-trans; ⊑-snoc⁺)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful)
 open import simultaneous.SObs using (lone; module Elaborate; outerB; Flat)
-open import simultaneous.InstEmit using (instEmit; mark; begin; laneStart)
+open import simultaneous.InstEmit using (instEmit; mark; begin; laneStart; value)
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (cnt; exI-root; atI; Held; Early; Placed; ExI; pastI; exI-ext; ex-exI; nameOf; nm-inst)
@@ -388,15 +388,11 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       owns (l-shuts sx) = lane-own-shuts xo l Js aH w lt hz ry sx l (λ e → nx′ (bex-cs (EnvHeld.bound eh Js) e)) (use refl)
       owns l-end        = lane-own-done xo l Js aH w lt hz ry l (λ e → nx′ (bex-cs (EnvHeld.bound eh Js) e)) (use refl)
 
-  -- A LANE SUBSCRIBED AT AN OUTER VALUE MEETS THE VALUE'S OPEN BEFORE ANY
-  -- ROW OF ITS OWN: the lane's rows lie past its subscription
-  -- (`sub-past`), past the value, so past the value's row (`outer-under`),
-  -- whose open the scan met (`met-open`).
-  late-open-met : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂)
-                → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → sub-at xo l ≡ Q ⊕ [ ix 1 ]
-                → ¬ ¬ Any (OpenMark Q) (rx₀ ++ r₁)
-  late-open-met rx₀ r₁ {y} mt xo l sq with ro-row xo
-  ... | r , _ , σr , refl = met-open (rx₀ ++ r₁) mt σr rq
+  -- The arm of `late-open-met` at the value's row.
+  value-open : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂)
+          → ∀ {r a′ n} (xo : RO (ro-at r) (out a′)) (l : RV.Lane op (ro-at r) a′ y (out x)) → sub-at xo l ≡ ro-at r ⊕ [ ix 1 ]
+          → σ₁ r (out (instEmit (value a′) n)) → ¬ ¬ Any (OpenMark (ro-at r)) (rx₀ ++ r₁)
+  value-open rx₀ r₁ {y} mt {r} xo l sq σr = met-open (rx₀ ++ r₁) mt σr rq
     where
       ry : r ≺ y
       ry = ≺-trans {r} {ro-at r} {y} (≺-ext r (ix 1 ∷ ix 0 ∷ []))
@@ -408,6 +404,16 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       rq with ≼-split {r ⊕ [ sub OS.J ]} {y ⊕ [ sub LS.J ]} (outer-under σr (mq′ my) (≺-trans {r} {y} {y ⊕ [ sub LS.J ]} ry (≺-ext y [])))
       ... | inj₁ lt = lt
       ... | inj₂ e  = ⊥-elim (≺-irrefl {y} (subst (_≺ y) (⊕-injˡ r y e) ry))
+
+  -- A LANE SUBSCRIBED AT AN OUTER VALUE MEETS THE VALUE'S OPEN BEFORE ANY
+  -- ROW OF ITS OWN: the lane's rows lie past its subscription
+  -- (`sub-past`), past the value, so past the value's row (`outer-under`),
+  -- whose open the scan met (`met-open`).
+  late-open-met : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂)
+                → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → sub-at xo l ≡ Q ⊕ [ ix 1 ]
+                → ¬ ¬ Any (OpenMark Q) (rx₀ ++ r₁)
+  late-open-met rx₀ r₁ mt xo l sq with ro-row xo
+  ... | r , _ , σr , refl = value-open rx₀ r₁ mt xo l sq σr
 
   -- A ROW OPENING AN INSTANT OF A BINDER TIMER LIES UNDER THAT TIMER'S
   -- END OR BEFORE IT, outside the exempt instants: the row lies under a
@@ -698,15 +704,11 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   --   value before the lane begins the instant, and `left` cuts its route:
   --   only a connect still holding the instant keeps the prefix from
   --   dropping it.
-  late-tot : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂)
-           → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → sub-at xo l ≡ Q ⊕ [ ix 1 ]
-           → rootOf y ≡ rootOf (sub-at xo l) → ¬ ExI cs′ (y ⊕ [ sub LS.J ]) → Any (OpenMark Q) rx₀
-           → (∀ {h e} → BH h → W⁼ BH (sub-at xo l) e → e ≺ h → (h ⊕ [ sub e ]) ⊑ y → instantOf (y ⊕ [ sub LS.J ]) ≡ instantOf h → ⊥)
-           → ∀ {n} → nameOf (y ⊕ [ sub LS.J ]) ≡ n → Dry (St rx₀) n → ⊥
-  late-tot rx₀ r₁ {y} {x} {r₂} mt xo l sq ry nx oa₀ hr nq d with from (lane-reads xo l)
-  ... | f-timer w′ iy      = timer-later w′ (trans (sym ry) (cong (_∙ []) iy))
-  ... | f-hot hh we eh hy iy = hr hh we eh hy (trans (instant-⊕ y [ sub LS.J ]) iy)
-  ... | f-root px _        =
+  late-root : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂)
+            → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → sub-at xo l ≡ Q ⊕ [ ix 1 ]
+            → rootOf y ≡ rootOf (sub-at xo l) → ¬ ExI cs′ (y ⊕ [ sub LS.J ]) → Any (OpenMark Q) rx₀
+            → sub-at xo l ⊑ y → ∀ {n} → Dry (St rx₀) n → ⊥
+  late-root rx₀ r₁ {y} {x} {r₂} mt xo l sq ry nx oa₀ px d =
     0≢suc (trans (sym (proj₁ (proj₂ (proj₂ d))))
       (proj₂ (room-tot rx₀ ⊤ mx xo l sq (⊑-inside px , ry) bz (λ _ _ → tt) (λ _ → proj₁ (proj₂ d)) (λ e′ → nx (ex-exI e′)) oa₀)))
     where
@@ -718,6 +720,16 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
       0≢suc : ∀ {k} → 0 ≡ suc k → ⊥
       0≢suc ()
+
+  late-tot : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂)
+           → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → sub-at xo l ≡ Q ⊕ [ ix 1 ]
+           → rootOf y ≡ rootOf (sub-at xo l) → ¬ ExI cs′ (y ⊕ [ sub LS.J ]) → Any (OpenMark Q) rx₀
+           → (∀ {h e} → BH h → W⁼ BH (sub-at xo l) e → e ≺ h → (h ⊕ [ sub e ]) ⊑ y → instantOf (y ⊕ [ sub LS.J ]) ≡ instantOf h → ⊥)
+           → ∀ {n} → nameOf (y ⊕ [ sub LS.J ]) ≡ n → Dry (St rx₀) n → ⊥
+  late-tot rx₀ r₁ {y} mt xo l sq ry nx oa₀ hr nq d with from (lane-reads xo l)
+  ... | f-timer w′ iy      = timer-later w′ (trans (sym ry) (cong (_∙ []) iy))
+  ... | f-hot hh we eh hy iy = hr hh we eh hy (trans (instant-⊕ y [ sub LS.J ]) iy)
+  ... | f-root px _        = late-root rx₀ r₁ mt xo l sq ry nx oa₀ px d
 
   -- A QUEUED LANE SENDING A ROW OF ITS SUBSCRIBE BURST'S INSTANT PAST A
   -- PREFIX DROPPING THAT INSTANT, outside the exempt instants, FOLLOWS AN

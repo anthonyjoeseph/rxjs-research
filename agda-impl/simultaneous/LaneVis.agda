@@ -246,15 +246,21 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
     ... | st , a₀ , _ , fa , ea =
       fr-done k P fa (subst (λ b → T (not b)) (trans (cong undone (sym ea)) (tell-undone (proj₁ st) a₀)) nu)
 
+    -- A part of the lane's merge reading a `laneDone`: its lane part.
+    mm-pick : ∀ s {y v} → T (not (undone v))
+            → (Σ Pos λ q → Σ Part λ k → enter (Op.of (lanePart ∷ burstPart ∷ [])) s q (out k) × enter (Sv k) (q ⊕ [ ix 1 ]) y (out v) × (q ⊕ [ ix 1 ]) ≺ y)
+            → Σ Pos λ E → enter (ev m (Sh ρ′ o ρ lanePart) (H₁ (laneAt s) ∷ ρ)) ((laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) E end
+                × y ≡ ((E ⊕ [ sub (zOf (laneAt s)) ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ]
+    mm-pick s nu (_ , _ , (at-out , _) , svr , _) = proj₂ (part-done lanePart (laneAt s) svr nu)
+    mm-pick s nu (_ , _ , (on-out at-out , _) , svr , _) with proj₁ (part-done burstPart _ svr nu)
+    ... | ()
+    mm-pick s nu (_ , _ , (on-out (on-out ()) , _) , _ , _)
+
     -- A LANE'S `laneDone`, AHEAD OF ITS TAKE, is its lane part's frame's.
     mm-done : ∀ s {y v} → enter MM s y (out v) → T (not (undone v))
             → Σ Pos λ E → enter (ev m (Sh ρ′ o ρ lanePart) (H₁ (laneAt s) ∷ ρ)) ((laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) E end
                 × y ≡ ((E ⊕ [ sub (zOf (laneAt s)) ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ]
-    mm-done s r nu with merge-out Sv (Op.of (lanePart ∷ burstPart ∷ [])) s r
-    ... | _ , _ , (at-out , _) , svr , _ = proj₂ (part-done lanePart (laneAt s) svr nu)
-    ... | _ , _ , (on-out at-out , _) , svr , _ with proj₁ (part-done burstPart _ svr nu)
-    ...   | ()
-    mm-done s r nu | _ , _ , (on-out (on-out ()) , _) , _ , _
+    mm-done s r nu = mm-pick s nu (merge-out Sv (Op.of (lanePart ∷ burstPart ∷ [])) s r)
 
   -- THE ELABORATED LANE'S VALUES, AHEAD OF ITS TAKE.
   lane-vis : ∀ m → (∀ {t} → Undone (ev m (elab ρ′ o) (hot t ∷ ρ))) → ∀ s {y v}
