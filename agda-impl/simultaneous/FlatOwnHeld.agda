@@ -847,6 +847,15 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     -- the end. The enclosing flatMap keeps the batch by parking on `B`
     -- (`anyHolds`), so the instant is held without a begin. No
     -- `held-lane-origin`, and no `OwnH` begin before the end.
+    --
+    -- A binder in scope holding the instant does not lift through a
+    -- connect when the binder is the connect's own source: `Own` of the
+    -- connect is stated over the older binders alone, and the scan of a
+    -- flatMap enclosing the connect watches no route of that source. So
+    -- the alternative must hold past the drop of the end's binder for a
+    -- binder the enclosing scan watches, or the enclosing scan drops the
+    -- instant before the row (`LaneGone.end-joined`, whose `Dry` carries
+    -- `Dropped`).
     held-lane-origin : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → (hr : HeldRow eh p h)
                      → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ HeldRow.g hr
                      → ∀ {Q a y₀ x} (xo : RO Q (out a)) → RV.Runs op Q → (l : RV.Lane op Q a y₀ (out x)) → Nl.¬ RV.CutAt op Q y₀
