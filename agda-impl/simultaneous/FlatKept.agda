@@ -55,10 +55,10 @@ open import simultaneous.ScanPast using (nonempty)
 open import simultaneous.Counts using (Shuts)
 open import simultaneous.HeldBase using (EnvHeld; IH; Fresh; Leaves; lv-out; root-inst; sandwich)
 open import simultaneous.HeldConnEv using (module FlatHots)
-open import simultaneous.HeldSrc using (module CombSrc)
+open import simultaneous.HeldSrc using (module CombSrc; Opens)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
 open import simultaneous.HeldShut using (module CombShut; name-stays; first-rise; begun-view; single-lay)
-open import simultaneous.EndDrop using (sent-opens; one-lay)
+open import simultaneous.EndDrop using (sent-opens; alone-rows)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Input; Out; react; onMark; anew; share; setAt)
 
@@ -199,6 +199,23 @@ module KeptComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
   -- A COUNT OF NOTHING AHEAD OF A ROW THE SCAN LEAVES ON is the counters'
   -- empty at the step laying it out, which lies between the two rows.
+  -- A row of a step laying out one row, kept at empty counters, finds its
+  -- begin spent.
+  keep-zero : ∀ {qb} rx₀ {q b x′ rx₂ j′} → Kept qb (q ⊕ (ix 1 ∷ ix j′ ∷ []))
+            → Early (q ⊕ (ix 1 ∷ ix j′ ∷ [])) → rootOf (q ⊕ (ix 1 ∷ ix j′ ∷ [])) ≡ rootOf p
+            → Met M (rx₀ ++ (q , out (just (inj₁ (b , x′)))) ∷ rx₂) → Opens x′
+            → ∀ rs₀ L₀ {e ext′ N} → rs₀ ≡ outRows op init rx₀ ++ L₀
+            → L₀ ++ (q ⊕ (ix 1 ∷ ix j′ ∷ []) , e) ∷ ext′ ≡ lay q 0 (proj₂ (react op (past op init rx₀) (just (inj₁ (b , x′)))))
+            → cnt rs₀ ≡ (N , 0) → N ≡ nameOf (q ⊕ (ix 1 ∷ ix j′ ∷ []))
+            → (qb ⊕ (ix 1 ∷ ix 0 ∷ []) , out (instEmit (mark begin) N)) ∈ rs₀ → ⊥
+  keep-zero rx₀ {q} {j′ = j′} kp ey ry mx o rs₀ L₀ {N = N} e₁ e₄ c0 Ny bi =
+    let rs≡ = alone-rows op rx₀ o e₁ e₄
+        (atN , t0) = zero-tot rx₀ mx (subst (λ r → cnt r ≡ (N , 0)) rs≡ c0)
+        rq = trans (sym (rootOf-ext q (ix 1 ∷ ix j′ ∷ []))) ry
+        qO = λ vp → ≼-≺-≺ {q} {q ⊕ (ix 1 ∷ ix j′ ∷ [])} {opos (rootOf p)} (⊑-≼ {q} {q ⊕ (ix 1 ∷ ix j′ ∷ [])} (ix 1 ∷ ix j′ ∷ [] , refl)) (yO ey ry vp)
+    in kp rx₀ mx (laid-src (laid-in op init rx₀ (subst (_ ∈_) rs≡ bi)) refl) (here refl) (ix 1 ∷ ix j′ ∷ [] , refl)
+         (trans (sym atN) Ny) (unspent rx₀ mx rq qO) t0
+
   zero-keep : ∀ {qb y e} → Kept qb y → Leaves e → Early y → rootOf y ≡ rootOf p
             → ∀ {rx} → Met M rx → ∀ rs₀ ext → rs₀ ++ (y , e) ∷ ext ≡ outRows op init rx
             → ∀ {N} → cnt rs₀ ≡ (N , 0) → N ≡ nameOf y → (qb ⊕ (ix 1 ∷ ix 0 ∷ []) , out (instEmit (mark begin) N)) ∈ rs₀ → ⊥
@@ -208,14 +225,7 @@ module KeptComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     in kp rx₀ mx (laid-src (laid-in op init rx₀ bi) refl) (here refl) (⊑-refl y) (trans (sym atN) Ny) (unspent rx₀ mx ry (yO ey ry)) t0
   ... | inj₂ (rx₀ , q , x , rx₂ , L₀ , ext′ , refl , e₁ , e₄) with lay-in q 0 _ (subst ((y , _) ∈_) e₄ (∈-++⁺ʳ L₀ (here refl)))
   ...   | j′ , _ , refl , refl , vi with sent-opens (react-sent op (past op init rx₀) x vi) (shuts-lv lv)
-  ...     | _ , _ , refl , o =
-    let rs≡ = trans e₁ (trans (cong (outRows op init rx₀ ++_) (single-lay L₀ (trans e₄ (cong (lay q 0) (proj₂ (one-lay op o (past op init rx₀)))))))
-                (++-identityʳ _))
-        (atN , t0) = zero-tot rx₀ mx (subst (λ r → cnt r ≡ (_ , 0)) rs≡ c0)
-        rq = trans (sym (rootOf-ext q (ix 1 ∷ ix j′ ∷ []))) ry
-        qO = λ vp → ≼-≺-≺ {q} {q ⊕ (ix 1 ∷ ix j′ ∷ [])} {opos (rootOf p)} (⊑-≼ {q} {q ⊕ (ix 1 ∷ ix j′ ∷ [])} (ix 1 ∷ ix j′ ∷ [] , refl)) (yO ey ry vp)
-    in kp rx₀ mx (laid-src (laid-in op init rx₀ (subst (_ ∈_) rs≡ bi)) refl) (here refl) (ix 1 ∷ ix j′ ∷ [] , refl)
-         (trans (sym atN) Ny) (unspent rx₀ mx rq qO) t0
+  ...     | _ , _ , refl , o = keep-zero rx₀ kp ey ry mx o rs₀ L₀ e₁ e₄ c0 Ny bi
 
   -- A RE-BEGIN AHEAD OF A ROW THE SCAN LEAVES ON is sent at empty
   -- counters, at a step between the two rows.

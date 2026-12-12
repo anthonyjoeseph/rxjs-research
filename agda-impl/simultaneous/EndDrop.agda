@@ -72,7 +72,7 @@ open import simultaneous.HeldEnd using (module CombEnd)
 open import simultaneous.LaneDrop using (module LaneDrop)
 open import simultaneous.LaneDead using (module LaneDead)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Input; react; opening)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Input; Out; react; opening)
 
 -- A row the scan sends closing an instant: a value, a completion, its end.
 data SRow {B : Set} : Ev (IE B) → Set where
@@ -96,6 +96,12 @@ sent-opens minted               ()
 one-lay : ∀ {B} op {b} {x : IE B} → Opens x → ∀ S → Σ (IE B) λ v → proj₂ (react op S (just (inj₁ (b , x)))) ≡ v ∷ []
 one-lay op o-value S = _ , refl
 one-lay op o-done  S = _ , refl
+
+-- What lies before a row of a step laying out one row is the run before it.
+alone-rows : ∀ {B} op {o : Out B} rx₀ {q b x′ L₀ y ext′ rs₀} → Opens x′ → rs₀ ≡ outRows op o rx₀ ++ L₀
+           → L₀ ++ y ∷ ext′ ≡ lay q 0 (proj₂ (react op (past op o rx₀) (just (inj₁ (b , x′))))) → rs₀ ≡ outRows op o rx₀
+alone-rows op {o} rx₀ {q} {L₀ = L₀} ox e₁ e₄ =
+  trans e₁ (trans (cong (outRows op o rx₀ ++_) (single-lay L₀ (trans e₄ (cong (lay q 0) (proj₂ (one-lay op ox (past op o rx₀))))))) (++-identityʳ _))
 
 module CombDrop (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
                (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)
@@ -283,6 +289,16 @@ module CombDrop (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
   -- A CLOSING ROW PAST THE ROUTES' END finds the counters empty: a
   -- branch's, or the end, which find them counted.
+  -- A closing row its step lays out alone, at empty counters, is of an
+  -- exempt instant.
+  open-zero : ∀ rx₀ {q b x′ rx₂} → Met M (rx₀ ++ (q , out (just (inj₁ (b , x′)))) ∷ rx₂) → Opens x′
+            → ∀ rs₀ L₀ {j′ e ext′ N} → rs₀ ≡ outRows op init rx₀ ++ L₀
+            → L₀ ++ (q ⊕ (ix 1 ∷ ix j′ ∷ []) , e) ∷ ext′ ≡ lay q 0 (proj₂ (react op (past op init rx₀) (just (inj₁ (b , x′)))))
+            → cnt rs₀ ≡ (N , 0) → ¬ ExI cs′ (q ⊕ (ix 1 ∷ ix j′ ∷ [])) → ⊥
+  open-zero rx₀ mx o rs₀ L₀ {j′} {N = N} e₁ e₄ c0 nx =
+    let c0′ = subst (λ r → cnt r ≡ (N , 0)) (alone-rows op rx₀ o e₁ e₄) c0
+    in 0≢1+n (trans (sym (cong proj₂ c0′)) (proj₂ (value-open rx₀ mx o (λ ex → nx (exI-ext (ix 1 ∷ ix j′ ∷ []) (ex-exI ex))))))
+
   zero-shut : ∀ {rx} → Met M rx → ∀ rs₀ {y e N} ext → rs₀ ++ (y , e) ∷ ext ≡ outRows op init rx → SRow e
             → cnt rs₀ ≡ (N , 0) → ¬ ExI cs′ y → ⊥
   zero-shut {rx} mx rs₀ ext eq sr-end c0 nx with cut-lay op init rx rs₀ ext eq
@@ -293,10 +309,7 @@ module CombDrop (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   ... | inj₁ (_ , _ , _ , _ , ())
   ... | inj₂ (rx₀ , q , x , rx₂ , L₀ , ext′ , refl , e₁ , e₄) with lay-in q 0 _ (subst ((y , _) ∈_) e₄ (∈-++⁺ʳ L₀ (here refl)))
   ...   | j′ , _ , refl , refl , vi with sent-opens (react-sent op (past op init rx₀) x vi) sv
-  ...     | _ , _ , refl , o =
-    let rs≡ = trans e₁ (trans (cong (outRows op init rx₀ ++_) (single-lay L₀ (trans e₄ (cong (lay q 0) (proj₂ (one-lay op o (past op init rx₀))))))) (++-identityʳ _))
-        c0′ = subst (λ r → cnt r ≡ (N , 0)) rs≡ c0
-    in 0≢1+n (trans (sym (cong proj₂ c0′)) (proj₂ (value-open rx₀ mx o (λ ex → nx (exI-ext (ix 1 ∷ ix j′ ∷ []) (ex-exI ex))))))
+  ...     | _ , _ , refl , o = open-zero rx₀ mx o rs₀ L₀ e₁ e₄ c0 nx
 
   -- A DEAD INSTANT STAYS DEAD: past the point, a closing row of the
   -- instant finds the counters empty, or they rose again at a re-begin.
