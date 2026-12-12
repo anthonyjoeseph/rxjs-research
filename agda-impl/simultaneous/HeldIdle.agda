@@ -271,7 +271,7 @@ module CombIdle (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
            → outRows op (past op init rx₁) zs₀ ≡ []
            → outRows op (past op (past op init rx₁) zs₀) ((q , e) ∷ zs₁) ≡ (y , e′) ∷ ext → q ⊑ y
            → ((e ≡ end × y ≡ q) ⊎ Σ _ λ a → e ≡ out a) → proj₁ (cnt (outRows op init rx₁)) ≡ nameOf w
-  gap-loud rx₁ zs₀ {q} {e} {zs₁} {y} {e′} {ext} mz ne-M nz fR {w} lw below z0 hd qy kind = loud kind
+  gap-loud rx₁ zs₀ {q} {e} {zs₁} {y} {e′} {ext} mz ne-M nz {w} fR lw below z0 hd qy kind = loud kind
     where
       rs : List (Pos × Ev (IE B))
       rs = outRows op init rx₁
