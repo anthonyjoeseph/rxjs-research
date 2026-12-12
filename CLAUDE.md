@@ -196,6 +196,21 @@ g x = let (r , d) = lemma x in …  -- refl / Dec / indexed constructor: match i
 ```
 Nothing gets abstracted over the context, so nothing gets normalised.
 
+#### A deep `with` charges every term in its branches
+
+```agda
+f … with a … | b … | c …
+... | x | y | refl = <long body>       -- occurs-check against the whole with-context
+```
+```agda
+f-at : ∀ x y … → …                     -- top-level, declared BEFORE f; plain variables
+f-at x y … = <long body>
+f … with a … | b … | c …
+... | x | y | refl = f-at x y …        -- a `where` under the branch keeps the context
+```
+Profile names `Typing.OccursCheck`, not the `with`. Clause binders in the signature's
+order; implicits the unifier can't invert, passed at the call.
+
 #### A transparent definition unfolds into its consumers
 
 ```agda
