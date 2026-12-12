@@ -57,7 +57,7 @@ open import simultaneous.HeldBase using (EnvHeld; IH; Fresh; Leaves; lv-out; roo
 open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.HeldSrc using (module CombSrc; Opens)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
-open import simultaneous.HeldShut using (module CombShut; name-stays; first-rise; begun-view; single-lay)
+open import simultaneous.HeldShut using (module CombShut; name-stays; first-rise; Rise; begun-view; single-lay)
 open import simultaneous.EndDrop using (sent-opens; alone-rows)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Input; Out; react; onMark; anew; share; setAt)
@@ -236,22 +236,36 @@ module KeptComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
         (_ , _ , qi , qy) = laid-under (laid-in op _ rx₂ (subst ((y , e) ∈_) ext≡ vy))
     in kp rx₀ mx′ (laid-src (laid-in op init rx₀ (subst (_ ∈_) rs≡ bi)) refl) (there qi) qy (trans (sym atN) Ny) sp t0
 
+  -- A kept row past a rise: the rise is a re-begin.
+  kept-rise : ∀ {qb y e} → Kept qb y → Leaves e → Early y → rootOf y ≡ rootOf p → rootOf y ≡ rootOf qb
+          → ∀ {rx} → Met M rx → ∀ rs₁ rs₂ ext → ((rs₁ ++ rs₂) ++ [ (y , e) ]) ++ ext ≡ outRows op init rx
+          → proj₂ (cnt rs₁) ≡ 0 → (qb ⊕ (ix 1 ∷ ix 0 ∷ []) , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁
+            → Rise (proj₁ (cnt rs₁)) rs₂ → ⊥
+  kept-rise {qb} {y} {e} kp lv ey ry iq mx rs₁ _ ext eq z bi (u , p″ , w , refl , fu) =
+    rise-keep kp mx (rs₁ ++ u) (w ++ (y , e) ∷ ext)
+      (trans (++-assoc rs₁ u _) (trans (cong (rs₁ ++_) (sym (++-assoc u ((p″ , _) ∷ w) ((y , e) ∷ ext)))) (sym (spread rs₁ _ ext eq))))
+      (trans (from-++ r₀ rs₁ u) (trans (cong (λ c → from c u) (cong (proj₁ (cnt rs₁) ,_) z)) fu))
+      (named-v mx rs₁ _ ext eq iq bi) (∈-++⁺ˡ bi) (∈-++⁺ʳ w (here refl))
+
+  -- A kept row: the count up to it stayed none, or rose.
+  kept-at : ∀ {qb y e} → Kept qb y → Leaves e → Early y → rootOf y ≡ rootOf p → rootOf y ≡ rootOf qb
+          → ∀ {rx} → Met M rx → ∀ rs₁ rs₂ ext → ((rs₁ ++ rs₂) ++ [ (y , e) ]) ++ ext ≡ outRows op init rx
+          → proj₂ (cnt rs₁) ≡ 0 → (qb ⊕ (ix 1 ∷ ix 0 ∷ []) , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁
+          → Nl.Dec (proj₂ (from (proj₁ (cnt rs₁) , 0) rs₂) ≡ 0) → ⊥
+  kept-at {qb} {y} {e} kp lv ey ry iq mx rs₁ rs₂ ext eq z bi (Nl.yes zz) =
+    zero-keep kp lv ey ry mx (rs₁ ++ rs₂) ext (trans (sym (++-assoc (rs₁ ++ rs₂) [ (y , e) ] ext)) eq)
+      (trans (from-++ r₀ rs₁ rs₂) (trans (cong (λ c → from c rs₂) (cong (proj₁ (cnt rs₁) ,_) z))
+        (cong₂ _,_ (name-stays (proj₁ (cnt rs₁)) (proj₁ (cnt rs₁) , 0) rs₂ refl (between-N mx rs₁ rs₂ (spread rs₁ rs₂ ext eq) bi (root-v {y} {qb} iq))) zz)))
+      (named-v mx rs₁ rs₂ ext eq iq bi) (∈-++⁺ˡ bi)
+  kept-at {qb} {y} kp lv ey ry iq mx rs₁ rs₂ ext eq z bi (Nl.no nz) =
+    kept-rise kp lv ey ry iq mx rs₁ rs₂ ext eq z bi
+      (first-rise (proj₁ (cnt rs₁)) rs₂ (between-N mx rs₁ rs₂ (spread rs₁ rs₂ ext eq) bi (root-v {y} {qb} iq)) nz)
+
   -- THE SCAN KEEPS ITS BEGIN UP TO A ROW IT LEAVES ON: past a count of
   -- nothing, the count stays nothing up to the row, or rises again at a
   -- re-begin.
   kept-run : ∀ {qb y e} → Kept qb y → Leaves e → Early y → rootOf y ≡ rootOf p → rootOf y ≡ rootOf qb
            → ∀ {rx} → Met M rx → ∀ rs₁ rs₂ ext → ((rs₁ ++ rs₂) ++ [ (y , e) ]) ++ ext ≡ outRows op init rx
            → proj₂ (cnt rs₁) ≡ 0 → (qb ⊕ (ix 1 ∷ ix 0 ∷ []) , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥
-  kept-run {qb} {y} {e} kp lv ey ry iq {rx} mx rs₁ rs₂ ext eq z bi
-    with proj₂ (from (proj₁ (cnt rs₁) , 0) rs₂) ℕ.≟ 0
-  ... | Nl.yes zz =
-    zero-keep kp lv ey ry mx (rs₁ ++ rs₂) ext (trans (sym (++-assoc (rs₁ ++ rs₂) [ (y , e) ] ext)) eq)
-      (trans (from-++ r₀ rs₁ rs₂) (trans (cong (λ c → from c rs₂) (cong (proj₁ (cnt rs₁) ,_) z))
-        (cong₂ _,_ (name-stays (proj₁ (cnt rs₁)) (proj₁ (cnt rs₁) , 0) rs₂ refl (between-N mx rs₁ rs₂ (spread rs₁ rs₂ ext eq) bi (root-v {y} {qb} iq))) zz)))
-      (named-v mx rs₁ rs₂ ext eq iq bi) (∈-++⁺ˡ bi)
-  ... | Nl.no nz with first-rise (proj₁ (cnt rs₁)) rs₂ (between-N mx rs₁ rs₂ (spread rs₁ rs₂ ext eq) bi (root-v {y} {qb} iq)) nz
-  ...   | u , p″ , w , refl , fu =
-    rise-keep kp mx (rs₁ ++ u) (w ++ (y , e) ∷ ext)
-      (trans (++-assoc rs₁ u _) (trans (cong (rs₁ ++_) (sym (++-assoc u ((p″ , _) ∷ w) ((y , e) ∷ ext)))) (sym (spread rs₁ _ ext eq))))
-      (trans (from-++ r₀ rs₁ u) (trans (cong (λ c → from c u) (cong (proj₁ (cnt rs₁) ,_) z)) fu))
-      (named-v mx rs₁ _ ext eq iq bi) (∈-++⁺ˡ bi) (∈-++⁺ʳ w (here refl))
+  kept-run {qb} {y} {e} kp lv ey ry iq {rx} mx rs₁ rs₂ ext eq z bi =
+    kept-at {qb} {y} {e} kp lv ey ry iq {rx} mx rs₁ rs₂ ext eq z bi (proj₂ (from (proj₁ (cnt rs₁) , 0) rs₂) ℕ.≟ 0)
