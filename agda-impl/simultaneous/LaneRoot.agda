@@ -831,7 +831,7 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
           -- A later report of the binder holds the instant, counted
           -- between its first and the gap row.
-          later-at : ∀ {Y} (j″ : Y ∈ Γ) {ya a} → SameIx j″ J → Ann (EnvHeld.bound eh j″) ya (out a) → yF ≺ ya ⊕ [ sub (Jt j″ Tt) ]
+          later-at : ∀ {Y} (j″ : Y ∈ Γ) {ya a} → SameIx j″ J → Ann (EnvHeld.bound eh j″) ya (out a) → yF ≺ (ya ⊕ [ sub (Jt j″ Tt) ])
                    → holds n (routes-past a) ≡ true
           later-at .J {ya} same ann fy = count-between J {Z = yN} fa hfa ann fa′ ay aN v-end refl nN (ex iN)
             where

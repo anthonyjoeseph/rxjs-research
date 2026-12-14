@@ -154,7 +154,7 @@ module LastEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
           x′ : M (q ⊕ [ last ]) end
           x′ = subst (λ Q′ → M Q′ end) eq x
 
-      Yq-at : ∀ {c} zs {w₂ y₂} → σ₃ y₂ end → (y₂ ⊕ [ sub w₂ ]) ≼ c → (y ⊕ [ sub LS.J ]) ≺ c ⊕ zs
+      Yq-at : ∀ {c} zs {w₂ y₂} → σ₃ y₂ end → (y₂ ⊕ [ sub w₂ ]) ≼ c → (y ⊕ [ sub LS.J ]) ≺ (c ⊕ zs)
       Yq-at {c} zs {w₂} {y₂} y₂e c₀c =
         ≺-≼-≺ {y ⊕ [ sub LS.J ]} {c} {c ⊕ zs}
           (≺-≼-≺ {y ⊕ [ sub LS.J ]} {y₂ ⊕ [ sub w₂ ]} {c} (≺-trans {y ⊕ [ sub LS.J ]} {y₂} {y₂ ⊕ [ sub w₂ ]} (yk y₂e) (≺-ext y₂ [])) c₀c)
