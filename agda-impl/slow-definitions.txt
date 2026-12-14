@@ -4,18 +4,8 @@ adequacy.Dispatch.Over.sub-defer
 adequacy.PinTail._.pick
 simultaneous.FlatKept.KeptComb.zero-keep
 simultaneous.FlatOwnEnd.OwnEnd.m-begun
-simultaneous.HeldIdle.CombIdle._._.ne′
-simultaneous.HeldIdle.CombIdle._.body
 simultaneous.HeldLast.LastEnd._._.caught
-simultaneous.HeldLive.LiveEnd._._.yc
-simultaneous.HeldLive.LiveEnd._.place
 simultaneous.HeldReadBack.Back.himg
-simultaneous.HeldReal.CombReal._.done-by
-simultaneous.HeldReal.CombReal.live-at
-simultaneous.HeldSrc.CombSrc._.nonnil
-simultaneous.LaneDead.LaneDead._.decide
-simultaneous.LaneDead.LaneDead._.live₀
-simultaneous.LaneDead.LaneDead._.nm₀
 simultaneous.LaneDrop.LaneDrop._.found
 simultaneous.LaneEndSched.Ending.Peel.peel
 simultaneous.LaneGone.LaneGone._.rq
@@ -27,4 +17,3 @@ simultaneous.TableCoh.Two._.joiners-coh
 simultaneous.TableFlat.Flat.Parts.each-row
 simultaneous.TableJoin.Joiners.flat-core
 simultaneous.TableRel.conn-coh
-simultaneous.WaitIdle.CombWait._._.z≺

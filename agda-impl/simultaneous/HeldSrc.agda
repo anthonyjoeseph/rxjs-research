@@ -744,14 +744,17 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   ... | a₁ , b₁ , refl with run-tail a₁ (subst (Met M) (++-assoc a₁ _ ((z , e) ∷ r₂)) mt)
   ...   | _ ∷ᴿ rn = run-after rn (∈-++⁺ʳ b₁ (here refl))
 
+  -- Rows past a row leave a run nonempty.
+  past-nonnil : ∀ {X : Set} v {x : X} {r} → v ++ x ∷ r ≡ [] → ⊥
+  past-nonnil []      ()
+  past-nonnil (_ ∷ _) ()
+
   -- No end before a row of the source.
   end-free : ∀ rx₁ {q e rx₂} → Met M (rx₁ ++ (q , e) ∷ rx₂) → ∀ {c} → (c , end) ∈ rx₁ → ⊥
-  end-free rx₁ {q} {e} {rx₂} mx i with ∈-∃++ i
-  ... | u , v , refl = nonnil v (end-last I-M u (subst (Met M) (++-assoc u ((_ , end) ∷ v) _) mx))
+  end-free rx₁ {q} {e} {rx₂} mx {c} i = end-split (∈-∃++ i)
     where
-      nonnil : ∀ v → v ++ (q , e) ∷ rx₂ ≡ [] → ⊥
-      nonnil []      ()
-      nonnil (_ ∷ _) ()
+      end-split : (Σ _ λ u → Σ _ λ v → rx₁ ≡ u ++ [ (c , end) ] ++ v) → ⊥
+      end-split (u , v , eq) = past-nonnil v (end-last I-M u (subst (Met M) (trans (cong (_++ (q , e) ∷ rx₂) eq) (++-assoc u ((c , end) ∷ v) _)) mx))
 
   named : ∀ {q b n} → M q (out (just (inj₁ (b , instEmit (mark begin) n)))) → n ≡ nameOf q
   named x with m-rows x tt

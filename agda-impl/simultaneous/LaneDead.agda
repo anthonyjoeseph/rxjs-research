@@ -95,6 +95,10 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past)
 
 
+-- A count naming n, not shut, is open at n.
+count-open : ∀ {X : Set} {n : X} (c′ : X × ℕ) → proj₁ c′ ≡ n → (proj₂ c′ ≡ 0 → ⊥) → Σ ℕ λ k → c′ ≡ (n , suc k)
+count-open (_ , 0)     _    z = ⊥-elim (z refl)
+count-open (_ , suc k) refl _ = k , refl
 
 module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs) (hf : ∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a)) (p : Pos) (ok : Ok (Hots env) p) (fr : Fresh eh p) (ep : Early p) (H₁ : Held (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ])) ((FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]) ∷ p ∷ cs)) (T₁ : FirstBegun eh (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ])) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ])) (tp : Placed (Fresh eh) (FlatHots.σ₁ m ρ op f s env p)) (L₁ : Lawful (FlatHots.σ₁ m ρ op f s env p)) (L₂ : Lawful (FlatHots.σ₂ m ρ op f s env p)) (L₃ : Lawful (FlatHots.σ₃ m ρ op f s env p)) (ok₁ : Ok (Hots (hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p)) (FlatHots.p₀ m ρ op f s env p)) (ok₂ : Ok (Hots (hot (FlatHots.σ₂ m ρ op f s env p) ∷ hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p)) (FlatHots.p₀₀ m ρ op f s env p)) (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p)) (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
   open FlatHots m ρ op f s env p
@@ -335,24 +339,14 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   outer-row-shut or-end     r₁ r₂ m z bq iq nx =
     Held.shut-end H₁ (σ₁-run m) r₁ (r₂ ++ [ (_ , end) ]) (++-assoc r₁ r₂ _) z bq (∈-++⁺ʳ r₂ (here refl)) cl-end iq (λ x → nx (exI-up x))
 
-  -- AN OUTER BEGIN OF AN INSTANT AT A CUT, AND A ROW OF IT PAST: the
-  -- outer's count at the cut names the instant, every begin past the first
-  -- lying inside it, and holds a route of it if the begin is kept there.
-  begun-at : ∀ {rs₀ rs₁ r e} → Met σ₁ (rs₀ ++ rs₁ ++ [ (r , e) ]) → ∀ {x₀ n}
-           → (x₀ , out (instEmit (mark begin) n)) ∈ rs₀ → nameOf r ≡ n
-           → (proj₂ (cnt rs₀) ≡ 0 → (x₀ , out (instEmit (mark begin) (proj₁ (cnt rs₀)))) ∈ rs₀ → ⊥)
-           → Σ ℕ λ k → cnt rs₀ ≡ (n , suc k)
-  begun-at {rs₁ = rs₁} {r} {e} rσ {x₀} {n} xi nq kept with ∈-∃++ xi
-  ... | u , v′ , refl = decide (cnt (u ++ (x₀ , out (instEmit (mark begin) n)) ∷ v′)) nm₀ z₀
+  -- An outer begin of an instant at a cut, and a row of it past: the
+  -- outer's count at the cut names the instant.
+  begin-named : ∀ {rs₀ rs₁ r e} → Met σ₁ (rs₀ ++ rs₁ ++ [ (r , e) ]) → ∀ {x₀ n}
+              → (x₀ , out (instEmit (mark begin) n)) ∈ rs₀ → nameOf r ≡ n → proj₁ (cnt rs₀) ≡ n
+  begin-named {rs₀} {rs₁} {r} {e} rσ {x₀} {n} xi nq = split (∈-∃++ xi)
     where
-      rs₀ : List (Pos × Ev (IE A))
-      rs₀ = u ++ (x₀ , out (instEmit (mark begin) n)) ∷ v′
-
-      σx : σ₁ x₀ (out (instEmit (mark begin) n))
-      σx = proj₁ (run-row∈ rσ (∈-++⁺ˡ xi))
-
       nx₀ : n ≡ nameOf x₀
-      nx₀ = Held.named H₁ (proj₁ σx)
+      nx₀ = Held.named H₁ (proj₁ (proj₁ (run-row∈ rσ (∈-++⁺ˡ xi))))
 
       ir : instantOf r ≡ instantOf x₀
       ir = name-inst {r} {x₀} (trans nq nx₀)
@@ -360,28 +354,37 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       rσ′ : Met σ₁ ((rs₀ ++ rs₁) ++ (r , e) ∷ [])
       rσ′ = subst (Met σ₁) (sym (++-assoc rs₀ rs₁ _)) rσ
 
-      rσu : Met σ₁ (u ++ (x₀ , out (instEmit (mark begin) n)) ∷ (v′ ++ rs₁ ++ [ (r , e) ]))
-      rσu = subst (Met σ₁) (++-assoc u _ (rs₁ ++ _)) rσ
+      split : (Σ _ λ u → Σ _ λ v′ → rs₀ ≡ u ++ (x₀ , out (instEmit (mark begin) n)) ∷ v′) → proj₁ (cnt rs₀) ≡ n
+      split (u , v′ , eq) =
+        subst (λ w → proj₁ (cnt w) ≡ n) (sym eq) (subst (λ c′ → proj₁ c′ ≡ n) (sym (from-++ r₀ u ((x₀ , out (instEmit (mark begin) n)) ∷ v′)))
+          (name-fold {A} (values v′) _ (begin-nm {A} (cnt u) (instEmit (mark begin) n) refl) bg))
+        where
+          back : ∀ {k} → k ∈ u ++ (x₀ , out (instEmit (mark begin) n)) ∷ v′ → k ∈ rs₀
+          back {k} i = subst (k ∈_) (sym eq) i
 
-      bg : ∀ {m} → instEmit (mark begin) m ∈ values v′ → m ≡ n
-      bg {m} i with values-∈ v′ i
-      ... | f , fi =
-        let xf = run-in-order u rσu (∈-++⁺ˡ fi)
-            fr = run-before (rs₀ ++ rs₁) rσ′ (∈-++⁺ˡ (∈-++⁺ʳ u (there fi)))
-            fx = sandwich {x₀} {f} {r} xf fr ir
-            σf = proj₁ (run-row∈ rσ (∈-++⁺ˡ (∈-++⁺ʳ u (there fi))))
-        in trans (Held.named H₁ (proj₁ σf)) (trans (cong (λ i′ → nm (i′ ∙ [])) fx) (sym nx₀))
+          rσu : Met σ₁ (u ++ (x₀ , out (instEmit (mark begin) n)) ∷ (v′ ++ rs₁ ++ [ (r , e) ]))
+          rσu = subst (Met σ₁) (trans (cong (_++ rs₁ ++ [ (r , e) ]) eq) (++-assoc u _ (rs₁ ++ _))) rσ
 
+          bg-at : ∀ {m} → (Σ Pos λ f → (f , out (instEmit (mark begin) m)) ∈ v′) → m ≡ n
+          bg-at (f , fi) =
+            trans (Held.named H₁ (proj₁ (proj₁ (run-row∈ rσ (∈-++⁺ˡ (back (∈-++⁺ʳ u (there fi))))))))
+              (trans (cong (λ i′ → nm (i′ ∙ [])) (sandwich {x₀} {f} {r} (run-in-order u rσu (∈-++⁺ˡ fi))
+                (run-before (rs₀ ++ rs₁) rσ′ (∈-++⁺ˡ (back (∈-++⁺ʳ u (there fi))))) ir)) (sym nx₀))
+
+          bg : ∀ {m} → instEmit (mark begin) m ∈ values v′ → m ≡ n
+          bg i = bg-at (values-∈ v′ i)
+
+  -- AN OUTER BEGIN OF AN INSTANT AT A CUT, AND A ROW OF IT PAST: the
+  -- outer's count at the cut names the instant, every begin past the first
+  -- lying inside it, and holds a route of it if the begin is kept there.
+  begun-at : ∀ {rs₀ rs₁ r e} → Met σ₁ (rs₀ ++ rs₁ ++ [ (r , e) ]) → ∀ {x₀ n}
+           → (x₀ , out (instEmit (mark begin) n)) ∈ rs₀ → nameOf r ≡ n
+           → (proj₂ (cnt rs₀) ≡ 0 → (x₀ , out (instEmit (mark begin) (proj₁ (cnt rs₀)))) ∈ rs₀ → ⊥)
+           → Σ ℕ λ k → cnt rs₀ ≡ (n , suc k)
+  begun-at {rs₀} rσ {x₀} {n} xi nq kept = count-open (cnt rs₀) nm₀ λ z → kept z (subst (λ n′ → (x₀ , out (instEmit (mark begin) n′)) ∈ rs₀) (sym nm₀) xi)
+    where
       nm₀ : proj₁ (cnt rs₀) ≡ n
-      nm₀ = subst (λ c′ → proj₁ c′ ≡ n) (sym (from-++ r₀ u ((x₀ , out (instEmit (mark begin) n)) ∷ v′)))
-              (name-fold {A} (values v′) _ (begin-nm {A} (cnt u) (instEmit (mark begin) n) refl) bg)
-
-      z₀ : proj₂ (cnt rs₀) ≡ 0 → ⊥
-      z₀ z = kept z (subst (λ n′ → (x₀ , out (instEmit (mark begin) n′)) ∈ rs₀) (sym nm₀) xi)
-
-      decide : ∀ c′ → proj₁ c′ ≡ n → (proj₂ c′ ≡ 0 → ⊥) → Σ ℕ λ k → c′ ≡ (n , suc k)
-      decide (_ , 0)     _    z = ⊥-elim (z refl)
-      decide (_ , suc k) refl _ = k , refl
+      nm₀ = begin-named rσ xi nq
 
   -- …kept there by the outer, outside the exempt instants: a dead route
   -- keeps the value from opening.
@@ -424,11 +427,15 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       ley = a′ , y , xo , refl , l
 
       live₀ : AC.Live [] rx₀ Q
-      live₀ with ∈-∃++ ui
-      ... | xs , ys , eq =
-        let (own , si , _ , _) = emit-live rx₀ mw xs u ys eq leb
-        in own , subst (λ z → AC.StartIn [] z Q) (sym eq) (++⁺ˡ si) , (λ dn → done-final (rx₀ ++ r₁) mt ley (++⁺ˡ dn)) ,
-           λ (a₁ , b₁ , e , sa , cb) → cut-final (rx₀ ++ r₁) mt ley (a₁ , b₁ ++ r₁ , trans (cong (_++ r₁) e) (++-assoc a₁ b₁ r₁) , sa , ++⁺ˡ cb)
+      live₀ = live-at (∈-∃++ ui)
+        where
+          live-at : (Σ _ λ xs → Σ _ λ ys → rx₀ ≡ xs ++ u ∷ ys) → AC.Live [] rx₀ Q
+          live-at (xs , ys , eq) = from (emit-live rx₀ mw xs u ys eq leb)
+            where
+              from : AC.Live [] xs Q → AC.Live [] rx₀ Q
+              from (own , si , _ , _) =
+                own , subst (λ z → AC.StartIn [] z Q) (sym eq) (++⁺ˡ si) , (λ dn → done-final (rx₀ ++ r₁) mt ley (++⁺ˡ dn)) ,
+                λ (a₁ , b₁ , e , sa , cb) → cut-final (rx₀ ++ r₁) mt ley (a₁ , b₁ ++ r₁ , trans (cong (_++ r₁) e) (++-assoc a₁ b₁ r₁) , sa , ++⁺ˡ cb)
 
       nz : ¬ proj₂ c₀ ≡ 0
       nz z = ext oc₀ r₁ λ (c₁ , oc₁ , ws , eq) →

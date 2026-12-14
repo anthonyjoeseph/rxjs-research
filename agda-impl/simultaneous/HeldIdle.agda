@@ -352,17 +352,26 @@ module CombIdle (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
       body : ∀ zs → Met M (rx₁ ++ zs) → (∀ {k e} → (k , e) ∈ zs → k ≺ w)
            → (∀ {q e} → M q e → Visible e → After (cursor nothing (rx₁ ++ zs)) q → w ≼ q) → proj₁ (cnt rs) ≡ nameOf w
-      body zs mz below later with first-loud op (past op init rx₁) zs
-      ... | inj₁ z0 =
-        [ (λ z → ⊥-elim (nz (subst (λ r → proj₂ (cnt r) ≡ 0) rows≡ z))) , subst (λ r → proj₁ (cnt r) ≡ nameOf w) rows≡ ]′
-          (src-idle (rx₁ ++ zs) mz ne′ fR fM (subst (λ r → After (cursor nothing r) w) (sym rows≡) aw) later)
+      body zs mz below later = [ quiet , loud ]′ (first-loud op (past op init rx₁) zs)
         where
-          rows≡ : outRows op init (rx₁ ++ zs) ≡ rs
-          rows≡ = trans (outRows-++ op init rx₁ zs ne-M) (trans (cong (rs ++_) z0) (++-identityʳ rs))
+          quiet : outRows op (past op init rx₁) zs ≡ [] → proj₁ (cnt rs) ≡ nameOf w
+          quiet z0 =
+            [ (λ z → ⊥-elim (nz (subst (λ r → proj₂ (cnt r) ≡ 0) rows≡ z))) , subst (λ r → proj₁ (cnt r) ≡ nameOf w) rows≡ ]′
+              (src-idle (rx₁ ++ zs) mz ne′ fR fM (subst (λ r → After (cursor nothing r) w) (sym rows≡) aw) later)
+            where
+              rows≡ : outRows op init (rx₁ ++ zs) ≡ rs
+              rows≡ = trans (outRows-++ op init rx₁ zs ne-M) (trans (cong (rs ++_) z0) (++-identityʳ rs))
 
-          ne′ : ∀ {c} → (c , end) ∈ rx₁ ++ zs → ⊥
-          ne′ i = ne (subst ((proj₁ (end-in op init (rx₁ ++ zs) i) , end) ∈_) rows≡ (proj₂ (end-in op init (rx₁ ++ zs) i)))
-      ... | inj₂ (zs₀ , q , e , zs₁ , y , e′ , ext , refl , z0 , hd , qy , kind) = gap-loud rx₁ zs₀ mz ne-M nz fR lw below z0 hd qy kind
+              ne′ : ∀ {c} → (c , end) ∈ rx₁ ++ zs → ⊥
+              ne′ i = ne (subst ((proj₁ (end-in op init (rx₁ ++ zs) i) , end) ∈_) rows≡ (proj₂ (end-in op init (rx₁ ++ zs) i)))
+
+          loud : (Σ _ λ zs₀ → Σ Pos λ q → Σ _ λ e → Σ _ λ zs₁ → Σ Pos λ y → Σ _ λ e′ → Σ _ λ ext
+                    → zs ≡ zs₀ ++ (q , e) ∷ zs₁ × outRows op (past op init rx₁) zs₀ ≡ []
+                    × outRows op (past op (past op init rx₁) zs₀) ((q , e) ∷ zs₁) ≡ (y , e′) ∷ ext × q ⊑ y
+                    × ((e ≡ end × y ≡ q) ⊎ Σ _ λ a → e ≡ out a))
+               → proj₁ (cnt rs) ≡ nameOf w
+          loud (zs₀ , q , e , zs₁ , y , e′ , ext , eq , z0 , hd , qy , kind) =
+            gap-loud rx₁ zs₀ (subst (λ z → Met M (rx₁ ++ z)) eq mz) ne-M nz fR lw (λ {k} {e″} i → below (subst ((k , e″) ∈_) (sym eq) i)) z0 hd qy kind
 
   at-gap : ∀ rx₁ rx₂ {rs} → Met M (rx₁ ++ rx₂) → rs ≡ outRows op init rx₁
          → (∀ {c} → (c , end) ∈ rs → ⊥) → ¬ proj₂ (cnt rs) ≡ 0 → ∀ {w} → Few R w → Few scanned w → After (cursor nothing rs) w

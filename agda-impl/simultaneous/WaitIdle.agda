@@ -44,7 +44,7 @@ open import simultaneous.Routed using (Held; Early; Placed; nameOf; nm; cnt)
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.Horizon using (sub-between)
-open import simultaneous.HeldComb using (ev; outRows; init; past; inv-past; inv-at; exact-past; lay; laid-in; laid; ended)
+open import simultaneous.HeldComb using (ev; outRows; init; past; inv-past; inv-at; exact-past; lay; laid-in; Laid; laid; ended)
 open import simultaneous.FlatSim using (NoCB; tot)
 open import simultaneous.Layers using (run-tail; run-after; run-has; cursor-in; cursor-++) renaming (run-row to run-row∈)
 open import simultaneous.HeldLim using (run-below)
@@ -522,18 +522,26 @@ module CombWait (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       tl-past : ∀ {k e} → (k , e) ∈ tl → w ≼ k
       tl-past = tail-past rx′ mx hd
 
+      -- Nothing the rest lays out lies before the wait.
+      laid-past : ∀ {z′ e′} → Laid op (past op init rx′) tl z′ e′ → z′ ≺ w → ⊥
+      laid-past (laid tl₁ {q} {x} tl₂ {j} eq′ _) zw =
+        tl-past (subst ((q , out x) ∈_) (sym eq′) (∈-++⁺ʳ tl₁ (here refl))) (≼-≺-≺ {q} {q ⊕ (ix 1 ∷ ix j ∷ [])} {w} (⊑-≼ {q} {q ⊕ (ix 1 ∷ ix j ∷ [])} (ix 1 ∷ ix j ∷ [] , refl)) zw)
+      laid-past (ended tl₁ {q} tl₂ eq′) _ = ne (∈-++⁺ʳ rx′ (subst ((q , end) ∈_) (sym eq′) (∈-++⁺ʳ tl₁ (here refl))))
+
       -- What the rest lays out lies under its rows: past the scan's cursor.
+      at-last : ∀ {x xs} → outRows op (past op init rx′) tl ≡ x ∷ xs
+              → (Σ Pos λ z → cursor (cursor nothing (outRows op init rx′)) (x ∷ xs) ≡ just z × Σ _ λ e → (z , e) ∈ x ∷ xs) → ⊥
+      at-last eq (z , cz , e , zi) =
+        laid-past (laid-in op (past op init rx′) tl (subst ((z , e) ∈_) (sym eq) zi))
+          (subst (λ c → After c w) (trans (cursor-++ nothing (outRows op init rx′) _) (trans (cong (cursor _) eq) cz))
+            (subst (λ r → After (cursor nothing r) w) (outRows-++ op init rx′ tl ne′) aw))
+
+      none : ∀ ys → outRows op (past op init rx′) tl ≡ ys → ys ≡ []
+      none []       _  = refl
+      none (x ∷ xs) eq = ⊥-elim (at-last eq (last-in (cursor nothing (outRows op init rx′)) x xs))
+
       quiet : outRows op (past op init rx′) tl ≡ []
-      quiet with outRows op (past op init rx′) tl in eq
-      ... | [] = refl
-      ... | x ∷ xs with last-in (cursor nothing (outRows op init rx′)) x xs
-      ...   | z , cz , e , zi = ⊥-elim (z≺ (subst (λ c → After c w) (trans (cursor-++ nothing (outRows op init rx′) _) (trans (cong (cursor _) eq) cz))
-                                         (subst (λ r → After (cursor nothing r) w) (outRows-++ op init rx′ tl ne′) aw)))
-        where
-          z≺ : z ≺ w → ⊥
-          z≺ zw with laid-in op (past op init rx′) tl (subst ((z , e) ∈_) (sym eq) zi)
-          ... | laid tl₁ {q} tl₂ {j} refl _ = tl-past (∈-++⁺ʳ tl₁ (here refl)) (≼-≺-≺ {q} {q ⊕ (ix 1 ∷ ix j ∷ [])} {w} (⊑-≼ {q} {q ⊕ (ix 1 ∷ ix j ∷ [])} (ix 1 ∷ ix j ∷ [] , refl)) zw)
-          ... | ended tl₁ tl₂ refl = ne (∈-++⁺ʳ rx′ (∈-++⁺ʳ tl₁ (here refl)))
+      quiet = none _ refl
 
       rows≡ : outRows op init rx′ ≡ outRows op init (rx′ ++ tl)
       rows≡ = sym (trans (outRows-++ op init rx′ tl ne′) (trans (cong (outRows op init rx′ ++_) quiet) (++-identityʳ _)))
