@@ -1,8 +1,5 @@
 # Definitions over the time-check budget when it was introduced.  Only shrinks.
 # docs/time-check.md
-simultaneous.FlatKept.KeptComb.zero-keep
-simultaneous.FlatOwnEnd.OwnEnd.m-begun
 simultaneous.LaneEndSched.Ending.Peel.peel
 simultaneous.LaneIdle.LaneIdle.Rows.ld-prog
-simultaneous.LaneRoot.LaneRoot._.go
 simultaneous.TableRel.conn-coh
