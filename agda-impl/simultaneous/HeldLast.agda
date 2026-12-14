@@ -141,13 +141,18 @@ module LastEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
 
   lane-before-end : ∀ {Q} → M Q end → (∀ zs → Q ≡ (P ⊕ zs) ⊕ [ last ] → ⊥) → ∀ {y e} → σ₃ y e → (∀ {k} → σ₃ k end → (y ⊕ [ sub LS.J ]) ≺ k)
                   → ¬ ¬ Σ Pos λ z → Σ _ λ e″ → M z e″ × z ≺ Q × (∀ {x} → e ≡ out x → z ≡ y ⊕ [ sub LS.J ] × e″ ≡ out (Ln x))
-  lane-before-end {Q} x nu {y} ry yk = src-stop tk env′ m P x |>′ λ where
+  lane-before-end {Q} x nu {y} {e} ry yk = src-stop tk env′ m P x |>′ λ where
       (_ , eq , _ , w-under zs) → ⊥-elim (nu zs eq)
       (_ , eq , nf , w-past {c = c} zs _ _ a) → a laneB |>′ λ where
         (_ , (vs , refl) , _ , (r-late y₂ es , _) , _) → ⊥-elim (es (lanes-past vs y₂))
         (_ , _ , _ , (r-shown _ () _ , _) , _)
-        (_ , _ , _ , (r-ended y₂e _ , _) , c₀c) → shown-at (c ⊕ zs) nf (few-at eq) ry (Yq-at zs y₂e c₀c)
+        (_ , _ , _ , (r-ended y₂e _ , _) , c₀c) → to-Q eq (shown-at (c ⊕ zs) nf (few-at eq) ry (Yq-at zs y₂e c₀c))
     where
+      to-Q : ∀ {q} → Q ≡ q ⊕ [ last ]
+           → ¬ ¬ Σ Pos (λ z → Σ _ λ e″ → M z e″ × z ≺ (q ⊕ [ last ]) × (∀ {x} → e ≡ out x → z ≡ y ⊕ [ sub LS.J ] × e″ ≡ out (Ln x)))
+           → ¬ ¬ Σ Pos (λ z → Σ _ λ e″ → M z e″ × z ≺ Q × (∀ {x} → e ≡ out x → z ≡ y ⊕ [ sub LS.J ] × e″ ≡ out (Ln x)))
+      to-Q eq h = subst (λ Q′ → ¬ ¬ Σ Pos (λ z → Σ _ λ e″ → M z e″ × z ≺ Q′ × (∀ {x} → e ≡ out x → z ≡ y ⊕ [ sub LS.J ] × e″ ≡ out (Ln x)))) (sym eq) h
+
       few-at : ∀ {q} → Q ≡ q ⊕ [ last ] → Few LS.M′ q
       few-at {q} eq = proj₁ (proj₂ (mq′ x′)) , λ {k} r lt → proj₂ (proj₂ (mq′ x′)) (proj₁ r) (≺-trans {k} {q} {q ⊕ [ last ]} lt (≺-ext q [])) tt
         where
