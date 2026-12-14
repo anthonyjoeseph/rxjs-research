@@ -32,8 +32,6 @@ open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; Real
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≼-≺-≺; ≺-ext; ≺-trans; ≺→≼; ≼-or-≻)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Count using (child)
-open import denotation.Laws.ShowsOps using (module Take)
-open import denotation.Laws.Shows using (k-shows; sk-trunc)
 open import simultaneous.SObs using (lone; module Elaborate; laneB; closeB)
 open import simultaneous.InstEmit using (instEmit; mark; laneDone; laneStart; outerDone)
 open import simultaneous.Relations using (Met)

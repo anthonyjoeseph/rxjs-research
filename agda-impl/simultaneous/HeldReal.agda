@@ -15,10 +15,10 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; _+_; suc)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; subst; subst₂)
 
-open import Tree using (Obs; FlatOp; of; map; flatMap; mergeᶠ; switchᶠ)
+open import Tree using (Obs; FlatOp; map; mergeᶠ; switchᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_; _≟ⁱ_; ix; sub; _⊕_; _∙_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (hot; enter; DenEnv; module Op; out; end; Few; _≼_; skip; pin; _≺_)
+open import denotation.EmissionSet using (hot; enter; DenEnv; out; end; Few; _≼_; skip; pin; _≺_)
 open import simultaneous.SObs using (lone; module Elaborate; Flat; outerB; laneB; closeB; isZero)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Shut using (r₀)
@@ -41,8 +41,6 @@ open import simultaneous.FlatHeld using (LD; Thru; thru-head; held-onset; onset-
   burst-clears; find-ld; past-app)
 open import simultaneous.TakeCut using (inst-⊕)
 import denotation.Laws.ShowsJoin as SJ
-open import denotation.Laws.ShowsOps using (module Take)
-open import denotation.Laws.Shows using (k-shows; sk-trunc)
 open import denotation.Laws.Modulus using (≼-or-≻; ≺-irrefl; ≼-split; ≺→≼; ≺-≼-≺; ≺-ext; ≺-trans; ≺-absurd; ≼-refl; entered-few)
 open import simultaneous.HeldBase using (EnvHeld; IH; Fresh)
 open import simultaneous.HeldConnEv using (shows-ev; module FlatHots)
@@ -78,7 +76,7 @@ open import simultaneous.LaneLayers using (under-ext)
 open import simultaneous.HeldBurst using (under-inst; inst-le)
 open import simultaneous.InstEmit using (valuesOf)
 
-open import Tree using (Obs; FlatOp; of; map; flatMap; connected)
+open import Tree using (Obs; FlatOp; map; connected)
 
 
 open import simultaneous.LaneCount using (kDone)
