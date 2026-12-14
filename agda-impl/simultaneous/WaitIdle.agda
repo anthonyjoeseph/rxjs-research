@@ -527,10 +527,6 @@ module CombWait (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       aM : After (cursor nothing rx′) w
       aM = below-aft rx′ bl
 
-      -- A row the source meets past the cut is the rest's, or past the run.
-      later′ : ∀ {q e} → M q e → Visible e → After (cursor nothing rx′) q → w ≼ q
-      later′ mq vq aq = later-at mq vq aq (cursor nothing (rx′ ++ tl)) refl
-
       later-at : ∀ {q e} → M q e → Visible e → After (cursor nothing rx′) q → ∀ c → cursor nothing (rx′ ++ tl) ≡ c → w ≼ q
       later-at {q} mq vq _ nothing ec = lw mq vq (subst (λ c → After c q) (sym ec) tt)
       later-at {q} mq vq aq (just ℓ) ec =
@@ -540,6 +536,10 @@ module CombWait (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                   (cursor-in nothing (rx′ ++ tl) ec))
         , (λ ℓq → lw mq vq (subst (λ c → After c q) (sym ec) ℓq)) ]′
           (≼-or-≻ q ℓ)
+
+      -- A row the source meets past the cut is the rest's, or past the run.
+      later′ : ∀ {q e} → M q e → Visible e → After (cursor nothing rx′) q → w ≼ q
+      later′ mq vq aq = later-at mq vq aq (cursor nothing (rx′ ++ tl)) refl
 
       W′ : Wait rx′ w
       W′ = record { met = mx′ ; noend = ne′ ; fewR = fR ; fewM = fM
