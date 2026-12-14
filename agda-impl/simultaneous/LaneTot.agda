@@ -500,7 +500,7 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
                  → (q , out (Ln x)) ≡ (y ⊕ [ sub LS.J ] , out (Ln x)) → Met M (rx₁ ++ (q , out (Ln x)) ∷ rx₂) → Carried (out x)
                  → OvBefore rx₁ q Ov → Live? rx₁ Ov → ¬ Ex cs′ q → Dec (Sync (sub-at xo l) y) → Σ ℕ λ k → tot (St rx₁) ≡ suc k
       carried-at rx₁ Ov xo l refl mt car ovf res nx (yes sy) = lane-burst rx₁ Ov mt xo l sy ovf res nx
-      carried-at rx₁ {Q = Q} {y = y} Ov xo l refl mt car ovf res nx (no ns) = pos-tot λ z → oc-total Q rx₁ λ (c , oc) →
+      carried-at rx₁ Ov {Q = Q} {y = y} xo l refl mt car ovf res nx (no ns) = pos-tot λ z → oc-total Q rx₁ λ (c , oc) →
         let (k , c≡) = lane-own rx₁ mt xo l ns car nx oc
         in lanes-floor rx₁ Ov mt (lane-alive rx₁ mt xo l car) oc
              (trans (cong proj₁ c≡) (cong nm (sym (rootOf-ext y [ sub LS.J ])))) (λ e → ℕP.0≢1+n (trans (sym e) (cong proj₂ c≡)))
