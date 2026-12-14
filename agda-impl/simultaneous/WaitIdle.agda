@@ -235,9 +235,6 @@ module CombWait (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       ... | inj₁ le = few-lift shTW F′ (TW.stop x₁ nk₁ nF₁) le λ m′ → κ′ (later (toM m′) tt (unmet (toM m′)))
 
       -- The source's last row met lies before the failure.
-      aft₁ : ∀ {q₁ b₁} → Fed′ q₁ (out b₁) → T (not (going b₁)) → ¬ TW.Failed q₁ → w ≼ (q₁ ⊕ [ last ]) → After (cursor nothing rx) q₁
-      aft₁ x₁ nk₁ nF₁ wl = aft-at x₁ nk₁ nF₁ wl (cursor nothing rx) refl
-
       aft-at : ∀ {q₁ b₁} → Fed′ q₁ (out b₁) → T (not (going b₁)) → ¬ TW.Failed q₁ → w ≼ (q₁ ⊕ [ last ]) → ∀ c → cursor nothing rx ≡ c → After c q₁
       aft-at _ _ _ _ nothing _ = tt
       aft-at {q₁} x₁ nk₁ nF₁ wl (just ℓ) ec =
@@ -249,6 +246,9 @@ module CombWait (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                          (subst (w ≼_) (sym (trans ℓ≡ (cong (q₁ ⊕_) (under-fail x₁ nk₁ nF₁ zs (proj₁ (mq′ (proj₁ (run-row∈ met ℓ∈)))) ℓ≡)))) wl)))) ]′
                   (cursor-in nothing rx ec)) ]′
           (≼-or-≻ q₁ ℓ)
+
+      aft₁ : ∀ {q₁ b₁} → Fed′ q₁ (out b₁) → T (not (going b₁)) → ¬ TW.Failed q₁ → w ≼ (q₁ ⊕ [ last ]) → After (cursor nothing rx) q₁
+      aft₁ x₁ nk₁ nF₁ wl = aft-at x₁ nk₁ nF₁ wl (cursor nothing rx) refl
 
       there′ : TW.Failed w → ⊥
       there′ fw = first-fail fw λ (q₁ , b₁ , x₁ , nk₁ , nF₁ , q₁w) → under x₁ nk₁ nF₁ λ wl →
