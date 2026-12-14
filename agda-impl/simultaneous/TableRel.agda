@@ -607,8 +607,8 @@ module ConnCoh {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
 -- scopes related by the hot's coherence and the outer environments'.
 conn-coh : ∀ {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) (Fs : Full n s) (Fb : Full n b)
          → Coh n s Fs → Coh n b Fb → Coh n (connect s b) (conn-rel n s b Fs Fb)
-conn-coh n s b Fs Fb cs cb ρ uρ {Δ} ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ =
-  ConnCoh.conn-same n s b Fs Fb cs cb ρ uρ {Δ} ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′
+conn-coh n s b Fs Fb cs cb ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ = CC.conn-same
+  where module CC = ConnCoh n s b Fs Fb cs cb ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′
 
 ------------------------------------------------------------------------
 -- The one-to-one formers and `defer`, over any child
