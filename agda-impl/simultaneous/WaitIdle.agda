@@ -238,13 +238,13 @@ module CombWait (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       aft-at : ∀ {q₁ b₁} → Fed′ q₁ (out b₁) → T (not (going b₁)) → ¬ TW.Failed q₁ → w ≼ (q₁ ⊕ [ last ]) → ∀ c → cursor nothing rx ≡ c → After c q₁
       aft-at _ _ _ _ nothing _ = tt
       aft-at {q₁} x₁ nk₁ nF₁ wl (just ℓ) ec =
-        [ (λ ℓq → ℓq)
-        , (λ qℓ → [ (λ ())
+        [ (λ qℓ → [ (λ ())
                   , (λ (_ , ℓ∈) →
                        sub-between {q₁} {q₁ ⊕ [ last ]} {ℓ} ([ last ] , refl) qℓ (≺→≼ {ℓ} {q₁ ⊕ [ last ]} (≺-≼-≺ {ℓ} {w} {q₁ ⊕ [ last ]} (subst (λ c → After c w) ec aftM) wl)) |>′ λ (zs , ℓ≡) →
                        ⊥-elim (≺-irrefl {ℓ} (≺-≼-≺ {ℓ} {w} {ℓ} (subst (λ c → After c w) ec aftM)
                          (subst (w ≼_) (sym (trans ℓ≡ (cong (q₁ ⊕_) (under-fail x₁ nk₁ nF₁ zs (proj₁ (mq′ (proj₁ (run-row∈ met ℓ∈)))) ℓ≡)))) wl)))) ]′
-                  (cursor-in nothing rx ec)) ]′
+                  (cursor-in nothing rx ec))
+        , (λ ℓq → ℓq) ]′
           (≼-or-≻ q₁ ℓ)
 
       aft₁ : ∀ {q₁ b₁} → Fed′ q₁ (out b₁) → T (not (going b₁)) → ¬ TW.Failed q₁ → w ≼ (q₁ ⊕ [ last ]) → After (cursor nothing rx) q₁
