@@ -36,19 +36,8 @@ so a `where`-bound helper reads `simultaneous.M.Mod._.helper`. Time is charged t
 the innermost definition being checked, which is not always the one that caused
 it: see `docs/agda-traps.md`, "Cost".
 
-## The exemption list
-
-`agda-impl/slow-definitions.txt`: one name per line, `#` comments. It is the
-measured set of definitions over budget when the check was introduced.
-
-- **It only shrinks.** A name not on `origin/main`'s copy fails the check as a
-  NEW EXEMPTION. The repair for a definition over budget is the trap's, never
-  the list.
-- **A listed name the run times under budget is reported for deletion**, not
-  failed: one fast run is weak evidence, and a slow one would fail the next PR.
-  Delete it in the PR that made it fast.
-- A listed definition that no longer exists is invisible to the check. Prune by
-  `grep` when the list is touched.
+**Every definition is held to the budget; there is no list of slow ones.** The
+repair for a definition over budget is the trap's (`docs/agda-traps.md`, "Cost").
 
 ## The runtime half — `time-lets`
 
@@ -62,6 +51,7 @@ nothing executes them.
 ## Self-test
 
 `scripts/time-selftest/`: a synthetic profile with one definition over budget,
-an empty and a one-name exemption list, and two source trees — a runtime module
-with a pattern `let`, and a tree where the only ones are in a proof module and a
-comment. Each failing case must fail naming its check; each passing case must pass.
+checked at the default budget and at one above it, and two source trees — a
+runtime module with a pattern `let`, and a tree where the only ones are in a
+proof module and a comment. Each failing case must fail naming its check; each
+passing case must pass.

@@ -44,7 +44,7 @@ Every `*-selftest` proves its checker still fires; they are not findings, they a
 | `roadmap-check` | a live postulate in no group or in two; a group member naming nothing live (pruned — deleting a postulate is free, Anthony); a group without `Members:`; a tier subsection other than its ledger; over a prose budget; a date | [docs/roadmap-check.md](docs/roadmap-check.md) |
 | `comments-check` | a date, a historical marker or a LINE NUMBER in `agda-impl`; evidence not last and in order; a DOUBLED marker (`-- -- RECOVERY:`); a `REFUTED`/`RECOVERY` that doesn't resolve. `DEAD ROUTE` is unvalidated — it names nothing | [docs/comments-check.md](docs/comments-check.md) |
 | `agda` | anything that does not typecheck from Main — **a warning is a failure** (`-W error`, exit 42) | [docs/agda-build.md](docs/agda-build.md) |
-| `time-check` | a definition over the per-definition time budget in what the run rechecks; a new entry on the slow-definitions exemption list; a pattern `let` in a runtime module | [docs/time-check.md](docs/time-check.md) |
+| `time-check` | a definition over the per-definition time budget in what the run rechecks; a pattern `let` in a runtime module | [docs/time-check.md](docs/time-check.md) |
 
 Also: `make imports-fix`, `make postulates` (the complete remaining-work ledger, by name), `make find`, `make find-prose`.
 
