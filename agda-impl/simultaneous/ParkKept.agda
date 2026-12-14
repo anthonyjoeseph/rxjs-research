@@ -33,6 +33,7 @@ open import denotation.Laws.Modulus using (≺-irrefl; ≺-trans)
 open import simultaneous.SObs using (lone; module Elaborate; Flat)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
+open import Function using (_|>′_)
 open import simultaneous.ScanPast using (run-catch)
 open import simultaneous.Routed using (Held; Early; Placed; nameOf)
 open import simultaneous.InstEmit using (instEmit; mark; begin)
@@ -114,8 +115,7 @@ module ParkKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
       -- The row lies in the run ahead of the other's.
       ti : Σ _ λ e″ → (t , e″) ∈ rx₀ ++ r₁
-      ti with run-catch (rx₀ ++ r₁) mx′ mt tt tt tq
-      ... | w₁ , w₂ , e″ , eq = e″ , subst ((t , e″) ∈_) (sym eq) (∈-++⁺ʳ w₁ (here refl))
+      ti = run-catch (rx₀ ++ r₁) mx′ mt tt tt tq |>′ λ (w₁ , w₂ , e″ , eq) → e″ , subst ((t , e″) ∈_) (sym eq) (∈-++⁺ʳ w₁ (here refl))
 
       split : Drop op init rx₀ (nameOf q) → ⊥
       split (inj₂ (_ , _ , _ , nb)) = begin-free op init rx₀ ne₀ nb sp bi′

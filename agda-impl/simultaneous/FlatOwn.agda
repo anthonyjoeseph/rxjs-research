@@ -62,7 +62,7 @@ open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.HeldBack using (ann-proper)
 open import simultaneous.WorldInst using (w-map)
 open import simultaneous.ReaderMoves using (sub≢last; sub≢ix; reader-moves)
-open import simultaneous.WorldInst using (from; f-root; f-timer; f-hot)
+open import simultaneous.WorldInst using (from; from-case)
 open import simultaneous.LaneHelp using (timer-later)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import denotation.Laws.Worlds using (inside-⊑)
@@ -314,10 +314,11 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       cr = trans (cong rootOf B.ce) (trans (rootOf-ext B.w₀ [ last ]) (trans (sym (rootOf-ext B.w₀ [ ix 0 ])) rs))
 
       base-off : Z ⊑ sub-at B.x₀ B.ld₀ → ⊥
-      base-off hs with from (lane-reads B.x₀ B.ld₀)
-      ... | f-root px _ = CH.Base.out₀ B.B₀ (subst (λ t → Sync t B.c₀) (sym (CH.sub-one op B.x₀ B.l₀ B.ld₀)) (in-c (⊑-snoc B.w₀ px) , cr))
-      ... | f-timer w′ iy = timer-later w′ (trans (sym rs) (cong (_∙ []) iy))
-      ... | f-hot bh w′ lt′ hy _ = no-hot (Foot.u-hot F) (Foot.w F) (Foot.lt F) hs hz₀ (InvAt.real (CH.sub-inv op B.x₀ B.ld₀) (CH.sub-row op B.x₀ B.ld₀ B.ld₀)) bh w′ lt′ hy
+      base-off hs =
+        from-case (λ px _ → CH.Base.out₀ B.B₀ (subst (λ t → Sync t B.c₀) (sym (CH.sub-one op B.x₀ B.l₀ B.ld₀)) (in-c (⊑-snoc B.w₀ px) , cr)))
+                  (λ w′ iy → timer-later w′ (trans (sym rs) (cong (_∙ []) iy)))
+                  (λ bh w′ lt′ hy _ → no-hot (Foot.u-hot F) (Foot.w F) (Foot.lt F) hs hz₀ (InvAt.real (CH.sub-inv op B.x₀ B.ld₀) (CH.sub-row op B.x₀ B.ld₀ B.ld₀)) bh w′ lt′ hy)
+                  (from (lane-reads B.x₀ B.ld₀))
 
   -- A LANE ROW LEAVING UNDER A JOIN AT A FOOT FOLLOWS A BRANCH'S BEGIN
   -- BEFORE THE END: its lane is subscribed under the join, or off it in
@@ -381,10 +382,10 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       ys = trans ry (sym (root-mid {p} {sub-at xo l} {y} (≼-≺-≺ {p} {p₀₀ ⊕ [ ix 1 ]} {sub-at xo l} (⊑-≼ p⊑) (sub-late xo l)) (sub-past xo l) ry))
 
       sy : Sync (sub-at xo l) y
-      sy with from (lane-reads xo l)
-      ... | f-root px _ = ⊑-inside {sub-at xo l} {y} px , ys
-      ... | f-timer w″ iy = ⊥-elim (timer-later w″ (trans (sym ys) (cong (_∙ []) iy)))
-      ... | f-hot {hh} {e′} bh w″ lt′ hy _ = ⊥-elim (no-hot uh w lt hq hz (InvAt.real I-M mq) bh w″ lt′ (⊑-trans {hh ⊕ [ sub e′ ]} hy (⊑-snoc⁺ y)))
+      sy = from-case (λ px _ → ⊑-inside {sub-at xo l} {y} px , ys)
+                     (λ w″ iy → ⊥-elim (timer-later w″ (trans (sym ys) (cong (_∙ []) iy))))
+                     (λ {hh} {e′} bh w″ lt′ hy _ → ⊥-elim (no-hot uh w lt hq hz (InvAt.real I-M mq) bh w″ lt′ (⊑-trans {hh ⊕ [ sub e′ ]} hy (⊑-snoc⁺ y))))
+                     (from (lane-reads xo l))
 
       rZ : Real Z
       rZ = real-init Z (proj₁ hz) (subst Real (proj₂ hz) (InvAt.real I-M mq))
