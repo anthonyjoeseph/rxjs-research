@@ -68,7 +68,7 @@ open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Instants using (_≺ⁱ_; ≺-instant; instant-≺; frame-least; btw)
 open import simultaneous.OwnEnds using (module OwnEnds)
 open import denotation.Read using (Visible; After; cursor; Run; loud) renaming (_∷_ to _∷ᴿ_)
-open import Function using (Equivalence)
+open import Function using (Equivalence; _|>′_)
 open import Data.Bool using (true; false)
 open import simultaneous.Project using (run-prefix)
 import denotation.Read as Run
@@ -413,19 +413,24 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       apart {c = c} hc refl lt lt′ with ⊑-snoc c (⊑q lt lt′)
       ... | inj₁ yc = proj₂ (ok-step p₀₀ ok₂) hc (InvAt.world I₃ (proj₁ ry)) (⊑-inside yc)
       ... | inj₂ eq = ≺-irrefl {y} (subst (y ≺_) (sym eq) lt)
+      -- a lane row's own: its value one `sub J` below the row.
+      own : ∀ y′ {q′ x₀} → q′ ≡ y′ ⊕ [ sub J ] → σ₃ y′ (out x₀) → y ≺ q′ → q′ ≺ (y ⊕ [ sub J ]) → ⊥
+      own y′ refl ry′ lt lt′ with ⊑-snoc y′ (⊑q lt lt′)
+      ... | inj₂ eq = ≺-irrefl {y} (subst (y ≺_) (sym eq) lt)
+      ... | inj₁ ([] , refl) = ≺-irrefl {(y ⊕ []) ⊕ [ sub J ]} (subst (λ z → ((y ⊕ []) ⊕ [ sub J ]) ≺ (z ⊕ [ sub J ])) (sym (⊕-identityʳ y)) lt′)
+      ... | inj₁ (l ∷ ws , refl) = Lawful.flat L₃ ry ry′
+      lane-own : ∀ {q′ x} → LS.M′ q′ (out (just (inj₁ (laneB , x)))) → y ≺ q′ → q′ ≺ (y ⊕ [ sub J ]) → ⊥
+      lane-own r lt lt′ = LS.split r |>′ λ (_ , _ , y′ , eq , ry′ , _) → own y′ eq ry′ lt lt′
       lane-go : ∀ {q′} a′ → LS.M′ q′ (out a′) → y ≺ q′ → q′ ≺ (y ⊕ [ sub J ]) → ⊥
       lane-go nothing r _ _ = ev-none m _ env′ P (toM r)
-      lane-go (just (inj₂ x)) r lt lt′ with watch-lead (toM r) (⊑q lt lt′)
-      ... | inj₁ yS = ⊑-≼ {y} {Sw} yS (subst (_≺ y) (sym (⊕-assoc P [ ix 0 ] [ ix 1 ])) (lanes-past (ix 0 ∷ ix 1 ∷ []) ry))
-      ... | inj₂ (inj₁ aP) = anc-apart (proj₁ ok₂) aP (world-anc (InvAt.world I₃ (proj₁ ry)))
-      ... | inj₂ (inj₂ (_ , hh , yh)) = proj₂ (ok-step p₀₀ ok₂) (inj₂ (inj₂ (inj₂ hh))) (InvAt.world I₃ (proj₁ ry)) (⊑-inside yh)
+      lane-go (just (inj₂ x)) r lt lt′ =
+        [ (λ yS → ⊑-≼ {y} {Sw} yS (subst (_≺ y) (sym (⊕-assoc P [ ix 0 ] [ ix 1 ])) (lanes-past (ix 0 ∷ ix 1 ∷ []) ry)))
+        , [ (λ aP → anc-apart (proj₁ ok₂) aP (world-anc (InvAt.world I₃ (proj₁ ry))))
+          , (λ (_ , hh , yh) → proj₂ (ok-step p₀₀ ok₂) (inj₂ (inj₂ (inj₂ hh))) (InvAt.world I₃ (proj₁ ry)) (⊑-inside yh)) ]′ ]′
+          (watch-lead (toM r) (⊑q lt lt′))
       lane-go (just (inj₁ (outerB , x))) r lt lt′ = let (_ , _ , _ , σc , _ , eq) = outer-sent (toM r) in apart (inj₂ (inj₁ (_ , σc))) eq lt lt′
       lane-go (just (inj₁ (closeB , x))) r lt lt′ = let (_ , _ , σc , eq) = close-sent (toM r) in apart (inj₁ (_ , σc)) eq lt lt′
-      lane-go (just (inj₁ (laneB , x))) r lt lt′ with LS.split r
-      ... | _ , refl , y′ , refl , ry′ , _ with ⊑-snoc y′ (⊑q lt lt′)
-      ...   | inj₂ eq = ≺-irrefl {y} (subst (y ≺_) (sym eq) lt)
-      ...   | inj₁ ([] , refl) = ≺-irrefl {(y ⊕ []) ⊕ [ sub J ]} (subst (λ z → ((y ⊕ []) ⊕ [ sub J ]) ≺ (z ⊕ [ sub J ])) (sym (⊕-identityʳ y)) lt′)
-      ...   | inj₁ (l ∷ ws , refl) = Lawful.flat L₃ ry ry′
+      lane-go (just (inj₁ (laneB , x))) r lt lt′ = lane-own r lt lt′
 
   -- THE HOT ROWS UNDER AN OUTER ROW: itself, or the closer's, under one of
   -- its `sub`s naming a position at or past any `Q` at or before the
@@ -517,20 +522,24 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       apart : ∀ {q′ c′ w} → Hots env₀ c′ → q′ ≡ c′ ⊕ [ sub w ] → y ≺ q′ → q′ ≺ Y → ⊥
       apart {c′ = c′} {w} hc refl lt lt′ = env-apart hc (lead {c′} {w} lt lt′)
 
+      -- an outer row's own: its value one `sub J` below the row.
+      own : ∀ y′ {q′ x₀} → q′ ≡ y′ ⊕ [ sub J ] → σ₁ y′ (out x₀) → y ≺ q′ → q′ ≺ Y → ⊥
+      own y′ refl ry′ lt lt′ with ⊑-snoc y′ (⊑q lt lt′)
+      ... | inj₂ eq = ≺-irrefl {y} (subst (y ≺_) (sym eq) lt)
+      ... | inj₁ ([] , refl) = ≺-irrefl {(y ⊕ []) ⊕ [ sub J ]} (subst (λ z → ((y ⊕ []) ⊕ [ sub J ]) ≺ (z ⊕ [ sub J ])) (sym (⊕-identityʳ y)) lt′)
+      ... | inj₁ (l ∷ ws , refl) = Lawful.flat L₁ ry ry′
+
       outer-go : ∀ {q′} a′ → OS.M′ q′ (out a′) → y ≺ q′ → q′ ≺ Y → ⊥
       outer-go nothing r _ _ = ev-none m _ env′ P (toM r)
-      outer-go (just (inj₂ x)) r lt lt′ with watch-lead (toM r) (⊑q lt lt′)
-      ... | inj₁ yS = ⊑-≼ {y} {Sw} yS (≺-trans {Sw} {q₀} {y} (subst (_≺ q₀) (sym (⊕-assoc P [ ix 0 ] [ ix 1 ])) (P≺q₀ (ix 0 ∷ ix 1 ∷ [])))
-                        (≺-trans {q₀} {p₀ ⊕ [ ix 1 ]} {y} q₀≺s₂ (≺-trans {p₀ ⊕ [ ix 1 ]} {c ⊕ [ ix 1 ]} {y} s₂≺c₁ (σ₁-after ry))))
-      ... | inj₂ (inj₁ aP) = anc-apart (proj₁ ok₀′) (anc-trans (up (up self (plain plain-ix refl)) (plain plain-ix refl)) aP) (world-anc (InvAt.world I₁ (proj₁ ry)))
-      ... | inj₂ (inj₂ (_ , hh , yh)) = env-apart (inj₂ hh) yh
+      outer-go (just (inj₂ x)) r lt lt′ =
+        [ (λ yS → ⊑-≼ {y} {Sw} yS (≺-trans {Sw} {q₀} {y} (subst (_≺ q₀) (sym (⊕-assoc P [ ix 0 ] [ ix 1 ])) (P≺q₀ (ix 0 ∷ ix 1 ∷ [])))
+                    (≺-trans {q₀} {p₀ ⊕ [ ix 1 ]} {y} q₀≺s₂ (≺-trans {p₀ ⊕ [ ix 1 ]} {c ⊕ [ ix 1 ]} {y} s₂≺c₁ (σ₁-after ry)))))
+        , [ (λ aP → anc-apart (proj₁ ok₀′) (anc-trans (up (up self (plain plain-ix refl)) (plain plain-ix refl)) aP) (world-anc (InvAt.world I₁ (proj₁ ry))))
+          , (λ (_ , hh , yh) → env-apart (inj₂ hh) yh) ]′ ]′
+          (watch-lead (toM r) (⊑q lt lt′))
       outer-go (just (inj₁ (laneB , x))) r lt lt′ = let (_ , _ , σc , eq) = lane-sent (toM r) in sent eq (in-σ₃ σc) lt lt′
       outer-go (just (inj₁ (closeB , x))) r lt lt′ = let (_ , _ , σc , eq) = close-sent (toM r) in sent eq (in-σ₂ q₀ q₀≼s₂ σc) lt lt′
-      outer-go (just (inj₁ (outerB , x))) r lt lt′ with OS.split r
-      ... | _ , refl , y′ , refl , ry′ , _ with ⊑-snoc y′ (⊑q lt lt′)
-      ...   | inj₂ eq = ≺-irrefl {y} (subst (y ≺_) (sym eq) lt)
-      ...   | inj₁ ([] , refl) = ≺-irrefl {(y ⊕ []) ⊕ [ sub J ]} (subst (λ z → ((y ⊕ []) ⊕ [ sub J ]) ≺ (z ⊕ [ sub J ])) (sym (⊕-identityʳ y)) lt′)
-      ...   | inj₁ (l ∷ ws , refl) = Lawful.flat L₁ ry ry′
+      outer-go (just (inj₁ (outerB , x))) r lt lt′ = OS.split r |>′ λ (_ , _ , y′ , eq , ry′ , _) → own y′ eq ry′ lt lt′
 
   -- AN OUTER ROW BEFORE A SOURCE VALUE IS SHOWN, at most a step down.
   outer-shown : ∀ {y e q a} → σ₁ y e → OS.M′ q (out a) → (y ⊕ [ sub OS.J ]) ≼ q
