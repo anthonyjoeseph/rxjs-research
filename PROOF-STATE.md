@@ -29,13 +29,13 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 #### THE FLATMAP'S HELD ROW
 
 A lane, or a queued lane's chain base, subscribed under a held row's join
-but not before the row's begins (`EarlyFor`) has a begin placed against
-the binder's begin report. Suspected false, and with it `OwnH`'s begin
-before the end: an outer reading a binder in scope that shows the
-instant only before the subscription and past the end joins past the
-end (`held-lane-origin`). The enclosing flatMap parks on that binder.
-Settled by restating `OwnH` as a begin before the end or a binder in
-scope holding the instant up to it, and re-proving its consumers.
+but not before the row's begins (`EarlyFor`) has a begin before the end.
+Suspected false: an outer reading a binder in scope that shows the
+instant only before the subscription and past the end joins past the end
+(`held-lane-origin`); the flatMap parks on that binder, but no scan
+outside a connect watches the connect's own source. Settled by such a
+program splitting an instant, or an `OwnH` alternative held past the
+end's drop by a binder the enclosing scan watches.
 
 Members: `held-lane-origin`, `held-queue-origin`.
 

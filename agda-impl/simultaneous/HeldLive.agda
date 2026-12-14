@@ -164,10 +164,13 @@ module LiveEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       dm = kd , a , y , n′ , xo , refl , ld
 
       caught : ∀ {z′ e″} → z′ ≡ y ⊕ [ sub LS.J ] × e″ ≡ out (Ln (instEmit (mark (laneDone kd)) n′)) → M z′ e″ → z′ ≺ Q → ⊥
-      caught {z′} (refl , refl) mz′ zQ with run-catch rx mt mz′ tt tt zQ
-      ... | rs₁ , rs₂ , e‴ , eq with subst (_ ∈_) (sym eq) (∈-++⁺ʳ rs₁ (here refl))
-      ...   | j with InvAt.func I-M (proj₁ (run-row∈ mt (∈-++⁺ˡ j))) mz′
-      ...     | refl = κ (Any.map (λ { refl → dm }) j)
+      caught {z′} (refl , refl) mz′ zQ = caught-at (run-catch rx mt mz′ tt tt zQ)
+        where
+          hit : ∀ {e‴} → ((y ⊕ [ sub LS.J ]) , e‴) ∈ rx → ⊥
+          hit j = κ (Any.map (λ { refl → dm }) (subst (λ e → ((y ⊕ [ sub LS.J ]) , e) ∈ rx) (InvAt.func I-M (proj₁ (run-row∈ mt (∈-++⁺ˡ j))) mz′) j))
+
+          caught-at : (Σ (List Row) λ rs₁ → Σ (List Row) λ rs₂ → Σ _ λ e‴ → rx ≡ rs₁ ++ ((y ⊕ [ sub LS.J ]) , e‴) ∷ rs₂) → ⊥
+          caught-at (rs₁ , _ , e‴ , eq) = hit (subst (((y ⊕ [ sub LS.J ]) , e‴) ∈_) (sym eq) (∈-++⁺ʳ rs₁ (here refl)))
 
   -- AN OWNED LANE NEVER CUT ENDS IN A `laneDone` THE SCAN MEETS BEFORE
   -- THE SOURCE'S UNSTOPPED END: the lanes' end finds it ended, and its
@@ -212,14 +215,21 @@ module LiveEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       mtq = subst (Met M) (++-assoc r₁ ((z , out (odx n)) ∷ r₂) ((Q , end) ∷ rx₂)) mt
 
       place : ∀ {q} → ¬ Any (LaneMark laneStart q) r₁ → Any (DoneMark q) (r₁ ++ (z , out (odx n)) ∷ r₂) → ⊥
-      place {q} ns d with ++⁻ r₁ d
-      ... | inj₂ (here (_ , _ , _ , _ , _ , () , _))
-      ... | inj₂ (there d₂) = κ (Any.map (q ,_) d₂)
-      ... | inj₁ d₁ with find d₁
-      ...   | x , i , (kd , a′ , y , n′ , xo′ , e , l) with ∈-∃++ i
-      ...     | xs , ys , eq =
-        ns (subst (Any (LaneMark laneStart q)) (sym eq)
-              (++⁺ˡ (done-started xs (split-met r₁ mtq xs x ys eq) (a′ , y , xo′ , e , l))))
+      place {q} ns d = [ pl-early , pl-late ]′ (++⁻ r₁ d)
+        where
+          pl-late : Any (DoneMark q) ((z , out (odx n)) ∷ r₂) → ⊥
+          pl-late (here (_ , _ , _ , _ , _ , () , _))
+          pl-late (there d₂) = κ (Any.map (q ,_) d₂)
+
+          pl-split : ∀ {x} → DoneMark q x → (Σ (List Row) λ xs → Σ (List Row) λ ys → r₁ ≡ xs ++ [ x ] ++ ys) → ⊥
+          pl-split {x} (_ , a′ , y , _ , xo′ , e , l) (xs , ys , eq) =
+            ns (subst (Any (LaneMark laneStart q)) (sym eq) (++⁺ˡ (done-started xs (split-met r₁ mtq xs x ys eq) (a′ , y , xo′ , e , l))))
+
+          pl-found : (Σ Row λ x → x ∈ r₁ × DoneMark q x) → ⊥
+          pl-found (_ , i , dm) = pl-split dm (∈-∃++ i)
+
+          pl-early : Any (DoneMark q) r₁ → ⊥
+          pl-early d₁ = pl-found (find d₁)
 
   -- WITH A LANE RUNNING OR QUEUED AT THE CLOSER'S `outerDone`, a lane
   -- ends past it before the source's unstopped end: a running one is
@@ -291,6 +301,14 @@ module LiveEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   calm-none (here t)  (c ∷ _)  = turn-calm t c
   calm-none (there t) (_ ∷ cs) = calm-none t cs
 
+  -- A lane's end is no calm row.
+  calm-done : ∀ {w y v n′} → w ≡ (y , out (Ln (instEmit (mark (laneDone v)) n′))) → Calm w → ⊥
+  calm-done refl ()
+
+  -- A value is no end.
+  out≢end : ∀ {X : Set} {b : X} → out b ≡ end → ⊥
+  out≢end ()
+
   -- The last turn of a run with one.
   last-turn : ∀ r → Any Turn r → Σ (List Row) λ pre → Σ Row λ x → Σ (List Row) λ post → r ≡ pre ++ x ∷ post × Turn x × All Calm post
   last-turn (x ∷ r) a with turns? r
@@ -328,8 +346,6 @@ module LiveEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       ne : ∀ {c} → (c , end) ∈ ra → ⊥
       ne = no-end rs (proj₂ (proj₂ (proj₂ mc))) ra refl
 
-      calm-done : ∀ {w y v n′} → w ≡ (y , out (Ln (instEmit (mark (laneDone v)) n′))) → Calm w → ⊥
-      calm-done refl ()
   ... | pre , _ , post , refl , t-done {k} {b} {kd} {nl} , cp
     with lane-mark (run-prefix (r₁ ++ (z , out (odx n)) ∷ r₂) mt) (∈-++⁺ʳ r₁ (there (∈-++⁺ʳ pre (here refl)))) (inj₂ (kd , refl))
   ...   | y , refl , refl , _ = κ (record { pre = pre ; post = post ; dl = k ; kd = kd ; nl = nl ; split-l = refl ; quiet = λ i → All.lookup cp i })
@@ -395,13 +411,12 @@ module LiveEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
           taken ld₀ y₀c = [ last ] , proj₂ (proj₂ (TakePoint.sib xo l ld₀ y₀c))
 
           -- So the lanes' end lies past the outer's.
+          end-over : c ≺ y → (Σ Pos λ y₀ → Σ _ λ kd → Σ _ λ n₀ → RV.Lane op q a y₀ (out (instEmit (mark (laneDone kd)) n₀)) × y₀ ≺ c) → ⊥
+          end-over cy (_ , _ , _ , ld₀ , y₀c) = past-y ld₀ y₀c (⊑-trans (taken ld₀ y₀c) (sub-between cQ (≺→≼ {c} {y} cy) yQ))
+
           yc : y ≺ c
-          yc with ≼-or-≻ y c
-          ... | inj₂ cy = let (y₀ , _ , _ , ld₀ , y₀c) = lane-end-done xo l
-                          in ⊥-elim (past-y ld₀ y₀c (⊑-trans (taken ld₀ y₀c) (sub-between cQ (≺→≼ {c} {y} cy) yQ)))
-          ... | inj₁ le with ≼-split {y} {c} le
-          ...   | inj₁ lt   = lt
-          ...   | inj₂ e    = ⊥-elim (nyQ (subst (_⊑ Q) (sym e) cQ))
+          yc = [ (λ le → [ (λ lt → lt) , (λ e → ⊥-elim (nyQ (subst (_⊑ Q) (sym e) cQ))) ]′ (≼-split {y} {c} le))
+               , (λ cy → ⊥-elim (end-over cy (lane-end-done xo l))) ]′ (≼-or-≻ y c)
 
           -- A later value would cut the lane before its end.
           uncut : ¬ RV.Cut op q
@@ -415,12 +430,11 @@ module LiveEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
 
           -- A row of the lane lies before its end.
           row-end : ∀ {k b} → RV.Lane op q a k (out b) → k ≺ c
-          row-end {k} lk with ≼-or-≻ k c
-          ... | inj₂ ck = ⊥-elim (pin-not (InvAt.quiet (CH.sub-inv op xo l) (CH.sub-row op xo l l) (CH.sub-row op xo l lk) ck))
-          ... | inj₁ kc with ≼-split {k} {c} kc
-          ...   | inj₁ lt   = lt
-          ...   | inj₂ refl with InvAt.func (CH.sub-inv op xo l) (CH.sub-row op xo l lk) (CH.sub-row op xo l l)
-          ...     | ()
+          row-end {k} {b} lk =
+            [ (λ kc → [ (λ lt → lt)
+                      , (λ e → ⊥-elim (out≢end (InvAt.func (CH.sub-inv op xo l) (CH.sub-row op xo l (subst (λ t → RV.Lane op q a t (out b)) e lk)) (CH.sub-row op xo l l)))) ]′
+                      (≼-split {k} {c} kc))
+            , (λ ck → ⊥-elim (pin-not (InvAt.quiet (CH.sub-inv op xo l) (CH.sub-row op xo l l) (CH.sub-row op xo l lk) ck))) ]′ (≼-or-≻ k c)
 
           -- The lane started by the mark: queued no longer, or shown by the
           -- lanes before their end.
@@ -433,25 +447,30 @@ module LiveEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
           -- ITS `laneDone`, MET BEFORE THE MARK, puts a take point under
           -- the mark, so over the outer's end or under it.
           undone : AC.DoneIn r₁ r₁ q → ⊥
-          undone di with find di
-          ... | _ , i , (_ , a′ , y′ , n′ , x′ , refl , ld′) with ro-func xo x′
-          ...   | refl = [ (λ yw → nyQ (⊑-trans yw w′Q)) , past-y ld′ y′c ]′ (⊑-cmp y w′ yz w′z)
+          undone di = at (find di)
             where
-              ce : Σ Pos λ c′ → RV.Lane op q a c′ end × _ × y′ ≺ c′
-              ce = done-ends xo ld′
+              taken-at : ∀ {y′ kd n′ e} → (y′ ⊕ [ sub LS.J ] , e) ∈ r₁ → RV.Lane op q a y′ (out (instEmit (mark (laneDone kd)) n′)) → ⊥
+              taken-at {y′} i ld′ = [ (λ yw → nyQ (⊑-trans yw w′Q)) , past-y ld′ y′c ]′ (⊑-cmp y w′ yz w′z)
+                where
+                  ce : Σ Pos λ c′ → RV.Lane op q a c′ end × _ × y′ ≺ c′
+                  ce = done-ends xo ld′
 
-              y′c : y′ ≺ c
-              y′c = subst (y′ ≺_) (end-uniq (CH.sub-inv op xo l) (CH.sub-row op xo l (proj₁ (proj₂ ce))) (CH.sub-row op xo l l)) (proj₂ (proj₂ (proj₂ ce)))
+                  y′c : y′ ≺ c
+                  y′c = subst (y′ ≺_) (end-uniq (CH.sub-inv op xo l) (CH.sub-row op xo l (proj₁ (proj₂ ce))) (CH.sub-row op xo l l)) (proj₂ (proj₂ (proj₂ ce)))
 
-              w′ : Pos
-              w′ = TakePoint.w₀ xo l ld′ y′c
+                  w′ : Pos
+                  w′ = TakePoint.w₀ xo l ld′ y′c
 
-              w′Q : w′ ⊑ Q
-              w′Q = ⊑-trans (taken ld′ y′c) cQ
+                  w′Q : w′ ⊑ Q
+                  w′Q = ⊑-trans (taken ld′ y′c) cQ
 
-              w′d : w′ ⊑ (y′ ⊕ [ sub LS.J ])
-              w′d = ⊑-trans ([ ix 0 ] , proj₁ (proj₂ (TakePoint.sib xo l ld′ y′c))) (⊑-snoc⁺ y′)
+                  w′d : w′ ⊑ (y′ ⊕ [ sub LS.J ])
+                  w′d = ⊑-trans ([ ix 0 ] , proj₁ (proj₂ (TakePoint.sib xo l ld′ y′c))) (⊑-snoc⁺ y′)
 
-              w′z : w′ ⊑ z
-              w′z = sub-between w′Q (≺→≼ {w′} {z} (≼-≺-≺ {w′} {y′ ⊕ [ sub LS.J ]} {z} (⊑-≼ w′d) (met-before r₁ mt₁ i))) (≺→≼ {z} {Q} zQ)
+                  w′z : w′ ⊑ z
+                  w′z = sub-between w′Q (≺→≼ {w′} {z} (≼-≺-≺ {w′} {y′ ⊕ [ sub LS.J ]} {z} (⊑-≼ w′d) (met-before r₁ mt₁ i))) (≺→≼ {z} {Q} zQ)
+
+              at : (Σ _ λ w → w ∈ r₁ × DoneMark q w) → ⊥
+              at (_ , i , (kd , a′ , y′ , n′ , x′ , refl , ld′)) =
+                taken-at i (subst (λ a″ → RV.Lane op q a″ y′ (out (instEmit (mark (laneDone kd)) n′))) (sym (ro-func xo x′)) ld′)
 

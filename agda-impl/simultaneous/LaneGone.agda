@@ -14,6 +14,7 @@ open import Data.Maybe using (Maybe; just)
 open import Data.Nat using (ℕ; suc)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
+open import Function.Base using (case_of_; _|>′_)
 open import Data.Unit using (⊤; tt)
 open import Data.Bool using (T; true; false)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -95,7 +96,6 @@ open import simultaneous.OpenerHot using (module OpenerHot)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; count; laneˢ; each; holds; anyHolds; annotate; opening; Input; react)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past)
 
-
 -- A visible annotated row answers a carried source row.
 vis-carried : ∀ {X} {r : Routes} {me : Maybe (IE X)} {e : Ev (IE X)} → Vis (r , me) → AnnEv me e → Carried e
 vis-carried v-value ann-just = c-value
@@ -141,7 +141,6 @@ vis-begun b {y} {r} {me} ay vy nx κ with ann-row b ay
     inst-rl : ∀ {y′ w′} → Rl y′ w′ → instant y′ ≡ instant w′
     inst-rl {w′ = w′} (zs , refl) = instant-⊕ w′ zs
 
-
 -- A binder later in scope is bound outside.
 lt-outer : ∀ {Γ′ : List Set} {X Y} (i : X ∈ Γ′) (j : Y ∈ Γ′) → pos i ℕ.< pos j → Outer i j
 lt-outer (here _)  (here _)  ()
@@ -168,15 +167,17 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   open OpenerHot m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (module Climb)
   open LaneDead m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (HO; LH; LRow; l-end; Opener; begun; begin-proj; or-end; outer-begun-inst; Root; q-mark; q-skip; q-pin; begin-src; bh-lh; dead-at; done-row; ends-not; ho-h; kept-at; lane-begun; lane-ok; lane-reads; lane-row-shut; lanes-lead; last-of; l-shuts; o-close; o-done; o-lane; o-outer; ok-o; outer-begun-end; outer-kept; root-⊑; shift⁻; kept-past)
 
+  -- A ROW OF THE RUN PAST THE PREFIX FOLLOWS EVERY ROW OF IT.
+  after-pre : ∀ rx₀ r₁ {R} → Met M ((rx₀ ++ r₁) ++ R) → ∀ {u} → u ∈ r₁ → ∀ {yD eD} → (yD , eD) ∈ rx₀ → yD ≺ proj₁ u
+  after-pre rx₀ r₁ {R} mt {u} ui yi = ∈-∃++ ui |>′ λ (a , b , eq) → met-before (rx₀ ++ a)
+          (subst (Met M) (trans (cong (λ r → (rx₀ ++ r) ++ R) eq)
+                           (trans (++-assoc rx₀ (a ++ u ∷ b) R) (trans (cong (rx₀ ++_) (++-assoc a (u ∷ b) R)) (sym (++-assoc rx₀ a (u ∷ b ++ R)))))) mt)
+          (∈-++⁺ˡ yi)
+
   -- A row of the run before a row of the prefix lies in the prefix.
   pre-of : ∀ rx₀ r₁ {W} → Met M ((rx₀ ++ r₁) ++ W) → ∀ {yD eD} → (yD , eD) ∈ rx₀ → ∀ {u} → u ∈ rx₀ ++ r₁ → proj₁ u ≺ yD → u ∈ rx₀
-  pre-of rx₀ r₁ {W} mt {yD} yi {u} ui uy with ∈-++⁻ rx₀ ui
-  ... | inj₁ i = i
-  ... | inj₂ i with ∈-∃++ i
-  ...   | a , b , refl = ⊥-elim (≺-irrefl {yD} (≺-trans {yD} {proj₁ u} {yD} (met-before (rx₀ ++ a) mt′ (∈-++⁺ˡ yi)) uy))
-    where
-      mt′ : Met M ((rx₀ ++ a) ++ u ∷ (b ++ W))
-      mt′ = subst (Met M) (trans (++-assoc rx₀ (a ++ u ∷ b) W) (trans (cong (rx₀ ++_) (++-assoc a (u ∷ b) W)) (sym (++-assoc rx₀ a (u ∷ b ++ W))))) mt
+  pre-of rx₀ r₁ mt {yD} yi {u} ui uy =
+    [ (λ i → i) , (λ i → ⊥-elim (≺-irrefl {yD} (≺-trans {yD} {proj₁ u} {yD} (after-pre rx₀ r₁ mt i yi) uy))) ]′ (∈-++⁻ rx₀ ui)
 
   -- A DRY SCAN AT THE NAME OF A CASCADE INSTANT SENT A BEGIN OF IT: it
   -- starts at the root, and only a begin it sends moves it.
@@ -336,7 +337,6 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   ... | tri≈ _ q _ with pos-inj Js J q
   ...   | same = unflat (IAn J) fa aE fE (zs , eq)
 
-
   -- A LANE ROW READING A BINDER'S END FROM ITS OWN WORLD, PAST A PREFIX
   -- HOLDING THE BINDER'S DROP, outside the exempt instants, LEAVES THE
   -- PREFIX HOLDING THE INSTANT: the lane owns a begin of it before the
@@ -401,9 +401,8 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       my = proj₁ (run-row∈ mt (∈-++⁺ʳ (rx₀ ++ r₁) (here refl)))
 
       rq : (r ⊕ [ sub OS.J ]) ≺ (y ⊕ [ sub LS.J ])
-      rq with ≼-split {r ⊕ [ sub OS.J ]} {y ⊕ [ sub LS.J ]} (outer-under σr (mq′ my) (≺-trans {r} {y} {y ⊕ [ sub LS.J ]} ry (≺-ext y [])))
-      ... | inj₁ lt = lt
-      ... | inj₂ e  = ⊥-elim (≺-irrefl {y} (subst (_≺ y) (⊕-injˡ r y e) ry))
+      rq = case ≼-split {r ⊕ [ sub OS.J ]} {y ⊕ [ sub LS.J ]} (outer-under σr (mq′ my) (≺-trans {r} {y} {y ⊕ [ sub LS.J ]} ry (≺-ext y [])))
+             of [ (λ lt → lt) , (λ e → ⊥-elim (≺-irrefl {y} (subst (_≺ y) (⊕-injˡ r y e) ry))) ]′
 
   -- A LANE SUBSCRIBED AT AN OUTER VALUE MEETS THE VALUE'S OPEN BEFORE ANY
   -- ROW OF ITS OWN: the lane's rows lie past its subscription
@@ -491,9 +490,11 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   pre-out rx₀ mx zi {eD = out a} yi = a , proj₁ (run-row∈ mx (∈-++⁺ˡ yi))
   pre-out rx₀ mx zi {eD = skip} yi = ⊥-elim (proj₂ (run-row∈ mx (∈-++⁺ˡ yi)))
   pre-out rx₀ mx zi {eD = pin _} yi = ⊥-elim (proj₂ (run-row∈ mx (∈-++⁺ˡ yi)))
-  pre-out rx₀ {rest} mx zi {eD = end} yi with ∈-∃++ yi
-  ... | a , b , refl with end-last I-M a (subst (Met M) (++-assoc a _ rest) mx)
-  ... | eq with () ← subst (λ l → _ ∈ l) eq (∈-++⁺ʳ b zi)
+  pre-out rx₀ {rest} mx {Z} {e₀} zi {eD = end} yi = ∈-∃++ yi |>′ λ (a , b , eq) →
+    ⊥-elim (none (subst ((Z , e₀) ∈_) (end-last I-M a (subst (Met M) (++-assoc a _ rest) (subst (λ r → Met M (r ++ rest)) eq mx))) (∈-++⁺ʳ b zi)))
+    where
+      none : ∀ {A : Set} {u : A} → u ∈ [] → ⊥
+      none ()
 
   -- A BINDER'S BEGIN OF A BINDER TIMER'S INSTANT, outside the exempt
   -- instants, UNDER THE TIMER'S END, PAST WHICH A ROW OF THE PREFIX LIES,
@@ -580,13 +581,6 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
       ihZ : instant h ≡ instant Z
       ihZ = sym (trans (cong instant (proj₂ hz)) (trans (instant-⊕ (h ⊕ [ sub e₁ ]) (proj₁ hz)) (instant-⊕ h [ sub e₁ ])))
-
-  -- A ROW OF THE RUN PAST THE PREFIX FOLLOWS EVERY ROW OF IT.
-  after-pre : ∀ rx₀ r₁ {R} → Met M ((rx₀ ++ r₁) ++ R) → ∀ {u} → u ∈ r₁ → ∀ {yD eD} → (yD , eD) ∈ rx₀ → yD ≺ proj₁ u
-  after-pre rx₀ r₁ {R} mt {u} ui yi with ∈-∃++ ui
-  ... | a , b , refl = met-before (rx₀ ++ a)
-          (subst (Met M) (trans (++-assoc rx₀ (a ++ u ∷ b) R) (trans (cong (rx₀ ++_) (++-assoc a (u ∷ b) R)) (sym (++-assoc rx₀ a (u ∷ b ++ R))))) mt)
-          (∈-++⁺ˡ yi)
 
   -- A ROW READING A BINDER'S END UNDER A BINDER TIMER'S END, PAST THAT
   -- TIMER BINDER'S DROP, outside the exempt instants: the prefix does not

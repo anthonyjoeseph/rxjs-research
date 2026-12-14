@@ -19,6 +19,7 @@ import Data.Nat as ℕ
 open import Data.Nat.Properties using (0≢1+n)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
+open import Function using (_|>′_)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; cong₂; subst)
 import Relation.Nullary as Nl
@@ -61,12 +62,15 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE
 
 -- WHERE A RUN OF THE SCAN STOPS IN WHAT ITS SOURCE LAYS OUT: at the
 -- source's end, or inside one step's output, past every earlier step's.
+CutLay : ∀ {B} → FlatOp → Out B → List (Pos × Ev (Maybe (Input B))) → List (Pos × Ev (IE B)) → Pos → Ev (IE B) → List (Pos × Ev (IE B)) → Set
+CutLay op o rx rs₀ y e ext =
+  (Σ _ λ rx₀ → Σ _ λ rx₂ → rx ≡ rx₀ ++ (y , end) ∷ rx₂ × rs₀ ≡ outRows op o rx₀ × e ≡ end)
+  ⊎ Σ _ λ rx₀ → Σ Pos λ q → Σ _ λ x → Σ _ λ rx₂ → Σ _ λ L₀ → Σ _ λ ext′
+    → rx ≡ rx₀ ++ (q , out x) ∷ rx₂ × rs₀ ≡ outRows op o rx₀ ++ L₀
+    × L₀ ++ (y , e) ∷ ext′ ≡ lay q 0 (proj₂ (react op (past op o rx₀) x))
+
 opaque
-  cut-lay : ∀ {B} op (o : Out B) rx rs₀ {y e} ext → rs₀ ++ (y , e) ∷ ext ≡ outRows op o rx
-          → (Σ _ λ rx₀ → Σ _ λ rx₂ → rx ≡ rx₀ ++ (y , end) ∷ rx₂ × rs₀ ≡ outRows op o rx₀ × e ≡ end)
-          ⊎ Σ _ λ rx₀ → Σ Pos λ q → Σ _ λ x → Σ _ λ rx₂ → Σ _ λ L₀ → Σ _ λ ext′
-            → rx ≡ rx₀ ++ (q , out x) ∷ rx₂ × rs₀ ≡ outRows op o rx₀ ++ L₀
-            × L₀ ++ (y , e) ∷ ext′ ≡ lay q 0 (proj₂ (react op (past op o rx₀) x))
+  cut-lay : ∀ {B} op (o : Out B) rx rs₀ {y e} ext → rs₀ ++ (y , e) ∷ ext ≡ outRows op o rx → CutLay op o rx rs₀ y e ext
   cut-lay op o []                []          _   ()
   cut-lay op o []                (_ ∷ _)     _   ()
   cut-lay op o ((q , end) ∷ rx)  []          ext refl = inj₁ ([] , rx , refl , refl , refl)
@@ -349,17 +353,26 @@ module CombIdle (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
       body : ∀ zs → Met M (rx₁ ++ zs) → (∀ {k e} → (k , e) ∈ zs → k ≺ w)
            → (∀ {q e} → M q e → Visible e → After (cursor nothing (rx₁ ++ zs)) q → w ≼ q) → proj₁ (cnt rs) ≡ nameOf w
-      body zs mz below later with first-loud op (past op init rx₁) zs
-      ... | inj₁ z0 =
-        [ (λ z → ⊥-elim (nz (subst (λ r → proj₂ (cnt r) ≡ 0) rows≡ z))) , subst (λ r → proj₁ (cnt r) ≡ nameOf w) rows≡ ]′
-          (src-idle (rx₁ ++ zs) mz ne′ fR fM (subst (λ r → After (cursor nothing r) w) (sym rows≡) aw) later)
+      body zs mz below later = [ quiet , loud ]′ (first-loud op (past op init rx₁) zs)
         where
-          rows≡ : outRows op init (rx₁ ++ zs) ≡ rs
-          rows≡ = trans (outRows-++ op init rx₁ zs ne-M) (trans (cong (rs ++_) z0) (++-identityʳ rs))
+          quiet : outRows op (past op init rx₁) zs ≡ [] → proj₁ (cnt rs) ≡ nameOf w
+          quiet z0 =
+            [ (λ z → ⊥-elim (nz (subst (λ r → proj₂ (cnt r) ≡ 0) rows≡ z))) , subst (λ r → proj₁ (cnt r) ≡ nameOf w) rows≡ ]′
+              (src-idle (rx₁ ++ zs) mz ne′ fR fM (subst (λ r → After (cursor nothing r) w) (sym rows≡) aw) later)
+            where
+              rows≡ : outRows op init (rx₁ ++ zs) ≡ rs
+              rows≡ = trans (outRows-++ op init rx₁ zs ne-M) (trans (cong (rs ++_) z0) (++-identityʳ rs))
 
-          ne′ : ∀ {c} → (c , end) ∈ rx₁ ++ zs → ⊥
-          ne′ i = ne (subst ((proj₁ (end-in op init (rx₁ ++ zs) i) , end) ∈_) rows≡ (proj₂ (end-in op init (rx₁ ++ zs) i)))
-      ... | inj₂ (zs₀ , q , e , zs₁ , y , e′ , ext , refl , z0 , hd , qy , kind) = gap-loud rx₁ zs₀ mz ne-M nz fR lw below z0 hd qy kind
+              ne′ : ∀ {c} → (c , end) ∈ rx₁ ++ zs → ⊥
+              ne′ i = ne (subst ((proj₁ (end-in op init (rx₁ ++ zs) i) , end) ∈_) rows≡ (proj₂ (end-in op init (rx₁ ++ zs) i)))
+
+          loud : (Σ _ λ zs₀ → Σ Pos λ q → Σ _ λ e → Σ _ λ zs₁ → Σ Pos λ y → Σ _ λ e′ → Σ _ λ ext
+                    → zs ≡ zs₀ ++ (q , e) ∷ zs₁ × outRows op (past op init rx₁) zs₀ ≡ []
+                    × outRows op (past op (past op init rx₁) zs₀) ((q , e) ∷ zs₁) ≡ (y , e′) ∷ ext × q ⊑ y
+                    × ((e ≡ end × y ≡ q) ⊎ Σ _ λ a → e ≡ out a))
+               → proj₁ (cnt rs) ≡ nameOf w
+          loud (zs₀ , q , e , zs₁ , y , e′ , ext , eq , z0 , hd , qy , kind) =
+            gap-loud rx₁ zs₀ (subst (λ z → Met M (rx₁ ++ z)) eq mz) ne-M nz fR lw (λ {k} {e″} i → below (subst ((k , e″) ∈_) (sym eq) i)) z0 hd qy kind
 
   at-gap : ∀ rx₁ rx₂ {rs} → Met M (rx₁ ++ rx₂) → rs ≡ outRows op init rx₁
          → (∀ {c} → (c , end) ∈ rs → ⊥) → ¬ proj₂ (cnt rs) ≡ 0 → ∀ {w} → Few R w → Few scanned w → After (cursor nothing rs) w
@@ -387,15 +400,29 @@ module CombIdle (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
           → nameOf y ≡ nameOf w ⊎ proj₁ (cnt (rs₀ ++ (y , e) ∷ [])) ≡ nameOf w
   wait-at {rx} {rs₀} {y} {e} [] mx eq ne nz fw fs aw lw =
     inj₂ (at-gap rx [] (subst (Met M) (sym (++-identityʳ rx)) mx) (trans (sym (++-identityʳ _)) eq) ne nz fw fs aw lw)
-  wait-at {rx} {rs₀} {y} {e} ((z , ez) ∷ ext″) mx eq ne nz fw fs aw lw
-    with run-tail (rs₀ ++ (y , e) ∷ []) (subst (Met scanned) (sym eq) (full mx))
-  ... | (((sz , _) , _) , vz , az , _) ∷ _ with cut-lay op init rx (rs₀ ++ (y , e) ∷ []) ext″ eq
-  ...   | inj₁ (rx₀ , rx₂ , refl , e₁ , _) = inj₂ (at-gap rx₀ ((z , end) ∷ rx₂) mx e₁ ne nz fw fs aw lw)
-  ...   | inj₂ (rx₀ , q , x , rx₂ , L₀ , ext′ , refl , e₁ , e₄) with snoc-view L₀
-  ...     | inj₁ refl = inj₂ (at-gap rx₀ ((q , out x) ∷ rx₂) mx (trans e₁ (++-identityʳ _)) ne nz fw fs aw lw)
-  ...     | inj₂ (L₁ , l , refl)
-    with proj₂ (∷ʳ-injective rs₀ (outRows op init rx₀ ++ L₁) (trans e₁ (sym (++-assoc (outRows op init rx₀) L₁ [ l ]))))
-  ...       | refl = inj₁ (wait-last {rx₀} {q} {x} L₁ {rs₀} e₄ aw (lw sz vz az))
+  wait-at {rx} {rs₀} {y} {e} ((z , ez) ∷ ext″) mx eq ne nz {w} fw fs aw lw =
+    [ (λ (rx₀ , rx₂ , ex , e₁ , _) → inj₂ (at-gap rx₀ ((z , end) ∷ rx₂) (subst (Met M) ex mx) e₁ ne nz fw fs aw lw))
+    , (λ (rx₀ , q , x , rx₂ , L₀ , ext′ , ex , e₁ , e₄) →
+         [ (λ L≡ → inj₂ (at-gap rx₀ ((q , out x) ∷ rx₂) (subst (Met M) ex mx)
+                          (trans e₁ (trans (cong (outRows op init rx₀ ++_) L≡) (++-identityʳ _))) ne nz fw fs aw lw))
+         , (λ (L₁ , l , L≡) → inj₁ (wait-step rx₀ q x L₁ l (trans e₁ (cong (outRows op init rx₀ ++_) L≡))
+                                      (subst (λ L → L ++ (z , ez) ∷ ext′ ≡ lay q 0 (proj₂ (react op (past op init rx₀) x))) L≡ e₄))) ]′
+           (snoc-view L₀)) ]′
+      (cut-lay op init rx (rs₀ ++ (y , e) ∷ []) ext″ eq)
+    where
+      wz : w ≼ z
+      wz = run-tail (rs₀ ++ (y , e) ∷ []) (subst (Met scanned) (sym eq) (full mx)) |>′ λ where
+        ((((sz , _) , _) , vz , az , _) ∷ _) → lw sz vz az
+
+      -- The last row's step lays out the next row: the wait is in it.
+      wait-step : ∀ rx₀ q (x : Maybe (Input B)) L₁ l {ext′} → rs₀ ++ (y , e) ∷ [] ≡ outRows op init rx₀ ++ (L₁ ++ [ l ])
+              → (L₁ ++ [ l ]) ++ (z , ez) ∷ ext′ ≡ lay q 0 (proj₂ (react op (past op init rx₀) x)) → nameOf y ≡ nameOf w
+      wait-step rx₀ q x L₁ l {ext′} e₁ e₄ =
+        wait-last {rx₀} {q} {x} L₁ {rs₀}
+          (subst (λ l′ → (L₁ ++ [ l′ ]) ++ (z , ez) ∷ ext′ ≡ lay q 0 (proj₂ (react op (past op init rx₀) x)))
+                 (sym (proj₂ (∷ʳ-injective rs₀ (outRows op init rx₀ ++ L₁) (trans e₁ (sym (++-assoc (outRows op init rx₀) L₁ [ l ]))))))
+                 e₄)
+          aw wz
 
   -- IDLE BETWEEN ROWS, ON A RUN OF THE SOURCE: the routes the scan counts
   -- are its last row's, which a wait shares while one is open.

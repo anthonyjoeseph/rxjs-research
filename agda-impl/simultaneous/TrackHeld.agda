@@ -65,8 +65,7 @@ open import simultaneous.HeldConnEv using (shows-ev)
 open import simultaneous.LaneLocal using (inv-ev)
 open import denotation.Laws.Worlds using (Shows; ok-step; full; inside-⊑)
 open import denotation.Laws.Modulus using (≺→≼; entered-few)
-open import denotation.Laws.Shows using (k-shows; sk-trunc; Step)
-open import denotation.Laws.ShowsOps using (module Take)
+open import denotation.Laws.Shows using (Step)
 open import denotation.Laws.Lift using (few-lift; few-below)
 open import denotation.EmissionSet using (Truncate; MapT; map-out; map-skip; Work; Bare; skip; pin)
 open import Tree using (mergeᶠ)
@@ -186,7 +185,7 @@ module CombTrack (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p))
                (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
   open FlatHots m ρ op f s env p
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (I-M; module OE; module CS; toM; g₃; I-fed; module FM2)
+  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (I-M; module OE; module CS; toM; g₃; I-fed; module FM2; shTW)
 
   -- Where the scan's source reads its watch, and the watch its trackers.
   T₀ Tt : Pos
@@ -217,12 +216,6 @@ module CombTrack (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   ShT : ∀ {X} (j′ : X ∈ Γ) → Shows (Ann (EnvHeld.bound eh j′))
   ShT j′ = shows-ev (Bound.m b′) (annotate (Bound.src b′)) (Bound.env b′) (Bound.good b′) (Bound.at b′ ⊕ [ ix 1 ]) (ok-step (Bound.at b′) (Bound.ok b′))
     where b′ = EnvHeld.bound eh j′
-
-  -- THE SOURCE, LEVEL BY LEVEL: the take, the merge of its feeds, the
-  -- trackers' feed, the watch.
-  shTW : Shows OE.TW.TakeT
-  shTW = k-shows λ n → Take.sk-takeT false going (Op.flatMap (mergeᶠ nothing) (λ b → ev m (fed tk b) env′) (Op.of (true ∷ false ∷ [])))
-           P I-fed (sk-trunc (FM2.sk-merge n))
 
   nf-mono : ∀ {r k} → r ≼ k → Nl.¬ OE.TW.Failed k → Nl.¬ OE.TW.Failed r
   nf-mono {r} {k} rk nk (w , b′ , x , nb , wr) = nk (w , b′ , x , nb , ≺-≼-≺ {w} {r} {k} wr rk)

@@ -43,9 +43,9 @@ open import simultaneous.SObs using (lone; lanePart; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; laneStart; burstEnd)
 open import simultaneous.LaneLayers using (under-refl; under-trans; under-≺; under-⊕)
 open import simultaneous.LaneSite using (module S; module Inv; under-≼)
-open import simultaneous.LaneInnerEnd using (inner-ends)
+open import simultaneous.LaneInnerEnd using (inner-end)
 import simultaneous.LaneStart as LaneStart
-open LaneStart using (laneAt; Sh)
+open LaneStart using (laneAt; Sh; lane-eq; h₁-eq)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; laneˢ; laneSrc; undone; marked; piece)
 
@@ -97,15 +97,14 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
 
   -- The lane's inner ends only past a failing value.
   tend-no : ∀ m s {c} → enter (S.MM ρ′ o ρ g m) s c end → ¬ TakeWhile.Failed true undone (enter (S.MM ρ′ o ρ g m) s) c → ⊥
-  tend-no nothing  s = inner-ends ρ′ o ρ nothing s
-  tend-no (just n) s = inner-ends ρ′ o ρ (just n) s
+  tend-no m s = inner-end ρ′ o ρ m s
 
   module Past (m : Maybe ℕ) (s : Pos) (oks : Ok (Hots ρ) s)
               (hb : ∀ {y n} → enter (ev m (Sh ρ′ o ρ lanePart) (S.H₁ ρ′ o ρ g m (laneAt s) ∷ ρ)) ((laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) y
                       (out (instEmit (mark burstEnd) n)) → ⊥)
               (cold : ∀ {h} → Hots ρ h → s ⊑ h → ⊥) where
     open S ρ′ o ρ g m using (Fr; LaneD; ct-read; module Frame; module FrB)
-    open S.At ρ′ o ρ g m s using (K; Kb; P; Pb; FB; h₁; h₂; FrE; SvE; MME; mm-anat; burst-only)
+    open S.At ρ′ o ρ g m s using (K; Kb; P; Pb; FB; h₁; h₂; FrE; SvE; MME; mm-case; burst-only)
     open FrB Pb using (Ib; u-P)
     open Inv ρ′ o ρ g m s oks using (ISv)
     open FirstChild {Hots ρ} s cold using (k-in; s≺P)
@@ -134,7 +133,7 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
 
     -- So the lane's `burstEnd` is the burst part's.
     burst-at : ∀ {yb n} → enter LaneD s yb (out (instEmit (mark burstEnd) n)) → yb ≡ Ib
-    burst-at (TakeWhile.pass mm _ _ , _) = [ (λ x → ⊥-elim (sv-burst (proj₁ x))) , (λ x → proj₁ (burst-only (proj₁ x))) ]′ (mm-anat mm)
+    burst-at (TakeWhile.pass mm _ _ , _) = mm-case mm (λ x → ⊥-elim (sv-burst (proj₁ x))) (λ x → proj₁ (burst-only (proj₁ x)))
     burst-at (TakeWhile.fail _ () _ _ , _)
 
     Kb≼Ib : Kb ≼ Ib
@@ -157,11 +156,11 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
     -- A failing value is the lane part's.
     fail-K : ∀ {q a l} → MME q (out a) → T (not (undone a)) → s ⊑ (q ⊕ [ l ]) → K ⊑ q
     fail-K mm nk le =
-      [ (λ x → sv-K (proj₁ x) (up (proj₂ x) le)) , (λ x → ⊥-elim (be-undone nk (proj₂ (burst-only (proj₁ x))))) ]′ (mm-anat mm)
+      mm-case mm (λ x → sv-K (proj₁ x) (up (proj₂ x) le)) (λ x → ⊥-elim (be-undone nk (proj₂ (burst-only (proj₁ x)))))
 
     row : ∀ {y e} → enter LaneD s y e → Visible e → s ⊑ y → y ≼ Ib
     row (TakeWhile.pass mm _ _ , _) _ le =
-      [ (λ x → past-K (sv-K (proj₁ x) le)) , (λ x → subst (_≼ Ib) (sym (proj₁ (burst-only (proj₁ x)))) (≼-refl {Ib})) ]′ (mm-anat mm)
+      mm-case mm (λ x → past-K (sv-K (proj₁ x) le)) (λ x → subst (_≼ Ib) (sym (proj₁ (burst-only (proj₁ x)))) (≼-refl {Ib}))
     row (TakeWhile.fail {q} mm nk _ _ , _) _ le = past-K (⊑-trans (fail-K mm nk le) (⊑-snoc⁺ q))
     row (TakeWhile.stop {q} mm nk _ , _) _ le = past-K (⊑-trans (fail-K mm nk le) (⊑-snoc⁺ q))
     row (TakeWhile.tend mm nF , _) _ _ = ⊥-elim (tend-no m s mm nF)
@@ -180,5 +179,13 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
              → (∀ {h} → Hots ρ h → s ⊑ h → ⊥)
              → ∀ {y e yb n} → enter (ev m (laneˢ (laneSrc ρ′ o)) ρ) s y e → Visible e → s ⊑ y
              → enter (ev m (laneˢ (laneSrc ρ′ o)) ρ) s yb (out (instEmit (mark burstEnd) n)) → y ≼ yb
-  lane-burst nothing  s oks hb cold = Past.burst-past-at nothing  s oks hb cold
-  lane-burst (just k) s oks hb cold = Past.burst-past-at (just k) s oks hb cold
+  lane-burst m s oks hb = burst-h m s oks (h₁-eq ρ′ o ρ m (laneAt s)) hb
+    where
+    burst-h : ∀ m s → Ok (Hots ρ) s → ∀ {h} → h ≡ S.H₁ ρ′ o ρ g m (laneAt s)
+            → (∀ {y n} → enter (ev m (Sh ρ′ o ρ lanePart) (h ∷ ρ)) ((laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) y (out (instEmit (mark burstEnd) n)) → ⊥)
+            → (∀ {h} → Hots ρ h → s ⊑ h → ⊥)
+            → ∀ {y e yb n} → enter (ev m (laneˢ (laneSrc ρ′ o)) ρ) s y e → Visible e → s ⊑ y
+            → enter (ev m (laneˢ (laneSrc ρ′ o)) ρ) s yb (out (instEmit (mark burstEnd) n)) → y ≼ yb
+    burst-h m s oks refl hb cold {y} {e} {yb} {n} r v le rb =
+      Past.burst-past-at m s oks hb cold (subst (λ d → enter d s y e) (lane-eq ρ′ o ρ m) r) v le
+        (subst (λ d → enter d s yb (out (instEmit (mark burstEnd) n))) (lane-eq ρ′ o ρ m) rb)

@@ -31,7 +31,8 @@ open import Data.Maybe using (Maybe; just; nothing; maybe)
 import Data.Maybe as M
 open import Data.Nat using (ℕ; zero; suc; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
+open import Function using (_|>′_)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Relation.Nullary using (¬_; does; yes; no)
@@ -634,18 +635,23 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         in proj₁ (okE N) , proj₁ (proj₂ (okE N)) , subst (λ L → _ ∈ rows L) (just-injective e₂)
               (merge-lane-out (rejoin c₁ (sh-tab N)) ls (lane-of {ln = afterL (λ x → listC (3 + N) n (of (valuesOf x)) (ρ*c N))} els (values⁺ (rejoin-in c₁ (sh-tab N) r ck)) refl) (of-past (k ⊕ [ sub c₁ ] ⊕ [ ix 1 ]) (valuesOf x′) rd))
 
+    -- The elaborated source's rows lie past its subscription.
+    each-inv = λ N → tab-at n s* uρ*s Ds (admits-trig n uρ* (lw* env) p* ad*) N
+
     -- THE READER'S ROWS: each value of the source is the elaborated
     -- source's value at its image, which the shared flatMap keeps; the
     -- lanes' flatMap reads it under its subscription.
     each-row : ∀ {N q a} → TR (S N) q (out a) → TR (Tab n eachS ρ*c c₁ N) (val* N q) (out a)
-    each-row {N} {q} {a} x with Corr.row→ (Rel.corr (Out.rel Os) N) x tt
-    ... | inj₂ (() , _)
-    ... | inj₁ ((e′ , y , mt) , _) with proj₁ mt tt
-    ...   | x′ , refl , rd = each-at (shared-row y sk) (≺-trans {c₁} {sp*} (part-≺ p* (ix 0 ∷ ix 0 ∷ ix 1 ∷ []) (last ∷ sub (p* ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ []) refl) sk) rd
+    each-row {N} {q} {a} x =
+      [ (λ ((e′ , y , mt) , _) → proj₁ mt tt |>′ λ (x′ , eq , rd) →
+           each-at (shared-row (subst (TR (Tab n s* ρ*s sp* N) (Rel.φ (Out.rel Os) N q)) eq y) (sk y))
+             (≺-trans {c₁} {sp*} (part-≺ p* (ix 0 ∷ ix 0 ∷ ix 1 ∷ []) (last ∷ sub (p* ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ []) refl) (sk y)) rd)
+      , (λ sp → ⊥-elim (skip-out (proj₁ sp))) ]′ (Corr.row→ (Rel.corr (Out.rel Os) N) x tt)
       where
-        Isp = tab-at n s* uρ*s Ds (admits-trig n uρ* (lw* env) p* ad*) N
-        sk : sp* ≺ Rel.φ (Out.rel Os) N q
-        sk = world-after (InvAt.world Isp y) (InvAt.real Isp y)
+        skip-out : out a ≡ skip → ⊥
+        skip-out ()
+        sk : ∀ {e} → TR (Tab n s* ρ*s sp* N) (Rel.φ (Out.rel Os) N q) e → sp* ≺ Rel.φ (Out.rel Os) N q
+        sk y = world-after (InvAt.world (each-inv N) y) (InvAt.real (each-inv N) y)
 
     -- A lane's trigger, listed off its lawful source, and the lane's
     -- elaborated subscription admissible under it.
@@ -684,6 +690,8 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         st  : Pos
         stE : Pos
         alL : Aligned (maps env) ρ st (laneL stE)
+        alX : Aligned (maps env) ρ st (laneX stE)
+        lkX : Linked st (laneX stE)
         adm : Admits (lw env) st
         adm* : Admits Dc stE
         lane : Out n (f a) ρ uρ ρι⁴ (λ N′ → trig stE N′ ∷ ρ*c N′) (utrig stE) (maps env) (lw env) (laneDen stE adm*) st (laneX stE)
@@ -719,44 +727,60 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     end-linked : ∀ {N} (R : LaneRec N) {c} → TR (LaneRec.tab R) c end → Linked c (Rel.φ (Out.rel (LaneRec.lane R)) N c)
     end-linked {N} R {c} cx = Rest.linked (Out.rest (LaneRec.lane R)) N cx tt (end-nl R cx)
 
-    -- A value's lane, subscribed under its row: the source's facts at the
-    -- row align the lane's pair.
-    valRec : ∀ N → ValAt N → LaneRec N
-    valRec N (valAt q a x) = laneRec a (q ⊕ [ ix 1 ]) st alL ad₀ ad₀* (to-lane ad₀* (
-      Ls a (trig st) cl-tab sh-tab tt-tab (utrig st) ttD shD clD (trigD st ad₀*) (q ⊕ [ ix 1 ]) (laneX st) ad₀ (laneAdm st ad₀*)
-         (aligned-r* {Ψ = maps env} {ρ = ρ} alL (laneXt st))
-         (linked-r* (linked-r (linked-l (Rest.linked (Out.rest Os) N x tt nlx) (ix 1)) (sub c₁)) ys)))
-      where
-        nlx = nl-ev (Rel.corr (Out.rel Os) N) x (λ ())
-        st = st* N q
-        ys = ix 1 ∷ ix 0 ∷ ix 1 ∷ laneXs st
-        ad₀ : Admits (lw env) (q ⊕ [ ix 1 ])
-        ad₀ = admits-row n s uρ (lw env) ad x
-        ad₀* : Admits Dc st
-        ad₀* = admits-row n eachS uρ*c Dc ad₁ (each-row x)
-        alL : Aligned (maps env) ρ (q ⊕ [ ix 1 ]) (laneL st)
-        alL = aligned-r* {Ψ = maps env} {ρ = ρ} (aligned-⊕ {Ψ = maps env} {ρ = ρ} (Rest.cuts (Out.rest Os) N x tt) (ix 1) (sub c₁))
-                (ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])
+    -- A value's lane's facts, under its row: the source's facts at the
+    -- row align the lane's pair.  Named, so two records of one lane
+    -- compare by name.
+    valAd : ∀ N {q a} → TR (S N) q (out a) → Admits (lw env) (q ⊕ [ ix 1 ])
+    valAd N x = admits-row n s uρ (lw env) ad x
 
-    -- A value's lane, queued under the end of the lane it waited on: that
-    -- lane's facts at its end align the pair, the elaborated lane queued
-    -- under the end's image.
+    valAd* : ∀ N {q a} → TR (S N) q (out a) → Admits Dc (st* N q)
+    valAd* N x = admits-row n eachS uρ*c Dc ad₁ (each-row x)
+
+    valAlL : ∀ N {q a} → TR (S N) q (out a) → Aligned (maps env) ρ (q ⊕ [ ix 1 ]) (laneL (st* N q))
+    valAlL N x = aligned-r* {Ψ = maps env} {ρ = ρ} (aligned-⊕ {Ψ = maps env} {ρ = ρ} (Rest.cuts (Out.rest Os) N x tt) (ix 1) (sub c₁))
+                   (ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])
+
+    valAlX : ∀ N {q a} → TR (S N) q (out a) → Aligned (maps env) ρ (q ⊕ [ ix 1 ]) (laneX (st* N q))
+    valAlX N {q} x = aligned-r* {Ψ = maps env} {ρ = ρ} (valAlL N x) (laneXt (st* N q))
+
+    valLkX : ∀ N {q a} → TR (S N) q (out a) → Linked (q ⊕ [ ix 1 ]) (laneX (st* N q))
+    valLkX N {q} x = linked-r* (linked-r (linked-l (Rest.linked (Out.rest Os) N x tt (nl-ev (Rel.corr (Out.rel Os) N) x (λ ()))) (ix 1)) (sub c₁))
+                       (ix 1 ∷ ix 0 ∷ ix 1 ∷ laneXs (st* N q))
+
+    -- A value's lane, subscribed under its row.
+    valRec : ∀ N → ValAt N → LaneRec N
+    valRec N (valAt q a x) = laneRec a (q ⊕ [ ix 1 ]) (st* N q) (valAlL N x) (valAlX N x) (valLkX N x) (valAd N x) (valAd* N x) (to-lane (valAd* N x) (
+      Ls a (trig (st* N q)) cl-tab sh-tab tt-tab (utrig (st* N q)) ttD shD clD (trigD (st* N q) (valAd* N x)) (q ⊕ [ ix 1 ]) (laneX (st* N q))
+         (valAd N x) (laneAdm (st* N q) (valAd* N x)) (valAlX N x) (valLkX N x)))
+
+    -- A queued lane's facts, under the end of the lane it waited on:
+    -- that lane's facts at its end align the pair, the elaborated lane
+    -- queued under the end's image.
+    qSt : ∀ {N} (R : LaneRec N) → Pos → Pos
+    qSt R c = LaneRec.endImage R c ⊕ [ ix 1 ]
+
+    qAd : ∀ {N} (R : LaneRec N) {c} → TR (LaneRec.tab R) c end → Admits (lw env) (c ⊕ [ ix 1 ])
+    qAd R cx = admits-row n (f (LaneRec.a R)) uρ (lw env) (LaneRec.adm R) cx
+
+    qAd* : ∀ {N} (R : LaneRec N) {c} → TR (LaneRec.tab R) c end → Admits Dc (qSt R c)
+    qAd* R cx = admits-row n (laneˢ (λ k c′ → laneSrc ρι⁴ (f (LaneRec.a R)) k c′)) uρ*c Dc (LaneRec.adm* R) (lane-end-image R cx)
+
+    qAlL : ∀ {N} (R : LaneRec N) {c} → TR (LaneRec.tab R) c end → Aligned (maps env) ρ (c ⊕ [ ix 1 ]) (laneL (qSt R c))
+    qAlL R cx = aligned-r* {Ψ = maps env} {ρ = ρ} (aligned-⊕ {Ψ = maps env} {ρ = ρ} (end-cuts R cx) (ix 1) (sub (readerR (LaneRec.stE R))))
+                  (ix 1 ∷ ix 0 ∷ last ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])
+
+    qAlX : ∀ {N} (R : LaneRec N) {c} → TR (LaneRec.tab R) c end → Aligned (maps env) ρ (c ⊕ [ ix 1 ]) (laneX (qSt R c))
+    qAlX R {c} cx = aligned-r* {Ψ = maps env} {ρ = ρ} (qAlL R cx) (laneXt (qSt R c))
+
+    qLkX : ∀ {N} (R : LaneRec N) {c} → TR (LaneRec.tab R) c end → Linked (c ⊕ [ ix 1 ]) (laneX (qSt R c))
+    qLkX R {c} cx = linked-r* (linked-r (linked-l (end-linked R cx) (ix 1)) (sub (readerR (LaneRec.stE R))))
+                      (ix 1 ∷ ix 0 ∷ last ∷ ix 1 ∷ laneXs (qSt R c))
+
+    -- A value's lane, queued under the end of the lane it waited on.
     queuedRec : ∀ N (R : LaneRec N) {c} → TR (LaneRec.tab R) c end → A → LaneRec N
-    queuedRec N R {c} cx a = laneRec a (c ⊕ [ ix 1 ]) st alL ad₀ ad₀* (to-lane ad₀* (
-      Ls a (trig st) cl-tab sh-tab tt-tab (utrig st) ttD shD clD (trigD st ad₀*) (c ⊕ [ ix 1 ]) (laneX st) ad₀ (laneAdm st ad₀*)
-         (aligned-r* {Ψ = maps env} {ρ = ρ} alL (laneXt st))
-         (linked-r* (linked-r (linked-l (end-linked R cx) (ix 1)) (sub r)) ys)))
-      where
-        r  = readerR (LaneRec.stE R)
-        st = LaneRec.endImage R c ⊕ [ ix 1 ]
-        ad₀ : Admits (lw env) (c ⊕ [ ix 1 ])
-        ad₀ = admits-row n (f (LaneRec.a R)) uρ (lw env) (LaneRec.adm R) cx
-        ad₀* : Admits Dc st
-        ad₀* = admits-row n (laneˢ (λ k c′ → laneSrc ρι⁴ (f (LaneRec.a R)) k c′)) uρ*c Dc (LaneRec.adm* R) (lane-end-image R cx)
-        ys = ix 1 ∷ ix 0 ∷ last ∷ ix 1 ∷ laneXs st
-        alL : Aligned (maps env) ρ (c ⊕ [ ix 1 ]) (laneL st)
-        alL = aligned-r* {Ψ = maps env} {ρ = ρ} (aligned-⊕ {Ψ = maps env} {ρ = ρ} (end-cuts R cx) (ix 1) (sub r))
-                (ix 1 ∷ ix 0 ∷ last ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])
+    queuedRec N R {c} cx a = laneRec a (c ⊕ [ ix 1 ]) (qSt R c) (qAlL R cx) (qAlX R cx) (qLkX R cx) (qAd R cx) (qAd* R cx) (to-lane (qAd* R cx) (
+      Ls a (trig (qSt R c)) cl-tab sh-tab tt-tab (utrig (qSt R c)) ttD shD clD (trigD (qSt R c) (qAd* R cx)) (c ⊕ [ ix 1 ]) (laneX (qSt R c))
+         (qAd R cx) (laneAdm (qSt R c) (qAd* R cx)) (qAlX R cx) (qLkX R cx)))
 
     -- The last of some lanes that `h` picks: a queued lane is listed after
     -- the lane it waited on.

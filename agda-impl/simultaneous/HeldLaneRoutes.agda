@@ -499,13 +499,20 @@ module LaneRoutes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE 
   in-rows : ∀ {q r c} (oc : OC q r c) {k v} → (k ⊕ [ sub LS.J ] , out (Ln v)) ∈ r → LaneEmit q (k ⊕ [ sub LS.J ] , out (Ln v)) v
           → Σ (Ev (IE B)) λ e → (k , e) ∈ lane-rows oc
   in-rows oc[] () _
-  in-rows (oc-in {r} {x = x} {v = v′} oc (a′ , y , xo′ , x≡ , l′)) {k} i le with ∈-++⁻ r i
-  ... | inj₁ i′ = let (e , j) = in-rows oc i′ le in e , ∈-++⁺ˡ j
-  ... | inj₂ (here eq) = out v′ , subst (λ w → (w , out v′) ∈ lane-rows oc ++ [ (y , out v′) ]) (sym (⊕-injˡ k y (cong proj₁ (trans eq x≡))))
-                           (∈-++⁺ʳ (lane-rows oc) (here refl))
-  in-rows {q} (oc-out {r} oc nl) {k} {v} i le with ∈-++⁻ r i
-  ... | inj₁ i′ = in-rows oc i′ le
-  ... | inj₂ (here eq) = ⊥-elim (nl (subst (λ x → LaneEmit q x v) eq le))
+  in-rows (oc-in {r} {x = x} {v = v′} oc (a′ , y , xo′ , x≡ , l′)) {k} {v} i le =
+    [ (λ i′ → rows-before (in-rows oc i′ le)) , rows-new ]′ (∈-++⁻ r i)
+    where
+      rows-before : Σ (Ev (IE B)) (λ e → (k , e) ∈ lane-rows oc) → Σ (Ev (IE B)) λ e → (k , e) ∈ lane-rows oc ++ [ (y , out v′) ]
+      rows-before (e , j) = e , ∈-++⁺ˡ j
+      rows-new : (k ⊕ [ sub LS.J ] , out (Ln v)) ∈ [ x ] → Σ (Ev (IE B)) λ e → (k , e) ∈ lane-rows oc ++ [ (y , out v′) ]
+      rows-new (here eq) = out v′ , subst (λ w → (w , out v′) ∈ lane-rows oc ++ [ (y , out v′) ]) (sym (⊕-injˡ k y (cong proj₁ (trans eq x≡))))
+                             (∈-++⁺ʳ (lane-rows oc) (here refl))
+      rows-new (there ())
+  in-rows {q} (oc-out {r} {x = x} oc nl) {k} {v} i le = [ (λ i′ → in-rows oc i′ le) , rows-out ]′ (∈-++⁻ r i)
+    where
+      rows-out : (k ⊕ [ sub LS.J ] , out (Ln v)) ∈ [ x ] → Σ (Ev (IE B)) λ e → (k , e) ∈ lane-rows oc
+      rows-out (here eq) = ⊥-elim (nl (subst (λ x → LaneEmit q x v) eq le))
+      rows-out (there ())
 
   -- and the last of those is a row of the lane the prefix met.
   rows-last : ∀ {q r c} (oc : OC q r c) → cursor nothing (lane-rows oc) ≡ nothing

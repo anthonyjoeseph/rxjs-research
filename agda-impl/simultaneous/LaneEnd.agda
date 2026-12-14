@@ -52,7 +52,7 @@ open import simultaneous.InstEmit using (stop)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; laneˢ; shareˢ; elab; counted; framed; piece; laneStep; undone; marked)
 
-open import simultaneous.LaneEndSched using (laneX; readerR; ≺-ˡ; raw-in; hot-in; tr-in; dec-end; acc-last; module Ending)
+open import simultaneous.LaneEndSched using (burst≢lane; laneX; readerR; ≺-ˡ; raw-in; hot-in; tr-in; dec-end; acc-last; module Ending)
 
 ------------------------------------------------------------------------
 -- One layer's row, read forward
@@ -248,15 +248,12 @@ module Lane {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
     lane-q (_ , i , s , sb , refl) = lane-s (nth-inj (proj₁ sb) nth₂) sb
 
 
-    burst-no : burstPart ≡ lanePart → ⊥
-    burst-no ()
-
 
     lane-p : ∀ {q P} → P ≡ L → (Σ (IE B) λ a₀ → Peel.FrP lanePart P q (out a₀) × T (not (undone a₀))) → q ≡ Q
     lane-p refl (a₀ , fr , nu₀) = lane-q (Peel.fr-back lanePart L fr nu₀)
 
     burst-p : ∀ {q P} → (Σ (IE B) λ a₀ → Peel.FrP burstPart P q (out a₀) × T (not (undone a₀))) → q ≡ Q
-    burst-p {P = P} (a₀ , fr , nu₀) = ⊥-elim (burst-no (proj₁ (Peel.fr-back burstPart P fr nu₀)))
+    burst-p {P = P} (a₀ , fr , nu₀) = ⊥-elim (burst≢lane (proj₁ (Peel.fr-back burstPart P fr nu₀)))
 
     back-v : ∀ {q₁ k q} → enter (Op.of (lanePart ∷ burstPart ∷ [])) st q₁ (out k)
            → (Σ (IE B) λ a₀ → Peel.FrP k (q₁ ⊕ [ ix 1 ]) q (out a₀) × T (not (undone a₀))) → q ≡ Q

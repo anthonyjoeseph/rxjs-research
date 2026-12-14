@@ -16,6 +16,7 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
+open import Function using (_|>′_)
 open import Data.Unit using (⊤; tt)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Bool using (T; true; false)
@@ -25,14 +26,12 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym
 open import Tree using (Obs; FlatOp; mergeᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh; inside-++; inside-self)
-open import denotation.EmissionSet using (hot; enter; DenEnv; Ev; out; end; Few; _≼_; _≺_; module Op)
+open import denotation.EmissionSet using (hot; enter; DenEnv; Ev; out; end; Few; _≼_; _≺_; module Op; module TakeWhile)
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; Real; real-init; nest⁼; world-after⁼; _⊑_; ⊑-trans; ⊑-refl; ⊑-≼; ⊑-snoc⁺; ⊕-identityʳ; ⊕-assoc)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≼-≺-≺; ≺-ext; ≺-trans; ≺→≼; ≼-or-≻)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Count using (child)
-open import denotation.Laws.ShowsOps using (module Take)
-open import denotation.Laws.Shows using (k-shows; sk-trunc)
 open import simultaneous.SObs using (lone; module Elaborate; laneB; closeB)
 open import simultaneous.InstEmit using (instEmit; mark; laneDone; laneStart; outerDone)
 open import simultaneous.Relations using (Met)
@@ -132,39 +131,49 @@ module LastEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   off-ex : ∀ {Q} → ¬ Ex cs′ Q → Unstopped Q
   off-ex nx zs refl = nx (subst (Ex cs′) (sym (⊕-assoc P zs [ last ])) (ex-in (here refl) (zs ++ [ last ])))
 
+  shown-at : ∀ q → ¬ TakeWhile.Failed false going (enter (Op.flatMap (mergeᶠ nothing) (λ a → ev m (fed tk a) env′) (Op.of (true ∷ false ∷ []))) P) q
+           → Few LS.M′ q → ∀ {y e} → σ₃ y e → (y ⊕ [ sub LS.J ]) ≺ q
+           → ¬ ¬ Σ Pos λ z → Σ _ λ e″ → M z e″ × z ≺ (q ⊕ [ last ]) × (∀ {x} → e ≡ out x → z ≡ y ⊕ [ sub LS.J ] × e″ ≡ out (Ln x))
+  shown-at q nf few ry Yq κ =
+    LS.Rows.Shown₀.shown-before LS.dpast shM4 shB3 shM2 shTW
+      (λ r → proj₂ (InvAt.pinned I-fed r)) nf few (LS.dshow sh-σ₃) ry Yq
+      λ (z , e″ , m′ , _ , z≼q , pr) → κ (z , e″ , toM m′ , ≼-≺-≺ {z} {q} {q ⊕ [ last ]} z≼q (≺-ext q []) , pr)
+
   lane-before-end : ∀ {Q} → M Q end → (∀ zs → Q ≡ (P ⊕ zs) ⊕ [ last ] → ⊥) → ∀ {y e} → σ₃ y e → (∀ {k} → σ₃ k end → (y ⊕ [ sub LS.J ]) ≺ k)
                   → ¬ ¬ Σ Pos λ z → Σ _ λ e″ → M z e″ × z ≺ Q × (∀ {x} → e ≡ out x → z ≡ y ⊕ [ sub LS.J ] × e″ ≡ out (Ln x))
-  lane-before-end x nu {y} ry yk with src-stop tk env′ m P x
-  ... | _ , refl , _ , w-under zs = ⊥-elim (nu zs refl)
-  ... | _ , refl , nf , w-past {c = c} zs _ _ a with a laneB
-  ...   | _ , (vs , refl) , _ , (r-late y₂ es , _) , _ = ⊥-elim (es (lanes-past vs y₂))
-  ...   | _ , _ , _ , (r-shown _ () _ , _) , _
-  ...   | w₂ , _ , _ , (r-ended {y₂} y₂e _ , _) , c₀c = λ κ →
-          LS.Rows.Shown₀.shown-before LS.dpast (k-shows λ n → FM4.sk-merge n) (k-shows λ n → FB3.Bnd.sk-bounded n 1) (k-shows λ n → FM2.sk-merge n)
-            (k-shows λ n → Take.sk-takeT false going (Op.flatMap (mergeᶠ nothing) (λ b → ev m (fed tk b) env′) (Op.of (true ∷ false ∷ []))) P I-fed (sk-trunc (FM2.sk-merge n)))
-            (λ r → proj₂ (InvAt.pinned I-fed r)) nf few (LS.dshow sh-σ₃) ry Yq
-            λ (z , e″ , m′ , _ , z≼q , pr) → κ (z , e″ , toM m′ , ≼-≺-≺ {z} {q} {q ⊕ [ last ]} z≼q (≺-ext q []) , pr)
+  lane-before-end {Q} x nu {y} {e} ry yk = src-stop tk env′ m P x |>′ λ where
+      (_ , eq , _ , w-under zs) → ⊥-elim (nu zs eq)
+      (_ , eq , nf , w-past {c = c} zs _ _ a) → a laneB |>′ λ where
+        (_ , (vs , refl) , _ , (r-late y₂ es , _) , _) → ⊥-elim (es (lanes-past vs y₂))
+        (_ , _ , _ , (r-shown _ () _ , _) , _)
+        (_ , _ , _ , (r-ended y₂e _ , _) , c₀c) → to-Q eq (shown-at (c ⊕ zs) nf (few-at eq) ry (Yq-at zs y₂e c₀c))
     where
-      q : Pos
-      q = c ⊕ zs
+      to-Q : ∀ {q} → Q ≡ q ⊕ [ last ]
+           → ¬ ¬ Σ Pos (λ z → Σ _ λ e″ → M z e″ × z ≺ (q ⊕ [ last ]) × (∀ {x} → e ≡ out x → z ≡ y ⊕ [ sub LS.J ] × e″ ≡ out (Ln x)))
+           → ¬ ¬ Σ Pos (λ z → Σ _ λ e″ → M z e″ × z ≺ Q × (∀ {x} → e ≡ out x → z ≡ y ⊕ [ sub LS.J ] × e″ ≡ out (Ln x)))
+      to-Q eq h = subst (λ Q′ → ¬ ¬ Σ Pos (λ z → Σ _ λ e″ → M z e″ × z ≺ Q′ × (∀ {x} → e ≡ out x → z ≡ y ⊕ [ sub LS.J ] × e″ ≡ out (Ln x)))) (sym eq) h
 
-      few : Few LS.M′ q
-      few = let (ks , h) = proj₂ (mq′ x) in ks , λ {k} r lt → h (proj₁ r) (≺-trans {k} {q} {q ⊕ [ last ]} lt (≺-ext q [])) tt
+      few-at : ∀ {q} → Q ≡ q ⊕ [ last ] → Few LS.M′ q
+      few-at {q} eq = proj₁ (proj₂ (mq′ x′)) , λ {k} r lt → proj₂ (proj₂ (mq′ x′)) (proj₁ r) (≺-trans {k} {q} {q ⊕ [ last ]} lt (≺-ext q [])) tt
+        where
+          x′ : M (q ⊕ [ last ]) end
+          x′ = subst (λ Q′ → M Q′ end) eq x
 
-      Yq : (y ⊕ [ sub LS.J ]) ≺ q
-      Yq = ≺-≼-≺ {y ⊕ [ sub LS.J ]} {c} {q}
-             (≺-≼-≺ {y ⊕ [ sub LS.J ]} {y₂ ⊕ [ sub w₂ ]} {c} (≺-trans {y ⊕ [ sub LS.J ]} {y₂} {y₂ ⊕ [ sub w₂ ]} (yk y₂e) (≺-ext y₂ [])) c₀c)
-             (⊑-≼ {c} {c ⊕ zs} (zs , refl))
+      Yq-at : ∀ {c} zs {w₂ y₂} → σ₃ y₂ end → (y₂ ⊕ [ sub w₂ ]) ≼ c → (y ⊕ [ sub LS.J ]) ≺ (c ⊕ zs)
+      Yq-at {c} zs {w₂} {y₂} y₂e c₀c =
+        ≺-≼-≺ {y ⊕ [ sub LS.J ]} {c} {c ⊕ zs}
+          (≺-≼-≺ {y ⊕ [ sub LS.J ]} {y₂ ⊕ [ sub w₂ ]} {c} (≺-trans {y ⊕ [ sub LS.J ]} {y₂} {y₂ ⊕ [ sub w₂ ]} (yk y₂e) (≺-ext y₂ [])) c₀c)
+          (⊑-≼ {c} {c ⊕ zs} (zs , refl))
 
   -- THE LANES END where the source's end is not the `nothing` stopping
   -- it: it lies past their reader's end.
   lanes-end : ∀ {Q} → M Q end → Unstopped Q → Σ Pos λ y → σ₃ y end
-  lanes-end x nu with src-stop tk env′ m P x
-  ... | _ , refl , _ , w-under zs = ⊥-elim (nu zs refl)
-  ... | _ , refl , _ , w-past zs _ _ a with a laneB
-  ...   | _ , (vs , refl) , _ , (r-late y₂ es , _) , _ = ⊥-elim (es (lanes-past vs y₂))
-  ...   | _ , _ , _ , (r-shown _ () _ , _) , _
-  ...   | _ , _ , _ , (r-ended {y₂} y₂e _ , _) , _ = y₂ , y₂e
+  lanes-end x nu = src-stop tk env′ m P x |>′ λ where
+      (_ , eq , _ , w-under zs) → ⊥-elim (nu zs eq)
+      (_ , _ , _ , w-past _ _ _ a) → a laneB |>′ λ where
+        (_ , (vs , refl) , _ , (r-late y₂ es , _) , _) → ⊥-elim (es (lanes-past vs y₂))
+        (_ , _ , _ , (r-shown _ () _ , _) , _)
+        (_ , _ , _ , (r-ended {y₂} y₂e _ , _) , _) → y₂ , y₂e
 
   -- The outer's end lies under the closer's mark.
   y-mark : ∀ {z n} → M z (out (odx n)) → Σ Pos λ y → σ₁ y end × y ⊑ z
@@ -260,14 +269,24 @@ module LastEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
           ...   | inj₁ y⊑k = ⊥-elim (beside y⊑k)
           ...   | inj₂ lt  = lt
 
+          LD₀ = out (Ln (instEmit (mark (laneDone kd₀)) n₀))
+
+          loud : ∀ {e‴} → ((y₀ ⊕ [ sub LS.J ]) , e‴) ∈ post → e‴ ≡ LD₀ → ⊥
+          loud i refl = quiet i
+
+          pick : ∀ {e‴} → ((y₀ ⊕ [ sub LS.J ]) , e‴) ∈ ra ⊎ ((y₀ ⊕ [ sub LS.J ]) , e‴) ∈ (dl , out xd) ∷ post
+               → M (y₀ ⊕ [ sub LS.J ]) LD₀ → dl ≺ (y₀ ⊕ [ sub LS.J ]) → ⊥
+          pick (inj₁ i) _ dz = ≺-irrefl {y₀ ⊕ [ sub LS.J ]} (≺-trans {y₀ ⊕ [ sub LS.J ]} {dl} {y₀ ⊕ [ sub LS.J ]} (met-before ra mt₂ i) dz)
+          pick (inj₂ (here e₀)) _ dz = ≺-irrefl {dl} (subst (dl ≺_) (cong proj₁ e₀) dz)
+          pick (inj₂ (there i)) mz′ _ = loud i (InvAt.func I-M (proj₁ (run-row∈ mt (∈-++⁺ˡ (subst (_ ∈_) (sym rx≡) (∈-++⁺ʳ ra (there i)))))) mz′)
+
           -- Met past the last `laneDone`, it would be read past it.
           caught : ∀ {z′ e″} → z′ ≡ y₀ ⊕ [ sub LS.J ] × e″ ≡ out (Ln (instEmit (mark (laneDone kd₀)) n₀)) → M z′ e″ → z′ ≺ Q → dl ≺ z′ → ⊥
-          caught {z′} (refl , refl) mz′ zQ dz with run-catch rx₁ mt mz′ tt tt zQ
-          ... | rs₁ , rs₂ , e‴ , eq with ∈-++⁻ ra (subst (_ ∈_) rx≡ (subst (_ ∈_) (sym eq) (∈-++⁺ʳ rs₁ (here refl))))
-          ...   | inj₁ i            = ≺-irrefl {z′} (≺-trans {z′} {dl} {z′} (met-before ra mt₂ i) dz)
-          ...   | inj₂ (here e₀)    = ≺-irrefl {dl} (subst (dl ≺_) (cong proj₁ e₀) dz)
-          ...   | inj₂ (there i) with InvAt.func I-M (proj₁ (run-row∈ mt (∈-++⁺ˡ (subst (_ ∈_) (sym rx≡) (∈-++⁺ʳ ra (there i)))))) mz′
-          ...     | refl = quiet i
+          caught {z′} (refl , refl) mz′ zQ dz = caught-at (run-catch rx₁ mt mz′ tt tt zQ) mz′ dz
+            where
+              caught-at : (Σ (List Row) λ rs₁ → Σ (List Row) λ rs₂ → Σ _ λ e‴ → rx₁ ≡ rs₁ ++ ((y₀ ⊕ [ sub LS.J ]) , e‴) ∷ rs₂)
+                        → M (y₀ ⊕ [ sub LS.J ]) LD₀ → dl ≺ (y₀ ⊕ [ sub LS.J ]) → ⊥
+              caught-at (rs₁ , _ , e‴ , eq) = pick {e‴} (∈-++⁻ ra (subst (((y₀ ⊕ [ sub LS.J ]) , e‴) ∈_) rx≡ (subst (((y₀ ⊕ [ sub LS.J ]) , e‴) ∈_) (sym eq) (∈-++⁺ʳ rs₁ (here refl)))))
 
           past-dl : dl ≺ w₀ → ⊥
           past-dl dw = lane-before-end mQ (off-ex nx) σy₀ yk λ (z′ , e″ , mz′ , zQ , pr) →

@@ -20,7 +20,7 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Bool using (true; false; _∧_)
 open import Relation.Nullary using (does; yes; no)
 open import Data.Bool.Properties using (T-≡)
-open import Function using (Equivalence)
+open import Function using (Equivalence; _|>′_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; ∈-++⁺ˡ; ∈-∃++)
 open import Data.List.Relation.Unary.Any using (here)
 open import Data.List.Properties using (++-identityʳ; ++-assoc)
@@ -354,8 +354,8 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   -- A BEGIN OF THE SCAN IS ONE A BRANCH'S BEGIN SENT, one lane below it.
   begin-src : ∀ {b n} → scanned b (out (instEmit (mark begin) n))
             → Σ Pos λ q → Σ Branch λ br → M q (out (just (inj₁ (br , instEmit (mark begin) n)))) × q ⊑ b
-  begin-src x with ScanSent.sent-at op (ev m src env′) P (comb-view m op tk env′ P x)
-  ... | q , _ , mq , routed _ refl , j , refl = q , _ , mq , ⊑-trans (⊑-snoc⁺ q) (⊑-snoc⁺ (q ⊕ [ ix 1 ]))
+  begin-src x = ScanSent.sent-at op (ev m src env′) P (comb-view m op tk env′ P x) |>′ λ where
+    (q , _ , mq , routed _ refl , _ , eq) → q , _ , mq , subst (q ⊑_) (sym eq) (⊑-trans (⊑-snoc⁺ q) (⊑-snoc⁺ (q ⊕ [ ix 1 ])))
 
   -- Two begins of the scan of one name lie in one instant.
   begin-inst : ∀ {w b n} → scanned w (out (instEmit (mark begin) n)) → scanned b (out (instEmit (mark begin) n)) → instant w ≡ instant b
@@ -482,6 +482,21 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
         lane-first xo l l (λ { (atI r) → ne r ; (pastI x) → nx (pastI x) }) J wt aE iy iE λ (w , lw , wb , wE , _) →
           κ (inj₁ (w , [ (λ lt → σ₃-before xo rn lw nc lt σb (λ ())) , (λ eq → subst (λ z → σ₃ z (out (instEmit (mark begin) n))) (sym eq) σb) ]′ (≼-split {w} {b} wb) , wb , wE))
 
+  lane-branch-first : ∀ {q y n} → q ≡ y ⊕ [ sub LS.J ] → M q (out (just (inj₁ (laneB , instEmit (mark begin) n)))) → σ₃ y (out (instEmit (mark begin) n))
+             → Nl.¬ ExI (P ∷ cs) q
+             → ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
+             → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant q ≡ instant yE → instant yE ≡ cascade tm ev′ l′
+             → Nl.¬ Nl.¬ Before n q yE
+
+  outer-branch-first : ∀ {q y n} → q ≡ y ⊕ [ sub OS.J ] → M q (out (just (inj₁ (outerB , instEmit (mark begin) n)))) → σ₁ y (out (instEmit (mark begin) n))
+             → Nl.¬ ExI (P ∷ cs) q
+             → ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
+             → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant q ≡ instant yE → instant yE ≡ cascade tm ev′ l′
+             → Nl.¬ Nl.¬ Before n q yE
+  outer-branch-first {y = y} refl mq σy nx J wt aE iq iE κ =
+    trig-first σy (λ e → nx (exI-ext [ sub OS.J ] (ex-σ₁ e))) J wt aE (trans (sym (instant-⊕ y [ sub OS.J ])) iq) iE
+      λ (w , σw , wy , wE , _) → lift-o mq σw (mono-o σw σy wy) J aE wE κ
+
   -- A BRANCH'S BEGIN OF A BINDER TIMER'S INSTANT, outside the exempt
   -- instants, HAS A BRANCH'S BEGIN OF ITS NAME AT OR BEFORE IT, BEFORE THE
   -- BINDER'S END: the outer's first begin, or the lanes', or, for a lane
@@ -491,15 +506,18 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                → ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
                → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant q ≡ instant yE → instant yE ≡ cascade tm ev′ l′
                → Nl.¬ Nl.¬ Before n q yE
-  branch-first {br = outerB} {n} mq nx J wt aE iq iE κ with OS.split (mq′ mq)
-  ... | x , ex , y , refl , σy , _ with open-mark {A} {B} (tg-inj ex) (λ ())
-  ...   | refl =
-    trig-first σy (λ e → nx (exI-ext [ sub OS.J ] (ex-σ₁ e))) J wt aE (trans (sym (instant-⊕ y [ sub OS.J ])) iq) iE
-      λ (w , σw , wy , wE , _) → lift-o mq σw (mono-o σw σy wy) J aE wE κ
-  branch-first {br = laneB} {n} mq nx J wt {yE} aE iq iE κ with LS.split (mq′ mq)
-  ... | x , ex , y , refl , σy , _ with tg-inj ex
-  ...   | refl = real-first σy (λ e → nx (exI-ext [ sub LS.J ] (ex-σ₃ e))) J wt aE iy iE
-                   [ (λ (w , σw , wy , wE) → lift-l mq σw (mono-l σw σy wy) J aE wE κ) , burst ]′
+  branch-first {br = outerB} mq nx J wt aE iq iE κ =
+    OS.split (mq′ mq) |>′ λ (_ , ex , y , eq , σy , _) →
+      outer-branch-first eq mq (subst (λ w → σ₁ y (out w)) (open-mark {A} {B} (tg-inj ex) (λ ())) σy) nx J wt aE iq iE κ
+  branch-first {br = laneB} mq nx J wt aE iq iE κ =
+    LS.split (mq′ mq) |>′ λ (_ , ex , y , eq , σy , _) →
+      lane-branch-first eq mq (subst (λ w → σ₃ y (out w)) (tg-inj ex) σy) nx J wt aE iq iE κ
+  branch-first {br = closeB} mq _ _ _ _ _ _ _ with close-sent mq
+  ... | _ , _ , σy , _ = ⊥-elim (closing-mark (close-marks σy) (λ ()) (λ ()))
+
+  lane-branch-first {y = y} {n} refl mq σy nx J wt {yE} aE iq iE κ =
+    real-first σy (λ e → nx (exI-ext [ sub LS.J ] (ex-σ₃ e))) J wt aE iy iE
+      [ (λ (w , σw , wy , wE) → lift-l mq σw (mono-l σw σy wy) J aE wE κ) , burst ]′
     where
       Q = y ⊕ [ sub LS.J ]
       iy : instant y ≡ instant yE
@@ -526,8 +544,6 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
             in ≺→≼ {w ⊕ [ sub OS.J ]} {Q}
                  (≺-≼-≺ {w ⊕ [ sub OS.J ]} {v} {Q} (past-sub (⊑-snoc⁺ w) (≺→≼ {w} {v} wv) (apart₁ σw σv wv))
                    (≼-trans {v} {y} {Q} vy (⊑-≼ (⊑-snoc⁺ y))))
-  branch-first {br = closeB} mq _ _ _ _ _ _ _ with close-sent mq
-  ... | _ , _ , σy , _ = ⊥-elim (closing-mark (close-marks σy) (λ ()) (λ ()))
 
   -- Two rows of the scan's source lie apart.
   m-apart : ∀ {q′ q a a′} → M q′ (out a′) → M q (out a) → q′ ≺ q → Nl.¬ q′ ⊑ q

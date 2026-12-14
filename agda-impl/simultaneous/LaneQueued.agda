@@ -621,6 +621,10 @@ module Queued (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
                      (inside-⊑ (Target.sb T) (Target.y T) (proj₁ (Target.sy T))))
              (⊑-snoc⁺ (Target.y T))
 
+  queued-target : ∀ rx₁ (T : Target rx₁) {q a y kd n} → q ≡ Target.Q T → a ≡ Target.a T
+                → RV.Lane op q a y (out (instEmit (mark (laneDone kd)) n)) → (y ⊕ [ sub LS.J ]) ≺ Target.z T → ⊥
+  queued-target rx₁ T refl refl ld jz = target-done rx₁ T ld jz
+
   -- A LANE SUBSCRIBED UNDER THE BASE'S END, DONE BEFORE THE QUEUED
   -- LANE'S ROW, HAS A LANE QUEUED AT ITS END: down the chain it is a link,
   -- the next subscribed at its end; past the chain's top it is the queued
@@ -629,13 +633,16 @@ module Queued (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
               → (ld : RV.Lane op q a y (out (instEmit (mark (laneDone kd)) n))) → RV.Lane op q a c end
               → W⁼ (Hots (hot σ₂ ∷ hot σ₁ ∷ env₀)) (CH.Base.c₀ B ⊕ [ ix 1 ]) (CH.subOf op xo ld)
               → (y ⊕ [ sub LS.J ]) ≺ Target.z T → Next c
-  queued-next rx₁ T B xo ld lc v jz
-    with CH.along op (proj₂ (CH.bounded op (Target.xo T) (Target.l T) (Target.nq T))) (CH.Base.chain B)
-           (_ , _ , _ , _ , Target.xo T , Target.l T , refl) xo ld v
-  ... | inj₁ k = let (_ , _ , _ , _ , x₁ , l₁ , e) = proj₁ k lc in next-of (proj₂ (CH.bounded op (Target.xo T) (Target.l T) (Target.nq T))) xo lc x₁ l₁ e
-  ... | inj₂ v′ with CH.sub-in op (proj₂ (CH.bounded op (Target.xo T) (Target.l T) (Target.nq T))) (Target.xo T) (Target.l T) xo ld v′
-  ...   | inj₁ (refl , refl) = ⊥-elim (target-done rx₁ T ld jz)
-  ...   | inj₂ (_ , lcT , w) = ⊥-elim (target-after rx₁ T lcT xo ld w jz)
+  queued-next rx₁ T B xo ld lc v jz =
+    [ (λ k′ → next-of (proj₂ (CH.bounded op (Target.xo T) (Target.l T) (Target.nq T))) xo lc
+                (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₁ k′ lc))))))
+                (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₁ k′ lc)))))))
+                (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₁ k′ lc))))))))
+    , (λ v′ → ⊥-elim ([ (λ e → queued-target rx₁ T (proj₁ e) (proj₂ e) ld jz)
+                      , (λ w → target-after rx₁ T (proj₁ (proj₂ w)) xo ld (proj₂ (proj₂ w)) jz) ]′
+                (CH.sub-in op (proj₂ (CH.bounded op (Target.xo T) (Target.l T) (Target.nq T))) (Target.xo T) (Target.l T) xo ld v′))) ]′
+    (CH.along op (proj₂ (CH.bounded op (Target.xo T) (Target.l T) (Target.nq T))) (CH.Base.chain B)
+       (_ , _ , _ , _ , Target.xo T , Target.l T , refl) xo ld v)
 
   -- A LANE ENDING PAST THE BASE HAS A LANE QUEUED AT ITS END: its row
   -- lies under the base's take point, so it is subscribed under the
@@ -833,27 +840,36 @@ module Queued (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
 
   -- IN A QUEUED LANE'S SUBSCRIBE BURST, an ended lane's routes are held
   -- to it, from the chain's base.
-  queued-hand : ∀ rx₁ {y v rx₂} → Met M (rx₁ ++ (y ⊕ [ sub LS.J ] , out (Ln v)) ∷ rx₂)
-              → ∀ {Q a} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out v)) → ¬ sub-at xo l ≡ Q ⊕ [ ix 1 ] → Sync (sub-at xo l) y
-              → ¬ Ex cs (y ⊕ [ sub LS.J ])
-              → Hand rx₁ (sub-at xo l) (y ⊕ [ sub LS.J ])
-  queued-hand rx₁ mt xo l nq sy nx =
-    let (r₁ , d , xd , r₂ , sp , B₀) = hand-base rx₁ T
-    in record
-      { r₁ = r₁ ; r₂ = r₂ ; d = d ; xd = xd ; split = sp
-      ; ld = _ , Base.kd B₀ , Base.n₀ B₀ , Base.xd₀ B₀
-      ; base = B₀
-      ; held = proj₁ (hand-held rx₁ T r₁ r₂ sp B₀)
-      ; at = proj₂ (hand-held rx₁ T r₁ r₂ sp B₀)
-      ; at₁ = base-at rx₁ T r₁ r₂ sp B₀
-      ; d-inst = base-inst rx₁ T B₀
-      ; named₂ = AtBase.named-on rx₁ T r₁ r₂ sp B₀
-      ; inst = hand-inst rx₁ T r₁ r₂ sp B₀
-      ; dones = hand-dones rx₁ T r₁ r₂ sp B₀
-      ; bursts = hand-bursts rx₁ T r₁ r₂ sp B₀ }
-    where
-      T : Target rx₁
-      T = record { mt = mt ; xo = xo ; l = l ; nq = nq ; sy = sy ; nx = nx }
+  opaque
+    queued-hand : ∀ rx₁ {y v rx₂} → Met M (rx₁ ++ (y ⊕ [ sub LS.J ] , out (Ln v)) ∷ rx₂)
+                → ∀ {Q a} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out v)) → ¬ sub-at xo l ≡ Q ⊕ [ ix 1 ] → Sync (sub-at xo l) y
+                → ¬ Ex cs (y ⊕ [ sub LS.J ])
+                → Hand rx₁ (sub-at xo l) (y ⊕ [ sub LS.J ])
+    queued-hand rx₁ {y} mt xo l nq sy nx = from-base (hand-base rx₁ T)
+      where
+        T : Target rx₁
+        T = record { mt = mt ; xo = xo ; l = l ; nq = nq ; sy = sy ; nx = nx }
+
+        from-base : (Σ (List Row) λ r₁ → Σ Pos λ d → Σ (Maybe (Input B)) λ xd → Σ (List Row) λ r₂ → rx₁ ≡ r₁ ++ (d , out xd) ∷ r₂ × Base (Target.sb T) d xd)
+                  → Hand rx₁ (sub-at xo l) (y ⊕ [ sub LS.J ])
+        from-base (r₁ , d , xd , r₂ , sp , B₀) = record
+          { r₁ = r₁ ; r₂ = r₂ ; d = d ; xd = xd ; split = sp
+          ; ld = _ , Base.kd B₀ , Base.n₀ B₀ , Base.xd₀ B₀
+          ; base = B₀
+          ; held = proj₁ (hand-held rx₁ T r₁ r₂ sp B₀)
+          ; at = proj₂ (hand-held rx₁ T r₁ r₂ sp B₀)
+          ; at₁ = base-at rx₁ T r₁ r₂ sp B₀
+          ; d-inst = base-inst rx₁ T B₀
+          ; named₂ = AtBase.named-on rx₁ T r₁ r₂ sp B₀
+          ; inst = hand-inst rx₁ T r₁ r₂ sp B₀
+          ; dones = hand-dones rx₁ T r₁ r₂ sp B₀
+          ; bursts = hand-bursts rx₁ T r₁ r₂ sp B₀ }
+
+    -- The hand's base is the chain's.
+    queued-hand-base : ∀ rx₁ {y v rx₂} (mt : Met M (rx₁ ++ (y ⊕ [ sub LS.J ] , out (Ln v)) ∷ rx₂))
+                     → ∀ {Q a} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out v)) (nq : ¬ sub-at xo l ≡ Q ⊕ [ ix 1 ]) (sy : Sync (sub-at xo l) y)
+                     → (nx : ¬ Ex cs (y ⊕ [ sub LS.J ])) → Base.base (Hand.base (queued-hand rx₁ mt xo l nq sy nx)) ≡ CH.base op xo l nq
+    queued-hand-base rx₁ mt xo l nq sy nx = refl
 
   -- …HELD WHILE THE SCAN IS NOT SPENT AT THE ROW: an over before the
   -- base's `laneDone` would leave it spent.

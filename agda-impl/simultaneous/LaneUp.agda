@@ -21,7 +21,7 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality using (refl)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; mergeᶠ; empty; of; flatMap)
@@ -38,7 +38,7 @@ open import simultaneous.InstEmit using (laneStart)
 open import simultaneous.LaneLayers using (few-row; few-tr; map-few; scan-few; join-few)
 open import simultaneous.ConcatThree using (module Mid)
 open import simultaneous.BurstFew using (conn-few-src; burst-few)
-open import simultaneous.LaneStart using (module C; Sh; laneAt; z₀)
+open import simultaneous.LaneStart using (module C; Sh; laneAt; z₀; mm-eq; h₁-eq)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; laneStep; marked; piece; shareˢ; counted; framed; laneSrc)
 
@@ -178,28 +178,52 @@ module Lift {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ �
 
   -- THE LANE AS THE ELABORATION BUILDS IT: its share at the lane `s`, the
   -- frame's read of it, and the parts' merge.
+  -- The share under the hot `h` of the lane's blocker.
+  ShH : Maybe ℕ → Pos → Den ⊤ → EmissionSet (IE B)
+  ShH m s h = enter (ev m (Sh ρ′ o ρ lanePart) (h ∷ ρ)) ((laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 1 ])
+
+  -- The blocker's hot, as the elaboration builds it.
+  E₀ : Maybe ℕ → Pos → Den ⊤
+  E₀ m s = hot (Proper (enter (ev m empty ρ) (laneAt s ⊕ [ ix 1 ])))
+
   ShL : Maybe ℕ → Pos → EmissionSet (IE B)
-  ShL m s = enter (ev m (Sh ρ′ o ρ lanePart) (hot (Proper (enter (ev m empty ρ) (laneAt s ⊕ [ ix 1 ]))) ∷ ρ)) ((laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 1 ])
+  ShL m s = ShH m s (E₀ m s)
 
   BL zL : Pos → Pos
   BL s = (laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 0 ]
   zL s = (BL s ⊕ [ ix 1 ]) ⊕ [ ix 1 ]
 
+  RdH : Maybe ℕ → Pos → Den ⊤ → EmissionSet (IE B)
+  RdH m s h = enter (hot (Proper (ShH m s h))) (zL s)
+
   RdL : Maybe ℕ → Pos → EmissionSet (IE B)
-  RdL m s = enter (hot (Proper (ShL m s))) (zL s)
+  RdL m s = RdH m s (E₀ m s)
 
   MML : Maybe ℕ → Pos → EmissionSet (IE B)
   MML m s = enter (ev m (flatMap (mergeᶠ nothing) (λ k → shareˢ (laneSrc ρ′ o k) (counted (framed k))) (of (lanePart ∷ burstPart ∷ []))) ρ) s
 
+  RPH RFH : Maybe ℕ → Pos → Den ⊤ → Set
+  RPH m s h = ∀ {y e c} → RdH m s h y e → RdH m s h c end → y ≼ c
+  RFH m s h = ∀ {y e} → RdH m s h y e → Few (RdH m s h) y
+
   RP RF : Maybe ℕ → Pos → Set
-  RP m s = ∀ {y e c} → RdL m s y e → RdL m s c end → y ≼ c
-  RF m s = ∀ {y e} → RdL m s y e → Few (RdL m s) y
+  RP m s = RPH m s (E₀ m s)
+  RF m s = RFH m s (E₀ m s)
+
+  -- At the core's hot, the core's rows, through the one equation of the merge.
+  skip-at : ∀ m s {h} → h ≡ C.H₁ ρ′ o ρ m (laneAt s) → RPH m s h → RFH m s h → ∀ {y} → RdH m s h y skip → zL s ≺ y → Few (ShH m s h) y → BL s ≺ y
+          → MML m s y skip
+  skip-at m s refl rp rf {y} r zy sf bw = subst (λ d → enter d s y skip) (sym (mm-eq ρ′ o ρ m))
+    (At.Core.skip-up m s rp rf r zy tt sf bw (At.Core.row m s rp rf r zy tt sf bw))
+
+  val-at : ∀ m s {h} → h ≡ C.H₁ ρ′ o ρ m (laneAt s) → RPH m s h → RFH m s h → ∀ {y v} → RdH m s h y (out v) → zL s ≺ y → Few (ShH m s h) y → BL s ≺ y
+         → ¬ ¬ Σ (Routes × IE B) λ b → MML m s y (out (proj₂ (laneStep b v)))
+  val-at m s refl rp rf {y} {v} r zy sf bw κ = At.Core.val-up m s rp rf r zy tt sf bw (At.Core.row m s rp rf r zy tt sf bw)
+    λ (b , x) → κ (b , subst (λ d → enter d s y (out (proj₂ (laneStep b v)))) (sym (mm-eq ρ′ o ρ m)) x)
 
   up-skip : ∀ m s → RP m s → RF m s → ∀ {y} → RdL m s y skip → zL s ≺ y → Few (ShL m s) y → BL s ≺ y → MML m s y skip
-  up-skip nothing  s rp rf r zy sf bw = At.Core.skip-up nothing s rp rf r zy tt sf bw (At.Core.row nothing s rp rf r zy tt sf bw)
-  up-skip (just n) s rp rf r zy sf bw = At.Core.skip-up (just n) s rp rf r zy tt sf bw (At.Core.row (just n) s rp rf r zy tt sf bw)
+  up-skip m s = skip-at m s (h₁-eq ρ′ o ρ m (laneAt s))
 
   up-val : ∀ m s → RP m s → RF m s → ∀ {y v} → RdL m s y (out v) → zL s ≺ y → Few (ShL m s) y → BL s ≺ y
          → ¬ ¬ Σ (Routes × IE B) λ b → MML m s y (out (proj₂ (laneStep b v)))
-  up-val nothing  s rp rf r zy sf bw = At.Core.val-up nothing s rp rf r zy tt sf bw (At.Core.row nothing s rp rf r zy tt sf bw)
-  up-val (just n) s rp rf r zy sf bw = At.Core.val-up (just n) s rp rf r zy tt sf bw (At.Core.row (just n) s rp rf r zy tt sf bw)
+  up-val m s = val-at m s (h₁-eq ρ′ o ρ m (laneAt s))

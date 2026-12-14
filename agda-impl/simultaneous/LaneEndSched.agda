@@ -4,6 +4,7 @@
 -- off them.
 module simultaneous.LaneEndSched where
 
+open import Function using (_|>′_)
 open import Data.Bool using (Bool; true; false; T; not)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; [_])
@@ -19,7 +20,7 @@ open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Relation.Nullary using (¬_; Dec; yes; no)
 
-open import Tree using (Obs; mergeᶠ; empty; of; flatMap; scan; connect; connected)
+open import Tree using (Obs; mergeᶠ; empty; of; flatMap; scan; connected)
 open import denotation.Position using (Pos; Label; ix; sub; last; root; _≟ᵖ_; _⊕_)
 open import denotation.Events using (Timeline; fresh; ofᴱ)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; Den; DenEnv; enter; Proper; Rejoin; ended; at-out;
@@ -42,7 +43,7 @@ open import denotation.Up using (up; up-⊕)
 open import simultaneous.TableEnv using (_⊕ˡ_; DenOf; den; den-ex; den-ok; den-cons; Admits; admits-ix; admits-at; admits-step)
 open import simultaneous.TreeBounded using (listHot; admits-body)
 open import simultaneous.TableRows using (⊕ˡ-⊕; part-≺)
-open import simultaneous.DenRows using (conn-out; map-out′; hot-out; scan-out; bounded-out; each-one)
+open import simultaneous.DenRows using (map-out′; hot-out; scan-out; bounded-out; each-one)
 open import simultaneous.ElabUndone using (Undone; tell-undone)
 open import simultaneous.InstEmit using (begin; laneStart; laneDone)
 
@@ -115,6 +116,10 @@ acc-last one (Scan.acc _ r _ _) with one r
 ... | refl = _ , refl
 
 -- An `of` of one value shows it at its first child.
+-- The parts are apart.
+burst≢lane : burstPart ≡ lanePart → ⊥
+burst≢lane ()
+
 of-one : ∀ {X : Set} p (x : X) {q y} → ES.InE (ofᴱ p 0 (x ∷ [])) q (out y) → q ≡ p ⊕ [ ix 0 ] × y ≡ x
 of-one p x at-out      = refl , refl
 of-one p x (on-out ())
@@ -374,13 +379,11 @@ module Ending {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.m
     -- What the lane ends the take with is what its scan read.
     peel : ∀ {q a} → enter (capprox K n (shareˢ (x k) (counted (framed k))) ρ₀) P q (out a) → T (not (undone a))
          → Σ (IE B) λ a₀ → FrP q (out a₀) × T (not (undone a₀))
-    peel {a = a} r nu =
-      let r₁ = conn-out (capprox K n empty ρ₀) (λ h → capprox K n (connect (Sh k) (counted (framed k))) (h ∷ ρ₀)) P r
-          r₂ = conn-out (capprox K n (Sh k) ρ₁P) (λ h → capprox K n (counted (framed k)) (h ∷ ρ₁P)) (P ⊕ [ ix 0 ]) r₁
-          (y , sv , ya) = map-out′ proj₂ (Op.scan laneStep z₀ (capprox K n (framed k) ρ₂P)) BP r₂
-          (s₀ , a₀ , fa , eq) = scan-out laneStep z₀ (capprox K n (framed k) ρ₂P) BP sv
-      in a₀ , fa , subst (λ b → T (not b)) (tell-undone (proj₁ s₀) a₀)
-                     (subst (λ z → T (not (undone z))) (trans ya (cong proj₂ eq)) nu)
+    peel {a = a} (ES.Connecting.body (ES.Connecting.body r , _) , _) nu =
+      map-out′ proj₂ (Op.scan laneStep z₀ (capprox K n (framed k) ρ₂P)) BP r |>′ λ (y , sv , ya) →
+      scan-out laneStep z₀ (capprox K n (framed k) ρ₂P) BP sv |>′ λ (s₀ , a₀ , fa , eq) →
+      a₀ , fa , subst (λ b → T (not b)) (tell-undone (proj₁ s₀) a₀)
+                  (subst (λ z → T (not (undone z))) (trans ya (cong proj₂ eq)) nu)
 
     -- The second part reads the share, whose rows are its children's.
     h₂-u : ∀ {s v a} → enter (ES.hot (Proper σ₂P)) s v (out a) → T (undone a)

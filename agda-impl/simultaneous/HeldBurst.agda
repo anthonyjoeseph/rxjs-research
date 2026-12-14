@@ -26,7 +26,7 @@ open import Data.List.Properties using (reverse-++; reverse-involutive)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈-concat⁺′)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe using (Maybe; just)
 open import Data.Nat using (ℕ; s≤s; z≤n)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
@@ -34,7 +34,7 @@ open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
 open import Relation.Nullary using (¬_)
 
-open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; connected; of)
+open import Tree using (Obs; FlatOp; switchᶠ; connected; of)
 open import denotation.Position using (Pos; ix; sub; last; root; _≟ᵖ_; _⊕_; _∙_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Den; DenEnv; Ev; hot; enter; out; end; skip; pin; Few; Work; Superseded; _≺_; _≼_; at-out;
@@ -65,7 +65,7 @@ open import simultaneous.HeldLaneRoutes using (module LaneRoutes; cut-switch)
 open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.LaneLayers using (Under; done-of; under-⊕; under-refl; under-trans; under-ext; under-≺; under-last)
 import simultaneous.LaneStart as LaneStart
-open import simultaneous.LaneStart using (laneAt)
+open import simultaneous.LaneStart using (laneAt; mm-eq; sv-eq)
 import simultaneous.BurstFew as BurstFew
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; laneSrc; laneˢ; shareˢ; counted; framed; undone; Input; each)
@@ -96,14 +96,6 @@ inst-le {k} {v} {q} kv vq with triⁱ (instantOf k) (instantOf v)
 
 module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B) (ρ : DenEnv Θ) where
   open LaneStart using (module C)
-
-  sv-eq : ∀ m → (λ k → ev m (shareˢ (laneSrc ρ′ o k) (counted (framed k))) ρ) ≡ C.Sv ρ′ o ρ m
-  sv-eq nothing  = refl
-  sv-eq (just _) = refl
-
-  mm-eq : ∀ m → ev m (Tree.flatMap (mergeᶠ nothing) (λ k → shareˢ (laneSrc ρ′ o k) (counted (framed k))) (of (lanePart ∷ burstPart ∷ []))) ρ ≡ C.MM ρ′ o ρ m
-  mm-eq nothing  = refl
-  mm-eq (just _) = refl
 
   -- A failing value of the parts' merge lies past everything under its
   -- lane part's frame's first value.
@@ -149,15 +141,12 @@ module CombBurst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   E₄ : DenEnv (IE B ∷ IE A ∷ ⊤ ∷ Δ)
   E₄ = hot σ₂ ∷ hot σ₁ ∷ env₀
 
-  ρ⁴ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ ⊤ ∷ IE B ∷ IE A ∷ ⊤ ∷ Δ
-  ρ⁴ i = there (there (there (there (ρ i))))
-
-  module LC (a : A) = LaneStart.C ρ⁴ (f a) E₄ m
+  module LC (a : A) = LaneStart.C (λ i → there (there (there (there (ρ i))))) (f a) E₄ m
 
   -- A lane's denotation, as the lane-start module spells it.
   lane≡ : ∀ a → fL a ≡ LC.LaneD a
-  lane≡ a = LaneStart.lane-eq ρ⁴ (f a) E₄ m
-  module BA (a : A) (s′ : Pos) = BurstFew.BurstAt ρ⁴ (f a) E₄ m s′
+  lane≡ a = LaneStart.lane-eq (λ i → there (there (there (there (ρ i))))) (f a) E₄ m
+  module BA (a : A) (s′ : Pos) = BurstFew.BurstAt (λ i → there (there (there (there (ρ i))))) (f a) E₄ m s′
 
   Q : Pos
   Q = p₀₀ ⊕ [ ix 1 ]
@@ -245,6 +234,15 @@ module CombBurst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     let (yd , kd , n , ld , ydd) = done-before xo rn (λ ct → nc (cutat-up op fL RO dv ct)) (end-σ rd)
     in nd ld (≺-trans {yd} {d} {_} ydd dv)
 
+  -- A lane's merge of its two parts shows its rows.
+  sv-shows : ∀ a₀ sL → Ok (Hots E₄) sL → Shows (Merge.JoinT (LC.Sv a₀) (enter (Op.of (lanePart ∷ burstPart ∷ [])) sL))
+  sv-shows a₀ sL oks = subst (λ F → Shows (Merge.JoinT F (enter (Op.of (lanePart ∷ burstPart ∷ [])) sL))) (sv-eq (λ i → there (there (there (there (ρ i))))) (f a₀) E₄ m) shows-ev′
+    where
+      shows-ev′ : Shows (Merge.JoinT (λ k → ev m (shareˢ (laneSrc (λ i → there (there (there (there (ρ i))))) (f a₀) k) (counted (framed k))) E₄) (enter (Op.of (lanePart ∷ burstPart ∷ [])) sL))
+      shows-ev′ = k-shows λ n′ → SJ.Flat.sk-merge {n = n′} (Op.of (lanePart ∷ burstPart ∷ [])) (λ k → ev m (shareˢ (laneSrc (λ i → there (there (there (there (ρ i))))) (f a₀) k) (counted (framed k))) E₄) (of-inv _)
+        (λ k → inv-ev m (shareˢ (laneSrc (λ i → there (there (there (there (ρ i))))) (f a₀) k) (counted (framed k))) E₄ g₂) sL oks (sk-of _ sL)
+        (λ k s′ ok′ → shows-k (shows-ev m (shareˢ (laneSrc (λ i → there (there (there (there (ρ i))))) (f a₀) k) (counted (framed k))) E₄ g₂ s′ ok′))
+
   -- A switch cuts no row under its lane's subscription.
   module Run {q₀ a₀ c x} (xo : RO q₀ (out a₀)) (rn : RV.Runs op q₀) (l : RV.Lane op q₀ a₀ c (out x)) where
     LAt = lane-at op ROd fL Id If Q okQ xo l
@@ -271,7 +269,7 @@ module CombBurst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     fromL {k} {e} = subst (λ d → enter d sL k e) (lane≡ a₀)
 
     ivMM : InvAt (Hots E₄) sL (enter (LC.MM a₀) sL)
-    ivMM = subst (λ d → InvAt (Hots E₄) sL (enter d sL)) (mm-eq ρ⁴ (f a₀) E₄ m) (inv-ev m (Tree.flatMap (mergeᶠ nothing) (λ k → shareˢ (laneSrc ρ⁴ (f a₀) k) (counted (framed k))) (of (lanePart ∷ burstPart ∷ []))) E₄ g₂ sL oks)
+    ivMM = subst (λ d → InvAt (Hots E₄) sL (enter d sL)) (mm-eq (λ i → there (there (there (there (ρ i))))) (f a₀) E₄ m) (inv-ev m (LaneStart.MMo (λ i → there (there (there (there (ρ i))))) (f a₀) E₄) E₄ g₂ sL oks)
 
     module TB = TakeBack true undone (LC.MM a₀) sL ivMM
 
@@ -297,7 +295,7 @@ module CombBurst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   module Start {q₀ a₀ c n} (xo : RO q₀ (out a₀)) (rn : RV.Runs op q₀) (l : RV.Lane op q₀ a₀ c (out (instEmit (mark laneStart) n))) where
     open Run xo rn l
 
-    LSR = LaneStart.lane-start-row ρ⁴ (f a₀) E₄ m sL
+    LSR = LaneStart.lane-start-row (λ i → there (there (there (there (ρ i))))) (f a₀) E₄ m sL
 
     c≡ : c ≡ LC.startAt a₀ sL
     c≡ = start-once xo l (back (proj₁ LSR) (under-ext sL (proj₂ LSR)))
@@ -327,10 +325,7 @@ module CombBurst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     start-below w = ≺-trans {c ⊕ [ sub w ]} {sL ⊕ [ ix 1 ]} {Eb} (under-≺ sL (s≤s z≤n) (under-⊕ uc (sub w))) (under-ext (sL ⊕ [ ix 1 ]) u-R)
 
     mm-shows : Shows (Merge.JoinT (LC.Sv a₀) (enter (Op.of (lanePart ∷ burstPart ∷ [])) sL))
-    mm-shows = subst (λ F → Shows (Merge.JoinT F (enter (Op.of (lanePart ∷ burstPart ∷ [])) sL))) (sv-eq ρ⁴ (f a₀) E₄ m)
-      (k-shows λ n′ → SJ.Flat.sk-merge {n = n′} (Op.of (lanePart ∷ burstPart ∷ [])) (λ k → ev m (shareˢ (laneSrc ρ⁴ (f a₀) k) (counted (framed k))) E₄) (of-inv _)
-        (λ k → inv-ev m (shareˢ (laneSrc ρ⁴ (f a₀) k) (counted (framed k))) E₄ g₂) sL oks (sk-of _ sL)
-        (λ k s′ ok′ → shows-k (shows-ev m (shareˢ (laneSrc ρ⁴ (f a₀) k) (counted (framed k))) E₄ g₂ s′ ok′)))
+    mm-shows = sv-shows a₀ sL oks
 
     module Shown {q} (sh : Shows₃ q) (F₃ : Few₃ q) (cq : instantOf c ≺ⁱ instantOf q) where
       -- Its rows in its start's instant lie before the source value.
@@ -384,7 +379,7 @@ module CombBurst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
         let r′ = toL (TB.up (TB.fail xf nkf nFf tt))
             (kd , nd , b≡) = done-of b nkf
             cf : (c ⊕ [ sub w ]) ≺ fv
-            cf = fail-past ρ⁴ (f a₀) E₄ m sL xf nkf (under-⊕ uc-fr (sub w))
+            cf = fail-past (λ i → there (there (there (there (ρ i))))) (f a₀) E₄ m sL xf nkf (under-⊕ uc-fr (sub w))
             fEb = ≼-≺-≺ {fv} {f₀} {Eb} ff₀ f₀Eb
             f-inst : instantOf fv ≡ instantOf (c ⊕ [ sub w ])
             f-inst = sandwich {c ⊕ [ sub w ]} {fv} {Eb} cf fEb (trans eb-c (sym (inst-⊕ c [ sub w ])))

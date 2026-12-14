@@ -97,10 +97,20 @@ g x with lemma x                  -- only destructures a Σ / splits a ⊎: pays
 ... | (r , d) = …
 ```
 ```agda
-f c = helper (agrees c)           -- or a non-dependent eliminator: maybe′, [_,_]′
+f c = helper (agrees c)           -- or a non-dependent eliminator, scrutinee FIRST
 g x = let (r , d) = lemma x in …  -- refl / Dec / indexed constructor: match in a small helper
 ```
 Nothing gets abstracted over the context, so nothing gets normalised.
+
+```agda
+[ (λ x → … proj₁ x …) , (λ y → …) ]′ (anat r)   -- arms checked before the scrutinee types them
+let (a , b) = E₁ ; (c , d) = E₂ a ; … in …       -- each projection re-elaborates the chain above it
+```
+```agda
+case anat r of [ (λ x → …) , (λ y → …) ]′        -- or a local eliminator taking the row first
+E₁ |>′ λ (a , b) → …                             -- one let per value, never a chain
+```
+Measured: the first, 10–20 s per arm pair; the second, 12 s → past 20 min.
 
 ### A deep `with` charges every term in its branches
 
@@ -117,6 +127,18 @@ f … with a … | b … | c …
 Profile names `Typing.OccursCheck`, not the `with`. Clause binders in the signature's
 order; implicits the unifier can't invert, passed at the call.
 
+```agda
+… with ∈-∃++ i
+... | u , v , refl = … where absurd : … ; absurd refl ()   -- 12–17 s for two trivial clauses
+quiet with outRows … tl in eq                              -- abstracts a big normal form out of the goal
+```
+```agda
+… = split (∈-∃++ i) where split (u , v , eq) = … subst … eq …   -- equation kept abstract
+absurd : … ; absurd refl ()        -- generic, at module level: free
+quiet = none _ refl ; none : ∀ ys → outRows … tl ≡ ys → ys ≡ []   -- match the free ys
+```
+Measured: one module 130 s → 91 s; ten listed definitions under budget.
+
 ### A transparent definition unfolds into its consumers
 
 ```agda
@@ -132,17 +154,53 @@ opaque
 Opaque names compare by argument, so two spellings of one program meet cheaply; a
 consumer that only passes the value on never notices.
 
-### Re-spelling an implicit-Π argument
+```agda
+lane-eq nothing = refl   -- ev m (laneˢ x) ρ ≡ Op.takeWhile … MM: whnf's both into Den lambdas
+f nothing … = core nothing … r   -- per-m clause: `ev` reduces, every argument unfolds
+```
+```agda
+ev-tw nothing i p T ρ = refl                      -- one per former, the subtree a variable
+lane-eq m = trans (ev-tw m … MMo ρ) (cong … (mm-eq m))   -- mismatch meets once, at the leaves
+f m … = f-at m (h₁-eq m P) …   -- m abstract; f-at m refl … = core m …
+```
+`Den` is a function type: a whole-program `refl` between spellings unfolds every operator.
+With `m` a variable `ev m` is stuck, so conversion compares arguments.
+
+```agda
+lx = lane-x … (R.adm (valRec N v)) …     -- projection → valRec's where-proof → unfolds, both sides
+x : Same CT.rel′ …                       -- consumer says `flat-core … op`: two records unfold
+field lane≡ : lane ≡ to-lane … (Ls …)    -- over the record's own variables: heap exhausted
+```
+```agda
+valAd N x = …   -- the record's facts named at module level; valRec builds from them
+lx = lane-x … (P.valAd N x) …            -- the same name on both sides: compared by argument
+x : Same (flat-core … op) …              -- the consumer's spelling
+```
+Measured: `lx` 22 s → under 2 s; the `flat-core` spelling took the concat case from 15 s to under 2 s.
+
+```agda
+peel r = … (conn-out s F p (conn-out s′ F′ p′ r))   -- s, F re-elaborated in the term: whole program unfolds
+peel r = … (share-id K n (x k) b ρ P r)            -- even a generic identity over the same program
+```
+```agda
+peel (Connecting.body (Connecting.body r , _) , _) = …   -- indices come from r's own reduct
+```
+Measured: `peel` 22 s → 3 s; the identity alone cost 12 s.
+
+### Re-spelling a renaming argument
 
 ```agda
 f : … elab ρ (flatMap op f s) …           -- ρ : ∀ {X} → X ∈ Γ → X ∈ Δ
 f = conn⁴ … (elab ρ (flatMap op f s)) …   -- ρ arrives eta-expanded: no syntactic match,
                                          -- conversion unfolds the elaboration and denotation
+ρ⁴ i = there (there (there (there (ρ i))))   -- upstream wrote the λ inline: every lemma at ρ⁴
 ```
 ```agda
 f = conn⁴ … (elab _ (flatMap op f s)) …   -- or leave it to refl; ρ comes from the goal
+lemma (λ i → there (there (there (there (ρ i))))) …   -- the upstream module's spelling, verbatim
 ```
 Unification copies the goal's spelling; nothing unfolds. `opaque` and `NOT_PROJECTION_LIKE` don't help.
+Measured: a named renaming against the inline one, 25 s → 3 s for a single consumer.
 
 ### A big closed numeral meets a variable
 

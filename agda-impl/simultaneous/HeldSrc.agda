@@ -68,7 +68,7 @@ open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Instants using (_≺ⁱ_; ≺-instant; instant-≺; frame-least; btw)
 open import simultaneous.OwnEnds using (module OwnEnds)
 open import denotation.Read using (Visible; After; cursor; Run; loud) renaming (_∷_ to _∷ᴿ_)
-open import Function using (Equivalence)
+open import Function using (Equivalence; _|>′_)
 open import Data.Bool using (true; false)
 open import simultaneous.Project using (run-prefix)
 import denotation.Read as Run
@@ -371,6 +371,20 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   I-fed : InvAt (Hots env′) P (enter (Op.flatMap (mergeᶠ nothing) (λ b → ev m (fed tk b) env′) (Op.of (true ∷ false ∷ []))) P)
   I-fed = subst (λ d → InvAt (Hots env′) P (enter d P)) (fed-op tk env′ m) (inv-ev m (Fed tk env′) env′ g₃ P ok₃)
 
+  -- THE SOURCE SHOWS, LEVEL BY LEVEL: the take, the merges of its feeds,
+  -- the trackers' bounded feed.
+  shM4 : Shows OE.M4.JoinT
+  shM4 = k-shows λ n → FM4.sk-merge n
+
+  shB3 : Shows OE.B3.JoinT
+  shB3 = k-shows λ n → FB3.Bnd.sk-bounded n 1
+
+  shM2 : Shows OE.M2.JoinT
+  shM2 = k-shows λ n → FM2.sk-merge n
+
+  shTW : Shows OE.TW.TakeT
+  shTW = k-shows λ n → Take.sk-takeT false going (Op.flatMap (mergeᶠ nothing) (λ b → ev m (fed tk b) env′) (Op.of (true ∷ false ∷ []))) P I-fed (sk-trunc (FM2.sk-merge n))
+
   sh-σ₃ : Shows σ₃
   sh-σ₃ = proper-shows {t = enter (ev m real (hot σ₂ ∷ hot σ₁ ∷ env₀)) (p₀₀ ⊕ [ ix 1 ])} (shows-ev m real (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂ (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂))
 
@@ -384,14 +398,13 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   lane-shown : ∀ {y e q a} → σ₃ y e → LS.M′ q (out a) → (y ⊕ [ sub LS.J ]) ≼ q
              → ¬ ¬ Σ Pos λ z → Σ (Ev (Maybe (Input B))) λ e″ → LS.M′ z e″ × Step (y ⊕ [ sub LS.J ]) z × z ≼ q
                × (∀ {x} → e ≡ out x → z ≡ y ⊕ [ sub LS.J ] × e″ ≡ out (Ln x))
-  lane-shown ry mq = LS.Rows.Shown.shown′ LS.dpast (k-shows λ n → FM4.sk-merge n) (k-shows λ n → FB3.Bnd.sk-bounded n 1) (k-shows λ n → FM2.sk-merge n)
-    (k-shows λ n → Take.sk-takeT false going (Op.flatMap (mergeᶠ nothing) (λ b → ev m (fed tk b) env′) (Op.of (true ∷ false ∷ []))) P I-fed (sk-trunc (FM2.sk-merge n))) (λ r → proj₂ (InvAt.pinned I-fed r)) mq (LS.dshow sh-σ₃) ry
+  lane-shown ry mq = LS.Rows.Shown.shown′ LS.dpast shM4 shB3 shM2 shTW (λ r → proj₂ (InvAt.pinned I-fed r)) mq (LS.dshow sh-σ₃) ry
 
   -- NO SOURCE VALUE LIES UNDER A LANE'S ROW before where the source's
   -- reader joins it: a lane's value lies one `sub J` below its own row,
   -- and the rest one `sub` below a hot no lane row lies over.
   lane-under : ∀ {y e q a} → σ₃ y e → LS.M′ q (out a) → y ≺ q → (y ⊕ [ sub LS.J ]) ≼ q
-  lane-under {y} {e} {q} {a} ry mq yq qJ = go a mq yq qJ
+  lane-under {y} {e} {q} {a} ry mq yq qJ = lane-go a mq yq qJ
     where
       J = LS.J
       ⊑q : ∀ {q′} → y ≺ q′ → q′ ≺ (y ⊕ [ sub J ]) → y ⊑ q′
@@ -400,19 +413,24 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       apart {c = c} hc refl lt lt′ with ⊑-snoc c (⊑q lt lt′)
       ... | inj₁ yc = proj₂ (ok-step p₀₀ ok₂) hc (InvAt.world I₃ (proj₁ ry)) (⊑-inside yc)
       ... | inj₂ eq = ≺-irrefl {y} (subst (y ≺_) (sym eq) lt)
-      go : ∀ {q′} a′ → LS.M′ q′ (out a′) → y ≺ q′ → q′ ≺ (y ⊕ [ sub J ]) → ⊥
-      go nothing r _ _ = ev-none m _ env′ P (toM r)
-      go (just (inj₂ x)) r lt lt′ with watch-lead (toM r) (⊑q lt lt′)
-      ... | inj₁ yS = ⊑-≼ {y} {Sw} yS (subst (_≺ y) (sym (⊕-assoc P [ ix 0 ] [ ix 1 ])) (lanes-past (ix 0 ∷ ix 1 ∷ []) ry))
-      ... | inj₂ (inj₁ aP) = anc-apart (proj₁ ok₂) aP (world-anc (InvAt.world I₃ (proj₁ ry)))
-      ... | inj₂ (inj₂ (_ , hh , yh)) = proj₂ (ok-step p₀₀ ok₂) (inj₂ (inj₂ (inj₂ hh))) (InvAt.world I₃ (proj₁ ry)) (⊑-inside yh)
-      go (just (inj₁ (outerB , x))) r lt lt′ = let (_ , _ , _ , σc , _ , eq) = outer-sent (toM r) in apart (inj₂ (inj₁ (_ , σc))) eq lt lt′
-      go (just (inj₁ (closeB , x))) r lt lt′ = let (_ , _ , σc , eq) = close-sent (toM r) in apart (inj₁ (_ , σc)) eq lt lt′
-      go (just (inj₁ (laneB , x))) r lt lt′ with LS.split r
-      ... | _ , refl , y′ , refl , ry′ , _ with ⊑-snoc y′ (⊑q lt lt′)
-      ...   | inj₂ eq = ≺-irrefl {y} (subst (y ≺_) (sym eq) lt)
-      ...   | inj₁ ([] , refl) = ≺-irrefl {(y ⊕ []) ⊕ [ sub J ]} (subst (λ z → ((y ⊕ []) ⊕ [ sub J ]) ≺ (z ⊕ [ sub J ])) (sym (⊕-identityʳ y)) lt′)
-      ...   | inj₁ (l ∷ ws , refl) = Lawful.flat L₃ ry ry′
+      -- a lane row's own: its value one `sub J` below the row.
+      own : ∀ y′ {q′ x₀} → q′ ≡ y′ ⊕ [ sub J ] → σ₃ y′ (out x₀) → y ≺ q′ → q′ ≺ (y ⊕ [ sub J ]) → ⊥
+      own y′ refl ry′ lt lt′ with ⊑-snoc y′ (⊑q lt lt′)
+      ... | inj₂ eq = ≺-irrefl {y} (subst (y ≺_) (sym eq) lt)
+      ... | inj₁ ([] , refl) = ≺-irrefl {(y ⊕ []) ⊕ [ sub J ]} (subst (λ z → ((y ⊕ []) ⊕ [ sub J ]) ≺ (z ⊕ [ sub J ])) (sym (⊕-identityʳ y)) lt′)
+      ... | inj₁ (l ∷ ws , refl) = Lawful.flat L₃ ry ry′
+      lane-own : ∀ {q′ x} → LS.M′ q′ (out (just (inj₁ (laneB , x)))) → y ≺ q′ → q′ ≺ (y ⊕ [ sub J ]) → ⊥
+      lane-own r lt lt′ = LS.split r |>′ λ (_ , _ , y′ , eq , ry′ , _) → own y′ eq ry′ lt lt′
+      lane-go : ∀ {q′} a′ → LS.M′ q′ (out a′) → y ≺ q′ → q′ ≺ (y ⊕ [ sub J ]) → ⊥
+      lane-go nothing r _ _ = ev-none m _ env′ P (toM r)
+      lane-go (just (inj₂ x)) r lt lt′ =
+        [ (λ yS → ⊑-≼ {y} {Sw} yS (subst (_≺ y) (sym (⊕-assoc P [ ix 0 ] [ ix 1 ])) (lanes-past (ix 0 ∷ ix 1 ∷ []) ry)))
+        , [ (λ aP → anc-apart (proj₁ ok₂) aP (world-anc (InvAt.world I₃ (proj₁ ry))))
+          , (λ (_ , hh , yh) → proj₂ (ok-step p₀₀ ok₂) (inj₂ (inj₂ (inj₂ hh))) (InvAt.world I₃ (proj₁ ry)) (⊑-inside yh)) ]′ ]′
+          (watch-lead (toM r) (⊑q lt lt′))
+      lane-go (just (inj₁ (outerB , x))) r lt lt′ = let (_ , _ , _ , σc , _ , eq) = outer-sent (toM r) in apart (inj₂ (inj₁ (_ , σc))) eq lt lt′
+      lane-go (just (inj₁ (closeB , x))) r lt lt′ = let (_ , _ , σc , eq) = close-sent (toM r) in apart (inj₁ (_ , σc)) eq lt lt′
+      lane-go (just (inj₁ (laneB , x))) r lt lt′ = lane-own r lt lt′
 
   -- THE HOT ROWS UNDER AN OUTER ROW: itself, or the closer's, under one of
   -- its `sub`s naming a position at or past any `Q` at or before the
@@ -453,7 +471,7 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- the closer and the lanes reach inside an outer row only by joining it
   -- past their own subscriptions, so past `J`; a tracker, never.
   outer-under : ∀ {y e q a} → σ₁ y e → OS.M′ q (out a) → y ≺ q → (y ⊕ [ sub OS.J ]) ≼ q
-  outer-under {y} {e} {q} {a} ry mq yq qJ = go a mq yq qJ
+  outer-under {y} {e} {q} {a} ry mq yq qJ = outer-go a mq yq qJ
     where
       J q₀ Y : Pos
       J  = OS.J
@@ -504,27 +522,30 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       apart : ∀ {q′ c′ w} → Hots env₀ c′ → q′ ≡ c′ ⊕ [ sub w ] → y ≺ q′ → q′ ≺ Y → ⊥
       apart {c′ = c′} {w} hc refl lt lt′ = env-apart hc (lead {c′} {w} lt lt′)
 
-      go : ∀ {q′} a′ → OS.M′ q′ (out a′) → y ≺ q′ → q′ ≺ Y → ⊥
-      go nothing r _ _ = ev-none m _ env′ P (toM r)
-      go (just (inj₂ x)) r lt lt′ with watch-lead (toM r) (⊑q lt lt′)
-      ... | inj₁ yS = ⊑-≼ {y} {Sw} yS (≺-trans {Sw} {q₀} {y} (subst (_≺ q₀) (sym (⊕-assoc P [ ix 0 ] [ ix 1 ])) (P≺q₀ (ix 0 ∷ ix 1 ∷ [])))
-                        (≺-trans {q₀} {p₀ ⊕ [ ix 1 ]} {y} q₀≺s₂ (≺-trans {p₀ ⊕ [ ix 1 ]} {c ⊕ [ ix 1 ]} {y} s₂≺c₁ (σ₁-after ry))))
-      ... | inj₂ (inj₁ aP) = anc-apart (proj₁ ok₀′) (anc-trans (up (up self (plain plain-ix refl)) (plain plain-ix refl)) aP) (world-anc (InvAt.world I₁ (proj₁ ry)))
-      ... | inj₂ (inj₂ (_ , hh , yh)) = env-apart (inj₂ hh) yh
-      go (just (inj₁ (laneB , x))) r lt lt′ = let (_ , _ , σc , eq) = lane-sent (toM r) in sent eq (in-σ₃ σc) lt lt′
-      go (just (inj₁ (closeB , x))) r lt lt′ = let (_ , _ , σc , eq) = close-sent (toM r) in sent eq (in-σ₂ q₀ q₀≼s₂ σc) lt lt′
-      go (just (inj₁ (outerB , x))) r lt lt′ with OS.split r
-      ... | _ , refl , y′ , refl , ry′ , _ with ⊑-snoc y′ (⊑q lt lt′)
-      ...   | inj₂ eq = ≺-irrefl {y} (subst (y ≺_) (sym eq) lt)
-      ...   | inj₁ ([] , refl) = ≺-irrefl {(y ⊕ []) ⊕ [ sub J ]} (subst (λ z → ((y ⊕ []) ⊕ [ sub J ]) ≺ (z ⊕ [ sub J ])) (sym (⊕-identityʳ y)) lt′)
-      ...   | inj₁ (l ∷ ws , refl) = Lawful.flat L₁ ry ry′
+      -- an outer row's own: its value one `sub J` below the row.
+      own : ∀ y′ {q′ x₀} → q′ ≡ y′ ⊕ [ sub J ] → σ₁ y′ (out x₀) → y ≺ q′ → q′ ≺ Y → ⊥
+      own y′ refl ry′ lt lt′ with ⊑-snoc y′ (⊑q lt lt′)
+      ... | inj₂ eq = ≺-irrefl {y} (subst (y ≺_) (sym eq) lt)
+      ... | inj₁ ([] , refl) = ≺-irrefl {(y ⊕ []) ⊕ [ sub J ]} (subst (λ z → ((y ⊕ []) ⊕ [ sub J ]) ≺ (z ⊕ [ sub J ])) (sym (⊕-identityʳ y)) lt′)
+      ... | inj₁ (l ∷ ws , refl) = Lawful.flat L₁ ry ry′
+
+      outer-go : ∀ {q′} a′ → OS.M′ q′ (out a′) → y ≺ q′ → q′ ≺ Y → ⊥
+      outer-go nothing r _ _ = ev-none m _ env′ P (toM r)
+      outer-go (just (inj₂ x)) r lt lt′ =
+        [ (λ yS → ⊑-≼ {y} {Sw} yS (≺-trans {Sw} {q₀} {y} (subst (_≺ q₀) (sym (⊕-assoc P [ ix 0 ] [ ix 1 ])) (P≺q₀ (ix 0 ∷ ix 1 ∷ [])))
+                    (≺-trans {q₀} {p₀ ⊕ [ ix 1 ]} {y} q₀≺s₂ (≺-trans {p₀ ⊕ [ ix 1 ]} {c ⊕ [ ix 1 ]} {y} s₂≺c₁ (σ₁-after ry)))))
+        , [ (λ aP → anc-apart (proj₁ ok₀′) (anc-trans (up (up self (plain plain-ix refl)) (plain plain-ix refl)) aP) (world-anc (InvAt.world I₁ (proj₁ ry))))
+          , (λ (_ , hh , yh) → env-apart (inj₂ hh) yh) ]′ ]′
+          (watch-lead (toM r) (⊑q lt lt′))
+      outer-go (just (inj₁ (laneB , x))) r lt lt′ = let (_ , _ , σc , eq) = lane-sent (toM r) in sent eq (in-σ₃ σc) lt lt′
+      outer-go (just (inj₁ (closeB , x))) r lt lt′ = let (_ , _ , σc , eq) = close-sent (toM r) in sent eq (in-σ₂ q₀ q₀≼s₂ σc) lt lt′
+      outer-go (just (inj₁ (outerB , x))) r lt lt′ = OS.split r |>′ λ (_ , _ , y′ , eq , ry′ , _) → own y′ eq ry′ lt lt′
 
   -- AN OUTER ROW BEFORE A SOURCE VALUE IS SHOWN, at most a step down.
   outer-shown : ∀ {y e q a} → σ₁ y e → OS.M′ q (out a) → (y ⊕ [ sub OS.J ]) ≼ q
               → ¬ ¬ Σ Pos λ z → Σ (Ev (Maybe (Input B))) λ e″ → OS.M′ z e″ × Step (y ⊕ [ sub OS.J ]) z × z ≼ q
                 × (∀ {x} → e ≡ out x → z ≡ y ⊕ [ sub OS.J ] × e″ ≡ out (OS.g x))
-  outer-shown ry mq = OS.Rows.Shown.shown′ OS.dpast (k-shows λ n → FM4.sk-merge n) (k-shows λ n → FB3.Bnd.sk-bounded n 1) (k-shows λ n → FM2.sk-merge n)
-    (k-shows λ n → Take.sk-takeT false going (Op.flatMap (mergeᶠ nothing) (λ b → ev m (fed tk b) env′) (Op.of (true ∷ false ∷ []))) P I-fed (sk-trunc (FM2.sk-merge n))) (λ r → proj₂ (InvAt.pinned I-fed r)) mq (OS.dshow sh-σ₁) ry
+  outer-shown ry mq = OS.Rows.Shown.shown′ OS.dpast shM4 shB3 shM2 shTW (λ r → proj₂ (InvAt.pinned I-fed r)) mq (OS.dshow sh-σ₁) ry
 
   module LN = LS.Next lane-shown lane-under
   module ON = OS.Next outer-shown outer-under
@@ -682,8 +703,7 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
              × (∀ {c} → enter (ev m (closer {B = B}) (hot σ₁ ∷ env₀)) (p₀ ⊕ [ ix 1 ]) c end → z₁ ≺ c))
          → ¬ ¬ Σ Pos λ z → Σ Pos λ n → M z (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) × z ≺ (q ⊕ [ last ])
       go (z₁ , _ , r₁ , aft) ¬g =
-        CS.Rows.Shown₀.shown-before CS.dpast (k-shows λ n → FM4.sk-merge n) (k-shows λ n → FB3.Bnd.sk-bounded n 1) (k-shows λ n → FM2.sk-merge n)
-          (k-shows λ n → Take.sk-takeT false going (Op.flatMap (mergeᶠ nothing) (λ b → ev m (fed tk b) env′) (Op.of (true ∷ false ∷ []))) P I-fed (sk-trunc (FM2.sk-merge n)))
+        CS.Rows.Shown₀.shown-before CS.dpast shM4 shB3 shM2 shTW
           (λ r → proj₂ (InvAt.pinned I-fed r)) nf few (CS.dshow sh-σ₂) (r₁ , λ sc → ≺→≼ {z₁} {_} (aft sc)) zq
           λ (z , e″ , m′ , _ , z≼q , pr) → fin m′ z≼q (pr refl)
         where
@@ -726,9 +746,7 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
           shown : Z ≼ v → ⊥
           shown zv with ≼-split {Z} {v} zv
           ... | inj₂ eq = ¬g (Z , zy′ , inj₁ (subst (v ≼_) (sym eq) (≼-refl {v})))
-          ... | inj₁ lt = CS.Rows.Shown₀.shown-before CS.dpast (k-shows λ n → FM4.sk-merge n) (k-shows λ n → FB3.Bnd.sk-bounded n 1)
-            (k-shows λ n → FM2.sk-merge n)
-            (k-shows λ n → Take.sk-takeT false going (Op.flatMap (mergeᶠ nothing) (λ b → ev m (fed tk b) env′) (Op.of (true ∷ false ∷ []))) P I-fed (sk-trunc (FM2.sk-merge n)))
+          ... | inj₁ lt = CS.Rows.Shown₀.shown-before CS.dpast shM4 shB3 shM2 shTW
             (λ r → proj₂ (InvAt.pinned I-fed r)) nf fv (CS.dshow sh-σ₂) (r₁ , λ sc → ≺→≼ {z₁} {_} (aft sc)) lt
             λ (_ , _ , m′ , _ , _ , pr) → case lt (pr refl) m′
 
@@ -744,14 +762,17 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   ... | a₁ , b₁ , refl with run-tail a₁ (subst (Met M) (++-assoc a₁ _ ((z , e) ∷ r₂)) mt)
   ...   | _ ∷ᴿ rn = run-after rn (∈-++⁺ʳ b₁ (here refl))
 
+  -- Rows past a row leave a run nonempty.
+  past-nonnil : ∀ {X : Set} v {x : X} {r} → v ++ x ∷ r ≡ [] → ⊥
+  past-nonnil []      ()
+  past-nonnil (_ ∷ _) ()
+
   -- No end before a row of the source.
   end-free : ∀ rx₁ {q e rx₂} → Met M (rx₁ ++ (q , e) ∷ rx₂) → ∀ {c} → (c , end) ∈ rx₁ → ⊥
-  end-free rx₁ {q} {e} {rx₂} mx i with ∈-∃++ i
-  ... | u , v , refl = nonnil v (end-last I-M u (subst (Met M) (++-assoc u ((_ , end) ∷ v) _) mx))
+  end-free rx₁ {q} {e} {rx₂} mx {c} i = end-split (∈-∃++ i)
     where
-      nonnil : ∀ v → v ++ (q , e) ∷ rx₂ ≡ [] → ⊥
-      nonnil []      ()
-      nonnil (_ ∷ _) ()
+      end-split : (Σ _ λ u → Σ _ λ v → rx₁ ≡ u ++ [ (c , end) ] ++ v) → ⊥
+      end-split (u , v , eq) = past-nonnil v (end-last I-M u (subst (Met M) (trans (cong (_++ (q , e) ∷ rx₂) eq) (++-assoc u ((c , end) ∷ v) _)) mx))
 
   named : ∀ {q b n} → M q (out (just (inj₁ (b , instEmit (mark begin) n)))) → n ≡ nameOf q
   named x with m-rows x tt

@@ -36,13 +36,13 @@ open import simultaneous.SObs using (lone; Part; lanePart; burstPart; module Ela
 open import simultaneous.InstEmit using (instEmit; mark; value; laneDone; begin; over; stop; outerOpen; outerClose; laneStart; burstEnd; outerDone;
   subscribed; completed)
 open import simultaneous.DenRows using (merge-out; bounded-out; hot-out; each-one)
-open import simultaneous.LaneEndSched using (of-one)
+open import simultaneous.LaneEndSched using (of-one; burst≢lane)
 open import simultaneous.ElabUndone using (Undone; tell-back; tell-undone)
 open import simultaneous.LaneLayers using (under-refl; under-⊕; under-≺)
 open import simultaneous.SpinKit using (lastL; lastL-⊕)
 open import simultaneous.ConcatTwo using (starts₀)
 open import simultaneous.ConcatThree using (module Of3)
-open import simultaneous.LaneStart using (module C; Sh; laneAt; sh-past; pc0-at; pc0-ls; pc0-be; pc0-rows; pc1; pc2; sh-b)
+open import simultaneous.LaneStart using (module C; Sh; laneAt; mm-eq; h₁-eq; sh-past; pc0-at; pc0-ls; pc0-be; pc0-rows; pc1; pc2; sh-b)
 open import simultaneous.LaneDoneRow using (p2→)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; laneSrc; shareˢ; counted; framed; piece; count; tell; undone)
@@ -156,20 +156,29 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
 
     -- A PART'S VALUE, told by its scan: its frame's, the share's left as
     -- it was read.
+    part-told : ∀ k P {y v} c a₀ → tell c a₀ ≡ v
+              → (k ≡ lanePart × enter (H₂ P lanePart) (zOf P) y (out a₀)) ⊎ (lastL y ≡ ix 0 × Quiet a₀)
+              → (k ≡ lanePart × enter (H₂ P lanePart) (zOf P) y (out v)) ⊎ (lastL y ≡ ix 0 × Quiet v)
+    part-told k P c a₀ ea (inj₂ (ly , sa)) = inj₂ (ly , subst Quiet ea (tell-quiet c a₀ sa))
+    part-told k P {y} c a₀ ea (inj₁ (ek , h)) =
+      inj₁ (ek , subst (λ b → enter (H₂ P lanePart) (zOf P) y (out b))
+                   (tell-back c a₀ ea (subst (λ b → T (undone b)) ea (subst T (sym (tell-undone c a₀)) (sh-u m pu (proj₁ (proj₁ (proj₂ (hot-out h))))))))
+                   h)
+
     part : ∀ k P {y v} → enter (Sv k) P y (out v) → (k ≡ lanePart × enter (H₂ P lanePart) (zOf P) y (out v)) ⊎ (lastL y ≡ ix 0 × Quiet v)
-    part k P {y} {v} svr with ct-read k P svr
-    ... | st , a₀ , _ , fa , ea with fr-vis k P fa
-    ...   | inj₂ (ly , sa) = inj₂ (ly , subst Quiet ea (tell-quiet (proj₁ st) a₀ sa))
-    ...   | inj₁ (ek , h) = inj₁ (ek , subst (λ b → enter (H₂ P lanePart) (zOf P) y (out b)) (tell-back (proj₁ st) a₀ ea ua) h)
-      where
-        ua : T (undone v)
-        ua = subst (λ b → T (undone b)) ea (subst T (sym (tell-undone (proj₁ st) a₀)) (sh-u m pu (proj₁ (proj₁ (proj₂ (hot-out h))))))
+    part k P svr =
+      part-told k P (proj₁ (proj₁ (ct-read k P svr))) (proj₁ (proj₂ (ct-read k P svr))) (proj₂ (proj₂ (proj₂ (proj₂ (ct-read k P svr)))))
+        (fr-vis k P (proj₁ (proj₂ (proj₂ (proj₂ (ct-read k P svr))))))
+
+    mm-vis′ : ∀ s {y v}
+            → (Σ Pos λ q → Σ Part λ k → enter (Op.of (lanePart ∷ burstPart ∷ [])) s q (out k) × enter (Sv k) (q ⊕ [ ix 1 ]) y (out v) × (q ⊕ [ ix 1 ]) ≺ y)
+            → enter (H₂ (laneAt s) lanePart) (zOf (laneAt s)) y (out v) ⊎ (lastL y ≡ ix 0 × Quiet v)
+    mm-vis′ s (_ , _ , (at-out , _) , svr , _) = [ (λ (_ , h) → inj₁ h) , inj₂ ]′ (part lanePart (laneAt s) svr)
+    mm-vis′ s (_ , _ , (on-out at-out , _) , svr , _) = [ (λ e → ⊥-elim (burst≢lane (proj₁ e))) , inj₂ ]′ (part burstPart _ svr)
+    mm-vis′ s (_ , _ , (on-out (on-out ()) , _) , _ , _)
 
     mm-vis : ∀ s {y v} → enter MM s y (out v) → enter (H₂ (laneAt s) lanePart) (zOf (laneAt s)) y (out v) ⊎ (lastL y ≡ ix 0 × Quiet v)
-    mm-vis s r with merge-out Sv (Op.of (lanePart ∷ burstPart ∷ [])) s r
-    ... | _ , _ , (at-out , _) , svr , _ = [ (λ (_ , h) → inj₁ h) , inj₂ ]′ (part lanePart (laneAt s) svr)
-    ... | _ , _ , (on-out at-out , _) , svr , _ = [ (λ { (() , _) }) , inj₂ ]′ (part burstPart _ svr)
-    ... | _ , _ , (on-out (on-out ()) , _) , _ , _
+    mm-vis s r = mm-vis′ s (merge-out Sv (Op.of (lanePart ∷ burstPart ∷ [])) s r)
 
 
     -- A FRAME'S `laneDone` IS ITS LANE PART'S THIRD PIECE'S, queued at the
@@ -242,9 +251,10 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
     part-done : ∀ k P {y v} → enter (Sv k) P y (out v) → T (not (undone v))
               → k ≡ lanePart × Σ Pos λ E → enter (ev m (Sh ρ′ o ρ lanePart) (H₁ P ∷ ρ)) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) E end
                   × y ≡ ((E ⊕ [ sub (zOf P) ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ]
-    part-done k P svr nu with ct-read k P svr
-    ... | st , a₀ , _ , fa , ea =
-      fr-done k P fa (subst (λ b → T (not b)) (trans (cong undone (sym ea)) (tell-undone (proj₁ st) a₀)) nu)
+    part-done k P svr nu =
+      fr-done k P (proj₁ (proj₂ (proj₂ (proj₂ (ct-read k P svr)))))
+        (subst (λ b → T (not b)) (trans (cong undone (sym (proj₂ (proj₂ (proj₂ (proj₂ (ct-read k P svr)))))))
+                                         (tell-undone (proj₁ (proj₁ (ct-read k P svr))) (proj₁ (proj₂ (ct-read k P svr))))) nu)
 
     -- A part of the lane's merge reading a `laneDone`: its lane part.
     mm-pick : ∀ s {y v} → T (not (undone v))
@@ -252,8 +262,7 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
             → Σ Pos λ E → enter (ev m (Sh ρ′ o ρ lanePart) (H₁ (laneAt s) ∷ ρ)) ((laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) E end
                 × y ≡ ((E ⊕ [ sub (zOf (laneAt s)) ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ]
     mm-pick s nu (_ , _ , (at-out , _) , svr , _) = proj₂ (part-done lanePart (laneAt s) svr nu)
-    mm-pick s nu (_ , _ , (on-out at-out , _) , svr , _) with proj₁ (part-done burstPart _ svr nu)
-    ... | ()
+    mm-pick s nu (_ , _ , (on-out at-out , _) , svr , _) = ⊥-elim (burst≢lane (proj₁ (part-done burstPart _ svr nu)))
     mm-pick s nu (_ , _ , (on-out (on-out ()) , _) , _ , _)
 
     -- A LANE'S `laneDone`, AHEAD OF ITS TAKE, is its lane part's frame's.
@@ -262,14 +271,27 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
                 × y ≡ ((E ⊕ [ sub (zOf (laneAt s)) ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ]
     mm-done s r nu = mm-pick s nu (merge-out Sv (Op.of (lanePart ∷ burstPart ∷ [])) s r)
 
+  -- At the core's hot, the core's rows, through the one equation of the merge.
+  vis-at : ∀ m → (∀ {t} → Undone (ev m (elab ρ′ o) (hot t ∷ ρ))) → ∀ s {h} → h ≡ C.H₁ ρ′ o ρ m (laneAt s) → ∀ {y v}
+         → enter (ev m (flatMap (mergeᶠ nothing) (λ k → shareˢ (laneSrc ρ′ o k) (counted (framed k))) (of (lanePart ∷ burstPart ∷ []))) ρ) s y (out v)
+         → enter (hot (Proper (enter (ev m (Sh ρ′ o ρ lanePart) (h ∷ ρ)) ((laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 1 ])))) (zOf (laneAt s)) y (out v)
+           ⊎ (lastL y ≡ ix 0 × Quiet v)
+  vis-at m pu s refl {y} {v} r = mm-vis m pu s (subst (λ d → enter d s y (out v)) (mm-eq ρ′ o ρ m) r)
+
+  ld-at : ∀ m → (∀ {t} → Undone (ev m (elab ρ′ o) (hot t ∷ ρ))) → ∀ s {h} → h ≡ C.H₁ ρ′ o ρ m (laneAt s) → ∀ {y v}
+        → enter (ev m (flatMap (mergeᶠ nothing) (λ k → shareˢ (laneSrc ρ′ o k) (counted (framed k))) (of (lanePart ∷ burstPart ∷ []))) ρ) s y (out v)
+        → T (not (undone v))
+        → Σ Pos λ E → enter (ev m (Sh ρ′ o ρ lanePart) (h ∷ ρ)) ((laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) E end
+            × y ≡ ((E ⊕ [ sub (zOf (laneAt s)) ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ]
+  ld-at m pu s refl {y} {v} r nu = mm-done m pu s (subst (λ d → enter d s y (out v)) (mm-eq ρ′ o ρ m) r) nu
+
   -- THE ELABORATED LANE'S VALUES, AHEAD OF ITS TAKE.
   lane-vis : ∀ m → (∀ {t} → Undone (ev m (elab ρ′ o) (hot t ∷ ρ))) → ∀ s {y v}
            → enter (ev m (flatMap (mergeᶠ nothing) (λ k → shareˢ (laneSrc ρ′ o k) (counted (framed k))) (of (lanePart ∷ burstPart ∷ []))) ρ) s y (out v)
            → enter (hot (Proper (enter (ev m (Sh ρ′ o ρ lanePart) (hot (Proper (enter (ev m empty ρ) (laneAt s ⊕ [ ix 1 ]))) ∷ ρ)) ((laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]))))
                (zOf (laneAt s)) y (out v)
              ⊎ (lastL y ≡ ix 0 × Quiet v)
-  lane-vis nothing  pu s r = mm-vis nothing pu s r
-  lane-vis (just n) pu s r = mm-vis (just n) pu s r
+  lane-vis m pu s = vis-at m pu s (h₁-eq ρ′ o ρ m (laneAt s))
 
   -- THE ELABORATED LANE'S `laneDone`, AHEAD OF ITS TAKE: one step under
   -- its frame's reading of its lane part's share's end.
@@ -278,5 +300,4 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
             → T (not (undone v))
             → Σ Pos λ E → enter (ev m (Sh ρ′ o ρ lanePart) (hot (Proper (enter (ev m empty ρ) (laneAt s ⊕ [ ix 1 ]))) ∷ ρ)) ((laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) E end
                 × y ≡ ((E ⊕ [ sub (zOf (laneAt s)) ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ]
-  lane-ld nothing  pu s r nu = mm-done nothing pu s r nu
-  lane-ld (just n) pu s r nu = mm-done (just n) pu s r nu
+  lane-ld m pu s = ld-at m pu s (h₁-eq ρ′ o ρ m (laneAt s))

@@ -21,6 +21,7 @@ import Data.Nat as ℕ
 import Data.Nat.Properties as ℕP
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
+open import Function using (_|>′_)
 open import Data.Unit using (tt)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; subst)
@@ -32,10 +33,9 @@ open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; hot; enter; DenEnv; Ev; out; end; skip; pin; Few; _≼_; _≺_; module Op; module TakeWhile; Truncate)
 open import denotation.Read using (After; Visible; cursor; Run; _∷_)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; ⊑-≼; Shows; _⊑_; ⊕-cancelˡ; ⊕-identityʳ)
+open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; ⊑-≼; _⊑_; ⊕-cancelˡ; ⊕-identityʳ)
 open import denotation.Laws.Modulus using (≼-or-≻; ≺-irrefl; ≼-≺-≺; ≺-≼-≺; ≺→≼; ≼-split; ≺-trans; entered-few; few-ind)
-open import denotation.Laws.Shows using (k-shows; sk-trunc; few-down)
-open import denotation.Laws.ShowsOps using (module Take)
+open import denotation.Laws.Shows using (few-down)
 open import denotation.Laws.Lift using (few-lift)
 open import simultaneous.SObs using (lone; module Elaborate; Flat; closeB; laneB)
 open import simultaneous.InstEmit using (instEmit; mark; outerDone)
@@ -44,7 +44,7 @@ open import simultaneous.Routed using (Held; Early; Placed; nameOf; nm; cnt)
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.Horizon using (sub-between)
-open import simultaneous.HeldComb using (ev; outRows; init; past; inv-past; inv-at; exact-past; lay; laid-in; laid; ended)
+open import simultaneous.HeldComb using (ev; outRows; init; past; inv-past; inv-at; exact-past; lay; laid-in; Laid; laid; ended)
 open import simultaneous.FlatSim using (NoCB; tot)
 open import simultaneous.Layers using (run-tail; run-after; run-has; cursor-in; cursor-++) renaming (run-row to run-row∈)
 open import simultaneous.HeldLim using (run-below)
@@ -123,7 +123,7 @@ module CombWait (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p))
                (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
   open FlatHots m ρ op f s env p
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (m-rows; I-M; module FM2; module FM4; module FB3; module OS; module CS; module LS; I-fed; toM; mq′; outer-count; outer-idle; few-σ₁; close-done; sh-σ₁; sh-σ₃)
+  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (m-rows; I-M; module FM2; module FM4; module FB3; module OS; module CS; module LS; I-fed; toM; mq′; outer-count; outer-idle; few-σ₁; close-done; sh-σ₁; sh-σ₃; shM4; shB3; shM2; shTW)
   open CombReal m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (no-cb; sum-current; done-met-at; src-ends-at; not-after; held-at; parked-at)
   open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (OpenMark; ro-at; Upto)
   open LaneWait m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Caught; lane-idle; lane-end-shut)
@@ -149,10 +149,6 @@ module CombWait (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   Fed′ = enter (Op.flatMap (mergeᶠ nothing) (λ b → ev m (fed tk b) env′) (Op.of (true ∷ false ∷ []))) P
 
   module TW = TakeWhile false going Fed′
-
-  shTW : Shows TW.TakeT
-  shTW = k-shows λ n → Take.sk-takeT false going (Op.flatMap (mergeᶠ nothing) (λ b → ev m (fed tk b) env′) (Op.of (true ∷ false ∷ [])))
-           P I-fed (sk-trunc (FM2.sk-merge n))
 
   -- A FAILURE BEFORE A POSITION HAS A FIRST, no failure before it.
   first-fail : ∀ {w} → TW.Failed w
@@ -239,16 +235,20 @@ module CombWait (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       ... | inj₁ le = few-lift shTW F′ (TW.stop x₁ nk₁ nF₁) le λ m′ → κ′ (later (toM m′) tt (unmet (toM m′)))
 
       -- The source's last row met lies before the failure.
+      aft-at : ∀ {q₁ b₁} → Fed′ q₁ (out b₁) → T (not (going b₁)) → ¬ TW.Failed q₁ → w ≼ (q₁ ⊕ [ last ]) → ∀ c → cursor nothing rx ≡ c → After c q₁
+      aft-at _ _ _ _ nothing _ = tt
+      aft-at {q₁} x₁ nk₁ nF₁ wl (just ℓ) ec =
+        [ (λ qℓ → [ (λ ())
+                  , (λ (_ , ℓ∈) →
+                       sub-between {q₁} {q₁ ⊕ [ last ]} {ℓ} ([ last ] , refl) qℓ (≺→≼ {ℓ} {q₁ ⊕ [ last ]} (≺-≼-≺ {ℓ} {w} {q₁ ⊕ [ last ]} (subst (λ c → After c w) ec aftM) wl)) |>′ λ (zs , ℓ≡) →
+                       ⊥-elim (≺-irrefl {ℓ} (≺-≼-≺ {ℓ} {w} {ℓ} (subst (λ c → After c w) ec aftM)
+                         (subst (w ≼_) (sym (trans ℓ≡ (cong (q₁ ⊕_) (under-fail x₁ nk₁ nF₁ zs (proj₁ (mq′ (proj₁ (run-row∈ met ℓ∈)))) ℓ≡)))) wl)))) ]′
+                  (cursor-in nothing rx ec))
+        , (λ ℓq → ℓq) ]′
+          (≼-or-≻ q₁ ℓ)
+
       aft₁ : ∀ {q₁ b₁} → Fed′ q₁ (out b₁) → T (not (going b₁)) → ¬ TW.Failed q₁ → w ≼ (q₁ ⊕ [ last ]) → After (cursor nothing rx) q₁
-      aft₁ {q₁} x₁ nk₁ nF₁ wl with cursor nothing rx in ec
-      ... | nothing = tt
-      ... | just ℓ with ≼-or-≻ q₁ ℓ
-      ...   | inj₂ ℓq = ℓq
-      ...   | inj₁ qℓ with cursor-in nothing rx ec
-      ...     | inj₁ ()
-      ...     | inj₂ (eℓ , ℓ∈) with sub-between {q₁} {q₁ ⊕ [ last ]} {ℓ} ([ last ] , refl) qℓ (≺→≼ {ℓ} {q₁ ⊕ [ last ]} (≺-≼-≺ {ℓ} {w} {q₁ ⊕ [ last ]} (subst (λ c → After c w) ec aftM) wl))
-      ...       | zs , ℓ≡ with under-fail x₁ nk₁ nF₁ zs (proj₁ (mq′ (proj₁ (run-row∈ met ℓ∈)))) ℓ≡
-      ...         | refl = ⊥-elim (≺-irrefl {ℓ} (≺-≼-≺ {ℓ} {w} {ℓ} (subst (λ c → After c w) ec aftM) (subst (w ≼_) (sym ℓ≡) wl)))
+      aft₁ x₁ nk₁ nF₁ wl = aft-at x₁ nk₁ nF₁ wl (cursor nothing rx) refl
 
       there′ : TW.Failed w → ⊥
       there′ fw = first-fail fw λ (q₁ , b₁ , x₁ , nk₁ , nF₁ , q₁w) → under x₁ nk₁ nF₁ λ wl →
@@ -272,6 +272,42 @@ module CombWait (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       go (just ℓ) ec = [ (λ zℓ → in-at zℓ (cursor-in nothing rx ec)) , (λ ℓz → ⊥-elim (later mz vz (subst (λ c → After c z) (sym ec) ℓz) zv)) ]′
                          (≼-or-≻ z ℓ)
 
+  -- A CLEAR WAIT CAUGHT THE OUTER: an outer value before it shows its
+  -- `outerOpen` there, a visible row before the wait, so met.
+  module ClearShown rx {v} (C : Clear rx v) where
+    open Clear C
+
+    fv : Few CS.M′ v
+    fv = proj₁ fewM , λ m′ lt → proj₂ fewM (toM m′) lt
+
+    module SO = OS.Rows.Shown₀ OS.dpast shM4 shB3 shM2 shTW (λ r → proj₂ (InvAt.pinned I-fed r)) nf fv (OS.dshow sh-σ₁)
+    module SL = LS.Rows.Shown₀ LS.dpast shM4 shB3 shM2 shTW (λ r → proj₂ (InvAt.pinned I-fed r)) nf fv (LS.dshow sh-σ₃)
+
+    mt : Met M (rx ++ [])
+    mt = subst (Met M) (sym (++-identityʳ rx)) met
+
+    at : ∀ {z′ e″ k e} → M z′ e″ → z′ ≡ k × e″ ≡ e → M k e
+    at mo (refl , refl) = mo
+
+    ou : ∀ {r x} → σ₁ r (out x) → (r ⊕ [ sub OS.J ]) ≺ v → ¬ ¬ M (r ⊕ [ sub OS.J ]) (out (OS.g x))
+    ou σr jv κ = SO.shown-before σr jv λ (_ , _ , mo , _ , _ , pn) → κ (at (toM mo) (pn refl))
+
+    la : ∀ {y x} → σ₃ y (out x) → (y ⊕ [ sub LS.J ]) ≺ v → ¬ ¬ M (y ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x))))
+    la σy jv κ = SL.shown-before σy jv λ (_ , _ , mo , _ , _ , pn) → κ (at (toM mo) (pn refl))
+
+    -- A clear wait is where the scan stands: its rows lie before it, it
+    -- met every visible row before it, and the source shows there each
+    -- value of the outer and of the lanes before it.
+    upto : Upto rx v
+    upto = record { met = mt ; below = run-below met aftM ; catch = met-clear rx C ; shows-o = ou ; shows-l = la }
+
+    few : Few₃ v
+    few = few-shown fewM λ σk kv κ → SL.shown-before σk kv λ (z , e″ , mo , st , zv , _) → κ (z , e″ , mo , st , zv)
+
+    mk : ∀ {r a n} → σ₁ r (out (instEmit (value a) n)) → (r ⊕ [ sub OS.J ]) ≺ v
+       → ∀ {z e″} → z ≡ r ⊕ [ sub OS.J ] → e″ ≡ out (OS.g (instEmit (value a) n)) → OS.M′ z e″ → Any (OpenMark (ro-at r)) rx
+    mk {r} {a} {n} σr Jv refl refl m′ = any-map (λ eq → subst (OpenMark (ro-at r)) eq (a , r , n , σr , refl , refl)) (met-clear rx C (toM m′) tt Jv)
+
   -- THE OUTER'S COUNTER IS OF A CLEAR WAIT'S INSTANT, OR NONE.  The outer,
   -- idle, keeps the instant it last began up to its first visible row past
   -- its reader, or up to the wait.  A value before the wait shows at or
@@ -283,15 +319,10 @@ module CombWait (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   outer-busy rx {v} C nz (rs , pr , mr , iv) {k} ck ng = body ng
     where
       open Clear C
+      open ClearShown rx C using (fv; module SO)
 
       Cr : Maybe Pos
       Cr = cursor nothing rs
-
-      fv : Few CS.M′ v
-      fv = proj₁ fewM , λ m′ lt → proj₂ fewM (toM m′) lt
-
-      module SO = OS.Rows.Shown₀ OS.dpast (k-shows λ n → FM4.sk-merge n) (k-shows λ n → FB3.Bnd.sk-bounded n 1) (k-shows λ n → FM2.sk-merge n)
-                    shTW (λ r → proj₂ (InvAt.pinned I-fed r)) nf fv (OS.dshow sh-σ₁)
 
       gap : Few σ₁ v × After Cr v × (∀ {y x} → σ₁ y (out x) → After Cr y → v ≼ (y ⊕ [ sub OS.J ]))
       gap = SO.gap₀ iv aftM (λ m′ vk ak → later (toM m′) vk ak)
@@ -354,21 +385,9 @@ module CombWait (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     outer-clear : ∀ rx {v} → Clear rx v → Flat.outer (St rx) ≡ 0 ⊎ Flat.at (St rx) ≡ nameOf v
     outer-clear rx C = outer-run rx C (OS.run′ (subst (λ d → Run (enter d P) nothing rx) (src-op tk env′ m) (Clear.met C)))
 
-  -- A CLEAR WAIT CAUGHT THE OUTER: an outer value before it shows its
-  -- `outerOpen` there, a visible row before the wait, so met.
   caught-clear : ∀ rx {v} → Clear rx v → Caught rx v
-  caught-clear rx {v} C {r} {a} {n} σr Jv κ = SO.shown-before σr Jv λ (z , e″ , m′ , _ , _ , pr) → κ (mk (proj₁ (pr refl)) (proj₂ (pr refl)) m′)
-    where
-      open Clear C
-
-      fv : Few CS.M′ v
-      fv = proj₁ fewM , λ m′ lt → proj₂ fewM (toM m′) lt
-
-      module SO = OS.Rows.Shown₀ OS.dpast (k-shows λ n → FM4.sk-merge n) (k-shows λ n → FB3.Bnd.sk-bounded n 1) (k-shows λ n → FM2.sk-merge n)
-                    shTW (λ r → proj₂ (InvAt.pinned I-fed r)) nf fv (OS.dshow sh-σ₁)
-
-      mk : ∀ {z e″} → z ≡ r ⊕ [ sub OS.J ] → e″ ≡ out (OS.g (instEmit (value a) n)) → OS.M′ z e″ → Any (OpenMark (ro-at r)) rx
-      mk refl refl m′ = any-map (λ eq → subst (OpenMark (ro-at r)) eq (a , r , n , σr , refl , refl)) (met-clear rx C (toM m′) tt Jv)
+  caught-clear rx C σr Jv κ =
+    ClearShown.SO.shown-before rx C σr Jv λ (z , e″ , m′ , _ , _ , pr) → κ (ClearShown.mk rx C σr Jv (proj₁ (pr refl)) (proj₂ (pr refl)) m′)
 
   -- THE LANES' COUNTER IS OF A CLEAR WAIT'S INSTANT, OR NONE.  Busy, the
   -- lanes are idle at the wait, or at their first visible row before it
@@ -378,21 +397,13 @@ module CombWait (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   lanes-busy rx {v} C nz (rs , pr , mr , iv) ng = ng (idle-at cw (proj₁ gap) (proj₁ (proj₂ gap)) λ ry ve ay yv → none ry ve ay yv)
     where
       open Clear C
+      open ClearShown rx C using (module SL; mt)
 
       Cr : Maybe Pos
       Cr = cursor nothing rs
 
-      fv : Few CS.M′ v
-      fv = proj₁ fewM , λ m′ lt → proj₂ fewM (toM m′) lt
-
-      module SL = LS.Rows.Shown₀ LS.dpast (k-shows λ n → FM4.sk-merge n) (k-shows λ n → FB3.Bnd.sk-bounded n 1) (k-shows λ n → FM2.sk-merge n)
-                    shTW (λ r → proj₂ (InvAt.pinned I-fed r)) nf fv (LS.dshow sh-σ₃)
-
       gap : Few σ₃ v × After Cr v × (∀ {y x} → σ₃ y (out x) → After Cr y → v ≼ (y ⊕ [ sub LS.J ]))
       gap = SL.gap₀ iv aftM (λ m′ vk ak → later (toM m′) vk ak)
-
-      mt : Met M (rx ++ [])
-      mt = subst (Met M) (sym (++-identityʳ rx)) met
 
       cw : Caught rx v
       cw = caught-clear rx C
@@ -434,50 +445,17 @@ module CombWait (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   -- every visible row before it, and the source shows there each value of
   -- the outer and of the lanes before it.
   upto-clear : ∀ rx {v} → Clear rx v → Upto rx v
-  upto-clear rx {v} C = record { met = mt ; below = run-below met aftM ; catch = met-clear rx C ; shows-o = ou ; shows-l = la }
-    where
-      open Clear C
-
-      mt : Met M (rx ++ [])
-      mt = subst (Met M) (sym (++-identityʳ rx)) met
-
-      fv : Few CS.M′ v
-      fv = proj₁ fewM , λ m′ lt → proj₂ fewM (toM m′) lt
-
-      module SO = OS.Rows.Shown₀ OS.dpast (k-shows λ n → FM4.sk-merge n) (k-shows λ n → FB3.Bnd.sk-bounded n 1) (k-shows λ n → FM2.sk-merge n)
-                    shTW (λ r → proj₂ (InvAt.pinned I-fed r)) nf fv (OS.dshow sh-σ₁)
-      module SL = LS.Rows.Shown₀ LS.dpast (k-shows λ n → FM4.sk-merge n) (k-shows λ n → FB3.Bnd.sk-bounded n 1) (k-shows λ n → FM2.sk-merge n)
-                    shTW (λ r → proj₂ (InvAt.pinned I-fed r)) nf fv (LS.dshow sh-σ₃)
-
-      at : ∀ {z′ e″ k e} → M z′ e″ → z′ ≡ k × e″ ≡ e → M k e
-      at mo (refl , refl) = mo
-
-      ou : ∀ {r x} → σ₁ r (out x) → (r ⊕ [ sub OS.J ]) ≺ v → ¬ ¬ M (r ⊕ [ sub OS.J ]) (out (OS.g x))
-      ou σr jv κ = SO.shown-before σr jv λ (_ , _ , mo , _ , _ , pn) → κ (at (toM mo) (pn refl))
-
-      la : ∀ {y x} → σ₃ y (out x) → (y ⊕ [ sub LS.J ]) ≺ v → ¬ ¬ M (y ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x))))
-      la σy jv κ = SL.shown-before σy jv λ (_ , _ , mo , _ , _ , pn) → κ (at (toM mo) (pn refl))
+  upto-clear rx C = ClearShown.upto rx C
 
   -- Few lane rows before each instant before a clear wait.
   few-clear : ∀ rx {v} → Clear rx v → Few₃ v
-  few-clear rx {v} C = few-shown fewM λ σk kv κ → SL.shown-before σk kv λ (z , e″ , mo , st , zv , _) → κ (z , e″ , mo , st , zv)
-    where
-      open Clear C
-
-      fv : Few CS.M′ v
-      fv = proj₁ fewM , λ m′ lt → proj₂ fewM (toM m′) lt
-
-      module SL = LS.Rows.Shown₀ LS.dpast (k-shows λ n → FM4.sk-merge n) (k-shows λ n → FB3.Bnd.sk-bounded n 1) (k-shows λ n → FM2.sk-merge n)
-                    shTW (λ r → proj₂ (InvAt.pinned I-fed r)) nf fv (LS.dshow sh-σ₃)
+  few-clear rx C = ClearShown.few rx C
 
   -- THE ROUTES HELD ARE OF A CLEAR WAIT'S INSTANT, OR NONE. Opaque, as
   -- `outer-clear`.
   opaque
     held-clear : ∀ rx {v} → Clear rx v → Flat.held (St rx) ≡ 0 ⊎ Flat.at (St rx) ≡ nameOf v
-    held-clear rx {v} C = held-at rx (upto-clear rx C) (Clear.fewR C) (src-ends-at (Clear.nf C) fv) (few-clear rx C)
-      where
-        fv : Few CS.M′ v
-        fv = proj₁ (Clear.fewM C) , λ m′ lt → proj₂ (Clear.fewM C) (toM m′) lt
+    held-clear rx C = held-at rx (upto-clear rx C) (Clear.fewR C) (src-ends-at (Clear.nf C) (ClearShown.fv rx C)) (few-clear rx C)
 
   -- THE ROUTES PARKED ARE OF A CLEAR WAIT'S INSTANT, OR NONE. Opaque, as
   -- `outer-clear`.
@@ -522,18 +500,26 @@ module CombWait (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       tl-past : ∀ {k e} → (k , e) ∈ tl → w ≼ k
       tl-past = tail-past rx′ mx hd
 
+      -- Nothing the rest lays out lies before the wait.
+      laid-past : ∀ {z′ e′} → Laid op (past op init rx′) tl z′ e′ → z′ ≺ w → ⊥
+      laid-past (laid tl₁ {q} {x} tl₂ {j} eq′ _) zw =
+        tl-past (subst ((q , out x) ∈_) (sym eq′) (∈-++⁺ʳ tl₁ (here refl))) (≼-≺-≺ {q} {q ⊕ (ix 1 ∷ ix j ∷ [])} {w} (⊑-≼ {q} {q ⊕ (ix 1 ∷ ix j ∷ [])} (ix 1 ∷ ix j ∷ [] , refl)) zw)
+      laid-past (ended tl₁ {q} tl₂ eq′) _ = ne (∈-++⁺ʳ rx′ (subst ((q , end) ∈_) (sym eq′) (∈-++⁺ʳ tl₁ (here refl))))
+
       -- What the rest lays out lies under its rows: past the scan's cursor.
+      at-last : ∀ {x xs} → outRows op (past op init rx′) tl ≡ x ∷ xs
+              → (Σ Pos λ z → cursor (cursor nothing (outRows op init rx′)) (x ∷ xs) ≡ just z × Σ _ λ e → (z , e) ∈ x ∷ xs) → ⊥
+      at-last eq (z , cz , e , zi) =
+        laid-past (laid-in op (past op init rx′) tl (subst ((z , e) ∈_) (sym eq) zi))
+          (subst (λ c → After c w) (trans (cursor-++ nothing (outRows op init rx′) _) (trans (cong (cursor _) eq) cz))
+            (subst (λ r → After (cursor nothing r) w) (outRows-++ op init rx′ tl ne′) aw))
+
+      none : ∀ ys → outRows op (past op init rx′) tl ≡ ys → ys ≡ []
+      none []       _  = refl
+      none (x ∷ xs) eq = ⊥-elim (at-last eq (last-in (cursor nothing (outRows op init rx′)) x xs))
+
       quiet : outRows op (past op init rx′) tl ≡ []
-      quiet with outRows op (past op init rx′) tl in eq
-      ... | [] = refl
-      ... | x ∷ xs with last-in (cursor nothing (outRows op init rx′)) x xs
-      ...   | z , cz , e , zi = ⊥-elim (z≺ (subst (λ c → After c w) (trans (cursor-++ nothing (outRows op init rx′) _) (trans (cong (cursor _) eq) cz))
-                                         (subst (λ r → After (cursor nothing r) w) (outRows-++ op init rx′ tl ne′) aw)))
-        where
-          z≺ : z ≺ w → ⊥
-          z≺ zw with laid-in op (past op init rx′) tl (subst ((z , e) ∈_) (sym eq) zi)
-          ... | laid tl₁ {q} tl₂ {j} refl _ = tl-past (∈-++⁺ʳ tl₁ (here refl)) (≼-≺-≺ {q} {q ⊕ (ix 1 ∷ ix j ∷ [])} {w} (⊑-≼ {q} {q ⊕ (ix 1 ∷ ix j ∷ [])} (ix 1 ∷ ix j ∷ [] , refl)) zw)
-          ... | ended tl₁ tl₂ refl = ne (∈-++⁺ʳ rx′ (∈-++⁺ʳ tl₁ (here refl)))
+      quiet = none _ refl
 
       rows≡ : outRows op init rx′ ≡ outRows op init (rx′ ++ tl)
       rows≡ = sym (trans (outRows-++ op init rx′ tl ne′) (trans (cong (outRows op init rx′ ++_) quiet) (++-identityʳ _)))
@@ -541,17 +527,19 @@ module CombWait (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       aM : After (cursor nothing rx′) w
       aM = below-aft rx′ bl
 
+      later-at : ∀ {q e} → M q e → Visible e → After (cursor nothing rx′) q → ∀ c → cursor nothing (rx′ ++ tl) ≡ c → w ≼ q
+      later-at {q} mq vq _ nothing ec = lw mq vq (subst (λ c → After c q) (sym ec) tt)
+      later-at {q} mq vq aq (just ℓ) ec =
+        [ (λ qℓ → [ (λ ())
+                  , (λ (_ , ℓ∈) → [ (λ i′ → ⊥-elim (≺-irrefl {q} (run-below mx′ aq i′))) , tl-past ]′
+                                    (∈-++⁻ rx′ (run-has (InvAt.func I-M) mx mq vq tt qℓ ℓ∈))) ]′
+                  (cursor-in nothing (rx′ ++ tl) ec))
+        , (λ ℓq → lw mq vq (subst (λ c → After c q) (sym ec) ℓq)) ]′
+          (≼-or-≻ q ℓ)
+
       -- A row the source meets past the cut is the rest's, or past the run.
       later′ : ∀ {q e} → M q e → Visible e → After (cursor nothing rx′) q → w ≼ q
-      later′ {q} {e} mq vq aq with cursor nothing (rx′ ++ tl) in ec
-      ... | nothing = lw mq vq tt
-      ... | just ℓ with ≼-or-≻ q ℓ
-      ...   | inj₂ ℓq = lw mq vq ℓq
-      ...   | inj₁ qℓ with cursor-in nothing (rx′ ++ tl) ec
-      ...     | inj₁ ()
-      ...     | inj₂ (_ , ℓ∈) with ∈-++⁻ rx′ (run-has (InvAt.func I-M) mx mq vq tt qℓ ℓ∈)
-      ...       | inj₁ i′ = ⊥-elim (≺-irrefl {q} (run-below mx′ aq i′))
-      ...       | inj₂ i′ = tl-past i′
+      later′ mq vq aq = later-at mq vq aq (cursor nothing (rx′ ++ tl)) refl
 
       W′ : Wait rx′ w
       W′ = record { met = mx′ ; noend = ne′ ; fewR = fR ; fewM = fM

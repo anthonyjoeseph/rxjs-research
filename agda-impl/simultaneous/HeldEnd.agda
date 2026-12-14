@@ -274,17 +274,14 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   ... | false = refl , refl , refl
   ... | true with Flat.finished s ∧ isZero (Flat.active s) in e₂
   ...   | true  = refl , refl , refl
-  ...   | false = ⊥-elim ([ (λ qn → qn (zero-of (Flat.queue s) e)) , (λ (f , a0) → t≢f (trans (sym (both f (cong isZero a0))) e₂)) ]′ kp)
+  ...   | false = ⊥-elim (keeps-no (Flat.queue s) (Flat.finished s) (Flat.active s) e e₂ kp)
     where
-      zero-of : ∀ j → isZero j ≡ true → j ≡ 0
-      zero-of zero    _ = refl
-      zero-of (suc _) ()
-
-      both : ∀ {x y} → x ≡ true → y ≡ true → x ∧ y ≡ true
-      both refl refl = refl
-
-      t≢f : true ≡ false → ⊥
-      t≢f ()
+      keeps-no : ∀ q f a → isZero q ≡ true → f ∧ isZero a ≡ false → ¬ q ≡ 0 ⊎ (f ≡ true × a ≡ 0) → ⊥
+      keeps-no zero    _     _       _  _  (inj₁ qn)          = qn refl
+      keeps-no zero    true  zero    _  () (inj₂ _)
+      keeps-no zero    false _       _  _  (inj₂ (() , _))
+      keeps-no zero    true  (suc _) _  _  (inj₂ (_ , ()))
+      keeps-no (suc _) _     _       () _  _
 
   -- WITH A LANE RUNNING OR QUEUED AT THE CLOSER'S `outerDone`, a lane
   -- ends past it, so a last one does.
@@ -517,11 +514,8 @@ module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       nxt = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ next)))))))
 
       yw : y ≼ w₀
-      yw with wz
-      ... | inj₁ e = subst (y ≼_) (sym e) (⊑-≼ yz)
-      ... | inj₂ e with ⊑-snoc w₀ (subst (y ⊑_) e yz)
-      ...   | inj₁ u  = ⊑-≼ u
-      ...   | inj₂ ye = ⊥-elim (≺-irrefl {y} (subst (y ≺_) (trans e (sym ye)) y≺z))
+      yw = [ (λ e → subst (y ≼_) (sym e) (⊑-≼ yz))
+           , (λ e → [ ⊑-≼ , (λ ye → ⊥-elim (≺-irrefl {y} (subst (y ≺_) (trans e (sym ye)) y≺z))) ]′ (⊑-snoc w₀ (subst (y ⊑_) e yz))) ]′ wz
 
       row-before : ∀ {k e} → σ₁ k e → ¬ e ≡ end → k ≺ y
       row-before {k} σk ne with ≼-split {k} {y} (proj₂ σk (proj₁ ry))

@@ -19,6 +19,16 @@ data From (H : Pos → Set) (p y : Pos) : Set where
   f-timer : ∀ {t e l} → W H p (fired t e ▸ l) → instant y ≡ cascade t e l → From H p y
   f-hot   : ∀ {h e} → H h → W⁼ H p e → e ≺ h → (h ⊕ [ sub e ]) ⊑ y → instant y ≡ instant h → From H p y
 
+-- Its cases, as a function: a caller with a long context splits it
+-- without abstracting that context.
+from-case : ∀ {H p y} {C : Set} → (p ⊑ y → instant y ≡ instant p → C)
+          → (∀ {t e l} → W H p (fired t e ▸ l) → instant y ≡ cascade t e l → C)
+          → (∀ {h e} → H h → W⁼ H p e → e ≺ h → (h ⊕ [ sub e ]) ⊑ y → instant y ≡ instant h → C)
+          → From H p y → C
+from-case r _ _ (f-root px i)        = r px i
+from-case _ t _ (f-timer w i)        = t w i
+from-case _ _ h (f-hot hh w eh hy i) = h hh w eh hy i
+
 private
   shift : ∀ {H p x y} → x ⊑ y → instant y ≡ instant x → From H p x → From H p y
   shift xy e (f-root px r) = f-root (⊑-trans px xy) (trans e r)
