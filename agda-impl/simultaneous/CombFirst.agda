@@ -387,10 +387,6 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
       IH.own (hf a ρ₄) (hot tS ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs (good-cons Lt g₂) (eh₄ {tS}) C0.s₁ okS fS eS
 
     -- WHAT THE PROGRAM OWNS of a held binder's row's instant, at its run.
-    -- Past the lane is past the program.
-    under-prog : ∀ {s₀} → s₀ ≼ s′ → s₀ ≼ C0.s₁
-    under-prog {s₀} sp = ≼-trans {s₀} {s′} {C0.s₁} sp (⊑-≼ prog-under)
-
     own-held-prog : OwnH (eh₄ {tS}) (Prog C0.s₁) C0.s₁
     own-held-prog = let (eS , okS , fS) = runs-at (proj₂ prog-runs) in
       IH.own-held (hf a ρ₄) (hot tS ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs (good-cons Lt g₂) (eh₄ {tS}) C0.s₁ okS fS eS
@@ -419,6 +415,10 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
         c₃ = c₂ ⊕ [ ix 1 ]
         c₄ = c₃ ⊕ [ last ]
         c₅ = c₄ ⊕ [ sub SP.sb ]
+
+    -- Past the lane is past the program.
+    under-prog : ∀ {s₀} → s₀ ≼ s′ → s₀ ≼ C0.s₁
+    under-prog {s₀} sp = ≼-trans {s₀} {s′} {C0.s₁} sp (⊑-≼ prog-under)
 
     -- A late cover of the program is the lane's.
     late-prog : ∀ {h n} → LateCover (eh₄ {tS}) C0.s₁ h n → LateCover eh s′ h n
