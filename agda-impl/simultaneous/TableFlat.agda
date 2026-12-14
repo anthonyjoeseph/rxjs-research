@@ -690,15 +690,9 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         st  : Pos
         stE : Pos
         alL : Aligned (maps env) ρ st (laneL stE)
-        alX : Aligned (maps env) ρ st (laneX stE)
-        lkX : Linked st (laneX stE)
         adm : Admits (lw env) st
         adm* : Admits Dc stE
-
-      -- The lane's record, built from the fields, so two records' lanes
-      -- compare field by field.
-      lane : Out n (f a) ρ uρ ρι⁴ (λ N′ → trig stE N′ ∷ ρ*c N′) (utrig stE) (maps env) (lw env) (laneDen stE adm*) st (laneX stE)
-      lane = to-lane adm* (Ls a (trig stE) cl-tab sh-tab tt-tab (utrig stE) ttD shD clD (trigD stE adm*) st (laneX stE) adm (laneAdm stE adm*) alX lkX)
+        lane : Out n (f a) ρ uρ ρι⁴ (λ N′ → trig stE N′ ∷ ρ*c N′) (utrig stE) (maps env) (lw env) (laneDen stE adm*) st (laneX stE)
 
       -- The lane's plain tables.
       tab : Maybe (Tb.Listed B)
@@ -734,7 +728,8 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- A value's lane, subscribed under its row: the source's facts at the
     -- row align the lane's pair.
     valRec : ∀ N → ValAt N → LaneRec N
-    valRec N (valAt q a x) = laneRec a (q ⊕ [ ix 1 ]) st alL alX lkX ad₀ ad₀*
+    valRec N (valAt q a x) = laneRec a (q ⊕ [ ix 1 ]) st alL ad₀ ad₀* (to-lane ad₀* (
+      Ls a (trig st) cl-tab sh-tab tt-tab (utrig st) ttD shD clD (trigD st ad₀*) (q ⊕ [ ix 1 ]) (laneX st) ad₀ (laneAdm st ad₀*) alX lkX))
       where
         nlx = nl-ev (Rel.corr (Out.rel Os) N) x (λ ())
         st = st* N q
@@ -755,7 +750,8 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- lane's facts at its end align the pair, the elaborated lane queued
     -- under the end's image.
     queuedRec : ∀ N (R : LaneRec N) {c} → TR (LaneRec.tab R) c end → A → LaneRec N
-    queuedRec N R {c} cx a = laneRec a (c ⊕ [ ix 1 ]) st alL alX lkX ad₀ ad₀*
+    queuedRec N R {c} cx a = laneRec a (c ⊕ [ ix 1 ]) st alL ad₀ ad₀* (to-lane ad₀* (
+      Ls a (trig st) cl-tab sh-tab tt-tab (utrig st) ttD shD clD (trigD st ad₀*) (c ⊕ [ ix 1 ]) (laneX st) ad₀ (laneAdm st ad₀*) alX lkX))
       where
         r  = readerR (LaneRec.stE R)
         st = LaneRec.endImage R c ⊕ [ ix 1 ]

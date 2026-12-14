@@ -138,8 +138,7 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         st≡ : P.LaneRec.stE (P.valRec N v) ≡ P′.LaneRec.stE (P′.valRec N v)
         st≡ = cong (λ u → (u ⊕ˡ (sub X.c₁ ∷ ix 1 ∷ ix 0 ∷ [])) ⊕ [ ix 1 ]) (Same.φ≡ (os≡ N q))
         lx : ∀ y → Same (Out.rel (P.LaneRec.lane (P.valRec N v))) (Out.rel (P′.LaneRec.lane (P′.valRec N v))) N y
-        lx = lane-x st≡ (P.LaneRec.adm* (P.valRec N v)) (P′.LaneRec.adm* (P′.valRec N v)) (P.LaneRec.adm (P.valRec N v)) (P′.LaneRec.adm (P′.valRec N v))
-                (P.LaneRec.alX (P.valRec N v)) (P′.LaneRec.alX (P′.valRec N v)) (P.LaneRec.lkX (P.valRec N v)) (P′.LaneRec.lkX (P′.valRec N v)) N
+        lx = lane-x st≡ (P.LaneRec.adm* (P.valRec N v)) (P′.LaneRec.adm* (P′.valRec N v)) (P.LaneRec.adm (P.valRec N v)) (P′.LaneRec.adm (P′.valRec N v)) _ _ _ _ N
 
     -- A queued value's two lanes, after two records of the lane it
     -- waited on.
@@ -151,9 +150,7 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         st≡ = cong (_⊕ [ ix 1 ]) (end-x x c)
         lx : ∀ y → Same (Out.rel (P.LaneRec.lane (P.queuedRec N R cx b))) (Out.rel (P′.LaneRec.lane (P′.queuedRec N R′ cx′ b))) N y
         lx = lane-x st≡ (P.LaneRec.adm* (P.queuedRec N R cx b)) (P′.LaneRec.adm* (P′.queuedRec N R′ cx′ b))
-                        (P.LaneRec.adm (P.queuedRec N R cx b)) (P′.LaneRec.adm (P′.queuedRec N R′ cx′ b))
-                        (P.LaneRec.alX (P.queuedRec N R cx b)) (P′.LaneRec.alX (P′.queuedRec N R′ cx′ b))
-                        (P.LaneRec.lkX (P.queuedRec N R cx b)) (P′.LaneRec.lkX (P′.queuedRec N R′ cx′ b)) N
+                        (P.LaneRec.adm (P.queuedRec N R cx b)) (P′.LaneRec.adm (P′.queuedRec N R′ cx′ b)) _ _ _ _ N
 
     LanesX′ : ∀ {N} → List (P.LaneRec N) → List (P′.LaneRec N) → Set₁
     LanesX′ = Pointwise LaneX
