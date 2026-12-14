@@ -37,7 +37,7 @@ open import denotation.Laws.Truth using (instant-⊕; instant-⊑)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; begin; laneDone; value; valuesOf)
 open import simultaneous.Routed using (exI-ext; exI-root; cnt; Held; Early; Placed; ExI; atI; pastI; Sync; Ex; ex-exI; nameOf)
-open import simultaneous.HeldBase using (EnvHeld; IH; Fresh; FirstBegun; Own; OwnH; HeldRow; Prior; prior-sub; Owes; LateCover; late-past; Below; Leaves; BEx; lv-out; lv-end; Ann; ann-hot-end; ev-undone; eh-u; exI-at; Bound; Rows; Outside)
+open import simultaneous.HeldBase using (EnvHeld; IH; Fresh; FirstBegun; Own; OwnH; HeldRow; Prior; prior-sub; Owes; LateCover; Below; Leaves; BEx; lv-out; lv-end; Ann; ann-hot-end; ev-undone; eh-u; exI-at; Bound; Rows; Outside)
 open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.HeldConnect using (early-inst)
@@ -427,12 +427,12 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
       ; under = HeldRow.under hr ; before = ph
       ; owns = λ gl sg lv k → HeldRow.owns hr gl sg lv λ
           { (inj₁ (yb , b , c , d , _ , e)) → k (inj₁ (yb , b , c , d , py gl b c , e))
-          ; (inj₂ lo) → k (inj₂ (late-past {eh = eh} {s₀} {C0.s₁} {h} sp lo)) } }
+          ; (inj₂ lc) → k (inj₂ lc) } }
 
     -- What the program owes at a row under a join `Z`, of a binder's end `h`.
     ProgOwes : ∀ {Y} → Y ∈ Γ → Pos → Pos → Set
     ProgOwes Js h Z = ∀ {y e} → Z ⊑ y → rootOf y ≡ rootOf C0.s₁ → Leaves e → Prog C0.s₁ y e → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
-      → Nl.¬ Nl.¬ Owes (eh₄ {tS}) (Prog C0.s₁) C0.s₁ h y e
+      → Nl.¬ Nl.¬ Owes (eh₄ {tS}) (Prog C0.s₁) h y e
 
     -- A READER OF THE LANE'S WORLD, JOINED AT A BINDER'S END ABOVE A
     -- PROGRAM ROW, IS OF THE PROGRAM'S WORLD: the program row's world

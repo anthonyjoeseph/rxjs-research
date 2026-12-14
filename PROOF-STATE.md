@@ -26,6 +26,17 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
+#### THE NEW BINDER'S COVER
+
+A body row under a held row's join, covered only by the connect's own
+source binder, is the connect's to own (`here-cover`). Suspected false:
+that binder began the instant before the end and holds it through, but
+no scan outside the connect watches it, and the body need show no begin
+of the instant. Settled by such a program splitting an instant in real
+rxjs (a semantics question), or a body begin shown before the end.
+
+Members: `here-cover`.
+
 #### THE LANE PAST THE END
 
 A lane's begin kept up to an older binder's end stays kept up to its row

@@ -43,7 +43,9 @@ row-trig : ∀ {Γ Δ X} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y ∈ Δ} {env
 row-trig t {s} {s′} {h} ys eq hr = record
   { k = HeldRow.k hr ; g = HeldRow.g hr ; row = HeldRow.row hr ; g-hot = inj₂ (HeldRow.g-hot hr) ; e₀ = HeldRow.e₀ hr ; under = HeldRow.under hr
   ; before = subst (λ z → Prior z h) (sym eq) (prior-sub {s} {h} ys (HeldRow.before hr))
-  ; owns   = λ gl sg lv k → HeldRow.owns hr gl sg lv λ (yb , a , b , c , d , e) → k (yb , a , b , c , subst (λ z → Prior z yb) (sym eq) (prior-sub {s} {yb} ys d) , e) }
+  ; owns   = λ gl sg lv k → HeldRow.owns hr gl sg lv λ
+               { (inj₁ (yb , a , b , c , d , e)) → k (inj₁ (yb , a , b , c , subst (λ z → Prior z yb) (sym eq) (prior-sub {s} {yb} ys d) , e))
+               ; (inj₂ lc) → k (inj₂ lc) } }
 
 -- THE TRIGGER OWNS WHAT ITS SOURCE OWNS: its visible rows are its second
 -- lane's, the source, subscribed at `s₁`, and a reader of the flatMap's

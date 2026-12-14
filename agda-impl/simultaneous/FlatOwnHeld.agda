@@ -70,7 +70,7 @@ open import simultaneous.ScanPast using (run-catch)
 open import simultaneous.FlatBegun using (module CombBegun)
 open import Function using (_|>′_)
 open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; IH; Ann; Own; OwnH; HeldRow; BEx; binder; module Binds; Prior; Leaves;
-  lv-out; lv-end; Some; LateCover; LateOff; late-off; RowHolds; Bound; Rows; Binders; Fits; f-skip; f-pin; f-begin; f-mark; FitsS; s-skip; s-pin; s-begin; s-mark; Outer; outer-ind; echo-of; echo-sort; Off)
+  lv-out; lv-end; Some; LateCover; RowHolds; Bound; Rows; Binders; Fits; f-skip; f-pin; f-begin; f-mark; FitsS; s-skip; s-pin; s-begin; s-mark; Outer; outer-ind; echo-of; echo-sort; Off)
 open import simultaneous.BeginRead using (module BeginRead)
 open import simultaneous.FlatSends using (module CombSends)
 open import simultaneous.HeldRead using (Src; ann-row; ann-end; ann-just; ann-none; Rl; Rl-trans)
@@ -328,11 +328,11 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   held-ann : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → (hr : HeldRow eh p h)
            → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ HeldRow.g hr
            → ∀ {q x} → (HeldRow.g hr ⊕ [ sub e₁ ]) ⊑ q → rootOf q ≡ rootOf p → M q (out (just (inj₁ (laneB , x)))) → LRow x
-           → Nl.¬ Nl.¬ (BeginAnn hr q ⊎ LateOff eh p h (nameOf q))
+           → Nl.¬ Nl.¬ (BeginAnn hr q ⊎ LateCover eh h (nameOf q))
   held-ann Js {h} aH hr {e₁} w lt {q} hz rq mq lx κ =
     held-leaf hr w lt hz rq mq lx λ (g₀ , e , gg , sg , lv) →
     HeldRow.owns hr gg sg lv λ
-    { (inj₂ lo) → κ (inj₂ (subst (LateOff eh p h) (sym (nameOf-rl (g₀q gg))) lo))
+    { (inj₂ lc) → κ (inj₂ (subst (LateCover eh h) (sym (nameOf-rl (g₀q gg))) lc))
     ; (inj₁ (ys , sy , ysg , ysh , _ , cl)) →
     src-ann bk sy λ (r , aa) →
     κ (inj₁ (record
@@ -386,7 +386,7 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   -- `nothing` row (`ann-last`).  No end of the binder comes before its
   -- held row.
   ann-cover : ∀ {h} (hr : HeldRow eh p h) {q} → BeginAnn hr q → (Quiet (HeldRow.ag hr) → ⊥) → LateCover eh h (nameOf q)
-  ann-cover {h} hr {q} A nq = some-at (HeldRow.k hr) (ya , BeginAnn.r₀ A , BeginAnn.ann A , tt , yah , hd)
+  ann-cover {h} hr {q} A nq = some-at (HeldRow.k hr) (ya , BeginAnn.r₀ A , BeginAnn.ann A , yah , hd)
     where
       bk = EnvHeld.bound eh (HeldRow.k hr)
       ya = BeginAnn.ya A
@@ -464,7 +464,7 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   held-late Js {h} aH hr w lt {q} hz rq mq lx κ =
     held-ann Js aH hr w lt hz rq mq lx λ
       { (inj₁ A)  → κ (ann-cover hr A (held-quiet-lane hr w lt hz rq mq lx))
-      ; (inj₂ lo) → κ (late-off {eh = eh} {s = p} {h = h} {n = nameOf q} lo) }
+      ; (inj₂ lc) → κ lc }
 
   -- A LANE ROW UNDER A JOIN OF A HELD ROW, ITS LANE SUBSCRIBED OFF THE
   -- JOIN in its world: a lane subscribed before the row's begins owns its
