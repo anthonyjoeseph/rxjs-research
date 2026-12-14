@@ -1,6 +1,5 @@
 # Definitions over the time-check budget when it was introduced.  Only shrinks.
 # docs/time-check.md
-adequacy.Dispatch.Over.sub-defer
 simultaneous.FlatKept.KeptComb.zero-keep
 simultaneous.FlatOwnEnd.OwnEnd.m-begun
 simultaneous.LaneEndSched.Ending.Peel.peel

@@ -561,34 +561,50 @@ late-if : ∀ (c : Bool) {A A′ B B′ : Set} → (c ≡ true → ¬ A → ¬ A
 late-if true  t _ = t refl
 late-if false _ f = f refl
 
+-- A connect's two environments: its children's coherence at each.
+module ConnCoh {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) (Fs : Full n s) (Fb : Full n b) (cs : Coh n s Fs) (cb : Coh n b Fb)
+  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (E E′ : EnvR ρ ρι ρ*) (ee : EnvEq E E′) (p p* : Pos)
+  (a : Admits (lw E) p) (a′ : Admits (lw E′) p) (a* : Admits (lw* E) p*) (a*′ : Admits (lw* E′) p*)
+  (al : Aligned (maps E) ρ p p*) (al′ : Aligned (maps E′) ρ p p*) (lk lk′ : Linked p p*) where
+  module X  = ConnRel n s b Fs Fb ρ uρ ρι ρ* uρ* E  p p* a  a*  al  lk
+  module X′ = ConnRel n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′
+
+  sφ : ∀ N y → Same (Out.rel X.Rs) (Out.rel X′.Rs) N y
+  sφ = cs ρ uρ ρι ρ* uρ* E E′ ee (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
+         (admits-step (lw E) a) (admits-step (lw E′) a′)
+         (admits-step (lw* E) (admits-step (lw* E) a*)) (admits-step (lw* E′) (admits-step (lw* E′) a*′)) X.alS X′.alS X.lkS X′.lkS
+
+  ee′ : EnvEq (X.C.env′ X.Rs) (X′.C.env′ X′.Rs)
+  ee′ (here refl) = conn-hot-coh n s ρ uρ ρι ρ* uρ* E E′ p p* a a′ a* a*′ X.Rs X′.Rs sφ
+  ee′ (there j) _ _ n′ q q* ad ad′ ad* ad*′ al₁ al₁′ lk₁ lk₁′ N′ y′ =
+    let x = ee j uρ uρ* n′ q q* (admits-wk X.CE.hD ad) (admits-wk X′.CE.hD ad′)
+               (admits-wk X.CE.hD* ad*) (admits-wk X′.CE.hD* ad*′) (λ i → al₁ (there i)) (λ i → al₁′ (there i)) lk₁ lk₁′ N′ y′
+    in same (φ≡ x) (nl→ x)
+
+  bφ : ∀ N y → Same (Out.rel X.Ob) (Out.rel X′.Ob) N y
+  bφ = cb X.CE.ρ′ X.CE.uρ′ (ext ρι) X.CE.ρ*′ X.CE.uρ*′ (X.C.env′ X.Rs) (X′.C.env′ X′.Rs) ee′ (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ])
+         X.CE.body-ad X′.CE.body-ad X.CE.body-ad* X′.CE.body-ad* (X.C.al′ X.Rs al lk) (X′.C.al′ X′.Rs al′ lk′) X.lkB X′.lkB
+
+  -- The map: the body's on the body's rows, the source's one label down
+  -- on the rest.
+  conn-φ : ∀ N y → Rel.φ (Out.rel (conn-rel n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk)) N y
+                 ≡ Rel.φ (Out.rel (conn-rel n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′)) N y
+  conn-φ N y = if-≡ refl (λ _ → φ≡ (bφ N y)) (λ _ → cong (λ u → (u ⊕ [ sub (reader* p*) ]) ⊕ [ ix 0 ]) (φ≡ (sφ N (up y))))
+
+  -- The late rows, alike on each branch.
+  conn-nl : ∀ N y → ¬ Rel.Late (Out.rel (conn-rel n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk)) N y
+                  → ¬ Rel.Late (Out.rel (conn-rel n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′)) N y
+  conn-nl N y = late-if (X.C.isBody N y) (λ _ → nl→ (bφ N y))
+                  (λ _ nl → [ (λ lt → nl→ (sφ N (up y)) (λ lt₀ → nl (inj₁ lt₀)) lt) , (λ pn → nl (inj₂ pn)) ]′)
+
 -- A connect's map and late rows are its body's on the body's rows and
 -- its source's one label down on the rest: coherent where both children are, the body's
 -- scopes related by the hot's coherence and the outer environments'.
 conn-coh : ∀ {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) (Fs : Full n s) (Fb : Full n b)
          → Coh n s Fs → Coh n b Fb → Coh n (connect s b) (conn-rel n s b Fs Fb)
-conn-coh n s b Fs Fb cs cb ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y =
-  same (if-≡ refl (λ _ → φ≡ (bφ N y)) (λ _ → cong (λ u → (u ⊕ [ sub (reader* p*) ]) ⊕ [ ix 0 ]) (φ≡ (sφ N (up y)))))
-       (late-if (X.C.isBody N y) (λ _ → nl→ (bφ N y))
-                (λ _ nl → [ (λ lt → nl→ (sφ N (up y)) (λ lt₀ → nl (inj₁ lt₀)) lt) , (λ pn → nl (inj₂ pn)) ]′))
-  where
-    module X  = ConnRel n s b Fs Fb ρ uρ ρι ρ* uρ* E  p p* a  a*  al  lk
-    module X′ = ConnRel n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′
-
-    sφ : ∀ N y → Same (Out.rel X.Rs) (Out.rel X′.Rs) N y
-    sφ = cs ρ uρ ρι ρ* uρ* E E′ ee (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
-           (admits-step (lw E) a) (admits-step (lw E′) a′)
-           (admits-step (lw* E) (admits-step (lw* E) a*)) (admits-step (lw* E′) (admits-step (lw* E′) a*′)) X.alS X′.alS X.lkS X′.lkS
-
-    ee′ : EnvEq (X.C.env′ X.Rs) (X′.C.env′ X′.Rs)
-    ee′ (here refl) = conn-hot-coh n s ρ uρ ρι ρ* uρ* E E′ p p* a a′ a* a*′ X.Rs X′.Rs sφ
-    ee′ (there j) _ _ n′ q q* ad ad′ ad* ad*′ al₁ al₁′ lk₁ lk₁′ N′ y′ =
-      let x = ee j uρ uρ* n′ q q* (admits-wk X.CE.hD ad) (admits-wk X′.CE.hD ad′)
-                 (admits-wk X.CE.hD* ad*) (admits-wk X′.CE.hD* ad*′) (λ i → al₁ (there i)) (λ i → al₁′ (there i)) lk₁ lk₁′ N′ y′
-      in same (φ≡ x) (nl→ x)
-
-    bφ : ∀ N y → Same (Out.rel X.Ob) (Out.rel X′.Ob) N y
-    bφ = cb X.CE.ρ′ X.CE.uρ′ (ext ρι) X.CE.ρ*′ X.CE.uρ*′ (X.C.env′ X.Rs) (X′.C.env′ X′.Rs) ee′ (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ])
-           X.CE.body-ad X′.CE.body-ad X.CE.body-ad* X′.CE.body-ad* (X.C.al′ X.Rs al lk) (X′.C.al′ X′.Rs al′ lk′) X.lkB X′.lkB
+conn-coh n s b Fs Fb cs cb ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y = same (CC.conn-φ N y) (CC.conn-nl N y)
+  where module CC = ConnCoh n s b Fs Fb cs cb ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′
 
 ------------------------------------------------------------------------
 -- The one-to-one formers and `defer`, over any child
