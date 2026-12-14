@@ -865,6 +865,12 @@ module Queued (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
           ; dones = hand-dones rx₁ T r₁ r₂ sp B₀
           ; bursts = hand-bursts rx₁ T r₁ r₂ sp B₀ }
 
+    -- The hand's base is the chain's.
+    queued-hand-base : ∀ rx₁ {y v rx₂} (mt : Met M (rx₁ ++ (y ⊕ [ sub LS.J ] , out (Ln v)) ∷ rx₂))
+                     → ∀ {Q a} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out v)) (nq : ¬ sub-at xo l ≡ Q ⊕ [ ix 1 ]) (sy : Sync (sub-at xo l) y)
+                     → (nx : ¬ Ex cs (y ⊕ [ sub LS.J ])) → Base.base (Hand.base (queued-hand rx₁ mt xo l nq sy nx)) ≡ CH.base op xo l nq
+    queued-hand-base rx₁ mt xo l nq sy nx = refl
+
   -- …HELD WHILE THE SCAN IS NOT SPENT AT THE ROW: an over before the
   -- base's `laneDone` would leave it spent.
   hand-live : ∀ rx₁ {sb z e rx₂} → Met M (rx₁ ++ (z , e) ∷ rx₂) → (H : Hand rx₁ sb z) → ∀ {Ov} → OvBefore rx₁ z Ov → Live? rx₁ Ov

@@ -12,6 +12,7 @@ import Data.List as L
 open import Data.List using (List; []; _∷_; _++_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Properties using (++-assoc; ++-identityʳ)
+open import Function using (_|>′_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻; ∈-∃++)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using (_∷_; lookup)
@@ -317,9 +318,8 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
   -- A prefix a row follows holds no end.
   ends-not : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z e₀} → (Z , e₀) ∈ rest → ∀ {c} → (c , end) ∈ rx₀ → ⊥
-  ends-not rx₀ mx zi with ∈-∃++ zi
-  ... | r₁ , r₂ , refl with nonnil r₁ _ r₂
-  ...   | z , w , eq = no-end (rx₀ ++ z ∷ w) {[]} (subst (Met M) (sym (++-identityʳ _)) (subst (Met M) (cong (rx₀ ++_) eq) mx)) rx₀ refl
+  ends-not rx₀ mx zi = ∈-∃++ zi |>′ λ (r₁ , r₂ , eq₁) → nonnil r₁ _ r₂ |>′ λ (z , w , eq) →
+    no-end (rx₀ ++ z ∷ w) {[]} (subst (Met M) (sym (++-identityʳ _)) (subst (Met M) (cong (rx₀ ++_) (trans eq₁ eq)) mx)) rx₀ refl
 
   -- The outer's exemptions are the source's.
   exI-up : ∀ {y} → ExI ((c ⊕ [ ix 1 ]) ∷ p ∷ cs) y → ExI cs′ y

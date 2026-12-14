@@ -371,6 +371,20 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   I-fed : InvAt (Hots env′) P (enter (Op.flatMap (mergeᶠ nothing) (λ b → ev m (fed tk b) env′) (Op.of (true ∷ false ∷ []))) P)
   I-fed = subst (λ d → InvAt (Hots env′) P (enter d P)) (fed-op tk env′ m) (inv-ev m (Fed tk env′) env′ g₃ P ok₃)
 
+  -- THE SOURCE SHOWS, LEVEL BY LEVEL: the take, the merges of its feeds,
+  -- the trackers' bounded feed.
+  shM4 : Shows OE.M4.JoinT
+  shM4 = k-shows λ n → FM4.sk-merge n
+
+  shB3 : Shows OE.B3.JoinT
+  shB3 = k-shows λ n → FB3.Bnd.sk-bounded n 1
+
+  shM2 : Shows OE.M2.JoinT
+  shM2 = k-shows λ n → FM2.sk-merge n
+
+  shTW : Shows OE.TW.TakeT
+  shTW = k-shows λ n → Take.sk-takeT false going (Op.flatMap (mergeᶠ nothing) (λ b → ev m (fed tk b) env′) (Op.of (true ∷ false ∷ []))) P I-fed (sk-trunc (FM2.sk-merge n))
+
   sh-σ₃ : Shows σ₃
   sh-σ₃ = proper-shows {t = enter (ev m real (hot σ₂ ∷ hot σ₁ ∷ env₀)) (p₀₀ ⊕ [ ix 1 ])} (shows-ev m real (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂ (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂))
 
@@ -384,8 +398,7 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   lane-shown : ∀ {y e q a} → σ₃ y e → LS.M′ q (out a) → (y ⊕ [ sub LS.J ]) ≼ q
              → ¬ ¬ Σ Pos λ z → Σ (Ev (Maybe (Input B))) λ e″ → LS.M′ z e″ × Step (y ⊕ [ sub LS.J ]) z × z ≼ q
                × (∀ {x} → e ≡ out x → z ≡ y ⊕ [ sub LS.J ] × e″ ≡ out (Ln x))
-  lane-shown ry mq = LS.Rows.Shown.shown′ LS.dpast (k-shows λ n → FM4.sk-merge n) (k-shows λ n → FB3.Bnd.sk-bounded n 1) (k-shows λ n → FM2.sk-merge n)
-    (k-shows λ n → Take.sk-takeT false going (Op.flatMap (mergeᶠ nothing) (λ b → ev m (fed tk b) env′) (Op.of (true ∷ false ∷ []))) P I-fed (sk-trunc (FM2.sk-merge n))) (λ r → proj₂ (InvAt.pinned I-fed r)) mq (LS.dshow sh-σ₃) ry
+  lane-shown ry mq = LS.Rows.Shown.shown′ LS.dpast shM4 shB3 shM2 shTW (λ r → proj₂ (InvAt.pinned I-fed r)) mq (LS.dshow sh-σ₃) ry
 
   -- NO SOURCE VALUE LIES UNDER A LANE'S ROW before where the source's
   -- reader joins it: a lane's value lies one `sub J` below its own row,
@@ -523,8 +536,7 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   outer-shown : ∀ {y e q a} → σ₁ y e → OS.M′ q (out a) → (y ⊕ [ sub OS.J ]) ≼ q
               → ¬ ¬ Σ Pos λ z → Σ (Ev (Maybe (Input B))) λ e″ → OS.M′ z e″ × Step (y ⊕ [ sub OS.J ]) z × z ≼ q
                 × (∀ {x} → e ≡ out x → z ≡ y ⊕ [ sub OS.J ] × e″ ≡ out (OS.g x))
-  outer-shown ry mq = OS.Rows.Shown.shown′ OS.dpast (k-shows λ n → FM4.sk-merge n) (k-shows λ n → FB3.Bnd.sk-bounded n 1) (k-shows λ n → FM2.sk-merge n)
-    (k-shows λ n → Take.sk-takeT false going (Op.flatMap (mergeᶠ nothing) (λ b → ev m (fed tk b) env′) (Op.of (true ∷ false ∷ []))) P I-fed (sk-trunc (FM2.sk-merge n))) (λ r → proj₂ (InvAt.pinned I-fed r)) mq (OS.dshow sh-σ₁) ry
+  outer-shown ry mq = OS.Rows.Shown.shown′ OS.dpast shM4 shB3 shM2 shTW (λ r → proj₂ (InvAt.pinned I-fed r)) mq (OS.dshow sh-σ₁) ry
 
   module LN = LS.Next lane-shown lane-under
   module ON = OS.Next outer-shown outer-under
@@ -682,8 +694,7 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
              × (∀ {c} → enter (ev m (closer {B = B}) (hot σ₁ ∷ env₀)) (p₀ ⊕ [ ix 1 ]) c end → z₁ ≺ c))
          → ¬ ¬ Σ Pos λ z → Σ Pos λ n → M z (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) × z ≺ (q ⊕ [ last ])
       go (z₁ , _ , r₁ , aft) ¬g =
-        CS.Rows.Shown₀.shown-before CS.dpast (k-shows λ n → FM4.sk-merge n) (k-shows λ n → FB3.Bnd.sk-bounded n 1) (k-shows λ n → FM2.sk-merge n)
-          (k-shows λ n → Take.sk-takeT false going (Op.flatMap (mergeᶠ nothing) (λ b → ev m (fed tk b) env′) (Op.of (true ∷ false ∷ []))) P I-fed (sk-trunc (FM2.sk-merge n)))
+        CS.Rows.Shown₀.shown-before CS.dpast shM4 shB3 shM2 shTW
           (λ r → proj₂ (InvAt.pinned I-fed r)) nf few (CS.dshow sh-σ₂) (r₁ , λ sc → ≺→≼ {z₁} {_} (aft sc)) zq
           λ (z , e″ , m′ , _ , z≼q , pr) → fin m′ z≼q (pr refl)
         where
@@ -726,9 +737,7 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
           shown : Z ≼ v → ⊥
           shown zv with ≼-split {Z} {v} zv
           ... | inj₂ eq = ¬g (Z , zy′ , inj₁ (subst (v ≼_) (sym eq) (≼-refl {v})))
-          ... | inj₁ lt = CS.Rows.Shown₀.shown-before CS.dpast (k-shows λ n → FM4.sk-merge n) (k-shows λ n → FB3.Bnd.sk-bounded n 1)
-            (k-shows λ n → FM2.sk-merge n)
-            (k-shows λ n → Take.sk-takeT false going (Op.flatMap (mergeᶠ nothing) (λ b → ev m (fed tk b) env′) (Op.of (true ∷ false ∷ []))) P I-fed (sk-trunc (FM2.sk-merge n)))
+          ... | inj₁ lt = CS.Rows.Shown₀.shown-before CS.dpast shM4 shB3 shM2 shTW
             (λ r → proj₂ (InvAt.pinned I-fed r)) nf fv (CS.dshow sh-σ₂) (r₁ , λ sc → ≺→≼ {z₁} {_} (aft sc)) lt
             λ (_ , _ , m′ , _ , _ , pr) → case lt (pr refl) m′
 

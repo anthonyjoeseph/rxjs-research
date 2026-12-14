@@ -530,16 +530,24 @@ module ConnRel {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
   module CE = ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
   module C  = Conn n s b ρ uρ ρι ρ* uρ* env p p* a a*
 
+  -- The source's and the body's alignments and links, named so two
+  -- environments' relations compare argument by argument.
+  alS : Aligned (maps env) ρ (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
+  alS = λ i N → alike-r (alike-r (alike-l (al i N) (ix 1)) (ix 1)) (ix 1)
+
+  lkS : Linked (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
+  lkS = linked-r (linked-r (linked-l lk (ix 1)) (ix 1)) (ix 1)
+
+  lkB : Linked (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ])
+  lkB = linked-r (linked-l lk (ix 0)) (ix 0)
+
   Rs : CE.Src
   Rs = Fs ρ uρ ρι ρ* uρ* env (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
-         (admits-step (lw env) a) (admits-step (lw* env) (admits-step (lw* env) a*))
-         (λ i N → alike-r (alike-r (alike-l (al i N) (ix 1)) (ix 1)) (ix 1))
-         (linked-r (linked-r (linked-l lk (ix 1)) (ix 1)) (ix 1))
+         (admits-step (lw env) a) (admits-step (lw* env) (admits-step (lw* env) a*)) alS lkS
 
   Ob : Out n b CE.ρ′ CE.uρ′ (ext ρι) CE.ρ*′ CE.uρ*′ (CE.Ψ′ Rs) CE.D′ CE.D*′ (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ])
   Ob = Fb CE.ρ′ CE.uρ′ (ext ρι) CE.ρ*′ CE.uρ*′ (C.env′ Rs) (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ])
-         CE.body-ad CE.body-ad* (C.al′ Rs al lk)
-         (linked-r (linked-l lk (ix 0)) (ix 0))
+         CE.body-ad CE.body-ad* (C.al′ Rs al lk) lkB
 
 conn-rel : ∀ {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) → Full n s → Full n b → Full n (connect s b)
 conn-rel {Γ} {A} n s b Fs Fb ρ uρ {Δ} ρι ρ* uρ* env p p* a a* al lk =
@@ -569,7 +577,7 @@ conn-coh n s b Fs Fb cs cb ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ a
     sφ : ∀ N y → Same (Out.rel X.Rs) (Out.rel X′.Rs) N y
     sφ = cs ρ uρ ρι ρ* uρ* E E′ ee (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
            (admits-step (lw E) a) (admits-step (lw E′) a′)
-           (admits-step (lw* E) (admits-step (lw* E) a*)) (admits-step (lw* E′) (admits-step (lw* E′) a*′)) _ _ _ _
+           (admits-step (lw* E) (admits-step (lw* E) a*)) (admits-step (lw* E′) (admits-step (lw* E′) a*′)) X.alS X′.alS X.lkS X′.lkS
 
     ee′ : EnvEq (X.C.env′ X.Rs) (X′.C.env′ X′.Rs)
     ee′ (here refl) = conn-hot-coh n s ρ uρ ρι ρ* uρ* E E′ p p* a a′ a* a*′ X.Rs X′.Rs sφ
@@ -579,7 +587,8 @@ conn-coh n s b Fs Fb cs cb ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ a
       in same (φ≡ x) (nl→ x)
 
     bφ : ∀ N y → Same (Out.rel X.Ob) (Out.rel X′.Ob) N y
-    bφ = cb X.CE.ρ′ X.CE.uρ′ (ext ρι) X.CE.ρ*′ X.CE.uρ*′ (X.C.env′ X.Rs) (X′.C.env′ X′.Rs) ee′ (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ]) _ _ _ _ _ _ _ _
+    bφ = cb X.CE.ρ′ X.CE.uρ′ (ext ρι) X.CE.ρ*′ X.CE.uρ*′ (X.C.env′ X.Rs) (X′.C.env′ X′.Rs) ee′ (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ])
+           X.CE.body-ad X′.CE.body-ad X.CE.body-ad* X′.CE.body-ad* (X.C.al′ X.Rs al lk) (X′.C.al′ X′.Rs al′ lk′) X.lkB X′.lkB
 
 ------------------------------------------------------------------------
 -- The one-to-one formers and `defer`, over any child

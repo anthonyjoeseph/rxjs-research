@@ -46,7 +46,7 @@ open import simultaneous.HeldBase using (EnvHeld; FirstBegun; IH; Fresh; Bound; 
 open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.Sends using (w-sub)
 open import simultaneous.HeldComb using (ev; init; past; outRows)
-open import simultaneous.WorldInst using (From; from; f-root; f-timer; f-hot; w-map)
+open import simultaneous.WorldInst using (From; from; from-case; f-root; f-timer; f-hot; w-map)
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.Layers using (from≺; snoc≢[]; run-after; run-has) renaming (run-row to run-row∈)
 open import simultaneous.FlatDrop using (Dry)
@@ -58,7 +58,7 @@ open import simultaneous.HeldLaneRoutes using (module LaneRoutes)
 open import simultaneous.LaneTot using (module LaneTot)
 open import simultaneous.LaneQueued using (module Queued)
 open import simultaneous.TrackHeld using (module CombTrack)
-open import simultaneous.LaneFirst using (same; pos-inj; in-binders; begin-holds; module LaneFirst)
+open import simultaneous.LaneFirst using (same; SameIx; pos-inj; in-binders; begin-holds; module LaneFirst)
 open import simultaneous.HeldBase using (under-root; binder; plain-of)
 open import simultaneous.TrackShows using (Jt; pos)
 open import simultaneous.HeldRead using (Rl; Src; ann-end; module AnnConn)
@@ -424,42 +424,47 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                 → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → Rl (y ⊕ [ sub LS.J ]) yE → instant yE ≡ cascade t e l′
                 → ∀ {yD eD} → (yD , eD) ∈ rx₀ → yE ≺ yD
                 → ∀ {n} → nameOf (y ⊕ [ sub LS.J ]) ≡ n → Dry (St rx₀) n → Earlier rx₀ (r₁ ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) n (y ⊕ [ sub LS.J ]) → ⊥
-  burst-dropped rx₀ r₁ {y} mt lr xo l ry nx J w aE rE iE yi ey nq d ihE with from (lane-reads xo l)
-  ... | f-root px _          = burst-sync-dropped rx₀ r₁ mt lr xo l (⊑-inside px , ry) nx J w aE rE iE yi ey nq d ihE
-  ... | f-timer w′ iy        = timer-later w′ (trans (sym ry) (cong (_∙ []) iy))
-  ... | f-hot hh _ _ hy iy   = hot-dropped rx₀ (subst (Met M) (++-assoc rx₀ r₁ _) mt) (∈-++⁺ʳ r₁ (here refl)) (o-lane lr) hh
-                                 (⊑-trans hy (⊑-snoc⁺ y)) (trans (instant-⊕ y [ sub LS.J ]) iy) nx J w aE rE iE yi ey nq d ihE
+  burst-dropped rx₀ r₁ {y} mt lr xo l ry nx J w aE rE iE yi ey nq d ihE =
+    from-case (λ px _ → burst-sync-dropped rx₀ r₁ mt lr xo l (⊑-inside px , ry) nx J w aE rE iE yi ey nq d ihE)
+              (λ w′ iy → timer-later w′ (trans (sym ry) (cong (_∙ []) iy)))
+              (λ hh _ _ hy iy → hot-dropped rx₀ (subst (Met M) (++-assoc rx₀ r₁ _) mt) (∈-++⁺ʳ r₁ (here refl)) (o-lane lr) hh
+                                  (⊑-trans hy (⊑-snoc⁺ y)) (trans (instant-⊕ y [ sub LS.J ]) iy) nx J w aE rE iE yi ey nq d ihE)
+              (from (lane-reads xo l))
 
-  end-burst rx₀ r₁ mt lr xo l ry nx J w {yE} aE iE Js {h} aH yh {e₁} hz yi ey nq d ihE with from (lane-reads xo l)
-  ... | f-root px _         = burst-sync-dropped rx₀ r₁ mt lr xo l (⊑-inside px , ry) nx J w aE (rl-of {yE} {h} {e₁} yh hz) iE yi ey nq d ihE
-  ... | f-timer w′ iy       = timer-later w′ (trans (sym ry) (cong (_∙ []) iy))
-  end-burst rx₀ r₁ {y} mt lr xo l ry nx J {t} {e} {l′} w {yE} aE iE Js {h} aH yh {e₁} hz yi ey nq d ihE | f-hot {h₂} {e₂} hh _ _ hy iy =
-    hot-by rx₀ (subst (Met M) (++-assoc rx₀ r₁ _) mt) (∈-++⁺ʳ r₁ (here refl)) (o-lane lr) hh hz′ nx J w aE
-      (hot-under hh hz′ (trans (instant-⊕ y [ sub LS.J ]) iy) nx J w aE rE iE) iE yi ey nq d λ _ _ →
-    late-reopened rx₀ r₁ mt lr xo l ry nx hr nq d λ ((Z′ , e′) , zi′ , oz′ , rz) →
-      let nx′ = λ ex → nx (exI-root rz ex)
-      in opener-under rx₀ r₁ mt zi′ oz′ nx′ J w aE iE yi ey (trans (cong instant rz) iZ) λ rl →
-           ihE (∈-++⁺ˡ zi′) (met-before (rx₀ ++ r₁) mt (∈-++⁺ʳ rx₀ zi′)) oz′ nx′ J w aE rl iE yi ey (trans (cong nm rz) nq)
+  end-burst rx₀ r₁ {y} mt lr xo l ry nx J {t} {e} {l′} w {yE} aE iE Js {h} aH yh {e₁} hz yi ey nq d ihE =
+    from-case (λ px _ → burst-sync-dropped rx₀ r₁ mt lr xo l (⊑-inside px , ry) nx J w aE (rl-of {yE} {h} {e₁} yh hz) iE yi ey nq d ihE)
+              (λ w′ iy → timer-later w′ (trans (sym ry) (cong (_∙ []) iy)))
+              (λ hh _ _ hy iy → end-hot hh hy iy)
+              (from (lane-reads xo l))
     where
-      hz′ : (h₂ ⊕ [ sub e₂ ]) ⊑ (y ⊕ [ sub LS.J ])
-      hz′ = ⊑-trans {h₂ ⊕ [ sub e₂ ]} {y} {y ⊕ [ sub LS.J ]} hy (⊑-snoc⁺ y)
-
-      rE : Rl (y ⊕ [ sub LS.J ]) yE
-      rE = rl-of {yE} {h} {e₁} yh hz
-
-      iZ : instant (y ⊕ [ sub LS.J ]) ≡ cascade t e l′
-      iZ = trans (cong instant (proj₂ rE)) (trans (instant-⊕ yE (proj₁ rE)) iE)
-
-      hr : ∀ {h′ e′} → BH h′ → W⁼ BH (sub-at xo l) e′ → e′ ≺ h′ → (h′ ⊕ [ sub e′ ]) ⊑ y → instantOf (y ⊕ [ sub LS.J ]) ≡ instantOf h′ → ⊥
-      hr {h′} {e′} hh′ we′ lt′ hy′ iz′ =
-        hot-by rx₀ (subst (Met M) (++-assoc rx₀ r₁ _) mt) (∈-++⁺ʳ r₁ (here refl)) (o-lane lr) hh′ hz″ nx J w aE yh′ iE yi ey nq d
-          λ Js′ aH′ → end-dry rx₀ r₁ mt lr nx xo l ry J w aE iE Js′ aH′ yh′ we′ lt′ hy′ yi ey nq d
+      end-hot : ∀ {h₂ e₂} → BH h₂ → (h₂ ⊕ [ sub e₂ ]) ⊑ y → instant y ≡ instant h₂ → ⊥
+      end-hot {h₂} {e₂} hh hy iy =
+        hot-by rx₀ (subst (Met M) (++-assoc rx₀ r₁ _) mt) (∈-++⁺ʳ r₁ (here refl)) (o-lane lr) hh hz′ nx J w aE
+          (hot-under hh hz′ (trans (instant-⊕ y [ sub LS.J ]) iy) nx J w aE rE iE) iE yi ey nq d λ _ _ →
+        late-reopened rx₀ r₁ mt lr xo l ry nx hr nq d λ ((Z′ , e′) , zi′ , oz′ , rz) →
+          let nx′ = λ ex → nx (exI-root rz ex)
+          in opener-under rx₀ r₁ mt zi′ oz′ nx′ J w aE iE yi ey (trans (cong instant rz) iZ) λ rl →
+               ihE (∈-++⁺ˡ zi′) (met-before (rx₀ ++ r₁) mt (∈-++⁺ʳ rx₀ zi′)) oz′ nx′ J w aE rl iE yi ey (trans (cong nm rz) nq)
         where
-          hz″ : (h′ ⊕ [ sub e′ ]) ⊑ (y ⊕ [ sub LS.J ])
-          hz″ = ⊑-trans {h′ ⊕ [ sub e′ ]} {y} {y ⊕ [ sub LS.J ]} hy′ (⊑-snoc⁺ y)
+          hz′ : (h₂ ⊕ [ sub e₂ ]) ⊑ (y ⊕ [ sub LS.J ])
+          hz′ = ⊑-trans {h₂ ⊕ [ sub e₂ ]} {y} {y ⊕ [ sub LS.J ]} hy (⊑-snoc⁺ y)
 
-          yh′ : yE ⊑ h′
-          yh′ = hot-under hh′ hz″ iz′ nx J w aE rE iE
+          rE : Rl (y ⊕ [ sub LS.J ]) yE
+          rE = rl-of {yE} {h} {e₁} yh hz
+
+          iZ : instant (y ⊕ [ sub LS.J ]) ≡ cascade t e l′
+          iZ = trans (cong instant (proj₂ rE)) (trans (instant-⊕ yE (proj₁ rE)) iE)
+
+          hr : ∀ {h′ e′} → BH h′ → W⁼ BH (sub-at xo l) e′ → e′ ≺ h′ → (h′ ⊕ [ sub e′ ]) ⊑ y → instantOf (y ⊕ [ sub LS.J ]) ≡ instantOf h′ → ⊥
+          hr {h′} {e′} hh′ we′ lt′ hy′ iz′ =
+            hot-by rx₀ (subst (Met M) (++-assoc rx₀ r₁ _) mt) (∈-++⁺ʳ r₁ (here refl)) (o-lane lr) hh′ hz″ nx J w aE yh′ iE yi ey nq d
+              λ Js′ aH′ → end-dry rx₀ r₁ mt lr nx xo l ry J w aE iE Js′ aH′ yh′ we′ lt′ hy′ yi ey nq d
+            where
+              hz″ : (h′ ⊕ [ sub e′ ]) ⊑ (y ⊕ [ sub LS.J ])
+              hz″ = ⊑-trans {h′ ⊕ [ sub e′ ]} {y} {y ⊕ [ sub LS.J ]} hy′ (⊑-snoc⁺ y)
+
+              yh′ : yE ⊑ h′
+              yh′ = hot-under hh′ hz″ iz′ nx J w aE rE iE
 
   -- A CLOSER'S `outerDone` PAST THE DROP, OF AN INSTANT THE OUTER BEGAN
   -- BEFORE IT, outside the exempt instants, NEVER COMES: the outer's end
@@ -824,12 +829,11 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
           ...   | w′ , yE′ , pE , refl =
             ≼-≺-≺ {yE} {yE′} {yE′ ⊕ (sub w′ ∷ ix 1 ∷ ix 0 ∷ [])} (proj₂ (ann-proper b aE tt) (proj₁ pE)) (≺-ext yE′ (ix 1 ∷ ix 0 ∷ []))
 
-          later : ∀ {y″ r″} → (y″ , Tr (pos J) r″) ∈ rx₀ → yF ≺ y″ → holds n r″ ≡ true
-          later {y″} {r″} y∈′ fy with track-row (proj₁ (run-row∈ mx₀ y∈′))
-          ... | inj₂ (_ , dp) = ⊥-elim (end-dropped rx₀ mx zi oz nx J w aE rE iE y∈′ (past-end dp) nq d ihE)
-          ... | inj₁ record { j = j″ ; idx = idx ; ya = ya ; a = a ; ann = ann ; held = held ; sits = refl ; spot = refl } with pos-inj j″ J idx
-          ...   | same = subst (λ r → holds n r ≡ true) (sym held)
-                           (count-between J {Z = yN} fa hfa ann fa′ ay aN v-end refl nN (ex iN))
+          -- A later report of the binder holds the instant, counted
+          -- between its first and the gap row.
+          later-at : ∀ {Y} (j″ : Y ∈ Γ) {ya a} → SameIx j″ J → Ann (EnvHeld.bound eh j″) ya (out a) → yF ≺ ya ⊕ [ sub (Jt j″ Tt) ]
+                   → holds n (routes-past a) ≡ true
+          later-at .J {ya} same ann fy = count-between J {Z = yN} fa hfa ann fa′ ay aN v-end refl nN (ex iN)
             where
               fa′ : yf ≺ ya
               fa′ with ≼-or-≻ ya yf
@@ -841,6 +845,14 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
               ay : ya ≼ yN
               ay = [ (λ le → le) , (λ lt → ⊥-elim (ann-last b aN ann lt)) ]′ (≼-or-≻ ya yN)
+
+          later : ∀ {y″ r″} → (y″ , Tr (pos J) r″) ∈ rx₀ → yF ≺ y″ → holds n r″ ≡ true
+          later y∈′ fy =
+            [ (λ { record { j = j″ ; idx = idx ; ya = ya ; ann = ann ; held = held ; sits = sits ; spot = spot } →
+                   subst (λ r → holds n r ≡ true) (sym held)
+                     (later-at j″ (pos-inj j″ J idx) ann (subst (yF ≺_) (trans sits (cong (λ J′ → ya ⊕ [ sub J′ ]) spot)) fy)) })
+            , (λ (_ , dp) → ⊥-elim (end-dropped rx₀ mx zi oz nx J w aE rE iE y∈′ (past-end dp) nq d ihE)) ]′
+              (track-row (proj₁ (run-row∈ mx₀ y∈′)))
 
           hd : y′ ≼ yF ⊎ yF ≺ y′ → holds n r′ ≡ true
           hd (inj₂ fy) = later y∈ fy
@@ -1003,7 +1015,7 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
   -- A row of the run past the drop before an opener lies before it in the run.
   before-in : ∀ rx₀ r₁ {Z e₀ r₂} → Met M (rx₀ ++ r₁ ++ (Z , e₀) ∷ r₂) → ∀ {u} → u ∈ r₁ ++ (Z , e₀) ∷ r₂ → proj₁ u ≺ Z → u ∈ r₁
-  before-in rx₀ r₁ {Z} {e₀} {r₂} mx {u} ui uZ = [ (λ i → i) , past ]′ (∈-++⁻ r₁ ui)
+  before-in rx₀ r₁ {Z} {e₀} {r₂} mx {u} ui uZ = [ (λ i → i) , past-z ]′ (∈-++⁻ r₁ ui)
     where
       later : (Σ (List Row) λ a → Σ (List Row) λ b → r₂ ≡ a ++ [ u ] ++ b) → ⊥
       later (a , b , eq) = ≺-irrefl {Z} (≺-trans {Z} {proj₁ u} {Z} (met-before (rx₀ ++ r₁ ++ (Z , e₀) ∷ a) mt′ (∈-++⁺ʳ rx₀ (∈-++⁺ʳ r₁ (here refl)))) uZ)
@@ -1012,9 +1024,9 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
           mt′ = subst (Met M) (trans (cong (λ t → rx₀ ++ r₁ ++ (Z , e₀) ∷ t) eq)
                   (sym (trans (++-assoc rx₀ (r₁ ++ (Z , e₀) ∷ a) (u ∷ b)) (cong (rx₀ ++_) (++-assoc r₁ ((Z , e₀) ∷ a) (u ∷ b)))))) mx
 
-      past : u ∈ (Z , e₀) ∷ r₂ → u ∈ r₁
-      past (here e) = ⊥-elim (≺-irrefl {Z} (subst (λ w → proj₁ w ≺ Z) e uZ))
-      past (there i) = ⊥-elim (later (∈-∃++ i))
+      past-z : u ∈ (Z , e₀) ∷ r₂ → u ∈ r₁
+      past-z (here e) = ⊥-elim (≺-irrefl {Z} (subst (λ w → proj₁ w ≺ Z) e uZ))
+      past-z (there i) = ⊥-elim (later (∈-∃++ i))
 
   -- EVERY OPENER'S EARLIER OPENERS ARE RULED OUT, by well-founded
   -- recursion on the opener's place in the run.

@@ -16,7 +16,7 @@ open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.Maybe using (Maybe; just)
 open import Data.Nat using (ℕ; _∸_)
 import Data.Nat as ℕ
-open import Data.Product using (Σ; ∃; _×_; _,_; proj₁; proj₂)
+open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Bool using (true; false; _∧_)
 open import Data.Empty using (⊥-elim)
@@ -31,7 +31,7 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (hot; enter; DenEnv; Ev; out; end; skip; pin; _≺_)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful)
 open import denotation.Laws.Modulus using (≺→≼)
-open import simultaneous.SObs using (lone; module Elaborate; Flat; outerB; laneB; closeB)
+open import simultaneous.SObs using (lone; module Elaborate; Flat; Branch; outerB; laneB; closeB)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Relations using (Met)
@@ -53,7 +53,7 @@ open import simultaneous.Layers using () renaming (run-row to run-row∈)
 open import Data.Unit using (tt)
 open import simultaneous.HeldReal using (module CombReal)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; count; begun; react)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Input; Routes; count; begun; react)
 
 -- A row other than a begin keeps the count's name, and a count of none.
 quiet-step : ∀ {B} (c : Routes) (x : IE B) → (Σ Pos λ n → x ≡ instEmit (mark begin) n)
@@ -223,7 +223,7 @@ module CombShut (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   -- A RE-BEGIN THE SCAN SENDS AT EMPTY COUNTERS is the lone row of its
   -- source row's step, sent with its instant not over.
   Rebegun : List (Pos × Ev (IE B)) → Pos → List (Pos × Ev (IE B)) → Set
-  Rebegun rs₀ N ext = ∃ λ rx₀ → ∃ λ q → ∃ λ b → ∃ λ rx₂ → Met M (rx₀ ++ (q , out (just (inj₁ (b , instEmit (mark begin) N)))) ∷ rx₂)
+  Rebegun rs₀ N ext = Σ (List (Pos × Ev (Maybe (Input B)))) λ rx₀ → Σ Pos λ q → Σ Branch λ b → Σ (List (Pos × Ev (Maybe (Input B)))) λ rx₂ → Met M (rx₀ ++ (q , out (just (inj₁ (b , instEmit (mark begin) N)))) ∷ rx₂)
               × rs₀ ≡ outRows op init rx₀
               × ext ≡ outRows op (react op (past op init rx₀) (just (inj₁ (b , instEmit (mark begin) N)))) rx₂
               × N ≡ Flat.at (proj₁ (past op init rx₀)) × Flat.spent (proj₁ (past op init rx₀)) ≡ false
@@ -235,8 +235,8 @@ module CombShut (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                  → rs₀ ++ (p′ , out (instEmit (mark begin) N)) ∷ ext ≡ outRows op init (rx₀ ++ (q , out (just (inj₁ (b , instEmit (mark begin) N)))) ∷ rx₂)
                  → cnt rs₀ ≡ (N , 0) → rs₀ ≡ outRows op init rx₀ ++ L₀
                  → L₀ ++ (p′ , out (instEmit (mark begin) N)) ∷ ext′ ≡ lay q 0 (proj₂ (begun b N (proj₁ (past op init rx₀))))
-                 → (proj₂ (begun b N (proj₁ (past op init rx₀))) ≡ [])
-                   ⊎ (proj₂ (begun b N (proj₁ (past op init rx₀))) ≡ instEmit (mark begin) N ∷ []
+                 → (proj₂ (begun {B = B} b N (proj₁ (past op init rx₀))) ≡ [])
+                   ⊎ (proj₂ (begun {B = B} b N (proj₁ (past op init rx₀))) ≡ instEmit (mark begin) N ∷ []
                       × (does (N ≟ᵖ Flat.at (proj₁ (past op init rx₀))) ∧ Flat.spent (proj₁ (past op init rx₀))) ≡ false)
                  → Rebegun rs₀ N ext
     rebegun-view rx₀ {q} mx rs₀ L₀ eq c0 e₁ e₄ (inj₁ e0) = ⊥-elim (nonempty L₀ (trans e₄ (cong (lay q 0) e0)))

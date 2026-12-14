@@ -19,6 +19,7 @@ import Data.Nat as ℕ
 import Data.Nat.Properties as ℕP
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂; [_,_]′)
+open import Function using (_|>′_)
 import Data.Sum as Sum
 open import Data.Bool using (T; true; false)
 open import Data.Unit using (⊤; tt)
@@ -384,15 +385,15 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- instant: the outer meets nothing past the value before the burst does,
   -- and the closer's `outerDone` lies past everything under the value
   -- (`simultaneous.CloseDone`).
-  room-tot-at : ∀ rx₁ {W} (Ov : Set) → Met M (rx₁ ++ W) → ∀ {Q a y v} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out v))
+  room-tot-ro : ∀ rx₁ {W} (Ov : Set) → Met M (rx₁ ++ W) → ∀ {Q a y v} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out v))
               → sub-at xo l ≡ Q ⊕ [ ix 1 ] → Sync (sub-at xo l) y → (∀ {k e} → (k , e) ∈ rx₁ → k ≺ (y ⊕ [ sub LS.J ]))
               → OvBefore rx₁ (y ⊕ [ sub LS.J ]) Ov → Live? rx₁ Ov
               → (∀ {r a′ n} → σ₁ r (out (instEmit (value a′) n)) → Q ≡ ro-at r
                    → ∀ rs₁ → BProj outerB (opening {A} {B}) OS.J rx₁ (rs₁ ++ [ (r , out (instEmit (value a′) n)) ])
                    → Met σ₁ (rs₁ ++ [ (r , out (instEmit (value a′) n)) ]) → Σ ℕ λ k → cnt rs₁ ≡ (nameOf (y ⊕ [ sub LS.J ]) , suc k))
-              → Any (OpenMark Q) rx₁ → Σ ℕ λ k → tot (St rx₁) ≡ suc k
-  room-tot-at rx₁ Ov mw {y = y} xo l sq sy before ovf res cv oa with ro-row xo
-  ... | r , n , σr , refl =
+              → Any (OpenMark Q) rx₁
+              → ∀ r {n} → σ₁ r (out (instEmit (value a) n)) → Q ≡ ro-at r → Σ ℕ λ k → tot (St rx₁) ≡ suc k
+  room-tot-ro rx₁ Ov mw {y = y} xo l sq sy before ovf res cv oa r σr refl =
     let (rs , pr , rσ , _) = OS.run′ (subst (λ d → Run (enter d P) nothing rx₁) (src-op tk env′ m) (run-prefix rx₁ mw))
         (_ , cov) = cv-at rx₁ σr (none-past-at rx₁ σr (sub q₀ ∷ zs′ , Yr) before) (cv σr refl) oa pr rσ
         (_ , k , o) = outer-held-at rx₁ Ov mw Y before ovf res nod rs pr cov
@@ -414,6 +415,15 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
 
       nod : ∀ {k n} → M k (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → k ≺ Y → instantOf k ≡ instantOf Y → ⊥
       nod {k} mk kY _ = ≺-absurd {k} {Y} kY (room-mark xo l sq sy mk)
+
+  room-tot-at : ∀ rx₁ {W} (Ov : Set) → Met M (rx₁ ++ W) → ∀ {Q a y v} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out v))
+              → sub-at xo l ≡ Q ⊕ [ ix 1 ] → Sync (sub-at xo l) y → (∀ {k e} → (k , e) ∈ rx₁ → k ≺ (y ⊕ [ sub LS.J ]))
+              → OvBefore rx₁ (y ⊕ [ sub LS.J ]) Ov → Live? rx₁ Ov
+              → (∀ {r a′ n} → σ₁ r (out (instEmit (value a′) n)) → Q ≡ ro-at r
+                   → ∀ rs₁ → BProj outerB (opening {A} {B}) OS.J rx₁ (rs₁ ++ [ (r , out (instEmit (value a′) n)) ])
+                   → Met σ₁ (rs₁ ++ [ (r , out (instEmit (value a′) n)) ]) → Σ ℕ λ k → cnt rs₁ ≡ (nameOf (y ⊕ [ sub LS.J ]) , suc k))
+              → Any (OpenMark Q) rx₁ → Σ ℕ λ k → tot (St rx₁) ≡ suc k
+  room-tot-at rx₁ Ov mw xo l sq sy before ovf res cv oa = ro-row xo |>′ λ (r , _ , σr , qr) → room-tot-ro rx₁ Ov mw xo l sq sy before ovf res cv oa r σr qr
 
   -- The body of `room-tot`, at the value's row.
   room-tot-r : ∀ rx₁ {W} (Ov : Set) → Met M (rx₁ ++ W) → ∀ {r a y v} (xo : RO (ro-at r) (out a)) (l : RV.Lane op (ro-at r) a y (out v))
@@ -483,14 +493,18 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- lane's own, which the lanes counter holds.
   lane-carried : ∀ rx₁ {q x rx₂} (Ov : Set) → Met M (rx₁ ++ (q , out (Ln x)) ∷ rx₂) → Carried (out x)
                → OvBefore rx₁ q Ov → Live? rx₁ Ov → ¬ Ex cs′ q → Σ ℕ λ k → tot (St rx₁) ≡ suc k
-  lane-carried rx₁ {q} {x} Ov mt car ovf res nx with row-emit rx₁ mt
-  ... | Q , a , y , xo , refl , l with sync? (sub-at xo l) y
-  ...   | yes sy = lane-burst rx₁ Ov mt xo l sy ovf res nx
-  ...   | no ns  = pos-tot λ z → oc-total Q rx₁ λ (c , oc) →
-            let (k , c≡) = lane-own rx₁ mt xo l ns car nx oc
-            in lanes-floor rx₁ Ov mt (lane-alive rx₁ mt xo l car) oc
-                 (trans (cong proj₁ c≡) (cong nm (sym (rootOf-ext y [ sub LS.J ])))) (λ e → ℕP.0≢1+n (trans (sym e) (cong proj₂ c≡)))
-                 ovf res (lanes-of {St rx₁} z)
+  lane-carried rx₁ Ov mt car ovf res nx = row-emit rx₁ mt |>′ λ (Q , a , y , xo , eq , l) →
+    carried-at rx₁ Ov xo l eq mt car ovf res nx (sync? (sub-at xo l) y)
+    where
+      carried-at : ∀ rx₁ {q x rx₂} (Ov : Set) {Q a y} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out x))
+                 → (q , out (Ln x)) ≡ (y ⊕ [ sub LS.J ] , out (Ln x)) → Met M (rx₁ ++ (q , out (Ln x)) ∷ rx₂) → Carried (out x)
+                 → OvBefore rx₁ q Ov → Live? rx₁ Ov → ¬ Ex cs′ q → Dec (Sync (sub-at xo l) y) → Σ ℕ λ k → tot (St rx₁) ≡ suc k
+      carried-at rx₁ Ov xo l refl mt car ovf res nx (yes sy) = lane-burst rx₁ Ov mt xo l sy ovf res nx
+      carried-at rx₁ {Q = Q} {y = y} Ov xo l refl mt car ovf res nx (no ns) = pos-tot λ z → oc-total Q rx₁ λ (c , oc) →
+        let (k , c≡) = lane-own rx₁ mt xo l ns car nx oc
+        in lanes-floor rx₁ Ov mt (lane-alive rx₁ mt xo l car) oc
+             (trans (cong proj₁ c≡) (cong nm (sym (rootOf-ext y [ sub LS.J ])))) (λ e → ℕP.0≢1+n (trans (sym e) (cong proj₂ c≡)))
+             ovf res (lanes-of {St rx₁} z)
 
   -- A LANE'S VALUE OR COMPLETION: no over of its instant comes first.
   lane-tot : ∀ rx₁ {q x rx₂} → Met M (rx₁ ++ (q , out (just (inj₁ (laneB , x)))) ∷ rx₂) → Opens x → ¬ Ex cs′ q

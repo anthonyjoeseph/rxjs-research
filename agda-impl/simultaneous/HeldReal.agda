@@ -316,15 +316,6 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                       (LS.Rows.m4-lane LS.dpast t₃ , pst (λ zs → lanes-past zs r₃) LS.J)
                       (CS.Rows.m4-lane CS.dpast t₂ , pst (λ zs → closer-past zs r₂) CS.J))
     where
-      shM4 : Shows OE.M4.JoinT
-      shM4 = k-shows λ n → FM4.sk-merge n
-      shB3 : Shows OE.B3.JoinT
-      shB3 = k-shows λ n → FB3.Bnd.sk-bounded n 1
-      shM2 : Shows OE.M2.JoinT
-      shM2 = k-shows λ n → FM2.sk-merge n
-      shTW : Shows OE.TW.TakeT
-      shTW = k-shows λ n → Take.sk-takeT false going (Op.flatMap (mergeᶠ nothing) (λ b → ev m (fed tk b) env′) (Op.of (true ∷ false ∷ []))) P I-fed (sk-trunc (FM2.sk-merge n))
-
       module SL = LS.Rows.Shown₀ LS.dpast shM4 shB3 shM2 shTW (λ r → proj₂ (InvAt.pinned I-fed r)) nf fq (LS.dshow sh-σ₃)
       module SO = OS.Rows.Shown₀ OS.dpast shM4 shB3 shM2 shTW (λ r → proj₂ (InvAt.pinned I-fed r)) nf fq (OS.dshow sh-σ₁)
       module SC = CS.Rows.Shown₀ CS.dpast shM4 shB3 shM2 shTW (λ r → proj₂ (InvAt.pinned I-fed r)) nf fq (CS.dshow sh-σ₂)
@@ -729,10 +720,8 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       q0′ = trans (past-queue op init r₁ (d , out xd′) ne₁) q0
 
       rI : ∀ {k′ e″} → (k′ , e″) ∈ rp → ¬ (instantOf d ≺ⁱ instantOf k′)
-      rI i with ∈-++⁻ r₁ i
-      ... | inj₁ j           = before-z r₁ mt₁ j
-      ... | inj₂ (here refl) = irrⁱ
-      ... | inj₂ (there ())
+      rI i = [ before-z r₁ mt₁
+             , (λ { (here eq) → subst (λ r → ¬ (instantOf d ≺ⁱ instantOf (proj₁ r))) (sym eq) irrⁱ ; (there ()) }) ]′ (∈-++⁻ r₁ i)
 
   private
     -- A lane's start or end.
@@ -817,7 +806,7 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
         o₀ = react op (past op init pre) (LnMk laneStart n)
 
         ne : ∀ {c} → (c , end) ∈ ra → ⊥
-        ne i = no-end _ (Upto.met U) (pre ++ (x , out (LnMk laneStart n)) ∷ ra) (sym (++-assoc pre ((x , out (LnMk laneStart n)) ∷ ra) ((b , out (LnMk burstEnd n′)) ∷ rb))) (∈-++⁺ʳ pre (there i))
+        ne i = no-end (pre ++ (x , out (LnMk laneStart n)) ∷ (ra ++ (b , out (LnMk burstEnd n′)) ∷ rb)) (Upto.met U) (pre ++ (x , out (LnMk laneStart n)) ∷ ra) (sym (++-assoc pre ((x , out (LnMk laneStart n)) ∷ ra) ((b , out (LnMk burstEnd n′)) ∷ rb))) (∈-++⁺ʳ pre (there i))
 
         sp = thru-split op o₀ ra ne th
 
@@ -842,10 +831,10 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
         U′ = subst (λ r → Upto r q) (sym (++-assoc pre ((x , out xx) ∷ ra) ((z , out xz) ∷ rb))) U
 
         ne-pre : ∀ {c} → (c , end) ∈ pre → ⊥
-        ne-pre i = no-end _ (Upto.met U) pre refl i
+        ne-pre i = no-end (pre ++ (x , out xx) ∷ (ra ++ (z , out xz) ∷ rb)) (Upto.met U) pre refl i
 
         ne : ∀ {c} → (c , end) ∈ ra → ⊥
-        ne i = no-end _ (Upto.met U) (pre ++ (x , out xx) ∷ ra) (sym (++-assoc pre ((x , out xx) ∷ ra) ((z , out xz) ∷ rb))) (∈-++⁺ʳ pre (there i))
+        ne i = no-end (pre ++ (x , out xx) ∷ (ra ++ (z , out xz) ∷ rb)) (Upto.met U) (pre ++ (x , out xx) ∷ ra) (sym (++-assoc pre ((x , out xx) ∷ ra) ((z , out xz) ∷ rb))) (∈-++⁺ʳ pre (there i))
 
         th′ : Thru op (react op (past op init (pre ++ (x , out xx) ∷ ra)) xz) rb
         th′ = subst (λ o → Thru op (react op o xz) rb) (sym (past-app op init pre ne-pre))
