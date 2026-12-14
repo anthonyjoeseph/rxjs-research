@@ -180,17 +180,27 @@ module Back {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ Ga
       ne′ (here ())
       ne′ (there i) = ne i
 
-  -- THE FIRST ROW sends the joins, then its emit.
-  himg : ∀ {c y w me e ra sc} → Rl y w × AnnEv me e → ARows (L.foldl count c (values ((w , e) ∷ []))) ra sc → EndLast ((w , e) ∷ sc)
-       → Head c w e (O.flatRows (scanRows joinStep z (L.map (mvh p) ((y , out (c , me)) ∷ ra)))) sc
-  himg {c} (r , ann-just {x}) ar el = hstep {c} r (timg {s = (jl c (out x) , x ∷ [])} ar el)
-  himg {c} {y} {w} (r , ann-none) []ᴬ refl =
+  -- The first row an emit: the joins, then its lane row.
+  himg-just : ∀ {c y w x ra sc} → Rl y w → ARows (L.foldl count c (values ((w , out x) ∷ []))) ra sc → EndLast ((w , out x) ∷ sc)
+            → Head c w (out x) (O.flatRows (scanRows joinStep z (L.map (mvh p) ((y , out (c , just x)) ∷ ra)))) sc
+  himg-just {c} {x = x} r ar el = hstep {c} r (timg {s = (jl c (out x) , x ∷ [])} ar el)
+
+  -- The first row the end: the joins alone.
+  himg-none : ∀ {c y w ra sc} → Rl y w → ARows (L.foldl count c (values ((w , end) ∷ []))) ra sc → EndLast ((w , end) ∷ sc)
+            → Head c w end (O.flatRows (scanRows joinStep z (L.map (mvh p) ((y , out (c , nothing)) ∷ ra)))) sc
+  himg-none {c} {y} {w} r []ᴬ refl =
     js , [] , [] , (w , end) ∷ [] , ++-identityʳ (js ++ []) , ofVals-vals _ 0 (jl c end) , []ᵃ , refl , t-end , (λ ()) ,
     rl-join r c end , inj₂ (refl , refl)
     where
       js : List (Pos × Ev (IE X))
       js = ofVals (jp y) 0 (jl c end)
-  himg (r , ann-none) (_ ∷ᴬ _) ()
+  himg-none r (_ ∷ᴬ _) ()
+
+  -- THE FIRST ROW sends the joins, then its emit.
+  himg : ∀ {c y w me e ra sc} → Rl y w × AnnEv me e → ARows (L.foldl count c (values ((w , e) ∷ []))) ra sc → EndLast ((w , e) ∷ sc)
+       → Head c w e (O.flatRows (scanRows joinStep z (L.map (mvh p) ((y , out (c , me)) ∷ ra)))) sc
+  himg {c} (r , ann-just) ar el = himg-just {c} r ar el
+  himg {c} (r , ann-none) ar el = himg-none {c} r ar el
 
   -- A row of the reader past a run, visible, below a source row.
   Nx : List (Pos × Ev (IE X)) → Pos → Set
