@@ -116,14 +116,18 @@ mutual
   pin-tail {C = C} (s-take sy _ m _)     = pt-bn {C = C} (cov m) (λ { (TakeWhile.left x _ _) → x }) (pin-tail sy)
   pin-tail {C = C} (s-took _ _ _ _ tp _ _ _ m _) = pt-bn {C = C} (cov m) (λ x → x) (tailp-pt {C = C} tp)
   pin-tail {sc = sc} {C = C} (s-flat {op = op} {f = f} {ω = ω} {O = O} {E = E} ji sy (joined {vs} bg wa wh _ _ _ _ li _) je@(_ , m) _ bh)
-    with pin-tail sy | begun-pt {O = O} {E = E} (λ {q} {a} {D} x rn dm nk → flat-up-lane {sc = sc} {C = C} {D = D} {op = op} {f = f} {ω = ω} {O = O} {E = E} {q = q} {a = a} ji je bh li x rn dm nk) bg
-  ... | ptl ko fo | kl , fl = pt-bn {C = C} {E = JoinF op F O} (cov m) proj₁ (ptl (ko ++ kl) λ {y} {r} x o no → pick (join-pin op F O x) o no)
+    = pt-bn {C = C} {E = JoinF op F O} (cov m) proj₁
+        (ptl (PinTail.pks (pin-tail sy) ++ proj₁ bp) λ {y} {r} x o no → pick (PinTail.pks (pin-tail sy)) (proj₁ bp) (PinTail.pf (pin-tail sy)) (proj₂ bp) (join-pin op F O x) o no)
     where
       F = λ a → ⟦ f a ⟧ (full sc)
-      pick : ∀ {y r} → O y (pin r) ⊎ (Σ Pos λ q → Σ _ λ a → O q (out a) × Runs (polF op F O) q × Kept (polF op F O) q a y (pin r))
+      bp = begun-pt {O = O} {E = E} (λ {q} {a} {D} x rn dm nk → flat-up-lane {sc = sc} {C = C} {D = D} {op = op} {f = f} {ω = ω} {O = O} {E = E} {q = q} {a = a} ji je bh li x rn dm nk) bg
+      pick : ∀ ko kl → (∀ {y r} → O y (pin r) → Owes C y → ¬ Owes C r → proj₁ (husk-of sy) y ⊎ y ∈ ko)
+           → (∀ {q a y r} → (q , a) ∈ vs → Kept (polF op F O) q a y (pin r) → Owes C y → ¬ Owes C r
+              → proj₁ (begun-husk {O = O} {E = E} (λ {q} {a} {D} x rn dm nk → flat-up-lane {sc = sc} {C = C} {D = D} {op = op} {f = f} {ω = ω} {O = O} {E = E} {q = q} {a = a} ji je bh li x rn dm nk) bg) y ⊎ y ∈ kl)
+           → ∀ {y r} → O y (pin r) ⊎ (Σ Pos λ q → Σ _ λ a → O q (out a) × Runs (polF op F O) q × Kept (polF op F O) q a y (pin r))
            → Owes C y → ¬ Owes C r → (proj₁ (husk-of sy) ∪ᵖ proj₁ (begun-husk {O = O} {E = E} (λ {q} {a} {D} x rn dm nk → flat-up-lane {sc = sc} {C = C} {D = D} {op = op} {f = f} {ω = ω} {O = O} {E = E} {q = q} {a = a} ji je bh li x rn dm nk) bg)) y ⊎ y ∈ ko ++ kl
-      pick (inj₁ x) o no = [ (λ h → inj₁ (inj₁ h)) , (λ i → inj₂ (∈-++⁺ˡ i)) ]′ (fo x o no)
-      pick (inj₂ (q , a , x , ru , kp)) o no =
+      pick ko kl fo fl (inj₁ x) o no = [ (λ h → inj₁ (inj₁ h)) , (λ i → inj₂ (∈-++⁺ˡ i)) ]′ (fo x o no)
+      pick ko kl fo fl (inj₂ (q , a , x , ru , kp)) o no =
         lane-pin op ji x (kept-lane {P = polF op F O} kp) |>′ λ (s , st , qs , sr) →
           [ (λ oq → ⊥-elim (no (owes-≼ C (owes-≼ C oq (≺→≼ {q} {s} qs)) sr)))
           , (λ nq → [ (λ iv → [ (λ h → inj₁ (inj₂ h)) , (λ i → inj₂ (∈-++⁺ʳ ko i)) ]′ (fl iv kp o no))
