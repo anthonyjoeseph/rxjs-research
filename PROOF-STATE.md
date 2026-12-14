@@ -26,40 +26,25 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-#### THE FLATMAP'S HELD ROW
+#### THE LANE PAST THE END
 
-A lane, or a queued lane's chain base, subscribed under a held row's join
-but not before the row's begins (`EarlyFor`) hangs from a value whose
-instant the trigger began before the end. Suspected false: an outer
-reading a binder in scope that shows the instant only before the
-subscription and past the end joins past the end; the flatMap parks on
-that binder, but no scan outside a connect watches the connect's own
-source. Settled by such a program splitting an instant, or an `OwnH`
-alternative held past the end's drop by a binder the enclosing scan
-watches.
+A lane's begin kept up to an older binder's end stays kept up to its row
+reading that end (`joined-kept`); a lane subscribed late leaves the
+scan's prefix past the end's drop holding the instant (`joined-late`).
+Untried. Open past the end: an older binder completing may unpark a
+flatMap inside the lane ahead of the late stream, and a cover by the
+dropped binder itself holds nothing past its drop. Settled by tracing
+the lane's count across the end.
 
-Members: `lane-outer-early`, `queue-outer-early`.
+Members: `joined-kept`, `joined-late`.
 
-#### THE VALUE AHEAD OF THE REPORT
+#### THE STEP LAYING A CUT
 
-A lane's outer value lying before the held binder's report of its begin
-is held up to the report: no cut between them, at the instant and
-unspent, has the flatMap idle with no binder holding. Untried. Settled by
-the outer's begin staying open across the lane's subscription up to the
-report, or a program whose outer closes the instant first.
+The cut ends inside a step whose source row lies before a row of the
+cut; past the cut the step lays no begin, and a leaving row past it lies
+under a later source row (`last-step`). Untried, arithmetic over `lay`.
 
-Members: `lane-value-held`, `queue-value-held`.
-
-#### THE HELD BINDER'S EXEMPT END
-
-A lane row under a join of a held binder's end, in the instant that
-binder is exempt for, is counted past the binder's drop. Untried, and
-the main case: a connect's own source is exempt in its subscription's
-instant, where every held row of it lies. Outside that instant the lane
-keeps a begin before the end (`lane-end`). Refuted by a lane whose count
-dies past the drop and revives through a binder the scan does not watch.
-
-Members: `end-exempt`.
+Members: `last-step`.
 
 #### THE PARTS AT THE TREE'S BOUNDARIES
 

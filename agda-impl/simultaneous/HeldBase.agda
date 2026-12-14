@@ -597,8 +597,8 @@ Begins : ∀ {A} → EmissionSet (IE A) → Pos → Ev (IE A) → Pos → Set
 Begins t y e h = Σ Pos λ yb → t yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y × yb ≺ h × KeptTo t yb y e h
 
 -- AN OLDER BINDER HOLDS AN INSTANT THROUGH THE END `h`: it began instant
--- `n` before `h`, at a row its begin `Late` says the stream missed, and
--- holds the instant at each of its rows from there up to `h`.
+-- `n` before `h`, at a row `Late` places, and holds the instant at each
+-- of its rows from there up to `h`.
 LateBy : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → (Pos → Set) → Pos → Pos → Set
 LateBy {Γ} eh Late h n = Some Γ λ {X} i → Σ Pos λ yc → Σ Routes λ r → Ann (EnvHeld.bound eh {X} i) yc (out (r , just (instEmit (mark begin) n)))
   × Late yc × yc ≺ h × (∀ {z e} → Ann (EnvHeld.bound eh i) z e → yc ≼ z → z ≺ h → RowHolds n e)
@@ -612,19 +612,21 @@ late-map {Γ} {eh = eh} {L} {L′} {h} {n} f =
     Cover i L₀ = Σ Pos λ yc → Σ Routes λ r → Ann (EnvHeld.bound eh i) yc (out (r , just (instEmit (mark begin) n)))
       × L₀ yc × yc ≺ h × (∀ {z e} → Ann (EnvHeld.bound eh i) z e → yc ≼ z → z ≺ h → RowHolds n e)
 
--- A STREAM SUBSCRIBED LATE IS COVERED BY THE BINDER IT MISSED: the
--- binder began the instant not past the stream's subscription `s`.  A
--- reader replays a begin only at its binder's next row, so a stream
--- subscribed past a binder's begin may begin nothing before the end;
--- every flatMap watching the binder from before its begin parks while
--- it holds.
-LateCover : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → Pos → Pos → Pos → Set
-LateCover eh s h n = LateBy eh (λ yc → Nl.¬ Prior s yc) h n
-
--- A late cover, for a subscription below.
-late-sub : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} {eh : EnvHeld ρ env cs} {s h n} ys
-         → LateCover eh (s ⊕ ys) h n → LateCover eh s h n
-late-sub {eh = eh} {s} {h} {n} ys = late-map {eh = eh} {h = h} {n} λ {yc} np pr → np (prior-sub {s} {yc} ys pr)
+-- A STREAM SUBSCRIBED LATE IS COVERED BY THE BINDER IT MISSED, which
+-- holds the instant through the end.  A reader replays a begin only at
+-- its binder's next row, so a stream subscribed past a binder's begin may
+-- begin nothing before the end — and so may any stream built on it, a
+-- flatMap subscribed before the begin over a lane subscribed past it
+-- among them; every flatMap watching the binder from before its begin
+-- parks while it holds.
+--
+-- DEAD ROUTE: placing the binder's begin against the stream's own
+-- subscription (not past it) does not pass from a lane to its flatMap:
+-- the lane's subscription comes past the flatMap's, so a begin between
+-- the two is late for the lane only, while the flatMap's row in the
+-- instant follows no begin of it.
+LateCover : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → Pos → Pos → Set
+LateCover eh h n = LateBy eh (λ _ → ⊤) h n
 
 -- A late cover whose binder began before the subscription: it holds for
 -- any subscription past.
@@ -632,17 +634,16 @@ LateOff : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : 
 LateOff eh s h n = LateBy eh (λ yc → yc ≺ s) h n
 
 late-off : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} {eh : EnvHeld ρ env cs} {s h n}
-         → LateOff eh s h n → LateCover eh s h n
-late-off {eh = eh} {s} {h} {n} = late-map {eh = eh} {h = h} {n} λ {yc} ys pr →
-  ≺-absurd {yc} {s} ys (subst (_≺ yc) (⊕-identityʳ s) (pr []))
+         → LateOff eh s h n → LateCover eh h n
+late-off {eh = eh} {h = h} {n} = late-map {eh = eh} {h = h} {n} λ _ → tt
 
 late-past : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} {eh : EnvHeld ρ env cs} {s S h n}
           → s ≼ S → LateOff eh s h n → LateOff eh S h n
 late-past {eh = eh} {s} {S} {h} {n} sS = late-map {eh = eh} {h = h} {n} λ {yc} ys → ≺-≼-≺ {yc} {s} {S} ys sS
 
 -- What a stream owes at its row `y` under the end `h`.
-Owes : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → ∀ {A} → EmissionSet (IE A) → Pos → Pos → Pos → Ev (IE A) → Set
-Owes eh t s h y e = Begins t y e h ⊎ LateCover eh s h (nameOf y)
+Owes : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → ∀ {A} → EmissionSet (IE A) → Pos → Pos → Ev (IE A) → Set
+Owes eh t h y e = Begins t y e h ⊎ LateCover eh h (nameOf y)
 
 -- A STREAM OWNS WHAT A HELD BINDER GAVE IT IN ITS OWN INSTANT: a row it
 -- leaves on under a binder's end, read by a reader of its own world, in
@@ -658,7 +659,7 @@ Own : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenE
 Own {Γ} {env = env} {cs} eh t s = ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end
   → ∀ {e₁} → W⁼ (Hots env) s e₁ → e₁ ≺ h
   → ∀ {y e} → (h ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf s → Leaves e → t y e → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
-  → Nl.¬ Nl.¬ Owes eh t s h y e
+  → Nl.¬ Nl.¬ Owes eh t h y e
 
 OwnD : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → ∀ {A} → Den (IE A) → Set₁
 OwnD {env = env} eh d = ∀ p → Ok (Hots env) p → Fresh eh p → Early p → Own eh (enter d p) p
@@ -707,7 +708,7 @@ OwnH : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : Den
 OwnH {Γ} {env = env} eh t s = ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → (hr : HeldRow eh s h)
   → ∀ {e₁} → W⁼ (Hots env) s e₁ → e₁ ≺ HeldRow.g hr
   → ∀ {y e} → (HeldRow.g hr ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf s → Leaves e → t y e → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
-  → Nl.¬ Nl.¬ Owes eh t s h y e
+  → Nl.¬ Nl.¬ Owes eh t h y e
 
 OwnHD : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → ∀ {A} → Den (IE A) → Set₁
 OwnHD {env = env} eh d = ∀ p → Ok (Hots env) p → Fresh eh p → Early p → OwnH eh (enter d p) p

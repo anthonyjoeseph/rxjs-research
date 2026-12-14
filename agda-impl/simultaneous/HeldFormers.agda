@@ -385,12 +385,12 @@ take-row {A} incl kp d inv p ok top {e₁} h xs L own {y} {e} hy ry lv x nx κ =
 own-take-den : ∀ {A : Set} incl (kp : A → Bool) (d : Den (IE A)) {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs}
                (eh : EnvHeld ρ env cs) → InvD (Hots env) d → OwnD eh d → OwnD eh (Op.takeWhile incl (passes kp) d)
 own-take-den incl kp d eh inv ow p ok fr ep Js {h} aH w lt =
-  take-row incl kp d inv p ok h h (BEx (EnvHeld.bound eh Js)) (LateCover eh p h) (ow p ok fr ep Js aH w lt)
+  take-row incl kp d inv p ok h h (BEx (EnvHeld.bound eh Js)) (LateCover eh h) (ow p ok fr ep Js aH w lt)
 
 own-held-take-den : ∀ {A : Set} incl (kp : A → Bool) (d : Den (IE A)) {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs}
                     (eh : EnvHeld ρ env cs) → InvD (Hots env) d → OwnHD eh d → OwnHD eh (Op.takeWhile incl (passes kp) d)
 own-held-take-den incl kp d eh inv ow p ok fr ep Js {h} aH hr w lt =
-  take-row incl kp d inv p ok (HeldRow.g hr) h (BEx (EnvHeld.bound eh Js)) (LateCover eh p h) (ow p ok fr ep Js aH hr w lt)
+  take-row incl kp d inv p ok (HeldRow.g hr) h (BEx (EnvHeld.bound eh Js)) (LateCover eh h) (ow p ok fr ep Js aH hr w lt)
 
 held-map : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (f : A → B) s → IH m ρ s → IH m ρ (map f s)
 held-map nothing  ρ f s hs@(ih h pl bg _ ow oh) = ih (λ env cs g eh → held-map-den f (⟦ elab ρ s ⟧ env) cs (h env cs g eh))

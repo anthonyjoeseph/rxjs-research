@@ -1,12 +1,13 @@
 {-# OPTIONS --guardedness #-}
 
--- THE SCAN KEEPS A BEGIN IT SENT UP TO A ROW IT LEAVES ON (`KeptComb`),
--- given that past any cut of the source's run between the begin's row and
--- the row's own, the scan's counters hold something of the instant
--- (`Kept`).  A count of nothing past the begin is the counters' empty at
--- the step laying out the next row (`zero-tot`), or at a re-begin of the
--- instant before the row; either cut lies between the two rows.  Neither
--- reads a branch's held stream, so neither exempts an instant.
+-- THE SCAN KEEPS A BEGIN IT SENT, AMONG ITS ROWS BEFORE AN END, UP TO A
+-- ROW IT LEAVES ON (`KeptComb`), given that past any cut of the source's
+-- run before the end holding the begin's row, ahead of the row's own, the
+-- scan's counters hold something of the instant (`Kept`).  A count of
+-- nothing at a cut before the end stays nothing to the end of the step
+-- laying the cut's last row, which sends no begin past it; that step's
+-- cut lies before the end, and its counters are empty (`zero-tot`).
+-- Neither reads a branch's held stream, so neither exempts an instant.
 --
 -- A scan is spent only past an over, and an over lies past its instant's
 -- over point (`own-spent`), so the cut before a row ahead of that point
@@ -18,7 +19,7 @@ import Data.List as L
 open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.List.Properties using (++-assoc)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻; ∈-∃++)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; suc; _∸_)
@@ -50,7 +51,8 @@ open import simultaneous.ScanAbove using (begun-cases; stopped-cases; quiet-keep
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldIdle using (CutLay; cut-lay)
 open import simultaneous.Counts using (Shuts)
-open import simultaneous.HeldBase using (EnvHeld; IH; Fresh; Leaves; lv-out; root-inst; sandwich)
+open import simultaneous.HeldBase using (EnvHeld; IH; Fresh; Leaves; lv-out; root-inst; sandwich; Below)
+open import Function using (_|>′_)
 open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.HeldSrc using (module CombSrc; Opens)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
@@ -125,6 +127,14 @@ laid-under (ended rx₁ {q} rx₂ refl)      = q , end , ∈-++⁺ʳ rx₁ (here
 shuts-lv : ∀ {B} {v : IE B} → Leaves (out v) → Shuts v
 shuts-lv (lv-out s) = s
 
+-- A count of nothing stays nothing over rows laying no begin.
+stay-zero : ∀ {B} N (t : List (Pos × Ev (IE B))) → (∀ {p′ n} → (p′ , out (instEmit (mark begin) n)) ∈ t → ⊥)
+          → from (N , 0) t ≡ (N , 0)
+stay-zero N t nb with proj₂ (from (N , 0) t) ℕ.≟ 0
+... | Nl.yes z = cong₂ _,_ (name-stays N (N , 0) t refl (λ i → ⊥-elim (nb i))) z
+... | Nl.no nz with first-rise N t (λ i → ⊥-elim (nb i)) nz
+...   | u , _ , _ , refl , _ = ⊥-elim (nb (∈-++⁺ʳ u (here refl)))
+
 module KeptComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
                 (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)
                 (hf : ∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
@@ -146,18 +156,27 @@ module KeptComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   St : List (Pos × Ev (Maybe (Input B))) → Flat Pos
   St rx = proj₁ (past op init rx)
 
+  -- A row of the run past a cut lies past every row of the cut.
+  met-past : ∀ r₁ {r₂} → Met M (r₁ ++ r₂) → ∀ {k e′ q e} → (k , e′) ∈ r₁ → (q , e) ∈ r₂ → k ≺ q
+  met-past r₁ mt i j with ∈-∃++ j
+  ... | a , b , refl = met-before (r₁ ++ a) (subst (Met M) (sym (++-assoc r₁ a _)) mt) (∈-++⁺ˡ i)
+
+  own-spent-past : ∀ r₁ {rest} → Met M (r₁ ++ rest) → ∀ {z e} → (z , e) ∈ rest → Flat.spent (St r₁) ≡ true → rootOf z ≡ rootOf p
+                 → (Valued (rootOf p) → z ≺ opos (rootOf p)) → ⊥
+
   -- A ROW OF THE FLATMAP'S OWN INSTANT AHEAD OF ITS OVER POINT NEVER FINDS
   -- THE SCAN SPENT: an over spent it, and an over lies past that point.
   own-spent : ∀ r₁ {z e rest} → Met M (r₁ ++ (z , e) ∷ rest) → Flat.spent (St r₁) ≡ true → rootOf z ≡ rootOf p
             → (Valued (rootOf p) → z ≺ opos (rootOf p)) → ⊥
-  own-spent r₁ {z} mx sp rz zo = [ (λ ()) , over-at ]′ (spent-past op init r₁ sp)
+  own-spent r₁ mx = own-spent-past r₁ mx (here refl)
+  own-spent-past r₁ mx {z} zi sp rz zo = [ (λ ()) , over-at ]′ (spent-past op init r₁ sp)
     where
       over-at : (Σ Pos λ q → Σ _ λ x → OverIn x × (q , out x) ∈ r₁) → ⊥
       over-at (yo , _ , (b , n , refl) , i) = ≺-irrefl {O} (≺-trans {O} {z} {O} (≼-≺-≺ {O} {yo} {z} (⊑-≼ (proj₂ lt)) yz) zO)
         where
           mo = proj₁ (run-row∈ mx (∈-++⁺ˡ i))
           yz : yo ≺ z
-          yz = met-before r₁ mx i
+          yz = met-past r₁ mx i zi
           Py : P ≺ yo
           Py = world-after (InvAt.world I-M mo) (InvAt.real I-M mo)
           ro : rootOf yo ≡ rootOf p
@@ -167,19 +186,21 @@ module KeptComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
           zO : z ≺ O
           zO = subst (λ r → z ≺ opos r) (sym ro) (zo (subst Valued ro (proj₁ lt)))
 
-  unspent : ∀ r₁ {z e rest} → Met M (r₁ ++ (z , e) ∷ rest) → rootOf z ≡ rootOf p
-          → (Valued (rootOf p) → z ≺ opos (rootOf p)) → Flat.spent (St r₁) ≡ false
-  unspent r₁ mx rz zo with Flat.spent (St r₁) in e
+  unspent-past : ∀ r₁ {rest} → Met M (r₁ ++ rest) → ∀ {z e} → (z , e) ∈ rest → rootOf z ≡ rootOf p
+               → (Valued (rootOf p) → z ≺ opos (rootOf p)) → Flat.spent (St r₁) ≡ false
+  unspent-past r₁ mx zi rz zo with Flat.spent (St r₁) in e
   ... | false = refl
-  ... | true  = ⊥-elim (own-spent r₁ mx e rz zo)
+  ... | true  = ⊥-elim (own-spent-past r₁ mx zi e rz zo)
 
-  -- WHAT A BEGIN ROW OWES A ROW UNDER IT: past any cut of the source's
-  -- run holding the begin's row and ahead of a row under the row, the
-  -- scan, at the instant and unspent, counts something.
-  Kept : Pos → Pos → Set
-  Kept qb y = ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → (Σ _ λ e → (qb , e) ∈ rx₀)
-            → ∀ {q′ e′} → (q′ , e′) ∈ rest → q′ ⊑ y
-            → Flat.at (St rx₀) ≡ nameOf y → Flat.spent (St rx₀) ≡ false → tot (St rx₀) ≡ 0 → ⊥
+  -- WHAT A BEGIN ROW OWES A ROW UNDER IT UP TO AN END `h`: past any cut
+  -- of the source's run before `h` holding the begin's row and ahead of a
+  -- row under the row, the scan, at the instant and unspent, counts
+  -- something.
+  Kept : Pos → Pos → Pos → Set
+  Kept qb y h = ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → (Σ _ λ e → (qb , e) ∈ rx₀) → Below h rx₀
+              → ∀ {q′ e′} → (q′ , e′) ∈ rest → q′ ⊑ y
+              → Flat.at (St rx₀) ≡ nameOf y → Flat.spent (St rx₀) ≡ false → tot (St rx₀) ≡ 0 → ⊥
+
 
   yO : ∀ {y} → Early y → rootOf y ≡ rootOf p → Valued (rootOf p) → y ≺ opos (rootOf p)
   yO {y} ey ry vp = subst (λ r → y ≺ opos r) ry (proj₁ (ey (subst Valued (sym ry) vp)))
@@ -194,98 +215,58 @@ module KeptComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
           → (qb ⊕ (ix 1 ∷ ix 0 ∷ []) , out (instEmit (mark begin) N)) ∈ rs₁ → N ≡ nameOf y
   named-v mx rs₁ rs₂ ext {qb} {y} eq iq bi = trans (out-named mx (subst (_ ∈_) eq (∈-++⁺ˡ (∈-++⁺ˡ (∈-++⁺ˡ bi))))) (cong nm (sym (root-v {y} {qb} iq)))
 
-  -- A COUNT OF NOTHING AHEAD OF A ROW THE SCAN LEAVES ON is the counters'
-  -- empty at the step laying it out, which lies between the two rows.
-  -- A row of a step laying out one row, kept at empty counters, finds its
-  -- begin spent.
-  keep-zero : ∀ {qb} rx₀ {q b x′ rx₂ j′} → Kept qb (q ⊕ (ix 1 ∷ ix j′ ∷ []))
-            → Early (q ⊕ (ix 1 ∷ ix j′ ∷ [])) → rootOf (q ⊕ (ix 1 ∷ ix j′ ∷ [])) ≡ rootOf p
-            → Met M (rx₀ ++ (q , out (just (inj₁ (b , x′)))) ∷ rx₂) → Opens x′
-            → ∀ rs₀ L₀ {e ext′ N} → rs₀ ≡ outRows op init rx₀ ++ L₀
-            → L₀ ++ (q ⊕ (ix 1 ∷ ix j′ ∷ []) , e) ∷ ext′ ≡ lay q 0 (proj₂ (react op (past op init rx₀) (just (inj₁ (b , x′)))))
-            → cnt rs₀ ≡ (N , 0) → N ≡ nameOf (q ⊕ (ix 1 ∷ ix j′ ∷ []))
-            → (qb ⊕ (ix 1 ∷ ix 0 ∷ []) , out (instEmit (mark begin) N)) ∈ rs₀ → ⊥
-  keep-zero rx₀ {q} {j′ = j′} kp ey ry mx o rs₀ L₀ {N = N} e₁ e₄ c0 Ny bi =
-    let rs≡ = alone-rows op rx₀ o e₁ e₄
-        (atN , t0) = zero-tot rx₀ mx (subst (λ r → cnt r ≡ (N , 0)) rs≡ c0)
-        rq = trans (sym (rootOf-ext q (ix 1 ∷ ix j′ ∷ []))) ry
-        qO = λ vp → ≼-≺-≺ {q} {q ⊕ (ix 1 ∷ ix j′ ∷ [])} {opos (rootOf p)} (⊑-≼ {q} {q ⊕ (ix 1 ∷ ix j′ ∷ [])} (ix 1 ∷ ix j′ ∷ [] , refl)) (yO ey ry vp)
-    in kp rx₀ mx (laid-src (laid-in op init rx₀ (subst (_ ∈_) rs≡ bi)) refl) (here refl) (ix 1 ∷ ix j′ ∷ [] , refl)
-         (trans (sym atN) Ny) (unspent rx₀ mx rq qO) t0
+  -- A CUT BEFORE ITS STEP'S SOURCE ROW, the step included, lies before
+  -- what that row lies before.
+  below-step : ∀ {h} rx₀ {q x rx₂} → Met M (rx₀ ++ (q , out x) ∷ rx₂) → q ≺ h → Below h (rx₀ ++ (q , out x) ∷ [])
+  below-step {h} rx₀ {q} mx qh {r} ki with ∈-++⁻ rx₀ ki
+  ... | inj₁ i         = ≺-trans {proj₁ r} {q} {h} (met-before rx₀ mx i) qh
+  ... | inj₂ (here refl) = qh
 
-  zk-opens : ∀ {qb} rx₀ {q x rx₂ j′} → Kept qb (q ⊕ (ix 1 ∷ ix j′ ∷ []))
-           → Early (q ⊕ (ix 1 ∷ ix j′ ∷ [])) → rootOf (q ⊕ (ix 1 ∷ ix j′ ∷ [])) ≡ rootOf p
-           → Met M (rx₀ ++ (q , out x) ∷ rx₂)
-           → ∀ rs₀ L₀ {e ext′ N} → rs₀ ≡ outRows op init rx₀ ++ L₀
-           → L₀ ++ (q ⊕ (ix 1 ∷ ix j′ ∷ []) , e) ∷ ext′ ≡ lay q 0 (proj₂ (react op (past op init rx₀) x))
-           → cnt rs₀ ≡ (N , 0) → N ≡ nameOf (q ⊕ (ix 1 ∷ ix j′ ∷ []))
-           → (qb ⊕ (ix 1 ∷ ix 0 ∷ []) , out (instEmit (mark begin) N)) ∈ rs₀
-           → (Σ _ λ b → Σ (IE B) λ x′ → x ≡ just (inj₁ (b , x′)) × Opens x′) → ⊥
-  zk-opens rx₀ kp ey ry mx rs₀ L₀ e₁ e₄ c0 Ny bi (_ , _ , refl , o) = keep-zero rx₀ kp ey ry mx o rs₀ L₀ e₁ e₄ c0 Ny bi
+  -- A KEPT BEGIN AT A STEP'S CUT BEFORE THE END: the counters, empty past
+  -- the step, are the scan's at the cut (`zero-tot`), which a later
+  -- source row under the row finds unspent.
+  kept-step : ∀ {qb y h} → Kept qb y h → Early y → rootOf y ≡ rootOf p
+            → ∀ rx₀ {q x rx₂} → Met M (rx₀ ++ (q , out x) ∷ rx₂) → q ≺ h
+            → ∀ {q′ e′} → (q′ , e′) ∈ rx₂ → q′ ⊑ y
+            → ∀ {N} → cnt (outRows op init (rx₀ ++ (q , out x) ∷ [])) ≡ (N , 0) → N ≡ nameOf y
+            → (qb ⊕ (ix 1 ∷ ix 0 ∷ []) , out (instEmit (mark begin) N)) ∈ outRows op init (rx₀ ++ (q , out x) ∷ []) → ⊥
+  kept-step {qb} {y} {h} kp ey ry rx₀ {q} {x} {k ∷ rx₂} mx qh {q′} qi qy c0 Ny bi =
+    kp Rc mx′ (laid-src (laid-in op init Rc bi) refl) (below-step rx₀ mx qh) qi qy (trans (sym atN) Ny)
+      (unspent-past Rc mx′ qi rq′ qO′) t0
+    where
+      Rc = rx₀ ++ (q , out x) ∷ []
+      mx′ : Met M (Rc ++ k ∷ rx₂)
+      mx′ = subst (Met M) (sym (++-assoc rx₀ [ (q , out x) ] (k ∷ rx₂))) mx
+      zt = zero-tot Rc mx′ c0
+      atN = proj₁ zt
+      t0  = proj₂ zt
+      rq′ : rootOf q′ ≡ rootOf p
+      rq′ = trans (sym (trans (cong rootOf (proj₂ qy)) (rootOf-ext q′ (proj₁ qy)))) ry
+      qO′ : Valued (rootOf p) → q′ ≺ opos (rootOf p)
+      qO′ vp = ≼-≺-≺ {q′} {y} {opos (rootOf p)} (⊑-≼ qy) (yO ey ry vp)
 
-  zk-laid : ∀ {qb} rx₀ {q x rx₂ y e} → Kept qb y → Leaves e → Early y → rootOf y ≡ rootOf p
-          → Met M (rx₀ ++ (q , out x) ∷ rx₂)
-          → ∀ rs₀ L₀ {ext′ N} → rs₀ ≡ outRows op init rx₀ ++ L₀
-          → L₀ ++ (y , e) ∷ ext′ ≡ lay q 0 (proj₂ (react op (past op init rx₀) x))
-          → cnt rs₀ ≡ (N , 0) → N ≡ nameOf y → (qb ⊕ (ix 1 ∷ ix 0 ∷ []) , out (instEmit (mark begin) N)) ∈ rs₀
-          → (Σ ℕ λ j′ → Σ (IE B) λ v → y ≡ q ⊕ (ix 1 ∷ ix j′ ∷ []) × e ≡ out v × v ∈ proj₂ (react op (past op init rx₀) x)) → ⊥
-  zk-laid rx₀ {x = x} kp lv ey ry mx rs₀ L₀ e₁ e₄ c0 Ny bi (_ , _ , refl , refl , vi) =
-    zk-opens rx₀ kp ey ry mx rs₀ L₀ e₁ e₄ c0 Ny bi (sent-opens (react-sent op (past op init rx₀) x vi) (shuts-lv lv))
+  postulate
+    -- THE STEP LAYING A CUT'S LAST ROW: the cut ends inside the step,
+    -- whose source row lies before a row of the cut; past the cut the
+    -- step lays no begin (a begin is laid alone), and a leaving row past
+    -- the cut lies under a later source row (it too is laid alone).
+    last-step : ∀ {rx} → Met M rx → ∀ rs₁ {rest r₁ y e} → rs₁ ++ rest ≡ outRows op init rx → r₁ ∈ rs₁ → (y , e) ∈ rest → Leaves e
+              → Σ _ λ rx₀ → Σ Pos λ q → Σ _ λ x → Σ _ λ rx₂ → Σ _ λ t
+                → rx ≡ rx₀ ++ (q , out x) ∷ rx₂ × outRows op init (rx₀ ++ (q , out x) ∷ []) ≡ rs₁ ++ t
+                × (Σ _ λ r → r ∈ rs₁ × q ≺ proj₁ r)
+                × (∀ {p′ n} → (p′ , out (instEmit (mark begin) n)) ∈ t → ⊥)
+                × Σ Pos λ q′ → Σ _ λ e′ → (q′ , e′) ∈ rx₂ × q′ ⊑ y
 
-  zk-cut : ∀ {qb y e} → Kept qb y → Leaves e → Early y → rootOf y ≡ rootOf p
-         → ∀ {rx} → Met M rx → ∀ rs₀ ext
-         → ∀ {N} → cnt rs₀ ≡ (N , 0) → N ≡ nameOf y → (qb ⊕ (ix 1 ∷ ix 0 ∷ []) , out (instEmit (mark begin) N)) ∈ rs₀
-         → CutLay op init rx rs₀ y e ext → ⊥
-  zk-cut {y = y} kp lv ey ry mx rs₀ ext c0 Ny bi (inj₁ (rx₀ , rx₂ , refl , refl , refl)) =
-    kp rx₀ mx (laid-src (laid-in op init rx₀ bi) refl) (here refl) (⊑-refl y) (trans (sym (proj₁ (zero-tot rx₀ mx c0))) Ny)
-      (unspent rx₀ mx ry (yO ey ry)) (proj₂ (zero-tot rx₀ mx c0))
-  zk-cut {y = y} kp lv ey ry mx rs₀ ext c0 Ny bi (inj₂ (rx₀ , q , x , rx₂ , L₀ , ext′ , refl , e₁ , e₄)) =
-    zk-laid rx₀ kp lv ey ry mx rs₀ L₀ e₁ e₄ c0 Ny bi (lay-in q 0 _ (subst ((y , _) ∈_) e₄ (∈-++⁺ʳ L₀ (here refl))))
-
-  zero-keep : ∀ {qb y e} → Kept qb y → Leaves e → Early y → rootOf y ≡ rootOf p
-            → ∀ {rx} → Met M rx → ∀ rs₀ ext → rs₀ ++ (y , e) ∷ ext ≡ outRows op init rx
-            → ∀ {N} → cnt rs₀ ≡ (N , 0) → N ≡ nameOf y → (qb ⊕ (ix 1 ∷ ix 0 ∷ []) , out (instEmit (mark begin) N)) ∈ rs₀ → ⊥
-  zero-keep kp lv ey ry {rx} mx rs₀ ext eq c0 Ny bi = zk-cut kp lv ey ry mx rs₀ ext c0 Ny bi (cut-lay op init rx rs₀ ext eq)
-
-  -- A RE-BEGIN AHEAD OF A ROW THE SCAN LEAVES ON is sent at empty
-  -- counters, at a step between the two rows.
-  rise-keep : ∀ {qb y e} → Kept qb y → ∀ {rx} → Met M rx → ∀ rs₀ {p′ N} ext → rs₀ ++ (p′ , out (instEmit (mark begin) N)) ∷ ext ≡ outRows op init rx
-            → cnt rs₀ ≡ (N , 0) → N ≡ nameOf y → (qb ⊕ (ix 1 ∷ ix 0 ∷ []) , out (instEmit (mark begin) N)) ∈ rs₀ → (y , e) ∈ ext → ⊥
-  rise-keep {qb} {y} {e} kp mx rs₀ ext eq c0 Ny bi vy =
-    let (rx₀ , _ , _ , rx₂ , mx′ , rs≡ , ext≡ , atN , sp , t0) = rebegun mx rs₀ ext eq c0
-        (_ , _ , qi , qy) = laid-under (laid-in op _ rx₂ (subst ((y , e) ∈_) ext≡ vy))
-    in kp rx₀ mx′ (laid-src (laid-in op init rx₀ (subst (_ ∈_) rs≡ bi)) refl) (there qi) qy (trans (sym atN) Ny) sp t0
-
-  -- A kept row past a rise: the rise is a re-begin.
-  kept-rise : ∀ {qb y e} → Kept qb y → Leaves e → Early y → rootOf y ≡ rootOf p → rootOf y ≡ rootOf qb
-          → ∀ {rx} → Met M rx → ∀ rs₁ rs₂ ext → ((rs₁ ++ rs₂) ++ [ (y , e) ]) ++ ext ≡ outRows op init rx
-          → proj₂ (cnt rs₁) ≡ 0 → (qb ⊕ (ix 1 ∷ ix 0 ∷ []) , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁
-            → Rise (proj₁ (cnt rs₁)) rs₂ → ⊥
-  kept-rise {qb} {y} {e} kp lv ey ry iq mx rs₁ _ ext eq z bi (u , p″ , w , refl , fu) =
-    rise-keep kp mx (rs₁ ++ u) (w ++ (y , e) ∷ ext)
-      (trans (++-assoc rs₁ u _) (trans (cong (rs₁ ++_) (sym (++-assoc u ((p″ , _) ∷ w) ((y , e) ∷ ext)))) (sym (spread rs₁ _ ext eq))))
-      (trans (from-++ r₀ rs₁ u) (trans (cong (λ c → from c u) (cong (proj₁ (cnt rs₁) ,_) z)) fu))
-      (named-v mx rs₁ _ ext eq iq bi) (∈-++⁺ˡ bi) (∈-++⁺ʳ w (here refl))
-
-  -- A kept row: the count up to it stayed none, or rose.
-  kept-at : ∀ {qb y e} → Kept qb y → Leaves e → Early y → rootOf y ≡ rootOf p → rootOf y ≡ rootOf qb
-          → ∀ {rx} → Met M rx → ∀ rs₁ rs₂ ext → ((rs₁ ++ rs₂) ++ [ (y , e) ]) ++ ext ≡ outRows op init rx
-          → proj₂ (cnt rs₁) ≡ 0 → (qb ⊕ (ix 1 ∷ ix 0 ∷ []) , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁
-          → Nl.Dec (proj₂ (from (proj₁ (cnt rs₁) , 0) rs₂) ≡ 0) → ⊥
-  kept-at {qb} {y} {e} kp lv ey ry iq mx rs₁ rs₂ ext eq z bi (Nl.yes zz) =
-    zero-keep kp lv ey ry mx (rs₁ ++ rs₂) ext (trans (sym (++-assoc (rs₁ ++ rs₂) [ (y , e) ] ext)) eq)
-      (trans (from-++ r₀ rs₁ rs₂) (trans (cong (λ c → from c rs₂) (cong (proj₁ (cnt rs₁) ,_) z))
-        (cong₂ _,_ (name-stays (proj₁ (cnt rs₁)) (proj₁ (cnt rs₁) , 0) rs₂ refl (between-N mx rs₁ rs₂ (spread rs₁ rs₂ ext eq) bi (root-v {y} {qb} iq))) zz)))
-      (named-v mx rs₁ rs₂ ext eq iq bi) (∈-++⁺ˡ bi)
-  kept-at {qb} {y} kp lv ey ry iq mx rs₁ rs₂ ext eq z bi (Nl.no nz) =
-    kept-rise kp lv ey ry iq mx rs₁ rs₂ ext eq z bi
-      (first-rise (proj₁ (cnt rs₁)) rs₂ (between-N mx rs₁ rs₂ (spread rs₁ rs₂ ext eq) bi (root-v {y} {qb} iq)) nz)
-
-  -- THE SCAN KEEPS ITS BEGIN UP TO A ROW IT LEAVES ON: past a count of
-  -- nothing, the count stays nothing up to the row, or rises again at a
-  -- re-begin.
-  kept-run : ∀ {qb y e} → Kept qb y → Leaves e → Early y → rootOf y ≡ rootOf p → rootOf y ≡ rootOf qb
+  -- THE SCAN KEEPS ITS BEGIN UP TO A ROW IT LEAVES ON, among its rows
+  -- before the end: a count of nothing at a cut before the end stays
+  -- nothing past the step laying the cut's last row (`last-step`), whose
+  -- cut lies before the end (`kept-step`).
+  kept-run : ∀ {qb y e h} → Kept qb y h → Leaves e → Early y → rootOf y ≡ rootOf p → rootOf y ≡ rootOf qb
            → ∀ {rx} → Met M rx → ∀ rs₁ rs₂ ext → ((rs₁ ++ rs₂) ++ [ (y , e) ]) ++ ext ≡ outRows op init rx
-           → proj₂ (cnt rs₁) ≡ 0 → (qb ⊕ (ix 1 ∷ ix 0 ∷ []) , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥
-  kept-run {qb} {y} {e} kp lv ey ry iq {rx} mx rs₁ rs₂ ext eq z bi =
-    kept-at {qb} {y} {e} kp lv ey ry iq {rx} mx rs₁ rs₂ ext eq z bi (proj₂ (from (proj₁ (cnt rs₁) , 0) rs₂) ℕ.≟ 0)
+           → Below h rs₁ → proj₂ (cnt rs₁) ≡ 0 → (qb ⊕ (ix 1 ∷ ix 0 ∷ []) , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥
+  kept-run {qb} {y} {e} {h} kp lv ey ry iq {rx} mx rs₁ rs₂ ext eq bl z bi =
+    last-step mx rs₁ (sym (spread rs₁ rs₂ ext eq)) bi (∈-++⁺ʳ rs₂ (here refl)) lv |>′
+      λ (rx₀ , q , x , rx₂ , t , rx≡ , ot , (r , ri , qr) , nb , (q′ , e′ , qi , qy)) →
+    kept-step kp ey ry rx₀ (subst (Met M) rx≡ mx) (≺-trans {q} {proj₁ r} {h} qr (bl ri)) qi qy
+      (trans (cong cnt ot) (trans (from-++ r₀ rs₁ t) (trans (cong (λ c → from c t) (cong (proj₁ (cnt rs₁) ,_) z)) (stay-zero (proj₁ (cnt rs₁)) t nb))))
+      (named-v mx rs₁ rs₂ ext eq iq bi) (subst (_ ∈_) (sym ot) (∈-++⁺ˡ bi))
