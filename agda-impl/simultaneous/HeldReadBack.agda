@@ -183,7 +183,9 @@ module Back {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ Ga
   -- The first row an emit: the joins, then its lane row.
   himg-just : ∀ {c y w x ra sc} → Rl y w → ARows (L.foldl count c (values ((w , out x) ∷ []))) ra sc → EndLast ((w , out x) ∷ sc)
             → Head c w (out x) (O.flatRows (scanRows joinStep z (L.map (mvh p) ((y , out (c , just x)) ∷ ra)))) sc
-  himg-just {c} {x = x} r ar el = hstep {c} r (timg {s = (jl c (out x) , x ∷ [])} ar el)
+  himg-just {c} {y} {w} {x} {ra} {sc} r ar el =
+    hstep {c} {y} {w} {x} {O.flatRows (scanRows joinStep (false , (jl c (out x) , x ∷ [])) (L.map (mvh p) ra))} {sc} r
+      (timg {L.foldl count c (values ((w , out x) ∷ []))} {jl c (out x) , x ∷ []} {ra} {sc} ar el)
 
   -- The first row the end: the joins alone.
   himg-none : ∀ {c y w ra sc} → Rl y w → ARows (L.foldl count c (values {IE X} ((w , end) ∷ []))) ra sc → EndLast ((w , end) ∷ sc)

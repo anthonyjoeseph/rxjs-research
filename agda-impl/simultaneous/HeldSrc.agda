@@ -404,7 +404,7 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- reader joins it: a lane's value lies one `sub J` below its own row,
   -- and the rest one `sub` below a hot no lane row lies over.
   lane-under : ∀ {y e q a} → σ₃ y e → LS.M′ q (out a) → y ≺ q → (y ⊕ [ sub LS.J ]) ≼ q
-  lane-under {y} {e} {q} {a} ry mq yq qJ = go a mq yq qJ
+  lane-under {y} {e} {q} {a} ry mq yq qJ = lane-go a mq yq qJ
     where
       J = LS.J
       ⊑q : ∀ {q′} → y ≺ q′ → q′ ≺ (y ⊕ [ sub J ]) → y ⊑ q′
@@ -413,15 +413,15 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       apart {c = c} hc refl lt lt′ with ⊑-snoc c (⊑q lt lt′)
       ... | inj₁ yc = proj₂ (ok-step p₀₀ ok₂) hc (InvAt.world I₃ (proj₁ ry)) (⊑-inside yc)
       ... | inj₂ eq = ≺-irrefl {y} (subst (y ≺_) (sym eq) lt)
-      go : ∀ {q′} a′ → LS.M′ q′ (out a′) → y ≺ q′ → q′ ≺ (y ⊕ [ sub J ]) → ⊥
-      go nothing r _ _ = ev-none m _ env′ P (toM r)
-      go (just (inj₂ x)) r lt lt′ with watch-lead (toM r) (⊑q lt lt′)
+      lane-go : ∀ {q′} a′ → LS.M′ q′ (out a′) → y ≺ q′ → q′ ≺ (y ⊕ [ sub J ]) → ⊥
+      lane-go nothing r _ _ = ev-none m _ env′ P (toM r)
+      lane-go (just (inj₂ x)) r lt lt′ with watch-lead (toM r) (⊑q lt lt′)
       ... | inj₁ yS = ⊑-≼ {y} {Sw} yS (subst (_≺ y) (sym (⊕-assoc P [ ix 0 ] [ ix 1 ])) (lanes-past (ix 0 ∷ ix 1 ∷ []) ry))
       ... | inj₂ (inj₁ aP) = anc-apart (proj₁ ok₂) aP (world-anc (InvAt.world I₃ (proj₁ ry)))
       ... | inj₂ (inj₂ (_ , hh , yh)) = proj₂ (ok-step p₀₀ ok₂) (inj₂ (inj₂ (inj₂ hh))) (InvAt.world I₃ (proj₁ ry)) (⊑-inside yh)
-      go (just (inj₁ (outerB , x))) r lt lt′ = let (_ , _ , _ , σc , _ , eq) = outer-sent (toM r) in apart (inj₂ (inj₁ (_ , σc))) eq lt lt′
-      go (just (inj₁ (closeB , x))) r lt lt′ = let (_ , _ , σc , eq) = close-sent (toM r) in apart (inj₁ (_ , σc)) eq lt lt′
-      go (just (inj₁ (laneB , x))) r lt lt′ with LS.split r
+      lane-go (just (inj₁ (outerB , x))) r lt lt′ = let (_ , _ , _ , σc , _ , eq) = outer-sent (toM r) in apart (inj₂ (inj₁ (_ , σc))) eq lt lt′
+      lane-go (just (inj₁ (closeB , x))) r lt lt′ = let (_ , _ , σc , eq) = close-sent (toM r) in apart (inj₁ (_ , σc)) eq lt lt′
+      lane-go (just (inj₁ (laneB , x))) r lt lt′ with LS.split r
       ... | _ , refl , y′ , refl , ry′ , _ with ⊑-snoc y′ (⊑q lt lt′)
       ...   | inj₂ eq = ≺-irrefl {y} (subst (y ≺_) (sym eq) lt)
       ...   | inj₁ ([] , refl) = ≺-irrefl {(y ⊕ []) ⊕ [ sub J ]} (subst (λ z → ((y ⊕ []) ⊕ [ sub J ]) ≺ (z ⊕ [ sub J ])) (sym (⊕-identityʳ y)) lt′)
@@ -466,7 +466,7 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- the closer and the lanes reach inside an outer row only by joining it
   -- past their own subscriptions, so past `J`; a tracker, never.
   outer-under : ∀ {y e q a} → σ₁ y e → OS.M′ q (out a) → y ≺ q → (y ⊕ [ sub OS.J ]) ≼ q
-  outer-under {y} {e} {q} {a} ry mq yq qJ = go a mq yq qJ
+  outer-under {y} {e} {q} {a} ry mq yq qJ = outer-go a mq yq qJ
     where
       J q₀ Y : Pos
       J  = OS.J
@@ -517,16 +517,16 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       apart : ∀ {q′ c′ w} → Hots env₀ c′ → q′ ≡ c′ ⊕ [ sub w ] → y ≺ q′ → q′ ≺ Y → ⊥
       apart {c′ = c′} {w} hc refl lt lt′ = env-apart hc (lead {c′} {w} lt lt′)
 
-      go : ∀ {q′} a′ → OS.M′ q′ (out a′) → y ≺ q′ → q′ ≺ Y → ⊥
-      go nothing r _ _ = ev-none m _ env′ P (toM r)
-      go (just (inj₂ x)) r lt lt′ with watch-lead (toM r) (⊑q lt lt′)
+      outer-go : ∀ {q′} a′ → OS.M′ q′ (out a′) → y ≺ q′ → q′ ≺ Y → ⊥
+      outer-go nothing r _ _ = ev-none m _ env′ P (toM r)
+      outer-go (just (inj₂ x)) r lt lt′ with watch-lead (toM r) (⊑q lt lt′)
       ... | inj₁ yS = ⊑-≼ {y} {Sw} yS (≺-trans {Sw} {q₀} {y} (subst (_≺ q₀) (sym (⊕-assoc P [ ix 0 ] [ ix 1 ])) (P≺q₀ (ix 0 ∷ ix 1 ∷ [])))
                         (≺-trans {q₀} {p₀ ⊕ [ ix 1 ]} {y} q₀≺s₂ (≺-trans {p₀ ⊕ [ ix 1 ]} {c ⊕ [ ix 1 ]} {y} s₂≺c₁ (σ₁-after ry))))
       ... | inj₂ (inj₁ aP) = anc-apart (proj₁ ok₀′) (anc-trans (up (up self (plain plain-ix refl)) (plain plain-ix refl)) aP) (world-anc (InvAt.world I₁ (proj₁ ry)))
       ... | inj₂ (inj₂ (_ , hh , yh)) = env-apart (inj₂ hh) yh
-      go (just (inj₁ (laneB , x))) r lt lt′ = let (_ , _ , σc , eq) = lane-sent (toM r) in sent eq (in-σ₃ σc) lt lt′
-      go (just (inj₁ (closeB , x))) r lt lt′ = let (_ , _ , σc , eq) = close-sent (toM r) in sent eq (in-σ₂ q₀ q₀≼s₂ σc) lt lt′
-      go (just (inj₁ (outerB , x))) r lt lt′ with OS.split r
+      outer-go (just (inj₁ (laneB , x))) r lt lt′ = let (_ , _ , σc , eq) = lane-sent (toM r) in sent eq (in-σ₃ σc) lt lt′
+      outer-go (just (inj₁ (closeB , x))) r lt lt′ = let (_ , _ , σc , eq) = close-sent (toM r) in sent eq (in-σ₂ q₀ q₀≼s₂ σc) lt lt′
+      outer-go (just (inj₁ (outerB , x))) r lt lt′ with OS.split r
       ... | _ , refl , y′ , refl , ry′ , _ with ⊑-snoc y′ (⊑q lt lt′)
       ...   | inj₂ eq = ≺-irrefl {y} (subst (y ≺_) (sym eq) lt)
       ...   | inj₁ ([] , refl) = ≺-irrefl {(y ⊕ []) ⊕ [ sub J ]} (subst (λ z → ((y ⊕ []) ⊕ [ sub J ]) ≺ (z ⊕ [ sub J ])) (sym (⊕-identityʳ y)) lt′)

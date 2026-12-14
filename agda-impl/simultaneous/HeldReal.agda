@@ -220,6 +220,10 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   before-z : ∀ r₁ {z e r₂} → Met M (r₁ ++ (z , e) ∷ r₂) → ∀ {k e′} → (k , e′) ∈ r₁ → ¬ (instantOf z ≺ⁱ instantOf k)
   before-z r₁ {z} mt {k} i h = ≺-absurd {k} {z} (met-before r₁ mt i) (instant-≺ z k h)
 
+  -- No row up to and including `z` lies past `z`'s instant.
+  upto-z : ∀ r₁ {z e r₂} → Met M (r₁ ++ (z , e) ∷ r₂) → ∀ {k e′} → (k , e′) ∈ r₁ ++ [ (z , e) ] → ¬ (instantOf z ≺ⁱ instantOf k)
+  upto-z r₁ mt i = [ before-z r₁ mt , (λ { (here refl) → irrⁱ ; (there ()) }) ]′ (∈-++⁻ r₁ i)
+
   -- AN `outerDone` THE SCAN MEETS IS THE CLOSER'S: the outer's routing
   -- marks and the lanes' rows carry none.
   done-close : ∀ {rx} → Met M rx → ∀ {k b n} → (k , out (just (inj₁ (b , instEmit (mark outerDone) n)))) ∈ rx
@@ -681,7 +685,7 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
              → Flat.active (proj₁ (past op init r₁)) ℕ.∸ 1 ≡ 0 → instantOf d ≡ instantOf q
   held-final r₁ {d} r₂ {q} U Fq SE (b , kd , nd , refl) q0 fi a0 with finished-from op r₁ fi
   ... | a₁ , k , _ , a₂ , r₁≡ , (bk , nk , refl) =
-    idle-ends rp U′ mz₀ (≺→≼ {k} {proj₁ zU} (Upto.below U′ (∈-++⁺ˡ k-in))) a0′ q0′ {d} rI (before-z r₁ mt₁ k-in) {q} Fq SE
+    idle-ends rp U′ mz₀ (≺→≼ {k} {proj₁ zU} (Upto.below U′ (∈-++⁺ˡ k-in))) a0′ q0′ {d} (upto-z r₁ mt₁) (before-z r₁ mt₁ k-in) {q} Fq SE
       (not-after {d} {q} (Upto.below U (∈-++⁺ʳ r₁ (here refl))))
     where
       xd′ : Maybe (Input B)
@@ -717,9 +721,6 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       q0′ : Flat.queue (proj₁ (past op init rp)) ≡ 0
       q0′ = trans (past-queue op init r₁ (d , out xd′) ne₁) q0
 
-      rI : ∀ {k′ e″} → (k′ , e″) ∈ rp → ¬ (instantOf d ≺ⁱ instantOf k′)
-      rI i = [ before-z r₁ mt₁
-             , (λ { (here eq) → subst (λ r → ¬ (instantOf d ≺ⁱ instantOf (proj₁ r))) (sym eq) irrⁱ ; (there ()) }) ]′ (∈-++⁻ r₁ i)
 
   private
     -- A lane's start or end.

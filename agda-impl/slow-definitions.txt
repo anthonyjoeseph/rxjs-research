@@ -1,5 +1,4 @@
 # Definitions over the time-check budget when it was introduced.  Only shrinks.
 # docs/time-check.md
 simultaneous.LaneEndSched.Ending.Peel.peel
-simultaneous.LaneIdle.LaneIdle.Rows.ld-prog
 simultaneous.TableRel.conn-coh
