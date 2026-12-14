@@ -699,11 +699,24 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         ; after = ex-after ; after* = ex-after* ; after-φ = ex-after-φ ; pin-after* = ex-pin-after*
         ; Bd = jbd exhaustᶠ ; Bd* = jbd* exhaustᶠ ; bounded = jbounded exhaustᶠ ; bounded* = jbounded* exhaustᶠ ; bcorr = ex-bcorr ; across = across-of (λ N → ex-bcorr N) (ex-stable) (λ {N} → ex-lead {N}) ; skip-off* = ex-put-off* }
 
+  -- Each joiner's core.
+  merge-core : Core (mergeᶠ nothing)
+  merge-core Os Ls Lc al lk = Joins.MergeTab.rel′ Os Ls Lc al lk
+
+  concat-core : ∀ k → Core (mergeᶠ (just k))
+  concat-core k Os Ls Lc al lk = Joins.ConcatTab.rel′ Os Ls Lc k al lk
+
+  switch-core : Core switchᶠ
+  switch-core Os Ls Lc al lk = Joins.SwitchTab.rel′ Os Ls Lc al lk
+
+  exhaust-core : Core exhaustᶠ
+  exhaust-core Os Ls Lc al lk = Joins.ExhaustTab.rel′ Os Ls Lc al lk
+
   flat-core : ∀ op → Core op
-  flat-core (mergeᶠ nothing)  = λ Os Ls Lc al lk → Joins.MergeTab.rel′ Os Ls Lc al lk
-  flat-core (mergeᶠ (just k)) = λ Os Ls Lc al lk → Joins.ConcatTab.rel′ Os Ls Lc k al lk
-  flat-core switchᶠ           = λ Os Ls Lc al lk → Joins.SwitchTab.rel′ Os Ls Lc al lk
-  flat-core exhaustᶠ          = λ Os Ls Lc al lk → Joins.ExhaustTab.rel′ Os Ls Lc al lk
+  flat-core (mergeᶠ nothing)  = merge-core
+  flat-core (mergeᶠ (just k)) = concat-core k
+  flat-core switchᶠ           = switch-core
+  flat-core exhaustᶠ          = exhaust-core
 
   -- Every joiner's core hangs as its tree does.
   flat-core-pin : ∀ op Os Ls Lc (al : Aligned (maps env) ρ p p*) lk → SameBd (Rel.Bd (flat-core op Os Ls Lc al lk)) (jbd op)
