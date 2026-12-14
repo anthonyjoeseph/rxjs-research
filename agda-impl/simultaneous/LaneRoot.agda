@@ -78,6 +78,7 @@ open import simultaneous.HeldEnd using (module CombEnd)
 open import simultaneous.BeginRead using (module BeginRead)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.LaneDead using (module LaneDead)
+open import Function using (_|>′_)
 open import simultaneous.FlatBegun using (module CombBegun)
 open import simultaneous.LaneGone using (module LaneGone)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; count; laneˢ; each; holds; anyHolds; annotate; opening; Input; react)
@@ -230,10 +231,8 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
       src-go : ∀ b′ {q′} → (q′ , out (just (inj₁ (b′ , instEmit (mark begin) n)))) ∈ rx₀ → M q′ (out (just (inj₁ (b′ , instEmit (mark begin) n))))
              → Σ Row λ u → u ∈ rx₀ × LaneEmit Q u (instEmit (mark begin) n)
-      src-go outerB qi′ mq with outer-sent mq
-      ... | c , w , _ , σc , _ , eq = ⊥-elim (dj (inj₂ (inj₁ (_ , σc))) wτ (⊑-inside (at-τ mq (sym nq) [ sub w ] eq)))
-      src-go closeB qi′ mq with close-sent mq
-      ... | c , w , σc , eq = ⊥-elim (dj (inj₁ (_ , σc)) wτ (⊑-inside (at-τ mq (sym nq) [ sub w ] eq)))
+      src-go outerB qi′ mq = outer-sent mq |>′ λ (c , w , _ , σc , _ , eq) → ⊥-elim (dj (inj₂ (inj₁ (_ , σc))) wτ (⊑-inside (at-τ mq (sym nq) [ sub w ] eq)))
+      src-go closeB qi′ mq = close-sent mq |>′ λ (c , w , σc , eq) → ⊥-elim (dj (inj₁ (_ , σc)) wτ (⊑-inside (at-τ mq (sym nq) [ sub w ] eq)))
       src-go laneB qi′ _ = lane-at qi′ (row-emit (proj₁ (∈-∃++ qi′)) (subst (Met M) (proj₂ (proj₂ (∈-∃++ qi′))) mx₀))
 
   -- NO QUEUED LANE'S VALUE IN ITS BURST'S INSTANT, OF A DROPPED INSTANT,

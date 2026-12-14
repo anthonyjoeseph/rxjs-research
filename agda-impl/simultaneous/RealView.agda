@@ -51,6 +51,7 @@ open import denotation.EmissionSet using (EmissionSet; Den; out; end; After; Lan
 open import denotation.Laws.Worlds using (Shows)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Instants using (_≺ⁱ_)
+open import simultaneous.LaneLayers using (starts-after)
 
 module View {A B : Set} (f : A → Den B) (o : EmissionSet A) where
 
@@ -182,6 +183,14 @@ lane-at (mergeᶠ (just n)) d f Id If p ok x (i , s , sb , r , sk) = s , okS sb 
   where open BoundedI ok n f If (Id p ok) using (okS)
 lane-at switchᶠ           d f Id If p ok {q} x (r , sk) = _ , ok-step q (ok-in ok (InvAt.world (Id p ok) x) (InvAt.real (Id p ok) x)) , r , sk , _,_
 lane-at exhaustᶠ          d f Id If p ok {q} x (r , sk) = _ , ok-step q (ok-in ok (InvAt.world (Id p ok) x) (InvAt.real (Id p ok) x)) , r , sk , _,_
+
+-- That subscription lies past the lane's value.
+lane-sub : ∀ {A B H} op (d : Den A) (f : A → Den B) (Id : InvD H d) (If : ∀ a → InvD H (f a)) p (ok : Ok H p)
+         → ∀ {q a k e} (x : enter d p q (out a)) (l : View.Lane f (enter d p) op q a k e) → q ≺ proj₁ (lane-at op d f Id If p ok x l)
+lane-sub (mergeᶠ nothing)  d f Id If p ok {q} x (r , sk)                  = ≺-ext q []
+lane-sub (mergeᶠ (just n)) d f Id If p ok x (i , s , (_ , st) , r , sk) = starts-after st
+lane-sub switchᶠ           d f Id If p ok {q} x (r , sk)                  = ≺-ext q []
+lane-sub exhaustᶠ          d f Id If p ok {q} x (r , sk)                  = ≺-ext q []
 
 -- Any other row of the lane is its value's row at that same subscription.
 lane-fwd : ∀ {A B H} op (d : Den A) (f : A → Den B) (Id : InvD H d) (If : ∀ a → InvD H (f a)) p (ok : Ok H p)
