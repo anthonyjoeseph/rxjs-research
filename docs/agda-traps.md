@@ -178,6 +178,15 @@ x : Same (flat-core … op) …              -- the consumer's spelling
 ```
 Measured: `lx` 22 s → under 2 s; the `flat-core` spelling took the concat case from 15 s to under 2 s.
 
+```agda
+peel r = … (conn-out s F p (conn-out s′ F′ p′ r))   -- s, F re-elaborated in the term: whole program unfolds
+peel r = … (share-id K n (x k) b ρ P r)            -- even a generic identity over the same program
+```
+```agda
+peel (Connecting.body (Connecting.body r , _) , _) = …   -- indices come from r's own reduct
+```
+Measured: `peel` 22 s → 3 s; the identity alone cost 12 s.
+
 ### Re-spelling a renaming argument
 
 ```agda
