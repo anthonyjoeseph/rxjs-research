@@ -62,6 +62,12 @@ module Thinned {X : Set} (u : EmissionSet (IE X)) where
     kp  : ∀ {q e rs rs′} → u q e → Thin rs rs′ → Thin ((q , e) ∷ rs) ((q , e) ∷ rs′)
     dp  : ∀ {q v rs rs′} → (∀ r → count r v ≡ r) → (∀ {e′} → u q e′ → ⊥) → Thin rs rs′ → Thin ((q , out v) ∷ rs) rs′
 
+  -- A thinned run's rows are the run's.
+  thin-∈ : ∀ {rs rs′} → Thin rs rs′ → ∀ {r} → r ∈ rs′ → r ∈ rs
+  thin-∈ (kp _ _)    (here refl) = here refl
+  thin-∈ (kp _ th)   (there i)   = there (thin-∈ th i)
+  thin-∈ (dp _ _ th) i           = there (thin-∈ th i)
+
 module Thin {X : Set} (keep : IE X → Bool) (t u : EmissionSet (IE X)) {H : Pos → Set} {q₁ : Pos} (It : InvAt H q₁ t)
             (proper-vis : ∀ {c y e} → u c end → u y e → Visible e → y ≼ c) (iu : Idle u)
             (vis : ∀ {q v} → t q (out v) → u q (out v) ⊎ ((∀ r → count r v ≡ r) × (∀ {e′} → u q e′ → ⊥)))

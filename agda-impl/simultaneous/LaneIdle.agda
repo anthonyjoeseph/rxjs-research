@@ -73,7 +73,7 @@ open import simultaneous.LiveRuns using (pre-noend)
 open import denotation.Read using (Visible; cursor)
 import denotation.Read as Rd
 import simultaneous.Layers as Layers
-open import simultaneous.Relabel using (RowsAt; cntAt; splitAt; memAt; same-mark)
+open import simultaneous.Relabel using (RowsAt; cntAt; splitAt; memAt; rowAt⁻; same-mark)
 open import simultaneous.Shut using (r₀)
 open import denotation.Position using (Label)
 open import denotation.Laws.Worlds using (full; notT; _⊑_; inside-⊑)
@@ -777,7 +777,8 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
             → ¬ ¬ (Σ Pos λ E → Σ (Sh E end) λ se → HR.shift E ⊑ y × rootOf y ≡ rootOf E
                    × Σ (List (Pos × Ev (IE B))) λ rp₁ → Σ (List (Pos × Ev (IE B))) λ rp₂
                    → Met (Prog C0.s₁) ((rp₁ ++ rp₂) ++ [ (proj₁ (sh-prog-end se) , end) ]) × cnt r₁ ≡ cnt rp₁
-                   × Σ Pos λ q₀ → q ≡ HR.shift q₀ × (q₀ , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ rp₁)
+                   × Σ Pos λ q₀ → q ≡ HR.shift q₀ × (q₀ , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ rp₁
+                   × (∀ {h} → (∀ {r} → r ∈ r₁ → proj₁ r ≺ h) → ∀ {r} → r ∈ rp₁ → proj₁ r ≺ h))
     ld-prog r₁ r₂ mt {q} bq κ with take-ld (r₁ ++ r₂) mt
     ... | v₂ , mg , zs , refl =
       ld-past (proj₁ (run-row mg (∈-++⁺ʳ (r₁ ++ r₂) (here refl)))) λ (E , se , l , zs′ , ev) →
@@ -792,7 +793,9 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
           , rp₁ , rp₂ , subst (λ w → Met (Prog C0.s₁) (w ++ [ (proj₁ (sh-prog-end se) , end) ])) e₃ mpE
           , trans (MT.fold th₁ r₀) (trans (cntAt ea₁) (PT.fold thp₁ r₀))
           , q₀ , r₀q
-          , PT.kept thp₁ i₀ (PT.begun (proj₁ (run-row ms (subst (_ ∈_) (sym e₂) (∈-++⁺ˡ i₀))))))
+          , PT.kept thp₁ i₀ (PT.begun (proj₁ (run-row ms (subst (_ ∈_) (sym e₂) (∈-++⁺ˡ i₀)))))
+          , λ {h} bl {r} i → rowAt⁻ ea₁ (PT.thin-∈ thp₁ i) |>′ λ (r′ , i′ , sr) →
+              ≺-trans {proj₁ r} {proj₁ r′} {h} (subst (proj₁ r ≺_) (sym sr) (≺-ext (proj₁ r) [])) (bl (MT.thin-∈ th₁ i′)) )
 
     -- A `laneDone` PAST A SHUT ROUTE OF ITS OWN INSTANT lies in the lane's
     -- instant or an exempt one: it is the program's end (`ld-prog`), which
@@ -801,7 +804,7 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
             → proj₂ (cnt r₁) ≡ 0 → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁ → rootOf y ≡ rootOf q
             → ¬ ¬ (rootOf y ≡ rootOf s ⊎ ExI cs y)
     ld-shut r₁ r₂ {y} mt z₀ {q} bq iq nx =
-      ld-prog r₁ r₂ mt bq λ (E , se , _ , rY , rp₁ , rp₂ , mpE , ce , q₀ , r₀q , bp) → fin E se rY rp₁ rp₂ mpE ce q₀ r₀q bp
+      ld-prog r₁ r₂ mt bq λ (E , se , _ , rY , rp₁ , rp₂ , mpE , ce , q₀ , r₀q , bp , _) → fin E se rY rp₁ rp₂ mpE ce q₀ r₀q bp
       where
         fin : ∀ E (se : Sh E end) → rootOf y ≡ rootOf E
             → ∀ rp₁ rp₂ → Met (Prog C0.s₁) ((rp₁ ++ rp₂) ++ [ (proj₁ (sh-prog-end se) , end) ]) → cnt r₁ ≡ cnt rp₁

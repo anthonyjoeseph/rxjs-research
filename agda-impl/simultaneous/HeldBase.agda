@@ -43,8 +43,7 @@ open import Data.Empty using (⊥)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import simultaneous.InstEmit using (begin)
 open import Data.Product using (_×_; _,_; proj₁)
-open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≼-trans; ≺→≼)
-open import simultaneous.Horizon using (past-sub)
+open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≺→≼; ≺-≼-≺)
 open import denotation.Laws.Worlds using (⊑-≼)
 open import denotation.EmissionSet using (_≺_; _≼_)
 open import Data.Unit using (⊤; tt)
@@ -627,21 +626,19 @@ late-sub : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
          → LateCover eh (s ⊕ ys) h n → LateCover eh s h n
 late-sub {eh = eh} {s} {h} {n} ys = late-map {eh = eh} {h = h} {n} λ {yc} np pr → np (prior-sub {s} {yc} ys pr)
 
--- A late cover whose binder's begin lies under no row at or below the
--- subscription: it holds for any subscription below.
+-- A late cover whose binder began before the subscription: it holds for
+-- any subscription past.
 LateOff : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → Pos → Pos → Pos → Set
-LateOff eh s h n = LateBy eh (λ yc → Nl.¬ Prior s yc × Nl.¬ s ⊑ yc) h n
+LateOff eh s h n = LateBy eh (λ yc → yc ≺ s) h n
 
 late-off : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} {eh : EnvHeld ρ env cs} {s h n}
          → LateOff eh s h n → LateCover eh s h n
-late-off {eh = eh} {s} {h} {n} = late-map {eh = eh} {h = h} {n} proj₁
+late-off {eh = eh} {s} {h} {n} = late-map {eh = eh} {h = h} {n} λ {yc} ys pr →
+  ≺-absurd {yc} {s} ys (subst (_≺ yc) (⊕-identityʳ s) (pr []))
 
-late-down : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} {eh : EnvHeld ρ env cs} {s h n} ys
-          → LateOff eh s h n → LateOff eh (s ⊕ ys) h n
-late-down {eh = eh} {s} {h} {n} ys = late-map {eh = eh} {h = h} {n} λ {yc} (np , nu) →
-  (λ pr → np λ zs → past-sub {s} {s ⊕ zs} {yc} (zs , refl) (≼-trans {s} {s ⊕ ys} {yc} (⊑-≼ {s} {s ⊕ ys} (ys , refl)) (≺→≼ {s ⊕ ys} {yc} (subst (_≺ yc) (⊕-identityʳ (s ⊕ ys)) (pr []))))
-                     nu)
-  , λ (zs , eq) → nu (ys L.++ zs , trans eq (⊕-assoc s ys zs))
+late-past : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} {eh : EnvHeld ρ env cs} {s S h n}
+          → s ≼ S → LateOff eh s h n → LateOff eh S h n
+late-past {eh = eh} {s} {S} {h} {n} sS = late-map {eh = eh} {h = h} {n} λ {yc} ys → ≺-≼-≺ {yc} {s} {S} ys sS
 
 -- What a stream owes at its row `y` under the end `h`.
 Owes : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → ∀ {A} → EmissionSet (IE A) → Pos → Pos → Pos → Ev (IE A) → Set
@@ -698,7 +695,7 @@ row-sub {eh = eh} {s = s} {h} ys hr = record
   ; before = prior-sub {s} {h} ys (HeldRow.before hr)
   ; owns   = λ gl sg lv k → HeldRow.owns hr gl sg lv λ
                { (inj₁ (yb , a , b , c , d , e)) → k (inj₁ (yb , a , b , c , prior-sub {s} {yb} ys d , e))
-               ; (inj₂ lc) → k (inj₂ (late-down {eh = eh} {s} {h} ys lc)) } }
+               ; (inj₂ lc) → k (inj₂ (late-past {eh = eh} {s} {s ⊕ ys} {h} (⊑-≼ {s} {s ⊕ ys} (ys , refl)) lc)) } }
 
 -- A STREAM OWNS WHAT A HELD BINDER'S ROW GAVE IT IN ITS OWN INSTANT, the
 -- row below an older binder's end and owned by its binder's source: a row
