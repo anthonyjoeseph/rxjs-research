@@ -186,7 +186,7 @@ module Back {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ Ga
   himg-just {c} {x = x} r ar el = hstep {c} r (timg {s = (jl c (out x) , x ∷ [])} ar el)
 
   -- The first row the end: the joins alone.
-  himg-none : ∀ {c y w ra sc} → Rl y w → ARows (L.foldl count c (values ((w , end) ∷ []))) ra sc → EndLast ((w , end) ∷ sc)
+  himg-none : ∀ {c y w ra sc} → Rl y w → ARows (L.foldl count c (values {IE X} ((w , end) ∷ []))) ra sc → EndLast ((w , end) ∷ sc)
             → Head c w end (O.flatRows (scanRows joinStep z (L.map (mvh p) ((y , out (c , nothing)) ∷ ra)))) sc
   himg-none {c} {y} {w} r []ᴬ refl =
     js , [] , [] , (w , end) ∷ [] , ++-identityʳ (js ++ []) , ofVals-vals _ 0 (jl c end) , []ᵃ , refl , t-end , (λ ()) ,
