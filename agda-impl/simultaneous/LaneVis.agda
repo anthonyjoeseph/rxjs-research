@@ -156,14 +156,19 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
 
     -- A PART'S VALUE, told by its scan: its frame's, the share's left as
     -- it was read.
+    part-told : ∀ k P {y v} c a₀ → tell c a₀ ≡ v
+              → (k ≡ lanePart × enter (H₂ P lanePart) (zOf P) y (out a₀)) ⊎ (lastL y ≡ ix 0 × Quiet a₀)
+              → (k ≡ lanePart × enter (H₂ P lanePart) (zOf P) y (out v)) ⊎ (lastL y ≡ ix 0 × Quiet v)
+    part-told k P c a₀ ea (inj₂ (ly , sa)) = inj₂ (ly , subst Quiet ea (tell-quiet c a₀ sa))
+    part-told k P {y} c a₀ ea (inj₁ (ek , h)) =
+      inj₁ (ek , subst (λ b → enter (H₂ P lanePart) (zOf P) y (out b))
+                   (tell-back c a₀ ea (subst (λ b → T (undone b)) ea (subst T (sym (tell-undone c a₀)) (sh-u m pu (proj₁ (proj₁ (proj₂ (hot-out h))))))))
+                   h)
+
     part : ∀ k P {y v} → enter (Sv k) P y (out v) → (k ≡ lanePart × enter (H₂ P lanePart) (zOf P) y (out v)) ⊎ (lastL y ≡ ix 0 × Quiet v)
-    part k P {y} {v} svr with ct-read k P svr
-    ... | st , a₀ , _ , fa , ea with fr-vis k P fa
-    ...   | inj₂ (ly , sa) = inj₂ (ly , subst Quiet ea (tell-quiet (proj₁ st) a₀ sa))
-    ...   | inj₁ (ek , h) = inj₁ (ek , subst (λ b → enter (H₂ P lanePart) (zOf P) y (out b)) (tell-back (proj₁ st) a₀ ea ua) h)
-      where
-        ua : T (undone v)
-        ua = subst (λ b → T (undone b)) ea (subst T (sym (tell-undone (proj₁ st) a₀)) (sh-u m pu (proj₁ (proj₁ (proj₂ (hot-out h))))))
+    part k P svr =
+      part-told k P (proj₁ (proj₁ (ct-read k P svr))) (proj₁ (proj₂ (ct-read k P svr))) (proj₂ (proj₂ (proj₂ (proj₂ (ct-read k P svr)))))
+        (fr-vis k P (proj₁ (proj₂ (proj₂ (proj₂ (ct-read k P svr))))))
 
     mm-vis′ : ∀ s {y v}
             → (Σ Pos λ q → Σ Part λ k → enter (Op.of (lanePart ∷ burstPart ∷ [])) s q (out k) × enter (Sv k) (q ⊕ [ ix 1 ]) y (out v) × (q ⊕ [ ix 1 ]) ≺ y)
@@ -246,9 +251,10 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
     part-done : ∀ k P {y v} → enter (Sv k) P y (out v) → T (not (undone v))
               → k ≡ lanePart × Σ Pos λ E → enter (ev m (Sh ρ′ o ρ lanePart) (H₁ P ∷ ρ)) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) E end
                   × y ≡ ((E ⊕ [ sub (zOf P) ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ]
-    part-done k P svr nu with ct-read k P svr
-    ... | st , a₀ , _ , fa , ea =
-      fr-done k P fa (subst (λ b → T (not b)) (trans (cong undone (sym ea)) (tell-undone (proj₁ st) a₀)) nu)
+    part-done k P svr nu =
+      fr-done k P (proj₁ (proj₂ (proj₂ (proj₂ (ct-read k P svr)))))
+        (subst (λ b → T (not b)) (trans (cong undone (sym (proj₂ (proj₂ (proj₂ (proj₂ (ct-read k P svr)))))))
+                                         (tell-undone (proj₁ (proj₁ (ct-read k P svr))) (proj₁ (proj₂ (ct-read k P svr))))) nu)
 
     -- A part of the lane's merge reading a `laneDone`: its lane part.
     mm-pick : ∀ s {y v} → T (not (undone v))

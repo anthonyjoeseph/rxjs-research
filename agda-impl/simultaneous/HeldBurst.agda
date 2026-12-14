@@ -234,6 +234,15 @@ module CombBurst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     let (yd , kd , n , ld , ydd) = done-before xo rn (λ ct → nc (cutat-up op fL RO dv ct)) (end-σ rd)
     in nd ld (≺-trans {yd} {d} {_} ydd dv)
 
+  -- A lane's merge of its two parts shows its rows.
+  sv-shows : ∀ a₀ sL → Ok (Hots E₄) sL → Shows (Merge.JoinT (LC.Sv a₀) (enter (Op.of (lanePart ∷ burstPart ∷ [])) sL))
+  sv-shows a₀ sL oks = subst (λ F → Shows (Merge.JoinT F (enter (Op.of (lanePart ∷ burstPart ∷ [])) sL))) (sv-eq (λ i → there (there (there (there (ρ i))))) (f a₀) E₄ m) shows-ev′
+    where
+      shows-ev′ : Shows (Merge.JoinT (λ k → ev m (shareˢ (laneSrc (λ i → there (there (there (there (ρ i))))) (f a₀) k) (counted (framed k))) E₄) (enter (Op.of (lanePart ∷ burstPart ∷ [])) sL))
+      shows-ev′ = k-shows λ n′ → SJ.Flat.sk-merge {n = n′} (Op.of (lanePart ∷ burstPart ∷ [])) (λ k → ev m (shareˢ (laneSrc (λ i → there (there (there (there (ρ i))))) (f a₀) k) (counted (framed k))) E₄) (of-inv _)
+        (λ k → inv-ev m (shareˢ (laneSrc (λ i → there (there (there (there (ρ i))))) (f a₀) k) (counted (framed k))) E₄ g₂) sL oks (sk-of _ sL)
+        (λ k s′ ok′ → shows-k (shows-ev m (shareˢ (laneSrc (λ i → there (there (there (there (ρ i))))) (f a₀) k) (counted (framed k))) E₄ g₂ s′ ok′))
+
   -- A switch cuts no row under its lane's subscription.
   module Run {q₀ a₀ c x} (xo : RO q₀ (out a₀)) (rn : RV.Runs op q₀) (l : RV.Lane op q₀ a₀ c (out x)) where
     LAt = lane-at op ROd fL Id If Q okQ xo l
@@ -316,12 +325,7 @@ module CombBurst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     start-below w = ≺-trans {c ⊕ [ sub w ]} {sL ⊕ [ ix 1 ]} {Eb} (under-≺ sL (s≤s z≤n) (under-⊕ uc (sub w))) (under-ext (sL ⊕ [ ix 1 ]) u-R)
 
     mm-shows : Shows (Merge.JoinT (LC.Sv a₀) (enter (Op.of (lanePart ∷ burstPart ∷ [])) sL))
-    mm-shows = subst (λ F → Shows (Merge.JoinT F (enter (Op.of (lanePart ∷ burstPart ∷ [])) sL))) (sv-eq (λ i → there (there (there (there (ρ i))))) (f a₀) E₄ m) shows-ev′
-      where
-      shows-ev′ : Shows (Merge.JoinT (λ k → ev m (shareˢ (laneSrc (λ i → there (there (there (there (ρ i))))) (f a₀) k) (counted (framed k))) E₄) (enter (Op.of (lanePart ∷ burstPart ∷ [])) sL))
-      shows-ev′ = k-shows λ n′ → SJ.Flat.sk-merge {n = n′} (Op.of (lanePart ∷ burstPart ∷ [])) (λ k → ev m (shareˢ (laneSrc (λ i → there (there (there (there (ρ i))))) (f a₀) k) (counted (framed k))) E₄) (of-inv _)
-        (λ k → inv-ev m (shareˢ (laneSrc (λ i → there (there (there (there (ρ i))))) (f a₀) k) (counted (framed k))) E₄ g₂) sL oks (sk-of _ sL)
-        (λ k s′ ok′ → shows-k (shows-ev m (shareˢ (laneSrc (λ i → there (there (there (there (ρ i))))) (f a₀) k) (counted (framed k))) E₄ g₂ s′ ok′))
+    mm-shows = sv-shows a₀ sL oks
 
     module Shown {q} (sh : Shows₃ q) (F₃ : Few₃ q) (cq : instantOf c ≺ⁱ instantOf q) where
       -- Its rows in its start's instant lie before the source value.

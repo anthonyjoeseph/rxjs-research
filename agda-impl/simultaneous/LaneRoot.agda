@@ -173,10 +173,10 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
             → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
             → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → Rl Z yE → instant yE ≡ cascade t e l → yE ⊑ h
   hot-under {Z} {h} {e₁} hh hz iz nx J {t} {e} {l} w {yE} aE rE iE =
-    let (_ , J₀ , r₀′) = in-binders Γ BR hh in go (climb J₀ r₀′ (λ x → nx (exI-root (cong (_∙ []) (sym iz)) x)))
+    let (_ , J₀ , r₀′) = in-binders Γ BR hh in timed-under (climb J₀ r₀′ (λ x → nx (exI-root (cong (_∙ []) (sym iz)) x)))
     where
-      go : Timed h → yE ⊑ h
-      go (timed J′ {y₀} (ef , p₀) u iT w′ rc) with timed-one J J′ (end , ann-proper (EnvHeld.bound eh J) aE tt) iE w (ef , p₀) (trans iT rc) w′
+      timed-under : Timed h → yE ⊑ h
+      timed-under (timed J′ {y₀} (ef , p₀) u iT w′ rc) with timed-one J J′ (end , ann-proper (EnvHeld.bound eh J) aE tt) iE w (ef , p₀) (trans iT rc) w′
                                                      (trans (sym iE) (trans (sym (instant-⊕ yE (proj₁ rE))) (trans (cong instant (sym (proj₂ rE))) (trans iz rc))))
       ... | same = subst (_⊑ h) eq u
         where
@@ -202,7 +202,7 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
              → ∀ {τ} → W LH (sub-at xo l) τ → rootOf y ≡ τ → nameOf (y ⊕ [ sub LS.J ]) ≡ n
              → Σ Row λ u → u ∈ rx₀ × LaneEmit Q u (instEmit (mark begin) n)
   lane-timer rx₀ r₁ {y} mt {n} bk {Q} xo l {τ} wτ rt nq with begin-src (run-prefix rx₀ (run-prefix (rx₀ ++ r₁) mt)) bk
-  ... | q , b , qi = go b qi (proj₁ (run-row∈ mx₀ qi))
+  ... | q , b , qi = src-go b qi (proj₁ (run-row∈ mx₀ qi))
     where
       Z : Pos
       Z = y ⊕ [ sub LS.J ]
@@ -219,17 +219,22 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
         subst (_⊑ c) (trans (cong (_∙ []) (trans (sym (instant-⊕ c zs)) (trans (name-inst {c ⊕ zs} {Z} (trans (sym (named mq)) e)) (instant-⊕ y [ sub LS.J ])))) rt)
           (root-⊑ c)
 
-      go : ∀ b′ {q′} → (q′ , out (just (inj₁ (b′ , instEmit (mark begin) n)))) ∈ rx₀ → M q′ (out (just (inj₁ (b′ , instEmit (mark begin) n))))
-         → Σ Row λ u → u ∈ rx₀ × LaneEmit Q u (instEmit (mark begin) n)
-      go outerB qi′ mq with outer-sent mq
+      lane-at : ∀ {q′} → (q′ , out (Ln (instEmit (mark begin) n))) ∈ rx₀
+              → Σ Pos (λ Q′ → LaneEmit Q′ (q′ , out (Ln (instEmit (mark begin) n))) (instEmit (mark begin) n))
+              → Σ Row λ u → u ∈ rx₀ × LaneEmit Q u (instEmit (mark begin) n)
+      lane-at qi′ (Q′ , a″ , y′ , xo′ , refl , l′) =
+        _ , qi′ , subst (λ Q₀ → LaneEmit Q₀ (y′ ⊕ [ sub LS.J ] , out (Ln (instEmit (mark begin) n))) (instEmit (mark begin) n))
+                    (sym (lanes-lead xo xo′ l l′ wτ (at-τ (proj₁ (run-row∈ mx₀ qi′)) (sym nq) [ sub LS.J ] refl)
+                      (shift⁻ mt (∈-++⁺ˡ (∈-++⁺ˡ qi′)) (∈-++⁺ʳ (rx₀ ++ r₁) (here refl)) (met-before (rx₀ ++ r₁) mt (∈-++⁺ˡ qi′)))))
+                    (a″ , y′ , xo′ , refl , l′)
+
+      src-go : ∀ b′ {q′} → (q′ , out (just (inj₁ (b′ , instEmit (mark begin) n)))) ∈ rx₀ → M q′ (out (just (inj₁ (b′ , instEmit (mark begin) n))))
+             → Σ Row λ u → u ∈ rx₀ × LaneEmit Q u (instEmit (mark begin) n)
+      src-go outerB qi′ mq with outer-sent mq
       ... | c , w , _ , σc , _ , eq = ⊥-elim (dj (inj₂ (inj₁ (_ , σc))) wτ (⊑-inside (at-τ mq (sym nq) [ sub w ] eq)))
-      go closeB qi′ mq with close-sent mq
+      src-go closeB qi′ mq with close-sent mq
       ... | c , w , σc , eq = ⊥-elim (dj (inj₁ (_ , σc)) wτ (⊑-inside (at-τ mq (sym nq) [ sub w ] eq)))
-      go laneB {q′} qi′ mq with ∈-∃++ qi′
-      ... | xs , ys , eq with row-emit xs (subst (Met M) eq mx₀)
-      ...   | Q′ , a″ , y′ , xo′ , refl , l′ with lanes-lead xo xo′ l l′ wτ (at-τ mq (sym nq) [ sub LS.J ] refl)
-                 (shift⁻ mt (∈-++⁺ˡ (∈-++⁺ˡ qi′)) (∈-++⁺ʳ (rx₀ ++ r₁) (here refl)) (met-before (rx₀ ++ r₁) mt (∈-++⁺ˡ qi′)))
-      ...     | refl = _ , qi′ , a″ , y′ , xo′ , refl , l′
+      src-go laneB qi′ _ = lane-at qi′ (row-emit (proj₁ (∈-∃++ qi′)) (subst (Met M) (proj₂ (proj₂ (∈-∃++ qi′))) mx₀))
 
   -- NO QUEUED LANE'S VALUE IN ITS BURST'S INSTANT, OF A DROPPED INSTANT,
   -- PAST THE DROP, outside the exempt instants: an ended lane handed it a
@@ -867,10 +872,10 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                 → ¬ ExI cs′ Z → nameOf Z ≡ n → Earlier rx₀ rest n Z → ¬ ¬ Root rx₀ n Z
 
   root-reported rx₀ mx d bk {Z = Z} zi oz {h} hh hz iz nx nq ihE κ =
-    let (_ , J₀ , r₀) = in-binders Γ BR hh in go (climb J₀ r₀ (λ x → nx (exI-root (cong (_∙ []) (sym iz)) x)))
+    let (_ , J₀ , r₀) = in-binders Γ BR hh in timed-root (climb J₀ r₀ (λ x → nx (exI-root (cong (_∙ []) (sym iz)) x)))
     where
-      go : Timed h → ⊥
-      go (timed J (_ , pT) u iT {t′} {e″} {l′} w rc) =
+      timed-root : Timed h → ⊥
+      timed-root (timed J (_ , pT) u iT {t′} {e″} {l′} w rc) =
         [ shown , (λ (_ , aE , rE , iE) → end-wet rx₀ mx d bk zi oz nx J w aE rE iE nq ihE) ]′
           (opener-shown rx₀ mx zi oz nx J w pT (⊑-trans u (⊑-trans (⊑-snoc⁺ h) hz)) (trans iT rc))
           where
@@ -998,14 +1003,18 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
   -- A row of the run past the drop before an opener lies before it in the run.
   before-in : ∀ rx₀ r₁ {Z e₀ r₂} → Met M (rx₀ ++ r₁ ++ (Z , e₀) ∷ r₂) → ∀ {u} → u ∈ r₁ ++ (Z , e₀) ∷ r₂ → proj₁ u ≺ Z → u ∈ r₁
-  before-in rx₀ r₁ {Z} {e₀} {r₂} mx {u} ui uZ with ∈-++⁻ r₁ ui
-  ... | inj₁ i = i
-  ... | inj₂ (here refl) = ⊥-elim (≺-irrefl {Z} uZ)
-  ... | inj₂ (there i) with ∈-∃++ i
-  ...   | a , b , refl = ⊥-elim (≺-irrefl {Z} (≺-trans {Z} {proj₁ u} {Z} (met-before (rx₀ ++ r₁ ++ (Z , e₀) ∷ a) mt′ (∈-++⁺ʳ rx₀ (∈-++⁺ʳ r₁ (here refl)))) uZ))
+  before-in rx₀ r₁ {Z} {e₀} {r₂} mx {u} ui uZ = [ (λ i → i) , past ]′ (∈-++⁻ r₁ ui)
     where
-      mt′ : Met M ((rx₀ ++ r₁ ++ (Z , e₀) ∷ a) ++ u ∷ b)
-      mt′ = subst (Met M) (sym (trans (++-assoc rx₀ (r₁ ++ (Z , e₀) ∷ a) (u ∷ b)) (cong (rx₀ ++_) (++-assoc r₁ ((Z , e₀) ∷ a) (u ∷ b))))) mx
+      later : (Σ (List Row) λ a → Σ (List Row) λ b → r₂ ≡ a ++ [ u ] ++ b) → ⊥
+      later (a , b , eq) = ≺-irrefl {Z} (≺-trans {Z} {proj₁ u} {Z} (met-before (rx₀ ++ r₁ ++ (Z , e₀) ∷ a) mt′ (∈-++⁺ʳ rx₀ (∈-++⁺ʳ r₁ (here refl)))) uZ)
+        where
+          mt′ : Met M ((rx₀ ++ r₁ ++ (Z , e₀) ∷ a) ++ u ∷ b)
+          mt′ = subst (Met M) (trans (cong (λ t → rx₀ ++ r₁ ++ (Z , e₀) ∷ t) eq)
+                  (sym (trans (++-assoc rx₀ (r₁ ++ (Z , e₀) ∷ a) (u ∷ b)) (cong (rx₀ ++_) (++-assoc r₁ ((Z , e₀) ∷ a) (u ∷ b)))))) mx
+
+      past : u ∈ (Z , e₀) ∷ r₂ → u ∈ r₁
+      past (here e) = ⊥-elim (≺-irrefl {Z} (subst (λ w → proj₁ w ≺ Z) e uZ))
+      past (there i) = ⊥-elim (later (∈-∃++ i))
 
   -- EVERY OPENER'S EARLIER OPENERS ARE RULED OUT, by well-founded
   -- recursion on the opener's place in the run.
@@ -1052,10 +1061,10 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   queued-off : ∀ {Q a k e′} (xo : RO Q (out a)) (l : RV.Lane op Q a k e′) → ¬ sub-at xo l ≡ Q ⊕ [ ix 1 ]
              → ∀ {t e l′} → W HO (c ⊕ [ ix 1 ]) (fired t e ▸ l′) → instantOf (sub-at xo l) ≡ cascade t e l′
              → ∀ {r ev} → σ₁ r ev → instantOf r ≡ cascade t e l′ → ⊥
-  queued-off xo l nq {t} {e} {l′} w is {r} σr ir = go (CH.base op xo l nq)
+  queued-off xo l nq {t} {e} {l′} w is {r} σr ir = base-off (CH.base op xo l nq)
     where
-      go : CH.Base op (sub-at xo l) → ⊥
-      go B with from (lane-reads (CH.Base.x₀ B) (CH.Base.l₀ B))
+      base-off : CH.Base op (sub-at xo l) → ⊥
+      base-off B with from (lane-reads (CH.Base.x₀ B) (CH.Base.l₀ B))
       ... | f-root px iy = CH.Base.out₀ B (⊑-inside px , cong (_∙ []) iy)
       ... | f-timer wτ iy =
         proj₂ (lane-ok (CH.Base.x₀ B) (CH.Base.l₀ B)) (inj₂ (inj₁ (_ , σr))) (w-map bh-lh wτ)

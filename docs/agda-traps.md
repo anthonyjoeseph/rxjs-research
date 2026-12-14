@@ -127,6 +127,18 @@ f … with a … | b … | c …
 Profile names `Typing.OccursCheck`, not the `with`. Clause binders in the signature's
 order; implicits the unifier can't invert, passed at the call.
 
+```agda
+… with ∈-∃++ i
+... | u , v , refl = … where absurd : … ; absurd refl ()   -- 12–17 s for two trivial clauses
+quiet with outRows … tl in eq                              -- abstracts a big normal form out of the goal
+```
+```agda
+… = split (∈-∃++ i) where split (u , v , eq) = … subst … eq …   -- equation kept abstract
+absurd : … ; absurd refl ()        -- generic, at module level: free
+quiet = none _ refl ; none : ∀ ys → outRows … tl ≡ ys → ys ≡ []   -- match the free ys
+```
+Measured: one module 130 s → 91 s; ten listed definitions under budget.
+
 ### A transparent definition unfolds into its consumers
 
 ```agda

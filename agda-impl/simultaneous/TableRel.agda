@@ -32,7 +32,7 @@ open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ; zero; suc; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit using (tt)
-open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_])
+open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]; [_,_]′)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; subst)
 open import Relation.Nullary using (¬_; does)
 
@@ -561,7 +561,7 @@ conn-coh : ∀ {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
 conn-coh n s b Fs Fb cs cb ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y =
   same (if-≡ refl (λ _ → φ≡ (bφ N y)) (λ _ → cong (λ u → (u ⊕ [ sub (reader* p*) ]) ⊕ [ ix 0 ]) (φ≡ (sφ N (up y)))))
        (late-if (X.C.isBody N y) (λ _ → nl→ (bφ N y))
-                (λ _ nl → λ { (inj₁ lt) → nl→ (sφ N (up y)) (λ lt₀ → nl (inj₁ lt₀)) lt ; (inj₂ pn) → nl (inj₂ pn) }))
+                (λ _ nl → [ (λ lt → nl→ (sφ N (up y)) (λ lt₀ → nl (inj₁ lt₀)) lt) , (λ pn → nl (inj₂ pn)) ]′))
   where
     module X  = ConnRel n s b Fs Fb ρ uρ ρι ρ* uρ* E  p p* a  a*  al  lk
     module X′ = ConnRel n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′

@@ -20,6 +20,7 @@ open import Data.Maybe using (just; nothing)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Unit using (tt)
+open import Function using (_|>′_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
 open import Relation.Nullary using (¬_)
 
@@ -122,12 +123,12 @@ mutual
       pick : ∀ {y r} → O y (pin r) ⊎ (Σ Pos λ q → Σ _ λ a → O q (out a) × Runs (polF op F O) q × Kept (polF op F O) q a y (pin r))
            → Owes C y → ¬ Owes C r → (proj₁ (husk-of sy) ∪ᵖ proj₁ (begun-husk {O = O} {E = E} (λ {q} {a} {D} x rn dm nk → flat-up-lane {sc = sc} {C = C} {D = D} {op = op} {f = f} {ω = ω} {O = O} {E = E} {q = q} {a = a} ji je bh li x rn dm nk) bg)) y ⊎ y ∈ ko ++ kl
       pick (inj₁ x) o no = [ (λ h → inj₁ (inj₁ h)) , (λ i → inj₂ (∈-++⁺ˡ i)) ]′ (fo x o no)
-      pick (inj₂ (q , a , x , ru , kp)) o no with lane-pin op ji x (kept-lane {P = polF op F O} kp)
-      ... | s , st , qs , sr with owes? C q
-      ...   | inj₁ oq = ⊥-elim (no (owes-≼ C (owes-≼ C oq (≺→≼ {q} {s} qs)) sr))
-      ...   | inj₂ nq with wh x nq (takes (polF op F O) ru)
-      ...     | inj₁ iv = [ (λ h → inj₁ (inj₂ h)) , (λ i → inj₂ (∈-++⁺ʳ ko i)) ]′ (fl iv kp o no)
-      ...     | inj₂ iw = ⊥-elim (no (owes-≼ C (proj₂ (proj₂ (proj₂ (proj₁ (proj₂ (proj₂ wa)) iw))) st) sr))
+      pick (inj₂ (q , a , x , ru , kp)) o no =
+        lane-pin op ji x (kept-lane {P = polF op F O} kp) |>′ λ (s , st , qs , sr) →
+          [ (λ oq → ⊥-elim (no (owes-≼ C (owes-≼ C oq (≺→≼ {q} {s} qs)) sr)))
+          , (λ nq → [ (λ iv → [ (λ h → inj₁ (inj₂ h)) , (λ i → inj₂ (∈-++⁺ʳ ko i)) ]′ (fl iv kp o no))
+                    , (λ iw → ⊥-elim (no (owes-≼ C (proj₂ (proj₂ (proj₂ (proj₁ (proj₂ (proj₂ wa)) iw))) st) sr))) ]′
+                      (wh x nq (takes (polF op F O) ru))) ]′ (owes? C q)
   pin-tail {C = C} {E = E} (s-conn {k = k} refl pt bs bb ss tn fl ce@(m , _)) =
     by-elim (λ h → PinTail C E (proj₁ h)) (CS.srcLive k) _ _
       (λ l → pt-bn {C = C} (cov m) proj₁ (conn-pt {C = C} {k = k} (src-pt pt (ss l) (bb l) fl ce) (pin-tail (bs l))))

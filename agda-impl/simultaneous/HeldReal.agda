@@ -574,11 +574,22 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     opened-before (_ , _ , _ , σr , refl , refl) l lt = UnderPast.read-past k σr l lt
 
     -- A `laneDone` READ IS A LANE'S, ENDING IN ITS INSTANT.
+    done-real : op ≡ mergeᶠ (just k) → ∀ {x y q a kd n} → x ≡ y ⊕ [ sub LS.J ] → σ₃ y (out (instEmit (mark (laneDone kd)) n))
+              → RO q (out a) → RV.Lane op q a y (out (instEmit (mark (laneDone kd)) n)) → Done x
+    done-real refl {y = y} ex σd xo l = record
+      { at-x = ex ; seen = σd ; before = proj₂ (proj₂ (proj₂ E)) ; val = xo ; row = l ; ends = proj₁ (proj₂ E)
+      ; same = trans (proj₁ (proj₂ (proj₂ E))) (sym (trans (cong instantOf ex) (inst-⊕ y [ sub LS.J ]))) }
+      where
+        E : Σ Pos λ c → RV.Lane op _ _ c end × instantOf c ≡ instantOf y × y ≺ c
+        E = done-ends xo l
+
+    done-laned : op ≡ mergeᶠ (just k) → ∀ {x b kd n}
+              → (Σ Pos λ y → x ≡ y ⊕ [ sub LS.J ] × b ≡ laneB × σ₃ y (out (instEmit (mark (laneDone kd)) n))) → Done x
+    done-laned e (y , ex , _ , σd) =
+      done-real e ex σd (proj₁ (proj₂ (proj₂ (σ₃-lane σd)))) (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (σ₃-lane σd))))))
+
     done-at : op ≡ mergeᶠ (just k) → ∀ r₁ {x xl r₂} → Met M (r₁ ++ (x , out xl) ∷ r₂) → LD xl → Done x
-    done-at refl r₁ mt (_ , kd , _ , refl) with lane-mark mt (∈-++⁺ʳ r₁ (here refl)) (inj₂ (kd , refl))
-    ... | y , refl , refl , σd with σ₃-lane σd
-    ...   | q₀ , a₀ , xo , _ , l , _ with done-ends xo l
-    ...     | c , lc , ic , yc = record { at-x = refl ; seen = σd ; before = yc ; same = trans ic (sym (inst-⊕ y [ sub LS.J ])) ; val = xo ; row = l ; ends = lc }
+    done-at e r₁ mt (_ , kd , _ , refl) = done-laned e (lane-mark mt (∈-++⁺ʳ r₁ (here refl)) (inj₂ (kd , refl)))
 
     -- A LANE SUBSCRIBED ONE STEP BELOW A LANE'S END SHOWS ITS START IN
     -- THE END'S INSTANT, past the ended lane's `laneDone`: the scan's

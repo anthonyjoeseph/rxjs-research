@@ -48,7 +48,7 @@ open import simultaneous.FlatSim using (react-sent; tot)
 open import simultaneous.FlatLanes using (bump-sp)
 open import simultaneous.ScanAbove using (begun-cases; stopped-cases; quiet-keeps; Keeps; cut-keeps; unpark-keeps)
 open import simultaneous.HeldConnect using (rootOf-ext)
-open import simultaneous.HeldIdle using (cut-lay)
+open import simultaneous.HeldIdle using (CutLay; cut-lay)
 open import simultaneous.Counts using (Shuts)
 open import simultaneous.HeldBase using (EnvHeld; IH; Fresh; Leaves; lv-out; root-inst; sandwich)
 open import simultaneous.HeldConnEv using (module FlatHots)
@@ -213,16 +213,39 @@ module KeptComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     in kp rx₀ mx (laid-src (laid-in op init rx₀ (subst (_ ∈_) rs≡ bi)) refl) (here refl) (ix 1 ∷ ix j′ ∷ [] , refl)
          (trans (sym atN) Ny) (unspent rx₀ mx rq qO) t0
 
+  zk-opens : ∀ {qb} rx₀ {q x rx₂ j′} → Kept qb (q ⊕ (ix 1 ∷ ix j′ ∷ []))
+           → Early (q ⊕ (ix 1 ∷ ix j′ ∷ [])) → rootOf (q ⊕ (ix 1 ∷ ix j′ ∷ [])) ≡ rootOf p
+           → Met M (rx₀ ++ (q , out x) ∷ rx₂)
+           → ∀ rs₀ L₀ {e ext′ N} → rs₀ ≡ outRows op init rx₀ ++ L₀
+           → L₀ ++ (q ⊕ (ix 1 ∷ ix j′ ∷ []) , e) ∷ ext′ ≡ lay q 0 (proj₂ (react op (past op init rx₀) x))
+           → cnt rs₀ ≡ (N , 0) → N ≡ nameOf (q ⊕ (ix 1 ∷ ix j′ ∷ []))
+           → (qb ⊕ (ix 1 ∷ ix 0 ∷ []) , out (instEmit (mark begin) N)) ∈ rs₀
+           → (Σ _ λ b → Σ (IE B) λ x′ → x ≡ just (inj₁ (b , x′)) × Opens x′) → ⊥
+  zk-opens rx₀ kp ey ry mx rs₀ L₀ e₁ e₄ c0 Ny bi (_ , _ , refl , o) = keep-zero rx₀ kp ey ry mx o rs₀ L₀ e₁ e₄ c0 Ny bi
+
+  zk-laid : ∀ {qb} rx₀ {q x rx₂ y e} → Kept qb y → Leaves e → Early y → rootOf y ≡ rootOf p
+          → Met M (rx₀ ++ (q , out x) ∷ rx₂)
+          → ∀ rs₀ L₀ {ext′ N} → rs₀ ≡ outRows op init rx₀ ++ L₀
+          → L₀ ++ (y , e) ∷ ext′ ≡ lay q 0 (proj₂ (react op (past op init rx₀) x))
+          → cnt rs₀ ≡ (N , 0) → N ≡ nameOf y → (qb ⊕ (ix 1 ∷ ix 0 ∷ []) , out (instEmit (mark begin) N)) ∈ rs₀
+          → (Σ ℕ λ j′ → Σ (IE B) λ v → y ≡ q ⊕ (ix 1 ∷ ix j′ ∷ []) × e ≡ out v × v ∈ proj₂ (react op (past op init rx₀) x)) → ⊥
+  zk-laid rx₀ {x = x} kp lv ey ry mx rs₀ L₀ e₁ e₄ c0 Ny bi (_ , _ , refl , refl , vi) =
+    zk-opens rx₀ kp ey ry mx rs₀ L₀ e₁ e₄ c0 Ny bi (sent-opens (react-sent op (past op init rx₀) x vi) (shuts-lv lv))
+
+  zk-cut : ∀ {qb y e} → Kept qb y → Leaves e → Early y → rootOf y ≡ rootOf p
+         → ∀ {rx} → Met M rx → ∀ rs₀ ext
+         → ∀ {N} → cnt rs₀ ≡ (N , 0) → N ≡ nameOf y → (qb ⊕ (ix 1 ∷ ix 0 ∷ []) , out (instEmit (mark begin) N)) ∈ rs₀
+         → CutLay op init rx rs₀ y e ext → ⊥
+  zk-cut {y = y} kp lv ey ry mx rs₀ ext c0 Ny bi (inj₁ (rx₀ , rx₂ , refl , refl , refl)) =
+    kp rx₀ mx (laid-src (laid-in op init rx₀ bi) refl) (here refl) (⊑-refl y) (trans (sym (proj₁ (zero-tot rx₀ mx c0))) Ny)
+      (unspent rx₀ mx ry (yO ey ry)) (proj₂ (zero-tot rx₀ mx c0))
+  zk-cut {y = y} kp lv ey ry mx rs₀ ext c0 Ny bi (inj₂ (rx₀ , q , x , rx₂ , L₀ , ext′ , refl , e₁ , e₄)) =
+    zk-laid rx₀ kp lv ey ry mx rs₀ L₀ e₁ e₄ c0 Ny bi (lay-in q 0 _ (subst ((y , _) ∈_) e₄ (∈-++⁺ʳ L₀ (here refl))))
+
   zero-keep : ∀ {qb y e} → Kept qb y → Leaves e → Early y → rootOf y ≡ rootOf p
             → ∀ {rx} → Met M rx → ∀ rs₀ ext → rs₀ ++ (y , e) ∷ ext ≡ outRows op init rx
             → ∀ {N} → cnt rs₀ ≡ (N , 0) → N ≡ nameOf y → (qb ⊕ (ix 1 ∷ ix 0 ∷ []) , out (instEmit (mark begin) N)) ∈ rs₀ → ⊥
-  zero-keep {qb} {y} kp lv ey ry {rx} mx rs₀ ext eq c0 Ny bi with cut-lay op init rx rs₀ ext eq
-  ... | inj₁ (rx₀ , rx₂ , refl , refl , refl) =
-    let (atN , t0) = zero-tot rx₀ mx c0
-    in kp rx₀ mx (laid-src (laid-in op init rx₀ bi) refl) (here refl) (⊑-refl y) (trans (sym atN) Ny) (unspent rx₀ mx ry (yO ey ry)) t0
-  ... | inj₂ (rx₀ , q , x , rx₂ , L₀ , ext′ , refl , e₁ , e₄) with lay-in q 0 _ (subst ((y , _) ∈_) e₄ (∈-++⁺ʳ L₀ (here refl)))
-  ...   | j′ , _ , refl , refl , vi with sent-opens (react-sent op (past op init rx₀) x vi) (shuts-lv lv)
-  ...     | _ , _ , refl , o = keep-zero rx₀ kp ey ry mx o rs₀ L₀ e₁ e₄ c0 Ny bi
+  zero-keep kp lv ey ry {rx} mx rs₀ ext eq c0 Ny bi = zk-cut kp lv ey ry mx rs₀ ext c0 Ny bi (cut-lay op init rx rs₀ ext eq)
 
   -- A RE-BEGIN AHEAD OF A ROW THE SCAN LEAVES ON is sent at empty
   -- counters, at a step between the two rows.

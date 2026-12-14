@@ -81,6 +81,12 @@ opaque
   bproj-out (keep pr) (there j) = let (x , e , i) = bproj-out pr j in x , e , there i
   bproj-out (drop _ pr) j = let (x , e , i) = bproj-out pr j in x , e , there i
 
+-- A minimum of a nonzero count that is zero is zero at its other side.
+⊓-zero : ∀ i j → ¬ i ≡ 0 → i ℕ.⊓ j ≡ 0 → j ≡ 0
+⊓-zero zero    _       nz _  = ⊥-elim (nz refl)
+⊓-zero (suc _) zero    _  _  = refl
+⊓-zero (suc _) (suc _) _  ()
+
 module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
                (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)
                (hf : ∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
@@ -234,6 +240,7 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       H = queued-hand rx₁ mt xo l nq sy nx
       open Hand H
 
+      hl : OvBefore r₁ d Ov × Live? r₁ Ov
       hl = hand-live rx₁ mt H ovf res
 
       o : Out B
@@ -243,18 +250,19 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       past≡ = trans (cong (past op init) split) (past-app op init r₁ (no-end rx₁ mt r₁ split))
 
       in₁ : ∀ {x} → x ∈ r₂ → x ∈ rx₁
-      in₁ i = subst (_ ∈_) (sym split) (∈-++⁺ʳ r₁ (there i))
+      in₁ {x} i = subst (x ∈_) (sym split) (∈-++⁺ʳ r₁ (there i))
 
       named-r : Named (nameOf z) r₂
-      named-r a {q} {x} c eq = names-of x λ { refl → trans (named (proj₁ (run-row∈ mt (∈-++⁺ˡ (in₁ i))))) (cong (λ w → nm (w ∙ [])) (inst i)) }
+      named-r a {q} {x} c eq = names-of x (begin-named (subst (_ ∈_) (sym eq) (∈-++⁺ʳ a (here refl))))
         where
-          i : (q , out x) ∈ r₂
-          i = subst (_ ∈_) (sym eq) (∈-++⁺ʳ a (here refl))
+          begin-named : ∀ {x′} → (q , out x′) ∈ r₂ → ∀ {b n} → x′ ≡ just (inj₁ (b , instEmit (mark begin) n)) → n ≡ nameOf z
+          begin-named i refl = trans (named (proj₁ (run-row∈ mt (∈-++⁺ˡ (in₁ i))))) (cong (λ w → nm (w ∙ [])) (inst i))
 
       lv : OverIn r₂ → Flat.spent (proj₁ (past op o r₂)) ≡ false
-      lv (a , k , b , n , c , eq) =
-        let i = subst (_ ∈_) (sym eq) (∈-++⁺ʳ a (here refl))
-        in subst (λ S → Flat.spent (proj₁ S) ≡ false) past≡ (res (inj₂ (ovf (in₁ i) (inst i))))
+      lv (a , k , b , n , c , eq) = lv-at (subst ((k , out (just (inj₁ (b , instEmit (mark over) n)))) ∈_) (sym eq) (∈-++⁺ʳ a (here refl)))
+        where
+          lv-at : (k , out (just (inj₁ (b , instEmit (mark over) n)))) ∈ r₂ → Flat.spent (proj₁ (past op o r₂)) ≡ false
+          lv-at i = subst (λ S → Flat.spent (proj₁ S) ≡ false) past≡ (res (inj₂ (ovf (in₁ i) (inst i))))
 
   lane-queued : ∀ rx₁ {y v rx₂} (Ov : Set) → Met M (rx₁ ++ (y ⊕ [ sub LS.J ] , out (Ln v)) ∷ rx₂)
               → ∀ {Q a} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out v)) → ¬ sub-at xo l ≡ Q ⊕ [ ix 1 ] → Sync (sub-at xo l) y
@@ -449,10 +457,7 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
             → OvBefore rx₁ (y ⊕ [ sub LS.J ]) Ov → Live? rx₁ Ov → ¬ Ex cs′ (y ⊕ [ sub LS.J ])
             → Σ ℕ λ k → tot (St rx₁) ≡ suc k
   lane-room rx₁ Ov mt xo l sq sy ovf res nx = pos-tot λ z₀ → room-opened rx₁ mt xo l sq sy λ oa →
-    0≢suc (trans (sym z₀) (proj₂ (room-tot rx₁ Ov mt xo l sq sy (met-before rx₁ mt) ovf res nx oa)))
-    where
-      0≢suc : ∀ {k} → 0 ≡ suc k → ⊥
-      0≢suc ()
+    ℕP.0≢1+n (trans (sym z₀) (proj₂ (room-tot rx₁ Ov mt xo l sq sy (met-before rx₁ mt) ovf res nx oa)))
 
   -- IN A LANE'S OWN SUBSCRIBE BURST, a route of the outer value that
   -- started the lane holds it, or, for a lane rxjs queued, a route an
@@ -484,11 +489,8 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   ...   | no ns  = pos-tot λ z → oc-total Q rx₁ λ (c , oc) →
             let (k , c≡) = lane-own rx₁ mt xo l ns car nx oc
             in lanes-floor rx₁ Ov mt (lane-alive rx₁ mt xo l car) oc
-                 (trans (cong proj₁ c≡) (cong nm (sym (rootOf-ext y [ sub LS.J ])))) (λ e → 0≢suc (trans (sym e) (cong proj₂ c≡)))
+                 (trans (cong proj₁ c≡) (cong nm (sym (rootOf-ext y [ sub LS.J ])))) (λ e → ℕP.0≢1+n (trans (sym e) (cong proj₂ c≡)))
                  ovf res (lanes-of {St rx₁} z)
-    where
-      0≢suc : ∀ {k} → 0 ≡ suc k → ⊥
-      0≢suc ()
 
   -- A LANE'S VALUE OR COMPLETION: no over of its instant comes first.
   lane-tot : ∀ rx₁ {q x rx₂} → Met M (rx₁ ++ (q , out (just (inj₁ (laneB , x)))) ∷ rx₂) → Opens x → ¬ Ex cs′ q
@@ -526,14 +528,26 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   done-state : ∀ rx₁ {q kd nl} r {z′ e′ rx₂} → Met M (rx₁ ++ (q , out (Ln (instEmit (mark (laneDone kd)) nl))) ∷ (r ++ (z′ , e′) ∷ rx₂))
              → ¬ Ex cs q → OvBefore rx₁ q ⊥ → (Σ Pos λ k → Σ Pos λ n → M k (out (Tg closeB (instEmit (mark outerDone) n))) × k ≺ q)
              → Flat.at (St rx₁) ≡ nameOf q × ¬ Flat.held (St rx₁) ℕ.+ kd ℕ.⊓ Flat.lanes (St rx₁) ≡ 0
-  done-state rx₁ {q} {kd} {nl} r {z′} {e′} {rx₂} mt nx ovf (k , _ , mk , kq) with row-emit rx₁ mt
-  ... | Q , a , y , xo , refl , l with sync? (sub-at xo l) y
-  ...   | yes sy with sub-at xo l ≟ᵖ (Q ⊕ [ ix 1 ])
-  ...     | yes sq = ⊥-elim (≺-absurd {k} {y ⊕ [ sub LS.J ]} kq (room-mark xo l sq sy mk))
-  ...     | no nq  = let (at , hn) = queued-state rx₁ ⊥ mt xo l nq sy ovf [ (λ e → e) , ⊥-elim ]′ nx
-                     in at , λ h → hn (ℕP.m+n≡0⇒m≡0 (Flat.held (St rx₁)) h)
-  done-state rx₁ {q} {kd} {nl} r {z′} {e′} {rx₂} mt nx ovf (k , _ , mk , kq)
-    | Q , a , y , xo , refl , l | no ns = at-q , held-q
+  done-sync : ∀ rx₁ {kd nl} r {z′ e′ rx₂} {Q a y}
+            → Met M (rx₁ ++ (y ⊕ [ sub LS.J ] , out (Ln (instEmit (mark (laneDone kd)) nl))) ∷ (r ++ (z′ , e′) ∷ rx₂))
+            → ¬ Ex cs (y ⊕ [ sub LS.J ]) → OvBefore rx₁ (y ⊕ [ sub LS.J ]) ⊥
+            → (Σ Pos λ k → Σ Pos λ n → M k (out (Tg closeB (instEmit (mark outerDone) n))) × k ≺ (y ⊕ [ sub LS.J ]))
+            → (xo : RO Q (out a)) (l : RV.Lane op Q a y (out (instEmit (mark (laneDone kd)) nl))) → Sync (sub-at xo l) y
+            → Dec (sub-at xo l ≡ Q ⊕ [ ix 1 ])
+            → Flat.at (St rx₁) ≡ nameOf (y ⊕ [ sub LS.J ]) × ¬ Flat.held (St rx₁) ℕ.+ kd ℕ.⊓ Flat.lanes (St rx₁) ≡ 0
+  done-sync rx₁ r {y = y} mt nx ovf (k , _ , mk , kq) xo l sy (yes sq) = ⊥-elim (≺-absurd {k} {y ⊕ [ sub LS.J ]} kq (room-mark xo l sq sy mk))
+  done-sync rx₁ r mt nx ovf kq xo l sy (no nq) =
+    proj₁ (queued-state rx₁ ⊥ mt xo l nq sy ovf [ (λ e → e) , ⊥-elim ]′ nx)
+    , λ h → proj₂ (queued-state rx₁ ⊥ mt xo l nq sy ovf [ (λ e → e) , ⊥-elim ]′ nx) (ℕP.m+n≡0⇒m≡0 (Flat.held (St rx₁)) h)
+
+  done-emit : ∀ rx₁ {kd nl} r {z′ e′ rx₂} {Q a y}
+            → Met M (rx₁ ++ (y ⊕ [ sub LS.J ] , out (Ln (instEmit (mark (laneDone kd)) nl))) ∷ (r ++ (z′ , e′) ∷ rx₂))
+            → ¬ Ex cs (y ⊕ [ sub LS.J ]) → OvBefore rx₁ (y ⊕ [ sub LS.J ]) ⊥
+            → (Σ Pos λ k → Σ Pos λ n → M k (out (Tg closeB (instEmit (mark outerDone) n))) × k ≺ (y ⊕ [ sub LS.J ]))
+            → (xo : RO Q (out a)) (l : RV.Lane op Q a y (out (instEmit (mark (laneDone kd)) nl))) → Dec (Sync (sub-at xo l) y)
+            → Flat.at (St rx₁) ≡ nameOf (y ⊕ [ sub LS.J ]) × ¬ Flat.held (St rx₁) ℕ.+ kd ℕ.⊓ Flat.lanes (St rx₁) ≡ 0
+  done-emit rx₁ r mt nx ovf kq xo l (yes sy) = done-sync rx₁ r mt nx ovf kq xo l sy (sub-at xo l ≟ᵖ (_ ⊕ [ ix 1 ]))
+  done-emit rx₁ {kd} {nl} r {z′} {e′} {rx₂} {Q} {a} {y} mt nx ovf kq xo l (no ns) = at-q (Flat.at (St rx₁) ≟ᵖ nameOf (y ⊕ [ sub LS.J ])) , held-q
     where
       res : Live? rx₁ ⊥
       res = [ (λ e → e) , ⊥-elim ]′
@@ -544,32 +558,28 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       lv : AC.Live [] rx₁ Q
       lv = done-live rx₁ mt le
 
-      0≢suc : ∀ {j} → 0 ≡ suc j → ⊥
-      0≢suc ()
+      told-at : ∀ {c} → (Σ ℕ λ j → c ≡ (nameOf y , suc j)) → proj₁ c ≡ nameOf (y ⊕ [ sub LS.J ]) × ¬ proj₂ c ≡ 0
+      told-at (j , c≡) = trans (cong proj₁ c≡) (cong nm (sym (rootOf-ext y [ sub LS.J ]))) , λ z₀ → ℕP.0≢1+n (trans (sym z₀) (cong proj₂ c≡))
 
       told : ∀ {c} → OC Q rx₁ c → proj₁ c ≡ nameOf (y ⊕ [ sub LS.J ]) × ¬ proj₂ c ≡ 0
-      told oc =
-        let (j , e) = lane-done-own xo l (lane-rows oc) (own-snoc rx₁ mt xo oc le) ns
-                        (λ ex → nx (ex-ext [ sub LS.J ] ex))
-            c≡ = trans (sym (cnt-lane oc)) e
-        in trans (cong proj₁ c≡) (cong nm (sym (rootOf-ext y [ sub LS.J ]))) , λ z₀ → 0≢suc (trans (sym z₀) (cong proj₂ c≡))
+      told oc = told-at (lane-told oc)
+        where
+          lane-told : ∀ {c} → OC Q rx₁ c → Σ ℕ λ j → c ≡ (nameOf y , suc j)
+          lane-told oc′ = proj₁ (lane-done-own xo l (lane-rows oc′) (own-snoc rx₁ mt xo oc′ le) ns (λ ex → nx (ex-ext [ sub LS.J ] ex)))
+                        , trans (sym (cnt-lane oc′)) (proj₂ (lane-done-own xo l (lane-rows oc′) (own-snoc rx₁ mt xo oc′ le) ns (λ ex → nx (ex-ext [ sub LS.J ] ex))))
 
       mt′ : Met M ((rx₁ ++ (y ⊕ [ sub LS.J ] , out (Ln (instEmit (mark (laneDone kd)) nl))) ∷ r) ++ (z′ , e′) ∷ rx₂)
       mt′ = subst (Met M) (sym (++-assoc rx₁ (_ ∷ r) ((z′ , e′) ∷ rx₂))) mt
 
-      at-q : Flat.at (St rx₁) ≡ nameOf (y ⊕ [ sub LS.J ])
-      at-q with Flat.at (St rx₁) ≟ᵖ nameOf (y ⊕ [ sub LS.J ])
-      ... | yes e = e
-      ... | no ne = ⊥-elim (oc-total Q rx₁ λ (c , oc) → let (nmc , nz) = told oc in ne (lanes-at rx₁ mt lv oc nmc nz))
-
-      ⊓-zero : ∀ i j → ¬ i ≡ 0 → i ℕ.⊓ j ≡ 0 → j ≡ 0
-      ⊓-zero zero    _       nz _  = ⊥-elim (nz refl)
-      ⊓-zero (suc _) zero    _  _  = refl
-      ⊓-zero (suc _) (suc _) _  ()
+      at-q : Dec (Flat.at (St rx₁) ≡ nameOf (y ⊕ [ sub LS.J ])) → Flat.at (St rx₁) ≡ nameOf (y ⊕ [ sub LS.J ])
+      at-q (yes e) = e
+      at-q (no ne) = ⊥-elim (oc-total Q rx₁ λ (c , oc) → ne (lanes-at rx₁ mt lv oc (proj₁ (told oc)) (proj₂ (told oc))))
 
       held-q : ¬ Flat.held (St rx₁) ℕ.+ kd ℕ.⊓ Flat.lanes (St rx₁) ≡ 0
       held-q h = oc-total Q rx₁ λ (c , oc) →
-        let (nmc , nz) = told oc
-            kd≡ = done-told (rx₁ ++ _ ∷ r) mt′ rx₁ _ r refl le oc
-        in lanes-floor rx₁ ⊥ mt lv oc nmc nz ovf res
-             (⊓-zero kd (Flat.lanes (St rx₁)) (λ k0 → nz (trans kd≡ k0)) (ℕP.m+n≡0⇒n≡0 (Flat.held (St rx₁)) h))
+        lanes-floor rx₁ ⊥ mt lv oc (proj₁ (told oc)) (proj₂ (told oc)) ovf res
+          (⊓-zero kd (Flat.lanes (St rx₁)) (λ k0 → proj₂ (told oc) (trans (done-told (rx₁ ++ _ ∷ r) mt′ rx₁ _ r refl le oc) k0))
+            (ℕP.m+n≡0⇒n≡0 (Flat.held (St rx₁)) h))
+
+  done-state rx₁ r mt nx ovf kq with row-emit rx₁ mt
+  ... | Q , a , y , xo , refl , l = done-emit rx₁ r mt nx ovf kq xo l (sync? (sub-at xo l) y)

@@ -482,6 +482,12 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
         lane-first xo l l (λ { (atI r) → ne r ; (pastI x) → nx (pastI x) }) J wt aE iy iE λ (w , lw , wb , wE , _) →
           κ (inj₁ (w , [ (λ lt → σ₃-before xo rn lw nc lt σb (λ ())) , (λ eq → subst (λ z → σ₃ z (out (instEmit (mark begin) n))) (sym eq) σb) ]′ (≼-split {w} {b} wb) , wb , wE))
 
+  lane-branch-first : ∀ {y n} → M (y ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , instEmit (mark begin) n)))) → σ₃ y (out (instEmit (mark begin) n))
+             → Nl.¬ ExI (P ∷ cs) (y ⊕ [ sub LS.J ])
+             → ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
+             → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant (y ⊕ [ sub LS.J ]) ≡ instant yE → instant yE ≡ cascade tm ev′ l′
+             → Nl.¬ Nl.¬ Before n (y ⊕ [ sub LS.J ]) yE
+
   -- A BRANCH'S BEGIN OF A BINDER TIMER'S INSTANT, outside the exempt
   -- instants, HAS A BRANCH'S BEGIN OF ITS NAME AT OR BEFORE IT, BEFORE THE
   -- BINDER'S END: the outer's first begin, or the lanes', or, for a lane
@@ -498,8 +504,13 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
       λ (w , σw , wy , wE , _) → lift-o mq σw (mono-o σw σy wy) J aE wE κ
   branch-first {br = laneB} {n} mq nx J wt {yE} aE iq iE κ with LS.split (mq′ mq)
   ... | x , ex , y , refl , σy , _ with tg-inj ex
-  ...   | refl = real-first σy (λ e → nx (exI-ext [ sub LS.J ] (ex-σ₃ e))) J wt aE iy iE
-                   [ (λ (w , σw , wy , wE) → lift-l mq σw (mono-l σw σy wy) J aE wE κ) , burst ]′
+  ...   | refl = lane-branch-first mq σy nx J wt aE iq iE κ
+  branch-first {br = closeB} mq _ _ _ _ _ _ _ with close-sent mq
+  ... | _ , _ , σy , _ = ⊥-elim (closing-mark (close-marks σy) (λ ()) (λ ()))
+
+  lane-branch-first {y} {n} mq σy nx J wt {yE} aE iq iE κ =
+    real-first σy (λ e → nx (exI-ext [ sub LS.J ] (ex-σ₃ e))) J wt aE iy iE
+      [ (λ (w , σw , wy , wE) → lift-l mq σw (mono-l σw σy wy) J aE wE κ) , burst ]′
     where
       Q = y ⊕ [ sub LS.J ]
       iy : instant y ≡ instant yE
@@ -526,8 +537,6 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
             in ≺→≼ {w ⊕ [ sub OS.J ]} {Q}
                  (≺-≼-≺ {w ⊕ [ sub OS.J ]} {v} {Q} (past-sub (⊑-snoc⁺ w) (≺→≼ {w} {v} wv) (apart₁ σw σv wv))
                    (≼-trans {v} {y} {Q} vy (⊑-≼ (⊑-snoc⁺ y))))
-  branch-first {br = closeB} mq _ _ _ _ _ _ _ with close-sent mq
-  ... | _ , _ , σy , _ = ⊥-elim (closing-mark (close-marks σy) (λ ()) (λ ()))
 
   -- Two rows of the scan's source lie apart.
   m-apart : ∀ {q′ q a a′} → M q′ (out a′) → M q (out a) → q′ ≺ q → Nl.¬ q′ ⊑ q

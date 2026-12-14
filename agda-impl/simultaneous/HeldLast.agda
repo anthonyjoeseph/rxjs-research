@@ -25,7 +25,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym
 open import Tree using (Obs; FlatOp; mergeᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh; inside-++; inside-self)
-open import denotation.EmissionSet using (hot; enter; DenEnv; Ev; out; end; Few; _≼_; _≺_; module Op)
+open import denotation.EmissionSet using (hot; enter; DenEnv; Ev; out; end; Few; _≼_; _≺_; module Op; module TakeWhile)
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; Real; real-init; nest⁼; world-after⁼; _⊑_; ⊑-trans; ⊑-refl; ⊑-≼; ⊑-snoc⁺; ⊕-identityʳ; ⊕-assoc)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≼-≺-≺; ≺-ext; ≺-trans; ≺→≼; ≼-or-≻)
@@ -132,6 +132,15 @@ module LastEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   off-ex : ∀ {Q} → ¬ Ex cs′ Q → Unstopped Q
   off-ex nx zs refl = nx (subst (Ex cs′) (sym (⊕-assoc P zs [ last ])) (ex-in (here refl) (zs ++ [ last ])))
 
+  shown-at : ∀ q → ¬ TakeWhile.Failed false going (enter (Op.flatMap (mergeᶠ nothing) (λ a → ev m (fed tk a) env′) (Op.of (true ∷ false ∷ []))) P) q
+           → Few LS.M′ q → ∀ {y e} → σ₃ y e → (y ⊕ [ sub LS.J ]) ≺ q
+           → ¬ ¬ Σ Pos λ z → Σ _ λ e″ → M z e″ × z ≺ (q ⊕ [ last ]) × (∀ {x} → e ≡ out x → z ≡ y ⊕ [ sub LS.J ] × e″ ≡ out (Ln x))
+  shown-at q nf few ry Yq κ =
+    LS.Rows.Shown₀.shown-before LS.dpast (k-shows λ n → FM4.sk-merge n) (k-shows λ n → FB3.Bnd.sk-bounded n 1) (k-shows λ n → FM2.sk-merge n)
+      (k-shows λ n → Take.sk-takeT false going (Op.flatMap (mergeᶠ nothing) (λ b → ev m (fed tk b) env′) (Op.of (true ∷ false ∷ []))) P I-fed (sk-trunc (FM2.sk-merge n)))
+      (λ r → proj₂ (InvAt.pinned I-fed r)) nf few (LS.dshow sh-σ₃) ry Yq
+      λ (z , e″ , m′ , _ , z≼q , pr) → κ (z , e″ , toM m′ , ≼-≺-≺ {z} {q} {q ⊕ [ last ]} z≼q (≺-ext q []) , pr)
+
   lane-before-end : ∀ {Q} → M Q end → (∀ zs → Q ≡ (P ⊕ zs) ⊕ [ last ] → ⊥) → ∀ {y e} → σ₃ y e → (∀ {k} → σ₃ k end → (y ⊕ [ sub LS.J ]) ≺ k)
                   → ¬ ¬ Σ Pos λ z → Σ _ λ e″ → M z e″ × z ≺ Q × (∀ {x} → e ≡ out x → z ≡ y ⊕ [ sub LS.J ] × e″ ≡ out (Ln x))
   lane-before-end x nu {y} ry yk with src-stop tk env′ m P x
@@ -139,17 +148,13 @@ module LastEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   ... | _ , refl , nf , w-past {c = c} zs _ _ a with a laneB
   ...   | _ , (vs , refl) , _ , (r-late y₂ es , _) , _ = ⊥-elim (es (lanes-past vs y₂))
   ...   | _ , _ , _ , (r-shown _ () _ , _) , _
-  ...   | w₂ , _ , _ , (r-ended {y₂} y₂e _ , _) , c₀c = λ κ →
-          LS.Rows.Shown₀.shown-before LS.dpast (k-shows λ n → FM4.sk-merge n) (k-shows λ n → FB3.Bnd.sk-bounded n 1) (k-shows λ n → FM2.sk-merge n)
-            (k-shows λ n → Take.sk-takeT false going (Op.flatMap (mergeᶠ nothing) (λ b → ev m (fed tk b) env′) (Op.of (true ∷ false ∷ []))) P I-fed (sk-trunc (FM2.sk-merge n)))
-            (λ r → proj₂ (InvAt.pinned I-fed r)) nf few (LS.dshow sh-σ₃) ry Yq
-            λ (z , e″ , m′ , _ , z≼q , pr) → κ (z , e″ , toM m′ , ≼-≺-≺ {z} {q} {q ⊕ [ last ]} z≼q (≺-ext q []) , pr)
+  ...   | w₂ , _ , _ , (r-ended {y₂} y₂e _ , _) , c₀c = shown-at q nf few ry Yq
     where
       q : Pos
       q = c ⊕ zs
 
       few : Few LS.M′ q
-      few = let (ks , h) = proj₂ (mq′ x) in ks , λ {k} r lt → h (proj₁ r) (≺-trans {k} {q} {q ⊕ [ last ]} lt (≺-ext q [])) tt
+      few = proj₁ (proj₂ (mq′ x)) , λ {k} r lt → proj₂ (proj₂ (mq′ x)) (proj₁ r) (≺-trans {k} {q} {q ⊕ [ last ]} lt (≺-ext q [])) tt
 
       Yq : (y ⊕ [ sub LS.J ]) ≺ q
       Yq = ≺-≼-≺ {y ⊕ [ sub LS.J ]} {c} {q}

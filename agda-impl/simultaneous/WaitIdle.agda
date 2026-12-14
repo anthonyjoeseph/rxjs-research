@@ -356,19 +356,22 @@ module CombWait (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
   -- A CLEAR WAIT CAUGHT THE OUTER: an outer value before it shows its
   -- `outerOpen` there, a visible row before the wait, so met.
+  module ClearCaught rx {v} (C : Clear rx v) where
+    open Clear C
+
+    fv : Few CS.M′ v
+    fv = proj₁ fewM , λ m′ lt → proj₂ fewM (toM m′) lt
+
+    module SO = OS.Rows.Shown₀ OS.dpast (k-shows λ n → FM4.sk-merge n) (k-shows λ n → FB3.Bnd.sk-bounded n 1) (k-shows λ n → FM2.sk-merge n)
+                  shTW (λ r → proj₂ (InvAt.pinned I-fed r)) nf fv (OS.dshow sh-σ₁)
+
+    mk : ∀ {r a n} → σ₁ r (out (instEmit (value a) n)) → (r ⊕ [ sub OS.J ]) ≺ v
+       → ∀ {z e″} → z ≡ r ⊕ [ sub OS.J ] → e″ ≡ out (OS.g (instEmit (value a) n)) → OS.M′ z e″ → Any (OpenMark (ro-at r)) rx
+    mk {r} {a} {n} σr Jv refl refl m′ = any-map (λ eq → subst (OpenMark (ro-at r)) eq (a , r , n , σr , refl , refl)) (met-clear rx C (toM m′) tt Jv)
+
   caught-clear : ∀ rx {v} → Clear rx v → Caught rx v
-  caught-clear rx {v} C {r} {a} {n} σr Jv κ = SO.shown-before σr Jv λ (z , e″ , m′ , _ , _ , pr) → κ (mk (proj₁ (pr refl)) (proj₂ (pr refl)) m′)
-    where
-      open Clear C
-
-      fv : Few CS.M′ v
-      fv = proj₁ fewM , λ m′ lt → proj₂ fewM (toM m′) lt
-
-      module SO = OS.Rows.Shown₀ OS.dpast (k-shows λ n → FM4.sk-merge n) (k-shows λ n → FB3.Bnd.sk-bounded n 1) (k-shows λ n → FM2.sk-merge n)
-                    shTW (λ r → proj₂ (InvAt.pinned I-fed r)) nf fv (OS.dshow sh-σ₁)
-
-      mk : ∀ {z e″} → z ≡ r ⊕ [ sub OS.J ] → e″ ≡ out (OS.g (instEmit (value a) n)) → OS.M′ z e″ → Any (OpenMark (ro-at r)) rx
-      mk refl refl m′ = any-map (λ eq → subst (OpenMark (ro-at r)) eq (a , r , n , σr , refl , refl)) (met-clear rx C (toM m′) tt Jv)
+  caught-clear rx C σr Jv κ =
+    ClearCaught.SO.shown-before rx C σr Jv λ (z , e″ , m′ , _ , _ , pr) → κ (ClearCaught.mk rx C σr Jv (proj₁ (pr refl)) (proj₂ (pr refl)) m′)
 
   -- THE LANES' COUNTER IS OF A CLEAR WAIT'S INSTANT, OR NONE.  Busy, the
   -- lanes are idle at the wait, or at their first visible row before it

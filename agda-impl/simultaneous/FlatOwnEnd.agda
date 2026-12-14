@@ -17,6 +17,7 @@ open import Data.List.Properties using (++-assoc; ++-identityʳ)
 open import Data.Maybe using (Maybe; just)
 open import Data.Nat using (ℕ; suc; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Function using (_|>′_)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (⊤; tt)
@@ -135,14 +136,20 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   m-begun : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → (F : Foot Js h)
           → ∀ {q b x′} → (Foot.Z F) ⊑ q → rootOf q ≡ rootOf p
           → M q (out (just (inj₁ (b , x′)))) → Opens x′ → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q → Nl.¬ Nl.¬ Begun h q
-  m-begun Js aH F {b = outerB} hz rq mq o-value nx with OS.split (mq′ mq)
-  ... | _ , ex , _ , refl , _ , _ = ⊥-elim (open-value (tg-inj ex))
-  m-begun Js aH F {b = outerB} hz rq mq o-done nx with OS.split (mq′ mq)
-  ... | _ , ex , y₀ , refl , σy₀ , _ with open-mark {A} {B} (tg-inj ex) (λ ())
-  ...   | refl = outer-begun Js aH F hz rq σy₀ mq (lv-out s-done) nx
-  m-begun Js aH F {b = laneB} hz rq mq ox nx with LS.split (mq′ mq)
-  ... | _ , ex , y₀ , refl , σy₀ , _ with tg-inj ex
-  ...   | refl = lane-begun Js aH F hz rq σy₀ mq (l-shuts (shuts-of ox)) nx
+  m-begun Js aH F {b = outerB} hz rq mq o-value nx = ⊥-elim (open-value (tg-inj (proj₁ (proj₂ (OS.split (mq′ mq))))))
+  m-begun Js {h} aH F {b = outerB} hz rq mq o-done nx =
+    OS.split (mq′ mq) |>′ λ (_ , ex , y₀ , eq , σy₀ , _) →
+      subst (λ w → Nl.¬ Nl.¬ Begun h w) (sym eq)
+        (outer-begun Js aH F (subst (Foot.Z F ⊑_) eq hz) (subst (λ w → rootOf w ≡ rootOf p) eq rq) σy₀
+          (subst (λ w → M w (out (just (inj₁ (outerB , _))))) eq mq)
+          (subst (λ w → Leaves {A} (out w)) (sym (open-mark {A} {B} (tg-inj ex) (λ ()))) (lv-out s-done))
+          (λ e → nx (subst (ExI (BEx (EnvHeld.bound eh Js))) (sym eq) e)))
+  m-begun Js {h} aH F {b = laneB} hz rq mq ox nx =
+    LS.split (mq′ mq) |>′ λ (_ , ex , y₀ , eq , σy₀ , _) →
+      subst (λ w → Nl.¬ Nl.¬ Begun h w) (sym eq)
+        (lane-begun Js aH F (subst (Foot.Z F ⊑_) eq hz) (subst (λ w → rootOf w ≡ rootOf p) eq rq)
+          (subst (λ w → σ₃ y₀ (out w)) (tg-inj ex) σy₀) (subst (λ w → M w (out (just (inj₁ (laneB , _))))) eq mq)
+          (l-shuts (shuts-of ox)) (λ e → nx (subst (ExI (BEx (EnvHeld.bound eh Js))) (sym eq) e)))
   m-begun Js aH F {b = closeB} hz rq mq ox nx = let (_ , _ , σc , _) = close-sent mq in ⊥-elim (closing-opens (close-marks σc) ox)
 
   -- A source row ahead of a row of a cut lies in the cut.

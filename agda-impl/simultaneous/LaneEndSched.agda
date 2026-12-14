@@ -4,6 +4,7 @@
 -- off them.
 module simultaneous.LaneEndSched where
 
+open import Function using (_|>′_)
 open import Data.Bool using (Bool; true; false; T; not)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; [_])
@@ -379,12 +380,12 @@ module Ending {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.m
     peel : ∀ {q a} → enter (capprox K n (shareˢ (x k) (counted (framed k))) ρ₀) P q (out a) → T (not (undone a))
          → Σ (IE B) λ a₀ → FrP q (out a₀) × T (not (undone a₀))
     peel {a = a} r nu =
-      let r₁ = conn-out (capprox K n empty ρ₀) (λ h → capprox K n (connect (Sh k) (counted (framed k))) (h ∷ ρ₀)) P r
-          r₂ = conn-out (capprox K n (Sh k) ρ₁P) (λ h → capprox K n (counted (framed k)) (h ∷ ρ₁P)) (P ⊕ [ ix 0 ]) r₁
-          (y , sv , ya) = map-out′ proj₂ (Op.scan laneStep z₀ (capprox K n (framed k) ρ₂P)) BP r₂
-          (s₀ , a₀ , fa , eq) = scan-out laneStep z₀ (capprox K n (framed k) ρ₂P) BP sv
-      in a₀ , fa , subst (λ b → T (not b)) (tell-undone (proj₁ s₀) a₀)
-                     (subst (λ z → T (not (undone z))) (trans ya (cong proj₂ eq)) nu)
+      map-out′ proj₂ (Op.scan laneStep z₀ (capprox K n (framed k) ρ₂P)) BP
+        (conn-out (capprox K n (Sh k) ρ₁P) (λ h → capprox K n (counted (framed k)) (h ∷ ρ₁P)) (P ⊕ [ ix 0 ])
+          (conn-out (capprox K n empty ρ₀) (λ h → capprox K n (connect (Sh k) (counted (framed k))) (h ∷ ρ₀)) P r)) |>′ λ (y , sv , ya) →
+      scan-out laneStep z₀ (capprox K n (framed k) ρ₂P) BP sv |>′ λ (s₀ , a₀ , fa , eq) →
+      a₀ , fa , subst (λ b → T (not b)) (tell-undone (proj₁ s₀) a₀)
+                  (subst (λ z → T (not (undone z))) (trans ya (cong proj₂ eq)) nu)
 
     -- The second part reads the share, whose rows are its children's.
     h₂-u : ∀ {s v a} → enter (ES.hot (Proper σ₂P)) s v (out a) → T (undone a)

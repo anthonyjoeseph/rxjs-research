@@ -4,14 +4,10 @@ adequacy.Dispatch.Over.sub-defer
 adequacy.PinTail._.pick
 simultaneous.FlatKept.KeptComb.zero-keep
 simultaneous.FlatOwnEnd.OwnEnd.m-begun
-simultaneous.HeldLast.LastEnd._._.caught
 simultaneous.HeldReadBack.Back.himg
-simultaneous.LaneDrop.LaneDrop._.found
 simultaneous.LaneEndSched.Ending.Peel.peel
-simultaneous.LaneGone.LaneGone._.rq
 simultaneous.LaneIdle.LaneIdle.Rows.ld-prog
 simultaneous.LaneRoot.LaneRoot._.go
-simultaneous.LaneTot.LaneTot._.cv
 simultaneous.TableCoh.Two._._.lx
 simultaneous.TableCoh.Two._.joiners-coh
 simultaneous.TableFlat.Flat.Parts.each-row

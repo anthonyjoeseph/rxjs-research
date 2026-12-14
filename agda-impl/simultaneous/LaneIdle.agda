@@ -780,19 +780,19 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
                    × Σ Pos λ q₀ → q ≡ HR.shift q₀ × (q₀ , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ rp₁)
     ld-prog r₁ r₂ mt {q} bq κ with take-ld (r₁ ++ r₂) mt
     ... | v₂ , mg , zs , refl =
-      ld-past (proj₁ (run-row mg (∈-++⁺ʳ (r₁ ++ r₂) (here refl)))) λ { (E , se , l , zs′ , ev) →
-        chain-at (r₁ ++ r₂) mg se (subst (HR.shift E ≺_) (sym ev) (≺-ext (HR.shift E) {l} zs′)) |>′ λ { (_ , th , rs₀ , ms , eqB , rp , thp , mpE) →
-        MT.split r₁ th |>′ λ { (r₁′ , r₂′ , e₁ , th₁) →
-        splitAt (subst (λ w → RowsAt HR.Sh w rs₀) (sym eqB) (HR.rows-at ms)) r₁′ r₂′ e₁ |>′ λ { (rs₁ , _ , e₂ , ea₁ , _) →
-        PT.split rs₁ (subst (λ w → PT.Thin w rp) e₂ thp) |>′ λ { (rp₁ , rp₂ , e₃ , thp₁) →
-        beginAt ea₁ (MT.kept th₁ bq (MT.begun (proj₁ (run-row mg (∈-++⁺ˡ (∈-++⁺ˡ bq)))))) |>′ λ { (q₀ , i₀ , r₀q) →
+      ld-past (proj₁ (run-row mg (∈-++⁺ʳ (r₁ ++ r₂) (here refl)))) λ (E , se , l , zs′ , ev) →
+        chain-at (r₁ ++ r₂) mg se (subst (HR.shift E ≺_) (sym ev) (≺-ext (HR.shift E) {l} zs′)) |>′ λ (_ , th , rs₀ , ms , eqB , rp , thp , mpE) →
+        MT.split r₁ th |>′ λ (r₁′ , r₂′ , e₁ , th₁) →
+        splitAt (subst (λ w → RowsAt HR.Sh w rs₀) (sym eqB) (HR.rows-at ms)) r₁′ r₂′ e₁ |>′ λ (rs₁ , _ , e₂ , ea₁ , _) →
+        PT.split rs₁ (subst (λ w → PT.Thin w rp) e₂ thp) |>′ λ (rp₁ , rp₂ , e₃ , thp₁) →
+        beginAt ea₁ (MT.kept th₁ bq (MT.begun (proj₁ (run-row mg (∈-++⁺ˡ (∈-++⁺ˡ bq)))))) |>′ λ (q₀ , i₀ , r₀q) →
         κ ( E , se
           , ((l ∷ zs′) ++ zs , trans (cong (_⊕ zs) ev) (⊕-assoc (HR.shift E) (l ∷ zs′) zs))
           , trans (rootOf-ext v₂ zs) (trans (cong rootOf ev) (trans (rootOf-ext (HR.shift E) (l ∷ zs′)) (rootOf-ext E [ sub z ])))
           , rp₁ , rp₂ , subst (λ w → Met (Prog C0.s₁) (w ++ [ (proj₁ (sh-prog-end se) , end) ])) e₃ mpE
           , trans (MT.fold th₁ r₀) (trans (cntAt ea₁) (PT.fold thp₁ r₀))
           , q₀ , r₀q
-          , PT.kept thp₁ i₀ (PT.begun (proj₁ (run-row ms (subst (_ ∈_) (sym e₂) (∈-++⁺ˡ i₀)))))) } } } } } }
+          , PT.kept thp₁ i₀ (PT.begun (proj₁ (run-row ms (subst (_ ∈_) (sym e₂) (∈-++⁺ˡ i₀))))))
 
     -- A `laneDone` PAST A SHUT ROUTE OF ITS OWN INSTANT lies in the lane's
     -- instant or an exempt one: it is the program's end (`ld-prog`), which

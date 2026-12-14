@@ -188,6 +188,7 @@ module Back {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ Ga
     js , [] , [] , (w , end) ∷ [] , ++-identityʳ (js ++ []) , ofVals-vals _ 0 (jl c end) , []ᵃ , refl , t-end , (λ ()) ,
     rl-join r c end , inj₂ (refl , refl)
     where
+      js : List (Pos × Ev (IE X))
       js = ofVals (jp y) 0 (jl c end)
   himg (r , ann-none) (_ ∷ᴬ _) ()
 

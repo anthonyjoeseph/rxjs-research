@@ -40,9 +40,9 @@ open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.HeldComb using (ev; outRows; init; from; past; lay; lay-in; from-++; run-row; laid-in; laid; inv-past; inv-at;
   exact-past)
 open import simultaneous.ColdRuns using (run-order; beg-open)
-open import simultaneous.FlatSim using (react-sent; routed; tot; NoCB)
+open import simultaneous.FlatSim using (Sent; react-sent; routed; tot; NoCB)
 open import simultaneous.HeldConnect using (rootOf-ext)
-open import simultaneous.HeldIdle using (comb-in; cut-lay)
+open import simultaneous.HeldIdle using (CutLay; comb-in; cut-lay)
 open import simultaneous.ScanPast using (nonempty)
 open import simultaneous.WaitIdle using (outRows-++)
 open import simultaneous.HeldBase using (EnvHeld; IH; Fresh)
@@ -222,18 +222,54 @@ module CombShut (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
   -- A RE-BEGIN THE SCAN SENDS AT EMPTY COUNTERS is the lone row of its
   -- source row's step, sent with its instant not over.
-  opaque
-    rebegun : ∀ {rx} → Met M rx → ∀ rs₀ {p′ N} ext → rs₀ ++ (p′ , out (instEmit (mark begin) N)) ∷ ext ≡ outRows op init rx
-            → cnt rs₀ ≡ (N , 0)
-            → ∃ λ rx₀ → ∃ λ q → ∃ λ b → ∃ λ rx₂ → Met M (rx₀ ++ (q , out (just (inj₁ (b , instEmit (mark begin) N)))) ∷ rx₂)
+  Rebegun : List (Pos × Ev (IE B)) → Pos → List (Pos × Ev (IE B)) → Set
+  Rebegun rs₀ N ext = ∃ λ rx₀ → ∃ λ q → ∃ λ b → ∃ λ rx₂ → Met M (rx₀ ++ (q , out (just (inj₁ (b , instEmit (mark begin) N)))) ∷ rx₂)
               × rs₀ ≡ outRows op init rx₀
               × ext ≡ outRows op (react op (past op init rx₀) (just (inj₁ (b , instEmit (mark begin) N)))) rx₂
               × N ≡ Flat.at (proj₁ (past op init rx₀)) × Flat.spent (proj₁ (past op init rx₀)) ≡ false
               × tot (proj₁ (past op init rx₀)) ≡ 0
-    rebegun {rx} mx rs₀ {p′} {N} ext eq c0 with cut-lay op init rx rs₀ ext eq
-    ... | inj₁ (_ , _ , _ , _ , ())
-    ... | inj₂ (rx₀ , q , x , rx₂ , L₀ , ext′ , refl , e₁ , e₄) with lay-in q 0 _ (subst ((p′ , _) ∈_) e₄ (∈-++⁺ʳ L₀ (here refl)))
-    ...   | _ , _ , _ , refl , vi with react-sent op (past op init rx₀) x vi
-    ...     | routed {b = b} _ refl with begun-view b N (proj₁ (past op init rx₀))
-    ...       | inj₁ e0 = ⊥-elim (nonempty L₀ (trans e₄ (cong (lay q 0) e0)))
-    ...       | inj₂ (e1 , h) = rx₀ , q , b , rx₂ , mx , begun-at rx₀ mx rs₀ L₀ eq c0 e₁ e₄ e1 h
+
+  opaque
+    rebegun-view : ∀ rx₀ {q b N rx₂} → Met M (rx₀ ++ (q , out (just (inj₁ (b , instEmit (mark begin) N)))) ∷ rx₂)
+                 → ∀ rs₀ L₀ {p′ ext ext′}
+                 → rs₀ ++ (p′ , out (instEmit (mark begin) N)) ∷ ext ≡ outRows op init (rx₀ ++ (q , out (just (inj₁ (b , instEmit (mark begin) N)))) ∷ rx₂)
+                 → cnt rs₀ ≡ (N , 0) → rs₀ ≡ outRows op init rx₀ ++ L₀
+                 → L₀ ++ (p′ , out (instEmit (mark begin) N)) ∷ ext′ ≡ lay q 0 (proj₂ (begun b N (proj₁ (past op init rx₀))))
+                 → (proj₂ (begun b N (proj₁ (past op init rx₀))) ≡ [])
+                   ⊎ (proj₂ (begun b N (proj₁ (past op init rx₀))) ≡ instEmit (mark begin) N ∷ []
+                      × (does (N ≟ᵖ Flat.at (proj₁ (past op init rx₀))) ∧ Flat.spent (proj₁ (past op init rx₀))) ≡ false)
+                 → Rebegun rs₀ N ext
+    rebegun-view rx₀ {q} mx rs₀ L₀ eq c0 e₁ e₄ (inj₁ e0) = ⊥-elim (nonempty L₀ (trans e₄ (cong (lay q 0) e0)))
+    rebegun-view rx₀ {q} {b} {rx₂ = rx₂} mx rs₀ L₀ eq c0 e₁ e₄ (inj₂ (e1 , h)) = rx₀ , q , b , rx₂ , mx , begun-at rx₀ mx rs₀ L₀ eq c0 e₁ e₄ e1 h
+
+    rebegun-sent : ∀ rx₀ {q x rx₂} → Met M (rx₀ ++ (q , out x) ∷ rx₂)
+                 → ∀ rs₀ L₀ {p′ N ext ext′}
+                 → rs₀ ++ (p′ , out (instEmit (mark begin) N)) ∷ ext ≡ outRows op init (rx₀ ++ (q , out x) ∷ rx₂)
+                 → cnt rs₀ ≡ (N , 0) → rs₀ ≡ outRows op init rx₀ ++ L₀
+                 → L₀ ++ (p′ , out (instEmit (mark begin) N)) ∷ ext′ ≡ lay q 0 (proj₂ (react op (past op init rx₀) x))
+                 → Sent x (instEmit (mark begin) N)
+                 → Rebegun rs₀ N ext
+    rebegun-sent rx₀ mx rs₀ L₀ {N = N} eq c0 e₁ e₄ (routed {b = b} _ refl) =
+      rebegun-view rx₀ mx rs₀ L₀ eq c0 e₁ e₄ (begun-view b N (proj₁ (past op init rx₀)))
+
+    rebegun-laid : ∀ rx₀ {q x rx₂} → Met M (rx₀ ++ (q , out x) ∷ rx₂)
+                 → ∀ rs₀ L₀ {p′ N ext ext′}
+                 → rs₀ ++ (p′ , out (instEmit (mark begin) N)) ∷ ext ≡ outRows op init (rx₀ ++ (q , out x) ∷ rx₂)
+                 → cnt rs₀ ≡ (N , 0) → rs₀ ≡ outRows op init rx₀ ++ L₀
+                 → L₀ ++ (p′ , out (instEmit (mark begin) N)) ∷ ext′ ≡ lay q 0 (proj₂ (react op (past op init rx₀) x))
+                 → (Σ ℕ λ j′ → Σ (IE B) λ v → p′ ≡ q ⊕ (ix 1 ∷ ix j′ ∷ []) × out (instEmit (mark begin) N) ≡ out v
+                      × v ∈ proj₂ (react op (past op init rx₀) x))
+                 → Rebegun rs₀ N ext
+    rebegun-laid rx₀ {x = x} mx rs₀ L₀ eq c0 e₁ e₄ (_ , _ , _ , refl , vi) =
+      rebegun-sent rx₀ mx rs₀ L₀ eq c0 e₁ e₄ (react-sent op (past op init rx₀) x vi)
+
+    rebegun-cut : ∀ {rx} → Met M rx → ∀ rs₀ {p′ N} ext → rs₀ ++ (p′ , out (instEmit (mark begin) N)) ∷ ext ≡ outRows op init rx
+                → cnt rs₀ ≡ (N , 0) → CutLay op init rx rs₀ p′ (out (instEmit (mark begin) N)) ext
+                → Rebegun rs₀ N ext
+    rebegun-cut mx rs₀ ext eq c0 (inj₁ (_ , _ , _ , _ , ()))
+    rebegun-cut mx rs₀ {p′} ext eq c0 (inj₂ (rx₀ , q , x , rx₂ , L₀ , ext′ , refl , e₁ , e₄)) =
+      rebegun-laid rx₀ mx rs₀ L₀ eq c0 e₁ e₄ (lay-in q 0 _ (subst ((p′ , _) ∈_) e₄ (∈-++⁺ʳ L₀ (here refl))))
+
+    rebegun : ∀ {rx} → Met M rx → ∀ rs₀ {p′ N} ext → rs₀ ++ (p′ , out (instEmit (mark begin) N)) ∷ ext ≡ outRows op init rx
+            → cnt rs₀ ≡ (N , 0) → Rebegun rs₀ N ext
+    rebegun {rx} mx rs₀ ext eq c0 = rebegun-cut mx rs₀ ext eq c0 (cut-lay op init rx rs₀ ext eq)

@@ -19,6 +19,7 @@ open import Data.Maybe using (Maybe; just; nothing) renaming (map to mapᴹ)
 open import Data.Product using (Σ; _,_; _×_; proj₁; proj₂)
 open import Data.Unit using (⊤; tt)
 open import Data.Unit.Polymorphic using () renaming (tt to tt₁)
+open import Function using (_|>′_)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; subst; cong)
 
 open import Tree using (Obs; Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer; mergeᶠ; switchᶠ; exhaustᶠ)
@@ -572,9 +573,10 @@ module Over {R : Set} (Rt : EmissionSet R) where
   sub-defer : ∀ {Cr C Γ A} {c : Ctx R Γ A} {l q p}
             → Inv Rt Cr C ⟨ c , pend (defer l) q , subscribing , p ⟩
             → Inv Rt Cr C ⟨ c , pend (Later.force l) (q ⊕ [ ix 1 ]) , subscribing , q ⊕ [ ix 1 ] ⟩
-  sub-defer {C = C} {c = c} {l = l} {q = q} i with pend-view i
-  ... | _ , _ , fr , ow , ok , ad , eq , wi with DeferEntry.entry (scopeOf c) l q ok ad wi
-  ...   | m , wi′ = pending fr (owes-≼ C {q} {q ⊕ [ ix 1 ]} ow (≺→≼ {q} {q ⊕ [ ix 1 ]} (≺-ext q [])) , ok-step q ok , ad , ≈-trans m eq , wi′)
+  sub-defer {C = C} {c = c} {l = l} {q = q} i =
+    pend-view i |>′ λ (_ , _ , fr , ow , ok , ad , eq , wi) →
+    DeferEntry.entry (scopeOf c) l q ok ad wi |>′ λ (m , wi′) →
+    pending fr (owes-≼ C {q} {q ⊕ [ ix 1 ]} ow (≺→≼ {q} {q ⊕ [ ix 1 ]} (≺-ext q [])) , ok-step q ok , ad , ≈-trans m eq , wi′)
 
   -- A node over one source: the source subscribed under it at the same
   -- place, owing what the node owed.
