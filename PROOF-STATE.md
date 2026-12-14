@@ -29,15 +29,26 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 #### THE FLATMAP'S HELD ROW
 
 A lane, or a queued lane's chain base, subscribed under a held row's join
-but not before the row's begins (`EarlyFor`) has a begin before the end.
-Suspected false: an outer reading a binder in scope that shows the
-instant only before the subscription and past the end joins past the end
-(`held-lane-origin`); the flatMap parks on that binder, but no scan
-outside a connect watches the connect's own source. Settled by such a
-program splitting an instant, or an `OwnH` alternative held past the
-end's drop by a binder the enclosing scan watches.
+but not before the row's begins (`EarlyFor`) hangs from a value whose
+instant the trigger began before the end. Suspected false: an outer
+reading a binder in scope that shows the instant only before the
+subscription and past the end joins past the end; the flatMap parks on
+that binder, but no scan outside a connect watches the connect's own
+source. Settled by such a program splitting an instant, or an `OwnH`
+alternative held past the end's drop by a binder the enclosing scan
+watches.
 
-Members: `held-lane-origin`, `held-queue-origin`.
+Members: `lane-outer-early`, `queue-outer-early`.
+
+#### THE VALUE AHEAD OF THE REPORT
+
+A lane's outer value lying before the held binder's report of its begin
+is held up to the report: no cut between them, at the instant and
+unspent, has the flatMap idle with no binder holding. Untried. Settled by
+the outer's begin staying open across the lane's subscription up to the
+report, or a program whose outer closes the instant first.
+
+Members: `lane-value-held`, `queue-value-held`.
 
 #### THE HELD BINDER'S EXEMPT END
 
