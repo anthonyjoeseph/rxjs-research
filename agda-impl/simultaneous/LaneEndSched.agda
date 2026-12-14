@@ -43,7 +43,7 @@ open import denotation.Up using (up; up-⊕)
 open import simultaneous.TableEnv using (_⊕ˡ_; DenOf; den; den-ex; den-ok; den-cons; Admits; admits-ix; admits-at; admits-step)
 open import simultaneous.TreeBounded using (listHot; admits-body)
 open import simultaneous.TableRows using (⊕ˡ-⊕; part-≺)
-open import simultaneous.DenRows using (conn-out; map-out′; hot-out; scan-out; bounded-out; each-one)
+open import simultaneous.DenRows using (map-out′; hot-out; scan-out; bounded-out; each-one)
 open import simultaneous.ElabUndone using (Undone; tell-undone)
 open import simultaneous.InstEmit using (begin; laneStart; laneDone)
 
@@ -379,10 +379,8 @@ module Ending {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.m
     -- What the lane ends the take with is what its scan read.
     peel : ∀ {q a} → enter (capprox K n (shareˢ (x k) (counted (framed k))) ρ₀) P q (out a) → T (not (undone a))
          → Σ (IE B) λ a₀ → FrP q (out a₀) × T (not (undone a₀))
-    peel {a = a} r nu =
-      map-out′ proj₂ (Op.scan laneStep z₀ (capprox K n (framed k) ρ₂P)) BP
-        (conn-out (capprox K n (Sh k) ρ₁P) (λ h → capprox K n (counted (framed k)) (h ∷ ρ₁P)) (P ⊕ [ ix 0 ])
-          (conn-out (capprox K n empty ρ₀) (λ h → capprox K n (connect (Sh k) (counted (framed k))) (h ∷ ρ₀)) P r)) |>′ λ (y , sv , ya) →
+    peel {a = a} (ES.Connecting.body (ES.Connecting.body r , _) , _) nu =
+      map-out′ proj₂ (Op.scan laneStep z₀ (capprox K n (framed k) ρ₂P)) BP r |>′ λ (y , sv , ya) →
       scan-out laneStep z₀ (capprox K n (framed k) ρ₂P) BP sv |>′ λ (s₀ , a₀ , fa , eq) →
       a₀ , fa , subst (λ b → T (not b)) (tell-undone (proj₁ s₀) a₀)
                   (subst (λ z → T (not (undone z))) (trans ya (cong proj₂ eq)) nu)
