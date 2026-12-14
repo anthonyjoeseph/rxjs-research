@@ -43,10 +43,13 @@ open import Data.Empty using (⊥)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import simultaneous.InstEmit using (begin)
 open import Data.Product using (_×_; _,_; proj₁)
-open import denotation.Laws.Modulus using (≺-trans; ≺-ext)
+open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≼-trans; ≺→≼)
+open import simultaneous.Horizon using (past-sub)
+open import denotation.Laws.Worlds using (⊑-≼)
 open import denotation.EmissionSet using (_≺_; _≼_)
 open import Data.Unit using (⊤; tt)
 
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past; holds to holdsʳ)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; watch; closer; combined; laneˢ; each; coldˢ;
   Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; mapIE; scanIE; passes)
 open import simultaneous.HeldComb using (ev; RunHeld; run-row; held-runs)
@@ -88,7 +91,7 @@ open import simultaneous.DenRows using (scan-out)
 open import Data.Bool using (T; not)
 open import denotation.Read using (Run)
 import denotation.Read as Run
-open import Data.Bool using (Bool)
+open import Data.Bool using (Bool; true)
 open import denotation.Position using (Path; Label)
 open import simultaneous.ReaderMoves using (off-plain)
 open import denotation.EmissionSet using (InE; at-end; at-out; on-out)
@@ -551,31 +554,117 @@ leaves-vis : ∀ {A} {e : Ev (IE A)} → Leaves e → Visible e
 leaves-vis (lv-out _) = tt
 leaves-vis lv-end     = tt
 
--- A STREAM OWNS WHAT A HELD BINDER GAVE IT IN ITS OWN INSTANT: a row it
--- leaves on under a binder's end, read by a reader of its own world, in
--- its own instant, outside the instants the binder is exempt for,
--- follows a begin of its name before that end, and its count never
--- falls to nothing between the two — the binder holds the instant until
--- its end, and so does every stream it gave a begin to.  The exemption
--- is the binder's own, not the scope's: a body under a connect is exempt
--- for the connect's instant only for the connect's own binder.
-Own : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → ∀ {A} → EmissionSet (IE A) → Pos → Set₁
-Own {Γ} {env = env} {cs} eh t s = ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end
-  → ∀ {e₁} → W⁼ (Hots env) s e₁ → e₁ ≺ h
-  → ∀ {y e} → (h ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf s → Leaves e → t y e → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
-  → Nl.¬ Nl.¬ Σ Pos λ yb → t yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y × yb ≺ h
-       × (∀ rs₁ rs₂ → Met t ((rs₁ L.++ rs₂) L.++ [ (y , e) ]) → proj₂ (cnt rs₁) ≡ 0
-           → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
-
-OwnD : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → ∀ {A} → Den (IE A) → Set₁
-OwnD {env = env} eh d = ∀ p → Ok (Hots env) p → Fresh eh p → Early p → Own eh (enter d p) p
-
 -- Past `s` and everything below it.
 Prior : Pos → Pos → Set
 Prior s y = ∀ zs → (s ⊕ zs) ≺ y
 
 prior-sub : ∀ {s y} ys → Prior s y → Prior (s ⊕ ys) y
 prior-sub {s} {y} ys f zs = subst (_≺ y) (sym (⊕-assoc s ys zs)) (f (ys L.++ zs))
+
+-- Some binder in scope.
+Some : ∀ (Γ : List Set) → (∀ {X} → X ∈ Γ → Set) → Set
+Some []      G = ⊥
+Some (_ ∷ Γ) G = G (here refl) ⊎ Some Γ (λ {X} i → G {X} (there i))
+
+some-map : ∀ {Γ} {G G′ : ∀ {X} → X ∈ Γ → Set} → (∀ {X} (i : X ∈ Γ) → G i → G′ i) → Some Γ G → Some Γ G′
+some-map {_ ∷ Γ} f (inj₁ g) = inj₁ (f (here refl) g)
+some-map {_ ∷ Γ} f (inj₂ g) = inj₂ (some-map (λ i → f (there i)) g)
+
+-- A binder's row past which it still holds a route of instant `n`.
+RowHolds : ∀ {X} → Pos → Ev (AIE X) → Set
+RowHolds n (out a) = holdsʳ n (routes-past a) ≡ true
+RowHolds n skip    = ⊤
+RowHolds n (pin _) = ⊤
+RowHolds n end     = ⊥
+
+-- Rows before `h`.
+Below : ∀ {E : Set} → Pos → List (Pos × E) → Set
+Below h rs = ∀ {r} → r ∈ rs → proj₁ r ≺ h
+
+-- A STREAM'S COUNT NEVER FALLS TO NOTHING past its begin `yb` among its
+-- rows before `h`, up to its row `y`.
+KeptTo : ∀ {A} → EmissionSet (IE A) → Pos → Pos → Ev (IE A) → Pos → Set
+KeptTo t yb y e h = ∀ rs₁ rs₂ → Met t ((rs₁ L.++ rs₂) L.++ [ (y , e) ]) → Below h rs₁ → proj₂ (cnt rs₁) ≡ 0
+                  → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥
+
+-- Kept up to the row itself is kept up to any bound.
+kept-to : ∀ {A} {t : EmissionSet (IE A)} {yb y e} h
+        → (∀ rs₁ rs₂ → Met t ((rs₁ L.++ rs₂) L.++ [ (y , e) ]) → proj₂ (cnt rs₁) ≡ 0 → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
+        → KeptTo t yb y e h
+kept-to h k rs₁ rs₂ mt _ = k rs₁ rs₂ mt
+
+-- A begin of the row's name before `h`, kept up to `h`.
+Begins : ∀ {A} → EmissionSet (IE A) → Pos → Ev (IE A) → Pos → Set
+Begins t y e h = Σ Pos λ yb → t yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y × yb ≺ h × KeptTo t yb y e h
+
+-- AN OLDER BINDER HOLDS AN INSTANT THROUGH THE END `h`: it began instant
+-- `n` before `h`, at a row its begin `Late` says the stream missed, and
+-- holds the instant at each of its rows from there up to `h`.
+LateBy : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → (Pos → Set) → Pos → Pos → Set
+LateBy {Γ} eh Late h n = Some Γ λ {X} i → Σ Pos λ yc → Σ Routes λ r → Ann (EnvHeld.bound eh {X} i) yc (out (r , just (instEmit (mark begin) n)))
+  × Late yc × yc ≺ h × (∀ {z e} → Ann (EnvHeld.bound eh i) z e → yc ≼ z → z ≺ h → RowHolds n e)
+
+late-map : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} {eh : EnvHeld ρ env cs} {L L′ : Pos → Set} {h n}
+         → (∀ {yc} → L yc → L′ yc) → LateBy eh L h n → LateBy eh L′ h n
+late-map {Γ} {eh = eh} {L} {L′} {h} {n} f =
+  some-map {G = λ {X} i → Cover {X} i L} {G′ = λ {X} i → Cover {X} i L′} λ i (yc , r , a , l , yh , hd) → yc , r , a , f l , yh , hd
+  where
+    Cover : ∀ {X} → X ∈ Γ → (Pos → Set) → Set
+    Cover i L₀ = Σ Pos λ yc → Σ Routes λ r → Ann (EnvHeld.bound eh i) yc (out (r , just (instEmit (mark begin) n)))
+      × L₀ yc × yc ≺ h × (∀ {z e} → Ann (EnvHeld.bound eh i) z e → yc ≼ z → z ≺ h → RowHolds n e)
+
+-- A STREAM SUBSCRIBED LATE IS COVERED BY THE BINDER IT MISSED: the
+-- binder began the instant not past the stream's subscription `s`.  A
+-- reader replays a begin only at its binder's next row, so a stream
+-- subscribed past a binder's begin may begin nothing before the end;
+-- every flatMap watching the binder from before its begin parks while
+-- it holds.
+LateCover : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → Pos → Pos → Pos → Set
+LateCover eh s h n = LateBy eh (λ yc → Nl.¬ Prior s yc) h n
+
+-- A late cover, for a subscription below.
+late-sub : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} {eh : EnvHeld ρ env cs} {s h n} ys
+         → LateCover eh (s ⊕ ys) h n → LateCover eh s h n
+late-sub {eh = eh} {s} {h} {n} ys = late-map {eh = eh} {h = h} {n} λ {yc} np pr → np (prior-sub {s} {yc} ys pr)
+
+-- A late cover whose binder's begin lies under no row at or below the
+-- subscription: it holds for any subscription below.
+LateOff : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → Pos → Pos → Pos → Set
+LateOff eh s h n = LateBy eh (λ yc → Nl.¬ Prior s yc × Nl.¬ s ⊑ yc) h n
+
+late-off : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} {eh : EnvHeld ρ env cs} {s h n}
+         → LateOff eh s h n → LateCover eh s h n
+late-off {eh = eh} {s} {h} {n} = late-map {eh = eh} {h = h} {n} proj₁
+
+late-down : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} {eh : EnvHeld ρ env cs} {s h n} ys
+          → LateOff eh s h n → LateOff eh (s ⊕ ys) h n
+late-down {eh = eh} {s} {h} {n} ys = late-map {eh = eh} {h = h} {n} λ {yc} (np , nu) →
+  (λ pr → np λ zs → past-sub {s} {s ⊕ zs} {yc} (zs , refl) (≼-trans {s} {s ⊕ ys} {yc} (⊑-≼ {s} {s ⊕ ys} (ys , refl)) (≺→≼ {s ⊕ ys} {yc} (subst (_≺ yc) (⊕-identityʳ (s ⊕ ys)) (pr []))))
+                     nu)
+  , λ (zs , eq) → nu (ys L.++ zs , trans eq (⊕-assoc s ys zs))
+
+-- What a stream owes at its row `y` under the end `h`.
+Owes : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → ∀ {A} → EmissionSet (IE A) → Pos → Pos → Pos → Ev (IE A) → Set
+Owes eh t s h y e = Begins t y e h ⊎ LateCover eh s h (nameOf y)
+
+-- A STREAM OWNS WHAT A HELD BINDER GAVE IT IN ITS OWN INSTANT: a row it
+-- leaves on under a binder's end, read by a reader of its own world, in
+-- its own instant, outside the instants the binder is exempt for,
+-- follows a begin of its name before that end, and its count never
+-- falls to nothing before the end — the binder holds the instant until
+-- its end, and so does every stream it gave a begin to — unless the
+-- stream was subscribed past an older binder's begin (`LateCover`).
+-- The exemption is the binder's own, not the scope's: a body under a
+-- connect is exempt for the connect's instant only for the connect's
+-- own binder.
+Own : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → ∀ {A} → EmissionSet (IE A) → Pos → Set₁
+Own {Γ} {env = env} {cs} eh t s = ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end
+  → ∀ {e₁} → W⁼ (Hots env) s e₁ → e₁ ≺ h
+  → ∀ {y e} → (h ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf s → Leaves e → t y e → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
+  → Nl.¬ Nl.¬ Owes eh t s h y e
+
+OwnD : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → ∀ {A} → Den (IE A) → Set₁
+OwnD {env = env} eh d = ∀ p → Ok (Hots env) p → Fresh eh p → Early p → Own eh (enter d p) p
 
 -- A HELD BINDER'S ROW BELOW AN OLDER BINDER'S END: binder `k`'s row `g`
 -- lies below a join of the end `h`, which comes past everything at or
@@ -598,17 +687,18 @@ record HeldRow {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
   Sk = enter (ev (Bound.m Bk) (Bound.src Bk) (Bound.env Bk)) ((Bound.at Bk ⊕ [ ix 1 ]) ⊕ [ ix 1 ])
   field
     owns   : ∀ {g₀ e} → g₀ ⊑ g → Sk g₀ e → Leaves e
-           → Nl.¬ Nl.¬ Σ Pos λ yb → Sk yb (out (instEmit (mark begin) (nameOf g₀))) × yb ≺ g₀ × yb ≺ h × Prior s yb
-                × (∀ rs₁ rs₂ → Met Sk ((rs₁ L.++ rs₂) L.++ [ (g₀ , e) ]) → proj₂ (cnt rs₁) ≡ 0
-                    → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
+           → Nl.¬ Nl.¬ ((Σ Pos λ yb → Sk yb (out (instEmit (mark begin) (nameOf g₀))) × yb ≺ g₀ × yb ≺ h × Prior s yb × KeptTo Sk yb g₀ e h)
+                        ⊎ LateOff eh s h (nameOf g₀))
 
 -- A held row, for a subscription below.
 row-sub : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} {eh : EnvHeld ρ env cs} {s h} ys
         → HeldRow eh s h → HeldRow eh (s ⊕ ys) h
-row-sub {s = s} {h} ys hr = record
+row-sub {eh = eh} {s = s} {h} ys hr = record
   { k = HeldRow.k hr ; g = HeldRow.g hr ; row = HeldRow.row hr ; g-hot = HeldRow.g-hot hr ; e₀ = HeldRow.e₀ hr ; under = HeldRow.under hr
   ; before = prior-sub {s} {h} ys (HeldRow.before hr)
-  ; owns   = λ gl sg lv k → HeldRow.owns hr gl sg lv λ (yb , a , b , c , d , e) → k (yb , a , b , c , prior-sub {s} {yb} ys d , e) }
+  ; owns   = λ gl sg lv k → HeldRow.owns hr gl sg lv λ
+               { (inj₁ (yb , a , b , c , d , e)) → k (inj₁ (yb , a , b , c , prior-sub {s} {yb} ys d , e))
+               ; (inj₂ lc) → k (inj₂ (late-down {eh = eh} {s} {h} ys lc)) } }
 
 -- A STREAM OWNS WHAT A HELD BINDER'S ROW GAVE IT IN ITS OWN INSTANT, the
 -- row below an older binder's end and owned by its binder's source: a row
@@ -620,9 +710,7 @@ OwnH : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : Den
 OwnH {Γ} {env = env} eh t s = ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → (hr : HeldRow eh s h)
   → ∀ {e₁} → W⁼ (Hots env) s e₁ → e₁ ≺ HeldRow.g hr
   → ∀ {y e} → (HeldRow.g hr ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf s → Leaves e → t y e → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
-  → Nl.¬ Nl.¬ Σ Pos λ yb → t yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y × yb ≺ h
-       × (∀ rs₁ rs₂ → Met t ((rs₁ L.++ rs₂) L.++ [ (y , e) ]) → proj₂ (cnt rs₁) ≡ 0
-           → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
+  → Nl.¬ Nl.¬ Owes eh t s h y e
 
 OwnHD : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → ∀ {A} → Den (IE A) → Set₁
 OwnHD {env = env} eh d = ∀ p → Ok (Hots env) p → Fresh eh p → Early p → OwnH eh (enter d p) p
