@@ -765,12 +765,13 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
   -- A row of the scan at or before a row a cut holds, the cut holds too.
   catch-in : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {u t x} → M u (out x) → u ≼ t → (Σ _ λ e → (t , e) ∈ rx₀) → Σ _ λ e → (u , e) ∈ rx₀
-  catch-in rx₀ {rest} mx {u} {t} mu ut (e , ti) with ≼-split {u} {t} ut
-  ... | inj₂ refl = e , ti
-  ... | inj₁ lt with ∈-∃++ ti
-  ...   | a , b , refl =
-    run-catch a (subst (Met M) (++-assoc a ((t , e) ∷ b) rest) mx) mu tt tt lt |>′ λ (w₁ , w₂ , e″ , eq) →
-    e″ , ∈-++⁺ˡ (subst ((u , e″) ∈_) (sym eq) (∈-++⁺ʳ w₁ (here refl)))
+  catch-in rx₀ {rest} mx {u} {t} mu ut (e , ti) =
+    ≼-split {u} {t} ut |>′ [ (λ lt → go lt (∈-∃++ ti)) , (λ ut≡ → e , subst (λ z → (z , e) ∈ rx₀) (sym ut≡) ti) ]′
+    where
+      go : u ≺ t → Σ _ (λ a → Σ _ λ b → rx₀ ≡ a ++ [ (t , e) ] ++ b) → Σ _ λ e′ → (u , e′) ∈ rx₀
+      go lt (a , b , eq) =
+        run-catch a (subst (Met M) (++-assoc a ((t , e) ∷ b) rest) (subst (λ z → Met M (z ++ rest)) eq mx)) mu tt tt lt |>′ λ (w₁ , w₂ , e″ , eq′) →
+        e″ , subst ((u , e″) ∈_) (sym eq) (∈-++⁺ˡ (subst ((u , e″) ∈_) (sym eq′) (∈-++⁺ʳ w₁ (here refl))))
 
   -- KEPT FROM THE BINDER'S REPORT TO A ROW, A CUT IS KEPT TO IT FROM A ROW
   -- at or past the report, holding the report too (`catch-in`), or from
@@ -779,14 +780,16 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   keep-to : ∀ {h} {hr : HeldRow eh p h} {q} (B : BeginReport hr q) {t} → (BeginReport.rep B ≼ t ⊎ Keeping t (BeginReport.rep B))
           → Keeping (BeginReport.rep B) q → Keeping t q
   keep-to B (inj₁ rt) kR rx₀ mx ti qi at sp af t0 = kR rx₀ mx (catch-in rx₀ mx (BeginReport.row B) rt ti) qi at sp af t0
-  keep-to {q = q} B (inj₂ kt) kR rx₀ mx ti {e₀} qi at sp af t0 with ∈-∃++ qi
-  ... | r₁ , r₂ , refl =
-    run-catch (rx₀ ++ r₁) (subst (Met M) (sym (++-assoc rx₀ r₁ ((q , e₀) ∷ r₂))) mx) (BeginReport.row B) tt tt (BeginReport.before B) |>′ λ (w₁ , w₂ , e″ , eq) →
-    side (∈-++⁻ rx₀ (subst ((BeginReport.rep B , e″) ∈_) (sym eq) (∈-++⁺ʳ w₁ (here refl))))
+  keep-to {q = q} B (inj₂ kt) kR rx₀ {rest} mx ti {e₀} qi at sp af t0 = go (∈-∃++ qi)
     where
-      side : ∀ {e″} → ((BeginReport.rep B , e″) ∈ rx₀) ⊎ ((BeginReport.rep B , e″) ∈ r₁) → ⊥
-      side (inj₁ i) = kR rx₀ mx (_ , i) qi at sp af t0
-      side (inj₂ i) = kt rx₀ mx ti (∈-++⁺ˡ i) (trans at (sym (cong (λ I → nm (I ∙ [])) (BeginReport.same-in B)))) sp af t0
+      side : ∀ {r₁ r₂ e″} → rest ≡ r₁ ++ [ (q , e₀) ] ++ r₂ → ((BeginReport.rep B , e″) ∈ rx₀) ⊎ ((BeginReport.rep B , e″) ∈ r₁) → ⊥
+      side eq (inj₁ i) = kR rx₀ mx (_ , i) qi at sp af t0
+      side {e″ = e″} eq (inj₂ i) =
+        kt rx₀ mx ti (subst ((BeginReport.rep B , e″) ∈_) (sym eq) (∈-++⁺ˡ i)) (trans at (sym (cong (λ I → nm (I ∙ [])) (BeginReport.same-in B)))) sp af t0
+      go : Σ _ (λ r₁ → Σ _ λ r₂ → rest ≡ r₁ ++ [ (q , e₀) ] ++ r₂) → ⊥
+      go (r₁ , r₂ , eq) =
+        run-catch (rx₀ ++ r₁) (subst (Met M) (sym (++-assoc rx₀ r₁ ((q , e₀) ∷ r₂))) (subst (λ z → Met M (rx₀ ++ z)) eq mx)) (BeginReport.row B) tt tt (BeginReport.before B)
+          |>′ λ (w₁ , w₂ , e″ , eq′) → side eq (∈-++⁻ rx₀ (subst ((BeginReport.rep B , e″) ∈_) (sym eq′) (∈-++⁺ʳ w₁ (here refl))))
 
   -- PAST THE HELD END'S DROP: a cut holding a row past the held end,
   -- ahead of a row, the scan at the row's instant and unspent, counts a
@@ -1009,8 +1012,8 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                    → σ₃ y₀ (out x) → M (y₀ ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x)))) → LRow x
                    → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) (y₀ ⊕ [ sub LS.J ]) → Nl.¬ EarlyFor hr (sub-at xo l)
                    → (B : BeginReport hr (y₀ ⊕ [ sub LS.J ])) → Nl.¬ Nl.¬ Origin hr (y₀ ⊕ [ sub LS.J ]) B
-  held-lane-origin Js aH hr w lt xo rn l nc hz₀ ry₀ w′ σy₀ mq sx nx ne B with ro-row xo
-  ... | r , n , σr , qr =
+  held-lane-origin Js aH hr w lt xo rn l nc hz₀ ry₀ w′ σy₀ mq sx nx ne B =
+    ro-row xo |>′ λ (r , n , σr , qr) →
     origin-of Js aH hr xo l mq ry₀ B σr qr
       (lane-outer-early Js aH hr w lt xo rn l nc hz₀ ry₀ w′ σy₀ mq sx nx ne σr qr)
       (lane-value-held Js aH hr w lt xo rn l nc hz₀ ry₀ w′ σy₀ mq sx nx ne B σr qr)
@@ -1028,8 +1031,8 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                     → W⁼ BH (sub-at (Queue.x₀ xo l ns) (Queue.ld₀ xo l ns)) e₁
                     → Nl.¬ EarlyFor hr (sub-at (Queue.x₀ xo l ns) (Queue.ld₀ xo l ns))
                     → (B : BeginReport hr (y ⊕ [ sub LS.J ])) → Nl.¬ Nl.¬ Origin hr (y ⊕ [ sub LS.J ]) B
-  held-queue-origin Js aH hr w lt xo l ns σy hq hz ry mq nx w′ ne B with ro-row xo
-  ... | r , n , σr , qr =
+  held-queue-origin Js aH hr w lt xo l ns σy hq hz ry mq nx w′ ne B =
+    ro-row xo |>′ λ (r , n , σr , qr) →
     origin-of Js aH hr xo l mq ry B σr qr
       (queue-outer-early Js aH hr w lt xo l ns σy hq hz ry mq nx w′ ne σr qr)
       (queue-value-held Js aH hr w lt xo l ns σy hq hz ry mq nx w′ ne B σr qr)
