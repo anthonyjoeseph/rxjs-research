@@ -472,7 +472,7 @@ module Reader {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ 
   run-pre (_ ∷ pre) (_ ∷ rn) (there i)   = run-pre pre rn i
 
   -- Source rows a cut of the reader's lies over lie before what it does.
-  below-at : ∀ {h rs′ rs} → RowsAt Rl rs′ rs → Below h rs′ → Below h rs
+  below-at : ∀ {h} {rs′ rs : List (Pos × Ev (IE X))} → RowsAt Rl rs′ rs → Below h rs′ → Below h rs
   below-at {h} ra bl {r} ri with rowAt⁻ ra ri
   ... | r′ , j′ , rl = ≼-≺-≺ {proj₁ r} {proj₁ r′} {h} (⊑-≼ rl) (bl j′)
 
