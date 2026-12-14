@@ -515,7 +515,8 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- subscribes them; a queued lane's record is had from the lane it
     -- waited on, at its end.
     module ConcatTab (k : ℕ) (al : Aligned (maps env) ρ p p*) (lk : Linked p p*) where
-      Q′ : ℕ → _
+      P′ Q′ : ℕ → _
+      P′ = Pd (mergeᶠ (just k))
       Q′ = λ N → listC (3 + N) n (core (mergeᶠ (just k))) (ρ*c N) c₁
 
       entriesAt : ∀ N → List (ℕ × Pos × A × List (Pos × Tb.Listed B))
@@ -536,30 +537,30 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       open Tabs (mergeᶠ (just k)) (λ N → recs N (entriesAt N) [])
 
       postulate
-        cc-corr        : ∀ N → Corr p c₁ (φ′ N) (Put′ N) (Late′ N) (TR ((Pd (mergeᶠ (just k))) N)) (TR (Q′ N))
-        cc-in-bk       : ∀ {N k e} → TR ((Pd (mergeᶠ (just k))) N) k e → Unpinned e → ¬ Late′ N k → k ∈ bk′ N (φ′ N k)
-        cc-after-φ     : ∀ {N k e} → TR ((Pd (mergeᶠ (just k))) N) k e → Unpinned e → ¬ Late′ N k → c₁ ≼ φ′ N k
+        cc-corr        : ∀ N → Corr p c₁ (φ′ N) (Put′ N) (Late′ N) (TR (P′ N)) (TR (Q′ N))
+        cc-in-bk       : ∀ {N k e} → TR (P′ N) k e → Unpinned e → ¬ Late′ N k → k ∈ bk′ N (φ′ N k)
+        cc-after-φ     : ∀ {N k e} → TR (P′ N) k e → Unpinned e → ¬ Late′ N k → c₁ ≼ φ′ N k
 
       -- THE BOUNDED MERGE'S HANGS: its outer's boundaries, and each running
       -- lane's before the lane's cut; each partnered with its image's.
       postulate
-        cc-bcorr    : ∀ N → Inter.BCorr (Own (TR ((Pd (mergeᶠ (just k))) N)) (Late′ N)) (φ′ N) (OwnPut (TR ((Pd (mergeᶠ (just k))) N)) (Put′ N)) (jbd (mergeᶠ (just k)) N) (jbd* (mergeᶠ (just k)) N)
-        cc-stable : Stable (λ N → TR ((Pd (mergeᶠ (just k))) N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ (jbd (mergeᶠ (just k))) (jbd* (mergeᶠ (just k)))
-        cc-lead   : LeadClear (λ N → TR ((Pd (mergeᶠ (just k))) N)) (λ N → TR (Q′ N)) φ′ Late′ (jbd (mergeᶠ (just k))) (jbd* (mergeᶠ (just k)))
+        cc-bcorr    : ∀ N → Inter.BCorr (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (jbd (mergeᶠ (just k)) N) (jbd* (mergeᶠ (just k)) N)
+        cc-stable : Stable (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ (jbd (mergeᶠ (just k))) (jbd* (mergeᶠ (just k)))
+        cc-lead   : LeadClear (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ Late′ (jbd (mergeᶠ (just k))) (jbd* (mergeᶠ (just k)))
         -- every row not late imaged at a row of the elaborated join
-        cc-img : ∀ N {y} → Own (TR ((Pd (mergeᶠ (just k))) N)) (Late′ N) y → Σ (Ev (IE B)) (TR (Q′ N) (φ′ N y))
+        cc-img : ∀ N {y} → Own (TR (P′ N)) (Late′ N) y → Σ (Ev (IE B)) (TR (Q′ N) (φ′ N y))
 
       -- A put skip is imaged as any row is, so over no boundary.
-      cc-put-off* : ∀ {N y l b g} → TR ((Pd (mergeᶠ (just k))) N) y skip → ¬ Late′ N y → Put′ N y l → jbd* (mergeᶠ (just k)) N b g → ¬ φ′ N y ⊑ b
+      cc-put-off* : ∀ {N y l b g} → TR (P′ N) y skip → ¬ Late′ N y → Put′ N y l → jbd* (mergeᶠ (just k)) N b g → ¬ φ′ N y ⊑ b
       cc-put-off* x nl _ b₀ = Cuts.Bounded.gap (jbounded* (mergeᶠ (just k))) b₀ (proj₂ (cc-img _ (skip , x , tt , nl)))
 
-      cc-got : ∀ N → Got ((Pd (mergeᶠ (just k))) N)
+      cc-got : ∀ N → Got (P′ N)
       cc-got N = pd-got (mergeᶠ (just k)) N
 
-      cc-pin-in : ∀ {N l r} → TR ((Pd (mergeᶠ (just k))) N) l (pin r) → T (inside r l)
+      cc-pin-in : ∀ {N l r} → TR (P′ N) l (pin r) → T (inside r l)
       cc-pin-in {N} = pd-pin-in {mergeᶠ (just k)} {N}
 
-      cc-after : ∀ {N k e} → TR ((Pd (mergeᶠ (just k))) N) k e → p ≼ k
+      cc-after : ∀ {N k e} → TR (P′ N) k e → p ≼ k
       cc-after {N} = pd-after {mergeᶠ (just k)} {N}
 
       cc-got* : ∀ N → Got (Q′ N)
