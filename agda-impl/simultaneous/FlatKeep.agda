@@ -538,7 +538,7 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
              → M (y ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x))))
              → ∀ rx₀ r₁ r₂ {e₀} → Met M (rx₀ ++ r₁ ++ (y ⊕ [ sub LS.J ] , e₀) ∷ r₂) → (Σ _ λ e → (wb ⊕ [ sub LS.J ] , e) ∈ rx₀)
              → Flat.at (St rx₀) ≡ nameOf (y ⊕ [ sub LS.J ]) → Flat.spent (St rx₀) ≡ false → tot (St rx₀) ≡ 0 → ⊥
-    queue-at lb kp mb md sy nx mq rx₀ r₁ r₂ {e₀} mx bi at sp t0 = handed (queued-hand (rx₀ ++ r₁) mt xo l ns sy nx) (trans B₀-is (sym (queued-hand-base (rx₀ ++ r₁) mt xo l ns sy nx)))
+    queue-at lb kp mb md sy nx mq rx₀ r₁ r₂ {e₀} mx bi at sp t0 = handed (queued-hand (rx₀ ++ r₁) mt xo l ns sy nx) (trans (queued-hand-base (rx₀ ++ r₁) mt xo l ns sy nx) (sym B₀-is))
       where
         mt : Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂)
         mt = subst (λ ev → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , ev) ∷ r₂))
