@@ -116,7 +116,7 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   open OwnEnd m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ TO tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (own-under; m-begun; own-src-end; ahead-in)
   open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (module LS; module OS; end-free; pP; met-before; I-M; outer-shown; toM; mq′)
   open KeptComb m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (St)
-  open OwnKeep m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ TO tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Begun; KeptAt; module Queue; T₀; KeepIn; outer-kept; p≺σ₁)
+  open OwnKeep m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ TO tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Begun; KeptAt; module Queue; KeepIn; outer-kept; p≺σ₁) renaming (T₀ to Tr₀)
   open Binds eh using (BR; BH)
   open LaneFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (begin-shown)
   open BeginRead m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (kq; quiet-own; lt-outer)
@@ -864,7 +864,7 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   -- The trigger's begin of a row's instant before the older end, counted
   -- up to the row.
   OuterEarly : Pos → Pos → Ev (IE A) → Set
-  OuterEarly h r e = Σ Pos λ yb → T₀ yb (out (instEmit (mark begin) (nameOf r))) × yb ≺ r × yb ≺ h × KeepIn T₀ yb r e
+  OuterEarly h r e = Σ Pos λ yb → Tr₀ yb (out (instEmit (mark begin) (nameOf r))) × yb ≺ r × yb ≺ h × KeepIn Tr₀ yb r e
 
   postulate
     -- A LANE SUBSCRIBED OFF A JOIN OF A HELD ROW, NOT BEFORE THE ROW'S
@@ -947,7 +947,7 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   outer-seat : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end
              → ∀ {Q a y x} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out x)) → M (y ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x))))
              → rootOf y ≡ rootOf p → ∀ {r n} → σ₁ r (out (instEmit (value a) n)) → Q ≡ ro-at r
-             → ∀ {yb} → T₀ yb (out (instEmit (mark begin) (nameOf r))) → yb ≺ r → yb ≺ h → KeepIn T₀ yb r (out (instEmit (value a) n))
+             → ∀ {yb} → Tr₀ yb (out (instEmit (mark begin) (nameOf r))) → yb ≺ r → yb ≺ h → KeepIn Tr₀ yb r (out (instEmit (value a) n))
              → Nl.¬ Nl.¬ (M (yb ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , instEmit (mark begin) (nameOf (y ⊕ [ sub LS.J ]))))))
                  × (yb ⊕ [ sub OS.J ]) ≺ h × (yb ⊕ [ sub OS.J ]) ≺ (y ⊕ [ sub LS.J ])
                  × Σ _ λ xv → M (r ⊕ [ sub OS.J ]) (out xv) × (r ⊕ [ sub OS.J ]) ≺ (y ⊕ [ sub LS.J ])
