@@ -166,6 +166,18 @@ f m … = f-at m (h₁-eq m P) …   -- m abstract; f-at m refl … = core m …
 `Den` is a function type: a whole-program `refl` between spellings unfolds every operator.
 With `m` a variable `ev m` is stuck, so conversion compares arguments.
 
+```agda
+lx = lane-x … (R.adm (valRec N v)) …     -- projection → valRec's where-proof → unfolds, both sides
+x : Same CT.rel′ …                       -- consumer says `flat-core … op`: two records unfold
+field lane≡ : lane ≡ to-lane … (Ls …)    -- over the record's own variables: heap exhausted
+```
+```agda
+valAd N x = …   -- the record's facts named at module level; valRec builds from them
+lx = lane-x … (P.valAd N x) …            -- the same name on both sides: compared by argument
+x : Same (flat-core … op) …              -- the consumer's spelling
+```
+Measured: `lx` 22 s → under 2 s; the `flat-core` spelling took the concat case from 15 s to under 2 s.
+
 ### Re-spelling a renaming argument
 
 ```agda
