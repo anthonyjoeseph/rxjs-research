@@ -1,2 +1,0 @@
-# Definitions over the time-check budget when it was introduced.  Only shrinks.
-# docs/time-check.md

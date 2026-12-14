@@ -114,42 +114,35 @@ gate:
 # ─────────────────────────────────────────────────────────────────────────
 # TIME-CHECK: what only the clock reports.  The gate's Agda run profiles
 # definitions into TIME_LOG; every definition it rechecked is held to the
-# budget unless the exemption list names it, and that list may only shrink
-# against origin/main.  `time-lets` is the runtime half, cheap: no pattern
+# budget.  `time-lets` is the runtime half, cheap: no pattern
 # `let` in a module the compiled binaries import.  docs/time-check.md.
 # ─────────────────────────────────────────────────────────────────────────
 TIME_LOG ?= $(SRC)/_build/time-check.log
 TIME_BUDGET_MS ?= 10000
-TIME_EXEMPT := $(SRC)/slow-definitions.txt
 
 time-lets:
 	@scripts/check-time.py lets --src $(SRC)
 
 time-check: time-lets
-	@base=$$(git rev-parse --verify -q origin/main > /dev/null && echo --base=origin/main); \
-	  scripts/check-time.py profile --log $(TIME_LOG) --budget-ms $(TIME_BUDGET_MS) --exempt $(TIME_EXEMPT) $$base
+	@scripts/check-time.py profile --log $(TIME_LOG) --budget-ms $(TIME_BUDGET_MS)
 
 # PROVES time-check IS LOAD-BEARING: each failing fixture must FAIL naming its
 # check, each passing one must PASS.
 time-selftest:
 	@fail=0; S=scripts/time-selftest; T=scripts/check-time.py; \
-	  for c in "OVER.BUDGET --exempt $$S/empty.txt" \
-	           "NEW.EXEMPTION --exempt $$S/listed.txt --base-list $$S/empty.txt"; do \
-	    set -- $$c; k=$$1; shift; \
-	    if out=$$($$T profile --log $$S/profile.log "$$@" 2>&1); then \
-	      echo "SELFTEST FAIL: $$* PASSED — the $$k check is dead"; fail=1; \
-	    elif ! echo "$$out" | grep -q "$$k"; then \
-	      echo "SELFTEST FAIL: $$* failed without reporting $$k"; fail=1; fi; \
-	  done; \
-	  $$T profile --log $$S/profile.log --exempt $$S/listed.txt --base-list $$S/listed.txt > /dev/null \
-	    || { echo "SELFTEST FAIL: an exempted definition, its exemption unchanged, was rejected"; fail=1; }; \
+	  if out=$$($$T profile --log $$S/profile.log 2>&1); then \
+	    echo "SELFTEST FAIL: a definition over budget PASSED — the budget check is dead"; fail=1; \
+	  elif ! echo "$$out" | grep -q "OVER BUDGET"; then \
+	    echo "SELFTEST FAIL: profile.log failed without reporting OVER BUDGET"; fail=1; fi; \
+	  $$T profile --log $$S/profile.log --budget-ms 13000 > /dev/null \
+	    || { echo "SELFTEST FAIL: a log within a raised budget was rejected"; fail=1; }; \
 	  if out=$$($$T lets --src $$S/let-bad 2>&1); then \
 	    echo "SELFTEST FAIL: a pattern let in a runtime module PASSED — the lets check is dead"; fail=1; \
 	  elif ! echo "$$out" | grep -q "PATTERN LET"; then \
 	    echo "SELFTEST FAIL: let-bad failed without reporting PATTERN LET"; fail=1; fi; \
 	  $$T lets --src $$S/let-ok > /dev/null \
 	    || { echo "SELFTEST FAIL: a let in a proof module, or in a comment, was rejected"; fail=1; }; \
-	  if [ $$fail -eq 0 ]; then echo "time-selftest: PASS (over budget, a new exemption and a runtime pattern let fire; an exempted definition, a proof-module let and a commented let do not)"; \
+	  if [ $$fail -eq 0 ]; then echo "time-selftest: PASS (over budget and a runtime pattern let fire; a log within budget, a proof-module let and a commented let do not)"; \
 	  else exit 1; fi
 
 # ─────────────────────────────────────────────────────────────────────────

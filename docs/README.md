@@ -32,7 +32,7 @@ evidence behind a rule come here.
 | `time-lets` | [time-check.md](time-check.md) | put a pattern `let` in a module the compiled binaries run |
 | `ts-gate` | — | land TypeScript that does not typecheck or lint |
 | `agda` | [agda-build.md](agda-build.md) | land anything that does not typecheck from Main, warnings included |
-| `time-check` | [time-check.md](time-check.md) | land a definition over the time budget, or a new entry on its exemption list |
+| `time-check` | [time-check.md](time-check.md) | land a definition over the time budget |
 
 Beside the gate, in its own CI job: `bug-cache` — [bug-cache.md](bug-cache.md).
 
