@@ -135,11 +135,11 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     valRec-x : ∀ {N} v → LaneX (P.valRec N v) (P′.valRec N v)
     valRec-x {N} v@(valAt q b x) = record { a≡ = refl ; st≡ = refl ; stE≡ = st≡ ; φ≡ = λ y → Same.φ≡ (lx y) ; late→ = λ y → Same.nl→ (lx y) }
       where
-        st≡ : P.LaneRec.stE (P.valRec N v) ≡ P′.LaneRec.stE (P′.valRec N v)
+        st≡ : P.st* N q ≡ P′.st* N q
         st≡ = cong (λ u → (u ⊕ˡ (sub X.c₁ ∷ ix 1 ∷ ix 0 ∷ [])) ⊕ [ ix 1 ]) (Same.φ≡ (os≡ N q))
         lx : ∀ y → Same (Out.rel (P.LaneRec.lane (P.valRec N v))) (Out.rel (P′.LaneRec.lane (P′.valRec N v))) N y
-        lx = lane-x st≡ (P.LaneRec.adm* (P.valRec N v)) (P′.LaneRec.adm* (P′.valRec N v)) (P.LaneRec.adm (P.valRec N v)) (P′.LaneRec.adm (P′.valRec N v))
-                (P.LaneRec.alX (P.valRec N v)) (P′.LaneRec.alX (P′.valRec N v)) (P.LaneRec.lkX (P.valRec N v)) (P′.LaneRec.lkX (P′.valRec N v)) N
+        lx = lane-x {b} {q ⊕ [ ix 1 ]} {P.st* N q} {P′.st* N q} st≡ (P.valAd* N x) (P′.valAd* N x) (P.valAd N x) (P′.valAd N x)
+                (P.valAlX N x) (P′.valAlX N x) (P.valLkX N x) (P′.valLkX N x) N
 
     -- A queued value's two lanes, after two records of the lane it
     -- waited on.
@@ -147,13 +147,11 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                 → ∀ b → LaneX (P.queuedRec N R cx b) (P′.queuedRec N R′ cx′ b)
     queuedRec-x {N} {R} {R′} {c} x cx cx′ b = record { a≡ = refl ; st≡ = refl ; stE≡ = st≡ ; φ≡ = λ y → Same.φ≡ (lx y) ; late→ = λ y → Same.nl→ (lx y) }
       where
-        st≡ : P.LaneRec.stE (P.queuedRec N R cx b) ≡ P′.LaneRec.stE (P′.queuedRec N R′ cx′ b)
+        st≡ : P.qSt R c ≡ P′.qSt R′ c
         st≡ = cong (_⊕ [ ix 1 ]) (end-x x c)
         lx : ∀ y → Same (Out.rel (P.LaneRec.lane (P.queuedRec N R cx b))) (Out.rel (P′.LaneRec.lane (P′.queuedRec N R′ cx′ b))) N y
-        lx = lane-x st≡ (P.LaneRec.adm* (P.queuedRec N R cx b)) (P′.LaneRec.adm* (P′.queuedRec N R′ cx′ b))
-                        (P.LaneRec.adm (P.queuedRec N R cx b)) (P′.LaneRec.adm (P′.queuedRec N R′ cx′ b))
-                        (P.LaneRec.alX (P.queuedRec N R cx b)) (P′.LaneRec.alX (P′.queuedRec N R′ cx′ b))
-                        (P.LaneRec.lkX (P.queuedRec N R cx b)) (P′.LaneRec.lkX (P′.queuedRec N R′ cx′ b)) N
+        lx = lane-x {b} {c ⊕ [ ix 1 ]} {P.qSt R c} {P′.qSt R′ c} st≡ (P.qAd* R cx) (P′.qAd* R′ cx′) (P.qAd R cx) (P′.qAd R′ cx′)
+                        (P.qAlX R cx) (P′.qAlX R′ cx′) (P.qLkX R cx) (P′.qLkX R′ cx′) N
 
     LanesX′ : ∀ {N} → List (P.LaneRec N) → List (P′.LaneRec N) → Set₁
     LanesX′ = Pointwise LaneX
@@ -228,7 +226,8 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             (λ _ → maybe-same (valAtPos N q) (λ v → valRec-x v ∷ []))
             (λ _ → maybe-pw (waitedOn-x pw (up st)) (λ {w} {w′} x → queuedRec-x x (proj₂ w) (proj₂ w′) b ∷ []))
 
-      concat-x : ∀ N y → Same CT.rel′ CT′.rel′ N y
+      concat-x : ∀ N y → Same (Joiners.flat-core n f s ρ uρ ρι ρ* uρ* E  p p* a  a*  (mergeᶠ (just k)) Os  Ls  Lc  al  lk)
+                              (Joiners.flat-core n f s ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ (mergeᶠ (just k)) Os′ Ls′ Lc′ al′ lk′) N y
       concat-x N y = same (tabs-x (mergeᶠ (just k)) lanes lanes′ pw y) (tabs-late-x (mergeᶠ (just k)) lanes lanes′ pw y)
         where
           lanes : ∀ N → List (P.LaneRec N)
