@@ -20,7 +20,7 @@ open import Data.Nat using (ℕ; s≤s; z≤n)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit using (⊤; tt)
 open import Function using (Equivalence)
-open import Relation.Binary.PropositionalEquality using (refl)
+open import Relation.Binary.PropositionalEquality using (refl; sym; subst)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; mergeᶠ; of; flatMap)
@@ -39,7 +39,7 @@ open import simultaneous.CombSent using (reach-below)
 open import simultaneous.SObs using (lone; Part; lanePart; burstPart; module Elaborate)
 open import simultaneous.InstEmit using (laneDone)
 open import simultaneous.LaneLayers using (starts-after)
-open import simultaneous.LaneStart using (module C; z₀)
+open import simultaneous.LaneStart using (module C; z₀; mm-eq)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; laneSrc; laneStep; undone; marked; piece; shareˢ; counted; framed)
 
@@ -251,5 +251,6 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
   -- The lane's inner, as the elaboration builds it, is the core's.
   inner-ends : ∀ m s {c} → enter (ev m (flatMap (mergeᶠ nothing) (λ k → shareˢ (laneSrc ρ′ o k) (counted (framed k))) (of (lanePart ∷ burstPart ∷ []))) ρ) s c end
              → ¬ TakeWhile.Failed true undone (enter (ev m (flatMap (mergeᶠ nothing) (λ k → shareˢ (laneSrc ρ′ o k) (counted (framed k))) (of (lanePart ∷ burstPart ∷ []))) ρ) s) c → ⊥
-  inner-ends nothing  s e nF = inner-end nothing s e nF
-  inner-ends (just n) s e nF = inner-end (just n) s e nF
+  inner-ends m s {c} e nF =
+    inner-end m s (subst (λ d → enter d s c end) (mm-eq ρ′ o ρ m) e)
+      (λ fl → nF (subst (λ d → TakeWhile.Failed true undone (enter d s) c) (sym (mm-eq ρ′ o ρ m)) fl))

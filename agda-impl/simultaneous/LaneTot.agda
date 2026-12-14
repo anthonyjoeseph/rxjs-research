@@ -423,13 +423,16 @@ module LaneTot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       Yr : y ⊕ [ sub LS.J ] ≡ r ⊕ (sub q₀ ∷ zs′)
       Yr = trans (proj₂ (room-at xo l sq sy)) (⊕-assoc r (sub q₀ ∷ ix 1 ∷ ix 0 ∷ []) (ix 1 ∷ proj₁ (room-at xo l sq sy)))
 
+      cv≡ : ∀ {r′ a′ n′} → r ≡ r′ → ∀ rs₁ → Met σ₁ (rs₁ ++ [ (r′ , out (instEmit (value a′) n′)) ])
+          → Σ ℕ λ k → cnt rs₁ ≡ (nameOf (y ⊕ [ sub LS.J ]) , suc k)
+      cv≡ refl rs₁ rσ =
+        let (k , c′) = Held.covered H₁ (σ₁-run rσ) rs₁ [] refl c-value (λ e → nx (subst (Ex cs′) (sym Yr) (ex-below (sub q₀ ∷ zs′) e)))
+        in k , trans c′ (cong (_, suc k) (cong nm (sym (trans (cong rootOf Yr) (rootOf-ext r (sub q₀ ∷ zs′))))))
+
       cv : ∀ {r′ a′ n′} → σ₁ r′ (out (instEmit (value a′) n′)) → ro-at r ≡ ro-at r′
          → ∀ rs₁ → BProj outerB (opening {A} {B}) OS.J rx₁ (rs₁ ++ [ (r′ , out (instEmit (value a′) n′)) ])
          → Met σ₁ (rs₁ ++ [ (r′ , out (instEmit (value a′) n′)) ]) → Σ ℕ λ k → cnt rs₁ ≡ (nameOf (y ⊕ [ sub LS.J ]) , suc k)
-      cv {r′} _ eq rs₁ _ rσ with ro-inj r r′ eq
-      ... | refl =
-        let (k , c′) = Held.covered H₁ (σ₁-run rσ) rs₁ [] refl c-value (λ e → nx (subst (Ex cs′) (sym Yr) (ex-below (sub q₀ ∷ zs′) e)))
-        in k , trans c′ (cong (_, suc k) (cong nm (sym (trans (cong rootOf Yr) (rootOf-ext r (sub q₀ ∷ zs′))))))
+      cv {r′} _ eq rs₁ _ rσ = cv≡ (ro-inj r r′ eq) rs₁ rσ
 
   -- …outside the exempt instants, which the outer covers.
   room-tot : ∀ rx₁ {W} (Ov : Set) → Met M (rx₁ ++ W) → ∀ {Q a y v} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out v))

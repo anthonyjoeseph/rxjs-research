@@ -146,6 +146,11 @@ postulate
   -- source.
   past-src : ∀ {p* y*} → (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) ≼ y* → ¬ (y* ⊑ (p* ⊕ [ ix 0 ]))
 
+-- A case on a test, each branch by its own function.
+if-case : ∀ (c : Bool) {X Y Z : Set} → (X → Z) → (Y → Z) → (if c then X else Y) → Z
+if-case true  f _ x = f x
+if-case false _ g y = g y
+
 -- THE CONNECT: the body subscribed under the connect's first label, in
 -- the environment the source's hot extends.
 module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
@@ -260,9 +265,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     ct-pb-few N l = proj₁ (Rel.pb-few Rb N l) ++ keys (P N) , λ {k} → go k
       where
         go : ∀ k → Put′ N k l → k ∈ proj₁ (Rel.pb-few Rb N l) ++ keys (P N)
-        go k pt with isBody N k
-        ... | true  = ∈-++⁺ˡ (proj₂ (Rel.pb-few Rb N l) pt)
-        ... | false = ∈-++⁺ʳ (proj₁ (Rel.pb-few Rb N l)) (in-keys (proj₂ (proj₁ pt)))
+        go k = if-case (isBody N k) (λ pt → ∈-++⁺ˡ (proj₂ (Rel.pb-few Rb N l) pt)) (λ pt → ∈-++⁺ʳ (proj₁ (Rel.pb-few Rb N l)) (in-keys (proj₂ (proj₁ pt))))
 
     bk′ : ℕ → Pos → List Pos
     bk′ N l = Rel.bk Rb N l ++ L.map (λ k → k ⊕ [ ix 0 ]) (Rel.bk (Out.rel Rs) N (up (up l)))

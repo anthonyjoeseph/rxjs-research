@@ -115,6 +115,10 @@ acc-last one (Scan.acc _ r _ _) with one r
 ... | refl = _ , refl
 
 -- An `of` of one value shows it at its first child.
+-- The parts are apart.
+burst≢lane : burstPart ≡ lanePart → ⊥
+burst≢lane ()
+
 of-one : ∀ {X : Set} p (x : X) {q y} → ES.InE (ofᴱ p 0 (x ∷ [])) q (out y) → q ≡ p ⊕ [ ix 0 ] × y ≡ x
 of-one p x at-out      = refl , refl
 of-one p x (on-out ())

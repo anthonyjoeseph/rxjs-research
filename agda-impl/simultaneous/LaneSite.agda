@@ -321,6 +321,10 @@ module Site {B : Set} (SH : Part → Den ⊤ → Den (IE B)) (PC : Part → ℕ 
     mm-anat : ∀ {y e} → MME y (out e) → (SvE y (out e) × P ≺ y) ⊎ (SbE y (out e) × Pb ≺ y)
     mm-anat r = mm-at (merge-out Sv (Op.of (lanePart ∷ burstPart ∷ [])) s r)
 
+    -- The row first, so its type is known before either arm is checked.
+    mm-case : ∀ {X : Set} {y e} → MME y (out e) → (SvE y (out e) × P ≺ y → X) → (SbE y (out e) × Pb ≺ y → X) → X
+    mm-case r f g = [ f , g ]′ (mm-anat r)
+
     -- The frame's rows lie flat, one value at each, and the burst part's
     -- rows lie apart from the lane part's.
     module Hyp (ff : ∀ {y e l ys e′} → FrE y e → FrE (y ⊕ (l ∷ ys)) e′ → ⊥)
@@ -349,11 +353,7 @@ module Site {B : Set} (SH : Part → Den ⊤ → Den (IE B)) (PC : Part → ℕ 
       pre-val {v} (Scan.acc {q = q₀} a x lt nx) (Scan.acc {q = q₁} a′ x′ lt′ nx′) with same
         where
           same : q₀ ≡ q₁
-          same with ≼-or-≻ q₀ q₁
-          ... | inj₂ q₁q₀ = ⊥-elim (nx′ (proj₂ (acc-row a)) q₁q₀ lt)
-          ... | inj₁ q₀q₁ with ≼-split {q₀} {q₁} q₀q₁
-          ...   | inj₁ lt₀ = ⊥-elim (nx (proj₂ (acc-row a′)) lt₀ lt′)
-          ...   | inj₂ eq  = eq
+          same = tri {v = q₀} {q₁} (λ q₁q₀ → ⊥-elim (nx′ (proj₂ (acc-row a)) q₁q₀ lt)) (λ lt₀ → ⊥-elim (nx (proj₂ (acc-row a′)) lt₀ lt′)) (λ eq → eq)
       ... | refl = let (pe , ve) = pre-val a a′ in trans (b-eq a) (trans (cong₂ laneStep pe ve) (sym (b-eq a′))) , out-inj (fu x x′)
 
       -- THE `laneDone` AT `v₂`'S STEP, and the layers above it.
@@ -426,7 +426,7 @@ module Site {B : Set} (SH : Part → Den ⊤ → Den (IE B)) (PC : Part → ℕ 
         kind-sv (_ , ac , _ , ee) kp = k-val ac ee kp
 
         kind-mm : ∀ {y e} → MME y (out e) → T (undone e) → Kind y e
-        kind-mm mm kp = [ (λ x → kind-sv (img (proj₁ x)) kp) , (λ x → k-burst (proj₁ (burst-only (proj₁ x)))) ]′ (mm-anat mm)
+        kind-mm mm kp = mm-case mm (λ x → kind-sv (img (proj₁ x)) kp) (λ x → k-burst (proj₁ (burst-only (proj₁ x))))
 
         kind : ∀ {y e} → LDE y (out e) → Kind y e
         kind r = [ k-done , (λ x → kind-mm (proj₁ x) (proj₂ x)) ]′ (ld-anat r)
@@ -517,13 +517,13 @@ module Site {B : Set} (SH : Part → Den ⊤ → Den (IE B)) (PC : Part → ℕ 
       site : ∀ {yd kd n} → LDE yd (out (instEmit (mark (laneDone kd)) n)) → Sited LDE yd kd
       site (TakeWhile.pass _ () _ , _)
       site ldq@(TakeWhile.fail mmq nk nF tt , _) =
-        [ (λ x → site-v (img (proj₁ x)) (proj₁ x) mmq ldq nF) , (λ x → ⊥-elim (ld≢be (proj₂ (burst-only (proj₁ x))))) ]′ (mm-anat mmq)
+        mm-case mmq (λ x → site-v (img (proj₁ x)) (proj₁ x) mmq ldq nF) (λ x → ⊥-elim (ld≢be (proj₂ (burst-only (proj₁ x)))))
 
 ------------------------------------------------------------------------
 -- The lane, as the elaboration builds it
 
 module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B) (ρ : DenEnv Θ) (g : GoodEnv ρ) where
-  open LaneStart using (Sh; pc0; pc0-at; pc1; pc2; sh-b; pc0-b; pc2-l; pc0-rows; pc0-ls; pc0-be; sh-past; lane-eq)
+  open LaneStart using (Sh; pc0; pc0-at; pc1; pc2; sh-b; pc0-b; pc2-l; pc0-rows; pc0-ls; pc0-be; sh-past; lane-eq; sv-eq)
 
   pc0b : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s → enter (ev m (piece {B = B} burstPart 0) (h′ ∷ h ∷ ρ)) s (s ⊕ [ ix 0 ]) (out (marked burstEnd))
   pc0b nothing  h h′ s = at-out , of-reach s 0 (marked burstEnd ∷ []) {s ⊕ [ ix 0 ]} {out (marked burstEnd)}
@@ -536,8 +536,7 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
   -- Each part's connect, and the lane part's frame, as the elaboration
   -- builds them.
   inv-sv : ∀ m k → InvD (Hots ρ) (S.Sv m k)
-  inv-sv nothing  k = inv-ev nothing  (shareˢ (laneSrc ρ′ o k) (counted (framed k))) ρ g
-  inv-sv (just n) k = inv-ev (just n) (shareˢ (laneSrc ρ′ o k) (counted (framed k))) ρ g
+  inv-sv m k = subst (λ f → InvD (Hots ρ) (f k)) (sv-eq ρ′ o ρ m) (inv-ev m (shareˢ (laneSrc ρ′ o k) (counted (framed k))) ρ g)
 
   inv-fr : ∀ m {h h′} → GoodEnv (h′ ∷ h ∷ ρ) → InvD (Hots (h′ ∷ h ∷ ρ)) (S.Fr m lanePart h h′)
   inv-fr nothing  g′ = inv-ev nothing  (framed lanePart) (_ ∷ _ ∷ ρ) g′

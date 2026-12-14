@@ -14,6 +14,7 @@ open import Data.Maybe using (Maybe; just)
 open import Data.Nat using (ℕ; suc)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
+open import Function.Base using (case_of_)
 open import Data.Unit using (⊤; tt)
 open import Data.Bool using (T; true; false)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -401,9 +402,8 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       my = proj₁ (run-row∈ mt (∈-++⁺ʳ (rx₀ ++ r₁) (here refl)))
 
       rq : (r ⊕ [ sub OS.J ]) ≺ (y ⊕ [ sub LS.J ])
-      rq with ≼-split {r ⊕ [ sub OS.J ]} {y ⊕ [ sub LS.J ]} (outer-under σr (mq′ my) (≺-trans {r} {y} {y ⊕ [ sub LS.J ]} ry (≺-ext y [])))
-      ... | inj₁ lt = lt
-      ... | inj₂ e  = ⊥-elim (≺-irrefl {y} (subst (_≺ y) (⊕-injˡ r y e) ry))
+      rq = case ≼-split {r ⊕ [ sub OS.J ]} {y ⊕ [ sub LS.J ]} (outer-under σr (mq′ my) (≺-trans {r} {y} {y ⊕ [ sub LS.J ]} ry (≺-ext y [])))
+             of [ (λ lt → lt) , (λ e → ⊥-elim (≺-irrefl {y} (subst (_≺ y) (⊕-injˡ r y e) ry))) ]′
 
   -- A LANE SUBSCRIBED AT AN OUTER VALUE MEETS THE VALUE'S OPEN BEFORE ANY
   -- ROW OF ITS OWN: the lane's rows lie past its subscription

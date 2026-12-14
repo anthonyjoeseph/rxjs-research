@@ -53,7 +53,7 @@ open import simultaneous.FlatSim using (react-sent; Sent; passed; routed; minted
 open import simultaneous.FlatDrop using (Dry; last-drop′)
 open import simultaneous.FlatLanes using (BProj)
 open import simultaneous.HeldConnect using (rootOf-ext)
-open import simultaneous.HeldIdle using (cut-lay)
+open import simultaneous.HeldIdle using (CutLay; cut-lay)
 open import simultaneous.WaitIdle using (outRows-++)
 open import simultaneous.ScanPast using (run-catch)
 open import simultaneous.HeldTake using (++-split′)
@@ -314,17 +314,36 @@ module CombDrop (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     let c0′ = subst (λ r → cnt r ≡ (N , 0)) (alone-rows op rx₀ o e₁ e₄) c0
     in 0≢1+n (trans (sym (cong proj₂ c0′)) (proj₂ (value-open rx₀ mx o (λ ex → nx (exI-ext (ix 1 ∷ ix j′ ∷ []) (ex-exI ex))))))
 
+  -- `zero-shut` at the end: the end opens no instant, and no step lays one out.
+  zero-end : ∀ {rx} → Met M rx → ∀ rs₀ {y N} ext → cnt rs₀ ≡ (N , 0) → ¬ ExI cs′ y → CutLay op init rx rs₀ y end ext → ⊥
+  zero-end mx rs₀ ext c0 nx (inj₁ (rx₀ , _ , refl , refl , _)) = 0≢1+n (trans (sym (cong proj₂ c0)) (cong proj₂ (proj₂ (end-open rx₀ mx (λ e → nx (ex-exI e))))))
+  zero-end mx rs₀ ext c0 nx (inj₂ (rx₀ , q , x , rx₂ , L₀ , ext′ , refl , e₁ , e₄)) =
+    lay-end (lay-in q 0 _ (subst ((_ , end) ∈_) e₄ (∈-++⁺ʳ L₀ (here refl))))
+    where
+      lay-end : ∀ {B y} {xs : List (IE B)} → Σ ℕ (λ j′ → Σ (IE B) λ v → y ≡ q ⊕ (ix 1 ∷ ix j′ ∷ []) × end ≡ out v × v ∈ xs) → ⊥
+      lay-end (_ , _ , _ , () , _)
+
+  zero-sent : ∀ {rx₀ q x rx₂} → Met M (rx₀ ++ (q , out x) ∷ rx₂) → ∀ rs₀ L₀ {j′ e ext′ N} → cnt rs₀ ≡ (N , 0) → ¬ ExI cs′ (q ⊕ (ix 1 ∷ ix j′ ∷ []))
+            → rs₀ ≡ outRows op init rx₀ ++ L₀ → L₀ ++ (q ⊕ (ix 1 ∷ ix j′ ∷ []) , e) ∷ ext′ ≡ lay q 0 (proj₂ (react op (past op init rx₀) x))
+            → (Σ _ λ b → Σ _ λ x′ → x ≡ just (inj₁ (b , x′)) × Opens x′) → ⊥
+  zero-sent {rx₀} mx rs₀ L₀ c0 nx e₁ e₄ (_ , _ , refl , o) = open-zero rx₀ mx o rs₀ L₀ e₁ e₄ c0 nx
+
+  zero-lay : ∀ {rx₀ q x rx₂} → Met M (rx₀ ++ (q , out x) ∷ rx₂) → ∀ rs₀ L₀ {y v ext′ N} → Shuts v → cnt rs₀ ≡ (N , 0) → ¬ ExI cs′ y
+           → rs₀ ≡ outRows op init rx₀ ++ L₀ → L₀ ++ (y , out v) ∷ ext′ ≡ lay q 0 (proj₂ (react op (past op init rx₀) x))
+           → Σ ℕ (λ j′ → Σ _ λ v′ → y ≡ q ⊕ (ix 1 ∷ ix j′ ∷ []) × out v ≡ out v′ × v′ ∈ proj₂ (react op (past op init rx₀) x)) → ⊥
+  zero-lay {rx₀} {x = x} mx rs₀ L₀ sv c0 nx e₁ e₄ (j′ , _ , refl , refl , vi) =
+    zero-sent mx rs₀ L₀ c0 nx e₁ e₄ (sent-opens (react-sent op (past op init rx₀) x vi) sv)
+
+  -- `zero-shut` at a value: its step lays it out alone.
+  zero-out : ∀ {rx} → Met M rx → ∀ rs₀ {y v N} ext → Shuts v → cnt rs₀ ≡ (N , 0) → ¬ ExI cs′ y → CutLay op init rx rs₀ y (out v) ext → ⊥
+  zero-out mx rs₀ ext sv c0 nx (inj₁ (_ , _ , _ , _ , ()))
+  zero-out mx rs₀ ext sv c0 nx (inj₂ (rx₀ , q , x , rx₂ , L₀ , ext′ , refl , e₁ , e₄)) =
+    zero-lay mx rs₀ L₀ sv c0 nx e₁ e₄ (lay-in q 0 _ (subst ((_ , _) ∈_) e₄ (∈-++⁺ʳ L₀ (here refl))))
+
   zero-shut : ∀ {rx} → Met M rx → ∀ rs₀ {y e N} ext → rs₀ ++ (y , e) ∷ ext ≡ outRows op init rx → SRow e
             → cnt rs₀ ≡ (N , 0) → ¬ ExI cs′ y → ⊥
-  zero-shut {rx} mx rs₀ ext eq sr-end c0 nx with cut-lay op init rx rs₀ ext eq
-  ... | inj₁ (rx₀ , _ , refl , refl , _) = 0≢1+n (trans (sym (cong proj₂ c0)) (cong proj₂ (proj₂ (end-open rx₀ mx (λ e → nx (ex-exI e))))))
-  ... | inj₂ (rx₀ , q , x , rx₂ , L₀ , ext′ , refl , e₁ , e₄) with lay-in q 0 _ (subst ((_ , end) ∈_) e₄ (∈-++⁺ʳ L₀ (here refl)))
-  ...   | _ , _ , _ , () , _
-  zero-shut {rx} mx rs₀ {y} {N = N} ext eq (sr-out sv) c0 nx with cut-lay op init rx rs₀ ext eq
-  ... | inj₁ (_ , _ , _ , _ , ())
-  ... | inj₂ (rx₀ , q , x , rx₂ , L₀ , ext′ , refl , e₁ , e₄) with lay-in q 0 _ (subst ((y , _) ∈_) e₄ (∈-++⁺ʳ L₀ (here refl)))
-  ...   | j′ , _ , refl , refl , vi with sent-opens (react-sent op (past op init rx₀) x vi) sv
-  ...     | _ , _ , refl , o = open-zero rx₀ mx o rs₀ L₀ e₁ e₄ c0 nx
+  zero-shut {rx} mx rs₀ ext eq sr-end c0 nx = zero-end mx rs₀ ext c0 nx (cut-lay op init rx rs₀ ext eq)
+  zero-shut {rx} mx rs₀ ext eq (sr-out sv) c0 nx = zero-out mx rs₀ ext sv c0 nx (cut-lay op init rx rs₀ ext eq)
 
   -- A DEAD INSTANT STAYS DEAD: past the point, a closing row of the
   -- instant finds the counters empty, or they rose again at a re-begin.

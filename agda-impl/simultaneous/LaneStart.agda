@@ -11,7 +11,7 @@ module simultaneous.LaneStart where
 
 open import Data.Bool using (true; false; T; not)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using ([]; _∷_; [_])
+open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (_∷_)
@@ -21,10 +21,10 @@ open import Data.Nat using (ℕ; s≤s; z≤n)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Relation.Nullary using (¬_)
 
-open import Tree using (Obs; mergeᶠ; empty; of; flatMap)
+open import Tree using (Obs; mergeᶠ; empty; of; flatMap; takeWhile)
 open import denotation.Position using (Pos; ix; last; root; _≟ᵖ_; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; MapT; map-out; Den; DenEnv; hot; enter; out; Proper; at-out; on-out; at-end;
@@ -45,7 +45,7 @@ open import simultaneous.LaneLayers using (Under; map-few; bd-lane-past; conn-fe
   one-rows; scan-few; starts-after; take-few; under-ext; under-last; under-refl; under-trans;
   under-≺; under-⊕)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; laneˢ; laneSrc; laneStep; tell; undone; marked; piece)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; laneˢ; laneSrc; laneStep; tell; undone; marked; piece; shareˢ; counted; framed)
 
 ------------------------------------------------------------------------
 -- The lane, as layers of operators over its children
@@ -535,6 +535,20 @@ module Core {B : Set} (SH : Part → Den ⊤ → Den (IE B)) (PC : Part → ℕ 
 ------------------------------------------------------------------------
 -- The lane, read at either meaning
 
+-- Either meaning of an operator is the operator over its children's.
+ev-tw : ∀ m {Γ A} i p (T : Obs Timeline Γ A) (ρ : DenEnv Γ) → ev m (takeWhile i p T) ρ ≡ Op.takeWhile i p (ev m T ρ)
+ev-tw nothing  i p T ρ = refl
+ev-tw (just _) i p T ρ = refl
+
+ev-fm : ∀ m {Γ A X} op (F : X → Obs Timeline Γ A) (S : Obs Timeline Γ X) (ρ : DenEnv Γ)
+      → ev m (flatMap op F S) ρ ≡ Op.flatMap op (λ a → ev m (F a) ρ) (ev m S ρ)
+ev-fm nothing  op F S ρ = refl
+ev-fm (just _) op F S ρ = refl
+
+ev-of : ∀ m {Γ A} (xs : List A) (ρ : DenEnv Γ) → ev m (of xs) ρ ≡ Op.of xs
+ev-of nothing  xs ρ = refl
+ev-of (just _) xs ρ = refl
+
 module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B) (ρ : DenEnv Θ) where
 
   Sh : Part → Obs Timeline (⊤ ∷ Θ) (IE B)
@@ -620,9 +634,25 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
 
   -- The elaborated lane IS the core's, paid once: each reading below
   -- moves along it, rather than re-converting its whole denotation.
+  -- The lanes' merge, as elaborated.
+  MMo : Obs Timeline Θ (IE B)
+  MMo = flatMap (mergeᶠ nothing) (λ k → shareˢ (laneSrc ρ′ o k) (counted (framed k))) (of (lanePart ∷ burstPart ∷ []))
+
+  -- The blocker's hot, as the elaboration builds it, is the core's.
+  h₁-eq : ∀ m P → hot (Proper (enter (ev m empty ρ) (P ⊕ [ ix 1 ]))) ≡ C.H₁ m P
+  h₁-eq nothing  P = refl
+  h₁-eq (just _) P = refl
+
+  sv-eq : ∀ m → (λ k → ev m (shareˢ (laneSrc ρ′ o k) (counted (framed k))) ρ) ≡ C.Sv m
+  sv-eq nothing  = refl
+  sv-eq (just _) = refl
+
+  mm-eq : ∀ m → ev m MMo ρ ≡ C.MM m
+  mm-eq m = trans (ev-fm m (mergeᶠ nothing) (λ k → shareˢ (laneSrc ρ′ o k) (counted (framed k))) (of (lanePart ∷ burstPart ∷ [])) ρ)
+                  (cong₂ (Op.flatMap (mergeᶠ nothing)) (sv-eq m) (ev-of m (lanePart ∷ burstPart ∷ []) ρ))
+
   lane-eq : ∀ m → ev m (laneˢ (laneSrc ρ′ o)) ρ ≡ C.LaneD m
-  lane-eq nothing  = refl
-  lane-eq (just n) = refl
+  lane-eq m = trans (ev-tw m true undone MMo ρ) (cong (Op.takeWhile true undone) (mm-eq m))
 
   -- A LANE'S `laneDone` FOLLOWS ITS OWN `laneStart`, both past its
   -- subscription.

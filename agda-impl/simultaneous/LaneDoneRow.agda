@@ -21,7 +21,7 @@ open import Data.Empty using (⊥)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; sym; trans; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; mergeᶠ; empty; of; flatMap)
@@ -39,7 +39,7 @@ open import simultaneous.InstEmit using (laneStart; laneDone)
 open import simultaneous.LaneLayers using (Under; under-refl; under-⊕; under-≺; few-tr)
 open import simultaneous.LaneSite using (between-under)
 open import simultaneous.ConcatThree using (module Three)
-open import simultaneous.LaneStart using (module C; Sh; sh-past; laneAt)
+open import simultaneous.LaneStart using (module C; Sh; sh-past; laneAt; mm-eq; h₁-eq)
 open import simultaneous.LaneUp using (module Lift)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; laneStep; undone; marked; piece; shareˢ; counted; framed; laneSrc)
@@ -148,11 +148,20 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
 
         module U = Up s ffew shf Bw
 
+  -- At the core's hot, the core's `laneDone`, through the one equation of the merge.
+  done-at : ∀ m s {h} → h ≡ C.H₁ ρ′ o ρ m (laneAt s)
+          → ∀ {H p} → InvAt H p (enter (ev m (Sh ρ′ o ρ lanePart) (h ∷ ρ)) ((laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]))
+          → ∀ {e} → enter (ev m (Sh ρ′ o ρ lanePart) (h ∷ ρ)) ((laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) e end
+          → ¬ ¬ Σ Pos λ f′ → Σ (IE B) λ v
+              → enter (ev m (flatMap (mergeᶠ nothing) (λ k → shareˢ (laneSrc ρ′ o k) (counted (framed k))) (of (lanePart ∷ burstPart ∷ []))) ρ) s f′ (out v)
+              × T (not (undone v)) × instant f′ ≡ instant e
+  done-at m s refl I se κ = core-row m s I se
+    λ (f′ , v , r , u , i) → κ (f′ , v , subst (λ d → enter d s f′ (out v)) (sym (mm-eq ρ′ o ρ m)) r , u , i)
+
   -- The lane part's share, as the elaboration builds it, is the core's.
   done-row : ∀ m s {H p} → InvAt H p (enter (ev m (Sh ρ′ o ρ lanePart) (hot (Proper (enter (ev m empty ρ) (laneAt s ⊕ [ ix 1 ]))) ∷ ρ)) ((laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]))
            → ∀ {e} → enter (ev m (Sh ρ′ o ρ lanePart) (hot (Proper (enter (ev m empty ρ) (laneAt s ⊕ [ ix 1 ]))) ∷ ρ)) ((laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) e end
            → ¬ ¬ Σ Pos λ f′ → Σ (IE B) λ v
                → enter (ev m (flatMap (mergeᶠ nothing) (λ k → shareˢ (laneSrc ρ′ o k) (counted (framed k))) (of (lanePart ∷ burstPart ∷ []))) ρ) s f′ (out v)
                × T (not (undone v)) × instant f′ ≡ instant e
-  done-row nothing  s I se = core-row nothing s I se
-  done-row (just n) s I se = core-row (just n) s I se
+  done-row m s = done-at m s (h₁-eq ρ′ o ρ m (laneAt s))

@@ -553,17 +553,22 @@ postulate
   elab-instant  : ∀ {A} (o : SObs [] A) {k e} → elaborated o k e
                 → Σ Pos λ k′ → Σ (Ev (IE (List A))) λ e′ → batched o k′ e′ × instantOf k′ ≡ instantOf k
 
+-- The batch's rank is its home row's.
+rank-home : ∀ {A} (o : SObs [] A) {q p n} → Rank (batched o) q n
+          → (Σ Pos λ q′ → Σ A λ v → elaborated o q′ (out (instEmit (value v) p)) × instantOf q′ ≡ instantOf q)
+          → Carries (elaborated o) p n
+rank-home o rk (q′ , v , x , same) =
+  q′ , v , seen-ranked (seen x tt)
+    (subst (Rank (elaborated o) q′)
+      (sym (before-rank (carry-before (λ {k} {e} → batch-instant o {k} {e}) (sym same)) (carry-before (λ {k} {e} → elab-instant o {k} {e}) same) rk (proj₂ R))) (proj₂ R))
+  where
+    open Reached (⟦ elaborate (plain o) ⟧ []ᴬ) root (inv-⟦⟧ (elaborate (plain o)) []ᴬ (λ ()) root (tt , λ ())) using (seen)
+    R = rank-of (listed (elaborate (plain o)) (enter-few (⟦ elaborate (plain o) ⟧ []ᴬ) root x tt))
+
 -- So a batch leaves at the rank its values carry: the rows before it
 -- lie in the instants the rows before them do.
 batch-rank : ∀ {A} (o : SObs [] A) {p n} → Carries (batched o) p n → Carries (elaborated o) p n
-batch-rank o {p} {n} (q , vs , ((rb , rk) , _) , _) with batch-home o rb
-... | q′ , v , x , same with rank-of (listed (elaborate (plain o)) (enter-few (⟦ elaborate (plain o) ⟧ []ᴬ) root x tt))
-...   | m , rk′ =
-  q′ , v , seen-ranked (seen x tt)
-    (subst (Rank (elaborated o) q′)
-      (sym (before-rank (carry-before (λ {k} {e} → batch-instant o {k} {e}) (sym same)) (carry-before (λ {k} {e} → elab-instant o {k} {e}) same) rk rk′)) rk′)
-  where
-    open Reached (⟦ elaborate (plain o) ⟧ []ᴬ) root (inv-⟦⟧ (elaborate (plain o)) []ᴬ (λ ()) root (tt , λ ())) using (seen)
+batch-rank o (q , vs , ((rb , rk) , _) , _) = rank-home o rk (batch-home o rb)
 
 ------------------------------------------------------------------------
 -- The batcher batches as the spec groups
@@ -572,6 +577,14 @@ batch-rank o {p} {n} (q , vs , ((rb , rk) , _) , _) with batch-home o rb
 -- grouping of the run's values by name, the last group once nothing is held.
 byName : ∀ {A : Set} → Bool → List (Pos × Ev (IE A)) → List (Pos × List A)
 byName ov rx = closed ov (batchSimultaneousᴰ (stamped (values rx)))
+
+-- A ranked run's values, relabelled along a map of what carries them.
+carried-map : ∀ {X Y : Set} {t : EmissionSet (Marks.InstEmit Pos X)} {t′ : EmissionSet (Marks.InstEmit Pos Y)} {c rs} → (∀ {p n} → Carries t p n → Carries t′ p n)
+            → Run (ranked t) c rs → Pointwise.Pointwise (Relabel.Lab _≟ᵖ_ _≟_ (Carries t′)) (stamped (values (unrank rs))) (stampedᴮ rs)
+carried-map {t = t} {t′} g run = Pointwise.map rk (carried-rel run)
+  where
+    rk : ∀ {x y} → Relabel.Lab _≟ᵖ_ _≟_ (Carries t) x y → Relabel.Lab _≟ᵖ_ _≟_ (Carries t′) x y
+    rk (c , e) = g c , e
 
 batches : ∀ {A : Set} (o : SObs [] A) → Batches (batched o) (elaborated o)
 batches o = early , late
@@ -583,7 +596,7 @@ batches o = early , late
 
     -- Names to ranks: the batches carry the ranks of the values they release.
     bs-rel : ∀ {rs} → Met (ranked B) rs → Pointwise.Pointwise Lab (stamped (values (unrank rs))) (stampedᴮ rs)
-    bs-rel mb = Pointwise.map (λ ce → batch-rank o (proj₁ ce) , proj₂ ce) (carried-rel {t = B} mb)
+    bs-rel = carried-map (batch-rank o)
 
     groups : ∀ ov {rx} → Met (ranked X) rx → Pointwise.Pointwise Lab (byName ov (unrank rx)) (grouped ov (stampedᴮ rx))
     groups ov mx = closed-rel ov (group-rel (name-rank o) (rank-name o) (carried-rel {t = X} mx))

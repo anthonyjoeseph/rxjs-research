@@ -37,7 +37,7 @@ open import simultaneous.InstEmit using (instEmit; mark; begin; outerOpen; laneS
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Shut using (r₀)
-open import simultaneous.Routed using (exI-root; Held; Early; Placed; Ex; ExI; atI; pastI; exI-ext; ex-exI; nameOf; nm; Sync; name-inst)
+open import simultaneous.Routed using (cnt; exI-root; Held; Early; Placed; Ex; ExI; atI; pastI; exI-ext; ex-exI; nameOf; nm; Sync; name-inst)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.Counts using (Shuts; s-value; s-done)
 open import simultaneous.LaneEpoch using (module Lanes)
@@ -136,14 +136,23 @@ module LaneDrop (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       Yr : Y ≡ r′ ⊕ (sub q₀ ∷ zs′)
       Yr = trans (proj₂ (room-at xo l sq sy)) (⊕-assoc r′ (sub q₀ ∷ ix 1 ∷ ix 0 ∷ []) (ix 1 ∷ proj₁ (room-at xo l sq sy)))
 
+      found-beg : ∀ {rs} → BProj outerB (opening {A} {B}) OS.J xs rs → ∀ {k} → cnt rs ≡ (nameOf Y , suc k)
+                → (Σ Pos λ q → (q , out (instEmit (mark begin) (proj₁ (cnt rs)))) ∈ rs) ⊎ (proj₁ (cnt rs) ≡ proj₁ r₀ × Σ ℕ λ i → proj₂ r₀ ≡ suc i)
+                → Σ Pos λ w′ → (w′ , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf Y))))) ∈ xs
+      found-beg {rs} pr cov (inj₁ (q₁ , bi)) = ob-out pr (subst (λ N → (q₁ , out (instEmit (mark begin) N)) ∈ rs) (cong proj₁ cov) bi)
+      found-beg pr cov (inj₂ (_ , _ , ()))
+
+      found-cov : ∀ {rs} → BProj outerB (opening {A} {B}) OS.J xs rs → ∀ {k} → cnt rs ≡ (nameOf Y , suc k)
+                → Σ Pos λ w′ → (w′ , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf Y))))) ∈ xs
+      found-cov {rs} pr cov = found-beg pr cov (cnt-begin r₀ rs (cong proj₂ cov))
+
       found : Any (OpenMark (ro-at r′)) xs → Σ Pos λ w′ → (w′ , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf Y))))) ∈ xs
-      found oa with OS.run′ (subst (λ d′ → Run (enter d′ P) nothing xs) (src-op tk env′ m) (run-prefix xs mx′))
-      ... | rs , pr , rσ , _ with cv-in xs {Y = Y} σr′ (none-past-at xs σr′ (sub q₀ ∷ zs′ , Yr) (met-before xs mx′))
-                                    (λ e′ → nx (ex-exI (subst (Ex cs′) (sym Yr) (ex-below (sub q₀ ∷ zs′) e′))))
-                                    (trans (cong rootOf Yr) (rootOf-ext r′ (sub q₀ ∷ zs′))) oa pr rσ
-      ...   | _ , cov with cnt-begin r₀ rs (cong proj₂ cov)
-      ...     | inj₁ (q₁ , bi) = ob-out pr (subst (λ N → (q₁ , out (instEmit (mark begin) N)) ∈ rs) (cong proj₁ cov) bi)
-      ...     | inj₂ (_ , _ , ())
+      found oa = found-cov (proj₁ (proj₂ Rn))
+        (proj₂ (cv-in xs {Y = Y} σr′ (none-past-at xs σr′ (sub q₀ ∷ zs′ , Yr) (met-before xs mx′))
+                  (λ e′ → nx (ex-exI (subst (Ex cs′) (sym Yr) (ex-below (sub q₀ ∷ zs′) e′))))
+                  (trans (cong rootOf Yr) (rootOf-ext r′ (sub q₀ ∷ zs′))) oa (proj₁ (proj₂ Rn)) (proj₁ (proj₂ (proj₂ Rn)))))
+        where
+          Rn = OS.run′ (subst (λ d′ → Run (enter d′ P) nothing xs) (src-op tk env′ m) (run-prefix xs mx′))
 
       lift : (Σ Pos λ w′ → (w′ , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf Y))))) ∈ xs)
            → Σ Pos λ w′ → (w′ , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf Y))))) ∈ (xs ++ (Y , out (Ln x)) ∷ ys)

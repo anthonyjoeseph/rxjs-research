@@ -260,14 +260,24 @@ module LastEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
           ...   | inj₁ y⊑k = ⊥-elim (beside y⊑k)
           ...   | inj₂ lt  = lt
 
+          LD₀ = out (Ln (instEmit (mark (laneDone kd₀)) n₀))
+
+          loud : ∀ {e‴} → ((y₀ ⊕ [ sub LS.J ]) , e‴) ∈ post → e‴ ≡ LD₀ → ⊥
+          loud i refl = quiet i
+
+          pick : ∀ {e‴} → ((y₀ ⊕ [ sub LS.J ]) , e‴) ∈ ra ⊎ ((y₀ ⊕ [ sub LS.J ]) , e‴) ∈ (dl , out xd) ∷ post
+               → M (y₀ ⊕ [ sub LS.J ]) LD₀ → dl ≺ (y₀ ⊕ [ sub LS.J ]) → ⊥
+          pick (inj₁ i) _ dz = ≺-irrefl {y₀ ⊕ [ sub LS.J ]} (≺-trans {y₀ ⊕ [ sub LS.J ]} {dl} {y₀ ⊕ [ sub LS.J ]} (met-before ra mt₂ i) dz)
+          pick (inj₂ (here e₀)) _ dz = ≺-irrefl {dl} (subst (dl ≺_) (cong proj₁ e₀) dz)
+          pick (inj₂ (there i)) mz′ _ = loud i (InvAt.func I-M (proj₁ (run-row∈ mt (∈-++⁺ˡ (subst (_ ∈_) (sym rx≡) (∈-++⁺ʳ ra (there i)))))) mz′)
+
           -- Met past the last `laneDone`, it would be read past it.
           caught : ∀ {z′ e″} → z′ ≡ y₀ ⊕ [ sub LS.J ] × e″ ≡ out (Ln (instEmit (mark (laneDone kd₀)) n₀)) → M z′ e″ → z′ ≺ Q → dl ≺ z′ → ⊥
-          caught {z′} (refl , refl) mz′ zQ dz with run-catch rx₁ mt mz′ tt tt zQ
-          ... | rs₁ , rs₂ , e‴ , eq with ∈-++⁻ ra (subst (_ ∈_) rx≡ (subst (_ ∈_) (sym eq) (∈-++⁺ʳ rs₁ (here refl))))
-          ...   | inj₁ i            = ≺-irrefl {z′} (≺-trans {z′} {dl} {z′} (met-before ra mt₂ i) dz)
-          ...   | inj₂ (here e₀)    = ≺-irrefl {dl} (subst (dl ≺_) (cong proj₁ e₀) dz)
-          ...   | inj₂ (there i) with InvAt.func I-M (proj₁ (run-row∈ mt (∈-++⁺ˡ (subst (_ ∈_) (sym rx≡) (∈-++⁺ʳ ra (there i)))))) mz′
-          ...     | refl = quiet i
+          caught {z′} (refl , refl) mz′ zQ dz = caught-at (run-catch rx₁ mt mz′ tt tt zQ) mz′ dz
+            where
+              caught-at : (Σ (List Row) λ rs₁ → Σ (List Row) λ rs₂ → Σ _ λ e‴ → rx₁ ≡ rs₁ ++ ((y₀ ⊕ [ sub LS.J ]) , e‴) ∷ rs₂)
+                        → M (y₀ ⊕ [ sub LS.J ]) LD₀ → dl ≺ (y₀ ⊕ [ sub LS.J ]) → ⊥
+              caught-at (rs₁ , _ , e‴ , eq) = pick {e‴} (∈-++⁻ ra (subst (((y₀ ⊕ [ sub LS.J ]) , e‴) ∈_) rx≡ (subst (((y₀ ⊕ [ sub LS.J ]) , e‴) ∈_) (sym eq) (∈-++⁺ʳ rs₁ (here refl)))))
 
           past-dl : dl ≺ w₀ → ⊥
           past-dl dw = lane-before-end mQ (off-ex nx) σy₀ yk λ (z′ , e″ , mz′ , zQ , pr) →

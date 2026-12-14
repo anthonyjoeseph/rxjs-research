@@ -97,10 +97,20 @@ g x with lemma x                  -- only destructures a Σ / splits a ⊎: pays
 ... | (r , d) = …
 ```
 ```agda
-f c = helper (agrees c)           -- or a non-dependent eliminator: maybe′, [_,_]′
+f c = helper (agrees c)           -- or a non-dependent eliminator, scrutinee FIRST
 g x = let (r , d) = lemma x in …  -- refl / Dec / indexed constructor: match in a small helper
 ```
 Nothing gets abstracted over the context, so nothing gets normalised.
+
+```agda
+[ (λ x → … proj₁ x …) , (λ y → …) ]′ (anat r)   -- arms checked before the scrutinee types them
+let (a , b) = E₁ ; (c , d) = E₂ a ; … in …       -- each projection re-elaborates the chain above it
+```
+```agda
+case anat r of [ (λ x → …) , (λ y → …) ]′        -- or a local eliminator taking the row first
+E₁ |>′ λ (a , b) → …                             -- one let per value, never a chain
+```
+Measured: the first, 10–20 s per arm pair; the second, 12 s → past 20 min.
 
 ### A deep `with` charges every term in its branches
 
@@ -132,17 +142,32 @@ opaque
 Opaque names compare by argument, so two spellings of one program meet cheaply; a
 consumer that only passes the value on never notices.
 
-### Re-spelling an implicit-Π argument
+```agda
+lane-eq nothing = refl   -- ev m (laneˢ x) ρ ≡ Op.takeWhile … MM: whnf's both into Den lambdas
+f nothing … = core nothing … r   -- per-m clause: `ev` reduces, every argument unfolds
+```
+```agda
+ev-tw nothing i p T ρ = refl                      -- one per former, the subtree a variable
+lane-eq m = trans (ev-tw m … MMo ρ) (cong … (mm-eq m))   -- mismatch meets once, at the leaves
+f m … = f-at m (h₁-eq m P) …   -- m abstract; f-at m refl … = core m …
+```
+`Den` is a function type: a whole-program `refl` between spellings unfolds every operator.
+With `m` a variable `ev m` is stuck, so conversion compares arguments.
+
+### Re-spelling a renaming argument
 
 ```agda
 f : … elab ρ (flatMap op f s) …           -- ρ : ∀ {X} → X ∈ Γ → X ∈ Δ
 f = conn⁴ … (elab ρ (flatMap op f s)) …   -- ρ arrives eta-expanded: no syntactic match,
                                          -- conversion unfolds the elaboration and denotation
+ρ⁴ i = there (there (there (there (ρ i))))   -- upstream wrote the λ inline: every lemma at ρ⁴
 ```
 ```agda
 f = conn⁴ … (elab _ (flatMap op f s)) …   -- or leave it to refl; ρ comes from the goal
+lemma (λ i → there (there (there (there (ρ i))))) …   -- the upstream module's spelling, verbatim
 ```
 Unification copies the goal's spelling; nothing unfolds. `opaque` and `NOT_PROJECTION_LIKE` don't help.
+Measured: a named renaming against the inline one, 25 s → 3 s for a single consumer.
 
 ### A big closed numeral meets a variable
 
