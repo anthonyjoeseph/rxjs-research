@@ -11,7 +11,7 @@ module simultaneous.AnnHolds where
 
 import Data.List as L
 open import Data.List using (List; []; _∷_; _++_; [_])
-open import Data.List.Properties using (++-assoc; ++-identityʳ; ∷-injective)
+open import Data.List.Properties using (++-assoc; ++-identityʳ; ∷-injective; ∷ʳ-injectiveʳ)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻; ∈-∃++)
 open import Data.List.Relation.Unary.Any using (here; there)
@@ -355,10 +355,10 @@ module Holds {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
   ... | inj₂ ([] , eq)       = trans eq (⊕-identityʳ v)
   ... | inj₂ (_ ∷ _ , refl)  = ⊥-elim (InvAt.flat IS sv su)
 
-  -- A shown row's row leaves the count as it was, and begins nothing.
-  kind-cnt : ∀ (pre : List Row) {w e} → Kind e → cnt (pre ++ [ (w , e) ]) ≡ cnt pre
-  kind-cnt pre {w} (k-value {a} {j}) = from-++ r₀ pre [ (w , out (instEmit (value a) j)) ]
-  kind-cnt pre {w} k-end             = from-++ r₀ pre [ (w , end) ]
+  -- A list past a row is not empty.
+  nonempty : ∀ {A : Set} (r₂ : List A) x N → Σ A λ u → Σ (List A) λ us → r₂ ++ x ∷ N ≡ u ∷ us
+  nonempty []       x N = x , N , refl
+  nonempty (u ∷ us) x N = u , us ++ x ∷ N , refl
 
   -- A cut of a run before its last row is a cut of the run before it.
   init-cut : ∀ {A : Set} (xs : List A) {a ys z zs} → xs ++ [ a ] ≡ ys ++ z ∷ zs → Σ (List A) λ ws → xs ≡ ys ++ ws
@@ -378,24 +378,26 @@ module Holds {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
   ...     | _ ∷ᴿ rn = ≺→≼ {proj₁ r} {w} (run-after rn (∈-++⁺ʳ b₁ (here refl)))
 
   -- A BINDER HOLDS AN INSTANT FROM AN ANNOTATED BEGIN AT EACH LATER
-  -- ANNOTATED ROW, UP TO A SHOWN ONE, when the source's count never
-  -- falls to nothing past that begin before the shown row's own row: `Walk`, along the run up to the annotated
-  -- row, needing no exemption.
-  ann-held : ∀ {yf rf n yb ya a yr ar g₀ e}
+  -- ANNOTATED ROW OF A SOURCE ROW BEFORE A LATER ONE, when the source's
+  -- count never falls to nothing past that begin short of the later row:
+  -- `Walk`, along the run up to the annotated row, needing no exemption.
+  -- The run up to the later row extends the annotated row's by at least
+  -- that row, so no cut reaches it.
+  ann-held : ∀ {yf rf n yb ya a w e′ pr g₀ e}
            → Ann b yf (out (rf , just (instEmit (mark begin) n))) → Rl yf yb → Src b yb (out (instEmit (mark begin) n))
-           → Ann b ya (out a) → yf ≼ ya → ya ≼ yr → Ann b yr (out ar) → Vis ar → Rl yr g₀ → Src b g₀ e
+           → Ann b ya (out a) → yf ≼ ya → Rl ya w → Src b w e′ → w ≺ g₀ → Met (Src b) (pr ++ [ (g₀ , e) ])
            → (∀ rs₁ rs₂ → Met (Src b) ((rs₁ ++ rs₂) ++ [ (g₀ , e) ]) → proj₂ (cnt rs₁) ≡ 0
                → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
            → holds n (routes-past a) ≡ true
-  ann-held {yf} {rf} {n} {yb} {ya} {ra , ma} {yr} {rr , mr} {g₀} {e} af fb sb aa fa ay ar vr rg sg nz
-    with ann-row b af | ann-row b aa | ann-row b ar
-  ... | pf , wf , _ , mtf , cf , lf , ann-just | pa , wa , ea , mta , ca , la , ea′ | pr , wr , er , mtr , cr , lr , er′
+  ann-held {yf} {rf} {n} {yb} {ya} {ra , ma} {w} {e′} {pr} {g₀} {e} af fb sb aa fa aw sw wg mtr nz
+    with ann-row b af | ann-row b aa
+  ... | pf , wf , _ , mtf , cf , lf , ann-just | pa , wa , ea , mta , ca , la , ea′
     with src-one sb (proj₁ (run-row mtf (∈-++⁺ʳ pf (here refl)))) fb lf
-       | src-one sg (proj₁ (run-row mtr (∈-++⁺ʳ pr (here refl)))) rg lr
+       | src-one sw (proj₁ (run-row mta (∈-++⁺ʳ pa (here refl)))) aw la
   ... | refl | refl
-    with in-order mtf mta lf la fa | in-order mta mtr la lr ay
-  ...   | M , eM | N , eN =
-    subst (λ r → holds n r ≡ true) (sym (past-cnt {pre = pa} {w = wa} ca ea′))
+    with in-order mtf mta lf la fa
+  ...   | M , eM =
+    subst (λ r → holds n r ≡ true) (sym (past-cnt {pre = pa} {w = w} ca ea′))
       (subst (λ l → holds n (cnt l) ≡ true) (sym eM)
         (Walk.walk {n = n} {q = yb} mta fin′ Rf M (trans eM (sym (++-identityʳ (Rf ++ M)))) (∈-++⁺ʳ pf (here refl)) hRf))
     where
@@ -405,34 +407,24 @@ module Holds {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
       hRf = let (k , ce) = beg-open {X} rf n
             in subst (λ c → holds n c ≡ true) (trans (sym ce) (past-cnt {pre = pf} {w = yb} cf ann-just)) (holds-suc n k)
 
-      ke : Kind er
-      ke = kind vr er′
+      Pa = pa ++ [ (w , ea) ]
 
-      ee : e ≡ er
-      ee = InvAt.func IS sg (proj₁ (run-row mtr (∈-++⁺ʳ pr (here refl))))
-
-      not-begin : ∀ {k w} {e′ : Ev (IE X)} → Kind e′ → _≡_ {A = Row} (yb , out (instEmit (mark begin) k)) (w , e′) → ⊥
-      not-begin k-value ()
-      not-begin k-end   ()
-
-      fin : ∀ r₁ r₂ → pr ++ [ (g₀ , er) ] ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0 → proj₁ (cnt r₁) ≡ n
-          → (yb , out (instEmit (mark begin) n)) ∈ r₁ → ⊥
-      fin r₁ [] eq z nm′ bi with ∈-++⁻ pr (subst ((yb , out (instEmit (mark begin) n)) ∈_) (sym (trans eq (++-identityʳ r₁))) bi)
-      ... | inj₂ (here ne) = not-begin ke ne
-      ... | inj₁ bp =
-        nz pr [] (subst (λ l → Met (Src b) (l ++ [ (g₀ , e) ])) (sym (++-identityʳ pr)) (subst (λ e′ → Met (Src b) (pr ++ [ (g₀ , e′) ])) (sym ee) mtr))
-           (trans (cong proj₂ (sym c≡)) z)
-           (subst (λ m → (yb , out (instEmit (mark begin) m)) ∈ pr) (sym (trans (cong proj₁ (sym c≡)) nm′)) bp)
+      -- The later row's run, past the annotated row's by at least a row.
+      ext : Σ Row λ x → Σ (List Row) λ N → pr ++ [ (g₀ , e) ] ≡ Pa ++ x ∷ N
+      ext with run-det (λ x _ x′ _ → InvAt.func IS x x′) mta mtr
+      ... | inj₂ pp = ⊥-elim (≺-irrefl {g₀} (≼-≺-≺ {g₀} {w} {g₀} (met-le pa mta (gi (prefix-ext pp))) wg))
         where
-          c≡ : cnt r₁ ≡ cnt pr
-          c≡ = trans (cong cnt (sym (trans eq (++-identityʳ r₁)))) (kind-cnt pr ke)
-      fin r₁ (x ∷ xs) eq z nm′ bi =
-        let (ws , pe) = init-cut pr eq
-        in nz r₁ ws (subst (λ l → Met (Src b) (l ++ [ (g₀ , e) ])) pe (subst (λ e′ → Met (Src b) (pr ++ [ (g₀ , e′) ])) (sym ee) mtr)) z
-              (subst (λ m → (yb , out (instEmit (mark begin) m)) ∈ r₁) (sym nm′) bi)
+          gi : (Σ (List Row) λ zs → Pa ≡ (pr ++ [ (g₀ , e) ]) ++ zs) → (g₀ , e) ∈ Pa
+          gi (zs , eq) = subst ((g₀ , e) ∈_) (sym eq) (∈-++⁺ˡ (∈-++⁺ʳ pr (here refl)))
+      ... | inj₁ pp with prefix-ext pp
+      ...   | x ∷ N , eq = x , N , eq
+      ...   | [] , eq = ⊥-elim (≺-irrefl {w} (subst (w ≺_) (cong proj₁ (∷ʳ-injectiveʳ pr pa (trans eq (++-identityʳ Pa)))) wg))
 
-      -- A cut of the run up to the annotated row is one of the shown
-      -- row's.
-      fin′ : ∀ r₁ r₂ → pa ++ [ (wa , ea) ] ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0 → proj₁ (cnt r₁) ≡ n
+      fin′ : ∀ r₁ r₂ → Pa ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0 → proj₁ (cnt r₁) ≡ n
            → (yb , out (instEmit (mark begin) n)) ∈ r₁ → ⊥
-      fin′ r₁ r₂ eq = fin r₁ (r₂ ++ N) (trans eN (trans (cong (_++ N) eq) (++-assoc r₁ r₂ N)))
+      fin′ r₁ r₂ eq z nm′ bi with nonempty r₂ (proj₁ ext) (proj₁ (proj₂ ext))
+      ... | u , us , ne =
+        let (ws , pe) = init-cut pr {ys = r₁} {z = u} {zs = us}
+                          (trans (proj₂ (proj₂ ext)) (trans (cong (_++ _) eq) (trans (++-assoc r₁ r₂ _) (cong (r₁ ++_) ne))))
+        in nz r₁ ws (subst (λ l → Met (Src b) (l ++ [ (g₀ , e) ])) pe mtr) z
+              (subst (λ m → (yb , out (instEmit (mark begin) m)) ∈ r₁) (sym nm′) bi)
