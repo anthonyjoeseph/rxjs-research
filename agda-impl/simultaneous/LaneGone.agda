@@ -358,6 +358,11 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   -- the older binder holds it at each of its rows up to the end, so its
   -- tracker's last report before the drop holds it. Its reports past the
   -- end are open, as `joined-kept`'s lane rows are.
+  --
+  -- DEAD ROUTE: holding the instant at the drop by the cover's tracker.
+  --   A cover by the ending binder itself always exists (`end-cover`),
+  --   and that binder's drop is the one the prefix holds, so the cover
+  --   given may hold nothing there.
   postulate
     joined-late : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → LRow x → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
                 → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → rootOf y ≡ rootOf (sub-at xo l)

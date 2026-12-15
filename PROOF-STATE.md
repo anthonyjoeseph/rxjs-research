@@ -30,12 +30,11 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 A lane's begin kept up to an older binder's end stays kept up to its row
 reading that end (`joined-kept`); a lane with no such begin leaves the
-scan holding the instant past the end's drop (`joined-late`). The late
-cover is always the ending binder itself (`end-cover`), so `joined-late`
-carries the whole late case, and no binder it names outlives the drop.
-Settled by a cover whose end lies past the end, or the lane's own begin
-before the end, kept; refuted by a late lane whose first begin follows
-the drop.
+scan holding the instant past the end's drop (`joined-late`). Open: the late lane's own begin before the drop. Its reader of the
+binder joins at the binder's end row, before the end, the instant not
+yet over; whether the lane's program shows that join, kept, is open.
+Settled by that; refuted by a late lane whose first begin follows the
+drop.
 
 Members: `joined-kept`, `joined-late`.
 
