@@ -45,7 +45,7 @@ open import denotation.EmissionSet using () renaming (guard to d-guard; body to 
 open import simultaneous.ReaderMoves using (off-world; sub-up; sub≢ix; reader-moves)
 open import denotation.Laws.Worlds using (InvAt; join; ⊑-inside)
 open import denotation.Laws using (inv-approx)
-open import Data.Sum using (inj₁)
+open import Data.Sum using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (sym)
 open import simultaneous.ConnOwn using (own-conn; own-conn-h)
 open import simultaneous.TrigOwn using (own-trigger; own-held-trigger)
@@ -273,8 +273,9 @@ own-lim ρ l env cs g eh ows p ok fr ep Js aH w lt {y} hy ry lv x nx κ =
   let (N , ag) = reached (elab ρ (defer l)) env g p ok (entered-few (⟦ elab ρ (defer l) ⟧ env) p (λ {k} {e′} → dep {k = k} {e′ = e′} lv) x)
       a = ag N ℕP.≤-refl
   in ows N p ok fr ep Js aH w lt hy ry lv (proj₁ (upto a (≼-refl {y})) x) nx
-       λ (yb , b , yby , ybh , k) → κ (yb , proj₂ (upto a (≺→≼ {yb} {y} yby)) b , yby , ybh ,
-         λ rs₁ rs₂ mt → k rs₁ rs₂ (run-ag a mt (upto-last (rs₁ L.++ rs₂) mt)))
+       λ { (inj₁ (yb , b , yby , ybh , k)) → κ (inj₁ (yb , proj₂ (upto a (≺→≼ {yb} {y} yby)) b , yby , ybh ,
+             λ rs₁ rs₂ mt → k rs₁ rs₂ (run-ag a mt (upto-last (rs₁ L.++ rs₂) mt))))
+         ; (inj₂ lc) → κ (inj₂ lc) }
   where
     dep : ∀ {X : Set} {q k} {e e′ : Ev (IE X)} → Leaves e → Dep q e k e′
     dep (lv-out _) = tt
@@ -287,8 +288,9 @@ own-held-lim ρ l env cs g eh ows p ok fr ep Js aH hr w lt {y} hy ry lv x nx κ 
   let (N , ag) = reached (elab ρ (defer l)) env g p ok (entered-few (⟦ elab ρ (defer l) ⟧ env) p (λ {k} {e′} → dep {k = k} {e′ = e′} lv) x)
       a = ag N ℕP.≤-refl
   in ows N p ok fr ep Js aH hr w lt hy ry lv (proj₁ (upto a (≼-refl {y})) x) nx
-       λ (yb , b , yby , ybh , k) → κ (yb , proj₂ (upto a (≺→≼ {yb} {y} yby)) b , yby , ybh ,
-         λ rs₁ rs₂ mt → k rs₁ rs₂ (run-ag a mt (upto-last (rs₁ L.++ rs₂) mt)))
+       λ { (inj₁ (yb , b , yby , ybh , k)) → κ (inj₁ (yb , proj₂ (upto a (≺→≼ {yb} {y} yby)) b , yby , ybh ,
+             λ rs₁ rs₂ mt → k rs₁ rs₂ (run-ag a mt (upto-last (rs₁ L.++ rs₂) mt))))
+         ; (inj₂ lc) → κ (inj₂ lc) }
   where
     dep : ∀ {X : Set} {q k} {e e′ : Ev (IE X)} → Leaves e → Dep q e k e′
     dep (lv-out _) = tt
@@ -312,7 +314,8 @@ own-next n ρ l env cs g eh ow p ok fr ep Js {h} aH {e₁} w lt hy ry lv (d-body
   [ (λ r → off-world (proj₁ ok) w lt (sub-up h p r sub≢ix))
   , (λ w′ → ow (p ⊕ [ ix 1 ]) (ok-step p ok) (Adm.step (fresh-adm eh) ok fr plain-ix) (early-inst [ ix 1 ] ep) Js aH w′ lt hy
                (trans ry (sym (rootOf-ext p [ ix 1 ]))) lv x nx
-               λ (yb , b , yby , ybh , k) → κ (yb , DR.lift b , yby , ybh , λ rs₁ rs₂ mt → k rs₁ rs₂ (DR.back mt))) ]′
+               λ { (inj₁ (yb , b , yby , ybh , k)) → κ (inj₁ (yb , DR.lift b , yby , ybh , λ rs₁ rs₂ mt → k rs₁ rs₂ (DR.back mt)))
+                 ; (inj₂ lc) → κ (inj₂ lc) }) ]′
   (reader-moves (inW (InvAt.world (inv-approx n (elab ρ (Later.force l)) env g (p ⊕ [ ix 1 ]) (ok-step p ok)) x)) hy
      λ hh le → proj₂ ok hh (join (inj₁ (ann-hot-end eh Js aH)) w lt) (⊑-inside le))
   where module DR = DeferRun (approx n (elab ρ (Later.force l)) env) p
@@ -324,7 +327,8 @@ own-held-next n ρ l env cs g eh ow p ok fr ep Js {h} aH hr {e₁} w lt hy ry lv
   [ (λ r → off-world (proj₁ ok) w lt (sub-up (HeldRow.g hr) p r sub≢ix))
   , (λ w′ → ow (p ⊕ [ ix 1 ]) (ok-step p ok) (Adm.step (fresh-adm eh) ok fr plain-ix) (early-inst [ ix 1 ] ep) Js aH (row-sub [ ix 1 ] hr) w′ lt hy
                (trans ry (sym (rootOf-ext p [ ix 1 ]))) lv x nx
-               λ (yb , b , yby , ybh , k) → κ (yb , DR.lift b , yby , ybh , λ rs₁ rs₂ mt → k rs₁ rs₂ (DR.back mt))) ]′
+               λ { (inj₁ (yb , b , yby , ybh , k)) → κ (inj₁ (yb , DR.lift b , yby , ybh , λ rs₁ rs₂ mt → k rs₁ rs₂ (DR.back mt)))
+                 ; (inj₂ lc) → κ (inj₂ lc) }) ]′
   (reader-moves (inW (InvAt.world (inv-approx n (elab ρ (Later.force l)) env g (p ⊕ [ ix 1 ]) (ok-step p ok)) x)) hy
      λ hh le → proj₂ ok hh (join (inj₁ (HeldRow.g-hot hr)) w lt) (⊑-inside le))
   where

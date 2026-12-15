@@ -464,7 +464,8 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   row-body : ∀ {h} → HeldRow eh p h → HeldRow eh′ (p ⊕ [ ix 0 ]) h
   row-body {h} hr = record
     { k = there (HeldRow.k r) ; g = HeldRow.g r ; row = HeldRow.row r ; g-hot = inj₂ (HeldRow.g-hot r) ; e₀ = HeldRow.e₀ r
-    ; under = HeldRow.under r ; before = HeldRow.before r ; owns = HeldRow.owns r }
+    ; under = HeldRow.under r ; before = HeldRow.before r
+    ; owns = λ {g₀} {e} gl sg lv k → HeldRow.owns r {g₀} {e} gl sg lv λ { (inj₁ b) → k (inj₁ b) ; (inj₂ lc) → k (inj₂ (inj₂ lc)) } }
     where r = row-sub [ ix 0 ] hr
 
   -- A source row lies past the body's subscription and all below it.

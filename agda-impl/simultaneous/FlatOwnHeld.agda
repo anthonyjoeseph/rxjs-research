@@ -99,18 +99,18 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                 (ep₃ : Early (FlatHots.P m ρ op f s env p))
                 (TOH : OwnH eh (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ])) p) where
 
-  open FlatHots m ρ op f s env p using (scanned; σ₁; σ₃; M; P)
+  open FlatHots m ρ op f s env p using (scanned; σ₁; σ₃; M; P; p₀₀)
   open OwnComb m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ TO tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Foot; lane-owned; lane-root; queue-owned; module QueueAt; lane-end; queue-end)
-  open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (RO; module RV; sub-at; ro-sub; ro-row; ro-at; J≺ro; shown-at)
+  open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (RO; module RV; sub-at; ro-row; ro-at; J≺ro; shown-at)
   open LaneDead m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (LRow; l-shuts; l-end; findJ; Quiet; q-mark; q-skip; q-pin)
   open CombFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lane-own-shuts-h; lane-own-done-h; LaneOwn; sub-past)
   open OwnEnd m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ TO tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (own-under; m-begun; own-src-end)
   open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (module LS; module OS; end-free; pP; met-before; I-M; outer-shown; toM; mq′)
   open KeptComb m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (St)
-  open OwnKeep m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ TO tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Begun; module Queue)
+  open OwnKeep m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ TO tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Begun; module Queue; p⊑)
   open Binds eh using (BR; BH)
   open LaneFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (begin-shown)
-  open BeginRead m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (kq; quiet-own; lt-outer)
+  open BeginRead m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (kq; quiet-own; lt-outer; sub-late)
   open CombTrack m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (T₀; Tt; Td; module ReportPast; track-held; Report; Dropped; track-row; IAn)
   open CombReal m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (row-clear)
   open CombBegun m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (off-σ₁)
@@ -371,7 +371,7 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   -- `nothing` row (`ann-last`).  No end of the binder comes before its
   -- held row.
   ann-cover : ∀ {h} (hr : HeldRow eh p h) {q} → BeginAnn hr q → (Quiet (HeldRow.ag hr) → ⊥) → LateCover eh h (nameOf q)
-  ann-cover {h} hr {q} A nq = some-at (HeldRow.k hr) (ya , BeginAnn.r₀ A , BeginAnn.ann A , yah , hd)
+  ann-cover {h} hr {q} A nq = some-at (HeldRow.k hr) (ya , BeginAnn.r₀ A , BeginAnn.ann A , yah , λ {z} {e} → hd {z} {e})
     where
       bk = EnvHeld.bound eh (HeldRow.k hr)
       ya = BeginAnn.ya A
@@ -389,7 +389,7 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
           (BeginAnn.g₀g A) (BeginAnn.sg A) (BeginAnn.kept A)
 
       ended : HeldRow.ag hr ≡ end → ∀ {z a′} → Ann bk z (out a′) → ya ≼ z → z ≺ h → holds (nameOf q) (routes-past a′) ≡ true
-      ended ee {z} {a′} an yz zh = bool-¬¬ (src-ann-end bk se λ (rn , ay , _) → H rn ay)
+      ended ee {z} {a′} an yz zh = bool-¬¬ λ k → src-ann-end bk se λ (rn , ay , _) → k (H rn ay)
         where
           ae : Σ Pos λ w → Rl g w × Src bk w end
           ae = ann-end bk (subst (Ann bk g) ee (proj₁ (HeldRow.row hr)))
@@ -451,6 +451,10 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       { (inj₁ A)  → κ (ann-cover hr A (held-quiet-lane hr w lt hz rq mq lx))
       ; (inj₂ lc) → κ lc }
 
+  -- A lane's subscription lies past the flatMap's.
+  p-sub : ∀ {Q a k e} (xo : RO Q (out a)) (l : RV.Lane op Q a k e) → p ≼ sub-at xo l
+  p-sub xo l = ≺→≼ {p} {sub-at xo l} (≼-≺-≺ {p} {p₀₀ ⊕ [ ix 1 ]} {sub-at xo l} (⊑-≼ p⊑) (sub-late xo l))
+
   -- A LANE ROW UNDER A JOIN OF A HELD ROW, ITS LANE SUBSCRIBED OFF THE
   -- JOIN in its world: a lane subscribed before the row's begins owns its
   -- begin before the end as its program does (`lane-own-shuts-h`); one
@@ -472,8 +476,8 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       ry-sub : rootOf y₀ ≡ rootOf (sub-at xo l)
       ry-sub = lane-root xo l σy₀ ry₀
       own : EarlyFor hr (sub-at xo l) → LRow x → Nl.¬ Nl.¬ LaneOwn xo h y₀ (out x)
-      own ea (l-shuts sx′) = lane-own-shuts-h xo l Js aH hr ea w′ lt hz₀ ry-sub sx′ l nx₀
-      own ea l-end         = lane-own-done-h xo l Js aH hr ea w′ lt hz₀ ry-sub l nx₀
+      own ea (l-shuts sx′) = lane-own-shuts-h xo l Js aH hr (p-sub xo l) ea w′ lt hz₀ ry-sub sx′ l nx₀
+      own ea l-end         = lane-own-done-h xo l Js aH hr (p-sub xo l) ea w′ lt hz₀ ry-sub l nx₀
 
   -- A LANE QUEUED AT ANOTHER LANE'S END UNDER A JOIN OF A HELD ROW: a
   -- chain's base subscribed before the row's begins owns its begin before
@@ -489,7 +493,7 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   queue-held Js aH hr w lt {y = y} xo l ns σy hq hz ry mq sx nx w′ κ =
     ¬¬-excluded-middle {A = EarlyFor hr (sub-at B.x₀ B.ld₀)} λ
       { (Nl.yes ea) → queue-owned Js aH bu (HeldRow.g-hot hr) w lt (free-h Js aH hr w lt) xo l ns σy hq hz ry mq nx
-                        (lane-own-done-h B.x₀ B.ld₀ Js aH hr ea w′ lt hz₀ rs B.ld₀
+                        (lane-own-done-h B.x₀ B.ld₀ Js aH hr (p-sub B.x₀ B.ld₀) ea w′ lt hz₀ rs B.ld₀
                           (λ e → nx (exI-root (trans rw (sym (trans (rootOf-ext y [ sub LS.J ]) ry))) e))) κ
       ; (Nl.no _)   → held-late Js aH hr w lt hz (trans (rootOf-ext y [ sub LS.J ]) ry) mq sx (λ lc → κ (inj₂ lc)) }
     where

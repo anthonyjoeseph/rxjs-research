@@ -28,6 +28,7 @@ open import simultaneous.HeldBase using (EnvHeld; Own; OwnH; Leaves; lv-out; lv-
 open import denotation.EmissionSet using (module Connecting)
 open import denotation.Read using (Visible)
 open import Data.Product using (_,_)
+open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (tt)
 import Relation.Nullary as Nl
 
