@@ -16,7 +16,6 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Function using (case_of_)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Unit using (⊤; tt)
 open import Data.Bool using (T; not)
@@ -296,20 +295,31 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
         frame (rs′ , th) = last′ rs′ (proj₁ (MT.run {c′ = nothing} mg th (λ a′ → a′) (λ _ a′ → a′)))
                                  (MT.snoc (rs₁ ++ rs₂) th (rows-carried my (shuts-carried sx)))
 
+    -- A run of the program a frame's run unshifts to, its begin `e` kept.
+    Unshifted : List (Pos × Ev (IE B)) → Pos → IE B → Pos → Ev (IE B) → Set
+    Unshifted qs₁ y x yb e = Σ (List (Pos × Ev (IE B))) λ ps₁ → Σ (List (Pos × Ev (IE B))) λ ps₂ → Σ Pos λ k₀ → Σ Pos λ kb
+      → Met (Prog C0.s₁) ((ps₁ ++ ps₂) ++ [ (k₀ , out x) ]) × cnt ps₁ ≡ cnt qs₁
+      × (kb , e) ∈ ps₁ × Prog C0.s₁ k₀ (out x) × Prog C0.s₁ kb e
+      × y ≡ HR.shift k₀ × yb ≡ HR.shift kb × (∀ {r} → r ∈ ps₁ → mv HR.shift r ∈ qs₁)
+
     -- A RUN OF THE FRAME IS ITS PROGRAM'S, one `sub` up (`rd-prog`).
     run-unshift : ∀ qs₁ qs₂ {y x} → Met HR.Rd ((qs₁ ++ qs₂) ++ [ (y , out x) ]) → ∀ {yb n} → (yb , out (instEmit (mark begin) n)) ∈ qs₁
-                → Σ (List (Pos × Ev (IE B))) λ ps₁ → Σ (List (Pos × Ev (IE B))) λ ps₂ → Σ Pos λ k₀ → Σ Pos λ kb
-                  → Met (Prog C0.s₁) ((ps₁ ++ ps₂) ++ [ (k₀ , out x) ]) × cnt ps₁ ≡ cnt qs₁
-                  × (kb , out (instEmit (mark begin) n)) ∈ ps₁
-                  × Prog C0.s₁ k₀ (out x) × Prog C0.s₁ kb (out (instEmit (mark begin) n))
-                  × y ≡ HR.shift k₀ × yb ≡ HR.shift kb × (∀ {r} → r ∈ ps₁ → mv HR.shift r ∈ qs₁)
-    run-unshift qs₁ qs₂ mq bq =
-      case rd-prog mq of λ (rs , mp , eq) →
-      case unmove HR.shift rs qs₁ qs₂ eq bq of λ (ps₁ , ps₂ , k₀ , kb , er , eq₁ , ib , ey , eb) →
-      case subst (Met (Prog C0.s₁)) er mp of λ mp′ →
-        ps₁ , ps₂ , k₀ , kb , mp′ , sym (trans (cong cnt eq₁) (cong (L.foldl count r₀) (values-mv HR.shift ps₁))) , ib
-        , proj₁ (run-row mp′ (∈-++⁺ʳ (ps₁ ++ ps₂) (here refl))) , proj₁ (run-row mp′ (∈-++⁺ˡ (∈-++⁺ˡ ib))) , ey , eb
-        , λ {r} i → subst (_ ∈_) (sym eq₁) (∈-map⁺ (mv HR.shift) {x = r} i)
+                → Unshifted qs₁ y x yb (out (instEmit (mark begin) n))
+    run-unshift qs₁ qs₂ {y} {x} mq {yb} {n} bq = from-rd (rd-prog mq)
+      where
+        E = out (instEmit (mark begin) n)
+
+        from-um : ∀ {rs} → Met (Prog C0.s₁) rs
+                → (Σ (List (Pos × Ev (IE B))) λ ps₁ → Σ (List (Pos × Ev (IE B))) λ ps₂ → Σ Pos λ k₀ → Σ Pos λ kb
+                   → rs ≡ (ps₁ ++ ps₂) ++ [ (k₀ , out x) ] × qs₁ ≡ L.map (mv HR.shift) ps₁ × (kb , E) ∈ ps₁ × y ≡ HR.shift k₀ × yb ≡ HR.shift kb)
+                → Unshifted qs₁ y x yb E
+        from-um mp (ps₁ , ps₂ , k₀ , kb , refl , eq₁ , ib , ey , eb) =
+          ps₁ , ps₂ , k₀ , kb , mp , sym (trans (cong cnt eq₁) (cong (L.foldl count r₀) (values-mv HR.shift ps₁))) , ib
+          , proj₁ (run-row mp (∈-++⁺ʳ (ps₁ ++ ps₂) (here refl))) , proj₁ (run-row mp (∈-++⁺ˡ (∈-++⁺ˡ ib))) , ey , eb
+          , λ i → subst (_ ∈_) (sym eq₁) (∈-map⁺ (mv HR.shift) i)
+
+        from-rd : (Σ _ λ rs → Met (Prog C0.s₁) rs × (qs₁ ++ qs₂) ++ [ (y , out x) ] ≡ L.map HR.shR rs) → Unshifted qs₁ y x yb E
+        from-rd (rs , mp , eq) = from-um mp (unmove HR.shift rs qs₁ qs₂ eq bq)
 
     -- A LANE RUN SHUT BACK TO NOTHING PAST A BEGIN, ON A VALUE OR A
     -- COMPLETION, IS ITS PROGRAM'S, one `sub` up.
