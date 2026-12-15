@@ -70,7 +70,7 @@ open import simultaneous.BeginRead using (module BeginRead)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.ReaderMoves using (off-world; sub≢ix; sub-up)
-open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; IH; Ann; Own; BEx; ann-hot-end; module Binds; KeptTo; LateCover)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; IH; Ann; Own; BEx; ann-hot-end; module Binds; KeptTo)
 open import simultaneous.OwnKit using (drop-sub)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; react; combined; opening)
@@ -139,11 +139,6 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- binder's end, which the scan's counters keep up to it.
   Began : Pos → Pos → Set
   Began h q = Σ Pos λ qb → Σ Branch λ br → M qb (out (just (inj₁ (br , instEmit (mark begin) (nameOf q))))) × qb ≺ q × qb ≺ h × KeptAt qb q
-
-  -- What a source row of the scan owes: such a begin, or an older binder
-  -- holding its instant through the end.
-  Begun : Pos → Pos → Set
-  Begun h q = Began h q ⊎ LateCover eh h (nameOf q)
 
   ann-early : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → Early h
   ann-early Js aH =

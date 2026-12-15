@@ -26,15 +26,16 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-#### THE LANE PAST THE END
+#### THE LANE SPAWNED PAST THE BEGIN
 
-A lane the binder covers late begins the instant before the end all the
-same, kept (`late-begins`): its reader of the binder joins at the
-binder's end row. Open whether the lane's program shows that join, kept.
-Settled by that; refuted by a late lane whose first begin follows the
-drop.
+A lane subscribed past the held source's begin begins nothing itself;
+the flatMap, subscribed before it, must (`lane-spawned`): the outer's
+begin of the instant passed on, and no drain to the lane's row, a cut
+parking while the held binder holds the instant. Untried. Settled by
+that; refuted by a late lane spawned under an outer that never began
+the instant before the end.
 
-Members: `late-begins`.
+Members: `lane-spawned`.
 
 #### THE STEP LAYING A CUT
 

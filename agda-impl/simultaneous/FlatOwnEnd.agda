@@ -86,7 +86,7 @@ open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.ReaderMoves using (sub≢last; sub-up)
 open import simultaneous.HeldConnect using (rootOf-ext)
-open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; IH; Ann; Own; Owes; LateCover; KeptTo; BEx; Leaves; lv-out; lv-end; root-inst;
+open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; IH; Ann; Own; Begins; KeptTo; BEx; Leaves; lv-out; lv-end; root-inst;
   module Binds)
 open import simultaneous.OwnKit using (closing-opens; shuts-lv; shuts-of; vis-lv)
 
@@ -138,18 +138,18 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- one.
   m-begun : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → (F : Foot Js h)
           → ∀ {q b x′} → (Foot.Z F) ⊑ q → rootOf q ≡ rootOf p
-          → M q (out (just (inj₁ (b , x′)))) → Opens x′ → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q → Nl.¬ Nl.¬ Begun h q
+          → M q (out (just (inj₁ (b , x′)))) → Opens x′ → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q → Nl.¬ Nl.¬ Began h q
   m-begun Js aH F {b = outerB} hz rq mq o-value nx = ⊥-elim (open-value (tg-inj (proj₁ (proj₂ (OS.split (mq′ mq))))))
   m-begun Js {h} aH F {b = outerB} hz rq mq o-done nx =
     OS.split (mq′ mq) |>′ λ (_ , ex , y₀ , eq , σy₀ , _) →
-      subst (λ w → Nl.¬ Nl.¬ Begun h w) (sym eq)
+      subst (λ w → Nl.¬ Nl.¬ Began h w) (sym eq)
         (outer-begun Js aH F (subst (Foot.Z F ⊑_) eq hz) (subst (λ w → rootOf w ≡ rootOf p) eq rq) σy₀
           (subst (λ w → M w (out (just (inj₁ (outerB , _))))) eq mq)
           (subst (λ w → Leaves {A} (out w)) (sym (open-mark {A} {B} (tg-inj ex) (λ ()))) (lv-out s-done))
           (λ e → nx (subst (ExI (BEx (EnvHeld.bound eh Js))) (sym eq) e)))
   m-begun Js {h} aH F {b = laneB} hz rq mq ox nx =
     LS.split (mq′ mq) |>′ λ (_ , ex , y₀ , eq , σy₀ , _) →
-      subst (λ w → Nl.¬ Nl.¬ Begun h w) (sym eq)
+      subst (λ w → Nl.¬ Nl.¬ Began h w) (sym eq)
         (lane-begun Js aH F (subst (Foot.Z F ⊑_) eq hz) (subst (λ w → rootOf w ≡ rootOf p) eq rq)
           (subst (λ w → σ₃ y₀ (out w)) (tg-inj ex) σy₀) (subst (λ w → M w (out (just (inj₁ (laneB , _))))) eq mq)
           (l-shuts (shuts-of ox)) (λ e → nx (subst (ExI (BEx (EnvHeld.bound eh Js))) (sym eq) e)))
@@ -221,7 +221,7 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       yz = let (y′ , ry′ , y′z) = y-mark mz in subst (_⊑ z) (end-uniq I₁ (proj₁ ry′) (proj₁ ry)) y′z
 
       busy : Last (rb ++ rest) → ⊥
-      busy L = shown-off-end ry σ₀ (subst (y ⊑_) k≡ (sub-between yq (≺→≼ {y} {dl} (≼-≺-≺ {y} {z} {dl} (⊑-≼ yz) zd)) (≺→≼ {dl} {q} dq)))
+      busy L = shown-off-end ry σl (subst (y ⊑_) k≡ (sub-between yq (≺→≼ {y} {dl} (≼-≺-≺ {y} {z} {dl} (⊑-≼ yz) zd)) (≺→≼ {dl} {q} dq)))
         where
           open Last L
           mt₃ : Met M ((ra ++ (z , out (odx n)) ∷ pre) ++ (dl , out (done-x kd nl)) ∷ (post ++ (q , end) ∷ rx₂))
@@ -235,8 +235,8 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
           dq : dl ≺ q
           dq = met-after (ra ++ (z , out (odx n)) ∷ pre) mt₃ (∈-++⁺ʳ post (here refl))
           lm = lane-mark mt₃ (∈-++⁺ʳ (ra ++ (z , out (odx n)) ∷ pre) (here refl)) (inj₂ (kd , refl))
-          σ₀ : σ₃ (proj₁ lm) (out (instEmit (mark (laneDone kd)) nl))
-          σ₀ = proj₂ (proj₂ (proj₂ lm))
+          σl : σ₃ (proj₁ lm) (out (instEmit (mark (laneDone kd)) nl))
+          σl = proj₂ (proj₂ (proj₂ lm))
           k≡ : dl ≡ proj₁ lm ⊕ [ sub LS.J ]
           k≡ = proj₁ (proj₂ lm)
 
@@ -551,7 +551,7 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- end, shows the outer's begin.
   outer-end-begun : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → (F : Foot Js h)
                   → ∀ {y s′ q} → σ₁ y end → (y ⊕ [ sub s′ ]) ⊑ q → (Foot.Z F) ⊑ q → rootOf q ≡ rootOf p → M q end
-                  → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q → Nl.¬ Nl.¬ Begun h q
+                  → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q → Nl.¬ Nl.¬ Began h q
   outer-end-begun Js {h} aH F {y} {s′} {q} ry sq hz rq mq nx κ =
     let yq : y ⊑ q
         yq = ⊑-trans {y} (⊑-snoc⁺ y) sq
@@ -559,11 +559,10 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
         ry′ = trans (sym (rootOf-ext y (proj₁ yq))) (trans (cong rootOf (sym (proj₂ yq))) rq)
     in Foot.to F (join-over y (off-σ₁ʰ ry (Foot.u-hot F)) hz sq) ry′ lv-end (proj₁ ry)
          (λ e → nx (subst (ExI (BEx (EnvHeld.bound eh Js))) (sym (proj₂ yq)) (exI-ext (proj₁ yq) e)))
-         λ { (inj₂ lc) → κ (inj₂ (subst (LateCover eh h) (sym (nameOf-rl yq)) lc))
-           ; (inj₁ (yb , tb , yby , ybh , kp)) →
+         λ (yb , tb , yby , ybh , kp) →
        let σyb : σ₁ yb (out (instEmit (mark begin) (nameOf y)))
            σyb = tb , λ {c″} ce → ≼-trans {yb} {y} {c″} (≺→≼ {yb} {y} yby) (proj₂ ry ce)
-       in shown-end Js aH F {yb} σyb (sym (nameOf-rl yq)) ybh hz mq (λ mb → mark-kept Js aH F σyb mb ry yby kp (join-over y (off-σ₁ʰ ry (Foot.u-hot F)) hz sq) yq mq) κ }
+       in shown-end Js aH F {yb} σyb (sym (nameOf-rl yq)) ybh hz mq (λ mb → mark-kept Js aH F σyb mb ry yby kp (join-over y (off-σ₁ʰ ry (Foot.u-hot F)) hz sq) yq mq) κ
 
   -- THE CLOSER'S READER, ENDING THE SCAN'S SOURCE UNDER A JOIN OF A
   -- BINDER'S END in the flatMap's own instant, FOLLOWS A BRANCH'S BEGIN
@@ -571,7 +570,7 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   own-close-end : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → (F : Foot Js h)
                 → ∀ {c′ w′} → σ₂ c′ end → ∀ zs → (Foot.Z F) ⊑ ((c′ ⊕ [ sub w′ ]) ⊕ zs)
                 → rootOf ((c′ ⊕ [ sub w′ ]) ⊕ zs) ≡ rootOf p → M ((c′ ⊕ [ sub w′ ]) ⊕ zs) end
-                → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) ((c′ ⊕ [ sub w′ ]) ⊕ zs) → Nl.¬ Nl.¬ Begun h ((c′ ⊕ [ sub w′ ]) ⊕ zs)
+                → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) ((c′ ⊕ [ sub w′ ]) ⊕ zs) → Nl.¬ Nl.¬ Began h ((c′ ⊕ [ sub w′ ]) ⊕ zs)
   own-close-end Js aH F {c′} σc zs hz rq mq nx =
     let (y , ry , yc) = CD.end-under (proj₁ σc)
     in outer-end-begun Js aH F ry (⊑-trans {y ⊕ [ sub CD.s₁ ]} yc (⊑-trans {c′} (⊑-snoc⁺ c′) (zs , refl))) hz rq mq nx
@@ -585,18 +584,16 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
                 → RV.Lane op Q a′ (w₀ ⊕ [ last ]) end → σ₃ (w₀ ⊕ [ last ]) end → Nl.¬ RV.CutAt op Q (w₀ ⊕ [ last ])
                 → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → (F : Foot Js h)
                 → (Foot.Z F) ⊑ w₀ → ∀ {q} → (w₀ ⊕ [ last ]) ⊑ q → rootOf q ≡ rootOf p → M q end
-                → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q → Nl.¬ Nl.¬ Begun h q
+                → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q → Nl.¬ Nl.¬ Began h q
   own-lane-done {Q} {w₀ = w₀} {kd} {n} xo rn ld le σc nc Js {h} aH F hz {q} qw rq mq nx κ =
     lane-before-end mq nu σd yk λ (z , e″ , mz , zq , pr) →
       let md = shown-at mz (pr refl)
           dq : d ≺ q
           dq = subst (_≺ q) (proj₁ (pr refl)) zq
-      in lane-begun Js aH F hd (trans rd rq) σd md l-end (λ e → nx (exI-root rd e)) λ
-         { (inj₂ lc) → κ (inj₂ (subst (LateCover eh h) nd lc))
-         ; (inj₁ (qb , br , mqb , qbd , qbh , kqd)) →
-         κ (inj₁ ( qb , br , subst (λ k → M qb (out (just (inj₁ (br , instEmit (mark begin) k))))) nd mqb
+      in lane-begun Js aH F hd (trans rd rq) σd md l-end (λ e → nx (exI-root rd e)) λ (qb , br , mqb , qbd , qbh , kqd) →
+         κ ( qb , br , subst (λ k → M qb (out (just (inj₁ (br , instEmit (mark begin) k))))) nd mqb
            , ≺-trans {qb} {d} {q} qbd dq , qbh
-           , keep-trans md dq nd kqd (done-kept xo ld le σc σd md Js F hz qw mq nx) )) }
+           , keep-trans md dq nd kqd (done-kept xo ld le σc σd md Js F hz qw mq nx) )
     where
       Z = Foot.Z F
       d = (w₀ ⊕ [ ix 0 ]) ⊕ [ sub LS.J ]
@@ -627,7 +624,7 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   own-lanes-end : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → (F : Foot Js h)
                 → ∀ {c′ w′} → σ₃ c′ end → ∀ zs → (Foot.Z F) ⊑ ((c′ ⊕ [ sub w′ ]) ⊕ zs)
                 → rootOf ((c′ ⊕ [ sub w′ ]) ⊕ zs) ≡ rootOf p → M ((c′ ⊕ [ sub w′ ]) ⊕ zs) end
-                → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) ((c′ ⊕ [ sub w′ ]) ⊕ zs) → Nl.¬ Nl.¬ Begun h ((c′ ⊕ [ sub w′ ]) ⊕ zs)
+                → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) ((c′ ⊕ [ sub w′ ]) ⊕ zs) → Nl.¬ Nl.¬ Began h ((c′ ⊕ [ sub w′ ]) ⊕ zs)
   own-lanes-end Js {h} aH F {c′} {w′} σc zs hz rq mq nx with join-end op fL RO (σ-join σc)
   ... | inj₁ oe = λ κ →
         [ (λ (us , eq) → Foot.off F us (subst (Foot.Z F ⊑_) eq hz))
@@ -649,7 +646,7 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- subscription.
   own-src-end : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → (F : Foot Js h)
               → ∀ {q} → (Foot.Z F) ⊑ q → rootOf q ≡ rootOf p → M q end → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q
-              → Nl.¬ Nl.¬ Begun h q
+              → Nl.¬ Nl.¬ Began h q
   own-src-end Js aH F hz rq mq nx with m-rows mq tt
   ... | under {zs}                        = ⊥-elim (Foot.off F zs hz)
   ... | done {zs = zs} (b-lane σc)  = own-lanes-end Js aH F σc zs hz rq mq nx
@@ -677,9 +674,8 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
            → ∀ {y e} → rootOf y ≡ rootOf p → Leaves e
            → ∀ rx₁ {q e₀ rx₂} → Met M (rx₁ ++ (q , e₀) ∷ rx₂) → M q e₀ → h ⊑ q → q ⊑ y
            → (y , e) ∈ outRows op init (rx₁ ++ (q , e₀) ∷ rx₂)
-           → Begun h q → Nl.¬ Nl.¬ Owes eh scanned h y e
-  scan-own Js {h} aH {y} {e} ry lv rx₁ {q} {e₀} {rx₂} mx mq hq qy yi (inj₂ lc) κ = κ (inj₂ (subst (LateCover eh h) (sym (nameOf-rl qy)) lc))
-  scan-own Js {h} aH {y} {e} ry lv rx₁ {q} {e₀} {rx₂} mx mq hq qy yi (inj₁ (qb , br , mqb , qbq , qbh , kq)) κ
+           → Began h q → Nl.¬ Nl.¬ Begins scanned y e h
+  scan-own Js {h} aH {y} {e} ry lv rx₁ {q} {e₀} {rx₂} mx mq hq qy yi (qb , br , mqb , qbq , qbh , kq) κ
     with run-catch rx₁ mx mqb tt tt qbq
   ... | r₁ , r₂ , e″ , refl with InvAt.func I-M (proj₁ (run-row∈ mx (∈-++⁺ˡ (∈-++⁺ʳ r₁ (here refl))))) mqb
   ...   | refl = pick (begun-out br n st)
@@ -720,7 +716,7 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       pick : (n ≡ Flat.at st × Flat.spent st ≡ true) ⊎ (proj₂ (react op (past op init r₁) (just (inj₁ (br , instEmit (mark begin) n)))) ≡ instEmit (mark begin) n ∷ [])
            → ⊥
       pick (inj₂ eo) =
-        κ (inj₁ ( v
+        κ (( v
           , subst (λ z → scanned v (out (instEmit (mark begin) z))) (sym (nameOf-rl qy)) (scan-begin r₁ mx′ eo)
           , ≺-≼-≺ {v} {q} {y} (past-sub {qb} {v} {q} (ix 1 ∷ ix 0 ∷ [] , refl) (≺→≼ {qb} {q} qbq) qb-apart) (⊑-≼ qy)
           , past-sub {qb} {v} {h} (ix 1 ∷ ix 0 ∷ [] , refl) (≺→≼ {qb} {h} qbh) (off-M mqb Js aH)
@@ -735,17 +731,17 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- the end, for a branch's row and for the source's end.
   BegunOut : ∀ {Y} → Y ∈ Γ → Pos → Pos → Set
   BegunOut Js h z = ∀ {q b x′} → z ⊑ q → rootOf q ≡ rootOf p → M q (out (just (inj₁ (b , x′)))) → Opens x′
-                  → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q → Nl.¬ Nl.¬ Begun h q
+                  → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q → Nl.¬ Nl.¬ Began h q
 
   BegunEnd : ∀ {Y} → Y ∈ Γ → Pos → Pos → Set
-  BegunEnd Js h z = ∀ {q} → z ⊑ q → rootOf q ≡ rootOf p → M q end → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q → Nl.¬ Nl.¬ Begun h q
+  BegunEnd Js h z = ∀ {q} → z ⊑ q → rootOf q ≡ rootOf p → M q end → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q → Nl.¬ Nl.¬ Began h q
 
   -- What the scan leaves on, it left on under a source row, under a join
   -- `u ⊕ [ sub e₁ ]` at or past the end.
   own-at : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {u e₁} → h ⊑ u → BegunOut Js h (u ⊕ [ sub e₁ ]) → BegunEnd Js h (u ⊕ [ sub e₁ ])
          → ∀ {y e} → (u ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf p → Leaves e → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
          → ∀ {rx} → Met M rx → (y , e) ∈ outRows op init rx → Laid op init rx y e
-         → Nl.¬ Nl.¬ Owes eh scanned h y e
+         → Nl.¬ Nl.¬ Begins scanned y e h
   own-at Js {h} aH {u} {e₁} hu mb _ hy ry lv nx mx yi (laid rx₁ {q} {x₁} rx₂ {j} refl vi) =
     let (b , x′ , ex₁ , ox) = sent-opens (react-sent op (past op init rx₁) x₁ vi) (shuts-lv lv)
         mq₀ = proj₁ (run-row∈ mx (∈-++⁺ʳ rx₁ (here refl)))
@@ -762,7 +758,7 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- its source rows there owe it.
   own-under : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {u e₁} → h ⊑ u → BegunOut Js h (u ⊕ [ sub e₁ ]) → BegunEnd Js h (u ⊕ [ sub e₁ ])
             → ∀ {y e} → (u ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf p → Leaves e → scanned y e → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
-            → Nl.¬ Nl.¬ Owes eh scanned h y e
+            → Nl.¬ Nl.¬ Begins scanned y e h
   own-under Js aH hu mb se {y} {e} hy ry lv x nx κ =
     Reached.reach (ev m (combined op tk) env′) P (inv-ev m (combined op tk) env′ g₃ P ok₃) x (vis-lv lv) λ (rs , mt) →
       comb-run m op src env′ P g₃ ok₃ mt λ (rx , mx , ext , eq) →

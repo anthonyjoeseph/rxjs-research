@@ -40,7 +40,7 @@ open import simultaneous.InstEmit using (begin; stop; subscribed; completed; lan
 open import Data.Product using (Σ; _,_)
 open import Data.Unit using (⊤; tt)
 import denotation.Laws.ShowsJoin as SJ
-open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; FirstD; fresh-adm; IH; module Quiet; held-empty; held-of; ih; SendsD; quiet-sends; OwnD; ann-hot-end; OwnHD; HeldRow; row-sub)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; FirstD; fresh-adm; IH; module Quiet; held-empty; held-of; ih; SendsD; quiet-sends; OwnD; ann-hot-end; OwnHD; HeldRow; row-sub; early-sub)
 open import denotation.EmissionSet using () renaming (guard to d-guard; body to d-body)
 open import simultaneous.ReaderMoves using (off-world; sub-up; sub≢ix; reader-moves)
 open import denotation.Laws.Worlds using (InvAt; join; ⊑-inside)
@@ -273,9 +273,8 @@ own-lim ρ l env cs g eh ows p ok fr ep Js aH w lt {y} hy ry lv x nx κ =
   let (N , ag) = reached (elab ρ (defer l)) env g p ok (entered-few (⟦ elab ρ (defer l) ⟧ env) p (λ {k} {e′} → dep {k = k} {e′ = e′} lv) x)
       a = ag N ℕP.≤-refl
   in ows N p ok fr ep Js aH w lt hy ry lv (proj₁ (upto a (≼-refl {y})) x) nx
-       λ { (inj₁ (yb , b , yby , ybh , k)) → κ (inj₁ (yb , proj₂ (upto a (≺→≼ {yb} {y} yby)) b , yby , ybh ,
-             λ rs₁ rs₂ mt → k rs₁ rs₂ (run-ag a mt (upto-last (rs₁ L.++ rs₂) mt))))
-         ; (inj₂ lc) → κ (inj₂ lc) }
+       λ (yb , b , yby , ybh , k) → κ (yb , proj₂ (upto a (≺→≼ {yb} {y} yby)) b , yby , ybh ,
+             λ rs₁ rs₂ mt → k rs₁ rs₂ (run-ag a mt (upto-last (rs₁ L.++ rs₂) mt)))
   where
     dep : ∀ {X : Set} {q k} {e e′ : Ev (IE X)} → Leaves e → Dep q e k e′
     dep (lv-out _) = tt
@@ -284,13 +283,12 @@ own-lim ρ l env cs g eh ows p ok fr ep Js aH w lt {y} hy ry lv x nx κ =
 
 own-held-lim : ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A) env cs → GoodEnv env → (eh : EnvHeld ρ env cs)
              → (∀ n → OwnHD eh (approx n (elab ρ (defer l)) env)) → OwnHD eh (⟦ elab ρ (defer l) ⟧ env)
-own-held-lim ρ l env cs g eh ows p ok fr ep Js aH hr w lt {y} hy ry lv x nx κ =
+own-held-lim ρ l env cs g eh ows p ok fr ep Js aH hr ea w lt {y} hy ry lv x nx κ =
   let (N , ag) = reached (elab ρ (defer l)) env g p ok (entered-few (⟦ elab ρ (defer l) ⟧ env) p (λ {k} {e′} → dep {k = k} {e′ = e′} lv) x)
       a = ag N ℕP.≤-refl
-  in ows N p ok fr ep Js aH hr w lt hy ry lv (proj₁ (upto a (≼-refl {y})) x) nx
-       λ { (inj₁ (yb , b , yby , ybh , k)) → κ (inj₁ (yb , proj₂ (upto a (≺→≼ {yb} {y} yby)) b , yby , ybh ,
-             λ rs₁ rs₂ mt → k rs₁ rs₂ (run-ag a mt (upto-last (rs₁ L.++ rs₂) mt))))
-         ; (inj₂ lc) → κ (inj₂ lc) }
+  in ows N p ok fr ep Js aH hr ea w lt hy ry lv (proj₁ (upto a (≼-refl {y})) x) nx
+       λ (yb , b , yby , ybh , k) → κ (yb , proj₂ (upto a (≺→≼ {yb} {y} yby)) b , yby , ybh ,
+             λ rs₁ rs₂ mt → k rs₁ rs₂ (run-ag a mt (upto-last (rs₁ L.++ rs₂) mt)))
   where
     dep : ∀ {X : Set} {q k} {e e′ : Ev (IE X)} → Leaves e → Dep q e k e′
     dep (lv-out _) = tt
@@ -303,7 +301,7 @@ own-⊥ ρ l env cs eh p ok fr ep Js aH w lt hy ry () (spin _ , _) nx κ
 
 own-held-⊥ : ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs)
            → OwnHD eh (approx zero (elab ρ (defer l)) env)
-own-held-⊥ ρ l env cs eh p ok fr ep Js aH hr w lt hy ry () (spin _ , _) nx κ
+own-held-⊥ ρ l env cs eh p ok fr ep Js aH hr ea w lt hy ry () (spin _ , _) nx κ
 
 -- A deferral's rows are its body's, one label down: a reader joined above
 -- one reads the body's world, or leads the deferral.
@@ -314,21 +312,19 @@ own-next n ρ l env cs g eh ow p ok fr ep Js {h} aH {e₁} w lt hy ry lv (d-body
   [ (λ r → off-world (proj₁ ok) w lt (sub-up h p r sub≢ix))
   , (λ w′ → ow (p ⊕ [ ix 1 ]) (ok-step p ok) (Adm.step (fresh-adm eh) ok fr plain-ix) (early-inst [ ix 1 ] ep) Js aH w′ lt hy
                (trans ry (sym (rootOf-ext p [ ix 1 ]))) lv x nx
-               λ { (inj₁ (yb , b , yby , ybh , k)) → κ (inj₁ (yb , DR.lift b , yby , ybh , λ rs₁ rs₂ mt → k rs₁ rs₂ (DR.back mt)))
-                 ; (inj₂ lc) → κ (inj₂ lc) }) ]′
+               λ (yb , b , yby , ybh , k) → κ (yb , DR.lift b , yby , ybh , λ rs₁ rs₂ mt → k rs₁ rs₂ (DR.back mt))) ]′
   (reader-moves (inW (InvAt.world (inv-approx n (elab ρ (Later.force l)) env g (p ⊕ [ ix 1 ]) (ok-step p ok)) x)) hy
      λ hh le → proj₂ ok hh (join (inj₁ (ann-hot-end eh Js aH)) w lt) (⊑-inside le))
   where module DR = DeferRun (approx n (elab ρ (Later.force l)) env) p
 
 own-held-next : ∀ n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A) (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs)
               → OwnHD eh (approx n (elab ρ (Later.force l)) env) → OwnHD eh (approx (suc n) (elab ρ (defer l)) env)
-own-held-next n ρ l env cs g eh ow p ok fr ep Js aH hr w lt hy ry () (d-guard , _) nx κ
-own-held-next n ρ l env cs g eh ow p ok fr ep Js {h} aH hr {e₁} w lt hy ry lv (d-body x , _) nx κ =
+own-held-next n ρ l env cs g eh ow p ok fr ep Js aH hr ea w lt hy ry () (d-guard , _) nx κ
+own-held-next n ρ l env cs g eh ow p ok fr ep Js {h} aH hr ea {e₁} w lt hy ry lv (d-body x , _) nx κ =
   [ (λ r → off-world (proj₁ ok) w lt (sub-up (HeldRow.g hr) p r sub≢ix))
-  , (λ w′ → ow (p ⊕ [ ix 1 ]) (ok-step p ok) (Adm.step (fresh-adm eh) ok fr plain-ix) (early-inst [ ix 1 ] ep) Js aH (row-sub [ ix 1 ] hr) w′ lt hy
+  , (λ w′ → ow (p ⊕ [ ix 1 ]) (ok-step p ok) (Adm.step (fresh-adm eh) ok fr plain-ix) (early-inst [ ix 1 ] ep) Js aH (row-sub [ ix 1 ] hr) (early-sub {hr = hr} [ ix 1 ] ea) w′ lt hy
                (trans ry (sym (rootOf-ext p [ ix 1 ]))) lv x nx
-               λ { (inj₁ (yb , b , yby , ybh , k)) → κ (inj₁ (yb , DR.lift b , yby , ybh , λ rs₁ rs₂ mt → k rs₁ rs₂ (DR.back mt)))
-                 ; (inj₂ lc) → κ (inj₂ lc) }) ]′
+               λ (yb , b , yby , ybh , k) → κ (yb , DR.lift b , yby , ybh , λ rs₁ rs₂ mt → k rs₁ rs₂ (DR.back mt))) ]′
   (reader-moves (inW (InvAt.world (inv-approx n (elab ρ (Later.force l)) env g (p ⊕ [ ix 1 ]) (ok-step p ok)) x)) hy
      λ hh le → proj₂ ok hh (join (inj₁ (HeldRow.g-hot hr)) w lt) (⊑-inside le))
   where

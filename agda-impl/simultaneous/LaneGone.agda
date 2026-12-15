@@ -40,7 +40,7 @@ open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.Counts using (Shuts)
 open import simultaneous.LaneEpoch using (module Lanes)
 open import simultaneous.LaneSplit using (Ln)
-open import simultaneous.HeldBase using (EnvHeld; FirstBegun; IH; Fresh; Bound; Ann; Outside; module Binds; KeptTo; LateCover; Begins)
+open import simultaneous.HeldBase using (EnvHeld; FirstBegun; IH; Fresh; Bound; Ann; Outside; module Binds; KeptTo; Begins)
 open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.HeldComb using (ev; init; past; outRows)
 open import simultaneous.WorldInst using (From; from; f-root; f-timer; f-hot)
@@ -337,33 +337,12 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   ... | tri≈ _ q _ with pos-inj Js J q
   ...   | same = unflat (IAn J) fa aE fE (zs , eq)
 
-  -- A LANE ROW READING A BINDER'S END, THE BINDER COVERING THE END'S
-  -- INSTANT, BEGINS IT BEFORE THE END, kept: the lane's reader of the
-  -- binder, subscribed at `e₁` before the end, meets the binder's end row
-  -- at latest, where the binder still holds the instant (`LateCover`), so
-  -- it joins there with a begin of it, under the end row and so before
-  -- the end, and before any over of the instant, which waits on the
-  -- firing step; the lane's program shows that begin, and nothing past it
-  -- before the end stops it. The tracker's drop waits past the end, so
-  -- the lane is then counted at the drop, as in the kept case.
-  --
-  -- DEAD ROUTE: holding the instant at the drop by the cover's tracker.
-  --   A cover by the ending binder itself always exists (`end-cover`),
-  --   and that binder's drop is the one the prefix holds, so the cover
-  --   given may hold nothing there.
-  postulate
-    late-begins : ∀ {y x} → LRow x → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
-                → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → rootOf y ≡ rootOf (sub-at xo l)
-                → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ BH (sub-at xo l) e₁ → e₁ ≺ h → (h ⊕ [ sub e₁ ]) ⊑ y
-                → LateCover eh h (nameOf y) → ¬ ¬ Begins (RV.Lane op Q a′) y (out x) h
-
   -- A LANE ROW READING A BINDER'S END FROM ITS OWN WORLD, PAST A PREFIX
   -- HOLDING THE BINDER'S DROP, outside the exempt instants, LEAVES THE
   -- PREFIX HOLDING THE INSTANT: the lane owns a begin of it before the
   -- end (`CombFirst.lane-own-shuts`), so before the drop, which the scan
   -- met in the prefix (`lane-met`), and never shuts it before the row,
-  -- so the lanes counter keeps it (`dead-at`); a lane
-  -- subscribed late joins before the end all the same (`late-begins`).
+  -- so the lanes counter keeps it (`dead-at`).
   end-joined : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → LRow x → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
              → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → rootOf y ≡ rootOf (sub-at xo l)
              → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ BH (sub-at xo l) e₁ → e₁ ≺ h → (h ⊕ [ sub e₁ ]) ⊑ y
@@ -405,13 +384,9 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
           off-lane lb′ wh′ = proj₂ (lane-ok xo lb′) (bh-lh (binder Γ BR Js (end , ann-proper (EnvHeld.bound eh Js) aH tt)))
                                (w-map bh-lh (lane-reads xo lb′)) (⊑-inside wh′)
 
-      use : ∀ {e} → (y , e) ≡ (y , out x) → LaneOwn xo h y e → ⊥
-      use refl (inj₂ lc) = late-begins lr nx xo l ry Js aH w lt hz lc kept
-      use refl (inj₁ bg) = kept bg
-
       owns : LRow x → ⊥
-      owns (l-shuts sx) = lane-own-shuts xo l Js aH w lt hz ry sx l (λ e → nx′ (bex-cs (EnvHeld.bound eh Js) e)) (use refl)
-      owns l-end        = lane-own-done xo l Js aH w lt hz ry l (λ e → nx′ (bex-cs (EnvHeld.bound eh Js) e)) (use refl)
+      owns (l-shuts sx) = lane-own-shuts xo l Js aH w lt hz ry sx l (λ e → nx′ (bex-cs (EnvHeld.bound eh Js) e)) kept
+      owns l-end        = lane-own-done xo l Js aH w lt hz ry l (λ e → nx′ (bex-cs (EnvHeld.bound eh Js) e)) kept
 
   -- The arm of `late-open-met` at the value's row.
   value-open : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂)
