@@ -35,7 +35,8 @@ open import simultaneous.InstEmit using (instEmit; mark; begin; laneStart; value
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (cnt; exI-root; atI; Held; Early; Placed; ExI; pastI; exI-ext; ex-exI; nameOf; nm-inst)
-open import simultaneous.AnnHolds using (Vis; v-value; v-end; between; unflat; module Holds)
+open import simultaneous.AnnHolds using (between; unflat; module Holds)
+open import simultaneous.HeldBase using (Vis; v-value; v-end)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.Counts using (Shuts)
 open import simultaneous.LaneEpoch using (module Lanes)
@@ -85,7 +86,7 @@ open import simultaneous.HeldReader using (sub-exI; bex-cs)
 open import simultaneous.Horizon using (past-sub)
 open import denotation.Laws.Worlds using (W⁼; ok-step)
 open import simultaneous.WorldInst using (w-map)
-open import simultaneous.HeldBase using (binder; Outer; outer-in)
+open import simultaneous.HeldBase using (binder; Outer; outer-in; end-at)
 open import simultaneous.HeldEnd using (module CombEnd)
 open import simultaneous.ColdRuns using (run-has-ex)
 open import simultaneous.LaneDead using (module LaneDead)
@@ -385,8 +386,8 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                                (w-map bh-lh (lane-reads xo lb′)) (⊑-inside wh′)
 
       owns : LRow x → ⊥
-      owns (l-shuts sx) = lane-own-shuts xo l Js aH w lt hz ry sx l (λ e → nx′ (bex-cs (EnvHeld.bound eh Js) e)) kept
-      owns l-end        = lane-own-done xo l Js aH w lt hz ry l (λ e → nx′ (bex-cs (EnvHeld.bound eh Js) e)) kept
+      owns (l-shuts sx) = lane-own-shuts xo l Js (end-at eh Js aH) w lt hz ry sx l (λ e → nx′ (bex-cs (EnvHeld.bound eh Js) e)) kept
+      owns l-end        = lane-own-done xo l Js (end-at eh Js aH) w lt hz ry l (λ e → nx′ (bex-cs (EnvHeld.bound eh Js) e)) kept
 
   -- The arm of `late-open-met` at the value's row.
   value-open : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂)

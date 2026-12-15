@@ -42,7 +42,7 @@ open import simultaneous.InstEmit using (instEmit; mark; begin; outerOpen; laneS
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Relations using (Met; values)
 open import simultaneous.Routed using (exI-root; Held; Early; Placed; ExI; atI; pastI; ex-exI; exI-ext; cnt; c-end; nameOf; nm; cl-end; name-inst)
-open import simultaneous.AnnHolds using (Vis)
+open import simultaneous.HeldBase using (Vis)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.Counts using (Counts; Shuts; counts-held; shuts-carried)
 open import simultaneous.LaneEpoch using (module Lanes)

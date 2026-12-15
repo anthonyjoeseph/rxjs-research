@@ -13,7 +13,7 @@ module simultaneous.ReaderJoin where
 import Data.List as L
 open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; ∈-++⁺ˡ; ∈-++⁻)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; ∈-++⁺ˡ; ∈-++⁻; ∈-∃++)
 open import Data.List.Properties using (++-assoc; ++-identityʳ; map-++; foldl-++)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (Maybe; just; nothing)
@@ -24,7 +24,7 @@ open import Data.Unit using (tt)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Bool.Properties using (T-≡)
 open import Function using (Equivalence)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 import Relation.Nullary as Nl
 
 open import denotation.Position using (Pos; ix; sub; _⊕_; _≟ᵖ_; root; instant; _∙_)
@@ -35,18 +35,19 @@ open import denotation.Laws.Worlds using (InvAt; ⊑-snoc⁺; ⊑-trans; ⊕-ide
 open import denotation.Laws.Modulus using (≼-split; ≺-irrefl; ≺-trans; entered-few)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Relations using (Met; values; values-++)
-open import simultaneous.Routed using (Held; ExI; atI; pastI; exI-ext; ex-exI; nameOf; c-end; cnt)
+open import simultaneous.Routed using (Held; ExI; atI; pastI; exI-ext; ex-exI; nameOf; nm; c-end; cnt)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; over; stop; outerOpen; outerClose; laneStart; burstEnd;
   outerDone; laneDone; subscribed; completed)
 open import simultaneous.HeldComb using (ev; begin-name)
-open import simultaneous.HeldBase using (Bound; Ann; Gap; BEx; sandwich; root-inst)
+open import simultaneous.HeldBase using (Bound; Ann; Gap; BEx; sandwich; root-inst; KeptTo)
 open import simultaneous.HeldRead using (Src; s₀; Rl; ann-just; ann-none; ann-end; nameOf-rl)
 open import simultaneous.HeldBack using (ARows; []ᴬ; _∷ᴬ_; ann-gap; ann-run; ann-src; ann-last; ar-split; cut; mvh; late-in)
 open import simultaneous.HeldReadBack using (module Back)
 open import simultaneous.Layers using (module ScanLayer; scanRows; run-row; run-++; cursor-snoc; pinby-vis; before-last)
 open import simultaneous.Project using (run-prefix)
-open import simultaneous.ColdRuns using (rise; values-∈)
+open import simultaneous.ColdRuns using (rise; values-∈; run-has-ex; run-order; after-in; name-by; beg-open)
+open import simultaneous.HeldJoin using (cnt-++)
 open import simultaneous.TimerFirst using (name-eq)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.Readings using (rootOf)
@@ -93,8 +94,98 @@ joins-open m j (instEmit (mark (laneDone _)) _) _  = refl
 joins-open m j (instEmit (mark subscribed) _)   _  = refl
 joins-open m j (instEmit (mark completed) _)    _  = refl
 
+-- A SOURCE WHOSE END IS COVERED: its routes are open for the end's
+-- instant at it.
+Covered : ∀ {X} {d : Den (AIE X)} {cs} → Bound d cs → Set
+Covered {X} b = ∀ {r₁ : List (Pos × Ev (IE X))} {w′} → Met (Src b) (r₁ ++ [ (w′ , end) ]) → Σ ℕ λ k → cnt r₁ ≡ (nameOf w′ , suc k)
+
+-- Its end not exempt where the reader's end is not.
+nx-cov : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) p (ng : Nl.¬ Gap b p) {c} → Ann b c end → Nl.¬ ExI (BEx b) (c ⊕ [ sub p ]) → Covered b
+nx-cov b p ng {c} ce nx {r₁} {w′} mS = Held.covered (Bound.held b) mS r₁ [] refl c-end (λ ex → nxs rw (ex-exI ex))
+  where
+    open Back b p ng using (src-end)
+
+    nxs : ∀ {w} → Rl c w → Nl.¬ ExI (s₀ b ∷ Bound.outer b) w
+    nxs {w} (zs , refl) (atI r) =
+      nx (atI (trans (rootOf-ext (w ⊕ zs) [ sub p ]) (trans (rootOf-ext w zs)
+        (trans r (trans (rootOf-ext (Bound.at b ⊕ [ ix 1 ]) [ ix 1 ]) (rootOf-ext (Bound.at b) [ ix 1 ]))))))
+    nxs (zs , refl) (pastI x) = nx (pastI (exI-ext [ sub p ] (exI-ext zs x)))
+
+    rw : Rl c w′
+    rw = subst (Rl c) (src-end (proj₂ (proj₂ (ann-end b ce))) (proj₁ (run-row mS (∈-++⁺ʳ r₁ (here refl))))) (proj₁ (proj₂ (ann-end b ce)))
+
+-- Its kept begin reaching its end: the count there is the begin's, and
+-- every begin since is of the begin's instant, the end's.
+kept-cov : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) p (ng : Nl.¬ Gap b p) {w ys} → Src b w end
+         → Src b ys (out (instEmit (mark begin) (nameOf w))) → ys ≺ w → KeptTo (Src b) ys w end → Covered b
+kept-cov {X} b p ng {w} {ys} sw sy ysw ks {r₁} {w′} mS = at (∈-∃++ yin)
+  where
+    open Back b p ng using (src-end; IS)
+
+    I : Pos
+    I = nameOf w
+
+    ww : w ≡ w′
+    ww = src-end sw (proj₁ (run-row mS (∈-++⁺ʳ r₁ (here refl))))
+
+    by : Src b ys (out (instEmit (mark begin) I)) → ∀ {e} → Src b ys e → e ≡ out (instEmit (mark begin) I)
+    by s s′ = InvAt.func IS s′ s
+
+    yin : (ys , out (instEmit (mark begin) I)) ∈ r₁
+    yin with run-has-ex mS sy tt tt (λ wy → ≺-irrefl {ys} (≺-trans {ys} {w} {ys} ysw (subst (_≺ ys) (sym ww) wy))) (∈-++⁺ʳ r₁ (here refl))
+    ... | e″ , i with ∈-++⁻ r₁ i
+    ...   | inj₁ i₁ = subst (λ v → (ys , v) ∈ r₁) (by sy (proj₁ (run-row mS (∈-++⁺ˡ i₁)))) i₁
+    ...   | inj₂ (here refl) = ⊥-elim (≺-irrefl {ys} (subst (ys ≺_) (sym ww) ysw))
+
+    iw : instant w ≡ instant ys
+    iw = name-eq {w} {ys} (Held.named (Bound.held b) sy)
+
+    at : (Σ _ λ A₀ → Σ _ λ B₀ → r₁ ≡ A₀ ++ [ (ys , out (instEmit (mark begin) I)) ] ++ B₀) → Σ ℕ λ k → cnt r₁ ≡ (nameOf w′ , suc k)
+    at (A₀ , B₀ , refl) = fin (proj₂ (cnt r₁)) refl
+      where
+        R : List (Pos × Ev (IE X))
+        R = A₀ ++ (ys , out (instEmit (mark begin) I)) ∷ B₀
+
+        c₀ : Routes
+        c₀ = count (cnt A₀) (instEmit (mark begin) I)
+
+        split : cnt R ≡ L.foldl count c₀ (values B₀)
+        split = trans (cnt-++ A₀ ((ys , out (instEmit (mark begin) I)) ∷ B₀)) refl
+
+        m′ : Met (Src b) (A₀ ++ (ys , out (instEmit (mark begin) I)) ∷ (B₀ ++ [ (w′ , end) ]))
+        m′ = subst (Met (Src b)) (++-assoc A₀ ((ys , out (instEmit (mark begin) I)) ∷ B₀) [ (w′ , end) ]) mS
+
+        named-in : ∀ {n} → instEmit (mark begin) n ∈ values B₀ → n ≡ I
+        named-in {n} i with values-∈ B₀ i
+        ... | y′ , iy = trans (Held.named (Bound.held b) sy′) (cong nm (trans (root-inst {y′} {ys} iy′) (sym (root-inst {w} {ys} iw))))
+          where
+            sy′ : Src b y′ (out (instEmit (mark begin) n))
+            sy′ = proj₁ (run-row m′ (∈-++⁺ʳ A₀ (there (∈-++⁺ˡ iy))))
+
+            yy : ys ≺ y′
+            yy = after-in A₀ m′ (∈-++⁺ˡ iy)
+
+            yw : y′ ≺ w′
+            yw = run-order R mS (∈-++⁺ʳ A₀ (there iy)) (here refl)
+
+            iy′ : instant y′ ≡ instant ys
+            iy′ = sandwich {ys} {y′} {w′} yy yw (subst (λ v → instant v ≡ instant ys) ww iw)
+
+        name : proj₁ (cnt R) ≡ I
+        name with name-by c₀ (values B₀)
+        ... | inj₁ e = trans (cong proj₁ split) (trans e (proj₁-beg (cnt A₀)))
+        ... | inj₂ i = trans (cong proj₁ split) (named-in i)
+          where
+            proj₁-beg : ∀ c → proj₁ (count c (instEmit (mark begin) I)) ≡ I
+            proj₁-beg c = cong proj₁ (proj₂ (beg-open c I))
+
+        fin : ∀ k → proj₂ (cnt R) ≡ k → Σ ℕ λ k′ → cnt R ≡ (nameOf w′ , suc k′)
+        fin zero    z = ⊥-elim (ks R [] (subst (λ v → Met (Src b) ((R ++ []) ++ [ (v , end) ])) (sym ww) (subst (λ S → Met (Src b) (S ++ [ (w′ , end) ])) (sym (++-identityʳ R)) mS)) z
+                                 (subst (λ n → (ys , out (instEmit (mark begin) n)) ∈ R) (sym name) (∈-++⁺ʳ A₀ (here refl))))
+        fin (suc k) e = k , cong₂ _,_ (trans name (cong nameOf ww)) e
+
 module JoinAt {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ Gap b p)
-              {c} (ce : Ann b c end) (pc : p ≺ c) (rc : rootOf c ≡ rootOf p) (nx : Nl.¬ ExI (BEx b) (c ⊕ [ sub p ]))
+              {c} (ce : Ann b c end) (pc : p ≺ c) (rc : rootOf c ≡ rootOf p) (cov : Covered b)
               (none : ∀ {w r} → Ann b w (out (r , just (instEmit (mark begin) (nameOf c)))) → p ≺ w → w ≺ c → rootOf w ≡ rootOf c → ⊥)
               (k : Nl.¬ (Σ Pos λ yb → Back.O.E b p ng yb (out (instEmit (mark begin) (nameOf c))) × yb ≺ c × rootOf yb ≡ rootOf c)) where
   open Back b p ng using (A; D; z; Sc; IA; LA; fuD; module O; lr; src-end)
@@ -143,26 +234,16 @@ module JoinAt {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ 
   mc {m} am = [ (λ lt → lt) , (λ eq → ⊥-elim (oe (InvAt.func IA (subst (λ z′ → A z′ (out _)) eq am) ce))) ]′
                 (≼-split {m} {c} (λ cm → pinby-vis tt (InvAt.quiet IA ce am cm)))
 
-  -- The source's end is the annotated end's, named as it is, and not
-  -- exempt where the reader's end is not.
+  -- The source's end is the annotated end's, named as it is.
   name-end : ∀ {w′} → Src b w′ end → nameOf w′ ≡ I
   name-end sw′ = trans (cong nameOf (sym (src-end (proj₂ (proj₂ (ann-end b ce))) sw′))) (sym (nameOf-rl (proj₁ (proj₂ (ann-end b ce)))))
-
-  nxs : ∀ {w} → Rl c w → Nl.¬ ExI (s₀ b ∷ Bound.outer b) w
-  nxs {w} (zs , refl) (atI r) =
-    nx (atI (trans (rootOf-ext (w ⊕ zs) [ sub p ]) (trans (rootOf-ext w zs)
-      (trans r (trans (rootOf-ext (Bound.at b ⊕ [ ix 1 ]) [ ix 1 ]) (rootOf-ext (Bound.at b) [ ix 1 ]))))))
-  nxs (zs , refl) (pastI x) = nx (pastI (exI-ext [ sub p ] (exI-ext zs x)))
-
-  nx-end : ∀ {w′} → Src b w′ end → Nl.¬ ExI (s₀ b ∷ Bound.outer b) w′
-  nx-end sw′ = nxs (subst (Rl c) (src-end (proj₂ (proj₂ (ann-end b ce))) sw′) (proj₁ (proj₂ (ann-end b ce))))
 
   -- PAST THE FIRST ROW, THE ROUTES CLOSE TO THE END'S INSTANT: the
   -- source's end is covered.
   covered-at′ : ∀ {sc₁} scA {w′} → Met (Src b) (sc₁ ++ (scA ++ (w′ , end) ∷ []))
               → Σ ℕ λ kk → L.foldl count (cnt sc₁) (values (scA ++ (w′ , end) ∷ [])) ≡ (I , suc kk)
   covered-at′ {sc₁} scA {w′} mS =
-    fin (Held.covered (Bound.held b) mS (sc₁ ++ scA) [] (sym (++-assoc sc₁ scA ((w′ , end) ∷ []))) c-end (λ ex → nx-end sw′ (ex-exI ex)))
+    fin (cov (subst (Met (Src b)) (sym (++-assoc sc₁ scA ((w′ , end) ∷ []))) mS))
     where
       sw′ : Src b w′ end
       sw′ = proj₁ (run-row mS (∈-++⁺ʳ sc₁ (∈-++⁺ʳ scA (here refl))))
@@ -327,10 +408,9 @@ module JoinAt {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ 
   result = ann-gap b p ng ce pc λ (m , r , am , pm) → run₁ am pm (ann-run b am)
 
 -- A READER WITH NO BEGIN TO SHOW BETWEEN ITS SUBSCRIPTION AND ITS BINDER'S
--- END IN ITS OWN INSTANT, outside the instants its binder is exempt for,
--- REPLAYS ONE BEFORE THAT END.
+-- END IN ITS OWN INSTANT, that end covered, REPLAYS ONE BEFORE THAT END.
 join-begun : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) p (ng : Nl.¬ Gap b p) {c} → Ann b c end → p ≺ c → rootOf c ≡ rootOf p
-           → Nl.¬ ExI (BEx b) (c ⊕ [ sub p ])
+           → Covered b
            → (∀ {w r} → Ann b w (out (r , just (instEmit (mark begin) (nameOf c)))) → p ≺ w → w ≺ c → rootOf w ≡ rootOf c → ⊥)
            → Nl.¬ Nl.¬ Σ Pos λ yb → Back.O.E b p ng yb (out (instEmit (mark begin) (nameOf c))) × yb ≺ c × rootOf yb ≡ rootOf c
-join-begun b p ng ce pc rc nx none k = JoinAt.result b p ng ce pc rc nx none k
+join-begun b p ng ce pc rc cov none k = JoinAt.result b p ng ce pc rc cov none k

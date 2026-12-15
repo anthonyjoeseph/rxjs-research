@@ -233,14 +233,14 @@ module OwnSame {A B : Set} {t : EmissionSet (IE A)} {t′ : EmissionSet (IE B)}
       (begin-≈ e₁ (subst (λ n → (_ , out (instEmit (mark begin) n)) ∈ rs₁) (cong proj₁ (cnt-same e₁)) bi))
 
   own : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) {p} → Own eh t p → Own eh t′ p
-  own eh ow Js aH w lt hy ry lv′ x′ nx κ =
+  own eh ow Js E w lt hy ry lv′ x′ nx κ =
     let (e , x , se) = row x′ (leaves-vis lv′) in
-    ow Js aH w lt hy ry (leaves se lv′) x nx λ (yb , b , yby , ybh , k) → lift b λ b′ → κ (yb , b′ , yby , ybh , keep x k)
+    ow Js E w lt hy ry (leaves se lv′) x nx λ (yb , b , yby , ybh , k) → lift b λ b′ → κ (yb , b′ , yby , ybh , keep x k)
 
   own-h : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) {p} → OwnH eh t p → OwnH eh t′ p
-  own-h eh ow Js aH hr ea w lt hy ry lv′ x′ nx κ =
+  own-h eh ow Js E hr ea w lt hy ry lv′ x′ nx κ =
     let (e , x , se) = row x′ (leaves-vis lv′) in
-    ow Js aH hr ea w lt hy ry (leaves se lv′) x nx λ (yb , b , yby , ybh , k) → lift b λ b′ → κ (yb , b′ , yby , ybh , keep x k)
+    ow Js E hr ea w lt hy ry (leaves se lv′) x nx λ (yb , b , yby , ybh , k) → lift b λ b′ → κ (yb , b′ , yby , ybh , keep x k)
 
 own-map-den : ∀ {A B : Set} (f : A → B) (d : Den (IE A)) {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs}
               (eh : EnvHeld ρ env cs) → InvD (Hots env) d → OwnD eh d → OwnD eh (Op.map (mapIE f) d)
@@ -371,13 +371,13 @@ take-row {A} incl kp d inv p ok top {e₁} h xs own {y} {e} hy ry lv x nx κ =
 
 own-take-den : ∀ {A : Set} incl (kp : A → Bool) (d : Den (IE A)) {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs}
                (eh : EnvHeld ρ env cs) → InvD (Hots env) d → OwnD eh d → OwnD eh (Op.takeWhile incl (passes kp) d)
-own-take-den incl kp d eh inv ow p ok fr ep Js {h} aH w lt =
-  take-row incl kp d inv p ok h h (BEx (EnvHeld.bound eh Js)) (ow p ok fr ep Js aH w lt)
+own-take-den incl kp d eh inv ow p ok fr ep Js {h} E w lt =
+  take-row incl kp d inv p ok h h (BEx (EnvHeld.bound eh Js)) (ow p ok fr ep Js E w lt)
 
 own-held-take-den : ∀ {A : Set} incl (kp : A → Bool) (d : Den (IE A)) {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs}
                     (eh : EnvHeld ρ env cs) → InvD (Hots env) d → OwnHD eh d → OwnHD eh (Op.takeWhile incl (passes kp) d)
-own-held-take-den incl kp d eh inv ow p ok fr ep Js {h} aH hr ea w lt =
-  take-row incl kp d inv p ok (HeldRow.g hr) h (BEx (EnvHeld.bound eh Js)) (ow p ok fr ep Js aH hr ea w lt)
+own-held-take-den incl kp d eh inv ow p ok fr ep Js {h} E hr ea w lt =
+  take-row incl kp d inv p ok (HeldRow.g hr) h (BEx (EnvHeld.bound eh Js)) (ow p ok fr ep Js E hr ea w lt)
 
 held-map : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (f : A → B) s → IH m ρ s → IH m ρ (map f s)
 held-map nothing  ρ f s hs@(ih h pl bg _ ow oh) = ih (λ env cs g eh → held-map-den f (⟦ elab ρ s ⟧ env) cs (h env cs g eh))

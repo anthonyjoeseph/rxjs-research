@@ -23,7 +23,7 @@ open import denotation.EmissionSet using (hot; enter; ⟦_⟧; DenEnv; approx; s
 open import simultaneous.SObs using (SObs; plain; lone; module Elaborate)
 open import simultaneous.Relations using (elaborated)
 open import simultaneous.Routed using (Shut; Held; Early; ExI; atI; pastI; HeldD)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; ok-step)
+open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; ok-step; ⊑-refl)
 open import simultaneous.Relabel using (same-mark; same-value)
 open import simultaneous.HeldWrap using (held-wrapped)
 open import simultaneous.HeldScan using (held-scan-at; Relabels)
@@ -40,7 +40,7 @@ open import simultaneous.InstEmit using (begin; stop; subscribed; completed; lan
 open import Data.Product using (Σ; _,_)
 open import Data.Unit using (⊤; tt)
 import denotation.Laws.ShowsJoin as SJ
-open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; FirstD; fresh-adm; IH; module Quiet; held-empty; held-of; ih; SendsD; quiet-sends; OwnD; ann-hot-end; OwnHD; HeldRow; row-sub; early-sub)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; FirstD; fresh-adm; IH; module Quiet; held-empty; held-of; ih; SendsD; quiet-sends; OwnD; end-hot; OwnHD; HeldRow; row-sub; early-sub; before-up)
 open import denotation.EmissionSet using () renaming (guard to d-guard; body to d-body)
 open import simultaneous.ReaderMoves using (off-world; sub-up; sub≢ix; reader-moves)
 open import denotation.Laws.Worlds using (InvAt; join; ⊑-inside)
@@ -269,10 +269,10 @@ own-flatMap m ρ op f s hs hf env cs g eh p ok fr ep =
 -- begin found there, and every run met up to the row, are the limit's too.
 own-lim : ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A) env cs → GoodEnv env → (eh : EnvHeld ρ env cs)
         → (∀ n → OwnD eh (approx n (elab ρ (defer l)) env)) → OwnD eh (⟦ elab ρ (defer l) ⟧ env)
-own-lim ρ l env cs g eh ows p ok fr ep Js aH w lt {y} hy ry lv x nx κ =
+own-lim ρ l env cs g eh ows p ok fr ep Js E w lt {y} hy ry lv x nx κ =
   let (N , ag) = reached (elab ρ (defer l)) env g p ok (entered-few (⟦ elab ρ (defer l) ⟧ env) p (λ {k} {e′} → dep {k = k} {e′ = e′} lv) x)
       a = ag N ℕP.≤-refl
-  in ows N p ok fr ep Js aH w lt hy ry lv (proj₁ (upto a (≼-refl {y})) x) nx
+  in ows N p ok fr ep Js E w lt hy ry lv (proj₁ (upto a (≼-refl {y})) x) nx
        λ (yb , b , yby , ybh , k) → κ (yb , proj₂ (upto a (≺→≼ {yb} {y} yby)) b , yby , ybh ,
              λ rs₁ rs₂ mt → k rs₁ rs₂ (run-ag a mt (upto-last (rs₁ L.++ rs₂) mt)))
   where
@@ -283,10 +283,10 @@ own-lim ρ l env cs g eh ows p ok fr ep Js aH w lt {y} hy ry lv x nx κ =
 
 own-held-lim : ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A) env cs → GoodEnv env → (eh : EnvHeld ρ env cs)
              → (∀ n → OwnHD eh (approx n (elab ρ (defer l)) env)) → OwnHD eh (⟦ elab ρ (defer l) ⟧ env)
-own-held-lim ρ l env cs g eh ows p ok fr ep Js aH hr ea w lt {y} hy ry lv x nx κ =
+own-held-lim ρ l env cs g eh ows p ok fr ep Js E hr ea w lt {y} hy ry lv x nx κ =
   let (N , ag) = reached (elab ρ (defer l)) env g p ok (entered-few (⟦ elab ρ (defer l) ⟧ env) p (λ {k} {e′} → dep {k = k} {e′ = e′} lv) x)
       a = ag N ℕP.≤-refl
-  in ows N p ok fr ep Js aH hr ea w lt hy ry lv (proj₁ (upto a (≼-refl {y})) x) nx
+  in ows N p ok fr ep Js E hr ea w lt hy ry lv (proj₁ (upto a (≼-refl {y})) x) nx
        λ (yb , b , yby , ybh , k) → κ (yb , proj₂ (upto a (≺→≼ {yb} {y} yby)) b , yby , ybh ,
              λ rs₁ rs₂ mt → k rs₁ rs₂ (run-ag a mt (upto-last (rs₁ L.++ rs₂) mt)))
   where
@@ -297,34 +297,34 @@ own-held-lim ρ l env cs g eh ows p ok fr ep Js aH hr ea w lt {y} hy ry lv x nx 
 -- The bottom approximant has no row.
 own-⊥ : ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs)
       → OwnD eh (approx zero (elab ρ (defer l)) env)
-own-⊥ ρ l env cs eh p ok fr ep Js aH w lt hy ry () (spin _ , _) nx κ
+own-⊥ ρ l env cs eh p ok fr ep Js E w lt hy ry () (spin _ , _) nx κ
 
 own-held-⊥ : ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs)
            → OwnHD eh (approx zero (elab ρ (defer l)) env)
-own-held-⊥ ρ l env cs eh p ok fr ep Js aH hr ea w lt hy ry () (spin _ , _) nx κ
+own-held-⊥ ρ l env cs eh p ok fr ep Js E hr ea w lt hy ry () (spin _ , _) nx κ
 
 -- A deferral's rows are its body's, one label down: a reader joined above
 -- one reads the body's world, or leads the deferral.
 own-next : ∀ n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A) (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs)
          → OwnD eh (approx n (elab ρ (Later.force l)) env) → OwnD eh (approx (suc n) (elab ρ (defer l)) env)
-own-next n ρ l env cs g eh ow p ok fr ep Js aH w lt hy ry () (d-guard , _) nx κ
-own-next n ρ l env cs g eh ow p ok fr ep Js {h} aH {e₁} w lt hy ry lv (d-body x , _) nx κ =
+own-next n ρ l env cs g eh ow p ok fr ep Js E w lt hy ry () (d-guard , _) nx κ
+own-next n ρ l env cs g eh ow p ok fr ep Js {h} E {e₁} w lt hy ry lv (d-body x , _) nx κ =
   [ (λ r → off-world (proj₁ ok) w lt (sub-up h p r sub≢ix))
-  , (λ w′ → ow (p ⊕ [ ix 1 ]) (ok-step p ok) (Adm.step (fresh-adm eh) ok fr plain-ix) (early-inst [ ix 1 ] ep) Js aH w′ lt hy
+  , (λ w′ → ow (p ⊕ [ ix 1 ]) (ok-step p ok) (Adm.step (fresh-adm eh) ok fr plain-ix) (early-inst [ ix 1 ] ep) Js E w′ lt hy
                (trans ry (sym (rootOf-ext p [ ix 1 ]))) lv x nx
-               λ (yb , b , yby , ybh , k) → κ (yb , DR.lift b , yby , ybh , λ rs₁ rs₂ mt → k rs₁ rs₂ (DR.back mt))) ]′
+               λ (yb , b , yby , ybh , k) → κ (yb , DR.lift b , yby , before-up eh {Hots env} {p} {p ⊕ [ ix 1 ]} 1 (λ q → q) (proj₂ ok) (⊑-refl _) ybh , λ rs₁ rs₂ mt → k rs₁ rs₂ (DR.back mt))) ]′
   (reader-moves (inW (InvAt.world (inv-approx n (elab ρ (Later.force l)) env g (p ⊕ [ ix 1 ]) (ok-step p ok)) x)) hy
-     λ hh le → proj₂ ok hh (join (inj₁ (ann-hot-end eh Js aH)) w lt) (⊑-inside le))
+     λ hh le → proj₂ ok hh (join (inj₁ (end-hot eh E)) w lt) (⊑-inside le))
   where module DR = DeferRun (approx n (elab ρ (Later.force l)) env) p
 
 own-held-next : ∀ n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A) (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs)
               → OwnHD eh (approx n (elab ρ (Later.force l)) env) → OwnHD eh (approx (suc n) (elab ρ (defer l)) env)
-own-held-next n ρ l env cs g eh ow p ok fr ep Js aH hr ea w lt hy ry () (d-guard , _) nx κ
-own-held-next n ρ l env cs g eh ow p ok fr ep Js {h} aH hr ea {e₁} w lt hy ry lv (d-body x , _) nx κ =
+own-held-next n ρ l env cs g eh ow p ok fr ep Js E hr ea w lt hy ry () (d-guard , _) nx κ
+own-held-next n ρ l env cs g eh ow p ok fr ep Js {h} E hr ea {e₁} w lt hy ry lv (d-body x , _) nx κ =
   [ (λ r → off-world (proj₁ ok) w lt (sub-up (HeldRow.g hr) p r sub≢ix))
-  , (λ w′ → ow (p ⊕ [ ix 1 ]) (ok-step p ok) (Adm.step (fresh-adm eh) ok fr plain-ix) (early-inst [ ix 1 ] ep) Js aH (row-sub [ ix 1 ] hr) (early-sub {hr = hr} [ ix 1 ] ea) w′ lt hy
+  , (λ w′ → ow (p ⊕ [ ix 1 ]) (ok-step p ok) (Adm.step (fresh-adm eh) ok fr plain-ix) (early-inst [ ix 1 ] ep) Js E (row-sub [ ix 1 ] hr) (early-sub {hr = hr} [ ix 1 ] ea) w′ lt hy
                (trans ry (sym (rootOf-ext p [ ix 1 ]))) lv x nx
-               λ (yb , b , yby , ybh , k) → κ (yb , DR.lift b , yby , ybh , λ rs₁ rs₂ mt → k rs₁ rs₂ (DR.back mt))) ]′
+               λ (yb , b , yby , ybh , k) → κ (yb , DR.lift b , yby , before-up eh {Hots env} {p} {p ⊕ [ ix 1 ]} 1 (λ q → q) (proj₂ ok) (⊑-refl _) ybh , λ rs₁ rs₂ mt → k rs₁ rs₂ (DR.back mt))) ]′
   (reader-moves (inW (InvAt.world (inv-approx n (elab ρ (Later.force l)) env g (p ⊕ [ ix 1 ]) (ok-step p ok)) x)) hy
      λ hh le → proj₂ ok hh (join (inj₁ (HeldRow.g-hot hr)) w lt) (⊑-inside le))
   where

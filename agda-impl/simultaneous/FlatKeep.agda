@@ -70,7 +70,7 @@ open import simultaneous.BeginRead using (module BeginRead)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.ReaderMoves using (off-world; sub≢ix; sub-up)
-open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; IH; Ann; Own; BEx; ann-hot-end; module Binds; KeptTo)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; IH; Ann; Own; BEx; ann-hot-end; module Binds; KeptTo; End)
 open import simultaneous.OwnKit using (drop-sub)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; react; combined; opening)
@@ -151,12 +151,12 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- NO LISTED SUBSCRIPTION LIES OVER A ROW UNDER A JOIN OF A BINDER'S
   -- END outside the binder's exemptions: one at or under the join would
   -- follow the flatMap's subscription, which it precedes, and one over the
-  -- end is clear of it (`EnvHeld.clear`).
-  own-cs-free : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
+  -- end is clear of it (`End.clear`).
+  own-cs-free : ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
               → Real (h ⊕ [ sub e₁ ]) → ∀ {y} → (h ⊕ [ sub e₁ ]) ⊑ y → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y → Nl.¬ Ex cs y
-  own-cs-free Js {h} aH {e₁} w lt rz {y} (zs , refl) nx ex =
-    let (c , ci , iy , rc) = find ex
-    in [ (λ cz → [ (λ ch → nx (exI-root (sym ryh) (EnvHeld.clear eh ci Js aH (⊑-inside ch , trans (sym ryh) rc))))
+  own-cs-free Js {h} E {e₁} w lt rz {y} (zs , refl) nx ex =
+    let (c , ci , iy , _) = find ex
+    in [ (λ cz → [ (λ ch → nx (exI-root (sym ryh) (End.clear E ci ch)))
                  , (λ cZ → past-join ci (subst (Z ⊑_) (sym cZ) (⊑-refl Z))) ]′ (⊑-snoc h cz))
        , past-join ci ]′ (⊑-cmp c Z (inside-⊑ _ _ iy) (zs , refl))
     where

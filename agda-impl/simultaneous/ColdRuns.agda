@@ -121,6 +121,31 @@ rise c (x ∷ xs) eq with rise (count c x) xs eq
 ...   | inj₁ refl = inj₁ (here refl)
 ...   | inj₂ r    = inj₂ r
 
+-- A count's name is the one it started under, or a begin's of it.
+name-step : ∀ {A} c (x : IE A) → proj₁ (count c x) ≡ proj₁ c ⊎ x ≡ instEmit (mark begin) (proj₁ (count c x))
+name-step (m , k) (instEmit (mark begin) n) with n ≟ᵖ m
+... | yes refl = inj₁ refl
+... | no _     = inj₂ refl
+name-step (m , k) (instEmit (mark stop) _)       = inj₁ refl
+name-step (m , k) (instEmit (mark over) _)       = inj₁ refl
+name-step (m , k) (instEmit (mark outerOpen) _)  = inj₁ refl
+name-step (m , k) (instEmit (mark outerClose) _) = inj₁ refl
+name-step (m , k) (instEmit (mark laneStart) _)  = inj₁ refl
+name-step (m , k) (instEmit (mark (laneDone _)) _) = inj₁ refl
+name-step (m , k) (instEmit (mark burstEnd) _)   = inj₁ refl
+name-step (m , k) (instEmit (mark outerDone) _)  = inj₁ refl
+name-step (m , k) (instEmit (mark subscribed) _) = inj₁ refl
+name-step (m , k) (instEmit (mark completed) _)  = inj₁ refl
+name-step (m , k) (instEmit (value _) _)         = inj₁ refl
+
+name-by : ∀ {A} c (xs : List (IE A)) → proj₁ (L.foldl count c xs) ≡ proj₁ c ⊎ instEmit (mark begin) (proj₁ (L.foldl count c xs)) ∈ xs
+name-by c []       = inj₁ refl
+name-by c (x ∷ xs) with name-by (count c x) xs
+... | inj₂ i = inj₂ (there i)
+... | inj₁ e with name-step c x
+...   | inj₁ e′ = inj₁ (trans e e′)
+...   | inj₂ bx = inj₂ (here (sym (trans bx (cong (λ n → instEmit (mark begin) n) (sym e)))))
+
 dec-open : ∀ (c : Routes) n → Dec (Σ ℕ λ k → c ≡ (n , suc k))
 dec-open (m , zero)  n = no λ { (_ , ()) }
 dec-open (m , suc k) n with m ≟ᵖ n

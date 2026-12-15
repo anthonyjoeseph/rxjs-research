@@ -42,10 +42,10 @@ open import simultaneous.Shut using (r₀)
 open import simultaneous.Counts using (idle-row)
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.Layers using (from≺; run-det; run-tail; run-after; run-row)
-open import simultaneous.HeldComb using (from-++)
+open import simultaneous.HeldComb using (from-++; from)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldJoin using (cnt-begin)
-open import simultaneous.HeldBase using (Bound; Ann)
+open import simultaneous.HeldBase using (Bound; Ann; Vis; v-value; v-end)
 open import simultaneous.HeldRead using (Rl; Src; s₀; ann-row; AnnEv; ann-just; ann-none)
 open import simultaneous.IdleAt using (module SrcLaws)
 open import simultaneous.ScanLive using (holds-at)
@@ -55,11 +55,6 @@ open import simultaneous.Prefixes using (prefix-ext)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; count; holds)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past)
-
--- What an annotated row past a lane can show: a value, or the end.
-data Vis {X : Set} : AIE X → Set where
-  v-value : ∀ {r a k} → Vis (r , just (instEmit (value a) k))
-  v-end   : ∀ {r} → Vis (r , nothing)
 
 -- Between a position and one below it: below it.
 between : ∀ {p q} zs → p ≺ q → q ≺ (p ⊕ zs) → Σ Path λ ws → q ≡ p ⊕ ws
@@ -428,3 +423,59 @@ module Holds {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
                           (trans (proj₂ (proj₂ ext)) (trans (cong (_++ _) eq) (trans (++-assoc r₁ r₂ _) (cong (r₁ ++_) ne))))
         in nz r₁ ws (subst (λ l → Met (Src b) (l ++ [ (g₀ , e) ])) pe mtr) z
               (subst (λ m → (yb , out (instEmit (mark begin) m)) ∈ r₁) (sym nm′) bi)
+
+  -- …AND AT AN ANNOTATED ROW OF THE LATER ROW ITSELF, when that row leaves
+  -- the count as it was: the count there is the one past every row before
+  -- it, which `Walk` reaches as in `ann-held`.
+  ann-held-at : ∀ {yf rf n yb ya a g₀ e}
+              → Ann b yf (out (rf , just (instEmit (mark begin) n))) → Rl yf yb → Src b yb (out (instEmit (mark begin) n))
+              → Ann b ya (out a) → yf ≼ ya → Rl ya g₀ → Src b g₀ e → yb ≺ g₀ → (∀ c → from c [ (g₀ , e) ] ≡ c)
+              → (∀ rs₁ rs₂ → Met (Src b) ((rs₁ ++ rs₂) ++ [ (g₀ , e) ]) → proj₂ (cnt rs₁) ≡ 0
+                  → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
+              → holds n (routes-past a) ≡ true
+  ann-held-at {yf} {rf} {n} {yb} {ya} {ra , ma} {g₀} {e} af fb sb aa fa ag sg ybg st nz
+    with ann-row b af | ann-row b aa
+  ... | pf , wf , _ , mtf , cf , lf , ann-just | pa , wa , ea , mta , ca , la , ea′
+    with src-one sb (proj₁ (run-row mtf (∈-++⁺ʳ pf (here refl)))) fb lf
+       | src-one sg (proj₁ (run-row mta (∈-++⁺ʳ pa (here refl)))) ag la
+  ... | refl | refl
+    with InvAt.func IS (proj₁ (run-row mta (∈-++⁺ʳ pa (here refl)))) sg
+  ... | refl
+    with in-order mtf mta lf la fa
+  ...   | [] , eM = ⊥-elim (≺-irrefl {g₀} (subst (_≺ g₀) (sym (cong proj₁ (∷ʳ-injectiveʳ pa pf (trans eM (++-identityʳ _))))) ybg))
+  ...   | u ∷ us , eM =
+    subst (λ r → holds n r ≡ true) (sym (trans (past-cnt {pre = pa} {w = g₀} ca ea′) (trans (from-++ r₀ pa [ (g₀ , e) ]) (st (cnt pa)))))
+      (subst (λ l → holds n (cnt l) ≡ true) (sym pe)
+        (Walk.walk {n = n} {q = yb} mta fin Rf M (cong (_++ [ (g₀ , e) ]) pe) (∈-++⁺ʳ pf (here refl)) hRf))
+    where
+      Rf = pf ++ [ (yb , out (instEmit (mark begin) n)) ]
+
+      hRf : holds n (cnt Rf) ≡ true
+      hRf = let (k , ce) = beg-open {X} rf n
+            in subst (λ c → holds n c ≡ true) (trans (sym ce) (past-cnt {pre = pf} {w = yb} cf ann-just)) (holds-suc n k)
+
+      M : List Row
+      M = proj₁ (init-cut pa {ys = Rf} {z = u} {zs = us} eM)
+
+      pe : pa ≡ Rf ++ M
+      pe = proj₂ (init-cut pa {ys = Rf} {z = u} {zs = us} eM)
+
+      fin : ∀ r₁ r₂ → pa ++ [ (g₀ , e) ] ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0 → proj₁ (cnt r₁) ≡ n
+          → (yb , out (instEmit (mark begin) n)) ∈ r₁ → ⊥
+      fin r₁ (v ∷ vs) eq z nm′ bi =
+        let (ws , pw) = init-cut pa {ys = r₁} {z = v} {zs = vs} eq
+        in nz r₁ ws (subst (λ l → Met (Src b) (l ++ [ (g₀ , e) ])) pw mta) z
+              (subst (λ m → (yb , out (instEmit (mark begin) m)) ∈ r₁) (sym nm′) bi)
+      fin r₁ [] eq z nm′ bi with ∈-++⁻ pa (subst ((yb , out (instEmit (mark begin) n)) ∈_) (sym (trans eq (++-identityʳ r₁))) bi)
+      ... | inj₂ (here e′) = ≺-irrefl {g₀} (subst (_≺ g₀) (cong proj₁ e′) ybg)
+      ... | inj₁ i = nz pa [] (subst (λ l → Met (Src b) (l ++ [ (g₀ , e) ])) (sym (++-identityʳ pa)) mta) z′
+                       (subst (λ m → (yb , out (instEmit (mark begin) m)) ∈ pa) (sym nm″) i)
+        where
+          same : cnt r₁ ≡ cnt pa
+          same = trans (cong cnt (sym (trans eq (++-identityʳ r₁)))) (trans (from-++ r₀ pa [ (g₀ , e) ]) (st (cnt pa)))
+
+          z′ : proj₂ (cnt pa) ≡ 0
+          z′ = trans (cong proj₂ (sym same)) z
+
+          nm″ : proj₁ (cnt pa) ≡ n
+          nm″ = trans (cong proj₁ (sym same)) nm′

@@ -72,7 +72,7 @@ open import simultaneous.FlatSim using (routed)
 open import simultaneous.TimerFirst using (name-eq; inst-name)
 open import simultaneous.HeldRead using (nameOf-rl)
 open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; exI-at; IH; Bound; Ann; Rows; Outside; ann-hot-end; root-inst; FirstD; fresh-adm)
-open import simultaneous.HeldBase using (SendsD; echo-sort; FitsS; s-skip; s-pin; Binders; module Binds)
+open import simultaneous.HeldBase using (SendsD; echo-sort; FitsS; s-skip; s-pin; Binders; module Binds; End)
 open import simultaneous.Sends using (shape; ashape; NoWrap; own-clear; OwnRow; own-in; Sort)
 open import denotation.Laws.Worlds using (inW; step; join; plain-ix; plain-last; ⊑-snoc; ⊑-refl; W⁼) renaming (here to here⁼)
 open import simultaneous.HeldConnEv using (module FlatHots; shows-ev)
@@ -207,6 +207,11 @@ eh-there : ∀ {Γ Δ X} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y ∈ Δ} {env
          → EnvHeld (λ i → there (ρ i)) (hot t ∷ env) cs
 eh-there t eh = record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; worlds = EnvHeld.worlds eh ; outside = EnvHeld.outside eh
                        ; sends = EnvHeld.sends eh ; first = EnvHeld.first eh ; clear = EnvHeld.clear eh }
+
+-- An end, read past one more hot.
+end-there : ∀ {Γ Δ X} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y ∈ Δ} {env : DenEnv Δ} {cs} (t : EmissionSet X) {eh : EnvHeld ρ env cs} {Y} {Js : Y ∈ Γ} {h}
+          → End eh Js h → End (eh-there t eh) Js h
+end-there t E = record { K = End.K E ; ends = End.ends E ; clear = End.clear E ; via = End.via E }
 
 -- THE TRIGGER KEEPS ITS SOURCE'S FIRST BEGINS: its visible rows are its
 -- second lane's, the source, subscribed in the share's own instant.
