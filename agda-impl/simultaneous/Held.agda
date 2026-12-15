@@ -322,7 +322,7 @@ own-held-next : ∀ n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ �
 own-held-next n ρ l env cs g eh ow p ok fr ep Js E hr ea w lt hy ry () (d-guard , _) nx κ
 own-held-next n ρ l env cs g eh ow p ok fr ep Js {h} E hr ea {e₁} w lt hy ry lv (d-body x , _) nx κ =
   [ (λ r → off-world (proj₁ ok) w lt (sub-up (HeldRow.g hr) p r sub≢ix))
-  , (λ w′ → ow (p ⊕ [ ix 1 ]) (ok-step p ok) (Adm.step (fresh-adm eh) ok fr plain-ix) (early-inst [ ix 1 ] ep) Js E (row-sub [ ix 1 ] hr) (early-sub {hr = hr} [ ix 1 ] ea) w′ lt hy
+  , (λ w′ → ow (p ⊕ [ ix 1 ]) (ok-step p ok) (Adm.step (fresh-adm eh) ok fr plain-ix) (early-inst [ ix 1 ] ep) Js E (row-sub [ ix 1 ] hr) (early-sub {hr = hr} {S = p} [ ix 1 ] ea) w′ lt hy
                (trans ry (sym (rootOf-ext p [ ix 1 ]))) lv x nx
                λ (yb , b , yby , ybh , k) → κ (yb , DR.lift b , yby , before-up eh {Hots env} {p} {p ⊕ [ ix 1 ]} 1 (λ q → q) (proj₂ ok) (⊑-refl _) ybh , λ rs₁ rs₂ mt → k rs₁ rs₂ (DR.back mt))) ]′
   (reader-moves (inW (InvAt.world (inv-approx n (elab ρ (Later.force l)) env g (p ⊕ [ ix 1 ]) (ok-step p ok)) x)) hy

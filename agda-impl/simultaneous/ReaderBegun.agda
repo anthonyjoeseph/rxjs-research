@@ -377,7 +377,7 @@ module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
           → Nl.¬ Nl.¬ Begins eh p T′ y end h
   own-end same {c} ce pc refl refl refl ry nx κ =
     read-own ce pc (trans (sym (rootOf-ext c [ sub p ])) ry) (nx-cov b p ng ce nx) λ (yb , xb , yby , ybc , iq) →
-      κ (yb , xb , yby , inj₁ ybc , λ rs₁ rs₂ mt _ zc bi →
+      κ (yb , xb , yby , inj₁ ybc , λ rs₁ rs₂ mt zc bi →
            Reader.keeps-read b p (apart-at (proj₁ fr) i) ep (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok)
              rs₁ rs₂ mt lv-end zc bi (trans (rootOf-ext c [ sub p ]) (sym iq)) nx)
 
@@ -521,7 +521,7 @@ module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
     read-own ce pc rc (kept-cov b p ng sw sy ysw ks) λ (yb , xb , yby , ybc , _) → κ (yb , xb , yby , inj₁ ybc , kb xb)
     where
       yw : Rl (c ⊕ [ sub p ]) w
-      yw = Rl-trans ([ sub p ] , refl) (zs , sym eq)
+      yw = Rl-trans ([ sub p ] , refl) (zs , eq)
 
       kb : ∀ {yb} → T′ yb (out (instEmit (mark begin) (nameOf (c ⊕ [ sub p ])))) → KeptTo T′ yb (c ⊕ [ sub p ]) end
       kb tb = Reader.keep-late b p ng ep (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok) sw sy ks np yw lv-end
@@ -534,7 +534,7 @@ module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
   kept-end .i same {c} ce pc rc ty o κ =
     let (w , (zs , eq) , sw) = ann-end b ce
         wc : w ⊑ c
-        wc = zs , sym eq
+        wc = zs , eq
     in o wc sw λ (ys , sy , ysw , ks) →
          ¬¬-excluded-middle {A = p ≺ ys} λ
            { (Nl.yes pr) → src-ann b sy λ (r , aa) →
@@ -551,6 +551,11 @@ module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
       hb : BH h
       hb = binder Γ BR K (end , ann-proper (EnvHeld.bound eh K) aH tt)
 
+      end-via : _ → SameIx i K → ∀ {c y} → Ann b c end → p ≺ c → h ≡ c → e₁ ≡ p → y ≡ c ⊕ [ sub p ] → rootOf y ≡ rootOf p → T′ y end
+              → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y → Nl.¬ Nl.¬ Begins eh p T′ y end h
+      end-via (inj₁ f) sm ce pc hc ep′ yc ry′ _ nx″ = own-end sm ce pc hc ep′ yc ry′ (λ x → nx″ (f x))
+      end-via (inj₂ o) sm {c} ce pc refl refl refl ry′ ty _ = kept-end K sm ce pc (trans (sym (rootOf-ext c [ sub p ])) ry′) ty o
+
       row : ∀ {y e} → (h ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf p → Leaves e → T′ y e → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
           → Nl.¬ Nl.¬ Begins eh p T′ y e h
       row hz ry lv-end ty′ nx′ with read-end-at b p ty′
@@ -558,7 +563,7 @@ module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
       ... | inj₁ (c , ce , pc , refl) with ⊑-snoc c hz
       ...   | inj₁ hc = ⊥-elim (above K aH w lt (ann-hot-end eh i ce) hc)
       ...   | inj₂ eq = end-via (End.via E) (same-at K ce tt (subst (λ z → Ann (EnvHeld.bound eh K) z end) (⊕-injˡ h c eq) aH) tt) ce pc
-                          (⊕-injˡ h c eq) (same-sub eq) ry ty′ nx′
+                          (⊕-injˡ h c eq) (same-sub eq) refl ry ty′ nx′
       row hz ry (lv-out sx) ty′ nx′ with read-at b p ty′
       ... | q₁ , r , me , aq , pq , yq , how with ⊑-cmp (h ⊕ [ sub e₁ ]) (q₁ ⊕ [ sub p ]) hz yq
       ...   | inj₂ qh = ⊥-elim ([ (λ qh′ → no (ann-hot eh i aq) pq hb qh′)
@@ -568,10 +573,6 @@ module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
                                  , (λ eq → let aH′ = subst (λ z → Ann (EnvHeld.bound eh K) z end) (⊕-injˡ h q₁ eq) aH in clash (same-at K aq tt aH′ tt) aq aH′)
                                  ]′ (⊑-snoc q₁ hq))
 
-      end-via : _ → SameIx i K → ∀ {c y} → Ann b c end → p ≺ c → h ≡ c → e₁ ≡ p → y ≡ c ⊕ [ sub p ] → rootOf y ≡ rootOf p → T′ y end
-              → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y → Nl.¬ Nl.¬ Begins eh p T′ y end h
-      end-via (inj₁ f) sm ce pc hc ep′ yc ry′ _ nx″ = own-end sm ce pc hc ep′ yc ry′ (λ x → nx″ (f x))
-      end-via (inj₂ o) sm {c} ce pc refl refl refl ry′ ty _ = kept-end K sm ce pc (trans (sym (rootOf-ext c [ sub p ])) ry′) ty o
 
   -- A JOIN OF A HELD ROW THE READER LEAVES UNDER is its own join of
   -- its binder's row there: a hot row lies under no join of its world,
