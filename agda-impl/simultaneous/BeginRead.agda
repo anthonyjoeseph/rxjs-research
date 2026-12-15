@@ -37,6 +37,8 @@ open import denotation.Laws.Truth using (instant-⊕)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; W; _⊑_; ⊑-refl; ⊑-trans; ⊑-snoc⁺; ⊑-≼; ⊑-inside; ⊕-assoc;
   Real; real-init; real-last; world-after; world-after⁼)
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≺-≼-≺; ≼-antisym)
+open import denotation.Laws.Modulus using (≺-irrefl)
+open import simultaneous.HeldBase using (module OffAt; f-begin)
 open import simultaneous.SObs using (lone; module Elaborate; outerB; laneB; closeB)
 open import simultaneous.InstEmit using (Mark; instEmit; mark; value; begin; completed; laneDone; outerDone; outerOpen)
 open import simultaneous.Routed using (Held; Routing; Early; Placed; ExI; atI; pastI; nm; name-inst)
@@ -482,25 +484,19 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   lt-outer (Any.here _)  (Any.there _) _          = tt
   lt-outer (Any.there i) (Any.there k) (ℕ.s≤s lt) = lt-outer i k lt
 
-  -- UNDER A BINDER'S QUIET ROW OF A TIMER BINDER'S INSTANT EVERY BINDER
-  -- ROW FITS ITS KIND: no binder in scope subscribed under it, the row's
-  -- instant not being exempt; a binder bound inside echoes it
-  -- (`echo-of`); one bound outside has its rows outside the row's world;
-  -- and the row's own binder keeps its silence (`quiet-own`).
-  quiet-under : ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-               → ∀ {Y} (Js : Y ∈ Γ) {y e′} → Proper (Ann (EnvHeld.bound eh Js)) y e′ → (sl : Quiet e′) → instant y ≡ cascade t e l
-               → ∀ {q} → y ⊑ q → ¬ ExI cs′ q → ∀ {y′} → Binders Γ (Off (λ j → Ann (EnvHeld.bound eh j)) (kq sl) y) y′ → ⊥
-  quiet-under J w Js {y} {e′} pr sl iy {q} yq nq ob =
-    let (_ , k , (e₀ , a₀ , yy , nf)) = in-binders Γ (Off (λ j → Ann (EnvHeld.bound eh j)) (kq sl) y) ob
-    in nf (quiet k a₀ yy)
+  -- UNDER A BINDER'S ROW NO BINDER SUBSCRIBED UNDER, WHOSE OWN BINDER'S
+  -- ROWS BELOW IT FIT A KIND, EVERY BINDER ROW FITS THAT KIND: a binder
+  -- bound inside echoes it (`echo-of`); one bound outside has its rows
+  -- outside the row's world.
+  under-fits : ∀ (κ : Kind) {Y} (Js : Y ∈ Γ) {y e′} → Proper (Ann (EnvHeld.bound eh Js)) y e′
+             → (∀ {Z} (k : Z ∈ Γ) → ¬ (y ⊑ Bound.at (EnvHeld.bound eh k)))
+             → (∀ {y′ e₀} → Ann (EnvHeld.bound eh Js) y′ e₀ → y ⊑ y′ → Fits κ e₀)
+             → ∀ {y′} → Binders Γ (Off (λ j → Ann (EnvHeld.bound eh j)) κ y) y′ → ⊥
+  under-fits κ Js {y} {e′} pr not-at own₀ ob =
+    let (_ , k , (e₀ , a₀ , yy , nf)) = in-binders Γ (Off (λ j → Ann (EnvHeld.bound eh j)) κ y) ob
+    in nf (fit k a₀ yy)
     where
       bJs = EnvHeld.bound eh Js
-
-      -- No binder in scope subscribed under the row.
-      not-at : ∀ {Z} (k : Z ∈ Γ) → ¬ (y ⊑ Bound.at (EnvHeld.bound eh k))
-      not-at k ya = nq (mem-exI {P ∷ p₀₀ ∷ p₀ ∷ c ∷ p ∷ cs} (Any.there (Any.there (Any.there (Any.there (Any.there
-                          (Bound.under (EnvHeld.bound eh k) (Any.here refl)))))))
-                          (trans (instant-⊑ yq) (sym (instant-⊑ ya))))
 
       -- No binder bound outside the row's has a row at or below it.
       outer-off : ∀ {Z} (k : Z ∈ Γ) → pos Js ℕ.< pos k → ∀ {y′ e₀} → Ann (EnvHeld.bound eh k) y′ e₀ → Visible e₀ → y ⊑ y′ → ⊥
@@ -509,29 +505,63 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
             wy = w-in (inW (step here plain-ix)) (w-map (EnvHeld.outside eh Js) (EnvHeld.worlds eh Js (proj₁ pr)))
         in proj₂ (Bound.ok bJs) (EnvHeld.outside eh Js hb) wy (⊑-inside yy)
 
-      quiet : ∀ {Z} (k : Z ∈ Γ) {y′ e₀} → Ann (EnvHeld.bound eh k) y′ e₀ → y ⊑ y′ → Fits (kq sl) e₀
-      quiet = outer-ind (λ k → ∀ {y′ e₀} → Ann (EnvHeld.bound eh k) y′ e₀ → y ⊑ y′ → Fits (kq sl) e₀) step-k
+      fit : ∀ {Z} (k : Z ∈ Γ) {y′ e₀} → Ann (EnvHeld.bound eh k) y′ e₀ → y ⊑ y′ → Fits κ e₀
+      fit = outer-ind (λ k → ∀ {y′ e₀} → Ann (EnvHeld.bound eh k) y′ e₀ → y ⊑ y′ → Fits κ e₀) step-k
         where
-          own : ∀ {Z} {k : Z ∈ Γ} → SameIx k Js → ∀ {y′ e₀} → Ann (EnvHeld.bound eh k) y′ e₀ → y ⊑ y′ → Fits (kq sl) e₀
-          own same = quiet-own Js pr sl
+          own : ∀ {Z} {k : Z ∈ Γ} → SameIx k Js → ∀ {y′ e₀} → Ann (EnvHeld.bound eh k) y′ e₀ → y ⊑ y′ → Fits κ e₀
+          own same = own₀
 
-          step-k : ∀ {Z} (k : Z ∈ Γ) → (∀ {Z′} (k′ : Z′ ∈ Γ) → Outer k k′ → ∀ {y′ e₀} → Ann (EnvHeld.bound eh k′) y′ e₀ → y ⊑ y′ → Fits (kq sl) e₀)
-                 → ∀ {y′ e₀} → Ann (EnvHeld.bound eh k) y′ e₀ → y ⊑ y′ → Fits (kq sl) e₀
+          echo : ∀ {Z} (k : Z ∈ Γ) → (∀ {Z′} (k′ : Z′ ∈ Γ) → Outer k k′ → ∀ {y′ e₀} → Ann (EnvHeld.bound eh k′) y′ e₀ → y ⊑ y′ → Fits κ e₀)
+               → pos k ℕ.< pos Js → ∀ {y′ e₀} → Ann (EnvHeld.bound eh k) y′ e₀ → y ⊑ y′ → Fits κ e₀
+          echo k ih lt a₀ yy = echo-of eh k κ (outside-of Γ (λ j → Rows (EnvHeld.bound eh j)) k Js lt (e′ , pr)) (not-at k)
+                                 (λ o → let (_ , k′ , lt′ , (_ , a₁ , h₁ , nf₁)) = outside-at Γ (Off (λ j → Ann (EnvHeld.bound eh j)) κ y) k o
+                                        in nf₁ (ih k′ (lt-outer k k′ lt′) a₁ h₁)) a₀ yy
+
+          step-k : ∀ {Z} (k : Z ∈ Γ) → (∀ {Z′} (k′ : Z′ ∈ Γ) → Outer k k′ → ∀ {y′ e₀} → Ann (EnvHeld.bound eh k′) y′ e₀ → y ⊑ y′ → Fits κ e₀)
+                 → ∀ {y′ e₀} → Ann (EnvHeld.bound eh k) y′ e₀ → y ⊑ y′ → Fits κ e₀
           step-k k ih {e₀ = skip}  _ _ = f-skip
           step-k k ih {e₀ = pin _} _ _ = f-pin
           step-k k ih {e₀ = out x} a₀ yy with ℕP.<-cmp (pos k) (pos Js)
-          ... | tri< lt _ _ = echo-of eh k (kq sl) (outside-of Γ (λ j → Rows (EnvHeld.bound eh j)) k Js lt (e′ , pr)) (not-at k)
-                                (λ o → let (_ , k′ , lt′ , (_ , a₁ , h₁ , nf₁)) = outside-at Γ (Off (λ j → Ann (EnvHeld.bound eh j)) (kq sl) y) k o
-                                       in nf₁ (ih k′ (lt-outer k k′ lt′) a₁ h₁)) a₀ yy
+          ... | tri< lt _ _ = echo k ih lt a₀ yy
           ... | tri≈ _ eq _ = own (pos-inj k Js eq) a₀ yy
           ... | tri> _ _ gt = ⊥-elim (outer-off k gt a₀ tt yy)
           step-k k ih {e₀ = end} a₀ yy with ℕP.<-cmp (pos k) (pos Js)
-          ... | tri< lt _ _ = echo-of eh k (kq sl) (outside-of Γ (λ j → Rows (EnvHeld.bound eh j)) k Js lt (e′ , pr)) (not-at k)
-                                (λ o → let (_ , k′ , lt′ , (_ , a₁ , h₁ , nf₁)) = outside-at Γ (Off (λ j → Ann (EnvHeld.bound eh j)) (kq sl) y) k o
-                                       in nf₁ (ih k′ (lt-outer k k′ lt′) a₁ h₁)) a₀ yy
+          ... | tri< lt _ _ = echo k ih lt a₀ yy
           ... | tri≈ _ eq _ = own (pos-inj k Js eq) a₀ yy
           ... | tri> _ _ gt = ⊥-elim (outer-off k gt a₀ tt yy)
 
+  -- UNDER A BINDER'S QUIET ROW OF A TIMER BINDER'S INSTANT EVERY BINDER
+  -- ROW FITS ITS KIND: no binder in scope subscribed under it, the row's
+  -- instant not being exempt, and the row's own binder keeps its silence
+  -- (`quiet-own`).
+  quiet-under : ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
+               → ∀ {Y} (Js : Y ∈ Γ) {y e′} → Proper (Ann (EnvHeld.bound eh Js)) y e′ → (sl : Quiet e′) → instant y ≡ cascade t e l
+               → ∀ {q} → y ⊑ q → ¬ ExI cs′ q → ∀ {y′} → Binders Γ (Off (λ j → Ann (EnvHeld.bound eh j)) (kq sl) y) y′ → ⊥
+  quiet-under J w Js {y} {e′} pr sl iy {q} yq nq = under-fits (kq sl) Js pr not-at (quiet-own Js pr sl)
+    where
+      not-at : ∀ {Z} (k : Z ∈ Γ) → ¬ (y ⊑ Bound.at (EnvHeld.bound eh k))
+      not-at k ya = nq (mem-exI {P ∷ p₀₀ ∷ p₀ ∷ c ∷ p ∷ cs} (Any.there (Any.there (Any.there (Any.there (Any.there
+                          (Bound.under (EnvHeld.bound eh k) (Any.here refl)))))))
+                          (trans (instant-⊑ yq) (sym (instant-⊑ ya))))
+
+  -- A BINDER'S OWN ROWS UNDER ITS OWN BEGIN ARE THAT BEGIN: none lies
+  -- strictly under another (`InvAt.flat`).
+  begin-own : ∀ {Y} (Js : Y ∈ Γ) {y r n} → Ann (EnvHeld.bound eh Js) y (out (r , just (instEmit (mark begin) n)))
+            → ∀ {y′ e₀} → Ann (EnvHeld.bound eh Js) y′ e₀ → y ⊑ y′ → Fits (Kind.begins n) e₀
+  begin-own Js {y} a a₀ ([] , eq) =
+    subst (Fits (Kind.begins _)) (InvAt.func (AnnRun.IA (EnvHeld.bound eh Js)) a
+      (subst (λ z → Ann (EnvHeld.bound eh Js) z _) (trans eq (⊕-identityʳ y)) a₀)) f-begin
+  begin-own Js a a₀ (_ ∷ _ , eq) =
+    ⊥-elim (InvAt.flat (AnnRun.IA (EnvHeld.bound eh Js)) a (subst (λ z → Ann (EnvHeld.bound eh Js) z _) eq a₀))
+
+  -- UNDER A BINDER'S BEGIN PAST THE FLAT'S SUBSCRIPTION EVERY BINDER ROW
+  -- FITS THE BEGIN'S KIND: every binder subscribed before the flat did.
+  begin-under : ∀ {Y} (Js : Y ∈ Γ) {y r n} → Proper (Ann (EnvHeld.bound eh Js)) y (out (r , just (instEmit (mark begin) n))) → p ≺ y
+              → ∀ {y′} → Binders Γ (Off (λ j → Ann (EnvHeld.bound eh j)) (Kind.begins n) y) y′ → ⊥
+  begin-under Js {y} pr py = under-fits (Kind.begins _) Js pr not-at (begin-own Js (proj₁ pr))
+    where
+      not-at : ∀ {Z} (k : Z ∈ Γ) → ¬ (y ⊑ Bound.at (EnvHeld.bound eh k))
+      not-at k ya = ≺-irrefl {p} (≺-trans {p} {Bound.at (EnvHeld.bound eh k)} {p} (≺-≼-≺ {p} {y} {Bound.at (EnvHeld.bound eh k)} py (⊑-≼ ya)) (OffAt.fresh-at eh fr k))
 
   -- No binder row is a row of the scan.
   m-not-bh : ∀ {q e₀ h} → M q e₀ → BH h → h ≡ q → ⊥

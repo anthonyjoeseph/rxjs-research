@@ -108,7 +108,10 @@ open import simultaneous.HeldJoin using (j-late; j-part; j-read; module Past; Si
 open import Data.List.Properties using (++-identityʳ)
 open import denotation.EmissionSet using (heard; LaneOf; Ended)
 open import denotation.Laws.Modulus using (≼-refl)
-open import simultaneous.HeldRead using (RD; Rl; Src; Under; body; read-end; read-row; s₀; z₀)
+open import simultaneous.HeldRead using (RD; Rl; Under; body; read-end; read-row; z₀)
+open import simultaneous.HeldBase using (Src; s₀)
+open import simultaneous.HeldBase using (Off₁; each-all)
+open import denotation.EmissionSet using (Proper)
 open import simultaneous.LiveRuns using (pre-noend)
 open import simultaneous.HeldShow using (read-shows)
 open import simultaneous.HeldBase using (ACarried; ac-out; ac-end; root-inst) renaming (sandwich to inst-sandwich)
@@ -815,16 +818,22 @@ module ReadPlaced {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {en
   vis a-value = tt
   vis a-end   = tt
 
-  hy : ∀ {q e} → Ann b q e → AShown e → Hots env q
-  hy a sh = hots-at env (ρ (∈-map⁺ AIE i)) (Bound.is b) (a , λ ce cq → pinby-vis (vis sh) (InvAt.quiet IB ce a cq))
+  pr : ∀ {q e} → Ann b q e → AShown e → Proper (Ann b) q e
+  pr a sh = a , λ ce cq → pinby-vis (vis sh) (InvAt.quiet IB ce a cq)
     where
       IB = inv-ev (Bound.m b) (annotate (Bound.src b)) (Bound.env b) (Bound.good b) (Bound.at b ⊕ [ ix 1 ]) (ok-step (Bound.at b) (Bound.ok b))
+
+  hy : ∀ {q e} → Ann b q e → AShown e → Hots env q
+  hy a sh = hots-at env (ρ (∈-map⁺ AIE i)) (Bound.is b) (pr a sh)
 
   joined : ∀ {q₁ e} → Ann b q₁ e → AShown e → p ≺ q₁ → ∀ ws → Fresh eh ((q₁ ⊕ [ sub p ]) ⊕ ws)
   joined {q₁} a sh pq ws = apart-all (λ j → off j) , (λ {c} ci → ≺-trans {c} {p} {(q₁ ⊕ [ sub p ]) ⊕ ws} (proj₁ (proj₂ fr) ci) (≺-trans {p} {q₁} {(q₁ ⊕ [ sub p ]) ⊕ ws} pq lt))
                         , clear-pre eh (q₁ ⊕ [ sub p ]) ws (clear-world eh ok (proj₁ (proj₂ (proj₂ fr))) (inW w))
-                        , OffAt.src-ext eh (OffAt.src-by eh (proj₂ (proj₂ (proj₂ fr)))) (λ k → ≺-trans {Bound.at (EnvHeld.bound eh k)} {p} {q₁ ⊕ [ sub p ]} (OffAt.fresh-at eh fr k) (≺-trans {p} {q₁} {q₁ ⊕ [ sub p ]} pq (≺-ext q₁ []))) ws
+                        , OffAt.off-ext eh (o₁ , OffAt.above-snoc eh (each-all λ k {yb} {x} → EnvHeld.above eh k i (_ , pr a sh) {yb} {x}) o₁)
+                            (λ k → ≺-trans {Bound.at (EnvHeld.bound eh k)} {p} {q₁ ⊕ [ sub p ]} (OffAt.fresh-at eh fr k) (≺-trans {p} {q₁} {q₁ ⊕ [ sub p ]} pq (≺-ext q₁ []))) ws
     where
+      o₁ : Off₁ eh (q₁ ⊕ [ sub p ])
+      o₁ = OffAt.src-by eh (proj₁ (proj₂ (proj₂ (proj₂ fr))))
       lt : q₁ ≺ ((q₁ ⊕ [ sub p ]) ⊕ ws)
       lt = subst (q₁ ≺_) (sym (⊕-assoc q₁ [ sub p ] ws)) (≺-ext q₁ ws)
       w : W (Hots env) p (q₁ ⊕ [ sub p ])

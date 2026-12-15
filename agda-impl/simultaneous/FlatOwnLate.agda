@@ -235,24 +235,24 @@ module OwnLate  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   -- NO OUTER VALUE LIES AT OR UNDER A BEGIN OF A HELD ROW'S SOURCE, nor
   -- the begin under the value: the begin's annotation is a binder row
   -- (`src-ann`), and no binder row lies under a row of the outer.
-  begin-apart : ∀ {h} (hr : HeldRow eh p h) → ∀ {yb nb r a n} → HeldRow.Sk hr yb (out (instEmit (mark begin) nb))
+  begin-apart : ∀ {h} (hr : HeldRow eh p h) → ∀ {yb nb r a n} → HeldRow.Sk hr yb (out (instEmit (mark begin) nb)) → p ≺ yb
               → σ₁ r (out (instEmit (value a) n)) → yb ⊑ r ⊎ r ⊑ yb → ⊥
-  begin-apart hr sy σr (inj₁ yr) = begin-over (HeldRow.k hr) sy σr yr
-  begin-apart hr {yb} {r = r} sy σr (inj₂ ry) =
+  begin-apart hr sy py σr (inj₁ yr) = begin-over (HeldRow.k hr) sy py σr yr
+  begin-apart hr {yb} {r = r} sy _ σr (inj₂ ry) =
     src-ann (HeldRow.Bk hr) sy λ (_ , an) → off-σ₁ʰ σr (ann-hot eh (HeldRow.k hr) an) (⊑-trans {r} ry (⊑-snoc⁺ yb))
 
   -- A VALUE AT OR OVER A SUBSCRIPTION PAST A HELD SOURCE'S BEGIN OPENS
   -- PAST ALL OF THE BEGIN: the begin lies at or before the subscription,
   -- and neither over nor under the value (`begin-apart`).
-  late-prior : ∀ {h} (hr : HeldRow eh p h) → ∀ {yb nb r a n} → HeldRow.Sk hr yb (out (instEmit (mark begin) nb))
+  late-prior : ∀ {h} (hr : HeldRow eh p h) → ∀ {yb nb r a n} → HeldRow.Sk hr yb (out (instEmit (mark begin) nb)) → p ≺ yb
              → σ₁ r (out (instEmit (value a) n)) → ∀ {s} → r ⊑ s → Nl.¬ Prior s yb → Nl.¬ Nl.¬ Prior yb (r ⊕ [ sub OS.J ])
-  late-prior hr {yb} {r = r} sy σr {s} rs np κ =
+  late-prior hr {yb} {r = r} sy pyb σr {s} rs np κ =
     np λ zs → decidable-stable (T? ((s ⊕ zs) <ᵖ yb)) λ nz → κ (λ ws → past-sub (ws , refl) (yu rz (ys zs nz)) ny)
     where
       u = r ⊕ [ sub OS.J ]
 
       apart : yb ⊑ r ⊎ r ⊑ yb → ⊥
-      apart = begin-apart hr sy σr
+      apart = begin-apart hr sy pyb σr
 
       ys : ∀ zs → Nl.¬ ((s ⊕ zs) ≺ yb) → yb ≼ (s ⊕ zs)
       ys zs nz = [ (λ le → le) , (λ lt′ → ⊥-elim (nz lt′)) ]′ (≼-or-≻ yb (s ⊕ zs))
@@ -325,7 +325,7 @@ module OwnLate  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     outer-owns Js E hr ep′ w lt σr rr npr rZ (λ ex → nx (exI-root rq ex)) λ where
      (inj₂ xe) → seated-exempt hr sy py np σr rs xe
      (inj₁ (yo , to , yor , yoh , kp)) →
-        late-prior hr sy σr rs np λ pu →
+        late-prior hr sy (subst (_≺ yb) (⊕-identityʳ p) (py [])) σr rs np λ pu →
        let σyo : σ₁ yo (out (instEmit (mark begin) (nameOf r)))
            σyo = to , λ {c′} ce → ≼-trans {yo} {r} {c′} (≺→≼ {yo} {r} yor) (proj₂ σr ce)
            bz : (yo ⊕ [ sub OS.J ]) ≺ u

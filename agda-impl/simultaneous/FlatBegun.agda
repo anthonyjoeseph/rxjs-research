@@ -73,6 +73,7 @@ open import simultaneous.TimerFirst using (name-eq; inst-name)
 open import simultaneous.HeldRead using (nameOf-rl)
 open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; exI-at; IH; Bound; Ann; Rows; Outside; ann-hot-end; root-inst; FirstD; fresh-adm)
 open import simultaneous.HeldBase using (SendsD; echo-sort; FitsS; s-skip; s-pin; Binders; module Binds; End)
+open import simultaneous.HeldBase using (UnlistedAt; UnlistedD; listed-ext)
 open import simultaneous.Sends using (shape; ashape; NoWrap; own-clear; OwnRow; own-in; Sort)
 open import denotation.Laws.Worlds using (inW; step; join; plain-ix; plain-last; ⊑-snoc; ⊑-refl; W⁼) renaming (here to here⁼)
 open import simultaneous.HeldConnEv using (module FlatHots; shows-ev)
@@ -131,6 +132,34 @@ first-conn (just m′) eh A′ B′ env g p ok ep k {b} {n} (Connecting.body xb 
     up {w} wb xw with ≼-split {w} {b} wb
     ... | inj₁ lt   = ConnRun.lift S F Is IF p ok sh (Connecting.body xb , rr) tt xw lt
     ... | inj₂ refl = Connecting.body xb , rr
+
+-- A CONNECT THAT BINDS NO BINDER BEGINS WHERE ITS BODY DOES, one step
+-- below, and what is listed for it is listed there.
+unlisted-conn : ∀ m {Γ Δ′ Δ X B} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y ∈ Δ′} {env′ : DenEnv Δ′} {cs} (eh : EnvHeld ρ env′ cs)
+                (A′ : Obs Timeline Δ X) (B′ : Obs Timeline (X ∷ Δ) (IE B)) (env : DenEnv Δ) → GoodEnv env
+              → ∀ p → Ok (Hots env) p → Early p
+              → (Lawful (Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ])))
+                 → Ok (Hots env ∪ʰ Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) (p ⊕ [ ix 0 ]) → Early (p ⊕ [ ix 0 ])
+                 → UnlistedAt eh (enter (ev m B′ (hot (Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) ∷ env)) (p ⊕ [ ix 0 ])) (p ⊕ [ ix 0 ]))
+              → UnlistedAt eh (enter (ev m (connect A′ B′) env) p) p
+unlisted-conn nothing eh A′ B′ env g p ok ep k (Connecting.body xb , _) ls cy =
+  k (src-lawful {s = S} {F = F} Is IF p ok) (body-ok {s = S} {F = F} Is IF p ok) (early-inst [ ix 0 ] ep) xb (listed-ext eh [ ix 0 ] ls) cy
+  where
+    S = ⟦ A′ ⟧ env
+    F : _ → _
+    F h = ⟦ B′ ⟧ (h ∷ env)
+    Is = inv-⟦⟧ A′ env g
+    IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (F (hot t))
+    IF L′ = inv-⟦⟧ B′ (hot _ ∷ env) (good-cons L′ g)
+unlisted-conn (just m′) eh A′ B′ env g p ok ep k (Connecting.body xb , _) ls cy =
+  k (src-lawful {s = S} {F = F} Is IF p ok) (body-ok {s = S} {F = F} Is IF p ok) (early-inst [ ix 0 ] ep) xb (listed-ext eh [ ix 0 ] ls) cy
+  where
+    S = approx m′ A′ env
+    F : _ → _
+    F h = approx m′ B′ (h ∷ env)
+    Is = inv-approx m′ A′ env g
+    IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (F (hot t))
+    IF L′ = inv-approx m′ B′ (hot _ ∷ env) (good-cons L′ g)
 
 ------------------------------------------------------------------------
 -- The scan's instant
@@ -206,6 +235,7 @@ first-proper eh T {b} (x , px) nx J wt aE iy iE κ =
 eh-there : ∀ {Γ Δ X} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y ∈ Δ} {env : DenEnv Δ} {cs} (t : EmissionSet X) → EnvHeld ρ env cs
          → EnvHeld (λ i → there (ρ i)) (hot t ∷ env) cs
 eh-there t eh = record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; worlds = EnvHeld.worlds eh ; outside = EnvHeld.outside eh
+                       ; src-worlds = EnvHeld.src-worlds eh ; above = EnvHeld.above eh
                        ; sends = EnvHeld.sends eh ; first = EnvHeld.first eh ; clear = EnvHeld.clear eh }
 
 -- An end, read past one more hot.
@@ -317,6 +347,16 @@ first-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ �
                               ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ])
 first-trigger nothing  ρ s env cs p g ok ep eh fr fd = TrigFirst.first nothing ρ s env cs p g ok ep eh fr fd
 first-trigger (just n) ρ s env cs p g ok ep eh fr fd = TrigFirst.first (just n) ρ s env cs p g ok ep eh fr fd
+
+-- THE TRIGGER BEGINS ONLY WHERE ITS SOURCE DOES, below its subscription.
+postulate
+  unlisted-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
+                   → (g : GoodEnv env) → Ok (Hots env) p → Early p → (eh : EnvHeld ρ env cs) → Fresh eh p
+                   → let σ₀ = Proper (enter (ev m empty env) (p ⊕ [ ix 1 ])) in
+                     UnlistedD (eh-there σ₀ eh) (ev m (elab (λ i → there (ρ i)) s) (hot σ₀ ∷ env))
+                   → UnlistedAt eh (enter (ev m (flatMap (mergeᶠ (just 1)) (λ c → srcLane ρ s c) (of (true ∷ false ∷ []))) (hot σ₀ ∷ env))
+                                          ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ]))
+                                   ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ])
 
 echo-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
              → (g : GoodEnv env) → Ok (Hots env) p → Early p → (eh : EnvHeld ρ env cs) → Fresh eh p
@@ -635,3 +675,18 @@ first-comb : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ
            → FirstBegun eh scanned P
 first-comb m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ =
   CombBegun.first m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
+
+-- THE SCAN BEGINS NO INSTANT UNDER A LISTED POSITION: its begins are its
+-- branches', an outer begin a trigger row's, a lane's begin its inner
+-- program's, below a value past the subscription.
+postulate
+  unlisted-comb : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) op (f : A → Obs Timeline Γ B) s
+                  (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs)
+                → (∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
+                → ∀ p → Ok (Hots env) p → Fresh eh p → Early p
+                → let open FlatHots m ρ op f s env p in
+                  Held (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) ((c ⊕ [ ix 1 ]) ∷ p ∷ cs)
+                → UnlistedAt eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ]) → Placed (Fresh eh) σ₁
+                → Lawful σ₁ → Lawful σ₂ → Lawful σ₃ → Ok (Hots (hot σ₁ ∷ env₀)) p₀ → Ok (Hots (hot σ₂ ∷ hot σ₁ ∷ env₀)) p₀₀
+                → Ok (Hots env′) P → Early P
+                → UnlistedAt eh scanned P

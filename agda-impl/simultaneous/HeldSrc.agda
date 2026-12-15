@@ -165,6 +165,7 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   eh₄ : ∀ {t : EmissionSet ⊤} → EnvHeld (λ i → there (there (there (there (ρ i))))) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs
   eh₄ = record { bound = λ {X} i → EnvHeld.bound eh {X} i ; apart = λ {X} {Y} i j → EnvHeld.apart eh {X} {Y} i j
               ; worlds = λ {X} i → EnvHeld.worlds eh {X} i ; outside = λ {X} i → EnvHeld.outside eh {X} i
+              ; src-worlds = λ {X} i → EnvHeld.src-worlds eh {X} i ; above = λ {X} {Y} i j → EnvHeld.above eh {X} {Y} i j
               ; sends = λ {X} i → EnvHeld.sends eh {X} i
               ; first = λ {X} {Y} i j → EnvHeld.first eh {X} {Y} i j ; clear = EnvHeld.clear eh }
 

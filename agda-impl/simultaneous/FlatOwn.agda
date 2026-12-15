@@ -40,7 +40,10 @@ open import simultaneous.Horizon using (past-sub)
 open import simultaneous.HeldLive using (module LiveEnd)
 open import simultaneous.InstEmit using (instEmit; mark; begin; laneDone; laneStart; value)
 open import simultaneous.Counts using (s-value)
-open import simultaneous.HeldRead using (nameOf-rl; Src; ann-row; ann-just)
+open import simultaneous.HeldRead using (nameOf-rl; ann-row; ann-just)
+open import simultaneous.HeldBase using (Src; Kind; FitsI; sbOf; each-at)
+open import simultaneous.HeldBack using (src-ann; ann-proper)
+open import simultaneous.Routed using () renaming (s-value to sh-value)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.FlatKept using (module KeptComb)
 open import simultaneous.FlatKeep using (module OwnKeep)
@@ -120,7 +123,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   open CombBegun m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
     using (begin-src; off-σ₁; mono-o; mono-l; tg-inj; begun-out)
   open LaneDead m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (bh-lh; lane-ok; lane-reads; kept-past; begun-at; outer-cut; LRow; l-shuts; l-end)
-  open BeginRead m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (sub-late)
+  open BeginRead m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (sub-late; outer-echo; begin-under)
   open KeptComb m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (St; Kept; kept-run; own-spent; yO)
 
   open OwnKeep m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ TO tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
@@ -386,11 +389,32 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       ... | Nl.yes py = late j ax va ab np th py zw
       ... | Nl.no ny  = fin (inj₂ (shown-ext eh {p} {wb} [ sub LS.J ] (z , binder Γ (LateRow eh p) j (a , ax , va , yj , r , ab , ny , th) , zw)))
 
-  -- NO OUTER VALUE LIES UNDER A BEGIN OF A BINDER'S SOURCE: under the
-  -- begin lies only what its kind fits (`echo-sort`).
-  postulate
-    begin-over : ∀ {X} (k : X ∈ Γ) {yb nb r a n} → Src (EnvHeld.bound eh k) yb (out (instEmit (mark begin) nb))
-               → σ₁ r (out (instEmit (value a) n)) → yb ⊑ r → ⊥
+  -- NO OUTER VALUE LIES UNDER A BINDER'S BEGIN PAST THE SUBSCRIPTION:
+  -- every binder row there fits the begin's kind (`begin-under`), so the
+  -- outer echoes it (`outer-echo`), and a value fits no kind.
+  begin-ann : ∀ {X} (k : X ∈ Γ) {ya ra nb r a n} → Ann (EnvHeld.bound eh k) ya (out (ra , just (instEmit (mark begin) nb))) → p ≺ ya
+            → σ₁ r (out (instEmit (value a) n)) → ya ⊑ r → ⊥
+  begin-ann k {ya} an py σr yr = no-value (proj₁ (outer-echo (Kind.begins _) (binder Γ BR k (_ , pr)) nh (begin-under k pr py) σr yr))
+    where
+      pr = ann-proper (EnvHeld.bound eh k) an tt
+
+      no-value : ∀ {κ a n} → FitsI κ (out (instEmit (value a) n)) → ⊥
+      no-value ()
+
+      nh : Nl.¬ ya ⊑ (c ⊕ [ ix 1 ])
+      nh yc with ⊑-cmp p ya (⊑-trans {p} (⊑-snoc⁺ p) (⊑-snoc⁺ c)) yc
+      ... | inj₁ pya = OffAt.fresh-row eh fr k an pya
+      ... | inj₂ yap = ≺-irrefl {p} (≺-≼-≺ {p} {ya} {p} py (⊑-≼ yap))
+
+  -- NO OUTER VALUE LIES UNDER A BEGIN OF A BINDER'S SOURCE PAST THE
+  -- SUBSCRIPTION: the begin's reading lies at or above the value
+  -- (`OffAt` readings), a binder's begin past the subscription.
+  begin-over : ∀ {X} (k : X ∈ Γ) {yb nb r a n} → Src (EnvHeld.bound eh k) yb (out (instEmit (mark begin) nb)) → p ≺ yb
+             → σ₁ r (out (instEmit (value a) n)) → yb ⊑ r → ⊥
+  begin-over k {yb} sy py σr yr =
+    src-ann (EnvHeld.bound eh k) sy λ (_ , an) →
+      begin-ann k an (≺-trans {p} {yb} {yb ⊕ [ sub (sbOf (EnvHeld.bound eh k)) ]} py (≺-ext yb []))
+        σr (each-at (proj₂ (proj₂ (proj₂ (proj₂ (tp σr sh-value))))) k sy yr)
 
   -- NO BINDER'S ANNOTATED BEGIN LIES IN A LISTED BURST OVER THE
   -- FLATMAP'S SUBSCRIPTION, past it: a listed burst is a subscription's,
@@ -466,9 +490,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       rh = ≺-trans {r} {ro-at r} {h} (≺-trans {r} {u} {ro-at r} (≺-ext r []) (J≺ro r)) (≺-trans {ro-at r} {sub-at xo l} {h} (ro-sub xo l) sh)
 
       nyr : Nl.¬ yj ⊑ r
-      nyr yr′ with ann-row bj ab
-      ... | pre , w , _ , mtr , _ , rl , ann-just =
-        begin-over j (proj₁ (run-row∈ mtr (∈-++⁺ʳ pre (here refl)))) σr (⊑-trans {w} (proj₁ rl , proj₂ rl) yr′)
+      nyr = begin-ann j ab py σr
 
       npr : Nl.¬ p ⊑ r
       npr pr = OffAt.fresh-row eh fr j ab (between (proj₁ pr) py (subst (yj ≺_) (proj₂ pr) yr))

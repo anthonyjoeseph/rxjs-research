@@ -65,7 +65,7 @@ open import simultaneous.Routed using (Held; nameOf)
 open import simultaneous.Relabel using (Same)
 open import simultaneous.HeldTake using (name-ext)
 open import simultaneous.HeldComb using (ev)
-open import simultaneous.HeldBase using (Bound; Ann)
+open import simultaneous.HeldBase using (Bound; Ann; s₀; Src; sbOf)
 import Relation.Nullary as Nl
 
 open import Data.List.Properties using (∷ʳ-injective; map-++)
@@ -92,18 +92,12 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 RD : ∀ {X} → Den (AIE X) → Den (IE X)
 RD d = ⟦ reader (connected (here refl)) ⟧ (d ∷ᵉ []ᵉ)
 
--- Where the binder's source is subscribed: under the connect's source,
--- under the annotation's own connect.
-s₀ : ∀ {X} {d : Den (AIE X)} {cs} → Bound d cs → Pos
-s₀ b = (Bound.at b ⊕ [ ix 1 ]) ⊕ [ ix 1 ]
-
--- The binder's source, subscribed there.
-Src : ∀ {X} {d : Den (AIE X)} {cs} → Bound d cs → EmissionSet (IE X)
-Src b = enter (ev (Bound.m b) (Bound.src b) (Bound.env b)) (s₀ b)
-
 -- A reader row lies below the source row it shows.
 Rl : Pos → Pos → Set
 Rl y′ y = Σ Path λ zs → y′ ≡ y ⊕ zs
+
+Rl-trans : ∀ {x y z} → Rl x y → Rl y z → Rl x z
+Rl-trans {z = z} (zs , refl) (ws , refl) = ws ++ zs , ⊕-assoc z ws zs
 
 -- The annotation's connect body, before every row of the source.
 body : ∀ {X} {d : Den (AIE X)} {cs} → Bound d cs → Pos
@@ -134,7 +128,7 @@ Cn b = enter (ev (Bound.m b) (CnO (Bound.src b)) (Bound.env b)) (Bound.at b ⊕ 
 -- wrapped, ending where the connect's last row lies under it.
 Res : ∀ {X} {d : Den (AIE X)} {cs} → Bound d cs → List (Pos × Ev (Maybe (IE X))) → Pos → Maybe (IE X) → Set
 Res {X} b rx q x = Σ (List (Pos × Ev (IE X))) λ pre → Σ Pos λ w → Σ (Ev (IE X)) λ e
-                 → Met (Src b) (pre ++ [ (w , e) ]) × values rx ≡ L.map just (values pre) × Rl q w × AnnEv x e
+                 → Met (Src b) (pre ++ [ (w , e) ]) × values rx ≡ L.map just (values pre) × Rl q (w ⊕ [ sub (sbOf b) ]) × AnnEv x e
 
 -- The annotation's body: its subject, then nothing.
 Gm : ∀ m {Θ X} → DenEnv Θ → Den (Maybe (IE X)) → Bool → Den (Maybe (IE X))
@@ -204,7 +198,7 @@ module AnnConn {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
   a₁ = Bound.at b ⊕ [ ix 1 ]
   r₁ = a₁ ⊕ [ ix 1 ]
   P₀ = a₁ ⊕ [ ix 0 ]
-  sb = (P₀ ⊕ [ ix 0 ]) ⊕ [ ix 1 ]
+  sb = sbOf b
   e₁ = P₀ ⊕ [ last ]
 
   D : Den (IE X)
@@ -295,13 +289,13 @@ module AnnConn {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
   shape {rx} (CT.open′ run _) eq with src-run run
   ... | sc , srun , eq₂ with last-mv sb sc (trans (sym eq) eq₂)
   ...   | pre , w , e₀ , refl , eqr , refl , ex =
-    pre , w , e₀ , srun , trans (cong values eqr) (values-mv sb pre) , ([ sub sb ] , refl) , ann-out e₀ ex
+    pre , w , e₀ , srun , trans (cong values eqr) (values-mv sb pre) , ([] , sym (⊕-identityʳ (w ⊕ [ sub sb ]))) , ann-out e₀ ex
   shape {rx} (CT.shut {cb} {r} run yc CT.t-none) eq with ∷ʳ-injective r rx eq
   ... | refl , refl with src-run run
   ...   | sc , srun , eq₂ with last-mv sb sc eq₂
   ...     | pre , w , e₀ , refl , eqr , refl , ee with end-back e₀ ee
   ...       | refl = pre , w , end , srun , trans (cong values eqr) (values-mv sb pre) ,
-                     (_ , assoc³ w (sub sb) (ix 1) (ix 0)) , ann-none
+                     (_ , ⊕-assoc (w ⊕ [ sub sb ]) [ ix 1 ] [ ix 0 ]) , ann-none
   shape {rx} (CT.shut {cb} {r} run yc CT.t-fin) eq
     with ∷ʳ-injective (r ++ [ (CT.mpos cb , out nothing) ]) rx (trans (++-assoc r [ (CT.mpos cb , out nothing) ] [ (CT.fpos cb , end) ]) eq)
   ... | _ , ()
@@ -345,12 +339,12 @@ ann-fold st []       = refl
 ann-fold st (v ∷ vs) = ann-fold (annStep st (just v)) vs
 
 -- AN ANNOTATED ROW IS A SOURCE ROW MET, beside the routes the source
--- held before it.
+-- held before it, read where the annotation reads its source.
 opaque
-  ann-row : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {q r me} → Ann b q (out (r , me))
-          → Σ (List (Pos × Ev (IE X))) λ pre → Σ Pos λ w → Σ (Ev (IE X)) λ e
-            → Met (Src b) (pre ++ [ (w , e) ]) × r ≡ cnt pre × Rl q w × AnnEv me e
-  ann-row {X} b {q} {r} {me} aq
+  ann-row-sb : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {q r me} → Ann b q (out (r , me))
+             → Σ (List (Pos × Ev (IE X))) λ pre → Σ Pos λ w → Σ (Ev (IE X)) λ e
+               → Met (Src b) (pre ++ [ (w , e) ]) × r ≡ cnt pre × Rl q (w ⊕ [ sub (sbOf b) ]) × AnnEv me e
+  ann-row-sb {X} b {q} {r} {me} aq
     with map-out′ proj₂ (Op.scan annStep z₀ (ev (Bound.m b) (CnO (Bound.src b)) (Bound.env b))) (Bound.at b ⊕ [ ix 1 ])
            (subst (λ D → enter D (Bound.at b ⊕ [ ix 1 ]) q (out (r , me))) (ev-ann (Bound.m b) (Bound.src b) (Bound.env b)) aq)
   ... | st , (Scan.sval ac , _) , eq₁
@@ -364,14 +358,17 @@ opaque
       pair : (r , me) ≡ (proj₁ (L.foldl annStep z₀ (values rx)) , x)
       pair = trans eq₁ (trans (cong proj₂ eq₂) (ann-snd _ x))
 
+ann-row : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {q r me} → Ann b q (out (r , me))
+        → Σ (List (Pos × Ev (IE X))) λ pre → Σ Pos λ w → Σ (Ev (IE X)) λ e
+          → Met (Src b) (pre ++ [ (w , e) ]) × r ≡ cnt pre × Rl q w × AnnEv me e
+ann-row b aq with ann-row-sb b aq
+... | pre , w , e , m , r , qw , a = pre , w , e , m , r , Rl-trans qw ([ sub (sbOf b) ] , refl) , a
+
 -- An annotation ends below its source's end.
 opaque
   ann-end : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {c} → Ann b c end → Σ Pos λ w → Rl c w × Src b w end
   ann-end b {c} ce with subst (λ D → enter D (Bound.at b ⊕ [ ix 1 ]) c end) (ev-ann (Bound.m b) (Bound.src b) (Bound.env b)) ce
   ... | (map-end (Scan.send x , _) , _) = conn-end b x
-
-Rl-trans : ∀ {x y z} → Rl x y → Rl y z → Rl x z
-Rl-trans {z = z} (zs , refl) (ws , refl) = ws ++ zs , ⊕-assoc z ws zs
 
 nameOf-rl : ∀ {y w} → Rl y w → nameOf y ≡ nameOf w
 nameOf-rl {w = w} (zs , refl) = name-ext w zs
