@@ -135,7 +135,7 @@ kept-cov {X} b p ng {w} {ys} sw sy ysw ks {r₁} {w′} mS = at (∈-∃++ yin)
     yin with run-has-ex mS sy tt tt (λ wy → ≺-irrefl {ys} (≺-trans {ys} {w} {ys} ysw (subst (_≺ ys) (sym ww) wy))) (∈-++⁺ʳ r₁ (here refl))
     ... | e″ , i with ∈-++⁻ r₁ i
     ...   | inj₁ i₁ = subst (λ v → (ys , v) ∈ r₁) (by sy (proj₁ (run-row mS (∈-++⁺ˡ i₁)))) i₁
-    ...   | inj₂ (here refl) = ⊥-elim (≺-irrefl {ys} (subst (ys ≺_) (sym ww) ysw))
+    ...   | inj₂ (here refl) = ⊥-elim (≺-irrefl {ys} (subst (ys ≺_) ww ysw))
 
     iw : instant w ≡ instant ys
     iw = name-eq {w} {ys} (Held.named (Bound.held b) sy)
@@ -147,7 +147,7 @@ kept-cov {X} b p ng {w} {ys} sw sy ysw ks {r₁} {w′} mS = at (∈-∃++ yin)
         R = A₀ ++ (ys , out (instEmit (mark begin) I)) ∷ B₀
 
         c₀ : Routes
-        c₀ = count (cnt A₀) (instEmit (mark begin) I)
+        c₀ = count {X} (cnt A₀) (instEmit (mark begin) I)
 
         split : cnt R ≡ L.foldl count c₀ (values B₀)
         split = trans (cnt-++ A₀ ((ys , out (instEmit (mark begin) I)) ∷ B₀)) refl
@@ -171,13 +171,13 @@ kept-cov {X} b p ng {w} {ys} sw sy ysw ks {r₁} {w′} mS = at (∈-∃++ yin)
             iy′ : instant y′ ≡ instant ys
             iy′ = sandwich {ys} {y′} {w′} yy yw (subst (λ v → instant v ≡ instant ys) ww iw)
 
+        proj₁-beg : ∀ c → proj₁ (count {X} c (instEmit (mark begin) I)) ≡ I
+        proj₁-beg c = cong proj₁ (proj₂ (beg-open {X} c I))
+
         name : proj₁ (cnt R) ≡ I
         name with name-by c₀ (values B₀)
         ... | inj₁ e = trans (cong proj₁ split) (trans e (proj₁-beg (cnt A₀)))
         ... | inj₂ i = trans (cong proj₁ split) (named-in i)
-          where
-            proj₁-beg : ∀ c → proj₁ (count c (instEmit (mark begin) I)) ≡ I
-            proj₁-beg c = cong proj₁ (proj₂ (beg-open c I))
 
         fin : ∀ k → proj₂ (cnt R) ≡ k → Σ ℕ λ k′ → cnt R ≡ (nameOf w′ , suc k′)
         fin zero    z = ⊥-elim (ks R [] (subst (λ v → Met (Src b) ((R ++ []) ++ [ (v , end) ])) (sym ww) (subst (λ S → Met (Src b) (S ++ [ (w′ , end) ])) (sym (++-identityʳ R)) mS)) z

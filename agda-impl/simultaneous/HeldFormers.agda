@@ -318,10 +318,11 @@ pre-keep {t = t} {f} {a} {yb} rs₀ {q} {b} {n} k mt rs₁ rs₂ _ eq (inj₂ re
     ... | inj₂ (there ())
 
 take-row : ∀ {A : Set} incl (kp : A → Bool) (d : Den (IE A)) {H : Pos → Set} → InvD H d → ∀ p → Ok H p → ∀ top {e₁} h xs
+         → ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} {eh : EnvHeld ρ env cs} {s}
          → (∀ {y e} → (top ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf p → Leaves e → enter d p y e → Nl.¬ ExI xs y
-             → Nl.¬ Nl.¬ Begins (enter d p) y e h)
+             → Nl.¬ Nl.¬ Begins eh s (enter d p) y e h)
          → ∀ {y e} → (top ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf p → Leaves e → enter (Op.takeWhile incl (passes kp) d) p y e → Nl.¬ ExI xs y
-         → Nl.¬ Nl.¬ Begins (enter (Op.takeWhile incl (passes kp) d) p) y e h
+         → Nl.¬ Nl.¬ Begins eh s (enter (Op.takeWhile incl (passes kp) d) p) y e h
 take-row {A} incl kp d inv p ok top {e₁} h xs own {y} {e} hy ry lv x nx κ =
   go (kind (proj₁ x) (vis-un (leaves-vis lv)))
   where
@@ -372,12 +373,12 @@ take-row {A} incl kp d inv p ok top {e₁} h xs own {y} {e} hy ry lv x nx κ =
 own-take-den : ∀ {A : Set} incl (kp : A → Bool) (d : Den (IE A)) {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs}
                (eh : EnvHeld ρ env cs) → InvD (Hots env) d → OwnD eh d → OwnD eh (Op.takeWhile incl (passes kp) d)
 own-take-den incl kp d eh inv ow p ok fr ep Js {h} E w lt =
-  take-row incl kp d inv p ok h h (BEx (EnvHeld.bound eh Js)) (ow p ok fr ep Js E w lt)
+  take-row incl kp d inv p ok h h (BEx (EnvHeld.bound eh Js)) {eh = eh} {s = p} (ow p ok fr ep Js E w lt)
 
 own-held-take-den : ∀ {A : Set} incl (kp : A → Bool) (d : Den (IE A)) {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs}
                     (eh : EnvHeld ρ env cs) → InvD (Hots env) d → OwnHD eh d → OwnHD eh (Op.takeWhile incl (passes kp) d)
 own-held-take-den incl kp d eh inv ow p ok fr ep Js {h} E hr ea w lt =
-  take-row incl kp d inv p ok (HeldRow.g hr) h (BEx (EnvHeld.bound eh Js)) (ow p ok fr ep Js E hr ea w lt)
+  take-row incl kp d inv p ok (HeldRow.g hr) h (BEx (EnvHeld.bound eh Js)) {eh = eh} {s = p} (ow p ok fr ep Js E hr ea w lt)
 
 held-map : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (f : A → B) s → IH m ρ s → IH m ρ (map f s)
 held-map nothing  ρ f s hs@(ih h pl bg _ ow oh) = ih (λ env cs g eh → held-map-den f (⟦ elab ρ s ⟧ env) cs (h env cs g eh))
