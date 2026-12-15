@@ -405,10 +405,6 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       lq : ∀ {u wb} (le : LaneEmit Q u (instEmit (mark begin) n)) → proj₁ u ≡ wb ⊕ [ sub LS.J ] → wb ≡ proj₁ (proj₂ le)
       lq (_ , _ , _ , refl , _) uq = ⊕-injˡ _ _ (sym uq)
 
-      use : ∀ {e} → (y , e) ≡ (y , out x) → LaneOwn xo h y e → ⊥
-      use refl (inj₂ lc) = late-begins lr nx xo l ry Js aH w lt hz lc kept
-      use refl (inj₁ bg) = kept bg
-
       kept : Begins (RV.Lane op Q a′) y (out x) h → ⊥
       kept (wb , lb , wy , wh , kp₀) =
         lane-met (rx₀ ++ r₁) mt xo l (subst (λ k → RV.Lane op Q a′ wb (out (instEmit (mark begin) k))) nm lb) wy λ (u , ui , uq , le) →
@@ -425,6 +421,10 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
           off-lane : ∀ {e} → RV.Lane op Q a′ wb e → ¬ wb ⊑ h
           off-lane lb′ wh′ = proj₂ (lane-ok xo lb′) (bh-lh (binder Γ BR Js (end , ann-proper (EnvHeld.bound eh Js) aH tt)))
                                (w-map bh-lh (lane-reads xo lb′)) (⊑-inside wh′)
+
+      use : ∀ {e} → (y , e) ≡ (y , out x) → LaneOwn xo h y e → ⊥
+      use refl (inj₂ lc) = late-begins lr nx xo l ry Js aH w lt hz lc kept
+      use refl (inj₁ bg) = kept bg
 
       owns : LRow x → ⊥
       owns (l-shuts sx) = lane-own-shuts xo l Js aH w lt hz ry sx l (λ e → nx′ (bex-cs (EnvHeld.bound eh Js) e)) (use refl)
