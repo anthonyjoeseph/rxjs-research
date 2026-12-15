@@ -469,7 +469,7 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   -- widened by the new one.
   shown-body : ∀ {s′ s″ w} → s′ ≼ s″ → ShownBy eh s′ w → ShownBy eh′ s″ w
   shown-body {s′} {s″} le (x , bx , xw) =
-    x , inj₂ (binders Γ (LateRow eh s′) (λ j (a , ax , va , yb , r , ab , l) → binder Γ (λ i → LateRow eh′ s″ (there i)) j (a , ax , va , yb , r , ab , ≼-trans {yb} {s′} {s″} l le)) bx) , xw
+    x , inj₂ (binders Γ (LateRow eh s′) (λ j (a , ax , va , yb , r , ab , l , th) → binder Γ (λ i → LateRow eh′ s″ (there i)) j (a , ax , va , yb , r , ab , ≼-trans {yb} {s′} {s″} l le , th)) bx) , xw
 
   before-body : ∀ {s′ s″ h w} → s′ ≼ s″ → Before eh s′ h w → Before eh′ s″ h w
   before-body le (inj₁ lt) = inj₁ lt
@@ -480,10 +480,10 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   -- before the body's subscription, at or before the connect's.
   body-before : ∀ {h w} → Before eh′ (p ⊕ [ ix 0 ]) h w → Before eh p h w
   body-before (inj₁ lt) = inj₁ lt
-  body-before (inj₂ (x , inj₁ (a , ax , va , yb , r , ab , l) , xw)) = ⊥-elim (l (subst (_≺ yb) (⊕-identityʳ (p ⊕ [ ix 0 ])) (ann-prior ab [])))
+  body-before (inj₂ (x , inj₁ (a , ax , va , yb , r , ab , l , _) , xw)) = ⊥-elim (l (subst (_≺ yb) (⊕-identityʳ (p ⊕ [ ix 0 ])) (ann-prior ab [])))
   body-before (inj₂ (x , inj₂ bx , xw)) =
     inj₂ (x , binders Γ (λ i → LateRow eh′ (p ⊕ [ ix 0 ]) (there i))
-                (λ j (a , ax , va , yb , r , ab , l) → binder Γ (LateRow eh p) j (a , ax , va , yb , r , ab , late-up 0 (⊑-refl _) (proj₂ ok) (ann-hot eh j ab) l)) bx , xw)
+                (λ j (a , ax , va , yb , r , ab , l , th) → binder Γ (LateRow eh p) j (a , ax , va , yb , r , ab , late-up 0 (⊑-refl _) (proj₂ ok) (ann-hot eh j ab) l , th)) bx , xw)
 
   -- A held row, an older binder's under the body's binders.
   row-body : ∀ {h} → HeldRow eh p h → HeldRow eh′ (p ⊕ [ ix 0 ]) h

@@ -202,33 +202,27 @@ module CombHold (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
         with Holds.src-one b sg (proj₁ (run-row mt (∈-++⁺ʳ pre (here refl)))) (_ , rg) rl
       ...   | refl = κ (pre , mt)
 
-  -- A BINDER'S TRACKER HOLDS ITS KEPT BEGIN'S INSTANT FROM THAT BEGIN'S
-  -- REPORT UP TO A ROW past its rows at or before a row its binder ends
-  -- past: the last report in a cut is the begin's or a later one, of an
-  -- annotated row at or before the row (`snoc-≼`), so of a source row at or
-  -- before the kept one (`unflat`), whose count the keep holds
-  -- (`Holds.ann-held`, `Holds.ann-held-at`); a drop lies under the end, past
-  -- the row.
-  held-from : ∀ {Y} (k : Y ∈ Γ) {g q}
+  -- A BINDER'S TRACKER HOLDS A BEGIN'S INSTANT FROM THAT BEGIN'S REPORT UP
+  -- TO A ROW past its rows at or before a row `g` its binder ends past,
+  -- the binder holding the instant from the begin through `g`: the last
+  -- report in a cut is the begin's or a later one, of an annotated row at
+  -- or before `g` (`snoc-≼`); a drop lies under the end, past the row.
+  late-hold : ∀ {Y} (k : Y ∈ Γ) {g q yf rf n}
+            → Ann (EnvHeld.bound eh k) yf (out (rf , just (instEmit (mark begin) n))) → Jt k Tt ≺ yf
+            → M (yf ⊕ [ sub (Jt k Tt) ]) (Tr (pos k) (routes-past {Y} (rf , just (instEmit (mark begin) n))))
+            → (∀ {ya a} → Ann (EnvHeld.bound eh k) ya (out a) → yf ≼ ya → ya ≼ g → holds n (routes-past a) ≡ true)
             → (∀ {ya a} → Ann (EnvHeld.bound eh k) ya (out a) → ya ≺ q → ya ≼ g)
             → (∀ {yE} → Ann (EnvHeld.bound eh k) yE end → q ≺ yE)
-            → ∀ {g₀ e yb} → g₀ ⊑ g → nameOf q ≡ nameOf g₀ → Src (EnvHeld.bound eh k) g₀ e → Leaves e
-            → Src (EnvHeld.bound eh k) yb (out (instEmit (mark begin) (nameOf g₀))) → yb ≺ g₀ → KeptTo (Src (EnvHeld.bound eh k)) yb g₀ e
-            → ∀ {pr} → Met (Src (EnvHeld.bound eh k)) (pr ++ [ (g₀ , e) ])
-            → ∀ {rf} → Ann (EnvHeld.bound eh k) (yb ⊕ [ sub (AnnConn.sb (EnvHeld.bound eh k)) ]) (out (rf , just (instEmit (mark begin) (nameOf g₀))))
-            → Jt k Tt ≺ (yb ⊕ [ sub (AnnConn.sb (EnvHeld.bound eh k)) ])
-            → M ((yb ⊕ [ sub (AnnConn.sb (EnvHeld.bound eh k)) ]) ⊕ [ sub (Jt k Tt) ])
-                (Tr (pos k) (routes-past {Y} (rf , just (instEmit (mark begin) (nameOf g₀)))))
-            → Holding ((yb ⊕ [ sub (AnnConn.sb (EnvHeld.bound eh k)) ]) ⊕ [ sub (Jt k Tt) ]) q
-  held-from {Y} k {g} {q} at-g end-q {g₀} {e} {yb} gg nq sg lv sy ybg kt mtr {rf} af jy mt rx₀ {rest} mx (_ , ti) {e₀} qi at dr =
+            → nameOf q ≡ n
+            → Holding (yf ⊕ [ sub (Jt k Tt) ]) q
+  late-hold {Y} k {g} {q} {yf} {rf} {n} af jy mt th at-g end-q nq rx₀ {rest} mx (_ , ti) {e₀} qi at dr =
     no-true (trans (sym (last-holds op rx₀ free hn (proj₂ L))) dr)
     where
       bk = EnvHeld.bound eh k
-      yf = yb ⊕ [ sub (AnnConn.sb bk) ]
       t  = yf ⊕ [ sub (Jt k Tt) ]
 
       af′ : AIE Y
-      af′ = rf , just (instEmit (mark begin) (nameOf g₀))
+      af′ = rf , just (instEmit (mark begin) n)
 
       no-true : true ≡ false → ⊥
       no-true ()
@@ -257,41 +251,20 @@ module CombHold (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
         in ≺-irrefl {q} (≺-trans {q} {yE} {q} (end-q (proj₁ pE))
              (≺-trans {yE} {y′} {q} (subst (yE ≺_) (sym ey) (≺-ext yE (ix 1 ∷ ix 0 ∷ []))) yq))
 
-      -- A later report is of a source row at or before the kept one.
+      -- A later report is of an annotated row at or before `g`.
       reported : ∀ {Z} (j : Z ∈ Γ) → SameIx j k → ∀ {ya a r} → Ann (EnvHeld.bound eh j) ya (out a) → r ≡ routes-past a
-               → t ≼ (ya ⊕ [ sub (Jt j Tt) ]) → (ya ⊕ [ sub (Jt j Tt) ]) ≺ q → holds (nameOf g₀) r ≡ true
-      reported _ same {ya} {ra , ma} ann′ held ty yq with ann-row bk ann′
-      ... | pa , w , ea , mta , _ , la , _ = subst (λ r → holds (nameOf g₀) r ≡ true) (sym held) (by (≼-split {w} {g₀} wg))
-        where
-          fy : yf ≼ ya
-          fy = snoc-≼ k af ann′ ty
+               → t ≼ (ya ⊕ [ sub (Jt j Tt) ]) → (ya ⊕ [ sub (Jt j Tt) ]) ≺ q → holds n r ≡ true
+      reported _ same {ya} ann′ held ty yq =
+        subst (λ r → holds n r ≡ true) (sym held)
+          (th ann′ (snoc-≼ k af ann′ ty) (at-g ann′ (≺-trans {ya} {ya ⊕ [ sub (Jt k Tt) ]} {q} (≺-ext ya []) yq)))
 
-          sw : Src bk w ea
-          sw = proj₁ (run-row mta (∈-++⁺ʳ pa (here refl)))
-
-          yg : ya ≼ g
-          yg = at-g ann′ (≺-trans {ya} {ya ⊕ [ sub (Jt k Tt) ]} {q} (≺-ext ya []) yq)
-
-          wl : w ≺ (g ⊕ [ ix 0 ])
-          wl = ≼-≺-≺ {w} {g} {g ⊕ [ ix 0 ]} (≼-trans {w} {ya} {g} (⊑-≼ {w} {ya} (proj₁ la , proj₂ la)) yg) (≺-ext g [])
-
-          gl : g₀ ⊑ (g ⊕ [ ix 0 ])
-          gl = ⊑-trans {g₀} gg (⊑-snoc⁺ g)
-
-          wg : w ≼ g₀
-          wg g₀w = unflat (SrcLaws.IS bk) sg sw g₀w (between (proj₁ gl) g₀w (subst (w ≺_) (proj₂ gl) wl))
-
-          by : w ≺ g₀ ⊎ w ≡ g₀ → holds (nameOf g₀) (routes-past (ra , ma)) ≡ true
-          by (inj₁ lt) = Holds.ann-held bk af ([ sub (AnnConn.sb bk) ] , refl) sy ann′ fy la sw lt mtr kt
-          by (inj₂ wq) = Holds.ann-held-at bk af ([ sub (AnnConn.sb bk) ] , refl) sy ann′ fy (subst (Rl ya) wq la) sg ybg (steady lv) kt
-
-      rep-holds : ∀ {y′ r} → M y′ (Tr (pos k) r) → t ≼ y′ → y′ ≺ q → holds (nameOf g₀) r ≡ true
+      rep-holds : ∀ {y′ r} → M y′ (Tr (pos k) r) → t ≼ y′ → y′ ≺ q → holds n r ≡ true
       rep-holds my ty yq with track-row my
       ... | inj₂ (_ , _ , j′ , ix′ , _ , dn , _) = ⊥-elim (dropped j′ (pos-inj j′ k ix′) dn yq)
       ... | inj₁ record { j = j″ ; idx = idx ; ann = ann′ ; held = held ; sits = refl ; spot = refl } =
               reported j″ (pos-inj j″ k idx) ann′ held ty yq
 
-      last-held : ∀ {r} → LastIn (pos k) r rx₀ → holds (nameOf g₀) r ≡ true
+      last-held : ∀ {r} → LastIn (pos k) r rx₀ → holds n r ≡ true
       last-held {r} (xs , ys , y′ , eq , nj) = rep-holds my ty yq
         where
           y∈ : (y′ , Tr (pos k) r) ∈ rx₀
@@ -315,7 +288,61 @@ module CombHold (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       L = last-of (pos k) rx₀ ti′
 
       hn : holds (Flat.at (St rx₀)) (proj₁ L) ≡ true
-      hn = subst (λ n → holds n (proj₁ L) ≡ true) (sym (trans at nq)) (last-held (proj₂ L))
+      hn = subst (λ n′ → holds n′ (proj₁ L) ≡ true) (sym (trans at nq)) (last-held (proj₂ L))
+
+  -- A KEPT BEGIN'S INSTANT IS HELD THROUGH a row `g` past a source row at
+  -- or before the kept one (`unflat`), whose count the keep holds
+  -- (`Holds.ann-held`, `Holds.ann-held-at`); the tracker holds it
+  -- (`late-hold`).
+  held-from : ∀ {Y} (k : Y ∈ Γ) {g q}
+            → (∀ {ya a} → Ann (EnvHeld.bound eh k) ya (out a) → ya ≺ q → ya ≼ g)
+            → (∀ {yE} → Ann (EnvHeld.bound eh k) yE end → q ≺ yE)
+            → ∀ {g₀ e yb} → g₀ ⊑ g → nameOf q ≡ nameOf g₀ → Src (EnvHeld.bound eh k) g₀ e → Leaves e
+            → Src (EnvHeld.bound eh k) yb (out (instEmit (mark begin) (nameOf g₀))) → yb ≺ g₀ → KeptTo (Src (EnvHeld.bound eh k)) yb g₀ e
+            → ∀ {pr} → Met (Src (EnvHeld.bound eh k)) (pr ++ [ (g₀ , e) ])
+            → ∀ {rf} → Ann (EnvHeld.bound eh k) (yb ⊕ [ sub (AnnConn.sb (EnvHeld.bound eh k)) ]) (out (rf , just (instEmit (mark begin) (nameOf g₀))))
+            → Jt k Tt ≺ (yb ⊕ [ sub (AnnConn.sb (EnvHeld.bound eh k)) ])
+            → M ((yb ⊕ [ sub (AnnConn.sb (EnvHeld.bound eh k)) ]) ⊕ [ sub (Jt k Tt) ])
+                (Tr (pos k) (routes-past {Y} (rf , just (instEmit (mark begin) (nameOf g₀)))))
+            → Holding ((yb ⊕ [ sub (AnnConn.sb (EnvHeld.bound eh k)) ]) ⊕ [ sub (Jt k Tt) ]) q
+  held-from {Y} k {g} {q} at-g end-q {g₀} {e} {yb} gg nq sg lv sy ybg kt mtr {rf} af jy mt =
+    late-hold k {g} {q} af jy mt th at-g end-q nq
+    where
+      bk = EnvHeld.bound eh k
+
+      th : ∀ {ya a} → Ann bk ya (out a) → (yb ⊕ [ sub (AnnConn.sb bk) ]) ≼ ya → ya ≼ g → holds (nameOf g₀) (routes-past a) ≡ true
+      th {ya} {ra , ma} ann′ fy yg with ann-row bk ann′
+      ... | pa , w , ea , mta , _ , la , _ = by (≼-split {w} {g₀} wg)
+        where
+          sw : Src bk w ea
+          sw = proj₁ (run-row mta (∈-++⁺ʳ pa (here refl)))
+
+          wl : w ≺ (g ⊕ [ ix 0 ])
+          wl = ≼-≺-≺ {w} {g} {g ⊕ [ ix 0 ]} (≼-trans {w} {ya} {g} (⊑-≼ {w} {ya} (proj₁ la , proj₂ la)) yg) (≺-ext g [])
+
+          gl : g₀ ⊑ (g ⊕ [ ix 0 ])
+          gl = ⊑-trans {g₀} gg (⊑-snoc⁺ g)
+
+          wg : w ≼ g₀
+          wg g₀w = unflat (SrcLaws.IS bk) sg sw g₀w (between (proj₁ gl) g₀w (subst (w ≺_) (proj₂ gl) wl))
+
+          by : w ≺ g₀ ⊎ w ≡ g₀ → holds (nameOf g₀) (routes-past (ra , ma)) ≡ true
+          by (inj₁ lt) = Holds.ann-held bk af ([ sub (AnnConn.sb bk) ] , refl) sy ann′ fy la sw lt mtr kt
+          by (inj₂ wq) = Holds.ann-held-at bk af ([ sub (AnnConn.sb bk) ] , refl) sy ann′ fy (subst (Rl ya) wq la) sg ybg (steady lv) kt
+
+  -- A binder's tracker is subscribed under the flatMap's subscription,
+  -- before anything past all of it.
+  jt-before : ∀ {Y} (k : Y ∈ Γ) {y} → Prior p y → Jt k Tt ≺ y
+  jt-before k {y} py = subst (_≺ y) (sym (proj₂ pJ)) (py (proj₁ pJ))
+    where
+      pT : p ⊑ Tt
+      pT = ⊑-trans {p} (⊑-snoc⁺ p) (⊑-trans {p ⊕ [ ix 0 ]} (⊑-snoc⁺ (p ⊕ [ ix 0 ]))
+             (⊑-trans {(p ⊕ [ ix 0 ]) ⊕ [ ix 0 ]} (⊑-snoc⁺ ((p ⊕ [ ix 0 ]) ⊕ [ ix 0 ])) (⊑-trans {p₀₀} (⊑-snoc⁺ p₀₀)
+             (⊑-trans {P} (⊑-snoc⁺ P) (⊑-trans {P ⊕ [ ix 0 ]} (⊑-snoc⁺ (P ⊕ [ ix 0 ]))
+             (⊑-trans {T₀} (⊑-snoc⁺ T₀) (⊑-snoc⁺ (T₀ ⊕ [ ix 0 ]))))))))
+
+      pJ : p ⊑ Jt k Tt
+      pJ = ⊑-trans {p} pT (jt-⊑ k Tt)
 
   -- A BINDER HOLDS ITS KEPT BEGIN'S INSTANT IN THE SCAN UP TO A ROW PAST
   -- THE BEGIN, at or before a row it ends past: the flatMap subscribed
@@ -340,17 +367,8 @@ module CombHold (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       yf = yb ⊕ [ sub sb ]
       t  = yf ⊕ [ sub (Jt k Tt) ]
 
-      pT : p ⊑ Tt
-      pT = ⊑-trans {p} (⊑-snoc⁺ p) (⊑-trans {p ⊕ [ ix 0 ]} (⊑-snoc⁺ (p ⊕ [ ix 0 ]))
-             (⊑-trans {(p ⊕ [ ix 0 ]) ⊕ [ ix 0 ]} (⊑-snoc⁺ ((p ⊕ [ ix 0 ]) ⊕ [ ix 0 ])) (⊑-trans {p₀₀} (⊑-snoc⁺ p₀₀)
-             (⊑-trans {P} (⊑-snoc⁺ P) (⊑-trans {P ⊕ [ ix 0 ]} (⊑-snoc⁺ (P ⊕ [ ix 0 ]))
-             (⊑-trans {T₀} (⊑-snoc⁺ T₀) (⊑-snoc⁺ (T₀ ⊕ [ ix 0 ]))))))))
-
-      pJ : p ⊑ Jt k Tt
-      pJ = ⊑-trans {p} pT (jt-⊑ k Tt)
-
       jy : Jt k Tt ≺ yf
-      jy = ≺-trans {Jt k Tt} {yb} {yf} (subst (_≺ yb) (sym (proj₂ pJ)) (py (proj₁ pJ))) (≺-ext yb [])
+      jy = ≺-trans {Jt k Tt} {yb} {yf} (jt-before k py) (≺-ext yb [])
 
       tq : t ≺ q
       tq = subst (_≺ q) (sym (⊕-assoc yb [ sub sb ] [ sub (Jt k Tt) ])) (pq (sub sb ∷ sub (Jt k Tt) ∷ []))

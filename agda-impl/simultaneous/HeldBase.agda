@@ -94,7 +94,7 @@ open import simultaneous.DenRows using (scan-out)
 open import Data.Bool using (T; not)
 open import denotation.Read using (Run)
 import denotation.Read as Run
-open import Data.Bool using (Bool)
+open import Data.Bool using (Bool; true)
 open import denotation.Position using (Path; Label)
 open import simultaneous.ReaderMoves using (off-plain)
 open import denotation.EmissionSet using (InE; at-end; at-out; on-out)
@@ -590,12 +590,17 @@ late-up {H} {s} {s₁} {yb} i (zs , refl) dj hy yt sy = go (subst (yb ≼_) (⊕
     ...   | sub e ∷ ws , refl = ≺-absurd {s ⊕ (sub e ∷ ws)} {s ⊕ (ix i ∷ zs)} lt (Equivalence.from T-≡ (<ᵖ-part s {ix i} {sub e} zs ws refl))
     ...   | last ∷ ws , refl  = ≺-absurd {s ⊕ (last ∷ ws)} {s ⊕ (ix i ∷ zs)} lt (Equivalence.from T-≡ (<ᵖ-part s {ix i} {last} zs ws refl))
 
+-- A BINDER HOLDS THE INSTANT OF A ROW `x` FROM A ROW `yb` THROUGH IT:
+-- each annotated row between holds `x`'s name.
+Through : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → ∀ {X} → X ∈ Γ → Pos → Pos → Set
+Through eh j yb x = ∀ {ya a} → Ann (EnvHeld.bound eh j) ya (out a) → yb ≼ ya → ya ≼ x → holdsʳ (nameOf x) (routes-past a) ≡ true
+
 -- A BINDER'S SHOWN ROW, OF A BINDER JOINED LATE: a value, or the
 -- `nothing` its end follows, of a binder that sent a begin of the row's
--- name at or before the subscription `s`.
+-- name at or before the subscription `s`, and held the instant through.
 LateRow : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → Pos → ∀ {X} → X ∈ Γ → Pos → Set
 LateRow eh s {X} j x = Σ (AIE X) λ a → Ann (EnvHeld.bound eh j) x (out a) × Vis a
-  × Σ Pos λ yb → Σ Routes λ r → Ann (EnvHeld.bound eh j) yb (out (r , just (instEmit (mark begin) (nameOf x)))) × yb ≼ s
+  × Σ Pos λ yb → Σ Routes λ r → Ann (EnvHeld.bound eh j) yb (out (r , just (instEmit (mark begin) (nameOf x)))) × yb ≼ s × Through eh j yb x
 
 -- BELOW SUCH A ROW.
 ShownBy : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → Pos → Pos → Set
@@ -616,7 +621,7 @@ shown-late : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env
           → (∀ {X} (j : X ∈ Γ) {yb r n} → Ann (EnvHeld.bound eh j) yb (out (r , just (instEmit (mark begin) n))) → yb ≼ s′ → yb ≼ s)
           → ShownBy eh s′ w → ShownBy eh s w
 shown-late {Γ} eh {s} {s′} f (x , bx , xw) =
-  x , binders Γ (LateRow eh s′) (λ j (a , ax , va , yb , r , ab , np) → binder Γ (LateRow eh s) j (a , ax , va , yb , r , ab , f j ab np)) bx , xw
+  x , binders Γ (LateRow eh s′) (λ j (a , ax , va , yb , r , ab , np , th) → binder Γ (LateRow eh s) j (a , ax , va , yb , r , ab , f j ab np , th)) bx , xw
 
 before-map : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) {s s′ h w}
            → (∀ {X} (j : X ∈ Γ) {yb r n} → Ann (EnvHeld.bound eh j) yb (out (r , just (instEmit (mark begin) n))) → yb ≼ s′ → yb ≼ s)

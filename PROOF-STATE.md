@@ -26,43 +26,53 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
+#### THE SUBSCRIPTION'S SUBTREE
+
+No hot row past the flatMap's subscription lies under it (`hot-off`).
+`Disj` excludes only plain steps; a hot row joined under a later
+subscription by a `sub` step is not excluded. Untried. Settled by a
+scoping fact, that a binder's world excludes its body's subscriptions,
+or a binder row joined under one.
+
+Members: `hot-off`.
+
 #### THE BURST'S BEGINS
 
-No begin of a held source lies in a listed burst over the flatMap's
-subscription, past it (`begin-unlisted`). Needs a positional invariant
-the Sends law cannot carry: a stream begins no instant in its own
-subscribe burst. Untried. Settled by that invariant, or a source whose
-subscribe burst begins its instant.
+No annotated begin of a binder lies in a listed burst over the
+flatMap's subscription, past it (`ann-unlisted`). Needs a positional
+invariant the Sends law cannot carry: a stream begins no instant in its
+own subscribe burst. Untried. Settled by that invariant, or a source
+whose subscribe burst begins its instant.
 
-Members: `begin-unlisted`.
+Members: `ann-unlisted`.
 
 #### THE BEGIN'S ANNOTATION
 
-No outer value lies under a held source's begin (`begin-over`): under
-the begin's annotation, a mark, rows fit marks (`echo-sort`); the open
-question is a world fact, that a row under a source row lies under its
-annotation. Untried. Settled by that fact over the binders' worlds.
+No outer value lies under a binder source's begin (`begin-over`):
+under the begin's annotation, a mark, rows fit marks (`echo-sort`); the
+open question is a world fact, that a row under a source row lies under
+its annotation. Untried. Settled by that fact over the binders' worlds.
 
 Members: `begin-over`.
 
-#### THE JOINS UNDER THE END
-
-A row under a join of a held row, past the end, is owned: an outer
-row read from a binder deeper than the held source's (`outer-deep`),
-or a lane row whose lane began below a binder that began the instant
-past the subscription. Untried. Settled by bodies over the trackers,
-or such a row no begin reaches.
-
-Members: `outer-deep`, `lane-joined`, `queue-joined`.
-
 #### THE LATE LANES
 
-A late lane's row under a join of a held row comes past a begin the
-flatMap keeps to a row past the held source's late begin, its lane
-queued at another's end. Untried. Settled as `past-seated` is, through
-the chain's base.
+A queued lane's row comes past a begin the flatMap keeps to it, past
+a binder's late begin (`chain-joined`) or a held source's
+(`late-chained`, `late-queued`): the chain's lanes must hold the
+instant from a value ahead of that begin to the lane's. Untried.
+Settled through the chain's base, or a chain that drops the instant.
 
-Members: `late-chained`, `late-queued`.
+Members: `chain-joined`, `late-chained`, `late-queued`.
+
+#### THE JOINS UNDER THE END
+
+An outer row under a join of a held row, past the end, read from a
+binder deeper than the held source's, is owned (`outer-deep`). Untried.
+Settled by a body over `EnvHeld.owns`, which must also give the late
+binder's holding through the row, or such a row no begin reaches.
+
+Members: `outer-deep`.
 
 #### THE LAPSED LANES
 

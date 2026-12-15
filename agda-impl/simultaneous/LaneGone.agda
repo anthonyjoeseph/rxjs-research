@@ -697,7 +697,7 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
               ...   | inj₂ e   = ⊥-elim (off-lane lb (subst (wb ⊑_) e (⊑-refl wb)))
 
               late-x : ∀ {X} (j : X ∈ Γ) {x′} → LateRow eh (sub-at xo l) j x′ → x′ ⊑ wb → ⊥
-              late-x {X} j {x′} (a , ax , va , yb , r , ab , np) x′w =
+              late-x {X} j {x′} (a , ax , va , yb , r , ab , np , _) x′w =
                 begin-shown j ab jy (proj₂ (pre-out rx₀ mx zi yi)) tyd λ mrep →
                   dry-reported rx₀ mx zi d j fb
                     (in-before rx₀ mx yi (run-has (InvAt.func I-M) mx mrep tt tt (≺→≼ {t} {yd} tyd) (∈-++⁺ˡ yi)) tyd) (later mrep)
