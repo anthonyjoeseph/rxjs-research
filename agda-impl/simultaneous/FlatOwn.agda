@@ -63,6 +63,7 @@ open import simultaneous.BeginRead using (module BeginRead)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.WorldInst using (w-map)
+open import denotation.Laws.HotBelow using (w-down)
 open import simultaneous.ReaderMoves using (sub≢last; sub≢ix; reader-moves)
 open import simultaneous.WorldInst using (from; from-case)
 open import simultaneous.LaneHelp using (timer-later)
@@ -86,10 +87,10 @@ open import simultaneous.ColdRuns using (run-order)
 open import simultaneous.Layers using (pinby-vis)
 open import simultaneous.FlatHold using (module CombHold)
 open import simultaneous.TrackHeld using (module CombTrack)
-open import simultaneous.TrackShows using (Jt)
+open import simultaneous.TrackShows using (Jt; pos)
 open import simultaneous.LaneFirst using (module LaneFirst)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; react; combined; opening)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; react; combined; opening) renaming (past to routes-past)
 
 module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
                 (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)
@@ -120,15 +121,15 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   open LaneHold m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lanes-floor-at)
   open LaneTot m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lanes-of; room-tot-at; room-opened; ro-inj)
   open Lanes {B} op LOwn (LaneMark laneStart) DoneMark act LaneEmit using (oc-total)
-  open CombFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lane-own-shuts; lane-own-done; LaneOwn; sub-past; module CH)
+  open CombFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lane-own-shuts; lane-own-done; lane-done-kept; LaneOwn; sub-past; module CH)
   open CombBegun m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
     using (begin-src; off-σ₁; mono-o; mono-l; tg-inj; begun-out)
   open LaneDead m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (bh-lh; lane-ok; lane-reads; kept-past; begun-at; outer-cut; LRow; l-shuts; l-end)
-  open BeginRead m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (sub-late; outer-echo; begin-under; under-fits; quiet-own; kq; sq; no-fit)
+  open BeginRead m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (sub-late; outer-echo; lane-echo; cl-lane; begin-under; under-fits; quiet-own; kq; sq; no-fit)
   open KeptComb m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (St; Kept; kept-run; own-spent; yO)
 
   open OwnKeep m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ TO tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
-  open CombHold m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ TO tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (late-hold; held-keep; jt-before)
+  open CombHold m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ TO tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Holding; late-hold; held-keep; jt-before)
   open CombTrack m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Tt; IAn; Tr)
   open LaneFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (begin-shown)
 
@@ -196,6 +197,18 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
 
   off-lane : ∀ {Q a k e} (xo : RO Q (out a)) (l : RV.Lane op Q a k e) → ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h → Nl.¬ k ⊑ h
   off-lane xo l Js E = off-laneᵘ xo l (end-bh eh E)
+
+  -- NOR DOES THE PARENT OF A LANE ROW ONE FIRST CHILD DOWN: it lies in the
+  -- lane's world (`w-down`), or is the lane's subscription (`sub-cold`).
+  off-up : ∀ {Q a k e} (xo : RO Q (out a)) → RV.Lane op Q a (k ⊕ [ ix 0 ]) e → ∀ {u} → BH u → Nl.¬ k ⊑ u
+  off-up {k = k} xo l {u} bu = up (w-down (inW (lane-reads xo l)) refl ne)
+    where
+      ne : sub-at xo l ≡ k ⊕ [ ix 0 ] → ⊥
+      ne eq = ≺-irrefl {k ⊕ [ ix 0 ]} (subst (_≺ (k ⊕ [ ix 0 ])) eq (sub-past xo l))
+
+      up : ∀ {x} → W⁼ BH (sub-at xo l) x → Nl.¬ x ⊑ u
+      up here⁼     le = CH.sub-cold op xo l (bh-lh bu) le
+      up (inW w′) le = proj₂ (lane-ok xo l) (bh-lh bu) (w-map bh-lh w′) (⊑-inside le)
 
   -- No lane ends on or above a join of a binder row.
   off-join : ∀ {u} → BH u → ∀ {e₁ q a c} → RO q (out a) → RV.Lane op q a c end → Nl.¬ c ⊑ (u ⊕ [ sub e₁ ])
@@ -390,42 +403,48 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       ... | Nl.yes py = late j ax va ab np th py zw
       ... | Nl.no ny  = fin (inj₂ (shown-ext eh {p} {wb} [ sub LS.J ] (z , binder Γ (LateRow eh p) j (a , ax , va , yj , r , ab , ny , th) , zw)))
 
+  -- A binder row past the subscription lies under no row of the trigger.
+  off-trig : ∀ {X} (k : X ∈ Γ) {ya e} → Ann (EnvHeld.bound eh k) ya e → p ≺ ya → Nl.¬ ya ⊑ (c ⊕ [ ix 1 ])
+  off-trig k {ya} an py yc with ⊑-cmp p ya (⊑-trans {p} (⊑-snoc⁺ p) (⊑-snoc⁺ c)) yc
+  ... | inj₁ pya = OffAt.fresh-row eh fr k an pya
+  ... | inj₂ yap = ≺-irrefl {p} (≺-≼-≺ {p} {ya} {p} py (⊑-≼ yap))
+
   -- NO OUTER VALUE LIES UNDER A BINDER'S BEGIN PAST THE SUBSCRIPTION:
   -- every binder row there fits the begin's kind (`begin-under`), so the
   -- outer echoes it (`outer-echo`), and a value fits no kind.
   begin-ann : ∀ {X} (k : X ∈ Γ) {ya ra nb r a n} → Ann (EnvHeld.bound eh k) ya (out (ra , just (instEmit (mark begin) nb))) → p ≺ ya
             → σ₁ r (out (instEmit (value a) n)) → ya ⊑ r → ⊥
-  begin-ann k {ya} an py σr yr = no-value (proj₁ (outer-echo (Kind.begins _) (binder Γ BR k (_ , pr)) nh (begin-under k pr py) σr yr))
+  begin-ann k {ya} an py σr yr = no-value (proj₁ (outer-echo (Kind.begins _) (binder Γ BR k (_ , pr)) (off-trig k an py) (begin-under k pr py) σr yr))
     where
       pr = ann-proper (EnvHeld.bound eh k) an tt
 
-      no-value : ∀ {κ a n} → FitsI κ (out (instEmit (value a) n)) → ⊥
+      no-value : ∀ {κ n} {a : A} → FitsI κ (out (instEmit (value a) n)) → ⊥
       no-value ()
 
-      nh : Nl.¬ ya ⊑ (c ⊕ [ ix 1 ])
-      nh yc with ⊑-cmp p ya (⊑-trans {p} (⊑-snoc⁺ p) (⊑-snoc⁺ c)) yc
-      ... | inj₁ pya = OffAt.fresh-row eh fr k an pya
-      ... | inj₂ yap = ≺-irrefl {p} (≺-≼-≺ {p} {ya} {p} py (⊑-≼ yap))
+  -- NO LANE'S `laneDone` LIES UNDER A BINDER'S BEGIN PAST THE
+  -- SUBSCRIPTION: the lane echoes the begin's kind there (`lane-echo`),
+  -- whose rows close nothing.
+  begin-done : ∀ {X} (k : X ∈ Γ) {ya ra nb} → Ann (EnvHeld.bound eh k) ya (out (ra , just (instEmit (mark begin) nb))) → p ≺ ya
+             → ∀ {Q a y kd n′} (xo : RO Q (out a)) → RV.Lane op Q a y (out (instEmit (mark (laneDone kd)) n′)) → ya ⊑ y → ⊥
+  begin-done k an py xo l yl =
+    proj₂ (lane-echo xo (Kind.begins _) (binder Γ BR k (_ , pr)) (off-trig k an py) (begin-under k pr py) l yl) cl-lane
+    where
+      pr = ann-proper (EnvHeld.bound eh k) an tt
 
-  -- NO OUTER VALUE LIES UNDER A BEGIN OF A BINDER'S SOURCE PAST THE
-  -- SUBSCRIPTION: the begin's reading lies at or above the value
-  -- (`OffAt` readings), a binder's begin past the subscription.
   -- NO OUTER ROW OUT LIES UNDER A BINDER'S SILENT ROW PAST THE
   -- SUBSCRIPTION: every binder row there fits its quiet kind
   -- (`under-fits`), so the outer echoes it, and no row out fits it.
   silent-ann : ∀ {X} (k : X ∈ Γ) {ya e r x} → Proper (Ann (EnvHeld.bound eh k)) ya e → Silent e → p ≺ ya
              → σ₁ r (out x) → ya ⊑ r → ⊥
   silent-ann k {ya} pr sl py σr yr =
-    no-fit sl (proj₁ (outer-echo (kq (sq sl)) (binder Γ BR k (_ , pr)) nh (under-fits (kq (sq sl)) k pr not-at (quiet-own k pr (sq sl))) σr yr))
+    no-fit sl (proj₁ (outer-echo (kq (sq sl)) (binder Γ BR k (_ , pr)) (off-trig k (proj₁ pr) py) (under-fits (kq (sq sl)) k pr not-at (quiet-own k pr (sq sl))) σr yr))
     where
       not-at : ∀ {Z} (j : Z ∈ Γ) → Nl.¬ (ya ⊑ Bound.at (EnvHeld.bound eh j))
       not-at j ya′ = ≺-irrefl {p} (≺-trans {p} {Bound.at (EnvHeld.bound eh j)} {p} (≺-≼-≺ {p} {ya} {Bound.at (EnvHeld.bound eh j)} py (⊑-≼ ya′)) (OffAt.fresh-at eh fr j))
 
-      nh : Nl.¬ ya ⊑ (c ⊕ [ ix 1 ])
-      nh yc with ⊑-cmp p ya (⊑-trans {p} (⊑-snoc⁺ p) (⊑-snoc⁺ c)) yc
-      ... | inj₁ pya = OffAt.fresh-row eh fr k (proj₁ pr) pya
-      ... | inj₂ yap = ≺-irrefl {p} (≺-≼-≺ {p} {ya} {p} py (⊑-≼ yap))
-
+  -- NO OUTER VALUE LIES UNDER A BEGIN OF A BINDER'S SOURCE PAST THE
+  -- SUBSCRIPTION: the begin's reading lies at or above the value
+  -- (`OffAt` readings), a binder's begin past the subscription.
   begin-over : ∀ {X} (k : X ∈ Γ) {yb nb r a n} → Src (EnvHeld.bound eh k) yb (out (instEmit (mark begin) nb)) → p ≺ yb
              → σ₁ r (out (instEmit (value a) n)) → yb ⊑ r → ⊥
   begin-over k {yb} sy py σr yr with each-at (proj₂ (proj₂ (proj₂ (proj₂ (tp σr sh-value))))) k sy yr
@@ -460,6 +479,38 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
     qb , br , subst (λ z → M qb (out (just (inj₁ (br , instEmit (mark begin) z))))) nw mb , ≺-trans {qb} {w} {q} qw wq , bf
     , keep-trans mw wq nw kw kq
 
+  -- THE BINDER HOLDS THE INSTANT OF A LANE'S BEGIN BELOW ITS ROW FROM ITS
+  -- BEGIN'S REPORT THROUGH THE LANE'S BEGIN (`late-hold`): its rows before
+  -- the lane's begin lie at or before the row, which comes before its end.
+  joined-hold : ∀ {X} (j : X ∈ Γ) {xj aj yj rj wb} → Ann (EnvHeld.bound eh j) xj (out aj)
+              → Ann (EnvHeld.bound eh j) yj (out (rj , just (instEmit (mark begin) (nameOf xj)))) → Through eh j yj xj → (jy : Jt j Tt ≺ yj)
+              → M (yj ⊕ [ sub (Jt j Tt) ]) (Tr (pos j) (routes-past {X} (rj , just (instEmit (mark begin) (nameOf xj)))))
+              → xj ⊑ wb → Holding (yj ⊕ [ sub (Jt j Tt) ]) (wb ⊕ [ sub LS.J ])
+  joined-hold j {xj} {aj} {wb = wb} ax ab th jy mt xw = late-hold j {xj} {q} ab jy mt th at-x end-q nq
+    where
+      bj = EnvHeld.bound eh j
+      q  = wb ⊕ [ sub LS.J ]
+
+      xq : xj ⊑ q
+      xq = ⊑-trans {xj} xw (⊑-snoc⁺ wb)
+
+      nq : nameOf q ≡ nameOf xj
+      nq = nameOf-rl xq
+
+      at-x : ∀ {ya a′} → Ann bj ya (out a′) → ya ≺ q → ya ≼ xj
+      at-x {ya} an yq xy = unflat (IAn j) ax an xy (between (proj₁ xq) xy (subst (ya ≺_) (proj₂ xq) yq))
+
+      end-q : ∀ {yE} → Ann bj yE end → q ≺ yE
+      end-q {yE} aE = subst (_≺ yE) (sym (proj₂ xq)) (flat-past (IAn j) ax aE xE (proj₁ xq))
+        where
+          no-out : end ≡ out aj → ⊥
+          no-out ()
+
+          xE : xj ≺ yE
+          xE = [ (λ le → [ (λ lt′ → ⊥-elim (pinby-vis tt (InvAt.quiet (IAn j) aE ax lt′)))
+                         , (λ eq → ⊥-elim (no-out (InvAt.func (IAn j) aE (subst (λ v → Ann bj v (out aj)) (sym eq) ax)))) ]′ (≼-split {yE} {xj} le))
+               , (λ lt′ → lt′) ]′ (≼-or-≻ yE xj)
+
   -- A LANE'S BEGIN BELOW A ROW OF A BINDER THAT BEGAN THE INSTANT PAST
   -- THE FLATMAP'S SUBSCRIPTION, AHEAD OF THE VALUE SEATING THE LANE,
   -- FOLLOWS A BRANCH'S BEGIN BEFORE THE END: the value, before the end,
@@ -490,9 +541,8 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
                mbq = subst (λ z → M (yo ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , instEmit (mark begin) z))))) (cong nm rq) mb
            in κ ( yo ⊕ [ sub OS.J ] , outerB , mbq , ≺-trans {yo ⊕ [ sub OS.J ]} {u} {q} bz uq
                 , before-past eh {p} {h} {yo} [ sub OS.J ] (λ lt′ → past-sub (⊑-snoc⁺ yo) (≺→≼ {yo} {h} lt′) (off-σ₁ σyo (End.K E) (End.ends E))) yoh
-                , held-keep mbq (outer-kept σr kp mb mu) mu nu mt tu uq (late-hold j {xj} {q} ab jy mt th at-x end-q nq) )
+                , held-keep mbq (outer-kept σr kp mb mu) mu nu mt tu uq (joined-hold j ax ab th jy mt xw) )
     where
-      bj = EnvHeld.bound eh j
       q  = wb ⊕ [ sub LS.J ]
       u  = r ⊕ [ sub OS.J ]
       t  = yj ⊕ [ sub (Jt j Tt) ]
@@ -539,41 +589,108 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       nu : nameOf u ≡ nameOf q
       nu = cong nm (trans (rootOf-ext r [ sub OS.J ]) rq)
 
-      xq : xj ⊑ q
-      xq = ⊑-trans {xj} xw (⊑-snoc⁺ wb)
-
-      nq : nameOf q ≡ nameOf xj
-      nq = nameOf-rl xq
-
-      -- The binder's rows before the lane's begin lie at or before its
-      -- row, which comes before its end.
-      at-x : ∀ {ya a′} → Ann bj ya (out a′) → ya ≺ q → ya ≼ xj
-      at-x {ya} an yq xy = unflat (IAn j) ax an xy (between (proj₁ xq) xy (subst (ya ≺_) (proj₂ xq) yq))
-
-      end-q : ∀ {yE} → Ann bj yE end → q ≺ yE
-      end-q {yE} aE = subst (_≺ yE) (sym (proj₂ xq)) (flat-past (IAn j) ax aE xE (proj₁ xq))
-        where
-          no-out : end ≡ out aj → ⊥
-          no-out ()
-
-          xE : xj ≺ yE
-          xE = [ (λ le → [ (λ lt′ → ⊥-elim (pinby-vis tt (InvAt.quiet (IAn j) aE ax lt′)))
-                         , (λ eq → ⊥-elim (no-out (InvAt.func (IAn j) aE (subst (λ v → Ann bj v (out aj)) (sym eq) ax)))) ]′ (≼-split {yE} {xj} le))
-               , (λ lt′ → lt′) ]′ (≼-or-≻ yE xj)
-
   -- A QUEUED LANE'S BEGIN BELOW A ROW OF A BINDER THAT BEGAN THE INSTANT
-  -- PAST THE FLATMAP'S SUBSCRIPTION AND PAST THE VALUE, at or before the
-  -- lane's subscription, FOLLOWS A BRANCH'S BEGIN BEFORE THE END: the
-  -- chain's lanes hold the instant from the value to the lane's begin.
-  postulate
-    chain-joined : ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h
-                 → ∀ {r a n} → σ₁ r (out (instEmit (value a) n)) → ∀ {y e} (xo : RO (ro-at r) (out a)) (l : RV.Lane op (ro-at r) a y e)
-                 → Nl.¬ sub-at xo l ≡ ro-at r ⊕ [ ix 1 ] → sub-at xo l ≺ h
-                 → ∀ {wb nb xw} → RV.Lane op (ro-at r) a wb (out (instEmit (mark begin) nb)) → rootOf wb ≡ rootOf p → M (wb ⊕ [ sub LS.J ]) (out xw)
-                 → ∀ {X} (j : X ∈ Γ) {xj aj yj rj} → Ann (EnvHeld.bound eh j) xj (out aj)
-                 → Ann (EnvHeld.bound eh j) yj (out (rj , just (instEmit (mark begin) (nameOf xj)))) → r ≺ yj → yj ≼ sub-at xo l → Through eh j yj xj
-                 → p ≺ yj → xj ⊑ wb
-                 → Nl.¬ Nl.¬ Began h (wb ⊕ [ sub LS.J ])
+  -- PAST THE FLATMAP'S SUBSCRIPTION, at or before the lane's subscription,
+  -- FOLLOWS A BRANCH'S BEGIN BEFORE THE END: the chain's base ends in the
+  -- instant past its own burst, so its `laneDone` follows a begin of the
+  -- instant the base keeps to it (`lane-done-kept`), before the end; the
+  -- binder began before that `laneDone`, as it lies under no lane row and
+  -- no `laneDone` under it (`begin-done`), and its tracker holds the
+  -- instant from there through the lane's begin (`joined-hold`).
+  chain-joined : ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h
+               → ∀ {Q a y e} (xo : RO Q (out a)) (l : RV.Lane op Q a y e) (ns : Nl.¬ sub-at xo l ≡ Q ⊕ [ ix 1 ]) → sub-at xo l ≺ h
+               → ∀ {wb nb xw} → RV.Lane op Q a wb (out (instEmit (mark begin) nb)) → σ₃ wb (out (instEmit (mark begin) nb))
+               → rootOf wb ≡ rootOf p → M (wb ⊕ [ sub LS.J ]) (out xw)
+               → ∀ {X} (j : X ∈ Γ) {xj aj yj rj} → Ann (EnvHeld.bound eh j) xj (out aj)
+               → Ann (EnvHeld.bound eh j) yj (out (rj , just (instEmit (mark begin) (nameOf xj)))) → yj ≼ sub-at xo l → Through eh j yj xj
+               → p ≺ yj → xj ⊑ wb
+               → Nl.¬ Nl.¬ Began h (wb ⊕ [ sub LS.J ])
+  chain-joined Js {h} E xo l ns sh {wb} lb σwb rwb mw j {xj} {aj} {yj} ax ab yjs th py xw κ =
+    lane-done-kept B.x₀ B.ld₀ ns₀ nx₀ λ (w , lw , wd , kp) →
+    let wwb = ≺-trans {w} {d} {wb} wd dwb
+        σw  = σ₃-before B.x₀ B.runs₀ lw B.uncut₀ wwb σwb (λ ())
+    in lane-shown σw (mq′ mw) (mono-l σw σwb (≺→≼ {w} {wb} wwb)) λ (_ , _ , mo , _ , _ , pn) →
+       lane-shown σd (mq′ mw) (mono-l σd σwb (≺→≼ {d} {wb} dwb)) λ (_ , _ , mo′ , _ , _ , pn′) →
+    let md = shown-at (toM mo′) (pn′ refl)
+    in begin-shown j ab jy md td λ mt →
+    let mb  = shown-at (toM mo) (pn refl)
+        mbq = subst (λ z → M (w ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , instEmit (mark begin) z))))) nd mb
+    in κ ( w ⊕ [ sub LS.J ] , laneB , mbq
+         , ≺-trans {w ⊕ [ sub LS.J ]} {dJ} {q} (LS.mono σw σd wd) dq
+         , inj₁ (past-sub (⊑-snoc⁺ w) (≺→≼ {w} {h} (≺-trans {w} {d} {h} wd dh)) (off-lane B.x₀ lw Js E))
+         , held-keep mbq (lane-kept B.x₀ B.ld₀ lw kp mb md) md nu mt td dq (joined-hold j ax ab th jy mt xw) )
+    where
+      so : sub-at xo l ≡ sub-at xo lb
+      so = CH.sub-one op xo l lb
+
+      module B = Queue xo lb (λ eq → ns (trans so eq))
+
+      d q dJ t : Pos
+      d  = B.w₀ ⊕ [ ix 0 ]
+      q  = wb ⊕ [ sub LS.J ]
+      dJ = d ⊕ [ sub LS.J ]
+      t  = yj ⊕ [ sub (Jt j Tt) ]
+
+      dwb : d ≺ wb
+      dwb = ≺-trans {d} {sub-at xo lb} {wb} B.before₀ (sub-past xo lb)
+
+      dh : d ≺ h
+      dh = ≺-trans {d} {sub-at xo lb} {h} B.before₀ (subst (_≺ h) so sh)
+
+      σd = σ₃-before B.x₀ B.runs₀ B.ld₀ B.uncut₀ dwb σwb (λ ())
+
+      dq : dJ ≺ q
+      dq = LS.mono σd σwb dwb
+
+      ps : p ≺ sub-at B.x₀ B.ld₀
+      ps = ≼-≺-≺ {p} {p₀₀ ⊕ [ ix 1 ]} {sub-at B.x₀ B.ld₀} (⊑-≼ p⊑) (sub-late B.x₀ B.ld₀)
+
+      rd : rootOf d ≡ rootOf p
+      rd = root-mid {p} {d} {wb} (≺-trans {p} {sub-at B.x₀ B.ld₀} {d} ps (sub-past B.x₀ B.ld₀)) dwb rwb
+
+      rq : rootOf q ≡ rootOf p
+      rq = trans (rootOf-ext wb [ sub LS.J ]) rwb
+
+      nd : nameOf d ≡ nameOf q
+      nd = cong nm (trans rd (sym rq))
+
+      nu : nameOf dJ ≡ nameOf q
+      nu = trans (nameOf-rl (⊑-snoc⁺ d)) nd
+
+      -- The base's `laneDone` lies past its burst, as its end does.
+      ns₀ : Nl.¬ Sync (sub-at B.x₀ B.ld₀) d
+      ns₀ (ins , rt) = CH.Base.out₀ B.B₀ (subst (λ z → Sync z B.c₀) (sym (CH.sub-one op B.x₀ B.l₀ B.ld₀)) (in-c (⊑-snoc B.w₀ (inside-⊑ _ d ins)) , cr))
+        where
+          in-c : sub-at B.x₀ B.ld₀ ⊑ B.w₀ ⊎ sub-at B.x₀ B.ld₀ ≡ d → T (inside (sub-at B.x₀ B.ld₀) B.c₀)
+          in-c (inj₁ sw) = ⊑-inside {sub-at B.x₀ B.ld₀} {B.c₀} (subst (sub-at B.x₀ B.ld₀ ⊑_) (sym B.ce) (⊑-trans {sub-at B.x₀ B.ld₀} sw (⊑-snoc⁺ B.w₀)))
+          in-c (inj₂ eq) = ⊥-elim (≺-irrefl {d} (subst (_≺ d) eq (sub-past B.x₀ B.ld₀)))
+
+          cr : rootOf B.c₀ ≡ rootOf (sub-at B.x₀ B.ld₀)
+          cr = trans (cong rootOf B.ce) (trans (rootOf-ext B.w₀ [ last ]) (trans (sym (rootOf-ext B.w₀ [ ix 0 ])) rt))
+
+      -- The binder's begin lies before the base's `laneDone`, off it: not
+      -- past the base's row, which leads the subscription, nor under it.
+      w₀s : B.w₀ ⊑ sub-at xo l
+      w₀s = subst (B.w₀ ⊑_) (sym so) (⊑-trans {B.w₀} (⊑-snoc⁺ B.w₀) (subst (_⊑ sub-at xo lb) B.ce (CH.chain-⊑ (CH.Base.chain B.B₀))))
+
+      yjd : yj ≺ d
+      yjd = [ (λ wy → ⊥-elim (≺-irrefl {yj} (≼-≺-≺ {yj} {sub-at xo l} {yj} yjs
+                (past-sub w₀s wy (off-up B.x₀ B.ld₀ (binder Γ BR j (_ , ann-proper (EnvHeld.bound eh j) ab tt)))))))
+            , (λ yw → ≺-trans {yj} {B.w₀} {d} yw (≺-ext B.w₀ [])) ]′ (≼-or-≻ B.w₀ yj)
+
+      td : t ≺ dJ
+      td = ≺-trans {t} {d} {dJ} (past-sub (⊑-snoc⁺ yj) (≺→≼ {yj} {d} yjd) (begin-done j ab py B.x₀ B.ld₀)) (≺-ext d [])
+
+      jy : Jt j Tt ≺ yj
+      jy = jt-before j λ zs → past-sub {p} {p ⊕ zs} {yj} (zs , refl) (≺→≼ {p} {yj} py) (OffAt.fresh-row eh fr j ab)
+
+      -- No listed burst lies under the base's `laneDone`: it would lie
+      -- under the binder's begin.
+      nx₀ : Nl.¬ Ex cs d
+      nx₀ ex =
+        let (c′ , ci , ins , _) = find ex
+            cd = inside-⊑ c′ d ins
+        in EnvHeld.unlisted eh ci j ab (between (proj₁ cd) (≺-trans {c′} {p} {yj} (proj₁ (proj₂ fr) ci) py) (subst (yj ≺_) (proj₂ cd) yjd))
 
   -- A LANE'S BEGIN BELOW A ROW OF A BINDER THAT BEGAN THE INSTANT PAST THE
   -- FLATMAP'S SUBSCRIPTION, AT OR BEFORE THE LANE'S, FOLLOWS A BRANCH'S
@@ -583,12 +700,13 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- (`chain-joined`).
   joined : ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h
          → ∀ {Q a y e} (xo : RO Q (out a)) (l : RV.Lane op Q a y e) → sub-at xo l ≺ h
-         → ∀ {wb nb xw} → RV.Lane op Q a wb (out (instEmit (mark begin) nb)) → rootOf wb ≡ rootOf p → M (wb ⊕ [ sub LS.J ]) (out xw)
+         → ∀ {wb nb xw} → RV.Lane op Q a wb (out (instEmit (mark begin) nb)) → σ₃ wb (out (instEmit (mark begin) nb))
+         → rootOf wb ≡ rootOf p → M (wb ⊕ [ sub LS.J ]) (out xw)
          → ∀ {X} (j : X ∈ Γ) {xj aj yj rj} → Ann (EnvHeld.bound eh j) xj (out aj)
          → Ann (EnvHeld.bound eh j) yj (out (rj , just (instEmit (mark begin) (nameOf xj)))) → yj ≼ sub-at xo l → Through eh j yj xj
          → p ≺ yj → xj ⊑ wb
          → Nl.¬ Nl.¬ Began h (wb ⊕ [ sub LS.J ])
-  joined Js E xo l sh lb rwb mw j {yj = yj} ax ab yjs th py xw with ro-row xo
+  joined Js E xo l sh lb σwb rwb mw j {yj = yj} ax ab yjs th py xw with ro-row xo
   ... | r , n , σr , refl = order (≼-or-≻ yj r)
     where
       yh : Hots env yj
@@ -604,7 +722,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       order : yj ≼ r ⊎ r ≺ yj → Nl.¬ Nl.¬ Began _ _
       order (inj₁ le) = [ (λ yr → value-joined Js E σr xo l sh lb rwb mw j ax ab yr th py xw)
                         , (λ eq _ → off-σ₁ʰ σr yh (subst (r ⊑_) (sym eq) (⊑-refl r))) ]′ (≼-split {yj} {r} le)
-      order (inj₂ ry) = chain-joined Js E σr xo l (seated ry) sh lb rwb mw j ax ab ry yjs th py xw
+      order (inj₂ ry) = chain-joined Js E xo l (seated ry) sh lb σwb rwb mw j ax ab yjs th py xw
 
   -- A LANE QUEUED AT ANOTHER LANE'S END, SUBSCRIBED UNDER A JOIN OF A
   -- BINDER ROW, ITS CHAIN'S BASE OWNING A BEGIN BEFORE THE END at its
@@ -641,7 +759,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
             , subst (λ z → M (wb ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , instEmit (mark begin) z))))) (cong nm (trans rw (sym ryJ))) mw
             , ww , bf , kq )
     in relay {sub-at B.x₀ B.ld₀} {wb} {h} wbh (λ lt′ → past-sub (⊑-snoc⁺ wb) (≺→≼ {wb} {h} lt′) (off-lane B.x₀ lb Js E)) fin
-         (λ j ax _ ab np th py xw → joined Js E B.x₀ B.ld₀ sh lb rwb mw j ax ab np th py xw λ bg → κ (began-ext bg mw ww nw kq))
+         (λ j ax _ ab np th py xw → joined Js E B.x₀ B.ld₀ sh lb σwb rwb mw j ax ab np th py xw λ bg → κ (began-ext bg mw ww nw kq))
     where
       open QueueAt bu xo l ns hq ry
 
@@ -706,7 +824,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
             , subst (λ z → M (yb ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , instEmit (mark begin) z))))) (sym (nameOf-rl (⊑-snoc⁺ y₀))) mw
             , yq , bf , kq )
     in relay {sub-at xo l} {yb} {h} ybh (λ lt → past-sub (⊑-snoc⁺ yb) (≺→≼ {yb} {h} lt) (off-lane xo lb Js E)) fin
-         (λ j ax _ ab np th py xw → joined Js E xo l sh lb rwb mw j ax ab np th py xw λ bg → κ (began-ext bg mw yq nw kq))
+         (λ j ax _ ab np th py xw → joined Js E xo l sh lb σyb rwb mw j ax ab np th py xw λ bg → κ (began-ext bg mw yq nw kq))
 
   -- A LANE ROW LEAVING UNDER A JOIN OF A BINDER'S END, ITS LANE
   -- SUBSCRIBED OFF THE JOIN in its world: the lane owns its begin before

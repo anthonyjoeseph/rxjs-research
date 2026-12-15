@@ -61,11 +61,11 @@ open import simultaneous.HeldRead using (nameOf-rl)
 open import simultaneous.Relations using (Met; values)
 open import denotation.Read using (Visible)
 open import simultaneous.HeldScanned using (run-before)
-open import simultaneous.HeldJoin using (cnt-begin)
+open import simultaneous.LastBegin using (kept-last)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.TimerFirst using (name-eq; inst-name)
 open import simultaneous.Readings using (rootOf; instantOf)
-open import simultaneous.HeldBase using (module Binds; UnlistedAt; Listed; listed-≼)
+open import simultaneous.HeldBase using (module Binds; UnlistedAt; Listed; listed-≼; KeptTo)
 open import denotation.Laws.Modulus using (≺-irrefl)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import denotation.Laws.Worlds using (W⁼; ⊕-injˡ; ⊕-injʳ; ⊑-snoc; ⊑-cmp; step; join; inW; plain-ix; plain-last) renaming (here to here⁼)
@@ -186,14 +186,14 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
       , (λ (sv , _) → ⊥-elim (begin-moves {B} n sv)) ]′ (rows-vis (proj₁ (take-in x)))
 
     -- A `laneDone` OUTSIDE THE LANE'S BURST AND EVERY EXEMPTION FOLLOWS A
-    -- BEGIN OF ITS NAME: the run met up to it holds a route of its name.
-    done-begun : ∀ {y kd n′} → Ln y (out (instEmit (mark (laneDone kd)) n′)) → Nl.¬ Sync s′ y → Nl.¬ Ex cs y
-               → Nl.¬ Nl.¬ Σ Pos λ w → Ln w (out (instEmit (mark begin) (nameOf y))) × w ≺ y
-    done-begun {y} x ns nx κ = Reached.reach (LO.fL a) s′ (LO.Il a s′ oks) x tt λ (rs , run) →
-      let (j , eq) = LI.done-sub a s′ oks fs es rs run ns nx in
-      [ (λ (w , i) → let i′ = subst (λ n → (w , out (instEmit (mark begin) n)) ∈ rs) (cong proj₁ eq) i
-                     in κ (w , proj₁ (run-row run (∈-++⁺ˡ i′)) , run-before rs run i′))
-      , (λ { (_ , _ , ()) }) ]′ (cnt-begin r₀ rs (cong proj₂ eq))
+    -- BEGIN OF ITS NAME KEPT TO IT: the run met up to it holds a route of
+    -- its name, from the last begin of the name (`kept-last`).
+    done-kept : ∀ {y kd n′} → Ln y (out (instEmit (mark (laneDone kd)) n′)) → Nl.¬ Sync s′ y → Nl.¬ Ex cs y
+              → Nl.¬ Nl.¬ Σ Pos λ w → Ln w (out (instEmit (mark begin) (nameOf y))) × w ≺ y × KeptTo Ln w y (out (instEmit (mark (laneDone kd)) n′))
+    done-kept {y} x ns nx κ = Reached.reach (LO.fL a) s′ (LO.Il a s′ oks) x tt λ (rs , run) →
+      let (_ , eq) = LI.done-sub a s′ oks fs es rs run ns nx
+          (w , i , kp) = kept-last (λ x₁ _ y₁ _ → InvAt.func (LO.Il a s′ oks) x₁ y₁) run eq
+      in κ (w , proj₁ (run-row run (∈-++⁺ˡ i)) , run-before rs run i , kp)
 
     -- A program row shows one `sub` up, in the merge.
     shift-≼ : ∀ {w k e e′} → Sh w e → Sh k e′ → w ≼ k → HR.shift w ≼ HR.shift k
@@ -711,14 +711,20 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     Sub.begin-named a s′ oks fs es (to l)
 
   -- A LANE'S `laneDone`, OUTSIDE ITS BURST AND EVERY EXEMPTION, FOLLOWS A
-  -- BEGIN OF ITS NAME.
+  -- BEGIN OF ITS NAME, KEPT TO IT.
+  lane-done-kept : ∀ {Q a y kd n′} (xo : RO Q (out a)) (ld : RV.Lane op Q a y (out (instEmit (mark (laneDone kd)) n′)))
+                 → Nl.¬ Sync (sub-at xo ld) y → Nl.¬ Ex cs y
+                 → Nl.¬ Nl.¬ Σ Pos λ w → RV.Lane op Q a w (out (instEmit (mark begin) (nameOf y))) × w ≺ y
+                                         × KeptTo (RV.Lane op Q a) w y (out (instEmit (mark (laneDone kd)) n′))
+  lane-done-kept {Q} {a} {y} xo ld ns nx κ =
+    let (s′ , oks , fs , es , to , from) = LI.lane-sub op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ ep₁ xo ld in
+    Sub.done-kept a s′ oks fs es (to ld) (subst (λ c → Nl.¬ Sync c y) (sym (LI.sub-is op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ ep₁ xo ld)) ns) nx
+      λ (w , lw , wy , kp) → κ (w , from lw , wy , λ rs₁ rs₂ mt → kp rs₁ rs₂ (Alike.run to from mt))
+
   lane-done-begun : ∀ {Q a y kd n′} (xo : RO Q (out a)) (ld : RV.Lane op Q a y (out (instEmit (mark (laneDone kd)) n′)))
                   → Nl.¬ Sync (sub-at xo ld) y → Nl.¬ Ex cs y
                   → Nl.¬ Nl.¬ Σ Pos λ w → RV.Lane op Q a w (out (instEmit (mark begin) (nameOf y))) × w ≺ y
-  lane-done-begun {Q} {a} {y} xo ld ns nx κ =
-    let (s′ , oks , fs , es , to , from) = LI.lane-sub op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ ep₁ xo ld in
-    Sub.done-begun a s′ oks fs es (to ld) (subst (λ c → Nl.¬ Sync c y) (sym (LI.sub-is op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ ep₁ xo ld)) ns) nx
-      λ (w , lw , wy) → κ (w , from lw , wy)
+  lane-done-begun xo ld ns nx κ = lane-done-kept xo ld ns nx λ (w , lw , wy , _) → κ (w , lw , wy)
 
   -- A LANE'S SHOWN ROW IS MET AT THE END OF A RUN of the lane,
   -- classically: the lane's rows are its take's past one subscription.
