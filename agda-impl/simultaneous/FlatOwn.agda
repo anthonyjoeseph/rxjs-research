@@ -41,7 +41,8 @@ open import simultaneous.HeldLive using (module LiveEnd)
 open import simultaneous.InstEmit using (instEmit; mark; begin; laneDone; laneStart; value)
 open import simultaneous.Counts using (s-value)
 open import simultaneous.HeldRead using (nameOf-rl; ann-row; ann-just)
-open import simultaneous.HeldBase using (Src; Kind; FitsI; sbOf; each-at)
+open import simultaneous.HeldBase using (Src; Kind; FitsI; sbOf; each-at; Bound)
+open import denotation.EmissionSet using (Proper; Silent)
 open import simultaneous.HeldBack using (src-ann; ann-proper)
 open import simultaneous.Routed using () renaming (s-value to sh-value)
 open import simultaneous.HeldComb using (ev)
@@ -123,7 +124,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   open CombBegun m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
     using (begin-src; off-σ₁; mono-o; mono-l; tg-inj; begun-out)
   open LaneDead m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (bh-lh; lane-ok; lane-reads; kept-past; begun-at; outer-cut; LRow; l-shuts; l-end)
-  open BeginRead m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (sub-late; outer-echo; begin-under)
+  open BeginRead m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (sub-late; outer-echo; begin-under; under-fits; quiet-own; kq; sq; no-fit)
   open KeptComb m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (St; Kept; kept-run; own-spent; yO)
 
   open OwnKeep m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ TO tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
@@ -409,12 +410,29 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- NO OUTER VALUE LIES UNDER A BEGIN OF A BINDER'S SOURCE PAST THE
   -- SUBSCRIPTION: the begin's reading lies at or above the value
   -- (`OffAt` readings), a binder's begin past the subscription.
+  -- NO OUTER ROW OUT LIES UNDER A BINDER'S SILENT ROW PAST THE
+  -- SUBSCRIPTION: every binder row there fits its quiet kind
+  -- (`under-fits`), so the outer echoes it, and no row out fits it.
+  silent-ann : ∀ {X} (k : X ∈ Γ) {ya e r x} → Proper (Ann (EnvHeld.bound eh k)) ya e → Silent e → p ≺ ya
+             → σ₁ r (out x) → ya ⊑ r → ⊥
+  silent-ann k {ya} pr sl py σr yr =
+    no-fit sl (proj₁ (outer-echo (kq (sq sl)) (binder Γ BR k (_ , pr)) nh (under-fits (kq (sq sl)) k pr not-at (quiet-own k pr (sq sl))) σr yr))
+    where
+      not-at : ∀ {Z} (j : Z ∈ Γ) → Nl.¬ (ya ⊑ Bound.at (EnvHeld.bound eh j))
+      not-at j ya′ = ≺-irrefl {p} (≺-trans {p} {Bound.at (EnvHeld.bound eh j)} {p} (≺-≼-≺ {p} {ya} {Bound.at (EnvHeld.bound eh j)} py (⊑-≼ ya′)) (OffAt.fresh-at eh fr j))
+
+      nh : Nl.¬ ya ⊑ (c ⊕ [ ix 1 ])
+      nh yc with ⊑-cmp p ya (⊑-trans {p} (⊑-snoc⁺ p) (⊑-snoc⁺ c)) yc
+      ... | inj₁ pya = OffAt.fresh-row eh fr k (proj₁ pr) pya
+      ... | inj₂ yap = ≺-irrefl {p} (≺-≼-≺ {p} {ya} {p} py (⊑-≼ yap))
+
   begin-over : ∀ {X} (k : X ∈ Γ) {yb nb r a n} → Src (EnvHeld.bound eh k) yb (out (instEmit (mark begin) nb)) → p ≺ yb
              → σ₁ r (out (instEmit (value a) n)) → yb ⊑ r → ⊥
-  begin-over k {yb} sy py σr yr =
+  begin-over k {yb} sy py σr yr with each-at (proj₂ (proj₂ (proj₂ (proj₂ (tp σr sh-value))))) k sy yr
+  ... | inj₁ rd =
     src-ann (EnvHeld.bound eh k) sy λ (_ , an) →
-      begin-ann k an (≺-trans {p} {yb} {yb ⊕ [ sub (sbOf (EnvHeld.bound eh k)) ]} py (≺-ext yb []))
-        σr (each-at (proj₂ (proj₂ (proj₂ (proj₂ (tp σr sh-value))))) k sy yr)
+      begin-ann k an (≺-trans {p} {yb} {yb ⊕ [ sub (sbOf (EnvHeld.bound eh k)) ]} py (≺-ext yb [])) σr rd
+  ... | inj₂ (_ , pr , sl , sr) = silent-ann k pr sl (≺-trans {p} {yb} {yb ⊕ [ ix 0 ]} py (≺-ext yb [])) σr sr
 
   -- AN OUTER VALUE OFF THE SUBSCRIPTION, BEFORE AN END, IS OWNED: a begin
   -- of its instant the outer keeps to it comes before the end, unless the

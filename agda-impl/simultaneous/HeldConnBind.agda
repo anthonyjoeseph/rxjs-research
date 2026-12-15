@@ -66,7 +66,12 @@ open import simultaneous.HeldBase using (AShown; a-value; a-end; GapIn; Gap; Ann
 open import simultaneous.HeldConnEv using (widen; conn-ev; placed-conn)
 open import simultaneous.HeldRead using (ann-row; ann-end; module AnnConn; ann-just; ann-none; AnnEv)
 open import simultaneous.HeldBase using (s₀; Src)
-open import simultaneous.HeldBase using (SrcAbove; SrcOver; each-all)
+open import simultaneous.HeldBase using (SrcAbove; SrcOver; each-all; Reads; sbOf)
+open import simultaneous.AnnHolds using (module Holds)
+open import simultaneous.HeldRead using (Cn; ev-ann; ev-cn)
+open import denotation.EmissionSet using (module Scan; map-skip; map-pin)
+open import denotation.Laws.Worlds using (world-after)
+open import simultaneous.HeldTrigger using (≺-part)
 open import simultaneous.HeldRead using (ann-row-sb)
 open import denotation.EmissionSet using (Silent; hush; held; Proper)
 open import simultaneous.InvReads using (inv-evʳ; elab-reads)
@@ -211,11 +216,73 @@ ann-der : ∀ {X} {r : Routes} {me : Maybe (IE X)} {e₀} → AnnEv me e₀ → 
 ann-der ann-just = d-same
 ann-der ann-none = d-end tt
 
+-- A BINDER'S SILENT ROW IS A ROW OF ITS CONNECT: its body's, or the slot
+-- the connect echoes or pins a source row at.
+module SilentRows {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
+  open Bound b using (m; src; env; good; at; ok)
+  open AnnConn b using (module CT; module HR; module MR; to; P₀; r₁; a₁)
+
+  IS = inv-ev m src env good (s₀ b) (ok-step (at ⊕ [ ix 1 ]) (ok-step at ok))
+
+  cn-row : ∀ {h e} → Ann b h e → Silent e → Cn b h e
+  cn-row {h} a hush with subst (λ D → enter D a₁ h skip) (ev-ann m src env) a
+  ... | (map-skip (Scan.sstep x , _) , _) = x
+  cn-row {h} {pin r} a held with subst (λ D → enter D a₁ h (pin r)) (ev-ann m src env) a
+  ... | (map-pin (Scan.spin x , _) , _) = x
+
+  -- The body lies before every source row.
+  off-body : ∀ {h yb e} → P₀ ⊑ h → Src b yb e → yb ⊑ h → ⊥
+  off-body {yb = yb} (zs , refl) sy yh =
+    ≺-irrefl {r₁} (≺-trans {r₁} {yb} {r₁} (world-after (InvAt.world IS sy) (InvAt.real IS sy))
+      (≼-≺-≺ {yb} {P₀ ⊕ zs} {r₁} (⊑-≼ yh) (subst (_≺ r₁) (sym (⊕-assoc a₁ [ ix 0 ] zs)) (≺-part a₁ zs [] refl))))
+
+  base-under : ∀ {h} → h ∈ CT.base → P₀ ⊑ h
+  base-under (here refl)                = ⊑-trans (⊑-snoc⁺ P₀) (⊑-snoc⁺ (P₀ ⊕ [ ix 0 ]))
+  base-under (there (here refl))        = ⊑-trans (⊑-snoc⁺ P₀) (⊑-snoc⁺ (P₀ ⊕ [ ix 1 ]))
+  base-under (there (there (here refl))) = ⊑-snoc⁺ P₀
+
+  -- The reading's rows are source rows, moved.
+  read-at : ∀ {c e} → CT.R c e → Σ Pos λ k → Σ _ (Src b k) × c ≡ k ⊕ [ sub (sbOf b) ]
+  read-at y with HR.src (proj₁ (to y))
+  ... | k , eq , _ , sk with MR.unmap sk
+  ...   | _ , s , _ = k , (_ , s) , eq
+
+  u-at : ∀ {h e} → CT.U h e → Σ Pos λ k → Σ _ (Src b k) × (k ⊕ [ sub (sbOf b) ]) ⊑ h
+  u-at (CT.src y _) with read-at y
+  ... | k , s , refl = k , s , ⊑-refl _
+  u-at (CT.hnd y) with read-at y
+  ... | k , s , refl = k , s , ⊑-snoc⁺ _
+  u-at (CT.mk y) with read-at y
+  ... | k , s , refl = k , s , ⊑-trans (⊑-snoc⁺ _) (⊑-snoc⁺ _)
+  u-at (CT.fin y) with read-at y
+  ... | k , s , refl = k , s , ⊑-trans (⊑-snoc⁺ _) (⊑-snoc⁺ _)
+
+  -- A SOURCE ROW OVER A ROW OF THE BODY IS ONE THE BODY READ THERE: the
+  -- body's own rows lie before the source's, the rest under a reading.
+  body-reads : ∀ {h e yb x} → CT.C h e → Src b yb (out x) → yb ⊑ h → (yb ⊕ [ sub (sbOf b) ]) ⊑ h
+  body-reads y sy yh with CT.classify (proj₁ y)
+  ... | inj₁ mem = ⊥-elim (off-body (base-under mem) sy yh)
+  ... | inj₂ (_ , u) with u-at u
+  ...   | k , (_ , sk) , kh with Holds.src-one b sy sk yh (⊑-trans (⊑-snoc⁺ k) kh)
+  ...     | refl = kh
+
+  -- A source row over a slot is the slotted one.
+  slot : ∀ {k e e′ yb x} → AnnConn.σ b k e′ → Proper (Ann b) (k ⊕ [ ix 0 ]) e → Silent e → Src b yb (out x) → yb ⊑ (k ⊕ [ ix 0 ]) → Reads b yb (k ⊕ [ ix 0 ])
+  slot {k} σk pa sl sy yh with MR.unmap σk
+  ... | _ , sk , _ with Holds.src-one b sy sk yh (⊑-snoc⁺ k)
+  ...   | refl = inj₂ (_ , pa , sl , ⊑-refl _)
+
+  above : ∀ {h e} → Proper (Ann b) h e → Silent e → SrcAbove b h
+  above {h} {e} pa sl sy yh with proj₁ (subst (λ D → enter D a₁ h e) (ev-cn m src env) (cn-row (proj₁ pa) sl))
+  ... | Connecting.body y          = inj₁ (body-reads y sy yh)
+  ... | Connecting.burst σk _      = slot σk pa sl sy yh
+  ... | Connecting.echo σk _ _ _   = slot σk pa sl sy yh
+  ... | Connecting.kept σk _ _ _   = slot σk pa sl sy yh
+
 -- A BINDER'S SILENT ROW LIES PAST THE READING OF EVERY SOURCE ROW at or
--- before it: the connect's silent rows lie apart from its source's, and
--- a source's silent row reaches the annotation read below it.
-postulate
-  silent-above : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {h e} → Proper (Ann b) h e → Silent e → SrcAbove b h
+-- before it, or past that row's silent slot.
+silent-above : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {h e} → Proper (Ann b) h e → Silent e → SrcAbove b h
+silent-above b = SilentRows.above b
 
 -- A CONNECT'S BINDER, made at `p`: its source held below the annotation,
 -- and the binders in scope widened past it.
@@ -498,7 +565,7 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   own-above : ∀ {h e} → Proper (Ann nb) h e → SrcAbove nb h
   own-above {e = out _} pa {yb} sy yh with ann-row-sb nb (proj₁ pa)
   ... | pre , w , _ , run , _ , rl , _ with src-one sy (proj₁ (run-row⁺ pre run)) yh (⊑-trans ([ sub (AnnConn.sb nb) ] , refl) rl)
-  ...   | refl = rl
+  ...   | refl = inj₁ rl
   own-above {e = end} pa {yb} sy yh with ann-end nb (proj₁ pa)
   ... | w , rl , se with src-one sy se yh rl
   ...   | refl with InvAt.func IS sy se

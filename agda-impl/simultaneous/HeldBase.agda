@@ -30,7 +30,7 @@ open import Data.List.Relation.Unary.All using (All)
 import Data.List.Relation.Unary.All.Properties as AllP
 open import denotation.Position using (_∙_; instant; inside; cascade) renaming (tick to tickᵖ)
 open import simultaneous.ColdFew using (fresh-past) renaming (Fresh to CFresh)
-open import denotation.EmissionSet using (Ev; skip; pin; module Op)
+open import denotation.EmissionSet using (Ev; skip; pin; module Op; Silent)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import denotation.Laws.Worlds using (Hots; GoodEnv)
 open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; Where) renaming (under to w-under; past to w-past)
@@ -160,10 +160,19 @@ Src b = enter (ev (Bound.m b) (Bound.src b) (Bound.env b)) (s₀ b)
 sbOf : ∀ {X} {d : Den (AIE X)} {cs} → Bound d cs → Pos
 sbOf b = (((Bound.at b ⊕ [ ix 1 ]) ⊕ [ ix 0 ]) ⊕ [ ix 0 ]) ⊕ [ ix 1 ]
 
--- A source row at or before q shows, through the annotation, at or
--- before q too: the source's rows are never cut from their reading.
+-- A source row's reading lies at or above q, or its connect's silent
+-- slot does: the slot the connect echoes or pins it at.
+Reads : ∀ {X} {d : Den (AIE X)} {cs} → Bound d cs → Pos → Pos → Set
+Reads {X} b yb q = (yb ⊕ [ sub (sbOf b) ]) ⊑ q ⊎ Σ (Ev (AIE X)) λ e → Proper (Ann b) (yb ⊕ [ ix 0 ]) e × Silent e × (yb ⊕ [ ix 0 ]) ⊑ q
+
+reads-up : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {yb q q′} → Reads b yb q → q ⊑ q′ → Reads b yb q′
+reads-up b (inj₁ r) qq             = inj₁ (⊑-trans r qq)
+reads-up b (inj₂ (e , a , sl , r)) qq = inj₂ (e , a , sl , ⊑-trans r qq)
+
+-- A source row at or before q is read at or before q too: the source's
+-- rows are never cut from their reading, but by their connect's slot.
 SrcAbove : ∀ {X} {d : Den (AIE X)} {cs} → Bound d cs → Pos → Set
-SrcAbove {X} b q = ∀ {yb} {x : IE X} → Src b yb (out x) → yb ⊑ q → (yb ⊕ [ sub (sbOf b) ]) ⊑ q
+SrcAbove {X} b q = ∀ {yb} {x : IE X} → Src b yb (out x) → yb ⊑ q → Reads b yb q
 
 -- The instants a binder's own source is exempt for: its subscription's,
 -- and its source's.
@@ -576,7 +585,7 @@ module OffAt {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : D
     where
       go : ∀ {X} (k : X ∈ Γ) → SrcAbove (EnvHeld.bound eh k) (q ⊕ [ l ])
       go k s yl with ⊑-snoc q yl
-      ... | inj₁ yq = ⊑-trans (each-at a k s yq) (⊑-snoc⁺ q)
+      ... | inj₁ yq = reads-up (EnvHeld.bound eh k) (each-at a k s yq) (⊑-snoc⁺ q)
       ... | inj₂ eq = ⊥-elim (src-off k o (subst (λ z → Src (EnvHeld.bound eh k) z _) eq s))
 
   above-ext : ∀ {q} → OffSrc eh q → (∀ {X} (i : X ∈ Γ) → at i ≺ q) → ∀ zs → SrcOver eh (q ⊕ zs)
@@ -585,7 +594,7 @@ module OffAt {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : D
       go : ∀ {X} (k : X ∈ Γ) → SrcAbove (EnvHeld.bound eh k) (q ⊕ zs)
       go k {yb} s yz with ⊑-cmp q yb (zs , refl) yz
       ... | inj₁ (ws , refl) = ⊥-elim (src-off k (src-ext o lt ws) s)
-      ... | inj₂ yq          = ⊑-trans (each-at a k s yq) (zs , refl)
+      ... | inj₂ yq          = reads-up (EnvHeld.bound eh k) (each-at a k s yq) (zs , refl)
 
   off-ext : ∀ {q} → OffSrc eh q → (∀ {X} (i : X ∈ Γ) → at i ≺ q) → ∀ zs → OffSrc eh (q ⊕ zs)
   off-ext o lt zs = src-ext (proj₁ o) lt zs , above-ext o lt zs
@@ -1307,7 +1316,7 @@ module ColdPlaced {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {en
       step-above : ∀ {X} (k : X ∈ Γ) → SrcAbove (EnvHeld.bound eh k) (i ∙ ws)
       step-above k {yb} s (zs , eq) with w-pre yb zs (plain-tail yb zs ps eq) (subst (W⁼ _ _) eq w)
       ... | inj₁ wy        = ⊥-elim (OffAt.src-off eh k (OffAt.src-world⁼ eh (proj₁ off) (OffAt.fresh-at eh fr) wy) s)
-      ... | inj₂ (yp , py) = ⊑-trans (each-at (proj₂ off) k s yp) (subst (p ⊑_) (sym eq) py)
+      ... | inj₂ (yp , py) = reads-up (EnvHeld.bound eh k) (each-at (proj₂ off) k s yp) (subst (p ⊑_) (sym eq) py)
 
 no-begin : ∀ {A n} → Shown {A} (out (instEmit (mark begin) n)) → ⊥
 no-begin ()
