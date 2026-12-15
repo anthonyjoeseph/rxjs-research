@@ -28,7 +28,7 @@ open import simultaneous.Counts using (s-value; s-done)
 open import simultaneous.Routed using (cnt)
 open import denotation.EmissionSet using (EmissionSet)
 open import Data.List using (List; []; _++_; [_])
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; ∈-++⁺ˡ)
 open import Relation.Binary.PropositionalEquality using (cong; trans)
 open import Data.Empty using (⊥)
 open import Data.List.Properties using (foldl-++; ∷-injective; ++-conicalˡ; ∷ʳ-injective; ++-assoc; ++-identityʳ)
@@ -85,11 +85,11 @@ open import Data.Product using (Σ)
 open import simultaneous.ColdRuns using (cold-covered; cold-shut; cold-shut-end)
 open import simultaneous.ColdIdle using (cold-idle)
 open import Data.Sum using ([_,_]′)
-open import simultaneous.HeldBase using (module ColdHeld; module ColdPlaced; EnvHeld; FirstD; IH; fresh-adm; ih; own-below; own-below-h; Own; OwnH; OwnHD; HeldRow; BEx; leaves-vis; OwnD; Leaves; lv-out; lv-end; placed-cold; placed-map-den; placed-scan-den; placed-take-den; sends-cold; sends-map; sends-scan; sends-take)
+open import simultaneous.HeldBase using (module ColdHeld; module ColdPlaced; EnvHeld; Begins; KeptTo; Below; LateCover; FirstD; IH; fresh-adm; ih; own-below; own-below-h; Own; OwnH; OwnHD; HeldRow; BEx; leaves-vis; OwnD; Leaves; lv-out; lv-end; placed-cold; placed-map-den; placed-scan-den; placed-take-den; sends-cold; sends-map; sends-scan; sends-take)
 open import denotation.Laws.Worlds using (Ok; _⊑_)
 open import denotation.Position using (sub)
 open import simultaneous.Routed using (ExI; nameOf)
-open import denotation.EmissionSet using (_≺_; enter)
+open import denotation.EmissionSet using (enter)
 
 -- EACH FORMER KEEPS ITS BEGINS AHEAD OF A BINDER TIMER'S END when its
 -- child does: a step relabels the child's rows and copies its begins.
@@ -223,28 +223,33 @@ module OwnSame {A B : Set} {t : EmissionSet (IE A)} {t′ : EmissionSet (IE B)}
   begin-≈ (ev-out (same-mark f) ∷ _) (here refl) = here (cong (λ k → (_ , out (instEmit (mark begin) k))) (f refl))
   begin-≈ (_ ∷ eq)                   (there m)   = there (begin-≈ eq m)
 
-  keep : ∀ {y e yb} → t y e
-       → (∀ rs₁ rs₂ → Met t ((rs₁ ++ rs₂) ++ [ (y , e) ]) → proj₂ (cnt rs₁) ≡ 0 → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
-       → ∀ {e′} rs₁ rs₂ → Met t′ ((rs₁ ++ rs₂) ++ [ (y , e′) ]) → proj₂ (cnt rs₁) ≡ 0 → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥
-  keep x k rs₁ rs₂ mt zc bi with back mt
+  below-≈ : ∀ {h a r} → Rows≈ {A} {B} a r → Below h a → Below h r
+  below-≈ (_ ∷ _)  bl (here refl) = bl (here refl)
+  below-≈ (_ ∷ eq) bl (there m)   = below-≈ eq (λ m′ → bl (there m′)) m
+
+  keep : ∀ {y e yb h} → t y e → KeptTo t yb y e h → ∀ {e′} → KeptTo t′ yb y e′ h
+  keep x k rs₁ rs₂ mt bl zc bi with back mt
   ... | rs , mt₀ , eq with ≈-++ (rs₁ ++ rs₂) eq
   ...   | r₁₂ , _ , refl , e₁₂ , (_ ∷ []) with ≈-++ rs₁ e₁₂
   ...     | r₁ , r₂ , refl , e₁ , _ =
     k r₁ r₂ (subst (λ z → Met t ((r₁ ++ r₂) ++ [ (_ , z) ])) (fu (proj₁ (run-row∈ mt₀ (∈-++⁺ʳ (r₁ ++ r₂) (here refl)))) x) mt₀)
+      (below-≈ e₁ bl)
       (trans (cong proj₂ (sym (cnt-same e₁))) zc)
       (begin-≈ e₁ (subst (λ n → (_ , out (instEmit (mark begin) n)) ∈ rs₁) (cong proj₁ (cnt-same e₁)) bi))
 
   own : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) {p} → Own eh t p → Own eh t′ p
   own eh ow Js aH w lt hy ry lv′ x′ nx κ =
     let (e , x , se) = row x′ (leaves-vis lv′) in
-    ow Js aH w lt hy ry (leaves se lv′) x nx λ (yb , b , yby , ybh , k) →
-      lift b λ b′ → κ (yb , b′ , yby , ybh , keep x k)
+    ow Js aH w lt hy ry (leaves se lv′) x nx λ
+      { (inj₁ (yb , b , yby , ybh , k)) → lift b λ b′ → κ (inj₁ (yb , b′ , yby , ybh , keep x k))
+      ; (inj₂ lc) → κ (inj₂ lc) }
 
   own-h : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) {p} → OwnH eh t p → OwnH eh t′ p
   own-h eh ow Js aH hr w lt hy ry lv′ x′ nx κ =
     let (e , x , se) = row x′ (leaves-vis lv′) in
-    ow Js aH hr w lt hy ry (leaves se lv′) x nx λ (yb , b , yby , ybh , k) →
-      lift b λ b′ → κ (yb , b′ , yby , ybh , keep x k)
+    ow Js aH hr w lt hy ry (leaves se lv′) x nx λ
+      { (inj₁ (yb , b , yby , ybh , k)) → lift b λ b′ → κ (inj₁ (yb , b′ , yby , ybh , keep x k))
+      ; (inj₂ lc) → κ (inj₂ lc) }
 
 own-map-den : ∀ {A B : Set} (f : A → B) (d : Den (IE A)) {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs}
               (eh : EnvHeld ρ env cs) → InvD (Hots env) d → OwnD eh d → OwnD eh (Op.map (mapIE f) d)
@@ -303,17 +308,17 @@ snoc-split (x ∷ xs) ys {z ∷ zs} eq with ∷-injective eq
 ...   | inj₂ e′         = inj₂ (cong₂ _∷_ xz e′)
 
 -- A keep of the failing value's row is a keep of the take's rows past it.
-pre-keep : ∀ {A : Set} {t : EmissionSet (IE A)} {f a yb} rs₀ {q b n}
-         → (∀ r₁ r₂ → Met t ((r₁ ++ r₂) ++ [ (f , a) ]) → proj₂ (cnt r₁) ≡ 0 → (yb , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁ → ⊥)
+pre-keep : ∀ {A : Set} {t : EmissionSet (IE A)} {f a yb h} rs₀ {q b n}
+         → KeptTo t yb f a h
          → Met t (rs₀ ++ [ (f , a) ])
          → ∀ rs₁ rs₂ tl′ → rs₁ ++ rs₂ ≡ rs₀ ++ tl′ → (tl′ ≡ [] ⊎ tl′ ≡ [ (q , out (instEmit (value b) n)) ])
-         → proj₂ (cnt rs₁) ≡ 0 → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥
-pre-keep {t = t} {f} {a} rs₀ k mt rs₁ rs₂ _ eq (inj₁ refl) zc bi =
-  k rs₁ rs₂ (subst (λ z → Met t (z ++ [ (f , a) ])) (sym (trans eq (++-identityʳ rs₀))) mt) zc bi
-pre-keep {t = t} {f} {a} {yb} rs₀ {q} {b} {n} k mt rs₁ rs₂ _ eq (inj₂ refl) zc bi with snoc-split rs₁ rs₂ eq
-... | inj₁ (ys′ , e) = k rs₁ ys′ (subst (λ z → Met t (z ++ [ (f , a) ])) (sym e) mt) zc bi
+         → Below h rs₁ → proj₂ (cnt rs₁) ≡ 0 → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥
+pre-keep {t = t} {f} {a} rs₀ k mt rs₁ rs₂ _ eq (inj₁ refl) bl zc bi =
+  k rs₁ rs₂ (subst (λ z → Met t (z ++ [ (f , a) ])) (sym (trans eq (++-identityʳ rs₀))) mt) bl zc bi
+pre-keep {t = t} {f} {a} {yb} rs₀ {q} {b} {n} k mt rs₁ rs₂ _ eq (inj₂ refl) bl zc bi with snoc-split rs₁ rs₂ eq
+... | inj₁ (ys′ , e) = k rs₁ ys′ (subst (λ z → Met t (z ++ [ (f , a) ])) (sym e) mt) bl zc bi
 ... | inj₂ refl =
-  k rs₀ [] (subst (λ z → Met t (z ++ [ (f , a) ])) (sym (++-identityʳ rs₀)) mt) (trans (cong proj₂ (sym (cnt-val rs₀))) zc) mem
+  k rs₀ [] (subst (λ z → Met t (z ++ [ (f , a) ])) (sym (++-identityʳ rs₀)) mt) (λ m → bl (∈-++⁺ˡ m)) (trans (cong proj₂ (sym (cnt-val rs₀))) zc) mem
   where
     mem : (yb , out (instEmit (mark begin) (proj₁ (cnt rs₀)))) ∈ rs₀
     mem with ∈-++⁻ rs₀ (subst (λ m → (yb , out (instEmit (mark begin) m)) ∈ (rs₀ ++ [ (q , out (instEmit (value b) n)) ])) (cong proj₁ (cnt-val rs₀)) bi)
@@ -321,16 +326,12 @@ pre-keep {t = t} {f} {a} {yb} rs₀ {q} {b} {n} k mt rs₁ rs₂ _ eq (inj₂ re
     ... | inj₂ (here ())
     ... | inj₂ (there ())
 
-take-row : ∀ {A : Set} incl (kp : A → Bool) (d : Den (IE A)) {H : Pos → Set} → InvD H d → ∀ p → Ok H p → ∀ top {e₁} h xs
+take-row : ∀ {A : Set} incl (kp : A → Bool) (d : Den (IE A)) {H : Pos → Set} → InvD H d → ∀ p → Ok H p → ∀ top {e₁} h xs (L : Pos → Set)
          → (∀ {y e} → (top ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf p → Leaves e → enter d p y e → Nl.¬ ExI xs y
-             → Nl.¬ Nl.¬ Σ Pos λ yb → enter d p yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y × yb ≺ h
-                  × (∀ rs₁ rs₂ → Met (enter d p) ((rs₁ ++ rs₂) ++ [ (y , e) ]) → proj₂ (cnt rs₁) ≡ 0
-                      → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥))
+             → Nl.¬ Nl.¬ (Begins (enter d p) y e h ⊎ L (nameOf y)))
          → ∀ {y e} → (top ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf p → Leaves e → enter (Op.takeWhile incl (passes kp) d) p y e → Nl.¬ ExI xs y
-         → Nl.¬ Nl.¬ Σ Pos λ yb → enter (Op.takeWhile incl (passes kp) d) p yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y × yb ≺ h
-              × (∀ rs₁ rs₂ → Met (enter (Op.takeWhile incl (passes kp) d) p) ((rs₁ ++ rs₂) ++ [ (y , e) ]) → proj₂ (cnt rs₁) ≡ 0
-                  → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
-take-row {A} incl kp d inv p ok top {e₁} h xs own {y} {e} hy ry lv x nx κ =
+         → Nl.¬ Nl.¬ (Begins (enter (Op.takeWhile incl (passes kp) d) p) y e h ⊎ L (nameOf y))
+take-row {A} incl kp d inv p ok top {e₁} h xs L own {y} {e} hy ry lv x nx κ =
   go (kind (proj₁ x) (vis-un (leaves-vis lv)))
   where
     open TakeBack incl (passes kp) d p (inv p ok)
@@ -354,43 +355,42 @@ take-row {A} incl kp d inv p ok top {e₁} h xs own {y} {e} hy ry lv x nx κ =
     ... | tl′ , l , e′ , refl , tc with ∷ʳ-injective rs (rs₀ ++ tl′) (trans sp (sym (++-assoc rs₀ tl′ [ (_ , e′) ])))
     ...   | r , ye = tl′ , l , r , cong proj₁ ye , tc
 
-    keep-kept : S y e → ∀ {yb} → (∀ r₁ r₂ → Met S ((r₁ ++ r₂) ++ [ (y , e) ]) → proj₂ (cnt r₁) ≡ 0 → (yb , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁ → ⊥)
-              → ∀ rs₁ rs₂ → Met Tk ((rs₁ ++ rs₂) ++ [ (y , e) ]) → proj₂ (cnt rs₁) ≡ 0 → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥
-    keep-kept xs k rs₁ rs₂ mt zc bi with back c-none mt
-    ... | inj₁ (run , _) = k rs₁ rs₂ run zc bi
+    keep-kept : S y e → ∀ {yb} → KeptTo S yb y e h → KeptTo Tk yb y e h
+    keep-kept xs k rs₁ rs₂ mt bl zc bi with back c-none mt
+    ... | inj₁ (run , _) = k rs₁ rs₂ run bl zc bi
     ... | inj₂ (cut sp _ fx _ _ sh _) with split (rs₁ ++ rs₂) sp sh
     ...   | _ , _ , _ , refl , _ = fl fx xs
 
     go : Kind y e → ⊥
-    go (kept xs nF _) = own hy ry lv xs nx λ (yb , b , yby , ybh , k) →
-      κ (yb , below nF b yby , yby , ybh , keep-kept xs k)
+    go (kept xs nF _) = own hy ry lv xs nx λ
+      { (inj₁ (yb , b , yby , ybh , k)) → κ (inj₁ (yb , below nF b yby , yby , ybh , keep-kept xs k))
+      ; (inj₂ lc) → κ (inj₂ lc) }
     go (made {a = instEmit (mark _) _} _ () _ _)
     go (made {f} {instEmit (value v) n} xf nk nF (l , refl , m)) =
       own (sub-up top f hy (λ eq → plain-sub (plain m) (sym eq))) (trans (sym (rootOf-ext f [ l ])) ry) (lv-out s-value) xf
-        (λ ex → nx (exI-ext [ l ] ex)) λ (yb , b , ybf , ybh , k) →
-        κ (yb , subst (λ nn → Tk yb (out (instEmit (mark begin) nn))) (sym (name-ext f [ l ])) (below nF b ybf)
-          , ≺-trans {yb} {f} {f ⊕ [ l ]} ybf (≺-ext f []) , ybh , keep-made k)
+        (λ ex → nx (exI-ext [ l ] ex)) λ
+        { (inj₁ (yb , b , ybf , ybh , k)) →
+            κ (inj₁ (yb , subst (λ nn → Tk yb (out (instEmit (mark begin) nn))) (sym (name-ext f [ l ])) (below nF b ybf)
+              , ≺-trans {yb} {f} {f ⊕ [ l ]} ybf (≺-ext f []) , ybh , keep-made k))
+        ; (inj₂ lc) → κ (inj₂ (subst L (sym (name-ext f [ l ])) lc)) }
       where
-        keep-made : ∀ {yb} → (∀ r₁ r₂ → Met S ((r₁ ++ r₂) ++ [ (f , out (instEmit (value v) n)) ]) → proj₂ (cnt r₁) ≡ 0
-                                → (yb , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁ → ⊥)
-                  → ∀ rs₁ rs₂ → Met Tk ((rs₁ ++ rs₂) ++ [ (f ⊕ [ l ] , e) ]) → proj₂ (cnt rs₁) ≡ 0
-                  → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥
-        keep-made k rs₁ rs₂ mt zc bi with back c-none mt
+        keep-made : ∀ {yb} → KeptTo S yb f (out (instEmit (value v) n)) h → KeptTo Tk yb (f ⊕ [ l ]) e h
+        keep-made k rs₁ rs₂ mt bl zc bi with back c-none mt
         ... | inj₁ (run , _) = fl xf (proj₁ (run-row∈ run (∈-++⁺ʳ (rs₁ ++ rs₂) (here refl))))
         ... | inj₂ (cut {rs₀} sp r fx nk′ nF′ sh _) with first-uniq xf nk nF fx nk′ nF′
         ...   | refl with InvAt.func (inv p ok) xf fx
         ...     | refl with split (rs₁ ++ rs₂) sp sh
-        ...       | tl′ , _ , eq , _ , tc = pre-keep rs₀ k r rs₁ rs₂ tl′ eq tc zc bi
+        ...       | tl′ , _ , eq , _ , tc = pre-keep rs₀ k r rs₁ rs₂ tl′ eq tc bl zc bi
 
 own-take-den : ∀ {A : Set} incl (kp : A → Bool) (d : Den (IE A)) {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs}
                (eh : EnvHeld ρ env cs) → InvD (Hots env) d → OwnD eh d → OwnD eh (Op.takeWhile incl (passes kp) d)
 own-take-den incl kp d eh inv ow p ok fr ep Js {h} aH w lt =
-  take-row incl kp d inv p ok h h (BEx (EnvHeld.bound eh Js)) (ow p ok fr ep Js aH w lt)
+  take-row incl kp d inv p ok h h (BEx (EnvHeld.bound eh Js)) (LateCover eh h) (ow p ok fr ep Js aH w lt)
 
 own-held-take-den : ∀ {A : Set} incl (kp : A → Bool) (d : Den (IE A)) {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs}
                     (eh : EnvHeld ρ env cs) → InvD (Hots env) d → OwnHD eh d → OwnHD eh (Op.takeWhile incl (passes kp) d)
 own-held-take-den incl kp d eh inv ow p ok fr ep Js {h} aH hr w lt =
-  take-row incl kp d inv p ok (HeldRow.g hr) h (BEx (EnvHeld.bound eh Js)) (ow p ok fr ep Js aH hr w lt)
+  take-row incl kp d inv p ok (HeldRow.g hr) h (BEx (EnvHeld.bound eh Js)) (LateCover eh h) (ow p ok fr ep Js aH hr w lt)
 
 held-map : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (f : A → B) s → IH m ρ s → IH m ρ (map f s)
 held-map nothing  ρ f s hs@(ih h pl bg _ ow oh) = ih (λ env cs g eh → held-map-den f (⟦ elab ρ s ⟧ env) cs (h env cs g eh))

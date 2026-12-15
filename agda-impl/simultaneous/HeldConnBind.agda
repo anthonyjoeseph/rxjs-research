@@ -32,6 +32,7 @@ open import denotation.Laws.Worlds using (Hots; GoodEnv)
 open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; Where) renaming (under to w-under; past to w-past)
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
 open import simultaneous.HeldConnect using (early-inst; module ConnRun; rootOf-ext)
+open import simultaneous.EndCover using (end-cover)
 open import denotation.Laws using (good-cons; inv-⟦⟧; inv-approx)
 open import denotation.Laws.Worlds using (Ok)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
@@ -111,11 +112,8 @@ open import simultaneous.ValsRow using (child*)
 open import denotation.Laws.Worlds using (Real; real-last; real-init; world-after⁼; ⊑-snoc; ⊑-snoc⁺; ⊕-assoc)
 open import denotation.Laws.Modulus using (≼-≺-≺)
 open import denotation.Laws.Worlds using (join)
-open import simultaneous.HeldBase using (Leaves)
-open import simultaneous.Relations using (Met)
-open import simultaneous.Routed using (cnt)
+open import simultaneous.HeldBase using (Leaves; Owes; KeptTo; LateCover)
 open import simultaneous.Readings using (rootOf)
-open import Data.List using (_++_)
 open import simultaneous.Horizon using (past-sub)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼)
 open import denotation.EmissionSet using (_≼_)
@@ -203,13 +201,6 @@ body-fresh m ρ s env g p ok (c , r , a , h , _) =
 ann-der : ∀ {X} {r : Routes} {me : Maybe (IE X)} {e₀} → AnnEv me e₀ → Derives (shape e₀) (ashape {R = Routes} (out (r , me)))
 ann-der ann-just = d-same
 ann-der ann-none = d-end tt
-
--- What a stream owns of a row `y` it leaves on, against an end `h`: a
--- begin of its name before both, its count never falling to nothing
--- between the begin and the row.
-Owned : ∀ {Z} → EmissionSet (IE Z) → Pos → Pos → Ev (IE Z) → Set
-Owned t h y e = Σ Pos λ yb → t yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y × yb ≺ h
-  × (∀ rs₁ rs₂ → Met t ((rs₁ ++ rs₂) ++ [ (y , e) ]) → proj₂ (cnt rs₁) ≡ 0 → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
 
 -- Rows above one another share their instant's root.
 rt : ∀ {a c} → a ⊑ c → rootOf c ≡ rootOf a
@@ -473,7 +464,8 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   row-body : ∀ {h} → HeldRow eh p h → HeldRow eh′ (p ⊕ [ ix 0 ]) h
   row-body {h} hr = record
     { k = there (HeldRow.k r) ; g = HeldRow.g r ; row = HeldRow.row r ; g-hot = inj₂ (HeldRow.g-hot r) ; e₀ = HeldRow.e₀ r
-    ; under = HeldRow.under r ; before = HeldRow.before r ; owns = HeldRow.owns r }
+    ; under = HeldRow.under r ; before = HeldRow.before r
+    ; owns = λ {g₀} {e} gl sg lv k → HeldRow.owns r {g₀} {e} gl sg lv λ { (inj₁ b) → k (inj₁ b) ; (inj₂ lc) → k (inj₂ (inj₂ lc)) } }
     where r = row-sub [ ix 0 ] hr
 
   -- A source row lies past the body's subscription and all below it.
@@ -521,14 +513,18 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
              → ∀ {e₀} → (h ⊕ [ sub e₀ ]) ⊑ (top ⊕ [ sub e₁ ]) → Prior p h
              → ∀ {y e} → (top ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf p → Leaves e → Body y e → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
              → (∀ {g₀ e′} → (top ⊕ [ sub e₁ ]) ⊑ g₀ → W⁼ (Hots env) (s₀ nb) e₁ → rootOf g₀ ≡ rootOf (s₀ nb) → Leaves e′ → Src nb g₀ e′
-                 → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) g₀ → Nl.¬ Nl.¬ Owned (Src nb) h g₀ e′)
-             → (W⁼ (Hots (hot σ ∷ env)) (p ⊕ [ ix 0 ]) e₁ → Nl.¬ Nl.¬ Owned Body h y e)
-             → Nl.¬ Nl.¬ Owned Body h y e
-    join-own Js {h} aH {top} {e₁} th w lt {e₀} an bf {y} {e} hy ry lv xy nx SO IN = go (reader-hop (inW (InvAt.world I xy)) hy)
+                 → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) g₀ → Nl.¬ Nl.¬ Owes eh (Src nb) h g₀ e′)
+             → (W⁼ (Hots (hot σ ∷ env)) (p ⊕ [ ix 0 ]) e₁ → Nl.¬ Nl.¬ Owes eh′ Body h y e)
+             → Nl.¬ Nl.¬ Owes eh Body h y e
+    join-own Js {h} aH {top} {e₁} th w lt {e₀} an bf {y} {e} hy ry lv xy nx SO IN κ =
+      go (reader-hop (inW (InvAt.world I xy)) hy) λ
+        { (inj₁ bg) → κ (inj₁ bg)
+        ; (inj₂ (inj₂ lc)) → κ (inj₂ lc)
+        ; (inj₂ (inj₁ _)) → end-cover eh Js aH (trans (rt hy) (trans (rt an) (rootOf-ext h [ sub e₀ ]))) nx (λ lc → κ (inj₂ lc)) }
       where
         nh : ∀ {h′} → Hots env h′ → (top ⊕ [ sub e₁ ]) ⊑ h′ → ⊥
         nh hv le = proj₂ ok hv (join (inj₁ th) w lt) (⊑-inside le)
-        go : Above (Hots (hot σ ∷ env)) (p ⊕ [ ix 0 ]) top e₁ y → Nl.¬ Nl.¬ Owned Body h y e
+        go : Above (Hots (hot σ ∷ env)) (p ⊕ [ ix 0 ]) top e₁ y → Nl.¬ Nl.¬ Owes eh′ Body h y e
         go (a-root r) _ = off-world (proj₁ ok) w lt (sub-up top p r sub≢ix)
         go (a-in w′) = IN w′
         go (a-hot (inj₂ hv) _ _ r _) _ = nh hv r
@@ -537,10 +533,12 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
             (trans ry (sym (rootOf-ext p [ ix 0 ]))) lv xy nx
           where
             owns : ∀ {g₀ e″} → g₀ ⊑ g′ → Src nb g₀ e″ → Leaves e″
-                 → Nl.¬ Nl.¬ Σ Pos λ yb → Src nb yb (out (instEmit (mark begin) (nameOf g₀))) × yb ≺ g₀ × yb ≺ h × Prior (p ⊕ [ ix 0 ]) yb
-                      × (∀ rs₁ rs₂ → Met (Src nb) ((rs₁ ++ rs₂) ++ [ (g₀ , e″) ]) → proj₂ (cnt rs₁) ≡ 0
-                          → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
-            owns {g₀} gl sg lv₀ k = SO jg w₁ r₀ lv₀ sg nx₀ λ (yb , a , c , d , f) → k (yb , a , c , d , src-prior a , f)
+                 → Nl.¬ Nl.¬ ((Σ Pos λ yb → Src nb yb (out (instEmit (mark begin) (nameOf g₀))) × yb ≺ g₀ × yb ≺ h × Prior (p ⊕ [ ix 0 ]) yb
+                               × KeptTo (Src nb) yb g₀ e″ h)
+                              ⊎ LateCover eh′ h (nameOf g₀))
+            owns {g₀} gl sg lv₀ k = SO jg w₁ r₀ lv₀ sg nx₀ λ
+              { (inj₁ (yb , a , c , d , f)) → k (inj₁ (yb , a , c , d , src-prior a , f))
+              ; (inj₂ lc) → k (inj₂ (inj₂ lc)) }
               where
                 jg : (top ⊕ [ sub e₁ ]) ⊑ g₀
                 jg = [ (λ le → le)

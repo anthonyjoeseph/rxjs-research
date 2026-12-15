@@ -152,6 +152,13 @@ rowAt ((r , s) ∷ᵃ _) (here refl) = _ , _ , here refl , r , s
 rowAt (_ ∷ᵃ eq)      (there m)   with rowAt eq m
 ... | q , e , m′ , r , s = q , e , there m′ , r , s
 
+-- A row of the source is a row of the stream, related in place.
+rowAt⁻ : ∀ {A B : Set} {R} {rs′ : List (Pos × Ev (IE B))} {rs : List (Pos × Ev (IE A))} → RowsAt R rs′ rs
+       → ∀ {r} → r ∈ rs → Σ _ λ r′ → r′ ∈ rs′ × R (proj₁ r′) (proj₁ r)
+rowAt⁻ ((x , _) ∷ᵃ _) (here refl) = _ , here refl , x
+rowAt⁻ (_ ∷ᵃ eq)      (there m)   with rowAt⁻ eq m
+... | r′ , m′ , x = r′ , there m′ , x
+
 -- An end met of the source is met of the stream.
 endAt : ∀ {A B : Set} {R} {rs′ : List (Pos × Ev (IE B))} {rs : List (Pos × Ev (IE A))} → RowsAt R rs′ rs
       → ∀ {c} → (c , end) ∈ rs → Σ Pos λ c′ → (c′ , end) ∈ rs′ × R c′ c

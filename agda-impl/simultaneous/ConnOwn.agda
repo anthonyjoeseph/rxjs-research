@@ -28,6 +28,7 @@ open import simultaneous.HeldBase using (EnvHeld; Own; OwnH; Leaves; lv-out; lv-
 open import denotation.EmissionSet using (module Connecting)
 open import denotation.Read using (Visible)
 open import Data.Product using (_,_)
+open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (tt)
 import Relation.Nullary as Nl
 
@@ -48,8 +49,9 @@ own-conn : ∀ m {Γ Δ′ Δ X B} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y �
          → Own eh (enter (ev m (connect A′ B′) env) p) r
 own-conn nothing eh A′ B′ env g p ok ep r k Js aH w lt hy ry lv (Connecting.body xy , rr) nx κ =
   k L ok′ (early-inst [ ix 0 ] ep) Js aH w lt hy ry lv xy nx
-    λ (yb , xb , yby , ybh , kp) → κ ( yb , ConnRun.lift S F Is IF p ok sh (Connecting.body xy , rr) (leaves-vis lv) xb yby , yby , ybh
-                                      , λ rs₁ rs₂ mt → kp rs₁ rs₂ (ConnRun.back S F Is IF p ok sh mt))
+    λ { (inj₂ lc) → κ (inj₂ lc)
+      ; (inj₁ (yb , xb , yby , ybh , kp)) → κ (inj₁ ( yb , ConnRun.lift S F Is IF p ok sh (Connecting.body xy , rr) (leaves-vis lv) xb yby , yby , ybh
+                                                  , λ rs₁ rs₂ mt → kp rs₁ rs₂ (ConnRun.back S F Is IF p ok sh mt))) }
   where
     S = ⟦ A′ ⟧ env
     F : _ → _
@@ -62,8 +64,9 @@ own-conn nothing eh A′ B′ env g p ok ep r k Js aH w lt hy ry lv (Connecting.
     sh = shows-ev nothing A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok)
 own-conn (just m′) eh A′ B′ env g p ok ep r k Js aH w lt hy ry lv (Connecting.body xy , rr) nx κ =
   k L ok′ (early-inst [ ix 0 ] ep) Js aH w lt hy ry lv xy nx
-    λ (yb , xb , yby , ybh , kp) → κ ( yb , ConnRun.lift S F Is IF p ok sh (Connecting.body xy , rr) (leaves-vis lv) xb yby , yby , ybh
-                                      , λ rs₁ rs₂ mt → kp rs₁ rs₂ (ConnRun.back S F Is IF p ok sh mt))
+    λ { (inj₂ lc) → κ (inj₂ lc)
+      ; (inj₁ (yb , xb , yby , ybh , kp)) → κ (inj₁ ( yb , ConnRun.lift S F Is IF p ok sh (Connecting.body xy , rr) (leaves-vis lv) xb yby , yby , ybh
+                                                  , λ rs₁ rs₂ mt → kp rs₁ rs₂ (ConnRun.back S F Is IF p ok sh mt))) }
   where
     S = approx m′ A′ env
     F : _ → _
@@ -84,8 +87,9 @@ own-conn-h : ∀ m {Γ Δ′ Δ X B} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y 
          → OwnH eh (enter (ev m (connect A′ B′) env) p) r
 own-conn-h nothing eh A′ B′ env g p ok ep r k Js aH hr w lt hy ry lv (Connecting.body xy , rr) nx κ =
   k L ok′ (early-inst [ ix 0 ] ep) Js aH hr w lt hy ry lv xy nx
-    λ (yb , xb , yby , ybh , kp) → κ ( yb , ConnRun.lift S F Is IF p ok sh (Connecting.body xy , rr) (leaves-vis lv) xb yby , yby , ybh
-                                      , λ rs₁ rs₂ mt → kp rs₁ rs₂ (ConnRun.back S F Is IF p ok sh mt))
+    λ { (inj₂ lc) → κ (inj₂ lc)
+      ; (inj₁ (yb , xb , yby , ybh , kp)) → κ (inj₁ ( yb , ConnRun.lift S F Is IF p ok sh (Connecting.body xy , rr) (leaves-vis lv) xb yby , yby , ybh
+                                                  , λ rs₁ rs₂ mt → kp rs₁ rs₂ (ConnRun.back S F Is IF p ok sh mt))) }
   where
     S = ⟦ A′ ⟧ env
     F : _ → _
@@ -98,8 +102,9 @@ own-conn-h nothing eh A′ B′ env g p ok ep r k Js aH hr w lt hy ry lv (Connec
     sh = shows-ev nothing A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok)
 own-conn-h (just m′) eh A′ B′ env g p ok ep r k Js aH hr w lt hy ry lv (Connecting.body xy , rr) nx κ =
   k L ok′ (early-inst [ ix 0 ] ep) Js aH hr w lt hy ry lv xy nx
-    λ (yb , xb , yby , ybh , kp) → κ ( yb , ConnRun.lift S F Is IF p ok sh (Connecting.body xy , rr) (leaves-vis lv) xb yby , yby , ybh
-                                      , λ rs₁ rs₂ mt → kp rs₁ rs₂ (ConnRun.back S F Is IF p ok sh mt))
+    λ { (inj₂ lc) → κ (inj₂ lc)
+      ; (inj₁ (yb , xb , yby , ybh , kp)) → κ (inj₁ ( yb , ConnRun.lift S F Is IF p ok sh (Connecting.body xy , rr) (leaves-vis lv) xb yby , yby , ybh
+                                                  , λ rs₁ rs₂ mt → kp rs₁ rs₂ (ConnRun.back S F Is IF p ok sh mt))) }
   where
     S = approx m′ A′ env
     F : _ → _

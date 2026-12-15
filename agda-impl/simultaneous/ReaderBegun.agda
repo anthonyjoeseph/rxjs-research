@@ -65,7 +65,8 @@ open import simultaneous.HeldRead using (RD)
 open import simultaneous.HeldShow using (module Show; to-rd)
 open import simultaneous.ReaderJoin using (join-begun)
 open import simultaneous.LaneLocal using (inv-ev)
-open import simultaneous.HeldBase using (sandwich; Own; OwnD; OwnH; OwnHD; HeldRow; BEx; Prior)
+open import simultaneous.HeldBase using (sandwich; Own; OwnD; OwnH; OwnHD; HeldRow; BEx; Prior; Owes; Begins; KeptTo; LateCover)
+open import simultaneous.HeldRead using (nameOf-rl)
 open import denotation.Laws.Worlds using (⊕-identityʳ)
 open import denotation.Laws.Modulus using (≼-split; ≺-irrefl; ≼-refl; ≺→≼)
 open import simultaneous.Horizon using (past-sub)
@@ -89,8 +90,6 @@ open import denotation.Read using (Visible)
 open import simultaneous.Routed using (Early)
 open import simultaneous.HeldBase using (Leaves; lv-out; lv-end; binder)
 open import denotation.Laws.Worlds using (W⁼)
-open import simultaneous.Routed using (cnt)
-open import simultaneous.Relations using (Met)
 open import denotation.Laws.Worlds using (⊕-injˡ; ⊕-injʳ; same-sub)
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext)
 
@@ -374,14 +373,12 @@ module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
   -- instant.
   own-end : ∀ {Y} {J : Y ∈ Γ} → SameIx i J → ∀ {c h e₁ y} → Ann b c end → p ≺ c → h ≡ c → e₁ ≡ p → y ≡ c ⊕ [ sub p ]
           → rootOf y ≡ rootOf p → Nl.¬ ExI (BEx (EnvHeld.bound eh J)) y
-          → Nl.¬ Nl.¬ Σ Pos λ yb → T′ yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y × yb ≺ h
-              × (∀ rs₁ rs₂ → Met T′ ((rs₁ L.++ rs₂) L.++ [ (y , end) ]) → proj₂ (cnt rs₁) ≡ 0
-                  → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
+          → Nl.¬ Nl.¬ Owes eh T′ h y end
   own-end same {c} ce pc refl refl refl ry nx κ =
     read-own ce pc (trans (sym (rootOf-ext c [ sub p ])) ry) nx λ (yb , xb , yby , ybc , iq) →
-      κ (yb , xb , yby , ybc , λ rs₁ rs₂ mt zc bi →
+      κ (inj₁ (yb , xb , yby , ybc , λ rs₁ rs₂ mt _ zc bi →
            Reader.keeps-read b p (apart-at (proj₁ fr) i) ep (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok)
-             rs₁ rs₂ mt lv-end zc bi (trans (rootOf-ext c [ sub p ]) (sym iq)) nx)
+             rs₁ rs₂ mt lv-end zc bi (trans (rootOf-ext c [ sub p ]) (sym iq)) nx))
 
   own : Own eh T′ p
   own {Y} Js {h} aH {e₁} w lt hz ry lv ty nx = row hz ry lv ty nx
@@ -390,9 +387,7 @@ module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
       hb = binder Γ BR Js (end , ann-proper (EnvHeld.bound eh Js) aH tt)
 
       row : ∀ {y e} → (h ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf p → Leaves e → T′ y e → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
-          → Nl.¬ Nl.¬ Σ Pos λ yb → T′ yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y × yb ≺ h
-              × (∀ rs₁ rs₂ → Met T′ ((rs₁ L.++ rs₂) L.++ [ (y , e) ]) → proj₂ (cnt rs₁) ≡ 0
-                  → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
+          → Nl.¬ Nl.¬ Owes eh T′ h y e
       row hz ry lv-end ty′ nx′ with read-end-at b p ty′
       ... | inj₂ refl = ⊥-elim ([ off-world (proj₁ ok) w lt , end-lone ]′ (⊑-snoc p hz))
       ... | inj₁ (c , ce , pc , refl) with ⊑-snoc c hz
@@ -466,12 +461,9 @@ module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
   -- row, lies below no source begin before that row's own source row.
   shown : ∀ {h c e₀} → Ann b c e₀ → h ⊑ c → ∀ {y e} → (c ⊕ [ sub p ]) ⊑ y → Leaves e → T′ y e
         → ∀ {w e₁ ys} → w ⊑ c → Src b w e₁ → Leaves e₁ → Src b ys (out (instEmit (mark begin) (nameOf w))) → ys ≺ w → ys ≺ h → Prior p ys
-        → (∀ rs₁ rs₂ → Met (Src b) ((rs₁ L.++ rs₂) L.++ [ (w , e₁) ]) → proj₂ (cnt rs₁) ≡ 0
-            → (ys , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
+        → KeptTo (Src b) ys w e₁ h
         → ∀ {r} → Ann b (ys ⊕ [ sub (AnnConn.sb b) ]) (out (r , just (instEmit (mark begin) (nameOf w))))
-        → Σ Pos λ yb → T′ yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y × yb ≺ h
-            × (∀ rs₁ rs₂ → Met T′ ((rs₁ L.++ rs₂) L.++ [ (y , e) ]) → proj₂ (cnt rs₁) ≡ 0
-                → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
+        → Begins T′ y e h
   shown {h} {c} ac hc {y} {e} hz lv ty {w} {e₁} {ys} wc sw l₁ sy ysw ysh pr ks aa =
     Wv ya , xb , ay , ah , Reader.keep-read b p ng ep (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok) sw sy ks wy lv (Rl-trans (wv ya) ([ sub (AnnConn.sb b) ] , refl))
     where
@@ -514,37 +506,30 @@ module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
   -- that does the same in the source.
   owns : ∀ {h c e₀} → Ann b c e₀ → Visible e₀ → p ≺ c → h ⊑ c
        → (∀ {g₀ e} → g₀ ⊑ c → Src b g₀ e → Leaves e
-           → Nl.¬ Nl.¬ Σ Pos λ yb → Src b yb (out (instEmit (mark begin) (nameOf g₀))) × yb ≺ g₀ × yb ≺ h × Prior p yb
-                × (∀ rs₁ rs₂ → Met (Src b) ((rs₁ L.++ rs₂) L.++ [ (g₀ , e) ]) → proj₂ (cnt rs₁) ≡ 0
-                    → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥))
+           → Nl.¬ Nl.¬ ((Σ Pos λ yb → Src b yb (out (instEmit (mark begin) (nameOf g₀))) × yb ≺ g₀ × yb ≺ h × Prior p yb × KeptTo (Src b) yb g₀ e h)
+                ⊎ LateCover eh h (nameOf g₀)))
        → ∀ {y e} → (c ⊕ [ sub p ]) ⊑ y → rootOf y ≡ rootOf p → Leaves e → T′ y e
-       → Nl.¬ Nl.¬ Σ Pos λ yb → T′ yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y × yb ≺ h
-            × (∀ rs₁ rs₂ → Met T′ ((rs₁ L.++ rs₂) L.++ [ (y , e) ]) → proj₂ (cnt rs₁) ≡ 0
-                → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
-  owns ac vc pc hc o hz ry lv ty κ =
+       → Nl.¬ Nl.¬ Owes eh T′ h y e
+  owns {h} {c} ac vc pc hc o {y} hz ry lv ty κ =
     let (w , e₁ , wc , sw , l₁) = src-of ac vc pc hz lv ty
-    in o wc sw l₁ λ (ys , sy , ysw , ysh , pr , ks) →
-         src-ann b sy λ (r , aa) → κ (shown ac hc hz lv ty wc sw l₁ sy ysw ysh pr ks aa)
+    in o wc sw l₁ λ
+         { (inj₁ (ys , sy , ysw , ysh , pr , ks)) → src-ann b sy λ (r , aa) → κ (inj₁ (shown ac hc hz lv ty wc sw l₁ sy ysw ysh pr ks aa))
+         ; (inj₂ lc) → κ (inj₂ (subst (LateCover eh h) (sym (nameOf-rl {y} {w} (⊑-trans {w} {c} {y} wc (⊑-trans {c} {c ⊕ [ sub p ]} {y} (⊑-snoc⁺ c) hz)))) lc)) }
 
   -- A HELD ROW AT THE READER'S OWN ANNOTATED ROW is its own binder's,
   -- and its source's ownership reads back through the reader.
   held : ∀ {h} → (hr : HeldRow eh p h)
        → ∀ {c e₀} → Ann b c e₀ → Visible e₀ → p ≺ c → HeldRow.g hr ≡ c → ∀ {e₁} → e₁ ≡ p
        → ∀ {y e} → (HeldRow.g hr ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf p → Leaves e → T′ y e
-       → Nl.¬ Nl.¬ Σ Pos λ yb → T′ yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y × yb ≺ h
-            × (∀ rs₁ rs₂ → Met T′ ((rs₁ L.++ rs₂) L.++ [ (y , e) ]) → proj₂ (cnt rs₁) ≡ 0
-                → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
+       → Nl.¬ Nl.¬ Owes eh T′ h y e
   held {h} hr {c} ac vc pc refl refl {y} {e} hz ry lv ty =
     via (HeldRow.k hr) (same-atᵖ (HeldRow.k hr) (ann-proper b ac vc) (HeldRow.row hr)) (HeldRow.owns hr)
     where
       via : ∀ {Z} (k : Z ∈ Γ) → SameIx i k
           → (∀ {g₀ e} → g₀ ⊑ c → Src (EnvHeld.bound eh k) g₀ e → Leaves e
-              → Nl.¬ Nl.¬ Σ Pos λ yb → Src (EnvHeld.bound eh k) yb (out (instEmit (mark begin) (nameOf g₀))) × yb ≺ g₀ × yb ≺ h × Prior p yb
-                   × (∀ rs₁ rs₂ → Met (Src (EnvHeld.bound eh k)) ((rs₁ L.++ rs₂) L.++ [ (g₀ , e) ]) → proj₂ (cnt rs₁) ≡ 0
-                       → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥))
-          → Nl.¬ Nl.¬ Σ Pos λ yb → T′ yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y × yb ≺ h
-               × (∀ rs₁ rs₂ → Met T′ ((rs₁ L.++ rs₂) L.++ [ (y , e) ]) → proj₂ (cnt rs₁) ≡ 0
-                   → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
+              → Nl.¬ Nl.¬ ((Σ Pos λ yb → Src (EnvHeld.bound eh k) yb (out (instEmit (mark begin) (nameOf g₀))) × yb ≺ g₀ × yb ≺ h × Prior p yb × KeptTo (Src (EnvHeld.bound eh k)) yb g₀ e h)
+                ⊎ LateCover eh h (nameOf g₀)))
+          → Nl.¬ Nl.¬ Owes eh T′ h y e
       via .i same o = owns ac vc pc (⊑-trans {h} (⊑-snoc⁺ h) (HeldRow.under hr)) o hz ry lv ty
 
   -- A JOIN OF A HELD ROW THE READER LEAVES UNDER is its own join of
@@ -560,9 +545,7 @@ module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
       gh = HeldRow.g-hot hr
 
       row : ∀ {y e} → (g ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf p → Leaves e → T′ y e → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
-          → Nl.¬ Nl.¬ Σ Pos λ yb → T′ yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y × yb ≺ h
-              × (∀ rs₁ rs₂ → Met T′ ((rs₁ L.++ rs₂) L.++ [ (y , e) ]) → proj₂ (cnt rs₁) ≡ 0
-                  → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
+          → Nl.¬ Nl.¬ Owes eh T′ h y e
       row hz ry lv-end ty′ nx′ with read-end-at b p ty′
       ... | inj₂ refl = ⊥-elim ([ off-world (proj₁ ok) w lt , end-lone ]′ (⊑-snoc p hz))
       ... | inj₁ (c , ce , pc , refl) with ⊑-snoc c hz

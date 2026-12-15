@@ -43,7 +43,9 @@ row-trig : ∀ {Γ Δ X} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y ∈ Δ} {env
 row-trig t {s} {s′} {h} ys eq hr = record
   { k = HeldRow.k hr ; g = HeldRow.g hr ; row = HeldRow.row hr ; g-hot = inj₂ (HeldRow.g-hot hr) ; e₀ = HeldRow.e₀ hr ; under = HeldRow.under hr
   ; before = subst (λ z → Prior z h) (sym eq) (prior-sub {s} {h} ys (HeldRow.before hr))
-  ; owns   = λ gl sg lv k → HeldRow.owns hr gl sg lv λ (yb , a , b , c , d , e) → k (yb , a , b , c , subst (λ z → Prior z yb) (sym eq) (prior-sub {s} {yb} ys d) , e) }
+  ; owns   = λ gl sg lv k → HeldRow.owns hr gl sg lv λ
+               { (inj₁ (yb , a , b , c , d , e)) → k (inj₁ (yb , a , b , c , subst (λ z → Prior z yb) (sym eq) (prior-sub {s} {yb} ys d) , e))
+               ; (inj₂ lc) → k (inj₂ lc) } }
 
 -- THE TRIGGER OWNS WHAT ITS SOURCE OWNS: its visible rows are its second
 -- lane's, the source, subscribed at `s₁`, and a reader of the flatMap's
@@ -65,8 +67,8 @@ module TrigOwn (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
 
   own : OwnD (eh-there σ₀ eh) (ev m (elab (λ i → there (ρ i)) s) env′) → Own eh Ct.C p
   own od Js {h} aH {e₁} w lt {y} {e} hy ry lv x nx κ =
-    od s₁ ok₁ fr₁ ep₁ Js aH w₁ lt hy (trans ry (sym rs₁)) lv y₁ nx λ (yb , xb , yby , ybh , kp) →
-      κ (yb , Ct.lift xb , yby , ybh , λ r₁ r₂ mt → kp r₁ r₂ (Ct.back mt))
+    od s₁ ok₁ fr₁ ep₁ Js aH w₁ lt hy (trans ry (sym rs₁)) lv y₁ nx λ { (inj₁ (yb , xb , yby , ybh , kp)) → κ (inj₁ (yb , Ct.lift xb , yby , ybh , λ r₁ r₂ mt → kp r₁ r₂ (Ct.back mt)))
+        ; (inj₂ lc) → κ (inj₂ lc) }
     where
       y₁ = rw lv x
       hv : Hots env h
@@ -107,7 +109,8 @@ module TrigOwn (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   own-h : OwnHD (eh-there σ₀ eh) (ev m (elab (λ i → there (ρ i)) s) env′) → OwnH eh Ct.C p
   own-h od Js {h} aH hr {e₁} w lt {y} {e} hy ry lv x nx κ =
     od s₁ ok₁ fr₁ ep₁ Js aH (row-trig σ₀ (ix 1 ∷ last ∷ sub sb ∷ ix 1 ∷ []) eq-s₁ hr) w₁ lt hy (trans ry (sym rs₁)) lv y₁ nx
-      λ (yb , xb , yby , ybh , kp) → κ (yb , Ct.lift xb , yby , ybh , λ r₁ r₂ mt → kp r₁ r₂ (Ct.back mt))
+      λ { (inj₁ (yb , xb , yby , ybh , kp)) → κ (inj₁ (yb , Ct.lift xb , yby , ybh , λ r₁ r₂ mt → kp r₁ r₂ (Ct.back mt)))
+          ; (inj₂ lc) → κ (inj₂ lc) }
     where
       gr = HeldRow.g hr
       y₁ = rw lv x
