@@ -8,6 +8,7 @@
 
 module simultaneous.EndCover where
 
+open import Data.Bool using (true)
 open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
@@ -84,7 +85,7 @@ module EndHeld {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
   ...       | inj₁ (q , qi) = q , sq , qw (≼-split {q} {w} (met-le pre mt (∈-++⁺ˡ qi)))
     where
       sq : Src b q (out (instEmit (mark begin) (nameOf w)))
-      sq = subst (λ n → Src b q (out (instEmit (mark begin) n))) (cong proj₁ ce) (proj₁ (run-row mt (∈-++⁺ˡ (∈-++⁺ˡ qi))))
+      sq = subst (λ n → Src b q (out (instEmit (mark begin) n))) (cong proj₁ ce) (proj₁ (run-row mt (∈-++⁺ˡ qi)))
       qw : q ≺ w ⊎ q ≡ w → q ≺ w
       qw (inj₁ lt) = lt
       qw (inj₂ refl) with InvAt.func IS sq se
@@ -134,11 +135,11 @@ module EndHeld {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
           ... | inj₁ (_ ∷ _ , e)  = InvAt.flat IS sq (subst (λ v → Src b v end) e se)
           ... | inj₂ (ks′ , e)    = ≺-irrefl {q} (≺-≼-≺ {q} {w} {q} qw (⊑-≼ (ks′ , e)))
 
-      hq : ∀ r → holds (nameOf w) (routes-past (r , just (instEmit (mark begin) (nameOf w)))) ≡ true
+      hq : ∀ r → holds (nameOf w) (routes-past {X} (r , just (instEmit (mark begin) (nameOf w)))) ≡ true
       hq r = let (k , ce) = beg-open {X} r (nameOf w) in subst (λ c → holds (nameOf w) c ≡ true) (sym ce) (holds-suc (nameOf w) k)
 
       -- Past the begin up to the end, each annotated row holds the instant.
-      hd : ∀ q r → Ann b (q ⊕ [ sub (AnnConn.sb b) ]) (out (r , just (instEmit (mark begin) (nameOf w))))
+      hd : ∀ q r {rn} → Ann b (q ⊕ [ sub (AnnConn.sb b) ]) (out (r , just (instEmit (mark begin) (nameOf w))))
          → Ann b (yn w) (out (rn , nothing))
          → ∀ {z e} → Ann b z e → (q ⊕ [ sub (AnnConn.sb b) ]) ≼ z → z ≺ h → RowHolds (nameOf h) e
       hd q r aq ay {z} {out a′} az cz zh = subst (λ n → RowHolds n (out a′)) (sym nh) (at (≼-split {q ⊕ [ sub (AnnConn.sb b) ]} {z} cz))
