@@ -28,7 +28,8 @@ open import denotation.Position using (Pos; ix; sub; last; root; _≟ᵖ_; _⊕_
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; DenEnv; hot; enter; out; end; Proper; _≺_; at-out; on-out; shown; heard; ended; late; module Op; module Bounded)
 open import denotation.Laws.Modulus using (≺-absurd; ≺-trans; ≺-≼-≺; ≺-irrefl; ≺-ext)
-open import denotation.Laws.Worlds using (notT)
+open import denotation.Laws.Worlds using (notT; W; W⁼; step; inW; here; plain-ix)
+open import simultaneous.Sends using (NoWrap; shape)
 open import simultaneous.LaneUp using (module Lift)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.Routed using (Carried)
@@ -54,6 +55,29 @@ Silent v = ∀ r → count r v ≡ r
 -- A mark no route carries, moving none.
 Quiet : ∀ {B} → IE B → Set
 Quiet v = Silent v × (Carried (out v) → ⊥)
+
+-- A mark in the lane's own world, past its subscription `s`, wrapping
+-- nothing, unless it ends the lane.
+Own : ∀ {B} → Pos → Pos → IE B → Set
+Own s y v = T (undone v) → W (λ _ → ⊥) s y × NoWrap (shape (out v))
+
+-- What a lane tells wraps what it read.
+tell-nw : ∀ {B} r (a : IE B) → NoWrap (shape (out a)) → NoWrap (shape (out (tell r a)))
+tell-nw r (instEmit (mark (laneDone _)) _) _ ()
+tell-nw r (instEmit (value _) _)        h = h
+tell-nw r (instEmit (mark begin) _)      h = h
+tell-nw r (instEmit (mark over) _)       h = h
+tell-nw r (instEmit (mark stop) _)       h = h
+tell-nw r (instEmit (mark outerOpen) _)  h = h
+tell-nw r (instEmit (mark outerClose) _) h = h
+tell-nw r (instEmit (mark laneStart) _)  h = h
+tell-nw r (instEmit (mark burstEnd) _)   h = h
+tell-nw r (instEmit (mark outerDone) _)  h = h
+tell-nw r (instEmit (mark subscribed) _) h = h
+tell-nw r (instEmit (mark completed) _)  h = h
+
+own-tell : ∀ {B s y} c (a₀ : IE B) {v} → tell c a₀ ≡ v → Own s y a₀ → Own s y v
+own-tell c a₀ refl ow u = proj₁ (ow (subst T (tell-undone c a₀) u)) , tell-nw c a₀ (proj₂ (ow (subst T (tell-undone c a₀) u)))
 
 -- What a lane tells is as quiet as what it read.
 tell-quiet : ∀ {B} r (a : IE B) → Quiet a → Quiet (tell r a)
@@ -129,9 +153,9 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
 
     -- A FRAME'S VALUE: the lane part's second piece's reading of its share,
     -- or a mark one step past its piece's subscription.
-    fr-vis : ∀ k P {y a} → enter (Fr k (H₁ P) (H₂ P k)) (Bp P) y (out a)
-           → (k ≡ lanePart × enter (H₂ P lanePart) (zOf P) y (out a)) ⊎ (lastL y ≡ ix 0 × Quiet a)
-    fr-vis k P r with bounded-out 1 (λ j → ev m (piece {B = B} k j) (H₂ P k ∷ H₁ P ∷ ρ)) (Op.of (0 ∷ 1 ∷ 2 ∷ [])) (Bp P) r
+    fr-vis : ∀ k P {s₀} → W⁼ (λ _ → ⊥) s₀ (Bp P) → ∀ {y a} → enter (Fr k (H₁ P) (H₂ P k)) (Bp P) y (out a)
+           → (k ≡ lanePart × enter (H₂ P lanePart) (zOf P) y (out a)) ⊎ (lastL y ≡ ix 0 × Quiet a × Own s₀ y a)
+    fr-vis k P {s₀} wB r with bounded-out 1 (λ j → ev m (piece {B = B} k j) (H₂ P k ∷ H₁ P ∷ ρ)) (Op.of (0 ∷ 1 ∷ 2 ∷ [])) (Bp P) r
     ... | _ , _ , _ , _ , _ , (nth , st) , (l , _) = go k (O3.nth-c nth) st l
       where
         open Sched P
@@ -139,45 +163,58 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
         step0 : ∀ s {y} → y ≡ s ⊕ [ ix 0 ] → lastL y ≡ ix 0
         step0 s eq = subst (λ w → lastL w ≡ ix 0) (sym eq) (lastL-⊕ s (ix 0))
 
+        -- The first piece's mark lies one step past its subscription.
+        own₀ : ∀ {s y} → s ≡ O3.q₀ ⊕ [ ix 1 ] → y ≡ s ⊕ [ ix 0 ] → W (λ _ → ⊥) s₀ y
+        own₀ refl refl = step (inW (step (inW (step wB plain-ix)) plain-ix)) plain-ix
+
         go : ∀ k′ {i q j s y a} → O3.NthC i q j → Bd.Starts k′ i q (Bd.Sched k′ i) s → enter (ev m (piece {B = B} k′ j) (H₂ P k′ ∷ H₁ P ∷ ρ)) s y (out a)
-           → (k′ ≡ lanePart × enter (H₂ P lanePart) (zOf P) y (out a)) ⊎ (lastL y ≡ ix 0 × Quiet a)
-        go lanePart {s = s} O3.n₀ _ l =
-          inj₂ (step0 s (proj₁ (pc0-at ρ′ o ρ m lanePart (H₁ P) (H₂ P lanePart) s l)) , subst Quiet (sym (pc0-ls ρ′ o ρ m (H₁ P) (H₂ P lanePart) s l)) ((λ _ → refl) , λ ()))
-        go burstPart {s = s} O3.n₀ _ l =
-          inj₂ (step0 s (proj₁ (pc0-at ρ′ o ρ m burstPart (H₁ P) (H₂ P burstPart) s l)) , subst Quiet (sym (pc0-be ρ′ o ρ m (H₁ P) (H₂ P burstPart) s l)) ((λ _ → refl) , λ ()))
+           → (k′ ≡ lanePart × enter (H₂ P lanePart) (zOf P) y (out a)) ⊎ (lastL y ≡ ix 0 × Quiet a × Own s₀ y a)
+        go lanePart {s = s} O3.n₀ st l =
+          inj₂ (step0 s (proj₁ (pc0-at ρ′ o ρ m lanePart (H₁ P) (H₂ P lanePart) s l)) , subst Quiet (sym (pc0-ls ρ′ o ρ m (H₁ P) (H₂ P lanePart) s l)) ((λ _ → refl) , λ ())
+               , λ _ → own₀ (starts₀ st) (proj₁ (pc0-at ρ′ o ρ m lanePart (H₁ P) (H₂ P lanePart) s l))
+                     , subst (λ b → NoWrap (shape (out b))) (sym (pc0-ls ρ′ o ρ m (H₁ P) (H₂ P lanePart) s l)) (λ ()))
+        go burstPart {s = s} O3.n₀ st l =
+          inj₂ (step0 s (proj₁ (pc0-at ρ′ o ρ m burstPart (H₁ P) (H₂ P burstPart) s l)) , subst Quiet (sym (pc0-be ρ′ o ρ m (H₁ P) (H₂ P burstPart) s l)) ((λ _ → refl) , λ ())
+               , λ _ → own₀ (starts₀ st) (proj₁ (pc0-at ρ′ o ρ m burstPart (H₁ P) (H₂ P burstPart) s l))
+                     , subst (λ b → NoWrap (shape (out b))) (sym (pc0-be ρ′ o ρ m (H₁ P) (H₂ P burstPart) s l)) (λ ()))
         go lanePart {s = s} {y} {a} O3.n₁ st l =
           inj₁ (refl , subst (λ w → enter (H₂ P lanePart) w y (out a)) (starts₁ lanePart st) (pc1 ρ′ o ρ m lanePart (H₁ P) (H₂ P lanePart) s l))
         go burstPart {s = s} O3.n₁ _ l =
           ⊥-elim (sh-b ρ′ o ρ m (H₁ P) _ (proj₁ (proj₁ (proj₂ (hot-out (pc1 ρ′ o ρ m burstPart (H₁ P) (H₂ P burstPart) s l))))))
         go lanePart {s = s} O3.n₂ _ l =
           let (ey , ea) = of-one s _ (proj₁ (p2→ ρ′ o ρ m (H₁ P) (H₂ P lanePart) s l))
-          in inj₂ (step0 s ey , subst Quiet (sym ea) ((λ _ → refl) , λ ()))
+          in inj₂ (step0 s ey , subst Quiet (sym ea) ((λ _ → refl) , λ ()) , λ u → ⊥-elim (subst (λ b → T (undone b)) ea u))
         go burstPart {s = s} O3.n₂ _ l = ⊥-elim (pc2 ρ′ o ρ m (H₁ P) (H₂ P burstPart) s l)
 
     -- A PART'S VALUE, told by its scan: its frame's, the share's left as
     -- it was read.
-    part-told : ∀ k P {y v} c a₀ → tell c a₀ ≡ v
-              → (k ≡ lanePart × enter (H₂ P lanePart) (zOf P) y (out a₀)) ⊎ (lastL y ≡ ix 0 × Quiet a₀)
-              → (k ≡ lanePart × enter (H₂ P lanePart) (zOf P) y (out v)) ⊎ (lastL y ≡ ix 0 × Quiet v)
-    part-told k P c a₀ ea (inj₂ (ly , sa)) = inj₂ (ly , subst Quiet ea (tell-quiet c a₀ sa))
-    part-told k P {y} c a₀ ea (inj₁ (ek , h)) =
+    part-told : ∀ k P {s₀ y v} c a₀ → tell c a₀ ≡ v
+              → (k ≡ lanePart × enter (H₂ P lanePart) (zOf P) y (out a₀)) ⊎ (lastL y ≡ ix 0 × Quiet a₀ × Own s₀ y a₀)
+              → (k ≡ lanePart × enter (H₂ P lanePart) (zOf P) y (out v)) ⊎ (lastL y ≡ ix 0 × Quiet v × Own s₀ y v)
+    part-told k P c a₀ ea (inj₂ (ly , sa , ow)) = inj₂ (ly , subst Quiet ea (tell-quiet c a₀ sa) , own-tell c a₀ ea ow)
+    part-told k P {y = y} c a₀ ea (inj₁ (ek , h)) =
       inj₁ (ek , subst (λ b → enter (H₂ P lanePart) (zOf P) y (out b))
                    (tell-back c a₀ ea (subst (λ b → T (undone b)) ea (subst T (sym (tell-undone c a₀)) (sh-u m pu (proj₁ (proj₁ (proj₂ (hot-out h))))))))
                    h)
 
-    part : ∀ k P {y v} → enter (Sv k) P y (out v) → (k ≡ lanePart × enter (H₂ P lanePart) (zOf P) y (out v)) ⊎ (lastL y ≡ ix 0 × Quiet v)
-    part k P svr =
+    part : ∀ k P {s₀} → W⁼ (λ _ → ⊥) s₀ (Bp P) → ∀ {y v} → enter (Sv k) P y (out v)
+         → (k ≡ lanePart × enter (H₂ P lanePart) (zOf P) y (out v)) ⊎ (lastL y ≡ ix 0 × Quiet v × Own s₀ y v)
+    part k P wB svr =
       part-told k P (proj₁ (proj₁ (ct-read k P svr))) (proj₁ (proj₂ (ct-read k P svr))) (proj₂ (proj₂ (proj₂ (proj₂ (ct-read k P svr)))))
-        (fr-vis k P (proj₁ (proj₂ (proj₂ (proj₂ (ct-read k P svr))))))
+        (fr-vis k P wB (proj₁ (proj₂ (proj₂ (proj₂ (ct-read k P svr))))))
+
+    -- A part's frame subscribes in the lane's own world.
+    bp-own : ∀ s i → W⁼ (λ _ → ⊥) s (Bp ((s ⊕ [ ix i ]) ⊕ [ ix 1 ]))
+    bp-own s i = inW (step (inW (step (inW (step (inW (step here plain-ix)) plain-ix)) plain-ix)) plain-ix)
 
     mm-vis′ : ∀ s {y v}
             → (Σ Pos λ q → Σ Part λ k → enter (Op.of (lanePart ∷ burstPart ∷ [])) s q (out k) × enter (Sv k) (q ⊕ [ ix 1 ]) y (out v) × (q ⊕ [ ix 1 ]) ≺ y)
-            → enter (H₂ (laneAt s) lanePart) (zOf (laneAt s)) y (out v) ⊎ (lastL y ≡ ix 0 × Quiet v)
-    mm-vis′ s (_ , _ , (at-out , _) , svr , _) = [ (λ (_ , h) → inj₁ h) , inj₂ ]′ (part lanePart (laneAt s) svr)
-    mm-vis′ s (_ , _ , (on-out at-out , _) , svr , _) = [ (λ e → ⊥-elim (burst≢lane (proj₁ e))) , inj₂ ]′ (part burstPart _ svr)
+            → enter (H₂ (laneAt s) lanePart) (zOf (laneAt s)) y (out v) ⊎ (lastL y ≡ ix 0 × Quiet v × Own s y v)
+    mm-vis′ s (_ , _ , (at-out , _) , svr , _) = [ (λ (_ , h) → inj₁ h) , inj₂ ]′ (part lanePart (laneAt s) (bp-own s 0) svr)
+    mm-vis′ s (_ , _ , (on-out at-out , _) , svr , _) = [ (λ e → ⊥-elim (burst≢lane (proj₁ e))) , inj₂ ]′ (part burstPart ((s ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) (bp-own s 1) svr)
     mm-vis′ s (_ , _ , (on-out (on-out ()) , _) , _ , _)
 
-    mm-vis : ∀ s {y v} → enter MM s y (out v) → enter (H₂ (laneAt s) lanePart) (zOf (laneAt s)) y (out v) ⊎ (lastL y ≡ ix 0 × Quiet v)
+    mm-vis : ∀ s {y v} → enter MM s y (out v) → enter (H₂ (laneAt s) lanePart) (zOf (laneAt s)) y (out v) ⊎ (lastL y ≡ ix 0 × Quiet v × Own s y v)
     mm-vis s r = mm-vis′ s (merge-out Sv (Op.of (lanePart ∷ burstPart ∷ [])) s r)
 
 
@@ -275,7 +312,7 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
   vis-at : ∀ m → (∀ {t} → Undone (ev m (elab ρ′ o) (hot t ∷ ρ))) → ∀ s {h} → h ≡ C.H₁ ρ′ o ρ m (laneAt s) → ∀ {y v}
          → enter (ev m (flatMap (mergeᶠ nothing) (λ k → shareˢ (laneSrc ρ′ o k) (counted (framed k))) (of (lanePart ∷ burstPart ∷ []))) ρ) s y (out v)
          → enter (hot (Proper (enter (ev m (Sh ρ′ o ρ lanePart) (h ∷ ρ)) ((laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 1 ])))) (zOf (laneAt s)) y (out v)
-           ⊎ (lastL y ≡ ix 0 × Quiet v)
+           ⊎ (lastL y ≡ ix 0 × Quiet v × Own s y v)
   vis-at m pu s refl {y} {v} r = mm-vis m pu s (subst (λ d → enter d s y (out v)) (mm-eq ρ′ o ρ m) r)
 
   ld-at : ∀ m → (∀ {t} → Undone (ev m (elab ρ′ o) (hot t ∷ ρ))) → ∀ s {h} → h ≡ C.H₁ ρ′ o ρ m (laneAt s) → ∀ {y v}
@@ -290,7 +327,7 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
            → enter (ev m (flatMap (mergeᶠ nothing) (λ k → shareˢ (laneSrc ρ′ o k) (counted (framed k))) (of (lanePart ∷ burstPart ∷ []))) ρ) s y (out v)
            → enter (hot (Proper (enter (ev m (Sh ρ′ o ρ lanePart) (hot (Proper (enter (ev m empty ρ) (laneAt s ⊕ [ ix 1 ]))) ∷ ρ)) ((laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]))))
                (zOf (laneAt s)) y (out v)
-             ⊎ (lastL y ≡ ix 0 × Quiet v)
+             ⊎ (lastL y ≡ ix 0 × Quiet v × Own s y v)
   lane-vis m pu s = vis-at m pu s (h₁-eq ρ′ o ρ m (laneAt s))
 
   -- THE ELABORATED LANE'S `laneDone`, AHEAD OF ITS TAKE: one step under

@@ -29,15 +29,13 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 #### THE LANE PAST THE END
 
 A lane's begin kept up to an older binder's end stays kept up to its row
-reading that end (`joined-kept`); a lane with no such begin leaves the
-scan holding the instant past the end's drop (`joined-late`). The late
-cover is always the ending binder itself (`end-cover`), so `joined-late`
-carries the whole late case, and no binder it names outlives the drop.
-Settled by a cover whose end lies past the end, or the lane's own begin
-before the end, kept; refuted by a late lane whose first begin follows
-the drop.
+reading that end (`joined-kept`); a lane the binder covers late begins
+the instant before the end all the same, kept (`late-begins`): its
+reader of the binder joins at the binder's end row. Open whether the
+lane's program shows that join, kept. Settled by that; refuted by a late
+lane whose first begin follows the drop.
 
-Members: `joined-kept`, `joined-late`.
+Members: `joined-kept`, `late-begins`.
 
 #### THE STEP LAYING A CUT
 
@@ -262,16 +260,6 @@ bodies, or a row whose creator chain is cut unlike its image's.
 
 Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 `scan-order`, `take-order`, `defer-order`.
-
-#### THE READERS ECHO
-
-Each lane echoes the binders at its subscription. Open: a lane row is a
-plain row at its subscription or a row of its program (`lane-from`),
-through the lane wrapper; and a plain row there fits wherever the outer
-value's does (`lane-start`). Settled by those proofs, or a lane row of
-neither kind.
-
-Members: `lane-from`, `lane-start`.
 
 #### THE BATCH RANK
 
