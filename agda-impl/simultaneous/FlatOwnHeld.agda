@@ -19,6 +19,7 @@ open import simultaneous.Layers using (run-row; to≺; from≺)
 open import simultaneous.IdleAt using (module SrcLaws)
 open import simultaneous.HeldRead using (module AnnConn; nameOf-rl)
 open import simultaneous.HeldBack using (src-ann)
+open import simultaneous.EndCover using (some-at)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ)
 open import simultaneous.FlatKept using (module KeptComb)
@@ -354,11 +355,6 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
           noext []       eq = ≺-irrefl {ys} (subst (ys ≺_) (trans eq (⊕-identityʳ ys)) ysh)
           noext (l ∷ ls) eq = [ ext , (λ gy → ≺-irrefl {ys} (≺-≼-≺ {ys} {g₀} {ys} ysg (⊑-≼ gy))) ]′
                                 (⊑-cmp ys g₀ {HeldRow.g hr} (⊑-trans {ys} (l ∷ ls , eq) hg) gg)
-
-  -- Some binder in scope, the one at hand.
-  some-at : ∀ {Γ′ : List Set} {G : ∀ {X} → X ∈ Γ′ → Set} {X} (i : X ∈ Γ′) → G i → Some Γ′ G
-  some-at (here refl) g = inj₁ g
-  some-at {_ ∷ Γ′} {G} (there i) g = inj₂ (some-at {Γ′} {λ {X} j → G {X} (there j)} i g)
 
   -- A count reached under a double negation.
   bool-¬¬ : ∀ {b} → Nl.¬ Nl.¬ (b ≡ true) → b ≡ true

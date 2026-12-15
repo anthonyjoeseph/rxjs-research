@@ -32,6 +32,7 @@ open import denotation.Laws.Worlds using (Hots; GoodEnv)
 open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; Where) renaming (under to w-under; past to w-past)
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
 open import simultaneous.HeldConnect using (early-inst; module ConnRun; rootOf-ext)
+open import simultaneous.EndCover using (end-cover)
 open import denotation.Laws using (good-cons; inv-⟦⟧; inv-approx)
 open import denotation.Laws.Worlds using (Ok)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
@@ -506,19 +507,6 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
         sides (inj₁ pl) = ⊥-elim (nx (exI-root (trans (sym (rootOf-ext h [ sub e₁ ])) (sym ry′)) (cl aH (⊑-inside pl , rh))))
         sides (inj₂ x)  = x
 
-    -- A BODY ROW THE NEW BINDER COVERS, under a join of an older
-    -- binder's row held below that binder's end, is the connect's to own:
-    -- the connect's source began the row's instant before the end and
-    -- holds it through, but no binder the connect is under need have.
-    postulate
-      here-cover : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end
-                 → ∀ {top e₁} → Hots env top → W⁼ (Hots env) p e₁ → e₁ ≺ top
-                 → ∀ {e₀} → (h ⊕ [ sub e₀ ]) ⊑ (top ⊕ [ sub e₁ ]) → Prior p h
-                 → ∀ {y e} → (top ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf p → Leaves e → Body y e → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
-                 → (Σ Pos λ yc → Σ Routes λ r → Ann nb yc (out (r , just (instEmit (mark begin) (nameOf y)))) × yc ≺ h
-                      × (∀ {z e′} → Ann nb z e′ → yc ≼ z → z ≺ h → RowHolds (nameOf y) e′))
-                 → Nl.¬ Nl.¬ Owes eh Body h y e
-
     join-own : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end
              → ∀ {top e₁} → Hots env top → W⁼ (Hots env) p e₁ → e₁ ≺ top
              → ∀ {e₀} → (h ⊕ [ sub e₀ ]) ⊑ (top ⊕ [ sub e₁ ]) → Prior p h
@@ -531,7 +519,7 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
       go (reader-hop (inW (InvAt.world I xy)) hy) λ
         { (inj₁ bg) → κ (inj₁ bg)
         ; (inj₂ (inj₂ lc)) → κ (inj₂ lc)
-        ; (inj₂ (inj₁ hc)) → here-cover Js aH th w lt an bf hy ry lv xy nx hc κ }
+        ; (inj₂ (inj₁ _)) → end-cover eh Js aH (trans (rt hy) (trans (rt an) (rootOf-ext h [ sub e₀ ]))) nx (λ lc → κ (inj₂ lc)) }
       where
         nh : ∀ {h′} → Hots env h′ → (top ⊕ [ sub e₁ ]) ⊑ h′ → ⊥
         nh hv le = proj₂ ok hv (join (inj₁ th) w lt) (⊑-inside le)
