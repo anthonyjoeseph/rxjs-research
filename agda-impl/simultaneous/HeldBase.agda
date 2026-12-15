@@ -571,18 +571,14 @@ RowHolds n skip    = ⊤
 RowHolds n (pin _) = ⊤
 RowHolds n end     = ⊥
 
--- Rows before `h`.
-Below : ∀ {E : Set} → Pos → List (Pos × E) → Set
-Below h rs = ∀ {r} → r ∈ rs → proj₁ r ≺ h
-
--- A STREAM'S COUNT NEVER FALLS TO NOTHING past its begin `yb` among its
--- rows before `h`, up to its row `y`.
-KeptTo : ∀ {A} → EmissionSet (IE A) → Pos → Pos → Ev (IE A) → Pos → Set
-KeptTo t yb y e h = ∀ rs₁ rs₂ → Met t ((rs₁ L.++ rs₂) L.++ [ (y , e) ]) → Below h rs₁ → proj₂ (cnt rs₁) ≡ 0
-                  → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥
+-- A STREAM'S COUNT NEVER FALLS TO NOTHING past its begin `yb` up to its
+-- row `y`.
+KeptTo : ∀ {A} → EmissionSet (IE A) → Pos → Pos → Ev (IE A) → Set
+KeptTo t yb y e = ∀ rs₁ rs₂ → Met t ((rs₁ L.++ rs₂) L.++ [ (y , e) ]) → proj₂ (cnt rs₁) ≡ 0
+                → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥
 
 Begins : ∀ {A} → EmissionSet (IE A) → Pos → Ev (IE A) → Pos → Set
-Begins t y e h = Σ Pos λ yb → t yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y × yb ≺ h × KeptTo t yb y e h
+Begins t y e h = Σ Pos λ yb → t yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y × yb ≺ h × KeptTo t yb y e
 
 -- A STREAM SUBSCRIBED LATE IS COVERED BY THE BINDER IT MISSED: an older
 -- binder began instant `n` before the end `h`, and holds the instant at
@@ -610,9 +606,10 @@ Owes eh t h y e = Begins t y e h ⊎ LateCover eh h (nameOf y)
 -- leaves on under a binder's end, read by a reader of its own world, in
 -- its own instant, outside the instants the binder is exempt for,
 -- follows a begin of its name before that end, and its count never
--- falls to nothing before the end — the binder holds the instant until
--- its end, and so does every stream it gave a begin to — unless the
--- stream was subscribed past an older binder's begin (`LateCover`).
+-- falls to nothing between the two — the binder holds the instant until
+-- its end, and so does every stream it gave a begin to, and past the end
+-- the row's own reader still holds what it relays — unless the stream
+-- was subscribed past an older binder's begin (`LateCover`).
 -- The exemption is the binder's own, not the scope's: a body under a
 -- connect is exempt for the connect's instant only for the connect's
 -- own binder.
@@ -646,7 +643,7 @@ record HeldRow {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
   Sk = enter (ev (Bound.m Bk) (Bound.src Bk) (Bound.env Bk)) ((Bound.at Bk ⊕ [ ix 1 ]) ⊕ [ ix 1 ])
   field
     owns   : ∀ {g₀ e} → g₀ ⊑ g → Sk g₀ e → Leaves e
-           → Nl.¬ Nl.¬ ((Σ Pos λ yb → Sk yb (out (instEmit (mark begin) (nameOf g₀))) × yb ≺ g₀ × yb ≺ h × Prior s yb × KeptTo Sk yb g₀ e h)
+           → Nl.¬ Nl.¬ ((Σ Pos λ yb → Sk yb (out (instEmit (mark begin) (nameOf g₀))) × yb ≺ g₀ × yb ≺ h × Prior s yb × KeptTo Sk yb g₀ e)
                         ⊎ LateCover eh h (nameOf g₀))
 
 -- A held row, for a subscription below.

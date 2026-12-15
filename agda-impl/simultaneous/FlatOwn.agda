@@ -150,7 +150,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- before the end, follows every outer row's showing.
   shown-end : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → (F : Foot Js h)
             → ∀ {yb nb q} → σ₁ yb (out (instEmit (mark begin) nb)) → nb ≡ nameOf q → yb ≺ h → (Foot.Z F) ⊑ q → M q end
-            → (M (yb ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , instEmit (mark begin) nb)))) → KeptAt (yb ⊕ [ sub OS.J ]) q h)
+            → (M (yb ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , instEmit (mark begin) nb)))) → KeptAt (yb ⊕ [ sub OS.J ]) q)
             → Nl.¬ Nl.¬ Begun h q
   shown-end Js {h} aH F {yb} {q = q} σyb nq ybh hz mq kq κ =
     [ (λ (us , eq) → Foot.off F us (subst (Foot.Z F ⊑_) eq hz))

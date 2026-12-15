@@ -37,7 +37,7 @@ open import denotation.Laws.Truth using (instant-⊕; instant-⊑)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; begin; laneDone; value; valuesOf)
 open import simultaneous.Routed using (exI-ext; exI-root; cnt; Held; Early; Placed; ExI; atI; pastI; Sync; Ex; ex-exI; nameOf)
-open import simultaneous.HeldBase using (EnvHeld; IH; Fresh; FirstBegun; Own; OwnH; HeldRow; Prior; prior-sub; Owes; LateCover; Below; Leaves; BEx; lv-out; lv-end; Ann; ann-hot-end; ev-undone; eh-u; exI-at; Bound; Rows; Outside)
+open import simultaneous.HeldBase using (EnvHeld; IH; Fresh; FirstBegun; Own; OwnH; HeldRow; Prior; prior-sub; Owes; LateCover; Leaves; BEx; lv-out; lv-end; Ann; ann-hot-end; ev-undone; eh-u; exI-at; Bound; Rows; Outside)
 open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.HeldConnect using (early-inst)
@@ -269,7 +269,6 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     run-frame : ∀ rs₁ rs₂ {y x} → Met Mg ((rs₁ ++ rs₂) ++ [ (y , out x) ]) → Shuts x → ∀ {yb n} → (yb , out (instEmit (mark begin) n)) ∈ rs₁
               → Nl.¬ Nl.¬ Σ (List (Pos × Ev (IE B))) λ qs₁ → Σ (List (Pos × Ev (IE B))) λ qs₂
                 → Met HR.Rd ((qs₁ ++ qs₂) ++ [ (y , out x) ]) × cnt qs₁ ≡ cnt rs₁ × (yb , out (instEmit (mark begin) n)) ∈ qs₁
-                × (∀ {r} → r ∈ qs₁ → r ∈ rs₁)
     run-frame rs₁ rs₂ {y} {x} mg sx {yb} {n} bq κ = frame (MT.thin mg ne)
       where
         Rw : Set
@@ -286,7 +285,7 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
 
         cut : ∀ r₁′ → Met HR.Rd (r₁′ ++ [ (y , out x) ])
             → (Σ (List Rw) λ a → Σ (List Rw) λ b → r₁′ ≡ a ++ b × MT.Thin rs₁ a) → ⊥
-        cut _ mr (a , b , refl , th₁) = κ (a , b , mr , sym (MT.fold th₁ r₀) , MT.kept th₁ bq (MT.begun mb) , MT.thin-∈ th₁)
+        cut _ mr (a , b , refl , th₁) = κ (a , b , mr , sym (MT.fold th₁ r₀) , MT.kept th₁ bq (MT.begun mb))
 
         last′ : ∀ rs′ → Met HR.Rd rs′ → (Σ (List Rw) λ r₁′ → rs′ ≡ r₁′ ++ [ (y , out x) ] × MT.Thin (rs₁ ++ rs₂) r₁′) → ⊥
         last′ _ mr (r₁′ , refl , th′) = cut r₁′ mr (MT.split rs₁ th′)
@@ -300,7 +299,7 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     Unshifted qs₁ y x yb e = Σ (List (Pos × Ev (IE B))) λ ps₁ → Σ (List (Pos × Ev (IE B))) λ ps₂ → Σ Pos λ k₀ → Σ Pos λ kb
       → Met (Prog C0.s₁) ((ps₁ ++ ps₂) ++ [ (k₀ , out x) ]) × cnt ps₁ ≡ cnt qs₁
       × (kb , e) ∈ ps₁ × Prog C0.s₁ k₀ (out x) × Prog C0.s₁ kb e
-      × y ≡ HR.shift k₀ × yb ≡ HR.shift kb × (∀ {r} → r ∈ ps₁ → mv HR.shift r ∈ qs₁)
+      × y ≡ HR.shift k₀ × yb ≡ HR.shift kb
 
     -- A RUN OF THE FRAME IS ITS PROGRAM'S, one `sub` up (`rd-prog`).
     run-unshift : ∀ qs₁ qs₂ {y x} → Met HR.Rd ((qs₁ ++ qs₂) ++ [ (y , out x) ]) → ∀ {yb n} → (yb , out (instEmit (mark begin) n)) ∈ qs₁
@@ -316,7 +315,6 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
         from-um mp (ps₁ , ps₂ , k₀ , kb , refl , eq₁ , ib , ey , eb) =
           ps₁ , ps₂ , k₀ , kb , mp , sym (trans (cong cnt eq₁) (cong (L.foldl count r₀) (values-mv HR.shift ps₁))) , ib
           , proj₁ (run-row mp (∈-++⁺ʳ (ps₁ ++ ps₂) (here refl))) , proj₁ (run-row mp (∈-++⁺ˡ (∈-++⁺ˡ ib))) , ey , eb
-          , λ i → subst (_ ∈_) (sym eq₁) (∈-map⁺ (mv HR.shift) i)
 
         from-rd : (Σ _ λ rs → Met (Prog C0.s₁) rs × (qs₁ ++ qs₂) ++ [ (y , out x) ] ≡ L.map HR.shR rs) → Unshifted qs₁ y x yb E
         from-rd (rs , mp , eq) = from-um mp (unmove HR.shift rs qs₁ qs₂ eq bq)
@@ -329,15 +327,14 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                 → Met (Prog C0.s₁) ((qs₁ ++ qs₂) ++ [ (k₀ , out x) ]) × proj₂ (cnt qs₁) ≡ 0
                 × (kb , out (instEmit (mark begin) (proj₁ (cnt qs₁)))) ∈ qs₁
                 × Prog C0.s₁ k₀ (out x) × Prog C0.s₁ kb (out (instEmit (mark begin) (proj₁ (cnt qs₁))))
-                × y ≡ HR.shift k₀ × yb ≡ HR.shift kb × (∀ {h} → Below h rs₁ → Below h qs₁)
+                × y ≡ HR.shift k₀ × yb ≡ HR.shift kb
     run-shuts rs₁ rs₂ mt sx zc bi κ =
-      run-frame rs₁ rs₂ (run-take (rs₁ ++ rs₂) mt sx) sx bi λ (qs₁ , qs₂ , mq , cq , bq , iq) →
-        let (ps₁ , ps₂ , k₀ , kb , mp , cp , bp , pk , pb , ey , eb , ip) = run-unshift qs₁ qs₂ mq bq
+      run-frame rs₁ rs₂ (run-take (rs₁ ++ rs₂) mt sx) sx bi λ (qs₁ , qs₂ , mq , cq , bq) →
+        let (ps₁ , ps₂ , k₀ , kb , mp , cp , bp , pk , pb , ey , eb) = run-unshift qs₁ qs₂ mq bq
             c = trans cp cq
         in κ ( ps₁ , ps₂ , k₀ , kb , mp , trans (cong proj₂ c) zc
              , subst (λ r → (kb , out (instEmit (mark begin) (proj₁ r))) ∈ ps₁) (sym c) bp , pk
-             , subst (λ r → Prog C0.s₁ kb (out (instEmit (mark begin) (proj₁ r)))) (sym c) pb , ey , eb
-             , λ {h} bl {r} i → ≺-trans {proj₁ r} {HR.shift (proj₁ r)} {h} (≺-ext (proj₁ r) []) (bl (iq (ip i))) )
+             , subst (λ r → Prog C0.s₁ kb (out (instEmit (mark begin) (proj₁ r)))) (sym c) pb , ey , eb )
 
     -- A binder's end and a program row one `sub` up, on one path, put
     -- the binder's end under the program row in place: no program row
@@ -528,10 +525,10 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
               κ (inj₁ ( HR.shift kb
                 , subst (λ n → Ln (HR.shift kb) (out (instEmit (mark begin) n))) nm (take-out nF mb lt′)
                 , lt′ , past-sub (⊑-snoc⁺ kb) (≺→≼ {kb} {h} kbh) (off pb Js aH)
-                , λ rs₁ rs₂ mt bl zc bi → run-shuts rs₁ rs₂ mt sx zc bi λ (qs₁ , qs₂ , k₀′ , kb′ , mq , zq , bq , _ , _ , ey′ , eb′ , bq₁) →
+                , λ rs₁ rs₂ mt zc bi → run-shuts rs₁ rs₂ mt sx zc bi λ (qs₁ , qs₂ , k₀′ , kb′ , mq , zq , bq , _ , _ , ey′ , eb′) →
                     let k₀q = ⊕-injˡ k₀′ k₀ (trans (sym ey′) ey)
                         kbq = ⊕-injˡ kb′ kb (sym eb′)
-                    in kp qs₁ qs₂ (subst (λ v → Met (Prog C0.s₁) ((qs₁ ++ qs₂) ++ [ (v , out x) ])) k₀q mq) (bq₁ bl) zq
+                    in kp qs₁ qs₂ (subst (λ v → Met (Prog C0.s₁) ((qs₁ ++ qs₂) ++ [ (v , out x) ])) k₀q mq) zq
                           (subst (λ v → (v , out (instEmit (mark begin) (proj₁ (cnt qs₁)))) ∈ qs₁) kbq bq) )) }
 
     -- A `laneDone` of the take is its merge's, before any failure, read
@@ -582,10 +579,10 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                 , subst (λ k → Ln (HR.shift kb) (out (instEmit (mark begin) k))) (inst-name {c} {y} ic) (take-out nF mb lt′)
                 , ≺-≼-≺ {HR.shift kb} {v₂} {y} lt′ (⊑-≼ vy)
                 , past-sub (⊑-snoc⁺ kb) (≺→≼ {kb} {h} kbh) (off pb Js aH)
-                , λ rs₁ rs₂ mt bl zc bi → ld-prog rs₁ rs₂ mt bi λ (E′ , se′ , _ , _ , rp₁ , rp₂ , mpE , ce , q₀ , r₀q , bp , bl₁) →
+                , λ rs₁ rs₂ mt zc bi → ld-prog rs₁ rs₂ mt bi λ (E′ , se′ , _ , _ , rp₁ , rp₂ , mpE , ce , q₀ , r₀q , bp) →
                     let cq = end-uniq I₁ (proj₁ (proj₂ (sh-prog-end se′))) pc
                         kbq = ⊕-injˡ q₀ kb (sym r₀q)
-                    in kp rp₁ rp₂ (subst (λ v → Met (Prog C0.s₁) ((rp₁ ++ rp₂) ++ [ (v , end) ])) cq mpE) (bl₁ bl) (trans (cong proj₂ (sym ce)) zc)
+                    in kp rp₁ rp₂ (subst (λ v → Met (Prog C0.s₁) ((rp₁ ++ rp₂) ++ [ (v , end) ])) cq mpE) (trans (cong proj₂ (sym ce)) zc)
                           (subst (λ v → (v , out (instEmit (mark begin) (proj₁ (cnt rp₁)))) ∈ rp₁) kbq
                             (subst (λ k → (q₀ , out (instEmit (mark begin) k)) ∈ rp₁) (cong proj₁ ce) bp)) )) }
 

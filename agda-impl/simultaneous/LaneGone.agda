@@ -337,21 +337,6 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   ... | tri≈ _ q _ with pos-inj Js J q
   ...   | same = unflat (IAn J) fa aE fE (zs , eq)
 
-  -- A LANE'S BEGIN BEFORE A BINDER'S END, KEPT UP TO THE END, IS KEPT UP
-  -- TO A LANE ROW READING THAT END from the lane's own world, outside the
-  -- exempt instants. The lane's rows between the end and the row lie
-  -- under joins of the end's instant, where an older binder completing
-  -- can unpark a flatMap inside the lane ahead of the late stream it
-  -- replays a begin to; whether the lane's count falls to nothing
-  -- between them is open.
-  postulate
-    joined-kept : ∀ {y x} → LRow x → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
-                → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → rootOf y ≡ rootOf (sub-at xo l)
-                → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ BH (sub-at xo l) e₁ → e₁ ≺ h → (h ⊕ [ sub e₁ ]) ⊑ y
-                → ∀ {wb} → RV.Lane op Q a′ wb (out (instEmit (mark begin) (nameOf y))) → wb ≺ h → KeptTo (RV.Lane op Q a′) wb y (out x) h
-                → ∀ rs₁ rs₂ → Met (RV.Lane op Q a′) ((rs₁ ++ rs₂) ++ [ (y , out x) ]) → proj₂ (cnt rs₁) ≡ 0
-                → (wb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥
-
   -- A LANE ROW READING A BINDER'S END, THE BINDER COVERING THE END'S
   -- INSTANT, BEGINS IT BEFORE THE END, kept: the lane's reader of the
   -- binder, subscribed at `e₁` before the end, meets the binder's end row
@@ -376,8 +361,8 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   -- HOLDING THE BINDER'S DROP, outside the exempt instants, LEAVES THE
   -- PREFIX HOLDING THE INSTANT: the lane owns a begin of it before the
   -- end (`CombFirst.lane-own-shuts`), so before the drop, which the scan
-  -- met in the prefix (`lane-met`), and never shuts it before the row
-  -- (`joined-kept`), so the lanes counter keeps it (`dead-at`); a lane
+  -- met in the prefix (`lane-met`), and never shuts it before the row,
+  -- so the lanes counter keeps it (`dead-at`); a lane
   -- subscribed late joins before the end all the same (`late-begins`).
   end-joined : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → LRow x → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
              → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → rootOf y ≡ rootOf (sub-at xo l)
@@ -406,14 +391,12 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       lq (_ , _ , _ , refl , _) uq = ⊕-injˡ _ _ (sym uq)
 
       kept : Begins (RV.Lane op Q a′) y (out x) h → ⊥
-      kept (wb , lb , wy , wh , kp₀) =
+      kept (wb , lb , wy , wh , kp) =
         lane-met (rx₀ ++ r₁) mt xo l (subst (λ k → RV.Lane op Q a′ wb (out (instEmit (mark begin) k))) nm lb) wy λ (u , ui , uq , le) →
           let wb≺ : (wb ⊕ [ sub LS.J ]) ≺ yd
               wb≺ = ≺-trans {wb ⊕ [ sub LS.J ]} {h} {yd} (past-sub (⊑-snoc⁺ wb) (≺→≼ {wb} {h} wh) (off-lane lb)) hd
-              kp = joined-kept lr nx xo l ry Js aH w lt hz lb wh kp₀
           in dead-at rx₀ r₁ mt d nq (λ {c₀} → kept-past rx₀ r₁ mt nq xo l (pre-of rx₀ r₁ mt yi ui (subst (_≺ yd) (sym uq) wb≺)) le
-               (λ i → met-before (rx₀ ++ r₁) mt (∈-++⁺ˡ i))
-               (λ rs₁ rs₂ m′ _ → subst (λ v → proj₂ (cnt rs₁) ≡ 0 → (v , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
+               (λ rs₁ rs₂ m′ → subst (λ v → proj₂ (cnt rs₁) ≡ 0 → (v , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
                                  (lq le uq) (kp rs₁ rs₂ m′)) {c₀})
         where
           -- No lane row lies over a binder's end: the lane's world keeps

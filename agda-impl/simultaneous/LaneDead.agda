@@ -47,7 +47,7 @@ open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.Counts using (Counts; Shuts; counts-held; shuts-carried)
 open import simultaneous.LaneEpoch using (module Lanes)
 open import simultaneous.LaneSplit using (Ln)
-open import simultaneous.HeldBase using (EnvHeld; FirstBegun; IH; Fresh; Bound; Ann; module Binds; Outside; Below)
+open import simultaneous.HeldBase using (EnvHeld; FirstBegun; IH; Fresh; Bound; Ann; module Binds; Outside)
 open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.HeldComb using (ev; init; past; outRows; laid-in; laid; from-++)
 open import simultaneous.FlatSim using (react-sent; routed)
@@ -142,10 +142,6 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   ... | inj₁ i′ = let (e′ , j) = rows-in oc i′ in e′ , ∈-++⁺ˡ j
   ... | inj₂ (here refl) = _ , ∈-++⁺ʳ r (here refl)
   rows-in (oc-out {r} oc _) i = let (e′ , j) = rows-in oc i in e′ , ∈-++⁺ˡ j
-
-  -- so before whatever the prefix lies before.
-  rows-below : ∀ {q r c} (oc : OC q r c) {H} → Below H r → Below H (lane-rows oc)
-  rows-below oc {H} bl {k , _} i = let (_ , j) = rows-in oc i in ≺-trans {k} {k ⊕ [ sub LS.J ]} {H} (≺-ext k []) (bl j)
 
   rows-subst : ∀ {q xs xs′ c} (eq : xs ≡ xs′) (oc : OC q xs c) → lane-rows (subst (λ z → OC q z c) eq oc) ≡ lane-rows oc
   rows-subst refl oc = refl
@@ -414,11 +410,10 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   kept-past : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → ∀ {n} → nameOf (y ⊕ [ sub LS.J ]) ≡ n
             → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x))
             → ∀ {u} → u ∈ rx₀ → (leb : LaneEmit Q u (instEmit (mark begin) n))
-            → ∀ {H} → Below H rx₀
-            → (∀ rs₁ rs₂ → Met (RV.Lane op Q a′) ((rs₁ ++ rs₂) ++ [ (y , out x) ]) → Below H rs₁ → proj₂ (cnt rs₁) ≡ 0
+            → (∀ rs₁ rs₂ → Met (RV.Lane op Q a′) ((rs₁ ++ rs₂) ++ [ (y , out x) ]) → proj₂ (cnt rs₁) ≡ 0
                 → (proj₁ (proj₂ leb) , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
             → ∀ {c₀} → OC Q rx₀ c₀ → AC.Live [] rx₀ Q × proj₁ c₀ ≡ n × ¬ proj₂ c₀ ≡ 0
-  kept-past rx₀ r₁ {y} {x} {r₂} mt {n} nq {Q} {a′} xo l {u} ui leb@(_ , yb , _ , refl , _) bl shut {c₀} oc₀ = live₀ , trans nm₀ nq , nz
+  kept-past rx₀ r₁ {y} {x} {r₂} mt {n} nq {Q} {a′} xo l {u} ui leb@(_ , yb , _ , refl , _) shut {c₀} oc₀ = live₀ , trans nm₀ nq , nz
     where
       Z = y ⊕ [ sub LS.J ]
 
@@ -453,7 +448,7 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       nz : ¬ proj₂ c₀ ≡ 0
       nz z = ext oc₀ r₁ λ (c₁ , oc₁ , ws , eq) →
         shut (lane-rows oc₀) ws (subst (Met (RV.Lane op Q a′)) (cong (_++ [ (y , out x) ]) eq) (own-snoc (rx₀ ++ r₁) mt xo oc₁ ley))
-          (rows-below oc₀ bl) (trans (cong proj₂ (cnt-lane oc₀)) z)
+          (trans (cong proj₂ (cnt-lane oc₀)) z)
           (subst (λ m → (yb , out (instEmit (mark begin) m)) ∈ lane-rows oc₀) (sym (trans (cong proj₁ (cnt-lane oc₀)) (trans nm₀ nq)))
             (in-rows′ oc₀ ui leb))
 
@@ -466,7 +461,7 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
               → ∀ {q′} → (q′ , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → rootOf y ≡ rootOf q′ → ⊥)
           → ∀ {c₀} → OC Q rx₀ c₀ → AC.Live [] rx₀ Q × proj₁ c₀ ≡ n × ¬ proj₂ c₀ ≡ 0
   kept-at rx₀ r₁ {y} {x} {r₂} mt {n} nq {Q} {a′} xo l {u} ui leb@(_ , yb , _ , refl , _) shut {c₀} =
-    kept-past rx₀ r₁ mt nq xo l ui leb (λ i → bz i) (λ rs₁ rs₂ m _ z bi → shut rs₁ rs₂ m z bi iq) {c₀}
+    kept-past rx₀ r₁ mt nq xo l ui leb (λ rs₁ rs₂ m z bi → shut rs₁ rs₂ m z bi iq) {c₀}
     where
       Z = y ⊕ [ sub LS.J ]
 

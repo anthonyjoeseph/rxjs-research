@@ -762,6 +762,13 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   ... | a₁ , b₁ , refl with run-tail a₁ (subst (Met M) (++-assoc a₁ _ ((z , e) ∷ r₂)) mt)
   ...   | _ ∷ᴿ rn = run-after rn (∈-++⁺ʳ b₁ (here refl))
 
+  -- A row met past another lies past it.
+  met-after : ∀ xs {a ys b} → Met M (xs ++ a ∷ ys) → b ∈ ys → proj₁ a ≺ proj₁ b
+  met-after xs {a} {ys} {b} mt bi =
+    let (u , v , eq) = ∈-∃++ bi in
+    met-before (xs ++ a ∷ u) (subst (Met M) (trans (cong (λ w → xs ++ a ∷ w) eq) (sym (++-assoc xs (a ∷ u) (b ∷ v)))) mt)
+      (∈-++⁺ʳ xs (here refl))
+
   -- Rows past a row leave a run nonempty.
   past-nonnil : ∀ {X : Set} v {x : X} {r} → v ++ x ∷ r ≡ [] → ⊥
   past-nonnil []      ()

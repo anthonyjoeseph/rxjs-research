@@ -45,7 +45,7 @@ open import simultaneous.Layers using (from≺; run-det; run-tail; run-after; ru
 open import simultaneous.HeldComb using (from-++)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldJoin using (cnt-begin)
-open import simultaneous.HeldBase using (Bound; Ann; Below)
+open import simultaneous.HeldBase using (Bound; Ann)
 open import simultaneous.HeldRead using (Rl; Src; s₀; ann-row; AnnEv; ann-just; ann-none)
 open import simultaneous.IdleAt using (module SrcLaws)
 open import simultaneous.ScanLive using (holds-at)
@@ -378,17 +378,16 @@ module Holds {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
   ...     | _ ∷ᴿ rn = ≺→≼ {proj₁ r} {w} (run-after rn (∈-++⁺ʳ b₁ (here refl)))
 
   -- A BINDER HOLDS AN INSTANT FROM AN ANNOTATED BEGIN AT EACH LATER
-  -- ANNOTATED ROW BEFORE A BOUND, UP TO A SHOWN ONE, when the source's
-  -- count never falls to nothing past that begin below the bound before
-  -- the shown row's own row: `Walk`, along the run up to the annotated
+  -- ANNOTATED ROW, UP TO A SHOWN ONE, when the source's count never
+  -- falls to nothing past that begin before the shown row's own row: `Walk`, along the run up to the annotated
   -- row, needing no exemption.
-  ann-held : ∀ {yf rf n yb ya a yr ar g₀ e h}
+  ann-held : ∀ {yf rf n yb ya a yr ar g₀ e}
            → Ann b yf (out (rf , just (instEmit (mark begin) n))) → Rl yf yb → Src b yb (out (instEmit (mark begin) n))
-           → Ann b ya (out a) → yf ≼ ya → ya ≼ yr → ya ≺ h → Ann b yr (out ar) → Vis ar → Rl yr g₀ → Src b g₀ e
-           → (∀ rs₁ rs₂ → Met (Src b) ((rs₁ ++ rs₂) ++ [ (g₀ , e) ]) → Below h rs₁ → proj₂ (cnt rs₁) ≡ 0
+           → Ann b ya (out a) → yf ≼ ya → ya ≼ yr → Ann b yr (out ar) → Vis ar → Rl yr g₀ → Src b g₀ e
+           → (∀ rs₁ rs₂ → Met (Src b) ((rs₁ ++ rs₂) ++ [ (g₀ , e) ]) → proj₂ (cnt rs₁) ≡ 0
                → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
            → holds n (routes-past a) ≡ true
-  ann-held {yf} {rf} {n} {yb} {ya} {ra , ma} {yr} {rr , mr} {g₀} {e} {h} af fb sb aa fa ay yh ar vr rg sg nz
+  ann-held {yf} {rf} {n} {yb} {ya} {ra , ma} {yr} {rr , mr} {g₀} {e} af fb sb aa fa ay ar vr rg sg nz
     with ann-row b af | ann-row b aa | ann-row b ar
   ... | pf , wf , _ , mtf , cf , lf , ann-just | pa , wa , ea , mta , ca , la , ea′ | pr , wr , er , mtr , cr , lr , er′
     with src-one sb (proj₁ (run-row mtf (∈-++⁺ʳ pf (here refl)))) fb lf
@@ -401,9 +400,6 @@ module Holds {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
         (Walk.walk {n = n} {q = yb} mta fin′ Rf M (trans eM (sym (++-identityʳ (Rf ++ M)))) (∈-++⁺ʳ pf (here refl)) hRf))
     where
       Rf = pf ++ [ (yb , out (instEmit (mark begin) n)) ]
-
-      wy : wa ≼ ya
-      wy = subst (wa ≼_) (sym (proj₂ la)) (ext≼ wa (proj₁ la))
 
       hRf : holds n (cnt Rf) ≡ true
       hRf = let (k , ce) = beg-open {X} rf n
@@ -419,26 +415,24 @@ module Holds {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
       not-begin k-value ()
       not-begin k-end   ()
 
-      fin : ∀ r₁ r₂ → pr ++ [ (g₀ , er) ] ≡ r₁ ++ r₂ → Below h r₁ → proj₂ (cnt r₁) ≡ 0 → proj₁ (cnt r₁) ≡ n
+      fin : ∀ r₁ r₂ → pr ++ [ (g₀ , er) ] ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0 → proj₁ (cnt r₁) ≡ n
           → (yb , out (instEmit (mark begin) n)) ∈ r₁ → ⊥
-      fin r₁ [] eq bl z nm′ bi with ∈-++⁻ pr (subst ((yb , out (instEmit (mark begin) n)) ∈_) (sym (trans eq (++-identityʳ r₁))) bi)
+      fin r₁ [] eq z nm′ bi with ∈-++⁻ pr (subst ((yb , out (instEmit (mark begin) n)) ∈_) (sym (trans eq (++-identityʳ r₁))) bi)
       ... | inj₂ (here ne) = not-begin ke ne
       ... | inj₁ bp =
         nz pr [] (subst (λ l → Met (Src b) (l ++ [ (g₀ , e) ])) (sym (++-identityʳ pr)) (subst (λ e′ → Met (Src b) (pr ++ [ (g₀ , e′) ])) (sym ee) mtr))
-           (λ {r} i → bl (subst (r ∈_) (trans eq (++-identityʳ r₁)) (∈-++⁺ˡ i)))
            (trans (cong proj₂ (sym c≡)) z)
            (subst (λ m → (yb , out (instEmit (mark begin) m)) ∈ pr) (sym (trans (cong proj₁ (sym c≡)) nm′)) bp)
         where
           c≡ : cnt r₁ ≡ cnt pr
           c≡ = trans (cong cnt (sym (trans eq (++-identityʳ r₁)))) (kind-cnt pr ke)
-      fin r₁ (x ∷ xs) eq bl z nm′ bi =
+      fin r₁ (x ∷ xs) eq z nm′ bi =
         let (ws , pe) = init-cut pr eq
-        in nz r₁ ws (subst (λ l → Met (Src b) (l ++ [ (g₀ , e) ])) pe (subst (λ e′ → Met (Src b) (pr ++ [ (g₀ , e′) ])) (sym ee) mtr)) bl z
+        in nz r₁ ws (subst (λ l → Met (Src b) (l ++ [ (g₀ , e) ])) pe (subst (λ e′ → Met (Src b) (pr ++ [ (g₀ , e′) ])) (sym ee) mtr)) z
               (subst (λ m → (yb , out (instEmit (mark begin) m)) ∈ r₁) (sym nm′) bi)
 
       -- A cut of the run up to the annotated row is one of the shown
-      -- row's, below the bound.
+      -- row's.
       fin′ : ∀ r₁ r₂ → pa ++ [ (wa , ea) ] ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0 → proj₁ (cnt r₁) ≡ n
            → (yb , out (instEmit (mark begin) n)) ∈ r₁ → ⊥
       fin′ r₁ r₂ eq = fin r₁ (r₂ ++ N) (trans eN (trans (cong (_++ N) eq) (++-assoc r₁ r₂ N)))
-        λ {r} i → ≼-≺-≺ {proj₁ r} {ya} {h} (≼-trans {proj₁ r} {wa} {ya} (met-le pa mta (subst (r ∈_) (sym eq) (∈-++⁺ˡ i))) wy) yh

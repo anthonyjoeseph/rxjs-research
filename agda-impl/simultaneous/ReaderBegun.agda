@@ -461,7 +461,7 @@ module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
   -- row, lies below no source begin before that row's own source row.
   shown : ∀ {h c e₀} → Ann b c e₀ → h ⊑ c → ∀ {y e} → (c ⊕ [ sub p ]) ⊑ y → Leaves e → T′ y e
         → ∀ {w e₁ ys} → w ⊑ c → Src b w e₁ → Leaves e₁ → Src b ys (out (instEmit (mark begin) (nameOf w))) → ys ≺ w → ys ≺ h → Prior p ys
-        → KeptTo (Src b) ys w e₁ h
+        → KeptTo (Src b) ys w e₁
         → ∀ {r} → Ann b (ys ⊕ [ sub (AnnConn.sb b) ]) (out (r , just (instEmit (mark begin) (nameOf w))))
         → Begins T′ y e h
   shown {h} {c} ac hc {y} {e} hz lv ty {w} {e₁} {ys} wc sw l₁ sy ysw ysh pr ks aa =
@@ -506,7 +506,7 @@ module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
   -- that does the same in the source.
   owns : ∀ {h c e₀} → Ann b c e₀ → Visible e₀ → p ≺ c → h ⊑ c
        → (∀ {g₀ e} → g₀ ⊑ c → Src b g₀ e → Leaves e
-           → Nl.¬ Nl.¬ ((Σ Pos λ yb → Src b yb (out (instEmit (mark begin) (nameOf g₀))) × yb ≺ g₀ × yb ≺ h × Prior p yb × KeptTo (Src b) yb g₀ e h)
+           → Nl.¬ Nl.¬ ((Σ Pos λ yb → Src b yb (out (instEmit (mark begin) (nameOf g₀))) × yb ≺ g₀ × yb ≺ h × Prior p yb × KeptTo (Src b) yb g₀ e)
                 ⊎ LateCover eh h (nameOf g₀)))
        → ∀ {y e} → (c ⊕ [ sub p ]) ⊑ y → rootOf y ≡ rootOf p → Leaves e → T′ y e
        → Nl.¬ Nl.¬ Owes eh T′ h y e
@@ -527,7 +527,7 @@ module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
     where
       via : ∀ {Z} (k : Z ∈ Γ) → SameIx i k
           → (∀ {g₀ e} → g₀ ⊑ c → Src (EnvHeld.bound eh k) g₀ e → Leaves e
-              → Nl.¬ Nl.¬ ((Σ Pos λ yb → Src (EnvHeld.bound eh k) yb (out (instEmit (mark begin) (nameOf g₀))) × yb ≺ g₀ × yb ≺ h × Prior p yb × KeptTo (Src (EnvHeld.bound eh k)) yb g₀ e h)
+              → Nl.¬ Nl.¬ ((Σ Pos λ yb → Src (EnvHeld.bound eh k) yb (out (instEmit (mark begin) (nameOf g₀))) × yb ≺ g₀ × yb ≺ h × Prior p yb × KeptTo (Src (EnvHeld.bound eh k)) yb g₀ e)
                 ⊎ LateCover eh h (nameOf g₀)))
           → Nl.¬ Nl.¬ Owes eh T′ h y e
       via .i same o = owns ac vc pc (⊑-trans {h} (⊑-snoc⁺ h) (HeldRow.under hr)) o hz ry lv ty

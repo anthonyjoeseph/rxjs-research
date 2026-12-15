@@ -534,7 +534,7 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
           where
             owns : ∀ {g₀ e″} → g₀ ⊑ g′ → Src nb g₀ e″ → Leaves e″
                  → Nl.¬ Nl.¬ ((Σ Pos λ yb → Src nb yb (out (instEmit (mark begin) (nameOf g₀))) × yb ≺ g₀ × yb ≺ h × Prior (p ⊕ [ ix 0 ]) yb
-                               × KeptTo (Src nb) yb g₀ e″ h)
+                               × KeptTo (Src nb) yb g₀ e″)
                               ⊎ LateCover eh′ h (nameOf g₀))
             owns {g₀} gl sg lv₀ k = SO jg w₁ r₀ lv₀ sg nx₀ λ
               { (inj₁ (yb , a , c , d , f)) → k (inj₁ (yb , a , c , d , src-prior a , f))

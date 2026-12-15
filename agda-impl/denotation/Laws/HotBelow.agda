@@ -48,3 +48,19 @@ module _ {H : Pos → Set} {s q y : Pos} (qs : q ≼ s)
   under-hot (join {h} {e} (inj₁ hh) w eh) r yz | inj₁ yh with hy hh yh
   ... | inj₂ u    = snoc (sub e) u
   ... | inj₁ refl = e , [] , refl , ≼-trans {q} {s} {e} qs (world-after⁼ w (real-last h r))
+
+-- WITH NO HOT ROW UNDER `y`, NO WORLD ROW LIES UNDER IT: a world reaches
+-- inside `y` only through its subscription or a hot row.
+module _ {H : Pos → Set} {s y : Pos} (hy : ∀ {h} → H h → y ⊑ h → ⊥)
+         (dj : ∀ {w} → W H s w → w ≡ y → ⊥) (sy : y ⊑ s → ⊥) where
+
+  off-hot : ∀ {z} → W H s z → y ⊑ z → ⊥
+  off-hot (step {x} {l} w pl) yz with ⊑-snoc x yz
+  ... | inj₂ eq = dj (step w pl) (sym eq)
+  off-hot (step here pl)     yz | inj₁ yx = sy yx
+  off-hot (step (inW w) pl)  yz | inj₁ yx = off-hot w yx
+  off-hot (timer t w lt pl) yz = dj (timer t w lt pl) (sym (lead-mint yz))
+  off-hot (join {h} {e} hw w eh) yz with ⊑-snoc h yz
+  ... | inj₂ eq = dj (join hw w eh) (sym eq)
+  off-hot (join (inj₂ wh) w eh) yz | inj₁ yh = off-hot wh yh
+  off-hot (join (inj₁ hh) w eh) yz | inj₁ yh = hy hh yh

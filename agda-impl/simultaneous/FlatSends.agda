@@ -188,7 +188,7 @@ module CombSends (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   open FlatPlaced m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (fl)
   open ScanSent op (ev m src env′) P using (sent-in; end-from)
   open CombTrack m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Report; Dropped; track-row; IAn; Tt; Td)
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (g₃; I-M; end-free; met-before; L₀; outer-sent; close-sent; lane-sent; close-marks;
+  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (g₃; I-M; end-free; met-before; met-after; L₀; outer-sent; close-sent; lane-sent; close-marks;
     m-ends; b-lane; b-close; I₂; I₃)
   open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (σ₃-lane; σ₃-end; RO; I-RO; ro-ended)
   open BeginRead m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (close-under; Answered; an-value; an-end; lane-sends)
@@ -350,13 +350,6 @@ module CombSends (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
       qy′ = past-sub {ya} {q} {ya′} ([ sub J ] , st) le (unflat (IAn j) an an′ lt)
       y′q′ : ya′ ≺ q′
       y′q′ = subst (ya′ ≺_) (sym st′) (≺-ext ya′ [])
-
-  -- A row met past another lies past it.
-  met-after : ∀ xs {a ys b} → Met M (xs ++ a ∷ ys) → b ∈ ys → proj₁ a ≺ proj₁ b
-  met-after xs {a} {ys} {b} mt bi =
-    let (u , v , eq) = ∈-∃++ bi in
-    met-before (xs ++ a ∷ u) (subst (Met M) (trans (cong (λ w → xs ++ a ∷ w) eq) (sym (++-assoc xs (a ∷ u) (b ∷ v)))) mt)
-      (∈-++⁺ʳ xs (here refl))
 
   -- NO ROW OF A REPORTED BINDER LIES BETWEEN TWO REPORTS OF ITS INDEX
   -- with none between them: the tracker shows it (`begin-shown`) past

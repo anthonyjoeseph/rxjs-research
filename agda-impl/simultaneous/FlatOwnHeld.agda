@@ -171,7 +171,7 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       e    : Ev (IE (HeldRow.X hr))
       g₀g  : g₀ ⊑ HeldRow.g hr
       sg   : HeldRow.Sk hr g₀ e
-      kept : KeptTo (HeldRow.Sk hr) yb g₀ e h
+      kept : KeptTo (HeldRow.Sk hr) yb g₀ e
 
   -- A held row that shows a value or the source's end.
   Emit : ∀ {h} → HeldRow eh p h → Set
@@ -385,11 +385,11 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
       emit : Emit hr → ∀ {z a′} → Ann bk z (out a′) → ya ≼ z → z ≺ h → holds (nameOf q) (routes-past a′) ≡ true
       emit (a , ea , va) {z} an yz zh =
-        Holds.ann-held bk (BeginAnn.ann A) (BeginAnn.rb A) (BeginAnn.sb A) an yz (≺→≼ {z} {g} (≺-trans {z} {h} {g} zh hg)) zh (subst (Ann bk g) ea (proj₁ (HeldRow.row hr))) va
+        Holds.ann-held bk (BeginAnn.ann A) (BeginAnn.rb A) (BeginAnn.sb A) an yz (≺→≼ {z} {g} (≺-trans {z} {h} {g} zh hg)) (subst (Ann bk g) ea (proj₁ (HeldRow.row hr))) va
           (BeginAnn.g₀g A) (BeginAnn.sg A) (BeginAnn.kept A)
 
       ended : HeldRow.ag hr ≡ end → ∀ {z a′} → Ann bk z (out a′) → ya ≼ z → z ≺ h → holds (nameOf q) (routes-past a′) ≡ true
-      ended ee {z} {a′} an yz zh = bool-¬¬ λ k → src-ann-end bk se λ (rn , ay , _) → k (H rn ay)
+      ended ee {z} {a′} an yz _ = bool-¬¬ λ k → src-ann-end bk se λ (rn , ay , _) → k (H rn ay)
         where
           ae : Σ Pos λ w → Rl g w × Src bk w end
           ae = ann-end bk (subst (Ann bk g) ee (proj₁ (HeldRow.row hr)))
@@ -419,7 +419,7 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
           ... | inj₂ lt = ⊥-elim (ann-last bk ay an lt)
 
           H : ∀ rn → Ann bk yn (out (rn , nothing)) → holds (nameOf q) (routes-past a′) ≡ true
-          H rn ay = Holds.ann-held bk (BeginAnn.ann A) (BeginAnn.rb A) (BeginAnn.sb A) an yz (zn ay) zh ay v-end
+          H rn ay = Holds.ann-held bk (BeginAnn.ann A) (BeginAnn.rb A) (BeginAnn.sb A) an yz (zn ay) ay v-end
                       (subst (Rl yn) (sym g₀w) rn-w) (BeginAnn.sg A) (BeginAnn.kept A)
 
       shown : Emit hr ⊎ HeldRow.ag hr ≡ end ⊎ Quiet (HeldRow.ag hr)
