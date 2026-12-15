@@ -16,6 +16,7 @@ import Data.List.Relation.Unary.Any as Any
 open import Data.List.Properties using (++-assoc; ++-identityʳ; ∷-injective)
 open import Data.Maybe using (Maybe; just)
 open import Data.Nat using (ℕ; suc; _+_; _<_)
+open import Data.Nat.Properties using (0≢1+n)
 open import Data.Nat.Induction using (<-wellFounded)
 open import Induction.WellFounded using (Acc; acc)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
@@ -34,9 +35,10 @@ open import denotation.EmissionSet using (hot; enter; DenEnv; out; end; _≺_; _
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; W; W⁼; world-after; world-after⁼; Real; real-last; real-init; _⊑_; ⊑-inside; ⊑-cmp; ⊑-trans; ⊑-snoc; ⊑-snoc⁺;
   ⊑-refl; ⊑-≼; ok-step; ⊕-injˡ; ⊕-injʳ; ⊕-assoc; ⊕-identityʳ; inW; step; join; plain-ix; plain-last; plain-sub; step≢root; lead; l-root; l-in; l-hot;
   shape; sh-root; sh-plain; sh-sub; sh-timer; nest⁼) renaming (here to here⁼)
-open import denotation.Laws.Modulus using (≺→≼; ≺-≼-≺; ≼-trans; ≺-irrefl; ≺-trans)
+open import denotation.Laws.Modulus using (≺→≼; ≺-≼-≺; ≼-≺-≺; ≼-trans; ≺-irrefl; ≺-trans)
 open import simultaneous.SObs using (lone; module Elaborate; Flat; outerB; laneB; closeB)
 open import simultaneous.Relations using (Met)
+open import denotation.Laws.Worlds.Leaves using (out-inj)
 open import simultaneous.Reach using (module Reached)
 open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
@@ -205,8 +207,6 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
             → tot (St (ra ++ (z , out (odx n)) ∷ rb)) ≡ 0 → ⊥
   mark-past {yb} {y} mb ry kp {q} yq nu ra {z} {n} rb rest {rx₂} mt (e , ybi) t0 = idle-or (Idle ra) refl
     where
-      0≢suc : ∀ {j} → 0 ≡ suc j → ⊥
-      0≢suc ()
 
       mt₂ : Met M ((ra ++ (z , out (odx n)) ∷ (rb ++ rest)) ++ (q , end) ∷ rx₂)
       mt₂ = subst (λ r → Met M (r ++ (q , end) ∷ rx₂)) (++-assoc ra ((z , out (odx n)) ∷ rb) rest) mt
@@ -251,7 +251,7 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       ybra : (yb ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf y))))) ∈ ra
       ybra with ∈-++⁻ ra (subst (λ v → (yb ⊕ [ sub OS.J ] , v) ∈ _) eb ybi)
       ... | inj₁ i              = i
-      ... | inj₂ (here refl)    = ⊥-elim (≺-irrefl {z} (outer-before-done mb mz))
+      ... | inj₂ (here ())
       ... | inj₂ (there i)      = ⊥-elim (≺-irrefl {z} (≺-trans {z} {yb ⊕ [ sub OS.J ]} {z}
                                      (met-after ra (run-prefix (ra ++ (z , out (odx n)) ∷ rb) (run-prefix ((ra ++ (z , out (odx n)) ∷ rb) ++ rest) mt)) i) (outer-before-done mb mz)))
 
@@ -265,7 +265,7 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       cvr R = cv-at (end-uniq I₁ (proj₁ ry) (proj₁ (OuterRan.ry R))) (OuterRan.ran R) (OuterRan.pr R)
 
       idle-or : ∀ b → Idle ra ≡ b → ⊥
-      idle-or true  hi = let (_ , k , o) = end-idle-by ra mt₂ mz zq cvr hi izQ rb refl in 0≢suc (trans (sym t0) o)
+      idle-or true  hi = let (_ , k , o) = end-idle-by ra mt₂ mz zq cvr hi izQ rb refl in 0≢1+n (trans (sym t0) o)
       idle-or false hi = last-done ra mt₂ nu hi busy
 
   -- The body of `mark-kept`, with the source's end located.
@@ -297,8 +297,6 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       eb : e ≡ out (just (inj₁ (outerB , instEmit (mark begin) (nameOf y))))
       eb = InvAt.func I-M (proj₁ (run-row∈ mx (∈-++⁺ˡ ybi))) mb
 
-      0≢suc : ∀ {j} → 0 ≡ suc j → ⊥
-      0≢suc ()
 
       nod : ∀ {z n} → M z (out (odx n)) → ∀ {k n′} → M k (out (odx n′)) → k ≺ z → instantOf k ≡ instantOf z → ⊥
       nod {z} mz mk kz _ = ≺-irrefl {z} (subst (_≺ z) (od-one mk mz) kz)
@@ -332,7 +330,7 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
               fin (k , cov) =
                 let (_ , _ , o) = outer-held-at rx₀ ⊤ mx z (λ i → met-before (rx₀ ++ a₁) mtA (∈-++⁺ˡ i)) (λ _ _ → tt) (λ _ → sp) (nod mz) rsa pa
                                     (trans cov (cong (_, suc k) (sym (⊑-name yz))))
-                in 0≢suc (trans (sym t0) (cong (λ n′ → n′ + Flat.lanes (St rx₀) + Flat.held (St rx₀) + Flat.parked (St rx₀)) o))
+                in 0≢1+n (trans (sym t0) (cong (λ n′ → n′ + Flat.lanes (St rx₀) + Flat.held (St rx₀) + Flat.parked (St rx₀)) o))
           from-ran : ∀ {rs y′} → BProj outerB (opening {A} {B}) OS.J (rx₀ ++ a₁) rs → Met σ₁ (rs ++ [ (y′ , end) ]) → y ≡ y′ → y′ ⊑ z → ⊥
           from-ran pr rn refl yz = split-ran (bproj-++ rx₀ pr) rn yz
 
@@ -392,7 +390,7 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   ...   | Nl.no ne′ = ⊥-elim (K.kid-lane xo plain-ix (subst (λ s′ → W⁼ LH s′ _) y₀ v) x″
                         (subst (λ s′ → W LH s′ k) y″ (lane-w x″ l″)) ne′ wk)
   ...   | Nl.yes e with ⊕-injˡ Q Q″ e
-  ...     | refl = inj₁ (refl , InvAt.func I-RO x″ xo |>′ λ { refl → refl })
+  ...     | refl = inj₁ (refl , out-inj (InvAt.func I-RO x″ xo))
 
   -- The cut of a list past one of its rows.
   split-past : ∀ {X : Set} (xs ys pre : List X) {c post} → xs ++ ys ≡ pre ++ c ∷ post
@@ -495,7 +493,6 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
                 where
                   open Last L
 
-                  X : List Row
                   X = a ++ (z , out (odx n′)) ∷ pre
 
                   mtL : Met M (X ++ (dl , out (done-x kd nl)) ∷ (post ++ (q , end) ∷ r₂′))
@@ -522,7 +519,7 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
                             nq : nameOf dl ≡ nameOf q
                             nq = subst (λ x → nameOf x ≡ nameOf q) d≡ (trans (⊑-name w₀d) (sym (⊑-name w₀q)))
                             tk = proj₂ (proj₂ (last-held a mt₂ nu L il (trans (proj₁ ls) nq) (proj₂ ls) w post≡))
-                        in 0≢suc (trans (sym (subst (λ r → tot (St r) ≡ 0) rx≡ t0)) tk)
+                        in 0≢1+n (trans (sym (subst (λ r → tot (St r) ≡ 0) rx≡ t0)) tk)
 
                   place : (d , e) ∈ pre ⊎ (d , e) ∈ (dl , out (done-x kd nl)) ∷ post → ⊥
                   place (inj₁ ip) =
@@ -541,8 +538,6 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
               place-b (inj₂ (there i)) =
                 last-of a mt₂ nu (Any.map (λ eq → subst Turn eq (subst (λ v → Turn (d , v)) (sym ed) t-done)) i) (with-last i)
 
-      0≢suc : ∀ {j} → 0 ≡ suc j → ⊥
-      0≢suc ()
 
   -- THE SCAN'S SOURCE, ENDING UNDER A READING OF THE OUTER'S END UNDER A
   -- JOIN OF A BINDER'S END in the flatMap's own instant, FOLLOWS A
