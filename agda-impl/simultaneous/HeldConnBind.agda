@@ -62,7 +62,7 @@ open import denotation.Read using (Run)
 import denotation.Read as Run
 
 open import simultaneous.ElabUnsub using (ev-unsub)
-open import simultaneous.HeldBase using (AShown; a-value; a-end; GapIn; Gap; Ann; Bound; EnvHeld; Fresh; IH; ih; fresh-adm; ev-undone; eh-u; eh-s; apart-at; ann-hot; ann-hot-end; under-root; SendsD)
+open import simultaneous.HeldBase using (AShown; a-value; a-end; GapIn; Gap; Ann; Bound; EnvHeld; Fresh; OffSrc; module OffAt; IH; ih; fresh-adm; ev-undone; eh-u; eh-s; apart-at; ann-hot; ann-hot-end; under-root; SendsD)
 open import simultaneous.HeldConnEv using (widen; conn-ev; placed-conn)
 open import simultaneous.HeldRead using (s₀; Src; ann-row; ann-end; module AnnConn; ann-just; ann-none; AnnEv)
 open import simultaneous.HeldBack using (ann-last; src-ann-end)
@@ -111,6 +111,7 @@ open import simultaneous.ValsRow using (child*)
 open import denotation.Laws.Worlds using (Real; real-last; real-init; world-after⁼; ⊑-snoc; ⊑-snoc⁺; ⊕-assoc)
 open import denotation.Laws.Modulus using (≼-≺-≺)
 open import denotation.Laws.Worlds using (join)
+open import denotation.Laws.Worlds using (self; world-anc⁼) renaming (apart to w-apart)
 open import simultaneous.HeldBase using (Leaves; Begins; KeptTo; Before; ShownBy; LateRow; binders; binder; before-up; late-up)
 open import denotation.Laws.Modulus using (≼-trans)
 open import simultaneous.Readings using (rootOf)
@@ -445,7 +446,7 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   -- own subscription is clear of the older binders.
   clr : ∀ {c} → c ∈ p ∷ cs → ∀ {X} (i : X ∈ A ∷ Γ) {y} → Ann (bd i) y end → Sync c y → ExI (BEx (bd i)) y
   clr ci          (here refl) a sy = ex-exI (lose ci sy)
-  clr (here refl) (there i)   a sy = ⊥-elim (each-at (proj₂ (proj₂ fr)) i a sy)
+  clr (here refl) (there i)   a sy = ⊥-elim (each-at (proj₁ (proj₂ (proj₂ fr))) i a sy)
   clr (there ci)  (there i)   a sy = EnvHeld.clear eh ci i a sy
 
   eh′ = record { bound = bd ; apart = ap ; worlds = wd ; outside = od ; sends = sn ; first = fb ; clear = clr }
@@ -458,12 +459,19 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   body-src a iy = CApart.body-leads {⊤} {Hots env} (λ _ _ → ⊥) p ok (λ ()) here (inW (w-map bh-env (nb-world a))) (inside-⊑ _ _ iy)
 
   cl₀ : Clear eh′ (p ⊕ [ ix 0 ])
-  cl₀ = (λ {_} a (iy , _) → ⊥-elim (body-src a iy)) , proj₂ (proj₂ frb)
+  cl₀ = (λ {_} a (iy , _) → ⊥-elim (body-src a iy)) , proj₁ (proj₂ (proj₂ frb))
+
+  -- The body lies off every source's world: the new source's world
+  -- descends from its subscription, the body's sibling, and the older
+  -- ones' from subscriptions before the connect's.
+  off₀ : OffSrc eh′ (p ⊕ [ ix 0 ])
+  off₀ (here refl) w = w-apart (proj₁ ok) self (world-anc⁼ w)
+  off₀ (there i)     = proj₂ (proj₂ (proj₂ frb)) i
 
   fr′ : Fresh eh′ (p ⊕ [ ix 0 ])
   fr′ = (body-fresh m ρ s env g p ok , proj₁ frb)
       , (λ { (here refl) → ≺-ext p L.[] ; (there ci) → proj₁ (proj₂ frb) ci })
-      , cl₀
+      , cl₀ , off₀
 
   -- JOINED LATE BY THE CONNECT, JOINED LATE BY THE BODY, under the binders
   -- widened by the new one.
@@ -499,7 +507,7 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   end-body {Js = Js} {h} E = record { K = there (End.K E) ; ends = End.ends E ; clear = cl ; via = End.via E }
     where
       cl : ∀ {c} → c ∈ p ∷ cs → c ⊑ h → ExI (BEx (EnvHeld.bound eh′ (there Js))) h
-      cl (here refl) ch = ⊥-elim (each-at (proj₂ (proj₂ fr)) (End.K E) (End.ends E) (⊑-inside ch , rt ch))
+      cl (here refl) ch = ⊥-elim (each-at (proj₁ (proj₂ (proj₂ fr))) (End.K E) (End.ends E) (⊑-inside ch , rt ch))
       cl (there ci)  ch = End.clear E ci ch
 
   -- A source row lies past the body's subscription and all below it.
@@ -532,7 +540,7 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
         re : Real e₁
         re = real-last h (real-init (h ⊕ [ sub e₁ ]) zs′ (subst Real eq (InvAt.real I xy)))
         sides : p ⊑ h ⊎ (p ⊕ zs) ≺ h → (p ⊕ zs) ≺ h
-        sides (inj₁ pl) = ⊥-elim (each-at (proj₂ (proj₂ fr)) (End.K E) (End.ends E) (⊑-inside pl , rt pl))
+        sides (inj₁ pl) = ⊥-elim (each-at (proj₁ (proj₂ (proj₂ fr))) (End.K E) (End.ends E) (⊑-inside pl , rt pl))
         sides (inj₂ x)  = x
 
     join-own : ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h

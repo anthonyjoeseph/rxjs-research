@@ -64,7 +64,7 @@ open import simultaneous.WorldInst using (from; from-case)
 open import simultaneous.LaneHelp using (timer-later)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import denotation.Laws.Worlds using (inside-⊑)
-open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; IH; Ann; Own; Begins; BEx; Leaves; lv-out; End; end-hot; end-bh;
+open import simultaneous.HeldBase using (EnvHeld; Fresh; module OffAt; FirstBegun; IH; Ann; Own; Begins; BEx; Leaves; lv-out; End; end-hot; end-bh;
   binder; module Binds; Before; before-past; shown-ext; binders; LateRow; Vis; Through;
   ann-hot)
 open import Data.Bool.Properties using (T?)
@@ -386,12 +386,6 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       ... | Nl.yes py = late j ax va ab np th py zw
       ... | Nl.no ny  = fin (inj₂ (shown-ext eh {p} {wb} [ sub LS.J ] (z , binder Γ (LateRow eh p) j (a , ax , va , yj , r , ab , ny , th) , zw)))
 
-  -- NO HOT ROW PAST THE FLATMAP'S SUBSCRIPTION LIES UNDER IT: a hot row
-  -- of a binder in scope lies in that binder's world, which the
-  -- subscription, inside the binder's body, is not in.
-  postulate
-    hot-off : ∀ {y} → Hots env y → p ≺ y → Nl.¬ p ⊑ y
-
   -- NO OUTER VALUE LIES UNDER A BEGIN OF A BINDER'S SOURCE: under the
   -- begin lies only what its kind fits (`echo-sort`).
   postulate
@@ -468,9 +462,6 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       u  = r ⊕ [ sub OS.J ]
       t  = yj ⊕ [ sub (Jt j Tt) ]
 
-      yh : Hots env yj
-      yh = ann-hot eh j ab
-
       rh : r ≺ h
       rh = ≺-trans {r} {ro-at r} {h} (≺-trans {r} {u} {ro-at r} (≺-ext r []) (J≺ro r)) (≺-trans {ro-at r} {sub-at xo l} {h} (ro-sub xo l) sh)
 
@@ -480,7 +471,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
         begin-over j (proj₁ (run-row∈ mtr (∈-++⁺ʳ pre (here refl)))) σr (⊑-trans {w} (proj₁ rl , proj₂ rl) yr′)
 
       npr : Nl.¬ p ⊑ r
-      npr pr = hot-off yh py (between (proj₁ pr) py (subst (yj ≺_) (proj₂ pr) yr))
+      npr pr = OffAt.fresh-row eh fr j ab (between (proj₁ pr) py (subst (yj ≺_) (proj₂ pr) yr))
 
       unlisted : ∀ {c′} → c′ ∈ cs → Sync c′ r → ⊥
       unlisted {c′} ci sy′ = ann-unlisted j ab py ci cp cy
@@ -495,7 +486,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
           cy = between (proj₁ cr) (≼-≺-≺ {c′} {p} {yj} (⊑-≼ cp) py) (subst (yj ≺_) (proj₂ cr) yr)
 
       jy : Jt j Tt ≺ yj
-      jy = jt-before j λ zs → past-sub {p} {p ⊕ zs} {yj} (zs , refl) (≺→≼ {p} {yj} py) (hot-off yh py)
+      jy = jt-before j λ zs → past-sub {p} {p ⊕ zs} {yj} (zs , refl) (≺→≼ {p} {yj} py) (OffAt.fresh-row eh fr j ab)
 
       tu : t ≺ u
       tu = ≺-trans {t} {r} {u} (past-sub (⊑-snoc⁺ yj) (≺→≼ {yj} {r} yr) nyr) (≺-ext r [])

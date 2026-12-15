@@ -81,7 +81,7 @@ open import simultaneous.Relabel using (same-mark; same-value)
 open import simultaneous.HeldConnect using (rootOf-ext; early-inst)
 open import simultaneous.HeldTake using (name-ext; ex-ext)
 open import simultaneous.HeldComb using (ev)
-open import simultaneous.HeldBase using (Bound; Ann; Gap; EnvHeld; Fresh; apart-all; ann-hot; AShown; a-value; a-end; ann-ev;
+open import simultaneous.HeldBase using (Bound; Ann; Gap; EnvHeld; Fresh; module OffAt; apart-all; ann-hot; AShown; a-value; a-end; ann-ev;
   fresh-adm)
 open import simultaneous.HeldRead using (read-at; read-end-at; Joined)
 open import simultaneous.Routed using (Adm)
@@ -822,7 +822,8 @@ module ReadPlaced {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {en
 
   joined : ∀ {q₁ e} → Ann b q₁ e → AShown e → p ≺ q₁ → ∀ ws → Fresh eh ((q₁ ⊕ [ sub p ]) ⊕ ws)
   joined {q₁} a sh pq ws = apart-all (λ j → off j) , (λ {c} ci → ≺-trans {c} {p} {(q₁ ⊕ [ sub p ]) ⊕ ws} (proj₁ (proj₂ fr) ci) (≺-trans {p} {q₁} {(q₁ ⊕ [ sub p ]) ⊕ ws} pq lt))
-                        , clear-pre eh (q₁ ⊕ [ sub p ]) ws (clear-world eh ok (proj₂ (proj₂ fr)) (inW w))
+                        , clear-pre eh (q₁ ⊕ [ sub p ]) ws (clear-world eh ok (proj₁ (proj₂ (proj₂ fr))) (inW w))
+                        , OffAt.src-ext eh (OffAt.src-by eh (proj₂ (proj₂ (proj₂ fr)))) (λ k → ≺-trans {Bound.at (EnvHeld.bound eh k)} {p} {q₁ ⊕ [ sub p ]} (OffAt.fresh-at eh fr k) (≺-trans {p} {q₁} {q₁ ⊕ [ sub p ]} pq (≺-ext q₁ []))) ws
     where
       lt : q₁ ≺ ((q₁ ⊕ [ sub p ]) ⊕ ws)
       lt = subst (q₁ ≺_) (sym (⊕-assoc q₁ [ sub p ] ws)) (≺-ext q₁ ws)

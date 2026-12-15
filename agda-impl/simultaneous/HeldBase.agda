@@ -80,6 +80,8 @@ open import denotation.EmissionSet using (out; end)
 open import denotation.Laws.Worlds using (ok-step; _⊑_)
 open import denotation.Laws.Worlds using (Disj; ⊑-≼)
 open import denotation.Laws.Modulus using (≼-split; ≼-trans; ≺-irrefl)
+open import denotation.Laws.Worlds using (join; timer; step≢root; plain-sub; anc-≼; world-anc⁼)
+open import denotation.Laws.Modulus using (≺-≼-≺)
 open import denotation.Events using (<ᵖ-between; <ᵖ-part)
 open import Function using (Equivalence)
 open import Data.Bool.Properties using (T-≡)
@@ -184,6 +186,10 @@ binder (_ ∷ Γ′) R (there j)   r = inj₂ (binder Γ′ (λ i → R (there i
 Outside : ∀ (Γ′ : List Set) → (∀ {X} → X ∈ Γ′ → Pos → Set) → ∀ {X} → X ∈ Γ′ → Pos → Set
 Outside (_ ∷ Γ′) R (here _)  = Binders Γ′ (λ j → R (there j))
 Outside (_ ∷ Γ′) R (there i) = Outside Γ′ (λ j → R (there j)) i
+
+outside-bs : ∀ (Γ′ : List Set) (R : ∀ {X} → X ∈ Γ′ → Pos → Set) {X} (i : X ∈ Γ′) {h} → Outside Γ′ R i h → Binders Γ′ R h
+outside-bs (_ ∷ Γ′) R (here _)  o = inj₂ o
+outside-bs (_ ∷ Γ′) R (there i) o = inj₂ (outside-bs Γ′ (λ j → R (there j)) i o)
 
 -- The `j`th binder is bound outside the `i`th.
 Outer : ∀ {Γ′ : List Set} {X Y} → X ∈ Γ′ → Y ∈ Γ′ → Set
@@ -407,10 +413,118 @@ Clear {Γ} eh q = Each Γ (λ {X} i → ∀ {y} → Ann (EnvHeld.bound eh {X} i)
 clear-pre : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} (eh : EnvHeld ρ env cs) q zs → Clear eh q → Clear eh (q ⊕ zs)
 clear-pre eh q zs cq = each-all λ i {y} a (iy , r) → each-at cq i a (⊑-inside {q} {y} (⊑-trans (zs , refl) (inside-⊑ (q ⊕ zs) y iy)) , trans r (rootOf-ext q zs))
 
+-- In no binder's source's world.
+OffIn : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → ∀ {X} → X ∈ Γ → Pos → Set
+OffIn {Γ} eh i q = Nl.¬ W⁼ (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) i) (Bound.at (EnvHeld.bound eh i) ⊕ [ ix 1 ]) q
+
+OffSrc : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → Pos → Set
+OffSrc {Γ} eh q = Each Γ (λ {X} i → OffIn eh {X} i q)
+
 -- ADMISSIBLE UNDER THE BINDERS: in no binder's last gap, past every
--- subscription the binders list, and clear.
+-- subscription the binders list, clear, and off their sources' worlds.
 Fresh : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → Pos → Set
-Fresh {Γ} {cs = cs} eh p = Apart Γ (λ {X} i → Gap (EnvHeld.bound eh {X} i)) p × (∀ {c} → c ∈ cs → c ≺ p) × Clear eh p
+Fresh {Γ} {cs = cs} eh p = Apart Γ (λ {X} i → Gap (EnvHeld.bound eh {X} i)) p × (∀ {c} → c ∈ cs → c ≺ p) × Clear eh p × OffSrc eh p
+
+-- A join in a world: its row a hot or in the world, its subscriber in it.
+w-join : ∀ {H a x e} → W H a (x ⊕ [ sub e ]) → (H x ⊎ W H a x) × W⁼ H a e
+w-join {H} {a} {x} {e} w = go w refl
+  where
+    go : ∀ {y} → W H a y → y ≡ x ⊕ [ sub e ] → (H x ⊎ W H a x) × W⁼ H a e
+    go (step {x′} _ pl) eq = ⊥-elim (plain-sub pl (⊕-injʳ x′ x eq))
+    go (timer _ _ _ _) eq = ⊥-elim (step≢root x _ (sym eq))
+    go (join {h} u v _) eq with ⊕-injˡ h x eq | ⊕-injʳ h x eq
+    ... | refl | refl = u , v
+
+-- OFF THE SOURCES' WORLDS ALL THE WAY DOWN, past every binder's
+-- subscription: a source's world reaches a position below one only
+-- through that one, or through a subscriber in the world.
+module OffAt {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) where
+  private
+    at : ∀ {X} → X ∈ Γ → Pos
+    at i = Bound.at (EnvHeld.bound eh i)
+    ix≢sub : ∀ {n e} → ix n ≡ sub e → ⊥
+    ix≢sub ()
+    SW : ∀ {X} → X ∈ Γ → Pos → Set
+    SW i = W⁼ (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) i) (at i ⊕ [ ix 1 ])
+
+  -- A binder's row lies in its own source's world.
+  src-row : ∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → OffSrc eh h → ⊥
+  src-row = binders {P = λ h → OffSrc eh h → ⊥} Γ (λ j → Rows (EnvHeld.bound eh j)) λ j r o → each-at o j (inW (EnvHeld.worlds eh j (proj₁ (proj₂ r))))
+
+  src-plain : ∀ {q l} → OffSrc eh q → (∀ {X} (i : X ∈ Γ) → at i ≡ q → ⊥) → Plain l → OffSrc eh (q ⊕ [ l ])
+  src-plain {q} {l} o na pl = each-all go
+    where
+      go : ∀ {X} (i : X ∈ Γ) → OffIn eh i (q ⊕ [ l ])
+      go i w with w-up pl w
+      ... | inj₁ eq = na i (⊕-injˡ (at i) q eq)
+      ... | inj₂ w′ = each-at o i w′
+
+  -- Joined below an off row.
+  src-sub : ∀ {q e} → OffSrc eh q → OffSrc eh (q ⊕ [ sub e ])
+  src-sub {q} {e} o = each-all go′
+    where
+      go : ∀ {X} (i : X ∈ Γ) {y} → SW i y → y ≡ q ⊕ [ sub e ] → ⊥
+      go i here eq = ix≢sub (⊕-injʳ (at i) q eq)
+      go i (inW v) refl with proj₁ (w-join v)
+      ... | inj₁ oh = src-row (outside-bs Γ _ i oh) o
+      ... | inj₂ v′ = each-at o i (inW v′)
+      go′ : ∀ {X} (i : X ∈ Γ) → OffIn eh i (q ⊕ [ sub e ])
+      go′ i w = go i w refl
+
+  -- Joined by an off subscriber.
+  src-by : ∀ {x e} → OffSrc eh e → OffSrc eh (x ⊕ [ sub e ])
+  src-by {x} {e} o = each-all go′
+    where
+      go : ∀ {X} (i : X ∈ Γ) {y} → SW i y → y ≡ x ⊕ [ sub e ] → ⊥
+      go i here eq = ix≢sub (⊕-injʳ (at i) x eq)
+      go i (inW v) refl = each-at o i (proj₂ (w-join v))
+      go′ : ∀ {X} (i : X ∈ Γ) → OffIn eh i (x ⊕ [ sub e ])
+      go′ i w = go i w refl
+
+  src-ext : ∀ {q} → OffSrc eh q → (∀ {X} (i : X ∈ Γ) → at i ≺ q) → ∀ zs → OffSrc eh (q ⊕ zs)
+  src-ext {q} o lt []       = subst (OffSrc eh) (sym (⊕-identityʳ q)) o
+  src-ext {q} o lt (l ∷ zs) = subst (OffSrc eh) (⊕-assoc q [ l ] zs) (src-ext (one l) (λ i → ≺-trans {at i} {q} {q ⊕ [ l ]} (lt i) (≺-ext q [])) zs)
+    where
+      na : ∀ {X} (i : X ∈ Γ) → at i ≡ q → ⊥
+      na i eq = ≺-irrefl {q} (subst (_≺ q) eq (lt i))
+      one : ∀ l → OffSrc eh (q ⊕ [ l ])
+      one (ix _)  = src-plain o na plain-ix
+      one last    = src-plain o na plain-last
+      one (sub _) = src-sub o
+
+  -- A fresh position's binders' subscriptions come before it.
+  fresh-at : ∀ {q} → Fresh eh q → ∀ {X} (i : X ∈ Γ) → at i ≺ q
+  fresh-at fr i = proj₁ (proj₂ fr) (Bound.under (EnvHeld.bound eh i) (here refl))
+
+  fresh-ext : ∀ {q} → Fresh eh q → ∀ zs → OffSrc eh (q ⊕ zs)
+  fresh-ext fr = src-ext (proj₂ (proj₂ (proj₂ fr))) (fresh-at fr)
+
+  -- NO BINDER'S ROW LIES UNDER A FRESH POSITION: it lies in its source's
+  -- world, which nothing under the position does.
+  fresh-row : ∀ {q} → Fresh eh q → ∀ {X} (j : X ∈ Γ) {y e} → Ann (EnvHeld.bound eh j) y e → Nl.¬ q ⊑ y
+  fresh-row fr j a (zs , refl) = each-at (fresh-ext fr zs) j (inW (EnvHeld.worlds eh j a))
+
+  -- The world of an off position, past every binder's subscription, is off.
+  mutual
+    src-world⁼ : ∀ {H q x} → OffSrc eh q → (∀ {X} (i : X ∈ Γ) → at i ≺ q) → W⁼ H q x → OffSrc eh x
+    src-world⁼ o lt here    = o
+    src-world⁼ o lt (inW w) = src-world o lt w
+
+    src-world : ∀ {H q x} → OffSrc eh q → (∀ {X} (i : X ∈ Γ) → at i ≺ q) → W H q x → OffSrc eh x
+    src-world {q = q} o lt (step {x} v pl) = src-plain (src-world⁼ o lt v) na pl
+      where
+        na : ∀ {X} (i : X ∈ Γ) → at i ≡ x → ⊥
+        na i refl = ≺-irrefl {at i} (≺-≼-≺ {at i} {q} {at i} (lt i) (anc-≼ (world-anc⁼ v) (proj₁ (Bound.ok (EnvHeld.bound eh i)))))
+    src-world o lt (join _ v _) = src-by (src-world⁼ o lt v)
+    src-world o lt (timer {e} {l} t v _ _) = each-all go′
+      where
+        go : ∀ {X} (i : X ∈ Γ) {y} → SW i y → y ≡ fired t e ▸ l → ⊥
+        go i here eq = step≢root (at i) _ eq
+        go i (inW (step {x′} _ _)) eq = step≢root x′ _ eq
+        go i (inW (join {h} _ _ _)) eq = step≢root h _ eq
+        go i (inW (timer _ v′ _ _)) refl = each-at (src-world⁼ o lt v) i v′
+        go′ : ∀ {X} (i : X ∈ Γ) → OffIn eh i (fired t e ▸ l)
+        go′ i w = go i w refl
 
 -- A STREAM'S BEGIN OF A BINDER TIMER'S INSTANT, outside its own burst's
 -- instant and the exempt ones, HAS A BEGIN OF ITS NAME AT OR BEFORE IT,
@@ -527,7 +641,8 @@ gap-bare t {q} (c , r , a , h , ne) nl with ⊑-snoc q h
 -- below it is a hot row in its world.
 fresh-step : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) {q}
            → Ok (Hots env) q → Fresh eh q → Fresh eh (q ⊕ [ ix 1 ])
-fresh-step eh {q} (_ , dj) (fq , bq , cq) = apart-all (λ i → go i) , (λ {c} ci → ≺-trans {c} {q} {q ⊕ [ ix 1 ]} (bq ci) (≺-ext q [])) , clear-pre eh q [ ix 1 ] cq
+fresh-step eh {q} (_ , dj) fr@(fq , bq , cq , _) = apart-all (λ i → go i) , (λ {c} ci → ≺-trans {c} {q} {q ⊕ [ ix 1 ]} (bq ci) (≺-ext q [])) , clear-pre eh q [ ix 1 ] cq
+                                                 , OffAt.fresh-ext eh fr [ ix 1 ]
   where
     go : ∀ {X} (i : X ∈ _) → Nl.¬ Gap (EnvHeld.bound eh i) (q ⊕ [ ix 1 ])
     go i (c , r , a , h , ne) with ⊑-snoc q h
@@ -540,8 +655,9 @@ fresh-adm : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env 
 fresh-adm eh = record { step = st ; bare = bare ; copy = λ fq → bare fq λ () }
   where
     bare : ∀ {q l} → Fresh eh q → (l ≡ ix 1 → ⊥) → Fresh eh (q ⊕ [ l ])
-    bare {q} {l} (fq , bq , cq) nl = apart-all (λ i g → apart-at fq i (gap-bare (Ann (EnvHeld.bound eh i)) g nl))
+    bare {q} {l} fr@(fq , bq , cq , _) nl = apart-all (λ i g → apart-at fq i (gap-bare (Ann (EnvHeld.bound eh i)) g nl))
                                    , (λ {c} ci → ≺-trans {c} {q} {q ⊕ [ l ]} (bq ci) (≺-ext q [])) , clear-pre eh q [ l ] cq
+                                   , OffAt.fresh-ext eh fr [ l ]
     st : ∀ {q l} → Ok _ q → Fresh eh q → Plain l → Fresh eh (q ⊕ [ l ])
     st ok fq (plain-ix {1})             = fresh-step eh ok fq
     st ok fq (plain-ix {0})             = bare fq λ ()
@@ -1042,11 +1158,13 @@ module ColdPlaced {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {en
 
   now-fresh : ∀ {l} → Plain l → ∀ zs → Fresh eh (p ⊕ (l ∷ zs))
   now-fresh {l} pl zs = apart-all (λ j → now-apart pl zs j) , (λ {c} ci → ≺-trans {c} {p} {p ⊕ (_ ∷ zs)} (proj₁ (proj₂ fr) ci) (≺-ext p zs))
-                      , each-all λ i {y} a (iy , _) → ⊥-elim (proj₂ ok (ann-hot-end eh i a) (step here pl) (⊑-inside {p ⊕ [ l ]} {y} (⊑-trans (zs , sym (⊕-assoc p [ l ] zs)) (inside-⊑ (p ⊕ (l ∷ zs)) y iy))))
+                      , each-all (λ i {y} a (iy , _) → ⊥-elim (proj₂ ok (ann-hot-end eh i a) (step here pl) (⊑-inside {p ⊕ [ l ]} {y} (⊑-trans (zs , sym (⊕-assoc p [ l ] zs)) (inside-⊑ (p ⊕ (l ∷ zs)) y iy)))))
+                      , OffAt.fresh-ext eh fr (l ∷ zs)
 
   step-fresh : ∀ {i ws} → All Plain ws → W⁼ (Hots env) p (i ∙ ws) → p ≺ (i ∙ ws) → Fresh eh (i ∙ ws)
   step-fresh {i} {ws} ps w lt = apart-all (λ j → step-apart ps w j) , (λ {c} ci → ≺-trans {c} {p} {i ∙ ws} (proj₁ (proj₂ fr) ci) lt)
-                              , clear-world eh ok (proj₂ (proj₂ fr)) w
+                              , clear-world eh ok (proj₁ (proj₂ (proj₂ fr))) w
+                              , OffAt.src-world⁼ eh (proj₂ (proj₂ (proj₂ fr))) (OffAt.fresh-at eh fr) w
 
 no-begin : ∀ {A n} → Shown {A} (out (instEmit (mark begin) n)) → ⊥
 no-begin ()
