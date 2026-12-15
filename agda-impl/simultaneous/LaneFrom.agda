@@ -10,7 +10,7 @@
 -- program's, or the lane's own.
 module simultaneous.LaneFrom where
 
-open import Data.Bool using (T; not)
+open import Data.Bool using (T; not; true)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; _∷_; [_])
 import Data.List as L
