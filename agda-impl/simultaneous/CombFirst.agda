@@ -16,6 +16,7 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Function using (case_of_)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Unit using (⊤; tt)
 open import Data.Bool using (T; not)
@@ -303,12 +304,12 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                   × Prog C0.s₁ k₀ (out x) × Prog C0.s₁ kb (out (instEmit (mark begin) n))
                   × y ≡ HR.shift k₀ × yb ≡ HR.shift kb × (∀ {r} → r ∈ ps₁ → mv HR.shift r ∈ qs₁)
     run-unshift qs₁ qs₂ mq bq =
-      let (rs , mp , eq) = rd-prog mq
-          (ps₁ , ps₂ , k₀ , kb , er , eq₁ , ib , ey , eb) = unmove HR.shift rs qs₁ qs₂ eq bq
-          mp′ = subst (Met (Prog C0.s₁)) er mp
-      in ps₁ , ps₂ , k₀ , kb , mp′ , sym (trans (cong cnt eq₁) (cong (L.foldl count r₀) (values-mv HR.shift ps₁))) , ib
-         , proj₁ (run-row mp′ (∈-++⁺ʳ (ps₁ ++ ps₂) (here refl))) , proj₁ (run-row mp′ (∈-++⁺ˡ (∈-++⁺ˡ ib))) , ey , eb
-         , λ i → subst (_ ∈_) (sym eq₁) (∈-map⁺ (mv HR.shift) i)
+      case rd-prog mq of λ (rs , mp , eq) →
+      case unmove HR.shift rs qs₁ qs₂ eq bq of λ (ps₁ , ps₂ , k₀ , kb , er , eq₁ , ib , ey , eb) →
+      case subst (Met (Prog C0.s₁)) er mp of λ mp′ →
+        ps₁ , ps₂ , k₀ , kb , mp′ , sym (trans (cong cnt eq₁) (cong (L.foldl count r₀) (values-mv HR.shift ps₁))) , ib
+        , proj₁ (run-row mp′ (∈-++⁺ʳ (ps₁ ++ ps₂) (here refl))) , proj₁ (run-row mp′ (∈-++⁺ˡ (∈-++⁺ˡ ib))) , ey , eb
+        , λ i → subst (_ ∈_) (sym eq₁) (∈-map⁺ (mv HR.shift) i)
 
     -- A LANE RUN SHUT BACK TO NOTHING PAST A BEGIN, ON A VALUE OR A
     -- COMPLETION, IS ITS PROGRAM'S, one `sub` up.

@@ -25,7 +25,7 @@ open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Bool using (true; _∨_)
 open import Data.Bool.Properties using (T-≡)
 open import Data.Empty using (⊥)
-open import Function using (Equivalence)
+open import Function using (Equivalence; case_of_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; subst)
 open import Relation.Nullary using (¬_; Dec; yes; no)
 
@@ -382,6 +382,22 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
       ...   | inj₁ hr   = hr
       ...   | inj₂ refl = ⊥-elim (off hb (⊑-refl J))
 
+  -- One step below the end of a lane earlier in the queue: the earlier
+  -- lane's end fits, and no binder's row lies between.
+  lane-down : ∀ (S : Sort)
+            → (∀ {X} (j : X ∈ Γ) {y e} → Ann (EnvHeld.bound eh j) y e → Sort.Fit S y (ashape e))
+            → (∀ {c′ e} → σ₁ c′ e → Sort.Fit S c′ (shape e))
+            → (∀ {y} sh → NoWrap sh → (∀ {h} → BH h → h ⊑ y → ⊥) → Sort.Fit S y sh)
+            → (∀ {w y} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y)
+            → ∀ {q′ a′ c′} (x′ : RO q′ (out a′)) (l′ : RV.Lane op q′ a′ c′ end)
+            → (∀ sh → NoWrap sh → Sort.Fit S (sub-at x′ l′) sh) → ∀ sh → NoWrap sh → Sort.Fit S (c′ ⊕ [ ix 1 ]) sh
+  lane-down S bo ofit own cl {c′ = c′} x′ l′ st sh nw =
+    Sort.down S (cl λ {h} hb _ hc → case ⊑-snoc c′ hc of
+                                      [ (λ hc′ → hc′)
+                                      , (λ e → ⊥-elim (proj₂ (ok-step p₀₀ ok₂) (bh-lh hb) (CH.end-world op x′ l′) (⊑-inside (subst (_⊑ h) e (⊑-refl h))))) ]′)
+      (Sort.derive S (lane-vis x′ S bo ofit own cl l′ st (lane-from x′ l′ tt)) (d-end nw))
+      (⊑-snoc⁺ c′)
+
   -- A LANE'S SUBSCRIPTION FITS EVERY SORT ITS OUTER AND BINDERS DO, of
   -- any shape short of a top-level mark: at its value's `ix 1`
   -- (`start-value`); or, queued, one step below the end of a lane earlier
@@ -397,12 +413,7 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   ... | yes eq = subst (λ z → Sort.Fit S z sh) (sym eq) (start-value xo S ofit cl sh nw)
   ... | no ne with CH.prev op xo l ne
   ...   | _ , _ , c′ , x′ , l′ , eq , lt =
-    subst (λ z → Sort.Fit S z sh) (sym eq)
-      (Sort.down S (cl λ {h} hb _ hc → [ (λ hc′ → hc′)
-                                       , (λ e → ⊥-elim (proj₂ (ok-step p₀₀ ok₂) (bh-lh hb) (CH.end-world op x′ l′) (⊑-inside (subst (_⊑ h) e (⊑-refl h))))) ]′
-                                       (⊑-snoc c′ hc))
-         (Sort.derive S (lane-vis x′ S bo ofit own cl l′ (lane-start x′ S bo ofit own cl l′ (rs lt)) (lane-from x′ l′ tt)) (d-end nw))
-         (⊑-snoc⁺ c′))
+    subst (λ z → Sort.Fit S z sh) (sym eq) (lane-down S bo ofit own cl x′ l′ (lane-start x′ S bo ofit own cl l′ (rs lt)) sh nw)
 
   -- A LANE SENDS EVERY SORT ITS PROGRAM AND THE OUTER DO, at its
   -- subscription.
