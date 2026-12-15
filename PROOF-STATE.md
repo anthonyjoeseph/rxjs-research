@@ -29,14 +29,13 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 #### THE LANE PAST THE END
 
 A lane's begin kept up to an older binder's end stays kept up to its row
-reading that end (`joined-kept`); a lane with no such begin leaves the
-scan holding the instant past the end's drop (`joined-late`). Open: the late lane's own begin before the drop. Its reader of the
-binder joins at the binder's end row, before the end, the instant not
-yet over; whether the lane's program shows that join, kept, is open.
-Settled by that; refuted by a late lane whose first begin follows the
-drop.
+reading that end (`joined-kept`); a lane the binder covers late begins
+the instant before the end all the same, kept (`late-begins`): its
+reader of the binder joins at the binder's end row. Open whether the
+lane's program shows that join, kept. Settled by that; refuted by a late
+lane whose first begin follows the drop.
 
-Members: `joined-kept`, `joined-late`.
+Members: `joined-kept`, `late-begins`.
 
 #### THE STEP LAYING A CUT
 

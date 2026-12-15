@@ -40,7 +40,7 @@ open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.Counts using (Shuts)
 open import simultaneous.LaneEpoch using (module Lanes)
 open import simultaneous.LaneSplit using (Ln)
-open import simultaneous.HeldBase using (EnvHeld; FirstBegun; IH; Fresh; Bound; Ann; Outside; module Binds; KeptTo; LateCover)
+open import simultaneous.HeldBase using (EnvHeld; FirstBegun; IH; Fresh; Bound; Ann; Outside; module Binds; KeptTo; LateCover; Begins)
 open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.HeldComb using (ev; init; past; outRows)
 open import simultaneous.WorldInst using (From; from; f-root; f-timer; f-hot)
@@ -352,31 +352,33 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                 → ∀ rs₁ rs₂ → Met (RV.Lane op Q a′) ((rs₁ ++ rs₂) ++ [ (y , out x) ]) → proj₂ (cnt rs₁) ≡ 0
                 → (wb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥
 
-  -- A LANE ROW READING A BINDER'S END, ITS LANE SUBSCRIBED PAST AN OLDER
-  -- BINDER'S BEGIN OF THE INSTANT, PAST A PREFIX HOLDING THE END'S DROP,
-  -- outside the exempt instants, LEAVES THE PREFIX HOLDING THE INSTANT:
-  -- the older binder holds it at each of its rows up to the end, so its
-  -- tracker's last report before the drop holds it. Its reports past the
-  -- end are open, as `joined-kept`'s lane rows are.
+  -- A LANE ROW READING A BINDER'S END, THE BINDER COVERING THE END'S
+  -- INSTANT, BEGINS IT BEFORE THE END, kept: the lane's reader of the
+  -- binder, subscribed at `e₁` before the end, meets the binder's end row
+  -- at latest, where the binder still holds the instant (`LateCover`), so
+  -- it joins there with a begin of it, under the end row and so before
+  -- the end, and before any over of the instant, which waits on the
+  -- firing step; the lane's program shows that begin, and nothing past it
+  -- before the end stops it. The tracker's drop waits past the end, so
+  -- the lane is then counted at the drop, as in the kept case.
   --
   -- DEAD ROUTE: holding the instant at the drop by the cover's tracker.
   --   A cover by the ending binder itself always exists (`end-cover`),
   --   and that binder's drop is the one the prefix holds, so the cover
   --   given may hold nothing there.
   postulate
-    joined-late : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → LRow x → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
+    late-begins : ∀ {y x} → LRow x → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
                 → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → rootOf y ≡ rootOf (sub-at xo l)
                 → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ BH (sub-at xo l) e₁ → e₁ ≺ h → (h ⊕ [ sub e₁ ]) ⊑ y
-                → ∀ {n} → nameOf (y ⊕ [ sub LS.J ]) ≡ n → ∀ {yd rd} → (yd , Tr (pos Js) rd) ∈ rx₀ → Dropped yd (pos Js)
-                → LateCover eh h (nameOf y) → Dry (St rx₀) n → ⊥
+                → LateCover eh h (nameOf y) → ¬ ¬ Begins (RV.Lane op Q a′) y (out x) h
 
   -- A LANE ROW READING A BINDER'S END FROM ITS OWN WORLD, PAST A PREFIX
   -- HOLDING THE BINDER'S DROP, outside the exempt instants, LEAVES THE
   -- PREFIX HOLDING THE INSTANT: the lane owns a begin of it before the
   -- end (`CombFirst.lane-own-shuts`), so before the drop, which the scan
   -- met in the prefix (`lane-met`), and never shuts it before the row
-  -- (`joined-kept`), so the lanes counter keeps it (`dead-at`); or it was
-  -- subscribed late, and the binder it missed holds it (`joined-late`).
+  -- (`joined-kept`), so the lanes counter keeps it (`dead-at`); a lane
+  -- subscribed late joins before the end all the same (`late-begins`).
   end-joined : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → LRow x → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
              → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → rootOf y ≡ rootOf (sub-at xo l)
              → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ BH (sub-at xo l) e₁ → e₁ ≺ h → (h ⊕ [ sub e₁ ]) ⊑ y
@@ -404,8 +406,11 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       lq (_ , _ , _ , refl , _) uq = ⊕-injˡ _ _ (sym uq)
 
       use : ∀ {e} → (y , e) ≡ (y , out x) → LaneOwn xo h y e → ⊥
-      use refl (inj₂ lc) = joined-late rx₀ r₁ mt lr nx xo l ry Js aH w lt hz nq yi dp lc d
-      use refl (inj₁ (wb , lb , wy , wh , kp₀)) =
+      use refl (inj₂ lc) = late-begins lr nx xo l ry Js aH w lt hz lc kept
+      use refl (inj₁ bg) = kept bg
+
+      kept : Begins (RV.Lane op Q a′) y (out x) h → ⊥
+      kept (wb , lb , wy , wh , kp₀) =
         lane-met (rx₀ ++ r₁) mt xo l (subst (λ k → RV.Lane op Q a′ wb (out (instEmit (mark begin) k))) nm lb) wy λ (u , ui , uq , le) →
           let wb≺ : (wb ⊕ [ sub LS.J ]) ≺ yd
               wb≺ = ≺-trans {wb ⊕ [ sub LS.J ]} {h} {yd} (past-sub (⊑-snoc⁺ wb) (≺→≼ {wb} {h} wh) (off-lane lb)) hd
