@@ -11,9 +11,9 @@ open import Data.List.Relation.Unary.All using (_∷_)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-∃++; ∈-++⁻)
-open import Data.List.Relation.Unary.Any using (here)
+open import Data.List.Relation.Unary.Any using (here; there)
 import Data.List.Relation.Unary.Any as Any
-open import Data.List.Properties using (++-assoc; ++-identityʳ)
+open import Data.List.Properties using (++-assoc; ++-identityʳ; ∷-injective)
 open import Data.Maybe using (Maybe; just)
 open import Data.Nat using (ℕ; suc; _+_; _<_)
 open import Data.Nat.Induction using (<-wellFounded)
@@ -24,16 +24,16 @@ open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (⊤; tt)
 open import Data.Bool using (true; false)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; subst; cong)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; subst; cong; cong₂)
 import Relation.Nullary as Nl
 
 open import Tree using (Obs; FlatOp)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (hot; enter; DenEnv; out; end; _≺_)
+open import denotation.EmissionSet using (hot; enter; DenEnv; out; end; _≺_; _≼_)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; W; W⁼; world-after; world-after⁼; Real; real-last; real-init; _⊑_; ⊑-inside; ⊑-cmp; ⊑-trans; ⊑-snoc; ⊑-snoc⁺;
   ⊑-refl; ⊑-≼; ok-step; ⊕-injˡ; ⊕-injʳ; ⊕-assoc; ⊕-identityʳ; inW; step; join; plain-ix; plain-last; plain-sub; step≢root; lead; l-root; l-in; l-hot;
-  shape; sh-root; sh-plain; sh-sub; sh-timer) renaming (here to here⁼)
+  shape; sh-root; sh-plain; sh-sub; sh-timer; nest⁼) renaming (here to here⁼)
 open import denotation.Laws.Modulus using (≺→≼; ≺-≼-≺; ≼-trans; ≺-irrefl; ≺-trans)
 open import simultaneous.SObs using (lone; module Elaborate; Flat; outerB; laneB; closeB)
 open import simultaneous.Relations using (Met)
@@ -45,13 +45,14 @@ open import simultaneous.ScanPast using (run-catch)
 open import simultaneous.HeldIdle using (comb-in)
 open import simultaneous.WaitIdle using (outRows-++)
 open import simultaneous.CombRun using (comb-run)
-open import simultaneous.Routed using (Held; Early; Placed; ExI; exI-ext; exI-root; nameOf; cnt)
+open import simultaneous.Routed using (Held; Early; Placed; Ex; ExI; exI-ext; exI-root; nameOf; cnt)
 open import simultaneous.AnnHolds using (unflat)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import simultaneous.TakeKit using (ix<last)
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Horizon using (past-sub; sub-between)
-open import denotation.Laws.HotBelow using (off-hot)
+open import denotation.Laws.HotBelow using (off-hot; w-down)
+open import denotation.Laws.JoinInv using (module Kids)
 open import simultaneous.WorldInst using (w-map)
 open import simultaneous.HeldLive using (module LiveEnd)
 open import simultaneous.FlatSim using (tot)
@@ -113,19 +114,19 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   open Binds eh using (BR; BH; bh-env)
   open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
     using (met-before; met-after; module OuterRow; late; g₃; I-M; I₁; I₃; ok₀′; mq′; toM; m-rows; under; done; b-lane; b-close; outer-shown; lane-shown; module OS; module LS; module CD; close-sent; close-marks; σ₁-after; end-free; named; done-before-end; outer-held-at; outer-before-done; σ₁-run; outer-sent)
-  open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (RO; module RV; fL; σ₃-lane; sub-at; shown-at; ro-row; ro-at; done-ends; LaneMark; DoneMark; act; OpenMark; lane-mark) renaming (Own to LOwn)
+  open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (RO; module RV; fL; σ₃-lane; sub-at; shown-at; ro-row; ro-at; done-ends; LaneMark; DoneMark; act; OpenMark; lane-mark; I-RO; done-one) renaming (Own to LOwn)
   open LaneRoutes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (σ₃-before; σ-join; lane-end-at; LaneEmit)
   open LastEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (ro-under; lane-before-end; odx; y-mark; Last; done-x; Unstopped)
   open CombEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
-    using (Idle; OuterRan; module OuterRan; outer-ran; end-idle-by; od-one; ⊑-name; ⊑-inst; last-done; last-held)
-  open LiveEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (last-of; t-done)
+    using (Idle; OuterRan; module OuterRan; outer-ran; end-idle-by; od-one; ⊑-name; ⊑-inst; last-done; last-held; last-state)
+  open LiveEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (last-of; Turn; t-done)
   open LaneHold m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lanes-floor-at)
   open LaneTot m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lanes-of; room-tot-at; room-opened; ro-inj)
   open Lanes {B} op LOwn (LaneMark laneStart) DoneMark act LaneEmit using (oc-total)
   open CombFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lane-own-shuts; lane-own-done; LaneOwn; sub-past; module CH)
   open CombBegun m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
     using (begin-src; off-σ₁; mono-o; mono-l; tg-inj; begun-out)
-  open LaneDead m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (bh-lh; lane-ok; lane-reads; kept-past; begun-at; outer-cut; LRow; l-shuts; l-end)
+  open LaneDead m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (LH; bh-lh; lane-ok; lane-reads; kept-past; begun-at; outer-cut; LRow; l-shuts; l-end)
   open BeginRead m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (sub-late)
   open KeptComb m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (St; Kept; kept-run; own-spent; yO)
 
@@ -360,17 +361,188 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   mark-kept Js aH F σyb mb ry yby kp hy yq mq rx₀ mx bi qi _ sp t0 with ∈-∃++ qi
   ... | r₁ , r₂ , refl = mark-at Js aH F σyb mb ry yby kp hy yq mq rx₀ r₁ r₂ mx bi sp t0
 
-  -- THE LANE ENDING THE LANES KEEPS THE SCAN COUNTING FROM ITS `laneDone`
-  -- TO THE SOURCE'S END under a join of a binder's end: the lanes' last
-  -- `laneDone` leaves its routes held (`last-held`), and nothing read past
-  -- it asks them back. Open: that this lane's `laneDone` is the lanes'
-  -- last past the closer's `outerDone`, ahead of the source's end.
-  postulate
-    done-kept : ∀ {Q a′ w₀ kd n} (xo : RO Q (out a′)) → RV.Runs op Q → RV.Lane op Q a′ (w₀ ⊕ [ ix 0 ]) (out (instEmit (mark (laneDone kd)) n))
-              → σ₃ (w₀ ⊕ [ last ]) end → Nl.¬ RV.CutAt op Q (w₀ ⊕ [ last ])
-              → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → (F : Foot Js h)
-              → (Foot.Z F) ⊑ w₀ → ∀ {q} → (w₀ ⊕ [ last ]) ⊑ q → rootOf q ≡ rootOf p → M q end
-              → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q → KeptAt ((w₀ ⊕ [ ix 0 ]) ⊕ [ sub LS.J ]) q
+  -- A lane's row, in the lanes' hots.
+  lane-w : ∀ {Q a k e} (xo : RO Q (out a)) (l : RV.Lane op Q a k e) → W LH (sub-at xo l) k
+  lane-w xo l = w-map bh-lh (lane-reads xo l)
+
+  -- NO HOT OF THE LANES LIES UNDER A LANE'S WORLD: not under its
+  -- subscription, nor under a row of it.
+  hot-off-lane : ∀ {Q a k e} (xo : RO Q (out a)) (l : RV.Lane op Q a k e) → ∀ {w} → W⁼ LH (sub-at xo l) w
+               → ∀ {hh} → LH hh → w ⊑ hh → ⊥
+  hot-off-lane xo l here⁼   hh wh = CH.sub-cold op xo l hh wh
+  hot-off-lane xo l (inW v) hh wh = proj₂ (lane-ok xo l) hh v (⊑-inside wh)
+
+  -- A lane's `laneDone` reads in the lane's world.
+  done-base : ∀ {Q a w₀ x} (xo : RO Q (out a)) (l : RV.Lane op Q a (w₀ ⊕ [ ix 0 ]) x) → W⁼ LH (sub-at xo l) w₀
+  done-base {w₀ = w₀} xo l =
+    w-down (inW (lane-w xo l)) refl λ e → ≺-irrefl {w₀ ⊕ [ ix 0 ]} (subst (_≺ (w₀ ⊕ [ ix 0 ])) e (sub-past xo l))
+
+  module K = Kids (ok-step p₀₀ ok₂) I-RO
+
+  -- A LANE'S ROW UNDER AN ENDED LANE'S WORLD IS OF THAT LANE'S VALUE, OR
+  -- OF A LANE SUBSCRIBED UNDER ITS END: lanes at their values' `ix 1` are
+  -- apart, and a bounded merge queues the rest at ends.
+  lane-or-past : ∀ {Q a c} (xo : RO Q (out a)) (le : RV.Lane op Q a c end) → ∀ {w} → W⁼ LH (sub-at xo le) w
+               → ∀ {Q″ a″ k e} (x″ : RO Q″ (out a″)) (l″ : RV.Lane op Q″ a″ k e) → Nl.¬ e ≡ end → w ⊑ k
+               → (Q″ ≡ Q × a″ ≡ a) ⊎ W⁼ LH (c ⊕ [ ix 1 ]) (sub-at x″ l″)
+  lane-or-past {Q} xo le v {Q″} {k = k} x″ l″ ne wk with sub-at x″ l″ ≟ᵖ (Q″ ⊕ [ ix 1 ]) | sub-at xo le ≟ᵖ (Q ⊕ [ ix 1 ])
+  ... | Nl.no n″  | _        = CH.under-ended op (proj₂ (CH.bounded op x″ l″ n″)) xo le x″ l″ ne v wk
+  ... | Nl.yes _  | Nl.no n₀ = CH.under-ended op (proj₂ (CH.bounded op xo le n₀)) xo le x″ l″ ne v wk
+  ... | Nl.yes y″ | Nl.yes y₀ with (Q ⊕ [ ix 1 ]) ≟ᵖ (Q″ ⊕ [ ix 1 ])
+  ...   | Nl.no ne′ = ⊥-elim (K.kid-lane xo plain-ix (subst (λ s′ → W⁼ LH s′ _) y₀ v) x″
+                        (subst (λ s′ → W LH s′ k) y″ (lane-w x″ l″)) ne′ wk)
+  ...   | Nl.yes e with ⊕-injˡ Q Q″ e
+  ...     | refl = inj₁ (refl , InvAt.func I-RO x″ xo |>′ λ { refl → refl })
+
+  -- The cut of a list past one of its rows.
+  split-past : ∀ {X : Set} (xs ys pre : List X) {c post} → xs ++ ys ≡ pre ++ c ∷ post
+             → (Σ (List X) λ m → pre ≡ xs ++ m) ⊎ (Σ (List X) λ w → xs ≡ pre ++ c ∷ w × post ≡ w ++ ys)
+  split-past []       ys pre      eq = inj₁ (pre , refl)
+  split-past (x ∷ xs) ys []       refl = inj₂ (xs , refl , refl)
+  split-past (x ∷ xs) ys (p′ ∷ pre) eq with split-past xs ys pre (proj₂ (∷-injective eq))
+  ... | inj₁ (m , e)      = inj₁ (m , cong₂ _∷_ (sym (proj₁ (∷-injective eq))) e)
+  ... | inj₂ (w , e , e′) = inj₂ (w , cong₂ _∷_ (proj₁ (∷-injective eq)) e , e′)
+
+  -- THE LANE ENDING THE REAL FLATMAP KEEPS THE SCAN COUNTING FROM ITS
+  -- `laneDone` TO THE SOURCE'S END under its end: past the closer's
+  -- `outerDone`, which the outer's end, over no row of the lane, leaves
+  -- ahead of it, the `laneDone` is the lanes' last before the end, so
+  -- leaves its routes held to it (`last-held`). Any later `laneDone` would
+  -- lie under the lane's reading, so be the lane's own (`done-one`) or a
+  -- lane's subscribed past the real flatMap's end.
+  done-kept : ∀ {Q a′ w₀ kd n} (xo : RO Q (out a′)) → RV.Lane op Q a′ (w₀ ⊕ [ ix 0 ]) (out (instEmit (mark (laneDone kd)) n))
+            → RV.Lane op Q a′ (w₀ ⊕ [ last ]) end → σ₃ (w₀ ⊕ [ last ]) end → σ₃ (w₀ ⊕ [ ix 0 ]) (out (instEmit (mark (laneDone kd)) n))
+            → M ((w₀ ⊕ [ ix 0 ]) ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , instEmit (mark (laneDone kd)) n))))
+            → ∀ {Y} (Js : Y ∈ Γ) {h} (F : Foot Js h) → (Foot.Z F) ⊑ w₀ → ∀ {q} → (w₀ ⊕ [ last ]) ⊑ q → M q end
+            → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q → KeptAt ((w₀ ⊕ [ ix 0 ]) ⊕ [ sub LS.J ]) q
+  done-kept {Q} {a′} {w₀} {kd₀} {n₀} xo ld le σc σd md Js F hz {q} qw mq nx rx₀ {rest} mx (e , di) {e₀} qi _ _ t0 with ∈-∃++ qi
+  ... | r₁′ , r₂′ , refl =
+    [ (λ (us , eq) → Foot.off F us (subst (Z ⊑_) eq hq))
+    , (λ nn → nn λ (z , _ , mz , zq) → at-mark mz zq) ]′ (done-before-end mq)
+    where
+      Z = Foot.Z F
+      d = (w₀ ⊕ [ ix 0 ]) ⊕ [ sub LS.J ]
+
+      w₀q : w₀ ⊑ q
+      w₀q = ⊑-trans {w₀} (⊑-snoc⁺ w₀) qw
+      w₀d : w₀ ⊑ d
+      w₀d = ⊑-trans {w₀} (⊑-snoc⁺ w₀) (⊑-snoc⁺ (w₀ ⊕ [ ix 0 ]))
+      hq : Z ⊑ q
+      hq = ⊑-trans {Z} hz w₀q
+      hd : Z ⊑ d
+      hd = ⊑-trans {Z} hz w₀d
+
+      jr : ∀ {x} → Z ⊑ x → rootOf x ≡ rootOf Z
+      jr (vs , refl) = rootOf-ext Z vs
+      rd : rootOf d ≡ rootOf q
+      rd = trans (jr hd) (sym (jr hq))
+
+      rZ : Real Z
+      rZ = real-init Z (proj₁ hq) (subst Real (proj₂ hq) (InvAt.real I-M mq))
+
+      nd : Nl.¬ Ex cs d
+      nd = Foot.free F rZ hd (λ ex → nx (exI-root rd ex))
+
+      nu : Unstopped q
+      nu zs eq = Foot.off F (zs ++ [ last ]) (subst (Z ⊑_) (trans eq (⊕-assoc P zs [ last ])) hq)
+
+      e₀≡ : e₀ ≡ end
+      e₀≡ = InvAt.func I-M (proj₁ (run-row∈ mx (∈-++⁺ʳ rx₀ (∈-++⁺ʳ r₁′ (here refl))))) mq
+
+      mt : Met M ((rx₀ ++ r₁′) ++ (q , end) ∷ r₂′)
+      mt = subst (λ v → Met M ((rx₀ ++ r₁′) ++ (q , v) ∷ r₂′)) e₀≡ (subst (Met M) (sym (++-assoc rx₀ r₁′ _)) mx)
+
+      ed : e ≡ out (just (inj₁ (laneB , instEmit (mark (laneDone kd₀)) n₀)))
+      ed = InvAt.func I-M (proj₁ (run-row∈ mx (∈-++⁺ˡ di))) md
+
+      wb : W⁼ LH (sub-at xo ld) w₀
+      wb = done-base xo ld
+
+      -- The closer's `outerDone` lies ahead of the `laneDone`: the outer's
+      -- end over it, under the lane's reading, would lie over the
+      -- `laneDone` or under the lane's world.
+      not-before : ∀ {z n′} → M z (out (odx n′)) → z ≺ q → d ≼ z → ⊥
+      not-before {z} mz zq dz with y-mark mz
+      ... | y , ry , yz with ⊑-cmp y w₀ yz (sub-between w₀q (≼-trans {w₀} {d} {z} (⊑-≼ w₀d) dz) (≺→≼ {z} {q} zq))
+      ...   | inj₁ yw = shown-off-end ry σd (⊑-trans {y} yw w₀d)
+      ...   | inj₂ wy = hot-off-lane xo ld wb (inj₂ (inj₁ (_ , ry))) wy
+
+      -- No `laneDone` of the lanes lies between this one and the end.
+      last-only : ∀ {k″ kd″ n″} → σ₃ k″ (out (instEmit (mark (laneDone kd″)) n″)) → d ≺ (k″ ⊕ [ sub LS.J ]) → (k″ ⊕ [ sub LS.J ]) ≺ q → ⊥
+      last-only {k″} σk dk kq
+        with ⊑-snoc k″ (sub-between w₀q (≼-trans {w₀} {d} {k″ ⊕ [ sub LS.J ]} (⊑-≼ w₀d) (≺→≼ {d} {k″ ⊕ [ sub LS.J ]} dk)) (≺→≼ {k″ ⊕ [ sub LS.J ]} {q} kq))
+      ... | inj₂ eq = ≺-irrefl {d} (≺-≼-≺ {d} {k″ ⊕ [ sub LS.J ]} {d} dk (subst (_≼ d) eq (⊑-≼ w₀d)))
+      ... | inj₁ wk with σ₃-lane σk
+      ...   | _ , _ , x″ , _ , l″ , _ with lane-or-past xo le (subst (λ s′ → W⁼ LH s′ w₀) (CH.sub-one op xo ld le) wb) x″ l″ (λ ()) wk
+      ...     | inj₁ (refl , refl) = ≺-irrefl {d} (subst (λ k′ → d ≺ (k′ ⊕ [ sub LS.J ])) (sym (done-one xo ld l″)) dk)
+      ...     | inj₂ v = InvAt.under I₃ (proj₁ σc) (proj₁ σk) plain-ix (nest⁼ v (inW (lane-w x″ l″))) (⊑-refl k″)
+
+      at-mark : ∀ {z n′} → M z (out (odx n′)) → z ≺ q → ⊥
+      at-mark {z} {n′} mz zq = caught (run-catch (rx₀ ++ r₁′) mt mz tt tt zq)
+        where
+          caught : (Σ _ λ a → Σ _ λ b → Σ _ λ e″ → rx₀ ++ r₁′ ≡ a ++ (z , e″) ∷ b) → ⊥
+          caught (a , b , e″ , eqab) with InvAt.func I-M (proj₁ (run-row∈ mt (∈-++⁺ˡ (subst ((z , e″) ∈_) (sym eqab) (∈-++⁺ʳ a (here refl)))))) mz
+          ... | refl = place-b (∈-++⁻ a (subst ((d , e) ∈_) eqab (∈-++⁺ˡ di)))
+            where
+              mt₂ : Met M ((a ++ (z , out (odx n′)) ∷ b) ++ (q , end) ∷ r₂′)
+              mt₂ = subst (λ r → Met M (r ++ (q , end) ∷ r₂′)) eqab mt
+
+              mt₃ : Met M (a ++ (z , out (odx n′)) ∷ (b ++ (q , end) ∷ r₂′))
+              mt₃ = subst (Met M) (++-assoc a ((z , out (odx n′)) ∷ b) ((q , end) ∷ r₂′)) mt₂
+
+              with-last : (d , e) ∈ b → Last b → ⊥
+              with-last i L = place (∈-++⁻ pre (subst ((d , e) ∈_) split-l i))
+                where
+                  open Last L
+
+                  X : List Row
+                  X = a ++ (z , out (odx n′)) ∷ pre
+
+                  mtL : Met M (X ++ (dl , out (done-x kd nl)) ∷ (post ++ (q , end) ∷ r₂′))
+                  mtL = subst (Met M)
+                          (trans (++-assoc a ((z , out (odx n′)) ∷ (pre ++ (dl , out (done-x kd nl)) ∷ post)) ((q , end) ∷ r₂′))
+                            (trans (cong (λ w → a ++ (z , out (odx n′)) ∷ w) (++-assoc pre ((dl , out (done-x kd nl)) ∷ post) ((q , end) ∷ r₂′)))
+                              (sym (++-assoc a ((z , out (odx n′)) ∷ pre) ((dl , out (done-x kd nl)) ∷ (post ++ (q , end) ∷ r₂′))))))
+                          (subst (λ w → Met M ((a ++ (z , out (odx n′)) ∷ w) ++ (q , end) ∷ r₂′)) split-l mt₂)
+
+                  eqX : rx₀ ++ r₁′ ≡ X ++ (dl , out (done-x kd nl)) ∷ post
+                  eqX = trans eqab (trans (cong (λ w → a ++ (z , out (odx n′)) ∷ w) split-l)
+                          (sym (++-assoc a ((z , out (odx n′)) ∷ pre) ((dl , out (done-x kd nl)) ∷ post))))
+
+                  -- At the last `laneDone`, the scan is at the end's instant and
+                  -- holds routes; past it, through the cut, they stay held.
+                  at-last : d ≡ dl → ⊥
+                  at-last d≡ with split-past rx₀ r₁′ X eqX
+                  ... | inj₁ (m , X≡) = ≺-irrefl {d}
+                        (subst (d ≺_) (sym d≡) (met-before X mtL (subst ((d , e) ∈_) (sym X≡) (∈-++⁺ˡ di))))
+                  ... | inj₂ (w , rx≡ , post≡) =
+                        let il : instantOf dl ≡ instantOf q
+                            il = subst (λ x → instantOf x ≡ instantOf q) d≡ (trans (⊑-inst w₀d) (sym (⊑-inst w₀q)))
+                            ls = last-state a mt₂ L (subst (λ x → Nl.¬ Ex cs x) d≡ nd) il
+                            nq : nameOf dl ≡ nameOf q
+                            nq = subst (λ x → nameOf x ≡ nameOf q) d≡ (trans (⊑-name w₀d) (sym (⊑-name w₀q)))
+                            tk = proj₂ (proj₂ (last-held a mt₂ nu L il (trans (proj₁ ls) nq) (proj₂ ls) w post≡))
+                        in 0≢suc (trans (sym (subst (λ r → tot (St r) ≡ 0) rx≡ t0)) tk)
+
+                  place : (d , e) ∈ pre ⊎ (d , e) ∈ (dl , out (done-x kd nl)) ∷ post → ⊥
+                  place (inj₁ ip) =
+                    let dd : d ≺ dl
+                        dd = met-before X mtL (∈-++⁺ʳ a (there ip))
+                        dq : dl ≺ q
+                        dq = met-after X mtL (∈-++⁺ʳ post (here refl))
+                        lm = lane-mark mtL (∈-++⁺ʳ X (here refl)) (inj₂ (kd , refl))
+                    in last-only (proj₂ (proj₂ (proj₂ lm))) (subst (d ≺_) (proj₁ (proj₂ lm)) dd) (subst (_≺ q) (proj₁ (proj₂ lm)) dq)
+                  place (inj₂ (here eq)) = at-last (cong proj₁ eq)
+                  place (inj₂ (there ip)) = quiet (subst (λ v → (d , v) ∈ post) ed ip)
+
+              place-b : (d , e) ∈ a ⊎ (d , e) ∈ (z , out (odx n′)) ∷ b → ⊥
+              place-b (inj₁ i) = not-before mz zq (≺→≼ {d} {z} (met-before a mt₃ i))
+              place-b (inj₂ (here eq)) = not-before mz zq (subst (d ≼_) (cong proj₁ eq) (⊑-≼ (⊑-refl d)))
+              place-b (inj₂ (there i)) =
+                last-of a mt₂ nu (Any.map (λ eq → subst Turn eq (subst (λ v → Turn (d , v)) (sym ed) t-done)) i) (with-last i)
+
+      0≢suc : ∀ {j} → 0 ≡ suc j → ⊥
+      0≢suc ()
 
   -- THE SCAN'S SOURCE, ENDING UNDER A READING OF THE OUTER'S END UNDER A
   -- JOIN OF A BINDER'S END in the flatMap's own instant, FOLLOWS A
@@ -408,13 +580,13 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- END in the flatMap's own instant, LEAVES THE SOURCE'S END FOLLOWING A
   -- BRANCH'S BEGIN BEFORE THE END: the `laneDone` follows one, kept up to
   -- it (`lane-begun`), and no cut before the end holds the `laneDone`
-  -- (`past-kept`).
+  -- (`done-kept`).
   own-lane-done : ∀ {Q a′ w₀ kd n} (xo : RO Q (out a′)) → RV.Runs op Q → RV.Lane op Q a′ (w₀ ⊕ [ ix 0 ]) (out (instEmit (mark (laneDone kd)) n))
-                → σ₃ (w₀ ⊕ [ last ]) end → Nl.¬ RV.CutAt op Q (w₀ ⊕ [ last ])
+                → RV.Lane op Q a′ (w₀ ⊕ [ last ]) end → σ₃ (w₀ ⊕ [ last ]) end → Nl.¬ RV.CutAt op Q (w₀ ⊕ [ last ])
                 → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → (F : Foot Js h)
                 → (Foot.Z F) ⊑ w₀ → ∀ {q} → (w₀ ⊕ [ last ]) ⊑ q → rootOf q ≡ rootOf p → M q end
                 → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q → Nl.¬ Nl.¬ Begun h q
-  own-lane-done {Q} {w₀ = w₀} {kd} {n} xo rn ld σc nc Js {h} aH F hz {q} qw rq mq nx κ =
+  own-lane-done {Q} {w₀ = w₀} {kd} {n} xo rn ld le σc nc Js {h} aH F hz {q} qw rq mq nx κ =
     lane-before-end mq nu σd yk λ (z , e″ , mz , zq , pr) →
       let md = shown-at mz (pr refl)
           dq : d ≺ q
@@ -424,7 +596,7 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
          ; (inj₁ (qb , br , mqb , qbd , qbh , kqd)) →
          κ (inj₁ ( qb , br , subst (λ k → M qb (out (just (inj₁ (br , instEmit (mark begin) k))))) nd mqb
            , ≺-trans {qb} {d} {q} qbd dq , qbh
-           , keep-trans md dq nd kqd (done-kept xo rn ld σc nc Js aH F hz qw rq mq nx) )) }
+           , keep-trans md dq nd kqd (done-kept xo ld le σc σd md Js F hz qw mq nx) )) }
     where
       Z = Foot.Z F
       d = (w₀ ⊕ [ ix 0 ]) ⊕ [ sub LS.J ]
@@ -467,7 +639,7 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
         (done-before-end mq)
   ... | inj₂ (_ , _ , xo , rn , l , nc) with lane-end-at xo l
   ...   | w₀ , kd , n , ld , refl =
-          own-lane-done xo rn ld σc nc Js aH F
+          own-lane-done xo rn ld l σc nc Js aH F
             (sub-up (Foot.u F) w₀ (join-over (w₀ ⊕ [ last ]) (off-σ₃ʰ σc (Foot.u-hot F)) hz (zs , refl)) sub≢last)
             (⊑-trans {w₀ ⊕ [ last ]} (⊑-snoc⁺ (w₀ ⊕ [ last ])) (zs , refl)) rq mq nx
 
