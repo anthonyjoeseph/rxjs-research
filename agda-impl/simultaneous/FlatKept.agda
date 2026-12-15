@@ -17,7 +17,7 @@ module simultaneous.FlatKept where
 open import Data.List using (List; []; _∷_; _++_; [_])
 import Data.List as L
 open import Data.List.Relation.Unary.All using (_∷_)
-open import Data.List.Properties using (++-assoc)
+open import Data.List.Properties using (++-assoc; ++-identityʳ)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻; ∈-∃++)
 open import Data.List.Relation.Unary.Any using (here; there)
@@ -35,7 +35,7 @@ open import Tree using (Obs; FlatOp)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_; _∙_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (hot; enter; DenEnv; Ev; out; end; skip; pin; _≺_)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; world-after; _⊑_; ⊑-≼; ⊕-injˡ; ⊕-assoc)
+open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; world-after; _⊑_; ⊑-≼; ⊑-refl; ⊕-injˡ; ⊕-assoc)
 open import denotation.Laws.Modulus using (≼-≺-≺; ≺-irrefl; ≺-trans)
 open import simultaneous.SObs using (lone; module Elaborate; Flat; Branch; isZero)
 open import simultaneous.InstEmit using (instEmit; mark; begin; laneDone; value; over; stop; outerDone; outerOpen; outerClose; laneStart; burstEnd;
@@ -44,20 +44,21 @@ open import simultaneous.Relations using (Met)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Routed using (Held; Early; Placed; Valued; opos; nameOf; nm; cnt)
 open import simultaneous.Readings using (rootOf)
-open import simultaneous.HeldComb using (ev; outRows; init; from; past; from-++; laid-in; Laid; laid)
-open import simultaneous.FlatSim using (tot)
+open import simultaneous.HeldComb using (ev; outRows; init; from; past; from-++; laid-in; Laid; laid; ended; lay; lay-in)
+open import simultaneous.HeldIn using (++-split)
+open import simultaneous.FlatSim using (tot; react-sent; passed; routed; minted)
 open import simultaneous.FlatLanes using (bump-sp)
 open import simultaneous.ScanAbove using (begun-cases; stopped-cases; quiet-keeps; Keeps; cut-keeps; unpark-keeps)
 open import simultaneous.HeldConnect using (rootOf-ext)
-open import simultaneous.Counts using (Shuts)
-open import simultaneous.HeldBase using (EnvHeld; IH; Fresh; Leaves; lv-out; root-inst; sandwich)
+open import simultaneous.Counts using (Shuts; s-done)
+open import simultaneous.HeldBase using (EnvHeld; IH; Fresh; Leaves; lv-out; lv-end; root-inst; sandwich)
 open import Function using (_|>′_)
 open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
 open import simultaneous.HeldShut using (module CombShut; name-stays; first-rise)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Input; Out; react; onMark; anew; share; setAt)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Input; Out; react; onMark; anew; share; setAt; begun)
 
 -- A SCAN IS SPENT ONLY PAST AN OVER: no other mark sets it, a begin of
 -- another instant clears it.
@@ -128,6 +129,79 @@ stay-zero N t nb with proj₂ (from (N , 0) t) ℕ.≟ 0
 ... | Nl.yes z = cong₂ _,_ (name-stays N (N , 0) t refl (λ i → ⊥-elim (nb i))) z
 ... | Nl.no nz with first-rise N t (λ i → ⊥-elim (nb i)) nz
 ...   | u , _ , _ , refl , _ = ⊥-elim (nb (∈-++⁺ʳ u (here refl)))
+
+-- A ROW A STEP SENDS ALONE: a closing row or a begin.
+data Lone {B : Set} : IE B → Set where
+  ln-shuts : ∀ {v} → Shuts v → Lone v
+  ln-begin : ∀ {n} → Lone (instEmit (mark begin) n)
+
+begun-one : ∀ {B} b n s {v} → v ∈ proj₂ (begun {B} b n s) → Σ (IE B) λ w → proj₂ (begun {B} b n s) ≡ w ∷ []
+begun-one b n s i with Nl.does (n ≟ᵖ Flat.at s) ∧ Flat.spent s
+begun-one b n s () | true
+begun-one b n s _  | false = _ , refl
+
+-- A step sending a row alone sends nothing else.
+lone-out : ∀ {B} op (o : Out B) x {v} → v ∈ proj₂ (react op o x) → Lone v → Σ (IE B) λ w → proj₂ (react op o x) ≡ w ∷ []
+lone-out op o x i ln with react-sent op o x i | ln
+... | passed refl   | _                = _ , refl
+... | routed _ refl | ln-shuts s-done  = _ , refl
+... | routed {b} {n = n} _ refl | ln-begin = begun-one b n (proj₁ o) i
+... | minted        | ln-shuts ()
+
+two-in-one : ∀ {X : Set} (rs m : List X) {a b u} → a ∈ rs → b ∈ m → rs ++ m ≡ u ∷ [] → ⊥
+two-in-one []          _       ()  _  _
+two-in-one (_ ∷ [])    []      _   () _
+two-in-one (_ ∷ [])    (_ ∷ _) _   _  ()
+two-in-one (_ ∷ _ ∷ _) _       _   _  ()
+
+-- No step lays a row it sends alone beside another.
+lay-one : ∀ {B} op (o : Out B) x q (rs m : List (Pos × Ev (IE B))) {a p′ v} → rs ++ m ≡ lay q 0 (proj₂ (react op o x))
+        → a ∈ rs → (p′ , out v) ∈ m → Lone v → ⊥
+lay-one op o x q rs m eq ai bi ln with lay-in q 0 (proj₂ (react op o x)) (subst (_ ∈_) eq (∈-++⁺ʳ rs bi))
+... | _ , _ , _ , refl , vi with lone-out op o x vi ln
+...   | _ , ow = two-in-one rs m ai bi (trans eq (cong (lay q 0) ow))
+
+lay-leaves : ∀ {B} op (o : Out B) x q (rs m : List (Pos × Ev (IE B))) {a y e} → rs ++ m ≡ lay q 0 (proj₂ (react op o x))
+           → a ∈ rs → (y , e) ∈ m → Leaves e → ⊥
+lay-leaves op o x q rs m eq ai bi (lv-out sv) = lay-one op o x q rs m eq ai bi (ln-shuts sv)
+lay-leaves op o x q rs m eq ai bi lv-end with lay-in q 0 (proj₂ (react op o x)) (subst (_ ∈_) eq (∈-++⁺ʳ rs bi))
+... | _ , _ , _ , () , _
+
+-- A row a run lays out lies under a source row of the run.
+under-laid : ∀ {B} op (o : Out B) rx {y e} → (y , e) ∈ outRows op o rx → Σ Pos λ q′ → Σ _ λ e′ → (q′ , e′) ∈ rx × q′ ⊑ y
+under-laid op o rx i with laid-in op o rx i
+... | laid rx₁ {q} rx₂ {j} refl _ = q , _ , ∈-++⁺ʳ rx₁ (here refl) , (ix 1 ∷ ix j ∷ [] , refl)
+... | ended rx₁ {q} rx₂ refl      = q , _ , ∈-++⁺ʳ rx₁ (here refl) , ⊑-refl q
+
+-- THE STEP LAYING A CUT'S LAST ROW: the cut ends inside the step; past
+-- the cut the step lays no begin, nor the leaving row past the cut (each
+-- is laid alone), which so lies under a later source row.
+last-step : ∀ {B} op (o : Out B) rx rs₁ {rest r₁ y e} → rs₁ ++ rest ≡ outRows op o rx → r₁ ∈ rs₁ → (y , e) ∈ rest → Leaves e
+          → Σ _ λ rx₀ → Σ Pos λ q → Σ _ λ x → Σ _ λ rx₂ → Σ _ λ t
+            → rx ≡ rx₀ ++ (q , out x) ∷ rx₂ × outRows op o (rx₀ ++ (q , out x) ∷ []) ≡ rs₁ ++ t
+            × (∀ {p′ n} → (p′ , out (instEmit (mark begin) n)) ∈ t → ⊥)
+            × Σ Pos λ q′ → Σ _ λ e′ → (q′ , e′) ∈ rx₂ × q′ ⊑ y
+last-step op o []                 []          _    ()  _  _
+last-step op o []                 (_ ∷ _)     ()   _   _  _
+last-step op o ((q , end) ∷ rx)   []          _    ()  _  _
+last-step op o ((q , end) ∷ rx)   (_ ∷ [])    refl _   () _
+last-step op o ((q , end) ∷ rx)   (_ ∷ _ ∷ _) ()   _   _  _
+last-step op o ((q , skip) ∷ rx)  rs₁ eq i yi lv with last-step op o rx rs₁ eq i yi lv
+... | rx₀ , q′ , x , rx₂ , t , refl , ot , nb , w = (q , skip) ∷ rx₀ , q′ , x , rx₂ , t , refl , ot , nb , w
+last-step op o ((q , pin r) ∷ rx) rs₁ eq i yi lv with last-step op o rx rs₁ eq i yi lv
+... | rx₀ , q′ , x , rx₂ , t , refl , ot , nb , w = (q , pin r) ∷ rx₀ , q′ , x , rx₂ , t , refl , ot , nb , w
+last-step op o ((q , out x) ∷ rx) rs₁ {rest} eq i yi lv
+  with ++-split rs₁ rest (lay q 0 (proj₂ (react op o x))) (outRows op (react op o x) rx) eq
+... | inj₁ (m , e₁ , e₂) =
+  [] , q , x , rx , m , refl , trans (++-identityʳ _) e₁ , (λ bi → lay-one op o x q rs₁ m (sym e₁) i bi ln-begin) ,
+  [ (λ ym → ⊥-elim (lay-leaves op o x q rs₁ m (sym e₁) i ym lv)) , under-laid op (react op o x) rx ]′ (∈-++⁻ m (subst (_ ∈_) e₂ yi))
+... | inj₂ ([] , e₁ , e₂) =
+  [] , q , x , rx , [] , refl , trans (sym e₁) (sym (++-identityʳ rs₁)) , (λ ()) , under-laid op (react op o x) rx (subst (_ ∈_) (sym e₂) yi)
+... | inj₂ (r ∷ m , e₁ , e₂) with last-step op (react op o x) rx (r ∷ m) (sym e₂) (here refl) yi lv
+...   | rx₀ , q′ , x′ , rx₂ , t , refl , ot , nb , w =
+  (q , out x) ∷ rx₀ , q′ , x′ , rx₂ , t , refl ,
+  trans (cong (lay q 0 (proj₂ (react op o x)) ++_) ot) (trans (sym (++-assoc (lay q 0 (proj₂ (react op o x))) (r ∷ m) t)) (cong (_++ t) (sym e₁))) ,
+  nb , w
 
 module KeptComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
                 (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)
@@ -231,17 +305,6 @@ module KeptComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       qO′ : Valued (rootOf p) → q′ ≺ opos (rootOf p)
       qO′ vp = ≼-≺-≺ {q′} {y} {opos (rootOf p)} (⊑-≼ qy) (yO ey ry vp)
 
-  postulate
-    -- THE STEP LAYING A CUT'S LAST ROW: the cut ends inside the step;
-    -- past the cut the step lays no begin (a begin is laid alone), and a
-    -- leaving row past the cut lies under a later source row (it too is
-    -- laid alone).
-    last-step : ∀ {rx} → Met M rx → ∀ rs₁ {rest r₁ y e} → rs₁ ++ rest ≡ outRows op init rx → r₁ ∈ rs₁ → (y , e) ∈ rest → Leaves e
-              → Σ _ λ rx₀ → Σ Pos λ q → Σ _ λ x → Σ _ λ rx₂ → Σ _ λ t
-                → rx ≡ rx₀ ++ (q , out x) ∷ rx₂ × outRows op init (rx₀ ++ (q , out x) ∷ []) ≡ rs₁ ++ t
-                × (∀ {p′ n} → (p′ , out (instEmit (mark begin) n)) ∈ t → ⊥)
-                × Σ Pos λ q′ → Σ _ λ e′ → (q′ , e′) ∈ rx₂ × q′ ⊑ y
-
   -- THE SCAN KEEPS ITS BEGIN UP TO A ROW IT LEAVES ON: a count of
   -- nothing at a cut stays nothing past the step laying the cut's last
   -- row (`last-step`), at whose cut the begin is kept (`kept-step`).
@@ -249,7 +312,7 @@ module KeptComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
            → ∀ {rx} → Met M rx → ∀ rs₁ rs₂ ext → ((rs₁ ++ rs₂) ++ [ (y , e) ]) ++ ext ≡ outRows op init rx
            → proj₂ (cnt rs₁) ≡ 0 → (qb ⊕ (ix 1 ∷ ix 0 ∷ []) , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥
   kept-run {qb} {y} {e} kp lv ey ry iq {rx} mx rs₁ rs₂ ext eq z bi =
-    last-step mx rs₁ (sym (spread rs₁ rs₂ ext eq)) bi (∈-++⁺ʳ rs₂ (here refl)) lv |>′
+    last-step op init rx rs₁ (sym (spread rs₁ rs₂ ext eq)) bi (∈-++⁺ʳ rs₂ (here refl)) lv |>′
       λ (rx₀ , q , x , rx₂ , t , rx≡ , ot , nb , (q′ , e′ , qi , qy)) →
     kept-step kp ey ry rx₀ (subst (Met M) rx≡ mx) qi qy
       (trans (cong cnt ot) (trans (from-++ r₀ rs₁ t) (trans (cong (λ c → from c t) (cong (proj₁ (cnt rs₁) ,_) z)) (stay-zero (proj₁ (cnt rs₁)) t nb))))
