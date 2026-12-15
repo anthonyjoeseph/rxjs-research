@@ -26,24 +26,51 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-#### THE LANE SPAWNED PAST THE BEGIN
+#### THE BURST'S BEGINS
 
-A lane subscribed past the held source's begin begins nothing itself;
-the flatMap, subscribed before it, must (`lane-spawned`): the outer's
-begin of the instant passed on, and no drain to the lane's row, a cut
-parking while the held binder holds the instant. Untried. Settled by
-that; refuted by a late lane spawned under an outer that never began
-the instant before the end.
+No begin of a held source lies in a listed burst over the flatMap's
+subscription, past it (`begin-unlisted`). Needs a positional invariant
+the Sends law cannot carry: a stream begins no instant in its own
+subscribe burst. Untried. Settled by that invariant, or a source whose
+subscribe burst begins its instant.
 
-Members: `lane-spawned`.
+Members: `begin-unlisted`.
 
-#### THE STEP LAYING A CUT
+#### THE BEGIN'S ANNOTATION
 
-The cut ends inside a step whose source row lies before a row of the
-cut; past the cut the step lays no begin, and a leaving row past it lies
-under a later source row (`last-step`). Untried, arithmetic over `lay`.
+No outer value lies under a held source's begin (`begin-over`): under
+the begin's annotation, a mark, rows fit marks (`echo-sort`); the open
+question is a world fact, that a row under a source row lies under its
+annotation. Untried. Settled by that fact over the binders' worlds.
 
-Members: `last-step`.
+Members: `begin-over`.
+
+#### THE JOINS UNDER THE END
+
+A row under a join of a held row, past the end, is owned: an outer
+row read from a binder deeper than the held source's (`outer-deep`),
+or a lane row whose lane began below a binder that began the instant
+past the subscription. Untried. Settled by bodies over the trackers,
+or such a row no begin reaches.
+
+Members: `outer-deep`, `lane-joined`, `queue-joined`.
+
+#### THE LATE LANES
+
+A late lane's row under a join of a held row comes past a begin the
+flatMap keeps to a row past the held source's late begin, its lane
+queued at another's end. Untried. Settled as `past-seated` is, through
+the chain's base.
+
+Members: `late-chained`, `late-queued`.
+
+#### THE LAPSED LANES
+
+A lane subscribed past the end but before the held source's kept
+begins follows a branch's begin before the end. Untried. Settled by
+bodies, or a lapsed lane whose instant the flatMap never began.
+
+Members: `lane-lapsed`, `queue-lapsed`.
 
 #### THE PARTS AT THE TREE'S BOUNDARIES
 

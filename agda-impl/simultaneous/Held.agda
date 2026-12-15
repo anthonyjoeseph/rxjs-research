@@ -45,12 +45,12 @@ open import denotation.EmissionSet using () renaming (guard to d-guard; body to 
 open import simultaneous.ReaderMoves using (off-world; sub-up; sub≢ix; reader-moves)
 open import denotation.Laws.Worlds using (InvAt; join; ⊑-inside)
 open import denotation.Laws using (inv-approx)
-open import Data.Sum using (inj₁; inj₂)
+open import Data.Sum using (inj₁)
 open import Relation.Binary.PropositionalEquality using (sym)
 open import simultaneous.ConnOwn using (own-conn; own-conn-h)
 open import simultaneous.TrigOwn using (own-trigger; own-held-trigger)
 open import simultaneous.FlatOwnEnd using (module OwnEnd)
-open import simultaneous.FlatOwnHeld using (module OwnCombH)
+open import simultaneous.FlatOwnLate using (module OwnLate)
 open import simultaneous.HeldFormers using (held-cold; held-map; held-scan; held-takeWhile)
 open import simultaneous.HeldConnEv using (module FlatHots; conn-ev; placed-conn)
 open import simultaneous.Sends using (Sort; own-in)
@@ -231,7 +231,7 @@ own-held-flatMap m ρ op f s hs hf env cs g eh p ok fr ep =
     own-conn-h m eh trig _ _ (good-cons L₀ g) c ok₀ ep₀ p λ L₁ ok₁ ep₁ →
       own-conn-h m eh closer _ _ (good-cons L₁ (good-cons L₀ g)) p₀ ok₁ ep₁ p λ L₂ ok₂ ep₂ →
         own-conn-h m eh real _ _ (good-cons L₂ (good-cons L₁ (good-cons L₀ g))) p₀₀ ok₂ ep₂ p λ L₃ ok₃ ep₃ →
-          OwnCombH.own-comb-h m ρ op f s env cs g eh hf hs p ok fr ep
+          OwnLate.own-comb-h m ρ op f s env cs g eh hf hs p ok fr ep
             (held-trigger m ρ s env cs p g ok ep (fresh-adm eh) fr
               (IH.holds (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; worlds = EnvHeld.worlds eh ; outside = EnvHeld.outside eh ; sends = EnvHeld.sends eh ; first = EnvHeld.first eh ; clear = EnvHeld.clear eh }))
             (first-trigger m ρ s env cs p g ok ep eh fr (IH.first (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) (eh-there σ₀ eh)))

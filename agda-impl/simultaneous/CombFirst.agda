@@ -23,7 +23,7 @@ open import Data.List.Properties using (∷ʳ-injectiveʳ; ++-assoc; ∷-injecti
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; subst; cong)
 import Relation.Nullary as Nl
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻; ∈-map⁻; ∈-map⁺)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻; ∈-map⁻)
 open import Data.List.Relation.Unary.All using (_∷_)
 
 open import Tree using (Obs; FlatOp; connected; empty)
@@ -37,7 +37,9 @@ open import denotation.Laws.Truth using (instant-⊕; instant-⊑)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; begin; laneDone; value; valuesOf)
 open import simultaneous.Routed using (exI-ext; exI-root; cnt; Held; Early; Placed; ExI; atI; pastI; Sync; Ex; ex-exI; nameOf)
-open import simultaneous.HeldBase using (EnvHeld; IH; Fresh; FirstBegun; Own; OwnH; HeldRow; Prior; prior-sub; Begins; Before; shown-ext; before-up; before-grow; EarlyFor; early-sub; Leaves; BEx; lv-out; lv-end; Ann; ann-hot-end; End; end-hot; ev-undone; eh-u; exI-at; Bound; Rows; Outside)
+open import simultaneous.HeldBase using (EnvHeld; IH; Fresh; FirstBegun; Own; OwnH; HeldRow; Begins; Before; shown-ext; before-up;
+  before-grow; EarlyFor; early-sub; Leaves; BEx; lv-out; lv-end; Ann; ann-hot-end; End;
+  end-hot; ev-undone; eh-u; exI-at; Bound; Rows; Outside)
 open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.HeldConnect using (early-inst)

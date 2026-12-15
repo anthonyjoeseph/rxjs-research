@@ -81,7 +81,7 @@ open import simultaneous.HeldRead using (Rl; nameOf-rl)
 open import simultaneous.HeldScanned using (run-before)
 open import simultaneous.HeldJoin using (cnt-begin)
 open import simultaneous.HeldKeep using (spent-on) renaming (Named to NamedRows)
-open import denotation.Laws.Modulus using (≺-absurd; ≺→≼; ≼-≺-≺; ≺-≼-≺; ≺-trans; ≺-ext)
+open import denotation.Laws.Modulus using (≺-absurd; ≺→≼; ≼-≺-≺; ≺-≼-≺)
 import Data.Nat as ℕ
 import Data.Nat.Properties as ℕP
 open import Data.Nat using () renaming (_≟_ to _ℕ≟_)

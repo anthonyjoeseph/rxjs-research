@@ -9,7 +9,7 @@ module simultaneous.FlatSends where
 
 open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.List.Properties using (++-assoc)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻; ∈-∃++)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻)
 open import Data.Unit using (tt)
 open import Data.Product using (Σ; _×_)
 open import Data.Sum using ([_,_]′; _⊎_)

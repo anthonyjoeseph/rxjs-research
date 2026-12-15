@@ -94,7 +94,7 @@ open import simultaneous.DenRows using (scan-out)
 open import Data.Bool using (T; not)
 open import denotation.Read using (Run)
 import denotation.Read as Run
-open import Data.Bool using (Bool; true)
+open import Data.Bool using (Bool)
 open import denotation.Position using (Path; Label)
 open import simultaneous.ReaderMoves using (off-plain)
 open import denotation.EmissionSet using (InE; at-end; at-out; on-out)

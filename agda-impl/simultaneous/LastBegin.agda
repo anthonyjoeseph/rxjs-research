@@ -18,7 +18,7 @@ import Data.List.Relation.Unary.All as All
 open import Data.List.Relation.Unary.All.Properties using (¬Any⇒All¬)
 open import Data.List.Relation.Unary.Any using (Any; here; there; any?)
 import Data.List.Relation.Unary.Any as Any
-open import Data.Nat using (ℕ; suc)
+open import Data.Nat using (suc)
 open import Data.Nat.Properties using (0≢1+n)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)

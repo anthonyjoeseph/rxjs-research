@@ -39,7 +39,9 @@ open import denotation.Read using (Visible)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; end; _≼_; _≺_; enter; Den; hot; ⟦_⟧; Proper; LaneOf; Ended; After; Truncate;
   module Joining; module Bounded; module Switch; module Exhaust; module Connecting)
 open import denotation.Laws.Modulus using (≼-or-≻; ≼-≺-≺; ≺-irrefl; ≺→≼; ≺-ext)
-open import denotation.Laws.Worlds using (W; W⁼; step; timer; join; here; inW; ⊑-trans; Plain; plain-ix; Real; Ok; Lawful; InvAt; InvD; Hots; _⊑_; ⊑-refl; ⊑-≼; ⊑-snoc⁺; PinBy; ⊑-inside; nest⁼; nest-in; narrow⁼; widen⁼; world-after; real-init; ok-step; real-snoc; anc-lead; anc-trans; world-anc; world-anc⁼; ⊕-injˡ; ⊕-injʳ; step≢root)
+open import denotation.Laws.Worlds using (W; W⁼; step; here; inW; ⊑-trans; Plain; plain-ix; Real; Ok; Lawful; InvAt; InvD; Hots; _⊑_;
+  ⊑-refl; ⊑-≼; ⊑-snoc⁺; PinBy; ⊑-inside; nest⁼; nest-in; narrow⁼; widen⁼; world-after;
+  real-init; ok-step; real-snoc; anc-lead; anc-trans; world-anc; world-anc⁼; ⊕-injˡ; ⊕-injʳ)
 open import denotation.Laws using (inv-⟦⟧; good-cons)
 open import denotation.Laws.HotInv using (lawful-hot)
 open import denotation.Laws.HotBelow using (w-down)

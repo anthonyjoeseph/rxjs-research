@@ -73,7 +73,7 @@ open import simultaneous.LiveRuns using (pre-noend)
 open import denotation.Read using (Visible; cursor)
 import denotation.Read as Rd
 import simultaneous.Layers as Layers
-open import simultaneous.Relabel using (RowsAt; cntAt; splitAt; memAt; rowAt⁻; same-mark)
+open import simultaneous.Relabel using (RowsAt; cntAt; splitAt; memAt; same-mark)
 open import simultaneous.Shut using (r₀)
 open import denotation.Position using (Label)
 open import denotation.Laws.Worlds using (full; notT; _⊑_; inside-⊑)
