@@ -263,16 +263,6 @@ bodies, or a row whose creator chain is cut unlike its image's.
 Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
 `scan-order`, `take-order`, `defer-order`.
 
-#### THE READERS ECHO
-
-Each lane echoes the binders at its subscription. Open: a lane row is a
-plain row at its subscription or a row of its program (`lane-from`),
-through the lane wrapper; and a plain row there fits wherever the outer
-value's does (`lane-start`). Settled by those proofs, or a lane row of
-neither kind.
-
-Members: `lane-from`, `lane-start`.
-
 #### THE BATCH RANK
 
 Untried, batcher-only: the batcher keeps the elaborated run's instants,

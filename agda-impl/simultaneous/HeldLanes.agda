@@ -239,10 +239,11 @@ module CombLanes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   R-from : ∀ {k e} → Truncate (RV.Join op) k e → R k e
   R-from = real-from m op (λ a → laneˢ (g a)) (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) (p₀₀ ⊕ [ ix 1 ])
 
-  private
-    q₀≺σ₁ : ∀ {o₁ e} → σ₁ o₁ e → (p₀₀ ⊕ [ ix 1 ]) ≺ o₁
-    q₀≺σ₁ {o₁} σo = ≺-trans {p₀₀ ⊕ [ ix 1 ]} {p₀ ⊕ [ ix 1 ]} {o₁} q₀≺s₂ (≺-trans {p₀ ⊕ [ ix 1 ]} {c ⊕ [ ix 1 ]} {o₁} s₂≺c₁ (σ₁-after σo))
+  -- The outer's rows lie past the lanes' outer's subscription.
+  q₀≺σ₁ : ∀ {o₁ e} → σ₁ o₁ e → (p₀₀ ⊕ [ ix 1 ]) ≺ o₁
+  q₀≺σ₁ {o₁} σo = ≺-trans {p₀₀ ⊕ [ ix 1 ]} {p₀ ⊕ [ ix 1 ]} {o₁} q₀≺s₂ (≺-trans {p₀ ⊕ [ ix 1 ]} {c ⊕ [ ix 1 ]} {o₁} s₂≺c₁ (σ₁-after σo))
 
+  private
     few-out : ∀ {o₁ x} → σ₁ o₁ (out x) → Few σ₁ o₁
     few-out {o₁} {x} σo = let (ks , h) = entered-few (ev m trig env₀) (c ⊕ [ ix 1 ]) {o₁} {out x} (λ {_} {_} → tt) (proj₁ σo) in ks , λ r lt → h (proj₁ r) lt
 

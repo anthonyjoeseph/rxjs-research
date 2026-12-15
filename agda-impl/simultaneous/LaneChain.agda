@@ -294,12 +294,39 @@ module Chains {A B H} (d : Den A) (f : A → Den B) (Id : InvD H d) (If : ∀ a 
                 ; chain = link (nth-val nj) (j , sj , (nj , stj) , ac) (j , sj , (nj , stj) , ac) (ins , rt) (Base.chain B′)
                 ; x₁ = Base.x₁ B′ ; l₁ = Base.l₁ B′ ; sub₁ = Base.sub₁ B′ ; before₁ = Base.before₁ B′ }
 
+    -- A QUEUED LANE STARTS AT THE END OF A LANE EARLIER IN THE QUEUE.
+    prev′ : ∀ i {q s a k e} → Sub i q s a → After (f a) s k e → ¬ s ≡ q ⊕ [ ix 1 ]
+          → Σ Pos λ q′ → Σ A λ a′ → Σ Pos λ c → Σ (O q′ (out a′)) λ x′ → Σ (Lane (mergeᶠ (just n)) q′ a′ c end) λ l′
+            → s ≡ c ⊕ [ ix 1 ] × proj₁ l′ < i
+    prev′ i (_ , room _)    _ nq = ⊥-elim (nq refl)
+    prev′ i (_ , freed _ _) _ nq = ⊥-elim (nq refl)
+    prev′ i (ni , queued {c} n≤i qc kc kl nk) r _ with kth-lane i kc
+    ... | ending {j} j<i (qj , aj , sj , nj , stj , ac) refl = qj , aj , c , nth-val nj , (j , sj , (nj , stj) , ac) , refl , j<i
+
   -- A LANE NOT AT ITS VALUE'S `ix 1` WAS QUEUED DOWN A CHAIN FROM A BASE.
   base : ∀ op {q a k e} (x : O q (out a)) (l : Lane op q a k e) → ¬ subOf op x l ≡ q ⊕ [ ix 1 ] → Base op (subOf op x l)
   base (mergeᶠ nothing)  x l nq = ⊥-elim (nq refl)
   base switchᶠ           x l nq = ⊥-elim (nq refl)
   base exhaustᶠ          x l nq = ⊥-elim (nq refl)
   base (mergeᶠ (just n)) x (i , s , sb , r) nq = Down.go n i (<-wellFounded i) sb r nq
+
+  -- A lane's place in its bounded merge's queue; any other operator's
+  -- lanes are all first.
+  rank : ∀ op {q a k e} → Lane op q a k e → ℕ
+  rank (mergeᶠ (just n)) l = proj₁ l
+  rank (mergeᶠ nothing)  _ = 0
+  rank switchᶠ           _ = 0
+  rank exhaustᶠ          _ = 0
+
+  -- A LANE NOT AT ITS VALUE'S `ix 1` STARTS AT THE END OF A LANE EARLIER
+  -- IN THE QUEUE.
+  prev : ∀ op {q a k e} (x : O q (out a)) (l : Lane op q a k e) → ¬ subOf op x l ≡ q ⊕ [ ix 1 ]
+       → Σ Pos λ q′ → Σ A λ a′ → Σ Pos λ c → Σ (O q′ (out a′)) λ x′ → Σ (Lane op q′ a′ c end) λ l′
+         → subOf op x l ≡ c ⊕ [ ix 1 ] × rank op l′ < rank op l
+  prev (mergeᶠ nothing)  x l nq = ⊥-elim (nq refl)
+  prev switchᶠ           x l nq = ⊥-elim (nq refl)
+  prev exhaustᶠ          x l nq = ⊥-elim (nq refl)
+  prev (mergeᶠ (just n)) x (i , s , sb , r) nq = Down.prev′ n i sb r nq
 
   -- A lane's subscription lies in the merge's world.
   sub-world : ∀ op {q a k e} (x : O q (out a)) (l : Lane op q a k e) → W H p (subOf op x l)

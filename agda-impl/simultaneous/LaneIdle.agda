@@ -323,7 +323,7 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
     rows-vis : ∀ {q v} → Mg q (out v) → HR.Rd q (out v) ⊎ ((∀ r → count r v ≡ r) × (∀ {e′} → HR.Rd q e′ → ⊥))
     rows-vis r with lane-vis ρ₄ (f a) env₂ m (λ {t} → pu a {t}) s r
     ... | inj₁ h          = inj₁ h
-    ... | inj₂ (ly , sv) = inj₂ (proj₁ sv , λ rd → hot-lab rd ly)
+    ... | inj₂ (ly , sv , _) = inj₂ (proj₁ sv , λ rd → hot-lab rd ly)
 
     -- THE SHARE'S END RUNS THE `laneDone`, IN ITS INSTANT.
     share-done : ∀ {e} → Sh e end → ¬ ¬ (Σ Pos λ f′ → Σ (IE B) λ v → Mg f′ (out v) × T (not (undone v)) × instant f′ ≡ instant e)
@@ -470,7 +470,7 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
       rows-carried : ∀ {q v} → Mg q (out v) → Carried (out v) → HR.Rd q (out v)
       rows-carried r c with lane-vis ρ₄ (f a) env₂ m (λ {t} → pu a {t}) s r
       ... | inj₁ h       = h
-      ... | inj₂ (_ , sv) = ⊥-elim (proj₂ sv c)
+      ... | inj₂ (_ , sv , _) = ⊥-elim (proj₂ sv c)
 
     -- THE PROGRAM'S BURST LIES IN THE LANE'S, read where the frame reads it.
     sync-s₁ : ∀ {y} → Sync C0.s₁ y → Sync s y
