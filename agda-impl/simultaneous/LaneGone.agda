@@ -349,12 +349,9 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   ...   | same = unflat (IAn J) fa aE fE (zs , eq)
 
   -- A row of the run before a row of a prefix lies in the prefix.
-  in-prefix : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {yD eD} → (yD , eD) ∈ rx₀ → ∀ {u} → u ∈ rx₀ ++ rest → proj₁ u ≺ yD → u ∈ rx₀
-  in-prefix rx₀ {rest} mx {yD} yi {u} i uy with ∈-++⁻ rx₀ i
-  ... | inj₁ i′ = i′
-  ... | inj₂ i′ with ∈-∃++ i′
-  ...   | a , b , refl = ⊥-elim (≺-irrefl {yD} (≺-trans {yD} {proj₁ u} {yD}
-            (met-before (rx₀ ++ a) (subst (Met M) (sym (++-assoc rx₀ a (u ∷ b))) mx) (∈-++⁺ˡ yi)) uy))
+  in-before : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {yD eD} → (yD , eD) ∈ rx₀ → ∀ {u} → u ∈ rx₀ ++ rest → proj₁ u ≺ yD → u ∈ rx₀
+  in-before rx₀ {rest} mx yi i uy with ∈-∃++ yi
+  ... | a , b , refl = ∈-++⁺ˡ (in-prefix a (subst (Met M) (++-assoc a _ rest) mx) (subst (_ ∈_) (++-assoc a _ rest) i) uy)
 
   -- Rows of one binder, one under the other, are one row.
   same-row : ∀ {X} (j : X ∈ Γ) {u v e e′} → Ann (EnvHeld.bound eh j) u e → Ann (EnvHeld.bound eh j) v e′ → u ⊑ v → e ≡ e′
@@ -382,7 +379,7 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   -- past it not holding the instant: the last report there is the begin's
   -- or a later one, and the prefix holds what it holds (`last-holds`).
   dry-reported : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z e₀} → (Z , e₀) ∈ rest → ∀ {n} → Dry (St rx₀) n
-               → ∀ {X} (j : X ∈ Γ) {yf af} → proj₂ af ≡ just (instEmit (mark begin) n)
+               → ∀ {X} (j : X ∈ Γ) {yf} {af : AIE X} → proj₂ af ≡ just (instEmit (mark begin) n)
                → (yf ⊕ [ sub (Jt j Tt) ] , Tr (pos j) (routes-past af)) ∈ rx₀
                → (∀ {y″ r″} → (y″ , Tr (pos j) r″) ∈ rx₀ → (yf ⊕ [ sub (Jt j Tt) ]) ≺ y″ → holds n r″ ≡ true) → ⊥
   dry-reported rx₀ {rest} mx zi {n} d j {yf} {af} fb fin later with last-of (pos j) rx₀ fin
@@ -545,7 +542,7 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                    (past-sub {yf} {yf ⊕ [ sub (Jt Js Tt) ]} {yE} ([ sub (Jt Js Tt) ] , refl) (≺→≼ {yf} {yE} fE) (off-end Js fa J w aE iE fE))
                    ey
       in begin-shown Js fa (jt-late Js mZ (trans ify (trans ibE iEZ)) nx) (proj₂ (pre-out rx₀ mx zi yi)) rep≺ λ mrep →
-           κ (yf , _ , fa , refl , fyb , in-prefix rx₀ mx yi (run-has (InvAt.func I-M) mx mrep tt tt (≺→≼ {_} {yD} rep≺) (∈-++⁺ˡ yi)) rep≺)
+           κ (yf , _ , fa , refl , fyb , in-before rx₀ mx yi (run-has (InvAt.func I-M) mx mrep tt tt (≺→≼ {_} {yD} rep≺) (∈-++⁺ˡ yi)) rep≺)
     where
       mZ = proj₁ (run-row∈ mx (∈-++⁺ʳ rx₀ zi))
 
@@ -664,7 +661,7 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       lq : ∀ {u wb} (le : LaneEmit Q u (instEmit (mark begin) n)) → proj₁ u ≡ wb ⊕ [ sub LS.J ] → wb ≡ proj₁ (proj₂ le)
       lq (_ , _ , _ , refl , _) uq = ⊕-injˡ _ _ (sym uq)
 
-      out≢end : ∀ {a} → _≡_ {A = Ev (AIE _)} (out a) end → ⊥
+      out≢end : ∀ {Y} {a} → _≡_ {A = Ev (AIE Y)} (out a) end → ⊥
       out≢end ()
 
       kept : Begins eh (sub-at xo l) (RV.Lane op Q a′) y (out x) h → ⊥
@@ -699,17 +696,20 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
               ...   | inj₁ lt′ = ⊥-elim (before-h lt′)
               ...   | inj₂ e   = ⊥-elim (off-lane lb (subst (wb ⊑_) e (⊑-refl wb)))
 
-              late : ∀ {X} (j : X ∈ Γ) {x′} → LateRow eh (sub-at xo l) j x′ → x′ ⊑ wb → ⊥
-              late j {x′} (a , ax , va , yb , r , ab , np) x′w =
+              late-x : ∀ {X} (j : X ∈ Γ) {x′} → LateRow eh (sub-at xo l) j x′ → x′ ⊑ wb → ⊥
+              late-x {X} j {x′} (a , ax , va , yb , r , ab , np) x′w =
                 begin-shown j ab jy (proj₂ (pre-out rx₀ mx zi yi)) tyd λ mrep →
                   dry-reported rx₀ mx zi d j fb
-                    (in-prefix rx₀ mx yi (run-has (InvAt.func I-M) mx mrep tt tt (≺→≼ {t} {yd} tyd) (∈-++⁺ˡ yi)) tyd) (later mrep)
+                    (in-before rx₀ mx yi (run-has (InvAt.func I-M) mx mrep tt tt (≺→≼ {t} {yd} tyd) (∈-++⁺ˡ yi)) tyd) (later mrep)
                 where
                   b : Bound _ _
                   b = EnvHeld.bound eh j
 
                   t : Pos
                   t = yb ⊕ [ sub (Jt j Tt) ]
+
+                  aB : AIE X
+                  aB = r , just (instEmit (mark begin) (nameOf x′))
 
                   xn : nameOf x′ ≡ n
                   xn = trans (sym (nameOf-rl {wb} {x′} x′w)) (trans (nameOf-rl {wb} {h} hw) hn)
@@ -748,7 +748,7 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                   ... | inj₁ lt′ = lt′
                   ... | inj₂ e   = ⊥-elim (out≢end (InvAt.func (IAn j) ax (subst (λ v → Ann b v end) (sym e) aE)))
 
-                  later : M t (Tr (pos j) (routes-past (r , just (instEmit (mark begin) (nameOf x′)))))
+                  later : M t (Tr (pos j) (routes-past aB))
                         → ∀ {y″ r″} → (y″ , Tr (pos j) r″) ∈ rx₀ → t ≺ y″ → holds n r″ ≡ true
                   later mrep {y″} y∈′ fy with track-row (proj₁ (run-row∈ (run-prefix rx₀ mx) y∈′))
                   ... | inj₂ (_ , dp′) =
@@ -757,17 +757,17 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                     where
                       early-j : ∀ zs {k} → Proper (Ann b) k end → (Jt j Td ⊕ zs) ≺ k
                       early-j with track-row mrep
-                      ... | inj₂ (z , _) = ⊥-elim (proj₂ (holds-at {nameOf x′} {routes-past (r , just (instEmit (mark begin) (nameOf x′)))}
-                                                             (begin-holds (r , just (instEmit (mark begin) (nameOf x′))) refl)) z)
+                      ... | inj₂ (z , _) = ⊥-elim (proj₂ (holds-at {nameOf x′} {routes-past aB}
+                                                             (begin-holds aB refl)) z)
                       ... | inj₁ Rp@(record { j = j″ ; idx = idx }) with pos-inj j″ j idx
                       ...   | same = ReportPast.past Rp
                   ... | inj₁ record { j = j″ ; idx = idx ; ya = ya ; a = a″ ; ann = ann ; held = held ; sits = refl ; spot = refl } with pos-inj j″ j idx
                   ...   | same = subst (λ r′ → holds n r′ ≡ true) (sym held)
-                                   (count-between j ab (begin-holds (r , just (instEmit (mark begin) (nameOf x′))) fb) ann
+                                   (count-between j ab (begin-holds aB fb) ann
                                       (report-past j ab ann fy) (upto ann (pre y∈′)) ax va (root-inj {Z} {x′} (trans nq (sym xn))) nq nx)
 
               late-b : ShownBy eh (sub-at xo l) wb → ⊥
-              late-b (x′ , bx , x′w) = binders {P = λ z → z ⊑ wb → ⊥} Γ (LateRow eh (sub-at xo l)) late bx x′w
+              late-b (x′ , bx , x′w) = binders {P = λ z → z ⊑ wb → ⊥} Γ (LateRow eh (sub-at xo l)) late-x bx x′w
 
       owns : LRow x → ⊥
       owns (l-shuts sx) = lane-own-shuts xo l Js (end-at eh Js aH) w lt hz ry sx l (λ e → nx′ (bex-cs (EnvHeld.bound eh Js) e)) kept

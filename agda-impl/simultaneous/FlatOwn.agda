@@ -70,7 +70,6 @@ open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; IH; Ann; Ow
   module Binds; Before; before-past; shown-ext; binders; LateRow; Vis; KeptTo)
 open import Data.Bool.Properties using (T?)
 open import denotation.Position using (_<ᵖ_)
-open import simultaneous.Layers using (to≺; from≺)
 open import simultaneous.OwnKit using (drop-sub; root-mid)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; react; combined; opening)
@@ -148,11 +147,12 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
     off : ∀ zs → Nl.¬ Z ⊑ (P ⊕ zs)
     off = off-Pʰ u-hot w lt
 
-  -- AN OUTER BEGIN BEFORE A BINDER'S END, OF THE INSTANT OF THE SCAN'S
-  -- SOURCE'S END, IS SHOWN BEFORE THAT END: the closer's `outerDone`,
-  -- before the end, follows every outer row's showing.
+  -- AN OUTER BEGIN BEFORE A BINDER'S END, or below a row joined late, OF
+  -- THE INSTANT OF THE SCAN'S SOURCE'S END, IS SHOWN BEFORE THAT END: the
+  -- closer's `outerDone`, before the end, follows every outer row's
+  -- showing.
   shown-end : ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h → (F : Foot Js h)
-            → ∀ {yb nb q} → σ₁ yb (out (instEmit (mark begin) nb)) → nb ≡ nameOf q → yb ≺ h → (Foot.Z F) ⊑ q → M q end
+            → ∀ {yb nb q} → σ₁ yb (out (instEmit (mark begin) nb)) → nb ≡ nameOf q → Before eh p h yb → (Foot.Z F) ⊑ q → M q end
             → (M (yb ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , instEmit (mark begin) nb)))) → KeptAt (yb ⊕ [ sub OS.J ]) q)
             → Nl.¬ Nl.¬ Began h q
   shown-end Js {h} E F {yb} {q = q} σyb nq ybh hz mq kq κ =
@@ -166,7 +166,8 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
         let mb = shown-at (toM mo) (pn refl) in
         κ ( yb ⊕ [ sub OS.J ] , outerB
           , subst (λ x → M (yb ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , instEmit (mark begin) x))))) nq mb
-          , ≼-≺-≺ {yb ⊕ [ sub OS.J ]} {z} {q} bz zq , inj₁ (past-sub (⊑-snoc⁺ yb) (≺→≼ {yb} {h} ybh) (off-σ₁ σyb (End.K E) (End.ends E))) , kq mb)) ]′
+          , ≼-≺-≺ {yb ⊕ [ sub OS.J ]} {z} {q} bz zq
+          , before-past eh {p} {h} {yb} [ sub OS.J ] (λ lt → past-sub (⊑-snoc⁺ yb) (≺→≼ {yb} {h} lt) (off-σ₁ σyb (End.K E) (End.ends E))) ybh , kq mb)) ]′
     (done-before-end mq)
 
   -- A lane row lies under no binder row.
@@ -198,7 +199,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
     in outer-shown σyb (mq′ mq) (mono-o σyb σy₀ (≺→≼ {yb} {y₀} yby₀)) λ (_ , _ , mo , _ , _ , pn) →
     κ ( yb ⊕ [ sub OS.J ] , outerB
       , subst (λ z → M (yb ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , instEmit (mark begin) z))))) (sym (nameOf-rl (⊑-snoc⁺ y₀))) (shown-at (toM mo) (pn refl))
-      , OS.mono σyb σy₀ yby₀ , before-past eh [ sub OS.J ] (λ lt → past-sub (⊑-snoc⁺ yb) (≺→≼ {yb} {h} lt) (off-σ₁ σyb (End.K E) (End.ends E))) ybh
+      , OS.mono σyb σy₀ yby₀ , before-past eh {p} {h} {yb} [ sub OS.J ] (λ lt → past-sub (⊑-snoc⁺ yb) (≺→≼ {yb} {h} lt) (off-σ₁ σyb (End.K E) (End.ends E))) ybh
       , outer-kept σy₀ kp (shown-at (toM mo) (pn refl)) mq)
 
   -- NO ROW UNDER A JOIN OF A HOT ROW IS READ OFF A BINDER'S ROW BY A
@@ -251,7 +252,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
     in outer-shown σyb (mq′ mq) (≺→≼ {yb ⊕ [ sub OS.J ]} {y ⊕ [ sub LS.J ]} bz) λ (_ , _ , mo , _ , _ , pn) →
     κ ( yb ⊕ [ sub OS.J ] , outerB
       , subst (λ z → M (yb ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , instEmit (mark begin) z))))) (cong nm rq) (shown-at (toM mo) (pn refl))
-      , bz , before-past eh [ sub OS.J ] (λ lt → past-sub (⊑-snoc⁺ yb) (≺→≼ {yb} {h} lt) (off-σ₁ σyb (End.K E) (End.ends E))) ybh
+      , bz , before-past eh {p} {h} {yb} [ sub OS.J ] (λ lt → past-sub (⊑-snoc⁺ yb) (≺→≼ {yb} {h} lt) (off-σ₁ σyb (End.K E) (End.ends E))) ybh
       , seat-kept σr kp (shown-at (toM mo) (pn refl)) xo l se (trans ry (sym (trans (seat-root xo l se) rr))) mq
           (λ {hh} {e′} bh w′ lt′ hy → no-hot (Foot.u-hot F) (Foot.w F) (Foot.lt F) hq hz (InvAt.real I-M mq) bh w′ lt′ (⊑-trans {hh ⊕ [ sub e′ ]} hy (⊑-snoc⁺ y))))
 
@@ -366,8 +367,8 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
     where
       k : ∀ {X} (j : X ∈ Γ) {z} → LateRow eh s′ j z → z ⊑ wb → ⊥
       k j {z} (a , ax , va , yj , r , ab , np) zw with T? (p <ᵖ yj)
-      ... | Nl.yes py = late j ax va ab np (to≺ p yj py) zw
-      ... | Nl.no ny  = fin (inj₂ (shown-ext eh [ sub LS.J ] (z , binder Γ (LateRow eh p) j (a , ax , va , yj , r , ab , λ lt → ny (from≺ p yj lt)) , zw)))
+      ... | Nl.yes py = late j ax va ab np py zw
+      ... | Nl.no ny  = fin (inj₂ (shown-ext eh {p} {wb} [ sub LS.J ] (z , binder Γ (LateRow eh p) j (a , ax , va , yj , r , ab , ny) , zw)))
 
   -- A LANE ROW WHOSE LANE BEGAN BELOW A ROW OF A BINDER THAT BEGAN THE
   -- INSTANT PAST THE FLATMAP'S SUBSCRIPTION AND BEFORE THE LANE'S FOLLOWS

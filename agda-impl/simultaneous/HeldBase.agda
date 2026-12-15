@@ -632,8 +632,8 @@ before-grow eh {s} {s′} le = before-map eh {s} {s′} λ j {yb} _ l → ≼-tr
 -- Below a begin before an end, before the end or below the same shown row.
 before-past : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) {s h w} zs
             → (w ≺ h → (w ⊕ zs) ≺ h) → Before eh s h w → Before eh s h (w ⊕ zs)
-before-past eh zs f (inj₁ lt) = inj₁ (f lt)
-before-past eh zs f (inj₂ sb) = inj₂ (shown-ext eh zs sb)
+before-past eh {s} zs f (inj₁ lt) = inj₁ (f lt)
+before-past eh {s} {w = w} zs f (inj₂ sb) = inj₂ (shown-ext eh {s} {w} zs sb)
 
 -- Joined late below a subscription's child, joined late by the
 -- subscription: no binder row lies in its world.
