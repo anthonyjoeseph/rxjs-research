@@ -489,7 +489,7 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
             → ∀ {rf} → Ann (EnvHeld.bound eh k) (yb ⊕ [ sub (AnnConn.sb (EnvHeld.bound eh k)) ]) (out (rf , just (instEmit (mark begin) (nameOf g₀))))
             → Jt k Tt ≺ (yb ⊕ [ sub (AnnConn.sb (EnvHeld.bound eh k)) ])
             → M ((yb ⊕ [ sub (AnnConn.sb (EnvHeld.bound eh k)) ]) ⊕ [ sub (Jt k Tt) ])
-                (Tr (pos k) (routes-past (rf , just (instEmit (mark begin) (nameOf g₀)))))
+                (Tr (pos k) (routes-past {Y} (rf , just (instEmit (mark begin) (nameOf g₀)))))
             → Holding ((yb ⊕ [ sub (AnnConn.sb (EnvHeld.bound eh k)) ]) ⊕ [ sub (Jt k Tt) ]) q
   held-from {Y} k {g} {q} at-g end-q {g₀} {e} {yb} gg nq sg lv sy ybg kt mtr {rf} af jy mt rx₀ {rest} mx (_ , ti) {e₀} qi at dr =
     no-true (trans (sym (last-holds op rx₀ free hn (proj₂ L))) dr)
@@ -741,18 +741,18 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       ... | Nl.yes ih = nx (exI-root (root-h (inside-⊑ c′ h ih)) (End.clear E ci (inside-⊑ c′ h ih)))
         where
           root-h : c′ ⊑ h → rootOf h ≡ rootOf r
-          root-h (zs , eq) = trans (sym (cong rootOf eq)) (trans (rootOf-ext c′ zs) (sym (proj₂ sy)))
+          root-h (zs , eq) = trans (cong rootOf eq) (trans (rootOf-ext c′ zs) (sym (proj₂ sy)))
       ... | Nl.no nh = κ (inj₂ (c′ , ci , sy , (λ ch → nh (⊑-inside ch)) , rh))
   ... | inj₁ hr≼ with ≼-split {h} {r} hr≼
   ...   | inj₂ refl = off-σ₁ʰ σr (end-hot eh E) (⊑-refl r)
-  ...   | inj₁ hr′ = outer-joined Js E hr ep′ w lt σr rr npr (ws , sym eq′) hr′ rg nx λ b → κ (inj₁ b)
+  ...   | inj₁ hr′ = outer-joined Js E hr ep′ w lt σr rr npr (ws , eq′) hr′ rg nx λ b → κ (inj₁ b)
     where
       g = HeldRow.g hr
       hg : h ⊑ (g ⊕ [ sub e₁ ])
       hg = ⊑-trans {h} (⊑-snoc⁺ h) (⊑-trans {h ⊕ [ sub (HeldRow.e₀ hr) ]} (HeldRow.under hr) (⊑-snoc⁺ g))
       zs = proj₁ hg
-      ws = proj₁ (between zs hr′ (subst (r ≺_) (sym (proj₂ hg)) rg))
-      eq′ = proj₂ (between zs hr′ (subst (r ≺_) (sym (proj₂ hg)) rg))
+      ws = proj₁ (between {h} {r} zs hr′ (subst (r ≺_) (proj₂ hg) rg))
+      eq′ = proj₂ (between {h} {r} zs hr′ (subst (r ≺_) (proj₂ hg) rg))
 
   -- NO OUTER VALUE LIES UNDER A BEGIN OF A HELD ROW'S SOURCE: under the
   -- begin lies only what its kind fits (`echo-sort`).
@@ -795,11 +795,11 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
           over uy with ≼-split {yb} {z} ybz
           ... | inj₂ refl = rzz
           ... | inj₁ lt′  =
-            let (ws , eq) = between (proj₁ rzz) (≺-trans {r} {u} {yb} (≺-ext r []) uy) (subst (yb ≺_) (sym (proj₂ rzz)) lt′)
-            in ws , sym eq
+            let (ws , eq) = between (proj₁ rzz) (≺-trans {r} {u} {yb} (≺-ext r []) uy) (subst (yb ≺_) (proj₂ rzz) lt′)
+            in ws , eq
 
       ny : Nl.¬ yb ⊑ u
-      ny yu′ = [ (λ yr → apart (inj₁ yr)) , (λ eq → apart (inj₂ ([ sub OS.J ] , sym eq))) ]′ (⊑-snoc r yu′)
+      ny yu′ = [ (λ yr → apart (inj₁ yr)) , (λ eq → apart (inj₂ ([ sub OS.J ] , eq))) ]′ (⊑-snoc r yu′)
 
   -- NO BEGIN OF A HELD ROW'S SOURCE LIES IN A LISTED BURST OVER THE
   -- FLATMAP'S SUBSCRIPTION, past it: a listed burst is a subscription's,
@@ -827,15 +827,15 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       cr = inside-⊑ c′ r (proj₁ sy′)
 
       cp : c′ ⊑ p
-      cp = let (ws , eq) = between (proj₁ cr) (proj₁ (proj₂ fr) ci) (subst (p ≺_) (sym (proj₂ cr)) (p≺σ₁ σr)) in ws , sym eq
+      cp = let (ws , eq) = between (proj₁ cr) (proj₁ (proj₂ fr) ci) (subst (p ≺_) (proj₂ cr) (p≺σ₁ σr)) in ws , eq
 
       cy : ∀ zs → Nl.¬ ((S ⊕ zs) ≺ yb) → c′ ⊑ yb
       cy zs nz with ≼-split {yb} {S ⊕ zs} ([ (λ le → le) , (λ lt′ → ⊥-elim (nz lt′)) ]′ (≼-or-≻ yb (S ⊕ zs)))
       ... | inj₂ refl = ⊑-trans {c′} cr (⊑-trans {r} rS (zs , refl))
       ... | inj₁ lt′  =
         let cS = ⊑-trans {c′} cr (⊑-trans {r} rS (zs , refl))
-            (ws , eq) = between (proj₁ cS) (≼-≺-≺ {c′} {p} {yb} (⊑-≼ cp) pyb) (subst (yb ≺_) (sym (proj₂ cS)) lt′)
-        in ws , sym eq
+            (ws , eq) = between (proj₁ cS) (≼-≺-≺ {c′} {p} {yb} (⊑-≼ cp) pyb) (subst (yb ≺_) (proj₂ cS) lt′)
+        in ws , eq
 
   -- A LATE LANE SEATED AT AN OUTER VALUE, ITS ROW UNDER A JOIN OF A HELD
   -- ROW, COMES PAST A BEGIN OF ITS INSTANT THE FLATMAP KEEPS TO THE
@@ -895,7 +895,7 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
            , (λ lt′ → lt′) ]′ (≼-or-≻ Z r)
 
       npr : Nl.¬ p ⊑ r
-      npr pr = np λ zs → let (ws , eq) = ⊑-trans {p} pr (⊑-trans {r} rs (zs , refl)) in subst (_≺ yb) eq (py ws)
+      npr pr = np λ zs → let (ws , eq) = ⊑-trans {p} pr (⊑-trans {r} rs (zs , refl)) in subst (_≺ yb) (sym eq) (py ws)
 
       nr : Nl.¬ r ⊑ y₀
       nr ry = [ (λ rZ′ → [ off-σ₁ʰ σr (HeldRow.g-hot hr) , (λ eq → ≺-irrefl {r} (subst (r ≺_) (sym eq) rZ)) ]′ (⊑-snoc g rZ′))
@@ -1048,10 +1048,10 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       nx₀ e = nx (exI-ext [ sub LS.J ] e)
       ry-sub : rootOf y₀ ≡ rootOf (sub-at xo l)
       ry-sub = lane-root xo l σy₀ ry₀
-      own : EarlyFor hr (sub-at xo l) → LRow x → Nl.¬ Nl.¬ LaneOwn xo h y₀ (out x)
+      own : EarlyFor hr (sub-at xo l) → LRow x → Nl.¬ Nl.¬ LaneOwn xo (sub-at xo l) h y₀ (out x)
       own ea (l-shuts sx′) = lane-own-shuts-h xo l Js E hr (p-sub xo l) ea w′ lt hz₀ ry-sub sx′ l nx₀
       own ea l-end         = lane-own-done-h xo l Js E hr (p-sub xo l) ea w′ lt hz₀ ry-sub l nx₀
-      own-end : (ae : Ann (EnvHeld.bound eh (HeldRow.k hr)) (HeldRow.g hr) end) → LRow x → Nl.¬ Nl.¬ LaneOwn xo (HeldRow.g hr) y₀ (out x)
+      own-end : (ae : Ann (EnvHeld.bound eh (HeldRow.k hr)) (HeldRow.g hr) end) → LRow x → Nl.¬ Nl.¬ LaneOwn xo (sub-at xo l) (HeldRow.g hr) y₀ (out x)
       own-end ae (l-shuts sx′) = lane-own-shuts xo l Js (held-end E hr ae) w′ lt hz₀ ry-sub sx′ l nx₀
       own-end ae l-end         = lane-own-done xo l Js (held-end E hr ae) w′ lt hz₀ ry-sub l nx₀
 
