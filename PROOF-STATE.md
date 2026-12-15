@@ -26,26 +26,16 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-#### THE NEW BINDER'S COVER
-
-A body row under a held row's join, covered only by the connect's own
-source binder, is the connect's to own (`here-cover`). Suspected false:
-that binder began the instant before the end and holds it through, but
-no scan outside the connect watches it, and the body need show no begin
-of the instant. Settled by such a program splitting an instant in real
-rxjs (a semantics question), or a body begin shown before the end.
-
-Members: `here-cover`.
-
 #### THE LANE PAST THE END
 
 A lane's begin kept up to an older binder's end stays kept up to its row
-reading that end (`joined-kept`); a lane subscribed late leaves the
-scan's prefix past the end's drop holding the instant (`joined-late`).
-Untried. Open past the end: an older binder completing may unpark a
-flatMap inside the lane ahead of the late stream, and a cover by the
-dropped binder itself holds nothing past its drop. Settled by tracing
-the lane's count across the end.
+reading that end (`joined-kept`); a lane with no such begin leaves the
+scan holding the instant past the end's drop (`joined-late`). The late
+cover is always the ending binder itself (`end-cover`), so `joined-late`
+carries the whole late case, and no binder it names outlives the drop.
+Settled by a cover whose end lies past the end, or the lane's own begin
+before the end, kept; refuted by a late lane whose first begin follows
+the drop.
 
 Members: `joined-kept`, `joined-late`.
 

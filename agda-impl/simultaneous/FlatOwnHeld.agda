@@ -20,7 +20,7 @@ open import simultaneous.IdleAt using (module SrcLaws)
 open import simultaneous.HeldRead using (module AnnConn; nameOf-rl)
 open import simultaneous.HeldBack using (src-ann)
 open import simultaneous.EndCover using (some-at)
-open import Data.List.Relation.Unary.Any using (here; there)
+open import Data.List.Relation.Unary.Any using (here)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ)
 open import simultaneous.FlatKept using (module KeptComb)
 open import Data.List.Relation.Unary.All using (_∷_)
@@ -58,8 +58,10 @@ open import simultaneous.FlatOwnEnd using (module OwnEnd)
 open import simultaneous.TrackShows using (pos)
 open import simultaneous.InstEmit using (instEmit; mark; begin; value)
 open import simultaneous.FlatBegun using (module CombBegun)
-open import simultaneous.HeldBase using (EnvHeld; KeptTo; Fresh; FirstBegun; IH; Ann; Own; OwnH; HeldRow; BEx; binder; module Binds; Prior; Leaves;
-  lv-out; lv-end; Some; LateCover; RowHolds; Bound; Rows; Binders; Fits; f-skip; f-pin; f-begin; f-mark; FitsS; s-skip; s-pin; s-begin; s-mark; Outer; outer-ind; echo-of; echo-sort; Off)
+open import simultaneous.HeldBase using (EnvHeld; KeptTo; Fresh; FirstBegun; IH; Ann; Own; OwnH; HeldRow; BEx; binder; module Binds;
+  Prior; Leaves; lv-out; lv-end; LateCover; RowHolds; Bound; Rows; Binders; Fits; f-skip;
+  f-pin; f-begin; f-mark; FitsS; s-skip; s-pin; s-begin; s-mark; Outer; outer-ind; echo-of;
+  echo-sort; Off)
 open import simultaneous.BeginRead using (module BeginRead)
 open import simultaneous.FlatSends using (module CombSends)
 open import simultaneous.HeldRead using (Src; ann-row; ann-end; ann-just; ann-none; Rl; Rl-trans)

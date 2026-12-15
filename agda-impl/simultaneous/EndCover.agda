@@ -8,7 +8,7 @@
 
 module simultaneous.EndCover where
 
-open import Data.List using (List; []; _∷_; [_]; _++_)
+open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
@@ -21,25 +21,25 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
 import Relation.Nullary as Nl
 
-open import denotation.Position using (Pos; Path; root; _≟ᵖ_; ix; sub; _⊕_)
+open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
 open import denotation.Events using (Timeline; fresh; <ᵖ-apart)
-open import denotation.EmissionSet using (Den; DenEnv; Ev; out; end; skip; pin; _≺_; _≼_)
+open import denotation.EmissionSet using (Den; DenEnv; out; end; skip; pin; _≺_; _≼_)
 open import denotation.Laws.Worlds using (InvAt; ⊑-cmp; ⊑-≼; ⊕-identityʳ)
-open import denotation.Laws.Modulus using (≺-irrefl; ≼-≺-≺; ≺-≼-≺; ≼-or-≻; ≼-split)
+open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≼-or-≻; ≼-split)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; begin)
 open import simultaneous.Readings using (rootOf)
-open import simultaneous.Routed using (Held; ExI; Ex; atI; pastI; exI-root; ex-exI; nm; nameOf; c-end)
+open import simultaneous.Routed using (Held; ExI; atI; pastI; exI-root; ex-exI; nm; nameOf; c-end)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.HeldJoin using (cnt-begin)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.Layers using (run-row; to≺; from≺)
 open import simultaneous.HeldBase using (EnvHeld; Bound; Ann; BEx; LateCover; Some; RowHolds)
-open import simultaneous.HeldRead using (Src; s₀; ann-row; ann-end; ann-none; Rl; Rl-trans)
+open import simultaneous.HeldRead using (Src; ann-row; ann-end; ann-none; Rl; Rl-trans)
 open import simultaneous.HeldRead using (module AnnConn)
 open import simultaneous.HeldBack using (ann-proper; ann-last; src-ann; src-ann-end; module AnnRun)
 open import simultaneous.IdleAt using (module SrcLaws)
-open import simultaneous.AnnHolds using (v-end; holds-suc; unflat; module Holds)
+open import simultaneous.AnnHolds using (v-end; holds-suc; module Holds)
 open import simultaneous.ColdRuns using (beg-open)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; Routes; holds)
