@@ -179,12 +179,12 @@ cold-step {p = p} (step-end f)   ry = ⊥-elim (fresh-self (subst (CFresh p) (pr
 own-cold : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (c : Timeline A) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → OwnD eh (ev m (elab ρ (cold c)) env)
 own-cold m ρ c env cs eh p ok fr ep = own-below eh _ p ok λ x lv ry → cold-step (cold-rows m c env p x (leaves-vis lv)) ry
 
-own--- A COLD BEGINS ONLY AT A TIMER IT CREATES, past its subscription.
+-- A COLD BEGINS ONLY AT A TIMER IT CREATES, past its subscription.
 unlisted-cold : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (c : Timeline A) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → UnlistedD eh (ev m (elab ρ (cold c)) env)
 unlisted-cold m ρ c env cs eh p ok fr ep x {c′} L cy with beg-name (cold-rows m c env p x tt)
 ... | K , refl , _ , f = ≺-irrefl {p} (≺-≼-≺ {p} {c′} {p} (fresh-past (⊑-refl p) (subst (CFresh p) (instant-⊑ cy) f)) (listed-≼ eh fr L))
 
-held-cold : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (c : Timeline A) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → OwnHD eh (ev m (elab ρ (cold c)) env)
+own-held-cold : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (c : Timeline A) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → OwnHD eh (ev m (elab ρ (cold c)) env)
 own-held-cold m ρ c env cs eh p ok fr ep = own-below-h eh _ p ok λ x lv ry → cold-step (cold-rows m c env p x (leaves-vis lv)) ry
 
 held-cold : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (c : Timeline A) → IH m ρ (cold c)
