@@ -309,7 +309,7 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
       case subst (Met (Prog C0.s₁)) er mp of λ mp′ →
         ps₁ , ps₂ , k₀ , kb , mp′ , sym (trans (cong cnt eq₁) (cong (L.foldl count r₀) (values-mv HR.shift ps₁))) , ib
         , proj₁ (run-row mp′ (∈-++⁺ʳ (ps₁ ++ ps₂) (here refl))) , proj₁ (run-row mp′ (∈-++⁺ˡ (∈-++⁺ˡ ib))) , ey , eb
-        , λ i → subst (_ ∈_) (sym eq₁) (∈-map⁺ (mv HR.shift) i)
+        , λ {r} i → subst (_ ∈_) (sym eq₁) (∈-map⁺ (mv HR.shift) {x = r} i)
 
     -- A LANE RUN SHUT BACK TO NOTHING PAST A BEGIN, ON A VALUE OR A
     -- COMPLETION, IS ITS PROGRAM'S, one `sub` up.
