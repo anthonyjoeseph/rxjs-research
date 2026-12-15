@@ -14,7 +14,7 @@ open import Data.Bool using (true; false)
 open import simultaneous.LaneFirst using (module LaneFirst)
 open import simultaneous.TrackHeld using (module CombTrack; jt-⊑)
 open import simultaneous.HeldReal using (module CombReal)
-open import simultaneous.AnnHolds using (module Holds; between; unflat)
+open import simultaneous.AnnHolds using (module Holds; between; unflat; flat-past)
 open import simultaneous.HeldBase using (Vis; v-value; v-end)
 open import simultaneous.Layers using (run-row; to≺; from≺)
 open import simultaneous.IdleAt using (module SrcLaws)
@@ -76,7 +76,7 @@ open import simultaneous.HeldScanned using (run-before)
 open import simultaneous.InstEmit using (instEmit; mark; begin; value)
 open import simultaneous.FlatBegun using (module CombBegun)
 open import simultaneous.HeldBase using (EnvHeld; End; KeptTo; Fresh; FirstBegun; IH; Ann; Own; OwnH; HeldRow; BEx; binder; module Binds;
-  Prior; Leaves; lv-out; lv-end; EarlyFor; Bound; Rows; Binders; Fits; f-skip;
+  Prior; Before; ShownBy; Leaves; lv-out; lv-end; EarlyFor; Bound; Rows; Binders; Fits; f-skip;
   f-pin; f-begin; f-mark; FitsS; s-skip; s-pin; s-begin; s-mark; Outer; outer-ind; echo-of;
   echo-sort; Off; root-inst)
 open import simultaneous.BeginRead using (module BeginRead)
@@ -117,7 +117,7 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                 (TOH : OwnH eh (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ])) p) where
 
   open FlatHots m ρ op f s env p using (scanned; σ₁; σ₃; M; P; p₀₀)
-  open OwnComb m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ TO tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Foot; lane-owned; lane-root; queue-owned; module QueueAt; lane-end; queue-end)
+  open OwnComb m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ TO tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Foot; lane-owned; lane-root; queue-owned; module QueueAt; lane-end; queue-end; sub-before)
   open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (RO; module RV; sub-at; ro-row; ro-at; J≺ro; shown-at)
   open LaneDead m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (LRow; l-shuts; l-end; findJ; Quiet; q-mark; q-skip; q-pin; last-of)
   open CombFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lane-own-shuts-h; lane-own-done-h; lane-own-shuts; lane-own-done; LaneOwn; sub-past)
@@ -398,36 +398,45 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   Late hr S = Σ Pos λ g₀ → Σ (Ev (IE (HeldRow.X hr))) λ e → Σ Pos λ yb → g₀ ⊑ HeldRow.g hr × HeldRow.Sk hr g₀ e × Leaves e
             × HeldRow.Sk hr yb (out (instEmit (mark begin) (nameOf g₀))) × yb ≺ g₀ × KeptTo (HeldRow.Sk hr) yb g₀ e × Nl.¬ Prior S yb
 
+  -- A SUBSCRIPTION EARLY FOR A HELD ROW'S KEPT BEGINS BUT NOT FOR ITS END:
+  -- a leaving row's kept begin lies below a row of a binder the flatMap
+  -- joined late, not before the end.
+  Lapsed : ∀ {h} → HeldRow eh p h → Pos → Set
+  Lapsed {h} hr S = (Σ Pos λ g₀ → Σ (Ev (IE (HeldRow.X hr))) λ e → Σ Pos λ yb → g₀ ⊑ HeldRow.g hr × HeldRow.Sk hr g₀ e × Leaves e
+            × HeldRow.Sk hr yb (out (instEmit (mark begin) (nameOf g₀))) × yb ≺ g₀ × KeptTo (HeldRow.Sk hr) yb g₀ e × ShownBy eh p yb)
+    × (∀ {g₀ e yb} → g₀ ⊑ HeldRow.g hr → HeldRow.Sk hr g₀ e → Leaves e
+       → HeldRow.Sk hr yb (out (instEmit (mark begin) (nameOf g₀))) → yb ≺ g₀ → KeptTo (HeldRow.Sk hr) yb g₀ e → Prior S yb)
+    × Nl.¬ Prior S h
+
   -- A SUBSCRIPTION NOT EARLY FOR A HELD ROW A LANE LEAVES UNDER COMES
-  -- PAST A KEPT BEGIN: before them all, it would be before the leaving
-  -- row's (`held-leaf`, `HeldRow.owns`), and so before the end.
+  -- PAST A KEPT BEGIN, or is lapsed: before them all, it is before the
+  -- leaving row's (`held-leaf`, `HeldRow.owns`), and so before the end
+  -- unless that begin is shown below a row joined late.
   late-begin : ∀ {h} (hr : HeldRow eh p h)
              → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ HeldRow.g hr
              → ∀ {q x} → (HeldRow.g hr ⊕ [ sub e₁ ]) ⊑ q → rootOf q ≡ rootOf p → M q (out (just (inj₁ (laneB , x)))) → LRow x
-             → ∀ {S} → Nl.¬ EarlyFor hr S → Nl.¬ Nl.¬ Late hr S
+             → ∀ {S} → Nl.¬ EarlyFor hr S → Nl.¬ Nl.¬ (Late hr S ⊎ Lapsed hr S)
   late-begin {h} hr w lt hz rq mq lx {S} ne κ = ne (ph , py)
     where
       py : ∀ {g₀ e yb} → g₀ ⊑ HeldRow.g hr → HeldRow.Sk hr g₀ e → Leaves e
          → HeldRow.Sk hr yb (out (instEmit (mark begin) (nameOf g₀))) → yb ≺ g₀ → KeptTo (HeldRow.Sk hr) yb g₀ e → Prior S yb
       py {g₀} {e} {yb} gg sg lv sy ybg kt zs =
-        decidable-stable (T? ((S ⊕ zs) <ᵖ yb)) λ nz → κ (g₀ , e , yb , gg , sg , lv , sy , ybg , kt , λ pr → nz (pr zs))
+        decidable-stable (T? ((S ⊕ zs) <ᵖ yb)) λ nz → κ (inj₁ (g₀ , e , yb , gg , sg , lv , sy , ybg , kt , λ pr → nz (pr zs)))
 
       ph : Prior S h
       ph zs = decidable-stable (T? ((S ⊕ zs) <ᵖ h)) λ nz →
         held-leaf hr w lt hz rq mq lx λ (g₀ , e , gg , sg , lv) →
         HeldRow.owns hr gg sg lv λ (yb , sy , ybg , ybh , _ , kt) →
-        nz (≺-trans {S ⊕ zs} {yb} {h} (py gg sg lv sy ybg kt zs) ybh)
+        [ (λ yh → nz (≺-trans {S ⊕ zs} {yb} {h} (py gg sg lv sy ybg kt zs) yh))
+        , (λ sb → κ (inj₂ ((g₀ , e , yb , gg , sg , lv , sy , ybg , kt , sb) , py , λ pr → nz (pr zs))))
+        ]′ ybh
 
   -- A BEGIN OF A ROW'S INSTANT, BEFORE THE END, THE FLATMAP KEEPS TO A
   -- ROW AHEAD OF THE ROW AND PAST A POINT.
   KeptPast : Pos → Pos → Pos → Set
   KeptPast h yb q = Σ Pos λ qb → Σ Branch λ br → Σ Pos λ u → Σ (Maybe (Input B)) λ xu
-    → M qb (out (just (inj₁ (br , instEmit (mark begin) (nameOf q))))) × qb ≺ u × qb ≺ h × KeptAt qb u
+    → M qb (out (just (inj₁ (br , instEmit (mark begin) (nameOf q))))) × qb ≺ u × Before eh p h qb × KeptAt qb u
     × M u (out xu) × u ≺ q × nameOf u ≡ nameOf q × Prior yb u
-
-  -- Below a row of a flat set, before a later one not under it.
-  flat-past : ∀ {C} {X : EmissionSet C} {H z} → InvAt H z X → ∀ {u v e e′} → X u e → X v e′ → u ≺ v → ∀ zs → (u ⊕ zs) ≺ v
-  flat-past I {u} {v} xu xv uv zs = to≺ (u ⊕ zs) v (<ᵖ-apart u v zs (from≺ u v uv) λ ws eq → unflat I xu xv uv (ws , eq))
 
   -- A leaving row leaves the count as it was.
   steady : ∀ {X g₀} {e : Ev (IE X)} → Leaves e → ∀ c → from c [ (g₀ , e) ] ≡ c
@@ -701,6 +710,31 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                 → Nl.¬ Prior (sub-at xo l) yb
                 → Nl.¬ Nl.¬ KeptPast h yb (y₀ ⊕ [ sub LS.J ])
 
+  -- A LANE LAPSED FOR A HELD ROW FOLLOWS A BRANCH'S BEGIN BEFORE THE END:
+  -- subscribed past the end but before the held source's kept begins, one
+  -- of them below a row of a binder the flatMap joined late, the flatMap's
+  -- begin of the lane row's instant lies below that row too.
+  postulate
+    lane-lapsed : ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h → (hr : HeldRow eh p h)
+                → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ HeldRow.g hr
+                → ∀ {Q a y₀ x} (xo : RO Q (out a)) → RV.Runs op Q → (l : RV.Lane op Q a y₀ (out x)) → Nl.¬ RV.CutAt op Q y₀
+                → (HeldRow.g hr ⊕ [ sub e₁ ]) ⊑ y₀ → rootOf y₀ ≡ rootOf p → W⁼ BH (sub-at xo l) e₁
+                → σ₃ y₀ (out x) → M (y₀ ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x)))) → LRow x
+                → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) (y₀ ⊕ [ sub LS.J ])
+                → Lapsed hr (sub-at xo l) → Nl.¬ Nl.¬ Began h (y₀ ⊕ [ sub LS.J ])
+
+  -- A lane queued at another lane's end, the chain's base lapsed: as
+  -- `lane-lapsed`.
+  postulate
+    queue-lapsed : ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h → (hr : HeldRow eh p h)
+                 → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ HeldRow.g hr
+                 → ∀ {Q a′ y x} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) (ns : Nl.¬ sub-at xo l ≡ Q ⊕ [ ix 1 ])
+                 → σ₃ y (out x) → (HeldRow.g hr ⊕ [ sub e₁ ]) ⊑ sub-at xo l → (HeldRow.g hr ⊕ [ sub e₁ ]) ⊑ (y ⊕ [ sub LS.J ])
+                 → rootOf y ≡ rootOf p → M (y ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x)))) → LRow x
+                 → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) (y ⊕ [ sub LS.J ])
+                 → W⁼ BH (sub-at (Queue.x₀ xo l ns) (Queue.ld₀ xo l ns)) e₁
+                 → Lapsed hr (sub-at (Queue.x₀ xo l ns) (Queue.ld₀ xo l ns)) → Nl.¬ Nl.¬ Began h (y ⊕ [ sub LS.J ])
+
   -- A late lane queued at another lane's end: as `late-seated`, the
   -- chain's base spawned past the begin.
   postulate
@@ -731,29 +765,34 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
              → (∀ {g₀ e yb} → g₀ ⊑ HeldRow.g hr → HeldRow.Sk hr g₀ e → Leaves e
                 → HeldRow.Sk hr yb (out (instEmit (mark begin) (nameOf g₀))) → yb ≺ g₀ → KeptTo (HeldRow.Sk hr) yb g₀ e
                 → Nl.¬ Prior S yb → Nl.¬ Nl.¬ KeptPast h yb q)
+             → (Lapsed hr S → Nl.¬ Nl.¬ Began h q)
              → (Ann (EnvHeld.bound eh (HeldRow.k hr)) (HeldRow.g hr) end → Nl.¬ Nl.¬ Began (HeldRow.g hr) q)
              → Nl.¬ Nl.¬ Began h q
-  late-began {h} hr ep′ {e₁} w lt {q} hz rq mq lx {S} ne kp bg κ =
-    late-begin hr w lt hz rq mq lx {S} ne λ (g₀ , e , yb , gg , sg , lv , sy , ybg , kt , np) →
-    kp gg sg lv sy ybg kt np λ (qb , br , u , xu , mb , qbu , qbh , ku , mu , uq , nu , pu) →
-    let py : Prior p yb
-        py = proj₂ ep′ gg sg lv sy ybg kt
-        fin : KeptAt qb q → ⊥
-        fin kq = κ (qb , br , mb , ≺-trans {qb} {u} {q} qbu uq , qbh , kq)
-        tu : ∀ {t} → yb ⊑ t → t ≺ u
-        tu ybt = subst (_≺ u) (sym (proj₂ ybt)) (pu (proj₁ ybt))
-    in [ (λ ae → bg ae λ (qb′ , br′ , mb′ , qb′q , qb′g , kq′) →
-           let nb = named mb′
-               rbg = trans (root-inst {qb′} {q} (name-eq {qb′} {q} (sym nb)))
-                       (trans (cong rootOf (proj₂ hz)) (trans (rootOf-ext (HeldRow.g hr ⊕ [ sub e₁ ]) (proj₁ hz)) (rootOf-ext (HeldRow.g hr) [ sub e₁ ])))
-           in [ (λ bu → fin (keep-chain ku kq′ mb′ bu mu uq nu))
-              , (λ ub → begin-before hr qb′g rbg mb′ gg sg lv sy ybg py (λ zs → ≺-trans {yb ⊕ zs} {u} {qb′} (pu zs) ub) kt λ (t , xt , mt , ybt , hd) →
-                  fin (keep-chain (held-keep (subst (λ n → M qb (out (just (inj₁ (br , instEmit (mark begin) n))))) nb mb) ku mu (trans nu nb) mt (tu ybt) ub hd)
-                                  kq′ mb′ (≼-refl {qb′}) mb′ qb′q (sym nb)))
-              ]′ (≼-or-≻ qb′ u))
-       , (λ nd → begin-holds hr nd hz mq gg sg lv sy ybg py kt λ (t , xt , mt , ybt , hd) →
-           fin (held-keep mb ku mu nu mt (tu ybt) uq hd))
-       ]′ (end-or hr)
+  late-began {h} hr ep′ {e₁} w lt {q} hz rq mq lx {S} ne kp ks bg κ =
+    late-begin hr w lt hz rq mq lx {S} ne [ late , (λ la → ks la κ) ]′
+    where
+      late : Late hr S → ⊥
+      late (g₀ , e , yb , gg , sg , lv , sy , ybg , kt , np) =
+        kp gg sg lv sy ybg kt np λ (qb , br , u , xu , mb , qbu , qbh , ku , mu , uq , nu , pu) →
+        let py : Prior p yb
+            py = proj₂ ep′ gg sg lv sy ybg kt
+            fin : KeptAt qb q → ⊥
+            fin kq = κ (qb , br , mb , ≺-trans {qb} {u} {q} qbu uq , qbh , kq)
+            tu : ∀ {t} → yb ⊑ t → t ≺ u
+            tu ybt = subst (_≺ u) (sym (proj₂ ybt)) (pu (proj₁ ybt))
+        in [ (λ ae → bg ae λ { (qb′ , br′ , mb′ , qb′q , inj₂ sb , kq′) → κ (qb′ , br′ , mb′ , qb′q , inj₂ sb , kq′)
+                             ; (qb′ , br′ , mb′ , qb′q , inj₁ qb′g , kq′) →
+               let nb = named mb′
+                   rbg = trans (root-inst {qb′} {q} (name-eq {qb′} {q} (sym nb)))
+                           (trans (cong rootOf (proj₂ hz)) (trans (rootOf-ext (HeldRow.g hr ⊕ [ sub e₁ ]) (proj₁ hz)) (rootOf-ext (HeldRow.g hr) [ sub e₁ ])))
+               in [ (λ bu → fin (keep-chain ku kq′ mb′ bu mu uq nu))
+                  , (λ ub → begin-before hr qb′g rbg mb′ gg sg lv sy ybg py (λ zs → ≺-trans {yb ⊕ zs} {u} {qb′} (pu zs) ub) kt λ (t , xt , mt , ybt , hd) →
+                      fin (keep-chain (held-keep (subst (λ n → M qb (out (just (inj₁ (br , instEmit (mark begin) n))))) nb mb) ku mu (trans nu nb) mt (tu ybt) ub hd)
+                                      kq′ mb′ (≼-refl {qb′}) mb′ qb′q (sym nb)))
+                  ]′ (≼-or-≻ qb′ u) })
+           , (λ nd → begin-holds hr nd hz mq gg sg lv sy ybg py kt λ (t , xt , mt , ybt , hd) →
+               fin (held-keep mb ku mu nu mt (tu ybt) uq hd))
+           ]′ (end-or hr)
 
   -- A lane's subscription lies past the flatMap's.
   p-sub : ∀ {Q a k e} (xo : RO Q (out a)) (l : RV.Lane op Q a k e) → p ≼ sub-at xo l
@@ -771,11 +810,12 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
             → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) (y₀ ⊕ [ sub LS.J ]) → Nl.¬ Nl.¬ Began h (y₀ ⊕ [ sub LS.J ])
   lane-held Js {h} E hr ep′ {e₁} w lt {y₀ = y₀} {x} xo rn l nc hz₀ ry₀ w′ σy₀ mq sx nx κ =
     ¬¬-excluded-middle {A = EarlyFor hr (sub-at xo l)} λ
-      { (Nl.yes ea) → lane-owned Js E xo rn l nc σy₀ mq (own ea sx) κ
+      { (Nl.yes ea) → lane-owned Js E xo rn l nc (subst (_≺ h) (⊕-identityʳ (sub-at xo l)) (proj₁ ea [])) ry₀ σy₀ mq (own ea sx) κ
       ; (Nl.no ne)  → late-began hr ep′ w lt (⊑-trans {HeldRow.g hr ⊕ [ sub e₁ ]} hz₀ (⊑-snoc⁺ y₀))
                         (trans (rootOf-ext y₀ [ sub LS.J ]) ry₀) mq sx {sub-at xo l} ne
                         (λ gg sg lv sy ybg kt np → late-seated Js E hr w lt xo rn l nc hz₀ ry₀ w′ σy₀ mq sx nx gg sg lv sy ybg kt np)
-                        (λ ae → lane-owned Js (held-end E hr ae) xo rn l nc σy₀ mq (own-end ae sx)) κ }
+                        (lane-lapsed Js E hr w lt xo rn l nc hz₀ ry₀ w′ σy₀ mq sx nx)
+                        (λ ae → lane-owned Js (held-end E hr ae) xo rn l nc (sub-before w′ lt hz₀ (Lawful.real L₃ σy₀)) ry₀ σy₀ mq (own-end ae sx)) κ }
     where
       nx₀ : Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y₀
       nx₀ e = nx (exI-ext [ sub LS.J ] e)
@@ -802,11 +842,14 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   queue-held Js E hr ep′ w lt {y = y} xo l ns σy hq hz ry mq sx nx w′ κ =
     ¬¬-excluded-middle {A = EarlyFor hr (sub-at B.x₀ B.ld₀)} λ
       { (Nl.yes ea) → queue-owned Js E bu (HeldRow.g-hot hr) w lt (free-h Js E hr w lt) xo l ns σy hq hz ry mq nx
+                        (subst (_≺ _) (⊕-identityʳ (sub-at B.x₀ B.ld₀)) (proj₁ ea []))
                         (lane-own-done-h B.x₀ B.ld₀ Js E hr (p-sub B.x₀ B.ld₀) ea w′ lt hz₀ rs B.ld₀
                           (λ e → nx (exI-root (trans rw (sym (trans (rootOf-ext y [ sub LS.J ]) ry))) e))) κ
       ; (Nl.no ne)  → late-began hr ep′ w lt hz (trans (rootOf-ext y [ sub LS.J ]) ry) mq sx {sub-at B.x₀ B.ld₀} ne
                         (λ gg sg lv sy ybg kt np → late-queued Js E hr w lt xo l ns σy hq hz ry mq sx nx w′ gg sg lv sy ybg kt np)
+                        (queue-lapsed Js E hr w lt xo l ns σy hq hz ry mq sx nx w′)
                         (λ ae → queue-owned Js (held-end E hr ae) bu (HeldRow.g-hot hr) w lt (free-h Js E hr w lt) xo l ns σy hq hz ry mq nx
+                                  (sub-before w′ lt hz (InvAt.real I-M mq))
                                   (lane-own-done B.x₀ B.ld₀ Js (held-end E hr ae) w′ lt hz₀ rs B.ld₀
                                     (λ e → nx (exI-root (trans rw (sym (trans (rootOf-ext y [ sub LS.J ]) ry))) e)))) κ }
     where

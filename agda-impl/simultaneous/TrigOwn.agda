@@ -40,7 +40,7 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE
 -- A held row, for an environment with a hot more and a subscription below.
 row-trig : ∀ {Γ Δ X} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y ∈ Δ} {env : DenEnv Δ} {cs} {eh : EnvHeld ρ env cs} (t : EmissionSet X) {s s′ h} ys
          → s′ ≡ s ⊕ ys → HeldRow eh s h → HeldRow (eh-there t eh) s′ h
-row-trig t {s} {s′} {h} ys eq hr = record
+row-trig {eh = eh} t {s} {s′} {h} ys eq hr = record
   { k = HeldRow.k hr ; g = HeldRow.g hr ; row = HeldRow.row hr ; g-hot = inj₂ (HeldRow.g-hot hr) ; e₀ = HeldRow.e₀ hr ; under = HeldRow.under hr
   ; before = subst (λ z → Prior z h) (sym eq) (prior-sub {s} {h} ys (HeldRow.before hr))
   ; owns   = λ gl sg lv k → HeldRow.owns hr gl sg lv λ (yb , a , b , c , d , e) → k (yb , a , b , before-grow eh {s′} {s} (⊑-≼ {s} {s′} (ys , eq)) c , subst (λ z → Prior z yb) (sym eq) (prior-sub {s} {yb} ys d) , e) }

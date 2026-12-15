@@ -35,7 +35,7 @@ open import simultaneous.InstEmit using (instEmit; mark; begin; laneStart; value
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (cnt; exI-root; atI; Held; Early; Placed; ExI; pastI; exI-ext; ex-exI; nameOf; nm-inst)
-open import simultaneous.AnnHolds using (between; unflat; module Holds)
+open import simultaneous.AnnHolds using (between; unflat; flat-past; module Holds)
 open import simultaneous.HeldBase using (Vis; v-value; v-end)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.Counts using (Shuts)
@@ -64,7 +64,7 @@ open import simultaneous.HeldRead using (Src; ann-row; AnnEv; ann-just; ann-none
 open import simultaneous.IdleAt using (module SrcLaws)
 open import simultaneous.HeldJoin using (cnt-begin)
 open import simultaneous.Shut using (r₀)
-open import simultaneous.Routed using (Carried; c-value; c-end; name-inst) renaming (nm to nmʳ)
+open import simultaneous.Routed using (Carried; c-value; c-end; name-inst; root-inj) renaming (nm to nmʳ)
 open import simultaneous.LaneHelp using (run-in-order)
 open import denotation.EmissionSet using (Den; Ev)
 open import denotation.Laws.Worlds using (⊑-≼)
@@ -76,7 +76,7 @@ open import simultaneous.BeginRead using (module BeginRead)
 open import simultaneous.HeldScanned using (run-before)
 open import simultaneous.HeldTake using (++-split′)
 open import simultaneous.HeldKeep using (spent-on) renaming (Named to NamedRows)
-open import denotation.Laws.Modulus using (≺-irrefl; ≺-trans; ≼-trans; ≼-or-≻; ≼-split; ≺-ext; ≺→≼)
+open import denotation.Laws.Modulus using (≺-irrefl; ≺-trans; ≼-trans; ≼-or-≻; ≼-split; ≺-ext; ≺→≼; ≼-≺-≺)
 import Data.Nat as ℕ
 import Data.Nat.Properties as ℕP
 open import Data.Nat using () renaming (_≟_ to _ℕ≟_)
@@ -84,9 +84,9 @@ open import Data.Nat using () renaming (_≟_ to _ℕ≟_)
 open import simultaneous.LaneHelp using (timer-later)
 open import simultaneous.HeldReader using (sub-exI; bex-cs)
 open import simultaneous.Horizon using (past-sub)
-open import denotation.Laws.Worlds using (W⁼; ok-step)
+open import denotation.Laws.Worlds using (W⁼; ok-step; ⊑-refl; ⊑-cmp; ⊕-assoc; ⊕-identityʳ; world-after⁼; Real; real-last; real-init)
 open import simultaneous.WorldInst using (w-map)
-open import simultaneous.HeldBase using (binder; Outer; outer-in; end-at)
+open import simultaneous.HeldBase using (binder; binders; Outer; outer-in; end-at; ShownBy; LateRow)
 open import simultaneous.HeldEnd using (module CombEnd)
 open import simultaneous.ColdRuns using (run-has-ex)
 open import simultaneous.LaneDead using (module LaneDead)
@@ -96,6 +96,16 @@ open import simultaneous.FlatLanes using (end-last)
 open import simultaneous.OpenerHot using (module OpenerHot)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; count; laneˢ; each; holds; anyHolds; annotate; opening; Input; react)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past)
+
+-- A begin is not visible.
+begin-vis : ∀ {X r k} {a : AIE X} → out (r , just (instEmit (mark begin) k)) ≡ out a → Vis a → ⊥
+begin-vis refl ()
+
+-- AN ANNOTATED BEGIN IS OF ITS ROW'S NAME: its source row's
+-- (`Held.named`), above it.
+ann-named : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {yb r n} → Ann b yb (out (r , just (instEmit (mark begin) n))) → n ≡ nameOf yb
+ann-named b ab with ann-row b ab
+... | pre , _ , _ , mt , _ , lr , ann-just = trans (Held.named (SrcLaws.HS b) (proj₁ (run-row∈ mt (∈-++⁺ʳ pre (here refl))))) (sym (nameOf-rl lr))
 
 -- A visible annotated row answers a carried source row.
 vis-carried : ∀ {X} {r : Routes} {me : Maybe (IE X)} {e : Ev (IE X)} → Vis (r , me) → AnnEv me e → Carried e
@@ -338,56 +348,75 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   ... | tri≈ _ q _ with pos-inj Js J q
   ...   | same = unflat (IAn J) fa aE fE (zs , eq)
 
-  -- A LANE ROW READING A BINDER'S END FROM ITS OWN WORLD, PAST A PREFIX
-  -- HOLDING THE BINDER'S DROP, outside the exempt instants, LEAVES THE
-  -- PREFIX HOLDING THE INSTANT: the lane owns a begin of it before the
-  -- end (`CombFirst.lane-own-shuts`), so before the drop, which the scan
-  -- met in the prefix (`lane-met`), and never shuts it before the row,
-  -- so the lanes counter keeps it (`dead-at`).
-  end-joined : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → LRow x → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
-             → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → rootOf y ≡ rootOf (sub-at xo l)
-             → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ BH (sub-at xo l) e₁ → e₁ ≺ h → (h ⊕ [ sub e₁ ]) ⊑ y
-             → ∀ {n} → nameOf (y ⊕ [ sub LS.J ]) ≡ n → ∀ {yd rd} → (yd , Tr (pos Js) rd) ∈ rx₀ → Dropped yd (pos Js)
-             → (∀ zs {k} → Proper (Ann (EnvHeld.bound eh Js)) k end → (Jt Js Td ⊕ zs) ≺ k) → Dry (St rx₀) n → ⊥
-  end-joined rx₀ r₁ {y} {x} mt lr nx {Q} {a′} xo l ry Js {h} aH {e₁} w lt hz {n} nq {yd} yi dp early d = owns lr
+  -- A row of the run before a row of a prefix lies in the prefix.
+  in-prefix : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {yD eD} → (yD , eD) ∈ rx₀ → ∀ {u} → u ∈ rx₀ ++ rest → proj₁ u ≺ yD → u ∈ rx₀
+  in-prefix rx₀ {rest} mx {yD} yi {u} i uy with ∈-++⁻ rx₀ i
+  ... | inj₁ i′ = i′
+  ... | inj₂ i′ with ∈-∃++ i′
+  ...   | a , b , refl = ⊥-elim (≺-irrefl {yD} (≺-trans {yD} {proj₁ u} {yD}
+            (met-before (rx₀ ++ a) (subst (Met M) (sym (++-assoc rx₀ a (u ∷ b))) mx) (∈-++⁺ˡ yi)) uy))
+
+  -- Rows of one binder, one under the other, are one row.
+  same-row : ∀ {X} (j : X ∈ Γ) {u v e e′} → Ann (EnvHeld.bound eh j) u e → Ann (EnvHeld.bound eh j) v e′ → u ⊑ v → e ≡ e′
+  same-row j {u} au av ([] , refl) = InvAt.func (IAn j) au (subst (λ w → Ann (EnvHeld.bound eh j) w _) (⊕-identityʳ u) av)
+  same-row j au av (_ ∷ _ , refl) = ⊥-elim (InvAt.flat (IAn j) au av)
+
+  -- A report past a binder row's report is of a row past it.
+  report-past : ∀ {X} (j : X ∈ Γ) {yf af ya a} → Ann (EnvHeld.bound eh j) yf (out af) → Ann (EnvHeld.bound eh j) ya (out a)
+              → (yf ⊕ [ sub (Jt j Tt) ]) ≺ (ya ⊕ [ sub (Jt j Tt) ]) → yf ≺ ya
+  report-past j {yf} {af} {ya} fa ann fy with ≼-or-≻ ya yf
+  ... | inj₂ lt = lt
+  ... | inj₁ le with ≼-split {ya} {yf} le
+  ...   | inj₂ e  = ⊥-elim (≺-irrefl {yf ⊕ [ sub (Jt j Tt) ]} (subst (λ v → (yf ⊕ [ sub (Jt j Tt) ]) ≺ (v ⊕ [ sub (Jt j Tt) ])) e fy))
+  ...   | inj₁ lt = ⊥-elim (unflat (IAn j) ann fa lt
+                      (between [ sub (Jt j Tt) ] lt (≺-trans {yf} {yf ⊕ [ sub (Jt j Tt) ]} {ya ⊕ [ sub (Jt j Tt) ]} (≺-ext yf []) fy)))
+
+  -- A binder's drop, reported past its first report, lies past its end.
+  drop-past : ∀ {X} (j : X ∈ Γ) {yd} → Dropped yd (pos j) → (∀ zs {k} → Proper (Ann (EnvHeld.bound eh j)) k end → (Jt j Td ⊕ zs) ≺ k)
+            → Σ Pos λ yE → Ann (EnvHeld.bound eh j) yE end × yE ≺ yd
+  drop-past j {yd} (_ , j′ , pj , _ , dE , _) early with pos-inj j′ j pj
+  ... | same with dE early
+  ...   | _ , yE , pE , eq = yE , proj₁ pE , subst (yE ≺_) (sym eq) (≺-ext yE (ix 1 ∷ ix 0 ∷ []))
+
+  -- A DRY PREFIX HOLDING A BINDER'S BEGIN REPORT has some report there
+  -- past it not holding the instant: the last report there is the begin's
+  -- or a later one, and the prefix holds what it holds (`last-holds`).
+  dry-reported : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z e₀} → (Z , e₀) ∈ rest → ∀ {n} → Dry (St rx₀) n
+               → ∀ {X} (j : X ∈ Γ) {yf af} → proj₂ af ≡ just (instEmit (mark begin) n)
+               → (yf ⊕ [ sub (Jt j Tt) ] , Tr (pos j) (routes-past af)) ∈ rx₀
+               → (∀ {y″ r″} → (y″ , Tr (pos j) r″) ∈ rx₀ → (yf ⊕ [ sub (Jt j Tt) ]) ≺ y″ → holds n r″ ≡ true) → ⊥
+  dry-reported rx₀ {rest} mx zi {n} d j {yf} {af} fb fin later with last-of (pos j) rx₀ fin
+  ... | r′ , li@(xs , ys , y′ , eq , nj) = true≢false (trans (sym (last-holds op rx₀ (ends-not rx₀ mx zi) (hd (≼-or-≻ y′ yF)) li)) dr)
     where
-      nx′ : ¬ ExI cs y
-      nx′ ex = nx (pastI (pastI (pastI (pastI (pastI (exI-ext [ sub LS.J ] ex))))))
+      yF : Pos
+      yF = yf ⊕ [ sub (Jt j Tt) ]
 
-      nm : nameOf y ≡ n
-      nm = trans (sym (nameOf-rl {y ⊕ [ sub LS.J ]} {y} ([ sub LS.J ] , refl))) nq
+      i : ℕ
+      i = pos j
 
-      -- The drop waits past the binder's end.
-      hd : h ≺ yd
-      hd = waits dp
-        where
-          waits : Dropped yd (pos Js) → h ≺ yd
-          waits (_ , j′ , pj , _ , dE , _) with pos-inj j′ Js pj
-          ... | same with dE early
-          ...   | _ , yE , pE , eq =
-            subst (_≺ yd) (end-uniq (IAn Js) (proj₁ pE) aH) (subst (yE ≺_) (sym eq) (≺-ext yE (ix 1 ∷ ix 0 ∷ [])))
+      dr : anyHolds n (Flat.live (St rx₀)) ≡ false
+      dr = subst (λ m → anyHolds m (Flat.live (St rx₀)) ≡ false) (proj₁ d) (proj₂ (proj₂ (proj₂ d)))
 
-      lq : ∀ {u wb} (le : LaneEmit Q u (instEmit (mark begin) n)) → proj₁ u ≡ wb ⊕ [ sub LS.J ] → wb ≡ proj₁ (proj₂ le)
-      lq (_ , _ , _ , refl , _) uq = ⊕-injˡ _ _ (sym uq)
+      true≢false : true ≡ false → ⊥
+      true≢false ()
 
-      kept : Begins (RV.Lane op Q a′) y (out x) h → ⊥
-      kept (wb , lb , wy , wh , kp) =
-        lane-met (rx₀ ++ r₁) mt xo l (subst (λ k → RV.Lane op Q a′ wb (out (instEmit (mark begin) k))) nm lb) wy λ (u , ui , uq , le) →
-          let wb≺ : (wb ⊕ [ sub LS.J ]) ≺ yd
-              wb≺ = ≺-trans {wb ⊕ [ sub LS.J ]} {h} {yd} (past-sub (⊑-snoc⁺ wb) (≺→≼ {wb} {h} wh) (off-lane lb)) hd
-          in dead-at rx₀ r₁ mt d nq (λ {c₀} → kept-past rx₀ r₁ mt nq xo l (pre-of rx₀ r₁ mt yi ui (subst (_≺ yd) (sym uq) wb≺)) le
-               (λ rs₁ rs₂ m′ → subst (λ v → proj₂ (cnt rs₁) ≡ 0 → (v , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
-                                 (lq le uq) (kp rs₁ rs₂ m′)) {c₀})
-        where
-          -- No lane row lies over a binder's end: the lane's world keeps
-          -- clear of hot rows.
-          off-lane : ∀ {e} → RV.Lane op Q a′ wb e → ¬ wb ⊑ h
-          off-lane lb′ wh′ = proj₂ (lane-ok xo lb′) (bh-lh (binder Γ BR Js (end , ann-proper (EnvHeld.bound eh Js) aH tt)))
-                               (w-map bh-lh (lane-reads xo lb′)) (⊑-inside wh′)
+      mx₀ : Met M rx₀
+      mx₀ = run-prefix rx₀ mx
 
-      owns : LRow x → ⊥
-      owns (l-shuts sx) = lane-own-shuts xo l Js (end-at eh Js aH) w lt hz ry sx l (λ e → nx′ (bex-cs (EnvHeld.bound eh Js) e)) kept
-      owns l-end        = lane-own-done xo l Js (end-at eh Js aH) w lt hz ry l (λ e → nx′ (bex-cs (EnvHeld.bound eh Js) e)) kept
+      m₀ : Met M (xs ++ (y′ , Tr i r′) ∷ (ys ++ rest))
+      m₀ = subst (Met M) (trans (cong (_++ rest) eq) (++-assoc xs _ rest)) mx
+
+      y∈ : (y′ , Tr i r′) ∈ rx₀
+      y∈ = subst ((y′ , Tr i r′) ∈_) (sym eq) (∈-++⁺ʳ xs (here refl))
+
+      hd : y′ ≼ yF ⊎ yF ≺ y′ → holds n r′ ≡ true
+      hd (inj₂ fy) = later y∈ fy
+      hd (inj₁ yf′) with ≼-split {y′} {yF} yf′ | ∈-++⁻ xs (subst ((yF , Tr i (routes-past af)) ∈_) eq fin)
+      ... | inj₂ refl | _ with InvAt.func I-M (proj₁ (run-row∈ mx₀ y∈)) (proj₁ (run-row∈ mx₀ fin))
+      ...   | refl = begin-holds af fb
+      hd (inj₁ yf′) | inj₁ lt | inj₁ xi = ⊥-elim (≺-irrefl {yF} (≺-trans {yF} {y′} {yF} (run-before xs m₀ xi) lt))
+      hd (inj₁ yf′) | inj₁ lt | inj₂ (here e) = ⊥-elim (≺-irrefl {yF} (subst (_≺ yF) (sym (cong proj₁ e)) lt))
+      hd (inj₁ yf′) | inj₁ lt | inj₂ (there iy) = ⊥-elim (nj iy)
 
   -- The arm of `late-open-met` at the value's row.
   value-open : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂)
@@ -516,21 +545,12 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                    (past-sub {yf} {yf ⊕ [ sub (Jt Js Tt) ]} {yE} ([ sub (Jt Js Tt) ] , refl) (≺→≼ {yf} {yE} fE) (off-end Js fa J w aE iE fE))
                    ey
       in begin-shown Js fa (jt-late Js mZ (trans ify (trans ibE iEZ)) nx) (proj₂ (pre-out rx₀ mx zi yi)) rep≺ λ mrep →
-           κ (yf , _ , fa , refl , fyb , in-pre (run-has (InvAt.func I-M) mx mrep tt tt (≺→≼ {_} {yD} rep≺) (∈-++⁺ˡ yi)) rep≺)
+           κ (yf , _ , fa , refl , fyb , in-prefix rx₀ mx yi (run-has (InvAt.func I-M) mx mrep tt tt (≺→≼ {_} {yD} rep≺) (∈-++⁺ˡ yi)) rep≺)
     where
       mZ = proj₁ (run-row∈ mx (∈-++⁺ʳ rx₀ zi))
 
       nb : ¬ ExI cs yb
       nb x = nx (exI-root (cong (_∙ []) (trans ibE iEZ)) (sub-exI (λ i → there (there (there (there (there i))))) x))
-
-      after : ∀ {u} → u ∈ rest → yD ≺ proj₁ u
-      after {u} i′ with ∈-∃++ i′
-      ... | a , b , refl = met-before (rx₀ ++ a) (subst (Met M) (sym (++-assoc rx₀ a (u ∷ b))) mx) (∈-++⁺ˡ yi)
-
-      in-pre : ∀ {u} → u ∈ rx₀ ++ rest → proj₁ u ≺ yD → u ∈ rx₀
-      in-pre {u} i uy with ∈-++⁻ rx₀ i
-      ... | inj₁ i′ = i′
-      ... | inj₂ i′ = ⊥-elim (≺-irrefl {yD} (≺-trans {yD} {proj₁ u} {yD} (after i′) uy))
 
   -- A BINDER'S SHOWN ROW UNDER A BINDER TIMER'S END, OF ITS INSTANT, A ROW
   -- THE SCAN MEETS PAST THE DROP LIES UNDER, FOLLOWS A BEGIN OF THE
@@ -583,6 +603,176 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       ihZ : instant h ≡ instant Z
       ihZ = sym (trans (cong instant (proj₂ hz)) (trans (instant-⊕ (h ⊕ [ sub e₁ ]) (proj₁ hz)) (instant-⊕ h [ sub e₁ ])))
 
+  -- A LANE ROW READING A BINDER'S END FROM ITS OWN WORLD, PAST A PREFIX
+  -- HOLDING THE BINDER'S DROP, outside the exempt instants, LEAVES THE
+  -- PREFIX HOLDING THE INSTANT: the lane owns a begin of it
+  -- (`CombFirst.lane-own-shuts`), sent before the drop or past it.  Before
+  -- it, the scan met it in the prefix (`lane-met`) and never shuts it
+  -- before the row, so the lanes counter keeps it (`dead-at`).  Past it,
+  -- the begin lies under the end, so it is no begin before the end: it lies
+  -- under a shown row of a binder joined late, whose begin, at or before
+  -- the lane's subscription, lies before the end and is reported in the
+  -- prefix; that binder holds the instant from the begin through the shown
+  -- row (`count-between`), and every later report in the prefix lies
+  -- before the lane's begin, so at or before the shown row
+  -- (`dry-reported`).
+  end-joined : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → LRow x → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
+             → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → rootOf y ≡ rootOf (sub-at xo l)
+             → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ BH (sub-at xo l) e₁ → e₁ ≺ h → (h ⊕ [ sub e₁ ]) ⊑ y
+             → ∀ {n} → nameOf (y ⊕ [ sub LS.J ]) ≡ n → ∀ {yd rd} → (yd , Tr (pos Js) rd) ∈ rx₀ → Dropped yd (pos Js)
+             → (∀ zs {k} → Proper (Ann (EnvHeld.bound eh Js)) k end → (Jt Js Td ⊕ zs) ≺ k) → Dry (St rx₀) n → ⊥
+  end-joined rx₀ r₁ {y} {x} {r₂} mt lr nx {Q} {a′} xo l ry Js {h} aH {e₁} w lt hz {n} nq {yd} yi dp early d = owns lr
+    where
+      nx′ : ¬ ExI cs y
+      nx′ ex = nx (pastI (pastI (pastI (pastI (pastI (exI-ext [ sub LS.J ] ex))))))
+
+      nm : nameOf y ≡ n
+      nm = trans (sym (nameOf-rl {y ⊕ [ sub LS.J ]} {y} ([ sub LS.J ] , refl))) nq
+
+      Z : Pos
+      Z = y ⊕ [ sub LS.J ]
+
+      rest : List Row
+      rest = r₁ ++ (Z , out (Ln x)) ∷ r₂
+
+      mx : Met M (rx₀ ++ rest)
+      mx = subst (Met M) (++-assoc rx₀ r₁ _) mt
+
+      zi : (Z , out (Ln x)) ∈ rest
+      zi = ∈-++⁺ʳ r₁ (here refl)
+
+      mZ : M Z (out (Ln x))
+      mZ = proj₁ (run-row∈ mx (∈-++⁺ʳ rx₀ zi))
+
+      hZ : (h ⊕ [ sub e₁ ]) ⊑ Z
+      hZ = ⊑-trans {h ⊕ [ sub e₁ ]} {y} {Z} hz (⊑-snoc⁺ y)
+
+      hy : h ⊑ y
+      hy = ⊑-trans {h} {h ⊕ [ sub e₁ ]} {y} (⊑-snoc⁺ h) hz
+
+      hn : nameOf h ≡ n
+      hn = trans (sym (nameOf-rl {h ⊕ [ sub e₁ ]} {h} ([ sub e₁ ] , refl))) (trans (sym (nameOf-rl {Z} {h ⊕ [ sub e₁ ]} hZ)) nq)
+
+      -- The lane's subscription lies at or before the end's join.
+      se : sub-at xo l ≼ e₁
+      se = world-after⁼ w (real-last h (real-init (h ⊕ [ sub e₁ ]) (proj₁ hZ) (subst Real (proj₂ hZ) (InvAt.real I-M mZ))))
+
+      -- The drop waits past the binder's end.
+      hd : h ≺ yd
+      hd = let (yE , aE , ey) = drop-past Js dp early in subst (_≺ yd) (end-uniq (IAn Js) aE aH) ey
+
+      lq : ∀ {u wb} (le : LaneEmit Q u (instEmit (mark begin) n)) → proj₁ u ≡ wb ⊕ [ sub LS.J ] → wb ≡ proj₁ (proj₂ le)
+      lq (_ , _ , _ , refl , _) uq = ⊕-injˡ _ _ (sym uq)
+
+      out≢end : ∀ {a} → _≡_ {A = Ev (AIE _)} (out a) end → ⊥
+      out≢end ()
+
+      kept : Begins eh (sub-at xo l) (RV.Lane op Q a′) y (out x) h → ⊥
+      kept (wb , lb , wy , wh , kp) =
+        lane-met (rx₀ ++ r₁) mt xo l (subst (λ k → RV.Lane op Q a′ wb (out (instEmit (mark begin) k))) nm lb) wy λ (u , ui , uq , le) →
+          [ (λ ui₀ → dead-at rx₀ r₁ mt d nq (λ {c₀} → kept-past rx₀ r₁ mt nq xo l ui₀ le
+               (λ rs₁ rs₂ m′ → subst (λ v → proj₂ (cnt rs₁) ≡ 0 → (v , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
+                                 (lq le uq) (kp rs₁ rs₂ m′)) {c₀}))
+          , (λ ui₁ → past-pre (subst (yd ≺_) uq (after-pre rx₀ r₁ mt ui₁ yi)) (λ {y″} y∈ → subst (y″ ≺_) uq (after-pre rx₀ r₁ mt ui₁ y∈)))
+          ]′ (∈-++⁻ rx₀ ui)
+        where
+          -- No lane row lies over a binder's end: the lane's world keeps
+          -- clear of hot rows.
+          off-lane : ∀ {e} → RV.Lane op Q a′ wb e → ¬ wb ⊑ h
+          off-lane lb′ wh′ = proj₂ (lane-ok xo lb′) (bh-lh (binder Γ BR Js (end , ann-proper (EnvHeld.bound eh Js) aH tt)))
+                               (w-map bh-lh (lane-reads xo lb′)) (⊑-inside wh′)
+
+          uw : Pos
+          uw = wb ⊕ [ sub LS.J ]
+
+          past-pre : yd ≺ uw → (∀ {y″ e″} → (y″ , e″) ∈ rx₀ → y″ ≺ uw) → ⊥
+          past-pre du pre = [ before-h , late-b ]′ wh
+            where
+              before-h : wb ≺ h → ⊥
+              before-h wbh = ≺-irrefl {yd} (≺-trans {yd} {uw} {yd} du
+                               (≺-trans {uw} {h} {yd} (past-sub (⊑-snoc⁺ wb) (≺→≼ {wb} {h} wbh) (off-lane lb)) hd))
+
+              hw : h ⊑ wb
+              hw with ≼-or-≻ wb h
+              ... | inj₂ hwb = between (proj₁ hy) hwb (subst (wb ≺_) (proj₂ hy) wy)
+              ... | inj₁ wbh with ≼-split {wb} {h} wbh
+              ...   | inj₁ lt′ = ⊥-elim (before-h lt′)
+              ...   | inj₂ e   = ⊥-elim (off-lane lb (subst (wb ⊑_) e (⊑-refl wb)))
+
+              late : ∀ {X} (j : X ∈ Γ) {x′} → LateRow eh (sub-at xo l) j x′ → x′ ⊑ wb → ⊥
+              late j {x′} (a , ax , va , yb , r , ab , np) x′w =
+                begin-shown j ab jy (proj₂ (pre-out rx₀ mx zi yi)) tyd λ mrep →
+                  dry-reported rx₀ mx zi d j fb
+                    (in-prefix rx₀ mx yi (run-has (InvAt.func I-M) mx mrep tt tt (≺→≼ {t} {yd} tyd) (∈-++⁺ˡ yi)) tyd) (later mrep)
+                where
+                  b : Bound _ _
+                  b = EnvHeld.bound eh j
+
+                  t : Pos
+                  t = yb ⊕ [ sub (Jt j Tt) ]
+
+                  xn : nameOf x′ ≡ n
+                  xn = trans (sym (nameOf-rl {wb} {x′} x′w)) (trans (nameOf-rl {wb} {h} hw) hn)
+
+                  fb : just (instEmit (mark begin) (nameOf x′)) ≡ just (instEmit (mark begin) n)
+                  fb = cong (λ k → just (instEmit (mark begin) k)) xn
+
+                  jy : Jt j Tt ≺ yb
+                  jy = jt-late j mZ (name-inst {yb} {Z} (trans (sym (ann-named b ab)) (trans xn (sym nq)))) nx
+
+                  ybh : yb ≺ h
+                  ybh = ≼-≺-≺ {yb} {e₁} {h} (≼-trans {yb} {sub-at xo l} {e₁} np se) lt
+
+                  -- The begin lies off the end: below it, it would be
+                  -- comparable with the shown row.
+                  off-h : ¬ yb ⊑ h
+                  off-h ybh′ = [ (λ yx → begin-vis (same-row j ab ax yx) va) , (λ xy → begin-vis (sym (same-row j ax ab xy)) va) ]′
+                                 (⊑-cmp yb x′ {wb} (⊑-trans {yb} {h} {wb} ybh′ hw) x′w)
+
+                  tyd : t ≺ yd
+                  tyd = ≺-trans {t} {h} {yd} (past-sub {yb} {t} {h} ([ sub (Jt j Tt) ] , refl) (≺→≼ {yb} {h} ybh) off-h) hd
+
+                  -- Past the shown row lies past the lane's begin.
+                  eqw : x′ ⊕ (proj₁ x′w ++ [ sub LS.J ]) ≡ uw
+                  eqw = trans (sym (⊕-assoc x′ (proj₁ x′w) [ sub LS.J ])) (cong (_⊕ [ sub LS.J ]) (sym (proj₂ x′w)))
+
+                  past-x : ∀ {v e} → Ann b v e → x′ ≺ v → uw ≺ v
+                  past-x av xv = subst (_≺ _) eqw (flat-past (IAn j) ax av xv (proj₁ x′w ++ [ sub LS.J ]))
+
+                  upto : ∀ {ya a″} → Ann b ya (out a″) → (ya ⊕ [ sub (Jt j Tt) ]) ≺ uw → ya ≼ x′
+                  upto {ya} ann yu xy = ≺-irrefl {uw} (≺-trans {uw} {ya ⊕ [ sub (Jt j Tt) ]} {uw}
+                                          (≺-trans {uw} {ya} {ya ⊕ [ sub (Jt j Tt) ]} (past-x ann xy) (≺-ext ya [])) yu)
+
+                  x-end : ∀ {yE} → Ann b yE end → x′ ≺ yE
+                  x-end {yE} aE with ≼-split {x′} {yE} (proj₂ (ann-proper b ax tt) aE)
+                  ... | inj₁ lt′ = lt′
+                  ... | inj₂ e   = ⊥-elim (out≢end (InvAt.func (IAn j) ax (subst (λ v → Ann b v end) (sym e) aE)))
+
+                  later : M t (Tr (pos j) (routes-past (r , just (instEmit (mark begin) (nameOf x′)))))
+                        → ∀ {y″ r″} → (y″ , Tr (pos j) r″) ∈ rx₀ → t ≺ y″ → holds n r″ ≡ true
+                  later mrep {y″} y∈′ fy with track-row (proj₁ (run-row∈ (run-prefix rx₀ mx) y∈′))
+                  ... | inj₂ (_ , dp′) =
+                        let (yE , aE , ey) = drop-past j dp′ early-j
+                        in ⊥-elim (≺-irrefl {uw} (≺-trans {uw} {yE} {uw} (past-x aE (x-end aE)) (≺-trans {yE} {y″} {uw} ey (pre y∈′))))
+                    where
+                      early-j : ∀ zs {k} → Proper (Ann b) k end → (Jt j Td ⊕ zs) ≺ k
+                      early-j with track-row mrep
+                      ... | inj₂ (z , _) = ⊥-elim (proj₂ (holds-at {nameOf x′} {routes-past (r , just (instEmit (mark begin) (nameOf x′)))}
+                                                             (begin-holds (r , just (instEmit (mark begin) (nameOf x′))) refl)) z)
+                      ... | inj₁ Rp@(record { j = j″ ; idx = idx }) with pos-inj j″ j idx
+                      ...   | same = ReportPast.past Rp
+                  ... | inj₁ record { j = j″ ; idx = idx ; ya = ya ; a = a″ ; ann = ann ; held = held ; sits = refl ; spot = refl } with pos-inj j″ j idx
+                  ...   | same = subst (λ r′ → holds n r′ ≡ true) (sym held)
+                                   (count-between j ab (begin-holds (r , just (instEmit (mark begin) (nameOf x′))) fb) ann
+                                      (report-past j ab ann fy) (upto ann (pre y∈′)) ax va (root-inj {Z} {x′} (trans nq (sym xn))) nq nx)
+
+              late-b : ShownBy eh (sub-at xo l) wb → ⊥
+              late-b (x′ , bx , x′w) = binders {P = λ z → z ⊑ wb → ⊥} Γ (LateRow eh (sub-at xo l)) late bx x′w
+
+      owns : LRow x → ⊥
+      owns (l-shuts sx) = lane-own-shuts xo l Js (end-at eh Js aH) w lt hz ry sx l (λ e → nx′ (bex-cs (EnvHeld.bound eh Js) e)) kept
+      owns l-end        = lane-own-done xo l Js (end-at eh Js aH) w lt hz ry l (λ e → nx′ (bex-cs (EnvHeld.bound eh Js) e)) kept
+
   -- A ROW READING A BINDER'S END UNDER A BINDER TIMER'S END, PAST THAT
   -- TIMER BINDER'S DROP, outside the exempt instants: the prefix does not
   -- drop the instant.  The reading binder's tracker reported its begin
@@ -615,35 +805,13 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       zi : (Z , out (Ln x)) ∈ rest
       zi = ∈-++⁺ʳ r₁ (here refl)
 
-      i : ℕ
-      i = pos Js
-
       mx₀ : Met M rx₀
       mx₀ = run-prefix rx₀ mx
 
-      ne : ∀ {c} → (c , end) ∈ rx₀ → ⊥
-      ne = ends-not rx₀ mx zi
-
-      dr : anyHolds n (Flat.live (St rx₀)) ≡ false
-      dr = subst (λ m → anyHolds m (Flat.live (St rx₀)) ≡ false) (proj₁ d) (proj₂ (proj₂ (proj₂ d)))
-
-      true≢false : true ≡ false → ⊥
-      true≢false ()
-
       go : ∀ {yf af} → Ann (EnvHeld.bound eh Js) yf (out af) → proj₂ af ≡ just (instEmit (mark begin) n)
-         → (yf ⊕ [ sub (Jt Js Tt) ] , Tr i (routes-past af)) ∈ rx₀ → ⊥
-      go {yf} {af} fa fb fin with last-of i rx₀ fin
-      ... | r′ , li@(xs , ys , y′ , eq , nj) = true≢false (trans (sym (last-holds op rx₀ ne (hd (≼-or-≻ y′ yF)) li)) dr)
+         → (yf ⊕ [ sub (Jt Js Tt) ] , Tr (pos Js) (routes-past af)) ∈ rx₀ → ⊥
+      go {yf} {af} fa fb fin = dry-reported rx₀ mx zi d Js fb fin later
         where
-          yF : Pos
-          yF = yf ⊕ [ sub (Jt Js Tt) ]
-
-          m₀ : Met M (xs ++ (y′ , Tr i r′) ∷ (ys ++ rest))
-          m₀ = subst (Met M) (trans (cong (_++ rest) eq) (++-assoc xs _ rest)) mx
-
-          y∈ : (y′ , Tr i r′) ∈ rx₀
-          y∈ = subst ((y′ , Tr i r′) ∈_) (sym eq) (∈-++⁺ʳ xs (here refl))
-
           -- The drops read the binder before its end: its first report.
           early : ∀ zs {k} → Proper (Ann (EnvHeld.bound eh Js)) k end → (Jt Js Td ⊕ zs) ≺ k
           early with track-row (proj₁ (run-row∈ mx₀ fin))
@@ -651,29 +819,11 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
           ... | inj₁ Rp@(record { j = j″ ; idx = idx }) with pos-inj j″ Js idx
           ...   | same = ReportPast.past Rp
 
-          -- A reported row past the first begin's report is past the begin.
-          fa′ : ∀ {ya a} → Ann (EnvHeld.bound eh Js) ya (out a) → yF ≺ (ya ⊕ [ sub (Jt Js Tt) ]) → yf ≺ ya
-          fa′ {ya} ann fy with ≼-or-≻ ya yf
-          ... | inj₂ lt = lt
-          ... | inj₁ le with ≼-split {ya} {yf} le
-          ...   | inj₂ e  = ⊥-elim (≺-irrefl {yF} (subst (λ v → yF ≺ (v ⊕ [ sub (Jt Js Tt) ])) e fy))
-          ...   | inj₁ lt = ⊥-elim (unflat (IAn Js) ann fa lt
-                              (between [ sub (Jt Js Tt) ] lt (≺-trans {yf} {yF} {ya ⊕ [ sub (Jt Js Tt) ]} (≺-ext yf []) fy)))
-
-          later : ∀ {y″ r″} → (y″ , Tr i r″) ∈ rx₀ → yF ≺ y″ → holds n r″ ≡ true
+          later : ∀ {y″ r″} → (y″ , Tr (pos Js) r″) ∈ rx₀ → (yf ⊕ [ sub (Jt Js Tt) ]) ≺ y″ → holds n r″ ≡ true
           later {y″} {r″} y∈′ fy with track-row (proj₁ (run-row∈ mx₀ y∈′))
           ... | inj₂ (_ , dp) = ⊥-elim (end-joined rx₀ r₁ mt lr nx xo l ry Js aH we lt hy nq y∈′ dp early d)
           ... | inj₁ record { j = j″ ; idx = idx ; ya = ya ; a = a ; ann = ann ; held = held ; sits = refl ; spot = refl } with pos-inj j″ Js idx
-          ...   | same = subst (λ r → holds n r ≡ true) (sym held) (js-holds Js fa fb ann (fa′ ann fy) aH hz nq nx)
-
-          hd : y′ ≼ yF ⊎ yF ≺ y′ → holds n r′ ≡ true
-          hd (inj₂ fy) = later y∈ fy
-          hd (inj₁ yf′) with ≼-split {y′} {yF} yf′ | ∈-++⁻ xs (subst ((yF , Tr i (routes-past af)) ∈_) eq fin)
-          ... | inj₂ refl | _ with InvAt.func I-M (proj₁ (run-row∈ mx₀ y∈)) (proj₁ (run-row∈ mx₀ fin))
-          ...   | refl = begin-holds af fb
-          hd (inj₁ yf′) | inj₁ lt | inj₁ xi = ⊥-elim (≺-irrefl {yF} (≺-trans {yF} {y′} {yF} (run-before xs m₀ xi) lt))
-          hd (inj₁ yf′) | inj₁ lt | inj₂ (here e) = ⊥-elim (≺-irrefl {yF} (subst (_≺ yF) (sym (cong proj₁ e)) lt))
-          hd (inj₁ yf′) | inj₁ lt | inj₂ (there iy) = ⊥-elim (nj iy)
+          ...   | same = subst (λ r → holds n r ≡ true) (sym held) (js-holds Js fa fb ann (report-past Js fa ann fy) aH hz nq nx)
 
   -- AN OPENING ROW PAST A BINDER TIMER'S DROP, OF ITS INSTANT, outside the
   -- exempt instants, LIES UNDER THE TIMER'S END: one before the end would

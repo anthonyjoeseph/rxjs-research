@@ -88,7 +88,7 @@ open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.ReaderMoves using (sub≢last; sub-up)
 open import simultaneous.HeldConnect using (rootOf-ext)
-open import simultaneous.HeldBase using (EnvHeld; End; Fresh; FirstBegun; IH; Ann; Own; Begins; KeptTo; BEx; Leaves; lv-out; lv-end; root-inst;
+open import simultaneous.HeldBase using (EnvHeld; End; Fresh; FirstBegun; IH; Ann; Own; Begins; before-past; KeptTo; BEx; Leaves; lv-out; lv-end; root-inst;
   module Binds)
 open import simultaneous.OwnKit using (closing-opens; shuts-lv; shuts-of; vis-lv)
 
@@ -669,7 +669,7 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
            → ∀ {y e} → rootOf y ≡ rootOf p → Leaves e
            → ∀ rx₁ {q e₀ rx₂} → Met M (rx₁ ++ (q , e₀) ∷ rx₂) → M q e₀ → h ⊑ q → q ⊑ y
            → (y , e) ∈ outRows op init (rx₁ ++ (q , e₀) ∷ rx₂)
-           → Began h q → Nl.¬ Nl.¬ Begins scanned y e h
+           → Began h q → Nl.¬ Nl.¬ Begins eh p scanned y e h
   scan-own Js {h} E {y} {e} ry lv rx₁ {q} {e₀} {rx₂} mx mq hq qy yi (qb , br , mqb , qbq , qbh , kq) κ
     with run-catch rx₁ mx mqb tt tt qbq
   ... | r₁ , r₂ , e″ , refl with InvAt.func I-M (proj₁ (run-row∈ mx (∈-++⁺ˡ (∈-++⁺ʳ r₁ (here refl))))) mqb
@@ -690,17 +690,11 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       iqy : rootOf y ≡ rootOf q
       iqy = trans (cong rootOf (proj₂ qy)) (rootOf-ext q (proj₁ qy))
 
-      rhq : rootOf q ≡ rootOf h
-      rhq = trans (cong rootOf (proj₂ hq)) (rootOf-ext h (proj₁ hq))
-
       rqb : rootOf qb ≡ rootOf q
       rqb = root-inst {qb} {q} (name-eq {qb} {q} (sym (named mqb)))
 
       eh′ : Early h
       eh′ = ann-early (End.K E) (End.ends E)
-
-      rhp : rootOf h ≡ rootOf p
-      rhp = trans (sym rhq) (trans (sym iqy) ry)
 
       hy : h ⊑ y
       hy = ⊑-trans {h} hq qy
@@ -714,13 +708,13 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
         κ (( v
           , subst (λ z → scanned v (out (instEmit (mark begin) z))) (sym (nameOf-rl qy)) (scan-begin r₁ mx′ eo)
           , ≺-≼-≺ {v} {q} {y} (past-sub {qb} {v} {q} (ix 1 ∷ ix 0 ∷ [] , refl) (≺→≼ {qb} {q} qbq) qb-apart) (⊑-≼ qy)
-          , past-sub {qb} {v} {h} (ix 1 ∷ ix 0 ∷ [] , refl) (≺→≼ {qb} {h} qbh) (off-M mqb (End.K E) (End.ends E))
+          , before-past eh (ix 1 ∷ ix 0 ∷ []) (λ qh → past-sub {qb} {v} {h} (ix 1 ∷ ix 0 ∷ [] , refl) (≺→≼ {qb} {h} qh) (off-M mqb (End.K E) (End.ends E))) qbh
           , λ rs₁ rs₂ mt zc bi → comb-run m op src env′ P g₃ ok₃ mt λ (rx′ , mx″ , ext , eq) →
               kept-run (kept-at mq kq qy) lv ey ry (trans iqy (sym rqb)) mx″ rs₁ rs₂ ext eq zc bi))
         where
           v = qb ⊕ (ix 1 ∷ ix 0 ∷ [])
       pick (inj₁ (_ , sp)) =
-        own-spent r₁ mx′ sp (trans rqb (trans (sym iqy) ry)) (λ vp → ≺-trans {qb} {h} {opos (rootOf p)} qbh (yO eh′ rhp vp))
+        own-spent r₁ mx′ sp (trans rqb (trans (sym iqy) ry)) (λ vp → ≺-trans {qb} {y} {opos (rootOf p)} (≺-≼-≺ {qb} {q} {y} qbq (⊑-≼ qy)) (yO ey ry vp))
 
   -- What a source row under a join owes the scan: a branch's begin before
   -- the end, for a branch's row and for the source's end.
@@ -736,7 +730,7 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   own-at : ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h → ∀ {u e₁} → h ⊑ u → BegunOut Js h (u ⊕ [ sub e₁ ]) → BegunEnd Js h (u ⊕ [ sub e₁ ])
          → ∀ {y e} → (u ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf p → Leaves e → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
          → ∀ {rx} → Met M rx → (y , e) ∈ outRows op init rx → Laid op init rx y e
-         → Nl.¬ Nl.¬ Begins scanned y e h
+         → Nl.¬ Nl.¬ Begins eh p scanned y e h
   own-at Js {h} E {u} {e₁} hu mb _ hy ry lv nx mx yi (laid rx₁ {q} {x₁} rx₂ {j} refl vi) =
     let (b , x′ , ex₁ , ox) = sent-opens (react-sent op (past op init rx₁) x₁ vi) (shuts-lv lv)
         mq₀ = proj₁ (run-row∈ mx (∈-++⁺ʳ rx₁ (here refl)))
@@ -753,7 +747,7 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- its source rows there owe it.
   own-under : ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h → ∀ {u e₁} → h ⊑ u → BegunOut Js h (u ⊕ [ sub e₁ ]) → BegunEnd Js h (u ⊕ [ sub e₁ ])
             → ∀ {y e} → (u ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf p → Leaves e → scanned y e → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
-            → Nl.¬ Nl.¬ Begins scanned y e h
+            → Nl.¬ Nl.¬ Begins eh p scanned y e h
   own-under Js E hu mb se {y} {e} hy ry lv x nx κ =
     Reached.reach (ev m (combined op tk) env′) P (inv-ev m (combined op tk) env′ g₃ P ok₃) x (vis-lv lv) λ (rs , mt) →
       comb-run m op src env′ P g₃ ok₃ mt λ (rx , mx , ext , eq) →

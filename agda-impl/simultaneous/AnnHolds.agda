@@ -26,7 +26,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym
 open import Relation.Nullary using (¬_; yes; no; Dec)
 
 open import denotation.Position using (Pos; Path; root; _≟ᵖ_; _⊕_)
-open import denotation.Events using (Timeline; fresh; <ᵖ-between)
+open import denotation.Events using (Timeline; fresh; <ᵖ-between; <ᵖ-apart)
 open import denotation.EmissionSet using (EmissionSet; Den; Ev; out; end; skip; pin; _≺_; _≼_)
 open import denotation.Laws.Modulus using (≺-irrefl; ≼-split; ≺-ext; ≼-trans; ≺→≼; ≼-refl; ≼-≺-≺)
 open import denotation.Laws.Worlds using (InvAt; ⊕-identityʳ; ⊑-cmp)
@@ -41,7 +41,7 @@ open import denotation.Position using (ix)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Counts using (idle-row)
 open import simultaneous.Project using (run-prefix)
-open import simultaneous.Layers using (from≺; run-det; run-tail; run-after; run-row)
+open import simultaneous.Layers using (from≺; to≺; run-det; run-tail; run-after; run-row)
 open import simultaneous.HeldComb using (from-++; from)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldJoin using (cnt-begin)
@@ -64,6 +64,10 @@ between {p} {q} zs pq qp = <ᵖ-between p q zs (from≺ p q pq) (from≺ q (p �
 unflat : ∀ {C} {X : EmissionSet C} {H q} → InvAt H q X → ∀ {u v e e′} → X u e → X v e′ → u ≺ v → Σ Path (λ ws → v ≡ u ⊕ ws) → ⊥
 unflat I {u} xu xv uv ([] , refl)     = ≺-irrefl {u} (subst (u ≺_) (⊕-identityʳ u) uv)
 unflat I xu xv uv (l ∷ ls , refl) = InvAt.flat I xu xv
+
+-- Below a row of a flat set, before a later one not under it.
+flat-past : ∀ {C} {X : EmissionSet C} {H z} → InvAt H z X → ∀ {u v e e′} → X u e → X v e′ → u ≺ v → ∀ zs → (u ⊕ zs) ≺ v
+flat-past I {u} {v} xu xv uv zs = to≺ (u ⊕ zs) v (<ᵖ-apart u v zs (from≺ u v uv) λ ws eq → unflat I xu xv uv (ws , eq))
 
 -- A position lies at or before any below it.
 ext≼ : ∀ w zs → w ≼ (w ⊕ zs)
