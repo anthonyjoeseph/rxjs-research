@@ -551,7 +551,7 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
               ; before = prior-sub {p} {h} [ ix 0 ] bf ; owns = owns }
             -- The body is subscribed before every row of the source.
             ea : EarlyFor hr (p ⊕ [ ix 0 ])
-            ea = prior-sub {p} {h} [ ix 0 ] bf , λ _ b _ → src-prior b
+            ea = prior-sub {p} {h} [ ix 0 ] bf , λ _ _ _ b _ _ → src-prior b
 
 -- A connect's body is exempt in no instant the connect is not.
 conn-exI : ∀ p {cs y} → Nl.¬ ExI (p ∷ cs) y → Nl.¬ ExI ((p ⊕ [ ix 0 ]) ∷ p ∷ cs) y

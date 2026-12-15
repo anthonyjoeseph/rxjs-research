@@ -621,14 +621,17 @@ row-sub {eh = eh} {s = s} {h} ys hr = record
 
 -- A SUBSCRIPTION EARLY FOR A HELD ROW: before the older end, and before
 -- every begin the held binder's source makes of a name at or above the
--- row.  A stream subscribed past such a begin replays it only at the
--- binder's next row, which may come past the end.
+-- row and keeps up to a leaving row there.  A stream subscribed past such
+-- a begin replays it only at the binder's next row, which may come past
+-- the end; a begin dropped before the leaving row is followed by one kept
+-- to it.
 EarlyFor : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} {eh : EnvHeld ρ env cs} {s h} → HeldRow eh s h → Pos → Set
-EarlyFor {h = h} hr S = Prior S h × (∀ {g₀ yb} → g₀ ⊑ HeldRow.g hr → HeldRow.Sk hr yb (out (instEmit (mark begin) (nameOf g₀))) → yb ≺ g₀ → Prior S yb)
+EarlyFor {h = h} hr S = Prior S h × (∀ {g₀ e yb} → g₀ ⊑ HeldRow.g hr → HeldRow.Sk hr g₀ e → Leaves e
+  → HeldRow.Sk hr yb (out (instEmit (mark begin) (nameOf g₀))) → yb ≺ g₀ → KeptTo (HeldRow.Sk hr) yb g₀ e → Prior S yb)
 
 early-sub : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} {eh : EnvHeld ρ env cs} {s h} {hr : HeldRow eh s h} {S} ys
           → EarlyFor hr S → EarlyFor hr (S ⊕ ys)
-early-sub {h = h} {S = S} ys (ph , py) = prior-sub {S} {h} ys ph , λ {_} {yb} gl b c → prior-sub {S} {yb} ys (py gl b c)
+early-sub {h = h} {S = S} ys (ph , py) = prior-sub {S} {h} ys ph , λ {_} {_} {yb} gl sg lv b c kt → prior-sub {S} {yb} ys (py gl sg lv b c kt)
 
 -- A STREAM OWNS WHAT A HELD BINDER'S ROW GAVE IT IN ITS OWN INSTANT, the
 -- row below an older binder's end and owned by its binder's source, the

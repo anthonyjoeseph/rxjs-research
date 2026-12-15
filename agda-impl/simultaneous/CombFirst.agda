@@ -423,7 +423,7 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     row-prog {s₀} {h} hr sp (ph , py) = record
       { k = HeldRow.k hr ; g = HeldRow.g hr ; row = HeldRow.row hr ; g-hot = inj₂ (inj₂ (inj₂ (inj₂ (HeldRow.g-hot hr)))) ; e₀ = HeldRow.e₀ hr
       ; under = HeldRow.under hr ; before = ph
-      ; owns = λ gl sg lv k → HeldRow.owns hr gl sg lv λ (yb , b , c , d , _ , e) → k (yb , b , c , d , py gl b c , e) }
+      ; owns = λ gl sg lv k → HeldRow.owns hr gl sg lv λ (yb , b , c , d , _ , e) → k (yb , b , c , d , py gl sg lv b c e , e) }
 
     -- What the program owes at a row under a join `Z`, of a binder's end `h`.
     ProgBegins : ∀ {Y} → Y ∈ Γ → Pos → Pos → Set

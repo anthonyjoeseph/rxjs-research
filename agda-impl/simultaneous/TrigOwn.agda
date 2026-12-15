@@ -106,7 +106,7 @@ module TrigOwn (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   own-h : OwnHD (eh-there σ₀ eh) (ev m (elab (λ i → there (ρ i)) s) env′) → OwnH eh Ct.C p
   own-h od Js {h} aH hr ea {e₁} w lt {y} {e} hy ry lv x nx κ =
     od s₁ ok₁ fr₁ ep₁ Js aH (row-trig σ₀ (ix 1 ∷ last ∷ sub sb ∷ ix 1 ∷ []) eq-s₁ hr)
-      (subst (EarlyFor hr) (sym eq-s₁) (early-sub {hr = hr} (ix 1 ∷ last ∷ sub sb ∷ ix 1 ∷ []) ea)) w₁ lt hy (trans ry (sym rs₁)) lv y₁ nx
+      (subst (EarlyFor hr) (sym eq-s₁) (early-sub {hr = hr} {S = p} (ix 1 ∷ last ∷ sub sb ∷ ix 1 ∷ []) ea)) w₁ lt hy (trans ry (sym rs₁)) lv y₁ nx
       λ (yb , xb , yby , ybh , kp) → κ (yb , Ct.lift xb , yby , ybh , λ r₁ r₂ mt → kp r₁ r₂ (Ct.back mt))
     where
       gr = HeldRow.g hr
