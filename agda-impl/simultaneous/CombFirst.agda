@@ -65,7 +65,8 @@ open import simultaneous.HeldJoin using (cnt-begin)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.TimerFirst using (name-eq; inst-name)
 open import simultaneous.Readings using (rootOf; instantOf)
-open import simultaneous.HeldBase using (module Binds)
+open import simultaneous.HeldBase using (module Binds; UnlistedAt; Listed; listed-≼)
+open import denotation.Laws.Modulus using (≺-irrefl)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import denotation.Laws.Worlds using (W⁼; ⊕-injˡ; ⊕-injʳ; ⊑-snoc; ⊑-cmp; step; join; inW; plain-ix; plain-last) renaming (here to here⁼)
 open import simultaneous.ReaderMoves using (reader-moves; off-world; sub-up; sub≢ix; sub≢last)
@@ -156,7 +157,7 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   -- THE LANE AT ONE SUBSCRIPTION KEEPS ITS PROGRAM'S FIRST BEGINS.
   module Sub (a : A) (s′ : Pos) (oks : Ok (Hots (hot σ₂ ∷ hot σ₁ ∷ env₀)) s′) (fs : Fresh eh s′) (es : Early s′) where
     open LI.Rows a s′ oks fs es
-    open LO.Share a s′ oks fs es using (tS; Lt)
+    open LO.Share a s′ oks fs es using (tS; Lt; Q) renaming (P to Pₛ)
 
     Ln : EmissionSet (IE B)
     Ln = enter (LO.fL a) s′
@@ -229,6 +230,34 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                     , le
                     , past-sub (⊑-snoc⁺ w) (≺→≼ {w} {yE} wE) (off pw J aE)
                     , trans (instant-⊕ w [ sub z ]) (trans iw ik₀) )
+
+    -- A BEGIN OF THE LANE LIES UNDER NO POSITION LISTED FOR IT: it is its
+    -- program's, one `sub` up, and what is listed for the lane is listed
+    -- for the program, subscribed under it.
+    unlisted : UnlistedAt eh Ln s′
+    unlisted {b} {n} x {k} L kb =
+      [ (λ rd → at (proj₁ (HR.src-vis (proj₁ rd) tt)) (proj₁ (proj₂ (HR.src-vis (proj₁ rd) tt)))
+                   (proj₁ (proj₂ (proj₂ (HR.src-vis (proj₁ rd) tt)))))
+      , (λ (sv , _) → begin-moves {B} n sv) ]′ (rows-vis (proj₁ (take-in x)))
+      where
+        s⊑P : s′ ⊑ Pₛ
+        s⊑P = ⊑-trans (⊑-snoc⁺ s′ {ix 0}) (⊑-snoc⁺ (s′ ⊕ [ ix 0 ]) {ix 1})
+        s⊑Q : s′ ⊑ Q
+        s⊑Q = ⊑-trans (⊑-trans s⊑P (⊑-snoc⁺ Pₛ {ix 0})) (⊑-snoc⁺ (Pₛ ⊕ [ ix 0 ]) {ix 1})
+        s⊑s₁ : s′ ⊑ C0.s₁
+        s⊑s₁ = ⊑-trans (⊑-trans (⊑-trans (⊑-trans s⊑P (⊑-snoc⁺ Pₛ {ix 1})) (⊑-snoc⁺ (Pₛ ⊕ [ ix 1 ]) {last}))
+                                (⊑-snoc⁺ ((Pₛ ⊕ [ ix 1 ]) ⊕ [ last ]) {sub SP.sb}))
+                      (⊑-snoc⁺ SP.cb {ix 1})
+        lst : Listed (eh₄ {tS}) C0.s₁ k
+        lst = [ inj₁ , (λ (ks , nh) → inj₂ (⊑-trans ks s⊑s₁ , λ {X} → nh {X})) ]′ L
+        at : ∀ k₀ → b ≡ HR.shift k₀ → Sh k₀ (out (instEmit (mark begin) n)) → ⊥
+        at k₀ eb sk₀ with ⊑-snoc k₀ (subst (k ⊑_) eb kb)
+        ... | inj₁ kk₀ =
+          IH.unlisted (hf a ρ₄) (hot tS ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs (good-cons Lt g₂) (eh₄ {tS}) C0.s₁
+            (proj₁ (proj₂ (runs-at (proj₂ prog-runs)))) (proj₂ (proj₂ (runs-at (proj₂ prog-runs)))) (proj₁ (runs-at (proj₂ prog-runs)))
+            (sh-vis (proj₂ prog-runs) sk₀) lst kk₀
+        ... | inj₂ k≡ = ≺-irrefl {k} (≼-≺-≺ {k} {Q} {k} (≼-trans {k} {s′} {Q} (listed-≼ eh fs L) (⊑-≼ s⊑Q))
+                                    (subst (Q ≺_) (sym k≡) (≺-trans {Q} {k₀} {k₀ ⊕ [ sub z ]} (sh-aft sk₀) (≺-ext k₀ []))))
 
     -- A RUN OF THE TAKE UP TO A ROW IT SHUTS ON IS ITS MERGE'S: read
     -- back, it is the merge's run, or one cut at a failing value, which
@@ -610,6 +639,12 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
       λ hk rk lv pk → own-held-prog Js (end-4 E) (row-prog hr sp ea) ea (prog-world pk (HeldRow.g-hot hr) w lt hk) lt hk rk lv pk
   ep₁ : Early (p₀₀ ⊕ [ ix 1 ])
   ep₁ = early-inst [ ix 1 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] ep)))
+
+  lane-unlisted : ∀ {Q a k e} (xo : RO Q (out a)) (l : RV.Lane op Q a k e) → UnlistedAt eh (RV.Lane op Q a) (sub-at xo l)
+  lane-unlisted {Q} {a} xo l =
+    let (s′ , oks , fs , es , to , _) = LI.lane-sub op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ ep₁ xo l in
+    subst (UnlistedAt eh (RV.Lane op Q a)) (LI.sub-is op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ ep₁ xo l)
+      λ x → Sub.unlisted a s′ oks fs es (to x)
 
   lane-first : ∀ {Q a k e} (xo : RO Q (out a)) (l : RV.Lane op Q a k e) → FirstBegun eh (RV.Lane op Q a) (sub-at xo l)
   lane-first {Q} {a} xo l =

@@ -84,7 +84,7 @@ open import simultaneous.LaneHelp using (empty-at)
 open import denotation.Laws.Worlds using (⊑-snoc; ⊑-cmp)
 open import simultaneous.HeldBase using (echo-sort)
 open import denotation.Laws using (good-cons)
-open import simultaneous.FlatBegun using (eh-there; echo-trigger)
+open import simultaneous.FlatBegun using (eh-there; echo-trigger; module CombLate)
 open import simultaneous.HeldBase using (FitsS; s-skip; s-pin; s-begin; s-mark; i-skip; i-pin; i-begin; i-mark; fits-or)
 open import simultaneous.Sends using (shape; ashape; w-done; en-lane; en-outer; Ender; Sort; NoWrap; d-value; d-end)
 open import simultaneous.LaneFrom using (module LaneFrom)
@@ -132,6 +132,7 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   open LaneDead m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (HO; LH; ho-h; ok-o; lane-ok; bh-lh; lane-reads; outer-reads;
     Quiet; q-mark; q-skip; q-pin; LRow; l-shuts; l-end; Opener; o-lane; o-outer; o-done; o-close)
   open Queued m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (module CH)
+  open CombLate m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ public using (sub-late)
 
   -- A WORLD POSITION A ROW OF THE SCAN'S OUTER OR LANES REACHES LIES PAST
   -- EVERY ROW UNDER THE SCAN'S SUBSCRIPTION, so past every tracker.
@@ -144,22 +145,6 @@ module BeginRead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
 
   jt-past : ∀ {Y} (Js : Y ∈ Γ) {x} → (∀ zs → (P ⊕ zs) ≺ x) → Jt Js Tt ≺ x
   jt-past Js {x} past = let (zs , eq) = P⊑Jt Js in subst (_≺ x) (sym eq) (past zs)
-
-  -- An RO row lies past the lanes' outer's subscription, and so does a
-  -- lane's subscription: its value's, or past a queued value's.
-  ro-late : ∀ {Q a} → RO Q (out a) → (p₀₀ ⊕ [ ix 1 ]) ≺ Q
-  ro-late r = world-after (InvAt.world I-RO r) (InvAt.real I-RO r)
-
-  sub-late : ∀ {Q a k e₀} (xo : RO Q (out a)) (l : RV.Lane op Q a k e₀) → (p₀₀ ⊕ [ ix 1 ]) ≺ sub-at xo l
-  sub-late {Q} xo l = go (sub-at xo l ≟ᵖ (Q ⊕ [ ix 1 ]))
-    where
-    go : Dec (sub-at xo l ≡ Q ⊕ [ ix 1 ]) → (p₀₀ ⊕ [ ix 1 ]) ≺ sub-at xo l
-    go (yes eq) = subst ((p₀₀ ⊕ [ ix 1 ]) ≺_) (sym eq) (≺-trans {p₀₀ ⊕ [ ix 1 ]} {Q} {Q ⊕ [ ix 1 ]} (ro-late xo) (≺-ext Q []))
-    go (no ne) =
-      let B₀ = CH.base op xo l ne
-      in ≺-≼-≺ {p₀₀ ⊕ [ ix 1 ]} {CH.Base.c₀ B₀} {sub-at xo l}
-           (≺-trans {p₀₀ ⊕ [ ix 1 ]} {CH.Base.q₁ B₀} {CH.Base.c₀ B₀} (ro-late (CH.Base.x₁ B₀)) (CH.Base.before₁ B₀))
-           (⊑-≼ (CH.chain-⊑ (CH.Base.chain B₀)))
 
   -- A row's sub-labelled prefix is real.
   real-sub : ∀ {h e′ q} → (h ⊕ [ sub e′ ]) ⊑ q → Real q → Real e′

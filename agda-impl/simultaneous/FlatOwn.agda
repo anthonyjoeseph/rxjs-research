@@ -416,13 +416,6 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       begin-ann k an (≺-trans {p} {yb} {yb ⊕ [ sub (sbOf (EnvHeld.bound eh k)) ]} py (≺-ext yb []))
         σr (each-at (proj₂ (proj₂ (proj₂ (proj₂ (tp σr sh-value))))) k sy yr)
 
-  -- NO BINDER'S ANNOTATED BEGIN LIES IN A LISTED BURST OVER THE
-  -- FLATMAP'S SUBSCRIPTION, past it: a listed burst is a subscription's,
-  -- whose rows begin no instant.
-  postulate
-    ann-unlisted : ∀ {X} (k : X ∈ Γ) {yb r′ nb} → Ann (EnvHeld.bound eh k) yb (out (r′ , just (instEmit (mark begin) nb))) → p ≺ yb
-                 → ∀ {c′} → c′ ∈ cs → c′ ⊑ p → c′ ⊑ yb → ⊥
-
   -- AN OUTER VALUE OFF THE SUBSCRIPTION, BEFORE AN END, IS OWNED: a begin
   -- of its instant the outer keeps to it comes before the end, unless the
   -- value lies in a listed burst.  Off the bursts, the outer's count holds
@@ -496,7 +489,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       npr pr = OffAt.fresh-row eh fr j ab (between (proj₁ pr) py (subst (yj ≺_) (proj₂ pr) yr))
 
       unlisted : ∀ {c′} → c′ ∈ cs → Sync c′ r → ⊥
-      unlisted {c′} ci sy′ = ann-unlisted j ab py ci cp cy
+      unlisted {c′} ci sy′ = EnvHeld.unlisted eh ci j ab cy
         where
           cr : c′ ⊑ r
           cr = inside-⊑ c′ r (proj₁ sy′)

@@ -367,7 +367,7 @@ record EnvHeld {Γ Δ} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env :
     unlisted : ∀ {c} → c ∈ cs → ∀ {X} (i : X ∈ Γ) {y r n} → Ann (bound i) y (out (r , just (instEmit (mark begin) n))) → c ⊑ y → ⊥
     -- A binder's row under a listed subscription is under the binder's
     -- own subscription too: a later one lies in no binder's burst.
-    inside : ∀ {c} → c ∈ cs → ∀ {X} (i : X ∈ Γ) {y e} → Ann (bound i) y e → c ⊑ y → c ⊑ Bound.at (bound i)
+    within : ∀ {c} → c ∈ cs → ∀ {X} (i : X ∈ Γ) {y e} → Ann (bound i) y e → c ⊑ y → c ⊑ Bound.at (bound i)
 
 -- The rows of the binders in scope.
 module Binds {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) where
@@ -476,20 +476,20 @@ ann-after b {y} a = ≺-trans {Bound.at b} {Bound.at b ⊕ [ ix 1 ]} {y} (≺-ex
 
 -- LISTED FOR A SUBSCRIPTION: a listed subscription, or a position over
 -- the subscription no binder's row lies under.
-Listed : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → Pos → Pos → Set
+Listed : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → Pos → Pos → Set₁
 Listed {Γ} {cs = cs} eh p c = c ∈ cs ⊎ (c ⊑ p × (∀ {X} (i : X ∈ Γ) {h e} → Ann (EnvHeld.bound eh i) h e → Nl.¬ c ⊑ h))
 
 -- A STREAM BEGINS NO INSTANT UNDER A POSITION LISTED FOR `p`.
-UnlistedAt : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → ∀ {A} → EmissionSet (IE A) → Pos → Set
+UnlistedAt : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → ∀ {A} → EmissionSet (IE A) → Pos → Set₁
 UnlistedAt eh t p = ∀ {y n} → t y (out (instEmit (mark begin) n)) → ∀ {c} → Listed eh p c → c ⊑ y → ⊥
 
-UnlistedD : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → ∀ {A} → Den (IE A) → Set
+UnlistedD : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → ∀ {A} → Den (IE A) → Set₁
 UnlistedD {env = env} eh d = ∀ p → Ok (Hots env) p → Fresh eh p → Early p → UnlistedAt eh (enter d p) p
 
 -- What is listed for a subscription is listed below it.
 listed-ext : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} (eh : EnvHeld ρ env cs) {p c} zs → Listed eh p c → Listed eh (p ⊕ zs) c
 listed-ext eh zs (inj₁ ci)        = inj₁ ci
-listed-ext eh zs (inj₂ (cp , no)) = inj₂ (⊑-trans cp (zs , refl) , no)
+listed-ext eh zs (inj₂ (cp , nh)) = inj₂ (⊑-trans cp (zs , refl) , nh)
 
 -- A listed position leads the subscription.
 listed-≼ : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} (eh : EnvHeld ρ env cs) {p c} → Fresh eh p → Listed eh p c → c ≼ p
@@ -1238,7 +1238,7 @@ world-under⁼ : ∀ {H q c y} → Real q → c ⊑ q → (∀ {h} → H h → c
 world-under {q = q} rq cq hq w cy = go w cy
   where
     back : ∀ {y} → W _ q y → y ⊑ q → ⊥
-    back {y} w (zs , refl) = ≺-irrefl {q} (≺-≼-≺ {q} {y} {q} (world-after w (real-init y zs rq)) (⊑-≼ (zs , refl)))
+    back {y} w (zs , eq) = ≺-irrefl {q} (≺-≼-≺ {q} {y} {q} (world-after w (real-init y zs (subst Real eq rq))) (⊑-≼ {y} {q} (zs , eq)))
 
     go : ∀ {y} → W _ q y → _ ⊑ y → q ⊑ y
     go (step {x} v pl) cy with ⊑-snoc x cy

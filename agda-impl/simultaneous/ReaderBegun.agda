@@ -242,7 +242,7 @@ module ReadBegun {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env
   ...     | _                | inj₂ (_ , none) = none i aq cq
   ...     | inj₁ refl        | inj₁ ci         = EnvHeld.unlisted eh ci i aq cq
   ...     | inj₂ (refl , jn) | inj₁ ci         = join-begin aq yq jn λ {w} aw wq _ →
-    EnvHeld.unlisted eh ci i aw (⊑-between (≼-≺-≺ {c} {Bound.at b} {w} (⊑-≼ (EnvHeld.inside eh ci i aq cq)) (ann-after b aw)) wq cq)
+    EnvHeld.unlisted eh ci i aw (⊑-between (≼-≺-≺ {c} {Bound.at b} {w} (⊑-≼ (EnvHeld.within eh ci i aq cq)) (ann-after b aw)) wq cq)
 
   first : FirstBegun eh T′ p
   first {y} x nx J wt aE iy iE κ with read-at b p x

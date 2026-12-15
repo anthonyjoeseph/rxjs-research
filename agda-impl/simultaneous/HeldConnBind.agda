@@ -81,6 +81,8 @@ open import simultaneous.ConnSends using (sends-conn)
 open import simultaneous.HeldBase using (Outer; OwnD; BEx; Clear; each-at; rt; End; end-hot)
 open import simultaneous.Routed using (Sync; ex-exI)
 open import Data.List.Membership.Propositional using (lose)
+open import simultaneous.HeldBase using (Listed; UnlistedD; ann-after; ⊑-between; world-under)
+open import denotation.Laws.Worlds using (nest-in)
 open import denotation.Laws.Connect using () renaming (module Apart to CApart)
 open import denotation.Laws.Worlds using (inside-⊑)
 open import denotation.Position using (inside)
@@ -515,7 +517,37 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
       old-above = binders {P = SrcOver eh} Γ BR λ j r → each-all λ i′ {yb} {x} → EnvHeld.above eh i′ j r {yb} {x}
   abv (there i)   (there j)   = EnvHeld.above eh i j
 
-  eh′ = record { bound = bd ; apart = ap ; worlds = wd ; outside = od ; src-worlds = swd ; above = abv ; sends = sn ; first = fb ; clear = clr }
+  c≼p : ∀ {c} → c ∈ p ∷ cs → c ≼ p
+  c≼p (here refl) = ≼-refl {p}
+  c≼p {c} (there ci) = ≺→≼ {c} {p} (proj₁ (proj₂ fr) ci)
+
+  -- A subscription the source sees as listed: an older one, or the
+  -- connect's, under which no older binder's row lies.
+  lst : ∀ {c} → c ∈ p ∷ cs → Listed eh (s₀ nb) c
+  lst (here refl) = inj₂ (⊑-trans (⊑-snoc⁺ p) (⊑-snoc⁺ (p ⊕ [ ix 1 ])) , λ i a pc → OffAt.fresh-row eh fr i a pc)
+  lst (there ci)  = inj₁ ci
+
+  -- NO BINDER BEGINS UNDER A LISTED SUBSCRIPTION: the new binder's begin
+  -- is its source's, which lies past every listed subscription or under
+  -- one the source sees as listed.
+  unl : ∀ {c} → c ∈ p ∷ cs → ∀ {X} (i : X ∈ A ∷ Γ) {y r n} → Ann (bd i) y (out (r , just (instEmit (mark begin) n))) → c ⊑ y → ⊥
+  unl {c} ci (here refl) a cy with begin-of a
+  ... | w , sw , wy with ⊑-cmp c w cy wy
+  ...   | inj₁ cw = IH.unlisted hs env cs g eh (s₀ nb) ok₂ fr₂ ep₂ sw (lst ci) cw
+  ...   | inj₂ wc = ≺-irrefl {p} (≺-≼-≺ {p} {w} {p}
+                      (≺-trans {p} {p ⊕ [ ix 0 ]} {w} (≺-ext p []) (subst (_≺ w) (⊕-identityʳ (p ⊕ [ ix 0 ])) (src-prior sw [])))
+                      (≼-trans {w} {c} {p} (⊑-≼ wc) (c≼p ci)))
+  unl (here refl) (there i) a cy = OffAt.fresh-row eh fr i a cy
+  unl (there ci)  (there i) a cy = EnvHeld.unlisted eh ci i a cy
+
+  ins : ∀ {c} → c ∈ p ∷ cs → ∀ {X} (i : X ∈ A ∷ Γ) {y e} → Ann (bd i) y e → c ⊑ y → c ⊑ Bound.at (bd i)
+  ins (here refl) (here refl) a cy = ⊑-refl p
+  ins (here refl) (there i)   a cy = ⊥-elim (OffAt.fresh-row eh fr i a cy)
+  ins (there ci)  (here refl) a cy = ⊑-between (proj₁ (proj₂ fr) ci) (ann-after nb a) cy
+  ins (there ci)  (there i)   a cy = EnvHeld.within eh ci i a cy
+
+  eh′ = record { bound = bd ; apart = ap ; worlds = wd ; outside = od ; src-worlds = swd ; above = abv ; sends = sn ; first = fb ; clear = clr
+               ; unlisted = unl ; within = ins }
 
   frb : Fresh eh (p ⊕ [ ix 0 ])
   frb = Adm.bare ad fr (λ ())
@@ -698,6 +730,64 @@ first-connect (just n) ρ s b hs hb env cs g eh p ok fr ep {y} {n′} (Connectin
        → enter (ev (just n) (elab ρ (connect s b)) env) p w (out (instEmit (mark begin) n′))
     up {w} wy xw = [ (λ lt → ConnRun.lift S F Is IF p ok sh (Connecting.body xb , rr) tt xw lt) , (λ { refl → Connecting.body xb , rr }) ]′ (≼-split {w} {y} wy)
 
+-- A CONNECT'S BEGIN IS ITS BODY'S, under the binders widened by the new
+-- one: a listed subscription stays listed, and one under the connect's
+-- with no older binder row under it lies over the body's world only
+-- through the connect's own, which the body lists.
+module UnlConn (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
+               (hs : IH m ρ s) (hb : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
+               (env : DenEnv Δ) (cs : List Pos) (g : GoodEnv env) (eh : EnvHeld ρ env cs)
+               (p : Pos) (ok : Ok (Hots env) p) (fr : Fresh eh p) (ep : Early p) where
+  open ConnBind m ρ s hs env cs g eh p ok fr ep
+  open Binds eh using (BR)
+  open Binds eh′ using () renaming (BH to BH′; bh-env to bh-env′; bind-inv to bind-inv′)
+
+  unl-body : (Lw : Lawful σ) (ok₀ : Ok (Hots (hot σ ∷ env)) (p ⊕ [ ix 0 ])) (ep₀ : Early (p ⊕ [ ix 0 ]))
+           → ∀ {y n} → enter (ev m (elab (ext ρ) b) (hot σ ∷ env)) (p ⊕ [ ix 0 ]) y (out (instEmit (mark begin) n))
+           → ∀ {c} → Listed eh p c → c ⊑ y → ⊥
+  unl-body Lw ok₀ ep₀ xb (inj₁ ci) cy = IH.unlisted (hb _) _ (p ∷ cs) (good-cons Lw g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ ep₀ xb (inj₁ (there ci)) cy
+  unl-body Lw ok₀ ep₀ {y} xb {c} (inj₂ (cp , none)) cy =
+    IH.unlisted (hb _) _ (p ∷ cs) (good-cons Lw g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ ep₀ xb (inj₁ (here refl))
+      (world-under (proj₁ ok) cp under-p (nest-in (step here plain-ix) (inW (InvAt.world binv xb))) cy)
+    where
+      okB : Ok BH′ (p ⊕ [ ix 0 ])
+      okB = proj₁ ok₀ , λ hh w i → proj₂ ok₀ (bh-env′ hh) (w-map bh-env′ w) i
+      U : ∀ {X} → X ∈ AIE A ∷ Δ → Set
+      U i = InvD BH′ (lookup (hot σ ∷ env) i)
+      binv = inv-evʳ m (elab (ext ρ) b) (hot σ ∷ env) U (λ n → elab-reads n (ext ρ) b U (λ {X} j → bind-inv′ j)) (λ i u → u) (p ⊕ [ ix 0 ]) okB
+      off : ∀ {h} → Binders Γ BR h → Nl.¬ c ⊑ h
+      off = binders {P = λ h → Nl.¬ c ⊑ h} Γ BR (λ j r → none j (proj₁ (proj₂ r)))
+      under-p : ∀ {h} → BH′ h → c ⊑ h → p ⊑ h
+      under-p (inj₁ (_ , pa)) ch = ⊑-trans (⊑-snoc⁺ p)
+        (world-under (proj₁ (ok-step p ok)) (⊑-trans cp (⊑-snoc⁺ p)) (λ r ch′ → ⊥-elim (off r ch′)) (nb-world (proj₁ pa)) ch)
+      under-p (inj₂ r) ch = ⊥-elim (off r ch)
+
+unlisted-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
+                 → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
+                 → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → UnlistedD eh (ev m (elab ρ (connect s b)) env)
+unlisted-connect nothing ρ s b hs hb env cs g eh p ok fr ep (Connecting.body xb , _) =
+  UnlConn.unl-body nothing ρ s b hs hb env cs g eh p ok fr ep L ok₀ (early-inst [ ix 0 ] ep) xb
+  where
+    S = ⟦ annotate (elab ρ s) ⟧ env
+    F : _ → _
+    F h = ⟦ elab (ext ρ) b ⟧ (h ∷ env)
+    Is = inv-⟦⟧ (annotate (elab ρ s)) env g
+    IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (F (hot t))
+    IF L′ = inv-⟦⟧ (elab (ext ρ) b) (hot _ ∷ env) (good-cons L′ g)
+    L = src-lawful {s = S} {F = F} Is IF p ok
+    ok₀ = body-ok {s = S} {F = F} Is IF p ok
+unlisted-connect (just n) ρ s b hs hb env cs g eh p ok fr ep (Connecting.body xb , _) =
+  UnlConn.unl-body (just n) ρ s b hs hb env cs g eh p ok fr ep L ok₀ (early-inst [ ix 0 ] ep) xb
+  where
+    S = approx n (annotate (elab ρ s)) env
+    F : _ → _
+    F h = approx n (elab (ext ρ) b) (h ∷ env)
+    Is = inv-approx n (annotate (elab ρ s)) env g
+    IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (F (hot t))
+    IF L′ = inv-approx n (elab (ext ρ) b) (hot _ ∷ env) (good-cons L′ g)
+    L = src-lawful {s = S} {F = F} Is IF p ok
+    ok₀ = body-ok {s = S} {F = F} Is IF p ok
+
 -- A CONNECT SENDS ROWS OF EVERY SORT its source and body send, its body
 -- under the binders widened by the new one, whose rows are its source's:
 -- the body's own world lies in the connect's, and a binder row the body
@@ -764,3 +854,4 @@ held-connect m ρ s b hs hb = ih
   (sends-connect m ρ s b hs hb)
   (own-connect m ρ s b hs hb)
   (own-held-connect m ρ s b hs hb)
+  (unlisted-connect m ρ s b hs hb)

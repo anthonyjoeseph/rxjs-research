@@ -125,7 +125,7 @@ module OwnLate  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                 (TOH : OwnH eh (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ])) p) where
 
   open FlatHots m ρ op f s env p using (scanned; σ₁; σ₃; M; P; p₀₀; trig; env₀) renaming (c to cₕ)
-  open OwnComb m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ TO tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Foot; lane-owned; lane-root; queue-owned; module QueueAt; lane-end; queue-end; sub-before; outer-ahead; begin-over; ann-unlisted)
+  open OwnComb m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ TO tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Foot; lane-owned; lane-root; queue-owned; module QueueAt; lane-end; queue-end; sub-before; outer-ahead; begin-over)
   open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (RO; module RV; sub-at; ro-row; ro-at; J≺ro; shown-at)
   open LaneDead m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (LRow; l-shuts; l-end; findJ; Quiet; q-mark; q-skip; q-pin; last-of;
     HO; ho-h; ok-o; outer-reads)
@@ -285,10 +285,8 @@ module OwnLate  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   seated-exempt hr {yb} sy py {S} np {r} σr rS (c′ , ci , sy′ , _ , _) =
     np λ zs → decidable-stable (T? ((S ⊕ zs) <ᵖ yb)) λ nz →
       src-ann (HeldRow.Bk hr) sy λ (_ , an) →
-      ann-unlisted (HeldRow.k hr) an (≺-trans {p} {yb} {yb ⊕ [ sub sb ]} pyb (≺-ext yb [])) ci cp (⊑-trans {c′} (cy zs nz) (⊑-snoc⁺ yb))
+      EnvHeld.unlisted eh ci (HeldRow.k hr) an (⊑-trans {c′} (cy zs nz) (⊑-snoc⁺ yb))
     where
-      sb = AnnConn.sb (HeldRow.Bk hr)
-
       pyb : p ≺ yb
       pyb = subst (_≺ yb) (⊕-identityʳ p) (py [])
 
