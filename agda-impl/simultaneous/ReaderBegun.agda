@@ -90,8 +90,6 @@ open import denotation.Read using (Visible)
 open import simultaneous.Routed using (Early)
 open import simultaneous.HeldBase using (Leaves; lv-out; lv-end; binder)
 open import denotation.Laws.Worlds using (W⁼)
-open import simultaneous.Routed using (cnt)
-open import simultaneous.Relations using (Met)
 open import denotation.Laws.Worlds using (⊕-injˡ; ⊕-injʳ; same-sub)
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext)
 

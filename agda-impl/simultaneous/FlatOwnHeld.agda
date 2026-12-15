@@ -10,31 +10,23 @@
 module simultaneous.FlatOwnHeld where
 
 open import Data.List using (List; _∷_; [_]; []; _++_)
-open import Data.List.Properties using (++-assoc)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-∃++; ∈-++⁻)
 open import Data.Bool using (true; false)
-open import simultaneous.Relations using (Met)
 open import simultaneous.LaneFirst using (module LaneFirst)
-open import simultaneous.TrackHeld using (module CombTrack; jt-⊑)
-open import simultaneous.HeldSrc using (between-inst)
+open import simultaneous.TrackHeld using (module CombTrack)
 open import simultaneous.HeldReal using (module CombReal)
-open import simultaneous.HeldReader using (run-head)
-open import simultaneous.Project using (run-prefix)
-open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.AnnHolds using (holds-suc; Vis; v-value; v-end; unflat; module Holds)
-open import simultaneous.Layers using (run-row; run-tail; to≺; from≺)
+open import simultaneous.AnnHolds using (Vis; v-value; v-end; module Holds)
+open import simultaneous.Layers using (run-row; to≺; from≺)
 open import simultaneous.IdleAt using (module SrcLaws)
 open import simultaneous.HeldRead using (module AnnConn; nameOf-rl)
 open import simultaneous.HeldBack using (src-ann)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ)
-open import simultaneous.ScanLive using (LastIn; last-holds; holds-at)
 open import simultaneous.FlatKept using (module KeptComb)
 open import Data.List.Relation.Unary.All using (_∷_)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_; find)
 open import Data.Maybe using (Maybe; just)
-open import Data.Nat using (ℕ; zero; suc)
+open import Data.Nat using (ℕ)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -42,34 +34,30 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 import Relation.Nullary as Nl
 
 open import Tree using (Obs; FlatOp)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_; _∙_)
+open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
 open import denotation.Events using (Timeline; fresh; <ᵖ-apart)
-open import denotation.EmissionSet using (hot; enter; DenEnv; Ev; out; end; skip; pin; _≺_; _≼_; Proper)
+open import denotation.EmissionSet using (hot; enter; DenEnv; Ev; out; end; skip; pin; _≺_; _≼_)
 open import denotation.Laws.Worlds using (InvAt; Hots; GoodEnv; Ok; Lawful; W⁼; Real; _⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-inside; ⊑-cmp; ⊑-snoc; ⊑-refl; ⊑-≼;
   world-after⁼; real-last; ⊕-identityʳ; inside-⊑; ⊕-assoc)
-open import denotation.Laws.Modulus using (≺-≼-≺; ≼-≺-≺; ≺-irrefl; ≺-trans; ≺-ext; ≺→≼; ≼-refl; ≺-absurd; ≼-or-≻; ≼-trans; ≼-split)
+open import denotation.Laws.Modulus using (≺-≼-≺; ≼-≺-≺; ≺-irrefl; ≺-trans; ≺-ext; ≺→≼; ≼-or-≻)
 open import simultaneous.HeldConnect using (rootOf-ext)
-open import simultaneous.Horizon using (past-sub)
-open import simultaneous.SObs using (lone; module Elaborate; Branch; Flat; laneB; outerB)
-open import simultaneous.FlatSim using (tot)
-open import simultaneous.Routed using (Held; Early; Placed; ExI; Ex; exI-ext; exI-root; nameOf; nm; cnt)
+open import simultaneous.SObs using (lone; module Elaborate; laneB)
+open import simultaneous.Routed using (Held; Early; Placed; ExI; Ex; exI-ext; exI-root; nameOf)
 open import simultaneous.HeldLanes using (module CombLanes)
 open import simultaneous.LaneDead using (module LaneDead)
 open import simultaneous.CombFirst using (EarlyFor; module CombFirst)
 open import Relation.Nullary.Decidable.Core using (¬¬-excluded-middle)
-open import simultaneous.Readings using (rootOf; instantOf)
+open import simultaneous.Readings using (rootOf)
 open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.FlatKeep using (module OwnKeep)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.FlatOwn using (module OwnComb)
 open import simultaneous.FlatOwnEnd using (module OwnEnd)
-open import simultaneous.TrackShows using (pos; Jt)
+open import simultaneous.TrackShows using (pos)
 open import simultaneous.InstEmit using (instEmit; mark; begin; value)
-open import simultaneous.ScanPast using (run-catch)
 open import simultaneous.FlatBegun using (module CombBegun)
-open import Function using (_|>′_)
-open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; IH; Ann; Own; OwnH; HeldRow; BEx; binder; module Binds; Prior; Leaves;
+open import simultaneous.HeldBase using (EnvHeld; KeptTo; Fresh; FirstBegun; IH; Ann; Own; OwnH; HeldRow; BEx; binder; module Binds; Prior; Leaves;
   lv-out; lv-end; Some; LateCover; RowHolds; Bound; Rows; Binders; Fits; f-skip; f-pin; f-begin; f-mark; FitsS; s-skip; s-pin; s-begin; s-mark; Outer; outer-ind; echo-of; echo-sort; Off)
 open import simultaneous.BeginRead using (module BeginRead)
 open import simultaneous.FlatSends using (module CombSends)
@@ -113,7 +101,7 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (RO; module RV; sub-at; ro-sub; ro-row; ro-at; J≺ro; shown-at)
   open LaneDead m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (LRow; l-shuts; l-end; findJ; Quiet; q-mark; q-skip; q-pin)
   open CombFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lane-own-shuts-h; lane-own-done-h; LaneOwn; sub-past)
-  open OwnEnd m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ TO tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (own-under; m-begun; own-src-end; ahead-in)
+  open OwnEnd m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ TO tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (own-under; m-begun; own-src-end)
   open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (module LS; module OS; end-free; pP; met-before; I-M; outer-shown; toM; mq′)
   open KeptComb m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (St)
   open OwnKeep m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ TO tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Begun; module Queue)
@@ -180,8 +168,7 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       e    : Ev (IE (HeldRow.X hr))
       g₀g  : g₀ ⊑ HeldRow.g hr
       sg   : HeldRow.Sk hr g₀ e
-      kept : ∀ rs₁ rs₂ → Met (HeldRow.Sk hr) ((rs₁ ++ rs₂) ++ [ (g₀ , e) ]) → proj₂ (cnt rs₁) ≡ 0
-             → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥
+      kept : KeptTo (HeldRow.Sk hr) yb g₀ e h
 
   -- A held row that shows a value or the source's end.
   Emit : ∀ {h} → HeldRow eh p h → Set
@@ -398,13 +385,13 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       hg : h ≺ g
       hg = ≺-≼-≺ {h} {h ⊕ [ sub (HeldRow.e₀ hr) ]} {g} (≺-ext h []) (⊑-≼ (HeldRow.under hr))
 
-      emit : Emit hr → ∀ {z a′} → Ann bk z (out a′) → ya ≼ z → z ≼ g → holds (nameOf q) (routes-past a′) ≡ true
-      emit (a , ea , va) an yz zg =
-        Holds.ann-held bk (BeginAnn.ann A) (BeginAnn.rb A) (BeginAnn.sb A) an yz zg (subst (Ann bk g) ea (proj₁ (HeldRow.row hr))) va
+      emit : Emit hr → ∀ {z a′} → Ann bk z (out a′) → ya ≼ z → z ≺ h → holds (nameOf q) (routes-past a′) ≡ true
+      emit (a , ea , va) {z} an yz zh =
+        Holds.ann-held bk (BeginAnn.ann A) (BeginAnn.rb A) (BeginAnn.sb A) an yz (≺→≼ {z} {g} (≺-trans {z} {h} {g} zh hg)) zh (subst (Ann bk g) ea (proj₁ (HeldRow.row hr))) va
           (BeginAnn.g₀g A) (BeginAnn.sg A) (BeginAnn.kept A)
 
-      ended : HeldRow.ag hr ≡ end → ∀ {z a′} → Ann bk z (out a′) → ya ≼ z → holds (nameOf q) (routes-past a′) ≡ true
-      ended ee {z} {a′} an yz = bool-¬¬ (src-ann-end bk se λ (rn , ay , _) → H rn ay)
+      ended : HeldRow.ag hr ≡ end → ∀ {z a′} → Ann bk z (out a′) → ya ≼ z → z ≺ h → holds (nameOf q) (routes-past a′) ≡ true
+      ended ee {z} {a′} an yz zh = bool-¬¬ (src-ann-end bk se λ (rn , ay , _) → H rn ay)
         where
           ae : Σ Pos λ w → Rl g w × Src bk w end
           ae = ann-end bk (subst (Ann bk g) ee (proj₁ (HeldRow.row hr)))
@@ -434,13 +421,13 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
           ... | inj₂ lt = ⊥-elim (ann-last bk ay an lt)
 
           H : ∀ rn → Ann bk yn (out (rn , nothing)) → holds (nameOf q) (routes-past a′) ≡ true
-          H rn ay = Holds.ann-held bk (BeginAnn.ann A) (BeginAnn.rb A) (BeginAnn.sb A) an yz (zn ay) ay v-end
+          H rn ay = Holds.ann-held bk (BeginAnn.ann A) (BeginAnn.rb A) (BeginAnn.sb A) an yz (zn ay) zh ay v-end
                       (subst (Rl yn) (sym g₀w) rn-w) (BeginAnn.sg A) (BeginAnn.kept A)
 
       shown : Emit hr ⊎ HeldRow.ag hr ≡ end ⊎ Quiet (HeldRow.ag hr)
             → ∀ {z a′} → Ann bk z (out a′) → ya ≼ z → z ≺ h → holds (nameOf q) (routes-past a′) ≡ true
-      shown (inj₁ em)        {z} an yz zh = emit em an yz (≺→≼ {z} {g} (≺-trans {z} {h} {g} zh hg))
-      shown (inj₂ (inj₁ ee)) an yz _      = ended ee an yz
+      shown (inj₁ em)        an yz zh = emit em an yz zh
+      shown (inj₂ (inj₁ ee)) an yz zh = ended ee an yz zh
       shown (inj₂ (inj₂ qe)) _  _  _      = ⊥-elim (nq qe)
 
       hd : ∀ {z e} → Ann bk z e → ya ≼ z → z ≺ h → RowHolds (nameOf q) e
@@ -455,8 +442,8 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   -- binder whose begin precedes the subscription (`HeldRow.owns`).
   --
   -- RECOVERY: git show d64b4813:agda-impl/simultaneous/FlatOwnHeld.agda
-  -- restores the route through a branch's begin before the end
-  -- (`Origin`), should the cover be barred from the held binder.
+  --   restores the route through a branch's begin before the end
+  --   (`Origin`), should the cover be barred from the held binder.
   held-late : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → (hr : HeldRow eh p h)
             → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ HeldRow.g hr
             → ∀ {q x} → (HeldRow.g hr ⊕ [ sub e₁ ]) ⊑ q → rootOf q ≡ rootOf p → M q (out (just (inj₁ (laneB , x)))) → LRow x

@@ -89,7 +89,7 @@ open import simultaneous.HeldBase using (module ColdHeld; module ColdPlaced; Env
 open import denotation.Laws.Worlds using (Ok; _⊑_)
 open import denotation.Position using (sub)
 open import simultaneous.Routed using (ExI; nameOf)
-open import denotation.EmissionSet using (_≺_; enter)
+open import denotation.EmissionSet using (enter)
 
 -- EACH FORMER KEEPS ITS BEGINS AHEAD OF A BINDER TIMER'S END when its
 -- child does: a step relabels the child's rows and copies its begins.

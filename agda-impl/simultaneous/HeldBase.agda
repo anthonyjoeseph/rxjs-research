@@ -43,8 +43,7 @@ open import Data.Empty using (⊥)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import simultaneous.InstEmit using (begin)
 open import Data.Product using (_×_; _,_; proj₁)
-open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≺→≼; ≺-≼-≺)
-open import denotation.Laws.Worlds using (⊑-≼)
+open import denotation.Laws.Modulus using (≺-trans; ≺-ext)
 open import denotation.EmissionSet using (_≺_; _≼_)
 open import Data.Unit using (⊤; tt)
 
@@ -582,13 +581,6 @@ KeptTo : ∀ {A} → EmissionSet (IE A) → Pos → Pos → Ev (IE A) → Pos �
 KeptTo t yb y e h = ∀ rs₁ rs₂ → Met t ((rs₁ L.++ rs₂) L.++ [ (y , e) ]) → Below h rs₁ → proj₂ (cnt rs₁) ≡ 0
                   → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥
 
--- Kept up to the row itself is kept up to any bound.
-kept-to : ∀ {A} {t : EmissionSet (IE A)} {yb y e} h
-        → (∀ rs₁ rs₂ → Met t ((rs₁ L.++ rs₂) L.++ [ (y , e) ]) → proj₂ (cnt rs₁) ≡ 0 → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
-        → KeptTo t yb y e h
-kept-to h k rs₁ rs₂ mt _ = k rs₁ rs₂ mt
-
--- A begin of the row's name before `h`, kept up to `h`.
 Begins : ∀ {A} → EmissionSet (IE A) → Pos → Ev (IE A) → Pos → Set
 Begins t y e h = Σ Pos λ yb → t yb (out (instEmit (mark begin) (nameOf y))) × yb ≺ y × yb ≺ h × KeptTo t yb y e h
 
@@ -602,10 +594,10 @@ Begins t y e h = Σ Pos λ yb → t yb (out (instEmit (mark begin) (nameOf y))) 
 -- parks while it holds.
 --
 -- DEAD ROUTE: placing the binder's begin against the stream's own
--- subscription (not past it) does not pass from a lane to its flatMap:
--- the lane's subscription comes past the flatMap's, so a begin between
--- the two is late for the lane only, while the flatMap's row in the
--- instant follows no begin of it.
+--   subscription (not past it) does not pass from a lane to its flatMap:
+--   the lane's subscription comes past the flatMap's, so a begin between
+--   the two is late for the lane only, while the flatMap's row in the
+--   instant follows no begin of it.
 LateCover : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → Pos → Pos → Set
 LateCover {Γ} eh h n = Some Γ λ {X} i → Σ Pos λ yc → Σ Routes λ r → Ann (EnvHeld.bound eh {X} i) yc (out (r , just (instEmit (mark begin) n)))
   × yc ≺ h × (∀ {z e} → Ann (EnvHeld.bound eh i) z e → yc ≼ z → z ≺ h → RowHolds n e)

@@ -74,7 +74,8 @@ import Data.Nat as ℕ
 import Data.Nat.Properties as ℕP
 import denotation.EmissionSet as ES
 open import adequacy.Bound using (lane-st)
-open import simultaneous.RealView using (module View; real-from; real-to; lane-at; lane-at₂; lane-one; join-out; join-end; join-in; cutat-up; join-shows; lane-sub)
+open import simultaneous.RealView using (module View; real-from; real-to; lane-at; lane-at₂; lane-one; join-out; join-end; join-in;
+  cutat-up; join-shows)
 open import simultaneous.HeldTake using (module TakeBack)
 open import simultaneous.TakeKit using (ix<last)
 open import denotation.EmissionSet using (Den; Truncate)
@@ -695,12 +696,6 @@ module CombLanes (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   sub-at xo l = proj₁ (lane-at op (ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀)) fL
     (inv-ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂) (λ a → inv-ev m (laneˢ (g a)) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂)
     (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) xo l)
-
-  -- A LANE'S VALUE PRECEDES ITS SUBSCRIPTION.
-  ro-sub : ∀ {Q a k e} (xo : RO Q (out a)) (l : RV.Lane op Q a k e) → Q ≺ sub-at xo l
-  ro-sub xo l = lane-sub op (ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀)) fL
-    (inv-ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂) (λ a → inv-ev m (laneˢ (g a)) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂)
-    (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) xo l
 
   -- A LANE'S SUBSCRIPTION IS ADMISSIBLE.
   lane-fresh-own : ∀ {q a k e} (xo : RO q (out a)) (l : RV.Lane op q a k e) → Fresh eh (sub-at xo l)

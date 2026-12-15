@@ -35,7 +35,7 @@ open import Tree using (Obs; FlatOp)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_; _∙_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (hot; enter; DenEnv; Ev; out; end; skip; pin; _≺_)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; world-after; _⊑_; ⊑-refl; ⊑-≼; ⊕-injˡ; ⊕-assoc)
+open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; world-after; _⊑_; ⊑-≼; ⊕-injˡ; ⊕-assoc)
 open import denotation.Laws.Modulus using (≼-≺-≺; ≺-irrefl; ≺-trans)
 open import simultaneous.SObs using (lone; module Elaborate; Flat; Branch; isZero)
 open import simultaneous.InstEmit using (instEmit; mark; begin; laneDone; value; over; stop; outerDone; outerOpen; outerClose; laneStart; burstEnd;
@@ -44,20 +44,18 @@ open import simultaneous.Relations using (Met)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Routed using (Held; Early; Placed; Valued; opos; nameOf; nm; cnt)
 open import simultaneous.Readings using (rootOf)
-open import simultaneous.HeldComb using (ev; outRows; init; from; past; lay; lay-in; from-++; laid-in; Laid; laid; ended)
-open import simultaneous.FlatSim using (react-sent; tot)
+open import simultaneous.HeldComb using (ev; outRows; init; from; past; from-++; laid-in; Laid; laid)
+open import simultaneous.FlatSim using (tot)
 open import simultaneous.FlatLanes using (bump-sp)
 open import simultaneous.ScanAbove using (begun-cases; stopped-cases; quiet-keeps; Keeps; cut-keeps; unpark-keeps)
 open import simultaneous.HeldConnect using (rootOf-ext)
-open import simultaneous.HeldIdle using (CutLay; cut-lay)
 open import simultaneous.Counts using (Shuts)
 open import simultaneous.HeldBase using (EnvHeld; IH; Fresh; Leaves; lv-out; root-inst; sandwich; Below)
 open import Function using (_|>′_)
 open import simultaneous.HeldConnEv using (module FlatHots)
-open import simultaneous.HeldSrc using (module CombSrc; Opens)
+open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
-open import simultaneous.HeldShut using (module CombShut; name-stays; first-rise; Rise)
-open import simultaneous.EndDrop using (sent-opens; alone-rows)
+open import simultaneous.HeldShut using (module CombShut; name-stays; first-rise)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Input; Out; react; onMark; anew; share; setAt)
 
@@ -119,10 +117,6 @@ spent-past op o ((q , pin _) ∷ rx) e with spent-past op o rx e
 laid-src : ∀ {B} {op : FlatOp} {o : Out B} {rx y x} → Laid op o rx y (out x) → ∀ {qb j} → y ≡ qb ⊕ (ix 1 ∷ ix j ∷ [])
          → Σ _ λ e → (qb , e) ∈ rx
 laid-src (laid rx₁ {q} rx₂ refl _) {qb} eq = _ , subst (λ z → (z , _) ∈ _) (⊕²-inj q qb eq) (∈-++⁺ʳ rx₁ (here refl))
-
-laid-under : ∀ {B} {op : FlatOp} {o : Out B} {rx y e} → Laid op o rx y e → Σ Pos λ q → Σ _ λ e′ → (q , e′) ∈ rx × q ⊑ y
-laid-under (laid rx₁ {q} rx₂ {j} refl _) = q , _ , ∈-++⁺ʳ rx₁ (here refl) , (ix 1 ∷ ix j ∷ [] , refl)
-laid-under (ended rx₁ {q} rx₂ refl)      = q , end , ∈-++⁺ʳ rx₁ (here refl) , ⊑-refl q
 
 shuts-lv : ∀ {B} {v : IE B} → Leaves (out v) → Shuts v
 shuts-lv (lv-out s) = s
