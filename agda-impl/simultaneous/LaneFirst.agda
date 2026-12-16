@@ -15,7 +15,6 @@ open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.Maybe using (Maybe; just)
 open import Data.Nat using (ℕ; zero; suc) renaming (_≟_ to _ℕ≟_)
-open import Data.Nat.Properties using (suc-injective)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Unit using (tt)
@@ -23,7 +22,6 @@ open import Data.Bool using (true; false; _∨_)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; subst)
 open import Relation.Nullary using (¬_; yes; no)
-open import Relation.Binary.Definitions using (tri<; tri≈; tri>)
 import Data.Nat as ℕ
 import Data.Nat.Properties as ℕP
 
@@ -34,17 +32,17 @@ open import denotation.Laws.Truth using (instant-⊕)
 open import denotation.Events using (Timeline; fresh; <ᵖ-apart)
 open import denotation.EmissionSet using (DenEnv; Ev; out; end; skip; pin; enter; hot; _≺_; _≼_; Proper)
 open import denotation.Read using (Visible)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; ok-step; Lawful; ⊕-injˡ; ⊕-injʳ; ⊕-identityʳ; W; step; timer; join; InvAt;
-  plain-sub; step≢root; _⊑_; ⊑-inside; ⊑-trans; ⊑-refl; ⊑-snoc⁺)
-open import denotation.Laws.Modulus using (≺-irrefl; ≺-trans; ≺-ext; ≺-≼-≺; ≼-refl; ≺→≼; ≼-split)
+open import denotation.Laws.Worlds using (⊑-≼; Hots; GoodEnv; Ok; Lawful; ⊕-injˡ; ⊕-injʳ; ⊕-identityʳ; W; step; timer; join; InvAt;
+  plain-sub; step≢root; _⊑_)
+open import denotation.Laws.Modulus using (≺-irrefl; ≺-trans; ≺-ext; ≺-≼-≺; ≼-split)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; begin)
-open import simultaneous.Routed using (exI-root; Held; Early; Placed; ExI; atI)
+open import simultaneous.Routed using (Held; Early; Placed; ExI; atI)
 open import simultaneous.HeldComb using (ev)
-open import simultaneous.HeldBase using (under-root; EnvHeld; IH; Fresh; Bound; Ann; module Binds; Binders; binder; Outside; Fits; f-skip; f-pin; f-begin; Off; begins; quiet; echo-of)
+open import simultaneous.HeldBase using (EnvHeld; IH; Fresh; Bound; Ann; module Binds; Outside; Fits; f-skip; f-pin; f-begin; begins;
+  quiet)
 open import simultaneous.HeldConnEv using (module FlatHots)
-open import simultaneous.WorldInst using (from; f-root; f-timer; f-hot; w-map)
-open import simultaneous.HeldReader using (sub-exI; ∈-exI)
+open import simultaneous.HeldReader using (sub-exI)
 open import simultaneous.AnnHolds using (unflat; holds-suc)
 open import simultaneous.ColdRuns using (beg-open)
 open import simultaneous.HeldBack using (ann-proper)
@@ -52,51 +50,11 @@ open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.TrackHeld using (module CombTrack)
 open import simultaneous.HeldReal using (module CombReal)
 open import simultaneous.TrackShows using (Jt; pos)
+open import simultaneous.TimerClimb using (SameIx; same; pos-inj; module Climb)
 open import simultaneous.Layers using (from≺; to≺)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; holds)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past)
-
-data SameIx {Ls : List Set} {X : Set} (j : X ∈ Ls) : ∀ {Y} → Y ∈ Ls → Set where
-  same : SameIx j j
-
-opaque
-  pos-inj : ∀ {Ls X Y} (j : X ∈ Ls) (k : Y ∈ Ls) → pos j ≡ pos k → SameIx j k
-  pos-inj (here refl) (here refl) _ = same
-  pos-inj (here _)    (there _)   ()
-  pos-inj (there _)   (here _)    ()
-  pos-inj (there j)   (there k)   e with pos-inj j k (suc-injective e)
-  ... | same = same
-
--- A binder bound outside another lies later in scope.
-in-binders : ∀ (Γ′ : List Set) (R : ∀ {X} → X ∈ Γ′ → Pos → Set) {h} → Binders Γ′ R h → Σ Set λ Y → Σ (Y ∈ Γ′) λ k → R k h
-in-binders (_ ∷ Γ′) R (inj₁ r) = _ , here refl , r
-in-binders (_ ∷ Γ′) R (inj₂ b) with in-binders Γ′ (λ i → R (there i)) b
-... | Y , k , r = Y , there k , r
-
-outside-at : ∀ (Γ′ : List Set) (R : ∀ {X} → X ∈ Γ′ → Pos → Set) {X} (i : X ∈ Γ′) {h} → Outside Γ′ R i h
-           → Σ Set λ Y → Σ (Y ∈ Γ′) λ k → pos i ℕ.< pos k × R k h
-outside-at (_ ∷ Γ′) R (here _) o with in-binders Γ′ (λ j → R (there j)) o
-... | Y , k , r = Y , there k , ℕ.s≤s ℕ.z≤n , r
-outside-at (_ ∷ Γ′) R (there i) o with outside-at Γ′ (λ j → R (there j)) i o
-... | Y , k , lt , r = Y , there k , ℕ.s≤s lt , r
-
-pos-< : ∀ {Γ′ : List Set} {X} (i : X ∈ Γ′) → pos i ℕ.< L.length Γ′
-pos-< (here _)  = ℕ.s≤s ℕ.z≤n
-pos-< (there i) = ℕ.s≤s (pos-< i)
-
-step-le : ∀ f {a b L} → L ℕ.≤ suc f ℕ.+ a → a ℕ.< b → L ℕ.≤ f ℕ.+ b
-step-le f {a} {b} le lt = ℕP.≤-trans le (subst (ℕ._≤ f ℕ.+ b) (ℕP.+-suc f a) (ℕP.+-monoʳ-≤ f lt))
-
--- A binder later in scope is bound outside.
-outside-of : ∀ (Γ′ : List Set) (R : ∀ {X} → X ∈ Γ′ → Pos → Set) {X Y} (i : X ∈ Γ′) (k : Y ∈ Γ′) → pos i ℕ.< pos k → ∀ {h} → R k h → Outside Γ′ R i h
-outside-of (_ ∷ Γ′) R (here _)  (there k) _            r = binder Γ′ (λ j → R (there j)) k r
-outside-of (_ ∷ Γ′) R (there i) (there k) (ℕ.s≤s lt) r = outside-of Γ′ (λ j → R (there j)) i k lt r
-
--- A position under another lies at or after it.
-⊑-≼ : ∀ {x y} → x ⊑ y → x ≼ y
-⊑-≼ {x} ([] , refl)     = subst (x ≼_) (sym (⊕-identityʳ x)) (≼-refl {x})
-⊑-≼ {x} (_ ∷ zs , refl) = ≺→≼ {x} (≺-ext x zs)
 
 -- A begin of an instant holds it past.
 begin-holds : ∀ {X n} (af : AIE X) → proj₂ af ≡ just (instEmit (mark begin) n) → holds n (routes-past af) ≡ true
@@ -128,6 +86,14 @@ module LaneFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   open CombTrack m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Tt; Tr; track-row; IAn; Td; module ReportPast; Report; Dropped; tr-shown)
   open CombReal m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (row-clear)
   open Binds eh using (BR)
+  open Climb eh using (Timed; timed; timed-one; echo; begin-fits) renaming (climb to climb₀)
+
+  -- The scan's exempt instants take in the environment's.
+  un-cs : ∀ {y} → ¬ ExI cs′ y → ¬ ExI cs y
+  un-cs nx x = nx (sub-exI (λ i → there (there (there (there (there i))))) x)
+
+  climb : ∀ {X} (j : X ∈ Γ) {y} → BR j y → ¬ ExI cs′ y → Timed y
+  climb j a nx = climb₀ j a (un-cs nx)
 
   -- A BINDER'S TRACKER SHOWS ITS ROW before a later row of the scan, the
   -- row past where the tracker reads: a report of it holds its routes,
@@ -185,94 +151,6 @@ module LaneFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     s-end : Stops n end
     s-out : ∀ {a} → holds n (routes-past a) ≡ false → Stops n (out a)
 
-  -- AN INSTANT'S TIMER, in the own world of a binder with a row of it
-  -- that the position lies under.
-  data Timed (y : Pos) : Set₁ where
-    timed : ∀ {Y} (J : Y ∈ Γ) {y₀} → BR J y₀ → y₀ ⊑ y → instant y₀ ≡ instant y
-          → ∀ {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-          → instant y ≡ cascade t e l → Timed y
-
-  -- A BINDER'S ROW OUTSIDE THE EXEMPT INSTANTS HAS ITS INSTANT FROM A TIMER
-  -- of some binder's own world: a row of its world comes from its timer, or
-  -- a row of a binder bound outside it, later in scope; never from its
-  -- subscription, whose instant is exempt.
-  climb-go : ∀ fuel {X} (j : X ∈ Γ) → L.length Γ ℕ.≤ fuel ℕ.+ pos j → ∀ {y} → BR j y → ¬ ExI cs′ y → Timed y
-  climb-go zero    j le a nx = ⊥-elim (ℕP.≤⇒≯ le (pos-< j))
-  climb-go (suc f) j le {y} a nx with from (EnvHeld.worlds eh j (proj₁ (proj₂ a)))
-  ... | f-root _ r = ⊥-elim (nx (sub-exI (λ i → there (there (there (there (there i))))) (∈-exI (Bound.under (EnvHeld.bound eh j) (here refl))
-                       (cong (_∙ []) (trans r (instant-⊕ (Bound.at (EnvHeld.bound eh j)) [ ix 1 ]))))))
-  ... | f-timer w r = timed j a (⊑-refl y) refl w r
-  ... | f-hot {h} hh _ _ hy r with outside-at Γ BR j hh
-  ...   | _ , k , lt , ph with climb-go f k (step-le f le lt) ph (λ x → nx (exI-root (cong (_∙ []) (sym r)) x))
-  ...     | timed J r₀ u₀ i₀ w r′ = timed J r₀ (⊑-trans u₀ (⊑-trans (⊑-snoc⁺ h) hy)) (trans i₀ (sym r)) w (trans r r′)
-
-  climb : ∀ {X} (j : X ∈ Γ) {y} → BR j y → ¬ ExI cs′ y → Timed y
-  climb j = climb-go (L.length Γ) j (ℕP.m≤m+n (L.length Γ) (pos j))
-
-  -- A TIMER OF A BINDER'S OWN WORLD OPENS AN INSTANT NO BINDER BOUND
-  -- OUTSIDE IT HAS A ROW OF: that row would lie under the timer, inside
-  -- the world, where no row of the hots its source reads lies.
-  timer-alone : ∀ {Y Y′} (J : Y ∈ Γ) (J′ : Y′ ∈ Γ) → pos J ℕ.< pos J′
-              → ∀ {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-              → ∀ {h′} → BR J′ h′ → instant h′ ≡ cascade t e l → ⊥
-  timer-alone J J′ lt w {h′} r ih =
-    proj₂ (ok-step (Bound.at (EnvHeld.bound eh J)) (Bound.ok (EnvHeld.bound eh J))) (EnvHeld.outside eh J (outside-of Γ BR J J′ lt r))
-      (w-map (EnvHeld.outside eh J) w) (⊑-inside (under-root h′ ih))
-
-  -- ONE INSTANT, ONE TIMER'S BINDER: of two binders with rows of an
-  -- instant whose timer lies in each one's own world, neither is bound
-  -- outside the other.
-  opaque
-    timed-one : ∀ {Y Y′} (J : Y ∈ Γ) (J′ : Y′ ∈ Γ) {y₀ y₀′ t e l t′ e′ l′}
-              → BR J y₀ → instant y₀ ≡ cascade t e l → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-              → BR J′ y₀′ → instant y₀′ ≡ cascade t′ e′ l′ → W (Outside Γ BR J′) (Bound.at (EnvHeld.bound eh J′) ⊕ [ ix 1 ]) (fired t′ e′ ▸ l′)
-              → cascade t e l ≡ cascade t′ e′ l′ → SameIx J J′
-    timed-one J J′ r i w r′ i′ w′ c with ℕP.<-cmp (pos J) (pos J′)
-    ... | tri< lt _ _ = ⊥-elim (timer-alone J J′ lt w r′ (trans i′ (sym c)))
-    ... | tri≈ _ eq _ = pos-inj J J′ eq
-    ... | tri> _ _ gt = ⊥-elim (timer-alone J′ J gt w′ r (trans i c))
-
-  -- UNDER A ROW OF THE TIMER BINDER IN ITS INSTANT, EVERY BINDER'S ROW
-  -- FITS THAT ROW'S KIND: the timer binder's own row there is that row; a
-  -- binder bound outside it has no row of the instant; one bound inside it
-  -- echoes the binders bound outside it.
-  echo-go : ∀ fuel {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-          → ∀ k {yf ef} → Proper (Ann (EnvHeld.bound eh J)) yf ef → Fits k ef → instant yf ≡ cascade t e l
-          → (∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs′ y)
-          → ∀ {Y} (j : Y ∈ Γ) → L.length Γ ℕ.≤ fuel ℕ.+ pos j → ∀ {y e′} → Ann (EnvHeld.bound eh j) y e′ → yf ⊑ y → Fits k e′
-  echo-vis : ∀ fuel {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-           → ∀ k {yf ef} → Proper (Ann (EnvHeld.bound eh J)) yf ef → Fits k ef → instant yf ≡ cascade t e l
-           → (∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs′ y)
-           → ∀ {Y} (j : Y ∈ Γ) → L.length Γ ℕ.≤ fuel ℕ.+ pos j → ∀ {y e′} → Ann (EnvHeld.bound eh j) y e′ → yf ⊑ y → Visible e′
-           → Fits k e′
-  echo-go fuel J w k fa fk fi ex j le {e′ = skip}  a u = f-skip
-  echo-go fuel J w k fa fk fi ex j le {e′ = pin _} a u = f-pin
-  echo-go fuel J w k fa fk fi ex j le {e′ = out _} a u = echo-vis fuel J w k fa fk fi ex j le a u tt
-  echo-go fuel J w k fa fk fi ex j le {e′ = end}   a u = echo-vis fuel J w k fa fk fi ex j le a u tt
-
-  echo-vis zero    J w k fa fk fi ex j le a u v = ⊥-elim (ℕP.≤⇒≯ le (pos-< j))
-  echo-vis (suc f) J w k {yf} {ef} fa fk fi ex j le {e′ = e′} a (zs , refl) v with ℕP.<-cmp (pos j) (pos J)
-  ... | tri< lt _ _ = echo-of eh j k {yf} (outside-of Γ BR j J lt (ef , fa)) nh prem a (zs , refl)
-    where
-      b = EnvHeld.bound eh j
-      nh : ¬ (yf ⊑ Bound.at b)
-      nh (ws , q) = ex {Bound.at b} (trans (cong instant q) (trans (instant-⊕ yf ws) fi))
-                      (sub-exI (λ i → there (there (there (there (there i))))) (∈-exI (Bound.under b (here refl)) refl))
-      prem : ∀ {y′} → Outside Γ (Off (λ j → Ann (EnvHeld.bound eh j)) k yf) j y′ → ⊥
-      prem o with outside-at Γ (Off (λ j → Ann (EnvHeld.bound eh j)) k yf) j o
-      ... | _ , k′ , lo , (_ , ak , uk , nf) = nf (echo-go f J w k fa fk fi ex k′ (step-le f le lo) ak uk)
-  ... | tri> _ _ gt = ⊥-elim (timer-alone J j gt w (e′ , ann-proper (EnvHeld.bound eh j) a v) (trans (instant-⊕ yf zs) fi))
-  ... | tri≈ _ q _ with pos-inj J j (sym q)
-  ...   | same = own zs a
-    where
-      own : ∀ ws {e″} → Ann (EnvHeld.bound eh J) (yf ⊕ ws) e″ → Fits k e″
-      own [] ay = subst (Fits k) (sym (InvAt.func (IAn J) (subst (λ z → Ann (EnvHeld.bound eh J) z _) (⊕-identityʳ yf) ay) (proj₁ fa))) fk
-      own (w′ ∷ ws) ay = ⊥-elim (unflat (IAn J) (proj₁ fa) ay (≺-ext yf ws) (w′ ∷ ws , refl))
-
-  -- A begin row fits its instant's kind.
-  begin-fits : ∀ {Y n} (x : AIE Y) → proj₂ x ≡ just (instEmit (mark begin) n) → Fits (begins n) (out x)
-  begin-fits (_ , just _) refl = f-begin
-
   -- A begin fits no stop of its instant, and a silent row is none.
   fits-stop : ∀ {Y n} {e′ : Ev (AIE Y)} → Fits (begins n) e′ → Stops n e′ → ⊥
   fits-stop {Y} {n} (f-begin {r}) (s-out h) = tf (trans (sym (begin-holds {Y} {n} (r , just (instEmit (mark begin) n)) refl)) h)
@@ -307,7 +185,7 @@ module LaneFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
 
       from-first : ∀ {y₀ e₀} → Ann (EnvHeld.bound eh J) y₀ e₀ → y₀ ⊑ y′ → yf ≼ y₀ → yf ≺ y′ × (∀ ys → y′ ≡ yf ⊕ ys → ⊥)
       from-first {y₀} a₀ u₀ le₀ with yf ≟ᵖ y₀
-      ... | yes refl = ⊥-elim (fits-stop (echo-go (L.length Γ) J w (begins n) (ann-proper (EnvHeld.bound eh J) fa tt) (begin-fits af fb) fi ex Js (ℕP.m≤m+n _ (pos Js)) ay u₀) st)
+      ... | yes refl = ⊥-elim (fits-stop (echo J w (begins n) (ann-proper (EnvHeld.bound eh J) fa tt) (begin-fits af fb) fi (λ iy → un-cs (ex iy)) Js ay u₀) st)
       ... | no ne    = ≺-≼-≺ {yf} {y₀} {y′} lt (⊑-≼ u₀)
                      , λ ys q → ⊑-≼ u₀ (subst (_≺ y₀) (sym q) (to≺ (yf ⊕ ys) y₀ (<ᵖ-apart yf y₀ ys (from≺ yf y₀ lt)
                          λ ws q′ → unflat (IAn J) fa a₀ lt (ws , q′))))
@@ -317,8 +195,8 @@ module LaneFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
 
       -- A silent row of the timer binder has no stop under it.
       at-row : ∀ e₀ {y₀} → Proper (Ann (EnvHeld.bound eh J)) y₀ e₀ → y₀ ⊑ y′ → instant y₀ ≡ cascade t e l → yf ≺ y′ × (∀ ys → y′ ≡ yf ⊕ ys → ⊥)
-      at-row skip    a₀ u₀ i₀ = ⊥-elim (quiet-stop (echo-go (L.length Γ) J w quiet a₀ f-skip i₀ ex Js (ℕP.m≤m+n _ (pos Js)) ay u₀) st)
-      at-row (pin _) a₀ u₀ i₀ = ⊥-elim (quiet-stop (echo-go (L.length Γ) J w quiet a₀ f-pin i₀ ex Js (ℕP.m≤m+n _ (pos Js)) ay u₀) st)
+      at-row skip    a₀ u₀ i₀ = ⊥-elim (quiet-stop (echo J w quiet a₀ f-skip i₀ (λ iy → un-cs (ex iy)) Js ay u₀) st)
+      at-row (pin _) a₀ u₀ i₀ = ⊥-elim (quiet-stop (echo J w quiet a₀ f-pin i₀ (λ iy → un-cs (ex iy)) Js ay u₀) st)
       at-row (out _) a₀ u₀ i₀ = from-first (proj₁ a₀) u₀ (first (proj₁ a₀) tt i₀)
       at-row end     a₀ u₀ i₀ = from-first (proj₁ a₀) u₀ (first (proj₁ a₀) tt i₀)
 

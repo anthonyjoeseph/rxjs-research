@@ -167,7 +167,7 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
               ; worlds = λ {X} i → EnvHeld.worlds eh {X} i ; outside = λ {X} i → EnvHeld.outside eh {X} i
               ; src-worlds = λ {X} i → EnvHeld.src-worlds eh {X} i ; above = λ {X} {Y} i j → EnvHeld.above eh {X} {Y} i j
               ; sends = λ {X} i → EnvHeld.sends eh {X} i
-              ; first = λ {X} {Y} i j → EnvHeld.first eh {X} {Y} i j ; clear = EnvHeld.clear eh ; unlisted = EnvHeld.unlisted eh ; within = EnvHeld.within eh }
+              ; first = λ {X} {Y} i j → EnvHeld.first eh {X} {Y} i j ; clear = EnvHeld.clear eh ; unlisted = EnvHeld.unlisted eh ; within = EnvHeld.within eh ; owned = EnvHeld.owned eh }
 
   g₃ : GoodEnv env′
   g₃ = good-cons L₃ g₂

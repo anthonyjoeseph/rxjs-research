@@ -71,6 +71,7 @@ open import simultaneous.ScanAbove using (bproj-snoc)
 open import simultaneous.LaneQueued using (module Queued)
 open import simultaneous.TrackHeld using (module CombTrack)
 open import simultaneous.LaneFirst using (begin-holds; module LaneFirst)
+open import simultaneous.TimerClimb using (module Climb)
 open import simultaneous.CombFirst using (module CombFirst)
 open import simultaneous.FlatBegun using (module CombBegun)
 open import simultaneous.Horizon using (past-sub)
@@ -111,7 +112,8 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   open LaneHold m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
   open LaneTot m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (row-emit; lanes-of; room-opened; room-tot; room-at; ro-inj; cv-in; none-past-at; hand-on; held-of)
   open CombTrack m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Tt; Tr; track-row; IAn; Td; Dropped; module ReportPast)
-  open LaneFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (begin-first; Timed; timed; climb)
+  open LaneFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (begin-first; climb)
+  open Climb eh using (Timed; timed; end-opened)
   open Lanes {B} op Own (LaneMark laneStart) DoneMark act LaneEmit using (OC; oc-total; oc[]; oc-in; oc-out)
   open Queued m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (module CH; Hand; module Hand; queued-hand; module Base)
   open OpenerHot m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ public using (HO; ho-h; ok-o; outer-reads)
@@ -537,7 +539,8 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
           nxw : ¬ ExI (sub-at xo l ∷ cs) w
           nxw = λ { (atI r) → ns (trans (root-inst {y} {w} iyw) r)
                   ; (pastI e′) → nx (exI-at {y = y ⊕ [ sub LS.J ]} {w} (trans (instant-⊕ y [ sub LS.J ]) iyw) (pastI (pastI (pastI (pastI (pastI e′)))))) }
-      in lane-first xo l lw nxw J wt aE (trans (sym iyw) iyE) iE λ (w′ , lw′ , w′w , w′E , _) →
+      in end-opened J wt (λ x → ex-cs′ (pastI x)) nx aE (trans (cong instant eq) (instant-⊕ yE zs)) iE λ oE →
+         lane-first xo l lw nxw J wt oE (trans (sym iyw) iyE) iE λ (w′ , lw′ , w′w , w′E , _) →
            κ ( w′
              , subst (λ n → RV.Lane op Q a′ w′ (out (instEmit (mark begin) n))) (sym (nameOf-rl {y ⊕ [ sub LS.J ]} {y} ([ sub LS.J ] , refl))) lw′
              , ≼-≺-≺ {w′} {w} {y} w′w wy
@@ -566,9 +569,10 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                    → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant r ≡ instant yE → instant yE ≡ cascade t e l′
                    → ¬ ¬ Σ Pos λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf (r ⊕ [ sub OS.J ])))))) ∈ rx₁ × w ≺ yE
   outer-begun-inst rx₁ {r} {v} mx sv σr nx J wt {yE} aE irE iE κ =
+    end-opened J wt (λ x → ex-cs′ (pastI x)) nx aE (trans (instant-⊕ r [ sub OS.J ]) irE) iE λ oE →
     opens₁ (proj₁ σr) (shuts-carried sv) (λ e′ → nx (ex-cs′ (exI-ext [ sub OS.J ] (ex-trig e′)))) λ (w₁ , tw₁ , w₁r , iw₁) →
       trig-first (σw₁ tw₁ w₁r) (λ e′ → nx (ex-cs′ (exI-at {y = r ⊕ [ sub OS.J ]} {w₁} (trans (instant-⊕ r [ sub OS.J ]) (sym iw₁)) (ex-σ₁ e′))))
-        J wt aE (trans iw₁ irE) iE λ (w , σw , ww₁ , wE , _) →
+        J wt oE (trans iw₁ irE) iE λ (w , σw , ww₁ , wE , _) →
         let wr = OS.mono σw σr (≼-≺-≺ {w} {w₁} {r} ww₁ w₁r) in
         outer-shown σw (mq′ mr) (≺→≼ {w ⊕ [ sub OS.J ]} {r ⊕ [ sub OS.J ]} wr) λ (_ , _ , mo , _ , _ , pn) →
           κ ( w ⊕ [ sub OS.J ]
@@ -607,10 +611,11 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
         icy = trans (cong instant cy) (instant-⊕ y zs)
         nyZ = trans (sym (nameOf-rl {c₂} {y} (zs , cy))) (sym (nameOf-rl {c₂ ⊕ [ sub w′ ]} {c₂} ([ sub w′ ] , refl)))
     in
+    end-opened J wt (λ x → ex-cs′ (pastI x)) nx aE (trans (instant-⊕ c₂ [ sub w′ ]) icE) iE λ oE →
     opens₁ (proj₁ σy) c-end (λ e′ → nx (ex-cs′ (exI-at {y = c₂ ⊕ [ sub w′ ]} {y} (trans (instant-⊕ c₂ [ sub w′ ]) icy) (ex-trig e′)))) λ (w₁ , tw₁ , w₁y , iw₁) →
       trig-first (tw₁ , λ {c₁} ce → ≺→≼ {w₁} {c₁} (≺-≼-≺ {w₁} {y} {c₁} w₁y (proj₂ σy ce)))
         (λ e′ → nx (ex-cs′ (exI-at {y = c₂ ⊕ [ sub w′ ]} {w₁} (trans (instant-⊕ c₂ [ sub w′ ]) (trans icy (sym iw₁))) (ex-σ₁ e′))))
-        J wt aE (trans iw₁ (trans (sym icy) icE)) iE λ (w , σw , _ , wE , _) →
+        J wt oE (trans iw₁ (trans (sym icy) icE)) iE λ (w , σw , _ , wE , _) →
         let wZ = CD.before-done σw (proj₁ σc) (_ , refl) OS.J w′ in
         outer-shown σw (mq′ mz) (≺→≼ {w ⊕ [ sub OS.J ]} {c₂ ⊕ [ sub w′ ]} wZ) λ (_ , _ , mo , _ , _ , pn) →
           κ ( w ⊕ [ sub OS.J ]

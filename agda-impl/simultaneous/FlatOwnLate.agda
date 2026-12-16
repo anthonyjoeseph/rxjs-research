@@ -60,8 +60,8 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
 open import denotation.EmissionSet using (hot; enter; DenEnv; out; _≺_; _≼_)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; W⁼; _⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-inside; ⊑-cmp; ⊑-snoc; ⊑-refl; ⊑-≼;
-  ⊕-identityʳ; inside-⊑)
+open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; W⁼; _⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-inside; ⊑-refl; ⊑-≼; ⊕-identityʳ;
+  inside-⊑)
 open import denotation.Laws.Modulus using (≼-≺-≺; ≺→≼; ≼-or-≻; ≼-split; ≺-ext; ≺-trans; ≺-≼-≺)
 open import simultaneous.SObs using (lone; module Elaborate; laneB)
 open import simultaneous.OwnKit using (root-mid)
@@ -72,15 +72,17 @@ open import simultaneous.InstEmit using (instEmit; value)
 open import simultaneous.HeldBase using (EnvHeld; End; Fresh; FirstBegun; IH; Own; OwnH; HeldRow; BEx; binder; module Binds; Begins;
   end-hot)
 open import Data.Unit using (⊤)
+open import simultaneous.TimerClimb using (in-binders; outer-cmp; module Climb)
+open import simultaneous.HeldBase using (Ann; Bound; before-grow)
+open import simultaneous.InstEmit using (mark; begin)
+open import denotation.Laws.Worlds using (⊕-assoc)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; holds; anyHolds; Input) renaming (past to routes-past)
 
 open import simultaneous.FlatOwnHeld using (module OwnCombH)
 open import simultaneous.FlatHold using (module CombHold)
-open import simultaneous.ReaderMoves using (hop; h-root; h-in; h-hot; off-world)
-open import simultaneous.WorldInst using (w-map; from⁼; from-case)
-open import simultaneous.LaneHelp using (timer-later)
-open import denotation.Position using (_∙_)
+open import simultaneous.ReaderMoves using (hop; h-root; h-in; h-hot)
+open import simultaneous.WorldInst using (w-map)
 open import denotation.Laws.Worlds using (W; step; timer; join; here; inW; plain-ix; plain-last)
 open import denotation.EmissionSet using (at-end)
 open import denotation.Position using (last)
@@ -137,6 +139,7 @@ module OwnLate  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (module LS; module OS; end-free; named; pP; met-before; I-M; I₁; outer-shown; toM; mq′)
   open CombShut m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (nc-of)
   open KeptComb m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (St)
+  open Climb eh using (same-flat; newer-flat)
   open OwnKeep m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ TO tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
     using (Began; KeptAt; module Queue; p⊑; outer-kept; seat-⊑; off-σ₁ʰ; p≺σ₁) renaming (T₀ to Tᵒ)
   open Binds eh using (BR; BH; bh-env)
@@ -154,15 +157,52 @@ module OwnLate  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   Exempt : Pos → Pos → Set
   Exempt h r = Σ Pos λ c′ → c′ ∈ cs × Sync c′ r × Nl.¬ c′ ⊑ h × r ≺ h
 
+  -- The trigger's hots, each the environment's or in the flatMap's world.
+  ho-lift : ∀ {u} → HO u → Hots env u ⊎ W (Hots env) p u
+  ho-lift (inj₁ (_ , s₀)) = inj₂ (subst (W (Hots env) p) (sym (empty-pos m env (p ⊕ [ ix 1 ]) (proj₁ s₀))) (step (inW (step here plain-ix)) plain-last))
+  ho-lift (inj₂ b)        = inj₁ (bh-env b)
+
+  ho-pw : W⁼ (Hots env) p (cₕ ⊕ [ ix 1 ])
+  ho-pw = inW (step (inW (step here plain-ix)) plain-ix)
+
   -- AN OUTER VALUE UNDER THE END, READ OFF A BINDER ROW STRICTLY BELOW
-  -- THE END, AHEAD OF A JOIN OF A HELD ROW, IS OWNED.
-  postulate
-    outer-deep : ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h → (hr : HeldRow eh p h)
-               → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ HeldRow.g hr
-               → ∀ {r a n} → σ₁ r (out (instEmit (value a) n)) → rootOf r ≡ rootOf p → Nl.¬ p ⊑ r
-               → r ≺ (HeldRow.g hr ⊕ [ sub e₁ ]) → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) r
-               → ∀ {g₀ e} → BH g₀ → W⁼ HO (cₕ ⊕ [ ix 1 ]) e → e ≺ g₀ → ∀ {l zs} → g₀ ≡ h ⊕ (l ∷ zs) → (g₀ ⊕ [ sub e ]) ⊑ r
-               → Nl.¬ Nl.¬ Begins eh p Tᵒ r (out (instEmit (value a) n)) h
+  -- THE END, AHEAD OF A JOIN OF A HELD ROW, PAST A BINDER'S BEGIN PAST THE
+  -- FLATMAP'S SUBSCRIPTION, IS OWNED: the row is a held row, of a binder
+  -- bound inside the end's, whose source owns its leaving rows under it
+  -- (`EnvHeld.owned`), and no listed subscription lies under it, past the
+  -- flatMap's and under a binder's begin; the trigger owns the value
+  -- (`TOH`).  A row of the end's own binder, or one bound outside it,
+  -- lies under the end nowhere.
+  outer-deep : ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h → (hr : HeldRow eh p h)
+             → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ HeldRow.g hr
+             → ∀ {r a n} → σ₁ r (out (instEmit (value a) n)) → rootOf r ≡ rootOf p → Nl.¬ p ⊑ r
+             → r ≺ (HeldRow.g hr ⊕ [ sub e₁ ]) → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) r
+             → ∀ {X} (j : X ∈ Γ) {yj rj nj} → Ann (EnvHeld.bound eh j) yj (out (rj , just (instEmit (mark begin) nj))) → yj ≺ r → p ≺ yj
+             → ∀ {g₀ e} → BH g₀ → W⁼ HO (cₕ ⊕ [ ix 1 ]) e → e ≺ g₀ → ∀ {l zs} → g₀ ≡ h ⊕ (l ∷ zs) → (g₀ ⊕ [ sub e ]) ⊑ r
+             → Nl.¬ Nl.¬ Begins eh p Tᵒ r (out (instEmit (value a) n)) h
+  outer-deep Js {h} E hr w lt {r} {a} {n} σr rr npr rg nx j ab yr py {g₀} {e} bg v lt′ {l} {zs} eq jx with in-binders Γ BR bg
+  ... | _ , i , ri with outer-cmp i (End.K E)
+  ...   | inj₂ (inj₂ sm) = ⊥-elim (same-flat i (End.K E) sm (End.ends E) eq ri)
+  ...   | inj₂ (inj₁ o)  = ⊥-elim (newer-flat i (End.K E) o (End.ends E) eq ri)
+  ...   | inj₁ o         = TOH Js E hr′ (w-lift⁼ ho-lift ho-pw v) lt′ jx rr (lv-out s-value) (proj₁ σr) nx
+    where
+      g₀r : g₀ ⊑ r
+      g₀r = ⊑-trans {g₀} (⊑-snoc⁺ g₀) jx
+
+      hy : (h ⊕ [ l ]) ⊑ g₀
+      hy = zs , trans eq (sym (⊕-assoc h [ l ] zs))
+
+      off : ∀ {c} → c ∈ cs → c ⊑ g₀ → ⊥
+      off ci cg = value-unlisted σr j ab yr py ci (⊑-trans cg g₀r)
+
+      hr′ : HeldRow eh p h
+      hr′ = record
+        { k = i ; g = g₀ ; row = proj₂ ri ; g-hot = bh-env bg ; under = hy
+        ; clear = λ ci cg → ⊥-elim (off ci cg)
+        ; owns = λ gy sg lv κ →
+            EnvHeld.owned eh i Js (End.K E) o (End.ends E) (End.clear E) (End.via E) (proj₁ (proj₂ ri)) hy
+              (λ x → nx (exI-root (sym (rt g₀r)) x)) (λ ci cg → ⊥-elim (off ci cg)) gy sg lv λ (yb , sb , lb , bf , kt) →
+              κ (yb , sb , lb , before-grow eh {p} {Bound.at (EnvHeld.bound eh i)} (≺→≼ {Bound.at (EnvHeld.bound eh i)} {p} (OffAt.fresh-at eh fr i)) bf , kt) }
 
   -- AN OUTER VALUE UNDER A JOIN OF A ROW AT OR BELOW THE END, AHEAD OF A
   -- JOIN OF A HELD ROW, IS OWNED: the join is no empty frame's, lying
@@ -172,59 +212,33 @@ module OwnLate  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
             → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ HeldRow.g hr
             → ∀ {r a n} → σ₁ r (out (instEmit (value a) n)) → rootOf r ≡ rootOf p → Nl.¬ p ⊑ r
             → r ≺ (HeldRow.g hr ⊕ [ sub e₁ ]) → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) r
+            → ∀ {X} (j : X ∈ Γ) {yj rj nj} → Ann (EnvHeld.bound eh j) yj (out (rj , just (instEmit (mark begin) nj))) → yj ≺ r → p ≺ yj
             → ∀ {g₀ e} → HO g₀ → W⁼ HO (cₕ ⊕ [ ix 1 ]) e → e ≺ g₀ → h ⊑ g₀ → (g₀ ⊕ [ sub e ]) ⊑ r
             → Nl.¬ Nl.¬ Begins eh p Tᵒ r (out (instEmit (value a) n)) h
-  outer-hot Js E hr w lt σr rr npr rg nx (inj₁ (_ , s₀)) v lt′ hg jx =
+  outer-hot Js E hr w lt σr rr npr rg nx _ _ _ _ (inj₁ (_ , s₀)) v lt′ hg jx =
     ⊥-elim (npr (⊑-trans {p} (subst (p ⊑_) (sym (empty-pos m env (p ⊕ [ ix 1 ]) (proj₁ s₀))) (⊑-trans {p} (⊑-snoc⁺ p) (⊑-snoc⁺ (p ⊕ [ ix 1 ]))))
                   (⊑-trans (⊑-snoc⁺ _) jx)))
-  outer-hot Js {h} E hr w lt {r} σr rr npr rg nx {g₀} {e} (inj₂ bg) v lt′ ([] , eq) jx =
-    TO Js E (w-lift⁼ lift pw v) (subst (e ≺_) g≡ lt′) (subst (λ z → (z ⊕ [ sub e ]) ⊑ r) g≡ jx) rr (lv-out s-value) (proj₁ σr) nx
+  outer-hot Js {h} E hr w lt {r} σr rr npr rg nx _ _ _ _ {g₀} {e} (inj₂ bg) v lt′ ([] , eq) jx =
+    TO Js E (w-lift⁼ ho-lift ho-pw v) (subst (e ≺_) g≡ lt′) (subst (λ z → (z ⊕ [ sub e ]) ⊑ r) g≡ jx) rr (lv-out s-value) (proj₁ σr) nx
     where
       g≡ : g₀ ≡ h
       g≡ = trans eq (⊕-identityʳ h)
-      pw : W⁼ (Hots env) p (cₕ ⊕ [ ix 1 ])
-      pw = inW (step (inW (step here plain-ix)) plain-ix)
-      lift : ∀ {u} → HO u → Hots env u ⊎ W (Hots env) p u
-      lift (inj₁ (_ , s₀)) = inj₂ (subst (W (Hots env) p) (sym (empty-pos m env (p ⊕ [ ix 1 ]) (proj₁ s₀))) (step (inW (step here plain-ix)) plain-last))
-      lift (inj₂ b)        = inj₁ (bh-env b)
-  outer-hot Js E hr w lt σr rr npr rg nx (inj₂ bg) v lt′ (_ ∷ _ , eq) jx = outer-deep Js E hr w lt σr rr npr rg nx bg v lt′ eq jx
+  outer-hot Js E hr w lt σr rr npr rg nx j ab yr py (inj₂ bg) v lt′ (_ ∷ _ , eq) jx = outer-deep Js E hr w lt σr rr npr rg nx j ab yr py bg v lt′ eq jx
 
   -- AN OUTER VALUE UNDER THE END, AHEAD OF A JOIN OF A HELD ROW, IS OWNED:
   -- its world reaches it through a join of a binder row at or below the
-  -- end (`outer-hot`).  An end over the outer's subscription is one the
-  -- world reaches the value past, from a hot below it: not from the
-  -- subscription, which the value lies off, nor a timer, of a later
-  -- instant.
+  -- end (`outer-hot`).  An end over the outer's subscription reaches the
+  -- value only through the subscription, which the value lies off.
   outer-joined : ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h → (hr : HeldRow eh p h)
                → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ HeldRow.g hr
                → ∀ {r a n} → σ₁ r (out (instEmit (value a) n)) → rootOf r ≡ rootOf p → Nl.¬ p ⊑ r
                → h ⊑ r → r ≺ (HeldRow.g hr ⊕ [ sub e₁ ]) → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) r
+               → ∀ {X} (j : X ∈ Γ) {yj rj nj} → Ann (EnvHeld.bound eh j) yj (out (rj , just (instEmit (mark begin) nj))) → yj ≺ r → p ≺ yj
                → Nl.¬ Nl.¬ Begins eh p Tᵒ r (out (instEmit (value a) n)) h
-  outer-joined Js {h} E hr w lt {r} σr rr npr hr⊑ rg nx with hop (inW (outer-reads (proj₁ σr))) hr⊑
-  ... | h-root hb = from-case (λ br _ → ⊥-elim (npr (⊑-trans {p} pb br)))
-                      (λ w′ iy → ⊥-elim (timer-later w′ (trans rb (trans (sym rr) (cong (_∙ []) iy)))))
-                      (λ hh v lt′ jx _ → outer-hot Js E hr w lt σr rr npr rg nx hh v lt′ (h-at v lt′ jx) jx)
-                      (from⁼ (inW (outer-reads (proj₁ σr))))
-    where
-      b = cₕ ⊕ [ ix 1 ]
-
-      pb : p ⊑ b
-      pb = ⊑-trans {p} (⊑-snoc⁺ p) (⊑-snoc⁺ cₕ)
-
-      rb : rootOf b ≡ rootOf p
-      rb = rt pb
-
-      -- The join lies under the end: one over it would lie over the
-      -- subscription, under its own world.
-      h-at : ∀ {g₀ e} → W⁼ HO b e → e ≺ g₀ → (g₀ ⊕ [ sub e ]) ⊑ r → h ⊑ g₀
-      h-at {g₀} {e} v lt′ jx =
-        [ (λ hj → [ (λ hg → hg) , (λ eq → ⊥-elim (off (subst (_⊑ b) eq hb))) ]′ (⊑-snoc g₀ hj))
-        , (λ jh → ⊥-elim (off (⊑-trans {g₀ ⊕ [ sub e ]} jh hb))) ]′ (⊑-cmp h (g₀ ⊕ [ sub e ]) hr⊑ jx)
-        where
-          off : (g₀ ⊕ [ sub e ]) ⊑ b → ⊥
-          off = off-world (proj₁ ok-o) v lt′
+  outer-joined Js {h} E hr w lt {r} σr rr npr hr⊑ rg nx j ab yr py with hop (inW (outer-reads (proj₁ σr))) hr⊑
+  ... | h-root _ br = ⊥-elim (npr (⊑-trans {p} (⊑-trans {p} (⊑-snoc⁺ p) (⊑-snoc⁺ cₕ)) br))
   ... | h-in v = ⊥-elim (proj₂ ok-o (inj₂ (end-hot eh E)) (w-map ho-h v) (⊑-inside (⊑-refl h)))
-  ... | h-hot hh v lt′ hg jx = outer-hot Js E hr w lt σr rr npr rg nx hh v lt′ hg jx
+  ... | h-hot hh v lt′ hg jx = outer-hot Js E hr w lt σr rr npr rg nx j ab yr py hh v lt′ hg jx
 
   -- THE OUTER OWNS A VALUE A LANE ROW UNDER A JOIN OF A HELD ROW ANSWERS,
   -- the value in the flatMap's own instant, off its subscription and
@@ -236,8 +250,9 @@ module OwnLate  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
              → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ HeldRow.g hr
              → ∀ {r a n} → σ₁ r (out (instEmit (value a) n)) → rootOf r ≡ rootOf p → Nl.¬ p ⊑ r
              → r ≺ (HeldRow.g hr ⊕ [ sub e₁ ]) → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) r
+             → ∀ {X} (j : X ∈ Γ) {yj rj nj} → Ann (EnvHeld.bound eh j) yj (out (rj , just (instEmit (mark begin) nj))) → yj ≺ r → p ≺ yj
              → Nl.¬ Nl.¬ (Begins eh p Tᵒ r (out (instEmit (value a) n)) h ⊎ Exempt h r)
-  outer-owns Js {h} E hr {e₁} w lt {r} {a} {n} σr rr npr rg nx κ with ≼-or-≻ h r
+  outer-owns Js {h} E hr {e₁} w lt {r} {a} {n} σr rr npr rg nx j ab yr py κ with ≼-or-≻ h r
   ... | inj₂ rh = outer-ahead σr npr rh λ where
       (inj₁ b)  → κ (inj₁ b)
       (inj₂ ex) → exempt ex
@@ -251,7 +266,7 @@ module OwnLate  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       ... | Nl.no nh = κ (inj₂ (c′ , ci , sy , (λ ch → nh (⊑-inside ch)) , rh))
   ... | inj₁ hr≼ with ≼-split {h} {r} hr≼
   ...   | inj₂ refl = off-σ₁ʰ σr (end-hot eh E) (⊑-refl r)
-  ...   | inj₁ hr′ = outer-joined Js E hr w lt σr rr npr (ws , eq′) rg nx λ b → κ (inj₁ b)
+  ...   | inj₁ hr′ = outer-joined Js E hr w lt σr rr npr (ws , eq′) rg nx j ab yr py λ b → κ (inj₁ b)
     where
       g = HeldRow.g hr
       hg : h ⊑ (g ⊕ [ sub e₁ ])
@@ -307,8 +322,8 @@ module OwnLate  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       rr = root-mid {p} {r} {wb} (p≺σ₁ σr) (≺-trans {r} {sub-at xo l} {wb} rsub (subst (_≺ wb) (sym (CH.sub-one op xo l lb)) (sub-past xo lb))) rwb
 
       early : yj ≺ r → Nl.¬ Nl.¬ Began h (wb ⊕ [ sub LS.J ])
-      early yr κ = outer-owns Js E hr w lt σr rr npr rZ (λ ex → nxp (exI-root rr ex)) λ where
-          (inj₂ (_ , ci , sy , _ , _)) → value-unlisted σr j ab yr py ci sy
+      early yr κ = outer-owns Js E hr w lt σr rr npr rZ (λ ex → nxp (exI-root rr ex)) j ab yr py λ where
+          (inj₂ (c′ , ci , sy , _ , _)) → value-unlisted σr j ab yr py ci (inside-⊑ c′ r (proj₁ sy))
           (inj₁ bg) → value-held Js E σr bg xo lb rwb mw j ax ab yr th py xw κ
         where
           npr : Nl.¬ p ⊑ r

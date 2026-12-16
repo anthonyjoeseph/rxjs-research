@@ -56,7 +56,8 @@ open import simultaneous.LaneHold using (module LaneHold)
 open import simultaneous.LaneTot using (module LaneTot)
 open import simultaneous.LaneQueued using (module Queued)
 open import simultaneous.TrackHeld using (module CombTrack)
-open import simultaneous.LaneFirst using (same; pos-inj; begin-holds; in-binders; module LaneFirst)
+open import simultaneous.LaneFirst using (begin-holds; module LaneFirst)
+open import simultaneous.TimerClimb using (module Climb; same; pos-inj; in-binders)
 open import simultaneous.TrackShows using (Jt; pos)
 open import simultaneous.HeldRead using (Rl; nameOf-rl; ann-end; module AnnConn)
 open import simultaneous.HeldBack using (src-ann-end; ann-last; ann-proper; src-ann)
@@ -167,13 +168,14 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   open LaneTot m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (row-emit; lanes-of; room-opened; room-tot; room-at; ro-inj; cv-in; none-past-at; hand-on; held-of; hand-before)
   open CombEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (OuterRan; outer-ran; od-one; ⊑-name; ⊑-inst)
   open CombTrack m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Tt; Tr; track-row; IAn; Td; Dropped; module ReportPast)
-  open LaneFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (begin-first; begin-shown; Timed; timed; climb; timed-one; timer-alone)
+  open LaneFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (begin-first; begin-shown; climb)
+  open Climb eh using (Timed; timed; timed-one; timer-alone; end-opened)
   open Lanes {B} op Own (LaneMark laneStart) DoneMark act LaneEmit using (OC; oc-total; oc[]; oc-in; oc-out)
   open Queued m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (module CH; Hand; module Hand; queued-hand; module Base)
   open CombBegun m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (off-σ₁)
   open CombFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (sub-past; lane-own-shuts; lane-own-done; LaneOwn)
   open BeginRead m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (opener-shown; P⊑Jt)
-  open OpenerHot m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (module Climb)
+  open OpenerHot m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using () renaming (module Climb to OClimb)
   open LaneDead m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (HO; LH; LRow; l-end; Opener; begun; begin-proj; or-end; outer-begun-inst; Root; q-mark; q-skip; q-pin; begin-src; bh-lh; dead-at; done-row; ends-not; ho-h; kept-at; lane-begun; lane-ok; lane-reads; lane-row-shut; lanes-lead; last-of; l-shuts; o-close; o-done; o-lane; o-outer; ok-o; outer-begun-end; outer-kept; root-⊑; shift⁻; kept-past)
 
   -- A ROW OF THE RUN PAST THE PREFIX FOLLOWS EVERY ROW OF IT.
@@ -450,7 +452,7 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant yE ≡ cascade t e l → instant Z′ ≡ cascade t e l
                → ¬ ¬ (Rl Z′ yE ⊎ Z′ ≺ yE)
   opener-split mt {Z′} zi oz nx J w {yE} aE iE iz κ =
-    Climb.m-hot J w aE iE (proj₁ (run-row∈ mt zi)) iz nx λ (h , e₂ , hh , hz) →
+    OClimb.m-hot J w aE iE (proj₁ (run-row∈ mt zi)) iz nx λ (h , e₂ , hh , hz) →
       let (_ , J₀ , r₀) = in-binders Γ BR hh
           ihZ = sym (trans (cong instant (proj₂ hz)) (trans (instant-⊕ (h ⊕ [ sub e₂ ]) (proj₁ hz)) (instant-⊕ h [ sub e₂ ])))
       in go h e₂ hz ihZ (climb J₀ r₀ (λ x → nx (exI-root (cong (_∙ []) ihZ) x)))
@@ -535,7 +537,8 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                  → ¬ ¬ Σ Pos λ yf → Σ (AIE Y) λ af → Ann (EnvHeld.bound eh Js) yf (out af) × proj₂ af ≡ just (instEmit (mark begin) n)
                         × yf ≼ yb × (yf ⊕ [ sub (Jt Js Tt) ] , Tr (pos Js) (routes-past af)) ∈ rx₀
   begin-reported rx₀ {rest} mx {Z} zi nx J w {yE} aE iE iEZ Js {yb} ab ibE {yD} yi ey κ =
-    EnvHeld.first eh Js J ab nb w aE ibE iE λ (yf , rf , fa , fyb , fE , ify) →
+    end-opened J w (sub-exI (λ i → there (there (there (there (there i)))))) nx aE (sym iEZ) iE λ oE →
+    EnvHeld.first eh Js J ab nb w oE ibE iE λ (yf , rf , fa , fyb , fE , ify) →
       let rep≺ = ≺-trans {yf ⊕ [ sub (Jt Js Tt) ]} {yE} {yD}
                    (past-sub {yf} {yf ⊕ [ sub (Jt Js Tt) ]} {yE} ([ sub (Jt Js Tt) ] , refl) (≺→≼ {yf} {yE} fE) (off-end Js fa J w aE iE fE))
                    ey

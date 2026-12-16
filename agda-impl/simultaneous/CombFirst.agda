@@ -38,7 +38,7 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; begin; laneDone; value; valuesOf)
 open import simultaneous.Routed using (exI-ext; exI-root; cnt; Held; Early; Placed; ExI; atI; pastI; Sync; Ex; ex-exI; nameOf)
 open import simultaneous.HeldBase using (EnvHeld; IH; Fresh; FirstBegun; Own; OwnH; HeldRow; Begins; Before; shown-ext; before-up;
-  before-grow; Leaves; BEx; lv-out; lv-end; Ann; ann-hot-end; End; end-hot; ev-undone; eh-u;
+  before-grow; Leaves; BEx; lv-out; lv-end; ann-hot-vis; Opened; End; end-hot; ev-undone; eh-u;
   exI-at; Bound; Rows; Outside)
 open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.HeldComb using (ev)
@@ -203,8 +203,8 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     off-hot : ∀ {w e} → Prog C0.s₁ w e → ∀ {u} → Hots env u → Nl.¬ w ⊑ u
     off-hot pw uh wE = proj₂ (proj₁ (proj₂ (runs-at (proj₂ prog-runs)))) (inj₂ (inj₂ (inj₂ (inj₂ uh)))) (InvAt.world I₁ pw) (⊑-inside wE)
 
-    off : ∀ {w e} → Prog C0.s₁ w e → ∀ {Y} (J : Y ∈ Γ) {yE} → Ann (EnvHeld.bound eh J) yE end → Nl.¬ w ⊑ yE
-    off pw J aE = off-hot pw (ann-hot-end eh J aE)
+    off : ∀ {w e} → Prog C0.s₁ w e → ∀ {Y} (J : Y ∈ Γ) {yE} → Opened (EnvHeld.bound eh J) yE → Nl.¬ w ⊑ yE
+    off pw J aE = off-hot pw (ann-hot-vis eh J (Opened.ann aE) (Opened.vis aE))
 
     first : FirstBegun eh Ln s′
     first {b} {n} x nx J wt {yE} aE iy iE κ =
@@ -746,7 +746,7 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   -- before the instant, keeps from its first.
   sub-lean : ∀ {Q a k e} (xo : RO Q (out a)) (l : RV.Lane op Q a k e) → Nl.¬ ExI ((p₀₀ ⊕ [ ix 1 ]) ∷ cs) (sub-at xo l)
            → ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
-           → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant (sub-at xo l) ≡ instant yE → instant yE ≡ cascade tm ev′ l′
+           → ∀ {yE} → Opened (EnvHeld.bound eh J) yE → instant (sub-at xo l) ≡ instant yE → instant yE ≡ cascade tm ev′ l′
            → Nl.¬ Nl.¬ SubLean (sub-at xo l) yE
   sub-lean xo l nx J wt {yE} aE iy iE = from (CR.rooted op xo l)
     where

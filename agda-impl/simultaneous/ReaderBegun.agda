@@ -36,7 +36,7 @@ open import simultaneous.Routed using (ExI; atI; pastI; nameOf)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.Relations using (Met)
 open import simultaneous.HeldBase using (EnvHeld; Bound; Ann; Outside; IH; ih; FirstBegun; FirstD;
-  root-inst; under-root; apart-at; module Binds; Fresh; SendsD)
+  root-inst; under-root; apart-at; module Binds; Fresh; SendsD; Opened)
 open import simultaneous.HeldRead using (read-at; Joined; held-src; nameOf-rl; module AnnConn)
 open import simultaneous.HeldBase using (Src; s₀)
 open import simultaneous.HeldRead using (read-end-at; ann-row; ann-just; ann-end; AnnEv)
@@ -86,7 +86,7 @@ open import simultaneous.ReaderMoves using (off-world)
 open import simultaneous.HeldBack using (ann-proper)
 open import simultaneous.WorldInst using (w-map)
 open import simultaneous.TrackShows using (pos)
-open import simultaneous.LaneFirst using (SameIx; same; pos-inj; outside-of)
+open import simultaneous.TimerClimb using (SameIx; same; pos-inj; outside-of)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.Position using (root; _≟ᵖ_)
@@ -145,7 +145,7 @@ module ReadBegun {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env
   -- No binder's end lies under another's row in an instant of the end
   -- binder's own timer.
   over : ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
-       → ∀ {w yE r′} → Ann b w (out r′) → Ann (EnvHeld.bound eh J) yE end → instant w ≡ cascade tm ev′ l′
+       → ∀ {w yE r′} → Ann b w (out r′) → Opened (EnvHeld.bound eh J) yE → instant w ≡ cascade tm ev′ l′
        → ∀ l ls → yE ≡ w ⊕ (l ∷ ls) → ⊥
   over J wt {w} {yE} aw aE iw l ls eq with ℕP.<-cmp (pos J) (pos i)
   ... | tri< lt _ _ =
@@ -154,16 +154,16 @@ module ReadBegun {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env
       (w-map (EnvHeld.outside eh J) wt) (⊑-inside (under-root w iw))
   ... | tri> _ _ gt =
     proj₂ (ok-step (Bound.at b) (Bound.ok b))
-      (EnvHeld.outside eh i (outside-of Γ BR i J gt (end , ann-proper (EnvHeld.bound eh J) aE tt)))
+      (EnvHeld.outside eh i (outside-of Γ BR i J gt (_ , ann-proper (EnvHeld.bound eh J) (Opened.ann aE) (Opened.vis aE))))
       (w-map (EnvHeld.outside eh i) (EnvHeld.worlds eh i aw)) (⊑-inside (l ∷ ls , eq))
-  ... | tri≈ _ q _ = flat (pos-inj i J (sym q)) aE
+  ... | tri≈ _ q _ = flat (pos-inj i J (sym q)) (Opened.ann aE)
     where
-      flat : ∀ {Y} {J′ : Y ∈ Γ} → SameIx i J′ → Ann (EnvHeld.bound eh J′) yE end → ⊥
-      flat same aE′ = InvAt.flat IA aw (subst (λ z → Ann b z end) eq aE′)
+      flat : ∀ {Y} {J′ : Y ∈ Γ} → SameIx i J′ → ∀ {eE} → Ann (EnvHeld.bound eh J′) yE eE → ⊥
+      flat same {eE} aE′ = InvAt.flat IA aw (subst (λ z → Ann b z eE) eq aE′)
 
   -- A binder's end lies under no annotated row in its timer's instant.
   off : ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
-      → ∀ {w yE r′} → Ann b w (out r′) → Ann (EnvHeld.bound eh J) yE end → instant w ≡ cascade tm ev′ l′ → w ≺ yE → Nl.¬ w ⊑ yE
+      → ∀ {w yE r′} → Ann b w (out r′) → Opened (EnvHeld.bound eh J) yE → instant w ≡ cascade tm ev′ l′ → w ≺ yE → Nl.¬ w ⊑ yE
   off J wt {w} aw aE iw wE ([] , refl) = ≺-irrefl {w} (subst (w ≺_) (⊕-identityʳ w) wE)
   off J wt aw aE iw wE (l ∷ ls , refl) = over J wt aw aE iw l ls refl
 
@@ -215,7 +215,7 @@ module ReadBegun {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env
   from : ∀ {q₁ r n y} → Ann b q₁ (out (r , just (instEmit (mark begin) n))) → p ≺ q₁ → Rl y (q₁ ⊕ [ sub p ])
        → T′ y (out (instEmit (mark begin) n)) → Nl.¬ ExI (p ∷ cs) y
        → ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
-       → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant y ≡ instant yE → instant yE ≡ cascade tm ev′ l′
+       → ∀ {yE} → Opened (EnvHeld.bound eh J) yE → instant y ≡ instant yE → instant yE ≡ cascade tm ev′ l′
        → Nl.¬ Nl.¬ Σ Pos λ w → T′ w (out (instEmit (mark begin) n)) × w ≼ y × w ≺ yE × instant w ≡ instant y
   from {q₁} {_} {n} {y} aq pq yq x nx J wt {yE} aE iy iE k =
     EnvHeld.first eh i J aq (λ e → nx (pastI (ext qy e))) wt aE iq iE λ (wb , r′ , ab , wq , wE , iw) →

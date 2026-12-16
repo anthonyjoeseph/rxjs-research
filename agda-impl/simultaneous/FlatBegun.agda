@@ -71,7 +71,7 @@ open import simultaneous.FlatPlaced using (module ScanSent; comb-view)
 open import simultaneous.FlatSim using (routed)
 open import simultaneous.TimerFirst using (name-eq; inst-name)
 open import simultaneous.HeldRead using (nameOf-rl)
-open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; exI-at; IH; Bound; Ann; Rows; Outside; ann-hot-end; root-inst; FirstD; fresh-adm)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; exI-at; IH; Bound; Ann; Rows; Outside; ann-hot-vis; ann-hot-end; Opened; root-inst; FirstD; fresh-adm)
 open import simultaneous.HeldBase using (SendsD; echo-sort; FitsS; s-skip; s-pin; Binders; module Binds; End)
 open import simultaneous.HeldBase using (UnlistedAt; UnlistedD; listed-ext; Listed; ⊑-between)
 open import simultaneous.HeldTrigger using (≺-part)
@@ -244,7 +244,7 @@ eh-there : ∀ {Γ Δ X} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y ∈ Δ} {env
          → EnvHeld (λ i → there (ρ i)) (hot t ∷ env) cs
 eh-there t eh = record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; worlds = EnvHeld.worlds eh ; outside = EnvHeld.outside eh
                        ; src-worlds = EnvHeld.src-worlds eh ; above = EnvHeld.above eh
-                       ; sends = EnvHeld.sends eh ; first = EnvHeld.first eh ; clear = EnvHeld.clear eh ; unlisted = EnvHeld.unlisted eh ; within = EnvHeld.within eh }
+                       ; sends = EnvHeld.sends eh ; first = EnvHeld.first eh ; clear = EnvHeld.clear eh ; unlisted = EnvHeld.unlisted eh ; within = EnvHeld.within eh ; owned = EnvHeld.owned eh }
 
 -- An end, read past one more hot.
 end-there : ∀ {Γ Δ X} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y ∈ Δ} {env : DenEnv Δ} {cs} (t : EmissionSet X) {eh : EnvHeld ρ env cs} {Y} {Js : Y ∈ Γ} {h}
@@ -517,9 +517,9 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
         (qb , _ , mb , qbb) = begin-src xb
     in name-eq {w} {b} (trans (nameOf-rl qww) (trans (sym (named mw)) (trans (named mb) (sym (nameOf-rl qbb)))))
 
-  -- A binder's end lies under no row of the scan's source.
-  off-M : ∀ {q a} → M q (out a) → ∀ {Y} (J : Y ∈ Γ) {yE} → Ann (EnvHeld.bound eh J) yE end → Nl.¬ q ⊑ yE
-  off-M xq J aE qE = proj₂ ok₃ (inj₂ (inj₂ (inj₂ (inj₂ (ann-hot-end eh J aE))))) (InvAt.world I-M xq) (⊑-inside qE)
+  -- A hot row lies under no row of the scan's source.
+  off-M : ∀ {q a} → M q (out a) → ∀ {u} → Hots env u → Nl.¬ q ⊑ u
+  off-M xq hu qE = proj₂ ok₃ (inj₂ (inj₂ (inj₂ (inj₂ hu)))) (InvAt.world I-M xq) (⊑-inside qE)
 
   ex-trig : ∀ {y} → ExI ((c ⊕ [ ix 1 ]) ∷ p ∷ cs) y → ExI (P ∷ cs) y
   ex-trig (atI r)           = atI (trans r (trans (rootOf-ext c [ ix 1 ]) (trans (rootOf-ext p [ ix 0 ]) (sym rP))))
@@ -534,12 +534,15 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   ex-σ₃ (atI r)   = atI (trans r (trans (rootOf-ext p₀₀ [ ix 1 ]) (sym (rootOf-ext p₀₀ [ ix 0 ]))))
   ex-σ₃ (pastI x) = pastI x
 
-  -- A binder's end lies under no row of the outer or the lanes.
-  off-σ₁ : ∀ {w a} → σ₁ w (out a) → ∀ {Y} (J : Y ∈ Γ) {yE} → Ann (EnvHeld.bound eh J) yE end → Nl.¬ w ⊑ yE
-  off-σ₁ xw J aE wE = proj₂ (ok-step c ok₀′) (inj₂ (ann-hot-end eh J aE)) (InvAt.world I₁ (proj₁ xw)) (⊑-inside wE)
+  -- A hot row lies under no row of the outer or the lanes, a binder's end among them.
+  off-σ₁ᵛ : ∀ {w a} → σ₁ w (out a) → ∀ {u} → Hots env u → Nl.¬ w ⊑ u
+  off-σ₁ᵛ xw hu wE = proj₂ (ok-step c ok₀′) (inj₂ hu) (InvAt.world I₁ (proj₁ xw)) (⊑-inside wE)
 
-  off-σ₃ : ∀ {w a} → σ₃ w (out a) → ∀ {Y} (J : Y ∈ Γ) {yE} → Ann (EnvHeld.bound eh J) yE end → Nl.¬ w ⊑ yE
-  off-σ₃ xw J aE wE = proj₂ (ok-step p₀₀ ok₂) (inj₂ (inj₂ (inj₂ (ann-hot-end eh J aE)))) (InvAt.world I₃ (proj₁ xw)) (⊑-inside wE)
+  off-σ₁ : ∀ {w a} → σ₁ w (out a) → ∀ {Y} (J : Y ∈ Γ) {yE} → Ann (EnvHeld.bound eh J) yE end → Nl.¬ w ⊑ yE
+  off-σ₁ xw J aE = off-σ₁ᵛ xw (ann-hot-end eh J aE)
+
+  off-σ₃ : ∀ {w a} → σ₃ w (out a) → ∀ {u} → Hots env u → Nl.¬ w ⊑ u
+  off-σ₃ xw hu wE = proj₂ (ok-step p₀₀ ok₂) (inj₂ (inj₂ (inj₂ hu))) (InvAt.world I₃ (proj₁ xw)) (⊑-inside wE)
 
   -- Two rows of the outer lie apart.
   apart₁ : ∀ {w v e e′} → σ₁ w e → σ₁ v e′ → w ≺ v → Nl.¬ w ⊑ v
@@ -552,16 +555,16 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   -- AN OUTER BEGIN BEFORE A SOURCE ROW, BEFORE A BINDER'S END, IS ONE THE
   -- SOURCE MET there.
   lift-o : ∀ {q a w n} → M q (out a) → σ₁ w (out (instEmit (mark begin) n)) → (w ⊕ [ sub OS.J ]) ≼ q
-         → ∀ {Y} (J : Y ∈ Γ) {yE} → Ann (EnvHeld.bound eh J) yE end → w ≺ yE → Nl.¬ Nl.¬ Before n q yE
+         → ∀ {Y} (J : Y ∈ Γ) {yE} → Opened (EnvHeld.bound eh J) yE → w ≺ yE → Nl.¬ Nl.¬ Before n q yE
   lift-o {w = w} mq σw wq J {yE} aE wE κ = outer-shown σw (mq′ mq) wq λ (_ , _ , mo , _ , _ , pn) →
-    κ (w ⊕ [ sub OS.J ] , outerB , shown-at (toM mo) (pn refl) , wq , past-sub (⊑-snoc⁺ w) (≺→≼ {w} {yE} wE) (off-σ₁ σw J aE))
+    κ (w ⊕ [ sub OS.J ] , outerB , shown-at (toM mo) (pn refl) , wq , past-sub (⊑-snoc⁺ w) (≺→≼ {w} {yE} wE) (off-σ₁ᵛ σw (ann-hot-vis eh J (Opened.ann aE) (Opened.vis aE))))
 
   -- A LANE BEGIN BEFORE A SOURCE ROW, BEFORE A BINDER'S END, IS ONE THE
   -- SOURCE MET there.
   lift-l : ∀ {q a w n} → M q (out a) → σ₃ w (out (instEmit (mark begin) n)) → (w ⊕ [ sub LS.J ]) ≼ q
-         → ∀ {Y} (J : Y ∈ Γ) {yE} → Ann (EnvHeld.bound eh J) yE end → w ≺ yE → Nl.¬ Nl.¬ Before n q yE
+         → ∀ {Y} (J : Y ∈ Γ) {yE} → Opened (EnvHeld.bound eh J) yE → w ≺ yE → Nl.¬ Nl.¬ Before n q yE
   lift-l {w = w} mq σw wq J {yE} aE wE κ = lane-shown σw (mq′ mq) wq λ (_ , _ , mo , _ , _ , pn) →
-    κ (w ⊕ [ sub LS.J ] , laneB , shown-at (toM mo) (pn refl) , wq , past-sub (⊑-snoc⁺ w) (≺→≼ {w} {yE} wE) (off-σ₃ σw J aE))
+    κ (w ⊕ [ sub LS.J ] , laneB , shown-at (toM mo) (pn refl) , wq , past-sub (⊑-snoc⁺ w) (≺→≼ {w} {yE} wE) (off-σ₃ σw (ann-hot-vis eh J (Opened.ann aE) (Opened.vis aE))))
 
   mono-o : ∀ {w y e e′} → σ₁ w e → σ₁ y e′ → w ≼ y → (w ⊕ [ sub OS.J ]) ≼ (y ⊕ [ sub OS.J ])
   mono-o {w} {y} σw σy wy with ≼-split {w} {y} wy
@@ -594,7 +597,7 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
             → Nl.¬ RV.CutAt op Q b → σ₃ b (out (instEmit (mark begin) n)) → rootOf b ≡ rootOf (sub-at xo l)
             → Nl.¬ ExI ((p₀₀ ⊕ [ ix 1 ]) ∷ cs) b
             → ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
-            → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant b ≡ instant yE → instant yE ≡ cascade tm ev′ l′
+            → ∀ {yE} → Opened (EnvHeld.bound eh J) yE → instant b ≡ instant yE → instant yE ≡ cascade tm ev′ l′
             → Nl.¬ Nl.¬ Leans b n yE
   sub-first {Q} {a} {b} {n} xo l rn nc σb rb nx J wt {yE} aE iy iE κ =
     sub-lean xo l (λ e → nx (exI-at {y = b} {S} iSb′ e)) J wt aE (trans iSb iy) iE
@@ -620,7 +623,7 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   -- lane was subscribed before the instant; else `sub-first`.
   real-first : ∀ {b n} → σ₃ b (out (instEmit (mark begin) n)) → Nl.¬ ExI ((p₀₀ ⊕ [ ix 1 ]) ∷ cs) b
              → ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
-             → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant b ≡ instant yE → instant yE ≡ cascade tm ev′ l′
+             → ∀ {yE} → Opened (EnvHeld.bound eh J) yE → instant b ≡ instant yE → instant yE ≡ cascade tm ev′ l′
              → Nl.¬ Nl.¬ Leans b n yE
   real-first {b} {n} σb nx J wt {yE} aE iy iE =
     let (Q , a , xo , rn , l , nc) = σ₃-lane σb in pick xo rn l nc (rootOf b ≟ᵖ rootOf (sub-at xo l))
@@ -635,13 +638,13 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   lane-branch-first : ∀ {q y n} → q ≡ y ⊕ [ sub LS.J ] → M q (out (just (inj₁ (laneB , instEmit (mark begin) n)))) → σ₃ y (out (instEmit (mark begin) n))
              → Nl.¬ ExI (P ∷ cs) q
              → ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
-             → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant q ≡ instant yE → instant yE ≡ cascade tm ev′ l′
+             → ∀ {yE} → Opened (EnvHeld.bound eh J) yE → instant q ≡ instant yE → instant yE ≡ cascade tm ev′ l′
              → Nl.¬ Nl.¬ Before n q yE
 
   outer-branch-first : ∀ {q y n} → q ≡ y ⊕ [ sub OS.J ] → M q (out (just (inj₁ (outerB , instEmit (mark begin) n)))) → σ₁ y (out (instEmit (mark begin) n))
              → Nl.¬ ExI (P ∷ cs) q
              → ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
-             → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant q ≡ instant yE → instant yE ≡ cascade tm ev′ l′
+             → ∀ {yE} → Opened (EnvHeld.bound eh J) yE → instant q ≡ instant yE → instant yE ≡ cascade tm ev′ l′
              → Nl.¬ Nl.¬ Before n q yE
   outer-branch-first {y = y} refl mq σy nx J wt aE iq iE κ =
     trig-first σy (λ e → nx (exI-ext [ sub OS.J ] (ex-σ₁ e))) J wt aE (trans (sym (instant-⊕ y [ sub OS.J ])) iq) iE
@@ -654,7 +657,7 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   -- subscribed it.  The closer sends no begin.
   branch-first : ∀ {q br n} → M q (out (just (inj₁ (br , instEmit (mark begin) n)))) → Nl.¬ ExI (P ∷ cs) q
                → ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
-               → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant q ≡ instant yE → instant yE ≡ cascade tm ev′ l′
+               → ∀ {yE} → Opened (EnvHeld.bound eh J) yE → instant q ≡ instant yE → instant yE ≡ cascade tm ev′ l′
                → Nl.¬ Nl.¬ Before n q yE
   branch-first {br = outerB} mq nx J wt aE iq iE κ =
     OS.split (mq′ mq) |>′ λ (_ , ex , y , eq , σy , _) →
@@ -763,10 +766,10 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
           pick {q′} {w = w} q′q q′E mq′ sw (inj₂ wq) =
             κ (w , sw , ≺→≼ {w} {b} (≺-≼-≺ {w} {q′} {b} wq (≼-trans {q′} {q} {b} q′q (⊑-≼ qb))) , ≺-trans {w} {q′} {yE} wq q′E , begin-inst sw x)
           pick {q′} {w = w} q′q q′E mq′ sw (inj₁ q′w) with ≼-split {q′} {q} q′q
-          ... | inj₂ refl = κ (b , x , ≼-refl {b} , past-sub qb (≺→≼ {q} {yE} q′E) (off-M mq J aE) , refl)
+          ... | inj₂ refl = κ (b , x , ≼-refl {b} , past-sub qb (≺→≼ {q} {yE} q′E) (off-M mq (ann-hot-vis eh J (Opened.ann aE) (Opened.vis aE))) , refl)
           ... | inj₁ lt   =
             κ ( w , sw , ≺→≼ {w} {b} (≺-≼-≺ {w} {q} {b} (past-sub q′w (≺→≼ {q′} {q} lt) (m-apart mq′ mq lt)) (⊑-≼ qb))
-              , past-sub q′w (≺→≼ {q′} {yE} q′E) (off-M mq′ J aE) , begin-inst sw x )
+              , past-sub q′w (≺→≼ {q′} {yE} q′E) (off-M mq′ (ann-hot-vis eh J (Opened.ann aE) (Opened.vis aE))) , begin-inst sw x )
 
 first-comb : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) op (f : A → Obs Timeline Γ B) s
              (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs)

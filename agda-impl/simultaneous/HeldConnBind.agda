@@ -57,7 +57,7 @@ open import denotation.Read using (Visible)
 open import Data.Sum using (inj₁)
 open import Data.Unit using (tt)
 open import Data.Empty using (⊥-elim)
-open import Relation.Binary.PropositionalEquality using (sym; subst; trans; cong)
+open import Relation.Binary.PropositionalEquality using (sym; subst; trans)
 open import denotation.Read using (Run)
 import denotation.Read as Run
 
@@ -78,9 +78,9 @@ open import simultaneous.InvReads using (inv-evʳ; elab-reads)
 open import denotation.Laws.Worlds using (InvD)
 open import simultaneous.HeldBack using (ann-last; src-ann-end)
 open import simultaneous.HeldComb using () renaming (run-row to run-row⁺)
-open import simultaneous.HeldBase using (Rows; Outside; module Binds; Binders; ACarried; ac-out; ac-end; FirstD)
+open import simultaneous.HeldBase using (Rows; Outside; module Binds; Binders; FirstD)
 open import simultaneous.HeldConnEv using (shows-ev)
-open import simultaneous.Routed using (ExI; atI; pastI; nameOf; nm)
+open import simultaneous.Routed using (ExI; atI; pastI; nameOf)
 open import simultaneous.Sends using (Sort; NoWrap; shape; ashape; Derives; d-same; d-end; w-in; OwnRow; own-in)
 open import simultaneous.ConnSends using (sends-conn)
 open import simultaneous.HeldBase using (Outer; OwnD; BEx; Clear; each-at; rt; End; end-hot)
@@ -110,9 +110,8 @@ open import Data.Bool.Properties using (T-≡)
 open import Function using (Equivalence)
 open import simultaneous.HeldBack using (src-ann)
 open import simultaneous.HeldRead using (nameOf-rl)
-open import simultaneous.HeldBase using (root-inst; exI-at)
-open import simultaneous.OpensHeld using (Opens; opens-held)
-open import simultaneous.Routed using (Carried; c-end; exI-ext)
+open import simultaneous.HeldBase using (root-inst)
+open import simultaneous.Routed using (Carried; c-end; exI-ext; root-inj; cl-done; cl-end; cnt)
 open import simultaneous.Routed using (Held)
 open import simultaneous.ConnOwn using (own-conn; own-conn-h)
 open import simultaneous.ReaderMoves using (off-world; sub≢ix; sub-up; reader-moves; reader-hop; Above; a-root; a-in; a-hot)
@@ -130,6 +129,21 @@ open import simultaneous.Readings using (rootOf)
 open import simultaneous.Horizon using (past-sub)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼)
 open import denotation.EmissionSet using (_≼_)
+open import Relation.Nullary.Decidable.Core using (¬¬-excluded-middle)
+open import simultaneous.TimerClimb using (in-binders; outer-cmp; module Climb)
+open import simultaneous.TimerFirst using (inst-name)
+open import simultaneous.HeldReader using (sub-exI)
+open import simultaneous.LastBegin using (kept-last)
+open import simultaneous.ColdRuns using (run-order)
+open import simultaneous.Counts using (shuts-carried) renaming (s-value to sh-value; s-done to sh-done)
+open import simultaneous.Relations using (Met)
+open import simultaneous.HeldBase using (lv-out; lv-end; sandwich; before-grow; BeforeB; ShownByB; LateRowB; Opened; ann-hot-vis)
+open import simultaneous.OwnKit using (inst-root)
+open import Data.List.Properties using (++-assoc)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
+open import Data.Nat using (suc)
+open import simultaneous.WorldInst using (w-map⁼)
+open import simultaneous.ReaderMoves using (hop; Hop; h-root; h-in; h-hot)
 
 -- A connect's annotated source, read at its own subscription.
 AnnAt : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) → Pos → EmissionSet (AIE A)
@@ -285,6 +299,23 @@ module SilentRows {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
 silent-above : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {h e} → Proper (Ann b) h e → Silent e → SrcAbove b h
 silent-above b = SilentRows.above b
 
+-- A row a lane leaves on is one a route carries.
+lv-carried : ∀ {A} {e : Ev (IE A)} → Leaves e → Carried e
+lv-carried (lv-out sh) = shuts-carried sh
+lv-carried lv-end      = c-end
+
+-- A HELD STREAM KEEPS A BEGIN OF A ROW'S NAME UP TO THE ROW it leaves on,
+-- outside its exempt instants: a count falling to nothing past the begin
+-- would shut the row's instant.
+shut-kept : ∀ {A} {t : EmissionSet (IE A)} {cs w y e} → Held t cs → t w (out (instEmit (mark begin) (nameOf y))) → Leaves e
+          → Nl.¬ ExI cs y → KeptTo t w y e
+shut-kept H tw (lv-out sh-value) nx rs₁ rs₂ m z mem =
+  Held.shut H m rs₁ (rs₂ L.++ [ _ ]) (++-assoc rs₁ rs₂ _) z mem (∈-++⁺ʳ rs₂ (here refl)) (root-inj (Held.named H tw)) nx
+shut-kept H tw (lv-out sh-done) nx rs₁ rs₂ m z mem =
+  Held.shut-end H m rs₁ (rs₂ L.++ [ _ ]) (++-assoc rs₁ rs₂ _) z mem (∈-++⁺ʳ rs₂ (here refl)) cl-done (root-inj (Held.named H tw)) nx
+shut-kept H tw lv-end nx rs₁ rs₂ m z mem =
+  Held.shut-end H m rs₁ (rs₂ L.++ [ _ ]) (++-assoc rs₁ rs₂ _) z mem (∈-++⁺ʳ rs₂ (here refl)) cl-end (root-inj (Held.named H tw)) nx
+
 -- A CONNECT'S BINDER, made at `p`: its source held below the annotation,
 -- and the binders in scope widened past it.
 module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (hs : IH m ρ s)
@@ -415,26 +446,9 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   sends-nb S bo own cl {e = end} a with ann-end nb a
   ... | w , rl , se = src-fit S bo own cl se rl
 
-  OS : Opens (Src nb) (s₀ nb) cs
-  OS = opens-held (ev m (elab ρ s) env) (s₀ nb) IS (IH.holds hs env cs g eh (s₀ nb) ok₂ fr₂ ep₂)
-
-  -- A carried annotated row's source row, at or above it.
-  Row : Pos → Set
-  Row y = Σ Pos λ w → Σ _ λ e₀ → Src nb w e₀ × Carried e₀ × w ⊑ y
-
-  src-of : ∀ {y e} → AnnAt m ρ s env p y e → ACarried e → Row y
-  src-of a (ac-out cx) with ann-row nb a
-  ... | pre , w , _ , run , _ , rl , ann-just = w , _ , proj₁ (run-row⁺ pre run) , cx , rl
-  src-of a ac-end with ann-end nb a
-  ... | w , rl , se = w , end , se , c-end , rl
-
   nx′ : ∀ {w y} → w ⊑ y → Nl.¬ ExI (p ∷ cs) y → Nl.¬ ExI (s₀ nb ∷ cs) w
   nx′ {w} (zs , refl) nx (atI r) = nx (atI (trans (rootOf-ext w zs) (trans r (trans (rootOf-ext (p ⊕ [ ix 1 ]) [ ix 1 ]) (rootOf-ext p [ ix 1 ])))))
   nx′ (zs , refl) nx (pastI x) = nx (pastI (exI-ext zs x))
-
-  ann-begin : ∀ {w y b r} → w ⊑ y → AnnAt m ρ s env p (b ⊕ [ sub (AnnConn.sb nb) ]) (out (r , just (instEmit (mark begin) (nameOf w))))
-            → AnnAt m ρ s env p (b ⊕ [ sub (AnnConn.sb nb) ]) (out (r , just (instEmit (mark begin) (nameOf y))))
-  ann-begin {b = b} {r} wy = subst (λ n → AnnAt m ρ s env p (b ⊕ [ sub (AnnConn.sb nb) ]) (out (r , just (instEmit (mark begin) n)))) (sym (nameOf-rl wy))
 
   -- A source row before another lies apart from it, the source being
   -- flat, so what the annotation puts below it lies before the other.
@@ -445,18 +459,6 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
       noext : ∀ ys → w ≡ b ⊕ ys → ⊥
       noext []       eq = ≺-irrefl {b} (subst (b ≺_) (trans eq (⊕-identityʳ b)) bw)
       noext (l ∷ ls) eq = InvAt.flat IS sb (subst (λ z → Src nb z e₀) eq sw)
-
-  -- THE NEW BINDER'S CARRIED ROW, outside the exempt instants, FOLLOWS
-  -- A BEGIN OF ITS INSTANT: its source's row does (`opens-held`), and the
-  -- annotation copies the source's begin below it.
-  opens-new : ∀ {y e} → AnnAt m ρ s env p y e → ACarried e → Nl.¬ ExI (p ∷ cs) y
-            → Nl.¬ Nl.¬ Σ Pos λ w → Σ Routes λ r → AnnAt m ρ s env p w (out (r , just (instEmit (mark begin) (nameOf y)))) × w ≺ y × instant w ≡ instant y
-  opens-new {y} a c nx k = from (src-of a c)
-    where
-      from : Row y → ⊥
-      from (w , e₀ , sw , cw , wy) = OS sw cw (nx′ wy nx) λ (b , sb , bw , ib) →
-        src-ann nb sb λ (r , ab) →
-        k (b ⊕ [ sub (AnnConn.sb nb) ] , r , ann-begin wy ab , down sb sw bw wy , trans (instant-⊕ b _) (trans ib (sym (instant-⊑ wy))))
 
   -- A begin of the new binder's: its source's, copied below it.
   begin-of : ∀ {b r n} → AnnAt m ρ s env p b (out (r , just (instEmit (mark begin) n)))
@@ -473,7 +475,7 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   -- that binder's end, the end being a hot row no source row leads.
   first-read-new : ∀ {Y} (j : Y ∈ Γ) {b r n} → AnnAt m ρ s env p b (out (r , just (instEmit (mark begin) n))) → Nl.¬ ExI (p ∷ cs) b
                  → ∀ {t ev′ l′} → W (Outside (A ∷ Γ) (λ j′ → Rows (bd j′)) (there j)) (Bound.at (bd (there j)) ⊕ [ ix 1 ]) (fired t ev′ ▸ l′)
-                 → ∀ {yE} → Ann (bd (there j)) yE end → instant b ≡ instant yE → instant yE ≡ cascade t ev′ l′
+                 → ∀ {yE} → Opened (bd (there j)) yE → instant b ≡ instant yE → instant yE ≡ cascade t ev′ l′
                  → Nl.¬ Nl.¬ Σ Pos λ w → Σ Routes λ r′ → AnnAt m ρ s env p w (out (r′ , just (instEmit (mark begin) n))) × w ≼ b × w ≺ yE × instant w ≡ instant b
   first-read-new j {b} {r} {n} a nx wt {yE} aE ib iE k with begin-of a
   ... | w , sw , wb =
@@ -481,7 +483,7 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
     src-ann nb sw′ λ (r′ , ab) → pick w′w w′E sw′ ab iw′
     where
       off : ∀ {q e} → Src nb q e → Nl.¬ q ⊑ yE
-      off sq (ys , eq) = proj₂ ok₂ (ann-hot-end eh j aE) (InvAt.world IS sq) (⊑-inside (ys , eq))
+      off sq (ys , eq) = proj₂ ok₂ (ann-hot-vis eh j (Opened.ann aE) (Opened.vis aE)) (InvAt.world IS sq) (⊑-inside (ys , eq))
       pick : ∀ {w′ r′} → w′ ≼ w → w′ ≺ yE → Src nb w′ (out (instEmit (mark begin) n))
            → AnnAt m ρ s env p (w′ ⊕ [ sub (AnnConn.sb nb) ]) (out (r′ , just (instEmit (mark begin) n))) → instant w′ ≡ instant w → ⊥
       pick {w′} {r′} w′w w′E sw′ ab iw′ with ≼-split {w′} {w} w′w
@@ -495,28 +497,29 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   -- has the earlier of itself and the begin its end follows.
   first-own-new : ∀ {b r n} → AnnAt m ρ s env p b (out (r , just (instEmit (mark begin) n))) → Nl.¬ ExI (p ∷ cs) b
                 → ∀ {t ev′ l′} → W (Outside (A ∷ Γ) (λ j → Rows (bd j)) (here refl)) (Bound.at (bd (here refl)) ⊕ [ ix 1 ]) (fired t ev′ ▸ l′)
-                → ∀ {yE} → Ann (bd (here refl)) yE end → instant b ≡ instant yE → instant yE ≡ cascade t ev′ l′
+                → ∀ {yE} → Opened (bd (here refl)) yE → instant b ≡ instant yE → instant yE ≡ cascade t ev′ l′
                 → Nl.¬ Nl.¬ Σ Pos λ w → Σ Routes λ r′ → AnnAt m ρ s env p w (out (r′ , just (instEmit (mark begin) n))) × w ≼ b × w ≺ yE × instant w ≡ instant b
-  first-own-new {b} {r} {n} a nx _ {yE} aE ib _ k =
-    opens-new aE ac-end (λ x → nx (exI-at {y = b} {yE} ib x)) λ (w₂ , r₂ , a₂ , w₂E , i₂) →
-    [ (λ le → k (w₂ , r₂ , subst (λ n′ → AnnAt m ρ s env p w₂ (out (r₂ , just (instEmit (mark begin) n′)))) nE a₂ , le , w₂E , trans i₂ (sym ib)))
-    , (λ lt → k (b , r , a , ≼-refl {b} , ≺-trans {b} {w₂} {yE} lt w₂E , refl))
-    ]′ (≼-or-≻ w₂ b)
+  first-own-new {b} {r} {n} a nx _ {yE} o ib _ k =
+    [ (λ le → k (yf , Opened.rf o , subst (λ n′ → AnnAt m ρ s env p yf (out (Opened.rf o , just (instEmit (mark begin) n′)))) nE (Opened.first o)
+                , le , Opened.before o , trans (Opened.same o) (sym ib)))
+    , (λ lt → k (b , r , a , ≼-refl {b} , ≺-trans {b} {yf} {yE} lt (Opened.before o) , refl))
+    ]′ (≼-or-≻ yf b)
     where
-      nE : nameOf yE ≡ n
-      nE = trans (sym (cong nm (root-inst {b} {yE} ib))) (sym (ann-name a))
+      yf = Opened.yf o
+      nE : Opened.nf o ≡ n
+      nE = trans (ann-name (Opened.first o)) (trans (inst-name {yf} {b} (trans (Opened.same o) (sym ib))) (sym (ann-name a)))
 
   -- AN OLDER BINDER HAS NO ROW IN THE NEW ONE'S TIMER INSTANT: it would
   -- lie, a hot row, inside the new binder's world.
   first-old : ∀ {X} (i : X ∈ Γ) {b r n} → Ann (EnvHeld.bound eh i) b (out (r , just (instEmit (mark begin) n))) → Nl.¬ ExI (p ∷ cs) b
             → ∀ {t ev′ l′} → W BH (p ⊕ [ ix 1 ]) (fired t ev′ ▸ l′)
-            → ∀ {yE} → AnnAt m ρ s env p yE end → instant b ≡ instant yE → instant yE ≡ cascade t ev′ l′
+            → ∀ {yE} → Opened nb yE → instant b ≡ instant yE → instant yE ≡ cascade t ev′ l′
             → Nl.¬ Nl.¬ Σ Pos λ w → Σ Routes λ r′ → Ann (EnvHeld.bound eh i) w (out (r′ , just (instEmit (mark begin) n))) × w ≼ b × w ≺ yE × instant w ≡ instant b
   first-old i {b} a nx w aE iy iE = ⊥-elim (proj₂ (ok-step p ok) (ann-hot eh i a) (w-map bh-env w) (⊑-inside (under-root b (trans iy iE))))
 
   fb : ∀ {X Y} (i : X ∈ A ∷ Γ) (J : Y ∈ A ∷ Γ) {b r n} → Ann (bd i) b (out (r , just (instEmit (mark begin) n))) → Nl.¬ ExI (p ∷ cs) b
      → ∀ {t ev′ l′} → W (Outside (A ∷ Γ) (λ j → Rows (bd j)) J) (Bound.at (bd J) ⊕ [ ix 1 ]) (fired t ev′ ▸ l′)
-     → ∀ {yE} → Ann (bd J) yE end → instant b ≡ instant yE → instant yE ≡ cascade t ev′ l′
+     → ∀ {yE} → Opened (bd J) yE → instant b ≡ instant yE → instant yE ≡ cascade t ev′ l′
      → Nl.¬ Nl.¬ Σ Pos λ w → Σ Routes λ r′ → Ann (bd i) w (out (r′ , just (instEmit (mark begin) n))) × w ≼ b × w ≺ yE × instant w ≡ instant b
   fb (here refl) (here refl) = first-own-new
   fb (here refl) (there j)   = first-read-new j
@@ -614,8 +617,156 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   ins (there ci)  (here refl) a cy = ⊑-between (proj₁ (proj₂ fr) ci) (ann-after nb a) cy
   ins (there ci)  (there i)   a cy = EnvHeld.within eh ci i a cy
 
+  -- JOINED LATE BY THE CONNECT, JOINED LATE BY THE BODY, under the binders
+  -- widened by the new one.
+  shown-body : ∀ {s′ s″ w} → s′ ≼ s″ → ShownBy eh s′ w → ShownByB bd s″ w
+  shown-body {s′} {s″} le (x , bx , xw) =
+    x , inj₂ (binders Γ (LateRow eh s′) (λ j (a , ax , yb , r , ab , l , va , th) → binder Γ (λ i → LateRowB bd s″ (there i)) j (a , ax , yb , r , ab , ≼-trans {yb} {s′} {s″} l le , va , th)) bx) , xw
+
+  before-body : ∀ {s′ s″ h w} → s′ ≼ s″ → Before eh s′ h w → BeforeB bd s″ h w
+  before-body le (inj₁ lt) = inj₁ lt
+  before-body {s′} {s″} {w = w} le (inj₂ sb) = inj₂ (shown-body {s′} {s″} {w} le sb)
+
+  -- An older binder's exempt instants are the connect's.
+  old-ex : ∀ {X} (K : X ∈ Γ) {y} → ExI (BEx (EnvHeld.bound eh K)) y → ExI (p ∷ cs) y
+  old-ex K x = pastI (sub-exI (Bound.under (EnvHeld.bound eh K)) x)
+
+  rsp : rootOf (s₀ nb) ≡ rootOf p
+  rsp = trans (rootOf-ext (p ⊕ [ ix 1 ]) [ ix 1 ]) (rootOf-ext p [ ix 1 ])
+
+  p-s₀ : p ⊑ s₀ nb
+  p-s₀ = ⊑-trans {p} (⊑-snoc⁺ p) (⊑-snoc⁺ (p ⊕ [ ix 1 ]))
+
+  -- AN OLDER BINDER'S END JOINED BELOW A SOURCE ROW LIES AT OR ABOVE IT:
+  -- the end is hot, and no hot lies at or below a row of the source's world.
+  end-under : ∀ {Z} (K : Z ∈ Γ) {h l y g₀ e} → Ann (EnvHeld.bound eh K) h end → (h ⊕ [ l ]) ⊑ y → g₀ ⊑ y → Src nb g₀ e → h ⊑ g₀
+  end-under K {h} {l} {g₀ = g₀} aK hy gy sg =
+    [ ⊑-trans {h} (⊑-snoc⁺ h)
+    , (λ gl → [ (λ gh → ⊥-elim (proj₂ ok₂ (ann-hot-end eh K aK) (InvAt.world IS sg) (⊑-inside gh)))
+              , (λ eq → subst (h ⊑_) (sym eq) (⊑-snoc⁺ h)) ]′ (⊑-snoc h gl)) ]′
+    (⊑-cmp (h ⊕ [ l ]) g₀ hy gy)
+
+  -- A SOURCE ROW IN AN EXEMPT INSTANT IS IN THE CONNECT'S: a listed
+  -- subscription lies before the connect's, and the row past it.
+  near-root : ∀ {g₀ e} → Src nb g₀ e → ExI (s₀ nb ∷ cs) g₀ → rootOf g₀ ≡ rootOf (s₀ nb)
+  near-root sg (atI r) = r
+  near-root {g₀} sg (pastI x) = trans (go (proj₁ (proj₂ fr)) x) (sym rsp)
+    where
+      pg : p ≺ g₀
+      pg = ≺-trans {p} {p ⊕ [ ix 0 ]} {g₀} (≺-ext p []) (subst (_≺ g₀) (⊕-identityʳ (p ⊕ [ ix 0 ])) (src-prior sg []))
+      go : ∀ {cs′} → (∀ {c} → c ∈ cs′ → c ≺ p) → ExI cs′ g₀ → rootOf g₀ ≡ rootOf p
+      go f (atI {c} r) = trans r (sym (root-inst {p} {c} (sandwich {c} {p} {g₀} (f (here refl)) pg (inst-root {g₀} {c} r))))
+      go f (pastI x′)  = go (λ ci → f (there ci)) x′
+
+  -- IN ANOTHER INSTANT THAN ITS SOURCE'S EXEMPT ONES, the source's leaving
+  -- row follows the begin its count reads, whose instant's first begin
+  -- the timer under the end gave it ahead of the end.
+  owned-far : ∀ {Z} (K : Z ∈ Γ) {h l y g₀ e} → Ann (EnvHeld.bound eh K) h end → (h ⊕ [ l ]) ⊑ y → g₀ ⊑ y → Src nb g₀ e → Leaves e
+            → Nl.¬ ExI (s₀ nb ∷ cs) g₀
+            → Nl.¬ Nl.¬ Σ Pos λ yb → Src nb yb (out (instEmit (mark begin) (nameOf g₀))) × yb ≺ g₀
+                × BeforeB bd p h yb × KeptTo (Src nb) yb g₀ e
+  owned-far K {h} {g₀ = g₀} {e} aK hy gy sg lv nx₀ κ =
+    Holds.leaf-run nb sg lv λ (pr , run) → at pr run (Held.covered H run pr [] refl (lv-carried lv) (λ x → nx₀ (ex-exI x)))
+    where
+      H = Bound.held nb
+      hg = end-under K aK hy gy sg
+      from : ∀ {b} → Src nb b (out (instEmit (mark begin) (nameOf g₀))) → b ≺ g₀ → ⊥
+      from {b} sb bg =
+        Climb.under-timer eh K aK (λ x → nx₀ (pastI (exI-root (sym (rt hg)) x))) λ (_ , J , r , rh , o , _ , _ , _ , wt , ir) →
+        IH.first hs env cs g eh (s₀ nb) ok₂ fr₂ ep₂ sb (λ x → nx₀ (exI-root rb x)) J wt o
+          (inst-root (trans rb (trans (rt hg) (rt rh)))) ir λ (w , sw , wb , wr , _) →
+        κ (w , sw , ≼-≺-≺ {w} {b} {g₀} wb bg , inj₁ (≺-≼-≺ {w} {r} {h} wr (⊑-≼ rh)) , shut-kept H sw lv nx₀)
+        where
+          rb : rootOf b ≡ rootOf g₀
+          rb = sym (root-inj (Held.named H sb))
+      at : ∀ pr → Met (Src nb) (pr L.++ [ (g₀ , e) ]) → Σ ℕ (λ k → cnt pr ≡ (nameOf g₀ , suc k)) → ⊥
+      at pr run (_ , c) with kept-last (λ x _ x′ _ → InvAt.func IS x x′) run c
+      ... | _ , mem , _ = from (proj₁ (run-row∈ run (∈-++⁺ˡ mem))) (run-order pr run mem (here refl))
+
+  -- THE NEW BINDER'S SOURCE OWNS ITS LEAVING ROWS UNDER A ROW OF IT JOINED
+  -- TO AN OLDER BINDER'S END.  Outside the connect's instant, as above;
+  -- in it, the new binder is exempt, and for an older one the source's
+  -- reader hops from the end to a hot it joins: the end itself, owned as
+  -- the source owns its instant, or a row of a binder bound inside the
+  -- end's, owned by that binder's source.
+  owned-new : ∀ {Y Z} (Js : Y ∈ A ∷ Γ) (K : Z ∈ Γ) {h} → Ann (EnvHeld.bound eh K) h end
+            → (∀ {c} → c ∈ p ∷ cs → c ⊑ h → ExI (BEx (bd Js)) h)
+            → ((∀ {y} → ExI (BEx (EnvHeld.bound eh K)) y → ExI (BEx (bd Js)) y)
+               ⊎ (∀ {w} → w ⊑ h → Src (EnvHeld.bound eh K) w end
+                  → Nl.¬ Nl.¬ Σ Pos λ yb → Src (EnvHeld.bound eh K) yb (out (instEmit (mark begin) (nameOf w))) × yb ≺ w
+                      × KeptTo (Src (EnvHeld.bound eh K)) yb w end))
+            → ∀ {y ey l} → Ann nb y ey → (h ⊕ [ l ]) ⊑ y → Nl.¬ ExI (BEx (bd Js)) y → (∀ {c} → c ∈ p ∷ cs → c ⊑ y → c ⊑ h)
+            → ∀ {g e} → g ⊑ y → Src nb g e → Leaves e
+            → Nl.¬ Nl.¬ Σ Pos λ yb → Src nb yb (out (instEmit (mark begin) (nameOf g))) × yb ≺ g
+                × BeforeB bd p h yb × KeptTo (Src nb) yb g e
+  owned-new (here refl) K aK cl alt a hy nx ch {g = g₀} gy sg lv κ =
+    ¬¬-excluded-middle {A = ExI (s₀ nb ∷ cs) g₀} λ where
+      (Nl.no nx₀) → owned-far K aK hy gy sg lv nx₀ κ
+      (Nl.yes x)  → nx (atI (trans (rt gy) (trans (near-root sg x) rsp)))
+  owned-new (there Js) K {h} aK cl alt {y} a hy nx ch {g = g₀} {e} gy sg lv κ =
+    ¬¬-excluded-middle {A = ExI (s₀ nb ∷ cs) g₀} λ where
+      (Nl.no nx₀) → owned-far K aK hy gy sg lv nx₀ κ
+      (Nl.yes x)  → go (near-root sg x) (hop (inW (InvAt.world src-inv sg)) (end-under K aK hy gy sg))
+    where
+      E : End eh Js h
+      E = record { K = K ; ends = aK ; clear = λ ci c⊑ → cl (there ci) c⊑ ; via = alt }
+      nx₀ : Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) g₀
+      nx₀ x = nx (exI-root (sym (rt gy)) x)
+      done : Begins eh (s₀ nb) (Src nb) g₀ e h → ⊥
+      done (yb , sb , lb , bf , kt) =
+        κ (yb , sb , lb , before-body {p} {p} {h} {yb} (≼-refl {p}) (before-up eh {Hots env} {p} {s₀ nb} 1 (λ q → q) (proj₂ ok) (⊑-snoc⁺ (p ⊕ [ ix 1 ])) bf) , kt)
+      go : rootOf g₀ ≡ rootOf (s₀ nb) → Hop BH (s₀ nb) h g₀ → ⊥
+      go _ (h-root _ sg₀) = OffAt.fresh-row eh fr K aK (ch (here refl) (⊑-trans {p} (⊑-trans {p} p-s₀ sg₀) gy))
+      go _ (h-in v) = proj₂ ok₂ (ann-hot-end eh K aK) (w-map bh-env v) (⊑-inside (⊑-refl h))
+      go rgs (h-hot {e = e₁} bg v lt ([] , eq) jx) =
+        IH.own hs env cs g eh (s₀ nb) ok₂ fr₂ ep₂ Js E (w-map⁼ bh-env v) (subst (e₁ ≺_) g≡ lt) (subst (λ z → (z ⊕ [ sub e₁ ]) ⊑ g₀) g≡ jx) rgs lv sg nx₀ done
+        where g≡ = trans eq (⊕-identityʳ h)
+      go rgs (h-hot {g′} bg v lt (l′ ∷ zs , eq) jx) with in-binders Γ BR bg
+      ... | _ , i , ri with outer-cmp i K
+      ...   | inj₂ (inj₂ sm) = Climb.same-flat eh i K sm aK eq ri
+      ...   | inj₂ (inj₁ o)  = Climb.newer-flat eh i K o aK eq ri
+      ...   | inj₁ o         = IH.own-held hs env cs g eh (s₀ nb) ok₂ fr₂ ep₂ Js E hr (w-map⁼ bh-env v) lt jx rgs lv sg nx₀ done
+        where
+          g′y : g′ ⊑ y
+          g′y = ⊑-trans {g′} (⊑-snoc⁺ g′) (⊑-trans jx gy)
+          under : (h ⊕ [ l′ ]) ⊑ g′
+          under = zs , trans eq (sym (⊕-assoc h [ l′ ] zs))
+          ch′ : ∀ {c} → c ∈ cs → c ⊑ g′ → c ⊑ h
+          ch′ ci cg = ch (there ci) (⊑-trans cg g′y)
+          ati = Bound.at (EnvHeld.bound eh i)
+          hr : HeldRow eh (s₀ nb) h
+          hr = record
+            { k = i ; g = g′ ; row = proj₂ ri ; g-hot = bh-env bg ; l₀ = l′ ; under = under ; clear = ch′
+            ; owns = λ gl sg′ lv′ κ′ →
+                EnvHeld.owned eh i Js K o aK (λ ci c⊑ → cl (there ci) c⊑) alt (proj₁ (proj₂ ri)) under
+                  (λ x → nx (exI-root (sym (rt g′y)) x)) ch′ gl sg′ lv′ λ (yb , sb , lb , bf , kt) →
+                κ′ (yb , sb , lb , before-grow eh {s₀ nb} {ati} (≼-trans {ati} {p} {s₀ nb} (≺→≼ {ati} {p} (OffAt.fresh-at eh fr i)) (⊑-≼ {p} {s₀ nb} p-s₀)) bf , kt) }
+
+  -- AN OLDER BINDER'S SOURCE OWNS AS IT DID, an end of the new binder
+  -- standing for none: an older binder's end is exempt for that binder
+  -- wherever the connect's outer bursts lie over it.
+  ow : ∀ {X Y Z} (i : X ∈ A ∷ Γ) (Js : Y ∈ A ∷ Γ) (K : Z ∈ A ∷ Γ) → Outer i K → ∀ {h} → Ann (bd K) h end
+     → (∀ {c} → c ∈ p ∷ cs → c ⊑ h → ExI (BEx (bd Js)) h)
+     → ((∀ {y} → ExI (BEx (bd K)) y → ExI (BEx (bd Js)) y)
+        ⊎ (∀ {w} → w ⊑ h → Src (bd K) w end
+           → Nl.¬ Nl.¬ Σ Pos λ yb → Src (bd K) yb (out (instEmit (mark begin) (nameOf w))) × yb ≺ w × KeptTo (Src (bd K)) yb w end))
+     → ∀ {y ey l} → Ann (bd i) y ey → (h ⊕ [ l ]) ⊑ y → Nl.¬ ExI (BEx (bd Js)) y → (∀ {c} → c ∈ p ∷ cs → c ⊑ y → c ⊑ h)
+     → ∀ {g e} → g ⊑ y → Src (bd i) g e → Leaves e
+     → Nl.¬ Nl.¬ Σ Pos λ yb → Src (bd i) yb (out (instEmit (mark begin) (nameOf g))) × yb ≺ g
+         × BeforeB bd (Bound.at (bd i)) h yb × KeptTo (Src (bd i)) yb g e
+  ow (here refl) _ (here refl) ()
+  ow (there _) _ (here refl) ()
+  ow (here refl) Js (there K) _ = owned-new Js K
+  ow (there i) (there Js) (there K) o aK cl alt a hy nx ch gy sg lv κ =
+    EnvHeld.owned eh i Js K o aK (λ ci → cl (there ci)) alt a hy nx (λ ci → ch (there ci)) gy sg lv λ (yb , sb , lt , bf , kt) →
+      κ (yb , sb , lt , before-body {Bound.at (EnvHeld.bound eh i)} {Bound.at (EnvHeld.bound eh i)} (≼-refl {Bound.at (EnvHeld.bound eh i)}) bf , kt)
+  ow (there i) (here refl) (there K) o aK cl alt a hy nx ch gy sg lv κ =
+    EnvHeld.owned eh i K K o aK (λ ci ck → EnvHeld.clear eh ci K aK (⊑-inside ck , rt ck)) (inj₁ (λ x → x)) a hy (λ x → nx (old-ex K x))
+      (λ ci → ch (there ci)) gy sg lv λ (yb , sb , lt , bf , kt) →
+      κ (yb , sb , lt , before-body {Bound.at (EnvHeld.bound eh i)} {Bound.at (EnvHeld.bound eh i)} (≼-refl {Bound.at (EnvHeld.bound eh i)}) bf , kt)
+
   eh′ = record { bound = bd ; apart = ap ; worlds = wd ; outside = od ; src-worlds = swd ; above = abv ; sends = sn ; first = fb ; clear = clr
-               ; unlisted = unl ; within = ins }
+               ; unlisted = unl ; within = ins ; owned = ow }
 
   frb : Fresh eh (p ⊕ [ ix 0 ])
   frb = Adm.bare ad fr (λ ())
@@ -642,16 +793,6 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   fr′ = (body-fresh m ρ s env g p ok , proj₁ frb)
       , (λ { (here refl) → ≺-ext p L.[] ; (there ci) → proj₁ (proj₂ frb) ci })
       , cl₀ , off₀
-
-  -- JOINED LATE BY THE CONNECT, JOINED LATE BY THE BODY, under the binders
-  -- widened by the new one.
-  shown-body : ∀ {s′ s″ w} → s′ ≼ s″ → ShownBy eh s′ w → ShownBy eh′ s″ w
-  shown-body {s′} {s″} le (x , bx , xw) =
-    x , inj₂ (binders Γ (LateRow eh s′) (λ j (a , ax , yb , r , ab , l , va , th) → binder Γ (λ i → LateRow eh′ s″ (there i)) j (a , ax , yb , r , ab , ≼-trans {yb} {s′} {s″} l le , va , th)) bx) , xw
-
-  before-body : ∀ {s′ s″ h w} → s′ ≼ s″ → Before eh s′ h w → Before eh′ s″ h w
-  before-body le (inj₁ lt) = inj₁ lt
-  before-body {s′} {s″} {w = w} le (inj₂ sb) = inj₂ (shown-body {s′} {s″} {w} le sb)
 
   -- JOINED LATE BY THE BODY, JOINED LATE BY THE CONNECT: never the new
   -- binder, begun past the body's subscription; an older one begun at or

@@ -585,12 +585,9 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- lie over the begin.
   value-unlisted : ∀ {r a n} → σ₁ r (out (instEmit (value a) n))
                  → ∀ {X} (j : X ∈ Γ) {yj rj nj} → Ann (EnvHeld.bound eh j) yj (out (rj , just (instEmit (mark begin) nj))) → yj ≺ r → p ≺ yj
-                 → ∀ {c′} → c′ ∈ cs → Sync c′ r → ⊥
-  value-unlisted {r} σr j {yj} ab yr py {c′} ci sy′ = EnvHeld.unlisted eh ci j ab cy
+                 → ∀ {c′} → c′ ∈ cs → c′ ⊑ r → ⊥
+  value-unlisted {r} σr j {yj} ab yr py {c′} ci cr = EnvHeld.unlisted eh ci j ab cy
     where
-      cr : c′ ⊑ r
-      cr = inside-⊑ c′ r (proj₁ sy′)
-
       cp : c′ ⊑ p
       cp = between (proj₁ cr) (proj₁ (proj₂ fr) ci) (subst (p ≺_) (proj₂ cr) (p≺σ₁ σr))
 
@@ -612,7 +609,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
                → Nl.¬ Nl.¬ Began h (wb ⊕ [ sub LS.J ])
   value-joined Js {h} E {r} σr xo l sh {wb} lb rwb mw j {xj} {aj} {yj} ax ab yr th py xw κ =
     outer-ahead σr npr rh λ where
-      (inj₂ (c′ , ci , sy′)) → value-unlisted σr j ab yr py ci sy′
+      (inj₂ (c′ , ci , sy′)) → value-unlisted σr j ab yr py ci (inside-⊑ c′ _ (proj₁ sy′))
       (inj₁ bg) → value-held Js E σr bg xo lb rwb mw j ax ab yr th py xw κ
     where
       rh : r ≺ h

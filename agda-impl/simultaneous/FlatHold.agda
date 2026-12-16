@@ -58,7 +58,7 @@ open import simultaneous.HeldScanned using (run-before)
 open import simultaneous.InstEmit using (instEmit; mark; begin)
 open import simultaneous.HeldBase using (EnvHeld; KeptTo; Fresh; FirstBegun; IH; Ann; Own; Prior; Leaves)
 open import simultaneous.HeldBase using (Src)
-open import simultaneous.LaneFirst using (pos-inj; SameIx; same)
+open import simultaneous.TimerClimb using (pos-inj; SameIx; same)
 import denotation.Laws.Worlds as Wl
 import Data.Nat as ℕ
 import Data.Nat.Properties as ℕP
