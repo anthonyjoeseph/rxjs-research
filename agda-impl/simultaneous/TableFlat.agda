@@ -653,16 +653,18 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     -- An elaborated source value is the child's, which the share shows,
     -- and, quiet past its end, keeps.
-    shared-row : ∀ {N k x′} → TR (Tab n s* ρ*s sp* N) k (out x′) → sp* ≺ k → (k , out x′) ∈ rows (sh-tab N)
-    shared-row {N} {k} {x′} y sk = proper-in (rows (shL N)) r λ cm lt → noPin (InvAt.quiet Ish (shL N , shL-eq N , cm) (shL N , shL-eq N , r) lt)
-      where
-        Ish = tab-at n shared uρ*s Ds (admits-step Ds ad₄) N
-        module SS = Share n (λ c → srcLane ρι s c) refl uρ* (lw* env) p* ad* N
-        r : (k , out x′) ∈ rows (shL N)
-        r = complete (listC-exact (3 + N) n shared (den-ex Ds N) shp (shL-eq N) (proj₂ (proj₂ (listC-ok (3 + N) n shared {ρ*s N} (uρ*s N) shp))))
-              (SS.share-out (tr-in (3 + N) n s* {ρ*s N} (den-ex Ds N) (uρ*s N) sp* y) sk)
-        noPin : ∀ {c} → PinBy c (out x′) → ⊥
-        noPin (_ , () , _)
+    opaque
+      unfolding sh-tab tt-tab uρ*s ttD
+      shared-row : ∀ {N k x′} → TR (Tab n s* ρ*s sp* N) k (out x′) → sp* ≺ k → (k , out x′) ∈ rows (sh-tab N)
+      shared-row {N} {k} {x′} y sk = proper-in (rows (shL N)) r λ cm lt → noPin (InvAt.quiet Ish (shL N , shL-eq N , cm) (shL N , shL-eq N , r) lt)
+        where
+          Ish = tab-at n shared uρ*s Ds (admits-step Ds ad₄) N
+          module SS = Share n (λ c → srcLane ρι s c) refl uρ* (lw* env) p* ad* N
+          r : (k , out x′) ∈ rows (shL N)
+          r = complete (listC-exact (3 + N) n shared (den-ex Ds N) shp (shL-eq N) (proj₂ (proj₂ (listC-ok (3 + N) n shared {ρ*s N} (uρ*s N) shp))))
+                (SS.share-out (tr-in (3 + N) n s* {ρ*s N} (den-ex Ds N) (uρ*s N) sp* y) sk)
+          noPin : ∀ {c} → PinBy c (out x′) → ⊥
+          noPin (_ , () , _)
 
     -- A value the shared hot keeps past the lanes' flatMap's subscription
     -- is listed by `each` one lane down.
