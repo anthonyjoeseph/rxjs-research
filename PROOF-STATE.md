@@ -30,12 +30,13 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 Two merge rows of different parts (`MergeCorr.Over.Apart`) order,
 share instants, place and cut each other's marks as no part's
-correspondence says: a lane row against the outer's or another lane's.
-`Rest`'s fields order rows against one subscription only, so an
-invariant ordering rows past two is owed; `JoinPair` asks the same of
-the merge's maps (`φo` or a lane's) and of every image row. Untried.
-Settled by that invariant, or two lanes' rows in one instant whose
-images straddle another part's.
+correspondence says. Two parts reading one hot row order by their
+readers' subscriptions, which no record maps: a record orders its
+images against hot rows, never places a read's image as a read of the
+hot row's image. Owed: a structural invariant in `Rest` (images of reads
+are reads of images, readers' subscription pairs cut alike across
+parts). Settled by that invariant's statement and the merge's bodies
+over it.
 
 Members: `mono-x`, `inst-x`, `put-before-x`, `pin-before-x`, `pin-past-x`,
 `place-lead`, `home-lane`, `mg-put-split`, `mg-img`, `mg-outer-lane`,
@@ -67,21 +68,14 @@ over `Rel.corr` and `srcAt`.
 
 Members: `mono-o`, `inst-o`, `put-before-o`, `place-each`.
 
-#### EACH
-
-`each` shows the shared hot's rows and only them: a value's mark a
-skip, an end an end, every elaborated value a value's. `Share` shows
-only the child's values (`share-out`), so its skips, pins, end and the
-converse are owed. Untried. Settled by bodies over `each`'s listing.
-
-Members: `each-skip`, `each-end`, `each-end←`, `mg-val←`.
-
 #### THE JOIN'S DONE
 
-A join's done is decidable, and its image's at a part's end image.
-Untried. Settled by bodies over the finite tables.
+A join's done at a part's end is its image's at that end's image: each
+lane before the one ends before it exactly when its image does before
+the other. Order across parts, as the top group. Settled by bodies over
+the parts' order facts.
 
-Members: `done?`, `done*?`, `done-src`, `done-lane`.
+Members: `done-src`, `done-lane`.
 
 #### THE PARTS AT THE TREE'S BOUNDARIES
 

@@ -28,15 +28,18 @@ open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Unit using (tt)
+open import Data.Unit using (⊤; tt)
 open import Function using (_⇔_; Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂; cong)
 open import Relation.Nullary using (¬_; Dec; yes; no)
+open import Relation.Nullary.Decidable.Core using (T?; _×-dec_)
+open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List.Relation.Unary.Any using (here; there)
 
 open import Tree using (Obs; mergeᶠ)
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; _⊕_)
+open import denotation.Position using (Pos; Label; root; _≟ᵖ_; _<ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Unpinned; Work; pin; _≼_; _≺_; Ev; out; skip; end; EmissionSet; module Joining)
+open import denotation.EmissionSet using (Unpinned; Work; pin; _≼_; _≺_; Ev; out; skip; end; EmissionSet; Ended; At; module Joining)
 open import simultaneous.Readings using (instantOf)
 open import denotation.Laws.Worlds using (_⊑_; InvAt; world-after; ⊕-identityʳ)
 open import denotation.Laws.Worlds.Leaves using (out-inj)
@@ -56,7 +59,7 @@ open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TableEnv using (Ren; Tab; Admits; EnvR; lw; lw*; Linked; Aligned; maps; Out; tab-at; tab-func; _⊕ˡ_)
 open import simultaneous.HorizonTree using (Cut)
 open import simultaneous.TableFlat using (unpin-pin)
-open import simultaneous.MergeHeld using (module MergeHeld)
+open import simultaneous.MergeEach using (module MergeEach)
 open import simultaneous.LaneCorr using (module LaneCorr)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
@@ -100,11 +103,82 @@ dec : ∀ {a b} {P : Set a} {Z : Set b} → Dec P → (P → Z) → (¬ P → Z)
 dec (yes p) y _ = y p
 dec (no ¬p) _ n = n ¬p
 
+-- A LISTED JOIN'S END IS DECIDED: its outer's rows and each lane's are
+-- finite.
+module _ where
+  -- An end row among rows, at or before `c`, holding `P`.
+  endRows? : ∀ {X : Set} (P : Pos → Set) → (∀ k → Dec (P k)) → (rs : List (Tb.Row X)) → ∀ c
+           → Dec (Σ Pos λ c₀ → (c₀ , end) ∈ rs × P c₀ × c₀ ≼ c)
+  endRows? P P? [] c = no (λ { (_ , () , _) })
+  endRows? {X} P P? ((k , e) ∷ rs) c with endRows? P P? rs c
+  ... | yes (c₀ , m , pc , le) = yes (c₀ , there m , pc , le)
+  ... | no nr = hd e (P? k) (T? (c <ᵖ k))
+    where
+      hd : ∀ (e′ : Ev X) → Dec (P k) → Dec (c ≺ k) → Dec (Σ Pos λ c₀ → (c₀ , end) ∈ ((k , e′) ∷ rs) × P c₀ × c₀ ≼ c)
+      hd end (yes pk) (no nck) = yes (k , here refl , pk , nck)
+      hd end (no npk) _ = no (λ { (_ , here refl , pk , _) → npk pk ; (c₀ , there m , pc , le) → nr (c₀ , m , pc , le) })
+      hd end (yes _) (yes ck) = no (λ { (_ , here refl , _ , le) → le ck ; (c₀ , there m , pc , le) → nr (c₀ , m , pc , le) })
+      hd (out _) _ _ = no (λ { (_ , here () , _) ; (c₀ , there m , pc , le) → nr (c₀ , m , pc , le) })
+      hd skip    _ _ = no (λ { (_ , here () , _) ; (c₀ , there m , pc , le) → nr (c₀ , m , pc , le) })
+      hd (pin _) _ _ = no (λ { (_ , here () , _) ; (c₀ , there m , pc , le) → nr (c₀ , m , pc , le) })
+
+  -- An end of a listed table, at or before `c`, holding `P`.
+  endedP? : ∀ {X : Set} (m : Maybe (Tb.Listed X)) (P : Pos → Set) → (∀ k → Dec (P k)) → ∀ c
+          → Dec (Σ Pos λ c₀ → (TR m c₀ end × P c₀) × c₀ ≼ c)
+  endedP? nothing  P P? c = no (λ { (_ , ((_ , () , _) , _) , _) })
+  endedP? (just L) P P? c with endRows? P P? (Tb.rows L) c
+  ... | yes (c₀ , m , pc , le) = yes (c₀ , ((L , refl , m) , pc) , le)
+  ... | no nr = no (λ { (c₀ , ((_ , refl , m) , pc) , le) → nr (c₀ , m , pc , le) })
+
+  ended? : ∀ {X : Set} (m : Maybe (Tb.Listed X)) c → Dec (Ended (TR m) c)
+  ended? m c with endedP? m (λ _ → ⊤) (λ _ → yes tt) c
+  ... | yes (c₀ , (x , _) , le) = yes (c₀ , x , le)
+  ... | no ne = no (λ { (c₀ , x , le) → ne (c₀ , (x , tt) , le) })
+
+  -- Every value row of a list holding `Q`.
+  vals? : ∀ {X : Set} (Q : Pos → X → Set) → (∀ q a → Dec (Q q a)) → (rs : List (Tb.Row X)) → Dec (∀ {q a} → (q , out a) ∈ rs → Q q a)
+  vals? Q Q? [] = yes (λ ())
+  vals? {X} Q Q? ((k , e) ∷ rs) with vals? Q Q? rs
+  ... | no nh = no (λ h → nh (λ m → h (there m)))
+  ... | yes h = hd e
+    where
+      hd : ∀ (e′ : Ev X) → Dec (∀ {q a} → (q , out a) ∈ ((k , e′) ∷ rs) → Q q a)
+      hd (out a) with Q? k a
+      ... | yes y = yes (λ { (here refl) → y ; (there m) → h m })
+      ... | no ny = no (λ h′ → ny (h′ (here refl)))
+      hd skip    = yes (λ { (here ()) ; (there m) → h m })
+      hd end     = yes (λ { (here ()) ; (there m) → h m })
+      hd (pin _) = yes (λ { (here ()) ; (there m) → h m })
+
+  -- What a plain merge's end waits on, over listed tables: each lane
+  -- begun before it ended at or before it.
+  LaneDone : ∀ {X Y : Set} → (X → Pos → Maybe (Tb.Listed Y)) → Pos → Pos → X → Set
+  LaneDone L c q a = ⊤ → q ≺ c → ¬ ⊥ → Ended (At (λ a′ s′ → TR (L a′ s′)) q a) c
+
+  LanesDone : ∀ {X Y : Set} → Maybe (Tb.Listed X) → (X → Pos → Maybe (Tb.Listed Y)) → Pos → Set
+  LanesDone m L c = ∀ {q a} → TR m q (out a) → LaneDone L c q a
+
+  lane-done? : ∀ {X Y : Set} (L : X → Pos → Maybe (Tb.Listed Y)) c q a → Dec (LaneDone L c q a)
+  lane-done? L c q a with T? (q <ᵖ c) | endedP? (L a (q ⊕ [ ix 1 ])) ((q ⊕ [ ix 1 ]) ≺_) (λ k → T? ((q ⊕ [ ix 1 ]) <ᵖ k)) c
+  ... | no nqc | _      = yes (λ _ qc _ → ⊥-elim (nqc qc))
+  ... | yes qc | yes en = yes (λ _ _ _ → en)
+  ... | yes qc | no ne  = no (λ h → ne (h tt qc (λ ())))
+
+  lanes-done? : ∀ {X Y : Set} (m : Maybe (Tb.Listed X)) (L : X → Pos → Maybe (Tb.Listed Y)) c → Dec (LanesDone m L c)
+  lanes-done? nothing  L c = yes (λ { (_ , () , _) })
+  lanes-done? (just M) L c with vals? (LaneDone L c) (lane-done? L c) (Tb.rows M)
+  ... | yes h = yes (λ { (_ , refl , m) → h m })
+  ... | no nh = no (λ h → nh (λ m → h (M , refl , m)))
+
+  -- A plain merge's end over listed tables.
+  done-dec : ∀ {X Y : Set} (m : Maybe (Tb.Listed X)) (L : X → Pos → Maybe (Tb.Listed Y)) c → Dec (Ended (TR m) c × LanesDone m L c)
+  done-dec m L c = ended? m c ×-dec lanes-done? m L c
+
 module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open MergeHeld n f s ρ uρ ρι ρ* uρ* env p p* ad ad* public
+  open MergeEach n f s ρ uρ ρι ρ* uρ* env p p* ad ad* public
   module LC = LaneCorr n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
   -- The share's reader and the lanes' flatMap begin in one instant.
@@ -113,30 +187,20 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
           (sym (inst-ˡ p* (ix 1 ∷ last ∷ sub (p* ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ []))))))
 
   module Over (Os : Src) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ p p*) (lk : Linked p p*) where
-    open Held Os Ls Lc public
+    open Each Os Ls Lc public
     open LC.Over Os Ls Lc using (lane-corr)
 
     Q′ : ℕ → Maybe (Tb.Listed (IE B))
     Q′ N = listC (3 + N) n (core (mergeᶠ nothing)) (ρ*c N) c₁
 
-    module RO = Rel (Out.rel Os)
-    module CO (N : ℕ) = Corr (RO.corr N)
-
     RL : ∀ {N} → LaneRec N → Pos → Set
     RL {N} R = Rel.Late (Out.rel (LaneRec.lane R)) N
-
-    oM oM* : ℕ → EmissionSet A
-    oM  = Cut n s ρ p
-    oM* = Cut n eachS ρ*c c₁
 
     LM : A → Pos → ℕ → EmissionSet B
     LM a q = Cut n (f a) ρ q
 
     LM* : A → Pos → ℕ → EmissionSet (IE B)
     LM* a q = Cut n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c q
-
-    S* : ℕ → EmissionSet (IE A)
-    S* = Cut n s* ρ*s sp*
 
     module MJ  = MergeJ oM LM
     module MJ* = MergeJ oM* LM*
@@ -247,15 +311,6 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         go true  = trans (inst-⊕ (l ⊕ [ sub c₁ ]) [ ix 0 ]) (inst-⊕ l [ sub c₁ ])
         go false = inst-⊕ l [ sub c₁ ]
 
-    ----------------------------------------------------------------------
-    -- THE ELABORATED PARTS: `each` reads the shared hot, which shows the
-    -- source's image; every elaborated value is a value's.
-    postulate
-      each-skip : ∀ N {l e′} → S* N l e′ → ¬ e′ ≡ end → oM* N (srcAt N l) skip
-      each-end  : ∀ N {l} → S* N l end → oM* N (srcAt N l) end
-      each-end← : ∀ N {l} → oM* N l end → Σ Pos λ c → oM N c end × l ≡ srcφ N c
-      mg-val←   : ∀ N {q* a*} → oM* N q* (out a*) → Σ Pos λ q → Σ A λ a → oM N q (out a) × q* ≡ val* N q
-
     each-func : ∀ {N q a a′} → oM* N q (out a) → oM* N q (out a′) → a ≡ a′
     each-func x x′ = out-inj (tab-func n eachS {ρ*c} uρ*c Dc ad₁ x x′)
 
@@ -281,9 +336,13 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         a≡ = each-func (subst (λ z → oM* N z (out a*)) eq xo*) (each-row xo)
 
     -- A JOIN ENDS OR PASSES AS ITS IMAGE DOES.
+    done? : ∀ N c → Dec (MJ.J.Done N c)
+    done? N c = done-dec (listC (3 + N) n s (ρ N) p) (λ a q → listC (3 + N) n (f a) (ρ N) q) c
+
+    done*? : ∀ N c → Dec (MJ*.J.Done N c)
+    done*? N c = done-dec (listC (3 + N) n eachS (ρ*c N) c₁) (λ a q → listC (3 + N) n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) (ρ*c N) q) c
+
     postulate
-      done?     : ∀ N c → Dec (MJ.J.Done N c)
-      done*?    : ∀ N c → Dec (MJ*.J.Done N c)
       done-src  : ∀ N {c} → oM N c end → MJ.J.Done N c ⇔ MJ*.J.Done N (srcφ N c)
       done-lane : ∀ N {q a c} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N c end → (q ⊕ [ ix 1 ]) ≺ c
                 → MJ.J.Done N c ⇔ MJ*.J.Done N (lφ (RC N xo) c)
@@ -311,22 +370,23 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
     -- Any row of the source's image shows a row of the elaborated merge,
     -- through `each`.
-    src-row* : ∀ N {l e′} → S* N l e′ → Σ (Ev (IE B)) (TR (Q′ N) (srcAt N l))
-    src-row* N {l} {end} y = dec (done*? N (srcAt N l))
+    src-row* : ∀ N {l e′} → S* N l e′ → (¬ e′ ≡ end → Live (S* N) l) → Σ (Ev (IE B)) (TR (Q′ N) (srcAt N l))
+    src-row* N {l} {end} y _ = dec (done*? N (srcAt N l))
                                (λ d → end , j*← (Joining.oend (each-end N y) d))
                                (λ nd → skip , j*← (Joining.opass (each-end N y) nd))
-    src-row* N {e′ = out _} y = skip , j*← (Joining.step (each-skip N y (λ ())))
-    src-row* N {e′ = skip}  y = skip , j*← (Joining.step (each-skip N y (λ ())))
-    src-row* N {e′ = pin _} y = skip , j*← (Joining.step (each-skip N y (λ ())))
+    src-row* N {e′ = out _} y lv = skip , j*← (Joining.step (each-skip N y (λ ()) (lv (λ ()))))
+    src-row* N {e′ = skip}  y lv = skip , j*← (Joining.step (each-skip N y (λ ()) (lv (λ ()))))
+    src-row* N {e′ = pin _} y lv = skip , j*← (Joining.step (each-skip N y (λ ()) (lv (λ ()))))
 
     ----------------------------------------------------------------------
     -- IMAGES, part by part.
     img-mark : ∀ N {q a} → oM N q (out a) → MImaged N (q ⊕ [ ix 0 ]) skip
     img-mark N xo = skip , subst (λ z → TR (Q′ N) z skip) (sym (mg-φ-mark N xo)) (j*← (Joining.val (each-row xo))) , m-ss {B}
 
-    img-step : ∀ N {k} → oM N k skip → CO.Imaged N k skip → MImaged N k skip
-    img-step N x (e′ , y , mt) =
-      skip , subst (λ z → TR (Q′ N) z skip) (sym (mg-φ-src N x (λ ()) tt)) (j*← (Joining.step (each-skip N y (skip-not-end mt)))) , m-ss {B}
+    img-step : ∀ N {k} → oM N k skip → ¬ RO.Late N k → CO.Imaged N k skip → MImaged N k skip
+    img-step N x nl (e′ , y , mt) =
+      skip , subst (λ z → TR (Q′ N) z skip) (sym (mg-φ-src N x (λ ()) tt))
+               (j*← (Joining.step (each-skip N y (skip-not-end mt) (live-img N x tt nl (skip-live N x))))) , m-ss {B}
 
     img-end : ∀ N {c} → oM N c end → MJ.J.Done N c → MImaged N c end
     img-end N x d =
@@ -362,7 +422,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     src-merge : ∀ N {k e} → oM N k e → (∀ {a} → ¬ e ≡ out a) → Unpinned e → ¬ RO.Late N k → CO.Imaged N k e → MRow N k
     src-merge N {e = out a} _ ne _ _ _ = ⊥-elim (ne refl)
     src-merge N {e = pin _} _ _ () _ _
-    src-merge N {e = skip} x _ _ nl im = skip , j← (Joining.step x) tt , tt , (λ l → nl (src-late→ x l)) , img-step N x im
+    src-merge N {e = skip} x _ _ nl im = skip , j← (Joining.step x) tt , tt , (λ l → nl (src-late→ x l)) , img-step N x nl im
     src-merge N {k} {end} x _ _ _ _ =
       dec (done? N k) (λ d → end  , j← (Joining.oend x d) tt , tt , end-late x , img-end N x d)
                       (λ nd → skip , j← (Joining.opass x nd) tt , tt , end-late x , img-pass N x nd)
@@ -407,8 +467,9 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         (trans (inst-⊕ q [ ix 0 ]) (trans (sym (inst-⊕ q [ ix 1 ])) (sym ie)))
     homed-lane N xo y lt (inj₂ (k₀ , e₀ , y₀ , un₀ , nl₀ , im₀ , lt₀ , ie)) = homed-at N (lane-merge N xo y₀ un₀ nl₀ im₀) lt₀ ie
 
-    putAt-src : ∀ N {k e} → oM N k e → CO.PutAt N k → MPutAt N k
-    putAt-src N x ((l , e′ , y , pu) , h) = (srcAt N l , proj₁ (src-row* N y) , proj₂ (src-row* N y) , src-put← x pu) , homed-src N x h
+    putAt-src : ∀ N {k} → oM N k skip → CO.PutAt N k → MPutAt N k
+    putAt-src N x ((l , e′ , y , pu) , h) =
+      (srcAt N l , proj₁ (src-row* N y (λ _ → put-live N x pu)) , proj₂ (src-row* N y (λ _ → put-live N x pu)) , src-put← x pu) , homed-src N x h
 
     putAt-lane : ∀ N {q a k e} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e → (q ⊕ [ ix 1 ]) ≺ k
                → Corr.PutAt (lane-corr (RC N xo)) k → MPutAt N k
@@ -503,6 +564,14 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     ----------------------------------------------------------------------
     -- THE PARTS' ORDER AMONG THEMSELVES: the outer's two kinds of row, and
     -- rows of different parts.
+    --
+    -- DEAD ROUTE: the `-x` leaves off the parts' records.  Two parts' rows
+    --   reading one hot row `h` lie at `h ⊕ [ sub e ]` and `h ⊕ [ sub e′ ]`,
+    --   ordered by their readers' subscriptions; a record says of its images
+    --   only their order against the hots' rows and its own (`Rest.cuts`,
+    --   `Rest.self`), never that a read's image reads the hot row's image, so
+    --   no record orders the one reader's elaborated subscription against
+    --   the other's.
     postulate
       mono-o : ∀ N {k k′ e e′} → TR (Pd (mergeᶠ nothing) N) k e → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′ → k ≺ k′
              → OuterAt N k → OuterAt N k′ → φ′ N k ≺ φ′ N k′
@@ -549,7 +618,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     -- elaborated tables.
     row-step : ∀ N {k} (x₀ : oM N k skip) → (CO.Imaged N k skip × ¬ RO.Late N k) ⊎ (_≡_ {A = Ev A} skip skip × CO.PutAt N k)
              → (MImaged N k skip × ¬ Late′ N k) ⊎ (_≡_ {A = Ev B} skip skip × MPutAt N k)
-    row-step N x₀ (inj₁ (im , nl)) = inj₁ (img-step N x₀ im , λ l → nl (src-late→ x₀ l))
+    row-step N x₀ (inj₁ (im , nl)) = inj₁ (img-step N x₀ nl im , λ l → nl (src-late→ x₀ l))
     row-step N x₀ (inj₂ (_ , pa))  = inj₂ (refl , putAt-src N x₀ pa)
 
     row-lane : ∀ N {q a k e} (xo : oM N q (out a)) (y : LM a (q ⊕ [ ix 1 ]) N k e) (ly : (q ⊕ [ ix 1 ]) ≺ k) → Work e

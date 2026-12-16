@@ -163,6 +163,12 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     -- the old hot's, which the source's rows cut alike with their images
     -- (the source's `cuts`); seen from the other side, the old rows cut
     -- the source's alike, each creator chain compared at its own levels.
+    --
+    -- DEAD ROUTE: off the source's `cuts` and `al`.  A source row reading
+    --   the old hot row `h` lies at `h ⊕ [ sub e ]` beside the reader's
+    --   `h ⊕ [ sub q ]`, ordered by `e` against `q`; the source's record
+    --   orders its images against `h`'s image only, never placing them as
+    --   reads of it, so `e`'s elaborated subscription meets `q*` nowhere.
     conn-old-cut : (Rs : Src) → ∀ {X} (j : X ∈ Γ) n′ q q* (ad : Admits D′ q) (ad* : Admits D*′ q*) (al : Aligned (Ψ′ Rs) ρ′ q q*) (lk : Linked q q*)
                  → let R = Out.rel (hot env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) lk) in
                    ∀ N {k e} → TR (Tab n′ (connected j) ρ q N) k e → T (shownᵇ e)
