@@ -618,19 +618,53 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       npr : Nl.¬ p ⊑ r
       npr pr = OffAt.fresh-row eh fr j ab (between (proj₁ pr) py (subst (yj ≺_) (proj₂ pr) yr))
 
+  -- A BINDER'S BEGIN AT OR BEFORE A QUEUED LANE'S SUBSCRIPTION LIES
+  -- BEFORE ITS BASE'S `laneDone`: not past the base's row, which leads the
+  -- subscription, nor under it.
+  begin-before-done : ∀ {Q a y x} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out x)) (ns : Nl.¬ sub-at xo l ≡ Q ⊕ [ ix 1 ])
+                    → ∀ {X} (j : X ∈ Γ) {yj rj nj} → Ann (EnvHeld.bound eh j) yj (out (rj , just (instEmit (mark begin) nj)))
+                    → yj ≼ sub-at xo l → yj ≺ (Queue.w₀ xo l ns ⊕ [ ix 0 ])
+  begin-before-done xo l ns j {yj} ab yjs =
+    [ (λ wy → ⊥-elim (≺-irrefl {yj} (≼-≺-≺ {yj} {sub-at xo l} {yj} yjs
+        (past-sub w₀s wy (off-up B.x₀ B.ld₀ (binder Γ BR j (_ , ann-proper (EnvHeld.bound eh j) ab tt)))))))
+    , (λ yw → ≺-trans {yj} {B.w₀} {B.w₀ ⊕ [ ix 0 ]} yw (≺-ext B.w₀ [])) ]′ (≼-or-≻ B.w₀ yj)
+    where
+      module B = Queue xo l ns
+
+      w₀s : B.w₀ ⊑ sub-at xo l
+      w₀s = ⊑-trans {B.w₀} (⊑-snoc⁺ B.w₀) (subst (_⊑ sub-at xo l) B.ce (CH.chain-⊑ (CH.Base.chain B.B₀)))
+
+  -- No listed subscription lies over a position past a binder's begin
+  -- past the flatMap's subscription: it would lie over the begin.
+  past-under : ∀ {X} (j : X ∈ Γ) {yj rj nj d} → Ann (EnvHeld.bound eh j) yj (out (rj , just (instEmit (mark begin) nj)))
+             → p ≺ yj → yj ≺ d → ∀ {c} → c ∈ cs → c ⊑ d → ⊥
+  past-under j {yj} ab py yd {c} ci cd =
+    EnvHeld.unlisted eh ci j ab (between (proj₁ cd) (≺-trans {c} {p} {yj} (proj₁ (proj₂ fr) ci) py) (subst (yj ≺_) (proj₂ cd) yd))
+
+  past-unlisted : ∀ {X} (j : X ∈ Γ) {yj rj nj d} → Ann (EnvHeld.bound eh j) yj (out (rj , just (instEmit (mark begin) nj)))
+                → p ≺ yj → yj ≺ d → Nl.¬ Ex cs d
+  past-unlisted j {d = d} ab py yd ex =
+    let (c′ , ci , ins , _) = find ex in past-under j ab py yd ci (inside-⊑ c′ d ins)
+
   -- A QUEUED LANE'S BEGIN BELOW A ROW OF A BINDER THAT BEGAN THE INSTANT
   -- PAST THE FLATMAP'S SUBSCRIPTION, at or before the lane's subscription,
-  -- FOLLOWS A BRANCH'S BEGIN BEFORE THE END: the chain's base ends in the
-  -- instant past its own burst, so its `laneDone` follows a begin of the
-  -- instant the base keeps to it (`lane-done-kept`), before the end; the
-  -- binder began before that `laneDone`, as it lies under no lane row and
-  -- no `laneDone` under it (`begin-done`), and its tracker holds the
-  -- instant from there through the lane's begin (`joined-hold`).
-  chain-joined : ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h
-               → ∀ {Q a y x} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out x)) (ns : Nl.¬ sub-at xo l ≡ Q ⊕ [ ix 1 ])
-               → (Queue.w₀ xo l ns ⊕ [ ix 0 ]) ≺ h → Joins Q a (sub-at xo l) h
-  chain-joined Js {h} E xo l ns dh {wb} lb σwb rwb mw j {xj} {aj} {yj} ax ab yjs th py xw κ =
-    lane-done-kept B.x₀ B.ld₀ ns₀ nx₀ λ (w , lw , wd , kp) →
+  -- FOLLOWS A BRANCH'S BEGIN BEFORE THE END WHEN ITS BASE'S BEGIN DOES,
+  -- the base owning a begin to its `laneDone`: the binder began before
+  -- that `laneDone` (`begin-before-done`), lying under no `laneDone`
+  -- (`begin-done`), and its tracker holds the instant from there through
+  -- the lane's begin (`joined-hold`).
+  chain-via : ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h
+            → ∀ {Q a y x} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out x)) (ns : Nl.¬ sub-at xo l ≡ Q ⊕ [ ix 1 ])
+            → Nl.¬ Nl.¬ LaneOwn (Queue.x₀ xo l ns) (sub-at (Queue.x₀ xo l ns) (Queue.ld₀ xo l ns)) h (Queue.w₀ xo l ns ⊕ [ ix 0 ])
+                  (out (instEmit (mark (laneDone (Queue.kd₀ xo l ns))) (Queue.n₀ xo l ns)))
+            → (∀ {w} → RV.Lane op (Queue.q₀ xo l ns) (Queue.a₀ xo l ns) w (out (instEmit (mark begin) (nameOf (Queue.w₀ xo l ns ⊕ [ ix 0 ]))))
+               → σ₃ w (out (instEmit (mark begin) (nameOf (Queue.w₀ xo l ns ⊕ [ ix 0 ])))) → rootOf w ≡ rootOf p
+               → M (w ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , instEmit (mark begin) (nameOf (Queue.w₀ xo l ns ⊕ [ ix 0 ]))))))
+               → w ≺ (Queue.w₀ xo l ns ⊕ [ ix 0 ]) → Before eh (sub-at (Queue.x₀ xo l ns) (Queue.ld₀ xo l ns)) h w
+               → Nl.¬ Nl.¬ (Before eh p h (w ⊕ [ sub LS.J ]) ⊎ Began h (w ⊕ [ sub LS.J ])))
+            → Joins Q a (sub-at xo l) h
+  chain-via Js {h} E xo l ns own via {wb} lb σwb rwb mw j {xj} {aj} {yj} ax ab yjs th py xw κ =
+    own λ (w , lw , wd , bf₀ , kp) →
     let wwb = ≺-trans {w} {d} {wb} wd dwb
         σw  = σ₃-before B.x₀ B.runs₀ lw B.uncut₀ wwb σwb (λ ())
     in lane-shown σw (mq′ mw) (mono-l σw σwb (≺→≼ {w} {wb} wwb)) λ (_ , _ , mo , _ , _ , pn) →
@@ -639,10 +673,16 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
     in begin-shown j ab jy md td λ mt →
     let mb  = shown-at (toM mo) (pn refl)
         mbq = subst (λ z → M (w ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , instEmit (mark begin) z))))) nd mb
-    in κ ( w ⊕ [ sub LS.J ] , laneB , mbq
-         , ≺-trans {w ⊕ [ sub LS.J ]} {dJ} {q} (LS.mono σw σd wd) dq
-         , inj₁ (past-sub (⊑-snoc⁺ w) (≺→≼ {w} {h} (≺-trans {w} {d} {h} wd dh)) (off-lane B.x₀ lw Js E))
-         , held-keep mbq (lane-kept B.x₀ B.ld₀ lw kp mb md) md nu mt td dq (joined-hold j ax ab th jy mt xw) )
+        wq  = ≺-trans {w ⊕ [ sub LS.J ]} {dJ} {q} (LS.mono σw σd wd) dq
+        kq  = held-keep mbq (lane-kept B.x₀ B.ld₀ lw kp mb md) md nu mt td dq (joined-hold j ax ab th jy mt xw)
+        rw : rootOf w ≡ rootOf p
+        rw = root-mid {p} {w} {d}
+               (≼-≺-≺ {p} {p₀₀ ⊕ [ ix 1 ]} {w} (⊑-≼ p⊑) (≺-trans {p₀₀ ⊕ [ ix 1 ]} {sub-at B.x₀ lw} {w} (sub-late B.x₀ lw) (sub-past B.x₀ lw))) wd rd
+        nw : nameOf (w ⊕ [ sub LS.J ]) ≡ nameOf q
+        nw = cong nm (trans (rootOf-ext w [ sub LS.J ]) (trans rw (sym rq)))
+    in via lw σw rw mb wd bf₀ λ where
+         (inj₁ bf) → κ (w ⊕ [ sub LS.J ] , laneB , mbq , wq , bf , kq)
+         (inj₂ bg) → κ (began-ext bg mb wq nw kq)
     where
       so : sub-at xo l ≡ sub-at xo lb
       so = CH.sub-one op xo l lb
@@ -678,6 +718,36 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       nu : nameOf dJ ≡ nameOf q
       nu = trans (nameOf-rl (⊑-snoc⁺ d)) nd
 
+      yjd : yj ≺ d
+      yjd = begin-before-done xo l ns j ab yjs
+
+      td : t ≺ dJ
+      td = ≺-trans {t} {d} {dJ} (past-sub (⊑-snoc⁺ yj) (≺→≼ {yj} {d} yjd) (begin-done j ab py B.x₀ B.ld₀)) (≺-ext d [])
+
+      jy : Jt j Tt ≺ yj
+      jy = jt-before j λ zs → past-sub {p} {p ⊕ zs} {yj} (zs , refl) (≺→≼ {p} {yj} py) (OffAt.fresh-row eh fr j ab)
+
+  -- A QUEUED LANE'S BEGIN BELOW A ROW OF A BINDER THAT BEGAN THE INSTANT
+  -- PAST THE FLATMAP'S SUBSCRIPTION, at or before the lane's subscription,
+  -- ITS BASE DONE BEFORE THE END, FOLLOWS A BRANCH'S BEGIN BEFORE THE END:
+  -- the base ends in the instant past its own burst, so its `laneDone`
+  -- follows a begin of the instant the base keeps to it
+  -- (`lane-done-kept`), before the end.
+  chain-joined : ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h
+               → ∀ {Q a y x} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out x)) (ns : Nl.¬ sub-at xo l ≡ Q ⊕ [ ix 1 ])
+               → (Queue.w₀ xo l ns ⊕ [ ix 0 ]) ≺ h → Joins Q a (sub-at xo l) h
+  chain-joined Js {h} E xo l ns dh lb σwb rwb mw j ax ab yjs th py xw =
+    chain-via Js E xo l ns
+      (λ k → lane-done-kept B.x₀ B.ld₀ ns₀ (past-unlisted j ab py (begin-before-done xo l ns j ab yjs)) λ (w , lw , wd , kp) →
+               k (w , lw , wd , inj₁ (≺-trans {w} {d} {h} wd dh) , kp))
+      (λ {w} lw _ _ _ wd _ k → k (inj₁ (inj₁ (past-sub (⊑-snoc⁺ w) (≺→≼ {w} {h} (≺-trans {w} {d} {h} wd dh)) (off-lane B.x₀ lw Js E)))))
+      lb σwb rwb mw j ax ab yjs th py xw
+    where
+      module B = Queue xo l ns
+
+      d : Pos
+      d = B.w₀ ⊕ [ ix 0 ]
+
       -- The base's `laneDone` lies past its burst, as its end does.
       ns₀ : Nl.¬ Sync (sub-at B.x₀ B.ld₀) d
       ns₀ (ins , rt) = CH.Base.out₀ B.B₀ (subst (λ z → Sync z B.c₀) (sym (CH.sub-one op B.x₀ B.l₀ B.ld₀)) (in-c (⊑-snoc B.w₀ (inside-⊑ _ d ins)) , cr))
@@ -689,29 +759,23 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
           cr : rootOf B.c₀ ≡ rootOf (sub-at B.x₀ B.ld₀)
           cr = trans (cong rootOf B.ce) (trans (rootOf-ext B.w₀ [ last ]) (trans (sym (rootOf-ext B.w₀ [ ix 0 ])) rt))
 
-      -- The binder's begin lies before the base's `laneDone`, off it: not
-      -- past the base's row, which leads the subscription, nor under it.
-      w₀s : B.w₀ ⊑ sub-at xo l
-      w₀s = ⊑-trans {B.w₀} (⊑-snoc⁺ B.w₀) (subst (_⊑ sub-at xo l) B.ce (CH.chain-⊑ (CH.Base.chain B.B₀)))
-
-      yjd : yj ≺ d
-      yjd = [ (λ wy → ⊥-elim (≺-irrefl {yj} (≼-≺-≺ {yj} {sub-at xo l} {yj} yjs
-                (past-sub w₀s wy (off-up B.x₀ B.ld₀ (binder Γ BR j (_ , ann-proper (EnvHeld.bound eh j) ab tt)))))))
-            , (λ yw → ≺-trans {yj} {B.w₀} {d} yw (≺-ext B.w₀ [])) ]′ (≼-or-≻ B.w₀ yj)
-
-      td : t ≺ dJ
-      td = ≺-trans {t} {d} {dJ} (past-sub (⊑-snoc⁺ yj) (≺→≼ {yj} {d} yjd) (begin-done j ab py B.x₀ B.ld₀)) (≺-ext d [])
-
-      jy : Jt j Tt ≺ yj
-      jy = jt-before j λ zs → past-sub {p} {p ⊕ zs} {yj} (zs , refl) (≺→≼ {p} {yj} py) (OffAt.fresh-row eh fr j ab)
-
-      -- No listed burst lies under the base's `laneDone`: it would lie
-      -- under the binder's begin.
-      nx₀ : Nl.¬ Ex cs d
-      nx₀ ex =
-        let (c′ , ci , ins , _) = find ex
-            cd = inside-⊑ c′ d ins
-        in EnvHeld.unlisted eh ci j ab (between (proj₁ cd) (≺-trans {c′} {p} {yj} (proj₁ (proj₂ fr) ci) py) (subst (yj ≺_) (proj₂ cd) yjd))
+  -- A QUEUED LANE'S BEGIN BELOW A ROW OF A BINDER THAT BEGAN THE INSTANT
+  -- PAST THE FLATMAP'S SUBSCRIPTION, at or before the lane's subscription,
+  -- FOLLOWS A BRANCH'S BEGIN BEFORE THE END WHEN ITS BASE OWNS ONE at its
+  -- `laneDone`: that begin is the branch's, or it lies below a binder row
+  -- that began later, which the base's lane joins.
+  chain-owned : ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h
+              → ∀ {Q a y x} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out x)) (ns : Nl.¬ sub-at xo l ≡ Q ⊕ [ ix 1 ])
+              → Joins (Queue.q₀ xo l ns) (Queue.a₀ xo l ns) (sub-at (Queue.x₀ xo l ns) (Queue.ld₀ xo l ns)) h
+              → Nl.¬ Nl.¬ LaneOwn (Queue.x₀ xo l ns) (sub-at (Queue.x₀ xo l ns) (Queue.ld₀ xo l ns)) h (Queue.w₀ xo l ns ⊕ [ ix 0 ])
+                    (out (instEmit (mark (laneDone (Queue.kd₀ xo l ns))) (Queue.n₀ xo l ns)))
+              → Joins Q a (sub-at xo l) h
+  chain-owned Js {h} E xo l ns joins own =
+    chain-via Js E xo l ns own λ {w} lw σw rw mb _ bf₀ k →
+      relay {sub-at B.x₀ B.ld₀} {w} {h} bf₀ (λ lt → past-sub (⊑-snoc⁺ w) (≺→≼ {w} {h} lt) (off-lane B.x₀ lw Js E)) (λ bf → k (inj₁ bf))
+        (λ j ax ab np _ th py xw → joins lw σw rw mb j ax ab np th py xw λ bg → k (inj₂ bg))
+    where
+      module B = Queue xo l ns
 
   -- A LANE'S BEGIN BELOW A ROW OF A BINDER THAT BEGAN THE INSTANT PAST THE
   -- FLATMAP'S SUBSCRIPTION, AT OR BEFORE THE LANE'S, FOLLOWS A BRANCH'S

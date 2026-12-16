@@ -14,7 +14,7 @@ open import Data.List.Relation.Unary.Any using (Any; here; there)
 open import Data.List.Relation.Unary.Any.Properties using (++⁻)
 open import Data.List.Properties using (++-assoc; ++-identityʳ)
 open import Data.Maybe using (Maybe; just)
-open import Data.Nat using (ℕ; suc; _+_)
+open import Data.Nat using (ℕ; suc; _+_; _<_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -466,6 +466,11 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
 
     uncut₀ : ∀ {k′} → Nl.¬ RV.CutAt op q₀ k′
     uncut₀ = CH.uncut-of op (proj₂ (CH.bounded op xo l ns))
+
+    -- The base sits earlier in the queue.
+    rank₀ : CH.rank op ld₀ < CH.rank op l
+    rank₀ = subst (_< CH.rank op l) (CH.rank-one op l₀ ld₀)
+              (subst (λ B → CH.rank op (CH.Base.l₀ B) < CH.rank op l) (sym B₀-is) (proj₂ (CH.base′ op xo l ns)))
 
     -- The base's `laneDone` precedes its end, which the chain lies under.
     before₀ : (w₀ ⊕ [ ix 0 ]) ≺ sub-at xo l

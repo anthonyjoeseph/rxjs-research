@@ -88,7 +88,7 @@ open import denotation.Laws.Modulus using (≺-irrefl)
 open import denotation.Laws.Worlds using (⊑-refl)
 open import simultaneous.ColdIdle using (cold-idle)
 open import Data.Sum using ([_,_]′)
-open import simultaneous.HeldBase using (UnlistedD; listed-≼; module ColdHeld; module ColdPlaced; EnvHeld; Begins; KeptTo; FirstD; IH; fresh-adm; ih; own-below; own-below-h; Own; OwnH; OwnHD; HeldRow; BEx; leaves-vis; OwnD; Leaves; lv-out; lv-end; placed-cold; placed-map-den; placed-scan-den; placed-take-den; sends-cold; sends-map; sends-scan; sends-take)
+open import simultaneous.HeldBase using (UnlistedD; listed-≼; module ColdHeld; module ColdPlaced; EnvHeld; Opened; ann-hot-vis; Begins; KeptTo; FirstD; IH; fresh-adm; ih; own-below; own-below-h; Own; OwnH; OwnHD; HeldRow; BEx; leaves-vis; OwnD; Leaves; lv-out; lv-end; placed-cold; placed-map-den; placed-scan-den; placed-take-den; sends-cold; sends-map; sends-scan; sends-take)
 open import denotation.Laws.Worlds using (Ok; _⊑_)
 open import denotation.Position using (sub)
 open import simultaneous.Routed using (ExI)
@@ -102,7 +102,7 @@ first-cold : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) 
            → ∀ env cs → GoodEnv env → (eh : EnvHeld ρ env cs) → FirstD eh (ev m (elab ρ (cold c)) env)
 first-cold m ρ c env cs g eh p ok fr ep x nx J w aE iy iE k with cold-rows m c env p x tt
 ... | step-begin _ = ColdPlaced.step-alone eh ok fr (plain-ix ∷ plain-ix ∷ plain-ix ∷ plain-ix ∷ []ᵉ)
-                       (InvAt.world (inv-ev m (elab ρ (cold c)) env g p ok) x) nx J aE (sym iy)
+                       (InvAt.world (inv-ev m (elab ρ (cold c)) env g p ok) x) nx (ann-hot-vis eh J (Opened.ann aE) (Opened.vis aE)) (sym iy)
 
 -- A map's begin is its source's.
 map-begin : ∀ {A B : Set} {f : A → B} {n} (e : Ev (IE A)) → out (instEmit (mark begin) n) ≡ mapEv (mapIE f) e → e ≡ out (instEmit (mark begin) n)

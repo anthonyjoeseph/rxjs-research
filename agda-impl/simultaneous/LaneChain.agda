@@ -11,6 +11,7 @@ open import Data.Bool.Properties using (T?)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using ([]; _∷_; [_])
 open import Data.Nat using (ℕ; _<_; <-cmp)
+open import Data.Nat.Properties using (<-trans)
 open import Relation.Binary using (tri<; tri≈; tri>)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Nat.Induction using (<-wellFounded)
@@ -279,20 +280,25 @@ module Chains {A B H} (d : Den A) (f : A → Den B) (Id : InvD H d) (If : ∀ a 
     ... | [] , e = ≺-irrefl {q} (subst (q ≺_) (trans e (⊕-identityʳ q)) qq)
     ... | (_ ∷ _) , refl = InvAt.flat (Id p ok) x x′
 
-    go : ∀ i → Acc _<_ i → ∀ {q s a k e} → Sub i q s a → After (f a) s k e → ¬ s ≡ q ⊕ [ ix 1 ] → Base (mergeᶠ (just n)) s
+    go : ∀ i → Acc _<_ i → ∀ {q s a k e} → Sub i q s a → After (f a) s k e → ¬ s ≡ q ⊕ [ ix 1 ]
+       → Σ (Base (mergeᶠ (just n)) s) λ B → proj₁ (Base.l₀ B) < i
     go i _ (_ , room _)    _ nq = ⊥-elim (nq refl)
     go i _ (_ , freed _ _) _ nq = ⊥-elim (nq refl)
     go i (acc rs) {q} (ni , queued {c} n≤i qc kc kl nk) r _ with kth-lane i kc
     ... | ending {j} j<i (qj , aj , sj , nj , stj , ac) refl with T? (inside sj c) | rootOf c ≟ᵖ rootOf sj
     ...   | no ins  | _      = record { x₀ = nth-val nj ; l₀ = j , sj , (nj , stj) , ac ; out₀ = λ sy → ins (proj₁ sy) ; chain = from
                                       ; x₁ = nth-val ni ; l₁ = i , _ , (ni , queued n≤i qc kc kl nk) , r ; sub₁ = refl ; before₁ = qc }
+                               , j<i
     ...   | yes _   | no nr  = record { x₀ = nth-val nj ; l₀ = j , sj , (nj , stj) , ac ; out₀ = λ sy → nr (proj₂ sy) ; chain = from
                                       ; x₁ = nth-val ni ; l₁ = i , _ , (ni , queued n≤i qc kc kl nk) , r ; sub₁ = refl ; before₁ = qc }
+                               , j<i
     ...   | yes ins | yes rt =
-      let B′ = go j (rs j<i) (nj , stj) ac (λ { refl → between (nth-val nj) (nth-val ni) (nth-lt j<i nj ni) qc ins })
+      let BB = go j (rs j<i) (nj , stj) ac (λ { refl → between (nth-val nj) (nth-val ni) (nth-lt j<i nj ni) qc ins })
+          B′ = proj₁ BB
       in record { x₀ = Base.x₀ B′ ; l₀ = Base.l₀ B′ ; out₀ = Base.out₀ B′
                 ; chain = link (nth-val nj) (j , sj , (nj , stj) , ac) (j , sj , (nj , stj) , ac) (ins , rt) (Base.chain B′)
                 ; x₁ = Base.x₁ B′ ; l₁ = Base.l₁ B′ ; sub₁ = Base.sub₁ B′ ; before₁ = Base.before₁ B′ }
+         , <-trans (proj₂ BB) j<i
 
     -- A QUEUED LANE STARTS AT THE END OF A LANE EARLIER IN THE QUEUE.
     prev′ : ∀ i {q s a k e} → Sub i q s a → After (f a) s k e → ¬ s ≡ q ⊕ [ ix 1 ]
@@ -303,13 +309,6 @@ module Chains {A B H} (d : Den A) (f : A → Den B) (Id : InvD H d) (If : ∀ a 
     prev′ i (ni , queued {c} n≤i qc kc kl nk) r _ with kth-lane i kc
     ... | ending {j} j<i (qj , aj , sj , nj , stj , ac) refl = qj , aj , c , nth-val nj , (j , sj , (nj , stj) , ac) , refl , j<i
 
-  -- A LANE NOT AT ITS VALUE'S `ix 1` WAS QUEUED DOWN A CHAIN FROM A BASE.
-  base : ∀ op {q a k e} (x : O q (out a)) (l : Lane op q a k e) → ¬ subOf op x l ≡ q ⊕ [ ix 1 ] → Base op (subOf op x l)
-  base (mergeᶠ nothing)  x l nq = ⊥-elim (nq refl)
-  base switchᶠ           x l nq = ⊥-elim (nq refl)
-  base exhaustᶠ          x l nq = ⊥-elim (nq refl)
-  base (mergeᶠ (just n)) x (i , s , sb , r) nq = Down.go n i (<-wellFounded i) sb r nq
-
   -- A lane's place in its bounded merge's queue; any other operator's
   -- lanes are all first.
   rank : ∀ op {q a k e} → Lane op q a k e → ℕ
@@ -317,6 +316,25 @@ module Chains {A B H} (d : Den A) (f : A → Den B) (Id : InvD H d) (If : ∀ a 
   rank (mergeᶠ nothing)  _ = 0
   rank switchᶠ           _ = 0
   rank exhaustᶠ          _ = 0
+
+  -- A value's lanes share one place in the queue.
+  rank-one : ∀ op {q a k e k′ e′} (l : Lane op q a k e) (l′ : Lane op q a k′ e′) → rank op l ≡ rank op l′
+  rank-one (mergeᶠ (just n)) (_ , _ , sb , _) (_ , _ , sb′ , _) = Nths.nth-inj O (proj₁ sb) (proj₁ sb′)
+  rank-one (mergeᶠ nothing)  _ _ = refl
+  rank-one switchᶠ           _ _ = refl
+  rank-one exhaustᶠ          _ _ = refl
+
+  -- A LANE NOT AT ITS VALUE'S `ix 1` WAS QUEUED DOWN A CHAIN FROM A BASE
+  -- EARLIER IN THE QUEUE.
+  base′ : ∀ op {q a k e} (x : O q (out a)) (l : Lane op q a k e) → ¬ subOf op x l ≡ q ⊕ [ ix 1 ]
+        → Σ (Base op (subOf op x l)) λ B → rank op (Base.l₀ B) < rank op l
+  base′ (mergeᶠ nothing)  x l nq = ⊥-elim (nq refl)
+  base′ switchᶠ           x l nq = ⊥-elim (nq refl)
+  base′ exhaustᶠ          x l nq = ⊥-elim (nq refl)
+  base′ (mergeᶠ (just n)) x (i , s , sb , r) nq = Down.go n i (<-wellFounded i) sb r nq
+
+  base : ∀ op {q a k e} (x : O q (out a)) (l : Lane op q a k e) → ¬ subOf op x l ≡ q ⊕ [ ix 1 ] → Base op (subOf op x l)
+  base op x l nq = proj₁ (base′ op x l nq)
 
   -- A LANE NOT AT ITS VALUE'S `ix 1` STARTS AT THE END OF A LANE EARLIER
   -- IN THE QUEUE.

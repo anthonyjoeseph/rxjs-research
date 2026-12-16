@@ -203,9 +203,6 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     off-hot : ∀ {w e} → Prog C0.s₁ w e → ∀ {u} → Hots env u → Nl.¬ w ⊑ u
     off-hot pw uh wE = proj₂ (proj₁ (proj₂ (runs-at (proj₂ prog-runs)))) (inj₂ (inj₂ (inj₂ (inj₂ uh)))) (InvAt.world I₁ pw) (⊑-inside wE)
 
-    off : ∀ {w e} → Prog C0.s₁ w e → ∀ {Y} (J : Y ∈ Γ) {yE} → Opened (EnvHeld.bound eh J) yE → Nl.¬ w ⊑ yE
-    off pw J aE = off-hot pw (ann-hot-vis eh J (Opened.ann aE) (Opened.vis aE))
-
     first : FirstBegun eh Ln s′
     first {b} {n} x nx J wt {yE} aE iy iE κ =
       let (mx , nF) = take-in x in
@@ -228,7 +225,7 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                   κ ( HR.shift w
                     , [ (λ lt → take-out nF mw lt) , (λ eq → subst (λ y → Ln y (out (instEmit (mark begin) n))) (sym eq) x) ]′ (≼-split {HR.shift w} {b} le)
                     , le
-                    , past-sub (⊑-snoc⁺ w) (≺→≼ {w} {yE} wE) (off pw J aE)
+                    , past-sub (⊑-snoc⁺ w) (≺→≼ {w} {yE} wE) (off-hot pw (ann-hot-vis eh J (Opened.ann aE) (Opened.vis aE)))
                     , trans (instant-⊕ w [ sub z ]) (trans iw ik₀) )
 
     -- A BEGIN OF THE LANE LIES UNDER NO POSITION LISTED FOR IT: it is its
@@ -536,7 +533,7 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
          in rows-shown (HR.lift-vis sb tt) λ mb →
               κ (( HR.shift kb
                 , subst (λ n → Ln (HR.shift kb) (out (instEmit (mark begin) n))) nm (take-out nF mb lt′)
-                , lt′ , [ (λ kh → inj₁ (past-sub (⊑-snoc⁺ kb) (≺→≼ {kb} {h} kh) (off pb (End.K E) (End.ends E)))) , (λ sb′ → inj₂ (shown-ext eh {s′} {kb} [ sub z ] sb′)) ]′ (before-up eh {LH} {s′} {C0.s₁} 0 (λ q → inj₂ (inj₂ (inj₂ q))) (proj₂ oks) prog-under₀ kbh)
+                , lt′ , [ (λ kh → inj₁ (past-sub (⊑-snoc⁺ kb) (≺→≼ {kb} {h} kh) (off-hot pb (end-hot eh E)))) , (λ sb′ → inj₂ (shown-ext eh {s′} {kb} [ sub z ] sb′)) ]′ (before-up eh {LH} {s′} {C0.s₁} 0 (λ q → inj₂ (inj₂ (inj₂ q))) (proj₂ oks) prog-under₀ kbh)
                 , λ rs₁ rs₂ mt zc bi → run-shuts rs₁ rs₂ mt sx zc bi λ (qs₁ , qs₂ , k₀′ , kb′ , mq , zq , bq , _ , _ , ey′ , eb′) →
                     let k₀q = ⊕-injˡ k₀′ k₀ (trans (sym ey′) ey)
                         kbq = ⊕-injˡ kb′ kb (sym eb′)
@@ -588,7 +585,7 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
               κ (( HR.shift kb
                 , subst (λ k → Ln (HR.shift kb) (out (instEmit (mark begin) k))) (inst-name {c} {y} ic) (take-out nF mb lt′)
                 , ≺-≼-≺ {HR.shift kb} {v₂} {y} lt′ (⊑-≼ vy)
-                , [ (λ kh → inj₁ (past-sub (⊑-snoc⁺ kb) (≺→≼ {kb} {h} kh) (off pb (End.K E) (End.ends E)))) , (λ sb′ → inj₂ (shown-ext eh {s′} {kb} [ sub z ] sb′)) ]′ (before-up eh {LH} {s′} {C0.s₁} 0 (λ q → inj₂ (inj₂ (inj₂ q))) (proj₂ oks) prog-under₀ kbh)
+                , [ (λ kh → inj₁ (past-sub (⊑-snoc⁺ kb) (≺→≼ {kb} {h} kh) (off-hot pb (end-hot eh E)))) , (λ sb′ → inj₂ (shown-ext eh {s′} {kb} [ sub z ] sb′)) ]′ (before-up eh {LH} {s′} {C0.s₁} 0 (λ q → inj₂ (inj₂ (inj₂ q))) (proj₂ oks) prog-under₀ kbh)
                 , λ rs₁ rs₂ mt zc bi → ld-prog rs₁ rs₂ mt bi λ (E′ , se′ , _ , _ , rp₁ , rp₂ , mpE , ce , q₀ , r₀q , bp) →
                     let cq = end-uniq I₁ (proj₁ (proj₂ (sh-prog-end se′))) pc
                         kbq = ⊕-injˡ q₀ kb (sym r₀q)

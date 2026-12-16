@@ -1310,14 +1310,13 @@ module ColdPlaced {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {en
   ... | inj₁ wc        = gap-off j a wc
   ... | inj₂ (cp , py) = apart-at (proj₁ fr) j (c , r , a , cp , λ lp → nl (⊑-trans lp (subst (p ⊑_) (sym eq) py)))
 
-  -- A STEP'S ROW IS IN NO BINDER'S INSTANT outside its burst's: that
-  -- instant's root would lie in the world, and the binder's end, a hot
-  -- row, under it.
+  -- A STEP'S ROW IS IN NO HOT ROW'S INSTANT outside its burst's: that
+  -- instant's root would lie in the world, and the hot row under it.
   step-alone : ∀ {K ws} → All Plain ws → W (Hots env) p (K ∙ ws) → Nl.¬ ExI (p ∷ cs) (K ∙ ws)
-             → ∀ {X} (J : X ∈ Γ) {yE} → Ann (EnvHeld.bound eh J) yE end → instant yE ≡ K → ⊥
-  step-alone {K} {ws} ps w nx J {yE} aE iE with w-pre (K ∙ []) ws ps (inW w)
+             → ∀ {yE} → Hots env yE → instant yE ≡ K → ⊥
+  step-alone {K} {ws} ps w nx {yE} hE iE with w-pre (K ∙ []) ws ps (inW w)
   ... | inj₁ here             = nx (atI refl)
-  ... | inj₁ (inW w′)         = proj₂ ok (ann-hot-end eh J aE) w′ (⊑-inside (under-root yE iE))
+  ... | inj₁ (inW w′)         = proj₂ ok hE w′ (⊑-inside (under-root yE iE))
   ... | inj₂ ((zs , refl) , _) = nx (atI refl)
 
   now-fresh : ∀ {l} → Plain l → ∀ zs → Fresh eh (p ⊕ (l ∷ zs))

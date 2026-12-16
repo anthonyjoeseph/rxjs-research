@@ -521,6 +521,11 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   lane-off xo l J aE wE = proj₂ (lane-ok xo l) (inj₂ (inj₂ (inj₂ (ann-hot-end eh J aE)))) (w-map bh-lh (lane-reads xo l)) (⊑-inside wE)
 
 
+  -- An exempt instant of the scan's is one of the merge's.
+  ex-cs′ : ∀ {y} → ExI (P ∷ cs) y → ExI cs′ y
+  ex-cs′ (atI r)   = atI r
+  ex-cs′ (pastI x) = pastI (pastI (pastI (pastI (pastI x))))
+
   -- A LANE SUBSCRIBED BEFORE A BINDER TIMER'S INSTANT THAT SENDS A ROW
   -- OF IT UNDER THE BINDER'S END BEGAN IT BEFORE THAT END: its row follows
   -- a begin of its name, whose lane keeps its program's first begin
@@ -552,11 +557,6 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       row-begun l₀ l-end ns₀ =
         lane-done-begun xo l₀ (λ (_ , r) → ns₀ r)
           (λ e′ → nx (exI-at {y = y ⊕ [ sub LS.J ]} {y} (instant-⊕ y [ sub LS.J ]) (pastI (pastI (pastI (pastI (pastI (ex-exI e′))))))))
-
-  -- An exempt instant of the scan's is one of the merge's.
-  ex-cs′ : ∀ {y} → ExI (P ∷ cs) y → ExI cs′ y
-  ex-cs′ (atI r)   = atI r
-  ex-cs′ (pastI x) = pastI (pastI (pastI (pastI (pastI x))))
 
   -- AN OUTER SENDING A CLOSING ROW OF A BINDER TIMER'S INSTANT, outside
   -- the exempt instants, BEGAN IT BEFORE THE BINDER'S END: the trigger's
