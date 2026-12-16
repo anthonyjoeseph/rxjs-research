@@ -298,7 +298,7 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
   -- Each joiner's core.
   merge-core : Core (mergeᶠ nothing)
-  merge-core Os Ls Lc al lk = MergeTab.Over.rel′ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
+  merge-core Os Ls Lc al lk = MergeTab.Over.mg-rel n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
 
   concat-core : ∀ k → Core (mergeᶠ (just k))
   concat-core k Os Ls Lc al lk = Joins.ConcatTab.rel′ Os Ls Lc k al lk

@@ -1,6 +1,6 @@
 {-# OPTIONS --guardedness #-}
 
--- THE PLAIN MERGE'S CORE (`Over.rel′`): every value's lane subscribed
+-- THE PLAIN MERGE'S CORE (`Over.mg-rel`): every value's lane subscribed
 -- under its row, every lane row shown; `simultaneous.TableJoin` hands it
 -- to `flat-core`.
 module simultaneous.TableMerge where
@@ -81,6 +81,7 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       open MCo.Over Os Ls Lc al lk using (Q′; φ′; Late′; Put′; bk′; pb-few′; mg-corr; oM; oM*; LM; LM*; mg-φ-src; mg-φ-mark; src-late←; src-late→)
         renaming (mg-val← to mc-val←)
+      open MCo using (mg-is-val; mg-not-val)
 
       postulate
         mg-in-bk       : ∀ {N k e} → TR ((Pd (mergeᶠ nothing)) N) k e → Unpinned e → ¬ Late′ N k → k ∈ bk′ N (φ′ N k)
@@ -131,9 +132,6 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         (φo N) (φ′ N) (λ _ _ → φ′ N) (Late′ N) (Late′ N) (λ _ _ → Late′ N) (Put′ N) (Put′ N) (λ _ _ → Put′ N)
 
       postulate
-        -- a value lies where the source has one, and only there
-        mg-is-val  : ∀ N {q a} → oM N q (out a) → isVal N q ≡ true
-        mg-not-val : ∀ N {k e} → oM N k e → (∀ {a} → ¬ e ≡ out a) → isVal N k ≡ false
         -- An outer row's placement is the source's under the shared hot,
         -- ordered by the source's, or the row's own image: for an own row
         -- ordered by the source's rows, for a late or pinned one by
@@ -413,8 +411,8 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       mg-pin-after* : ∀ {N l r} → TR (Q′ N) l (pin r) → c₁ ≼ r
       mg-pin-after* {N} = pin-after-ok (3 + N) n (core (mergeᶠ nothing)) {ρ*c N} c₁
 
-      rel′ : Rel (Pd (mergeᶠ nothing)) Q′ p c₁
-      rel′ = record
+      mg-rel : Rel (Pd (mergeᶠ nothing)) Q′ p c₁
+      mg-rel = record
         { φ = φ′ ; Put = Put′ ; Late = Late′ ; corr = mg-corr ; bk = bk′ ; in-bk = mg-in-bk ; pb-few = pb-few′
         ; func = pd-func {(mergeᶠ nothing)} ; func* = core-func {(mergeᶠ nothing)} ; flat = pd-flat {(mergeᶠ nothing)} ; flat* = core-flat {(mergeᶠ nothing)}
         ; pin-in = mg-pin-in ; pin-in* = mg-pin-in* ; got = mg-got ; got* = mg-got*
