@@ -857,10 +857,10 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     -- The core listing's laws, stated at `Q′` where they are proven, so
     -- a consumer meets one spelling of the listing.
     mg-func* : ∀ {N y e e′} → TR (Q′ N) y e → TR (Q′ N) y e′ → e ≡ e′
-    mg-func* = core-func {mergeᶠ nothing}
+    mg-func* {N} = core-func {mergeᶠ nothing} {N}
 
     mg-flat* : ∀ {N y e l ys e′} → TR (Q′ N) y e → TR (Q′ N) (y ⊕ (l ∷ ys)) e′ → ⊥
-    mg-flat* = core-flat {mergeᶠ nothing}
+    mg-flat* {N} = core-flat {mergeᶠ nothing} {N}
 
     mg-bounded* : Cuts.Bounded (λ N → TR (Q′ N)) (jbd* (mergeᶠ nothing))
     mg-bounded* = jbounded* (mergeᶠ nothing)
