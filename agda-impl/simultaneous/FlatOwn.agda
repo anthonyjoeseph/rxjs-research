@@ -70,9 +70,8 @@ open import simultaneous.WorldInst using (from; from-case)
 open import simultaneous.LaneHelp using (timer-later)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import denotation.Laws.Worlds using (inside-⊑)
-open import simultaneous.HeldBase using (EnvHeld; Fresh; module OffAt; FirstBegun; IH; Ann; Own; Begins; BEx; Leaves; lv-out; End;
-  end-hot; end-bh; binder; module Binds; Before; before-past; shown-ext; binders; LateRow;
-  Through; ann-hot)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; module OffAt; Ann; BEx; Leaves; lv-out; binder; module Binds; binders)
+open import simultaneous.HeldFirst using (FirstBegun; IH; Own; Begins; End; end-hot; end-bh; Before; before-past; shown-ext; LateRow; Through; ann-hot)
 open import Data.Bool.Properties using (T?)
 open import denotation.Position using (_<ᵖ_)
 open import simultaneous.OwnKit using (drop-sub; root-mid)

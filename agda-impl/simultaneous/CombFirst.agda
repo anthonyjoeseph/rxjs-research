@@ -16,6 +16,7 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Function using (_|>′_)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Unit using (⊤; tt)
 open import Data.Bool using (T; not)
@@ -37,9 +38,8 @@ open import denotation.Laws.Truth using (instant-⊕; instant-⊑)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; begin; laneDone; value; valuesOf)
 open import simultaneous.Routed using (exI-ext; exI-root; cnt; Held; Early; Placed; ExI; atI; pastI; Sync; Ex; ex-exI; nameOf)
-open import simultaneous.HeldBase using (EnvHeld; IH; Fresh; FirstBegun; Own; OwnH; HeldRow; Begins; Before; shown-ext; before-up;
-  before-grow; Leaves; BEx; lv-out; lv-end; ann-hot-vis; Opened; End; end-hot; ev-undone; eh-u;
-  exI-at; Bound; Rows; Outside)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; Leaves; BEx; lv-out; lv-end; Opened; ev-undone; eh-u; Bound; Rows; Outside)
+open import simultaneous.HeldFirst using (IH; FirstBegun; Own; OwnH; HeldRow; Begins; Before; shown-ext; before-up; before-grow; ann-hot-vis; End; end-hot; exI-at)
 open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.HeldConnect using (early-inst)
@@ -509,6 +509,15 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
     LnOwn : ∀ {Y} → Y ∈ Γ → Pos → Pos → Ev (IE B) → Set
     LnOwn Js h y e = Begins eh s′ Ln y e h
 
+    -- A program row before a binder's end leaves its shift before it.
+    before-shift : ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h → ∀ {kb e} → Prog C0.s₁ kb e → Before eh C0.s₁ h kb
+                 → Before eh s′ h (HR.shift kb)
+    before-shift Js {h} E {kb} pb kbh = go (before-up eh {LH} {s′} {C0.s₁} 0 (λ q → inj₂ (inj₂ (inj₂ q))) (proj₂ oks) prog-under₀ kbh)
+      where
+        go : Before eh s′ h kb → Before eh s′ h (HR.shift kb)
+        go (inj₁ kh)  = inj₁ (past-sub (⊑-snoc⁺ kb) (≺→≼ {kb} {h} kh) (off-hot pb (end-hot eh E)))
+        go (inj₂ sb′) = inj₂ (shown-ext eh {s′} {kb} [ sub z ] sb′)
+
     -- THE LANE OWNS WHAT ITS PROGRAM OWNS, read one `sub` down: a row it
     -- shuts on is its program's, the program's begin before it shows
     -- below it, and a run of the lane shut past that begin is the
@@ -517,9 +526,9 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                  → ∀ {y x} → (u ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf s′ → Shuts x → Ln y (out x) → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
                  → Nl.¬ Nl.¬ LnOwn Js h y (out x)
     own-shuts-at Js {h} E uh {e₁} po {y} {x} hz ry sx ly nx κ =
-      let (my , nF) = take-shuts ly sx
-          (k₀ , ey , σk₀) = HR.src-vis (proj₁ (rows-carried my (shuts-carried sx))) tt
-          pk = sh-vis (proj₂ prog-runs) (proj₁ σk₀)
+      take-shuts ly sx |>′ λ (my , nF) →
+      HR.src-vis (proj₁ (rows-carried my (shuts-carried sx))) tt |>′ λ (k₀ , ey , σk₀) →
+      let pk = sh-vis (proj₂ prog-runs) (proj₁ σk₀)
           nm : nameOf k₀ ≡ nameOf y
           nm = trans (sym (nameOf-rl {HR.shift k₀} {k₀} ([ sub z ] , refl))) (cong nameOf (sym ey))
           hk = shift-under pk uh hz (subst (λ v → v ⊑ y) ey (⊑-refl y))
@@ -533,7 +542,7 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
          in rows-shown (HR.lift-vis sb tt) λ mb →
               κ (( HR.shift kb
                 , subst (λ n → Ln (HR.shift kb) (out (instEmit (mark begin) n))) nm (take-out nF mb lt′)
-                , lt′ , [ (λ kh → inj₁ (past-sub (⊑-snoc⁺ kb) (≺→≼ {kb} {h} kh) (off-hot pb (end-hot eh E)))) , (λ sb′ → inj₂ (shown-ext eh {s′} {kb} [ sub z ] sb′)) ]′ (before-up eh {LH} {s′} {C0.s₁} 0 (λ q → inj₂ (inj₂ (inj₂ q))) (proj₂ oks) prog-under₀ kbh)
+                , lt′ , before-shift Js E pb kbh
                 , λ rs₁ rs₂ mt zc bi → run-shuts rs₁ rs₂ mt sx zc bi λ (qs₁ , qs₂ , k₀′ , kb′ , mq , zq , bq , _ , _ , ey′ , eb′) →
                     let k₀q = ⊕-injˡ k₀′ k₀ (trans (sym ey′) ey)
                         kbq = ⊕-injˡ kb′ kb (sym eb′)
@@ -561,7 +570,7 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
                 → ∀ {y kd n′} → (u ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf s′ → Ln y (out (instEmit (mark (laneDone kd)) n′)) → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
                 → Nl.¬ Nl.¬ LnOwn Js h y (out (instEmit (mark (laneDone kd)) n′))
     own-done-at Js {h} E uh {e₁} w lt po {y} {kd} {n′} hz ry ly nx κ =
-      let (v₂ , mv , nF , vy) = take-done ly in
+      take-done ly |>′ λ (v₂ , mv , nF , vy) →
       ld-past mv λ (E₀ , se , l , zs′ , ev) →
       let c  = proj₁ (sh-prog-end se)
           pc = proj₁ (proj₂ (sh-prog-end se))
@@ -585,7 +594,7 @@ module CombFirst (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
               κ (( HR.shift kb
                 , subst (λ k → Ln (HR.shift kb) (out (instEmit (mark begin) k))) (inst-name {c} {y} ic) (take-out nF mb lt′)
                 , ≺-≼-≺ {HR.shift kb} {v₂} {y} lt′ (⊑-≼ vy)
-                , [ (λ kh → inj₁ (past-sub (⊑-snoc⁺ kb) (≺→≼ {kb} {h} kh) (off-hot pb (end-hot eh E)))) , (λ sb′ → inj₂ (shown-ext eh {s′} {kb} [ sub z ] sb′)) ]′ (before-up eh {LH} {s′} {C0.s₁} 0 (λ q → inj₂ (inj₂ (inj₂ q))) (proj₂ oks) prog-under₀ kbh)
+                , before-shift Js E pb kbh
                 , λ rs₁ rs₂ mt zc bi → ld-prog rs₁ rs₂ mt bi λ (E′ , se′ , _ , _ , rp₁ , rp₂ , mpE , ce , q₀ , r₀q , bp) →
                     let cq = end-uniq I₁ (proj₁ (proj₂ (sh-prog-end se′))) pc
                         kbq = ⊕-injˡ q₀ kb (sym r₀q)

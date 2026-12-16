@@ -110,7 +110,8 @@ let (a , b) = E₁ ; (c , d) = E₂ a ; … in …       -- each projection re-e
 case anat r of [ (λ x → …) , (λ y → …) ]′        -- or a local eliminator taking the row first
 E₁ |>′ λ (a , b) → …                             -- one let per value, never a chain
 ```
-Measured: the first, 10–20 s per arm pair; the second, 12 s → past 20 min.
+Measured: the first, 10–20 s per arm pair, and 75 s → 2 s for one pair inside a
+tuple handed to a continuation; the second, 12 s → past 20 min.
 
 ### A deep `with` charges every term in its branches
 

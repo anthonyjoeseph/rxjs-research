@@ -46,7 +46,8 @@ open import simultaneous.FlatOwn using (module OwnComb)
 open import simultaneous.FlatHold using (module CombHold)
 open import simultaneous.FlatOwnEnd using (module OwnEnd)
 open import simultaneous.FlatBegun using (module CombBegun)
-open import simultaneous.HeldBase using (EnvHeld; End; Fresh; FirstBegun; IH; Own; OwnH; HeldRow; BEx; module Binds)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; BEx; module Binds)
+open import simultaneous.HeldFirst using (End; FirstBegun; IH; Own; OwnH; HeldRow)
 open import simultaneous.BeginRead using (module BeginRead)
 import denotation.Laws.Worlds as Wl
 import Data.Nat as ℕ

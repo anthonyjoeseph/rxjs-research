@@ -46,7 +46,8 @@ open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.FlatOwn using (module OwnComb)
 open import simultaneous.FlatOwnEnd using (module OwnEnd)
 open import simultaneous.FlatBegun using (module CombBegun)
-open import simultaneous.HeldBase using (EnvHeld; End; Fresh; FirstBegun; IH; Own; OwnH; HeldRow; BEx; binder; module Binds)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; BEx; binder; module Binds)
+open import simultaneous.HeldFirst using (End; FirstBegun; IH; Own; OwnH; HeldRow)
 open import simultaneous.BeginRead using (module BeginRead)
 import denotation.Laws.Worlds as Wl
 import Data.Nat as ℕ
@@ -69,11 +70,12 @@ open import simultaneous.Routed using (Held; Early; Placed; ExI; exI-ext; exI-ro
 open import Data.Bool.Properties using (T?)
 open import denotation.Position using (inside)
 open import simultaneous.InstEmit using (instEmit; value)
-open import simultaneous.HeldBase using (EnvHeld; End; Fresh; FirstBegun; IH; Own; OwnH; HeldRow; BEx; binder; module Binds; Begins;
-  end-hot)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; BEx; binder; module Binds)
+open import simultaneous.HeldFirst using (End; FirstBegun; IH; Own; OwnH; HeldRow; Begins; end-hot)
 open import Data.Unit using (⊤)
 open import simultaneous.TimerClimb using (in-binders; outer-cmp; module Climb)
-open import simultaneous.HeldBase using (Ann; Bound; before-grow)
+open import simultaneous.HeldBase using (Ann; Bound)
+open import simultaneous.HeldFirst using (before-grow)
 open import simultaneous.InstEmit using (mark; begin)
 open import denotation.Laws.Worlds using (⊕-assoc)
 
@@ -89,7 +91,8 @@ open import denotation.Position using (last)
 open import Tree using (empty)
 open import Data.Maybe using (nothing)
 open import simultaneous.Counts using (s-value)
-open import simultaneous.HeldBase using (lv-out; module OffAt; ann-hot; rt)
+open import simultaneous.HeldBase using (lv-out; module OffAt)
+open import simultaneous.HeldFirst using (ann-hot; rt)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
 open import Data.Nat using (_<_)
 open import Data.Nat.Induction using (<-wellFounded)
@@ -100,7 +103,8 @@ open import denotation.Laws.Worlds using (⊑-cmp; ⊑-snoc)
 open import denotation.Laws.Modulus using (≺-irrefl)
 open import simultaneous.WorldInst using (from; from-case)
 open import simultaneous.LaneHelp using (timer-later)
-open import simultaneous.HeldBase using (end-bh; Outer)
+open import simultaneous.HeldBase using (Outer)
+open import simultaneous.HeldFirst using (end-bh)
 
 -- A WORLD UNDER HOTS EACH HOT OR IN A WIDER WORLD, its subscription in
 -- that world, lies in it.
@@ -377,22 +381,24 @@ module OwnLate  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                 → h ⊑ (hh ⊕ [ sub e′ ]) ⊎ (hh ⊕ [ sub e′ ]) ⊑ h → Goal
         at-join {hh} {e′} bh w″ lt″ hy rec (inj₂ jh) =
           ⊥-elim (proj₂ (lane-ok B.x₀ B.ld₀) (bh-lh (end-bh eh E)) (w-map bh-lh (join (inj₁ bh) w″ lt″)) (⊑-inside jh))
-        at-join {hh} {e′} bh w″ lt″ hy rec (inj₁ hj) with ⊑-snoc hh hj
-        ... | inj₂ eq = ⊥-elim (proj₂ (lane-ok B.x₀ B.ld₀) (bh-lh (end-bh eh E)) (w-map bh-lh (join (inj₁ bh) w″ lt″))
-                                 (⊑-inside (subst ((hh ⊕ [ sub e′ ]) ⊑_) (sym eq) (⊑-refl (hh ⊕ [ sub e′ ])))))
-        ... | inj₁ ([] , eq) = at-own w″ (subst (e′ ≺_) hh≡ lt″) (subst (λ z → (z ⊕ [ sub e′ ]) ⊑ d) hh≡ hy)
-          where
-            hh≡ : hh ≡ h
-            hh≡ = trans eq (⊕-identityʳ h)
-        ... | inj₁ (_ ∷ _ , eq) =
-          chain-owned Js E xo l ns (rec hr″ (sub-before w″ lt″ hy (Lawful.real L₃ σd))) (lane-own-done-h B.x₀ B.ld₀ Js E hr″ (p-sub B.x₀ B.ld₀) w″ lt″ hy rs₀ B.ld₀ nx₀)
-            lb σwb rwb mw j ax ab yjs th py xw
+        at-join {hh} {e′} bh w″ lt″ hy rec (inj₁ hj) = snoc-at (⊑-snoc hh hj)
           where
             hhd : hh ⊑ d
             hhd = ⊑-trans {hh} (⊑-snoc⁺ hh) hy
 
-            hr″ : HeldRow eh p h
-            hr″ = held-row Js E bh eq (λ x → nx₀ (exI-root (sym (rt hhd)) x)) (λ ci ch → ⊥-elim (past-under j ab py yjd ci (⊑-trans ch hhd)))
+            snoc-at : h ⊑ hh ⊎ h ≡ hh ⊕ [ sub e′ ] → Goal
+            snoc-at (inj₂ eq) = ⊥-elim (proj₂ (lane-ok B.x₀ B.ld₀) (bh-lh (end-bh eh E)) (w-map bh-lh (join (inj₁ bh) w″ lt″))
+                                  (⊑-inside (subst ((hh ⊕ [ sub e′ ]) ⊑_) (sym eq) (⊑-refl (hh ⊕ [ sub e′ ])))))
+            snoc-at (inj₁ ([] , eq)) = at-own w″ (subst (e′ ≺_) hh≡ lt″) (subst (λ z → (z ⊕ [ sub e′ ]) ⊑ d) hh≡ hy)
+              where
+                hh≡ : hh ≡ h
+                hh≡ = trans eq (⊕-identityʳ h)
+            snoc-at (inj₁ (_ ∷ _ , eq)) =
+              chain-owned Js E xo l ns (rec hr″ (sub-before w″ lt″ hy (Lawful.real L₃ σd))) (lane-own-done-h B.x₀ B.ld₀ Js E hr″ (p-sub B.x₀ B.ld₀) w″ lt″ hy rs₀ B.ld₀ nx₀)
+                lb σwb rwb mw j ax ab yjs th py xw
+              where
+                hr″ : HeldRow eh p h
+                hr″ = held-row Js E bh eq (λ x → nx₀ (exI-root (sym (rt hhd)) x)) (λ ci ch → ⊥-elim (past-under j ab py yjd ci (⊑-trans ch hhd)))
 
     -- A LANE SUBSCRIBED IN ITS WORLD BEFORE A JOIN OF A HELD ROW, BEGUN
     -- BELOW A ROW OF A BINDER THAT BEGAN THE INSTANT PAST THE FLATMAP'S

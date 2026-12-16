@@ -42,7 +42,8 @@ open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.Counts using (s-value; s-done)
 open import simultaneous.LaneEpoch using (module Lanes)
 open import simultaneous.LaneSplit using (Ln)
-open import simultaneous.HeldBase using (EnvHeld; FirstBegun; IH; Fresh; Bound; Ann; Outside; module Binds)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; Bound; Ann; Outside; module Binds)
+open import simultaneous.HeldFirst using (FirstBegun; IH)
 open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.HeldComb using (ev; init; past; outRows)
 open import simultaneous.WorldInst using (From; from; from-case; f-root; f-timer; f-hot; w-map)
@@ -59,7 +60,8 @@ open import simultaneous.LaneQueued using (module Queued)
 open import simultaneous.TrackHeld using (module CombTrack)
 open import simultaneous.LaneFirst using (begin-holds; module LaneFirst)
 open import simultaneous.TimerClimb using (module Climb; same; SameIx; pos-inj; in-binders)
-open import simultaneous.HeldBase using (under-root; binder)
+open import simultaneous.HeldBase using (binder)
+open import simultaneous.HeldFirst using (under-root)
 open import simultaneous.TrackShows using (Jt; pos)
 open import simultaneous.HeldRead using (Rl; ann-end; module AnnConn)
 open import simultaneous.HeldBase using (Src)
@@ -496,7 +498,7 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       r₂ = proj₁ (proj₂ sp)
 
       mt : Met M ((rx₀ ++ w′) ++ zrow ∷ r₂)
-      mt = subst (Met M) (sym (++-assoc rx₀ w′ _)) (subst (λ r → Met M (rx₀ ++ r)) (proj₂ (proj₂ sp)) mx)
+      mt = subst (Met M) (sym (++-assoc rx₀ w′ (zrow ∷ r₂))) (subst (λ r → Met M (rx₀ ++ r)) (proj₂ (proj₂ sp)) mx)
 
       mz = proj₁ (run-row∈ mx (∈-++⁺ʳ rx₀ zi))
 
@@ -534,7 +536,7 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       zrow = (Z₀ , out (just (inj₁ (closeB , instEmit (mark outerDone) n′))))
 
       mt : Met M ((rx₀ ++ r₁) ++ zrow ∷ r₂)
-      mt = subst (Met M) (sym (++-assoc rx₀ r₁ _)) mx
+      mt = subst (Met M) (sym (++-assoc rx₀ r₁ (zrow ∷ r₂))) mx
 
       icE : instant c₂ ≡ instant yE
       icE = trans (sym (instant-⊕ c₂ [ sub w′ ])) (trans (cong instant (proj₂ rE)) (instant-⊕ yE (proj₁ rE)))
@@ -651,6 +653,10 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   end-read rx₀ mx zi o-close nx J w {yE} aE iE Js {h} aH yh {e₁} hz yi ey nq d ihE =
     close-dropped rx₀ mx zi nx J w aE (rl-of {yE} {h} {e₁} yh hz) iE yi ey nq d ihE
 
+  -- A dry scan holds no route at its instant.
+  dry-holds : ∀ {st : Flat Pos} {n} → Dry st n → anyHolds n (Flat.live st) ≡ false
+  dry-holds (refl , _ , _ , dp) = dp
+
   -- A READER'S BEGIN OF A BINDER TIMER'S INSTANT COPIES A BINDER ROW
   -- HOLDING THE INSTANT before or past it, whose tracker reports it first.
   begin-copied : ∀ {rx} → Met M rx → ∀ {q b n} → (q , out (just (inj₁ (b , instEmit (mark begin) n)))) ∈ rx
@@ -697,7 +703,7 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       ex iy x = nf (exI-root (cong (_∙ []) (trans iy (sym fi))) x)
 
       dr : anyHolds n (Flat.live (St rx₀)) ≡ false
-      dr = subst (λ m → anyHolds m (Flat.live (St rx₀)) ≡ false) (proj₁ d) (proj₂ (proj₂ (proj₂ d)))
+      dr = dry-holds {St rx₀} d
 
       true≢false : true ≡ false → ⊥
       true≢false ()
@@ -756,7 +762,7 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       mx₀ = run-prefix rx₀ mx
 
       dr : anyHolds n (Flat.live (St rx₀)) ≡ false
-      dr = subst (λ m → anyHolds m (Flat.live (St rx₀)) ≡ false) (proj₁ d) (proj₂ (proj₂ (proj₂ d)))
+      dr = dry-holds {St rx₀} d
 
       true≢false : true ≡ false → ⊥
       true≢false ()
@@ -960,10 +966,10 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     in true≢false (trans (sym (last-holds op rx₀ (ends-not rx₀ mx zi) hn li)) dr)
     where
       mt : Met M ((rx₀ ++ r₁) ++ (Z , e₀) ∷ r₂)
-      mt = subst (Met M) (sym (++-assoc rx₀ r₁ _)) mx
+      mt = subst (Met M) (sym (++-assoc rx₀ r₁ ((Z , e₀) ∷ r₂))) mx
 
       dr : anyHolds _ (Flat.live (St rx₀)) ≡ false
-      dr = subst (λ m → anyHolds m (Flat.live (St rx₀)) ≡ false) (proj₁ d) (proj₂ (proj₂ (proj₂ d)))
+      dr = dry-holds {St rx₀} d
 
       true≢false : true ≡ false → ⊥
       true≢false ()
