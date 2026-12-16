@@ -34,7 +34,7 @@ open import simultaneous.TableCorr using (Same; module Same; same; Rel)
 open import simultaneous.TableKit using (TR)
 open import denotation.Up using (up)
 open import simultaneous.TableEnv using (Ren; Tab; _⊕ˡ_; Aligned; Linked; EnvR; maps; lw; lw*; Admits; Out; HotD; den-cons)
-open import simultaneous.LaneEndSched using (laneX; readerR; emitAt)
+open import simultaneous.LaneEndSched using (laneX; readerR)
 open import simultaneous.TableFlat using (module Flat; module Vals; module TabRows; if-≡)
 open import simultaneous.TableJoin using (module Joiners; module Runs)
 
@@ -111,7 +111,7 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     tab-x {N} x = cong₂ (λ b q → Tab n (f b) ρ q N) (LaneX.a≡ x) (LaneX.st≡ x)
 
     out-x : ∀ {N} {R : P.LaneRec N} {R′ : P′.LaneRec N} → LaneX R R′ → ∀ y → P.LaneRec.outImage R y ≡ P′.LaneRec.outImage R′ y
-    out-x x y = cong₂ (λ u v → emitAt (u ⊕ [ sub (readerR v) ])) (LaneX.φ≡ x y) (LaneX.stE≡ x)
+    out-x x y = cong₂ (λ u v → u ⊕ [ sub (readerR v) ]) (LaneX.φ≡ x y) (LaneX.stE≡ x)
 
     end-x : ∀ {N} {R : P.LaneRec N} {R′ : P′.LaneRec N} → LaneX R R′ → ∀ y → P.LaneRec.endImage R y ≡ P′.LaneRec.endImage R′ y
     end-x x y = cong₂ (λ u v → (u ⊕ˡ (sub (readerR v) ∷ ix 1 ∷ ix 0 ∷ [])) ⊕ [ last ])
@@ -189,7 +189,7 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       rowφ-x {N} {y} nothing (just x) = cong (_⊕ [ ix 0 ]) (end-x x (up y))
       rowφ-x {N} {y} nothing nothing =
         if-≡ {b = isMarker N y} {b′ = isMarker N y} refl (λ _ → cong (λ u → (u ⊕ˡ (sub X.c₁ ∷ ix 1 ∷ ix 0 ∷ [])) ⊕ [ ix 0 ]) (Same.φ≡ (os≡ N (up y))))
-                  (λ _ → cong (_⊕ [ sub X.c₁ ]) (Same.φ≡ (os≡ N y)))
+                  (λ _ → cong (P.srcAt N) (Same.φ≡ (os≡ N y)))
 
       -- The holder late alike, or a source row late alike in the source.
       late-x : ∀ {N y m m′} → PickX m m′ → ¬ P.Tabs.lateAt op lanes N y m → ¬ P′.Tabs.lateAt op lanes′ N y m′

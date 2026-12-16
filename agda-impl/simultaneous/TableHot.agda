@@ -22,7 +22,7 @@ open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Bool using (Bool; true; false; T; if_then_else_; _∧_)
+open import Data.Bool using (Bool; true; false; T; if_then_else_)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (tt)
 open import Data.Maybe using (Maybe; just; nothing)
@@ -62,7 +62,7 @@ open import simultaneous.TableRows using (proper⊆; unpin; RjRow; rejoin-inv)
 open import simultaneous.LaneEndSched using (emitAt)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate; reader)
-open TabRows using (endAt; endsOf; endAt-I; ends-tr; endAt-E; skip≢end)
+open TabRows using (endAt; endsOf; endAt-I; ends-tr; endAt-E; skip≢end; outAt)
 open JoinBd using (outerB; laneB; laneH)
 open ConnBd using (bodyB; burstB; echoB; keptB)
 
@@ -185,16 +185,6 @@ module ConnEnv {Γ A} n (s : Obs Timeline Γ A)
   -- The new hot, read by a body subscribed in this scope.
   HotS : Src → Set₁
   HotS Rs = HotR (here refl) ρ′ (ext ρι) ρ*′ (Ψ′ Rs) D′ D*′
-
--- An event is a value.
-outᵇ : ∀ {X : Set} → Ev X → Bool
-outᵇ (out _) = true
-outᵇ _       = false
-
--- A table holds a value at a position.
-outAt : ∀ {X : Set} → Maybe (Tb.Listed X) → Pos → Bool
-outAt nothing   y = false
-outAt (just L)  y = anyᵇ (λ r → does (proj₁ r ≟ᵖ y) ∧ outᵇ (proj₂ r)) (rows L)
 
 -- The first of some positions, or a default.
 headOr : Pos → List Pos → Pos

@@ -19,7 +19,7 @@
 -- merge queues a lane under an earlier lane's end, a run-dependent row.
 module simultaneous.TableFlat where
 
-open import Data.Bool using (Bool; true; false; T; if_then_else_; not)
+open import Data.Bool using (Bool; true; false; T; if_then_else_; not; _∧_)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 import Data.List as L
@@ -63,7 +63,7 @@ open import denotation.Up using (up; up-⊕)
 open import simultaneous.TableEnv using (Ren; wk; got-ok; pin-ok; after-ok; Tab; _⊕ˡ_; Linked; linked-l; linked-r; linked-r*; Aligned; aligned-⊕; aligned-r*; Rest; Out; out; SameBd; EnvR; maps; lw; lw*; unended; den; den-ex; dbd; env-wk; Holds; Admits; admits-step; admits-ix; admits-row; den-cons; HotD; DenOf; tab-func; tab-flat; tab-at)
 
 open import simultaneous.ElabUndone using (elab-undone)
-open import simultaneous.LaneEndSched using (laneXt; laneL; laneX; readerR; emitAt; tr-in; module Share)
+open import simultaneous.LaneEndSched using (laneXt; laneL; laneX; readerR; tr-in; module Share)
 open import simultaneous.LaneEnd using (corr-end; module Lane)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; each; laneˢ; laneSrc; srcLane; closer; combined; watch)
@@ -199,6 +199,20 @@ module TabRows where
   rowAt : ∀ {X : Set} → Maybe (Tb.Listed X) → Pos → Bool
   rowAt nothing   y = false
   rowAt (just Lx) y = anyᵇ (λ r → does (proj₁ r ≟ᵖ y)) (rows Lx)
+
+  -- An event is a value.
+  outᵇ : ∀ {X : Set} → Ev X → Bool
+  outᵇ (out _) = true
+  outᵇ _       = false
+
+  -- A table holds a value at a position.
+  outAt : ∀ {X : Set} → Maybe (Tb.Listed X) → Pos → Bool
+  outAt nothing   y = false
+  outAt (just Lx) y = anyᵇ (λ r → does (proj₁ r ≟ᵖ y) ∧ outᵇ (proj₂ r)) (rows Lx)
+
+  outAt-I : ∀ {X : Set} (m : Maybe (Tb.Listed X)) {y a} → TR m y (out a) → outAt m y ≡ true
+  outAt-I nothing (_ , () , _)
+  outAt-I (just Lx) {y} (_ , refl , m) = any⁺ {p = λ r → does (proj₁ r ≟ᵖ y) ∧ outᵇ (proj₂ r)} m (cong (_∧ true) (dec-true (y ≟ᵖ y) refl))
 
   ups : ℕ → Pos → Pos
   ups zero    y = y
@@ -567,13 +581,6 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- What the source's and lanes' records give, for every operator.
   module Parts (Os : Src) (Ls : Lanes) (Lc : LanesCoh Ls) where
 
-    emit-ups : ∀ l′ x → ups 5 (emitAt (l′ ⊕ [ x ])) ≡ l′
-    emit-ups l′ x rewrite up-⊕ ((((l′ ⊕ [ x ]) ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) (ix 0)
-                        | up-⊕ (((l′ ⊕ [ x ]) ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) (ix 1)
-                        | up-⊕ ((l′ ⊕ [ x ]) ⊕ [ ix 1 ]) (ix 1)
-                        | up-⊕ (l′ ⊕ [ x ]) (ix 1)
-                        | up-⊕ l′ x = refl
-
     -- A lane's trigger, under its subscription.
     trig : Pos → ℕ → Tb.Listed ⊤
     trig st N = hotOf (proj₁ (listC-ok (3 + N) n (empty {A = ⊤}) {ρ*c N} (uρ*c N) (laneL st ⊕ [ ix 1 ])))
@@ -701,10 +708,12 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       tab = Tab n (f a) ρ st N
 
       -- Its row's image as the lanes' flatMap shows it: read by
-      -- `laneˢ`'s reader and emitted by `counted`; an end at its
-      -- `laneDone`'s, which follows the share's end, the lane's own.
+      -- `laneˢ`'s reader (a plain `connected`, which shows the hot's row
+      -- under its subscription) and emitted where read by `counted`; an
+      -- end at its `laneDone`'s, which follows the share's end, the
+      -- lane's own.
       outImage endImage : Pos → Pos
-      outImage y = emitAt (Rel.φ (Out.rel lane) N y ⊕ [ sub (readerR stE) ])
+      outImage y = Rel.φ (Out.rel lane) N y ⊕ [ sub (readerR stE) ]
       endImage y = (Rel.φ (Out.rel lane) N y ⊕ˡ (sub (readerR stE) ∷ ix 1 ∷ ix 0 ∷ [])) ⊕ [ last ]
 
     -- A lane's end is never late.
@@ -809,9 +818,24 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     ... | just x  = just (R , x)
     ... | nothing = waitedOn Rs c
 
+    -- Where `each` shows the shared hot's row at `l`: a value (a mark,
+    -- the image of a plain skip) by its lane's outer skip, any other
+    -- row where the share's reader does.
+    srcAt : ℕ → Pos → Pos
+    srcAt N l = if outAt (Tab n s* ρ*s sp* N) l then (l ⊕ [ sub c₁ ]) ⊕ [ ix 0 ] else l ⊕ [ sub c₁ ]
+
     -- A source row's image, read through the shared hot.
     srcφ : ℕ → Pos → Pos
-    srcφ N k = Rel.φ (Out.rel Os) N k ⊕ [ sub c₁ ]
+    srcφ N k = srcAt N (Rel.φ (Out.rel Os) N k)
+
+    -- Two labels stripped or one, the shared hot's row again.
+    src-up : ∀ N l → up (srcAt N l) ≡ l ⊎ ups 2 (srcAt N l) ≡ l
+    src-up N l = go (outAt (Tab n s* ρ*s sp* N) l)
+      where
+        go : ∀ b → up (if b then (l ⊕ [ sub c₁ ]) ⊕ [ ix 0 ] else l ⊕ [ sub c₁ ]) ≡ l
+                 ⊎ ups 2 (if b then (l ⊕ [ sub c₁ ]) ⊕ [ ix 0 ] else l ⊕ [ sub c₁ ]) ≡ l
+        go true  = inj₂ (trans (cong up (up-⊕ (l ⊕ [ sub c₁ ]) (ix 0))) (up-⊕ l (sub c₁)))
+        go false = inj₁ (up-⊕ l (sub c₁))
 
     -- THE MERGES' MAP, given each cut's lanes.  A lane row is imaged
     -- through its lane's record at the cut, a lane's put also where
@@ -846,8 +870,8 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       Put′ : ℕ → Pos → Pos → Set
       Put′ N y l with holder (lanes N) y
       ... | just R  = Σ Pos λ l′ → Rel.Put (Out.rel (LaneRec.lane R)) N y l′
-                        × (l ≡ emitAt (l′ ⊕ [ sub (readerR (LaneRec.stE R)) ]) ⊎ l ≡ l′ ⊕ [ ix 0 ])
-      ... | nothing = (Σ Pos λ l′ → Rel.Put (Out.rel Os) N y l′ × l ≡ l′ ⊕ [ sub c₁ ]) ⊎ ((Σ _ λ e → TR (P op N) y e) × l ≡ φ′ N y)
+                        × (l ≡ l′ ⊕ [ sub (readerR (LaneRec.stE R)) ] ⊎ l ≡ l′ ⊕ [ ix 0 ])
+      ... | nothing = (Σ Pos λ l′ → Rel.Put (Out.rel Os) N y l′ × l ≡ srcAt N l′) ⊎ ((Σ _ λ e → TR (P op N) y e) × l ≡ φ′ N y)
 
       -- Few rows put on one image: a lane's put through its lane's, a
       -- source's through the source's, any other a plain row.
@@ -855,29 +879,30 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       pb-few′ N l = ks , λ {k} → go k
         where
           lk : LaneRec N → List Pos
-          lk R = proj₁ (Rel.pb-few (Out.rel (LaneRec.lane R)) N (ups 5 l)) ++ proj₁ (Rel.pb-few (Out.rel (LaneRec.lane R)) N (up l))
-          ks = L.concatMap lk (lanes N) ++ proj₁ (Rel.pb-few (Out.rel Os) N (up l)) ++ keys (P op N)
+          lk R = proj₁ (Rel.pb-few (Out.rel (LaneRec.lane R)) N (up l))
+          sk = proj₁ (Rel.pb-few (Out.rel Os) N (up l)) ++ proj₁ (Rel.pb-few (Out.rel Os) N (ups 2 l))
+          ks = L.concatMap lk (lanes N) ++ sk ++ keys (P op N)
+          lane-in : ∀ {k} R → R ∈ lanes N → ∀ {l′} → Rel.Put (Out.rel (LaneRec.lane R)) N k l′ → ∀ x → l ≡ l′ ⊕ [ x ] → k ∈ ks
+          lane-in {k} R R∈ {l′} pu x e =
+            ∈-++⁺ˡ (∈-concatMap⁺ lk (any-map (λ { refl → proj₂ (Rel.pb-few (Out.rel (LaneRec.lane R)) N (up l))
+                                                     (subst (Rel.Put (Out.rel (LaneRec.lane R)) N k) (sym (trans (cong up e) (up-⊕ l′ x))) pu) }) R∈))
           go : ∀ k → Put′ N k l → k ∈ ks
           go k pt with holder (lanes N) k in eh
-          go k (l′ , pu , inj₁ e) | just R =
-            ∈-++⁺ˡ (∈-concatMap⁺ lk (any-map (λ { refl → ∈-++⁺ˡ (proj₂ (Rel.pb-few (Out.rel (LaneRec.lane R)) N (ups 5 l))
-                                                          (subst (Rel.Put (Out.rel (LaneRec.lane R)) N k) (sym (trans (cong (ups 5) e) (emit-ups l′ _))) pu)) })
-                                               (lastWith-∈ _ (lanes N) eh)))
-          go k (l′ , pu , inj₂ e) | just R =
-            ∈-++⁺ˡ (∈-concatMap⁺ lk (any-map (λ { refl → ∈-++⁺ʳ (proj₁ (Rel.pb-few (Out.rel (LaneRec.lane R)) N (ups 5 l)))
-                                                          (proj₂ (Rel.pb-few (Out.rel (LaneRec.lane R)) N (up l))
-                                                            (subst (Rel.Put (Out.rel (LaneRec.lane R)) N k) (sym (trans (cong up e) (up-⊕ l′ _))) pu)) })
-                                               (lastWith-∈ _ (lanes N) eh)))
-          go k (inj₁ (l′ , pu , e)) | nothing =
-            ∈-++⁺ʳ (L.concatMap lk (lanes N)) (∈-++⁺ˡ (proj₂ (Rel.pb-few (Out.rel Os) N (up l)) (subst (Rel.Put (Out.rel Os) N k) (sym (trans (cong up e) (up-⊕ l′ _))) pu)))
+          go k (l′ , pu , inj₁ e) | just R = lane-in R (lastWith-∈ _ (lanes N) eh) pu _ e
+          go k (l′ , pu , inj₂ e) | just R = lane-in R (lastWith-∈ _ (lanes N) eh) pu _ e
+          go k (inj₁ (l′ , pu , e)) | nothing with src-up N l′
+          ... | inj₁ u = ∈-++⁺ʳ (L.concatMap lk (lanes N)) (∈-++⁺ˡ (∈-++⁺ˡ (proj₂ (Rel.pb-few (Out.rel Os) N (up l))
+                                                                   (subst (Rel.Put (Out.rel Os) N k) (sym (trans (cong up e) u)) pu))))
+          ... | inj₂ u = ∈-++⁺ʳ (L.concatMap lk (lanes N)) (∈-++⁺ˡ (∈-++⁺ʳ (proj₁ (Rel.pb-few (Out.rel Os) N (up l)))
+                                                                   (proj₂ (Rel.pb-few (Out.rel Os) N (ups 2 l)) (subst (Rel.Put (Out.rel Os) N k) (sym (trans (cong (ups 2) e) u)) pu))))
           go k (inj₂ ((_ , x) , _)) | nothing =
-            ∈-++⁺ʳ (L.concatMap lk (lanes N)) (∈-++⁺ʳ (proj₁ (Rel.pb-few (Out.rel Os) N (up l))) (in-keys x))
+            ∈-++⁺ʳ (L.concatMap lk (lanes N)) (∈-++⁺ʳ sk (in-keys x))
 
       -- Generous: every lane's preimages of the image stripped each way,
       -- the source's of it stripped, the markers', and the source's ends.
       bk′ : ℕ → Pos → List Pos
       bk′ N l = L.concatMap (λ R → let Rl = Out.rel (LaneRec.lane R) in
-                                     Rel.bk Rl N (ups 5 l) ++ Rel.bk Rl N (ups 4 l) ++ L.map (λ k → k ⊕ [ ix 0 ]) (Rel.bk Rl N (ups 5 l))) (lanes N)
-             ++ Rel.bk (Out.rel Os) N (up l)
-             ++ L.map (λ k → k ⊕ [ ix 0 ]) (Rel.bk (Out.rel Os) N (ups 5 l))
+                                     Rel.bk Rl N (up l) ++ Rel.bk Rl N (ups 4 l) ++ L.map (λ k → k ⊕ [ ix 0 ]) (Rel.bk Rl N (ups 5 l))) (lanes N)
+             ++ Rel.bk (Out.rel Os) N (up l) ++ Rel.bk (Out.rel Os) N (ups 2 l)
+             ++ L.map (λ k → k ⊕ [ ix 0 ]) (Rel.bk (Out.rel Os) N (ups 4 l))
              ++ endsOf (S N)

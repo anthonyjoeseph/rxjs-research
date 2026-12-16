@@ -56,7 +56,7 @@ open import simultaneous.InstEmit using (valuesOf)
 open import Function using (_⇔_)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB; PA; module Sub)
 open import denotation.Up using (up)
-open import simultaneous.TableEnv using (Ren; got-ok; pin-ok; after-ok; pin-after-ok; Linked; Aligned; EnvR; maps; lw; lw*; den; Admits; tab-func; admits-row; dbd; SameBd; same-bd; Out; wk; _⊕ˡ_)
+open import simultaneous.TableEnv using (Ren; Tab; got-ok; pin-ok; after-ok; pin-after-ok; Linked; Aligned; EnvR; maps; lw; lw*; den; Admits; tab-func; admits-row; dbd; SameBd; same-bd; Out; wk; _⊕ˡ_)
 open JoinBd using (outerB; laneB; laneH)
 
 
@@ -307,6 +307,18 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       val-img : ∀ N {k a} → oM N k (out a) → Σ (Ev (IE A)) (Cut n s* ρ*s sp* N (Rel.φ (Out.rel Os) N k))
       val-img N x = [ (λ { ((e′ , y , _) , _) → e′ , y }) , (λ { (() , _) }) ]′ (Corr.row→ (Rel.corr (Out.rel Os) N) x tt)
 
+      -- A source row's image is a descendant of the source's: past a
+      -- boundary it lies over not exactly when the source's is.
+      src-ext : ∀ N {k b} → ¬ Rel.φ (Out.rel Os) N k ⊑ b
+              → (Rel.φ (Out.rel Os) N k ≺ b → srcφ N k ≺ b) × (srcφ N k ≺ b → Rel.φ (Out.rel Os) N k ≺ b)
+      src-ext N {k} {b} no = go (outAt (Tab n s* ρ*s sp* N) o)
+        where
+          o = Rel.φ (Out.rel Os) N k
+          go : ∀ c → (o ≺ b → (if c then (o ⊕ [ sub c₁ ]) ⊕ [ ix 0 ] else o ⊕ [ sub c₁ ]) ≺ b)
+                   × ((if c then (o ⊕ [ sub c₁ ]) ⊕ [ ix 0 ] else o ⊕ [ sub c₁ ]) ≺ b → o ≺ b)
+          go true  = past-ext {o} {b} (sub c₁) (ix 0 ∷ []) no
+          go false = past-ext {o} {b} (sub c₁) [] no
+
       -- THE SOURCE'S END, read through the shared hot, which ends where the
       -- source does: below the image of an end, which lies over no mark.
       mg-o-end : ∀ N {z z* k} → Mark (BdoM N) z → Mark (BdS* N) z*
@@ -315,7 +327,7 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       mg-o-end N {z} {z*} {k} mz (b , g , bd , eq) btw x nl =
         retarget {k} {z} {z*} {srcφ N k} {φ′ N k} (mg-φ-src N x (λ ()) tt)
           (chain {k} {z} {RO.φ N k} {srcφ N k} {z*} (btw (end , x , tt , nlo))
-            (past-ext {RO.φ N k} {z*} (sub c₁) [] (off*-mark (Out.rel Os) (end , x , tt , nlo) (b , g , SameBd.from (Out.bd-pin* Os) bd , eq))))
+            (src-ext N {k} {z*} (off*-mark (Out.rel Os) (end , x , tt , nlo) (b , g , SameBd.from (Out.bd-pin* Os) bd , eq))))
         where
           module RO = Rel (Out.rel Os)
           nlo = λ l → nl (mg-late-src N x l)
@@ -336,7 +348,7 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       mg-o-btw N {z} {z*} mz mz* btw {k} (inj₁ (skip , x , _ , nl)) =
         retarget {k} {z} {z*} {srcφ N k} {φo N k} (trans (sym (mg-φ-outer N x (λ ()))) (mg-φ-src N x (λ ()) tt))
           (chain {k} {z} {RO.φ N k} {srcφ N k} {z*} (btw (skip , x , tt , nlo))
-            (past-ext {RO.φ N k} {z*} (sub c₁) [] (mg-skip-off* N mz* x nlo)))
+            (src-ext N {k} {z*} (mg-skip-off* N mz* x nlo)))
         where
           module RO = Rel (Out.rel Os)
           nlo = λ l → nl (mg-late-src N x l)
