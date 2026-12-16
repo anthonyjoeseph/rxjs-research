@@ -808,7 +808,9 @@ unlisted-connect nothing ρ s b hs hb env cs g eh p ok fr ep (Connecting.body xb
     Is = inv-⟦⟧ (annotate (elab ρ s)) env g
     IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (F (hot t))
     IF L′ = inv-⟦⟧ (elab (ext ρ) b) (hot _ ∷ env) (good-cons L′ g)
+    L : Lawful (Proper (AnnAt nothing ρ s env p))
     L = src-lawful {s = S} {F = F} Is IF p ok
+    ok₀ : Ok (Hots (hot (Proper (AnnAt nothing ρ s env p)) ∷ env)) (p ⊕ [ ix 0 ])
     ok₀ = body-ok {s = S} {F = F} Is IF p ok
 unlisted-connect (just n) ρ s b hs hb env cs g eh p ok fr ep (Connecting.body xb , _) =
   UnlConn.unl-body (just n) ρ s b hs hb env cs g eh p ok fr ep L ok₀ (early-inst [ ix 0 ] ep) xb
@@ -819,7 +821,9 @@ unlisted-connect (just n) ρ s b hs hb env cs g eh p ok fr ep (Connecting.body x
     Is = inv-approx n (annotate (elab ρ s)) env g
     IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (F (hot t))
     IF L′ = inv-approx n (elab (ext ρ) b) (hot _ ∷ env) (good-cons L′ g)
+    L : Lawful (Proper (AnnAt (just n) ρ s env p))
     L = src-lawful {s = S} {F = F} Is IF p ok
+    ok₀ : Ok (Hots (hot (Proper (AnnAt (just n) ρ s env p)) ∷ env)) (p ⊕ [ ix 0 ])
     ok₀ = body-ok {s = S} {F = F} Is IF p ok
 
 -- A CONNECT SENDS ROWS OF EVERY SORT its source and body send, its body

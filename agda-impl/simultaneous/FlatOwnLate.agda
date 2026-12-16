@@ -381,22 +381,24 @@ module OwnLate  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                 → h ⊑ (hh ⊕ [ sub e′ ]) ⊎ (hh ⊕ [ sub e′ ]) ⊑ h → Goal
         at-join {hh} {e′} bh w″ lt″ hy rec (inj₂ jh) =
           ⊥-elim (proj₂ (lane-ok B.x₀ B.ld₀) (bh-lh (end-bh eh E)) (w-map bh-lh (join (inj₁ bh) w″ lt″)) (⊑-inside jh))
-        at-join {hh} {e′} bh w″ lt″ hy rec (inj₁ hj) with ⊑-snoc hh hj
-        ... | inj₂ eq = ⊥-elim (proj₂ (lane-ok B.x₀ B.ld₀) (bh-lh (end-bh eh E)) (w-map bh-lh (join (inj₁ bh) w″ lt″))
-                                 (⊑-inside (subst ((hh ⊕ [ sub e′ ]) ⊑_) (sym eq) (⊑-refl (hh ⊕ [ sub e′ ])))))
-        ... | inj₁ ([] , eq) = at-own w″ (subst (e′ ≺_) hh≡ lt″) (subst (λ z → (z ⊕ [ sub e′ ]) ⊑ d) hh≡ hy)
-          where
-            hh≡ : hh ≡ h
-            hh≡ = trans eq (⊕-identityʳ h)
-        ... | inj₁ (_ ∷ _ , eq) =
-          chain-owned Js E xo l ns (rec hr″ (sub-before w″ lt″ hy (Lawful.real L₃ σd))) (lane-own-done-h B.x₀ B.ld₀ Js E hr″ (p-sub B.x₀ B.ld₀) w″ lt″ hy rs₀ B.ld₀ nx₀)
-            lb σwb rwb mw j ax ab yjs th py xw
+        at-join {hh} {e′} bh w″ lt″ hy rec (inj₁ hj) = snoc-at (⊑-snoc hh hj)
           where
             hhd : hh ⊑ d
             hhd = ⊑-trans {hh} (⊑-snoc⁺ hh) hy
 
-            hr″ : HeldRow eh p h
-            hr″ = held-row Js E bh eq (λ x → nx₀ (exI-root (sym (rt hhd)) x)) (λ ci ch → ⊥-elim (past-under j ab py yjd ci (⊑-trans ch hhd)))
+            snoc-at : h ⊑ hh ⊎ h ≡ hh ⊕ [ sub e′ ] → Goal
+            snoc-at (inj₂ eq) = ⊥-elim (proj₂ (lane-ok B.x₀ B.ld₀) (bh-lh (end-bh eh E)) (w-map bh-lh (join (inj₁ bh) w″ lt″))
+                                  (⊑-inside (subst ((hh ⊕ [ sub e′ ]) ⊑_) (sym eq) (⊑-refl (hh ⊕ [ sub e′ ])))))
+            snoc-at (inj₁ ([] , eq)) = at-own w″ (subst (e′ ≺_) hh≡ lt″) (subst (λ z → (z ⊕ [ sub e′ ]) ⊑ d) hh≡ hy)
+              where
+                hh≡ : hh ≡ h
+                hh≡ = trans eq (⊕-identityʳ h)
+            snoc-at (inj₁ (_ ∷ _ , eq)) =
+              chain-owned Js E xo l ns (rec hr″ (sub-before w″ lt″ hy (Lawful.real L₃ σd))) (lane-own-done-h B.x₀ B.ld₀ Js E hr″ (p-sub B.x₀ B.ld₀) w″ lt″ hy rs₀ B.ld₀ nx₀)
+                lb σwb rwb mw j ax ab yjs th py xw
+              where
+                hr″ : HeldRow eh p h
+                hr″ = held-row Js E bh eq (λ x → nx₀ (exI-root (sym (rt hhd)) x)) (λ ci ch → ⊥-elim (past-under j ab py yjd ci (⊑-trans ch hhd)))
 
     -- A LANE SUBSCRIBED IN ITS WORLD BEFORE A JOIN OF A HELD ROW, BEGUN
     -- BELOW A ROW OF A BINDER THAT BEGAN THE INSTANT PAST THE FLATMAP'S

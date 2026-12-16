@@ -317,11 +317,12 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
 
       -- Past the mark, the scan counts (`mark-past`).
       past-mark : ∀ {z n e″} → (z , e″) ∈ rx₀ → M z (out (odx n)) → ⊥
-      past-mark {z} {n} i mz with ∈-∃++ i
-      ... | ra , rb , eqr with InvAt.func I-M (proj₁ (run-row∈ mx (∈-++⁺ˡ i))) mz
-      ...   | refl = mark-past mb ry kp yq nu ra rb r₁
-                       (subst (λ r → Met M ((r ++ r₁) ++ (q , end) ∷ r₂)) eqr (subst (λ v → Met M ((rx₀ ++ r₁) ++ (q , v) ∷ r₂)) e₀≡ mt))
-                       (e , subst ((yb ⊕ [ sub OS.J ] , e) ∈_) eqr ybi) (subst (λ r → tot (St r) ≡ 0) eqr t0)
+      past-mark {z} {n} i mz =
+        ∈-∃++ i |>′ λ (ra , rb , eqr₀) →
+        let eqr = trans eqr₀ (cong (λ v → ra ++ (z , v) ∷ rb) (InvAt.func I-M (proj₁ (run-row∈ mx (∈-++⁺ˡ i))) mz))
+        in mark-past mb ry kp yq nu ra rb r₁
+             (subst (λ r → Met M ((r ++ r₁) ++ (q , end) ∷ r₂)) eqr (subst (λ v → Met M ((rx₀ ++ r₁) ++ (q , v) ∷ r₂)) e₀≡ mt))
+             (e , subst ((yb ⊕ [ sub OS.J ] , e) ∈_) eqr ybi) (subst (λ r → tot (St r) ≡ 0) eqr t0)
 
       -- Ahead of the mark, the outer counts it.
       before-mark : ∀ a₁ b₁ {z n e″} → r₁ ≡ a₁ ++ (z , e″) ∷ b₁ → e″ ≡ out (odx n) → M z (out (odx n)) → ⊥
@@ -391,20 +392,31 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
 
   module K = Kids (ok-step p₀₀ ok₂) I-RO
 
+  -- Two lanes at one `ix 1` are of one value.
+  lane-eq : ∀ {Q Q″ a a″} (xo : RO Q (out a)) (x″ : RO Q″ (out a″)) → Q ≡ Q″ → Q″ ≡ Q × a″ ≡ a
+  lane-eq xo x″ refl = refl , out-inj (InvAt.func I-RO x″ xo)
+
+  lane-same : ∀ {Q Q″ a a″} (xo : RO Q (out a)) (x″ : RO Q″ (out a″)) {R : Set}
+            → (Nl.¬ (Q ⊕ [ ix 1 ]) ≡ (Q″ ⊕ [ ix 1 ]) → ⊥) → Nl.Dec ((Q ⊕ [ ix 1 ]) ≡ (Q″ ⊕ [ ix 1 ]))
+            → (Q″ ≡ Q × a″ ≡ a) ⊎ R
+  lane-same _ _ k (Nl.no ne′) = ⊥-elim (k ne′)
+  lane-same {Q} {Q″} xo x″ k (Nl.yes e) = inj₁ (lane-eq xo x″ (⊕-injˡ Q Q″ e))
+
   -- A LANE'S ROW UNDER AN ENDED LANE'S WORLD IS OF THAT LANE'S VALUE, OR
   -- OF A LANE SUBSCRIBED UNDER ITS END: lanes at their values' `ix 1` are
   -- apart, and a bounded merge queues the rest at ends.
   lane-or-past : ∀ {Q a c} (xo : RO Q (out a)) (le : RV.Lane op Q a c end) → ∀ {w} → W⁼ LH (sub-at xo le) w
                → ∀ {Q″ a″ k e} (x″ : RO Q″ (out a″)) (l″ : RV.Lane op Q″ a″ k e) → Nl.¬ e ≡ end → w ⊑ k
                → (Q″ ≡ Q × a″ ≡ a) ⊎ W⁼ LH (c ⊕ [ ix 1 ]) (sub-at x″ l″)
-  lane-or-past {Q} xo le v {Q″} {k = k} x″ l″ ne wk with sub-at x″ l″ ≟ᵖ (Q″ ⊕ [ ix 1 ]) | sub-at xo le ≟ᵖ (Q ⊕ [ ix 1 ])
-  ... | Nl.no n″  | _        = CH.under-ended op (proj₂ (CH.bounded op x″ l″ n″)) xo le x″ l″ ne v wk
-  ... | Nl.yes _  | Nl.no n₀ = CH.under-ended op (proj₂ (CH.bounded op xo le n₀)) xo le x″ l″ ne v wk
-  ... | Nl.yes y″ | Nl.yes y₀ with (Q ⊕ [ ix 1 ]) ≟ᵖ (Q″ ⊕ [ ix 1 ])
-  ...   | Nl.no ne′ = ⊥-elim (K.kid-lane xo plain-ix (subst (λ s′ → W⁼ LH s′ _) y₀ v) x″
-                        (subst (λ s′ → W LH s′ k) y″ (lane-w x″ l″)) ne′ wk)
-  ...   | Nl.yes e with ⊕-injˡ Q Q″ e
-  ...     | refl = inj₁ (refl , out-inj (InvAt.func I-RO x″ xo))
+  lane-or-past {Q} {a} {c} xo le v {Q″} {a″} {k} x″ l″ ne wk =
+    at (sub-at x″ l″ ≟ᵖ (Q″ ⊕ [ ix 1 ])) (sub-at xo le ≟ᵖ (Q ⊕ [ ix 1 ]))
+    where
+      at : Nl.Dec (sub-at x″ l″ ≡ Q″ ⊕ [ ix 1 ]) → Nl.Dec (sub-at xo le ≡ Q ⊕ [ ix 1 ])
+         → (Q″ ≡ Q × a″ ≡ a) ⊎ W⁼ LH (c ⊕ [ ix 1 ]) (sub-at x″ l″)
+      at (Nl.no n″)  _          = CH.under-ended op (proj₂ (CH.bounded op x″ l″ n″)) xo le x″ l″ ne v wk
+      at (Nl.yes _)  (Nl.no n₀) = CH.under-ended op (proj₂ (CH.bounded op xo le n₀)) xo le x″ l″ ne v wk
+      at (Nl.yes y″) (Nl.yes y₀) = lane-same xo x″ (λ ne′ → K.kid-lane xo plain-ix (subst (λ s′ → W⁼ LH s′ _) y₀ v) x″
+                                     (subst (λ s′ → W LH s′ k) y″ (lane-w x″ l″)) ne′ wk) ((Q ⊕ [ ix 1 ]) ≟ᵖ (Q″ ⊕ [ ix 1 ]))
 
   -- The cut of a list past one of its rows.
   split-past : ∀ {X : Set} (xs ys pre : List X) {c post} → xs ++ ys ≡ pre ++ c ∷ post
@@ -422,13 +434,15 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- leaves its routes held to it (`last-held`). Any later `laneDone` would
   -- lie under the lane's reading, so be the lane's own (`done-one`) or a
   -- lane's subscribed past the real flatMap's end.
-  done-kept : ∀ {Q a′ w₀ kd n} (xo : RO Q (out a′)) → RV.Lane op Q a′ (w₀ ⊕ [ ix 0 ]) (out (instEmit (mark (laneDone kd)) n))
-            → RV.Lane op Q a′ (w₀ ⊕ [ last ]) end → σ₃ (w₀ ⊕ [ last ]) end → σ₃ (w₀ ⊕ [ ix 0 ]) (out (instEmit (mark (laneDone kd)) n))
-            → M ((w₀ ⊕ [ ix 0 ]) ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , instEmit (mark (laneDone kd)) n))))
-            → ∀ {Y} (Js : Y ∈ Γ) {h} (F : Foot Js h) → (Foot.Z F) ⊑ w₀ → ∀ {q} → (w₀ ⊕ [ last ]) ⊑ q → M q end
-            → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q → KeptAt ((w₀ ⊕ [ ix 0 ]) ⊕ [ sub LS.J ]) q
-  done-kept {Q} {a′} {w₀} {kd₀} {n₀} xo ld le σc σd md Js F hz {q} qw mq nx rx₀ {rest} mx (e , di) {e₀} qi _ _ t0 with ∈-∃++ qi
-  ... | r₁′ , r₂′ , refl =
+  -- The body of `done-kept`, with the source's end located.
+  done-at : ∀ {Q a′ w₀ kd n} (xo : RO Q (out a′)) → RV.Lane op Q a′ (w₀ ⊕ [ ix 0 ]) (out (instEmit (mark (laneDone kd)) n))
+          → RV.Lane op Q a′ (w₀ ⊕ [ last ]) end → σ₃ (w₀ ⊕ [ last ]) end → σ₃ (w₀ ⊕ [ ix 0 ]) (out (instEmit (mark (laneDone kd)) n))
+          → M ((w₀ ⊕ [ ix 0 ]) ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , instEmit (mark (laneDone kd)) n))))
+          → ∀ {Y} (Js : Y ∈ Γ) {h} (F : Foot Js h) → (Foot.Z F) ⊑ w₀ → ∀ {q} → (w₀ ⊕ [ last ]) ⊑ q → M q end
+          → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q
+          → ∀ rx₀ r₁′ r₂′ {e₀} → Met M (rx₀ ++ r₁′ ++ (q , e₀) ∷ r₂′) → (Σ _ λ e → ((w₀ ⊕ [ ix 0 ]) ⊕ [ sub LS.J ] , e) ∈ rx₀)
+          → tot (St rx₀) ≡ 0 → ⊥
+  done-at {Q} {a′} {w₀} {kd₀} {n₀} xo ld le σc σd md Js F hz {q} qw mq nx rx₀ r₁′ r₂′ {e₀} mx (e , di) t0 =
     [ (λ (us , eq) → Foot.off F us (subst (Z ⊑_) eq hq))
     , (λ nn → nn λ (z , _ , mz , zq) → at-mark mz zq) ]′ (done-before-end mq)
     where
@@ -559,6 +573,14 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
               place-b (inj₂ (there i)) =
                 last-of a mt₂ nu (Any.map (λ eq → subst Turn eq (subst (λ v → Turn (d , v)) (sym ed) t-done)) i) (with-last i)
 
+
+  done-kept : ∀ {Q a′ w₀ kd n} (xo : RO Q (out a′)) → RV.Lane op Q a′ (w₀ ⊕ [ ix 0 ]) (out (instEmit (mark (laneDone kd)) n))
+            → RV.Lane op Q a′ (w₀ ⊕ [ last ]) end → σ₃ (w₀ ⊕ [ last ]) end → σ₃ (w₀ ⊕ [ ix 0 ]) (out (instEmit (mark (laneDone kd)) n))
+            → M ((w₀ ⊕ [ ix 0 ]) ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , instEmit (mark (laneDone kd)) n))))
+            → ∀ {Y} (Js : Y ∈ Γ) {h} (F : Foot Js h) → (Foot.Z F) ⊑ w₀ → ∀ {q} → (w₀ ⊕ [ last ]) ⊑ q → M q end
+            → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) q → KeptAt ((w₀ ⊕ [ ix 0 ]) ⊕ [ sub LS.J ]) q
+  done-kept xo ld le σc σd md Js F hz qw mq nx rx₀ mx bi qi _ _ t0 with ∈-∃++ qi
+  ... | r₁′ , r₂′ , refl = done-at xo ld le σc σd md Js F hz qw mq nx rx₀ r₁′ r₂′ mx bi t0
 
   -- THE SCAN'S SOURCE, ENDING UNDER A READING OF THE OUTER'S END UNDER A
   -- JOIN OF A BINDER'S END in the flatMap's own instant, FOLLOWS A
