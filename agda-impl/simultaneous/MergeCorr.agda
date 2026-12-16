@@ -103,7 +103,8 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+  module F = Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+  open F
   module LC = LaneCorr n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
   -- The share's reader and the lanes' flatMap begin in one instant.
@@ -122,9 +123,6 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     Lns N = L.map (valRec N) (valsAt N)
 
     open Tabs (mergeᶠ nothing) Lns public
-
-    Pm : ℕ → Maybe (Tb.Listed B)
-    Pm = Pd (mergeᶠ nothing)
 
     module RO = Rel (Out.rel Os)
     module CO (N : ℕ) = Corr (RO.corr N)
@@ -149,10 +147,10 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     module MJ* = MergeJ oM* LM*
 
     -- The merge's rows are its join's, the image's its elaborated join's.
-    j→ : ∀ {N k e} → TR (Pm N) k e → MJ.Jc N k e
+    j→ : ∀ {N k e} → TR (Pd (mergeᶠ nothing) N) k e → MJ.Jc N k e
     j→ {N} x = merge-tr→ n f s uρ p (pd-sub {mergeᶠ nothing} {N} x)
 
-    j← : ∀ {N k e} → MJ.Jc N k e → Unpinned e → TR (Pm N) k e
+    j← : ∀ {N k e} → MJ.Jc N k e → Unpinned e → TR (Pd (mergeᶠ nothing) N) k e
     j← {N} j un = pd-keep {mergeᶠ nothing} {N} (merge-tr← n f s uρ p j) un
 
     j*→ : ∀ {N l e} → TR (Q′ N) l e → MJ*.Jc N l e
@@ -167,21 +165,21 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
     MHomed : ℕ → Pos → Set
     MHomed N k = instantOf k ≡ instantOf p
-               ⊎ Σ Pos λ k₀ → Σ (Ev B) λ e₀ → TR (Pm N) k₀ e₀ × Unpinned e₀ × ¬ Late′ N k₀ × MImaged N k₀ e₀ × k₀ ≺ k × instantOf k₀ ≡ instantOf k
+               ⊎ Σ Pos λ k₀ → Σ (Ev B) λ e₀ → TR (Pd (mergeᶠ nothing) N) k₀ e₀ × Unpinned e₀ × ¬ Late′ N k₀ × MImaged N k₀ e₀ × k₀ ≺ k × instantOf k₀ ≡ instantOf k
 
     MPutAt : ℕ → Pos → Set
     MPutAt N k = (Σ Pos λ l → Σ (Ev (IE B)) λ e′ → TR (Q′ N) l e′ × Put′ N k l) × MHomed N k
 
     MLeads : ℕ → Pos → Set
-    MLeads N k = ∀ {k′ e′} → TR (Pm N) k′ e′ → Unpinned e′ → instantOf k′ ≡ instantOf k → k ≼ k′
+    MLeads N k = ∀ {k′ e′} → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e′ → instantOf k′ ≡ instantOf k → k ≼ k′
 
     MPinAt : ℕ → Pos → Pos → Set
     MPinAt N k r = (Σ Pos λ l → Σ Pos λ p′ → TR (Q′ N) l (pin p′) × Put′ N k l
-                     × (∀ {k₀ a} → TR (Pm N) k₀ (out a) → φ′ N k₀ ≺ p′ → k₀ ≺ r)) × MHomed N k
+                     × (∀ {k₀ a} → TR (Pd (mergeᶠ nothing) N) k₀ (out a) → φ′ N k₀ ≺ p′ → k₀ ≺ r)) × MHomed N k
 
     MPlace : ℕ → Pos → Set
     MPlace N m = instantOf m ≡ instantOf c₁
-               ⊎ Σ Pos λ k → Σ (Ev B) λ e → TR (Pm N) k e × Unpinned e × ¬ Late′ N k × MImaged N k e × (φ′ N k ≼ m ⊎ MLeads N k) × instantOf (φ′ N k) ≡ instantOf m
+               ⊎ Σ Pos λ k → Σ (Ev B) λ e → TR (Pd (mergeᶠ nothing) N) k e × Unpinned e × ¬ Late′ N k × MImaged N k e × (φ′ N k ≼ m ⊎ MLeads N k) × instantOf (φ′ N k) ≡ instantOf m
 
     ----------------------------------------------------------------------
     -- THE MERGE'S ROWS BY PART: a value runs the lane the merge's lanes
@@ -250,7 +248,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     lane-end-late {N} xo y lt l = nl-ev (lane-corr (RC N xo)) y (λ ()) (lane-late→ xo y lt l)
 
     -- A source's pin is no merge row.
-    no-opin : ∀ {N k r} → TR (Pm N) k (pin r) → oM N k (pin r) → ⊥
+    no-opin : ∀ {N k r} → TR (Pd (mergeᶠ nothing) N) k (pin r) → oM N k (pin r) → ⊥
     no-opin {N} x x₀ = unpin-pin (srcPins N) (P (mergeᶠ nothing) N) x (src-pk← x₀)
 
     -- Two source rows, the first before: the first is no prefix of the
@@ -377,7 +375,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
     -- A merge row with its image.
     MRow : ℕ → Pos → Set
-    MRow N k = Σ (Ev B) λ e → TR (Pm N) k e × Unpinned e × ¬ Late′ N k × MImaged N k e
+    MRow N k = Σ (Ev B) λ e → TR (Pd (mergeᶠ nothing) N) k e × Unpinned e × ¬ Late′ N k × MImaged N k e
 
     -- A source row's: a skip itself, an end the merge's end or pass.
     src-merge : ∀ N {k e} → oM N k e → (∀ {a} → ¬ e ≡ out a) → Unpinned e → ¬ RO.Late N k → CO.Imaged N k e → MRow N k
@@ -512,32 +510,32 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     held-apart {N} xo y ly (inj₂ (_ , _ , xo′ , refl)) = nj (trans (sym (mg-mark-unheld N xo′)) (mg-holder N xo y ly))
 
     -- The merge's pins are its lanes'.
-    pin-not-j : ∀ {N k r} → TR (Pm N) k (pin r) → OuterAt N k → MJ.Jc N k (pin r) → ⊥
+    pin-not-j : ∀ {N k r} → TR (Pd (mergeᶠ nothing) N) k (pin r) → OuterAt N k → MJ.Jc N k (pin r) → ⊥
     pin-not-j x o (Joining.opin x₀)                = no-opin x x₀
     pin-not-j x o (Joining.lane xo _ (y , ly) _ _) = held-apart xo y ly o
     pin-not-j x o (Joining.left xo _ (y , ly) _ _) = held-apart xo y ly o
     pin-not-j x o (Joining.run () _)
 
-    pin-not-outer : ∀ {N k r} → TR (Pm N) k (pin r) → OuterAt N k → ⊥
+    pin-not-outer : ∀ {N k r} → TR (Pd (mergeᶠ nothing) N) k (pin r) → OuterAt N k → ⊥
     pin-not-outer x o = pin-not-j x o (j→ x)
 
     ----------------------------------------------------------------------
     -- THE PARTS' ORDER AMONG THEMSELVES: the outer's two kinds of row, and
     -- rows of different parts.
     postulate
-      mono-o : ∀ N {k k′ e e′} → TR (Pm N) k e → TR (Pm N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′ → k ≺ k′
+      mono-o : ∀ N {k k′ e e′} → TR (Pd (mergeᶠ nothing) N) k e → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′ → k ≺ k′
              → OuterAt N k → OuterAt N k′ → φ′ N k ≺ φ′ N k′
-      mono-x : ∀ N {k k′ e e′} → TR (Pm N) k e → TR (Pm N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′ → k ≺ k′
+      mono-x : ∀ N {k k′ e e′} → TR (Pd (mergeᶠ nothing) N) k e → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′ → k ≺ k′
              → Apart N k k′ → φ′ N k ≺ φ′ N k′
-      inst-o : ∀ N {k k′ e e′} → TR (Pm N) k e → TR (Pm N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′
+      inst-o : ∀ N {k k′ e e′} → TR (Pd (mergeᶠ nothing) N) k e → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′
              → OuterAt N k → OuterAt N k′ → (instantOf (φ′ N k) ≡ instantOf (φ′ N k′) ⇔ instantOf k ≡ instantOf k′)
-      inst-x : ∀ N {k k′ e e′} → TR (Pm N) k e → TR (Pm N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′
+      inst-x : ∀ N {k k′ e e′} → TR (Pd (mergeᶠ nothing) N) k e → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′
              → Apart N k k′ → (instantOf (φ′ N k) ≡ instantOf (φ′ N k′) ⇔ instantOf k ≡ instantOf k′)
-      put-before-o : ∀ N {k l k′ e′} → TR (Pm N) k skip → Put′ N k l → TR (Pm N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′
+      put-before-o : ∀ N {k l k′ e′} → TR (Pd (mergeᶠ nothing) N) k skip → Put′ N k l → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′
                    → OuterAt N k → OuterAt N k′ → l ≼ φ′ N k′
-      put-before-x : ∀ N {k l k′ e′} → TR (Pm N) k skip → Put′ N k l → TR (Pm N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′
+      put-before-x : ∀ N {k l k′ e′} → TR (Pd (mergeᶠ nothing) N) k skip → Put′ N k l → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′
                    → Apart N k k′ → l ≼ φ′ N k′
-      pin-before-x : ∀ N {k r l k′ e′} → TR (Pm N) k (pin r) → Put′ N k l → TR (Pm N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′
+      pin-before-x : ∀ N {k r l k′ e′} → TR (Pd (mergeᶠ nothing) N) k (pin r) → Put′ N k l → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′
                    → Apart N k k′ → l ≼ φ′ N k′
       -- a lane row's image is in the image's first instant exactly when
       -- the row is in the merge's
@@ -560,7 +558,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     -- A LANE PAST ITS END, the merge still live there.
     postulate
       pin-past-end : ∀ N {q a k r c} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k (pin r) → (q ⊕ [ ix 1 ]) ≺ k
-                   → LM a (q ⊕ [ ix 1 ]) N c end → c ≺ k → Live (TR (Pm N)) k → MPinAt N k r
+                   → LM a (q ⊕ [ ix 1 ]) N c end → c ≺ k → Live (TR (Pd (mergeᶠ nothing) N)) k → MPinAt N k r
       place-past-end : ∀ N {q a m e* c} (xo : oM N q (out a)) → LM* a (st* N q) N m e* → LM* a (st* N q) N c end → c ≺ m
                      → Live (TR (Q′ N)) m → MPlace N m
 
@@ -595,7 +593,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     row-j N (Joining.rpass () _ _) un
     row-j N (Joining.rhand () _) un
 
-    row→′ : ∀ N {k e} → TR (Pm N) k e → Unpinned e → (MImaged N k e × ¬ Late′ N k) ⊎ (e ≡ skip × MPutAt N k)
+    row→′ : ∀ N {k e} → TR (Pd (mergeᶠ nothing) N) k e → Unpinned e → (MImaged N k e × ¬ Late′ N k) ⊎ (e ≡ skip × MPutAt N k)
     row→′ N x un = row-j N (j→ x) un
 
     late-lane : ∀ N {q a k e} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e → (q ⊕ [ ix 1 ]) ≺ k
@@ -618,7 +616,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     late-j N l (Joining.rpass () _ _)
     late-j N l (Joining.rhand () _)
 
-    late-put′ : ∀ N {k e} → Late′ N k → TR (Pm N) k e → e ≡ skip × MPutAt N k
+    late-put′ : ∀ N {k e} → Late′ N k → TR (Pd (mergeᶠ nothing) N) k e → e ≡ skip × MPutAt N k
     late-put′ N l x = late-j N l (j→ x)
 
     -- A lane pin's connect bounds the values imaged before its elaborated
@@ -644,7 +642,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     pin-bound : ∀ N {q a k r l p′} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k (pin r) → (q ⊕ [ ix 1 ]) ≺ k
               → LM* a (st* N q) N l (pin p′) → lPut (RC N xo) k l
               → (∀ {k₀ b} → LM a (q ⊕ [ ix 1 ]) N k₀ (out b) → lφ (RC N xo) k₀ ≺ p′ → k₀ ≺ r)
-              → ∀ {k₀ b} → TR (Pm N) k₀ (out b) → φ′ N k₀ ≺ p′ → k₀ ≺ r
+              → ∀ {k₀ b} → TR (Pd (mergeᶠ nothing) N) k₀ (out b) → φ′ N k₀ ≺ p′ → k₀ ≺ r
     pin-bound N xo y ly y* pu bd x₀ lt = bound-j N xo y ly y* pu bd (j→ x₀) lt
 
     pin-at : ∀ N {q a k r} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k (pin r) → (q ⊕ [ ix 1 ]) ≺ k
@@ -653,25 +651,25 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       (l , p′ , lane-row* N xo y* tt , lane-put← xo y ly pu , pin-bound N xo y ly y* pu bd) , homed-lane N xo y ly h
 
     pin-live : ∀ N {q a k r} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k (pin r) → (q ⊕ [ ix 1 ]) ≺ k
-             → Live (TR (Pm N)) k → Live (LM a (q ⊕ [ ix 1 ]) N) k ⊎ (Σ Pos λ c → LM a (q ⊕ [ ix 1 ]) N c end × c ≺ k)
+             → Live (TR (Pd (mergeᶠ nothing) N)) k → Live (LM a (q ⊕ [ ix 1 ]) N) k ⊎ (Σ Pos λ c → LM a (q ⊕ [ ix 1 ]) N c end × c ≺ k)
              → MPinAt N k r
     pin-live N xo y ly lv (inj₁ lv′)           = pin-at N xo y ly (Corr.pin→ (lane-corr (RC N xo)) y lv′)
     pin-live N xo y ly lv (inj₂ (c , yc , ck)) = pin-past-end N xo y ly yc ck lv
 
     pin-lane : ∀ N {q a k r} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k (pin r) → (q ⊕ [ ix 1 ]) ≺ k
-             → Live (TR (Pm N)) k → MPinAt N k r
+             → Live (TR (Pd (mergeᶠ nothing) N)) k → MPinAt N k r
     pin-lane N {k = k} xo y ly lv = pin-live N xo y ly lv (live? (LaneRec.tab (RC N xo)) k)
 
-    pin-j : ∀ N {k r} → TR (Pm N) k (pin r) → Live (TR (Pm N)) k → MJ.Jc N k (pin r) → MPinAt N k r
+    pin-j : ∀ N {k r} → TR (Pd (mergeᶠ nothing) N) k (pin r) → Live (TR (Pd (mergeᶠ nothing) N)) k → MJ.Jc N k (pin r) → MPinAt N k r
     pin-j N x lv (Joining.opin x₀)                = ⊥-elim (no-opin x x₀)
     pin-j N x lv (Joining.lane xo _ (y , ly) _ _) = pin-lane N xo y ly lv
     pin-j N x lv (Joining.left xo _ (y , ly) _ _) = pin-lane N xo y ly lv
     pin-j N x lv (Joining.run () _)
 
-    pin→′ : ∀ N {k r} → TR (Pm N) k (pin r) → Live (TR (Pm N)) k → MPinAt N k r
+    pin→′ : ∀ N {k r} → TR (Pd (mergeᶠ nothing) N) k (pin r) → Live (TR (Pd (mergeᶠ nothing) N)) k → MPinAt N k r
     pin→′ N x lv = pin-j N x lv (j→ x)
 
-    put-pair : ∀ N {k l k′ e′} → TR (Pm N) k skip → Put′ N k l → TR (Pm N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′
+    put-pair : ∀ N {k l k′ e′} → TR (Pd (mergeᶠ nothing) N) k skip → Put′ N k l → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′
              → Pair N k k′ skip e′ → l ≼ φ′ N k′
     put-pair N {l = l} x pl x′ un′ nl′ lt (same xo y ly ee y′ ly′ ee′) =
       subst (l ≼_) (sym (lane-φ xo y′ ly′))
@@ -680,10 +678,10 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     put-pair N x pl x′ un′ nl′ lt (outer o o′) = put-before-o N x pl x′ un′ nl′ lt o o′
     put-pair N x pl x′ un′ nl′ lt (apart ap)   = put-before-x N x pl x′ un′ nl′ lt ap
 
-    put-before′ : ∀ N {k l k′ e′} → TR (Pm N) k skip → Put′ N k l → TR (Pm N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′ → l ≼ φ′ N k′
+    put-before′ : ∀ N {k l k′ e′} → TR (Pd (mergeᶠ nothing) N) k skip → Put′ N k l → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′ → l ≼ φ′ N k′
     put-before′ N x pl x′ un′ nl′ lt = put-pair N x pl x′ un′ nl′ lt (pair (part (j→ x)) (part (j→ x′)))
 
-    pin-pair : ∀ N {k r l k′ e′} → TR (Pm N) k (pin r) → Put′ N k l → TR (Pm N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′
+    pin-pair : ∀ N {k r l k′ e′} → TR (Pd (mergeᶠ nothing) N) k (pin r) → Put′ N k l → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′
              → Pair N k k′ (pin r) e′ → l ≼ φ′ N k′
     pin-pair N {l = l} x pl x′ un′ nl′ lt (same xo y ly ee y′ ly′ ee′) =
       subst (l ≼_) (sym (lane-φ xo y′ ly′))
@@ -692,12 +690,12 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     pin-pair N x pl x′ un′ nl′ lt (outer o _) = ⊥-elim (pin-not-outer x o)
     pin-pair N x pl x′ un′ nl′ lt (apart ap)  = pin-before-x N x pl x′ un′ nl′ lt ap
 
-    pin-before′ : ∀ N {k r l k′ e′} → TR (Pm N) k (pin r) → Put′ N k l → TR (Pm N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′ → l ≼ φ′ N k′
+    pin-before′ : ∀ N {k r l k′ e′} → TR (Pd (mergeᶠ nothing) N) k (pin r) → Put′ N k l → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′ → l ≼ φ′ N k′
     pin-before′ N x pl x′ un′ nl′ lt = pin-pair N x pl x′ un′ nl′ lt (pair (part (j→ x)) (part (j→ x′)))
 
     -- What an elaborated row shows, read back to the merge.
     Back : ℕ → Pos → Ev (IE B) → Set
-    Back N l e′ = Σ Pos λ k → Σ (Ev B) λ e → l ≡ φ′ N k × TR (Pm N) k e × Unpinned e × ¬ Late′ N k × Matches e e′
+    Back N l e′ = Σ Pos λ k → Σ (Ev B) λ e → l ≡ φ′ N k × TR (Pd (mergeᶠ nothing) N) k e × Unpinned e × ¬ Late′ N k × Matches e e′
 
     LaneOf : ℕ → Pos → Ev (IE B) → Set
     LaneOf N l e′ = Σ Pos λ q → Σ A λ a → Σ (oM N q (out a)) λ _ → LM* a (st* N q) N l e′
@@ -820,7 +818,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     place′ : ∀ N {m e′} → TR (Q′ N) m e′ → Live (TR (Q′ N)) m → MPlace N m
     place′ N y lv = place-j N lv (j*→ y)
 
-    mono-pair : ∀ N {k k′ e e′} → TR (Pm N) k e → TR (Pm N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′ → k ≺ k′
+    mono-pair : ∀ N {k k′ e e′} → TR (Pd (mergeᶠ nothing) N) k e → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′ → k ≺ k′
               → Pair N k k′ e e′ → φ′ N k ≺ φ′ N k′
     mono-pair N x x′ un un′ nl nl′ lt (same xo y ly ee y′ ly′ ee′) =
       subst₂ _≺_ (sym (lane-φ xo y ly)) (sym (lane-φ xo y′ ly′))
@@ -828,10 +826,10 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     mono-pair N x x′ un un′ nl nl′ lt (outer o o′) = mono-o N x x′ un un′ nl nl′ lt o o′
     mono-pair N x x′ un un′ nl nl′ lt (apart ap)   = mono-x N x x′ un un′ nl nl′ lt ap
 
-    mono′ : ∀ N {k k′ e e′} → TR (Pm N) k e → TR (Pm N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′ → k ≺ k′ → φ′ N k ≺ φ′ N k′
+    mono′ : ∀ N {k k′ e e′} → TR (Pd (mergeᶠ nothing) N) k e → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′ → k ≺ k′ → φ′ N k ≺ φ′ N k′
     mono′ N x x′ un un′ nl nl′ lt = mono-pair N x x′ un un′ nl nl′ lt (pair (part (j→ x)) (part (j→ x′)))
 
-    inst-pair : ∀ N {k k′ e e′} → TR (Pm N) k e → TR (Pm N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′
+    inst-pair : ∀ N {k k′ e e′} → TR (Pd (mergeᶠ nothing) N) k e → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′
               → Pair N k k′ e e′ → (instantOf (φ′ N k) ≡ instantOf (φ′ N k′) ⇔ instantOf k ≡ instantOf k′)
     inst-pair N x x′ un un′ nl nl′ (same xo y ly ee y′ ly′ ee′) =
       ⇔-subst (cong instantOf (sym (lane-φ xo y ly))) (cong instantOf (sym (lane-φ xo y′ ly′))) refl refl
@@ -839,7 +837,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     inst-pair N x x′ un un′ nl nl′ (outer o o′) = inst-o N x x′ un un′ nl nl′ o o′
     inst-pair N x x′ un un′ nl nl′ (apart ap)   = inst-x N x x′ un un′ nl nl′ ap
 
-    inst′ : ∀ N {k k′ e e′} → TR (Pm N) k e → TR (Pm N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′
+    inst′ : ∀ N {k k′ e e′} → TR (Pd (mergeᶠ nothing) N) k e → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′
           → (instantOf (φ′ N k) ≡ instantOf (φ′ N k′) ⇔ instantOf k ≡ instantOf k′)
     inst′ N x x′ un un′ nl nl′ = inst-pair N x x′ un un′ nl nl′ (pair (part (j→ x)) (part (j→ x′)))
 
@@ -854,10 +852,10 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     home-part N un nl (plane xo y ly ee) =
       ⇔-subst (cong instantOf (sym (lane-φ xo y ly))) refl refl refl (home-lane N xo y ly (unp₀ ee un) (lane-nl xo y ly nl))
 
-    home′ : ∀ N {k e} → TR (Pm N) k e → Unpinned e → ¬ Late′ N k → (instantOf (φ′ N k) ≡ instantOf c₁ ⇔ instantOf k ≡ instantOf p)
+    home′ : ∀ N {k e} → TR (Pd (mergeᶠ nothing) N) k e → Unpinned e → ¬ Late′ N k → (instantOf (φ′ N k) ≡ instantOf c₁ ⇔ instantOf k ≡ instantOf p)
     home′ N x un nl = home-part N un nl (part (j→ x))
 
-    mg-corr : ∀ N → Corr {B} p c₁ (φ′ N) (Put′ N) (Late′ N) (TR (Pm N)) (TR (Q′ N))
+    mg-corr : ∀ N → Corr {B} p c₁ (φ′ N) (Put′ N) (Late′ N) (TR (Pd (mergeᶠ nothing) N)) (TR (Q′ N))
     mg-corr N = record
       { row→ = row→′ N ; late-put = late-put′ N ; pin→ = pin→′ N ; put-before = put-before′ N ; pin-before = pin-before′ N
       ; shown← = shown←′ N ; place = place′ N ; mono = mono′ N ; inst = inst′ N ; home = home′ N }
