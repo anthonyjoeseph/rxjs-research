@@ -29,14 +29,18 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 #### THE MERGE'S PARTS IN ORDER
 
 Two merge rows of different parts (`MergeCorr.Over.Apart`) order,
-share instants and place as no part's correspondence says: a lane row
-against the outer's or another lane's. `Rest`'s fields order rows
-against one subscription only, so an invariant ordering rows past two
-is owed. Untried. Settled by that invariant, or two lanes' rows in one
-instant whose images straddle another part's.
+share instants, place and cut each other's marks as no part's
+correspondence says: a lane row against the outer's or another lane's.
+`Rest`'s fields order rows against one subscription only, so an
+invariant ordering rows past two is owed; `JoinPair` asks the same of
+the merge's maps (`φo` or a lane's) and of every image row. Untried.
+Settled by that invariant, or two lanes' rows in one instant whose
+images straddle another part's.
 
 Members: `mono-x`, `inst-x`, `put-before-x`, `pin-before-x`, `pin-past-x`,
-`place-lead`, `home-lane`.
+`place-lead`, `home-lane`, `mg-is-val`, `mg-not-val`, `mg-put-split`,
+`mg-img`, `mg-outer-lane`, `mg-outer-lane-put`,
+`mg-lane-outer`, `mg-lane-outer-put`, `mg-lane-lane`, `mg-lane-lane-put`.
 
 #### THE MERGE'S ROW VIEW
 
@@ -96,17 +100,6 @@ placement crosses a boundary its image does not.
 Members: `mg-o-pb`, `mg-lane-bcorr`,
 `mg-outer-back`, `mg-lane-back`, `mg-outer-put`, `mg-lane-put`,
 `mg-outer-lead`, `mg-lane-lead`.
-
-#### THE MERGE'S CROSS-PART FACTS
-
-`JoinPair` asks the merge what no part knows alone: each part's rows
-cut the other parts' marks alike, a merge row's map is its outer's (`φo`) or its lane's, and every
-image row is a row's. Untried. Settled by bodies over the listing, or
-a lane row ordered against an outer mark unlike its image.
-
-Members: `mg-is-val`, `mg-not-val`, `mg-put-split`,
-`mg-img`, `mg-outer-lane`, `mg-outer-lane-put`,
-`mg-lane-outer`, `mg-lane-outer-put`, `mg-lane-lane`, `mg-lane-lane-put`.
 
 #### THE PLACEMENTS ORDERED BACK
 
