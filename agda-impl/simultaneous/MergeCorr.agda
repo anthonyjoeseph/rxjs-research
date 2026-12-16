@@ -42,7 +42,7 @@ open import denotation.Laws.Worlds using (_⊑_; InvAt; world-after; ⊕-identit
 open import denotation.Laws.Worlds.Leaves using (out-inj)
 open import simultaneous.LaneEnd using (corr-end)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≼-refl; ticks; ≺→≼)
-open import simultaneous.Horizon using (past-child)
+open import simultaneous.Horizon using (past-child; module Cuts)
 open import simultaneous.HorizonJoin using (module MergeJ)
 open import simultaneous.CutParts using (merge-tr→; merge-tr←)
 import quickcheck.Tabled as Tb
@@ -103,8 +103,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  module F = Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  open F
+  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
   module LC = LaneCorr n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
   -- The share's reader and the lanes' flatMap begin in one instant.
@@ -854,6 +853,17 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
     home′ : ∀ N {k e} → TR (Pd (mergeᶠ nothing) N) k e → Unpinned e → ¬ Late′ N k → (instantOf (φ′ N k) ≡ instantOf c₁ ⇔ instantOf k ≡ instantOf p)
     home′ N x un nl = home-part N un nl (part (j→ x))
+
+    -- The core listing's laws, stated at `Q′` where they are proven, so
+    -- a consumer meets one spelling of the listing.
+    mg-func* : ∀ {N y e e′} → TR (Q′ N) y e → TR (Q′ N) y e′ → e ≡ e′
+    mg-func* = core-func {mergeᶠ nothing}
+
+    mg-flat* : ∀ {N y e l ys e′} → TR (Q′ N) y e → TR (Q′ N) (y ⊕ (l ∷ ys)) e′ → ⊥
+    mg-flat* = core-flat {mergeᶠ nothing}
+
+    mg-bounded* : Cuts.Bounded (λ N → TR (Q′ N)) (jbd* (mergeᶠ nothing))
+    mg-bounded* = jbounded* (mergeᶠ nothing)
 
     mg-corr : ∀ N → Corr {B} p c₁ (φ′ N) (Put′ N) (Late′ N) (TR (Pd (mergeᶠ nothing) N)) (TR (Q′ N))
     mg-corr N = record

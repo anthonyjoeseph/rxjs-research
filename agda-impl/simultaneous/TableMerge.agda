@@ -48,6 +48,7 @@ open JoinBd using (outerB; laneB; laneH)
 
 open import Relation.Nullary using (¬_)
 import denotation.EmissionSet as ES
+open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.MergeCorr using (module MergeCorr)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; each; laneˢ; laneSrc; closer; combined; trackers)
@@ -69,8 +70,8 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
+  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
   module MCo = MergeCorr n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  open MCo.F
 
   ----------------------------------------------------------------------
   -- THE PLAIN MERGE: every value's lane subscribed under its row, every
@@ -78,7 +79,7 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   module Over (Os : Src) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ p p*) (lk : Linked p p*) where
       open Parts Os Ls Lc
 
-      open MCo.Over Os Ls Lc al lk using (Q′; φ′; Late′; Put′; bk′; pb-few′; mg-corr; oM; oM*; LM; LM*; mg-φ-src; mg-φ-mark; src-late←; src-late→)
+      open MCo.Over Os Ls Lc al lk using (Q′; φ′; Late′; Put′; bk′; pb-few′; mg-corr; mg-func*; mg-flat*; mg-bounded*; oM; oM*; LM; LM*; mg-φ-src; mg-φ-mark; src-late←; src-late→)
         renaming (mg-val← to mc-val←)
 
       postulate
@@ -413,8 +414,8 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       rel′ : Rel (Pd (mergeᶠ nothing)) Q′ p c₁
       rel′ = record
         { φ = φ′ ; Put = Put′ ; Late = Late′ ; corr = mg-corr ; bk = bk′ ; in-bk = mg-in-bk ; pb-few = pb-few′
-        ; func = pd-func {(mergeᶠ nothing)} ; func* = core-func {(mergeᶠ nothing)} ; flat = pd-flat {(mergeᶠ nothing)} ; flat* = core-flat {(mergeᶠ nothing)}
+        ; func = pd-func {(mergeᶠ nothing)} ; func* = mg-func* ; flat = pd-flat {(mergeᶠ nothing)} ; flat* = mg-flat*
         ; pin-in = mg-pin-in ; pin-in* = mg-pin-in* ; got = mg-got ; got* = mg-got*
         ; after = mg-after ; after* = mg-after* ; after-φ = mg-after-φ ; pin-after* = mg-pin-after*
-        ; Bd = jbd (mergeᶠ nothing) ; Bd* = jbd* (mergeᶠ nothing) ; bounded = jbounded (mergeᶠ nothing) ; bounded* = jbounded* (mergeᶠ nothing) ; bcorr = mg-bcorr ; across = mg-across ; skip-off* = mg-put-off* }
+        ; Bd = jbd (mergeᶠ nothing) ; Bd* = jbd* (mergeᶠ nothing) ; bounded = jbounded (mergeᶠ nothing) ; bounded* = mg-bounded* ; bcorr = mg-bcorr ; across = mg-across ; skip-off* = mg-put-off* }
 
