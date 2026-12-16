@@ -200,6 +200,18 @@ peel (Connecting.body (Connecting.body r , _) , _) = …   -- indices come from 
 ```
 Measured: `peel` 22 s → 3 s; the identity alone cost 12 s.
 
+```agda
+module MCo = MergeCorr args          -- a second application of Flat: its own copy of ρ*c
+rel′ = record { corr = MCo.mg-corr ; func* = core-func … }   -- copy meets copy: both whnf
+sh-tab N = hotOf (proj₁ (listC-ok … shared …))               -- … down to the share's listing
+```
+```agda
+opaque
+  sh-tab N = …                       -- copies reduce to one stuck name, compared by argument
+```
+Every listing an environment holds, opaque. Restating at one module, `INLINE`, a shared
+application: no help. Measured: `rel′` 15.7 s → 0.2 s, `merge-core` 16.9 s → 0.5 s.
+
 ### Re-spelling a renaming argument
 
 ```agda
