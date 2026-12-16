@@ -40,7 +40,9 @@ open import simultaneous.InstEmit using (begin; stop; subscribed; completed; lan
 open import Data.Product using (Σ; _,_)
 open import Data.Unit using (⊤; tt)
 import denotation.Laws.ShowsJoin as SJ
-open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; FirstD; fresh-adm; IH; module Quiet; held-empty; held-of; ih; SendsD; quiet-sends; OwnD; end-hot; OwnHD; HeldRow; row-sub; before-up)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; quiet-sends)
+open import simultaneous.HeldFirst using (FirstBegun; FirstD; fresh-adm; IH; ih; SendsD; OwnD; end-hot; OwnHD; HeldRow; row-sub; before-up)
+open import simultaneous.HeldCold using (module Quiet; held-empty; held-of)
 open import denotation.EmissionSet using () renaming (guard to d-guard; body to d-body)
 open import simultaneous.ReaderMoves using (off-world; sub-up; sub≢ix; reader-moves)
 open import denotation.Laws.Worlds using (InvAt; join; ⊑-inside)

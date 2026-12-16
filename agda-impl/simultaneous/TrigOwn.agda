@@ -33,8 +33,8 @@ open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldTrigger using (module Trig; module Cat; module Spots)
 open import simultaneous.ReaderMoves using (off-world; sub≢ix; sub≢last; sub-up; reader-moves)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.HeldBase using (EnvHeld; Fresh; Own; OwnD; Leaves; lv-out; lv-end; end-hot; fresh-adm; OwnH; OwnHD; HeldRow;
-  before-grow; before-up)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; Leaves; lv-out; lv-end)
+open import simultaneous.HeldFirst using (Own; OwnD; end-hot; fresh-adm; OwnH; OwnHD; HeldRow; before-grow; before-up)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; elab; srcLane)
 

@@ -42,7 +42,8 @@ open import simultaneous.FlatHeld using (LD; Thru; thru-head; held-onset; onset-
 open import simultaneous.TakeCut using (inst-⊕)
 import denotation.Laws.ShowsJoin as SJ
 open import denotation.Laws.Modulus using (≼-or-≻; ≺-irrefl; ≼-split; ≺→≼; ≺-≼-≺; ≺-ext; ≺-trans; ≺-absurd; ≼-refl; entered-few)
-open import simultaneous.HeldBase using (EnvHeld; IH; Fresh)
+open import simultaneous.HeldBase using (EnvHeld; Fresh)
+open import simultaneous.HeldFirst using (IH)
 open import simultaneous.HeldConnEv using (shows-ev; module FlatHots)
 open import simultaneous.Routed using (Placed)
 open import simultaneous.FlatLanes using (end-last; past-within; co; bproj-end; Within; within; brTag; BProj; Tg; tagged) renaming (keep to bkeep; drop to bdrop)

@@ -88,8 +88,8 @@ open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.ReaderMoves using (sub≢last; sub-up)
 open import simultaneous.HeldConnect using (rootOf-ext)
-open import simultaneous.HeldBase using (EnvHeld; End; Fresh; FirstBegun; IH; Own; Begins; before-past; KeptTo; BEx; Leaves; lv-out;
-  lv-end; root-inst; module Binds)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; KeptTo; BEx; Leaves; lv-out; lv-end; module Binds)
+open import simultaneous.HeldFirst using (End; FirstBegun; IH; Own; Begins; before-past; root-inst)
 open import simultaneous.OwnKit using (closing-opens; shuts-lv; shuts-of; vis-lv)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; react; combined; opening)

@@ -36,7 +36,7 @@ def header_end(src, modline):
         if not l.strip() or l.startswith('--'):
             i += 1
             continue
-        if code_at(l, 0) and re.match(r'(open import|import) ', l):
+        if code_at(l, 0) and re.match(r'(open|import) ', l):
             i += 1
             while i < len(src) and src[i][:1].isspace():
                 i += 1

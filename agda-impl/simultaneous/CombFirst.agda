@@ -37,9 +37,8 @@ open import denotation.Laws.Truth using (instant-⊕; instant-⊑)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; begin; laneDone; value; valuesOf)
 open import simultaneous.Routed using (exI-ext; exI-root; cnt; Held; Early; Placed; ExI; atI; pastI; Sync; Ex; ex-exI; nameOf)
-open import simultaneous.HeldBase using (EnvHeld; IH; Fresh; FirstBegun; Own; OwnH; HeldRow; Begins; Before; shown-ext; before-up;
-  before-grow; Leaves; BEx; lv-out; lv-end; ann-hot-vis; Opened; End; end-hot; ev-undone; eh-u;
-  exI-at; Bound; Rows; Outside)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; Leaves; BEx; lv-out; lv-end; Opened; ev-undone; eh-u; Bound; Rows; Outside)
+open import simultaneous.HeldFirst using (IH; FirstBegun; Own; OwnH; HeldRow; Begins; Before; shown-ext; before-up; before-grow; ann-hot-vis; End; end-hot; exI-at)
 open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.HeldConnect using (early-inst)

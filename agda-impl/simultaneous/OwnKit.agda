@@ -23,7 +23,8 @@ open import simultaneous.Readings using (rootOf)
 open import simultaneous.Counts using (Shuts; s-value; s-done)
 open import simultaneous.HeldSrc using (Opens; o-value; o-done)
 open import simultaneous.CombSent using (Closing; closing-mark; closing-value)
-open import simultaneous.HeldBase using (Leaves; lv-out; lv-end; root-inst; sandwich)
+open import simultaneous.HeldBase using (Leaves; lv-out; lv-end)
+open import simultaneous.HeldFirst using (root-inst; sandwich)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; srcLane; react; combined; Out; onMark; anew; share; Input; opening)
 
