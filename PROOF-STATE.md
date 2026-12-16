@@ -26,15 +26,17 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-#### THE LATE LANES
+#### THE LAPSED LANES
 
-A queued lane's row comes past a begin the flatMap keeps to it, past
-a binder's late begin (`chain-joined`) or a held source's
-(`late-chained`, `late-queued`): the chain's lanes must hold the
-instant from a value ahead of that begin to the lane's. Untried.
-Settled through the chain's base, or a chain that drops the instant.
+A lane subscribed past the end follows a begin the flatMap keeps to
+its row. Past the outer's begin, kept to the value's open row, the
+count either never falls to nothing before the lane's row, or the
+flatMap begins again below a row of a binder it joined late
+(`seated-rebegun`); a queued lane likewise. Untried. Settled by bodies
+over the trackers' reports, or a flatMap that begins again past the
+end below no shown row.
 
-Members: `late-chained`, `late-queued`.
+Members: `seated-rebegun`, `queued-lapsed`, `queue-lapsed`.
 
 #### THE JOINS UNDER THE END
 
@@ -44,14 +46,6 @@ Settled by a body over `EnvHeld.owns`, which must also give the late
 binder's holding through the row, or such a row no begin reaches.
 
 Members: `outer-deep`.
-
-#### THE LAPSED LANES
-
-A lane subscribed past the end but before the held source's kept
-begins follows a branch's begin before the end. Untried. Settled by
-bodies, or a lapsed lane whose instant the flatMap never began.
-
-Members: `lane-lapsed`, `queue-lapsed`.
 
 #### THE PARTS AT THE TREE'S BOUNDARIES
 
