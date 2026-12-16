@@ -26,7 +26,7 @@ import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-concatMap⁺)
 open import Data.List.Relation.Unary.All using (All; _∷_)
-open import Data.List.Relation.Unary.Any using (here; there) renaming (map to any-map)
+open import Data.List.Relation.Unary.Any using (here; there; any?) renaming (map to any-map)
 open import Data.Maybe using (Maybe; just; nothing; maybe)
 import Data.Maybe as M
 open import Data.Nat using (ℕ; zero; suc; _+_)
@@ -36,6 +36,7 @@ open import Function using (_|>′_)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Relation.Nullary using (¬_; does; yes; no)
+open import simultaneous.Attribution using (Live)
 
 open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; empty; of; flatMap; connect; connected)
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; _<ᵖ_; ix; sub; last; inside; _⊕_)
@@ -200,6 +201,25 @@ module TabRows where
   rowAt nothing   y = false
   rowAt (just Lx) y = anyᵇ (λ r → does (proj₁ r ≟ᵖ y)) (rows Lx)
 
+  -- A table's end is among its ends.
+  ends-in : ∀ {X : Set} (m : Maybe (Tb.Listed X)) {c} → TR m c end → c ∈ endsOf m
+  ends-in nothing   (_ , () , _)
+  ends-in (just Lx) (_ , refl , r) = ends⁺ r
+
+  -- Every position among some is at or past `k`, or one is before it.
+  allAfter : ∀ k (cs : List Pos) → (∀ {c} → c ∈ cs → k ≼ c) ⊎ Σ Pos λ c → c ∈ cs × c ≺ k
+  allAfter k []       = inj₁ λ ()
+  allAfter k (c ∷ cs) with c <ᵖ k in eq | allAfter k cs
+  ... | true  | _                  = inj₂ (c , here refl , subst T (sym eq) tt)
+  ... | false | inj₂ (c′ , m , lt) = inj₂ (c′ , there m , lt)
+  ... | false | inj₁ h             = inj₁ λ { (here refl) lt → subst T eq lt ; (there m) → h m }
+
+  -- A table is live at `k`, or ends before it.
+  live? : ∀ {X : Set} (m : Maybe (Tb.Listed X)) k → Live (TR m) k ⊎ Σ Pos λ c → TR m c end × c ≺ k
+  live? m k with allAfter k (endsOf m)
+  ... | inj₁ h             = inj₁ λ x → h (ends-in m x)
+  ... | inj₂ (c , c∈ , lt) = inj₂ (c , ends-tr m c∈ , lt)
+
   -- An event is a value.
   outᵇ : ∀ {X : Set} → Ev X → Bool
   outᵇ (out _) = true
@@ -209,10 +229,6 @@ module TabRows where
   outAt : ∀ {X : Set} → Maybe (Tb.Listed X) → Pos → Bool
   outAt nothing   y = false
   outAt (just Lx) y = anyᵇ (λ r → does (proj₁ r ≟ᵖ y) ∧ outᵇ (proj₂ r)) (rows Lx)
-
-  outAt-I : ∀ {X : Set} (m : Maybe (Tb.Listed X)) {y a} → TR m y (out a) → outAt m y ≡ true
-  outAt-I nothing (_ , () , _)
-  outAt-I (just Lx) {y} (_ , refl , m) = any⁺ {p = λ r → does (proj₁ r ≟ᵖ y) ∧ outᵇ (proj₂ r)} m (cong (_∧ true) (dec-true (y ≟ᵖ y) refl))
 
   ups : ℕ → Pos → Pos
   ups zero    y = y
@@ -721,11 +737,12 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     lφ : ∀ {N} → LaneRec N → Pos → Pos
     lφ R y = if endAt (LaneRec.tab R) y then LaneRec.endImage R y else LaneRec.outImage R y
 
-    -- A lane's put: the lane's own, where `laneˢ`'s reader reads it or
-    -- where the share's connect shows it.
+    -- A lane's put, of a row not its end: the lane's own, where `laneˢ`'s
+    -- reader reads it or where the share's connect shows it.
     lPut : ∀ {N} → LaneRec N → Pos → Pos → Set
-    lPut {N} R y l = Σ Pos λ l′ → Rel.Put (Out.rel (LaneRec.lane R)) N y l′
-                     × (l ≡ l′ ⊕ [ sub (readerR (LaneRec.stE R)) ] ⊎ l ≡ l′ ⊕ [ ix 0 ])
+    lPut {N} R y l = (Σ Pos λ l′ → Rel.Put (Out.rel (LaneRec.lane R)) N y l′
+                       × (l ≡ l′ ⊕ [ sub (readerR (LaneRec.stE R)) ] ⊎ l ≡ l′ ⊕ [ ix 0 ]))
+                     × endAt (LaneRec.tab R) y ≡ false
 
     -- A lane's end is never late.
     end-nl : ∀ {N} (R : LaneRec N) {c} → TR (LaneRec.tab R) c end → ¬ Rel.Late (Out.rel (LaneRec.lane R)) N c
@@ -878,10 +895,14 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       Late′ : ℕ → Pos → Set
       Late′ N y = lateAt N y (holder (lanes N) y)
 
+      -- A row is put as the lane holding it says, or else as the source
+      -- says or on its own image.
+      putAt : ∀ N → Pos → Pos → Maybe (LaneRec N) → Set
+      putAt N y l (just R) = lPut R y l
+      putAt N y l nothing  = (Σ Pos λ l′ → Rel.Put (Out.rel Os) N y l′ × l ≡ srcAt N l′) ⊎ ((Σ _ λ e → TR (P op N) y e) × l ≡ φ′ N y)
+
       Put′ : ℕ → Pos → Pos → Set
-      Put′ N y l with holder (lanes N) y
-      ... | just R  = lPut R y l
-      ... | nothing = (Σ Pos λ l′ → Rel.Put (Out.rel Os) N y l′ × l ≡ srcAt N l′) ⊎ ((Σ _ λ e → TR (P op N) y e) × l ≡ φ′ N y)
+      Put′ N y l = putAt N y l (holder (lanes N) y)
 
       -- Few rows put on one image: a lane's put through its lane's, a
       -- source's through the source's, any other a plain row.
@@ -898,8 +919,8 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                                                      (subst (Rel.Put (Out.rel (LaneRec.lane R)) N k) (sym (trans (cong up e) (up-⊕ l′ x))) pu) }) R∈))
           go : ∀ k → Put′ N k l → k ∈ ks
           go k pt with holder (lanes N) k in eh
-          go k (l′ , pu , inj₁ e) | just R = lane-in R (lastWith-∈ _ (lanes N) eh) pu _ e
-          go k (l′ , pu , inj₂ e) | just R = lane-in R (lastWith-∈ _ (lanes N) eh) pu _ e
+          go k ((l′ , pu , inj₁ e) , _) | just R = lane-in R (lastWith-∈ _ (lanes N) eh) pu _ e
+          go k ((l′ , pu , inj₂ e) , _) | just R = lane-in R (lastWith-∈ _ (lanes N) eh) pu _ e
           go k (inj₁ (l′ , pu , e)) | nothing with src-up N l′
           ... | inj₁ u = ∈-++⁺ʳ (L.concatMap lk (lanes N)) (∈-++⁺ˡ (∈-++⁺ˡ (proj₂ (Rel.pb-few (Out.rel Os) N (up l))
                                                                    (subst (Rel.Put (Out.rel Os) N k) (sym (trans (cong up e) u)) pu))))

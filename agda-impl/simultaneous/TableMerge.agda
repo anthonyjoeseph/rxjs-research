@@ -6,12 +6,12 @@
 module simultaneous.TableMerge where
 
 open import Data.Bool using (T; true; false; if_then_else_)
-open import Data.List using (List; []; _∷_; [_]; _++_)
+open import Data.List using ([]; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there) renaming (map to any-map)
-open import Data.Maybe using (just; nothing; maybe)
+open import Data.Maybe using (nothing)
 import Data.Maybe as M
 open import Data.Nat using (ℕ; _+_; _≤_)
 open import Data.Product using (Σ; _×_; _,_; proj₂)
@@ -19,12 +19,11 @@ open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
-open import Relation.Nullary using (does)
 
-open import Tree using (Obs; mergeᶠ; switchᶠ; exhaustᶠ)
+open import Tree using (Obs; mergeᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; inside; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Unpinned; pin; _≼_; _≺_; Ev; out; skip; end; EmissionSet; Ended)
+open import denotation.EmissionSet using (Unpinned; pin; _≼_; _≺_; Ev; out; skip; end; Ended)
 open import simultaneous.Readings using (instantOf)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-snoc⁺)
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext)
@@ -37,25 +36,20 @@ open import simultaneous.HorizonConn using (Mark; mark; mark-q; retarget)
 open import simultaneous.TreeBounded using (tree-bounded; admits-trig)
 open import simultaneous.CutParts using (merge-tr→; merge-tr←)
 import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (rows; anyᵇ; values; afterL; lanes; module BoundedL; module ExhaustL; module Order)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Listing using (listC; UncutEnv)
-open import simultaneous.TableCorr using (Rel; Corr; Across; Stable; LeadClear; across-of; off*-mark)
+open import simultaneous.Listing using (UncutEnv)
+open import simultaneous.TableCorr using (Rel; Corr; nl-ev; Across; off*-mark)
 open import simultaneous.TableKit using (TR; Got) renaming (M to Matches)
-open import simultaneous.Attribution using (One; Shown; Live)
-open import simultaneous.InstEmit using (valuesOf)
-open import Function using (_⇔_)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB; PA; module Sub)
-open import denotation.Up using (up)
-open import simultaneous.TableEnv using (Ren; Tab; got-ok; pin-ok; after-ok; pin-after-ok; Linked; Aligned; EnvR; maps; lw; lw*; den; Admits; tab-func; admits-row; dbd; SameBd; same-bd; Out; wk; _⊕ˡ_)
+open import simultaneous.TableEnv using (Ren; Tab; got-ok; pin-ok; after-ok; pin-after-ok; Linked; Aligned; EnvR; maps; lw; lw*;
+  Admits; tab-func; admits-row; dbd; SameBd; Out; wk; _⊕ˡ_)
 open JoinBd using (outerB; laneB; laneH)
 
 
 open import Relation.Nullary using (¬_)
-open import denotation.EmissionSet using (DenEnv; Den)
 import denotation.EmissionSet as ES
-open import denotation.Laws.Cut using (capprox)
-open import simultaneous.TableFlat using (module Flat; module Vals)
+open import simultaneous.TableFlat using (module Flat)
+open import simultaneous.MergeCorr using (module MergeCorr)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; each; laneˢ; laneSrc; closer; combined; trackers)
 
@@ -77,6 +71,7 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+  module MCo = MergeCorr n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
   ----------------------------------------------------------------------
   -- THE PLAIN MERGE: every value's lane subscribed under its row, every
@@ -84,49 +79,8 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   module Over (Os : Src) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ p p*) (lk : Linked p p*) where
       open Parts Os Ls Lc
 
-      Q′ : ℕ → _
-      Q′ = λ N → listC (3 + N) n (core (mergeᶠ nothing)) (ρ*c N) c₁
-
-      open Tabs (mergeᶠ nothing) (λ N → L.map (valRec N) (valsAt N))
-
-      -- WHAT THE MERGE'S CORRESPONDENCE OWES, field by field.
-      MImaged : ℕ → Pos → Ev B → Set
-      MImaged N k e = Σ (Ev (IE B)) λ e′ → TR (Q′ N) (φ′ N k) e′ × Matches e e′
-
-      MHomed : ℕ → Pos → Set
-      MHomed N k = instantOf k ≡ instantOf p
-                 ⊎ Σ Pos λ k₀ → Σ (Ev B) λ e₀ → TR ((Pd (mergeᶠ nothing)) N) k₀ e₀ × Unpinned e₀ × ¬ Late′ N k₀ × MImaged N k₀ e₀ × k₀ ≺ k × instantOf k₀ ≡ instantOf k
-
-      MPutAt : ℕ → Pos → Set
-      MPutAt N k = (Σ Pos λ l → Σ (Ev (IE B)) λ e′ → TR (Q′ N) l e′ × Put′ N k l) × MHomed N k
-
-      MLeads : ℕ → Pos → Set
-      MLeads N k = ∀ {k′ e′} → TR ((Pd (mergeᶠ nothing)) N) k′ e′ → Unpinned e′ → instantOf k′ ≡ instantOf k → k ≼ k′
-
-      MPinAt : ℕ → Pos → Pos → Set
-      MPinAt N k r = (Σ Pos λ l → Σ Pos λ p′ → TR (Q′ N) l (pin p′) × Put′ N k l
-                       × (∀ {k₀ a} → TR ((Pd (mergeᶠ nothing)) N) k₀ (out a) → φ′ N k₀ ≺ p′ → k₀ ≺ r)) × MHomed N k
-
-      postulate
-        mg-row→       : ∀ N {k e} → TR ((Pd (mergeᶠ nothing)) N) k e → Unpinned e → (MImaged N k e × ¬ Late′ N k) ⊎ (e ≡ skip × MPutAt N k)
-        mg-late-put   : ∀ N {k e} → Late′ N k → TR ((Pd (mergeᶠ nothing)) N) k e → e ≡ skip × MPutAt N k
-        mg-pin→       : ∀ N {k r} → TR ((Pd (mergeᶠ nothing)) N) k (pin r) → Live (TR ((Pd (mergeᶠ nothing)) N)) k → MPinAt N k r
-        mg-put-before : ∀ N {k l k′ e′} → TR ((Pd (mergeᶠ nothing)) N) k skip → Put′ N k l → TR ((Pd (mergeᶠ nothing)) N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′ → l ≼ φ′ N k′
-        mg-pin-before : ∀ N {k r l k′ e′} → TR ((Pd (mergeᶠ nothing)) N) k (pin r) → Put′ N k l → TR ((Pd (mergeᶠ nothing)) N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′ → l ≼ φ′ N k′
-        mg-shown←     : ∀ N {l e′} → TR (Q′ N) l e′ → Shown (One valuesOf) e′
-                      → Σ Pos λ k → Σ (Ev B) λ e → l ≡ φ′ N k × TR ((Pd (mergeᶠ nothing)) N) k e × Unpinned e × ¬ Late′ N k × Matches e e′
-        mg-place      : ∀ N {m e′} → TR (Q′ N) m e′ → Live (TR (Q′ N)) m
-                      → instantOf m ≡ instantOf c₁
-                      ⊎ Σ Pos λ k → Σ (Ev B) λ e → TR ((Pd (mergeᶠ nothing)) N) k e × Unpinned e × ¬ Late′ N k × MImaged N k e × (φ′ N k ≼ m ⊎ MLeads N k) × instantOf (φ′ N k) ≡ instantOf m
-        mg-mono       : ∀ N {k k′ e e′} → TR ((Pd (mergeᶠ nothing)) N) k e → TR ((Pd (mergeᶠ nothing)) N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′ → k ≺ k′ → φ′ N k ≺ φ′ N k′
-        mg-inst       : ∀ N {k k′ e e′} → TR ((Pd (mergeᶠ nothing)) N) k e → TR ((Pd (mergeᶠ nothing)) N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′
-                      → (instantOf (φ′ N k) ≡ instantOf (φ′ N k′) ⇔ instantOf k ≡ instantOf k′)
-        mg-home       : ∀ N {k e} → TR ((Pd (mergeᶠ nothing)) N) k e → Unpinned e → ¬ Late′ N k → (instantOf (φ′ N k) ≡ instantOf c₁ ⇔ instantOf k ≡ instantOf p)
-
-      mg-corr : ∀ N → Corr p c₁ (φ′ N) (Put′ N) (Late′ N) (TR ((Pd (mergeᶠ nothing)) N)) (TR (Q′ N))
-      mg-corr N = record
-        { row→ = mg-row→ N ; late-put = mg-late-put N ; pin→ = mg-pin→ N ; put-before = mg-put-before N ; pin-before = mg-pin-before N
-        ; shown← = mg-shown← N ; place = mg-place N ; mono = mg-mono N ; inst = mg-inst N ; home = mg-home N }
+      open MCo.Over Os Ls Lc al lk using (Q′; φ′; Late′; Put′; bk′; pb-few′; mg-corr; oM; oM*; LM; LM*; mg-φ-src; mg-φ-mark; src-late←; src-late→)
+        renaming (mg-val← to mc-val←)
 
       postulate
         mg-in-bk       : ∀ {N k e} → TR ((Pd (mergeᶠ nothing)) N) k e → Unpinned e → ¬ Late′ N k → k ∈ bk′ N (φ′ N k)
@@ -137,16 +91,6 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       -- its parts on both sides (`merge-tr→`), its boundaries the tree's,
       -- so its pair is `JoinPair`'s over the parts' pairs at the tree's
       -- boundaries, restricted to the rows the listing shows.
-      oM oM* : ℕ → EmissionSet A
-      oM  = Cut n s ρ p
-      oM* = Cut n eachS ρ*c c₁
-
-      LM : A → Pos → ℕ → EmissionSet B
-      LM a q = Cut n (f a) ρ q
-
-      LM* : A → Pos → ℕ → EmissionSet (IE B)
-      LM* a q = Cut n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c q
-
       BdoM BdoM* : ℕ → Pos → Tag → Set
       BdoM  N = bd n s ρ uρ (dbd (lw env)) p N
       BdoM* N = bd n eachS ρ*c uρ*c (dbd Dc) c₁ N
@@ -188,10 +132,6 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         -- a value lies where the source has one, and only there
         mg-is-val  : ∀ N {q a} → oM N q (out a) → isVal N q ≡ true
         mg-not-val : ∀ N {k e} → oM N k e → (∀ {a} → ¬ e ≡ out a) → isVal N k ≡ false
-        -- an outer row late for the source is late for the merge
-        mg-late-src : ∀ N {k e} → oM N k e → Rel.Late (Out.rel Os) N k → Late′ N k
-        -- an outer skip or end read through the shared hot
-        mg-φ-src : ∀ N {k e} → oM N k e → (∀ {a} → ¬ e ≡ out a) → Unpinned e → φ′ N k ≡ srcφ N k
         -- An outer row's placement is the source's under the shared hot,
         -- ordered by the source's, or the row's own image: for an own row
         -- ordered by the source's rows, for a late or pinned one by
@@ -205,11 +145,6 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                  → PA (OwnPut (oM N) (Rel.Put (Out.rel Os) N)) z z* → JP.IO.PutAfter N z z*
         -- the lane's pair at the tree's boundaries
         mg-lane-bcorr  : ∀ N {q a a*} → oM N q (out a) → oM* N (φo N q) (out a*) → JP.IL.BCorr N q a (φo N q) a*
-        -- every value of the elaborated outer is a value's image
-        mg-val←  : ∀ N {q* a*} → oM* N q* (out a*) → Σ Pos λ q → Σ A λ a → oM N q (out a) × q* ≡ φo N q
-        -- a value's marker under its image
-        mg-φ-val : ∀ N {q a} → oM N q (out a) → φ′ N (q ⊕ [ ix 0 ]) ≡ φo N q ⊕ [ ix 0 ]
-        mg-nl-out : ∀ N {q a} → oM N q (out a) → ¬ Late′ N q
         mg-put-split : ∀ N {k e l} → JP.J.JoinT N k e → Put′ N k l
                      → (Σ (Ev A) λ e′ → oM N k e′ × Put′ N k l)
                      ⊎ (Σ Pos λ q → Σ A λ a → Σ (Ev B) λ e′ → oM N q (out a) × MergeJ.Lane oM LM N q a k e′ × Put′ N k l)
@@ -237,6 +172,18 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       -- A value's image is its value's row in the elaborated outer.
       φo-val : ∀ N {q a} → oM N q (out a) → φo N q ≡ val* N q
       φo-val N {q} x = cong (λ c → if c then val* N q else φ′ N q) (mg-is-val N x)
+
+      -- Every value of the elaborated outer is a value's image.
+      mg-val← : ∀ N {q* a*} → oM* N q* (out a*) → Σ Pos λ q → Σ A λ a → oM N q (out a) × q* ≡ φo N q
+      mg-val← N y with mc-val← N y
+      ... | q , a , x , eq = q , a , x , trans eq (sym (φo-val N x))
+
+      -- A value's marker under its image.
+      mg-φ-val : ∀ N {q a} → oM N q (out a) → φ′ N (q ⊕ [ ix 0 ]) ≡ φo N q ⊕ [ ix 0 ]
+      mg-φ-val N x = trans (mg-φ-mark N x) (cong (_⊕ [ ix 0 ]) (sym (φo-val N x)))
+
+      mg-nl-out : ∀ N {q a} → oM N q (out a) → ¬ Late′ N q
+      mg-nl-out N x l = nl-ev (Rel.corr (Out.rel Os) N) x (λ ()) (src-late→ x l)
 
       mg-val→ : ∀ N {q a} → oM N q (out a) → Σ A λ a* → oM* N (φo N q) (out a*)
       mg-val→ N {a = a} x = a , subst (λ z → oM* N z (out a)) (sym (φo-val N x)) (each-row x)
@@ -283,7 +230,7 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             (src-ext N {k} {z*} (off*-mark (Out.rel Os) (end , x , tt , nlo) (b , g , SameBd.from (Out.bd-pin* Os) bd , eq))))
         where
           module RO = Rel (Out.rel Os)
-          nlo = λ l → nl (mg-late-src N x l)
+          nlo = λ l → nl (src-late← x l)
 
       -- THE MERGE'S OUTER ROWS cut a pair of the source's boundaries alike
       -- where the source's rows do: a value at its elaborated value, a
@@ -295,7 +242,7 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       mg-o-btw N mz mz* btw (inj₁ (pin _ , _ , () , _))
       mg-o-btw N {z} {z*} mz mz* btw {k} (inj₁ (out a , x , _ , nl)) =
         retarget {k} {z} {z*} {val* N k} {φo N k} (φo-val N x)
-          (chain {k} {z} {RO.φ N k} {val* N k} {z*} (btw (out a , x , tt , λ l → nl (mg-late-src N x l)))
+          (chain {k} {z} {RO.φ N k} {val* N k} {z*} (btw (out a , x , tt , λ l → nl (src-late← x l)))
             (past-ext {RO.φ N k} {z*} (sub c₁) (ix 1 ∷ ix 0 ∷ []) (src-off* N mz* (proj₂ (val-img N x)))))
         where module RO = Rel (Out.rel Os)
       mg-o-btw N {z} {z*} mz mz* btw {k} (inj₁ (skip , x , _ , nl)) =
@@ -304,7 +251,7 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             (src-ext N {k} {z*} (mg-skip-off* N mz* x nlo)))
         where
           module RO = Rel (Out.rel Os)
-          nlo = λ l → nl (mg-late-src N x l)
+          nlo = λ l → nl (src-late← x l)
       mg-o-btw N {z} {z*} mz mz* btw {k} (inj₁ (end , x , _ , nl)) =
         retarget {k} {z} {z*} {φ′ N k} {φo N k} (sym (mg-φ-outer N x (λ ()))) (mg-o-end N mz mz* btw x nl)
 

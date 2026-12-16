@@ -113,6 +113,18 @@ E₁ |>′ λ (a , b) → …                             -- one let per value, 
 Measured: the first, 10–20 s per arm pair, and 75 s → 2 s for one pair inside a
 tuple handed to a continuation; the second, 12 s → past 20 min.
 
+```agda
+f N xo y with Corr.row→ (lane-corr (RC N xo)) y tt   -- L* an elaborated table: runs it
+g x x′ with tab-func n eachS … x x′                   -- … | refl: the same, over an `each`
+h N y with done*? N l                                 -- goal names the elaborated merge
+```
+```agda
+f N xo y = corr-end (lane-corr (RC N xo)) y           -- the split in a generic lemma
+g x x′ = out-inj (tab-func n eachS … x x′)            -- an injectivity, no match
+h N y = dec (done*? N l) (λ d → …) (λ nd → …)         -- split the join by clause, sums passed on
+```
+Measured: one module past 10 min at 13 GB → 30 s, no other change.
+
 ### A deep `with` charges every term in its branches
 
 ```agda
