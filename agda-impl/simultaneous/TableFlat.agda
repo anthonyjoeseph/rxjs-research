@@ -399,6 +399,12 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   Dh : DenOf ρ*h
   Dh = den-cons shD
 
+  -- The elaborated source admissible under the trigger.
+  opaque
+    unfolding tt-tab uρ*s ttD
+    adS : Admits Ds sp*
+    adS = admits-trig n uρ* (lw* env) p* ad*
+
   opaque
     unfolding sh-tab uρ*h shD
     ad₃ : Admits Dh c₃
@@ -676,7 +682,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
               (merge-lane-out (rejoin c₁ (sh-tab N)) ls (lane-of {ln = afterL (λ x → listC (3 + N) n (of (valuesOf x)) (ρ*c N))} els (values⁺ (rejoin-in c₁ (sh-tab N) r ck)) refl) (of-past (k ⊕ [ sub c₁ ] ⊕ [ ix 1 ]) (valuesOf x′) rd))
 
     -- The elaborated source's rows lie past its subscription.
-    each-inv = λ N → tab-at n s* uρ*s Ds (admits-trig n uρ* (lw* env) p* ad*) N
+    each-inv = λ N → tab-at n s* uρ*s Ds adS N
 
     -- THE READER'S ROWS: each value of the source is the elaborated
     -- source's value at its image, which the shared flatMap keeps; the
