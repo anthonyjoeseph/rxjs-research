@@ -333,23 +333,31 @@ module Elab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   sp* : Pos
   sp* = p* ⊕ˡ (ix 1 ∷ last ∷ sub (p* ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ [])
 
-  tt-tab : ℕ → Tb.Listed ⊤
-  tt-tab N = hotOf (proj₁ (listC-ok (3 + N) n (empty {A = ⊤}) (uρ* N) (p* ⊕ [ ix 1 ])))
+  -- Each hot is opaque, as the closer's is: two applications of this
+  -- module then meet at its name, never at its listing.
+  opaque
+    tt-tab : ℕ → Tb.Listed ⊤
+    tt-tab N = hotOf (proj₁ (listC-ok (3 + N) n (empty {A = ⊤}) (uρ* N) (p* ⊕ [ ix 1 ])))
 
   ρ*s : ℕ → All Tb.Listed (⊤ ∷ Δ)
   ρ*s N = tt-tab N ∷ ρ* N
 
-  uρ*s : ∀ N → UncutEnv (ρ*s N)
-  uρ*s N = proj₂ (proj₂ (listC-ok (3 + N) n (empty {A = ⊤}) (uρ* N) (p* ⊕ [ ix 1 ]))) , uρ* N
+  opaque
+    unfolding tt-tab
+    uρ*s : ∀ N → UncutEnv (ρ*s N)
+    uρ*s N = proj₂ (proj₂ (listC-ok (3 + N) n (empty {A = ⊤}) (uρ* N) (p* ⊕ [ ix 1 ]))) , uρ* N
 
-  sh-tab : ℕ → Tb.Listed (IE A)
-  sh-tab N = hotOf (proj₁ (listC-ok (3 + N) n shared {ρ*s N} (uρ*s N) (p* ⊕ [ ix 0 ] ⊕ [ ix 1 ])))
+  opaque
+    sh-tab : ℕ → Tb.Listed (IE A)
+    sh-tab N = hotOf (proj₁ (listC-ok (3 + N) n shared {ρ*s N} (uρ*s N) (p* ⊕ [ ix 0 ] ⊕ [ ix 1 ])))
 
   ρ*h : ℕ → All Tb.Listed (IE A ∷ ⊤ ∷ Δ)
   ρ*h N = sh-tab N ∷ ρ*s N
 
-  uρ*h : ∀ N → UncutEnv (ρ*h N)
-  uρ*h N = proj₂ (proj₂ (listC-ok (3 + N) n shared {ρ*s N} (uρ*s N) (p* ⊕ [ ix 0 ] ⊕ [ ix 1 ]))) , uρ*s N
+  opaque
+    unfolding sh-tab
+    uρ*h : ∀ N → UncutEnv (ρ*h N)
+    uρ*h N = proj₂ (proj₂ (listC-ok (3 + N) n shared {ρ*s N} (uρ*s N) (p* ⊕ [ ix 0 ] ⊕ [ ix 1 ]))) , uρ*s N
 
   opaque
     cl-tab : ℕ → Tb.Listed (IE B)
@@ -370,8 +378,10 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   open Elab n f s ρι ρ* uρ* p* public
 
   -- Each hot listed off its lawful source, each body admissible.
-  ttD : HotD (lw* env) tt-tab
-  ttD = listHot n (empty {A = ⊤}) uρ* (lw* env) p* ad*
+  opaque
+    unfolding tt-tab
+    ttD : HotD (lw* env) tt-tab
+    ttD = listHot n (empty {A = ⊤}) uρ* (lw* env) p* ad*
 
   Ds : DenOf ρ*s
   Ds = den-cons ttD
@@ -379,8 +389,10 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   ad₄ : Admits Ds (p* ⊕ [ ix 0 ])
   ad₄ = admits-body n (empty {A = ⊤}) uρ* (lw* env) p* ad*
 
-  shD : HotD Ds sh-tab
-  shD = listHot n shared uρ*s Ds (p* ⊕ [ ix 0 ]) ad₄
+  opaque
+    unfolding sh-tab
+    shD : HotD Ds sh-tab
+    shD = listHot n shared uρ*s Ds (p* ⊕ [ ix 0 ]) ad₄
 
   Dh : DenOf ρ*h
   Dh = den-cons shD
