@@ -33,7 +33,7 @@ open import simultaneous.HorizonJoin using (module MergeJ; module JoinBd)
 open JoinBd using (outerB; laneB; laneH)
 open import simultaneous.HorizonJoinPair using (module JoinPair)
 open import simultaneous.HorizonConn using (Mark; mark; mark-q; retarget)
-open import simultaneous.TreeBounded using (tree-bounded; admits-trig)
+open import simultaneous.TreeBounded using (tree-bounded)
 open import simultaneous.CutParts using (merge-tr→; merge-tr←)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
@@ -196,7 +196,7 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       -- An image of the source's values lies over no mark of its
       -- elaborated boundaries.
-      module TBs = Cuts.Bounded (tree-bounded n s* ρ*s uρ*s Ds sp* (admits-trig n uρ* (lw* env) p* ad*))
+      module TBs = Cuts.Bounded (tree-bounded n s* ρ*s uρ*s Ds sp* adS)
 
       src-off* : ∀ N {z* y e} → Mark (BdS* N) z* → Cut n s* ρ*s sp* N y e → ¬ y ⊑ z*
       src-off* N (_ , _ , bd , inj₁ refl) y = TBs.gap bd y
