@@ -71,8 +71,17 @@ open import simultaneous.FlatPlaced using (module ScanSent; comb-view)
 open import simultaneous.FlatSim using (routed)
 open import simultaneous.TimerFirst using (name-eq; inst-name)
 open import simultaneous.HeldRead using (nameOf-rl)
-open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; exI-at; IH; Bound; Ann; Rows; Outside; ann-hot-end; root-inst; FirstD; fresh-adm)
-open import simultaneous.HeldBase using (SendsD; echo-sort; FitsS; s-skip; s-pin; Binders; module Binds)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; exI-at; IH; Bound; Ann; Rows; Outside; ann-hot-vis; ann-hot-end; Opened; root-inst; FirstD; fresh-adm)
+open import simultaneous.HeldBase using (SendsD; echo-sort; FitsS; s-skip; s-pin; Binders; module Binds; End)
+open import simultaneous.HeldBase using (UnlistedAt; UnlistedD; listed-ext; Listed; ⊑-between)
+open import simultaneous.HeldTrigger using (≺-part)
+open import simultaneous.LaneQueued using (module Queued)
+open import simultaneous.CombSent using (assoc³)
+open import denotation.Laws.Modulus using (≺-ext)
+open import denotation.Laws.Worlds using (⊑-cmp)
+open import denotation.Laws.Worlds using (⊕-assoc)
+open import denotation.Laws.Modulus using (≼-≺-≺)
+open import Relation.Binary.PropositionalEquality using (subst₂)
 open import simultaneous.Sends using (shape; ashape; NoWrap; own-clear; OwnRow; own-in; Sort)
 open import denotation.Laws.Worlds using (inW; step; join; plain-ix; plain-last; ⊑-snoc; ⊑-refl; W⁼) renaming (here to here⁼)
 open import simultaneous.HeldConnEv using (module FlatHots; shows-ev)
@@ -131,6 +140,34 @@ first-conn (just m′) eh A′ B′ env g p ok ep k {b} {n} (Connecting.body xb 
     up {w} wb xw with ≼-split {w} {b} wb
     ... | inj₁ lt   = ConnRun.lift S F Is IF p ok sh (Connecting.body xb , rr) tt xw lt
     ... | inj₂ refl = Connecting.body xb , rr
+
+-- A CONNECT THAT BINDS NO BINDER BEGINS WHERE ITS BODY DOES, one step
+-- below, and what is listed for it is listed there.
+unlisted-conn : ∀ m {Γ Δ′ Δ X B} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y ∈ Δ′} {env′ : DenEnv Δ′} {cs} (eh : EnvHeld ρ env′ cs)
+                (A′ : Obs Timeline Δ X) (B′ : Obs Timeline (X ∷ Δ) (IE B)) (env : DenEnv Δ) → GoodEnv env
+              → ∀ p → Ok (Hots env) p → Early p
+              → (Lawful (Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ])))
+                 → Ok (Hots env ∪ʰ Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) (p ⊕ [ ix 0 ]) → Early (p ⊕ [ ix 0 ])
+                 → UnlistedAt eh (enter (ev m B′ (hot (Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) ∷ env)) (p ⊕ [ ix 0 ])) (p ⊕ [ ix 0 ]))
+              → UnlistedAt eh (enter (ev m (connect A′ B′) env) p) p
+unlisted-conn nothing eh A′ B′ env g p ok ep k (Connecting.body xb , _) ls cy =
+  k (src-lawful {s = S} {F = F} Is IF p ok) (body-ok {s = S} {F = F} Is IF p ok) (early-inst [ ix 0 ] ep) xb (listed-ext eh [ ix 0 ] ls) cy
+  where
+    S = ⟦ A′ ⟧ env
+    F : _ → _
+    F h = ⟦ B′ ⟧ (h ∷ env)
+    Is = inv-⟦⟧ A′ env g
+    IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (F (hot t))
+    IF L′ = inv-⟦⟧ B′ (hot _ ∷ env) (good-cons L′ g)
+unlisted-conn (just m′) eh A′ B′ env g p ok ep k (Connecting.body xb , _) ls cy =
+  k (src-lawful {s = S} {F = F} Is IF p ok) (body-ok {s = S} {F = F} Is IF p ok) (early-inst [ ix 0 ] ep) xb (listed-ext eh [ ix 0 ] ls) cy
+  where
+    S = approx m′ A′ env
+    F : _ → _
+    F h = approx m′ B′ (h ∷ env)
+    Is = inv-approx m′ A′ env g
+    IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (F (hot t))
+    IF L′ = inv-approx m′ B′ (hot _ ∷ env) (good-cons L′ g)
 
 ------------------------------------------------------------------------
 -- The scan's instant
@@ -206,7 +243,13 @@ first-proper eh T {b} (x , px) nx J wt aE iy iE κ =
 eh-there : ∀ {Γ Δ X} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y ∈ Δ} {env : DenEnv Δ} {cs} (t : EmissionSet X) → EnvHeld ρ env cs
          → EnvHeld (λ i → there (ρ i)) (hot t ∷ env) cs
 eh-there t eh = record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; worlds = EnvHeld.worlds eh ; outside = EnvHeld.outside eh
-                       ; sends = EnvHeld.sends eh ; first = EnvHeld.first eh ; clear = EnvHeld.clear eh }
+                       ; src-worlds = EnvHeld.src-worlds eh ; above = EnvHeld.above eh
+                       ; sends = EnvHeld.sends eh ; first = EnvHeld.first eh ; clear = EnvHeld.clear eh ; unlisted = EnvHeld.unlisted eh ; within = EnvHeld.within eh ; owned = EnvHeld.owned eh }
+
+-- An end, read past one more hot.
+end-there : ∀ {Γ Δ X} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y ∈ Δ} {env : DenEnv Δ} {cs} (t : EmissionSet X) {eh : EnvHeld ρ env cs} {Y} {Js : Y ∈ Γ} {h}
+          → End eh Js h → End (eh-there t eh) Js h
+end-there t E = record { K = End.K E ; ends = End.ends E ; clear = End.clear E ; via = End.via E }
 
 -- THE TRIGGER KEEPS ITS SOURCE'S FIRST BEGINS: its visible rows are its
 -- second lane's, the source, subscribed in the share's own instant.
@@ -225,6 +268,17 @@ module TrigFirst (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   ex₁ : ∀ {y} → ExI (s₁ ∷ cs) y → ExI (P ∷ cs) y
   ex₁ (atI e)   = atI (trans e (trans (cong rootOf eq-s₁) (trans (rootOf-ext p (ix 1 ∷ last ∷ sub sb ∷ ix 1 ∷ [])) (sym (trans (rootOf-ext (p ⊕ [ ix 0 ]) [ ix 1 ]) (rootOf-ext p [ ix 0 ]))))))
   ex₁ (pastI x) = pastI x
+
+  -- What is listed for the trigger is listed for its source.
+  unlisted : UnlistedD (eh-there σ₀ eh) (ev m (elab (λ i → there (ρ i)) s) env′) → UnlistedAt eh Ct.C P
+  unlisted ud {y} x {k} L ky = ud s₁ ok₁ fr₁ ep₁ (Ct.row x) lst ky
+    where
+      P≺s₁ : P ≺ s₁
+      P≺s₁ = subst₂ _≺_ (sym (⊕-assoc p [ ix 0 ] [ ix 1 ])) (sym eq-s₁) (≺-part p (ix 1 ∷ []) (last ∷ sub sb ∷ ix 1 ∷ []) refl)
+      s₁y : s₁ ≺ y
+      s₁y = world-after (InvAt.world I₁ (Ct.row x)) (InvAt.real I₁ (Ct.row x))
+      lst : Listed (eh-there σ₀ eh) s₁ k
+      lst = [ inj₁ , (λ (kP , nh) → inj₂ (⊑-between (≼-≺-≺ {k} {P} {s₁} (⊑-≼ kP) P≺s₁) s₁y ky , λ {X} → nh {X})) ]′ L
 
   first : FirstD (eh-there σ₀ eh) (ev m (elab (λ i → there (ρ i)) s) env′) → FirstBegun eh Ct.C P
   first fd x nx J wt aE iy iE κ =
@@ -313,6 +367,17 @@ first-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ �
 first-trigger nothing  ρ s env cs p g ok ep eh fr fd = TrigFirst.first nothing ρ s env cs p g ok ep eh fr fd
 first-trigger (just n) ρ s env cs p g ok ep eh fr fd = TrigFirst.first (just n) ρ s env cs p g ok ep eh fr fd
 
+-- THE TRIGGER BEGINS ONLY WHERE ITS SOURCE DOES, below its subscription.
+unlisted-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
+                 → (g : GoodEnv env) → Ok (Hots env) p → Early p → (eh : EnvHeld ρ env cs) → Fresh eh p
+                 → let σ₀ = Proper (enter (ev m empty env) (p ⊕ [ ix 1 ])) in
+                   UnlistedD (eh-there σ₀ eh) (ev m (elab (λ i → there (ρ i)) s) (hot σ₀ ∷ env))
+                 → UnlistedAt eh (enter (ev m (flatMap (mergeᶠ (just 1)) (λ c → srcLane ρ s c) (of (true ∷ false ∷ []))) (hot σ₀ ∷ env))
+                                        ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ]))
+                                 ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ])
+unlisted-trigger nothing  ρ s env cs p g ok ep eh fr ud = TrigFirst.unlisted nothing ρ s env cs p g ok ep eh fr ud
+unlisted-trigger (just n) ρ s env cs p g ok ep eh fr ud = TrigFirst.unlisted (just n) ρ s env cs p g ok ep eh fr ud
+
 echo-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
              → (g : GoodEnv env) → Ok (Hots env) p → Early p → (eh : EnvHeld ρ env cs) → Fresh eh p
              → let σ₀ = Proper (enter (ev m empty env) (p ⊕ [ ix 1 ])) in
@@ -327,6 +392,99 @@ echo-trigger (just n) ρ s env cs p g ok ep eh fr sd = TrigFirst.echo (just n) �
 
 ------------------------------------------------------------------------
 -- The scan
+
+module CombLate (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
+                 (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)
+                 (hf : ∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
+                 (p : Pos) (ok : Ok (Hots env) p) (fr : Fresh eh p) (ep : Early p)
+                 (H₁ : Held (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]))
+                            ((FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]) ∷ p ∷ cs))
+                 (tp : Placed (Fresh eh) (FlatHots.σ₁ m ρ op f s env p))
+                 (L₁ : Lawful (FlatHots.σ₁ m ρ op f s env p)) (L₂ : Lawful (FlatHots.σ₂ m ρ op f s env p))
+                 (L₃ : Lawful (FlatHots.σ₃ m ρ op f s env p))
+                 (ok₁ : Ok (Hots (hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p)) (FlatHots.p₀ m ρ op f s env p))
+                 (ok₂ : Ok (Hots (hot (FlatHots.σ₂ m ρ op f s env p) ∷ hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p))
+                           (FlatHots.p₀₀ m ρ op f s env p))
+                 (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p))
+                 (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
+  open FlatHots m ρ op f s env p
+  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (I-M; I₁; mq′; module OS; module LS; close-sent; close-marks)
+  open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (RO; module RV; σ₃-lane; sub-at; I-RO)
+  open CombFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lane-unlisted; sub-past)
+  open Queued m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (module CH)
+
+  -- An RO row lies past the lanes' outer's subscription, and so does a
+  -- lane's subscription: its value's, or past a queued value's.
+  ro-late : ∀ {Q a} → RO Q (out a) → (p₀₀ ⊕ [ ix 1 ]) ≺ Q
+  ro-late r = world-after (InvAt.world I-RO r) (InvAt.real I-RO r)
+
+  sub-late : ∀ {Q a k e₀} (xo : RO Q (out a)) (l : RV.Lane op Q a k e₀) → (p₀₀ ⊕ [ ix 1 ]) ≺ sub-at xo l
+  sub-late {Q} xo l = go (sub-at xo l ≟ᵖ (Q ⊕ [ ix 1 ]))
+    where
+    go : Nl.Dec (sub-at xo l ≡ Q ⊕ [ ix 1 ]) → (p₀₀ ⊕ [ ix 1 ]) ≺ sub-at xo l
+    go (yes eq) = subst ((p₀₀ ⊕ [ ix 1 ]) ≺_) (sym eq) (≺-trans {p₀₀ ⊕ [ ix 1 ]} {Q} {Q ⊕ [ ix 1 ]} (ro-late xo) (≺-ext Q []))
+    go (no ne) =
+      let B₀ = CH.base op xo l ne
+      in ≺-≼-≺ {p₀₀ ⊕ [ ix 1 ]} {CH.Base.c₀ B₀} {sub-at xo l}
+           (≺-trans {p₀₀ ⊕ [ ix 1 ]} {CH.Base.q₁ B₀} {CH.Base.c₀ B₀} (ro-late (CH.Base.x₁ B₀)) (CH.Base.before₁ B₀))
+           (⊑-≼ (CH.chain-⊑ (CH.Base.chain B₀)))
+
+  -- A BEGIN OF THE SCAN IS ONE A BRANCH'S BEGIN SENT, one lane below it.
+  begin-src : ∀ {b n} → scanned b (out (instEmit (mark begin) n))
+            → Σ Pos λ q → Σ Branch λ br → M q (out (just (inj₁ (br , instEmit (mark begin) n)))) × q ⊑ b
+  begin-src x = ScanSent.sent-at op (ev m src env′) P (comb-view m op tk env′ P x) |>′ λ where
+    (q , _ , mq , routed _ refl , _ , eq) → q , _ , mq , subst (q ⊑_) (sym eq) (⊑-trans (⊑-snoc⁺ q) (⊑-snoc⁺ (q ⊕ [ ix 1 ])))
+
+  tg-inj : ∀ {b} {x x′ : IE B} → Tg b x ≡ Tg b x′ → x ≡ x′
+  tg-inj refl = refl
+
+  -- THE SCAN BEGINS NO INSTANT UNDER A LISTED POSITION: its begins are
+  -- its branches', an outer begin a trigger row's, a lane's begin its
+  -- inner program's, both subscribed past the scan's subscription.  A
+  -- listed position at or above the branch's row would lie at or above a
+  -- row of the source, which lies past it.
+  unlisted : UnlistedAt eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ]) → UnlistedAt eh scanned P
+  unlisted U₁ {y} {n} x {k} L ky = go (begin-src x)
+    where
+      cP : c ⊑ P
+      cP = ⊑-trans (⊑-trans (⊑-snoc⁺ c {ix 0}) (⊑-snoc⁺ p₀ {ix 0})) (⊑-snoc⁺ p₀₀ {ix 0})
+      pP : p ≺ P
+      pP = ≺-≼-≺ {p} {c} {P} (≺-ext p []) (⊑-≼ cP)
+      kP : k ≼ P
+      kP = [ (λ ci → ≺→≼ {k} {P} (≺-trans {k} {p} {P} (proj₁ (proj₂ fr) ci) pP)) , (λ (kp , _) → ⊑-≼ kp) ]′ L
+
+      late : ∀ {q e} → M q e → q ≼ k → ⊥
+      late {q} mq qk = ≺-irrefl {P} (≺-≼-≺ {P} {q} {P} (world-after (InvAt.world I-M mq) (InvAt.real I-M mq)) (≼-trans {q} {k} {P} qk kP))
+
+      above : ∀ {q e} → M q e → q ⊑ y → k ⊑ q
+      above {q} mq qy = [ (λ kq → kq) , (λ qk → ⊥-elim (late mq (⊑-≼ qk))) ]′ (⊑-cmp k q ky qy)
+
+      under : ∀ {q y′ l e} → M q e → q ≡ y′ ⊕ [ l ] → k ⊑ q → (k ⊑ y′ → ⊥) → ⊥
+      under {q} {y′} mq eq kq κ =
+        [ κ , (λ k≡ → late mq (subst (q ≼_) (trans eq (sym k≡)) (≼-refl {q}))) ]′ (⊑-snoc y′ (subst (k ⊑_) eq kq))
+
+      relist : ∀ {S z} → P ≺ S → S ≺ z → k ⊑ z → Listed eh S k
+      relist {S} PS Sz kz = [ inj₁ , (λ (kp , nh) → inj₂ (⊑-between (≼-≺-≺ {k} {P} {S} (⊑-≼ kp) PS) Sz kz , λ {X} → nh {X})) ]′ L
+
+      P≺c₁ : P ≺ (c ⊕ [ ix 1 ])
+      P≺c₁ = subst (_≺ (c ⊕ [ ix 1 ])) (sym (assoc³ c (ix 0) (ix 0) (ix 0))) (≺-part c (ix 0 ∷ ix 0 ∷ []) [] refl)
+
+      P≺s₃ : P ≺ (p₀₀ ⊕ [ ix 1 ])
+      P≺s₃ = ≺-part p₀₀ [] [] refl
+
+      go : Σ Pos (λ q → Σ Branch λ br → M q (out (just (inj₁ (br , instEmit (mark begin) n)))) × q ⊑ y) → ⊥
+      go (q , outerB , mq , qy) =
+        OS.split (mq′ mq) |>′ λ (_ , ex , y′ , eq , σy , _) →
+          let σb = subst (λ w → σ₁ y′ (out w)) (open-mark {A} {B} (tg-inj ex) (λ ())) σy in
+          under mq eq (above mq qy) λ ky′ →
+            U₁ (proj₁ σb) (relist P≺c₁ (world-after (InvAt.world I₁ (proj₁ σb)) (InvAt.real I₁ (proj₁ σb))) ky′) ky′
+      go (q , laneB , mq , qy) =
+        LS.split (mq′ mq) |>′ λ (_ , ex , y′ , eq , σy , _) →
+          let (Q , a , xo , rn , l , nc) = σ₃-lane (subst (λ w → σ₃ y′ (out w)) (tg-inj ex) σy) in
+          under mq eq (above mq qy) λ ky′ →
+            lane-unlisted xo l l (relist (≺-trans {P} {p₀₀ ⊕ [ ix 1 ]} {sub-at xo l} P≺s₃ (sub-late xo l)) (sub-past xo l) ky′) ky′
+      go (q , closeB , mq , qy) with close-sent mq
+      ... | _ , _ , σc , _ = closing-mark (close-marks σc) (λ ()) (λ ())
 
 module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
                  (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)
@@ -350,12 +508,7 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (RO; module RV; σ₃-lane; sub-at; shown-at)
   open LaneRoutes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (σ₃-before)
   open CombFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lane-first; sub-lean; sub-past; lane-named)
-
-  -- A BEGIN OF THE SCAN IS ONE A BRANCH'S BEGIN SENT, one lane below it.
-  begin-src : ∀ {b n} → scanned b (out (instEmit (mark begin) n))
-            → Σ Pos λ q → Σ Branch λ br → M q (out (just (inj₁ (br , instEmit (mark begin) n)))) × q ⊑ b
-  begin-src x = ScanSent.sent-at op (ev m src env′) P (comb-view m op tk env′ P x) |>′ λ where
-    (q , _ , mq , routed _ refl , _ , eq) → q , _ , mq , subst (q ⊑_) (sym eq) (⊑-trans (⊑-snoc⁺ q) (⊑-snoc⁺ (q ⊕ [ ix 1 ])))
+  open CombLate m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ public using (begin-src; tg-inj)
 
   -- Two begins of the scan of one name lie in one instant.
   begin-inst : ∀ {w b n} → scanned w (out (instEmit (mark begin) n)) → scanned b (out (instEmit (mark begin) n)) → instant w ≡ instant b
@@ -364,9 +517,9 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
         (qb , _ , mb , qbb) = begin-src xb
     in name-eq {w} {b} (trans (nameOf-rl qww) (trans (sym (named mw)) (trans (named mb) (sym (nameOf-rl qbb)))))
 
-  -- A binder's end lies under no row of the scan's source.
-  off-M : ∀ {q a} → M q (out a) → ∀ {Y} (J : Y ∈ Γ) {yE} → Ann (EnvHeld.bound eh J) yE end → Nl.¬ q ⊑ yE
-  off-M xq J aE qE = proj₂ ok₃ (inj₂ (inj₂ (inj₂ (inj₂ (ann-hot-end eh J aE))))) (InvAt.world I-M xq) (⊑-inside qE)
+  -- A hot row lies under no row of the scan's source.
+  off-M : ∀ {q a} → M q (out a) → ∀ {u} → Hots env u → Nl.¬ q ⊑ u
+  off-M xq hu qE = proj₂ ok₃ (inj₂ (inj₂ (inj₂ (inj₂ hu)))) (InvAt.world I-M xq) (⊑-inside qE)
 
   ex-trig : ∀ {y} → ExI ((c ⊕ [ ix 1 ]) ∷ p ∷ cs) y → ExI (P ∷ cs) y
   ex-trig (atI r)           = atI (trans r (trans (rootOf-ext c [ ix 1 ]) (trans (rootOf-ext p [ ix 0 ]) (sym rP))))
@@ -381,20 +534,20 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   ex-σ₃ (atI r)   = atI (trans r (trans (rootOf-ext p₀₀ [ ix 1 ]) (sym (rootOf-ext p₀₀ [ ix 0 ]))))
   ex-σ₃ (pastI x) = pastI x
 
-  -- A binder's end lies under no row of the outer or the lanes.
-  off-σ₁ : ∀ {w a} → σ₁ w (out a) → ∀ {Y} (J : Y ∈ Γ) {yE} → Ann (EnvHeld.bound eh J) yE end → Nl.¬ w ⊑ yE
-  off-σ₁ xw J aE wE = proj₂ (ok-step c ok₀′) (inj₂ (ann-hot-end eh J aE)) (InvAt.world I₁ (proj₁ xw)) (⊑-inside wE)
+  -- A hot row lies under no row of the outer or the lanes, a binder's end among them.
+  off-σ₁ᵛ : ∀ {w a} → σ₁ w (out a) → ∀ {u} → Hots env u → Nl.¬ w ⊑ u
+  off-σ₁ᵛ xw hu wE = proj₂ (ok-step c ok₀′) (inj₂ hu) (InvAt.world I₁ (proj₁ xw)) (⊑-inside wE)
 
-  off-σ₃ : ∀ {w a} → σ₃ w (out a) → ∀ {Y} (J : Y ∈ Γ) {yE} → Ann (EnvHeld.bound eh J) yE end → Nl.¬ w ⊑ yE
-  off-σ₃ xw J aE wE = proj₂ (ok-step p₀₀ ok₂) (inj₂ (inj₂ (inj₂ (ann-hot-end eh J aE)))) (InvAt.world I₃ (proj₁ xw)) (⊑-inside wE)
+  off-σ₁ : ∀ {w a} → σ₁ w (out a) → ∀ {Y} (J : Y ∈ Γ) {yE} → Ann (EnvHeld.bound eh J) yE end → Nl.¬ w ⊑ yE
+  off-σ₁ xw J aE = off-σ₁ᵛ xw (ann-hot-end eh J aE)
+
+  off-σ₃ : ∀ {w a} → σ₃ w (out a) → ∀ {u} → Hots env u → Nl.¬ w ⊑ u
+  off-σ₃ xw hu wE = proj₂ (ok-step p₀₀ ok₂) (inj₂ (inj₂ (inj₂ hu))) (InvAt.world I₃ (proj₁ xw)) (⊑-inside wE)
 
   -- Two rows of the outer lie apart.
   apart₁ : ∀ {w v e e′} → σ₁ w e → σ₁ v e′ → w ≺ v → Nl.¬ w ⊑ v
   apart₁ {w} xw xv lt ([] , refl)    = ≺-irrefl {w} (subst (w ≺_) (⊕-identityʳ w) lt)
   apart₁ xw xv lt (_ ∷ _ , refl)     = Lawful.flat L₁ xw xv
-
-  tg-inj : ∀ {b} {x x′ : IE B} → Tg b x ≡ Tg b x′ → x ≡ x′
-  tg-inj refl = refl
 
   Before : Pos → Pos → Pos → Set
   Before n q yE = Σ Pos λ q′ → Σ Branch λ br′ → M q′ (out (just (inj₁ (br′ , instEmit (mark begin) n)))) × q′ ≼ q × q′ ≺ yE
@@ -402,16 +555,16 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   -- AN OUTER BEGIN BEFORE A SOURCE ROW, BEFORE A BINDER'S END, IS ONE THE
   -- SOURCE MET there.
   lift-o : ∀ {q a w n} → M q (out a) → σ₁ w (out (instEmit (mark begin) n)) → (w ⊕ [ sub OS.J ]) ≼ q
-         → ∀ {Y} (J : Y ∈ Γ) {yE} → Ann (EnvHeld.bound eh J) yE end → w ≺ yE → Nl.¬ Nl.¬ Before n q yE
+         → ∀ {Y} (J : Y ∈ Γ) {yE} → Opened (EnvHeld.bound eh J) yE → w ≺ yE → Nl.¬ Nl.¬ Before n q yE
   lift-o {w = w} mq σw wq J {yE} aE wE κ = outer-shown σw (mq′ mq) wq λ (_ , _ , mo , _ , _ , pn) →
-    κ (w ⊕ [ sub OS.J ] , outerB , shown-at (toM mo) (pn refl) , wq , past-sub (⊑-snoc⁺ w) (≺→≼ {w} {yE} wE) (off-σ₁ σw J aE))
+    κ (w ⊕ [ sub OS.J ] , outerB , shown-at (toM mo) (pn refl) , wq , past-sub (⊑-snoc⁺ w) (≺→≼ {w} {yE} wE) (off-σ₁ᵛ σw (ann-hot-vis eh J (Opened.ann aE) (Opened.vis aE))))
 
   -- A LANE BEGIN BEFORE A SOURCE ROW, BEFORE A BINDER'S END, IS ONE THE
   -- SOURCE MET there.
   lift-l : ∀ {q a w n} → M q (out a) → σ₃ w (out (instEmit (mark begin) n)) → (w ⊕ [ sub LS.J ]) ≼ q
-         → ∀ {Y} (J : Y ∈ Γ) {yE} → Ann (EnvHeld.bound eh J) yE end → w ≺ yE → Nl.¬ Nl.¬ Before n q yE
+         → ∀ {Y} (J : Y ∈ Γ) {yE} → Opened (EnvHeld.bound eh J) yE → w ≺ yE → Nl.¬ Nl.¬ Before n q yE
   lift-l {w = w} mq σw wq J {yE} aE wE κ = lane-shown σw (mq′ mq) wq λ (_ , _ , mo , _ , _ , pn) →
-    κ (w ⊕ [ sub LS.J ] , laneB , shown-at (toM mo) (pn refl) , wq , past-sub (⊑-snoc⁺ w) (≺→≼ {w} {yE} wE) (off-σ₃ σw J aE))
+    κ (w ⊕ [ sub LS.J ] , laneB , shown-at (toM mo) (pn refl) , wq , past-sub (⊑-snoc⁺ w) (≺→≼ {w} {yE} wE) (off-σ₃ σw (ann-hot-vis eh J (Opened.ann aE) (Opened.vis aE))))
 
   mono-o : ∀ {w y e e′} → σ₁ w e → σ₁ y e′ → w ≼ y → (w ⊕ [ sub OS.J ]) ≼ (y ⊕ [ sub OS.J ])
   mono-o {w} {y} σw σy wy with ≼-split {w} {y} wy
@@ -444,7 +597,7 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
             → Nl.¬ RV.CutAt op Q b → σ₃ b (out (instEmit (mark begin) n)) → rootOf b ≡ rootOf (sub-at xo l)
             → Nl.¬ ExI ((p₀₀ ⊕ [ ix 1 ]) ∷ cs) b
             → ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
-            → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant b ≡ instant yE → instant yE ≡ cascade tm ev′ l′
+            → ∀ {yE} → Opened (EnvHeld.bound eh J) yE → instant b ≡ instant yE → instant yE ≡ cascade tm ev′ l′
             → Nl.¬ Nl.¬ Leans b n yE
   sub-first {Q} {a} {b} {n} xo l rn nc σb rb nx J wt {yE} aE iy iE κ =
     sub-lean xo l (λ e → nx (exI-at {y = b} {S} iSb′ e)) J wt aE (trans iSb iy) iE
@@ -470,7 +623,7 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   -- lane was subscribed before the instant; else `sub-first`.
   real-first : ∀ {b n} → σ₃ b (out (instEmit (mark begin) n)) → Nl.¬ ExI ((p₀₀ ⊕ [ ix 1 ]) ∷ cs) b
              → ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
-             → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant b ≡ instant yE → instant yE ≡ cascade tm ev′ l′
+             → ∀ {yE} → Opened (EnvHeld.bound eh J) yE → instant b ≡ instant yE → instant yE ≡ cascade tm ev′ l′
              → Nl.¬ Nl.¬ Leans b n yE
   real-first {b} {n} σb nx J wt {yE} aE iy iE =
     let (Q , a , xo , rn , l , nc) = σ₃-lane σb in pick xo rn l nc (rootOf b ≟ᵖ rootOf (sub-at xo l))
@@ -485,13 +638,13 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   lane-branch-first : ∀ {q y n} → q ≡ y ⊕ [ sub LS.J ] → M q (out (just (inj₁ (laneB , instEmit (mark begin) n)))) → σ₃ y (out (instEmit (mark begin) n))
              → Nl.¬ ExI (P ∷ cs) q
              → ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
-             → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant q ≡ instant yE → instant yE ≡ cascade tm ev′ l′
+             → ∀ {yE} → Opened (EnvHeld.bound eh J) yE → instant q ≡ instant yE → instant yE ≡ cascade tm ev′ l′
              → Nl.¬ Nl.¬ Before n q yE
 
   outer-branch-first : ∀ {q y n} → q ≡ y ⊕ [ sub OS.J ] → M q (out (just (inj₁ (outerB , instEmit (mark begin) n)))) → σ₁ y (out (instEmit (mark begin) n))
              → Nl.¬ ExI (P ∷ cs) q
              → ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
-             → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant q ≡ instant yE → instant yE ≡ cascade tm ev′ l′
+             → ∀ {yE} → Opened (EnvHeld.bound eh J) yE → instant q ≡ instant yE → instant yE ≡ cascade tm ev′ l′
              → Nl.¬ Nl.¬ Before n q yE
   outer-branch-first {y = y} refl mq σy nx J wt aE iq iE κ =
     trig-first σy (λ e → nx (exI-ext [ sub OS.J ] (ex-σ₁ e))) J wt aE (trans (sym (instant-⊕ y [ sub OS.J ])) iq) iE
@@ -504,7 +657,7 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   -- subscribed it.  The closer sends no begin.
   branch-first : ∀ {q br n} → M q (out (just (inj₁ (br , instEmit (mark begin) n)))) → Nl.¬ ExI (P ∷ cs) q
                → ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
-               → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant q ≡ instant yE → instant yE ≡ cascade tm ev′ l′
+               → ∀ {yE} → Opened (EnvHeld.bound eh J) yE → instant q ≡ instant yE → instant yE ≡ cascade tm ev′ l′
                → Nl.¬ Nl.¬ Before n q yE
   branch-first {br = outerB} mq nx J wt aE iq iE κ =
     OS.split (mq′ mq) |>′ λ (_ , ex , y , eq , σy , _) →
@@ -613,10 +766,10 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
           pick {q′} {w = w} q′q q′E mq′ sw (inj₂ wq) =
             κ (w , sw , ≺→≼ {w} {b} (≺-≼-≺ {w} {q′} {b} wq (≼-trans {q′} {q} {b} q′q (⊑-≼ qb))) , ≺-trans {w} {q′} {yE} wq q′E , begin-inst sw x)
           pick {q′} {w = w} q′q q′E mq′ sw (inj₁ q′w) with ≼-split {q′} {q} q′q
-          ... | inj₂ refl = κ (b , x , ≼-refl {b} , past-sub qb (≺→≼ {q} {yE} q′E) (off-M mq J aE) , refl)
+          ... | inj₂ refl = κ (b , x , ≼-refl {b} , past-sub qb (≺→≼ {q} {yE} q′E) (off-M mq (ann-hot-vis eh J (Opened.ann aE) (Opened.vis aE))) , refl)
           ... | inj₁ lt   =
             κ ( w , sw , ≺→≼ {w} {b} (≺-≼-≺ {w} {q} {b} (past-sub q′w (≺→≼ {q′} {q} lt) (m-apart mq′ mq lt)) (⊑-≼ qb))
-              , past-sub q′w (≺→≼ {q′} {yE} q′E) (off-M mq′ J aE) , begin-inst sw x )
+              , past-sub q′w (≺→≼ {q′} {yE} q′E) (off-M mq′ (ann-hot-vis eh J (Opened.ann aE) (Opened.vis aE))) , begin-inst sw x )
 
 first-comb : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) op (f : A → Obs Timeline Γ B) s
              (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs)
@@ -630,3 +783,19 @@ first-comb : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ
            → FirstBegun eh scanned P
 first-comb m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ =
   CombBegun.first m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
+
+-- THE SCAN BEGINS NO INSTANT UNDER A LISTED POSITION: its begins are its
+-- branches', an outer begin a trigger row's, a lane's begin its inner
+-- program's, below a value past the subscription.
+unlisted-comb : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) op (f : A → Obs Timeline Γ B) s
+                (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs)
+              → (∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
+              → ∀ p → Ok (Hots env) p → Fresh eh p → Early p
+              → let open FlatHots m ρ op f s env p in
+                Held (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) ((c ⊕ [ ix 1 ]) ∷ p ∷ cs)
+              → UnlistedAt eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ]) → Placed (Fresh eh) σ₁
+              → Lawful σ₁ → Lawful σ₂ → Lawful σ₃ → Ok (Hots (hot σ₁ ∷ env₀)) p₀ → Ok (Hots (hot σ₂ ∷ hot σ₁ ∷ env₀)) p₀₀
+              → Ok (Hots env′) P → Early P
+              → UnlistedAt eh scanned P
+unlisted-comb m ρ op f s env cs gd eh hf p ok fr ep H₁ U₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ =
+  CombLate.unlisted m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ U₁

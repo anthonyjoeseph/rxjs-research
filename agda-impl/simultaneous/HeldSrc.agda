@@ -165,8 +165,9 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   eh₄ : ∀ {t : EmissionSet ⊤} → EnvHeld (λ i → there (there (there (there (ρ i))))) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs
   eh₄ = record { bound = λ {X} i → EnvHeld.bound eh {X} i ; apart = λ {X} {Y} i j → EnvHeld.apart eh {X} {Y} i j
               ; worlds = λ {X} i → EnvHeld.worlds eh {X} i ; outside = λ {X} i → EnvHeld.outside eh {X} i
+              ; src-worlds = λ {X} i → EnvHeld.src-worlds eh {X} i ; above = λ {X} {Y} i j → EnvHeld.above eh {X} {Y} i j
               ; sends = λ {X} i → EnvHeld.sends eh {X} i
-              ; first = λ {X} {Y} i j → EnvHeld.first eh {X} {Y} i j ; clear = EnvHeld.clear eh }
+              ; first = λ {X} {Y} i j → EnvHeld.first eh {X} {Y} i j ; clear = EnvHeld.clear eh ; unlisted = EnvHeld.unlisted eh ; within = EnvHeld.within eh ; owned = EnvHeld.owned eh }
 
   g₃ : GoodEnv env′
   g₃ = good-cons L₃ g₂
@@ -761,6 +762,13 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   met-before r₁ {z} {e} {r₂} mt i with ∈-∃++ i
   ... | a₁ , b₁ , refl with run-tail a₁ (subst (Met M) (++-assoc a₁ _ ((z , e) ∷ r₂)) mt)
   ...   | _ ∷ᴿ rn = run-after rn (∈-++⁺ʳ b₁ (here refl))
+
+  -- A row met past another lies past it.
+  met-after : ∀ xs {a ys b} → Met M (xs ++ a ∷ ys) → b ∈ ys → proj₁ a ≺ proj₁ b
+  met-after xs {a} {ys} {b} mt bi =
+    let (u , v , eq) = ∈-∃++ bi in
+    met-before (xs ++ a ∷ u) (subst (Met M) (trans (cong (λ w → xs ++ a ∷ w) eq) (sym (++-assoc xs (a ∷ u) (b ∷ v)))) mt)
+      (∈-++⁺ʳ xs (here refl))
 
   -- Rows past a row leave a run nonempty.
   past-nonnil : ∀ {X : Set} v {x : X} {r} → v ++ x ∷ r ≡ [] → ⊥

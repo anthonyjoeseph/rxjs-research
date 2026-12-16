@@ -42,12 +42,12 @@ open import simultaneous.InstEmit using (instEmit; mark; begin; outerOpen; laneS
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Relations using (Met; values)
 open import simultaneous.Routed using (exI-root; Held; Early; Placed; ExI; atI; pastI; ex-exI; exI-ext; cnt; c-end; nameOf; nm; cl-end; name-inst)
-open import simultaneous.AnnHolds using (Vis)
+open import simultaneous.HeldBase using (Vis)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.Counts using (Counts; Shuts; counts-held; shuts-carried)
 open import simultaneous.LaneEpoch using (module Lanes)
 open import simultaneous.LaneSplit using (Ln)
-open import simultaneous.HeldBase using (EnvHeld; FirstBegun; IH; Fresh; Bound; Ann; module Binds; Outside; Below)
+open import simultaneous.HeldBase using (EnvHeld; FirstBegun; IH; Fresh; Bound; Ann; module Binds; Outside)
 open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.HeldComb using (ev; init; past; outRows; laid-in; laid; from-++)
 open import simultaneous.FlatSim using (react-sent; routed)
@@ -71,6 +71,7 @@ open import simultaneous.ScanAbove using (bproj-snoc)
 open import simultaneous.LaneQueued using (module Queued)
 open import simultaneous.TrackHeld using (module CombTrack)
 open import simultaneous.LaneFirst using (begin-holds; module LaneFirst)
+open import simultaneous.TimerClimb using (module Climb)
 open import simultaneous.CombFirst using (module CombFirst)
 open import simultaneous.FlatBegun using (module CombBegun)
 open import simultaneous.Horizon using (past-sub)
@@ -81,7 +82,7 @@ open import simultaneous.HeldRead using (Rl; nameOf-rl)
 open import simultaneous.HeldScanned using (run-before)
 open import simultaneous.HeldJoin using (cnt-begin)
 open import simultaneous.HeldKeep using (spent-on) renaming (Named to NamedRows)
-open import denotation.Laws.Modulus using (≺-absurd; ≺→≼; ≼-≺-≺; ≺-≼-≺; ≺-trans; ≺-ext)
+open import denotation.Laws.Modulus using (≺-absurd; ≺→≼; ≼-≺-≺; ≺-≼-≺)
 import Data.Nat as ℕ
 import Data.Nat.Properties as ℕP
 open import Data.Nat using () renaming (_≟_ to _ℕ≟_)
@@ -111,7 +112,8 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   open LaneHold m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
   open LaneTot m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (row-emit; lanes-of; room-opened; room-tot; room-at; ro-inj; cv-in; none-past-at; hand-on; held-of)
   open CombTrack m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Tt; Tr; track-row; IAn; Td; Dropped; module ReportPast)
-  open LaneFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (begin-first; Timed; timed; climb)
+  open LaneFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (begin-first; climb)
+  open Climb eh using (Timed; timed; end-opened)
   open Lanes {B} op Own (LaneMark laneStart) DoneMark act LaneEmit using (OC; oc-total; oc[]; oc-in; oc-out)
   open Queued m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (module CH; Hand; module Hand; queued-hand; module Base)
   open OpenerHot m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ public using (HO; ho-h; ok-o; outer-reads)
@@ -142,10 +144,6 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   ... | inj₁ i′ = let (e′ , j) = rows-in oc i′ in e′ , ∈-++⁺ˡ j
   ... | inj₂ (here refl) = _ , ∈-++⁺ʳ r (here refl)
   rows-in (oc-out {r} oc _) i = let (e′ , j) = rows-in oc i in e′ , ∈-++⁺ˡ j
-
-  -- so before whatever the prefix lies before.
-  rows-below : ∀ {q r c} (oc : OC q r c) {H} → Below H r → Below H (lane-rows oc)
-  rows-below oc {H} bl {k , _} i = let (_ , j) = rows-in oc i in ≺-trans {k} {k ⊕ [ sub LS.J ]} {H} (≺-ext k []) (bl j)
 
   rows-subst : ∀ {q xs xs′ c} (eq : xs ≡ xs′) (oc : OC q xs c) → lane-rows (subst (λ z → OC q z c) eq oc) ≡ lane-rows oc
   rows-subst refl oc = refl
@@ -414,11 +412,10 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   kept-past : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → ∀ {n} → nameOf (y ⊕ [ sub LS.J ]) ≡ n
             → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x))
             → ∀ {u} → u ∈ rx₀ → (leb : LaneEmit Q u (instEmit (mark begin) n))
-            → ∀ {H} → Below H rx₀
-            → (∀ rs₁ rs₂ → Met (RV.Lane op Q a′) ((rs₁ ++ rs₂) ++ [ (y , out x) ]) → Below H rs₁ → proj₂ (cnt rs₁) ≡ 0
+            → (∀ rs₁ rs₂ → Met (RV.Lane op Q a′) ((rs₁ ++ rs₂) ++ [ (y , out x) ]) → proj₂ (cnt rs₁) ≡ 0
                 → (proj₁ (proj₂ leb) , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
             → ∀ {c₀} → OC Q rx₀ c₀ → AC.Live [] rx₀ Q × proj₁ c₀ ≡ n × ¬ proj₂ c₀ ≡ 0
-  kept-past rx₀ r₁ {y} {x} {r₂} mt {n} nq {Q} {a′} xo l {u} ui leb@(_ , yb , _ , refl , _) bl shut {c₀} oc₀ = live₀ , trans nm₀ nq , nz
+  kept-past rx₀ r₁ {y} {x} {r₂} mt {n} nq {Q} {a′} xo l {u} ui leb@(_ , yb , _ , refl , _) shut {c₀} oc₀ = live₀ , trans nm₀ nq , nz
     where
       Z = y ⊕ [ sub LS.J ]
 
@@ -453,7 +450,7 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       nz : ¬ proj₂ c₀ ≡ 0
       nz z = ext oc₀ r₁ λ (c₁ , oc₁ , ws , eq) →
         shut (lane-rows oc₀) ws (subst (Met (RV.Lane op Q a′)) (cong (_++ [ (y , out x) ]) eq) (own-snoc (rx₀ ++ r₁) mt xo oc₁ ley))
-          (rows-below oc₀ bl) (trans (cong proj₂ (cnt-lane oc₀)) z)
+          (trans (cong proj₂ (cnt-lane oc₀)) z)
           (subst (λ m → (yb , out (instEmit (mark begin) m)) ∈ lane-rows oc₀) (sym (trans (cong proj₁ (cnt-lane oc₀)) (trans nm₀ nq)))
             (in-rows′ oc₀ ui leb))
 
@@ -466,7 +463,7 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
               → ∀ {q′} → (q′ , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → rootOf y ≡ rootOf q′ → ⊥)
           → ∀ {c₀} → OC Q rx₀ c₀ → AC.Live [] rx₀ Q × proj₁ c₀ ≡ n × ¬ proj₂ c₀ ≡ 0
   kept-at rx₀ r₁ {y} {x} {r₂} mt {n} nq {Q} {a′} xo l {u} ui leb@(_ , yb , _ , refl , _) shut {c₀} =
-    kept-past rx₀ r₁ mt nq xo l ui leb (λ i → bz i) (λ rs₁ rs₂ m _ z bi → shut rs₁ rs₂ m z bi iq) {c₀}
+    kept-past rx₀ r₁ mt nq xo l ui leb (λ rs₁ rs₂ m z bi → shut rs₁ rs₂ m z bi iq) {c₀}
     where
       Z = y ⊕ [ sub LS.J ]
 
@@ -524,6 +521,11 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   lane-off xo l J aE wE = proj₂ (lane-ok xo l) (inj₂ (inj₂ (inj₂ (ann-hot-end eh J aE)))) (w-map bh-lh (lane-reads xo l)) (⊑-inside wE)
 
 
+  -- An exempt instant of the scan's is one of the merge's.
+  ex-cs′ : ∀ {y} → ExI (P ∷ cs) y → ExI cs′ y
+  ex-cs′ (atI r)   = atI r
+  ex-cs′ (pastI x) = pastI (pastI (pastI (pastI (pastI x))))
+
   -- A LANE SUBSCRIBED BEFORE A BINDER TIMER'S INSTANT THAT SENDS A ROW
   -- OF IT UNDER THE BINDER'S END BEGAN IT BEFORE THAT END: its row follows
   -- a begin of its name, whose lane keeps its program's first begin
@@ -542,7 +544,8 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
           nxw : ¬ ExI (sub-at xo l ∷ cs) w
           nxw = λ { (atI r) → ns (trans (root-inst {y} {w} iyw) r)
                   ; (pastI e′) → nx (exI-at {y = y ⊕ [ sub LS.J ]} {w} (trans (instant-⊕ y [ sub LS.J ]) iyw) (pastI (pastI (pastI (pastI (pastI e′)))))) }
-      in lane-first xo l lw nxw J wt aE (trans (sym iyw) iyE) iE λ (w′ , lw′ , w′w , w′E , _) →
+      in end-opened J wt (λ x → ex-cs′ (pastI x)) nx aE (trans (cong instant eq) (instant-⊕ yE zs)) iE λ oE →
+         lane-first xo l lw nxw J wt oE (trans (sym iyw) iyE) iE λ (w′ , lw′ , w′w , w′E , _) →
            κ ( w′
              , subst (λ n → RV.Lane op Q a′ w′ (out (instEmit (mark begin) n))) (sym (nameOf-rl {y ⊕ [ sub LS.J ]} {y} ([ sub LS.J ] , refl))) lw′
              , ≼-≺-≺ {w′} {w} {y} w′w wy
@@ -555,11 +558,6 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
         lane-done-begun xo l₀ (λ (_ , r) → ns₀ r)
           (λ e′ → nx (exI-at {y = y ⊕ [ sub LS.J ]} {y} (instant-⊕ y [ sub LS.J ]) (pastI (pastI (pastI (pastI (pastI (ex-exI e′))))))))
 
-  -- An exempt instant of the scan's is one of the merge's.
-  ex-cs′ : ∀ {y} → ExI (P ∷ cs) y → ExI cs′ y
-  ex-cs′ (atI r)   = atI r
-  ex-cs′ (pastI x) = pastI (pastI (pastI (pastI (pastI x))))
-
   -- AN OUTER SENDING A CLOSING ROW OF A BINDER TIMER'S INSTANT, outside
   -- the exempt instants, BEGAN IT BEFORE THE BINDER'S END: the trigger's
   -- row follows a begin of its instant (`CombBegun.opens₁`), which follows
@@ -571,9 +569,10 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                    → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant r ≡ instant yE → instant yE ≡ cascade t e l′
                    → ¬ ¬ Σ Pos λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf (r ⊕ [ sub OS.J ])))))) ∈ rx₁ × w ≺ yE
   outer-begun-inst rx₁ {r} {v} mx sv σr nx J wt {yE} aE irE iE κ =
+    end-opened J wt (λ x → ex-cs′ (pastI x)) nx aE (trans (instant-⊕ r [ sub OS.J ]) irE) iE λ oE →
     opens₁ (proj₁ σr) (shuts-carried sv) (λ e′ → nx (ex-cs′ (exI-ext [ sub OS.J ] (ex-trig e′)))) λ (w₁ , tw₁ , w₁r , iw₁) →
       trig-first (σw₁ tw₁ w₁r) (λ e′ → nx (ex-cs′ (exI-at {y = r ⊕ [ sub OS.J ]} {w₁} (trans (instant-⊕ r [ sub OS.J ]) (sym iw₁)) (ex-σ₁ e′))))
-        J wt aE (trans iw₁ irE) iE λ (w , σw , ww₁ , wE , _) →
+        J wt oE (trans iw₁ irE) iE λ (w , σw , ww₁ , wE , _) →
         let wr = OS.mono σw σr (≼-≺-≺ {w} {w₁} {r} ww₁ w₁r) in
         outer-shown σw (mq′ mr) (≺→≼ {w ⊕ [ sub OS.J ]} {r ⊕ [ sub OS.J ]} wr) λ (_ , _ , mo , _ , _ , pn) →
           κ ( w ⊕ [ sub OS.J ]
@@ -612,10 +611,11 @@ module LaneDead (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
         icy = trans (cong instant cy) (instant-⊕ y zs)
         nyZ = trans (sym (nameOf-rl {c₂} {y} (zs , cy))) (sym (nameOf-rl {c₂ ⊕ [ sub w′ ]} {c₂} ([ sub w′ ] , refl)))
     in
+    end-opened J wt (λ x → ex-cs′ (pastI x)) nx aE (trans (instant-⊕ c₂ [ sub w′ ]) icE) iE λ oE →
     opens₁ (proj₁ σy) c-end (λ e′ → nx (ex-cs′ (exI-at {y = c₂ ⊕ [ sub w′ ]} {y} (trans (instant-⊕ c₂ [ sub w′ ]) icy) (ex-trig e′)))) λ (w₁ , tw₁ , w₁y , iw₁) →
       trig-first (tw₁ , λ {c₁} ce → ≺→≼ {w₁} {c₁} (≺-≼-≺ {w₁} {y} {c₁} w₁y (proj₂ σy ce)))
         (λ e′ → nx (ex-cs′ (exI-at {y = c₂ ⊕ [ sub w′ ]} {w₁} (trans (instant-⊕ c₂ [ sub w′ ]) (trans icy (sym iw₁))) (ex-σ₁ e′))))
-        J wt aE (trans iw₁ (trans (sym icy) icE)) iE λ (w , σw , _ , wE , _) →
+        J wt oE (trans iw₁ (trans (sym icy) icE)) iE λ (w , σw , _ , wE , _) →
         let wZ = CD.before-done σw (proj₁ σc) (_ , refl) OS.J w′ in
         outer-shown σw (mq′ mz) (≺→≼ {w ⊕ [ sub OS.J ]} {c₂ ⊕ [ sub w′ ]} wZ) λ (_ , _ , mo , _ , _ , pn) →
           κ ( w ⊕ [ sub OS.J ]

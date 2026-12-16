@@ -5,35 +5,29 @@
 -- body subscribed outside every binder's last gap.
 module simultaneous.HeldConnBind where
 
-open import Data.List using (List; []; _∷_; [_])
+open import Data.List using ([]; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.List.Relation.Unary.All using (lookup; _∷_) renaming ([] to []ᵉ)
-open import Data.Maybe using (Maybe; nothing; just)
+open import Data.Maybe using (Maybe; nothing)
 open import simultaneous.InstEmit using (instEmit; mark)
-open import Data.Nat using (ℕ)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym)
 
-open import Tree using (Obs; map; connect)
+open import Tree using (Obs; map)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; last; _⊕_; sub)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; Den; hot; enter; Proper; DenEnv; ⟦_⟧; approx)
-open import simultaneous.SObs using (lone; ext; module Elaborate)
-open import simultaneous.Routed using (Early; Placed; PlacedD; Adm; Shown; s-value; s-end)
+open import denotation.EmissionSet using (EmissionSet; Den; enter; Proper; DenEnv)
+open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.CombSent using (hots-at)
 open import simultaneous.Layers using (pinby-vis)
-open import denotation.Laws.Worlds using (InvAt; W; step; here; inW; plain-ix; ⊑-snoc⁺; ⊑-trans; ⊕-injˡ; ⊕-injʳ)
+open import denotation.Laws.Worlds using (InvAt; W; here; inW; plain-ix; ⊑-snoc⁺; ⊑-trans; ⊕-injˡ; ⊕-injʳ)
 open import denotation.EmissionSet using (Ev; _≺_)
 open import Data.Sum using (inj₂; _⊎_)
-open import simultaneous.HeldIn using (held-in)
 open import denotation.Laws.Worlds using (Hots; GoodEnv)
 open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; Where) renaming (under to w-under; past to w-past)
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
-open import simultaneous.HeldConnect using (early-inst; module ConnRun; rootOf-ext)
-open import simultaneous.EndCover using (end-cover)
-open import denotation.Laws using (good-cons; inv-⟦⟧; inv-approx)
 open import denotation.Laws.Worlds using (Ok)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import Data.Empty using (⊥)
@@ -58,65 +52,43 @@ open import denotation.Read using (Visible)
 open import Data.Sum using (inj₁)
 open import Data.Unit using (tt)
 open import Data.Empty using (⊥-elim)
-open import Relation.Binary.PropositionalEquality using (sym; subst; trans; cong)
+open import Relation.Binary.PropositionalEquality using (sym; subst)
 open import denotation.Read using (Run)
 import denotation.Read as Run
 
-open import simultaneous.ElabUnsub using (ev-unsub)
-open import simultaneous.HeldBase using (AShown; a-value; a-end; GapIn; Gap; Ann; Bound; EnvHeld; Fresh; IH; ih; fresh-adm; ev-undone; eh-u; eh-s; apart-at; ann-hot; ann-hot-end; under-root; SendsD)
-open import simultaneous.HeldConnEv using (widen; conn-ev; placed-conn)
-open import simultaneous.HeldRead using (s₀; Src; ann-row; ann-end; module AnnConn; ann-just; ann-none; AnnEv)
+open import simultaneous.HeldBase using (AShown; a-value; a-end; GapIn; Gap; Ann; Bound; EnvHeld)
+open import simultaneous.HeldRead using (ann-row; module AnnConn; ann-just; ann-none; AnnEv)
+open import simultaneous.HeldBase using (s₀; Src)
+open import simultaneous.HeldBase using (SrcAbove; Reads; sbOf)
+open import simultaneous.AnnHolds using (module Holds)
+open import simultaneous.HeldRead using (Cn; ev-ann; ev-cn)
+open import denotation.EmissionSet using (module Scan; map-skip; map-pin)
+open import denotation.Laws.Worlds using (world-after)
+open import simultaneous.HeldTrigger using (≺-part)
+open import denotation.EmissionSet using (Silent; hush; held; Proper)
 open import simultaneous.HeldBack using (ann-last; src-ann-end)
 open import simultaneous.HeldComb using () renaming (run-row to run-row⁺)
-open import simultaneous.HeldBase using (Rows; Outside; module Binds; Binders; ACarried; ac-out; ac-end; FirstD)
-open import simultaneous.HeldConnEv using (shows-ev)
-open import simultaneous.Routed using (ExI; atI; pastI; nameOf; nm)
-open import simultaneous.Sends using (Sort; NoWrap; shape; ashape; Derives; d-same; d-end; w-in; OwnRow; own-in)
-open import simultaneous.ConnSends using (sends-conn)
-open import simultaneous.HeldBase using (Outer; OwnD; BEx; Clear; each-at)
-open import simultaneous.Routed using (Sync; ex-exI)
-open import Data.List.Membership.Propositional using (lose)
+open import simultaneous.Routed using (ExI; nameOf)
+open import simultaneous.Sends using (shape; ashape; Derives; d-same; d-end)
 open import denotation.Laws.Connect using () renaming (module Apart to CApart)
-open import denotation.Laws.Worlds using (inside-⊑)
-open import denotation.Position using (inside)
-open import Data.Bool using (T)
-open import Data.Unit using (⊤)
-open import denotation.Laws.Worlds using (W⁼)
 open import Data.Sum using ([_,_]′)
-open import denotation.Position using (fired; _▸_; instant; cascade)
 open import simultaneous.InstEmit using (instEmit; mark; begin)
-open import simultaneous.InvReads using (inv-evʳ; ann-reads; elab-reads)
-open import simultaneous.WorldInst using (w-map)
-open import denotation.Laws.Worlds using (InvD; Lawful; _∪ʰ_)
 open import denotation.Laws.Worlds using (⊑-cmp; ⊑-refl; same-lead)
-open import denotation.Laws.Modulus using (≼-split; ≺-ext; ≼-or-≻; ≺-trans)
-open import denotation.Laws.Modulus using (≺-≼-≺; ≺-irrefl)
-open import denotation.Laws.Worlds using (⊑-≼; ⊕-identityʳ)
-open import denotation.Laws.Truth using (instant-⊕; instant-⊑)
-open import denotation.Events using (<ᵖ-apart)
-open import Data.Bool.Properties using (T-≡)
-open import Function using (Equivalence)
-open import simultaneous.HeldBack using (src-ann)
-open import simultaneous.HeldRead using (nameOf-rl)
-open import simultaneous.HeldBase using (root-inst; exI-at)
-open import simultaneous.OpensHeld using (Opens; opens-held)
-open import simultaneous.Routed using (Carried; c-end; exI-ext)
+open import denotation.Laws.Modulus using (≼-split; ≺-trans)
+open import denotation.Laws.Modulus using (≺-irrefl)
+open import denotation.Laws.Worlds using (⊑-≼)
+open import simultaneous.Routed using (Carried; c-end; root-inj; cl-done; cl-end)
 open import simultaneous.Routed using (Held)
-open import simultaneous.ConnOwn using (own-conn; own-conn-h)
-open import simultaneous.ReaderMoves using (off-world; sub≢ix; sub-up; reader-moves; reader-hop; Above; a-root; a-in; a-hot)
-open import simultaneous.HeldBase using (HeldRow; OwnHD; Prior; prior-sub; row-sub)
-open import Relation.Binary.PropositionalEquality using (subst₂)
-open import denotation.Events using (<ᵖ-part)
-open import simultaneous.Routed using (exI-root)
-open import simultaneous.ValsRow using (child*)
-open import denotation.Laws.Worlds using (Real; real-last; real-init; world-after⁼; ⊑-snoc; ⊑-snoc⁺; ⊕-assoc)
+open import denotation.Laws.Worlds using (⊑-snoc⁺; ⊕-assoc)
 open import denotation.Laws.Modulus using (≼-≺-≺)
-open import denotation.Laws.Worlds using (join)
-open import simultaneous.HeldBase using (Leaves; Owes; KeptTo; LateCover)
-open import simultaneous.Readings using (rootOf)
-open import simultaneous.Horizon using (past-sub)
-open import denotation.Laws.Modulus using (≼-refl; ≺→≼)
-open import denotation.EmissionSet using (_≼_)
+open import denotation.Laws.Worlds using (self; world-anc⁼) renaming (apart to w-apart)
+open import simultaneous.HeldBase using (Leaves; KeptTo)
+open import simultaneous.Counts using (shuts-carried) renaming (s-value to sh-value; s-done to sh-done)
+open import simultaneous.HeldBase using (lv-out; lv-end)
+open import simultaneous.HeldBase using (Opened)
+open import simultaneous.HeldConnEv using (widen)
+open import Data.List.Properties using (++-assoc)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ)
 
 -- A connect's annotated source, read at its own subscription.
 AnnAt : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) → Pos → EmissionSet (AIE A)
@@ -202,469 +174,97 @@ ann-der : ∀ {X} {r : Routes} {me : Maybe (IE X)} {e₀} → AnnEv me e₀ → 
 ann-der ann-just = d-same
 ann-der ann-none = d-end tt
 
--- Rows above one another share their instant's root.
-rt : ∀ {a c} → a ⊑ c → rootOf c ≡ rootOf a
-rt {a} (zs , refl) = rootOf-ext a zs
+-- A BINDER'S SILENT ROW IS A ROW OF ITS CONNECT: its body's, or the slot
+-- the connect echoes or pins a source row at.
+module SilentRows {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
+  open Bound b using (m; src; env; good; at; ok)
+  open AnnConn b using (module CT; module HR; module MR; to; P₀; r₁; a₁)
 
--- A CONNECT'S BINDER, made at `p`: its source held below the annotation,
--- and the binders in scope widened past it.
-module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (hs : IH m ρ s)
-                (env : DenEnv Δ) (cs : List Pos) (g : GoodEnv env) (eh : EnvHeld ρ env cs)
-                (p : Pos) (ok : Ok (Hots env) p) (fr : Fresh eh p) (ep : Early p) where
+  IS = inv-ev m src env good (s₀ b) (ok-step (at ⊕ [ ix 1 ]) (ok-step at ok))
 
-  ad = fresh-adm eh
+  -- A silent row is the connect's same silent row.
+  cn-row : ∀ {h e} → Ann b h e → Silent e → Σ (Ev _) λ e′ → Cn b h e′
+  cn-row {h} a hush with subst (λ D → enter D a₁ h skip) (ev-ann m src env) a
+  ... | (map-skip (Scan.sstep x , _) , _) = skip , x
+  cn-row {h} {pin r} a held with subst (λ D → enter D a₁ h (pin r)) (ev-ann m src env) a
+  ... | (map-pin (Scan.spin x , _) , _) = pin r , x
 
-  σ : EmissionSet (AIE A)
-  σ = Proper (AnnAt m ρ s env p)
+  -- The body lies before every source row.
+  off-body : ∀ {h yb e} → P₀ ⊑ h → Src b yb e → yb ⊑ h → ⊥
+  off-body {yb = yb} (zs , refl) sy yh =
+    ≺-irrefl {r₁} (≺-trans {r₁} {yb} {r₁} (world-after (InvAt.world IS sy) (InvAt.real IS sy))
+      (≼-≺-≺ {yb} {P₀ ⊕ zs} {r₁} (⊑-≼ yh) (subst (_≺ r₁) (sym (⊕-assoc a₁ [ ix 0 ] zs)) (≺-part a₁ zs [] refl))))
 
-  nb : Bound (hot σ) (p ∷ cs)
-  nb = record
-    { m = m ; src = elab ρ s ; env = env ; at = p ; outer = cs
-    ; held = IH.holds hs env cs g eh ((p ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) (ok-step _ (ok-step p ok))
-               (Adm.step ad (ok-step p ok) (Adm.step ad ok fr plain-ix) plain-ix) (early-inst [ ix 1 ] (early-inst [ ix 1 ] ep))
-    ; good = g ; undone = ev-undone m ρ s env (eh-u eh) ; unsub = ev-unsub m ρ s env (eh-s eh) ; ok = ok ; ep = ep ; under = λ i → i ; is = refl }
+  base-under : ∀ {h} → h ∈ CT.base → P₀ ⊑ h
+  base-under (here refl)                = ⊑-trans (⊑-snoc⁺ P₀) (⊑-snoc⁺ (P₀ ⊕ [ ix 0 ]))
+  base-under (there (here refl))        = ⊑-trans (⊑-snoc⁺ P₀) (⊑-snoc⁺ (P₀ ⊕ [ ix 1 ]))
+  base-under (there (there (here refl))) = ⊑-snoc⁺ P₀
 
-  bd : ∀ {X} (i : X ∈ A ∷ Γ) → Bound (lookup (hot σ ∷ env) (ext ρ (∈-map⁺ AIE i))) (p ∷ cs)
-  bd (here refl) = nb
-  bd (there i)   = widen (EnvHeld.bound eh i)
+  -- The reading's rows are source rows, moved.
+  read-at : ∀ {c e} → CT.R c e → Σ Pos λ k → Σ _ (Src b k) × c ≡ k ⊕ [ sub (sbOf b) ]
+  read-at y with HR.src (proj₁ (to y))
+  ... | k , eq , _ , sk with MR.unmap sk
+  ...   | _ , s , _ = k , (_ , s) , eq
 
-  pl = IH.placed hs env cs g eh
+  u-at : ∀ {h e} → CT.U h e → Σ Pos λ k → Σ _ (Src b k) × (k ⊕ [ sub (sbOf b) ]) ⊑ h
+  u-at (CT.src y _) with read-at y
+  ... | k , s , refl = k , s , ⊑-refl _
+  u-at (CT.hnd y) with read-at y
+  ... | k , s , refl = k , s , ⊑-snoc⁺ _
+  u-at (CT.mk y) with read-at y
+  ... | k , s , refl = k , s , ⊑-trans (⊑-snoc⁺ _) (⊑-snoc⁺ _)
+  u-at (CT.fin y) with read-at y
+  ... | k , s , refl = k , s , ⊑-trans (⊑-snoc⁺ _) (⊑-snoc⁺ _)
 
-  -- A NEW BINDER'S ROWS LIE OUTSIDE EVERY OLDER BINDER'S GAP: each lies
-  -- under a source row, admissible where the source is placed, and an
-  -- older gap's nothing is a hot row no source row leads.
-  new-apart : ∀ {Y} (j : Y ∈ Γ) {y e} → AnnAt m ρ s env p y e → AShown e → Nl.¬ Gap (EnvHeld.bound eh j) y
-  new-apart j {y} a sh (c , r , an , h , nl) = from (src-of sh a)
-    where
-      ok₂ = ok-step (p ⊕ [ ix 1 ]) (ok-step p ok)
-      IS = inv-ev m (elab ρ s) env g (s₀ nb) ok₂
-      at₂ : PlacedD (Hots env) (Fresh eh) (ev m (elab ρ s) env) → Placed (Fresh eh) (Src nb)
-      at₂ pd = pd (s₀ nb) ok₂ (Adm.step ad (ok-step p ok) (Adm.step ad ok fr plain-ix) plain-ix) (early-inst [ ix 1 ] (early-inst [ ix 1 ] ep))
-      Row : Set
-      Row = Σ Pos λ w → Σ _ λ e₀ → Src nb w e₀ × Shown e₀ × w ⊑ y
-      src-of : ∀ {e} → AShown e → AnnAt m ρ s env p y e → Row
-      src-of a-value a′ with ann-row nb a′
-      ... | pre , w , _ , run , _ , rl , ann-just = w , _ , proj₁ (run-row⁺ pre run) , s-value , rl
-      src-of a-end a′ with ann-end nb a′
-      ... | w , rl , se = w , end , se , s-end , rl
-      from : Row → ⊥
-      from (w , _ , sw , shw , rl) with ⊑-cmp w (c ⊕ [ ix 1 ]) rl h
-      ... | inj₁ wc = proj₂ ok₂ (ann-hot eh j an) (InvAt.world IS sw) (⊑-inside (⊑-trans wc (⊑-snoc⁺ (c ⊕ [ ix 1 ]))))
-      ... | inj₂ cw = apart-at (proj₁ (at₂ pl sw shw)) j (c , r , an , cw , λ lw → nl (⊑-trans lw rl))
+  -- A SOURCE ROW OVER A ROW OF THE BODY IS ONE THE BODY READ THERE: the
+  -- body's own rows lie before the source's, the rest under a reading.
+  body-reads : ∀ {h e yb x} → CT.C h e → Src b yb (out x) → yb ⊑ h → (yb ⊕ [ sub (sbOf b) ]) ⊑ h
+  body-reads y sy yh with CT.classify (proj₁ y)
+  ... | inj₁ mem = ⊥-elim (off-body (base-under mem) sy yh)
+  ... | inj₂ (_ , u) with u-at u
+  ...   | k , (_ , sk) , kh with Holds.src-one b sy sk yh (⊑-trans (⊑-snoc⁺ k) kh)
+  ...     | refl = kh
 
-  ap : ∀ {X Y} (i : X ∈ A ∷ Γ) (j : Y ∈ A ∷ Γ) {y e} → Ann (bd i) y e → AShown e → Nl.¬ Gap (bd j) y
-  ap (here refl) (here refl) = own-apart nb
-  ap (here refl) (there j)   = new-apart j
-  ap (there i)   (here refl) = apart-old m ρ s env cs g eh p ok i
-  ap (there i)   (there j)   = EnvHeld.apart eh i j
+  -- A source row over a slot is the slotted one.
+  slot : ∀ {k e e′ yb x} → AnnConn.σ b k e′ → Proper (Ann b) (k ⊕ [ ix 0 ]) e → Silent e → Src b yb (out x) → yb ⊑ (k ⊕ [ ix 0 ]) → Reads b yb (k ⊕ [ ix 0 ])
+  slot {k} σk pa sl sy yh with MR.unmap σk
+  ... | _ , sk , _ with Holds.src-one b sy sk yh (⊑-snoc⁺ k)
+  ...   | refl = inj₂ (_ , pa , sl , ⊑-refl _)
 
-  open Binds eh using (BH; bh-env; bind-inv)
+  above : ∀ {h e} → Proper (Ann b) h e → Silent e → SrcAbove b h
+  above {h} {e} pa sl sy yh with cn-row (proj₁ pa) sl
+  ... | e′ , c with proj₁ (subst (λ D → enter D a₁ h e′) (ev-cn m src env) c)
+  ...   | Connecting.body y          = inj₁ (body-reads y sy yh)
+  ...   | Connecting.burst σk _      = slot σk pa sl sy yh
+  ...   | Connecting.echo σk _ _ _   = slot σk pa sl sy yh
+  ...   | Connecting.kept σk _ _ _   = slot σk pa sl sy yh
 
-  -- THE NEW BINDER'S ROWS LIE IN ITS OWN WORLD, joined only to the older
-  -- binders' rows: its source reads no hot but theirs.
-  nb-world : ∀ {y e} → Ann nb y e → W BH (p ⊕ [ ix 1 ]) y
-  nb-world = InvAt.world (inv-evʳ m (annotate (elab ρ s)) env U (λ n → ann-reads {n} {s = elab ρ s} (elab-reads n ρ s U (λ {X} j → bind-inv j)))
-                            (λ i u → u) (p ⊕ [ ix 1 ]) okB)
-    where
-      U : ∀ {X} → X ∈ Δ → Set
-      U i = InvD BH (lookup env i)
-      okB : Ok BH (p ⊕ [ ix 1 ])
-      okB = proj₁ (ok-step p ok) , λ hh w i → proj₂ (ok-step p ok) (bh-env hh) (w-map bh-env w) i
+-- A binder's opened end is opened under more subscriptions, and fewer:
+-- `widen` keeps the annotated source.
+open-wide : ∀ {X} {d : Den (AIE X)} {c cs} {b : Bound d cs} {yE} → Opened b yE → Opened (widen {c = c} b) yE
+open-wide o = record { ann = Opened.ann o ; vis = Opened.vis o ; yf = Opened.yf o ; first = Opened.first o ; before = Opened.before o ; same = Opened.same o }
 
-  wd : ∀ {X} (i : X ∈ A ∷ Γ) {y e} → Ann (bd i) y e → W (Outside (A ∷ Γ) (λ j → Rows (bd j)) i) (Bound.at (bd i) ⊕ [ ix 1 ]) y
-  wd (here refl) = nb-world
-  wd (there i)   = EnvHeld.worlds eh i
+open-narrow : ∀ {X} {d : Den (AIE X)} {c cs} {b : Bound d cs} {yE} → Opened (widen {c = c} b) yE → Opened b yE
+open-narrow o = record { ann = Opened.ann o ; vis = Opened.vis o ; yf = Opened.yf o ; first = Opened.first o ; before = Opened.before o ; same = Opened.same o }
 
-  od : ∀ {X} (i : X ∈ A ∷ Γ) {h} → Outside (A ∷ Γ) (λ j → Rows (bd j)) i h → Hots (Bound.env (bd i)) h
-  od (here refl) = bh-env
-  od (there i)   = EnvHeld.outside eh i
+-- A BINDER'S SILENT ROW LIES PAST THE READING OF EVERY SOURCE ROW at or
+-- before it, or past that row's silent slot.
+silent-above : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {h e} → Proper (Ann b) h e → Silent e → SrcAbove b h
+silent-above b = SilentRows.above b
 
-  sends-nb : ∀ (S : Sort) → (∀ {Y} (j : Y ∈ Γ) {y e} → Ann (EnvHeld.bound eh j) y e → Sort.Fit S y (ashape e))
-           → (∀ {y} s → NoWrap s → OwnRow (Binders Γ (λ j → Rows (EnvHeld.bound eh j))) p y → Sort.Fit S y s)
-           → (∀ {w y} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y)
-           → ∀ {y e} → Ann nb y e → Sort.Fit S y (ashape e)
+-- A row a lane leaves on is one a route carries.
+lv-carried : ∀ {A} {e : Ev (IE A)} → Leaves e → Carried e
+lv-carried (lv-out sh) = shuts-carried sh
+lv-carried lv-end      = c-end
 
-  sn : ∀ {X} (i : X ∈ A ∷ Γ) (S : Sort)
-     → (∀ {Y} (j : Y ∈ A ∷ Γ) → Outer i j → ∀ {y e} → Ann (bd j) y e → Sort.Fit S y (ashape e))
-     → (∀ {y} s → NoWrap s → OwnRow (Outside (A ∷ Γ) (λ j → Rows (bd j)) i) (Bound.at (bd i)) y → Sort.Fit S y s)
-     → (∀ {w y} → (∀ {h} → Outside (A ∷ Γ) (λ j → Rows (bd j)) i h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y)
-     → ∀ {y e} → Ann (bd i) y e → Sort.Fit S y (ashape e)
-  sn (here refl) S bo own cl = sends-nb S (λ j → bo (there j) tt) own cl
-  sn (there i)   S bo own cl = EnvHeld.sends eh i S (λ j o → bo (there j) o) own cl
-
-  eh′ : EnvHeld (ext ρ) (hot σ ∷ env) (p ∷ cs)
-
-  ok₂ = ok-step (p ⊕ [ ix 1 ]) (ok-step p ok)
-  fr₂ = Adm.step ad (ok-step p ok) (Adm.step ad ok fr plain-ix) plain-ix
-  ep₂ = early-inst [ ix 1 ] (early-inst [ ix 1 ] ep)
-  IS = inv-ev m (elab ρ s) env g (s₀ nb) ok₂
-
-  -- A BINDER'S ROW ABOVE A SOURCE ROW LIES AT OR ABOVE IT: no hot row lies
-  -- below a row of the source's world.
-  src-above : ∀ {h y w e₀} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → Src nb w e₀ → h ⊑ y → w ⊑ y → h ⊑ w
-  src-above {h} {y} {w} hb sw hy wy with ⊑-cmp h w hy wy
-  ... | inj₁ hw = hw
-  ... | inj₂ wh = ⊥-elim (proj₂ ok₂ (bh-env hb) (InvAt.world IS sw) (⊑-inside wh))
-
-  -- THE NEW BINDER'S ROWS ARE OF EVERY SORT ITS SOURCE'S ARE: a row it
-  -- wraps lies under its source row, derived from it, and no older
-  -- binder's row lies strictly below a source row.
-  src-fit : ∀ S → (∀ {Y} (j : Y ∈ Γ) {y e} → Ann (EnvHeld.bound eh j) y e → Sort.Fit S y (ashape e))
-          → (∀ {y} s → NoWrap s → OwnRow (Binders Γ (λ j → Rows (EnvHeld.bound eh j))) p y → Sort.Fit S y s)
-          → (∀ {w y} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y)
-          → ∀ {y w e₀} → Src nb w e₀ → w ⊑ y → Sort.Fit S y (shape e₀)
-  src-fit S bo own cl sw wy =
-    Sort.down S (cl λ hb wh _ → src-above hb sw (⊑-refl _) wh)
-      (IH.sends hs env cs g eh S (s₀ nb) ok₂ fr₂ ep₂ bo (λ s nw w′ → own s nw (own-in ps₀ w′)) cl sw) wy
-    where
-      ps₀ : W⁼ (λ _ → ⊥) p (s₀ nb)
-      ps₀ = inW (step (inW (step here plain-ix)) plain-ix)
-
-  sends-nb S bo own cl {e = skip}  a = Sort.fit-skip S
-  sends-nb S bo own cl {e = pin _} a = Sort.fit-pin S
-  sends-nb S bo own cl {e = out (r , me)} a with ann-row nb a
-  ... | pre , w , e₀ , run , _ , rl , an = Sort.derive S (src-fit S bo own cl (proj₁ (run-row⁺ pre run)) rl) (ann-der an)
-  sends-nb S bo own cl {e = end} a with ann-end nb a
-  ... | w , rl , se = src-fit S bo own cl se rl
-
-  OS : Opens (Src nb) (s₀ nb) cs
-  OS = opens-held (ev m (elab ρ s) env) (s₀ nb) IS (IH.holds hs env cs g eh (s₀ nb) ok₂ fr₂ ep₂)
-
-  -- A carried annotated row's source row, at or above it.
-  Row : Pos → Set
-  Row y = Σ Pos λ w → Σ _ λ e₀ → Src nb w e₀ × Carried e₀ × w ⊑ y
-
-  src-of : ∀ {y e} → AnnAt m ρ s env p y e → ACarried e → Row y
-  src-of a (ac-out cx) with ann-row nb a
-  ... | pre , w , _ , run , _ , rl , ann-just = w , _ , proj₁ (run-row⁺ pre run) , cx , rl
-  src-of a ac-end with ann-end nb a
-  ... | w , rl , se = w , end , se , c-end , rl
-
-  nx′ : ∀ {w y} → w ⊑ y → Nl.¬ ExI (p ∷ cs) y → Nl.¬ ExI (s₀ nb ∷ cs) w
-  nx′ {w} (zs , refl) nx (atI r) = nx (atI (trans (rootOf-ext w zs) (trans r (trans (rootOf-ext (p ⊕ [ ix 1 ]) [ ix 1 ]) (rootOf-ext p [ ix 1 ])))))
-  nx′ (zs , refl) nx (pastI x) = nx (pastI (exI-ext zs x))
-
-  ann-begin : ∀ {w y b r} → w ⊑ y → AnnAt m ρ s env p (b ⊕ [ sub (AnnConn.sb nb) ]) (out (r , just (instEmit (mark begin) (nameOf w))))
-            → AnnAt m ρ s env p (b ⊕ [ sub (AnnConn.sb nb) ]) (out (r , just (instEmit (mark begin) (nameOf y))))
-  ann-begin {b = b} {r} wy = subst (λ n → AnnAt m ρ s env p (b ⊕ [ sub (AnnConn.sb nb) ]) (out (r , just (instEmit (mark begin) n)))) (sym (nameOf-rl wy))
-
-  -- A source row before another lies apart from it, the source being
-  -- flat, so what the annotation puts below it lies before the other.
-  down : ∀ {b w y e′ e₀} → Src nb b e′ → Src nb w e₀ → b ≺ w → w ⊑ y → (b ⊕ [ sub (AnnConn.sb nb) ]) ≺ y
-  down {b} {w} {y} {e₀ = e₀} sb sw bw wy =
-    ≺-≼-≺ {b ⊕ [ sub (AnnConn.sb nb) ]} {w} {y} (Equivalence.from T-≡ (<ᵖ-apart b w [ sub (AnnConn.sb nb) ] (Equivalence.to T-≡ bw) noext)) (⊑-≼ wy)
-    where
-      noext : ∀ ys → w ≡ b ⊕ ys → ⊥
-      noext []       eq = ≺-irrefl {b} (subst (b ≺_) (trans eq (⊕-identityʳ b)) bw)
-      noext (l ∷ ls) eq = InvAt.flat IS sb (subst (λ z → Src nb z e₀) eq sw)
-
-  -- THE NEW BINDER'S CARRIED ROW, outside the exempt instants, FOLLOWS
-  -- A BEGIN OF ITS INSTANT: its source's row does (`opens-held`), and the
-  -- annotation copies the source's begin below it.
-  opens-new : ∀ {y e} → AnnAt m ρ s env p y e → ACarried e → Nl.¬ ExI (p ∷ cs) y
-            → Nl.¬ Nl.¬ Σ Pos λ w → Σ Routes λ r → AnnAt m ρ s env p w (out (r , just (instEmit (mark begin) (nameOf y)))) × w ≺ y × instant w ≡ instant y
-  opens-new {y} a c nx k = from (src-of a c)
-    where
-      from : Row y → ⊥
-      from (w , e₀ , sw , cw , wy) = OS sw cw (nx′ wy nx) λ (b , sb , bw , ib) →
-        src-ann nb sb λ (r , ab) →
-        k (b ⊕ [ sub (AnnConn.sb nb) ] , r , ann-begin wy ab , down sb sw bw wy , trans (instant-⊕ b _) (trans ib (sym (instant-⊑ wy))))
-
-  -- A begin of the new binder's: its source's, copied below it.
-  begin-of : ∀ {b r n} → AnnAt m ρ s env p b (out (r , just (instEmit (mark begin) n)))
-           → Σ Pos λ w → Src nb w (out (instEmit (mark begin) n)) × w ⊑ b
-  begin-of a with ann-row nb a
-  ... | pre , w , _ , run , _ , rl , ann-just = w , proj₁ (run-row⁺ pre run) , rl
-
-  ann-name : ∀ {b r n} → AnnAt m ρ s env p b (out (r , just (instEmit (mark begin) n))) → n ≡ nameOf b
-  ann-name a = let (w , sw , wb) = begin-of a in
-    trans (Held.named (IH.holds hs env cs g eh (s₀ nb) ok₂ fr₂ ep₂) sw) (sym (nameOf-rl wb))
-
-  -- IN AN OLDER BINDER'S TIMER INSTANT, the new binder's begin has its
-  -- source's first begin, copied below it, at or before it and before
-  -- that binder's end, the end being a hot row no source row leads.
-  first-read-new : ∀ {Y} (j : Y ∈ Γ) {b r n} → AnnAt m ρ s env p b (out (r , just (instEmit (mark begin) n))) → Nl.¬ ExI (p ∷ cs) b
-                 → ∀ {t ev′ l′} → W (Outside (A ∷ Γ) (λ j′ → Rows (bd j′)) (there j)) (Bound.at (bd (there j)) ⊕ [ ix 1 ]) (fired t ev′ ▸ l′)
-                 → ∀ {yE} → Ann (bd (there j)) yE end → instant b ≡ instant yE → instant yE ≡ cascade t ev′ l′
-                 → Nl.¬ Nl.¬ Σ Pos λ w → Σ Routes λ r′ → AnnAt m ρ s env p w (out (r′ , just (instEmit (mark begin) n))) × w ≼ b × w ≺ yE × instant w ≡ instant b
-  first-read-new j {b} {r} {n} a nx wt {yE} aE ib iE k with begin-of a
-  ... | w , sw , wb =
-    IH.first hs env cs g eh (s₀ nb) ok₂ fr₂ ep₂ sw (nx′ wb nx) j wt aE (trans (sym (instant-⊑ wb)) ib) iE λ (w′ , sw′ , w′w , w′E , iw′) →
-    src-ann nb sw′ λ (r′ , ab) → pick w′w w′E sw′ ab iw′
-    where
-      off : ∀ {q e} → Src nb q e → Nl.¬ q ⊑ yE
-      off sq (ys , eq) = proj₂ ok₂ (ann-hot-end eh j aE) (InvAt.world IS sq) (⊑-inside (ys , eq))
-      pick : ∀ {w′ r′} → w′ ≼ w → w′ ≺ yE → Src nb w′ (out (instEmit (mark begin) n))
-           → AnnAt m ρ s env p (w′ ⊕ [ sub (AnnConn.sb nb) ]) (out (r′ , just (instEmit (mark begin) n))) → instant w′ ≡ instant w → ⊥
-      pick {w′} {r′} w′w w′E sw′ ab iw′ with ≼-split {w′} {w} w′w
-      ... | inj₂ refl = k (b , r , a , ≼-refl {b} , past-sub wb (≺→≼ {w} {yE} w′E) (off sw) , refl)
-      ... | inj₁ lt   =
-        k ( w′ ⊕ [ sub (AnnConn.sb nb) ] , r′ , ab , ≺→≼ {w′ ⊕ [ sub (AnnConn.sb nb) ]} {b} (down sw′ sw lt wb)
-          , Equivalence.from T-≡ (<ᵖ-apart w′ yE [ sub (AnnConn.sb nb) ] (Equivalence.to T-≡ w′E) (λ ys eq → off sw′ (ys , eq)))
-          , trans (instant-⊕ w′ _) (trans iw′ (sym (instant-⊑ wb))) )
-
-  -- IN AN INSTANT OF THE NEW BINDER'S OWN TIMER, where it ends, its begin
-  -- has the earlier of itself and the begin its end follows.
-  first-own-new : ∀ {b r n} → AnnAt m ρ s env p b (out (r , just (instEmit (mark begin) n))) → Nl.¬ ExI (p ∷ cs) b
-                → ∀ {t ev′ l′} → W (Outside (A ∷ Γ) (λ j → Rows (bd j)) (here refl)) (Bound.at (bd (here refl)) ⊕ [ ix 1 ]) (fired t ev′ ▸ l′)
-                → ∀ {yE} → Ann (bd (here refl)) yE end → instant b ≡ instant yE → instant yE ≡ cascade t ev′ l′
-                → Nl.¬ Nl.¬ Σ Pos λ w → Σ Routes λ r′ → AnnAt m ρ s env p w (out (r′ , just (instEmit (mark begin) n))) × w ≼ b × w ≺ yE × instant w ≡ instant b
-  first-own-new {b} {r} {n} a nx _ {yE} aE ib _ k =
-    opens-new aE ac-end (λ x → nx (exI-at {y = b} {yE} ib x)) λ (w₂ , r₂ , a₂ , w₂E , i₂) →
-    [ (λ le → k (w₂ , r₂ , subst (λ n′ → AnnAt m ρ s env p w₂ (out (r₂ , just (instEmit (mark begin) n′)))) nE a₂ , le , w₂E , trans i₂ (sym ib)))
-    , (λ lt → k (b , r , a , ≼-refl {b} , ≺-trans {b} {w₂} {yE} lt w₂E , refl))
-    ]′ (≼-or-≻ w₂ b)
-    where
-      nE : nameOf yE ≡ n
-      nE = trans (sym (cong nm (root-inst {b} {yE} ib))) (sym (ann-name a))
-
-  -- AN OLDER BINDER HAS NO ROW IN THE NEW ONE'S TIMER INSTANT: it would
-  -- lie, a hot row, inside the new binder's world.
-  first-old : ∀ {X} (i : X ∈ Γ) {b r n} → Ann (EnvHeld.bound eh i) b (out (r , just (instEmit (mark begin) n))) → Nl.¬ ExI (p ∷ cs) b
-            → ∀ {t ev′ l′} → W BH (p ⊕ [ ix 1 ]) (fired t ev′ ▸ l′)
-            → ∀ {yE} → AnnAt m ρ s env p yE end → instant b ≡ instant yE → instant yE ≡ cascade t ev′ l′
-            → Nl.¬ Nl.¬ Σ Pos λ w → Σ Routes λ r′ → Ann (EnvHeld.bound eh i) w (out (r′ , just (instEmit (mark begin) n))) × w ≼ b × w ≺ yE × instant w ≡ instant b
-  first-old i {b} a nx w aE iy iE = ⊥-elim (proj₂ (ok-step p ok) (ann-hot eh i a) (w-map bh-env w) (⊑-inside (under-root b (trans iy iE))))
-
-  fb : ∀ {X Y} (i : X ∈ A ∷ Γ) (J : Y ∈ A ∷ Γ) {b r n} → Ann (bd i) b (out (r , just (instEmit (mark begin) n))) → Nl.¬ ExI (p ∷ cs) b
-     → ∀ {t ev′ l′} → W (Outside (A ∷ Γ) (λ j → Rows (bd j)) J) (Bound.at (bd J) ⊕ [ ix 1 ]) (fired t ev′ ▸ l′)
-     → ∀ {yE} → Ann (bd J) yE end → instant b ≡ instant yE → instant yE ≡ cascade t ev′ l′
-     → Nl.¬ Nl.¬ Σ Pos λ w → Σ Routes λ r′ → Ann (bd i) w (out (r′ , just (instEmit (mark begin) n))) × w ≼ b × w ≺ yE × instant w ≡ instant b
-  fb (here refl) (here refl) = first-own-new
-  fb (here refl) (there j)   = first-read-new j
-  fb (there i)   (here refl) = first-old i
-  fb (there i)   (there J) a nx = EnvHeld.first eh i J a (λ x → nx (pastI x))
-
-  -- NO LISTED SUBSCRIPTION LIES OVER A BINDER'S END outside its exempt
-  -- instants: the new binder is exempt for all of them, and the connect's
-  -- own subscription is clear of the older binders.
-  clr : ∀ {c} → c ∈ p ∷ cs → ∀ {X} (i : X ∈ A ∷ Γ) {y} → Ann (bd i) y end → Sync c y → ExI (BEx (bd i)) y
-  clr ci          (here refl) a sy = ex-exI (lose ci sy)
-  clr (here refl) (there i)   a sy = each-at (proj₂ (proj₂ fr)) i a sy
-  clr (there ci)  (there i)   a sy = EnvHeld.clear eh ci i a sy
-
-  eh′ = record { bound = bd ; apart = ap ; worlds = wd ; outside = od ; sends = sn ; first = fb ; clear = clr }
-
-  frb : Fresh eh (p ⊕ [ ix 0 ])
-  frb = Adm.bare ad fr (λ ())
-
-  -- The body's subscription lies over no row of the source's world.
-  body-src : ∀ {y} → Ann nb y end → T (inside (p ⊕ [ ix 0 ]) y) → ⊥
-  body-src a iy = CApart.body-leads {⊤} {Hots env} (λ _ _ → ⊥) p ok (λ ()) here (inW (w-map bh-env (nb-world a))) (inside-⊑ _ _ iy)
-
-  cl₀ : Clear eh′ (p ⊕ [ ix 0 ])
-  cl₀ = (λ {_} a (iy , _) → ⊥-elim (body-src a iy)) , proj₂ (proj₂ frb)
-
-  fr′ : Fresh eh′ (p ⊕ [ ix 0 ])
-  fr′ = (body-fresh m ρ s env g p ok , proj₁ frb)
-      , (λ { (here refl) → ≺-ext p L.[] ; (there ci) → proj₁ (proj₂ frb) ci })
-      , cl₀
-
-  -- A held row, an older binder's under the body's binders.
-  row-body : ∀ {h} → HeldRow eh p h → HeldRow eh′ (p ⊕ [ ix 0 ]) h
-  row-body {h} hr = record
-    { k = there (HeldRow.k r) ; g = HeldRow.g r ; row = HeldRow.row r ; g-hot = inj₂ (HeldRow.g-hot r) ; e₀ = HeldRow.e₀ r
-    ; under = HeldRow.under r ; before = HeldRow.before r
-    ; owns = λ {g₀} {e} gl sg lv k → HeldRow.owns r {g₀} {e} gl sg lv λ { (inj₁ b) → k (inj₁ b) ; (inj₂ lc) → k (inj₂ (inj₂ lc)) } }
-    where r = row-sub [ ix 0 ] hr
-
-  -- A source row lies past the body's subscription and all below it.
-  src-prior : ∀ {y e} → Src nb y e → Prior (p ⊕ [ ix 0 ]) y
-  src-prior {y} sy zs = ≺-≼-≺ {(p ⊕ [ ix 0 ]) ⊕ zs} {s₀ nb} {y} lt (world-after⁼ (inW (InvAt.world IS sy)) (InvAt.real IS sy))
-    where
-      lt : ((p ⊕ [ ix 0 ]) ⊕ zs) ≺ s₀ nb
-      lt = subst₂ _≺_ (sym (⊕-assoc p [ ix 0 ] zs)) (sym (⊕-assoc p [ ix 1 ] [ ix 1 ])) (Equivalence.from T-≡ (<ᵖ-part p zs [ ix 1 ] refl))
-
-  -- THE BODY OWNS A JOIN ABOVE ITS ROW of a hot row `top` an older
-  -- binder's end `h` lies under: its reader holds the join in its own
-  -- world (`IN`), or hops to a row of the new binder at or above it.  Then
-  -- that row, held below the end, is owned by the source (`SO`), each of
-  -- whose rows below it lies at or above the join.
-  module Join {B} (b : Obs Timeline (A ∷ Γ) B) (hb : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
-              (Lw : Lawful σ) (ok₀ : Ok (Hots env ∪ʰ σ) (p ⊕ [ ix 0 ])) (ep₀ : Early (p ⊕ [ ix 0 ])) where
-
-    Body : EmissionSet (IE B)
-    Body = enter (ev m (elab (ext ρ) b) (hot σ ∷ env)) (p ⊕ [ ix 0 ])
-
-    I = inv-ev m (elab (ext ρ) b) (hot σ ∷ env) (good-cons Lw g) (p ⊕ [ ix 0 ]) ok₀
-
-    -- AN OLDER BINDER'S END IS PAST THE CONNECT'S SUBSCRIPTION and all
-    -- under it: a reader of its world lies before it, and the
-    -- subscription is clear of the end's instant.
-    end-before : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
-               → ∀ {y e} → (h ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf p → Body y e → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
-               → Prior p h
-    end-before Js {h} aH {e₁} w lt {y} (zs′ , eq) ry xy nx zs = sides (child* {p} {h} zs (≼-≺-≺ {p} {e₁} {h} (world-after⁼ w re) lt))
-      where
-        cl : ∀ {y′} → Ann (EnvHeld.bound eh Js) y′ end → Sync p y′ → ExI (BEx (EnvHeld.bound eh Js)) y′
-        cl = each-at (proj₂ (proj₂ fr)) Js
-        re : Real e₁
-        re = real-last h (real-init (h ⊕ [ sub e₁ ]) zs′ (subst Real eq (InvAt.real I xy)))
-        ry′ : rootOf y ≡ rootOf (h ⊕ [ sub e₁ ])
-        ry′ = rt (zs′ , eq)
-        rh : rootOf h ≡ rootOf p
-        rh = trans (sym (trans ry′ (rootOf-ext h [ sub e₁ ]))) ry
-        sides : p ⊑ h ⊎ (p ⊕ zs) ≺ h → (p ⊕ zs) ≺ h
-        sides (inj₁ pl) = ⊥-elim (nx (exI-root (trans (sym (rootOf-ext h [ sub e₁ ])) (sym ry′)) (cl aH (⊑-inside pl , rh))))
-        sides (inj₂ x)  = x
-
-    join-own : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end
-             → ∀ {top e₁} → Hots env top → W⁼ (Hots env) p e₁ → e₁ ≺ top
-             → ∀ {e₀} → (h ⊕ [ sub e₀ ]) ⊑ (top ⊕ [ sub e₁ ]) → Prior p h
-             → ∀ {y e} → (top ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf p → Leaves e → Body y e → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
-             → (∀ {g₀ e′} → (top ⊕ [ sub e₁ ]) ⊑ g₀ → W⁼ (Hots env) (s₀ nb) e₁ → rootOf g₀ ≡ rootOf (s₀ nb) → Leaves e′ → Src nb g₀ e′
-                 → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) g₀ → Nl.¬ Nl.¬ Owes eh (Src nb) h g₀ e′)
-             → (W⁼ (Hots (hot σ ∷ env)) (p ⊕ [ ix 0 ]) e₁ → Nl.¬ Nl.¬ Owes eh′ Body h y e)
-             → Nl.¬ Nl.¬ Owes eh Body h y e
-    join-own Js {h} aH {top} {e₁} th w lt {e₀} an bf {y} {e} hy ry lv xy nx SO IN κ =
-      go (reader-hop (inW (InvAt.world I xy)) hy) λ
-        { (inj₁ bg) → κ (inj₁ bg)
-        ; (inj₂ (inj₂ lc)) → κ (inj₂ lc)
-        ; (inj₂ (inj₁ _)) → end-cover eh Js aH (trans (rt hy) (trans (rt an) (rootOf-ext h [ sub e₀ ]))) nx (λ lc → κ (inj₂ lc)) }
-      where
-        nh : ∀ {h′} → Hots env h′ → (top ⊕ [ sub e₁ ]) ⊑ h′ → ⊥
-        nh hv le = proj₂ ok hv (join (inj₁ th) w lt) (⊑-inside le)
-        go : Above (Hots (hot σ ∷ env)) (p ⊕ [ ix 0 ]) top e₁ y → Nl.¬ Nl.¬ Owes eh′ Body h y e
-        go (a-root r) _ = off-world (proj₁ ok) w lt (sub-up top p r sub≢ix)
-        go (a-in w′) = IN w′
-        go (a-hot (inj₂ hv) _ _ r _) _ = nh hv r
-        go (a-hot {g′} {e₂} (inj₁ (e′ , σr)) v lt′ r jx) =
-          IH.own-held (hb _) _ (p ∷ cs) (good-cons Lw g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ ep₀ (there Js) aH hr v lt′ jx
-            (trans ry (sym (rootOf-ext p [ ix 0 ]))) lv xy nx
-          where
-            owns : ∀ {g₀ e″} → g₀ ⊑ g′ → Src nb g₀ e″ → Leaves e″
-                 → Nl.¬ Nl.¬ ((Σ Pos λ yb → Src nb yb (out (instEmit (mark begin) (nameOf g₀))) × yb ≺ g₀ × yb ≺ h × Prior (p ⊕ [ ix 0 ]) yb
-                               × KeptTo (Src nb) yb g₀ e″ h)
-                              ⊎ LateCover eh′ h (nameOf g₀))
-            owns {g₀} gl sg lv₀ k = SO jg w₁ r₀ lv₀ sg nx₀ λ
-              { (inj₁ (yb , a , c , d , f)) → k (inj₁ (yb , a , c , d , src-prior a , f))
-              ; (inj₂ lc) → k (inj₂ (inj₂ lc)) }
-              where
-                jg : (top ⊕ [ sub e₁ ]) ⊑ g₀
-                jg = [ (λ le → le)
-                     , (λ ge → [ (λ gt → ⊥-elim (proj₂ ok₂ th (InvAt.world IS sg) (⊑-inside gt)))
-                               , (λ eq → subst ((top ⊕ [ sub e₁ ]) ⊑_) (sym eq) (⊑-refl _)) ]′ (⊑-snoc top ge)) ]′
-                     (⊑-cmp (top ⊕ [ sub e₁ ]) g₀ r gl)
-                w₁ : W⁼ (Hots env) (s₀ nb) e₁
-                w₁ = [ (λ r′ → ⊥-elim (off-world (proj₁ ok) w lt (sub-up top p (sub-up top (p ⊕ [ ix 1 ]) r′ sub≢ix) sub≢ix))) , (λ w″ → w″) ]′
-                       (reader-moves (inW (InvAt.world IS sg)) jg nh)
-                r₀ : rootOf g₀ ≡ rootOf (s₀ nb)
-                r₀ = trans (rt jg) (trans (sym (rt hy)) (trans ry (sym (trans (rootOf-ext (p ⊕ [ ix 1 ]) [ ix 1 ]) (rootOf-ext p [ ix 1 ])))))
-                nx₀ : Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) g₀
-                nx₀ x = nx (exI-root (trans (rt jg) (sym (rt hy))) x)
-            hr : HeldRow eh′ (p ⊕ [ ix 0 ]) h
-            hr = record
-              { k = here refl ; g = g′ ; row = σr ; g-hot = inj₁ (e′ , σr) ; e₀ = e₀ ; under = ⊑-trans an r
-              ; before = prior-sub {p} {h} [ ix 0 ] bf ; owns = owns }
-
--- A connect's body is exempt in no instant the connect is not.
-conn-exI : ∀ p {cs y} → Nl.¬ ExI (p ∷ cs) y → Nl.¬ ExI ((p ⊕ [ ix 0 ]) ∷ p ∷ cs) y
-conn-exI p nx (atI r)   = nx (atI (trans r (rootOf-ext p [ ix 0 ])))
-conn-exI p nx (pastI e) = nx e
-
--- A CONNECT'S BEGIN HAS ITS BODY'S FIRST BEGIN: its begins are its
--- body's, held under the binders widened by the new one.
-first-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
-              → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
-              → ∀ env cs → GoodEnv env → (eh : EnvHeld ρ env cs) → FirstD eh (ev m (elab ρ (connect s b)) env)
-first-connect nothing ρ s b hs hb env cs g eh p ok fr ep {y} {n′} (Connecting.body xb , rr) nx J wt aE iy iE k =
-  IH.first (hb _) _ (p ∷ cs) (good-cons L g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ (early-inst [ ix 0 ] ep) xb (conn-exI p nx) (there J) wt aE iy iE
-    λ (w , xw , wy , wE , iw) → k (w , up wy xw , wy , wE , iw)
-  where
-    open ConnBind nothing ρ s hs env cs g eh p ok fr ep
-    S = ⟦ annotate (elab ρ s) ⟧ env
-    F : _ → _
-    F h = ⟦ elab (ext ρ) b ⟧ (h ∷ env)
-    Is = inv-⟦⟧ (annotate (elab ρ s)) env g
-    IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (F (hot t))
-    IF L′ = inv-⟦⟧ (elab (ext ρ) b) (hot _ ∷ env) (good-cons L′ g)
-    L = src-lawful {s = S} {F = F} Is IF p ok
-    ok₀ = body-ok {s = S} {F = F} Is IF p ok
-    sh = shows-ev nothing (annotate (elab ρ s)) env g (p ⊕ [ ix 1 ]) (ok-step p ok)
-    up : ∀ {w} → w ≼ y → enter (F (hot (Proper (enter S (p ⊕ [ ix 1 ]))))) (p ⊕ [ ix 0 ]) w (out (instEmit (mark begin) n′))
-       → enter (ev nothing (elab ρ (connect s b)) env) p w (out (instEmit (mark begin) n′))
-    up {w} wy xw = [ (λ lt → ConnRun.lift S F Is IF p ok sh (Connecting.body xb , rr) tt xw lt) , (λ { refl → Connecting.body xb , rr }) ]′ (≼-split {w} {y} wy)
-first-connect (just n) ρ s b hs hb env cs g eh p ok fr ep {y} {n′} (Connecting.body xb , rr) nx J wt aE iy iE k =
-  IH.first (hb _) _ (p ∷ cs) (good-cons L g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ (early-inst [ ix 0 ] ep) xb (conn-exI p nx) (there J) wt aE iy iE
-    λ (w , xw , wy , wE , iw) → k (w , up wy xw , wy , wE , iw)
-  where
-    open ConnBind (just n) ρ s hs env cs g eh p ok fr ep
-    S = approx n (annotate (elab ρ s)) env
-    F : _ → _
-    F h = approx n (elab (ext ρ) b) (h ∷ env)
-    Is = inv-approx n (annotate (elab ρ s)) env g
-    IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (F (hot t))
-    IF L′ = inv-approx n (elab (ext ρ) b) (hot _ ∷ env) (good-cons L′ g)
-    L = src-lawful {s = S} {F = F} Is IF p ok
-    ok₀ = body-ok {s = S} {F = F} Is IF p ok
-    sh = shows-ev (just n) (annotate (elab ρ s)) env g (p ⊕ [ ix 1 ]) (ok-step p ok)
-    up : ∀ {w} → w ≼ y → enter (F (hot (Proper (enter S (p ⊕ [ ix 1 ]))))) (p ⊕ [ ix 0 ]) w (out (instEmit (mark begin) n′))
-       → enter (ev (just n) (elab ρ (connect s b)) env) p w (out (instEmit (mark begin) n′))
-    up {w} wy xw = [ (λ lt → ConnRun.lift S F Is IF p ok sh (Connecting.body xb , rr) tt xw lt) , (λ { refl → Connecting.body xb , rr }) ]′ (≼-split {w} {y} wy)
-
--- A CONNECT SENDS ROWS OF EVERY SORT its source and body send, its body
--- under the binders widened by the new one, whose rows are its source's:
--- the body's own world lies in the connect's, and a binder row the body
--- must clear is the new binder's, no clearer than the older ones.
-sends-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
-              → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
-              → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → SendsD eh (ev m (elab ρ (connect s b)) env)
-sends-connect m {Γ} {A = A} ρ s b hs hb env cs g eh S p ok fr ep bo own cl =
-  sends-conn m (annotate (elab ρ s)) (elab (ext ρ) b) env g p ok ep S λ L ok₀ ep₀ →
-    IH.sends (hb _) _ (p ∷ cs) (good-cons L g) eh′ S (p ⊕ [ ix 0 ]) ok₀ fr′ ep₀ bo′ own′ cl′
-  where
-    open ConnBind m ρ s hs env cs g eh p ok fr ep
-    bo′ : ∀ {X} (j : X ∈ A ∷ Γ) {y e} → Ann (bd j) y e → Sort.Fit S y (ashape e)
-    bo′ (here refl) = sends-nb S bo own cl
-    bo′ (there j)   = bo j
-    own′ : ∀ {y} sh → NoWrap sh → OwnRow (Binders (A ∷ Γ) (λ j → Rows (bd j))) (p ⊕ [ ix 0 ]) y → Sort.Fit S y sh
-    own′ sh nw (inj₁ w) = own sh nw (inj₁ (w-in (inW (step here plain-ix)) w))
-    own′ sh nw (inj₂ o) = own sh nw (inj₂ λ hb → o (inj₂ hb))
-    cl′ : ∀ {w y} → (∀ {h} → Binders (A ∷ Γ) (λ j → Rows (bd j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y
-    cl′ H = cl λ hb → H (inj₂ hb)
-
--- WHAT A CONNECT OWNS of a held binder's instant: its body's, under a
--- binder added for its source, for a reader the body's row moves into its
--- own world; a join above a source row, from its source; never a join
--- leading the connect.
-own-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
-            → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
-            → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → OwnD eh (ev m (elab ρ (connect s b)) env)
-own-connect m ρ s b hs hb env cs g eh p ok fr ep =
-  own-conn m eh (annotate (elab ρ s)) (elab (ext ρ) b) env g p ok ep p
-    λ Lw ok₀ ep₀ Js {h} aH {e₁} w lt {y} hy ry lv xy nx →
-      let open Join b hb Lw ok₀ ep₀ in
-      join-own Js aH (ann-hot-end eh Js aH) w lt (⊑-refl _) (end-before Js aH w lt hy ry xy nx) hy ry lv xy nx
-        (λ jg w₁ r₀ lv₀ sg nx₀ → IH.own hs env cs g eh (s₀ nb) ok₂ fr₂ ep₂ Js aH w₁ lt jg r₀ lv₀ sg nx₀)
-        (λ w′ → IH.own (hb _) _ (p ∷ cs) (good-cons Lw g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ ep₀ (there Js) aH w′ lt hy
-                  (trans ry (sym (rootOf-ext p [ ix 0 ]))) lv xy nx)
-  where open ConnBind m ρ s hs env cs g eh p ok fr ep
-
--- WHAT A CONNECT OWNS of a held row's instant: as of an end's, the row
--- taking the end's place as the join's foot.
-own-held-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
-                 → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
-                 → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → OwnHD eh (ev m (elab ρ (connect s b)) env)
-own-held-connect m ρ s b hs hb env cs g eh p ok fr ep =
-  own-conn-h m eh (annotate (elab ρ s)) (elab (ext ρ) b) env g p ok ep p
-    λ Lw ok₀ ep₀ Js {h} aH hr {e₁} w lt {y} hy ry lv xy nx →
-      let open Join b hb Lw ok₀ ep₀ in
-      join-own Js aH (HeldRow.g-hot hr) w lt (⊑-trans (HeldRow.under hr) (⊑-snoc⁺ _)) (HeldRow.before hr) hy ry lv xy nx
-        (λ jg w₁ r₀ lv₀ sg nx₀ → IH.own-held hs env cs g eh (s₀ nb) ok₂ fr₂ ep₂ Js aH (row-sub [ ix 1 ] (row-sub [ ix 1 ] hr)) w₁ lt jg r₀ lv₀ sg nx₀)
-        (λ w′ → IH.own-held (hb _) _ (p ∷ cs) (good-cons Lw g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ ep₀ (there Js) aH (row-body hr) w′ lt hy
-                  (trans ry (sym (rootOf-ext p [ ix 0 ]))) lv xy nx)
-  where open ConnBind m ρ s hs env cs g eh p ok fr ep
-
-held-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
-             → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b) → IH m ρ (connect s b)
-held-connect m ρ s b hs hb = ih
-  (λ env cs g eh p ok fr ep → let open ConnBind m ρ s hs env cs g eh p ok fr ep in
-    conn-ev m (annotate (elab ρ s)) _ env cs g p ok ep λ L ok₀ ep₀ →
-      held-in (IH.holds (hb _) _ (p ∷ cs) (good-cons L g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ ep₀))
-  (λ env cs g eh p ok fr ep → let open ConnBind m ρ s hs env cs g eh p ok fr ep in
-    placed-conn m (annotate (elab ρ s)) _ env g (λ { ((_ , a) , b , k) → a , (λ {c} ci → b (there ci)) , proj₂ k }) p ok λ L ok₀ →
-      IH.placed (hb _) _ (p ∷ cs) (good-cons L g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ (early-inst [ ix 0 ] ep))
-  (first-connect m ρ s b hs hb)
-  (sends-connect m ρ s b hs hb)
-  (own-connect m ρ s b hs hb)
-  (own-held-connect m ρ s b hs hb)
+-- A HELD STREAM KEEPS A BEGIN OF A ROW'S NAME UP TO THE ROW it leaves on,
+-- outside its exempt instants: a count falling to nothing past the begin
+-- would shut the row's instant.
+shut-kept : ∀ {A} {t : EmissionSet (IE A)} {cs w y e} → Held t cs → t w (out (instEmit (mark begin) (nameOf y))) → Leaves e
+          → Nl.¬ ExI cs y → KeptTo t w y e
+shut-kept {w = w} {y = y} H tw (lv-out sh-value) nx rs₁ rs₂ m z mem =
+  Held.shut H m rs₁ (rs₂ L.++ [ _ ]) (++-assoc rs₁ rs₂ _) z mem (∈-++⁺ʳ rs₂ (here refl)) (root-inj {y} {w} (Held.named H tw)) nx
+shut-kept {w = w} {y = y} H tw (lv-out sh-done) nx rs₁ rs₂ m z mem =
+  Held.shut-end H m rs₁ (rs₂ L.++ [ _ ]) (++-assoc rs₁ rs₂ _) z mem (∈-++⁺ʳ rs₂ (here refl)) cl-done (root-inj {y} {w} (Held.named H tw)) nx
+shut-kept {w = w} {y = y} H tw lv-end nx rs₁ rs₂ m z mem =
+  Held.shut-end H m rs₁ (rs₂ L.++ [ _ ]) (++-assoc rs₁ rs₂ _) z mem (∈-++⁺ʳ rs₂ (here refl)) cl-end (root-inj {y} {w} (Held.named H tw)) nx

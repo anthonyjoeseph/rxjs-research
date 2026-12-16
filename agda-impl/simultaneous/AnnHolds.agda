@@ -11,7 +11,7 @@ module simultaneous.AnnHolds where
 
 import Data.List as L
 open import Data.List using (List; []; _∷_; _++_; [_])
-open import Data.List.Properties using (++-assoc; ++-identityʳ; ∷-injective)
+open import Data.List.Properties using (++-assoc; ++-identityʳ; ∷-injective; ∷ʳ-injectiveʳ)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻; ∈-∃++)
 open import Data.List.Relation.Unary.Any using (here; there)
@@ -26,10 +26,11 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym
 open import Relation.Nullary using (¬_; yes; no; Dec)
 
 open import denotation.Position using (Pos; Path; root; _≟ᵖ_; _⊕_)
-open import denotation.Events using (Timeline; fresh; <ᵖ-between)
+open import denotation.Events using (Timeline; fresh; <ᵖ-between; <ᵖ-apart)
 open import denotation.EmissionSet using (EmissionSet; Den; Ev; out; end; skip; pin; _≺_; _≼_)
 open import denotation.Laws.Modulus using (≺-irrefl; ≼-split; ≺-ext; ≼-trans; ≺→≼; ≼-refl; ≼-≺-≺)
-open import denotation.Laws.Worlds using (InvAt; ⊕-identityʳ; ⊑-cmp)
+open import denotation.Laws.Worlds using (InvAt; ⊕-identityʳ; ⊑-cmp; _⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-≼; ⊕-assoc)
+open import simultaneous.HeldBack using (src-ann; src-ann-end)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
@@ -37,16 +38,17 @@ open import simultaneous.Readings using (rootOf)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Held; Routing; Ex; ExI; atI; pastI; exI-root; ex-exI; Carried; nm; cnt; nameOf; c-value; c-stop; c-over; c-done; c-end; cl-end; root-inj)
 open import simultaneous.HeldReader using (sub-exI; ∈-exI)
-open import denotation.Position using (ix)
+open import denotation.Position using (ix; sub)
 open import simultaneous.Shut using (r₀)
-open import simultaneous.Counts using (idle-row)
+open import simultaneous.Counts using (idle-row; s-value; s-done)
 open import simultaneous.Project using (run-prefix)
-open import simultaneous.Layers using (from≺; run-det; run-tail; run-after; run-row)
-open import simultaneous.HeldComb using (from-++)
+open import simultaneous.Layers using (from≺; to≺; run-det; run-tail; run-after; run-row)
+open import simultaneous.HeldComb using (from-++; from)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldJoin using (cnt-begin)
-open import simultaneous.HeldBase using (Bound; Ann; Below)
-open import simultaneous.HeldRead using (Rl; Src; s₀; ann-row; AnnEv; ann-just; ann-none)
+open import simultaneous.HeldBase using (Bound; Ann; Vis; v-value; v-end)
+open import simultaneous.HeldRead using (Rl; ann-row; AnnEv; ann-just; ann-none; module AnnConn)
+open import simultaneous.HeldBase using (Src; s₀; Leaves; lv-out; lv-end; KeptTo)
 open import simultaneous.IdleAt using (module SrcLaws)
 open import simultaneous.ScanLive using (holds-at)
 open import denotation.Read using () renaming (_∷_ to _∷ᴿ_)
@@ -56,11 +58,6 @@ open import simultaneous.Prefixes using (prefix-ext)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; count; holds)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past)
 
--- What an annotated row past a lane can show: a value, or the end.
-data Vis {X : Set} : AIE X → Set where
-  v-value : ∀ {r a k} → Vis (r , just (instEmit (value a) k))
-  v-end   : ∀ {r} → Vis (r , nothing)
-
 -- Between a position and one below it: below it.
 between : ∀ {p q} zs → p ≺ q → q ≺ (p ⊕ zs) → Σ Path λ ws → q ≡ p ⊕ ws
 between {p} {q} zs pq qp = <ᵖ-between p q zs (from≺ p q pq) (from≺ q (p ⊕ zs) qp)
@@ -69,6 +66,10 @@ between {p} {q} zs pq qp = <ᵖ-between p q zs (from≺ p q pq) (from≺ q (p �
 unflat : ∀ {C} {X : EmissionSet C} {H q} → InvAt H q X → ∀ {u v e e′} → X u e → X v e′ → u ≺ v → Σ Path (λ ws → v ≡ u ⊕ ws) → ⊥
 unflat I {u} xu xv uv ([] , refl)     = ≺-irrefl {u} (subst (u ≺_) (⊕-identityʳ u) uv)
 unflat I xu xv uv (l ∷ ls , refl) = InvAt.flat I xu xv
+
+-- Below a row of a flat set, before a later one not under it.
+flat-past : ∀ {C} {X : EmissionSet C} {H z} → InvAt H z X → ∀ {u v e e′} → X u e → X v e′ → u ≺ v → ∀ zs → (u ⊕ zs) ≺ v
+flat-past I {u} {v} xu xv uv zs = to≺ (u ⊕ zs) v (<ᵖ-apart u v zs (from≺ u v uv) λ ws eq → unflat I xu xv uv (ws , eq))
 
 -- A position lies at or before any below it.
 ext≼ : ∀ w zs → w ≼ (w ⊕ zs)
@@ -355,10 +356,10 @@ module Holds {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
   ... | inj₂ ([] , eq)       = trans eq (⊕-identityʳ v)
   ... | inj₂ (_ ∷ _ , refl)  = ⊥-elim (InvAt.flat IS sv su)
 
-  -- A shown row's row leaves the count as it was, and begins nothing.
-  kind-cnt : ∀ (pre : List Row) {w e} → Kind e → cnt (pre ++ [ (w , e) ]) ≡ cnt pre
-  kind-cnt pre {w} (k-value {a} {j}) = from-++ r₀ pre [ (w , out (instEmit (value a) j)) ]
-  kind-cnt pre {w} k-end             = from-++ r₀ pre [ (w , end) ]
+  -- A list past a row is not empty.
+  nonempty : ∀ {A : Set} (r₂ : List A) x N → Σ A λ u → Σ (List A) λ us → r₂ ++ x ∷ N ≡ u ∷ us
+  nonempty []       x N = x , N , refl
+  nonempty (u ∷ us) x N = u , us ++ x ∷ N , refl
 
   -- A cut of a run before its last row is a cut of the run before it.
   init-cut : ∀ {A : Set} (xs : List A) {a ys z zs} → xs ++ [ a ] ≡ ys ++ z ∷ zs → Σ (List A) λ ws → xs ≡ ys ++ ws
@@ -378,67 +379,166 @@ module Holds {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
   ...     | _ ∷ᴿ rn = ≺→≼ {proj₁ r} {w} (run-after rn (∈-++⁺ʳ b₁ (here refl)))
 
   -- A BINDER HOLDS AN INSTANT FROM AN ANNOTATED BEGIN AT EACH LATER
-  -- ANNOTATED ROW BEFORE A BOUND, UP TO A SHOWN ONE, when the source's
-  -- count never falls to nothing past that begin below the bound before
-  -- the shown row's own row: `Walk`, along the run up to the annotated
-  -- row, needing no exemption.
-  ann-held : ∀ {yf rf n yb ya a yr ar g₀ e h}
+  -- ANNOTATED ROW OF A SOURCE ROW BEFORE A LATER ONE, when the source's
+  -- count never falls to nothing past that begin short of the later row:
+  -- `Walk`, along the run up to the annotated row, needing no exemption.
+  -- The run up to the later row extends the annotated row's by at least
+  -- that row, so no cut reaches it.
+  ann-held : ∀ {yf rf n yb ya a w e′ pr g₀ e}
            → Ann b yf (out (rf , just (instEmit (mark begin) n))) → Rl yf yb → Src b yb (out (instEmit (mark begin) n))
-           → Ann b ya (out a) → yf ≼ ya → ya ≼ yr → ya ≺ h → Ann b yr (out ar) → Vis ar → Rl yr g₀ → Src b g₀ e
-           → (∀ rs₁ rs₂ → Met (Src b) ((rs₁ ++ rs₂) ++ [ (g₀ , e) ]) → Below h rs₁ → proj₂ (cnt rs₁) ≡ 0
+           → Ann b ya (out a) → yf ≼ ya → Rl ya w → Src b w e′ → w ≺ g₀ → Met (Src b) (pr ++ [ (g₀ , e) ])
+           → (∀ rs₁ rs₂ → Met (Src b) ((rs₁ ++ rs₂) ++ [ (g₀ , e) ]) → proj₂ (cnt rs₁) ≡ 0
                → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
            → holds n (routes-past a) ≡ true
-  ann-held {yf} {rf} {n} {yb} {ya} {ra , ma} {yr} {rr , mr} {g₀} {e} {h} af fb sb aa fa ay yh ar vr rg sg nz
-    with ann-row b af | ann-row b aa | ann-row b ar
-  ... | pf , wf , _ , mtf , cf , lf , ann-just | pa , wa , ea , mta , ca , la , ea′ | pr , wr , er , mtr , cr , lr , er′
+  ann-held {yf} {rf} {n} {yb} {ya} {ra , ma} {w} {e′} {pr} {g₀} {e} af fb sb aa fa aw sw wg mtr nz
+    with ann-row b af | ann-row b aa
+  ... | pf , wf , _ , mtf , cf , lf , ann-just | pa , wa , ea , mta , ca , la , ea′
     with src-one sb (proj₁ (run-row mtf (∈-++⁺ʳ pf (here refl)))) fb lf
-       | src-one sg (proj₁ (run-row mtr (∈-++⁺ʳ pr (here refl)))) rg lr
+       | src-one sw (proj₁ (run-row mta (∈-++⁺ʳ pa (here refl)))) aw la
   ... | refl | refl
-    with in-order mtf mta lf la fa | in-order mta mtr la lr ay
-  ...   | M , eM | N , eN =
-    subst (λ r → holds n r ≡ true) (sym (past-cnt {pre = pa} {w = wa} ca ea′))
+    with in-order mtf mta lf la fa
+  ...   | M , eM =
+    subst (λ r → holds n r ≡ true) (sym (past-cnt {pre = pa} {w = w} ca ea′))
       (subst (λ l → holds n (cnt l) ≡ true) (sym eM)
         (Walk.walk {n = n} {q = yb} mta fin′ Rf M (trans eM (sym (++-identityʳ (Rf ++ M)))) (∈-++⁺ʳ pf (here refl)) hRf))
     where
       Rf = pf ++ [ (yb , out (instEmit (mark begin) n)) ]
 
-      wy : wa ≼ ya
-      wy = subst (wa ≼_) (sym (proj₂ la)) (ext≼ wa (proj₁ la))
+      hRf : holds n (cnt Rf) ≡ true
+      hRf = let (k , ce) = beg-open {X} rf n
+            in subst (λ c → holds n c ≡ true) (trans (sym ce) (past-cnt {pre = pf} {w = yb} cf ann-just)) (holds-suc n k)
+
+      Pa = pa ++ [ (w , ea) ]
+
+      -- The later row's run, past the annotated row's by at least a row.
+      ext : Σ Row λ x → Σ (List Row) λ N → pr ++ [ (g₀ , e) ] ≡ Pa ++ x ∷ N
+      ext with run-det (λ x _ x′ _ → InvAt.func IS x x′) mta mtr
+      ... | inj₂ pp = ⊥-elim (≺-irrefl {g₀} (≼-≺-≺ {g₀} {w} {g₀} (met-le pa mta (gi (prefix-ext pp))) wg))
+        where
+          gi : (Σ (List Row) λ zs → Pa ≡ (pr ++ [ (g₀ , e) ]) ++ zs) → (g₀ , e) ∈ Pa
+          gi (zs , eq) = subst ((g₀ , e) ∈_) (sym eq) (∈-++⁺ˡ (∈-++⁺ʳ pr (here refl)))
+      ... | inj₁ pp with prefix-ext pp
+      ...   | x ∷ N , eq = x , N , eq
+      ...   | [] , eq = ⊥-elim (≺-irrefl {w} (subst (w ≺_) (cong proj₁ (∷ʳ-injectiveʳ pr pa (trans eq (++-identityʳ Pa)))) wg))
+
+      fin′ : ∀ r₁ r₂ → Pa ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0 → proj₁ (cnt r₁) ≡ n
+           → (yb , out (instEmit (mark begin) n)) ∈ r₁ → ⊥
+      fin′ r₁ r₂ eq z nm′ bi with nonempty r₂ (proj₁ ext) (proj₁ (proj₂ ext))
+      ... | u , us , ne =
+        let (ws , pe) = init-cut pr {ys = r₁} {z = u} {zs = us}
+                          (trans (proj₂ (proj₂ ext)) (trans (cong (_++ _) eq) (trans (++-assoc r₁ r₂ _) (cong (r₁ ++_) ne))))
+        in nz r₁ ws (subst (λ l → Met (Src b) (l ++ [ (g₀ , e) ])) pe mtr) z
+              (subst (λ m → (yb , out (instEmit (mark begin) m)) ∈ r₁) (sym nm′) bi)
+
+  -- …AND AT AN ANNOTATED ROW OF THE LATER ROW ITSELF, when that row leaves
+  -- the count as it was: the count there is the one past every row before
+  -- it, which `Walk` reaches as in `ann-held`.
+  ann-held-at : ∀ {yf rf n yb ya a g₀ e}
+              → Ann b yf (out (rf , just (instEmit (mark begin) n))) → Rl yf yb → Src b yb (out (instEmit (mark begin) n))
+              → Ann b ya (out a) → yf ≼ ya → Rl ya g₀ → Src b g₀ e → yb ≺ g₀ → (∀ c → from c [ (g₀ , e) ] ≡ c)
+              → (∀ rs₁ rs₂ → Met (Src b) ((rs₁ ++ rs₂) ++ [ (g₀ , e) ]) → proj₂ (cnt rs₁) ≡ 0
+                  → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
+              → holds n (routes-past a) ≡ true
+  ann-held-at {yf} {rf} {n} {yb} {ya} {ra , ma} {g₀} {e} af fb sb aa fa ag sg ybg st nz
+    with ann-row b af | ann-row b aa
+  ... | pf , wf , _ , mtf , cf , lf , ann-just | pa , wa , ea , mta , ca , la , ea′
+    with src-one sb (proj₁ (run-row mtf (∈-++⁺ʳ pf (here refl)))) fb lf
+       | src-one sg (proj₁ (run-row mta (∈-++⁺ʳ pa (here refl)))) ag la
+  ... | refl | refl
+    with InvAt.func IS (proj₁ (run-row mta (∈-++⁺ʳ pa (here refl)))) sg
+  ... | refl
+    with in-order mtf mta lf la fa
+  ...   | [] , eM = ⊥-elim (≺-irrefl {g₀} (subst (_≺ g₀) (sym (cong proj₁ (∷ʳ-injectiveʳ pa pf (trans eM (++-identityʳ _))))) ybg))
+  ...   | u ∷ us , eM =
+    subst (λ r → holds n r ≡ true) (sym (trans (past-cnt {pre = pa} {w = g₀} ca ea′) (trans (from-++ r₀ pa [ (g₀ , e) ]) (st (cnt pa)))))
+      (subst (λ l → holds n (cnt l) ≡ true) (sym pe)
+        (Walk.walk {n = n} {q = yb} mta fin Rf M (cong (_++ [ (g₀ , e) ]) pe) (∈-++⁺ʳ pf (here refl)) hRf))
+    where
+      Rf = pf ++ [ (yb , out (instEmit (mark begin) n)) ]
 
       hRf : holds n (cnt Rf) ≡ true
       hRf = let (k , ce) = beg-open {X} rf n
             in subst (λ c → holds n c ≡ true) (trans (sym ce) (past-cnt {pre = pf} {w = yb} cf ann-just)) (holds-suc n k)
 
-      ke : Kind er
-      ke = kind vr er′
+      M : List Row
+      M = proj₁ (init-cut pa {ys = Rf} {z = u} {zs = us} eM)
 
-      ee : e ≡ er
-      ee = InvAt.func IS sg (proj₁ (run-row mtr (∈-++⁺ʳ pr (here refl))))
+      pe : pa ≡ Rf ++ M
+      pe = proj₂ (init-cut pa {ys = Rf} {z = u} {zs = us} eM)
 
-      not-begin : ∀ {k w} {e′ : Ev (IE X)} → Kind e′ → _≡_ {A = Row} (yb , out (instEmit (mark begin) k)) (w , e′) → ⊥
-      not-begin k-value ()
-      not-begin k-end   ()
-
-      fin : ∀ r₁ r₂ → pr ++ [ (g₀ , er) ] ≡ r₁ ++ r₂ → Below h r₁ → proj₂ (cnt r₁) ≡ 0 → proj₁ (cnt r₁) ≡ n
+      fin : ∀ r₁ r₂ → pa ++ [ (g₀ , e) ] ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0 → proj₁ (cnt r₁) ≡ n
           → (yb , out (instEmit (mark begin) n)) ∈ r₁ → ⊥
-      fin r₁ [] eq bl z nm′ bi with ∈-++⁻ pr (subst ((yb , out (instEmit (mark begin) n)) ∈_) (sym (trans eq (++-identityʳ r₁))) bi)
-      ... | inj₂ (here ne) = not-begin ke ne
-      ... | inj₁ bp =
-        nz pr [] (subst (λ l → Met (Src b) (l ++ [ (g₀ , e) ])) (sym (++-identityʳ pr)) (subst (λ e′ → Met (Src b) (pr ++ [ (g₀ , e′) ])) (sym ee) mtr))
-           (λ {r} i → bl (subst (r ∈_) (trans eq (++-identityʳ r₁)) (∈-++⁺ˡ i)))
-           (trans (cong proj₂ (sym c≡)) z)
-           (subst (λ m → (yb , out (instEmit (mark begin) m)) ∈ pr) (sym (trans (cong proj₁ (sym c≡)) nm′)) bp)
-        where
-          c≡ : cnt r₁ ≡ cnt pr
-          c≡ = trans (cong cnt (sym (trans eq (++-identityʳ r₁)))) (kind-cnt pr ke)
-      fin r₁ (x ∷ xs) eq bl z nm′ bi =
-        let (ws , pe) = init-cut pr eq
-        in nz r₁ ws (subst (λ l → Met (Src b) (l ++ [ (g₀ , e) ])) pe (subst (λ e′ → Met (Src b) (pr ++ [ (g₀ , e′) ])) (sym ee) mtr)) bl z
+      fin r₁ (v ∷ vs) eq z nm′ bi =
+        let (ws , pw) = init-cut pa {ys = r₁} {z = v} {zs = vs} eq
+        in nz r₁ ws (subst (λ l → Met (Src b) (l ++ [ (g₀ , e) ])) pw mta) z
               (subst (λ m → (yb , out (instEmit (mark begin) m)) ∈ r₁) (sym nm′) bi)
+      fin r₁ [] eq z nm′ bi with ∈-++⁻ pa (subst ((yb , out (instEmit (mark begin) n)) ∈_) (sym (trans eq (++-identityʳ r₁))) bi)
+      ... | inj₂ (here e′) = ≺-irrefl {g₀} (subst (_≺ g₀) (cong proj₁ e′) ybg)
+      ... | inj₁ i = nz pa [] (subst (λ l → Met (Src b) (l ++ [ (g₀ , e) ])) (sym (++-identityʳ pa)) mta) z′
+                       (subst (λ m → (yb , out (instEmit (mark begin) m)) ∈ pa) (sym nm″) i)
+        where
+          same : cnt r₁ ≡ cnt pa
+          same = trans (cong cnt (sym (trans eq (++-identityʳ r₁)))) (trans (from-++ r₀ pa [ (g₀ , e) ]) (st (cnt pa)))
 
-      -- A cut of the run up to the annotated row is one of the shown
-      -- row's, below the bound.
-      fin′ : ∀ r₁ r₂ → pa ++ [ (wa , ea) ] ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0 → proj₁ (cnt r₁) ≡ n
-           → (yb , out (instEmit (mark begin) n)) ∈ r₁ → ⊥
-      fin′ r₁ r₂ eq = fin r₁ (r₂ ++ N) (trans eN (trans (cong (_++ N) eq) (++-assoc r₁ r₂ N)))
-        λ {r} i → ≼-≺-≺ {proj₁ r} {ya} {h} (≼-trans {proj₁ r} {wa} {ya} (met-le pa mta (subst (r ∈_) (sym eq) (∈-++⁺ˡ i))) wy) yh
+          z′ : proj₂ (cnt pa) ≡ 0
+          z′ = trans (cong proj₂ (sym same)) z
+
+          nm″ : proj₁ (cnt pa) ≡ n
+          nm″ = trans (cong proj₁ (sym same)) nm′
+
+  -- A leaving row leaves the count as it was.
+  steady : ∀ {g₀} {e : Ev (IE X)} → Leaves e → ∀ c → from c [ (g₀ , e) ] ≡ c
+  steady (lv-out s-value) (m′ , k′) = refl
+  steady (lv-out s-done)  (m′ , k′) = refl
+  steady lv-end           c         = refl
+
+  -- A KEPT BEGIN'S INSTANT IS HELD AT EVERY ANNOTATED ROW from the begin's
+  -- up to a row at or past a leaving source row it is kept to: such an
+  -- annotated row shows a source row at or before the kept one (`unflat`),
+  -- whose count the keep holds (`ann-held`, `ann-held-at`).
+  kept-through : ∀ {g g₀ e yb yf rf pr}
+               → g₀ ⊑ g → Src b g₀ e → Leaves e
+               → Ann b yf (out (rf , just (instEmit (mark begin) (nameOf g₀)))) → Rl yf yb
+               → Src b yb (out (instEmit (mark begin) (nameOf g₀))) → yb ≺ g₀ → KeptTo (Src b) yb g₀ e
+               → Met (Src b) (pr ++ [ (g₀ , e) ])
+               → ∀ {ya a} → Ann b ya (out a) → yf ≼ ya → ya ≼ g → holds (nameOf g₀) (routes-past a) ≡ true
+  kept-through {g} {g₀} gg sg lv af fb sy ybg kt mtr {ya} {ra , ma} ann′ fy yg with ann-row b ann′
+  ... | pa , w , ea , mta , _ , la , _ = by (≼-split {w} {g₀} wg)
+    where
+      sw : Src b w ea
+      sw = proj₁ (run-row mta (∈-++⁺ʳ pa (here refl)))
+
+      wl : w ≺ (g ⊕ [ ix 0 ])
+      wl = ≼-≺-≺ {w} {g} {g ⊕ [ ix 0 ]} (≼-trans {w} {ya} {g} (⊑-≼ {w} {ya} (proj₁ la , proj₂ la)) yg) (≺-ext g [])
+
+      gl : g₀ ⊑ (g ⊕ [ ix 0 ])
+      gl = ⊑-trans {g₀} gg (⊑-snoc⁺ g)
+
+      wg : w ≼ g₀
+      wg g₀w = unflat IS sg sw g₀w (between (proj₁ gl) g₀w (subst (w ≺_) (proj₂ gl) wl))
+
+      by : w ≺ g₀ ⊎ w ≡ g₀ → holds (nameOf g₀) (routes-past (ra , ma)) ≡ true
+      by (inj₁ lt) = ann-held af fb sy ann′ fy la sw lt mtr kt
+      by (inj₂ wq) = ann-held-at af fb sy ann′ fy (subst (Rl ya) wq la) sg ybg (steady lv) kt
+
+  -- A LEAVING ROW OF A SOURCE ENDS A RUN OF IT: the run its annotation
+  -- shows (`src-ann`, `src-ann-end`).
+  leaf-run : ∀ {g₀ e} → Src b g₀ e → Leaves e → ¬ ¬ (Σ (List Row) λ pr → Met (Src b) (pr ++ [ (g₀ , e) ]))
+  leaf-run {g₀} sg (lv-out _) κ = src-ann b sg λ (_ , an) → shown an
+    where
+      shown : ∀ {r x} → Ann b (g₀ ⊕ [ sub (AnnConn.sb b) ]) (out (r , just x)) → ⊥
+      shown an with ann-row b an
+      ... | pre , _ , _ , mt , _ , rl , ann-just
+        with src-one sg (proj₁ (run-row mt (∈-++⁺ʳ pre (here refl)))) ([ sub (AnnConn.sb b) ] , refl) rl
+      ...   | refl with InvAt.func IS (proj₁ (run-row mt (∈-++⁺ʳ pre (here refl)))) sg
+      ...     | refl = κ (pre , mt)
+  leaf-run {g₀} sg lv-end κ = src-ann-end b sg λ (_ , an , _) → shown an
+    where
+      rg : ((g₀ ⊕ [ sub (AnnConn.sb b) ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ] ≡ g₀ ⊕ (sub (AnnConn.sb b) ∷ ix 1 ∷ ix 0 ∷ [])
+      rg = trans (⊕-assoc (g₀ ⊕ [ sub (AnnConn.sb b) ]) [ ix 1 ] [ ix 0 ]) (⊕-assoc g₀ [ sub (AnnConn.sb b) ] (ix 1 ∷ ix 0 ∷ []))
+
+      shown : ∀ {r} → Ann b (((g₀ ⊕ [ sub (AnnConn.sb b) ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ]) (out (r , nothing)) → ⊥
+      shown an with ann-row b an
+      ... | pre , _ , _ , mt , _ , rl , ann-none
+        with src-one sg (proj₁ (run-row mt (∈-++⁺ʳ pre (here refl)))) (_ , rg) rl
+      ...   | refl = κ (pre , mt)

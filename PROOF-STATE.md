@@ -26,25 +26,6 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-#### THE LANE PAST THE END
-
-A lane's begin kept up to an older binder's end stays kept up to its row
-reading that end (`joined-kept`); a lane the binder covers late begins
-the instant before the end all the same, kept (`late-begins`): its
-reader of the binder joins at the binder's end row. Open whether the
-lane's program shows that join, kept. Settled by that; refuted by a late
-lane whose first begin follows the drop.
-
-Members: `joined-kept`, `late-begins`.
-
-#### THE STEP LAYING A CUT
-
-The cut ends inside a step whose source row lies before a row of the
-cut; past the cut the step lays no begin, and a leaving row past it lies
-under a later source row (`last-step`). Untried, arithmetic over `lay`.
-
-Members: `last-step`.
-
 #### THE PARTS AT THE TREE'S BOUNDARIES
 
 A late row put past a tree boundary (`mg-o-pb`); then the lanes under

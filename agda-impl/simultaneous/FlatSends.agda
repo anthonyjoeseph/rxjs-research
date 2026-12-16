@@ -9,7 +9,7 @@ module simultaneous.FlatSends where
 
 open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.List.Properties using (++-assoc)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻; ∈-∃++)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻)
 open import Data.Unit using (tt)
 open import Data.Product using (Σ; _×_)
 open import Data.Sum using ([_,_]′; _⊎_)
@@ -23,13 +23,15 @@ open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.CombRun using (comb-run)
 open import simultaneous.HeldComb using (past; init; Laid; laid; laid-in)
 open import simultaneous.HeldSrc using (module CombSrc)
-open import simultaneous.HeldRead using (Src; ann-row; AnnEv; ann-just; ev-ann; CnO; z₀; ann-snd)
+open import simultaneous.HeldRead using (ann-row; AnnEv; ann-just; ev-ann; CnO; z₀; ann-snd)
+open import simultaneous.HeldBase using (Src)
 open import simultaneous.IdleAt using (module SrcLaws)
 open import simultaneous.Counts using (idle-row)
 open import simultaneous.Layers using (run-row; run-has)
 open import simultaneous.TrackShows using (Jt; pos)
 open import simultaneous.ScanLive using (holds-at)
-open import simultaneous.LaneFirst using (begin-holds; pos-inj; SameIx; same; module LaneFirst)
+open import simultaneous.LaneFirst using (begin-holds; module LaneFirst)
+open import simultaneous.TimerClimb using (pos-inj; SameIx; same)
 open import simultaneous.ScanPark using (Row; Parked; past-park; init-park; unpark-free; entry; setAt-holds; setAt-keeps; NoI; live-last)
 open import denotation.Laws.Worlds.Leaves using (out-inj)
 import Data.List as L
@@ -188,7 +190,7 @@ module CombSends (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
   open FlatPlaced m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (fl)
   open ScanSent op (ev m src env′) P using (sent-in; end-from)
   open CombTrack m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Report; Dropped; track-row; IAn; Tt; Td)
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (g₃; I-M; end-free; met-before; L₀; outer-sent; close-sent; lane-sent; close-marks;
+  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (g₃; I-M; end-free; met-before; met-after; L₀; outer-sent; close-sent; lane-sent; close-marks;
     m-ends; b-lane; b-close; I₂; I₃)
   open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (σ₃-lane; σ₃-end; RO; I-RO; ro-ended)
   open BeginRead m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (close-under; Answered; an-value; an-end; lane-sends)
@@ -350,13 +352,6 @@ module CombSends (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
       qy′ = past-sub {ya} {q} {ya′} ([ sub J ] , st) le (unflat (IAn j) an an′ lt)
       y′q′ : ya′ ≺ q′
       y′q′ = subst (ya′ ≺_) (sym st′) (≺-ext ya′ [])
-
-  -- A row met past another lies past it.
-  met-after : ∀ xs {a ys b} → Met M (xs ++ a ∷ ys) → b ∈ ys → proj₁ a ≺ proj₁ b
-  met-after xs {a} {ys} {b} mt bi =
-    let (u , v , eq) = ∈-∃++ bi in
-    met-before (xs ++ a ∷ u) (subst (Met M) (trans (cong (λ w → xs ++ a ∷ w) eq) (sym (++-assoc xs (a ∷ u) (b ∷ v)))) mt)
-      (∈-++⁺ʳ xs (here refl))
 
   -- NO ROW OF A REPORTED BINDER LIES BETWEEN TWO REPORTS OF ITS INDEX
   -- with none between them: the tracker shows it (`begin-shown`) past

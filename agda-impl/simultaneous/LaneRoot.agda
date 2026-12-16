@@ -36,15 +36,14 @@ open import simultaneous.InstEmit using (instEmit; mark; begin; outerOpen; value
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (exI-root; Held; Early; Placed; ExI; pastI; ex-exI; cnt; nameOf; nm; Sync; name-inst)
-open import simultaneous.AnnHolds using (Vis; v-end; v-value; between; unflat)
-open import simultaneous.HeldReader using (sub-exI; ∈-exI)
+open import simultaneous.AnnHolds using (between; unflat)
+open import simultaneous.HeldBase using (Vis; v-end; v-value)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.Counts using (s-value; s-done)
 open import simultaneous.LaneEpoch using (module Lanes)
 open import simultaneous.LaneSplit using (Ln)
 open import simultaneous.HeldBase using (EnvHeld; FirstBegun; IH; Fresh; Bound; Ann; Outside; module Binds)
 open import simultaneous.HeldConnEv using (module FlatHots)
-open import simultaneous.Sends using (w-sub)
 open import simultaneous.HeldComb using (ev; init; past; outRows)
 open import simultaneous.WorldInst using (From; from; from-case; f-root; f-timer; f-hot; w-map)
 open import simultaneous.Project using (run-prefix)
@@ -58,11 +57,12 @@ open import simultaneous.HeldLaneRoutes using (module LaneRoutes)
 open import simultaneous.LaneTot using (module LaneTot)
 open import simultaneous.LaneQueued using (module Queued)
 open import simultaneous.TrackHeld using (module CombTrack)
-open import simultaneous.LaneFirst using (same; SameIx; pos-inj; in-binders; begin-holds; module LaneFirst)
-open import simultaneous.HeldBase using (under-root; binder; plain-of)
+open import simultaneous.LaneFirst using (begin-holds; module LaneFirst)
+open import simultaneous.TimerClimb using (module Climb; same; SameIx; pos-inj; in-binders)
+open import simultaneous.HeldBase using (under-root; binder)
 open import simultaneous.TrackShows using (Jt; pos)
-open import simultaneous.HeldRead using (Rl; Src; ann-end; module AnnConn)
-open import simultaneous.TimerFirst using (module TimerFirst)
+open import simultaneous.HeldRead using (Rl; ann-end; module AnnConn)
+open import simultaneous.HeldBase using (Src)
 open import simultaneous.HeldScanned using (run-before)
 open import simultaneous.HeldTake using (++-split′)
 open import simultaneous.HeldKeep using (spent-on) renaming (Named to NamedRows)
@@ -93,7 +93,8 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   open LaneTot m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (row-emit; lanes-of; room-opened; room-tot; room-at; ro-inj; cv-in; none-past-at; hand-on; held-of; hand-before)
   open CombEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (OuterRan; outer-ran; od-one; ⊑-name; ⊑-inst)
   open CombTrack m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Tt; Tr; track-row; IAn; Td; Dropped; module ReportPast)
-  open LaneFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (begin-first; begin-shown; Timed; timed; climb; timed-one)
+  open LaneFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (begin-first; begin-shown; climb; un-cs)
+  open Climb eh using (Timed; timed; timed-one; timer-begun)
   open Lanes {B} op Own (LaneMark laneStart) DoneMark act LaneEmit using (OC; oc-total; oc[]; oc-in; oc-out)
   open Queued m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (module CH; Hand; module Hand; queued-hand; module Base)
   open CombBegun m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (off-σ₁)
@@ -650,38 +651,6 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   end-read rx₀ mx zi o-close nx J w {yE} aE iE Js {h} aH yh {e₁} hz yi ey nq d ihE =
     close-dropped rx₀ mx zi nx J w aE (rl-of {yE} {h} {e₁} yh hz) iE yi ey nq d ihE
 
-  -- A TIMER OF A BINDER'S OWN WORLD OPENS ITS INSTANT IN THAT BINDER WITH
-  -- A BEGIN, before any other shown row of the instant there: the first
-  -- shown row of the instant opens it.  A silent row may come first.
-  -- REFUTED: 5aaa509e before every row, silent ones too, by `coldˢ`'s subscription
-  --   of its render's lane: that skip lies before the begin of the
-  --   timer's instant it renders.
-  timer-begun : ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-              → (∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs′ y)
-              → ∀ {y x} → Ann (EnvHeld.bound eh J) y (out x) → instant y ≡ cascade t e l
-              → ¬ ¬ (Σ Pos λ yf → Σ (AIE X) λ af → Ann (EnvHeld.bound eh J) yf (out af) × proj₂ af ≡ just (instEmit (mark begin) (nameOf yf))
-                     × instant yf ≡ cascade t e l × (∀ {y′ e″} → Ann (EnvHeld.bound eh J) y′ e″ → Visible e″ → instant y′ ≡ cascade t e l → yf ≼ y′))
-  timer-begun {X} J {t} {e} {l} w ex {y} ay iy κ =
-    TF.first-begin unexempt ay iy λ (y₁ , a₁ , r₁ , op , i₁ , fst) → opens y₁ a₁ r₁ op i₁ fst
-    where
-      b = EnvHeld.bound eh J
-      module TF = TimerFirst b
-      I = cascade t e l
-
-      -- The source's subscription and the outer bursts are exempt for the
-      -- scan, whose exempt instants the timer's is not.
-      unexempt : TF.Unexempt I
-      unexempt {w} iw (here (_ , r)) = ex {w} iw (sub-exI (λ i → there (there (there (there (there i))))) (∈-exI (Bound.under b (here refl))
-        (trans r (cong (_∙ []) (trans (instant-⊕ (Bound.at b ⊕ [ ix 1 ]) [ ix 1 ]) (instant-⊕ (Bound.at b) [ ix 1 ]))))))
-      unexempt {w} iw (there o) = ex {w} iw (sub-exI (λ i → there (there (there (there (there (Bound.under b (there i))))))) (ex-exI o))
-
-      least : ∀ {y₁} → TF.Earliest I y₁ → ∀ {y′ e″} → Ann b y′ e″ → Visible e″ → instant y′ ≡ I → y₁ ≼ y′
-      least fst a v i lt = fst a v lt i
-
-      opens : ∀ y₁ (a₁ : AIE X) → Ann b y₁ (out a₁) → TF.Opens y₁ (proj₂ a₁) → instant y₁ ≡ I → TF.Earliest I y₁ → ⊥
-      opens y₁ (r , _) r₁ (TF.o-begin refl) i₁ fst = κ (y₁ , _ , r₁ , refl , i₁ , least fst)
-      opens y₁ (r , _) r₁ TF.o-sub          i₁ _   = plain-of eh J r₁ w-sub
-
   -- A READER'S BEGIN OF A BINDER TIMER'S INSTANT COPIES A BINDER ROW
   -- HOLDING THE INSTANT before or past it, whose tracker reports it first.
   begin-copied : ∀ {rx} → Met M rx → ∀ {q b n} → (q , out (just (inj₁ (b , instEmit (mark begin) n)))) ∈ rx
@@ -751,7 +720,7 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
           → nameOf Z ≡ n → Earlier rx₀ rest n Z → ⊥
   end-wet rx₀ {rest} mx {n} d bk {Z} zi oz nx {X} J {t} {e} {l} w {yE} aE rE iE nq ihE =
     src-ann-end b sE λ (_ , aN , _) →
-      timer-begun J w (λ {y} → ex {y}) aN iN λ (yf , af , fa , fb , fi , first) →
+      timer-begun J w (λ iy → un-cs (ex iy)) aN iN λ (yf , af , fa , fb , fi , first) →
         let fn  = trans (cong (λ i → nm (i ∙ [])) (trans fi (sym iZ))) nq
             fb′ = trans fb (cong (λ x → just (instEmit (mark begin) x)) fn)
         in root-in rx₀ mx ne d bk J w fa fb′ fi fn (ex fi) first (wet aN fa fb′)
@@ -892,7 +861,7 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
           where
             shown : (Σ Pos λ yr → Σ _ λ ar → Ann (EnvHeld.bound eh J) yr (out ar) × Vis ar × Rl Z yr × instant yr ≡ cascade t′ e″ l′) → ⊥
             shown (yr , ar , ra , rv , ru , ri) =
-              timer-begun J w (λ {y} iy x → nx (exI-root (cong (_∙ []) (trans iy (trans (sym rc) (sym iz)))) x)) ra ri λ (yf , af , fa , fb , fi , first) →
+              timer-begun J w (λ {y} iy → un-cs (λ x → nx (exI-root (cong (_∙ []) (trans iy (trans (sym rc) (sym iz)))) x))) ra ri λ (yf , af , fa , fb , fi , first) →
               let fZ = trans fi (trans (sym rc) (sym iz))
                   fb′ = trans fb (cong (λ x → just (instEmit (mark begin) x)) (trans (cong (λ i → nm (i ∙ [])) fZ) nq))
               in root-in rx₀ mx (ends-not rx₀ mx zi) d bk J w fa fb′ fi (trans (cong (λ i → nm (i ∙ [])) fZ) nq) (λ x → nx (exI-root (cong (_∙ []) fZ) x)) first λ fin →

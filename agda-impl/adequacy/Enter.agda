@@ -39,9 +39,12 @@ open import denotation.Read using (Visible)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; end; _≼_; _≺_; enter; Den; hot; ⟦_⟧; Proper; LaneOf; Ended; After; Truncate;
   module Joining; module Bounded; module Switch; module Exhaust; module Connecting)
 open import denotation.Laws.Modulus using (≼-or-≻; ≼-≺-≺; ≺-irrefl; ≺→≼; ≺-ext)
-open import denotation.Laws.Worlds using (W; W⁼; step; timer; join; here; inW; ⊑-trans; Plain; plain-ix; Real; Ok; Lawful; InvAt; InvD; Hots; _⊑_; ⊑-refl; ⊑-≼; ⊑-snoc⁺; PinBy; ⊑-inside; nest⁼; nest-in; narrow⁼; widen⁼; world-after; real-init; ok-step; real-snoc; anc-lead; anc-trans; world-anc; world-anc⁼; ⊕-injˡ; ⊕-injʳ; step≢root)
+open import denotation.Laws.Worlds using (W; W⁼; step; here; inW; ⊑-trans; Plain; plain-ix; Real; Ok; Lawful; InvAt; InvD; Hots; _⊑_;
+  ⊑-refl; ⊑-≼; ⊑-snoc⁺; PinBy; ⊑-inside; nest⁼; nest-in; narrow⁼; widen⁼; world-after;
+  real-init; ok-step; real-snoc; anc-lead; anc-trans; world-anc; world-anc⁼; ⊕-injˡ; ⊕-injʳ)
 open import denotation.Laws using (inv-⟦⟧; good-cons)
 open import denotation.Laws.HotInv using (lawful-hot)
+open import denotation.Laws.HotBelow using (w-down)
 open import denotation.Laws.JoinInv using (module Join; ix01)
 open import denotation.Laws.Worlds.Leaves using (out-inj)
 open import denotation.Laws.BoundedInv using (module BoundedI)
@@ -419,15 +422,6 @@ flat-joined {C} {sc = sc} {op = op} {f} {s} {q} ow ok ad wi =
 -- A connect as entered at `q`: its source live, not yet subscribed.
 conn₀ : ∀ {Γ X} → Obs Timeline Γ X → Pos → Scope Γ → CS Γ X
 conn₀ s q sc = cs false true false (just q) nothing nothing q root s sc
-
--- A world's point one first child down, short of the world's start: its
--- parent is in the world too.
-w-down : ∀ {H s z x} → W⁼ H s z → z ≡ x ⊕ [ ix 0 ] → (s ≡ x ⊕ [ ix 0 ] → ⊥) → W⁼ H s x
-w-down here eq ne = ⊥-elim (ne eq)
-w-down {H} {s} {x = x} (inW (step {x′} w _)) eq _ = subst (W⁼ H s) (⊕-injˡ x′ x eq) w
-w-down {x = x} (inW (timer t _ _ _)) eq _ = ⊥-elim (step≢root x _ (sym eq))
-w-down {x = x} (inW (join {h} _ _ _)) eq _ with ⊕-injʳ h x eq
-... | ()
 
 -- A chain's head leads its foot.
 ze-⊑ : ∀ {q w} → Ze q w → q ⊑ w

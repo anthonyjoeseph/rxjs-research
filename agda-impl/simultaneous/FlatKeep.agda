@@ -14,7 +14,7 @@ open import Data.List.Relation.Unary.Any using (Any; here; there)
 open import Data.List.Relation.Unary.Any.Properties using (++⁻)
 open import Data.List.Properties using (++-assoc; ++-identityʳ)
 open import Data.Maybe using (Maybe; just)
-open import Data.Nat using (ℕ; suc; _+_)
+open import Data.Nat using (ℕ; suc; _+_; _<_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -70,7 +70,7 @@ open import simultaneous.BeginRead using (module BeginRead)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.ReaderMoves using (off-world; sub≢ix; sub-up)
-open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; IH; Ann; Own; BEx; ann-hot-end; module Binds; KeptTo; Below; LateCover)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; FirstBegun; IH; Ann; Own; BEx; ann-hot-end; module Binds; KeptTo; End; Before)
 open import simultaneous.OwnKit using (drop-sub)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; react; combined; opening)
@@ -114,19 +114,11 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   T₀ : EmissionSet (IE A)
   T₀ = enter (ev m trig env₀) (c ⊕ [ ix 1 ])
 
-  -- A projection's rows lie a step above rows of the run, so before what
-  -- those lie before.
-  bproj-below : ∀ {X} {b} {g : IE X → IE B} {J rx rs H} → BProj b g J rx rs → Below H rx → Below H rs
-  bproj-below BProj.[] bl ()
-  bproj-below (BProj.keep {y} pr) bl (here refl) = ≺-trans {y} (≺-ext y []) (bl (here refl))
-  bproj-below (BProj.keep pr) bl (there i) = bproj-below pr (λ j → bl (there j)) i
-  bproj-below (BProj.drop _ pr) bl i = bproj-below pr (λ j → bl (there j)) i
-
-  -- WHAT A BEGIN ROW OF THE SOURCE OWES A SOURCE ROW PAST IT UP TO AN END
-  -- `h`: past any cut before `h` holding the begin's row, ahead of the
-  -- row's, the scan, at the instant and unspent, counts something.
-  KeptAt : Pos → Pos → Pos → Set
-  KeptAt qb q h = ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → (Σ _ λ e → (qb , e) ∈ rx₀) → Below h rx₀ → ∀ {e₀} → (q , e₀) ∈ rest
+  -- WHAT A BEGIN ROW OF THE SOURCE OWES A SOURCE ROW PAST IT: past any
+  -- cut holding the begin's row, ahead of the row's, the scan, at the
+  -- instant and unspent, counts something.
+  KeptAt : Pos → Pos → Set
+  KeptAt qb q = ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → (Σ _ λ e → (qb , e) ∈ rx₀) → ∀ {e₀} → (q , e₀) ∈ rest
               → Flat.at (St rx₀) ≡ nameOf q → Flat.spent (St rx₀) ≡ false → tot (St rx₀) ≡ 0 → ⊥
 
   -- What a begin owes a source row it owes every row under it: no other
@@ -138,20 +130,16 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   one-row {q′ = q′} mq mq′ (inj₂ ([] , eq)) = trans eq (⊕-identityʳ q′)
   one-row     mq mq′ (inj₂ (_ ∷ _ , refl)) = ⊥-elim (InvAt.flat I-M mq′ mq)
 
-  kept-at : ∀ {qb q e₀ h} → M q e₀ → KeptAt qb q h → ∀ {y} → q ⊑ y → Kept qb y h
-  kept-at {q = q} mq kq qy rx₀ mx bi bl {q′} {e′} qi qy′ at sp t0 =
-    kq rx₀ mx bi bl (subst (λ z → (z , e′) ∈ _) (sym (one-row mq (proj₁ (run-row∈ mx (∈-++⁺ʳ rx₀ qi))) (⊑-cmp q q′ qy qy′))) qi)
+  kept-at : ∀ {qb q e₀} → M q e₀ → KeptAt qb q → ∀ {y} → q ⊑ y → Kept qb y
+  kept-at {q = q} mq kq qy rx₀ mx bi {q′} {e′} qi qy′ at sp t0 =
+    kq rx₀ mx bi (subst (λ z → (z , e′) ∈ _) (sym (one-row mq (proj₁ (run-row∈ mx (∈-++⁺ʳ rx₀ qi))) (⊑-cmp q q′ qy qy′))) qi)
       (trans at (nameOf-rl qy)) sp t0
 
   -- A branch's begin of a source row's name before it, and before the
-  -- binder's end, which the scan's counters keep up to it.
+  -- binder's end or below a row of a binder the flatMap joined late, which
+  -- the scan's counters keep up to it.
   Began : Pos → Pos → Set
-  Began h q = Σ Pos λ qb → Σ Branch λ br → M qb (out (just (inj₁ (br , instEmit (mark begin) (nameOf q))))) × qb ≺ q × qb ≺ h × KeptAt qb q h
-
-  -- What a source row of the scan owes: such a begin, or an older binder
-  -- holding its instant through the end.
-  Begun : Pos → Pos → Set
-  Begun h q = Began h q ⊎ LateCover eh h (nameOf q)
+  Began h q = Σ Pos λ qb → Σ Branch λ br → M qb (out (just (inj₁ (br , instEmit (mark begin) (nameOf q))))) × qb ≺ q × Before eh p h qb × KeptAt qb q
 
   ann-early : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → Early h
   ann-early Js aH =
@@ -164,12 +152,12 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- NO LISTED SUBSCRIPTION LIES OVER A ROW UNDER A JOIN OF A BINDER'S
   -- END outside the binder's exemptions: one at or under the join would
   -- follow the flatMap's subscription, which it precedes, and one over the
-  -- end is clear of it (`EnvHeld.clear`).
-  own-cs-free : ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
+  -- end is clear of it (`End.clear`).
+  own-cs-free : ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ h
               → Real (h ⊕ [ sub e₁ ]) → ∀ {y} → (h ⊕ [ sub e₁ ]) ⊑ y → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y → Nl.¬ Ex cs y
-  own-cs-free Js {h} aH {e₁} w lt rz {y} (zs , refl) nx ex =
-    let (c , ci , iy , rc) = find ex
-    in [ (λ cz → [ (λ ch → nx (exI-root (sym ryh) (EnvHeld.clear eh ci Js aH (⊑-inside ch , trans (sym ryh) rc))))
+  own-cs-free Js {h} E {e₁} w lt rz {y} (zs , refl) nx ex =
+    let (c , ci , iy , _) = find ex
+    in [ (λ cz → [ (λ ch → nx (exI-root (sym ryh) (End.clear E ci ch)))
                  , (λ cZ → past-join ci (subst (Z ⊑_) (sym cZ) (⊑-refl Z))) ]′ (⊑-snoc h cz))
        , past-join ci ]′ (⊑-cmp c Z (inside-⊑ _ _ iy) (zs , refl))
     where
@@ -198,15 +186,15 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       open-at σy₀ refl refl σc = cong (opening {A} {B}) (sym (out-inj (InvAt.func I₁ (proj₁ σy₀) (proj₁ σc))))
 
   -- The body of `outer-kept`, with the value's outer row located.
-  outer-at : ∀ {yb y₀ x₀ h} → σ₁ y₀ (out x₀) → KeptTo T₀ yb y₀ (out x₀) h
+  outer-at : ∀ {yb y₀ x₀} → σ₁ y₀ (out x₀) → KeptTo T₀ yb y₀ (out x₀)
            → M (yb ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , instEmit (mark begin) (nameOf y₀)))))
            → ∀ {x′} → M (y₀ ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , x′))))
-           → ∀ rx₀ r₁ r₂ {e₀} → Met M (rx₀ ++ r₁ ++ (y₀ ⊕ [ sub OS.J ] , e₀) ∷ r₂) → (Σ _ λ e → (yb ⊕ [ sub OS.J ] , e) ∈ rx₀) → Below h rx₀
+           → ∀ rx₀ r₁ r₂ {e₀} → Met M (rx₀ ++ r₁ ++ (y₀ ⊕ [ sub OS.J ] , e₀) ∷ r₂) → (Σ _ λ e → (yb ⊕ [ sub OS.J ] , e) ∈ rx₀)
            → Flat.spent (St rx₀) ≡ false → tot (St rx₀) ≡ 0 → ⊥
-  outer-at {yb} {y₀} {x₀} σy₀ kp mb mq rx₀ r₁ r₂ {e₀} mx (e , ybi) bl sp t0 =
+  outer-at {yb} {y₀} {x₀} σy₀ kp mb mq rx₀ r₁ r₂ {e₀} mx (e , ybi) sp t0 =
     outer-cut rx₀ r₁ mx′ σy₀ |>′ λ (rs₀ , pr₀ , rs₁ , rσ) →
     begun-at rσ (outer-in pr₀ (subst (λ v → (yb ⊕ [ sub OS.J ] , v) ∈ rx₀) eb ybi)) refl
-      (λ z b → kp rs₀ rs₁ (σ₁-run (subst (Met σ₁) (sym (++-assoc rs₀ rs₁ _)) rσ)) (bproj-below pr₀ bl) z b) |>′ λ (k , cov) →
+      (λ z b → kp rs₀ rs₁ (σ₁-run (subst (Met σ₁) (sym (++-assoc rs₀ rs₁ _)) rσ)) z b) |>′ λ (k , cov) →
     outer-held-at rx₀ ⊤ mx Z (λ i → met-before (rx₀ ++ r₁) mxZ (∈-++⁺ˡ i)) (λ _ _ → tt) (λ _ → sp) nod rs₀ pr₀
       (trans cov (cong (_, suc k) (sym (nameOf-rl (⊑-snoc⁺ y₀))))) |>′ λ (_ , _ , o) →
     0≢suc (trans (sym t0) (cong (λ n′ → n′ + Flat.lanes (St rx₀) + Flat.held (St rx₀) + Flat.parked (St rx₀)) o))
@@ -235,11 +223,11 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- COUNTING up to the value's row: at a cut holding the begin's row, ahead
   -- of the value's, the outer's count holds the instant (`begun-at`), and
   -- the scan's outer counter with it (`outer-held-at`).
-  outer-kept : ∀ {yb y₀ x₀ h} → σ₁ y₀ (out x₀) → KeptTo T₀ yb y₀ (out x₀) h
+  outer-kept : ∀ {yb y₀ x₀} → σ₁ y₀ (out x₀) → KeptTo T₀ yb y₀ (out x₀)
              → M (yb ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , instEmit (mark begin) (nameOf y₀)))))
-             → ∀ {x′} → M (y₀ ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , x′)))) → KeptAt (yb ⊕ [ sub OS.J ]) (y₀ ⊕ [ sub OS.J ]) h
-  outer-kept {yb} {y₀} {x₀} σy₀ kp mb mq rx₀ mx (e , ybi) bl {e₀} qi _ sp t0 with ∈-∃++ qi
-  ... | r₁ , r₂ , refl = outer-at σy₀ kp mb mq rx₀ r₁ r₂ mx (e , ybi) bl sp t0
+             → ∀ {x′} → M (y₀ ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , x′)))) → KeptAt (yb ⊕ [ sub OS.J ]) (y₀ ⊕ [ sub OS.J ])
+  outer-kept {yb} {y₀} {x₀} σy₀ kp mb mq rx₀ mx (e , ybi) {e₀} qi _ sp t0 with ∈-∃++ qi
+  ... | r₁ , r₂ , refl = outer-at σy₀ kp mb mq rx₀ r₁ r₂ mx (e , ybi) sp t0
 
   -- An outer row lies under the seat of its value's lane.
   seat-⊑ : ∀ r → r ⊑ (ro-at r ⊕ [ ix 1 ])
@@ -253,38 +241,38 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- The outer's count at a cut ahead of a value the outer keeps its begin
   -- to holds the begin's instant (`begun-at`).  The two equations are
   -- matched in small helpers, so neither abstracts `seat-kept`'s context.
-  seat-begun : ∀ {yb r a₀ n₀ rx₀ a′ n′ h} → σ₁ r (out (instEmit (value a₀) n₀)) → KeptTo T₀ yb r (out (instEmit (value a₀) n₀)) h
-             → (yb ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf r))))) ∈ rx₀ → Below h rx₀
+  seat-begun : ∀ {yb r a₀ n₀ rx₀ a′ n′} → σ₁ r (out (instEmit (value a₀) n₀)) → KeptTo T₀ yb r (out (instEmit (value a₀) n₀))
+             → (yb ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf r))))) ∈ rx₀
              → out (instEmit (value a₀) n₀) ≡ out (instEmit (value a′) n′)
              → ∀ rs₁ → BProj outerB (opening {A} {B}) OS.J rx₀ (rs₁ ++ [ (r , out (instEmit (value a′) n′)) ])
              → Met σ₁ (rs₁ ++ [ (r , out (instEmit (value a′) n′)) ]) → Σ ℕ λ k → cnt rs₁ ≡ (nameOf r , suc k)
-  seat-begun {yb} {r} {a₀} {n₀} σr kp ybi bl refl rs₁ pr rσ =
+  seat-begun {yb} {r} {a₀} {n₀} σr kp ybi refl rs₁ pr rσ =
     begun-at {rs₁ = []} rσ bi refl λ z b →
       kp rs₁ [] (subst (λ z′ → Met T₀ (z′ ++ [ (r , out (instEmit (value a₀) n₀)) ])) (sym (++-identityʳ rs₁)) (σ₁-run rσ))
-        (λ i → bproj-below pr bl (∈-++⁺ˡ i)) z b
+        z b
     where
       bi = [ (λ i → i) , (λ { (here ()) ; (there ()) }) ]′ (∈-++⁻ rs₁ (outer-in pr ybi))
 
-  seat-cv : ∀ {yb r a₀ n₀ rx₀ N h} → σ₁ r (out (instEmit (value a₀) n₀)) → KeptTo T₀ yb r (out (instEmit (value a₀) n₀)) h
-          → (yb ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf r))))) ∈ rx₀ → Below h rx₀ → nameOf r ≡ N
+  seat-cv : ∀ {yb r a₀ n₀ rx₀ N} → σ₁ r (out (instEmit (value a₀) n₀)) → KeptTo T₀ yb r (out (instEmit (value a₀) n₀))
+          → (yb ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf r))))) ∈ rx₀ → nameOf r ≡ N
           → ∀ {r′ a′ n′} → σ₁ r′ (out (instEmit (value a′) n′)) → ro-at r ≡ ro-at r′
           → ∀ rs₁ → BProj outerB (opening {A} {B}) OS.J rx₀ (rs₁ ++ [ (r′ , out (instEmit (value a′) n′)) ])
           → Met σ₁ (rs₁ ++ [ (r′ , out (instEmit (value a′) n′)) ]) → Σ ℕ λ k → cnt rs₁ ≡ (N , suc k)
-  seat-cv {r = r} {rx₀ = rx₀} σr kp ybi bl refl {r′} σr′ eq = same (ro-inj r r′ eq) σr′
+  seat-cv {r = r} {rx₀ = rx₀} σr kp ybi refl {r′} σr′ eq = same (ro-inj r r′ eq) σr′
     where
       same : ∀ {r″ a′ n′} → r ≡ r″ → σ₁ r″ (out (instEmit (value a′) n′))
            → ∀ rs₁ → BProj outerB (opening {A} {B}) OS.J rx₀ (rs₁ ++ [ (r″ , out (instEmit (value a′) n′)) ])
            → Met σ₁ (rs₁ ++ [ (r″ , out (instEmit (value a′) n′)) ]) → Σ ℕ λ k → cnt rs₁ ≡ (nameOf r , suc k)
-      same refl σr″ = seat-begun σr kp ybi bl (InvAt.func I₁ (proj₁ σr) (proj₁ σr″))
+      same refl σr″ = seat-begun σr kp ybi (InvAt.func I₁ (proj₁ σr) (proj₁ σr″))
 
   -- The body of `seat-kept`, at a lane read from its subscription's root.
-  seat-at : ∀ {yb r a₀ n₀ h} → σ₁ r (out (instEmit (value a₀) n₀)) → KeptTo T₀ yb r (out (instEmit (value a₀) n₀)) h
+  seat-at : ∀ {yb r a₀ n₀} → σ₁ r (out (instEmit (value a₀) n₀)) → KeptTo T₀ yb r (out (instEmit (value a₀) n₀))
           → M (yb ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , instEmit (mark begin) (nameOf r)))))
           → ∀ {y x} (xo : RO (ro-at r) (out a₀)) (l : RV.Lane op (ro-at r) a₀ y (out x)) → sub-at xo l ≡ ro-at r ⊕ [ ix 1 ]
           → rootOf y ≡ rootOf (sub-at xo l) → M (y ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x)))) → sub-at xo l ⊑ y
-          → ∀ rx₀ r₁ r₂ {e₀} → Met M (rx₀ ++ r₁ ++ (y ⊕ [ sub LS.J ] , e₀) ∷ r₂) → (Σ _ λ e → (yb ⊕ [ sub OS.J ] , e) ∈ rx₀) → Below h rx₀
+          → ∀ rx₀ r₁ r₂ {e₀} → Met M (rx₀ ++ r₁ ++ (y ⊕ [ sub LS.J ] , e₀) ∷ r₂) → (Σ _ λ e → (yb ⊕ [ sub OS.J ] , e) ∈ rx₀)
           → Flat.at (St rx₀) ≡ nameOf (y ⊕ [ sub LS.J ]) → Flat.spent (St rx₀) ≡ false → tot (St rx₀) ≡ 0 → ⊥
-  seat-at {yb} {r} {a₀} {n₀} σr kp mb {y} {x} xo l se ys mq px rx₀ r₁ r₂ {e₀} mx (e , ybi) bl at sp t0 =
+  seat-at {yb} {r} {a₀} {n₀} σr kp mb {y} {x} xo l se ys mq px rx₀ r₁ r₂ {e₀} mx (e , ybi) at sp t0 =
     room-opened (rx₀ ++ r₁) mt′ xo l se sy λ oa → split (++⁻ rx₀ oa)
     where
       Z = y ⊕ [ sub LS.J ]
@@ -305,7 +293,7 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       cv : ∀ {r′ a′ n′} → σ₁ r′ (out (instEmit (value a′) n′)) → ro-at r ≡ ro-at r′
          → ∀ rs₁ → BProj outerB (opening {A} {B}) OS.J rx₀ (rs₁ ++ [ (r′ , out (instEmit (value a′) n′)) ])
          → Met σ₁ (rs₁ ++ [ (r′ , out (instEmit (value a′) n′)) ]) → Σ ℕ λ k → cnt rs₁ ≡ (nameOf Z , suc k)
-      cv = seat-cv σr kp (subst (λ v → (yb ⊕ [ sub OS.J ] , v) ∈ rx₀) eb ybi) bl (cong nm (sym (trans Zr (rootOf-ext r [ sub OS.J ]))))
+      cv = seat-cv σr kp (subst (λ v → (yb ⊕ [ sub OS.J ] , v) ∈ rx₀) eb ybi) (cong nm (sym (trans Zr (rootOf-ext r [ sub OS.J ]))))
 
       0≢suc : ∀ {j} → 0 ≡ suc j → ⊥
       0≢suc ()
@@ -315,7 +303,7 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
         0≢suc (trans (sym t0) (proj₂ (room-tot-at rx₀ ⊤ mx xo l se sy (λ i → met-before (rx₀ ++ r₁) mt (∈-++⁺ˡ i)) (λ _ _ → tt) (λ _ → sp) cv oa₀)))
       split (inj₂ oa₁) with find oa₁
       ... | _ , xi , (_ , r′ , _ , _ , eq , refl) with ro-inj r r′ eq
-      ...   | refl = outer-kept σr kp mb (proj₁ (run-row∈ mx (∈-++⁺ʳ rx₀ (∈-++⁺ˡ xi)))) rx₀ mx (e , ybi) bl (∈-++⁺ˡ xi) (trans at (cong nm Zr)) sp t0
+      ...   | refl = outer-kept σr kp mb (proj₁ (run-row∈ mx (∈-++⁺ʳ rx₀ (∈-++⁺ˡ xi)))) rx₀ mx (e , ybi) (∈-++⁺ˡ xi) (trans at (cong nm Zr)) sp t0
 
   -- THE OUTER'S BEGIN, KEPT BY THE OUTER UP TO A VALUE, KEEPS THE SCAN
   -- COUNTING up to a row the lane seated at the value reads in its
@@ -323,30 +311,30 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- (`outer-kept`); past it, the outer's route of the value holds the
   -- burst (`room-tot-at`), its count ahead of the value kept
   -- (`begun-at`).  A timer fires past the burst's instant.
-  seat-kept : ∀ {yb r a₀ n₀ h} → σ₁ r (out (instEmit (value a₀) n₀)) → KeptTo T₀ yb r (out (instEmit (value a₀) n₀)) h
+  seat-kept : ∀ {yb r a₀ n₀} → σ₁ r (out (instEmit (value a₀) n₀)) → KeptTo T₀ yb r (out (instEmit (value a₀) n₀))
             → M (yb ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , instEmit (mark begin) (nameOf r)))))
             → ∀ {y x} (xo : RO (ro-at r) (out a₀)) (l : RV.Lane op (ro-at r) a₀ y (out x)) → sub-at xo l ≡ ro-at r ⊕ [ ix 1 ]
             → rootOf y ≡ rootOf (sub-at xo l) → M (y ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x))))
-            → (∀ {hh e′} → BH hh → W⁼ BH (sub-at xo l) e′ → e′ ≺ hh → (hh ⊕ [ sub e′ ]) ⊑ y → ⊥) → KeptAt (yb ⊕ [ sub OS.J ]) (y ⊕ [ sub LS.J ]) h
-  seat-kept {yb} {r} {a₀} {n₀} σr kp mb {y} {x} xo l se ys mq nhot rx₀ mx (e , ybi) bl {e₀} qi at sp t0 with from (lane-reads xo l) | ∈-∃++ qi
+            → (∀ {hh e′} → BH hh → W⁼ BH (sub-at xo l) e′ → e′ ≺ hh → (hh ⊕ [ sub e′ ]) ⊑ y → ⊥) → KeptAt (yb ⊕ [ sub OS.J ]) (y ⊕ [ sub LS.J ])
+  seat-kept {yb} {r} {a₀} {n₀} σr kp mb {y} {x} xo l se ys mq nhot rx₀ mx (e , ybi) {e₀} qi at sp t0 with from (lane-reads xo l) | ∈-∃++ qi
   ... | f-timer w iy | _ = timer-later w (trans (sym ys) (cong (_∙ []) iy))
   ... | f-hot bh w′ lt hy iy | _ = ⊥-elim (nhot bh w′ lt hy)
-  ... | f-root px _ | r₁ , r₂ , refl = seat-at σr kp mb xo l se ys mq px rx₀ r₁ r₂ mx (e , ybi) bl at sp t0
+  ... | f-root px _ | r₁ , r₂ , refl = seat-at σr kp mb xo l se ys mq px rx₀ r₁ r₂ mx (e , ybi) at sp t0
 
   -- The body of `lane-kept`, with the lane's row located.
-  lane-keep-at : ∀ {Q a y₀ x yb h} (xo : RO Q (out a)) → RV.Lane op Q a y₀ (out x)
-          → RV.Lane op Q a yb (out (instEmit (mark begin) (nameOf y₀))) → KeptTo (RV.Lane op Q a) yb y₀ (out x) h
+  lane-keep-at : ∀ {Q a y₀ x yb} (xo : RO Q (out a)) → RV.Lane op Q a y₀ (out x)
+          → RV.Lane op Q a yb (out (instEmit (mark begin) (nameOf y₀))) → KeptTo (RV.Lane op Q a) yb y₀ (out x)
           → M (yb ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , instEmit (mark begin) (nameOf y₀)))))
           → M (y₀ ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x))))
-          → ∀ rx₀ r₁ r₂ {e₀} → Met M (rx₀ ++ r₁ ++ (y₀ ⊕ [ sub LS.J ] , e₀) ∷ r₂) → (Σ _ λ e → (yb ⊕ [ sub LS.J ] , e) ∈ rx₀) → Below h rx₀
+          → ∀ rx₀ r₁ r₂ {e₀} → Met M (rx₀ ++ r₁ ++ (y₀ ⊕ [ sub LS.J ] , e₀) ∷ r₂) → (Σ _ λ e → (yb ⊕ [ sub LS.J ] , e) ∈ rx₀)
           → Flat.spent (St rx₀) ≡ false → tot (St rx₀) ≡ 0 → ⊥
-  lane-keep-at {Q} {a} {y₀} {x} {yb} xo l lb kp mb mq rx₀ r₁ r₂ {e₀} mx (e , ybi) bl sp t0 = oc-total Q rx₀ λ (c₀ , oc₀) →
+  lane-keep-at {Q} {a} {y₀} {x} {yb} xo l lb kp mb mq rx₀ r₁ r₂ {e₀} mx (e , ybi) sp t0 = oc-total Q rx₀ λ (c₀ , oc₀) →
     let Z = y₀ ⊕ [ sub LS.J ]
         nq = nameOf-rl (⊑-snoc⁺ y₀)
         e0 = InvAt.func I-M (proj₁ (run-row∈ mx (∈-++⁺ʳ rx₀ (∈-++⁺ʳ r₁ (here refl))))) mq
         eb = InvAt.func I-M (proj₁ (run-row∈ mx (∈-++⁺ˡ ybi))) mb
         mt = subst (λ v → Met M ((rx₀ ++ r₁) ++ (Z , v) ∷ r₂)) e0 (subst (Met M) (sym (++-assoc rx₀ r₁ _)) mx)
-        (lv , cn , nz) = kept-past rx₀ r₁ mt nq xo l ybi (a , yb , xo , cong (yb ⊕ [ sub LS.J ] ,_) eb , lb) bl kp oc₀
+        (lv , cn , nz) = kept-past rx₀ r₁ mt nq xo l ybi (a , yb , xo , cong (yb ⊕ [ sub LS.J ] ,_) eb , lb) kp oc₀
         (z , w , eq) = nonnil r₁ (Z , e₀) r₂
     in lanes-floor-at rx₀ {proj₁ z} {proj₂ z} {w} ⊤ (subst (λ r → Met M (rx₀ ++ r)) eq mx) Z
          (λ i → met-before (rx₀ ++ r₁) mt (∈-++⁺ˡ i)) lv oc₀ (trans cn (sym nq)) nz (λ _ _ → tt) (λ _ → sp) (lanes-of {St rx₀} t0)
@@ -355,12 +343,12 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- COUNTING up to the row: at a cut holding the begin's row, ahead of the
   -- row's, the lane held its route (`kept-past`), which the lanes counter
   -- keeps.
-  lane-kept : ∀ {Q a y₀ x yb h} (xo : RO Q (out a)) → RV.Lane op Q a y₀ (out x)
-            → RV.Lane op Q a yb (out (instEmit (mark begin) (nameOf y₀))) → KeptTo (RV.Lane op Q a) yb y₀ (out x) h
+  lane-kept : ∀ {Q a y₀ x yb} (xo : RO Q (out a)) → RV.Lane op Q a y₀ (out x)
+            → RV.Lane op Q a yb (out (instEmit (mark begin) (nameOf y₀))) → KeptTo (RV.Lane op Q a) yb y₀ (out x)
             → M (yb ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , instEmit (mark begin) (nameOf y₀)))))
-            → M (y₀ ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x)))) → KeptAt (yb ⊕ [ sub LS.J ]) (y₀ ⊕ [ sub LS.J ]) h
-  lane-kept {Q} {a} {y₀} {x} {yb} xo l lb kp mb mq rx₀ mx (e , ybi) bl {e₀} qi _ sp t0 with ∈-∃++ qi
-  ... | r₁ , r₂ , refl = lane-keep-at xo l lb kp mb mq rx₀ r₁ r₂ mx (e , ybi) bl sp t0
+            → M (y₀ ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x)))) → KeptAt (yb ⊕ [ sub LS.J ]) (y₀ ⊕ [ sub LS.J ])
+  lane-kept {Q} {a} {y₀} {x} {yb} xo l lb kp mb mq rx₀ mx (e , ybi) {e₀} qi _ sp t0 with ∈-∃++ qi
+  ... | r₁ , r₂ , refl = lane-keep-at xo l lb kp mb mq rx₀ r₁ r₂ mx (e , ybi) sp t0
 
   hot-M : ∀ {h} → Hots env h → Hots env′ h
   hot-M hv = inj₂ (inj₂ (inj₂ (inj₂ hv)))
@@ -419,15 +407,15 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- A BEGIN KEPT TO A ROW, AND THE ROW'S BEGIN-LESS KEEP PAST IT TO A
   -- LATER ROW OF ITS INSTANT, KEEP THE BEGIN TO THE LATER ROW: a cut ahead
   -- of the middle row meets the first keep, one past it the second.
-  keep-trans : ∀ {qb r x q h} → M r (out x) → r ≺ q → nameOf r ≡ nameOf q → KeptAt qb r h → KeptAt r q h → KeptAt qb q h
-  keep-trans {r = r} {q = q} mr rq nr k₁ k₂ rx₀ mx bi bl {e₀} qi at sp t0 = split (∈-∃++ qi) mx qi
+  keep-trans : ∀ {qb r x q} → M r (out x) → r ≺ q → nameOf r ≡ nameOf q → KeptAt qb r → KeptAt r q → KeptAt qb q
+  keep-trans {r = r} {q = q} mr rq nr k₁ k₂ rx₀ mx bi {e₀} qi at sp t0 = split (∈-∃++ qi) mx qi
     where
       split : ∀ {rest} → (Σ _ λ r₁ → Σ _ λ r₂ → rest ≡ r₁ ++ [ (q , e₀) ] ++ r₂) → Met M (rx₀ ++ rest) → (q , e₀) ∈ rest → ⊥
       split (r₁ , r₂ , refl) mx qi = caught (run-catch (rx₀ ++ r₁) (subst (Met M) (sym (++-assoc rx₀ r₁ _)) mx) mr tt tt rq)
         where
           pick : ∀ e″ → (r , e″) ∈ rx₀ ⊎ (r , e″) ∈ r₁ → ⊥
-          pick e″ (inj₂ i) = k₁ rx₀ mx bi bl (∈-++⁺ˡ i) (trans at (sym nr)) sp t0
-          pick e″ (inj₁ i) = k₂ rx₀ mx (e″ , i) bl qi at sp t0
+          pick e″ (inj₂ i) = k₁ rx₀ mx bi (∈-++⁺ˡ i) (trans at (sym nr)) sp t0
+          pick e″ (inj₁ i) = k₂ rx₀ mx (e″ , i) qi at sp t0
 
           caught : (Σ _ λ a → Σ _ λ b → Σ _ λ e″ → rx₀ ++ r₁ ≡ a ++ (r , e″) ∷ b) → ⊥
           caught (a , b , e″ , eq) = pick e″ (∈-++⁻ rx₀ (subst ((r , e″) ∈_) (sym eq) (∈-++⁺ʳ a (here refl))))
@@ -479,6 +467,11 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
     uncut₀ : ∀ {k′} → Nl.¬ RV.CutAt op q₀ k′
     uncut₀ = CH.uncut-of op (proj₂ (CH.bounded op xo l ns))
 
+    -- The base sits earlier in the queue.
+    rank₀ : CH.rank op ld₀ < CH.rank op l
+    rank₀ = subst (_< CH.rank op l) (CH.rank-one op l₀ ld₀)
+              (subst (λ B → CH.rank op (CH.Base.l₀ B) < CH.rank op l) (sym B₀-is) (proj₂ (CH.base′ op xo l ns)))
+
     -- The base's `laneDone` precedes its end, which the chain lies under.
     before₀ : (w₀ ⊕ [ ix 0 ]) ≺ sub-at xo l
     before₀ = ≺-≼-≺ {w₀ ⊕ [ ix 0 ]} {c₀} {sub-at xo l} (subst ((w₀ ⊕ [ ix 0 ]) ≺_) (sym ce) (ix<last w₀))
@@ -488,26 +481,26 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
     -- TO ITS ROW: a cut holding the hand-off at the base's `laneDone`
     -- (`queued-hand`) leaves its routes held (`hand-before`); one ahead of
     -- it is the base's keep (`lane-kept`).
-    queue-kept : ∀ {wb h} → RV.Lane op q₀ a₀ wb (out (instEmit (mark begin) (nameOf (w₀ ⊕ [ ix 0 ]))))
-               → KeptTo (RV.Lane op q₀ a₀) wb (w₀ ⊕ [ ix 0 ]) (out (instEmit (mark (laneDone kd₀)) n₀)) h
+    queue-kept : ∀ {wb} → RV.Lane op q₀ a₀ wb (out (instEmit (mark begin) (nameOf (w₀ ⊕ [ ix 0 ]))))
+               → KeptTo (RV.Lane op q₀ a₀) wb (w₀ ⊕ [ ix 0 ]) (out (instEmit (mark (laneDone kd₀)) n₀))
                → M (wb ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , instEmit (mark begin) (nameOf (w₀ ⊕ [ ix 0 ]))))))
                → M ((w₀ ⊕ [ ix 0 ]) ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , instEmit (mark (laneDone kd₀)) n₀))))
                → Sync (sub-at xo l) y → Nl.¬ Ex cs (y ⊕ [ sub LS.J ])
-               → M (y ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x)))) → KeptAt (wb ⊕ [ sub LS.J ]) (y ⊕ [ sub LS.J ]) h
+               → M (y ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x)))) → KeptAt (wb ⊕ [ sub LS.J ]) (y ⊕ [ sub LS.J ])
     done-at : ∀ {B′ : CH.Base op (sub-at xo l)} → B′ ≡ B₀ → ∀ {y′ kd n}
             → RV.Lane op (CH.Base.q₀ B′) (CH.Base.a₀ B′) y′ (out (instEmit (mark (laneDone kd)) n)) → y′ ≡ w₀ ⊕ [ ix 0 ]
     done-at refl ld = done-one x₀ ld ld₀
 
     -- The body of `queue-kept`, with the lane's row located.
-    queue-at : ∀ {wb h} → RV.Lane op q₀ a₀ wb (out (instEmit (mark begin) (nameOf (w₀ ⊕ [ ix 0 ]))))
-             → KeptTo (RV.Lane op q₀ a₀) wb (w₀ ⊕ [ ix 0 ]) (out (instEmit (mark (laneDone kd₀)) n₀)) h
+    queue-at : ∀ {wb} → RV.Lane op q₀ a₀ wb (out (instEmit (mark begin) (nameOf (w₀ ⊕ [ ix 0 ]))))
+             → KeptTo (RV.Lane op q₀ a₀) wb (w₀ ⊕ [ ix 0 ]) (out (instEmit (mark (laneDone kd₀)) n₀))
              → M (wb ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , instEmit (mark begin) (nameOf (w₀ ⊕ [ ix 0 ]))))))
              → M ((w₀ ⊕ [ ix 0 ]) ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , instEmit (mark (laneDone kd₀)) n₀))))
              → Sync (sub-at xo l) y → Nl.¬ Ex cs (y ⊕ [ sub LS.J ])
              → M (y ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x))))
-             → ∀ rx₀ r₁ r₂ {e₀} → Met M (rx₀ ++ r₁ ++ (y ⊕ [ sub LS.J ] , e₀) ∷ r₂) → (Σ _ λ e → (wb ⊕ [ sub LS.J ] , e) ∈ rx₀) → Below h rx₀
+             → ∀ rx₀ r₁ r₂ {e₀} → Met M (rx₀ ++ r₁ ++ (y ⊕ [ sub LS.J ] , e₀) ∷ r₂) → (Σ _ λ e → (wb ⊕ [ sub LS.J ] , e) ∈ rx₀)
              → Flat.at (St rx₀) ≡ nameOf (y ⊕ [ sub LS.J ]) → Flat.spent (St rx₀) ≡ false → tot (St rx₀) ≡ 0 → ⊥
-    queue-at lb kp mb md sy nx mq rx₀ r₁ r₂ {e₀} mx bi bl at sp t0 = handed (queued-hand (rx₀ ++ r₁) mt xo l ns sy nx) (trans (queued-hand-base (rx₀ ++ r₁) mt xo l ns sy nx) (sym B₀-is))
+    queue-at lb kp mb md sy nx mq rx₀ r₁ r₂ {e₀} mx bi at sp t0 = handed (queued-hand (rx₀ ++ r₁) mt xo l ns sy nx) (trans (queued-hand-base (rx₀ ++ r₁) mt xo l ns sy nx) (sym B₀-is))
       where
         mt : Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂)
         mt = subst (λ ev → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , ev) ∷ r₂))
@@ -526,10 +519,10 @@ module OwnKeep (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
 
             ahead : (Σ (List Row) λ m → Hd.r₁ ≡ rx₀ ++ m × r₁ ≡ m ++ (Hd.d , out Hd.xd) ∷ Hd.r₂) → ⊥
             ahead (m , _ , e₂) =
-              lane-kept x₀ ld₀ lb kp mb md rx₀ mx bi bl
+              lane-kept x₀ ld₀ lb kp mb md rx₀ mx bi
                 (∈-++⁺ˡ (subst (λ r → ((w₀ ⊕ [ ix 0 ]) ⊕ [ sub LS.J ] , out Hd.xd) ∈ r) (sym e₂)
                    (∈-++⁺ʳ m (subst (λ k → (k , out Hd.xd) ∈ ((Hd.d , out Hd.xd) ∷ Hd.r₂)) dq (here refl)))))
                 (trans at (cong (λ i → nm (i ∙ [])) (trans (sym Hd.d-inst) (cong instantOf dq)))) sp t0
 
-    queue-kept lb kp mb md sy nx mq rx₀ mx bi bl qi at sp t0 with ∈-∃++ qi
-    ... | r₁ , r₂ , refl = queue-at lb kp mb md sy nx mq rx₀ r₁ r₂ mx bi bl at sp t0
+    queue-kept lb kp mb md sy nx mq rx₀ mx bi qi at sp t0 with ∈-∃++ qi
+    ... | r₁ , r₂ , refl = queue-at lb kp mb md sy nx mq rx₀ r₁ r₂ mx bi at sp t0

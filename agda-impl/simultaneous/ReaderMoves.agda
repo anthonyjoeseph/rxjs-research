@@ -50,21 +50,21 @@ off-plain {p = p} {h} {e₁} {l} ok hh w lt pl zs hz with ⊑-cmp (h ⊕ [ sub e
 ...   | inj₁ lh′ = proj₂ ok hh (step here pl) (⊑-inside lh′)
 
 -- WHAT LEADS A WORLD POSITION, with the join a hot lead hangs on: the
--- subscription, a world position, or a hot row the world joins below the
--- lead and at or above the row.
+-- subscription, the row then below it, a world position, or a hot row
+-- the world joins below the lead and at or above the row.
 data Hop (H : Pos → Set) (b w x : Pos) : Set where
-  h-root : w ⊑ b → Hop H b w x
+  h-root : w ⊑ b → b ⊑ x → Hop H b w x
   h-in   : W H b w → Hop H b w x
   h-hot  : ∀ {g e} → H g → W⁼ H b e → e ≺ g → w ⊑ g → (g ⊕ [ sub e ]) ⊑ x → Hop H b w x
 
 hop-up : ∀ {H b w x x′} → x ⊑ x′ → Hop H b w x → Hop H b w x′
-hop-up _  (h-root r)            = h-root r
+hop-up xx (h-root r bx)         = h-root r (⊑-trans bx xx)
 hop-up _  (h-in v)              = h-in v
 hop-up xx (h-hot hh v lt r jx)  = h-hot hh v lt r (⊑-trans jx xx)
 
 mutual
   hop : ∀ {H b x w} → W⁼ H b x → w ⊑ x → Hop H b w x
-  hop here    le = h-root le
+  hop here    le = h-root le (⊑-refl _)
   hop (inW v) le = hop′ v le
 
   hop′ : ∀ {H b x w} → W H b x → w ⊑ x → Hop H b w x
@@ -91,7 +91,7 @@ data Above (H : Pos → Set) (b h e₁ y : Pos) : Set where
 
 reader-hop : ∀ {H b y h e₁} → W⁼ H b y → (h ⊕ [ sub e₁ ]) ⊑ y → Above H b h e₁ y
 reader-hop {H} {b} {h = h} {e₁} wy le with hop wy le
-... | h-root r              = a-root r
+... | h-root r _            = a-root r
 ... | h-hot hh v lt r jx    = a-hot hh v lt r jx
 ... | h-in v with shape (inW v)
 ...   | sh-root eq           = a-root (subst ((h ⊕ [ sub e₁ ]) ⊑_) eq (⊑-refl (h ⊕ [ sub e₁ ])))
