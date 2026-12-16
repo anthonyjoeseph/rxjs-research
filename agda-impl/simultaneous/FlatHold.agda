@@ -10,9 +10,8 @@ open import Data.List using (List; _∷_; [_]; []; _++_)
 open import Data.Bool using (true; false)
 open import simultaneous.LaneFirst using (module LaneFirst)
 open import simultaneous.TrackHeld using (module CombTrack; jt-⊑)
-open import simultaneous.AnnHolds using (module Holds; between; unflat)
+open import simultaneous.AnnHolds using (module Holds)
 open import simultaneous.Layers using (run-row)
-open import simultaneous.IdleAt using (module SrcLaws)
 open import simultaneous.HeldRead using (module AnnConn)
 open import simultaneous.HeldBack using (src-ann)
 open import Data.List.Relation.Unary.Any using (here; there)
@@ -33,8 +32,8 @@ open import Tree using (Obs; FlatOp)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (hot; enter; DenEnv; Ev; out; end; _≺_; _≼_; Proper)
-open import denotation.Laws.Worlds using (InvAt; Hots; GoodEnv; Ok; Lawful; _⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-≼; ⊕-assoc)
-open import denotation.Laws.Modulus using (≼-≺-≺; ≺-irrefl; ≺-trans; ≺-ext; ≼-split; ≼-trans)
+open import denotation.Laws.Worlds using (InvAt; Hots; GoodEnv; Ok; Lawful; _⊑_; ⊑-trans; ⊑-snoc⁺; ⊕-assoc)
+open import denotation.Laws.Modulus using (≺-irrefl; ≺-trans; ≺-ext)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Routed using (Held; Early; Placed; nameOf)
 open import simultaneous.LaneDead using (module LaneDead)
@@ -47,7 +46,7 @@ open import simultaneous.ScanPast using (run-catch)
 open import simultaneous.HeldShut using (module CombShut)
 open import simultaneous.Relations using (Met)
 open import simultaneous.FlatSim using (NoCB)
-open import simultaneous.HeldComb using (init; past; from)
+open import simultaneous.HeldComb using (init; past)
 open import Data.List.Properties using (++-assoc)
 open import Data.List.Membership.Propositional.Properties using (∈-∃++; ∈-++⁻; ∈-++⁺ˡ)
 open import simultaneous.SObs using (Flat)
@@ -57,18 +56,13 @@ open import simultaneous.TrackShows using (pos; Jt)
 open import simultaneous.ScanLive using (last-holds; LastIn)
 open import simultaneous.HeldScanned using (run-before)
 open import simultaneous.InstEmit using (instEmit; mark; begin)
-open import simultaneous.HeldBase using (EnvHeld; KeptTo; Fresh; FirstBegun; IH; Ann; Own; Prior; Leaves; lv-out; lv-end; Bound)
-open import simultaneous.HeldRead using (ann-row; ann-just; ann-none; Rl)
+open import simultaneous.HeldBase using (EnvHeld; KeptTo; Fresh; FirstBegun; IH; Ann; Own; Prior; Leaves)
 open import simultaneous.HeldBase using (Src)
-open import simultaneous.HeldBack using (src-ann-end)
 open import simultaneous.LaneFirst using (pos-inj; SameIx; same)
-open import simultaneous.Counts using (s-value; s-done)
-open import denotation.EmissionSet using (Den)
 import denotation.Laws.Worlds as Wl
 import Data.Nat as ℕ
 import Data.Nat.Properties as ℕP
 open import Data.Unit using (tt)
-open import Data.Maybe using (nothing)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; holds; anyHolds; Input) renaming (past to routes-past)
 
@@ -174,35 +168,6 @@ module CombHold (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
               ... | inj₂ uc′ = ku c₀ mc (Eb , bc) (∈-++⁺ˡ uc′) (trans at₁ (sym nu)) sp₁ t₁
               ... | inj₁ uc  = hd c₀ mc (caught-in c₀ mc mt tu uc) (∈-++⁺ʳ c₀′ qi) at₁ dr
 
-  -- A leaving row leaves the count as it was.
-  steady : ∀ {X g₀} {e : Ev (IE X)} → Leaves e → ∀ c → from c [ (g₀ , e) ] ≡ c
-  steady (lv-out s-value) (m′ , k′) = refl
-  steady (lv-out s-done)  (m′ , k′) = refl
-  steady lv-end           c         = refl
-
-  -- A LEAVING ROW OF A SOURCE ENDS A RUN OF IT: the run its annotation
-  -- shows (`src-ann`, `src-ann-end`).
-  leaf-run : ∀ {X} {d : Den (AIE X)} {cs′} (b : Bound d cs′) {g₀ e} → Src b g₀ e → Leaves e
-           → Nl.¬ Nl.¬ (Σ (List (Pos × Ev (IE X))) λ pr → Met (Src b) (pr ++ [ (g₀ , e) ]))
-  leaf-run b {g₀} sg (lv-out _) κ = src-ann b sg λ (_ , an) → shown an
-    where
-      shown : ∀ {r x} → Ann b (g₀ ⊕ [ sub (AnnConn.sb b) ]) (out (r , just x)) → ⊥
-      shown an with ann-row b an
-      ... | pre , _ , _ , mt , _ , rl , ann-just
-        with Holds.src-one b sg (proj₁ (run-row mt (∈-++⁺ʳ pre (here refl)))) ([ sub (AnnConn.sb b) ] , refl) rl
-      ...   | refl with InvAt.func (SrcLaws.IS b) (proj₁ (run-row mt (∈-++⁺ʳ pre (here refl)))) sg
-      ...     | refl = κ (pre , mt)
-  leaf-run b {g₀} sg lv-end κ = src-ann-end b sg λ (_ , an , _) → shown an
-    where
-      rg : ((g₀ ⊕ [ sub (AnnConn.sb b) ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ] ≡ g₀ ⊕ (sub (AnnConn.sb b) ∷ ix 1 ∷ ix 0 ∷ [])
-      rg = trans (⊕-assoc (g₀ ⊕ [ sub (AnnConn.sb b) ]) [ ix 1 ] [ ix 0 ]) (⊕-assoc g₀ [ sub (AnnConn.sb b) ] (ix 1 ∷ ix 0 ∷ []))
-
-      shown : ∀ {r} → Ann b (((g₀ ⊕ [ sub (AnnConn.sb b) ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ]) (out (r , nothing)) → ⊥
-      shown an with ann-row b an
-      ... | pre , _ , _ , mt , _ , rl , ann-none
-        with Holds.src-one b sg (proj₁ (run-row mt (∈-++⁺ʳ pre (here refl)))) (_ , rg) rl
-      ...   | refl = κ (pre , mt)
-
   -- A BINDER'S TRACKER HOLDS A BEGIN'S INSTANT FROM THAT BEGIN'S REPORT UP
   -- TO A ROW past its rows at or before a row `g` its binder ends past,
   -- the binder holding the instant from the begin through `g`: the last
@@ -291,10 +256,8 @@ module CombHold (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       hn : holds (Flat.at (St rx₀)) (proj₁ L) ≡ true
       hn = subst (λ n′ → holds n′ (proj₁ L) ≡ true) (sym (trans at nq)) (last-held (proj₂ L))
 
-  -- A KEPT BEGIN'S INSTANT IS HELD THROUGH a row `g` past a source row at
-  -- or before the kept one (`unflat`), whose count the keep holds
-  -- (`Holds.ann-held`, `Holds.ann-held-at`); the tracker holds it
-  -- (`late-hold`).
+  -- A KEPT BEGIN'S INSTANT IS HELD THROUGH a row `g` past the kept one
+  -- (`Holds.kept-through`); the tracker holds it (`late-hold`).
   held-from : ∀ {Y} (k : Y ∈ Γ) {g q}
             → (∀ {ya a} → Ann (EnvHeld.bound eh k) ya (out a) → ya ≺ q → ya ≼ g)
             → (∀ {yE} → Ann (EnvHeld.bound eh k) yE end → q ≺ yE)
@@ -312,24 +275,7 @@ module CombHold (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       bk = EnvHeld.bound eh k
 
       th : ∀ {ya a} → Ann bk ya (out a) → (yb ⊕ [ sub (AnnConn.sb bk) ]) ≼ ya → ya ≼ g → holds (nameOf g₀) (routes-past a) ≡ true
-      th {ya} {ra , ma} ann′ fy yg with ann-row bk ann′
-      ... | pa , w , ea , mta , _ , la , _ = by (≼-split {w} {g₀} wg)
-        where
-          sw : Src bk w ea
-          sw = proj₁ (run-row mta (∈-++⁺ʳ pa (here refl)))
-
-          wl : w ≺ (g ⊕ [ ix 0 ])
-          wl = ≼-≺-≺ {w} {g} {g ⊕ [ ix 0 ]} (≼-trans {w} {ya} {g} (⊑-≼ {w} {ya} (proj₁ la , proj₂ la)) yg) (≺-ext g [])
-
-          gl : g₀ ⊑ (g ⊕ [ ix 0 ])
-          gl = ⊑-trans {g₀} gg (⊑-snoc⁺ g)
-
-          wg : w ≼ g₀
-          wg g₀w = unflat (SrcLaws.IS bk) sg sw g₀w (between (proj₁ gl) g₀w (subst (w ≺_) (proj₂ gl) wl))
-
-          by : w ≺ g₀ ⊎ w ≡ g₀ → holds (nameOf g₀) (routes-past (ra , ma)) ≡ true
-          by (inj₁ lt) = Holds.ann-held bk af ([ sub (AnnConn.sb bk) ] , refl) sy ann′ fy la sw lt mtr kt
-          by (inj₂ wq) = Holds.ann-held-at bk af ([ sub (AnnConn.sb bk) ] , refl) sy ann′ fy (subst (Rl ya) wq la) sg ybg (steady lv) kt
+      th = Holds.kept-through bk gg sg lv af ([ sub (AnnConn.sb bk) ] , refl) sy ybg kt mtr
 
   -- A binder's tracker is subscribed under the flatMap's subscription,
   -- before anything past all of it.
@@ -359,7 +305,7 @@ module CombHold (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
              → Nl.¬ Nl.¬ (Σ Pos λ t → Σ (Maybe (Input B)) λ xt → M t (out xt) × yb ⊑ t × Holding t q)
   kept-holds k {q = q} at-g end-q mq {g₀} {e} {yb} gg nq sg lv sy ybg py pq kt κ =
     src-ann bk sy λ (_ , af) →
-    leaf-run bk sg lv λ (_ , mtr) →
+    Holds.leaf-run bk sg lv λ (_ , mtr) →
     begin-shown k af jy mq tq λ mt →
     κ (t , _ , mt , ybt , held-from k at-g end-q gg nq sg lv sy ybg kt mtr af jy mt)
     where

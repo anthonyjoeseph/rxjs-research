@@ -82,8 +82,8 @@ own-conn-h : ∀ m {Γ Δ′ Δ X B} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y 
             → Ok (Hots env ∪ʰ Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) (p ⊕ [ ix 0 ]) → Early (p ⊕ [ ix 0 ])
             → OwnH eh (enter (ev m B′ (hot (Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) ∷ env)) (p ⊕ [ ix 0 ])) r)
          → OwnH eh (enter (ev m (connect A′ B′) env) p) r
-own-conn-h nothing eh A′ B′ env g p ok ep r k Js E hr ea w lt hy ry lv (Connecting.body xy , rr) nx κ =
-  k L ok′ (early-inst [ ix 0 ] ep) Js E hr ea w lt hy ry lv xy nx
+own-conn-h nothing eh A′ B′ env g p ok ep r k Js E hr w lt hy ry lv (Connecting.body xy , rr) nx κ =
+  k L ok′ (early-inst [ ix 0 ] ep) Js E hr w lt hy ry lv xy nx
     λ (yb , xb , yby , ybh , kp) → κ ( yb , ConnRun.lift S F Is IF p ok sh (Connecting.body xy , rr) (leaves-vis lv) xb yby , yby , ybh
                                      , λ rs₁ rs₂ mt → kp rs₁ rs₂ (ConnRun.back S F Is IF p ok sh mt))
   where
@@ -96,8 +96,8 @@ own-conn-h nothing eh A′ B′ env g p ok ep r k Js E hr ea w lt hy ry lv (Conn
     L = src-lawful {s = S} {F = F} Is IF p ok
     ok′ = body-ok {s = S} {F = F} Is IF p ok
     sh = shows-ev nothing A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok)
-own-conn-h (just m′) eh A′ B′ env g p ok ep r k Js E hr ea w lt hy ry lv (Connecting.body xy , rr) nx κ =
-  k L ok′ (early-inst [ ix 0 ] ep) Js E hr ea w lt hy ry lv xy nx
+own-conn-h (just m′) eh A′ B′ env g p ok ep r k Js E hr w lt hy ry lv (Connecting.body xy , rr) nx κ =
+  k L ok′ (early-inst [ ix 0 ] ep) Js E hr w lt hy ry lv xy nx
     λ (yb , xb , yby , ybh , kp) → κ ( yb , ConnRun.lift S F Is IF p ok sh (Connecting.body xy , rr) (leaves-vis lv) xb yby , yby , ybh
                                      , λ rs₁ rs₂ mt → kp rs₁ rs₂ (ConnRun.back S F Is IF p ok sh mt))
   where

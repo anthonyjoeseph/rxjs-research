@@ -26,35 +26,6 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-#### THE SUBSCRIPTION'S SUBTREE
-
-No hot row past the flatMap's subscription lies under it (`hot-off`).
-`Disj` excludes only plain steps; a hot row joined under a later
-subscription by a `sub` step is not excluded. Untried. Settled by a
-scoping fact, that a binder's world excludes its body's subscriptions,
-or a binder row joined under one.
-
-Members: `hot-off`.
-
-#### THE BURST'S BEGINS
-
-No annotated begin of a binder lies in a listed burst over the
-flatMap's subscription, past it (`ann-unlisted`). Needs a positional
-invariant the Sends law cannot carry: a stream begins no instant in its
-own subscribe burst. Untried. Settled by that invariant, or a source
-whose subscribe burst begins its instant.
-
-Members: `ann-unlisted`.
-
-#### THE BEGIN'S ANNOTATION
-
-No outer value lies under a binder source's begin (`begin-over`):
-under the begin's annotation, a mark, rows fit marks (`echo-sort`); the
-open question is a world fact, that a row under a source row lies under
-its annotation. Untried. Settled by that fact over the binders' worlds.
-
-Members: `begin-over`.
-
 #### THE LATE LANES
 
 A queued lane's row comes past a begin the flatMap keeps to it, past
@@ -63,7 +34,7 @@ a binder's late begin (`chain-joined`) or a held source's
 instant from a value ahead of that begin to the lane's. Untried.
 Settled through the chain's base, or a chain that drops the instant.
 
-Members: `chain-joined`, `late-chained`, `late-queued`.
+Members: `late-chained`, `late-queued`.
 
 #### THE JOINS UNDER THE END
 

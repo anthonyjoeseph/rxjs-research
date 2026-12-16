@@ -29,7 +29,8 @@ open import denotation.Position using (Pos; Path; root; _≟ᵖ_; _⊕_)
 open import denotation.Events using (Timeline; fresh; <ᵖ-between; <ᵖ-apart)
 open import denotation.EmissionSet using (EmissionSet; Den; Ev; out; end; skip; pin; _≺_; _≼_)
 open import denotation.Laws.Modulus using (≺-irrefl; ≼-split; ≺-ext; ≼-trans; ≺→≼; ≼-refl; ≼-≺-≺)
-open import denotation.Laws.Worlds using (InvAt; ⊕-identityʳ; ⊑-cmp)
+open import denotation.Laws.Worlds using (InvAt; ⊕-identityʳ; ⊑-cmp; _⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-≼; ⊕-assoc)
+open import simultaneous.HeldBack using (src-ann; src-ann-end)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
@@ -37,17 +38,17 @@ open import simultaneous.Readings using (rootOf)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Held; Routing; Ex; ExI; atI; pastI; exI-root; ex-exI; Carried; nm; cnt; nameOf; c-value; c-stop; c-over; c-done; c-end; cl-end; root-inj)
 open import simultaneous.HeldReader using (sub-exI; ∈-exI)
-open import denotation.Position using (ix)
+open import denotation.Position using (ix; sub)
 open import simultaneous.Shut using (r₀)
-open import simultaneous.Counts using (idle-row)
+open import simultaneous.Counts using (idle-row; s-value; s-done)
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.Layers using (from≺; to≺; run-det; run-tail; run-after; run-row)
 open import simultaneous.HeldComb using (from-++; from)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldJoin using (cnt-begin)
 open import simultaneous.HeldBase using (Bound; Ann; Vis; v-value; v-end)
-open import simultaneous.HeldRead using (Rl; ann-row; AnnEv; ann-just; ann-none)
-open import simultaneous.HeldBase using (Src; s₀)
+open import simultaneous.HeldRead using (Rl; ann-row; AnnEv; ann-just; ann-none; module AnnConn)
+open import simultaneous.HeldBase using (Src; s₀; Leaves; lv-out; lv-end; KeptTo)
 open import simultaneous.IdleAt using (module SrcLaws)
 open import simultaneous.ScanLive using (holds-at)
 open import denotation.Read using () renaming (_∷_ to _∷ᴿ_)
@@ -484,3 +485,60 @@ module Holds {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
 
           nm″ : proj₁ (cnt pa) ≡ n
           nm″ = trans (cong proj₁ (sym same)) nm′
+
+  -- A leaving row leaves the count as it was.
+  steady : ∀ {g₀} {e : Ev (IE X)} → Leaves e → ∀ c → from c [ (g₀ , e) ] ≡ c
+  steady (lv-out s-value) (m′ , k′) = refl
+  steady (lv-out s-done)  (m′ , k′) = refl
+  steady lv-end           c         = refl
+
+  -- A KEPT BEGIN'S INSTANT IS HELD AT EVERY ANNOTATED ROW from the begin's
+  -- up to a row at or past a leaving source row it is kept to: such an
+  -- annotated row shows a source row at or before the kept one (`unflat`),
+  -- whose count the keep holds (`ann-held`, `ann-held-at`).
+  kept-through : ∀ {g g₀ e yb yf rf pr}
+               → g₀ ⊑ g → Src b g₀ e → Leaves e
+               → Ann b yf (out (rf , just (instEmit (mark begin) (nameOf g₀)))) → Rl yf yb
+               → Src b yb (out (instEmit (mark begin) (nameOf g₀))) → yb ≺ g₀ → KeptTo (Src b) yb g₀ e
+               → Met (Src b) (pr ++ [ (g₀ , e) ])
+               → ∀ {ya a} → Ann b ya (out a) → yf ≼ ya → ya ≼ g → holds (nameOf g₀) (routes-past a) ≡ true
+  kept-through {g} {g₀} gg sg lv af fb sy ybg kt mtr {ya} {ra , ma} ann′ fy yg with ann-row b ann′
+  ... | pa , w , ea , mta , _ , la , _ = by (≼-split {w} {g₀} wg)
+    where
+      sw : Src b w ea
+      sw = proj₁ (run-row mta (∈-++⁺ʳ pa (here refl)))
+
+      wl : w ≺ (g ⊕ [ ix 0 ])
+      wl = ≼-≺-≺ {w} {g} {g ⊕ [ ix 0 ]} (≼-trans {w} {ya} {g} (⊑-≼ {w} {ya} (proj₁ la , proj₂ la)) yg) (≺-ext g [])
+
+      gl : g₀ ⊑ (g ⊕ [ ix 0 ])
+      gl = ⊑-trans {g₀} gg (⊑-snoc⁺ g)
+
+      wg : w ≼ g₀
+      wg g₀w = unflat IS sg sw g₀w (between (proj₁ gl) g₀w (subst (w ≺_) (proj₂ gl) wl))
+
+      by : w ≺ g₀ ⊎ w ≡ g₀ → holds (nameOf g₀) (routes-past (ra , ma)) ≡ true
+      by (inj₁ lt) = ann-held af fb sy ann′ fy la sw lt mtr kt
+      by (inj₂ wq) = ann-held-at af fb sy ann′ fy (subst (Rl ya) wq la) sg ybg (steady lv) kt
+
+  -- A LEAVING ROW OF A SOURCE ENDS A RUN OF IT: the run its annotation
+  -- shows (`src-ann`, `src-ann-end`).
+  leaf-run : ∀ {g₀ e} → Src b g₀ e → Leaves e → ¬ ¬ (Σ (List Row) λ pr → Met (Src b) (pr ++ [ (g₀ , e) ]))
+  leaf-run {g₀} sg (lv-out _) κ = src-ann b sg λ (_ , an) → shown an
+    where
+      shown : ∀ {r x} → Ann b (g₀ ⊕ [ sub (AnnConn.sb b) ]) (out (r , just x)) → ⊥
+      shown an with ann-row b an
+      ... | pre , _ , _ , mt , _ , rl , ann-just
+        with src-one sg (proj₁ (run-row mt (∈-++⁺ʳ pre (here refl)))) ([ sub (AnnConn.sb b) ] , refl) rl
+      ...   | refl with InvAt.func IS (proj₁ (run-row mt (∈-++⁺ʳ pre (here refl)))) sg
+      ...     | refl = κ (pre , mt)
+  leaf-run {g₀} sg lv-end κ = src-ann-end b sg λ (_ , an , _) → shown an
+    where
+      rg : ((g₀ ⊕ [ sub (AnnConn.sb b) ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ] ≡ g₀ ⊕ (sub (AnnConn.sb b) ∷ ix 1 ∷ ix 0 ∷ [])
+      rg = trans (⊕-assoc (g₀ ⊕ [ sub (AnnConn.sb b) ]) [ ix 1 ] [ ix 0 ]) (⊕-assoc g₀ [ sub (AnnConn.sb b) ] (ix 1 ∷ ix 0 ∷ []))
+
+      shown : ∀ {r} → Ann b (((g₀ ⊕ [ sub (AnnConn.sb b) ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ]) (out (r , nothing)) → ⊥
+      shown an with ann-row b an
+      ... | pre , _ , _ , mt , _ , rl , ann-none
+        with src-one sg (proj₁ (run-row mt (∈-++⁺ʳ pre (here refl)))) (_ , rg) rl
+      ...   | refl = κ (pre , mt)

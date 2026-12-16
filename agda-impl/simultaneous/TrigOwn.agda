@@ -33,7 +33,7 @@ open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldTrigger using (module Trig; module Cat; module Spots)
 open import simultaneous.ReaderMoves using (off-world; sub≢ix; sub≢last; sub-up; reader-moves)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.HeldBase using (EnvHeld; Fresh; Own; OwnD; Leaves; lv-out; lv-end; end-hot; fresh-adm; OwnH; OwnHD; HeldRow; Prior; prior-sub; EarlyFor; early-sub; before-grow; before-up)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; Own; OwnD; Leaves; lv-out; lv-end; end-hot; fresh-adm; OwnH; OwnHD; HeldRow; Prior; prior-sub; before-grow; before-up)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; elab; srcLane)
 
@@ -41,9 +41,9 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE
 row-trig : ∀ {Γ Δ X} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y ∈ Δ} {env : DenEnv Δ} {cs} {eh : EnvHeld ρ env cs} (t : EmissionSet X) {s s′ h} ys
          → s′ ≡ s ⊕ ys → HeldRow eh s h → HeldRow (eh-there t eh) s′ h
 row-trig {eh = eh} t {s} {s′} {h} ys eq hr = record
-  { k = HeldRow.k hr ; g = HeldRow.g hr ; row = HeldRow.row hr ; g-hot = inj₂ (HeldRow.g-hot hr) ; e₀ = HeldRow.e₀ hr ; under = HeldRow.under hr
+  { k = HeldRow.k hr ; g = HeldRow.g hr ; row = HeldRow.row hr ; g-hot = inj₂ (HeldRow.g-hot hr) ; l₀ = HeldRow.l₀ hr ; under = HeldRow.under hr
   ; before = subst (λ z → Prior z h) (sym eq) (prior-sub {s} {h} ys (HeldRow.before hr))
-  ; owns   = λ gl sg lv k → HeldRow.owns hr gl sg lv λ (yb , a , b , c , d , e) → k (yb , a , b , before-grow eh {s′} {s} (⊑-≼ {s} {s′} (ys , eq)) c , subst (λ z → Prior z yb) (sym eq) (prior-sub {s} {yb} ys d) , e) }
+  ; owns   = λ gl sg lv k → HeldRow.owns hr gl sg lv λ (yb , a , b , c , e) → k (yb , a , b , before-grow eh {s′} {s} (⊑-≼ {s} {s′} (ys , eq)) c , e) }
 
 -- THE TRIGGER OWNS WHAT ITS SOURCE OWNS: its visible rows are its second
 -- lane's, the source, subscribed at `s₁`, and a reader of the flatMap's
@@ -102,9 +102,8 @@ module TrigOwn (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
 
   -- So for a held row, whose join lies under no hot row either.
   own-h : OwnHD (eh-there σ₀ eh) (ev m (elab (λ i → there (ρ i)) s) env′) → OwnH eh Ct.C p
-  own-h od Js {h} E hr ea {e₁} w lt {y} {e} hy ry lv x nx κ =
-    od s₁ ok₁ fr₁ ep₁ Js (end-there σ₀ E) (row-trig σ₀ (ix 1 ∷ last ∷ sub sb ∷ ix 1 ∷ []) eq-s₁ hr)
-      (subst (EarlyFor hr) (sym eq-s₁) (early-sub {hr = hr} {S = p} (ix 1 ∷ last ∷ sub sb ∷ ix 1 ∷ []) ea)) w₁ lt hy (trans ry (sym rs₁)) lv y₁ nx
+  own-h od Js {h} E hr {e₁} w lt {y} {e} hy ry lv x nx κ =
+    od s₁ ok₁ fr₁ ep₁ Js (end-there σ₀ E) (row-trig σ₀ (ix 1 ∷ last ∷ sub sb ∷ ix 1 ∷ []) eq-s₁ hr) w₁ lt hy (trans ry (sym rs₁)) lv y₁ nx
       λ (yb , xb , yby , ybh , kp) → κ (yb , Ct.lift xb , yby , before-up eh {Hots env} {p} {s₁} 1 (λ q → q) (proj₂ ok) s₁-under ybh , λ r₁ r₂ mt → kp r₁ r₂ (Ct.back mt))
     where
       gr = HeldRow.g hr

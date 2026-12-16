@@ -116,7 +116,7 @@ open import simultaneous.Routed using (Carried; c-end; exI-ext)
 open import simultaneous.Routed using (Held)
 open import simultaneous.ConnOwn using (own-conn; own-conn-h)
 open import simultaneous.ReaderMoves using (off-world; sub≢ix; sub-up; reader-moves; reader-hop; Above; a-root; a-in; a-hot)
-open import simultaneous.HeldBase using (HeldRow; OwnHD; Prior; prior-sub; row-sub; EarlyFor; early-sub)
+open import simultaneous.HeldBase using (HeldRow; OwnHD; Prior; prior-sub; row-sub)
 open import Relation.Binary.PropositionalEquality using (subst₂)
 open import denotation.Events using (<ᵖ-part)
 open import simultaneous.Routed using (exI-root)
@@ -224,11 +224,12 @@ module SilentRows {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
 
   IS = inv-ev m src env good (s₀ b) (ok-step (at ⊕ [ ix 1 ]) (ok-step at ok))
 
-  cn-row : ∀ {h e} → Ann b h e → Silent e → Cn b h e
+  -- A silent row is the connect's same silent row.
+  cn-row : ∀ {h e} → Ann b h e → Silent e → Σ (Ev _) λ e′ → Cn b h e′
   cn-row {h} a hush with subst (λ D → enter D a₁ h skip) (ev-ann m src env) a
-  ... | (map-skip (Scan.sstep x , _) , _) = x
+  ... | (map-skip (Scan.sstep x , _) , _) = skip , x
   cn-row {h} {pin r} a held with subst (λ D → enter D a₁ h (pin r)) (ev-ann m src env) a
-  ... | (map-pin (Scan.spin x , _) , _) = x
+  ... | (map-pin (Scan.spin x , _) , _) = pin r , x
 
   -- The body lies before every source row.
   off-body : ∀ {h yb e} → P₀ ⊑ h → Src b yb e → yb ⊑ h → ⊥
@@ -273,11 +274,12 @@ module SilentRows {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
   ...   | refl = inj₂ (_ , pa , sl , ⊑-refl _)
 
   above : ∀ {h e} → Proper (Ann b) h e → Silent e → SrcAbove b h
-  above {h} {e} pa sl sy yh with proj₁ (subst (λ D → enter D a₁ h e) (ev-cn m src env) (cn-row (proj₁ pa) sl))
-  ... | Connecting.body y          = inj₁ (body-reads y sy yh)
-  ... | Connecting.burst σk _      = slot σk pa sl sy yh
-  ... | Connecting.echo σk _ _ _   = slot σk pa sl sy yh
-  ... | Connecting.kept σk _ _ _   = slot σk pa sl sy yh
+  above {h} {e} pa sl sy yh with cn-row (proj₁ pa) sl
+  ... | e′ , c with proj₁ (subst (λ D → enter D a₁ h e′) (ev-cn m src env) c)
+  ...   | Connecting.body y          = inj₁ (body-reads y sy yh)
+  ...   | Connecting.burst σk _      = slot σk pa sl sy yh
+  ...   | Connecting.echo σk _ _ _   = slot σk pa sl sy yh
+  ...   | Connecting.kept σk _ _ _   = slot σk pa sl sy yh
 
 -- A BINDER'S SILENT ROW LIES PAST THE READING OF EVERY SOURCE ROW at or
 -- before it, or past that row's silent slot.
@@ -646,7 +648,7 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   -- widened by the new one.
   shown-body : ∀ {s′ s″ w} → s′ ≼ s″ → ShownBy eh s′ w → ShownBy eh′ s″ w
   shown-body {s′} {s″} le (x , bx , xw) =
-    x , inj₂ (binders Γ (LateRow eh s′) (λ j (a , ax , va , yb , r , ab , l , th) → binder Γ (λ i → LateRow eh′ s″ (there i)) j (a , ax , va , yb , r , ab , ≼-trans {yb} {s′} {s″} l le , th)) bx) , xw
+    x , inj₂ (binders Γ (LateRow eh s′) (λ j (a , ax , yb , r , ab , l , va , th) → binder Γ (λ i → LateRow eh′ s″ (there i)) j (a , ax , yb , r , ab , ≼-trans {yb} {s′} {s″} l le , va , th)) bx) , xw
 
   before-body : ∀ {s′ s″ h w} → s′ ≼ s″ → Before eh s′ h w → Before eh′ s″ h w
   before-body le (inj₁ lt) = inj₁ lt
@@ -657,17 +659,17 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   -- before the body's subscription, at or before the connect's.
   body-before : ∀ {h w} → Before eh′ (p ⊕ [ ix 0 ]) h w → Before eh p h w
   body-before (inj₁ lt) = inj₁ lt
-  body-before (inj₂ (x , inj₁ (a , ax , va , yb , r , ab , l , _) , xw)) = ⊥-elim (l (subst (_≺ yb) (⊕-identityʳ (p ⊕ [ ix 0 ])) (ann-prior ab [])))
+  body-before (inj₂ (x , inj₁ (a , ax , yb , r , ab , l , va , _) , xw)) = ⊥-elim (l (subst (_≺ yb) (⊕-identityʳ (p ⊕ [ ix 0 ])) (ann-prior ab [])))
   body-before (inj₂ (x , inj₂ bx , xw)) =
     inj₂ (x , binders Γ (λ i → LateRow eh′ (p ⊕ [ ix 0 ]) (there i))
-                (λ j (a , ax , va , yb , r , ab , l , th) → binder Γ (LateRow eh p) j (a , ax , va , yb , r , ab , late-up 0 (⊑-refl _) (proj₂ ok) (ann-hot eh j ab) l , th)) bx , xw)
+                (λ j (a , ax , yb , r , ab , l , va , th) → binder Γ (LateRow eh p) j (a , ax , yb , r , ab , late-up 0 (⊑-refl _) (proj₂ ok) (ann-hot eh j ab) l , va , th)) bx , xw)
 
   -- A held row, an older binder's under the body's binders.
   row-body : ∀ {h} → HeldRow eh p h → HeldRow eh′ (p ⊕ [ ix 0 ]) h
   row-body {h} hr = record
-    { k = there (HeldRow.k r) ; g = HeldRow.g r ; row = HeldRow.row r ; g-hot = inj₂ (HeldRow.g-hot r) ; e₀ = HeldRow.e₀ r
+    { k = there (HeldRow.k r) ; g = HeldRow.g r ; row = HeldRow.row r ; g-hot = inj₂ (HeldRow.g-hot r) ; l₀ = HeldRow.l₀ r
     ; under = HeldRow.under r ; before = HeldRow.before r
-    ; owns = λ {g₀} {e} gl sg lv k → HeldRow.owns r {g₀} {e} gl sg lv λ (yb , a , c , d , f , t) → k (yb , a , c , before-body {p ⊕ [ ix 0 ]} {p ⊕ [ ix 0 ]} {h} {yb} (≼-refl {p ⊕ [ ix 0 ]}) d , f , t) }
+    ; owns = λ {g₀} {e} gl sg lv k → HeldRow.owns r {g₀} {e} gl sg lv λ (yb , a , c , d , t) → k (yb , a , c , before-body {p ⊕ [ ix 0 ]} {p ⊕ [ ix 0 ]} {h} {yb} (≼-refl {p ⊕ [ ix 0 ]}) d , t) }
     where r = row-sub [ ix 0 ] hr
 
   -- An older binder's end under the body's binders: the connect's own
@@ -707,13 +709,13 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
 
     join-own : ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h
              → ∀ {top e₁} → Hots env top → W⁼ (Hots env) p e₁ → e₁ ≺ top
-             → ∀ {e₀} → (h ⊕ [ sub e₀ ]) ⊑ (top ⊕ [ sub e₁ ]) → Prior p h
+             → ∀ {l₀} → (h ⊕ [ l₀ ]) ⊑ (top ⊕ [ sub e₁ ]) → Prior p h
              → ∀ {y e} → (top ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf p → Leaves e → Body y e → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
              → (∀ {g₀ e′} → (top ⊕ [ sub e₁ ]) ⊑ g₀ → W⁼ (Hots env) (s₀ nb) e₁ → rootOf g₀ ≡ rootOf (s₀ nb) → Leaves e′ → Src nb g₀ e′
                  → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) g₀ → Nl.¬ Nl.¬ Begins eh (s₀ nb) (Src nb) g₀ e′ h)
              → (W⁼ (Hots (hot σ ∷ env)) (p ⊕ [ ix 0 ]) e₁ → Nl.¬ Nl.¬ Begins eh′ (p ⊕ [ ix 0 ]) Body y e h)
              → Nl.¬ Nl.¬ Begins eh p Body y e h
-    join-own Js {h} E {top} {e₁} th w lt {e₀} an bf {y} {e} hy ry lv xy nx SO IN κ =
+    join-own Js {h} E {top} {e₁} th w lt {l₀} an bf {y} {e} hy ry lv xy nx SO IN κ =
       go (reader-hop (inW (InvAt.world I xy)) hy) λ (yb , a , c , d , t) → κ (yb , a , c , body-before d , t)
       where
         nh : ∀ {h′} → Hots env h′ → (top ⊕ [ sub e₁ ]) ⊑ h′ → ⊥
@@ -723,14 +725,14 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
         go (a-in w′) = IN w′
         go (a-hot (inj₂ hv) _ _ r _) _ = nh hv r
         go (a-hot {g′} {e₂} (inj₁ (e′ , σr)) v lt′ r jx) =
-          IH.own-held (hb _) _ (p ∷ cs) (good-cons Lw g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ ep₀ (there Js) (end-body E) hr ea v lt′ jx
+          IH.own-held (hb _) _ (p ∷ cs) (good-cons Lw g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ ep₀ (there Js) (end-body E) hr v lt′ jx
             (trans ry (sym (rootOf-ext p [ ix 0 ]))) lv xy nx
           where
             owns : ∀ {g₀ e″} → g₀ ⊑ g′ → Src nb g₀ e″ → Leaves e″
-                 → Nl.¬ Nl.¬ ((Σ Pos λ yb → Src nb yb (out (instEmit (mark begin) (nameOf g₀))) × yb ≺ g₀ × Before eh′ (p ⊕ [ ix 0 ]) h yb × Prior (p ⊕ [ ix 0 ]) yb
+                 → Nl.¬ Nl.¬ ((Σ Pos λ yb → Src nb yb (out (instEmit (mark begin) (nameOf g₀))) × yb ≺ g₀ × Before eh′ (p ⊕ [ ix 0 ]) h yb
                                × KeptTo (Src nb) yb g₀ e″))
             owns {g₀} gl sg lv₀ k = SO jg w₁ r₀ lv₀ sg nx₀ λ (yb , a , c , d , f) →
-              k (yb , a , c , before-body {p} {p ⊕ [ ix 0 ]} {h} {yb} (⊑-≼ {p} ([ ix 0 ] , refl)) (before-up eh {Hots env} {p} {s₀ nb} 1 (λ q → q) (proj₂ ok) (⊑-snoc⁺ (p ⊕ [ ix 1 ])) d) , src-prior a , f)
+              k (yb , a , c , before-body {p} {p ⊕ [ ix 0 ]} {h} {yb} (⊑-≼ {p} ([ ix 0 ] , refl)) (before-up eh {Hots env} {p} {s₀ nb} 1 (λ q → q) (proj₂ ok) (⊑-snoc⁺ (p ⊕ [ ix 1 ])) d) , f)
               where
                 jg : (top ⊕ [ sub e₁ ]) ⊑ g₀
                 jg = [ (λ le → le)
@@ -746,11 +748,8 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
                 nx₀ x = nx (exI-root (trans (rt jg) (sym (rt hy))) x)
             hr : HeldRow eh′ (p ⊕ [ ix 0 ]) h
             hr = record
-              { k = here refl ; g = g′ ; row = σr ; g-hot = inj₁ (e′ , σr) ; e₀ = e₀ ; under = ⊑-trans an r
+              { k = here refl ; g = g′ ; row = σr ; g-hot = inj₁ (e′ , σr) ; l₀ = l₀ ; under = ⊑-trans an r
               ; before = prior-sub {p} {h} [ ix 0 ] bf ; owns = owns }
-            -- The body is subscribed before every row of the source.
-            ea : EarlyFor hr (p ⊕ [ ix 0 ])
-            ea = prior-sub {p} {h} [ ix 0 ] bf , λ _ _ _ b _ _ → src-prior b
 
 -- A connect's body is exempt in no instant the connect is not.
 conn-exI : ∀ p {cs y} → Nl.¬ ExI (p ∷ cs) y → Nl.¬ ExI ((p ⊕ [ ix 0 ]) ∷ p ∷ cs) y
@@ -900,11 +899,11 @@ own-held-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X 
                  → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → OwnHD eh (ev m (elab ρ (connect s b)) env)
 own-held-connect m ρ s b hs hb env cs g eh p ok fr ep =
   own-conn-h m eh (annotate (elab ρ s)) (elab (ext ρ) b) env g p ok ep p
-    λ Lw ok₀ ep₀ Js {h} E hr ea {e₁} w lt {y} hy ry lv xy nx →
+    λ Lw ok₀ ep₀ Js {h} E hr {e₁} w lt {y} hy ry lv xy nx →
       let open Join b hb Lw ok₀ ep₀ in
       join-own Js E (HeldRow.g-hot hr) w lt (⊑-trans (HeldRow.under hr) (⊑-snoc⁺ _)) (HeldRow.before hr) hy ry lv xy nx
-        (λ jg w₁ r₀ lv₀ sg nx₀ → IH.own-held hs env cs g eh (s₀ nb) ok₂ fr₂ ep₂ Js E (row-sub [ ix 1 ] (row-sub [ ix 1 ] hr)) (early-sub {hr = hr} {S = p ⊕ [ ix 1 ]} [ ix 1 ] (early-sub {hr = hr} {S = p} [ ix 1 ] ea)) w₁ lt jg r₀ lv₀ sg nx₀)
-        (λ w′ → IH.own-held (hb _) _ (p ∷ cs) (good-cons Lw g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ ep₀ (there Js) (end-body E) (row-body hr) (early-sub {hr = hr} {S = p} [ ix 0 ] ea) w′ lt hy
+        (λ jg w₁ r₀ lv₀ sg nx₀ → IH.own-held hs env cs g eh (s₀ nb) ok₂ fr₂ ep₂ Js E (row-sub [ ix 1 ] (row-sub [ ix 1 ] hr)) w₁ lt jg r₀ lv₀ sg nx₀)
+        (λ w′ → IH.own-held (hb _) _ (p ∷ cs) (good-cons Lw g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ ep₀ (there Js) (end-body E) (row-body hr) w′ lt hy
                   (trans ry (sym (rootOf-ext p [ ix 0 ]))) lv xy nx)
   where open ConnBind m ρ s hs env cs g eh p ok fr ep
 

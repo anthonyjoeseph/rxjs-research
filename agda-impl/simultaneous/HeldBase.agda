@@ -829,12 +829,12 @@ late-up {H} {s} {s₁} {yb} i (zs , refl) dj hy yt sy = go (subst (yb ≼_) (⊕
 Through : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → ∀ {X} → X ∈ Γ → Pos → Pos → Set
 Through eh j yb x = ∀ {ya a} → Ann (EnvHeld.bound eh j) ya (out a) → yb ≼ ya → ya ≼ x → holdsʳ (nameOf x) (routes-past a) ≡ true
 
--- A BINDER'S SHOWN ROW, OF A BINDER JOINED LATE: a value, or the
--- `nothing` its end follows, of a binder that sent a begin of the row's
--- name at or before the subscription `s`, and held the instant through.
+-- A BINDER'S SHOWN ROW, OF A BINDER JOINED LATE: a row past a begin of
+-- the row's name the binder sent at or before the subscription `s`, the
+-- instant held through.
 LateRow : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → Pos → ∀ {X} → X ∈ Γ → Pos → Set
-LateRow eh s {X} j x = Σ (AIE X) λ a → Ann (EnvHeld.bound eh j) x (out a) × Vis a
-  × Σ Pos λ yb → Σ Routes λ r → Ann (EnvHeld.bound eh j) yb (out (r , just (instEmit (mark begin) (nameOf x)))) × yb ≼ s × Through eh j yb x
+LateRow eh s {X} j x = Σ (AIE X) λ a → Ann (EnvHeld.bound eh j) x (out a)
+  × Σ Pos λ yb → Σ Routes λ r → Ann (EnvHeld.bound eh j) yb (out (r , just (instEmit (mark begin) (nameOf x)))) × yb ≼ s × yb ≺ x × Through eh j yb x
 
 -- BELOW SUCH A ROW.
 ShownBy : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → Pos → Pos → Set
@@ -855,7 +855,7 @@ shown-late : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env
           → (∀ {X} (j : X ∈ Γ) {yb r n} → Ann (EnvHeld.bound eh j) yb (out (r , just (instEmit (mark begin) n))) → yb ≼ s′ → yb ≼ s)
           → ShownBy eh s′ w → ShownBy eh s w
 shown-late {Γ} eh {s} {s′} f (x , bx , xw) =
-  x , binders Γ (LateRow eh s′) (λ j (a , ax , va , yb , r , ab , np , th) → binder Γ (LateRow eh s) j (a , ax , va , yb , r , ab , f j ab np , th)) bx , xw
+  x , binders Γ (LateRow eh s′) (λ j (a , ax , yb , r , ab , np , va , th) → binder Γ (LateRow eh s) j (a , ax , yb , r , ab , f j ab np , va , th)) bx , xw
 
 before-map : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) {s s′ h w}
            → (∀ {X} (j : X ∈ Γ) {yb r n} → Ann (EnvHeld.bound eh j) yb (out (r , just (instEmit (mark begin) n))) → yb ≼ s′ → yb ≼ s)
@@ -949,10 +949,9 @@ OwnD : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : Den
 OwnD {env = env} eh d = ∀ p → Ok (Hots env) p → Fresh eh p → Early p → Own eh (enter d p) p
 
 -- A HELD BINDER'S ROW BELOW AN OLDER BINDER'S END: binder `k`'s row `g`
--- lies below a join of the end `h`, which comes past everything at or
+-- lies strictly below the end `h`, which comes past everything at or
 -- below the subscription `s`, and `k`'s source owns each leaving row `g`
--- shows as a stream owns the end's instant (`Own`), with a begin past the
--- subscription.
+-- shows as a stream owns the end's instant (`Own`).
 record HeldRow {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) (s h : Pos) : Set₁ where
   field
     {X}    : Set
@@ -961,45 +960,31 @@ record HeldRow {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
     {ag}   : Ev (AIE X)
     row    : Proper (Ann (EnvHeld.bound eh k)) g ag
     g-hot  : Hots env g
-    {e₀}   : Pos
-    under  : (h ⊕ [ sub e₀ ]) ⊑ g
+    {l₀}   : Label
+    under  : (h ⊕ [ l₀ ]) ⊑ g
     before : Prior s h
   Bk = EnvHeld.bound eh k
   Sk = Src Bk
   field
     owns   : ∀ {g₀ e} → g₀ ⊑ g → Sk g₀ e → Leaves e
-           → Nl.¬ Nl.¬ (Σ Pos λ yb → Sk yb (out (instEmit (mark begin) (nameOf g₀))) × yb ≺ g₀ × Before eh s h yb × Prior s yb × KeptTo Sk yb g₀ e)
+           → Nl.¬ Nl.¬ (Σ Pos λ yb → Sk yb (out (instEmit (mark begin) (nameOf g₀))) × yb ≺ g₀ × Before eh s h yb × KeptTo Sk yb g₀ e)
 
 -- A held row, for a subscription below.
 row-sub : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} {eh : EnvHeld ρ env cs} {s h} ys
         → HeldRow eh s h → HeldRow eh (s ⊕ ys) h
 row-sub {eh = eh} {s = s} {h} ys hr = record
-  { k = HeldRow.k hr ; g = HeldRow.g hr ; row = HeldRow.row hr ; g-hot = HeldRow.g-hot hr ; e₀ = HeldRow.e₀ hr ; under = HeldRow.under hr
+  { k = HeldRow.k hr ; g = HeldRow.g hr ; row = HeldRow.row hr ; g-hot = HeldRow.g-hot hr ; l₀ = HeldRow.l₀ hr ; under = HeldRow.under hr
   ; before = prior-sub {s} {h} ys (HeldRow.before hr)
-  ; owns   = λ gl sg lv k → HeldRow.owns hr gl sg lv λ (yb , a , b , c , d , e) → k (yb , a , b , before-grow eh {s ⊕ ys} {s} (⊑-≼ {s} (ys , refl)) c , prior-sub {s} {yb} ys d , e) }
-
--- A SUBSCRIPTION EARLY FOR A HELD ROW: before the older end, and before
--- every begin the held binder's source makes of a name at or above the
--- row and keeps up to a leaving row there.  A stream subscribed past such
--- a begin replays it only at the binder's next row, which may come past
--- the end; a begin dropped before the leaving row is followed by one kept
--- to it.
-EarlyFor : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} {eh : EnvHeld ρ env cs} {s h} → HeldRow eh s h → Pos → Set
-EarlyFor {h = h} hr S = Prior S h × (∀ {g₀ e yb} → g₀ ⊑ HeldRow.g hr → HeldRow.Sk hr g₀ e → Leaves e
-  → HeldRow.Sk hr yb (out (instEmit (mark begin) (nameOf g₀))) → yb ≺ g₀ → KeptTo (HeldRow.Sk hr) yb g₀ e → Prior S yb)
-
-early-sub : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} {eh : EnvHeld ρ env cs} {s h} {hr : HeldRow eh s h} {S} ys
-          → EarlyFor hr S → EarlyFor hr (S ⊕ ys)
-early-sub {h = h} {S = S} ys (ph , py) = prior-sub {S} {h} ys ph , λ {_} {_} {yb} gl sg lv b c kt → prior-sub {S} {yb} ys (py gl sg lv b c kt)
+  ; owns   = λ gl sg lv k → HeldRow.owns hr gl sg lv λ (yb , a , b , c , e) → k (yb , a , b , before-grow eh {s ⊕ ys} {s} (⊑-≼ {s} (ys , refl)) c , e) }
 
 -- A STREAM OWNS WHAT A HELD BINDER'S ROW GAVE IT IN ITS OWN INSTANT, the
--- row below an older binder's end and owned by its binder's source, the
--- stream subscribed early for it: a row it leaves on under a join of the
+-- row below an older binder's end and owned by its binder's source: a
+-- row it leaves on under a join of the
 -- row, read by a reader of its own world, outside the instants the older
 -- binder is exempt for, follows a begin of its name before that end, and
 -- its count never falls to nothing between the two.
 OwnH : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → ∀ {A} → EmissionSet (IE A) → Pos → Set₁
-OwnH {Γ} {env = env} eh t s = ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h → (hr : HeldRow eh s h) → EarlyFor hr s
+OwnH {Γ} {env = env} eh t s = ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h → (hr : HeldRow eh s h)
   → ∀ {e₁} → W⁼ (Hots env) s e₁ → e₁ ≺ HeldRow.g hr
   → ∀ {y e} → (HeldRow.g hr ⊕ [ sub e₁ ]) ⊑ y → rootOf y ≡ rootOf s → Leaves e → t y e → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y
   → Nl.¬ Nl.¬ Begins eh s t y e h
@@ -1136,7 +1121,7 @@ own-below eh t p ok bl Js E w lt hy ry lv x nx κ with bl x lv ry
 own-below-h : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) {A} (t : EmissionSet (IE A)) p
             → Ok (Hots env) p → (∀ {y e} → t y e → Leaves e → rootOf y ≡ rootOf p → Σ Label λ l → Plain l × Σ Path λ zs → y ≡ p ⊕ (l ∷ zs))
             → OwnH eh t p
-own-below-h eh t p ok bl Js E hr _ w lt hy ry lv x nx κ with bl x lv ry
+own-below-h eh t p ok bl Js E hr w lt hy ry lv x nx κ with bl x lv ry
 ... | l , pl , zs , refl = off-plain ok (HeldRow.g-hot hr) w lt pl zs hy
 
 of-step : ∀ {X} p (ys : List X) {y e} → InE (ofᴱ p 0 ys) y e → Σ Label λ l → Plain l × Σ Path λ zs → y ≡ p ⊕ (l ∷ zs)

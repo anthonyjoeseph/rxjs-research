@@ -392,16 +392,16 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- a row of a binder that began the instant past the flatMap's
   -- subscription.
   relay : ∀ {s′ wb h} → Before eh s′ h wb → (wb ≺ h → (wb ⊕ [ sub LS.J ]) ≺ h) → (Before eh p h (wb ⊕ [ sub LS.J ]) → ⊥)
-        → (∀ {X} (j : X ∈ Γ) {xj aj yj r} → Ann (EnvHeld.bound eh j) xj (out aj) → Vis aj
-           → Ann (EnvHeld.bound eh j) yj (out (r , just (instEmit (mark begin) (nameOf xj)))) → yj ≼ s′ → Through eh j yj xj → p ≺ yj → xj ⊑ wb → ⊥)
+        → (∀ {X} (j : X ∈ Γ) {xj aj yj r} → Ann (EnvHeld.bound eh j) xj (out aj)
+           → Ann (EnvHeld.bound eh j) yj (out (r , just (instEmit (mark begin) (nameOf xj)))) → yj ≼ s′ → yj ≺ xj → Through eh j yj xj → p ≺ yj → xj ⊑ wb → ⊥)
         → ⊥
   relay (inj₁ lt) f fin late = fin (inj₁ (f lt))
   relay {s′} {wb} (inj₂ (x , bx , xw)) f fin late = binders {P = λ z → z ⊑ wb → ⊥} Γ (LateRow eh s′) k bx xw
     where
       k : ∀ {X} (j : X ∈ Γ) {z} → LateRow eh s′ j z → z ⊑ wb → ⊥
-      k j {z} (a , ax , va , yj , r , ab , np , th) zw with T? (p <ᵖ yj)
-      ... | Nl.yes py = late j ax va ab np th py zw
-      ... | Nl.no ny  = fin (inj₂ (shown-ext eh {p} {wb} [ sub LS.J ] (z , binder Γ (LateRow eh p) j (a , ax , va , yj , r , ab , ny , th) , zw)))
+      k j {z} (a , ax , yj , r , ab , np , va , th) zw with T? (p <ᵖ yj)
+      ... | Nl.yes py = late j ax ab np va th py zw
+      ... | Nl.no ny  = fin (inj₂ (shown-ext eh {p} {wb} [ sub LS.J ] (z , binder Γ (LateRow eh p) j (a , ax , yj , r , ab , ny , va , th) , zw)))
 
   -- A binder row past the subscription lies under no row of the trigger.
   off-trig : ∀ {X} (k : X ∈ Γ) {ya e} → Ann (EnvHeld.bound eh k) ya e → p ≺ ya → Nl.¬ ya ⊑ (c ⊕ [ ix 1 ])
@@ -759,7 +759,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
             , subst (λ z → M (wb ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , instEmit (mark begin) z))))) (cong nm (trans rw (sym ryJ))) mw
             , ww , bf , kq )
     in relay {sub-at B.x₀ B.ld₀} {wb} {h} wbh (λ lt′ → past-sub (⊑-snoc⁺ wb) (≺→≼ {wb} {h} lt′) (off-lane B.x₀ lb Js E)) fin
-         (λ j ax _ ab np th py xw → joined Js E B.x₀ B.ld₀ sh lb σwb rwb mw j ax ab np th py xw λ bg → κ (began-ext bg mw ww nw kq))
+         (λ j ax ab np _ th py xw → joined Js E B.x₀ B.ld₀ sh lb σwb rwb mw j ax ab np th py xw λ bg → κ (began-ext bg mw ww nw kq))
     where
       open QueueAt bu xo l ns hq ry
 
@@ -824,7 +824,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
             , subst (λ z → M (yb ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , instEmit (mark begin) z))))) (sym (nameOf-rl (⊑-snoc⁺ y₀))) mw
             , yq , bf , kq )
     in relay {sub-at xo l} {yb} {h} ybh (λ lt → past-sub (⊑-snoc⁺ yb) (≺→≼ {yb} {h} lt) (off-lane xo lb Js E)) fin
-         (λ j ax _ ab np th py xw → joined Js E xo l sh lb σyb rwb mw j ax ab np th py xw λ bg → κ (began-ext bg mw yq nw kq))
+         (λ j ax ab np _ th py xw → joined Js E xo l sh lb σyb rwb mw j ax ab np th py xw λ bg → κ (began-ext bg mw yq nw kq))
 
   -- A LANE ROW LEAVING UNDER A JOIN OF A BINDER'S END, ITS LANE
   -- SUBSCRIBED OFF THE JOIN in its world: the lane owns its begin before

@@ -98,9 +98,6 @@ open import simultaneous.OpenerHot using (module OpenerHot)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; count; laneˢ; each; holds; anyHolds; annotate; opening; Input; react)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past)
 
--- A begin is not visible.
-begin-vis : ∀ {X r k} {a : AIE X} → out (r , just (instEmit (mark begin) k)) ≡ out a → Vis a → ⊥
-begin-vis refl ()
 
 -- AN ANNOTATED BEGIN IS OF ITS ROW'S NAME: its source row's
 -- (`Held.named`), above it.
@@ -358,6 +355,11 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   same-row : ∀ {X} (j : X ∈ Γ) {u v e e′} → Ann (EnvHeld.bound eh j) u e → Ann (EnvHeld.bound eh j) v e′ → u ⊑ v → e ≡ e′
   same-row j {u} au av ([] , refl) = InvAt.func (IAn j) au (subst (λ w → Ann (EnvHeld.bound eh j) w _) (⊕-identityʳ u) av)
   same-row j au av (_ ∷ _ , refl) = ⊥-elim (InvAt.flat (IAn j) au av)
+
+  -- Two annotated rows, one past the other, lie apart.
+  row-apart : ∀ {X} (j : X ∈ Γ) {u v e e′} → Ann (EnvHeld.bound eh j) u e → Ann (EnvHeld.bound eh j) v e′ → u ≺ v → u ⊑ v → ⊥
+  row-apart j {u} au av uv ([] , refl) = ≺-irrefl {u} (subst (u ≺_) (⊕-identityʳ u) uv)
+  row-apart j au av uv (_ ∷ _ , refl) = InvAt.flat (IAn j) au av
 
   -- A report past a binder row's report is of a row past it.
   report-past : ∀ {X} (j : X ∈ Γ) {yf af ya a} → Ann (EnvHeld.bound eh j) yf (out af) → Ann (EnvHeld.bound eh j) ya (out a)
@@ -698,7 +700,7 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
               ...   | inj₂ e   = ⊥-elim (off-lane lb (subst (wb ⊑_) e (⊑-refl wb)))
 
               late-x : ∀ {X} (j : X ∈ Γ) {x′} → LateRow eh (sub-at xo l) j x′ → x′ ⊑ wb → ⊥
-              late-x {X} j {x′} (a , ax , va , yb , r , ab , np , _) x′w =
+              late-x {X} j {x′} (a , ax , yb , r , ab , np , va , th) x′w =
                 begin-shown j ab jy (proj₂ (pre-out rx₀ mx zi yi)) tyd λ mrep →
                   dry-reported rx₀ mx zi d j fb
                     (in-before rx₀ mx yi (run-has (InvAt.func I-M) mx mrep tt tt (≺→≼ {t} {yd} tyd) (∈-++⁺ˡ yi)) tyd) (later mrep)
@@ -727,7 +729,7 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                   -- The begin lies off the end: below it, it would be
                   -- comparable with the shown row.
                   off-h : ¬ yb ⊑ h
-                  off-h ybh′ = [ (λ yx → begin-vis (same-row j ab ax yx) va) , (λ xy → begin-vis (sym (same-row j ax ab xy)) va) ]′
+                  off-h ybh′ = [ (λ yx → row-apart j ab ax va yx) , (λ xy → ≺-irrefl {yb} (≺-≼-≺ {yb} {x′} {yb} va (⊑-≼ xy))) ]′
                                  (⊑-cmp yb x′ {wb} (⊑-trans {yb} {h} {wb} ybh′ hw) x′w)
 
                   tyd : t ≺ yd
@@ -764,8 +766,8 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                       ...   | same = ReportPast.past Rp
                   ... | inj₁ record { j = j″ ; idx = idx ; ya = ya ; a = a″ ; ann = ann ; held = held ; sits = refl ; spot = refl } with pos-inj j″ j idx
                   ...   | same = subst (λ r′ → holds n r′ ≡ true) (sym held)
-                                   (count-between j ab (begin-holds aB fb) ann
-                                      (report-past j ab ann fy) (upto ann (pre y∈′)) ax va (root-inj {Z} {x′} (trans nq (sym xn))) nq nx)
+                                   (subst (λ k → holds k (routes-past a″) ≡ true) xn
+                                      (th ann (≺→≼ {yb} {ya} (report-past j ab ann fy)) (upto ann (pre y∈′))))
 
               late-b : ShownBy eh (sub-at xo l) wb → ⊥
               late-b (x′ , bx , x′w) = binders {P = λ z → z ⊑ wb → ⊥} Γ (LateRow eh (sub-at xo l)) late-x bx x′w
