@@ -296,6 +296,18 @@ module OwnLate  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   -- FLATMAP DROPS before the lane's row, ITS BINDER BEGUN AT OR BEFORE THE
   -- SUBSCRIPTION, OR PAST THE OUTER VALUE: the row follows a later begin,
   -- below a row of a binder the flatMap joined late.
+  --
+  -- The held binder's source joins the end past the outer's join, the
+  -- lane's seat lying before the held row.  Joined ahead of the
+  -- flatMap's drop of the end's binder, that binder's tracker holds the
+  -- instant from its end row's report (`past` of an end row tells the
+  -- routes held) through the drop, which lies under the end at the
+  -- dropper's join: the outer's keep runs on and the drop is refuted.
+  -- Joined past it, the lane's late join of the held row begins again
+  -- below a shown row, unless the lane already holds the instant from a
+  -- begin of a binder that itself began in the end's cascade, joined
+  -- past the dropper: such a begin is neither before the end nor shown.
+  -- That case is the open question: a counterexample, or excluded.
   postulate
     rebegun-late : ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h → (hr : HeldRow eh p h)
                  → ∀ {e₁} → W⁼ (Hots env) p e₁ → e₁ ≺ HeldRow.g hr
