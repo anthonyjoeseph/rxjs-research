@@ -386,8 +386,10 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   Ds : DenOf ρ*s
   Ds = den-cons ttD
 
-  ad₄ : Admits Ds (p* ⊕ [ ix 0 ])
-  ad₄ = admits-body n (empty {A = ⊤}) uρ* (lw* env) p* ad*
+  opaque
+    unfolding tt-tab uρ*s ttD
+    ad₄ : Admits Ds (p* ⊕ [ ix 0 ])
+    ad₄ = admits-body n (empty {A = ⊤}) uρ* (lw* env) p* ad*
 
   opaque
     unfolding sh-tab
@@ -397,8 +399,10 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   Dh : DenOf ρ*h
   Dh = den-cons shD
 
-  ad₃ : Admits Dh c₃
-  ad₃ = admits-body n shared uρ*s Ds (p* ⊕ [ ix 0 ]) ad₄
+  opaque
+    unfolding sh-tab uρ*h shD
+    ad₃ : Admits Dh c₃
+    ad₃ = admits-body n shared uρ*s Ds (p* ⊕ [ ix 0 ]) ad₄
 
   opaque
     unfolding cl-tab
