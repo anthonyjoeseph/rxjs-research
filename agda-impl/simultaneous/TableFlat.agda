@@ -656,9 +656,8 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     opaque
       unfolding sh-tab tt-tab uρ*s ttD
       shared-row : ∀ {N k x′} → TR (Tab n s* ρ*s sp* N) k (out x′) → sp* ≺ k → (k , out x′) ∈ rows (sh-tab N)
-      shared-row {N} {k} {x′} y sk = proper-in (rows (shL N)) r λ cm lt → noPin (InvAt.quiet Ish (shL N , shL-eq N , cm) (shL N , shL-eq N , r) lt)
+      shared-row {N} {k} {x′} y sk = proper-in (rows (shL N)) r λ cm lt → noPin (InvAt.quiet (tab-at n shared uρ*s Ds (admits-step Ds ad₄) N) (shL N , shL-eq N , cm) (shL N , shL-eq N , r) lt)
         where
-          Ish = tab-at n shared uρ*s Ds (admits-step Ds ad₄) N
           module SS = Share n (λ c → srcLane ρι s c) refl uρ* (lw* env) p* ad* N
           r : (k , out x′) ∈ rows (shL N)
           r = complete (listC-exact (3 + N) n shared (den-ex Ds N) shp (shL-eq N) (proj₂ (proj₂ (listC-ok (3 + N) n shared {ρ*s N} (uρ*s N) shp))))
