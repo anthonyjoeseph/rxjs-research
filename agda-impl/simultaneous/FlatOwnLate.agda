@@ -25,6 +25,7 @@ open import Tree using (Obs; FlatOp)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (hot; enter; DenEnv; out; _≺_; _≼_)
+open import denotation.Laws.Under using (under-c₀)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; W⁼; _⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-≼; ⊕-identityʳ)
 open import denotation.Laws.Modulus using (≼-≺-≺; ≺→≼)
 open import simultaneous.HeldConnect using (rootOf-ext)
@@ -314,8 +315,7 @@ module OwnLate  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
           npr pr = OffAt.fresh-row eh fr j ab (between (proj₁ pr) py (subst (yj ≺_) (proj₂ pr) yr))
 
       queued : r ≺ yj → Nl.Dec (sub-at xo l ≡ ro-at r ⊕ [ ix 1 ]) → Nl.¬ Nl.¬ Began h (wb ⊕ [ sub LS.J ])
-      queued ry (Nl.yes se) = ⊥-elim (off-σ₁ʰ σr yh
-        ([ (λ lt′ → between (proj₁ rs) ry (subst (yj ≺_) (proj₂ rs) lt′)) , (λ eq → subst (r ⊑_) (sym eq) rs) ]′ (≼-split {yj} {sub-at xo l} yjs)))
+      queued ry (Nl.yes se) = ⊥-elim (off-σ₁ʰ σr yh (under-c₀ r (sub-at xo l) yj rs ry yjs))
         where
           rs : r ⊑ sub-at xo l
           rs = subst (r ⊑_) (sym se) (seat-⊑ r)

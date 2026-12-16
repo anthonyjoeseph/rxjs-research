@@ -60,7 +60,7 @@ open import simultaneous.HeldLive using (module LiveEnd)
 open import simultaneous.FlatSim using (tot)
 open import simultaneous.LaneHelp using (bproj-++)
 open import simultaneous.FlatLanes using (BProj)
-open import simultaneous.InstEmit using (instEmit; mark; begin; laneDone; laneStart)
+open import simultaneous.InstEmit using (instEmit; mark; value; begin; laneDone; laneStart)
 open import simultaneous.HeldConnect using (early-inst)
 open import simultaneous.Routed using (opos)
 open import simultaneous.Counts using (s-done)
@@ -161,6 +161,21 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   -- binders' rows (`lane-reads`), and it subscribes at its value's `ix 1`,
   -- the value's own row apart from the end, or one step below the end of
   -- a lane earlier in the queue (`CH.prev`), a lane row itself.
+  -- A seated lane's subscription is its value's `ix 1`, apart from the end.
+  seat-on : ∀ {y} → σ₁ y end → ∀ {Q a k e} (xo : RO Q (out a)) (l : RV.Lane op Q a k e) → sub-at xo l ≡ Q ⊕ [ ix 1 ] → Nl.¬ y ⊑ sub-at xo l
+  seat-on {y} ry {a = a} xo l eq ys = so-at (ro-row xo) eq ys
+    where
+      so-rv : ∀ r → r ⊑ (ro-at r ⊕ [ ix 1 ])
+      so-rv r = (sub (p₀₀ ⊕ [ ix 1 ]) ∷ ix 1 ∷ ix 0 ∷ []) L.++ [ ix 1 ] , ⊕-assoc r (sub (p₀₀ ⊕ [ ix 1 ]) ∷ ix 1 ∷ ix 0 ∷ []) [ ix 1 ]
+      so-end≢val : ∀ {v} → end ≡ out v → ⊥
+      so-end≢val ()
+      so-own : ∀ {r e′} → σ₁ r e′ → y ⊑ r ⊎ r ⊑ y → r ≡ y
+      so-own σr (inj₁ yr) = OuterRow.σ₁-lead ry σr yr
+      so-own σr (inj₂ ry′) = sym (OuterRow.σ₁-lead σr ry ry′)
+      so-at : ∀ {Q} → (Σ Pos λ r → Σ _ λ n → σ₁ r (out (instEmit (value a) n)) × Q ≡ ro-at r) → sub-at xo l ≡ Q ⊕ [ ix 1 ] → y ⊑ sub-at xo l → ⊥
+      so-at (r , _ , σr , refl) eq′ ys′ =
+        so-end≢val (InvAt.func I₁ (proj₁ ry) (proj₁ (subst (λ w → σ₁ w _) (so-own σr (⊑-cmp y r (subst (y ⊑_) eq′ ys′) (so-rv r))) σr)))
+
   mutual
     lane-off-end : ∀ {y} → σ₁ y end → ∀ {Q a k e} (xo : RO Q (out a)) (l : RV.Lane op Q a k e) → Acc _<_ (CH.rank op l) → Nl.¬ y ⊑ k
     lane-off-end {y} ry xo l ac yk =
@@ -169,23 +184,22 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
         (seat-off ry xo l ac) (lane-reads xo l) yk
 
     seat-off : ∀ {y} → σ₁ y end → ∀ {Q a k e} (xo : RO Q (out a)) (l : RV.Lane op Q a k e) → Acc _<_ (CH.rank op l) → Nl.¬ y ⊑ sub-at xo l
-    seat-off {y} ry {Q} xo l (acc rs) ys with sub-at xo l ≟ᵖ (Q ⊕ [ ix 1 ])
-    ... | Nl.yes eq with ro-row xo
-    ...   | r , _ , σr , refl = end≢val (InvAt.func I₁ (proj₁ ry) (proj₁ (subst (λ w → σ₁ w _) (own (⊑-cmp y r yv (rv r))) σr)))
+    seat-off {y} ry {Q} xo l (acc rs) ys = off-seat (sub-at xo l ≟ᵖ (Q ⊕ [ ix 1 ]))
       where
-        yv : y ⊑ (ro-at r ⊕ [ ix 1 ])
-        yv = subst (y ⊑_) eq ys
-        rv : ∀ r → r ⊑ (ro-at r ⊕ [ ix 1 ])
-        rv r = (sub (p₀₀ ⊕ [ ix 1 ]) ∷ ix 1 ∷ ix 0 ∷ []) L.++ [ ix 1 ] , ⊕-assoc r (sub (p₀₀ ⊕ [ ix 1 ]) ∷ ix 1 ∷ ix 0 ∷ []) [ ix 1 ]
-        own : y ⊑ r ⊎ r ⊑ y → r ≡ y
-        own (inj₁ yr) = OuterRow.σ₁-lead ry σr yr
-        own (inj₂ ry′) = sym (OuterRow.σ₁-lead σr ry ry′)
-        end≢val : ∀ {v} → end ≡ out v → ⊥
-        end≢val ()
-    seat-off {y} ry {Q} xo l (acc rs) ys | Nl.no ne with CH.prev op xo l ne
-    ... | _ , _ , c′ , x′ , l′ , eq , lt with ⊑-snoc c′ (subst (y ⊑_) eq ys)
-    ...   | inj₁ yc = lane-off-end ry x′ l′ (rs lt) yc
-    ...   | inj₂ e  = proj₂ (lane-ok x′ l′) (inj₂ (inj₁ (_ , ry))) (w-map bh-lh (lane-reads x′ l′)) (⊑-inside ([ ix 1 ] , e))
+        off-under : ∀ {c′} → y ⊑ (c′ ⊕ [ ix 1 ]) → ∀ {q′ a′} (x′ : RO q′ (out a′)) (l′ : RV.Lane op q′ a′ c′ end) → CH.rank op l′ < CH.rank op l → ⊥
+        off-under {c′} yc x′ l′ lt = off-beside (⊑-snoc c′ yc)
+          where
+            off-beside : y ⊑ c′ ⊎ y ≡ c′ ⊕ [ ix 1 ] → ⊥
+            off-beside (inj₁ yc′) = lane-off-end ry x′ l′ (rs lt) yc′
+            off-beside (inj₂ e)   = proj₂ (lane-ok x′ l′) (inj₂ (inj₁ (_ , ry))) (w-map bh-lh (lane-reads x′ l′)) (⊑-inside ([ ix 1 ] , e))
+
+        off-prev : (Σ Pos λ q′ → Σ _ λ a′ → Σ Pos λ c′ → Σ (RO q′ (out a′)) λ x′ → Σ (RV.Lane op q′ a′ c′ end) λ l′
+                 → sub-at xo l ≡ c′ ⊕ [ ix 1 ] × CH.rank op l′ < CH.rank op l) → ⊥
+        off-prev (_ , _ , c′ , x′ , l′ , eq , lt) = off-under (subst (y ⊑_) eq ys) x′ l′ lt
+
+        off-seat : Nl.Dec (sub-at xo l ≡ Q ⊕ [ ix 1 ]) → ⊥
+        off-seat (Nl.yes eq) = seat-on ry xo l eq ys
+        off-seat (Nl.no ne)  = off-prev (CH.prev op xo l ne)
 
   -- No row the lanes show lies under the outer's end.
   shown-off-end : ∀ {y y₀ b} → σ₁ y end → σ₃ y₀ (out b) → Nl.¬ y ⊑ (y₀ ⊕ [ sub LS.J ])
@@ -478,9 +492,13 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       at-mark : ∀ {z n′} → M z (out (odx n′)) → z ≺ q → ⊥
       at-mark {z} {n′} mz zq = caught (run-catch (rx₀ ++ r₁′) mt mz tt tt zq)
         where
+          caught′ : ∀ a b → rx₀ ++ r₁′ ≡ a ++ (z , out (odx n′)) ∷ b → ⊥
+
           caught : (Σ _ λ a → Σ _ λ b → Σ _ λ e″ → rx₀ ++ r₁′ ≡ a ++ (z , e″) ∷ b) → ⊥
-          caught (a , b , e″ , eqab) with InvAt.func I-M (proj₁ (run-row∈ mt (∈-++⁺ˡ (subst ((z , e″) ∈_) (sym eqab) (∈-++⁺ʳ a (here refl)))))) mz
-          ... | refl = place-b (∈-++⁻ a (subst ((d , e) ∈_) eqab (∈-++⁺ˡ di)))
+          caught (a , b , e″ , eqab) =
+            caught′ a b (subst (λ v → rx₀ ++ r₁′ ≡ a ++ (z , v) ∷ b)
+              (InvAt.func I-M (proj₁ (run-row∈ mt (∈-++⁺ˡ (subst ((z , e″) ∈_) (sym eqab) (∈-++⁺ʳ a (here refl)))))) mz) eqab)
+          caught′ a b eqab = place-b (∈-++⁻ a (subst ((d , e) ∈_) eqab (∈-++⁺ˡ di)))
             where
               mt₂ : Met M ((a ++ (z , out (odx n′)) ∷ b) ++ (q , end) ∷ r₂′)
               mt₂ = subst (λ r → Met M (r ++ (q , end) ∷ r₂′)) eqab mt
@@ -506,29 +524,32 @@ module OwnEnd  (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
                   eqX = trans eqab (trans (cong (λ w → a ++ (z , out (odx n′)) ∷ w) split-l)
                           (sym (++-assoc a ((z , out (odx n′)) ∷ pre) ((dl , out (done-x kd nl)) ∷ post))))
 
+                  lapse-at : d ≡ dl → (Σ (List _) λ m′ → X ≡ rx₀ ++ m′)
+                       ⊎ (Σ (List _) λ w → rx₀ ≡ X ++ (dl , out (done-x kd nl)) ∷ w × post ≡ w ++ r₁′) → ⊥
+                  lapse-at d≡ (inj₁ (m′ , X≡)) = ≺-irrefl {d}
+                    (subst (d ≺_) (sym d≡) (met-before X mtL (subst ((d , e) ∈_) (sym X≡) (∈-++⁺ˡ di))))
+                  lapse-at d≡ (inj₂ (w , rx≡ , post≡)) = 0≢1+n (trans (sym (subst (λ r → tot (St r) ≡ 0) rx≡ t0)) lp-tk)
+                    where
+                      lp-il : instantOf dl ≡ instantOf q
+                      lp-il = subst (λ x → instantOf x ≡ instantOf q) d≡ (trans (⊑-inst w₀d) (sym (⊑-inst w₀q)))
+                      lp-ls = last-state a mt₂ L (subst (λ x → Nl.¬ Ex cs x) d≡ nd) lp-il
+                      lp-nq : nameOf dl ≡ nameOf q
+                      lp-nq = subst (λ x → nameOf x ≡ nameOf q) d≡ (trans (⊑-name w₀d) (sym (⊑-name w₀q)))
+                      lp-tk = proj₂ (proj₂ (last-held a mt₂ nu L lp-il (trans (proj₁ lp-ls) lp-nq) (proj₂ lp-ls) w post≡))
+
                   -- At the last `laneDone`, the scan is at the end's instant and
                   -- holds routes; past it, through the cut, they stay held.
                   at-last : d ≡ dl → ⊥
-                  at-last d≡ with split-past rx₀ r₁′ X eqX
-                  ... | inj₁ (m , X≡) = ≺-irrefl {d}
-                        (subst (d ≺_) (sym d≡) (met-before X mtL (subst ((d , e) ∈_) (sym X≡) (∈-++⁺ˡ di))))
-                  ... | inj₂ (w , rx≡ , post≡) =
-                        let il : instantOf dl ≡ instantOf q
-                            il = subst (λ x → instantOf x ≡ instantOf q) d≡ (trans (⊑-inst w₀d) (sym (⊑-inst w₀q)))
-                            ls = last-state a mt₂ L (subst (λ x → Nl.¬ Ex cs x) d≡ nd) il
-                            nq : nameOf dl ≡ nameOf q
-                            nq = subst (λ x → nameOf x ≡ nameOf q) d≡ (trans (⊑-name w₀d) (sym (⊑-name w₀q)))
-                            tk = proj₂ (proj₂ (last-held a mt₂ nu L il (trans (proj₁ ls) nq) (proj₂ ls) w post≡))
-                        in 0≢1+n (trans (sym (subst (λ r → tot (St r) ≡ 0) rx≡ t0)) tk)
+                  at-last d≡ = lapse-at d≡ (split-past rx₀ r₁′ X eqX)
 
                   place : (d , e) ∈ pre ⊎ (d , e) ∈ (dl , out (done-x kd nl)) ∷ post → ⊥
-                  place (inj₁ ip) =
-                    let dd : d ≺ dl
-                        dd = met-before X mtL (∈-++⁺ʳ a (there ip))
-                        dq : dl ≺ q
-                        dq = met-after X mtL (∈-++⁺ʳ post (here refl))
-                        lm = lane-mark mtL (∈-++⁺ʳ X (here refl)) (inj₂ (kd , refl))
-                    in last-only (proj₂ (proj₂ (proj₂ lm))) (subst (d ≺_) (proj₁ (proj₂ lm)) dd) (subst (_≺ q) (proj₁ (proj₂ lm)) dq)
+                  place (inj₁ ip) = last-only (proj₂ (proj₂ (proj₂ pl-lm))) (subst (d ≺_) (proj₁ (proj₂ pl-lm)) pl-dd) (subst (_≺ q) (proj₁ (proj₂ pl-lm)) pl-dq)
+                    where
+                      pl-dd : d ≺ dl
+                      pl-dd = met-before X mtL (∈-++⁺ʳ a (there ip))
+                      pl-dq : dl ≺ q
+                      pl-dq = met-after X mtL (∈-++⁺ʳ post (here refl))
+                      pl-lm = lane-mark mtL (∈-++⁺ʳ X (here refl)) (inj₂ (kd , refl))
                   place (inj₂ (here eq)) = at-last (cong proj₁ eq)
                   place (inj₂ (there ip)) = quiet (subst (λ v → (d , v) ∈ post) ed ip)
 

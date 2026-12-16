@@ -103,14 +103,28 @@ module CombHold (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   ... | a , b , refl with run-catch a (subst (Met M) (++-assoc a _ rest) mx) mt tt tt tu
   ...   | a₁ , a₂ , e′ , refl = e′ , ∈-++⁺ˡ (∈-++⁺ʳ a₁ (here refl))
 
+  -- A row ahead of a row past a cut, the cut's rest split at the row.
+  ahead-at : ∀ rx₀ r₁ {r₂ u xu q e₀} → Met M (rx₀ ++ r₁ ++ (q , e₀) ∷ r₂) → M u (out xu) → u ≺ q
+           → (Σ _ λ e → (u , e) ∈ rx₀) ⊎ (Σ _ λ e → (u , e) ∈ r₁ ++ (q , e₀) ∷ r₂)
+  ahead-at rx₀ r₁ {r₂} {u} {q = q} {e₀} mx mu uq = place (run-catch (rx₀ ++ r₁) (subst (Met M) (sym (++-assoc rx₀ r₁ _)) mx) mu tt tt uq)
+    where
+      sort : ∀ e → (u , e) ∈ rx₀ ⊎ (u , e) ∈ r₁ → (Σ _ λ e → (u , e) ∈ rx₀) ⊎ (Σ _ λ e → (u , e) ∈ r₁ ++ (q , e₀) ∷ r₂)
+      sort e (inj₁ i) = inj₁ (e , i)
+      sort e (inj₂ i) = inj₂ (e , ∈-++⁺ˡ i)
+
+      place : (Σ _ λ a → Σ _ λ b → Σ _ λ e → rx₀ ++ r₁ ≡ a ++ (u , e) ∷ b)
+            → (Σ _ λ e → (u , e) ∈ rx₀) ⊎ (Σ _ λ e → (u , e) ∈ r₁ ++ (q , e₀) ∷ r₂)
+      place (a , b , e , eq) = sort e (∈-++⁻ rx₀ (subst ((_ , e) ∈_) (sym eq) (∈-++⁺ʳ a (here refl))))
+
+  ahead-via : ∀ rx₀ {rest u xu q e₀} → Met M (rx₀ ++ rest) → M u (out xu) → u ≺ q
+            → (Σ _ λ r₁ → Σ _ λ r₂ → rest ≡ r₁ ++ (q , e₀) ∷ r₂)
+            → (Σ _ λ e → (u , e) ∈ rx₀) ⊎ (Σ _ λ e → (u , e) ∈ rest)
+  ahead-via rx₀ mx mu uq (r₁ , r₂ , refl) = ahead-at rx₀ r₁ mx mu uq
+
   -- A row ahead of a row past a cut is in the cut, or past it.
   ahead-of : ∀ rx₀ {rest u xu q e₀} → Met M (rx₀ ++ rest) → M u (out xu) → u ≺ q → (q , e₀) ∈ rest
            → (Σ _ λ e → (u , e) ∈ rx₀) ⊎ (Σ _ λ e → (u , e) ∈ rest)
-  ahead-of rx₀ {rest} mx mu uq qi with ∈-∃++ qi
-  ... | r₁ , r₂ , refl with run-catch (rx₀ ++ r₁) (subst (Met M) (sym (++-assoc rx₀ r₁ _)) mx) mu tt tt uq
-  ...   | a , b , e , eq with ∈-++⁻ rx₀ (subst ((_ , e) ∈_) (sym eq) (∈-++⁺ʳ a (here refl)))
-  ...     | inj₁ i = inj₁ (e , i)
-  ...     | inj₂ i = inj₂ (e , ∈-++⁺ˡ i)
+  ahead-of rx₀ mx mu uq qi = ahead-via rx₀ mx mu uq (∈-∃++ qi)
 
   -- A BEGIN KEPT TO A ROW, ROUTES HELD FROM AHEAD OF THAT ROW UP TO A
   -- LATER ROW OF ITS INSTANT, IS KEPT TO THE LATER ROW.  A cut ahead of

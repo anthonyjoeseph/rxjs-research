@@ -513,6 +513,15 @@ head-last : ∀ {A : Set} {u v : A} {T} mid → u ∷ T ≡ mid ++ [ v ] → u �
 head-last []        eq = inj₁ (∷-injectiveˡ eq)
 head-last (_ ∷ mid) eq = inj₂ (subst (_ ∈_) (sym (∷-injectiveʳ eq)) (∈-++⁺ʳ mid (here refl)))
 
+-- A member of a list cut at an element: before it, it, or after it.
+cut-at : ∀ {A : Set} {x : A} xs {u} us → x ∈ xs ++ u ∷ us → (x ∈ xs ⊎ x ≡ u) ⊎ x ∈ us
+cut-at xs us i = after (∈-++⁻ xs i)
+  where
+    after : _ → _
+    after (inj₁ i₁)         = inj₁ (inj₁ i₁)
+    after (inj₂ (here eq))  = inj₁ (inj₂ eq)
+    after (inj₂ (there i₂)) = inj₂ i₂
+
 module Late {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ Gap b p) {c e₀} (ac₀ : Ann b c e₀) (pc : p ≺ c)
             {w e₁ ys} (wc : w ⊑ c) (sw : Src b w e₁) (sy : Src b ys (out (instEmit (mark begin) (nameOf w))))
             (ysw : ys ≺ w) (ks : KeptTo (Src b) ys w e₁) (np : Nl.¬ (p ≺ ys))
@@ -596,12 +605,19 @@ module Late {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ Ga
       past-y₁ : w₁ ≺ ys → y₁ ≺ ys
       past-y₁ lt = subst (_≺ ys) (sym (proj₂ rl)) (below-past (proj₁ rl) (λ l ls eq′ → InvAt.flat IS sw₁ (subst (λ v → Src b v _) eq′ sy)) lt)
 
-      ys-at : (ys , out (instEmit (mark begin) I)) ∈ sc₁ ⊎ ys ≡ w₁
-      ys-at with run-has-ex mS sy tt tt (λ wy → ≺-irrefl {ys} (≺-trans {ys} {w} {ys} ysw wy)) wIn
-      ... | e″ , i with ∈-++⁻ sc₁ i
-      ...   | inj₁ i₁ = inj₁ (subst (λ v → (ys , v) ∈ sc₁) (InvAt.func IS (proj₁ (run-row mS (∈-++⁺ˡ i₁))) sy) i₁)
-      ...   | inj₂ (here eq) = inj₂ (cong proj₁ eq)
-      ...   | inj₂ (there i₂) = ⊥-elim (np (≺-trans {p} {y₁} {ys} py (past-y₁ (after-in sc₁ mS i₂))))
+      Ys : Set
+      Ys = (ys , out (instEmit (mark begin) I)) ∈ sc₁ ⊎ ys ≡ w₁
+
+      ys-cut : ∀ {e″} → ((ys , e″) ∈ sc₁ ⊎ (ys , e″) ≡ (w₁ , ew)) ⊎ (ys , e″) ∈ sc₂′ → Ys
+      ys-cut (inj₁ (inj₁ i₁)) = inj₁ (subst (λ v → (ys , v) ∈ sc₁) (InvAt.func IS (proj₁ (run-row mS (∈-++⁺ˡ i₁))) sy) i₁)
+      ys-cut (inj₁ (inj₂ eq)) = inj₂ (cong proj₁ eq)
+      ys-cut (inj₂ i₂)        = ⊥-elim (np (≺-trans {p} {y₁} {ys} py (past-y₁ (after-in sc₁ mS i₂))))
+
+      ys-in : Σ (Ev (IE X)) (λ e″ → (ys , e″) ∈ sc₁ ++ (w₁ , ew) ∷ sc₂′) → Ys
+      ys-in (_ , i) = ys-cut (cut-at sc₁ sc₂′ i)
+
+      ys-at : Ys
+      ys-at = ys-in (run-has-ex mS sy tt tt (λ wy → ≺-irrefl {ys} (≺-trans {ys} {w} {ys} ysw wy)) wIn)
 
       iw : instant w ≡ instant ys
       iw = name-eq {w} {ys} (Held.named (Bound.held b) sy)
@@ -610,20 +626,26 @@ module Late {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ Ga
       w-name (inj₁ eq) _   = cong (λ u → nameOf (proj₁ u)) eq
       w-name (inj₂ i) ysw₁ = cong nm (trans (root-inst {w₁} {ys} (sandwich {ys} {w₁} {w} ysw₁ (after-in sc₁ mS i) iw)) (sym (root-inst {w} {ys} iw)))
 
+      w-at : Ys → nameOf w₁ ≡ I
+      w-at (inj₁ i₁) = w-name (head-last mid eqm) (run-order sc₁ mS i₁ (here refl))
+      w-at (inj₂ eq) = trans (cong nameOf (sym eq)) (sym (Held.named (Bound.held b) sy))
+
       wI : nameOf w₁ ≡ I
-      wI with ys-at
-      ... | inj₁ i₁ = w-name (head-last mid eqm) (run-order sc₁ mS i₁ (here refl))
-      ... | inj₂ eq = trans (cong nameOf (sym eq)) (sym (Held.named (Bound.held b) sy))
+      wI = w-at ys-at
 
       nq : nameOf y₁ ≡ I
       nq = trans (nameOf-rl rl) wI
 
       -- Before the reader's row: below the row's past, or its emits.
       before : ∀ {yb} → y₁ ⊑ yb → (∀ {v} → me₁ ≡ just v → NoBegin v → ∀ j → y ≡ Em y₁ j → yb ≺ y) → yb ≺ y
-      before {yb} yv at with ≼-split {y₁} {c} yc
-      ... | inj₁ lt = below ac₀ ay yv lt
-      ... | inj₂ eq with y-at (subst (λ v → A v _) eq ay) lv ty
-      ...   | v , ev , nb , j , ye = at ev nb j (trans ye (cong (λ v′ → Em v′ j) (sym eq)))
+      before {yb} yv at = split (≼-split {y₁} {c} yc)
+        where
+          fin : y₁ ≡ c → (Σ (IE X) λ v → me₁ ≡ just v × NoBegin v × Σ ℕ λ j → y ≡ Em c j) → yb ≺ y
+          fin eq (v , ev , nb , j , ye) = at ev nb j (trans ye (cong (λ v′ → Em v′ j) (sym eq)))
+
+          split : y₁ ≺ c ⊎ y₁ ≡ c → yb ≺ y
+          split (inj₁ lt) = below ac₀ ay yv lt
+          split (inj₂ eq) = fin eq (y-at (subst (λ v → A v _) eq ay) lv ty)
 
       -- A begin the row shows.
       shown : ∀ {n} → me₁ ≡ just (instEmit (mark begin) n) → Src b w₁ (out (instEmit (mark begin) n)) → Goal
@@ -641,14 +663,16 @@ module Late {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ Ga
       joined nbm = y₁ , _ , ay , py , yc , nq , Jp y₁ , jp-⊑ y₁ , tb ,
                    before (jp-⊑ y₁) (λ {v} ev _ j ye → subst (Jp y₁ ≺_) (sym ye) (jp-em y₁ j))
         where
+          shut : AnnEv me₁ ew → ew ≡ out (instEmit (mark begin) I) → ⊥
+          shut ann-just refl = nbm _ refl I refl
+          shut ann-none ()
+
+          y-in : Ys → (ys , out (instEmit (mark begin) I)) ∈ sc₁
+          y-in (inj₁ i₁) = i₁
+          y-in (inj₂ eq) = ⊥-elim (shut an (InvAt.func IS sw₁ (subst (λ v → Src b v _) eq sy)))
+
           yin : (ys , out (instEmit (mark begin) I)) ∈ sc₁
-          yin with ys-at
-          ... | inj₁ i₁ = i₁
-          ... | inj₂ eq = ⊥-elim (shut an (InvAt.func IS sw₁ (subst (λ v → Src b v _) eq sy)))
-            where
-              shut : AnnEv me₁ ew → ew ≡ out (instEmit (mark begin) I) → ⊥
-              shut ann-just refl = nbm _ refl I refl
-              shut ann-none ()
+          yin = y-in ys-at
 
           mS″ : Met (Src b) ((sc₁ ++ mid) ++ [ (w , e₁) ])
           mS″ = subst (Met (Src b)) (sym (++-assoc sc₁ mid [ (w , e₁) ])) (subst (λ S → Met (Src b) (sc₁ ++ S)) eqm mS)
@@ -664,11 +688,14 @@ module Late {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ Ga
           tb = subst (λ n′ → enter (RD d) p (Jp y₁) (out (instEmit (mark begin) n′))) (sym ny)
                  (to-rd b p ng (proj₁ (run-row mO (∈-++⁺ˡ (lr-first (joinStep z (cnt sc₁ , me₁)) ((y₁ ⊕ [ sub p ]) ⊕ [ ix 1 ]) (proj₂ js))))))
 
+      sorted : ∀ {x} → me₁ ≡ just x → Src b w₁ (out x) → (Σ Pos λ n → x ≡ instEmit (mark begin) n) ⊎ NoBegin x → Goal
+      sorted eq sx (inj₁ (n , refl)) = shown eq sx
+      sorted eq _  (inj₂ nbx)        = joined λ x′ e′ → subst NoBegin (just-injective (trans (sym eq) e′)) nbx
+
       route : ∀ m′ → AnnEv m′ ew → me₁ ≡ m′ → Goal
       route nothing  _ eq = joined λ x e′ → ⊥-elim (nothing-just (trans (sym eq) e′))
-      route (just x) ann-just eq with begin-or x
-      ... | inj₁ (n , refl) = shown eq sw₁
-      ... | inj₂ nbx = joined λ x′ e′ → subst NoBegin (just-injective (trans (sym eq) e′)) nbx
+      route (just x) ann-just eq = sorted eq sw₁ (begin-or x)
+
 
   -- The annotation's run to the row, cut at the subscription, read back.
   run₃ : ∀ {m a ra₁ ra₂ sc₁ sc₂} → A m (out a) → p ≺ m → m ≼ c → Same m a → Met A ((ra₁ ++ ra₂) ++ [ (m , out a) ])

@@ -27,6 +27,7 @@ open import Tree using (Obs; FlatOp)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_; _∙_; inside)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; hot; enter; DenEnv; out; end; _≺_; _≼_)
+open import denotation.Laws.Under using (under-c₀)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; W; W⁼; world-after; world-after⁼; Real; real-last; real-init; _⊑_; ⊑-inside; ⊑-cmp; ⊑-trans; ⊑-snoc; ⊑-snoc⁺;
   ⊑-refl; ⊑-≼; ok-step; ⊕-injˡ; ⊕-injʳ; ⊕-assoc; ⊕-identityʳ; inW; step; join; plain-ix; plain-last; plain-sub; step≢root; lead; l-root; l-in; l-hot;
   shape; sh-root; sh-plain; sh-sub; sh-timer) renaming (here to here⁼)
@@ -730,8 +731,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       yh = ann-hot eh j ab
 
       seated : r ≺ yj → sub-at xo l ≡ ro-at r ⊕ [ ix 1 ] → ⊥
-      seated ry se = off-σ₁ʰ σr yh
-        ([ (λ lt′ → between (proj₁ rs) ry (subst (yj ≺_) (proj₂ rs) lt′)) , (λ eq → subst (r ⊑_) (sym eq) rs) ]′ (≼-split {yj} {sub-at xo l} yjs))
+      seated ry se = off-σ₁ʰ σr yh (under-c₀ r (sub-at xo l) yj rs ry yjs)
         where
           rs : r ⊑ sub-at xo l
           rs = subst (r ⊑_) (sym se) (seat-⊑ r)

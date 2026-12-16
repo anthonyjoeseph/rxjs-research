@@ -25,9 +25,9 @@ open import Relation.Nullary.Decidable.Core using (¬¬-excluded-middle)
 
 open import denotation.Position using (Pos; ix; sub; last; _⊕_; _≟ᵖ_)
 open import denotation.EmissionSet using (EmissionSet; Den; out; end; enter; Few; After; _≺_; _≼_; module Bounded; module Values)
-open import denotation.Laws.Modulus using (≼-or-≻; ≺-irrefl; ≺-trans; ≼-refl; ≼-≺-≺; ≺-ext; ≺-absurd; ≺→≼; few-ind)
-open import denotation.Laws.Worlds using (Ok; InvAt; InvD; W⁼; plain-ix; step; here; inW; nest; nest⁼; ⊑-refl; ⊑-snoc; ⊑-≼; _⊑_; world-after; world-after⁼;
-                                          w-up; leads; flat-under; conv; PinBy; ⊕-assoc; ⊕-identityʳ; ⊕-injʳ)
+open import denotation.Laws.Modulus using (≼-or-≻; ≺-irrefl; ≺-trans; ≼-refl; ≼-≺-≺; ≺-ext; ≺-absurd; few-ind)
+open import denotation.Laws.Worlds using (Ok; InvAt; InvD; W⁼; plain-ix; step; here; inW; nest; nest⁼; ⊑-refl; ⊑-snoc; ⊑-≼; _⊑_;
+  world-after; world-after⁼; w-up; leads; flat-under; PinBy; ⊕-assoc; ⊕-identityʳ; ⊕-injʳ)
 open import denotation.Laws.JoinInv using (ix01; ix10)
 open import denotation.Events using (<ᵖ-between; <ᵖ-part)
 open import Data.Bool.Properties using (T-≡)
@@ -38,6 +38,7 @@ open import denotation.Laws.Nth using (module Nths)
 open import denotation.Laws.BoundedInv using (module BoundedI)
 open import adequacy.Cursor using (bef) renaming (Nths to Listed)
 open import adequacy.Census using (module Count)
+open import denotation.Laws.Under using (under-c₀)
 
 ------------------------------------------------------------------------
 -- A value with few rows before it has an index.
@@ -75,11 +76,6 @@ module QueuedAt {A B H at} (ok : Ok H at) (m : ℕ) (F : A → Den B) (fi : ∀ 
   -- child, and no lane ends where a lane is subscribed.
 
   private
-    -- Past the subscription and at or before a row under it: under it.
-    under-c₀ : ∀ s y c₀ → s ⊑ y → s ≺ c₀ → c₀ ≼ y → s ⊑ c₀
-    under-c₀ s y c₀ sy sc le =
-      [ (λ c₀y → conv {s} {s} {c₀} {y} (⊑-refl s) (≺→≼ {s} {c₀} sc) c₀y sy) , (λ eq → subst (s ⊑_) (sym eq) sy) ]′ (split≼ {c₀} {y} le)
-
     -- Past `r` and not past its second child: at it, or under its first.
     split-kid : ∀ r {c} → r ≺ c → (r ⊕ [ ix 1 ]) ≺ c ⊎ (c ≡ r ⊕ [ ix 1 ] ⊎ (r ⊕ [ ix 0 ]) ⊑ c)
     split-kid r {c} rc with ≼-or-≻ c (r ⊕ [ ix 1 ])
