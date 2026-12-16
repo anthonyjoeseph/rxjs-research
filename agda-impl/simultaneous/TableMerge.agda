@@ -1,6 +1,6 @@
 {-# OPTIONS --guardedness #-}
 
--- THE PLAIN MERGE'S CORE (`Over.rel′`): every value's lane subscribed
+-- THE PLAIN MERGE'S CORE (`Over.mg-rel`): every value's lane subscribed
 -- under its row, every lane row shown; `simultaneous.TableJoin` hands it
 -- to `flat-core`.
 module simultaneous.TableMerge where
@@ -413,8 +413,8 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       mg-pin-after* : ∀ {N l r} → TR (Q′ N) l (pin r) → c₁ ≼ r
       mg-pin-after* {N} = pin-after-ok (3 + N) n (core (mergeᶠ nothing)) {ρ*c N} c₁
 
-      rel′ : Rel (Pd (mergeᶠ nothing)) Q′ p c₁
-      rel′ = record
+      mg-rel : Rel (Pd (mergeᶠ nothing)) Q′ p c₁
+      mg-rel = record
         { φ = φ′ ; Put = Put′ ; Late = Late′ ; corr = mg-corr ; bk = bk′ ; in-bk = mg-in-bk ; pb-few = pb-few′
         ; func = pd-func {(mergeᶠ nothing)} ; func* = core-func {(mergeᶠ nothing)} ; flat = pd-flat {(mergeᶠ nothing)} ; flat* = core-flat {(mergeᶠ nothing)}
         ; pin-in = mg-pin-in ; pin-in* = mg-pin-in* ; got = mg-got ; got* = mg-got*
