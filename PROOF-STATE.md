@@ -28,13 +28,12 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 #### THE LAPSED LANES
 
-A queued lane subscribed not before the end, its subscription perhaps
-in the end's cascade, follows a branch's begin before the end. A
-seated one follows its own program's. Open: the chain's base, whose
-`laneDone` may lie past the end. Settled by a body over the base's own
-begin, or a queued row no begin before the end reaches.
+A queued lane whose chain base is done at or past the end (so the end
+lies over the lane's subscription) joins only begins that precede the
+end. Untried. Settled by a body over the base's own begin, or a queued
+row no begin before the end reaches.
 
-Members: `queued-lapsed`, `queue-lapsed`.
+Members: `chain-lapsed`.
 
 #### THE JOINS UNDER THE END
 
