@@ -716,6 +716,17 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       outImage y = Rel.φ (Out.rel lane) N y ⊕ [ sub (readerR stE) ]
       endImage y = (Rel.φ (Out.rel lane) N y ⊕ˡ (sub (readerR stE) ∷ ix 1 ∷ ix 0 ∷ [])) ⊕ [ last ]
 
+    -- A LANE'S MAP, as the lanes' flatMap shows its rows: an end at its
+    -- `laneDone`'s, any other row where `laneˢ`'s reader reads it.
+    lφ : ∀ {N} → LaneRec N → Pos → Pos
+    lφ R y = if endAt (LaneRec.tab R) y then LaneRec.endImage R y else LaneRec.outImage R y
+
+    -- A lane's put: the lane's own, where `laneˢ`'s reader reads it or
+    -- where the share's connect shows it.
+    lPut : ∀ {N} → LaneRec N → Pos → Pos → Set
+    lPut {N} R y l = Σ Pos λ l′ → Rel.Put (Out.rel (LaneRec.lane R)) N y l′
+                     × (l ≡ l′ ⊕ [ sub (readerR (LaneRec.stE R)) ] ⊎ l ≡ l′ ⊕ [ ix 0 ])
+
     -- A lane's end is never late.
     end-nl : ∀ {N} (R : LaneRec N) {c} → TR (LaneRec.tab R) c end → ¬ Rel.Late (Out.rel (LaneRec.lane R)) N c
     end-nl {N} R cx = nl-ev (Rel.corr (Out.rel (LaneRec.lane R)) N) cx (λ ())
@@ -847,7 +858,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       -- A row's image, given the lane holding it and the lane ending just
       -- above it.
       rowφ : ∀ N → Pos → Maybe (LaneRec N) → Maybe (LaneRec N) → Pos
-      rowφ N y (just R) _        = if endAt (LaneRec.tab R) y then LaneRec.endImage R y else LaneRec.outImage R y
+      rowφ N y (just R) _        = lφ R y
       rowφ N y nothing  (just R) = LaneRec.endImage R (up y) ⊕ [ ix 0 ]
       rowφ N y nothing  nothing  = if isMarker N y then val* N (up y) ⊕ [ ix 0 ]
                                    else srcφ N y
@@ -869,8 +880,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       Put′ : ℕ → Pos → Pos → Set
       Put′ N y l with holder (lanes N) y
-      ... | just R  = Σ Pos λ l′ → Rel.Put (Out.rel (LaneRec.lane R)) N y l′
-                        × (l ≡ l′ ⊕ [ sub (readerR (LaneRec.stE R)) ] ⊎ l ≡ l′ ⊕ [ ix 0 ])
+      ... | just R  = lPut R y l
       ... | nothing = (Σ Pos λ l′ → Rel.Put (Out.rel Os) N y l′ × l ≡ srcAt N l′) ⊎ ((Σ _ λ e → TR (P op N) y e) × l ≡ φ′ N y)
 
       -- Few rows put on one image: a lane's put through its lane's, a
