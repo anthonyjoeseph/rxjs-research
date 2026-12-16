@@ -29,14 +29,13 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 #### THE LAPSED LANES
 
 A lane subscribed past the end follows a begin the flatMap keeps to
-its row. Past the outer's begin, kept to the value's open row, the
-count either never falls to nothing before the lane's row, or the
-flatMap begins again below a row of a binder it joined late
-(`seated-rebegun`); a queued lane likewise. Untried. Settled by bodies
-over the trackers' reports, or a flatMap that begins again past the
-end below no shown row.
+its row. Past the outer's begin, if the flatMap drops it before a
+seated lane's row, the held binder began at or before the subscription
+or past the outer value (`rebegun-late`), or the row is its end
+(`rebegun-end`); a queued lane likewise. Settled by a body finding the
+begin the scan sends again below a row joined late, or a counterexample.
 
-Members: `seated-rebegun`, `queued-lapsed`, `queue-lapsed`.
+Members: `rebegun-late`, `rebegun-end`, `queued-lapsed`, `queue-lapsed`.
 
 #### THE JOINS UNDER THE END
 

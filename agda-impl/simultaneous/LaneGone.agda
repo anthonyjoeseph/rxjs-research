@@ -351,11 +351,6 @@ module LaneGone (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   in-before rx₀ {rest} mx yi i uy with ∈-∃++ yi
   ... | a , b , refl = ∈-++⁺ˡ (in-prefix a (subst (Met M) (++-assoc a _ rest) mx) (subst (_ ∈_) (++-assoc a _ rest) i) uy)
 
-  -- Rows of one binder, one under the other, are one row.
-  same-row : ∀ {X} (j : X ∈ Γ) {u v e e′} → Ann (EnvHeld.bound eh j) u e → Ann (EnvHeld.bound eh j) v e′ → u ⊑ v → e ≡ e′
-  same-row j {u} au av ([] , refl) = InvAt.func (IAn j) au (subst (λ w → Ann (EnvHeld.bound eh j) w _) (⊕-identityʳ u) av)
-  same-row j au av (_ ∷ _ , refl) = ⊥-elim (InvAt.flat (IAn j) au av)
-
   -- Two annotated rows, one past the other, lie apart.
   row-apart : ∀ {X} (j : X ∈ Γ) {u v e e′} → Ann (EnvHeld.bound eh j) u e → Ann (EnvHeld.bound eh j) v e′ → u ≺ v → u ⊑ v → ⊥
   row-apart j {u} au av uv ([] , refl) = ≺-irrefl {u} (subst (u ≺_) (⊕-identityʳ u) uv)
