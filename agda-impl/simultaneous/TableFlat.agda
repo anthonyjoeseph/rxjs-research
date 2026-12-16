@@ -81,6 +81,20 @@ any-≟ {k = k} h with any⁻ h
 ... | k′ , k′∈ , hk with ≟-true {k′} {k} hk
 ...   | refl = k′∈
 
+-- The last of some that `h` picks: a queued lane is listed after the lane
+-- it waited on.
+lastWith : ∀ {ℓ} {X : Set ℓ} → (X → Bool) → List X → Maybe X
+lastWith h []       = nothing
+lastWith h (x ∷ xs) with lastWith h xs
+... | just x′ = just x′
+... | nothing = if h x then just x else nothing
+
+lastWith-∈ : ∀ {ℓ} {X : Set ℓ} h (xs : List X) {x} → lastWith h xs ≡ just x → x ∈ xs
+lastWith-∈ h (x ∷ xs) e with lastWith h xs in eq
+lastWith-∈ h (x ∷ xs) refl | just x′ = there (lastWith-∈ h xs eq)
+... | nothing with h x
+lastWith-∈ h (x ∷ xs) refl | nothing | true = here refl
+
 -- A row kept unless it is a pin at one of some positions.
 keepRow : ∀ {X : Set} → List Pos → Row X → Bool
 keepRow ks (k , pin _) = not (anyᵇ (λ k′ → does (k′ ≟ᵖ k)) ks)
@@ -261,25 +275,31 @@ module Vals {Γ A} n (s : Obs Timeline Γ A) (ρ : ℕ → All Tb.Listed Γ) (p 
       a   : A
       row : TR (S N) q (out a)
 
+  -- A value's membership, one row further down.
+  shiftV : ∀ {r} {rs : List (Row A)} → (Σ Pos λ q → Σ A λ a → (q , out a) ∈ rs) → Σ Pos λ q → Σ A λ a → (q , out a) ∈ (r ∷ rs)
+  shiftV (q′ , a′ , m) = q′ , a′ , there m
+
   -- The values among some rows, each with its membership.
   valsIn : (rs : List (Row A)) → List (Σ Pos λ q → Σ A λ a → (q , out a) ∈ rs)
   valsIn []                 = []
-  valsIn ((q , out a) ∷ rs) = (q , a , here refl) ∷ L.map (λ { (q′ , a′ , m) → q′ , a′ , there m }) (valsIn rs)
-  valsIn (_ ∷ rs)           = L.map (λ { (q′ , a′ , m) → q′ , a′ , there m }) (valsIn rs)
+  valsIn ((q , out a) ∷ rs) = (q , a , here refl) ∷ L.map shiftV (valsIn rs)
+  valsIn (_ ∷ rs)           = L.map shiftV (valsIn rs)
+
+  -- A listed value, at a cut whose table is listed.
+  toVal : ∀ {N Lo} → S N ≡ just Lo → (Σ Pos λ q → Σ A λ a → (q , out a) ∈ rows Lo) → ValAt N
+  toVal e (q , a , m) = valAt q a (_ , e , m)
+
+  valsOf : ∀ N m → S N ≡ m → List (ValAt N)
+  valsOf N nothing   _ = []
+  valsOf N (just Lo) e = L.map (toVal e) (valsIn (rows Lo))
 
   -- The source's values at a cut.
   valsAt : ∀ N → List (ValAt N)
-  valsAt N with S N in eq
-  ... | nothing = []
-  ... | just Lo = L.map (λ { (q , a , m) → valAt q a (Lo , eq , m) }) (valsIn (rows Lo))
+  valsAt N = valsOf N (S N) refl
 
   -- The source's value at a row.
   valAtPos : ∀ N → Pos → Maybe (ValAt N)
-  valAtPos N q = first (valsAt N)
-    where
-      first : List (ValAt N) → Maybe (ValAt N)
-      first []       = nothing
-      first (v ∷ vs) = if does (ValAt.q v ≟ᵖ q) then just v else first vs
+  valAtPos N q = lastWith (λ v → does (ValAt.q v ≟ᵖ q)) (valsAt N)
 
   -- A value of the source at a row.
   isVal : ℕ → Pos → Bool
@@ -842,25 +862,11 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       Ls a (trig (qSt R c)) cl-tab sh-tab tt-tab (utrig (qSt R c)) ttD shD clD (trigD (qSt R c) (qAd* R cx)) (c ⊕ [ ix 1 ]) (laneX (qSt R c))
          (qAd R cx) (laneAdm (qSt R c) (qAd* R cx)) (qAlX R cx) (qLkX R cx)))
 
-    -- The last of some lanes that `h` picks: a queued lane is listed after
-    -- the lane it waited on.
-    lastWith : ∀ {N} → (LaneRec N → Bool) → List (LaneRec N) → Maybe (LaneRec N)
-    lastWith h []       = nothing
-    lastWith h (R ∷ Rs) with lastWith h Rs
-    ... | just R′ = just R′
-    ... | nothing = if h R then just R else nothing
-
     -- The lane whose table holds a row at `y`: a lane's row need not lie
     -- under its subscription, read off a hot or in a cascade its timer
     -- made.
     holder : ∀ {N} → List (LaneRec N) → Pos → Maybe (LaneRec N)
     holder Rs y = lastWith (λ R → rowAt (LaneRec.tab R) y) Rs
-
-    lastWith-∈ : ∀ {N} h (Rs : List (LaneRec N)) {R} → lastWith h Rs ≡ just R → R ∈ Rs
-    lastWith-∈ h (R ∷ Rs) e with lastWith h Rs in eq
-    lastWith-∈ h (R ∷ Rs) refl | just R′ = there (lastWith-∈ h Rs eq)
-    ... | nothing with h R
-    lastWith-∈ h (R ∷ Rs) refl | nothing | true = here refl
 
     -- The lane among some that ends at `c`.
     waitedOn : ∀ {N} → List (LaneRec N) → ∀ c → Maybe (Σ (LaneRec N) λ R → TR (LaneRec.tab R) c end)

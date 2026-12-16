@@ -81,6 +81,7 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       open MCo.Over Os Ls Lc al lk using (Q′; φ′; Late′; Put′; bk′; pb-few′; mg-corr; oM; oM*; LM; LM*; mg-φ-src; mg-φ-mark; src-late←; src-late→)
         renaming (mg-val← to mc-val←)
+      open MCo using (mg-is-val; mg-not-val)
 
       postulate
         mg-in-bk       : ∀ {N k e} → TR ((Pd (mergeᶠ nothing)) N) k e → Unpinned e → ¬ Late′ N k → k ∈ bk′ N (φ′ N k)
@@ -131,9 +132,6 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         (φo N) (φ′ N) (λ _ _ → φ′ N) (Late′ N) (Late′ N) (λ _ _ → Late′ N) (Put′ N) (Put′ N) (λ _ _ → Put′ N)
 
       postulate
-        -- a value lies where the source has one, and only there
-        mg-is-val  : ∀ N {q a} → oM N q (out a) → isVal N q ≡ true
-        mg-not-val : ∀ N {k e} → oM N k e → (∀ {a} → ¬ e ≡ out a) → isVal N k ≡ false
         -- An outer row's placement is the source's under the shared hot,
         -- ordered by the source's, or the row's own image: for an own row
         -- ordered by the source's rows, for a late or pinned one by

@@ -38,18 +38,9 @@ Settled by that invariant, or two lanes' rows in one instant whose
 images straddle another part's.
 
 Members: `mono-x`, `inst-x`, `put-before-x`, `pin-before-x`, `pin-past-x`,
-`place-lead`, `home-lane`, `mg-is-val`, `mg-not-val`, `mg-put-split`,
-`mg-img`, `mg-outer-lane`, `mg-outer-lane-put`,
-`mg-lane-outer`, `mg-lane-outer-put`, `mg-lane-lane`, `mg-lane-lane-put`.
-
-#### THE MERGE'S ROW VIEW
-
-Which part holds a merge row: a lane's row its lane's only, an outer
-row and a marker none's, every elaborated value a value's. Untried.
-Settled by a lane row's position keyed by its lane's subscription, or
-two lanes reading one hot row at one position.
-
-Members: `mg-valAt`, `mg-holder`, `mg-unheld`, `mg-mark-unheld`, `mg-φ-src`, `mg-φ-mark`, `mg-val←`.
+`place-lead`, `home-lane`, `mg-put-split`, `mg-img`, `mg-outer-lane`,
+`mg-outer-lane-put`, `mg-lane-outer`, `mg-lane-outer-put`, `mg-lane-lane`,
+`mg-lane-lane-put`.
 
 #### A LANE PAST ITS END
 
@@ -78,10 +69,12 @@ Members: `mono-o`, `inst-o`, `put-before-o`, `place-each`.
 
 #### EACH
 
-`each` shows the shared hot's rows: a value's mark a skip, an end an
-end. Untried. Settled by bodies over `each`'s listing.
+`each` shows the shared hot's rows and only them: a value's mark a
+skip, an end an end, every elaborated value a value's. `Share` shows
+only the child's values (`share-out`), so its skips, pins, end and the
+converse are owed. Untried. Settled by bodies over `each`'s listing.
 
-Members: `each-skip`, `each-end`, `each-end←`.
+Members: `each-skip`, `each-end`, `each-end←`, `mg-val←`.
 
 #### THE JOIN'S DONE
 

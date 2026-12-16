@@ -35,7 +35,7 @@ open import simultaneous.TableKit using (TR)
 open import denotation.Up using (up)
 open import simultaneous.TableEnv using (Ren; Tab; _⊕ˡ_; Aligned; Linked; EnvR; maps; lw; lw*; Admits; Out; HotD; den-cons)
 open import simultaneous.LaneEndSched using (laneX; readerR)
-open import simultaneous.TableFlat using (module Flat; module Vals; module TabRows; if-≡)
+open import simultaneous.TableFlat using (module Flat; module Vals; module TabRows; if-≡; lastWith)
 open import simultaneous.TableJoin using (module Joiners; module Runs)
 
 open TabRows using (endAt; rowAt; endsAt)
@@ -161,9 +161,9 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     -- Alike lanes, picked alike, give alike picks.
     lastWith-x : ∀ {N} (h : P.LaneRec N → Bool) (h′ : P′.LaneRec N → Bool) → (∀ {R R′} → LaneX R R′ → h R ≡ h′ R′)
-               → ∀ {Rs Rs′} → LanesX′ Rs Rs′ → PickX (P.lastWith h Rs) (P′.lastWith h′ Rs′)
+               → ∀ {Rs Rs′} → LanesX′ Rs Rs′ → PickX (lastWith h Rs) (lastWith h′ Rs′)
     lastWith-x h h′ hh [] = nothing
-    lastWith-x {N} h h′ hh (_∷_ {R} {R′} {Rs} {Rs′} x xs) with P.lastWith h Rs | P′.lastWith h′ Rs′ | lastWith-x h h′ hh xs
+    lastWith-x {N} h h′ hh (_∷_ {R} {R′} {Rs} {Rs′} x xs) with lastWith h Rs | lastWith h′ Rs′ | lastWith-x h h′ hh xs
     ... | just _  | just _  | m       = m
     ... | nothing | nothing | nothing with h R | hh x
     ...   | true  | e = subst′ e (just x)

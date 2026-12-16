@@ -55,7 +55,8 @@ open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TableEnv using (Ren; Tab; Admits; EnvR; lw; lw*; Linked; Aligned; maps; Out; tab-at; tab-func; _⊕ˡ_)
 open import simultaneous.HorizonTree using (Cut)
-open import simultaneous.TableFlat using (module Flat; unpin-pin)
+open import simultaneous.TableFlat using (unpin-pin)
+open import simultaneous.MergeHeld using (module MergeHeld)
 open import simultaneous.LaneCorr using (module LaneCorr)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
@@ -103,7 +104,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+  open MergeHeld n f s ρ uρ ρι ρ* uρ* env p p* ad ad* public
   module LC = LaneCorr n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
   -- The share's reader and the lanes' flatMap begin in one instant.
@@ -112,16 +113,11 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
           (sym (inst-ˡ p* (ix 1 ∷ last ∷ sub (p* ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ []))))))
 
   module Over (Os : Src) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ p p*) (lk : Linked p p*) where
-    open Parts Os Ls Lc
+    open Held Os Ls Lc public
     open LC.Over Os Ls Lc using (lane-corr)
 
     Q′ : ℕ → Maybe (Tb.Listed (IE B))
     Q′ N = listC (3 + N) n (core (mergeᶠ nothing)) (ρ*c N) c₁
-
-    Lns : ∀ N → List (LaneRec N)
-    Lns N = L.map (valRec N) (valsAt N)
-
-    open Tabs (mergeᶠ nothing) Lns public
 
     module RO = Rel (Out.rel Os)
     module CO (N : ℕ) = Corr (RO.corr N)
@@ -179,20 +175,6 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     MPlace : ℕ → Pos → Set
     MPlace N m = instantOf m ≡ instantOf c₁
                ⊎ Σ Pos λ k → Σ (Ev B) λ e → TR (Pd (mergeᶠ nothing) N) k e × Unpinned e × ¬ Late′ N k × MImaged N k e × (φ′ N k ≼ m ⊎ MLeads N k) × instantOf (φ′ N k) ≡ instantOf m
-
-    ----------------------------------------------------------------------
-    -- THE MERGE'S ROWS BY PART: a value runs the lane the merge's lanes
-    -- list for it; a lane's row is held by its lane, an outer row and a
-    -- marker by none; a marker and a source row lie where the outer's map
-    -- puts them.
-    postulate
-      mg-valAt       : ∀ N {q a} → oM N q (out a) → Σ (TR (S N) q (out a)) λ x′ → valAtPos N q ≡ just (valAt q a x′)
-      mg-holder      : ∀ N {q a k e} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e → (q ⊕ [ ix 1 ]) ≺ k
-                     → holder (Lns N) k ≡ just (valRec N (valAt q a (proj₁ (mg-valAt N xo))))
-      mg-unheld      : ∀ N {k e} → oM N k e → holder (Lns N) k ≡ nothing
-      mg-mark-unheld : ∀ N {q a} → oM N q (out a) → holder (Lns N) (q ⊕ [ ix 0 ]) ≡ nothing
-      mg-φ-src       : ∀ N {k e} → oM N k e → (∀ {a} → ¬ e ≡ out a) → Unpinned e → φ′ N k ≡ srcφ N k
-      mg-φ-mark      : ∀ N {q a} → oM N q (out a) → φ′ N (q ⊕ [ ix 0 ]) ≡ val* N q ⊕ [ ix 0 ]
 
     -- The lane a value runs.
     RC : ∀ N {q a} → oM N q (out a) → LaneRec N
