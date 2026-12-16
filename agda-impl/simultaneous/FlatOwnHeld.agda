@@ -17,7 +17,7 @@ open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ)
 open import Data.Sum using ([_,_]′)
 open import Data.Product using (_,_; proj₁; proj₂)
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Empty using (⊥)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
 import Relation.Nullary as Nl
 
@@ -26,7 +26,7 @@ open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (hot; enter; DenEnv; _≺_)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; W⁼; Real; _⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-cmp; ⊑-snoc; ⊑-refl; ⊑-≼;
-  world-after⁼; real-last; ⊕-identityʳ; inside-⊑)
+  world-after⁼; real-last; inside-⊑)
 open import denotation.Laws.Modulus using (≺-≼-≺; ≺-irrefl; ≺-trans; ≺-ext)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.SObs using (lone; module Elaborate)
@@ -92,24 +92,18 @@ module OwnCombH (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   open CombBegun m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (off-σ₁)
 
   -- NO LISTED SUBSCRIPTION LIES OVER A HELD ROW outside the older
-  -- binder's exemptions: one at or below the older end is exempt there,
-  -- and every other is a subscription before the flatMap's, which is
-  -- before the end, lying past the end.
+  -- binder's exemptions: one over it lies over the older end, exempt
+  -- there.
   held-clear : ∀ {Y} {Js : Y ∈ Γ} {h} → End eh Js h → (hr : HeldRow eh p h)
              → ∀ {c} → c ∈ cs → c ⊑ HeldRow.g hr → ExI (BEx (EnvHeld.bound eh Js)) (HeldRow.g hr)
   held-clear {h = h} E hr {c} ci cg =
-    [ (λ ch → exI-root (sym gh) (End.clear E ci ch))
-    , (λ hc → ⊥-elim (≺-irrefl {c} (≺-≼-≺ {c} {h} {c} (≺-trans {c} {p} {h} (proj₁ (proj₂ fr) ci) ph) (⊑-≼ {h} {c} hc))))
-    ]′ (⊑-cmp c h {g} cg hg)
+    exI-root (sym gh) (End.clear E ci (HeldRow.clear hr ci cg))
     where
       g : Pos
       g = HeldRow.g hr
 
       hg : h ⊑ g
       hg = ⊑-trans {h} (⊑-snoc⁺ h) (HeldRow.under hr)
-
-      ph : p ≺ h
-      ph = subst (_≺ h) (⊕-identityʳ p) (HeldRow.before hr [])
 
       gh : rootOf g ≡ rootOf h
       gh = let (ks , eq) = hg in trans (cong rootOf eq) (rootOf-ext h ks)

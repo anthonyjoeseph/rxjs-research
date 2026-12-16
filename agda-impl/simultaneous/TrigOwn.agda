@@ -33,7 +33,8 @@ open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldTrigger using (module Trig; module Cat; module Spots)
 open import simultaneous.ReaderMoves using (off-world; sub≢ix; sub≢last; sub-up; reader-moves)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.HeldBase using (EnvHeld; Fresh; Own; OwnD; Leaves; lv-out; lv-end; end-hot; fresh-adm; OwnH; OwnHD; HeldRow; Prior; prior-sub; before-grow; before-up)
+open import simultaneous.HeldBase using (EnvHeld; Fresh; Own; OwnD; Leaves; lv-out; lv-end; end-hot; fresh-adm; OwnH; OwnHD; HeldRow;
+  before-grow; before-up)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; elab; srcLane)
 
@@ -42,7 +43,7 @@ row-trig : ∀ {Γ Δ X} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y ∈ Δ} {env
          → s′ ≡ s ⊕ ys → HeldRow eh s h → HeldRow (eh-there t eh) s′ h
 row-trig {eh = eh} t {s} {s′} {h} ys eq hr = record
   { k = HeldRow.k hr ; g = HeldRow.g hr ; row = HeldRow.row hr ; g-hot = inj₂ (HeldRow.g-hot hr) ; l₀ = HeldRow.l₀ hr ; under = HeldRow.under hr
-  ; before = subst (λ z → Prior z h) (sym eq) (prior-sub {s} {h} ys (HeldRow.before hr))
+  ; clear  = HeldRow.clear hr
   ; owns   = λ gl sg lv k → HeldRow.owns hr gl sg lv λ (yb , a , b , c , e) → k (yb , a , b , before-grow eh {s′} {s} (⊑-≼ {s} {s′} (ys , eq)) c , e) }
 
 -- THE TRIGGER OWNS WHAT ITS SOURCE OWNS: its visible rows are its second

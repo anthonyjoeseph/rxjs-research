@@ -800,9 +800,6 @@ leaves-vis lv-end     = tt
 Prior : Pos → Pos → Set
 Prior s y = ∀ zs → (s ⊕ zs) ≺ y
 
-prior-sub : ∀ {s y} ys → Prior s y → Prior (s ⊕ ys) y
-prior-sub {s} {y} ys f zs = subst (_≺ y) (sym (⊕-assoc s ys zs)) (f (ys L.++ zs))
-
 -- A STREAM'S COUNT NEVER FALLS TO NOTHING past its begin `yb` up to its
 -- row `y`.
 KeptTo : ∀ {A} → EmissionSet (IE A) → Pos → Pos → Ev (IE A) → Set
@@ -949,9 +946,10 @@ OwnD : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : Den
 OwnD {env = env} eh d = ∀ p → Ok (Hots env) p → Fresh eh p → Early p → Own eh (enter d p) p
 
 -- A HELD BINDER'S ROW BELOW AN OLDER BINDER'S END: binder `k`'s row `g`
--- lies strictly below the end `h`, which comes past everything at or
--- below the subscription `s`, and `k`'s source owns each leaving row `g`
--- shows as a stream owns the end's instant (`Own`).
+-- lies strictly below the end `h`, every listed subscription over it
+-- lies over the end, and `k`'s source owns each leaving row `g` shows as
+-- a stream owns the end's instant (`Own`).  The subscription `s` may lie
+-- in the end's cascade: a begin past the end is then one shown.
 record HeldRow {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) (s h : Pos) : Set₁ where
   field
     {X}    : Set
@@ -962,7 +960,7 @@ record HeldRow {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
     g-hot  : Hots env g
     {l₀}   : Label
     under  : (h ⊕ [ l₀ ]) ⊑ g
-    before : Prior s h
+    clear  : ∀ {c} → c ∈ cs → c ⊑ g → c ⊑ h
   Bk = EnvHeld.bound eh k
   Sk = Src Bk
   field
@@ -974,7 +972,7 @@ row-sub : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : 
         → HeldRow eh s h → HeldRow eh (s ⊕ ys) h
 row-sub {eh = eh} {s = s} {h} ys hr = record
   { k = HeldRow.k hr ; g = HeldRow.g hr ; row = HeldRow.row hr ; g-hot = HeldRow.g-hot hr ; l₀ = HeldRow.l₀ hr ; under = HeldRow.under hr
-  ; before = prior-sub {s} {h} ys (HeldRow.before hr)
+  ; clear  = HeldRow.clear hr
   ; owns   = λ gl sg lv k → HeldRow.owns hr gl sg lv λ (yb , a , b , c , e) → k (yb , a , b , before-grow eh {s ⊕ ys} {s} (⊑-≼ {s} (ys , refl)) c , e) }
 
 -- A STREAM OWNS WHAT A HELD BINDER'S ROW GAVE IT IN ITS OWN INSTANT, the

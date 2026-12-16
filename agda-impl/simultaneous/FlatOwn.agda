@@ -512,61 +512,41 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
                , (λ lt′ → lt′) ]′ (≼-or-≻ yE xj)
 
   -- A LANE'S BEGIN BELOW A ROW OF A BINDER THAT BEGAN THE INSTANT PAST
-  -- THE FLATMAP'S SUBSCRIPTION, AHEAD OF THE VALUE SEATING THE LANE,
-  -- FOLLOWS A BRANCH'S BEGIN BEFORE THE END: the value, before the end,
-  -- comes past an outer begin the flatMap keeps to it (`outer-ahead`) and
-  -- past the binder's begin, whose instant the binder's tracker holds from
-  -- there through the lane's begin (`late-hold`).  No such value lies in a
-  -- listed burst (`ann-unlisted`).
-  value-joined : ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h
-               → ∀ {r a n} → σ₁ r (out (instEmit (value a) n)) → ∀ {y e} (xo : RO (ro-at r) (out a)) (l : RV.Lane op (ro-at r) a y e) → sub-at xo l ≺ h
-               → ∀ {wb nb xw} → RV.Lane op (ro-at r) a wb (out (instEmit (mark begin) nb)) → rootOf wb ≡ rootOf p → M (wb ⊕ [ sub LS.J ]) (out xw)
-               → ∀ {X} (j : X ∈ Γ) {xj aj yj rj} → Ann (EnvHeld.bound eh j) xj (out aj)
-               → Ann (EnvHeld.bound eh j) yj (out (rj , just (instEmit (mark begin) (nameOf xj)))) → yj ≺ r → Through eh j yj xj
-               → p ≺ yj → xj ⊑ wb
-               → Nl.¬ Nl.¬ Began h (wb ⊕ [ sub LS.J ])
-  value-joined Js {h} E {r} σr xo l sh {wb} lb rwb mw j {xj} {aj} {yj} ax ab yr th py xw κ =
-    outer-ahead σr npr rh λ where
-      (inj₂ (c′ , ci , sy′)) → unlisted ci sy′
-      (inj₁ (yo , to , yor , yoh , kp)) →
-        let σyo : σ₁ yo (out (instEmit (mark begin) (nameOf r)))
-            σyo = to , λ {c′} ce → ≼-trans {yo} {r} {c′} (≺→≼ {yo} {r} yor) (proj₂ σr ce)
-            bz : (yo ⊕ [ sub OS.J ]) ≺ u
-            bz = ≺-trans {yo ⊕ [ sub OS.J ]} {r} {u} (past-sub (⊑-snoc⁺ yo) (≺→≼ {yo} {r} yor) (unflat I₁ (proj₁ σyo) (proj₁ σr) yor)) (≺-ext r [])
-        in outer-shown σyo (mq′ mw) (≺→≼ {yo ⊕ [ sub OS.J ]} {q} (≺-trans {yo ⊕ [ sub OS.J ]} {u} {q} bz uq)) λ (_ , _ , mo , _ , _ , pn) →
-           outer-shown σr (mq′ mw) (≺→≼ {u} {q} uq) λ (_ , _ , mo′ , _ , _ , pn′) →
-           begin-shown j ab jy (shown-at (toM mo′) (pn′ refl)) tu λ mt →
-           let mb  = shown-at (toM mo) (pn refl)
-               mu  = shown-at (toM mo′) (pn′ refl)
-               mbq = subst (λ z → M (yo ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , instEmit (mark begin) z))))) (cong nm rq) mb
-           in κ ( yo ⊕ [ sub OS.J ] , outerB , mbq , ≺-trans {yo ⊕ [ sub OS.J ]} {u} {q} bz uq
-                , before-past eh {p} {h} {yo} [ sub OS.J ] (λ lt′ → past-sub (⊑-snoc⁺ yo) (≺→≼ {yo} {h} lt′) (off-σ₁ σyo (End.K E) (End.ends E))) yoh
-                , held-keep mbq (outer-kept σr kp mb mu) mu nu mt tu uq (joined-hold j ax ab th jy mt xw) )
+  -- THE FLATMAP'S SUBSCRIPTION, AHEAD OF AN OWNED VALUE SEATING THE LANE,
+  -- FOLLOWS THE VALUE'S BEGIN: the scan keeps it to the value, past the
+  -- binder's begin, whose instant the binder's tracker holds from there
+  -- through the lane's begin (`late-hold`).
+  value-held : ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h
+             → ∀ {r a n} → σ₁ r (out (instEmit (value a) n)) → Begins eh p T₀ r (out (instEmit (value a) n)) h
+             → ∀ (xo : RO (ro-at r) (out a)) {wb nb xw} → RV.Lane op (ro-at r) a wb (out (instEmit (mark begin) nb)) → rootOf wb ≡ rootOf p
+             → M (wb ⊕ [ sub LS.J ]) (out xw)
+             → ∀ {X} (j : X ∈ Γ) {xj aj yj rj} → Ann (EnvHeld.bound eh j) xj (out aj)
+             → Ann (EnvHeld.bound eh j) yj (out (rj , just (instEmit (mark begin) (nameOf xj)))) → yj ≺ r → Through eh j yj xj
+             → p ≺ yj → xj ⊑ wb
+             → Nl.¬ Nl.¬ Began h (wb ⊕ [ sub LS.J ])
+  value-held Js {h} E {r} σr (yo , to , yor , yoh , kp) xo {wb} lb rwb mw j {xj} {aj} {yj} ax ab yr th py xw κ =
+    outer-shown σyo (mq′ mw) (≺→≼ {yo ⊕ [ sub OS.J ]} {q} (≺-trans {yo ⊕ [ sub OS.J ]} {u} {q} bz uq)) λ (_ , _ , mo , _ , _ , pn) →
+    outer-shown σr (mq′ mw) (≺→≼ {u} {q} uq) λ (_ , _ , mo′ , _ , _ , pn′) →
+    begin-shown j ab jy (shown-at (toM mo′) (pn′ refl)) tu λ mt →
+    let mb  = shown-at (toM mo) (pn refl)
+        mu  = shown-at (toM mo′) (pn′ refl)
+        mbq = subst (λ z → M (yo ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , instEmit (mark begin) z))))) (cong nm rq) mb
+    in κ ( yo ⊕ [ sub OS.J ] , outerB , mbq , ≺-trans {yo ⊕ [ sub OS.J ]} {u} {q} bz uq
+         , before-past eh {p} {h} {yo} [ sub OS.J ] (λ lt′ → past-sub (⊑-snoc⁺ yo) (≺→≼ {yo} {h} lt′) (off-σ₁ σyo (End.K E) (End.ends E))) yoh
+         , held-keep mbq (outer-kept σr kp mb mu) mu nu mt tu uq (joined-hold j ax ab th jy mt xw) )
     where
       q  = wb ⊕ [ sub LS.J ]
       u  = r ⊕ [ sub OS.J ]
       t  = yj ⊕ [ sub (Jt j Tt) ]
 
-      rh : r ≺ h
-      rh = ≺-trans {r} {ro-at r} {h} (≺-trans {r} {u} {ro-at r} (≺-ext r []) (J≺ro r)) (≺-trans {ro-at r} {sub-at xo l} {h} (ro-sub xo l) sh)
+      σyo : σ₁ yo (out (instEmit (mark begin) (nameOf r)))
+      σyo = to , λ {c′} ce → ≼-trans {yo} {r} {c′} (≺→≼ {yo} {r} yor) (proj₂ σr ce)
+
+      bz : (yo ⊕ [ sub OS.J ]) ≺ u
+      bz = ≺-trans {yo ⊕ [ sub OS.J ]} {r} {u} (past-sub (⊑-snoc⁺ yo) (≺→≼ {yo} {r} yor) (unflat I₁ (proj₁ σyo) (proj₁ σr) yor)) (≺-ext r [])
 
       nyr : Nl.¬ yj ⊑ r
       nyr = begin-ann j ab py σr
-
-      npr : Nl.¬ p ⊑ r
-      npr pr = OffAt.fresh-row eh fr j ab (between (proj₁ pr) py (subst (yj ≺_) (proj₂ pr) yr))
-
-      unlisted : ∀ {c′} → c′ ∈ cs → Sync c′ r → ⊥
-      unlisted {c′} ci sy′ = EnvHeld.unlisted eh ci j ab cy
-        where
-          cr : c′ ⊑ r
-          cr = inside-⊑ c′ r (proj₁ sy′)
-
-          cp : c′ ⊑ p
-          cp = between (proj₁ cr) (proj₁ (proj₂ fr) ci) (subst (p ≺_) (proj₂ cr) (p≺σ₁ σr))
-
-          cy : c′ ⊑ yj
-          cy = between (proj₁ cr) (≼-≺-≺ {c′} {p} {yj} (⊑-≼ cp) py) (subst (yj ≺_) (proj₂ cr) yr)
 
       jy : Jt j Tt ≺ yj
       jy = jt-before j λ zs → past-sub {p} {p ⊕ zs} {yj} (zs , refl) (≺→≼ {p} {yj} py) (OffAt.fresh-row eh fr j ab)
@@ -588,6 +568,42 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
 
       nu : nameOf u ≡ nameOf q
       nu = cong nm (trans (rootOf-ext r [ sub OS.J ]) rq)
+
+  -- A LANE'S BEGIN BELOW A ROW OF A BINDER THAT BEGAN THE INSTANT PAST
+  -- THE FLATMAP'S SUBSCRIPTION, AHEAD OF THE VALUE SEATING THE LANE,
+  -- FOLLOWS A BRANCH'S BEGIN BEFORE THE END: the value, before the end,
+  -- comes past an outer begin the flatMap keeps to it (`outer-ahead`),
+  -- which the lane's begin follows (`value-held`).  No such value lies in
+  -- a listed burst (`ann-unlisted`).
+  value-joined : ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h
+               → ∀ {r a n} → σ₁ r (out (instEmit (value a) n)) → ∀ {y e} (xo : RO (ro-at r) (out a)) (l : RV.Lane op (ro-at r) a y e) → sub-at xo l ≺ h
+               → ∀ {wb nb xw} → RV.Lane op (ro-at r) a wb (out (instEmit (mark begin) nb)) → rootOf wb ≡ rootOf p → M (wb ⊕ [ sub LS.J ]) (out xw)
+               → ∀ {X} (j : X ∈ Γ) {xj aj yj rj} → Ann (EnvHeld.bound eh j) xj (out aj)
+               → Ann (EnvHeld.bound eh j) yj (out (rj , just (instEmit (mark begin) (nameOf xj)))) → yj ≺ r → Through eh j yj xj
+               → p ≺ yj → xj ⊑ wb
+               → Nl.¬ Nl.¬ Began h (wb ⊕ [ sub LS.J ])
+  value-joined Js {h} E {r} σr xo l sh {wb} lb rwb mw j {xj} {aj} {yj} ax ab yr th py xw κ =
+    outer-ahead σr npr rh λ where
+      (inj₂ (c′ , ci , sy′)) → unlisted ci sy′
+      (inj₁ bg) → value-held Js E σr bg xo lb rwb mw j ax ab yr th py xw κ
+    where
+      rh : r ≺ h
+      rh = ≺-trans {r} {ro-at r} {h} (≺-trans {r} {r ⊕ [ sub OS.J ]} {ro-at r} (≺-ext r []) (J≺ro r)) (≺-trans {ro-at r} {sub-at xo l} {h} (ro-sub xo l) sh)
+
+      npr : Nl.¬ p ⊑ r
+      npr pr = OffAt.fresh-row eh fr j ab (between (proj₁ pr) py (subst (yj ≺_) (proj₂ pr) yr))
+
+      unlisted : ∀ {c′} → c′ ∈ cs → Sync c′ r → ⊥
+      unlisted {c′} ci sy′ = EnvHeld.unlisted eh ci j ab cy
+        where
+          cr : c′ ⊑ r
+          cr = inside-⊑ c′ r (proj₁ sy′)
+
+          cp : c′ ⊑ p
+          cp = between (proj₁ cr) (proj₁ (proj₂ fr) ci) (subst (p ≺_) (proj₂ cr) (p≺σ₁ σr))
+
+          cy : c′ ⊑ yj
+          cy = between (proj₁ cr) (≼-≺-≺ {c′} {p} {yj} (⊑-≼ cp) py) (subst (yj ≺_) (proj₂ cr) yr)
 
   -- A QUEUED LANE'S BEGIN BELOW A ROW OF A BINDER THAT BEGAN THE INSTANT
   -- PAST THE FLATMAP'S SUBSCRIPTION, at or before the lane's subscription,
@@ -802,12 +818,20 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
                      (world-after (lane-reads xo l) (Lawful.real L₃ σy₀)) ry₀))
 
   -- A LANE ROW OF A LANE OWNING A BEGIN BEFORE THE END FOLLOWS THAT
-  -- BEGIN, which the source shows and the lane keeps.
+  -- BEGIN, which the source shows and the lane keeps; a begin below a row
+  -- of a binder that began the instant past the flatMap's subscription,
+  -- at or before the lane's, is the caller's (`joined` before the end).
   lane-owned : ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h
              → ∀ {Q a y₀ x} (xo : RO Q (out a)) → RV.Runs op Q → (l : RV.Lane op Q a y₀ (out x)) → Nl.¬ RV.CutAt op Q y₀
-             → sub-at xo l ≺ h → rootOf y₀ ≡ rootOf p → σ₃ y₀ (out x) → M (y₀ ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x))))
-             → Nl.¬ Nl.¬ LaneOwn xo (sub-at xo l) h y₀ (out x) → Nl.¬ Nl.¬ Began h (y₀ ⊕ [ sub LS.J ])
-  lane-owned Js {h} E {y₀ = y₀} {x} xo rn l nc sh ry₀ σy₀ mq own κ =
+             → rootOf y₀ ≡ rootOf p → σ₃ y₀ (out x) → M (y₀ ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x))))
+             → Nl.¬ Nl.¬ LaneOwn xo (sub-at xo l) h y₀ (out x)
+             → (∀ {wb nb xw} → RV.Lane op Q a wb (out (instEmit (mark begin) nb)) → σ₃ wb (out (instEmit (mark begin) nb))
+                → rootOf wb ≡ rootOf p → M (wb ⊕ [ sub LS.J ]) (out xw)
+                → ∀ {X} (j : X ∈ Γ) {xj aj yj rj} → Ann (EnvHeld.bound eh j) xj (out aj)
+                → Ann (EnvHeld.bound eh j) yj (out (rj , just (instEmit (mark begin) (nameOf xj)))) → yj ≼ sub-at xo l → Through eh j yj xj
+                → p ≺ yj → xj ⊑ wb → Nl.¬ Nl.¬ Began h (wb ⊕ [ sub LS.J ]))
+             → Nl.¬ Nl.¬ Began h (y₀ ⊕ [ sub LS.J ])
+  lane-owned Js {h} E {y₀ = y₀} {x} xo rn l nc ry₀ σy₀ mq own joins κ =
     own λ (yb , lb , yby₀ , ybh , kp) →
     let σyb = σ₃-before xo rn lb nc yby₀ σy₀ (λ ())
     in lane-shown σyb (mq′ mq) (mono-l σyb σy₀ (≺→≼ {yb} {y₀} yby₀)) λ (_ , _ , mo , _ , _ , pn) →
@@ -824,7 +848,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
             , subst (λ z → M (yb ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , instEmit (mark begin) z))))) (sym (nameOf-rl (⊑-snoc⁺ y₀))) mw
             , yq , bf , kq )
     in relay {sub-at xo l} {yb} {h} ybh (λ lt → past-sub (⊑-snoc⁺ yb) (≺→≼ {yb} {h} lt) (off-lane xo lb Js E)) fin
-         (λ j ax ab np _ th py xw → joined Js E xo l sh lb σyb rwb mw j ax ab np th py xw λ bg → κ (began-ext bg mw yq nw kq))
+         (λ j ax ab np _ th py xw → joins lb σyb rwb mw j ax ab np th py xw λ bg → κ (began-ext bg mw yq nw kq))
 
   -- A LANE ROW LEAVING UNDER A JOIN OF A BINDER'S END, ITS LANE
   -- SUBSCRIBED OFF THE JOIN in its world: the lane owns its begin before
@@ -835,7 +859,7 @@ module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
            → σ₃ y₀ (out x) → M (y₀ ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x)))) → LRow x
            → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) (y₀ ⊕ [ sub LS.J ]) → Nl.¬ Nl.¬ Began h (y₀ ⊕ [ sub LS.J ])
   lane-end Js {h} E {e₁} lt {y₀ = y₀} {x} xo rn l nc hz₀ ry₀ w′ σy₀ mq sx nx =
-    lane-owned Js E xo rn l nc (sub-before w′ lt hz₀ (Lawful.real L₃ σy₀)) ry₀ σy₀ mq (own sx)
+    lane-owned Js E xo rn l nc ry₀ σy₀ mq (own sx) (joined Js E xo l (sub-before w′ lt hz₀ (Lawful.real L₃ σy₀)))
     where
       nx₀ : Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) y₀
       nx₀ e = nx (exI-ext [ sub LS.J ] e)
