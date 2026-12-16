@@ -113,6 +113,18 @@ E₁ |>′ λ (a , b) → …                             -- one let per value, 
 Measured: the first, 10–20 s per arm pair, and 75 s → 2 s for one pair inside a
 tuple handed to a continuation; the second, 12 s → past 20 min.
 
+```agda
+f N xo y with Corr.row→ (lane-corr (RC N xo)) y tt   -- L* an elaborated table: runs it
+g x x′ with tab-func n eachS … x x′                   -- … | refl: the same, over an `each`
+h N y with done*? N l                                 -- goal names the elaborated merge
+```
+```agda
+f N xo y = corr-end (lane-corr (RC N xo)) y           -- the split in a generic lemma
+g x x′ = out-inj (tab-func n eachS … x x′)            -- an injectivity, no match
+h N y = dec (done*? N l) (λ d → …) (λ nd → …)         -- split the join by clause, sums passed on
+```
+Measured: one module past 10 min at 13 GB → 30 s, no other change.
+
 ### A deep `with` charges every term in its branches
 
 ```agda
@@ -187,6 +199,18 @@ peel r = … (share-id K n (x k) b ρ P r)            -- even a generic identity
 peel (Connecting.body (Connecting.body r , _) , _) = …   -- indices come from r's own reduct
 ```
 Measured: `peel` 22 s → 3 s; the identity alone cost 12 s.
+
+```agda
+module MCo = MergeCorr args          -- a second application of Flat: its own copy of ρ*c
+rel′ = record { corr = MCo.mg-corr ; func* = core-func … }   -- copy meets copy: both whnf
+sh-tab N = hotOf (proj₁ (listC-ok … shared …))               -- … down to the share's listing
+```
+```agda
+opaque
+  sh-tab N = …                       -- copies reduce to one stuck name, compared by argument
+```
+Every listing an environment holds, opaque. Restating at one module, `INLINE`, a shared
+application: no help. Measured: `rel′` 15.7 s → 0.2 s, `merge-core` 16.9 s → 0.5 s.
 
 ### Re-spelling a renaming argument
 

@@ -22,15 +22,15 @@ open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Bool using (Bool; true; false; T; if_then_else_; _∧_)
+open import Data.Bool using (Bool; true; false; T; if_then_else_)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (tt)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; sym; trans; subst)
-open import Relation.Nullary using (¬_; does)
+open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; connected)
 open import denotation.Position using (Pos; root; _≟ᵖ_; inside; ix; sub; last; _⊕_)
@@ -39,7 +39,7 @@ open import denotation.EmissionSet using (Ev; out; skip; end; Unpinned; pin; _�
 open import denotation.Laws.Modulus using (≺→≼; ≺-ext; ≺-≼-≺; ≺-irrefl; ≺-absurd)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-≼; ⊑-inside; ⊑-snoc; ⊕-assoc; step; here; plain-last)
 import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (hotOf; ends; rows; anyᵇ)
+open import quickcheck.Tabled using (hotOf; ends; rows)
 open import quickcheck.Tabled.Exact.Base using (Exact)
 open import quickcheck.Tabled.Exact using (proper-exact)
 open import simultaneous.SObs using (lone; ext; module Elaborate)
@@ -62,7 +62,7 @@ open import simultaneous.TableRows using (proper⊆; unpin; RjRow; rejoin-inv)
 open import simultaneous.LaneEndSched using (emitAt)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate; reader)
-open TabRows using (endAt; endsOf; endAt-I; ends-tr; endAt-E; skip≢end)
+open TabRows using (endAt; endsOf; endAt-I; ends-tr; endAt-E; skip≢end; outAt)
 open JoinBd using (outerB; laneB; laneH)
 open ConnBd using (bodyB; burstB; echoB; keptB)
 
@@ -185,16 +185,6 @@ module ConnEnv {Γ A} n (s : Obs Timeline Γ A)
   -- The new hot, read by a body subscribed in this scope.
   HotS : Src → Set₁
   HotS Rs = HotR (here refl) ρ′ (ext ρι) ρ*′ (Ψ′ Rs) D′ D*′
-
--- An event is a value.
-outᵇ : ∀ {X : Set} → Ev X → Bool
-outᵇ (out _) = true
-outᵇ _       = false
-
--- A table holds a value at a position.
-outAt : ∀ {X : Set} → Maybe (Tb.Listed X) → Pos → Bool
-outAt nothing   y = false
-outAt (just L)  y = anyᵇ (λ r → does (proj₁ r ≟ᵖ y) ∧ outᵇ (proj₂ r)) (rows L)
 
 -- The first of some positions, or a default.
 headOr : Pos → List Pos → Pos

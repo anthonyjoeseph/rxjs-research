@@ -26,6 +26,70 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
+#### THE MERGE'S PARTS IN ORDER
+
+Two merge rows of different parts (`MergeCorr.Over.Apart`) order,
+share instants, place and cut each other's marks as no part's
+correspondence says: a lane row against the outer's or another lane's.
+`Rest`'s fields order rows against one subscription only, so an
+invariant ordering rows past two is owed; `JoinPair` asks the same of
+the merge's maps (`φo` or a lane's) and of every image row. Untried.
+Settled by that invariant, or two lanes' rows in one instant whose
+images straddle another part's.
+
+Members: `mono-x`, `inst-x`, `put-before-x`, `pin-before-x`, `pin-past-x`,
+`place-lead`, `home-lane`, `mg-is-val`, `mg-not-val`, `mg-put-split`,
+`mg-img`, `mg-outer-lane`, `mg-outer-lane-put`,
+`mg-lane-outer`, `mg-lane-outer-put`, `mg-lane-lane`, `mg-lane-lane-put`.
+
+#### THE MERGE'S ROW VIEW
+
+Which part holds a merge row: a lane's row its lane's only, an outer
+row and a marker none's, every elaborated value a value's. Untried.
+Settled by a lane row's position keyed by its lane's subscription, or
+two lanes reading one hot row at one position.
+
+Members: `mg-valAt`, `mg-holder`, `mg-unheld`, `mg-mark-unheld`, `mg-φ-src`, `mg-φ-mark`, `mg-val←`.
+
+#### A LANE PAST ITS END
+
+A lane's pin past its end, and its elaborated row past the elaborated
+end: the lane's correspondence asks the lane live there, the merge only
+itself. Untried. Settled by bodies, or a pin past a lane's end its
+correspondence would misplace.
+
+Members: `pin-past-end`, `place-past-end`.
+
+#### THE LANE THROUGH `laneˢ`
+
+Every joiner's lane corresponds to the lane `laneˢ` shows under its
+elaborated subscription. Untried. Settled by a body over the lane's
+record and `laneˢ`'s reader and take.
+
+Members: `lane-corr`.
+
+#### THE OUTER'S ORDER
+
+The outer's markers and its other rows, read through the shared hot and
+`each`, ordered and placed as the source's. Untried. Settled by bodies
+over `Rel.corr` and `srcAt`.
+
+Members: `mono-o`, `inst-o`, `put-before-o`, `place-each`.
+
+#### EACH
+
+`each` shows the shared hot's rows: a value's mark a skip, an end an
+end. Untried. Settled by bodies over `each`'s listing.
+
+Members: `each-skip`, `each-end`, `each-end←`.
+
+#### THE JOIN'S DONE
+
+A join's done is decidable, and its image's at a part's end image.
+Untried. Settled by bodies over the finite tables.
+
+Members: `done?`, `done*?`, `done-src`, `done-lane`.
+
 #### THE PARTS AT THE TREE'S BOUNDARIES
 
 A late row put past a tree boundary (`mg-o-pb`); then the lanes under
@@ -36,17 +100,6 @@ placement crosses a boundary its image does not.
 Members: `mg-o-pb`, `mg-lane-bcorr`,
 `mg-outer-back`, `mg-lane-back`, `mg-outer-put`, `mg-lane-put`,
 `mg-outer-lead`, `mg-lane-lead`.
-
-#### THE MERGE'S CROSS-PART FACTS
-
-`JoinPair` asks the merge what no part knows alone: each part's rows
-cut the other parts' marks alike, a merge row's map is its outer's (`φo`) or its lane's, and every
-image row is a row's. Untried. Settled by bodies over the listing, or
-a lane row ordered against an outer mark unlike its image.
-
-Members: `mg-is-val`, `mg-not-val`, `mg-late-src`, `mg-φ-src`, `mg-val←`, `mg-φ-val`, `mg-nl-out`, `mg-put-split`,
-`mg-img`, `mg-outer-lane`, `mg-outer-lane-put`,
-`mg-lane-outer`, `mg-lane-outer-put`, `mg-lane-lane`, `mg-lane-lane-put`.
 
 #### THE PLACEMENTS ORDERED BACK
 
@@ -192,14 +245,10 @@ Members: `cc-corr`, `cc-in-bk`, `cc-after-φ`, `cc-img`.
 
 #### THE PLAIN MERGE
 
-The merge's record is written: lane rows through `laneˢ`'s reader and
-`counted`'s emit, a value's marker at its elaborated value's, the
-source's end at the later of its own and the trigger's. Visible images
-probed; skip images and puts untried.
-Settled by bodies.
+The merge's back-map and its images past the lanes' flatMap's
+subscription. Untried. Settled by bodies over `MergeCorr`'s part view.
 
-Members: `mg-row→`, `mg-late-put`, `mg-pin→`, `mg-put-before`, `mg-pin-before`,
-`mg-shown←`, `mg-place`, `mg-mono`, `mg-inst`, `mg-home`, `mg-in-bk`, `mg-after-φ`.
+Members: `mg-in-bk`, `mg-after-φ`.
 
 #### THE CLOSER AND THE SHARE
 
