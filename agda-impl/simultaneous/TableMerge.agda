@@ -115,13 +115,15 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         share-bd← : ∀ N {b g} → BdS* N b g → bd n shared ρ*s uρ*s (dbd Ds) shp N b g
 
       -- `each` hangs as its shared hot does.
-      mg-each-bd→ : ∀ N {b g} → BdoM* N b g → BdS* N b g
-      mg-each-bd→ N (outerB x)      = share-bd→ N x
-      mg-each-bd→ N (laneB _ _ () _)
-      mg-each-bd→ N (laneH _ _ () _)
+      opaque
+        unfolding shD
+        mg-each-bd→ : ∀ N {b g} → BdoM* N b g → BdS* N b g
+        mg-each-bd→ N (outerB x)      = share-bd→ N x
+        mg-each-bd→ N (laneB _ _ () _)
+        mg-each-bd→ N (laneH _ _ () _)
 
-      mg-each-bd← : ∀ N {b g} → BdS* N b g → BdoM* N b g
-      mg-each-bd← N y = outerB (share-bd← N y)
+        mg-each-bd← : ∀ N {b g} → BdS* N b g → BdoM* N b g
+        mg-each-bd← N y = outerB (share-bd← N y)
 
       module JP (N : ℕ) = JoinPair (MergeJ.Lane oM LM N) (oM N) (Ended (oM N)) (λ _ → ⊤) (λ _ _ → ⊥)
         (MergeJ.Lane oM* LM* N) (oM* N) (Ended (oM* N)) (λ _ → ⊤) (λ _ _ → ⊥)
