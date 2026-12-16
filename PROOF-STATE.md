@@ -26,24 +26,6 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-#### THE LAPSED LANES
-
-A queued lane whose chain base is done at or past the end (so the end
-lies over the lane's subscription) joins only begins that precede the
-end. Untried. Settled by a body over the base's own begin, or a queued
-row no begin before the end reaches.
-
-Members: `chain-lapsed`.
-
-#### THE JOINS UNDER THE END
-
-An outer row under a join of a held row, past the end, read from a
-binder deeper than the held source's, is owned (`outer-deep`). Untried.
-Settled by a body over `EnvHeld.owns`, which must also give the late
-binder's holding through the row, or such a row no begin reaches.
-
-Members: `outer-deep`.
-
 #### THE PARTS AT THE TREE'S BOUNDARIES
 
 A late row put past a tree boundary (`mg-o-pb`); then the lanes under
