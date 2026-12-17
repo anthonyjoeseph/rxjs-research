@@ -43,10 +43,20 @@ Members: `rd-img-apart`, `rd-put-img`, `rd-twin`, `rd-put-ahead`,
 
 A lane's pin past its end, and its elaborated row past the elaborated
 end: the lane's correspondence asks the lane live there, the merge only
-itself. Untried. Settled by bodies, or a pin past a lane's end its
-correspondence would misplace.
+itself; nor does it bound a put past the end (`lane-put-end`). Untried.
+Settled by bodies, or a pin past a lane's end its correspondence would
+misplace.
 
-Members: `pin-past-end`, `place-past-end`.
+Members: `pin-past-end`, `place-past-end`, `lane-put-end`.
+
+#### THE LANE'S `laneDone`
+
+`laneˢ` keeps an elaborated boundary while no `laneDone` precedes its
+hold and the frame lives there; a `laneDone` follows the elaborated end.
+Untried. Settled by bodies through the share, the frame's concat and the
+take, as `LaneEnd` runs them forward.
+
+Members: `done-end`, `body-done`, `lane-bd←`.
 
 #### THE LANE THROUGH `laneˢ`
 
@@ -94,7 +104,7 @@ whose shallower image or placement moved. Leading rows stay per former.
 Members: `cc-stable`, `sw-stable`, `ex-stable`, `cold-pull`, `defer-stable`, `rd-stable`,
 `cb-stable`, `sr-stable`, `ct-stable`, `cc-lead`, `sw-lead`, `ex-lead`,
 `cold-lead`, `defer-lead`, `rd-lead`, `cb-lead`, `sr-lead`, `ct-lead`,
-`cz-lead-clear`, `take-steady`, `lane-clear*`.
+`cz-lead-clear`, `take-steady`.
 
 #### THE ROOT'S LEAVES
 
