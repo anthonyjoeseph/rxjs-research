@@ -288,8 +288,8 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     src-late← : ∀ {N k e} → oM N k e → RO.Late N k → Late′ N k
     src-late← {N} {k} x l = subst (lateAt N k) (sym (mg-unheld N x)) ((_ , x) , l)
 
-    src-put← : ∀ {N k l′} → oM N k skip → RO.Put N k l′ → Put′ N k (srcAt N l′)
-    src-put← {N} {k} {l′} x pu = subst (putAt N k (srcAt N l′)) (sym (mg-unheld N x)) (inj₁ (l′ , x , pu , refl))
+    src-put← : ∀ {N k l′ e′} → oM N k skip → RO.Put N k l′ → S* N l′ e′ → Put′ N k (srcAt N l′)
+    src-put← {N} {k} {l′} x pu y = subst (putAt N k (srcAt N l′)) (sym (mg-unheld N x)) (inj₁ (l′ , x , pu , refl , (_ , y)))
 
     mark-late : ∀ {N q a} → oM N q (out a) → ¬ Late′ N (q ⊕ [ ix 0 ])
     mark-late {N} {q} xo l = RO.flat xo (proj₂ (proj₁ (subst (lateAt N (q ⊕ [ ix 0 ])) (mg-mark-unheld N xo) l)))
@@ -477,7 +477,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
       putAt-src : ∀ N {k} → oM N k skip → CO.PutAt N k → MPutAt N k
       putAt-src N x ((l , e′ , y , pu) , h) =
-        (srcAt N l , proj₁ (src-row* N y (λ _ → put-live N x pu)) , proj₂ (src-row* N y (λ _ → put-live N x pu)) , src-put← x pu) , homed-src N x h
+        (srcAt N l , proj₁ (src-row* N y (λ _ → put-live N x pu)) , proj₂ (src-row* N y (λ _ → put-live N x pu)) , src-put← x pu y) , homed-src N x h
 
       putAt-lane : ∀ N {q a k e} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e → (q ⊕ [ ix 1 ]) ≺ k
                  → Corr.PutAt (lane-corr (RC N xo)) k → MPutAt N k

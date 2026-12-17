@@ -66,7 +66,18 @@ module ProperCuts {A : Set} (c : ℕ → EmissionSet A) (Bd : ℕ → Pos → Ta
 ------------------------------------------------------------------------
 -- A hot
 
--- A HOT'S ROWS are its source's proper rows, settled where the source is.
+-- A hot's rows are its source's proper rows.
+hot-ex : ∀ {Γ A} n (s : Obs Timeline Γ A) {ρ : ℕ → All Tb.Listed Γ} (uρ : ∀ N → UncutEnv (ρ N)) p N
+       → Exact (hotOf (srcL n s uρ p N)) (Proper (Cut n s ρ (p ⊕ [ ix 1 ]) N))
+hot-ex n s uρ p N = proper-exact (self-exact (proj₁ (proj₂ (listC-ok (3 + N) n s (uρ N) (p ⊕ [ ix 1 ])))))
+                                 (proj₂ (proj₂ (listC-ok (3 + N) n s (uρ N) (p ⊕ [ ix 1 ]))))
+
+-- Its ends are its source's.
+hot-rows-ends : ∀ {Γ A} n (s : Obs Timeline Γ A) {ρ : ℕ → All Tb.Listed Γ} (uρ : ∀ N → UncutEnv (ρ N)) p {Bd : ℕ → Pos → Tag → Set}
+              → Cuts.Ends (Cut n s ρ (p ⊕ [ ix 1 ])) Bd → Cuts.Ends (λ N → Rows (hotOf (srcL n s uρ p N))) Bd
+hot-rows-ends n s uρ p E {N} bd x = E bd (proj₁ (sound (hot-ex n s uρ p N) x))
+
+-- A HOT'S ROWS settle where its source's are.
 hot-rows-settle : ∀ {Γ A} n (s : Obs Timeline Γ A) {ρ : ℕ → All Tb.Listed Γ} (uρ : ∀ N → UncutEnv (ρ N)) p {Bd : ℕ → Pos → Tag → Set}
                 → Cuts.Bounded (Cut n s ρ (p ⊕ [ ix 1 ])) Bd → Cuts.Settles (λ N → Rows (hotOf (srcL n s uρ p N))) Bd
 hot-rows-settle n s {ρ} uρ p {Bd} B = record
@@ -74,7 +85,6 @@ hot-rows-settle n s {ρ} uρ p {Bd} B = record
   ; fwd = λ {N} {k} cl {N′} le → ag-≃ (complete (ex N)) (sound (ex N)) (complete (ex N′)) (sound (ex N′)) (S.fwd {N} {k} cl le) }
   where
     ex : ∀ N → Exact (hotOf (srcL n s uρ p N)) (Proper (Cut n s ρ (p ⊕ [ ix 1 ]) N))
-    ex N = proper-exact (self-exact (proj₁ (proj₂ (listC-ok (3 + N) n s (uρ N) (p ⊕ [ ix 1 ])))))
-                        (proj₂ (proj₂ (listC-ok (3 + N) n s (uρ N) (p ⊕ [ ix 1 ]))))
+    ex = hot-ex n s uρ p
 
     module S = Cuts.Settles (ProperCuts.proper-settles (Cut n s ρ (p ⊕ [ ix 1 ])) Bd B)

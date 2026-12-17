@@ -53,7 +53,7 @@ open import denotation.Up using (up; up-⊕)
 open import simultaneous.TableEnv
   using (Ren; HotMap; hotMap; π; relMap; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok;
   _⊕ˡ_; ⊑-⊕ˡ; Linked; Cut; at-frame; at-step; Lvl; cut; Alike; Aligned; Off; shownᵇ; Maps; Rest; Out; out; SameBd; same-bd; HotD; hbd; HotR; EnvR; maps; lw; lw*; unended; den;
-  Admits; HotsAll; den-ex; den-cons; dbd; tab-func; tab-flat; EnvCut; BdFair; Fair; Parts; Order; Ahead)
+  Admits; HotsAll; den-ex; den-cons; dbd; tab-func; tab-flat; EnvCut; BdFair; Fair; Parts; Order; Ahead; Twin)
 open import simultaneous.TreeBounded using (listHot; tree-bounded; admits-body; listHot-u)
 open import simultaneous.HorizonTree using (bd; _∷ᵇ_; BdEnv)
 open import simultaneous.ElabUndone using (env-ext; EnvU)
@@ -488,6 +488,9 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
                   → Parts (Ψ′ Rs) ρ′ (rel′ ad ad* al) N (y ⊕ˡ (l ∷ ls)) (φᵣ N y ⊕ˡ (l* ∷ ls*)) (λ k → ¬ k ≡ y)
     rd-fair-apart : ∀ (ad : Admits D′ q) (ad* : Admits D*′ q*) (al : Aligned (Ψ′ Rs) ρ′ q q*) → Linked q q*
                   → ∀ N {w w*} → Fair (Ψ′ Rs) ρ′ N q q* true w w* → Parts (Ψ′ Rs) ρ′ (rel′ ad ad* al) N w w* (λ _ → ⊤)
+    rd-fair-mark  : Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ q q* → Linked q q*
+                  → ∀ N {y e u u* w w*} → TR (P N) y e → T (shownᵇ e) → ¬ Lateᵣ N y → y ⊑ u → φᵣ N y ⊑ u*
+                  → Linked u u* → Twin u u* w w* → Fair (Ψ′ Rs) ρ′ N w w* true u u*
 
   -- No reader row of any cut under a shown one: under a hot row's, the
   -- source's flatness; under the reader's end, the subscription's world.
@@ -503,7 +506,8 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
     { linked = rd-linked ad ad* al lk ; cuts = rd-cuts ad ad* al lk ; self = rd-self ad ad* al lk
     ; self-at = rd-self-at ; self-flat = rd-self-flat ad ; seen = rd-seen ad ad* al lk ; bcorr-env = rd-bcorr-env
     ; apart = rd-img-apart ad ad* al lk ; put-apart = rd-put-img ad ad* al lk ; twin = rd-twin ad ad* al lk
-    ; put-ahead = rd-put-ahead ad ad* al lk ; fair-below = rd-fair-below ad ad* al lk ; fair-apart = rd-fair-apart ad ad* al lk }
+    ; put-ahead = rd-put-ahead ad ad* al lk ; fair-below = rd-fair-below ad ad* al lk ; fair-apart = rd-fair-apart ad ad* al lk
+    ; fair-mark = rd-fair-mark ad ad* al lk }
 
 -- THE CONNECT'S HOT: each reader's record, wherever it is subscribed.
 opaque

@@ -349,10 +349,10 @@ Twin : Pos → Pos → Pos → Pos → Set
 Twin u u* y y* = (u ≺ y ⇔ u* ≺ y*) × (instantOf u ≡ instantOf y ⇔ instantOf u* ≡ instantOf y*)
                × ¬ u ⊑ y × ¬ y ⊑ u × ¬ u* ⊑ y* × ¬ y* ⊑ u*
 
--- A position's image before another's when it is, neither image over the
--- other: a placement, ordered forward only.
+-- A placement's image before another's exactly when it is, neither image
+-- over the other: no instant kept, nor the plain sides apart.
 Ahead : Pos → Pos → Pos → Pos → Set
-Ahead u u* y y* = (u ≺ y → u* ≺ y*) × ¬ u* ⊑ y* × ¬ y* ⊑ u*
+Ahead u u* y y* = (u ≺ y ⇔ u* ≺ y*) × ¬ u* ⊑ y* × ¬ y* ⊑ u*
 
 Order : Bool → Pos → Pos → Pos → Pos → Set
 Order true  = Twin
@@ -400,6 +400,7 @@ record DenOf {Γ} (ρ : ℕ → All Tb.Listed Γ) : Set₁ where
     dsettles : ∀ {X : Set} (i : X ∈ Γ) → Cuts.Settles (λ N → Rows (lookup (ρ N) i)) (dbd i)
     dnest    : ∀ {X : Set} (i : X ∈ Γ) {h} → (Σ ℕ λ N → Hots (den N) h) → dH i h ⊎ W (dH i) (dlo i) h
     dlead    : ∀ {X : Set} (i : X ∈ Γ) {N b g w} → dbd i N b g → W⁼ (dH i) (dlo i) w → ¬ w ⊑ b
+    dends    : ∀ {X : Set} (i : X ∈ Γ) → Cuts.Ends (λ N → Rows (lookup (ρ N) i)) (dbd i)
 open DenOf public
 
 -- More hot rows, the world no smaller.
@@ -436,7 +437,7 @@ HotsAll D h = Σ ℕ λ N → Hots (den D N) h
 
 -- No hots: nothing listed, nothing to keep.
 none : DenOf {[]} (λ _ → All.[])
-none = denOf (λ _ → All.[]) (λ _ → Ex.[]) (λ _ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ())
+none = denOf (λ _ → All.[]) (λ _ → Ex.[]) (λ _ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ())
 
 -- One fact per scope entry, by recursion: a product indexed over `Set`
 -- would not be small.
@@ -531,12 +532,13 @@ record HotD {Γ} {ρ : ℕ → All Tb.Listed Γ} (D : DenOf ρ) {X : Set} (t : �
     hbd      : ℕ → Pos → Tag → Set
     hsettles : Cuts.Settles (λ N → Rows (t N)) hbd
     hlead    : ∀ {N b g w} → hbd N b g → W⁼ (HotsAll D ∪ʰ (λ h e → Σ ℕ λ N → hev N h e)) (hat ⊕ [ ix 0 ]) w → ¬ w ⊑ b
+    hends    : Cuts.Ends (λ N → Rows (t N)) hbd
 open HotD public
 
 den-cons : ∀ {Γ X} {t : ℕ → Tb.Listed X} {ρ : ℕ → All Tb.Listed Γ} {D : DenOf ρ} → HotD D t → DenOf (λ N → t N ∷ ρ N)
 den-cons {Γ} {X} {t = t} {ρ = ρ} {D} h =
   denOf (λ N → ES.hot (hev h N) ∷ den D N) (λ N → hex h N ∷ den-ex D N) (λ N → good-cons (hlaw h N) (den-ok D N))
-    lo′ H′ (hbd h ∷ᵇ dbd D) db dn dl
+    lo′ H′ (hbd h ∷ᵇ dbd D) db dn dl de
   where
     σ∞ : EmissionSet X
     σ∞ k e = Σ ℕ λ N → hev h N k e
@@ -562,6 +564,10 @@ den-cons {Γ} {X} {t = t} {ρ = ρ} {D} h =
     dl : ∀ {Y : Set} (i : Y ∈ X ∷ Γ) {N b g w} → (hbd h ∷ᵇ dbd D) i N b g → W⁼ (H′ i) (lo′ i) w → ¬ w ⊑ b
     dl (here refl) = hlead h
     dl (there i)   = dlead D i
+
+    de : ∀ {Y : Set} (i : Y ∈ X ∷ Γ) → Cuts.Ends (λ N → Rows (lookup (t N ∷ ρ N) i)) ((hbd h ∷ᵇ dbd D) i)
+    de (here refl) = hends h
+    de (there i)   = dends D i
 
 -- One hot more, a world no smaller.
 admits-wk : ∀ {Γ X} {t : ℕ → Tb.Listed X} {ρ : ℕ → All Tb.Listed Γ} {D : DenOf ρ} (h : HotD D t) {p} → Admits (den-cons h) p → Admits D p
@@ -675,6 +681,10 @@ EnvCut {_ ∷ Γ} Ψ ρ N z z* =
 -- fair to it (`fair-apart`).  A join's lane subscribes under its
 -- source's value, so the source's other rows are fair to the lane, and
 -- one lane's to another's through it.
+--
+-- A PAIR UNDER ONE OF ITS SHOWN ROWS AND ITS IMAGE, linked and ordered
+-- against a subscription, is fair to it (`fair-mark`): a join's value
+-- marker against the lane the value starts.
 record Rest {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*}
             (R : Rel P Q p p*) : Set₁ where
   field
@@ -695,6 +705,8 @@ record Rest {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {P : ℕ → M
     fair-below : ∀ N {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Rel.Late R N y
                → Parts Ψ ρ R N (y ⊕ˡ (l ∷ ls)) (Rel.φ R N y ⊕ˡ (l* ∷ ls*)) (λ k → ¬ k ≡ y)
     fair-apart : ∀ N {w w*} → Fair Ψ ρ N p p* true w w* → Parts Ψ ρ R N w w* (λ _ → ⊤)
+    fair-mark  : ∀ N {y e u u* w w*} → TR (P N) y e → T (shownᵇ e) → ¬ Rel.Late R N y → y ⊑ u → Rel.φ R N y ⊑ u*
+               → Linked u u* → Twin u u* w w* → Fair Ψ ρ N w w* true u u*
 
 -- Two rows of a record, the one no prefix of the other.
 rel-pre : ∀ {A} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*} (R : Rel P Q p p*) {N y y′ e e′}

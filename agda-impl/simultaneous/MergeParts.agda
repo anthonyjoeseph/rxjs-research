@@ -62,6 +62,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
   module PartsOrd (Os : Src) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ p p*) (lk : Linked p p*) where
     open Over Os Ls Lc al lk
     open LC.Over Os Ls Lc using (lane-corr; lane-pin-fair)
+    open LC.Over Os Ls Lc using (lZs; lφ-ˡ) public
 
     pin-not-outer : ∀ {N k r} → TR (Pd (mergeᶠ nothing) N) k (pin r) → OuterAt N k → ⊥
     pin-not-outer x o = pin-not-j x o (j→ x)
@@ -85,19 +86,6 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     srcAt-ˡ N l = go (outAt (Tab n s* ρ*s sp* N) l)
       where
         go : ∀ b → (if b then (l ⊕ [ sub c₁ ]) ⊕ [ ix 0 ] else l ⊕ [ sub c₁ ]) ≡ l ⊕ˡ (if b then sub c₁ ∷ ix 0 ∷ [] else sub c₁ ∷ [])
-        go true  = refl
-        go false = refl
-
-    -- Where the lanes' flatMap shows a lane's row, as labels under the
-    -- lane's image.
-    lZs : ∀ {N} → LaneRec N → Pos → List Label
-    lZs R y = if endAt (LaneRec.tab R) y then sub (readerR (LaneRec.stE R)) ∷ ix 1 ∷ ix 0 ∷ last ∷ [] else sub (readerR (LaneRec.stE R)) ∷ []
-
-    lφ-ˡ : ∀ {N} (R : LaneRec N) y → lφ R y ≡ Rel.φ (Out.rel (LaneRec.lane R)) N y ⊕ˡ lZs R y
-    lφ-ˡ {N} R y = go (endAt (LaneRec.tab R) y)
-      where
-        go : ∀ b → (if b then LaneRec.endImage R y else LaneRec.outImage R y)
-                   ≡ Rel.φ (Out.rel (LaneRec.lane R)) N y ⊕ˡ (if b then sub (readerR (LaneRec.stE R)) ∷ ix 1 ∷ ix 0 ∷ last ∷ [] else sub (readerR (LaneRec.stE R)) ∷ [])
         go true  = refl
         go false = refl
 
@@ -180,7 +168,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     outer-ends N (inj₂ (_ , _ , xo , refl)) = mark-end-above N xo
 
     SrcPut : ℕ → Pos → Pos → Set
-    SrcPut N k l = Σ Pos λ l′ → oM N k skip × RO.Put N k l′ × l ≡ srcAt N l′
+    SrcPut N k l = Σ Pos λ l′ → oM N k skip × RO.Put N k l′ × l ≡ srcAt N l′ × Σ _ (S* N l′)
 
     outer-put : ∀ N {k l} → OuterAt N k → Put′ N k l → SrcPut N k l
     outer-put N {k} {l} o pl = unh (subst (putAt N k l) (outer-unheld N o) pl) (outer-ends N o)
@@ -226,7 +214,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         pa (inj₂ eq) = subst (λ z → srcAt N z ≼ (RO.φ N b′ ⊕ˡ zs*′)) (sym eq) (at-img N x′ kd′)
 
     put-src : ∀ N {k l k′} → SrcPut N k l → Base N k′ → k ≺ k′ → l ≼ φ′ N k′
-    put-src N {k} (l′ , x₀ , pu , eq) (base b′ e₀′ x′ u′ nl′ zs′ zs*′ at′ img′ kd′) lt =
+    put-src N {k} (l′ , x₀ , pu , eq , _) (base b′ e₀′ x′ u′ nl′ zs′ zs*′ at′ img′ kd′) lt =
       subst₂ _≼_ (sym eq) (sym img′)
         (put-img N x₀ pu x′ u′ nl′ kd′
           (ord-back [] zs′ (rel-pre (Out.rel Os) x₀ x′ nb) (rel-pre (Out.rel Os) x′ x₀ (λ e → nb (sym e))) (subst (k ≺_) at′ lt)))
@@ -334,12 +322,18 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       where i = proj₁ (proj₂ (twin-x N x x′ un un′ nl nl′ ap))
 
     -- A lane's put, the lane's own read one label down.
+    -- Its landing a row of the elaborated lane.
+    lput-xr : ∀ {N} {R : LaneRec N} {k l} → lPut R k l
+            → Σ Pos λ l′ → Rel.Put (Out.rel (LaneRec.lane R)) N k l′ × Σ _ (TR (LaneRec.tab* R) l′) × Σ Label λ x → l ≡ l′ ⊕ [ x ]
+    lput-xr ((l′ , pu , _ , inj₁ e , r) , _) = l′ , pu , r , _ , e
+    lput-xr ((l′ , pu , _ , inj₂ e , r) , _) = l′ , pu , r , _ , e
+
     lput-x : ∀ {N} {R : LaneRec N} {k l} → lPut R k l → Σ Pos λ l′ → Rel.Put (Out.rel (LaneRec.lane R)) N k l′ × Σ Label λ x → l ≡ l′ ⊕ [ x ]
-    lput-x ((l′ , pu , _ , inj₁ e) , _) = l′ , pu , _ , e
-    lput-x ((l′ , pu , _ , inj₂ e) , _) = l′ , pu , _ , e
+    lput-x {N} {R} {k} {l} pl = proj₁ w , proj₁ (proj₂ w) , proj₂ (proj₂ (proj₂ w))
+      where w = lput-xr {N} {R} {k} {l} pl
 
     ahead-put : ∀ {k l′ k′ w* x} → Ahead k l′ k′ w* → k ≺ k′ → (l′ ⊕ [ x ]) ≼ w*
-    ahead-put {l′ = l′} {w* = w*} {x} (f , nu , _) lt = ≺→≼ {l′ ⊕ [ x ]} {w*} (ord-ext (x ∷ []) [] nu (f lt))
+    ahead-put {l′ = l′} {w* = w*} {x} (f , nu , _) lt = ≺→≼ {l′ ⊕ [ x ]} {w*} (ord-ext (x ∷ []) [] nu (Equivalence.to f lt))
 
     -- A lane's put before a later row fair to the lane.
     lane-put-x : ∀ N {q a k e₀ l k′} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e₀ → (q ⊕ [ ix 1 ]) ≺ k → Put′ N k l
@@ -352,9 +346,9 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     -- A source put before a later lane row.
     src-lane-put : ∀ N {q a k l k′ e′} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k′ e′ → (q ⊕ [ ix 1 ]) ≺ k′ → Unpinned e′ → ¬ RL (RC N xo) k′
                  → SrcPut N k l → k ≺ k′ → l ≼ φ′ N k′
-    src-lane-put N {q} {a} {k} {k′ = k′} xo y ly un nl (l′ , x₀ , pu , eq) lt =
+    src-lane-put N {q} {a} {k} {k′ = k′} xo y ly un nl (l′ , x₀ , pu , eq , _) lt =
       subst₂ _≼_ (sym (trans eq (srcAt-ˡ N l′))) (trans (sym (lφ-ˡ (RC N xo) k′)) (sym (lane-φ xo y ly)))
-        (≺→≼ {l′ ⊕ˡ srcZs N l′} {φL k′ ⊕ˡ lZs (RC N xo) k′} (ord-ext [] (lZs (RC N xo) k′) (proj₁ (proj₂ ah)) (proj₁ ah lt)))
+        (≺→≼ {l′ ⊕ˡ srcZs N l′} {φL k′ ⊕ˡ lZs (RC N xo) k′} (ord-ext [] (lZs (RC N xo) k′) (proj₁ (proj₂ ah)) (Equivalence.to (proj₁ ah) lt)))
       where
         φL = Rel.φ (Out.rel (LaneRec.lane (RC N xo))) N
         nq : ¬ k ≡ q

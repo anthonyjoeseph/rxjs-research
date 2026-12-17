@@ -18,7 +18,7 @@ open import Data.Maybe using (Maybe; just; nothing; maybe; is-just)
 import Data.Maybe.Relation.Binary.Pointwise as MP
 open MP using (just; nothing)
 open import Data.Nat using (ℕ)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
+open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit using (⊤; tt)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
@@ -157,13 +157,13 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     -- A lane's placement, alike.
     lput-x : ∀ {N y l} {R : P.LaneRec N} {R′ : P′.LaneRec N} → LaneX R R′ → P.lPut R y l → P′.lPut R′ y l
-    lput-x {y = y} {l} x ((l′ , pu , e) , ne , sp) =
-      (l′ , LaneX.put→ x y pu , via (LaneX.stE≡ x) e) , trans (cong (λ t → endAt t y) (sym (tab-x x))) ne
+    lput-x {N} {y} {l} x ((l′ , pu , e) , ne , sp) =
+      (l′ , LaneX.put→ x y pu , via (LaneX.a≡ x) (LaneX.stE≡ x) e) , trans (cong (λ t → endAt t y) (sym (tab-x x))) ne
       , λ {e′} x′ → sp (subst (λ t → TR t y e′) (sym (tab-x x)) x′)
       where
-        via : ∀ {u v} → u ≡ v → laneX u ≼ l′ × (l ≡ l′ ⊕ [ sub (readerR u) ] ⊎ l ≡ l′ ⊕ [ ix 0 ])
-            → laneX v ≼ l′ × (l ≡ l′ ⊕ [ sub (readerR v) ] ⊎ l ≡ l′ ⊕ [ ix 0 ])
-        via refl e′ = e′
+        via : ∀ {b c u v} → b ≡ c → u ≡ v → laneX u ≼ l′ × (l ≡ l′ ⊕ [ sub (readerR u) ] ⊎ l ≡ l′ ⊕ [ ix 0 ]) × Σ _ (TR (P.tabE b u N) l′)
+            → laneX v ≼ l′ × (l ≡ l′ ⊕ [ sub (readerR v) ] ⊎ l ≡ l′ ⊕ [ ix 0 ]) × Σ _ (TR (P′.tabE c v N) l′)
+        via refl refl e′ = e′
 
     LanesX′ : ∀ {N} → List (P.LaneRec N) → List (P′.LaneRec N) → Set₁
     LanesX′ = Pointwise LaneX
@@ -225,7 +225,7 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       -- source's, or a queue's skip on its alike image.
       put-x : ∀ {N} → LanesX′ (lanes N) (lanes′ N) → ∀ {y l m m′} → PickX m m′ → P.Tabs.putAt op lanes N y l m → P′.Tabs.putAt op lanes′ N y l m′
       put-x pw (just x) pu = lput-x x pu
-      put-x {N} pw {y} nothing (inj₁ (l′ , sk , pu , e)) = inj₁ (l′ , sk , Same.put→ (os≡ N y) pu , e)
+      put-x {N} pw {y} nothing (inj₁ (l′ , sk , pu , e , r)) = inj₁ (l′ , sk , Same.put→ (os≡ N y) pu , e , r)
       put-x {N} pw {y} nothing (inj₂ (t , r , e)) = inj₂ (just-x (ends-x pw y) t , r , trans e (tabs-x pw y))
 
       tabs-put-x : ∀ {N} → LanesX′ (lanes N) (lanes′ N) → ∀ y {l} → P.Tabs.Put′ op lanes N y l → P′.Tabs.Put′ op lanes′ N y l

@@ -29,25 +29,17 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 #### ANOTHER PART'S ROWS, PER FORMER
 
 Each former owes `Rest`'s fair-pair fields: its images apart, its puts
-apart from later images, its rows and puts ordered against a pair fair
-to it, and fair to a subscription under one of its rows. A fair
+apart from later images, its rows and puts ordered both ways against a
+pair fair to it, and fair to a subscription under one of its rows, or to a pair
+under a shown row and its image. A fair
 placement is tied to a linked pair at or after it (`Tied`): untried
 whether every former's puts are. Untried for the hot reader and a
 connect's old body. Settled by bodies, or a reader row whose image lies
 over another's, or a put fair to a lane with no linked pair after it.
 
 Members: `rd-img-apart`, `rd-put-img`, `rd-twin`, `rd-put-ahead`,
-`rd-fair-below`, `rd-fair-apart`, `conn-old-below`, `conn-old-apart`.
-
-#### A LANE PAST ITS END
-
-A lane's pin past its end, pulled to a shallower cut: the lane's
-elaborated cut may keep boundaries past its end that the merge drops, so
-the lane's clear does not follow from the merge's. Untried. Settled by a
-tree-wide "every boundary hangs before every end" invariant, or a pin
-whose shallower placement differs.
-
-Members: `lane-pin-pull`.
+`rd-fair-below`, `rd-fair-apart`, `rd-fair-mark`, `conn-old-below`,
+`conn-old-apart`, `conn-old-mark`.
 
 #### A TAKE'S PINS PAST ITS FAILURE
 
@@ -60,37 +52,34 @@ Members: `put-clear-past`.
 
 #### THE LANE THROUGH `laneˢ`
 
-Every joiner's lane corresponds to the lane `laneˢ` shows under its
-elaborated subscription. Untried. Settled by a body over the lane's
-record and `laneˢ`'s reader and take; a lane's pin bounds a pair fair to
-the lane, its share keeping the pin or bursting at the subscription.
+What `laneˢ` shows of a joiner's elaborated lane: each live row under
+the reader's label, a pin one label down, an end where `laneDone` ends
+the take, nothing else; a lane's pin bounds a pair fair to the lane.
+Untried. Settled by bodies over the share, reader, scan and take.
 
-Members: `lane-corr`, `lane-pin-fair`.
+Members: `lane-show`, `lane-show-pin`, `lane-put-end`, `lane-pin-row`,
+`lane-pin-apart`, `lane-shown`, `lane-place`, `lane-pin-fair`.
 
-#### THE PARTS AT THE TREE'S BOUNDARIES
+#### THE PARTS' LEADS
 
-A late row put past a tree boundary (`mg-o-pb`); then the lanes under
-`laneˢ`, whose `Rel.Bd` is not yet pinned to the lane tree's `bd`; its
-pairs ordered against the pairs fair to it, as `Rest.bcorr-env` gives.
-Untried. Settled by bodies over the parts' fields, or a late row whose
-placement crosses a boundary its image does not.
+A part's `Leads` cut imaged into the merge: clear at the least merge row
+of the instant needs a row of another part ordered against the part's
+boundary. Untried past the case the part's image lies at or before the
+cut. Settled by bodies over the parts' lead-clear, or a merge row of
+another part between the image and the cut.
 
-Members: `mg-o-pb`, `mg-lane-bcorr`, `mg-put-off*`,
-`mg-outer-lead`, `mg-lane-lead`.
+Members: `mg-outer-lead`, `mg-lane-lead`.
 
-#### THE PLACEMENTS ORDERED BACK
+#### THE CONNECT'S PLACEMENTS ORDERED BACK
 
 `Inter.BCorr.to` orders placements both ways: a late row whose
 placement lies before an elaborated hang lies before its plain partner
-(`Inter.PutAfter`), as `from` orders them forward. With it a row clear
-where its placement is (`Across.put-clear`) is derived. Riskiest: the
-merge places a late or pinned outer row at its own image, which the
-source's `Corr` does not constrain (`mg-o-pa`, and `mg-o-pb` forward).
-Then the cross-part mirrors. Settled by bodies, or a put row past a
-plain hang whose placement lies before the partner.
+(`Inter.PutAfter`). Riskiest: the connect places a body's source row at
+its own image, which the source's `Corr` does not constrain. Settled by
+a body, or a put row past a plain hang whose placement lies before the
+partner.
 
-Members: `mg-o-pa`, `mg-outer-lane-put←`, `mg-lane-outer-put←`,
-`mg-lane-lane-put←`, `ct-body-src-put←`.
+Members: `ct-body-src-put←`.
 
 #### THE HANGS ACROSS CUTS
 

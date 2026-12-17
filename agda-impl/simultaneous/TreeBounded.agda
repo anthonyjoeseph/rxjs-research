@@ -66,7 +66,7 @@ open import simultaneous.TableMap using (map-bounded; tr-map→)
 open import simultaneous.TableScan using (scan-bounded; scan-of; scan-src)
 open import simultaneous.TableTake using (tr-take→; tr-take←; failed?)
 open import simultaneous.TableRows using (part-≺)
-open import simultaneous.TableEnv using (_⊕ˡ_; admits-ix; Ren; HotD; hotD; hev; hin; hbd; DenOf; den; den-ex; tab-at; den-ok; dbd; dsettles; HotsAll; w-mono; w-mono⁼; ok-mono; transfer; scope-lead; reader-lead; each; each-at; inside-by; inside-at; dnest; dH; dlo;
+open import simultaneous.TableEnv using (_⊕ˡ_; admits-ix; Ren; HotD; hotD; hev; hin; hbd; DenOf; den; den-ex; tab-at; den-ok; dbd; dsettles; HotsAll; w-mono; w-mono⁼; ok-mono; transfer; scope-lead; reader-lead; each; each-at; inside-by; inside-at; dnest; dH; dlo; dends;
   Admits; admits-at; admits-step; admits-row; den-cons; tab-func; tab-flat; tab-inv; pin-ok; after-ok; pin-after-ok)
 open import simultaneous.SpinKit using (sp→)
 open import simultaneous.Horizon using (Tag; held; past-child; under-child; module Cuts; module SpinB; module TakeB; module ConnB; module ConnBd; module RejoinB; const-bounded;
@@ -75,8 +75,9 @@ open import simultaneous.HorizonTree using (Cut; BdEnv; bodyρ; bodyU; bd)
 open import simultaneous.Placed using (module Placing)
 open import simultaneous.ListTR using (tr-at; ent)
 open import simultaneous.HorizonCc using (module CcB)
-open import simultaneous.ColdBounded using (cold-bounded; cold-placed)
-open import simultaneous.HotRows using (hot-rows-settle)
+open import simultaneous.ColdBounded using (cold-bounded; cold-placed; cold-ends)
+open import simultaneous.HotRows using (hot-rows-settle; hot-rows-ends)
+open import simultaneous.TreeEnds using (val-end; spin-ends; mark-ends; map-end; scan-end; rejoin-ends; joinj-ends; sw-sep; module TakeE; module ConnE)
 open import simultaneous.HorizonJoin using (module JoinB; module JoinP)
 open import simultaneous.CutParts using (merge-tr→; merge-tr←; cc-tr→; cc-tr←; sw-tr→; sw-tr←; ex-tr→; ex-tr←; conn-tr→; conn-tr←; defer-tr→; defer-tr←; module MarkB)
 open import simultaneous.JoinPolicy using (module ExhaustRuns)
@@ -434,10 +435,14 @@ mutual
   tree-placed : ∀ {Γ A} n (o : Obs Timeline Γ A) (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ)
               → ∀ p → Admits D p → PlacedAt ρ uρ D n o p
 
+  -- EVERY TREE'S BOUNDARIES HOLD BEFORE ITS ENDS.
+  tree-ends : ∀ {Γ A} n (o : Obs Timeline Γ A) (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ)
+            → ∀ p → Admits D p → Cuts.Ends (Cut n o ρ p) (bd n o ρ uρ (dbd D) p)
+
   listHot {X = X} n o {ρ} u D c a =
     hotD hv hx hl c a src-in (bd n o ρ u (dbd D) (c ⊕ [ ix 1 ]))
       (hot-rows-settle n o u c (tree-bounded n o ρ u D (c ⊕ [ ix 1 ]) (admits-step D a)))
-      src-lead
+      src-lead (hot-rows-ends n o u c (λ {M′} {b′} {g′} {e′} → tree-ends n o ρ u D (c ⊕ [ ix 1 ]) (admits-step D a) {M′} {b′} {g′} {e′}))
     where
       hv : ℕ → EmissionSet _
       hv = listEv n o D c
@@ -644,6 +649,55 @@ mutual
       (MarkB.bounded (p ⊕ [ ix 0 ]) (Cut n (Later.force l) ρ (p ⊕ [ ix 1 ])) (bd n (Later.force l) ρ uρ (dbd D) (p ⊕ [ ix 1 ]))
         (tree-bounded n (Later.force l) ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a))
         (λ {N} {b} {g} → defer-apart ρ uρ D n l p a (tree-placed n (Later.force l) ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a)) {N} {b} {g}))
+
+  tree-ends n       (cold c)          ρ uρ D p a = cold-ends n c ρ p
+  tree-ends n       empty             ρ uρ D p a = λ ()
+  tree-ends n       (of xs)           ρ uρ D p a = λ ()
+  tree-ends n       (map f s)         ρ uρ D p a {N} bb x = tree-ends n s ρ uρ D p a bb (map-end f (listC (3 + N) n s (ρ N) p) x)
+  tree-ends n       (scan f z s)      ρ uρ D p a {N} bb x = tree-ends n s ρ uρ D p a bb (scan-end (proj₁ (scan-of f z (listC-ok (3 + N) n s (uρ N) p)) x))
+  tree-ends n       (takeWhile i q s) ρ uρ D p a {N} bb x =
+    TakeE.ends i q (Cut n s ρ p) (bd n s ρ uρ (dbd D) p) (λ {M′} {b′} {g′} {e′} → tree-ends n s ρ uρ D p a {M′} {b′} {g′} {e′}) bb (tr-take→ i q (listC (3 + N) n s (ρ N) p) x)
+  tree-ends n (flatMap (mergeᶠ nothing) f s) ρ uρ D p a {N} bb x =
+    joinj-ends (Cut n s ρ p) (bd n s ρ uρ (dbd D) p) (λ v q → Cut n (f v) ρ q) (λ v q → bd n (f v) ρ uρ (dbd D) q) (λ _ _ → ⊤) (λ _ _ _ → ⊥)
+      (λ {M′} {b′} {g′} {e′} → tree-ends n s ρ uρ D p a {M′} {b′} {g′} {e′}) (λ {M} {q} {v} xq {b′} {g′} {e′} → tree-ends n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a xq) {M} {b′} {g′} {e′})
+      (λ {M} → val-end (tab-at n s uρ D a M)) (λ ()) bb (merge-tr→ n f s uρ p x)
+  tree-ends n (flatMap (mergeᶠ (just k)) f s) ρ uρ D p a {N} bb x =
+    CcB.ends k (Cut n s ρ p) (bd n s ρ uρ (dbd D) p) (tree-bounded n s ρ uρ D p a)
+        (λ v q → Cut n (f v) ρ q) (λ v q → bd n (f v) ρ uρ (dbd D) q) (Admits D)
+        (λ {v} {q} ad → tree-bounded n (f v) ρ uρ D q ad)
+        (λ {N} {v} {q} x → proj₂ (ent (3 + N) n (f v) (uρ N) q x))
+        (λ {N} {v} {q} l → pin-after-ok (3 + N) n (f v) {ρ N} q l)
+        (λ {N} {v} {q} l → pin-ok (3 + N) n (f v) {ρ N} q l)
+        (λ N → Hots (den D N)) (EnvB (dbd D)) p (λ N → admits-at D a N) (λ N → tab-at n s uρ D a N)
+        (λ N v q oks → tab-inv (3 + N) n (f v) (den-ex D N) (den-ok D N) (uρ N) q oks)
+        (λ {N} x → admits-row n s uρ D a x) (λ {N} {v} {q} ad x → admits-row n (f v) uρ D ad x)
+        (λ {N} {b} {g} → tree-placed n s ρ uρ D p a {N} {b} {g})
+        (λ {v} {q} ad {M} {b} {g} → tree-placed n (f v) ρ uρ D q ad {M} {b} {g})
+        (λ {N} {b} {g} env {w} → env-lead ρ uρ D a {N} {b} {g} env {w})
+      (λ {M′} {b′} {g′} {e′} → tree-ends n s ρ uρ D p a {M′} {b′} {g′} {e′}) (λ {v} {q} ad {M′} {b′} {g′} {e′} → tree-ends n (f v) ρ uρ D q ad {M′} {b′} {g′} {e′}) bb (cc-tr→ n f s uρ p k x)
+  tree-ends n (flatMap switchᶠ f s) ρ uρ D p a {N} bb x =
+    joinj-ends (Cut n s ρ p) (bd n s ρ uρ (dbd D) p) (λ v q → Cut n (f v) ρ q) (λ v q → bd n (f v) ρ uρ (dbd D) q) (λ _ _ → ⊤) (λ M → Superseded (Cut n s ρ p M))
+      (λ {M′} {b′} {g′} {e′} → tree-ends n s ρ uρ D p a {M′} {b′} {g′} {e′}) (λ {M} {q} {v} xq {b′} {g′} {e′} → tree-ends n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a xq) {M} {b′} {g′} {e′})
+      (λ {M} → val-end (tab-at n s uρ D a M)) (λ {M} {q′} {c′} {h′} → sw-sep {o = Cut n s ρ p M} {q′} {c′} {h′}) bb (sw-tr→ n f s uρ p x)
+  tree-ends n (flatMap exhaustᶠ f s) ρ uρ D p a {N} bb x =
+    joinj-ends (Cut n s ρ p) (bd n s ρ uρ (dbd D) p) (λ v q → Cut n (f v) ρ q) (λ v q → bd n (f v) ρ uρ (dbd D) q)
+      (λ M → ExhaustOn.Run (At (λ v q → Cut n (f v) ρ q M)) (Cut n s ρ p M)) (λ _ _ _ → ⊥)
+      (λ {M′} {b′} {g′} {e′} → tree-ends n s ρ uρ D p a {M′} {b′} {g′} {e′}) (λ {M} {q} {v} xq {b′} {g′} {e′} → tree-ends n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a xq) {M} {b′} {g′} {e′})
+      (λ {M} → val-end (tab-at n s uρ D a M)) (λ ()) bb (ex-tr→ n f s uρ p x)
+  tree-ends n       (connect s b)     ρ uρ D p a {N} bb x =
+    ConnE.ends p (Cut n s ρ (p ⊕ [ ix 1 ])) (Cut n b (bodyρ n s uρ p) (p ⊕ [ ix 0 ]))
+      (bd n s ρ uρ (dbd D) (p ⊕ [ ix 1 ]))
+      (bd n b (bodyρ n s uρ p) (bodyU n s uρ p) (dbd (den-cons (listHot n s uρ D p a))) (p ⊕ [ ix 0 ]))
+      (λ {M′} {b′} {g′} {e′} → tree-ends n b (bodyρ n s uρ p) (bodyU n s uρ p) (den-cons (listHot n s uρ D p a)) (p ⊕ [ ix 0 ]) (admits-body n s uρ D p a) {M′} {b′} {g′} {e′})
+      (λ {M} {c} y → ≺-≼-≺ {p} {p ⊕ [ ix 0 ]} {c} (≺-ext p []) (after-ok (3 + M) n b (p ⊕ [ ix 0 ]) y))
+      bb (conn-tr→ n s b uρ p x)
+  tree-ends n       (connected i)     ρ uρ D p a {N} bb (_ , refl , m) =
+    rejoin-ends p {h = λ M → Rows (lookup (ρ M) i)} (λ {M′} {b′} {g′} {e′} → dends D i {M′} {b′} {g′} {e′}) bb
+      (sound (rj (lookup (ρ N) i) p (listC-ok (3 + N) n (connected i) (uρ N) p)) m)
+  tree-ends zero    (defer l)         ρ uρ D p a = spin-ends p
+  tree-ends (suc n) (defer l)         ρ uρ D p a {N} bb x =
+    mark-ends (p ⊕ [ ix 0 ]) {c = Cut n (Later.force l) ρ (p ⊕ [ ix 1 ])} (λ {M′} {b′} {g′} {e′} → tree-ends n (Later.force l) ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a) {M′} {b′} {g′} {e′}) bb
+      (defer-tr→ n l uρ p x)
 
 -- A SHARED CHILD'S LANE: a connect at `c` whose source is `empty`, its
 -- end read by a blocker lane of a flatMap subscribed one label under

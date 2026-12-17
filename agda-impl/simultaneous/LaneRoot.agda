@@ -998,6 +998,10 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   len< []       = ℕ.s≤s ℕ.z≤n
   len< (_ ∷ xs) = ℕ.s≤s (len< xs)
 
+  -- A run split before a row, split before an earlier one.
+  split-at : ∀ {T : Set} (r₁ : List T) {x r₂} a {y} b → r₁ ≡ a ++ y ∷ b → r₁ ++ x ∷ r₂ ≡ a ++ y ∷ (b ++ x ∷ r₂)
+  split-at r₁ {x} {r₂} a {y} b eq = trans (cong (_++ x ∷ r₂) eq) (++-assoc a (y ∷ b) (x ∷ r₂))
+
   -- A row of the run past the drop before an opener lies before it in the run.
   before-in : ∀ rx₀ r₁ {Z e₀ r₂} → Met M (rx₀ ++ r₁ ++ (Z , e₀) ∷ r₂) → ∀ {u} → u ∈ r₁ ++ (Z , e₀) ∷ r₂ → proj₁ u ≺ Z → u ∈ r₁
   before-in rx₀ r₁ {Z} {e₀} {r₂} mx {u} ui uZ = [ (λ i → i) , past-z ]′ (∈-++⁻ r₁ ui)
@@ -1018,12 +1022,14 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   earlier : ∀ rx₀ r₁ {Z e₀ r₂} → Met M (rx₀ ++ r₁ ++ (Z , e₀) ∷ r₂) → ∀ {n} → Dry (St rx₀) n → Acc ℕ._<_ (length r₁)
           → Earlier rx₀ (r₁ ++ (Z , e₀) ∷ r₂) n Z
   earlier rx₀ r₁ {Z} {e₀} {r₂} mx {n} d (acc rs) {Z′} {e′} zi′ lt oz′ nx′ J w aE rE iE yi ey nq′ =
-    let (a , b , eq) = ∈-∃++ (before-in rx₀ r₁ mx zi′ lt)
-        eqr : r₁ ++ (Z , e₀) ∷ r₂ ≡ a ++ (Z′ , e′) ∷ (b ++ (Z , e₀) ∷ r₂)
-        eqr = trans (cong (_++ (Z , e₀) ∷ r₂) eq) (++-assoc a ((Z′ , e′) ∷ b) ((Z , e₀) ∷ r₂))
-    in end-dropped rx₀ mx zi′ oz′ nx′ J w aE rE iE yi ey nq′ d
-         (subst (λ r → Earlier rx₀ r n Z′) (sym eqr)
-           (earlier rx₀ a (subst (λ r → Met M (rx₀ ++ r)) eqr mx) d (rs (subst (λ r → length a ℕ.< length r) (sym eq) (len< a)))))
+    end-dropped rx₀ mx zi′ oz′ nx′ J w aE rE iE yi ey nq′ d
+      (subst (λ r → Earlier rx₀ r n Z′) (sym eqr)
+        (earlier rx₀ a (subst (λ r → Met M (rx₀ ++ r)) eqr mx) d (rs (subst (λ r → length a ℕ.< length r) (sym eq) (len< a)))))
+    where
+      sp = ∈-∃++ (before-in rx₀ r₁ mx zi′ lt)
+      a = proj₁ sp
+      eq = proj₂ (proj₂ sp)
+      eqr = split-at r₁ {Z , e₀} {r₂} a {Z′ , e′} (proj₁ (proj₂ sp)) eq
 
   -- A BINDER'S ROW A READER JOINS PAST THE DROP LEAVES A TRACKER HOLDING
   -- THE INSTANT THERE, which the drop rules out.
@@ -1044,11 +1050,12 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
              → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → ¬ rootOf y ≡ rootOf (sub-at xo l)
              → ¬ ExI cs′ (y ⊕ [ sub LS.J ]) → nameOf (y ⊕ [ sub LS.J ]) ≡ n
              → Σ Row λ u → u ∈ rx₀ × LaneEmit Q u (instEmit (mark begin) n)
-  lane-began rx₀ r₁ {y} mt lr d bk xo l ns nx nq with from (lane-reads xo l)
-  ... | f-root _ iy         = ⊥-elim (ns (cong (_∙ []) iy))
-  ... | f-timer w iy        = lane-timer rx₀ r₁ mt bk xo l (w-map bh-lh w) (cong (_∙ []) iy) nq
-  ... | f-hot hh _ _ hy iy  = ⊥-elim (origin-held rx₀ (subst (Met M) (++-assoc rx₀ r₁ _) mt) d bk (∈-++⁺ʳ r₁ (here refl)) (o-lane lr) hh
-                                (⊑-trans hy (⊑-snoc⁺ y)) (trans (instant-⊕ y [ sub LS.J ]) iy) nx nq)
+  lane-began rx₀ r₁ {y} mt lr d bk xo l ns nx nq =
+    from-case (λ _ iy → ⊥-elim (ns (cong (_∙ []) iy)))
+              (λ w iy → lane-timer rx₀ r₁ mt bk xo l (w-map bh-lh w) (cong (_∙ []) iy) nq)
+              (λ hh _ _ hy iy → ⊥-elim (origin-held rx₀ (subst (Met M) (++-assoc rx₀ r₁ _) mt) d bk (∈-++⁺ʳ r₁ (here refl)) (o-lane lr) hh
+                                  (⊑-trans hy (⊑-snoc⁺ y)) (trans (instant-⊕ y [ sub LS.J ]) iy) nx nq))
+              (from (lane-reads xo l))
 
   -- A QUEUED LANE NEVER SUBSCRIBES IN AN INSTANT THE OUTER'S OWN TIMER
   -- OPENS WHERE THE OUTER HAS A ROW: its chain's base lane ends in that
