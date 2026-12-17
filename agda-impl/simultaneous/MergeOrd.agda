@@ -416,6 +416,19 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     mg-after-φ : ∀ {N k e} → TR (Pd (mergeᶠ nothing) N) k e → Unpinned e → ¬ Late′ N k → c₁ ≼ φ′ N k
     mg-after-φ {N} {k} x un nl = ≺→≼ {c₁} {φ′ N k} (part-after N x (part (j→ x)) un nl)
 
+    -- A put row is a source row or a lane's: no marker is put.
+    part-put : ∀ N {k e l} → Part N k e → Put′ N k l
+             → (Σ (Ev A) λ e′ → oM N k e′ × Put′ N k l)
+             ⊎ (Σ Pos λ q → Σ A λ a → Σ (Ev B) λ e′ → oM N q (out a) × MJ.Lane N q a k e′ × Put′ N k l)
+    part-put N (pmark xo) pl                     = ⊥-elim (RO.flat xo (proj₁ (proj₂ (outer-put N (inj₂ (_ , _ , xo , refl)) pl))))
+    part-put N (psrc x₀ ne _) pl                 = inj₁ (_ , x₀ , pl)
+    part-put N (plane {q} {a} xo y ly ee) pl     = inj₂ (q , a , _ , xo , (y , ly) , pl)
+
+    mg-put-split : ∀ N {k e l} → MJ.Jc N k e → Put′ N k l
+                 → (Σ (Ev A) λ e′ → oM N k e′ × Put′ N k l)
+                 ⊎ (Σ Pos λ q → Σ A λ a → Σ (Ev B) λ e′ → oM N q (out a) × MJ.Lane N q a k e′ × Put′ N k l)
+    mg-put-split N j pl = part-put N (part j) pl
+
     ----------------------------------------------------------------------
     -- THE MERGE'S PREIMAGES: a row's image stripped to its part's.
 

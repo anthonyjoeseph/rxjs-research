@@ -80,7 +80,7 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       open MCo.Over Os Ls Lc al lk using (Q′; φ′; Late′; Put′; bk′; pb-few′; oM; oM*; LM; LM*; mg-φ-src; mg-φ-mark; src-late←; src-late→; img-mark; j*→)
         renaming (mg-val← to mc-val←)
-      open MCo.OverOrd Os Ls Lc al lk using (mg-corr; mg-after-φ; mg-in-bk)
+      open MCo.OverOrd Os Ls Lc al lk using (mg-corr; mg-after-φ; mg-in-bk; mg-put-split)
       open MCo using (mg-is-val; mg-not-val)
 
       -- THE MERGE'S HANGS: its outer's boundaries, and each running
@@ -141,9 +141,6 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                  → PA (OwnPut (oM N) (Rel.Put (Out.rel Os) N)) z z* → JP.IO.PutAfter N z z*
         -- the lane's pair at the tree's boundaries
         mg-lane-bcorr  : ∀ N {q a a*} → oM N q (out a) → oM* N (φo N q) (out a*) → JP.IL.BCorr N q a (φo N q) a*
-        mg-put-split : ∀ N {k e l} → JP.J.JoinT N k e → Put′ N k l
-                     → (Σ (Ev A) λ e′ → oM N k e′ × Put′ N k l)
-                     ⊎ (Σ Pos λ q → Σ A λ a → Σ (Ev B) λ e′ → oM N q (out a) × MergeJ.Lane oM LM N q a k e′ × Put′ N k l)
         -- a put skip's image over no boundary of the elaborated merge
         mg-put-off* : ∀ {N y l b g} → TR ((Pd (mergeᶠ nothing)) N) y skip → ¬ Late′ N y → Put′ N y l → jbd* (mergeᶠ nothing) N b g → ¬ φ′ N y ⊑ b
         -- each part's rows cut the other parts' marks alike
