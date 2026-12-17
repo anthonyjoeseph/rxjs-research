@@ -25,7 +25,6 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Unpinned; pin; _≼_; _≺_; Ev; out; skip; end; Ended; module Joining)
 open import simultaneous.LaneEndSched using (laneX; laneXt; readerR)
 open import simultaneous.MergeEach using (out-agree; end-agree)
-open import simultaneous.Readings using (instantOf)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-≼; ⊑-snoc; ⊑-refl; InvAt)
 open import denotation.Laws.BoundedInv using (first-child)
 open import simultaneous.TakeCut using (inst-⊕)
@@ -41,7 +40,7 @@ open import simultaneous.CutParts using (merge-tr→; merge-tr←)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableCorr using (Rel; Corr; nl-ev; Across; off*-mark; Stable; steady-of; LeadClear; across-of; rel-pull; rel-put-pull; Same)
+open import simultaneous.TableCorr using (Rel; Corr; nl-ev; Across; off*-mark; Stable; steady-of; across-of; rel-pull; rel-put-pull; Same)
 open import simultaneous.TableKit using (TR; Got; ends) renaming (M to Matches)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB; PA; module Sub)
 open import simultaneous.TableEnv using (Ren; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; Linked; Aligned; EnvR; maps; lw; lw*;
@@ -578,39 +577,6 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           put : ∀ {k l} → OwnPut (TR ((Pd (mergeᶠ nothing)) N)) (Put′ N) k l → JP.JPut N k l
           put ((e , x) , pl) = inj₁ ((e , merge-tr→ n f s uρ p (pd-sub {mergeᶠ nothing} {N} x)) , pl)
 
-      -- A LEADING ROW CLEARS AS ITS PARTS DO: a boundary of the merge is its
-      -- outer's or a running lane's, and the image's clearance restricts to
-      -- the image's outer and to the image value's lane.
-      ClearO ClearO* : ℕ → Pos → Set
-      ClearO  N k = ∀ {b g} → BdoM N b g → k ≺ b
-      ClearO* N k = ∀ {b g} → BdoM* N b g → k ≺ b
-
-      ClearL : ℕ → Pos → A → Pos → Set
-      ClearL N q a k = ∀ {b g} → BdLM N q a b g → k ≺ b
-
-      ClearL* : ℕ → Pos → A → Pos → Set
-      ClearL* N q a k = ∀ {b g} → BdLM* N q a b g → k ≺ b
-
-      postulate
-        mg-outer-lead : ∀ {N k e m e*} → TR ((Pd (mergeᶠ nothing)) N) k e → Unpinned e → ¬ Late′ N k
-                      → (∀ {k′ e′} → TR ((Pd (mergeᶠ nothing)) N) k′ e′ → Unpinned e′ → instantOf k′ ≡ instantOf k → k ≼ k′)
-                      → TR (Q′ N) m e* → instantOf m ≡ instantOf (φ′ N k) → ClearO* N m → ClearO N k
-        mg-lane-lead  : ∀ {N k e m e* q a a*} → TR ((Pd (mergeᶠ nothing)) N) k e → Unpinned e → ¬ Late′ N k
-                      → (∀ {k′ e′} → TR ((Pd (mergeᶠ nothing)) N) k′ e′ → Unpinned e′ → instantOf k′ ≡ instantOf k → k ≼ k′)
-                      → TR (Q′ N) m e* → instantOf m ≡ instantOf (φ′ N k)
-                      → oM N q (out a) → oM* N (val* N q) (out a*) → ClearL* N (val* N q) a* m → ClearL N q a k
-
-      mg-clear : ∀ {N k} → ClearO N k → (∀ {q a a*} → oM N q (out a) → oM* N (val* N q) (out a*) → ClearL N q a k)
-               → Cuts.Clear (λ M → TR ((Pd (mergeᶠ nothing)) M)) (jbd (mergeᶠ nothing)) N k
-      mg-clear co cl (outerB b₀)      = co b₀
-      mg-clear co cl (laneB x _ b₀ _) = cl x (each-row x) b₀
-      mg-clear co cl (laneH x _ b₀ _) = cl x (each-row x) b₀
-
-      mg-lead : LeadClear (λ N → TR ((Pd (mergeᶠ nothing)) N)) (λ N → TR (Q′ N)) φ′ Late′ (jbd (mergeᶠ nothing)) (jbd* (mergeᶠ nothing))
-      mg-lead {N} {k} {e} {m} {e*} x un nl ld mq ie cl* = mg-clear {N} {k}
-        (mg-outer-lead {N} {k} {e} {m} {e*} x un nl ld mq ie (λ b₀ → cl* (outerB b₀)))
-        (λ {q} {a} {a*} x₀ x₀* → mg-lane-lead {N} {k} {e} {m} {e*} {q} {a} {a*} x un nl ld mq ie x₀ x₀* (λ b₀ → cl* (mg-laneB* x₀* b₀)))
-
       -- THE MERGE'S ROWS SETTLE AS ITS PARTS' DO.  A row whose image lies
       -- before a shallower cut's elaborated hangs is the shallower cut's,
       -- alike: a marker or an outer row by the source's record
@@ -897,7 +863,7 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         ; put-pull = λ le x pl cl* → put-j le (j→ x) x pl cl* }
 
       mg-across : Across (λ N → TR ((Pd (mergeᶠ nothing)) N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ (jbd (mergeᶠ nothing)) (jbd* (mergeᶠ nothing))
-      mg-across = across-of mg-bcorr mg-stable mg-lead
+      mg-across = across-of mg-bcorr mg-stable
 
       mg-got : ∀ N → Got ((Pd (mergeᶠ nothing)) N)
       mg-got N = pd-got (mergeᶠ nothing) N

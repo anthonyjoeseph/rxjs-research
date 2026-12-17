@@ -31,10 +31,9 @@ import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf; rows; ends)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; listC-ok; UncutEnv)
-open import simultaneous.TableCorr using (Same; same; φ≡; nl→; put→; Rel; Corr; Across; Stable; LeadClear; across-of; module Across; Steady; steady-of)
+open import simultaneous.TableCorr using (Same; same; φ≡; nl→; put→; Rel; Corr; Across; Stable; across-of; module Across; Steady; steady-of)
 open import simultaneous.TableKit using (TR; Got)
 open import simultaneous.Horizon using (Tag; free; held; module Cuts)
-open import simultaneous.Readings using (instantOf)
 open import simultaneous.HorizonCorr using (module Inter; module Wrap; Own; OwnPut; Btw; PB; PA)
 open import denotation.Up using (up; up-⊕)
 open import simultaneous.TableEnv using (Ren; wk; got-ok; pin-ok; after-ok; pin-after-ok; Tab; Tab*; _⊕ˡ_; ⊑-⊕ˡ; Linked; linked-r*; Aligned; aligned-r*; Rest; Out; out; same-bd; EnvR; maps; lw; lw*; hot-coh; env-wk; env-wk-eq; EnvEq; Full; Coh; Admits; dbd; tab-func; tab-flat)
@@ -148,7 +147,6 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       cb-moved-q  : ∀ N {k b q} → Own (TR (P′ N)) (Late′ N) k → Rel.Bd* R N b (held q) → (Rel.φ R N k ≺ q → φ′ N k ≺ q) × (φ′ N k ≺ q → Rel.φ R N k ≺ q)
       cb-putw     : ∀ N {b b* g*} → Rel.Bd* R N b* g* → PB (OwnPut (TR (P′ N)) (Rel.Put R N)) b b* → PB (OwnPut (TR (P′ N)) (Put′ N)) b b*
       cb-stable : Stable (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ (Rel.Bd R) cb-bd*
-      cb-lead   : LeadClear (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ Late′ (Rel.Bd R) cb-bd*
 
     -- A placement before a boundary lies past the lanes' flatMap's,
     -- which it re-emits or marks: that lies before the boundary too.
@@ -191,7 +189,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       ; func = Rel.func R ; func* = tab-func n (inner op) uρ*c Dc ad₂ ; flat = Rel.flat R ; flat* = tab-flat n (inner op) uρ*c Dc ad₂
       ; pin-in = Rel.pin-in R ; pin-in* = cb-pin-in* ; got = Rel.got R ; got* = cb-got*
       ; after = Rel.after R ; after* = cb-after* ; after-φ = cb-after-φ ; pin-after* = cb-pin-after*
-      ; Bd = Rel.Bd R ; Bd* = cb-bd* ; bounded = Rel.bounded R ; bounded* = cb-bounded* ; bcorr = cb-bcorr ; across = across-of (λ N → cb-bcorr N) (cb-stable) (λ {N} → cb-lead {N}) ; steady = steady-of cb-stable ; skip-off* = cb-put-off* }
+      ; Bd = Rel.Bd R ; Bd* = cb-bd* ; bounded = Rel.bounded R ; bounded* = cb-bounded* ; bcorr = cb-bcorr ; across = across-of (λ N → cb-bcorr N) (cb-stable) ; steady = steady-of cb-stable ; skip-off* = cb-put-off* }
 
   ----------------------------------------------------------------------
   -- THE CLOSER: the combined run is the closer's connect's body, its rows
@@ -228,13 +226,6 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     postulate
       cz-keeps    : ∀ N {b b* g g*} → Rel.Bd R N b g → Rel.Bd* R N b* g* → Btw (Own (TR (P′ N)) (Late′ N)) (Rel.φ R N) b b* → cz-bd* N b* g*
       cz-only     : ∀ N {b g} → cz-bd* N b g → Σ Tag λ g₀ → Rel.Bd* R N b g₀ × (g ≡ g₀ ⊎ g ≡ free)
-      -- An instant's leading row lies before the plain hangs where a row
-      -- of the combined run's, in its image's instant, lies before the
-      -- closer's.
-      cz-lead-clear : ∀ {N k e m e*} → TR (P′ N) k e → Unpinned e → ¬ Late′ N k
-                    → (∀ {k′ e′} → TR (P′ N) k′ e′ → Unpinned e′ → instantOf k′ ≡ instantOf k → k ≼ k′)
-                    → TR (Q′ N) m e* → instantOf m ≡ instantOf (φ′ N k) → Cuts.Clear (λ N → TR (Q′ N)) cz-bd* N m
-                    → Cuts.Clear (λ N → TR (P′ N)) (Rel.Bd R) N k
 
     -- Every hang of the combined run is the closer's, partnered as it is:
     -- what lies before the closer's lies before the combined run's.
@@ -272,8 +263,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       ; Bd = Rel.Bd R ; Bd* = cz-bd* ; bounded = Rel.bounded R ; bounded* = cz-bounded* ; bcorr = cz-bcorr
       ; across = record
         { back-clear = λ {N} {N′} {k} {e} le x un nl cl* → Across.back-clear (Rel.across R) {N} {N′} {k} {e} le x un nl (cz-clear {N} {φ′ N′ k} cl*)
-        ; put-clear = λ {N} {N′} {k} {e} {l} le x pl cl* → Across.put-clear (Rel.across R) {N} {N′} {k} {e} {l} le x pl (cz-clear {N} {l} cl*)
-        ; lead-clear = λ {N} {k} {e} {m} {e*} → cz-lead-clear {N} {k} {e} {m} {e*} }
+        ; put-clear = λ {N} {N′} {k} {e} {l} le x pl cl* → Across.put-clear (Rel.across R) {N} {N′} {k} {e} {l} le x pl (cz-clear {N} {l} cl*) }
       ; steady = record
         { img = λ {N} {N′} {k} le x x′ un nl cl* → Steady.img (Rel.steady R) le x x′ un nl (cz-clear {N} {φ′ N′ k} cl*)
         ; put = λ {N} {N′} {k} {e} {e′} {l} le x x′ pl cl* → Steady.put (Rel.steady R) le x x′ pl (cz-clear {N} {l} cl*) }
@@ -337,7 +327,6 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     postulate
       sr-bcorr    : ∀ N → Inter.BCorr (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (Rel.Bd R N) (sr-bd* N)
       sr-stable : Stable (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ (Rel.Bd R) sr-bd*
-      sr-lead   : LeadClear (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ Late′ (Rel.Bd R) sr-bd*
       -- every row not late imaged at a row of the elaborated flatMap
       sr-img      : ∀ N {k} → Own (TR (P′ N)) (Late′ N) k → Σ (Ev (IE B)) (TR (Q′ N) (φ′ N k))
 
@@ -377,7 +366,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       ; flat = tab-flat n (flatMap op f s) uρ (lw env) ad ; flat* = tab-flat n (elab _ (flatMap op f s)) uρ* (lw* env) ad*
       ; pin-in = sr-pin-in ; pin-in* = sr-pin-in* ; got = sr-got ; got* = sr-got*
       ; after = sr-after ; after* = sr-after* ; after-φ = sr-after-φ ; pin-after* = sr-pin-after*
-      ; Bd = Rel.Bd R ; Bd* = sr-bd* ; bounded = sr-bounded ; bounded* = sr-bounded* ; bcorr = sr-bcorr ; across = across-of (λ N → sr-bcorr N) (sr-stable) (λ {N} → sr-lead {N}) ; steady = steady-of sr-stable ; skip-off* = sr-put-off* }
+      ; Bd = Rel.Bd R ; Bd* = sr-bd* ; bounded = sr-bounded ; bounded* = sr-bounded* ; bcorr = sr-bcorr ; across = across-of (λ N → sr-bcorr N) (sr-stable) ; steady = steady-of sr-stable ; skip-off* = sr-put-off* }
 
   -- The layers pass the core's boundaries through: the flatMap's own.
   flat-hangs : ∀ op (Os : Src) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ p p*) (lk : Linked p p*)

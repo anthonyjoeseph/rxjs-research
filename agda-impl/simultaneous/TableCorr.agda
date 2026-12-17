@@ -149,10 +149,8 @@ corr-≃ {A} {s} {s*} {φ} {Put} {Late} {L} {K} {L*} {K*} to from to* from* C = 
 
 -- THE HANGS ACROSS CUTS.  A shallower cut's plain hangs lie past a
 -- deeper cut's own row where its elaborated hangs lie past the row's
--- image (`back-clear`), or past its placement (`put-clear`); and, at one
--- cut, past an instant's leading row where they lie past any elaborated
--- row of its image's instant (`lead-clear`), a mark or pin `bcorr`
--- orders against nothing.  Each is one way: a hang past a cut's first
+-- image (`back-clear`), or past its placement (`put-clear`).  Each is
+-- one way: a hang past a cut's first
 -- may sit in a lane no deeper cut runs, where no deeper row is ordered
 -- against it, but the first hang is real and settles all before it.
 record Across {A : Set} (P : ℕ → EmissionSet A) (Q : ℕ → EmissionSet (IE A)) (φ : ℕ → Pos → Pos)
@@ -161,9 +159,6 @@ record Across {A : Set} (P : ℕ → EmissionSet A) (Q : ℕ → EmissionSet (IE
     back-clear : ∀ {N N′ k e} → N ≤ N′ → P N′ k e → Unpinned e → ¬ Late N′ k
                → Cuts.Clear Q Bd* N (φ N′ k) → Cuts.Clear P Bd N k
     put-clear  : ∀ {N N′ k e l} → N ≤ N′ → P N′ k e → Put N′ k l → Cuts.Clear Q Bd* N l → Cuts.Clear P Bd N k
-    lead-clear : ∀ {N k e m e*} → P N k e → Unpinned e → ¬ Late N k
-               → (∀ {k′ e′} → P N k′ e′ → Unpinned e′ → instantOf k′ ≡ instantOf k → k ≼ k′)
-               → Q N m e* → instantOf m ≡ instantOf (φ N k) → Cuts.Clear Q Bd* N m → Cuts.Clear P Bd N k
 
 -- A ROW IS CUT-INDEPENDENT BEFORE THE ELABORATED HANGS: a deeper cut's own
 -- row whose image lies before a shallower cut's elaborated hangs is a row
@@ -199,21 +194,14 @@ steady-of S = record
   { img = λ le _ x′ un nl cl* → proj₂ (Stable.pull S le x′ un nl cl*)
   ; put = λ le _ x′ pl cl* → proj₂ (Stable.put-pull S le x′ pl cl*) }
 
--- At one cut, a leading row clear where its instant's elaborated rows are.
-LeadClear : ∀ {A} → (ℕ → EmissionSet A) → (ℕ → EmissionSet (IE A)) → (ℕ → Pos → Pos) → (ℕ → Pos → Set) → (Bd Bd* : ℕ → Pos → Tag → Set) → Set
-LeadClear P Q φ Late Bd Bd* = ∀ {N k e m e*} → P N k e → Unpinned e → ¬ Late N k
-  → (∀ {k′ e′} → P N k′ e′ → Unpinned e′ → instantOf k′ ≡ instantOf k → k ≼ k′)
-  → Q N m e* → instantOf m ≡ instantOf (φ N k) → Cuts.Clear Q Bd* N m → Cuts.Clear P Bd N k
-
 -- The hangs across cuts, from one cut's correspondence and stability.
 across-of : ∀ {A} {P : ℕ → EmissionSet A} {Q : ℕ → EmissionSet (IE A)} {φ : ℕ → Pos → Pos}
             {Put : ℕ → Pos → Pos → Set} {Late : ℕ → Pos → Set} {Bd Bd* : ℕ → Pos → Tag → Set}
           → (∀ N → Inter.BCorr (Own (P N) (Late N)) (φ N) (OwnPut (P N) (Put N)) (Bd N) (Bd* N))
           → Stable P Q φ Put Late Bd Bd*
-          → LeadClear P Q φ Late Bd Bd*
           → Across P Q φ Put Late Bd Bd*
-across-of {P = P} {Q} {φ} {Put} {Late} {Bd} {Bd*} C S lead = record
-  { back-clear = back ; put-clear = put ; lead-clear = lead }
+across-of {P = P} {Q} {φ} {Put} {Late} {Bd} {Bd*} C S = record
+  { back-clear = back ; put-clear = put }
   where
     module I (N : ℕ) = Inter (Own (P N) (Late N)) (φ N) (OwnPut (P N) (Put N)) (Bd N) (Bd* N)
 

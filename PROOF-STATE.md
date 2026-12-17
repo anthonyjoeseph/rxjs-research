@@ -30,14 +30,14 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 Each former owes `Rest`'s fair-pair fields: its images apart, its puts
 apart from later images, its rows and puts ordered both ways against a
-pair fair to it, and fair to a subscription under one of its rows, or to a pair
+pair fair to it, a pin's connect bounding it as the elaborated pin's does, and fair to a subscription under one of its rows, or to a pair
 under a shown row and its image. A fair
 placement is tied to a linked pair at or after it (`Tied`): untried
 whether every former's puts are. Untried for the hot reader and a
 connect's old body. Settled by bodies, or a reader row whose image lies
 over another's, or a put fair to a lane with no linked pair after it.
 
-Members: `rd-img-apart`, `rd-put-img`, `rd-twin`, `rd-put-ahead`,
+Members: `rd-img-apart`, `rd-put-img`, `rd-twin`, `rd-put-ahead`, `rd-pin-fair`,
 `rd-fair-below`, `rd-fair-apart`, `rd-fair-mark`, `conn-old-below`,
 `conn-old-apart`, `conn-old-mark`.
 
@@ -50,25 +50,15 @@ child keeps that the take drops.
 
 Members: `put-clear-past`.
 
-#### THE LANE THROUGH `laneˢ`
+#### THE ROOT'S LEADING ROW
 
-What `laneˢ` shows of a joiner's elaborated lane: each live row under
-the reader's label, a pin one label down, an end where `laneDone` ends
-the take, nothing else; a lane's pin bounds a pair fair to the lane.
-Untried. Settled by bodies over the share, reader, scan and take.
+A closed program's instant-leading row is clear where an elaborated row
+of its image's instant is. False below the root (a reader's pre-subscription
+boundaries). Open: whether a cold hung mid-instant, absent from the cut,
+can lie before the cut's leading row. Settled by a tree-level body, or such
+a cold.
 
-Members: `lane-show`, `lane-show-pin`, `lane-put-end`, `lane-pin-row`,
-`lane-pin-apart`, `lane-shown`, `lane-place`, `lane-pin-fair`.
-
-#### THE PARTS' LEADS
-
-A part's `Leads` cut imaged into the merge: clear at the least merge row
-of the instant needs a row of another part ordered against the part's
-boundary. Untried past the case the part's image lies at or before the
-cut. Settled by bodies over the parts' lead-clear, or a merge row of
-another part between the image and the cut.
-
-Members: `mg-outer-lead`, `mg-lane-lead`.
+Members: `root-lead`.
 
 #### THE CONNECT'S PLACEMENTS ORDERED BACK
 
@@ -88,12 +78,10 @@ one cut's `bcorr` and `TableCorr.Stable`: an own row whose image lies
 before a shallower cut's elaborated hangs is in that cut, on the same
 image; a late row whose placement does is in that cut, placed there.
 Untried. Settled by bodies, or a deeper row before the elaborated hangs
-whose shallower image or placement moved. Leading rows stay per former.
+whose shallower image or placement moved.
 
 Members: `cc-stable`, `sw-stable`, `ex-stable`, `cold-pull`, `defer-stable`, `rd-stable`,
-`cb-stable`, `sr-stable`, `ct-stable`, `cc-lead`, `sw-lead`, `ex-lead`,
-`cold-lead`, `defer-lead`, `rd-lead`, `cb-lead`, `sr-lead`, `ct-lead`,
-`cz-lead-clear`, `take-steady`.
+`cb-stable`, `sr-stable`, `ct-stable`, `take-steady`.
 
 #### THE ROOT'S LEAVES
 
@@ -119,8 +107,11 @@ Members: `ct-src-out`, `ct-src-held`.
 #### THE JOINS' HANGS
 
 Each core's pair with the plain flatMap's: the merge's is
-`JoinPair`'s over its parts' and cross-part leaves; the others copy it,
-over `cc-bd`, `sw-bd`, `ex-bd`. Settled by bodies.
+`JoinPair`'s over its parts' and cross-part leaves. `JoinPair`'s lane
+obligations range over every value's lane, all its rows; the exhaust's
+unrun lanes and the switch's rows past a cut are no join rows. Open:
+whether `JoinPair` over the running, uncut lanes, the joiner's rows
+carried there by `JoinCong`, suffices. Settled by bodies.
 
 Members: `cc-bcorr`, `sw-bcorr`, `ex-bcorr`.
 
@@ -185,20 +176,27 @@ Members: `flatmap-order`.
 
 #### THE SWITCH
 
-The switch's record is the merge's map over every value's lane. Untried:
-a cut lane's rows unshown alike, its pins kept alike, its end shown at
-the same `done`. Settled by bodies, or a lane cut at one side's row only.
+The switch's record is the merge's map over every value's lane, its
+running lanes' rows through `lane-corr`. Untried: a cut lane's rows
+unshown alike, its pins kept alike, its end shown at the same `done`.
+Settled by bodies, or a lane cut at one side's row only.
 
-Members: `sw-corr`, `sw-in-bk`, `sw-after-φ`, `sw-img`.
+Members: `sw-row-val`, `sw-row-step`, `sw-row-oend`, `sw-row-opass`,
+`sw-row-lane`, `sw-row-lend`, `sw-row-lpass`, `sw-late-put`, `sw-pin→`,
+`sw-put-before`, `sw-pin-before`, `sw-shown←`, `sw-reach`, `sw-mono`,
+`sw-inst`, `sw-home`, `sw-in-bk`, `sw-after-φ`, `sw-img`.
 
 #### THE EXHAUST
 
 The exhaust's record is the merge's map over the lanes the plain
-exhaust runs. Untried: the elaborated exhaust runs the same lanes,
-though its lanes end at their end images. Settled by bodies, or a value
-run on one side only.
+exhaust runs, its running lanes' rows through `lane-corr`. Untried: the
+elaborated exhaust runs the same lanes, though its lanes end at their
+end images. Settled by bodies, or a value run on one side only.
 
-Members: `ex-corr`, `ex-in-bk`, `ex-after-φ`, `ex-img`.
+Members: `ex-row-val`, `ex-row-step`, `ex-row-oend`, `ex-row-opass`,
+`ex-row-lane`, `ex-row-lend`, `ex-row-lpass`, `ex-late-put`, `ex-pin→`,
+`ex-put-before`, `ex-pin-before`, `ex-shown←`, `ex-reach`, `ex-mono`,
+`ex-inst`, `ex-home`, `ex-in-bk`, `ex-after-φ`, `ex-img`.
 
 #### THE BOUNDED MERGE
 
@@ -207,7 +205,9 @@ a queued lane's record had from the lane it waited on, at its end, and
 subscribed under that end's image (probed). Untried:
 its fields, the queue's state a run's. Settled by bodies.
 
-Members: `cc-corr`, `cc-in-bk`, `cc-after-φ`, `cc-img`.
+Members: `cc-row→`, `cc-late-put`, `cc-pin→`, `cc-put-before`,
+`cc-pin-before`, `cc-shown←`, `cc-reach`, `cc-mono`, `cc-inst`,
+`cc-home`, `cc-in-bk`, `cc-after-φ`, `cc-img`.
 
 #### THE CLOSER AND THE SHARE
 

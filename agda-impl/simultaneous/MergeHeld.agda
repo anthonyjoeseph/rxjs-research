@@ -184,6 +184,10 @@ module MergeHeld {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
     open Tabs (mergeᶠ nothing) Lns public
 
+    -- The lane a value runs, whichever joiner runs it.
+    RC : ∀ N {q a} → TR (S N) q (out a) → LaneRec N
+    RC N {q} {a} xo = valRec N (valAt q a (proj₁ (mg-valAt N xo)))
+
     -- A position no lane holds a row at.
     unheld : ∀ N {y} → (∀ (v : ValAt N) {e} → TR (Tab n (f (ValAt.a v)) ρ (ValAt.q v ⊕ [ ix 1 ]) N) y e → ⊥) → holder (Lns N) y ≡ nothing
     unheld N {y} none = trans (lastWith-map (λ R → rowAt (LaneRec.tab R) y) (valRec N) (valsAt N))

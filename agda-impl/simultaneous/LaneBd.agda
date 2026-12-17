@@ -44,11 +44,11 @@ open import simultaneous.TreeBounded using (tree-placed; tree-ends; env-lead)
 open import simultaneous.TableEnv using (Ren; Tab; Tab*; EnvR; lw; lw*; Admits; DenOf; den; den-ex; unended; den-cons; admits-ix; dbd;
   SameBd; sameBd; _⊕ˡ_)
 open import simultaneous.TableRows using (⊕ˡ-⊕; part-≺)
-open import simultaneous.LaneEndSched using (laneL; laneX; raw-in; tr-in)
+open import simultaneous.LaneEndSched using (laneL; laneX; raw-in; tr-in; tr-out)
 open import simultaneous.LaneEnd using (toRow; fromRow; module Lane)
 open import simultaneous.ElabUndone using (Undone; elab-undone)
 open import denotation.Laws.Cut using (capprox)
-open import simultaneous.ShareCut using (tr-out; module ShareCut)
+open import simultaneous.ShareCut using (module ShareCut)
 open import simultaneous.TableFlat using (module Flat)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; laneˢ; laneSrc; shareˢ; counted; framed; piece; blockˢ; undone)
@@ -268,11 +268,18 @@ module LaneBd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       ... | on-out at-out , _     = inj₂ refl
       ... | on-out (on-out ()) , _
 
+      c₀-eq : (st ⊕ [ ix 0 ]) ⊕ [ ix 1 ] ≡ c₀
+      c₀-eq = refl
+
+      part-at : ∀ {N q k b g} → (q ≡ st ⊕ [ ix 0 ] × k ≡ lanePart) ⊎ k ≡ burstPart
+              → bd n (shareˢ (x k) (counted (framed k))) ρ*c uρ*c (dbd Dc) (q ⊕ [ ix 1 ]) N b g → ElabBd N b g
+      part-at {N} {b = b} {g} (inj₁ (refl , refl)) y =
+        share-bd (subst (λ c → bd n (shareˢ (x lanePart) (counted (framed lanePart))) ρ*c uρ*c (dbd Dc) c N b g) c₀-eq y)
+      part-at (inj₂ refl) y = ⊥-elim (burst-bd y)
+
       part-bd : ∀ {N q k b g} → Cut n (of (lanePart ∷ burstPart ∷ [])) ρ*c st N q (out k)
               → bd n (shareˢ (x k) (counted (framed k))) ρ*c uρ*c (dbd Dc) (q ⊕ [ ix 1 ]) N b g → ElabBd N b g
-      part-bd {N} {q} {k} xq y with part-val {N} {q} {k} xq
-      ... | inj₁ (refl , refl) = share-bd y
-      ... | inj₂ refl          = ⊥-elim (burst-bd y)
+      part-bd {N} {q} {k} xq y = part-at (part-val {N} {q} {k} xq) y
 
       -- A BOUNDARY OF `laneˢ` IS AN ELABORATED ONE.
       lane-bd→ : ∀ {N b g} → bd n (laneˢ x) ρ*c uρ*c (dbd Dc) st N b g → ElabBd N b g

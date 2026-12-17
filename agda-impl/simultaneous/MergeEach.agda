@@ -357,11 +357,11 @@ module MergeEach {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       sh-live : ∀ {N h e} → (h , e) ∈ rows (sh-tab N) → Live (S* N) h
       sh-live {N} hm y = properAt-le (Tb.ends (rows (shL N))) (rows (shL N)) hm (ends⁺ (sh-kept (sh-end y)))
 
-      -- A row the shared hot keeps, but its end, is in `each`'s instant
-      -- or a live row's of the image.
-      sh-work⁻ : ∀ {N h e} → (h , e) ∈ rows (sh-tab N) → Work e
+      -- A row the shared hot keeps is in `each`'s instant or a live row's
+      -- of the image.
+      sh-inst⁻ : ∀ {N h e} → (h , e) ∈ rows (sh-tab N)
                → instantOf h ≡ instantOf c₁ ⊎ Σ Pos λ l → Σ (Ev (IE A)) λ e′ → S* N l e′ × Live (S* N) l × instantOf l ≡ instantOf h
-      sh-work⁻ {N} hm w with SS.share-work⁻ N (sound (shE N) (sh-kept hm)) w
+      sh-inst⁻ {N} hm with SS.share-inst⁻ N (sound (shE N) (sh-kept hm))
       ... | inj₁ ih = inj₁ (trans ih (sym ic₁p))
       ... | inj₂ (_ , _ , r , _ , _ , inj₁ (refl , refl)) = inj₂ (_ , _ , img-tr r , sh-live hm , refl)
       ... | inj₂ (c₀ , _ , r , _ , ie , inj₂ refl)       = inj₂ (c₀ , end , img-tr r , end-live N (img-tr r) , ie)
@@ -474,16 +474,10 @@ module MergeEach {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     hot-at : ∀ N {q e i} → Hot N q e → instantOf q ≡ i → EachAt N i
     hot-at N (_ , refl , qm) ie = rj (rejoin-inv c₁ (sh-tab N) qm) ie
       where
-        work : ∀ {h e₀ i} → (h , e₀) ∈ rows (sh-tab N) → Work e₀ → instantOf h ≡ i → EachAt N i
-        work hm w ie with sh-work⁻ hm w
+        sh : ∀ {h e₀ i} → (h , e₀) ∈ rows (sh-tab N) → instantOf h ≡ i → EachAt N i
+        sh hm ie with sh-inst⁻ hm
         ... | inj₁ ih                    = inj₁ (trans (sym ie) ih)
         ... | inj₂ (l , e′ , y , lv , il) = inj₂ (l , e′ , y , lv , trans il ie)
-
-        sh : ∀ {h e₀ i} → (h , e₀) ∈ rows (sh-tab N) → instantOf h ≡ i → EachAt N i
-        sh {e₀ = end}   hm ie = inj₂ (_ , end , sh-end⁻ hm , end-live N (sh-end⁻ hm) , ie)
-        sh {e₀ = out _} hm ie = work hm tt ie
-        sh {e₀ = skip}  hm ie = work hm tt ie
-        sh {e₀ = pin _} hm ie = work hm tt ie
 
         rj : ∀ {q e i} → RjRow c₁ (sh-tab N) q e → instantOf q ≡ i → EachAt N i
         rj (inj₁ (h , _ , hm , _ , refl , _)) ie = sh hm (trans (sym (inst-⊕ h [ sub c₁ ])) ie)

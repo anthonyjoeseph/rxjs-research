@@ -20,32 +20,23 @@ open import Relation.Nullary using (¬_)
 open import Tree using (Obs; of)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; DenEnv; out; end; enter; at-out; on-out; _≺_; module Values; module Bounded)
+open import denotation.EmissionSet using (EmissionSet; out; end; enter; at-out; on-out; _≺_; module Values; module Bounded)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≼-refl; ≺-≼-≺)
 open import denotation.Laws.Nth using (module Nths)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Cut using (capprox)
 import quickcheck.Tabled as Tb
-open import quickcheck.Tabled.Exact using (EnvRel)
-open import quickcheck.Tabled.Exact.Base using (complete)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Listing using (listC; listC-ok; listC-exact; UncutEnv)
-open import simultaneous.TableKit using (TR)
+open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.HorizonTree using (BdEnv; bd; Cut)
 open import simultaneous.HorizonJoin using (module CcJ; module JoinBd)
 open JoinBd using (outerB; laneB; laneH)
 open import simultaneous.Horizon using (free; held)
 open import simultaneous.ListTR using (ent)
 open import simultaneous.TableEnv using (DenOf; Admits; den-ex)
-open import simultaneous.LaneEndSched using (tr-in; module Share)
+open import simultaneous.LaneEndSched using (tr-in; tr-out; module Share)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (blockˢ)
-
--- A row is listed.
-tr-out : ∀ {Γ X} K n (o : Obs Timeline Γ X) {ρL : All Tb.Listed Γ} {ρD : DenEnv Γ} → EnvRel ρL ρD → UncutEnv ρL
-       → ∀ p {k e} → enter (capprox K n o ρD) p k e → TR (listC K n o ρL p) k e
-tr-out K n o ex u p x with listC-ok K n o u p
-... | l , eq , ul = l , eq , complete (listC-exact K n o ex p eq ul) x
 
 module ShareCut {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ) B) (fb : F true ≡ blockˢ)
   {ρ : ℕ → All Tb.Listed Θ} (u : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) (c : Pos) (ac : Admits D c) (N : ℕ) where

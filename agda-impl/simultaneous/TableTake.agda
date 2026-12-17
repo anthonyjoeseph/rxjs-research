@@ -17,7 +17,6 @@ open import Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈
 open import Data.List.Relation.Unary.Any using (any?)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; _≤_)
-open import Data.Nat.Properties using (≤-refl)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (tt)
@@ -28,18 +27,18 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; _<ᵖ_; ix; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; _≺_; _≼_; module TakeWhile)
-open import denotation.Laws.Modulus using (≼-refl; ≼-trans; ≺→≼; ≺-ext; ≺-trans; ≺-irrefl; ≺-≼-≺; ≼-≺-≺; ≼-or-≻; upto)
+open import denotation.Laws.Modulus using (≼-refl; ≼-trans; ≺→≼; ≺-ext; ≺-trans; ≼-≺-≺; ≼-or-≻; upto)
 open import denotation.Laws.Worlds using (⊕-injˡ; ⊕-injʳ; _⊑_)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows; bind; takeRows)
 open import quickcheck.Tabled.Exact.Base using (Exact)
 open import quickcheck.Tabled.Exact using (module TakeX)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Readings using (parent; parent-snoc; instantOf)
+open import simultaneous.Readings using (parent; parent-snoc)
 open import simultaneous.TableCorr using (Corr; Rel; module Rel; Across; module Across; Steady; Same; same; φ≡; nl→; put→; corr-≃; keys; in-keys)
 open import simultaneous.TableKit using (TR; got-bind)
 open import simultaneous.TakeKit using (Run; Lab; lab; module Take)
-open import simultaneous.TakeCut using (module TakeCut; inst-⊕)
+open import simultaneous.TakeCut using (module TakeCut)
 open import simultaneous.Horizon using (module Cuts; module TakeB; module TakeBd; bounded-≃; past-child)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 
@@ -325,33 +324,6 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
   put-clear′ {N} {N′} {k} {e} le x (_ , inj₁ nFk , inj₂ (y , pl , _ , refl)) cl* =
     only {N} {k} (lift {N} {N′} {y} {k} le (up {N} {y} cl*) (λ _ → Across.put-clear R.across {N} {N′} {k} {e} {y} le (Src.src i q (TR (P N′)) (from x) nFk) pl) nFk)
 
-  -- A row no failure precedes leads its instant in the child as in the take.
-  leads-kept : ∀ {N k} → ¬ K.W.Failed N k → (∀ {k′ e′} → TR (P′ N) k′ e′ → Unpinned e′ → instantOf k′ ≡ instantOf k → k ≼ k′)
-             → ∀ {k′ e′} → TR (P N) k′ e′ → Unpinned e′ → instantOf k′ ≡ instantOf k → k ≼ k′
-  leads-kept {N} {k} nFk ld {k′} x′ un′ ie with ≼-or-≻ k k′
-  ... | inj₁ le = le
-  ... | inj₂ lt = ⊥-elim (≺-irrefl {k′} (≺-≼-≺ {k′} {k} {k′} lt
-        (ld (to (K.O.keep-row N x′ (λ F → nFk (K.O.failed-≼ N (≺→≼ {k′} {k} lt) F)) (K.O.nofail< N nFk lt))) un′ ie)))
-
-  -- The first failing value leads its instant if a row under it does.
-  leads-made : ∀ {N o l} → ¬ K.W.Failed N o → (∀ {k′ e′} → TR (P′ N) k′ e′ → Unpinned e′ → instantOf k′ ≡ instantOf (o ⊕ [ l ]) → (o ⊕ [ l ]) ≼ k′)
-             → ∀ {k′ e′} → TR (P N) k′ e′ → Unpinned e′ → instantOf k′ ≡ instantOf o → o ≼ k′
-  leads-made {N} {o} {l} nFo ld {k′} x′ un′ ie with ≼-or-≻ o k′
-  ... | inj₁ le = le
-  ... | inj₂ lt = ⊥-elim (≺-irrefl {k′} (≺-trans {k′} {o} {k′} lt (≺-≼-≺ {o} {o ⊕ [ l ]} {k′} (≺-ext o [])
-        (ld (to (K.O.keep-row N x′ (λ F → nFo (K.O.failed-≼ N (≺→≼ {k′} {o} lt) F)) (K.O.nofail< N nFo lt))) un′ (trans ie (sym (inst-⊕ o [ l ])))))))
-
-  lead-clear′ : ∀ {N k e m e*} → TR (P′ N) k e → Unpinned e → ¬ K.Late′ N k
-              → (∀ {k′ e′} → TR (P′ N) k′ e′ → Unpinned e′ → instantOf k′ ≡ instantOf k → k ≼ k′)
-              → TR (Q′ N) m e* → instantOf m ≡ instantOf (φ′ N k) → TB*.Clear′ N m → TB.Clear′ N k
-  lead-clear′ {N} {k} {e} {m} {e*} x un nl ld y ie cl* with K.O.kind N (from x) un
-  ... | K.O.kept xk nFk _ =
-    only {N} {k} (lift {N} {N} {m} {k} ≤-refl cl* (λ nFm → Across.lead-clear R.across {N} {k} {e} {m} {e*} xk un (K.nl-kept N xk nl) (leads-kept {N} {k} nFk (λ {k′} {e′} → ld {k′} {e′}))
-      (Src.src i (passes q) (TR (Q N)) (from* y) nFm) (trans ie (cong instantOf (old N xk)))) nFk)
-  ... | K.O.made {o} xo nk nFo (l , refl , md) =
-    only {N} {o ⊕ [ l ]} (made-clear {N} {N} {o} {l} ≤-refl xo (lift {N} {N} {m} {o} ≤-refl cl* (λ nFm → Across.lead-clear R.across {N} {o} {_} {m} {e*} xo tt (K.nl-out N xo) (leads-made {N} {o} {l} nFo (λ {k′} {e′} → ld {k′} {e′}))
-      (Src.src i (passes q) (TR (Q N)) (from* y) nFm) (trans ie (trans (cong instantOf (new N xo nk (Tp.made-lab md))) (inst-⊕ (R.φ N o) [ l ])))) nFo))
-
   -- A row kept at two cuts is imaged alike before the elaborated take's
   -- kept hangs, and placed alike before them.
   postulate
@@ -360,8 +332,7 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
   take-across : Across (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ K.Put′ K.Late′ TB.Bd′ TB*.Bd′
   take-across = record
     { back-clear = λ {N} {N′} {k} {e} → back-clear′ {N} {N′} {k} {e}
-    ; put-clear  = λ {N} {N′} {k} {e} {l} → put-clear′ {N} {N′} {k} {e} {l}
-    ; lead-clear = λ {N} {k} {e} {m} {e*} → lead-clear′ {N} {k} {e} {m} {e*} }
+    ; put-clear  = λ {N} {N′} {k} {e} {l} → put-clear′ {N} {N′} {k} {e} {l} }
 
   -- A take's put skip is a kept one, put where the child put it or under
   -- the failing value there; it lies where the child's does, and a kept
