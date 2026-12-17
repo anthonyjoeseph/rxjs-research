@@ -43,7 +43,7 @@ open import Relation.Nullary using (¬_)
 open import Tree using (Obs; connected)
 open import denotation.Position using (Pos; Label; Instant; _∙_; root; _≟ᵖ_; _⊕_; frame; cascade; inside; ix; sub)
 open import denotation.Events using (Timeline; fresh; <ᵖ-split)
-open import denotation.EmissionSet using (EmissionSet; Ev; Unpinned; _≺_; _≼_; pin; out; skip; DenEnv; enter)
+open import denotation.EmissionSet using (EmissionSet; Ev; Unpinned; _≺_; _≼_; pin; out; DenEnv; enter)
 import denotation.EmissionSet as ES
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≺-absurd; ≼-or-≻; ≼-false; ≼-split)
 open import denotation.Laws.Worlds using (_⊑_; ⊕-assoc; ⊕-identityʳ; ⊑-refl; ⊑-trans; ⊑-snoc⁺; ⊑-snoc; Ok; InvAt; GoodEnv; Hots; Lawful; ok-step; W;
@@ -676,7 +676,8 @@ EnvCut {_ ∷ Γ} Ψ ρ N z z* =
 -- ANOTHER PART'S ROWS, as a join holds them: two rows' images neither
 -- over the other (`apart`), a put on a later row's image or apart from
 -- it (`put-apart`); every row and put ordered against a pair fair to the
--- stream (`twin`, `put-ahead`); and its rows and puts fair to a
+-- stream (`twin`, `put-ahead`), a pin's connect too, as its elaborated
+-- pin's (`pin-fair`); and its rows and puts fair to a
 -- subscription under one of its shown rows (`fair-below`), or to one
 -- fair to it (`fair-apart`).  A join's lane subscribes under its
 -- source's value, so the source's other rows are fair to the lane, and
@@ -698,10 +699,12 @@ record Rest {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {P : ℕ → M
                                    (λ z z* → EnvCut Ψ ρ N z z* × BdFair Ψ ρ N p p* (TR (P N)) (Rel.φ R N) (Rel.Late R N) z z*)
     apart      : ∀ N {k k′ e e′} → TR (P N) k e → TR (P N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Rel.Late R N k → ¬ Rel.Late R N k′ → ¬ k ≡ k′
                → ¬ Rel.φ R N k ⊑ Rel.φ R N k′
-    put-apart  : ∀ N {k l k′ e′} → TR (P N) k skip → Rel.Put R N k l → TR (P N) k′ e′ → Unpinned e′ → ¬ Rel.Late R N k′ → k ≺ k′
+    put-apart  : ∀ N {k e l k′ e′} → TR (P N) k e → Rel.Put R N k l → TR (P N) k′ e′ → Unpinned e′ → ¬ Rel.Late R N k′ → k ≺ k′
                → ¬ l ⊑ Rel.φ R N k′ ⊎ l ≡ Rel.φ R N k′
     twin       : ∀ N {b u u*} → Fair Ψ ρ N p p* b u u* → ∀ {k e} → TR (P N) k e → Unpinned e → ¬ Rel.Late R N k → Order b u u* k (Rel.φ R N k)
     put-ahead  : ∀ N {u u*} → Fair Ψ ρ N p p* true u u* → ∀ {k e l} → TR (P N) k e → Rel.Put R N k l → Ahead k l u u*
+    pin-fair   : ∀ N {u u*} → Fair Ψ ρ N p p* true u u* → ∀ {k r l p′} → TR (P N) k (pin r) → Rel.Put R N k l → TR (Q N) l (pin p′)
+               → u* ≺ p′ → u ≺ r
     fair-below : ∀ N {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Rel.Late R N y
                → Parts Ψ ρ R N (y ⊕ˡ (l ∷ ls)) (Rel.φ R N y ⊕ˡ (l* ∷ ls*)) (λ k → ¬ k ≡ y)
     fair-apart : ∀ N {w w*} → Fair Ψ ρ N p p* true w w* → Parts Ψ ρ R N w w* (λ _ → ⊤)

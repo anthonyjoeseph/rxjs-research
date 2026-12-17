@@ -212,6 +212,17 @@ opaque
 Every listing an environment holds, opaque. Restating at one module, `INLINE`, a shared
 application: no help. Measured: `rel′` 15.7 s → 0.2 s, `merge-core` 16.9 s → 0.5 s.
 
+```agda
+lane-gen (λ k → shareˢ (x k) …) part-in   -- generic in g, cheap alone; at the λ: 52 s
+merge-v … (backR K n M (λ k → shareˢ …) …)  -- capprox meets capprox: both whnf'd into Den
+```
+```agda
+opaque  Sh′ k = shareˢ (x k) … ; sh-eq k : Sh′ k ≡ shareˢ … ; M-eq : M ≡ flatMap … Sh′ …
+lane-gen Sh′ part-in ; backR K n M Sh′ … M-eq …   -- `subst` by sh-eq/M-eq under the Obs, never the Den
+```
+Equate programs at `Obs`, where constructors compare cheaply; `capprox` only ever meets
+its own spelling. Measured: `lane-at` 42 s, `ended-fail` 43 s → under 2 s each.
+
 ### An unsigned `where` tuple guesses its Σ family
 
 ```agda

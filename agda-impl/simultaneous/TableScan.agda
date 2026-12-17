@@ -553,10 +553,7 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
         (λ { ((_ , x) , pl) → row-of f z (tr-scan→ f z (P N) x) , pl }) (R.bcorr N)
     ; across = record
       { back-clear = λ {N} {N′} le x un nl cl* → let (_ , x₀ , u₀) = At.back-row N′ x un in Across.back-clear R.across le x₀ u₀ nl cl*
-      ; put-clear = λ {N} {N′} le x pl cl* → Across.put-clear R.across le (proj₂ (row-of f z (tr-scan→ f z (P N′) x))) pl cl*
-      ; lead-clear = λ {N} x un nl ld y ie cl* → let (_ , x₀ , u₀) = At.back-row N x un in
-          Across.lead-clear R.across x₀ u₀ nl (λ x′ un′ ie′ → let (_ , x″ , u″) = At.fwd-row N x′ un′ in ld x″ u″ ie′)
-            (proj₂ (At.row-of* N (proj₁ (proj₂ (q′→ {N} y))))) ie cl* }
+      ; put-clear = λ {N} {N′} {k} {e} {l} le x pl cl* → Across.put-clear R.across {N} {N′} {k} {_} {l} le (proj₂ (row-of f z (tr-scan→ f z (P N′) x))) pl cl* }
     ; steady = record
       { img = λ {N} {N′} le x x′ un nl cl* → let (_ , x₀′ , u₀) = At.back-row N′ x′ un in
           Steady.img R.steady le (proj₂ (row-of f z (tr-scan→ f z (P N) x))) x₀′ u₀ nl cl*

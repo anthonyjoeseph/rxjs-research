@@ -44,7 +44,7 @@ open import quickcheck.Tabled.Exact.Base using (Exact)
 open import quickcheck.Tabled.Exact using (proper-exact)
 open import simultaneous.SObs using (lone; ext; module Elaborate)
 open import simultaneous.Listing using (listC-ok; listC-exact; UncutEnv)
-open import simultaneous.TableCorr using (Rel; Stable; LeadClear; across-of; steady-of; Same; same; φ≡; nl→; put→; Corr; keys; in-keys)
+open import simultaneous.TableCorr using (Rel; Stable; across-of; steady-of; Same; same; φ≡; nl→; put→; Corr; keys; in-keys)
 open import simultaneous.TableKit using (Rows; TR; Got)
 open import simultaneous.Horizon using (Tag; module Cuts; module RejoinB; bounded-≃; module ConnBd)
 open import simultaneous.HorizonJoin using (module JoinBd)
@@ -393,7 +393,6 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
     rd-bcorr-env : ∀ N → Inter.BCorrX (Own (TR (P N)) (Lateᵣ N)) (φᵣ N) (OwnPut (TR (P N)) (Putᵣ N)) (Rel.Bd R₀ N) (rd-bd* N)
                                       (λ z z* → EnvCut (Ψ′ Rs) ρ′ N z z* × BdFair (Ψ′ Rs) ρ′ N q q* (TR (P N)) (φᵣ N) (Lateᵣ N) z z*)
     rd-stable : Stable (λ N → TR (P N)) (λ N → TR (Q N)) φᵣ Putᵣ Lateᵣ (Rel.Bd R₀) rd-bd*
-    rd-lead   : LeadClear (λ N → TR (P N)) (λ N → TR (Q N)) φᵣ Lateᵣ (Rel.Bd R₀) rd-bd*
 
   -- The elaborated reader hangs where its hot does, the hot where the
   -- annotation's source does, which is the elaborated source.
@@ -449,7 +448,7 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
     ; func = Gen.rd-func ad ad* ; func* = Gen.rd-func* ad ad* ; flat = Gen.rd-flat ad ad* ; flat* = Gen.rd-flat* ad ad*
     ; pin-in = rd-pin-in ; pin-in* = rd-pin-in* ; got = rd-got ; got* = rd-got*
     ; after = rd-after ; after* = rd-after* ; after-φ = rd-after-φ al ; pin-after* = rd-pin-after*
-    ; Bd = Rel.Bd R₀ ; Bd* = rd-bd* ; bounded = rd-bounded ; bounded* = rd-bounded* ad* ; bcorr = rd-bcorr ; across = across-of (λ N → rd-bcorr N) (rd-stable) (λ {N} → rd-lead {N}) ; steady = steady-of rd-stable ; skip-off* = rd-put-off* ad }
+    ; Bd = Rel.Bd R₀ ; Bd* = rd-bd* ; bounded = rd-bounded ; bounded* = rd-bounded* ad* ; bcorr = rd-bcorr ; across = across-of (λ N → rd-bcorr N) (rd-stable) ; steady = steady-of rd-stable ; skip-off* = rd-put-off* ad }
 
   -- THE READER'S ORDER FACTS: each row linked to its image; each shown
   -- row cutting every hot alike with it, and the reader's own rows of
@@ -477,12 +476,15 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
                   → ∀ N {k k′ e e′} → TR (P N) k e → TR (P N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Lateᵣ N k → ¬ Lateᵣ N k′ → ¬ k ≡ k′
                   → ¬ φᵣ N k ⊑ φᵣ N k′
     rd-put-img    : Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ q q* → Linked q q*
-                  → ∀ N {k l k′ e′} → TR (P N) k skip → Putᵣ N k l → TR (P N) k′ e′ → Unpinned e′ → ¬ Lateᵣ N k′ → k ≺ k′
+                  → ∀ N {k e l k′ e′} → TR (P N) k e → Putᵣ N k l → TR (P N) k′ e′ → Unpinned e′ → ¬ Lateᵣ N k′ → k ≺ k′
                   → ¬ l ⊑ φᵣ N k′ ⊎ l ≡ φᵣ N k′
     rd-twin       : Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ q q* → Linked q q*
                   → ∀ N {b u u*} → Fair (Ψ′ Rs) ρ′ N q q* b u u* → ∀ {k e} → TR (P N) k e → Unpinned e → ¬ Lateᵣ N k → Order b u u* k (φᵣ N k)
     rd-put-ahead  : Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ q q* → Linked q q*
                   → ∀ N {u u*} → Fair (Ψ′ Rs) ρ′ N q q* true u u* → ∀ {k e l} → TR (P N) k e → Putᵣ N k l → Ahead k l u u*
+    rd-pin-fair   : Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ q q* → Linked q q*
+                  → ∀ N {u u*} → Fair (Ψ′ Rs) ρ′ N q q* true u u* → ∀ {k r l p′} → TR (P N) k (pin r) → Putᵣ N k l → TR (Q N) l (pin p′)
+                  → u* ≺ p′ → u ≺ r
     rd-fair-below : ∀ (ad : Admits D′ q) (ad* : Admits D*′ q*) (al : Aligned (Ψ′ Rs) ρ′ q q*) → Linked q q*
                   → ∀ N {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Lateᵣ N y
                   → Parts (Ψ′ Rs) ρ′ (rel′ ad ad* al) N (y ⊕ˡ (l ∷ ls)) (φᵣ N y ⊕ˡ (l* ∷ ls*)) (λ k → ¬ k ≡ y)
@@ -506,7 +508,7 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
     { linked = rd-linked ad ad* al lk ; cuts = rd-cuts ad ad* al lk ; self = rd-self ad ad* al lk
     ; self-at = rd-self-at ; self-flat = rd-self-flat ad ; seen = rd-seen ad ad* al lk ; bcorr-env = rd-bcorr-env
     ; apart = rd-img-apart ad ad* al lk ; put-apart = rd-put-img ad ad* al lk ; twin = rd-twin ad ad* al lk
-    ; put-ahead = rd-put-ahead ad ad* al lk ; fair-below = rd-fair-below ad ad* al lk ; fair-apart = rd-fair-apart ad ad* al lk
+    ; put-ahead = rd-put-ahead ad ad* al lk ; pin-fair = rd-pin-fair ad ad* al lk ; fair-below = rd-fair-below ad ad* al lk ; fair-apart = rd-fair-apart ad ad* al lk
     ; fair-mark = rd-fair-mark ad ad* al lk }
 
 -- THE CONNECT'S HOT: each reader's record, wherever it is subscribed.

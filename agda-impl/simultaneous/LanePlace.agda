@@ -1,0 +1,184 @@
+-- WHERE `laneˢ`'S ROWS LIE IN TIME: in the lane's subscription's instant,
+-- or a row's of the elaborated lane.  `laneˢ` reads the elaborated lane
+-- only through its lane part's share; every other row it adds lies under
+-- its subscription, its parts' shares, or a row it reads.  The burst
+-- part's share has an empty child, so every row of it lies in the
+-- subscription's instant.
+module simultaneous.LanePlace where
+
+open import Data.Bool using (true; false)
+open import Data.List using (List; []; _∷_; [_])
+import Data.List as L
+open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List.Relation.Unary.All using (All; _∷_)
+open import Data.Maybe using (nothing)
+open import Data.Nat using (ℕ; _+_)
+open import Data.Product using (Σ; _×_; _,_; proj₂)
+open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Unit using (⊤)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
+
+open import Tree using (Obs)
+import Tree
+open import simultaneous.InstEmit using (laneStart; burstEnd; laneDone)
+open import denotation.Position using (Pos; Instant; ix; sub; last; root; _≟ᵖ_; _⊕_)
+open import denotation.Events using (Timeline; fresh)
+open import denotation.EmissionSet using (Ev; end; enter; Proper; at-out; on-out; at-end; _≺_; module Op)
+import denotation.EmissionSet as ES
+open import denotation.Laws.Cut using (capprox)
+import quickcheck.Tabled as Tb
+open import simultaneous.SObs using (lone; Part; lanePart; burstPart; module Elaborate)
+open import simultaneous.Readings using (instantOf)
+open import simultaneous.Listing using (listC; UncutEnv)
+open import simultaneous.TableKit using (TR)
+open import simultaneous.TableEnv using (_⊕ˡ_; Tab; DenOf; den; den-ex; Admits; admits-ix; inst-ˡ)
+open import simultaneous.TakeCut using (inst-⊕)
+open import simultaneous.ElabUndone using (Undone)
+open import simultaneous.LaneEndSched using (laneX; tr-in; tr-out; module Ending; module Share)
+open import simultaneous.LaneEnd using (module Lane)
+open import denotation.Laws.Worlds using (InvAt; PinBy)
+open import simultaneous.RowInst using (Within; under; of-in; empty-in; hot-in; proper-in; map-in; scan-in; take-in; merge-in; bounded-in)
+
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; laneˢ; shareˢ; elab; counted; framed; piece; laneStep; undone; marked)
+
+module Place {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B)
+             {ρ : ℕ → All Tb.Listed Θ} (u : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) (st : Pos) (ad : Admits D st) (N : ℕ)
+             (ux : ∀ h → Undone (capprox (3 + N) n (elab ρ′ o) (h ∷ den D N))) where
+  open Ending n ρ′ o {ρ} u D st ad N ux
+  open Lane n ρ′ o {ρ} u D st ad N ux using (Ix)
+
+  -- The elaborated lane's rows.
+  X : ES.EmissionSet (IE B)
+  X = enter (capprox K n (x lanePart false) ρ₁) (laneX st)
+
+  -- The subscription's instant, or an elaborated lane row's.
+  Inst : Instant → Set
+  Inst i = i ≡ instantOf st ⊎ Σ Pos λ z → Σ (Ev (IE B)) λ e → X z e × instantOf z ≡ i
+
+  -- Under the subscription.
+  at-st : ∀ ls → Inst (instantOf (st ⊕ˡ ls))
+  at-st ls = inj₁ (inst-ˡ st ls)
+
+  module PL = Peel lanePart L
+
+  -- The trigger hot as listed, at the denotation's own spelling.
+  ρ₁-eq : PL.ρ₁P ≡ ρ₁
+  ρ₁-eq = refl
+
+  -- The lane part's share: in its connect's instant, or the child's.
+  lane-σ′ : ∀ {k e} → instantOf k ≡ instantOf L ⊎ ChildAt k e → Inst (instantOf k)
+  lane-σ′ (inj₁ ic)                     = inj₁ (trans ic (inst-ˡ st (ix 0 ∷ ix 1 ∷ [])))
+  lane-σ′ (inj₂ (c₀ , e₀ , r₀ , _ , ie , _)) = inj₂ (c₀ , e₀ , r₀ , ie)
+
+  lane-σ : Within Inst PL.σ₂P
+  lane-σ {k} {e} r = lane-σ′ (share-inst⁻ (subst (λ ρ″ → enter (capprox K n (Sh lanePart) ρ″) ((L ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) k e) ρ₁-eq r))
+
+  -- The burst part's share, one value past the lane part's.
+  BL : Pos
+  BL = st ⊕ˡ (ix 1 ∷ ix 1 ∷ [])
+
+  module SB = Share n (x burstPart) refl u D BL (admits-ix D 1 (admits-ix D 1 ad)) N
+  module PB = Peel burstPart BL
+
+  ρB-eq : PB.ρ₁P ≡ SB.ρ₁
+  ρB-eq = refl
+
+  -- The burst part's child is empty: its end lies in the share's instant.
+  burst-σ′ : ∀ {k e} → instantOf k ≡ instantOf BL ⊎ SB.ChildAt k e → Inst (instantOf k)
+  burst-σ′ (inj₁ ic) = inj₁ (trans ic (inst-ˡ st (ix 1 ∷ ix 1 ∷ [])))
+  burst-σ′ (inj₂ (_ , _ , (at-end , _) , _ , ie , _)) =
+    inj₁ (trans (sym ie) (trans (inst-⊕ SB.Xp [ last ]) (trans (inst-⊕ SB.T′ [ ix 1 ])
+      (trans (inst-ˡ BL (ix 1 ∷ last ∷ sub SB.bq ∷ [])) (inst-ˡ st (ix 1 ∷ ix 1 ∷ []))))))
+
+  burst-σ : Within Inst PB.σ₂P
+  burst-σ {k} {e} r = burst-σ′ (SB.share-inst⁻ (subst (λ ρ″ → enter (capprox K n (Sh burstPart) ρ″) ((BL ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) k e) ρB-eq r))
+
+  -- A part's share at `P`: its trigger's end, the frame's rows, and its
+  -- source's one label down.
+  module At (k : Part) (P : Pos) (iP : Inst (instantOf P)) where
+
+    module _ (hσ : Within Inst (Peel.σ₂P k P)) where
+      piece-in : ∀ k′ {q j s} → enter (Op.of (0 ∷ 1 ∷ 2 ∷ [])) (Peel.BP k P) q (ES.out j) → Inst (instantOf s)
+               → Within Inst (enter (capprox K n (piece k′ j) (Peel.ρ₂P k P)) s)
+      piece-in lanePart  {s = s} (at-out , _)                 is = of-in Inst (marked {B} laneStart ∷ []) s is
+      piece-in burstPart {s = s} (at-out , _)                 is = of-in Inst (marked {B} burstEnd ∷ []) s is
+      piece-in lanePart  {s = s} (on-out at-out , _)          is = hot-in Inst {t = Proper (Peel.σ₂P k P)} s (proper-in Inst {t = (Peel.σ₂P k P)} hσ) is
+      piece-in burstPart {s = s} (on-out at-out , _)          is = hot-in Inst {t = Proper (Peel.σ₂P k P)} s (proper-in Inst {t = (Peel.σ₂P k P)} hσ) is
+      piece-in lanePart  {s = s} (on-out (on-out at-out) , _) is = of-in Inst (marked {B} (laneDone 0) ∷ []) s is
+      piece-in burstPart {s = s} (on-out (on-out at-out) , _) is = empty-in Inst {A = IE B} s is
+      piece-in _ (on-out (on-out (on-out ())) , _) _
+
+      iB : Inst (instantOf (Peel.BP k P))
+      iB = under Inst (P ⊕ [ ix 0 ]) (ix 0) (under Inst P (ix 0) iP)
+
+      frame-in : Within Inst (enter (capprox K n (counted (framed k)) (Peel.ρ₂P k P)) (Peel.BP k P))
+      frame-in = map-in Inst proj₂ (Op.scan laneStep z₀ (capprox K n (framed k) (Peel.ρ₂P k P))) (Peel.BP k P) (scan-in Inst laneStep z₀ (capprox K n (framed k) (Peel.ρ₂P k P)) (Peel.BP k P)
+        (bounded-in Inst 1 (λ j → capprox K n (piece k j) (Peel.ρ₂P k P)) (Op.of (0 ∷ 1 ∷ 2 ∷ [])) (Peel.BP k P) (of-in Inst (0 ∷ 1 ∷ 2 ∷ []) (Peel.BP k P) iB) (piece-in k)))
+
+      e-in : Within Inst (enter (capprox K n Tree.empty ρ₀) (P ⊕ [ ix 1 ]))
+      e-in = empty-in Inst {A = ⊤} (P ⊕ [ ix 1 ]) (under Inst P (ix 1) iP)
+
+      share-in : Within Inst (enter (capprox K n (shareˢ (x k) (counted (framed k))) ρ₀) P)
+      share-in (ES.Connecting.body (ES.Connecting.body r , _) , _)           = frame-in r
+      share-in (ES.Connecting.body (ES.Connecting.burst {c} r _ , _) , _)    = under Inst c (ix 0) (hσ r)
+      share-in (ES.Connecting.body (ES.Connecting.echo {c} r _ _ _ , _) , _) = under Inst c (ix 0) (hσ r)
+      share-in (ES.Connecting.body (ES.Connecting.kept {c} r _ _ _ , _) , _) = under Inst c (ix 0) (hσ r)
+      share-in (ES.Connecting.burst {c} r _ , _)                          = under Inst c (ix 0) (e-in r)
+      share-in (ES.Connecting.echo {c} r _ _ _ , _)                       = under Inst c (ix 0) (e-in r)
+      share-in (ES.Connecting.kept {c} r _ _ _ , _)                       = under Inst c (ix 0) (e-in r)
+
+  L-eq : L ≡ (st ⊕ [ ix 0 ]) ⊕ [ ix 1 ]
+  L-eq = refl
+
+  BL-eq : BL ≡ (st ⊕ [ ix 1 ]) ⊕ [ ix 1 ]
+  BL-eq = refl
+
+  -- Each part's trigger and share, where the parts' merge subscribes it.
+  iP-at : ∀ {q k} → enter (Op.of (lanePart ∷ burstPart ∷ [])) st q (ES.out k) → Inst (instantOf (q ⊕ [ ix 1 ]))
+  iP-at (at-out , _)        = at-st (ix 0 ∷ ix 1 ∷ [])
+  iP-at (on-out at-out , _) = at-st (ix 1 ∷ ix 1 ∷ [])
+  iP-at (on-out (on-out ()) , _)
+
+  hσ-at : ∀ {q k} → enter (Op.of (lanePart ∷ burstPart ∷ [])) st q (ES.out k) → Within Inst (Peel.σ₂P k (q ⊕ [ ix 1 ]))
+  hσ-at (at-out , _)        = subst (λ p → Within Inst (Peel.σ₂P lanePart p)) L-eq lane-σ
+  hσ-at (on-out at-out , _) = subst (λ p → Within Inst (Peel.σ₂P burstPart p)) BL-eq burst-σ
+  hσ-at (on-out (on-out ()) , _)
+
+  sh-in : ∀ k P → Inst (instantOf P) → Within Inst (Peel.σ₂P k P) → Within Inst (enter (capprox K n (Sh′ k) ρ₀) P)
+  sh-in k P iP hσ = subst (λ o″ → Within Inst (enter (capprox K n o″ ρ₀) P)) (sym (sh-eq k)) (At.share-in k P iP hσ)
+
+  lane-eq : laneˢ x ≡ Tree.takeWhile true undone M
+  lane-eq = refl
+
+  -- The parts' merge, at the lane's subscription.
+  part-in : ∀ {q k} → enter (Op.of (lanePart ∷ burstPart ∷ [])) st q (ES.out k)
+          → Within Inst (enter (capprox K n (Sh′ k) ρ₀) (q ⊕ [ ix 1 ]))
+  part-in {q} {k} r = sh-in k (q ⊕ [ ix 1 ]) (iP-at r) (hσ-at r)
+
+  -- The lane's take over its parts' merge, for any parts.
+  lane-gen : ∀ (g : Part → Obs Timeline Θ (IE B))
+           → (∀ {q k} → enter (Op.of (lanePart ∷ burstPart ∷ [])) st q (ES.out k) → Within Inst (enter (capprox K n (g k) ρ₀) (q ⊕ [ ix 1 ])))
+           → Within Inst (enter (capprox K n (Tree.takeWhile true undone (Tree.flatMap (Tree.mergeᶠ nothing) g (Tree.of (lanePart ∷ burstPart ∷ [])))) ρ₀) st)
+  lane-gen g h = take-in Inst true undone (Op.flatMap (Tree.mergeᶠ nothing) (λ a → capprox K n (g a) ρ₀) (Op.of (lanePart ∷ burstPart ∷ []))) st
+    (merge-in Inst (λ a → capprox K n (g a) ρ₀) (Op.of (lanePart ∷ burstPart ∷ [])) st (of-in Inst (lanePart ∷ burstPart ∷ []) st (inj₁ refl)) h)
+
+  lane-full : Within Inst (enter (capprox K n (Tree.takeWhile true undone (Tree.flatMap (Tree.mergeᶠ nothing) Sh′ (Tree.of (lanePart ∷ burstPart ∷ [])))) ρ₀) st)
+  lane-full = lane-gen Sh′ part-in
+
+  lane-tr : ∀ {l} → Inst (instantOf l)
+            → instantOf l ≡ instantOf st ⊎ Σ Pos λ z → Σ (Ev (IE B)) λ e → TR (listC K n (elab ρ′ o) (trig N ∷ ρ N) (laneX st)) z e × instantOf z ≡ instantOf l
+  lane-tr (inj₁ i)                 = inj₁ i
+  lane-tr (inj₂ (z , e , r , iz)) = inj₂ (z , e , tr-out K n (elab ρ′ o) {ℓ₁ N} (den-ex D₁ N) (u₁ N) (laneX st) r , iz)
+
+  -- At the caller's own spelling of the trigger and the lane.
+  lane-at : ∀ {t o′ l e′} → t ≡ trig N → o′ ≡ laneˢ x → TR (Tab n o′ ρ st N) l e′
+            → instantOf l ≡ instantOf st ⊎ Σ Pos λ z → Σ (Ev (IE B)) λ e → TR (listC K n (elab ρ′ o) (t ∷ ρ N) (laneX st)) z e × instantOf z ≡ instantOf l
+  lane-at {o′ = o′} {l} {e′} refl eo y =
+    lane-tr {l} (lane-full (subst (λ m → ES.enter (capprox K n (Tree.takeWhile true undone m) ρ₀) st l e′) M-eq
+      (subst (λ o″ → ES.enter (capprox K n o″ ρ₀) st l e′) (trans eo lane-eq) (tr-in K n o′ (den-ex D N) (u N) st y))))
+
+  -- Past the elaborated lane's end, only a pin it carries.
+  x-quiet : ∀ {t c z e} → t ≡ trig N → TR (listC K n (elab ρ′ o) (t ∷ ρ N) (laneX st)) c end
+          → TR (listC K n (elab ρ′ o) (t ∷ ρ N) (laneX st)) z e → c ≺ z → PinBy c e
+  x-quiet refl yc yz cz =
+    InvAt.quiet Ix (tr-in K n (elab ρ′ o) {ℓ₁ N} (den-ex D₁ N) (u₁ N) (laneX st) yc) (tr-in K n (elab ρ′ o) {ℓ₁ N} (den-ex D₁ N) (u₁ N) (laneX st) yz) cz

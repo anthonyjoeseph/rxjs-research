@@ -61,7 +61,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
   module PartsOrd (Os : Src) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ p p*) (lk : Linked p p*) where
     open Over Os Ls Lc al lk
-    open LC.Over Os Ls Lc using (lane-corr; lane-pin-fair)
+    open LC.Over Os Ls Lc using (lane-corr)
     open LC.Over Os Ls Lc using (lZs; lφ-ˡ) public
 
     pin-not-outer : ∀ {N k r} → TR (Pd (mergeᶠ nothing) N) k (pin r) → OuterAt N k → ⊥
@@ -514,12 +514,10 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
     -- A lane pin's connect bounds the other lanes' values imaged before
     -- its elaborated pin: each is fair to the pin's lane.
-    pin-past-x : ∀ N {q a k r l p′ q₀ a₀ k₀ b} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k (pin r) → (q ⊕ [ ix 1 ]) ≺ k
-               → LM* a (st* N q) N l (pin p′) → lPut (RC N xo) k l
+    pin-past-x : ∀ N {q a r p′ q₀ a₀ k₀ b} (xo : oM N q (out a)) → (∀ {u u*} → LFair N q true u u* → u* ≺ p′ → u ≺ r)
                → oM N q₀ (out a₀) → ¬ q₀ ≡ q → LM a₀ (q₀ ⊕ [ ix 1 ]) N k₀ (out b) → (q₀ ⊕ [ ix 1 ]) ≺ k₀ → φ′ N k₀ ≺ p′ → k₀ ≺ r
-    pin-past-x N xo y ly y* pu xo₀ ne y₀ ly₀ lt =
-      lane-pin-fair (RC N xo) y pu y*
-        (lane-fair N xo xo₀ ne y₀ ly₀ tt (nl-ev (Rel.corr (Out.rel (LaneRec.lane (RC N xo₀))) N) y₀ (λ ()))) lt
+    pin-past-x N xo fc xo₀ ne y₀ ly₀ lt =
+      fc (lane-fair N xo xo₀ ne y₀ ly₀ tt (nl-ev (Rel.corr (Out.rel (LaneRec.lane (RC N xo₀))) N) y₀ (λ ()))) lt
 
 
     mono-pair : ∀ N {k k′ e e′} → TR (Pd (mergeᶠ nothing) N) k e → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′ → k ≺ k′

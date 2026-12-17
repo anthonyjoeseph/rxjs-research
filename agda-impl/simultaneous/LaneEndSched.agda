@@ -33,9 +33,9 @@ open import denotation.Laws.Cut using (capprox; inv-capprox; ix-asc)
 open import denotation.Laws.BoundedInv using (module BoundedI; end-uniq)
 open import denotation.Laws.Nth using (module Nths)
 import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (hotOf)
+open import quickcheck.Tabled using (hotOf; rows)
 open import quickcheck.Tabled.Exact using (EnvRel; rejoin-exact; proper-exact)
-open import quickcheck.Tabled.Exact.Base using (sound)
+open import quickcheck.Tabled.Exact.Base using (sound; complete)
 open import simultaneous.SObs using (lone; Part; lanePart; burstPart; module Elaborate)
 open import simultaneous.Listing using (listC; listC-ok; listC-exact; raw-exact; in-raw; Raw; Own; UncutEnv)
 open import simultaneous.TableKit using (TR)
@@ -47,7 +47,7 @@ open import simultaneous.TreeBounded using (listHot; admits-body)
 open import simultaneous.TableRows using (⊕ˡ-⊕; part-≺)
 open import simultaneous.DenRows using (map-out′; hot-out; scan-out; bounded-out; each-one)
 open import simultaneous.ElabUndone using (Undone; tell-undone)
-open import simultaneous.InstEmit using (begin; laneStart; laneDone)
+open import simultaneous.InstEmit using (begin; laneStart; laneDone; valuesOf)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; laneˢ; shareˢ; blockˢ; laneSrc; elab; counted; framed; piece; laneStep; undone; marked)
 
@@ -94,6 +94,12 @@ tr-in K n o ex u p (l , eq , r) with listC-ok K n o u p
 ... | l′ , eq′ , ul with trans (sym eq) eq′
 ...   | refl = sound (listC-exact K n o ex p eq ul) r
 
+-- A row is listed.
+tr-out : ∀ {Γ X} K n (o : Obs Timeline Γ X) {ρL : All Tb.Listed Γ} {ρD : DenEnv Γ} → EnvRel ρL ρD → UncutEnv ρL
+       → ∀ p {k e} → enter (capprox K n o ρD) p k e → TR (listC K n o ρL p) k e
+tr-out K n o ex u p x with listC-ok K n o u p
+... | l , eq , ul = l , eq , complete (listC-exact K n o ex p eq ul) x
+
 -- Whether a list holds an end at `k`.
 isEnd : ∀ {X : Set} (e : Ev X) → Dec (e ≡ end)
 isEnd (out _) = no λ ()
@@ -108,6 +114,29 @@ dec-end ((k′ , e) ∷ rs) k with k ≟ᵖ k′ | isEnd e | dec-end rs k
 ... | _        | _        | yes m = yes (there m)
 ... | no ne    | _        | no ¬m = no λ { (here refl) → ne refl ; (there m) → ¬m m }
 ... | yes refl | no ne    | no ¬m = no λ { (here refl) → ne refl ; (there m) → ¬m m }
+
+-- Whether a list holds a value at `k`.
+dec-val : ∀ {X : Set} (rs : List (Tb.Row X)) k → Dec (Σ X λ a → (k , out a) ∈ rs)
+dec-val []              k = no λ { (_ , ()) }
+dec-val ((k′ , e) ∷ rs) k with dec-val rs k
+... | yes (b , m) = yes (b , there m)
+... | no ¬m       = at-head e ¬m
+  where
+    at-head : ∀ e → ¬ (Σ _ λ a → (k , out a) ∈ rs) → Dec (Σ _ λ a → (k , out a) ∈ ((k′ , e) ∷ rs))
+    at-head (out a) ¬m with k ≟ᵖ k′
+    ... | yes refl = yes (a , here refl)
+    ... | no ne    = no λ { (_ , here refl) → ne refl ; (b , there m) → ¬m (b , m) }
+    at-head skip    ¬m = no λ { (_ , here ()) ; (b , there m) → ¬m (b , m) }
+    at-head end     ¬m = no λ { (_ , here ()) ; (b , there m) → ¬m (b , m) }
+    at-head (pin _) ¬m = no λ { (_ , here ()) ; (b , there m) → ¬m (b , m) }
+
+-- A listed program's value at `k`, decided by its listing.
+dec-row : ∀ {Γ X} K n (o : Obs Timeline Γ X) {ρL : All Tb.Listed Γ} {ρD : DenEnv Γ} → EnvRel ρL ρD → UncutEnv ρL
+        → ∀ p k → Dec (Σ X λ a → enter (capprox K n o ρD) p k (out a))
+dec-row K n o ex u p k with listC-ok K n o u p
+... | l , eq , ul with dec-val (rows l) k
+...   | yes (a , m) = yes (a , sound (listC-exact K n o ex p eq ul) m)
+...   | no ¬m       = no λ (a , r) → ¬m (a , complete (listC-exact K n o ex p eq ul) r)
 
 -- A scan's state at a row folds the one value there.
 acc-last : ∀ {X Y : Set} {f : Y → X → Y} {z : Y} {t : ES.EmissionSet X} {v a₀}
@@ -384,33 +413,34 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
   ... | refl with BS.sub-fun sb sbX
   ...   | (_ , _ , refl) = c′ , end , r , lt , ie , inj₂ refl
 
-  -- A row of the share, but its end, is in the share's instant or the
-  -- child's.
-  share-work⁻ : ∀ {k e} → σ₂ k e → Work e → instantOf k ≡ instantOf c ⊎ ChildAt k e
-  share-work⁻ (Joining.val {q = q} oq , _) _ = inj₁ (trans (inst-⊕ q [ ix 0 ]) (os-inst oq))
-  share-work⁻ (Joining.step oq , _)        _ = inj₁ (os-inst oq)
-  share-work⁻ (Joining.opin oq , _)        _ = inj₁ (os-inst oq)
-  share-work⁻ (Joining.oend _ _ , _)       ()
-  share-work⁻ (Joining.opass oc _ , _)     _ = inj₁ (os-inst oc)
-  share-work⁻ (Joining.lane (at-out , _) _ (_ , _ , _ , (r , _)) _ w , _)         _ = ⊥-elim (blk-work r w)
-  share-work⁻ (Joining.lane (on-out at-out , _) _ (_ , _ , sb , (r , lt)) _ _ , _) _ = inj₂ (child-row sb r lt)
-  share-work⁻ (Joining.lane (on-out (on-out ()) , _) _ _ _ _ , _)                  _
-  share-work⁻ (Joining.lend _ _ _ _ _ _ , _) ()
-  share-work⁻ (Joining.lpass (at-out , _) _ (_ , _ , sb , (r , _)) _ _ _ , _)         _ = inj₁ (blk-inst sb r)
-  share-work⁻ (Joining.lpass (on-out at-out , _) _ (_ , _ , sb , (r , lt)) _ _ _ , _) _ = inj₂ (child-end sb r lt refl)
-  share-work⁻ (Joining.lpass (on-out (on-out ()) , _) _ _ _ _ _ , _)                  _
-  share-work⁻ (Joining.hand {c = c′} (at-out , _) _ (_ , _ , sb , (r , _)) _ _ , _)         _ =
+  -- A row of the share is in the share's instant or the child's.
+  share-inst⁻ : ∀ {k e} → σ₂ k e → instantOf k ≡ instantOf c ⊎ ChildAt k e
+  share-inst⁻ (Joining.val {q = q} oq , _) = inj₁ (trans (inst-⊕ q [ ix 0 ]) (os-inst oq))
+  share-inst⁻ (Joining.step oq , _)        = inj₁ (os-inst oq)
+  share-inst⁻ (Joining.opin oq , _)        = inj₁ (os-inst oq)
+  share-inst⁻ (Joining.oend oc _ , _)      = inj₁ (os-inst oc)
+  share-inst⁻ (Joining.opass oc _ , _)     = inj₁ (os-inst oc)
+  share-inst⁻ (Joining.lane (at-out , _) _ (_ , _ , _ , (r , _)) _ w , _)         = ⊥-elim (blk-work r w)
+  share-inst⁻ (Joining.lane (on-out at-out , _) _ (_ , _ , sb , (r , lt)) _ _ , _) = inj₂ (child-row sb r lt)
+  share-inst⁻ (Joining.lane (on-out (on-out ()) , _) _ _ _ _ , _)
+  share-inst⁻ (Joining.lend (at-out , _) _ (_ , _ , sb , (r , _)) _ _ _ , _)         = inj₁ (blk-inst sb r)
+  share-inst⁻ (Joining.lend (on-out at-out , _) _ (_ , _ , sb , (r , lt)) _ _ _ , _) = inj₂ (child-end sb r lt refl)
+  share-inst⁻ (Joining.lend (on-out (on-out ()) , _) _ _ _ _ _ , _)
+  share-inst⁻ (Joining.lpass (at-out , _) _ (_ , _ , sb , (r , _)) _ _ _ , _)         = inj₁ (blk-inst sb r)
+  share-inst⁻ (Joining.lpass (on-out at-out , _) _ (_ , _ , sb , (r , lt)) _ _ _ , _) = inj₂ (child-end sb r lt refl)
+  share-inst⁻ (Joining.lpass (on-out (on-out ()) , _) _ _ _ _ _ , _)
+  share-inst⁻ (Joining.hand {c = c′} (at-out , _) _ (_ , _ , sb , (r , _)) _ _ , _)         =
     inj₁ (trans (inst-⊕ c′ [ ix 0 ]) (blk-inst sb r))
-  share-work⁻ (Joining.hand {c = c′} (on-out at-out , _) _ (_ , _ , sb , (r , lt)) _ _ , _) _ =
+  share-inst⁻ (Joining.hand {c = c′} (on-out at-out , _) _ (_ , _ , sb , (r , lt)) _ _ , _) =
     inj₂ (child-end sb r lt (sym (inst-⊕ c′ [ ix 0 ])))
-  share-work⁻ (Joining.hand (on-out (on-out ()) , _) _ _ _ _ , _)                           _
-  share-work⁻ (Joining.left (at-out , _) _ (_ , _ , _ , (r , _)) _ _ , _)         _ = ⊥-elim (blk-work r tt)
-  share-work⁻ (Joining.left (on-out at-out , _) _ (_ , _ , sb , (r , lt)) _ _ , _) _ = inj₂ (child-row sb r lt)
-  share-work⁻ (Joining.left (on-out (on-out ()) , _) _ _ _ _ , _)                  _
-  share-work⁻ (Joining.run () _ , _)     _
-  share-work⁻ (Joining.rend () _ _ , _)  _
-  share-work⁻ (Joining.rpass () _ _ , _) _
-  share-work⁻ (Joining.rhand () _ , _)   _
+  share-inst⁻ (Joining.hand (on-out (on-out ()) , _) _ _ _ _ , _)
+  share-inst⁻ (Joining.left (at-out , _) _ (_ , _ , _ , (r , _)) _ _ , _)         = ⊥-elim (blk-work r tt)
+  share-inst⁻ (Joining.left (on-out at-out , _) _ (_ , _ , sb , (r , lt)) _ _ , _) = inj₂ (child-row sb r lt)
+  share-inst⁻ (Joining.left (on-out (on-out ()) , _) _ _ _ _ , _)
+  share-inst⁻ (Joining.run () _ , _)
+  share-inst⁻ (Joining.rend () _ _ , _)
+  share-inst⁻ (Joining.rpass () _ _ , _)
+  share-inst⁻ (Joining.rhand () _ , _)
 
   -- The share ends where the child does.
   module ShareEnd {e : Pos} (xe : enter (capprox K n (F false) ρ₁) Xp e end) (lx : Xp ≺ e) where
@@ -463,6 +493,18 @@ module Ending {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.m
   M : Obs Timeline Θ (IE B)
   M = flatMap (mergeᶠ nothing) (λ k → shareˢ (x k) (counted (framed k))) (of (lanePart ∷ burstPart ∷ []))
 
+  -- A part's share, folded: a merge over the parts then compares it by
+  -- name, rather than unfolding both sides through the denotation.
+  opaque
+    Sh′ : Part → Obs Timeline Θ (IE B)
+    Sh′ k = shareˢ (x k) (counted (framed k))
+
+    sh-eq : ∀ k → Sh′ k ≡ shareˢ (x k) (counted (framed k))
+    sh-eq k = refl
+
+    M-eq : M ≡ flatMap (mergeᶠ nothing) Sh′ (of (lanePart ∷ burstPart ∷ []))
+    M-eq = refl
+
   z₀ : Routes × IE B
   z₀ = (root , 0) , marked begin
 
@@ -482,6 +524,12 @@ module Ending {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.m
   ux′ k         true  h = blk-u (h ∷ ρ₀)
   ux′ lanePart  false h = ux h
   ux′ burstPart false h p (() , _)
+
+  -- No child of the burst part sends a value.
+  burst-v : ∀ c h {p v a} → enter (capprox K n (x burstPart c) (h ∷ ρ₀)) p v (out a) → ⊥
+  burst-v true  h {p} r with each-one (λ _ → []) (capprox K n (connected (here refl)) (h ∷ ρ₀)) p r
+  ... | _ , _ , _ , ()
+  burst-v false h (() , _)
 
   ----------------------------------------------------------------------
   -- Every lane, wherever subscribed: what ends the take
@@ -505,14 +553,23 @@ module Ending {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.m
     FrP : EmissionSet (IE B)
     FrP = enter (capprox K n (framed k) ρ₂P) BP
 
-    -- What the lane ends the take with is what its scan read.
-    peel : ∀ {q a} → enter (capprox K n (shareˢ (x k) (counted (framed k))) ρ₀) P q (out a) → T (not (undone a))
-         → Σ (IE B) λ a₀ → FrP q (out a₀) × T (not (undone a₀))
-    peel {a = a} (ES.Connecting.body (ES.Connecting.body r , _) , _) nu =
+    -- What the lane passes is what its scan read, told.
+    Told : Pos → IE B → Set
+    Told q a = Σ (Routes × IE B) λ s₀ → Σ (IE B) λ a₀ → FrP q (out a₀) × a ≡ proj₂ (laneStep s₀ a₀)
+
+    peel-v : ∀ {q a} → enter (capprox K n (shareˢ (x k) (counted (framed k))) ρ₀) P q (out a) → Told q a
+    peel-v (ES.Connecting.body (ES.Connecting.body r , _) , _) =
       map-out′ proj₂ (Op.scan laneStep z₀ (capprox K n (framed k) ρ₂P)) BP r |>′ λ (y , sv , ya) →
       scan-out laneStep z₀ (capprox K n (framed k) ρ₂P) BP sv |>′ λ (s₀ , a₀ , fa , eq) →
-      a₀ , fa , subst (λ b → T (not b)) (tell-undone (proj₁ s₀) a₀)
-                  (subst (λ z → T (not (undone z))) (trans ya (cong proj₂ eq)) nu)
+      s₀ , a₀ , fa , trans ya (cong proj₂ eq)
+
+    -- What the lane ends the take with is what its scan read.
+    peel-at : ∀ {q a} → Told q a → T (not (undone a)) → Σ (IE B) λ a₀ → FrP q (out a₀) × T (not (undone a₀))
+    peel-at (s₀ , a₀ , fa , eq) nu = a₀ , fa , subst (λ b → T (not b)) (tell-undone (proj₁ s₀) a₀) (subst (λ z → T (not (undone z))) eq nu)
+
+    peel : ∀ {q a} → enter (capprox K n (shareˢ (x k) (counted (framed k))) ρ₀) P q (out a) → T (not (undone a))
+         → Σ (IE B) λ a₀ → FrP q (out a₀) × T (not (undone a₀))
+    peel l = peel-at (peel-v l)
 
     -- The second part reads the share, whose rows are its children's.
     h₂-u : ∀ {s v a} → enter (ES.hot (Proper σ₂P)) s v (out a) → T (undone a)
@@ -549,6 +606,41 @@ module Ending {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.m
     fr-j (on-out at-out , _)              sb l nu = ⊥-elim (notT _ nu (piece1 k l))
     fr-j (on-out (on-out at-out) , _)     sb l nu = piece2 k sb l
     fr-j (on-out (on-out (on-out ())) , _) _ _ _
+
+    -- The burst part's share sends no value.
+    burst-h : ∀ {s v a} → k ≡ burstPart → enter (capprox K n (piece k 1) ρ₂P) s v (out a) → ⊥
+    burst-h refl r =
+      let (_ , (σq , _) , _ , _) = hot-out r
+          (_ , c , _ , _ , _ , _ , (l , _)) = bounded-out 1 (λ c → capprox K n (x k c) ρ₁P) (Op.of (true ∷ false ∷ [])) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) σq
+      in burst-v c (ES.hot (Proper σ₁P)) l
+
+    -- The first and third parts send marks.
+    piece0-v : ∀ k′ {s v a} → enter (capprox K n (piece k′ 0) ρ₂P) s v (out a) → ¬ valuesOf a ≡ [] → ⊥
+    piece0-v lanePart  (at-out , _) nm = nm refl
+    piece0-v lanePart  (on-out () , _) _
+    piece0-v burstPart (at-out , _) nm = nm refl
+    piece0-v burstPart (on-out () , _) _
+
+    piece2-v : ∀ k′ {s v a} → enter (capprox K n (piece k′ 2) ρ₂P) s v (out a) → ¬ valuesOf a ≡ [] → ⊥
+    piece2-v lanePart  (at-out , _) nm = nm refl
+    piece2-v lanePart  (on-out () , _) _
+    piece2-v burstPart (() , _) _
+
+    -- What the scan reads that is a value: the second part's, the share's.
+    Read : Pos → IE B → Set
+    Read v a = Σ ℕ λ i → Σ Pos λ s → Bp.Sub i (BP ⊕ [ ix 1 ]) s 1 × enter (capprox K n (piece k 1) ρ₂P) s v (out a)
+
+    fr-jv : ∀ {q j i s v a} → enter (Op.of (0 ∷ 1 ∷ 2 ∷ [])) BP q (out j) → Bp.Sub i q s j → enter (capprox K n (piece k j) ρ₂P) s v (out a)
+          → ¬ valuesOf a ≡ [] → Read v a
+    fr-jv (at-out , _)                     _  l nm = ⊥-elim (piece0-v k l nm)
+    fr-jv (on-out at-out , _)              sb l _  = _ , _ , sb , l
+    fr-jv (on-out (on-out at-out) , _)     _  l nm = ⊥-elim (piece2-v k l nm)
+    fr-jv (on-out (on-out (on-out ())) , _) _ _ _
+
+    fr-v : ∀ {v a} → FrP v (out a) → ¬ valuesOf a ≡ [] → Read v a
+    fr-v r nm =
+      let (_ , _ , _ , _ , oq , sb , (l , _)) = bounded-out 1 (λ j → capprox K n (piece k j) ρ₂P) (Op.of (0 ∷ 1 ∷ 2 ∷ [])) BP r
+      in fr-jv oq sb l nm
 
     -- What the scan reads that ends a lane: the third part's mark.
     fr-back : ∀ {v a₀} → FrP v (out a₀) → T (not (undone a₀))

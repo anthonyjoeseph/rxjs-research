@@ -30,14 +30,14 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 Each former owes `Rest`'s fair-pair fields: its images apart, its puts
 apart from later images, its rows and puts ordered both ways against a
-pair fair to it, and fair to a subscription under one of its rows, or to a pair
+pair fair to it, a pin's connect bounding it as the elaborated pin's does, and fair to a subscription under one of its rows, or to a pair
 under a shown row and its image. A fair
 placement is tied to a linked pair at or after it (`Tied`): untried
 whether every former's puts are. Untried for the hot reader and a
 connect's old body. Settled by bodies, or a reader row whose image lies
 over another's, or a put fair to a lane with no linked pair after it.
 
-Members: `rd-img-apart`, `rd-put-img`, `rd-twin`, `rd-put-ahead`,
+Members: `rd-img-apart`, `rd-put-img`, `rd-twin`, `rd-put-ahead`, `rd-pin-fair`,
 `rd-fair-below`, `rd-fair-apart`, `rd-fair-mark`, `conn-old-below`,
 `conn-old-apart`, `conn-old-mark`.
 
@@ -50,25 +50,15 @@ child keeps that the take drops.
 
 Members: `put-clear-past`.
 
-#### THE LANE THROUGH `laneˢ`
+#### THE ROOT'S LEADING ROW
 
-What `laneˢ` shows of a joiner's elaborated lane: each live row under
-the reader's label, a pin one label down, an end where `laneDone` ends
-the take, nothing else; a lane's pin bounds a pair fair to the lane.
-Untried. Settled by bodies over the share, reader, scan and take.
+A closed program's instant-leading row is clear where an elaborated row
+of its image's instant is. False below the root (a reader's pre-subscription
+boundaries). Open: whether a cold hung mid-instant, absent from the cut,
+can lie before the cut's leading row. Settled by a tree-level body, or such
+a cold.
 
-Members: `lane-show`, `lane-show-pin`, `lane-put-end`, `lane-pin-row`,
-`lane-pin-apart`, `lane-shown`, `lane-place`, `lane-pin-fair`.
-
-#### THE PARTS' LEADS
-
-A part's `Leads` cut imaged into the merge: clear at the least merge row
-of the instant needs a row of another part ordered against the part's
-boundary. Untried past the case the part's image lies at or before the
-cut. Settled by bodies over the parts' lead-clear, or a merge row of
-another part between the image and the cut.
-
-Members: `mg-outer-lead`, `mg-lane-lead`.
+Members: `root-lead`.
 
 #### THE CONNECT'S PLACEMENTS ORDERED BACK
 
@@ -88,12 +78,10 @@ one cut's `bcorr` and `TableCorr.Stable`: an own row whose image lies
 before a shallower cut's elaborated hangs is in that cut, on the same
 image; a late row whose placement does is in that cut, placed there.
 Untried. Settled by bodies, or a deeper row before the elaborated hangs
-whose shallower image or placement moved. Leading rows stay per former.
+whose shallower image or placement moved.
 
 Members: `cc-stable`, `sw-stable`, `ex-stable`, `cold-pull`, `defer-stable`, `rd-stable`,
-`cb-stable`, `sr-stable`, `ct-stable`, `cc-lead`, `sw-lead`, `ex-lead`,
-`cold-lead`, `defer-lead`, `rd-lead`, `cb-lead`, `sr-lead`, `ct-lead`,
-`cz-lead-clear`, `take-steady`.
+`cb-stable`, `sr-stable`, `ct-stable`, `take-steady`.
 
 #### THE ROOT'S LEAVES
 

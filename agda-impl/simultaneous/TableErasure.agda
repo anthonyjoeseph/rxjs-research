@@ -476,6 +476,18 @@ module At (n : ℕ) {A : Set} (o : SObs [] A) where
     root-put-up    : ∀ {N N′ k l} → N ≤ N′ → AgreeTo k (CP.c₃ N′) (CP.c₃ N) → Put N k l → Put N′ k l
     root-put-down  : ∀ {N N′ k l} → N ≤ N′ → AgreeTo k (CP.c₃ N′) (CP.c₃ N) → AgreeTo l (CQ.c₃ N′) (CQ.c₃ N) → Put N′ k l → Put N k l
 
+  -- AN INSTANT'S LEADING ROW IS CLEAR WHERE A ROW OF ITS IMAGE'S INSTANT
+  -- IS: a closed program's plain hang past an instant's leading row has
+  -- its elaborated hang past every elaborated row of that instant.  Only
+  -- at the root: below it, a reader's boundaries include its hot's from
+  -- before its subscription, which lie mid-instant before a lead the
+  -- reader's own run never orders against them.
+  -- DEAD ROUTE: a per-former field carrying this through each former's tables is false at the merge: with a lane reading a hot `H` subscribed after `H`'s cold has hung mid-instant, the merge's lead lies past `H`'s boundary while the wrapper's elaborated row of that instant lies before it; the merge is settled there, but not clear.
+  postulate
+    root-lead : ∀ {N k e m e*} → cP N k e → Unpinned e → ¬ Late N k
+              → (∀ {k′ e′} → cP N k′ e′ → Unpinned e′ → instantOf k′ ≡ instantOf k → k ≼ k′)
+              → cQ N m e* → instantOf m ≡ instantOf (φ N k) → Cuts.Clear cQ R.Bd* N m → Cuts.Clear cP R.Bd N k
+
   module RT = Root cP cQ R.Bd R.Bd* R.bounded R.bounded* (λ {N} {k} {e} → root-off {N} {k} {e}) (λ {N} {k} {e} → root-off* {N} {k} {e}) root-real root-real* R.φ R.Put R.Late R.bcorr
 
   bk : ℕ → Pos → List Pos
@@ -525,7 +537,7 @@ module At (n : ℕ) {A : Set} (o : SObs [] A) where
   lead {N} r un nl _ ld rm ie ag* =
     CQ.cuts→run (Cuts.Bounded.fwd R.bounded*
       (RT.I.clear→ N (R.bcorr N) (_ , CP.→tr {N} r , un , nl)
-        (Across.lead-clear R.across (CP.→tr {N} r) un nl (λ x → ld (CP.tr→ {N} x)) (CQ.→tr {N} rm) ie
+        (root-lead (CP.→tr {N} r) un nl (λ x → ld (CP.tr→ {N} x)) (CQ.→tr {N} rm) ie
           (HQ.clear root-real* (root-off* (CQ.→tr {N} rm)) (CQ.run→cuts ag*)))))
 
   -- An agreed table row's image: the elaborated run agrees with the cut

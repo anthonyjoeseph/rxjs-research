@@ -100,11 +100,10 @@ instant-⊑ {i ∙ _} (_ , refl) = refl
 instant-⊕ : ∀ s ys → instant (s ⊕ ys) ≡ instant s
 instant-⊕ (i ∙ _) _ = refl
 
-private
-  -- Under the first row, before every row under a later one.
-  first-before : ∀ s {i z y} → (s ⊕ [ ix 0 ]) ⊑ z → (s ⊕ [ ix (suc i) ]) ⊑ y → z ≺ y
-  first-before s {i} (u , refl) (v , refl) rewrite ⊕-assoc s [ ix 0 ] u | ⊕-assoc s [ ix (suc i) ] v =
-    Equivalence.from T-≡ (<ᵖ-part s u v (ix-< {0} {suc i} (s≤s z≤n)))
+-- Under the first row, before every row under a later one.
+first-before : ∀ s {i z y} → (s ⊕ [ ix 0 ]) ⊑ z → (s ⊕ [ ix (suc i) ]) ⊑ y → z ≺ y
+first-before s {i} (u , refl) (v , refl) rewrite ⊕-assoc s [ ix 0 ] u | ⊕-assoc s [ ix (suc i) ] v =
+  Equivalence.from T-≡ (<ᵖ-part s u v (ix-< {0} {suc i} (s≤s z≤n)))
 
 -- Past every row of the spin.
 past : ∀ s i → (s ⊕ [ ix i ]) ≺ (s ⊕ [ last ])

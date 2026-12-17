@@ -275,10 +275,7 @@ module EvTab {A B : Set} (f : A → B) (g : IE A → IE B)
         (λ { ((_ , x) , pl) → (_ , proj₁ (proj₂ (tr-map→ f (P N) x))) , pl }) (R.bcorr N)
     ; across = record
       { back-clear = λ {N} {N′} le x un nl cl* → let (_ , x₀ , u₀) = back-row N′ x un in Across.back-clear R.across le x₀ u₀ nl cl*
-      ; put-clear = λ {N} {N′} le x pl cl* → Across.put-clear R.across le (proj₁ (proj₂ (tr-map→ f (P N′) x))) pl cl*
-      ; lead-clear = λ {N} x un nl ld y ie cl* → let (_ , x₀ , u₀) = back-row N x un in
-          Across.lead-clear R.across x₀ u₀ nl (λ {_} {e′} x′ un′ ie′ → ld (tr-map← f (P N) x′) (un← f e′ un′) ie′)
-            (proj₁ (proj₂ (tr-map→ g (Q N) y))) ie cl* }
+      ; put-clear = λ {N} {N′} {k} {e} {l} le x pl cl* → Across.put-clear R.across {N} {N′} {k} {_} {l} le (proj₁ (proj₂ (tr-map→ f (P N′) x))) pl cl* }
     ; steady = record
       { img = λ {N} {N′} le x x′ un nl cl* → let (_ , x₀′ , u₀) = back-row N′ x′ un in
           Steady.img R.steady le (proj₁ (proj₂ (tr-map→ f (P N) x))) x₀′ u₀ nl cl*
