@@ -107,7 +107,7 @@ module JoinPair {A B X Y : Set}
     (late-lane : ∀ {q a k e} → o q (out a) → Lane q a k e → Ll q a k → Lj k)
     (put-split : ∀ {k e l} → J.JoinT k e → Pj k l
                → (Σ (Ev A) λ e′ → o k e′ × Po k l) ⊎ (Σ Pos λ q → Σ A λ a → Σ (Ev B) λ e′ → o q (out a) × Lane q a k e′ × PL q a k l))
-    (img : ∀ {k} → Own J.JoinT Lj k → Σ (Ev Y) (J*.JoinT (φj k)))
+    (img-val : ∀ {q a} → o q (out a) → Σ (Ev Y) (J*.JoinT (φj (q ⊕ [ ix 0 ]))))
     -- no join row lies over a part's boundary, or a connect one waits on
     (gap-o  : ∀ {b g y e} → Bdo b g → J.JoinT y e → ¬ y ⊑ b)
     (gap-o* : ∀ {b g y e} → Bdo* b g → J*.JoinT y e → ¬ y ⊑ b)
@@ -150,7 +150,7 @@ module JoinPair {A B X Y : Set}
     lift {z} {z*} bo bl ng ng* (inj₁ (_ , y@(Joining.val {q} {a} x) , un , nl)) =
       retarget {q ⊕ [ ix 0 ]} {z} {z*} (φj-val x)
         (first-child {q} {φo q} {z} {z*} (bo (inj₁ (out a , x , _ , nl-out x))) (ng y)
-          (subst (λ w → ¬ w ⊑ z*) (φj-val x) (ng* (proj₂ (img (_ , y , un , nl))))))
+          (subst (λ w → ¬ w ⊑ z*) (φj-val x) (ng* (proj₂ (img-val x)))))
     lift {z} {z*} bo bl ng ng* {k} (inj₁ (_ , Joining.step x , _ , nl)) =
       retarget {k} {z} {z*} (φj-outer x (λ ())) (bo (inj₁ (skip , x , _ , λ l → nl (late-outer l))))
     lift bo bl ng ng* (inj₁ (_ , Joining.opin _ , () , _))

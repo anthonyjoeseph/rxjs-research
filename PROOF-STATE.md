@@ -34,7 +34,7 @@ values, a lane row leading the merge's instant, a lane row's image in the
 first instant, and the cross-part marks and boundary cuts. Settled by
 bodies over `Fair`/`Twin`, or a pair of parts no fair pair orders.
 
-Members: `pin-past-x`, `place-lead`, `home-lane`, `mg-put-split`, `mg-img`,
+Members: `pin-past-x`, `place-lead`, `home-lane`, `mg-put-split`,
 `mg-outer-lane`, `mg-outer-lane-put`, `mg-lane-outer`, `mg-lane-outer-put`,
 `mg-lane-lane`, `mg-lane-lane-put`.
 
@@ -90,7 +90,7 @@ A late row put past a tree boundary (`mg-o-pb`); then the lanes under
 Untried. Settled by bodies over the parts' fields, or a late row whose
 placement crosses a boundary its image does not.
 
-Members: `mg-o-pb`, `mg-lane-bcorr`,
+Members: `mg-o-pb`, `mg-lane-bcorr`, `mg-put-off*`,
 `mg-outer-back`, `mg-lane-back`, `mg-outer-put`, `mg-lane-put`,
 `mg-outer-lead`, `mg-lane-lead`.
 
@@ -235,13 +235,6 @@ subscribed under that end's image (probed). Untried:
 its fields, the queue's state a run's. Settled by bodies.
 
 Members: `cc-corr`, `cc-in-bk`, `cc-after-φ`, `cc-img`.
-
-#### THE PLAIN MERGE
-
-The merge's back-map and its images past the lanes' flatMap's
-subscription. Untried. Settled by bodies over `MergeCorr`'s part view.
-
-Members: `mg-in-bk`, `mg-after-φ`.
 
 #### THE CLOSER AND THE SHARE
 
