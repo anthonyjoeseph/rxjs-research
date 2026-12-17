@@ -44,7 +44,7 @@ open import quickcheck.Tabled.Exact.Base using (Exact)
 open import quickcheck.Tabled.Exact using (proper-exact)
 open import simultaneous.SObs using (lone; ext; module Elaborate)
 open import simultaneous.Listing using (listC-ok; listC-exact; UncutEnv)
-open import simultaneous.TableCorr using (Rel; Stable; LeadClear; across-of; Same; same; φ≡; nl→; Corr; keys; in-keys)
+open import simultaneous.TableCorr using (Rel; Stable; LeadClear; across-of; steady-of; Same; same; φ≡; nl→; Corr; keys; in-keys)
 open import simultaneous.TableKit using (Rows; TR; Got)
 open import simultaneous.Horizon using (Tag; module Cuts; module RejoinB; bounded-≃; module ConnBd)
 open import simultaneous.HorizonJoin using (module JoinBd)
@@ -449,7 +449,7 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
     ; func = Gen.rd-func ad ad* ; func* = Gen.rd-func* ad ad* ; flat = Gen.rd-flat ad ad* ; flat* = Gen.rd-flat* ad ad*
     ; pin-in = rd-pin-in ; pin-in* = rd-pin-in* ; got = rd-got ; got* = rd-got*
     ; after = rd-after ; after* = rd-after* ; after-φ = rd-after-φ al ; pin-after* = rd-pin-after*
-    ; Bd = Rel.Bd R₀ ; Bd* = rd-bd* ; bounded = rd-bounded ; bounded* = rd-bounded* ad* ; bcorr = rd-bcorr ; across = across-of (λ N → rd-bcorr N) (rd-stable) (λ {N} → rd-lead {N}) ; skip-off* = rd-put-off* ad }
+    ; Bd = Rel.Bd R₀ ; Bd* = rd-bd* ; bounded = rd-bounded ; bounded* = rd-bounded* ad* ; bcorr = rd-bcorr ; across = across-of (λ N → rd-bcorr N) (rd-stable) (λ {N} → rd-lead {N}) ; steady = steady-of rd-stable ; skip-off* = rd-put-off* ad }
 
   -- THE READER'S ORDER FACTS: each row linked to its image; each shown
   -- row cutting every hot alike with it, and the reader's own rows of

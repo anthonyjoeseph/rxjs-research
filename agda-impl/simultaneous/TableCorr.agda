@@ -11,7 +11,7 @@ open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.Bool using (T)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; _≤_)
-open import Data.Product using (Σ; _×_; _,_; proj₁)
+open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_])
 open import Data.Empty using (⊥)
 open import Function using (_⇔_)
@@ -32,6 +32,7 @@ open import simultaneous.Horizon using (Tag; module Cuts)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import simultaneous.HorizonConn using (Mark)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans)
+open import denotation.Laws.Modulus using (upto; ≼-refl)
 open import simultaneous.TableKit using (Got; TR; M)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
@@ -178,6 +179,25 @@ record Stable {A : Set} (P : ℕ → EmissionSet A) (Q : ℕ → EmissionSet (IE
              → Cuts.Clear Q Bd* N (φ N′ k) → P N k e × ¬ Late N k × φ N k ≡ φ N′ k
     put-pull : ∀ {N N′ k e l} → N ≤ N′ → P N′ k e → Put N′ k l → Cuts.Clear Q Bd* N l → Σ (Ev A) (P N k) × Put N k l
 
+-- A ROW OF TWO CUTS IS IMAGED ALIKE BEFORE THE ELABORATED HANGS: not late
+-- at the deeper cut, its image there before the shallower cut's
+-- elaborated hangs, it is not late at the shallower and imaged alike
+-- (`img`); placed alike where its placement lies before them (`put`).
+-- With `Across` and the cuts' boundaries it gives `Stable` (`rel-pull`).
+record Steady {A : Set} (P : ℕ → EmissionSet A) (Q : ℕ → EmissionSet (IE A)) (φ : ℕ → Pos → Pos)
+  (Put : ℕ → Pos → Pos → Set) (Late : ℕ → Pos → Set) (Bd* : ℕ → Pos → Tag → Set) : Set where
+  field
+    img : ∀ {N N′ k e e′} → N ≤ N′ → P N k e → P N′ k e′ → Unpinned e′ → ¬ Late N′ k
+        → Cuts.Clear Q Bd* N (φ N′ k) → ¬ Late N k × φ N k ≡ φ N′ k
+    put : ∀ {N N′ k e e′ l} → N ≤ N′ → P N k e → P N′ k e′ → Put N′ k l → Cuts.Clear Q Bd* N l → Put N k l
+
+steady-of : ∀ {A} {P : ℕ → EmissionSet A} {Q : ℕ → EmissionSet (IE A)} {φ : ℕ → Pos → Pos}
+            {Put : ℕ → Pos → Pos → Set} {Late : ℕ → Pos → Set} {Bd Bd* : ℕ → Pos → Tag → Set}
+          → Stable P Q φ Put Late Bd Bd* → Steady P Q φ Put Late Bd*
+steady-of S = record
+  { img = λ le _ x′ un nl cl* → proj₂ (Stable.pull S le x′ un nl cl*)
+  ; put = λ le _ x′ pl cl* → proj₂ (Stable.put-pull S le x′ pl cl*) }
+
 -- At one cut, a leading row clear where its instant's elaborated rows are.
 LeadClear : ∀ {A} → (ℕ → EmissionSet A) → (ℕ → EmissionSet (IE A)) → (ℕ → Pos → Pos) → (ℕ → Pos → Set) → (Bd Bd* : ℕ → Pos → Tag → Set) → Set
 LeadClear P Q φ Late Bd Bd* = ∀ {N k e m e*} → P N k e → Unpinned e → ¬ Late N k
@@ -217,7 +237,8 @@ across-of {P = P} {Q} {φ} {Put} {Late} {Bd} {Bd*} C S lead = record
 -- elaborated boundaries correspond at each cut, the same rows before
 -- each (`bcorr`).  Two cuts agree up to a row because no boundary lies
 -- before it: the subterm never decides where a hang is, only that the
--- two sides hang alike, at one cut and across cuts (`across`).
+-- two sides hang alike, at one cut and across cuts (`across`), a row
+-- imaged alike across cuts before the elaborated hangs (`steady`).
 --
 -- LATE ROWS (`Late`) have no image: the order facts are over the rest.
 -- A skip put rather than imaged still lies over no elaborated boundary
@@ -237,6 +258,7 @@ record Rel {A : Set} (P : ℕ → Maybe (Tb.Listed A)) (Q : ℕ → Maybe (Tb.Li
     bounded*    : Cuts.Bounded (λ N → TR (Q N)) Bd*
     bcorr       : ∀ N → Inter.BCorr (Own (TR (P N)) (Late N)) (φ N) (OwnPut (TR (P N)) (Put N)) (Bd N) (Bd* N)
     across      : Across (λ N → TR (P N)) (λ N → TR (Q N)) φ Put Late Bd Bd*
+    steady      : Steady (λ N → TR (P N)) (λ N → TR (Q N)) φ Put Late Bd*
     skip-off*   : ∀ {N k l b g} → TR (P N) k skip → ¬ Late N k → Put N k l → Bd* N b g → ¬ φ N k ⊑ b
     func        : ∀ {N y e e′} → TR (P N) y e → TR (P N) y e′ → e ≡ e′
     func*       : ∀ {N y e e′} → TR (Q N) y e → TR (Q N) y e′ → e ≡ e′
@@ -262,6 +284,27 @@ off* R {N} (e , x , un , nl) bd with Corr.row→ (Rel.corr R N) x un
 off*-mark : ∀ {A P Q s s*} (R : Rel {A} P Q s s*) {N k z*} → Own (TR (P N)) (Rel.Late R N) k → Mark (Rel.Bd* R N) z* → ¬ Rel.φ R N k ⊑ z*
 off*-mark R o (_ , _ , bd , inj₁ refl) = off* R o bd
 off*-mark R o (_ , _ , bd , inj₂ refl) h = off* R o bd (⊑-trans h (Cuts.Bounded.held-under (Rel.bounded* R) bd))
+
+-- A DEEPER CUT'S ROW BEFORE THE ELABORATED HANGS IS THE SHALLOWER'S: clear
+-- there (`Across.back-clear`), so settled, so a row of the shallower cut,
+-- imaged alike (`Steady.img`).
+rel-pull : ∀ {A P Q s s*} (R : Rel {A} P Q s s*) {N N′ k e} → N ≤ N′ → TR (P N′) k e → Unpinned e → ¬ Rel.Late R N′ k
+         → Cuts.Clear (λ M → TR (Q M)) (Rel.Bd* R) N (Rel.φ R N′ k)
+         → TR (P N) k e × ¬ Rel.Late R N k × Rel.φ R N k ≡ Rel.φ R N′ k × Cuts.Clear (λ M → TR (P M)) (Rel.Bd R) N k
+rel-pull R {N} {N′} {k} {e} le x un nl cl* = x₀ , proj₁ st , proj₂ st , cl
+  where
+    cl = Across.back-clear (Rel.across R) le x un nl cl*
+    x₀ = proj₂ (upto (Cuts.Bounded.fwd (Rel.bounded R) {N} {k} cl le) {k} {e} (≼-refl {k})) x
+    st = Steady.img (Rel.steady R) le x₀ x un nl cl*
+
+-- And a deeper cut's placed row, placed before them.
+rel-put-pull : ∀ {A P Q s s*} (R : Rel {A} P Q s s*) {N N′ k e l} → N ≤ N′ → TR (P N′) k e → Rel.Put R N′ k l
+             → Cuts.Clear (λ M → TR (Q M)) (Rel.Bd* R) N l
+             → TR (P N) k e × Rel.Put R N k l × Cuts.Clear (λ M → TR (P M)) (Rel.Bd R) N k
+rel-put-pull R {N} {N′} {k} {e} le x pl cl* = x₀ , Steady.put (Rel.steady R) le x₀ x pl cl* , cl
+  where
+    cl = Across.put-clear (Rel.across R) le x pl cl*
+    x₀ = proj₂ (upto (Cuts.Bounded.fwd (Rel.bounded R) {N} {k} cl le) {k} {e} (≼-refl {k})) x
 
 -- Two records of one stream alike at a row: one image, and the row late
 -- in the second only where it is late in the first.

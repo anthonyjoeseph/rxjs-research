@@ -33,7 +33,7 @@ open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown; Live)
-open import simultaneous.TableCorr using (Corr; Rel; module Rel; Stable; LeadClear; across-of; Same; same; φ≡; nl→)
+open import simultaneous.TableCorr using (Corr; Rel; module Rel; Stable; LeadClear; across-of; steady-of; Same; same; φ≡; nl→)
 open import simultaneous.TableKit using (TR; M; Got; got-bind; m-ss)
 open import simultaneous.Horizon using (module Cuts)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
@@ -353,7 +353,7 @@ module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : �
     ; after* = after*′
     ; after-φ = after-φ′
     ; pin-after* = pin-after*′
-    ; Bd = R.Bd ; Bd* = R.Bd* ; bounded = defer-bounded ; bounded* = defer-bounded* ; bcorr = defer-bcorr ; across = across-of (λ N → defer-bcorr N) (defer-stable) (λ {N} → defer-lead {N}) ; skip-off* = skip-off*′ }
+    ; Bd = R.Bd ; Bd* = R.Bd* ; bounded = defer-bounded ; bounded* = defer-bounded* ; bcorr = defer-bcorr ; across = across-of (λ N → defer-bcorr N) (defer-stable) (λ {N} → defer-lead {N}) ; steady = steady-of defer-stable ; skip-off* = skip-off*′ }
     where
       in-bk′ : ∀ {N k e} → TR (P′ N) k e → Unpinned e → ¬ Late′ N k → k ∈ (g ∷ R.bk N (φ′ N k))
       in-bk′ {N} {k} x un nl with tr-g→ g (P N) x

@@ -36,7 +36,7 @@ open import quickcheck.Tabled.Exact.Base using (Exact)
 open import quickcheck.Tabled.Exact using (module TakeX)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (parent; parent-snoc; instantOf)
-open import simultaneous.TableCorr using (Corr; Rel; module Rel; Across; module Across; Same; same; φ≡; nl→; corr-≃; keys; in-keys)
+open import simultaneous.TableCorr using (Corr; Rel; module Rel; Across; module Across; Steady; Same; same; φ≡; nl→; corr-≃; keys; in-keys)
 open import simultaneous.TableKit using (TR; got-bind)
 open import simultaneous.TakeKit using (Run; Lab; lab; module Take)
 open import simultaneous.TakeCut using (module TakeCut; inst-⊕)
@@ -343,6 +343,11 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
     only {N} {o ⊕ [ l ]} (made-clear {N} {N} {o} {l} ≤-refl xo (lift {N} {N} {m} {o} ≤-refl cl* (λ nFm → Across.lead-clear R.across {N} {o} {_} {m} {e*} xo tt (K.nl-out N xo) (leads-made {N} {o} {l} nFo (λ {k′} {e′} → ld {k′} {e′}))
       (Src.src i (passes q) (TR (Q N)) (from* y) nFm) (trans ie (trans (cong instantOf (new N xo nk (Tp.made-lab md))) (inst-⊕ (R.φ N o) [ l ])))) nFo))
 
+  -- A row kept at two cuts is imaged alike before the elaborated take's
+  -- kept hangs, and placed alike before them.
+  postulate
+    take-steady : Steady (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ K.Put′ K.Late′ TB*.Bd′
+
   take-across : Across (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ K.Put′ K.Late′ TB.Bd′ TB*.Bd′
   take-across = record
     { back-clear = λ {N} {N′} {k} {e} → back-clear′ {N} {N′} {k} {e}
@@ -362,7 +367,7 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
   rel′ = record
     { φ = φ′ ; Put = K.Put′ ; Late = K.Late′ ; corr = corr ; bk = λ N → under-bk (R.bk N) ; in-bk = in-bk
     ; pb-few = λ N l → (proj₁ (R.pb-few N l) ++ proj₁ (R.pb-few N (parent l))) , pb-in N l
-    ; Bd = TB.Bd′ ; Bd* = TB*.Bd′ ; bounded = bounded-≃ to from TB.bounded′ ; bounded* = bounded-≃ to* from* TB*.bounded′ ; bcorr = take-bcorr ; across = take-across
+    ; Bd = TB.Bd′ ; Bd* = TB*.Bd′ ; bounded = bounded-≃ to from TB.bounded′ ; bounded* = bounded-≃ to* from* TB*.bounded′ ; bcorr = take-bcorr ; across = take-across ; steady = take-steady
     ; func = λ {N} x x′ → Run.func (K.O.run-T N) (from x) (from x′)
     ; func* = λ {N} y y′ → Run.func (K.O*.run-T N) (from* y) (from* y′)
     ; flat = λ {N} x x′ → Run.flat (K.O.run-T N) (from x) (from x′)
