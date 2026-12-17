@@ -74,15 +74,6 @@ source's place of its row. Untried. Settled by a body over `Rel.corr`'s
 
 Members: `place-each`.
 
-#### THE JOIN'S DONE
-
-A join's done at a part's end is its image's at that end's image: each
-lane before the one ends before it exactly when its image does before
-the other. Order across parts, as the top group. Settled by bodies over
-the parts' order facts.
-
-Members: `done-src`, `done-lane`.
-
 #### THE PARTS AT THE TREE'S BOUNDARIES
 
 A late row put past a tree boundary (`mg-o-pb`); then the lanes under

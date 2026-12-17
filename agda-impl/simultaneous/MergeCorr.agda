@@ -332,11 +332,6 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     done*? : ∀ N c → Dec (MJ*.J.Done N c)
     done*? N c = done-dec (listC (3 + N) n eachS (ρ*c N) c₁) (λ a q → listC (3 + N) n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) (ρ*c N) q) c
 
-    postulate
-      done-src  : ∀ N {c} → oM N c end → MJ.J.Done N c ⇔ MJ*.J.Done N (srcφ N c)
-      done-lane : ∀ N {q a c} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N c end → (q ⊕ [ ix 1 ]) ≺ c
-                → MJ.J.Done N c ⇔ MJ*.J.Done N (lφ (RC N xo) c)
-
     s*-end : ∀ {N c} → oM N c end → S* N (RO.φ N c) end
     s*-end {N} {c} x with CO.row→ N x tt
     ... | inj₁ ((e′ , y , mt) , _) = subst (S* N (RO.φ N c)) (proj₁ mt tt) y
@@ -378,93 +373,98 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       skip , subst (λ z → TR (Q′ N) z skip) (sym (mg-φ-src N x (λ ()) tt))
                (j*← (Joining.step (each-skip N y (skip-not-end mt) (live-img N x tt nl (skip-live N x))))) , m-ss {B}
 
-    img-end : ∀ N {c} → oM N c end → MJ.J.Done N c → MImaged N c end
-    img-end N x d =
-      end , subst (λ z → TR (Q′ N) z end) (sym (mg-φ-src N x (λ ()) tt))
-              (j*← (Joining.oend (each-end N (s*-end x)) (Equivalence.to (done-src N x) d))) , m-ee {B}
+    -- The images that ask a join's end decided as its image's
+    -- (`MergeOrd.done-at`).
+    module Imaged (done-src : ∀ N {c} → oM N c end → MJ.J.Done N c ⇔ MJ*.J.Done N (srcφ N c))
+                  (done-lane : ∀ N {q a c} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N c end → (q ⊕ [ ix 1 ]) ≺ c
+                             → MJ.J.Done N c ⇔ MJ*.J.Done N (lφ (RC N xo) c)) where
+      img-end : ∀ N {c} → oM N c end → MJ.J.Done N c → MImaged N c end
+      img-end N x d =
+        end , subst (λ z → TR (Q′ N) z end) (sym (mg-φ-src N x (λ ()) tt))
+                (j*← (Joining.oend (each-end N (s*-end x)) (Equivalence.to (done-src N x) d))) , m-ee {B}
 
-    img-pass : ∀ N {c} → oM N c end → ¬ MJ.J.Done N c → MImaged N c skip
-    img-pass N x nd =
-      skip , subst (λ z → TR (Q′ N) z skip) (sym (mg-φ-src N x (λ ()) tt))
-               (j*← (Joining.opass (each-end N (s*-end x)) (λ d* → nd (Equivalence.from (done-src N x) d*)))) , m-ss {B}
+      img-pass : ∀ N {c} → oM N c end → ¬ MJ.J.Done N c → MImaged N c skip
+      img-pass N x nd =
+        skip , subst (λ z → TR (Q′ N) z skip) (sym (mg-φ-src N x (λ ()) tt))
+                 (j*← (Joining.opass (each-end N (s*-end x)) (λ d* → nd (Equivalence.from (done-src N x) d*)))) , m-ss {B}
 
-    img-lane : ∀ N {q a k e} (xo : oM N q (out a)) (y : LM a (q ⊕ [ ix 1 ]) N k e) (lt : (q ⊕ [ ix 1 ]) ≺ k) → Work e
-             → Corr.Imaged (lane-corr (RC N xo)) k e → MImaged N k e
-    img-lane N xo y lt w (e′ , y* , mt) = e′ , subst (λ z → TR (Q′ N) z e′) (sym (lane-φ xo y lt)) (lane-row* N xo y* (work* w mt)) , mt
+      img-lane : ∀ N {q a k e} (xo : oM N q (out a)) (y : LM a (q ⊕ [ ix 1 ]) N k e) (lt : (q ⊕ [ ix 1 ]) ≺ k) → Work e
+               → Corr.Imaged (lane-corr (RC N xo)) k e → MImaged N k e
+      img-lane N xo y lt w (e′ , y* , mt) = e′ , subst (λ z → TR (Q′ N) z e′) (sym (lane-φ xo y lt)) (lane-row* N xo y* (work* w mt)) , mt
 
-    img-lend : ∀ N {q a c} (xo : oM N q (out a)) (y : LM a (q ⊕ [ ix 1 ]) N c end) (lt : (q ⊕ [ ix 1 ]) ≺ c) → MJ.J.Done N c → MImaged N c end
-    img-lend N xo y lt d =
-      end , subst (λ z → TR (Q′ N) z end) (sym (lane-φ xo y lt))
-              (j*← (Joining.lend (each-row xo) tt (lane-end* N xo y , lane-past* N xo (lane-end* N xo y)) (λ ()) (λ ())
-                     (Equivalence.to (done-lane N xo y lt) d))) , m-ee {B}
+      img-lend : ∀ N {q a c} (xo : oM N q (out a)) (y : LM a (q ⊕ [ ix 1 ]) N c end) (lt : (q ⊕ [ ix 1 ]) ≺ c) → MJ.J.Done N c → MImaged N c end
+      img-lend N xo y lt d =
+        end , subst (λ z → TR (Q′ N) z end) (sym (lane-φ xo y lt))
+                (j*← (Joining.lend (each-row xo) tt (lane-end* N xo y , lane-past* N xo (lane-end* N xo y)) (λ ()) (λ ())
+                       (Equivalence.to (done-lane N xo y lt) d))) , m-ee {B}
 
-    img-lpass : ∀ N {q a c} (xo : oM N q (out a)) (y : LM a (q ⊕ [ ix 1 ]) N c end) (lt : (q ⊕ [ ix 1 ]) ≺ c) → ¬ MJ.J.Done N c → MImaged N c skip
-    img-lpass N xo y lt nd =
-      skip , subst (λ z → TR (Q′ N) z skip) (sym (lane-φ xo y lt))
-               (j*← (Joining.lpass (each-row xo) tt (lane-end* N xo y , lane-past* N xo (lane-end* N xo y)) (λ ()) (λ ())
-                      (λ d* → nd (Equivalence.from (done-lane N xo y lt) d*)))) , m-ss {B}
+      img-lpass : ∀ N {q a c} (xo : oM N q (out a)) (y : LM a (q ⊕ [ ix 1 ]) N c end) (lt : (q ⊕ [ ix 1 ]) ≺ c) → ¬ MJ.J.Done N c → MImaged N c skip
+      img-lpass N xo y lt nd =
+        skip , subst (λ z → TR (Q′ N) z skip) (sym (lane-φ xo y lt))
+                 (j*← (Joining.lpass (each-row xo) tt (lane-end* N xo y , lane-past* N xo (lane-end* N xo y)) (λ ()) (λ ())
+                        (λ d* → nd (Equivalence.from (done-lane N xo y lt) d*)))) , m-ss {B}
 
-    -- A merge row with its image.
-    MRow : ℕ → Pos → Set
-    MRow N k = Σ (Ev B) λ e → TR (Pd (mergeᶠ nothing) N) k e × Unpinned e × ¬ Late′ N k × MImaged N k e
+      -- A merge row with its image.
+      MRow : ℕ → Pos → Set
+      MRow N k = Σ (Ev B) λ e → TR (Pd (mergeᶠ nothing) N) k e × Unpinned e × ¬ Late′ N k × MImaged N k e
 
-    -- A source row's: a skip itself, an end the merge's end or pass.
-    src-merge : ∀ N {k e} → oM N k e → (∀ {a} → ¬ e ≡ out a) → Unpinned e → ¬ RO.Late N k → CO.Imaged N k e → MRow N k
-    src-merge N {e = out a} _ ne _ _ _ = ⊥-elim (ne refl)
-    src-merge N {e = pin _} _ _ () _ _
-    src-merge N {e = skip} x _ _ nl im = skip , j← (Joining.step x) tt , tt , (λ l → nl (src-late→ x l)) , img-step N x nl im
-    src-merge N {k} {end} x _ _ _ _ =
-      dec (done? N k) (λ d → end  , j← (Joining.oend x d) tt , tt , end-late x , img-end N x d)
-                      (λ nd → skip , j← (Joining.opass x nd) tt , tt , end-late x , img-pass N x nd)
+      -- A source row's: a skip itself, an end the merge's end or pass.
+      src-merge : ∀ N {k e} → oM N k e → (∀ {a} → ¬ e ≡ out a) → Unpinned e → ¬ RO.Late N k → CO.Imaged N k e → MRow N k
+      src-merge N {e = out a} _ ne _ _ _ = ⊥-elim (ne refl)
+      src-merge N {e = pin _} _ _ () _ _
+      src-merge N {e = skip} x _ _ nl im = skip , j← (Joining.step x) tt , tt , (λ l → nl (src-late→ x l)) , img-step N x nl im
+      src-merge N {k} {end} x _ _ _ _ =
+        dec (done? N k) (λ d → end  , j← (Joining.oend x d) tt , tt , end-late x , img-end N x d)
+                        (λ nd → skip , j← (Joining.opass x nd) tt , tt , end-late x , img-pass N x nd)
 
-    -- A lane row's: its own, or at the lane's end the merge's end or pass.
-    lane-merge : ∀ N {q a k e} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e → Unpinned e
-               → ¬ RL (RC N xo) k → Corr.Imaged (lane-corr (RC N xo)) k e → MRow N k
-    lane-merge N {e = pin _} _ _ () _ _
-    lane-merge N {k = k} {end} xo y _ _ _ =
-      dec (done? N k)
-        (λ d → end  , j← (Joining.lend xo tt (y , lane-past N xo y) (λ ()) (λ ()) d) tt , tt , lane-end-late xo y (lane-past N xo y)
-                    , img-lend N xo y (lane-past N xo y) d)
-        (λ nd → skip , j← (Joining.lpass xo tt (y , lane-past N xo y) (λ ()) (λ ()) nd) tt , tt , lane-end-late xo y (lane-past N xo y)
-                     , img-lpass N xo y (lane-past N xo y) nd)
-    lane-merge N {e = out v} xo y _ nl im =
-      out v , j← (Joining.lane xo tt (y , lane-past N xo y) (λ ()) tt) tt , tt , (λ l → nl (lane-late→ xo y (lane-past N xo y) l))
-            , img-lane N xo y (lane-past N xo y) tt im
-    lane-merge N {e = skip} xo y _ nl im =
-      skip , j← (Joining.lane xo tt (y , lane-past N xo y) (λ ()) tt) tt , tt , (λ l → nl (lane-late→ xo y (lane-past N xo y) l))
-           , img-lane N xo y (lane-past N xo y) tt im
+      -- A lane row's: its own, or at the lane's end the merge's end or pass.
+      lane-merge : ∀ N {q a k e} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e → Unpinned e
+                 → ¬ RL (RC N xo) k → Corr.Imaged (lane-corr (RC N xo)) k e → MRow N k
+      lane-merge N {e = pin _} _ _ () _ _
+      lane-merge N {k = k} {end} xo y _ _ _ =
+        dec (done? N k)
+          (λ d → end  , j← (Joining.lend xo tt (y , lane-past N xo y) (λ ()) (λ ()) d) tt , tt , lane-end-late xo y (lane-past N xo y)
+                      , img-lend N xo y (lane-past N xo y) d)
+          (λ nd → skip , j← (Joining.lpass xo tt (y , lane-past N xo y) (λ ()) (λ ()) nd) tt , tt , lane-end-late xo y (lane-past N xo y)
+                       , img-lpass N xo y (lane-past N xo y) nd)
+      lane-merge N {e = out v} xo y _ nl im =
+        out v , j← (Joining.lane xo tt (y , lane-past N xo y) (λ ()) tt) tt , tt , (λ l → nl (lane-late→ xo y (lane-past N xo y) l))
+              , img-lane N xo y (lane-past N xo y) tt im
+      lane-merge N {e = skip} xo y _ nl im =
+        skip , j← (Joining.lane xo tt (y , lane-past N xo y) (λ ()) tt) tt , tt , (λ l → nl (lane-late→ xo y (lane-past N xo y) l))
+             , img-lane N xo y (lane-past N xo y) tt im
 
-    -- A merge row imaged before `k`, in `k`'s instant.
-    homed-at : ∀ N {k₀ k} → MRow N k₀ → k₀ ≺ k → instantOf k₀ ≡ instantOf k → MHomed N k
-    homed-at N {k₀} (e₁ , x₁ , un₁ , nl₁ , im₁) lt ie = inj₂ (k₀ , e₁ , x₁ , un₁ , nl₁ , im₁ , lt , ie)
+      -- A merge row imaged before `k`, in `k`'s instant.
+      homed-at : ∀ N {k₀ k} → MRow N k₀ → k₀ ≺ k → instantOf k₀ ≡ instantOf k → MHomed N k
+      homed-at N {k₀} (e₁ , x₁ , un₁ , nl₁ , im₁) lt ie = inj₂ (k₀ , e₁ , x₁ , un₁ , nl₁ , im₁ , lt , ie)
 
-    -- A value's marker.
-    mark-row : ∀ N {q a} → oM N q (out a) → MRow N (q ⊕ [ ix 0 ])
-    mark-row N xo = skip , j← (Joining.val xo) tt , tt , mark-late xo , img-mark N xo
+      -- A value's marker.
+      mark-row : ∀ N {q a} → oM N q (out a) → MRow N (q ⊕ [ ix 0 ])
+      mark-row N xo = skip , j← (Joining.val xo) tt , tt , mark-late xo , img-mark N xo
 
-    homed-src : ∀ N {k e} → oM N k e → CO.Homed N k → MHomed N k
-    homed-src N x (inj₁ ie) = inj₁ ie
-    homed-src N {k} x (inj₂ (k₀ , out a , x₀ , _ , _ , _ , lt , ie)) =
-      homed-at N (mark-row N x₀) (past-child (ix 0) lt (src-apart x₀ x lt)) (trans (inst-⊕ k₀ [ ix 0 ]) ie)
-    homed-src N x (inj₂ (k₀ , skip , x₀ , un₀ , nl₀ , im₀ , lt , ie)) = homed-at N (src-merge N x₀ (λ ()) un₀ nl₀ im₀) lt ie
-    homed-src N x (inj₂ (k₀ , end , x₀ , un₀ , nl₀ , im₀ , lt , ie))  = homed-at N (src-merge N x₀ (λ ()) un₀ nl₀ im₀) lt ie
-    homed-src N x (inj₂ (k₀ , pin _ , x₀ , () , _))
+      homed-src : ∀ N {k e} → oM N k e → CO.Homed N k → MHomed N k
+      homed-src N x (inj₁ ie) = inj₁ ie
+      homed-src N {k} x (inj₂ (k₀ , out a , x₀ , _ , _ , _ , lt , ie)) =
+        homed-at N (mark-row N x₀) (past-child (ix 0) lt (src-apart x₀ x lt)) (trans (inst-⊕ k₀ [ ix 0 ]) ie)
+      homed-src N x (inj₂ (k₀ , skip , x₀ , un₀ , nl₀ , im₀ , lt , ie)) = homed-at N (src-merge N x₀ (λ ()) un₀ nl₀ im₀) lt ie
+      homed-src N x (inj₂ (k₀ , end , x₀ , un₀ , nl₀ , im₀ , lt , ie))  = homed-at N (src-merge N x₀ (λ ()) un₀ nl₀ im₀) lt ie
+      homed-src N x (inj₂ (k₀ , pin _ , x₀ , () , _))
 
-    homed-lane : ∀ N {q a k e} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e → (q ⊕ [ ix 1 ]) ≺ k
-               → Corr.Homed (lane-corr (RC N xo)) k → MHomed N k
-    homed-lane N {q} {k = k} xo y lt (inj₁ ie) =
-      homed-at N (mark-row N xo) (≺-trans {q ⊕ [ ix 0 ]} {q ⊕ [ ix 1 ]} {k} (ticks q 0) lt)
-        (trans (inst-⊕ q [ ix 0 ]) (trans (sym (inst-⊕ q [ ix 1 ])) (sym ie)))
-    homed-lane N xo y lt (inj₂ (k₀ , e₀ , y₀ , un₀ , nl₀ , im₀ , lt₀ , ie)) = homed-at N (lane-merge N xo y₀ un₀ nl₀ im₀) lt₀ ie
+      homed-lane : ∀ N {q a k e} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e → (q ⊕ [ ix 1 ]) ≺ k
+                 → Corr.Homed (lane-corr (RC N xo)) k → MHomed N k
+      homed-lane N {q} {k = k} xo y lt (inj₁ ie) =
+        homed-at N (mark-row N xo) (≺-trans {q ⊕ [ ix 0 ]} {q ⊕ [ ix 1 ]} {k} (ticks q 0) lt)
+          (trans (inst-⊕ q [ ix 0 ]) (trans (sym (inst-⊕ q [ ix 1 ])) (sym ie)))
+      homed-lane N xo y lt (inj₂ (k₀ , e₀ , y₀ , un₀ , nl₀ , im₀ , lt₀ , ie)) = homed-at N (lane-merge N xo y₀ un₀ nl₀ im₀) lt₀ ie
 
-    putAt-src : ∀ N {k} → oM N k skip → CO.PutAt N k → MPutAt N k
-    putAt-src N x ((l , e′ , y , pu) , h) =
-      (srcAt N l , proj₁ (src-row* N y (λ _ → put-live N x pu)) , proj₂ (src-row* N y (λ _ → put-live N x pu)) , src-put← x pu) , homed-src N x h
+      putAt-src : ∀ N {k} → oM N k skip → CO.PutAt N k → MPutAt N k
+      putAt-src N x ((l , e′ , y , pu) , h) =
+        (srcAt N l , proj₁ (src-row* N y (λ _ → put-live N x pu)) , proj₂ (src-row* N y (λ _ → put-live N x pu)) , src-put← x pu) , homed-src N x h
 
-    putAt-lane : ∀ N {q a k e} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e → (q ⊕ [ ix 1 ]) ≺ k
-               → Corr.PutAt (lane-corr (RC N xo)) k → MPutAt N k
-    putAt-lane N xo y lt ((l , e′ , y* , pu) , h) =
-      (l , proj₁ (lane-any* N xo y*) , proj₂ (lane-any* N xo y*) , lane-put← xo y lt pu) , homed-lane N xo y lt h
+      putAt-lane : ∀ N {q a k e} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e → (q ⊕ [ ix 1 ]) ≺ k
+                 → Corr.PutAt (lane-corr (RC N xo)) k → MPutAt N k
+      putAt-lane N xo y lt ((l , e′ , y* , pu) , h) =
+        (l , proj₁ (lane-any* N xo y*) , proj₂ (lane-any* N xo y*) , lane-put← xo y lt pu) , homed-lane N xo y lt h
 
     ----------------------------------------------------------------------
     -- A ROW'S PART: a value's marker, a source row (the source's row and
