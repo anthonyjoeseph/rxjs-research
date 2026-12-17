@@ -52,12 +52,13 @@ Members: `put-clear-past`.
 
 #### THE LANE THROUGH `laneˢ`
 
-Every joiner's lane corresponds to the lane `laneˢ` shows under its
-elaborated subscription. Untried. Settled by a body over the lane's
-record and `laneˢ`'s reader and take; a lane's pin bounds a pair fair to
-the lane, its share keeping the pin or bursting at the subscription.
+What `laneˢ` shows of a joiner's elaborated lane: each live row under
+the reader's label, a pin one label down, an end where `laneDone` ends
+the take, nothing else; a lane's pin bounds a pair fair to the lane.
+Untried. Settled by bodies over the share, reader, scan and take.
 
-Members: `lane-corr`, `lane-pin-fair`.
+Members: `lane-show`, `lane-show-pin`, `lane-put-end`, `lane-pin-row`,
+`lane-pin-apart`, `lane-shown`, `lane-place`, `lane-pin-fair`.
 
 #### THE PARTS' LEADS
 

@@ -62,6 +62,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
   module PartsOrd (Os : Src) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ p p*) (lk : Linked p p*) where
     open Over Os Ls Lc al lk
     open LC.Over Os Ls Lc using (lane-corr; lane-pin-fair)
+    open LC.Over Os Ls Lc using (lZs; lφ-ˡ) public
 
     pin-not-outer : ∀ {N k r} → TR (Pd (mergeᶠ nothing) N) k (pin r) → OuterAt N k → ⊥
     pin-not-outer x o = pin-not-j x o (j→ x)
@@ -85,19 +86,6 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     srcAt-ˡ N l = go (outAt (Tab n s* ρ*s sp* N) l)
       where
         go : ∀ b → (if b then (l ⊕ [ sub c₁ ]) ⊕ [ ix 0 ] else l ⊕ [ sub c₁ ]) ≡ l ⊕ˡ (if b then sub c₁ ∷ ix 0 ∷ [] else sub c₁ ∷ [])
-        go true  = refl
-        go false = refl
-
-    -- Where the lanes' flatMap shows a lane's row, as labels under the
-    -- lane's image.
-    lZs : ∀ {N} → LaneRec N → Pos → List Label
-    lZs R y = if endAt (LaneRec.tab R) y then sub (readerR (LaneRec.stE R)) ∷ ix 1 ∷ ix 0 ∷ last ∷ [] else sub (readerR (LaneRec.stE R)) ∷ []
-
-    lφ-ˡ : ∀ {N} (R : LaneRec N) y → lφ R y ≡ Rel.φ (Out.rel (LaneRec.lane R)) N y ⊕ˡ lZs R y
-    lφ-ˡ {N} R y = go (endAt (LaneRec.tab R) y)
-      where
-        go : ∀ b → (if b then LaneRec.endImage R y else LaneRec.outImage R y)
-                   ≡ Rel.φ (Out.rel (LaneRec.lane R)) N y ⊕ˡ (if b then sub (readerR (LaneRec.stE R)) ∷ ix 1 ∷ ix 0 ∷ last ∷ [] else sub (readerR (LaneRec.stE R)) ∷ [])
         go true  = refl
         go false = refl
 
