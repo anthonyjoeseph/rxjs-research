@@ -157,9 +157,6 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         mg-o-pb  : ∀ N {z z*} → Mark (BdoM N) z → Mark (BdS* N) z*
                  → Btw (Own (oM N) (Rel.Late (Out.rel Os) N)) (Rel.φ (Out.rel Os) N) z z*
                  → PB (OwnPut (oM N) (Rel.Put (Out.rel Os) N)) z z* → JP.IO.PutBefore N z z*
-        mg-o-pa  : ∀ N {z z*} → Mark (BdoM N) z → Mark (BdS* N) z*
-                 → Btw (Own (oM N) (Rel.Late (Out.rel Os) N)) (Rel.φ (Out.rel Os) N) z z*
-                 → PA (OwnPut (oM N) (Rel.Put (Out.rel Os) N)) z z* → JP.IO.PutAfter N z z*
         -- the lane's pair at the tree's boundaries, ordered against every
         -- pair fair to the lane
         mg-lane-bcorr  : ∀ N {q a a*} → oM N q (out a) → oM* N (φo N q) (out a*) → JP.IL.BCorrX N q a (φo N q) a* (LOrd N q a)
@@ -172,6 +169,18 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         mg-lane-lane-put← : ∀ N {q a a* z z*} → oM N q (out a) → oM* N (φo N q) (out a*) → Mark (BdLM N q a) z → Mark (BdLM* N (φo N q) a*) z*
                           → JP.IL.PutAfter N q a (φo N q) a* z z* → LOrd N q a z z*
                           → ∀ {q′ a′} → oM N q′ (out a′) → ¬ q′ ≡ q → PA (OwnPut (MergeJ.Lane oM LM N q′ a′) (Put′ N)) z z*
+
+      -- A put outer row is the source's, its placement under the source's:
+      -- past it, so the source's lies before what it does.
+      mg-o-pa : ∀ N {z z*} → Mark (BdoM N) z → Mark (BdS* N) z*
+              → Btw (Own (oM N) (Rel.Late (Out.rel Os) N)) (Rel.φ (Out.rel Os) N) z z*
+              → PA (OwnPut (oM N) (Rel.Put (Out.rel Os) N)) z z* → JP.IO.PutAfter N z z*
+      mg-o-pa N _ _ _ _ (inj₂ ())
+      mg-o-pa N {z} {z*} _ _ _ pa {k} {l} (inj₁ ((_ , x) , pl)) lt = go (src-put N x pl)
+        where
+          go : SrcPut N k l → k ≺ z
+          go (l′ , x₀ , pu , eq) =
+            pa ((skip , x₀) , pu) (≼-≺-≺ {l′} {l} {z*} (subst (l′ ≼_) (sym (trans eq (srcAt-ˡ N l′))) (⊑-≼ (⊑-⊕ˡ l′ (srcZs N l′)))) lt)
 
       -- A value's image is its value's row in the elaborated outer.
       φo-val : ∀ N {q a} → oM N q (out a) → φo N q ≡ val* N q
