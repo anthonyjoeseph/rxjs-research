@@ -107,8 +107,11 @@ Members: `ct-src-out`, `ct-src-held`.
 #### THE JOINS' HANGS
 
 Each core's pair with the plain flatMap's: the merge's is
-`JoinPair`'s over its parts' and cross-part leaves; the others copy it,
-over `cc-bd`, `sw-bd`, `ex-bd`. Settled by bodies.
+`JoinPair`'s over its parts' and cross-part leaves. `JoinPair`'s lane
+obligations range over every value's lane, all its rows; the exhaust's
+unrun lanes and the switch's rows past a cut are no join rows. Open:
+whether `JoinPair` over the running, uncut lanes, the joiner's rows
+carried there by `JoinCong`, suffices. Settled by bodies.
 
 Members: `cc-bcorr`, `sw-bcorr`, `ex-bcorr`.
 
