@@ -66,7 +66,6 @@ Untried. Settled by bodies over the parts' fields, or a late row whose
 placement crosses a boundary its image does not.
 
 Members: `mg-o-pb`, `mg-lane-bcorr`, `mg-lane-own`, `mg-put-off*`,
-`mg-outer-back`, `mg-lane-back`, `mg-outer-put`, `mg-lane-put`,
 `mg-outer-lead`, `mg-lane-lead`.
 
 #### THE PLACEMENTS ORDERED BACK
@@ -95,7 +94,8 @@ whose shallower image or placement moved. Leading rows stay per former.
 Members: `cc-stable`, `sw-stable`, `ex-stable`, `cold-pull`, `defer-stable`, `rd-stable`,
 `cb-stable`, `sr-stable`, `ct-stable`, `cc-lead`, `sw-lead`, `ex-lead`,
 `cold-lead`, `defer-lead`, `rd-lead`, `cb-lead`, `sr-lead`, `ct-lead`,
-`cz-lead-clear`, `take-steady`, `mg-steady`.
+`cz-lead-clear`, `take-steady`, `lane-row-pull`, `lane-put-pull`,
+`done-pull`, `done-push`.
 
 #### THE ROOT'S LEAVES
 

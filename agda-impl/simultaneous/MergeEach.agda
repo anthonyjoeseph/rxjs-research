@@ -89,6 +89,27 @@ outAt-f {m = just Lx} {y} fn ne = false-if λ h →
       (a , ea) = outᵇ-t (∧-r {does (k ≟ᵖ y)} hr)
   in ne (trans (sym (fn (Lx , refl , subst (λ z → (z , e′) ∈ rows Lx) (≟-true (∧-l hr)) rm))) ea)
 
+-- A table testing a value at a row lists one there.
+outAt-E : ∀ {X : Set} (m : Maybe (Tb.Listed X)) {y} → TabRows.outAt m y ≡ true → Σ X λ x → TR m y (out x)
+outAt-E nothing ()
+outAt-E (just Lx) {y} h =
+  let ((k , e′) , rm , hr) = any⁻ {p = λ r′ → does (proj₁ r′ ≟ᵖ y) ∧ TabRows.outᵇ (proj₂ r′)} {rows Lx} h
+      (a , ea) = outᵇ-t (∧-r {does (k ≟ᵖ y)} hr)
+  in a , Lx , refl , subst (λ z → (y , z) ∈ rows Lx) ea (subst (λ z → (z , e′) ∈ rows Lx) (≟-true (∧-l hr)) rm)
+
+-- Two tables alike at a row test a value there alike.
+out-agree : ∀ {X : Set} (m m′ : Maybe (Tb.Listed X)) {y} → (∀ {e} → TR m y e → TR m′ y e) → (∀ {e} → TR m′ y e → TR m y e)
+          → TabRows.outAt m y ≡ TabRows.outAt m′ y
+out-agree m m′ {y} to from with TabRows.outAt m y in eq | TabRows.outAt m′ y in eq′
+... | true  | true  = refl
+... | false | false = refl
+... | true  | false = ⊥-elim (tf (trans (sym (outAt-t {m = m′} (to (proj₂ (outAt-E m eq))))) eq′))
+  where tf : true ≡ false → ⊥
+        tf ()
+... | false | true  = ⊥-elim (tf (trans (sym (outAt-t {m = m} (from (proj₂ (outAt-E m′ eq′))))) eq))
+  where tf : true ≡ false → ⊥
+        tf ()
+
 -- A rejoined row: a row past the subscription one `sub` down, a pin as a
 -- skip.
 rejoin-skip : ∀ {X : Set} q (L : Tb.Listed X) {k e} → (k , e) ∈ rows L → q ≺ k → (∀ {a} → ¬ e ≡ out a) → ¬ e ≡ end
