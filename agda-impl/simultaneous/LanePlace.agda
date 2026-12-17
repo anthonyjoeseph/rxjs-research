@@ -93,8 +93,7 @@ module Place {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.ma
   burst-σ : Within Inst PB.σ₂P
   burst-σ {k} {e} r = burst-σ′ (SB.share-inst⁻ (subst (λ ρ″ → enter (capprox K n (Sh burstPart) ρ″) ((BL ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) k e) ρB-eq r))
 
-  -- A part's share at `P`: its trigger's end, the frame's rows, and its
-  -- source's one label down.
+  -- Inside a part's share at `P`: its frame's pieces, and its source.
   module At (k : Part) (P : Pos) (iP : Inst (instantOf P)) where
 
     module _ (hσ : Within Inst (Peel.σ₂P k P)) where
@@ -118,15 +117,6 @@ module Place {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.ma
       e-in : Within Inst (enter (capprox K n Tree.empty ρ₀) (P ⊕ [ ix 1 ]))
       e-in = empty-in Inst {A = ⊤} (P ⊕ [ ix 1 ]) (under Inst P (ix 1) iP)
 
-      share-in : Within Inst (enter (capprox K n (shareˢ (x k) (counted (framed k))) ρ₀) P)
-      share-in (ES.Connecting.body (ES.Connecting.body r , _) , _)           = frame-in r
-      share-in (ES.Connecting.body (ES.Connecting.burst {c} r _ , _) , _)    = under Inst c (ix 0) (hσ r)
-      share-in (ES.Connecting.body (ES.Connecting.echo {c} r _ _ _ , _) , _) = under Inst c (ix 0) (hσ r)
-      share-in (ES.Connecting.body (ES.Connecting.kept {c} r _ _ _ , _) , _) = under Inst c (ix 0) (hσ r)
-      share-in (ES.Connecting.burst {c} r _ , _)                          = under Inst c (ix 0) (e-in r)
-      share-in (ES.Connecting.echo {c} r _ _ _ , _)                       = under Inst c (ix 0) (e-in r)
-      share-in (ES.Connecting.kept {c} r _ _ _ , _)                       = under Inst c (ix 0) (e-in r)
-
   L-eq : L ≡ (st ⊕ [ ix 0 ]) ⊕ [ ix 1 ]
   L-eq = refl
 
@@ -144,8 +134,18 @@ module Place {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.ma
   hσ-at (on-out at-out , _) = subst (λ p → Within Inst (Peel.σ₂P burstPart p)) BL-eq burst-σ
   hσ-at (on-out (on-out ()) , _)
 
-  sh-in : ∀ k P → Inst (instantOf P) → Within Inst (Peel.σ₂P k P) → Within Inst (enter (capprox K n (Sh′ k) ρ₀) P)
-  sh-in k P iP hσ = subst (λ o″ → Within Inst (enter (capprox K n o″ ρ₀) P)) (sym (sh-eq k)) (At.share-in k P iP hσ)
+  -- A part's share at `P`: its frame's rows, and its trigger's and
+  -- source's one label down.
+  opaque
+    unfolding Sh′
+    sh-in : ∀ k P → Inst (instantOf P) → Within Inst (Peel.σ₂P k P) → Within Inst (enter (capprox K n (Sh′ k) ρ₀) P)
+    sh-in k P iP hσ (ES.Connecting.body (ES.Connecting.body r , _) , _)           = At.frame-in k P iP hσ r
+    sh-in k P iP hσ (ES.Connecting.body (ES.Connecting.burst {c} r _ , _) , _)    = under Inst c (ix 0) (hσ r)
+    sh-in k P iP hσ (ES.Connecting.body (ES.Connecting.echo {c} r _ _ _ , _) , _) = under Inst c (ix 0) (hσ r)
+    sh-in k P iP hσ (ES.Connecting.body (ES.Connecting.kept {c} r _ _ _ , _) , _) = under Inst c (ix 0) (hσ r)
+    sh-in k P iP hσ (ES.Connecting.burst {c} r _ , _)                          = under Inst c (ix 0) (At.e-in k P iP hσ r)
+    sh-in k P iP hσ (ES.Connecting.echo {c} r _ _ _ , _)                       = under Inst c (ix 0) (At.e-in k P iP hσ r)
+    sh-in k P iP hσ (ES.Connecting.kept {c} r _ _ _ , _)                       = under Inst c (ix 0) (At.e-in k P iP hσ r)
 
   lane-eq : laneˢ x ≡ Tree.takeWhile true undone M
   lane-eq = refl

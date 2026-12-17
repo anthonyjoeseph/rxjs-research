@@ -499,9 +499,6 @@ module Ending {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.m
     Sh′ : Part → Obs Timeline Θ (IE B)
     Sh′ k = shareˢ (x k) (counted (framed k))
 
-    sh-eq : ∀ k → Sh′ k ≡ shareˢ (x k) (counted (framed k))
-    sh-eq k = refl
-
     M-eq : M ≡ flatMap (mergeᶠ nothing) Sh′ (of (lanePart ∷ burstPart ∷ []))
     M-eq = refl
 

@@ -44,7 +44,7 @@ open import denotation.Laws.Truth using (first-before)
 open import simultaneous.ElabUndone using (Undone; tell-undone; tell-back)
 open import simultaneous.LaneEndSched using (laneX; readerR; raw-in; tr-in; tr-out; hot-in; dec-row; module Ending)
 open import simultaneous.TableRows using (part-≺)
-open import simultaneous.LaneEnd using (Row; toRow; fromRow; backR; mergeEndR; takeR⁻; passR; stepR; leftR; rowTR; module Lane)
+open import simultaneous.LaneEnd using (Row; toRow; backR; mergeEndR; takeR⁻; passR; stepR; leftR; rowTR; module Lane)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; laneˢ; shareˢ; elab; counted; framed; laneStep; undone)
 
@@ -304,6 +304,14 @@ module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
       one-none : _∷_ {A = B} b [] ≡ [] → ⊥
       one-none ()
 
+  opaque
+    unfolding Sh′
+    share-fr : ∀ {c₀} → enter (capprox K n (Sh′ lanePart) ρ₀) L c₀ end → Fr c₀ end
+    share-fr (ES.Connecting.body (ES.Connecting.body r , _) , _) = ccf-end r
+
+    peel-v′ : ∀ k P {q a} → enter (capprox K n (Sh′ k) ρ₀) P q (out a) → Peel.Told k P q a
+    peel-v′ k P l = Peel.peel-v k P l
+
   told : ∀ k P {v a} → One valuesOf a → Peel.Told k P v a → Peel.FrP k P v (out a)
   told k P {v} {a} oa (s₀ , a₀ , fa , eq) = subst (λ c → Peel.FrP k P v (out c)) (tell-back (proj₁ s₀) a₀ (sym eq) (one-undone a oa)) fa
 
@@ -316,9 +324,8 @@ module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
           → (Σ Pos λ q₁ → Σ Part λ k → enter (Op.of (lanePart ∷ burstPart ∷ [])) st q₁ (out k)
                × enter (capprox K n (Sh′ k) ρ₀) (q₁ ⊕ [ ix 1 ]) v (out a) × (q₁ ⊕ [ ix 1 ]) ≺ v)
           → Under v a
-  merge-v {v} {a} oa (q₁ , k , oq , l , _) =
-    part-v oq (Peel.fr-v k (q₁ ⊕ [ ix 1 ]) (told k (q₁ ⊕ [ ix 1 ]) oa (Peel.peel-v k (q₁ ⊕ [ ix 1 ])
-      (subst (λ o″ → enter (capprox K n o″ ρ₀) (q₁ ⊕ [ ix 1 ]) v (out a)) (sh-eq k) l))) (one-nm oa))
+  merge-v oa (q₁ , k , oq , l , _) =
+    part-v oq (Peel.fr-v k (q₁ ⊕ [ ix 1 ]) (told k (q₁ ⊕ [ ix 1 ]) oa (peel-v′ k (q₁ ⊕ [ ix 1 ]) l)) (one-nm oa))
 
   -- A value the take passes is the reader's.
   val-back : ∀ {v a} → Row K n M ρ₀ st v (out a) → One valuesOf a → Under v a
@@ -326,12 +333,6 @@ module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
 
   -- The merge ends past the lane part's frame, so past its `laneDone`,
   -- which the take reads first.
-  share-fr₀ : ∀ {c₀} → enter (capprox K n (shareˢ (x lanePart) (counted (framed lanePart))) ρ₀) L c₀ end → Fr c₀ end
-  share-fr₀ (ES.Connecting.body (ES.Connecting.body r , _) , _) = ccf-end r
-
-  share-fr : ∀ {c₀} → enter (capprox K n (Sh′ lanePart) ρ₀) L c₀ end → Fr c₀ end
-  share-fr {c₀} r = share-fr₀ (subst (λ o″ → enter (capprox K n o″ ρ₀) L c₀ end) (sh-eq lanePart) r)
-
   mark-fail : ∀ {c c₀} → Mark c₀ → c₀ ≼ c → ¬ TakeWhile.Failed true undone (Row K n M ρ₀ st) c → ⊥
   mark-fail {c} {c₀} (V , fv , lv , Vc₀) c₀c nf = done-fwd fv lv λ (a′ , r , nu) → nf (V , a′ , r , nu , ≺-≼-≺ {V} {c₀} {c} Vc₀ c₀c)
 

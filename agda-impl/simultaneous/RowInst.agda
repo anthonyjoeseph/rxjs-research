@@ -17,9 +17,9 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst
 open import Tree using (mergeᶠ)
 open import denotation.Position using (Pos; Instant; ix; last; _⊕_)
 open import denotation.Events using (ofᴱ)
-open import denotation.EmissionSet using (out; EmissionSet; Den; hot; enter; Truncate; shown; heard; ended; late; InE;
-  at-out; at-end; on-out; map-out; map-skip; map-pin; map-end; Proper; LaneOf; Ended;
-  module Op; module Bounded; module Connect; module Connecting; module Scan; module TakeWhile; module Joining; module Values)
+open import denotation.EmissionSet using (out; EmissionSet; Den; hot; enter; Truncate; shown; heard; ended; late; InE; at-out; at-end;
+  on-out; map-out; map-skip; map-pin; map-end; Proper; LaneOf; Ended; module Op;
+  module Bounded; module Scan; module TakeWhile; module Joining; module Values)
 open import simultaneous.DenRows using (nth-row)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)

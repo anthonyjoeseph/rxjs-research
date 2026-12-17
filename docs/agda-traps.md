@@ -217,11 +217,13 @@ lane-gen (λ k → shareˢ (x k) …) part-in   -- generic in g, cheap alone; at
 merge-v … (backR K n M (λ k → shareˢ …) …)  -- capprox meets capprox: both whnf'd into Den
 ```
 ```agda
-opaque  Sh′ k = shareˢ (x k) … ; sh-eq k : Sh′ k ≡ shareˢ … ; M-eq : M ≡ flatMap … Sh′ …
-lane-gen Sh′ part-in ; backR K n M Sh′ … M-eq …   -- `subst` by sh-eq/M-eq under the Obs, never the Den
+opaque  Sh′ k = shareˢ (x k) … ; M-eq : M ≡ flatMap … Sh′ …   -- equal at `Obs`, by name
+lane-gen Sh′ part-in ; backR K n M Sh′ … M-eq …
+opaque unfolding Sh′ ; sh-in k P … (Connecting.body … r …) = …  -- match the rows, never convert
 ```
-Equate programs at `Obs`, where constructors compare cheaply; `capprox` only ever meets
-its own spelling. Measured: `lane-at` 42 s, `ended-fail` 43 s → under 2 s each.
+`capprox` only ever meets its own spelling; where the share's rows are needed, match
+them under `unfolding` (a `subst` or a wrapper converting the type: 6–12 s).
+Measured: `lane-at` 42 s, `ended-fail` 43 s → under 2 s each.
 
 ### An unsigned `where` tuple guesses its Σ family
 
