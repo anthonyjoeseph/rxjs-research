@@ -20,7 +20,10 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (Rel; Corr)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.TableEnv using (Ren; Tab; EnvR; Admits; lw; lw*; Out)
+open import simultaneous.TableEnv using (Ren; Tab; EnvR; Admits; lw; lw*; Out; Fair; maps)
+open import denotation.EmissionSet using (pin; _≺_)
+open import simultaneous.LaneEndSched using (laneX)
+open import Data.Bool using (true)
 open import simultaneous.TableFlat using (module Flat)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (laneˢ; laneSrc)
@@ -38,3 +41,14 @@ module LaneCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       lane-corr : ∀ {N} (R : LaneRec N)
                 → Corr {B} (LaneRec.st R) (LaneRec.stE R) (lφ R) (lPut R) (Rel.Late (Out.rel (LaneRec.lane R)) N) (TR (LaneRec.tab R))
                        (TR (Tab n (laneˢ (λ k c′ → laneSrc ρι⁴ (f (LaneRec.a R)) k c′)) ρ*c (LaneRec.stE R) N))
+
+      -- A LANE'S PIN BOUNDS WHAT IS FAIR TO THE LANE: a pair cutting the
+      -- lane alike, its image before the elaborated pin's connect, lies
+      -- before the plain pin's.  `laneˢ`'s share shows the elaborated
+      -- lane's row at a put either as its own pin, kept (the lane's
+      -- record orders the pins' connects as it orders the puts), or as
+      -- the share's burst pin, whose connect is the elaborated lane's
+      -- subscription (the pair's own order at the lane's subscription).
+      lane-pin-fair : ∀ {N} (R : LaneRec N) {k r l p′ u u*} → TR (LaneRec.tab R) k (pin r) → lPut R k l
+                    → TR (Tab n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f (LaneRec.a R)) k′ c′)) ρ*c (LaneRec.stE R) N) l (pin p′)
+                    → Fair (maps env) ρ N (LaneRec.st R) (laneX (LaneRec.stE R)) true u u* → u* ≺ p′ → u ≺ r

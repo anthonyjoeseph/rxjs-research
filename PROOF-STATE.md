@@ -29,12 +29,11 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 #### THE MERGE'S PARTS IN ORDER
 
 Order across parts is proven over `Rest`'s fair-pair fields
-(`MergeOrd`). Still open: a lane pin's connect against another lane's
-values, a lane row leading the merge's instant, a lane row's image in the
-first instant, and the cross-part marks and boundary cuts. Settled by
-bodies over `Fair`/`Twin`, or a pair of parts no fair pair orders.
+(`MergeOrd`). Still open: the cross-part marks and boundary cuts.
+Settled by bodies over `Fair`/`Twin`, or a pair of parts no fair pair
+orders.
 
-Members: `pin-past-x`, `place-lead`,
+Members:
 `mg-outer-lane`, `mg-outer-lane-put`, `mg-lane-outer`, `mg-lane-outer-put`,
 `mg-lane-lane`, `mg-lane-lane-put`.
 
@@ -62,9 +61,10 @@ Members: `pin-past-end`, `place-past-end`.
 
 Every joiner's lane corresponds to the lane `laneˢ` shows under its
 elaborated subscription. Untried. Settled by a body over the lane's
-record and `laneˢ`'s reader and take.
+record and `laneˢ`'s reader and take; a lane's pin bounds a pair fair to
+the lane, its share keeping the pin or bursting at the subscription.
 
-Members: `lane-corr`.
+Members: `lane-corr`, `lane-pin-fair`.
 
 #### THE SOURCE'S PLACE THROUGH `each`
 
