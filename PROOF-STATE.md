@@ -39,16 +39,6 @@ over another's, or a put fair to a lane with no linked pair after it.
 Members: `rd-img-apart`, `rd-put-img`, `rd-twin`, `rd-put-ahead`,
 `rd-fair-below`, `rd-fair-apart`, `conn-old-below`, `conn-old-apart`.
 
-#### A LANE PAST ITS END
-
-A lane's pin past its end, pulled to a shallower cut: the lane's
-elaborated cut may keep boundaries past its end that the merge drops, so
-the lane's clear does not follow from the merge's. Untried. Settled by a
-tree-wide "every boundary hangs before every end" invariant, or a pin
-whose shallower placement differs.
-
-Members: `lane-pin-pull`.
-
 #### A TAKE'S PINS PAST ITS FAILURE
 
 A take keeps pins past its failure; clear in the take there needs its
@@ -85,11 +75,10 @@ placement lies before an elaborated hang lies before its plain partner
 (`Inter.PutAfter`), as `from` orders them forward. With it a row clear
 where its placement is (`Across.put-clear`) is derived. Riskiest: the
 merge places a late or pinned outer row at its own image, which the
-source's `Corr` does not constrain (`mg-o-pa`, and `mg-o-pb` forward).
-Then the cross-part mirrors. Settled by bodies, or a put row past a
+source's `Corr` does not constrain. The cross-part mirrors. Settled by bodies, or a put row past a
 plain hang whose placement lies before the partner.
 
-Members: `mg-o-pa`, `mg-outer-lane-put←`, `mg-lane-outer-put←`,
+Members: `mg-outer-lane-put←`, `mg-lane-outer-put←`,
 `mg-lane-lane-put←`, `ct-body-src-put←`.
 
 #### THE HANGS ACROSS CUTS

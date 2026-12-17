@@ -11,8 +11,8 @@ module simultaneous.ColdBounded where
 open import Data.Empty using (⊥-elim)
 open import Data.List using ([]; _∷_)
 open import Data.List.Relation.Unary.All using (All)
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; s≤s; _≤?_)
-open import Data.Nat.Properties using (<-≤-trans; +-monoʳ-≤; ≰⇒>; m≤n⇒m<n∨m≡n; suc-injective)
+open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; s≤s; z≤n; _≤?_)
+open import Data.Nat.Properties using (<-irrefl; <-≤-trans; +-monoʳ-≤; ≰⇒>; m≤n⇒m<n∨m≡n; suc-injective)
 open import Data.Product using (Σ; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
@@ -21,7 +21,7 @@ open import Relation.Nullary using (yes; no)
 open import Tree using (cold)
 open import denotation.Position using (Pos)
 open import denotation.Events using (Timeline; timelineAt; start; Events)
-open import denotation.EmissionSet using (Ev; pin; _≺_; _≼_; InE; at-out; at-skip; at-end; on-out; on-skip; enter; module Op)
+open import denotation.EmissionSet using (Ev; pin; end; _≺_; _≼_; InE; at-out; at-skip; at-end; on-out; on-skip; enter; module Op)
 open import denotation.Laws.Modulus using (⟨_⟩; ≺-irrefl; ≺→≼; ≼-refl; ≺-≼-≺)
 open import denotation.Laws.Worlds using (Ok; InvAt; ⊕-identityʳ)
 open import denotation.Laws.Worlds.Leaves using (ine-pin)
@@ -61,6 +61,14 @@ private
   same-depth (on-out _)  at-out       ()
   same-depth at-skip     (on-skip _)  ()
   same-depth (on-skip _) at-skip      ()
+
+  -- The end is the deepest row.
+  end-deepest : ∀ {A} {ev : Events A} {y y′ e′} (x : InE ev y end) (x′ : InE ev y′ e′) → depth x′ ≤ depth x
+  end-deepest at-end      at-end       = z≤n
+  end-deepest (on-out x)  at-out       = z≤n
+  end-deepest (on-out x)  (on-out x′)  = s≤s (end-deepest x x′)
+  end-deepest (on-skip x) at-skip      = z≤n
+  end-deepest (on-skip x) (on-skip x′) = s≤s (end-deepest x x′)
 
 ------------------------------------------------------------------------
 -- A cold's cuts
@@ -123,6 +131,11 @@ cold-bounded {A = A} n c ρ p ok = record
 
     fwd-pin : ∀ {N q k} → Clear N q → HeldClear N q k → PinSettled N q k
     fwd-pin {N} {q} {k} _ _ {N′} _ {y} _ = (λ r → nopin {N} r) , (λ r → nopin {N′} r)
+
+-- A COLD ENDS BEFORE NO BOUNDARY: a cut holding the end holds every row.
+cold-ends : ∀ {Γ A} n (c : Timeline A) (ρ : ℕ → All Tb.Listed Γ) p → Cuts.Ends (Cut n (cold c) ρ p) (cold-bd c p)
+cold-ends n c ρ p {N} (refl , _ , xb , db) r =
+  ⊥-elim (<-irrefl refl (<-≤-trans (proj₂ (cold-row n c ρ p r)) (subst (_≤ depth (proj₁ (cold-row n c ρ p r))) db (end-deepest (proj₁ (cold-row n c ρ p r)) xb))))
 
 -- A COLD'S BOUNDARY IS PLACED: it is a row of its stream, so it lies in
 -- the stream's world, and no plain child of an earlier row leads it.

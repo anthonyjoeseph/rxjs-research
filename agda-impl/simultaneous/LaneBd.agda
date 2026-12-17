@@ -36,11 +36,11 @@ open import simultaneous.TableCorr using (keys; in-keys)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TableTake using (failed?)
 open import simultaneous.TakeKit using (Run; module Take)
-open import simultaneous.Horizon using (Tag; free; held; module Cuts; module TakeClear; module ConnBd)
+open import simultaneous.Horizon using (Tag; free; held; hold; module Cuts; module TakeClear; module ConnBd)
 open import simultaneous.HorizonJoin using (module JoinBd)
 open import simultaneous.HorizonTree using (BdEnv; _∷ᵇ_; bd; Cut; bodyρ; bodyU)
 open import simultaneous.Placed using (module Placing)
-open import simultaneous.TreeBounded using (tree-bounded; tree-placed; env-lead)
+open import simultaneous.TreeBounded using (tree-bounded; tree-placed; tree-ends; env-lead)
 open import simultaneous.TableEnv using (Ren; Tab; Tab*; EnvR; lw; lw*; Admits; DenOf; den; den-ex; unended; den-cons; admits-ix; dbd; SameBd; sameBd; _⊕ˡ_; tab-func; tab-flat; pin-ok)
 open import simultaneous.TableRows using (⊕ˡ-⊕; part-≺)
 open import simultaneous.LaneEndSched using (laneL; laneX; raw-in; tr-in)
@@ -80,11 +80,6 @@ module LaneBd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       ElabBd : ℕ → Pos → Tag → Set
       ElabBd = bd n (elab ρι⁴ (f a)) (λ N″ → trig st N″ ∷ ρ*c N″) (utrig st) (dbd (laneDen st adm*)) (laneX st)
-
-      -- Where a boundary holds the take: itself, or its connect.
-      tp : Tag → Pos → Pos
-      tp free     b = b
-      tp (held r) b = r
 
       -- The lane part's frame, the inner connect's body.
       c₀ : Pos
@@ -168,6 +163,10 @@ module LaneBd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         , [ (λ ()) , (λ env → env-lead ρ*c uρ*c Dc adm* env vS le) ]′ ]′
         (tree-placed n (elab ρι⁴ (f a)) (λ N″ → trig st N″ ∷ ρ*c N″) (utrig st) D′ (laneX st) (laneAdm st adm*) (unpin y))
 
+      -- The elaborated lane's boundaries hold before its ends.
+      elab-ends : ∀ {N b g e} → ElabBd N b g → ElabTab N e end → hold g b ≼ e
+      elab-ends y = tree-ends n (elab ρι⁴ (f a)) (λ N″ → trig st N″ ∷ ρ*c N″) (utrig st) D′ (laneX st) (laneAdm st adm*) (unpin y)
+
       nT : ∀ {v} → (T v → ⊥) → T (not v)
       nT {true}  h = h tt
       nT {false} _ = tt
@@ -175,7 +174,7 @@ module LaneBd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       -- The frame's connects: kept past the share's burst while the
       -- frame lives.
       conn : ∀ {N b g} → bd n Sh ρ₁ u₁ (bd n (empty {A = ⊤}) ρ*c uρ*c (dbd Dc) (c₀ ⊕ [ ix 1 ]) ∷ᵇ dbd Dc) S′ N b g
-           → T (not (inside S′ b)) → Al N (tp g b)
+           → T (not (inside S′ b)) → Al N (hold g b)
            → bd n (shareˢ (x lanePart) (counted (framed lanePart))) ρ*c uρ*c (dbd Dc) c₀ N b g
       conn {g = free}   y nin al = ConnBd.bodyB (ConnBd.echoB y nin al)
       conn {g = held q} y nin al = ConnBd.bodyB (ConnBd.keptB y nin al)
@@ -192,17 +191,17 @@ module LaneBd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       -- AN ELABORATED BOUNDARY, KEPT where the frame is alive and no
       -- `laneDone` precedes its hold.
-      lane-bd← : ∀ {N b g} → ElabBd N b g → ¬ Fl N (tp g b) → Al N (tp g b) → bd n (laneˢ x) ρ*c uρ*c (dbd Dc) st N b g
+      lane-bd← : ∀ {N b g} → ElabBd N b g → ¬ Fl N (hold g b) → Al N (hold g b) → bd n (laneˢ x) ρ*c uρ*c (dbd Dc) st N b g
       lane-bd← {N} {b} {free}   y nf al = merge (conn (ShareCut.share-bd← n (x lanePart) refl uρ*c Dc c₀ aL N (unpin y)) (nT (λ ins → out-S y (inside-⊑ S′ b ins))) al) , nf
       lane-bd← {N} {b} {held q} y nf al = merge (conn (ShareCut.share-bd← n (x lanePart) refl uρ*c Dc c₀ aL N (unpin y)) (nT (λ ins → out-S y (inside-⊑ S′ b ins))) al) , nf
 
-      -- A failure before a point where the take is clear: past an
+      -- A failure before a point where the take is clear: after an
       -- elaborated end in any deeper cut.  The first failure is clear in
       -- the source (`TakeClear.clear-first`), so settled, so a deeper
       -- cut's failure too.
-      fail-end : ∀ {N N′ u z} → N ≤ N′ → TC.Clear′ N z → Fl N u → u ≼ z → Σ Pos λ e → ElabTab N′ e end × e ≺ z
+      fail-end : ∀ {N N′ u z} → N ≤ N′ → TC.Clear′ N z → Fl N u → u ≼ z → Σ Pos λ e → ElabTab N′ e end × e ≺ u
       fail-end {N} {N′} {u} {z} le cl (w , v , xw , nk , wu) uz =
-        proj₁ de , proj₁ (proj₂ de) , ≺-trans {proj₁ de} {f′} {z} (proj₂ (proj₂ de)) fz
+        proj₁ de , proj₁ (proj₂ de) , ≺-trans {proj₁ de} {f′} {u} (proj₂ (proj₂ de)) (≼-≺-≺ {f′} {w} {u} (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ fr))))) wu)
         where
           fr = TK.One.first (run N) (failed? true undone (Tab n M ρ*c st N)) (λ _ → keys (Tab n M ρ*c st N) , λ y _ → in-keys y) {w} {v} xw nk
           f′ : Pos

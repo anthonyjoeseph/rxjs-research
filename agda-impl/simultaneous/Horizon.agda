@@ -107,6 +107,11 @@ data Tag : Set where
   free : Tag
   held : Pos → Tag
 
+-- Where a boundary holds its program: itself, or the connect holding it.
+hold : Tag → Pos → Pos
+hold free     b = b
+hold (held q) b = q
+
 module Cuts {A : Set} (c : ℕ → EmissionSet A) (Bd : ℕ → Pos → Tag → Set) where
 
   -- Every deeper cut agrees up to `k`.
@@ -116,6 +121,13 @@ module Cuts {A : Set} (c : ℕ → EmissionSet A) (Bd : ℕ → Pos → Tag → 
   -- Before every boundary.
   Clear : ℕ → Pos → Set
   Clear N k = ∀ {b g} → Bd N b g → k ≺ b
+
+  -- ENDS: every boundary holds at or before every end.
+  EndsAt : ℕ → Set
+  EndsAt N = ∀ {b g e} → Bd N b g → c N e end → hold g b ≼ e
+
+  Ends : Set
+  Ends = ∀ {N} → EndsAt N
 
   -- Under no boundary.
   Off : ℕ → Pos → Set

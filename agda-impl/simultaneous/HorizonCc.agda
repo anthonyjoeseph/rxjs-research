@@ -31,7 +31,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym)
 open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; ix; _⊕_; inside)
-open import denotation.EmissionSet using (out; pin; EmissionSet; _≺_; _≼_; Reach; Truncate; module Bounded; module Joining)
+open import denotation.EmissionSet using (out; pin; end; EmissionSet; _≺_; _≼_; Reach; Truncate; module Bounded; module Joining)
 open import denotation.Laws.Modulus using (AgreeTo; ⟨_⟩; upto; ≺→≼; ≺-≼-≺)
 open import denotation.Laws.Worlds using (_⊑_; Ok; InvAt; InvD; Plain; W⁼; step; inW; here; plain-ix; nest; nest⁼; ⊕-injˡ; ⊕-injʳ)
 open import denotation.Laws.Cut using (inv-sub)
@@ -39,7 +39,8 @@ open import denotation.Laws.JoinInv using (ix01)
 open import denotation.Laws.Nth using (module Nths)
 open import denotation.Laws.BoundedInv using (module BoundedI)
 import denotation.Laws.Join as LJ
-open import simultaneous.Horizon using (Tag; free; held; module Cuts; under-child)
+open import simultaneous.Horizon using (Tag; free; held; hold; module Cuts; under-child)
+open import simultaneous.TreeEnds using (val-end; module JoinE)
 open import simultaneous.HorizonJoin using (module CcJ; module JoinBd; module JoinRows)
 open import simultaneous.Placed using (module Placing)
 
@@ -101,6 +102,12 @@ module CcB {A B : Set} (m : ℕ) (o : ℕ → EmissionSet A) (Bdo : ℕ → Pos 
     lane-mbd : ∀ {i q s a b} g → Sub i q s a → BdL a s N b g → MBd N b g
     lane-mbd free     sb bd = laneB (nth-val (proj₁ sb)) (_ , _ , proj₁ sb) (_ , _ , sb , bd) (λ ())
     lane-mbd (held r) sb bd = laneH (nth-val (proj₁ sb)) (_ , _ , proj₁ sb) (_ , _ , sb , bd) (λ ())
+
+    -- A lane's boundary holds before its end: one value, one subscription.
+    lane-ends : (∀ {a s} → Adm s → Cuts.Ends (L a s) (BdL a s))
+              → ∀ {q a} → o N q (out a) → Indexed q → ∀ {b g e} → LBd BdL N q a b g → Lane q a e end → hold g b ≼ e
+    lane-ends eL _ _ (_ , _ , sb , bl) (_ , _ , sb′ , y) with sub-same sb sb′
+    ... | refl = eL (adm sb) bl (proj₁ (proj₁ y))
 
     -- A join row is a valueless outer row, a value's marker, or a row a
     -- lane shows: its own, or its queued end's first child.
@@ -323,3 +330,8 @@ module CcB {A B : Set} (m : ℕ) (o : ℕ → EmissionSet A) (Bdo : ℕ → Pos 
     ; held-under = λ {N} {b} {r} → held-under {N} {b} {r}
     ; fwd = λ {N} {k} → fwd {N} {k}
     ; fwd-pin = λ {N} {r} {k} → fwd-pin {N} {r} {k} }
+
+  -- ITS ENDS: a join's, each lane at its one subscription.
+  ends : Cuts.Ends o Bdo → (∀ {a s} → Adm s → Cuts.Ends (L a s) (BdL a s)) → Cuts.Ends Jc MBd
+  ends eo eL {N} = JoinE.ends (BN.Lane N) (o N) (BN.Indexed N) (λ _ _ → ⊥) (BN.Queued N) (Bdo N) (LBd BdL N)
+                     eo (At.lane-ends N eL) (val-end (io N)) (λ ())
