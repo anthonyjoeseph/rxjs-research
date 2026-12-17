@@ -24,10 +24,10 @@ open import Tree using (Obs; mergeᶠ; empty; of; flatMap; scan; connected)
 open import denotation.Position using (Pos; Label; ix; sub; last; root; _≟ᵖ_; _⊕_)
 open import denotation.Events using (Timeline; fresh; ofᴱ)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; Den; DenEnv; enter; Proper; Rejoin; ended; at-out;
-  at-end; on-out; _≺_; _≼_; module Op; module Bounded; module Scan; module Values;
+  at-end; on-out; _≺_; _≼_; Work; module Op; module Bounded; module Scan; module Values;
   module Joining)
 import denotation.EmissionSet as ES
-open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ≼-refl; ≺→≼; ≺-ext)
+open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ≼-refl; ≺→≼; ≺-ext; ≺-≼-≺)
 open import denotation.Laws.Worlds using (notT; InvAt)
 open import denotation.Laws.Cut using (capprox; inv-capprox; ix-asc)
 open import denotation.Laws.BoundedInv using (module BoundedI; end-uniq)
@@ -279,9 +279,50 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
   S0-T : (S ⊕ [ ix 0 ]) ≺ T′
   S0-T = part-≺ c (ix 1 ∷ ix 0 ∷ []) (last ∷ sub bq ∷ []) refl
 
-  -- The child's values are the share's.
+  -- The child's rows, but its end, are the share's.
+  share-row : ∀ {k e} → enter (capprox K n (F false) ρ₁) Xp k e → Xp ≺ k → Work e → σ₂ k e
+  share-row r lt w = raw-in K n Sh tt {ℓ₁ N} (den-ex D₁ N) (u₁ N) S (Joining.lane os₁ (1 , false , nS₁) (1 , Xp , sbX , (r , lt)) (λ ()) w)
+
   share-out : ∀ {k y} → enter (capprox K n (F false) ρ₁) Xp k (out y) → Xp ≺ k → σ₂ k (out y)
-  share-out r lt = raw-in K n Sh tt {ℓ₁ N} (den-ex D₁ N) (u₁ N) S (Joining.lane os₁ (1 , false , nS₁) (1 , Xp , sbX , (r , lt)) (λ ()) tt)
+  share-out r lt = share-row r lt tt
+
+  -- The share ends only once the child has: an end of the share is done,
+  -- the concat's end and its second value's lane ended by it.
+  S1-Sl : (S ⊕ [ ix 1 ]) ≺ (S ⊕ [ last ])
+  S1-Sl = part-≺ S [] [] refl
+
+  os-end⁻ : ∀ {c′} → Os c′ end → c′ ≡ S ⊕ [ last ]
+  os-end⁻ (on-out (on-out at-end) , _) = refl
+
+  child-lane : ∀ {c′} → (Σ Pos λ c₂ → Bs.Lane (S ⊕ [ ix 1 ]) false c₂ end × c₂ ≼ c′)
+             → Σ Pos λ c₀ → enter (capprox K n (F false) ρ₁) Xp c₀ end × Xp ≺ c₀ × c₀ ≼ c′
+  child-lane (c₂ , (i , s , sb , (xe , lt)) , le) with nth-injS (proj₁ sb) nS₁
+  ... | refl with BS.sub-fun sb sbX
+  ...   | (_ , _ , refl) = c₂ , xe , lt , le
+
+  child-ended : ∀ {c′} → Bs.Done c′ → Σ Pos λ c₀ → enter (capprox K n (F false) ρ₁) Xp c₀ end × Xp ≺ c₀ × c₀ ≼ c′
+  child-ended {c′} ((c₀ , oe , le) , ln) =
+    child-lane {c′} (ln os₁ (1 , false , nS₁) (≺-≼-≺ {S ⊕ [ ix 1 ]} {c₀} {c′} (subst ((S ⊕ [ ix 1 ]) ≺_) (sym (os-end⁻ oe)) S1-Sl) le) (λ ()))
+
+  share-end⁻ : ∀ {c′} → σ₂ c′ end → Σ Pos λ c₀ → enter (capprox K n (F false) ρ₁) Xp c₀ end × Xp ≺ c₀ × c₀ ≼ c′
+  share-end⁻ (Joining.oend _ d , _)          = child-ended d
+  share-end⁻ (Joining.lend _ _ _ _ _ d , _)  = child-ended d
+  share-end⁻ (Joining.lane _ _ _ _ () , _)
+  share-end⁻ (Joining.run () _ , _)
+  share-end⁻ (Joining.rend () _ _ , _)
+
+  -- The blocker sends no value, so the share's values are the child's.
+  no-blk : ∀ {s′ k y} → enter (capprox K n (F true) ρ₁) s′ k (out y) → ⊥
+  no-blk {s′} {k} {y} r with each-one (λ _ → []) (capprox K n (connected (here refl)) ρ₁) s′ (subst (λ o′ → enter (capprox K n o′ ρ₁) s′ k (out y)) fb r)
+  ... | _ , _ , _ , ()
+
+  share-val⁻ : ∀ {k y} → σ₂ k (out y) → enter (capprox K n (F false) ρ₁) Xp k (out y)
+  share-val⁻ (Joining.lane (at-out , _) _ (_ , _ , _ , (r , _)) _ _ , _) = ⊥-elim (no-blk r)
+  share-val⁻ (Joining.lane (on-out at-out , _) _ (i , s , sb , (r , _)) _ _ , _) with nth-injS (proj₁ sb) nS₁
+  ... | refl with BS.sub-fun sb sbX
+  ...   | (_ , _ , refl) = r
+  share-val⁻ (Joining.lane (on-out (on-out ()) , _) _ _ _ _ , _)
+  share-val⁻ (Joining.run () _ , _)
 
   -- The share ends where the child does.
   module ShareEnd {e : Pos} (xe : enter (capprox K n (F false) ρ₁) Xp e end) (lx : Xp ≺ e) where
