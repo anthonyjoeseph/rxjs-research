@@ -894,25 +894,18 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   -- A ROOT'S LATER REPORTS BEFORE THE DROP STILL HOLD THE INSTANT: each is
   -- of an annotated row at or past the root's first, and at or before its
   -- shown row, which no row of the binder lies below.
-  later-holds : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {n Z} (R : Root rx₀ n Z) → (∀ {k e} → (k , e) ∈ rx₀ → k ≺ Z)
-              → nameOf Z ≡ n → ¬ ExI cs′ Z
-              → ∀ {y′ r′} → (y′ , Tr (pos (Root.jR R)) r′) ∈ rx₀ → (Root.yf R ⊕ [ sub (Jt (Root.jR R) Tt) ]) ≺ y′ → holds n r′ ≡ true
-  later-holds rx₀ mx {n} {Z} R bz nq nx {y′} {r′} y∈ fy with track-row (proj₁ (run-row∈ (run-prefix rx₀ mx) y∈))
-  ... | inj₂ (_ , X′ , j′ , ix′ , u , _) with pos-inj j′ (Root.jR R) ix′
-  ...   | same = ⊥-elim (drop-late rx₀ mx R (bz y∈) u)
-  later-holds rx₀ mx {n} {Z} R bz nq nx {y′} {r′} y∈ fy | inj₁ record { j = j″ ; idx = idx ; ya = ya ; a = a ; ann = ann ; held = held ; sits = refl ; spot = refl } with pos-inj j″ (Root.jR R) idx
-  ...   | same = subst (λ r → holds n r ≡ true) (sym held)
-                   (count-between (Root.jR R) (Root.f-ann R) (Root.f-hold R) ann fa ay (Root.r-ann R) (Root.r-vis R)
-                      (trans (cong rootOf (proj₂ (Root.r-under R))) (rootOf-ext (Root.yr R) (proj₁ (Root.r-under R)))) nq nx)
+  later-at : ∀ rx₀ {n Z} (R : Root rx₀ n Z) {ya a} → Ann (EnvHeld.bound eh (Root.jR R)) ya (out a)
+           → (ya ⊕ [ sub (Jt (Root.jR R) Tt) ]) ≺ Z → (Root.yf R ⊕ [ sub (Jt (Root.jR R) Tt) ]) ≺ (ya ⊕ [ sub (Jt (Root.jR R) Tt) ])
+           → nameOf Z ≡ n → ¬ ExI cs′ Z → holds n (routes-past a) ≡ true
+  later-at rx₀ {n} {Z} R {ya} ann yZ fy nq nx =
+    count-between (Root.jR R) (Root.f-ann R) (Root.f-hold R) ann fa ay (Root.r-ann R) (Root.r-vis R)
+      (trans (cong rootOf (proj₂ (Root.r-under R))) (rootOf-ext (Root.yr R) (proj₁ (Root.r-under R)))) nq nx
     where
       jR = Root.jR R
       yf = Root.yf R
       yr = Root.yr R
       Jj = Jt jR Tt
       I  = IAn jR
-
-      yZ : (ya ⊕ [ sub Jj ]) ≺ Z
-      yZ = bz y∈
 
       -- The reported row is the root's first or past it.
       fa : yf ≺ ya
@@ -929,6 +922,15 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       ... | inj₁ le = le
       ... | inj₂ lt = let (zs , e) = Root.r-under R in ⊥-elim (unflat I (Root.r-ann R) ann lt
                          (between zs lt (≺-trans {ya} {ya ⊕ [ sub Jj ]} {yr ⊕ zs} (≺-ext ya []) (subst ((ya ⊕ [ sub Jj ]) ≺_) e yZ))))
+
+  later-holds : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {n Z} (R : Root rx₀ n Z) → (∀ {k e} → (k , e) ∈ rx₀ → k ≺ Z)
+              → nameOf Z ≡ n → ¬ ExI cs′ Z
+              → ∀ {y′ r′} → (y′ , Tr (pos (Root.jR R)) r′) ∈ rx₀ → (Root.yf R ⊕ [ sub (Jt (Root.jR R) Tt) ]) ≺ y′ → holds n r′ ≡ true
+  later-holds rx₀ mx {n} {Z} R bz nq nx {y′} {r′} y∈ fy with track-row (proj₁ (run-row∈ (run-prefix rx₀ mx) y∈))
+  ... | inj₂ (_ , X′ , j′ , ix′ , u , _) with pos-inj j′ (Root.jR R) ix′
+  ...   | same = ⊥-elim (drop-late rx₀ mx R (bz y∈) u)
+  later-holds rx₀ mx {n} {Z} R bz nq nx {y′} {r′} y∈ fy | inj₁ record { j = j″ ; idx = idx ; ya = ya ; a = a ; ann = ann ; held = held ; sits = refl ; spot = refl } with pos-inj j″ (Root.jR R) idx
+  ...   | same = subst (λ r → holds n r ≡ true) (sym held) (later-at rx₀ R ann (bz y∈) fy nq nx)
 
   -- A ROOT'S TRACKER HOLDS THE INSTANT AT THE DROP: its last report there
   -- is its first holding one, or a later one.

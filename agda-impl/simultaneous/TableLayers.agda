@@ -31,7 +31,7 @@ import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf; rows; ends)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; listC-ok; UncutEnv)
-open import simultaneous.TableCorr using (Same; same; φ≡; nl→; Rel; Corr; Across; Stable; LeadClear; across-of; module Across; Steady; steady-of)
+open import simultaneous.TableCorr using (Same; same; φ≡; nl→; put→; Rel; Corr; Across; Stable; LeadClear; across-of; module Across; Steady; steady-of)
 open import simultaneous.TableKit using (TR; Got)
 open import simultaneous.Horizon using (Tag; free; held; module Cuts)
 open import simultaneous.Readings using (instantOf)
@@ -431,6 +431,22 @@ flat-rel n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* env p p* ad ad* al lk =
   out (G.flat-tab op Os Ls Lc al lk) (G.flatmap-order op Os Ls Lc al lk) (Joiners.flat-core-pin n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls Lc al lk) same-bd
   where open FlatRel n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* env p p* ad ad* al lk
 
+-- The source's map is alike under two environments whose hots map alike,
+-- by the source's coherence.
+src-coh : ∀ {Γ A B} n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
+          (Fs : Full n s) (Ff : ∀ a → Full n (f a)) (Ffc : ∀ a → Coh n (f a) (Ff a)) → Coh n s Fs
+        → ∀ (ρ : ℕ → All Tb.Listed Γ) uρ {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) uρ* (E E′ : EnvR ρ ρι ρ*) → EnvEq E E′
+        → ∀ p p* (a : Admits (lw E) p) (a′ : Admits (lw E′) p) (a* : Admits (lw* E) p*) (a*′ : Admits (lw* E′) p*)
+            (al : Aligned (maps E) ρ p p*) (al′ : Aligned (maps E′) ρ p p*) (lk lk′ : Linked p p*) N y
+        → Same (Out.rel (FlatRel.Os n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E p p* a a* al lk)) (Out.rel (FlatRel.Os n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′)) N y
+src-coh n op f s Fs Ff Ffc cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ =
+  cs ρ uρ (wk ρι) X.F.ρ*s X.F.uρ*s (env-wk E X.F.ttD) (env-wk E′ X′.F.ttD) (env-wk-eq {E = E} {E′ = E′} X.F.ttD X′.F.ttD ee) p X.F.sp* a a′
+     X.F.adS X′.F.adS
+     (aligned-r* {Ψ = maps E} {ρ = ρ} al X.path) (aligned-r* {Ψ = maps E′} {ρ = ρ} al′ X.path) (linked-r* lk X.path) (linked-r* lk′ X.path)
+  where
+    module X  = FlatRel n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E  p p* a  a*  al  lk
+    module X′ = FlatRel n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′
+
 -- THE LANES' MAP IS THE SUBSCRIPTIONS': two environments whose hots map
 -- alike give the lanes' flatMap one map and late rows, the source's map alike by the
 -- source's coherence and each lane's by the lane's.
@@ -446,9 +462,7 @@ core-coh n op f s Fs Ff Ffc cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*�
     module X  = FlatRel n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E  p p* a  a*  al  lk
     module X′ = FlatRel n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′
     os≡ : ∀ N y → Same (Out.rel X.Os) (Out.rel X′.Os) N y
-    os≡ = cs ρ uρ (wk ρι) X.F.ρ*s X.F.uρ*s (env-wk E X.F.ttD) (env-wk E′ X′.F.ttD) (env-wk-eq {E = E} {E′ = E′} X.F.ttD X′.F.ttD ee) p X.F.sp* a a′
-             X.F.adS X′.F.adS
-             (aligned-r* {Ψ = maps E} {ρ = ρ} al X.path) (aligned-r* {Ψ = maps E′} {ρ = ρ} al′ X.path) (linked-r* lk X.path) (linked-r* lk′ X.path)
+    os≡ = src-coh n op f s Fs Ff Ffc cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′
     ls≡ : Two.LanesX n f s ρ uρ ρι ρ* uρ* E E′ p p* a a′ a* a*′ X.Ls X′.Ls
     ls≡ b t₁ t₂ t₃ t₄ u h₄ h₄′ h₃ h₃′ h₂ h₂′ h₁ h₁′ =
       Ffc b ρ uρ X.F.ρι⁴ (λ N → t₁ N ∷ t₂ N ∷ t₃ N ∷ t₄ N ∷ ρ* N) u (env-wk E₂ h₁) (env-wk E₂′ h₁′)
@@ -470,6 +484,8 @@ flat-coh n op f s Fs Ff Ffc cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*�
   same (if-≡ {b = X.F.endAt (X.G.CombTab.P′ op X.Rc N) y} {b′ = X.F.endAt (X′.G.CombTab.P′ op X′.Rc N) y} refl (λ _ → refl)
           (λ _ → cong (X.G.CombTab.reEmit op X.Rc) (φ≡ cc)))
        (λ { nl (r , lt) → nl→ cc (λ lt₀ → nl (r , lt₀)) lt })
+       (λ { (inj₁ (l′ , pu , e)) → inj₁ (l′ , put→ cc pu , e)
+          ; (inj₂ (rt , l′ , pu , e)) → inj₂ (rt , l′ , put→ (src-coh n op f s Fs Ff Ffc cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y) pu , e) })
   where module X  = FlatRel n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E  p p* a  a*  al  lk
         module X′ = FlatRel n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′
         cc = core-coh n op f s Fs Ff Ffc cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y

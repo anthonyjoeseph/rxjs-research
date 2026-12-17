@@ -780,11 +780,12 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     lφ : ∀ {N} → LaneRec N → Pos → Pos
     lφ R y = if endAt (LaneRec.tab R) y then LaneRec.endImage R y else LaneRec.outImage R y
 
-    -- A lane's put, of a row not its end: the lane's own, where `laneˢ`'s
-    -- reader reads it or where the share's connect shows it.
+    -- A lane's put, of a row not its end: the lane's own, placed in the
+    -- elaborated lane, where `laneˢ`'s reader reads it or where the
+    -- share's connect shows it.
     lPut : ∀ {N} → LaneRec N → Pos → Pos → Set
     lPut {N} R y l = (Σ Pos λ l′ → Rel.Put (Out.rel (LaneRec.lane R)) N y l′
-                       × (l ≡ l′ ⊕ [ sub (readerR (LaneRec.stE R)) ] ⊎ l ≡ l′ ⊕ [ ix 0 ]))
+                       × laneX (LaneRec.stE R) ≼ l′ × (l ≡ l′ ⊕ [ sub (readerR (LaneRec.stE R)) ] ⊎ l ≡ l′ ⊕ [ ix 0 ]))
                      × endAt (LaneRec.tab R) y ≡ false
 
     -- A lane's end is never late.
@@ -950,8 +951,8 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                                                      (subst (Rel.Put (Out.rel (LaneRec.lane R)) N k) (sym (trans (cong up e) (up-⊕ l′ x))) pu) }) R∈))
           go : ∀ k → Put′ N k l → k ∈ ks
           go k pt with holder (lanes N) k in eh
-          go k ((l′ , pu , inj₁ e) , _) | just R = lane-in R (lastWith-∈ _ (lanes N) eh) pu _ e
-          go k ((l′ , pu , inj₂ e) , _) | just R = lane-in R (lastWith-∈ _ (lanes N) eh) pu _ e
+          go k ((l′ , pu , _ , inj₁ e) , _) | just R = lane-in R (lastWith-∈ _ (lanes N) eh) pu _ e
+          go k ((l′ , pu , _ , inj₂ e) , _) | just R = lane-in R (lastWith-∈ _ (lanes N) eh) pu _ e
           go k (inj₁ (l′ , _ , pu , e)) | nothing with src-up N l′
           ... | inj₁ u = ∈-++⁺ʳ (L.concatMap lk (lanes N)) (∈-++⁺ˡ (∈-++⁺ˡ (proj₂ (Rel.pb-few (Out.rel Os) N (up l))
                                                                    (subst (Rel.Put (Out.rel Os) N k) (sym (trans (cong up e) u)) pu))))

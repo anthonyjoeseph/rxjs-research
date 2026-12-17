@@ -335,8 +335,8 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
     -- A lane's put, the lane's own read one label down.
     lput-x : ∀ {N} {R : LaneRec N} {k l} → lPut R k l → Σ Pos λ l′ → Rel.Put (Out.rel (LaneRec.lane R)) N k l′ × Σ Label λ x → l ≡ l′ ⊕ [ x ]
-    lput-x ((l′ , pu , inj₁ e) , _) = l′ , pu , _ , e
-    lput-x ((l′ , pu , inj₂ e) , _) = l′ , pu , _ , e
+    lput-x ((l′ , pu , _ , inj₁ e) , _) = l′ , pu , _ , e
+    lput-x ((l′ , pu , _ , inj₂ e) , _) = l′ , pu , _ , e
 
     ahead-put : ∀ {k l′ k′ w* x} → Ahead k l′ k′ w* → k ≺ k′ → (l′ ⊕ [ x ]) ≼ w*
     ahead-put {l′ = l′} {w* = w*} {x} (f , nu , _) lt = ≺→≼ {l′ ⊕ [ x ]} {w*} (ord-ext (x ∷ []) [] nu (f lt))

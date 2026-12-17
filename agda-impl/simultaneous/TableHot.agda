@@ -44,7 +44,7 @@ open import quickcheck.Tabled.Exact.Base using (Exact)
 open import quickcheck.Tabled.Exact using (proper-exact)
 open import simultaneous.SObs using (lone; ext; module Elaborate)
 open import simultaneous.Listing using (listC-ok; listC-exact; UncutEnv)
-open import simultaneous.TableCorr using (Rel; Stable; LeadClear; across-of; steady-of; Same; same; φ≡; nl→; Corr; keys; in-keys)
+open import simultaneous.TableCorr using (Rel; Stable; LeadClear; across-of; steady-of; Same; same; φ≡; nl→; put→; Corr; keys; in-keys)
 open import simultaneous.TableKit using (Rows; TR; Got)
 open import simultaneous.Horizon using (Tag; module Cuts; module RejoinB; bounded-≃; module ConnBd)
 open import simultaneous.HorizonJoin using (module JoinBd)
@@ -542,5 +542,6 @@ opaque
     same (if-≡ {b = endAt (X.P N) y} refl (λ _ → refl) (λ _ → cong (X.imgAt N) (φ≡ (hs N (up y)))))
          (λ { nl (ne , inj₁ pn)  → nl (ne , inj₁ pn)
             ; nl (ne , inj₂ lt′) → nl→ (hs N (up y)) (λ lt → nl (ne , inj₂ lt)) lt′ })
+         (λ { (r , l₀ , pu , y* , e) → r , l₀ , put→ (hs N (up y)) pu , y* , e })
     where
       module X = ReaderTab n s ρ uρ ρι ρ* uρ* E p p* a a* Rs n′ q q*

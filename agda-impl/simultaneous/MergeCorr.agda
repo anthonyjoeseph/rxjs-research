@@ -47,7 +47,7 @@ open import simultaneous.Attribution using (Live)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TableEnv using (Ren; Tab; Admits; EnvR; lw; lw*; Linked; Aligned; maps; Out; tab-at; tab-func; _⊕ˡ_; inst-ˡ)
 open import simultaneous.HorizonTree using (Cut)
-open import simultaneous.TableFlat using (unpin-pin)
+open import simultaneous.TableFlat using (unpin-pin; unpin-pin←)
 open import simultaneous.MergeEach using (module MergeEach)
 open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.LaneEndSched using (laneX)
@@ -558,6 +558,17 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     held-apart : ∀ {N q a k e₀} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e₀ → (q ⊕ [ ix 1 ]) ≺ k → OuterAt N k → ⊥
     held-apart {N} xo y ly (inj₁ (_ , x , _))           = nj (trans (sym (mg-unheld N x)) (mg-holder N xo y ly))
     held-apart {N} xo y ly (inj₂ (_ , _ , xo′ , refl)) = nj (trans (sym (mg-mark-unheld N xo′)) (mg-holder N xo y ly))
+
+    -- A lane's working row is the merge's: a pin no outer pin, as the
+    -- lane holds it.
+    lane-row : ∀ {N q a k e} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e → (q ⊕ [ ix 1 ]) ≺ k → Work e
+             → TR (Pd (mergeᶠ nothing) N) k e
+    lane-row {N} {e = out _} xo y ly w = j← (Joining.lane xo tt (y , ly) (λ ()) w) tt
+    lane-row {N} {e = skip}  xo y ly w = j← (Joining.lane xo tt (y , ly) (λ ()) w) tt
+    lane-row {N} {e = pin _} xo y ly w =
+      unpin-pin← (srcPins N) (P (mergeᶠ nothing) N) (merge-tr← n f s uρ p (Joining.lane xo tt (y , ly) (λ ()) w))
+        (λ m → held-apart xo y ly (inj₁ (_ , proj₂ (src-pk→ m) , (λ ()))))
+    lane-row {N} {e = end} xo y ly ()
 
     -- The merge's pins are its lanes'.
     pin-not-j : ∀ {N k r} → TR (Pd (mergeᶠ nothing) N) k (pin r) → OuterAt N k → MJ.Jc N k (pin r) → ⊥
