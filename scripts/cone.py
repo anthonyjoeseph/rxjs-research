@@ -111,6 +111,19 @@ def main():
                 r[g] = (r.get(g) or set()) | names
         reach[rel] = r
 
+    # Blanket reach composes: a module opened whole re-exports what it
+    # opens whole (`open M … public`, a module alias reached qualified), so
+    # follow blanket edges to a fixpoint rather than miss a name.
+    changed = True
+    while changed:
+        changed = False
+        for rel, r in reach.items():
+            for g in [g for g, names in r.items() if names is None and g != rel]:
+                for h, hn in reach.get(g, {}).items():
+                    if hn is None and r.get(h, set()) is not None:
+                        r[h] = None
+                        changed = True
+
     def is_postulate(n, f):
         return n in pnames and psites[n][0] == f
 
