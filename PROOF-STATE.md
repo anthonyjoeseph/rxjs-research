@@ -29,8 +29,8 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 #### ANOTHER PART'S ROWS, PER FORMER
 
 Each former owes `Rest`'s fair-pair fields: its images apart, its puts
-apart from later images, its rows and puts ordered against a pair fair
-to it, and fair to a subscription under one of its rows, or to a pair
+apart from later images, its rows and puts ordered both ways against a
+pair fair to it, and fair to a subscription under one of its rows, or to a pair
 under a shown row and its image. A fair
 placement is tied to a linked pair at or after it (`Tied`): untried
 whether every former's puts are. Untried for the hot reader and a
@@ -69,18 +69,16 @@ another part between the image and the cut.
 
 Members: `mg-outer-lead`, `mg-lane-lead`.
 
-#### THE PLACEMENTS ORDERED BACK
+#### THE CONNECT'S PLACEMENTS ORDERED BACK
 
 `Inter.BCorr.to` orders placements both ways: a late row whose
 placement lies before an elaborated hang lies before its plain partner
-(`Inter.PutAfter`), as `from` orders them forward. With it a row clear
-where its placement is (`Across.put-clear`) is derived. Riskiest: the
-merge places a late or pinned outer row at its own image, which the
-source's `Corr` does not constrain. The cross-part mirrors. Settled by bodies, or a put row past a
-plain hang whose placement lies before the partner.
+(`Inter.PutAfter`). Riskiest: the connect places a body's source row at
+its own image, which the source's `Corr` does not constrain. Settled by
+a body, or a put row past a plain hang whose placement lies before the
+partner.
 
-Members: `mg-outer-lane-put←`, `mg-lane-outer-put←`,
-`mg-lane-lane-put←`, `ct-body-src-put←`.
+Members: `ct-body-src-put←`.
 
 #### THE HANGS ACROSS CUTS
 

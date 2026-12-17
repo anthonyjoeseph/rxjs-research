@@ -345,7 +345,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       where w = lput-xr {N} {R} {k} {l} pl
 
     ahead-put : ∀ {k l′ k′ w* x} → Ahead k l′ k′ w* → k ≺ k′ → (l′ ⊕ [ x ]) ≼ w*
-    ahead-put {l′ = l′} {w* = w*} {x} (f , nu , _) lt = ≺→≼ {l′ ⊕ [ x ]} {w*} (ord-ext (x ∷ []) [] nu (f lt))
+    ahead-put {l′ = l′} {w* = w*} {x} (f , nu , _) lt = ≺→≼ {l′ ⊕ [ x ]} {w*} (ord-ext (x ∷ []) [] nu (Equivalence.to f lt))
 
     -- A lane's put before a later row fair to the lane.
     lane-put-x : ∀ N {q a k e₀ l k′} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e₀ → (q ⊕ [ ix 1 ]) ≺ k → Put′ N k l
@@ -360,7 +360,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
                  → SrcPut N k l → k ≺ k′ → l ≼ φ′ N k′
     src-lane-put N {q} {a} {k} {k′ = k′} xo y ly un nl (l′ , x₀ , pu , eq , _) lt =
       subst₂ _≼_ (sym (trans eq (srcAt-ˡ N l′))) (trans (sym (lφ-ˡ (RC N xo) k′)) (sym (lane-φ xo y ly)))
-        (≺→≼ {l′ ⊕ˡ srcZs N l′} {φL k′ ⊕ˡ lZs (RC N xo) k′} (ord-ext [] (lZs (RC N xo) k′) (proj₁ (proj₂ ah)) (proj₁ ah lt)))
+        (≺→≼ {l′ ⊕ˡ srcZs N l′} {φL k′ ⊕ˡ lZs (RC N xo) k′} (ord-ext [] (lZs (RC N xo) k′) (proj₁ (proj₂ ah)) (Equivalence.to (proj₁ ah) lt)))
       where
         φL = Rel.φ (Out.rel (LaneRec.lane (RC N xo))) N
         nq : ¬ k ≡ q

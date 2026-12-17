@@ -349,10 +349,10 @@ Twin : Pos → Pos → Pos → Pos → Set
 Twin u u* y y* = (u ≺ y ⇔ u* ≺ y*) × (instantOf u ≡ instantOf y ⇔ instantOf u* ≡ instantOf y*)
                × ¬ u ⊑ y × ¬ y ⊑ u × ¬ u* ⊑ y* × ¬ y* ⊑ u*
 
--- A position's image before another's when it is, neither image over the
--- other: a placement, ordered forward only.
+-- A placement's image before another's exactly when it is, neither image
+-- over the other: no instant kept, nor the plain sides apart.
 Ahead : Pos → Pos → Pos → Pos → Set
-Ahead u u* y y* = (u ≺ y → u* ≺ y*) × ¬ u* ⊑ y* × ¬ y* ⊑ u*
+Ahead u u* y y* = (u ≺ y ⇔ u* ≺ y*) × ¬ u* ⊑ y* × ¬ y* ⊑ u*
 
 Order : Bool → Pos → Pos → Pos → Pos → Set
 Order true  = Twin
