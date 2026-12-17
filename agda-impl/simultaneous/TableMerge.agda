@@ -534,9 +534,11 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           lt′ = subst (_≺ Rel.φ R′ N′ k) Ec lt
           go : k ≼ c ⊎ c ≺ k → ⊥
           go (inj₂ ck) = pinby-un un (InvAt.quiet (tab-at n (f a) uρ (lw env) (LaneRec.adm (RC N′ xo′)) N′) xe y ck)
-          go (inj₁ kc) with ≼-split {k} {c} kc
-          ... | inj₁ k≺c = ≺-absurd {Rel.φ R′ N′ c} {Rel.φ R′ N′ k} lt′ (Corr.mono C y xc un unc nl nlc k≺c)
-          ... | inj₂ eq  = ≺-irrefl {Rel.φ R′ N′ c} (subst (λ w → Rel.φ R′ N′ c ≺ Rel.φ R′ N′ w) eq lt′)
+          go (inj₁ kc) = go′ (≼-split {k} {c} kc)
+            where
+              go′ : k ≺ c ⊎ k ≡ c → ⊥
+              go′ (inj₁ k≺c) = ≺-absurd {Rel.φ R′ N′ c} {Rel.φ R′ N′ k} lt′ (Corr.mono C y xc un unc nl nlc k≺c)
+              go′ (inj₂ eq)  = ≺-irrefl {Rel.φ R′ N′ c} (subst (λ w → Rel.φ R′ N′ c ≺ Rel.φ R′ N′ w) eq lt′)
 
       -- A lane's put of a row its lane is live at precedes its lane's
       -- elaborated end: the end is the plain end's image (`Corr.shown←`),
@@ -566,7 +568,7 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           bef y₁ (inj₂ (_ , refl)) kc = Corr.pin-before C y₁ P′ xc unc nlc kc
           go : k ≺ c ⊎ k ≡ c → l′ ≼ Rel.φ R′ N′ c
           go (inj₁ kc)   = bef y sp kc
-          go (inj₂ refl) = ⊥-elim (subst T (trans (sym (endAt-I (LaneRec.tab (RC N′ xo′)) xe)) ne) tt)
+          go (inj₂ eq) = ⊥-elim (subst T (trans (sym (endAt-I (LaneRec.tab (RC N′ xo′)) xe)) (subst (λ w → endAt (LaneRec.tab (RC N′ xo′)) w ≡ false) eq ne)) tt)
 
       postulate
         -- A lane's pin past its lane's end settles where its placement
@@ -585,9 +587,7 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                   → (∀ {e} → TR (Tab* n ρι⁴ (f a) (λ N″ → trig (st* N′ q) N″ ∷ ρ*c N″) (laneX (st* N′ q)) N′) e end → z ≼ e)
                   → Cuts.Clear (λ M → TR (Tab* n ρι⁴ (f a) (λ N″ → trig (st* N′ q) N″ ∷ ρ*c N″) (laneX (st* N′ q)) M))
                                (Rel.Bd* (Out.rel (LaneRec.lane (RC N′ xo′)))) N z
-      lane-clear* {N} {N′} {q} {a} {z} le xo xo′ st≡ cl bnd {b} {g} y with ≼-or-≻ b z
-      ... | inj₂ zb = zb
-      ... | inj₁ bz = cl (mg-laneB* (each-row xo) (to-N (LA.lane-bd← (SameBd.to (Out.bd-pin* (LaneRec.lane (RC N′ xo′))) y) nF al)))
+      lane-clear* {N} {N′} {q} {a} {z} le xo xo′ st≡ cl bnd {b} {g} y = [ kept , (λ zb → zb) ]′ (≼-or-≻ b z)
         where
           module LA = LB.At a (st* N′ q) (LaneRec.adm* (RC N′ xo′))
           R′ = Out.rel (LaneRec.lane (RC N′ xo′))
@@ -598,12 +598,15 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           tp-≼ : ∀ g′ → Rel.Bd* R′ N b g′ → LA.tp g′ b ≼ b
           tp-≼ free     _  = ≼-refl {b}
           tp-≼ (held r) y′ = ⊑-≼ (Cuts.Bounded.held-under (Rel.bounded* R′) y′)
-          tpz : LA.tp g b ≼ z
-          tpz = ≼-trans {LA.tp g b} {b} {z} (tp-≼ g y) bz
-          nF : ¬ LA.Fl N (LA.tp g b)
-          nF fl = let r = LA.fail-end le tcl fl tpz in bnd (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
-          al : LA.Al N (LA.tp g b)
-          al {c′} bc = [ (λ ct → ⊥-elim (nF (LA.TC.failed-≼ {N} {c′} {LA.tp g b} ct (LA.body-done bc)))) , (λ lt → lt) ]′ (≼-or-≻ c′ (LA.tp g b))
+          module K (bz : b ≼ z) where
+            tpz : LA.tp g b ≼ z
+            tpz = ≼-trans {LA.tp g b} {b} {z} (tp-≼ g y) bz
+            nF : ¬ LA.Fl N (LA.tp g b)
+            nF fl = let r = LA.fail-end le tcl fl tpz in bnd (proj₁ (proj₂ r)) (proj₂ (proj₂ r))
+            alv : LA.Al N (LA.tp g b)
+            alv {c′} bc = [ (λ ct → ⊥-elim (nF (LA.TC.failed-≼ {N} {c′} {LA.tp g b} ct (LA.body-done bc)))) , (λ lt → lt) ]′ (≼-or-≻ c′ (LA.tp g b))
+          kept : b ≼ z → z ≺ b
+          kept bz = cl (mg-laneB* (each-row xo) (to-N (LA.lane-bd← (SameBd.to (Out.bd-pin* (LaneRec.lane (RC N′ xo′))) y) (K.nF bz) (K.alv bz))))
 
       -- A lane's end is tested alike in a shallower cut its lane's row
       -- settles in.
@@ -748,10 +751,21 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       lane-pull : ∀ {N N′ q a k e} → N ≤ N′ → (xo′ : oM N′ q (out a)) → LM a (q ⊕ [ ix 1 ]) N′ k e → (q ⊕ [ ix 1 ]) ≺ k → Unpinned e
                 → ¬ Late′ N′ k → CQ N (φ′ N′ k)
                 → Σ (oM N q (out a)) λ xo → LM a (q ⊕ [ ix 1 ]) N k e × ¬ Late′ N k × φ′ N k ≡ φ′ N′ k
-      lane-pull {N} {N′} {q} {k = k} le xo′ y′ ly un nl cl* =
-        let (xo , _ , eq , _) = rel-pull (Out.rel Os) le xo′ tt (nl-ev (RS.corr N′) xo′ (λ ())) (src-cl {z = RS.φ N′ q} (clear-≼ (RS.φ N′ q) (φ′ N′ k) (lane-⊑ N′ xo′ y′ ly un nl) cl*))
-            (y , nlL , eqL) = lane-row-pull le xo xo′ eq y′ ly un (lane-nl xo′ y′ ly nl) (subst (CQ N) (lane-φ xo′ y′ ly) cl*)
-        in xo , y , (λ l → nlL (lane-late→ xo y ly l)) , trans (lane-φ xo y ly) (trans eqL (sym (lane-φ xo′ y′ ly)))
+      lane-pull {N} {N′} {q} {a} {k} {e} le xo′ y′ ly un nl cl* =
+        xo , y , (λ l → nlL (lane-late→ xo y ly l)) , trans (lane-φ xo y ly) (trans eqL (sym (lane-φ xo′ y′ ly)))
+        where
+          pr = rel-pull (Out.rel Os) le xo′ tt (nl-ev (RS.corr N′) xo′ (λ ())) (src-cl {z = RS.φ N′ q} (clear-≼ (RS.φ N′ q) (φ′ N′ k) (lane-⊑ N′ xo′ y′ ly un nl) cl*))
+          xo : oM N q (out a)
+          xo = proj₁ pr
+          eq : RS.φ N q ≡ RS.φ N′ q
+          eq = proj₁ (proj₂ (proj₂ pr))
+          lr = lane-row-pull le xo xo′ eq y′ ly un (lane-nl xo′ y′ ly nl) (subst (CQ N) (lane-φ xo′ y′ ly) cl*)
+          y : LM a (q ⊕ [ ix 1 ]) N k e
+          y = proj₁ lr
+          nlL : ¬ RL (RC N xo) k
+          nlL = proj₁ (proj₂ lr)
+          eqL : lφ (RC N xo) k ≡ lφ (RC N′ xo′) k
+          eqL = proj₂ (proj₂ lr)
 
       pull-j : ∀ {N N′ k e} → N ≤ N′ → MJ.Jc N′ k e → Unpinned e → ¬ Late′ N′ k → CQ N (φ′ N′ k)
              → TR ((Pd (mergeᶠ nothing)) N) k e × ¬ Late′ N k × φ′ N k ≡ φ′ N′ k

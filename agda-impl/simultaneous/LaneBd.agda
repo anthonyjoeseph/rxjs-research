@@ -18,10 +18,10 @@ open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.Maybe using (nothing; just)
 open import Data.Nat using (ℕ; _+_; _≤_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (inj₁; inj₂)
+open import Data.Sum using ([_,_]′)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (refl; subst)
-open import Relation.Nullary using (¬_; yes; no)
+open import Relation.Nullary using (¬_; Dec; yes; no)
 
 open import Tree using (Obs; mergeᶠ; empty; of; flatMap)
 open import denotation.Position using (Pos; root; _≟ᵖ_; inside; ix; sub; last; _⊕_)
@@ -94,13 +94,13 @@ module LaneBd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       Sh = flatMap (mergeᶠ (just 1)) (x lanePart) (of (true ∷ false ∷ []))
 
       ρ₁ : ℕ → All Tb.Listed (⊤ ∷ IE B ∷ IE A ∷ ⊤ ∷ Δ)
-      ρ₁ = bodyρ n (empty {A = ⊤}) uρ*c c₀
+      ρ₁ = bodyρ n (empty {A = ⊤}) {ρ*c} uρ*c c₀
 
       u₁ : ∀ N → UncutEnv (ρ₁ N)
-      u₁ = bodyU n (empty {A = ⊤}) uρ*c c₀
+      u₁ = bodyU n (empty {A = ⊤}) {ρ*c} uρ*c c₀
 
       Body : ℕ → EmissionSet (IE B)
-      Body = Cut n (counted (framed lanePart)) (bodyρ n Sh u₁ (c₀ ⊕ [ ix 0 ])) ((c₀ ⊕ [ ix 0 ]) ⊕ [ ix 0 ])
+      Body = Cut n (counted (framed lanePart)) (bodyρ n Sh {ρ₁} u₁ (c₀ ⊕ [ ix 0 ])) ((c₀ ⊕ [ ix 0 ]) ⊕ [ ix 0 ])
 
       Al : ℕ → Pos → Set
       Al N w = ∀ {c′} → Body N c′ end → w ≺ c′
@@ -127,10 +127,12 @@ module LaneBd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       -- The frame ends past a `laneDone`.
       body-done : ∀ {N c′} → Body N c′ end → Fl N c′
-      body-done {N} {c′} x with failed? true undone (Tab n M ρ*c st N) c′
-      ... | yes fl = fl
-      ... | no nf  = ⊥-elim (LN.body-done N x λ { (V , a′ , r , nu , Vc) →
-                       nf (V , a′ , tr-out (3 + N) n M (den-ex Dc N) (uρ*c N) st (fromRow (3 + N) n M (den Dc N) st V (out a′) r) , nu , Vc) })
+      body-done {N} {c′} x = dec (failed? true undone (Tab n M ρ*c st N) c′)
+        where
+          dec : Dec (Fl N c′) → Fl N c′
+          dec (yes fl) = fl
+          dec (no nf)  = ⊥-elim (LN.body-done N x λ { (V , a′ , r , nu , Vc) →
+                           nf (V , a′ , tr-out (3 + N) n M (den-ex Dc N) (uρ*c N) st (fromRow (3 + N) n M (den Dc N) st V (out a′) r) , nu , Vc) })
 
       -- The elaborated lane's boundaries, its trigger's named outright.
       Fe : BdEnv (⊤ ∷ IE B ∷ IE A ∷ ⊤ ∷ Δ) → ℕ → Pos → Tag → Set
@@ -161,10 +163,10 @@ module LaneBd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       -- No elaborated boundary lies under the share's source: its own
       -- follow the lane, its scope's are led by no reader of `laneˢ`.
       out-S : ∀ {N b g} → ElabBd N b g → S′ ⊑ b → ⊥
-      out-S {N} y le with tree-placed n (elab ρι⁴ (f a)) (λ N″ → trig st N″ ∷ ρ*c N″) (utrig st) D′ (laneX st) (laneAdm st adm*) (unpin y)
-      ... | inj₁ own         = ≺-absurd {laneX st} {_} (world-after (Placing.Own.world own) (Placing.Own.real own)) (in-S le)
-      ... | inj₂ (inj₁ ())
-      ... | inj₂ (inj₂ env)  = env-lead ρ*c uρ*c Dc adm* env vS le
+      out-S {N} y le =
+        [ (λ own → ≺-absurd {laneX st} {_} (world-after (Placing.Own.world own) (Placing.Own.real own)) (in-S le))
+        , [ (λ ()) , (λ env → env-lead ρ*c uρ*c Dc adm* env vS le) ]′ ]′
+        (tree-placed n (elab ρι⁴ (f a)) (λ N″ → trig st N″ ∷ ρ*c N″) (utrig st) D′ (laneX st) (laneAdm st adm*) (unpin y))
 
       nT : ∀ {v} → (T v → ⊥) → T (not v)
       nT {true}  h = h tt

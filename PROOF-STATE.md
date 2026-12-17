@@ -41,13 +41,22 @@ Members: `rd-img-apart`, `rd-put-img`, `rd-twin`, `rd-put-ahead`,
 
 #### A LANE PAST ITS END
 
-A lane's pin past its end, and its elaborated row past the elaborated
-end: the lane's correspondence asks the lane live there, the merge only
-itself; nor does it bound a put past the end (`lane-put-end`). Untried.
-Settled by bodies, or a pin past a lane's end its correspondence would
-misplace.
+A lane's pin past its end, pulled to a shallower cut: the lane's
+elaborated cut may keep boundaries past its end that the merge drops, so
+the lane's clear does not follow from the merge's. Untried. Settled by a
+tree-wide "every boundary hangs before every end" invariant, or a pin
+whose shallower placement differs.
 
-Members: `pin-past-end`, `place-past-end`, `lane-put-end`.
+Members: `lane-pin-pull`.
+
+#### A TAKE'S PINS PAST ITS FAILURE
+
+A take keeps pins past its failure; clear in the take there needs its
+kept held boundaries ordered with the child's. Untried. Settled by a body
+over the child's back-clear at the failure row, or a held boundary the
+child keeps that the take drops.
+
+Members: `put-clear-past`.
 
 #### THE LANE THROUGH `laneˢ`
 
