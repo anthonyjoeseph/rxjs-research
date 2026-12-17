@@ -59,14 +59,13 @@ Members: `lane-corr`, `lane-pin-fair`.
 
 #### THE PARTS AT THE TREE'S BOUNDARIES
 
-A late row put past a tree boundary (`mg-o-pb`); then the lanes under
-`laneˢ`, whose `Rel.Bd` is not yet pinned to the lane tree's `bd`; its
-pairs ordered against the pairs fair to it, as `Rest.bcorr-env` gives.
-Untried. Settled by bodies over the parts' fields, or a late row whose
-placement crosses a boundary its image does not.
+The lanes under `laneˢ`, whose `Rel.Bd` is not yet pinned to the lane
+tree's `bd`; its pairs ordered against the pairs fair to it, as
+`Rest.bcorr-env` gives. A put skip of one part imaged over another
+part's boundary is untried. Settled by bodies over the parts' fields, or
+a put skip of a lane imaged over the source's elaborated boundary.
 
-Members: `mg-o-pb`, `mg-lane-bcorr`, `mg-put-off*`,
-`mg-outer-lead`, `mg-lane-lead`.
+Members: `mg-lane-bcorr`, `mg-put-off*`, `mg-outer-lead`, `mg-lane-lead`.
 
 #### THE PLACEMENTS ORDERED BACK
 

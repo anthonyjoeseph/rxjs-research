@@ -180,7 +180,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     outer-ends N (inj₂ (_ , _ , xo , refl)) = mark-end-above N xo
 
     SrcPut : ℕ → Pos → Pos → Set
-    SrcPut N k l = Σ Pos λ l′ → oM N k skip × RO.Put N k l′ × l ≡ srcAt N l′
+    SrcPut N k l = Σ Pos λ l′ → oM N k skip × RO.Put N k l′ × l ≡ srcAt N l′ × Σ _ (S* N l′)
 
     outer-put : ∀ N {k l} → OuterAt N k → Put′ N k l → SrcPut N k l
     outer-put N {k} {l} o pl = unh (subst (putAt N k l) (outer-unheld N o) pl) (outer-ends N o)
@@ -226,7 +226,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         pa (inj₂ eq) = subst (λ z → srcAt N z ≼ (RO.φ N b′ ⊕ˡ zs*′)) (sym eq) (at-img N x′ kd′)
 
     put-src : ∀ N {k l k′} → SrcPut N k l → Base N k′ → k ≺ k′ → l ≼ φ′ N k′
-    put-src N {k} (l′ , x₀ , pu , eq) (base b′ e₀′ x′ u′ nl′ zs′ zs*′ at′ img′ kd′) lt =
+    put-src N {k} (l′ , x₀ , pu , eq , _) (base b′ e₀′ x′ u′ nl′ zs′ zs*′ at′ img′ kd′) lt =
       subst₂ _≼_ (sym eq) (sym img′)
         (put-img N x₀ pu x′ u′ nl′ kd′
           (ord-back [] zs′ (rel-pre (Out.rel Os) x₀ x′ nb) (rel-pre (Out.rel Os) x′ x₀ (λ e → nb (sym e))) (subst (k ≺_) at′ lt)))
@@ -352,7 +352,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     -- A source put before a later lane row.
     src-lane-put : ∀ N {q a k l k′ e′} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k′ e′ → (q ⊕ [ ix 1 ]) ≺ k′ → Unpinned e′ → ¬ RL (RC N xo) k′
                  → SrcPut N k l → k ≺ k′ → l ≼ φ′ N k′
-    src-lane-put N {q} {a} {k} {k′ = k′} xo y ly un nl (l′ , x₀ , pu , eq) lt =
+    src-lane-put N {q} {a} {k} {k′ = k′} xo y ly un nl (l′ , x₀ , pu , eq , _) lt =
       subst₂ _≼_ (sym (trans eq (srcAt-ˡ N l′))) (trans (sym (lφ-ˡ (RC N xo) k′)) (sym (lane-φ xo y ly)))
         (≺→≼ {l′ ⊕ˡ srcZs N l′} {φL k′ ⊕ˡ lZs (RC N xo) k′} (ord-ext [] (lZs (RC N xo) k′) (proj₁ (proj₂ ah)) (proj₁ ah lt)))
       where

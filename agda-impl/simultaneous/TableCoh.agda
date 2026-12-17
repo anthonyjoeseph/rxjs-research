@@ -225,7 +225,7 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       -- source's, or a queue's skip on its alike image.
       put-x : ∀ {N} → LanesX′ (lanes N) (lanes′ N) → ∀ {y l m m′} → PickX m m′ → P.Tabs.putAt op lanes N y l m → P′.Tabs.putAt op lanes′ N y l m′
       put-x pw (just x) pu = lput-x x pu
-      put-x {N} pw {y} nothing (inj₁ (l′ , sk , pu , e)) = inj₁ (l′ , sk , Same.put→ (os≡ N y) pu , e)
+      put-x {N} pw {y} nothing (inj₁ (l′ , sk , pu , e , r)) = inj₁ (l′ , sk , Same.put→ (os≡ N y) pu , e , r)
       put-x {N} pw {y} nothing (inj₂ (t , r , e)) = inj₂ (just-x (ends-x pw y) t , r , trans e (tabs-x pw y))
 
       tabs-put-x : ∀ {N} → LanesX′ (lanes N) (lanes′ N) → ∀ y {l} → P.Tabs.Put′ op lanes N y l → P′.Tabs.Put′ op lanes′ N y l

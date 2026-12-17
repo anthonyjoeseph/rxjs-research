@@ -143,14 +143,6 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       LOrd N q _ z z* = (∀ {b u u*} → LFair N q b u u* → Order b u u* z z*) × (q ≺ z → φo N q ≺ z*) × (φo N q ≺ z* → q ≺ z)
 
       postulate
-        -- An outer row's placement is the source's under the shared hot,
-        -- ordered by the source's, or the row's own image: for an own row
-        -- ordered by the source's rows, for a late or pinned one by
-        -- nothing `Corr` says, since the source's map at a row it does not
-        -- image is unconstrained.
-        mg-o-pb  : ∀ N {z z*} → Mark (BdoM N) z → Mark (BdS* N) z*
-                 → Btw (Own (oM N) (Rel.Late (Out.rel Os) N)) (Rel.φ (Out.rel Os) N) z z*
-                 → PB (OwnPut (oM N) (Rel.Put (Out.rel Os) N)) z z* → JP.IO.PutBefore N z z*
         -- the lane's pair at the tree's boundaries, ordered against every
         -- pair fair to the lane
         mg-lane-bcorr  : ∀ N {q a a*} → oM N q (out a) → oM* N (φo N q) (out a*) → JP.IL.BCorrX N q a (φo N q) a* (LOrd N q a)
@@ -173,7 +165,7 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       mg-o-pa N {z} {z*} _ _ _ pa {k} {l} (inj₁ ((_ , x) , pl)) lt = go (src-put N x pl)
         where
           go : SrcPut N k l → k ≺ z
-          go (l′ , x₀ , pu , eq) =
+          go (l′ , x₀ , pu , eq , _) =
             pa ((skip , x₀) , pu) (≼-≺-≺ {l′} {l} {z*} (subst (l′ ≼_) (sym (trans eq (srcAt-ˡ N l′))) (⊑-≼ (⊑-⊕ˡ l′ (srcZs N l′)))) lt)
 
       -- A value's image is its value's row in the elaborated outer.
@@ -214,17 +206,28 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       val-img : ∀ N {k a} → oM N k (out a) → Σ (Ev (IE A)) (Cut n s* ρ*s sp* N (Rel.φ (Out.rel Os) N k))
       val-img N x = [ (λ { ((e′ , y , _) , _) → e′ , y }) , (λ { (() , _) }) ]′ (Corr.row→ (Rel.corr (Out.rel Os) N) x tt)
 
-      -- A source row's image is a descendant of the source's: past a
-      -- boundary it lies over not exactly when the source's is.
-      src-ext : ∀ N {k b} → ¬ Rel.φ (Out.rel Os) N k ⊑ b
-              → (Rel.φ (Out.rel Os) N k ≺ b → srcφ N k ≺ b) × (srcφ N k ≺ b → Rel.φ (Out.rel Os) N k ≺ b)
-      src-ext N {k} {b} no = go (outAt (Tab n s* ρ*s sp* N) o)
+      -- Where `each` shows a source row is a descendant of the row: past
+      -- a boundary the row lies over not exactly when the row is.
+      src-ext : ∀ N {o b} → ¬ o ⊑ b → (o ≺ b → srcAt N o ≺ b) × (srcAt N o ≺ b → o ≺ b)
+      src-ext N {o} {b} no = go (outAt (Tab n s* ρ*s sp* N) o)
         where
-          o = Rel.φ (Out.rel Os) N k
           go : ∀ c → (o ≺ b → (if c then (o ⊕ [ sub c₁ ]) ⊕ [ ix 0 ] else o ⊕ [ sub c₁ ]) ≺ b)
                    × ((if c then (o ⊕ [ sub c₁ ]) ⊕ [ ix 0 ] else o ⊕ [ sub c₁ ]) ≺ b → o ≺ b)
           go true  = past-ext {o} {b} (sub c₁) (ix 0 ∷ []) no
           go false = past-ext {o} {b} (sub c₁) [] no
+
+      -- And forward: the source's placement is a row of the elaborated
+      -- source, so over none of its marks, and `each` shows it past them
+      -- where it lies past them.
+      mg-o-pb : ∀ N {z z*} → Mark (BdoM N) z → Mark (BdS* N) z*
+              → Btw (Own (oM N) (Rel.Late (Out.rel Os) N)) (Rel.φ (Out.rel Os) N) z z*
+              → PB (OwnPut (oM N) (Rel.Put (Out.rel Os) N)) z z* → JP.IO.PutBefore N z z*
+      mg-o-pb N _ _ _ _ (inj₂ ())
+      mg-o-pb N {z} {z*} _ mz* _ pb {k} {l} (inj₁ ((_ , x) , pl)) lt = go (src-put N x pl)
+        where
+          go : SrcPut N k l → l ≺ z*
+          go (l′ , x₀ , pu , eq , (_ , r)) =
+            subst (_≺ z*) (sym eq) (proj₁ (src-ext N {l′} {z*} (src-off* N mz* r)) (pb ((skip , x₀) , pu) lt))
 
       -- THE SOURCE'S END, read through the shared hot, which ends where the
       -- source does: below the image of an end, which lies over no mark.
@@ -234,7 +237,7 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       mg-o-end N {z} {z*} {k} mz (b , g , bd , eq) btw x nl =
         retarget {k} {z} {z*} {srcφ N k} {φ′ N k} (mg-φ-src N x (λ ()) tt)
           (chain {k} {z} {RO.φ N k} {srcφ N k} {z*} (btw (end , x , tt , nlo))
-            (src-ext N {k} {z*} (off*-mark (Out.rel Os) (end , x , tt , nlo) (b , g , SameBd.from (Out.bd-pin* Os) bd , eq))))
+            (src-ext N {RO.φ N k} {z*} (off*-mark (Out.rel Os) (end , x , tt , nlo) (b , g , SameBd.from (Out.bd-pin* Os) bd , eq))))
         where
           module RO = Rel (Out.rel Os)
           nlo = λ l → nl (src-late← x l)
@@ -255,7 +258,7 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       mg-o-btw N {z} {z*} mz mz* btw {k} (inj₁ (skip , x , _ , nl)) =
         retarget {k} {z} {z*} {srcφ N k} {φo N k} (trans (sym (mg-φ-outer N x (λ ()))) (mg-φ-src N x (λ ()) tt))
           (chain {k} {z} {RO.φ N k} {srcφ N k} {z*} (btw (skip , x , tt , nlo))
-            (src-ext N {k} {z*} (mg-skip-off* N mz* x nlo)))
+            (src-ext N {RO.φ N k} {z*} (mg-skip-off* N mz* x nlo)))
         where
           module RO = Rel (Out.rel Os)
           nlo = λ l → nl (src-late← x l)
@@ -376,7 +379,7 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       mg-lane-outer-put N {q} {a} {a*} {z} {z*} xo _ _ _ _ xl {k} {l} ((e , x) , pl) lt = go (src-put N x pl)
         where
           go : SrcPut N k l → l ≺ z*
-          go (l′ , x₀ , pu , eq) =
+          go (l′ , x₀ , pu , eq , _) =
             subst (_≺ z*) (sym (trans eq (srcAt-ˡ N l′)))
               (proj₁ (proj₁ xl (proj₂ (below N xo) [] (srcZs N l′) x₀ pu (λ e′ → skip-out (Rel.func (Out.rel Os) x₀ (subst (λ w → oM N w (out a)) (sym e′) xo))))) lt)
 
@@ -729,10 +732,11 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             → Σ (Ev B) (λ e′ → TR ((Pd (mergeᶠ nothing)) N) k e′) × Put′ N k l
       put-j {N′ = N′} le (Joining.val xo′) _ pl _ = ⊥-elim (RS.flat xo′ (proj₁ (proj₂ (outer-put N′ (inj₂ (_ , _ , xo′ , refl)) pl))))
       put-j {N} {N′} {k} {l = l} le (Joining.step x′) _ pl cl* =
-        let (l′ , x₁ , pu , eq) = src-put N′ x′ pl
+        let (l′ , x₁ , pu , eq , (e′ , r′)) = src-put N′ x′ pl
             clr = src-cl {z = l′} (clear-≼ l′ l (⊑-≼ (subst (l′ ⊑_) (sym (trans eq (srcAt-ˡ N′ l′))) (⊑-⊕ˡ l′ (srcZs N′ l′)))) cl*)
             (x , pu₀ , _) = rel-put-pull (Out.rel Os) le x₁ pu clr
-        in (skip , j← (Joining.step x) tt) , subst (Put′ N k) (trans (src-at-same {l = l′} le clr) (sym eq)) (src-put← x pu₀)
+            r = proj₂ (upto (Cuts.Bounded.fwd (Rel.bounded* (Out.rel Os)) {N} {l′} clr le) {l′} {e′} (≼-refl {l′})) r′
+        in (skip , j← (Joining.step x) tt) , subst (Put′ N k) (trans (src-at-same {l = l′} le clr) (sym eq)) (src-put← x pu₀ r)
       put-j le (Joining.opin x′) x _ _ = ⊥-elim (no-opin x x′)
       put-j {N′ = N′} le (Joining.oend x′ _) _ pl _ = ⊥-elim (end-skip (RS.func x′ (proj₁ (proj₂ (src-put N′ x′ pl)))))
       put-j {N′ = N′} le (Joining.opass x′ _) _ pl _ = ⊥-elim (end-skip (RS.func x′ (proj₁ (proj₂ (src-put N′ x′ pl)))))
