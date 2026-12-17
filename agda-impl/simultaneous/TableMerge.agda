@@ -27,7 +27,7 @@ open import simultaneous.LaneEndSched using (laneX; laneXt)
 open import simultaneous.MergeEach using (out-agree)
 open import simultaneous.Readings using (instantOf)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-≼)
-open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≼-trans; ≼-≺-≺; ≼-refl; upto)
+open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≼-trans; ≼-≺-≺; ≼-refl; ≺→≼; AgreeTo; upto)
 open import simultaneous.Horizon using (Tag; free; held; module Cuts; past-child)
 open import simultaneous.HorizonTree using (Cut; bd)
 open import simultaneous.HorizonJoin using (module MergeJ; module JoinBd)
@@ -44,7 +44,7 @@ open import simultaneous.TableKit using (TR; Got) renaming (M to Matches)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB; PA; module Sub)
 open import simultaneous.TableEnv using (Ren; Tab; got-ok; pin-ok; after-ok; pin-after-ok; Linked; Aligned; EnvR; maps; lw; lw*;
   Admits; tab-func; admits-row; dbd; SameBd; Out; wk; _⊕ˡ_; Rest; Order; twin-sym; ord-ext; ⊑-⊕ˡ)
-open import Function using (Equivalence)
+open import Function using (Equivalence; _⇔_)
 open import simultaneous.MergeCorr using (dec; skip-out)
 open JoinBd using (outerB; laneB; laneH)
 
@@ -85,10 +85,10 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       open Parts Os Ls Lc
 
       open MCo.Over Os Ls Lc al lk using (Q′; φ′; Late′; Put′; bk′; pb-few′; oM; oM*; LM; LM*; mg-φ-src; mg-φ-mark; src-late←; src-late→; img-mark; j*→; RC; lane-nl; lane-put→;
-        j→; j←; mark-late; lane-φ; lane-late→; no-opin; src-put←; RL; module MJ)
+        j→; j←; mark-late; lane-φ; lane-late→; no-opin; src-put←; RL; module MJ; module MJ*)
         renaming (mg-val← to mc-val←)
       open MCo.OverOrd Os Ls Lc al lk using (mg-corr; mg-after-φ; mg-in-bk; mg-put-split; LFair; LS; below; lane-fair; twin-lane; lput-x;
-        srcAt-ˡ; srcZs; SrcPut; src-put; outer-put; lφ-ˡ; lZs)
+        srcAt-ˡ; srcZs; SrcPut; src-put; outer-put; lφ-ˡ; lZs; done-src; done-lane)
       open MCo using (mg-is-val; mg-not-val)
 
       -- THE MERGE'S HANGS: its outer's boundaries, and each running
@@ -448,7 +448,7 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       -- (`rel-pull`), its image through the shared hot settled with it
       -- (`src-at-same`); a lane's row by its value's, then by its lane's
       -- (`lane-row-pull`); a completion as every part's completion
-      -- (`done-pull`, `done-push`).  A placed row likewise.  With one cut's
+      -- (`done*-agree`).  A placed row likewise.  With one cut's
       -- pair that gives the merge's hangs across cuts (`across-of`).
       module RS = Rel (Out.rel Os)
 
@@ -509,9 +509,56 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         lane-put-pull : ∀ {N N′ q a k e e₀ l} → N ≤ N′ → oM N′ q (out a) → LM a (q ⊕ [ ix 1 ]) N′ k e₀ → (q ⊕ [ ix 1 ]) ≺ k
                       → TR ((Pd (mergeᶠ nothing)) N′) k e → Put′ N′ k l → CQ N l
                       → Σ (Ev B) (λ e′ → TR ((Pd (mergeᶠ nothing)) N) k e′) × Put′ N k l
-        -- every part's completion settles with a settled row's
-        done-pull : ∀ {N N′ c e} → N ≤ N′ → TR ((Pd (mergeᶠ nothing)) N′) c e → ¬ Late′ N′ c → CQ N (φ′ N′ c) → MJ.J.Done N′ c → MJ.J.Done N c
-        done-push : ∀ {N N′ c e} → N ≤ N′ → TR ((Pd (mergeᶠ nothing)) N′) c e → ¬ Late′ N′ c → CQ N (φ′ N′ c) → MJ.J.Done N c → MJ.J.Done N′ c
+
+      -- The elaborated merge's completion settles before its hangs: its
+      -- outer and each running lane agree there.
+      done*-agree : ∀ {N N′ z} → N ≤ N′ → CQ N z → (MJ*.J.Done N z → MJ*.J.Done N′ z) × (MJ*.J.Done N′ z → MJ*.J.Done N z)
+      done*-agree {N} {N′} {z} le cl = to , from
+        where
+          oa : AgreeTo z (oM* N) (oM* N′)
+          oa = Cuts.Bounded.fwd (tree-bounded n eachS ρ*c uρ*c Dc c₁ ad₁) {N} {z} (λ b₀ → cl (outerB b₀)) le
+
+          la : ∀ {q* a*} → oM* N q* (out a*) → AgreeTo z (LM* a* (q* ⊕ [ ix 1 ]) N) (LM* a* (q* ⊕ [ ix 1 ]) N′)
+          la {q*} {a*} x* = Cuts.Bounded.fwd (tree-bounded n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a*) k′ c′)) ρ*c uρ*c Dc (q* ⊕ [ ix 1 ]) (admits-row n eachS uρ*c Dc ad₁ x*))
+                  {N} {z} (λ b₀ → cl (mg-laneB* x* b₀)) le
+
+          to : MJ*.J.Done N z → MJ*.J.Done N′ z
+          to ((c₀ , x₀ , c₀z) , ls) =
+            (c₀ , proj₁ (upto oa {c₀} {end} c₀z) x₀ , c₀z)
+            , λ {q*} {a*} x*′ _ lt _ →
+                let x* = proj₂ (upto oa {q*} {out a*} (≺→≼ {q*} {z} lt)) x*′
+                    (c₂ , (y , ly) , cz) = ls x* tt lt (λ ())
+                in c₂ , (proj₁ (upto (la x*) {c₂} {end} cz) y , ly) , cz
+
+          from : MJ*.J.Done N′ z → MJ*.J.Done N z
+          from ((c₀ , x₀′ , c₀z) , ls′) =
+            (c₀ , proj₂ (upto oa {c₀} {end} c₀z) x₀′ , c₀z)
+            , λ {q*} {a*} x* _ lt _ →
+                let x*′ = proj₁ (upto oa {q*} {out a*} (≺→≼ {q*} {z} lt)) x*
+                    (c₂ , (y′ , ly) , cz) = ls′ x*′ tt lt (λ ())
+                in c₂ , (proj₂ (upto (la x*) {c₂} {end} cz) y′ , ly) , cz
+
+      -- A completion settles as its image's does.
+      done-via : ∀ {N N′ c z z′} → N ≤ N′ → (MJ.J.Done N c ⇔ MJ*.J.Done N z) → (MJ.J.Done N′ c ⇔ MJ*.J.Done N′ z′) → z ≡ z′ → CQ N z′
+               → (MJ.J.Done N′ c → MJ.J.Done N c) × (MJ.J.Done N c → MJ.J.Done N′ c)
+      done-via le e e′ refl cl =
+        (λ d′ → Equivalence.from e (proj₂ (done*-agree le cl) (Equivalence.to e′ d′)))
+        , (λ d → Equivalence.from e′ (proj₁ (done*-agree le cl) (Equivalence.to e d)))
+
+      done-o : ∀ {N N′ c} → N ≤ N′ → oM N c end → oM N′ c end → φ′ N c ≡ φ′ N′ c → CQ N (φ′ N′ c)
+             → (MJ.J.Done N′ c → MJ.J.Done N c) × (MJ.J.Done N c → MJ.J.Done N′ c)
+      done-o {N} {N′} le x x′ eq cl* =
+        done-via le (done-src N x) (done-src N′ x′)
+          (trans (sym (mg-φ-src N x (λ ()) tt)) (trans eq (mg-φ-src N′ x′ (λ ()) tt)))
+          (subst (CQ N) (mg-φ-src N′ x′ (λ ()) tt) cl*)
+
+      done-l : ∀ {N N′ q a c} → N ≤ N′ → (xo : oM N q (out a)) (xo′ : oM N′ q (out a)) (y : LM a (q ⊕ [ ix 1 ]) N c end) (y′ : LM a (q ⊕ [ ix 1 ]) N′ c end)
+             → (ly : (q ⊕ [ ix 1 ]) ≺ c) → φ′ N c ≡ φ′ N′ c → CQ N (φ′ N′ c)
+             → (MJ.J.Done N′ c → MJ.J.Done N c) × (MJ.J.Done N c → MJ.J.Done N′ c)
+      done-l {N} {N′} le xo xo′ y y′ ly eq cl* =
+        done-via le (done-lane N xo y ly) (done-lane N′ xo′ y′ ly)
+          (trans (sym (lane-φ xo y ly)) (trans eq (lane-φ xo′ y′ ly)))
+          (subst (CQ N) (lane-φ xo′ y′ ly) cl*)
 
       lane-pull : ∀ {N N′ q a k e} → N ≤ N′ → (xo′ : oM N′ q (out a)) → LM a (q ⊕ [ ix 1 ]) N′ k e → (q ⊕ [ ix 1 ]) ≺ k → Unpinned e
                 → ¬ Late′ N′ k → CQ N (φ′ N′ k)
@@ -532,18 +579,18 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       pull-j le (Joining.opin _) () _ _
       pull-j le (Joining.oend x′ d′) un nl cl* =
         let (x , nl₀ , eq) = src-pull le x′ (λ ()) un nl cl*
-        in j← (Joining.oend x (done-pull le (j← (Joining.oend x′ d′) un) nl cl* d′)) un , nl₀ , eq
+        in j← (Joining.oend x (proj₁ (done-o le x x′ eq cl*) d′)) un , nl₀ , eq
       pull-j le (Joining.opass x′ nd′) un nl cl* =
         let (x , nl₀ , eq) = src-pull le x′ (λ ()) tt nl cl*
-        in j← (Joining.opass x (λ d → nd′ (done-push le (j← (Joining.opass x′ nd′) un) nl cl* d))) un , nl₀ , eq
+        in j← (Joining.opass x (λ d → nd′ (proj₂ (done-o le x x′ eq cl*) d))) un , nl₀ , eq
       pull-j le (Joining.lane xo′ _ (y′ , ly) _ w) un nl cl* =
         let (xo , y , nl₀ , eq) = lane-pull le xo′ y′ ly un nl cl* in j← (Joining.lane xo tt (y , ly) (λ ()) w) un , nl₀ , eq
       pull-j le (Joining.lend xo′ _ (y′ , ly) _ _ d′) un nl cl* =
         let (xo , y , nl₀ , eq) = lane-pull le xo′ y′ ly un nl cl*
-        in j← (Joining.lend xo tt (y , ly) (λ ()) (λ ()) (done-pull le (j← (Joining.lend xo′ tt (y′ , ly) (λ ()) (λ ()) d′) un) nl cl* d′)) un , nl₀ , eq
+        in j← (Joining.lend xo tt (y , ly) (λ ()) (λ ()) (proj₁ (done-l le xo xo′ y y′ ly eq cl*) d′)) un , nl₀ , eq
       pull-j le (Joining.lpass xo′ _ (y′ , ly) _ _ nd′) un nl cl* =
         let (xo , y , nl₀ , eq) = lane-pull le xo′ y′ ly tt nl cl*
-        in j← (Joining.lpass xo tt (y , ly) (λ ()) (λ ()) (λ d → nd′ (done-push le (j← (Joining.lpass xo′ tt (y′ , ly) (λ ()) (λ ()) nd′) un) nl cl* d))) un , nl₀ , eq
+        in j← (Joining.lpass xo tt (y , ly) (λ ()) (λ ()) (λ d → nd′ (proj₂ (done-l le xo xo′ y y′ ly eq cl*) d))) un , nl₀ , eq
       pull-j le (Joining.left _ _ _ _ _) () _ _
       pull-j le (Joining.hand _ _ _ _ ()) _ _ _
       pull-j le (Joining.run () _) _ _ _
