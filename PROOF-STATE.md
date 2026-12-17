@@ -34,7 +34,7 @@ values, a lane row leading the merge's instant, a lane row's image in the
 first instant, and the cross-part marks and boundary cuts. Settled by
 bodies over `Fair`/`Twin`, or a pair of parts no fair pair orders.
 
-Members: `pin-past-x`, `place-lead`, `home-lane`,
+Members: `pin-past-x`, `place-lead`,
 `mg-outer-lane`, `mg-outer-lane-put`, `mg-lane-outer`, `mg-lane-outer-put`,
 `mg-lane-lane`, `mg-lane-lane-put`.
 

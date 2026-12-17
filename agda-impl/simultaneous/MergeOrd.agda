@@ -17,12 +17,14 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; mergeᶠ)
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; _⊕_)
+open import denotation.Position using (Pos; Label; root; _≟ᵖ_; _≟ⁱ_; ix; sub; last; _⊕_)
+open import simultaneous.Instants using (_≺ⁱ_; ≺-instant; instant-≺; btw)
+open import Relation.Nullary using (yes; no)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Unpinned; Work; pin; _≼_; _≺_; Ev; out; skip; end; module Joining)
 open import simultaneous.Readings using (instantOf)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-≼)
-open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ≼-refl; ticks; ≺→≼; ≺-≼-≺; ≼-≺-≺; ≼-split)
+open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ≼-refl; ≼-trans; ticks; ≺→≼; ≺-≼-≺; ≼-≺-≺; ≼-split; ≺-ext)
 open import denotation.Laws.Truth.Connect.Cuts using (sib-row)
 open import denotation.Laws.JoinInv using (ix01)
 import quickcheck.Tabled as Tb
@@ -42,6 +44,12 @@ open import simultaneous.TableFlat using (lastWith-∈)
 open import denotation.Up using (up; up-⊕)
 open import Data.List.Membership.Propositional using (_∈_)
 open import simultaneous.MergeCorr using (dec; flip⇔; pin-skip; skip-out; work←; ⇔-subst; module MergeCorr)
+
+-- Between a row and one at or after it of its instant, only that instant.
+btw≼ : ∀ a x b → a ≺ x → x ≼ b → instantOf a ≡ instantOf b → instantOf x ≡ instantOf a
+btw≼ a x b ax xb ab with instantOf x ≟ⁱ instantOf a
+... | yes e = e
+... | no ne = ⊥-elim (xb (instant-≺ b x (subst (_≺ⁱ instantOf x) ab (≺-instant a x ax (λ e → ne (sym e))))))
 
 -- THE PLAIN MERGE'S CORRESPONDENCE (`OverOrd.mg-corr`), ASSEMBLED.
 -- One part's rows carry their part's correspondence over field by field;
@@ -470,11 +478,47 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     mg-in-bk : ∀ {N k e} → TR (Pd (mergeᶠ nothing) N) k e → Unpinned e → ¬ Late′ N k → k ∈ bk′ N (φ′ N k)
     mg-in-bk {N} x un nl = part-bk N x (part (j→ x)) un nl
 
+    -- A LANE ROW'S IMAGE IS IN THE IMAGE'S FIRST INSTANT exactly when the
+    -- row is in the merge's: the lane's home, and its value's.
+    home-lane : ∀ N {q a k e} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e → (q ⊕ [ ix 1 ]) ≺ k → Unpinned e
+              → ¬ RL (RC N xo) k → (instantOf (lφ (RC N xo) k) ≡ instantOf c₁ ⇔ instantOf k ≡ instantOf p)
+    home-lane N {q} {k = k} xo y ly un nl = mk⇔ to′ from′
+      where
+        R = RC N xo
+        RL′ = Out.rel (LaneRec.lane R)
+        φL = Rel.φ RL′ N
+        Sl = q ⊕ [ ix 1 ]
+        Sl* = laneX (st* N q)
+        nlq = nl-ev (RO.corr N) xo (λ ())
+        H = Corr.home (Rel.corr RL′ N) y un nl
+        HS = Corr.home (RO.corr N) xo tt nlq
+        i-lφ : instantOf (lφ R k) ≡ instantOf (φL k)
+        i-lφ = trans (cong instantOf (lφ-ˡ R k)) (inst-ˡ (φL k) (lZs R k))
+        i-S* : instantOf Sl* ≡ instantOf (RO.φ N q)
+        i-S* = trans (inst-ˡ (st* N q) (ix 0 ∷ ix 1 ∷ laneXt (st* N q)))
+                 (trans (inst-⊕ (val* N q) [ ix 1 ]) (inst-ˡ (RO.φ N q) (sub c₁ ∷ ix 1 ∷ ix 0 ∷ [])))
+        pS : p ≺ Sl
+        pS = ≼-≺-≺ {p} {q} {Sl} (RO.after xo) (≺-ext q [])
+        c₁S* : c₁ ≺ Sl*
+        c₁S* = src-after N xo tt nlq (sub c₁ ∷ LS (st* N q))
+        S*lφ : Sl* ≼ lφ R k
+        S*lφ = ≼-trans {Sl*} {φL k} {lφ R k} (Rel.after-φ RL′ y un nl)
+                 (subst (φL k ≼_) (sym (lφ-ˡ R k)) (⊑-≼ (⊑-⊕ˡ (φL k) (lZs R k))))
+        to′ : instantOf (lφ R k) ≡ instantOf c₁ → instantOf k ≡ instantOf p
+        to′ ilc = trans (Equivalence.to H (trans (sym i-lφ) (trans ilc (sym iS*c)))) (trans (inst-⊕ q [ ix 1 ]) iqp)
+          where
+            iS*c : instantOf Sl* ≡ instantOf c₁
+            iS*c = btw≼ c₁ Sl* (lφ R k) c₁S* S*lφ (sym ilc)
+            iqp : instantOf q ≡ instantOf p
+            iqp = Equivalence.to HS (trans (sym i-S*) (trans iS*c ic₁))
+        from′ : instantOf k ≡ instantOf p → instantOf (lφ R k) ≡ instantOf c₁
+        from′ ikp = trans i-lφ (trans (Equivalence.from H (trans ikp (sym iSp)))
+                      (trans i-S* (trans (Equivalence.from HS (trans (sym (inst-⊕ q [ ix 1 ])) iSp)) (sym ic₁))))
+          where
+            iSp : instantOf Sl ≡ instantOf p
+            iSp = btw p Sl k pS ly (sym ikp)
+
     postulate
-      -- a lane row's image is in the image's first instant exactly when
-      -- the row is in the merge's
-      home-lane : ∀ N {q a k e} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e → (q ⊕ [ ix 1 ]) ≺ k → Unpinned e
-                → ¬ RL (RC N xo) k → (instantOf (lφ (RC N xo) k) ≡ instantOf c₁ ⇔ instantOf k ≡ instantOf p)
       -- a lane pin's connect bounds the other lanes' values imaged before
       -- its elaborated pin
       pin-past-x : ∀ N {q a k r l p′ q₀ a₀ k₀ b} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k (pin r) → (q ⊕ [ ix 1 ]) ≺ k
