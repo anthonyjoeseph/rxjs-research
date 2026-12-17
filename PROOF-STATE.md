@@ -34,7 +34,7 @@ values, a lane row leading the merge's instant, a lane row's image in the
 first instant, and the cross-part marks and boundary cuts. Settled by
 bodies over `Fair`/`Twin`, or a pair of parts no fair pair orders.
 
-Members: `pin-past-x`, `place-lead`, `home-lane`, `mg-put-split`,
+Members: `pin-past-x`, `place-lead`, `home-lane`,
 `mg-outer-lane`, `mg-outer-lane-put`, `mg-lane-outer`, `mg-lane-outer-put`,
 `mg-lane-lane`, `mg-lane-lane-put`.
 
@@ -149,7 +149,7 @@ Each core's pair with the plain flatMap's: the merge's is
 `JoinPair`'s over its parts' and cross-part leaves; the others copy it,
 over `cc-bd`, `sw-bd`, `ex-bd`. Settled by bodies.
 
-Members: `cc-bcorr`, `sw-bcorr`, `ex-bcorr`, `share-bd→`, `share-bd←`.
+Members: `cc-bcorr`, `sw-bcorr`, `ex-bcorr`.
 
 #### THE CONNECT'S HANGS
 

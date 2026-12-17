@@ -14,7 +14,7 @@ open import Data.Maybe using (nothing)
 import Data.Maybe as M
 open import Data.Nat using (ℕ; _+_; _≤_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
+open import Data.Sum using (inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
@@ -49,6 +49,7 @@ open import Relation.Nullary using (¬_)
 import denotation.EmissionSet as ES
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.MergeOrd using (module MergeOrd)
+open import simultaneous.ShareBd using (module ShareBd)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; each; laneˢ; laneSrc; closer; combined; trackers)
 
@@ -71,6 +72,7 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
   module MCo = MergeOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+  open ShareBd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (share-bd→; share-bd←)
 
   ----------------------------------------------------------------------
   -- THE PLAIN MERGE: every value's lane subscribed under its row, every
@@ -104,12 +106,6 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       -- The source's elaborated boundaries, at the share's subscription.
       BdS* : ℕ → Pos → Tag → Set
       BdS* N = bd n (elab (wk ρι) s) ρ*s uρ*s (dbd Ds) sp* N
-
-      -- THE SHARE HANGS WHERE ITS CHILD DOES, at the child's queued
-      -- subscription: the concat's outer and blocker hang nowhere.
-      postulate
-        share-bd→ : ∀ N {b g} → bd n shared ρ*s uρ*s (dbd Ds) shp N b g → BdS* N b g
-        share-bd← : ∀ N {b g} → BdS* N b g → bd n shared ρ*s uρ*s (dbd Ds) shp N b g
 
       -- `each` hangs as its shared hot does.
       opaque
