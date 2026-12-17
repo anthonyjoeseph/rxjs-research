@@ -1069,6 +1069,15 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     queued-core rx₀ r₁ mt lr d bk xo l nq sy nx nqn λ hh hz iz _ _ _ →
       origin-held rx₀ (subst (Met M) (++-assoc rx₀ r₁ _) mt) d bk (∈-++⁺ʳ r₁ (here refl)) (o-lane lr) hh hz iz nx nqn
 
+  -- A shown row's root, from its binder's begin at or before it.
+  root-at : ∀ rx₀ {n Z Y} (Js : Y ∈ Γ) {h ar} → Ann (EnvHeld.bound eh Js) h (out ar) → Vis ar → Rl Z h
+          → (Σ Pos λ yf → Σ (AIE Y) λ af → Ann (EnvHeld.bound eh Js) yf (out af) × proj₂ af ≡ just (instEmit (mark begin) n)
+               × yf ≼ h × (yf ⊕ [ sub (Jt Js Tt) ] , Tr (pos Js) (routes-past af)) ∈ rx₀)
+          → Root rx₀ n Z
+  root-at rx₀ Js {h} {ar} ra rv hZ (yf , af , fa , fb , fh , fin) =
+    record { jR = Js ; yf = yf ; af = af ; f-ann = fa ; f-begin = fb ; f-in = fin
+           ; yr = h ; ar = ar ; r-ann = ra ; r-vis = rv ; r-under = hZ ; f≼r = fh }
+
   hot-end rx₀ mx zi oz hh hz nx J w aE yh iE yi ey nq d ihE =
     hot-by rx₀ mx zi oz hh hz nx J w aE yh iE yi ey nq d λ Js aH → end-read rx₀ mx zi oz nx J w aE iE Js aH yh hz yi ey nq d ihE
 
@@ -1081,10 +1090,7 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       iH = trans (cong instant (proj₂ yh)) (trans (instant-⊕ yE (proj₁ yh)) iE)
 
       shown : ∀ {Y} (Js : Y ∈ Γ) {ar} → Ann (EnvHeld.bound eh Js) h (out ar) → Vis ar → ⊥
-      shown Js ra rv = react-begun rx₀ mx zi nx J w aE iE Js ra rv yh hZ yi ey nq λ (yf , af , fa , fb , fh , fin) →
-        root-dry rx₀ mx d zi nx nq
-          (record { jR = Js ; yf = yf ; af = af ; f-ann = fa ; f-begin = fb ; f-in = fin
-                  ; yr = h ; ar = _ ; r-ann = ra ; r-vis = rv ; r-under = hZ ; f≼r = fh })
+      shown Js ra rv = react-begun rx₀ mx zi nx J w aE iE Js ra rv yh hZ yi ey nq λ r → root-dry rx₀ mx d zi nx nq (root-at rx₀ Js ra rv hZ r)
 
       by-kind : Σ Set (λ Y → Σ (Y ∈ Γ) λ Js → BR Js h) → ⊥
       by-kind (_ , Js , out (_ , nothing) , pa)                        = shown Js (proj₁ pa) v-end
