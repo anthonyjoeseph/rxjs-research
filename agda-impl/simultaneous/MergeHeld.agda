@@ -218,10 +218,17 @@ module MergeHeld {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         (trans (cong (M.map (valRec N)) (lastWith-cong (λ v → rowAt (LaneRec.tab (valRec N v)) k) (λ v → does (ValAt.q v ≟ᵖ q)) (valsAt N) (held-by N xo y)))
           (cong (M.map (valRec N)) (proj₂ (mg-valAt N xo))))
 
+    -- No lane ends just above an outer row, or a value's marker.
+    src-end-above : ∀ N {k e} → TR (S N) k e → ends-above k (Lns N) ≡ nothing
+    src-end-above N {k} x = no-end-above N λ v y → under-outer N x v y (up-⊑ k)
+
+    mark-end-above : ∀ N {q a} → TR (S N) q (out a) → ends-above (q ⊕ [ ix 0 ]) (Lns N) ≡ nothing
+    mark-end-above N {q} xo = no-end-above N λ v y → under-outer N xo v y (subst (_⊑ q) (sym (up-⊕ q (ix 0))) (⊑-refl q))
+
     -- An outer row's image: the source's, read through the shared hot.
     mg-φ-src : ∀ N {k e} → TR (S N) k e → (∀ {a} → ¬ e ≡ out a) → Unpinned e → φ′ N k ≡ srcφ N k
     mg-φ-src N {k} x ne _ =
-      trans (cong₂ (rowφ N k) (mg-unheld N x) (no-end-above N λ v y → under-outer N x v y (up-⊑ k)))
+      trans (cong₂ (rowφ N k) (mg-unheld N x) (src-end-above N x))
         (if-f (false-if λ h →
           let (v , _ , hv) = any⁻ {p = λ v′ → does ((ValAt.q v′ ⊕ [ ix 0 ]) ≟ᵖ k)} {valsAt N} h
           in flat-under (tab-at n s uρ (lw env) ad N) (ValAt.row v) x (subst ((ValAt.q v ⊕ [ ix 0 ]) ⊑_) (≟-true hv) (⊑-refl _))))
@@ -229,8 +236,7 @@ module MergeHeld {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     -- A value's marker's: its elaborated value's marker.
     mg-φ-mark : ∀ N {q a} → TR (S N) q (out a) → φ′ N (q ⊕ [ ix 0 ]) ≡ val* N q ⊕ [ ix 0 ]
     mg-φ-mark N {q} xo =
-      trans (cong₂ (rowφ N (q ⊕ [ ix 0 ])) (mg-mark-unheld N xo)
-                   (no-end-above N λ v y → under-outer N xo v y (subst (_⊑ q) (sym (up-⊕ q (ix 0))) (⊑-refl q))))
+      trans (cong₂ (rowφ N (q ⊕ [ ix 0 ])) (mg-mark-unheld N xo) (mark-end-above N xo))
         (trans (if-t (let (v , v∈ , vq) = vals-∋ N xo in
                       any⁺ {p = λ v′ → does ((ValAt.q v′ ⊕ [ ix 0 ]) ≟ᵖ (q ⊕ [ ix 0 ]))} v∈
                         (dec-true ((ValAt.q v ⊕ [ ix 0 ]) ≟ᵖ (q ⊕ [ ix 0 ])) (cong (_⊕ [ ix 0 ]) vq))))

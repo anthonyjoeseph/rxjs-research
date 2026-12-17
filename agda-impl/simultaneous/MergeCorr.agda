@@ -1,22 +1,12 @@
 {-# OPTIONS --guardedness #-}
 
--- THE PLAIN MERGE'S CORRESPONDENCE (`Over.mg-corr`), assembled from its
--- parts'.  A merge row is its join constructor's (`part`): a value's
--- marker, a source row, or a row of the lane its value runs.  A source
--- row is the source's (`Rel.corr`), read through the shared hot and
--- `each` (`srcAt`); a marker its elaborated value's; a lane row its
--- lane's (`simultaneous.LaneCorr`), read through `laneˢ` (`lφ`).
---
--- One part's rows carry their part's correspondence over field by field.
--- Two rows of different parts order as nothing a part says: the `-x`
--- leaves state it, and the outer's two kinds of row (a marker, a source
--- row) the `-o` leaves.  A lane row placed by its lane leading its
--- instant leads the merge's only if no other part's row of that instant
--- comes first (`place-lead`).
---
--- A lane's row past the lane's end is a pin the lane's correspondence
--- does not place, the lane no longer live there; the merge, still live,
--- places it (`pin-past-end`, `place-past-end`).
+-- THE PLAIN MERGE'S CORRESPONDENCE, ITS PARTS.  A merge row is its join
+-- constructor's (`part`): a value's marker, a source row, or a row of
+-- the lane its value runs.  A source row is the source's (`Rel.corr`),
+-- read through the shared hot and `each` (`srcAt`); a marker its
+-- elaborated value's; a lane row its lane's (`simultaneous.LaneCorr`),
+-- read through `laneˢ` (`lφ`).  Here each part's rows and their images;
+-- the order among parts and the assembly are `simultaneous.MergeOrd`'s.
 module simultaneous.MergeCorr where
 
 open import Data.Bool using (true; false; T; if_then_else_)
@@ -29,7 +19,7 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (⊤; tt)
-open import Function using (_⇔_; Equivalence)
+open import Function using (_⇔_; Equivalence; mk⇔)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂; cong)
 open import Relation.Nullary using (¬_; Dec; yes; no)
 open import Relation.Nullary.Decidable.Core using (T?; _×-dec_)
@@ -37,14 +27,14 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
 
 open import Tree using (Obs; mergeᶠ)
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; _<ᵖ_; ix; sub; last; _⊕_)
+open import denotation.Position using (Pos; root; _≟ᵖ_; _<ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Unpinned; Work; pin; _≼_; _≺_; Ev; out; skip; end; EmissionSet; Ended; At; module Joining)
 open import simultaneous.Readings using (instantOf)
 open import denotation.Laws.Worlds using (_⊑_; InvAt; world-after; ⊕-identityʳ)
 open import denotation.Laws.Worlds.Leaves using (out-inj)
 open import simultaneous.LaneEnd using (corr-end)
-open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≼-refl; ticks; ≺→≼)
+open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ticks)
 open import simultaneous.Horizon using (past-child)
 open import simultaneous.HorizonJoin using (module MergeJ)
 open import simultaneous.CutParts using (merge-tr→; merge-tr←)
@@ -53,10 +43,9 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (Rel; Corr; nl-ev)
 open import simultaneous.TableKit using (TR; m-ss; m-ee; ends) renaming (M to Matches)
-open import simultaneous.Attribution using (One; Shown; Live)
-open import simultaneous.InstEmit using (valuesOf)
+open import simultaneous.Attribution using (Live)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.TableEnv using (Ren; Tab; Admits; EnvR; lw; lw*; Linked; Aligned; maps; Out; tab-at; tab-func; _⊕ˡ_)
+open import simultaneous.TableEnv using (Ren; Tab; Admits; EnvR; lw; lw*; Linked; Aligned; maps; Out; tab-at; tab-func; _⊕ˡ_; inst-ˡ)
 open import simultaneous.HorizonTree using (Cut)
 open import simultaneous.TableFlat using (unpin-pin)
 open import simultaneous.MergeEach using (module MergeEach)
@@ -64,14 +53,15 @@ open import simultaneous.LaneCorr using (module LaneCorr)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
 
--- A row's instant is its descendants'.
-inst-ˡ : ∀ x (ls : List Label) → instantOf (x ⊕ˡ ls) ≡ instantOf x
-inst-ˡ x []       = refl
-inst-ˡ x (l ∷ ls) = trans (inst-ˡ (x ⊕ [ l ]) ls) (inst-⊕ x [ l ])
-
--- An equivalence of equations, its sides rewritten.
+-- An equivalence of equations, its sides rewritten, or read backwards.
 ⇔-subst : ∀ {X : Set} {a a′ b b′ c c′ d d′ : X} → a ≡ a′ → b ≡ b′ → c ≡ c′ → d ≡ d′ → (a ≡ b ⇔ c ≡ d) → (a′ ≡ b′ ⇔ c′ ≡ d′)
 ⇔-subst refl refl refl refl h = h
+
+flip⇔ : ∀ {X : Set} {a b c d : X} → (a ≡ b ⇔ c ≡ d) → (d ≡ c ⇔ b ≡ a)
+flip⇔ h = mk⇔ (λ e → sym (Equivalence.from h (sym e))) (λ e → sym (Equivalence.to h (sym e)))
+
+skip-out : ∀ {X : Set} {a : X} → _≡_ {A = Ev X} skip (out a) → ⊥
+skip-out ()
 
 -- A skip shows nothing, so is carried by no end.
 skip-not-end : ∀ {X} {e′ : Ev (IE X)} → Matches {X} skip e′ → ¬ e′ ≡ end
@@ -280,8 +270,8 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     src-late← : ∀ {N k e} → oM N k e → RO.Late N k → Late′ N k
     src-late← {N} {k} x l = subst (lateAt N k) (sym (mg-unheld N x)) ((_ , x) , l)
 
-    src-put← : ∀ {N k e l′} → oM N k e → RO.Put N k l′ → Put′ N k (srcAt N l′)
-    src-put← {N} {k} {l′ = l′} x pu = subst (putAt N k (srcAt N l′)) (sym (mg-unheld N x)) (inj₁ (l′ , pu , refl))
+    src-put← : ∀ {N k l′} → oM N k skip → RO.Put N k l′ → Put′ N k (srcAt N l′)
+    src-put← {N} {k} {l′} x pu = subst (putAt N k (srcAt N l′)) (sym (mg-unheld N x)) (inj₁ (l′ , x , pu , refl))
 
     mark-late : ∀ {N q a} → oM N q (out a) → ¬ Late′ N (q ⊕ [ ix 0 ])
     mark-late {N} {q} xo l = RO.flat xo (proj₂ (proj₁ (subst (lateAt N (q ⊕ [ ix 0 ])) (mg-mark-unheld N xo) l)))
@@ -512,13 +502,13 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     OuterAt : ℕ → Pos → Set
     OuterAt N k = (Σ (Ev A) λ e₀ → oM N k e₀ × (∀ {a} → ¬ e₀ ≡ out a)) ⊎ (Σ Pos λ q → Σ A λ a → oM N q (out a) × k ≡ q ⊕ [ ix 0 ])
 
-    LaneAt : ℕ → Pos → Pos → Set
-    LaneAt N q k = Σ A λ a → oM N q (out a) × Σ (Ev B) λ e₀ → LM a (q ⊕ [ ix 1 ]) N k e₀ × (q ⊕ [ ix 1 ]) ≺ k
+    LaneAt : ℕ → Pos → Pos → Ev B → Set
+    LaneAt N q k e = Σ A λ a → oM N q (out a) × Σ (Ev B) λ e₀ → LM a (q ⊕ [ ix 1 ]) N k e₀ × (q ⊕ [ ix 1 ]) ≺ k × (¬ e₀ ≡ end → e₀ ≡ e)
 
     -- Two rows of different parts.
-    Apart : ℕ → Pos → Pos → Set
-    Apart N k k′ = (OuterAt N k × Σ Pos λ q′ → LaneAt N q′ k′) ⊎ ((Σ Pos λ q → LaneAt N q k) × OuterAt N k′)
-                 ⊎ (Σ Pos λ q → Σ Pos λ q′ → LaneAt N q k × LaneAt N q′ k′ × ¬ q ≡ q′)
+    Apart : ℕ → Pos → Pos → Ev B → Ev B → Set
+    Apart N k k′ e e′ = (OuterAt N k × Σ Pos λ q′ → LaneAt N q′ k′ e′) ⊎ ((Σ Pos λ q → LaneAt N q k e) × OuterAt N k′)
+                      ⊎ (Σ Pos λ q → Σ Pos λ q′ → LaneAt N q k e × LaneAt N q′ k′ e′ × ¬ q ≡ q′)
 
     -- Two rows: of one lane, both the outer's, or apart.
     data Pair (N : ℕ) (k k′ : Pos) (e e′ : Ev B) : Set where
@@ -526,7 +516,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
             → LM a (q ⊕ [ ix 1 ]) N k e₀ → (q ⊕ [ ix 1 ]) ≺ k → (¬ e₀ ≡ end → e₀ ≡ e)
             → LM a (q ⊕ [ ix 1 ]) N k′ e₀′ → (q ⊕ [ ix 1 ]) ≺ k′ → (¬ e₀′ ≡ end → e₀′ ≡ e′) → Pair N k k′ e e′
       outer : OuterAt N k → OuterAt N k′ → Pair N k k′ e e′
-      apart : Apart N k k′ → Pair N k k′ e e′
+      apart : Apart N k k′ e e′ → Pair N k k′ e e′
 
     pair-same : ∀ {N k k′ e e′ q q′ a a′ e₀ e₀′} → q ≡ q′ → a ≡ a′ → (xo : oM N q (out a))
               → LM a (q ⊕ [ ix 1 ]) N k e₀ → (q ⊕ [ ix 1 ]) ≺ k → (¬ e₀ ≡ end → e₀ ≡ e)
@@ -536,11 +526,11 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     pair : ∀ {N k k′ e e′} → Part N k e → Part N k′ e′ → Pair N k k′ e e′
     pair {N} (plane {q = q} {a = a} xo y ly ee) (plane {q = q′} {a = a′} xo′ y′ ly′ ee′) =
       dec (q ≟ᵖ q′) (λ eq → pair-same eq (o-func xo (subst (λ z → oM N z (out a′)) (sym eq) xo′)) xo y ly ee y′ ly′ ee′)
-                    (λ ne → apart (inj₂ (inj₂ (q , q′ , (a , xo , _ , y , ly) , (a′ , xo′ , _ , y′ , ly′) , ne))))
-    pair (plane {q = q} {a = a} xo y ly _) (pmark xo′)       = apart (inj₂ (inj₁ ((q , a , xo , _ , y , ly) , inj₂ (_ , _ , xo′ , refl))))
-    pair (plane {q = q} {a = a} xo y ly _) (psrc x′ ne′ _)   = apart (inj₂ (inj₁ ((q , a , xo , _ , y , ly) , inj₁ (_ , x′ , ne′))))
-    pair (pmark xo) (plane {q = q′} {a = a′} xo′ y′ ly′ _)   = apart (inj₁ (inj₂ (_ , _ , xo , refl) , q′ , a′ , xo′ , _ , y′ , ly′))
-    pair (psrc x ne _) (plane {q = q′} {a = a′} xo′ y′ ly′ _) = apart (inj₁ (inj₁ (_ , x , ne) , q′ , a′ , xo′ , _ , y′ , ly′))
+                    (λ ne → apart (inj₂ (inj₂ (q , q′ , (a , xo , _ , y , ly , ee) , (a′ , xo′ , _ , y′ , ly′ , ee′) , ne))))
+    pair (plane {q = q} {a = a} xo y ly ee) (pmark xo′)       = apart (inj₂ (inj₁ ((q , a , xo , _ , y , ly , ee) , inj₂ (_ , _ , xo′ , refl))))
+    pair (plane {q = q} {a = a} xo y ly ee) (psrc x′ ne′ _)   = apart (inj₂ (inj₁ ((q , a , xo , _ , y , ly , ee) , inj₁ (_ , x′ , ne′))))
+    pair (pmark xo) (plane {q = q′} {a = a′} xo′ y′ ly′ ee′)   = apart (inj₁ (inj₂ (_ , _ , xo , refl) , q′ , a′ , xo′ , _ , y′ , ly′ , ee′))
+    pair (psrc x ne _) (plane {q = q′} {a = a′} xo′ y′ ly′ ee′) = apart (inj₁ (inj₁ (_ , x , ne) , q′ , a′ , xo′ , _ , y′ , ly′ , ee′))
     pair (pmark xo)    (pmark xo′)      = outer (inj₂ (_ , _ , xo , refl)) (inj₂ (_ , _ , xo′ , refl))
     pair (pmark xo)    (psrc x′ ne′ _)  = outer (inj₂ (_ , _ , xo , refl)) (inj₁ (_ , x′ , ne′))
     pair (psrc x ne _) (pmark xo′)      = outer (inj₁ (_ , x , ne)) (inj₂ (_ , _ , xo′ , refl))
@@ -557,355 +547,3 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     pin-not-j x o (Joining.lane xo _ (y , ly) _ _) = held-apart xo y ly o
     pin-not-j x o (Joining.left xo _ (y , ly) _ _) = held-apart xo y ly o
     pin-not-j x o (Joining.run () _)
-
-    pin-not-outer : ∀ {N k r} → TR (Pd (mergeᶠ nothing) N) k (pin r) → OuterAt N k → ⊥
-    pin-not-outer x o = pin-not-j x o (j→ x)
-
-    ----------------------------------------------------------------------
-    -- THE PARTS' ORDER AMONG THEMSELVES: the outer's two kinds of row, and
-    -- rows of different parts.
-    --
-    -- DEAD ROUTE: the `-x` leaves off the parts' records.  Two parts' rows
-    --   reading one hot row `h` lie at `h ⊕ [ sub e ]` and `h ⊕ [ sub e′ ]`,
-    --   ordered by their readers' subscriptions; a record says of its images
-    --   only their order against the hots' rows and its own (`Rest.cuts`,
-    --   `Rest.self`), never that a read's image reads the hot row's image, so
-    --   no record orders the one reader's elaborated subscription against
-    --   the other's.
-    postulate
-      mono-o : ∀ N {k k′ e e′} → TR (Pd (mergeᶠ nothing) N) k e → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′ → k ≺ k′
-             → OuterAt N k → OuterAt N k′ → φ′ N k ≺ φ′ N k′
-      mono-x : ∀ N {k k′ e e′} → TR (Pd (mergeᶠ nothing) N) k e → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′ → k ≺ k′
-             → Apart N k k′ → φ′ N k ≺ φ′ N k′
-      inst-o : ∀ N {k k′ e e′} → TR (Pd (mergeᶠ nothing) N) k e → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′
-             → OuterAt N k → OuterAt N k′ → (instantOf (φ′ N k) ≡ instantOf (φ′ N k′) ⇔ instantOf k ≡ instantOf k′)
-      inst-x : ∀ N {k k′ e e′} → TR (Pd (mergeᶠ nothing) N) k e → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′
-             → Apart N k k′ → (instantOf (φ′ N k) ≡ instantOf (φ′ N k′) ⇔ instantOf k ≡ instantOf k′)
-      put-before-o : ∀ N {k l k′ e′} → TR (Pd (mergeᶠ nothing) N) k skip → Put′ N k l → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′
-                   → OuterAt N k → OuterAt N k′ → l ≼ φ′ N k′
-      put-before-x : ∀ N {k l k′ e′} → TR (Pd (mergeᶠ nothing) N) k skip → Put′ N k l → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′
-                   → Apart N k k′ → l ≼ φ′ N k′
-      pin-before-x : ∀ N {k r l k′ e′} → TR (Pd (mergeᶠ nothing) N) k (pin r) → Put′ N k l → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′
-                   → Apart N k k′ → l ≼ φ′ N k′
-      -- a lane row's image is in the image's first instant exactly when
-      -- the row is in the merge's
-      home-lane : ∀ N {q a k e} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e → (q ⊕ [ ix 1 ]) ≺ k → Unpinned e
-                → ¬ RL (RC N xo) k → (instantOf (lφ (RC N xo) k) ≡ instantOf c₁ ⇔ instantOf k ≡ instantOf p)
-      -- a lane pin's connect bounds the other lanes' values imaged before
-      -- its elaborated pin
-      pin-past-x : ∀ N {q a k r l p′ q₀ a₀ k₀ b} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k (pin r) → (q ⊕ [ ix 1 ]) ≺ k
-                 → LM* a (st* N q) N l (pin p′) → lPut (RC N xo) k l
-                 → oM N q₀ (out a₀) → ¬ q₀ ≡ q → LM a₀ (q₀ ⊕ [ ix 1 ]) N k₀ (out b) → (q₀ ⊕ [ ix 1 ]) ≺ k₀ → φ′ N k₀ ≺ p′ → k₀ ≺ r
-      -- a lane row leading its lane's instant, placed in the merge's
-      place-lead : ∀ N {q a k e m} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e → (q ⊕ [ ix 1 ]) ≺ k → Unpinned e
-                 → ¬ RL (RC N xo) k → Corr.Imaged (lane-corr (RC N xo)) k e
-                 → Corr.Leads (lane-corr (RC N xo)) k → instantOf (lφ (RC N xo) k) ≡ instantOf m → MPlace N m
-
-    -- The source's place, read through `each`.
-    postulate
-      place-each : ∀ N {m e*} → oM* N m e* → Live (TR (Q′ N)) m → MPlace N m
-
-    -- A LANE PAST ITS END, the merge still live there.
-    postulate
-      pin-past-end : ∀ N {q a k r c} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k (pin r) → (q ⊕ [ ix 1 ]) ≺ k
-                   → LM a (q ⊕ [ ix 1 ]) N c end → c ≺ k → Live (TR (Pd (mergeᶠ nothing) N)) k → MPinAt N k r
-      place-past-end : ∀ N {q a m e* c} (xo : oM N q (out a)) → LM* a (st* N q) N m e* → LM* a (st* N q) N c end → c ≺ m
-                     → Live (TR (Q′ N)) m → MPlace N m
-
-    ----------------------------------------------------------------------
-    -- THE FIELDS.  Each splits its row's join by pattern, never by a
-    -- `with`: a `with` here abstracts over a context holding the
-    -- elaborated tables.
-    row-step : ∀ N {k} (x₀ : oM N k skip) → (CO.Imaged N k skip × ¬ RO.Late N k) ⊎ (_≡_ {A = Ev A} skip skip × CO.PutAt N k)
-             → (MImaged N k skip × ¬ Late′ N k) ⊎ (_≡_ {A = Ev B} skip skip × MPutAt N k)
-    row-step N x₀ (inj₁ (im , nl)) = inj₁ (img-step N x₀ nl im , λ l → nl (src-late→ x₀ l))
-    row-step N x₀ (inj₂ (_ , pa))  = inj₂ (refl , putAt-src N x₀ pa)
-
-    row-lane : ∀ N {q a k e} (xo : oM N q (out a)) (y : LM a (q ⊕ [ ix 1 ]) N k e) (ly : (q ⊕ [ ix 1 ]) ≺ k) → Work e
-             → (Corr.Imaged (lane-corr (RC N xo)) k e × ¬ RL (RC N xo) k) ⊎ (e ≡ skip × Corr.PutAt (lane-corr (RC N xo)) k)
-             → (MImaged N k e × ¬ Late′ N k) ⊎ (e ≡ skip × MPutAt N k)
-    row-lane N xo y ly w (inj₁ (im , nl)) = inj₁ (img-lane N xo y ly w im , λ l → nl (lane-late→ xo y ly l))
-    row-lane N xo y ly w (inj₂ (eq , pa)) = inj₂ (eq , putAt-lane N xo y ly pa)
-
-    row-j : ∀ N {k e} → MJ.Jc N k e → Unpinned e → (MImaged N k e × ¬ Late′ N k) ⊎ (e ≡ skip × MPutAt N k)
-    row-j N (Joining.val xo) un                    = inj₁ (img-mark N xo , mark-late xo)
-    row-j N (Joining.step x₀) un                   = row-step N x₀ (CO.row→ N x₀ tt)
-    row-j N (Joining.opin _) un                    = ⊥-elim un
-    row-j N (Joining.oend x₀ d) un                 = inj₁ (img-end N x₀ d , end-late x₀)
-    row-j N (Joining.opass x₀ nd) un               = inj₁ (img-pass N x₀ nd , end-late x₀)
-    row-j N (Joining.lane xo _ (y , ly) _ w) un    = row-lane N xo y ly w (Corr.row→ (lane-corr (RC N xo)) y un)
-    row-j N (Joining.lend xo _ (y , ly) _ _ d) un  = inj₁ (img-lend N xo y ly d , lane-end-late xo y ly)
-    row-j N (Joining.lpass xo _ (y , ly) _ _ nd) un = inj₁ (img-lpass N xo y ly nd , lane-end-late xo y ly)
-    row-j N (Joining.hand _ _ _ _ ()) un
-    row-j N (Joining.left _ _ _ _ _) un            = ⊥-elim un
-    row-j N (Joining.run () _) un
-    row-j N (Joining.rend () _ _) un
-    row-j N (Joining.rpass () _ _) un
-    row-j N (Joining.rhand () _) un
-
-    row→′ : ∀ N {k e} → TR (Pd (mergeᶠ nothing) N) k e → Unpinned e → (MImaged N k e × ¬ Late′ N k) ⊎ (e ≡ skip × MPutAt N k)
-    row→′ N x un = row-j N (j→ x) un
-
-    late-lane : ∀ N {q a k e} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e → (q ⊕ [ ix 1 ]) ≺ k
-              → e ≡ skip × Corr.PutAt (lane-corr (RC N xo)) k → e ≡ skip × MPutAt N k
-    late-lane N xo y ly (eq , pa) = eq , putAt-lane N xo y ly pa
-
-    late-j : ∀ N {k e} → Late′ N k → MJ.Jc N k e → e ≡ skip × MPutAt N k
-    late-j N l (Joining.val xo)    = ⊥-elim (mark-late xo l)
-    late-j N l (Joining.step x₀)   = refl , putAt-src N x₀ (proj₂ (CO.late-put N (src-late→ x₀ l) x₀))
-    late-j N l (Joining.opin x₀)   = ⊥-elim (pin-skip (proj₁ (CO.late-put N (src-late→ x₀ l) x₀)))
-    late-j N l (Joining.oend x₀ _)  = ⊥-elim (end-late x₀ l)
-    late-j N l (Joining.opass x₀ _) = ⊥-elim (end-late x₀ l)
-    late-j N l (Joining.lane xo _ (y , ly) _ _) = late-lane N xo y ly (Corr.late-put (lane-corr (RC N xo)) (lane-late→ xo y ly l) y)
-    late-j N l (Joining.lend xo _ (y , ly) _ _ _)  = ⊥-elim (lane-end-late xo y ly l)
-    late-j N l (Joining.lpass xo _ (y , ly) _ _ _) = ⊥-elim (lane-end-late xo y ly l)
-    late-j N l (Joining.hand _ _ _ _ ())
-    late-j N l (Joining.left xo _ (y , ly) _ _) = ⊥-elim (pin-skip (proj₁ (Corr.late-put (lane-corr (RC N xo)) (lane-late→ xo y ly l) y)))
-    late-j N l (Joining.run () _)
-    late-j N l (Joining.rend () _ _)
-    late-j N l (Joining.rpass () _ _)
-    late-j N l (Joining.rhand () _)
-
-    late-put′ : ∀ N {k e} → Late′ N k → TR (Pd (mergeᶠ nothing) N) k e → e ≡ skip × MPutAt N k
-    late-put′ N l x = late-j N l (j→ x)
-
-    -- A lane pin's connect bounds the values imaged before its elaborated
-    -- pin: its own lane's as the lane says.
-    bound-same : ∀ N {q a r p′ a₀ k₀ b} (xo : oM N q (out a)) → a₀ ≡ a
-               → (∀ {k₀ b} → LM a (q ⊕ [ ix 1 ]) N k₀ (out b) → lφ (RC N xo) k₀ ≺ p′ → k₀ ≺ r)
-               → LM a₀ (q ⊕ [ ix 1 ]) N k₀ (out b) → (q ⊕ [ ix 1 ]) ≺ k₀ → φ′ N k₀ ≺ p′ → k₀ ≺ r
-    bound-same N {p′ = p′} xo refl bd y₀ ly₀ lt = bd y₀ (subst (_≺ p′) (lane-φ xo y₀ ly₀) lt)
-
-    bound-at : ∀ N {q a r p′ q₀ a₀ k₀ b} (xo : oM N q (out a))
-             → (∀ {k₀ b} → LM a (q ⊕ [ ix 1 ]) N k₀ (out b) → lφ (RC N xo) k₀ ≺ p′ → k₀ ≺ r)
-             → q₀ ≡ q → oM N q₀ (out a₀) → LM a₀ (q₀ ⊕ [ ix 1 ]) N k₀ (out b) → (q₀ ⊕ [ ix 1 ]) ≺ k₀ → φ′ N k₀ ≺ p′ → k₀ ≺ r
-    bound-at N xo bd refl xo₀ y₀ ly₀ lt = bound-same N xo (o-func xo₀ xo) bd y₀ ly₀ lt
-
-    bound-j : ∀ N {q a k r l p′ k₀ b} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k (pin r) → (q ⊕ [ ix 1 ]) ≺ k
-            → LM* a (st* N q) N l (pin p′) → lPut (RC N xo) k l
-            → (∀ {k₀ b} → LM a (q ⊕ [ ix 1 ]) N k₀ (out b) → lφ (RC N xo) k₀ ≺ p′ → k₀ ≺ r)
-            → MJ.Jc N k₀ (out b) → φ′ N k₀ ≺ p′ → k₀ ≺ r
-    bound-j N {q} xo y ly y* pu bd (Joining.lane {q = q₀} xo₀ _ (y₀ , ly₀) _ _) lt =
-      dec (q₀ ≟ᵖ q) (λ eq → bound-at N xo bd eq xo₀ y₀ ly₀ lt) (λ ne → pin-past-x N xo y ly y* pu xo₀ ne y₀ ly₀ lt)
-    bound-j N xo y ly y* pu bd (Joining.run () _) lt
-
-    pin-bound : ∀ N {q a k r l p′} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k (pin r) → (q ⊕ [ ix 1 ]) ≺ k
-              → LM* a (st* N q) N l (pin p′) → lPut (RC N xo) k l
-              → (∀ {k₀ b} → LM a (q ⊕ [ ix 1 ]) N k₀ (out b) → lφ (RC N xo) k₀ ≺ p′ → k₀ ≺ r)
-              → ∀ {k₀ b} → TR (Pd (mergeᶠ nothing) N) k₀ (out b) → φ′ N k₀ ≺ p′ → k₀ ≺ r
-    pin-bound N xo y ly y* pu bd x₀ lt = bound-j N xo y ly y* pu bd (j→ x₀) lt
-
-    pin-at : ∀ N {q a k r} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k (pin r) → (q ⊕ [ ix 1 ]) ≺ k
-           → Corr.PinAt (lane-corr (RC N xo)) k r → MPinAt N k r
-    pin-at N xo y ly ((l , p′ , y* , pu , bd) , h) =
-      (l , p′ , lane-row* N xo y* tt , lane-put← xo y ly pu , pin-bound N xo y ly y* pu bd) , homed-lane N xo y ly h
-
-    pin-live : ∀ N {q a k r} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k (pin r) → (q ⊕ [ ix 1 ]) ≺ k
-             → Live (TR (Pd (mergeᶠ nothing) N)) k → Live (LM a (q ⊕ [ ix 1 ]) N) k ⊎ (Σ Pos λ c → LM a (q ⊕ [ ix 1 ]) N c end × c ≺ k)
-             → MPinAt N k r
-    pin-live N xo y ly lv (inj₁ lv′)           = pin-at N xo y ly (Corr.pin→ (lane-corr (RC N xo)) y lv′)
-    pin-live N xo y ly lv (inj₂ (c , yc , ck)) = pin-past-end N xo y ly yc ck lv
-
-    pin-lane : ∀ N {q a k r} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k (pin r) → (q ⊕ [ ix 1 ]) ≺ k
-             → Live (TR (Pd (mergeᶠ nothing) N)) k → MPinAt N k r
-    pin-lane N {k = k} xo y ly lv = pin-live N xo y ly lv (live? (LaneRec.tab (RC N xo)) k)
-
-    pin-j : ∀ N {k r} → TR (Pd (mergeᶠ nothing) N) k (pin r) → Live (TR (Pd (mergeᶠ nothing) N)) k → MJ.Jc N k (pin r) → MPinAt N k r
-    pin-j N x lv (Joining.opin x₀)                = ⊥-elim (no-opin x x₀)
-    pin-j N x lv (Joining.lane xo _ (y , ly) _ _) = pin-lane N xo y ly lv
-    pin-j N x lv (Joining.left xo _ (y , ly) _ _) = pin-lane N xo y ly lv
-    pin-j N x lv (Joining.run () _)
-
-    pin→′ : ∀ N {k r} → TR (Pd (mergeᶠ nothing) N) k (pin r) → Live (TR (Pd (mergeᶠ nothing) N)) k → MPinAt N k r
-    pin→′ N x lv = pin-j N x lv (j→ x)
-
-    put-pair : ∀ N {k l k′ e′} → TR (Pd (mergeᶠ nothing) N) k skip → Put′ N k l → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′
-             → Pair N k k′ skip e′ → l ≼ φ′ N k′
-    put-pair N {l = l} x pl x′ un′ nl′ lt (same xo y ly ee y′ ly′ ee′) =
-      subst (l ≼_) (sym (lane-φ xo y′ ly′))
-        (Corr.put-before (lane-corr (RC N xo)) (lane-at xo y ee pu) pu y′ (unp₀ ee′ un′) (lane-nl xo y′ ly′ nl′) lt)
-      where pu = lane-put→ xo y ly pl
-    put-pair N x pl x′ un′ nl′ lt (outer o o′) = put-before-o N x pl x′ un′ nl′ lt o o′
-    put-pair N x pl x′ un′ nl′ lt (apart ap)   = put-before-x N x pl x′ un′ nl′ lt ap
-
-    put-before′ : ∀ N {k l k′ e′} → TR (Pd (mergeᶠ nothing) N) k skip → Put′ N k l → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′ → l ≼ φ′ N k′
-    put-before′ N x pl x′ un′ nl′ lt = put-pair N x pl x′ un′ nl′ lt (pair (part (j→ x)) (part (j→ x′)))
-
-    pin-pair : ∀ N {k r l k′ e′} → TR (Pd (mergeᶠ nothing) N) k (pin r) → Put′ N k l → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′
-             → Pair N k k′ (pin r) e′ → l ≼ φ′ N k′
-    pin-pair N {l = l} x pl x′ un′ nl′ lt (same xo y ly ee y′ ly′ ee′) =
-      subst (l ≼_) (sym (lane-φ xo y′ ly′))
-        (Corr.pin-before (lane-corr (RC N xo)) (lane-at xo y ee pu) pu y′ (unp₀ ee′ un′) (lane-nl xo y′ ly′ nl′) lt)
-      where pu = lane-put→ xo y ly pl
-    pin-pair N x pl x′ un′ nl′ lt (outer o _) = ⊥-elim (pin-not-outer x o)
-    pin-pair N x pl x′ un′ nl′ lt (apart ap)  = pin-before-x N x pl x′ un′ nl′ lt ap
-
-    pin-before′ : ∀ N {k r l k′ e′} → TR (Pd (mergeᶠ nothing) N) k (pin r) → Put′ N k l → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′ → l ≼ φ′ N k′
-    pin-before′ N x pl x′ un′ nl′ lt = pin-pair N x pl x′ un′ nl′ lt (pair (part (j→ x)) (part (j→ x′)))
-
-    -- What an elaborated row shows, read back to the merge.
-    Back : ℕ → Pos → Ev (IE B) → Set
-    Back N l e′ = Σ Pos λ k → Σ (Ev B) λ e → l ≡ φ′ N k × TR (Pd (mergeᶠ nothing) N) k e × Unpinned e × ¬ Late′ N k × Matches e e′
-
-    LaneOf : ℕ → Pos → Ev (IE B) → Set
-    LaneOf N l e′ = Σ Pos λ q → Σ A λ a → Σ (oM N q (out a)) λ _ → LM* a (st* N q) N l e′
-
-    shown-at : ∀ N {q a l e′} (xo : oM N q (out a)) → Work e′
-             → (Σ Pos λ k → Σ (Ev B) λ e → l ≡ lφ (RC N xo) k × LM a (q ⊕ [ ix 1 ]) N k e × Unpinned e × ¬ RL (RC N xo) k × Matches e e′)
-             → Back N l e′
-    shown-at N xo w (k , e , eq , yk , un , nl , mt) =
-      k , e , trans eq (sym (lane-φ xo yk lt)) , j← (Joining.lane xo tt (yk , lt) (λ ()) (work← w mt)) un , un
-        , (λ l → nl (lane-late→ xo yk lt l)) , mt
-      where lt = lane-past N xo yk
-
-    shown-of : ∀ N {l e′} → Shown (One valuesOf) e′ → Work e′ → LaneOf N l e′ → Back N l e′
-    shown-of N sh w (q , a , xo , y*′) = shown-at N xo w (Corr.shown← (lane-corr (RC N xo)) y*′ sh)
-
-    shown-lane : ∀ N {q* a* l e′} → oM* N q* (out a*) → LM* a* (q* ⊕ [ ix 1 ]) N l e′ → Shown (One valuesOf) e′ → Work e′ → Back N l e′
-    shown-lane N xo* y* sh w = shown-of N sh w (lane-of* N xo* y*)
-
-    lend-end : ∀ N {q a l} (xo : oM N q (out a)) → MJ*.J.Done N l → ∀ k {e} → l ≡ lφ (RC N xo) k → LM a (q ⊕ [ ix 1 ]) N k e
-             → Unpinned e → ¬ RL (RC N xo) k → Matches e end → e ≡ end → Back N l end
-    lend-end N xo d* k eq yk un nl mt refl =
-      k , end , trans eq (sym (lane-φ xo yk lt))
-        , j← (Joining.lend xo tt (yk , lt) (λ ()) (λ ()) (Equivalence.from (done-lane N xo yk lt) (subst (MJ*.J.Done N) eq d*))) tt , tt
-        , (λ l′ → nl (lane-late→ xo yk lt l′)) , mt
-      where lt = lane-past N xo yk
-
-    lend-at : ∀ N {q a l} (xo : oM N q (out a)) → MJ*.J.Done N l
-            → (Σ Pos λ k → Σ (Ev B) λ e → l ≡ lφ (RC N xo) k × LM a (q ⊕ [ ix 1 ]) N k e × Unpinned e × ¬ RL (RC N xo) k × Matches e end)
-            → Back N l end
-    lend-at N xo d* (k , e , eq , yk , un , nl , mt) = lend-end N xo d* k eq yk un nl mt (ends un mt)
-
-    lend-of : ∀ N {l} → MJ*.J.Done N l → LaneOf N l end → Back N l end
-    lend-of N d* (q , a , xo , y*′) = lend-at N xo d* (Corr.shown← (lane-corr (RC N xo)) y*′ tt)
-
-    shown-lend : ∀ N {q* a* l} → oM* N q* (out a*) → LM* a* (q* ⊕ [ ix 1 ]) N l end → MJ*.J.Done N l → Back N l end
-    shown-lend N xo* y* d* = lend-of N d* (lane-of* N xo* y*)
-
-    shown-end : ∀ N {l} → MJ*.J.Done N l → (Σ Pos λ c → oM N c end × l ≡ srcφ N c) → Back N l end
-    shown-end N d* (c , xc , refl) =
-      c , end , sym (mg-φ-src N xc (λ ()) tt) , j← (Joining.oend xc (Equivalence.from (done-src N xc) d*)) tt , tt , end-late xc , m-ee {B}
-
-    shown-j : ∀ N {l e′} → Shown (One valuesOf) e′ → MJ*.Jc N l e′ → Back N l e′
-    shown-j N sh (Joining.val _)     = ⊥-elim sh
-    shown-j N sh (Joining.step _)    = ⊥-elim sh
-    shown-j N sh (Joining.opin _)    = ⊥-elim sh
-    shown-j N sh (Joining.opass _ _) = ⊥-elim sh
-    shown-j N sh (Joining.oend x* d*) = shown-end N d* (each-end← N x*)
-    shown-j N sh (Joining.lane xo* _ (y* , _) _ w)    = shown-lane N xo* y* sh w
-    shown-j N sh (Joining.lend xo* _ (y* , _) _ _ d*) = shown-lend N xo* y* d*
-    shown-j N sh (Joining.lpass _ _ _ _ _ _) = ⊥-elim sh
-    shown-j N sh (Joining.hand _ _ _ _ ())
-    shown-j N sh (Joining.left _ _ _ _ _)    = ⊥-elim sh
-    shown-j N sh (Joining.run () _)
-    shown-j N sh (Joining.rend () _ _)
-    shown-j N sh (Joining.rpass () _ _)
-    shown-j N sh (Joining.rhand () _)
-
-    shown←′ : ∀ N {l e′} → TR (Q′ N) l e′ → Shown (One valuesOf) e′ → Back N l e′
-    shown←′ N y sh = shown-j N sh (j*→ y)
-
-    -- A value's marker places what lies past its elaborated lane's
-    -- subscription in its instant.
-    place-mark : ∀ N {q a m} → oM N q (out a) → (val* N q ⊕ [ ix 0 ]) ≼ m → instantOf (val* N q) ≡ instantOf m → MPlace N m
-    place-mark N {q} {m = m} xo le ie =
-      inj₂ (q ⊕ [ ix 0 ] , skip , j← (Joining.val xo) tt , tt , mark-late xo , img-mark N xo
-           , inj₁ (subst (_≼ m) (sym (mg-φ-mark N xo)) le)
-           , trans (cong instantOf (mg-φ-mark N xo)) (trans (inst-⊕ (val* N q) [ ix 0 ]) ie))
-
-    place-v : ∀ N {q*} → (Σ Pos λ q → Σ A λ a → oM N q (out a) × q* ≡ val* N q) → MPlace N (q* ⊕ [ ix 0 ])
-    place-v N (q , a , xo , refl) = place-mark N {m = val* N q ⊕ [ ix 0 ]} xo (≼-refl {val* N q ⊕ [ ix 0 ]}) (sym (inst-⊕ (val* N q) [ ix 0 ]))
-
-    place-val : ∀ N {q* a*} → oM* N q* (out a*) → MPlace N (q* ⊕ [ ix 0 ])
-    place-val N xo* = place-v N (mg-val← N xo*)
-
-    place-row : ∀ N {q a k e₀ m} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e₀
-              → lφ (RC N xo) k ≼ m → instantOf (lφ (RC N xo) k) ≡ instantOf m → MRow N k → MPlace N m
-    place-row N {k = k} {m = m} xo yk le ie (e₁ , x₁ , un₁ , nl₁ , im₁) =
-      inj₂ (k , e₁ , x₁ , un₁ , nl₁ , im₁ , inj₁ (subst (_≼ m) (sym (lane-φ xo yk lt)) le)
-           , subst (λ z → instantOf z ≡ instantOf m) (sym (lane-φ xo yk lt)) ie)
-      where lt = lane-past N xo yk
-
-    place-in : ∀ N {q a m e*} (xo : oM N q (out a)) → LM* a (st* N q) N m e*
-             → instantOf m ≡ instantOf (st* N q)
-               ⊎ Σ Pos (λ k → Σ (Ev B) λ e → LM a (q ⊕ [ ix 1 ]) N k e × Unpinned e × ¬ RL (RC N xo) k × Corr.Imaged (lane-corr (RC N xo)) k e
-                   × (lφ (RC N xo) k ≼ m ⊎ Corr.Leads (lane-corr (RC N xo)) k) × instantOf (lφ (RC N xo) k) ≡ instantOf m)
-             → MPlace N m
-    place-in N {q} {m = m} xo y*′ (inj₁ ie) =
-      place-mark N {m = m} xo (≺→≼ {val* N q ⊕ [ ix 0 ]} {m} (≺-trans {val* N q ⊕ [ ix 0 ]} {st* N q} {m} (ticks (val* N q) 0) (lane-past* N xo y*′)))
-        (trans (sym (inst-⊕ (val* N q) [ ix 1 ])) (sym ie))
-    place-in N {m = m} xo y*′ (inj₂ (k , e , yk , un , nl , im , inj₂ ld , ie)) = place-lead N {m = m} xo yk (lane-past N xo yk) un nl im ld ie
-    place-in N {m = m} xo y*′ (inj₂ (k , e , yk , un , nl , im , inj₁ le , ie)) = place-row N {m = m} xo yk le ie (lane-merge N xo yk un nl im)
-
-    place-live : ∀ N {q a m e*} (xo : oM N q (out a)) → LM* a (st* N q) N m e* → Live (TR (Q′ N)) m
-               → Live (LM* a (st* N q) N) m ⊎ (Σ Pos λ c → LM* a (st* N q) N c end × c ≺ m) → MPlace N m
-    place-live N xo y*′ lv (inj₁ lv′)           = place-in N xo y*′ (Corr.place (lane-corr (RC N xo)) y*′ lv′)
-    place-live N xo y*′ lv (inj₂ (c , yc , cm)) = place-past-end N xo y*′ yc cm lv
-
-    place-of : ∀ N {m e*} → Live (TR (Q′ N)) m → LaneOf N m e* → MPlace N m
-    place-of N {m} lv (q , a , xo , y*′) = place-live N xo y*′ lv (live? (Tab n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c (st* N q) N) m)
-
-    place-lane : ∀ N {q* a* m e*} → oM* N q* (out a*) → LM* a* (q* ⊕ [ ix 1 ]) N m e* → Live (TR (Q′ N)) m → MPlace N m
-    place-lane N xo* y* lv = place-of N lv (lane-of* N xo* y*)
-
-    place-j : ∀ N {m e′} → Live (TR (Q′ N)) m → MJ*.Jc N m e′ → MPlace N m
-    place-j N lv (Joining.val xo*)                    = place-val N xo*
-    place-j N lv (Joining.step x*)                    = place-each N x* lv
-    place-j N lv (Joining.opin x*)                    = place-each N x* lv
-    place-j N lv (Joining.oend x* _)                  = place-each N x* lv
-    place-j N lv (Joining.opass x* _)                 = place-each N x* lv
-    place-j N lv (Joining.lane xo* _ (y* , _) _ _)    = place-lane N xo* y* lv
-    place-j N lv (Joining.lend xo* _ (y* , _) _ _ _)  = place-lane N xo* y* lv
-    place-j N lv (Joining.lpass xo* _ (y* , _) _ _ _) = place-lane N xo* y* lv
-    place-j N lv (Joining.hand _ _ _ _ ())
-    place-j N lv (Joining.left xo* _ (y* , _) _ _)    = place-lane N xo* y* lv
-    place-j N lv (Joining.run () _)
-    place-j N lv (Joining.rend () _ _)
-    place-j N lv (Joining.rpass () _ _)
-    place-j N lv (Joining.rhand () _)
-
-    place′ : ∀ N {m e′} → TR (Q′ N) m e′ → Live (TR (Q′ N)) m → MPlace N m
-    place′ N y lv = place-j N lv (j*→ y)
-
-    mono-pair : ∀ N {k k′ e e′} → TR (Pd (mergeᶠ nothing) N) k e → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′ → k ≺ k′
-              → Pair N k k′ e e′ → φ′ N k ≺ φ′ N k′
-    mono-pair N x x′ un un′ nl nl′ lt (same xo y ly ee y′ ly′ ee′) =
-      subst₂ _≺_ (sym (lane-φ xo y ly)) (sym (lane-φ xo y′ ly′))
-        (Corr.mono (lane-corr (RC N xo)) y y′ (unp₀ ee un) (unp₀ ee′ un′) (lane-nl xo y ly nl) (lane-nl xo y′ ly′ nl′) lt)
-    mono-pair N x x′ un un′ nl nl′ lt (outer o o′) = mono-o N x x′ un un′ nl nl′ lt o o′
-    mono-pair N x x′ un un′ nl nl′ lt (apart ap)   = mono-x N x x′ un un′ nl nl′ lt ap
-
-    mono′ : ∀ N {k k′ e e′} → TR (Pd (mergeᶠ nothing) N) k e → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′ → k ≺ k′ → φ′ N k ≺ φ′ N k′
-    mono′ N x x′ un un′ nl nl′ lt = mono-pair N x x′ un un′ nl nl′ lt (pair (part (j→ x)) (part (j→ x′)))
-
-    inst-pair : ∀ N {k k′ e e′} → TR (Pd (mergeᶠ nothing) N) k e → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′
-              → Pair N k k′ e e′ → (instantOf (φ′ N k) ≡ instantOf (φ′ N k′) ⇔ instantOf k ≡ instantOf k′)
-    inst-pair N x x′ un un′ nl nl′ (same xo y ly ee y′ ly′ ee′) =
-      ⇔-subst (cong instantOf (sym (lane-φ xo y ly))) (cong instantOf (sym (lane-φ xo y′ ly′))) refl refl
-        (Corr.inst (lane-corr (RC N xo)) y y′ (unp₀ ee un) (unp₀ ee′ un′) (lane-nl xo y ly nl) (lane-nl xo y′ ly′ nl′))
-    inst-pair N x x′ un un′ nl nl′ (outer o o′) = inst-o N x x′ un un′ nl nl′ o o′
-    inst-pair N x x′ un un′ nl nl′ (apart ap)   = inst-x N x x′ un un′ nl nl′ ap
-
-    inst′ : ∀ N {k k′ e e′} → TR (Pd (mergeᶠ nothing) N) k e → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′
-          → (instantOf (φ′ N k) ≡ instantOf (φ′ N k′) ⇔ instantOf k ≡ instantOf k′)
-    inst′ N x x′ un un′ nl nl′ = inst-pair N x x′ un un′ nl nl′ (pair (part (j→ x)) (part (j→ x′)))
-
-    home-part : ∀ N {k e} → Unpinned e → ¬ Late′ N k → Part N k e → (instantOf (φ′ N k) ≡ instantOf c₁ ⇔ instantOf k ≡ instantOf p)
-    home-part N un nl (pmark {q} xo) =
-      ⇔-subst (sym (trans (cong instantOf (mg-φ-mark N xo)) (trans (inst-⊕ (val* N q) [ ix 0 ]) (inst-ˡ (RO.φ N q) (sub c₁ ∷ ix 1 ∷ ix 0 ∷ [])))))
-        (sym ic₁) (sym (inst-⊕ q [ ix 0 ])) refl
-        (CO.home N xo tt (nl-ev (RO.corr N) xo (λ ())))
-    home-part N un nl (psrc {k} x₀ ne up) =
-      ⇔-subst (sym (trans (cong instantOf (mg-φ-src N x₀ ne (up un))) (src-inst N (RO.φ N k)))) (sym ic₁) refl refl
-        (CO.home N x₀ (up un) (λ l → nl (src-late← x₀ l)))
-    home-part N un nl (plane xo y ly ee) =
-      ⇔-subst (cong instantOf (sym (lane-φ xo y ly))) refl refl refl (home-lane N xo y ly (unp₀ ee un) (lane-nl xo y ly nl))
-
-    home′ : ∀ N {k e} → TR (Pd (mergeᶠ nothing) N) k e → Unpinned e → ¬ Late′ N k → (instantOf (φ′ N k) ≡ instantOf c₁ ⇔ instantOf k ≡ instantOf p)
-    home′ N x un nl = home-part N un nl (part (j→ x))
-
-    mg-corr : ∀ N → Corr {B} p c₁ (φ′ N) (Put′ N) (Late′ N) (TR (Pd (mergeᶠ nothing) N)) (TR (Q′ N))
-    mg-corr N = record
-      { row→ = row→′ N ; late-put = late-put′ N ; pin→ = pin→′ N ; put-before = put-before′ N ; pin-before = pin-before′ N
-      ; shown← = shown←′ N ; place = place′ N ; mono = mono′ N ; inst = inst′ N ; home = home′ N }

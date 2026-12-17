@@ -925,10 +925,12 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       Late′ N y = lateAt N y (holder (lanes N) y)
 
       -- A row is put as the lane holding it says, or else as the source
-      -- says or on its own image.
+      -- says of its skip, or a queue's skip past a lane's end on its own
+      -- image.
       putAt : ∀ N → Pos → Pos → Maybe (LaneRec N) → Set
       putAt N y l (just R) = lPut R y l
-      putAt N y l nothing  = (Σ Pos λ l′ → Rel.Put (Out.rel Os) N y l′ × l ≡ srcAt N l′) ⊎ ((Σ _ λ e → TR (P op N) y e) × l ≡ φ′ N y)
+      putAt N y l nothing  = (Σ Pos λ l′ → TR (S N) y skip × Rel.Put (Out.rel Os) N y l′ × l ≡ srcAt N l′)
+                           ⊎ (T (M.is-just (ends-above y (lanes N))) × (Σ _ λ e → TR (P op N) y e) × l ≡ φ′ N y)
 
       Put′ : ℕ → Pos → Pos → Set
       Put′ N y l = putAt N y l (holder (lanes N) y)
@@ -950,12 +952,12 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           go k pt with holder (lanes N) k in eh
           go k ((l′ , pu , inj₁ e) , _) | just R = lane-in R (lastWith-∈ _ (lanes N) eh) pu _ e
           go k ((l′ , pu , inj₂ e) , _) | just R = lane-in R (lastWith-∈ _ (lanes N) eh) pu _ e
-          go k (inj₁ (l′ , pu , e)) | nothing with src-up N l′
+          go k (inj₁ (l′ , _ , pu , e)) | nothing with src-up N l′
           ... | inj₁ u = ∈-++⁺ʳ (L.concatMap lk (lanes N)) (∈-++⁺ˡ (∈-++⁺ˡ (proj₂ (Rel.pb-few (Out.rel Os) N (up l))
                                                                    (subst (Rel.Put (Out.rel Os) N k) (sym (trans (cong up e) u)) pu))))
           ... | inj₂ u = ∈-++⁺ʳ (L.concatMap lk (lanes N)) (∈-++⁺ˡ (∈-++⁺ʳ (proj₁ (Rel.pb-few (Out.rel Os) N (up l)))
                                                                    (proj₂ (Rel.pb-few (Out.rel Os) N (ups 2 l)) (subst (Rel.Put (Out.rel Os) N k) (sym (trans (cong (ups 2) e) u)) pu))))
-          go k (inj₂ ((_ , x) , _)) | nothing =
+          go k (inj₂ (_ , (_ , x) , _)) | nothing =
             ∈-++⁺ʳ (L.concatMap lk (lanes N)) (∈-++⁺ʳ sk (in-keys x))
 
       -- Generous: every lane's preimages of the image stripped each way,

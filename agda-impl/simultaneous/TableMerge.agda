@@ -49,7 +49,7 @@ open JoinBd using (outerB; laneB; laneH)
 open import Relation.Nullary using (¬_)
 import denotation.EmissionSet as ES
 open import simultaneous.TableFlat using (module Flat)
-open import simultaneous.MergeCorr using (module MergeCorr)
+open import simultaneous.MergeOrd using (module MergeOrd)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; each; laneˢ; laneSrc; closer; combined; trackers)
 
@@ -71,7 +71,7 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  module MCo = MergeCorr n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+  module MCo = MergeOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
   ----------------------------------------------------------------------
   -- THE PLAIN MERGE: every value's lane subscribed under its row, every
@@ -79,8 +79,9 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   module Over (Os : Src) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ p p*) (lk : Linked p p*) where
       open Parts Os Ls Lc
 
-      open MCo.Over Os Ls Lc al lk using (Q′; φ′; Late′; Put′; bk′; pb-few′; mg-corr; oM; oM*; LM; LM*; mg-φ-src; mg-φ-mark; src-late←; src-late→)
+      open MCo.Over Os Ls Lc al lk using (Q′; φ′; Late′; Put′; bk′; pb-few′; oM; oM*; LM; LM*; mg-φ-src; mg-φ-mark; src-late←; src-late→)
         renaming (mg-val← to mc-val←)
+      open MCo.OverOrd Os Ls Lc al lk using (mg-corr)
       open MCo using (mg-is-val; mg-not-val)
 
       postulate

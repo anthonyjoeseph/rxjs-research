@@ -28,20 +28,26 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 #### THE MERGE'S PARTS IN ORDER
 
-Two merge rows of different parts (`MergeCorr.Over.Apart`) order,
-share instants, place and cut each other's marks as no part's
-correspondence says. Two parts reading one hot row order by their
-readers' subscriptions, which no record maps: a record orders its
-images against hot rows, never places a read's image as a read of the
-hot row's image. Owed: a structural invariant in `Rest` (images of reads
-are reads of images, readers' subscription pairs cut alike across
-parts). Settled by that invariant's statement and the merge's bodies
-over it.
+Order across parts is proven over `Rest`'s fair-pair fields
+(`MergeOrd`). Still open: a lane pin's connect against another lane's
+values, a lane row leading the merge's instant, a lane row's image in the
+first instant, and the cross-part marks and boundary cuts. Settled by
+bodies over `Fair`/`Twin`, or a pair of parts no fair pair orders.
 
-Members: `mono-x`, `inst-x`, `put-before-x`, `pin-before-x`, `pin-past-x`,
-`place-lead`, `home-lane`, `mg-put-split`, `mg-img`, `mg-outer-lane`,
-`mg-outer-lane-put`, `mg-lane-outer`, `mg-lane-outer-put`, `mg-lane-lane`,
-`mg-lane-lane-put`.
+Members: `pin-past-x`, `place-lead`, `home-lane`, `mg-put-split`, `mg-img`,
+`mg-outer-lane`, `mg-outer-lane-put`, `mg-lane-outer`, `mg-lane-outer-put`,
+`mg-lane-lane`, `mg-lane-lane-put`.
+
+#### ANOTHER PART'S ROWS, PER FORMER
+
+Each former owes `Rest`'s fair-pair fields: its images apart, its puts
+apart from later images, its rows and puts ordered against a pair fair
+to it, and fair to a subscription under one of its rows. Untried for the
+hot reader and a connect's old body. Settled by bodies, or a reader row
+whose image lies over another's.
+
+Members: `rd-img-apart`, `rd-put-img`, `rd-twin`, `rd-put-ahead`,
+`rd-fair-below`, `rd-fair-apart`, `conn-old-below`, `conn-old-apart`.
 
 #### A LANE PAST ITS END
 
@@ -60,13 +66,13 @@ record and `laneˢ`'s reader and take.
 
 Members: `lane-corr`.
 
-#### THE OUTER'S ORDER
+#### THE SOURCE'S PLACE THROUGH `each`
 
-The outer's markers and its other rows, read through the shared hot and
-`each`, ordered and placed as the source's. Untried. Settled by bodies
-over `Rel.corr` and `srcAt`.
+An elaborated row `each` shows, live in the merge, is placed by the
+source's place of its row. Untried. Settled by a body over `Rel.corr`'s
+`place` and `srcAt`.
 
-Members: `mono-o`, `inst-o`, `put-before-o`, `place-each`.
+Members: `place-each`.
 
 #### THE JOIN'S DONE
 
