@@ -29,6 +29,9 @@ import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TableKit using (TR; M)
+open import simultaneous.TableCorr using (Corr)
+open import simultaneous.Attribution using (Shown; One; Live)
+open import simultaneous.InstEmit using (valuesOf)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 
@@ -157,3 +160,34 @@ module PlaceBy {A : Set} (s s* : Pos) (φ : Pos → Pos) (Put : Pos → Pos → 
 
       from-low : Low → Place m
       from-low (_ , _ , x₀ , (un₀ , i₀) , lo) = at x₀ un₀ i₀ lo (row→ x₀ un₀)
+
+  -- Where every live image row lies: in the subscription's instant, or in
+  -- some imaged row's image's.
+  Reach : Set
+  Reach = ∀ {m e′} → L* m e′ → Live L* m
+        → instantOf m ≡ instantOf s* ⊎ Σ Pos λ k → Σ (Ev A) λ e → TR t k e × Unpinned e × ¬ Late k × instantOf (φ k) ≡ instantOf m
+
+  -- A pin put on an elaborated pin, its connect's past the plain one's.
+  PinAt : Pos → Pos → Set
+  PinAt k r = (Σ Pos λ l → Σ Pos λ p′ → L* l (pin p′) × Put k l
+                × (∀ {k₀ a} → TR t k₀ (out a) → φ k₀ ≺ p′ → k₀ ≺ r))
+            × Homed k
+
+  -- A CORRESPONDENCE FROM ITS FIELDS, ITS PLACE FROM ITS REACH: every
+  -- joiner's place is the least row of an instant's (`place-by`).
+  corr-by : (row→ : ∀ {k e} → TR t k e → Unpinned e → (Imaged k e × ¬ Late k) ⊎ (e ≡ skip × PutAt k))
+          → (∀ {k e} → Late k → TR t k e → e ≡ skip × PutAt k)
+          → (∀ {k r} → TR t k (pin r) → PinAt k r)
+          → (∀ {k l k′ e′} → TR t k skip → Put k l → TR t k′ e′ → Unpinned e′ → ¬ Late k′ → k ≺ k′ → l ≼ φ k′)
+          → (∀ {k r l k′ e′} → TR t k (pin r) → Put k l → TR t k′ e′ → Unpinned e′ → ¬ Late k′ → k ≺ k′ → l ≼ φ k′)
+          → (∀ {l e′} → L* l e′ → Shown (One valuesOf) e′ → Σ Pos λ k → Σ (Ev A) λ e → l ≡ φ k × TR t k e × Unpinned e × ¬ Late k × M e e′)
+          → Reach
+          → (∀ {k k′ e e′} → TR t k e → TR t k′ e′ → Unpinned e → Unpinned e′ → ¬ Late k → ¬ Late k′ → k ≺ k′ → φ k ≺ φ k′)
+          → (inst : ∀ {k k′ e e′} → TR t k e → TR t k′ e′ → Unpinned e → Unpinned e′ → ¬ Late k → ¬ Late k′
+                  → (instantOf (φ k) ≡ instantOf (φ k′) ⇔ instantOf k ≡ instantOf k′))
+          → (home : ∀ {k e} → TR t k e → Unpinned e → ¬ Late k → (instantOf (φ k) ≡ instantOf s* ⇔ instantOf k ≡ instantOf s))
+          → Corr s s* φ Put Late (TR t) L*
+  corr-by row→ late-put pin→ put-before pin-before shown← reach mono inst home = record
+    { row→ = row→ ; late-put = late-put ; pin→ = pin→ ; put-before = put-before ; pin-before = pin-before
+    ; shown← = shown← ; mono = mono ; inst = inst ; home = home
+    ; place = λ {m} y lv → [ inj₁ , (λ { (k , e , x , un , nl , ik) → place-by row→ inst home {m = m} x un nl ik }) ]′ (reach y lv) }

@@ -208,10 +208,6 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     MPlace N m = instantOf m ≡ instantOf c₁
                ⊎ Σ Pos λ k → Σ (Ev B) λ e → TR (Pd (mergeᶠ nothing) N) k e × Unpinned e × ¬ Late′ N k × MImaged N k e × (φ′ N k ≼ m ⊎ MLeads N k) × instantOf (φ′ N k) ≡ instantOf m
 
-    -- The lane a value runs.
-    RC : ∀ N {q a} → oM N q (out a) → LaneRec N
-    RC N {q} {a} xo = valRec N (valAt q a (proj₁ (mg-valAt N xo)))
-
     -- Two cuts' lanes of one value, subscribed alike, are one lane's
     -- records (`LanesCoh`).
     lane-same : ∀ {N N′ q a} (xo : oM N q (out a)) (xo′ : oM N′ q (out a)) → st* N q ≡ st* N′ q

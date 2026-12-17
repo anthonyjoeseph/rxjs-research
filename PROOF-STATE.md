@@ -173,20 +173,27 @@ Members: `flatmap-order`.
 
 #### THE SWITCH
 
-The switch's record is the merge's map over every value's lane. Untried:
-a cut lane's rows unshown alike, its pins kept alike, its end shown at
-the same `done`. Settled by bodies, or a lane cut at one side's row only.
+The switch's record is the merge's map over every value's lane, its
+running lanes' rows through `lane-corr`. Untried: a cut lane's rows
+unshown alike, its pins kept alike, its end shown at the same `done`.
+Settled by bodies, or a lane cut at one side's row only.
 
-Members: `sw-corr`, `sw-in-bk`, `sw-after-φ`, `sw-img`.
+Members: `sw-row-val`, `sw-row-step`, `sw-row-oend`, `sw-row-opass`,
+`sw-row-lane`, `sw-row-lend`, `sw-row-lpass`, `sw-late-put`, `sw-pin→`,
+`sw-put-before`, `sw-pin-before`, `sw-shown←`, `sw-reach`, `sw-mono`,
+`sw-inst`, `sw-home`, `sw-in-bk`, `sw-after-φ`, `sw-img`.
 
 #### THE EXHAUST
 
 The exhaust's record is the merge's map over the lanes the plain
-exhaust runs. Untried: the elaborated exhaust runs the same lanes,
-though its lanes end at their end images. Settled by bodies, or a value
-run on one side only.
+exhaust runs, its running lanes' rows through `lane-corr`. Untried: the
+elaborated exhaust runs the same lanes, though its lanes end at their
+end images. Settled by bodies, or a value run on one side only.
 
-Members: `ex-corr`, `ex-in-bk`, `ex-after-φ`, `ex-img`.
+Members: `ex-row-val`, `ex-row-step`, `ex-row-oend`, `ex-row-opass`,
+`ex-row-lane`, `ex-row-lend`, `ex-row-lpass`, `ex-late-put`, `ex-pin→`,
+`ex-put-before`, `ex-pin-before`, `ex-shown←`, `ex-reach`, `ex-mono`,
+`ex-inst`, `ex-home`, `ex-in-bk`, `ex-after-φ`, `ex-img`.
 
 #### THE BOUNDED MERGE
 
@@ -195,7 +202,9 @@ a queued lane's record had from the lane it waited on, at its end, and
 subscribed under that end's image (probed). Untried:
 its fields, the queue's state a run's. Settled by bodies.
 
-Members: `cc-corr`, `cc-in-bk`, `cc-after-φ`, `cc-img`.
+Members: `cc-row→`, `cc-late-put`, `cc-pin→`, `cc-put-before`,
+`cc-pin-before`, `cc-shown←`, `cc-reach`, `cc-mono`, `cc-inst`,
+`cc-home`, `cc-in-bk`, `cc-after-φ`, `cc-img`.
 
 #### THE CLOSER AND THE SHARE
 
