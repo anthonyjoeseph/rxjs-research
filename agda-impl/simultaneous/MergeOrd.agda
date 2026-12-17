@@ -38,6 +38,9 @@ open import simultaneous.TableEnv using (Ren; Tab; Admits; EnvR; lw; lw*; Linked
 open import simultaneous.LaneEndSched using (laneXt; laneX; readerR)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
+open import simultaneous.TableFlat using (lastWith-∈)
+open import denotation.Up using (up; up-⊕)
+open import Data.List.Membership.Propositional using (_∈_)
 open import simultaneous.MergeCorr using (dec; flip⇔; pin-skip; skip-out; work←; ⇔-subst; module MergeCorr)
 
 -- THE PLAIN MERGE'S CORRESPONDENCE (`OverOrd.mg-corr`), ASSEMBLED.
@@ -376,6 +379,83 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     pin-before-x N x pl x′ un′ nl′ lt (inj₂ (inj₁ ((q , a , xo , e₀ , y , ly , ee) , o′))) = lane-before N xo y ly pl x′ un′ nl′ lt (inj₁ o′)
     pin-before-x N x pl x′ un′ nl′ lt (inj₂ (inj₂ (q , q′ , (a , xo , e₀ , y , ly , ee) , L′ , ne))) =
       lane-before N xo y ly pl x′ un′ nl′ lt (inj₂ (q′ , L′ , ne))
+
+    ----------------------------------------------------------------------
+    -- THE MERGE'S IMAGES AFTER ITS SUBSCRIPTION.  `each` subscribes before
+    -- the source's elaborated subscription, and every image lies under a
+    -- source row's image.
+
+    c₁-sp* : c₁ ≺ sp*
+    c₁-sp* = ord-ext (ix 0 ∷ ix 0 ∷ ix 1 ∷ []) (last ∷ sub (p* ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ [])
+                     (sib-row p* ix01) (ticks p* 0)
+
+    src-after : ∀ N {b e₀} → oM N b e₀ → Unpinned e₀ → ¬ RO.Late N b → ∀ zs → c₁ ≺ (RO.φ N b ⊕ˡ zs)
+    src-after N {b} x u nl zs =
+      ≺-≼-≺ {c₁} {RO.φ N b} {RO.φ N b ⊕ˡ zs} (≺-≼-≺ {c₁} {sp*} {RO.φ N b} c₁-sp* (RO.after-φ x u nl)) (⊑-≼ (⊑-⊕ˡ (RO.φ N b) zs))
+
+    base-after : ∀ N {k} → Base N k → c₁ ≺ φ′ N k
+    base-after N {k} (base b e₀ x u nl zs zs* at img kd) = subst (c₁ ≺_) (sym img) (src-after N x u nl zs*)
+
+    lane-after : ∀ N {q a k e} (xo : oM N q (out a)) (y : LM a (q ⊕ [ ix 1 ]) N k e) (ly : (q ⊕ [ ix 1 ]) ≺ k) → Unpinned e
+               → ¬ RL (RC N xo) k → c₁ ≺ φ′ N k
+    lane-after N {q} {k = k} xo y ly un nl =
+      subst (c₁ ≺_) (trans (sym (lφ-ˡ R k)) (sym (lane-φ xo y ly)))
+        (≺-≼-≺ {c₁} {φL k} {φL k ⊕ˡ lZs R k}
+          (≺-≼-≺ {c₁} {laneX (st* N q)} {φL k} (src-after N xo tt (nl-ev (RO.corr N) xo (λ ())) (sub c₁ ∷ LS (st* N q)))
+                 (Rel.after-φ (Out.rel (LaneRec.lane R)) y un nl))
+          (⊑-≼ (⊑-⊕ˡ (φL k) (lZs R k))))
+      where
+        R = RC N xo
+        φL = Rel.φ (Out.rel (LaneRec.lane R)) N
+
+    part-after : ∀ N {k e} → TR (Pd (mergeᶠ nothing) N) k e → Part N k e → Unpinned e → ¬ Late′ N k → c₁ ≺ φ′ N k
+    part-after N x (pmark xo)         un nl = base-after N (obase N x un nl (inj₂ (_ , _ , xo , refl)))
+    part-after N x (psrc x₀ ne _)     un nl = base-after N (obase N x un nl (inj₁ (_ , x₀ , ne)))
+    part-after N x (plane xo y ly ee) un nl = lane-after N xo y ly (unp₀ ee un) (lane-nl xo y ly nl)
+
+    mg-after-φ : ∀ {N k e} → TR (Pd (mergeᶠ nothing) N) k e → Unpinned e → ¬ Late′ N k → c₁ ≼ φ′ N k
+    mg-after-φ {N} {k} x un nl = ≺→≼ {c₁} {φ′ N k} (part-after N x (part (j→ x)) un nl)
+
+    ----------------------------------------------------------------------
+    -- THE MERGE'S PREIMAGES: a row's image stripped to its part's.
+
+    ups-4 : ∀ w a b c d → ups 4 ((((w ⊕ [ a ]) ⊕ [ b ]) ⊕ [ c ]) ⊕ [ d ]) ≡ w
+    ups-4 w a b c d = trans (cong (ups 3) (up-⊕ _ d)) (trans (cong (ups 2) (up-⊕ _ c)) (trans (cong (ups 1) (up-⊕ _ b)) (up-⊕ w a)))
+
+    lane-up : ∀ {N} (R : LaneRec N) k → up (lφ R k) ≡ Rel.φ (Out.rel (LaneRec.lane R)) N k ⊎ ups 4 (lφ R k) ≡ Rel.φ (Out.rel (LaneRec.lane R)) N k
+    lane-up {N} R k = go (endAt (LaneRec.tab R) k)
+      where
+        φL = Rel.φ (Out.rel (LaneRec.lane R)) N k
+        r = sub (readerR (LaneRec.stE R))
+        go : ∀ b → up (if b then LaneRec.endImage R k else LaneRec.outImage R k) ≡ φL
+                 ⊎ ups 4 (if b then LaneRec.endImage R k else LaneRec.outImage R k) ≡ φL
+        go true  = inj₂ (ups-4 φL r (ix 1) (ix 0) last)
+        go false = inj₁ (up-⊕ φL r)
+
+    in-up : ∀ {X : Set} {B : Pos → List X} {k : X} {y z} → k ∈ B z → up y ≡ z ⊎ ups 4 y ≡ z → k ∈ B (up y) ⊎ k ∈ B (ups 4 y)
+    in-up {B = B} {k} m (inj₁ e) = inj₁ (subst (λ w → k ∈ B w) (sym e) m)
+    in-up {B = B} {k} m (inj₂ e) = inj₂ (subst (λ w → k ∈ B w) (sym e) m)
+
+    in-up2 : ∀ {X : Set} {B : Pos → List X} {k : X} {y z} → k ∈ B z → up y ≡ z ⊎ ups 2 y ≡ z → k ∈ B (up y) ⊎ k ∈ B (ups 2 y)
+    in-up2 {B = B} {k} m (inj₁ e) = inj₁ (subst (λ w → k ∈ B w) (sym e) m)
+    in-up2 {B = B} {k} m (inj₂ e) = inj₂ (subst (λ w → k ∈ B w) (sym e) m)
+
+    part-bk : ∀ N {k e} → TR (Pd (mergeᶠ nothing) N) k e → Part N k e → Unpinned e → ¬ Late′ N k → k ∈ bk′ N (φ′ N k)
+    part-bk N {k} x (pmark {q} xo) un nl =
+      subst (λ z → (q ⊕ [ ix 0 ]) ∈ bk′ N z) (sym (mg-φ-mark N xo))
+        (bk-mark N (subst (λ z → q ∈ RO.bk N z) (sym (ups-4 (RO.φ N q) (sub c₁) (ix 1) (ix 0) (ix 0)))
+                     (RO.in-bk xo tt (nl-ev (RO.corr N) xo (λ ())))))
+    part-bk N {k} x (psrc x₀ ne uf) un nl =
+      subst (λ z → k ∈ bk′ N z) (sym (mg-φ-src N x₀ ne (uf un)))
+        (bk-src N (in-up2 {B = RO.bk N} (RO.in-bk x₀ (uf un) (λ l → nl (src-late← x₀ l))) (src-up N (RO.φ N k))))
+    part-bk N {k} x (plane xo y ly ee) un nl =
+      subst (λ z → k ∈ bk′ N z) (sym (lane-φ xo y ly))
+        (bk-lane N (lastWith-∈ _ (Lns N) (mg-holder N xo y ly))
+          (in-up {B = Rel.bk (Out.rel (LaneRec.lane (RC N xo))) N}
+                 (Rel.in-bk (Out.rel (LaneRec.lane (RC N xo))) y (unp₀ ee un) (lane-nl xo y ly nl)) (lane-up (RC N xo) k)))
+
+    mg-in-bk : ∀ {N k e} → TR (Pd (mergeᶠ nothing) N) k e → Unpinned e → ¬ Late′ N k → k ∈ bk′ N (φ′ N k)
+    mg-in-bk {N} x un nl = part-bk N x (part (j→ x)) un nl
 
     postulate
       -- a lane row's image is in the image's first instant exactly when

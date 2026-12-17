@@ -24,7 +24,7 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-concatMap⁺)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-concatMap⁺; ∈-map⁺)
 open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there; any?) renaming (map to any-map)
 open import Data.Maybe using (Maybe; just; nothing; maybe)
@@ -962,9 +962,31 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       -- Generous: every lane's preimages of the image stripped each way,
       -- the source's of it stripped, the markers', and the source's ends.
+      lbk : ∀ N → Pos → LaneRec N → List Pos
+      lbk N l R = Rel.bk (Out.rel (LaneRec.lane R)) N (up l) ++ Rel.bk (Out.rel (LaneRec.lane R)) N (ups 4 l)
+                  ++ L.map (λ k → k ⊕ [ ix 0 ]) (Rel.bk (Out.rel (LaneRec.lane R)) N (ups 5 l))
+
       bk′ : ℕ → Pos → List Pos
-      bk′ N l = L.concatMap (λ R → let Rl = Out.rel (LaneRec.lane R) in
-                                     Rel.bk Rl N (up l) ++ Rel.bk Rl N (ups 4 l) ++ L.map (λ k → k ⊕ [ ix 0 ]) (Rel.bk Rl N (ups 5 l))) (lanes N)
+      bk′ N l = L.concatMap (lbk N l) (lanes N)
              ++ Rel.bk (Out.rel Os) N (up l) ++ Rel.bk (Out.rel Os) N (ups 2 l)
              ++ L.map (λ k → k ⊕ [ ix 0 ]) (Rel.bk (Out.rel Os) N (ups 4 l))
              ++ endsOf (S N)
+
+      -- A lane's row stripped to its lane's image.
+      bk-lane : ∀ N {l k R} → R ∈ lanes N
+              → k ∈ Rel.bk (Out.rel (LaneRec.lane R)) N (up l) ⊎ k ∈ Rel.bk (Out.rel (LaneRec.lane R)) N (ups 4 l) → k ∈ bk′ N l
+      bk-lane N {l} {k} {R} R∈ m = ∈-++⁺ˡ (∈-concatMap⁺ (lbk N l) (any-map (λ { refl → at m }) R∈))
+        where
+          at : k ∈ Rel.bk (Out.rel (LaneRec.lane R)) N (up l) ⊎ k ∈ Rel.bk (Out.rel (LaneRec.lane R)) N (ups 4 l) → k ∈ lbk N l R
+          at (inj₁ m₁) = ∈-++⁺ˡ m₁
+          at (inj₂ m₄) = ∈-++⁺ʳ (Rel.bk (Out.rel (LaneRec.lane R)) N (up l)) (∈-++⁺ˡ m₄)
+
+      -- A source row stripped to the source's image.
+      bk-src : ∀ N {l k} → k ∈ Rel.bk (Out.rel Os) N (up l) ⊎ k ∈ Rel.bk (Out.rel Os) N (ups 2 l) → k ∈ bk′ N l
+      bk-src N {l} (inj₁ m) = ∈-++⁺ʳ (L.concatMap (lbk N l) (lanes N)) (∈-++⁺ˡ m)
+      bk-src N {l} (inj₂ m) = ∈-++⁺ʳ (L.concatMap (lbk N l) (lanes N)) (∈-++⁺ʳ (Rel.bk (Out.rel Os) N (up l)) (∈-++⁺ˡ m))
+
+      -- A value's marker stripped to its value's image.
+      bk-mark : ∀ N {l k} → k ∈ Rel.bk (Out.rel Os) N (ups 4 l) → (k ⊕ [ ix 0 ]) ∈ bk′ N l
+      bk-mark N {l} m = ∈-++⁺ʳ (L.concatMap (lbk N l) (lanes N)) (∈-++⁺ʳ (Rel.bk (Out.rel Os) N (up l))
+                          (∈-++⁺ʳ (Rel.bk (Out.rel Os) N (ups 2 l)) (∈-++⁺ˡ (∈-map⁺ (λ k → k ⊕ [ ix 0 ]) m))))

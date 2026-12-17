@@ -81,12 +81,8 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       open MCo.Over Os Ls Lc al lk using (Q′; φ′; Late′; Put′; bk′; pb-few′; oM; oM*; LM; LM*; mg-φ-src; mg-φ-mark; src-late←; src-late→)
         renaming (mg-val← to mc-val←)
-      open MCo.OverOrd Os Ls Lc al lk using (mg-corr)
+      open MCo.OverOrd Os Ls Lc al lk using (mg-corr; mg-after-φ; mg-in-bk)
       open MCo using (mg-is-val; mg-not-val)
-
-      postulate
-        mg-in-bk       : ∀ {N k e} → TR ((Pd (mergeᶠ nothing)) N) k e → Unpinned e → ¬ Late′ N k → k ∈ bk′ N (φ′ N k)
-        mg-after-φ     : ∀ {N k e} → TR ((Pd (mergeᶠ nothing)) N) k e → Unpinned e → ¬ Late′ N k → c₁ ≼ φ′ N k
 
       -- THE MERGE'S HANGS: its outer's boundaries, and each running
       -- lane's; each partnered with its image's.  The merge is the join of
