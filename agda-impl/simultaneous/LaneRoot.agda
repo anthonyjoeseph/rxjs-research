@@ -949,14 +949,23 @@ module LaneRoot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       y∈ : (y′ , Tr i r′) ∈ rx₀
       y∈ = subst ((y′ , Tr i r′) ∈_) (sym eq) (∈-++⁺ʳ xs (here refl))
 
+      tr-r : ∀ {r₁ r₂} → Tr i r₁ ≡ Tr i r₂ → r₁ ≡ r₂
+      tr-r refl = refl
+
+      hd₁ : y′ ≺ yF ⊎ y′ ≡ yF → (yF , Tr i (routes-past (Root.af R))) ∈ xs ⊎ (yF , Tr i (routes-past (Root.af R))) ∈ ((y′ , Tr i r′) ∷ ys)
+          → holds n r′ ≡ true
+      hd₁ (inj₂ e) _ =
+        subst (λ r → holds n r ≡ true)
+          (sym (tr-r (InvAt.func I-M (subst (λ w → M w (Tr i r′)) e (proj₁ (run-row∈ (run-prefix rx₀ mx) y∈)))
+                                     (proj₁ (run-row∈ (run-prefix rx₀ mx) (Root.f-in R))))))
+          (Root.f-hold R)
+      hd₁ (inj₁ lt) (inj₁ xi) = ⊥-elim (≺-irrefl {yF} (≺-trans {yF} {y′} {yF} (run-before xs m₀ xi) lt))
+      hd₁ (inj₁ lt) (inj₂ (here e)) = ⊥-elim (≺-irrefl {yF} (subst (_≺ yF) (sym (cong proj₁ e)) lt))
+      hd₁ (inj₁ lt) (inj₂ (there iy)) = ⊥-elim (nj iy)
+
       hd : y′ ≼ yF ⊎ yF ≺ y′ → holds n r′ ≡ true
       hd (inj₂ fy) = later-holds rx₀ mx R bz nq nx y∈ fy
-      hd (inj₁ yf′) with ≼-split {y′} {yF} yf′ | ∈-++⁻ xs (subst ((yF , Tr i (routes-past (Root.af R))) ∈_) eq (Root.f-in R))
-      ... | inj₂ refl | _ with InvAt.func I-M (proj₁ (run-row∈ (run-prefix rx₀ mx) y∈)) (proj₁ (run-row∈ (run-prefix rx₀ mx) (Root.f-in R)))
-      ...   | refl = Root.f-hold R
-      hd (inj₁ yf′) | inj₁ lt | inj₁ xi = ⊥-elim (≺-irrefl {yF} (≺-trans {yF} {y′} {yF} (run-before xs m₀ xi) lt))
-      hd (inj₁ yf′) | inj₁ lt | inj₂ (here e) = ⊥-elim (≺-irrefl {yF} (subst (_≺ yF) (sym (cong proj₁ e)) lt))
-      hd (inj₁ yf′) | inj₁ lt | inj₂ (there iy) = ⊥-elim (nj iy)
+      hd (inj₁ yf′) = hd₁ (≼-split {y′} {yF} yf′) (∈-++⁻ xs (subst ((yF , Tr i (routes-past (Root.af R))) ∈_) eq (Root.f-in R)))
 
   -- A ROOT PAST THE DROP LEAVES ITS TRACKER HOLDING THE INSTANT THERE,
   -- which the drop rules out.

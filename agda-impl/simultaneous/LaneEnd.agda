@@ -161,17 +161,22 @@ module Lane {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
   ... | refl , refl , refl = rd-end (proj₁ af)
 
   -- The third part starts past the reader's end.
+  third-s : ∀ {s} → Bd.Starts 2 (Bc ⊕ [ ix 2 ]) (Bd.Sched 2) s → Σ Pos λ c₁ → Bd.Ends 1 (Bd.Sched 1) c₁ × c₁ ≺ s
+  third-s (Bd.room (s≤s ()))
+  third-s (Bd.freed _ (inj₁ ((c₁ , e1 , lt) , _))) =
+    c₁ , e1 , ≺-trans {c₁} {Bc ⊕ [ ix 2 ]} {(Bc ⊕ [ ix 2 ]) ⊕ [ ix 1 ]} lt (≺-ext (Bc ⊕ [ ix 2 ]) [])
+  third-s (Bd.freed _ (inj₂ (inj₁ (_ , ()))))
+  third-s (Bd.freed _ (inj₂ (inj₂ ())))
+  third-s (Bd.queued {c} _ _ _ (inj₁ ((c₁ , e1 , le) , _)) _) = c₁ , e1 , ≼-≺-≺ {c₁} {c} {c ⊕ [ ix 1 ]} le (≺-ext c [])
+  third-s (Bd.queued _ _ _ (inj₂ (inj₁ (_ , ()))) _)
+  third-s (Bd.queued _ _ _ (inj₂ (inj₂ ())) _)
+
+  -- A third part's subscription is the second index's.
+  sub₂ : ∀ {i s} → Bd.Sub i (Bc ⊕ [ ix 2 ]) s 2 → Bd.Sub 2 (Bc ⊕ [ ix 2 ]) s 2
+  sub₂ {s = s} sb = subst (λ j → Bd.Sub j (Bc ⊕ [ ix 2 ]) s 2) (nth-inj (proj₁ sb) nth₂) sb
+
   third : ∀ {i s} → Bd.Sub i (Bc ⊕ [ ix 2 ]) s 2 → Σ Pos λ c₁ → Bd.Ends 1 (Bd.Sched 1) c₁ × c₁ ≺ s
-  third sb with nth-inj (proj₁ sb) nth₂
-  ... | refl with proj₂ sb
-  ...   | Bd.room (s≤s ())
-  ...   | Bd.freed _ (inj₁ ((c₁ , e1 , lt) , _)) =
-          c₁ , e1 , ≺-trans {c₁} {Bc ⊕ [ ix 2 ]} {(Bc ⊕ [ ix 2 ]) ⊕ [ ix 1 ]} lt (≺-ext (Bc ⊕ [ ix 2 ]) [])
-  ...   | Bd.freed _ (inj₂ (inj₁ (_ , ())))
-  ...   | Bd.freed _ (inj₂ (inj₂ ()))
-  ...   | Bd.queued {c} _ _ _ (inj₁ ((c₁ , e1 , le) , _)) _ = c₁ , e1 , ≼-≺-≺ {c₁} {c} {c ⊕ [ ix 1 ]} le (≺-ext c [])
-  ...   | Bd.queued _ _ _ (inj₂ (inj₁ (_ , ()))) _
-  ...   | Bd.queued _ _ _ (inj₂ (inj₂ ())) _
+  third sb = third-s (proj₂ (sub₂ sb))
 
   done-fin : ∀ {v i s} → Bd.Sub i (Bc ⊕ [ ix 2 ]) s 2 → v ≡ s ⊕ [ ix 0 ] → Past v
   done-fin {s = s} sb refl with third sb
@@ -194,8 +199,9 @@ module Lane {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
   -- past the reader, which ends past the share, which ends past the
   -- elaborated lane.
   done-back : ∀ {q a} → Row K n M ρ₀ st q (out a) → T (not (undone a)) → Past q
-  done-back {q} {a} r nu with backR K n M (λ k → shareˢ (x k) (counted (framed k))) (of (lanePart ∷ burstPart ∷ [])) ρ₀ refl st q a r
-  ... | q₁ , k , oq , l , _ = done-v oq (Peel.peel k (q₁ ⊕ [ ix 1 ]) {q} {a} l nu)
+  done-back {q} {a} r nu = done-v (proj₁ (proj₂ (proj₂ b))) (Peel.peel (proj₁ (proj₂ b)) (proj₁ b ⊕ [ ix 1 ]) {q} {a} (proj₁ (proj₂ (proj₂ (proj₂ b)))) nu)
+    where
+      b = backR K n M (λ k → shareˢ (x k) (counted (framed k))) (of (lanePart ∷ burstPart ∷ [])) ρ₀ refl st q a r
 
   ----------------------------------------------------------------------
   -- The lane part's frame
@@ -270,19 +276,17 @@ module Lane {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
   B2-l = part-≺ Bc {ix 2} {last} [] [] refl
 
   -- The third part starts past its value.
-  third-at : ∀ {i s} → Bd.Sub i (Bc ⊕ [ ix 2 ]) s 2 → (Bc ⊕ [ ix 2 ]) ≺ s
-  third-at sb with nth-inj (proj₁ sb) nth₂
-  ... | refl with proj₂ sb
-  ...   | Bd.room (s≤s ())
-  ...   | Bd.freed _ _ = ≺-ext (Bc ⊕ [ ix 2 ]) []
-  ...   | Bd.queued {c} _ qc _ _ _ = ≺-trans {Bc ⊕ [ ix 2 ]} {c} {c ⊕ [ ix 1 ]} qc (≺-ext c [])
+  third-at-s : ∀ {s} → Bd.Starts 2 (Bc ⊕ [ ix 2 ]) (Bd.Sched 2) s → (Bc ⊕ [ ix 2 ]) ≺ s
+  third-at-s (Bd.room (s≤s ()))
+  third-at-s (Bd.freed _ _) = ≺-ext (Bc ⊕ [ ix 2 ]) []
+  third-at-s (Bd.queued {c} _ qc _ _ _) = ≺-trans {Bc ⊕ [ ix 2 ]} {c} {c ⊕ [ ix 1 ]} qc (≺-ext c [])
 
   Mark : Pos → Set
   Mark c′ = Σ Pos λ V → Fr V (out ld) × L ≺ V × V ≺ c′
 
-  mark-at : ∀ {i s c₂ c′} → Bd.Sub i (Bc ⊕ [ ix 2 ]) s 2 → enter (Fj 2) s c₂ end → c₂ ≼ c′ → Mark c′
-  mark-at {s = s} {c′ = c′} sb (on-out ES.at-end , _) c₂c′ with nth-inj (proj₁ sb) nth₂
-  ... | refl = s ⊕ [ ix 0 ] , fv , lv , ≺-≼-≺ {s ⊕ [ ix 0 ]} {s ⊕ [ last ]} {c′} (part-≺ s {ix 0} {last} [] [] refl) c₂c′
+  mark-at₂ : ∀ {s c₂ c′} → Bd.Sub 2 (Bc ⊕ [ ix 2 ]) s 2 → enter (Fj 2) s c₂ end → c₂ ≼ c′ → Mark c′
+  mark-at₂ {s = s} {c′ = c′} sb (on-out ES.at-end , _) c₂c′ =
+    s ⊕ [ ix 0 ] , fv , lv , ≺-≼-≺ {s ⊕ [ ix 0 ]} {s ⊕ [ last ]} {c′} (part-≺ s {ix 0} {last} [] [] refl) c₂c′
     where
       fv : Fr (s ⊕ [ ix 0 ]) (out ld)
       fv = raw-in K n (framed lanePart) tt {ℓ₂ N} (den-ex D₂ N) (u₂ N) Bc
@@ -290,7 +294,10 @@ module Lane {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
                (2 , s , sb , (raw-in K n (of (ld ∷ [])) tt {ℓ₂ N} (den-ex D₂ N) (u₂ N) s at-out , ≺-ext s [])) (λ ()) tt)
       lv : L ≺ (s ⊕ [ ix 0 ])
       lv = ≺-trans {L} {Bc ⊕ [ ix 2 ]} {s ⊕ [ ix 0 ]} (≺-ˡ L (ix 0) (ix 0 ∷ ix 2 ∷ []))
-             (≺-trans {Bc ⊕ [ ix 2 ]} {s} {s ⊕ [ ix 0 ]} (third-at sb) (≺-ext s []))
+             (≺-trans {Bc ⊕ [ ix 2 ]} {s} {s ⊕ [ ix 0 ]} (third-at-s (proj₂ sb)) (≺-ext s []))
+
+  mark-at : ∀ {i s c₂ c′} → Bd.Sub i (Bc ⊕ [ ix 2 ]) s 2 → enter (Fj 2) s c₂ end → c₂ ≼ c′ → Mark c′
+  mark-at sb = mark-at₂ (sub₂ sb)
 
   mark-done : ∀ {c′} → Bd.Done c′ → Mark c′
   mark-done {c′} ((c₁ , oe , le) , ln)
