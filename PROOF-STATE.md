@@ -94,7 +94,7 @@ whose shallower image or placement moved. Leading rows stay per former.
 Members: `cc-stable`, `sw-stable`, `ex-stable`, `cold-pull`, `defer-stable`, `rd-stable`,
 `cb-stable`, `sr-stable`, `ct-stable`, `cc-lead`, `sw-lead`, `ex-lead`,
 `cold-lead`, `defer-lead`, `rd-lead`, `cb-lead`, `sr-lead`, `ct-lead`,
-`cz-lead-clear`, `take-steady`, `lane-row-pull`, `lane-put-pull`.
+`cz-lead-clear`, `take-steady`, `lane-clear*`, `lane-put-pull`.
 
 #### THE ROOT'S LEAVES
 

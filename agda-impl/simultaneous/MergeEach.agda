@@ -16,7 +16,7 @@
 -- asks the row live.
 module simultaneous.MergeEach where
 
-open import Data.Bool using (true; false; _∧_; if_then_else_)
+open import Data.Bool using (Bool; true; false; _∧_; if_then_else_)
 open import Data.List using ([]; _∷_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)
@@ -109,6 +109,17 @@ out-agree m m′ {y} to from with TabRows.outAt m y in eq | TabRows.outAt m′ y
 ... | false | true  = ⊥-elim (tf (trans (sym (outAt-t {m = m} (from (proj₂ (outAt-E m′ eq′))))) eq))
   where tf : true ≡ false → ⊥
         tf ()
+
+-- Two tables alike at a row end there alike.
+end-agree : ∀ {X : Set} (m m′ : Maybe (Tb.Listed X)) {y} → (TR m y end → TR m′ y end) → (TR m′ y end → TR m y end)
+          → TabRows.endAt m y ≡ TabRows.endAt m′ y
+end-agree m m′ to from = bool-ext (λ h → TabRows.endAt-I m′ (to (TabRows.endAt-E m h))) (λ h → TabRows.endAt-I m (from (TabRows.endAt-E m′ h)))
+  where
+    bool-ext : ∀ {b b′ : Bool} → (b ≡ true → b′ ≡ true) → (b′ ≡ true → b ≡ true) → b ≡ b′
+    bool-ext {false} {false} _ _ = refl
+    bool-ext {false} {true}  _ g = g refl
+    bool-ext {true}  {false} t _ = sym (t refl)
+    bool-ext {true}  {true}  _ _ = refl
 
 -- A rejoined row: a row past the subscription one `sub` down, a pin as a
 -- skip.

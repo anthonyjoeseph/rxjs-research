@@ -41,7 +41,7 @@ open import simultaneous.CutParts using (merge-tr→; merge-tr←)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
-open import simultaneous.TableCorr using (Rel; Corr; nl-ev)
+open import simultaneous.TableCorr using (Rel; Corr; nl-ev; Same)
 open import simultaneous.TableKit using (TR; m-ss; m-ee; ends) renaming (M to Matches)
 open import simultaneous.Attribution using (Live)
 open import simultaneous.TakeCut using (inst-⊕)
@@ -50,6 +50,7 @@ open import simultaneous.HorizonTree using (Cut)
 open import simultaneous.TableFlat using (unpin-pin)
 open import simultaneous.MergeEach using (module MergeEach)
 open import simultaneous.LaneCorr using (module LaneCorr)
+open import simultaneous.LaneEndSched using (laneX)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
 
@@ -233,6 +234,23 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     -- The lane a value runs.
     RC : ∀ N {q a} → oM N q (out a) → LaneRec N
     RC N {q} {a} xo = valRec N (valAt q a (proj₁ (mg-valAt N xo)))
+
+    -- Two cuts' lanes of one value, subscribed alike, are one lane's
+    -- records (`LanesCoh`).
+    lane-same : ∀ {N N′ q a} (xo : oM N q (out a)) (xo′ : oM N′ q (out a)) → st* N q ≡ st* N′ q
+              → ∀ M y → Same (Out.rel (LaneRec.lane (RC N′ xo′))) (Out.rel (LaneRec.lane (RC N xo))) M y
+    lane-same {N} {N′} {q} {a} xo xo′ e =
+      go e (valAd* N x) (valAd* N′ x′) (valAd N x) (valAd N′ x′) (valAlX N x) (valAlX N′ x′) (valLkX N x) (valLkX N′ x′)
+      where
+        x = proj₁ (mg-valAt N xo)
+        x′ = proj₁ (mg-valAt N′ xo′)
+        go : ∀ {st st′} → st ≡ st′ → (d : Admits Dc st) (d′ : Admits Dc st′) (ad₀ ad₀′ : Admits (lw env) (q ⊕ [ ix 1 ]))
+           → (al₀ : Aligned (maps env) ρ (q ⊕ [ ix 1 ]) (laneX st)) (al₀′ : Aligned (maps env) ρ (q ⊕ [ ix 1 ]) (laneX st′))
+           → (lk₀ : Linked (q ⊕ [ ix 1 ]) (laneX st)) (lk₀′ : Linked (q ⊕ [ ix 1 ]) (laneX st′))
+           → ∀ M y → Same (Out.rel (Ls a (trig st′) cl-tab sh-tab tt-tab (utrig st′) ttD shD clD (trigD st′ d′) (q ⊕ [ ix 1 ]) (laneX st′) ad₀′ (laneAdm st′ d′) al₀′ lk₀′))
+                           (Out.rel (Ls a (trig st) cl-tab sh-tab tt-tab (utrig st) ttD shD clD (trigD st d) (q ⊕ [ ix 1 ]) (laneX st) ad₀ (laneAdm st d) al₀ lk₀)) M y
+        go {st} refl d d′ ad₀ ad₀′ al₀ al₀′ lk₀ lk₀′ =
+          Lc a (trig st) cl-tab sh-tab tt-tab (utrig st) ttD shD clD (trigD st d′) (trigD st d) (q ⊕ [ ix 1 ]) (laneX st) ad₀′ ad₀ (laneAdm st d′) (laneAdm st d) al₀′ al₀ lk₀′ lk₀
 
     o-func : ∀ {N q a a′} → oM N q (out a) → oM N q (out a′) → a ≡ a′
     o-func x x′ with tab-func n s uρ (lw env) ad x x′

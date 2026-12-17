@@ -17,14 +17,14 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong; cong₂)
 
 open import Tree using (Obs; mergeᶠ)
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; inside; _⊕_)
+open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; inside; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Unpinned; pin; _≼_; _≺_; Ev; out; skip; end; Ended; module Joining)
-open import simultaneous.LaneEndSched using (laneX; laneXt)
-open import simultaneous.MergeEach using (out-agree)
+open import simultaneous.LaneEndSched using (laneX; laneXt; readerR)
+open import simultaneous.MergeEach using (out-agree; end-agree)
 open import simultaneous.Readings using (instantOf)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-≼)
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≼-trans; ≼-≺-≺; ≼-refl; ≺→≼; AgreeTo; upto)
@@ -39,10 +39,10 @@ open import simultaneous.CutParts using (merge-tr→; merge-tr←)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableCorr using (Rel; Corr; nl-ev; Across; off*-mark; Stable; steady-of; LeadClear; across-of; rel-pull; rel-put-pull)
+open import simultaneous.TableCorr using (Rel; Corr; nl-ev; Across; off*-mark; Stable; steady-of; LeadClear; across-of; rel-pull; rel-put-pull; Same)
 open import simultaneous.TableKit using (TR; Got) renaming (M to Matches)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB; PA; module Sub)
-open import simultaneous.TableEnv using (Ren; Tab; got-ok; pin-ok; after-ok; pin-after-ok; Linked; Aligned; EnvR; maps; lw; lw*;
+open import simultaneous.TableEnv using (Ren; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; Linked; Aligned; EnvR; maps; lw; lw*;
   Admits; tab-func; admits-row; dbd; SameBd; Out; wk; _⊕ˡ_; Rest; Order; twin-sym; ord-ext; ⊑-⊕ˡ)
 open import Function using (Equivalence; _⇔_)
 open import simultaneous.MergeCorr using (dec; skip-out)
@@ -85,7 +85,7 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       open Parts Os Ls Lc
 
       open MCo.Over Os Ls Lc al lk using (Q′; φ′; Late′; Put′; bk′; pb-few′; oM; oM*; LM; LM*; mg-φ-src; mg-φ-mark; src-late←; src-late→; img-mark; j*→; RC; lane-nl; lane-put→;
-        j→; j←; mark-late; lane-φ; lane-late→; no-opin; src-put←; RL; module MJ; module MJ*)
+        j→; j←; mark-late; lane-φ; lane-late→; no-opin; src-put←; RL; lane-same; module MJ; module MJ*)
         renaming (mg-val← to mc-val←)
       open MCo.OverOrd Os Ls Lc al lk using (mg-corr; mg-after-φ; mg-in-bk; mg-put-split; LFair; LS; below; lane-fair; twin-lane; lput-x;
         srcAt-ˡ; srcZs; SrcPut; src-put; outer-put; lφ-ˡ; lZs; done-src; done-lane)
@@ -501,14 +501,39 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         in x , (λ l → nlo (src-late→ x l)) , src-φ-same le x x′ ne u eq cl*
 
       postulate
-        -- a lane's row settles where its value has
-        lane-row-pull : ∀ {N N′ q a k e} → N ≤ N′ → (xo : oM N q (out a)) (xo′ : oM N′ q (out a)) → RS.φ N q ≡ RS.φ N′ q
-                      → LM a (q ⊕ [ ix 1 ]) N′ k e → (q ⊕ [ ix 1 ]) ≺ k → Unpinned e → ¬ RL (RC N′ xo′) k → CQ N (lφ (RC N′ xo′) k)
-                      → LM a (q ⊕ [ ix 1 ]) N k e × ¬ RL (RC N xo) k × lφ (RC N xo) k ≡ lφ (RC N′ xo′) k
+        -- a lane's row before the merge's elaborated hangs lies before
+        -- its lane's
+        lane-clear* : ∀ {N N′ q a k e} → N ≤ N′ → (xo′ : oM N′ q (out a))
+                    → LM a (q ⊕ [ ix 1 ]) N′ k e → (q ⊕ [ ix 1 ]) ≺ k → Unpinned e → ¬ RL (RC N′ xo′) k → CQ N (lφ (RC N′ xo′) k)
+                    → Cuts.Clear (λ M → TR (Tab* n ρι⁴ (f a) (λ N″ → trig (st* N′ q) N″ ∷ ρ*c N″) (laneX (st* N′ q)) M))
+                                 (Rel.Bd* (Out.rel (LaneRec.lane (RC N′ xo′)))) N (Rel.φ (Out.rel (LaneRec.lane (RC N′ xo′))) N′ k)
         -- a lane's placed row settles where its placement does
         lane-put-pull : ∀ {N N′ q a k e e₀ l} → N ≤ N′ → oM N′ q (out a) → LM a (q ⊕ [ ix 1 ]) N′ k e₀ → (q ⊕ [ ix 1 ]) ≺ k
                       → TR ((Pd (mergeᶠ nothing)) N′) k e → Put′ N′ k l → CQ N l
                       → Σ (Ev B) (λ e′ → TR ((Pd (mergeᶠ nothing)) N) k e′) × Put′ N k l
+
+      -- A lane's row settles where its value has: by its lane's record
+      -- (`rel-pull`), the shallower cut's lane being the same lane's
+      -- (`lane-same`), its end tested alike.
+      lane-row-pull : ∀ {N N′ q a k e} → N ≤ N′ → (xo : oM N q (out a)) (xo′ : oM N′ q (out a)) → RS.φ N q ≡ RS.φ N′ q
+                    → LM a (q ⊕ [ ix 1 ]) N′ k e → (q ⊕ [ ix 1 ]) ≺ k → Unpinned e → ¬ RL (RC N′ xo′) k → CQ N (lφ (RC N′ xo′) k)
+                    → LM a (q ⊕ [ ix 1 ]) N k e × ¬ RL (RC N xo) k × lφ (RC N xo) k ≡ lφ (RC N′ xo′) k
+      lane-row-pull {N} {N′} {q} {a} {k} {e} le xo xo′ eq y′ ly un nl′ cl* =
+        proj₁ pr , Same.nl→ sm (proj₁ (proj₂ pr)) ,
+        trans (lφ-ˡ (RC N xo) k) (trans (cong₂ _⊕ˡ_ (trans (sym (Same.φ≡ sm)) (proj₁ (proj₂ (proj₂ pr)))) zs≡) (sym (lφ-ˡ (RC N′ xo′) k)))
+        where
+          R′ = Out.rel (LaneRec.lane (RC N′ xo′))
+          st≡ : st* N q ≡ st* N′ q
+          st≡ = cong (λ w → (w ⊕ˡ (sub c₁ ∷ ix 1 ∷ ix 0 ∷ [])) ⊕ [ ix 1 ]) eq
+          pr = rel-pull R′ le y′ un nl′ (lane-clear* le xo′ y′ ly un nl′ cl*)
+          sm = lane-same xo xo′ st≡ N k
+          ag : AgreeTo k (LM a (q ⊕ [ ix 1 ]) N) (LM a (q ⊕ [ ix 1 ]) N′)
+          ag = Cuts.Bounded.fwd (Rel.bounded R′) {N} {k} (proj₂ (proj₂ (proj₂ pr))) le
+          eb : endAt (Tab n (f a) ρ (q ⊕ [ ix 1 ]) N) k ≡ endAt (Tab n (f a) ρ (q ⊕ [ ix 1 ]) N′) k
+          eb = end-agree (Tab n (f a) ρ (q ⊕ [ ix 1 ]) N) (Tab n (f a) ρ (q ⊕ [ ix 1 ]) N′)
+                 (proj₁ (upto ag {k} {end} (≼-refl {k}))) (proj₂ (upto ag {k} {end} (≼-refl {k})))
+          zs≡ : lZs (RC N xo) k ≡ lZs (RC N′ xo′) k
+          zs≡ = cong₂ (λ b r → if b then sub (readerR r) ∷ ix 1 ∷ ix 0 ∷ last ∷ [] else sub (readerR r) ∷ []) eb st≡
 
       -- The elaborated merge's completion settles before its hangs: its
       -- outer and each running lane agree there.
