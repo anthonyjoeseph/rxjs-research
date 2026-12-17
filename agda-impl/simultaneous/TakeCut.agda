@@ -20,13 +20,14 @@ open import Data.Bool.Properties using (T-≡)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using ([]; _∷_; [_])
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Unit using (tt)
 open import Function using (_⇔_; mk⇔; Equivalence)
 open import Relation.Nullary using (¬_; Dec; yes; no)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst; subst₂)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; last; _∙_; _⊕_)
+open import denotation.Laws.Worlds using (_⊑_; inside-⊑)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; Few; _≺_; _≼_; module TakeWhile)
 open import denotation.Laws.Modulus using (T-not; ≺-trans; ≺-irrefl; ≺-absurd; ≼-refl; ≺→≼; ≼-trans; ≼-or-≻; ≼-split; ≼-≺-≺; ≺-ext)
@@ -37,7 +38,8 @@ open import denotation.Simultaneity using (between)
 open import simultaneous.Attribution using (One; Shown; Live)
 open import simultaneous.TableCorr using (Corr)
 open import simultaneous.TableKit using (M; m-back; m-val; m-ee)
-open import simultaneous.TakeKit using (Run; Lab; lab; snoc-≺; module Take)
+open import simultaneous.TakeKit using (Run; Lab; lab; snoc-≺; apart; module Take)
+open import simultaneous.Horizon using (sub-between)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; passes)
 
@@ -178,10 +180,15 @@ module TakeCut {A : Set} (incl : Bool) (keep : A → Bool) {s s* : Pos} {φ : Po
   Failing* : Pos → Set
   Failing* y = Σ (IE A) λ x → u y (out x) × T (not (passes keep x))
 
+  -- A take's row a placement is made from: one no failure precedes, or
+  -- a pin the take keeps past its failure, whose connect none precedes.
+  Kept : Pos → Set
+  Kept k = ¬ Failed k ⊎ (Failed k × Σ Pos λ r → t k (pin r))
+
   -- A late placement: the child's, or under the elaborated failing value
-  -- it was put on, from a take's row no failure precedes.
+  -- it was put on.
   Put′ : Pos → Pos → Set
-  Put′ k l = Σ (Ev A) (TT k) × ¬ Failed k
+  Put′ k l = Σ (Ev A) (TT k) × Kept k
            × ((Put k l × Σ (Ev (IE A)) (u l)) ⊎ Σ Pos λ y → Put k y × Failing* y × l ≡ y ⊕ [ lab incl ])
 
   kept-img : ∀ {k e} → t k e → Unpinned e → ¬ Late k → ¬ Failed k → O.NoFail k → C.Imaged k e → Imaged′ k e
@@ -232,8 +239,43 @@ module TakeCut {A : Set} (incl : Bool) (keep : A → Bool) {s s* : Pos} {φ : Po
   put-at {k} {l} {e′} x nF pl y with ev-fail? e′
   ... | inj₁ (x′ , refl , nk) =
     let (e″ , r) = lab-row y nk (put-unfailed x nF pl)
-    in l ⊕ [ lab incl ] , e″ , r , (skip , W.step x nF) , nF , inj₂ (l , pl , (x′ , y , nk) , refl)
-  ... | inj₂ ok = l , e′ , O*.keep-row y (put-unfailed x nF pl) (λ y′ → ok (Run.func R* y y′)) , (skip , W.step x nF) , nF , inj₁ (pl , e′ , y)
+    in l ⊕ [ lab incl ] , e″ , r , (skip , W.step x nF) , inj₁ nF , inj₂ (l , pl , (x′ , y , nk) , refl)
+  ... | inj₂ ok = l , e′ , O*.keep-row y (put-unfailed x nF pl) (λ y′ → ok (Run.func R* y y′)) , (skip , W.step x nF) , inj₁ nF , inj₁ (pl , e′ , y)
+
+  -- No unpinned row of the take lies past a failure.
+  past-fail : ∀ {k e k′ e′} → t k e → Failed k → TT k′ e′ → Unpinned e′ → k ≺ k′ → ⊥
+  past-fail {k} {k′ = k′} xk (q , a , xq , nk , qk) tk′ un′ lt with O.kind tk′ un′
+  ... | O.kept _ nF′ _ = nF′ (q , a , xq , nk , ≺-trans {q} {k} {k′} qk lt)
+  ... | O.made {o} xo _ nFo (l₀ , refl , _) =
+    ≺-absurd {k} {o ⊕ [ l₀ ]} lt (apart R [ l₀ ] xo xk (≼-≺-≺ {o} {q} {k} oq qk))
+    where
+      oq : o ≼ q
+      oq = [ (λ le → le) , (λ lt′ → ⊥-elim (nFo (q , a , xq , nk , lt′))) ]′ (≼-or-≻ o q)
+
+  -- A pin past the take's failure lies in the failure's instant: its
+  -- connect, which no failure precedes, lies above the failing value
+  -- too; so it is homed on the take's end.
+  failed-homed : ∀ {k p} → TT k (pin p) → Failed k → Homed′ k
+  failed-homed {k} {p} (W.left x nFp ins) (q , a , xq , nk , qk) =
+    inj₂ (f ⊕ [ last ] , end , W.stop xf nkf nFf , tt , nl-new xf , made-img xf nkf nFf Tp.atl , apart R [ last ] xf x fk , ie)
+    where
+      fs = fst xq nk
+      f : Pos
+      f = proj₁ fs
+      b = proj₁ (proj₂ fs)
+      xf = proj₁ (proj₂ (proj₂ fs))
+      nkf = proj₁ (proj₂ (proj₂ (proj₂ fs)))
+      nFf = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ fs))))
+      fk : f ≺ k
+      fk = ≼-≺-≺ {f} {q} {k} (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ fs))))) qk
+      pf : p ≼ f
+      pf = [ (λ le → le) , (λ lt → ⊥-elim (nFp (f , b , xf , nkf , lt))) ]′ (≼-or-≻ p f)
+      pk : p ⊑ k
+      pk = inside-⊑ p k ins
+      under : ∀ {z} → p ⊑ z → instantOf z ≡ instantOf p
+      under u = trans (cong instantOf (proj₂ u)) (inst-⊕ p (proj₁ u))
+      ie : instantOf (f ⊕ [ last ]) ≡ instantOf k
+      ie = trans (inst-⊕ f [ last ]) (trans (under (sub-between {p} {k} {f} pk pf (≺→≼ {f} {k} fk))) (sym (under pk)))
 
   ----------------------------------------------------------------------
   -- The correspondence
@@ -245,13 +287,18 @@ module TakeCut {A : Set} (incl : Bool) (keep : A → Bool) {s s* : Pos} {φ : Po
   ...   | inj₂ (refl , ((l , e′ , y , pl) , h)) = inj₂ (refl , put-at x nF pl y , homed′ nF h)
   row→′ tk un | O.made x nk nF (l , refl , m) = inj₁ (made-img x nk nF m , nl-new x)
 
-  pin→′ : ∀ {k p} → TT k (pin p) → Live TT k
+  pin→′ : ∀ {k p} → TT k (pin p)
         → (Σ Pos λ l → Σ Pos λ p′ → UU l (pin p′) × Put′ k l × (∀ {k₀ a} → TT k₀ (out a) → φ′ k₀ ≺ p′ → k₀ ≺ p)) × Homed′ k
-  pin→′ {k} {p} tk@(W.left x nFp ins) lv with C.pin→ x (O.live← dec fst lv)
-  ... | (l , p′ , y , pl , past) , h = (l , p′ , W*.left y nF* (Run.pin-in R* y) , ((pin p , tk) , nFk , inj₁ (pl , pin p′ , y)) , past′) , homed′ nFk h
+  pin→′ {k} {p} tk@(W.left x nFp ins) with C.pin→ x
+  ... | (l , p′ , y , pl , past) , h = (l , p′ , W*.left y nF* (Run.pin-in R* y) , ((pin p , tk) , kp (dec k) , inj₁ (pl , pin p′ , y)) , past′) , hm (dec k)
     where
-      nFk : ¬ Failed k
-      nFk = O.live-ok fst x lv
+      kp : Dec (Failed k) → Kept k
+      kp (no nFk) = inj₁ nFk
+      kp (yes F)  = inj₂ (F , p , x)
+
+      hm : Dec (Failed k) → Homed′ k
+      hm (no nFk) = homed′ nFk h
+      hm (yes F)  = failed-homed tk F
 
       nF* : ¬ W*.Failed p′
       nF* (l₀ , x′ , y₀ , nk , lt) with shown-fail y₀ nk
@@ -291,11 +338,13 @@ module TakeCut {A : Set} (incl : Bool) (keep : A → Bool) {s s* : Pos} {φ : Po
   put-before′ : ∀ {k l k′ e′} → TT k skip → Put′ k l → TT k′ e′ → Unpinned e′ → ¬ Late′ k′ → k ≺ k′ → l ≼ φ′ k′
   put-before′ tk pt tk′ un′ nl′ lt with O.kind tk tt
   ... | O.made _ _ _ (_ , _ , ())
-  ... | O.kept x _ nf = Before.before′ x nf (proj₁ (proj₂ pt)) (λ pl x′ un′ nl′ lt → C.put-before x pl x′ un′ nl′ lt) pt tk′ un′ nl′ lt
+  ... | O.kept x nFk nf = Before.before′ x nf nFk (λ pl x′ un′ nl′ lt → C.put-before x pl x′ un′ nl′ lt) pt tk′ un′ nl′ lt
 
   pin-before′ : ∀ {k p l k′ e′} → TT k (pin p) → Put′ k l → TT k′ e′ → Unpinned e′ → ¬ Late′ k′ → k ≺ k′ → l ≼ φ′ k′
-  pin-before′ (W.left x nFp ins) pt tk′ un′ nl′ lt =
-    Before.before′ x (λ x′ → ⊥-elim (pin≢ (Run.func R x x′))) (proj₁ (proj₂ pt)) (λ pl x′ un′ nl′ lt → C.pin-before x pl x′ un′ nl′ lt) pt tk′ un′ nl′ lt
+  pin-before′ {k} (W.left x nFp ins) pt tk′ un′ nl′ lt with dec k
+  ... | yes F  = ⊥-elim (past-fail x F tk′ un′ lt)
+  ... | no nFk =
+    Before.before′ x (λ x′ → ⊥-elim (pin≢ (Run.func R x x′))) nFk (λ pl x′ un′ nl′ lt → C.pin-before x pl x′ un′ nl′ lt) pt tk′ un′ nl′ lt
     where
       pin≢ : ∀ {p a} → pin p ≡ out a → ⊥
       pin≢ ()

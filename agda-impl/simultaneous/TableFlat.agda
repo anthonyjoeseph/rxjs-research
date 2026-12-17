@@ -780,13 +780,14 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     lφ : ∀ {N} → LaneRec N → Pos → Pos
     lφ R y = if endAt (LaneRec.tab R) y then LaneRec.endImage R y else LaneRec.outImage R y
 
-    -- A lane's put, of a row not its end: the lane's own, placed in the
-    -- elaborated lane, where `laneˢ`'s reader reads it or where the
-    -- share's connect shows it.
+    -- A lane's put, of a skip or a pin of the lane: the lane's own,
+    -- placed in the elaborated lane, where `laneˢ`'s reader reads it or
+    -- where the share's connect shows it.
     lPut : ∀ {N} → LaneRec N → Pos → Pos → Set
     lPut {N} R y l = (Σ Pos λ l′ → Rel.Put (Out.rel (LaneRec.lane R)) N y l′
                        × laneX (LaneRec.stE R) ≼ l′ × (l ≡ l′ ⊕ [ sub (readerR (LaneRec.stE R)) ] ⊎ l ≡ l′ ⊕ [ ix 0 ]))
                      × endAt (LaneRec.tab R) y ≡ false
+                     × (∀ {e} → TR (LaneRec.tab R) y e → e ≡ skip ⊎ Σ Pos λ r → e ≡ pin r)
 
     -- A lane's end is never late.
     end-nl : ∀ {N} (R : LaneRec N) {c} → TR (LaneRec.tab R) c end → ¬ Rel.Late (Out.rel (LaneRec.lane R)) N c

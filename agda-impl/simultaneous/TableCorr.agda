@@ -39,8 +39,9 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 
 -- TWO RUNS CORRESPOND along `φ`, subscribed at `s` and `s*`: each
 -- unpinned plain row on its image, a skip possibly put late instead, as
--- a live pin is (`put`, homed in the subscription's instant or a carried
--- row's before it); each shown elaborated row back on a plain one; each
+-- every pin is (`put`, homed in the subscription's instant or a carried
+-- row's before it), past the run's end too, where a joiner still live
+-- shows its lane's pins; each shown elaborated row back on a plain one; each
 -- live elaborated row in the subscription's instant or a carried row's,
 -- the image at or before it unless the row leads its instant (an async
 -- step's `begin` comes before the step's value); the images keeping the
@@ -77,7 +78,7 @@ record Corr {A : Set} (s s* : Pos) (φ : Pos → Pos) (Put : Pos → Pos → Set
   field
     row→   : ∀ {k e} → L k e → Unpinned e → (Imaged k e × ¬ Late k) ⊎ (e ≡ skip × PutAt k)
     late-put : ∀ {k e} → Late k → L k e → e ≡ skip × PutAt k
-    pin→   : ∀ {k p} → L k (pin p) → Live L k → PinAt k p
+    pin→   : ∀ {k p} → L k (pin p) → PinAt k p
     put-before : ∀ {k l k′ e′} → L k skip → Put k l → L k′ e′ → Unpinned e′ → ¬ Late k′ → k ≺ k′ → l ≼ φ k′
     pin-before : ∀ {k p l k′ e′} → L k (pin p) → Put k l → L k′ e′ → Unpinned e′ → ¬ Late k′ → k ≺ k′ → l ≼ φ k′
     shown← : ∀ {l e′} → L* l e′ → Shown (One valuesOf) e′
@@ -110,7 +111,7 @@ corr-≃ : ∀ {A s s* φ Put Late} {L K : EmissionSet A} {L* K* : EmissionSet (
 corr-≃ {A} {s} {s*} {φ} {Put} {Late} {L} {K} {L*} {K*} to from to* from* C = record
   { row→ = λ x un → [ (λ { (im , nl) → inj₁ (imaged im , nl) }) , (λ { (eq , pa) → inj₂ (eq , putAt pa) }) ] (C.row→ (from x) un)
   ; late-put = λ lt x → let (eq , pa) = C.late-put lt (from x) in eq , putAt pa
-  ; pin→ = λ x lv → pinAt (C.pin→ (from x) (λ xc → lv (to xc)))
+  ; pin→ = λ x → pinAt (C.pin→ (from x))
   ; put-before = λ x pl x′ un′ nl lt → C.put-before (from x) pl (from x′) un′ nl lt
   ; pin-before = λ x pl x′ un′ nl lt → C.pin-before (from x) pl (from x′) un′ nl lt
   ; shown← = λ y sh → let (k , e , eq , x , un , nl , m) = C.shown← (from* y) sh in k , e , eq , to x , un , nl , m

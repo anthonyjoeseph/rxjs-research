@@ -226,7 +226,7 @@ module ColdTab {A : Set} (m : From A 0) (n : ℕ) {Δ : List Set} (ρ* : ℕ →
   corr′ N = record
     { row→ = λ { (_ , refl , x) _ → inj₁ (img x , λ ()) }
     ; late-put = λ ()
-    ; pin→ = λ { (_ , refl , x) _ → ⊥-elim (walk-pin x) }
+    ; pin→ = λ { (_ , refl , x) → ⊥-elim (walk-pin x) }
     ; put-before = λ _ ()
     ; pin-before = λ _ ()
     ; shown← = shown′

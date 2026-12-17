@@ -219,8 +219,8 @@ module EvTab {A B : Set} (f : A → B) (g : IE A → IE B)
   ... | e₀ , x₀ , eq with ev-out f e₀ (sym eq)
   ...   | a , refl , _ = a , x₀
 
-  pin→′ : ∀ N {k p} → TR (P′ N) k (pin p) → Live (TR (P′ N)) k → PinAt′ N k p
-  pin→′ N x lv with Corr.pin→ (R.corr N) (tr-pin← f (P N) x) (live-map← f (P N) lv)
+  pin→′ : ∀ N {k p} → TR (P′ N) k (pin p) → PinAt′ N k p
+  pin→′ N x with Corr.pin→ (R.corr N) (tr-pin← f (P N) x)
   ... | (l , p′ , y , pl , past) , h =
     (l , p′ , tr-map← g (Q N) y , pl , λ x′ lt → past (proj₂ (out-back N x′)) lt) , homed→ h
 

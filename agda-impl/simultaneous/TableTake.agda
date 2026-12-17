@@ -310,10 +310,19 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
     only {N} {o ⊕ [ l ]} (made-clear {N} {N′} {o} {l} le xo (lift {N} {N′} {R.φ N′ o} {o} le (λ {b} bd → ≺-trans {R.φ N′ o} {R.φ N′ o ⊕ [ l ]} {b} (≺-ext (R.φ N′ o) []) (subst (_≺ b) (new N′ xo nk (Tp.made-lab m)) (cl* bd)))
       (λ _ → Across.back-clear R.across {N} {N′} {o} le xo tt (K.nl-out N′ xo)) nFo))
 
+  -- A pin the take keeps past its failure is clear where its placement
+  -- is.  Where the elaborated take has not failed by the placement, the
+  -- child's crossing carries it; past an elaborated failure, the take
+  -- keeps only held boundaries whose connect no failure precedes, and
+  -- nothing yet orders those against the pin.
+  postulate
+    put-clear-past : ∀ {N N′ k l r} → N ≤ N′ → K.W.Failed N′ k → TR (P N′) k (pin r) → K.Put′ N′ k l → TB*.Clear′ N l → TB.Clear′ N k
+
   put-clear′ : ∀ {N N′ k e l} → N ≤ N′ → TR (P′ N′) k e → K.Put′ N′ k l → TB*.Clear′ N l → TB.Clear′ N k
-  put-clear′ {N} {N′} {k} {e} {l} le x (_ , nFk , inj₁ (pl , _)) cl* =
+  put-clear′ {N} {N′} {k} {e} {l} le x p@(_ , inj₂ (F , r , xk) , _) cl* = put-clear-past {N} {N′} {k} {l} {r} le F xk p cl*
+  put-clear′ {N} {N′} {k} {e} {l} le x (_ , inj₁ nFk , inj₁ (pl , _)) cl* =
     only {N} {k} (lift {N} {N′} {l} {k} le cl* (λ _ → Across.put-clear R.across {N} {N′} {k} {e} {l} le (Src.src i q (TR (P N′)) (from x) nFk) pl) nFk)
-  put-clear′ {N} {N′} {k} {e} le x (_ , nFk , inj₂ (y , pl , _ , refl)) cl* =
+  put-clear′ {N} {N′} {k} {e} le x (_ , inj₁ nFk , inj₂ (y , pl , _ , refl)) cl* =
     only {N} {k} (lift {N} {N′} {y} {k} le (up {N} {y} cl*) (λ _ → Across.put-clear R.across {N} {N′} {k} {e} {y} le (Src.src i q (TR (P N′)) (from x) nFk) pl) nFk)
 
   -- A row no failure precedes leads its instant in the child as in the take.

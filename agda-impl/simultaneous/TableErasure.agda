@@ -298,8 +298,8 @@ module Erase {A : Set} (t : EmissionSet A) (u : EmissionSet (IE A))
   ...         | inj₂ refl = ⊥-elim (≺-irrefl {φ N₁ k} (subst (_≺ φ N₁ k) (same x un ag (nl-at x un a₁ nl₁ ag) a₁) lt))
 
   pinned : ∀ {k p} → t k (pin p) → Live t k → Few t k → Into Img u PB root k
-  pinned {k} x lv fw with cutS fw {bP fw} ≤-refl′
-  ... | ag with Corr.pin→ (T (bP fw)) (RP.to-row (RP.now ag) (≼-refl {k}) x) (RP.live-cut (RP.now ag) lv)
+  pinned {k} x _ fw with cutS fw {bP fw} ≤-refl′
+  ... | ag with Corr.pin→ (T (bP fw)) (RP.to-row (RP.now ag) (≼-refl {k}) x)
   ...   | (l , p′ , m , pk , _) , h = into ag (RP.to-row (RP.now ag) (≼-refl {k}) x) ((l , pin p′ , m , pk) , h)
 
   -- Past a row, a plain run with finitely many rows is all listed, and

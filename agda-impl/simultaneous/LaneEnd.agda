@@ -26,10 +26,10 @@ open import Relation.Nullary using (¬_; Dec; yes; no)
 open import Tree using (Obs; mergeᶠ; empty; of; map; flatMap; takeWhile; scan; connect)
 open import denotation.Position using (Pos; ix; sub; last; root; _≟ᵖ_; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; map-out; out; end; DenEnv; enter; Proper; ended; late; at-out; on-out; _≺_; _≼_; Few;
+open import denotation.EmissionSet using (EmissionSet; map-out; map-end; out; end; DenEnv; enter; Proper; ended; late; at-out; on-out; _≺_; _≼_; Few;
   module Op; module Joining; module Connecting; module Scan; module TakeWhile)
 import denotation.EmissionSet as ES
-open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≼-refl; ≺→≼; ≺-ext)
+open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≼-refl; ≺→≼; ≺-ext; ≼-≺-≺; ≺-≼-≺)
 open import denotation.Laws.Worlds using (InvAt; world-after)
 open import denotation.Laws.Worlds.Leaves using (out-inj)
 open import denotation.Laws.Cut using (capprox; inv-capprox)
@@ -52,6 +52,7 @@ open import simultaneous.InstEmit using (stop)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; laneˢ; shareˢ; elab; counted; framed; piece; laneStep; undone; marked)
 
+open import simultaneous.TableRows using (part-≺)
 open import simultaneous.LaneEndSched using (burst≢lane; laneX; readerR; ≺-ˡ; raw-in; hot-in; tr-in; dec-end; acc-last; module Ending)
 
 ------------------------------------------------------------------------
@@ -106,6 +107,9 @@ opaque
   toRow : ∀ {Γ X} (K n : ℕ) (o : Obs Timeline Γ X) (ρ : DenEnv Γ) p q e → enter (capprox K n o ρ) p q e → Row K n o ρ p q e
   toRow K n o ρ p q e x = x
 
+  fromRow : ∀ {Γ X} (K n : ℕ) (o : Obs Timeline Γ X) (ρ : DenEnv Γ) p q e → Row K n o ρ p q e → enter (capprox K n o ρ) p q e
+  fromRow K n o ρ p q e x = x
+
   connR : ∀ {Γ X Y} (K n : ℕ) (s : Obs Timeline Γ X) (b : Obs Timeline (X ∷ Γ) Y) {ρL ρD} → EnvRel ρL ρD → UncutEnv ρL → ∀ p q e
         → Row K n b (ES.hot (Proper (enter (capprox K n s ρD) (p ⊕ [ ix 1 ]))) ∷ ρD) (p ⊕ [ ix 0 ]) q e → Row K n (connect s b) ρD p q e
   connR K n s b ex u p q e r = raw-in K n (connect s b) tt ex u p (conn-raw K n s b _ p r)
@@ -140,6 +144,187 @@ module Lane {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
             (ux : ∀ h → Undone (capprox (3 + N) n (elab ρ′ o) (h ∷ den D N))) where
   open Ending n ρ′ o {ρ} u D st ad N ux
   open Nths Ob using (nth-inj)
+
+  ----------------------------------------------------------------------
+  -- A `laneDone` the take reads: past the elaborated lane's end
+
+  Past : Pos → Set
+  Past q = Σ Pos λ e → enter (capprox K n (x lanePart false) ρ₁) Xp e end × e ≺ q
+
+  -- The reader ends past the share's end.
+  rd-end : ∀ {c₁} → enter (ES.hot (Proper σ₂)) R c₁ end → Σ Pos λ E′ → σ₂ E′ end × E′ ≺ c₁
+  rd-end (ended {c} h _ , _) = c , proj₁ h , ≺-ext c []
+  rd-end (late {c} h le , _) = c , proj₁ h , ≼-≺-≺ {c} {R} {R ⊕ [ last ]} le (≺-ext R [])
+
+  reader : ∀ {c₁} → Bd.Ends 1 (Bd.Sched 1) c₁ → Σ Pos λ E′ → σ₂ E′ end × E′ ≺ c₁
+  reader (_ , _ , _ , nq , sq , af) with BI.sub-fun (nq , sq) sb₁
+  ... | refl , refl , refl = rd-end (proj₁ af)
+
+  -- The third part starts past the reader's end.
+  third : ∀ {i s} → Bd.Sub i (Bc ⊕ [ ix 2 ]) s 2 → Σ Pos λ c₁ → Bd.Ends 1 (Bd.Sched 1) c₁ × c₁ ≺ s
+  third sb with nth-inj (proj₁ sb) nth₂
+  ... | refl with proj₂ sb
+  ...   | Bd.room (s≤s ())
+  ...   | Bd.freed _ (inj₁ ((c₁ , e1 , lt) , _)) =
+          c₁ , e1 , ≺-trans {c₁} {Bc ⊕ [ ix 2 ]} {(Bc ⊕ [ ix 2 ]) ⊕ [ ix 1 ]} lt (≺-ext (Bc ⊕ [ ix 2 ]) [])
+  ...   | Bd.freed _ (inj₂ (inj₁ (_ , ())))
+  ...   | Bd.freed _ (inj₂ (inj₂ ()))
+  ...   | Bd.queued {c} _ _ _ (inj₁ ((c₁ , e1 , le) , _)) _ = c₁ , e1 , ≼-≺-≺ {c₁} {c} {c ⊕ [ ix 1 ]} le (≺-ext c [])
+  ...   | Bd.queued _ _ _ (inj₂ (inj₁ (_ , ()))) _
+  ...   | Bd.queued _ _ _ (inj₂ (inj₂ ())) _
+
+  done-fin : ∀ {v i s} → Bd.Sub i (Bc ⊕ [ ix 2 ]) s 2 → v ≡ s ⊕ [ ix 0 ] → Past v
+  done-fin {s = s} sb refl with third sb
+  ... | c₁ , e1 , c₁s with reader e1
+  ...   | E′ , σe , Ec with share-end⁻ σe
+  ...     | e , xe , _ , eE =
+            e , xe , ≼-≺-≺ {e} {E′} {s ⊕ [ ix 0 ]} eE
+                       (≺-trans {E′} {c₁} {s ⊕ [ ix 0 ]} Ec (≺-trans {c₁} {s} {s ⊕ [ ix 0 ]} c₁s (≺-ext s [])))
+
+  done-lane : ∀ {q} → lanePart ≡ lanePart × Σ ℕ (λ i → Σ Pos λ s → Bd.Sub i (Bc ⊕ [ ix 2 ]) s 2 × q ≡ s ⊕ [ ix 0 ]) → Past q
+  done-lane (_ , _ , _ , sb , eq) = done-fin sb eq
+
+  done-v : ∀ {q₁ k q} → enter (Op.of (lanePart ∷ burstPart ∷ [])) st q₁ (out k)
+         → (Σ (IE B) λ a₀ → Peel.FrP k (q₁ ⊕ [ ix 1 ]) q (out a₀) × T (not (undone a₀))) → Past q
+  done-v (at-out , _)             (a₀ , fr , nu₀) = done-lane (Peel.fr-back lanePart L fr nu₀)
+  done-v {q₁} (on-out at-out , _) (a₀ , fr , nu₀) = ⊥-elim (burst≢lane (proj₁ (Peel.fr-back burstPart (q₁ ⊕ [ ix 1 ]) fr nu₀)))
+  done-v (on-out (on-out ()) , _) _
+
+  -- A `laneDone` the take reads is the lane part's third part's, queued
+  -- past the reader, which ends past the share, which ends past the
+  -- elaborated lane.
+  done-back : ∀ {q a} → Row K n M ρ₀ st q (out a) → T (not (undone a)) → Past q
+  done-back {q} {a} r nu with backR K n M (λ k → shareˢ (x k) (counted (framed k))) (of (lanePart ∷ burstPart ∷ [])) ρ₀ refl st q a r
+  ... | q₁ , k , oq , l , _ = done-v oq (Peel.peel k (q₁ ⊕ [ ix 1 ]) {q} {a} l nu)
+
+  ----------------------------------------------------------------------
+  -- The lane part's frame
+
+  Fr : EmissionSet (IE B)
+  Fr = enter (capprox K n (framed lanePart) ρ₂) Bc
+
+  few-fr : ∀ {V} → Few Fr V
+  few-fr =
+    let (l , eq , ul) = listC-ok K n (framed lanePart) {ℓ₂ N} (u₂ N) Bc
+    in L.map proj₁ (rows l) , λ y _ → ∈-map⁺ proj₁ (complete (listC-exact K n (framed lanePart) {ℓ₂ N} (den-ex D₂ N) Bc eq ul) y)
+
+  IFr : InvAt _ Bc Fr
+  IFr = inv-capprox K n (framed lanePart) ρ₂ (den-ok D₂ N) Bc okB
+
+  -- Forward: the mark through `counted`, both connects, the merge and
+  -- the take.
+  module Fwd (V : Pos) (b : Routes × IE B) (ac : Scan.Acc laneStep z₀ Fr V (laneStep b ld)) (L-Q : L ≺ V) where
+    y : Routes × IE B
+    y = laneStep b ld
+
+    ld′ : IE B
+    ld′ = proj₂ y
+
+    -- Every position and environment below is spelled as the
+    -- operator above it computes it.
+    P₀ : Pos
+    P₀ = (st ⊕ [ ix 0 ]) ⊕ [ ix 1 ]
+
+    ccf : Obs Timeline (IE B ∷ ⊤ ∷ Θ) (IE B)
+    ccf = counted (framed lanePart)
+
+    env₁ : DenEnv (⊤ ∷ Θ)
+    env₁ = ES.hot (Proper (enter (capprox K n (empty {A = ⊤}) ρ₀) (P₀ ⊕ [ ix 1 ]))) ∷ ρ₀
+
+    env₂ : DenEnv (IE B ∷ ⊤ ∷ Θ)
+    env₂ = ES.hot (Proper (enter (capprox K n (Sh lanePart) env₁) ((P₀ ⊕ [ ix 0 ]) ⊕ [ ix 1 ]))) ∷ env₁
+
+    Bp : Pos
+    Bp = (P₀ ⊕ [ ix 0 ]) ⊕ [ ix 0 ]
+
+    sv : enter (capprox K n (scan laneStep z₀ (framed lanePart)) env₂) Bp V (out y)
+    sv = raw-in K n (scan laneStep z₀ (framed lanePart)) tt {ℓ₂ N} {env₂} (den-ex D₂ N) (u₂ N) Bp
+      (scan-raw K n laneStep z₀ (framed lanePart) env₂ Bp ac)
+
+    ct-val : enter (capprox K n ccf env₂) Bp V (out ld′)
+    ct-val = raw-in K n ccf tt {ℓ₂ N} {env₂} (den-ex D₂ N) (u₂ N) Bp
+      (map-raw K n proj₂ (scan laneStep z₀ (framed lanePart)) env₂ Bp sv)
+
+    c₁-val : enter (capprox K n (connect (Sh lanePart) ccf) env₁) (P₀ ⊕ [ ix 0 ]) V (out ld′)
+    c₁-val = raw-in K n (connect (Sh lanePart) ccf) tt {ℓ₁ N} {env₁} (den-ex D₁ N) (u₁ N) (P₀ ⊕ [ ix 0 ])
+      (conn-raw K n (Sh lanePart) ccf env₁ (P₀ ⊕ [ ix 0 ]) ct-val)
+
+    c₀-val : Row K n (shareˢ (x lanePart) ccf) ρ₀ P₀ V (out ld′)
+    c₀-val = connR K n (empty {A = ⊤}) (connect (Sh lanePart) ccf) {ρ N} {ρ₀} (den-ex D N) (u N) P₀ V (out ld′)
+      (toRow K n (connect (Sh lanePart) ccf) env₁ (P₀ ⊕ [ ix 0 ]) V (out ld′) c₁-val)
+
+    oq : enter (capprox K n (of (lanePart ∷ burstPart ∷ [])) ρ₀) st (st ⊕ [ ix 0 ]) (out lanePart)
+    oq = raw-in K n (of (lanePart ∷ burstPart ∷ [])) tt {ρ N} {ρ₀} (den-ex D N) (u N) st at-out
+
+    m-val : Row K n M ρ₀ st V (out ld′)
+    m-val = mergeR K n (λ k → shareˢ (x k) (counted (framed k))) (of (lanePart ∷ burstPart ∷ [])) {ρ N} {ρ₀} (den-ex D N) (u N) st (st ⊕ [ ix 0 ]) lanePart V ld′
+      (toRow K n (of (lanePart ∷ burstPart ∷ [])) ρ₀ st (st ⊕ [ ix 0 ]) (out lanePart) oq) c₀-val L-Q
+
+  ----------------------------------------------------------------------
+  -- The frame ends past its third part's mark, which reaches the take
+
+  ob-end : ∀ {c} → Ob c end → c ≡ Bc ⊕ [ last ]
+  ob-end (on-out (on-out (on-out ES.at-end)) , _) = refl
+
+  B2-l : (Bc ⊕ [ ix 2 ]) ≺ (Bc ⊕ [ last ])
+  B2-l = part-≺ Bc {ix 2} {last} [] [] refl
+
+  -- The third part starts past its value.
+  third-at : ∀ {i s} → Bd.Sub i (Bc ⊕ [ ix 2 ]) s 2 → (Bc ⊕ [ ix 2 ]) ≺ s
+  third-at sb with nth-inj (proj₁ sb) nth₂
+  ... | refl with proj₂ sb
+  ...   | Bd.room (s≤s ())
+  ...   | Bd.freed _ _ = ≺-ext (Bc ⊕ [ ix 2 ]) []
+  ...   | Bd.queued {c} _ qc _ _ _ = ≺-trans {Bc ⊕ [ ix 2 ]} {c} {c ⊕ [ ix 1 ]} qc (≺-ext c [])
+
+  Mark : Pos → Set
+  Mark c′ = Σ Pos λ V → Fr V (out ld) × L ≺ V × V ≺ c′
+
+  mark-at : ∀ {i s c₂ c′} → Bd.Sub i (Bc ⊕ [ ix 2 ]) s 2 → enter (Fj 2) s c₂ end → c₂ ≼ c′ → Mark c′
+  mark-at {s = s} {c′ = c′} sb (on-out ES.at-end , _) c₂c′ with nth-inj (proj₁ sb) nth₂
+  ... | refl = s ⊕ [ ix 0 ] , fv , lv , ≺-≼-≺ {s ⊕ [ ix 0 ]} {s ⊕ [ last ]} {c′} (part-≺ s {ix 0} {last} [] [] refl) c₂c′
+    where
+      fv : Fr (s ⊕ [ ix 0 ]) (out ld)
+      fv = raw-in K n (framed lanePart) tt {ℓ₂ N} (den-ex D₂ N) (u₂ N) Bc
+             (Joining.lane ob₂ (2 , 2 , nth₂)
+               (2 , s , sb , (raw-in K n (of (ld ∷ [])) tt {ℓ₂ N} (den-ex D₂ N) (u₂ N) s at-out , ≺-ext s [])) (λ ()) tt)
+      lv : L ≺ (s ⊕ [ ix 0 ])
+      lv = ≺-trans {L} {Bc ⊕ [ ix 2 ]} {s ⊕ [ ix 0 ]} (≺-ˡ L (ix 0) (ix 0 ∷ ix 2 ∷ []))
+             (≺-trans {Bc ⊕ [ ix 2 ]} {s} {s ⊕ [ ix 0 ]} (third-at sb) (≺-ext s []))
+
+  mark-done : ∀ {c′} → Bd.Done c′ → Mark c′
+  mark-done {c′} ((c₁ , oe , le) , ln)
+    with ln ob₂ (2 , 2 , nth₂) (≺-≼-≺ {Bc ⊕ [ ix 2 ]} {c₁} {c′} (subst ((Bc ⊕ [ ix 2 ]) ≺_) (sym (ob-end oe)) B2-l) le) (λ ())
+  ... | c₂ , (i , s , sb , (en , _)) , c₂c′ = mark-at sb en c₂c′
+
+  frame-mark : ∀ {c′} → Fr c′ end → Mark c′
+  frame-mark (Joining.oend _ d , _)          = mark-done d
+  frame-mark (Joining.lend _ _ _ _ _ d , _)  = mark-done d
+  frame-mark (Joining.lane _ _ _ _ () , _)
+  frame-mark (Joining.run () _ , _)
+  frame-mark (Joining.rend () _ _ , _)
+
+  ccf-end : ∀ {c′} → enter (capprox K n (counted (framed lanePart)) ρ₂) Bc c′ end → Fr c′ end
+  ccf-end (map-end (Scan.send t , _) , _) = t
+
+  -- A `laneDone` the frame sends reaches the take, folded.
+  done-fwd : ∀ {V} → Fr V (out ld) → L ≺ V → ¬ ¬ Σ (IE B) λ a′ → Row K n M ρ₀ st V (out a′) × T (not (undone a′))
+  done-fwd {V} fv lv ¬r = fold laneStep z₀ Fr few-fr fv λ { (_ , ac) → go ac }
+    where
+      go′ : ∀ {y} → Scan.Acc laneStep z₀ Fr V y → (Σ (Routes × IE B) λ b → y ≡ laneStep b ld) → ⊥
+      go′ ac (b , refl) = ¬r (proj₂ (laneStep b ld) , Fwd.m-val V b ac lv , tt)
+
+      go : ∀ {y} → Scan.Acc laneStep z₀ Fr V y → ⊥
+      go ac = go′ ac (acc-last (λ r → out-inj (InvAt.func IFr r fv)) ac)
+
+  -- THE FRAME ENDS PAST A `laneDone` THE TAKE READS, folded.
+  body-done : ∀ {c′} → TR (listC K n (counted (framed lanePart)) (ℓ₂ N) Bc) c′ end
+            → ¬ ¬ Σ Pos λ V → Σ (IE B) λ a′ → Row K n M ρ₀ st V (out a′) × T (not (undone a′)) × V ≺ c′
+  body-done {c′} x ¬r = done-fwd (proj₁ (proj₂ fm)) (proj₁ (proj₂ (proj₂ fm)))
+    λ { (a′ , r , nu) → ¬r (proj₁ fm , a′ , r , nu , proj₂ (proj₂ (proj₂ fm))) }
+    where
+      fm : Mark c′
+      fm = frame-mark (ccf-end (tr-in K n (counted (framed lanePart)) {ℓ₂ N} (den-ex D₂ N) (u₂ N) Bc x))
 
   ----------------------------------------------------------------------
   -- Past the elaborated lane's end at `e`
@@ -216,22 +401,11 @@ module Lane {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
     V = (E₁ ⊕ [ ix 1 ]) ⊕ [ ix 0 ]
     Q = V
 
-    Fr : EmissionSet (IE B)
-    Fr = enter (capprox K n (framed lanePart) ρ₂) Bc
-
     fr-val : Fr V (out ld)
     fr-val = raw-in K n (framed lanePart) tt {ℓ₂ N} (den-ex D₂ N) (u₂ N) Bc
       (Joining.lane ob₂ (2 , 2 , nth₂)
         (2 , E₁ ⊕ [ ix 1 ] , sb₂ , (raw-in K n (of (ld ∷ [])) tt {ℓ₂ N} (den-ex D₂ N) (u₂ N) (E₁ ⊕ [ ix 1 ]) at-out , ≺-ext (E₁ ⊕ [ ix 1 ]) []))
         (λ ()) tt)
-
-    few-fr : Few Fr V
-    few-fr =
-      let (l , eq , ul) = listC-ok K n (framed lanePart) {ℓ₂ N} (u₂ N) Bc
-      in L.map proj₁ (rows l) , λ y _ → ∈-map⁺ proj₁ (complete (listC-exact K n (framed lanePart) {ℓ₂ N} (den-ex D₂ N) Bc eq ul) y)
-
-    IFr : InvAt _ Bc Fr
-    IFr = inv-capprox K n (framed lanePart) ρ₂ (den-ok D₂ N) Bc okB
 
     -- The scan's state there folds the third part's mark.
     acc-at : ∀ {y} → Scan.Acc laneStep z₀ Fr V y → Σ (Routes × IE B) λ b → y ≡ laneStep b ld
@@ -280,66 +454,18 @@ module Lane {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
     nf : ¬ TakeWhile.Failed true undone (Row K n M ρ₀ st) Q
     nf (q , a , mq , nu , lt) = nf-at {q} (back {q} {a} mq nu) lt
 
-    -- Forward: the mark through `counted`, both connects, the merge and
-    -- the take.
-    module Fwd (b : Routes × IE B) (ac : Scan.Acc laneStep z₀ Fr V (laneStep b ld)) where
-      y : Routes × IE B
-      y = laneStep b ld
+    L-Q : L ≺ Q
+    L-Q = ≺-trans {L} {E} {Q} (≺-trans {L} {T′} {E} L-T T-e) (≺-ˡ E (sub R) (ix 1 ∷ ix 0 ∷ []))
 
-      ld′ : IE B
-      ld′ = proj₂ y
-
-      -- Every position and environment below is spelled as the
-      -- operator above it computes it.
-      P₀ : Pos
-      P₀ = (st ⊕ [ ix 0 ]) ⊕ [ ix 1 ]
-
-      ccf : Obs Timeline (IE B ∷ ⊤ ∷ Θ) (IE B)
-      ccf = counted (framed lanePart)
-
-      env₁ : DenEnv (⊤ ∷ Θ)
-      env₁ = ES.hot (Proper (enter (capprox K n (empty {A = ⊤}) ρ₀) (P₀ ⊕ [ ix 1 ]))) ∷ ρ₀
-
-      env₂ : DenEnv (IE B ∷ ⊤ ∷ Θ)
-      env₂ = ES.hot (Proper (enter (capprox K n (Sh lanePart) env₁) ((P₀ ⊕ [ ix 0 ]) ⊕ [ ix 1 ]))) ∷ env₁
-
-      Bp : Pos
-      Bp = (P₀ ⊕ [ ix 0 ]) ⊕ [ ix 0 ]
-
-      sv : enter (capprox K n (scan laneStep z₀ (framed lanePart)) env₂) Bp V (out y)
-      sv = raw-in K n (scan laneStep z₀ (framed lanePart)) tt {ℓ₂ N} {env₂} (den-ex D₂ N) (u₂ N) Bp
-        (scan-raw K n laneStep z₀ (framed lanePart) env₂ Bp ac)
-
-      ct-val : enter (capprox K n ccf env₂) Bp Q (out ld′)
-      ct-val = raw-in K n ccf tt {ℓ₂ N} {env₂} (den-ex D₂ N) (u₂ N) Bp
-        (map-raw K n proj₂ (scan laneStep z₀ (framed lanePart)) env₂ Bp sv)
-
-      c₁-val : enter (capprox K n (connect (Sh lanePart) ccf) env₁) (P₀ ⊕ [ ix 0 ]) Q (out ld′)
-      c₁-val = raw-in K n (connect (Sh lanePart) ccf) tt {ℓ₁ N} {env₁} (den-ex D₁ N) (u₁ N) (P₀ ⊕ [ ix 0 ])
-        (conn-raw K n (Sh lanePart) ccf env₁ (P₀ ⊕ [ ix 0 ]) ct-val)
-
-      c₀-val : Row K n (shareˢ (x lanePart) ccf) ρ₀ P₀ Q (out ld′)
-      c₀-val = connR K n (empty {A = ⊤}) (connect (Sh lanePart) ccf) {ρ N} {ρ₀} (den-ex D N) (u N) P₀ Q (out ld′)
-        (toRow K n (connect (Sh lanePart) ccf) env₁ (P₀ ⊕ [ ix 0 ]) Q (out ld′) c₁-val)
-
-      L-Q : P₀ ≺ Q
-      L-Q = ≺-trans {L} {E} {Q} (≺-trans {L} {T′} {E} L-T T-e) (≺-ˡ E (sub R) (ix 1 ∷ ix 0 ∷ []))
-
-      oq : enter (capprox K n (of (lanePart ∷ burstPart ∷ [])) ρ₀) st (st ⊕ [ ix 0 ]) (out lanePart)
-      oq = raw-in K n (of (lanePart ∷ burstPart ∷ [])) tt {ρ N} {ρ₀} (den-ex D N) (u N) st at-out
-
-      m-val : Row K n M ρ₀ st Q (out ld′)
-      m-val = mergeR K n (λ k → shareˢ (x k) (counted (framed k))) (of (lanePart ∷ burstPart ∷ [])) {ρ N} {ρ₀} (den-ex D N) (u N) st (st ⊕ [ ix 0 ]) lanePart Q ld′
-        (toRow K n (of (lanePart ∷ burstPart ∷ [])) ρ₀ st (st ⊕ [ ix 0 ]) (out lanePart) oq) c₀-val L-Q
-
-      final : Row K n (laneˢ x) ρ₀ st (Q ⊕ [ last ]) end
-      final = stopR K n undone M {ρ N} {ρ₀} (den-ex D N) (u N) st Q ld′ m-val tt nf
+    -- Forward, past the mark: the take stops.
+    final : ∀ b → Scan.Acc laneStep z₀ Fr V (laneStep b ld) → Row K n (laneˢ x) ρ₀ st (Q ⊕ [ last ]) end
+    final b ac = stopR K n undone M {ρ N} {ρ₀} (den-ex D N) (u N) st Q (proj₂ (laneStep b ld)) (Fwd.m-val V b ac L-Q) tt nf
 
     end-row : ¬ ¬ Row K n (laneˢ x) ρ₀ st (Q ⊕ [ last ]) end
     end-row ¬r = fold laneStep z₀ Fr few-fr fr-val λ { (_ , ac) → go ac }
       where
         go′ : ∀ {y} → Scan.Acc laneStep z₀ Fr V y → (Σ (Routes × IE B) λ b → y ≡ laneStep b ld) → ⊥
-        go′ ac (b , refl) = ¬r (Fwd.final b ac)
+        go′ ac (b , refl) = ¬r (final b ac)
 
         go : ∀ {y} → Scan.Acc laneStep z₀ Fr V y → ⊥
         go ac = go′ ac (acc-at ac)

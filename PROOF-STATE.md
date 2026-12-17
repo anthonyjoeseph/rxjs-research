@@ -49,15 +49,6 @@ misplace.
 
 Members: `pin-past-end`, `place-past-end`, `lane-put-end`.
 
-#### THE LANE'S `laneDone`
-
-`laneˢ` keeps an elaborated boundary while no `laneDone` precedes its
-hold and the frame lives there; a `laneDone` follows the elaborated end.
-Untried. Settled by bodies through the share, the frame's concat and the
-take, as `LaneEnd` runs them forward.
-
-Members: `done-end`, `body-done`, `lane-bd←`.
-
 #### THE LANE THROUGH `laneˢ`
 
 Every joiner's lane corresponds to the lane `laneˢ` shows under its

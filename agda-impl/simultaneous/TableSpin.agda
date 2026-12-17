@@ -90,8 +90,8 @@ module SpinTab {A : Set} (p p* : Pos) where
       row→′ x _ with sp→ x
       ... | i , lt , refl , refl = inj₁ ((skip , subst (λ z → TR (Q N) z skip) (sym (φ-ix {N} i)) (sp← lt) , m-ss {A}) , (λ ()))
 
-      pin→′ : ∀ {k r} → TR (P N) k (pin r) → Live (TR (P N)) k → Corr.PinAt (corr′ N) k r
-      pin→′ x _ with sp→ x
+      pin→′ : ∀ {k r} → TR (P N) k (pin r) → Corr.PinAt (corr′ N) k r
+      pin→′ x with sp→ x
       ... | _ , _ , _ , ()
 
       shown←′ : ∀ {l e′} → TR (Q N) l e′ → Shown (One valuesOf) e′

@@ -8,6 +8,7 @@ import Data.List as L
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe using (Maybe; nothing; just)
 open import Data.Nat using (ℕ)
+open import Data.Bool using (T)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥-elim)
@@ -17,7 +18,8 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; mergeᶠ)
-open import denotation.Position using (Pos; root; _≟ᵖ_; _≟ⁱ_; ix; sub; _⊕_)
+open import denotation.Position using (Pos; root; _≟ᵖ_; _≟ⁱ_; ix; sub; _⊕_; inside)
+open import denotation.Laws.Worlds using (InvAt; inside-⊑)
 open import Relation.Nullary using (yes; no; Dec)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Unpinned; Work; pin; _≼_; _≺_; Ev; out; skip; end; module Joining)
@@ -31,7 +33,7 @@ open import simultaneous.TableKit using (TR; m-ss; m-ee; ends) renaming (M to Ma
 open import simultaneous.Attribution using (One; Shown; Live)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.TableEnv using (Ren; Tab; Admits; EnvR; lw; lw*; Linked; Aligned; maps; inst-ˡ)
+open import simultaneous.TableEnv using (Ren; Tab; tab-at; Admits; EnvR; lw; lw*; Linked; Aligned; maps; inst-ˡ)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
 open import denotation.Up using (up)
@@ -104,9 +106,9 @@ in-inst? k₀ k end with instantOf k ≟ⁱ instantOf k₀
 -- is placed in the merge's by the least merge row of that instant
 -- (`place-lead`, over `least-tr`).
 --
--- A lane's row past the lane's end is a pin the lane's correspondence
--- does not place, the lane no longer live there; the merge, still live,
--- places it (`pin-past-end`, `place-past-end`).
+-- A lane's row past the lane's end is placed by the lane's own
+-- correspondence, whose pins hold past its end; an elaborated lane row
+-- past the lane's end shares its instant with that end (`place-past-end`).
 module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
@@ -118,14 +120,6 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     open LC.Over Os Ls Lc using (lane-corr)
     open PartsOrd Os Ls Lc al lk public
     open Imaged done-src done-lane
-
-
-    -- A LANE PAST ITS END, the merge still live there.
-    postulate
-      pin-past-end : ∀ N {q a k r c} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k (pin r) → (q ⊕ [ ix 1 ]) ≺ k
-                   → LM a (q ⊕ [ ix 1 ]) N c end → c ≺ k → Live (TR (Pd (mergeᶠ nothing) N)) k → MPinAt N k r
-      place-past-end : ∀ N {q a m e* c} (xo : oM N q (out a)) → LM* a (st* N q) N m e* → LM* a (st* N q) N c end → c ≺ m
-                     → Live (TR (Q′ N)) m → MPlace N m
 
     ----------------------------------------------------------------------
     -- THE FIELDS.  Each splits its row's join by pattern, never by a
@@ -215,24 +209,14 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     pin-at N xo y ly ((l , p′ , y* , pu , bd) , h) =
       (l , p′ , lane-row* N xo y* tt , lane-put← xo y ly pu , pin-bound N xo y ly y* pu bd) , homed-lane N xo y ly h
 
-    pin-live : ∀ N {q a k r} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k (pin r) → (q ⊕ [ ix 1 ]) ≺ k
-             → Live (TR (Pd (mergeᶠ nothing) N)) k → Live (LM a (q ⊕ [ ix 1 ]) N) k ⊎ (Σ Pos λ c → LM a (q ⊕ [ ix 1 ]) N c end × c ≺ k)
-             → MPinAt N k r
-    pin-live N xo y ly lv (inj₁ lv′)           = pin-at N xo y ly (Corr.pin→ (lane-corr (RC N xo)) y lv′)
-    pin-live N xo y ly lv (inj₂ (c , yc , ck)) = pin-past-end N xo y ly yc ck lv
+    pin-j : ∀ N {k r} → TR (Pd (mergeᶠ nothing) N) k (pin r) → MJ.Jc N k (pin r) → MPinAt N k r
+    pin-j N x (Joining.opin x₀)                = ⊥-elim (no-opin x x₀)
+    pin-j N x (Joining.lane xo _ (y , ly) _ _) = pin-at N xo y ly (Corr.pin→ (lane-corr (RC N xo)) y)
+    pin-j N x (Joining.left xo _ (y , ly) _ _) = pin-at N xo y ly (Corr.pin→ (lane-corr (RC N xo)) y)
+    pin-j N x (Joining.run () _)
 
-    pin-lane : ∀ N {q a k r} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k (pin r) → (q ⊕ [ ix 1 ]) ≺ k
-             → Live (TR (Pd (mergeᶠ nothing) N)) k → MPinAt N k r
-    pin-lane N {k = k} xo y ly lv = pin-live N xo y ly lv (live? (LaneRec.tab (RC N xo)) k)
-
-    pin-j : ∀ N {k r} → TR (Pd (mergeᶠ nothing) N) k (pin r) → Live (TR (Pd (mergeᶠ nothing) N)) k → MJ.Jc N k (pin r) → MPinAt N k r
-    pin-j N x lv (Joining.opin x₀)                = ⊥-elim (no-opin x x₀)
-    pin-j N x lv (Joining.lane xo _ (y , ly) _ _) = pin-lane N xo y ly lv
-    pin-j N x lv (Joining.left xo _ (y , ly) _ _) = pin-lane N xo y ly lv
-    pin-j N x lv (Joining.run () _)
-
-    pin→′ : ∀ N {k r} → TR (Pd (mergeᶠ nothing) N) k (pin r) → Live (TR (Pd (mergeᶠ nothing) N)) k → MPinAt N k r
-    pin→′ N x lv = pin-j N x lv (j→ x)
+    pin→′ : ∀ N {k r} → TR (Pd (mergeᶠ nothing) N) k (pin r) → MPinAt N k r
+    pin→′ N x = pin-j N x (j→ x)
 
     put-pair : ∀ N {k l k′ e′} → TR (Pd (mergeᶠ nothing) N) k skip → Put′ N k l → TR (Pd (mergeᶠ nothing) N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′
              → Pair N k k′ skip e′ → l ≼ φ′ N k′
@@ -430,10 +414,37 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     place-in N {m = m} xo y*′ (inj₂ (k , e , yk , un , nl , im , inj₂ _ , ie)) = place-lead N {m = m} xo yk (lane-past N xo yk) un nl im ie
     place-in N {m = m} xo y*′ (inj₂ (k , e , yk , un , nl , im , inj₁ le , ie)) = place-row N {m = m} xo yk le ie (lane-merge N xo yk un nl im)
 
+    -- An elaborated lane row past the elaborated lane's end lies in the
+    -- end's burst (`InvAt.burst`), so in its instant: placed by the plain
+    -- end whose image the end is.
+    place-past-end : ∀ N {q a m e* c} (xo : oM N q (out a)) → LM* a (st* N q) N m e* → LM* a (st* N q) N c end → c ≺ m → MPlace N m
+    place-past-end N {q} {a} {m} {c = c} xo y*′ yc cm =
+      place-in N {m = m} xo y*′ (inj₂ (k , e , x , un , nl , (end , subst (λ z → LM* a (st* N q) N z end) eq yc , mt)
+                                     , inj₁ (subst (_≼ m) eq (≺→≼ {c} {m} cm)) , subst (λ z → instantOf z ≡ instantOf m) eq ie))
+      where
+        sh = Corr.shown← (lane-corr (RC N xo)) yc tt
+        k : Pos
+        k = proj₁ sh
+        e : Ev B
+        e = proj₁ (proj₂ sh)
+        eq : c ≡ lφ (RC N xo) k
+        eq = proj₁ (proj₂ (proj₂ sh))
+        x = proj₁ (proj₂ (proj₂ (proj₂ sh)))
+        un = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ sh))))
+        nl = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ sh)))))
+        mt = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ sh)))))
+        bu = InvAt.burst (tab-at n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) uρ*c Dc (LaneRec.adm* (RC N xo)) N) yc y*′ cm
+        w : Pos
+        w = proj₁ bu
+        under : ∀ {z} → T (inside w z) → instantOf z ≡ instantOf w
+        under {z} h = trans (cong instantOf (proj₂ (inside-⊑ w z h))) (inst-⊕ w (proj₁ (inside-⊑ w z h)))
+        ie : instantOf c ≡ instantOf m
+        ie = trans (under (proj₁ (proj₂ (proj₂ bu)))) (sym (under (proj₂ (proj₂ (proj₂ bu)))))
+
     place-live : ∀ N {q a m e*} (xo : oM N q (out a)) → LM* a (st* N q) N m e* → Live (TR (Q′ N)) m
                → Live (LM* a (st* N q) N) m ⊎ (Σ Pos λ c → LM* a (st* N q) N c end × c ≺ m) → MPlace N m
     place-live N xo y*′ lv (inj₁ lv′)           = place-in N xo y*′ (Corr.place (lane-corr (RC N xo)) y*′ lv′)
-    place-live N xo y*′ lv (inj₂ (c , yc , cm)) = place-past-end N xo y*′ yc cm lv
+    place-live N xo y*′ lv (inj₂ (c , yc , cm)) = place-past-end N xo y*′ yc cm
 
     place-of : ∀ N {m e*} → Live (TR (Q′ N)) m → LaneOf N m e* → MPlace N m
     place-of N {m} lv (q , a , xo , y*′) = place-live N xo y*′ lv (live? (Tab n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c (st* N q) N) m)

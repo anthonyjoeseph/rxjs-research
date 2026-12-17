@@ -230,10 +230,10 @@ module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : �
                    × (∀ {k₀ b} → TR (P′ N) k₀ (out b) → φ′ N k₀ ≺ p′ → k₀ ≺ r))
                × Homed′ N k
 
-  pin→′ : ∀ N {k r} → TR (P′ N) k (pin r) → Live (TR (P′ N)) k → PinAt′ N k r
-  pin→′ N x lv with tr-g→ g (P N) x
+  pin→′ : ∀ N {k r} → TR (P′ N) k (pin r) → PinAt′ N k r
+  pin→′ N x with tr-g→ g (P N) x
   ... | inj₁ (_ , ())
-  ... | inj₂ x₀ with Corr.pin→ (R.corr N) x₀ (λ xc → lv (tr-g← g (P N) xc))
+  ... | inj₂ x₀ with Corr.pin→ (R.corr N) x₀
   ...   | (l , p′ , y , pl , past) , h = (l , p′ , tr-g← g* (Q N) y , (R.after x₀ , pl) , past′) , homed→ h
     where
       past′ : ∀ {k₀ b} → TR (P′ N) k₀ (out b) → φ′ N k₀ ≺ p′ → k₀ ≺ _

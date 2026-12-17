@@ -538,11 +538,42 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           ... | inj₁ k≺c = ≺-absurd {Rel.φ R′ N′ c} {Rel.φ R′ N′ k} lt′ (Corr.mono C y xc un unc nl nlc k≺c)
           ... | inj₂ eq  = ≺-irrefl {Rel.φ R′ N′ c} (subst (λ w → Rel.φ R′ N′ c ≺ Rel.φ R′ N′ w) eq lt′)
 
+      -- A lane's put of a row its lane is live at precedes its lane's
+      -- elaborated end: the end is the plain end's image (`Corr.shown←`),
+      -- after the row, a skip or a pin put no later than a later row's
+      -- image.
+      lane-put-end : ∀ {N′ q a k e l′ E} (xo′ : oM N′ q (out a)) → LM a (q ⊕ [ ix 1 ]) N′ k e
+                   → (∀ {c} → LM a (q ⊕ [ ix 1 ]) N′ c end → k ≼ c) → endAt (LaneRec.tab (RC N′ xo′)) k ≡ false
+                   → (e ≡ skip ⊎ Σ Pos λ r → e ≡ pin r) → Rel.Put (Out.rel (LaneRec.lane (RC N′ xo′))) N′ k l′
+                   → TR (Tab* n ρι⁴ (f a) (λ N″ → trig (st* N′ q) N″ ∷ ρ*c N″) (laneX (st* N′ q)) N′) E end → l′ ≼ E
+      lane-put-end {N′} {q} {a} {k} {e} {l′} {E} xo′ y lv ne sp P′ yE = subst (l′ ≼_) (sym Ec) (go (≼-split {k} {c} (lv xe)))
+        where
+          R′ = Out.rel (LaneRec.lane (RC N′ xo′))
+          C = Rel.corr R′ N′
+          sh = Corr.shown← C yE tt
+          c : Pos
+          c = proj₁ sh
+          Ec : E ≡ Rel.φ R′ N′ c
+          Ec = proj₁ (proj₂ (proj₂ sh))
+          xc = proj₁ (proj₂ (proj₂ (proj₂ sh)))
+          unc = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ sh))))
+          nlc = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ sh)))))
+          mc = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ sh)))))
+          xe : LM a (q ⊕ [ ix 1 ]) N′ c end
+          xe = subst (LM a (q ⊕ [ ix 1 ]) N′ c) (ends unc mc) xc
+          bef : ∀ {e₁} → LM a (q ⊕ [ ix 1 ]) N′ k e₁ → (e₁ ≡ skip ⊎ Σ Pos λ r → e₁ ≡ pin r) → k ≺ c → l′ ≼ Rel.φ R′ N′ c
+          bef y₁ (inj₁ refl)       kc = Corr.put-before C y₁ P′ xc unc nlc kc
+          bef y₁ (inj₂ (_ , refl)) kc = Corr.pin-before C y₁ P′ xc unc nlc kc
+          go : k ≺ c ⊎ k ≡ c → l′ ≼ Rel.φ R′ N′ c
+          go (inj₁ kc)   = bef y sp kc
+          go (inj₂ refl) = ⊥-elim (subst T (trans (sym (endAt-I (LaneRec.tab (RC N′ xo′)) xe)) ne) tt)
+
       postulate
-        -- a lane's put precedes its lane's elaborated end
-        lane-put-end : ∀ {N′ q a k e l′ E} (xo′ : oM N′ q (out a)) → LM a (q ⊕ [ ix 1 ]) N′ k e → (q ⊕ [ ix 1 ]) ≺ k
-                     → Rel.Put (Out.rel (LaneRec.lane (RC N′ xo′))) N′ k l′
-                     → TR (Tab* n ρι⁴ (f a) (λ N″ → trig (st* N′ q) N″ ∷ ρ*c N″) (laneX (st* N′ q)) N′) E end → l′ ≼ E
+        -- A lane's pin past its lane's end settles where its placement
+        -- does.
+        lane-pin-pull : ∀ {N N′ q a k e₀ l c} → N ≤ N′ → oM N′ q (out a) → LM a (q ⊕ [ ix 1 ]) N′ k e₀ → (q ⊕ [ ix 1 ]) ≺ k
+                      → LM a (q ⊕ [ ix 1 ]) N′ c end → c ≺ k → Put′ N′ k l → CQ N l
+                      → Σ (oM N q (out a)) λ xo → LM a (q ⊕ [ ix 1 ]) N k e₀ × Put′ N k l
 
       -- A POINT BEFORE THE MERGE'S ELABORATED HANGS, AND BEFORE ITS LANE'S
       -- END IN A DEEPER CUT, LIES BEFORE ITS ELABORATED LANE'S.  A lane
@@ -591,10 +622,10 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       -- (`rel-pull`); the lane's row settles by its lane's record
       -- (`rel-put-pull`), placed alike in the shallower cut's lane
       -- (`lane-same`).
-      lane-put-pull : ∀ {N N′ q a k e₀ l} → N ≤ N′ → oM N′ q (out a) → LM a (q ⊕ [ ix 1 ]) N′ k e₀ → (q ⊕ [ ix 1 ]) ≺ k
-                    → Put′ N′ k l → CQ N l
-                    → Σ (oM N q (out a)) λ xo → LM a (q ⊕ [ ix 1 ]) N k e₀ × Put′ N k l
-      lane-put-pull {N} {N′} {q} {a} {k} {e₀} {l} le xo′ y′ ly pl cl* = xo , y , lane-put← xo y ly lp
+      lane-live-pull : ∀ {N N′ q a k e₀ l} → N ≤ N′ → (xo′ : oM N′ q (out a)) → LM a (q ⊕ [ ix 1 ]) N′ k e₀ → (q ⊕ [ ix 1 ]) ≺ k
+                     → (∀ {c} → LM a (q ⊕ [ ix 1 ]) N′ c end → k ≼ c) → Put′ N′ k l → CQ N l
+                     → Σ (oM N q (out a)) λ xo → LM a (q ⊕ [ ix 1 ]) N k e₀ × Put′ N k l
+      lane-live-pull {N} {N′} {q} {a} {k} {e₀} {l} le xo′ y′ ly lv pl cl* = xo , y , lane-put← xo y ly lp
         where
           lp′ = lane-put→ xo′ y′ ly pl
           l′ : Pos
@@ -617,17 +648,32 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           xo = proj₁ pr
           st≡ : st* N q ≡ st* N′ q
           st≡ = cong (λ w → (w ⊕ˡ (sub c₁ ∷ ix 1 ∷ ix 0 ∷ [])) ⊕ [ ix 1 ]) (proj₁ (proj₂ (proj₂ pr)))
-          pp = rel-put-pull (Out.rel (LaneRec.lane (RC N′ xo′))) le y′ P′ (lane-clear* {z = l′} le xo xo′ st≡ cl′ (λ yE → lane-put-end xo′ y′ ly P′ yE))
+          ne′ = proj₁ (proj₂ lp′)
+          sp′ = proj₂ (proj₂ lp′)
+          pp = rel-put-pull (Out.rel (LaneRec.lane (RC N′ xo′))) le y′ P′ (lane-clear* {z = l′} le xo xo′ st≡ cl′ (λ yE → lane-put-end xo′ y′ lv ne′ (sp′ y′) P′ yE))
           y : LM a (q ⊕ [ ix 1 ]) N k e₀
           y = proj₁ pp
           lp : lPut (RC N xo) k l
           lp = (l′ , Same.put→ (lane-same xo xo′ st≡ N k) (proj₁ (proj₂ pp))
                    , subst (λ u → laneX u ≼ l′ × (l ≡ l′ ⊕ [ sub (readerR u) ] ⊎ l ≡ l′ ⊕ [ ix 0 ])) (sym st≡) (bnd , fm))
-             , trans (end-same le xo′ (proj₂ (proj₂ pp))) (proj₂ lp′)
+             , trans (end-same le xo′ (proj₂ (proj₂ pp))) ne′
+             , λ x → sp′ (subst (LM a (q ⊕ [ ix 1 ]) N′ k) (sym (InvAt.func (tab-at n (f a) uρ (lw env) (LaneRec.adm (RC N xo)) N) x y)) y′)
+
+      -- A lane's placed row settles where its placement does: where its
+      -- lane is live, as `lane-live-pull`; past its lane's end, as a pin.
+      lane-put-pull : ∀ {N N′ q a k e₀ l} → N ≤ N′ → oM N′ q (out a) → LM a (q ⊕ [ ix 1 ]) N′ k e₀ → (q ⊕ [ ix 1 ]) ≺ k
+                    → Put′ N′ k l → CQ N l
+                    → Σ (oM N q (out a)) λ xo → LM a (q ⊕ [ ix 1 ]) N k e₀ × Put′ N k l
+      lane-put-pull {N} {N′} {q} {a} {k} {e₀} {l} le xo′ y′ ly pl cl* = by (live? (LaneRec.tab (RC N′ xo′)) k)
+        where
+          by : (∀ {c} → LM a (q ⊕ [ ix 1 ]) N′ c end → k ≼ c) ⊎ (Σ Pos λ c → LM a (q ⊕ [ ix 1 ]) N′ c end × c ≺ k)
+             → Σ (oM N q (out a)) λ xo → LM a (q ⊕ [ ix 1 ]) N k e₀ × Put′ N k l
+          by (inj₁ lv)           = lane-live-pull le xo′ y′ ly lv pl cl*
+          by (inj₂ (c , yc , ck)) = lane-pin-pull le xo′ y′ ly yc ck pl cl*
 
       -- No lane's end is placed.
       end-put : ∀ {N q a c l} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N c end → (q ⊕ [ ix 1 ]) ≺ c → Put′ N c l → ⊥
-      end-put {N} xo y ly pl = subst T (trans (sym (endAt-I (LaneRec.tab (RC N xo)) y)) (proj₂ (lane-put→ xo y ly pl))) tt
+      end-put {N} xo y ly pl = subst T (trans (sym (endAt-I (LaneRec.tab (RC N xo)) y)) (proj₁ (proj₂ (lane-put→ xo y ly pl)))) tt
 
       -- A lane's row settles where its value has: by its lane's record
       -- (`rel-pull`), the shallower cut's lane being the same lane's

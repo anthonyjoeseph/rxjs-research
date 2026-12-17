@@ -12,19 +12,23 @@
 module simultaneous.LaneBd where
 
 open import Data.Bool using (Bool; true; false; T; not)
+open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using ([]; _∷_; [_])
-open import Data.List.Relation.Unary.All using (All)
+open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.Maybe using (nothing; just)
-open import Data.Nat using (ℕ; _≤_)
+open import Data.Nat using (ℕ; _+_; _≤_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit using (⊤)
-open import Relation.Nullary using (¬_)
+open import Data.Sum using (inj₁; inj₂)
+open import Data.Unit using (⊤; tt)
+open import Relation.Binary.PropositionalEquality using (refl; subst)
+open import Relation.Nullary using (¬_; yes; no)
 
 open import Tree using (Obs; mergeᶠ; empty; of; flatMap)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
+open import denotation.Position using (Pos; root; _≟ᵖ_; inside; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; out; end; _≺_; _≼_; module TakeWhile)
-open import denotation.Laws.Modulus using (≺-trans; ≼-refl; ≼-≺-≺; ≺-≼-≺; upto)
+open import denotation.EmissionSet using (EmissionSet; out; end; at-out; _≺_; _≼_; module TakeWhile)
+open import denotation.Laws.Modulus using (≺-trans; ≺-absurd; ≼-refl; ≼-≺-≺; ≺-≼-≺; upto)
+open import denotation.Laws.Worlds using (_⊑_; W⁼; Hots; here; inW; step; plain-ix; world-after; inside-⊑)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; Part; lanePart; burstPart; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
@@ -32,11 +36,18 @@ open import simultaneous.TableCorr using (keys; in-keys)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TableTake using (failed?)
 open import simultaneous.TakeKit using (Run; module Take)
-open import simultaneous.Horizon using (Tag; free; held; module Cuts; module TakeClear)
-open import simultaneous.HorizonTree using (bd; Cut; bodyρ; bodyU)
-open import simultaneous.TreeBounded using (tree-bounded)
-open import simultaneous.TableEnv using (Ren; Tab; Tab*; EnvR; lw; lw*; Admits; dbd; tab-func; tab-flat; pin-ok)
-open import simultaneous.LaneEndSched using (laneL; laneX)
+open import simultaneous.Horizon using (Tag; free; held; module Cuts; module TakeClear; module ConnBd)
+open import simultaneous.HorizonJoin using (module JoinBd)
+open import simultaneous.HorizonTree using (BdEnv; _∷ᵇ_; bd; Cut; bodyρ; bodyU)
+open import simultaneous.Placed using (module Placing)
+open import simultaneous.TreeBounded using (tree-bounded; tree-placed; env-lead)
+open import simultaneous.TableEnv using (Ren; Tab; Tab*; EnvR; lw; lw*; Admits; DenOf; den; den-ex; unended; den-cons; admits-ix; dbd; SameBd; sameBd; _⊕ˡ_; tab-func; tab-flat; pin-ok)
+open import simultaneous.TableRows using (⊕ˡ-⊕; part-≺)
+open import simultaneous.LaneEndSched using (laneL; laneX; raw-in; tr-in)
+open import simultaneous.LaneEnd using (toRow; fromRow; module Lane)
+open import simultaneous.ElabUndone using (Undone; elab-undone)
+open import denotation.Laws.Cut using (capprox)
+open import simultaneous.ShareCut using (tr-out; module ShareCut)
 open import simultaneous.TableFlat using (module Flat)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; laneˢ; laneSrc; shareˢ; counted; framed; undone)
@@ -48,7 +59,7 @@ module LaneBd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Src; Lanes; LanesCoh; module Parts; ρ*c; uρ*c; Dc; ρι⁴)
 
   module Over (Os : Src) (Ls : Lanes) (Lc : LanesCoh Ls) where
-    open Parts Os Ls Lc using (trig; utrig; laneDen)
+    open Parts Os Ls Lc using (trig; utrig; laneDen; laneDen-pin; trigD; laneAdm)
 
     -- The lane of a value `a`, subscribed by `laneˢ` at `st`.
     module At (a : A) (st : Pos) (adm* : Admits Dc st) where
@@ -94,6 +105,12 @@ module LaneBd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       Al : ℕ → Pos → Set
       Al N w = ∀ {c′} → Body N c′ end → w ≺ c′
 
+      -- The elaborated lane sends no `laneDone`.
+      ux : ∀ N h → Undone (capprox (3 + N) n (elab ρι⁴ (f a)) (h ∷ den Dc N))
+      ux N h = elab-undone (3 + N) n ρι⁴ (f a) (h ∷ den Dc N) (λ i → unended env N i)
+
+      module LN (N : ℕ) = Lane n ρι⁴ (f a) uρ*c Dc st adm* N (ux N)
+
       module TB = Cuts.Bounded (tree-bounded n M ρ*c uρ*c Dc st adm*)
       module TC = TakeClear true undone (Cut n M ρ*c st) (bd n M ρ*c uρ*c (dbd Dc) st) TB.held-in
       module TK = Take {IE B} true undone
@@ -101,14 +118,81 @@ module LaneBd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       run : ∀ N → Run (Cut n M ρ*c st N)
       run N = record { func = tab-func n M uρ*c Dc adm* {N} ; flat = tab-flat n M uρ*c Dc adm* {N} ; pin-in = pin-ok (3 + N) n M st }
 
-      postulate
-        -- a `laneDone` follows the elaborated lane's end
-        done-end : ∀ {N w v} → Cut n M ρ*c st N w (out v) → T (not (undone v)) → Σ Pos λ e → ElabTab N e end × e ≺ w
-        -- the frame ends past a `laneDone`
-        body-done : ∀ {N c′} → Body N c′ end → Fl N c′
-        -- an elaborated boundary, kept where the frame is alive and no
-        -- `laneDone` precedes its hold
-        lane-bd← : ∀ {N b g} → ElabBd N b g → ¬ Fl N (tp g b) → Al N (tp g b) → bd n (laneˢ x) ρ*c uρ*c (dbd Dc) st N b g
+      -- A `laneDone` follows the elaborated lane's end.
+      done-end : ∀ {N w v} → Cut n M ρ*c st N w (out v) → T (not (undone v)) → Σ Pos λ e → ElabTab N e end × e ≺ w
+      done-end {N} {w} {v} xw nu =
+        proj₁ r , tr-out (3 + N) n (elab ρι⁴ (f a)) (den-ex (den-cons (trigD st adm*)) N) (utrig st N) (laneX st) (proj₁ (proj₂ r)) , proj₂ (proj₂ r)
+        where
+          r = LN.done-back N (toRow (3 + N) n M (den Dc N) st w (out v) (tr-in (3 + N) n M (den-ex Dc N) (uρ*c N) st xw)) nu
+
+      -- The frame ends past a `laneDone`.
+      body-done : ∀ {N c′} → Body N c′ end → Fl N c′
+      body-done {N} {c′} x with failed? true undone (Tab n M ρ*c st N) c′
+      ... | yes fl = fl
+      ... | no nf  = ⊥-elim (LN.body-done N x λ { (V , a′ , r , nu , Vc) →
+                       nf (V , a′ , tr-out (3 + N) n M (den-ex Dc N) (uρ*c N) st (fromRow (3 + N) n M (den Dc N) st V (out a′) r) , nu , Vc) })
+
+      -- The elaborated lane's boundaries, its trigger's named outright.
+      Fe : BdEnv (⊤ ∷ IE B ∷ IE A ∷ ⊤ ∷ Δ) → ℕ → Pos → Tag → Set
+      Fe β = bd n (elab ρι⁴ (f a)) (λ N″ → trig st N″ ∷ ρ*c N″) (utrig st) β (laneX st)
+
+      D′ : DenOf (λ N″ → trig st N″ ∷ ρ*c N″)
+      D′ = den-cons (trigD st adm*)
+
+      unpin : ∀ {N b g} → ElabBd N b g → Fe (dbd D′) N b g
+      unpin y = SameBd.from (laneDen-pin st adm* {Bx = Fe (dbd D′)} Fe (sameBd (λ z → z) (λ z → z))) y
+
+      aL : Admits Dc c₀
+      aL = admits-ix Dc 1 (admits-ix Dc 0 adm*)
+
+      -- The share's source, under the frame's connect.
+      S′ : Pos
+      S′ = (c₀ ⊕ [ ix 0 ]) ⊕ [ ix 1 ]
+
+      -- Everything under the share's source precedes the elaborated lane.
+      in-S : ∀ {b} → S′ ⊑ b → b ≺ laneX st
+      in-S (ys , refl) =
+        subst (_≺ laneX st) (⊕ˡ-⊕ S′ ys)
+          (part-≺ c₀ {ix 0} {ix 1} (ix 1 ∷ ys) (last ∷ sub (st ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ []) refl)
+
+      vS : ∀ {N} → W⁼ (Hots (den Dc N)) st S′
+      vS = inW (step (inW (step (inW (step (inW (step here plain-ix)) plain-ix)) plain-ix)) plain-ix)
+
+      -- No elaborated boundary lies under the share's source: its own
+      -- follow the lane, its scope's are led by no reader of `laneˢ`.
+      out-S : ∀ {N b g} → ElabBd N b g → S′ ⊑ b → ⊥
+      out-S {N} y le with tree-placed n (elab ρι⁴ (f a)) (λ N″ → trig st N″ ∷ ρ*c N″) (utrig st) D′ (laneX st) (laneAdm st adm*) (unpin y)
+      ... | inj₁ own         = ≺-absurd {laneX st} {_} (world-after (Placing.Own.world own) (Placing.Own.real own)) (in-S le)
+      ... | inj₂ (inj₁ ())
+      ... | inj₂ (inj₂ env)  = env-lead ρ*c uρ*c Dc adm* env vS le
+
+      nT : ∀ {v} → (T v → ⊥) → T (not v)
+      nT {true}  h = h tt
+      nT {false} _ = tt
+
+      -- The frame's connects: kept past the share's burst while the
+      -- frame lives.
+      conn : ∀ {N b g} → bd n Sh ρ₁ u₁ (bd n (empty {A = ⊤}) ρ*c uρ*c (dbd Dc) (c₀ ⊕ [ ix 1 ]) ∷ᵇ dbd Dc) S′ N b g
+           → T (not (inside S′ b)) → Al N (tp g b)
+           → bd n (shareˢ (x lanePart) (counted (framed lanePart))) ρ*c uρ*c (dbd Dc) c₀ N b g
+      conn {g = free}   y nin al = ConnBd.bodyB (ConnBd.echoB y nin al)
+      conn {g = held q} y nin al = ConnBd.bodyB (ConnBd.keptB y nin al)
+
+      -- The lane part, the merge's first value.
+      oq : ∀ N → Cut n (of (lanePart ∷ burstPart ∷ [])) ρ*c st N (st ⊕ [ ix 0 ]) (out lanePart)
+      oq N = tr-out (3 + N) n (of (lanePart ∷ burstPart ∷ [])) (den-ex Dc N) (uρ*c N) st
+               (raw-in (3 + N) n (of (lanePart ∷ burstPart ∷ [])) tt (den-ex Dc N) (uρ*c N) st at-out)
+
+      merge : ∀ {N b g} → bd n (shareˢ (x lanePart) (counted (framed lanePart))) ρ*c uρ*c (dbd Dc) c₀ N b g
+            → bd n M ρ*c uρ*c (dbd Dc) st N b g
+      merge {N} {g = free}   y = JoinBd.laneB (oq N) tt y (λ ())
+      merge {N} {g = held r} y = JoinBd.laneH (oq N) tt y (λ ())
+
+      -- AN ELABORATED BOUNDARY, KEPT where the frame is alive and no
+      -- `laneDone` precedes its hold.
+      lane-bd← : ∀ {N b g} → ElabBd N b g → ¬ Fl N (tp g b) → Al N (tp g b) → bd n (laneˢ x) ρ*c uρ*c (dbd Dc) st N b g
+      lane-bd← {N} {b} {free}   y nf al = merge (conn (ShareCut.share-bd← n (x lanePart) refl uρ*c Dc c₀ aL N (unpin y)) (nT (λ ins → out-S y (inside-⊑ S′ b ins))) al) , nf
+      lane-bd← {N} {b} {held q} y nf al = merge (conn (ShareCut.share-bd← n (x lanePart) refl uρ*c Dc c₀ aL N (unpin y)) (nT (λ ins → out-S y (inside-⊑ S′ b ins))) al) , nf
 
       -- A failure before a point where the take is clear: past an
       -- elaborated end in any deeper cut.  The first failure is clear in

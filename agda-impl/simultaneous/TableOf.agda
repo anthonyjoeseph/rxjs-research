@@ -155,7 +155,7 @@ module OfTab {A : Set} (xs : List A) (v : A → IE A) (vals : ∀ x → valuesOf
   corr′ N = record
     { row→ = λ { {e = e} (_ , refl , m) _ → inj₁ ((ev v e , (_ , refl , fwd 0 xs m) , m-v e) , (λ ())) }
     ; late-put = λ ()
-    ; pin→ = λ { (_ , refl , m) _ → ⊥-elim (no-pin p 0 xs m) }
+    ; pin→ = λ { (_ , refl , m) → ⊥-elim (no-pin p 0 xs m) }
     ; put-before = λ _ ()
     ; pin-before = λ _ ()
     ; shown← = shown←′

@@ -277,7 +277,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     -- A row its lane puts is no end of the lane's.
     lane-at : ∀ {N q a k e₀ e l} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e₀ → (¬ e₀ ≡ end → e₀ ≡ e) → lPut (RC N xo) k l
             → LM a (q ⊕ [ ix 1 ]) N k e
-    lane-at {N} {k = k} {end}   xo y ee (_ , ef) = ⊥-elim (subst T (trans (sym (endAt-I (LaneRec.tab (RC N xo)) y)) ef) tt)
+    lane-at {N} {k = k} {end}   xo y ee (_ , ef , _) = ⊥-elim (subst T (trans (sym (endAt-I (LaneRec.tab (RC N xo)) y)) ef) tt)
     lane-at {N} {k = k} {out _} xo y ee _        = subst (TR (LaneRec.tab (RC N xo)) k) (ee (λ ())) y
     lane-at {N} {k = k} {skip}  xo y ee _        = subst (TR (LaneRec.tab (RC N xo)) k) (ee (λ ())) y
     lane-at {N} {k = k} {pin _} xo y ee _        = subst (TR (LaneRec.tab (RC N xo)) k) (ee (λ ())) y
