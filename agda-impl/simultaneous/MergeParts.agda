@@ -334,9 +334,15 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       where i = proj₁ (proj₂ (twin-x N x x′ un un′ nl nl′ ap))
 
     -- A lane's put, the lane's own read one label down.
+    -- Its landing a row of the elaborated lane.
+    lput-xr : ∀ {N} {R : LaneRec N} {k l} → lPut R k l
+            → Σ Pos λ l′ → Rel.Put (Out.rel (LaneRec.lane R)) N k l′ × Σ _ (TR (LaneRec.tab* R) l′) × Σ Label λ x → l ≡ l′ ⊕ [ x ]
+    lput-xr ((l′ , pu , _ , inj₁ e , r) , _) = l′ , pu , r , _ , e
+    lput-xr ((l′ , pu , _ , inj₂ e , r) , _) = l′ , pu , r , _ , e
+
     lput-x : ∀ {N} {R : LaneRec N} {k l} → lPut R k l → Σ Pos λ l′ → Rel.Put (Out.rel (LaneRec.lane R)) N k l′ × Σ Label λ x → l ≡ l′ ⊕ [ x ]
-    lput-x ((l′ , pu , _ , inj₁ e) , _) = l′ , pu , _ , e
-    lput-x ((l′ , pu , _ , inj₂ e) , _) = l′ , pu , _ , e
+    lput-x {N} {R} {k} {l} pl = proj₁ w , proj₁ (proj₂ w) , proj₂ (proj₂ (proj₂ w))
+      where w = lput-xr {N} {R} {k} {l} pl
 
     ahead-put : ∀ {k l′ k′ w* x} → Ahead k l′ k′ w* → k ≺ k′ → (l′ ⊕ [ x ]) ≼ w*
     ahead-put {l′ = l′} {w* = w*} {x} (f , nu , _) lt = ≺→≼ {l′ ⊕ [ x ]} {w*} (ord-ext (x ∷ []) [] nu (f lt))

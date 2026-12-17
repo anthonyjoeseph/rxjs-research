@@ -30,14 +30,16 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 Each former owes `Rest`'s fair-pair fields: its images apart, its puts
 apart from later images, its rows and puts ordered against a pair fair
-to it, and fair to a subscription under one of its rows. A fair
+to it, and fair to a subscription under one of its rows, or to a pair
+under a shown row and its image. A fair
 placement is tied to a linked pair at or after it (`Tied`): untried
 whether every former's puts are. Untried for the hot reader and a
 connect's old body. Settled by bodies, or a reader row whose image lies
 over another's, or a put fair to a lane with no linked pair after it.
 
 Members: `rd-img-apart`, `rd-put-img`, `rd-twin`, `rd-put-ahead`,
-`rd-fair-below`, `rd-fair-apart`, `conn-old-below`, `conn-old-apart`.
+`rd-fair-below`, `rd-fair-apart`, `rd-fair-mark`, `conn-old-below`,
+`conn-old-apart`, `conn-old-mark`.
 
 #### A TAKE'S PINS PAST ITS FAILURE
 
@@ -57,15 +59,15 @@ the lane, its share keeping the pin or bursting at the subscription.
 
 Members: `lane-corr`, `lane-pin-fair`.
 
-#### THE PARTS AT THE TREE'S BOUNDARIES
+#### THE PARTS' LEADS
 
-The lanes under `laneˢ`, whose `Rel.Bd` is not yet pinned to the lane
-tree's `bd`; its pairs ordered against the pairs fair to it, as
-`Rest.bcorr-env` gives. A put skip of one part imaged over another
-part's boundary is untried. Settled by bodies over the parts' fields, or
-a put skip of a lane imaged over the source's elaborated boundary.
+A part's `Leads` cut imaged into the merge: clear at the least merge row
+of the instant needs a row of another part ordered against the part's
+boundary. Untried past the case the part's image lies at or before the
+cut. Settled by bodies over the parts' lead-clear, or a merge row of
+another part between the image and the cut.
 
-Members: `mg-lane-bcorr`, `mg-put-off*`, `mg-outer-lead`, `mg-lane-lead`.
+Members: `mg-outer-lead`, `mg-lane-lead`.
 
 #### THE PLACEMENTS ORDERED BACK
 

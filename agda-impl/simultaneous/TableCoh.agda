@@ -157,13 +157,13 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     -- A lane's placement, alike.
     lput-x : ∀ {N y l} {R : P.LaneRec N} {R′ : P′.LaneRec N} → LaneX R R′ → P.lPut R y l → P′.lPut R′ y l
-    lput-x {y = y} {l} x ((l′ , pu , e) , ne , sp) =
-      (l′ , LaneX.put→ x y pu , via (LaneX.stE≡ x) e) , trans (cong (λ t → endAt t y) (sym (tab-x x))) ne
+    lput-x {N} {y} {l} x ((l′ , pu , e) , ne , sp) =
+      (l′ , LaneX.put→ x y pu , via (LaneX.a≡ x) (LaneX.stE≡ x) e) , trans (cong (λ t → endAt t y) (sym (tab-x x))) ne
       , λ {e′} x′ → sp (subst (λ t → TR t y e′) (sym (tab-x x)) x′)
       where
-        via : ∀ {u v} → u ≡ v → laneX u ≼ l′ × (l ≡ l′ ⊕ [ sub (readerR u) ] ⊎ l ≡ l′ ⊕ [ ix 0 ])
-            → laneX v ≼ l′ × (l ≡ l′ ⊕ [ sub (readerR v) ] ⊎ l ≡ l′ ⊕ [ ix 0 ])
-        via refl e′ = e′
+        via : ∀ {b c u v} → b ≡ c → u ≡ v → laneX u ≼ l′ × (l ≡ l′ ⊕ [ sub (readerR u) ] ⊎ l ≡ l′ ⊕ [ ix 0 ]) × Σ _ (TR (P.tabE b u N) l′)
+            → laneX v ≼ l′ × (l ≡ l′ ⊕ [ sub (readerR v) ] ⊎ l ≡ l′ ⊕ [ ix 0 ]) × Σ _ (TR (P′.tabE c v N) l′)
+        via refl refl e′ = e′
 
     LanesX′ : ∀ {N} → List (P.LaneRec N) → List (P′.LaneRec N) → Set₁
     LanesX′ = Pointwise LaneX

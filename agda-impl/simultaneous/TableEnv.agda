@@ -681,6 +681,10 @@ EnvCut {_ ∷ Γ} Ψ ρ N z z* =
 -- fair to it (`fair-apart`).  A join's lane subscribes under its
 -- source's value, so the source's other rows are fair to the lane, and
 -- one lane's to another's through it.
+--
+-- A PAIR UNDER ONE OF ITS SHOWN ROWS AND ITS IMAGE, linked and ordered
+-- against a subscription, is fair to it (`fair-mark`): a join's value
+-- marker against the lane the value starts.
 record Rest {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*}
             (R : Rel P Q p p*) : Set₁ where
   field
@@ -701,6 +705,8 @@ record Rest {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {P : ℕ → M
     fair-below : ∀ N {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Rel.Late R N y
                → Parts Ψ ρ R N (y ⊕ˡ (l ∷ ls)) (Rel.φ R N y ⊕ˡ (l* ∷ ls*)) (λ k → ¬ k ≡ y)
     fair-apart : ∀ N {w w*} → Fair Ψ ρ N p p* true w w* → Parts Ψ ρ R N w w* (λ _ → ⊤)
+    fair-mark  : ∀ N {y e u u* w w*} → TR (P N) y e → T (shownᵇ e) → ¬ Rel.Late R N y → y ⊑ u → Rel.φ R N y ⊑ u*
+               → Linked u u* → Twin u u* w w* → Fair Ψ ρ N w w* true u u*
 
 -- Two rows of a record, the one no prefix of the other.
 rel-pre : ∀ {A} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*} (R : Rel P Q p p*) {N y y′ e e′}

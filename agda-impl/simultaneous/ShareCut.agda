@@ -7,21 +7,22 @@
 module simultaneous.ShareCut where
 
 open import Data.Bool using (Bool; true; false)
-open import Data.Empty using (⊥-elim)
 open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ; _+_; s≤s; z≤n)
+open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Product using (_×_; _,_)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; cong)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; of)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; DenEnv; out; end; enter; at-out; on-out; _≺_; module Values; module Bounded)
-open import denotation.Laws.Modulus using (≺-irrefl; ≼-refl; ≺-≼-≺)
+open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≼-refl; ≺-≼-≺)
+open import denotation.Laws.Nth using (module Nths)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Cut using (capprox)
 import quickcheck.Tabled as Tb
@@ -32,7 +33,7 @@ open import simultaneous.Listing using (listC; listC-ok; listC-exact; UncutEnv)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.HorizonTree using (BdEnv; bd; Cut)
 open import simultaneous.HorizonJoin using (module CcJ; module JoinBd)
-open JoinBd using (laneB; laneH)
+open JoinBd using (outerB; laneB; laneH)
 open import simultaneous.Horizon using (free; held)
 open import simultaneous.ListTR using (ent)
 open import simultaneous.TableEnv using (DenOf; Admits; den-ex)
@@ -61,6 +62,7 @@ module ShareCut {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ 
 
   private
     module Bq = Bounded 1 (CcJ.fD 1 O Lc N) (O N)
+    open Nths (O N) using (nth-val; nth-inj)
 
     S0 S1 : Pos
     S0 = SS.S ⊕ [ ix 0 ]
@@ -115,7 +117,28 @@ module ShareCut {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ 
         nk (inj₁ (c′ , ec , lt)) = ≺-irrefl {SS.T′} (subst (_≺ SS.T′) (e₀-uniq ec) lt)
         nk (inj₂ ())
 
+    -- The child runs there only.
+    sub-at : ∀ {i q s′} → Bq.Sub i q s′ false → s′ ≡ SS.Xp
+    sub-at (nq , st) with os-val (o-in (nth-val nq))
+    ... | inj₁ (_ , ())
+    ... | inj₂ (refl , refl) with nth-inj nq nC₁
+    ...   | refl with st
+    ...     | Bq.room (s≤s ())
+    ...     | Bq.freed _ (inj₁ (c′ , ec , lt)) = ⊥-elim (≺-irrefl {SS.T′} (≺-trans {SS.T′} {S1} {SS.T′} (subst (_≺ S1) (e₀-uniq ec) lt) SS.S1-T))
+    ...     | Bq.freed _ (inj₂ ())
+    ...     | Bq.queued _ _ (inj₁ (c′ , ec , refl)) _ _ = cong (_⊕ [ ix 1 ]) (e₀-uniq ec)
+    ...     | Bq.queued _ _ (inj₂ ()) _ _
+
   -- THE CHILD'S BOUNDARIES ARE THE SHARE'S.
   share-bd← : ∀ {β : BdEnv (⊤ ∷ Θ)} {b g} → bd n (F false) SS.ℓ₁ SS.u₁ β SS.Xp N b g → bd n SS.Sh SS.ℓ₁ SS.u₁ β SS.S N b g
   share-bd← {g = free}   y = laneB o₁ (1 , false , nC₁) (1 , SS.Xp , sub-src , y) λ ()
   share-bd← {g = held r} y = laneH o₁ (1 , false , nC₁) (1 , SS.Xp , sub-src , y) λ ()
+
+  -- AND THE SHARE'S ARE THE CHILD'S, where the blocker hangs nowhere.
+  share-bd→ : ∀ {β : BdEnv (⊤ ∷ Θ)} {b g} → (∀ {q b′ g′} → bd n (F true) SS.ℓ₁ SS.u₁ β q N b′ g′ → ⊥)
+            → bd n SS.Sh SS.ℓ₁ SS.u₁ β SS.S N b g → bd n (F false) SS.ℓ₁ SS.u₁ β SS.Xp N b g
+  share-bd→ nb (outerB ())
+  share-bd→ nb (laneB {a = true} _ _ (_ , _ , _ , y) _) = ⊥-elim (nb y)
+  share-bd→ {β} {b} nb (laneB {a = false} _ _ (_ , _ , sb , y) _) = subst (λ z → bd n (F false) SS.ℓ₁ SS.u₁ β z N b free) (sub-at sb) y
+  share-bd→ nb (laneH {a = true} _ _ (_ , _ , _ , y) _) = ⊥-elim (nb y)
+  share-bd→ {β} {b} nb (laneH {a = false} {r = r} _ _ (_ , _ , sb , y) _) = subst (λ z → bd n (F false) SS.ℓ₁ SS.u₁ β z N b (held r)) (sub-at sb) y

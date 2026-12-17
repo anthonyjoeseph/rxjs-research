@@ -212,6 +212,18 @@ opaque
 Every listing an environment holds, opaque. Restating at one module, `INLINE`, a shared
 application: no help. Measured: `rel′` 15.7 s → 0.2 s, `merge-core` 16.9 s → 0.5 s.
 
+### An unsigned `where` tuple guesses its Σ family
+
+```agda
+… (b o) …   where o = (e , y , un , nl)   -- y : TR (Cut … q′) k e, b wants TR (LaneRec.tab R)
+                                          -- family inferred from y, then met against the record's: heap exhausted
+```
+```agda
+where o : Own (TR (LaneRec.tab R)) (Rel.Late RL N) k ; o = e , y , un , nl
+```
+The signature checks each component against the consumer's spelling; nothing is re-guessed.
+Measured: past 12 GB → the whole module in 47 s.
+
 ### Re-spelling a renaming argument
 
 ```agda
