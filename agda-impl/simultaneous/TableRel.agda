@@ -61,7 +61,7 @@ open import simultaneous.TableEnv
   shownᵇ; Alike; alike; cut; cut-put; alike-l; alike-r; linked-l; linked-r; Maps; Aligned;
   aligned-⊕; Rest; Out; out; SameBd; sameBd; same-bd; HotR; EnvR; envR; EnvEq; CohAt; maps; lw; lw*;
   hot; hot-coh; EnvCut; Full; Coh; Admits; DenOf; dbd; admits-step; admits-wk; tab-func;
-  tab-flat; Fair; fair-wk; Parts; _⊕ˡ_)
+  tab-flat; BdFair; Fair; fair-wk; Parts; _⊕ˡ_)
 open import simultaneous.TableMap using (map-tab)
 open import simultaneous.TableTake using (take-tab; take-bd; take-bd*; take-cong)
 open import simultaneous.TableScan using (scan-tab)
@@ -178,7 +178,8 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     conn-old-bcorr : (Rs : Src) → ∀ {X} (j : X ∈ Γ) n′ q q* (ad : Admits D′ q) (ad* : Admits D*′ q*) (al : Aligned (Ψ′ Rs) ρ′ q q*) (lk : Linked q q*)
                    → let R = Out.rel (hot env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) lk) in
                      ∀ N → Inter.BCorrX (Own (TR (Tab n′ (connected j) ρ q N)) (Rel.Late R N)) (Rel.φ R N)
-                                        (OwnPut (TR (Tab n′ (connected j) ρ q N)) (Rel.Put R N)) (Rel.Bd R N) (Rel.Bd* R N) (EnvCut (Ψ′ Rs) ρ′ N)
+                                        (OwnPut (TR (Tab n′ (connected j) ρ q N)) (Rel.Put R N)) (Rel.Bd R N) (Rel.Bd* R N)
+                                        (λ z z* → EnvCut (Ψ′ Rs) ρ′ N z z* × BdFair (Ψ′ Rs) ρ′ N q q* (TR (Tab n′ (connected j) ρ q N)) (Rel.φ R N) (Rel.Late R N) z z*)
 
     -- AN OLD HOT'S READER IS ANOTHER PART AS BEFORE, the new hot's rows
     -- among the hots it is fair against.
@@ -447,7 +448,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
         pa (inj₂ ()) _
 
     ct-body-bcorr : ∀ N → CP.IB.BCorrX N (CP.SrcCut N)
-    ct-body-bcorr N = Inter.weakenX _ _ _ _ _ (λ {z} {z*} → src-cut {N} {z} {z*}) (Rest.bcorr-env (Out.rest Ob) N)
+    ct-body-bcorr N = Inter.weakenX _ _ _ _ _ (λ {z} {z*} x → src-cut {N} {z} {z*} (proj₁ x)) (Rest.bcorr-env (Out.rest Ob) N)
 
     ct-bd ct-bd* : ℕ → Pos → Tag → Set
     ct-bd  = CB.CBd

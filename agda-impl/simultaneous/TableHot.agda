@@ -53,7 +53,7 @@ open import denotation.Up using (up; up-⊕)
 open import simultaneous.TableEnv
   using (Ren; HotMap; hotMap; π; relMap; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok;
   _⊕ˡ_; ⊑-⊕ˡ; Linked; Cut; at-frame; at-step; Lvl; cut; Alike; Aligned; Off; shownᵇ; Maps; Rest; Out; out; SameBd; same-bd; HotD; hbd; HotR; EnvR; maps; lw; lw*; unended; den;
-  Admits; HotsAll; den-ex; den-cons; dbd; tab-func; tab-flat; EnvCut; Fair; Parts; Order; Ahead)
+  Admits; HotsAll; den-ex; den-cons; dbd; tab-func; tab-flat; EnvCut; BdFair; Fair; Parts; Order; Ahead)
 open import simultaneous.TreeBounded using (listHot; tree-bounded; admits-body; listHot-u)
 open import simultaneous.HorizonTree using (bd; _∷ᵇ_; BdEnv)
 open import simultaneous.ElabUndone using (env-ext; EnvU)
@@ -391,7 +391,7 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
     rd-rejoin←  : ∀ {N y e} → Rejoin q (TR (S N)) y e → TR (P N) y e
     rd-apart    : ∀ {N b g} → Rel.Bd R₀ N b g → ¬ (q ⊕ [ last ]) ⊑ b
     rd-bcorr-env : ∀ N → Inter.BCorrX (Own (TR (P N)) (Lateᵣ N)) (φᵣ N) (OwnPut (TR (P N)) (Putᵣ N)) (Rel.Bd R₀ N) (rd-bd* N)
-                                      (EnvCut (Ψ′ Rs) ρ′ N)
+                                      (λ z z* → EnvCut (Ψ′ Rs) ρ′ N z z* × BdFair (Ψ′ Rs) ρ′ N q q* (TR (P N)) (φᵣ N) (Lateᵣ N) z z*)
     rd-stable : Stable (λ N → TR (P N)) (λ N → TR (Q N)) φᵣ Putᵣ Lateᵣ (Rel.Bd R₀) rd-bd*
     rd-lead   : LeadClear (λ N → TR (P N)) (λ N → TR (Q N)) φᵣ Lateᵣ (Rel.Bd R₀) rd-bd*
 

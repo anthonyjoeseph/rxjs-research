@@ -27,6 +27,7 @@
 module simultaneous.HorizonCorr where
 
 open import Data.Bool using (Bool; T; not)
+open import Level using (Level)
 open import Data.Bool.Properties using (T-≡)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using ([]; _∷_; [_])
@@ -147,22 +148,22 @@ module Inter (Row : Pos → Set) (φ : Pos → Pos) (Puts : Pos → Pos → Set)
 
   -- A correspondence whose pairs, held ones too, cut more alike (`X`):
   -- rows read along maps of their own, as an environment's are.
-  data TagToX (X : Pos → Pos → Set) : Tag → Tag → Set where
+  data TagToX {ℓ : Level} (X : Pos → Pos → Set ℓ) : Tag → Tag → Set ℓ where
     plain-free : ∀ {g*} → TagToX X free g*
     both-held  : ∀ {q q*} → Between q q* → X q q* → TagToX X (held q) (held q*)
 
-  data TagFromX (X : Pos → Pos → Set) : Tag → Tag → Set where
+  data TagFromX {ℓ : Level} (X : Pos → Pos → Set ℓ) : Tag → Tag → Set ℓ where
     elab-free : ∀ {g} → TagFromX X g free
     both-held : ∀ {q q*} → Between q q* → X q q* → TagFromX X (held q) (held q*)
 
-  record BCorrX (X : Pos → Pos → Set) : Set where
+  record BCorrX {ℓ : Level} (X : Pos → Pos → Set ℓ) : Set ℓ where
     field
       to   : ∀ {b g} → Bd b g → Σ Pos λ b* → Σ Tag λ g* → Bd* b* g* × Between b b* × PutAfter b b* × X b b* × TagToX X g g*
       from : ∀ {b* g*} → Bd* b* g* → Σ Pos λ b → Σ Tag λ g → Bd b g × Between b b* × PutBefore b b* × X b b* × TagFromX X g g*
 
   -- What is cut alike carries to what that implies.
-  weakenX : ∀ {X X′ : Pos → Pos → Set} → (∀ {z z*} → X z z* → X′ z z*) → BCorrX X → BCorrX X′
-  weakenX {X} {X′} w C = record
+  weakenX : ∀ {ℓ ℓ′} {X : Pos → Pos → Set ℓ} {X′ : Pos → Pos → Set ℓ′} → (∀ {z z*} → X z z* → X′ z z*) → BCorrX X → BCorrX X′
+  weakenX {X = X} {X′} w C = record
     { to   = λ bd → let (b* , g* , bd* , btw , pa , x , tg) = BCorrX.to C bd in b* , g* , bd* , btw , pa , w x , tagTo tg
     ; from = λ bd* → let (b , g , bd , btw , pb , x , tg) = BCorrX.from C bd* in b , g , bd , btw , pb , w x , tagFrom tg }
     where
@@ -175,8 +176,8 @@ module Inter (Row : Pos → Set) (φ : Pos → Pos) (Puts : Pos → Pos → Set)
       tagFrom (both-held btw x) = both-held btw (w x)
 
   -- Forgetting what more is cut alike.
-  forget : ∀ {X} → BCorrX X → BCorr
-  forget {X} C = record
+  forget : ∀ {ℓ} {X : Pos → Pos → Set ℓ} → BCorrX X → BCorr
+  forget {X = X} C = record
     { to   = λ bd → let (b* , g* , bd* , btw , pa , _ , tg) = BCorrX.to C bd in b* , g* , bd* , btw , pa , tagTo tg
     ; from = λ bd* → let (b , g , bd , btw , pb , _ , tg) = BCorrX.from C bd* in b , g , bd , btw , pb , tagFrom tg }
     where

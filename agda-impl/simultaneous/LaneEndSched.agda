@@ -15,7 +15,7 @@ open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Nat using (ℕ; _+_; s≤s; z≤n)
 open import Data.Maybe using (just; nothing)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (inj₁; inj₂)
+open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Relation.Nullary using (¬_; Dec; yes; no)
@@ -40,7 +40,9 @@ open import simultaneous.SObs using (lone; Part; lanePart; burstPart; module Ela
 open import simultaneous.Listing using (listC; listC-ok; listC-exact; raw-exact; in-raw; Raw; Own; UncutEnv)
 open import simultaneous.TableKit using (TR)
 open import denotation.Up using (up; up-⊕)
-open import simultaneous.TableEnv using (_⊕ˡ_; DenOf; den; den-ex; den-ok; den-cons; Admits; admits-ix; admits-at; admits-step)
+open import simultaneous.Readings using (instantOf)
+open import simultaneous.TakeCut using (inst-⊕)
+open import simultaneous.TableEnv using (_⊕ˡ_; inst-ˡ; DenOf; den; den-ex; den-ok; den-cons; Admits; admits-ix; admits-at; admits-step)
 open import simultaneous.TreeBounded using (listHot; admits-body)
 open import simultaneous.TableRows using (⊕ˡ-⊕; part-≺)
 open import simultaneous.DenRows using (map-out′; hot-out; scan-out; bounded-out; each-one)
@@ -188,9 +190,17 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
   r₁-end : enter (ES.hot (Proper σ₁)) bq T′ end
   r₁-end = hot-in n (empty {A = ⊤}) u D c N bq (ended H₁-end bq-L₁)
 
-  r₁-no : ∀ {k y} → enter (ES.hot (Proper σ₁)) bq k (out y) → ⊥
-  r₁-no r with hot-out r
+  -- The trigger, joined anywhere, holds its end only.
+  hot-no : ∀ {z k y} → enter (ES.hot (Proper σ₁)) z k (out y) → ⊥
+  hot-no r with hot-out r
   ... | _ , ((() , _) , _) , _
+
+  hot-skip : ∀ {z k} → enter (ES.hot (Proper σ₁)) z k skip → ⊥
+  hot-skip (ES.shown ((() , _) , _) _ _ , _)
+  hot-skip (ES.heard ((() , _) , _) _ , _)
+
+  hot-pin : ∀ {z k r} → enter (ES.hot (Proper σ₁)) z k (pin r) → ⊥
+  hot-pin (ES.shown _ () _ , _)
 
   -- The concat's two values.
   Os : EmissionSet Bool
@@ -244,7 +254,7 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
   blk-end : enter (capprox K n (F true) ρ₁) bq T′ end
   blk-end = subst (λ o′ → enter (capprox K n o′ ρ₁) bq T′ end) (sym fb)
     (raw-in K n (blockˢ {X = B}) tt {ℓ₁ N} (den-ex D₁ N) (u₁ N) bq
-      (Joining.oend r₁-end ((T′ , r₁-end , ≼-refl {T′}) , λ hq _ _ _ → ⊥-elim (r₁-no hq))))
+      (Joining.oend r₁-end ((T′ , r₁-end , ≼-refl {T′}) , λ hq _ _ _ → ⊥-elim (hot-no hq))))
 
   bq-T : bq ≺ T′
   bq-T = part-≺ c (ix 1 ∷ ix 0 ∷ ix 1 ∷ []) (last ∷ sub bq ∷ []) refl
@@ -323,6 +333,84 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
   ...   | (_ , _ , refl) = r
   share-val⁻ (Joining.lane (on-out (on-out ()) , _) _ _ _ _ , _)
   share-val⁻ (Joining.run () _ , _)
+
+  -- The blocker shows no work: the trigger it reads holds none.
+  blk-work : ∀ {s′ k e} → enter (capprox K n (F true) ρ₁) s′ k e → Work e → ⊥
+  blk-work {s′} {k} {e} r = go (subst (λ o′ → enter (capprox K n o′ ρ₁) s′ k e) fb r)
+    where
+      go : enter (capprox K n (blockˢ {X = B}) ρ₁) s′ k e → Work e → ⊥
+      go (Joining.val oq , _)                _ = hot-no oq
+      go (Joining.step oq , _)               _ = hot-skip oq
+      go (Joining.opin oq , _)               _ = hot-pin oq
+      go (Joining.oend _ _ , _)              ()
+      go (Joining.opass {c = c₀} oc nd , _)  _ = nd ((c₀ , oc , ≼-refl {c₀}) , λ oq _ _ _ → ⊥-elim (hot-no oq))
+      go (Joining.lane oq _ _ _ _ , _)       _ = hot-no oq
+      go (Joining.lend oq _ _ _ _ _ , _)     _ = hot-no oq
+      go (Joining.lpass oq _ _ _ _ _ , _)    _ = hot-no oq
+      go (Joining.hand oq _ _ _ _ , _)       _ = hot-no oq
+      go (Joining.left oq _ _ _ _ , _)       _ = hot-no oq
+      go (Joining.run () _ , _)              _
+      go (Joining.rend () _ _ , _)           _
+      go (Joining.rpass () _ _ , _)          _
+      go (Joining.rhand () _ , _)            _
+
+  -- The share's instant: the concat's rows and the blocker's end lie in it.
+  iS : ∀ ys → instantOf (S ⊕ ys) ≡ instantOf c
+  iS ys = trans (inst-⊕ S ys) (trans (inst-⊕ (c ⊕ [ ix 0 ]) [ ix 1 ]) (inst-⊕ c [ ix 0 ]))
+
+  os-inst : ∀ {q e} → Os q e → instantOf q ≡ instantOf c
+  os-inst (at-out , _)                 = iS [ ix 0 ]
+  os-inst (on-out at-out , _)          = iS [ ix 1 ]
+  os-inst (on-out (on-out at-end) , _) = iS [ last ]
+
+  blk-inst : ∀ {i s c′} → Bs.Sub i (S ⊕ [ ix 0 ]) s true → enter (capprox K n (F true) ρ₁) s c′ end → instantOf c′ ≡ instantOf c
+  blk-inst sb r with nth-injS (proj₁ sb) nS₀
+  ... | refl with BS.sub-fun sb sbS₀
+  ...   | (_ , _ , refl) = trans (cong instantOf (end-uniq Iblk r blk-end)) (inst-ˡ c (ix 1 ∷ last ∷ sub bq ∷ []))
+
+  -- A row of the child, or at or just past the child's end.
+  ChildAt : Pos → Ev B → Set
+  ChildAt k e = Σ Pos λ c₀ → Σ (Ev B) λ e₀ → enter (capprox K n (F false) ρ₁) Xp c₀ e₀ × Xp ≺ c₀ × instantOf c₀ ≡ instantOf k
+                × (k ≡ c₀ × e₀ ≡ e ⊎ e₀ ≡ end)
+
+  child-row : ∀ {i s k e} → Bs.Sub i (S ⊕ [ ix 1 ]) s false → enter (capprox K n (F false) ρ₁) s k e → s ≺ k → ChildAt k e
+  child-row {k = k} {e} sb r lt with nth-injS (proj₁ sb) nS₁
+  ... | refl with BS.sub-fun sb sbX
+  ...   | (_ , _ , refl) = k , e , r , lt , refl , inj₁ (refl , refl)
+
+  child-end : ∀ {i s c′ k e} → Bs.Sub i (S ⊕ [ ix 1 ]) s false → enter (capprox K n (F false) ρ₁) s c′ end → s ≺ c′
+            → instantOf c′ ≡ instantOf k → ChildAt k e
+  child-end {c′ = c′} sb r lt ie with nth-injS (proj₁ sb) nS₁
+  ... | refl with BS.sub-fun sb sbX
+  ...   | (_ , _ , refl) = c′ , end , r , lt , ie , inj₂ refl
+
+  -- A row of the share, but its end, is in the share's instant or the
+  -- child's.
+  share-work⁻ : ∀ {k e} → σ₂ k e → Work e → instantOf k ≡ instantOf c ⊎ ChildAt k e
+  share-work⁻ (Joining.val {q = q} oq , _) _ = inj₁ (trans (inst-⊕ q [ ix 0 ]) (os-inst oq))
+  share-work⁻ (Joining.step oq , _)        _ = inj₁ (os-inst oq)
+  share-work⁻ (Joining.opin oq , _)        _ = inj₁ (os-inst oq)
+  share-work⁻ (Joining.oend _ _ , _)       ()
+  share-work⁻ (Joining.opass oc _ , _)     _ = inj₁ (os-inst oc)
+  share-work⁻ (Joining.lane (at-out , _) _ (_ , _ , _ , (r , _)) _ w , _)         _ = ⊥-elim (blk-work r w)
+  share-work⁻ (Joining.lane (on-out at-out , _) _ (_ , _ , sb , (r , lt)) _ _ , _) _ = inj₂ (child-row sb r lt)
+  share-work⁻ (Joining.lane (on-out (on-out ()) , _) _ _ _ _ , _)                  _
+  share-work⁻ (Joining.lend _ _ _ _ _ _ , _) ()
+  share-work⁻ (Joining.lpass (at-out , _) _ (_ , _ , sb , (r , _)) _ _ _ , _)         _ = inj₁ (blk-inst sb r)
+  share-work⁻ (Joining.lpass (on-out at-out , _) _ (_ , _ , sb , (r , lt)) _ _ _ , _) _ = inj₂ (child-end sb r lt refl)
+  share-work⁻ (Joining.lpass (on-out (on-out ()) , _) _ _ _ _ _ , _)                  _
+  share-work⁻ (Joining.hand {c = c′} (at-out , _) _ (_ , _ , sb , (r , _)) _ _ , _)         _ =
+    inj₁ (trans (inst-⊕ c′ [ ix 0 ]) (blk-inst sb r))
+  share-work⁻ (Joining.hand {c = c′} (on-out at-out , _) _ (_ , _ , sb , (r , lt)) _ _ , _) _ =
+    inj₂ (child-end sb r lt (sym (inst-⊕ c′ [ ix 0 ])))
+  share-work⁻ (Joining.hand (on-out (on-out ()) , _) _ _ _ _ , _)                           _
+  share-work⁻ (Joining.left (at-out , _) _ (_ , _ , _ , (r , _)) _ _ , _)         _ = ⊥-elim (blk-work r tt)
+  share-work⁻ (Joining.left (on-out at-out , _) _ (_ , _ , sb , (r , lt)) _ _ , _) _ = inj₂ (child-row sb r lt)
+  share-work⁻ (Joining.left (on-out (on-out ()) , _) _ _ _ _ , _)                  _
+  share-work⁻ (Joining.run () _ , _)     _
+  share-work⁻ (Joining.rend () _ _ , _)  _
+  share-work⁻ (Joining.rpass () _ _ , _) _
+  share-work⁻ (Joining.rhand () _ , _)   _
 
   -- The share ends where the child does.
   module ShareEnd {e : Pos} (xe : enter (capprox K n (F false) ρ₁) Xp e end) (lx : Xp ≺ e) where

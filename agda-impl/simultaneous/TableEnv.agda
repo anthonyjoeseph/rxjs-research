@@ -584,13 +584,23 @@ aligned-r* al ys i N = alike-r* (al i N) ys
 aligned-⊕ : ∀ {Γ} {Ψ : Maps Γ} {ρ q q*} → Aligned Ψ ρ q q* → ∀ l l* → Aligned Ψ ρ (q ⊕ [ l ]) (q* ⊕ [ l* ])
 aligned-⊕ al l l* i N = alike-r (alike-l (al i N) l) l*
 
--- A PAIR SEEN FROM A SUBSCRIPTION AS ANOTHER PART'S, at a cut: ordered
--- against the subscription and every hot row not over it as their
--- images are, and a row read off a hot read there by a reader whose
--- subscription is so seen too.  A placement (`b` false) is ordered
+-- A pair stepping alike: a row linked to its image, a placement at or
+-- before the image linked to its row.  Position order is tick first:
+-- untied, a pair at ticks 10 and 20 past a cold's subscription would be
+-- fair to the cold, whose row at tick 15 lies after the one and before
+-- the other.
+Tied : Bool → Pos → Pos → Set
+Tied true  u u* = Linked u u*
+Tied false u u* = Σ Pos λ v* → Linked u v* × u* ≼ v*
+
+-- A PAIR SEEN FROM A SUBSCRIPTION AS ANOTHER PART'S, at a cut: tied,
+-- ordered against the subscription and every hot row not over it as
+-- their images are, and a row read off a hot read there by a reader
+-- whose subscription is so seen too.  A placement (`b` false) is ordered
 -- forward only, and read nowhere it need be.
 data Fair {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (N : ℕ) (p p* : Pos) (b : Bool) (u u* : Pos) : Set₁ where
   fair : Order b u u* p p*
+       → Tied b u u*
        → (∀ {X} (i : X ∈ Γ) {h e} → Rows (lookup (ρ N) i) h e → Unpinned e → ¬ late (Ψ i N) h → ¬ h ⊑ u → Order b u u* h (ψ (Ψ i N) h))
        → (T b → ∀ {X} (i : X ∈ Γ) {h e x ys} → Rows (lookup (ρ N) i) h e → u ≡ h ⊕ˡ (sub x ∷ ys)
           → Σ Pos λ x* → Σ (List Label) λ ys* → u* ≡ ψ (Ψ i N) h ⊕ˡ (sub x* ∷ ys*))
@@ -601,7 +611,7 @@ data Fair {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (N : ℕ) (p p* : 
 -- Seen with a hot fewer.
 fair-wk : ∀ {Γ X} {Ψ : Maps (X ∷ Γ)} {t : ℕ → Tb.Listed X} {ρ : ℕ → All Tb.Listed Γ} {N p p* b u u*}
         → Fair Ψ (λ N′ → t N′ ∷ ρ N′) N p p* b u u* → Fair (λ i → Ψ (there i)) ρ N p p* b u u*
-fair-wk (fair o al rd rf) = fair o (λ i → al (there i)) (λ tb i {h} {e} {x} {ys} r eq → rd tb (there i) {h} {e} {x} {ys} r eq)
+fair-wk (fair o td al rd rf) = fair o td (λ i → al (there i)) (λ tb i {h} {e} {x} {ys} r eq → rd tb (there i) {h} {e} {x} {ys} r eq)
   (λ tb i {h} {e} {x} {ys} {x*} {ys*} r eq e* → fair-wk (rf tb (there i) {h} {e} {x} {ys} {x*} {ys*} r eq e*))
 
 -- A stream's rows not late and its puts, and their descendants, seen
@@ -611,6 +621,16 @@ Parts : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {P : ℕ → M
 Parts Ψ ρ {P} R N w w* Keep =
     (∀ {k e} zs zs* → TR (P N) k e → Unpinned e → ¬ Rel.Late R N k → Keep k → Fair Ψ ρ N w w* true (k ⊕ˡ zs) (Rel.φ R N k ⊕ˡ zs*))
   × (∀ {k e l} zs zs* → TR (P N) k e → Rel.Put R N k l → Keep k → Fair Ψ ρ N w w* false (k ⊕ˡ zs) (l ⊕ˡ zs*))
+
+-- A BOUNDARY'S PAIR SEEN AS ANOTHER PART'S: fair to every subscription
+-- under one of the stream's shown rows, and ordered against every pair
+-- fair to the stream as a row and its image are.  A join's lane
+-- subscribes under its source's value, so its rows cut the source's
+-- pairs alike, and its pairs cut the source's rows and another lane's.
+BdFair : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) → ℕ → Pos → Pos → EmissionSet A → (Pos → Pos) → (Pos → Set) → Pos → Pos → Set₁
+BdFair Ψ ρ N p p* L φ Late z z* =
+    (∀ {y e l ls l* ls*} → L y e → T (shownᵇ e) → ¬ Late y → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φ y ⊕ˡ (l* ∷ ls*)) true z z*)
+  × (∀ {b u u*} → Fair Ψ ρ N p p* b u u* → Order b u u* z z*)
 
 ------------------------------------------------------------------------
 -- The record and what it carries past the correspondence
@@ -640,7 +660,8 @@ EnvCut {_ ∷ Γ} Ψ ρ N z z* =
 -- alike, cuts the stream's rows alike.  The stream's boundaries have
 -- partners whose pairs cut every hot in scope alike too (`bcorr-env`):
 -- a connect's body reads its source as a hot, and its boundaries must
--- cut the source's rows as they cut its own.
+-- cut the source's rows as they cut its own; and a join's other parts
+-- see them as rows (`BdFair`).
 --
 -- The stream's own rows are what a reader of it reads once a connect
 -- shares it, so a reader's shown row cuts that hot alike by the source's
@@ -664,7 +685,7 @@ record Rest {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {P : ℕ → M
     self-flat : ∀ {N N′ k e l ys e′} → TR (P N) k e → T (shownᵇ e) → TR (P N′) (k ⊕ (l ∷ ys)) e′ → ⊥
     seen      : ∀ {q q*} → Aligned Ψ ρ q q* → Cut true q q* p p* → q ≺ p → ∀ N → Alike (relMap R N) (TR (P N)) q q*
     bcorr-env : ∀ N → Inter.BCorrX (Own (TR (P N)) (Rel.Late R N)) (Rel.φ R N) (OwnPut (TR (P N)) (Rel.Put R N)) (Rel.Bd R N) (Rel.Bd* R N)
-                                   (EnvCut Ψ ρ N)
+                                   (λ z z* → EnvCut Ψ ρ N z z* × BdFair Ψ ρ N p p* (TR (P N)) (Rel.φ R N) (Rel.Late R N) z z*)
     apart      : ∀ N {k k′ e e′} → TR (P N) k e → TR (P N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Rel.Late R N k → ¬ Rel.Late R N k′ → ¬ k ≡ k′
                → ¬ Rel.φ R N k ⊑ Rel.φ R N k′
     put-apart  : ∀ N {k l k′ e′} → TR (P N) k skip → Rel.Put R N k l → TR (P N) k′ e′ → Unpinned e′ → ¬ Rel.Late R N k′ → k ≺ k′

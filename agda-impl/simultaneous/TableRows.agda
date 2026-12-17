@@ -25,7 +25,7 @@ open import denotation.Laws.Modulus using (≺-ext)
 open import denotation.Laws.Worlds using (⊕-assoc; ⊕-identityʳ)
 open import quickcheck.Tabled using (Row; Listed; _⊣_; rows; bind; lanes; mergeRows; proper; properAt; allᵇ; _≼ᵇ_; rejoin;
   rejoinRow; pastRows)
-open import quickcheck.Tabled.Exact.Base using (cm⁺; cm⁻; when⁺; when⁻; if⁻; offT; all⁺; T-not; ends⁻; mapM⁺; fromT; pastRows⁺)
+open import quickcheck.Tabled.Exact.Base using (cm⁺; cm⁻; when⁺; when⁻; if⁻; offT; all⁺; all⁻; T-not; not-T; ends⁻; mapM⁺; fromT; pastRows⁺)
 open import simultaneous.Listing using (walkN)
 open import simultaneous.TableEnv using (_⊕ˡ_)
 
@@ -62,6 +62,14 @@ lane-of {ln = ln} {vs = vs} e {q} {a} {l} vm el with mapM⁺ {xs = vs} e vm
 -- A row at or before every end is kept by `proper`.
 proper-in : ∀ {A} (rs : List (Row A)) {k e} → (k , e) ∈ rs → (∀ {c} → (c , end) ∈ rs → k ≼ c) → (k , e) ∈ proper rs
 proper-in rs m h = cm⁺ m (when⁺ (all⁺ λ cm → T-not (h (ends⁻ cm))))
+
+-- A row a hot's `proper` keeps lies at or before each of the ends.
+properAt-le : ∀ {X} es (rs : List (Row X)) {k e c} → (k , e) ∈ properAt es rs → c ∈ es → k ≼ c
+properAt-le es []             ()
+properAt-le es ((q , e) ∷ rs) m ce with ∈-++⁻ _ m
+... | inj₂ h = properAt-le es rs h ce
+... | inj₁ h with when⁻ {b = allᵇ (q ≼ᵇ_) es} {x = (q , e)} h
+...   | (b , refl) = not-T (all⁻ {p = q ≼ᵇ_} b ce)
 
 -- A value past a rejoin's subscription is shown under it.
 rejoin-in : ∀ {A} p (l : Listed A) {k a} → (k , out a) ∈ rows l → p ≺ k → (k ⊕ [ sub p ] , out a) ∈ rows (rejoin p l)

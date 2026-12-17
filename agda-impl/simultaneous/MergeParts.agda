@@ -189,6 +189,14 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         unh (inj₁ r) _                = r
         unh (inj₂ (ij , _)) en       = ⊥-elim (subst (λ m → T (is-just m)) en ij)
 
+    -- Any source row's put is the source's.
+    src-put : ∀ N {k e l} → oM N k e → Put′ N k l → SrcPut N k l
+    src-put N {k} {l = l} x pl = unh (subst (putAt N k l) (mg-unheld N x) pl) (src-end-above N x)
+      where
+        unh : putAt N k l nothing → ends-above k (Lns N) ≡ nothing → SrcPut N k l
+        unh (inj₁ r) _          = r
+        unh (inj₂ (ij , _)) en = ⊥-elim (subst (λ m → T (is-just m)) en ij)
+
     -- A source put before a later outer row's source row.
     not-base : ∀ N {k b′ e₀′ zs′ zs*′ k′} → oM N k skip → oM N b′ e₀′ → Kind N b′ e₀′ zs′ zs*′ → k′ ≡ b′ ⊕ˡ zs′ → k ≺ k′ → ¬ k ≡ b′
     not-base N {k} x₀ x′ (inj₁ (refl , _ , _)) refl lt refl      = ≺-irrefl {k} lt

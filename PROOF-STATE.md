@@ -26,24 +26,15 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-#### THE MERGE'S PARTS IN ORDER
-
-Order across parts is proven over `Rest`'s fair-pair fields
-(`MergeOrd`). Still open: the cross-part marks and boundary cuts.
-Settled by bodies over `Fair`/`Twin`, or a pair of parts no fair pair
-orders.
-
-Members:
-`mg-outer-lane`, `mg-outer-lane-put`, `mg-lane-outer`, `mg-lane-outer-put`,
-`mg-lane-lane`, `mg-lane-lane-put`.
-
 #### ANOTHER PART'S ROWS, PER FORMER
 
 Each former owes `Rest`'s fair-pair fields: its images apart, its puts
 apart from later images, its rows and puts ordered against a pair fair
-to it, and fair to a subscription under one of its rows. Untried for the
-hot reader and a connect's old body. Settled by bodies, or a reader row
-whose image lies over another's.
+to it, and fair to a subscription under one of its rows. A fair
+placement is tied to a linked pair at or after it (`Tied`): untried
+whether every former's puts are. Untried for the hot reader and a
+connect's old body. Settled by bodies, or a reader row whose image lies
+over another's, or a put fair to a lane with no linked pair after it.
 
 Members: `rd-img-apart`, `rd-put-img`, `rd-twin`, `rd-put-ahead`,
 `rd-fair-below`, `rd-fair-apart`, `conn-old-below`, `conn-old-apart`.
@@ -66,22 +57,15 @@ the lane, its share keeping the pin or bursting at the subscription.
 
 Members: `lane-corr`, `lane-pin-fair`.
 
-#### THE SOURCE'S PLACE THROUGH `each`
-
-An elaborated row `each` shows, live in the merge, is placed by the
-source's place of its row. Untried. Settled by a body over `Rel.corr`'s
-`place` and `srcAt`.
-
-Members: `place-each`.
-
 #### THE PARTS AT THE TREE'S BOUNDARIES
 
 A late row put past a tree boundary (`mg-o-pb`); then the lanes under
-`laneˢ`, whose `Rel.Bd` is not yet pinned to the lane tree's `bd`.
+`laneˢ`, whose `Rel.Bd` is not yet pinned to the lane tree's `bd`; its
+pairs ordered against the pairs fair to it, as `Rest.bcorr-env` gives.
 Untried. Settled by bodies over the parts' fields, or a late row whose
 placement crosses a boundary its image does not.
 
-Members: `mg-o-pb`, `mg-lane-bcorr`, `mg-put-off*`,
+Members: `mg-o-pb`, `mg-lane-bcorr`, `mg-lane-own`, `mg-put-off*`,
 `mg-outer-back`, `mg-lane-back`, `mg-outer-put`, `mg-lane-put`,
 `mg-outer-lead`, `mg-lane-lead`.
 

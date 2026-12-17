@@ -120,10 +120,6 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     open Imaged done-src done-lane
 
 
-    -- The source's place, read through `each`.
-    postulate
-      place-each : ∀ N {m e*} → oM* N m e* → Live (TR (Q′ N)) m → MPlace N m
-
     -- A LANE PAST ITS END, the merge still live there.
     postulate
       pin-past-end : ∀ N {q a k r c} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k (pin r) → (q ⊕ [ ix 1 ]) ≺ k
@@ -352,36 +348,55 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     home′ : ∀ N {k e} → TR (Pd (mergeᶠ nothing) N) k e → Unpinned e → ¬ Late′ N k → (instantOf (φ′ N k) ≡ instantOf c₁ ⇔ instantOf k ≡ instantOf p)
     home′ N x un nl = home-part N un nl (part (j→ x))
 
-    -- A LANE ROW LEADING ITS LANE'S INSTANT, placed in the merge's: the
-    -- least unpinned merge row of its instant leads the merge's, imaged
+    -- A MERGE ROW OF AN INSTANT PLACES EVERY ROW OF ITS IMAGE'S: the
+    -- least unpinned merge row of the instant leads the merge's, imaged
     -- with the instant's image; or it is put, homed only in the
-    -- subscription's instant, which the lane row's image then shares.
-    place-lead : ∀ N {q a k e m} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e → (q ⊕ [ ix 1 ]) ≺ k → Unpinned e
-               → ¬ RL (RC N xo) k → Corr.Imaged (lane-corr (RC N xo)) k e → instantOf (lφ (RC N xo) k) ≡ instantOf m → MPlace N m
-    place-lead N {k = k} {m = m} xo y ly un nl im ie = from-row (lane-merge N xo y un nl im)
+    -- subscription's instant, which the row's image then shares.
+    place-by : ∀ N {k m} → MRow N k → instantOf (φ′ N k) ≡ instantOf m → MPlace N m
+    place-by N {k} {m} (_ , x₁ , un₁ , nl₁ , _) ik = from-low (least-tr (Pd (mergeᶠ nothing) N) (InInst k) (in-inst? k) x₁ (un₁ , refl))
       where
-        ik : instantOf (φ′ N k) ≡ instantOf m
-        ik = trans (cong instantOf (lane-φ xo y ly)) ie
-
         Low : Set
         Low = Σ Pos λ m₀ → Σ (Ev B) λ e₀ → TR (Pd (mergeᶠ nothing) N) m₀ e₀ × InInst k m₀ e₀
               × (∀ {k′ e′} → TR (Pd (mergeᶠ nothing) N) k′ e′ → InInst k k′ e′ → m₀ ≼ k′)
 
-        at : ∀ {e₁} → TR (Pd (mergeᶠ nothing) N) k e₁ → Unpinned e₁ → ¬ Late′ N k → ∀ {m₀ e₀} → TR (Pd (mergeᶠ nothing) N) m₀ e₀
+        at : ∀ {m₀ e₀} → TR (Pd (mergeᶠ nothing) N) m₀ e₀
            → Unpinned e₀ → instantOf m₀ ≡ instantOf k → (∀ {k′ e′} → TR (Pd (mergeᶠ nothing) N) k′ e′ → InInst k k′ e′ → m₀ ≼ k′)
            → (MImaged N m₀ e₀ × ¬ Late′ N m₀) ⊎ (e₀ ≡ skip × MPutAt N m₀) → MPlace N m
-        at x₁ un₁ nl₁ {m₀} {e₀} x₀ un₀ i₀ lo (inj₁ (im₀ , nl₀)) =
+        at {m₀} {e₀} x₀ un₀ i₀ lo (inj₁ (im₀ , nl₀)) =
           inj₂ (m₀ , e₀ , x₀ , un₀ , nl₀ , im₀ , inj₂ (λ x′ un′ i′ → lo x′ (un′ , trans i′ i₀))
                , trans (Equivalence.from (inst′ N x₀ x₁ un₀ un₁ nl₀ nl₁) i₀) ik)
-        at x₁ un₁ nl₁ x₀ un₀ i₀ lo (inj₂ (_ , _ , inj₁ ip)) =
+        at x₀ un₀ i₀ lo (inj₂ (_ , _ , inj₁ ip)) =
           inj₁ (trans (sym ik) (Equivalence.from (home′ N x₁ un₁ nl₁) (trans (sym i₀) ip)))
-        at x₁ un₁ nl₁ x₀ un₀ i₀ lo (inj₂ (_ , _ , inj₂ (_ , _ , x′ , un′ , _ , _ , lt , i′))) = ⊥-elim (lo x′ (un′ , trans i′ i₀) lt)
+        at x₀ un₀ i₀ lo (inj₂ (_ , _ , inj₂ (_ , _ , x′ , un′ , _ , _ , lt , i′))) = ⊥-elim (lo x′ (un′ , trans i′ i₀) lt)
 
-        from-low : ∀ {e₁} → TR (Pd (mergeᶠ nothing) N) k e₁ → Unpinned e₁ → ¬ Late′ N k → Low → MPlace N m
-        from-low x₁ un₁ nl₁ (_ , _ , x₀ , (un₀ , i₀) , lo) = at x₁ un₁ nl₁ x₀ un₀ i₀ lo (row→′ N x₀ un₀)
+        from-low : Low → MPlace N m
+        from-low (_ , _ , x₀ , (un₀ , i₀) , lo) = at x₀ un₀ i₀ lo (row→′ N x₀ un₀)
 
-        from-row : MRow N k → MPlace N m
-        from-row (_ , x₁ , un₁ , nl₁ , _) = from-low x₁ un₁ nl₁ (least-tr (Pd (mergeᶠ nothing) N) (InInst k) (in-inst? k) x₁ (un₁ , refl))
+    -- A lane row leading its lane's instant, placed in the merge's.
+    place-lead : ∀ N {q a k e m} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e → (q ⊕ [ ix 1 ]) ≺ k → Unpinned e
+               → ¬ RL (RC N xo) k → Corr.Imaged (lane-corr (RC N xo)) k e → instantOf (lφ (RC N xo) k) ≡ instantOf m → MPlace N m
+    place-lead N {m = m} xo y ly un nl im ie = place-by N {m = m} (lane-merge N xo y un nl im) (trans (cong instantOf (lane-φ xo y ly)) ie)
+
+    -- A source row, imaged in `m`'s instant, places `m`.
+    place-src : ∀ N {k e m} → oM N k e → Unpinned e → ¬ RO.Late N k → CO.Imaged N k e → instantOf (RO.φ N k) ≡ instantOf m → MPlace N m
+    place-src N {k} {out a} {m} x _ _ _ ie =
+      place-by N {m = m} (mark-row N x)
+        (trans (cong instantOf (mg-φ-mark N x)) (trans (inst-⊕ (val* N k) [ ix 0 ]) (trans (inst-ˡ (RO.φ N k) (sub c₁ ∷ ix 1 ∷ ix 0 ∷ [])) ie)))
+    place-src N {k} {skip} {m} x un nl im ie =
+      place-by N {m = m} (src-merge N x (λ ()) un nl im) (trans (cong instantOf (mg-φ-src N x (λ ()) un)) (trans (src-inst N (RO.φ N k)) ie))
+    place-src N {k} {end} {m} x un nl im ie =
+      place-by N {m = m} (src-merge N x (λ ()) un nl im) (trans (cong instantOf (mg-φ-src N x (λ ()) un)) (trans (src-inst N (RO.φ N k)) ie))
+    place-src N {e = pin _} x () _ _ _
+
+    -- A live row of the source's image places `m` of its instant.
+    place-img : ∀ N {l e′ m} → S* N l e′ → Live (S* N) l → instantOf l ≡ instantOf m → MPlace N m
+    place-img N {m = m} y lv il =
+      [ (λ isp → inj₁ (trans (sym il) (trans isp (sym ic₁))))
+      , (λ { (_ , _ , x , un , nl , im , _ , ik) → place-src N {m = m} x un nl im (trans ik il) }) ]′ (CO.place N y lv)
+
+    -- The source's place, read through `each`.
+    place-each : ∀ N {m e*} → oM* N m e* → MPlace N m
+    place-each N {m} x* = [ inj₁ , (λ { (_ , _ , y , lv , il) → place-img N {m = m} y lv il }) ]′ (img-each-at N x*)
 
     -- A value's marker places what lies past its elaborated lane's
     -- subscription in its instant.
@@ -428,10 +443,10 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     place-j : ∀ N {m e′} → Live (TR (Q′ N)) m → MJ*.Jc N m e′ → MPlace N m
     place-j N lv (Joining.val xo*)                    = place-val N xo*
-    place-j N lv (Joining.step x*)                    = place-each N x* lv
-    place-j N lv (Joining.opin x*)                    = place-each N x* lv
-    place-j N lv (Joining.oend x* _)                  = place-each N x* lv
-    place-j N lv (Joining.opass x* _)                 = place-each N x* lv
+    place-j N _  (Joining.step x*)                    = place-each N x*
+    place-j N _  (Joining.opin x*)                    = place-each N x*
+    place-j N _  (Joining.oend x* _)                  = place-each N x*
+    place-j N _  (Joining.opass x* _)                 = place-each N x*
     place-j N lv (Joining.lane xo* _ (y* , _) _ _)    = place-lane N xo* y* lv
     place-j N lv (Joining.lend xo* _ (y* , _) _ _ _)  = place-lane N xo* y* lv
     place-j N lv (Joining.lpass xo* _ (y* , _) _ _ _) = place-lane N xo* y* lv
