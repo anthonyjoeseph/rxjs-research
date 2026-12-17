@@ -88,14 +88,16 @@ module JoinPair {A B X Y : Set}
   LanesA z z* = ∀ {q a} → o q (out a) → PA (OwnPut (Lane q a) (PL q a)) z z*
 
   module Pair
-    (Co : IO.BCorr)
+    -- what more each part's partners cut alike
+    (Xo : Pos → Pos → Set₁) (XL : Pos → A → Pos → Pos → Set₁)
+    (Co : IO.BCorrX Xo)
     -- a value's image is a value, running alike, and their lanes correspond
     (val→ : ∀ {q a} → o q (out a) → Σ X λ a* → o* (φo q) (out a*))
     (val← : ∀ {q* a*} → o* q* (out a*) → Σ Pos λ q → Σ A λ a → o q (out a) × q* ≡ φo q)
     (runs→ : ∀ {q a} → o q (out a) → Runs q → Runs* (φo q))
     (runs← : ∀ {q a} → o q (out a) → Runs* (φo q) → Runs q)
     (o-func : ∀ {q a a′} → o q (out a) → o q (out a′) → a ≡ a′)
-    (CL : ∀ {q a a*} → o q (out a) → o* (φo q) (out a*) → IL.BCorr q a (φo q) a*)
+    (CL : ∀ {q a a*} → o q (out a) → o* (φo q) (out a*) → IL.BCorrX q a (φo q) a* (XL q a))
     -- one map: the join reads each part's rows and the environment as they do
     (φj-outer : ∀ {k e} → o k e → (∀ {a} → ¬ e ≡ out a) → φj k ≡ φo k)
     (φj-val : ∀ {q a} → o q (out a) → φj (q ⊕ [ ix 0 ]) ≡ φo q ⊕ [ ix 0 ])
@@ -107,7 +109,7 @@ module JoinPair {A B X Y : Set}
     (late-lane : ∀ {q a k e} → o q (out a) → Lane q a k e → Ll q a k → Lj k)
     (put-split : ∀ {k e l} → J.JoinT k e → Pj k l
                → (Σ (Ev A) λ e′ → o k e′ × Po k l) ⊎ (Σ Pos λ q → Σ A λ a → Σ (Ev B) λ e′ → o q (out a) × Lane q a k e′ × PL q a k l))
-    (img : ∀ {k} → Own J.JoinT Lj k → Σ (Ev Y) (J*.JoinT (φj k)))
+    (img-val : ∀ {q a} → o q (out a) → Σ (Ev Y) (J*.JoinT (φj (q ⊕ [ ix 0 ]))))
     -- no join row lies over a part's boundary, or a connect one waits on
     (gap-o  : ∀ {b g y e} → Bdo b g → J.JoinT y e → ¬ y ⊑ b)
     (gap-o* : ∀ {b g y e} → Bdo* b g → J*.JoinT y e → ¬ y ⊑ b)
@@ -125,23 +127,23 @@ module JoinPair {A B X Y : Set}
     (cut-up  : ∀ {q k k′} → Cut q k → k ≺ k′ → Cut q k′)
     (cut-up* : ∀ {q k k′} → Cut* q k → k ≺ k′ → Cut* q k′)
     -- each part's rows cut the other parts' marks alike
-    (outer-lane : ∀ {z z*} → Mark Bdo z → Mark Bdo* z* → IO.Between z z* → Lanes z z*)
-    (outer-lane-put : ∀ {z z*} → Mark Bdo z → Mark Bdo* z* → IO.PutBefore z z* → LanesP z z*)
-    (outer-lane-put← : ∀ {z z*} → Mark Bdo z → Mark Bdo* z* → IO.PutAfter z z* → LanesA z z*)
+    (outer-lane : ∀ {z z*} → Mark Bdo z → Mark Bdo* z* → IO.Between z z* → Xo z z* → Lanes z z*)
+    (outer-lane-put : ∀ {z z*} → Mark Bdo z → Mark Bdo* z* → IO.PutBefore z z* → Xo z z* → LanesP z z*)
+    (outer-lane-put← : ∀ {z z*} → Mark Bdo z → Mark Bdo* z* → IO.PutAfter z z* → Xo z z* → LanesA z z*)
     (lane-outer : ∀ {q a a* z z*} → o q (out a) → o* (φo q) (out a*) → Mark (BdL q a) z → Mark (BdL* (φo q) a*) z*
-                → IL.Between q a (φo q) a* z z* → Btw (Own o Lo) φo z z*)
+                → IL.Between q a (φo q) a* z z* → XL q a z z* → Btw (Own o Lo) φo z z*)
     (lane-outer-put : ∀ {q a a* z z*} → o q (out a) → o* (φo q) (out a*) → Mark (BdL q a) z → Mark (BdL* (φo q) a*) z*
-                    → IL.PutBefore q a (φo q) a* z z* → PB (OwnPut o Po) z z*)
+                    → IL.PutBefore q a (φo q) a* z z* → XL q a z z* → PB (OwnPut o Po) z z*)
     (lane-outer-put← : ∀ {q a a* z z*} → o q (out a) → o* (φo q) (out a*) → Mark (BdL q a) z → Mark (BdL* (φo q) a*) z*
-                     → IL.PutAfter q a (φo q) a* z z* → PA (OwnPut o Po) z z*)
+                     → IL.PutAfter q a (φo q) a* z z* → XL q a z z* → PA (OwnPut o Po) z z*)
     (lane-lane : ∀ {q a a* z z*} → o q (out a) → o* (φo q) (out a*) → Mark (BdL q a) z → Mark (BdL* (φo q) a*) z*
-               → IL.Between q a (φo q) a* z z* → ∀ {q′ a′} → o q′ (out a′) → ¬ q′ ≡ q → Btw (Own (Lane q′ a′) (Ll q′ a′)) (φL q′ a′) z z*)
+               → IL.Between q a (φo q) a* z z* → XL q a z z* → ∀ {q′ a′} → o q′ (out a′) → ¬ q′ ≡ q → Btw (Own (Lane q′ a′) (Ll q′ a′)) (φL q′ a′) z z*)
     (lane-lane-put : ∀ {q a a* z z*} → o q (out a) → o* (φo q) (out a*) → Mark (BdL q a) z → Mark (BdL* (φo q) a*) z*
-                   → IL.PutBefore q a (φo q) a* z z* → ∀ {q′ a′} → o q′ (out a′) → ¬ q′ ≡ q → PB (OwnPut (Lane q′ a′) (PL q′ a′)) z z*)
+                   → IL.PutBefore q a (φo q) a* z z* → XL q a z z* → ∀ {q′ a′} → o q′ (out a′) → ¬ q′ ≡ q → PB (OwnPut (Lane q′ a′) (PL q′ a′)) z z*)
     (lane-lane-put← : ∀ {q a a* z z*} → o q (out a) → o* (φo q) (out a*) → Mark (BdL q a) z → Mark (BdL* (φo q) a*) z*
-                    → IL.PutAfter q a (φo q) a* z z* → ∀ {q′ a′} → o q′ (out a′) → ¬ q′ ≡ q → PA (OwnPut (Lane q′ a′) (PL q′ a′)) z z*)
+                    → IL.PutAfter q a (φo q) a* z z* → XL q a z z* → ∀ {q′ a′} → o q′ (out a′) → ¬ q′ ≡ q → PA (OwnPut (Lane q′ a′) (PL q′ a′)) z z*)
     where
-    open Inter.BCorr Co renaming (to to toO; from to fromO)
+    open Inter.BCorrX Co renaming (to to toO; from to fromO)
 
     -- A JOIN ROW ORDERS AS ITS PART'S ROW.
     lift : ∀ {z z*} → IO.Between z z* → Lanes z z*
@@ -150,7 +152,7 @@ module JoinPair {A B X Y : Set}
     lift {z} {z*} bo bl ng ng* (inj₁ (_ , y@(Joining.val {q} {a} x) , un , nl)) =
       retarget {q ⊕ [ ix 0 ]} {z} {z*} (φj-val x)
         (first-child {q} {φo q} {z} {z*} (bo (inj₁ (out a , x , _ , nl-out x))) (ng y)
-          (subst (λ w → ¬ w ⊑ z*) (φj-val x) (ng* (proj₂ (img (_ , y , un , nl))))))
+          (subst (λ w → ¬ w ⊑ z*) (φj-val x) (ng* (proj₂ (img-val x)))))
     lift {z} {z*} bo bl ng ng* {k} (inj₁ (_ , Joining.step x , _ , nl)) =
       retarget {k} {z} {z*} (φj-outer x (λ ())) (bo (inj₁ (skip , x , _ , λ l → nl (late-outer l))))
     lift bo bl ng ng* (inj₁ (_ , Joining.opin _ , () , _))
@@ -206,79 +208,79 @@ module JoinPair {A B X Y : Set}
     ... | yes refl with o-func x′ x
     ...   | refl = own
 
-    liftO : ∀ {z z*} → Mark Bdo z → Mark Bdo* z* → IO.Between z z*
+    liftO : ∀ {z z*} → Mark Bdo z → Mark Bdo* z* → IO.Between z z* → Xo z z*
           → (∀ {y e} → J.JoinT y e → ¬ y ⊑ z) → (∀ {y e} → J*.JoinT y e → ¬ y ⊑ z*) → IJ.Between z z*
-    liftO m m* btw = lift btw (outer-lane m m* btw)
+    liftO m m* btw xo = lift btw (outer-lane m m* btw xo)
 
     liftL : ∀ {q a a* z z*} → o q (out a) → o* (φo q) (out a*) → Mark (BdL q a) z → Mark (BdL* (φo q) a*) z*
-          → IL.Between q a (φo q) a* z z*
+          → IL.Between q a (φo q) a* z z* → XL q a z z*
           → (∀ {y e} → J.JoinT y e → ¬ y ⊑ z) → (∀ {y e} → J*.JoinT y e → ¬ y ⊑ z*) → IJ.Between z z*
-    liftL {q} {a} {a*} {z} {z*} x x* m m* btw =
-      lift (btw-o) (lanes-at x (λ r → btw (inj₁ r)) (lane-lane x x* m m* btw))
+    liftL {q} {a} {a*} {z} {z*} x x* m m* btw xl =
+      lift (btw-o) (lanes-at x (λ r → btw (inj₁ r)) (lane-lane x x* m m* btw xl))
       where
         btw-o : IO.Between z z*
-        btw-o (inj₁ r) = lane-outer x x* m m* btw r
+        btw-o (inj₁ r) = lane-outer x x* m m* btw xl r
         btw-o {k} (inj₂ en) = retarget {k} {z} {z*} (sym (φL-env en)) (btw (inj₂ en))
 
     putL : ∀ {q a a* z z*} → o q (out a) → o* (φo q) (out a*) → Mark (BdL q a) z → Mark (BdL* (φo q) a*) z*
-         → IL.PutBefore q a (φo q) a* z z* → IJ.PutBefore z z*
-    putL x x* m m* pb =
-      putJ (λ { (inj₁ p) → lane-outer-put x x* m m* pb p ; (inj₂ p) → pb (inj₂ p) })
-           (lanes-at-put x (λ p → pb (inj₁ p)) (lane-lane-put x x* m m* pb))
+         → IL.PutBefore q a (φo q) a* z z* → XL q a z z* → IJ.PutBefore z z*
+    putL x x* m m* pb xl =
+      putJ (λ { (inj₁ p) → lane-outer-put x x* m m* pb xl p ; (inj₂ p) → pb (inj₂ p) })
+           (lanes-at-put x (λ p → pb (inj₁ p)) (lane-lane-put x x* m m* pb xl))
 
     putL← : ∀ {q a a* z z*} → o q (out a) → o* (φo q) (out a*) → Mark (BdL q a) z → Mark (BdL* (φo q) a*) z*
-          → IL.PutAfter q a (φo q) a* z z* → IJ.PutAfter z z*
-    putL← x x* m m* pa =
-      putJ← (λ { (inj₁ p) → lane-outer-put← x x* m m* pa p ; (inj₂ p) → pa (inj₂ p) })
-            (lanes-at-put← x (λ p → pa (inj₁ p)) (lane-lane-put← x x* m m* pa))
+          → IL.PutAfter q a (φo q) a* z z* → XL q a z z* → IJ.PutAfter z z*
+    putL← x x* m m* pa xl =
+      putJ← (λ { (inj₁ p) → lane-outer-put← x x* m m* pa xl p ; (inj₂ p) → pa (inj₂ p) })
+            (lanes-at-put← x (λ p → pa (inj₁ p)) (lane-lane-put← x x* m m* pa xl))
 
-    tagO→ : ∀ {b b* g g*} → Bdo b g → Bdo* b* g* → IO.TagTo g g* → IJ.TagTo g g*
-    tagO→ _  _   IO.plain-free      = IJ.plain-free
-    tagO→ bd bd* (IO.both-held btw) = IJ.both-held (liftO (mark-q bd) (mark-q bd*) btw (held-o bd) (held-o* bd*))
+    tagO→ : ∀ {b b* g g*} → Bdo b g → Bdo* b* g* → IO.TagToX Xo g g* → IJ.TagTo g g*
+    tagO→ _  _   IO.plain-free         = IJ.plain-free
+    tagO→ bd bd* (IO.both-held btw xo) = IJ.both-held (liftO (mark-q bd) (mark-q bd*) btw xo (held-o bd) (held-o* bd*))
 
-    tagO← : ∀ {b b* g g*} → Bdo b g → Bdo* b* g* → IO.TagFrom g g* → IJ.TagFrom g g*
-    tagO← _  _   IO.elab-free       = IJ.elab-free
-    tagO← bd bd* (IO.both-held btw) = IJ.both-held (liftO (mark-q bd) (mark-q bd*) btw (held-o bd) (held-o* bd*))
+    tagO← : ∀ {b b* g g*} → Bdo b g → Bdo* b* g* → IO.TagFromX Xo g g* → IJ.TagFrom g g*
+    tagO← _  _   IO.elab-free          = IJ.elab-free
+    tagO← bd bd* (IO.both-held btw xo) = IJ.both-held (liftO (mark-q bd) (mark-q bd*) btw xo (held-o bd) (held-o* bd*))
 
     to : ∀ {b g} → JBd b g → Σ Pos λ b* → Σ Tag λ g* → JBd* b* g* × IJ.Between b b* × IJ.PutAfter b b* × IJ.TagTo g g*
     to (outerB bd) with toO bd
-    ... | b* , g* , bd* , btw , pa , tt =
-      b* , g* , outerB bd* , liftO (mark bd) (mark bd*) btw (gap-o bd) (gap-o* bd*)
-      , putJ← pa (outer-lane-put← (mark bd) (mark bd*) pa) , tagO→ bd bd* tt
+    ... | b* , g* , bd* , btw , pa , xo , tt =
+      b* , g* , outerB bd* , liftO (mark bd) (mark bd*) btw xo (gap-o bd) (gap-o* bd*)
+      , putJ← pa (outer-lane-put← (mark bd) (mark bd*) pa xo) , tagO→ bd bd* tt
     to (laneB {q} {a} {b} x rn bd nc) with val→ x
-    ... | a* , x* with Inter.BCorr.to (CL x x*) bd
-    ...   | b* , free , bd* , btw , pa , _ =
-      b* , free , laneB x* (runs→ x rn) bd* (cut→ x jb nc) , jb , putL← x x* (mark bd) (mark bd*) pa , IJ.plain-free
-      where jb = liftL x x* (mark bd) (mark bd*) btw (gap-l x bd) (gap-l* x* bd*)
-    ...   | b* , held r* , bd* , btw , pa , _ =
-      b* , held r* , laneH x* (runs→ x rn) bd* (λ c → cut→ x jb nc (cut-up* c (held-in-l* x* bd*))) , jb , putL← x x* (mark bd) (mark bd*) pa , IJ.plain-free
-      where jb = liftL x x* (mark bd) (mark bd*) btw (gap-l x bd) (gap-l* x* bd*)
+    ... | a* , x* with Inter.BCorrX.to (CL x x*) bd
+    ...   | b* , free , bd* , btw , pa , xl , _ =
+      b* , free , laneB x* (runs→ x rn) bd* (cut→ x jb nc) , jb , putL← x x* (mark bd) (mark bd*) pa xl , IJ.plain-free
+      where jb = liftL x x* (mark bd) (mark bd*) btw xl (gap-l x bd) (gap-l* x* bd*)
+    ...   | b* , held r* , bd* , btw , pa , xl , _ =
+      b* , held r* , laneH x* (runs→ x rn) bd* (λ c → cut→ x jb nc (cut-up* c (held-in-l* x* bd*))) , jb , putL← x x* (mark bd) (mark bd*) pa xl , IJ.plain-free
+      where jb = liftL x x* (mark bd) (mark bd*) btw xl (gap-l x bd) (gap-l* x* bd*)
     to (laneH {q} {a} {b} {r} x rn bd nc) with val→ x
-    ... | a* , x* with Inter.BCorr.to (CL x x*) bd
-    ...   | b* , _ , bd* , btw , pa , IL.both-held {q* = r*} btwr =
+    ... | a* , x* with Inter.BCorrX.to (CL x x*) bd
+    ...   | b* , _ , bd* , btw , pa , xl , IL.both-held {q* = r*} btwr xr =
       b* , held r* , laneH x* (runs→ x rn) bd* (cut→ x jr nc)
-      , liftL x x* (mark bd) (mark bd*) btw (gap-l x bd) (gap-l* x* bd*) , putL← x x* (mark bd) (mark bd*) pa , IJ.both-held jr
-      where jr = liftL x x* (mark-q bd) (mark-q bd*) btwr (held-l x bd) (held-l* x* bd*)
+      , liftL x x* (mark bd) (mark bd*) btw xl (gap-l x bd) (gap-l* x* bd*) , putL← x x* (mark bd) (mark bd*) pa xl , IJ.both-held jr
+      where jr = liftL x x* (mark-q bd) (mark-q bd*) btwr xr (held-l x bd) (held-l* x* bd*)
 
     from : ∀ {b* g*} → JBd* b* g* → Σ Pos λ b → Σ Tag λ g → JBd b g × IJ.Between b b* × IJ.PutBefore b b* × IJ.TagFrom g g*
     from (outerB bd*) with fromO bd*
-    ... | b , g , bd , btw , pb , tf =
-      b , g , outerB bd , liftO (mark bd) (mark bd*) btw (gap-o bd) (gap-o* bd*)
-      , putJ pb (outer-lane-put (mark bd) (mark bd*) pb) , tagO← bd bd* tf
+    ... | b , g , bd , btw , pb , xo , tf =
+      b , g , outerB bd , liftO (mark bd) (mark bd*) btw xo (gap-o bd) (gap-o* bd*)
+      , putJ pb (outer-lane-put (mark bd) (mark bd*) pb xo) , tagO← bd bd* tf
     from (laneB {a = a*} x* rn* bd* nc*) with val← x*
-    ... | q , a , x , refl with Inter.BCorr.from (CL x x*) bd*
-    ...   | b , free , bd , btw , pb , _ =
-      b , free , laneB x (runs← x rn*) bd (cut← x jb nc*) , jb , putL x x* (mark bd) (mark bd*) pb , IJ.elab-free
-      where jb = liftL x x* (mark bd) (mark bd*) btw (gap-l x bd) (gap-l* x* bd*)
-    ...   | b , held r , bd , btw , pb , _ =
-      b , held r , laneH x (runs← x rn*) bd (λ c → cut← x jb nc* (cut-up c (held-in-l x bd))) , jb , putL x x* (mark bd) (mark bd*) pb , IJ.elab-free
-      where jb = liftL x x* (mark bd) (mark bd*) btw (gap-l x bd) (gap-l* x* bd*)
+    ... | q , a , x , refl with Inter.BCorrX.from (CL x x*) bd*
+    ...   | b , free , bd , btw , pb , xl , _ =
+      b , free , laneB x (runs← x rn*) bd (cut← x jb nc*) , jb , putL x x* (mark bd) (mark bd*) pb xl , IJ.elab-free
+      where jb = liftL x x* (mark bd) (mark bd*) btw xl (gap-l x bd) (gap-l* x* bd*)
+    ...   | b , held r , bd , btw , pb , xl , _ =
+      b , held r , laneH x (runs← x rn*) bd (λ c → cut← x jb nc* (cut-up c (held-in-l x bd))) , jb , putL x x* (mark bd) (mark bd*) pb xl , IJ.elab-free
+      where jb = liftL x x* (mark bd) (mark bd*) btw xl (gap-l x bd) (gap-l* x* bd*)
     from (laneH {a = a*} x* rn* bd* nc*) with val← x*
-    ... | q , a , x , refl with Inter.BCorr.from (CL x x*) bd*
-    ...   | b , _ , bd , btw , pb , IL.both-held {q = r} btwr =
+    ... | q , a , x , refl with Inter.BCorrX.from (CL x x*) bd*
+    ...   | b , _ , bd , btw , pb , xl , IL.both-held {q = r} btwr xr =
       b , held r , laneH x (runs← x rn*) bd (cut← x jr nc*)
-      , liftL x x* (mark bd) (mark bd*) btw (gap-l x bd) (gap-l* x* bd*) , putL x x* (mark bd) (mark bd*) pb , IJ.both-held jr
-      where jr = liftL x x* (mark-q bd) (mark-q bd*) btwr (held-l x bd) (held-l* x* bd*)
+      , liftL x x* (mark bd) (mark bd*) btw xl (gap-l x bd) (gap-l* x* bd*) , putL x x* (mark bd) (mark bd*) pb xl , IJ.both-held jr
+      where jr = liftL x x* (mark-q bd) (mark-q bd*) btwr xr (held-l x bd) (held-l* x* bd*)
 
     corr : IJ.BCorr
     corr = record { to = to ; from = from }

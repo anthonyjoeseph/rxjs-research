@@ -36,7 +36,7 @@ open import quickcheck.Tabled.Exact.Base using (Exact)
 open import quickcheck.Tabled.Exact using (module TakeX)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (parent; parent-snoc; instantOf)
-open import simultaneous.TableCorr using (Corr; Rel; module Rel; Across; module Across; Same; same; φ≡; nl→; corr-≃; keys; in-keys)
+open import simultaneous.TableCorr using (Corr; Rel; module Rel; Across; module Across; Steady; Same; same; φ≡; nl→; put→; corr-≃; keys; in-keys)
 open import simultaneous.TableKit using (TR; got-bind)
 open import simultaneous.TakeKit using (Run; Lab; lab; module Take)
 open import simultaneous.TakeCut using (module TakeCut; inst-⊕)
@@ -310,10 +310,19 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
     only {N} {o ⊕ [ l ]} (made-clear {N} {N′} {o} {l} le xo (lift {N} {N′} {R.φ N′ o} {o} le (λ {b} bd → ≺-trans {R.φ N′ o} {R.φ N′ o ⊕ [ l ]} {b} (≺-ext (R.φ N′ o) []) (subst (_≺ b) (new N′ xo nk (Tp.made-lab m)) (cl* bd)))
       (λ _ → Across.back-clear R.across {N} {N′} {o} le xo tt (K.nl-out N′ xo)) nFo))
 
+  -- A pin the take keeps past its failure is clear where its placement
+  -- is.  Where the elaborated take has not failed by the placement, the
+  -- child's crossing carries it; past an elaborated failure, the take
+  -- keeps only held boundaries whose connect no failure precedes, and
+  -- nothing yet orders those against the pin.
+  postulate
+    put-clear-past : ∀ {N N′ k l r} → N ≤ N′ → K.W.Failed N′ k → TR (P N′) k (pin r) → K.Put′ N′ k l → TB*.Clear′ N l → TB.Clear′ N k
+
   put-clear′ : ∀ {N N′ k e l} → N ≤ N′ → TR (P′ N′) k e → K.Put′ N′ k l → TB*.Clear′ N l → TB.Clear′ N k
-  put-clear′ {N} {N′} {k} {e} {l} le x (_ , nFk , inj₁ (pl , _)) cl* =
+  put-clear′ {N} {N′} {k} {e} {l} le x p@(_ , inj₂ (F , r , xk) , _) cl* = put-clear-past {N} {N′} {k} {l} {r} le F xk p cl*
+  put-clear′ {N} {N′} {k} {e} {l} le x (_ , inj₁ nFk , inj₁ (pl , _)) cl* =
     only {N} {k} (lift {N} {N′} {l} {k} le cl* (λ _ → Across.put-clear R.across {N} {N′} {k} {e} {l} le (Src.src i q (TR (P N′)) (from x) nFk) pl) nFk)
-  put-clear′ {N} {N′} {k} {e} le x (_ , nFk , inj₂ (y , pl , _ , refl)) cl* =
+  put-clear′ {N} {N′} {k} {e} le x (_ , inj₁ nFk , inj₂ (y , pl , _ , refl)) cl* =
     only {N} {k} (lift {N} {N′} {y} {k} le (up {N} {y} cl*) (λ _ → Across.put-clear R.across {N} {N′} {k} {e} {y} le (Src.src i q (TR (P N′)) (from x) nFk) pl) nFk)
 
   -- A row no failure precedes leads its instant in the child as in the take.
@@ -343,6 +352,11 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
     only {N} {o ⊕ [ l ]} (made-clear {N} {N} {o} {l} ≤-refl xo (lift {N} {N} {m} {o} ≤-refl cl* (λ nFm → Across.lead-clear R.across {N} {o} {_} {m} {e*} xo tt (K.nl-out N xo) (leads-made {N} {o} {l} nFo (λ {k′} {e′} → ld {k′} {e′}))
       (Src.src i (passes q) (TR (Q N)) (from* y) nFm) (trans ie (trans (cong instantOf (new N xo nk (Tp.made-lab md))) (inst-⊕ (R.φ N o) [ l ])))) nFo))
 
+  -- A row kept at two cuts is imaged alike before the elaborated take's
+  -- kept hangs, and placed alike before them.
+  postulate
+    take-steady : Steady (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ K.Put′ K.Late′ TB*.Bd′
+
   take-across : Across (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ K.Put′ K.Late′ TB.Bd′ TB*.Bd′
   take-across = record
     { back-clear = λ {N} {N′} {k} {e} → back-clear′ {N} {N′} {k} {e}
@@ -362,7 +376,7 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
   rel′ = record
     { φ = φ′ ; Put = K.Put′ ; Late = K.Late′ ; corr = corr ; bk = λ N → under-bk (R.bk N) ; in-bk = in-bk
     ; pb-few = λ N l → (proj₁ (R.pb-few N l) ++ proj₁ (R.pb-few N (parent l))) , pb-in N l
-    ; Bd = TB.Bd′ ; Bd* = TB*.Bd′ ; bounded = bounded-≃ to from TB.bounded′ ; bounded* = bounded-≃ to* from* TB*.bounded′ ; bcorr = take-bcorr ; across = take-across
+    ; Bd = TB.Bd′ ; Bd* = TB*.Bd′ ; bounded = bounded-≃ to from TB.bounded′ ; bounded* = bounded-≃ to* from* TB*.bounded′ ; bcorr = take-bcorr ; across = take-across ; steady = take-steady
     ; func = λ {N} x x′ → Run.func (K.O.run-T N) (from x) (from x′)
     ; func* = λ {N} y y′ → Run.func (K.O*.run-T N) (from* y) (from* y′)
     ; flat = λ {N} x x′ → Run.flat (K.O.run-T N) (from x) (from x′)
@@ -399,3 +413,5 @@ opaque
   take-cong : ∀ {A} (i : Bool) (q : A → Bool) {P Q s s*} (R R′ : Rel P Q s s*)
             → (∀ N y → Same R R′ N y) → ∀ N y → Same (take-tab i q R) (take-tab i q R′) N y
   take-cong i q {P} R R′ e N y = same (moved-cong i q (P N) (λ y → φ≡ (e N y)) y) (λ { nl (x , lt) → nl→ (e N y) (λ lt₀ → nl (x , lt₀)) lt })
+    (λ { (x , nF , inj₁ (pu , w)) → x , nF , inj₁ (put→ (e N y) pu , w)
+       ; (x , nF , inj₂ (y₁ , pu , f , eq)) → x , nF , inj₂ (y₁ , put→ (e N y) pu , f , eq) })

@@ -34,7 +34,7 @@ open import simultaneous.Attribution using (One; Shown; Live)
 open import simultaneous.Horizon using (Tag; module Cuts)
 open import denotation.Laws.Modulus using (⟨_⟩; upto)
 open import simultaneous.HorizonCorr using (module Sub)
-open import simultaneous.TableCorr using (Corr; Rel; module Rel; module Across)
+open import simultaneous.TableCorr using (Corr; Rel; module Rel; module Across; Steady)
 open import simultaneous.TableKit using (TR; M; ev; got-bind)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; mapIE)
@@ -219,8 +219,8 @@ module EvTab {A B : Set} (f : A → B) (g : IE A → IE B)
   ... | e₀ , x₀ , eq with ev-out f e₀ (sym eq)
   ...   | a , refl , _ = a , x₀
 
-  pin→′ : ∀ N {k p} → TR (P′ N) k (pin p) → Live (TR (P′ N)) k → PinAt′ N k p
-  pin→′ N x lv with Corr.pin→ (R.corr N) (tr-pin← f (P N) x) (live-map← f (P N) lv)
+  pin→′ : ∀ N {k p} → TR (P′ N) k (pin p) → PinAt′ N k p
+  pin→′ N x with Corr.pin→ (R.corr N) (tr-pin← f (P N) x)
   ... | (l , p′ , y , pl , past) , h =
     (l , p′ , tr-map← g (Q N) y , pl , λ x′ lt → past (proj₂ (out-back N x′)) lt) , homed→ h
 
@@ -279,6 +279,10 @@ module EvTab {A B : Set} (f : A → B) (g : IE A → IE B)
       ; lead-clear = λ {N} x un nl ld y ie cl* → let (_ , x₀ , u₀) = back-row N x un in
           Across.lead-clear R.across x₀ u₀ nl (λ {_} {e′} x′ un′ ie′ → ld (tr-map← f (P N) x′) (un← f e′ un′) ie′)
             (proj₁ (proj₂ (tr-map→ g (Q N) y))) ie cl* }
+    ; steady = record
+      { img = λ {N} {N′} le x x′ un nl cl* → let (_ , x₀′ , u₀) = back-row N′ x′ un in
+          Steady.img R.steady le (proj₁ (proj₂ (tr-map→ f (P N) x))) x₀′ u₀ nl cl*
+      ; put = λ {N} {N′} le x x′ pl cl* → Steady.put R.steady le (proj₁ (proj₂ (tr-map→ f (P N) x))) (proj₁ (proj₂ (tr-map→ f (P N′) x′))) pl cl* }
     ; skip-off* = λ {N} x → R.skip-off* (tr-skip← f (P N) x) }
 
 ev-tab : ∀ {A B : Set} (f : A → B) (g : IE A → IE B)

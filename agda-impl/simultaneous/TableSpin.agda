@@ -30,7 +30,7 @@ open import quickcheck.Tabled using (_⊣_)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.Attribution using (One; Shown; Live)
+open import simultaneous.Attribution using (One; Shown)
 open import simultaneous.Listing using (spinRows)
 open import simultaneous.TableCorr using (Corr; Rel)
 open import simultaneous.TableKit using (TR; M; m-ss)
@@ -90,8 +90,8 @@ module SpinTab {A : Set} (p p* : Pos) where
       row→′ x _ with sp→ x
       ... | i , lt , refl , refl = inj₁ ((skip , subst (λ z → TR (Q N) z skip) (sym (φ-ix {N} i)) (sp← lt) , m-ss {A}) , (λ ()))
 
-      pin→′ : ∀ {k r} → TR (P N) k (pin r) → Live (TR (P N)) k → Corr.PinAt (corr′ N) k r
-      pin→′ x _ with sp→ x
+      pin→′ : ∀ {k r} → TR (P N) k (pin r) → Corr.PinAt (corr′ N) k r
+      pin→′ x with sp→ x
       ... | _ , _ , _ , ()
 
       shown←′ : ∀ {l e′} → TR (Q N) l e′ → Shown (One valuesOf) e′
@@ -113,6 +113,7 @@ module SpinTab {A : Set} (p p* : Pos) where
     ; bcorr = λ N → Sub.restrict inj₁ (λ { (_ , ()) })
         (SpinPair.corr p p* N (φ′ N) (λ _ → ⊥) (λ _ _ → ⊥) rows* (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()))
     ; across = record { back-clear = λ _ x _ _ cl* → back-clear′ x cl* ; put-clear = λ _ _ () ; lead-clear = λ x _ _ _ _ _ _ → at-cut x }
+    ; steady = record { img = λ _ _ _ _ _ _ → (λ ()) , refl ; put = λ _ _ _ () }
     ; skip-off* = λ _ _ ()
     ; func = λ x x′ → trans (proj₂ (proj₂ (proj₂ (sp→ x)))) (sym (proj₂ (proj₂ (proj₂ (sp→ x′)))))
     ; func* = λ y y′ → trans (proj₂ (proj₂ (proj₂ (sp→ y)))) (sym (proj₂ (proj₂ (proj₂ (sp→ y′)))))

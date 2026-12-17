@@ -155,7 +155,7 @@ module OfTab {A : Set} (xs : List A) (v : A → IE A) (vals : ∀ x → valuesOf
   corr′ N = record
     { row→ = λ { {e = e} (_ , refl , m) _ → inj₁ ((ev v e , (_ , refl , fwd 0 xs m) , m-v e) , (λ ())) }
     ; late-put = λ ()
-    ; pin→ = λ { (_ , refl , m) _ → ⊥-elim (no-pin p 0 xs m) }
+    ; pin→ = λ { (_ , refl , m) → ⊥-elim (no-pin p 0 xs m) }
     ; put-before = λ _ ()
     ; pin-before = λ _ ()
     ; shown← = shown←′
@@ -185,6 +185,7 @@ module OfTab {A : Set} (xs : List A) (v : A → IE A) (vals : ∀ x → valuesOf
     ; bounded = const-bounded (TR (just (W p 0 xs ⊣ false))) ; bounded* = const-bounded (TR (just (W p* 0 (map v xs) ⊣ false)))
     ; bcorr = λ _ → none-corr
     ; across = record { back-clear = λ _ _ _ _ _ () ; put-clear = λ _ _ () ; lead-clear = λ _ _ _ _ _ _ _ () }
+    ; steady = record { img = λ _ _ _ _ _ _ → (λ ()) , refl ; put = λ _ _ _ () }
     ; skip-off* = λ _ _ ()
     ; func = λ { (_ , refl , m) (_ , refl , m′) → func-W p 0 xs m m′ }
     ; func* = λ { (_ , refl , m) (_ , refl , m′) → func-W p* 0 (map v xs) m m′ }

@@ -26,66 +26,56 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-#### THE MERGE'S PARTS IN ORDER
+#### ANOTHER PART'S ROWS, PER FORMER
 
-Two merge rows of different parts (`MergeCorr.Over.Apart`) order,
-share instants, place and cut each other's marks as no part's
-correspondence says. Two parts reading one hot row order by their
-readers' subscriptions, which no record maps: a record orders its
-images against hot rows, never places a read's image as a read of the
-hot row's image. Owed: a structural invariant in `Rest` (images of reads
-are reads of images, readers' subscription pairs cut alike across
-parts). Settled by that invariant's statement and the merge's bodies
-over it.
+Each former owes `Rest`'s fair-pair fields: its images apart, its puts
+apart from later images, its rows and puts ordered against a pair fair
+to it, and fair to a subscription under one of its rows. A fair
+placement is tied to a linked pair at or after it (`Tied`): untried
+whether every former's puts are. Untried for the hot reader and a
+connect's old body. Settled by bodies, or a reader row whose image lies
+over another's, or a put fair to a lane with no linked pair after it.
 
-Members: `mono-x`, `inst-x`, `put-before-x`, `pin-before-x`, `pin-past-x`,
-`place-lead`, `home-lane`, `mg-put-split`, `mg-img`, `mg-outer-lane`,
-`mg-outer-lane-put`, `mg-lane-outer`, `mg-lane-outer-put`, `mg-lane-lane`,
-`mg-lane-lane-put`.
+Members: `rd-img-apart`, `rd-put-img`, `rd-twin`, `rd-put-ahead`,
+`rd-fair-below`, `rd-fair-apart`, `conn-old-below`, `conn-old-apart`.
 
 #### A LANE PAST ITS END
 
-A lane's pin past its end, and its elaborated row past the elaborated
-end: the lane's correspondence asks the lane live there, the merge only
-itself. Untried. Settled by bodies, or a pin past a lane's end its
-correspondence would misplace.
+A lane's pin past its end, pulled to a shallower cut: the lane's
+elaborated cut may keep boundaries past its end that the merge drops, so
+the lane's clear does not follow from the merge's. Untried. Settled by a
+tree-wide "every boundary hangs before every end" invariant, or a pin
+whose shallower placement differs.
 
-Members: `pin-past-end`, `place-past-end`.
+Members: `lane-pin-pull`.
+
+#### A TAKE'S PINS PAST ITS FAILURE
+
+A take keeps pins past its failure; clear in the take there needs its
+kept held boundaries ordered with the child's. Untried. Settled by a body
+over the child's back-clear at the failure row, or a held boundary the
+child keeps that the take drops.
+
+Members: `put-clear-past`.
 
 #### THE LANE THROUGH `laneˢ`
 
 Every joiner's lane corresponds to the lane `laneˢ` shows under its
 elaborated subscription. Untried. Settled by a body over the lane's
-record and `laneˢ`'s reader and take.
+record and `laneˢ`'s reader and take; a lane's pin bounds a pair fair to
+the lane, its share keeping the pin or bursting at the subscription.
 
-Members: `lane-corr`.
-
-#### THE OUTER'S ORDER
-
-The outer's markers and its other rows, read through the shared hot and
-`each`, ordered and placed as the source's. Untried. Settled by bodies
-over `Rel.corr` and `srcAt`.
-
-Members: `mono-o`, `inst-o`, `put-before-o`, `place-each`.
-
-#### THE JOIN'S DONE
-
-A join's done at a part's end is its image's at that end's image: each
-lane before the one ends before it exactly when its image does before
-the other. Order across parts, as the top group. Settled by bodies over
-the parts' order facts.
-
-Members: `done-src`, `done-lane`.
+Members: `lane-corr`, `lane-pin-fair`.
 
 #### THE PARTS AT THE TREE'S BOUNDARIES
 
 A late row put past a tree boundary (`mg-o-pb`); then the lanes under
-`laneˢ`, whose `Rel.Bd` is not yet pinned to the lane tree's `bd`.
+`laneˢ`, whose `Rel.Bd` is not yet pinned to the lane tree's `bd`; its
+pairs ordered against the pairs fair to it, as `Rest.bcorr-env` gives.
 Untried. Settled by bodies over the parts' fields, or a late row whose
 placement crosses a boundary its image does not.
 
-Members: `mg-o-pb`, `mg-lane-bcorr`,
-`mg-outer-back`, `mg-lane-back`, `mg-outer-put`, `mg-lane-put`,
+Members: `mg-o-pb`, `mg-lane-bcorr`, `mg-put-off*`,
 `mg-outer-lead`, `mg-lane-lead`.
 
 #### THE PLACEMENTS ORDERED BACK
@@ -114,7 +104,7 @@ whose shallower image or placement moved. Leading rows stay per former.
 Members: `cc-stable`, `sw-stable`, `ex-stable`, `cold-pull`, `defer-stable`, `rd-stable`,
 `cb-stable`, `sr-stable`, `ct-stable`, `cc-lead`, `sw-lead`, `ex-lead`,
 `cold-lead`, `defer-lead`, `rd-lead`, `cb-lead`, `sr-lead`, `ct-lead`,
-`cz-lead-clear`.
+`cz-lead-clear`, `take-steady`.
 
 #### THE ROOT'S LEAVES
 
@@ -143,7 +133,7 @@ Each core's pair with the plain flatMap's: the merge's is
 `JoinPair`'s over its parts' and cross-part leaves; the others copy it,
 over `cc-bd`, `sw-bd`, `ex-bd`. Settled by bodies.
 
-Members: `cc-bcorr`, `sw-bcorr`, `ex-bcorr`, `share-bd→`, `share-bd←`.
+Members: `cc-bcorr`, `sw-bcorr`, `ex-bcorr`.
 
 #### THE CONNECT'S HANGS
 
@@ -229,13 +219,6 @@ subscribed under that end's image (probed). Untried:
 its fields, the queue's state a run's. Settled by bodies.
 
 Members: `cc-corr`, `cc-in-bk`, `cc-after-φ`, `cc-img`.
-
-#### THE PLAIN MERGE
-
-The merge's back-map and its images past the lanes' flatMap's
-subscription. Untried. Settled by bodies over `MergeCorr`'s part view.
-
-Members: `mg-in-bk`, `mg-after-φ`.
 
 #### THE CLOSER AND THE SHARE
 

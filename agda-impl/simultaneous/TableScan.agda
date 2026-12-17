@@ -38,7 +38,7 @@ open import simultaneous.InstEmit using (valuesOf; instEmit; value; mark)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown; Live)
-open import simultaneous.TableCorr using (Corr; Rel; module Rel; module Across; keys; in-keys)
+open import simultaneous.TableCorr using (Corr; Rel; module Rel; module Across; Steady; keys; in-keys)
 open import simultaneous.TableKit using (TR; M; ev; ends; m-back; m-val; m-ee; got-bind)
 open import simultaneous.TableMap using (Mapped; tr-map→; tr-map←; func-map; flat-map; pin-in-map; tr-pin←; map-bounded)
 open import simultaneous.TableTake using (ex-just)
@@ -485,9 +485,9 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
                    × (∀ {k₀ b} → TR (P′ N) k₀ (out b) → φ k₀ ≺ p′ → k₀ ≺ p))
                × Homed′ k
 
-    pin→′ : ∀ {k p} → TR (P′ N) k (pin p) → Live (TR (P′ N)) k → PinAt′ k p
-    pin→′ x lv with tr-scan→ f z (P N) x
-    ... | spin xp with C.pin→ xp (λ xe → lv (tr-scan← f z (P N) (send xe)))
+    pin→′ : ∀ {k p} → TR (P′ N) k (pin p) → PinAt′ k p
+    pin→′ x with tr-scan→ f z (P N) x
+    ... | spin xp with C.pin→ xp
     ...   | (l , p′ , y , pl , past) , h =
       (l , p′ , q′← (spin y) , pl , λ x′ lt → past (proj₂ (acc-val (sval-inv f z (tr-scan→ f z (P N) x′)))) lt) , homed→ h
 
@@ -557,6 +557,10 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
       ; lead-clear = λ {N} x un nl ld y ie cl* → let (_ , x₀ , u₀) = At.back-row N x un in
           Across.lead-clear R.across x₀ u₀ nl (λ x′ un′ ie′ → let (_ , x″ , u″) = At.fwd-row N x′ un′ in ld x″ u″ ie′)
             (proj₂ (At.row-of* N (proj₁ (proj₂ (q′→ {N} y))))) ie cl* }
+    ; steady = record
+      { img = λ {N} {N′} le x x′ un nl cl* → let (_ , x₀′ , u₀) = At.back-row N′ x′ un in
+          Steady.img R.steady le (proj₂ (row-of f z (tr-scan→ f z (P N) x))) x₀′ u₀ nl cl*
+      ; put = λ {N} {N′} le x x′ pl cl* → Steady.put R.steady le (proj₂ (row-of f z (tr-scan→ f z (P N) x))) (proj₂ (row-of f z (tr-scan→ f z (P N′) x′))) pl cl* }
     ; skip-off* = skip-off*′ }
     where
       skip-off*′ : ∀ {N k l b t} → TR (P′ N) k skip → ¬ R.Late N k → R.Put N k l → R.Bd* N b t → ¬ R.φ N k ⊑ b

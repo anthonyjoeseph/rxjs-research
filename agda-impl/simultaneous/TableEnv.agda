@@ -35,17 +35,18 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
 open import Data.Bool.Properties using (T-≡)
-open import Function using (_⇔_; Equivalence)
+open import Data.List.Properties using (∷-injective)
+open import Function using (_⇔_; Equivalence; mk⇔)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; connected)
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; _⊕_; frame; cascade; inside; ix)
+open import denotation.Position using (Pos; Label; Instant; _∙_; root; _≟ᵖ_; _⊕_; frame; cascade; inside; ix; sub)
 open import denotation.Events using (Timeline; fresh; <ᵖ-split)
-open import denotation.EmissionSet using (EmissionSet; Ev; Unpinned; _≺_; _≼_; pin; out; DenEnv; enter)
+open import denotation.EmissionSet using (EmissionSet; Ev; Unpinned; _≺_; _≼_; pin; out; skip; DenEnv; enter)
 import denotation.EmissionSet as ES
-open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≺-absurd; ≼-or-≻; ≼-false)
-open import denotation.Laws.Worlds using (_⊑_; ⊕-assoc; ⊑-refl; ⊑-trans; ⊑-snoc⁺; ⊑-snoc; Ok; InvAt; GoodEnv; Hots; Lawful; ok-step; W;
+open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≺-absurd; ≼-or-≻; ≼-false; ≼-split)
+open import denotation.Laws.Worlds using (_⊑_; ⊕-assoc; ⊕-identityʳ; ⊑-refl; ⊑-trans; ⊑-snoc⁺; ⊑-snoc; Ok; InvAt; GoodEnv; Hots; Lawful; ok-step; W;
   W⁼; step; timer; join; here; inW; real-snoc; plain-ix; shrink; ok-in; _∪ʰ_)
 open import denotation.Laws.Count using (child)
 open import denotation.Laws.Cut using (inv-capprox; inv-sub)
@@ -64,7 +65,7 @@ open import simultaneous.ListPin using (listC-pin)
 open import simultaneous.ListAfter using (listC-past; listC-pinpast)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.TableCorr using (Rel; Same)
+open import simultaneous.TableCorr using (Rel; Corr; Same)
 open import simultaneous.TableKit using (Rows; TR; Got)
 open import simultaneous.Horizon using (Tag; module Cuts)
 open import simultaneous.HorizonCorr using (module Inter; Btw; PB; PA; Own; OwnPut)
@@ -265,6 +266,113 @@ linked-r {y* = y*} (cascaded {c* = c*} a b lt lt* d d* L)  l* =
 linked-r* : ∀ {y y*} → Linked y y* → ∀ ys → Linked y (y* ⊕ˡ ys)
 linked-r* L []       = L
 linked-r* L (l ∷ ls) = linked-r* (linked-r L l) ls
+
+------------------------------------------------------------------------
+-- Two parts of one run
+
+-- A row's instant is its descendants'.
+inst-ˡ : ∀ x (ls : List Label) → instantOf (x ⊕ˡ ls) ≡ instantOf x
+inst-ˡ x []       = refl
+inst-ˡ x (l ∷ ls) = trans (inst-ˡ (x ⊕ [ l ]) ls) (inst-⊕ x [ l ])
+
+-- Two paths leading one are one under the other.
+private
+  pre-cmp : ∀ (a b zs ws : List Label) → a L.++ zs ≡ b L.++ ws → (Σ (List Label) λ ms → b ≡ a L.++ ms) ⊎ (Σ (List Label) λ ms → a ≡ b L.++ ms)
+  pre-cmp []      b       zs ws eq = inj₁ (b , refl)
+  pre-cmp (x ∷ a) []      zs ws eq = inj₂ (x ∷ a , refl)
+  pre-cmp (x ∷ a) (y ∷ b) zs ws eq with ∷-injective eq
+  ... | refl , eq′ with pre-cmp a b zs ws eq′
+  ...   | inj₁ (ms , refl) = inj₁ (ms , refl)
+  ...   | inj₂ (ms , refl) = inj₂ (ms , refl)
+
+  ∙-inj : ∀ {i j : Instant} {a b : List Label} → _≡_ {A = Pos} (i ∙ a) (j ∙ b) → i ≡ j × a ≡ b
+  ∙-inj refl = refl , refl
+
+  cmp-at : ∀ (i j : Instant) (a b zs ws : List Label) → _≡_ {A = Pos} (i ∙ (a L.++ zs)) (j ∙ (b L.++ ws))
+         → (i ∙ a) ⊑ (j ∙ b) ⊎ (j ∙ b) ⊑ (i ∙ a)
+  cmp-at i j a b zs ws eq with ∙-inj eq
+  ... | refl , e with pre-cmp a b zs ws e
+  ...   | inj₁ (ms , refl) = inj₁ (ms , refl)
+  ...   | inj₂ (ms , refl) = inj₂ (ms , refl)
+
+⊑-cmp : ∀ {x y z} → x ⊑ z → y ⊑ z → x ⊑ y ⊎ y ⊑ x
+⊑-cmp {i ∙ a} {j ∙ b} (zs , refl) (ws , eq) = cmp-at i j a b zs ws eq
+
+-- Two positions neither under the other: one before the other, and so
+-- every descendant of the one before every descendant of the other.
+other : ∀ {x y} → ¬ x ⊑ y → ¬ (x ≺ y) → y ≺ x
+other {x} {y} a n with ≼-or-≻ x y
+... | inj₂ yx = yx
+... | inj₁ xy with ≼-split {x} {y} xy
+...   | inj₁ lt   = ⊥-elim (n lt)
+...   | inj₂ refl = ⊥-elim (a (⊑-refl x))
+
+private
+  ext-past : ∀ {x y} ys → x ≺ y → x ≺ (y ⊕ˡ ys)
+  ext-past []       h = h
+  ext-past {x} {y} (l ∷ ls) h = ext-past {x} {y ⊕ [ l ]} ls (≺-trans {x} {y} {y ⊕ [ l ]} h (≺-ext y []))
+
+  past-ext : ∀ {x y} xs → ¬ x ⊑ y → x ≺ y → (x ⊕ˡ xs) ≺ y
+  past-ext []       _  h = h
+  past-ext {x} {y} (l ∷ ls) nx h = past-ext {x ⊕ [ l ]} {y} ls (λ u → nx (up⊑ x l u)) (down x l h nx)
+
+  ⊑ˡ-up : ∀ {x z} xs → (x ⊕ˡ xs) ⊑ z → x ⊑ z
+  ⊑ˡ-up []       u = u
+  ⊑ˡ-up {x} (l ∷ ls) u = up⊑ x l (⊑ˡ-up {x ⊕ [ l ]} ls u)
+
+-- A position under the earlier of two apart is before the later.
+⊕-ˡ : ∀ x zs → x ⊕ zs ≡ x ⊕ˡ zs
+⊕-ˡ x []       = ⊕-identityʳ x
+⊕-ˡ x (l ∷ ls) = trans (sym (⊕-assoc x [ l ] ls)) (⊕-ˡ (x ⊕ [ l ]) ls)
+
+under-past : ∀ {x y z} → ¬ x ⊑ y → x ≺ y → x ⊑ z → z ≺ y
+under-past {x} {y} nx h (zs , refl) = subst (_≺ y) (sym (⊕-ˡ x zs)) (past-ext zs nx h)
+
+ord-ext : ∀ {x y} xs ys → ¬ x ⊑ y → x ≺ y → (x ⊕ˡ xs) ≺ (y ⊕ˡ ys)
+ord-ext {x} {y} xs ys nx h = ext-past {x ⊕ˡ xs} {y} ys (past-ext xs nx h)
+
+ord-back : ∀ {x y} xs ys → ¬ x ⊑ y → ¬ y ⊑ x → (x ⊕ˡ xs) ≺ (y ⊕ˡ ys) → x ≺ y
+ord-back {x} {y} xs ys nx ny h with ≼-or-≻ y x
+... | inj₂ xy = xy
+... | inj₁ yx with ≼-split {y} {x} yx
+...   | inj₁ lt   = ⊥-elim (≺-absurd {x ⊕ˡ xs} {y ⊕ˡ ys} h (ord-ext ys xs ny lt))
+...   | inj₂ refl = ⊥-elim (nx (⊑-refl x))
+
+apart-ext : ∀ {x y} xs ys → ¬ x ⊑ y → ¬ y ⊑ x → ¬ (x ⊕ˡ xs) ⊑ (y ⊕ˡ ys)
+apart-ext {x} {y} xs ys nx ny u with ⊑-cmp {x} {y} {y ⊕ˡ ys} (⊑ˡ-up xs u) (⊑-⊕ˡ y ys)
+... | inj₁ xy = nx xy
+... | inj₂ yx = ny yx
+
+-- Two positions ordered as their images, in alike instants, neither over
+-- the other.
+Twin : Pos → Pos → Pos → Pos → Set
+Twin u u* y y* = (u ≺ y ⇔ u* ≺ y*) × (instantOf u ≡ instantOf y ⇔ instantOf u* ≡ instantOf y*)
+               × ¬ u ⊑ y × ¬ y ⊑ u × ¬ u* ⊑ y* × ¬ y* ⊑ u*
+
+-- A position's image before another's when it is, neither image over the
+-- other: a placement, ordered forward only.
+Ahead : Pos → Pos → Pos → Pos → Set
+Ahead u u* y y* = (u ≺ y → u* ≺ y*) × ¬ u* ⊑ y* × ¬ y* ⊑ u*
+
+Order : Bool → Pos → Pos → Pos → Pos → Set
+Order true  = Twin
+Order false = Ahead
+
+twin-sym : ∀ {u u* y y*} → Twin u u* y y* → Twin y y* u u*
+twin-sym {u} {u*} {y} {y*} (o , i , a , b , c , d) =
+  mk⇔ (λ h → other {u*} {y*} c (λ h* → ≺-absurd {y} {u} h (Equivalence.from o h*)))
+      (λ h* → other {u} {y} a (λ h → ≺-absurd {y*} {u*} h* (Equivalence.to o h)))
+  , mk⇔ (λ e → sym (Equivalence.to i (sym e))) (λ e → sym (Equivalence.from i (sym e)))
+  , b , a , d , c
+
+-- Descendants of a twin pair are twins.
+twin-ext : ∀ {u u* y y*} us us* ys ys* → Twin u u* y y* → Twin (u ⊕ˡ us) (u* ⊕ˡ us*) (y ⊕ˡ ys) (y* ⊕ˡ ys*)
+twin-ext {u} {u*} {y} {y*} us us* ys ys* (o , i , a , b , c , d) =
+  mk⇔ (λ h → ord-ext us* ys* c (Equivalence.to o (ord-back us ys a b h)))
+      (λ h → ord-ext us ys a (Equivalence.from o (ord-back us* ys* c d h)))
+  , mk⇔ (λ e → trans (inst-ˡ u* us*) (trans (Equivalence.to i (trans (sym (inst-ˡ u us)) (trans e (inst-ˡ y ys)))) (sym (inst-ˡ y* ys*))))
+        (λ e → trans (inst-ˡ u us) (trans (Equivalence.from i (trans (sym (inst-ˡ u* us*)) (trans e (inst-ˡ y* ys*)))) (sym (inst-ˡ y ys))))
+  , apart-ext us ys a b , apart-ext ys us b a , apart-ext us* ys* c d , apart-ext ys* us* d c
 
 ------------------------------------------------------------------------
 -- The emission sets the tables list
@@ -476,6 +584,54 @@ aligned-r* al ys i N = alike-r* (al i N) ys
 aligned-⊕ : ∀ {Γ} {Ψ : Maps Γ} {ρ q q*} → Aligned Ψ ρ q q* → ∀ l l* → Aligned Ψ ρ (q ⊕ [ l ]) (q* ⊕ [ l* ])
 aligned-⊕ al l l* i N = alike-r (alike-l (al i N) l) l*
 
+-- A pair stepping alike: a row linked to its image, a placement at or
+-- before the image linked to its row.  Position order is tick first:
+-- untied, a pair at ticks 10 and 20 past a cold's subscription would be
+-- fair to the cold, whose row at tick 15 lies after the one and before
+-- the other.
+Tied : Bool → Pos → Pos → Set
+Tied true  u u* = Linked u u*
+Tied false u u* = Σ Pos λ v* → Linked u v* × u* ≼ v*
+
+-- A PAIR SEEN FROM A SUBSCRIPTION AS ANOTHER PART'S, at a cut: tied,
+-- ordered against the subscription and every hot row not over it as
+-- their images are, and a row read off a hot read there by a reader
+-- whose subscription is so seen too.  A placement (`b` false) is ordered
+-- forward only, and read nowhere it need be.
+data Fair {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (N : ℕ) (p p* : Pos) (b : Bool) (u u* : Pos) : Set₁ where
+  fair : Order b u u* p p*
+       → Tied b u u*
+       → (∀ {X} (i : X ∈ Γ) {h e} → Rows (lookup (ρ N) i) h e → Unpinned e → ¬ late (Ψ i N) h → ¬ h ⊑ u → Order b u u* h (ψ (Ψ i N) h))
+       → (T b → ∀ {X} (i : X ∈ Γ) {h e x ys} → Rows (lookup (ρ N) i) h e → u ≡ h ⊕ˡ (sub x ∷ ys)
+          → Σ Pos λ x* → Σ (List Label) λ ys* → u* ≡ ψ (Ψ i N) h ⊕ˡ (sub x* ∷ ys*))
+       → (T b → ∀ {X} (i : X ∈ Γ) {h e x ys x* ys*} → Rows (lookup (ρ N) i) h e → u ≡ h ⊕ˡ (sub x ∷ ys)
+          → u* ≡ ψ (Ψ i N) h ⊕ˡ (sub x* ∷ ys*) → Fair Ψ ρ N p p* true x x*)
+       → Fair Ψ ρ N p p* b u u*
+
+-- Seen with a hot fewer.
+fair-wk : ∀ {Γ X} {Ψ : Maps (X ∷ Γ)} {t : ℕ → Tb.Listed X} {ρ : ℕ → All Tb.Listed Γ} {N p p* b u u*}
+        → Fair Ψ (λ N′ → t N′ ∷ ρ N′) N p p* b u u* → Fair (λ i → Ψ (there i)) ρ N p p* b u u*
+fair-wk (fair o td al rd rf) = fair o td (λ i → al (there i)) (λ tb i {h} {e} {x} {ys} r eq → rd tb (there i) {h} {e} {x} {ys} r eq)
+  (λ tb i {h} {e} {x} {ys} {x*} {ys*} r eq e* → fair-wk (rf tb (there i) {h} {e} {x} {ys} {x*} {ys*} r eq e*))
+
+-- A stream's rows not late and its puts, and their descendants, seen
+-- from a subscription as another part's: those it keeps.
+Parts : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*}
+      → Rel P Q p p* → ℕ → Pos → Pos → (Pos → Set) → Set₁
+Parts Ψ ρ {P} R N w w* Keep =
+    (∀ {k e} zs zs* → TR (P N) k e → Unpinned e → ¬ Rel.Late R N k → Keep k → Fair Ψ ρ N w w* true (k ⊕ˡ zs) (Rel.φ R N k ⊕ˡ zs*))
+  × (∀ {k e l} zs zs* → TR (P N) k e → Rel.Put R N k l → Keep k → Fair Ψ ρ N w w* false (k ⊕ˡ zs) (l ⊕ˡ zs*))
+
+-- A BOUNDARY'S PAIR SEEN AS ANOTHER PART'S: fair to every subscription
+-- under one of the stream's shown rows, and ordered against every pair
+-- fair to the stream as a row and its image are.  A join's lane
+-- subscribes under its source's value, so its rows cut the source's
+-- pairs alike, and its pairs cut the source's rows and another lane's.
+BdFair : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) → ℕ → Pos → Pos → EmissionSet A → (Pos → Pos) → (Pos → Set) → Pos → Pos → Set₁
+BdFair Ψ ρ N p p* L φ Late z z* =
+    (∀ {y e l ls l* ls*} → L y e → T (shownᵇ e) → ¬ Late y → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φ y ⊕ˡ (l* ∷ ls*)) true z z*)
+  × (∀ {b u u*} → Fair Ψ ρ N p p* b u u* → Order b u u* z z*)
+
 ------------------------------------------------------------------------
 -- The record and what it carries past the correspondence
 
@@ -504,11 +660,21 @@ EnvCut {_ ∷ Γ} Ψ ρ N z z* =
 -- alike, cuts the stream's rows alike.  The stream's boundaries have
 -- partners whose pairs cut every hot in scope alike too (`bcorr-env`):
 -- a connect's body reads its source as a hot, and its boundaries must
--- cut the source's rows as they cut its own.
+-- cut the source's rows as they cut its own; and a join's other parts
+-- see them as rows (`BdFair`).
 --
 -- The stream's own rows are what a reader of it reads once a connect
 -- shares it, so a reader's shown row cuts that hot alike by the source's
 -- `self`, carried one label down.
+--
+-- ANOTHER PART'S ROWS, as a join holds them: two rows' images neither
+-- over the other (`apart`), a put on a later row's image or apart from
+-- it (`put-apart`); every row and put ordered against a pair fair to the
+-- stream (`twin`, `put-ahead`); and its rows and puts fair to a
+-- subscription under one of its shown rows (`fair-below`), or to one
+-- fair to it (`fair-apart`).  A join's lane subscribes under its
+-- source's value, so the source's other rows are fair to the lane, and
+-- one lane's to another's through it.
 record Rest {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*}
             (R : Rel P Q p p*) : Set₁ where
   field
@@ -519,7 +685,41 @@ record Rest {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {P : ℕ → M
     self-flat : ∀ {N N′ k e l ys e′} → TR (P N) k e → T (shownᵇ e) → TR (P N′) (k ⊕ (l ∷ ys)) e′ → ⊥
     seen      : ∀ {q q*} → Aligned Ψ ρ q q* → Cut true q q* p p* → q ≺ p → ∀ N → Alike (relMap R N) (TR (P N)) q q*
     bcorr-env : ∀ N → Inter.BCorrX (Own (TR (P N)) (Rel.Late R N)) (Rel.φ R N) (OwnPut (TR (P N)) (Rel.Put R N)) (Rel.Bd R N) (Rel.Bd* R N)
-                                   (EnvCut Ψ ρ N)
+                                   (λ z z* → EnvCut Ψ ρ N z z* × BdFair Ψ ρ N p p* (TR (P N)) (Rel.φ R N) (Rel.Late R N) z z*)
+    apart      : ∀ N {k k′ e e′} → TR (P N) k e → TR (P N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Rel.Late R N k → ¬ Rel.Late R N k′ → ¬ k ≡ k′
+               → ¬ Rel.φ R N k ⊑ Rel.φ R N k′
+    put-apart  : ∀ N {k l k′ e′} → TR (P N) k skip → Rel.Put R N k l → TR (P N) k′ e′ → Unpinned e′ → ¬ Rel.Late R N k′ → k ≺ k′
+               → ¬ l ⊑ Rel.φ R N k′ ⊎ l ≡ Rel.φ R N k′
+    twin       : ∀ N {b u u*} → Fair Ψ ρ N p p* b u u* → ∀ {k e} → TR (P N) k e → Unpinned e → ¬ Rel.Late R N k → Order b u u* k (Rel.φ R N k)
+    put-ahead  : ∀ N {u u*} → Fair Ψ ρ N p p* true u u* → ∀ {k e l} → TR (P N) k e → Rel.Put R N k l → Ahead k l u u*
+    fair-below : ∀ N {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Rel.Late R N y
+               → Parts Ψ ρ R N (y ⊕ˡ (l ∷ ls)) (Rel.φ R N y ⊕ˡ (l* ∷ ls*)) (λ k → ¬ k ≡ y)
+    fair-apart : ∀ N {w w*} → Fair Ψ ρ N p p* true w w* → Parts Ψ ρ R N w w* (λ _ → ⊤)
+
+-- Two rows of a record, the one no prefix of the other.
+rel-pre : ∀ {A} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*} (R : Rel P Q p p*) {N y y′ e e′}
+        → TR (P N) y e → TR (P N) y′ e′ → ¬ y ≡ y′ → ¬ y ⊑ y′
+rel-pre R {y = y} z z′ n ([] , eq)    = n (sym (trans eq (⊕-identityʳ y)))
+rel-pre R z z′ n (_ ∷ _ , refl) = Rel.flat R z z′
+
+-- Two rows of a record, neither late: ordered, timed and apart as their
+-- images.
+rel-twin : ∀ {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*}
+           {R : Rel P Q p p*} → Rest Ψ ρ R → ∀ N {k k′ e e′} → TR (P N) k e → TR (P N) k′ e′ → Unpinned e → Unpinned e′
+         → ¬ Rel.Late R N k → ¬ Rel.Late R N k′ → ¬ k ≡ k′ → Twin k (Rel.φ R N k) k′ (Rel.φ R N k′)
+rel-twin {R = R} Rs N {k} {k′} x x′ un un′ nl nl′ ne =
+  mk⇔ (Corr.mono C x x′ un un′ nl nl′) back , mk⇔ (Equivalence.from i) (Equivalence.to i)
+  , rel-pre R x x′ ne , rel-pre R x′ x (λ e → ne (sym e))
+  , Rest.apart Rs N x x′ un un′ nl nl′ ne , Rest.apart Rs N x′ x un′ un nl′ nl (λ e → ne (sym e))
+  where
+    C = Rel.corr R N
+    i = Corr.inst C x x′ un un′ nl nl′
+    back : Rel.φ R N k ≺ Rel.φ R N k′ → k ≺ k′
+    back h with ≼-or-≻ k′ k
+    ... | inj₂ lt = lt
+    ... | inj₁ le with ≼-split {k′} {k} le
+    ...   | inj₁ lt   = ⊥-elim (≺-absurd {Rel.φ R N k} {Rel.φ R N k′} h (Corr.mono C x′ x un′ un nl′ nl lt))
+    ...   | inj₂ refl = ⊥-elim (ne refl)
 
 -- Two families holding the same boundaries.
 record SameBd (Bd Bd′ : ℕ → Pos → Tag → Set) : Set where
