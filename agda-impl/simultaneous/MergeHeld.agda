@@ -282,6 +282,7 @@ module MergeHeld {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     merge-mark-above : ∀ N {q a} → TR (S N) q (out a) → endsAbove (q ⊕ [ ix 0 ]) (Lns N) ≡ nothing
     merge-mark-above N {q} xo = no-end-above N λ v y → under-outer N xo v y (subst (_⊑ q) (sym (up-⊕ q (ix 0))) (⊑-refl q))
 
-    -- The merge: every value runs.
-    module Merge = By (mergeᶠ nothing) Lns merge-unheld merge-mark-unheld merge-end-above merge-mark-above (λ _ _ → ⊤)
-                     (λ N xo y lt _ → merge-holder N xo y lt)
+    -- Every joiner over every value's lane: a lane it does not run
+    -- holds only rows that are none of its join's.
+    module ByOp (op : FlatOp) = By op Lns merge-unheld merge-mark-unheld merge-end-above merge-mark-above (λ _ _ → ⊤)
+                                  (λ N xo y lt _ → merge-holder N xo y lt)

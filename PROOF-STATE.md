@@ -176,27 +176,24 @@ Members: `flatmap-order`.
 
 #### THE SWITCH
 
-The switch's record is the merge's map over every value's lane, its
-running lanes' rows through `lane-corr`. Untried: a cut lane's rows
-unshown alike, its pins kept alike, its end shown at the same `done`.
+The switch's record is the merge's assembly over every lane, a lane cut
+off (`Superseded`) where the next value arrives. Untried: the cut-off
+line agrees across the image, pins stay uncut, the end decides alike.
 Settled by bodies, or a lane cut at one side's row only.
 
-Members: `sw-row-val`, `sw-row-step`, `sw-row-oend`, `sw-row-opass`,
-`sw-row-lane`, `sw-row-lend`, `sw-row-lpass`, `sw-late-put`, `sw-pin→`,
-`sw-put-before`, `sw-pin-before`, `sw-shown←`, `sw-reach`, `sw-mono`,
-`sw-inst`, `sw-home`, `sw-in-bk`, `sw-after-φ`, `sw-img`.
+Members: `sw-done?`, `sw-done*?`, `sw-off-inside`, `sw-off*-inside`,
+`sw-img-on`, `sw-put-on`, `sw-on←`, `sw-lead-on`, `sw-done-src`,
+`sw-done-lane`, `sw-img`.
 
 #### THE EXHAUST
 
-The exhaust's record is the merge's map over the lanes the plain
-exhaust runs, its running lanes' rows through `lane-corr`. Untried: the
-elaborated exhaust runs the same lanes, though its lanes end at their
-end images. Settled by bodies, or a value run on one side only.
+The exhaust's record is the merge's assembly over every lane, a lane run
+as its `ExhaustOn.Run` says. Untried: the elaborated exhaust runs the
+same values, though its lanes end at their end images. Settled by
+bodies, or a value run on one side only.
 
-Members: `ex-row-val`, `ex-row-step`, `ex-row-oend`, `ex-row-opass`,
-`ex-row-lane`, `ex-row-lend`, `ex-row-lpass`, `ex-late-put`, `ex-pin→`,
-`ex-put-before`, `ex-pin-before`, `ex-shown←`, `ex-reach`, `ex-mono`,
-`ex-inst`, `ex-home`, `ex-in-bk`, `ex-after-φ`, `ex-img`.
+Members: `ex-done?`, `ex-done*?`, `ex-runs→`, `ex-runs←`, `ex-done-src`,
+`ex-done-lane`, `ex-img`.
 
 #### THE BOUNDED MERGE
 
