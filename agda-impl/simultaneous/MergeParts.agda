@@ -37,7 +37,7 @@ open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (Rel; Corr; nl-ev)
 open import simultaneous.TableKit using (TR; m-ss; m-ee; ends) renaming (M to Matches)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.TableEnv using (Ren; Tab; Admits; EnvR; lw; lw*; Linked; Aligned; maps; Out; RestAt; Parts; _⊕ˡ_; ⊑-⊕ˡ;
+open import simultaneous.TableEnv using (LinkedOn; lv-of; Ren; Tab; Admits; EnvR; lw; lw*; Linked; Aligned; maps; Out; RestAt; Parts; _⊕ˡ_; ⊑-⊕ˡ;
   inst-ˡ; Fair; Twin; Ahead; twin-sym; twin-ext; ord-ext; ord-back; rel-twin; rel-pre;
   under-past)
 open import simultaneous.LaneEndSched using (laneXt; laneX; readerR)
@@ -61,12 +61,12 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
   open MergeCorr n f s ρ uρ ρι ρ* uρ* env p p* ad ad* public
 
   -- A JOINER'S PARTS, ORDERED.
-  module PartsBy (Os : Src) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ p p*) (lk : Linked p p*)
+  module PartsBy {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
                  (J : Joiners.Joiner Os Ls Lc al lk) where
     open Joiners Os Ls Lc al lk
     open Joins J
-    open LC.Over Os Ls Lc using (lane-corr)
-    open LC.Over Os Ls Lc using (lZs; lφ-ˡ) public
+    open LC.Over Os Ls Lc (lv-of lk) using (lane-corr)
+    open LC.Over Os Ls Lc (lv-of lk) using (lZs; lφ-ˡ) public
 
     pin-not-outer : ∀ {N k r} → TR (Pd op N) k (pin r) → OuterAt N k → ⊥
     pin-not-outer x o = pin-not-j x o (j→ x)
@@ -552,9 +552,9 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     oend-row N {c} x = dec (done? N c) (λ d → end , j← (Joining.oend x d) tt , tt) (λ nd → skip , j← (Joining.opass x nd) tt , tt)
 
   -- THE PLAIN MERGE'S END, decided as its image's.
-  module PartsOrd (Os : Src) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ p p*) (lk : Linked p p*) where
+  module PartsOrd {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) where
     open Over Os Ls Lc al lk
-    open LC.Over Os Ls Lc using (lane-corr)
+    open LC.Over Os Ls Lc (lv-of lk) using (lane-corr)
     open PartsBy Os Ls Lc al lk mergeJ
 
     lend-row : ∀ N {q a c} → oM N q (out a) → LM a (q ⊕ [ ix 1 ]) N c end → Σ (Ev B) λ e → TR (Pd (mergeᶠ nothing) N) c e × Unpinned e

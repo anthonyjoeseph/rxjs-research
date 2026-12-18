@@ -49,7 +49,7 @@ open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (Rel; Corr; nl-ev; Across; off*-mark; Stable; steady-of; across-of; rel-pull; rel-put-pull; Same)
 open import simultaneous.TableKit using (TR; Got; ends) renaming (M to Matches)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB; PA; module SubX)
-open import simultaneous.TableEnv using (Ren; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; Linked; Aligned; EnvR; maps; lw; lw*;
+open import simultaneous.TableEnv using (LinkedOn; lv-of; Ren; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; Linked; Aligned; EnvR; maps; lw; lw*;
   Admits; tab-func; tab-at; admits-row; dbd; SameBd; Out; wk; _⊕ˡ_; RestAt; Order; twin-sym;
   ord-ext; ⊑-⊕ˡ; EnvCut; BdFair; Fair; shownᵇ; Twin; twin-ext; linked-l; linked-r; linked-r*)
 open import Function using (Equivalence; _⇔_; mk⇔)
@@ -159,10 +159,10 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
   ----------------------------------------------------------------------
   -- A JOINER'S PARTS' PAIRS, and what the joiner owes besides.
-  module Base (Os : Src) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ p p*) (lk : Linked p p*)
+  module Base {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
               (J : MCo.Joiners.Joiner Os Ls Lc al lk) where
-      open Parts Os Ls Lc public
-      module LB = LBo.Over Os Ls Lc
+      open Parts Os Ls Lc (lv-of lk) public
+      module LB = LBo.Over Os Ls Lc (lv-of lk)
       module MJs = MCo.Joiners Os Ls Lc al lk
       module MJn = MJs.Joins J
 
@@ -689,7 +689,7 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
   ----------------------------------------------------------------------
   -- A JOINER'S HANGS, given what it owes.
-  module HangBy (Os : Src) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ p p*) (lk : Linked p p*)
+  module HangBy {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
                 (J : MCo.Joiners.Joiner Os Ls Lc al lk) (H : Base.Hangs Os Ls Lc al lk J) where
       open Base Os Ls Lc al lk J
       open Hangs H

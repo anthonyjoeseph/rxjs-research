@@ -40,9 +40,9 @@ open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (Shown; One; Live)
 open import simultaneous.InstEmit using (valuesOf)
-open import simultaneous.TableCorr using (Rel; Corr)
+open import simultaneous.TableCorr using (OkAt; Rel; Corr)
 open import simultaneous.TableKit using (TR; ends; m-ss) renaming (M to Matches)
-open import simultaneous.TableEnv using (Ren; Tab; EnvR; Admits; lw; lw*; Out; RestAt; Fair; maps; tab-at; unended; den; _⊕ˡ_; ⊑-⊕ˡ;
+open import simultaneous.TableEnv using (HotsLive; Ren; Tab; EnvR; Admits; lw; lw*; Out; RestAt; Fair; maps; tab-at; unended; den; _⊕ˡ_; ⊑-⊕ˡ;
   inst-ˡ; ord-ext)
 open import simultaneous.TableRows using (part-≺)
 open import simultaneous.LaneEndSched using (laneX; laneXt; readerR)
@@ -94,8 +94,8 @@ module LaneCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
-  module Over (Os : Src) (Ls : Lanes) (Lc : LanesCoh Ls) where
-    open Parts Os Ls Lc
+  module Over {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (lv : ∀ N ⦃ _ : OkAt Sp N ⦄ → HotsLive (maps env) N) where
+    open Parts Os Ls Lc lv
 
     -- The table `laneˢ` shows a lane's record in.
     LT : ∀ {N} → LaneRec N → Maybe (Tb.Listed (IE B))
@@ -197,7 +197,7 @@ module LaneCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     -- An image of the lane, at or before the elaborated end: the end's
     -- row is the lane's end, at or past any row not a pin.
-    img-live : ∀ {N} (R : LaneRec N) {k e} → TR (LaneRec.tab R) k e → Unpinned e → ¬ Rel.Late (Out.rel (LaneRec.lane R)) N k
+    img-live : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄ {k e} → TR (LaneRec.tab R) k e → Unpinned e → ¬ Rel.Late (Out.rel (LaneRec.lane R)) N k
              → Live (TR (LaneRec.tab* R)) (iφ R k)
     img-live {N} R {k} x un nl {c} yc ck
       with Corr.shown← (Rel.corr (Out.rel (LaneRec.lane R)) N) yc tt
@@ -210,7 +210,7 @@ module LaneCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                           (Corr.mono (Rel.corr (Out.rel (LaneRec.lane R)) N) x xₑ un unₑ nl nlₑ lt) ck)
 
     -- A row's image under the record, shown by `laneˢ`.
-    img-at : ∀ {N} (R : LaneRec N) {k e} → TR (LaneRec.tab R) k e → Unpinned e → ¬ Rel.Late (Out.rel (LaneRec.lane R)) N k
+    img-at : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄ {k e} → TR (LaneRec.tab R) k e → Unpinned e → ¬ Rel.Late (Out.rel (LaneRec.lane R)) N k
            → ∀ e′ → TR (LaneRec.tab* R) (iφ R k) e′ → Matches e e′ → LImaged R k e
     img-at R {k} x un nl end y m = end , subst (λ z → TR (LT R) z end) (sym (if-t (endAt-I (LaneRec.tab R) x′))) (lane-end-image R x′) , m
       where x′ = subst (TR (LaneRec.tab R) k) (ends un m) x
@@ -226,11 +226,11 @@ module LaneCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         ne′ : ¬ skip ≡ end
         ne′ ()
 
-    img : ∀ {N} (R : LaneRec N) {k e} → TR (LaneRec.tab R) k e → Unpinned e → ¬ Rel.Late (Out.rel (LaneRec.lane R)) N k
+    img : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄ {k e} → TR (LaneRec.tab R) k e → Unpinned e → ¬ Rel.Late (Out.rel (LaneRec.lane R)) N k
         → Corr.Imaged (Rel.corr (Out.rel (LaneRec.lane R)) N) k e → LImaged R k e
     img R x un nl (e′ , y , m) = img-at R x un nl e′ y m
 
-    home→ : ∀ {N} (R : LaneRec N) {k} → Corr.Homed (Rel.corr (Out.rel (LaneRec.lane R)) N) k → LHomed R k
+    home→ : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄ {k} → Corr.Homed (Rel.corr (Out.rel (LaneRec.lane R)) N) k → LHomed R k
     home→ R (inj₁ eq) = inj₁ eq
     home→ R (inj₂ (k₀ , e₀ , x₀ , u₀ , nl₀ , im₀ , lt , eq)) = inj₂ (k₀ , e₀ , x₀ , u₀ , nl₀ , img R x₀ u₀ nl₀ im₀ , lt , eq)
 
@@ -262,7 +262,7 @@ module LaneCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     put-row R pu end y     = _ , inj₂ refl , lane-end-row R y
     put-row R pu (pin _) y = _ , inj₂ refl , pin _ , lane-pin-row R y
 
-    put-at : ∀ {N} (R : LaneRec N) {k e} → TR (LaneRec.tab R) k e → e ≡ skip → Corr.PutAt (Rel.corr (Out.rel (LaneRec.lane R)) N) k → LPutAt R k
+    put-at : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄ {k e} → TR (LaneRec.tab R) k e → e ≡ skip → Corr.PutAt (Rel.corr (Out.rel (LaneRec.lane R)) N) k → LPutAt R k
     put-at R x eq ((l′ , e* , y , pu) , hm) =
       (l′ ⊕ [ proj₁ pr ] , proj₁ (proj₂ (proj₂ pr)) , proj₂ (proj₂ (proj₂ pr))
         , lput R x (inj₁ eq) pu y (proj₁ (proj₂ pr)) (λ x′ → ⊥-elim (sp (trans (sym eq) (Rel.func (Out.rel (LaneRec.lane R)) x x′)))))
@@ -273,7 +273,7 @@ module LaneCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         sp ()
 
     -- THE LANE'S CORRESPONDENCE, field by field.
-    row-at : ∀ {N} (R : LaneRec N) {k e} → TR (LaneRec.tab R) k e → Unpinned e
+    row-at : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄ {k e} → TR (LaneRec.tab R) k e → Unpinned e
            → (Corr.Imaged (Rel.corr (Out.rel (LaneRec.lane R)) N) k e × ¬ Rel.Late (Out.rel (LaneRec.lane R)) N k)
              ⊎ (e ≡ skip × Corr.PutAt (Rel.corr (Out.rel (LaneRec.lane R)) N) k)
            → (LImaged R k e × ¬ Rel.Late (Out.rel (LaneRec.lane R)) N k) ⊎ (e ≡ skip × LPutAt R k)
@@ -286,14 +286,14 @@ module LaneCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       cd x₀ (≺-trans {iφ R k₀} {iφ R k₀ ⊕ [ sub (readerR (LaneRec.stE R)) ]} {p′} (≺-ext (iφ R k₀) [])
         (subst (_≺ p′) (out-F R (endAt-F R x₀ (λ ()))) h))
 
-    lane-row→ : ∀ {N} (R : LaneRec N) {k e} → TR (LaneRec.tab R) k e → Unpinned e
+    lane-row→ : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄ {k e} → TR (LaneRec.tab R) k e → Unpinned e
               → (LImaged R k e × ¬ Rel.Late (Out.rel (LaneRec.lane R)) N k) ⊎ (e ≡ skip × LPutAt R k)
     lane-row→ {N} R x un = row-at R x un (Corr.row→ (Rel.corr (Out.rel (LaneRec.lane R)) N) x un)
 
-    lane-late-put : ∀ {N} (R : LaneRec N) {k e} → Rel.Late (Out.rel (LaneRec.lane R)) N k → TR (LaneRec.tab R) k e → e ≡ skip × LPutAt R k
+    lane-late-put : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄ {k e} → Rel.Late (Out.rel (LaneRec.lane R)) N k → TR (LaneRec.tab R) k e → e ≡ skip × LPutAt R k
     lane-late-put {N} R lt x = let (eq , pa) = Corr.late-put (Rel.corr (Out.rel (LaneRec.lane R)) N) lt x in eq , put-at R x eq pa
 
-    pin-at : ∀ {N} (R : LaneRec N) {k r} → TR (LaneRec.tab R) k (pin r)
+    pin-at : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄ {k r} → TR (LaneRec.tab R) k (pin r)
            → (Σ Pos λ l′ → Σ Pos λ p′ → TR (LaneRec.tab* R) l′ (pin p′) × Rel.Put (Out.rel (LaneRec.lane R)) N k l′
                 × (∀ {k₀ a} → TR (LaneRec.tab R) k₀ (out a) → iφ R k₀ ≺ p′ → k₀ ≺ r))
              × Corr.Homed (Rel.corr (Out.rel (LaneRec.lane R)) N) k
@@ -303,7 +303,7 @@ module LaneCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     pin-at R {r = r} x ((l′ , p′ , y , pu , cd) , hm) =
       (l′ ⊕ [ ix 0 ] , p′ , lane-pin-row R y , lput R x (inj₂ (r , refl)) pu y (inj₂ refl) (λ _ → p′ , refl , refl) , pin-back R cd) , home→ R hm
 
-    lane-pin→ : ∀ {N} (R : LaneRec N) {k r} → TR (LaneRec.tab R) k (pin r)
+    lane-pin→ : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄ {k r} → TR (LaneRec.tab R) k (pin r)
               → (Σ Pos λ l → Σ Pos λ p″ → TR (LT R) l (pin p″) × lPut R k l
                    × (∀ {k₀ a} → TR (LaneRec.tab R) k₀ (out a) → lφ R k₀ ≺ p″ → k₀ ≺ r))
               × LHomed R k
@@ -315,19 +315,19 @@ module LaneCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       subst (l ≼_) (sym (trans (lφ-ˡ R k′) (cong (iφ R k′ ⊕ˡ_) (proj₂ (lzs-sub R k′)))))
         (before-at (proj₁ (lzs-sub R k′)) (readerR (LaneRec.stE R)) h ap ex)
 
-    lane-put-before : ∀ {N} (R : LaneRec N) {k l k′ e′} → TR (LaneRec.tab R) k skip → lPut R k l → TR (LaneRec.tab R) k′ e′ → Unpinned e′
+    lane-put-before : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄ {k l k′ e′} → TR (LaneRec.tab R) k skip → lPut R k l → TR (LaneRec.tab R) k′ e′ → Unpinned e′
                     → ¬ Rel.Late (Out.rel (LaneRec.lane R)) N k′ → k ≺ k′ → l ≼ lφ R k′
     lane-put-before {N} R {k′ = k′} x ((_ , pu , _ , ex , _) , _) x′ un′ nl′ lt =
       lane-before R k′ (Corr.put-before (Rel.corr (Out.rel (LaneRec.lane R)) N) x pu x′ un′ nl′ lt)
         (RestAt.put-apart (Out.rest (LaneRec.lane R)) N x pu x′ un′ nl′ lt) ex
 
-    lane-pin-before : ∀ {N} (R : LaneRec N) {k r l k′ e′} → TR (LaneRec.tab R) k (pin r) → lPut R k l → TR (LaneRec.tab R) k′ e′ → Unpinned e′
+    lane-pin-before : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄ {k r l k′ e′} → TR (LaneRec.tab R) k (pin r) → lPut R k l → TR (LaneRec.tab R) k′ e′ → Unpinned e′
                     → ¬ Rel.Late (Out.rel (LaneRec.lane R)) N k′ → k ≺ k′ → l ≼ lφ R k′
     lane-pin-before {N} R {k′ = k′} x ((_ , pu , _ , ex , _) , _) x′ un′ nl′ lt =
       lane-before R k′ (Corr.pin-before (Rel.corr (Out.rel (LaneRec.lane R)) N) x pu x′ un′ nl′ lt)
         (RestAt.put-apart (Out.rest (LaneRec.lane R)) N x pu x′ un′ nl′ lt) ex
 
-    lane-shown← : ∀ {N} (R : LaneRec N) {l e′} → TR (LT R) l e′ → Shown (One valuesOf) e′
+    lane-shown← : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄ {l e′} → TR (LT R) l e′ → Shown (One valuesOf) e′
                 → Σ Pos λ k → Σ (Ev B) λ e → l ≡ lφ R k × TR (LaneRec.tab R) k e × Unpinned e × ¬ Rel.Late (Out.rel (LaneRec.lane R)) N k × Matches e e′
     lane-shown← {N} R y sh = back sh (lane-shown R y sh)
       where
@@ -352,7 +352,7 @@ module LaneCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         back sh′ (inj₁ (z , refl , yz , ne))   = back-row yz sh′ ne
         back _   (inj₂ (z , refl , yz , refl)) = back-end yz
 
-    lane-mono : ∀ {N} (R : LaneRec N) {k k′ e e′} → TR (LaneRec.tab R) k e → TR (LaneRec.tab R) k′ e′ → Unpinned e → Unpinned e′
+    lane-mono : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄ {k k′ e e′} → TR (LaneRec.tab R) k e → TR (LaneRec.tab R) k′ e′ → Unpinned e → Unpinned e′
               → ¬ Rel.Late (Out.rel (LaneRec.lane R)) N k → ¬ Rel.Late (Out.rel (LaneRec.lane R)) N k′ → k ≺ k′ → lφ R k ≺ lφ R k′
     lane-mono {N} R {k} {k′} x x′ un un′ nl nl′ lt =
       subst₂ _≺_ (sym (lφ-ˡ R k)) (sym (lφ-ˡ R k′))
@@ -369,7 +369,7 @@ module LaneCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     i-X : ∀ st → instantOf (laneX st) ≡ instantOf st
     i-X st = trans (inst-ˡ (st ⊕ˡ (ix 0 ∷ ix 1 ∷ [])) (laneXt st)) (inst-ˡ st (ix 0 ∷ ix 1 ∷ []))
 
-    lane-inst : ∀ {N} (R : LaneRec N) {k k′ e e′} → TR (LaneRec.tab R) k e → TR (LaneRec.tab R) k′ e′ → Unpinned e → Unpinned e′
+    lane-inst : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄ {k k′ e e′} → TR (LaneRec.tab R) k e → TR (LaneRec.tab R) k′ e′ → Unpinned e → Unpinned e′
               → ¬ Rel.Late (Out.rel (LaneRec.lane R)) N k → ¬ Rel.Late (Out.rel (LaneRec.lane R)) N k′
               → (instantOf (lφ R k) ≡ instantOf (lφ R k′) ⇔ instantOf k ≡ instantOf k′)
     lane-inst {N} R {k} {k′} x x′ un un′ nl nl′ =
@@ -377,7 +377,7 @@ module LaneCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           (λ h → trans (i-lφ R k) (trans (Equivalence.from i h) (sym (i-lφ R k′))))
       where i = Corr.inst (Rel.corr (Out.rel (LaneRec.lane R)) N) x x′ un un′ nl nl′
 
-    lane-home : ∀ {N} (R : LaneRec N) {k e} → TR (LaneRec.tab R) k e → Unpinned e → ¬ Rel.Late (Out.rel (LaneRec.lane R)) N k
+    lane-home : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄ {k e} → TR (LaneRec.tab R) k e → Unpinned e → ¬ Rel.Late (Out.rel (LaneRec.lane R)) N k
               → (instantOf (lφ R k) ≡ instantOf (LaneRec.stE R) ⇔ instantOf k ≡ instantOf (LaneRec.st R))
     lane-home {N} R {k} x un nl =
       mk⇔ (λ h → Equivalence.to i (trans (sym (i-lφ R k)) (trans h (sym (i-X (LaneRec.stE R))))))
@@ -391,7 +391,7 @@ module LaneCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     LPlace : ∀ {N} → LaneRec N → Pos → Set
     LPlace {N} R = PlaceBy.Place (LaneRec.st R) (LaneRec.stE R) (lφ R) (lPut R) (Rel.Late (Out.rel (LaneRec.lane R)) N) (LaneRec.tab R) (TR (LT R))
 
-    lane-from : ∀ {N} (R : LaneRec N) {m z e} → TR (LaneRec.tab* R) z e → Live (TR (LaneRec.tab* R)) z → instantOf z ≡ instantOf m → LPlace R m
+    lane-from : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄ {m z e} → TR (LaneRec.tab* R) z e → Live (TR (LaneRec.tab* R)) z → instantOf z ≡ instantOf m → LPlace R m
     lane-from {N} R {m} yz lz iz with Corr.place (Rel.corr (Out.rel (LaneRec.lane R)) N) yz lz
     ... | inj₁ i = inj₁ (trans (sym iz) (trans i (i-X (LaneRec.stE R))))
     ... | inj₂ (k , _ , x , un , nl , _ , _ , ik) =
@@ -404,7 +404,7 @@ module LaneCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     ... | _ , () , _
 
     -- A row past the elaborated end lies in the end's instant.
-    end-inst : ∀ {N} (R : LaneRec N) {c z m} → TR (LaneRec.tab* R) c end → c ≺ z → Live (TR (LT R)) m → instantOf z ≡ instantOf m
+    end-inst : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄ {c z m} → TR (LaneRec.tab* R) c end → c ≺ z → Live (TR (LT R)) m → instantOf z ≡ instantOf m
              → instantOf c ≡ instantOf m
     end-inst {N} R {c} {z} {m} yc cz lv iz with Corr.shown← (Rel.corr (Out.rel (LaneRec.lane R)) N) yc tt
     ... | k , _ , refl , x , un , _ , mt = trans (inst-sand (iφ R k) z m (lφ R k) cz (lv {lφ R k} (yE (subst (TR (LaneRec.tab R) k) (ends un mt) x))) (i-lφ R k) iz) iz
@@ -412,7 +412,7 @@ module LaneCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         yE : TR (LaneRec.tab R) k end → TR (LT R) (lφ R k) end
         yE x′ = subst (λ w → TR (LT R) w end) (sym (if-t (endAt-I (LaneRec.tab R) x′))) (lane-end-image R x′)
 
-    lane-place : ∀ {N} (R : LaneRec N) {m e′} → TR (LT R) m e′ → Live (TR (LT R)) m → LPlace R m
+    lane-place : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄ {m e′} → TR (LT R) m e′ → Live (TR (LT R)) m → LPlace R m
     lane-place {N} R {m} y lv =
       at (PL.lane-at n ρι⁴ (f (LaneRec.a R)) uρ*c Dc (LaneRec.stE R) (LaneRec.adm* R) N (lux R)
             {t = trig (LaneRec.stE R) N} {o′ = laneˢ (λ k c′ → laneSrc ρι⁴ (f (LaneRec.a R)) k c′)} refl refl y)
@@ -426,7 +426,7 @@ module LaneCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         at (inj₁ i)                = inj₁ i
         at (inj₂ (z , _ , yz , iz)) = past yz iz (endedP? (LaneRec.tab* R) (_≺ z) (λ k → T? (k <ᵖ z)) z)
 
-    lane-corr : ∀ {N} (R : LaneRec N)
+    lane-corr : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄
               → Corr {B} (LaneRec.st R) (LaneRec.stE R) (lφ R) (lPut R) (Rel.Late (Out.rel (LaneRec.lane R)) N) (TR (LaneRec.tab R)) (TR (LT R))
     lane-corr R = record
       { row→ = lane-row→ R ; late-put = lane-late-put R ; pin→ = lane-pin→ R
@@ -437,7 +437,7 @@ module LaneCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- A LANE'S PIN BOUNDS WHAT IS FAIR TO THE LANE: `laneˢ` keeps the
     -- elaborated lane's pin, whose connect the record bounds as it bounds
     -- the plain pin's.
-    lane-pin-fair : ∀ {N} (R : LaneRec N) {k r} (x : TR (LaneRec.tab R) k (pin r)) {u u*}
+    lane-pin-fair : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄ {k r} (x : TR (LaneRec.tab R) k (pin r)) {u u*}
                   → Fair (maps env) ρ N (LaneRec.st R) (laneX (LaneRec.stE R)) true u u*
                   → u* ≺ proj₁ (proj₂ (proj₁ (lane-pin→ R x))) → u ≺ r
     lane-pin-fair {N} R x F lt = RestAt.pin-fair (Out.rest (LaneRec.lane R)) N F x (proj₁ (proj₂ (proj₂ (proj₂ pl)))) (proj₁ (proj₂ (proj₂ pl))) lt

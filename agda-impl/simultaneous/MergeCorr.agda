@@ -45,7 +45,7 @@ open import simultaneous.TableCorr using (Rel; Corr; nl-ev; Same)
 open import simultaneous.TableKit using (TR; m-ss; m-ee; ends) renaming (M to Matches)
 open import simultaneous.Attribution using (Live)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.TableEnv using (Ren; Tab; Admits; EnvR; lw; lw*; Linked; Aligned; maps; Out; tab-at; tab-func; _⊕ˡ_; inst-ˡ)
+open import simultaneous.TableEnv using (LinkedOn; lv-of; Ren; Tab; Admits; EnvR; lw; lw*; Linked; Aligned; maps; Out; tab-at; tab-func; _⊕ˡ_; inst-ˡ)
 open import simultaneous.HorizonTree using (Cut)
 open import simultaneous.TableFlat using (unpin-pin; unpin-pin←)
 open import simultaneous.MergeEach using (module MergeEach)
@@ -154,9 +154,9 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   ic₁ = trans (inst-⊕ c₂ [ ix 1 ]) (trans (inst-⊕ c₃ [ ix 0 ]) (trans (inst-⊕ (p* ⊕ [ ix 0 ]) [ ix 0 ]) (trans (inst-⊕ p* [ ix 0 ])
           (sym (inst-ˡ p* (ix 1 ∷ last ∷ sub (p* ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ []))))))
 
-  module Joiners (Os : Src) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ p p*) (lk : Linked p p*) where
-    open Each Os Ls Lc public
-    open LC.Over Os Ls Lc using (lane-corr)
+  module Joiners {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) where
+    open Each Os Ls Lc (lv-of lk) public
+    open LC.Over Os Ls Lc (lv-of lk) using (lane-corr)
 
     RL : ∀ {N} → LaneRec N → Pos → Set
     RL {N} R = Rel.Late (Out.rel (LaneRec.lane R)) N
@@ -611,6 +611,6 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       pin-not-j x o (Joining.run () _)
 
   -- THE MERGE'S CORRESPONDENCE, ITS PARTS.
-  module Over (Os : Src) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ p p*) (lk : Linked p p*) where
+  module Over {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) where
     open Joiners Os Ls Lc al lk public
     open Joins mergeJ public

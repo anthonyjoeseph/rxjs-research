@@ -40,7 +40,7 @@ open import simultaneous.TableCorr using (Rel; Corr; nl-ev)
 open import simultaneous.LaneEnd using (corr-end)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
-open import simultaneous.TableEnv using (Ren; Maps; EnvR; maps; lw; lw*; Admits; Aligned; Linked; Alike; Placed; Off; relMap; shownᵇ;
+open import simultaneous.TableEnv using (LinkedOn; lv-of; Ren; Maps; EnvR; maps; lw; lw*; Admits; Aligned; Linked; Alike; Placed; Off; relMap; shownᵇ;
   Fair; Order; Ahead; Twin; Parts; EnvCut; BdFair; RestAt; Out; _⊕ˡ_; rel-twin; rel-pre; ord-back; apart-ext; aligned-r*; Lvl; lvl-sub; pl-sub; alike; cut; cut-put; ⊑-⊕ˡ; fair-to; fair-ord; ord-down; ahead-up; twin-ext; linked-l*; linked-r*)
 open import simultaneous.LaneEndSched using (readerR)
 open import simultaneous.JoinHang using (module JoinHang; sib-apart; lt-up; ⊕ˡ-++; cons-of)
@@ -99,7 +99,7 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   open JH using (module Base; module HangBy; module MCo)
 
 
-  module RestBy (Os : Src) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ p p*) (lk : Linked p p*)
+  module RestBy {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
                 (J : MCo.Joiners.Joiner Os Ls Lc al lk) (H : Base.Hangs Os Ls Lc al lk J) where
     open Base Os Ls Lc al lk J using (op; φ′; Put′; Late′; Q′; oM; LM; RC; RL; LaneRec; st*; LFair; LS; below; lZs; lφ-ˡ; lput-x; lPut;
       srcZs; srcAt; srcAt-ˡ; SrcPut; src-put; outer-put; Part; pmark; psrc; plane; part; j→; unp₀; lane-nl; lane-φ; lane-put→; mark-twin;
@@ -584,8 +584,8 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- lane's put on its end's image is read where `laneˢ` shows the end,
     -- under the end's reader, never one label down (`lPut`).
 
-    module LCo = MCo.LC.Over Os Ls Lc
-    module EA = MCo.Each Os Ls Lc
+    module LCo = MCo.LC.Over Os Ls Lc (lv-of lk)
+    module EA = MCo.Each Os Ls Lc (lv-of lk)
 
     -- A source put against a later outer row, split on the source's own.
     spa-sp : ∀ N {k l′ b′ e₀′ zs′ zs*′} → oM N k skip → RO.Put N k l′ → oM N b′ e₀′ → Unpinned e₀′ → ¬ RO.Late N b′

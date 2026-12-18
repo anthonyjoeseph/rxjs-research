@@ -30,7 +30,7 @@ open import simultaneous.TableKit using (TR; m-ss; m-ee; ends) renaming (M to Ma
 open import simultaneous.Attribution using (One; Shown; Live)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.TableEnv using (Ren; Tab; tab-at; Admits; EnvR; lw; lw*; Linked; Aligned; maps; inst-ˡ)
+open import simultaneous.TableEnv using (LinkedOn; lv-of; Ren; Tab; tab-at; Admits; EnvR; lw; lw*; Linked; Aligned; maps; inst-ˡ)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
 open import denotation.Up using (up)
@@ -56,11 +56,11 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
   -- A JOINER'S CORRESPONDENCE, ASSEMBLED, given where its end is decided
   -- as its image's.
-  module OrdBy (Os : Src) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ p p*) (lk : Linked p p*)
+  module OrdBy {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
                (J : Joiners.Joiner Os Ls Lc al lk) where
     open Joiners Os Ls Lc al lk
     open Joins J
-    open LC.Over Os Ls Lc using (lane-corr; lane-pin-fair)
+    open LC.Over Os Ls Lc (lv-of lk) using (lane-corr; lane-pin-fair)
     open PartsBy Os Ls Lc al lk J public
 
     module Fields (done-src : ∀ N {c} → oM N c end → MJ.J.Done N c ⇔ MJ*.J.Done N (srcφ N c))
@@ -432,7 +432,7 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         ; shown← = shown←′ N ; place = place′ N ; mono = mono′ N ; inst = inst′ N ; home = home′ N }
 
   -- THE PLAIN MERGE'S.
-  module OverOrd (Os : Src) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ p p*) (lk : Linked p p*) where
+  module OverOrd {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) where
     open PartsOrd Os Ls Lc al lk public
     open OrdBy Os Ls Lc al lk (Joiners.mergeJ Os Ls Lc al lk) public
     open Fields done-src done-lane public

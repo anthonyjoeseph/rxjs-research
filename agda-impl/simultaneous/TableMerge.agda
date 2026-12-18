@@ -24,7 +24,7 @@ open import simultaneous.TreeBounded using (tree-bounded)
 import quickcheck.Tabled as Tb
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (Rel)
-open import simultaneous.TableEnv using (Ren; Linked; Aligned; EnvR; maps; lw; lw*; Admits; admits-row)
+open import simultaneous.TableEnv using (LinkedOn; lv-of; Ren; Linked; Aligned; EnvR; maps; lw; lw*; Admits; admits-row)
 open import simultaneous.HorizonJoin using (module JoinBd)
 open JoinBd using (outerB)
 open import simultaneous.SObs using (lone; module Elaborate)
@@ -44,7 +44,7 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   module MCo = MergeOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
   module JH = JoinHang n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
-  module Over (Os : Src) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ p p*) (lk : Linked p p*) where
+  module Over {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) where
       open JH.Base Os Ls Lc al lk (MCo.Joiners.mergeJ Os Ls Lc al lk)
       open MCo.PartsOrd Os Ls Lc al lk using (done-src; done-lane)
 

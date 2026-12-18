@@ -41,7 +41,8 @@ open JoinBd using (outerB; laneB; laneH)
 open import simultaneous.HorizonTree using (BdEnv; _∷ᵇ_; bd; Cut; bodyρ; bodyU)
 open import simultaneous.Placed using (module Placing)
 open import simultaneous.TreeBounded using (tree-placed; tree-ends; env-lead)
-open import simultaneous.TableEnv using (Ren; Tab; Tab*; EnvR; lw; lw*; Admits; DenOf; den; den-ex; unended; den-cons; admits-ix; dbd;
+open import simultaneous.TableCorr using (OkAt)
+open import simultaneous.TableEnv using (HotsLive; maps; Ren; Tab; Tab*; EnvR; lw; lw*; Admits; DenOf; den; den-ex; unended; den-cons; admits-ix; dbd;
   SameBd; sameBd; _⊕ˡ_)
 open import simultaneous.TableRows using (⊕ˡ-⊕; part-≺)
 open import simultaneous.LaneEndSched using (laneL; laneX; raw-in; tr-in; tr-out)
@@ -59,8 +60,8 @@ module LaneBd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Src; Lanes; LanesCoh; module Parts; ρ*c; uρ*c; Dc; ρι⁴)
 
-  module Over (Os : Src) (Ls : Lanes) (Lc : LanesCoh Ls) where
-    open Parts Os Ls Lc using (trig; utrig; laneDen; laneDen-pin; trigD; trigD-≡; trigD-nobd; listHotOf; laneAdm)
+  module Over {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (lv : ∀ N ⦃ _ : OkAt Sp N ⦄ → HotsLive (maps env) N) where
+    open Parts Os Ls Lc lv using (trig; utrig; laneDen; laneDen-pin; trigD; trigD-≡; trigD-nobd; listHotOf; laneAdm)
 
     -- The lane of a value `a`, subscribed by `laneˢ` at `st`.
     module At (a : A) (st : Pos) (adm* : Admits Dc st) where
