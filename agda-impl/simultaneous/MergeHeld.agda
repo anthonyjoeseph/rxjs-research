@@ -21,11 +21,12 @@ open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Unit using (⊤)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Relation.Nullary using (¬_; does; yes; no)
 open import Relation.Nullary.Decidable using (dec-true)
 
-open import Tree using (Obs; mergeᶠ)
+open import Tree using (Obs; FlatOp; mergeᶠ)
 open import denotation.Position using (Pos; Label; _∙_; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (Ev; Unpinned; out; skip; end; pin; _≺_)
@@ -178,15 +179,67 @@ module MergeHeld {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   module Held (Os : Src) (Ls : Lanes) (Lc : LanesCoh Ls) where
     open Parts Os Ls Lc public
 
-    -- The merge's lanes: each value's, subscribed under its row.
-    Lns : ∀ N → List (LaneRec N)
-    Lns N = L.map (valRec N) (valsAt N)
-
-    open Tabs (mergeᶠ nothing) Lns public
-
     -- The lane a value runs, whichever joiner runs it.
     RC : ∀ N {q a} → TR (S N) q (out a) → LaneRec N
     RC N {q} {a} xo = valRec N (valAt q a (proj₁ (mg-valAt N xo)))
+
+    -- A JOINER'S TABLE OVER ITS LANES, whatever lanes it lists: no lane
+    -- holds an outer row or a value's marker, or ends just above one, and
+    -- a lane row of a value it runs (`Hd`) is held by that value's lane.
+    -- The outer's map follows from the first two.
+    module By (op : FlatOp) (Lns : ∀ N → List (LaneRec N))
+      (lns-unheld : ∀ N {k e} → TR (S N) k e → holder (Lns N) k ≡ nothing)
+      (lns-mark-unheld : ∀ N {q a} → TR (S N) q (out a) → holder (Lns N) (q ⊕ [ ix 0 ]) ≡ nothing)
+      (lns-end-above : ∀ N {k e} → TR (S N) k e → Tabs.ends-above op Lns k (Lns N) ≡ nothing)
+      (lns-mark-above : ∀ N {q a} → TR (S N) q (out a) → Tabs.ends-above op Lns (q ⊕ [ ix 0 ]) (Lns N) ≡ nothing)
+      (Hd : ℕ → Pos → Set)
+      (lns-holder : ∀ N {q a k e} (xo : TR (S N) q (out a)) → TR (Tab n (f a) ρ (q ⊕ [ ix 1 ]) N) k e → (q ⊕ [ ix 1 ]) ≺ k → Hd N q
+                  → holder (Lns N) k ≡ just (RC N xo)) where
+      open Tabs op Lns public
+
+      mg-unheld : ∀ N {k e} → TR (S N) k e → holder (Lns N) k ≡ nothing
+      mg-unheld = lns-unheld
+
+      mg-mark-unheld : ∀ N {q a} → TR (S N) q (out a) → holder (Lns N) (q ⊕ [ ix 0 ]) ≡ nothing
+      mg-mark-unheld = lns-mark-unheld
+
+      src-end-above : ∀ N {k e} → TR (S N) k e → ends-above k (Lns N) ≡ nothing
+      src-end-above = lns-end-above
+
+      mark-end-above : ∀ N {q a} → TR (S N) q (out a) → ends-above (q ⊕ [ ix 0 ]) (Lns N) ≡ nothing
+      mark-end-above = lns-mark-above
+
+      -- A run value's lane row is held by its lane; the merge runs every
+      -- value, so there `Hd` is `⊤` and the evidence is had by eta.
+      mg-holder : ∀ N {q a k e} (xo : TR (S N) q (out a)) → TR (Tab n (f a) ρ (q ⊕ [ ix 1 ]) N) k e → (q ⊕ [ ix 1 ]) ≺ k → {h : Hd N q}
+                → holder (Lns N) k ≡ just (RC N xo)
+      mg-holder N xo y lt {h} = lns-holder N xo y lt h
+
+      -- An outer row's image: the source's, read through the shared hot.
+      mg-φ-src : ∀ N {k e} → TR (S N) k e → (∀ {a} → ¬ e ≡ out a) → Unpinned e → φ′ N k ≡ srcφ N k
+      mg-φ-src N {k} x ne _ =
+        trans (cong₂ (rowφ N k) (mg-unheld N x) (src-end-above N x))
+          (if-f (false-if λ h →
+            let (v , _ , hv) = any⁻ {p = λ v′ → does ((ValAt.q v′ ⊕ [ ix 0 ]) ≟ᵖ k)} {valsAt N} h
+            in flat-under (tab-at n s uρ (lw env) ad N) (ValAt.row v) x (subst ((ValAt.q v ⊕ [ ix 0 ]) ⊑_) (≟-true hv) (⊑-refl _))))
+
+      -- A value's marker's: its elaborated value's marker.
+      mg-φ-mark : ∀ N {q a} → TR (S N) q (out a) → φ′ N (q ⊕ [ ix 0 ]) ≡ val* N q ⊕ [ ix 0 ]
+      mg-φ-mark N {q} xo =
+        trans (cong₂ (rowφ N (q ⊕ [ ix 0 ])) (mg-mark-unheld N xo) (mark-end-above N xo))
+          (trans (if-t (let (v , v∈ , vq) = vals-∋ N xo in
+                        any⁺ {p = λ v′ → does ((ValAt.q v′ ⊕ [ ix 0 ]) ≟ᵖ (q ⊕ [ ix 0 ]))} v∈
+                          (dec-true ((ValAt.q v ⊕ [ ix 0 ]) ≟ᵖ (q ⊕ [ ix 0 ])) (cong (_⊕ [ ix 0 ]) vq))))
+                 (cong (λ z → val* N z ⊕ [ ix 0 ]) (up-⊕ q (ix 0))))
+
+    ----------------------------------------------------------------------
+    -- THE MERGE'S LANES: each value's, subscribed under its row.
+    Lns : ∀ N → List (LaneRec N)
+    Lns N = L.map (valRec N) (valsAt N)
+
+    private
+      endsAbove : ∀ {N} → Pos → List (LaneRec N) → Maybe (LaneRec N)
+      endsAbove = Tabs.ends-above (mergeᶠ nothing) Lns
 
     -- A position no lane holds a row at.
     unheld : ∀ N {y} → (∀ (v : ValAt N) {e} → TR (Tab n (f (ValAt.a v)) ρ (ValAt.q v ⊕ [ ix 1 ]) N) y e → ⊥) → holder (Lns N) y ≡ nothing
@@ -194,15 +247,15 @@ module MergeHeld {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
                         (cong (M.map (valRec N)) (lastWith-none _ (valsAt N) λ {v} _ → false-if λ h → none v (proj₂ (rowAt-E _ h))))
 
     -- A position no lane ends just above.
-    no-end-above : ∀ N {y} → (∀ (v : ValAt N) → TR (Tab n (f (ValAt.a v)) ρ (ValAt.q v ⊕ [ ix 1 ]) N) (up y) end → ⊥) → ends-above y (Lns N) ≡ nothing
+    no-end-above : ∀ N {y} → (∀ (v : ValAt N) → TR (Tab n (f (ValAt.a v)) ρ (ValAt.q v ⊕ [ ix 1 ]) N) (up y) end → ⊥) → endsAbove y (Lns N) ≡ nothing
     no-end-above N {y} none = trans (lastWith-map (λ R → endAt (LaneRec.tab R) (up y)) (valRec N) (valsAt N))
                          (cong (M.map (valRec N)) (lastWith-none _ (valsAt N) λ {v} _ → false-if λ h → none v (endAt-E _ h)))
 
-    mg-unheld : ∀ N {k e} → TR (S N) k e → holder (Lns N) k ≡ nothing
-    mg-unheld N {k} x = unheld N λ v y → under-outer N x v y (⊑-refl k)
+    merge-unheld : ∀ N {k e} → TR (S N) k e → holder (Lns N) k ≡ nothing
+    merge-unheld N {k} x = unheld N λ v y → under-outer N x v y (⊑-refl k)
 
-    mg-mark-unheld : ∀ N {q a} → TR (S N) q (out a) → holder (Lns N) (q ⊕ [ ix 0 ]) ≡ nothing
-    mg-mark-unheld N xo = unheld N λ v y → under-mark N xo v y
+    merge-mark-unheld : ∀ N {q a} → TR (S N) q (out a) → holder (Lns N) (q ⊕ [ ix 0 ]) ≡ nothing
+    merge-mark-unheld N xo = unheld N λ v y → under-mark N xo v y
 
     -- The one lane holding a lane's row: its value's.
     held-by : ∀ N {q a k e} → TR (S N) q (out a) → TR (Tab n (f a) ρ (q ⊕ [ ix 1 ]) N) k e
@@ -215,33 +268,21 @@ module MergeHeld {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
                        (inW (IL.world N (valAt q′ a′ r) (proj₂ (rowAt-E (Tab n (f a′) ρ (q′ ⊕ [ ix 1 ]) N) h))))
                        (inW (IL.world N (valAt q a xo) y))
 
-    mg-holder : ∀ N {q a k e} (xo : TR (S N) q (out a)) → TR (Tab n (f a) ρ (q ⊕ [ ix 1 ]) N) k e → (q ⊕ [ ix 1 ]) ≺ k
+    merge-holder : ∀ N {q a k e} (xo : TR (S N) q (out a)) → TR (Tab n (f a) ρ (q ⊕ [ ix 1 ]) N) k e → (q ⊕ [ ix 1 ]) ≺ k
               → holder (Lns N) k ≡ just (valRec N (valAt q a (proj₁ (mg-valAt N xo))))
-    mg-holder N {q} {a} {k} xo y _ =
+    merge-holder N {q} {a} {k} xo y _ =
       trans (lastWith-map (λ R → rowAt (LaneRec.tab R) k) (valRec N) (valsAt N))
         (trans (cong (M.map (valRec N)) (lastWith-cong (λ v → rowAt (LaneRec.tab (valRec N v)) k) (λ v → does (ValAt.q v ≟ᵖ q)) (valsAt N) (held-by N xo y)))
           (cong (M.map (valRec N)) (proj₂ (mg-valAt N xo))))
 
     -- No lane ends just above an outer row, or a value's marker.
-    src-end-above : ∀ N {k e} → TR (S N) k e → ends-above k (Lns N) ≡ nothing
-    src-end-above N {k} x = no-end-above N λ v y → under-outer N x v y (up-⊑ k)
+    merge-end-above : ∀ N {k e} → TR (S N) k e → endsAbove k (Lns N) ≡ nothing
+    merge-end-above N {k} x = no-end-above N λ v y → under-outer N x v y (up-⊑ k)
 
-    mark-end-above : ∀ N {q a} → TR (S N) q (out a) → ends-above (q ⊕ [ ix 0 ]) (Lns N) ≡ nothing
-    mark-end-above N {q} xo = no-end-above N λ v y → under-outer N xo v y (subst (_⊑ q) (sym (up-⊕ q (ix 0))) (⊑-refl q))
+    merge-mark-above : ∀ N {q a} → TR (S N) q (out a) → endsAbove (q ⊕ [ ix 0 ]) (Lns N) ≡ nothing
+    merge-mark-above N {q} xo = no-end-above N λ v y → under-outer N xo v y (subst (_⊑ q) (sym (up-⊕ q (ix 0))) (⊑-refl q))
 
-    -- An outer row's image: the source's, read through the shared hot.
-    mg-φ-src : ∀ N {k e} → TR (S N) k e → (∀ {a} → ¬ e ≡ out a) → Unpinned e → φ′ N k ≡ srcφ N k
-    mg-φ-src N {k} x ne _ =
-      trans (cong₂ (rowφ N k) (mg-unheld N x) (src-end-above N x))
-        (if-f (false-if λ h →
-          let (v , _ , hv) = any⁻ {p = λ v′ → does ((ValAt.q v′ ⊕ [ ix 0 ]) ≟ᵖ k)} {valsAt N} h
-          in flat-under (tab-at n s uρ (lw env) ad N) (ValAt.row v) x (subst ((ValAt.q v ⊕ [ ix 0 ]) ⊑_) (≟-true hv) (⊑-refl _))))
-
-    -- A value's marker's: its elaborated value's marker.
-    mg-φ-mark : ∀ N {q a} → TR (S N) q (out a) → φ′ N (q ⊕ [ ix 0 ]) ≡ val* N q ⊕ [ ix 0 ]
-    mg-φ-mark N {q} xo =
-      trans (cong₂ (rowφ N (q ⊕ [ ix 0 ])) (mg-mark-unheld N xo) (mark-end-above N xo))
-        (trans (if-t (let (v , v∈ , vq) = vals-∋ N xo in
-                      any⁺ {p = λ v′ → does ((ValAt.q v′ ⊕ [ ix 0 ]) ≟ᵖ (q ⊕ [ ix 0 ]))} v∈
-                        (dec-true ((ValAt.q v ⊕ [ ix 0 ]) ≟ᵖ (q ⊕ [ ix 0 ])) (cong (_⊕ [ ix 0 ]) vq))))
-               (cong (λ z → val* N z ⊕ [ ix 0 ]) (up-⊕ q (ix 0))))
+    -- Every joiner over every value's lane: a lane it does not run
+    -- holds only rows that are none of its join's.
+    module ByOp (op : FlatOp) = By op Lns merge-unheld merge-mark-unheld merge-end-above merge-mark-above (λ _ _ → ⊤)
+                                  (λ N xo y lt _ → merge-holder N xo y lt)

@@ -123,7 +123,7 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       open MCo.Over Os Ls Lc al lk using (Q′; φ′; Late′; Put′; bk′; pb-few′; oM; oM*; LM; LM*; mg-φ-src; mg-φ-mark; src-late←; src-late→; img-mark; j*→; RC; lane-nl; lane-put→;
         j→; j←; mark-late; lane-φ; lane-late→; no-opin; src-put←; RL; lane-same; lane-row; lane-put←; Part; pmark; psrc; plane; part; unp₀; each-func; module MJ; module MJ*)
         renaming (mg-val← to mc-val←)
-      open MCo.OverOrd Os Ls Lc al lk using (mg-corr; mg-after-φ; mg-in-bk; mg-put-split; LFair; LS; below; lane-fair; twin-lane; lput-x;
+      open MCo.OverOrd Os Ls Lc al lk using (j-corr; mg-after-φ; mg-in-bk; mg-put-split; LFair; LS; below; lane-fair; twin-lane; lput-x;
         srcAt-ˡ; srcZs; SrcPut; src-put; outer-put; lφ-ˡ; lZs; done-src; done-lane; lput-xr)
       open MCo using (mg-is-val; mg-not-val)
 
@@ -846,11 +846,11 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       put-j {N′ = N′} le (Joining.oend x′ _) _ pl _ = ⊥-elim (end-skip (RS.func x′ (proj₁ (proj₂ (src-put N′ x′ pl)))))
       put-j {N′ = N′} le (Joining.opass x′ _) _ pl _ = ⊥-elim (end-skip (RS.func x′ (proj₁ (proj₂ (src-put N′ x′ pl)))))
       put-j le (Joining.lane xo′ _ (y′ , ly) _ w) _ pl cl* =
-        let (xo , y , pu) = lane-put-pull le xo′ y′ ly pl cl* in (_ , lane-row xo y ly w) , pu
+        let (xo , y , pu) = lane-put-pull le xo′ y′ ly pl cl* in (_ , lane-row xo tt y ly (λ ()) w) , pu
       put-j le (Joining.lend xo′ _ (y′ , ly) _ _ _) _ pl _ = ⊥-elim (end-put xo′ y′ ly pl)
       put-j le (Joining.lpass xo′ _ (y′ , ly) _ _ _) _ pl _ = ⊥-elim (end-put xo′ y′ ly pl)
       put-j le (Joining.left xo′ _ (y′ , ly) _ _) _ pl cl* =
-        let (xo , y , pu) = lane-put-pull le xo′ y′ ly pl cl* in (_ , lane-row xo y ly tt) , pu
+        let (xo , y , pu) = lane-put-pull le xo′ y′ ly pl cl* in (_ , lane-row xo tt y ly (λ ()) tt) , pu
       put-j le (Joining.hand _ _ _ _ ()) _ _ _
       put-j le (Joining.run () _) _ _ _
       put-j le (Joining.rend () _ _) _ _ _
@@ -949,7 +949,7 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       mg-rel : Rel (Pd (mergeᶠ nothing)) Q′ p c₁
       mg-rel = record
-        { φ = φ′ ; Put = Put′ ; Late = Late′ ; corr = mg-corr ; bk = bk′ ; in-bk = mg-in-bk ; pb-few = pb-few′
+        { φ = φ′ ; Put = Put′ ; Late = Late′ ; corr = j-corr ; bk = bk′ ; in-bk = mg-in-bk ; pb-few = pb-few′
         ; func = pd-func {(mergeᶠ nothing)} ; func* = core-func {(mergeᶠ nothing)} ; flat = pd-flat {(mergeᶠ nothing)} ; flat* = core-flat {(mergeᶠ nothing)}
         ; pin-in = mg-pin-in ; pin-in* = mg-pin-in* ; got = mg-got ; got* = mg-got*
         ; after = mg-after ; after* = mg-after* ; after-φ = mg-after-φ ; pin-after* = mg-pin-after*

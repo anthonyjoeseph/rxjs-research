@@ -29,7 +29,6 @@ open import denotation.Position using (Pos; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (end; _≼_)
 import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (anyᵇ)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (Same; module Same; same; Rel)
 open import simultaneous.TableKit using (TR)
@@ -271,16 +270,6 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     valLanes′ : ∀ N → List (P′.LaneRec N)
     valLanes′ N = L.map (P′.valRec N) (valsAt N)
 
-    -- The exhaust's lanes, alike.
-    ranLanes : ∀ N → List (P.LaneRec N)
-    ranLanes N = L.concatMap (λ v → if anyᵇ (λ q → does (q ≟ᵖ ValAt.q v)) (Runs.ranAt n f s ρ p N) then [ P.valRec N v ] else []) (valsAt N)
-
-    ranLanes′ : ∀ N → List (P′.LaneRec N)
-    ranLanes′ N = L.concatMap (λ v → if anyᵇ (λ q → does (q ≟ᵖ ValAt.q v)) (Runs.ranAt n f s ρ p N) then [ P′.valRec N v ] else []) (valsAt N)
-
-    ran-x : ∀ N → LanesX′ (ranLanes N) (ranLanes′ N)
-    ran-x N = cm-pw (λ v → if-pw (anyᵇ (λ q → does (q ≟ᵖ ValAt.q v)) (Runs.ranAt n f s ρ p N)) (λ _ → valRec-x v ∷ []) (λ _ → [])) (valsAt N)
-
     -- Each joiner's map and late rows are its subscriptions'.
     merge-coh : ∀ (al : Aligned (maps E) ρ p p*) (al′ : Aligned (maps E′) ρ p p*) (lk lk′ : Linked p p*) N y
                 → Same (Joiners.flat-core n f s ρ uρ ρι ρ* uρ* E  p p* a  a*  (mergeᶠ nothing) Os  Ls  Lc  al  lk)
@@ -300,7 +289,8 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                 → Same (Joiners.flat-core n f s ρ uρ ρι ρ* uρ* E  p p* a  a*  exhaustᶠ Os  Ls  Lc  al  lk)
                        (Joiners.flat-core n f s ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ exhaustᶠ Os′ Ls′ Lc′ al′ lk′) N y
     exhaust-coh al al′ lk lk′ N y =
-      same (tabs-x exhaustᶠ ranLanes ranLanes′ (ran-x N) y) (tabs-late-x exhaustᶠ ranLanes ranLanes′ (ran-x N) y) (tabs-put-x exhaustᶠ ranLanes ranLanes′ (ran-x N) y)
+      same (tabs-x exhaustᶠ valLanes valLanes′ (map-x N (valsAt N)) y) (tabs-late-x exhaustᶠ valLanes valLanes′ (map-x N (valsAt N)) y)
+           (tabs-put-x exhaustᶠ valLanes valLanes′ (map-x N (valsAt N)) y)
 
     -- THE JOINERS' MAP AND LATE ROWS ARE THE SUBSCRIPTIONS'.
     joiners-coh : ∀ op (al : Aligned (maps E) ρ p p*) (al′ : Aligned (maps E′) ρ p p*) (lk lk′ : Linked p p*) N y
