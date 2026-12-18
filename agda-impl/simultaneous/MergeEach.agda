@@ -210,6 +210,7 @@ module MergeEach {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
   module Each (Os : Src) (Ls : Lanes) (Lc : LanesCoh Ls) where
     open Held Os Ls Lc public
+    open Merge public
 
     module RO = Rel (Out.rel Os)
     module CO (N : ℕ) = Corr (RO.corr N)
