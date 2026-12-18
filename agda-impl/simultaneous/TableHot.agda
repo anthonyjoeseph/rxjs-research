@@ -44,7 +44,7 @@ open import quickcheck.Tabled.Exact.Base using (Exact)
 open import quickcheck.Tabled.Exact using (proper-exact)
 open import simultaneous.SObs using (lone; ext; module Elaborate)
 open import simultaneous.Listing using (listC-ok; listC-exact; UncutEnv)
-open import simultaneous.TableCorr using (Rel; Stable; across-of; steady-of; Same; same; φ≡; nl→; put→; Corr; keys; in-keys)
+open import simultaneous.TableCorr using (Rel; Stable; stable-sub; OkAt; across-of; steady-of; Same; same; φ≡; nl→; put→; Corr; keys; in-keys)
 open import simultaneous.TableKit using (Rows; TR; Got)
 open import simultaneous.Horizon using (Tag; module Cuts; module RejoinB; bounded-≃; module ConnBd)
 open import simultaneous.HorizonJoin using (module JoinBd)
@@ -52,7 +52,7 @@ open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import denotation.Up using (up; up-⊕)
 open import simultaneous.TableEnv
   using (Ren; HotMap; hotMap; π; relMap; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; _⊕ˡ_;
-  ⊑-⊕ˡ; Linked; Lvl; cut; Alike; Aligned; shownᵇ; Maps; Rest; Out; out; SameBd; same-bd; HotD;
+  ⊑-⊕ˡ; Linked; LinkedOn; Lvl; cut; Alike; Aligned; AlignedAt; shownᵇ; Maps; Rest; Out; out; SameBd; same-bd; HotD;
   hbd; HotR; EnvR; maps; lw; lw*; unended; den; Admits; HotsAll; den-ex; den-cons; dbd;
   tab-func; tab-flat; EnvCut; BdFair; Fair; Parts; Order; Ahead; Twin)
 open import simultaneous.TreeBounded using (listHot; tree-bounded; admits-body; listHot-u)
@@ -120,8 +120,8 @@ module ConnEnv {Γ A} n (s : Obs Timeline Γ A)
   uρ*′ : ∀ N → UncutEnv (ρ*′ N)
   uρ*′ N = proj₂ (proj₂ (listC-ok (3 + N) n (annotate (elab ρι s)) (uρ* N) (p* ⊕ [ ix 1 ]))) , uρ* N
 
-  Src : Set₁
-  Src = Out n s ρ uρ ρι ρ* uρ* (maps env) (lw env) (lw* env) (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
+  Src : (ℕ → Set) → Set₁
+  Src Sp = Out n s ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
 
   -- The two hots, each listed off its lawful source, opaque: a type
   -- naming them unfolded exhausts the heap.
@@ -161,12 +161,12 @@ module ConnEnv {Γ A} n (s : Obs Timeline Γ A)
 
   -- The source's hot maps each row to its annotated image, each late
   -- placement to its annotated one; its late rows are the source's.
-  srcMap : Src → ℕ → HotMap
-  srcMap Rs N = hotMap (λ k → Rel.φ (Out.rel Rs) N k ⊕ [ sub (reader* p*) ])
+  srcMap : ∀ {Sp} → Src Sp → ℕ → HotMap
+  srcMap {Sp} Rs N = hotMap (λ k → Rel.φ (Out.rel Rs) N k ⊕ [ sub (reader* p*) ])
                        (λ k l′ → Σ Pos λ l → π (relMap (Out.rel Rs) N) k l × l′ ≡ l ⊕ [ sub (reader* p*) ])
-                       (Rel.Late (Out.rel Rs) N)
+                       (Rel.Late (Out.rel Rs) N) (OkAt Sp N)
 
-  Ψ′ : Src → Maps (A ∷ Γ)
+  Ψ′ : ∀ {Sp} → Src Sp → Maps (A ∷ Γ)
   Ψ′ Rs (here refl) = srcMap Rs
   Ψ′ Rs (there j)   = maps env j
 
@@ -184,7 +184,7 @@ module ConnEnv {Γ A} n (s : Obs Timeline Γ A)
      N , inj₁ (e , Exact.sound (proper-exact (listC-exact (3 + N) n s (den-ex (lw env) N) (p ⊕ [ ix 1 ]) (proj₁ (proj₂ ok))) (proj₂ (proj₂ ok))) m)
 
   -- The new hot, read by a body subscribed in this scope.
-  HotS : Src → Set₁
+  HotS : ∀ {Sp} → Src Sp → Set₁
   HotS Rs = HotR (here refl) ρ′ (ext ρι) ρ*′ (Ψ′ Rs) D′ D*′
 
 -- The first of some positions, or a default.
@@ -213,7 +213,7 @@ reader-cases q L G false d cs img (inj₂ (_ , _ , _ , _ , ee)) eb _ _ _ = ⊥-e
 module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (a : Admits (lw env) p) (a* : Admits (lw* env) p*)
-  (Rs : ConnEnv.Src n s ρ uρ ρι ρ* uρ* env p p* a a*) n′ (q q* : Pos) where
+  {Sp₀} (Rs : ConnEnv.Src n s ρ uρ ρι ρ* uρ* env p p* a a* Sp₀) n′ (q q* : Pos) where
   open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
 
   -- The two readers' tables.
@@ -224,7 +224,7 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
   Q = Tab* n′ (ext ρι) (connected (here refl)) ρ*′ q*
 
   -- The source's record and its two tables.
-  R₀ : Rel (Tab n s ρ (p ⊕ [ ix 1 ])) (Tab* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])) (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
+  R₀ : Rel Sp₀ (Tab n s ρ (p ⊕ [ ix 1 ])) (Tab* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])) (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
   R₀ = Out.rel Rs
 
   S : ℕ → Maybe (Tb.Listed A)
@@ -332,7 +332,7 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
   -- The reader's image past its subscription: its end among the
   -- elaborated reader's rows, any other row's off the source's
   -- alignment with its hot row.
-  rd-after-φ : Aligned (Ψ′ Rs) ρ′ q q* → ∀ {N k e} → TR (P N) k e → Unpinned e → ¬ Lateᵣ N k → q* ≼ φᵣ N k
+  rd-after-φ : ∀ {Sp} → Aligned (Ψ′ Rs) ρ′ Sp q q* → ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P N) k e → Unpinned e → ¬ Lateᵣ N k → q* ≼ φᵣ N k
   rd-after-φ al {N} {k} {e} x un nl =
     reader-cases q (hotOf (σ N)) (q* ≼_) (endAt (P N) k) (q* ⊕ [ last ]) (endsOf (Q N)) (λ l → imgAt N (Rel.φ R₀ N l)) (rd-row x)
       (λ ee → endAt-I (P N) (subst (TR (P N) k) ee x))
@@ -343,7 +343,7 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
 
   -- THE READER'S CORRESPONDENCE.
   postulate
-    rd-corr : ∀ N → Corr q q* (φᵣ N) (Putᵣ N) (Lateᵣ N) (TR (P N)) (TR (Q N))
+    rd-corr : ∀ N ⦃ _ : OkAt Sp₀ N ⦄ → Corr q q* (φᵣ N) (Putᵣ N) (Lateᵣ N) (TR (P N)) (TR (Q N))
 
   -- The elaborated reader's boundaries: its tree's.
   rd-bd* : ℕ → Pos → Tag → Set
@@ -357,9 +357,9 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
     rd-rejoin→  : ∀ {N y e} → TR (P N) y e → Rejoin q (TR (S N)) y e
     rd-rejoin←  : ∀ {N y e} → Rejoin q (TR (S N)) y e → TR (P N) y e
     rd-apart    : ∀ {N b g} → Rel.Bd R₀ N b g → ¬ (q ⊕ [ last ]) ⊑ b
-    rd-bcorr-env : ∀ N → Inter.BCorrX (Own (TR (P N)) (Lateᵣ N)) (φᵣ N) (OwnPut (TR (P N)) (Putᵣ N)) (Rel.Bd R₀ N) (rd-bd* N)
+    rd-bcorr-env : ∀ N ⦃ _ : OkAt Sp₀ N ⦄ → Inter.BCorrX (Own (TR (P N)) (Lateᵣ N)) (φᵣ N) (OwnPut (TR (P N)) (Putᵣ N)) (Rel.Bd R₀ N) (rd-bd* N)
                                       (λ z z* → EnvCut (Ψ′ Rs) ρ′ N z z* × BdFair (Ψ′ Rs) ρ′ N q q* (TR (P N)) (φᵣ N) (Lateᵣ N) z z*)
-    rd-stable : Stable (λ N → TR (P N)) (λ N → TR (Q N)) φᵣ Putᵣ Lateᵣ (Rel.Bd R₀) rd-bd*
+    rd-stable : Stable Sp₀ (λ N → TR (P N)) (λ N → TR (Q N)) φᵣ Putᵣ Lateᵣ (Rel.Bd R₀) rd-bd*
 
   -- The elaborated reader hangs where its hot does, the hot where the
   -- annotation's source does, which is the elaborated source.
@@ -383,7 +383,7 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
   -- A skip the reader puts is no end and no pin's, so a skip its source
   -- shows: its image lies under the source's, over no boundary of the
   -- elaborated source, where the elaborated reader's are.
-  rd-put-off* : Admits D′ q → ∀ {N k l b g} → TR (P N) k skip → ¬ Lateᵣ N k → Putᵣ N k l → rd-bd* N b g → ¬ φᵣ N k ⊑ b
+  rd-put-off* : Admits D′ q → ∀ {N k l b g} ⦃ _ : OkAt Sp₀ N ⦄ → TR (P N) k skip → ¬ Lateᵣ N k → Putᵣ N k l → rd-bd* N b g → ¬ φᵣ N k ⊑ b
   rd-put-off* ad {N} {k} {b = b} x nl pt bd = go (endAt (P N) k) refl
     where
       -- the source's row: a skip it shows, a pin's being late
@@ -402,20 +402,26 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
   rd-bounded* : Admits D*′ q* → Cuts.Bounded (λ N → TR (Q N)) rd-bd*
   rd-bounded* ad* = tree-bounded false n′ (elab (ext ρι) (connected (here refl))) ρ*′ uρ*′ D*′ q* ad*
 
-  rd-bcorr : ∀ N → Inter.BCorr (Own (TR (P N)) (Lateᵣ N)) (φᵣ N) (OwnPut (TR (P N)) (Putᵣ N)) (Rel.Bd R₀ N) (rd-bd* N)
+  rd-bcorr : ∀ N ⦃ _ : OkAt Sp₀ N ⦄ → Inter.BCorr (Own (TR (P N)) (Lateᵣ N)) (φᵣ N) (OwnPut (TR (P N)) (Putᵣ N)) (Rel.Bd R₀ N) (rd-bd* N)
   rd-bcorr N = Inter.forget _ _ _ _ _ (rd-bcorr-env N)
 
   rd-bounded : Cuts.Bounded (λ N → TR (P N)) (Rel.Bd R₀)
   rd-bounded = bounded-≃ (λ {N} {y} {e} → rd-rejoin← {N} {y} {e}) (λ {N} {y} {e} → rd-rejoin→ {N} {y} {e})
     (RejoinB.bounded-j q (λ N → TR (S N)) (Rel.Bd R₀) (Cuts.settles _ _ (Rel.bounded R₀)) (λ {N} {b} {g} → rd-apart {N} {b} {g}))
 
-  rel′ : Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ q q* → Rel P Q q q*
-  rel′ ad ad* al = record
-    { φ = φᵣ ; Put = Putᵣ ; Late = Lateᵣ ; corr = rd-corr ; bk = bkᵣ ; in-bk = rd-in-bk ; pb-few = rd-pb-few
+  -- A reader is related where its hot's source is.
+  src-ok : ∀ {Sp} → LinkedOn (Ψ′ Rs) Sp q q* → ∀ N ⦃ _ : OkAt Sp N ⦄ → OkAt Sp₀ N
+  src-ok lk N = proj₂ (lk N) (here refl)
+
+  rel′ : ∀ {Sp} → Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ Sp q q* → LinkedOn (Ψ′ Rs) Sp q q* → Rel Sp P Q q q*
+  rel′ ad ad* al lk = record
+    { φ = φᵣ ; Put = Putᵣ ; Late = Lateᵣ ; corr = λ N → rd-corr N ⦃ src-ok lk N ⦄ ; bk = bkᵣ ; in-bk = λ x → rd-in-bk x ; pb-few = rd-pb-few
     ; func = Gen.rd-func ad ad* ; func* = Gen.rd-func* ad ad* ; flat = Gen.rd-flat ad ad* ; flat* = Gen.rd-flat* ad ad*
     ; pin-in = rd-pin-in ; pin-in* = rd-pin-in* ; got = rd-got ; got* = rd-got*
     ; after = rd-after ; after* = rd-after* ; after-φ = rd-after-φ al ; pin-after* = rd-pin-after*
-    ; Bd = Rel.Bd R₀ ; Bd* = rd-bd* ; bounded = rd-bounded ; bounded* = rd-bounded* ad* ; bcorr = rd-bcorr ; across = across-of (λ N → rd-bcorr N) (rd-stable) ; steady = steady-of rd-stable ; skip-off* = rd-put-off* ad }
+    ; Bd = Rel.Bd R₀ ; Bd* = rd-bd* ; bounded = rd-bounded ; bounded* = rd-bounded* ad* ; bcorr = λ N → rd-bcorr N ⦃ src-ok lk N ⦄
+    ; across = across-of (λ N → rd-bcorr N ⦃ src-ok lk N ⦄) (stable-sub (src-ok lk) rd-stable) ; steady = steady-of (stable-sub (src-ok lk) rd-stable)
+    ; skip-off* = λ {N} {k} {l} {b} {g} ⦃ _ ⦄ → rd-put-off* ad {N} {k} {l} {b} {g} ⦃ src-ok lk N ⦄ }
 
   -- THE READER'S ORDER FACTS: each row linked to its image; each shown
   -- row cutting every hot alike with it, and the reader's own rows of
@@ -426,42 +432,42 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
   -- (`here`) they compare the reader's row, read at one cut, with the
   -- source's rows at every cut.
   postulate
-    rd-linked : ∀ (ad : Admits D′ q) (ad* : Admits D*′ q*) → Aligned (Ψ′ Rs) ρ′ q q* → Linked q q*
-              → ∀ N {k e} → TR (P N) k e → Unpinned e → ¬ Lateᵣ N k → Linked k (φᵣ N k)
-    rd-cuts   : ∀ (ad : Admits D′ q) (ad* : Admits D*′ q*) → Aligned (Ψ′ Rs) ρ′ q q* → Linked q q*
-              → ∀ N {k e} → TR (P N) k e → T (shownᵇ e) → Aligned (Ψ′ Rs) ρ′ k (φᵣ N k)
-    rd-seen   : ∀ (ad : Admits D′ q) (ad* : Admits D*′ q*) → (al : Aligned (Ψ′ Rs) ρ′ q q*) → Linked q q*
-              → ∀ {u u*} → Aligned (Ψ′ Rs) ρ′ u u* → Lvl true u u* q q* → u ≺ q → ∀ N → Alike (relMap (rel′ ad ad* al) N) (TR (P N)) u u*
+    rd-linked : ∀ {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) → Aligned (Ψ′ Rs) ρ′ Sp q q* → (lk : LinkedOn (Ψ′ Rs) Sp q q*)
+              → ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P N) k e → Unpinned e → ¬ Lateᵣ N k → Linked k (φᵣ N k)
+    rd-cuts   : ∀ {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) → Aligned (Ψ′ Rs) ρ′ Sp q q* → (lk : LinkedOn (Ψ′ Rs) Sp q q*)
+              → ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P N) k e → T (shownᵇ e) → AlignedAt (Ψ′ Rs) ρ′ N k (φᵣ N k)
+    rd-seen   : ∀ {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) → (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) → (lk : LinkedOn (Ψ′ Rs) Sp q q*)
+              → ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → AlignedAt (Ψ′ Rs) ρ′ N u u* → Lvl true u u* q q* → u ≺ q → Alike (relMap (rel′ ad ad* al lk) N) (TR (P N)) u u*
 
   -- THE READER AS ANOTHER PART: its rows' and puts' order against a pair
   -- fair to it, and fair to a pair under or apart from it.
   postulate
-    rd-img-apart  : Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ q q* → Linked q q*
-                  → ∀ N {k k′ e e′} → TR (P N) k e → TR (P N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Lateᵣ N k → ¬ Lateᵣ N k′ → ¬ k ≡ k′
+    rd-img-apart  : ∀ {Sp} → Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ Sp q q* → (lk : LinkedOn (Ψ′ Rs) Sp q q*)
+                  → ∀ N ⦃ _ : OkAt Sp N ⦄ {k k′ e e′} → TR (P N) k e → TR (P N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Lateᵣ N k → ¬ Lateᵣ N k′ → ¬ k ≡ k′
                   → ¬ φᵣ N k ⊑ φᵣ N k′
-    rd-put-img    : Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ q q* → Linked q q*
-                  → ∀ N {k e l k′ e′} → TR (P N) k e → Putᵣ N k l → TR (P N) k′ e′ → Unpinned e′ → ¬ Lateᵣ N k′ → k ≺ k′
+    rd-put-img    : ∀ {Sp} → Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ Sp q q* → (lk : LinkedOn (Ψ′ Rs) Sp q q*)
+                  → ∀ N ⦃ _ : OkAt Sp N ⦄ {k e l k′ e′} → TR (P N) k e → Putᵣ N k l → TR (P N) k′ e′ → Unpinned e′ → ¬ Lateᵣ N k′ → k ≺ k′
                   → ¬ l ⊑ φᵣ N k′ ⊎ l ≡ φᵣ N k′
-    rd-twin       : Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ q q* → Linked q q*
-                  → ∀ N {b u u*} → Fair (Ψ′ Rs) ρ′ N q q* b u u* → ∀ {k e} → TR (P N) k e → Unpinned e → ¬ Lateᵣ N k → Order b u u* k (φᵣ N k)
-    rd-put-ahead  : Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ q q* → Linked q q*
-                  → ∀ N {u u*} → Fair (Ψ′ Rs) ρ′ N q q* true u u* → ∀ {k e l} → TR (P N) k e → Putᵣ N k l → Ahead k l u u*
-    rd-pin-fair   : Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ q q* → Linked q q*
-                  → ∀ N {u u*} → Fair (Ψ′ Rs) ρ′ N q q* true u u* → ∀ {k r l p′} → TR (P N) k (pin r) → Putᵣ N k l → TR (Q N) l (pin p′)
+    rd-twin       : ∀ {Sp} → Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ Sp q q* → (lk : LinkedOn (Ψ′ Rs) Sp q q*)
+                  → ∀ N ⦃ _ : OkAt Sp N ⦄ {b u u*} → Fair (Ψ′ Rs) ρ′ N q q* b u u* → ∀ {k e} → TR (P N) k e → Unpinned e → ¬ Lateᵣ N k → Order b u u* k (φᵣ N k)
+    rd-put-ahead  : ∀ {Sp} → Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ Sp q q* → (lk : LinkedOn (Ψ′ Rs) Sp q q*)
+                  → ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair (Ψ′ Rs) ρ′ N q q* true u u* → ∀ {k e l} → TR (P N) k e → Putᵣ N k l → Ahead k l u u*
+    rd-pin-fair   : ∀ {Sp} → Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ Sp q q* → (lk : LinkedOn (Ψ′ Rs) Sp q q*)
+                  → ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair (Ψ′ Rs) ρ′ N q q* true u u* → ∀ {k r l p′} → TR (P N) k (pin r) → Putᵣ N k l → TR (Q N) l (pin p′)
                   → u* ≺ p′ → u ≺ r
-    rd-fair-below : ∀ (ad : Admits D′ q) (ad* : Admits D*′ q*) (al : Aligned (Ψ′ Rs) ρ′ q q*) → Linked q q*
-                  → ∀ N {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Lateᵣ N y
-                  → Parts (Ψ′ Rs) ρ′ (rel′ ad ad* al) N (y ⊕ˡ (l ∷ ls)) (φᵣ N y ⊕ˡ (l* ∷ ls*)) (λ k → ¬ k ≡ y)
-    rd-fair-apart : ∀ (ad : Admits D′ q) (ad* : Admits D*′ q*) (al : Aligned (Ψ′ Rs) ρ′ q q*) → Linked q q*
-                  → ∀ N {w w*} → Fair (Ψ′ Rs) ρ′ N q q* true w w* → Parts (Ψ′ Rs) ρ′ (rel′ ad ad* al) N w w* (λ _ → ⊤)
-    rd-fair-mark  : Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ q q* → Linked q q*
-                  → ∀ N {y e u u* w w*} → TR (P N) y e → T (shownᵇ e) → ¬ Lateᵣ N y → y ⊑ u → φᵣ N y ⊑ u*
+    rd-fair-below : ∀ {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) → (lk : LinkedOn (Ψ′ Rs) Sp q q*)
+                  → ∀ N ⦃ _ : OkAt Sp N ⦄ {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Lateᵣ N y
+                  → Parts (Ψ′ Rs) ρ′ (rel′ ad ad* al lk) N (y ⊕ˡ (l ∷ ls)) (φᵣ N y ⊕ˡ (l* ∷ ls*)) (λ k → ¬ k ≡ y)
+    rd-fair-apart : ∀ {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) → (lk : LinkedOn (Ψ′ Rs) Sp q q*)
+                  → ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → Fair (Ψ′ Rs) ρ′ N q q* true w w* → Parts (Ψ′ Rs) ρ′ (rel′ ad ad* al lk) N w w* (λ _ → ⊤)
+    rd-fair-mark  : ∀ {Sp} → Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ Sp q q* → (lk : LinkedOn (Ψ′ Rs) Sp q q*)
+                  → ∀ N ⦃ _ : OkAt Sp N ⦄ {y e u u* w w*} → TR (P N) y e → T (shownᵇ e) → ¬ Lateᵣ N y → y ⊑ u → φᵣ N y ⊑ u*
                   → Linked u u* → Twin u u* w w* → Fair (Ψ′ Rs) ρ′ N w w* true u u*
 
-  rest′ : ∀ (ad : Admits D′ q) (ad* : Admits D*′ q*) (al : Aligned (Ψ′ Rs) ρ′ q q*) → Linked q q* → Rest (Ψ′ Rs) ρ′ (rel′ ad ad* al)
+  rest′ : ∀ {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) (lk : LinkedOn (Ψ′ Rs) Sp q q*) → Rest (Ψ′ Rs) ρ′ (rel′ ad ad* al lk)
   rest′ ad ad* al lk = record
     { linked = rd-linked ad ad* al lk ; cuts = rd-cuts ad ad* al lk
-    ; seen = rd-seen ad ad* al lk ; bcorr-env = rd-bcorr-env
+    ; seen = rd-seen ad ad* al lk ; bcorr-env = λ N → rd-bcorr-env N ⦃ src-ok lk N ⦄
     ; apart = rd-img-apart ad ad* al lk ; put-apart = rd-put-img ad ad* al lk ; twin = rd-twin ad ad* al lk
     ; put-ahead = rd-put-ahead ad ad* al lk ; pin-fair = rd-pin-fair ad ad* al lk ; fair-below = rd-fair-below ad ad* al lk ; fair-apart = rd-fair-apart ad ad* al lk
     ; fair-mark = rd-fair-mark ad ad* al lk }
@@ -470,9 +476,9 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
 opaque
   conn-hot : ∀ {Γ A} n (s : Obs Timeline Γ A) (ρ : ℕ → All Tb.Listed Γ) uρ {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) uρ*
                (env : EnvR ρ ρι ρ*) p p* (a : Admits (lw env) p) (a* : Admits (lw* env) p*)
-           → (Rs : ConnEnv.Src n s ρ uρ ρι ρ* uρ* env p p* a a*) → ConnEnv.HotS n s ρ uρ ρι ρ* uρ* env p p* a a* Rs
+           → ∀ {Sp₀} (Rs : ConnEnv.Src n s ρ uρ ρι ρ* uρ* env p p* a a* Sp₀) → ConnEnv.HotS n s ρ uρ ρι ρ* uρ* env p p* a a* Rs
   conn-hot n s ρ uρ ρι ρ* uρ* env p p* a a* Rs _ _ n′ q q* ad ad* al lk =
-    out (rel′ ad ad* al) (rest′ ad ad* al lk) (subst (SameBd (Rel.Bd R₀)) (sym hD-bd) (Out.bd-pin Rs)) same-bd
+    out (rel′ ad ad* al lk) (rest′ ad ad* al lk) (subst (SameBd (Rel.Bd R₀)) (sym hD-bd) (Out.bd-pin Rs)) same-bd
     where open ReaderTab n s ρ uρ ρι ρ* uρ* env p p* a a* Rs n′ q q*
           open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a* using (hD-bd)
 
@@ -486,9 +492,10 @@ module ConnTwo {Γ A} n (s : Obs Timeline Γ A)
   module C′ = ConnEnv n s ρ uρ ρι ρ* uρ* E′ p p* a′ a*′
 
   HotCoh : Set₁
-  HotCoh = (Rs : C.Src) (Rs′ : C′.Src) → (∀ N y → Same (Out.rel Rs) (Out.rel Rs′) N y)
+  HotCoh = ∀ {S₀ S₀′} (Rs : C.Src S₀) (Rs′ : C′.Src S₀′) → (∀ N y → Same (Out.rel Rs) (Out.rel Rs′) N y)
          → ∀ u u* n′ q q* (ad : Admits C.D′ q) (ad′ : Admits C′.D′ q) (ad* : Admits C.D*′ q*) (ad*′ : Admits C′.D*′ q*)
-             (al : Aligned (C.Ψ′ Rs) C.ρ′ q q*) (al′ : Aligned (C′.Ψ′ Rs′) C′.ρ′ q q*) (lk lk′ : Linked q q*) N y
+             {Sp Sp′} (al : Aligned (C.Ψ′ Rs) C.ρ′ Sp q q*) (al′ : Aligned (C′.Ψ′ Rs′) C′.ρ′ Sp′ q q*)
+             (lk : LinkedOn (C.Ψ′ Rs) Sp q q*) (lk′ : LinkedOn (C′.Ψ′ Rs′) Sp′ q q*) N y
          → Same (Out.rel (conn-hot n s ρ uρ ρι ρ* uρ* E p p* a a* Rs u u* n′ q q* ad ad* al lk))
                 (Out.rel (conn-hot n s ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ Rs′ u u* n′ q q* ad′ ad*′ al′ lk′)) N y
 

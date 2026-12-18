@@ -192,6 +192,13 @@ record Stable {A : Set} (Sp : ℕ → Set) (P : ℕ → EmissionSet A) (Q : ℕ 
              → Cuts.Clear Q Bd* N (φ N′ k) → P N k e × ¬ Late N k × φ N k ≡ φ N′ k
     put-pull : ∀ {N N′ k e l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → P N′ k e → Put N′ k l → Cuts.Clear Q Bd* N l → Σ (Ev A) (P N k) × Put N k l
 
+-- Stable at some cuts, stable at fewer.
+stable-sub : ∀ {A : Set} {Sp Sp′ : ℕ → Set} {P : ℕ → EmissionSet A} {Q : ℕ → EmissionSet (IE A)} {φ Put Late Bd Bd*}
+           → (∀ N ⦃ _ : OkAt Sp′ N ⦄ → OkAt Sp N) → Stable Sp P Q φ Put Late Bd Bd* → Stable Sp′ P Q φ Put Late Bd Bd*
+stable-sub f S = record
+  { pull     = λ {N} {N′} {k} {e} ⦃ _ ⦄ ⦃ _ ⦄ → Stable.pull S {N} {N′} {k} {e} ⦃ f N ⦄ ⦃ f N′ ⦄
+  ; put-pull = λ {N} {N′} {k} {e} {l} ⦃ _ ⦄ ⦃ _ ⦄ → Stable.put-pull S {N} {N′} {k} {e} {l} ⦃ f N ⦄ ⦃ f N′ ⦄ }
+
 -- A ROW OF TWO CUTS IS IMAGED ALIKE BEFORE THE ELABORATED HANGS: not late
 -- at the deeper cut, its image there before the shallower cut's
 -- elaborated hangs, it is not late at the shallower and imaged alike
