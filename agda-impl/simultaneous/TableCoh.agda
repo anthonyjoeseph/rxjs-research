@@ -36,7 +36,7 @@ open import simultaneous.TableKit using (TR)
 open import denotation.Up using (up)
 open import simultaneous.TableEnv using (Ren; Tab; _⊕ˡ_; Aligned; LinkedOn; lv-of; HotsLive; EnvR; maps; lw; lw*; Admits; Out; HotD; den-cons)
 open import simultaneous.LaneEndSched using (laneX; readerR)
-open import simultaneous.TableFlat using (module Flat; module Elab; module Vals; module TabRows; if-≡; lastWith)
+open import simultaneous.TableFlat using (module Flat; module Vals; module TabRows; if-≡; lastWith)
 open import simultaneous.TableJoin using (module Joiners; module Runs)
 
 open TabRows using (endAt; rowAt; endsAt)
@@ -76,7 +76,7 @@ endsAt-≡ {m = m} refl c with endsAt m c
 -- back alike, pick alike, however each admits it.
 pick-x : ∀ {X : Set} {Ad Ad′ : Pos → Set} {m m′ : Maybe (Tb.Listed X)} {l l′} → m ≡ m′ → l ≡ l′
        → ∀ {b b′ g g′} {ad : ∀ {k e} → TR m k e → Ad (k ⊕ [ ix 1 ])} {ad′ : ∀ {k e} → TR m′ k e → Ad′ (k ⊕ [ ix 1 ])} {d : Σ Pos Ad} {d′ : Σ Pos Ad′}
-       → b ≡ b′ → proj₁ d ≡ proj₁ d′ → proj₁ (Elab.pickAt m l b g ad d) ≡ proj₁ (Elab.pickAt m′ l′ b′ g′ ad′ d′)
+       → b ≡ b′ → proj₁ d ≡ proj₁ d′ → proj₁ (TabRows.pickAt m l b g ad d) ≡ proj₁ (TabRows.pickAt m′ l′ b′ g′ ad′ d′)
 pick-x refl refl {true}  refl _ = refl
 pick-x refl refl {false} refl e = e
 

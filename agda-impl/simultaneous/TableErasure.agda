@@ -76,7 +76,7 @@ open import simultaneous.Readings using (instantOf)
 open import simultaneous.Relations using (Spent)
 open import simultaneous.Listing using (listC; listC-ok; listC-exact)
 open import simultaneous.Attribution using (Live; Attribution; Every; One; Reads; Shown; Into)
-open import simultaneous.TableCorr using (Corr; Rel; module Rel; module Across; corr-≃)
+open import simultaneous.TableCorr using (Corr; Rel; module Rel; module Across; corr-≃) renaming (Every to Everyᶜ)
 open import simultaneous.TableKit using (Rows; TR; M; ag-≃; ends)
 open import simultaneous.TableEnv using (Out; envR; framed; none)
 open import simultaneous.Horizon using (module Cuts)
@@ -429,9 +429,9 @@ module At (n : ℕ) {A : Set} (o : SObs [] A) where
 
   -- THE CUTS CORRESPOND at every depth, read off the program's
   -- elaboration under the batcher's plumbing.
-  R : Rel (λ N → listC (3 + N) n P [] root) (λ N → listC (3 + N) n Q [] root) root root
+  R : Rel Everyᶜ (λ N → listC (3 + N) n P [] root) (λ N → listC (3 + N) n Q [] root) root root
   R = top-rel n P (Out.rel (rel n o (λ _ → []) (λ _ → tt) (λ i → i) (λ _ → []) (λ _ → tt) (envR (λ ()) none none (λ ()) (λ ()) (λ _ ()) (λ ()) (λ ())) root (root ⊕ (ix 0 ∷ ix 1 ∷ ix 1 ∷ []))
-                                 ((tt , λ { (_ , ()) }) , tt) ((tt , λ { (_ , ()) }) , tt) (λ ()) (framed refl refl)))
+                                 ((tt , λ { (_ , ()) }) , tt) ((tt , λ { (_ , ()) }) , tt) {Everyᶜ} (λ ()) (λ _ → framed refl refl , λ ())))
 
   module R = Rel R
 
@@ -488,7 +488,7 @@ module At (n : ℕ) {A : Set} (o : SObs [] A) where
               → (∀ {k′ e′} → cP N k′ e′ → Unpinned e′ → instantOf k′ ≡ instantOf k → k ≼ k′)
               → cQ N m e* → instantOf m ≡ instantOf (φ N k) → Cuts.Clear cQ R.Bd* N m → Cuts.Clear cP R.Bd N k
 
-  module RT = Root cP cQ R.Bd R.Bd* R.bounded R.bounded* (λ {N} {k} {e} → root-off {N} {k} {e}) (λ {N} {k} {e} → root-off* {N} {k} {e}) root-real root-real* R.φ R.Put R.Late R.bcorr
+  module RT = Root cP cQ R.Bd R.Bd* R.bounded R.bounded* (λ {N} {k} {e} → root-off {N} {k} {e}) (λ {N} {k} {e} → root-off* {N} {k} {e}) root-real root-real* R.φ R.Put R.Late (λ N → R.bcorr N)
 
   bk : ℕ → Pos → List Pos
   bk = R.bk
