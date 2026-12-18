@@ -22,7 +22,7 @@ open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there) renaming (map to any-map)
 open import Data.Maybe using (just; nothing; maybe)
 import Data.Maybe as M
-open import Data.Nat using (ℕ; _+_)
+open import Data.Nat using (ℕ; _+_; _≤_)
 open import Data.Product using (Σ; _×_; _,_; proj₂)
 open import Data.Sum using (_⊎_; [_,_]′)
 open import Data.Unit using (⊤; tt)
@@ -36,12 +36,12 @@ open import denotation.Position using (Pos; root; _≟ᵖ_; ix; inside; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Unpinned; pin; _≼_; _≺_; Ev; skip; out; end; At; Superseded; module ExhaustOn)
 open import denotation.Laws.Worlds using (_⊑_)
-open import simultaneous.Horizon using (module Cuts)
+open import simultaneous.Horizon using (module Cuts; free; held)
 open import simultaneous.HorizonJoin using (module JoinBd; module JoinJ)
 open import simultaneous.CutParts using (ex-tr→; ex-tr←; sw-tr→; sw-tr←)
 open import simultaneous.CorrPlace using (module PlaceBy)
 open import simultaneous.MergeOrd using (module MergeOrd)
-open import denotation.Laws.Modulus using (≺-≼-≺)
+open import denotation.Laws.Modulus using (≺-≼-≺; ≺-trans)
 open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.Attribution using (Shown; One)
 open import simultaneous.InstEmit using (valuesOf)
@@ -56,7 +56,7 @@ open import simultaneous.TableKit using (TR; Got) renaming (M to Matches)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import denotation.Up using (up)
 open import simultaneous.TableEnv using (Ren; got-ok; pin-ok; after-ok; pin-after-ok; Linked; Aligned; EnvR; maps; lw; lw*; den;
-  Admits; SameBd; same-bd)
+  Admits; SameBd; same-bd; Out)
 open JoinBd using (outerB; laneB; laneH)
 
 
@@ -66,6 +66,7 @@ import denotation.EmissionSet as ES
 open import denotation.Laws.Cut using (capprox)
 open import simultaneous.TableFlat using (module Flat; module Vals)
 open import simultaneous.TableMerge using (module MergeTab)
+open import simultaneous.JoinHang using (module JoinHang)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; each; laneˢ; laneSrc; closer; combined; trackers)
 
@@ -90,6 +91,7 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
   module MO = MergeOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+  module JH = JoinHang n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
   ----------------------------------------------------------------------
   -- The cut programs
@@ -265,52 +267,34 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         ; img-on = λ N xo _ → sw-img-on N xo ; put-on = λ N xo _ → sw-put-on N xo
         ; on← = λ N xo _ → sw-on← N xo ; lead-on = λ N xo _ → sw-lead-on N xo }
 
-      module JS = B.Joins swJ
+      module HS = JH.Base Os Ls Lc al lk swJ
 
-      open JS using (Q′; φ′; Put′; Late′; bk′; pb-few′)
-      module OS = MO.OrdBy Os Ls Lc al lk swJ
-      module FS = OS.Fields (λ N {c} → sw-done-src N {c}) (λ N {q} {a} {c} → sw-done-lane N {q} {a} {c})
-
-      -- THE SWITCH'S HANGS: its outer's boundaries, and each running
-      -- lane's before the lane's cut; each partnered with its image's.
+      -- WHAT THE SWITCH OWES ITS HANGS: a lane cut alike at a pair of
+      -- boundaries no join row lies over; its end alike in two cuts
+      -- agreeing up to it; and a lane's row uncut, and its lane clear, in a
+      -- shallower cut before which its image or placement lies.
       postulate
-        sw-bcorr    : ∀ N → Inter.BCorr (Own (TR (Pd switchᶠ N)) (Late′ N)) (φ′ N) (OwnPut (TR (Pd switchᶠ N)) (Put′ N)) (jbd switchᶠ N) (jbd* switchᶠ N)
-        sw-stable : Stable (λ N → TR (Pd switchᶠ N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ (jbd switchᶠ) (jbd* switchᶠ)
-        -- every row not late imaged at a row of the elaborated join
-        sw-img : ∀ N {y} → Own (TR (Pd switchᶠ N)) (Late′ N) y → Σ (Ev (IE B)) (TR (Q′ N) (φ′ N y))
+        sw-cut→ : ∀ N {q a z z*} → B.oM N q (out a) → HS.JP.IJ.Between N z z* → (∀ {y e} → HS.JP.J.JoinT N y e → ¬ y ⊑ z)
+                → (∀ {y e} → HS.JP.J*.JoinT N y e → ¬ y ⊑ z*) → ¬ SOff N q z → ¬ SOff* N (HS.φo N q) z*
+        sw-cut← : ∀ N {q a z z*} → B.oM N q (out a) → HS.JP.IJ.Between N z z* → (∀ {y e} → HS.JP.J.JoinT N y e → ¬ y ⊑ z)
+                → (∀ {y e} → HS.JP.J*.JoinT N y e → ¬ y ⊑ z*) → ¬ SOff* N (HS.φo N q) z* → ¬ SOff N q z
+        sw-done*-agree : ∀ {N N′ z} → N ≤ N′ → HS.CQ N z → (HS.MJ*.J.Done N z → HS.MJ*.J.Done N′ z) × (HS.MJ*.J.Done N′ z → HS.MJ*.J.Done N z)
+        sw-lane-clear : ∀ {N N′ q a k e m z} → N ≤ N′ → (xo : B.oM N q (out a)) (xo′ : B.oM N′ q (out a)) → HS.st* N q ≡ HS.st* N′ q
+                      → B.LM a (q ⊕ [ ix 1 ]) N′ k e → (q ⊕ [ ix 1 ]) ≺ k → ¬ SOff N′ q m → m ≼ k
+                      → (z ≡ Rel.φ (Out.rel (HS.LaneRec.lane (B.RC N′ xo′))) N′ k ⊎ Rel.Put (Out.rel (HS.LaneRec.lane (B.RC N′ xo′))) N′ k z) → HS.CQ N z
+                      → ¬ SOff N q m × HS.LaneClear N N′ xo′ z
 
-      -- A put skip is imaged as any row is, so over no boundary.
-      sw-put-off* : ∀ {N y l b g} → TR (Pd switchᶠ N) y skip → ¬ Late′ N y → Put′ N y l → jbd* switchᶠ N b g → ¬ φ′ N y ⊑ b
-      sw-put-off* x nl _ b₀ = Cuts.Bounded.gap (jbounded* switchᶠ) b₀ (proj₂ (sw-img _ (skip , x , tt , nl)))
+      swH : HS.Hangs
+      swH = record
+        { bd→ = λ N b → b ; bd← = λ N b → b ; bd*→ = λ N b → b ; bd*← = λ N b → b
+        ; off*-up = λ { _ {_} {k} {k′} (q′ , a′ , x , l₁ , l₂) lt → q′ , a′ , x , l₁ , ≺-trans {q′} {k} {k′} l₂ lt }
+        ; cut→ = λ N {q} {a} {z} {z*} → sw-cut→ N {q} {a} {z} {z*} ; cut← = λ N {q} {a} {z} {z*} → sw-cut← N {q} {a} {z} {z*}
+        ; done-src = λ N {c} → sw-done-src N {c} ; done-lane = λ N {q} {a} {c} → sw-done-lane N {q} {a} {c}
+        ; done*-agree = λ {N} {N′} {z} → sw-done*-agree {N} {N′} {z}
+        ; lane-clear = λ le xo xo′ st≡ y ly _ nc mk zz cl → tt , sw-lane-clear le xo xo′ st≡ y ly nc mk zz cl }
 
-      sw-got : ∀ N → Got (Pd switchᶠ N)
-      sw-got N = pd-got switchᶠ N
-
-      sw-pin-in : ∀ {N l r} → TR (Pd switchᶠ N) l (pin r) → T (inside r l)
-      sw-pin-in {N} = pd-pin-in {switchᶠ} {N}
-
-      sw-after : ∀ {N k e} → TR (Pd switchᶠ N) k e → p ≼ k
-      sw-after {N} = pd-after {switchᶠ} {N}
-
-      sw-got* : ∀ N → Got (Q′ N)
-      sw-got* N = got-ok (3 + N) n (core switchᶠ) {ρ*c N} (uρ*c N) c₁
-
-      sw-pin-in* : ∀ {N l r} → TR (Q′ N) l (pin r) → T (inside r l)
-      sw-pin-in* {N} = pin-ok (3 + N) n (core switchᶠ) {ρ*c N} c₁
-
-      sw-after* : ∀ {N l e} → TR (Q′ N) l e → c₁ ≼ l
-      sw-after* {N} = after-ok (3 + N) n (core switchᶠ) {ρ*c N} c₁
-
-      sw-pin-after* : ∀ {N l r} → TR (Q′ N) l (pin r) → c₁ ≼ r
-      sw-pin-after* {N} = pin-after-ok (3 + N) n (core switchᶠ) {ρ*c N} c₁
-
-      rel′ : Rel (Pd switchᶠ) Q′ p c₁
-      rel′ = record
-        { φ = φ′ ; Put = Put′ ; Late = Late′ ; corr = FS.j-corr ; bk = bk′ ; in-bk = OS.mg-in-bk ; pb-few = pb-few′
-        ; func = pd-func {switchᶠ} ; func* = core-func {switchᶠ} ; flat = pd-flat {switchᶠ} ; flat* = core-flat {switchᶠ}
-        ; pin-in = sw-pin-in ; pin-in* = sw-pin-in* ; got = sw-got ; got* = sw-got*
-        ; after = sw-after ; after* = sw-after* ; after-φ = OS.mg-after-φ ; pin-after* = sw-pin-after*
-        ; Bd = jbd switchᶠ ; Bd* = jbd* switchᶠ ; bounded = jbounded switchᶠ ; bounded* = jbounded* switchᶠ ; bcorr = sw-bcorr ; across = across-of (λ N → sw-bcorr N) (sw-stable) ; steady = steady-of sw-stable ; skip-off* = sw-put-off* }
+      rel′ : Rel (Pd switchᶠ) (B.Joins.Q′ swJ) p c₁
+      rel′ = JH.HangBy.rel Os Ls Lc al lk swJ swH
 
     ----------------------------------------------------------------------
     -- THE EXHAUST: every value's lane subscribed under its row, run only
@@ -352,52 +336,36 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         ; off*-inside = λ { _ _ _ _ _ () } ; img-on = λ { _ _ _ _ _ _ () } ; put-on = λ { _ _ _ _ _ _ _ () } ; on← = λ { _ _ _ _ _ _ _ () }
         ; lead-on = λ { _ _ _ _ _ _ _ _ () } }
 
-      module JX = B.Joins exJ
+      module HX = JH.Base Os Ls Lc al lk exJ
 
-      open JX using (Q′; φ′; Put′; Late′; bk′; pb-few′)
-      module OX = MO.OrdBy Os Ls Lc al lk exJ
-      module FX = OX.Fields (λ N {c} → ex-done-src N {c}) (λ N {q} {a} {c} → ex-done-lane N {q} {a} {c})
-
-      -- THE EXHAUST'S HANGS: its outer's boundaries, and each running
-      -- lane's before the lane's cut; each partnered with its image's.
+      -- WHAT THE EXHAUST OWES ITS HANGS: its end alike in two cuts
+      -- agreeing up to it, and a lane's row run in a shallower cut before
+      -- which its image or placement lies.
       postulate
-        ex-bcorr    : ∀ N → Inter.BCorr (Own (TR (Pd exhaustᶠ N)) (Late′ N)) (φ′ N) (OwnPut (TR (Pd exhaustᶠ N)) (Put′ N)) (jbd exhaustᶠ N) (jbd* exhaustᶠ N)
-        ex-stable : Stable (λ N → TR (Pd exhaustᶠ N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ (jbd exhaustᶠ) (jbd* exhaustᶠ)
-        -- every row not late imaged at a row of the elaborated join
-        ex-img : ∀ N {y} → Own (TR (Pd exhaustᶠ N)) (Late′ N) y → Σ (Ev (IE B)) (TR (Q′ N) (φ′ N y))
+        ex-done*-agree : ∀ {N N′ z} → N ≤ N′ → HX.CQ N z → (HX.MJ*.J.Done N z → HX.MJ*.J.Done N′ z) × (HX.MJ*.J.Done N′ z → HX.MJ*.J.Done N z)
+        ex-runs-pull : ∀ {N N′ q a k e z} → N ≤ N′ → (xo : B.oM N q (out a)) (xo′ : B.oM N′ q (out a)) → HX.st* N q ≡ HX.st* N′ q
+                     → B.LM a (q ⊕ [ ix 1 ]) N′ k e → (q ⊕ [ ix 1 ]) ≺ k → XRun N′ q
+                     → (z ≡ Rel.φ (Out.rel (HX.LaneRec.lane (B.RC N′ xo′))) N′ k ⊎ Rel.Put (Out.rel (HX.LaneRec.lane (B.RC N′ xo′))) N′ k z) → HX.CQ N z
+                     → XRun N q
 
-      -- A put skip is imaged as any row is, so over no boundary.
-      ex-put-off* : ∀ {N y l b g} → TR (Pd exhaustᶠ N) y skip → ¬ Late′ N y → Put′ N y l → jbd* exhaustᶠ N b g → ¬ φ′ N y ⊑ b
-      ex-put-off* x nl _ b₀ = Cuts.Bounded.gap (jbounded* exhaustᶠ) b₀ (proj₂ (ex-img _ (skip , x , tt , nl)))
+      -- A running lane's elaborated boundaries are the exhaust's.
+      ex-lb : ∀ {N q* a b g} → B.oM* N q* (out a) → XRun* N q* → HX.BdLM* N q* a b g → jbd* exhaustᶠ N b g
+      ex-lb {g = free}   x r y = laneB x r y (λ ())
+      ex-lb {g = held _} x r y = laneH x r y (λ ())
 
-      ex-got : ∀ N → Got (Pd exhaustᶠ N)
-      ex-got N = pd-got exhaustᶠ N
+      exH : HX.Hangs
+      exH = record
+        { bd→ = λ N b → b ; bd← = λ N b → b ; bd*→ = λ N b → b ; bd*← = λ N b → b
+        ; off*-up = λ _ ()
+        ; cut→ = λ N _ _ _ _ _ () ; cut← = λ N _ _ _ _ _ ()
+        ; done-src = λ N {c} → ex-done-src N {c} ; done-lane = λ N {q} {a} {c} → ex-done-lane N {q} {a} {c}
+        ; done*-agree = λ {N} {N′} {z} → ex-done*-agree {N} {N′} {z}
+        ; lane-clear = λ {N} {N′} {q} {a} {k} {e} {m} {z} le xo xo′ st≡ y ly rn′ _ _ zz cl →
+            let rn = ex-runs-pull le xo xo′ st≡ y ly rn′ zz cl
+            in rn , (λ ()) , HX.lane-clear-by {N} {N′} {q} {a} {z} xo xo′ st≡ (λ {b} {g} y* → ex-lb (HX.each-row xo) (ex-runs→ N xo rn) y*) cl }
 
-      ex-pin-in : ∀ {N l r} → TR (Pd exhaustᶠ N) l (pin r) → T (inside r l)
-      ex-pin-in {N} = pd-pin-in {exhaustᶠ} {N}
-
-      ex-after : ∀ {N k e} → TR (Pd exhaustᶠ N) k e → p ≼ k
-      ex-after {N} = pd-after {exhaustᶠ} {N}
-
-      ex-got* : ∀ N → Got (Q′ N)
-      ex-got* N = got-ok (3 + N) n (core exhaustᶠ) {ρ*c N} (uρ*c N) c₁
-
-      ex-pin-in* : ∀ {N l r} → TR (Q′ N) l (pin r) → T (inside r l)
-      ex-pin-in* {N} = pin-ok (3 + N) n (core exhaustᶠ) {ρ*c N} c₁
-
-      ex-after* : ∀ {N l e} → TR (Q′ N) l e → c₁ ≼ l
-      ex-after* {N} = after-ok (3 + N) n (core exhaustᶠ) {ρ*c N} c₁
-
-      ex-pin-after* : ∀ {N l r} → TR (Q′ N) l (pin r) → c₁ ≼ r
-      ex-pin-after* {N} = pin-after-ok (3 + N) n (core exhaustᶠ) {ρ*c N} c₁
-
-      rel′ : Rel (Pd exhaustᶠ) Q′ p c₁
-      rel′ = record
-        { φ = φ′ ; Put = Put′ ; Late = Late′ ; corr = FX.j-corr ; bk = bk′ ; in-bk = OX.mg-in-bk ; pb-few = pb-few′
-        ; func = pd-func {exhaustᶠ} ; func* = core-func {exhaustᶠ} ; flat = pd-flat {exhaustᶠ} ; flat* = core-flat {exhaustᶠ}
-        ; pin-in = ex-pin-in ; pin-in* = ex-pin-in* ; got = ex-got ; got* = ex-got*
-        ; after = ex-after ; after* = ex-after* ; after-φ = OX.mg-after-φ ; pin-after* = ex-pin-after*
-        ; Bd = jbd exhaustᶠ ; Bd* = jbd* exhaustᶠ ; bounded = jbounded exhaustᶠ ; bounded* = jbounded* exhaustᶠ ; bcorr = ex-bcorr ; across = across-of (λ N → ex-bcorr N) (ex-stable) ; steady = steady-of ex-stable ; skip-off* = ex-put-off* }
+      rel′ : Rel (Pd exhaustᶠ) (B.Joins.Q′ exJ) p c₁
+      rel′ = JH.HangBy.rel Os Ls Lc al lk exJ exH
 
   -- Each joiner's core.
   merge-core : Core (mergeᶠ nothing)

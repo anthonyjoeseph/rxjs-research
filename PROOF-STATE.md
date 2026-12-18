@@ -80,7 +80,7 @@ image; a late row whose placement does is in that cut, placed there.
 Untried. Settled by bodies, or a deeper row before the elaborated hangs
 whose shallower image or placement moved.
 
-Members: `cc-stable`, `sw-stable`, `ex-stable`, `cold-pull`, `defer-stable`, `rd-stable`,
+Members: `cc-stable`, `sw-done*-agree`, `sw-lane-clear`, `ex-done*-agree`, `ex-runs-pull`, `cold-pull`, `defer-stable`, `rd-stable`,
 `cb-stable`, `sr-stable`, `ct-stable`, `take-steady`.
 
 #### THE ROOT'S LEAVES
@@ -106,14 +106,13 @@ Members: `ct-src-out`, `ct-src-held`.
 
 #### THE JOINS' HANGS
 
-Each core's pair with the plain flatMap's: the merge's is
-`JoinPair`'s over its parts' and cross-part leaves. `JoinPair`'s lane
-obligations range over every value's lane, all its rows; the exhaust's
-unrun lanes and the switch's rows past a cut are no join rows. Open:
-whether `JoinPair` over the running, uncut lanes, the joiner's rows
-carried there by `JoinCong`, suffices. Settled by bodies.
+A joiner's pair is `JoinHang.HangBy`'s, over `JoinPair` at the running,
+uncut lanes. Open: the switch's lane cut alike at a pair no join row lies
+over (`Superseded` read off the outer on each side); the bounded merge's
+whole pair. Settled by bodies, or a value between a lane and a boundary
+on one side only.
 
-Members: `cc-bcorr`, `sw-bcorr`, `ex-bcorr`.
+Members: `cc-bcorr`, `sw-cut→`, `sw-cut←`.
 
 #### THE CONNECT'S HANGS
 
@@ -183,7 +182,7 @@ Settled by bodies, or a lane cut at one side's row only.
 
 Members: `sw-done?`, `sw-done*?`, `sw-off-inside`, `sw-off*-inside`,
 `sw-img-on`, `sw-put-on`, `sw-on←`, `sw-lead-on`, `sw-done-src`,
-`sw-done-lane`, `sw-img`.
+`sw-done-lane`.
 
 #### THE EXHAUST
 
@@ -193,7 +192,7 @@ same values, though its lanes end at their end images. Settled by
 bodies, or a value run on one side only.
 
 Members: `ex-done?`, `ex-done*?`, `ex-runs→`, `ex-runs←`, `ex-done-src`,
-`ex-done-lane`, `ex-img`.
+`ex-done-lane`.
 
 #### THE BOUNDED MERGE
 

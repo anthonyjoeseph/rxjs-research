@@ -83,7 +83,7 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         ; done-src = λ N {c} → done-src N {c} ; done-lane = λ N {q} {a} {c} → done-lane N {q} {a} {c}
         ; done*-agree = λ {N} {N′} {z} → done*-agree {N} {N′} {z}
         ; lane-clear = λ {N} {N′} {q} {a} {k} {e} {m} {z} _ xo xo′ st≡ _ _ _ _ _ _ cl →
-            tt , (λ ()) , lane-clear-by xo xo′ st≡ (λ {b} {g} y → mg-laneB* (each-row xo) y) cl }
+            tt , (λ ()) , lane-clear-by {N} {N′} {q} {a} {z} xo xo′ st≡ (λ {b} {g} y → mg-laneB* (each-row xo) y) cl }
 
       mg-rel : Rel (Pd (mergeᶠ nothing)) Q′ p c₁
       mg-rel = JH.HangBy.rel Os Ls Lc al lk (MCo.Joiners.mergeJ Os Ls Lc al lk) mergeH

@@ -22,13 +22,13 @@ open import Data.Nat using (ℕ; _+_; _≤_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Unit using (⊤; tt)
+open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂; cong; cong₂)
 
 open import Tree using (Obs; mergeᶠ)
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; inside; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Unpinned; pin; _≼_; _≺_; Ev; out; skip; end; Ended; module Joining)
+open import denotation.EmissionSet using (Unpinned; pin; _≼_; _≺_; Ev; out; skip; end; Ended; EmissionSet; module Joining)
 open import simultaneous.LaneEndSched using (laneX; laneXt; readerR)
 open import simultaneous.MergeEach using (out-agree; end-agree)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-≼; ⊑-snoc; ⊑-refl; InvAt; inside-⊑)
@@ -42,7 +42,7 @@ open JoinBd using (outerB; laneB; laneH)
 open import simultaneous.HorizonJoinPair using (module JoinPair)
 open import simultaneous.HorizonConn using (Mark; mark; mark-q; retarget)
 open import simultaneous.TreeBounded using (tree-bounded)
-open import simultaneous.CutParts using (merge-tr→; merge-tr←)
+open import simultaneous.CutParts using (merge-tr←)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
@@ -57,7 +57,7 @@ open import simultaneous.MergeCorr using (dec; skip-out)
 open JoinBd using (outerB; laneB; laneH)
 
 
-open import Relation.Nullary using (¬_; Dec; yes; no)
+open import Relation.Nullary using (¬_; Dec) renaming (yes to yesᵈ; no to noᵈ)
 import denotation.EmissionSet as ES
 open import simultaneous.TableFlat using (module Flat; unpin-pin←)
 open import simultaneous.MergeOrd using (module MergeOrd)
@@ -69,16 +69,16 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 -- Apart from a position, a row and its descendants order alike against
 -- it.
 past-ext : ∀ {o b} l ls → ¬ o ⊑ b → (o ≺ b → (o ⊕ˡ (l ∷ ls)) ≺ b) × ((o ⊕ˡ (l ∷ ls)) ≺ b → o ≺ b)
-past-ext {o} {b} l []         no = (λ lt → past-child l lt no) , λ lt → ≺-trans {o} {o ⊕ [ l ]} {b} (≺-ext o []) lt
-past-ext {o} {b} l (l′ ∷ ls) no =
-  let (fw , bw) = past-ext {o ⊕ [ l ]} {b} l′ ls (λ h → no (⊑-trans (⊑-snoc⁺ o) h))
-  in (λ lt → fw (past-child l lt no)) , (λ lt → ≺-trans {o} {o ⊕ [ l ]} {b} (≺-ext o []) (bw lt))
+past-ext {o} {b} l []         nb = (λ lt → past-child l lt nb) , λ lt → ≺-trans {o} {o ⊕ [ l ]} {b} (≺-ext o []) lt
+past-ext {o} {b} l (l′ ∷ ls) nb =
+  let (fw , bw) = past-ext {o ⊕ [ l ]} {b} l′ ls (λ h → nb (⊑-trans (⊑-snoc⁺ o) h))
+  in (λ lt → fw (past-child l lt nb)) , (λ lt → ≺-trans {o} {o ⊕ [ l ]} {b} (≺-ext o []) (bw lt))
 
 -- Apart from a position, a row and any descendant order alike against
 -- it.
 ext⇔ : ∀ {o b} ls → ¬ o ⊑ b → (o ≺ b → (o ⊕ˡ ls) ≺ b) × ((o ⊕ˡ ls) ≺ b → o ≺ b)
 ext⇔ []       _  = (λ lt → lt) , (λ lt → lt)
-ext⇔ {o} {b} (l ∷ ls) no = past-ext {o} {b} l ls no
+ext⇔ {o} {b} (l ∷ ls) nb = past-ext {o} {b} l ls nb
 
 -- A position before another is not under it.
 lt-up : ∀ {x y} → x ≺ y → ¬ y ⊑ x
@@ -115,12 +115,12 @@ module Relax {A B : Set} (o : ℕ → EmissionSet A) (L : A → Pos → ℕ → 
   module MJ₀ = MergeJ o L
 
   oend₀ : ∀ {N c} → o N c end → Dec (MJ₀.J.Done N c) → Σ (Ev B) (MJ₀.Jc N c)
-  oend₀ x (yes d) = end , Joining.oend x d
-  oend₀ x (no nd) = skip , Joining.opass x nd
+  oend₀ x (yesᵈ d) = end , Joining.oend x d
+  oend₀ x (noᵈ nd) = skip , Joining.opass x nd
 
   lend₀ : ∀ {N q a c} → o N q (out a) → RJ.Lane N q a c end → Dec (MJ₀.J.Done N c) → Σ (Ev B) (MJ₀.Jc N c)
-  lend₀ x y (yes d) = end , Joining.lend x tt y (λ ()) (λ ()) d
-  lend₀ x y (no nd) = skip , Joining.lpass x tt y (λ ()) (λ ()) nd
+  lend₀ x y (yesᵈ d) = end , Joining.lend x tt y (λ ()) (λ ()) d
+  lend₀ x y (noᵈ nd) = skip , Joining.lpass x tt y (λ ()) (λ ()) nd
 
   relax : ∀ {N y e} → (∀ c → Dec (MJ₀.J.Done N c)) → RJ.Jc N y e → Σ (Ev B) (MJ₀.Jc N y)
   relax d (Joining.val x)                  = skip , Joining.val x
