@@ -39,7 +39,7 @@ open import quickcheck.Tabled.Exact.Base using (≟-true; any⁻; any⁺)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TableEnv using (Ren; Tab; Admits; EnvR; maps; lw; lw*; tab-at; tab-func; admits-at; admits-row; HotsLive)
-open import simultaneous.TableCorr using (OkAt)
+open import simultaneous.TableCorr using (OkAt; okAt)
 open import simultaneous.TableFlat using (module Flat; module TabRows; lastWith)
 
 -- The last pick satisfies its test, is there when a member does, is
@@ -187,6 +187,10 @@ module MergeHeld {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     -- A value's lane is related where the source is.
     rc-ok : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : TR (S N) q (out a)) → OkAt (LaneRec.Sl (RC N xo)) N
     rc-ok N xo = LaneRec.ok (RC N xo)
+
+    -- And at a shallower cut showing the same value's lane.
+    rc-ok< : ∀ {N N′} ⦃ _ : OkAt Sp N ⦄ {q a a′} (xo′ : TR (S N′) q (out a′)) → TR (S N) q (out a) → st* N q ≡ st* N′ q → OkAt (LaneRec.Sl (RC N′ xo′)) N
+    rc-ok< ⦃ o ⦄ {a = a} xo′ xo eq = okAt (o , (a , xo) , eq)
 
     -- A JOINER'S TABLE OVER ITS LANES, whatever lanes it lists: no lane
     -- holds an outer row or a value's marker, or ends just above one, and
