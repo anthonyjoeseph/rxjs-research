@@ -35,10 +35,10 @@ open import quickcheck.Tabled.Exact.Base using (Exact)
 open import quickcheck.Tabled.Exact using (module TakeX)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (parent; parent-snoc)
-open import simultaneous.TableCorr using (Corr; Rel; module Rel; Across; module Across; Steady; Same; same; φ≡; nl→; put→; corr-≃; keys; in-keys)
+open import simultaneous.TableCorr using (Corr; Rel; module Rel; Across; module Across; Steady; OkAt; Same; same; φ≡; nl→; put→; corr-≃; keys; in-keys)
 open import simultaneous.TableKit using (TR; got-bind)
 open import simultaneous.TakeKit using (Run; Lab; lab; module Take)
-open import simultaneous.TakeCut using (module TakeCut)
+open import simultaneous.TakeCut using (module TakeCut₀; module TakeCut)
 open import simultaneous.Horizon using (module Cuts; module TakeB; module TakeBd; bounded-≃; past-child)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 
@@ -179,8 +179,8 @@ module Src {X : Set} (incl : Bool) (keep : X → Bool) (t : EmissionSet X) where
   src (tend x _)               _  = x
   src (left x _ _)             _  = x
 
-module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {s s* : Pos}
-  (R : Rel P Q s s*) where
+module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {s s* : Pos} {Sp}
+  (R : Rel Sp P Q s s*) where
 
   module R = Rel R
   module Tp = Take i q
@@ -207,48 +207,52 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
   new : ∀ N {y a l} → TR (P N) y (out a) → T (not (q a)) → Lab l → φ′ N (y ⊕ [ l ]) ≡ R.φ N y ⊕ [ l ]
   new N = moved-new i q (R.φ N) (P N)
 
-  module K (N : ℕ) = TakeCut i q (R.corr N) (run N) (run* N)
+  module K₀ (N : ℕ) = TakeCut₀ i q {s} {R.Late N} {TR (P N)} {TR (Q N)} (run N) (run* N)
+    (λ w → keys (P N) , λ x _ → in-keys x) (λ w → keys (Q N) , λ x _ → in-keys x)
+    (failed? i q (P N)) (failed? i (passes q) (Q N)) (φ′ N) {R.Put N}
+
+  module K (N : ℕ) ⦃ _ : OkAt Sp N ⦄ = TakeCut i q (R.corr N) (run N) (run* N)
     (λ w → keys (P N) , λ x _ → in-keys x) (λ w → keys (Q N) , λ x _ → in-keys x)
     (failed? i q (P N)) (failed? i (passes q) (Q N)) (φ′ N) (old N) (new N)
 
-  to : ∀ {N k e} → K.TT N k e → TR (P′ N) k e
+  to : ∀ {N k e} → K₀.TT N k e → TR (P′ N) k e
   to {N} = tr-take← i q (P N)
 
-  from : ∀ {N k e} → TR (P′ N) k e → K.TT N k e
+  from : ∀ {N k e} → TR (P′ N) k e → K₀.TT N k e
   from {N} = tr-take→ i q (P N)
 
-  to* : ∀ {N k e} → K.UU N k e → TR (Q′ N) k e
+  to* : ∀ {N k e} → K₀.UU N k e → TR (Q′ N) k e
   to* {N} = tr-take← i (passes q) (Q N)
 
-  from* : ∀ {N k e} → TR (Q′ N) k e → K.UU N k e
+  from* : ∀ {N k e} → TR (Q′ N) k e → K₀.UU N k e
   from* {N} = tr-take→ i (passes q) (Q N)
 
-  corr : ∀ N → Corr s s* (φ′ N) (K.Put′ N) (K.Late′ N) (TR (P′ N)) (TR (Q′ N))
+  corr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr s s* (φ′ N) (K₀.Put′ N) (K₀.Late′ N) (TR (P′ N)) (TR (Q′ N))
   corr N = corr-≃ (to {N}) (from {N}) (to* {N}) (from* {N}) (K.corr-take N)
 
   under≼ : ∀ o l → o ≼ (o ⊕ [ l ])
   under≼ o l = ≺→≼ {o} {o ⊕ [ l ]} (≺-ext o [])
 
-  in-bk : ∀ {N k e} → TR (P′ N) k e → Unpinned e → ¬ K.Late′ N k → k ∈ under-bk (R.bk N) (φ′ N k)
-  in-bk {N} {k} x un nl with K.O.kind N (from x) un
-  ... | K.O.kept xk _ _ = subst (λ z → k ∈ under-bk (R.bk N) z) (sym (old N xk)) (∈-++⁺ˡ (R.in-bk xk un (K.nl-kept N xk nl)))
-  ... | K.O.made {o} xo nk _ (l , refl , m) =
+  in-bk : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k e → Unpinned e → ¬ K₀.Late′ N k → k ∈ under-bk (R.bk N) (φ′ N k)
+  in-bk {N} {k} x un nl with K₀.O.kind N (from x) un
+  ... | K₀.O.kept xk _ _ = subst (λ z → k ∈ under-bk (R.bk N) z) (sym (old N xk)) (∈-++⁺ˡ (R.in-bk xk un (K₀.nl-kept N xk nl)))
+  ... | K₀.O.made {o} xo nk _ (l , refl , m) =
     subst (λ z → (o ⊕ [ l ]) ∈ under-bk (R.bk N) z) (sym (new N xo nk (Tp.made-lab m))) (in-under (R.bk N) (Tp.made-lab m) (R.in-bk xo tt (K.nl-out N xo)))
 
-  pb-in : ∀ N l {k} → K.Put′ N k l → k ∈ (proj₁ (R.pb-few N l) ++ proj₁ (R.pb-few N (parent l)))
+  pb-in : ∀ N l {k} → K₀.Put′ N k l → k ∈ (proj₁ (R.pb-few N l) ++ proj₁ (R.pb-few N (parent l)))
   pb-in N l (_ , _ , inj₁ (pl , _)) = ∈-++⁺ˡ (proj₂ (R.pb-few N l) pl)
   pb-in N l {k = k} (_ , _ , inj₂ (y , pl , _ , eq)) =
     ∈-++⁺ʳ (proj₁ (R.pb-few N l)) (subst (λ z → k ∈ proj₁ (R.pb-few N z)) (sym (trans (cong parent eq) (parent-snoc y (lab i)))) (proj₂ (R.pb-few N y) pl))
 
-  after-φ : ∀ {N k e} → TR (P′ N) k e → Unpinned e → ¬ K.Late′ N k → s* ≼ φ′ N k
-  after-φ {N} x un nl with K.O.kind N (from x) un
-  ... | K.O.kept xk _ _ = subst (s* ≼_) (sym (old N xk)) (R.after-φ xk un (K.nl-kept N xk nl))
-  ... | K.O.made {o} xo nk _ (l , refl , m) =
+  after-φ : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k e → Unpinned e → ¬ K₀.Late′ N k → s* ≼ φ′ N k
+  after-φ {N} x un nl with K₀.O.kind N (from x) un
+  ... | K₀.O.kept xk _ _ = subst (s* ≼_) (sym (old N xk)) (R.after-φ xk un (K₀.nl-kept N xk nl))
+  ... | K₀.O.made {o} xo nk _ (l , refl , m) =
     subst (s* ≼_) (sym (new N xo nk (Tp.made-lab m))) (≼-trans {s*} {R.φ N o} {R.φ N o ⊕ [ l ]} (R.after-φ xo tt (K.nl-out N xo)) (under≼ (R.φ N o) l))
 
   pin-after* : ∀ {N l r} → TR (Q′ N) l (pin r) → s* ≼ r
   pin-after* {N} y with from* {N} y
-  ... | K.W*.left y′ _ _ = R.pin-after* y′
+  ... | K₀.W*.left y′ _ _ = R.pin-after* y′
 
   module TB  = TakeB i q (λ N → TR (P N)) R.Bd run (λ N → failed? i q (P N)) (λ N w → keys (P N) , λ x _ → in-keys x) R.bounded
   module TB* = TakeB i (passes q) (λ N → TR (Q N)) R.Bd* run* (λ N → failed? i (passes q) (Q N)) (λ N w → keys (Q N) , λ x _ → in-keys x) R.bounded*
@@ -257,7 +261,7 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
   -- child's, and its late placements move onto a failing value's mark.
   -- `TakePair` proves the pair for placements that stay at their row.
   postulate
-    take-bcorr : ∀ N → Inter.BCorr (Own (TR (P′ N)) (K.Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (K.Put′ N)) (TB.Bd′ N) (TB*.Bd′ N)
+    take-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P′ N)) (K₀.Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (K₀.Put′ N)) (TB.Bd′ N) (TB*.Bd′ N)
 
   ----------------------------------------------------------------------
   -- The hangs across cuts: the child's, wherever the take's image is
@@ -276,8 +280,8 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
   -- boundaries at `N`: the first such failure is clear of them all, so
   -- settled, so a failure at every deeper cut, whose plain value is clear
   -- at `N` too; and every row no failure precedes there lies before it.
-  fl-clear : ∀ {N N′ z k} → N ≤ N′ → TB*.Clear′ N z → TB*.Fl N z → ¬ K.W.Failed N′ k → CP.Clear N k
-  fl-clear {N} {N′} {z} {k} le cl (q₀ , a , yq , nk , qz) nF with K.fst* N yq nk
+  fl-clear : ∀ {N N′ z k} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → TB*.Clear′ N z → TB*.Fl N z → ¬ K₀.W.Failed N′ k → CP.Clear N k
+  fl-clear {N} {N′} {z} {k} le cl (q₀ , a , yq , nk , qz) nF with K₀.fst* N yq nk
   ... | f , b , yf , nkf , nFf , fq = go
     where
       cf : CQ.Clear N f
@@ -291,7 +295,7 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
           (Across.back-clear R.across {N} {N′} {k₀} {out a₀} le x₀ tt (K.nl-out N′ x₀) (λ {c′} bd* → subst (_≺ c′) eq (cf bd*)) bd)
 
   -- Clear of the elaborated take's boundaries, so of the child's.
-  lift : ∀ {N N′ z k} → N ≤ N′ → TB*.Clear′ N z → (¬ TB*.Fl N z → CQ.Clear N z → CP.Clear N k) → ¬ K.W.Failed N′ k → CP.Clear N k
+  lift : ∀ {N N′ z k} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → TB*.Clear′ N z → (¬ TB*.Fl N z → CQ.Clear N z → CP.Clear N k) → ¬ K₀.W.Failed N′ k → CP.Clear N k
   lift {N} {N′} {z} {k} le cl go nF with failed? i (passes q) (Q N) z
   ... | no nFz = go nFz (TB*.clear-kept {N} {z} nFz cl)
   ... | yes F  = fl-clear {N} {N′} {z} {k} le cl F nF
@@ -301,11 +305,11 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
   made-clear {N} {N′} {o} {l} le xo clo {b} bd =
     past-child l (clo bd) (Cuts.Bounded.gap R.bounded bd (proj₂ (upto (Cuts.Bounded.fwd R.bounded {N} {o} clo le) (≼-refl {o})) xo))
 
-  back-clear′ : ∀ {N N′ k e} → N ≤ N′ → TR (P′ N′) k e → Unpinned e → ¬ K.Late′ N′ k → TB*.Clear′ N (φ′ N′ k) → TB.Clear′ N k
-  back-clear′ {N} {N′} {k} {e} le x un nl cl* with K.O.kind N′ (from x) un
-  ... | K.O.kept xk nFk _ =
-    only {N} {k} (lift {N} {N′} {R.φ N′ k} {k} le (λ {b} bd → subst (_≺ b) (old N′ xk) (cl* bd)) (λ _ → Across.back-clear R.across {N} {N′} {k} {e} le xk un (K.nl-kept N′ xk nl)) nFk)
-  ... | K.O.made {o} xo nk nFo (l , refl , m) =
+  back-clear′ : ∀ {N N′ k e} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → TR (P′ N′) k e → Unpinned e → ¬ K₀.Late′ N′ k → TB*.Clear′ N (φ′ N′ k) → TB.Clear′ N k
+  back-clear′ {N} {N′} {k} {e} le x un nl cl* with K₀.O.kind N′ (from x) un
+  ... | K₀.O.kept xk nFk _ =
+    only {N} {k} (lift {N} {N′} {R.φ N′ k} {k} le (λ {b} bd → subst (_≺ b) (old N′ xk) (cl* bd)) (λ _ → Across.back-clear R.across {N} {N′} {k} {e} le xk un (K₀.nl-kept N′ xk nl)) nFk)
+  ... | K₀.O.made {o} xo nk nFo (l , refl , m) =
     only {N} {o ⊕ [ l ]} (made-clear {N} {N′} {o} {l} le xo (lift {N} {N′} {R.φ N′ o} {o} le (λ {b} bd → ≺-trans {R.φ N′ o} {R.φ N′ o ⊕ [ l ]} {b} (≺-ext (R.φ N′ o) []) (subst (_≺ b) (new N′ xo nk (Tp.made-lab m)) (cl* bd)))
       (λ _ → Across.back-clear R.across {N} {N′} {o} le xo tt (K.nl-out N′ xo)) nFo))
 
@@ -315,9 +319,9 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
   -- keeps only held boundaries whose connect no failure precedes, and
   -- nothing yet orders those against the pin.
   postulate
-    put-clear-past : ∀ {N N′ k l r} → N ≤ N′ → K.W.Failed N′ k → TR (P N′) k (pin r) → K.Put′ N′ k l → TB*.Clear′ N l → TB.Clear′ N k
+    put-clear-past : ∀ {N N′ k l r} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → K₀.W.Failed N′ k → TR (P N′) k (pin r) → K₀.Put′ N′ k l → TB*.Clear′ N l → TB.Clear′ N k
 
-  put-clear′ : ∀ {N N′ k e l} → N ≤ N′ → TR (P′ N′) k e → K.Put′ N′ k l → TB*.Clear′ N l → TB.Clear′ N k
+  put-clear′ : ∀ {N N′ k e l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → TR (P′ N′) k e → K₀.Put′ N′ k l → TB*.Clear′ N l → TB.Clear′ N k
   put-clear′ {N} {N′} {k} {e} {l} le x p@(_ , inj₂ (F , r , xk) , _) cl* = put-clear-past {N} {N′} {k} {l} {r} le F xk p cl*
   put-clear′ {N} {N′} {k} {e} {l} le x (_ , inj₁ nFk , inj₁ (pl , _)) cl* =
     only {N} {k} (lift {N} {N′} {l} {k} le cl* (λ _ → Across.put-clear R.across {N} {N′} {k} {e} {l} le (Src.src i q (TR (P N′)) (from x) nFk) pl) nFk)
@@ -327,9 +331,9 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
   -- A row kept at two cuts is imaged alike before the elaborated take's
   -- kept hangs, and placed alike before them.
   postulate
-    take-steady : Steady (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ K.Put′ K.Late′ TB*.Bd′
+    take-steady : Steady Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ K₀.Put′ K₀.Late′ TB*.Bd′
 
-  take-across : Across (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ K.Put′ K.Late′ TB.Bd′ TB*.Bd′
+  take-across : Across Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ K₀.Put′ K₀.Late′ TB.Bd′ TB*.Bd′
   take-across = record
     { back-clear = λ {N} {N′} {k} {e} → back-clear′ {N} {N′} {k} {e}
     ; put-clear  = λ {N} {N′} {k} {e} {l} → put-clear′ {N} {N′} {k} {e} {l} }
@@ -337,23 +341,23 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
   -- A take's put skip is a kept one, put where the child put it or under
   -- the failing value there; it lies where the child's does, and a kept
   -- boundary is the child's.
-  skip-off*′ : ∀ {N k l b t} → TR (P′ N) k skip → ¬ K.Late′ N k → K.Put′ N k l → TB*.Bd′ N b t → ¬ φ′ N k ⊑ b
-  skip-off*′ {N} {k} x nl (_ , _ , pl) (bd , _) with K.O.kind N (from x) tt | pl
-  ... | K.O.kept xk _ _ | inj₁ (pk , _)     = subst (λ z → ¬ z ⊑ _) (sym (old N xk)) (R.skip-off* xk (K.nl-kept N xk nl) pk bd)
-  ... | K.O.kept xk _ _ | inj₂ (_ , pk , _) = subst (λ z → ¬ z ⊑ _) (sym (old N xk)) (R.skip-off* xk (K.nl-kept N xk nl) pk bd)
-  ... | K.O.made _ _ _ (_ , _ , ()) | _
+  skip-off*′ : ∀ {N k l b t} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k skip → ¬ K₀.Late′ N k → K₀.Put′ N k l → TB*.Bd′ N b t → ¬ φ′ N k ⊑ b
+  skip-off*′ {N} {k} x nl (_ , _ , pl) (bd , _) with K₀.O.kind N (from x) tt | pl
+  ... | K₀.O.kept xk _ _ | inj₁ (pk , _)     = subst (λ z → ¬ z ⊑ _) (sym (old N xk)) (R.skip-off* xk (K₀.nl-kept N xk nl) pk bd)
+  ... | K₀.O.kept xk _ _ | inj₂ (_ , pk , _) = subst (λ z → ¬ z ⊑ _) (sym (old N xk)) (R.skip-off* xk (K₀.nl-kept N xk nl) pk bd)
+  ... | K₀.O.made _ _ _ (_ , _ , ()) | _
 
-  rel′ : Rel P′ Q′ s s*
+  rel′ : Rel Sp P′ Q′ s s*
   rel′ = record
-    { φ = φ′ ; Put = K.Put′ ; Late = K.Late′ ; corr = corr ; bk = λ N → under-bk (R.bk N) ; in-bk = in-bk
+    { φ = φ′ ; Put = K₀.Put′ ; Late = K₀.Late′ ; corr = corr ; bk = λ N → under-bk (R.bk N) ; in-bk = in-bk
     ; pb-few = λ N l → (proj₁ (R.pb-few N l) ++ proj₁ (R.pb-few N (parent l))) , pb-in N l
     ; Bd = TB.Bd′ ; Bd* = TB*.Bd′ ; bounded = bounded-≃ to from TB.bounded′ ; bounded* = bounded-≃ to* from* TB*.bounded′ ; bcorr = take-bcorr ; across = take-across ; steady = take-steady
-    ; func = λ {N} x x′ → Run.func (K.O.run-T N) (from x) (from x′)
-    ; func* = λ {N} y y′ → Run.func (K.O*.run-T N) (from* y) (from* y′)
-    ; flat = λ {N} x x′ → Run.flat (K.O.run-T N) (from x) (from x′)
-    ; flat* = λ {N} y y′ → Run.flat (K.O*.run-T N) (from* y) (from* y′)
-    ; pin-in = λ {N} x → Run.pin-in (K.O.run-T N) (from x)
-    ; pin-in* = λ {N} y → Run.pin-in (K.O*.run-T N) (from* y)
+    ; func = λ {N} x x′ → Run.func (K₀.O.run-T N) (from x) (from x′)
+    ; func* = λ {N} y y′ → Run.func (K₀.O*.run-T N) (from* y) (from* y′)
+    ; flat = λ {N} x x′ → Run.flat (K₀.O.run-T N) (from x) (from x′)
+    ; flat* = λ {N} y y′ → Run.flat (K₀.O*.run-T N) (from* y) (from* y′)
+    ; pin-in = λ {N} x → Run.pin-in (K₀.O.run-T N) (from x)
+    ; pin-in* = λ {N} y → Run.pin-in (K₀.O*.run-T N) (from* y)
     ; got = λ N → got-bind (takeRows i q) (R.got N)
     ; got* = λ N → got-bind (takeRows i (passes q)) (R.got* N)
     ; after = λ {N} {k} x → let (y , _ , x₀ , le) = take-row i q (from x) in ≼-trans {s} {y} {k} (R.after x₀) le
@@ -363,26 +367,26 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
 -- Kept folded: a consumer needs only its type, and unfolding the record
 -- in a conversion costs the whole table.
 opaque
-  take-tab : ∀ {A} (i : Bool) (q : A → Bool) {P Q s s*} → Rel P Q s s*
-           → Rel (λ N → bind (P N) λ l → just (takeRows i q l)) (λ N → bind (Q N) λ l → just (takeRows i (passes q) l)) s s*
+  take-tab : ∀ {A} (i : Bool) (q : A → Bool) {P Q s s* Sp} → Rel Sp P Q s s*
+           → Rel Sp (λ N → bind (P N) λ l → just (takeRows i q l)) (λ N → bind (Q N) λ l → just (takeRows i (passes q) l)) s s*
   take-tab i q R = TakeTab.rel′ i q R
 
 -- A take's boundaries: its child's, kept by its rows.
 opaque
   unfolding take-tab
-  take-bd : ∀ {A} (i : Bool) (q : A → Bool) {P Q s s*} (R : Rel P Q s s*)
+  take-bd : ∀ {A} (i : Bool) (q : A → Bool) {P Q s s* Sp} (R : Rel Sp P Q s s*)
           → Rel.Bd (take-tab i q R) ≡ TakeBd.Bd′ i q (λ N → TR (P N)) (Rel.Bd R)
   take-bd i q R = refl
 
-  take-bd* : ∀ {A} (i : Bool) (q : A → Bool) {P Q s s*} (R : Rel P Q s s*)
+  take-bd* : ∀ {A} (i : Bool) (q : A → Bool) {P Q s s* Sp} (R : Rel Sp P Q s s*)
            → Rel.Bd* (take-tab i q R) ≡ TakeBd.Bd′ i (passes q) (λ N → TR (Q N)) (Rel.Bd* R)
   take-bd* i q R = refl
 
 -- Children mapping alike, taken alike.
 opaque
   unfolding take-tab
-  take-cong : ∀ {A} (i : Bool) (q : A → Bool) {P Q s s*} (R R′ : Rel P Q s s*)
+  take-cong : ∀ {A} (i : Bool) (q : A → Bool) {P Q s s* Sp Sp′} (R : Rel Sp P Q s s*) (R′ : Rel Sp′ P Q s s*)
             → (∀ N y → Same R R′ N y) → ∀ N y → Same (take-tab i q R) (take-tab i q R′) N y
-  take-cong i q {P} R R′ e N y = same (moved-cong i q (P N) (λ y → φ≡ (e N y)) y) (λ { nl (x , lt) → nl→ (e N y) (λ lt₀ → nl (x , lt₀)) lt })
+  take-cong i q {P = P} R R′ e N y = same (moved-cong i q (P N) (λ y → φ≡ (e N y)) y) (λ { nl (x , lt) → nl→ (e N y) (λ lt₀ → nl (x , lt₀)) lt })
     (λ { (x , nF , inj₁ (pu , w)) → x , nF , inj₁ (put→ (e N y) pu , w)
        ; (x , nF , inj₂ (y₁ , pu , f , eq)) → x , nF , inj₂ (y₁ , put→ (e N y) pu , f , eq) })

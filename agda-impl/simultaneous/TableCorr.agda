@@ -14,6 +14,7 @@ open import Data.Nat using (ℕ; _≤_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_])
 open import Data.Empty using (⊥)
+open import Data.Unit using (⊤; tt)
 open import Function using (_⇔_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
 open import Relation.Nullary using (¬_)
@@ -147,18 +148,34 @@ corr-≃ {A} {s} {s*} {φ} {Put} {Late} {L} {K} {L*} {K*} to from to* from* C = 
           → (Σ Pos λ l → Σ Pos λ p′ → K* l (pin p′) × Put k l × (∀ {k₀ a} → K k₀ (out a) → φ k₀ ≺ p′ → k₀ ≺ p)) × Homed k
     pinAt ((l , p′ , y , pl , past) , h) = (l , p′ , to* y , pl , λ x lt → past (from x) lt) , homed h
 
+-- A CUT A RECORD SPEAKS FOR (`Sp`): one where its subscription is
+-- aligned with every hot in scope.  A record's facts about a cut's own
+-- correspondence hold there only, each asking for it as an instance.
+record OkAt (Sp : ℕ → Set) (N : ℕ) : Set where
+  constructor okAt
+  field at-ok : Sp N
+open OkAt public
+
+-- Every cut: a record with no hot in scope speaks for all.
+Every : ℕ → Set
+Every _ = ⊤
+
+instance
+  every : ∀ {N} → OkAt Every N
+  every = okAt tt
+
 -- THE HANGS ACROSS CUTS.  A shallower cut's plain hangs lie past a
 -- deeper cut's own row where its elaborated hangs lie past the row's
 -- image (`back-clear`), or past its placement (`put-clear`).  Each is
 -- one way: a hang past a cut's first
 -- may sit in a lane no deeper cut runs, where no deeper row is ordered
 -- against it, but the first hang is real and settles all before it.
-record Across {A : Set} (P : ℕ → EmissionSet A) (Q : ℕ → EmissionSet (IE A)) (φ : ℕ → Pos → Pos)
+record Across {A : Set} (Sp : ℕ → Set) (P : ℕ → EmissionSet A) (Q : ℕ → EmissionSet (IE A)) (φ : ℕ → Pos → Pos)
   (Put : ℕ → Pos → Pos → Set) (Late : ℕ → Pos → Set) (Bd Bd* : ℕ → Pos → Tag → Set) : Set where
   field
-    back-clear : ∀ {N N′ k e} → N ≤ N′ → P N′ k e → Unpinned e → ¬ Late N′ k
+    back-clear : ∀ {N N′ k e} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → P N′ k e → Unpinned e → ¬ Late N′ k
                → Cuts.Clear Q Bd* N (φ N′ k) → Cuts.Clear P Bd N k
-    put-clear  : ∀ {N N′ k e l} → N ≤ N′ → P N′ k e → Put N′ k l → Cuts.Clear Q Bd* N l → Cuts.Clear P Bd N k
+    put-clear  : ∀ {N N′ k e l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → P N′ k e → Put N′ k l → Cuts.Clear Q Bd* N l → Cuts.Clear P Bd N k
 
 -- A ROW IS CUT-INDEPENDENT BEFORE THE ELABORATED HANGS: a deeper cut's own
 -- row whose image lies before a shallower cut's elaborated hangs is a row
@@ -168,49 +185,49 @@ record Across {A : Set} (P : ℕ → EmissionSet A) (Q : ℕ → EmissionSet (IE
 -- cut's correspondence, ordering rows and placements both ways
 -- (`Inter.clear←`, `Inter.clear-put←`), it gives `Across.back-clear`
 -- and `Across.put-clear` (`across-of`).
-record Stable {A : Set} (P : ℕ → EmissionSet A) (Q : ℕ → EmissionSet (IE A)) (φ : ℕ → Pos → Pos)
+record Stable {A : Set} (Sp : ℕ → Set) (P : ℕ → EmissionSet A) (Q : ℕ → EmissionSet (IE A)) (φ : ℕ → Pos → Pos)
   (Put : ℕ → Pos → Pos → Set) (Late : ℕ → Pos → Set) (Bd Bd* : ℕ → Pos → Tag → Set) : Set where
   field
-    pull     : ∀ {N N′ k e} → N ≤ N′ → P N′ k e → Unpinned e → ¬ Late N′ k
+    pull     : ∀ {N N′ k e} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → P N′ k e → Unpinned e → ¬ Late N′ k
              → Cuts.Clear Q Bd* N (φ N′ k) → P N k e × ¬ Late N k × φ N k ≡ φ N′ k
-    put-pull : ∀ {N N′ k e l} → N ≤ N′ → P N′ k e → Put N′ k l → Cuts.Clear Q Bd* N l → Σ (Ev A) (P N k) × Put N k l
+    put-pull : ∀ {N N′ k e l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → P N′ k e → Put N′ k l → Cuts.Clear Q Bd* N l → Σ (Ev A) (P N k) × Put N k l
 
 -- A ROW OF TWO CUTS IS IMAGED ALIKE BEFORE THE ELABORATED HANGS: not late
 -- at the deeper cut, its image there before the shallower cut's
 -- elaborated hangs, it is not late at the shallower and imaged alike
 -- (`img`); placed alike where its placement lies before them (`put`).
 -- With `Across` and the cuts' boundaries it gives `Stable` (`rel-pull`).
-record Steady {A : Set} (P : ℕ → EmissionSet A) (Q : ℕ → EmissionSet (IE A)) (φ : ℕ → Pos → Pos)
+record Steady {A : Set} (Sp : ℕ → Set) (P : ℕ → EmissionSet A) (Q : ℕ → EmissionSet (IE A)) (φ : ℕ → Pos → Pos)
   (Put : ℕ → Pos → Pos → Set) (Late : ℕ → Pos → Set) (Bd* : ℕ → Pos → Tag → Set) : Set where
   field
-    img : ∀ {N N′ k e e′} → N ≤ N′ → P N k e → P N′ k e′ → Unpinned e′ → ¬ Late N′ k
+    img : ∀ {N N′ k e e′} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → P N k e → P N′ k e′ → Unpinned e′ → ¬ Late N′ k
         → Cuts.Clear Q Bd* N (φ N′ k) → ¬ Late N k × φ N k ≡ φ N′ k
-    put : ∀ {N N′ k e e′ l} → N ≤ N′ → P N k e → P N′ k e′ → Put N′ k l → Cuts.Clear Q Bd* N l → Put N k l
+    put : ∀ {N N′ k e e′ l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → P N k e → P N′ k e′ → Put N′ k l → Cuts.Clear Q Bd* N l → Put N k l
 
-steady-of : ∀ {A} {P : ℕ → EmissionSet A} {Q : ℕ → EmissionSet (IE A)} {φ : ℕ → Pos → Pos}
+steady-of : ∀ {A Sp} {P : ℕ → EmissionSet A} {Q : ℕ → EmissionSet (IE A)} {φ : ℕ → Pos → Pos}
             {Put : ℕ → Pos → Pos → Set} {Late : ℕ → Pos → Set} {Bd Bd* : ℕ → Pos → Tag → Set}
-          → Stable P Q φ Put Late Bd Bd* → Steady P Q φ Put Late Bd*
+          → Stable Sp P Q φ Put Late Bd Bd* → Steady Sp P Q φ Put Late Bd*
 steady-of S = record
   { img = λ le _ x′ un nl cl* → proj₂ (Stable.pull S le x′ un nl cl*)
   ; put = λ le _ x′ pl cl* → proj₂ (Stable.put-pull S le x′ pl cl*) }
 
 -- The hangs across cuts, from one cut's correspondence and stability.
-across-of : ∀ {A} {P : ℕ → EmissionSet A} {Q : ℕ → EmissionSet (IE A)} {φ : ℕ → Pos → Pos}
+across-of : ∀ {A Sp} {P : ℕ → EmissionSet A} {Q : ℕ → EmissionSet (IE A)} {φ : ℕ → Pos → Pos}
             {Put : ℕ → Pos → Pos → Set} {Late : ℕ → Pos → Set} {Bd Bd* : ℕ → Pos → Tag → Set}
-          → (∀ N → Inter.BCorr (Own (P N) (Late N)) (φ N) (OwnPut (P N) (Put N)) (Bd N) (Bd* N))
-          → Stable P Q φ Put Late Bd Bd*
-          → Across P Q φ Put Late Bd Bd*
-across-of {P = P} {Q} {φ} {Put} {Late} {Bd} {Bd*} C S = record
+          → (∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (P N) (Late N)) (φ N) (OwnPut (P N) (Put N)) (Bd N) (Bd* N))
+          → Stable Sp P Q φ Put Late Bd Bd*
+          → Across Sp P Q φ Put Late Bd Bd*
+across-of {Sp = Sp} {P = P} {Q} {φ} {Put} {Late} {Bd} {Bd*} C S = record
   { back-clear = back ; put-clear = put }
   where
     module I (N : ℕ) = Inter (Own (P N) (Late N)) (φ N) (OwnPut (P N) (Put N)) (Bd N) (Bd* N)
 
-    back : ∀ {N N′ k e} → N ≤ N′ → P N′ k e → Unpinned e → ¬ Late N′ k → Cuts.Clear Q Bd* N (φ N′ k) → Cuts.Clear P Bd N k
+    back : ∀ {N N′ k e} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → P N′ k e → Unpinned e → ¬ Late N′ k → Cuts.Clear Q Bd* N (φ N′ k) → Cuts.Clear P Bd N k
     back {N} {N′} {k} {e} le x un nl cl* =
       let (x₀ , nl₀ , eq) = Stable.pull S {N} {N′} {k} {e} le x un nl cl*
       in I.clear← N (C N) {k} (e , x₀ , un , nl₀) (λ {b} {g} bd* → subst (_≺ b) (sym eq) (cl* bd*))
 
-    put : ∀ {N N′ k e l} → N ≤ N′ → P N′ k e → Put N′ k l → Cuts.Clear Q Bd* N l → Cuts.Clear P Bd N k
+    put : ∀ {N N′ k e l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → P N′ k e → Put N′ k l → Cuts.Clear Q Bd* N l → Cuts.Clear P Bd N k
     put {N} {N′} {k} {e} {l} le x pl cl* = I.clear-put← N (C N) {k} {l} (Stable.put-pull S {N} {N′} {k} {e} {l} le x pl cl*) cl*
 
 -- A SUBTERM'S CUTS CORRESPOND, each along its own map and late
@@ -232,23 +249,23 @@ across-of {P = P} {Q} {φ} {Put} {Late} {Bd} {Bd*} C S = record
 -- LATE ROWS (`Late`) have no image: the order facts are over the rest.
 -- A skip put rather than imaged still lies over no elaborated boundary
 -- (`skip-off*`), as an image, a row, does not.
-record Rel {A : Set} (P : ℕ → Maybe (Tb.Listed A)) (Q : ℕ → Maybe (Tb.Listed (IE A))) (s s* : Pos) : Set₁ where
+record Rel {A : Set} (Sp : ℕ → Set) (P : ℕ → Maybe (Tb.Listed A)) (Q : ℕ → Maybe (Tb.Listed (IE A))) (s s* : Pos) : Set₁ where
   field
     φ           : ℕ → Pos → Pos
     Put         : ℕ → Pos → Pos → Set
     Late        : ℕ → Pos → Set
-    corr        : ∀ N → Corr s s* (φ N) (Put N) (Late N) (TR (P N)) (TR (Q N))
+    corr        : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr s s* (φ N) (Put N) (Late N) (TR (P N)) (TR (Q N))
     bk          : ℕ → Pos → List Pos
-    in-bk       : ∀ {N k e} → TR (P N) k e → Unpinned e → ¬ Late N k → k ∈ bk N (φ N k)
+    in-bk       : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P N) k e → Unpinned e → ¬ Late N k → k ∈ bk N (φ N k)
     pb-few      : ∀ N l → Σ (List Pos) λ ks → ∀ {k} → Put N k l → k ∈ ks
     Bd          : ℕ → Pos → Tag → Set
     Bd*         : ℕ → Pos → Tag → Set
     bounded     : Cuts.Bounded (λ N → TR (P N)) Bd
     bounded*    : Cuts.Bounded (λ N → TR (Q N)) Bd*
-    bcorr       : ∀ N → Inter.BCorr (Own (TR (P N)) (Late N)) (φ N) (OwnPut (TR (P N)) (Put N)) (Bd N) (Bd* N)
-    across      : Across (λ N → TR (P N)) (λ N → TR (Q N)) φ Put Late Bd Bd*
-    steady      : Steady (λ N → TR (P N)) (λ N → TR (Q N)) φ Put Late Bd*
-    skip-off*   : ∀ {N k l b g} → TR (P N) k skip → ¬ Late N k → Put N k l → Bd* N b g → ¬ φ N k ⊑ b
+    bcorr       : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P N)) (Late N)) (φ N) (OwnPut (TR (P N)) (Put N)) (Bd N) (Bd* N)
+    across      : Across Sp (λ N → TR (P N)) (λ N → TR (Q N)) φ Put Late Bd Bd*
+    steady      : Steady Sp (λ N → TR (P N)) (λ N → TR (Q N)) φ Put Late Bd*
+    skip-off*   : ∀ {N k l b g} ⦃ _ : OkAt Sp N ⦄ → TR (P N) k skip → ¬ Late N k → Put N k l → Bd* N b g → ¬ φ N k ⊑ b
     func        : ∀ {N y e e′} → TR (P N) y e → TR (P N) y e′ → e ≡ e′
     func*       : ∀ {N y e e′} → TR (Q N) y e → TR (Q N) y e′ → e ≡ e′
     flat        : ∀ {N y e l ys e′} → TR (P N) y e → TR (P N) (y ⊕ (l ∷ ys)) e′ → ⊥
@@ -259,25 +276,25 @@ record Rel {A : Set} (P : ℕ → Maybe (Tb.Listed A)) (Q : ℕ → Maybe (Tb.Li
     got*        : ∀ N → Got (Q N)
     after       : ∀ {N k e} → TR (P N) k e → s ≼ k
     after*      : ∀ {N l e} → TR (Q N) l e → s* ≼ l
-    after-φ     : ∀ {N k e} → TR (P N) k e → Unpinned e → ¬ Late N k → s* ≼ φ N k
+    after-φ     : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P N) k e → Unpinned e → ¬ Late N k → s* ≼ φ N k
     pin-after*  : ∀ {N l r} → TR (Q N) l (pin r) → s* ≼ r
 
 -- NO OWN ROW'S IMAGE LIES OVER AN ELABORATED BOUNDARY: an imaged row's
 -- image is a row; a put one's by `skip-off*`.
-off* : ∀ {A P Q s s*} (R : Rel {A} P Q s s*) {N k b g} → Own (TR (P N)) (Rel.Late R N) k → Rel.Bd* R N b g → ¬ Rel.φ R N k ⊑ b
+off* : ∀ {A Sp P Q s s*} (R : Rel {A} Sp P Q s s*) {N k b g} ⦃ _ : OkAt Sp N ⦄ → Own (TR (P N)) (Rel.Late R N) k → Rel.Bd* R N b g → ¬ Rel.φ R N k ⊑ b
 off* R {N} (e , x , un , nl) bd with Corr.row→ (Rel.corr R N) x un
 ... | inj₁ ((_ , y , _) , _)        = Cuts.Bounded.gap (Rel.bounded* R) bd y
 ... | inj₂ (refl , ((_ , _ , _ , pl) , _)) = Rel.skip-off* R x nl pl bd
 
 -- Nor over a connect a boundary waits on, which lies under it.
-off*-mark : ∀ {A P Q s s*} (R : Rel {A} P Q s s*) {N k z*} → Own (TR (P N)) (Rel.Late R N) k → Mark (Rel.Bd* R N) z* → ¬ Rel.φ R N k ⊑ z*
+off*-mark : ∀ {A Sp P Q s s*} (R : Rel {A} Sp P Q s s*) {N k z*} ⦃ _ : OkAt Sp N ⦄ → Own (TR (P N)) (Rel.Late R N) k → Mark (Rel.Bd* R N) z* → ¬ Rel.φ R N k ⊑ z*
 off*-mark R o (_ , _ , bd , inj₁ refl) = off* R o bd
 off*-mark R o (_ , _ , bd , inj₂ refl) h = off* R o bd (⊑-trans h (Cuts.Bounded.held-under (Rel.bounded* R) bd))
 
 -- A DEEPER CUT'S ROW BEFORE THE ELABORATED HANGS IS THE SHALLOWER'S: clear
 -- there (`Across.back-clear`), so settled, so a row of the shallower cut,
 -- imaged alike (`Steady.img`).
-rel-pull : ∀ {A P Q s s*} (R : Rel {A} P Q s s*) {N N′ k e} → N ≤ N′ → TR (P N′) k e → Unpinned e → ¬ Rel.Late R N′ k
+rel-pull : ∀ {A Sp P Q s s*} (R : Rel {A} Sp P Q s s*) {N N′ k e} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → TR (P N′) k e → Unpinned e → ¬ Rel.Late R N′ k
          → Cuts.Clear (λ M → TR (Q M)) (Rel.Bd* R) N (Rel.φ R N′ k)
          → TR (P N) k e × ¬ Rel.Late R N k × Rel.φ R N k ≡ Rel.φ R N′ k × Cuts.Clear (λ M → TR (P M)) (Rel.Bd R) N k
 rel-pull R {N} {N′} {k} {e} le x un nl cl* = x₀ , proj₁ st , proj₂ st , cl
@@ -287,7 +304,7 @@ rel-pull R {N} {N′} {k} {e} le x un nl cl* = x₀ , proj₁ st , proj₂ st , 
     st = Steady.img (Rel.steady R) le x₀ x un nl cl*
 
 -- And a deeper cut's placed row, placed before them.
-rel-put-pull : ∀ {A P Q s s*} (R : Rel {A} P Q s s*) {N N′ k e l} → N ≤ N′ → TR (P N′) k e → Rel.Put R N′ k l
+rel-put-pull : ∀ {A Sp P Q s s*} (R : Rel {A} Sp P Q s s*) {N N′ k e l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → TR (P N′) k e → Rel.Put R N′ k l
              → Cuts.Clear (λ M → TR (Q M)) (Rel.Bd* R) N l
              → TR (P N) k e × Rel.Put R N k l × Cuts.Clear (λ M → TR (P M)) (Rel.Bd R) N k
 rel-put-pull R {N} {N′} {k} {e} le x pl cl* = x₀ , Steady.put (Rel.steady R) le x₀ x pl cl* , cl
@@ -298,7 +315,7 @@ rel-put-pull R {N} {N′} {k} {e} le x pl cl* = x₀ , Steady.put (Rel.steady R)
 -- Two records of one stream alike at a row: one image, the row late in
 -- the second only where it is late in the first, and placed in the
 -- second wherever it is placed in the first.
-record Same {A} {P P′ : ℕ → Maybe (Tb.Listed A)} {Q Q′ : ℕ → Maybe (Tb.Listed (IE A))} {s s′ s* s*′} (R : Rel P Q s s*) (R′ : Rel P′ Q′ s′ s*′) (N : ℕ) (y : Pos) : Set where
+record Same {A} {Sp Sp′ : ℕ → Set} {P P′ : ℕ → Maybe (Tb.Listed A)} {Q Q′ : ℕ → Maybe (Tb.Listed (IE A))} {s s′ s* s*′} (R : Rel Sp P Q s s*) (R′ : Rel Sp′ P′ Q′ s′ s*′) (N : ℕ) (y : Pos) : Set where
   constructor same
   field
     φ≡  : Rel.φ R N y ≡ Rel.φ R′ N y

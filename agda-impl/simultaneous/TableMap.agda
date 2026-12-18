@@ -34,7 +34,7 @@ open import simultaneous.Attribution using (One; Shown; Live)
 open import simultaneous.Horizon using (Tag; module Cuts)
 open import denotation.Laws.Modulus using (⟨_⟩; upto)
 open import simultaneous.HorizonCorr using (module Sub)
-open import simultaneous.TableCorr using (Corr; Rel; module Rel; module Across; Steady)
+open import simultaneous.TableCorr using (Corr; Rel; module Rel; module Across; Steady; OkAt)
 open import simultaneous.TableKit using (TR; M; ev; got-bind)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; mapIE)
@@ -147,7 +147,7 @@ module _ {A B : Set} (f : A → B) (m : Maybe (Tb.Listed A)) where
 module EvTab {A B : Set} (f : A → B) (g : IE A → IE B)
   (lift : ∀ {e e′} → M e e′ → M (ev f e) (ev g e′))
   (back : ∀ e′ → Shown (One valuesOf) (ev g e′) → Shown (One valuesOf) e′)
-  {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {s s* : Pos} (R : Rel P Q s s*) where
+  {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {s s* : Pos} {Sp} (R : Rel Sp P Q s s*) where
 
   module R = Rel R
 
@@ -170,41 +170,41 @@ module EvTab {A B : Set} (f : A → B) (g : IE A → IE B)
   Img′ : ℕ → Pos → Ev B → Set
   Img′ N k e = Σ (Ev (IE B)) λ e′ → TR (Q′ N) (R.φ N k) e′ × M e e′
 
-  img→ : ∀ {N k e} → Corr.Imaged (R.corr N) k e → Img′ N k (ev f e)
+  img→ : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → Corr.Imaged (R.corr N) k e → Img′ N k (ev f e)
   img→ {N} (e′ , y , mt) = ev g e′ , tr-map← g (Q N) y , lift mt
 
   Homed′ : ℕ → Pos → Set
   Homed′ N k = instantOf k ≡ instantOf s
              ⊎ Σ Pos λ k₀ → Σ (Ev B) λ e₀ → TR (P′ N) k₀ e₀ × Unpinned e₀ × ¬ R.Late N k₀ × Img′ N k₀ e₀ × k₀ ≺ k × instantOf k₀ ≡ instantOf k
 
-  homed→ : ∀ {N k} → Corr.Homed (R.corr N) k → Homed′ N k
+  homed→ : ∀ {N k} ⦃ _ : OkAt Sp N ⦄ → Corr.Homed (R.corr N) k → Homed′ N k
   homed→ (inj₁ e) = inj₁ e
   homed→ {N} (inj₂ (k₀ , e₀ , x , un , nl , im , lt , ie)) = inj₂ (k₀ , ev f e₀ , tr-map← f (P N) x , un← f e₀ un , nl , img→ im , lt , ie)
 
   PutAt′ : ℕ → Pos → Set
   PutAt′ N k = (Σ Pos λ l → Σ (Ev (IE B)) λ e′ → TR (Q′ N) l e′ × R.Put N k l) × Homed′ N k
 
-  put→ : ∀ {N k} → Corr.PutAt (R.corr N) k → PutAt′ N k
+  put→ : ∀ {N k} ⦃ _ : OkAt Sp N ⦄ → Corr.PutAt (R.corr N) k → PutAt′ N k
   put→ {N} ((l , e′ , y , pl) , h) = (l , ev g e′ , tr-map← g (Q N) y , pl) , homed→ h
 
   Leads′ : ℕ → Pos → Set
   Leads′ N k = ∀ {k′ e′} → TR (P′ N) k′ e′ → Unpinned e′ → instantOf k′ ≡ instantOf k → k ≼ k′
 
-  leads→ : ∀ {N k} → Corr.Leads (R.corr N) k → Leads′ N k
+  leads→ : ∀ {N k} ⦃ _ : OkAt Sp N ⦄ → Corr.Leads (R.corr N) k → Leads′ N k
   leads→ {N} ld x′ un′ ie′ with tr-map→ f (P N) x′
   ... | e₀ , x₀ , refl = ld x₀ (un→ f e₀ un′) ie′
 
-  leadsOr : ∀ {N k m} → R.φ N k ≼ m ⊎ Corr.Leads (R.corr N) k → R.φ N k ≼ m ⊎ Leads′ N k
+  leadsOr : ∀ {N k m} ⦃ _ : OkAt Sp N ⦄ → R.φ N k ≼ m ⊎ Corr.Leads (R.corr N) k → R.φ N k ≼ m ⊎ Leads′ N k
   leadsOr (inj₁ le) = inj₁ le
   leadsOr (inj₂ ld) = inj₂ (leads→ ld)
 
-  row→′ : ∀ N {k e} → TR (P′ N) k e → Unpinned e → (Img′ N k e × ¬ R.Late N k) ⊎ (e ≡ skip × PutAt′ N k)
+  row→′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P′ N) k e → Unpinned e → (Img′ N k e × ¬ R.Late N k) ⊎ (e ≡ skip × PutAt′ N k)
   row→′ N x un with tr-map→ f (P N) x
   ... | e₀ , x₀ , refl with Corr.row→ (R.corr N) x₀ (un→ f e₀ un)
   ...   | inj₁ (im , nl)   = inj₁ (img→ im , nl)
   ...   | inj₂ (refl , pa) = inj₂ (refl , put→ pa)
 
-  late-put′ : ∀ N {k e} → R.Late N k → TR (P′ N) k e → e ≡ skip × PutAt′ N k
+  late-put′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → R.Late N k → TR (P′ N) k e → e ≡ skip × PutAt′ N k
   late-put′ N lt x with tr-map→ f (P N) x
   ... | e₀ , x₀ , refl with Corr.late-put (R.corr N) lt x₀
   ...   | refl , pa = refl , put→ pa
@@ -219,24 +219,24 @@ module EvTab {A B : Set} (f : A → B) (g : IE A → IE B)
   ... | e₀ , x₀ , eq with ev-out f e₀ (sym eq)
   ...   | a , refl , _ = a , x₀
 
-  pin→′ : ∀ N {k p} → TR (P′ N) k (pin p) → PinAt′ N k p
+  pin→′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k p} → TR (P′ N) k (pin p) → PinAt′ N k p
   pin→′ N x with Corr.pin→ (R.corr N) (tr-pin← f (P N) x)
   ... | (l , p′ , y , pl , past) , h =
     (l , p′ , tr-map← g (Q N) y , pl , λ x′ lt → past (proj₂ (out-back N x′)) lt) , homed→ h
 
-  put-before′ : ∀ N {k l k′ e′} → TR (P′ N) k skip → R.Put N k l → TR (P′ N) k′ e′ → Unpinned e′ → ¬ R.Late N k′ → k ≺ k′ → l ≼ R.φ N k′
+  put-before′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k l k′ e′} → TR (P′ N) k skip → R.Put N k l → TR (P′ N) k′ e′ → Unpinned e′ → ¬ R.Late N k′ → k ≺ k′ → l ≼ R.φ N k′
   put-before′ N x pl x′ un′ nl′ lt = let (_ , x₀ , u₀) = back-row N x′ un′ in Corr.put-before (R.corr N) (tr-skip← f (P N) x) pl x₀ u₀ nl′ lt
 
-  pin-before′ : ∀ N {k p l k′ e′} → TR (P′ N) k (pin p) → R.Put N k l → TR (P′ N) k′ e′ → Unpinned e′ → ¬ R.Late N k′ → k ≺ k′ → l ≼ R.φ N k′
+  pin-before′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k p l k′ e′} → TR (P′ N) k (pin p) → R.Put N k l → TR (P′ N) k′ e′ → Unpinned e′ → ¬ R.Late N k′ → k ≺ k′ → l ≼ R.φ N k′
   pin-before′ N x pl x′ un′ nl′ lt = let (_ , x₀ , u₀) = back-row N x′ un′ in Corr.pin-before (R.corr N) (tr-pin← f (P N) x) pl x₀ u₀ nl′ lt
 
-  shown←′ : ∀ N {l e′} → TR (Q′ N) l e′ → Shown (One valuesOf) e′
+  shown←′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {l e′} → TR (Q′ N) l e′ → Shown (One valuesOf) e′
           → Σ Pos λ k → Σ (Ev B) λ e → l ≡ R.φ N k × TR (P′ N) k e × Unpinned e × ¬ R.Late N k × M e e′
   shown←′ N y sh with tr-map→ g (Q N) y
   ... | e₀′ , y₀ , refl with Corr.shown← (R.corr N) y₀ (back e₀′ sh)
   ...   | k , e , eq , x , un , nl , mt = k , ev f e , eq , tr-map← f (P N) x , un← f e un , nl , lift mt
 
-  place′ : ∀ N {m e′} → TR (Q′ N) m e′ → Live (TR (Q′ N)) m
+  place′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {m e′} → TR (Q′ N) m e′ → Live (TR (Q′ N)) m
          → instantOf m ≡ instantOf s* ⊎ Σ Pos λ k → Σ (Ev B) λ e → TR (P′ N) k e × Unpinned e × ¬ R.Late N k × Img′ N k e
              × (R.φ N k ≼ m ⊎ Leads′ N k) × instantOf (R.φ N k) ≡ instantOf m
   place′ N {m} y lv with tr-map→ g (Q N) y
@@ -244,7 +244,7 @@ module EvTab {A B : Set} (f : A → B) (g : IE A → IE B)
   ...   | inj₁ e = inj₁ e
   ...   | inj₂ (k , e , x , un , nl , im , le , ie) = inj₂ (k , ev f e , tr-map← f (P N) x , un← f e un , nl , img→ im , leadsOr {m = m} le , ie)
 
-  corr′ : ∀ N → Corr s s* (R.φ N) (R.Put N) (R.Late N) (TR (P′ N)) (TR (Q′ N))
+  corr′ : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr s s* (R.φ N) (R.Put N) (R.Late N) (TR (P′ N)) (TR (Q′ N))
   corr′ N = record
     { row→ = row→′ N ; late-put = late-put′ N ; pin→ = pin→′ N ; put-before = put-before′ N ; pin-before = pin-before′ N
     ; shown← = shown←′ N ; place = place′ N
@@ -252,9 +252,9 @@ module EvTab {A B : Set} (f : A → B) (g : IE A → IE B)
     ; inst = λ x x′ un un′ nl nl′ → let (_ , x₀ , u₀) = back-row N x un ; (_ , x₁ , u₁) = back-row N x′ un′ in Corr.inst (R.corr N) x₀ x₁ u₀ u₁ nl nl′
     ; home = λ x un nl → let (_ , x₀ , u₀) = back-row N x un in Corr.home (R.corr N) x₀ u₀ nl }
 
-  rel′ : Rel P′ Q′ s s*
+  rel′ : Rel Sp P′ Q′ s s*
   rel′ = record
-    { φ = R.φ ; Put = R.Put ; Late = R.Late ; corr = corr′
+    { φ = R.φ ; Put = R.Put ; Late = R.Late ; corr = λ N → corr′ N
     ; bk = R.bk
     ; in-bk = λ {N} x un nl → let (_ , x₀ , u₀) = back-row N x un in R.in-bk x₀ u₀ nl
     ; pb-few = R.pb-few
@@ -285,7 +285,7 @@ module EvTab {A B : Set} (f : A → B) (g : IE A → IE B)
 ev-tab : ∀ {A B : Set} (f : A → B) (g : IE A → IE B)
        → (∀ {e e′} → M e e′ → M (ev f e) (ev g e′))
        → (∀ e′ → Shown (One valuesOf) (ev g e′) → Shown (One valuesOf) e′)
-       → ∀ {P Q s s*} → Rel P Q s s* → Rel (λ N → Mapped f (P N)) (λ N → Mapped g (Q N)) s s*
+       → ∀ {P Q s s* Sp} → Rel Sp P Q s s* → Rel Sp (λ N → Mapped f (P N)) (λ N → Mapped g (Q N)) s s*
 ev-tab f g lift back R = EvTab.rel′ f g lift back R
 
 ------------------------------------------------------------------------
@@ -311,6 +311,6 @@ private
   m-map f {skip} {e′} (_ , d) = (λ ()) , (λ _ sh → d (λ ()) (shown-map f e′ sh))
   m-map f {pin r} {e′} (_ , d) = (λ ()) , (λ _ sh → d (λ ()) (shown-map f e′ sh))
 
-map-tab : ∀ {A B} (f : A → B) {P Q s s*} → Rel P Q s s*
-        → Rel (λ N → bind (P N) λ l → just (mapRows f l)) (λ N → bind (Q N) λ l → just (mapRows (mapIE f) l)) s s*
+map-tab : ∀ {A B} (f : A → B) {P Q s s* Sp} → Rel Sp P Q s s*
+        → Rel Sp (λ N → bind (P N) λ l → just (mapRows f l)) (λ N → bind (Q N) λ l → just (mapRows (mapIE f) l)) s s*
 map-tab f = ev-tab f (mapIE f) (m-map f) (shown-map f)
