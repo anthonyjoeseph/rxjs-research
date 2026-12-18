@@ -5,7 +5,9 @@
 -- every deeper cut, so of the meaning, and nothing decides where the
 -- program hangs.  One induction over the tree, in any lawful scope, at
 -- any admissible subscription; it reads no elaboration, so it bounds a
--- plain program and its elaboration alike.
+-- plain program and its elaboration alike, in either reading (`bdM`): a
+-- flatMap watching its scope hangs where the scope's hots do, which none
+-- of its rows leads (`flat-bounded`).
 --
 -- Each case is its former's: a leaf never moves, a spin has its next
 -- tick (`SpinB`), a map keeps its child's rows in place, a take is
@@ -155,18 +157,18 @@ env-lead D a {N} env v = env-elim (dbd D) (λ i bi → reader-lead D a i bi {N} 
 -- A FLATMAP WATCHING ITS SCOPE hangs at its own boundaries and at the
 -- scope's it watches: no row of its leads a scope boundary, which holds
 -- as its hot's does.
-flat-bounded : ∀ m {Γ A} {ρ : ℕ → All Tb.Listed Γ} (D : DenOf ρ) {p} → Admits D p → {c : ℕ → EmissionSet A}
-             → (∀ {N y e} → c N y e → W (Hots (den D N)) p y)
-             → ∀ {J} → Cuts.Bounded c J → Cuts.Bounded c (flat-bd m c (dbd D) J)
-flat-bounded false D a w B = B
-flat-bounded true  D a {c} w {J} B = record
+flat-bounded : ∀ m {Γ A} {ρ : ℕ → All Tb.Listed Γ} (D : DenOf ρ) {p} → Admits D p → (c : ℕ → EmissionSet A) {c′ : ℕ → EmissionSet A}
+             → (∀ {N y e} → c′ N y e → W (Hots (den D N)) p y)
+             → ∀ {J} → Cuts.Bounded c′ J → Cuts.Bounded c′ (flat-bd m c (dbd D) J)
+flat-bounded false D a c w B = B
+flat-bounded true  D a c {c′} w {J} B = record
   { gap = gap ; held-in = held-in ; held-under = held-under
   ; fwd = λ {N} {k} cl → B.fwd {N} {k} (λ x → cl (ownB x)) ; fwd-pin = λ {N} {q} {k} cl hc → B.fwd-pin {N} {q} {k} (λ x → cl (ownB x)) (λ x → hc (ownB x)) }
   where
     module B = Cuts.Bounded B
     open FlatW c (dbd D) J
 
-    gap : ∀ {N b g y e} → FBd N b g → c N y e → ¬ y ⊑ b
+    gap : ∀ {N b g y e} → FBd N b g → c′ N y e → ¬ y ⊑ b
     gap (ownB x)       y = B.gap x y
     gap (watchB env _) y = env-lead D a env (inW (w y))
 
@@ -606,7 +608,7 @@ mutual
         (λ N w → keys (listC (3 + N) n s (ρ N) p) , λ x _ → in-keys x)
         (tree-bounded m n s ρ uρ D p a))
   tree-bounded m n (flatMap op f s) ρ uρ D p a =
-    flat-bounded m D a (λ {N} y → InvAt.world (tab-at n (flatMap op f s) uρ D a N) y) (own-bounded m n op f s ρ uρ D p a)
+    flat-bounded m D a (Cut n (flatMap op f s) ρ p) (λ {N} y → InvAt.world (tab-at n (flatMap op f s) uρ D a N) y) (own-bounded m n op f s ρ uρ D p a)
   tree-bounded m n       (connect s b)     ρ uρ D p a =
     bounded-≃ (λ {N} {y} {e} → conn-tr← n s b uρ p {N} {y} {e}) (λ {N} {y} {e} → conn-tr→ n s b uρ p {N} {y} {e})
       (ConnB.bounded p (Cut n s ρ (p ⊕ [ ix 1 ])) (Cut n b (bodyρ n s uρ p) (p ⊕ [ ix 0 ]))

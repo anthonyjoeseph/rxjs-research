@@ -26,6 +26,19 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
+#### THE FLATMAP'S WATCH
+
+The elaborated flatMap's combined scan reads every hot in scope until
+the flatMap's branches are done, so it hangs at their boundaries; the
+plain flatMap hangs there too while it runs (`HorizonTree.FlatW`). Owed:
+a watched boundary is the scan's and partnered across the scope's map,
+the scan's own are the lanes' flatMap's or a watched hot's, and a row
+moves alike against either. Untried. Settled by bodies over the scope's
+`Rest.bcorr-env`, or a watched boundary the scan drops before the end.
+
+Members: `cb-watch→`, `cb-watch←`, `cb-watch-off`, `cb-only`, `cb-moved`,
+`cb-moved-q`, `cb-putw`.
+
 #### ANOTHER PART'S ROWS, PER FORMER
 
 Each former owes `Rest`'s fair-pair fields: its images apart, its puts
@@ -145,8 +158,7 @@ combined scan, closer and share owe which rows they keep, which they
 move and where. Untried. Settled by
 bodies, or a kept row whose hang the layer drops.
 
-Members: `cb-keeps`, `cb-only`, `cb-moved`,
-`cb-moved-q`, `cb-putw`, `cz-keeps`, `cz-only`, `sr-bcorr`.
+Members: `cb-keeps`, `cz-keeps`, `cz-only`, `sr-bcorr`.
 
 #### THE ONE-CHILD HANGS
 
