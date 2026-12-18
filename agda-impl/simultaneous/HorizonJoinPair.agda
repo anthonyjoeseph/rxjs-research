@@ -122,8 +122,10 @@ module JoinPair {A B X Y : Set}
     (held-in-l  : ∀ {q a b r} → o q (out a) → BdL q a b (held r) → r ≺ b)
     (held-in-l* : ∀ {q a b r} → o* q (out a) → BdL* q a b (held r) → r ≺ b)
     -- a lane is cut alike, and stays cut
-    (cut→ : ∀ {q a z z*} → o q (out a) → IJ.Between z z* → ¬ Cut q z → ¬ Cut* (φo q) z*)
-    (cut← : ∀ {q a z z*} → o q (out a) → IJ.Between z z* → ¬ Cut* (φo q) z* → ¬ Cut q z)
+    (cut→ : ∀ {q a z z*} → o q (out a) → IJ.Between z z* → (∀ {y e} → J.JoinT y e → ¬ y ⊑ z) → (∀ {y e} → J*.JoinT y e → ¬ y ⊑ z*)
+          → ¬ Cut q z → ¬ Cut* (φo q) z*)
+    (cut← : ∀ {q a z z*} → o q (out a) → IJ.Between z z* → (∀ {y e} → J.JoinT y e → ¬ y ⊑ z) → (∀ {y e} → J*.JoinT y e → ¬ y ⊑ z*)
+          → ¬ Cut* (φo q) z* → ¬ Cut q z)
     (cut-up  : ∀ {q k k′} → Cut q k → k ≺ k′ → Cut q k′)
     (cut-up* : ∀ {q k k′} → Cut* q k → k ≺ k′ → Cut* q k′)
     -- each part's rows cut the other parts' marks alike
@@ -250,15 +252,15 @@ module JoinPair {A B X Y : Set}
     to (laneB {q} {a} {b} x rn bd nc) with val→ x
     ... | a* , x* with Inter.BCorrX.to (CL x x*) bd
     ...   | b* , free , bd* , btw , pa , xl , _ =
-      b* , free , laneB x* (runs→ x rn) bd* (cut→ x jb nc) , jb , putL← x x* (mark bd) (mark bd*) pa xl , IJ.plain-free
+      b* , free , laneB x* (runs→ x rn) bd* (cut→ x jb (gap-l x bd) (gap-l* x* bd*) nc) , jb , putL← x x* (mark bd) (mark bd*) pa xl , IJ.plain-free
       where jb = liftL x x* (mark bd) (mark bd*) btw xl (gap-l x bd) (gap-l* x* bd*)
     ...   | b* , held r* , bd* , btw , pa , xl , _ =
-      b* , held r* , laneH x* (runs→ x rn) bd* (λ c → cut→ x jb nc (cut-up* c (held-in-l* x* bd*))) , jb , putL← x x* (mark bd) (mark bd*) pa xl , IJ.plain-free
+      b* , held r* , laneH x* (runs→ x rn) bd* (λ c → cut→ x jb (gap-l x bd) (gap-l* x* bd*) nc (cut-up* c (held-in-l* x* bd*))) , jb , putL← x x* (mark bd) (mark bd*) pa xl , IJ.plain-free
       where jb = liftL x x* (mark bd) (mark bd*) btw xl (gap-l x bd) (gap-l* x* bd*)
     to (laneH {q} {a} {b} {r} x rn bd nc) with val→ x
     ... | a* , x* with Inter.BCorrX.to (CL x x*) bd
     ...   | b* , _ , bd* , btw , pa , xl , IL.both-held {q* = r*} btwr xr =
-      b* , held r* , laneH x* (runs→ x rn) bd* (cut→ x jr nc)
+      b* , held r* , laneH x* (runs→ x rn) bd* (cut→ x jr (held-l x bd) (held-l* x* bd*) nc)
       , liftL x x* (mark bd) (mark bd*) btw xl (gap-l x bd) (gap-l* x* bd*) , putL← x x* (mark bd) (mark bd*) pa xl , IJ.both-held jr
       where jr = liftL x x* (mark-q bd) (mark-q bd*) btwr xr (held-l x bd) (held-l* x* bd*)
 
@@ -270,15 +272,15 @@ module JoinPair {A B X Y : Set}
     from (laneB {a = a*} x* rn* bd* nc*) with val← x*
     ... | q , a , x , refl with Inter.BCorrX.from (CL x x*) bd*
     ...   | b , free , bd , btw , pb , xl , _ =
-      b , free , laneB x (runs← x rn*) bd (cut← x jb nc*) , jb , putL x x* (mark bd) (mark bd*) pb xl , IJ.elab-free
+      b , free , laneB x (runs← x rn*) bd (cut← x jb (gap-l x bd) (gap-l* x* bd*) nc*) , jb , putL x x* (mark bd) (mark bd*) pb xl , IJ.elab-free
       where jb = liftL x x* (mark bd) (mark bd*) btw xl (gap-l x bd) (gap-l* x* bd*)
     ...   | b , held r , bd , btw , pb , xl , _ =
-      b , held r , laneH x (runs← x rn*) bd (λ c → cut← x jb nc* (cut-up c (held-in-l x bd))) , jb , putL x x* (mark bd) (mark bd*) pb xl , IJ.elab-free
+      b , held r , laneH x (runs← x rn*) bd (λ c → cut← x jb (gap-l x bd) (gap-l* x* bd*) nc* (cut-up c (held-in-l x bd))) , jb , putL x x* (mark bd) (mark bd*) pb xl , IJ.elab-free
       where jb = liftL x x* (mark bd) (mark bd*) btw xl (gap-l x bd) (gap-l* x* bd*)
     from (laneH {a = a*} x* rn* bd* nc*) with val← x*
     ... | q , a , x , refl with Inter.BCorrX.from (CL x x*) bd*
     ...   | b , _ , bd , btw , pb , xl , IL.both-held {q = r} btwr xr =
-      b , held r , laneH x (runs← x rn*) bd (cut← x jr nc*)
+      b , held r , laneH x (runs← x rn*) bd (cut← x jr (held-l x bd) (held-l* x* bd*) nc*)
       , liftL x x* (mark bd) (mark bd*) btw xl (gap-l x bd) (gap-l* x* bd*) , putL x x* (mark bd) (mark bd*) pb xl , IJ.both-held jr
       where jr = liftL x x* (mark-q bd) (mark-q bd*) btwr xr (held-l x bd) (held-l* x* bd*)
 
