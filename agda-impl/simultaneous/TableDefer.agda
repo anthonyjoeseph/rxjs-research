@@ -33,7 +33,7 @@ open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown; Live)
-open import simultaneous.TableCorr using (Corr; Rel; module Rel; Stable; across-of; steady-of; Same; same; φ≡; nl→; put→)
+open import simultaneous.TableCorr using (Corr; Rel; module Rel; Stable; OkAt; across-of; steady-of; Same; same; φ≡; nl→; put→)
 open import simultaneous.TableKit using (TR; M; Got; got-bind; m-ss)
 open import simultaneous.Horizon using (module Cuts)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
@@ -110,7 +110,7 @@ guardφ-cong g g* e k with k ≟ᵖ g
 ... | no _  = e k
 
 module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))}
-  (R : Rel P Q (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) where
+  {Sp} (R : Rel Sp P Q (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) where
 
   module R = Rel R
 
@@ -166,7 +166,7 @@ module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : �
   ... | yes refl = ⊥-elim (≺-irrefl {g} lt)
   ... | no _     = refl
 
-  ab-φ : ∀ {N k e} → TR (P N) k e → Unpinned e → ¬ R.Late N k → g* ≺ R.φ N k
+  ab-φ : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P N) k e → Unpinned e → ¬ R.Late N k → g* ≺ R.φ N k
   ab-φ {N} {k} x un nl = ≺-≼-≺ {g*} {o*} {R.φ N k} (ticks p* 0) (R.after-φ x un nl)
 
   -- A late placement only of the child's rows, and only they are late.
@@ -185,7 +185,7 @@ module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : �
   Img′ : ℕ → Pos → Ev A → Set
   Img′ N k e = Σ (Ev (IE A)) λ e′ → TR (Q′ N) (φ′ N k) e′ × M e e′
 
-  img→ : ∀ {N k e} → TR (P N) k e → Corr.Imaged (R.corr N) k e → Img′ N k e
+  img→ : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P N) k e → Corr.Imaged (R.corr N) k e → Img′ N k e
   img→ {N} {k} x (e′ , y , mt) = e′ , subst (λ z → TR (Q′ N) z e′) (sym (φ-c {N} {k} (ab N x))) (tr-g← g* (Q N) y) , mt
 
   img-g : ∀ N → Img′ N g skip
@@ -195,7 +195,7 @@ module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : �
   Homed′ N k = instantOf k ≡ instantOf p
              ⊎ Σ Pos λ k₀ → Σ (Ev A) λ e₀ → TR (P′ N) k₀ e₀ × Unpinned e₀ × ¬ Late′ N k₀ × Img′ N k₀ e₀ × k₀ ≺ k × instantOf k₀ ≡ instantOf k
 
-  homed→ : ∀ {N k} → Corr.Homed (R.corr N) k → Homed′ N k
+  homed→ : ∀ {N k} ⦃ _ : OkAt Sp N ⦄ → Corr.Homed (R.corr N) k → Homed′ N k
   homed→ (inj₁ e) = inj₁ (trans e (inst-⊕ p [ ix 1 ]))
   homed→ {N} (inj₂ (k₀ , e₀ , x , un , nl , im , lt , ie)) = inj₂ (k₀ , e₀ , tr-g← g (P N) x , un , (λ { (_ , l) → nl l }) , img→ x im , lt , ie)
 
@@ -207,19 +207,19 @@ module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : �
 
   -- A child's row leading its instant leads it guarded, the guard's
   -- instant aside.
-  leads→ : ∀ {N k} → Corr.Leads (R.corr N) k → ¬ (instantOf k ≡ instantOf o) → Leads′ N k
+  leads→ : ∀ {N k} ⦃ _ : OkAt Sp N ⦄ → Corr.Leads (R.corr N) k → ¬ (instantOf k ≡ instantOf o) → Leads′ N k
   leads→ {N} ld ne x′ un′ ie′ with tr-g→ g (P N) x′
   ... | inj₁ (refl , refl) = ⊥-elim (ne (trans (sym ie′) ig))
   ... | inj₂ x₁            = ld x₁ un′ ie′
 
-  row→′ : ∀ N {k e} → TR (P′ N) k e → Unpinned e → (Img′ N k e × ¬ Late′ N k) ⊎ (e ≡ skip × PutAt′ N k)
+  row→′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P′ N) k e → Unpinned e → (Img′ N k e × ¬ Late′ N k) ⊎ (e ≡ skip × PutAt′ N k)
   row→′ N x un with tr-g→ g (P N) x
   ... | inj₁ (refl , refl) = inj₁ (img-g N , nl-g {N})
   ... | inj₂ x₀ with Corr.row→ (R.corr N) x₀ un
   ...   | inj₁ (im , nl)                  = inj₁ (img→ x₀ im , λ { (_ , l) → nl l })
   ...   | inj₂ (eq , (l , e′ , y , pl) , h) = inj₂ (eq , (l , e′ , tr-g← g* (Q N) y , R.after x₀ , pl) , homed→ h)
 
-  late-put′ : ∀ N {k e} → Late′ N k → TR (P′ N) k e → e ≡ skip × PutAt′ N k
+  late-put′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → Late′ N k → TR (P′ N) k e → e ≡ skip × PutAt′ N k
   late-put′ N (ok , lt) x with tr-g→ g (P N) x
   ... | inj₁ (refl , _) = ⊥-elim (ok (ticks p 0))
   ... | inj₂ x₀ with Corr.late-put (R.corr N) lt x₀
@@ -230,7 +230,7 @@ module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : �
                    × (∀ {k₀ b} → TR (P′ N) k₀ (out b) → φ′ N k₀ ≺ p′ → k₀ ≺ r))
                × Homed′ N k
 
-  pin→′ : ∀ N {k r} → TR (P′ N) k (pin r) → PinAt′ N k r
+  pin→′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k r} → TR (P′ N) k (pin r) → PinAt′ N k r
   pin→′ N x with tr-g→ g (P N) x
   ... | inj₁ (_ , ())
   ... | inj₂ x₀ with Corr.pin→ (R.corr N) x₀
@@ -241,28 +241,28 @@ module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : �
       ... | inj₁ (_ , ())
       ... | inj₂ x₁ = past x₁ (subst (_≺ p′) (φ-c {N} {k₀} (ab N x₁)) lt)
 
-  put-before′ : ∀ N {k l k′ e′} → TR (P′ N) k skip → Put′ N k l → TR (P′ N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′ → l ≼ φ′ N k′
+  put-before′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k l k′ e′} → TR (P′ N) k skip → Put′ N k l → TR (P′ N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′ → l ≼ φ′ N k′
   put-before′ N {k} {l} {k′} x (ok , pl) x′ un′ nl′ lt with tr-g→ g (P N) x | tr-g→ g (P N) x′
   ... | inj₁ (refl , _) | _               = ⊥-elim (ok (ticks p 0))
   ... | inj₂ x₀         | inj₁ (refl , _) = ⊥-elim (≺-absurd {g} {k} (ab N x₀) lt)
   ... | inj₂ x₀         | inj₂ x₁         =
     subst (l ≼_) (sym (φ-c {N} {k′} (ab N x₁))) (Corr.put-before (R.corr N) x₀ pl x₁ un′ (nl-c x₁ nl′) lt)
 
-  pin-before′ : ∀ N {k r l k′ e′} → TR (P′ N) k (pin r) → Put′ N k l → TR (P′ N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′ → l ≼ φ′ N k′
+  pin-before′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k r l k′ e′} → TR (P′ N) k (pin r) → Put′ N k l → TR (P′ N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′ → l ≼ φ′ N k′
   pin-before′ N {k} {l = l} {k′} x (ok , pl) x′ un′ nl′ lt with tr-g→ g (P N) x | tr-g→ g (P N) x′
   ... | inj₁ (_ , ())   | _
   ... | inj₂ x₀         | inj₁ (refl , _) = ⊥-elim (≺-absurd {g} {k} (ab N x₀) lt)
   ... | inj₂ x₀         | inj₂ x₁         =
     subst (l ≼_) (sym (φ-c {N} {k′} (ab N x₁))) (Corr.pin-before (R.corr N) x₀ pl x₁ un′ (nl-c x₁ nl′) lt)
 
-  shown←′ : ∀ N {l e′} → TR (Q′ N) l e′ → Shown (One valuesOf) e′
+  shown←′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {l e′} → TR (Q′ N) l e′ → Shown (One valuesOf) e′
           → Σ Pos λ k → Σ (Ev A) λ e → l ≡ φ′ N k × TR (P′ N) k e × Unpinned e × ¬ Late′ N k × M e e′
   shown←′ N y sh with tr-g→ g* (Q N) y
   ... | inj₁ (refl , refl) = ⊥-elim sh
   ... | inj₂ y₀ with Corr.shown← (R.corr N) y₀ sh
   ...   | k , e , eq , x , un , nl , mt = k , e , trans eq (sym (φ-c {N} {k} (ab N x))) , tr-g← g (P N) x , un , (λ { (_ , l) → nl l }) , mt
 
-  place′ : ∀ N {m e′} → TR (Q′ N) m e′ → Live (TR (Q′ N)) m
+  place′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {m e′} → TR (Q′ N) m e′ → Live (TR (Q′ N)) m
          → instantOf m ≡ instantOf p* ⊎ Σ Pos λ k → Σ (Ev A) λ e → TR (P′ N) k e × Unpinned e × ¬ Late′ N k × Img′ N k e
              × (φ′ N k ≼ m ⊎ Leads′ N k) × instantOf (φ′ N k) ≡ instantOf m
   place′ N {m} y lv with tr-g→ g* (Q N) y
@@ -277,7 +277,7 @@ module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : �
   ...     | no ne  = inj₂ (k , e , tr-g← g (P N) x , un , (λ { (_ , l) → nl l }) , img→ x im , inj₂ (leads→ ld ne) , trans (cong instantOf (φ-c {N} {k} (ab N x))) ie)
 
   -- The guard's instant and a child row's, mapped.
-  inst-gc : ∀ {N k e} → TR (P N) k e → Unpinned e → ¬ R.Late N k → (instantOf g* ≡ instantOf (R.φ N k) ⇔ instantOf g ≡ instantOf k)
+  inst-gc : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P N) k e → Unpinned e → ¬ R.Late N k → (instantOf g* ≡ instantOf (R.φ N k) ⇔ instantOf g ≡ instantOf k)
   inst-gc {N} x un nl =
     mk⇔ (λ h → trans ig (sym (Equivalence.to (Corr.home (R.corr N) x un nl) (trans (sym h) ig*))))
         (λ h → trans ig* (sym (Equivalence.from (Corr.home (R.corr N) x un nl) (trans (sym h) ig))))
@@ -285,7 +285,7 @@ module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : �
   ⇔-sym : ∀ {a b c d : Pos} → (instantOf a ≡ instantOf b ⇔ instantOf c ≡ instantOf d) → (instantOf b ≡ instantOf a ⇔ instantOf d ≡ instantOf c)
   ⇔-sym h = mk⇔ (λ e → sym (Equivalence.to h (sym e))) (λ e → sym (Equivalence.from h (sym e)))
 
-  corr′ : ∀ N → Corr p p* (φ′ N) (Put′ N) (Late′ N) (TR (P′ N)) (TR (Q′ N))
+  corr′ : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr p p* (φ′ N) (Put′ N) (Late′ N) (TR (P′ N)) (TR (Q′ N))
   corr′ N = record
     { row→ = row→′ N ; late-put = late-put′ N ; pin→ = pin→′ N ; put-before = put-before′ N ; pin-before = pin-before′ N
     ; shown← = shown←′ N ; place = place′ N
@@ -325,18 +325,18 @@ module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : �
   postulate
     defer-bounded  : Cuts.Bounded (λ N → TR (P′ N)) R.Bd
     defer-bounded* : Cuts.Bounded (λ N → TR (Q′ N)) R.Bd*
-    defer-bcorr    : ∀ N → Inter.BCorr (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (R.Bd N) (R.Bd* N)
-    defer-stable : Stable (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ R.Bd R.Bd*
+    defer-bcorr    : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (R.Bd N) (R.Bd* N)
+    defer-stable : Stable Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ R.Bd R.Bd*
 
   -- The guard is put nowhere; a child's skip lies where the child's does.
-  skip-off*′ : ∀ {N k l b t} → TR (P′ N) k skip → ¬ Late′ N k → Put′ N k l → R.Bd* N b t → ¬ φ′ N k ⊑ b
+  skip-off*′ : ∀ {N k l b t} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k skip → ¬ Late′ N k → Put′ N k l → R.Bd* N b t → ¬ φ′ N k ⊑ b
   skip-off*′ {N} {k} x nl (ok , pl) bd with tr-g→ g (P N) x
   ... | inj₁ (refl , _) = ⊥-elim (ok (ticks p 0))
   ... | inj₂ x₀ = subst (λ z → ¬ z ⊑ _) (sym (φ-c {N} {k} (ab N x₀))) (R.skip-off* x₀ (nl-c x₀ nl) pl bd)
 
-  rel′ : Rel P′ Q′ p p*
+  rel′ : Rel Sp P′ Q′ p p*
   rel′ = record
-    { φ = φ′ ; Put = Put′ ; Late = Late′ ; corr = corr′
+    { φ = φ′ ; Put = Put′ ; Late = Late′ ; corr = λ N → corr′ N
     ; bk = λ N l → g ∷ R.bk N l
     ; in-bk = in-bk′
     ; pb-few = λ N l → proj₁ (R.pb-few N l) , λ pt → proj₂ (R.pb-few N l) (proj₂ pt)
@@ -354,7 +354,7 @@ module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : �
     ; pin-after* = pin-after*′
     ; Bd = R.Bd ; Bd* = R.Bd* ; bounded = defer-bounded ; bounded* = defer-bounded* ; bcorr = defer-bcorr ; across = across-of (λ N → defer-bcorr N) (defer-stable) ; steady = steady-of defer-stable ; skip-off* = skip-off*′ }
     where
-      in-bk′ : ∀ {N k e} → TR (P′ N) k e → Unpinned e → ¬ Late′ N k → k ∈ (g ∷ R.bk N (φ′ N k))
+      in-bk′ : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k e → Unpinned e → ¬ Late′ N k → k ∈ (g ∷ R.bk N (φ′ N k))
       in-bk′ {N} {k} x un nl with tr-g→ g (P N) x
       ... | inj₁ (refl , _) = here refl
       ... | inj₂ x₀ = there (subst (λ z → k ∈ R.bk N z) (sym (φ-c {N} {k} (ab N x₀))) (R.in-bk x₀ un (nl-c x₀ nl)))
@@ -380,17 +380,17 @@ module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : �
       ... | inj₁ (_ , ())
       ... | inj₂ y₀ = ≼-trans {p*} {o*} {r} p*≼o* (R.pin-after* y₀)
 
-      after-φ′ : ∀ {N k e} → TR (P′ N) k e → Unpinned e → ¬ Late′ N k → p* ≼ φ′ N k
+      after-φ′ : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k e → Unpinned e → ¬ Late′ N k → p* ≼ φ′ N k
       after-φ′ {N} {k} x un nl with tr-g→ g (P N) x
       ... | inj₁ (refl , _) = subst (p* ≼_) (sym (φ-g {N})) (≺→≼ {p*} {g*} (≺-ext p* []))
       ... | inj₂ x₀ = subst (p* ≼_) (sym (φ-c {N} {k} (ab N x₀))) (≼-trans {p*} {o*} {R.φ N k} p*≼o* (R.after-φ x₀ un (nl-c x₀ nl)))
 
-defer-tab : ∀ {A} p p* {P Q} → Rel {A} P Q (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])
-          → Rel (λ N → bind (P N) λ b → just (((p ⊕ [ ix 0 ] , skip) ∷ rows b) ⊣ short b))
+defer-tab : ∀ {A} p p* {P Q Sp} → Rel {A} Sp P Q (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])
+          → Rel Sp (λ N → bind (P N) λ b → just (((p ⊕ [ ix 0 ] , skip) ∷ rows b) ⊣ short b))
                 (λ N → bind (Q N) λ b → just (((p* ⊕ [ ix 0 ] , skip) ∷ rows b) ⊣ short b)) p p*
 defer-tab p p* R = DeferTab.rel′ p p* R
 
 -- Children mapping alike, deferred alike.
-defer-cong : ∀ {A} p p* {P Q} (R R′ : Rel {A} P Q (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ]))
+defer-cong : ∀ {A} p p* {P Q Sp Sp′} (R : Rel {A} Sp P Q (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) (R′ : Rel {A} Sp′ P Q (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ]))
            → (∀ N y → Same R R′ N y) → ∀ N y → Same (defer-tab p p* R) (defer-tab p p* R′) N y
 defer-cong p p* R R′ e N y = same (guardφ-cong (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ]) (λ y → φ≡ (e N y)) y) (λ { nl (o , lt) → nl→ (e N y) (λ lt₀ → nl (o , lt₀)) lt }) (λ { (le , pl) → le , put→ (e N y) pl })
