@@ -31,6 +31,7 @@ open import Data.Empty using (⊥)
 open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ; zero; suc; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.Unit using (⊤; tt)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]; [_,_]′)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong; subst)
@@ -61,7 +62,7 @@ open import simultaneous.TableEnv
   shownᵇ; Alike; alike; cut; cut-put; alike-l; alike-r; linked-l; linked-r; Maps; Aligned;
   aligned-⊕; Rest; Out; out; SameBd; sameBd; same-bd; HotR; EnvR; envR; EnvEq; CohAt; maps; lw; lw*;
   hot; hot-coh; EnvCut; Full; Coh; Admits; DenOf; dbd; admits-step; admits-wk; tab-func;
-  tab-flat; BdFair; Fair; fair-wk; Parts; _⊕ˡ_; Twin)
+  tab-flat; BdFair; Fair; fair-wk; Parts; _⊕ˡ_; Twin; FairAll; HangTo; HangFrom)
 open import simultaneous.TableMap using (map-tab)
 open import simultaneous.TableTake using (take-tab; take-bd; take-bd*; take-cong)
 open import simultaneous.TableScan using (scan-tab)
@@ -195,6 +196,16 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
                      ∀ N {y e u u* w w*} → TR (Tab n′ (connected j) ρ q N) y e → T (shownᵇ e) → ¬ Rel.Late R N y → y ⊑ u → Rel.φ R N y ⊑ u*
                    → Linked u u* → Twin u u* w w* → Fair (Ψ′ Rs) ρ′ N w w* true u u*
 
+  postulate
+    -- EACH HOT'S HANGS ARE ITS IMAGE'S, the new hot's its source's: the
+    -- source's partners, its hangs in its region, which every
+    -- subscription in the body precedes in its instant, and an old hot's
+    -- as before, the new hot's rows among those they are fair against.
+    conn-hangs→ : (Rs : Src) → ∀ {X} (i : X ∈ A ∷ Γ) N {b g} → dbd D′ i N b g
+                → Σ Pos λ b* → Σ Tag λ g* → dbd D*′ (ext ρι (∈-map⁺ AIE i)) N b* g* × FairAll (Ψ′ Rs) ρ′ D′ D*′ N b b* × HangTo (FairAll (Ψ′ Rs) ρ′ D′ D*′ N) g g*
+    conn-hangs← : (Rs : Src) → ∀ {X} (i : X ∈ A ∷ Γ) N {b* g*} → dbd D*′ (ext ρι (∈-map⁺ AIE i)) N b* g*
+                → Σ Pos λ b → Σ Tag λ g → dbd D′ i N b g × FairAll (Ψ′ Rs) ρ′ D′ D*′ N b b* × HangFrom (FairAll (Ψ′ Rs) ρ′ D′ D*′ N) g g*
+
   -- An old hot is read as before; its rows cut the new hot alike.
   old : (Rs : Src) → ∀ {X} (j : X ∈ Γ) → HotR (there j) ρ′ (ext ρι) ρ*′ (Ψ′ Rs) D′ D*′
   old Rs j _ _ n′ q q* ad ad* al lk = out (Out.rel O) (record
@@ -223,7 +234,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
       cuts′ N x sh (there i)   N′ = Rest.cuts (Out.rest O) N x sh i N′
 
   env′ : Src → EnvR ρ′ (ext ρι) ρ*′
-  env′ Rs = envR (Ψ′ Rs) D′ D*′ hots hots-coh unended′
+  env′ Rs = envR (Ψ′ Rs) D′ D*′ hots hots-coh unended′ (conn-hangs→ Rs) (conn-hangs← Rs)
     where
       hots : ∀ {X} (i : X ∈ A ∷ Γ) → HotR i ρ′ (ext ρι) ρ*′ (Ψ′ Rs) D′ D*′
       hots (here refl) = conn-hot n s ρ uρ ρι ρ* uρ* env p p* a a* Rs

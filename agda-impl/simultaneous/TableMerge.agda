@@ -6,6 +6,7 @@
 -- nothing a lane's cut would: every lane runs and none is cut.
 module simultaneous.TableMerge where
 
+open import Data.Bool using (false)
 open import Data.List using ([_])
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ; _≤_)

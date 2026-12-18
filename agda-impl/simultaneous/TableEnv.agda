@@ -26,6 +26,7 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.List.Relation.Unary.All using (All; _∷_; lookup)
 import Data.List.Relation.Unary.All as All
 open import Data.List.Relation.Unary.Any using (here; there)
@@ -67,7 +68,7 @@ open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TableCorr using (Rel; Corr; Same)
 open import simultaneous.TableKit using (Rows; TR; Got)
-open import simultaneous.Horizon using (Tag; module Cuts)
+open import simultaneous.Horizon using (Tag; free; held; module Cuts)
 open import simultaneous.HorizonCorr using (module Inter; Btw; PB; PA; Own; OwnPut)
 open import simultaneous.HorizonTree using (BdEnv; _∷ᵇ_; bd; bdP)
 
@@ -763,6 +764,22 @@ record Out {Γ Δ A} (n : ℕ) (o : Obs Timeline Γ A) (ρ : ℕ → All Tb.List
 HotR : ∀ {Γ Δ X} → X ∈ Γ → (ρ : ℕ → All Tb.Listed Γ) → Ren Γ Δ → (ρ* : ℕ → All Tb.Listed Δ) → Maps Γ → DenOf ρ → DenOf ρ* → Set₁
 HotR i ρ ρι ρ* Ψ D D* = ∀ uρ uρ* n p p* → Admits D p → Admits D* p* → Aligned Ψ ρ p p* → Linked p p* → Out n (connected i) ρ uρ ρι ρ* uρ* Ψ D D* p p*
 
+-- A PAIR SEEN AS ANOTHER PART'S FROM EVERY SUBSCRIPTION both sides admit
+-- alike: a hot's hang and its image's, each in its source, apart from
+-- every body reading it.
+FairAll : ∀ {Γ Δ} → Maps Γ → (ρ : ℕ → All Tb.Listed Γ) {ρ* : ℕ → All Tb.Listed Δ} → DenOf ρ → DenOf ρ* → ℕ → Pos → Pos → Set₁
+FairAll Ψ ρ D D* N z z* = ∀ {q q*} → Admits D q → Admits D* q* → Aligned Ψ ρ q q* → Linked q q* → Fair Ψ ρ N q q* true z z*
+
+-- A plain held hang has a held partner, the two waiting alike.
+data HangTo (X : Pos → Pos → Set₁) : Tag → Tag → Set₁ where
+  plain-free : ∀ {g*} → HangTo X free g*
+  both-held  : ∀ {q q*} → X q q* → HangTo X (held q) (held q*)
+
+-- An elaborated held hang has a held partner.
+data HangFrom (X : Pos → Pos → Set₁) : Tag → Tag → Set₁ where
+  elab-free : ∀ {g} → HangFrom X g free
+  both-held : ∀ {q q*} → X q q* → HangFrom X (held q) (held q*)
+
 record EnvR {Γ Δ} (ρ : ℕ → All Tb.Listed Γ) (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) : Set₁ where
   constructor envR
   field
@@ -775,6 +792,13 @@ record EnvR {Γ Δ} (ρ : ℕ → All Tb.Listed Γ) (ρι : Ren Γ Δ) (ρ* : �
             → Same (Out.rel (hot i uρ uρ* n p p* a a* al lk)) (Out.rel (hot i uρ uρ* n p p* a′ a*′ al′ lk′)) N y
     -- No elaborated hot a program reads ends a lane.
     unended : ∀ N → EnvU ρι (den lw* N)
+    -- EACH HOT'S HANGS ARE ITS IMAGE'S, both ways: partners seen as
+    -- another part's from every subscription in scope, a held one's
+    -- connect too.
+    hangs→ : ∀ {X} (i : X ∈ Γ) N {b g} → dbd lw i N b g
+           → Σ Pos λ b* → Σ Tag λ g* → dbd lw* (ρι (∈-map⁺ AIE i)) N b* g* × FairAll maps ρ lw lw* N b b* × HangTo (FairAll maps ρ lw lw* N) g g*
+    hangs← : ∀ {X} (i : X ∈ Γ) N {b* g*} → dbd lw* (ρι (∈-map⁺ AIE i)) N b* g*
+           → Σ Pos λ b → Σ Tag λ g → dbd lw i N b g × FairAll maps ρ lw lw* N b b* × HangFrom (FairAll maps ρ lw lw* N) g g*
 open EnvR public
 
 -- Wherever the two are subscribed alike, each admissibly.
@@ -822,6 +846,29 @@ env-wk env h = envR (maps env) (lw env) (den-cons h) (λ i uρ uρ* n p p* a a* 
   (λ i uρ uρ* n p p* a a′ a* a*′ al al′ lk lk′ →
      hot-coh env i uρ (λ N → proj₂ (uρ* N)) n p p* a a′ (admits-wk h a*) (admits-wk h a*′) al al′ lk lk′)
   (λ N i → unended env N i)
+  (λ i N x → mv→ (hangs→ env i N x))
+  (λ i N y → mv← (hangs← env i N y))
+  where
+    fa-wk : ∀ {N z z*} → FairAll (maps env) _ (lw env) (lw* env) N z z* → FairAll (maps env) _ (lw env) (den-cons h) N z z*
+    fa-wk fa a a* al lk = fa a (admits-wk h a*) al lk
+
+    to-wk : ∀ {N g g*} → HangTo (FairAll (maps env) _ (lw env) (lw* env) N) g g* → HangTo (FairAll (maps env) _ (lw env) (den-cons h) N) g g*
+    to-wk plain-free     = plain-free
+    to-wk (both-held fa) = both-held (fa-wk fa)
+
+    from-wk : ∀ {N g g*} → HangFrom (FairAll (maps env) _ (lw env) (lw* env) N) g g* → HangFrom (FairAll (maps env) _ (lw env) (den-cons h) N) g g*
+    from-wk elab-free      = elab-free
+    from-wk (both-held fa) = both-held (fa-wk fa)
+
+    mv→ : ∀ {N b g} {B* : Pos → Tag → Set}
+        → (Σ Pos λ b* → Σ Tag λ g* → B* b* g* × FairAll (maps env) _ (lw env) (lw* env) N b b* × HangTo (FairAll (maps env) _ (lw env) (lw* env) N) g g*)
+        → Σ Pos λ b* → Σ Tag λ g* → B* b* g* × FairAll (maps env) _ (lw env) (den-cons h) N b b* × HangTo (FairAll (maps env) _ (lw env) (den-cons h) N) g g*
+    mv→ (b* , g* , y , fa , tg) = b* , g* , y , fa-wk fa , to-wk tg
+
+    mv← : ∀ {N b* g*} {B : Pos → Tag → Set}
+        → (Σ Pos λ b → Σ Tag λ g → B b g × FairAll (maps env) _ (lw env) (lw* env) N b b* × HangFrom (FairAll (maps env) _ (lw env) (lw* env) N) g g*)
+        → Σ Pos λ b → Σ Tag λ g → B b g × FairAll (maps env) _ (lw env) (den-cons h) N b b* × HangFrom (FairAll (maps env) _ (lw env) (den-cons h) N) g g*
+    mv← (b , g , x , fa , tg) = b , g , x , fa-wk fa , from-wk tg
 
 -- Two environments whose hots map alike, weakened by two records of one
 -- hot: their hots map alike.

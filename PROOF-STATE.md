@@ -28,16 +28,27 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 #### THE FLATMAP'S WATCH
 
-The elaborated flatMap's combined scan reads every hot in scope until
-the flatMap's branches are done, so it hangs at their boundaries; the
-plain flatMap hangs there too while it runs (`HorizonTree.FlatW`). Owed:
-a watched boundary is the scan's and partnered across the scope's map,
-the scan's own are the lanes' flatMap's or a watched hot's, and a row
-moves alike against either. Untried. Settled by bodies over the scope's
-`Rest.bcorr-env`, or a watched boundary the scan drops before the end.
+The combined scan reads every hot in scope until its branches are done;
+the plain flatMap hangs at those hangs while it runs. A watched pair is
+the environment's (`hangs→`, `hangs←`), cut alike by the lanes' flatMap
+through its `Rest`. Owed: the scan keeps an image's hang exactly while
+the plain flatMap runs before its partner, its own hangs are the lanes'
+flatMap's or such, and its re-emits move no row across either. Untried.
+Settled by unfolding the scan's tree, or a hang between the lanes'
+flatMap's end and the scan's `nothing`.
 
-Members: `cb-watch→`, `cb-watch←`, `cb-watch-off`, `cb-only`, `cb-moved`,
-`cb-moved-q`, `cb-putw`.
+Members: `cb-in`, `cb-unended`, `cb-only`, `cb-moved`, `cb-moved-q`, `cb-putw`.
+
+#### A HOT'S HANGS ARE ITS IMAGE'S
+
+The environment pairs each hot's hangs with its image's, each pair
+another part's from every subscription both sides admit alike
+(`FairAll`). Owed at the connect: the source's partners, fair from the
+body, and an old hot's kept fair with the new hot's rows. Untried.
+Settled by bodies over the source's `Rest.bcorr-env` and `cut-body`, or
+a hang under a subscription the body admits.
+
+Members: `conn-hangs→`, `conn-hangs←`.
 
 #### ANOTHER PART'S ROWS, PER FORMER
 
@@ -183,7 +194,7 @@ Untried: the whole flatMap's rows carry the order facts, each row a
 source or lane row imaged along its stream's map through the layers.
 Settled by its body.
 
-Members: `flatmap-order`.
+Members: `flatmap-order`, `core-order`.
 
 #### THE SWITCH
 
