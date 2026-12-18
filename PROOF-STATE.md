@@ -26,14 +26,12 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-#### ALIGNMENT ACROSS CUTS
+#### A READER'S ROW CUTS ITS HOT ALIKE
 
-`Aligned` asks a subscription to cut every hot alike at every cut, so a
-reader's shown row must be ordered against its hot's rows of other
-cuts, rows it never coexists with. Each use reads alignment at its own
-cut, but `Rel` is every cut's: a reader's `after-φ` needs alignment, and
-a merge's instants read a lane's. Settled by `Rel` indexed by the cuts
-its subscription is aligned at, or by `rd-cuts` across cuts.
+`Rel` is indexed by the cuts its subscription is aligned at, so a
+reader's shown row is owed alignment only against its hot's rows of
+its own cut. Untried: the reader's row against the source's rows of
+that cut, through the source's `cuts`. Settled by `rd-cuts`'s body.
 
 Members: `rd-cuts`.
 

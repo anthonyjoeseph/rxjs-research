@@ -68,6 +68,7 @@ f = all (λ v → P v) vs       -- P's implicit {e}: a fresh meta per element
 … hopDᵉ (inputᶜ i) …        -- inputᶜ's Γ appears only in its RESULT type
 … T (p k x) … root …        -- T forgets k; root : Path Γ lo t t leaves lo free
 … scan-st (evalTm s) …      -- existential index: no error, Agda normalises the conclusion looking for it
+… lv-of lk …                 -- LinkedOn unfolds to a ∀: its indices are never read back off lk
 ```
 ```agda
 … ∧-true b c …
@@ -76,6 +77,7 @@ f {e = e} = all (λ v → P {e = e} v) vs
 … hopDᵉ (inputᶜ {Γ = Γ} i) …
 … f {lo = 1} … root …       -- census every application with one grep; pin them together
 … scan-st {A = A} (evalTm s) …
+… lv-of {Ψ = maps env} {y = p} {y* = p*} lk …
 ```
 The meta closes over a variable instead of asking the unifier. When a meta is blamed on an
 application whose arguments look determined, look for an argument whose type variable
@@ -346,6 +348,20 @@ fold … with d
 ```
 The successor sits under the copattern it answers. This pulls opposite to the previous
 entry: drop `with` where an `acc` is matched, keep it where a guarded successor is built.
+
+## Instances
+
+### An instance typed by a projection answers goals it should not
+
+```agda
+instance o = rc-ok N xo        -- o : OkAt (LaneRec.Sl (RC N xo)) N
+… Rel.corr (lane R′) N …       -- any OkAt _ N goal: o is a candidate, ambiguity or the wrong lane
+```
+```agda
+… Rel.corr (lane (RC N xo)) N ⦃ rc-ok N xo ⦄ …
+```
+The candidate's family is a stuck projection, so it unifies with every lane's; passing it at
+the call names the lane.
 
 ## Runtime — a pattern `let` runs its right-hand side per component
 
