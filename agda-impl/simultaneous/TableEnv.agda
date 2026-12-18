@@ -625,6 +625,9 @@ HotsLive {Γ} Ψ N = ∀ {X} (i : X ∈ Γ) → live (Ψ i N)
 LinkedOn : ∀ {Γ} → Maps Γ → (ℕ → Set) → Pos → Pos → Set₁
 LinkedOn Ψ Sp y y* = ∀ N ⦃ _ : OkAt Sp N ⦄ → Linked y y* × HotsLive Ψ N
 
+lv-of : ∀ {Γ} {Ψ : Maps Γ} {Sp y y*} → LinkedOn Ψ Sp y y* → ∀ N ⦃ _ : OkAt Sp N ⦄ → HotsLive Ψ N
+lv-of lk N = proj₂ (lk N)
+
 linked-on : ∀ {Γ} {Ψ : Maps Γ} {Sp y y* z z*} → (Linked y y* → Linked z z*) → LinkedOn Ψ Sp y y* → LinkedOn Ψ Sp z z*
 linked-on g lk N = g (proj₁ (lk N)) , proj₂ (lk N)
 

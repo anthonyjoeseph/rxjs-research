@@ -38,7 +38,8 @@ open import quickcheck.Tabled using (Row; rows)
 open import quickcheck.Tabled.Exact.Base using (≟-true; any⁻; any⁺)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.TableEnv using (Ren; Tab; Admits; EnvR; lw; lw*; tab-at; tab-func; admits-at; admits-row)
+open import simultaneous.TableEnv using (Ren; Tab; Admits; EnvR; maps; lw; lw*; tab-at; tab-func; admits-at; admits-row; HotsLive)
+open import simultaneous.TableCorr using (OkAt)
 open import simultaneous.TableFlat using (module Flat; module TabRows; lastWith)
 
 -- The last pick satisfies its test, is there when a member does, is
@@ -176,8 +177,8 @@ module MergeHeld {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   ... | inj₁ eq = ix10 (⊕-injʳ (ValAt.q v) q eq)
   ... | inj₂ w  = IO.under N (ValAt.row v) xo plain-ix w (⊑-refl q)
 
-  module Held (Os : Src) (Ls : Lanes) (Lc : LanesCoh Ls) where
-    open Parts Os Ls Lc public
+  module Held {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (lv : ∀ N ⦃ _ : OkAt Sp N ⦄ → HotsLive (maps env) N) where
+    open Parts Os Ls Lc lv public
 
     -- The lane a value runs, whichever joiner runs it.
     RC : ∀ N {q a} → TR (S N) q (out a) → LaneRec N
