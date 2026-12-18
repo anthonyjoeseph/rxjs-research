@@ -57,30 +57,13 @@ open import simultaneous.TableRows using (RjRow; rejoin-inv; rejoin-in; proper-i
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TableFlat using (module TabRows)
+open TabRows using (∧-l; ∧-r; outᵇ-t; outAt-t; outAt-E)
 open import simultaneous.LaneEndSched using (tr-in; module Share)
 open import simultaneous.MergeHeld using (module MergeHeld; if-t; if-f; false-if)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; srcLane)
 
--- A conjunction's halves.
-∧-l : ∀ {a b} → a ∧ b ≡ true → a ≡ true
-∧-l {true} _ = refl
-
-∧-r : ∀ {a b} → a ∧ b ≡ true → b ≡ true
-∧-r {true} h = h
-
--- A row tested a value is one.
-outᵇ-t : ∀ {X : Set} {e : Ev X} → TabRows.outᵇ e ≡ true → Σ X λ a → e ≡ out a
-outᵇ-t {e = out a} _ = a , refl
-outᵇ-t {e = skip}  ()
-outᵇ-t {e = end}   ()
-outᵇ-t {e = pin _} ()
-
--- A table holds a value at a row exactly when it lists one there.
-outAt-t : ∀ {X : Set} {m : Maybe (Tb.Listed X)} {y x} → TR m y (out x) → TabRows.outAt m y ≡ true
-outAt-t {y = y} (Lx , refl , r) =
-  any⁺ {p = λ r′ → does (proj₁ r′ ≟ᵖ y) ∧ TabRows.outᵇ (proj₂ r′)} r (cong (_∧ true) (dec-true (y ≟ᵖ y) refl))
-
+-- A table tests no value where it lists none.
 outAt-f : ∀ {X : Set} {m : Maybe (Tb.Listed X)} {y e} → (∀ {e′} → TR m y e′ → e′ ≡ e) → (∀ {a} → ¬ e ≡ out a)
         → TabRows.outAt m y ≡ false
 outAt-f {m = nothing} _ _ = refl
@@ -88,14 +71,6 @@ outAt-f {m = just Lx} {y} fn ne = false-if λ h →
   let ((k , e′) , rm , hr) = any⁻ {p = λ r′ → does (proj₁ r′ ≟ᵖ y) ∧ TabRows.outᵇ (proj₂ r′)} {rows Lx} h
       (a , ea) = outᵇ-t (∧-r {does (k ≟ᵖ y)} hr)
   in ne (trans (sym (fn (Lx , refl , subst (λ z → (z , e′) ∈ rows Lx) (≟-true (∧-l hr)) rm))) ea)
-
--- A table testing a value at a row lists one there.
-outAt-E : ∀ {X : Set} (m : Maybe (Tb.Listed X)) {y} → TabRows.outAt m y ≡ true → Σ X λ x → TR m y (out x)
-outAt-E nothing ()
-outAt-E (just Lx) {y} h =
-  let ((k , e′) , rm , hr) = any⁻ {p = λ r′ → does (proj₁ r′ ≟ᵖ y) ∧ TabRows.outᵇ (proj₂ r′)} {rows Lx} h
-      (a , ea) = outᵇ-t (∧-r {does (k ≟ᵖ y)} hr)
-  in a , Lx , refl , subst (λ z → (y , z) ∈ rows Lx) ea (subst (λ z → (z , e′) ∈ rows Lx) (≟-true (∧-l hr)) rm)
 
 -- Two tables alike at a row test a value there alike.
 out-agree : ∀ {X : Set} (m m′ : Maybe (Tb.Listed X)) {y} → (∀ {e} → TR m y e → TR m′ y e) → (∀ {e} → TR m′ y e → TR m y e)
