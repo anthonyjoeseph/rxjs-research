@@ -25,20 +25,22 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (does; ¬_)
 
 open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
-open import denotation.Position using (Pos; _≟ᵖ_; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline)
+open import denotation.Position using (Pos; _≟ᵖ_; root; ix; sub; last; _⊕_)
+open import denotation.Events using (Timeline; fresh)
+open import simultaneous.SObs using (lone; module Elaborate)
 open import denotation.EmissionSet using (end; pin; _≼_)
 import quickcheck.Tabled as Tb
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableCorr using (Same; module Same; same; Rel)
+open import simultaneous.TableCorr using (OkAt; Same; module Same; same; Rel)
 open import simultaneous.TableKit using (TR)
 open import denotation.Up using (up)
-open import simultaneous.TableEnv using (Ren; Tab; _⊕ˡ_; Aligned; Linked; EnvR; maps; lw; lw*; Admits; Out; HotD; den-cons)
+open import simultaneous.TableEnv using (Ren; Tab; _⊕ˡ_; Aligned; LinkedOn; lv-of; HotsLive; EnvR; maps; lw; lw*; Admits; Out; HotD; den-cons)
 open import simultaneous.LaneEndSched using (laneX; readerR)
-open import simultaneous.TableFlat using (module Flat; module Vals; module TabRows; if-≡; lastWith)
+open import simultaneous.TableFlat using (module Flat; module Elab; module Vals; module TabRows; if-≡; lastWith)
 open import simultaneous.TableJoin using (module Joiners; module Runs)
 
 open TabRows using (endAt; rowAt; endsAt)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (laneˢ; laneSrc)
 
 ----------------------------------------------------------------------
 -- Lists related element by element
@@ -70,6 +72,14 @@ endsAt-≡ {m = m} refl c with endsAt m c
 ... | just _  = just tt
 ... | nothing = nothing
 
+-- Two picks of a subscription off alike tables at alike rows, falling
+-- back alike, pick alike, however each admits it.
+pick-x : ∀ {X : Set} {Ad Ad′ : Pos → Set} {m m′ : Maybe (Tb.Listed X)} {l l′} → m ≡ m′ → l ≡ l′
+       → ∀ {b b′ g g′} {ad : ∀ {k e} → TR m k e → Ad (k ⊕ [ ix 1 ])} {ad′ : ∀ {k e} → TR m′ k e → Ad′ (k ⊕ [ ix 1 ])} {d : Σ Pos Ad} {d′ : Σ Pos Ad′}
+       → b ≡ b′ → proj₁ d ≡ proj₁ d′ → proj₁ (Elab.pickAt m l b g ad d) ≡ proj₁ (Elab.pickAt m′ l′ b′ g′ ad′ d′)
+pick-x refl refl {true}  refl _ = refl
+pick-x refl refl {false} refl e = e
+
 ----------------------------------------------------------------------
 -- Two environments
 
@@ -89,13 +99,14 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                     (ad : Admits (lw E) q) (ad′ : Admits (lw E′) q)
                     (ad* : Admits (den-cons h₁) q*)
                     (ad*′ : Admits (den-cons h₁′) q*)
-                    (al : Aligned (maps E) ρ q q*) (al′ : Aligned (maps E′) ρ q q*) (lk lk′ : Linked q q*) N y
+                    {Sp Sp′} (al : Aligned (maps E) ρ Sp q q*) (al′ : Aligned (maps E′) ρ Sp′ q q*) (lk : LinkedOn (maps E) Sp q q*) (lk′ : LinkedOn (maps E′) Sp′ q q*) N y
                 → Same (Out.rel (Ls b t₁ t₂ t₃ t₄ u h₄ h₃ h₂ h₁ q q* ad ad* al lk)) (Out.rel (Ls′ b t₁ t₂ t₃ t₄ u h₄′ h₃′ h₂′ h₁′ q q* ad′ ad*′ al′ lk′)) N y
 
-  module _ (Os : X.Src) (Os′ : X′.Src) (Ls : X.Lanes) (Ls′ : X′.Lanes) (Lc : X.LanesCoh Ls) (Lc′ : X′.LanesCoh Ls′)
-           (os≡ : ∀ N y → Same (Out.rel Os) (Out.rel Os′) N y) (ls≡ : LanesX Ls Ls′) where
-    module P  = X.Parts Os Ls Lc
-    module P′ = X′.Parts Os′ Ls′ Lc′
+  module On {Sp Sp′} (Os : X.Src Sp) (Os′ : X′.Src Sp′) (Ls : X.Lanes) (Ls′ : X′.Lanes) (Lc : X.LanesCoh Ls) (Lc′ : X′.LanesCoh Ls′)
+           (os≡ : ∀ N y → Same (Out.rel Os) (Out.rel Os′) N y) (ls≡ : LanesX Ls Ls′)
+           (lv : ∀ N ⦃ _ : OkAt Sp N ⦄ → HotsLive (maps E) N) (lv′ : ∀ N ⦃ _ : OkAt Sp′ N ⦄ → HotsLive (maps E′) N) where
+    module P  = X.Parts Os Ls Lc lv
+    module P′ = X′.Parts Os′ Ls′ Lc′ lv′
 
     -- TWO ENVIRONMENTS' RECORDS OF ONE LANE: one value, one pair of
     -- subscriptions, one map, late alike.
@@ -122,25 +133,27 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- two environments.
     lane-x : ∀ {b q st st′} → st ≡ st′ → (ad* : Admits X.Dc st) (ad*′ : Admits X′.Dc st′)
            → (ad : Admits (lw E) q) (ad′ : Admits (lw E′) q)
-           → (al : Aligned (maps E) ρ q (laneX st)) (al′ : Aligned (maps E′) ρ q (laneX st′))
-           → (lk : Linked q (laneX st)) (lk′ : Linked q (laneX st′)) → ∀ N y
+           → ∀ {Sl Sl′} (al : Aligned (maps E) ρ Sl q (laneX st)) (al′ : Aligned (maps E′) ρ Sl′ q (laneX st′))
+           → (lk : LinkedOn (maps E) Sl q (laneX st)) (lk′ : LinkedOn (maps E′) Sl′ q (laneX st′)) → ∀ N y
            → Same (Out.rel (Ls b (P.trig st) X.cl-tab X.sh-tab X.tt-tab (P.utrig st) X.ttD X.shD X.clD (P.trigD st ad*)
                                 q (laneX st) ad (P.laneAdm st ad*) al lk))
                   (Out.rel (Ls′ b (P′.trig st′) X′.cl-tab X′.sh-tab X′.tt-tab (P′.utrig st′) X′.ttD X′.shD X′.clD (P′.trigD st′ ad*′)
                                 q (laneX st′) ad′ (P′.laneAdm st′ ad*′) al′ lk′)) N y
-    lane-x {b} {q} {st} refl ad* ad*′ ad ad′ al al′ lk lk′ =
+    lane-x {b} {q} {st} refl ad* ad*′ ad ad′ {Sl} {Sl′} al al′ lk lk′ =
       ls≡ b (P.trig st) X.cl-tab X.sh-tab X.tt-tab (P.utrig st) X.ttD X′.ttD X.shD X′.shD X.clD X′.clD (P.trigD st ad*) (P′.trigD st ad*′)
-          q (laneX st) ad ad′ (P.laneAdm st ad*) (P′.laneAdm st ad*′) al al′ lk lk′
+          q (laneX st) ad ad′ (P.laneAdm st ad*) (P′.laneAdm st ad*′) {Sl} {Sl′} al al′ lk lk′
 
     -- A value's two lanes.
     valRec-x : ∀ {N} v → LaneX (P.valRec N v) (P′.valRec N v)
     valRec-x {N} v@(valAt q b x) = record { a≡ = refl ; st≡ = refl ; stE≡ = st≡ ; φ≡ = λ y → Same.φ≡ (lx y) ; late→ = λ y → Same.nl→ (lx y) ; put→ = λ y → Same.put→ (lx y) }
       where
         st≡ : P.st* N q ≡ P′.st* N q
-        st≡ = cong (λ u → (u ⊕ˡ (sub X.c₁ ∷ ix 1 ∷ ix 0 ∷ [])) ⊕ [ ix 1 ]) (Same.φ≡ (os≡ N q))
+        v≡ : P.val* N q ≡ P′.val* N q
+        v≡ = cong (_⊕ˡ (sub X.c₁ ∷ ix 1 ∷ ix 0 ∷ [])) (Same.φ≡ (os≡ N q))
+        st≡ = pick-x refl v≡ (cong (TabRows.outAt (X.EachT N)) v≡) refl
         lx : ∀ y → Same (Out.rel (P.LaneRec.lane (P.valRec N v))) (Out.rel (P′.LaneRec.lane (P′.valRec N v))) N y
-        lx = lane-x {b} {q ⊕ [ ix 1 ]} {P.st* N q} {P′.st* N q} st≡ (P.valAd* N x) (P′.valAd* N x) (P.valAd N x) (P′.valAd N x)
-                (P.valAlX N x) (P′.valAlX N x) (P.valLkX N x) (P′.valLkX N x) N
+        lx = lane-x {b} {q ⊕ [ ix 1 ]} {P.st* N q} {P′.st* N q} st≡ (P.stAd* N q) (P′.stAd* N q) (P.valAd N x) (P′.valAd N x)
+                (P.valAlX N q) (P′.valAlX N q) (P.valLkX N q) (P′.valLkX N q) N
 
     -- A queued value's two lanes, after two records of the lane it
     -- waited on.
@@ -149,10 +162,12 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     queuedRec-x {N} {R} {R′} {c} x cx cx′ b = record { a≡ = refl ; st≡ = refl ; stE≡ = st≡ ; φ≡ = λ y → Same.φ≡ (lx y) ; late→ = λ y → Same.nl→ (lx y) ; put→ = λ y → Same.put→ (lx y) }
       where
         st≡ : P.qSt R c ≡ P′.qSt R′ c
-        st≡ = cong (_⊕ [ ix 1 ]) (end-x x c)
+        t≡ : P.ETab R N ≡ P′.ETab R′ N
+        t≡ = cong₂ (λ a u → Tab n (laneˢ (λ k c′ → laneSrc X.ρι⁴ (f a) k c′)) X.ρ*c u N) (LaneX.a≡ x) (LaneX.stE≡ x)
+        st≡ = pick-x t≡ (end-x x c) (cong₂ endAt t≡ (end-x x c)) refl
         lx : ∀ y → Same (Out.rel (P.LaneRec.lane (P.queuedRec N R cx b))) (Out.rel (P′.LaneRec.lane (P′.queuedRec N R′ cx′ b))) N y
-        lx = lane-x {b} {c ⊕ [ ix 1 ]} {P.qSt R c} {P′.qSt R′ c} st≡ (P.qAd* R cx) (P′.qAd* R′ cx′) (P.qAd R cx) (P′.qAd R′ cx′)
-                        (P.qAlX R cx) (P′.qAlX R′ cx′) (P.qLkX R cx) (P′.qLkX R′ cx′) N
+        lx = lane-x {b} {c ⊕ [ ix 1 ]} {P.qSt R c} {P′.qSt R′ c} st≡ (P.qAd* R c) (P′.qAd* R′ c) (P.qAd R cx) (P′.qAd R′ cx′)
+                        (P.qAlX R c) (P′.qAlX R′ c) (P.qLkX R c) (P′.qLkX R′ c) N
 
     -- A lane's placement, alike.
     lput-x : ∀ {N y l} {R : P.LaneRec N} {R′ : P′.LaneRec N} → LaneX R R′ → P.lPut R y l → P′.lPut R′ y l
@@ -243,9 +258,9 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     map-x N []       = []
     map-x N (v ∷ vs) = valRec-x v ∷ map-x N vs
 
-    module _ (k : ℕ) (al : Aligned (maps E) ρ p p*) (al′ : Aligned (maps E′) ρ p p*) (lk lk′ : Linked p p*) where
-      module CT  = Joiners.Joins.ConcatTab n f s ρ uρ ρι ρ* uρ* E  p p* a  a*  Os  Ls  Lc  k al  lk
-      module CT′ = Joiners.Joins.ConcatTab n f s ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ Os′ Ls′ Lc′ k al′ lk′
+    module _ (k : ℕ) (al : Aligned (maps E) ρ Sp p p*) (al′ : Aligned (maps E′) ρ Sp′ p p*) (lk : LinkedOn (maps E) Sp p p*) (lk′ : LinkedOn (maps E′) Sp′ p p*) where
+      module CT  = Joiners.Joins.ConcatTab n f s ρ uρ ρι ρ* uρ* E  p p* a  a*  Os  Ls  Lc  al  lk  k
+      module CT′ = Joiners.Joins.ConcatTab n f s ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ Os′ Ls′ Lc′ al′ lk′ k
 
       -- The bounded merge's lanes, level by level, alike.
       recs-x : ∀ N es {acc acc′} → LanesX′ acc acc′ → LanesX′ (CT.recs N es acc) (CT′.recs N es acc′)
@@ -276,32 +291,42 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     valLanes′ N = L.map (P′.valRec N) (valsAt N)
 
     -- Each joiner's map and late rows are its subscriptions'.
-    merge-coh : ∀ (al : Aligned (maps E) ρ p p*) (al′ : Aligned (maps E′) ρ p p*) (lk lk′ : Linked p p*) N y
+    merge-coh : ∀ (al : Aligned (maps E) ρ Sp p p*) (al′ : Aligned (maps E′) ρ Sp′ p p*) (lk : LinkedOn (maps E) Sp p p*) (lk′ : LinkedOn (maps E′) Sp′ p p*) N y
                 → Same (Joiners.flat-core n f s ρ uρ ρι ρ* uρ* E  p p* a  a*  (mergeᶠ nothing) Os  Ls  Lc  al  lk)
                        (Joiners.flat-core n f s ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ (mergeᶠ nothing) Os′ Ls′ Lc′ al′ lk′) N y
     merge-coh al al′ lk lk′ N y =
       same (tabs-x (mergeᶠ nothing) valLanes valLanes′ (map-x N (valsAt N)) y) (tabs-late-x (mergeᶠ nothing) valLanes valLanes′ (map-x N (valsAt N)) y)
            (tabs-put-x (mergeᶠ nothing) valLanes valLanes′ (map-x N (valsAt N)) y)
 
-    switch-coh : ∀ (al : Aligned (maps E) ρ p p*) (al′ : Aligned (maps E′) ρ p p*) (lk lk′ : Linked p p*) N y
+    switch-coh : ∀ (al : Aligned (maps E) ρ Sp p p*) (al′ : Aligned (maps E′) ρ Sp′ p p*) (lk : LinkedOn (maps E) Sp p p*) (lk′ : LinkedOn (maps E′) Sp′ p p*) N y
                 → Same (Joiners.flat-core n f s ρ uρ ρι ρ* uρ* E  p p* a  a*  switchᶠ Os  Ls  Lc  al  lk)
                        (Joiners.flat-core n f s ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ switchᶠ Os′ Ls′ Lc′ al′ lk′) N y
     switch-coh al al′ lk lk′ N y =
       same (tabs-x switchᶠ valLanes valLanes′ (map-x N (valsAt N)) y) (tabs-late-x switchᶠ valLanes valLanes′ (map-x N (valsAt N)) y)
            (tabs-put-x switchᶠ valLanes valLanes′ (map-x N (valsAt N)) y)
 
-    exhaust-coh : ∀ (al : Aligned (maps E) ρ p p*) (al′ : Aligned (maps E′) ρ p p*) (lk lk′ : Linked p p*) N y
+    exhaust-coh : ∀ (al : Aligned (maps E) ρ Sp p p*) (al′ : Aligned (maps E′) ρ Sp′ p p*) (lk : LinkedOn (maps E) Sp p p*) (lk′ : LinkedOn (maps E′) Sp′ p p*) N y
                 → Same (Joiners.flat-core n f s ρ uρ ρι ρ* uρ* E  p p* a  a*  exhaustᶠ Os  Ls  Lc  al  lk)
                        (Joiners.flat-core n f s ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ exhaustᶠ Os′ Ls′ Lc′ al′ lk′) N y
     exhaust-coh al al′ lk lk′ N y =
       same (tabs-x exhaustᶠ valLanes valLanes′ (map-x N (valsAt N)) y) (tabs-late-x exhaustᶠ valLanes valLanes′ (map-x N (valsAt N)) y)
            (tabs-put-x exhaustᶠ valLanes valLanes′ (map-x N (valsAt N)) y)
 
-    -- THE JOINERS' MAP AND LATE ROWS ARE THE SUBSCRIPTIONS'.
-    joiners-coh : ∀ op (al : Aligned (maps E) ρ p p*) (al′ : Aligned (maps E′) ρ p p*) (lk lk′ : Linked p p*) N y
+    -- Each joiner's, at the hots' liveness its lanes read.
+    joiners-coh′ : ∀ op (al : Aligned (maps E) ρ Sp p p*) (al′ : Aligned (maps E′) ρ Sp′ p p*) (lk : LinkedOn (maps E) Sp p p*) (lk′ : LinkedOn (maps E′) Sp′ p p*) N y
                 → Same (Joiners.flat-core n f s ρ uρ ρι ρ* uρ* E  p p* a  a*  op Os  Ls  Lc  al  lk)
                        (Joiners.flat-core n f s ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ op Os′ Ls′ Lc′ al′ lk′) N y
-    joiners-coh (mergeᶠ nothing) = merge-coh
-    joiners-coh (mergeᶠ (just k)) = concat-x k
-    joiners-coh switchᶠ = switch-coh
-    joiners-coh exhaustᶠ = exhaust-coh
+    joiners-coh′ (mergeᶠ nothing) = merge-coh
+    joiners-coh′ (mergeᶠ (just k)) = concat-x k
+    joiners-coh′ switchᶠ = switch-coh
+    joiners-coh′ exhaustᶠ = exhaust-coh
+
+    -- THE JOINERS' MAP AND LATE ROWS ARE THE SUBSCRIPTIONS', their hots
+    -- live where each source's are.
+  joiners-coh : ∀ {Sp Sp′} (Os : X.Src Sp) (Os′ : X′.Src Sp′) (Ls : X.Lanes) (Ls′ : X′.Lanes) (Lc : X.LanesCoh Ls) (Lc′ : X′.LanesCoh Ls′)
+              → (∀ N y → Same (Out.rel Os) (Out.rel Os′) N y) → LanesX Ls Ls′
+              → ∀ op (al : Aligned (maps E) ρ Sp p p*) (al′ : Aligned (maps E′) ρ Sp′ p p*) (lk : LinkedOn (maps E) Sp p p*) (lk′ : LinkedOn (maps E′) Sp′ p p*) N y
+              → Same (Joiners.flat-core n f s ρ uρ ρι ρ* uρ* E  p p* a  a*  op Os  Ls  Lc  al  lk)
+                     (Joiners.flat-core n f s ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ op Os′ Ls′ Lc′ al′ lk′) N y
+  joiners-coh Os Os′ Ls Ls′ Lc Lc′ os≡ ls≡ op al al′ lk lk′ =
+    On.joiners-coh′ Os Os′ Ls Ls′ Lc Lc′ os≡ ls≡ (lv-of {Ψ = maps E} {y = p} {y* = p*} lk) (lv-of {Ψ = maps E′} {y = p} {y* = p*} lk′) op al al′ lk lk′
