@@ -111,8 +111,8 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- The joiners
 
   module Joins {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) where
-    open Parts Os Ls Lc (lv-of lk)
-    open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of lk) using (lane-corr)
+    open Parts Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
+    open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr)
 
     ----------------------------------------------------------------------
     -- THE BOUNDED MERGE: a value's lane subscribed under its row when

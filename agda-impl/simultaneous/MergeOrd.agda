@@ -60,7 +60,7 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                (J : Joiners.Joiner Os Ls Lc al lk) where
     open Joiners Os Ls Lc al lk
     open Joins J
-    open LC.Over Os Ls Lc (lv-of lk) using (lane-corr; lane-pin-fair)
+    open LC.Over Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr; lane-pin-fair)
     open PartsBy Os Ls Lc al lk J public
 
     module Fields (done-src : ∀ N {c} → oM N c end → MJ.J.Done N c ⇔ MJ*.J.Done N (srcφ N c))

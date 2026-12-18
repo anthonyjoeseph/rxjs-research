@@ -184,6 +184,10 @@ module MergeHeld {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     RC : ∀ N {q a} → TR (S N) q (out a) → LaneRec N
     RC N {q} {a} xo = valRec N (valAt q a (proj₁ (mg-valAt N xo)))
 
+    -- A value's lane is related where the source is.
+    rc-ok : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : TR (S N) q (out a)) → OkAt (LaneRec.Sl (RC N xo)) N
+    rc-ok N xo = LaneRec.ok (RC N xo)
+
     -- A JOINER'S TABLE OVER ITS LANES, whatever lanes it lists: no lane
     -- holds an outer row or a value's marker, or ends just above one, and
     -- a lane row of a value it runs (`Hd`) is held by that value's lane.

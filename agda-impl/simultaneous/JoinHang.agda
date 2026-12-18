@@ -161,8 +161,8 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- A JOINER'S PARTS' PAIRS, and what the joiner owes besides.
   module Base {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
               (J : MCo.Joiners.Joiner Os Ls Lc al lk) where
-      open Parts Os Ls Lc (lv-of lk) public
-      module LB = LBo.Over Os Ls Lc (lv-of lk)
+      open Parts Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) public
+      module LB = LBo.Over Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
       module MJs = MCo.Joiners Os Ls Lc al lk
       module MJn = MJs.Joins J
 

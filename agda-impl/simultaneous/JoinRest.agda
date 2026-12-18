@@ -584,8 +584,8 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- lane's put on its end's image is read where `laneˢ` shows the end,
     -- under the end's reader, never one label down (`lPut`).
 
-    module LCo = MCo.LC.Over Os Ls Lc (lv-of lk)
-    module EA = MCo.Each Os Ls Lc (lv-of lk)
+    module LCo = MCo.LC.Over Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
+    module EA = MCo.Each Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
 
     -- A source put against a later outer row, split on the source's own.
     spa-sp : ∀ N {k l′ b′ e₀′ zs′ zs*′} → oM N k skip → RO.Put N k l′ → oM N b′ e₀′ → Unpinned e₀′ → ¬ RO.Late N b′
