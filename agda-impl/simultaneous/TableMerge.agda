@@ -53,10 +53,10 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       done*-agree {N} {N′} {z} le cl = to , from
         where
           oa : AgreeTo z (oM* N) (oM* N′)
-          oa = Cuts.Bounded.fwd (tree-bounded n eachS ρ*c uρ*c Dc c₁ ad₁) {N} {z} (λ b₀ → cl (outerB b₀)) le
+          oa = Cuts.Bounded.fwd (tree-bounded false n eachS ρ*c uρ*c Dc c₁ ad₁) {N} {z} (λ b₀ → cl (outerB b₀)) le
 
           la : ∀ {q* a*} → oM* N q* (out a*) → AgreeTo z (LM* a* (q* ⊕ [ ix 1 ]) N) (LM* a* (q* ⊕ [ ix 1 ]) N′)
-          la {q*} {a*} x* = Cuts.Bounded.fwd (tree-bounded n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a*) k′ c′)) ρ*c uρ*c Dc (q* ⊕ [ ix 1 ]) (admits-row n eachS uρ*c Dc ad₁ x*))
+          la {q*} {a*} x* = Cuts.Bounded.fwd (tree-bounded false n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a*) k′ c′)) ρ*c uρ*c Dc (q* ⊕ [ ix 1 ]) (admits-row n eachS uρ*c Dc ad₁ x*))
                   {N} {z} (λ b₀ → cl (mg-laneB* x* b₀)) le
 
           to : MJ*.J.Done N z → MJ*.J.Done N′ z

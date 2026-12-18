@@ -36,7 +36,7 @@ open import denotation.Laws.BoundedInv using (first-child)
 open import simultaneous.TakeCut using (inst-⊕)
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≼-trans; ≼-≺-≺; ≼-refl; ≺→≼; AgreeTo; upto; ≼-or-≻; ≺-≼-≺; ≺-irrefl; ≼-split; ticks)
 open import simultaneous.Horizon using (Tag; free; held; module Cuts; past-child)
-open import simultaneous.HorizonTree using (Cut; bd)
+open import simultaneous.HorizonTree using (Cut; bd; bdP)
 open import simultaneous.HorizonJoin using (module MergeJ; module JoinJ; module JoinBd)
 open JoinBd using (outerB; laneB; laneH)
 open import simultaneous.HorizonJoinPair using (module JoinPair)
@@ -190,11 +190,11 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       -- its pair is `JoinPair`'s over the parts' pairs at the tree's
       -- boundaries, restricted to the rows the listing shows.
       BdoM BdoM* : ℕ → Pos → Tag → Set
-      BdoM  N = bd n s ρ uρ (dbd (lw env)) p N
+      BdoM  N = bdP n s ρ uρ (dbd (lw env)) p N
       BdoM* N = bd n eachS ρ*c uρ*c (dbd Dc) c₁ N
 
       BdLM BdLM* : ℕ → Pos → A → Pos → Tag → Set
-      BdLM  N q a = bd n (f a) ρ uρ (dbd (lw env)) (q ⊕ [ ix 1 ]) N
+      BdLM  N q a = bdP n (f a) ρ uρ (dbd (lw env)) (q ⊕ [ ix 1 ]) N
       BdLM* N q a = bd n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c uρ*c (dbd Dc) (q ⊕ [ ix 1 ]) N
 
       -- THE OUTER'S MAP: a value at its elaborated value, `each`'s row
@@ -290,7 +290,7 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       -- An image of the source's values lies over no mark of its
       -- elaborated boundaries.
-      module TBs = Cuts.Bounded (tree-bounded n s* ρ*s uρ*s Ds sp* adS)
+      module TBs = Cuts.Bounded (tree-bounded false n s* ρ*s uρ*s Ds sp* adS)
 
       src-off* : ∀ N {z* y e} → Mark (BdS* N) z* → Cut n s* ρ*s sp* N y e → ¬ y ⊑ z*
       src-off* N (_ , _ , bd , inj₁ refl) y = TBs.gap bd y
@@ -686,8 +686,8 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           (λ b₀ → mg-gap (outerB b₀)) (λ b₀ → mg-gap* (outerB b₀)) (λ b₀ → mg-held (outerB b₀)) (λ b₀ → mg-held* (outerB b₀))
           (λ x b₀ → mg-gap (mg-laneB x b₀)) (λ x b₀ → mg-gap* (mg-laneB* x b₀))
           (λ x b₀ → mg-held (laneH x tt b₀ (λ ()))) (λ x b₀ → mg-held* (laneH x tt b₀ (λ ())))
-          (λ {q} {a} x b₀ → Cuts.Bounded.held-in (tree-bounded n (f a) ρ uρ (lw env) (q ⊕ [ ix 1 ]) (admits-row n s uρ (lw env) ad x)) b₀)
-          (λ {q} {a} x b₀ → Cuts.Bounded.held-in (tree-bounded n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c uρ*c Dc (q ⊕ [ ix 1 ]) (admits-row n eachS uρ*c Dc ad₁ x)) b₀)
+          (λ {q} {a} x b₀ → Cuts.Bounded.held-in (tree-bounded true n (f a) ρ uρ (lw env) (q ⊕ [ ix 1 ]) (admits-row n s uρ (lw env) ad x)) b₀)
+          (λ {q} {a} x b₀ → Cuts.Bounded.held-in (tree-bounded false n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c uρ*c Dc (q ⊕ [ ix 1 ]) (admits-row n eachS uρ*c Dc ad₁ x)) b₀)
           (cut→ N) (cut← N) (λ {q} {k} {k′} c lt → off-up N c (≺→≼ {k} {k′} lt)) (off*-up N)
           (mg-outer-lane N) (mg-outer-lane-put N) (mg-outer-lane-put← N) (mg-lane-outer N) (mg-lane-outer-put N) (mg-lane-outer-put← N)
           (mg-lane-lane N) (mg-lane-lane-put N) (mg-lane-lane-put← N)))

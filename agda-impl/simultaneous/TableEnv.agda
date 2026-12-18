@@ -69,7 +69,7 @@ open import simultaneous.TableCorr using (Rel; Corr; Same)
 open import simultaneous.TableKit using (Rows; TR; Got)
 open import simultaneous.Horizon using (Tag; module Cuts)
 open import simultaneous.HorizonCorr using (module Inter; Btw; PB; PA; Own; OwnPut)
-open import simultaneous.HorizonTree using (BdEnv; _∷ᵇ_; bd)
+open import simultaneous.HorizonTree using (BdEnv; _∷ᵇ_; bd; bdP)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate)
 
@@ -755,7 +755,7 @@ record Out {Γ Δ A} (n : ℕ) (o : Obs Timeline Γ A) (ρ : ℕ → All Tb.List
   field
     rel  : Rel (Tab n o ρ p) (Tab* n ρι o ρ* p*) p p*
     rest : Rest Ψ ρ rel
-    bd-pin  : SameBd (Rel.Bd rel) (bd n o ρ uρ (dbd D) p)
+    bd-pin  : SameBd (Rel.Bd rel) (bdP n o ρ uρ (dbd D) p)
     bd-pin* : SameBd (Rel.Bd* rel) (bd n (elab ρι o) ρ* uρ* (dbd D*) p*)
 
 -- A hot in scope: its two readers' record wherever they are subscribed

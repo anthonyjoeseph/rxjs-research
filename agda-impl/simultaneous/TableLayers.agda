@@ -138,7 +138,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     cb-bd* = bd n (inner op) ρ*c uρ*c (dbd Dc) c₂
 
     cb-bounded* : Cuts.Bounded (λ N → TR (Q′ N)) cb-bd*
-    cb-bounded* = tree-bounded n (inner op) ρ*c uρ*c Dc c₂ ad₂
+    cb-bounded* = tree-bounded false n (inner op) ρ*c uρ*c Dc c₂ ad₂
 
     postulate
       cb-keeps    : ∀ N {b b* g g*} → Rel.Bd R N b g → Rel.Bd* R N b* g* → Btw (Own (TR (P′ N)) (Late′ N)) (Rel.φ R N) b b* → cb-bd* N b* g*
@@ -221,7 +221,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     cz-bd* = bd n (body op) ρ*h uρ*h (dbd Dh) c₃
 
     cz-bounded* : Cuts.Bounded (λ N → TR (Q′ N)) cz-bd*
-    cz-bounded* = tree-bounded n (body op) ρ*h uρ*h Dh c₃ ad₃
+    cz-bounded* = tree-bounded false n (body op) ρ*h uρ*h Dh c₃ ad₃
 
     postulate
       cz-keeps    : ∀ N {b b* g g*} → Rel.Bd R N b g → Rel.Bd* R N b* g* → Btw (Own (TR (P′ N)) (Late′ N)) (Rel.φ R N) b b* → cz-bd* N b* g*
@@ -322,7 +322,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     sr-bd* = bd n (elab ρι (flatMap op f s)) ρ* uρ* (dbd (lw* env)) p*
 
     sr-bounded* : Cuts.Bounded (λ N → TR (Q′ N)) sr-bd*
-    sr-bounded* = tree-bounded n (elab _ (flatMap op f s)) ρ* uρ* (lw* env) p* ad*
+    sr-bounded* = tree-bounded false n (elab _ (flatMap op f s)) ρ* uρ* (lw* env) p* ad*
 
     postulate
       sr-bcorr    : ∀ N → Inter.BCorr (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (Rel.Bd R N) (sr-bd* N)

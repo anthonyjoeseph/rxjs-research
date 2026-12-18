@@ -157,12 +157,12 @@ module LaneBd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       out-S : ∀ {N b g} → ElabBd N b g → S′ ⊑ b → ⊥
       out-S {N} y le =
         [ (λ own → ≺-absurd {laneX st} {_} (world-after (Placing.Own.world own) (Placing.Own.real own)) (in-S le))
-        , [ (λ ()) , (λ env → env-lead ρ*c uρ*c Dc adm* env vS le) ]′ ]′
-        (tree-placed n (elab ρι⁴ (f a)) (λ N″ → trig st N″ ∷ ρ*c N″) (utrig st) D′ (laneX st) (laneAdm st adm*) (unpin y))
+        , [ (λ ()) , (λ env → env-lead Dc adm* env vS le) ]′ ]′
+        (tree-placed false n (elab ρι⁴ (f a)) (λ N″ → trig st N″ ∷ ρ*c N″) (utrig st) D′ (laneX st) (laneAdm st adm*) (unpin y))
 
       -- The elaborated lane's boundaries hold before its ends.
       elab-ends : ∀ {N b g e} → ElabBd N b g → ElabTab N e end → hold g b ≼ e
-      elab-ends y = tree-ends n (elab ρι⁴ (f a)) (λ N″ → trig st N″ ∷ ρ*c N″) (utrig st) D′ (laneX st) (laneAdm st adm*) (unpin y)
+      elab-ends y = tree-ends false n (elab ρι⁴ (f a)) (λ N″ → trig st N″ ∷ ρ*c N″) (utrig st) D′ (laneX st) (laneAdm st adm*) (unpin y)
 
       nT : ∀ {v} → (T v → ⊥) → T (not v)
       nT {true}  h = h tt

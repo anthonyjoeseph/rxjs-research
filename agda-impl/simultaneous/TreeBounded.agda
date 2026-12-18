@@ -69,9 +69,9 @@ open import simultaneous.TableRows using (part-≺)
 open import simultaneous.TableEnv using (_⊕ˡ_; admits-ix; Ren; HotD; hotD; hev; hin; hbd; DenOf; den; den-ex; tab-at; den-ok; dbd; dsettles; HotsAll; w-mono; w-mono⁼; ok-mono; transfer; scope-lead; reader-lead; each; each-at; inside-by; inside-at; dnest; dH; dlo; dends;
   Admits; admits-at; admits-step; admits-row; den-cons; tab-func; tab-flat; tab-inv; pin-ok; after-ok; pin-after-ok)
 open import simultaneous.SpinKit using (sp→)
-open import simultaneous.Horizon using (Tag; held; past-child; under-child; module Cuts; module SpinB; module TakeB; module ConnB; module ConnBd; module RejoinB; const-bounded;
+open import simultaneous.Horizon using (Tag; held; hold; past-child; under-child; module Cuts; module SpinB; module TakeB; module ConnB; module ConnBd; module RejoinB; const-bounded;
   bounded-≃)
-open import simultaneous.HorizonTree using (Cut; BdEnv; bodyρ; bodyU; bdM; EnvB; flat-bd; module FlatW)
+open import simultaneous.HorizonTree using (Cut; BdEnv; bodyρ; bodyU; bdM; join-bd; EnvB; flat-bd; module FlatW)
 open import simultaneous.Placed using (module Placing)
 open import simultaneous.ListTR using (tr-at; ent)
 open import simultaneous.HorizonCc using (module CcB)
@@ -161,7 +161,7 @@ flat-bounded : ∀ m {Γ A} {ρ : ℕ → All Tb.Listed Γ} (D : DenOf ρ) {p} �
 flat-bounded false D a w B = B
 flat-bounded true  D a {c} w {J} B = record
   { gap = gap ; held-in = held-in ; held-under = held-under
-  ; fwd = λ cl → B.fwd (λ x → cl (ownB x)) ; fwd-pin = λ cl hc → B.fwd-pin (λ x → cl (ownB x)) (λ x → hc (ownB x)) }
+  ; fwd = λ {N} {k} cl → B.fwd {N} {k} (λ x → cl (ownB x)) ; fwd-pin = λ {N} {q} {k} cl hc → B.fwd-pin {N} {q} {k} (λ x → cl (ownB x)) (λ x → hc (ownB x)) }
   where
     module B = Cuts.Bounded B
     open FlatW c (dbd D) J
@@ -264,17 +264,17 @@ module _ (m : Bool) {Γ} (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutE
   src-out n s p a P {N} {b} bd with P bd
   ... | inj₁ own = inj₂ (world-after (Placing.Own.world own) (Placing.Own.real own))
   ... | inj₂ env with ≼-or-≻ b p
-  ...   | inj₂ pb = inj₂ (past-child (ix 1) pb (env-lead a env here))
+  ...   | inj₂ pb = inj₂ (past-child (ix 1) pb (env-lead D a env here))
   ...   | inj₁ bp with ≼-split {b} {p} bp
   ...     | inj₁ lt   = inj₁ lt
-  ...     | inj₂ refl = ⊥-elim (env-lead a env here (⊑-refl b))
+  ...     | inj₂ refl = ⊥-elim (env-lead D a env here (⊑-refl b))
 
   -- A held one in its burst waits on a connect there: its own's in the
   -- source's world, and no scope boundary lies under the subscription.
   src-held : ∀ {A} n (s : Obs Timeline Γ A) p → Admits D p → PlacedAt n s (p ⊕ [ ix 1 ]) → ∀ {N b q} → bdM m n s ρ uρ (dbd D) (p ⊕ [ ix 1 ]) N b (held q) → T (inside (p ⊕ [ ix 1 ]) b) → (p ⊕ [ ix 1 ]) ≼ q
   src-held n s p a P {N} {b} {q} bd ins with P bd
   ... | inj₁ own = world-after⁼ (proj₁ (Placing.Own.holder own refl)) (proj₂ (Placing.Own.holder own refl))
-  ... | inj₂ env = ⊥-elim (env-lead a env (inW (step here plain-ix)) (inside-⊑ (p ⊕ [ ix 1 ]) b ins))
+  ... | inj₂ env = ⊥-elim (env-lead D a env (inW (step here plain-ix)) (inside-⊑ (p ⊕ [ ix 1 ]) b ins))
 
   -- A DEFER'S MARKER, under its first label, leads no boundary of its
   -- body, subscribed one label down: the body's own lie in its world,
@@ -283,7 +283,7 @@ module _ (m : Bool) {Γ} (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutE
   defer-apart : ∀ {A} n (l : Later Timeline Γ A) p → Admits D p → PlacedAt n (Later.force l) (p ⊕ [ ix 1 ])
               → ∀ {N b g} → bdM m n (Later.force l) ρ uρ (dbd D) (p ⊕ [ ix 1 ]) N b g → ¬ (p ⊕ [ ix 0 ]) ⊑ b
   defer-apart n l p a P {N} bd le with P bd
-  ... | inj₂ env = env-lead a env (inW (step here plain-ix)) le
+  ... | inj₂ env = env-lead D a env (inW (step here plain-ix)) le
   ... | inj₁ own with lead (inW (Placing.Own.world own)) le
   ...   | l-hot hh r = proj₂ (admits-at D a N) hh (step here plain-ix) (⊑-inside r)
   ...   | l-in v with w-up plain-ix (inW v)
@@ -466,6 +466,12 @@ mutual
   tree-bounded : (m : Bool) → ∀ {Γ A} n (o : Obs Timeline Γ A) (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ)
                → ∀ p → Admits D p → Cuts.Bounded (Cut n o ρ p) (bdM m n o ρ uρ (dbd D) p)
 
+  -- A FLATMAP HANGS AT ITS JOIN'S BOUNDARIES, over its source's and its
+  -- branches'.
+  own-bounded : (m : Bool) → ∀ {Γ A B} n op (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ)
+              → ∀ p → Admits D p → Cuts.Bounded (Cut n (flatMap op f s) ρ p)
+                  (join-bd op p (Cut n s ρ p) (bdM m n s ρ uρ (dbd D) p) (λ v q → Cut n (f v) ρ q) (λ v q → bdM m n (f v) ρ uρ (dbd D) q))
+
   -- EVERY TREE'S BOUNDARIES ARE PLACED: its own in its world, its scope's
   -- named by the scope.
   tree-placed : (m : Bool) → ∀ {Γ A} n (o : Obs Timeline Γ A) (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ)
@@ -599,72 +605,8 @@ mutual
         (λ N → failed? i q (listC (3 + N) n s (ρ N) p))
         (λ N w → keys (listC (3 + N) n s (ρ N) p) , λ x _ → in-keys x)
         (tree-bounded m n s ρ uρ D p a))
-  tree-bounded m n (flatMap (mergeᶠ nothing) f s) ρ uρ D p a =
-    flat-bounded m D a (λ {N} y → InvAt.world (tab-at n (flatMap (mergeᶠ nothing) f s) uρ D a N) y) (
-    bounded-≃ (λ {N} {y} {e} → merge-tr← n f s uρ p {N} {y} {e}) (λ {N} {y} {e} → merge-tr→ n f s uρ p {N} {y} {e})
-      (JoinB.bounded (Cut n s ρ p) (bdM m n s ρ uρ (dbd D) p) (tree-bounded m n s ρ uρ D p a)
-        (λ v q → Cut n (f v) ρ q) (λ v q → bdM m n (f v) ρ uρ (dbd D) q)
-        (λ {N} {q} {v} x → tree-bounded m n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x))
-        (λ {N} {M} {q} {v} x l → pin-after-ok (3 + M) n (f v) {ρ M} (q ⊕ [ ix 1 ]) l)
-        (λ {N} {q} {v} x l → pin-ok (3 + N) n (f v) {ρ N} (q ⊕ [ ix 1 ]) l)
-        (λ {N} {y} {e} {e′} → tab-func n s uρ D a {N} {y} {e} {e′})
-        (λ N → Hots (den D N)) (EnvB (dbd D)) p (λ N → tab-at n s uρ D a N) (λ N → proj₂ (admits-at D a N))
-        (λ {N} {q} {v} {y} {e} x l → InvAt.world (tab-at n (f v) uρ D (admits-row n s uρ D a x) N) l)
-        (λ {N} {b} {g} → tree-placed m n s ρ uρ D p a {N} {b} {g})
-        (λ {N} {q} {v} x {M} {b} {g} → tree-placed m n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x) {M} {b} {g})
-        (λ {N} {b} {g} env {w} → env-lead D a {N} {b} {g} env {w})
-        (λ _ _ → ⊤) (λ _ _ _ → ⊥) (λ ()) (λ _ _ ()) (λ _ _ ()) (λ _ _ _ _ → tt) (λ _ _ _ _ → tt)))
-  tree-bounded m n (flatMap (mergeᶠ (just k)) f s) ρ uρ D p a =
-    flat-bounded m D a (λ {N} y → InvAt.world (tab-at n (flatMap (mergeᶠ (just k)) f s) uρ D a N) y) (
-    bounded-≃ (λ {N} {y} {e} → cc-tr← n f s uρ p {N} k {y} {e}) (λ {N} {y} {e} → cc-tr→ n f s uρ p {N} k {y} {e})
-      (CcB.bounded k (Cut n s ρ p) (bdM m n s ρ uρ (dbd D) p) (tree-bounded m n s ρ uρ D p a)
-        (λ v q → Cut n (f v) ρ q) (λ v q → bdM m n (f v) ρ uρ (dbd D) q) (Admits D)
-        (λ {v} {q} ad → tree-bounded m n (f v) ρ uρ D q ad)
-        (λ {N} {v} {q} x → proj₂ (ent (3 + N) n (f v) (uρ N) q x))
-        (λ {N} {v} {q} l → pin-after-ok (3 + N) n (f v) {ρ N} q l)
-        (λ {N} {v} {q} l → pin-ok (3 + N) n (f v) {ρ N} q l)
-        (λ N → Hots (den D N)) (EnvB (dbd D)) p (λ N → admits-at D a N) (λ N → tab-at n s uρ D a N)
-        (λ N v q oks → tab-inv (3 + N) n (f v) (den-ex D N) (den-ok D N) (uρ N) q oks)
-        (λ {N} x → admits-row n s uρ D a x) (λ {N} {v} {q} ad x → admits-row n (f v) uρ D ad x)
-        (λ {N} {b} {g} → tree-placed m n s ρ uρ D p a {N} {b} {g})
-        (λ {v} {q} ad {M} {b} {g} → tree-placed m n (f v) ρ uρ D q ad {M} {b} {g})
-        (λ {N} {b} {g} env {w} → env-lead D a {N} {b} {g} env {w})))
-  tree-bounded m n (flatMap switchᶠ f s) ρ uρ D p a =
-    flat-bounded m D a (λ {N} y → InvAt.world (tab-at n (flatMap switchᶠ f s) uρ D a N) y) (
-    bounded-≃ (λ {N} {y} {e} → sw-tr← n f s uρ p {N} {y} {e}) (λ {N} {y} {e} → sw-tr→ n f s uρ p {N} {y} {e})
-      (JoinB.bounded (Cut n s ρ p) (bdM m n s ρ uρ (dbd D) p) (tree-bounded m n s ρ uρ D p a)
-        (λ v q → Cut n (f v) ρ q) (λ v q → bdM m n (f v) ρ uρ (dbd D) q)
-        (λ {N} {q} {v} x → tree-bounded m n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x))
-        (λ {N} {M} {q} {v} x l → pin-after-ok (3 + M) n (f v) {ρ M} (q ⊕ [ ix 1 ]) l)
-        (λ {N} {q} {v} x l → pin-ok (3 + N) n (f v) {ρ N} (q ⊕ [ ix 1 ]) l)
-        (λ {N} {y} {e} {e′} → tab-func n s uρ D a {N} {y} {e} {e′})
-        (λ N → Hots (den D N)) (EnvB (dbd D)) p (λ N → tab-at n s uρ D a N) (λ N → proj₂ (admits-at D a N))
-        (λ {N} {q} {v} {y} {e} x l → InvAt.world (tab-at n (f v) uρ D (admits-row n s uρ D a x) N) l)
-        (λ {N} {b} {g} → tree-placed m n s ρ uρ D p a {N} {b} {g})
-        (λ {N} {q} {v} x {M} {b} {g} → tree-placed m n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x) {M} {b} {g})
-        (λ {N} {b} {g} env {w} → env-lead D a {N} {b} {g} env {w})
-        (λ _ _ → ⊤) (λ N → Superseded (Cut n s ρ p N))
-        (λ {N} {q} {k} {y} → switch-cut-up (Cut n s ρ p N) {q} {k} {y})
-        (λ {N} {N′} {k} {q} {y} ag yk → switch-cut-to {o = Cut n s ρ p N} {Cut n s ρ p N′} {k} {q} {y} ag yk)
-        (λ {N} {N′} {k} {q} {y} ag yk → switch-cut-to {o = Cut n s ρ p N′} {Cut n s ρ p N} {k} {q} {y} (AgreeTo-sym ag) yk)
-        (λ _ _ _ _ → tt) (λ _ _ _ _ → tt)))
-  tree-bounded m n (flatMap exhaustᶠ f s) ρ uρ D p a =
-    flat-bounded m D a (λ {N} y → InvAt.world (tab-at n (flatMap exhaustᶠ f s) uρ D a N) y) (
-    bounded-≃ (λ {N} {y} {e} → ex-tr← n f s uρ p {N} {y} {e}) (λ {N} {y} {e} → ex-tr→ n f s uρ p {N} {y} {e})
-      (JoinB.bounded (Cut n s ρ p) (bdM m n s ρ uρ (dbd D) p) (tree-bounded m n s ρ uρ D p a)
-        (λ v q → Cut n (f v) ρ q) (λ v q → bdM m n (f v) ρ uρ (dbd D) q)
-        (λ {N} {q} {v} x → tree-bounded m n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x))
-        (λ {N} {M} {q} {v} x l → pin-after-ok (3 + M) n (f v) {ρ M} (q ⊕ [ ix 1 ]) l)
-        (λ {N} {q} {v} x l → pin-ok (3 + N) n (f v) {ρ N} (q ⊕ [ ix 1 ]) l)
-        (λ {N} {y} {e} {e′} → tab-func n s uρ D a {N} {y} {e} {e′})
-        (λ N → Hots (den D N)) (EnvB (dbd D)) p (λ N → tab-at n s uρ D a N) (λ N → proj₂ (admits-at D a N))
-        (λ {N} {q} {v} {y} {e} x l → InvAt.world (tab-at n (f v) uρ D (admits-row n s uρ D a x) N) l)
-        (λ {N} {b} {g} → tree-placed m n s ρ uρ D p a {N} {b} {g})
-        (λ {N} {q} {v} x {M} {b} {g} → tree-placed m n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x) {M} {b} {g})
-        (λ {N} {b} {g} env {w} → env-lead D a {N} {b} {g} env {w})
-        (λ N → ExhaustOn.Run (At (λ v q → Cut n (f v) ρ q N)) (Cut n s ρ p N)) (λ _ _ _ → ⊥) (λ ()) (λ _ _ ()) (λ _ _ ())
-        (λ {N} {N′} {k} {q} → ExhaustRuns.runs→ (Cut n s ρ p) (λ v q′ → Cut n (f v) ρ q′) {N} {N′} {k} {q})
-        (λ {N} {N′} {k} {q} → ExhaustRuns.runs← (Cut n s ρ p) (λ v q′ → Cut n (f v) ρ q′) {N} {N′} {k} {q})))
+  tree-bounded m n (flatMap op f s) ρ uρ D p a =
+    flat-bounded m D a (λ {N} y → InvAt.world (tab-at n (flatMap op f s) uρ D a N) y) (own-bounded m n op f s ρ uρ D p a)
   tree-bounded m n       (connect s b)     ρ uρ D p a =
     bounded-≃ (λ {N} {y} {e} → conn-tr← n s b uρ p {N} {y} {e}) (λ {N} {y} {e} → conn-tr→ n s b uρ p {N} {y} {e})
       (ConnB.bounded p (Cut n s ρ (p ⊕ [ ix 1 ])) (Cut n b (bodyρ n s uρ p) (p ⊕ [ ix 0 ]))
@@ -693,6 +635,69 @@ mutual
       (MarkB.bounded (p ⊕ [ ix 0 ]) (Cut n (Later.force l) ρ (p ⊕ [ ix 1 ])) (bdM m n (Later.force l) ρ uρ (dbd D) (p ⊕ [ ix 1 ]))
         (tree-bounded m n (Later.force l) ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a))
         (λ {N} {b} {g} → defer-apart m ρ uρ D n l p a (tree-placed m n (Later.force l) ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a)) {N} {b} {g}))
+
+  own-bounded m n (mergeᶠ nothing) f s ρ uρ D p a =
+    bounded-≃ (λ {N} {y} {e} → merge-tr← n f s uρ p {N} {y} {e}) (λ {N} {y} {e} → merge-tr→ n f s uρ p {N} {y} {e})
+      (JoinB.bounded (Cut n s ρ p) (bdM m n s ρ uρ (dbd D) p) (tree-bounded m n s ρ uρ D p a)
+        (λ v q → Cut n (f v) ρ q) (λ v q → bdM m n (f v) ρ uρ (dbd D) q)
+        (λ {N} {q} {v} x → tree-bounded m n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x))
+        (λ {N} {M} {q} {v} x l → pin-after-ok (3 + M) n (f v) {ρ M} (q ⊕ [ ix 1 ]) l)
+        (λ {N} {q} {v} x l → pin-ok (3 + N) n (f v) {ρ N} (q ⊕ [ ix 1 ]) l)
+        (λ {N} {y} {e} {e′} → tab-func n s uρ D a {N} {y} {e} {e′})
+        (λ N → Hots (den D N)) (EnvB (dbd D)) p (λ N → tab-at n s uρ D a N) (λ N → proj₂ (admits-at D a N))
+        (λ {N} {q} {v} {y} {e} x l → InvAt.world (tab-at n (f v) uρ D (admits-row n s uρ D a x) N) l)
+        (λ {N} {b} {g} → tree-placed m n s ρ uρ D p a {N} {b} {g})
+        (λ {N} {q} {v} x {M} {b} {g} → tree-placed m n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x) {M} {b} {g})
+        (λ {N} {b} {g} env {w} → env-lead D a {N} {b} {g} env {w})
+        (λ _ _ → ⊤) (λ _ _ _ → ⊥) (λ ()) (λ _ _ ()) (λ _ _ ()) (λ _ _ _ _ → tt) (λ _ _ _ _ → tt))
+  own-bounded m n (mergeᶠ (just k)) f s ρ uρ D p a =
+    bounded-≃ (λ {N} {y} {e} → cc-tr← n f s uρ p {N} k {y} {e}) (λ {N} {y} {e} → cc-tr→ n f s uρ p {N} k {y} {e})
+      (CcB.bounded k (Cut n s ρ p) (bdM m n s ρ uρ (dbd D) p) (tree-bounded m n s ρ uρ D p a)
+        (λ v q → Cut n (f v) ρ q) (λ v q → bdM m n (f v) ρ uρ (dbd D) q) (Admits D)
+        (λ {v} {q} ad → tree-bounded m n (f v) ρ uρ D q ad)
+        (λ {N} {v} {q} x → proj₂ (ent (3 + N) n (f v) (uρ N) q x))
+        (λ {N} {v} {q} l → pin-after-ok (3 + N) n (f v) {ρ N} q l)
+        (λ {N} {v} {q} l → pin-ok (3 + N) n (f v) {ρ N} q l)
+        (λ N → Hots (den D N)) (EnvB (dbd D)) p (λ N → admits-at D a N) (λ N → tab-at n s uρ D a N)
+        (λ N v q oks → tab-inv (3 + N) n (f v) (den-ex D N) (den-ok D N) (uρ N) q oks)
+        (λ {N} x → admits-row n s uρ D a x) (λ {N} {v} {q} ad x → admits-row n (f v) uρ D ad x)
+        (λ {N} {b} {g} → tree-placed m n s ρ uρ D p a {N} {b} {g})
+        (λ {v} {q} ad {M} {b} {g} → tree-placed m n (f v) ρ uρ D q ad {M} {b} {g})
+        (λ {N} {b} {g} env {w} → env-lead D a {N} {b} {g} env {w}))
+  own-bounded m n switchᶠ f s ρ uρ D p a =
+    bounded-≃ (λ {N} {y} {e} → sw-tr← n f s uρ p {N} {y} {e}) (λ {N} {y} {e} → sw-tr→ n f s uρ p {N} {y} {e})
+      (JoinB.bounded (Cut n s ρ p) (bdM m n s ρ uρ (dbd D) p) (tree-bounded m n s ρ uρ D p a)
+        (λ v q → Cut n (f v) ρ q) (λ v q → bdM m n (f v) ρ uρ (dbd D) q)
+        (λ {N} {q} {v} x → tree-bounded m n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x))
+        (λ {N} {M} {q} {v} x l → pin-after-ok (3 + M) n (f v) {ρ M} (q ⊕ [ ix 1 ]) l)
+        (λ {N} {q} {v} x l → pin-ok (3 + N) n (f v) {ρ N} (q ⊕ [ ix 1 ]) l)
+        (λ {N} {y} {e} {e′} → tab-func n s uρ D a {N} {y} {e} {e′})
+        (λ N → Hots (den D N)) (EnvB (dbd D)) p (λ N → tab-at n s uρ D a N) (λ N → proj₂ (admits-at D a N))
+        (λ {N} {q} {v} {y} {e} x l → InvAt.world (tab-at n (f v) uρ D (admits-row n s uρ D a x) N) l)
+        (λ {N} {b} {g} → tree-placed m n s ρ uρ D p a {N} {b} {g})
+        (λ {N} {q} {v} x {M} {b} {g} → tree-placed m n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x) {M} {b} {g})
+        (λ {N} {b} {g} env {w} → env-lead D a {N} {b} {g} env {w})
+        (λ _ _ → ⊤) (λ N → Superseded (Cut n s ρ p N))
+        (λ {N} {q} {k} {y} → switch-cut-up (Cut n s ρ p N) {q} {k} {y})
+        (λ {N} {N′} {k} {q} {y} ag yk → switch-cut-to {o = Cut n s ρ p N} {Cut n s ρ p N′} {k} {q} {y} ag yk)
+        (λ {N} {N′} {k} {q} {y} ag yk → switch-cut-to {o = Cut n s ρ p N′} {Cut n s ρ p N} {k} {q} {y} (AgreeTo-sym ag) yk)
+        (λ _ _ _ _ → tt) (λ _ _ _ _ → tt))
+  own-bounded m n exhaustᶠ f s ρ uρ D p a =
+    bounded-≃ (λ {N} {y} {e} → ex-tr← n f s uρ p {N} {y} {e}) (λ {N} {y} {e} → ex-tr→ n f s uρ p {N} {y} {e})
+      (JoinB.bounded (Cut n s ρ p) (bdM m n s ρ uρ (dbd D) p) (tree-bounded m n s ρ uρ D p a)
+        (λ v q → Cut n (f v) ρ q) (λ v q → bdM m n (f v) ρ uρ (dbd D) q)
+        (λ {N} {q} {v} x → tree-bounded m n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x))
+        (λ {N} {M} {q} {v} x l → pin-after-ok (3 + M) n (f v) {ρ M} (q ⊕ [ ix 1 ]) l)
+        (λ {N} {q} {v} x l → pin-ok (3 + N) n (f v) {ρ N} (q ⊕ [ ix 1 ]) l)
+        (λ {N} {y} {e} {e′} → tab-func n s uρ D a {N} {y} {e} {e′})
+        (λ N → Hots (den D N)) (EnvB (dbd D)) p (λ N → tab-at n s uρ D a N) (λ N → proj₂ (admits-at D a N))
+        (λ {N} {q} {v} {y} {e} x l → InvAt.world (tab-at n (f v) uρ D (admits-row n s uρ D a x) N) l)
+        (λ {N} {b} {g} → tree-placed m n s ρ uρ D p a {N} {b} {g})
+        (λ {N} {q} {v} x {M} {b} {g} → tree-placed m n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x) {M} {b} {g})
+        (λ {N} {b} {g} env {w} → env-lead D a {N} {b} {g} env {w})
+        (λ N → ExhaustOn.Run (At (λ v q → Cut n (f v) ρ q N)) (Cut n s ρ p N)) (λ _ _ _ → ⊥) (λ ()) (λ _ _ ()) (λ _ _ ())
+        (λ {N} {N′} {k} {q} → ExhaustRuns.runs→ (Cut n s ρ p) (λ v q′ → Cut n (f v) ρ q′) {N} {N′} {k} {q})
+        (λ {N} {N′} {k} {q} → ExhaustRuns.runs← (Cut n s ρ p) (λ v q′ → Cut n (f v) ρ q′) {N} {N′} {k} {q}))
 
   tree-ends m n       (cold c)          ρ uρ D p a = cold-ends n c ρ p
   tree-ends m n       empty             ρ uρ D p a = λ ()

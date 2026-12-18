@@ -56,10 +56,10 @@ open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.TableCorr using (Same; Rel; Corr; keys; in-keys; nl-ev)
 open import simultaneous.TableKit using (TR; Got; got-bind)
 open import simultaneous.Horizon using (Tag; module Cuts)
-open import simultaneous.HorizonTree using (bd; BdEnv; Cut)
+open import simultaneous.HorizonTree using (bd; bdP; join-bd; BdEnv; Cut)
 open import simultaneous.HorizonJoin using (module JoinBd)
 open import simultaneous.CutParts using (merge-tr←; cc-tr←; sw-tr←; ex-tr←)
-open import simultaneous.TreeBounded using (tree-bounded; listHot; admits-body; admits-trig)
+open import simultaneous.TreeBounded using (tree-bounded; own-bounded; listHot; admits-body; admits-trig)
 open import denotation.Up using (up; up-⊕)
 open import simultaneous.TableEnv using (Ren; wk; got-ok; pin-ok; after-ok; Tab; Tab*; _⊕ˡ_; Linked; linked-l; linked-r; linked-r*; Aligned; aligned-⊕; aligned-r*; Rest; Out; out; SameBd; EnvR; maps; lw; lw*; unended; den; den-ex; dbd; env-wk; Holds; Admits; admits-step; admits-ix; admits-row; den-cons; HotD; DenOf; tab-func; tab-flat; tab-at)
 
@@ -401,7 +401,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   opaque
     unfolding tt-tab
     ttD : HotD (lw* env) tt-tab
-    ttD = listHot n (empty {A = ⊤}) uρ* (lw* env) p* ad*
+    ttD = listHot false n (empty {A = ⊤}) uρ* (lw* env) p* ad*
 
   Ds : DenOf ρ*s
   Ds = den-cons ttD
@@ -409,12 +409,12 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   opaque
     unfolding tt-tab uρ*s ttD
     ad₄ : Admits Ds (p* ⊕ [ ix 0 ])
-    ad₄ = admits-body n (empty {A = ⊤}) uρ* (lw* env) p* ad*
+    ad₄ = admits-body false n (empty {A = ⊤}) uρ* (lw* env) p* ad*
 
   opaque
     unfolding sh-tab
     shD : HotD Ds sh-tab
-    shD = listHot n shared uρ*s Ds (p* ⊕ [ ix 0 ]) ad₄
+    shD = listHot false n shared uρ*s Ds (p* ⊕ [ ix 0 ]) ad₄
 
   Dh : DenOf ρ*h
   Dh = den-cons shD
@@ -428,12 +428,12 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   opaque
     unfolding sh-tab uρ*h shD
     ad₃ : Admits Dh c₃
-    ad₃ = admits-body n shared uρ*s Ds (p* ⊕ [ ix 0 ]) ad₄
+    ad₃ = admits-body false n shared uρ*s Ds (p* ⊕ [ ix 0 ]) ad₄
 
   opaque
     unfolding cl-tab
     clD : HotD Dh cl-tab
-    clD = listHot n closer uρ*h Dh c₃ ad₃
+    clD = listHot false n closer uρ*h Dh c₃ ad₃
 
   Dc : DenOf ρ*c
   Dc = den-cons clD
@@ -441,7 +441,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   opaque
     unfolding cl-tab uρ*c clD
     ad₂ : Admits Dc c₂
-    ad₂ = admits-body n closer uρ*h Dh c₃ ad₃
+    ad₂ = admits-body false n closer uρ*h Dh c₃ ad₃
 
   ad₁ : Admits Dc c₁
   ad₁ = admits-step Dc ad₂
@@ -485,15 +485,15 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   Pd : FlatOp → ℕ → Maybe (Tb.Listed B)
   Pd op N = Tb.bind (P op N) λ Lp → just (unpinAt (srcPins N) Lp)
 
-  -- THE FLATMAP'S HANGS are its tree's, and the unpinned flatMap's with them.
+  -- THE FLATMAP'S OWN HANGS are its join's, and the unpinned flatMap's with them.
   jbd : FlatOp → ℕ → Pos → Tag → Set
-  jbd op = bd n (flatMap op f s) ρ uρ (dbd (lw env)) p
+  jbd op = join-bd op p (Cut n s ρ p) (bdP n s ρ uρ (dbd (lw env)) p) (λ v q → Cut n (f v) ρ q) (λ v q → bdP n (f v) ρ uρ (dbd (lw env)) q)
 
   jtree : ∀ op → Cuts.Bounded (λ N → TR (P op N)) (jbd op)
-  jtree op = tree-bounded n (flatMap op f s) ρ uρ (lw env) p ad
+  jtree op = own-bounded true n op f s ρ uρ (lw env) p ad
 
   -- The source's boundaries are the flatMap's.
-  src-jbd : ∀ op {N b g} → bd n s ρ uρ (dbd (lw env)) p N b g → jbd op N b g
+  src-jbd : ∀ op {N b g} → bdP n s ρ uρ (dbd (lw env)) p N b g → jbd op N b g
   src-jbd (mergeᶠ nothing)  x = JoinBd.outerB x
   src-jbd (mergeᶠ (just k)) x = JoinBd.outerB x
   src-jbd switchᶠ           x = JoinBd.outerB x
@@ -504,7 +504,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   jbd* op = bd n (core op) ρ*c uρ*c (dbd Dc) c₁
 
   jbounded* : ∀ op → Cuts.Bounded (λ N → TR (listC (3 + N) n (core op) (ρ*c N) c₁)) (jbd* op)
-  jbounded* op = tree-bounded n (core op) ρ*c uρ*c Dc c₁ ad₁
+  jbounded* op = tree-bounded false n (core op) ρ*c uρ*c Dc c₁ ad₁
 
   pd-sub : ∀ {op N k e} → TR (Pd op N) k e → TR (P op N) k e
   pd-sub {op} {N} = unpin-sub (srcPins N) (P op N)
@@ -551,9 +551,9 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   module PdB (op : FlatOp) where
     private
       module B  = Cuts.Bounded (jtree op)
-      module SB = Cuts.Bounded (tree-bounded n s ρ uρ (lw env) p ad)
+      module SB = Cuts.Bounded (tree-bounded true n s ρ uρ (lw env) p ad)
       module PC = Cuts (λ N → TR (Pd op N)) (jbd op)
-      module SC = Cuts (Cut n s ρ p) (bd n s ρ uρ (dbd (lw env)) p)
+      module SC = Cuts (Cut n s ρ p) (bdP n s ρ uρ (dbd (lw env)) p)
 
     move : ∀ {N₁ N₂ y e} → (TR (P op N₁) y e → TR (P op N₂) y e)
          → (∀ {r} → Cut n s ρ p N₂ y (pin r) → Cut n s ρ p N₁ y (pin r))
@@ -722,7 +722,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- A lane's trigger, listed off its lawful source, and the lane's
     -- elaborated subscription admissible under it.
     trigD : ∀ st → Admits Dc st → HotD Dc (trig st)
-    trigD st a = listHot n (empty {A = ⊤}) uρ*c Dc (laneL st) (admits-ix Dc 1 (admits-ix Dc 0 a))
+    trigD st a = listHot false n (empty {A = ⊤}) uρ*c Dc (laneL st) (admits-ix Dc 1 (admits-ix Dc 0 a))
 
     laneAdm : ∀ st (a : Admits Dc st) → Admits (den-cons (trigD st a)) (laneX st)
     laneAdm st a = admits-trig n uρ*c Dc (laneL st) (admits-ix Dc 1 (admits-ix Dc 0 a))

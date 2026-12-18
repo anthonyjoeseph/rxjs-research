@@ -55,7 +55,7 @@ open import simultaneous.TableEnv
   _⊕ˡ_; ⊑-⊕ˡ; Linked; Cut; at-frame; at-step; Lvl; cut; Alike; Aligned; Off; shownᵇ; Maps; Rest; Out; out; SameBd; same-bd; HotD; hbd; HotR; EnvR; maps; lw; lw*; unended; den;
   Admits; HotsAll; den-ex; den-cons; dbd; tab-func; tab-flat; EnvCut; BdFair; Fair; Parts; Order; Ahead; Twin)
 open import simultaneous.TreeBounded using (listHot; tree-bounded; admits-body; listHot-u)
-open import simultaneous.HorizonTree using (bd; _∷ᵇ_; BdEnv)
+open import simultaneous.HorizonTree using (bd; bdP; _∷ᵇ_; BdEnv)
 open import simultaneous.ElabUndone using (env-ext; EnvU)
 open import simultaneous.TableFlat using (if-≡; in-if; module TabRows)
 open import simultaneous.TableRows using (proper⊆; unpin; RjRow; rejoin-inv)
@@ -126,10 +126,10 @@ module ConnEnv {Γ A} n (s : Obs Timeline Γ A)
   -- naming them unfolded exhausts the heap.
   opaque
     hD : HotD (lw env) (λ N → hotOf (σ N))
-    hD = listHot n s uρ (lw env) p a
+    hD = listHot true n s uρ (lw env) p a
 
     hD* : HotD (lw* env) (λ N → hotOf (σ* N))
-    hD* = listHot n (annotate (elab ρι s)) uρ* (lw* env) p* a*
+    hD* = listHot false n (annotate (elab ρι s)) uρ* (lw* env) p* a*
 
   D′ = den-cons hD
   D*′ = den-cons hD*
@@ -137,11 +137,11 @@ module ConnEnv {Γ A} n (s : Obs Timeline Γ A)
   opaque
     unfolding hD hD*
     -- The hot hangs at its source's tree's boundaries.
-    hD-bd : hbd hD ≡ bd n s ρ uρ (dbd (lw env)) (p ⊕ [ ix 1 ])
+    hD-bd : hbd hD ≡ bdP n s ρ uρ (dbd (lw env)) (p ⊕ [ ix 1 ])
     hD-bd = refl
 
     -- The scope's boundaries: the source's tree's, then the old.
-    D′-bd : (λ {X} → dbd D′ {X}) ≡ (λ {X} → (bd n s ρ uρ (dbd (lw env)) (p ⊕ [ ix 1 ]) ∷ᵇ dbd (lw env)) {X})
+    D′-bd : (λ {X} → dbd D′ {X}) ≡ (λ {X} → (bdP n s ρ uρ (dbd (lw env)) (p ⊕ [ ix 1 ]) ∷ᵇ dbd (lw env)) {X})
     D′-bd = refl
 
     D*′-bd : (λ {X} → dbd D*′ {X}) ≡ (λ {X} → (bd n (annotate (elab ρι s)) ρ* uρ* (dbd (lw* env)) (p* ⊕ [ ix 1 ]) ∷ᵇ dbd (lw* env)) {X})
@@ -149,10 +149,10 @@ module ConnEnv {Γ A} n (s : Obs Timeline Γ A)
 
     -- The body admissible where the connect is.
     body-ad : Admits D′ (p ⊕ [ ix 0 ])
-    body-ad = admits-body n s uρ (lw env) p a
+    body-ad = admits-body true n s uρ (lw env) p a
 
     body-ad* : Admits D*′ (p* ⊕ [ ix 0 ])
-    body-ad* = admits-body n (annotate (elab ρι s)) uρ* (lw* env) p* a*
+    body-ad* = admits-body false n (annotate (elab ρι s)) uρ* (lw* env) p* a*
 
     -- No elaborated hot in scope ends a lane.
     unended′ : ∀ N → EnvU (ext ρι) (den D*′ N)
@@ -433,7 +433,7 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
                         (⊑-trans {Rel.φ R₀ N (up k)} {imgAt N (Rel.φ R₀ N (up k))} {b} (img-ext N (Rel.φ R₀ N (up k))) h)
 
   rd-bounded* : Admits D*′ q* → Cuts.Bounded (λ N → TR (Q N)) rd-bd*
-  rd-bounded* ad* = tree-bounded n′ (elab (ext ρι) (connected (here refl))) ρ*′ uρ*′ D*′ q* ad*
+  rd-bounded* ad* = tree-bounded false n′ (elab (ext ρι) (connected (here refl))) ρ*′ uρ*′ D*′ q* ad*
 
   rd-bcorr : ∀ N → Inter.BCorr (Own (TR (P N)) (Lateᵣ N)) (φᵣ N) (OwnPut (TR (P N)) (Putᵣ N)) (Rel.Bd R₀ N) (rd-bd* N)
   rd-bcorr N = Inter.forget _ _ _ _ _ (rd-bcorr-env N)
