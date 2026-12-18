@@ -12,7 +12,7 @@
 module simultaneous.JoinHang where
 
 open import Data.Bool using (T; true; false; if_then_else_)
-open import Data.List using (List; []; _∷_; [_])
+open import Data.List using (List; []; _∷_; [_]; _++_)
 import Data.List as L
 open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there) renaming (map to any-map)
@@ -22,7 +22,7 @@ open import Data.Nat using (ℕ; _+_; _≤_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Unit using (tt)
+open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂; cong; cong₂)
 
 open import Tree using (Obs; mergeᶠ)
@@ -48,10 +48,10 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (Rel; Corr; nl-ev; Across; off*-mark; Stable; steady-of; across-of; rel-pull; rel-put-pull; Same)
 open import simultaneous.TableKit using (TR; Got; ends) renaming (M to Matches)
-open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB; PA; module Sub)
+open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB; PA; module SubX)
 open import simultaneous.TableEnv using (Ren; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; Linked; Aligned; EnvR; maps; lw; lw*;
   Admits; tab-func; tab-at; admits-row; dbd; SameBd; Out; wk; _⊕ˡ_; RestAt; Order; twin-sym;
-  ord-ext; ⊑-⊕ˡ; EnvCut; BdFair; Twin; twin-ext; linked-l; linked-r; linked-r*)
+  ord-ext; ⊑-⊕ˡ; EnvCut; BdFair; Fair; shownᵇ; Twin; twin-ext; linked-l; linked-r; linked-r*)
 open import Function using (Equivalence; _⇔_; mk⇔)
 open import simultaneous.MergeCorr using (dec; skip-out)
 open JoinBd using (outerB; laneB; laneH)
@@ -65,6 +65,16 @@ open import simultaneous.ShareBd using (module ShareBd)
 open import simultaneous.LaneBd using (module LaneBd)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; each; laneˢ; laneSrc; closer; combined; trackers)
+
+-- A path's descendants, the path extended.
+⊕ˡ-++ : ∀ x (as bs : List Label) → x ⊕ˡ (as ++ bs) ≡ (x ⊕ˡ as) ⊕ˡ bs
+⊕ˡ-++ x []       bs = refl
+⊕ˡ-++ x (a ∷ as) bs = ⊕ˡ-++ (x ⊕ [ a ]) as bs
+
+-- A path continued below a label is a path of one label more.
+cons-of : ∀ (as : List Label) b bs → Σ Label λ h → Σ (List Label) λ t → as ++ (b ∷ bs) ≡ h ∷ t
+cons-of []       b bs = b , bs , refl
+cons-of (a ∷ as) b bs = a , as ++ (b ∷ bs) , refl
 
 -- Apart from a position, a row and its descendants order alike against
 -- it.
@@ -137,26 +147,6 @@ module Relax {A B : Set} (o : ℕ → EmissionSet A) (L : A → Pos → ℕ → 
   relax d (Joining.rend () _ _)
   relax d (Joining.rpass () _ _)
   relax d (Joining.rhand () _)
-
--- A pair over boundaries, carried to the same boundaries named otherwise.
-module Rebd {Row : Pos → Set} {φ : Pos → Pos} {Puts : Pos → Pos → Set} {Bd Bd* Bd′ Bd*′ : Pos → Tag → Set}
-  (to′ : ∀ {b g} → Bd b g → Bd′ b g) (fr′ : ∀ {b g} → Bd′ b g → Bd b g)
-  (to* : ∀ {b g} → Bd* b g → Bd*′ b g) (fr* : ∀ {b g} → Bd*′ b g → Bd* b g) where
-  module I  = Inter Row φ Puts Bd Bd*
-  module I′ = Inter Row φ Puts Bd′ Bd*′
-
-  tagTo : ∀ {g g*} → I.TagTo g g* → I′.TagTo g g*
-  tagTo I.plain-free      = I′.plain-free
-  tagTo (I.both-held btw) = I′.both-held btw
-
-  tagFrom : ∀ {g g*} → I.TagFrom g g* → I′.TagFrom g g*
-  tagFrom I.elab-free       = I′.elab-free
-  tagFrom (I.both-held btw) = I′.both-held btw
-
-  rebd : I.BCorr → I′.BCorr
-  rebd C = record
-    { to   = λ bd → let (b* , g* , bd* , btw , pa , tg) = I.BCorr.to C (fr′ bd) in b* , g* , to* bd* , btw , pa , tagTo tg
-    ; from = λ bd* → let (b , g , bd , btw , pb , tg) = I.BCorr.from C (fr* bd*) in b , g , to′ bd , btw , pb , tagFrom tg }
 
 module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
@@ -232,6 +222,19 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       LOrd : ℕ → Pos → A → Pos → Pos → Set₁
       LOrd N q a z z* = (∀ {b u u*} → LFair N q b u u* → Order b u u* z z*) × ((q ≺ z → φo N q ≺ z*) × (φo N q ≺ z* → q ≺ z))
                       × (∀ {k e} → LM a (q ⊕ [ ix 1 ]) N k e → (q ⊕ [ ix 1 ]) ≺ k → Unpinned e → ¬ Late′ N k → ¬ φ′ N k ⊑ z*)
+
+      -- What more each part's pairs carry: an outer pair the source's
+      -- (`RestAt.bcorr-env`); a lane's pair its lane's, its shown rows
+      -- read as the join's.
+      OX : ℕ → Pos → Pos → Set₁
+      OX N z z* = OFair N z z* × EnvCut (maps env) ρ N z z*
+                × BdFair (maps env) ρ N p sp* (oM N) (Rel.φ (Out.rel Os) N) (Rel.Late (Out.rel Os) N) z z*
+
+      LX : ℕ → Pos → A → Pos → Pos → Set₁
+      LX N q a z z* = LOrd N q a z z* × EnvCut (maps env) ρ N z z*
+                    × (∀ {y e l ls l* ls*} → LM a (q ⊕ [ ix 1 ]) N y e → (q ⊕ [ ix 1 ]) ≺ y → T (shownᵇ e) → ¬ Late′ N y
+                       → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*)
+                    × (∀ {w w*} → LFair N q true w w* → Fair (maps env) ρ N w w* true z z*)
 
       -- A PAIR ORDERING WHAT IS FAIR TO A VALUE'S LANE CUTS THE VALUE AS
       -- ITS IMAGE: the value's guard, under its row and before the lane,
@@ -365,35 +368,35 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       -- THE OUTER'S PAIR: the source's, at the tree's boundaries on both
       -- sides, the elaborated one's through `each`; each pair fair to every
       -- value's lane, as the source's are to a subscription under a value.
-      mg-outer-bcorr : ∀ N → JP.IO.BCorrX N (OFair N)
+      mg-outer-bcorr : ∀ N → JP.IO.BCorrX N (OX N)
       mg-outer-bcorr N = record { to = to′ ; from = from′ }
         where
           RO = Out.rel Os
-          C : Inter.BCorrX (Own (oM N) (Rel.Late RO N)) (Rel.φ RO N) (OwnPut (oM N) (Rel.Put RO N)) (Rel.Bd RO N) (Rel.Bd* RO N) (OFair N)
+          C : Inter.BCorrX (Own (oM N) (Rel.Late RO N)) (Rel.φ RO N) (OwnPut (oM N) (Rel.Put RO N)) (Rel.Bd RO N) (Rel.Bd* RO N) (OX N)
           C = Inter.weakenX (Own (oM N) (Rel.Late RO N)) (Rel.φ RO N) (OwnPut (oM N) (Rel.Put RO N)) (Rel.Bd RO N) (Rel.Bd* RO N)
-                (λ x {q} xo → proj₁ (proj₂ x) {l = ix 1} {ls = []} {l* = sub c₁} {ls* = LS (st* N q)} xo tt (nl-ev (Rel.corr RO N) xo (λ ())))
+                (λ x → (λ {q} xo → proj₁ (proj₂ x) {l = ix 1} {ls = []} {l* = sub c₁} {ls* = LS (st* N q)} xo tt (nl-ev (Rel.corr RO N) xo (λ ()))) , x)
                 (RestAt.bcorr-env (Out.rest Os) N)
           module C = Inter.BCorrX C
 
           tagTo : ∀ {b b* g g*} → BdoM N b g → BdS* N b* g*
-                → Inter.TagToX (Own (oM N) (Rel.Late RO N)) (Rel.φ RO N) (OwnPut (oM N) (Rel.Put RO N)) (Rel.Bd RO N) (Rel.Bd* RO N) (OFair N) g g*
-                → JP.IO.TagToX N (OFair N) g g*
+                → Inter.TagToX (Own (oM N) (Rel.Late RO N)) (Rel.φ RO N) (OwnPut (oM N) (Rel.Put RO N)) (Rel.Bd RO N) (Rel.Bd* RO N) (OX N) g g*
+                → JP.IO.TagToX N (OX N) g g*
           tagTo _ _ Inter.plain-free           = Inter.plain-free
           tagTo x y (Inter.both-held btw of)   = Inter.both-held (mg-o-btw N (mark-q x) (mark-q y) btw) of
 
           tagFrom : ∀ {b b* g g*} → BdoM N b g → BdS* N b* g*
-                  → Inter.TagFromX (Own (oM N) (Rel.Late RO N)) (Rel.φ RO N) (OwnPut (oM N) (Rel.Put RO N)) (Rel.Bd RO N) (Rel.Bd* RO N) (OFair N) g g*
-                  → JP.IO.TagFromX N (OFair N) g g*
+                  → Inter.TagFromX (Own (oM N) (Rel.Late RO N)) (Rel.φ RO N) (OwnPut (oM N) (Rel.Put RO N)) (Rel.Bd RO N) (Rel.Bd* RO N) (OX N) g g*
+                  → JP.IO.TagFromX N (OX N) g g*
           tagFrom _ _ Inter.elab-free          = Inter.elab-free
           tagFrom x y (Inter.both-held btw of) = Inter.both-held (mg-o-btw N (mark-q x) (mark-q y) btw) of
 
-          to′ : ∀ {b g} → BdoM N b g → Σ Pos λ b* → Σ Tag λ g* → BdoM* N b* g* × JP.IO.Between N b b* × JP.IO.PutAfter N b b* × OFair N b b* × JP.IO.TagToX N (OFair N) g g*
+          to′ : ∀ {b g} → BdoM N b g → Σ Pos λ b* → Σ Tag λ g* → BdoM* N b* g* × JP.IO.Between N b b* × JP.IO.PutAfter N b b* × OX N b b* × JP.IO.TagToX N (OX N) g g*
           to′ x =
             let (b* , g* , y , btw , pa , of , tg) = C.to (SameBd.from (Out.bd-pin Os) x)
                 y′ = SameBd.to (Out.bd-pin* Os) y
             in b* , g* , mg-each-bd← N y′ , mg-o-btw N (mark x) (mark y′) btw , mg-o-pa N (mark x) (mark y′) btw pa , of , tagTo x y′ tg
 
-          from′ : ∀ {b* g*} → BdoM* N b* g* → Σ Pos λ b → Σ Tag λ g → BdoM N b g × JP.IO.Between N b b* × JP.IO.PutBefore N b b* × OFair N b b* × JP.IO.TagFromX N (OFair N) g g*
+          from′ : ∀ {b* g*} → BdoM* N b* g* → Σ Pos λ b → Σ Tag λ g → BdoM N b g × JP.IO.Between N b b* × JP.IO.PutBefore N b b* × OX N b b* × JP.IO.TagFromX N (OX N) g g*
           from′ y =
             let y′ = mg-each-bd→ N y
                 (b , g , x , btw , pb , of , tg) = C.from (SameBd.from (Out.bd-pin* Os) y′)
@@ -405,9 +408,9 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       -- lane row's image is the record's under a reader label, off the
       -- record's marks; a placement one label under the record's, which
       -- lands on an elaborated row, so off them too.
-      mg-lane-bcorr : ∀ N {q a a*} → oM N q (out a) → oM* N (φo N q) (out a*) → JP.IL.BCorrX N q a (φo N q) a* (LOrd N q a)
+      mg-lane-bcorr : ∀ N {q a a*} → oM N q (out a) → oM* N (φo N q) (out a*) → JP.IL.BCorrX N q a (φo N q) a* (LX N q a)
       mg-lane-bcorr N {q} {a} {a*} xo x* =
-        subst₂ (λ q* a′ → JP.IL.BCorrX N q a q* a′ (LOrd N q a)) (sym (φo-val N xo)) (sym a≡) lcorr
+        subst₂ (λ q* a′ → JP.IL.BCorrX N q a q* a′ (LX N q a)) (sym (φo-val N xo)) (sym a≡) lcorr
         where
           a≡ : a* ≡ a
           a≡ = each-func (subst (λ w → oM* N w (out a*)) (φo-val N xo) x*) (each-row xo)
@@ -445,46 +448,55 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             where w = lput-xr {N} {R} {k} {l} (lane-put→ xo yk ly pl)
           pb y h (inj₂ ()) lt
 
-          lord : ∀ {z z*} → Mark (Rel.Bd RL′ N) z → Mark (Rel.Bd* RL′ N) z* → IR.Between z z* → XR z z* → LOrd N q a z z*
-          lord {z} {z*} _ mz* _ (_ , bf) =
-              proj₂ bf
-            , retarget {q} {z} {z*} {val* N q} {φo N q} (φo-val N xo) (mg-lane-val N xo (proj₂ bf))
-            , λ {k} {e} y ly un nl h → off*-mark RL′ (e , y , un , lane-nl xo y ly nl) mz*
-                (⊑-trans (⊑-⊕ˡ (Rel.φ RL′ N k) (lZs R k)) (subst (_⊑ z*) (trans (lane-φ xo y ly) (lφ-ˡ R k)) h))
+          lord : ∀ {z z*} → Mark (Rel.Bd RL′ N) z → Mark (Rel.Bd* RL′ N) z* → IR.Between z z* → XR z z* → LX N q a z z*
+          lord {z} {z*} _ mz* _ (ec , bf) =
+              ( proj₁ (proj₂ bf)
+              , retarget {q} {z} {z*} {val* N q} {φo N q} (φo-val N xo) (mg-lane-val N xo (proj₁ (proj₂ bf)))
+              , λ {k} {e} y ly un nl h → off*-mark RL′ (e , y , un , lane-nl xo y ly nl) mz*
+                  (⊑-trans (⊑-⊕ˡ (Rel.φ RL′ N k) (lZs R k)) (subst (_⊑ z*) (trans (lane-φ xo y ly) (lφ-ˡ R k)) h)))
+            , ec , shown , proj₂ (proj₂ bf)
+            where
+              shown : ∀ {y e l ls l* ls*} → LM a (q ⊕ [ ix 1 ]) N y e → (q ⊕ [ ix 1 ]) ≺ y → T (shownᵇ e) → ¬ Late′ N y
+                    → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*
+              shown {y} {e} {l} {ls} {l*} {ls*} y′ ly sh nl with cons-of (lZs R y) l* ls*
+              ... | h , t , eq = subst (λ v → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) v true z z*)
+                  (trans (cong (Rel.φ RL′ N y ⊕ˡ_) (sym eq))
+                    (trans (⊕ˡ-++ (Rel.φ RL′ N y) (lZs R y) (l* ∷ ls*)) (cong (_⊕ˡ (l* ∷ ls*)) (sym (trans (lane-φ xo y′ ly) (lφ-ˡ R y))))))
+                  (proj₁ bf {y} {e} {l} {ls} {h} {t} y′ sh (lane-nl xo y′ ly nl))
 
-          tagTo : ∀ {b b* g g*} → Rel.Bd RL′ N b g → Rel.Bd* RL′ N b* g* → IR.TagToX XR g g* → JP.IL.TagToX N q a (val* N q) a (LOrd N q a) g g*
+          tagTo : ∀ {b b* g g*} → Rel.Bd RL′ N b g → Rel.Bd* RL′ N b* g* → IR.TagToX XR g g* → JP.IL.TagToX N q a (val* N q) a (LX N q a) g g*
           tagTo _ _ IR.plain-free          = Inter.plain-free
           tagTo x y (IR.both-held b xr)    = Inter.both-held (btw (mark-q y) b) (lord (mark-q x) (mark-q y) b xr)
 
-          tagFrom : ∀ {b b* g g*} → Rel.Bd RL′ N b g → Rel.Bd* RL′ N b* g* → IR.TagFromX XR g g* → JP.IL.TagFromX N q a (val* N q) a (LOrd N q a) g g*
+          tagFrom : ∀ {b b* g g*} → Rel.Bd RL′ N b g → Rel.Bd* RL′ N b* g* → IR.TagFromX XR g g* → JP.IL.TagFromX N q a (val* N q) a (LX N q a) g g*
           tagFrom _ _ IR.elab-free         = Inter.elab-free
           tagFrom x y (IR.both-held b xr)  = Inter.both-held (btw (mark-q y) b) (lord (mark-q x) (mark-q y) b xr)
 
           to-at : ∀ {b g} → Rel.Bd RL′ N b g
                 → (Σ Pos λ b* → Σ Tag λ g* → Rel.Bd* RL′ N b* g* × IR.Between b b* × IR.PutAfter b b* × XR b b* × IR.TagToX XR g g*)
                 → Σ Pos λ b* → Σ Tag λ g* → BdLM* N (val* N q) a b* g* × JP.IL.Between N q a (val* N q) a b b*
-                  × JP.IL.PutAfter N q a (val* N q) a b b* × LOrd N q a b b* × JP.IL.TagToX N q a (val* N q) a (LOrd N q a) g g*
+                  × JP.IL.PutAfter N q a (val* N q) a b b* × LX N q a b b* × JP.IL.TagToX N q a (val* N q) a (LX N q a) g g*
           to-at x′ (b* , g* , y , b , pa′ , xr , tg) =
             b* , g* , LA.lane-bd← (SameBd.to (Out.bd-pin* (LaneRec.lane R)) y) , btw (mark y) b , pa pa′ , lord (mark x′) (mark y) b xr , tagTo x′ y tg
 
           from-at : ∀ {b* g*} → Rel.Bd* RL′ N b* g*
                   → (Σ Pos λ b → Σ Tag λ g → Rel.Bd RL′ N b g × IR.Between b b* × IR.PutBefore b b* × XR b b* × IR.TagFromX XR g g*)
                   → Σ Pos λ b → Σ Tag λ g → BdLM N q a b g × JP.IL.Between N q a (val* N q) a b b*
-                    × JP.IL.PutBefore N q a (val* N q) a b b* × LOrd N q a b b* × JP.IL.TagFromX N q a (val* N q) a (LOrd N q a) g g*
+                    × JP.IL.PutBefore N q a (val* N q) a b b* × LX N q a b b* × JP.IL.TagFromX N q a (val* N q) a (LX N q a) g g*
           from-at y′ (b , g , x , bt , pb′ , xr , tg) =
             b , g , SameBd.to (Out.bd-pin (LaneRec.lane R)) x , btw (mark y′) bt , pb y′ pb′ , lord (mark x) (mark y′) bt xr , tagFrom x y′ tg
 
           to′ : ∀ {b g} → BdLM N q a b g → Σ Pos λ b* → Σ Tag λ g* → BdLM* N (val* N q) a b* g* × JP.IL.Between N q a (val* N q) a b b*
-              × JP.IL.PutAfter N q a (val* N q) a b b* × LOrd N q a b b* × JP.IL.TagToX N q a (val* N q) a (LOrd N q a) g g*
+              × JP.IL.PutAfter N q a (val* N q) a b b* × LX N q a b b* × JP.IL.TagToX N q a (val* N q) a (LX N q a) g g*
           to′ x = to-at x′ (C.to x′)
             where x′ = SameBd.from (Out.bd-pin (LaneRec.lane R)) x
 
           from′ : ∀ {b* g*} → BdLM* N (val* N q) a b* g* → Σ Pos λ b → Σ Tag λ g → BdLM N q a b g × JP.IL.Between N q a (val* N q) a b b*
-                × JP.IL.PutBefore N q a (val* N q) a b b* × LOrd N q a b b* × JP.IL.TagFromX N q a (val* N q) a (LOrd N q a) g g*
+                × JP.IL.PutBefore N q a (val* N q) a b b* × LX N q a b b* × JP.IL.TagFromX N q a (val* N q) a (LX N q a) g g*
           from′ y = from-at y′ (C.from y′)
             where y′ = SameBd.from (Out.bd-pin* (LaneRec.lane R)) (LA.lane-bd→ y)
 
-          lcorr : JP.IL.BCorrX N q a (val* N q) a (LOrd N q a)
+          lcorr : JP.IL.BCorrX N q a (val* N q) a (LX N q a)
           lcorr = record { to = to′ ; from = from′ }
 
       -- A value's row carries one value.
@@ -538,13 +550,13 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       -- against every pair fair to the lane, which the source's other rows
       -- and puts are (`below`), and another lane's (`lane-fair`).  The
       -- lane's own value cuts its marks as its image does (`LOrd`).
-      mg-outer-lane : ∀ N {z z*} → Mark (BdoM N) z → Mark (BdoM* N) z* → JP.IO.Between N z z* → OFair N z z* → JP.Lanes N z z*
-      mg-outer-lane N _ _ _ of xo (e , (y , ly) , un , nl) =
+      mg-outer-lane : ∀ N {z z*} → Mark (BdoM N) z → Mark (BdoM* N) z* → JP.IO.Between N z z* → OX N z z* → JP.Lanes N z z*
+      mg-outer-lane N _ _ _ (of , _) xo (e , (y , ly) , un , nl) =
         let tw = twin-sym (twin-lane N xo y ly (RestAt.twin (Out.rest (LaneRec.lane (RC N xo))) N (of xo) y un (lane-nl xo y ly nl)))
         in Equivalence.to (proj₁ tw) , Equivalence.from (proj₁ tw)
 
-      mg-outer-lane-put : ∀ N {z z*} → Mark (BdoM N) z → Mark (BdoM* N) z* → JP.IO.PutBefore N z z* → OFair N z z* → JP.LanesP N z z*
-      mg-outer-lane-put N {z} {z*} _ _ _ of {q} xo {k} {l} ((e , (y , ly)) , pl) lt = go (lput-x {N} {RC N xo} {k} {l} (lane-put→ xo y ly pl))
+      mg-outer-lane-put : ∀ N {z z*} → Mark (BdoM N) z → Mark (BdoM* N) z* → JP.IO.PutBefore N z z* → OX N z z* → JP.LanesP N z z*
+      mg-outer-lane-put N {z} {z*} _ _ _ (of , _) {q} xo {k} {l} ((e , (y , ly)) , pl) lt = go (lput-x {N} {RC N xo} {k} {l} (lane-put→ xo y ly pl))
         where
           go : ∀ {l} → (Σ Pos λ l′ → Rel.Put (Out.rel (LaneRec.lane (RC N xo))) N k l′ × Σ Label λ x → l ≡ l′ ⊕ [ x ]) → l ≺ z*
           go (l′ , pu , x , refl) =
@@ -552,8 +564,8 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             in ord-ext {l′} {z*} (x ∷ []) [] (proj₁ (proj₂ ah)) (Equivalence.to (proj₁ ah) lt)
 
       mg-lane-outer : ∀ N {q a a* z z*} → oM N q (out a) → oM* N (φo N q) (out a*) → Mark (BdLM N q a) z → Mark (BdLM* N (φo N q) a*) z*
-                    → JP.IL.Between N q a (φo N q) a* z z* → LOrd N q a z z* → Btw (Own (oM N) (Late′ N)) (φo N) z z*
-      mg-lane-outer N {q} {a} {a*} {z} {z*} xo _ _ _ _ xl {k} (e , x , un , nl) =
+                    → JP.IL.Between N q a (φo N q) a* z z* → LX N q a z z* → Btw (Own (oM N) (Late′ N)) (φo N) z z*
+      mg-lane-outer N {q} {a} {a*} {z} {z*} xo _ _ _ _ (xl , _) {k} (e , x , un , nl) =
         dec (k ≟ᵖ q)
           (λ eq → subst (λ w → (w ≺ z → φo N w ≺ z*) × (φo N w ≺ z* → w ≺ z)) (sym eq) (proj₁ (proj₂ xl)))
           (λ ne → subst (λ w → (k ≺ z → w ≺ z*) × (w ≺ z* → k ≺ z)) (sym (proj₂ zs))
@@ -563,8 +575,8 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           nlo = λ l → nl (src-late← x l)
 
       mg-lane-outer-put : ∀ N {q a a* z z*} → oM N q (out a) → oM* N (φo N q) (out a*) → Mark (BdLM N q a) z → Mark (BdLM* N (φo N q) a*) z*
-                        → JP.IL.PutBefore N q a (φo N q) a* z z* → LOrd N q a z z* → PB (OwnPut (oM N) (Put′ N)) z z*
-      mg-lane-outer-put N {q} {a} {a*} {z} {z*} xo _ _ _ _ xl {k} {l} ((e , x) , pl) lt = go (src-put N x pl)
+                        → JP.IL.PutBefore N q a (φo N q) a* z z* → LX N q a z z* → PB (OwnPut (oM N) (Put′ N)) z z*
+      mg-lane-outer-put N {q} {a} {a*} {z} {z*} xo _ _ _ _ (xl , _) {k} {l} ((e , x) , pl) lt = go (src-put N x pl)
         where
           go : SrcPut N k l → l ≺ z*
           go (l′ , x₀ , pu , eq , _) =
@@ -572,16 +584,16 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
               (Equivalence.to (proj₁ (proj₁ xl (proj₂ (below N xo) [] (srcZs N l′) x₀ pu (λ e′ → skip-out (Rel.func (Out.rel Os) x₀ (subst (λ w → oM N w (out a)) (sym e′) xo)))))) lt)
 
       mg-lane-lane : ∀ N {q a a* z z*} → oM N q (out a) → oM* N (φo N q) (out a*) → Mark (BdLM N q a) z → Mark (BdLM* N (φo N q) a*) z*
-                   → JP.IL.Between N q a (φo N q) a* z z* → LOrd N q a z z*
+                   → JP.IL.Between N q a (φo N q) a* z z* → LX N q a z z*
                    → ∀ {q′ a′} → oM N q′ (out a′) → ¬ q′ ≡ q → Btw (Own (JoinJ.Lane oM LM Runs Off N q′ a′) (Late′ N)) (φ′ N) z z*
-      mg-lane-lane N xo _ _ _ _ xl xo′ ne (e′ , (y′ , ly′) , un′ , nl′) =
+      mg-lane-lane N xo _ _ _ _ (xl , _) xo′ ne (e′ , (y′ , ly′) , un′ , nl′) =
         let tw = proj₁ xl (lane-fair N xo xo′ ne y′ ly′ un′ (lane-nl xo′ y′ ly′ nl′))
         in Equivalence.to (proj₁ tw) , Equivalence.from (proj₁ tw)
 
       mg-lane-lane-put : ∀ N {q a a* z z*} → oM N q (out a) → oM* N (φo N q) (out a*) → Mark (BdLM N q a) z → Mark (BdLM* N (φo N q) a*) z*
-                       → JP.IL.PutBefore N q a (φo N q) a* z z* → LOrd N q a z z*
+                       → JP.IL.PutBefore N q a (φo N q) a* z z* → LX N q a z z*
                        → ∀ {q′ a′} → oM N q′ (out a′) → ¬ q′ ≡ q → PB (OwnPut (JoinJ.Lane oM LM Runs Off N q′ a′) (Put′ N)) z z*
-      mg-lane-lane-put N {q} {a} {a*} {z} {z*} xo _ _ _ _ xl {q′} xo′ ne {k′} {l} ((e′ , (y′ , ly′)) , pl) lt =
+      mg-lane-lane-put N {q} {a} {a*} {z} {z*} xo _ _ _ _ (xl , _) {q′} xo′ ne {k′} {l} ((e′ , (y′ , ly′)) , pl) lt =
         go (lput-x {N} {RC N xo′} {k′} {l} (lane-put→ xo′ y′ ly′ pl))
         where
           F₀ = proj₁ (below N xo′) (ix 1 ∷ []) (sub c₁ ∷ LS (st* N q)) xo tt (nl-ev (Rel.corr (Out.rel Os) N) xo (λ ())) (λ e → ne (sym e))
@@ -590,8 +602,8 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       -- AND BACK: a placement orders against a pair fair to its part both
       -- ways (`Ahead`).
-      mg-outer-lane-put← : ∀ N {z z*} → Mark (BdoM N) z → Mark (BdoM* N) z* → JP.IO.PutAfter N z z* → OFair N z z* → JP.LanesA N z z*
-      mg-outer-lane-put← N {z} {z*} _ _ _ of {q} xo {k} {l} ((e , (y , ly)) , pl) lt = go (lput-x {N} {RC N xo} {k} {l} (lane-put→ xo y ly pl)) lt
+      mg-outer-lane-put← : ∀ N {z z*} → Mark (BdoM N) z → Mark (BdoM* N) z* → JP.IO.PutAfter N z z* → OX N z z* → JP.LanesA N z z*
+      mg-outer-lane-put← N {z} {z*} _ _ _ (of , _) {q} xo {k} {l} ((e , (y , ly)) , pl) lt = go (lput-x {N} {RC N xo} {k} {l} (lane-put→ xo y ly pl)) lt
         where
           go : ∀ {l} → (Σ Pos λ l′ → Rel.Put (Out.rel (LaneRec.lane (RC N xo))) N k l′ × Σ Label λ x → l ≡ l′ ⊕ [ x ]) → l ≺ z* → k ≺ z
           go (l′ , pu , x , refl) h =
@@ -599,8 +611,8 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
               (≺-trans {l′} {l′ ⊕ [ x ]} {z*} (≺-ext l′ []) h)
 
       mg-lane-outer-put← : ∀ N {q a a* z z*} → oM N q (out a) → oM* N (φo N q) (out a*) → Mark (BdLM N q a) z → Mark (BdLM* N (φo N q) a*) z*
-                         → JP.IL.PutAfter N q a (φo N q) a* z z* → LOrd N q a z z* → PA (OwnPut (oM N) (Put′ N)) z z*
-      mg-lane-outer-put← N {q} {a} {a*} {z} {z*} xo _ _ _ _ xl {k} {l} ((e , x) , pl) lt = go (src-put N x pl)
+                         → JP.IL.PutAfter N q a (φo N q) a* z z* → LX N q a z z* → PA (OwnPut (oM N) (Put′ N)) z z*
+      mg-lane-outer-put← N {q} {a} {a*} {z} {z*} xo _ _ _ _ (xl , _) {k} {l} ((e , x) , pl) lt = go (src-put N x pl)
         where
           go : SrcPut N k l → k ≺ z
           go (l′ , x₀ , pu , eq , _) =
@@ -608,9 +620,9 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
               (subst (_≺ z*) (trans eq (srcAt-ˡ N l′)) lt)
 
       mg-lane-lane-put← : ∀ N {q a a* z z*} → oM N q (out a) → oM* N (φo N q) (out a*) → Mark (BdLM N q a) z → Mark (BdLM* N (φo N q) a*) z*
-                        → JP.IL.PutAfter N q a (φo N q) a* z z* → LOrd N q a z z*
+                        → JP.IL.PutAfter N q a (φo N q) a* z z* → LX N q a z z*
                         → ∀ {q′ a′} → oM N q′ (out a′) → ¬ q′ ≡ q → PA (OwnPut (JoinJ.Lane oM LM Runs Off N q′ a′) (Put′ N)) z z*
-      mg-lane-lane-put← N {q} {a} {a*} {z} {z*} xo _ _ _ _ xl {q′} xo′ ne {k′} {l} ((e′ , (y′ , ly′)) , pl) =
+      mg-lane-lane-put← N {q} {a} {a*} {z} {z*} xo _ _ _ _ (xl , _) {q′} xo′ ne {k′} {l} ((e′ , (y′ , ly′)) , pl) =
         go (lput-x {N} {RC N xo′} {k′} {l} (lane-put→ xo′ y′ ly′ pl))
         where
           F₀ = proj₁ (below N xo′) (ix 1 ∷ []) (sub c₁ ∷ LS (st* N q)) xo tt (nl-ev (Rel.corr (Out.rel Os) N) xo (λ ())) (λ e → ne (sym e))
@@ -626,12 +638,43 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       clear-≼ : ∀ {N} z w → z ≼ w → CQ N w → CQ N z
       clear-≼ z w h cl bd = ≼-≺-≺ {z} {w} h (cl bd)
 
-      -- A value's elaborated lane, read at a cut whose lane is the same
-      -- lane's, is clear where the joiner is if its boundaries are the
-      -- joiner's: they are `laneˢ`'s (`LaneBd.lane-bd←`).
-      LaneClear : (N N′ : ℕ) → ∀ {q a} → oM N′ q (out a) → Pos → Set
-      LaneClear N N′ {q} {a} xo′ z =
-        Cuts.Clear (λ M → TR (Tab* n ρι⁴ (f a) (λ N″ → trig (st* N′ q) N″ ∷ ρ*c N″) (laneX (st* N′ q)) M)) (Rel.Bd* (Out.rel (LaneRec.lane (RC N′ xo′)))) N z
+      -- Declared over an abstract lane record, then applied: a record's
+      -- field types unfold every transparent name in them, and a value's
+      -- lane record (`valRec`) unfolds into its whole lane.
+      module HangsBy (RC′ : ∀ N {q a} → oM N q (out a) → LaneRec N) where
+        -- A value's elaborated lane, read at a cut whose lane is the same
+        -- lane's, is clear where the joiner is if its boundaries are the
+        -- joiner's: they are `laneˢ`'s (`LaneBd.lane-bd←`).
+        LaneClear : (N N′ : ℕ) → ∀ {q a} → oM N′ q (out a) → Pos → Set
+        LaneClear N N′ {q} {a} xo′ z =
+          Cuts.Clear (λ M → TR (Tab* n ρι⁴ (f a) (λ N″ → trig (st* N′ q) N″ ∷ ρ*c N″) (laneX (st* N′ q)) M)) (Rel.Bd* (Out.rel (LaneRec.lane (RC′ N′ xo′)))) N z
+
+        -- WHAT A JOINER OWES ITS HANGS: its boundaries the join's; a lane
+        -- cut alike across a pair and staying cut; its end decided as its
+        -- image's, and alike in two cuts agreeing up to it; and a running,
+        -- uncut lane row's lane running, uncut and clear in a shallower cut
+        -- before which its image or placement lies.
+        record Hangs : Set₁ where
+          field
+            bd→  : ∀ N {b g} → JP.JBd N b g → jbd op N b g
+            bd←  : ∀ N {b g} → jbd op N b g → JP.JBd N b g
+            bd*→ : ∀ N {b g} → JP.JBd* N b g → jbd* op N b g
+            bd*← : ∀ N {b g} → jbd* op N b g → JP.JBd* N b g
+            off*-up : ∀ N {q k k′} → Off* N q k → k ≺ k′ → Off* N q k′
+            cut→ : ∀ N {q a z z*} → oM N q (out a) → JP.IJ.Between N z z* → (∀ {y e} → JP.J.JoinT N y e → ¬ y ⊑ z)
+                 → (∀ {y e} → JP.J*.JoinT N y e → ¬ y ⊑ z*) → ¬ Off N q z → ¬ Off* N (φo N q) z*
+            cut← : ∀ N {q a z z*} → oM N q (out a) → JP.IJ.Between N z z* → (∀ {y e} → JP.J.JoinT N y e → ¬ y ⊑ z)
+                 → (∀ {y e} → JP.J*.JoinT N y e → ¬ y ⊑ z*) → ¬ Off* N (φo N q) z* → ¬ Off N q z
+            done-src  : ∀ N {c} → oM N c end → MJ.J.Done N c ⇔ MJ*.J.Done N (srcφ N c)
+            done-lane : ∀ N {q a c} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N c end → (q ⊕ [ ix 1 ]) ≺ c
+                      → MJ.J.Done N c ⇔ MJ*.J.Done N (lφ (RC′ N xo) c)
+            done*-agree : ∀ {N N′ z} → N ≤ N′ → CQ N z → (MJ*.J.Done N z → MJ*.J.Done N′ z) × (MJ*.J.Done N′ z → MJ*.J.Done N z)
+            lane-clear : ∀ {N N′ q a k e m z} → N ≤ N′ → (xo : oM N q (out a)) (xo′ : oM N′ q (out a)) → st* N q ≡ st* N′ q
+                       → LM a (q ⊕ [ ix 1 ]) N′ k e → (q ⊕ [ ix 1 ]) ≺ k → Runs N′ q → ¬ Off N′ q m → m ≼ k
+                       → (z ≡ Rel.φ (Out.rel (LaneRec.lane (RC′ N′ xo′))) N′ k ⊎ Rel.Put (Out.rel (LaneRec.lane (RC′ N′ xo′))) N′ k z) → CQ N z
+                       → Runs N q × ¬ Off N q m × LaneClear N N′ xo′ z
+
+      open HangsBy RC public
 
       lane-clear-by : ∀ {N N′ q a z} → (xo : oM N q (out a)) (xo′ : oM N′ q (out a)) → st* N q ≡ st* N′ q
                     → (∀ {b g} → BdLM* N (val* N q) a b g → jbd* op N b g) → CQ N z → LaneClear N N′ xo′ z
@@ -639,31 +682,6 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         cl (gb (subst (λ w → bd n (laneˢ LA.x) ρ*c uρ*c (dbd Dc) w N b g) (sym st≡)
                  (LA.lane-bd← (SameBd.to (Out.bd-pin* (LaneRec.lane (RC N′ xo′))) y))))
         where module LA = LB.At a (st* N′ q) (LaneRec.adm* (RC N′ xo′))
-
-      -- WHAT A JOINER OWES ITS HANGS: its boundaries the join's; a lane
-      -- cut alike across a pair and staying cut; its end decided as its
-      -- image's, and alike in two cuts agreeing up to it; and a running,
-      -- uncut lane row's lane running, uncut and clear in a shallower cut
-      -- before which its image or placement lies.
-      record Hangs : Set₁ where
-        field
-          bd→  : ∀ N {b g} → JP.JBd N b g → jbd op N b g
-          bd←  : ∀ N {b g} → jbd op N b g → JP.JBd N b g
-          bd*→ : ∀ N {b g} → JP.JBd* N b g → jbd* op N b g
-          bd*← : ∀ N {b g} → jbd* op N b g → JP.JBd* N b g
-          off*-up : ∀ N {q k k′} → Off* N q k → k ≺ k′ → Off* N q k′
-          cut→ : ∀ N {q a z z*} → oM N q (out a) → JP.IJ.Between N z z* → (∀ {y e} → JP.J.JoinT N y e → ¬ y ⊑ z)
-               → (∀ {y e} → JP.J*.JoinT N y e → ¬ y ⊑ z*) → ¬ Off N q z → ¬ Off* N (φo N q) z*
-          cut← : ∀ N {q a z z*} → oM N q (out a) → JP.IJ.Between N z z* → (∀ {y e} → JP.J.JoinT N y e → ¬ y ⊑ z)
-               → (∀ {y e} → JP.J*.JoinT N y e → ¬ y ⊑ z*) → ¬ Off* N (φo N q) z* → ¬ Off N q z
-          done-src  : ∀ N {c} → oM N c end → MJ.J.Done N c ⇔ MJ*.J.Done N (srcφ N c)
-          done-lane : ∀ N {q a c} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N c end → (q ⊕ [ ix 1 ]) ≺ c
-                    → MJ.J.Done N c ⇔ MJ*.J.Done N (lφ (RC N xo) c)
-          done*-agree : ∀ {N N′ z} → N ≤ N′ → CQ N z → (MJ*.J.Done N z → MJ*.J.Done N′ z) × (MJ*.J.Done N′ z → MJ*.J.Done N z)
-          lane-clear : ∀ {N N′ q a k e m z} → N ≤ N′ → (xo : oM N q (out a)) (xo′ : oM N′ q (out a)) → st* N q ≡ st* N′ q
-                     → LM a (q ⊕ [ ix 1 ]) N′ k e → (q ⊕ [ ix 1 ]) ≺ k → Runs N′ q → ¬ Off N′ q m → m ≼ k
-                     → (z ≡ Rel.φ (Out.rel (LaneRec.lane (RC N′ xo′))) N′ k ⊎ Rel.Put (Out.rel (LaneRec.lane (RC N′ xo′))) N′ k z) → CQ N z
-                     → Runs N q × ¬ Off N q m × LaneClear N N′ xo′ z
 
   ----------------------------------------------------------------------
   -- A JOINER'S HANGS, given what it owes.
@@ -673,30 +691,38 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       open Hangs H
       open Fields (λ N {c} → done-src N {c}) (λ N {q} {a} {c} → done-lane N {q} {a} {c}) using (j-corr)
 
-      mg-bcorr : ∀ N → Inter.BCorr (Own (TR (Pd op N)) (Late′ N)) (φ′ N) (OwnPut (TR (Pd op N)) (Put′ N)) (jbd op N) (jbd* op N)
-      mg-bcorr N = Rebd.rebd {Row = Own (TR (Pd op N)) (Late′ N)} {φ = φ′ N} {Puts = OwnPut (TR (Pd op N)) (Put′ N)}
-                     (bd→ N) (bd← N) (bd*→ N) (bd*← N)
-        (Sub.restrict {Row = Own (TR (Pd op N)) (Late′ N)} {Row′ = JP.JRow N} {φ = φ′ N} {Puts = OwnPut (TR (Pd op N)) (Put′ N)} {Puts′ = JP.JPut N}
-                     {Bd = JP.JBd N} {Bd* = JP.JBd* N} row put
-        (JP.Pair.corr N (OFair N) (LOrd N) (mg-outer-bcorr N) (mg-val→ N) (mg-val← N)
-          (λ x r → subst (Runs* N) (sym (φo-val N x)) (runs→ N x r)) (λ x r* → runs← N x (subst (Runs* N) (φo-val N x) r*))
-          (mg-o-func N) (mg-lane-bcorr N)
-          (mg-φ-outer N) (mg-φ-val N) (λ _ _ → refl) (λ ()) (λ ()) (mg-nl-out N) (λ l → l) (λ _ _ l → l)
-          (mg-put-split N) (mg-img-val N)
-          (λ b₀ → mg-gap (outerB b₀)) (λ b₀ → mg-gap* (outerB b₀)) (λ b₀ → mg-held (outerB b₀)) (λ b₀ → mg-held* (outerB b₀))
-          (λ x b₀ → mg-gap (mg-laneB x b₀)) (λ x b₀ → mg-gap* (mg-laneB* x b₀))
-          (λ x b₀ → mg-held (laneH x tt b₀ (λ ()))) (λ x b₀ → mg-held* (laneH x tt b₀ (λ ())))
-          (λ {q} {a} x b₀ → Cuts.Bounded.held-in (tree-bounded true n (f a) ρ uρ (lw env) (q ⊕ [ ix 1 ]) (admits-row n s uρ (lw env) ad x)) b₀)
-          (λ {q} {a} x b₀ → Cuts.Bounded.held-in (tree-bounded false n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c uρ*c Dc (q ⊕ [ ix 1 ]) (admits-row n eachS uρ*c Dc ad₁ x)) b₀)
-          (cut→ N) (cut← N) (λ {q} {k} {k′} c lt → off-up N c (≺→≼ {k} {k′} lt)) (off*-up N)
-          (mg-outer-lane N) (mg-outer-lane-put N) (mg-outer-lane-put← N) (mg-lane-outer N) (mg-lane-outer-put N) (mg-lane-outer-put← N)
-          (mg-lane-lane N) (mg-lane-lane-put N) (mg-lane-lane-put← N)))
+      -- THE JOINER'S PAIR, its pairs carrying whatever its parts' carry
+      -- to: the merge's pair, over its own rows, at the tree's boundaries.
+      mg-bcorrX : ∀ N {ℓ} (JX : Pos → Pos → Set ℓ) → (∀ {z z*} → OX N z z* → JX z z*)
+                → (∀ {q a z z*} → oM N q (out a) → LX N q a z z* → JX z z*)
+                → Inter.BCorrX (Own (TR (Pd op N)) (Late′ N)) (φ′ N) (OwnPut (TR (Pd op N)) (Put′ N)) (jbd op N) (jbd* op N) JX
+      mg-bcorrX N JX xO xL =
+        SubX.restrict {Row = Own (TR (Pd op N)) (Late′ N)} {Row′ = JP.JRow N} {φ = φ′ N} {Puts = OwnPut (TR (Pd op N)) (Put′ N)} {Puts′ = JP.JPut N}
+                     {Bd = JP.JBd N} {Bd* = JP.JBd* N} row put (bd→ N) (bd← N) (bd*→ N) (bd*← N)
+        (MP.CX.corrX JX xO xL)
         where
+          module MP = JP.Pair N (OX N) (LX N) (mg-outer-bcorr N) (mg-val→ N) (mg-val← N)
+              (λ x r → subst (Runs* N) (sym (φo-val N x)) (runs→ N x r)) (λ x r* → runs← N x (subst (Runs* N) (φo-val N x) r*))
+              (mg-o-func N) (mg-lane-bcorr N)
+              (mg-φ-outer N) (mg-φ-val N) (λ _ _ → refl) (λ ()) (λ ()) (mg-nl-out N) (λ l → l) (λ _ _ l → l)
+              (mg-put-split N) (mg-img-val N)
+              (λ b₀ → mg-gap (outerB b₀)) (λ b₀ → mg-gap* (outerB b₀)) (λ b₀ → mg-held (outerB b₀)) (λ b₀ → mg-held* (outerB b₀))
+              (λ x b₀ → mg-gap (mg-laneB x b₀)) (λ x b₀ → mg-gap* (mg-laneB* x b₀))
+              (λ x b₀ → mg-held (laneH x tt b₀ (λ ()))) (λ x b₀ → mg-held* (laneH x tt b₀ (λ ())))
+              (λ {q} {a} x b₀ → Cuts.Bounded.held-in (tree-bounded true n (f a) ρ uρ (lw env) (q ⊕ [ ix 1 ]) (admits-row n s uρ (lw env) ad x)) b₀)
+              (λ {q} {a} x b₀ → Cuts.Bounded.held-in (tree-bounded false n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c uρ*c Dc (q ⊕ [ ix 1 ]) (admits-row n eachS uρ*c Dc ad₁ x)) b₀)
+              (cut→ N) (cut← N) (λ {q} {k} {k′} c lt → off-up N c (≺→≼ {k} {k′} lt)) (off*-up N)
+              (mg-outer-lane N) (mg-outer-lane-put N) (mg-outer-lane-put← N) (mg-lane-outer N) (mg-lane-outer-put N) (mg-lane-outer-put← N)
+              (mg-lane-lane N) (mg-lane-lane-put N) (mg-lane-lane-put← N)
           row : ∀ {k} → Own (TR (Pd op N)) (Late′ N) k → JP.JRow N k
           row (e , x , un , nl) = inj₁ (e , j→ x , un , nl)
 
           put : ∀ {k l} → OwnPut (TR (Pd op N)) (Put′ N) k l → JP.JPut N k l
           put ((e , x) , pl) = inj₁ ((e , j→ x) , pl)
+
+      mg-bcorr : ∀ N → Inter.BCorr (Own (TR (Pd op N)) (Late′ N)) (φ′ N) (OwnPut (TR (Pd op N)) (Put′ N)) (jbd op N) (jbd* op N)
+      mg-bcorr N = Inter.forget (Own (TR (Pd op N)) (Late′ N)) (φ′ N) (OwnPut (TR (Pd op N)) (Put′ N)) (jbd op N) (jbd* op N)
+                     (mg-bcorrX N (λ _ _ → ⊤) (λ _ → tt) (λ _ _ → tt))
 
       -- THE MERGE'S ROWS SETTLE AS ITS PARTS' DO.  A row whose image lies
       -- before a shallower cut's elaborated hangs is the shallower cut's,

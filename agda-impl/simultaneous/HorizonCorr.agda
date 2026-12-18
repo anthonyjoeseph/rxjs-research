@@ -235,6 +235,29 @@ module Sub {Row Row′ : Pos → Set} {φ : Pos → Pos} {Puts Puts′ : Pos →
     { to   = λ bd → let (b* , g* , bd* , btw , pa , tg) = I′.BCorr.to C bd in b* , g* , bd* , (λ x → btw (r x)) , (λ x → pa (pt x)) , tagTo tg
     ; from = λ bd* → let (b , g , bd , btw , pb , tg) = I′.BCorr.from C bd* in b , g , bd , (λ x → btw (r x)) , (λ x → pb (pt x)) , tagFrom tg }
 
+-- And carrying what more its pairs cut alike, at the same boundaries
+-- named otherwise.
+module SubX {Row Row′ : Pos → Set} {φ : Pos → Pos} {Puts Puts′ : Pos → Pos → Set} {Bd Bd* Bd′ Bd*′ : Pos → Tag → Set}
+  (r : ∀ {k} → Row k → Row′ k) (pt : ∀ {k l} → Puts k l → Puts′ k l)
+  (to′ : ∀ {b g} → Bd b g → Bd′ b g) (fr′ : ∀ {b g} → Bd′ b g → Bd b g)
+  (to* : ∀ {b g} → Bd* b g → Bd*′ b g) (fr* : ∀ {b g} → Bd*′ b g → Bd* b g) where
+  module I  = Inter Row φ Puts Bd′ Bd*′
+  module I′ = Inter Row′ φ Puts′ Bd Bd*
+
+  module _ {ℓ : Level} {X : Pos → Pos → Set ℓ} where
+    tagTo : ∀ {g g*} → I′.TagToX X g g* → I.TagToX X g g*
+    tagTo I′.plain-free         = I.plain-free
+    tagTo (I′.both-held btw x)  = I.both-held (λ y → btw (r y)) x
+
+    tagFrom : ∀ {g g*} → I′.TagFromX X g g* → I.TagFromX X g g*
+    tagFrom I′.elab-free        = I.elab-free
+    tagFrom (I′.both-held btw x) = I.both-held (λ y → btw (r y)) x
+
+    restrict : I′.BCorrX X → I.BCorrX X
+    restrict C = record
+      { to   = λ bd → let (b* , g* , bd* , btw , pa , x , tg) = I′.BCorrX.to C (fr′ bd) in b* , g* , to* bd* , (λ y → btw (r y)) , (λ y → pa (pt y)) , x , tagTo tg
+      ; from = λ bd* → let (b , g , bd , btw , pb , x , tg) = I′.BCorrX.from C (fr* bd*) in b , g , to′ bd , (λ y → btw (r y)) , (λ y → pb (pt y)) , x , tagFrom tg }
+
 ------------------------------------------------------------------------
 -- At the root: settled together
 

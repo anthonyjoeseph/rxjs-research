@@ -15,10 +15,6 @@
 -- hot in scope and the stream's own rows of every cut alike with its
 -- image, and every pair cutting the subscription alike from before it
 -- cuts the stream's rows alike.
---
--- An alike cut is checked up an instant's creators too (`Cut`): two
--- steps of one tick are ordered by their timers' creators, so a row of a
--- later instant is ordered against a hot's row by where the creators lie.
 module simultaneous.TableEnv where
 
 open import Data.Bool using (Bool; true; false; T)
@@ -148,11 +144,11 @@ Lvl : Bool → Pos → Pos → Pos → Pos → Set
 Lvl b q q* y y* = (q ≺ y → q* ≺ y*) × (T b → q* ≺ y* → q ≺ y) × (instantOf y ≡ instantOf q ⇔ instantOf y* ≡ instantOf q*)
                 × ¬ (q ⊑ y) × ¬ (q* ⊑ y*)
 
--- And so every creator up its instants, each step of one tick and label.
-data Cut (b : Bool) (q q* : Pos) : Pos → Pos → Set where
-  at-frame : ∀ {y y*} → Lvl b q q* y y* → instantOf y ≡ frame → instantOf y* ≡ frame → Cut b q q* y y*
-  at-step  : ∀ {y y* t c c* l} → Lvl b q q* y y* → instantOf y ≡ cascade t c l → instantOf y* ≡ cascade t c* l
-           → Cut true q q* c c* → Cut b q q* y y*
+-- A placement seen from one subscription as its row from the other: past
+-- the other where the row is past the one, and under neither.  No instant
+-- is kept: a placement lies where the row's skip is read.
+Placed : Pos → Pos → Pos → Pos → Set
+Placed q q* y l = (q ≺ y → q* ≺ l) × ¬ (q ⊑ y) × ¬ (q* ⊑ l)
 
 -- A run's map onto its elaborated run: each row's image, each row's late
 -- placements, and its late rows.
@@ -169,8 +165,8 @@ open HotMap public
 record Alike {X : Set} (h : HotMap) (t : EmissionSet X) (q q* : Pos) : Set where
   constructor alike
   field
-    cut     : ∀ {k e} → t k e → Unpinned e → ¬ late h k → Cut (shownᵇ e) q q* k (ψ h k)
-    cut-put : ∀ {k e l} → t k e → π h k l → Cut false q q* k l
+    cut     : ∀ {k e} → t k e → Unpinned e → ¬ late h k → Lvl (shownᵇ e) q q* k (ψ h k)
+    cut-put : ∀ {k e l} → t k e → π h k l → Placed q q* k l
 open Alike public
 
 ------------------------------------------------------------------------
@@ -186,6 +182,12 @@ private
   up⊑ : ∀ v l {y} → (v ⊕ [ l ]) ⊑ y → v ⊑ y
   up⊑ v l (zs , refl) = l ∷ zs , ⊕-assoc v [ l ] zs
 
+  -- Apart from a position both ways: not over its child.
+  sub-apart : ∀ {q* y*} → ¬ (q* ⊑ y*) → ¬ (y* ⊑ q*) → ∀ l → ¬ (q* ⊑ (y* ⊕ [ l ]))
+  sub-apart {q*} {y*} nq ny l u with ⊑-snoc y* u
+  ... | inj₁ v  = nq v
+  ... | inj₂ eq = ny (subst (y* ⊑_) (sym eq) (⊑-snoc⁺ y*))
+
 lvl-l : ∀ {b q q* y y*} → Lvl b q q* y y* → ∀ l → Lvl b (q ⊕ [ l ]) q* y y*
 lvl-l {b} {q} {q*} {y} {y*} (to , fr , ie , nq , nq*) l =
   (λ h → to (≺-trans {q} {q ⊕ [ l ]} {y} (≺-ext q []) h))
@@ -200,13 +202,11 @@ lvl-r {b} {q} {q*} {y} {y*} (to , fr , ie , nq , nq*) l* =
   , subst₂ (λ a b → instantOf y ≡ a ⇔ instantOf y* ≡ b) refl (sym (inst-⊕ q* [ l* ])) ie
   , nq , (λ u → nq* (up⊑ q* l* u))
 
-cut-l : ∀ {b q q* y y*} → Cut b q q* y y* → ∀ l → Cut b (q ⊕ [ l ]) q* y y*
-cut-l (at-frame v a b)   l = at-frame (lvl-l v l) a b
-cut-l (at-step v a b c)  l = at-step (lvl-l v l) a b (cut-l c l)
+pl-l : ∀ {q q* y l} → Placed q q* y l → ∀ x → Placed (q ⊕ [ x ]) q* y l
+pl-l {q} {q*} {y} (to , nq , nq*) x = (λ h → to (≺-trans {q} {q ⊕ [ x ]} {y} (≺-ext q []) h)) , (λ u → nq (up⊑ q x u)) , nq*
 
-cut-r : ∀ {b q q* y y*} → Cut b q q* y y* → ∀ l* → Cut b q (q* ⊕ [ l* ]) y y*
-cut-r (at-frame v a b)   l* = at-frame (lvl-r v l*) a b
-cut-r (at-step v a b c)  l* = at-step (lvl-r v l*) a b (cut-r c l*)
+pl-r : ∀ {q q* y l} → Placed q q* y l → ∀ x* → Placed q (q* ⊕ [ x* ]) y l
+pl-r {q} {q*} (to , nq , nq*) x* = (λ h → down q* x* (to h) nq*) , nq , (λ u → nq* (up⊑ q* x* u))
 
 -- A ROW NOT OVER THE CUT STAYS CUT ALIKE ONE LABEL DOWN: nothing strictly
 -- between a position and its child lies outside the position.
@@ -215,13 +215,8 @@ lvl-sub {b} {q} {q*} {y} {y*} (to , fr , ie , nq , nq*) ny l =
   (λ h → ≺-trans {q*} {y*} {y* ⊕ [ l ]} (to h) (≺-ext y* []))
   , (λ t h → fr t (back h))
   , subst (λ a → instantOf y ≡ instantOf q ⇔ a ≡ instantOf q*) (sym (inst-⊕ y* [ l ])) ie
-  , nq , nsub
+  , nq , sub-apart nq* ny l
   where
-    nsub : ¬ (q* ⊑ (y* ⊕ [ l ]))
-    nsub u with ⊑-snoc y* u
-    ... | inj₁ v  = nq* v
-    ... | inj₂ eq = ny (subst (y* ⊑_) (sym eq) (⊑-snoc⁺ y*))
-
     back : q* ≺ (y* ⊕ [ l ]) → q* ≺ y*
     back h with ≼-or-≻ q* y*
     ... | inj₂ yq with child l yq
@@ -231,15 +226,14 @@ lvl-sub {b} {q} {q*} {y} {y*} (to , fr , ie , nq , nq*) ny l =
     ... | inj₁ lt   = Equivalence.from T-≡ lt
     ... | inj₂ refl = ⊥-elim (nq* (⊑-refl q*))
 
-cut-sub : ∀ {b q q* y y*} → Cut b q q* y y* → ¬ (y* ⊑ q*) → ∀ l → Cut b q q* y (y* ⊕ [ l ])
-cut-sub {y* = y*} (at-frame v a b)  n l = at-frame (lvl-sub v n l) a (trans (inst-⊕ y* [ l ]) b)
-cut-sub {y* = y*} (at-step v a b c) n l = at-step (lvl-sub v n l) a (trans (inst-⊕ y* [ l ]) b) c
+pl-sub : ∀ {q q* y l} → Placed q q* y l → ¬ (l ⊑ q*) → ∀ x → Placed q q* y (l ⊕ [ x ])
+pl-sub {q} {q*} {y} {l} (to , nq , nq*) nl x = (λ h → ≺-trans {q*} {l} {l ⊕ [ x ]} (to h) (≺-ext l [])) , nq , sub-apart nq* nl x
 
 alike-l : ∀ {X : Set} {h : HotMap} {t : EmissionSet X} {q q*} → Alike h t q q* → ∀ l → Alike h t (q ⊕ [ l ]) q*
-alike-l a l = alike (λ x un nl → cut-l (cut a x un nl) l) (λ x pl → cut-l (cut-put a x pl) l)
+alike-l a l = alike (λ x un nl → lvl-l (cut a x un nl) l) (λ x pl → pl-l (cut-put a x pl) l)
 
 alike-r : ∀ {X : Set} {h : HotMap} {t : EmissionSet X} {q q*} → Alike h t q q* → ∀ l* → Alike h t q (q* ⊕ [ l* ])
-alike-r a l* = alike (λ x un nl → cut-r (cut a x un nl) l*) (λ x pl → cut-r (cut-put a x pl) l*)
+alike-r a l* = alike (λ x un nl → lvl-r (cut a x un nl) l*) (λ x pl → pl-r (cut-put a x pl) l*)
 
 alike-r* : ∀ {X : Set} {h : HotMap} {t : EmissionSet X} {q q*} → Alike h t q q* → ∀ ys → Alike h t q (q* ⊕ˡ ys)
 alike-r* a []       = a
@@ -672,15 +666,19 @@ Parts Ψ ρ {P} R N w w* Keep =
     (∀ {k e} zs zs* → TR (P N) k e → Unpinned e → ¬ Rel.Late R N k → Keep k → Fair Ψ ρ N w w* true (k ⊕ˡ zs) (Rel.φ R N k ⊕ˡ zs*))
   × (∀ {k e l} zs zs* → TR (P N) k e → Rel.Put R N k l → Keep k → Fair Ψ ρ N w w* false (k ⊕ˡ zs) (l ⊕ˡ zs*))
 
--- A BOUNDARY'S PAIR SEEN AS ANOTHER PART'S: fair to every subscription
--- under one of the stream's shown rows, and ordered against every pair
+-- A BOUNDARY'S PAIR SEEN AS ANOTHER PART'S, as the stream's rows are:
+-- fair to every subscription under one of the stream's shown rows, and
+-- to every subscription fair to the stream; ordered against every pair
 -- fair to the stream as a row and its image are.  A join's lane
 -- subscribes under its source's value, so its rows cut the source's
--- pairs alike, and its pairs cut the source's rows and another lane's.
+-- pairs alike, and its pairs cut the source's rows and another lane's;
+-- one lane's pairs are fair under another lane's rows, which lie under a
+-- subscription fair to the first.
 BdFair : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) → ℕ → Pos → Pos → EmissionSet A → (Pos → Pos) → (Pos → Set) → Pos → Pos → Set₁
 BdFair Ψ ρ N p p* L φ Late z z* =
     (∀ {y e l ls l* ls*} → L y e → T (shownᵇ e) → ¬ Late y → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φ y ⊕ˡ (l* ∷ ls*)) true z z*)
   × (∀ {b u u*} → Fair Ψ ρ N p p* b u u* → Order b u u* z z*)
+  × (∀ {w w*} → Fair Ψ ρ N p p* true w w* → Fair Ψ ρ N w w* true z z*)
 
 ------------------------------------------------------------------------
 -- The record and what it carries past the correspondence
@@ -743,7 +741,7 @@ record RestAt {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (f f* : Pos)
     self      : ∀ N {k e} → TR (P N) k e → T (shownᵇ e) → ∀ N′ → Alike (relMap R N′) (Off k (TR (P N′))) k (Rel.φ R N k)
     self-at   : ∀ {N N′ k e e′} → TR (P N) k e → T (shownᵇ e) → TR (P N′) k e′ → T (shownᵇ e′) → Rel.φ R N k ≡ Rel.φ R N′ k
     self-flat : ∀ {N N′ k e l ys e′} → TR (P N) k e → T (shownᵇ e) → TR (P N′) (k ⊕ (l ∷ ys)) e′ → ⊥
-    seen      : ∀ {q q*} → Aligned Ψ ρ q q* → Cut true q q* f f* → q ≺ f → ∀ N → Alike (relMap R N) (TR (P N)) q q*
+    seen      : ∀ {q q*} → Aligned Ψ ρ q q* → Lvl true q q* f f* → q ≺ f → ∀ N → Alike (relMap R N) (TR (P N)) q q*
     bcorr-env : ∀ N → Inter.BCorrX (Own (TR (P N)) (Rel.Late R N)) (Rel.φ R N) (OwnPut (TR (P N)) (Rel.Put R N)) (Rel.Bd R N) (Rel.Bd* R N)
                                    (λ z z* → EnvCut Ψ ρ N z z* × BdFair Ψ ρ N f f* (TR (P N)) (Rel.φ R N) (Rel.Late R N) z z*)
     apart      : ∀ N {k k′ e e′} → TR (P N) k e → TR (P N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Rel.Late R N k → ¬ Rel.Late R N k′ → ¬ k ≡ k′

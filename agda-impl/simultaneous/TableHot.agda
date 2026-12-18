@@ -52,7 +52,7 @@ open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import denotation.Up using (up; up-⊕)
 open import simultaneous.TableEnv
   using (Ren; HotMap; hotMap; π; relMap; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok;
-  _⊕ˡ_; ⊑-⊕ˡ; Linked; Cut; at-frame; at-step; Lvl; cut; Alike; Aligned; Off; shownᵇ; Maps; Rest; RestAt; Out; out; SameBd; same-bd; HotD; hbd; HotR; EnvR; maps; lw; lw*; unended; den;
+  _⊕ˡ_; ⊑-⊕ˡ; Linked; Lvl; cut; Alike; Aligned; Off; shownᵇ; Maps; Rest; RestAt; Out; out; SameBd; same-bd; HotD; hbd; HotR; EnvR; maps; lw; lw*; unended; den;
   Admits; HotsAll; den-ex; den-cons; dbd; tab-func; tab-flat; EnvCut; BdFair; Fair; Parts; Order; Ahead; Twin)
 open import simultaneous.TreeBounded using (listHot; tree-bounded; admits-body; listHot-u)
 open import simultaneous.HorizonTree using (bd; bdP; _∷ᵇ_; BdEnv)
@@ -190,11 +190,6 @@ module ConnEnv {Γ A} n (s : Obs Timeline Γ A)
 headOr : Pos → List Pos → Pos
 headOr d []      = d
 headOr d (c ∷ _) = c
-
--- A cut's level.
-cut-lvl : ∀ {b q q* y y*} → Cut b q q* y y* → Lvl b q q* y y*
-cut-lvl (at-frame v _ _)  = v
-cut-lvl (at-step v _ _ _) = v
 
 -- Shown once unpinned: shown before.
 shown-unpin : ∀ {X : Set} (e : Ev X) → T (shownᵇ (unpin e)) → T (shownᵇ e)
@@ -372,7 +367,7 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
       (≺→≼ {q*} {q* ⊕ [ last ]} (≺-ext q* []))
       (λ c∈ → rd-after* (ends-tr (Q N) c∈))
       (λ {h} m qh kk ek → img-past N (Rel.φ R₀ N h)
-         (proj₁ (cut-lvl (cut (al (here refl) N) m (proj₁ (rd-src kk ek m nl)) (proj₂ (rd-src kk ek m nl)))) qh))
+         (proj₁ (cut (al (here refl) N) m (proj₁ (rd-src kk ek m nl)) (proj₂ (rd-src kk ek m nl))) qh))
 
   -- THE READER'S CORRESPONDENCE.
   postulate
@@ -467,7 +462,7 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
               → ∀ N {k e} → TR (P N) k e → T (shownᵇ e) → ∀ N′ → Alike (relMap (rel′ ad ad* al) N′) (Off k (TR (P N′))) k (φᵣ N k)
     rd-self-at : ∀ {N N′ k e e′} → TR (P N) k e → T (shownᵇ e) → TR (P N′) k e′ → T (shownᵇ e′) → φᵣ N k ≡ φᵣ N′ k
     rd-seen   : ∀ (ad : Admits D′ q) (ad* : Admits D*′ q*) → (al : Aligned (Ψ′ Rs) ρ′ q q*) → Linked q q*
-              → ∀ {u u*} → Aligned (Ψ′ Rs) ρ′ u u* → Cut true u u* q q* → u ≺ q → ∀ N → Alike (relMap (rel′ ad ad* al) N) (TR (P N)) u u*
+              → ∀ {u u*} → Aligned (Ψ′ Rs) ρ′ u u* → Lvl true u u* q q* → u ≺ q → ∀ N → Alike (relMap (rel′ ad ad* al) N) (TR (P N)) u u*
 
   -- THE READER AS ANOTHER PART: its rows' and puts' order against a pair
   -- fair to it, and fair to a pair under or apart from it.

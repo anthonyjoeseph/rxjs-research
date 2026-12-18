@@ -172,32 +172,38 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     -- rows as its join's on both sides; its end decided; and a lane run
     -- and not cut off at a row exactly where its elaboration is at the
     -- row's image.
-    record Joiner : Set₁ where
-      field
-        op : FlatOp
-        Runs : ℕ → Pos → Set
-        Off : ℕ → Pos → Pos → Set
-        Runs* : ℕ → Pos → Set
-        Off* : ℕ → Pos → Pos → Set
-        tr→ : ∀ {N k e} → TR (P op N) k e → JoinJ.Jc oM LM Runs Off N k e
-        tr← : ∀ {N k e} → JoinJ.Jc oM LM Runs Off N k e → TR (P op N) k e
-        tr*→ : ∀ {N l e} → TR (listC (3 + N) n (core op) (ρ*c N) c₁) l e → JoinJ.Jc oM* LM* Runs* Off* N l e
-        tr*← : ∀ {N l e} → JoinJ.Jc oM* LM* Runs* Off* N l e → TR (listC (3 + N) n (core op) (ρ*c N) c₁) l e
-        done? : ∀ N c → Dec (JoinJ.J.Done oM LM Runs Off N c)
-        done*? : ∀ N c → Dec (JoinJ.J.Done oM* LM* Runs* Off* N c)
-        runs→ : ∀ N {q a} → oM N q (out a) → Runs N q → Runs* N (val* N q)
-        runs← : ∀ N {q a} → oM N q (out a) → Runs* N (val* N q) → Runs N q
-        off-up : ∀ N {q k k′} → Off N q k → k ≼ k′ → Off N q k′
-        off-inside : ∀ N {q a k r} → oM N q (out a) → LM a (q ⊕ [ ix 1 ]) N k (pin r) → T (inside r k) → ¬ Off N q r → ¬ Off N q k
-        off*-inside : ∀ N {q* a* m r} → oM* N q* (out a*) → LM* a* (q* ⊕ [ ix 1 ]) N m (pin r) → T (inside r m) → ¬ Off* N q* r → ¬ Off* N q* m
-        img-on : ∀ N {q a k e} (xo : oM N q (out a)) → Runs N q → LM a (q ⊕ [ ix 1 ]) N k e → (q ⊕ [ ix 1 ]) ≺ k
-               → ¬ Off N q k → ¬ Off* N (val* N q) (lφ (RC N xo) k)
-        put-on : ∀ N {q a k e l} (xo : oM N q (out a)) → Runs N q → LM a (q ⊕ [ ix 1 ]) N k e → (q ⊕ [ ix 1 ]) ≺ k
-               → ¬ Off N q k → lPut (RC N xo) k l → ¬ Off* N (val* N q) l
-        on← : ∀ N {q a k e m} (xo : oM N q (out a)) → Runs N q → LM a (q ⊕ [ ix 1 ]) N k e → (q ⊕ [ ix 1 ]) ≺ k
-            → lφ (RC N xo) k ≼ m → ¬ Off* N (val* N q) m → ¬ Off N q k
-        lead-on : ∀ N {q a k e m} (xo : oM N q (out a)) → Runs N q → LM a (q ⊕ [ ix 1 ]) N k e → (q ⊕ [ ix 1 ]) ≺ k
-                → Corr.Leads (lane-corr (RC N xo)) k → instantOf (lφ (RC N xo) k) ≡ instantOf m → ¬ Off* N (val* N q) m → ¬ Off N q k
+    -- Declared over an abstract lane record, then applied: a record's
+    -- field types unfold every transparent name in them, and a value's
+    -- lane record (`valRec`) unfolds into its whole lane.
+    module JoinerBy (RC′ : ∀ N {q a} → TR (S N) q (out a) → LaneRec N) where
+      record Joiner : Set₁ where
+        field
+          op : FlatOp
+          Runs : ℕ → Pos → Set
+          Off : ℕ → Pos → Pos → Set
+          Runs* : ℕ → Pos → Set
+          Off* : ℕ → Pos → Pos → Set
+          tr→ : ∀ {N k e} → TR (P op N) k e → JoinJ.Jc oM LM Runs Off N k e
+          tr← : ∀ {N k e} → JoinJ.Jc oM LM Runs Off N k e → TR (P op N) k e
+          tr*→ : ∀ {N l e} → TR (listC (3 + N) n (core op) (ρ*c N) c₁) l e → JoinJ.Jc oM* LM* Runs* Off* N l e
+          tr*← : ∀ {N l e} → JoinJ.Jc oM* LM* Runs* Off* N l e → TR (listC (3 + N) n (core op) (ρ*c N) c₁) l e
+          done? : ∀ N c → Dec (JoinJ.J.Done oM LM Runs Off N c)
+          done*? : ∀ N c → Dec (JoinJ.J.Done oM* LM* Runs* Off* N c)
+          runs→ : ∀ N {q a} → oM N q (out a) → Runs N q → Runs* N (val* N q)
+          runs← : ∀ N {q a} → oM N q (out a) → Runs* N (val* N q) → Runs N q
+          off-up : ∀ N {q k k′} → Off N q k → k ≼ k′ → Off N q k′
+          off-inside : ∀ N {q a k r} → oM N q (out a) → LM a (q ⊕ [ ix 1 ]) N k (pin r) → T (inside r k) → ¬ Off N q r → ¬ Off N q k
+          off*-inside : ∀ N {q* a* m r} → oM* N q* (out a*) → LM* a* (q* ⊕ [ ix 1 ]) N m (pin r) → T (inside r m) → ¬ Off* N q* r → ¬ Off* N q* m
+          img-on : ∀ N {q a k e} (xo : oM N q (out a)) → Runs N q → LM a (q ⊕ [ ix 1 ]) N k e → (q ⊕ [ ix 1 ]) ≺ k
+                 → ¬ Off N q k → ¬ Off* N (val* N q) (lφ (RC′ N xo) k)
+          put-on : ∀ N {q a k e l} (xo : oM N q (out a)) → Runs N q → LM a (q ⊕ [ ix 1 ]) N k e → (q ⊕ [ ix 1 ]) ≺ k
+                 → ¬ Off N q k → lPut (RC′ N xo) k l → ¬ Off* N (val* N q) l
+          on← : ∀ N {q a k e m} (xo : oM N q (out a)) → Runs N q → LM a (q ⊕ [ ix 1 ]) N k e → (q ⊕ [ ix 1 ]) ≺ k
+              → lφ (RC′ N xo) k ≼ m → ¬ Off* N (val* N q) m → ¬ Off N q k
+          lead-on : ∀ N {q a k e m} (xo : oM N q (out a)) → Runs N q → LM a (q ⊕ [ ix 1 ]) N k e → (q ⊕ [ ix 1 ]) ≺ k
+                  → Corr.Leads (lane-corr (RC′ N xo)) k → instantOf (lφ (RC′ N xo) k) ≡ instantOf m → ¬ Off* N (val* N q) m → ¬ Off N q k
+
+    open JoinerBy RC public
 
     -- THE MERGE: every value runs, no lane is cut off.
     mergeJ : Joiner
@@ -261,24 +267,26 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
       -- Two cuts' lanes of one value, subscribed alike, are one lane's
       -- records (`LanesCoh`).
+      lane-same-at : ∀ {q a st st′} → st ≡ st′ → (d : Admits Dc st) (d′ : Admits Dc st′) (ad₀ ad₀′ : Admits (lw env) (q ⊕ [ ix 1 ]))
+                   → (al₀ : Aligned (maps env) ρ (q ⊕ [ ix 1 ]) (laneX st)) (al₀′ : Aligned (maps env) ρ (q ⊕ [ ix 1 ]) (laneX st′))
+                   → (lk₀ : Linked (q ⊕ [ ix 1 ]) (laneX st)) (lk₀′ : Linked (q ⊕ [ ix 1 ]) (laneX st′))
+                   → ∀ M y → Same (Out.rel (Ls a (trig st′) cl-tab sh-tab tt-tab (utrig st′) ttD shD clD (trigD st′ d′) (q ⊕ [ ix 1 ]) (laneX st′) ad₀′ (laneAdm st′ d′) al₀′ lk₀′))
+                                   (Out.rel (Ls a (trig st) cl-tab sh-tab tt-tab (utrig st) ttD shD clD (trigD st d) (q ⊕ [ ix 1 ]) (laneX st) ad₀ (laneAdm st d) al₀ lk₀)) M y
+      lane-same-at {q} {a} {st} refl d d′ ad₀ ad₀′ al₀ al₀′ lk₀ lk₀′ =
+        Lc a (trig st) cl-tab sh-tab tt-tab (utrig st) ttD shD clD (trigD st d′) (trigD st d) (q ⊕ [ ix 1 ]) (laneX st) ad₀′ ad₀ (laneAdm st d′) (laneAdm st d) al₀′ al₀ lk₀′ lk₀
+
       lane-same : ∀ {N N′ q a} (xo : oM N q (out a)) (xo′ : oM N′ q (out a)) → st* N q ≡ st* N′ q
                 → ∀ M y → Same (Out.rel (LaneRec.lane (RC N′ xo′))) (Out.rel (LaneRec.lane (RC N xo))) M y
       lane-same {N} {N′} {q} {a} xo xo′ e =
-        go e (valAd* N x) (valAd* N′ x′) (valAd N x) (valAd N′ x′) (valAlX N x) (valAlX N′ x′) (valLkX N x) (valLkX N′ x′)
+        lane-same-at e (valAd* N x) (valAd* N′ x′) (valAd N x) (valAd N′ x′) (valAlX N x) (valAlX N′ x′) (valLkX N x) (valLkX N′ x′)
         where
+          x : TR (S N) q (out a)
           x = proj₁ (mg-valAt N xo)
+          x′ : TR (S N′) q (out a)
           x′ = proj₁ (mg-valAt N′ xo′)
-          go : ∀ {st st′} → st ≡ st′ → (d : Admits Dc st) (d′ : Admits Dc st′) (ad₀ ad₀′ : Admits (lw env) (q ⊕ [ ix 1 ]))
-             → (al₀ : Aligned (maps env) ρ (q ⊕ [ ix 1 ]) (laneX st)) (al₀′ : Aligned (maps env) ρ (q ⊕ [ ix 1 ]) (laneX st′))
-             → (lk₀ : Linked (q ⊕ [ ix 1 ]) (laneX st)) (lk₀′ : Linked (q ⊕ [ ix 1 ]) (laneX st′))
-             → ∀ M y → Same (Out.rel (Ls a (trig st′) cl-tab sh-tab tt-tab (utrig st′) ttD shD clD (trigD st′ d′) (q ⊕ [ ix 1 ]) (laneX st′) ad₀′ (laneAdm st′ d′) al₀′ lk₀′))
-                             (Out.rel (Ls a (trig st) cl-tab sh-tab tt-tab (utrig st) ttD shD clD (trigD st d) (q ⊕ [ ix 1 ]) (laneX st) ad₀ (laneAdm st d) al₀ lk₀)) M y
-          go {st} refl d d′ ad₀ ad₀′ al₀ al₀′ lk₀ lk₀′ =
-            Lc a (trig st) cl-tab sh-tab tt-tab (utrig st) ttD shD clD (trigD st d′) (trigD st d) (q ⊕ [ ix 1 ]) (laneX st) ad₀′ ad₀ (laneAdm st d′) (laneAdm st d) al₀′ al₀ lk₀′ lk₀
 
       o-func : ∀ {N q a a′} → oM N q (out a) → oM N q (out a′) → a ≡ a′
-      o-func x x′ with tab-func n s uρ (lw env) ad x x′
-      ... | refl = refl
+      o-func x x′ = out-inj (tab-func n s uρ (lw env) ad x x′)
 
       nj : ∀ {N} {R : LaneRec N} → nothing ≡ just R → ⊥
       nj ()
@@ -368,9 +376,11 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
           a≡ = each-func (subst (λ z → oM* N z (out a*)) eq xo*) (each-row xo)
 
       s*-end : ∀ {N c} → oM N c end → S* N (RO.φ N c) end
-      s*-end {N} {c} x with CO.row→ N x tt
-      ... | inj₁ ((e′ , y , mt) , _) = subst (S* N (RO.φ N c)) (proj₁ mt tt) y
-      ... | inj₂ (() , _)
+      s*-end {N} {c} x = go (CO.row→ N x tt)
+        where
+          go : ∀ {Z W : Set} → (CO.Imaged N c end × Z) ⊎ (_≡_ {A = Ev A} end skip × W) → S* N (RO.φ N c) end
+          go (inj₁ ((e′ , y , mt) , _)) = subst (S* N (RO.φ N c)) (proj₁ mt tt) y
+          go (inj₂ (() , _))
 
       lane-end* : ∀ N {q a c} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N c end → LM* a (st* N q) N (lφ (RC N xo) c) end
       lane-end* N xo y = corr-end (lane-corr (RC N xo)) y

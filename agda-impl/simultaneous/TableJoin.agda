@@ -210,8 +210,8 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       cc-pin-after* : ∀ {N l r} → TR (Q′ N) l (pin r) → c₁ ≼ r
       cc-pin-after* {N} = pin-after-ok (3 + N) n (core (mergeᶠ (just k))) {ρ*c N} c₁
 
-      rel′ : Rel (Pd (mergeᶠ (just k))) Q′ p c₁
-      rel′ = record
+      cc-rel : Rel (Pd (mergeᶠ (just k))) Q′ p c₁
+      cc-rel = record
         { φ = φ′ ; Put = Put′ ; Late = Late′ ; corr = cc-corr ; bk = bk′ ; in-bk = cc-in-bk ; pb-few = pb-few′
         ; func = pd-func {(mergeᶠ (just k))} ; func* = core-func {(mergeᶠ (just k))} ; flat = pd-flat {(mergeᶠ (just k))} ; flat* = core-flat {(mergeᶠ (just k))}
         ; pin-in = cc-pin-in ; pin-in* = cc-pin-in* ; got = cc-got ; got* = cc-got*
@@ -221,7 +221,7 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       -- THE BOUNDED MERGE'S ORDER FACTS: a queued lane's rows are its
       -- own lane's, imaged under its value's image as a running lane's.
       postulate
-        cc-order : RestAt (maps env) ρ p p* rel′
+        cc-order : RestAt (maps env) ρ p p* cc-rel
 
     ----------------------------------------------------------------------
     -- THE SWITCH: every value's lane subscribed under its row, its rows
@@ -300,8 +300,8 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         ; done*-agree = λ {N} {N′} {z} → sw-done*-agree {N} {N′} {z}
         ; lane-clear = λ le xo xo′ st≡ y ly _ nc mk zz cl → tt , sw-lane-clear le xo xo′ st≡ y ly nc mk zz cl }
 
-      rel′ : Rel (Pd switchᶠ) (B.Joins.Q′ swJ) p c₁
-      rel′ = JH.HangBy.rel Os Ls Lc al lk swJ swH
+      sw-rel : Rel (Pd switchᶠ) (B.Joins.Q′ swJ) p c₁
+      sw-rel = JH.HangBy.rel Os Ls Lc al lk swJ swH
 
     ----------------------------------------------------------------------
     -- THE EXHAUST: every value's lane subscribed under its row, run only
@@ -371,21 +371,21 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             let rn = ex-runs-pull le xo xo′ st≡ y ly rn′ zz cl
             in rn , (λ ()) , HX.lane-clear-by {N} {N′} {q} {a} {z} xo xo′ st≡ (λ {b} {g} y* → ex-lb (HX.each-row xo) (ex-runs→ N xo rn) y*) cl }
 
-      rel′ : Rel (Pd exhaustᶠ) (B.Joins.Q′ exJ) p c₁
-      rel′ = JH.HangBy.rel Os Ls Lc al lk exJ exH
+      ex-rel : Rel (Pd exhaustᶠ) (B.Joins.Q′ exJ) p c₁
+      ex-rel = JH.HangBy.rel Os Ls Lc al lk exJ exH
 
   -- Each joiner's core.
   merge-core : Core (mergeᶠ nothing)
   merge-core Os Ls Lc al lk = MergeTab.Over.mg-rel n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
 
   concat-core : ∀ k → Core (mergeᶠ (just k))
-  concat-core k Os Ls Lc al lk = Joins.ConcatTab.rel′ Os Ls Lc k al lk
+  concat-core k Os Ls Lc al lk = Joins.ConcatTab.cc-rel Os Ls Lc k al lk
 
   switch-core : Core switchᶠ
-  switch-core Os Ls Lc al lk = Joins.SwitchTab.rel′ Os Ls Lc al lk
+  switch-core Os Ls Lc al lk = Joins.SwitchTab.sw-rel Os Ls Lc al lk
 
   exhaust-core : Core exhaustᶠ
-  exhaust-core Os Ls Lc al lk = Joins.ExhaustTab.rel′ Os Ls Lc al lk
+  exhaust-core Os Ls Lc al lk = Joins.ExhaustTab.ex-rel Os Ls Lc al lk
 
   flat-core : ∀ op → Core op
   flat-core (mergeᶠ nothing)  = merge-core

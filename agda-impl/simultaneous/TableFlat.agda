@@ -724,11 +724,29 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     -- A lane's trigger, listed off its lawful source, and the lane's
     -- elaborated subscription admissible under it.
-    trigD : ∀ st → Admits Dc st → HotD Dc (trig st)
-    trigD st a = listHot false n (empty {A = ⊤}) uρ*c Dc (laneL st) (admits-ix Dc 1 (admits-ix Dc 0 a))
+    listHotOf : ∀ st → Admits Dc st → HotD Dc (trig st)
+    listHotOf st a = listHot false n (empty {A = ⊤}) uρ*c Dc (laneL st) (admits-ix Dc 1 (admits-ix Dc 0 a))
 
-    laneAdm : ∀ st (a : Admits Dc st) → Admits (den-cons (trigD st a)) (laneX st)
-    laneAdm st a = admits-trig n uρ*c Dc (laneL st) (admits-ix Dc 1 (admits-ix Dc 0 a))
+    -- The same, opaque: the listing runs over a closed program, so
+    -- normalising it (a `with`'s context, a record's field type) costs
+    -- most of a minute each time.  A reader of the listing's rows goes
+    -- through `trigD-≡`.
+    opaque
+      trigD : ∀ st → Admits Dc st → HotD Dc (trig st)
+      trigD = listHotOf
+
+    opaque
+      unfolding trigD
+      laneAdm : ∀ st (a : Admits Dc st) → Admits (den-cons (trigD st a)) (laneX st)
+      laneAdm st a = admits-trig n uρ*c Dc (laneL st) (admits-ix Dc 1 (admits-ix Dc 0 a))
+
+      -- The listing itself, for a reader that matches the trigger's rows.
+      trigD-≡ : ∀ st (a : Admits Dc st) → trigD st a ≡ listHotOf st a
+      trigD-≡ st a = refl
+
+      -- The trigger holds no boundary of its own.
+      trigD-nobd : ∀ st (a : Admits Dc st) {N b g} → dbd (den-cons (trigD st a)) (here refl) N b g → ⊥
+      trigD-nobd st a ()
 
     -- A lane's hots, opaque: the record's field type naming `trigD`
     -- exhausts the heap.

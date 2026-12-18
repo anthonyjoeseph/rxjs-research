@@ -21,13 +21,13 @@ open import Data.Nat using (ℕ; suc; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
 open import Relation.Nullary using (¬_; Dec; yes; no)
 
 open import Tree using (Obs; mergeᶠ; empty; of; flatMap)
 open import denotation.Position using (Pos; root; _≟ᵖ_; inside; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; out; end; at-out; on-out; _≺_; _≼_; module TakeWhile)
+open import denotation.EmissionSet using (EmissionSet; enter; out; end; at-out; on-out; _≺_; _≼_; module TakeWhile)
 open import denotation.Laws.Modulus using (≺-trans; ≺-absurd; ≼-≺-≺)
 open import denotation.Laws.Worlds using (_⊑_; W⁼; Hots; here; inW; step; plain-ix; world-after; inside-⊑)
 import quickcheck.Tabled as Tb
@@ -60,7 +60,7 @@ module LaneBd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Src; Lanes; LanesCoh; module Parts; ρ*c; uρ*c; Dc; ρι⁴)
 
   module Over (Os : Src) (Ls : Lanes) (Lc : LanesCoh Ls) where
-    open Parts Os Ls Lc using (trig; utrig; laneDen; laneDen-pin; trigD; laneAdm)
+    open Parts Os Ls Lc using (trig; utrig; laneDen; laneDen-pin; trigD; trigD-≡; trigD-nobd; listHotOf; laneAdm)
 
     -- The lane of a value `a`, subscribed by `laneˢ` at `st`.
     module At (a : A) (st : Pos) (adm* : Admits Dc st) where
@@ -110,7 +110,10 @@ module LaneBd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       -- A `laneDone` follows the elaborated lane's end.
       done-end : ∀ {N w v} → Cut n M ρ*c st N w (out v) → T (not (undone v)) → Σ Pos λ e → ElabTab N e end × e ≺ w
       done-end {N} {w} {v} xw nu =
-        proj₁ r , tr-out (3 + N) n (elab ρι⁴ (f a)) (den-ex (den-cons (trigD st adm*)) N) (utrig st N) (laneX st) (proj₁ (proj₂ r)) , proj₂ (proj₂ r)
+        proj₁ r , tr-out (3 + N) n (elab ρι⁴ (f a)) (den-ex (den-cons (trigD st adm*)) N) (utrig st N) (laneX st)
+                    (subst (λ D → enter (capprox (3 + N) n (elab ρι⁴ (f a)) (den (den-cons D) N)) (laneX st) (proj₁ r) end)
+                           (sym (trigD-≡ st adm*)) (proj₁ (proj₂ r)))
+                  , proj₂ (proj₂ r)
         where
           r = LN.done-back N (toRow (3 + N) n M (den Dc N) st w (out v) (tr-in (3 + N) n M (den-ex Dc N) (uρ*c N) st xw)) nu
 
@@ -136,6 +139,10 @@ module LaneBd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       unpin : ∀ {N b g} → ElabBd N b g → Fe (dbd D′) N b g
       unpin y = SameBd.from pinE y
 
+      -- The same, read against the trigger's listing.
+      unpinL : ∀ {N b g} → ElabBd N b g → Fe (dbd (den-cons (listHotOf st adm*))) N b g
+      unpinL {N} {b} {g} y = subst (λ D → Fe (dbd (den-cons D)) N b g) (trigD-≡ st adm*) (unpin y)
+
       aL : Admits Dc c₀
       aL = admits-ix Dc 1 (admits-ix Dc 0 adm*)
 
@@ -157,7 +164,7 @@ module LaneBd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       out-S : ∀ {N b g} → ElabBd N b g → S′ ⊑ b → ⊥
       out-S {N} y le =
         [ (λ own → ≺-absurd {laneX st} {_} (world-after (Placing.Own.world own) (Placing.Own.real own)) (in-S le))
-        , [ (λ ()) , (λ env → env-lead Dc adm* env vS le) ]′ ]′
+        , [ trigD-nobd st adm* , (λ env → env-lead Dc adm* env vS le) ]′ ]′
         (tree-placed false n (elab ρι⁴ (f a)) (λ N″ → trig st N″ ∷ ρ*c N″) (utrig st) D′ (laneX st) (laneAdm st adm*) (unpin y))
 
       -- The elaborated lane's boundaries hold before its ends.
@@ -200,8 +207,8 @@ module LaneBd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       -- AN ELABORATED BOUNDARY IS KEPT.
       lane-bd← : ∀ {N b g} → ElabBd N b g → bd n (laneˢ x) ρ*c uρ*c (dbd Dc) st N b g
-      lane-bd← {N} {b} {free}   y = merge (conn (ShareCut.share-bd← n (x lanePart) refl uρ*c Dc c₀ aL N (unpin y)) (nT (λ ins → out-S y (inside-⊑ S′ b ins))) (kept-al y)) , kept-nF y
-      lane-bd← {N} {b} {held q} y = merge (conn (ShareCut.share-bd← n (x lanePart) refl uρ*c Dc c₀ aL N (unpin y)) (nT (λ ins → out-S y (inside-⊑ S′ b ins))) (kept-al y)) , kept-nF y
+      lane-bd← {N} {b} {free}   y = merge (conn (ShareCut.share-bd← n (x lanePart) refl uρ*c Dc c₀ aL N (unpinL y)) (nT (λ ins → out-S y (inside-⊑ S′ b ins))) (kept-al y)) , kept-nF y
+      lane-bd← {N} {b} {held q} y = merge (conn (ShareCut.share-bd← n (x lanePart) refl uρ*c Dc c₀ aL N (unpinL y)) (nT (λ ins → out-S y (inside-⊑ S′ b ins))) (kept-al y)) , kept-nF y
 
       -- The blocker hangs where its trigger does.
       blk-bd : ∀ ρ′ u′ (β′ : BdEnv (⊤ ∷ IE B ∷ IE A ∷ ⊤ ∷ Δ)) q {N b g} → (∀ {N′ b′ g′} → β′ (here refl) N′ b′ g′ → ⊥)
@@ -241,7 +248,8 @@ module LaneBd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       -- The lane part's concat hangs where the elaborated lane does.
       sh-bd : ∀ {N b g} → bd n Sh ρ₁ u₁ (bd n (empty {A = ⊤}) ρ*c uρ*c (dbd Dc) (c₀ ⊕ [ ix 1 ]) ∷ᵇ dbd Dc) S′ N b g → ElabBd N b g
-      sh-bd {N} y = SameBd.to pinE (ShareCut.share-bd→ n (x lanePart) refl uρ*c Dc c₀ aL N (λ {q} {b′} {g′} → blk-bd ρ₁ u₁ (βc c₀) q {N} {b′} {g′} (λ ())) y)
+      sh-bd {N} {b} {g} y = SameBd.to pinE (subst (λ D → Fe (dbd (den-cons D)) N b g) (sym (trigD-≡ st adm*))
+                               (ShareCut.share-bd→ n (x lanePart) refl uρ*c Dc c₀ aL N (λ {q} {b′} {g′} → blk-bd ρ₁ u₁ (βc c₀) q {N} {b′} {g′} (λ ())) y))
 
       share-bd : ∀ {N b g} → bd n (shareˢ (x lanePart) (counted (framed lanePart))) ρ*c uρ*c (dbd Dc) c₀ N b g → ElabBd N b g
       share-bd (ConnBd.bodyB (ConnBd.bodyB y))      = sh-bd (frame-bd lanePart y)
