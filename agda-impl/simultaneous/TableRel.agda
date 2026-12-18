@@ -60,7 +60,7 @@ open import denotation.Up using (up)
 open import simultaneous.TableEnv
   using (Ren; ψ; π; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; Linked; Cut; cut-sub;
   shownᵇ; Alike; alike; cut; cut-put; alike-l; alike-r; linked-l; linked-r; Maps; Aligned;
-  aligned-⊕; Rest; Out; out; SameBd; sameBd; same-bd; HotR; EnvR; envR; EnvEq; CohAt; maps; lw; lw*;
+  aligned-⊕; Rest; RestAt; Out; out; SameBd; sameBd; same-bd; HotR; EnvR; envR; EnvEq; CohAt; maps; lw; lw*;
   hot; hot-coh; EnvCut; Full; Coh; Admits; DenOf; dbd; admits-step; admits-wk; tab-func;
   tab-flat; BdFair; Fair; fair-wk; Parts; _⊕ˡ_; Twin; FairAll; HangTo; HangFrom)
 open import simultaneous.TableMap using (map-tab)
@@ -209,18 +209,18 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
   -- An old hot is read as before; its rows cut the new hot alike.
   old : (Rs : Src) → ∀ {X} (j : X ∈ Γ) → HotR (there j) ρ′ (ext ρι) ρ*′ (Ψ′ Rs) D′ D*′
   old Rs j _ _ n′ q q* ad ad* al lk = out (Out.rel O) (record
-    { linked    = Rest.linked (Out.rest O)
+    { linked    = RestAt.linked (Out.rest O)
     ; cuts      = cuts′
-    ; self      = Rest.self (Out.rest O)
-    ; self-at   = Rest.self-at (Out.rest O)
-    ; self-flat = Rest.self-flat (Out.rest O)
-    ; seen      = λ al′ → Rest.seen (Out.rest O) (λ i → al′ (there i))
+    ; self      = RestAt.self (Out.rest O)
+    ; self-at   = RestAt.self-at (Out.rest O)
+    ; self-flat = RestAt.self-flat (Out.rest O)
+    ; seen      = λ al′ → RestAt.seen (Out.rest O) (λ i → al′ (there i))
     ; bcorr-env = conn-old-bcorr Rs j n′ q q* ad ad* al lk
-    ; apart     = Rest.apart (Out.rest O)
-    ; put-apart = Rest.put-apart (Out.rest O)
-    ; twin      = λ N fr → Rest.twin (Out.rest O) N (fair-wk {Ψ = Ψ′ Rs} {t = λ N′ → hotOf (σ N′)} {ρ = ρ} fr)
-    ; put-ahead = λ N fr → Rest.put-ahead (Out.rest O) N (fair-wk {Ψ = Ψ′ Rs} {t = λ N′ → hotOf (σ N′)} {ρ = ρ} fr)
-    ; pin-fair  = λ N fr → Rest.pin-fair (Out.rest O) N (fair-wk {Ψ = Ψ′ Rs} {t = λ N′ → hotOf (σ N′)} {ρ = ρ} fr)
+    ; apart     = RestAt.apart (Out.rest O)
+    ; put-apart = RestAt.put-apart (Out.rest O)
+    ; twin      = λ N fr → RestAt.twin (Out.rest O) N (fair-wk {Ψ = Ψ′ Rs} {t = λ N′ → hotOf (σ N′)} {ρ = ρ} fr)
+    ; put-ahead = λ N fr → RestAt.put-ahead (Out.rest O) N (fair-wk {Ψ = Ψ′ Rs} {t = λ N′ → hotOf (σ N′)} {ρ = ρ} fr)
+    ; pin-fair  = λ N fr → RestAt.pin-fair (Out.rest O) N (fair-wk {Ψ = Ψ′ Rs} {t = λ N′ → hotOf (σ N′)} {ρ = ρ} fr)
     ; fair-below = conn-old-below Rs j n′ q q* ad ad* al lk
     ; fair-apart = conn-old-apart Rs j n′ q q* ad ad* al lk
     ; fair-mark = conn-old-mark Rs j n′ q q* ad ad* al lk
@@ -231,7 +231,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
       cuts′ : ∀ N {k e} → TR (Tab n′ (connected j) ρ q N) k e → T (shownᵇ e)
             → Aligned (Ψ′ Rs) ρ′ k (Rel.φ (Out.rel O) N k)
       cuts′ N x sh (here refl) N′ = conn-old-cut Rs j n′ q q* ad ad* al lk N x sh N′
-      cuts′ N x sh (there i)   N′ = Rest.cuts (Out.rest O) N x sh i N′
+      cuts′ N x sh (there i)   N′ = RestAt.cuts (Out.rest O) N x sh i N′
 
   env′ : Src → EnvR ρ′ (ext ρι) ρ*′
   env′ Rs = envR (Ψ′ Rs) D′ D*′ hots hots-coh unended′ (conn-hangs→ Rs) (conn-hangs← Rs)
@@ -258,7 +258,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     (λ x un nl → cut-sub (cut seen (src-row N x) un nl) (past-src (Rel.after-φ (Out.rel Rs) (src-row N x) un nl)) (sub (reader* p*)))
     (λ { x (l , (pt , e′ , y) , refl) → cut-sub (cut-put seen (src-row N x) (pt , e′ , y)) (past-src (Rel.after* (Out.rel Rs) y)) (sub (reader* p*)) })
     where
-      seen = Rest.seen (Out.rest Rs) (aligned-⊕ {Ψ = maps env} {ρ = ρ} al (ix 0) (ix 0)) (cut-body lk) (under-guard p (⊑-refl (p ⊕ [ ix 0 ]))) N
+      seen = RestAt.seen (Out.rest Rs) (aligned-⊕ {Ψ = maps env} {ρ = ρ} al (ix 0) (ix 0)) (cut-body lk) (under-guard p (⊑-refl (p ⊕ [ ix 0 ]))) N
 
   ----------------------------------------------------------------------
   -- The connect's record
@@ -435,7 +435,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
 
     -- THE BODY'S PAIR CUTS ITS SOURCE ALIKE: the source is the first hot
     -- of the body's scope, so the body's partners cut it alike
-    -- (`Rest.bcorr-env`).  Its rows are the source's table's, its images
+    -- (`RestAt.bcorr-env`).  Its rows are the source's table's, its images
     -- the annotated rows under the reader, its placements the source's.
     postulate
       -- No source row lies past the source's end.
@@ -465,7 +465,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
         pa (inj₂ ()) _
 
     ct-body-bcorr : ∀ N → CP.IB.BCorrX N (CP.SrcCut N)
-    ct-body-bcorr N = Inter.weakenX _ _ _ _ _ (λ {z} {z*} x → src-cut {N} {z} {z*} (proj₁ x)) (Rest.bcorr-env (Out.rest Ob) N)
+    ct-body-bcorr N = Inter.weakenX _ _ _ _ _ (λ {z} {z*} x → src-cut {N} {z} {z*} (proj₁ x)) (RestAt.bcorr-env (Out.rest Ob) N)
 
     ct-bd ct-bd* : ℕ → Pos → Tag → Set
     ct-bd  = CB.CBd

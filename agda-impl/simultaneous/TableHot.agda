@@ -52,7 +52,7 @@ open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import denotation.Up using (up; up-⊕)
 open import simultaneous.TableEnv
   using (Ren; HotMap; hotMap; π; relMap; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok;
-  _⊕ˡ_; ⊑-⊕ˡ; Linked; Cut; at-frame; at-step; Lvl; cut; Alike; Aligned; Off; shownᵇ; Maps; Rest; Out; out; SameBd; same-bd; HotD; hbd; HotR; EnvR; maps; lw; lw*; unended; den;
+  _⊕ˡ_; ⊑-⊕ˡ; Linked; Cut; at-frame; at-step; Lvl; cut; Alike; Aligned; Off; shownᵇ; Maps; Rest; RestAt; Out; out; SameBd; same-bd; HotD; hbd; HotR; EnvR; maps; lw; lw*; unended; den;
   Admits; HotsAll; den-ex; den-cons; dbd; tab-func; tab-flat; EnvCut; BdFair; Fair; Parts; Order; Ahead; Twin)
 open import simultaneous.TreeBounded using (listHot; tree-bounded; admits-body; listHot-u)
 open import simultaneous.HorizonTree using (bd; bdP; _∷ᵇ_; BdEnv)
@@ -455,9 +455,9 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
   -- every cut; and every pair before the reader cutting its rows alike.
   --
   -- At an old hot (`there`) a row's cuts are its hot row's, the source's
-  -- `Rest.cuts` carried one label down on each side.  At the hot itself
+  -- `RestAt.cuts` carried one label down on each side.  At the hot itself
   -- (`here`) and against the reader's own rows they are the source's
-  -- `Rest.self`, carried the same way.
+  -- `RestAt.self`, carried the same way.
   postulate
     rd-linked : ∀ (ad : Admits D′ q) (ad* : Admits D*′ q*) → Aligned (Ψ′ Rs) ρ′ q q* → Linked q q*
               → ∀ N {k e} → TR (P N) k e → Unpinned e → ¬ Lateᵣ N k → Linked k (φᵣ N k)
@@ -499,7 +499,7 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
   rd-self-flat : Admits D′ q → ∀ {N N′ k e l ys e′} → TR (P N) k e → T (shownᵇ e) → TR (P N′) (k ⊕ (l ∷ ys)) e′ → ⊥
   rd-self-flat ad {N} {N′} x sh x′ =
     rejoin-flat q (hotOf (σ N)) (hotOf (σ N′))
-      (λ m sh₀ m′ → Rest.self-flat (Out.rest Rs) (src-row N m) sh₀ (src-row N′ m′))
+      (λ m sh₀ m′ → RestAt.self-flat (Out.rest Rs) (src-row N m) sh₀ (src-row N′ m′))
       (λ m′ u → proj₂ (proj₁ ad) (hot-row N′ m′) (step here plain-last) (⊑-inside u))
       (rd-row x) sh (rd-row x′)
 

@@ -56,7 +56,7 @@ open import simultaneous.TableKit using (TR; Got) renaming (M to Matches)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import denotation.Up using (up)
 open import simultaneous.TableEnv using (Ren; got-ok; pin-ok; after-ok; pin-after-ok; Linked; Aligned; EnvR; maps; lw; lw*; den;
-  Admits; SameBd; same-bd; Out)
+  Admits; SameBd; same-bd; Out; RestAt)
 open JoinBd using (outerB; laneB; laneH)
 
 
@@ -67,6 +67,7 @@ open import denotation.Laws.Cut using (capprox)
 open import simultaneous.TableFlat using (module Flat; module Vals)
 open import simultaneous.TableMerge using (module MergeTab)
 open import simultaneous.JoinHang using (module JoinHang)
+open import simultaneous.JoinRest using (module JoinRest)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; each; laneˢ; laneSrc; closer; combined; trackers)
 
@@ -92,6 +93,7 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
   module MO = MergeOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
   module JH = JoinHang n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+  module JR = JoinRest n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
   ----------------------------------------------------------------------
   -- The cut programs
@@ -215,6 +217,11 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         ; pin-in = cc-pin-in ; pin-in* = cc-pin-in* ; got = cc-got ; got* = cc-got*
         ; after = cc-after ; after* = cc-after* ; after-φ = cc-after-φ ; pin-after* = cc-pin-after*
         ; Bd = jbd (mergeᶠ (just k)) ; Bd* = jbd* (mergeᶠ (just k)) ; bounded = jbounded (mergeᶠ (just k)) ; bounded* = jbounded* (mergeᶠ (just k)) ; bcorr = cc-bcorr ; across = across-of (λ N → cc-bcorr N) (cc-stable) ; steady = steady-of cc-stable ; skip-off* = cc-put-off* }
+
+      -- THE BOUNDED MERGE'S ORDER FACTS: a queued lane's rows are its
+      -- own lane's, imaged under its value's image as a running lane's.
+      postulate
+        cc-order : RestAt (maps env) ρ p p* rel′
 
     ----------------------------------------------------------------------
     -- THE SWITCH: every value's lane subscribed under its row, its rows
@@ -385,6 +392,15 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   flat-core (mergeᶠ (just k)) = concat-core k
   flat-core switchᶠ           = switch-core
   flat-core exhaustᶠ          = exhaust-core
+
+  -- EVERY JOINER'S ORDER FACTS: the three whose lanes run as the
+  -- merge's by the joiner's assembly (`JoinRest.RestBy`), the bounded
+  -- merge's by its own.
+  flat-order : ∀ op Os Ls Lc (al : Aligned (maps env) ρ p p*) lk → RestAt (maps env) ρ p p* (flat-core op Os Ls Lc al lk)
+  flat-order (mergeᶠ nothing)  Os Ls Lc al lk = JR.RestBy.rest Os Ls Lc al lk (MO.Joiners.mergeJ Os Ls Lc al lk) (MergeTab.Over.mergeH n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk)
+  flat-order (mergeᶠ (just k)) Os Ls Lc al lk = Joins.ConcatTab.cc-order Os Ls Lc k al lk
+  flat-order switchᶠ           Os Ls Lc al lk = JR.RestBy.rest Os Ls Lc al lk (Joins.SwitchTab.swJ Os Ls Lc al lk) (Joins.SwitchTab.swH Os Ls Lc al lk)
+  flat-order exhaustᶠ          Os Ls Lc al lk = JR.RestBy.rest Os Ls Lc al lk (Joins.ExhaustTab.exJ Os Ls Lc al lk) (Joins.ExhaustTab.exH Os Ls Lc al lk)
 
   -- Every joiner's core hangs as its tree does.
   flat-core-pin : ∀ op Os Ls Lc (al : Aligned (maps env) ρ p p*) lk → SameBd (Rel.Bd (flat-core op Os Ls Lc al lk)) (jbd op)

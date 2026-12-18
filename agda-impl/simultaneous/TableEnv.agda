@@ -268,6 +268,10 @@ linked-r* : ∀ {y y*} → Linked y y* → ∀ ys → Linked y (y* ⊕ˡ ys)
 linked-r* L []       = L
 linked-r* L (l ∷ ls) = linked-r* (linked-r L l) ls
 
+linked-l* : ∀ {y y*} → Linked y y* → ∀ ys → Linked (y ⊕ˡ ys) y*
+linked-l* L []       = L
+linked-l* L (l ∷ ls) = linked-l* (linked-l L l) ls
+
 ------------------------------------------------------------------------
 -- Two parts of one run
 
@@ -351,9 +355,12 @@ Twin u u* y y* = (u ≺ y ⇔ u* ≺ y*) × (instantOf u ≡ instantOf y ⇔ ins
                × ¬ u ⊑ y × ¬ y ⊑ u × ¬ u* ⊑ y* × ¬ y* ⊑ u*
 
 -- A placement's image before another's exactly when it is, neither image
--- over the other: no instant kept, nor the plain sides apart.
+-- over the other, and the other's plain side over no placement: no
+-- instant kept, nor the placement over the other.  Another part's
+-- placement lies under none of a stream's rows, so a lane subscribed
+-- under one is ordered against it as the row is (`ord-down`).
 Ahead : Pos → Pos → Pos → Pos → Set
-Ahead u u* y y* = (u ≺ y ⇔ u* ≺ y*) × ¬ u* ⊑ y* × ¬ y* ⊑ u*
+Ahead u u* y y* = (u ≺ y ⇔ u* ≺ y*) × ¬ u* ⊑ y* × ¬ y* ⊑ u* × ¬ y ⊑ u
 
 Order : Bool → Pos → Pos → Pos → Pos → Set
 Order true  = Twin
@@ -374,6 +381,32 @@ twin-ext {u} {u*} {y} {y*} us us* ys ys* (o , i , a , b , c , d) =
   , mk⇔ (λ e → trans (inst-ˡ u* us*) (trans (Equivalence.to i (trans (sym (inst-ˡ u us)) (trans e (inst-ˡ y ys)))) (sym (inst-ˡ y* ys*))))
         (λ e → trans (inst-ˡ u us) (trans (Equivalence.from i (trans (sym (inst-ˡ u* us*)) (trans e (inst-ˡ y* ys*)))) (sym (inst-ˡ y ys))))
   , apart-ext us ys a b , apart-ext ys us b a , apart-ext us* ys* c d , apart-ext ys* us* d c
+
+-- Descendants of a pair ordered against another are ordered against it
+-- alike.
+ord-down : ∀ {b u u* y y*} ys ys* → Order b u u* y y* → Order b u u* (y ⊕ˡ ys) (y* ⊕ˡ ys*)
+ord-down {true}  ys ys* tw = twin-ext [] [] ys ys* tw
+ord-down {false} {u} {u*} {y} {y*} ys ys* (o , a , c , d) =
+  mk⇔ fw bw , apart-ext [] ys* a c , apart-ext ys* [] c a , (λ w → d (⊑ˡ-up ys w))
+  where
+    back : u ≺ (y ⊕ˡ ys) → u ≺ y
+    back h with ≼-or-≻ y u
+    ... | inj₂ lt = lt
+    ... | inj₁ le with ≼-split {y} {u} le
+    ...   | inj₁ lt   = ⊥-elim (≺-absurd {u} {y ⊕ˡ ys} h (past-ext ys d lt))
+    ...   | inj₂ refl = ⊥-elim (d (⊑-refl y))
+
+    fw : u ≺ (y ⊕ˡ ys) → u* ≺ (y* ⊕ˡ ys*)
+    fw h = ext-past {u*} {y*} ys* (Equivalence.to o (back h))
+
+    bw : u* ≺ (y* ⊕ˡ ys*) → u ≺ (y ⊕ˡ ys)
+    bw h = ext-past {u} {y} ys (Equivalence.from o (ord-back [] ys* a c h))
+
+-- A placement's image placed further down, ordered alike.
+ahead-up : ∀ {u u* y y*} us* → Ahead u u* y y* → Ahead u (u* ⊕ˡ us*) y y*
+ahead-up {u} {u*} {y} {y*} us* (o , a , c , d) =
+  mk⇔ (λ h → past-ext us* a (Equivalence.to o h)) (λ h → Equivalence.from o (ord-back us* [] a c h))
+  , apart-ext us* [] a c , apart-ext [] us* c a , d
 
 ------------------------------------------------------------------------
 -- The emission sets the tables list
@@ -621,6 +654,16 @@ fair-wk : ∀ {Γ X} {Ψ : Maps (X ∷ Γ)} {t : ℕ → Tb.Listed X} {ρ : ℕ 
 fair-wk (fair o td al rd rf) = fair o td (λ i → al (there i)) (λ tb i {h} {e} {x} {ys} r eq → rd tb (there i) {h} {e} {x} {ys} r eq)
   (λ tb i {h} {e} {x} {ys} {x*} {ys*} r eq e* → fair-wk (rf tb (there i) {h} {e} {x} {ys} {x*} {ys*} r eq e*))
 
+-- A pair seen from one subscription is seen from another every pair so
+-- seen is ordered against alike.
+fair-ord : ∀ {Γ} {Ψ : Maps Γ} {ρ N p p* b u u*} → Fair Ψ ρ N p p* b u u* → Order b u u* p p*
+fair-ord (fair o _ _ _ _) = o
+
+fair-to : ∀ {Γ} {Ψ : Maps Γ} {ρ N p p* q q*} → (∀ {b u u*} → Fair Ψ ρ N p p* b u u* → Order b u u* q q*)
+        → ∀ {b u u*} → Fair Ψ ρ N p p* b u u* → Fair Ψ ρ N q q* b u u*
+fair-to c F@(fair o td al rd rf) =
+  fair (c F) td al rd (λ tb i {h} {e} {x} {ys} {x*} {ys*} r eq e* → fair-to c (rf tb i {h} {e} {x} {ys} {x*} {ys*} r eq e*))
+
 -- A stream's rows not late and its puts, and their descendants, seen
 -- from a subscription as another part's: those it keeps.
 Parts : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*}
@@ -687,7 +730,12 @@ EnvCut {_ ∷ Γ} Ψ ρ N z z* =
 -- A PAIR UNDER ONE OF ITS SHOWN ROWS AND ITS IMAGE, linked and ordered
 -- against a subscription, is fair to it (`fair-mark`): a join's value
 -- marker against the lane the value starts.
-record Rest {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*}
+--
+-- ANCHORED APART FROM ITS SUBSCRIPTION (`f`, `f*`): a stream an
+-- elaboration reads off a hot subscribes under a sibling of what the
+-- reader shows, so its pairs are another part's only as the whole
+-- elaboration's are; `Rest` anchors at the record's own subscription.
+record RestAt {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (f f* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*}
             (R : Rel P Q p p*) : Set₁ where
   field
     linked    : ∀ N {k e} → TR (P N) k e → Unpinned e → ¬ Rel.Late R N k → Linked k (Rel.φ R N k)
@@ -695,22 +743,26 @@ record Rest {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {P : ℕ → M
     self      : ∀ N {k e} → TR (P N) k e → T (shownᵇ e) → ∀ N′ → Alike (relMap R N′) (Off k (TR (P N′))) k (Rel.φ R N k)
     self-at   : ∀ {N N′ k e e′} → TR (P N) k e → T (shownᵇ e) → TR (P N′) k e′ → T (shownᵇ e′) → Rel.φ R N k ≡ Rel.φ R N′ k
     self-flat : ∀ {N N′ k e l ys e′} → TR (P N) k e → T (shownᵇ e) → TR (P N′) (k ⊕ (l ∷ ys)) e′ → ⊥
-    seen      : ∀ {q q*} → Aligned Ψ ρ q q* → Cut true q q* p p* → q ≺ p → ∀ N → Alike (relMap R N) (TR (P N)) q q*
+    seen      : ∀ {q q*} → Aligned Ψ ρ q q* → Cut true q q* f f* → q ≺ f → ∀ N → Alike (relMap R N) (TR (P N)) q q*
     bcorr-env : ∀ N → Inter.BCorrX (Own (TR (P N)) (Rel.Late R N)) (Rel.φ R N) (OwnPut (TR (P N)) (Rel.Put R N)) (Rel.Bd R N) (Rel.Bd* R N)
-                                   (λ z z* → EnvCut Ψ ρ N z z* × BdFair Ψ ρ N p p* (TR (P N)) (Rel.φ R N) (Rel.Late R N) z z*)
+                                   (λ z z* → EnvCut Ψ ρ N z z* × BdFair Ψ ρ N f f* (TR (P N)) (Rel.φ R N) (Rel.Late R N) z z*)
     apart      : ∀ N {k k′ e e′} → TR (P N) k e → TR (P N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Rel.Late R N k → ¬ Rel.Late R N k′ → ¬ k ≡ k′
                → ¬ Rel.φ R N k ⊑ Rel.φ R N k′
     put-apart  : ∀ N {k e l k′ e′} → TR (P N) k e → Rel.Put R N k l → TR (P N) k′ e′ → Unpinned e′ → ¬ Rel.Late R N k′ → k ≺ k′
                → ¬ l ⊑ Rel.φ R N k′ ⊎ l ≡ Rel.φ R N k′
-    twin       : ∀ N {b u u*} → Fair Ψ ρ N p p* b u u* → ∀ {k e} → TR (P N) k e → Unpinned e → ¬ Rel.Late R N k → Order b u u* k (Rel.φ R N k)
-    put-ahead  : ∀ N {u u*} → Fair Ψ ρ N p p* true u u* → ∀ {k e l} → TR (P N) k e → Rel.Put R N k l → Ahead k l u u*
-    pin-fair   : ∀ N {u u*} → Fair Ψ ρ N p p* true u u* → ∀ {k r l p′} → TR (P N) k (pin r) → Rel.Put R N k l → TR (Q N) l (pin p′)
+    twin       : ∀ N {b u u*} → Fair Ψ ρ N f f* b u u* → ∀ {k e} → TR (P N) k e → Unpinned e → ¬ Rel.Late R N k → Order b u u* k (Rel.φ R N k)
+    put-ahead  : ∀ N {u u*} → Fair Ψ ρ N f f* true u u* → ∀ {k e l} → TR (P N) k e → Rel.Put R N k l → Ahead k l u u*
+    pin-fair   : ∀ N {u u*} → Fair Ψ ρ N f f* true u u* → ∀ {k r l p′} → TR (P N) k (pin r) → Rel.Put R N k l → TR (Q N) l (pin p′)
                → u* ≺ p′ → u ≺ r
     fair-below : ∀ N {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Rel.Late R N y
                → Parts Ψ ρ R N (y ⊕ˡ (l ∷ ls)) (Rel.φ R N y ⊕ˡ (l* ∷ ls*)) (λ k → ¬ k ≡ y)
-    fair-apart : ∀ N {w w*} → Fair Ψ ρ N p p* true w w* → Parts Ψ ρ R N w w* (λ _ → ⊤)
+    fair-apart : ∀ N {w w*} → Fair Ψ ρ N f f* true w w* → Parts Ψ ρ R N w w* (λ _ → ⊤)
     fair-mark  : ∀ N {y e u u* w w*} → TR (P N) y e → T (shownᵇ e) → ¬ Rel.Late R N y → y ⊑ u → Rel.φ R N y ⊑ u*
                → Linked u u* → Twin u u* w w* → Fair Ψ ρ N w w* true u u*
+
+Rest : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*}
+     → Rel P Q p p* → Set₁
+Rest Ψ ρ {p = p} {p*} R = RestAt Ψ ρ p p* R
 
 -- Two rows of a record, the one no prefix of the other.
 rel-pre : ∀ {A} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*} (R : Rel P Q p p*) {N y y′ e e′}
@@ -720,13 +772,13 @@ rel-pre R z z′ n (_ ∷ _ , refl) = Rel.flat R z z′
 
 -- Two rows of a record, neither late: ordered, timed and apart as their
 -- images.
-rel-twin : ∀ {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*}
-           {R : Rel P Q p p*} → Rest Ψ ρ R → ∀ N {k k′ e e′} → TR (P N) k e → TR (P N) k′ e′ → Unpinned e → Unpinned e′
+rel-twin : ∀ {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {f f*} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*}
+           {R : Rel P Q p p*} → RestAt Ψ ρ f f* R → ∀ N {k k′ e e′} → TR (P N) k e → TR (P N) k′ e′ → Unpinned e → Unpinned e′
          → ¬ Rel.Late R N k → ¬ Rel.Late R N k′ → ¬ k ≡ k′ → Twin k (Rel.φ R N k) k′ (Rel.φ R N k′)
 rel-twin {R = R} Rs N {k} {k′} x x′ un un′ nl nl′ ne =
   mk⇔ (Corr.mono C x x′ un un′ nl nl′) back , mk⇔ (Equivalence.from i) (Equivalence.to i)
   , rel-pre R x x′ ne , rel-pre R x′ x (λ e → ne (sym e))
-  , Rest.apart Rs N x x′ un un′ nl nl′ ne , Rest.apart Rs N x′ x un′ un nl′ nl (λ e → ne (sym e))
+  , RestAt.apart Rs N x x′ un un′ nl nl′ ne , RestAt.apart Rs N x′ x un′ un nl′ nl (λ e → ne (sym e))
   where
     C = Rel.corr R N
     i = Corr.inst C x x′ un un′ nl nl′

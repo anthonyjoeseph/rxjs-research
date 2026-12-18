@@ -61,7 +61,7 @@ open import simultaneous.HorizonJoin using (module JoinBd)
 open import simultaneous.CutParts using (merge-tr←; cc-tr←; sw-tr←; ex-tr←)
 open import simultaneous.TreeBounded using (tree-bounded; own-bounded; listHot; admits-body; admits-trig)
 open import denotation.Up using (up; up-⊕)
-open import simultaneous.TableEnv using (Ren; wk; got-ok; pin-ok; after-ok; Tab; Tab*; _⊕ˡ_; Linked; linked-l; linked-r; linked-r*; Aligned; aligned-⊕; aligned-r*; Rest; Out; out; SameBd; EnvR; maps; lw; lw*; unended; den; den-ex; dbd; env-wk; Holds; Admits; admits-step; admits-ix; admits-row; den-cons; HotD; DenOf; tab-func; tab-flat; tab-at)
+open import simultaneous.TableEnv using (Ren; wk; got-ok; pin-ok; after-ok; Tab; Tab*; _⊕ˡ_; Linked; linked-l; linked-r; linked-r*; Aligned; aligned-⊕; aligned-r*; Rest; RestAt; Out; out; SameBd; EnvR; maps; lw; lw*; unended; den; den-ex; dbd; env-wk; Holds; Admits; admits-step; admits-ix; admits-row; den-cons; HotD; DenOf; tab-func; tab-flat; tab-at)
 
 open import simultaneous.ElabUndone using (elab-undone)
 open import simultaneous.LaneEndSched using (laneXt; laneL; laneX; readerR; tr-in; module Share)
@@ -628,7 +628,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   --
   -- A lane's record is had only from a cut: `Lanes` wants the lane's
   -- value and its pair's alignment, and both are read off the source's
-  -- row `TR (Ps N) q (out a)` and `Rest.cuts` at it.  So `φ`, `Put` and
+  -- row `TR (Ps N) q (out a)` and `RestAt.cuts` at it.  So `φ`, `Put` and
   -- the preimage lists are written per cut, each lane row through its own
   -- lane's record at that cut; `back` is what lets the erasure read them
   -- at the cut settling the image.
@@ -813,10 +813,10 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                      (corr-end (Rel.corr (Out.rel (LaneRec.lane R)) N) cx)
 
     end-cuts : ∀ {N} (R : LaneRec N) {c} → TR (LaneRec.tab R) c end → Aligned (maps env) ρ c (Rel.φ (Out.rel (LaneRec.lane R)) N c)
-    end-cuts {N} R {c} cx = Rest.cuts (Out.rest (LaneRec.lane R)) N cx tt
+    end-cuts {N} R {c} cx = RestAt.cuts (Out.rest (LaneRec.lane R)) N cx tt
 
     end-linked : ∀ {N} (R : LaneRec N) {c} → TR (LaneRec.tab R) c end → Linked c (Rel.φ (Out.rel (LaneRec.lane R)) N c)
-    end-linked {N} R {c} cx = Rest.linked (Out.rest (LaneRec.lane R)) N cx tt (end-nl R cx)
+    end-linked {N} R {c} cx = RestAt.linked (Out.rest (LaneRec.lane R)) N cx tt (end-nl R cx)
 
     -- A value's lane's facts, under its row: the source's facts at the
     -- row align the lane's pair.  Named, so two records of one lane
@@ -828,14 +828,14 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     valAd* N x = admits-row n eachS uρ*c Dc ad₁ (each-row x)
 
     valAlL : ∀ N {q a} → TR (S N) q (out a) → Aligned (maps env) ρ (q ⊕ [ ix 1 ]) (laneL (st* N q))
-    valAlL N x = aligned-r* {Ψ = maps env} {ρ = ρ} (aligned-⊕ {Ψ = maps env} {ρ = ρ} (Rest.cuts (Out.rest Os) N x tt) (ix 1) (sub c₁))
+    valAlL N x = aligned-r* {Ψ = maps env} {ρ = ρ} (aligned-⊕ {Ψ = maps env} {ρ = ρ} (RestAt.cuts (Out.rest Os) N x tt) (ix 1) (sub c₁))
                    (ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])
 
     valAlX : ∀ N {q a} → TR (S N) q (out a) → Aligned (maps env) ρ (q ⊕ [ ix 1 ]) (laneX (st* N q))
     valAlX N {q} x = aligned-r* {Ψ = maps env} {ρ = ρ} (valAlL N x) (laneXt (st* N q))
 
     valLkX : ∀ N {q a} → TR (S N) q (out a) → Linked (q ⊕ [ ix 1 ]) (laneX (st* N q))
-    valLkX N {q} x = linked-r* (linked-r (linked-l (Rest.linked (Out.rest Os) N x tt (nl-ev (Rel.corr (Out.rel Os) N) x (λ ()))) (ix 1)) (sub c₁))
+    valLkX N {q} x = linked-r* (linked-r (linked-l (RestAt.linked (Out.rest Os) N x tt (nl-ev (Rel.corr (Out.rel Os) N) x (λ ()))) (ix 1)) (sub c₁))
                        (ix 1 ∷ ix 0 ∷ ix 1 ∷ laneXs (st* N q))
 
     -- A value's lane, subscribed under its row.

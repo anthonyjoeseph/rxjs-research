@@ -38,7 +38,7 @@ open import simultaneous.TableKit using (TR; Got)
 open import simultaneous.Horizon using (Tag; free; held; hold; module Cuts)
 open import simultaneous.HorizonCorr using (module Inter; module Wrap; Own; OwnPut; Btw; PB; PA)
 open import denotation.Up using (up; up-⊕)
-open import simultaneous.TableEnv using (Ren; wk; got-ok; pin-ok; after-ok; pin-after-ok; Tab; Tab*; _⊕ˡ_; ⊑-⊕ˡ; Linked; linked-r*; Aligned; aligned-r*; Rest; Out; out; same-bd; EnvR; maps; lw; lw*; hot-coh; env-wk; env-wk-eq; EnvEq; Full; Coh; Admits; dbd; tab-func; tab-flat; tab-at; SameBd; sameBd;
+open import simultaneous.TableEnv using (Ren; wk; got-ok; pin-ok; after-ok; pin-after-ok; Tab; Tab*; _⊕ˡ_; ⊑-⊕ˡ; Linked; linked-r*; Aligned; aligned-r*; Rest; RestAt; Out; out; same-bd; EnvR; maps; lw; lw*; hot-coh; env-wk; env-wk-eq; EnvEq; Full; Coh; Admits; dbd; tab-func; tab-flat; tab-at; SameBd; sameBd;
   Fair; FairAll; HangTo; HangFrom; plain-free; elab-free; both-held; hangs→; hangs←; twin-sym; admits-wk)
 open import simultaneous.TreeBounded using (tree-bounded; flat-bounded; env-elim; env-in)
 open import simultaneous.HorizonTree using (bd; BdEnv; EnvB; module FlatW)
@@ -54,7 +54,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  open Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (flat-core)
+  open Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (flat-core; flat-order)
 
   ----------------------------------------------------------------------
   -- The scan's three branches, under its concat's first lane: the
@@ -73,20 +73,13 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   ιβ* : BdEnv Γ
   ιβ* i = dbd (lw* env) (ρι (∈-map⁺ AIE i))
 
-  -- The lanes' flatMap's subscription, admitted on the elaborated side.
-  c₁ls : List Label
-  c₁ls = ix 0 ∷ ix 0 ∷ ix 0 ∷ ix 1 ∷ []
-
-  adc₁* : Admits (lw* env) c₁
-  adc₁* = admits-wk ttD (admits-wk shD (admits-wk clD ad₁))
-
   ----------------------------------------------------------------------
   -- THE COMBINED SCAN: each row of the lanes' flatMap read by the scan's
   -- lane branch and re-emitted by `each` as it is, the scan's other emits
   -- all marks; the flatMap's end at the `nothing` the scan's concat sends
   -- past the last of its three branches' ends.
   module CombTab (op : FlatOp) (R : Rel (Pd op) (λ N → listC (3 + N) n (core op) (ρ*c N) c₁) p c₁)
-    (al : Aligned (maps env) ρ p p*) (lk : Linked p p*) (Rs : Rest (maps env) ρ R) where
+    (al : Aligned (maps env) ρ p p*) (lk : Linked p p*) (Rs : RestAt (maps env) ρ p p* R) where
     P′ Q′ : ℕ → _
     P′ = Pd op
     Q′ = λ N → listC (3 + N) n (inner op) (ρ*c N) c₂
@@ -176,9 +169,10 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     Ended : ℕ → Pos → Set
     Ended = FlatW.Ended (λ M → TR (P op M)) (dbd (lw env)) (Rel.Bd R)
 
-    -- A pair seen as another part's from the lanes' flatMap's subscription.
+    -- A pair seen as another part's from the flatMap's subscription, whose
+    -- elaboration holds the lanes' flatMap's.
     FairC : ℕ → Pos → Pos → Set₁
-    FairC N = Fair (maps env) ρ N p c₁ true
+    FairC N = Fair (maps env) ρ N p p* true
 
     postulate
       cb-keeps    : ∀ N {b b* g g*} → cb-bd N b g → Rel.Bd* R N b* g* → Btw (Own (TR (P′ N)) (Late′ N)) (Rel.φ R N) b b* → cb-bd* N b* g*
@@ -195,21 +189,20 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       cb-unended  : ∀ N {b g b* g*} → cb-bd* N b* g* → EnvB ιβ* N b* g* → FairC N b b* → HangFrom (FairC N) g g* → ¬ Ended N (hold g b)
       cb-stable : Stable (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ cb-bd cb-bd*
 
-    -- From the lanes' flatMap's subscription.
     fairC : ∀ {N z z*} → FairAll (maps env) ρ (lw env) (lw* env) N z z* → FairC N z z*
-    fairC fa = fa ad adc₁* (aligned-r* {Ψ = maps env} {ρ = ρ} al c₁ls) (linked-r* lk c₁ls)
+    fairC fa = fa ad ad* al lk
 
     -- ANOTHER PART'S PAIR CUTS THE LANES' FLATMAP ALIKE, its rows and its
-    -- placements (`Rest.twin`, `Rest.put-ahead`).
+    -- placements (`RestAt.twin`, `RestAt.put-ahead`).
     fair-btw : ∀ {N z z*} → FairC N z z* → IC.Between N z z*
     fair-btw {N} fc (e , x , un , nl) = Equivalence.to i , Equivalence.from i
-      where i = proj₁ (twin-sym (Rest.twin Rs N fc x un nl))
+      where i = proj₁ (twin-sym (RestAt.twin Rs N fc x un nl))
 
     fair-pa : ∀ {N z z*} → FairC N z z* → IC.PutAfter N z z*
-    fair-pa {N} fc ((e , x) , pt) = Equivalence.from (proj₁ (Rest.put-ahead Rs N fc x pt))
+    fair-pa {N} fc ((e , x) , pt) = Equivalence.from (proj₁ (RestAt.put-ahead Rs N fc x pt))
 
     fair-pb : ∀ {N z z*} → FairC N z z* → IC.PutBefore N z z*
-    fair-pb {N} fc ((e , x) , pt) = Equivalence.to (proj₁ (Rest.put-ahead Rs N fc x pt))
+    fair-pb {N} fc ((e , x) , pt) = Equivalence.to (proj₁ (RestAt.put-ahead Rs N fc x pt))
 
     hang-to : ∀ {N g g*} → HangTo (FairAll (maps env) ρ (lw env) (lw* env) N) g g* → HangTo (FairC N) g g*
     hang-to plain-free     = plain-free
@@ -267,12 +260,12 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         go false _  h = nφ (⊑-trans (⊑-⊕ˡ (Rel.φ R N k) (sub (rB 1) ∷ ix 1 ∷ ix 0 ∷ [])) h)
 
     -- No skip lies over a watched hang: its plain partner, another part's,
-    -- is ordered against the skip as the image is (`Rest.twin`).
+    -- is ordered against the skip as the image is (`RestAt.twin`).
     cb-watch-off : ∀ {N k l b g} → TR (P′ N) k skip → ¬ Late′ N k → Put′ N k l → EnvB ιβ* N b g → ¬ φ′ N k ⊑ b
     cb-watch-off {N} {k} {l} {b} {g} x nl _ e = env-elim ιβ* go e
       where
         go : ∀ {X : Set} (i : X ∈ Γ) → ιβ* i N b g → ¬ φ′ N k ⊑ b
-        go i y = off-re x (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (Rest.twin Rs N (fairC (proj₁ (proj₂ (proj₂ (proj₂ (hangs← env i N y)))))) x tt nl))))))
+        go i y = off-re x (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (RestAt.twin Rs N (fairC (proj₁ (proj₂ (proj₂ (proj₂ (hangs← env i N y)))))) x tt nl))))))
 
     -- The lanes' flatMap's pairs are the scan's own.
     tag-to : ∀ {N g g*} → IR.TagTo N g g* → IC.TagTo N g g*
@@ -517,11 +510,10 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       ; after = sr-after ; after* = sr-after* ; after-φ = sr-after-φ ; pin-after* = sr-pin-after*
       ; Bd = Rel.Bd R ; Bd* = sr-bd* ; bounded = sr-bounded ; bounded* = sr-bounded* ; bcorr = sr-bcorr ; across = across-of (λ N → sr-bcorr N) (sr-stable) ; steady = steady-of sr-stable ; skip-off* = sr-put-off* }
 
-  postulate
-    -- THE LANES' FLATMAP'S ORDER FACTS: each row a source row or a lane
-    -- row at its own position, imaged along its stream's map, so each
-    -- fact is the source's or the lane's.
-    core-order : ∀ op (Os : Src) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ p p*) (lk : Linked p p*) → Rest (maps env) ρ (flat-core op Os Ls Lc al lk)
+  -- THE LANES' FLATMAP'S ORDER FACTS, anchored at the flatMap's
+  -- subscription.
+  core-order : ∀ op (Os : Src) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ p p*) (lk : Linked p p*) → RestAt (maps env) ρ p p* (flat-core op Os Ls Lc al lk)
+  core-order = flat-order
 
   -- The layers pass the scan's boundaries through: the flatMap's tree's.
   flat-hangs : ∀ op (Os : Src) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ p p*) (lk : Linked p p*)
