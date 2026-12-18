@@ -300,9 +300,6 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         ; done*-agree = λ {N} {N′} {z} → sw-done*-agree {N} {N′} {z}
         ; lane-clear = λ le xo xo′ st≡ y ly _ nc mk zz cl → tt , sw-lane-clear le xo xo′ st≡ y ly nc mk zz cl }
 
-      sw-rel : Rel (Pd switchᶠ) (B.Joins.Q′ swJ) p c₁
-      sw-rel = JH.HangBy.rel Os Ls Lc al lk swJ swH
-
     ----------------------------------------------------------------------
     -- THE EXHAUST: every value's lane subscribed under its row, run only
     -- when the last run has ended; its correspondence is the merge's
@@ -371,21 +368,27 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             let rn = ex-runs-pull le xo xo′ st≡ y ly rn′ zz cl
             in rn , (λ ()) , HX.lane-clear-by {N} {N′} {q} {a} {z} xo xo′ st≡ (λ {b} {g} y* → ex-lb (HX.each-row xo) (ex-runs→ N xo rn) y*) cl }
 
-      ex-rel : Rel (Pd exhaustᶠ) (B.Joins.Q′ exJ) p c₁
-      ex-rel = JH.HangBy.rel Os Ls Lc al lk exJ exH
+  -- Each joiner's core.  The three hung as a joiner's are named as
+  -- `JoinRest.RestBy` names the Rel its order facts are about, joiner and
+  -- hangs spelled as their order facts spell them.
+  mergeJ′ : (Os : Src) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ p p*) (lk : Linked p p*)
+          → MergeTab.MCo.Joiners.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
+  mergeJ′ Os Ls Lc al lk = MergeTab.MCo.Joiners.mergeJ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
 
-  -- Each joiner's core.
   merge-core : Core (mergeᶠ nothing)
-  merge-core Os Ls Lc al lk = MergeTab.Over.mg-rel n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
+  merge-core Os Ls Lc al lk = JR.RestBy.R Os Ls Lc al lk (mergeJ′ Os Ls Lc al lk) (MergeTab.Over.mergeH n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk)
+
+  merge-order : ∀ Os Ls Lc (al : Aligned (maps env) ρ p p*) lk → RestAt (maps env) ρ p p* (JR.RestBy.R Os Ls Lc al lk (mergeJ′ Os Ls Lc al lk) (MergeTab.Over.mergeH n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk))
+  merge-order Os Ls Lc al lk = JR.RestBy.rest Os Ls Lc al lk (mergeJ′ Os Ls Lc al lk) (MergeTab.Over.mergeH n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk)
 
   concat-core : ∀ k → Core (mergeᶠ (just k))
   concat-core k Os Ls Lc al lk = Joins.ConcatTab.cc-rel Os Ls Lc k al lk
 
   switch-core : Core switchᶠ
-  switch-core Os Ls Lc al lk = Joins.SwitchTab.sw-rel Os Ls Lc al lk
+  switch-core Os Ls Lc al lk = JR.RestBy.R Os Ls Lc al lk (Joins.SwitchTab.swJ Os Ls Lc al lk) (Joins.SwitchTab.swH Os Ls Lc al lk)
 
   exhaust-core : Core exhaustᶠ
-  exhaust-core Os Ls Lc al lk = Joins.ExhaustTab.ex-rel Os Ls Lc al lk
+  exhaust-core Os Ls Lc al lk = JR.RestBy.R Os Ls Lc al lk (Joins.ExhaustTab.exJ Os Ls Lc al lk) (Joins.ExhaustTab.exH Os Ls Lc al lk)
 
   flat-core : ∀ op → Core op
   flat-core (mergeᶠ nothing)  = merge-core
@@ -397,7 +400,7 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- merge's by the joiner's assembly (`JoinRest.RestBy`), the bounded
   -- merge's by its own.
   flat-order : ∀ op Os Ls Lc (al : Aligned (maps env) ρ p p*) lk → RestAt (maps env) ρ p p* (flat-core op Os Ls Lc al lk)
-  flat-order (mergeᶠ nothing)  Os Ls Lc al lk = JR.RestBy.rest Os Ls Lc al lk (MO.Joiners.mergeJ Os Ls Lc al lk) (MergeTab.Over.mergeH n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk)
+  flat-order (mergeᶠ nothing)  = merge-order
   flat-order (mergeᶠ (just k)) Os Ls Lc al lk = Joins.ConcatTab.cc-order Os Ls Lc k al lk
   flat-order switchᶠ           Os Ls Lc al lk = JR.RestBy.rest Os Ls Lc al lk (Joins.SwitchTab.swJ Os Ls Lc al lk) (Joins.SwitchTab.swH Os Ls Lc al lk)
   flat-order exhaustᶠ          Os Ls Lc al lk = JR.RestBy.rest Os Ls Lc al lk (Joins.ExhaustTab.exJ Os Ls Lc al lk) (Joins.ExhaustTab.exH Os Ls Lc al lk)

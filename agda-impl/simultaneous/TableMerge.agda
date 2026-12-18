@@ -1,8 +1,8 @@
 {-# OPTIONS --guardedness #-}
 
--- THE PLAIN MERGE'S CORE (`Over.mg-rel`): every value's lane subscribed
--- under its row, every lane row shown; `simultaneous.TableJoin` hands it
--- to `flat-core`.  Its hangs are a joiner's (`JoinHang.HangBy`), owing
+-- THE PLAIN MERGE'S HANGS (`Over.mergeH`): every value's lane subscribed
+-- under its row, every lane row shown; `simultaneous.TableJoin` hangs its
+-- core by them.  Its hangs are a joiner's (`JoinHang.HangBy`), owing
 -- nothing a lane's cut would: every lane runs and none is cut.
 module simultaneous.TableMerge where
 
@@ -85,6 +85,3 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         ; done*-agree = λ {N} {N′} {z} → done*-agree {N} {N′} {z}
         ; lane-clear = λ {N} {N′} {q} {a} {k} {e} {m} {z} _ xo xo′ st≡ _ _ _ _ _ _ cl →
             tt , (λ ()) , lane-clear-by {N} {N′} {q} {a} {z} xo xo′ st≡ (λ {b} {g} y → mg-laneB* (each-row xo) y) cl }
-
-      mg-rel : Rel (Pd (mergeᶠ nothing)) Q′ p c₁
-      mg-rel = JH.HangBy.rel Os Ls Lc al lk (MCo.Joiners.mergeJ Os Ls Lc al lk) mergeH

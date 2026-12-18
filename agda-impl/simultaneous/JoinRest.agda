@@ -40,7 +40,7 @@ open import simultaneous.TableCorr using (Rel; Corr; nl-ev)
 open import simultaneous.LaneEnd using (corr-end)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
-open import simultaneous.TableEnv using (Ren; EnvR; maps; lw; lw*; Admits; Aligned; Linked; Alike; Placed; Off; relMap; shownᵇ;
+open import simultaneous.TableEnv using (Ren; Maps; EnvR; maps; lw; lw*; Admits; Aligned; Linked; Alike; Placed; Off; relMap; shownᵇ;
   Fair; Order; Ahead; Twin; Parts; EnvCut; BdFair; RestAt; Out; _⊕ˡ_; rel-twin; rel-pre; ord-back; apart-ext; aligned-r*; Lvl; lvl-sub; pl-sub; alike; cut; cut-put; ⊑-⊕ˡ; fair-to; fair-ord; ord-down; ahead-up; twin-ext; linked-l*; linked-r*)
 open import simultaneous.LaneEndSched using (readerR)
 open import simultaneous.JoinHang using (module JoinHang; sib-apart; lt-up; ⊕ˡ-++; cons-of)
@@ -108,7 +108,10 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     module MJs = MCo.Joiners Os Ls Lc al lk
     module RO = Rel (Out.rel Os)
     module RS = RestAt (Out.rest Os)
+    R : Rel (Pd op) Q′ p c₁
     R = HangBy.rel Os Ls Lc al lk J H
+
+    Ψ : Maps Γ
     Ψ = maps env
 
     -- A lane's record, its stream's order facts.
