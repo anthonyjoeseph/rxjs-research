@@ -703,17 +703,12 @@ EnvCut {_ ∷ Γ} Ψ ρ N z z* =
 
 -- Every row not late linked to its image; every shown row cutting every
 -- hot in scope alike with it, and the stream's own rows of every cut
--- but those under it, which no cut has; a shown row's image one in every
--- cut showing it; and every pair before the subscription, cutting it
--- alike, cuts the stream's rows alike.  The stream's boundaries have
+-- but those under it; and every pair before the subscription, cutting
+-- it alike, cuts the stream's rows alike.  The stream's boundaries have
 -- partners whose pairs cut every hot in scope alike too (`bcorr-env`):
 -- a connect's body reads its source as a hot, and its boundaries must
 -- cut the source's rows as they cut its own; and a join's other parts
 -- see them as rows (`BdFair`).
---
--- The stream's own rows are what a reader of it reads once a connect
--- shares it, so a reader's shown row cuts that hot alike by the source's
--- `self`, carried one label down.
 --
 -- ANOTHER PART'S ROWS, as a join holds them: two rows' images neither
 -- over the other (`apart`), a put on a later row's image or apart from
@@ -738,9 +733,6 @@ record RestAt {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (f f* : Pos)
   field
     linked    : ∀ N {k e} → TR (P N) k e → Unpinned e → ¬ Rel.Late R N k → Linked k (Rel.φ R N k)
     cuts      : ∀ N {k e} → TR (P N) k e → T (shownᵇ e) → Aligned Ψ ρ k (Rel.φ R N k)
-    self      : ∀ N {k e} → TR (P N) k e → T (shownᵇ e) → ∀ N′ → Alike (relMap R N′) (Off k (TR (P N′))) k (Rel.φ R N k)
-    self-at   : ∀ {N N′ k e e′} → TR (P N) k e → T (shownᵇ e) → TR (P N′) k e′ → T (shownᵇ e′) → Rel.φ R N k ≡ Rel.φ R N′ k
-    self-flat : ∀ {N N′ k e l ys e′} → TR (P N) k e → T (shownᵇ e) → TR (P N′) (k ⊕ (l ∷ ys)) e′ → ⊥
     seen      : ∀ {q q*} → Aligned Ψ ρ q q* → Lvl true q q* f f* → q ≺ f → ∀ N → Alike (relMap R N) (TR (P N)) q q*
     bcorr-env : ∀ N → Inter.BCorrX (Own (TR (P N)) (Rel.Late R N)) (Rel.φ R N) (OwnPut (TR (P N)) (Rel.Put R N)) (Rel.Bd R N) (Rel.Bd* R N)
                                    (λ z z* → EnvCut Ψ ρ N z z* × BdFair Ψ ρ N f f* (TR (P N)) (Rel.φ R N) (Rel.Late R N) z z*)

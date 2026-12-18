@@ -101,6 +101,10 @@ f c = helper (agrees c)           -- or a non-dependent eliminator, scrutinee FI
 g x = let (r , d) = lemma x in …  -- refl / Dec / indexed constructor: match in a small helper
 ```
 Nothing gets abstracted over the context, so nothing gets normalised.
+The context counts everything a module's parameters bring in: inside a
+module applied to a record of lanes, a `with tab-func … | refl` on two
+rows abstracts over every lane's `Out`. Measured: `o-func` past 17 min,
+`mg-o-func` heap exhausted → each under a minute as `inj (tab-func …)`.
 
 ```agda
 [ (λ x → … proj₁ x …) , (λ y → …) ]′ (anat r)   -- arms checked before the scrutinee types them
@@ -224,17 +228,6 @@ opaque unfolding Sh′ ; sh-in k P … (Connecting.body … r …) = …  -- mat
 `capprox` only ever meets its own spelling; where the share's rows are needed, match
 them under `unfolding` (a `subst` or a wrapper converting the type: 6–12 s).
 Measured: `lane-at` 42 s, `ended-fail` 43 s → under 2 s each.
-
-```agda
-record Joiner : Set₁ where field img-on : … → ¬ Off* … (lφ (RC N xo) k)
-  -- a FIELD type unfolds every transparent name, even behind a defined alias:
-  -- RC → valRec → the lane's whole Out: heap exhausted. The same type as a postulate: 2 s
-```
-```agda
-module JoinerBy (RC′ : ∀ N {q a} → TR (S N) q (out a) → LaneRec N) where record Joiner … (RC′ N xo)
-open JoinerBy RC public                  -- applied after: consumers see RC, nothing changes
-```
-Measured: `MergeCorr` past 12 GB → under a minute.
 
 ### An unsigned `where` tuple guesses its Σ family
 

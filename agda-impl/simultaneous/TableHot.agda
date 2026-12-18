@@ -35,9 +35,9 @@ open import Relation.Nullary using (¬_)
 open import Tree using (Obs; connected)
 open import denotation.Position using (Pos; root; _≟ᵖ_; inside; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Ev; out; skip; end; Unpinned; pin; _≺_; _≼_; Rejoin; shown; heard)
-open import denotation.Laws.Modulus using (≺→≼; ≺-ext; ≺-≼-≺; ≺-irrefl; ≺-absurd)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-≼; ⊑-inside; ⊑-snoc; ⊕-assoc; step; here; plain-last)
+open import denotation.EmissionSet using (out; skip; end; Unpinned; pin; _≺_; _≼_; Rejoin; shown; heard)
+open import denotation.Laws.Modulus using (≺→≼; ≺-ext; ≺-≼-≺)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-≼; here)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf; ends; rows)
 open import quickcheck.Tabled.Exact.Base using (Exact)
@@ -51,14 +51,15 @@ open import simultaneous.HorizonJoin using (module JoinBd)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import denotation.Up using (up; up-⊕)
 open import simultaneous.TableEnv
-  using (Ren; HotMap; hotMap; π; relMap; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok;
-  _⊕ˡ_; ⊑-⊕ˡ; Linked; Lvl; cut; Alike; Aligned; Off; shownᵇ; Maps; Rest; RestAt; Out; out; SameBd; same-bd; HotD; hbd; HotR; EnvR; maps; lw; lw*; unended; den;
-  Admits; HotsAll; den-ex; den-cons; dbd; tab-func; tab-flat; EnvCut; BdFair; Fair; Parts; Order; Ahead; Twin)
+  using (Ren; HotMap; hotMap; π; relMap; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; _⊕ˡ_;
+  ⊑-⊕ˡ; Linked; Lvl; cut; Alike; Aligned; shownᵇ; Maps; Rest; Out; out; SameBd; same-bd; HotD;
+  hbd; HotR; EnvR; maps; lw; lw*; unended; den; Admits; HotsAll; den-ex; den-cons; dbd;
+  tab-func; tab-flat; EnvCut; BdFair; Fair; Parts; Order; Ahead; Twin)
 open import simultaneous.TreeBounded using (listHot; tree-bounded; admits-body; listHot-u)
 open import simultaneous.HorizonTree using (bd; bdP; _∷ᵇ_; BdEnv)
 open import simultaneous.ElabUndone using (env-ext; EnvU)
 open import simultaneous.TableFlat using (if-≡; in-if; module TabRows)
-open import simultaneous.TableRows using (proper⊆; unpin; RjRow; rejoin-inv)
+open import simultaneous.TableRows using (proper⊆; RjRow; rejoin-inv)
 open import simultaneous.LaneEndSched using (emitAt)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate; reader)
@@ -191,19 +192,6 @@ headOr : Pos → List Pos → Pos
 headOr d []      = d
 headOr d (c ∷ _) = c
 
--- Shown once unpinned: shown before.
-shown-unpin : ∀ {X : Set} (e : Ev X) → T (shownᵇ (unpin e)) → T (shownᵇ e)
-shown-unpin (out _) t = t
-shown-unpin end     t = t
-shown-unpin skip    ()
-shown-unpin (pin _) ()
-
--- Strictly under a position one label down: under the position.
-⊕-under : ∀ x {a} y {l} ys → x ⊕ [ a ] ≡ y ⊕ (l ∷ ys) → y ⊑ x
-⊕-under x {a} y {l} ys eq with ⊑-snoc {y} x {a} (subst (y ⊑_) (sym eq) (l ∷ ys , refl))
-... | inj₁ u = u
-... | inj₂ e = ⊥-elim (≺-irrefl {y} (subst (y ≺_) (sym (trans e eq)) (≺-ext y {l} ys)))
-
 private
   false≢true : ¬ (false ≡ true)
   false≢true ()
@@ -219,22 +207,6 @@ reader-cases q L G true  d (c ∷ cs) img _ _ gd gc _ = gc (here refl)
 reader-cases q L G false d cs img (inj₁ (h , e₀ , m , qh , kk , _)) _ _ _ gi =
   subst (λ z → G (img z)) (sym (trans (cong up kk) (up-⊕ h (sub q)))) (gi m qh kk refl)
 reader-cases q L G false d cs img (inj₂ (_ , _ , _ , _ , ee)) eb _ _ _ = ⊥-elim (false≢true (eb ee))
-
--- No rejoined row of one hot under a shown one of another: under a hot
--- row's, the hots' own flatness; under the end, nothing lies.
-rejoin-flat : ∀ {X : Set} q (L L′ : Tb.Listed X)
-            → (∀ {h e₀ m ms e₀′} → Rows L h e₀ → T (shownᵇ e₀) → Rows L′ (h ⊕ (m ∷ ms)) e₀′ → ⊥)
-            → (∀ {h e₀} → Rows L′ h e₀ → (q ⊕ [ last ]) ⊑ h → ⊥)
-            → ∀ {k e l ys e′} → RjRow q L k e → T (shownᵇ e) → RjRow q L′ (k ⊕ (l ∷ ys)) e′ → ⊥
-rejoin-flat q L L′ fl dj {ys = ys} (inj₁ (h , e₀ , m , qh , refl , refl)) sh (inj₁ (h′ , e₀′ , m′ , _ , eq , _))
-  with ⊕-under h′ (h ⊕ [ sub q ]) ys (sym eq)
-... | zs , refl = fl m (shown-unpin e₀ sh) (subst (λ z → Rows L′ z e₀′) (⊕-assoc h [ sub q ] zs) m′)
-rejoin-flat q L L′ fl dj {ys = ys} (inj₁ (h , e₀ , m , qh , refl , refl)) sh (inj₂ (_ , _ , _ , eq , _)) =
-  ≺-absurd {q} {h} qh (≺-≼-≺ {h} {h ⊕ [ sub q ]} {q} (≺-ext h []) (⊑-≼ {h ⊕ [ sub q ]} {q} (⊕-under q (h ⊕ [ sub q ]) ys (sym eq))))
-rejoin-flat q L L′ fl dj {ys = ys} (inj₂ (_ , _ , _ , refl , refl)) sh (inj₁ (h′ , _ , m′ , _ , eq , _)) =
-  dj m′ (⊕-under h′ (q ⊕ [ last ]) ys (sym eq))
-rejoin-flat q L L′ fl dj {ys = ys} (inj₂ (_ , _ , _ , refl , refl)) sh (inj₂ (_ , _ , _ , eq , _)) =
-  ≺-irrefl {q ⊕ [ last ]} (subst ((q ⊕ [ last ]) ≺_) eq (≺-ext (q ⊕ [ last ]) ys))
 
 -- A READER OF THE CONNECT'S HOT, subscribed at `q` and `q*`: its rows
 -- and its elaborated rows, and the map between them.
@@ -451,16 +423,13 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
   --
   -- At an old hot (`there`) a row's cuts are its hot row's, the source's
   -- `RestAt.cuts` carried one label down on each side.  At the hot itself
-  -- (`here`) and against the reader's own rows they are the source's
-  -- `RestAt.self`, carried the same way.
+  -- (`here`) they compare the reader's row, read at one cut, with the
+  -- source's rows at every cut.
   postulate
     rd-linked : ∀ (ad : Admits D′ q) (ad* : Admits D*′ q*) → Aligned (Ψ′ Rs) ρ′ q q* → Linked q q*
               → ∀ N {k e} → TR (P N) k e → Unpinned e → ¬ Lateᵣ N k → Linked k (φᵣ N k)
     rd-cuts   : ∀ (ad : Admits D′ q) (ad* : Admits D*′ q*) → Aligned (Ψ′ Rs) ρ′ q q* → Linked q q*
               → ∀ N {k e} → TR (P N) k e → T (shownᵇ e) → Aligned (Ψ′ Rs) ρ′ k (φᵣ N k)
-    rd-self   : ∀ (ad : Admits D′ q) (ad* : Admits D*′ q*) → (al : Aligned (Ψ′ Rs) ρ′ q q*) → Linked q q*
-              → ∀ N {k e} → TR (P N) k e → T (shownᵇ e) → ∀ N′ → Alike (relMap (rel′ ad ad* al) N′) (Off k (TR (P N′))) k (φᵣ N k)
-    rd-self-at : ∀ {N N′ k e e′} → TR (P N) k e → T (shownᵇ e) → TR (P N′) k e′ → T (shownᵇ e′) → φᵣ N k ≡ φᵣ N′ k
     rd-seen   : ∀ (ad : Admits D′ q) (ad* : Admits D*′ q*) → (al : Aligned (Ψ′ Rs) ρ′ q q*) → Linked q q*
               → ∀ {u u*} → Aligned (Ψ′ Rs) ρ′ u u* → Lvl true u u* q q* → u ≺ q → ∀ N → Alike (relMap (rel′ ad ad* al) N) (TR (P N)) u u*
 
@@ -489,19 +458,10 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
                   → ∀ N {y e u u* w w*} → TR (P N) y e → T (shownᵇ e) → ¬ Lateᵣ N y → y ⊑ u → φᵣ N y ⊑ u*
                   → Linked u u* → Twin u u* w w* → Fair (Ψ′ Rs) ρ′ N w w* true u u*
 
-  -- No reader row of any cut under a shown one: under a hot row's, the
-  -- source's flatness; under the reader's end, the subscription's world.
-  rd-self-flat : Admits D′ q → ∀ {N N′ k e l ys e′} → TR (P N) k e → T (shownᵇ e) → TR (P N′) (k ⊕ (l ∷ ys)) e′ → ⊥
-  rd-self-flat ad {N} {N′} x sh x′ =
-    rejoin-flat q (hotOf (σ N)) (hotOf (σ N′))
-      (λ m sh₀ m′ → RestAt.self-flat (Out.rest Rs) (src-row N m) sh₀ (src-row N′ m′))
-      (λ m′ u → proj₂ (proj₁ ad) (hot-row N′ m′) (step here plain-last) (⊑-inside u))
-      (rd-row x) sh (rd-row x′)
-
   rest′ : ∀ (ad : Admits D′ q) (ad* : Admits D*′ q*) (al : Aligned (Ψ′ Rs) ρ′ q q*) → Linked q q* → Rest (Ψ′ Rs) ρ′ (rel′ ad ad* al)
   rest′ ad ad* al lk = record
-    { linked = rd-linked ad ad* al lk ; cuts = rd-cuts ad ad* al lk ; self = rd-self ad ad* al lk
-    ; self-at = rd-self-at ; self-flat = rd-self-flat ad ; seen = rd-seen ad ad* al lk ; bcorr-env = rd-bcorr-env
+    { linked = rd-linked ad ad* al lk ; cuts = rd-cuts ad ad* al lk
+    ; seen = rd-seen ad ad* al lk ; bcorr-env = rd-bcorr-env
     ; apart = rd-img-apart ad ad* al lk ; put-apart = rd-put-img ad ad* al lk ; twin = rd-twin ad ad* al lk
     ; put-ahead = rd-put-ahead ad ad* al lk ; pin-fair = rd-pin-fair ad ad* al lk ; fair-below = rd-fair-below ad ad* al lk ; fair-apart = rd-fair-apart ad ad* al lk
     ; fair-mark = rd-fair-mark ad ad* al lk }

@@ -274,8 +274,7 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       -- Every value of the elaborated outer is a value's image.
       mg-val← : ∀ N {q* a*} → oM* N q* (out a*) → Σ Pos λ q → Σ A λ a → oM N q (out a) × q* ≡ φo N q
-      mg-val← N y with mc-val← N y
-      ... | q , a , x , eq = q , a , x , trans eq (sym (φo-val N x))
+      mg-val← N y = let (q , a , x , eq) = mc-val← N y in q , a , x , trans eq (sym (φo-val N x))
 
       -- A value's marker under its image.
       mg-φ-val : ∀ N {q a} → oM N q (out a) → φ′ N (q ⊕ [ ix 0 ]) ≡ φo N q ⊕ [ ix 0 ]
@@ -454,15 +453,18 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
               , retarget {q} {z} {z*} {val* N q} {φo N q} (φo-val N xo) (mg-lane-val N xo (proj₁ (proj₂ bf)))
               , λ {k} {e} y ly un nl h → off*-mark RL′ (e , y , un , lane-nl xo y ly nl) mz*
                   (⊑-trans (⊑-⊕ˡ (Rel.φ RL′ N k) (lZs R k)) (subst (_⊑ z*) (trans (lane-φ xo y ly) (lφ-ˡ R k)) h)))
-            , ec , shown , proj₂ (proj₂ bf)
+            , ec , (λ {y} {e} {l} {ls} {l*} {ls*} → shown {y} {e} {l} {ls} {l*} {ls*}) , proj₂ (proj₂ bf)
             where
               shown : ∀ {y e l ls l* ls*} → LM a (q ⊕ [ ix 1 ]) N y e → (q ⊕ [ ix 1 ]) ≺ y → T (shownᵇ e) → ¬ Late′ N y
                     → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*
-              shown {y} {e} {l} {ls} {l*} {ls*} y′ ly sh nl with cons-of (lZs R y) l* ls*
-              ... | h , t , eq = subst (λ v → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) v true z z*)
-                  (trans (cong (Rel.φ RL′ N y ⊕ˡ_) (sym eq))
-                    (trans (⊕ˡ-++ (Rel.φ RL′ N y) (lZs R y) (l* ∷ ls*)) (cong (_⊕ˡ (l* ∷ ls*)) (sym (trans (lane-φ xo y′ ly) (lφ-ˡ R y))))))
-                  (proj₁ bf {y} {e} {l} {ls} {h} {t} y′ sh (lane-nl xo y′ ly nl))
+              shown {y} {e} {l} {ls} {l*} {ls*} y′ ly sh nl = go (cons-of (lZs R y) l* ls*)
+                where
+                  go : (Σ Label λ h → Σ (List Label) λ t → lZs R y ++ (l* ∷ ls*) ≡ h ∷ t)
+                     → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*
+                  go (h , t , eq) = subst (λ v → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) v true z z*)
+                    (trans (cong (Rel.φ RL′ N y ⊕ˡ_) (sym eq))
+                      (trans (⊕ˡ-++ (Rel.φ RL′ N y) (lZs R y) (l* ∷ ls*)) (cong (_⊕ˡ (l* ∷ ls*)) (sym (trans (lane-φ xo y′ ly) (lφ-ˡ R y))))))
+                    (proj₁ bf {y} {e} {l} {ls} {h} {t} y′ sh (lane-nl xo y′ ly nl))
 
           tagTo : ∀ {b b* g g*} → Rel.Bd RL′ N b g → Rel.Bd* RL′ N b* g* → IR.TagToX XR g g* → JP.IL.TagToX N q a (val* N q) a (LX N q a) g g*
           tagTo _ _ IR.plain-free          = Inter.plain-free
@@ -501,8 +503,10 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       -- A value's row carries one value.
       mg-o-func : ∀ N {q a a′} → oM N q (out a) → oM N q (out a′) → a ≡ a′
-      mg-o-func N x x′ with tab-func n s uρ (lw env) ad x x′
-      ... | refl = refl
+      mg-o-func N x x′ = o-inj (tab-func n s uρ (lw env) ad x x′)
+        where
+          o-inj : ∀ {a a′} → _≡_ {A = Ev A} (out a) (out a′) → a ≡ a′
+          o-inj refl = refl
 
       -- Every lane's boundary is the merge's.
       mg-laneB : ∀ {N q a b g} → oM N q (out a) → BdLM N q a b g → jbd (mergeᶠ nothing) N b g
@@ -1021,8 +1025,8 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             where
               pick : (Σ Pos λ q → Σ A λ a → oM N q (out a) × q* ≡ φo N q) → ⊥
               pick (q , a , xo , e) =
-                k xo (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (Inter.BCorrX.from (mg-lane-bcorr N xo (subst (λ v → oM* N v (out a*)) e x*))
-                                                                                    (subst (λ v → BdLM* N v a* b g) e bl))))))))
+                k xo (proj₁ (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (Inter.BCorrX.from (mg-lane-bcorr N xo (subst (λ v → oM* N v (out a*)) e x*))
+                                                                                    (subst (λ v → BdLM* N v a* b g) e bl)))))))))
 
           outer : ∀ {e₀ b g} → oM N y e₀ → (∀ {a} → ¬ e₀ ≡ out a) → Unpinned e₀ → JP.JBd* N b g → ¬ φ′ N y ⊑ b
           outer {e₀} {b} {g} x₀ ne u₀ bd h = on bd
@@ -1054,7 +1058,7 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
               on : JP.JBd* N b g → ⊥
               on (outerB b₁) =
                 proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (twin-lane N xo ly lq (RestAt.twin (Out.rest (LaneRec.lane (RC N xo))) N
-                  (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (Inter.BCorrX.from (mg-outer-bcorr N) b₁)))))) xo) ly un nlL)))))) h
+                  (proj₁ (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (Inter.BCorrX.from (mg-outer-bcorr N) b₁))))))) xo) ly un nlL)))))) h
               on (laneB x* _ bl _) = lane x* bl
               on (laneH x* _ bl _) = lane x* bl
 

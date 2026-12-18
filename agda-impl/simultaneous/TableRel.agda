@@ -211,9 +211,6 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
   old Rs j _ _ n′ q q* ad ad* al lk = out (Out.rel O) (record
     { linked    = RestAt.linked (Out.rest O)
     ; cuts      = cuts′
-    ; self      = RestAt.self (Out.rest O)
-    ; self-at   = RestAt.self-at (Out.rest O)
-    ; self-flat = RestAt.self-flat (Out.rest O)
     ; seen      = λ al′ → RestAt.seen (Out.rest O) (λ i → al′ (there i))
     ; bcorr-env = conn-old-bcorr Rs j n′ q q* ad ad* al lk
     ; apart     = RestAt.apart (Out.rest O)

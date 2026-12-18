@@ -26,24 +26,16 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-#### THE LANES' FLATMAP ACROSS CUTS
+#### ALIGNMENT ACROSS CUTS
 
-A shown row of one cut against every row of another (`self`): each part's
-own `self` covers its rows, but two parts across cuts are ordered by no
-field, and `Cut`'s creator chain is had from no `Twin`. Owed: `Cut`
-dropped to its levels, and `Parts` stated for rows of one cut fair at
-another. Untried. Settled by bodies over that restatement, or a skip
-whose image lies over a shown row's of another cut.
+`Aligned` asks a subscription to cut every hot alike at every cut, so a
+reader's shown row must be ordered against its hot's rows of other
+cuts, rows it never coexists with. Each use reads alignment at its own
+cut, but `Rel` is every cut's: a reader's `after-φ` needs alignment, and
+a merge's instants read a lane's. Settled by `Rel` indexed by the cuts
+its subscription is aligned at, or by `rd-cuts` across cuts.
 
-Members: `j-self`, `j-self-at`, `j-self-flat`.
-
-#### THE LANES' FLATMAP'S HANGS
-
-The flatMap's hang pairs, each the source's or a running lane's, fair
-from every shown row's subscriptions. Untried. Settled by a body over
-the source's and lanes' `bcorr-env`.
-
-Members: `j-bcorr-env`.
+Members: `rd-cuts`.
 
 #### THE FLATMAP'S WATCH
 
@@ -261,11 +253,10 @@ Members: `cz-corr`, `sr-corr`, `sr-img`.
 A reader of the connect's hot is related wherever it is subscribed:
 its rows are the source's hot rows one label down, its images the
 source's carried under the annotation's reader and its own. Riskiest:
-a shown row cuts the hot and the reader's own rows of other cuts alike,
-off the source's `Rest.self`. Then the elaborated reader's rows read
-back to the source's. Settled by bodies.
+the elaborated reader's rows reading back to the source's. Settled by
+bodies.
 
-Members: `rd-corr`, `rd-linked`, `rd-cuts`, `rd-self`, `rd-self-at`, `rd-seen`.
+Members: `rd-corr`, `rd-linked`, `rd-seen`.
 
 #### THE CONNECT
 

@@ -739,11 +739,6 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                → u* ≺ p′ → u ≺ r
     j-pin-fair N F x = pf-jc N F x (j→ x)
 
-    postulate
-      j-self      : ∀ N {k e} → TR (Pd op N) k e → T (shownᵇ e) → ∀ N′ → Alike (relMap R N′) (Off k (TR (Pd op N′))) k (φ′ N k)
-      j-self-at   : ∀ {N N′ k e e′} → TR (Pd op N) k e → T (shownᵇ e) → TR (Pd op N′) k e′ → T (shownᵇ e′) → φ′ N k ≡ φ′ N′ k
-      j-self-flat : ∀ {N N′ k e l ys e′} → TR (Pd op N) k e → T (shownᵇ e) → TR (Pd op N′) (k ⊕ (l ∷ ys)) e′ → ⊥
-
     ----------------------------------------------------------------------
     -- THE JOINER'S PAIRS SEEN AS ANOTHER PART'S (`RestAt.bcorr-env`): its
     -- parts' pairs, each fair to every lane.  An outer pair is fair to a
@@ -792,7 +787,7 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     shown-fair N en ln (Joining.val _) ()
     shown-fair N en ln (Joining.step _) ()
     shown-fair N en ln (Joining.opin _) ()
-    shown-fair N en ln {l = l} {ls} {l*} {ls*} (Joining.oend x₀ _) _ nl = end-sub N {l = l} {ls} {l*} {ls*} x₀ nl (en x₀ nl)
+    shown-fair N en ln {l = l} {ls} {l*} {ls*} (Joining.oend x₀ _) _ nl = end-sub N {l = l} {ls} {l*} {ls*} x₀ nl (λ {h} {t} → en {l = l} {ls = ls} {h = h} {t = t} x₀ nl)
     shown-fair N en ln (Joining.opass _ _) ()
     shown-fair N en ln {l = l} {ls} {l*} {ls*} (Joining.lane xo _ (y , ly) _ _) sh nl = ln {l = l} {ls} {l*} {ls*} xo y ly sh nl
     shown-fair N en ln {l = l} {ls} {l*} {ls*} (Joining.lend xo _ (y , ly) _ _ _) sh nl = ln {l = l} {ls} {l*} {ls*} xo y ly sh nl
@@ -805,17 +800,22 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     shown-fair N en ln (Joining.rhand () _)
 
     jx-outer : ∀ N {z z*} → OX N z z* → JXj N z z*
-    jx-outer N (of , ec , f₁ , f₂ , f₃) =
+    jx-outer N {z} {z*} (of , ec , f₁ , f₂ , f₃) =
         ec
-      , (λ x sh nl → shown-fair N (λ x₀ nl′ → f₁ x₀ tt (λ lt → nl′ (src-late← x₀ lt)))
-                       (λ xo y ly sh′ nl′ → lane-sub N xo y ly sh′ nl′ (of xo)) (j→ x) sh nl)
+      , (λ {y} {e} {l} {ls} {l*} {ls*} x sh nl → shown-fair N {z} {z*}
+                       (λ {c} {l₀} {ls₀} {h} {t} x₀ nl′ → f₁ {c} {end} {l₀} {ls₀} {h} {t} x₀ tt (λ lt → nl′ (src-late← x₀ lt)))
+                       (λ {q′} {a′} {y′} {e′} {l₀} {ls₀} {l₀*} {ls₀*} xo y₀ ly sh′ nl′ → lane-sub N {l₀} {ls₀} {l₀*} {ls₀*} xo y₀ ly sh′ nl′ (of xo))
+                       {y} {e} {l} {ls} {l*} {ls*} (j→ x) sh nl)
       , (λ F → f₂ (fair-src N F))
       , (λ F → f₃ (fair-src N F))
 
     jx-lane : ∀ N {q a z z*} → oM N q (out a) → LX N q a z z* → JXj N z z*
     jx-lane N {q} {a} {z} {z*} xo (lo , ec , own , f₃) =
         ec
-      , (λ x sh nl → shown-fair N en ln (j→ x) sh nl)
+      , (λ {y} {e} {l} {ls} {l*} {ls*} x sh nl → shown-fair N {z} {z*}
+                       (λ {c} {l₀} {ls₀} {h} {t} → en {c} {l₀} {ls₀} {h} {t})
+                       (λ {q′} {a′} {y′} {e′} {l₀} {ls₀} {l₀*} {ls₀*} → ln {q′} {a′} {y′} {e′} {l₀} {ls₀} {l₀*} {ls₀*})
+                       {y} {e} {l} {ls} {l*} {ls*} (j→ x) sh nl)
       , (λ F → proj₁ lo (fair-lane N xo F))
       , (λ F → f₃ (fair-lane N xo F))
       where
@@ -835,10 +835,10 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             mine refl refl y″ ly″ = own {l = l} {ls} {l*} {ls*} y″ ly″ sh nl
 
     j-bcorr-env : ∀ N → Inter.BCorrX (Own (TR (Pd op N)) (Late′ N)) (φ′ N) (OwnPut (TR (Pd op N)) (Put′ N)) (Rel.Bd R N) (Rel.Bd* R N) (JXj N)
-    j-bcorr-env N = HangBy.mg-bcorrX Os Ls Lc al lk J H N (JXj N) (jx-outer N) (λ {q} {a} {z} {z*} xo → jx-lane N {q} {a} {z} {z*} xo)
+    j-bcorr-env N = HangBy.mg-bcorrX Os Ls Lc al lk J H N (JXj N) (λ {z} {z*} → jx-outer N {z} {z*}) (λ {q} {a} {z} {z*} xo → jx-lane N {q} {a} {z} {z*} xo)
 
     rest : RestAt Ψ ρ p p* R
     rest = record
-      { linked = j-linked ; cuts = j-cuts ; self = j-self ; self-at = j-self-at ; self-flat = j-self-flat ; seen = j-seen
+      { linked = j-linked ; cuts = j-cuts ; seen = j-seen
       ; bcorr-env = j-bcorr-env ; apart = j-apart ; put-apart = j-put-apart ; twin = j-twin ; put-ahead = j-put-ahead
       ; pin-fair = j-pin-fair ; fair-below = j-fair-below ; fair-apart = j-fair-apart ; fair-mark = j-fair-mark }
