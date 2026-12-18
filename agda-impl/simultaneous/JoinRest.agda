@@ -644,14 +644,14 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     -- A lane's put against a later row of the lane: the lane's own,
     -- read one label down.
-    lane-bf : ∀ N ⦃ _ : OkAt Sp N ⦄ (Rc : LaneRec N) {k e l′ k′ e′} → TR (LaneRec.tab Rc) k e → (e ≡ skip ⊎ Σ Pos λ r → e ≡ pin r)
+    lane-bf : ∀ N ⦃ _ : OkAt Sp N ⦄ (Rc : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl Rc) N ⦄ {k e l′ k′ e′} → TR (LaneRec.tab Rc) k e → (e ≡ skip ⊎ Σ Pos λ r → e ≡ pin r)
             → Rel.Put (Out.rel (LaneRec.lane Rc)) N k l′ → TR (LaneRec.tab Rc) k′ e′ → Unpinned e′
             → ¬ Rel.Late (Out.rel (LaneRec.lane Rc)) N k′ → k ≺ k′ → l′ ≼ φL Rc k′
     lane-bf N Rc x (inj₁ refl) pu x′ un′ nl′ lt       = Corr.put-before (Rel.corr (Out.rel (LaneRec.lane Rc)) N) x pu x′ un′ nl′ lt
     lane-bf N Rc x (inj₂ (_ , refl)) pu x′ un′ nl′ lt = Corr.pin-before (Rel.corr (Out.rel (LaneRec.lane Rc)) N) x pu x′ un′ nl′ lt
 
     -- The reader's label under a row the lane does not end at.
-    lpa-end : ∀ N ⦃ _ : OkAt Sp N ⦄ (Rc : LaneRec N) {k′ e*} → TR (LaneRec.tab* Rc) (φL Rc k′) e* → ¬ e* ≡ end → ∀ b → endAt (LaneRec.tab Rc) k′ ≡ b
+    lpa-end : ∀ N ⦃ _ : OkAt Sp N ⦄ (Rc : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl Rc) N ⦄ {k′ e*} → TR (LaneRec.tab* Rc) (φL Rc k′) e* → ¬ e* ≡ end → ∀ b → endAt (LaneRec.tab Rc) k′ ≡ b
             → φL Rc k′ ⊕ [ sub (readerR (LaneRec.stE Rc)) ] ≡ φL Rc k′ ⊕ˡ lZs Rc k′
     lpa-end N Rc {k′} yr ne true h  =
       ⊥-elim (ne (Rel.func* (Out.rel (LaneRec.lane Rc)) yr (corr-end (Rel.corr (Out.rel (LaneRec.lane Rc)) N) (endAt-E (LaneRec.tab Rc) h))))
@@ -659,7 +659,7 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     -- Split on the lane's own put against the row, and on where the put
     -- lies under its lane's.
-    lpa-sp : ∀ N ⦃ _ : OkAt Sp N ⦄ (Rc : LaneRec N) {k e l l′ k′ e′ e*} → TR (LaneRec.tab Rc) k e → (e ≡ skip ⊎ Σ Pos λ r → e ≡ pin r)
+    lpa-sp : ∀ N ⦃ _ : OkAt Sp N ⦄ (Rc : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl Rc) N ⦄ {k e l l′ k′ e′ e*} → TR (LaneRec.tab Rc) k e → (e ≡ skip ⊎ Σ Pos λ r → e ≡ pin r)
            → Rel.Put (Out.rel (LaneRec.lane Rc)) N k l′ → TR (LaneRec.tab* Rc) l′ e* → (l ≡ l′ ⊕ [ sub (readerR (LaneRec.stE Rc)) ] → ¬ e* ≡ end)
            → TR (LaneRec.tab Rc) k′ e′ → Unpinned e′ → ¬ Rel.Late (Out.rel (LaneRec.lane Rc)) N k′ → k ≺ k′
            → ¬ l′ ⊑ Rel.φ (Out.rel (LaneRec.lane Rc)) N k′ ⊎ l′ ≡ Rel.φ (Out.rel (LaneRec.lane Rc)) N k′
@@ -675,7 +675,7 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       inj₁ (subst (λ zs → ¬ (φL Rc k′ ⊕ [ ix 0 ]) ⊑ (φL Rc k′ ⊕ˡ zs)) (sym (proj₂ (LCo.lzs-sub Rc k′)))
              (apart-ext [] (proj₁ (LCo.lzs-sub Rc k′)) (sib-row (φL Rc k′) (λ ())) (sib-row (φL Rc k′) (λ ()))))
 
-    lpa-in : ∀ N ⦃ _ : OkAt Sp N ⦄ (Rc : LaneRec N) {k e l k′ e′} → TR (LaneRec.tab Rc) k e → lPut Rc k l → TR (LaneRec.tab Rc) k′ e′ → Unpinned e′
+    lpa-in : ∀ N ⦃ _ : OkAt Sp N ⦄ (Rc : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl Rc) N ⦄ {k e l k′ e′} → TR (LaneRec.tab Rc) k e → lPut Rc k l → TR (LaneRec.tab Rc) k′ e′ → Unpinned e′
            → ¬ Rel.Late (Out.rel (LaneRec.lane Rc)) N k′ → k ≺ k′ → ¬ l ⊑ (φL Rc k′ ⊕ˡ lZs Rc k′) ⊎ l ≡ φL Rc k′ ⊕ˡ lZs Rc k′
     lpa-in N Rc x ((l′ , pu , _ , ex , e* , yr , nd , _) , _ , sp) x′ un′ nl′ lt =
       lpa-sp N Rc x (sp x) pu yr nd x′ un′ nl′ lt (RL′.put-apart Rc N x pu x′ un′ nl′ lt) ex
@@ -684,7 +684,7 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             → MJn.Pair N k k′ e e′ → ¬ l ⊑ φ′ N k′ ⊎ l ≡ φ′ N k′
     pa-pair N {l = l} {k′} x pl x′ un′ nl′ lt (MJn.same xo y ly _ y′ ly′ ee′) =
       subst (λ z → ¬ l ⊑ z ⊎ l ≡ z) (sym (lane-img N xo y′ ly′))
-        (lpa-in N (RC N xo) y (lane-put→ xo y ly pl) y′ (unp₀ ee′ un′) (lane-nl xo y′ ly′ nl′) lt)
+        (lpa-in N (RC N xo) ⦃ rc-ok N xo ⦄ y (lane-put→ xo y ly pl) y′ (unp₀ ee′ un′) (lane-nl xo y′ ly′ nl′) lt)
     pa-pair N x pl x′ un′ nl′ lt (MJn.outer o o′) = spa-base N (outer-put N o pl) (PB.obase N x′ un′ nl′ o′) lt
     pa-pair N x pl x′ un′ nl′ lt (MJn.apart (inj₁ (o , _ , _ , xo′ , _ , y′ , ly′ , ee′))) =
       inj₁ (spa-lane N (outer-put N o pl) xo′ y′ ly′ (unp₀ ee′ un′) (lane-nl xo′ y′ ly′ nl′))
@@ -832,7 +832,7 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
            → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*
         ln {q′} {a′} {y} {e} {l} {ls} {l*} {ls*} xo′ y′ ly sh nl = dec (q′ ≟ᵖ q) (λ eq → mine eq (same xo′ eq) y′ ly)
           (λ ne → lane-sub N {l = l} {ls} {l*} {ls*} xo′ y′ ly sh nl
-                    (f₃ (proj₁ (below N xo) (ix 1 ∷ []) (sub c₁ ∷ LS (st* N q′)) xo′ tt (nlv N xo′) ne)))
+                    (subst (λ v → Fair Ψ ρ N (q′ ⊕ [ ix 1 ]) v true z z*) (lx-eq N xo′) (f₃ (proj₁ (below N xo) (ix 1 ∷ []) (sub c₁ ∷ LS (st* N q′)) xo′ tt (nlv N xo′) ne))))
           where
             mine : q′ ≡ q → a′ ≡ a → LM a′ (q′ ⊕ [ ix 1 ]) N y e → (q′ ⊕ [ ix 1 ]) ≺ y
                  → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*
