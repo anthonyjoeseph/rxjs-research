@@ -26,6 +26,25 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
+#### THE LANES' FLATMAP ACROSS CUTS
+
+A shown row of one cut against every row of another (`self`): each part's
+own `self` covers its rows, but two parts across cuts are ordered by no
+field, and `Cut`'s creator chain is had from no `Twin`. Owed: `Cut`
+dropped to its levels, and `Parts` stated for rows of one cut fair at
+another. Untried. Settled by bodies over that restatement, or a skip
+whose image lies over a shown row's of another cut.
+
+Members: `j-self`, `j-self-at`, `j-self-flat`.
+
+#### THE LANES' FLATMAP'S HANGS
+
+The flatMap's hang pairs, each the source's or a running lane's, fair
+from every shown row's subscriptions. Untried. Settled by a body over
+the source's and lanes' `bcorr-env`.
+
+Members: `j-bcorr-env`.
+
 #### THE FLATMAP'S WATCH
 
 The combined scan reads every hot in scope until its branches are done;
@@ -194,7 +213,7 @@ Untried: the whole flatMap's rows carry the order facts, each row a
 source or lane row imaged along its stream's map through the layers.
 Settled by its body.
 
-Members: `flatmap-order`, `core-order`.
+Members: `flatmap-order`.
 
 #### THE SWITCH
 
@@ -226,7 +245,7 @@ its fields, the queue's state a run's. Settled by bodies.
 
 Members: `cc-row→`, `cc-late-put`, `cc-pin→`, `cc-put-before`,
 `cc-pin-before`, `cc-shown←`, `cc-reach`, `cc-mono`, `cc-inst`,
-`cc-home`, `cc-in-bk`, `cc-after-φ`, `cc-img`.
+`cc-home`, `cc-in-bk`, `cc-after-φ`, `cc-img`, `cc-order`.
 
 #### THE CLOSER AND THE SHARE
 

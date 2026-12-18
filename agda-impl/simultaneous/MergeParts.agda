@@ -37,8 +37,9 @@ open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (Rel; Corr; nl-ev)
 open import simultaneous.TableKit using (TR; m-ss; m-ee; ends) renaming (M to Matches)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.TableEnv using (Ren; Tab; Admits; EnvR; lw; lw*; Linked; Aligned; maps; Out; Rest; RestAt; Parts; _⊕ˡ_; ⊑-⊕ˡ; inst-ˡ;
-  Fair; Twin; Ahead; twin-sym; twin-ext; ord-ext; ord-back; rel-twin; rel-pre; under-past)
+open import simultaneous.TableEnv using (Ren; Tab; Admits; EnvR; lw; lw*; Linked; Aligned; maps; Out; RestAt; Parts; _⊕ˡ_; ⊑-⊕ˡ;
+  inst-ˡ; Fair; Twin; Ahead; twin-sym; twin-ext; ord-ext; ord-back; rel-twin; rel-pre;
+  under-past)
 open import simultaneous.LaneEndSched using (laneXt; laneX; readerR)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
@@ -328,8 +329,8 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     -- Its landing a row of the elaborated lane.
     lput-xr : ∀ {N} {R : LaneRec N} {k l} → lPut R k l
             → Σ Pos λ l′ → Rel.Put (Out.rel (LaneRec.lane R)) N k l′ × Σ _ (TR (LaneRec.tab* R) l′) × Σ Label λ x → l ≡ l′ ⊕ [ x ]
-    lput-xr ((l′ , pu , _ , inj₁ e , r) , _) = l′ , pu , r , _ , e
-    lput-xr ((l′ , pu , _ , inj₂ e , r) , _) = l′ , pu , r , _ , e
+    lput-xr ((l′ , pu , _ , inj₁ e , e* , r , _) , _) = l′ , pu , (e* , r) , _ , e
+    lput-xr ((l′ , pu , _ , inj₂ e , e* , r , _) , _) = l′ , pu , (e* , r) , _ , e
 
     lput-x : ∀ {N} {R : LaneRec N} {k l} → lPut R k l → Σ Pos λ l′ → Rel.Put (Out.rel (LaneRec.lane R)) N k l′ × Σ Label λ x → l ≡ l′ ⊕ [ x ]
     lput-x {N} {R} {k} {l} pl = proj₁ w , proj₁ (proj₂ w) , proj₂ (proj₂ (proj₂ w))

@@ -61,7 +61,10 @@ open import simultaneous.HorizonJoin using (module JoinBd)
 open import simultaneous.CutParts using (merge-tr←; cc-tr←; sw-tr←; ex-tr←)
 open import simultaneous.TreeBounded using (tree-bounded; own-bounded; listHot; admits-body; admits-trig)
 open import denotation.Up using (up; up-⊕)
-open import simultaneous.TableEnv using (Ren; wk; got-ok; pin-ok; after-ok; Tab; Tab*; _⊕ˡ_; Linked; linked-l; linked-r; linked-r*; Aligned; aligned-⊕; aligned-r*; Rest; RestAt; Out; out; SameBd; EnvR; maps; lw; lw*; unended; den; den-ex; dbd; env-wk; Holds; Admits; admits-step; admits-ix; admits-row; den-cons; HotD; DenOf; tab-func; tab-flat; tab-at)
+open import simultaneous.TableEnv using (Ren; wk; got-ok; pin-ok; after-ok; Tab; Tab*; _⊕ˡ_; Linked; linked-l; linked-r; linked-r*;
+  Aligned; aligned-⊕; aligned-r*; RestAt; Out; out; SameBd; EnvR; maps; lw; lw*; unended; den;
+  den-ex; dbd; env-wk; Holds; Admits; admits-step; admits-ix; admits-row; den-cons; HotD;
+  DenOf; tab-func; tab-flat; tab-at)
 
 open import simultaneous.ElabUndone using (elab-undone)
 open import simultaneous.LaneEndSched using (laneXt; laneL; laneX; readerR; tr-in; module Share)
@@ -790,11 +793,13 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     -- A lane's put, of a skip or a pin of the lane: the lane's own,
     -- landing on a row of the elaborated lane, placed where `laneˢ`'s
-    -- reader reads it or where the share's connect shows it.
+    -- reader reads it or where the share's connect shows it; a pin's on
+    -- an elaborated pin, where the share's connect shows it.
     lPut : ∀ {N} → LaneRec N → Pos → Pos → Set
     lPut {N} R y l = (Σ Pos λ l′ → Rel.Put (Out.rel (LaneRec.lane R)) N y l′
                        × laneX (LaneRec.stE R) ≼ l′ × (l ≡ l′ ⊕ [ sub (readerR (LaneRec.stE R)) ] ⊎ l ≡ l′ ⊕ [ ix 0 ])
-                       × Σ _ (TR (LaneRec.tab* R) l′))
+                       × Σ _ λ e* → TR (LaneRec.tab* R) l′ e* × (l ≡ l′ ⊕ [ sub (readerR (LaneRec.stE R)) ] → ¬ e* ≡ end)
+                         × (∀ {r} → TR (LaneRec.tab R) y (pin r) → Σ Pos λ p′ → e* ≡ pin p′ × l ≡ l′ ⊕ [ ix 0 ]))
                      × endAt (LaneRec.tab R) y ≡ false
                      × (∀ {e} → TR (LaneRec.tab R) y e → e ≡ skip ⊎ Σ Pos λ r → e ≡ pin r)
 

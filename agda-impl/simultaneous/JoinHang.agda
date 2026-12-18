@@ -50,8 +50,8 @@ open import simultaneous.TableCorr using (Rel; Corr; nl-ev; Across; off*-mark; S
 open import simultaneous.TableKit using (TR; Got; ends) renaming (M to Matches)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB; PA; module Sub)
 open import simultaneous.TableEnv using (Ren; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; Linked; Aligned; EnvR; maps; lw; lw*;
-  Admits; tab-func; tab-at; admits-row; dbd; SameBd; Out; wk; _⊕ˡ_; Rest; RestAt; Order; twin-sym; ord-ext; ⊑-⊕ˡ; EnvCut; BdFair;
-  Twin; twin-ext; linked-l; linked-r; linked-r*)
+  Admits; tab-func; tab-at; admits-row; dbd; SameBd; Out; wk; _⊕ˡ_; RestAt; Order; twin-sym;
+  ord-ext; ⊑-⊕ˡ; EnvCut; BdFair; Twin; twin-ext; linked-l; linked-r; linked-r*)
 open import Function using (Equivalence; _⇔_; mk⇔)
 open import simultaneous.MergeCorr using (dec; skip-out)
 open JoinBd using (outerB; laneB; laneH)
@@ -180,7 +180,7 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       open MJn using (Q′; φ′; Late′; Put′; bk′; pb-few′; mg-φ-src; mg-φ-mark; src-late←; src-late→; img-mark; j*→; lane-nl; lane-put→;
         j→; j←; mark-late; lane-φ; lane-late→; no-opin; src-put←; lane-same; lane-row; lane-put←; Part; pmark; psrc; plane; part; unp₀; each-func;
         held-apart; module MJ; module MJ*; op; Runs; Off; Runs*; Off*; runs→; runs←; off-up; tr←; tr*←) public
-      open MCo.OrdBy Os Ls Lc al lk J using (mg-after-φ; mg-in-bk; mg-put-split; LFair; LS; below; lane-fair; twin-lane; lput-x;
+      open MCo.OrdBy Os Ls Lc al lk J using (mg-after-φ; mg-in-bk; mg-put-split; LFair; LS; below; lane-fair; twin-lane; mark-twin; lput-x;
         srcAt-ˡ; srcZs; SrcPut; src-put; outer-put; lφ-ˡ; lZs; lput-xr; module Fields) public
       open MCo using (mg-is-val; mg-not-val) public
 
@@ -802,13 +802,17 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           pp = rel-put-pull (Out.rel (LaneRec.lane (RC N′ xo′))) le y′ P′ lc
           y : LM a (q ⊕ [ ix 1 ]) N k e₀
           y = proj₁ pp
+          up : ∀ {e} → LM a (q ⊕ [ ix 1 ]) N k e → LM a (q ⊕ [ ix 1 ]) N′ k e
+          up x = subst (LM a (q ⊕ [ ix 1 ]) N′ k) (sym (InvAt.func (tab-at n (f a) uρ (lw env) (LaneRec.adm (RC N xo)) N) x y)) y′
           lp : lPut (RC N xo) k l
           lp = (l′ , Same.put→ (lane-same xo xo′ st≡ N k) (proj₁ (proj₂ pp))
-                   , subst (λ u → laneX u ≼ l′ × (l ≡ l′ ⊕ [ sub (readerR u) ] ⊎ l ≡ l′ ⊕ [ ix 0 ]) × Σ _ (TR (tabE a u N) l′)) (sym st≡)
+                   , subst (λ u → laneX u ≼ l′ × (l ≡ l′ ⊕ [ sub (readerR u) ] ⊎ l ≡ l′ ⊕ [ ix 0 ]) × Σ _ λ e* → TR (tabE a u N) l′ e* × (l ≡ l′ ⊕ [ sub (readerR u) ] → ¬ e* ≡ end)
+                                × (∀ {r} → LM a (q ⊕ [ ix 1 ]) N k (pin r) → Σ Pos λ p′ → e* ≡ pin p′ × l ≡ l′ ⊕ [ ix 0 ])) (sym st≡)
                        (bnd , fm , proj₁ rw , proj₂ (upto (Cuts.Bounded.fwd (Rel.bounded* (Out.rel (LaneRec.lane (RC N′ xo′)))) {N} {l′} lc le)
-                                                     {l′} {proj₁ rw} (≼-refl {l′})) (proj₂ rw)))
+                                                     {l′} {proj₁ rw} (≼-refl {l′})) (proj₁ (proj₂ rw)) , proj₁ (proj₂ (proj₂ rw))
+                       , λ x → proj₂ (proj₂ (proj₂ rw)) (up x)))
              , trans (end-same le xo′ (proj₂ (proj₂ pp))) ne′
-             , λ x → sp′ (subst (LM a (q ⊕ [ ix 1 ]) N′ k) (sym (InvAt.func (tab-at n (f a) uρ (lw env) (LaneRec.adm (RC N xo)) N) x y)) y′)
+             , λ x → sp′ (up x)
 
       -- No lane's end is placed.
       end-put : ∀ {N q a c l} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N c end → (q ⊕ [ ix 1 ]) ≺ c → Put′ N c l → ⊥
