@@ -62,15 +62,11 @@ open import Relation.Nullary using (¬_; Dec) renaming (yes to yesᵈ; no to no�
 import denotation.EmissionSet as ES
 open import simultaneous.TableFlat using (module Flat; unpin-pin←)
 open import simultaneous.MergeOrd using (module MergeOrd)
+open import simultaneous.MergeParts using (⊕ˡ-++)
 open import simultaneous.ShareBd using (module ShareBd)
 open import simultaneous.LaneBd using (module LaneBd)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; each; laneˢ; laneSrc; closer; combined; trackers)
-
--- A path's descendants, the path extended.
-⊕ˡ-++ : ∀ x (as bs : List Label) → x ⊕ˡ (as ++ bs) ≡ (x ⊕ˡ as) ⊕ˡ bs
-⊕ˡ-++ x []       bs = refl
-⊕ˡ-++ x (a ∷ as) bs = ⊕ˡ-++ (x ⊕ [ a ]) as bs
 
 -- A path continued below a label is a path of one label more.
 cons-of : ∀ (as : List Label) b bs → Σ Label λ h → Σ (List Label) λ t → as ++ (b ∷ bs) ≡ h ∷ t
@@ -230,7 +226,7 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         mg-each-bd← N y = outerB (share-bd← N y)
 
       module JP (N : ℕ) = JoinPair (JoinJ.Lane oM LM Runs Off N) (oM N) (Ended (oM N)) (Runs N) (Off N)
-        (JoinJ.Lane oM* LM* Runs* Off* N) (oM* N) (Ended (oM* N)) (Runs* N) (Off* N)
+        (JoinJ.Lane oM* LM* Runs* Off* N) (oM* N) (Ended (oM* N)) (Runs* N) (Off* N) (λ _ → ⊥) (λ _ → ⊥)
         (BdoM N) (BdLM N) (BdoM* N) (BdLM* N) (λ _ → ⊥) (λ _ _ → ⊥)
         (φo N) (φ′ N) (λ _ _ → φ′ N) (Late′ N) (Late′ N) (λ _ _ → Late′ N) (Put′ N) (Put′ N) (λ _ _ → Put′ N)
 
@@ -792,7 +788,7 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
               (λ x r → subst (Runs* N) (sym (φo-val N x)) (runs→ N x r)) (λ x r* → runs← N x (subst (Runs* N) (φo-val N x) r*))
               (mg-o-func N) (mg-lane-bcorr N)
               (mg-φ-outer N) (mg-φ-val N) (λ _ _ → refl) (λ ()) (λ ()) (mg-nl-out N) (λ l → l) (λ _ _ l → l)
-              (mg-put-split N) (mg-img-val N)
+              (mg-put-split N) (mg-img-val N) (λ _ _ ()) (λ _ _ ()) (λ _ _ ())
               (λ b₀ → mg-gap (outerB b₀)) (λ b₀ → mg-gap* (outerB b₀)) (λ b₀ → mg-held (outerB b₀)) (λ b₀ → mg-held* (outerB b₀))
               (λ x b₀ → mg-gap (mg-laneB x b₀)) (λ x b₀ → mg-gap* (mg-laneB* x b₀))
               (λ x b₀ → mg-held (laneH x tt b₀ (λ ()))) (λ x b₀ → mg-held* (laneH x tt b₀ (λ ())))

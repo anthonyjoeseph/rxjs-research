@@ -348,7 +348,7 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       ; done? = ex-done? ; done*? = ex-done*? ; runs→ = ex-runs→ ; runs← = ex-runs←
       ; off-up = λ { _ () } ; left-on = λ _ _ _ _ _ → inj₁ (λ ())
       ; left-on* = λ _ _ _ _ _ → inj₁ (λ ()) ; left-pin* = λ { _ _ _ _ _ _ _ _ () } ; img-on = λ { _ _ _ _ _ _ _ _ () } ; put-on = λ { _ _ _ _ _ _ _ () } ; on← = λ { _ _ _ _ _ _ _ _ _ () }
-      ; seat-runs = λ { _ _ _ _ _ _ () }
+      ; seat-runs = λ { _ _ _ _ _ () }
       ; lead-on = λ _ _ _ _ _ _ _ _ _ _ → inj₁ (λ ()) }
 
     module HX = JH.Base Os Ls Lc al lk exJ
@@ -411,6 +411,12 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
           in rn , (λ ()) , HX.lane-clear-by {N} {N′} {q} {a} {z} xo xo′ st≡ (λ {b} {g} y* → ex-lb (HX.each-row xo) (ex-runs→ N xo rn) y*) cl }
 
   -- The exhaust's core with its order facts, by the joiner's assembly.
+  -- Over abstract hangs, then applied: the concrete hangs passed straight
+  -- to `RestBy` exhaust the heap (`docs/agda-traps.md`).
+  exhaust-by : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
+            → JH.Base.Hangs Os Ls Lc al lk (ExhaustTab.exJ Os Ls Lc al lk) → JR.Joined exhaustᶠ Sp
+  exhaust-by Os Ls Lc al lk H = JR.RestBy.joined Os Ls Lc al lk (ExhaustTab.exJ Os Ls Lc al lk) H
+
   exhaust-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
                → JR.Joined exhaustᶠ Sp
-  exhaust-joined Os Ls Lc al lk = JR.RestBy.joined Os Ls Lc al lk (ExhaustTab.exJ Os Ls Lc al lk) (ExhaustTab.exH Os Ls Lc al lk)
+  exhaust-joined Os Ls Lc al lk = exhaust-by Os Ls Lc al lk (ExhaustTab.exH Os Ls Lc al lk)

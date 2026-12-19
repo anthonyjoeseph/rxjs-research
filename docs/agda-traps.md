@@ -224,6 +224,14 @@ merge-joined : JR.Joined (mergeᶠ nothing) Sp   -- the consumer compares the op
 Measured: `merge-joined` 74 ms. A type left as `_` is as cheap and shows the stated one is the cost.
 
 ```agda
+merge-joined … = JR.RestBy.joined … mergeJ (Over.mergeH …)   -- concrete hangs as RestBy's argument: heap exhausted
+```
+```agda
+merge-by … H = JR.RestBy.joined … mergeJ H     -- over a variable hangs: 0.5 s
+merge-joined … = merge-by … (Over.mergeH …)     -- 0.2 s
+```
+
+```agda
 peel r = … (conn-out s F p (conn-out s′ F′ p′ r))   -- s, F re-elaborated in the term: whole program unfolds
 peel r = … (share-id K n (x k) b ρ P r)            -- even a generic identity over the same program
 ```

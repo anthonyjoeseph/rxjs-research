@@ -139,6 +139,12 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             tt , (λ ()) , lane-clear-by {N} {N′} {q} {a} {z} xo xo′ st≡ (λ {b} {g} y → mg-laneB* (each-row xo) y) cl }
 
   -- The merge's core with its order facts, by the joiner's assembly.
+  -- Over abstract hangs, then applied: the concrete hangs passed straight
+  -- to `RestBy` exhaust the heap (`docs/agda-traps.md`).
+  merge-by : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
+            → JH.Base.Hangs Os Ls Lc al lk (MCo.Joiners.mergeJ Os Ls Lc al lk) → JR.Joined (mergeᶠ nothing) Sp
+  merge-by Os Ls Lc al lk H = JR.RestBy.joined Os Ls Lc al lk (MCo.Joiners.mergeJ Os Ls Lc al lk) H
+
   merge-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
                → JR.Joined (mergeᶠ nothing) Sp
-  merge-joined Os Ls Lc al lk = JR.RestBy.joined Os Ls Lc al lk (MCo.Joiners.mergeJ Os Ls Lc al lk) (Over.mergeH Os Ls Lc al lk)
+  merge-joined Os Ls Lc al lk = merge-by Os Ls Lc al lk (Over.mergeH Os Ls Lc al lk)

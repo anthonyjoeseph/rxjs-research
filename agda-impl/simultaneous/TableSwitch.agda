@@ -230,7 +230,7 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       ; off-up = λ { _ {_} {k} {k′} (q′ , a′ , x , l₁ , l₂) le → q′ , a′ , x , l₁ , ≺-≼-≺ {q′} {k} {k′} l₂ le }
       ; left-on = sw-left-on ; left-on* = sw-left-on* ; left-pin* = λ N xo _ _ _ _ nr fc → sw-left-pin* N xo nr fc
       ; img-on = λ N xo _ → sw-img-on N xo ; put-on = λ N xo _ → sw-put-on N xo
-      ; on← = λ N xo _ → sw-on← N xo ; seat-runs = λ { _ _ _ _ _ _ () } ; lead-on = λ N xo _ → sw-lead-on N xo }
+      ; on← = λ N xo _ → sw-on← N xo ; seat-runs = λ { _ _ _ _ _ () } ; lead-on = λ N xo _ → sw-lead-on N xo }
 
     module HS = JH.Base Os Ls Lc al lk swJ
 
@@ -335,6 +335,12 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
                        ; le xo xo′ st≡ y ly _ nc mk (inj₂ ins) zz bd cl → tt , sw-lane-kept le xo xo′ st≡ y ly nc mk ins zz bd cl } }
 
   -- The switch's core with its order facts, by the joiner's assembly.
+  -- Over abstract hangs, then applied: the concrete hangs passed straight
+  -- to `RestBy` exhaust the heap (`docs/agda-traps.md`).
+  switch-by : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
+            → JH.Base.Hangs Os Ls Lc al lk (SwitchTab.swJ Os Ls Lc al lk) → JR.Joined switchᶠ Sp
+  switch-by Os Ls Lc al lk H = JR.RestBy.joined Os Ls Lc al lk (SwitchTab.swJ Os Ls Lc al lk) H
+
   switch-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
                → JR.Joined switchᶠ Sp
-  switch-joined Os Ls Lc al lk = JR.RestBy.joined Os Ls Lc al lk (SwitchTab.swJ Os Ls Lc al lk) (SwitchTab.swH Os Ls Lc al lk)
+  switch-joined Os Ls Lc al lk = switch-by Os Ls Lc al lk (SwitchTab.swH Os Ls Lc al lk)

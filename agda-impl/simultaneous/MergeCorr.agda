@@ -229,6 +229,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         rt*-tab : ∀ N {q a l e′} (xo : oM N q (out a)) → RT* N xo l e′ → TR (ETab (RC′ N xo) N) l e′
         rt-of : ∀ N {q a k e k₀ e₀} (xo : oM N q (out a)) → RT N xo k e → TR (LaneRec.tab (RC′ N xo)) k₀ e₀ → RT N xo k₀ e₀
         rt*-of : ∀ N {q a k e l e′} (xo : oM N q (out a)) → RT N xo k e → TR (ETab (RC′ N xo) N) l e′ → RT* N xo l e′
+        rt-of* : ∀ N {q a l e′ k e} (xo : oM N q (out a)) → RT* N xo l e′ → TR (LaneRec.tab (RC′ N xo)) k e → RT N xo k e
         lns-unheld : ∀ N {k e} → TR (S N) k e → holder (Seats N) k ≡ nothing
         lns-mark-unheld : ∀ N {q a} → TR (S N) q (out a) → holder (Seats N) (q ⊕ [ ix 0 ]) ≡ nothing
         lns-end-above : ∀ N {k e} → TR (S N) k e → lastWith (λ R → endAt (LaneRec.tab R) (up k)) (Seats N) ≡ nothing
@@ -247,7 +248,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         hand*← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c} (xo : oM N q (out a)) → RT N xo c end → Hand* N (lφ (RC′ N xo) c) → Hand N c
         hand-not-src : ∀ N {q a c e} (xo : oM N q (out a)) → RT N xo c end → Hand N c → ¬ TR (S N) (c ⊕ [ ix 0 ]) e
         put-unhanded : ∀ N {q a k e l} (xo : oM N q (out a)) → RT N xo k e → lPut (RC′ N xo) k l → ¬ Hand* N l
-        seat-of : ∀ N {q a k e} (xo : oM N q (out a)) → RT N xo k e
+        seat-of : ∀ N {q a} (xo : oM N q (out a))
           → LaneRec.seat (RC′ N xo) ≡ q
           ⊎ Σ Pos λ q′ → Σ A λ a′ → Σ (oM N q′ (out a′)) λ xo′ → RT N xo′ (LaneRec.seat (RC′ N xo)) end × Hand N (LaneRec.seat (RC′ N xo))
         hand-unheld : ∀ N {q a c} (xo : oM N q (out a)) → RT N xo c end → Hand N c → holder (Seats N) (c ⊕ [ ix 0 ]) ≡ nothing
@@ -301,7 +302,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
                  → ¬ Off N q k → lPut (RC′ N xo) k l → ¬ Off* N (val* N q) l
           on← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e m} (xo : oM N q (out a)) → Runs N q → RT N xo k e → RS N xo ≺ k → Unpinned e → ¬ RL (RC′ N xo) k
               → lφ (RC′ N xo) k ≼ m → ¬ Off* N (val* N q) m → ¬ Off N q k
-          seat-runs : ∀ N {q a q′ a′ k e} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → RT N xo k e → Runs N q
+          seat-runs : ∀ N {q a q′ a′} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → Runs N q
                     → RT N xo′ (LaneRec.seat (RC′ N xo)) end → Hand N (LaneRec.seat (RC′ N xo)) → Runs N q′ × ¬ Off N q′ (LaneRec.seat (RC′ N xo))
           lead-on : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e m} (xo : oM N q (out a)) → Runs N q → RT N xo k e → RS N xo ≺ k → Unpinned e → ¬ RL (RC′ N xo) k
                   → Corr.Leads (lane-corr (RC′ N xo) ⦃ LaneRec.ok (RC′ N xo) ⦄) k → instantOf (lφ (RC′ N xo) k) ≡ instantOf m → ¬ Off* N (val* N q) m
@@ -603,12 +604,12 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
           -- The row a lane's seat shows first: its value's marker, or the
           -- hand-off past the end it waited on.
-          seat-row : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e} (xo : oM N q (out a)) → Runs N q → RT N xo k e → MRow N (LaneRec.seat (RC′ N xo) ⊕ [ ix 0 ])
-          seat-row N {q} xo r y with seat-of N xo y
+          seat-row : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → Runs N q → MRow N (LaneRec.seat (RC′ N xo) ⊕ [ ix 0 ])
+          seat-row N {q} xo r with seat-of N xo
           ... | inj₁ eq = subst (λ z → MRow N (z ⊕ [ ix 0 ])) (sym eq) (mark-row N xo)
           ... | inj₂ (q′ , a′ , xo′ , y′ , h) =
             hand-row N xo′ (proj₁ sr) y′ (lane-past N xo′ y′) (proj₂ sr) h
-            where sr = seat-runs N xo xo′ y r y′ h
+            where sr = seat-runs N xo xo′ r y′ h
 
           -- A lane row homed by its lane: at its subscription's instant, by
           -- its seat's row; or by an earlier row of the lane, past its end
@@ -616,7 +617,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
           homed-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e} (xo : oM N q (out a)) → Runs N q → RT N xo k e → RS N xo ≺ k → ¬ Off N q k
                      → Corr.Homed (lane-corr (RC′ N xo) ⦃ LaneRec.ok (RC′ N xo) ⦄) k → MHomed N k
           homed-lane N {q} {k = k} xo r y lt nc (inj₁ ie) =
-            homed-at N (seat-row N xo r y) (≺-trans {st₀ ⊕ [ ix 0 ]} {st₀ ⊕ [ ix 1 ]} {k} (ticks st₀ 0) lt)
+            homed-at N (seat-row N xo r) (≺-trans {st₀ ⊕ [ ix 0 ]} {st₀ ⊕ [ ix 1 ]} {k} (ticks st₀ 0) lt)
               (trans (inst-⊕ st₀ [ ix 0 ]) (trans (sym (inst-⊕ st₀ [ ix 1 ])) (sym ie)))
             where st₀ = LaneRec.seat (RC′ N xo)
           homed-lane N {k = k} xo r y lt nc (inj₂ (k₀ , end , y₀ , un₀ , nl₀ , im₀ , lt₀ , ie)) =
@@ -803,6 +804,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       ; rt*-tab = λ N xo y → y
       ; rt-of = λ N xo _ y → y
       ; rt*-of = λ N xo _ y → y
+      ; rt-of* = λ N xo _ y → y
       ; lns-unheld = merge-unheld
       ; lns-mark-unheld = merge-mark-unheld
       ; lns-end-above = merge-end-above
@@ -819,7 +821,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       ; hand*← = λ N xo y ()
       ; hand-not-src = λ N xo y ()
       ; put-unhanded = λ N xo y pu ()
-      ; seat-of = λ N xo y → inj₁ refl
+      ; seat-of = λ N xo → inj₁ refl
       ; hand-unheld = λ N xo y ()
       ; hand-above = λ N xo y ()
       }
@@ -838,7 +840,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       ; done*? = λ N c → done-dec (λ _ → ⊤) (λ _ → ⊥) (λ _ → yes tt) (λ _ → no (λ ())) (listC (3 + N) n eachS (ρ*c N) c₁) (λ a q → listC (3 + N) n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) (ρ*c N) q) c
       ; runs→ = λ _ _ _ → tt ; runs← = λ _ _ _ → tt ; off-up = λ { _ () } ; left-on = λ _ _ _ _ _ → inj₁ (λ ())
       ; left-on* = λ _ _ _ _ _ → inj₁ (λ ()) ; left-pin* = λ { _ _ _ _ _ _ _ _ () } ; img-on = λ { _ _ _ _ _ _ _ _ () } ; put-on = λ { _ _ _ _ _ _ _ () } ; on← = λ { _ _ _ _ _ _ _ _ _ () }
-      ; seat-runs = λ { _ _ _ _ _ _ () } ; lead-on = λ _ _ _ _ _ _ _ _ _ _ → inj₁ (λ ()) }
+      ; seat-runs = λ { _ _ _ _ _ () } ; lead-on = λ _ _ _ _ _ _ _ _ _ _ → inj₁ (λ ()) }
 
   -- THE MERGE'S CORRESPONDENCE, ITS PARTS.
   module Over {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) where

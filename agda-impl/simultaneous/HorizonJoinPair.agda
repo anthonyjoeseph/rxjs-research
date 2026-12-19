@@ -1,7 +1,8 @@
 {-# OPTIONS --guardedness #-}
 
 -- A JOIN OVER CORRESPONDING PARTS CORRESPONDS: flatMap's merge, switch and
--- exhaust, a lane per outer value, none begun and none handed off.
+-- exhaust and bounded merge, a lane per outer value, none begun, an end
+-- handing its place on where `Hand` holds.
 --
 -- A join's boundaries are `simultaneous.HorizonJoin`'s.
 --
@@ -36,6 +37,8 @@ open import simultaneous.HorizonJoin using (module JoinBd)
 module JoinPair {A B X Y : Set}
   (Lane : Pos → A → EmissionSet B) (o : EmissionSet A) (Over Runs : Pos → Set) (Cut : Pos → Pos → Set)
   (Lane* : Pos → X → EmissionSet Y) (o* : EmissionSet X) (Over* Runs* : Pos → Set) (Cut* : Pos → Pos → Set)
+  -- the ends that hand a lane's place on, on each side
+  (Hand Hand* : Pos → Set)
   (Bdo : Pos → Tag → Set) (BdL : Pos → A → Pos → Tag → Set)
   (Bdo* : Pos → Tag → Set) (BdL* : Pos → X → Pos → Tag → Set)
   -- the environment, and each part's map, late rows and placements
@@ -44,8 +47,8 @@ module JoinPair {A B X Y : Set}
   (Lo Lj : Pos → Set) (Ll : Pos → A → Pos → Set)
   (Po Pj : Pos → Pos → Set) (PL : Pos → A → Pos → Pos → Set)
   where
-  module J  = Joining Lane o (λ _ _ → ⊥) Over Runs Cut (λ _ → ⊥)
-  module J* = Joining Lane* o* (λ _ _ → ⊥) Over* Runs* Cut* (λ _ → ⊥)
+  module J  = Joining Lane o (λ _ _ → ⊥) Over Runs Cut Hand
+  module J* = Joining Lane* o* (λ _ _ → ⊥) Over* Runs* Cut* Hand*
 
   JBd : Pos → Tag → Set
   JBd = JoinBd.JBd o Runs Cut Bdo BdL
@@ -110,6 +113,10 @@ module JoinPair {A B X Y : Set}
     (put-split : ∀ {k e l} → J.JoinT k e → Pj k l
                → (Σ (Ev A) λ e′ → o k e′ × Po k l) ⊎ (Σ Pos λ q → Σ A λ a → Σ (Ev B) λ e′ → o q (out a) × Lane q a k e′ × PL q a k l))
     (img-val : ∀ {q a} → o q (out a) → Σ (Ev Y) (J*.JoinT (φj (q ⊕ [ ix 0 ]))))
+    -- a hand-off's row under its lane's end, imaged under the end's image
+    (φj-hand : ∀ {q a c} → o q (out a) → Lane q a c end → Hand c → φj (c ⊕ [ ix 0 ]) ≡ φL q a c ⊕ [ ix 0 ])
+    (img-hand : ∀ {q a c} → o q (out a) → Lane q a c end → Hand c → Σ (Ev Y) (J*.JoinT (φj (c ⊕ [ ix 0 ]))))
+    (nl-hand : ∀ {q a c} → o q (out a) → Lane q a c end → Hand c → ¬ Ll q a c)
     -- no join row lies over a part's boundary, or a connect one waits on
     (gap-o  : ∀ {b g y e} → Bdo b g → J.JoinT y e → ¬ y ⊑ b)
     (gap-o* : ∀ {b g y e} → Bdo* b g → J*.JoinT y e → ¬ y ⊑ b)
@@ -168,7 +175,10 @@ module JoinPair {A B X Y : Set}
       retarget {k} {z} {z*} (φj-lane x y) (bl x (end , y , _ , λ l → nl (late-lane x y l)))
     lift {z} {z*} bo bl ng ng* {k} (inj₁ (_ , Joining.lpass x _ y _ _ _ , _ , nl)) =
       retarget {k} {z} {z*} (φj-lane x y) (bl x (end , y , _ , λ l → nl (late-lane x y l)))
-    lift bo bl ng ng* (inj₁ (_ , Joining.hand _ _ _ _ () , _ , _))
+    lift {z} {z*} bo bl ng ng* (inj₁ (_ , y@(Joining.hand {c = c} x _ yl _ h) , _ , _)) =
+      retarget {c ⊕ [ ix 0 ]} {z} {z*} (φj-hand x yl h)
+        (first-child {c} {φL _ _ c} {z} {z*} (bl x (end , yl , _ , nl-hand x yl h)) (ng y)
+          (subst (λ w → ¬ w ⊑ z*) (φj-hand x yl h) (ng* (proj₂ (img-hand x yl h)))))
     lift bo bl ng ng* (inj₁ (_ , Joining.left _ _ _ _ _ , () , _))
     lift bo bl ng ng* (inj₁ (_ , Joining.run () _ , _ , _))
     lift bo bl ng ng* (inj₁ (_ , Joining.rend () _ _ , _ , _))

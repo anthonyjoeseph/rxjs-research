@@ -45,7 +45,8 @@ open import simultaneous.TableEnv using (LinkedOn; lv-of; AlignedAt; alignedAt-r
   RestAt; Out; _⊕ˡ_; rel-twin; rel-pre; ord-back; apart-ext; Lvl; lvl-sub; pl-sub; alike; cut;
   cut-put; ⊑-⊕ˡ; fair-to; fair-ord; ord-down; ahead-up; twin-ext; linked-l*; linked-r*)
 open import simultaneous.LaneEndSched using (readerR; laneX)
-open import simultaneous.JoinHang using (module JoinHang; sib-apart; lt-up; ⊕ˡ-++; cons-of)
+open import simultaneous.JoinHang using (module JoinHang; sib-apart; lt-up; cons-of)
+open import simultaneous.MergeParts using (⊕ˡ-++)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.MergeCorr using (dec; skip-out)
 
