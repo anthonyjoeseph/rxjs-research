@@ -15,7 +15,7 @@
 module simultaneous.TableJoin where
 
 open import Data.Bool using (T)
-open import Data.List using (List; [])
+open import Data.List using (List)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)
@@ -65,9 +65,6 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  module TS = Switching n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  module TX = Exhausting n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  module CS = ConcatSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
   ----------------------------------------------------------------------
   -- The cut programs
@@ -100,23 +97,27 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       P′ = Pd (mergeᶠ (just k))
       Q′ = λ N → listC (3 + N) n (core (mergeᶠ (just k))) (ρ*c N) c₁
 
-      module CSk = CS.Seat Os Ls Lc al lk k
-      open CSk using (one; recs) public
+      one = ConcatSeat.Seat.one n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
+      recs = ConcatSeat.Seat.recs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
 
       entriesAt : ∀ N → List (ℕ × Pos × A × List (Pos × Tb.Listed B))
-      entriesAt = CS.entriesAt k
+      entriesAt = ConcatSeat.entriesAt n f s ρ uρ ρι ρ* uρ* env p p* ad ad* k
 
-      open Tabs (mergeᶠ (just k)) (λ N → recs N (entriesAt N) [])
+      φ′ = ConcatSeat.Seat.CJ.φ′ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
+      Put′ = ConcatSeat.Seat.CJ.Put′ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
+      Late′ = ConcatSeat.Seat.CJ.Late′ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
+      bk′ = ConcatSeat.Seat.CJ.bk′ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
+      pb-few′ = ConcatSeat.Seat.CJ.pb-few′ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
 
       -- The bounded merge's correspondence and parts, by its seating.
       cc-corr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr p c₁ (φ′ N) (Put′ N) (Late′ N) (TR (P′ N)) (TR (Q′ N))
-      cc-corr = CSk.cc-corr
+      cc-corr = ConcatSeat.Seat.cc-corr n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
 
       cc-in-bk : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k e → Unpinned e → ¬ Late′ N k → k ∈ bk′ N (φ′ N k)
-      cc-in-bk = CSk.SP.mg-in-bk
+      cc-in-bk = ConcatSeat.Seat.SP.mg-in-bk n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
 
       cc-after-φ : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k e → Unpinned e → ¬ Late′ N k → c₁ ≼ φ′ N k
-      cc-after-φ = CSk.SP.mg-after-φ
+      cc-after-φ = ConcatSeat.Seat.SP.mg-after-φ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
 
       postulate
         cc-bcorr    : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (jbd (mergeᶠ (just k)) N) (jbd* (mergeᶠ (just k)) N)
@@ -171,8 +172,8 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   flat-joined : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) → Joined op Sp
   flat-joined (mergeᶠ nothing)  = MergeTab.merge-joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
   flat-joined (mergeᶠ (just k)) Os Ls Lc al lk = record { rel = Joins.ConcatTab.cc-rel Os Ls Lc al lk k ; rest = Joins.ConcatTab.cc-order Os Ls Lc al lk k ; bd-same = same-bd }
-  flat-joined switchᶠ           = TS.switch-joined
-  flat-joined exhaustᶠ          = TX.exhaust-joined
+  flat-joined switchᶠ           = Switching.switch-joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+  flat-joined exhaustᶠ          = Exhausting.exhaust-joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
   flat-core : ∀ op → Core op
   flat-core op Os Ls Lc al lk = JoinRest.Joined.rel (flat-joined op Os Ls Lc al lk)

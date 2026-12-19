@@ -296,6 +296,18 @@ The cost is `DeadCode.DeadCodeReachable` (`--profile=internal`), billed to no de
 so `--profile=definitions` shows only "Miscellaneous". Not the copies' export: dropping
 `public` changed nothing. `--save-metas`: no help. Measured: MergeCorr 687 s → 82 s.
 
+Few arguments do not save a BIG module: an application copies every definition in it,
+nested applications included, so applying a joiner's whole table module to read one name
+exhausted the heap.
+```agda
+module TS = Switching n f s ρ … ad ad*                 -- 13 min, then heap exhausted
+flat-joined switchᶠ = TS.switch-joined
+```
+```agda
+flat-joined switchᶠ = Switching.switch-joined n f s ρ … ad ad*   -- no copy; module 30 s
+```
+Reach a member as `M.x args`; apply `M` only where most of it is used.
+
 ### An unsigned `where` tuple guesses its Σ family
 
 ```agda
