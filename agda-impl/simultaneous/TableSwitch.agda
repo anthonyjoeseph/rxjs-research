@@ -76,7 +76,7 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       sw-done?  : ∀ N c → Dec (SJ.J.Done N c)
       sw-done*? : ∀ N c → Dec (SJ*.J.Done N c)
       sw-off-inside  : ∀ N {q a k r} → B.oM N q (out a) → B.LM a (q ⊕ [ ix 1 ]) N k (pin r) → T (inside r k) → ¬ SOff N q r → ¬ SOff N q k
-      sw-off*-inside : ∀ N {q* a* m r} → B.oM* N q* (out a*) → B.LM* a* (q* ⊕ [ ix 1 ]) N m (pin r) → T (inside r m) → ¬ SOff* N q* r → ¬ SOff* N q* m
+      sw-off*-inside : ∀ N {q* a* m r} → B.oM* N q* (out a*) → B.LnM* N q* a* m (pin r) → T (inside r m) → ¬ SOff* N q* r → ¬ SOff* N q* m
       sw-img-on  : ∀ N {q a k e} (xo : B.oM N q (out a)) → B.LM a (q ⊕ [ ix 1 ]) N k e → (q ⊕ [ ix 1 ]) ≺ k
                  → ¬ SOff N q k → ¬ SOff* N (B.val* N q) (B.lφ (B.RC N xo) k)
       sw-put-on  : ∀ N {q a k e l} (xo : B.oM N q (out a)) → B.LM a (q ⊕ [ ix 1 ]) N k e → (q ⊕ [ ix 1 ]) ≺ k
