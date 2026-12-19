@@ -103,9 +103,9 @@ module SpinTab {A : Set} (p p* : Pos) where
       mono′ x x′ _ _ lt with sp→ x | sp→ x′
       ... | i , _ , refl , _ | j , _ , refl , _ = subst₂ _≺_ (sym (φ-ix {N} i)) (sym (φ-ix {N} j)) (ix-asc p* (ix-back p lt))
 
-  rel′ : Rel P Q p p*
+  rel′ : ∀ {Sp} → Rel Sp P Q p p*
   rel′ = record
-    { φ = φ′ ; Put = Put′ ; Late = λ _ _ → ⊥ ; corr = corr′
+    { φ = φ′ ; Put = Put′ ; Late = λ _ _ → ⊥ ; corr = λ N → corr′ N
     ; bk = λ _ l → [ p ⊕ [ lastL l ] ]
     ; in-bk = λ x un _ → in-bk′ x un
     ; pb-few = λ _ _ → [] , λ ()
@@ -156,5 +156,5 @@ module SpinTab {A : Set} (p p* : Pos) where
       after′ {q = q} x with sp→ x
       ... | i , _ , refl , _ = ≺→≼ {q} {q ⊕ [ ix i ]} (≺-ext q [])
 
-spin-tab : ∀ {A} p p* → Rel {A} (λ N → just (spinRows (3 + N) p ⊣ false)) (λ N → just (spinRows (3 + N) p* ⊣ false)) p p*
+spin-tab : ∀ {A} p p* {Sp} → Rel {A} Sp (λ N → just (spinRows (3 + N) p ⊣ false)) (λ N → just (spinRows (3 + N) p* ⊣ false)) p p*
 spin-tab p p* = SpinTab.rel′ p p*

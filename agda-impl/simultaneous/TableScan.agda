@@ -38,7 +38,7 @@ open import simultaneous.InstEmit using (valuesOf; instEmit; value; mark)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown; Live)
-open import simultaneous.TableCorr using (Corr; Rel; module Rel; module Across; Steady; keys; in-keys)
+open import simultaneous.TableCorr using (Corr; Rel; module Rel; module Across; Steady; OkAt; keys; in-keys)
 open import simultaneous.TableKit using (TR; M; ev; ends; m-back; m-val; m-ee; got-bind)
 open import simultaneous.TableMap using (Mapped; tr-map→; tr-map←; func-map; flat-map; pin-in-map; tr-pin←; map-bounded)
 open import simultaneous.TableTake using (ex-just)
@@ -218,7 +218,7 @@ private
 -- The record, scanned
 
 module ScanTab {A B : Set} (f : B → A → B) (z : B)
-  {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {s s* : Pos} (R : Rel P Q s s*)
+  {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {s s* : Pos} {Sp} (R : Rel Sp P Q s s*)
   (uP : ∀ N → Whole (P N)) (uQ : ∀ N → Whole (Q N)) where
 
   module R = Rel R
@@ -249,7 +249,7 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
   sc-bounded* = map-bounded proj₂ S* (scan-bounded (scanIE f) z* Q uQ R.bounded*)
 
   -- One cut.
-  module At (N : ℕ) where
+  module At (N : ℕ) ⦃ _ : OkAt Sp N ⦄ where
     t : EmissionSet A
     t = TR (P N)
 
@@ -530,22 +530,22 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
       ; inst = λ x x′ un un′ nl nl′ → let (_ , x₀ , u₀) = back-row x un ; (_ , x₁ , u₁) = back-row x′ un′ in C.inst x₀ x₁ u₀ u₁ nl nl′
       ; home = λ x un nl → let (_ , x₀ , u₀) = back-row x un in C.home x₀ u₀ nl }
 
-  rel′ : Rel P′ Q′ s s*
+  rel′ : Rel Sp P′ Q′ s s*
   rel′ = record
-    { φ = R.φ ; Put = R.Put ; Late = R.Late ; corr = At.corr′
+    { φ = R.φ ; Put = R.Put ; Late = R.Late ; corr = λ N → At.corr′ N
     ; bk = R.bk
     ; in-bk = λ {N} x un nl → let (_ , x₀ , u₀) = At.back-row N x un in R.in-bk x₀ u₀ nl
     ; pb-few = R.pb-few
     ; func = λ {N} x x′ → func-sc f z R.func (tr-scan→ f z (P N) x) (tr-scan→ f z (P N) x′)
     ; func* = λ {N} → func-map proj₂ (S* N) λ x x′ → func-sc (scanIE f) z* R.func* (tr-scan→ (scanIE f) z* (Q N) x) (tr-scan→ (scanIE f) z* (Q N) x′)
     ; flat = λ {N} x x′ → R.flat (proj₂ (row-of f z (tr-scan→ f z (P N) x))) (proj₂ (row-of f z (tr-scan→ f z (P N) x′)))
-    ; flat* = λ {N} → flat-map proj₂ (S* N) λ x x′ → R.flat* (proj₂ (At.row-of* N (tr-scan→ (scanIE f) z* (Q N) x))) (proj₂ (At.row-of* N (tr-scan→ (scanIE f) z* (Q N) x′)))
+    ; flat* = λ {N} → flat-map proj₂ (S* N) λ x x′ → R.flat* (proj₂ (row-of (scanIE f) z* (tr-scan→ (scanIE f) z* (Q N) x))) (proj₂ (row-of (scanIE f) z* (tr-scan→ (scanIE f) z* (Q N) x′)))
     ; pin-in = λ {N} x → pin-sc (tr-scan→ f z (P N) x) R.pin-in
     ; pin-in* = λ {N} → pin-in-map proj₂ (S* N) λ x → pin-sc (tr-scan→ (scanIE f) z* (Q N) x) R.pin-in*
     ; got = λ N → got-bind (scanRows f z) (R.got N)
     ; got* = λ N → got-bind (Tb.mapRows proj₂) (got-bind (scanRows (scanIE f) z*) (R.got* N))
     ; after = λ {N} x → R.after (proj₂ (row-of f z (tr-scan→ f z (P N) x)))
-    ; after* = λ {N} y → R.after* (proj₂ (At.row-of* N (proj₁ (proj₂ (q′→ {N} y)))))
+    ; after* = λ {N} y → R.after* (proj₂ (row-of (scanIE f) z* (proj₁ (proj₂ (q′→ {N} y)))))
     ; after-φ = λ {N} x un nl → let (_ , x₀ , u₀) = At.back-row N x un in R.after-φ x₀ u₀ nl
     ; pin-after* = λ {N} y → R.pin-after* (sc-pin (tr-scan→ (scanIE f) z* (Q N) (tr-pin← proj₂ (S* N) y)))
     ; Bd = R.Bd ; Bd* = R.Bd* ; bounded = sc-bounded ; bounded* = sc-bounded*
@@ -560,7 +560,7 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
       ; put = λ {N} {N′} le x x′ pl cl* → Steady.put R.steady le (proj₂ (row-of f z (tr-scan→ f z (P N) x))) (proj₂ (row-of f z (tr-scan→ f z (P N′) x′))) pl cl* }
     ; skip-off* = skip-off*′ }
     where
-      skip-off*′ : ∀ {N k l b t} → TR (P′ N) k skip → ¬ R.Late N k → R.Put N k l → R.Bd* N b t → ¬ R.φ N k ⊑ b
+      skip-off*′ : ∀ {N k l b t} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k skip → ¬ R.Late N k → R.Put N k l → R.Bd* N b t → ¬ R.φ N k ⊑ b
       skip-off*′ {N} x with tr-scan→ f z (P N) x
       ... | sstep xs = R.skip-off* xs
 
@@ -570,7 +570,7 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
       pin-sc : ∀ {X C : Set} {g : C → X → C} {c : C} {t : EmissionSet X} {l r} → ScanT g c t l (pin r) → (∀ {l r} → t l (pin r) → T (inside r l)) → T (inside r l)
       pin-sc (spin x) pi = pi x
 
-scan-tab : ∀ {A B} (f : B → A → B) (z : B) {P Q s s*} → Rel P Q s s* → (∀ N → Whole (P N)) → (∀ N → Whole (Q N))
-         → Rel (λ N → bind (P N) λ l → just (scanRows f z l))
+scan-tab : ∀ {A B} (f : B → A → B) (z : B) {P Q s s* Sp} → Rel Sp P Q s s* → (∀ N → Whole (P N)) → (∀ N → Whole (Q N))
+         → Rel Sp (λ N → bind (P N) λ l → just (scanRows f z l))
                (λ N → bind (bind (Q N) λ l → just (scanRows (scanIE f) (z , marked begin) l)) λ l → just (Tb.mapRows proj₂ l)) s s*
 scan-tab f z R uP uQ = ScanTab.rel′ f z R uP uQ

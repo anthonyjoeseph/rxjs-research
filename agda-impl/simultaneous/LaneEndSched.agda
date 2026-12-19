@@ -179,11 +179,11 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
   ρ₀ : DenEnv Θ
   ρ₀ = den D N
 
-  h₁ = listHot n (empty {A = ⊤}) u D c ac
+  h₁ = listHot false n (empty {A = ⊤}) u D c ac
   D₁ = den-cons h₁
 
   a₁ : Admits D₁ (c ⊕ [ ix 0 ])
-  a₁ = admits-body n (empty {A = ⊤}) u D c ac
+  a₁ = admits-body false n (empty {A = ⊤}) u D c ac
 
   trig : ℕ → Tb.Listed ⊤
   trig N′ = hotOf (proj₁ (listC-ok (3 + N′) n (empty {A = ⊤}) (u N′) L₁))
@@ -660,11 +660,11 @@ module Ending {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.m
 
   open Share n (x lanePart) refl u D L aL N public hiding (K; ρ₀; Sh)
 
-  h₂ = listHot n (Sh lanePart) {ℓ₁} u₁ D₁ B₀ a₁
+  h₂ = listHot false n (Sh lanePart) {ℓ₁} u₁ D₁ B₀ a₁
   D₂ = den-cons h₂
 
   a₂ : Admits D₂ Bc
-  a₂ = admits-body n (Sh lanePart) {ℓ₁} u₁ D₁ B₀ a₁
+  a₂ = admits-body false n (Sh lanePart) {ℓ₁} u₁ D₁ B₀ a₁
 
   ℓ₂ : ℕ → All Tb.Listed (IE B ∷ ⊤ ∷ Θ)
   ℓ₂ N′ = hotOf (proj₁ (listC-ok (3 + N′) n (Sh lanePart) {ℓ₁ N′} (u₁ N′) S)) ∷ ℓ₁ N′

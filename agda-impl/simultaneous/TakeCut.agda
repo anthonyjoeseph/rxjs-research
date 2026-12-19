@@ -46,15 +46,14 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 inst-⊕ : ∀ x ys → instantOf (x ⊕ ys) ≡ instantOf x
 inst-⊕ (_ ∙ _) _ = refl
 
-module TakeCut {A : Set} (incl : Bool) (keep : A → Bool) {s s* : Pos} {φ : Pos → Pos} {Put : Pos → Pos → Set} {Late : Pos → Set}
-  {t : EmissionSet A} {u : EmissionSet (IE A)} (C : Corr s s* φ Put Late t u) (R : Run t) (R* : Run u)
+-- ONE CUT'S TAKES, apart from how their runs correspond.
+module TakeCut₀ {A : Set} (incl : Bool) (keep : A → Bool) {s : Pos} {Late : Pos → Set}
+  {t : EmissionSet A} {u : EmissionSet (IE A)} (R : Run t) (R* : Run u)
   (fin : ∀ q → Few t q) (fin* : ∀ q → Few u q)
   (dec : ∀ w → Dec (TakeWhile.Failed incl keep t w)) (dec* : ∀ w → Dec (TakeWhile.Failed incl (passes keep) u w))
-  (φ′ : Pos → Pos) (φ-old : ∀ {k e} → t k e → φ′ k ≡ φ k)
-  (φ-new : ∀ {y a l} → t y (out a) → T (not (keep a)) → Lab l → φ′ (y ⊕ [ l ]) ≡ φ y ⊕ [ l ])
+  (φ′ : Pos → Pos) {Put : Pos → Pos → Set}
   where
 
-  module C  = Corr C
   module Tp = Take incl keep
   module Te = Take incl (passes keep)
   module W  = TakeWhile incl keep t
@@ -63,6 +62,7 @@ module TakeCut {A : Set} (incl : Bool) (keep : A → Bool) {s s* : Pos} {φ : Po
   module O* = Te.One R*
 
   open W using (Failed)
+
 
   TT : EmissionSet A
   TT = W.TakeT
@@ -81,11 +81,6 @@ module TakeCut {A : Set} (incl : Bool) (keep : A → Bool) {s s* : Pos} {φ : Po
 
   Late′ : Pos → Set
   Late′ k = Σ (Ev A) (t k) × Late k
-
-  -- A value is never late.
-  nl-out : ∀ {k a} → t k (out a) → ¬ Late k
-  nl-out x lt with C.late-put lt x
-  ... | () , _
 
   nl-kept : ∀ {k e} → t k e → ¬ Late′ k → ¬ Late k
   nl-kept x nl lt = nl ((_ , x) , lt)
@@ -110,6 +105,53 @@ module TakeCut {A : Set} (incl : Bool) (keep : A → Bool) {s s* : Pos} {φ : Po
   fail-shown : ∀ {x} → T (not (passes keep x)) → Shown (One valuesOf) (out x)
   fail-shown {instEmit (value b) _} _ = b , refl
   fail-shown {instEmit (mark _) _} ()
+
+  ----------------------------------------------------------------------
+  -- Images and placements carried into the takes
+
+  Imaged′ : Pos → Ev A → Set
+  Imaged′ k e = Σ (Ev (IE A)) λ e′ → UU (φ′ k) e′ × M e e′
+
+  Homed′ : Pos → Set
+  Homed′ k = instantOf k ≡ instantOf s
+           ⊎ Σ Pos λ k₀ → Σ (Ev A) λ e₀ → TT k₀ e₀ × Unpinned e₀ × ¬ Late′ k₀ × Imaged′ k₀ e₀ × k₀ ≺ k × instantOf k₀ ≡ instantOf k
+
+  Leads′ : Pos → Set
+  Leads′ k = ∀ {k′ e′} → TT k′ e′ → Unpinned e′ → instantOf k′ ≡ instantOf k → k ≼ k′
+
+  Failing* : Pos → Set
+  Failing* y = Σ (IE A) λ x → u y (out x) × T (not (passes keep x))
+
+  -- A take's row a placement is made from: one no failure precedes, or
+  -- a pin the take keeps past its failure, whose connect none precedes.
+  Kept : Pos → Set
+  Kept k = ¬ Failed k ⊎ (Failed k × Σ Pos λ r → t k (pin r))
+
+  -- A late placement: the child's, or under the elaborated failing value
+  -- it was put on.
+  Put′ : Pos → Pos → Set
+  Put′ k l = Σ (Ev A) (TT k) × Kept k
+           × ((Put k l × Σ (Ev (IE A)) (u l)) ⊎ Σ Pos λ y → Put k y × Failing* y × l ≡ y ⊕ [ lab incl ])
+
+-- THE TAKE'S CORRESPONDENCE AT ONE CUT, over the structure above.
+module TakeCut {A : Set} (incl : Bool) (keep : A → Bool) {s s* : Pos} {φ : Pos → Pos} {Put : Pos → Pos → Set} {Late : Pos → Set}
+  {t : EmissionSet A} {u : EmissionSet (IE A)} (C : Corr s s* φ Put Late t u) (R : Run t) (R* : Run u)
+  (fin : ∀ q → Few t q) (fin* : ∀ q → Few u q)
+  (dec : ∀ w → Dec (TakeWhile.Failed incl keep t w)) (dec* : ∀ w → Dec (TakeWhile.Failed incl (passes keep) u w))
+  (φ′ : Pos → Pos) (φ-old : ∀ {k e} → t k e → φ′ k ≡ φ k)
+  (φ-new : ∀ {y a l} → t y (out a) → T (not (keep a)) → Lab l → φ′ (y ⊕ [ l ]) ≡ φ y ⊕ [ l ])
+  where
+
+  module C  = Corr C
+
+  open TakeCut₀ incl keep {s} {Late} {t} {u} R R* fin fin* dec dec* φ′ {Put} public
+  open W using (Failed)
+
+
+  -- A value is never late.
+  nl-out : ∀ {k a} → t k (out a) → ¬ Late k
+  nl-out x lt with C.late-put lt x
+  ... | () , _
 
   -- A plain value's image: a value read the same.
   img-out : ∀ {k a} → t k (out a) → Σ (IE A) λ x → u (φ k) (out x) × valuesOf x ≡ a ∷ []
@@ -163,33 +205,6 @@ module TakeCut {A : Set} (incl : Bool) (keep : A → Bool) {s s* : Pos} {φ : Po
   ... | inj₁ ko with ≼-split {k} {o} ko
   ...   | inj₁ lt   = lt
   ...   | inj₂ refl = ⊥-elim (T-not (nf x₀) nk)
-
-  ----------------------------------------------------------------------
-  -- Images and placements carried into the takes
-
-  Imaged′ : Pos → Ev A → Set
-  Imaged′ k e = Σ (Ev (IE A)) λ e′ → UU (φ′ k) e′ × M e e′
-
-  Homed′ : Pos → Set
-  Homed′ k = instantOf k ≡ instantOf s
-           ⊎ Σ Pos λ k₀ → Σ (Ev A) λ e₀ → TT k₀ e₀ × Unpinned e₀ × ¬ Late′ k₀ × Imaged′ k₀ e₀ × k₀ ≺ k × instantOf k₀ ≡ instantOf k
-
-  Leads′ : Pos → Set
-  Leads′ k = ∀ {k′ e′} → TT k′ e′ → Unpinned e′ → instantOf k′ ≡ instantOf k → k ≼ k′
-
-  Failing* : Pos → Set
-  Failing* y = Σ (IE A) λ x → u y (out x) × T (not (passes keep x))
-
-  -- A take's row a placement is made from: one no failure precedes, or
-  -- a pin the take keeps past its failure, whose connect none precedes.
-  Kept : Pos → Set
-  Kept k = ¬ Failed k ⊎ (Failed k × Σ Pos λ r → t k (pin r))
-
-  -- A late placement: the child's, or under the elaborated failing value
-  -- it was put on.
-  Put′ : Pos → Pos → Set
-  Put′ k l = Σ (Ev A) (TT k) × Kept k
-           × ((Put k l × Σ (Ev (IE A)) (u l)) ⊎ Σ Pos λ y → Put k y × Failing* y × l ≡ y ⊕ [ lab incl ])
 
   kept-img : ∀ {k e} → t k e → Unpinned e → ¬ Late k → ¬ Failed k → O.NoFail k → C.Imaged k e → Imaged′ k e
   kept-img {k} x un nl nF nf (e′ , y , m) =

@@ -122,8 +122,10 @@ module JoinPair {A B X Y : Set}
     (held-in-l  : ∀ {q a b r} → o q (out a) → BdL q a b (held r) → r ≺ b)
     (held-in-l* : ∀ {q a b r} → o* q (out a) → BdL* q a b (held r) → r ≺ b)
     -- a lane is cut alike, and stays cut
-    (cut→ : ∀ {q a z z*} → o q (out a) → IJ.Between z z* → ¬ Cut q z → ¬ Cut* (φo q) z*)
-    (cut← : ∀ {q a z z*} → o q (out a) → IJ.Between z z* → ¬ Cut* (φo q) z* → ¬ Cut q z)
+    (cut→ : ∀ {q a z z*} → o q (out a) → IJ.Between z z* → (∀ {y e} → J.JoinT y e → ¬ y ⊑ z) → (∀ {y e} → J*.JoinT y e → ¬ y ⊑ z*)
+          → ¬ Cut q z → ¬ Cut* (φo q) z*)
+    (cut← : ∀ {q a z z*} → o q (out a) → IJ.Between z z* → (∀ {y e} → J.JoinT y e → ¬ y ⊑ z) → (∀ {y e} → J*.JoinT y e → ¬ y ⊑ z*)
+          → ¬ Cut* (φo q) z* → ¬ Cut q z)
     (cut-up  : ∀ {q k k′} → Cut q k → k ≺ k′ → Cut q k′)
     (cut-up* : ∀ {q k k′} → Cut* q k → k ≺ k′ → Cut* q k′)
     -- each part's rows cut the other parts' marks alike
@@ -234,53 +236,57 @@ module JoinPair {A B X Y : Set}
       putJ← (λ { (inj₁ p) → lane-outer-put← x x* m m* pa xl p ; (inj₂ p) → pa (inj₂ p) })
             (lanes-at-put← x (λ p → pa (inj₁ p)) (lane-lane-put← x x* m m* pa xl))
 
-    tagO→ : ∀ {b b* g g*} → Bdo b g → Bdo* b* g* → IO.TagToX Xo g g* → IJ.TagTo g g*
-    tagO→ _  _   IO.plain-free         = IJ.plain-free
-    tagO→ bd bd* (IO.both-held btw xo) = IJ.both-held (liftO (mark-q bd) (mark-q bd*) btw xo (held-o bd) (held-o* bd*))
+    -- THE PAIR, its pairs cutting alike whatever each part's pairs carry
+    -- to (`xO`, `xL`).
+    module CX {ℓ} (JX : Pos → Pos → Set ℓ) (xO : ∀ {z z*} → Xo z z* → JX z z*)
+              (xL : ∀ {q a z z*} → o q (out a) → XL q a z z* → JX z z*) where
+     tagO→ : ∀ {b b* g g*} → Bdo b g → Bdo* b* g* → IO.TagToX Xo g g* → IJ.TagToX JX g g*
+     tagO→ _  _   IO.plain-free         = IJ.plain-free
+     tagO→ bd bd* (IO.both-held btw xo) = IJ.both-held (liftO (mark-q bd) (mark-q bd*) btw xo (held-o bd) (held-o* bd*)) (xO xo)
 
-    tagO← : ∀ {b b* g g*} → Bdo b g → Bdo* b* g* → IO.TagFromX Xo g g* → IJ.TagFrom g g*
-    tagO← _  _   IO.elab-free          = IJ.elab-free
-    tagO← bd bd* (IO.both-held btw xo) = IJ.both-held (liftO (mark-q bd) (mark-q bd*) btw xo (held-o bd) (held-o* bd*))
+     tagO← : ∀ {b b* g g*} → Bdo b g → Bdo* b* g* → IO.TagFromX Xo g g* → IJ.TagFromX JX g g*
+     tagO← _  _   IO.elab-free          = IJ.elab-free
+     tagO← bd bd* (IO.both-held btw xo) = IJ.both-held (liftO (mark-q bd) (mark-q bd*) btw xo (held-o bd) (held-o* bd*)) (xO xo)
 
-    to : ∀ {b g} → JBd b g → Σ Pos λ b* → Σ Tag λ g* → JBd* b* g* × IJ.Between b b* × IJ.PutAfter b b* × IJ.TagTo g g*
-    to (outerB bd) with toO bd
-    ... | b* , g* , bd* , btw , pa , xo , tt =
-      b* , g* , outerB bd* , liftO (mark bd) (mark bd*) btw xo (gap-o bd) (gap-o* bd*)
-      , putJ← pa (outer-lane-put← (mark bd) (mark bd*) pa xo) , tagO→ bd bd* tt
-    to (laneB {q} {a} {b} x rn bd nc) with val→ x
-    ... | a* , x* with Inter.BCorrX.to (CL x x*) bd
-    ...   | b* , free , bd* , btw , pa , xl , _ =
-      b* , free , laneB x* (runs→ x rn) bd* (cut→ x jb nc) , jb , putL← x x* (mark bd) (mark bd*) pa xl , IJ.plain-free
-      where jb = liftL x x* (mark bd) (mark bd*) btw xl (gap-l x bd) (gap-l* x* bd*)
-    ...   | b* , held r* , bd* , btw , pa , xl , _ =
-      b* , held r* , laneH x* (runs→ x rn) bd* (λ c → cut→ x jb nc (cut-up* c (held-in-l* x* bd*))) , jb , putL← x x* (mark bd) (mark bd*) pa xl , IJ.plain-free
-      where jb = liftL x x* (mark bd) (mark bd*) btw xl (gap-l x bd) (gap-l* x* bd*)
-    to (laneH {q} {a} {b} {r} x rn bd nc) with val→ x
-    ... | a* , x* with Inter.BCorrX.to (CL x x*) bd
-    ...   | b* , _ , bd* , btw , pa , xl , IL.both-held {q* = r*} btwr xr =
-      b* , held r* , laneH x* (runs→ x rn) bd* (cut→ x jr nc)
-      , liftL x x* (mark bd) (mark bd*) btw xl (gap-l x bd) (gap-l* x* bd*) , putL← x x* (mark bd) (mark bd*) pa xl , IJ.both-held jr
-      where jr = liftL x x* (mark-q bd) (mark-q bd*) btwr xr (held-l x bd) (held-l* x* bd*)
+     to : ∀ {b g} → JBd b g → Σ Pos λ b* → Σ Tag λ g* → JBd* b* g* × IJ.Between b b* × IJ.PutAfter b b* × JX b b* × IJ.TagToX JX g g*
+     to (outerB bd) with toO bd
+     ... | b* , g* , bd* , btw , pa , xo , tt =
+       b* , g* , outerB bd* , liftO (mark bd) (mark bd*) btw xo (gap-o bd) (gap-o* bd*)
+       , putJ← pa (outer-lane-put← (mark bd) (mark bd*) pa xo) , xO xo , tagO→ bd bd* tt
+     to (laneB {q} {a} {b} x rn bd nc) with val→ x
+     ... | a* , x* with Inter.BCorrX.to (CL x x*) bd
+     ...   | b* , free , bd* , btw , pa , xl , _ =
+       b* , free , laneB x* (runs→ x rn) bd* (cut→ x jb (gap-l x bd) (gap-l* x* bd*) nc) , jb , putL← x x* (mark bd) (mark bd*) pa xl , xL x xl , IJ.plain-free
+       where jb = liftL x x* (mark bd) (mark bd*) btw xl (gap-l x bd) (gap-l* x* bd*)
+     ...   | b* , held r* , bd* , btw , pa , xl , _ =
+       b* , held r* , laneH x* (runs→ x rn) bd* (λ c → cut→ x jb (gap-l x bd) (gap-l* x* bd*) nc (cut-up* c (held-in-l* x* bd*))) , jb , putL← x x* (mark bd) (mark bd*) pa xl , xL x xl , IJ.plain-free
+       where jb = liftL x x* (mark bd) (mark bd*) btw xl (gap-l x bd) (gap-l* x* bd*)
+     to (laneH {q} {a} {b} {r} x rn bd nc) with val→ x
+     ... | a* , x* with Inter.BCorrX.to (CL x x*) bd
+     ...   | b* , _ , bd* , btw , pa , xl , IL.both-held {q* = r*} btwr xr =
+       b* , held r* , laneH x* (runs→ x rn) bd* (cut→ x jr (held-l x bd) (held-l* x* bd*) nc)
+       , liftL x x* (mark bd) (mark bd*) btw xl (gap-l x bd) (gap-l* x* bd*) , putL← x x* (mark bd) (mark bd*) pa xl , xL x xl , IJ.both-held jr (xL x xr)
+       where jr = liftL x x* (mark-q bd) (mark-q bd*) btwr xr (held-l x bd) (held-l* x* bd*)
 
-    from : ∀ {b* g*} → JBd* b* g* → Σ Pos λ b → Σ Tag λ g → JBd b g × IJ.Between b b* × IJ.PutBefore b b* × IJ.TagFrom g g*
-    from (outerB bd*) with fromO bd*
-    ... | b , g , bd , btw , pb , xo , tf =
-      b , g , outerB bd , liftO (mark bd) (mark bd*) btw xo (gap-o bd) (gap-o* bd*)
-      , putJ pb (outer-lane-put (mark bd) (mark bd*) pb xo) , tagO← bd bd* tf
-    from (laneB {a = a*} x* rn* bd* nc*) with val← x*
-    ... | q , a , x , refl with Inter.BCorrX.from (CL x x*) bd*
-    ...   | b , free , bd , btw , pb , xl , _ =
-      b , free , laneB x (runs← x rn*) bd (cut← x jb nc*) , jb , putL x x* (mark bd) (mark bd*) pb xl , IJ.elab-free
-      where jb = liftL x x* (mark bd) (mark bd*) btw xl (gap-l x bd) (gap-l* x* bd*)
-    ...   | b , held r , bd , btw , pb , xl , _ =
-      b , held r , laneH x (runs← x rn*) bd (λ c → cut← x jb nc* (cut-up c (held-in-l x bd))) , jb , putL x x* (mark bd) (mark bd*) pb xl , IJ.elab-free
-      where jb = liftL x x* (mark bd) (mark bd*) btw xl (gap-l x bd) (gap-l* x* bd*)
-    from (laneH {a = a*} x* rn* bd* nc*) with val← x*
-    ... | q , a , x , refl with Inter.BCorrX.from (CL x x*) bd*
-    ...   | b , _ , bd , btw , pb , xl , IL.both-held {q = r} btwr xr =
-      b , held r , laneH x (runs← x rn*) bd (cut← x jr nc*)
-      , liftL x x* (mark bd) (mark bd*) btw xl (gap-l x bd) (gap-l* x* bd*) , putL x x* (mark bd) (mark bd*) pb xl , IJ.both-held jr
-      where jr = liftL x x* (mark-q bd) (mark-q bd*) btwr xr (held-l x bd) (held-l* x* bd*)
+     from : ∀ {b* g*} → JBd* b* g* → Σ Pos λ b → Σ Tag λ g → JBd b g × IJ.Between b b* × IJ.PutBefore b b* × JX b b* × IJ.TagFromX JX g g*
+     from (outerB bd*) with fromO bd*
+     ... | b , g , bd , btw , pb , xo , tf =
+       b , g , outerB bd , liftO (mark bd) (mark bd*) btw xo (gap-o bd) (gap-o* bd*)
+       , putJ pb (outer-lane-put (mark bd) (mark bd*) pb xo) , xO xo , tagO← bd bd* tf
+     from (laneB {a = a*} x* rn* bd* nc*) with val← x*
+     ... | q , a , x , refl with Inter.BCorrX.from (CL x x*) bd*
+     ...   | b , free , bd , btw , pb , xl , _ =
+       b , free , laneB x (runs← x rn*) bd (cut← x jb (gap-l x bd) (gap-l* x* bd*) nc*) , jb , putL x x* (mark bd) (mark bd*) pb xl , xL x xl , IJ.elab-free
+       where jb = liftL x x* (mark bd) (mark bd*) btw xl (gap-l x bd) (gap-l* x* bd*)
+     ...   | b , held r , bd , btw , pb , xl , _ =
+       b , held r , laneH x (runs← x rn*) bd (λ c → cut← x jb (gap-l x bd) (gap-l* x* bd*) nc* (cut-up c (held-in-l x bd))) , jb , putL x x* (mark bd) (mark bd*) pb xl , xL x xl , IJ.elab-free
+       where jb = liftL x x* (mark bd) (mark bd*) btw xl (gap-l x bd) (gap-l* x* bd*)
+     from (laneH {a = a*} x* rn* bd* nc*) with val← x*
+     ... | q , a , x , refl with Inter.BCorrX.from (CL x x*) bd*
+     ...   | b , _ , bd , btw , pb , xl , IL.both-held {q = r} btwr xr =
+       b , held r , laneH x (runs← x rn*) bd (cut← x jr (held-l x bd) (held-l* x* bd*) nc*)
+       , liftL x x* (mark bd) (mark bd*) btw xl (gap-l x bd) (gap-l* x* bd*) , putL x x* (mark bd) (mark bd*) pb xl , xL x xl , IJ.both-held jr (xL x xr)
+       where jr = liftL x x* (mark-q bd) (mark-q bd*) btwr xr (held-l x bd) (held-l* x* bd*)
 
-    corr : IJ.BCorr
-    corr = record { to = to ; from = from }
+     corrX : IJ.BCorrX JX
+     corrX = record { to = to ; from = from }

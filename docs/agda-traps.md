@@ -68,6 +68,7 @@ f = all (λ v → P v) vs       -- P's implicit {e}: a fresh meta per element
 … hopDᵉ (inputᶜ i) …        -- inputᶜ's Γ appears only in its RESULT type
 … T (p k x) … root …        -- T forgets k; root : Path Γ lo t t leaves lo free
 … scan-st (evalTm s) …      -- existential index: no error, Agda normalises the conclusion looking for it
+… lv-of lk …                 -- LinkedOn unfolds to a ∀: its indices are never read back off lk
 ```
 ```agda
 … ∧-true b c …
@@ -76,6 +77,7 @@ f {e = e} = all (λ v → P {e = e} v) vs
 … hopDᵉ (inputᶜ {Γ = Γ} i) …
 … f {lo = 1} … root …       -- census every application with one grep; pin them together
 … scan-st {A = A} (evalTm s) …
+… lv-of {Ψ = maps env} {y = p} {y* = p*} lk …
 ```
 The meta closes over a variable instead of asking the unifier. When a meta is blamed on an
 application whose arguments look determined, look for an argument whose type variable
@@ -101,17 +103,36 @@ f c = helper (agrees c)           -- or a non-dependent eliminator, scrutinee FI
 g x = let (r , d) = lemma x in …  -- refl / Dec / indexed constructor: match in a small helper
 ```
 Nothing gets abstracted over the context, so nothing gets normalised.
+The context counts everything a module's parameters bring in: inside a
+module applied to a record of lanes, a `with tab-func … | refl` on two
+rows abstracts over every lane's `Out`. Measured: `o-func` past 17 min,
+`mg-o-func` heap exhausted → each under a minute as `inj (tab-func …)`.
 
 ```agda
 [ (λ x → … proj₁ x …) , (λ y → …) ]′ (anat r)   -- arms checked before the scrutinee types them
 let (a , b) = E₁ ; (c , d) = E₂ a ; … in …       -- each projection re-elaborates the chain above it
+mk⇔ (λ le lt → le (g x′ x lt)) (λ …)              -- implicits of g solved from the lambda: same hang
 ```
 ```agda
 case anat r of [ (λ x → …) , (λ y → …) ]′        -- or a local eliminator taking the row first
 E₁ |>′ λ (a , b) → …                             -- one let per value, never a chain
+mk⇔ to from where to : k ≼ k′ → …                 -- signed arms, g's implicits given
 ```
 Measured: the first, 10–20 s per arm pair, and 75 s → 2 s for one pair inside a
-tuple handed to a continuation; the second, 12 s → past 20 min.
+tuple handed to a continuation; the second, 12 s → past 20 min; the third,
+past 19 min → under a second, two lemmas of one merge module.
+
+```agda
+all* l* lt* with end← N xo l*          -- … | c , l , refl: c* in the goal, past 10 min
+XO*.run cr* (B.each-row xo) (end→ N xo l) (Equivalence.to …) …   -- constructor's implicits from its args
+```
+```agda
+all* l* = from-end (end← N xo l*)      -- from-end (c , l , eq) = … subst … eq …
+XO*.run {N} {q₁*} … cr* x1 r1 r2 …     -- every implicit given, every argument a signed where-binding
+```
+Measured: each past 10 min → under a second, the run chain of an exhaust joiner.
+A module-applied data type's constructor takes the module's own parameter
+HIDDEN (`XO*.run {N}`), though its type takes it explicit (`XO*.Cur N`).
 
 ```agda
 f N xo y with Corr.row→ (lane-corr (RC N xo)) y tt   -- L* an elaborated table: runs it
@@ -192,6 +213,17 @@ x : Same (flat-core … op) …              -- the consumer's spelling
 Measured: `lx` 22 s → under 2 s; the `flat-core` spelling took the concat case from 15 s to under 2 s.
 
 ```agda
+order : RestAt Ψ ρ p p* (JR.RestBy.R … J H)   -- stated outside: meets rest's own R, both records whnf
+order = JR.RestBy.rest … J H                  -- generic J: 127 s; the concrete joiner: heap exhausted
+```
+```agda
+record Joined op Sp where field rel : Rel Sp … ; rest : RestAt … rel
+joined = record { rel = R ; rest = rest }      -- paired inside RestBy, where they share one name
+merge-joined : JR.Joined (mergeᶠ nothing) Sp   -- the consumer compares the operator only
+```
+Measured: `merge-joined` 74 ms. A type left as `_` is as cheap and shows the stated one is the cost.
+
+```agda
 peel r = … (conn-out s F p (conn-out s′ F′ p′ r))   -- s, F re-elaborated in the term: whole program unfolds
 peel r = … (share-id K n (x k) b ρ P r)            -- even a generic identity over the same program
 ```
@@ -224,6 +256,22 @@ opaque unfolding Sh′ ; sh-in k P … (Connecting.body … r …) = …  -- mat
 `capprox` only ever meets its own spelling; where the share's rows are needed, match
 them under `unfolding` (a `subst` or a wrapper converting the type: 6–12 s).
 Measured: `lane-at` 42 s, `ended-fail` 43 s → under 2 s each.
+
+### A module applied to many arguments pays in the dead-code walk
+
+```agda
+module Seated (Lns : …) (RC′ : …) (RT : …) … (hand-above : …) where …   -- 31 parameters
+open Seated Lns RC (λ N _ → LM …) … (λ N xo y ()) public                  -- 600 s, no definition charged
+```
+```agda
+record Seating : Set₂ where no-eta-equality ; field Seats : … ; RC′ : … ; …
+module Seated (Sg : Seating) where open Seating Sg
+mergeSeat : Seating ; mergeSeat = record { Seats = Lns ; … }
+open Seated mergeSeat public                                               -- the application passes one name
+```
+The cost is `DeadCode.DeadCodeReachable` (`--profile=internal`), billed to no definition,
+so `--profile=definitions` shows only "Miscellaneous". Not the copies' export: dropping
+`public` changed nothing. `--save-metas`: no help. Measured: MergeCorr 687 s → 82 s.
 
 ### An unsigned `where` tuple guesses its Σ family
 
@@ -342,6 +390,20 @@ fold … with d
 ```
 The successor sits under the copattern it answers. This pulls opposite to the previous
 entry: drop `with` where an `acc` is matched, keep it where a guarded successor is built.
+
+## Instances
+
+### An instance typed by a projection answers goals it should not
+
+```agda
+instance o = rc-ok N xo        -- o : OkAt (LaneRec.Sl (RC N xo)) N
+… Rel.corr (lane R′) N …       -- any OkAt _ N goal: o is a candidate, ambiguity or the wrong lane
+```
+```agda
+… Rel.corr (lane (RC N xo)) N ⦃ rc-ok N xo ⦄ …
+```
+The candidate's family is a stuck projection, so it unifies with every lane's; passing it at
+the call names the lane.
 
 ## Runtime — a pattern `let` runs its right-hand side per component
 

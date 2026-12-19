@@ -27,9 +27,8 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 open import Relation.Nullary using (¬_; does)
-open import Relation.Nullary.Decidable using (dec-true)
 
 open import Tree using (Obs; of; connected)
 open import denotation.Position using (Pos; Instant; root; _≟ᵖ_; ix; sub; last; _⊕_)
@@ -44,43 +43,26 @@ open import simultaneous.HorizonJoin using (module MergeJ)
 open import simultaneous.CutParts using (merge-tr→; merge-tr←)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows; rejoin)
-open import quickcheck.Tabled.Exact.Base using (Exact; sound; complete; cm⁺; when⁺; fromT; any⁺; any⁻; ≟-true; ends⁺)
+open import quickcheck.Tabled.Exact.Base using (Exact; sound; complete; cm⁺; when⁺; fromT; any⁻; ≟-true; ends⁺)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; listC-ok; listC-exact; UncutEnv)
-open import simultaneous.TableCorr using (Rel; Corr)
+open import simultaneous.TableCorr using (OkAt; Rel; Corr)
 open import simultaneous.TableKit using (TR; ends) renaming (M to Matches)
 open import simultaneous.Attribution using (One; Live)
 open import simultaneous.InstEmit using (InstEmit; instEmit; value; mark; valuesOf)
-open import simultaneous.TableEnv using (Ren; Admits; EnvR; lw; lw*; Out; den; den-ex; tab-at; tab-func; admits-step; _⊕ˡ_)
+open import simultaneous.TableEnv using (HotsLive; maps; Ren; Admits; EnvR; lw; lw*; Out; den; den-ex; tab-at; tab-func; admits-step; _⊕ˡ_)
 open import simultaneous.HorizonTree using (Cut)
 open import simultaneous.TableRows using (RjRow; rejoin-inv; rejoin-in; proper-in; proper⊆; properAt-le; unpin; part-≺)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TableFlat using (module TabRows)
+open TabRows using (∧-l; ∧-r; outᵇ-t; outAt-t; outAt-E)
 open import simultaneous.LaneEndSched using (tr-in; module Share)
 open import simultaneous.MergeHeld using (module MergeHeld; if-t; if-f; false-if)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; srcLane)
 
--- A conjunction's halves.
-∧-l : ∀ {a b} → a ∧ b ≡ true → a ≡ true
-∧-l {true} _ = refl
-
-∧-r : ∀ {a b} → a ∧ b ≡ true → b ≡ true
-∧-r {true} h = h
-
--- A row tested a value is one.
-outᵇ-t : ∀ {X : Set} {e : Ev X} → TabRows.outᵇ e ≡ true → Σ X λ a → e ≡ out a
-outᵇ-t {e = out a} _ = a , refl
-outᵇ-t {e = skip}  ()
-outᵇ-t {e = end}   ()
-outᵇ-t {e = pin _} ()
-
--- A table holds a value at a row exactly when it lists one there.
-outAt-t : ∀ {X : Set} {m : Maybe (Tb.Listed X)} {y x} → TR m y (out x) → TabRows.outAt m y ≡ true
-outAt-t {y = y} (Lx , refl , r) =
-  any⁺ {p = λ r′ → does (proj₁ r′ ≟ᵖ y) ∧ TabRows.outᵇ (proj₂ r′)} r (cong (_∧ true) (dec-true (y ≟ᵖ y) refl))
-
+-- A table tests no value where it lists none.
 outAt-f : ∀ {X : Set} {m : Maybe (Tb.Listed X)} {y e} → (∀ {e′} → TR m y e′ → e′ ≡ e) → (∀ {a} → ¬ e ≡ out a)
         → TabRows.outAt m y ≡ false
 outAt-f {m = nothing} _ _ = refl
@@ -88,14 +70,6 @@ outAt-f {m = just Lx} {y} fn ne = false-if λ h →
   let ((k , e′) , rm , hr) = any⁻ {p = λ r′ → does (proj₁ r′ ≟ᵖ y) ∧ TabRows.outᵇ (proj₂ r′)} {rows Lx} h
       (a , ea) = outᵇ-t (∧-r {does (k ≟ᵖ y)} hr)
   in ne (trans (sym (fn (Lx , refl , subst (λ z → (z , e′) ∈ rows Lx) (≟-true (∧-l hr)) rm))) ea)
-
--- A table testing a value at a row lists one there.
-outAt-E : ∀ {X : Set} (m : Maybe (Tb.Listed X)) {y} → TabRows.outAt m y ≡ true → Σ X λ x → TR m y (out x)
-outAt-E nothing ()
-outAt-E (just Lx) {y} h =
-  let ((k , e′) , rm , hr) = any⁻ {p = λ r′ → does (proj₁ r′ ≟ᵖ y) ∧ TabRows.outᵇ (proj₂ r′)} {rows Lx} h
-      (a , ea) = outᵇ-t (∧-r {does (k ≟ᵖ y)} hr)
-  in a , Lx , refl , subst (λ z → (y , z) ∈ rows Lx) ea (subst (λ z → (z , e′) ∈ rows Lx) (≟-true (∧-l hr)) rm)
 
 -- Two tables alike at a row test a value there alike.
 out-agree : ∀ {X : Set} (m m′ : Maybe (Tb.Listed X)) {y} → (∀ {e} → TR m y e → TR m′ y e) → (∀ {e} → TR m′ y e → TR m y e)
@@ -206,13 +180,13 @@ module MergeEach {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open MergeHeld n f s ρ uρ ρι ρ* uρ* env p p* ad ad* public
+  open MergeHeld n f s ρ uρ ρι ρ* uρ* env p p* ad ad* public hiding (∧-l; ∧-r; outᵇ-t; outAt-t; outAt-E)
 
-  module Each (Os : Src) (Ls : Lanes) (Lc : LanesCoh Ls) where
-    open Held Os Ls Lc public
+  module Each {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (lv : ∀ N ⦃ _ : OkAt Sp N ⦄ → HotsLive (maps env) N) where
+    open Held Os Ls Lc lv public
 
     module RO = Rel (Out.rel Os)
-    module CO (N : ℕ) = Corr (RO.corr N)
+    module CO (N : ℕ) ⦃ _ : OkAt Sp N ⦄ = Corr (RO.corr N)
 
     oM oM* : ℕ → EmissionSet A
     oM  = Cut n s ρ p
@@ -266,7 +240,7 @@ module MergeEach {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
     -- An unpinned row's image, the row live and not late, is live: the
     -- image's ends are images of the source's, after it.
-    live-img : ∀ N {k e} → oM N k e → Unpinned e → ¬ RO.Late N k → Live (oM N) k → Live (S* N) (RO.φ N k)
+    live-img : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → oM N k e → Unpinned e → ¬ RO.Late N k → Live (oM N) k → Live (S* N) (RO.φ N k)
     live-img N {k} x un nl lv y* lt with CO.shown← N y* tt
     ... | (c , e′ , refl , xc , unc , nlc , mt) with ends unc mt
     ...   | refl with ≼-split {k} {c} (lv xc)
@@ -274,7 +248,7 @@ module MergeEach {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     ...     | inj₂ refl = ≺-irrefl {RO.φ N k} lt
 
     -- What a skip puts lies before every end of the image.
-    put-live : ∀ N {k l} → oM N k skip → RO.Put N k l → Live (S* N) l
+    put-live : ∀ N ⦃ _ : OkAt Sp N ⦄ {k l} → oM N k skip → RO.Put N k l → Live (S* N) l
     put-live N {k} {l} x pu y* lt with CO.shown← N y* tt
     ... | (c , e′ , refl , xc , unc , nlc , mt) with ends unc mt
     ...   | refl with ≼-split {k} {c} (skip-live N x xc)
@@ -424,16 +398,16 @@ module MergeEach {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
                    (≺-≼-≺ {(q ⊕ [ ix 1 ]) ⊕ [ last ]} {c₀} (below-before (hot-inv N) xo x₀ (val-before N xo x₀) (ix 1) last) le)
 
     -- An end the shared hot keeps is the image of a source end.
-    hot-end : ∀ N {h} → (h , end) ∈ rows (sh-tab N) → Σ Pos λ c → oM N c end × h ⊕ [ sub c₁ ] ≡ srcφ N c
+    hot-end : ∀ N ⦃ _ : OkAt Sp N ⦄ {h} → (h , end) ∈ rows (sh-tab N) → Σ Pos λ c → oM N c end × h ⊕ [ sub c₁ ] ≡ srcφ N c
     hot-end N {h} hm with CO.shown← N (sh-end⁻ hm) tt
     ... | (c , e , refl , xc , un , nl , mt) with ends un mt
     ...   | refl = c , xc , sym (src-not N (sh-end⁻ hm) (λ ()))
 
-    end-row : ∀ N {l} → RjRow c₁ (sh-tab N) l end → Σ Pos λ c → oM N c end × l ≡ srcφ N c
+    end-row : ∀ N ⦃ _ : OkAt Sp N ⦄ {l} → RjRow c₁ (sh-tab N) l end → Σ Pos λ c → oM N c end × l ≡ srcφ N c
     end-row N (inj₁ (h , e₀ , hm , _ , refl , ee)) = hot-end N (subst (λ e → (h , e) ∈ rows (sh-tab N)) (unpin-end ee) hm)
     end-row N (inj₂ (h , hm , nch , _ , _))         = ⊥-elim (nch (sh-end-past hm))
 
-    end-j : ∀ N {l} → EJ.Jc N l end → Σ Pos λ c → oM N c end × l ≡ srcφ N c
+    end-j : ∀ N ⦃ _ : OkAt Sp N ⦄ {l} → EJ.Jc N l end → Σ Pos λ c → oM N c end × l ≡ srcφ N c
     end-j N (Joining.oend (_ , refl , m) _)   = end-row N (rejoin-inv c₁ (sh-tab N) m)
     end-j N (Joining.lend xo _ (y , _) _ _ d) = ⊥-elim (lend-no N xo y d)
     end-j N (Joining.lane _ _ _ _ ())
@@ -441,28 +415,28 @@ module MergeEach {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     end-j N (Joining.rend () _ _)
 
     -- `each`'s end is the image of a source end.
-    each-end← : ∀ N {l} → oM* N l end → Σ Pos λ c → oM N c end × l ≡ srcφ N c
+    each-end← : ∀ N ⦃ _ : OkAt Sp N ⦄ {l} → oM* N l end → Σ Pos λ c → oM N c end × l ≡ srcφ N c
     each-end← N y = end-j N (ej→ y)
 
     -- A value of `each` is a source value's elaborated value.
-    val-hot : ∀ N {h x a*} → (h , out x) ∈ rows (sh-tab N) → valuesOf x ≡ a* ∷ []
+    val-hot : ∀ N ⦃ _ : OkAt Sp N ⦄ {h x a*} → (h , out x) ∈ rows (sh-tab N) → valuesOf x ≡ a* ∷ []
             → Σ Pos λ q → Σ A λ a → oM N q (out a) × h ≡ RO.φ N q
     val-hot N {a* = a*} hm vx with CO.shown← N (sh-val⁻ hm) (a* , vx)
     ... | (k , e , refl , xk , un , nl , mt) with m-out (a* , vx) mt
     ...   | (a , refl , _) = k , a , xk , refl
 
-    val-row : ∀ N {q x q* a*} → RjRow c₁ (sh-tab N) q (out x) → q* ≡ (q ⊕ [ ix 1 ]) ⊕ [ ix 0 ] → valuesOf x ≡ a* ∷ []
+    val-row : ∀ N ⦃ _ : OkAt Sp N ⦄ {q x q* a*} → RjRow c₁ (sh-tab N) q (out x) → q* ≡ (q ⊕ [ ix 1 ]) ⊕ [ ix 0 ] → valuesOf x ≡ a* ∷ []
             → Σ Pos λ q₀ → Σ A λ a → oM N q₀ (out a) × q* ≡ val* N q₀
     val-row N (inj₁ (h , e₀ , hm , _ , refl , ee)) refl vx with val-hot N (subst (λ e → (h , e) ∈ rows (sh-tab N)) (unpin-out ee) hm) vx
     ... | (k , a , xk , refl) = k , a , xk , refl
     val-row N (inj₂ (_ , _ , _ , _ , ())) _ _
 
-    val-j : ∀ N {q* a*} → EJ.Jc N q* (out a*) → Σ Pos λ q → Σ A λ a → oM N q (out a) × q* ≡ val* N q
+    val-j : ∀ N ⦃ _ : OkAt Sp N ⦄ {q* a*} → EJ.Jc N q* (out a*) → Σ Pos λ q → Σ A λ a → oM N q (out a) × q* ≡ val* N q
     val-j N (Joining.lane {q = q} {a = x} (_ , refl , m) _ (y , _) _ _) =
       val-row N (rejoin-inv c₁ (sh-tab N) m) (proj₁ (ofv-val (3 + N) n x {ρ*c N} (q ⊕ [ ix 1 ]) y)) (proj₂ (ofv-val (3 + N) n x {ρ*c N} (q ⊕ [ ix 1 ]) y))
     val-j N (Joining.run () _)
 
-    mg-val← : ∀ N {q* a*} → oM* N q* (out a*) → Σ Pos λ q → Σ A λ a → oM N q (out a) × q* ≡ val* N q
+    mg-val← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q* a*} → oM* N q* (out a*) → Σ Pos λ q → Σ A λ a → oM N q (out a) × q* ≡ val* N q
     mg-val← N y = val-j N (ej→ y)
 
     ----------------------------------------------------------------------

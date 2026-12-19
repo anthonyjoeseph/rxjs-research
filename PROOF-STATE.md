@@ -26,6 +26,39 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
+#### A READER'S ROW CUTS ITS HOT ALIKE
+
+`Rel` is indexed by the cuts its subscription is aligned at, so a
+reader's shown row is owed alignment only against its hot's rows of
+its own cut. Untried: the reader's row against the source's rows of
+that cut, through the source's `cuts`. Settled by `rd-cuts`'s body.
+
+Members: `rd-cuts`.
+
+#### THE FLATMAP'S WATCH
+
+The combined scan reads every hot in scope until its branches are done;
+the plain flatMap hangs at those hangs while it runs. A watched pair is
+the environment's (`hangs→`, `hangs←`), cut alike by the lanes' flatMap
+through its `Rest`. Owed: the scan keeps an image's hang exactly while
+the plain flatMap runs before its partner, its own hangs are the lanes'
+flatMap's or such, and its re-emits move no row across either. Untried.
+Settled by unfolding the scan's tree, or a hang between the lanes'
+flatMap's end and the scan's `nothing`.
+
+Members: `cb-in`, `cb-unended`, `cb-only`, `cb-moved`, `cb-moved-q`, `cb-putw`.
+
+#### A HOT'S HANGS ARE ITS IMAGE'S
+
+The environment pairs each hot's hangs with its image's, each pair
+another part's from every subscription both sides admit alike
+(`FairAll`). Owed at the connect: the source's partners, fair from the
+body, and an old hot's kept fair with the new hot's rows. Untried.
+Settled by bodies over the source's `Rest.bcorr-env` and `cut-body`, or
+a hang under a subscription the body admits.
+
+Members: `conn-hangs→`, `conn-hangs←`.
+
 #### ANOTHER PART'S ROWS, PER FORMER
 
 Each former owes `Rest`'s fair-pair fields: its images apart, its puts
@@ -74,13 +107,13 @@ Members: `ct-body-src-put←`.
 #### THE HANGS ACROSS CUTS
 
 Each `Rel` owes `TableCorr.Across`; `TableCorr.across-of` builds it from
-one cut's `bcorr` and `TableCorr.Stable`: an own row whose image lies
+one cut's `bcorr` and `TableCorr.Stable`, both at aligned cuts only: an own row whose image lies
 before a shallower cut's elaborated hangs is in that cut, on the same
 image; a late row whose placement does is in that cut, placed there.
 Untried. Settled by bodies, or a deeper row before the elaborated hangs
 whose shallower image or placement moved.
 
-Members: `cc-stable`, `sw-stable`, `ex-stable`, `cold-pull`, `defer-stable`, `rd-stable`,
+Members: `cc-stable`, `sw-done*-agree`, `sw-lane-clear`, `ex-done*-agree`, `ex-runs-pull`, `cold-pull`, `defer-stable`, `rd-stable`,
 `cb-stable`, `sr-stable`, `ct-stable`, `take-steady`.
 
 #### THE ROOT'S LEAVES
@@ -106,14 +139,13 @@ Members: `ct-src-out`, `ct-src-held`.
 
 #### THE JOINS' HANGS
 
-Each core's pair with the plain flatMap's: the merge's is
-`JoinPair`'s over its parts' and cross-part leaves. `JoinPair`'s lane
-obligations range over every value's lane, all its rows; the exhaust's
-unrun lanes and the switch's rows past a cut are no join rows. Open:
-whether `JoinPair` over the running, uncut lanes, the joiner's rows
-carried there by `JoinCong`, suffices. Settled by bodies.
+A joiner's pair is `JoinHang.HangBy`'s, over `JoinPair` at the running,
+uncut lanes. Open: the switch's lane cut alike at a pair no join row lies
+over (`Superseded` read off the outer on each side); the bounded merge's
+whole pair. Settled by bodies, or a value between a lane and a boundary
+on one side only.
 
-Members: `cc-bcorr`, `sw-bcorr`, `ex-bcorr`.
+Members: `cc-bcorr`, `sw-cut→`, `sw-cut←`.
 
 #### THE CONNECT'S HANGS
 
@@ -146,8 +178,7 @@ combined scan, closer and share owe which rows they keep, which they
 move and where. Untried. Settled by
 bodies, or a kept row whose hang the layer drops.
 
-Members: `cb-keeps`, `cb-only`, `cb-moved`,
-`cb-moved-q`, `cb-putw`, `cz-keeps`, `cz-only`, `sr-bcorr`.
+Members: `cb-keeps`, `cz-keeps`, `cz-only`, `sr-bcorr`.
 
 #### THE ONE-CHILD HANGS
 
@@ -183,17 +214,17 @@ Settled by bodies, or a lane cut at one side's row only.
 
 Members: `sw-done?`, `sw-done*?`, `sw-off-inside`, `sw-off*-inside`,
 `sw-img-on`, `sw-put-on`, `sw-on←`, `sw-lead-on`, `sw-done-src`,
-`sw-done-lane`, `sw-img`.
+`sw-done-lane`.
 
 #### THE EXHAUST
 
 The exhaust's record is the merge's assembly over every lane, a lane run
-as its `ExhaustOn.Run` says. Untried: the elaborated exhaust runs the
-same values, though its lanes end at their end images. Settled by
-bodies, or a value run on one side only.
+as its `ExhaustOn.Run` says; both sides run the same values. Open: its
+end decided (`Run` is inductive over values, so decidable only by a
+bound on the values before a cut), and its end at the outer's end and at
+a lane's matched to the image's. Settled by bodies.
 
-Members: `ex-done?`, `ex-done*?`, `ex-runs→`, `ex-runs←`, `ex-done-src`,
-`ex-done-lane`, `ex-img`.
+Members: `ex-done?`, `ex-done*?`, `ex-done-src`, `ex-done-lane`.
 
 #### THE BOUNDED MERGE
 
@@ -204,7 +235,7 @@ its fields, the queue's state a run's. Settled by bodies.
 
 Members: `cc-row→`, `cc-late-put`, `cc-pin→`, `cc-put-before`,
 `cc-pin-before`, `cc-shown←`, `cc-reach`, `cc-mono`, `cc-inst`,
-`cc-home`, `cc-in-bk`, `cc-after-φ`, `cc-img`.
+`cc-home`, `cc-in-bk`, `cc-after-φ`, `cc-img`, `cc-order`.
 
 #### THE CLOSER AND THE SHARE
 
@@ -220,11 +251,10 @@ Members: `cz-corr`, `sr-corr`, `sr-img`.
 A reader of the connect's hot is related wherever it is subscribed:
 its rows are the source's hot rows one label down, its images the
 source's carried under the annotation's reader and its own. Riskiest:
-a shown row cuts the hot and the reader's own rows of other cuts alike,
-off the source's `Rest.self`. Then the elaborated reader's rows read
-back to the source's. Settled by bodies.
+the elaborated reader's rows reading back to the source's. Settled by
+bodies.
 
-Members: `rd-corr`, `rd-linked`, `rd-cuts`, `rd-self`, `rd-self-at`, `rd-seen`.
+Members: `rd-corr`, `rd-linked`, `rd-seen`.
 
 #### THE CONNECT
 

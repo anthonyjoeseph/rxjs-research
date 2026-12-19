@@ -21,7 +21,6 @@ open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Unit using (⊤)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Relation.Nullary using (¬_; does; yes; no)
 open import Relation.Nullary.Decidable using (dec-true)
@@ -29,7 +28,7 @@ open import Relation.Nullary.Decidable using (dec-true)
 open import Tree using (Obs; FlatOp; mergeᶠ)
 open import denotation.Position using (Pos; Label; _∙_; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline)
-open import denotation.EmissionSet using (Ev; Unpinned; out; skip; end; pin; _≺_)
+open import denotation.EmissionSet using (Ev; Unpinned; out; skip; end; pin; _≺_; EmissionSet)
 open import denotation.Up using (up; up-⊕)
 open import denotation.Laws.Worlds using (InvAt; inW; _⊑_; ⊑-refl; plain-ix; ⊕-injˡ; ⊕-injʳ; w-up; flat-under)
 open import denotation.Laws.JoinInv using (module Kids; ix10)
@@ -38,7 +37,8 @@ open import quickcheck.Tabled using (Row; rows)
 open import quickcheck.Tabled.Exact.Base using (≟-true; any⁻; any⁺)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.TableEnv using (Ren; Tab; Admits; EnvR; lw; lw*; tab-at; tab-func; admits-at; admits-row)
+open import simultaneous.TableEnv using (Ren; Tab; Admits; EnvR; maps; lw; lw*; tab-at; tab-func; admits-at; admits-row; HotsLive)
+open import simultaneous.TableCorr using (OkAt; okAt)
 open import simultaneous.TableFlat using (module Flat; module TabRows; lastWith)
 
 -- The last pick satisfies its test, is there when a member does, is
@@ -176,25 +176,33 @@ module MergeHeld {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   ... | inj₁ eq = ix10 (⊕-injʳ (ValAt.q v) q eq)
   ... | inj₂ w  = IO.under N (ValAt.row v) xo plain-ix w (⊑-refl q)
 
-  module Held (Os : Src) (Ls : Lanes) (Lc : LanesCoh Ls) where
-    open Parts Os Ls Lc public
+  module Held {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (lv : ∀ N ⦃ _ : OkAt Sp N ⦄ → HotsLive (maps env) N) where
+    open Parts Os Ls Lc lv public
 
     -- The lane a value runs, whichever joiner runs it.
     RC : ∀ N {q a} → TR (S N) q (out a) → LaneRec N
     RC N {q} {a} xo = valRec N (valAt q a (proj₁ (mg-valAt N xo)))
 
+    -- A value's lane is related where the source is.
+    rc-ok : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : TR (S N) q (out a)) → OkAt (LaneRec.Sl (RC N xo)) N
+    rc-ok N xo = LaneRec.ok (RC N xo)
+
+    -- And at a shallower cut showing the same value's lane.
+    rc-ok< : ∀ {N N′} ⦃ _ : OkAt Sp N ⦄ {q a a′} (xo′ : TR (S N′) q (out a′)) → TR (S N) q (out a) → st* N q ≡ st* N′ q → OkAt (LaneRec.Sl (RC N′ xo′)) N
+    rc-ok< ⦃ o ⦄ {a = a} xo′ xo eq = okAt (o , (a , xo) , eq)
+
     -- A JOINER'S TABLE OVER ITS LANES, whatever lanes it lists: no lane
     -- holds an outer row or a value's marker, or ends just above one, and
-    -- a lane row of a value it runs (`Hd`) is held by that value's lane.
-    -- The outer's map follows from the first two.
-    module By (op : FlatOp) (Lns : ∀ N → List (LaneRec N))
+    -- a row a value's lane holds (`RT`) is held by that lane.  The outer's
+    -- map follows from the first two.
+    module By (op : FlatOp) (Lns : ∀ N → List (LaneRec N)) (RC′ : ∀ N {q a} → TR (S N) q (out a) → LaneRec N)
+      (RT : ∀ N {q a} → TR (S N) q (out a) → EmissionSet B)
       (lns-unheld : ∀ N {k e} → TR (S N) k e → holder (Lns N) k ≡ nothing)
       (lns-mark-unheld : ∀ N {q a} → TR (S N) q (out a) → holder (Lns N) (q ⊕ [ ix 0 ]) ≡ nothing)
       (lns-end-above : ∀ N {k e} → TR (S N) k e → Tabs.ends-above op Lns k (Lns N) ≡ nothing)
       (lns-mark-above : ∀ N {q a} → TR (S N) q (out a) → Tabs.ends-above op Lns (q ⊕ [ ix 0 ]) (Lns N) ≡ nothing)
-      (Hd : ℕ → Pos → Set)
-      (lns-holder : ∀ N {q a k e} (xo : TR (S N) q (out a)) → TR (Tab n (f a) ρ (q ⊕ [ ix 1 ]) N) k e → (q ⊕ [ ix 1 ]) ≺ k → Hd N q
-                  → holder (Lns N) k ≡ just (RC N xo)) where
+      (lns-holder : ∀ N {q a k e} (xo : TR (S N) q (out a)) → RT N xo k e → LaneRec.st (RC′ N xo) ≺ k
+                  → holder (Lns N) k ≡ just (RC′ N xo)) where
       open Tabs op Lns public
 
       mg-unheld : ∀ N {k e} → TR (S N) k e → holder (Lns N) k ≡ nothing
@@ -209,11 +217,9 @@ module MergeHeld {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       mark-end-above : ∀ N {q a} → TR (S N) q (out a) → ends-above (q ⊕ [ ix 0 ]) (Lns N) ≡ nothing
       mark-end-above = lns-mark-above
 
-      -- A run value's lane row is held by its lane; the merge runs every
-      -- value, so there `Hd` is `⊤` and the evidence is had by eta.
-      mg-holder : ∀ N {q a k e} (xo : TR (S N) q (out a)) → TR (Tab n (f a) ρ (q ⊕ [ ix 1 ]) N) k e → (q ⊕ [ ix 1 ]) ≺ k → {h : Hd N q}
-                → holder (Lns N) k ≡ just (RC N xo)
-      mg-holder N xo y lt {h} = lns-holder N xo y lt h
+      mg-holder : ∀ N {q a k e} (xo : TR (S N) q (out a)) → RT N xo k e → LaneRec.st (RC′ N xo) ≺ k
+                → holder (Lns N) k ≡ just (RC′ N xo)
+      mg-holder = lns-holder
 
       -- An outer row's image: the source's, read through the shared hot.
       mg-φ-src : ∀ N {k e} → TR (S N) k e → (∀ {a} → ¬ e ≡ out a) → Unpinned e → φ′ N k ≡ srcφ N k
@@ -281,8 +287,3 @@ module MergeHeld {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
     merge-mark-above : ∀ N {q a} → TR (S N) q (out a) → endsAbove (q ⊕ [ ix 0 ]) (Lns N) ≡ nothing
     merge-mark-above N {q} xo = no-end-above N λ v y → under-outer N xo v y (subst (_⊑ q) (sym (up-⊕ q (ix 0))) (⊑-refl q))
-
-    -- Every joiner over every value's lane: a lane it does not run
-    -- holds only rows that are none of its join's.
-    module ByOp (op : FlatOp) = By op Lns merge-unheld merge-mark-unheld merge-end-above merge-mark-above (λ _ _ → ⊤)
-                                  (λ N xo y lt _ → merge-holder N xo y lt)

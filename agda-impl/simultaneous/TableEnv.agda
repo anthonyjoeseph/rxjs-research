@@ -15,10 +15,6 @@
 -- hot in scope and the stream's own rows of every cut alike with its
 -- image, and every pair cutting the subscription alike from before it
 -- cuts the stream's rows alike.
---
--- An alike cut is checked up an instant's creators too (`Cut`): two
--- steps of one tick are ordered by their timers' creators, so a row of a
--- later instant is ordered against a hot's row by where the creators lie.
 module simultaneous.TableEnv where
 
 open import Data.Bool using (Bool; true; false; T)
@@ -26,6 +22,7 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.List.Relation.Unary.All using (All; _∷_; lookup)
 import Data.List.Relation.Unary.All as All
 open import Data.List.Relation.Unary.Any using (here; there)
@@ -65,11 +62,11 @@ open import simultaneous.ListPin using (listC-pin)
 open import simultaneous.ListAfter using (listC-past; listC-pinpast)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.TableCorr using (Rel; Corr; Same)
+open import simultaneous.TableCorr using (Rel; Corr; Same; OkAt; okAt)
 open import simultaneous.TableKit using (Rows; TR; Got)
-open import simultaneous.Horizon using (Tag; module Cuts)
+open import simultaneous.Horizon using (Tag; free; held; module Cuts)
 open import simultaneous.HorizonCorr using (module Inter; Btw; PB; PA; Own; OwnPut)
-open import simultaneous.HorizonTree using (BdEnv; _∷ᵇ_; bd)
+open import simultaneous.HorizonTree using (BdEnv; _∷ᵇ_; bd; bdP)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate)
 
@@ -147,11 +144,11 @@ Lvl : Bool → Pos → Pos → Pos → Pos → Set
 Lvl b q q* y y* = (q ≺ y → q* ≺ y*) × (T b → q* ≺ y* → q ≺ y) × (instantOf y ≡ instantOf q ⇔ instantOf y* ≡ instantOf q*)
                 × ¬ (q ⊑ y) × ¬ (q* ⊑ y*)
 
--- And so every creator up its instants, each step of one tick and label.
-data Cut (b : Bool) (q q* : Pos) : Pos → Pos → Set where
-  at-frame : ∀ {y y*} → Lvl b q q* y y* → instantOf y ≡ frame → instantOf y* ≡ frame → Cut b q q* y y*
-  at-step  : ∀ {y y* t c c* l} → Lvl b q q* y y* → instantOf y ≡ cascade t c l → instantOf y* ≡ cascade t c* l
-           → Cut true q q* c c* → Cut b q q* y y*
+-- A placement seen from one subscription as its row from the other: past
+-- the other where the row is past the one, and under neither.  No instant
+-- is kept: a placement lies where the row's skip is read.
+Placed : Pos → Pos → Pos → Pos → Set
+Placed q q* y l = (q ≺ y → q* ≺ l) × ¬ (q ⊑ y) × ¬ (q* ⊑ l)
 
 -- A run's map onto its elaborated run: each row's image, each row's late
 -- placements, and its late rows.
@@ -161,6 +158,8 @@ record HotMap : Set₁ where
     ψ    : Pos → Pos
     π    : Pos → Pos → Set
     late : Pos → Set
+    -- The cut is one the hot's source is related at.
+    live : Set
 open HotMap public
 
 -- A table's rows cut alike, along a map: each row not late with its
@@ -168,8 +167,8 @@ open HotMap public
 record Alike {X : Set} (h : HotMap) (t : EmissionSet X) (q q* : Pos) : Set where
   constructor alike
   field
-    cut     : ∀ {k e} → t k e → Unpinned e → ¬ late h k → Cut (shownᵇ e) q q* k (ψ h k)
-    cut-put : ∀ {k e l} → t k e → π h k l → Cut false q q* k l
+    cut     : ∀ {k e} → t k e → Unpinned e → ¬ late h k → Lvl (shownᵇ e) q q* k (ψ h k)
+    cut-put : ∀ {k e l} → t k e → π h k l → Placed q q* k l
 open Alike public
 
 ------------------------------------------------------------------------
@@ -185,6 +184,12 @@ private
   up⊑ : ∀ v l {y} → (v ⊕ [ l ]) ⊑ y → v ⊑ y
   up⊑ v l (zs , refl) = l ∷ zs , ⊕-assoc v [ l ] zs
 
+  -- Apart from a position both ways: not over its child.
+  sub-apart : ∀ {q* y*} → ¬ (q* ⊑ y*) → ¬ (y* ⊑ q*) → ∀ l → ¬ (q* ⊑ (y* ⊕ [ l ]))
+  sub-apart {q*} {y*} nq ny l u with ⊑-snoc y* u
+  ... | inj₁ v  = nq v
+  ... | inj₂ eq = ny (subst (y* ⊑_) (sym eq) (⊑-snoc⁺ y*))
+
 lvl-l : ∀ {b q q* y y*} → Lvl b q q* y y* → ∀ l → Lvl b (q ⊕ [ l ]) q* y y*
 lvl-l {b} {q} {q*} {y} {y*} (to , fr , ie , nq , nq*) l =
   (λ h → to (≺-trans {q} {q ⊕ [ l ]} {y} (≺-ext q []) h))
@@ -199,13 +204,11 @@ lvl-r {b} {q} {q*} {y} {y*} (to , fr , ie , nq , nq*) l* =
   , subst₂ (λ a b → instantOf y ≡ a ⇔ instantOf y* ≡ b) refl (sym (inst-⊕ q* [ l* ])) ie
   , nq , (λ u → nq* (up⊑ q* l* u))
 
-cut-l : ∀ {b q q* y y*} → Cut b q q* y y* → ∀ l → Cut b (q ⊕ [ l ]) q* y y*
-cut-l (at-frame v a b)   l = at-frame (lvl-l v l) a b
-cut-l (at-step v a b c)  l = at-step (lvl-l v l) a b (cut-l c l)
+pl-l : ∀ {q q* y l} → Placed q q* y l → ∀ x → Placed (q ⊕ [ x ]) q* y l
+pl-l {q} {q*} {y} (to , nq , nq*) x = (λ h → to (≺-trans {q} {q ⊕ [ x ]} {y} (≺-ext q []) h)) , (λ u → nq (up⊑ q x u)) , nq*
 
-cut-r : ∀ {b q q* y y*} → Cut b q q* y y* → ∀ l* → Cut b q (q* ⊕ [ l* ]) y y*
-cut-r (at-frame v a b)   l* = at-frame (lvl-r v l*) a b
-cut-r (at-step v a b c)  l* = at-step (lvl-r v l*) a b (cut-r c l*)
+pl-r : ∀ {q q* y l} → Placed q q* y l → ∀ x* → Placed q (q* ⊕ [ x* ]) y l
+pl-r {q} {q*} (to , nq , nq*) x* = (λ h → down q* x* (to h) nq*) , nq , (λ u → nq* (up⊑ q* x* u))
 
 -- A ROW NOT OVER THE CUT STAYS CUT ALIKE ONE LABEL DOWN: nothing strictly
 -- between a position and its child lies outside the position.
@@ -214,13 +217,8 @@ lvl-sub {b} {q} {q*} {y} {y*} (to , fr , ie , nq , nq*) ny l =
   (λ h → ≺-trans {q*} {y*} {y* ⊕ [ l ]} (to h) (≺-ext y* []))
   , (λ t h → fr t (back h))
   , subst (λ a → instantOf y ≡ instantOf q ⇔ a ≡ instantOf q*) (sym (inst-⊕ y* [ l ])) ie
-  , nq , nsub
+  , nq , sub-apart nq* ny l
   where
-    nsub : ¬ (q* ⊑ (y* ⊕ [ l ]))
-    nsub u with ⊑-snoc y* u
-    ... | inj₁ v  = nq* v
-    ... | inj₂ eq = ny (subst (y* ⊑_) (sym eq) (⊑-snoc⁺ y*))
-
     back : q* ≺ (y* ⊕ [ l ]) → q* ≺ y*
     back h with ≼-or-≻ q* y*
     ... | inj₂ yq with child l yq
@@ -230,15 +228,14 @@ lvl-sub {b} {q} {q*} {y} {y*} (to , fr , ie , nq , nq*) ny l =
     ... | inj₁ lt   = Equivalence.from T-≡ lt
     ... | inj₂ refl = ⊥-elim (nq* (⊑-refl q*))
 
-cut-sub : ∀ {b q q* y y*} → Cut b q q* y y* → ¬ (y* ⊑ q*) → ∀ l → Cut b q q* y (y* ⊕ [ l ])
-cut-sub {y* = y*} (at-frame v a b)  n l = at-frame (lvl-sub v n l) a (trans (inst-⊕ y* [ l ]) b)
-cut-sub {y* = y*} (at-step v a b c) n l = at-step (lvl-sub v n l) a (trans (inst-⊕ y* [ l ]) b) c
+pl-sub : ∀ {q q* y l} → Placed q q* y l → ¬ (l ⊑ q*) → ∀ x → Placed q q* y (l ⊕ [ x ])
+pl-sub {q} {q*} {y} {l} (to , nq , nq*) nl x = (λ h → ≺-trans {q*} {l} {l ⊕ [ x ]} (to h) (≺-ext l [])) , nq , sub-apart nq* nl x
 
 alike-l : ∀ {X : Set} {h : HotMap} {t : EmissionSet X} {q q*} → Alike h t q q* → ∀ l → Alike h t (q ⊕ [ l ]) q*
-alike-l a l = alike (λ x un nl → cut-l (cut a x un nl) l) (λ x pl → cut-l (cut-put a x pl) l)
+alike-l a l = alike (λ x un nl → lvl-l (cut a x un nl) l) (λ x pl → pl-l (cut-put a x pl) l)
 
 alike-r : ∀ {X : Set} {h : HotMap} {t : EmissionSet X} {q q*} → Alike h t q q* → ∀ l* → Alike h t q (q* ⊕ [ l* ])
-alike-r a l* = alike (λ x un nl → cut-r (cut a x un nl) l*) (λ x pl → cut-r (cut-put a x pl) l*)
+alike-r a l* = alike (λ x un nl → lvl-r (cut a x un nl) l*) (λ x pl → pl-r (cut-put a x pl) l*)
 
 alike-r* : ∀ {X : Set} {h : HotMap} {t : EmissionSet X} {q q*} → Alike h t q q* → ∀ ys → Alike h t q (q* ⊕ˡ ys)
 alike-r* a []       = a
@@ -266,6 +263,10 @@ linked-r {y* = y*} (cascaded {c* = c*} a b lt lt* d d* L)  l* =
 linked-r* : ∀ {y y*} → Linked y y* → ∀ ys → Linked y (y* ⊕ˡ ys)
 linked-r* L []       = L
 linked-r* L (l ∷ ls) = linked-r* (linked-r L l) ls
+
+linked-l* : ∀ {y y*} → Linked y y* → ∀ ys → Linked (y ⊕ˡ ys) y*
+linked-l* L []       = L
+linked-l* L (l ∷ ls) = linked-l* (linked-l L l) ls
 
 ------------------------------------------------------------------------
 -- Two parts of one run
@@ -350,9 +351,12 @@ Twin u u* y y* = (u ≺ y ⇔ u* ≺ y*) × (instantOf u ≡ instantOf y ⇔ ins
                × ¬ u ⊑ y × ¬ y ⊑ u × ¬ u* ⊑ y* × ¬ y* ⊑ u*
 
 -- A placement's image before another's exactly when it is, neither image
--- over the other: no instant kept, nor the plain sides apart.
+-- over the other, and the other's plain side over no placement: no
+-- instant kept, nor the placement over the other.  Another part's
+-- placement lies under none of a stream's rows, so a lane subscribed
+-- under one is ordered against it as the row is (`ord-down`).
 Ahead : Pos → Pos → Pos → Pos → Set
-Ahead u u* y y* = (u ≺ y ⇔ u* ≺ y*) × ¬ u* ⊑ y* × ¬ y* ⊑ u*
+Ahead u u* y y* = (u ≺ y ⇔ u* ≺ y*) × ¬ u* ⊑ y* × ¬ y* ⊑ u* × ¬ y ⊑ u
 
 Order : Bool → Pos → Pos → Pos → Pos → Set
 Order true  = Twin
@@ -373,6 +377,32 @@ twin-ext {u} {u*} {y} {y*} us us* ys ys* (o , i , a , b , c , d) =
   , mk⇔ (λ e → trans (inst-ˡ u* us*) (trans (Equivalence.to i (trans (sym (inst-ˡ u us)) (trans e (inst-ˡ y ys)))) (sym (inst-ˡ y* ys*))))
         (λ e → trans (inst-ˡ u us) (trans (Equivalence.from i (trans (sym (inst-ˡ u* us*)) (trans e (inst-ˡ y* ys*)))) (sym (inst-ˡ y ys))))
   , apart-ext us ys a b , apart-ext ys us b a , apart-ext us* ys* c d , apart-ext ys* us* d c
+
+-- Descendants of a pair ordered against another are ordered against it
+-- alike.
+ord-down : ∀ {b u u* y y*} ys ys* → Order b u u* y y* → Order b u u* (y ⊕ˡ ys) (y* ⊕ˡ ys*)
+ord-down {true}  ys ys* tw = twin-ext [] [] ys ys* tw
+ord-down {false} {u} {u*} {y} {y*} ys ys* (o , a , c , d) =
+  mk⇔ fw bw , apart-ext [] ys* a c , apart-ext ys* [] c a , (λ w → d (⊑ˡ-up ys w))
+  where
+    back : u ≺ (y ⊕ˡ ys) → u ≺ y
+    back h with ≼-or-≻ y u
+    ... | inj₂ lt = lt
+    ... | inj₁ le with ≼-split {y} {u} le
+    ...   | inj₁ lt   = ⊥-elim (≺-absurd {u} {y ⊕ˡ ys} h (past-ext ys d lt))
+    ...   | inj₂ refl = ⊥-elim (d (⊑-refl y))
+
+    fw : u ≺ (y ⊕ˡ ys) → u* ≺ (y* ⊕ˡ ys*)
+    fw h = ext-past {u*} {y*} ys* (Equivalence.to o (back h))
+
+    bw : u* ≺ (y* ⊕ˡ ys*) → u ≺ (y ⊕ˡ ys)
+    bw h = ext-past {u} {y} ys (Equivalence.from o (ord-back [] ys* a c h))
+
+-- A placement's image placed further down, ordered alike.
+ahead-up : ∀ {u u* y y*} us* → Ahead u u* y y* → Ahead u (u* ⊕ˡ us*) y y*
+ahead-up {u} {u*} {y} {y*} us* (o , a , c , d) =
+  mk⇔ (λ h → past-ext us* a (Equivalence.to o h)) (λ h → Equivalence.from o (ord-back us* [] a c h))
+  , apart-ext us* [] a c , apart-ext [] us* c a , d
 
 ------------------------------------------------------------------------
 -- The emission sets the tables list
@@ -580,15 +610,46 @@ admits-wk h (o , fp) = ok-mono (λ { (N , hh) → N , inj₂ hh }) o , proj₂ f
 Maps : List Set → Set₁
 Maps Γ = ∀ {X} → X ∈ Γ → ℕ → HotMap
 
--- Two subscriptions cutting every hot in scope alike.
-Aligned : ∀ {Γ} → Maps Γ → (ℕ → All Tb.Listed Γ) → Pos → Pos → Set₁
-Aligned {Γ} Ψ ρ q q* = ∀ {X} (i : X ∈ Γ) N → Alike (Ψ i N) (Rows (lookup (ρ N) i)) q q*
+-- Two subscriptions cutting every hot in scope alike at a cut.
+AlignedAt : ∀ {Γ} → Maps Γ → (ℕ → All Tb.Listed Γ) → ℕ → Pos → Pos → Set₁
+AlignedAt {Γ} Ψ ρ N q q* = ∀ {X} (i : X ∈ Γ) → Alike (Ψ i N) (Rows (lookup (ρ N) i)) q q*
 
-aligned-r* : ∀ {Γ} {Ψ : Maps Γ} {ρ q q*} → Aligned Ψ ρ q q* → ∀ ys → Aligned Ψ ρ q (q* ⊕ˡ ys)
+-- Every hot in scope related at a cut.
+HotsLive : ∀ {Γ} → Maps Γ → ℕ → Set₁
+HotsLive {Γ} Ψ N = ∀ {X} (i : X ∈ Γ) → live (Ψ i N)
+
+-- Linked, every hot in scope related, at the cuts a subscription is
+-- aligned at: a lane's pair is read off its source's row, so it is
+-- linked only where that row is, and a reader is related only where its
+-- hot's source is.
+LinkedOn : ∀ {Γ} → Maps Γ → (ℕ → Set) → Pos → Pos → Set₁
+LinkedOn Ψ Sp y y* = ∀ N ⦃ _ : OkAt Sp N ⦄ → Linked y y* × HotsLive Ψ N
+
+lv-of : ∀ {Γ} {Ψ : Maps Γ} {Sp y y*} → LinkedOn Ψ Sp y y* → ∀ N ⦃ _ : OkAt Sp N ⦄ → HotsLive Ψ N
+lv-of lk N = proj₂ (lk N)
+
+linked-on : ∀ {Γ} {Ψ : Maps Γ} {Sp y y* z z*} → (Linked y y* → Linked z z*) → LinkedOn Ψ Sp y y* → LinkedOn Ψ Sp z z*
+linked-on g lk N = g (proj₁ (lk N)) , proj₂ (lk N)
+
+-- And at every cut a record speaks for.
+Aligned : ∀ {Γ} → Maps Γ → (ℕ → All Tb.Listed Γ) → (ℕ → Set) → Pos → Pos → Set₁
+Aligned {Γ} Ψ ρ Sp q q* = ∀ {X} (i : X ∈ Γ) N ⦃ _ : OkAt Sp N ⦄ → Alike (Ψ i N) (Rows (lookup (ρ N) i)) q q*
+
+-- Aligned at one cut, a record speaking for that cut alone.
+at-only : ∀ {Γ} {Ψ : Maps Γ} {ρ N q q*} → AlignedAt Ψ ρ N q q* → Aligned Ψ ρ (_≡ N) q q*
+at-only al i _ ⦃ okAt refl ⦄ = al i
+
+aligned-r* : ∀ {Γ} {Ψ : Maps Γ} {ρ Sp q q*} → Aligned Ψ ρ Sp q q* → ∀ ys → Aligned Ψ ρ Sp q (q* ⊕ˡ ys)
 aligned-r* al ys i N = alike-r* (al i N) ys
 
-aligned-⊕ : ∀ {Γ} {Ψ : Maps Γ} {ρ q q*} → Aligned Ψ ρ q q* → ∀ l l* → Aligned Ψ ρ (q ⊕ [ l ]) (q* ⊕ [ l* ])
+aligned-⊕ : ∀ {Γ} {Ψ : Maps Γ} {ρ Sp q q*} → Aligned Ψ ρ Sp q q* → ∀ l l* → Aligned Ψ ρ Sp (q ⊕ [ l ]) (q* ⊕ [ l* ])
 aligned-⊕ al l l* i N = alike-r (alike-l (al i N) l) l*
+
+alignedAt-⊕ : ∀ {Γ} {Ψ : Maps Γ} {ρ N q q*} → AlignedAt Ψ ρ N q q* → ∀ l l* → AlignedAt Ψ ρ N (q ⊕ [ l ]) (q* ⊕ [ l* ])
+alignedAt-⊕ al l l* i = alike-r (alike-l (al i) l) l*
+
+alignedAt-r* : ∀ {Γ} {Ψ : Maps Γ} {ρ N q q*} → AlignedAt Ψ ρ N q q* → ∀ ys → AlignedAt Ψ ρ N q (q* ⊕ˡ ys)
+alignedAt-r* al ys i = alike-r* (al i) ys
 
 -- A pair stepping alike: a row linked to its image, a placement at or
 -- before the image linked to its row.  Position order is tick first:
@@ -620,30 +681,44 @@ fair-wk : ∀ {Γ X} {Ψ : Maps (X ∷ Γ)} {t : ℕ → Tb.Listed X} {ρ : ℕ 
 fair-wk (fair o td al rd rf) = fair o td (λ i → al (there i)) (λ tb i {h} {e} {x} {ys} r eq → rd tb (there i) {h} {e} {x} {ys} r eq)
   (λ tb i {h} {e} {x} {ys} {x*} {ys*} r eq e* → fair-wk (rf tb (there i) {h} {e} {x} {ys} {x*} {ys*} r eq e*))
 
+-- A pair seen from one subscription is seen from another every pair so
+-- seen is ordered against alike.
+fair-ord : ∀ {Γ} {Ψ : Maps Γ} {ρ N p p* b u u*} → Fair Ψ ρ N p p* b u u* → Order b u u* p p*
+fair-ord (fair o _ _ _ _) = o
+
+fair-to : ∀ {Γ} {Ψ : Maps Γ} {ρ N p p* q q*} → (∀ {b u u*} → Fair Ψ ρ N p p* b u u* → Order b u u* q q*)
+        → ∀ {b u u*} → Fair Ψ ρ N p p* b u u* → Fair Ψ ρ N q q* b u u*
+fair-to c F@(fair o td al rd rf) =
+  fair (c F) td al rd (λ tb i {h} {e} {x} {ys} {x*} {ys*} r eq e* → fair-to c (rf tb i {h} {e} {x} {ys} {x*} {ys*} r eq e*))
+
 -- A stream's rows not late and its puts, and their descendants, seen
 -- from a subscription as another part's: those it keeps.
-Parts : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*}
-      → Rel P Q p p* → ℕ → Pos → Pos → (Pos → Set) → Set₁
-Parts Ψ ρ {P} R N w w* Keep =
+Parts : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*}
+      → Rel Sp P Q p p* → ℕ → Pos → Pos → (Pos → Set) → Set₁
+Parts Ψ ρ {P = P} R N w w* Keep =
     (∀ {k e} zs zs* → TR (P N) k e → Unpinned e → ¬ Rel.Late R N k → Keep k → Fair Ψ ρ N w w* true (k ⊕ˡ zs) (Rel.φ R N k ⊕ˡ zs*))
   × (∀ {k e l} zs zs* → TR (P N) k e → Rel.Put R N k l → Keep k → Fair Ψ ρ N w w* false (k ⊕ˡ zs) (l ⊕ˡ zs*))
 
--- A BOUNDARY'S PAIR SEEN AS ANOTHER PART'S: fair to every subscription
--- under one of the stream's shown rows, and ordered against every pair
+-- A BOUNDARY'S PAIR SEEN AS ANOTHER PART'S, as the stream's rows are:
+-- fair to every subscription under one of the stream's shown rows, and
+-- to every subscription fair to the stream; ordered against every pair
 -- fair to the stream as a row and its image are.  A join's lane
 -- subscribes under its source's value, so its rows cut the source's
--- pairs alike, and its pairs cut the source's rows and another lane's.
+-- pairs alike, and its pairs cut the source's rows and another lane's;
+-- one lane's pairs are fair under another lane's rows, which lie under a
+-- subscription fair to the first.
 BdFair : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) → ℕ → Pos → Pos → EmissionSet A → (Pos → Pos) → (Pos → Set) → Pos → Pos → Set₁
 BdFair Ψ ρ N p p* L φ Late z z* =
     (∀ {y e l ls l* ls*} → L y e → T (shownᵇ e) → ¬ Late y → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φ y ⊕ˡ (l* ∷ ls*)) true z z*)
   × (∀ {b u u*} → Fair Ψ ρ N p p* b u u* → Order b u u* z z*)
+  × (∀ {w w*} → Fair Ψ ρ N p p* true w w* → Fair Ψ ρ N w w* true z z*)
 
 ------------------------------------------------------------------------
 -- The record and what it carries past the correspondence
 
 -- A record's map at a cut, as a hot's.
-relMap : ∀ {A} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*} → Rel P Q p p* → ℕ → HotMap
-relMap {Q = Q} R N = hotMap (Rel.φ R N) (λ k l → Rel.Put R N k l × Σ _ λ e′ → TR (Q N) l e′) (Rel.Late R N)
+relMap : ∀ {A Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*} → Rel Sp P Q p p* → ℕ → HotMap
+relMap {Q = Q} R N = hotMap (Rel.φ R N) (λ k l → Rel.Put R N k l × Σ _ λ e′ → TR (Q N) l e′) (Rel.Late R N) ⊤
 
 -- A table's rows but those under a position.
 Off : ∀ {X : Set} → Pos → EmissionSet X → EmissionSet X
@@ -661,17 +736,12 @@ EnvCut {_ ∷ Γ} Ψ ρ N z z* =
 
 -- Every row not late linked to its image; every shown row cutting every
 -- hot in scope alike with it, and the stream's own rows of every cut
--- but those under it, which no cut has; a shown row's image one in every
--- cut showing it; and every pair before the subscription, cutting it
--- alike, cuts the stream's rows alike.  The stream's boundaries have
+-- but those under it; and every pair before the subscription, cutting
+-- it alike, cuts the stream's rows alike.  The stream's boundaries have
 -- partners whose pairs cut every hot in scope alike too (`bcorr-env`):
 -- a connect's body reads its source as a hot, and its boundaries must
 -- cut the source's rows as they cut its own; and a join's other parts
 -- see them as rows (`BdFair`).
---
--- The stream's own rows are what a reader of it reads once a connect
--- shares it, so a reader's shown row cuts that hot alike by the source's
--- `self`, carried one label down.
 --
 -- ANOTHER PART'S ROWS, as a join holds them: two rows' images neither
 -- over the other (`apart`), a put on a later row's image or apart from
@@ -686,46 +756,52 @@ EnvCut {_ ∷ Γ} Ψ ρ N z z* =
 -- A PAIR UNDER ONE OF ITS SHOWN ROWS AND ITS IMAGE, linked and ordered
 -- against a subscription, is fair to it (`fair-mark`): a join's value
 -- marker against the lane the value starts.
-record Rest {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*}
-            (R : Rel P Q p p*) : Set₁ where
+--
+-- ANCHORED APART FROM ITS SUBSCRIPTION (`f`, `f*`): a stream an
+-- elaboration reads off a hot subscribes under a sibling of what the
+-- reader shows, so its pairs are another part's only as the whole
+-- elaboration's are; `Rest` anchors at the record's own subscription.
+record RestAt {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (f f* : Pos) {Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*}
+            (R : Rel Sp P Q p p*) : Set₁ where
   field
-    linked    : ∀ N {k e} → TR (P N) k e → Unpinned e → ¬ Rel.Late R N k → Linked k (Rel.φ R N k)
-    cuts      : ∀ N {k e} → TR (P N) k e → T (shownᵇ e) → Aligned Ψ ρ k (Rel.φ R N k)
-    self      : ∀ N {k e} → TR (P N) k e → T (shownᵇ e) → ∀ N′ → Alike (relMap R N′) (Off k (TR (P N′))) k (Rel.φ R N k)
-    self-at   : ∀ {N N′ k e e′} → TR (P N) k e → T (shownᵇ e) → TR (P N′) k e′ → T (shownᵇ e′) → Rel.φ R N k ≡ Rel.φ R N′ k
-    self-flat : ∀ {N N′ k e l ys e′} → TR (P N) k e → T (shownᵇ e) → TR (P N′) (k ⊕ (l ∷ ys)) e′ → ⊥
-    seen      : ∀ {q q*} → Aligned Ψ ρ q q* → Cut true q q* p p* → q ≺ p → ∀ N → Alike (relMap R N) (TR (P N)) q q*
-    bcorr-env : ∀ N → Inter.BCorrX (Own (TR (P N)) (Rel.Late R N)) (Rel.φ R N) (OwnPut (TR (P N)) (Rel.Put R N)) (Rel.Bd R N) (Rel.Bd* R N)
-                                   (λ z z* → EnvCut Ψ ρ N z z* × BdFair Ψ ρ N p p* (TR (P N)) (Rel.φ R N) (Rel.Late R N) z z*)
-    apart      : ∀ N {k k′ e e′} → TR (P N) k e → TR (P N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Rel.Late R N k → ¬ Rel.Late R N k′ → ¬ k ≡ k′
+    linked    : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P N) k e → Unpinned e → ¬ Rel.Late R N k → Linked k (Rel.φ R N k)
+    cuts      : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P N) k e → T (shownᵇ e) → AlignedAt Ψ ρ N k (Rel.φ R N k)
+    seen      : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt Ψ ρ N q q* → Lvl true q q* f f* → q ≺ f → Alike (relMap R N) (TR (P N)) q q*
+    bcorr-env : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (P N)) (Rel.Late R N)) (Rel.φ R N) (OwnPut (TR (P N)) (Rel.Put R N)) (Rel.Bd R N) (Rel.Bd* R N)
+                                   (λ z z* → EnvCut Ψ ρ N z z* × BdFair Ψ ρ N f f* (TR (P N)) (Rel.φ R N) (Rel.Late R N) z z*)
+    apart      : ∀ N ⦃ _ : OkAt Sp N ⦄ {k k′ e e′} → TR (P N) k e → TR (P N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Rel.Late R N k → ¬ Rel.Late R N k′ → ¬ k ≡ k′
                → ¬ Rel.φ R N k ⊑ Rel.φ R N k′
-    put-apart  : ∀ N {k e l k′ e′} → TR (P N) k e → Rel.Put R N k l → TR (P N) k′ e′ → Unpinned e′ → ¬ Rel.Late R N k′ → k ≺ k′
+    put-apart  : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e l k′ e′} → TR (P N) k e → Rel.Put R N k l → TR (P N) k′ e′ → Unpinned e′ → ¬ Rel.Late R N k′ → k ≺ k′
                → ¬ l ⊑ Rel.φ R N k′ ⊎ l ≡ Rel.φ R N k′
-    twin       : ∀ N {b u u*} → Fair Ψ ρ N p p* b u u* → ∀ {k e} → TR (P N) k e → Unpinned e → ¬ Rel.Late R N k → Order b u u* k (Rel.φ R N k)
-    put-ahead  : ∀ N {u u*} → Fair Ψ ρ N p p* true u u* → ∀ {k e l} → TR (P N) k e → Rel.Put R N k l → Ahead k l u u*
-    pin-fair   : ∀ N {u u*} → Fair Ψ ρ N p p* true u u* → ∀ {k r l p′} → TR (P N) k (pin r) → Rel.Put R N k l → TR (Q N) l (pin p′)
+    twin       : ∀ N ⦃ _ : OkAt Sp N ⦄ {b u u*} → Fair Ψ ρ N f f* b u u* → ∀ {k e} → TR (P N) k e → Unpinned e → ¬ Rel.Late R N k → Order b u u* k (Rel.φ R N k)
+    put-ahead  : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair Ψ ρ N f f* true u u* → ∀ {k e l} → TR (P N) k e → Rel.Put R N k l → Ahead k l u u*
+    pin-fair   : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair Ψ ρ N f f* true u u* → ∀ {k r l p′} → TR (P N) k (pin r) → Rel.Put R N k l → TR (Q N) l (pin p′)
                → u* ≺ p′ → u ≺ r
-    fair-below : ∀ N {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Rel.Late R N y
+    fair-below : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Rel.Late R N y
                → Parts Ψ ρ R N (y ⊕ˡ (l ∷ ls)) (Rel.φ R N y ⊕ˡ (l* ∷ ls*)) (λ k → ¬ k ≡ y)
-    fair-apart : ∀ N {w w*} → Fair Ψ ρ N p p* true w w* → Parts Ψ ρ R N w w* (λ _ → ⊤)
-    fair-mark  : ∀ N {y e u u* w w*} → TR (P N) y e → T (shownᵇ e) → ¬ Rel.Late R N y → y ⊑ u → Rel.φ R N y ⊑ u*
+    fair-apart : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → Fair Ψ ρ N f f* true w w* → Parts Ψ ρ R N w w* (λ _ → ⊤)
+    fair-mark  : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e u u* w w*} → TR (P N) y e → T (shownᵇ e) → ¬ Rel.Late R N y → y ⊑ u → Rel.φ R N y ⊑ u*
                → Linked u u* → Twin u u* w w* → Fair Ψ ρ N w w* true u u*
 
+Rest : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*}
+     → Rel Sp P Q p p* → Set₁
+Rest Ψ ρ {p = p} {p*} R = RestAt Ψ ρ p p* R
+
 -- Two rows of a record, the one no prefix of the other.
-rel-pre : ∀ {A} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*} (R : Rel P Q p p*) {N y y′ e e′}
+rel-pre : ∀ {A Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*} (R : Rel Sp P Q p p*) {N y y′ e e′}
         → TR (P N) y e → TR (P N) y′ e′ → ¬ y ≡ y′ → ¬ y ⊑ y′
 rel-pre R {y = y} z z′ n ([] , eq)    = n (sym (trans eq (⊕-identityʳ y)))
 rel-pre R z z′ n (_ ∷ _ , refl) = Rel.flat R z z′
 
 -- Two rows of a record, neither late: ordered, timed and apart as their
 -- images.
-rel-twin : ∀ {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*}
-           {R : Rel P Q p p*} → Rest Ψ ρ R → ∀ N {k k′ e e′} → TR (P N) k e → TR (P N) k′ e′ → Unpinned e → Unpinned e′
+rel-twin : ∀ {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {f f* Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*}
+           {R : Rel Sp P Q p p*} → RestAt Ψ ρ f f* R → ∀ N ⦃ _ : OkAt Sp N ⦄ {k k′ e e′} → TR (P N) k e → TR (P N) k′ e′ → Unpinned e → Unpinned e′
          → ¬ Rel.Late R N k → ¬ Rel.Late R N k′ → ¬ k ≡ k′ → Twin k (Rel.φ R N k) k′ (Rel.φ R N k′)
 rel-twin {R = R} Rs N {k} {k′} x x′ un un′ nl nl′ ne =
   mk⇔ (Corr.mono C x x′ un un′ nl nl′) back , mk⇔ (Equivalence.from i) (Equivalence.to i)
   , rel-pre R x x′ ne , rel-pre R x′ x (λ e → ne (sym e))
-  , Rest.apart Rs N x x′ un un′ nl nl′ ne , Rest.apart Rs N x′ x un′ un nl′ nl (λ e → ne (sym e))
+  , RestAt.apart Rs N x x′ un un′ nl nl′ ne , RestAt.apart Rs N x′ x un′ un nl′ nl (λ e → ne (sym e))
   where
     C = Rel.corr R N
     i = Corr.inst C x x′ un un′ nl nl′
@@ -750,18 +826,34 @@ same-bd = sameBd (λ x → x) (λ x → x)
 -- A SUBTERM'S RECORD, its boundaries its tree's on both sides (`bd-pin`,
 -- `bd-pin*`): a join's pair is its parts' pairs at the tree's boundaries.
 record Out {Γ Δ A} (n : ℕ) (o : Obs Timeline Γ A) (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) (ρι : Ren Γ Δ)
-           (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N)) (Ψ : Maps Γ) (D : DenOf ρ) (D* : DenOf ρ*) (p p* : Pos) : Set₁ where
+           (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N)) (Ψ : Maps Γ) (Sp : ℕ → Set) (D : DenOf ρ) (D* : DenOf ρ*) (p p* : Pos) : Set₁ where
   constructor out
   field
-    rel  : Rel (Tab n o ρ p) (Tab* n ρι o ρ* p*) p p*
+    rel  : Rel Sp (Tab n o ρ p) (Tab* n ρι o ρ* p*) p p*
     rest : Rest Ψ ρ rel
-    bd-pin  : SameBd (Rel.Bd rel) (bd n o ρ uρ (dbd D) p)
+    bd-pin  : SameBd (Rel.Bd rel) (bdP n o ρ uρ (dbd D) p)
     bd-pin* : SameBd (Rel.Bd* rel) (bd n (elab ρι o) ρ* uρ* (dbd D*) p*)
 
 -- A hot in scope: its two readers' record wherever they are subscribed
 -- alike.
 HotR : ∀ {Γ Δ X} → X ∈ Γ → (ρ : ℕ → All Tb.Listed Γ) → Ren Γ Δ → (ρ* : ℕ → All Tb.Listed Δ) → Maps Γ → DenOf ρ → DenOf ρ* → Set₁
-HotR i ρ ρι ρ* Ψ D D* = ∀ uρ uρ* n p p* → Admits D p → Admits D* p* → Aligned Ψ ρ p p* → Linked p p* → Out n (connected i) ρ uρ ρι ρ* uρ* Ψ D D* p p*
+HotR i ρ ρι ρ* Ψ D D* = ∀ uρ uρ* n p p* → Admits D p → Admits D* p* → ∀ {Sp} → Aligned Ψ ρ Sp p p* → LinkedOn Ψ Sp p p* → Out n (connected i) ρ uρ ρι ρ* uρ* Ψ Sp D D* p p*
+
+-- A PAIR SEEN AS ANOTHER PART'S FROM EVERY SUBSCRIPTION both sides admit
+-- alike: a hot's hang and its image's, each in its source, apart from
+-- every body reading it.
+FairAll : ∀ {Γ Δ} → Maps Γ → (ρ : ℕ → All Tb.Listed Γ) {ρ* : ℕ → All Tb.Listed Δ} → DenOf ρ → DenOf ρ* → ℕ → Pos → Pos → Set₁
+FairAll Ψ ρ D D* N z z* = ∀ {q q*} → Admits D q → Admits D* q* → AlignedAt Ψ ρ N q q* → Linked q q* → Fair Ψ ρ N q q* true z z*
+
+-- A plain held hang has a held partner, the two waiting alike.
+data HangTo (X : Pos → Pos → Set₁) : Tag → Tag → Set₁ where
+  plain-free : ∀ {g*} → HangTo X free g*
+  both-held  : ∀ {q q*} → X q q* → HangTo X (held q) (held q*)
+
+-- An elaborated held hang has a held partner.
+data HangFrom (X : Pos → Pos → Set₁) : Tag → Tag → Set₁ where
+  elab-free : ∀ {g} → HangFrom X g free
+  both-held : ∀ {q q*} → X q q* → HangFrom X (held q) (held q*)
 
 record EnvR {Γ Δ} (ρ : ℕ → All Tb.Listed Γ) (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) : Set₁ where
   constructor envR
@@ -771,17 +863,24 @@ record EnvR {Γ Δ} (ρ : ℕ → All Tb.Listed Γ) (ρι : Ren Γ Δ) (ρ* : �
     lw*  : DenOf ρ*
     hot  : ∀ {X} (i : X ∈ Γ) → HotR i ρ ρι ρ* maps lw lw*
     -- A hot's map is its readers' subscriptions', never their admissions'.
-    hot-coh : ∀ {X} (i : X ∈ Γ) uρ uρ* n p p* (a a′ : Admits lw p) (a* a*′ : Admits lw* p*) (al al′ : Aligned maps ρ p p*) (lk lk′ : Linked p p*) N y
+    hot-coh : ∀ {X} (i : X ∈ Γ) uρ uρ* n p p* (a a′ : Admits lw p) (a* a*′ : Admits lw* p*) {Sp Sp′} (al : Aligned maps ρ Sp p p*) (al′ : Aligned maps ρ Sp′ p p*) (lk : LinkedOn maps Sp p p*) (lk′ : LinkedOn maps Sp′ p p*) N y
             → Same (Out.rel (hot i uρ uρ* n p p* a a* al lk)) (Out.rel (hot i uρ uρ* n p p* a′ a*′ al′ lk′)) N y
     -- No elaborated hot a program reads ends a lane.
     unended : ∀ N → EnvU ρι (den lw* N)
+    -- EACH HOT'S HANGS ARE ITS IMAGE'S, both ways: partners seen as
+    -- another part's from every subscription in scope, a held one's
+    -- connect too.
+    hangs→ : ∀ {X} (i : X ∈ Γ) N {b g} → dbd lw i N b g
+           → Σ Pos λ b* → Σ Tag λ g* → dbd lw* (ρι (∈-map⁺ AIE i)) N b* g* × FairAll maps ρ lw lw* N b b* × HangTo (FairAll maps ρ lw lw* N) g g*
+    hangs← : ∀ {X} (i : X ∈ Γ) N {b* g*} → dbd lw* (ρι (∈-map⁺ AIE i)) N b* g*
+           → Σ Pos λ b → Σ Tag λ g → dbd lw i N b g × FairAll maps ρ lw lw* N b b* × HangFrom (FairAll maps ρ lw lw* N) g g*
 open EnvR public
 
 -- Wherever the two are subscribed alike, each admissibly.
 Holds : ∀ {Γ Δ A} → ℕ → Obs Timeline Γ A → (ρ : ℕ → All Tb.Listed Γ) → (∀ N → UncutEnv (ρ N)) → (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ)
       → (∀ N → UncutEnv (ρ* N)) → EnvR ρ ρι ρ* → Set₁
-Holds n o ρ uρ ρι ρ* uρ* env = ∀ p p* → Admits (lw env) p → Admits (lw* env) p* → Aligned (maps env) ρ p p* → Linked p p*
-                             → Out n o ρ uρ ρι ρ* uρ* (maps env) (lw env) (lw* env) p p*
+Holds n o ρ uρ ρι ρ* uρ* env = ∀ p p* → Admits (lw env) p → Admits (lw* env) p* → ∀ {Sp} → Aligned (maps env) ρ Sp p p* → LinkedOn (maps env) Sp p p*
+                             → Out n o ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) p p*
 
 -- In every environment of uncut tables whose hots are related.
 Full : ∀ {Γ A} → ℕ → Obs Timeline Γ A → Set₁
@@ -792,14 +891,14 @@ Full {Γ} n o = ∀ (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (�
 -- admitted.
 EnvEq : ∀ {Γ Δ} {ρ : ℕ → All Tb.Listed Γ} {ρι : Ren Γ Δ} {ρ* : ℕ → All Tb.Listed Δ} → EnvR ρ ρι ρ* → EnvR ρ ρι ρ* → Set₁
 EnvEq {Γ} {ρ = ρ} E E′ = ∀ {X} (i : X ∈ Γ) uρ uρ* n p p* (a : Admits (lw E) p) (a′ : Admits (lw E′) p) (a* : Admits (lw* E) p*) (a*′ : Admits (lw* E′) p*)
-                 (al : Aligned (maps E) ρ p p*) (al′ : Aligned (maps E′) ρ p p*) (lk lk′ : Linked p p*) N y
+                 {Sp Sp′} (al : Aligned (maps E) ρ Sp p p*) (al′ : Aligned (maps E′) ρ Sp′ p p*) (lk : LinkedOn (maps E) Sp p p*) (lk′ : LinkedOn (maps E′) Sp′ p p*) N y
                → Same (Out.rel (hot E i uρ uρ* n p p* a a* al lk)) (Out.rel (hot E′ i uρ uρ* n p p* a′ a*′ al′ lk′)) N y
 
 -- One row's coherence: the two records' maps and late rows alike.  Named,
 -- so a former's proof states it in the spelling `Coh` checks it against.
 CohAt : ∀ {Γ A} n (o : Obs Timeline Γ A) → Full n o → ∀ (ρ : ℕ → All Tb.Listed Γ) uρ {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) uρ*
       → (E E′ : EnvR ρ ρι ρ*) → ∀ p p* (a : Admits (lw E) p) (a′ : Admits (lw E′) p) (a* : Admits (lw* E) p*) (a*′ : Admits (lw* E′) p*)
-      → Aligned (maps E) ρ p p* → Aligned (maps E′) ρ p p* → Linked p p* → Linked p p* → ℕ → Pos → Set
+      → ∀ {Sp Sp′} → Aligned (maps E) ρ Sp p p* → Aligned (maps E′) ρ Sp′ p p* → LinkedOn (maps E) Sp p p* → LinkedOn (maps E′) Sp′ p p* → ℕ → Pos → Set
 CohAt n o F ρ uρ ρι ρ* uρ* E E′ p p* a a′ a* a*′ al al′ lk lk′ N y =
   Same (Out.rel (F ρ uρ ρι ρ* uρ* E p p* a a* al lk)) (Out.rel (F ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′)) N y
 
@@ -811,7 +910,7 @@ CohAt n o F ρ uρ ρι ρ* uρ* E E′ p p* a a′ a* a*′ al al′ lk lk′ N
 Coh : ∀ {Γ A} n (o : Obs Timeline Γ A) → Full n o → Set₁
 Coh {Γ} n o F = ∀ (ρ : ℕ → All Tb.Listed Γ) uρ {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) uρ* (E E′ : EnvR ρ ρι ρ*) → EnvEq E E′
               → ∀ p p* (a : Admits (lw E) p) (a′ : Admits (lw E′) p) (a* : Admits (lw* E) p*) (a*′ : Admits (lw* E′) p*)
-                  (al : Aligned (maps E) ρ p p*) (al′ : Aligned (maps E′) ρ p p*) (lk lk′ : Linked p p*) N y
+                  {Sp Sp′} (al : Aligned (maps E) ρ Sp p p*) (al′ : Aligned (maps E′) ρ Sp′ p p*) (lk : LinkedOn (maps E) Sp p p*) (lk′ : LinkedOn (maps E′) Sp′ p p*) N y
               → CohAt n o F ρ uρ ρι ρ* uρ* E E′ p p* a a′ a* a*′ al al′ lk lk′ N y
 
 -- An elaborated binder no plain subterm reads changes no reader.
@@ -819,13 +918,36 @@ env-wk : ∀ {Γ Δ X} {ρ : ℕ → All Tb.Listed Γ} {ρι : Ren Γ Δ} {ρ* :
        → (env : EnvR ρ ρι ρ*) → HotD (lw* env) t → EnvR ρ (wk ρι) (λ N → t N ∷ ρ* N)
 env-wk env h = envR (maps env) (lw env) (den-cons h) (λ i uρ uρ* n p p* a a* al lk →
   let O = hot env i uρ (λ N → proj₂ (uρ* N)) n p p* a (admits-wk h a*) al lk in out (Out.rel O) (Out.rest O) (Out.bd-pin O) (Out.bd-pin* O))
-  (λ i uρ uρ* n p p* a a′ a* a*′ al al′ lk lk′ →
-     hot-coh env i uρ (λ N → proj₂ (uρ* N)) n p p* a a′ (admits-wk h a*) (admits-wk h a*′) al al′ lk lk′)
+  (λ i uρ uρ* n p p* a a′ a* a*′ {Sp} {Sp′} al al′ lk lk′ →
+     hot-coh env i uρ (λ N → proj₂ (uρ* N)) n p p* a a′ (admits-wk h a*) (admits-wk h a*′) {Sp} {Sp′} al al′ lk lk′)
   (λ N i → unended env N i)
+  (λ i N x → mv→ (hangs→ env i N x))
+  (λ i N y → mv← (hangs← env i N y))
+  where
+    fa-wk : ∀ {N z z*} → FairAll (maps env) _ (lw env) (lw* env) N z z* → FairAll (maps env) _ (lw env) (den-cons h) N z z*
+    fa-wk fa a a* al lk = fa a (admits-wk h a*) al lk
+
+    to-wk : ∀ {N g g*} → HangTo (FairAll (maps env) _ (lw env) (lw* env) N) g g* → HangTo (FairAll (maps env) _ (lw env) (den-cons h) N) g g*
+    to-wk plain-free     = plain-free
+    to-wk (both-held fa) = both-held (fa-wk fa)
+
+    from-wk : ∀ {N g g*} → HangFrom (FairAll (maps env) _ (lw env) (lw* env) N) g g* → HangFrom (FairAll (maps env) _ (lw env) (den-cons h) N) g g*
+    from-wk elab-free      = elab-free
+    from-wk (both-held fa) = both-held (fa-wk fa)
+
+    mv→ : ∀ {N b g} {B* : Pos → Tag → Set}
+        → (Σ Pos λ b* → Σ Tag λ g* → B* b* g* × FairAll (maps env) _ (lw env) (lw* env) N b b* × HangTo (FairAll (maps env) _ (lw env) (lw* env) N) g g*)
+        → Σ Pos λ b* → Σ Tag λ g* → B* b* g* × FairAll (maps env) _ (lw env) (den-cons h) N b b* × HangTo (FairAll (maps env) _ (lw env) (den-cons h) N) g g*
+    mv→ (b* , g* , y , fa , tg) = b* , g* , y , fa-wk fa , to-wk tg
+
+    mv← : ∀ {N b* g*} {B : Pos → Tag → Set}
+        → (Σ Pos λ b → Σ Tag λ g → B b g × FairAll (maps env) _ (lw env) (lw* env) N b b* × HangFrom (FairAll (maps env) _ (lw env) (lw* env) N) g g*)
+        → Σ Pos λ b → Σ Tag λ g → B b g × FairAll (maps env) _ (lw env) (den-cons h) N b b* × HangFrom (FairAll (maps env) _ (lw env) (den-cons h) N) g g*
+    mv← (b , g , x , fa , tg) = b , g , x , fa-wk fa , from-wk tg
 
 -- Two environments whose hots map alike, weakened by two records of one
 -- hot: their hots map alike.
 env-wk-eq : ∀ {Γ Δ X} {ρ : ℕ → All Tb.Listed Γ} {ρι : Ren Γ Δ} {ρ* : ℕ → All Tb.Listed Δ} {t : ℕ → Tb.Listed X}
           → {E E′ : EnvR ρ ρι ρ*} (h : HotD (lw* E) t) (h′ : HotD (lw* E′) t) → EnvEq E E′ → EnvEq (env-wk E h) (env-wk E′ h′)
-env-wk-eq {E = E} {E′} h h′ ee i uρ uρ* n p p* a a′ a* a*′ al al′ lk lk′ =
-  ee i uρ (λ N → proj₂ (uρ* N)) n p p* a a′ (admits-wk h a*) (admits-wk h′ a*′) al al′ lk lk′
+env-wk-eq {E = E} {E′} h h′ ee i uρ uρ* n p p* a a′ a* a*′ {Sp} {Sp′} al al′ lk lk′ =
+  ee i uρ (λ N → proj₂ (uρ* N)) n p p* a a′ (admits-wk h a*) (admits-wk h′ a*′) {Sp} {Sp′} al al′ lk lk′
