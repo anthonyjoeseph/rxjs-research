@@ -167,9 +167,9 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       module MJs = MCo.Joiners Os Ls Lc al lk
       module MJn = MJs.Joins J
 
-      open MJs using (oM; oM*; LM; LM*; RC; RL; mergeJ; rc-ok; rc-ok<) renaming (mg-val← to mc-val←) public
-      open MJn using (lane-at*; lane-of-val*; Q′; φ′; Late′; Put′; bk′; pb-few′; mg-φ-src; mg-φ-mark; src-late←; src-late→; img-mark; j*→; lane-nl; lane-put→;
-        j→; j←; mark-late; lane-φ; lane-late→; no-opin; src-put←; lane-same; lane-row; lane-put←; Part; pmark; psrc; plane; part; unp₀; each-func;
+      open MJs using (oM; oM*; LM; LM*; RC; RL; mergeJ; rc-ok; rc-ok<; mg-lane-same) renaming (mg-val← to mc-val←) public
+      open MJn using (Q′; φ′; Late′; Put′; bk′; pb-few′; mg-φ-src; mg-φ-mark; src-late←; src-late→; img-mark; j*→; lane-nl; lane-put→;
+        j→; j←; mark-late; lane-φ; lane-late→; no-opin; src-put←; lane-row; lane-put←; Part; pmark; psrc; plane; phand; part; unp₀; each-func;
         held-apart; module MJ; module MJ*; op; Runs; Off; Runs*; Off*; runs→; runs←; off-up; tr←; tr*←) public
       open MCo.OrdBy Os Ls Lc al lk J using (lx-eq; mg-after-φ; mg-in-bk; mg-put-split; LFair; LS; below; lane-fair; twin-lane; mark-twin; lput-x;
         srcAt-ˡ; srcZs; SrcPut; src-put; outer-put; lφ-ˡ; lZs; lput-xr; module Fields) public
@@ -815,7 +815,7 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       -- before the placement, which lies in its elaborated lane, settles
       -- (`rel-pull`); the lane's row settles by its lane's record
       -- (`rel-put-pull`), placed alike in the shallower cut's lane
-      -- (`lane-same`).
+      -- (`mg-lane-same`).
       lane-put-pull : ∀ {N N′ q a k e₀ l m} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → (xo′ : oM N′ q (out a)) → LM a (q ⊕ [ ix 1 ]) N′ k e₀ → (q ⊕ [ ix 1 ]) ≺ k
                     → Runs N′ q → ¬ Off N′ q m → m ≼ k → Put′ N′ k l → CQ N l
                     → Σ (oM N q (out a)) λ xo → LM a (q ⊕ [ ix 1 ]) N k e₀ × Put′ N k l × Runs N q × ¬ Off N q m
@@ -853,7 +853,7 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           up : ∀ {e} → LM a (q ⊕ [ ix 1 ]) N k e → LM a (q ⊕ [ ix 1 ]) N′ k e
           up x = subst (LM a (q ⊕ [ ix 1 ]) N′ k) (sym (InvAt.func (tab-at n (f a) uρ (lw env) (LaneRec.adm (RC N xo)) N) x y)) y′
           lp : lPut (RC N xo) k l
-          lp = (l′ , Same.put→ (lane-same xo xo′ st≡ N k) (proj₁ (proj₂ pp))
+          lp = (l′ , Same.put→ (mg-lane-same xo xo′ st≡ N k) (proj₁ (proj₂ pp))
                    , subst (λ u → laneX u ≼ l′ × (l ≡ l′ ⊕ [ sub (readerR u) ] ⊎ l ≡ l′ ⊕ [ ix 0 ]) × Σ _ λ e* → TR (tabE a u N) l′ e* × (l ≡ l′ ⊕ [ sub (readerR u) ] → ¬ e* ≡ end)
                                 × (∀ {r} → LM a (q ⊕ [ ix 1 ]) N k (pin r) → Σ Pos λ p′ → e* ≡ pin p′ × l ≡ l′ ⊕ [ ix 0 ])) (sym st≡)
                        (bnd , fm , proj₁ rw , proj₂ (upto (Cuts.Bounded.fwd (Rel.bounded* (Out.rel (LaneRec.lane (RC N′ xo′)))) {N} {l′} lc le)
@@ -868,7 +868,7 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       -- A lane's row settles where its value has: by its lane's record
       -- (`rel-pull`), the shallower cut's lane being the same lane's
-      -- (`lane-same`), its end tested alike.
+      -- (`mg-lane-same`), its end tested alike.
       lane-row-pull : ∀ {N N′ q a k e} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → (xo : oM N q (out a)) (xo′ : oM N′ q (out a)) → RS.φ N q ≡ RS.φ N′ q
                     → LM a (q ⊕ [ ix 1 ]) N′ k e → (q ⊕ [ ix 1 ]) ≺ k → Unpinned e → ¬ RL (RC N′ xo′) k → Runs N′ q → ¬ Off N′ q k
                     → CQ N (lφ (RC N′ xo′) k)
@@ -885,7 +885,7 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           φ⊑ = subst (Rel.φ R′ N′ k ⊑_) (sym (lφ-ˡ (RC N′ xo′) k)) (⊑-⊕ˡ (Rel.φ R′ N′ k) (lZs (RC N′ xo′) k))
           ls = lane-clear le xo xo′ st≡ y′ ly rn′ nc′ (≼-refl {k}) (inj₁ refl) (clear-≼ (Rel.φ R′ N′ k) (lφ (RC N′ xo′) k) (⊑-≼ φ⊑) cl*)
           pr = rel-pull R′ ⦃ rc-ok< xo′ xo st≡ ⦄ ⦃ rc-ok N′ xo′ ⦄ le y′ un nl′ (proj₂ (proj₂ ls))
-          sm = lane-same xo xo′ st≡ N k
+          sm = mg-lane-same xo xo′ st≡ N k
           zs≡ : lZs (RC N xo) k ≡ lZs (RC N′ xo′) k
           zs≡ = cong₂ (λ b r → if b then sub (readerR r) ∷ ix 1 ∷ ix 0 ∷ last ∷ [] else sub (readerR r) ∷ []) (end-same le xo′ (proj₂ (proj₂ (proj₂ pr)))) st≡
 
@@ -1085,6 +1085,7 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             where module RO = Rel (Out.rel Os)
           go (psrc x₀ ne up)     bd = outer x₀ ne (up tt) bd
           go (plane xo ly lq ee) bd = inlane xo ly lq ee bd
+          go (phand _ _ _ ()) bd
 
       rel : Rel Sp (Pd op) Q′ p c₁
       rel = record

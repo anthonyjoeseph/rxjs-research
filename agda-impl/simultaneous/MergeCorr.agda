@@ -184,39 +184,51 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     -- seats each lane under its value's row, and hands off nowhere.
     -- Declared over an abstract lane record, then applied: a record's
     -- field types unfold every transparent name in them, and a value's
-    -- lane record (`valRec`) unfolds into its whole lane.
-    module Seated (Lns : ∀ N → List (LaneRec N)) (RC′ : ∀ N {q a} → TR (S N) q (out a) → LaneRec N)
-      (RT : ∀ N {q a} → oM N q (out a) → EmissionSet B) (RT* : ∀ N {q a} → oM N q (out a) → EmissionSet (IE B))
-      (Lane : ℕ → Pos → A → EmissionSet B) (Hand : ℕ → Pos → Set)
-      (Lane* : ℕ → Pos → A → EmissionSet (IE B)) (Hand* : ℕ → Pos → Set)
-      (rt-tab : ∀ N {q a k e} (xo : oM N q (out a)) → RT N xo k e → TR (LaneRec.tab (RC′ N xo)) k e)
-      (rt*-tab : ∀ N {q a l e′} (xo : oM N q (out a)) → RT* N xo l e′ → TR (ETab (RC′ N xo) N) l e′)
-      (rt-of : ∀ N {q a k e k₀ e₀} (xo : oM N q (out a)) → RT N xo k e → TR (LaneRec.tab (RC′ N xo)) k₀ e₀ → RT N xo k₀ e₀)
-      (rt*-of : ∀ N {q a k e l e′} (xo : oM N q (out a)) → RT N xo k e → TR (ETab (RC′ N xo) N) l e′ → RT* N xo l e′)
-      (lns-unheld : ∀ N {k e} → TR (S N) k e → holder (Lns N) k ≡ nothing)
-      (lns-mark-unheld : ∀ N {q a} → TR (S N) q (out a) → holder (Lns N) (q ⊕ [ ix 0 ]) ≡ nothing)
-      (lns-end-above : ∀ N {k e} → TR (S N) k e → lastWith (λ R → endAt (LaneRec.tab R) (up k)) (Lns N) ≡ nothing)
-      (lns-mark-above : ∀ N {q a} → TR (S N) q (out a) → lastWith (λ R → endAt (LaneRec.tab R) (up (q ⊕ [ ix 0 ]))) (Lns N) ≡ nothing)
-      (lns-holder : ∀ N {q a k e} (xo : TR (S N) q (out a)) → RT N xo k e → LaneRec.st (RC′ N xo) ≺ k → holder (Lns N) k ≡ just (RC′ N xo))
-      (lane→ : ∀ N {q a k e} (xo : oM N q (out a)) → Lane N q a k e → RT N xo k e × LaneRec.st (RC′ N xo) ≺ k)
-      (→lane : ∀ N {q a k e} (xo : oM N q (out a)) → RT N xo k e → LaneRec.st (RC′ N xo) ≺ k → Lane N q a k e)
-      (lane-at* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a l e′} (xo : oM N q (out a)) → RT* N xo l e′ → Lane* N (val* N q) a l e′)
-      (lane-of* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q* a* l e*} → oM* N q* (out a*) → Lane* N q* a* l e*
-                → Σ Pos λ q → Σ A λ a → Σ (oM N q (out a)) λ xo → RT* N xo l e* × q* ≡ val* N q)
-      (lane-same : ∀ {N N′ q a} (xo : oM N q (out a)) (xo′ : oM N′ q (out a)) → LaneRec.stE (RC′ N xo) ≡ LaneRec.stE (RC′ N′ xo′)
-                 → ∀ M y → Same (Out.rel (LaneRec.lane (RC′ N′ xo′))) (Out.rel (LaneRec.lane (RC′ N xo))) M y)
-      (rt-irr : ∀ N {q a k e} (xo xo′ : oM N q (out a)) → RT N xo k e → RT N xo′ k e)
-      (hand? : ∀ N c → Dec (Hand N c))
-      (hand→* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c} (xo : oM N q (out a)) → RT N xo c end → Hand N c → Hand* N (lφ (RC′ N xo) c))
-      (hand*← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c} (xo : oM N q (out a)) → RT N xo c end → Hand* N (lφ (RC′ N xo) c) → Hand N c)
-      (hand-not-src : ∀ N {q a c e} (xo : oM N q (out a)) → RT N xo c end → Hand N c → ¬ TR (S N) (c ⊕ [ ix 0 ]) e)
-      (put-unhanded : ∀ N {q a k e l} (xo : oM N q (out a)) → RT N xo k e → lPut (RC′ N xo) k l → ¬ Hand* N l)
-      (seat-of : ∀ N {q a k e} (xo : oM N q (out a)) → RT N xo k e
-               → LaneRec.seat (RC′ N xo) ≡ q
-                 ⊎ Σ Pos λ q′ → Σ A λ a′ → Σ (oM N q′ (out a′)) λ xo′ → RT N xo′ (LaneRec.seat (RC′ N xo)) end × Hand N (LaneRec.seat (RC′ N xo)))
-      (hand-unheld : ∀ N {q a c} (xo : oM N q (out a)) → RT N xo c end → Hand N c → holder (Lns N) (c ⊕ [ ix 0 ]) ≡ nothing)
-      (hand-above : ∀ N {q a c} (xo : oM N q (out a)) → RT N xo c end → Hand N c
-                  → lastWith (λ R → endAt (LaneRec.tab R) (up (c ⊕ [ ix 0 ]))) (Lns N) ≡ just (RC′ N xo)) where
+    -- lane record (`valRec`) unfolds into its whole lane.  One record of
+    -- the pieces, not one parameter each: see `docs/agda-traps.md`, "A
+    -- module applied to many arguments".
+    record Seating : Set₂ where
+      no-eta-equality
+      field
+        Seats : ∀ N → List (LaneRec N)
+        RC′ : ∀ N {q a} → TR (S N) q (out a) → LaneRec N
+        RT : ∀ N {q a} → oM N q (out a) → EmissionSet B
+        RT* : ∀ N {q a} → oM N q (out a) → EmissionSet (IE B)
+        Lane : ℕ → Pos → A → EmissionSet B
+        Hand : ℕ → Pos → Set
+        Lane* : ℕ → Pos → A → EmissionSet (IE B)
+        Hand* : ℕ → Pos → Set
+        rt-tab : ∀ N {q a k e} (xo : oM N q (out a)) → RT N xo k e → TR (LaneRec.tab (RC′ N xo)) k e
+        rt*-tab : ∀ N {q a l e′} (xo : oM N q (out a)) → RT* N xo l e′ → TR (ETab (RC′ N xo) N) l e′
+        rt-of : ∀ N {q a k e k₀ e₀} (xo : oM N q (out a)) → RT N xo k e → TR (LaneRec.tab (RC′ N xo)) k₀ e₀ → RT N xo k₀ e₀
+        rt*-of : ∀ N {q a k e l e′} (xo : oM N q (out a)) → RT N xo k e → TR (ETab (RC′ N xo) N) l e′ → RT* N xo l e′
+        lns-unheld : ∀ N {k e} → TR (S N) k e → holder (Seats N) k ≡ nothing
+        lns-mark-unheld : ∀ N {q a} → TR (S N) q (out a) → holder (Seats N) (q ⊕ [ ix 0 ]) ≡ nothing
+        lns-end-above : ∀ N {k e} → TR (S N) k e → lastWith (λ R → endAt (LaneRec.tab R) (up k)) (Seats N) ≡ nothing
+        lns-mark-above : ∀ N {q a} → TR (S N) q (out a) → lastWith (λ R → endAt (LaneRec.tab R) (up (q ⊕ [ ix 0 ]))) (Seats N) ≡ nothing
+        lns-holder : ∀ N {q a k e} (xo : TR (S N) q (out a)) → RT N xo k e → LaneRec.st (RC′ N xo) ≺ k → holder (Seats N) k ≡ just (RC′ N xo)
+        lane→ : ∀ N {q a k e} (xo : oM N q (out a)) → Lane N q a k e → RT N xo k e × LaneRec.st (RC′ N xo) ≺ k
+        →lane : ∀ N {q a k e} (xo : oM N q (out a)) → RT N xo k e → LaneRec.st (RC′ N xo) ≺ k → Lane N q a k e
+        lane-at* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a l e′} (xo : oM N q (out a)) → RT* N xo l e′ → Lane* N (val* N q) a l e′
+        lane-of* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q* a* l e*} → oM* N q* (out a*) → Lane* N q* a* l e*
+          → Σ Pos λ q → Σ A λ a → Σ (oM N q (out a)) λ xo → RT* N xo l e* × q* ≡ val* N q
+        lane-same : ∀ {N N′ q a} (xo : oM N q (out a)) (xo′ : oM N′ q (out a)) → LaneRec.stE (RC′ N xo) ≡ LaneRec.stE (RC′ N′ xo′)
+          → ∀ M y → Same (Out.rel (LaneRec.lane (RC′ N′ xo′))) (Out.rel (LaneRec.lane (RC′ N xo))) M y
+        rt-irr : ∀ N {q a k e} (xo xo′ : oM N q (out a)) → RT N xo k e → RT N xo′ k e
+        hand? : ∀ N c → Dec (Hand N c)
+        hand→* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c} (xo : oM N q (out a)) → RT N xo c end → Hand N c → Hand* N (lφ (RC′ N xo) c)
+        hand*← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c} (xo : oM N q (out a)) → RT N xo c end → Hand* N (lφ (RC′ N xo) c) → Hand N c
+        hand-not-src : ∀ N {q a c e} (xo : oM N q (out a)) → RT N xo c end → Hand N c → ¬ TR (S N) (c ⊕ [ ix 0 ]) e
+        put-unhanded : ∀ N {q a k e l} (xo : oM N q (out a)) → RT N xo k e → lPut (RC′ N xo) k l → ¬ Hand* N l
+        seat-of : ∀ N {q a k e} (xo : oM N q (out a)) → RT N xo k e
+          → LaneRec.seat (RC′ N xo) ≡ q
+          ⊎ Σ Pos λ q′ → Σ A λ a′ → Σ (oM N q′ (out a′)) λ xo′ → RT N xo′ (LaneRec.seat (RC′ N xo)) end × Hand N (LaneRec.seat (RC′ N xo))
+        hand-unheld : ∀ N {q a c} (xo : oM N q (out a)) → RT N xo c end → Hand N c → holder (Seats N) (c ⊕ [ ix 0 ]) ≡ nothing
+        hand-above : ∀ N {q a c} (xo : oM N q (out a)) → RT N xo c end → Hand N c
+          → lastWith (λ R → endAt (LaneRec.tab R) (up (c ⊕ [ ix 0 ]))) (Seats N) ≡ just (RC′ N xo)
+
+    module Seated (Sg : Seating) where
+      open Seating Sg
 
       -- A value's lane's subscription, plain and elaborated.
       RS : ∀ N {q a} → oM N q (out a) → Pos
@@ -266,7 +278,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       -- A JOINER'S CORRESPONDENCE, ITS PARTS.
       module Joins (J : Joiner) where
         open Joiner J public
-        open By op Lns RC′ RT lns-unheld lns-mark-unheld lns-end-above lns-mark-above lns-holder public
+        open By op Seats RC′ RT lns-unheld lns-mark-unheld lns-end-above lns-mark-above lns-holder public
 
         Q′ : ℕ → Maybe (Tb.Listed (IE B))
         Q′ N = listC (3 + N) n (core op) (ρ*c N) c₁
@@ -313,7 +325,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         nj ()
 
         lane-φ : ∀ {N q a k e} (xo : oM N q (out a)) → RT N xo k e → RS N xo ≺ k → φ′ N k ≡ lφ (RC′ N xo) k
-        lane-φ {N} {k = k} xo y lt = cong (λ h → rowφ N k h (ends-above k (Lns N))) (mg-holder N xo y lt)
+        lane-φ {N} {k = k} xo y lt = cong (λ h → rowφ N k h (ends-above k (Seats N))) (mg-holder N xo y lt)
 
         lane-late→ : ∀ {N q a k e} (xo : oM N q (out a)) → RT N xo k e → RS N xo ≺ k → Late′ N k → RL (RC′ N xo) k
         lane-late→ {N} {k = k} xo y lt l = subst (lateAt N k) (mg-holder N xo y lt) l
@@ -718,27 +730,53 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       where I = tab-at n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) {ρ*c} uρ*c Dc (stAd* N q) N
 
     -- An elaborated value's lane is its value's.
-    mg-lane-of* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q* a* l e*} → oM* N q* (out a*) → LnM* N q* a* l e*
+    mg-lane-of* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q* a* l e*} → oM* N q* (out a*) → LM* a* (q* ⊕ [ ix 1 ]) N l e*
                 → Σ Pos λ q → Σ A λ a → Σ (oM N q (out a)) λ _ → LM* a (st* N q) N l e* × q* ≡ val* N q
-    mg-lane-of* N {q*} {a*} {l} {e*} xo* (y* , _) =
-      q₀ , a₀ , xo , subst₂ (λ a′ q′ → LM* a′ q′ N l e*) a≡ (trans (cong (_⊕ [ ix 1 ]) eq) (sym (st*-val (proj₁ (mg-valAt N xo))))) y* , eq
+    mg-lane-of* N {a* = a*} {l} {e*} xo* y* = go xo* y* (mg-val← N xo*)
       where
-        v = mg-val← N xo*
-        q₀ = proj₁ v
-        a₀ = proj₁ (proj₂ v)
-        xo = proj₁ (proj₂ (proj₂ v))
-        eq = proj₂ (proj₂ (proj₂ v))
-        a≡ : a* ≡ a₀
-        a≡ = each-func (subst (λ z → oM* N z (out a*)) eq xo*) (each-row xo)
+        go : ∀ {q*} → oM* N q* (out a*) → LM* a* (q* ⊕ [ ix 1 ]) N l e* → (Σ Pos λ q → Σ A λ a → oM N q (out a) × q* ≡ val* N q)
+           → Σ Pos λ q → Σ A λ a → Σ (oM N q (out a)) λ _ → LM* a (st* N q) N l e* × q* ≡ val* N q
+        go x* y (q₀ , a₀ , xo , refl) =
+          q₀ , a₀ , xo , subst (λ a′ → LM* a′ (st* N q₀) N l e*) (each-func x* (each-row xo))
+                           (subst (λ z → LM* a* z N l e*) (sym (st*-val (proj₁ (mg-valAt N xo)))) y) , refl
 
     -- THE MERGE'S SEATING: each value's lane under its row, no hand-offs.
-    open Seated Lns RC (λ N xo → TR (LaneRec.tab (RC N xo))) (λ N xo → TR (ETab (RC N xo) N))
-      LnM (λ _ _ → ⊥) LnM* (λ _ _ → ⊥)
-      (λ N xo y → y) (λ N xo y → y) (λ N xo _ y → y) (λ N xo _ y → y)
-      merge-unheld merge-mark-unheld merge-end-above merge-mark-above (λ N xo y lt → merge-holder N xo y lt)
-      (λ N xo y → y) (λ N xo y lt → y , lt) (λ N xo y → mg-lane-at* N xo y) (λ N xo* y* → mg-lane-of* N xo* y*)
-      (λ xo xo′ e → mg-lane-same xo xo′ e) (λ N xo xo′ y → y) (λ N c → no (λ ())) (λ N xo y ()) (λ N xo y ()) (λ N xo y ())
-      (λ N xo y pu ()) (λ N xo y → inj₁ refl) (λ N xo y ()) (λ N xo y ()) public
+    mergeSeat : Seating
+    mergeSeat = record
+      { Seats = Lns
+      ; RC′ = RC
+      ; RT = λ N {q} {a} _ → LM a (q ⊕ [ ix 1 ]) N
+      ; RT* = λ N {q} {a} _ → LM* a (st* N q) N
+      ; Lane = LnM
+      ; Hand = λ _ _ → ⊥
+      ; Lane* = LnM*
+      ; Hand* = λ _ _ → ⊥
+      ; rt-tab = λ N xo y → y
+      ; rt*-tab = λ N xo y → y
+      ; rt-of = λ N xo _ y → y
+      ; rt*-of = λ N xo _ y → y
+      ; lns-unheld = merge-unheld
+      ; lns-mark-unheld = merge-mark-unheld
+      ; lns-end-above = merge-end-above
+      ; lns-mark-above = merge-mark-above
+      ; lns-holder = λ N xo y lt → merge-holder N xo y lt
+      ; lane→ = λ N xo y → y
+      ; →lane = λ N xo y lt → y , lt
+      ; lane-at* = λ N xo y → mg-lane-at* N xo y
+      ; lane-of* = λ N xo* y* → mg-lane-of* N xo* (proj₁ y*)
+      ; lane-same = λ xo xo′ e → mg-lane-same xo xo′ e
+      ; rt-irr = λ N xo xo′ y → y
+      ; hand? = λ N c → no (λ ())
+      ; hand→* = λ N xo y ()
+      ; hand*← = λ N xo y ()
+      ; hand-not-src = λ N xo y ()
+      ; put-unhanded = λ N xo y pu ()
+      ; seat-of = λ N xo y → inj₁ refl
+      ; hand-unheld = λ N xo y ()
+      ; hand-above = λ N xo y ()
+      }
+
+    open Seated mergeSeat public
 
     -- THE MERGE: every value runs, no lane is cut off.
     mergeJ : Joiner

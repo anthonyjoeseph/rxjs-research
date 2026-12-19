@@ -103,7 +103,7 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       ; off-up = λ { _ {_} {k} {k′} (q′ , a′ , x , l₁ , l₂) le → q′ , a′ , x , l₁ , ≺-≼-≺ {q′} {k} {k′} l₂ le }
       ; off-inside = sw-off-inside ; off*-inside = sw-off*-inside
       ; img-on = λ N xo _ → sw-img-on N xo ; put-on = λ N xo _ → sw-put-on N xo
-      ; on← = λ N xo _ → sw-on← N xo ; lead-on = λ N xo _ → sw-lead-on N xo }
+      ; on← = λ N xo _ → sw-on← N xo ; seat-runs = λ { _ _ _ _ _ _ () } ; lead-on = λ N xo _ → sw-lead-on N xo }
 
     module HS = JH.Base Os Ls Lc al lk swJ
 

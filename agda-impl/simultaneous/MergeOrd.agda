@@ -177,6 +177,8 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         where pu = lane-put→ xo y ly pl
       put-pair N x pl x′ un′ nl′ lt (outer o o′) = put-before-o N x pl x′ un′ nl′ lt o o′
       put-pair N x pl x′ un′ nl′ lt (apart ap)   = put-before-x N x pl x′ un′ nl′ lt ap
+      put-pair N x pl x′ un′ nl′ lt (handed (inj₁ (_ , _ , _ , _ , _ , _ , () , _)))
+      put-pair N x pl x′ un′ nl′ lt (handed (inj₂ (_ , _ , _ , _ , _ , _ , () , _)))
 
       put-before′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k l k′ e′} → TR (Pd op N) k skip → Put′ N k l → TR (Pd op N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′ → l ≼ φ′ N k′
       put-before′ N x pl x′ un′ nl′ lt = put-pair N x pl x′ un′ nl′ lt (pair (part (j→ x)) (part (j→ x′)))
@@ -189,6 +191,8 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         where pu = lane-put→ xo y ly pl
       pin-pair N x pl x′ un′ nl′ lt (outer o _) = ⊥-elim (pin-not-outer x o)
       pin-pair N x pl x′ un′ nl′ lt (apart ap)  = pin-before-x N x pl x′ un′ nl′ lt ap
+      pin-pair N x pl x′ un′ nl′ lt (handed (inj₁ (_ , _ , _ , _ , _ , _ , () , _)))
+      pin-pair N x pl x′ un′ nl′ lt (handed (inj₂ (_ , _ , _ , _ , _ , _ , () , _)))
 
       pin-before′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k r l k′ e′} → TR (Pd op N) k (pin r) → Put′ N k l → TR (Pd op N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′ → l ≼ φ′ N k′
       pin-before′ N x pl x′ un′ nl′ lt = pin-pair N x pl x′ un′ nl′ lt (pair (part (j→ x)) (part (j→ x′)))
@@ -202,8 +206,8 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       LaneOf : ℕ → Pos → Ev (IE B) → Set
       LaneOf N l e′ = Σ Pos λ q → Σ A λ a → Σ (oM N q (out a)) λ _ → LM* a (st* N q) N l e′ × Runs* N (val* N q) × ¬ Off* N (val* N q) l
 
-      lane-of : ∀ N ⦃ _ : OkAt Sp N ⦄ {q* a* l e′} → oM* N q* (out a*) → LM* a* (q* ⊕ [ ix 1 ]) N l e′ → Runs* N q* → ¬ Off* N q* l → LaneOf N l e′
-      lane-of N xo* y* r* nc* = lane-had N (lane-of* N xo* y*) r* nc*
+      lane-of : ∀ N ⦃ _ : OkAt Sp N ⦄ {q* a* l e′} → oM* N q* (out a*) → LnM* N q* a* l e′ → Runs* N q* → ¬ Off* N q* l → LaneOf N l e′
+      lane-of N xo* y* r* nc* = lane-had N (mg-lane-of* N xo* (proj₁ y*)) r* nc*
         where
           lane-had : ∀ N {q* l e′} → (Σ Pos λ q → Σ A λ a → Σ (oM N q (out a)) λ _ → LM* a (st* N q) N l e′ × q* ≡ val* N q)
                   → Runs* N q* → ¬ Off* N q* l → LaneOf N l e′
@@ -223,7 +227,7 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       shown-of : ∀ N ⦃ _ : OkAt Sp N ⦄ {l e′} → Shown (One valuesOf) e′ → Work e′ → LaneOf N l e′ → Back N l e′
       shown-of N sh w (q , a , xo , y*′ , r* , nc*) = shown-at N xo r* nc* w (Corr.shown← (lane-corr (RC N xo) ⦃ rc-ok N xo ⦄) y*′ sh)
 
-      shown-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q* a* l e′} → oM* N q* (out a*) → Runs* N q* → LM* a* (q* ⊕ [ ix 1 ]) N l e′ → ¬ Off* N q* l
+      shown-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q* a* l e′} → oM* N q* (out a*) → Runs* N q* → LnM* N q* a* l e′ → ¬ Off* N q* l
                  → Shown (One valuesOf) e′ → Work e′ → Back N l e′
       shown-lane N xo* r* y* nc* sh w = shown-of N sh w (lane-of N xo* y* r* nc*)
 
@@ -247,7 +251,7 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       lend-of : ∀ N ⦃ _ : OkAt Sp N ⦄ {l} → MJ*.J.Done N l → LaneOf N l end → Back N l end
       lend-of N d* (q , a , xo , y*′ , r* , nc*) = lend-at N xo r* nc* d* (Corr.shown← (lane-corr (RC N xo) ⦃ rc-ok N xo ⦄) y*′ tt)
 
-      shown-lend : ∀ N ⦃ _ : OkAt Sp N ⦄ {q* a* l} → oM* N q* (out a*) → Runs* N q* → LM* a* (q* ⊕ [ ix 1 ]) N l end → ¬ Off* N q* l → MJ*.J.Done N l → Back N l end
+      shown-lend : ∀ N ⦃ _ : OkAt Sp N ⦄ {q* a* l} → oM* N q* (out a*) → Runs* N q* → LnM* N q* a* l end → ¬ Off* N q* l → MJ*.J.Done N l → Back N l end
       shown-lend N xo* r* y* nc* d* = lend-of N d* (lane-of N xo* y* r* nc*)
 
       shown-end : ∀ N ⦃ _ : OkAt Sp N ⦄ {l} → MJ*.J.Done N l → (Σ Pos λ c → oM N c end × l ≡ srcφ N c) → Back N l end
@@ -260,8 +264,8 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       shown-j N sh (Joining.opin _)    = ⊥-elim sh
       shown-j N sh (Joining.opass _ _) = ⊥-elim sh
       shown-j N sh (Joining.oend x* d*) = shown-end N d* (each-end← N x*)
-      shown-j N sh (Joining.lane xo* r* (y* , _) nc* w)    = shown-lane N xo* r* y* nc* sh w
-      shown-j N sh (Joining.lend xo* r* (y* , _) nc* _ d*) = shown-lend N xo* r* y* nc* d*
+      shown-j N sh (Joining.lane xo* r* y* nc* w)    = shown-lane N xo* r* y* nc* sh w
+      shown-j N sh (Joining.lend xo* r* y* nc* _ d*) = shown-lend N xo* r* y* nc* d*
       shown-j N sh (Joining.lpass _ _ _ _ _ _) = ⊥-elim sh
       shown-j N sh (Joining.hand _ _ _ _ ())
       shown-j N sh (Joining.left _ _ _ _ _)    = ⊥-elim sh
@@ -281,6 +285,8 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           (Corr.inst (lane-corr (RC N xo) ⦃ rc-ok N xo ⦄) y y′ (unp₀ ee un) (unp₀ ee′ un′) (lane-nl xo y ly nl) (lane-nl xo y′ ly′ nl′))
       inst-pair N x x′ un un′ nl nl′ (outer o o′) = inst-o N x x′ un un′ nl nl′ o o′
       inst-pair N x x′ un un′ nl nl′ (apart ap)   = inst-x N x x′ un un′ nl nl′ ap
+      inst-pair N x x′ un un′ nl nl′ (handed (inj₁ (_ , _ , _ , _ , _ , _ , () , _)))
+      inst-pair N x x′ un un′ nl nl′ (handed (inj₂ (_ , _ , _ , _ , _ , _ , () , _)))
 
       inst′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k k′ e e′} → TR (Pd op N) k e → TR (Pd op N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′
             → (instantOf (φ′ N k) ≡ instantOf (φ′ N k′) ⇔ instantOf k ≡ instantOf k′)
@@ -296,6 +302,7 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           (CO.home N x₀ (up un) (λ l → nl (src-late← x₀ l)))
       home-part N un nl (plane xo y ly ee) =
         ⇔-subst (cong instantOf (sym (lane-φ xo y ly))) refl refl refl (home-lane N xo y ly (unp₀ ee un) (lane-nl xo y ly nl))
+      home-part N un nl (phand _ _ _ ())
 
       home′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (Pd op N) k e → Unpinned e → ¬ Late′ N k → (instantOf (φ′ N k) ≡ instantOf c₁ ⇔ instantOf k ≡ instantOf p)
       home′ N x un nl = home-part N un nl (part (j→ x))
@@ -361,7 +368,7 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                      × (lφ (RC N xo) k ≼ m ⊎ Corr.Leads (lane-corr (RC N xo) ⦃ rc-ok N xo ⦄) k) × instantOf (lφ (RC N xo) k) ≡ instantOf m)
                → MPlace N m
       place-in N {q} {m = m} xo _ _ y*′ (inj₁ ie) =
-        place-mark N {m = m} xo (≺→≼ {val* N q ⊕ [ ix 0 ]} {m} (≺-trans {val* N q ⊕ [ ix 0 ]} {val* N q ⊕ [ ix 1 ]} {m} (ticks (val* N q) 0) (proj₂ (lane-at* N xo y*′))))
+        place-mark N {m = m} xo (≺→≼ {val* N q ⊕ [ ix 0 ]} {m} (≺-trans {val* N q ⊕ [ ix 0 ]} {val* N q ⊕ [ ix 1 ]} {m} (ticks (val* N q) 0) (proj₂ (mg-lane-at* N xo y*′))))
           (trans (sym (inst-⊕ (val* N q) [ ix 1 ])) (sym (trans ie (cong instantOf (st*-val (proj₁ (mg-valAt N xo)))))))
       place-in N {m = m} xo r nc* y*′ (inj₂ (k , e , yk , un , nl , im , inj₂ ld , ie)) =
         place-lead N {m = m} xo r yk (lane-past N xo yk) (lead-on N xo r yk (lane-past N xo yk) ld ie nc*) un nl im ie
@@ -404,7 +411,7 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       place-of N {m} lv (q , a , xo , y*′ , r* , nc*) =
         place-live N xo (runs← N xo r*) nc* y*′ lv (live? (Tab n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c (st* N q) N) m)
 
-      place-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q* a* m e*} → oM* N q* (out a*) → Runs* N q* → LM* a* (q* ⊕ [ ix 1 ]) N m e* → ¬ Off* N q* m → Live (TR (Q′ N)) m → MPlace N m
+      place-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q* a* m e*} → oM* N q* (out a*) → Runs* N q* → LnM* N q* a* m e* → ¬ Off* N q* m → Live (TR (Q′ N)) m → MPlace N m
       place-lane N xo* r* y* nc* lv = place-of N lv (lane-of N xo* y* r* nc*)
 
       place-j : ∀ N ⦃ _ : OkAt Sp N ⦄ {m e′} → Live (TR (Q′ N)) m → MJ*.Jc N m e′ → MPlace N m
@@ -413,8 +420,8 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       place-j N _  (Joining.opin x*)                    = place-each N x*
       place-j N _  (Joining.oend x* _)                  = place-each N x*
       place-j N _  (Joining.opass x* _)                 = place-each N x*
-      place-j N lv (Joining.lane xo* r* (y* , _) nc* _)    = place-lane N xo* r* y* nc* lv
-      place-j N lv (Joining.lend xo* r* (y* , _) nc* _ _)  = place-lane N xo* r* y* nc* lv
+      place-j N lv (Joining.lane xo* r* y* nc* _)    = place-lane N xo* r* y* nc* lv
+      place-j N lv (Joining.lend xo* r* y* nc* _ _)  = place-lane N xo* r* y* nc* lv
       place-j N lv (Joining.lpass xo* r* (y* , _) nc* _ _) = place-lane N xo* r* y* nc* lv
       place-j N lv (Joining.hand _ _ _ _ ())
       place-j N lv (Joining.left xo* r* (y* , _) nr ins)   = place-lane N xo* r* y* (off*-inside N xo* y* ins nr) lv

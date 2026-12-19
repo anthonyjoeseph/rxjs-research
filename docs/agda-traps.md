@@ -242,6 +242,22 @@ opaque unfolding Sh′ ; sh-in k P … (Connecting.body … r …) = …  -- mat
 them under `unfolding` (a `subst` or a wrapper converting the type: 6–12 s).
 Measured: `lane-at` 42 s, `ended-fail` 43 s → under 2 s each.
 
+### A module applied to many arguments pays in the dead-code walk
+
+```agda
+module Seated (Lns : …) (RC′ : …) (RT : …) … (hand-above : …) where …   -- 31 parameters
+open Seated Lns RC (λ N _ → LM …) … (λ N xo y ()) public                  -- 600 s, no definition charged
+```
+```agda
+record Seating : Set₂ where no-eta-equality ; field Seats : … ; RC′ : … ; …
+module Seated (Sg : Seating) where open Seating Sg
+mergeSeat : Seating ; mergeSeat = record { Seats = Lns ; … }
+open Seated mergeSeat public                                               -- the application passes one name
+```
+The cost is `DeadCode.DeadCodeReachable` (`--profile=internal`), billed to no definition,
+so `--profile=definitions` shows only "Miscellaneous". Not the copies' export: dropping
+`public` changed nothing. `--save-metas`: no help. Measured: MergeCorr 687 s → 82 s.
+
 ### An unsigned `where` tuple guesses its Σ family
 
 ```agda

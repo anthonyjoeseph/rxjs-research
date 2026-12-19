@@ -86,6 +86,7 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       ; done? = ex-done? ; done*? = ex-done*? ; runs→ = ex-runs→ ; runs← = ex-runs←
       ; off-up = λ { _ () } ; off-inside = λ { _ _ _ _ _ () }
       ; off*-inside = λ { _ _ _ _ _ () } ; img-on = λ { _ _ _ _ _ _ () } ; put-on = λ { _ _ _ _ _ _ _ () } ; on← = λ { _ _ _ _ _ _ _ () }
+      ; seat-runs = λ { _ _ _ _ _ _ () }
       ; lead-on = λ { _ _ _ _ _ _ _ _ () } }
 
     module HX = JH.Base Os Ls Lc al lk exJ

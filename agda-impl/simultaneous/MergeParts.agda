@@ -116,6 +116,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     un-part (pmark xo) un x₀ ne         = ⊥-elim (RO.flat xo x₀)
     un-part (psrc x′ ne′ up) un x₀ ne   = subst Unpinned (RO.func x′ x₀) (up un)
     un-part (plane xo y ly ee) un x₀ ne = ⊥-elim (held-apart xo y ly (inj₁ (_ , x₀ , ne)))
+    un-part (phand _ _ _ ()) un x₀ ne
 
     obase : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (Pd op N) k e → Unpinned e → ¬ Late′ N k → OuterAt N k → Base N k
     obase N {k} x un nl (inj₁ (e₀ , x₀ , ne)) =
@@ -427,6 +428,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     part-after N x (pmark xo)         un nl = base-after N (obase N x un nl (inj₂ (_ , _ , xo , refl)))
     part-after N x (psrc x₀ ne _)     un nl = base-after N (obase N x un nl (inj₁ (_ , x₀ , ne)))
     part-after N x (plane xo y ly ee) un nl = lane-after N xo y ly (unp₀ ee un) (lane-nl xo y ly nl)
+    part-after N x (phand _ _ _ ()) un nl
 
     mg-after-φ : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (Pd op N) k e → Unpinned e → ¬ Late′ N k → c₁ ≼ φ′ N k
     mg-after-φ {N} {k} x un nl = ≺→≼ {c₁} {φ′ N k} (part-after N x (part (j→ x)) un nl)
@@ -434,14 +436,15 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     -- A put row is a source row or a lane's: no marker is put.
     part-put : ∀ N {k e l} → Part N k e → Put′ N k l
              → (Σ (Ev A) λ e′ → oM N k e′ × Put′ N k l)
-             ⊎ (Σ Pos λ q → Σ A λ a → Σ (Ev B) λ e′ → oM N q (out a) × MJ.Lane N q a k e′ × Put′ N k l)
+             ⊎ (Σ Pos λ q → Σ A λ a → Σ (Ev B) λ e′ → oM N q (out a) × LnM N q a k e′ × Put′ N k l)
     part-put N (pmark xo) pl                     = ⊥-elim (RO.flat xo (proj₁ (proj₂ (outer-put N (inj₂ (_ , _ , xo , refl)) pl))))
     part-put N (psrc x₀ ne _) pl                 = inj₁ (_ , x₀ , pl)
     part-put N (plane {q} {a} xo y ly ee) pl     = inj₂ (q , a , _ , xo , (y , ly) , pl)
+    part-put N (phand _ _ _ ()) pl
 
     mg-put-split : ∀ N {k e l} → MJ.Jc N k e → Put′ N k l
                  → (Σ (Ev A) λ e′ → oM N k e′ × Put′ N k l)
-                 ⊎ (Σ Pos λ q → Σ A λ a → Σ (Ev B) λ e′ → oM N q (out a) × MJ.Lane N q a k e′ × Put′ N k l)
+                 ⊎ (Σ Pos λ q → Σ A λ a → Σ (Ev B) λ e′ → oM N q (out a) × LnM N q a k e′ × Put′ N k l)
     mg-put-split N j pl = part-put N (part j) pl
 
     ----------------------------------------------------------------------
@@ -481,6 +484,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         (bk-lane N (lastWith-∈ _ (Lns N) (mg-holder N xo y ly))
           (in-up {B = Rel.bk (Out.rel (LaneRec.lane (RC N xo))) N}
                  (Rel.in-bk (Out.rel (LaneRec.lane (RC N xo))) ⦃ rc-ok N xo ⦄ y (unp₀ ee un) (lane-nl xo y ly nl)) (lane-up (RC N xo) k)))
+    part-bk N x (phand _ _ _ ()) un nl
 
     mg-in-bk : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (Pd op N) k e → Unpinned e → ¬ Late′ N k → k ∈ bk′ N (φ′ N k)
     mg-in-bk {N} x un nl = part-bk N x (part (j→ x)) un nl
@@ -540,6 +544,8 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         (Corr.mono (lane-corr (RC N xo) ⦃ rc-ok N xo ⦄) y y′ (unp₀ ee un) (unp₀ ee′ un′) (lane-nl xo y ly nl) (lane-nl xo y′ ly′ nl′) lt)
     mono-pair N x x′ un un′ nl nl′ lt (outer o o′) = mono-o N x x′ un un′ nl nl′ lt o o′
     mono-pair N x x′ un un′ nl nl′ lt (apart ap)   = mono-x N x x′ un un′ nl nl′ lt ap
+    mono-pair N x x′ un un′ nl nl′ lt (handed (inj₁ (_ , _ , _ , _ , _ , _ , () , _)))
+    mono-pair N x x′ un un′ nl nl′ lt (handed (inj₂ (_ , _ , _ , _ , _ , _ , () , _)))
 
     mono′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k k′ e e′} → TR (Pd op N) k e → TR (Pd op N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′ → k ≺ k′ → φ′ N k ≺ φ′ N k′
     mono′ N x x′ un un′ nl nl′ lt = mono-pair N x x′ un un′ nl nl′ lt (pair (part (j→ x)) (part (j→ x′)))
@@ -566,6 +572,9 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     open LC.Over Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr)
     open PartsBy Os Ls Lc al lk mergeJ
 
+    lane-of-val* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a l e′} → oM N q (out a) → LM* a (val* N q ⊕ [ ix 1 ]) N l e′ → LM* a (st* N q) N l e′
+    lane-of-val* N {q} {a} {l} {e′} xo y = subst (λ z → LM* a z N l e′) (sym (st*-val (proj₁ (mg-valAt N xo)))) y
+
     lend-row : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c} → oM N q (out a) → LM a (q ⊕ [ ix 1 ]) N c end → Σ (Ev B) λ e → TR (Pd (mergeᶠ nothing) N) c e × Unpinned e
     lend-row N {c = c} xo y =
       dec (done? N c) (λ d → end , j← (Joining.lend xo tt (y , lane-past N xo y) (λ ()) (λ ()) d) tt , tt)
@@ -583,15 +592,15 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         ord : ∀ {k} → (Σ (Ev B) λ e′ → TR (Pd (mergeᶠ nothing) N) k e′ × Unpinned e′) → ¬ Late′ N k → (k ≼ c ⇔ φ′ N k ≼ φ′ N c)
         ord (_ , x₀ , un₀) nl₀ = ≼-img N x₀ x un₀ un nl₀ nl
 
-        img-lane : ∀ {q a} (xo : oM N q (out a)) → Ended (MJ.Lane N q a) c → Ended (MJ*.Lane N (val* N q) a) (φ′ N c)
+        img-lane : ∀ {q a} (xo : oM N q (out a)) → Ended (LnM N q a) c → Ended (LnM* N (val* N q) a) (φ′ N c)
         img-lane xo (c₀ , (y , ly) , le) =
-          lφ (RC N xo) c₀ , lane-at* N xo (lane-end* N xo y)
+          lφ (RC N xo) c₀ , mg-lane-at* N xo (lane-end* N xo y)
           , subst (_≼ φ′ N c) (lane-φ xo y ly) (Equivalence.to (ord (lend-row N xo y) (lane-end-late xo y ly)) le)
 
         lane-of : ∀ {q* a*} → (Σ Pos λ q → Σ A λ a → oM N q (out a) × q* ≡ val* N q) → oM* N q* (out a*) → q* ≺ φ′ N c
-                → (∀ {q a} → oM N q (out a) → ⊤ → q ≺ c → ¬ ⊥ → Ended (MJ.Lane N q a) c) → Ended (MJ*.Lane N q* a*) (φ′ N c)
+                → (∀ {q a} → oM N q (out a) → ⊤ → q ≺ c → ¬ ⊥ → Ended (LnM N q a) c) → Ended (LnM* N q* a*) (φ′ N c)
         lane-of (q , a , xo , refl) xo* lt* ls =
-          subst (λ a′ → Ended (MJ*.Lane N (val* N q) a′) (φ′ N c)) (sym (each-func xo* (each-row xo)))
+          subst (λ a′ → Ended (LnM* N (val* N q) a′) (φ′ N c)) (sym (each-func xo* (each-row xo)))
             (img-lane xo (ls xo tt (Equivalence.from (vo xo) lt*) (λ ())))
 
         to : MJ.J.Done N c → MJ*.J.Done N (φ′ N c)
@@ -601,14 +610,14 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
         lane-from : ∀ {q a l₀} (xo : oM N q (out a)) → l₀ ≼ φ′ N c
                   → (Σ Pos λ k → Σ (Ev B) λ e₀ → l₀ ≡ lφ (RC N xo) k × LM a (q ⊕ [ ix 1 ]) N k e₀ × Unpinned e₀ × ¬ RL (RC N xo) k × Matches e₀ end)
-                  → Ended (MJ.Lane N q a) c
+                  → Ended (LnM N q a) c
         lane-from {q} {a} xo le* (k , e₀ , eq , yk , un₀ , _ , mt) =
           k , (y , ly) , Equivalence.from (ord (lend-row N xo y) (lane-end-late xo y ly)) (subst (_≼ φ′ N c) (trans eq (sym (lane-φ xo y ly))) le*)
           where
             y = subst (LM a (q ⊕ [ ix 1 ]) N k) (ends un₀ mt) yk
             ly = lane-past N xo y
 
-        lane-back : ∀ {q a} (xo : oM N q (out a)) → Ended (MJ*.Lane N (val* N q) a) (φ′ N c) → Ended (MJ.Lane N q a) c
+        lane-back : ∀ {q a} (xo : oM N q (out a)) → Ended (LnM* N (val* N q) a) (φ′ N c) → Ended (LnM N q a) c
         lane-back xo (l₀ , (y* , _) , le*) = lane-from xo le* (Corr.shown← (lane-corr (RC N xo) ⦃ rc-ok N xo ⦄) (lane-of-val* N xo y*) tt)
 
         o-back : ∀ {l₀} → l₀ ≼ φ′ N c → (Σ Pos λ c₀ → oM N c₀ end × l₀ ≡ srcφ N c₀) → Ended (oM N) c
