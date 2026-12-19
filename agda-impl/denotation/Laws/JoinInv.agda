@@ -367,6 +367,17 @@ switch-cut-to : ∀ {A : Set} {o o′ : EmissionSet A} {k q y} → AgreeTo k o o
 switch-cut-to {k = k} {y = y} ag yk (q′ , a′ , x , qq′ , q′y) =
   q′ , a′ , proj₁ (upto ag (≺→≼ {q′} {k} (≺-≼-≺ {q′} {y} {k} q′y yk))) x , qq′ , q′y
 
+-- An exhaust's cursor and its last lane run are values.
+cur-val : ∀ {A B : Set} {L : Pos → A → EmissionSet B} {o : EmissionSet A} {q₁ q} → ExhaustOn.Cur L o q₁ q → Σ A λ a → o q₁ (out a)
+cur-val (ExhaustOn.cur₀ x _)           = _ , x
+cur-val (ExhaustOn.run _ _ _ _ x₂ _ _) = _ , x₂
+cur-val (ExhaustOn.drop _ _ _ x₂ _ _)  = _ , x₂
+
+cur-last : ∀ {A B : Set} {L : Pos → A → EmissionSet B} {o : EmissionSet A} {q₁ q} → ExhaustOn.Cur L o q₁ q → Σ A λ a → o q (out a)
+cur-last (ExhaustOn.cur₀ x _)           = _ , x
+cur-last (ExhaustOn.run _ _ _ _ x₂ _ _) = _ , x₂
+cur-last (ExhaustOn.drop _ x _ _ _ _)   = _ , x
+
 -- An exhaust's last lane run lies at or before its cursor, and ran.
 cur-le : ∀ {A B : Set} {L : Pos → A → EmissionSet B} {o : EmissionSet A} {q₁ q} → ExhaustOn.Cur L o q₁ q → q ≼ q₁
 cur-le {q₁ = q₁} (ExhaustOn.cur₀ _ _)         = ≼-refl {q₁}

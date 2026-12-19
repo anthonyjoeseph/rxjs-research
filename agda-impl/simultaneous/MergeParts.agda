@@ -15,7 +15,7 @@ open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Unit using (⊤; tt)
+open import Data.Unit using (tt)
 open import Function using (_⇔_; Equivalence; mk⇔)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂; cong)
 open import Relation.Nullary using (¬_)
@@ -589,54 +589,6 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       dec (done? N c) (λ d → end , j← (Joining.lend xo tt (y , lane-past N xo y) (λ ()) (λ ()) d) tt , tt)
                       (λ nd → skip , j← (Joining.lpass xo tt (y , lane-past N xo y) (λ ()) (λ ()) nd) tt , tt)
 
-    -- A JOIN ENDS AS ITS IMAGE DOES, at a merge row each value orders
-    -- against as its image does: the outer's end by its image's, each
-    -- lane's by its image's (`lane-end*`, `Corr.shown←`), placed alike by
-    -- the parts' order (`≼-img`).
-    done-at : ∀ N ⦃ _ : OkAt Sp N ⦄ {c e} → TR (Pd (mergeᶠ nothing) N) c e → Unpinned e → ¬ Late′ N c
-            → (∀ {q a} → oM N q (out a) → (q ≺ c ⇔ val* N q ≺ φ′ N c))
-            → MJ.J.Done N c ⇔ MJ*.J.Done N (φ′ N c)
-    done-at N {c} x un nl vo = mk⇔ to from
-      where
-        ord : ∀ {k} → (Σ (Ev B) λ e′ → TR (Pd (mergeᶠ nothing) N) k e′ × Unpinned e′) → ¬ Late′ N k → (k ≼ c ⇔ φ′ N k ≼ φ′ N c)
-        ord (_ , x₀ , un₀) nl₀ = ≼-img N x₀ x un₀ un nl₀ nl
-
-        img-lane : ∀ {q a} (xo : oM N q (out a)) → Ended (LnM N q a) c → Ended (LnM* N (val* N q) a) (φ′ N c)
-        img-lane xo (c₀ , (y , ly) , le) =
-          lφ (RC N xo) c₀ , mg-lane-at* N xo (lane-end* N xo y)
-          , subst (_≼ φ′ N c) (lane-φ xo y ly) (Equivalence.to (ord (lend-row N xo y) (lane-end-late xo y ly)) le)
-
-        lane-of : ∀ {q* a*} → (Σ Pos λ q → Σ A λ a → oM N q (out a) × q* ≡ val* N q) → oM* N q* (out a*) → q* ≺ φ′ N c
-                → (∀ {q a} → oM N q (out a) → ⊤ → q ≺ c → ¬ ⊥ → Ended (LnM N q a) c) → Ended (LnM* N q* a*) (φ′ N c)
-        lane-of (q , a , xo , refl) xo* lt* ls =
-          subst (λ a′ → Ended (LnM* N (val* N q) a′) (φ′ N c)) (sym (each-func xo* (each-row xo)))
-            (img-lane xo (ls xo tt (Equivalence.from (vo xo) lt*) (λ ())))
-
-        to : MJ.J.Done N c → MJ*.J.Done N (φ′ N c)
-        to ((c₀ , x₀ , le) , ls) =
-          (srcφ N c₀ , each-end N (s*-end x₀) , subst (_≼ φ′ N c) (mg-φ-src N x₀ (λ ()) tt) (Equivalence.to (ord (oend-row N x₀) (end-late x₀)) le))
-          , (λ xo* _ lt* _ → lane-of (mg-val← N xo*) xo* lt* ls)
-
-        lane-from : ∀ {q a l₀} (xo : oM N q (out a)) → l₀ ≼ φ′ N c
-                  → (Σ Pos λ k → Σ (Ev B) λ e₀ → l₀ ≡ lφ (RC N xo) k × LM a (q ⊕ [ ix 1 ]) N k e₀ × Unpinned e₀ × ¬ RL (RC N xo) k × Matches e₀ end)
-                  → Ended (LnM N q a) c
-        lane-from {q} {a} xo le* (k , e₀ , eq , yk , un₀ , _ , mt) =
-          k , (y , ly) , Equivalence.from (ord (lend-row N xo y) (lane-end-late xo y ly)) (subst (_≼ φ′ N c) (trans eq (sym (lane-φ xo y ly))) le*)
-          where
-            y = subst (LM a (q ⊕ [ ix 1 ]) N k) (ends un₀ mt) yk
-            ly = lane-past N xo y
-
-        lane-back : ∀ {q a} (xo : oM N q (out a)) → Ended (LnM* N (val* N q) a) (φ′ N c) → Ended (LnM N q a) c
-        lane-back xo (l₀ , (y* , _) , le*) = lane-from xo le* (Corr.shown← (lane-corr (RC N xo) ⦃ rc-ok N xo ⦄) (lane-of-val* N xo y*) tt)
-
-        o-back : ∀ {l₀} → l₀ ≼ φ′ N c → (Σ Pos λ c₀ → oM N c₀ end × l₀ ≡ srcφ N c₀) → Ended (oM N) c
-        o-back le* (c₀ , x₀ , eq) =
-          c₀ , x₀ , Equivalence.from (ord (oend-row N x₀) (end-late x₀)) (subst (_≼ φ′ N c) (trans eq (sym (mg-φ-src N x₀ (λ ()) tt))) le*)
-
-        from : MJ*.J.Done N (φ′ N c) → MJ.J.Done N c
-        from ((l₀ , x₀* , le*) , ls*) =
-          o-back le* (each-end← N x₀*) , (λ xo _ lt _ → lane-back xo (ls* (each-row xo) tt (Equivalence.to (vo xo) lt) (λ ())))
-
     -- A value orders against a source row as its image does.
     vo-src : ∀ N ⦃ _ : OkAt Sp N ⦄ {c e₀} → oM N c e₀ → (∀ {a′} → ¬ e₀ ≡ out a′) → Unpinned e₀ → ¬ RO.Late N c
            → ∀ {q a} → oM N q (out a) → (q ≺ c ⇔ val* N q ≺ φ′ N c)
@@ -649,6 +601,49 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         tw = proj₁ (twin-ext [] (sub c₁ ∷ ix 1 ∷ ix 0 ∷ []) [] (srcZs N (RO.φ N c))
                       (rel-twin (Out.rest Os) N xo x tt u (nl-ev (RO.corr N) xo (λ ())) nl
                         (λ eq → ne (RO.func x (subst (λ z → oM N z (out a)) eq xo)))))
+
+    -- Two values order as their images.
+    val-twin : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} → oM N q (out a) → oM N q′ (out a′) → ¬ q ≡ q′ → Twin q (val* N q) q′ (val* N q′)
+    val-twin N xo xo′ ne =
+      twin-ext [] (sub c₁ ∷ ix 1 ∷ ix 0 ∷ []) [] (sub c₁ ∷ ix 1 ∷ ix 0 ∷ [])
+        (rel-twin (Out.rest Os) N xo xo′ tt tt (nl-ev (RO.corr N) xo (λ ())) (nl-ev (RO.corr N) xo′ (λ ())) ne)
+
+    val≺ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} → oM N q (out a) → oM N q′ (out a′) → (q ≺ q′ ⇔ val* N q ≺ val* N q′)
+    val≺ N {q} {q′ = q′} xo xo′ = dec (q ≟ᵖ q′) same-v (λ ne → proj₁ (val-twin N xo xo′ ne))
+      where
+        same-v : q ≡ q′ → (q ≺ q′ ⇔ val* N q ≺ val* N q′)
+        same-v refl = mk⇔ (λ lt → ⊥-elim (≺-irrefl {q} lt)) (λ lt → ⊥-elim (≺-irrefl {val* N q} lt))
+
+    val-inj : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} → oM N q (out a) → oM N q′ (out a′) → val* N q ≡ val* N q′ → q ≡ q′
+    val-inj N {q} {q′ = q′} xo xo′ eq = dec (q ≟ᵖ q′) (λ e → e) (λ ne → ⊥-elim (v-apart (val-twin N xo xo′ ne)))
+      where
+        v-apart : Twin q (val* N q) q′ (val* N q′) → ⊥
+        v-apart (_ , _ , _ , _ , na , _) = na (subst (val* N q ⊑_) eq (⊑-refl (val* N q)))
+
+    -- A lane's shown row, another value, and their images.
+    row-twin : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e q₂ a₂} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e → Unpinned e → ¬ RL (RC N xo) k
+             → oM N q₂ (out a₂) → ¬ q₂ ≡ q → Twin k (lφ (RC N xo) k) q₂ (val* N q₂)
+    row-twin N {q} {k = k} {q₂ = q₂} xo y un nl xo₂ ne =
+      twin-sym (subst (Twin q₂ (val* N q₂) k) (sym (lφ-ˡ (RC N xo) k)) (twin-ext [] [] [] (lZs (RC N xo) k)
+        (RestAt.twin (Out.rest (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄
+           (proj₁ (below N xo) [] (sub c₁ ∷ ix 1 ∷ ix 0 ∷ []) xo₂ tt (nl-ev (RO.corr N) xo₂ (λ ())) ne) y un nl)))
+
+    row< : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e q₂ a₂} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e → Unpinned e → ¬ RL (RC N xo) k
+         → oM N q₂ (out a₂) → ¬ q₂ ≡ q → (k ≺ q₂ ⇔ lφ (RC N xo) k ≺ val* N q₂)
+    row< N xo y un nl xo₂ ne = proj₁ (row-twin N xo y un nl xo₂ ne)
+
+    -- A lane's put, another value, and its image.
+    val-ahead : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e l′ q₂ a₂} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e
+              → Rel.Put (Out.rel (LaneRec.lane (RC N xo))) N k l′ → oM N q₂ (out a₂) → ¬ q₂ ≡ q → Ahead k l′ q₂ (val* N q₂)
+    val-ahead N xo y P xo₂ ne =
+      RestAt.put-ahead (Out.rest (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄
+        (proj₁ (below N xo) [] (sub c₁ ∷ ix 1 ∷ ix 0 ∷ []) xo₂ tt (nl-ev (RO.corr N) xo₂ (λ ())) ne) y P
+
+    -- Another value before a lane's shown row exactly where its image is
+    -- before the row's.
+    row> : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e q₂ a₂} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e → Unpinned e → ¬ RL (RC N xo) k
+         → oM N q₂ (out a₂) → ¬ q₂ ≡ q → (q₂ ≺ k ⇔ val* N q₂ ≺ lφ (RC N xo) k)
+    row> N xo y un nl xo₂ ne = proj₁ (twin-sym (row-twin N xo y un nl xo₂ ne))
 
     -- A value orders against a lane's row as its image does: its own
     -- lane's past both, another's as the lane's record orders them.
@@ -666,16 +661,79 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
                      (proj₁ (below N xo₁) [] (sub c₁ ∷ ix 1 ∷ ix 0 ∷ []) xo tt (nl-ev (RO.corr N) xo (λ ())) ne)
                      y tt (nl-ev (lane-corr (RC N xo₁) ⦃ rc-ok N xo₁ ⦄) y (λ ()))))
 
-    done-src : ∀ N ⦃ _ : OkAt Sp N ⦄ {c} → oM N c end → MJ.J.Done N c ⇔ MJ*.J.Done N (srcφ N c)
-    done-src N {c} x =
-      subst (λ z → MJ.J.Done N c ⇔ MJ*.J.Done N z) (mg-φ-src N x (λ ()) tt)
-        (done-at N (proj₁ (proj₂ r)) (proj₂ (proj₂ r)) (end-late x)
-           (λ {q} {a} → vo-src N x (λ ()) tt (nl-ev (RO.corr N) x (λ ())) {q} {a}))
-      where r = oend-row N x
+    -- A JOIN ON THE MERGE'S SEATING ENDS AS ITS IMAGE DOES, whatever its
+    -- joiner, where a value's lane is cut off exactly where its image's
+    -- is: the merge's order facts carry every part, and the joiner enters
+    -- only through which lanes run and where each is cut off.
+    module DoneBy (J : Joiner)
+                  (off→ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c} → (∀ {q′ a′} → oM N q′ (out a′) → (q′ ≺ c ⇔ val* N q′ ≺ φ′ N c))
+                        → oM N q (out a) → Joiner.Off J N q c → Joiner.Off* J N (val* N q) (φ′ N c))
+                  (off← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c} → (∀ {q′ a′} → oM N q′ (out a′) → (q′ ≺ c ⇔ val* N q′ ≺ φ′ N c))
+                        → oM N q (out a) → Joiner.Off* J N (val* N q) (φ′ N c) → Joiner.Off J N q c) where
+      module DJ = Joins J
 
-    done-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N c end → (q ⊕ [ ix 1 ]) ≺ c
-              → MJ.J.Done N c ⇔ MJ*.J.Done N (lφ (RC N xo) c)
-    done-lane N {c = c} xo y ly =
-      subst (λ z → MJ.J.Done N c ⇔ MJ*.J.Done N z) (lane-φ xo y ly)
-        (done-at N (proj₁ (proj₂ r)) (proj₂ (proj₂ r)) (lane-end-late xo y ly) (λ {q′} {a′} → vo-lane N xo y ly {q′} {a′}))
-      where r = lend-row N xo y
+      -- A JOIN ENDS AS ITS IMAGE DOES, at a merge row each value orders
+      -- against as its image does: the outer's end by its image's, each
+      -- lane's by its image's (`lane-end*`, `Corr.shown←`), placed alike by
+      -- the parts' order (`≼-img`).
+      done-at : ∀ N ⦃ _ : OkAt Sp N ⦄ {c e} → TR (Pd (mergeᶠ nothing) N) c e → Unpinned e → ¬ Late′ N c
+              → (∀ {q a} → oM N q (out a) → (q ≺ c ⇔ val* N q ≺ φ′ N c))
+              → DJ.MJ.J.Done N c ⇔ DJ.MJ*.J.Done N (φ′ N c)
+      done-at N {c} x un nl vo = mk⇔ to from
+        where
+          ord : ∀ {k} → (Σ (Ev B) λ e′ → TR (Pd (mergeᶠ nothing) N) k e′ × Unpinned e′) → ¬ Late′ N k → (k ≼ c ⇔ φ′ N k ≼ φ′ N c)
+          ord (_ , x₀ , un₀) nl₀ = ≼-img N x₀ x un₀ un nl₀ nl
+
+          img-lane : ∀ {q a} (xo : oM N q (out a)) → Ended (LnM N q a) c → Ended (LnM* N (val* N q) a) (φ′ N c)
+          img-lane xo (c₀ , (y , ly) , le) =
+            lφ (RC N xo) c₀ , mg-lane-at* N xo (lane-end* N xo y)
+            , subst (_≼ φ′ N c) (lane-φ xo y ly) (Equivalence.to (ord (lend-row N xo y) (lane-end-late xo y ly)) le)
+
+          lane-of : ∀ {q* a*} → (Σ Pos λ q → Σ A λ a → oM N q (out a) × q* ≡ val* N q) → oM* N q* (out a*) → DJ.Runs* N q* → q* ≺ φ′ N c
+                  → ¬ DJ.Off* N q* (φ′ N c)
+                  → (∀ {q a} → oM N q (out a) → DJ.Runs N q → q ≺ c → ¬ DJ.Off N q c → Ended (LnM N q a) c) → Ended (LnM* N q* a*) (φ′ N c)
+          lane-of (q , a , xo , refl) xo* r* lt* nc* ls =
+            subst (λ a′ → Ended (LnM* N (val* N q) a′) (φ′ N c)) (sym (each-func xo* (each-row xo)))
+              (img-lane xo (ls xo (DJ.runs← N xo r*) (Equivalence.from (vo xo) lt*) (λ cu → nc* (off→ N vo xo cu))))
+
+          to : DJ.MJ.J.Done N c → DJ.MJ*.J.Done N (φ′ N c)
+          to ((c₀ , x₀ , le) , ls) =
+            (srcφ N c₀ , each-end N (s*-end x₀) , subst (_≼ φ′ N c) (mg-φ-src N x₀ (λ ()) tt) (Equivalence.to (ord (oend-row N x₀) (end-late x₀)) le))
+            , (λ xo* r* lt* nc* → lane-of (mg-val← N xo*) xo* r* lt* nc* ls)
+
+          lane-from : ∀ {q a l₀} (xo : oM N q (out a)) → l₀ ≼ φ′ N c
+                    → (Σ Pos λ k → Σ (Ev B) λ e₀ → l₀ ≡ lφ (RC N xo) k × LM a (q ⊕ [ ix 1 ]) N k e₀ × Unpinned e₀ × ¬ RL (RC N xo) k × Matches e₀ end)
+                    → Ended (LnM N q a) c
+          lane-from {q} {a} xo le* (k , e₀ , eq , yk , un₀ , _ , mt) =
+            k , (y , ly) , Equivalence.from (ord (lend-row N xo y) (lane-end-late xo y ly)) (subst (_≼ φ′ N c) (trans eq (sym (lane-φ xo y ly))) le*)
+            where
+              y = subst (LM a (q ⊕ [ ix 1 ]) N k) (ends un₀ mt) yk
+              ly = lane-past N xo y
+
+          lane-back : ∀ {q a} (xo : oM N q (out a)) → Ended (LnM* N (val* N q) a) (φ′ N c) → Ended (LnM N q a) c
+          lane-back xo (l₀ , (y* , _) , le*) = lane-from xo le* (Corr.shown← (lane-corr (RC N xo) ⦃ rc-ok N xo ⦄) (lane-of-val* N xo y*) tt)
+
+          o-back : ∀ {l₀} → l₀ ≼ φ′ N c → (Σ Pos λ c₀ → oM N c₀ end × l₀ ≡ srcφ N c₀) → Ended (oM N) c
+          o-back le* (c₀ , x₀ , eq) =
+            c₀ , x₀ , Equivalence.from (ord (oend-row N x₀) (end-late x₀)) (subst (_≼ φ′ N c) (trans eq (sym (mg-φ-src N x₀ (λ ()) tt))) le*)
+
+          from : DJ.MJ*.J.Done N (φ′ N c) → DJ.MJ.J.Done N c
+          from ((l₀ , x₀* , le*) , ls*) =
+            o-back le* (each-end← N x₀*)
+            , (λ xo r lt nc → lane-back xo (ls* (each-row xo) (DJ.runs→ N xo r) (Equivalence.to (vo xo) lt) (λ cu* → nc (off← N vo xo cu*))))
+
+      done-src : ∀ N ⦃ _ : OkAt Sp N ⦄ {c} → oM N c end → DJ.MJ.J.Done N c ⇔ DJ.MJ*.J.Done N (srcφ N c)
+      done-src N {c} x =
+        subst (λ z → DJ.MJ.J.Done N c ⇔ DJ.MJ*.J.Done N z) (mg-φ-src N x (λ ()) tt)
+          (done-at N (proj₁ (proj₂ r)) (proj₂ (proj₂ r)) (end-late x)
+             (λ {q} {a} → vo-src N x (λ ()) tt (nl-ev (RO.corr N) x (λ ())) {q} {a}))
+        where r = oend-row N x
+
+      done-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N c end → (q ⊕ [ ix 1 ]) ≺ c
+                → DJ.MJ.J.Done N c ⇔ DJ.MJ*.J.Done N (lφ (RC N xo) c)
+      done-lane N {c = c} xo y ly =
+        subst (λ z → DJ.MJ.J.Done N c ⇔ DJ.MJ*.J.Done N z) (lane-φ xo y ly)
+          (done-at N (proj₁ (proj₂ r)) (proj₂ (proj₂ r)) (lane-end-late xo y ly) (λ {q′} {a′} → vo-lane N xo y ly {q′} {a′}))
+        where r = lend-row N xo y
+
+    open DoneBy mergeJ (λ _ _ _ ()) (λ _ _ _ ()) using (done-src; done-lane) public

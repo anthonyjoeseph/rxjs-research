@@ -77,11 +77,11 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       row-step N x₀ (inj₁ (im , nl)) = inj₁ (img-step N x₀ nl im , λ l → nl (src-late→ x₀ l))
       row-step N x₀ (inj₂ (_ , pa))  = inj₂ (refl , putAt-src N x₀ pa)
 
-      row-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e} (xo : oM N q (out a)) → Runs N q → (y : LM a (q ⊕ [ ix 1 ]) N k e) (ly : (q ⊕ [ ix 1 ]) ≺ k) → ¬ Off N q k → Work e
+      row-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e} (xo : oM N q (out a)) → Runs N q → (y : LM a (q ⊕ [ ix 1 ]) N k e) (ly : (q ⊕ [ ix 1 ]) ≺ k) → ¬ Off N q k → Work e → Unpinned e
                → (Corr.Imaged (lane-corr (RC N xo) ⦃ rc-ok N xo ⦄) k e × ¬ RL (RC N xo) k) ⊎ (e ≡ skip × Corr.PutAt (lane-corr (RC N xo) ⦃ rc-ok N xo ⦄) k)
                → (MImaged N k e × ¬ Late′ N k) ⊎ (e ≡ skip × MPutAt N k)
-      row-lane N xo r y ly nc w (inj₁ (im , nl)) = inj₁ (img-lane N xo r y ly nc w im , λ l → nl (lane-late→ xo y ly l))
-      row-lane N xo r y ly nc w (inj₂ (eq , pa)) = inj₂ (eq , putAt-lane N xo r y ly nc pa)
+      row-lane N xo r y ly nc w un (inj₁ (im , nl)) = inj₁ (img-lane N xo r y ly un nl nc w im , λ l → nl (lane-late→ xo y ly l))
+      row-lane N xo r y ly nc w _ (inj₂ (eq , pa)) = inj₂ (eq , putAt-lane N xo r y ly nc pa)
 
       row-j : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → MJ.Jc N k e → Unpinned e → (MImaged N k e × ¬ Late′ N k) ⊎ (e ≡ skip × MPutAt N k)
       row-j N (Joining.val xo) un                    = inj₁ (img-mark N xo , mark-late xo)
@@ -89,7 +89,7 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       row-j N (Joining.opin _) un                    = ⊥-elim un
       row-j N (Joining.oend x₀ d) un                 = inj₁ (img-end N x₀ d , end-late x₀)
       row-j N (Joining.opass x₀ nd) un               = inj₁ (img-pass N x₀ nd , end-late x₀)
-      row-j N (Joining.lane xo r (y , ly) nc w) un    = row-lane N xo r y ly nc w (Corr.row→ (lane-corr (RC N xo) ⦃ rc-ok N xo ⦄) y un)
+      row-j N (Joining.lane xo r (y , ly) nc w) un    = row-lane N xo r y ly nc w un (Corr.row→ (lane-corr (RC N xo) ⦃ rc-ok N xo ⦄) y un)
       row-j N (Joining.lend xo r (y , ly) nc nh d) un  = inj₁ (img-lend N xo r y ly nc nh d , lane-end-late xo y ly)
       row-j N (Joining.lpass xo r (y , ly) nc nh nd) un = inj₁ (img-lpass N xo r y ly nc nh nd , lane-end-late xo y ly)
       row-j N (Joining.hand _ _ _ _ ()) un
@@ -218,7 +218,7 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                → Back N l e′
       shown-at N xo r* nc* w (k , e , refl , yk , un , nl , mt) =
         k , e , sym (lane-φ xo yk lt)
-          , j← (Joining.lane xo ro (yk , lt) (on← N xo ro yk lt (≼-refl {lφ (RC N xo) k}) nc*) (work← w mt)) un , un
+          , j← (Joining.lane xo ro (yk , lt) (on← N xo ro yk lt un nl (≼-refl {lφ (RC N xo) k}) nc*) (work← w mt)) un , un
           , (λ l → nl (lane-late→ xo yk lt l)) , mt
         where
           lt = lane-past N xo yk
@@ -236,7 +236,7 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                → Unpinned e → ¬ RL (RC N xo) k → Matches e end → e ≡ end → Back N l end
       lend-end N xo r* nc* d* k refl yk un nl mt refl =
         k , end , sym (lane-φ xo yk lt)
-          , j← (Joining.lend xo ro (yk , lt) (on← N xo ro yk lt (≼-refl {lφ (RC N xo) k}) nc*) (λ ())
+          , j← (Joining.lend xo ro (yk , lt) (on← N xo ro yk lt un nl (≼-refl {lφ (RC N xo) k}) nc*) (λ ())
                  (Equivalence.from (done-lane N xo yk lt) d*)) tt , tt
           , (λ l′ → nl (lane-late→ xo yk lt l′)) , mt
         where
@@ -320,11 +320,15 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                  → ¬ RL (RC N xo) k → Corr.Imaged (lane-corr (RC N xo) ⦃ rc-ok N xo ⦄) k e → instantOf (lφ (RC N xo) k) ≡ instantOf m → MPlace N m
       place-lead N {m = m} xo r y ly nc un nl im ie = place-by N {m = m} (lane-merge N xo r y nc un nl im (λ _ ())) (trans (cong instantOf (lane-φ xo y ly)) ie)
 
+      -- A value whose elaboration lies in `m`'s instant places `m`, by its
+      -- mark.
+      place-sup : ∀ N ⦃ _ : OkAt Sp N ⦄ {k a m} → oM N k (out a) → instantOf (val* N k) ≡ instantOf m → MPlace N m
+      place-sup N {k} {m = m} x ie =
+        place-by N {m = m} (mark-row N x) (trans (cong instantOf (mg-φ-mark N x)) (trans (inst-⊕ (val* N k) [ ix 0 ]) ie))
+
       -- A source row, imaged in `m`'s instant, places `m`.
       place-src : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e m} → oM N k e → Unpinned e → ¬ RO.Late N k → CO.Imaged N k e → instantOf (RO.φ N k) ≡ instantOf m → MPlace N m
-      place-src N {k} {out a} {m} x _ _ _ ie =
-        place-by N {m = m} (mark-row N x)
-          (trans (cong instantOf (mg-φ-mark N x)) (trans (inst-⊕ (val* N k) [ ix 0 ]) (trans (inst-ˡ (RO.φ N k) (sub c₁ ∷ ix 1 ∷ ix 0 ∷ [])) ie)))
+      place-src N {k} {out a} {m} x _ _ _ ie = place-sup N {m = m} x (trans (inst-ˡ (RO.φ N k) (sub c₁ ∷ ix 1 ∷ ix 0 ∷ [])) ie)
       place-src N {k} {skip} {m} x un nl im ie =
         place-by N {m = m} (src-merge N x (λ ()) un nl im) (trans (cong instantOf (mg-φ-src N x (λ ()) un)) (trans (src-inst N (RO.φ N k)) ie))
       place-src N {k} {end} {m} x un nl im ie =
@@ -371,9 +375,10 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         place-mark N {m = m} xo (≺→≼ {val* N q ⊕ [ ix 0 ]} {m} (≺-trans {val* N q ⊕ [ ix 0 ]} {val* N q ⊕ [ ix 1 ]} {m} (ticks (val* N q) 0) (proj₂ (mg-lane-at* N xo y*′))))
           (trans (sym (inst-⊕ (val* N q) [ ix 1 ])) (sym (trans ie (cong instantOf (st*-val (proj₁ (mg-valAt N xo)))))))
       place-in N {m = m} xo r nc* y*′ (inj₂ (k , e , yk , un , nl , im , inj₂ ld , ie)) =
-        place-lead N {m = m} xo r yk (lane-past N xo yk) (lead-on N xo r yk (lane-past N xo yk) ld ie nc*) un nl im ie
+        [ (λ nc → place-lead N {m = m} xo r yk (lane-past N xo yk) nc un nl im ie) , (λ { (_ , _ , x′ , ie′) → place-sup N {m = m} x′ ie′ }) ]′
+          (lead-on N xo r yk (lane-past N xo yk) un nl ld ie nc*)
       place-in N {m = m} xo r nc* y*′ (inj₂ (k , e , yk , un , nl , im , inj₁ le , ie)) =
-        place-row N {m = m} xo yk le ie (lane-merge N xo r yk (on← N xo r yk (lane-past N xo yk) le nc*) un nl im (λ _ ()))
+        place-row N {m = m} xo yk le ie (lane-merge N xo r yk (on← N xo r yk (lane-past N xo yk) un nl le nc*) un nl im (λ _ ()))
 
       -- An elaborated lane row past the elaborated lane's end lies in the
       -- end's burst (`InvAt.burst`), so in its instant: placed by the plain
