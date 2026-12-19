@@ -3,7 +3,7 @@
 -- THE SWITCH'S CORE: its joiner and hangs, for `simultaneous.TableJoin`.
 module simultaneous.TableSwitch where
 
-open import Data.Bool using (T)
+open import Data.Bool using (T; true)
 open import Data.List using ([]; [_]; _∷_)
 import Data.List as L
 open import Data.List.Relation.Unary.All using (All)
@@ -25,7 +25,7 @@ open import Tree using (Obs; switchᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; inside; _⊕_; _<ᵖ_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (pin; skip; _≼_; _≺_; out; Superseded; Unpinned; module Joining)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊕-injˡ)
 open import adequacy.SubOne using (below-or-under)
 open import simultaneous.HorizonJoin using (module JoinBd; module JoinJ)
 open import simultaneous.CutParts using (sw-tr→; sw-tr←)
@@ -40,10 +40,11 @@ import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.MergeCorr using (dec; done-dec; sup?)
+open import simultaneous.MergeOrd using (inside-inst)
 open import simultaneous.TableMerge using (module MergeTab)
-open import simultaneous.TableCorr using (OkAt; Rel; Corr)
+open import simultaneous.TableCorr using (OkAt; Corr)
 open import simultaneous.TableKit using (TR; Got) renaming (M to Matches)
-open import simultaneous.TableEnv using (Ren; LinkedOn; lv-of; Aligned; EnvR; maps; lw; lw*; Admits; Out; Ahead)
+open import simultaneous.TableEnv using (Ren; LinkedOn; lv-of; Aligned; EnvR; maps; lw; lw*; Admits; Ahead; Fair)
 
 open import Relation.Nullary using (¬_)
 import denotation.EmissionSet as ES
@@ -58,6 +59,10 @@ sw-inst-in {m} {v} {l} ml mv vl =
   dec (instantOf v ≟ⁱ instantOf m) (λ eq → eq)
     (λ ne → [ (λ lt → ⊥-elim (≺-absurd {v} {l} vl (instant-≺ l v (subst (_≺ⁱ instantOf v) ml (≺-instant m v lt (λ e → ne (sym e)))))))
             , (λ { refl → ⊥-elim (ne refl) }) ]′ (≼-split {m} {v} mv))
+
+-- A row past a connect and before a row inside it: of the row's instant.
+left-inst : ∀ {r v k} → T (inside r k) → r ≼ v → v ≺ k → instantOf v ≡ instantOf k
+left-inst {r} {v} {k} ins rv vk = trans (sw-inst-in {r} {v} {k} (sym (inside-inst r k ins)) rv vk) (sym (inside-inst r k ins))
 
 module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
@@ -164,20 +169,41 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
             sqk : q′ ≺ k
             sqk = [ (λ lt → lt) , (λ { refl → ⊥-elim (proj₂ (proj₂ (proj₂ sah)) (⊑-refl q′)) }) ]′ (≼-split {q′} {k} snk)
 
-    -- WHAT THE SWITCH OWES ITS JOINER: a pin's lane uncut where the pin's
-    -- row is, and a lane cut off at a row exactly where its elaboration
-    -- is at the row's image.
-    --
-    -- SUSPECT, both: a pin row is kept past its lane's cut exactly when
-    -- the cut falls inside its connect's burst (`Joining.left`), so these
-    -- say the switch never cuts there.  A row strictly between a connect
-    -- and a pin under it is itself under the connect; an outer value read
-    -- from that connect's own source, in its subscribe burst, supersedes
-    -- the lane there.  If so, the joiner's `off-inside` goes, and a kept
-    -- pin is placed and homed without its lane uncut at it.
-    postulate
-      sw-off-inside  : ∀ N {q a k r} → B.oM N q (out a) → B.LM a (q ⊕ [ ix 1 ]) N k (pin r) → T (inside r k) → ¬ SOff N q r → ¬ SOff N q k
-      sw-off*-inside : ∀ N {q* a* m r} → B.oM* N q* (out a*) → B.LnM* N q* a* m (pin r) → T (inside r m) → ¬ SOff* N q* r → ¬ SOff* N q* m
+    -- A PIN KEPT INSIDE ITS CONNECT (`Joining.left`): its lane uncut, or
+    -- cut by a value past the connect and before the pin, so of the pin's
+    -- instant; alike in the elaboration, by the value's image.
+    sw-left-on : ∀ N {q a k r} → B.oM N q (out a) → B.LM a (q ⊕ [ ix 1 ]) N k (pin r) → T (inside r k) → ¬ SOff N q r
+               → ¬ SOff N q k ⊎ (Σ Pos λ q′ → Σ A λ a′ → B.oM N q′ (out a′) × q′ ≺ k × instantOf q′ ≡ instantOf k)
+    sw-left-on N {q} {k = k} {r} _ _ ins nr = dec (sup? (listC (3 + N) n s (ρ N) p) q k) sl inj₁
+      where
+        sl : SOff N q k → ¬ SOff N q k ⊎ (Σ Pos λ q′ → Σ A λ a′ → B.oM N q′ (out a′) × q′ ≺ k × instantOf q′ ≡ instantOf k)
+        sl (q′ , a′ , x′ , l₁ , l₂) = inj₂ (q′ , a′ , x′ , l₂ , left-inst {r} {q′} {k} ins (λ l → nr (q′ , a′ , x′ , l₁ , l)) l₂)
+
+    sw-left-on* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q* a* m r} → B.oM* N q* (out a*) → B.LnM* N q* a* m (pin r) → T (inside r m) → ¬ SOff* N q* r
+                → ¬ SOff* N q* m ⊎ (Σ Pos λ q′ → Σ A λ a′ → B.oM N q′ (out a′) × instantOf (B.val* N q′) ≡ instantOf m)
+    sw-left-on* N {q*} {m = m} {r} _ _ ins nr = dec (sup? (listC (3 + N) n eachS (ρ*c N) c₁) q* m) sl* inj₁
+      where
+        sv : ∀ {v} → (Σ Pos λ q′ → Σ A λ a′ → B.oM N q′ (out a′) × v ≡ B.val* N q′) → instantOf v ≡ instantOf m
+           → Σ Pos λ q′ → Σ A λ a′ → B.oM N q′ (out a′) × instantOf (B.val* N q′) ≡ instantOf m
+        sv (q′ , a′ , x′ , refl) ie = q′ , a′ , x′ , ie
+
+        sl* : SOff* N q* m → ¬ SOff* N q* m ⊎ (Σ Pos λ q′ → Σ A λ a′ → B.oM N q′ (out a′) × instantOf (B.val* N q′) ≡ instantOf m)
+        sl* (v , a′ , x′ , l₁ , l₂) = inj₂ (sv (B.mg-val← N x′) (left-inst {r} {v} {m} ins (λ l → nr (v , a′ , x′ , l₁ , l)) l₂))
+
+    -- A PIN KEPT INSIDE ITS CONNECT, ITS ELABORATED CONNECT UNCUT: a later
+    -- value is fair to the lane (`PO.val-fair-lane`), so the lane's pin
+    -- bounds it: imaged before the elaborated connect, it lies before the
+    -- connect, where the lane is uncut.
+    sw-left-pin* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a r p′} (xo : B.oM N q (out a)) → ¬ SOff N q r
+                 → (∀ {u u*} → Fair (maps env) ρ N (LaneRec.st (B.RC N xo)) (laneX (LaneRec.stE (B.RC N xo))) true u u* → u* ≺ p′ → u ≺ r)
+                 → ¬ SOff* N (B.val* N q) p′
+    sw-left-pin* N {q} {a} {r} {p′} xo nr fc (v , _ , x* , l₁ , l₂) = sv (B.mg-val← N x*) l₁ l₂
+      where
+        sv : (Σ Pos λ q′ → Σ A λ a′ → B.oM N q′ (out a′) × v ≡ B.val* N q′) → B.val* N q ≺ v → v ≺ p′ → ⊥
+        sv (q′ , a′ , x′ , refl) m₁ m₂ = nr (q′ , a′ , x′ , sql , fc (PO.val-fair-lane N xo x′ (λ { refl → ≺-irrefl {q} sql })) m₂)
+          where
+            sql : q ≺ q′
+            sql = Equivalence.from (PO.val≺ N xo x′) m₁
 
     -- A LANE'S LEADING ROW, ITS INSTANT'S ROW UNCUT IN THE ELABORATION:
     -- uncut, or cut by a value whose image the elaborated row lies at or
@@ -202,7 +228,7 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       ; tr*← = λ {N} j → sw-tr← n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} uρ*c c₁ {N} j
       ; done? = sw-done? ; done*? = sw-done*? ; runs→ = λ _ _ _ → tt ; runs← = λ _ _ _ → tt
       ; off-up = λ { _ {_} {k} {k′} (q′ , a′ , x , l₁ , l₂) le → q′ , a′ , x , l₁ , ≺-≼-≺ {q′} {k} {k′} l₂ le }
-      ; off-inside = sw-off-inside ; off*-inside = sw-off*-inside
+      ; left-on = sw-left-on ; left-on* = sw-left-on* ; left-pin* = λ N xo _ _ _ _ nr fc → sw-left-pin* N xo nr fc
       ; img-on = λ N xo _ → sw-img-on N xo ; put-on = λ N xo _ → sw-put-on N xo
       ; on← = λ N xo _ → sw-on← N xo ; seat-runs = λ { _ _ _ _ _ _ () } ; lead-on = λ N xo _ → sw-lead-on N xo }
 
@@ -256,14 +282,47 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
               (subst (_≺ z*) (trans (HS.mg-φ-val N x′) (cong (_⊕ [ ix 0 ]) (HS.φo-val N x′)))
                 (proj₁ (bt (inj₁ (skip , Joining.val x′ , tt , HS.mark-late x′))) (ix0-first {q′} {z} sqz (nj (Joining.val x′))))))
 
-    -- WHAT THE SWITCH OWES ITS HANGS: a lane's row uncut, and its lane
-    -- clear, in a shallower cut before which its image or placement lies.
+    -- A lane's row uncut in a deeper cut, its lane is clear in a shallower
+    -- one before which the row hangs, and uncut there: a superseding
+    -- value imaged before the hang point settles into the deeper cut
+    -- (`SV.outer-agree`), where it would lie before the row (`HS.val-fair`);
+    -- so its lane's boundaries before the hang point are the join's
+    -- (`sw-lb`), and every value before the row is imaged before the hang
+    -- point (`HS.val-before`).
+    sw-lane-uncut : ∀ {N N′ q a k e m z} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → (xo : B.oM N q (out a)) (xo′ : B.oM N′ q (out a)) → HS.st* N q ≡ HS.st* N′ q
+                  → B.LM a (q ⊕ [ ix 1 ]) N′ k e → ¬ SOff N′ q k → m ≼ k → HS.ZRow N′ xo′ k e z → HS.CQ N z
+                  → ¬ SOff N q m × HS.LaneClear N N′ xo′ z
+    sw-lane-uncut {N} {N′} {q} {a} {k} {e} {m} {z} le xo xo′ st≡ y′ nck mk zz cl = noff , lc
+      where
+        v≡ : B.val* N q ≡ B.val* N′ q
+        v≡ = ⊕-injˡ (B.val* N q) (B.val* N′ q) (trans (sym (HS.bdl*-sv N xo)) (trans st≡ (HS.bdl*-sv N′ xo′)))
+
+        nc* : ¬ SOff* N (B.val* N q) z
+        nc* (v , a′ , x* , l₁ , l₂) = sv (B.mg-val← N′ (proj₁ (upto (SV.outer-agree {N} {N′} {z} le cl) {v} {out a′} (≺→≼ {v} {z} l₂)) x*)) l₁ l₂
+          where
+            sv : (Σ Pos λ q″ → Σ A λ a″ → B.oM N′ q″ (out a″) × v ≡ B.val* N′ q″) → B.val* N q ≺ v → v ≺ z → ⊥
+            sv (q″ , a″ , x″ , refl) m₁ m₂ =
+              nck (q″ , a″ , x″ , qq , Equivalence.from (HS.val-fair N′ xo′ y′ zz x″ (λ { refl → ≺-irrefl {q} qq })) m₂)
+              where qq = Equivalence.from (PO.val≺ N′ xo′ x″) (subst (_≺ B.val* N′ q″) v≡ m₁)
+
+        lc : HS.LaneClear N N′ xo′ z
+        lc = HS.lane-clear-of {N} {N′} {q} {a} {z} xo xo′ st≡ (λ {b} {g} yb → dec (T? (z <ᵖ b)) (λ zb → zb) (λ bz → cl (sw-lb (B.each-row xo) nc* yb bz)))
+
+        noff : ¬ SOff N q m
+        noff (q′ , a′ , x , l₁ , l₂) =
+          nc* (B.val* N q′ , a′ , B.each-row x , Equivalence.to (PO.val≺ N xo x) l₁
+              , HS.val-before le xo xo′ st≡ y′ zz lc x (λ { refl → ≺-irrefl {q} l₁ }) (≺-≼-≺ {q′} {m} {k} l₂ mk))
+
+    -- A lane's row kept inside its connect's burst, in a deeper cut: its
+    -- lane clear and uncut in a shallower cut before which it hangs.
+    -- Past a superseding value, the join is clear there but the lane need
+    -- not be: the value lies under the connect, so either no outer row
+    -- can, or the row settles as a pin does (`Cuts.Bounded.fwd-pin`).
     postulate
-      sw-lane-clear : ∀ {N N′ q a k e m z} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → (xo : B.oM N q (out a)) (xo′ : B.oM N′ q (out a)) → HS.st* N q ≡ HS.st* N′ q
-                    → B.LM a (q ⊕ [ ix 1 ]) N′ k e → (q ⊕ [ ix 1 ]) ≺ k → ¬ SOff N′ q m → m ≼ k → ¬ SOff N′ q k
-                    → (z ≡ Rel.φ (Out.rel (HS.LaneRec.lane (B.RC N′ xo′))) N′ k ⊎ Rel.Put (Out.rel (HS.LaneRec.lane (B.RC N′ xo′))) N′ k z)
-                    → laneX (HS.st* N′ q) ≼ z → HS.CQ N z
-                    → ¬ SOff N q m × HS.LaneClear N N′ xo′ z
+      sw-lane-kept : ∀ {N N′ q a k e m z} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → (xo : B.oM N q (out a)) (xo′ : B.oM N′ q (out a)) → HS.st* N q ≡ HS.st* N′ q
+                   → B.LM a (q ⊕ [ ix 1 ]) N′ k e → (q ⊕ [ ix 1 ]) ≺ k → ¬ SOff N′ q m → m ≼ k → T (inside m k)
+                   → HS.ZRow N′ xo′ k e z → laneX (HS.st* N′ q) ≼ z → HS.CQ N z
+                   → ¬ SOff N q m × HS.LaneClear N N′ xo′ z
 
     swH : HS.Hangs
     swH = record
@@ -272,7 +331,8 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       ; cut→ = λ N {q} {a} {z} {z*} → sw-cut→ N {q} {a} {z} {z*} ; cut← = λ N {q} {a} {z} {z*} → sw-cut← N {q} {a} {z} {z*}
       ; done-src = λ N {c} → SD.done-src N {c} ; done-lane = λ N {q} {a} {c} → SD.done-lane N {q} {a} {c}
       ; done*-agree = λ {N} {N′} {z} → SV.done*-agree sw-lc (λ _ _ _ → (λ _ → tt) , (λ _ → tt)) sw-ca {N} {N′} {z}
-      ; lane-clear = λ le xo xo′ st≡ y ly _ nc mk nck zz bd cl → tt , sw-lane-clear le xo xo′ st≡ y ly nc mk nck zz bd cl }
+      ; lane-clear = λ { le xo xo′ st≡ y ly _ nc mk (inj₁ nck) zz bd cl → tt , sw-lane-uncut le xo xo′ st≡ y nck mk zz cl
+                       ; le xo xo′ st≡ y ly _ nc mk (inj₂ ins) zz bd cl → tt , sw-lane-kept le xo xo′ st≡ y ly nc mk ins zz bd cl } }
 
   -- The switch's core with its order facts, by the joiner's assembly.
   switch-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)

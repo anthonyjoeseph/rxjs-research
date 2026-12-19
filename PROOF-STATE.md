@@ -113,7 +113,7 @@ image; a late row whose placement does is in that cut, placed there.
 Untried. Settled by bodies, or a deeper row before the elaborated hangs
 whose shallower image or placement moved.
 
-Members: `cc-stable`, `sw-lane-clear`, `cold-pull`, `defer-stable`, `rd-stable`,
+Members: `cc-stable`, `cold-pull`, `defer-stable`, `rd-stable`,
 `cb-stable`, `sr-stable`, `ct-stable`, `take-steady`.
 
 #### THE ROOT'S LEAVES
@@ -206,13 +206,16 @@ Members: `flatmap-order`.
 #### THE SWITCH
 
 The switch's record is the merge's assembly over every lane, a lane cut
-off (`Superseded`) where the next value arrives. Its end, and its cut-off
-line at a lane's shown rows, puts and leading rows, are its image's.
-Open: a pin's lane uncut where the pin is, plain and elaborated;
-suspect when an outer value is read in the pin's connect's burst, the
-case `Joining.left` keeps. Settled by such a program, or bodies.
+off (`Superseded`) where the next value arrives. Open: a kept pin
+inside its connect's burst, past a superseding value, is owed its lane
+clear up to its placement, though only the join is. A superseding value
+lies under the connect there, so either no outer row can (the case is
+vacuous), or the pin settles as a pin does (`Cuts.Bounded.fwd-pin`:
+clear at the connect, held boundaries past the row), which `Hangs`
+cannot yet say. Settled by its body, or an outer row under a lane's
+connect, or a free lane boundary in a burst before a kept pin.
 
-Members: `sw-off-inside`, `sw-off*-inside`.
+Members: `sw-lane-kept`.
 
 #### THE BOUNDED MERGE
 

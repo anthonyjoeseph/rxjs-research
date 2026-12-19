@@ -46,7 +46,7 @@ open import simultaneous.TableKit using (TR; m-ss; m-ee; ends) renaming (M to Ma
 open import simultaneous.Attribution using (Live)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TableEnv using (LinkedOn; lv-of; Ren; Tab; Admits; EnvR; lw; lw*; Aligned; maps; Out; tab-at; tab-func; _⊕ˡ_;
-  inst-ˡ)
+  inst-ˡ; pin-ok; Fair)
 open import simultaneous.HorizonTree using (Cut)
 open import simultaneous.TableFlat using (unpin-pin; unpin-pin←; lastWith)
 open import simultaneous.MergeHeld using (if-t)
@@ -289,8 +289,12 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
           runs→ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → Runs N q → Runs* N (val* N q)
           runs← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → Runs* N (val* N q) → Runs N q
           off-up : ∀ N {q k k′} → Off N q k → k ≼ k′ → Off N q k′
-          off-inside : ∀ N {q a k r} (xo : oM N q (out a)) → RT N xo k (pin r) → T (inside r k) → ¬ Off N q r → ¬ Off N q k
-          off*-inside : ∀ N {q* a* m r} → oM* N q* (out a*) → Lane* N q* a* m (pin r) → T (inside r m) → ¬ Off* N q* r → ¬ Off* N q* m
+          left-on : ∀ N {q a k r} (xo : oM N q (out a)) → RT N xo k (pin r) → T (inside r k) → ¬ Off N q r
+                  → ¬ Off N q k ⊎ (Σ Pos λ q′ → Σ A λ a′ → oM N q′ (out a′) × q′ ≺ k × instantOf q′ ≡ instantOf k)
+          left-on* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q* a* m r} → oM* N q* (out a*) → Lane* N q* a* m (pin r) → T (inside r m) → ¬ Off* N q* r
+                   → ¬ Off* N q* m ⊎ (Σ Pos λ q′ → Σ A λ a′ → oM N q′ (out a′) × instantOf (val* N q′) ≡ instantOf m)
+          left-pin* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k r p′} (xo : oM N q (out a)) → Runs N q → RT N xo k (pin r) → RS N xo ≺ k → T (inside r k)
+                    → ¬ Off N q r → (∀ {u u*} → Fair (maps env) ρ N (LaneRec.st (RC′ N xo)) (laneX (LaneRec.stE (RC′ N xo))) true u u* → u* ≺ p′ → u ≺ r) → ¬ Off* N (val* N q) p′
           img-on : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e} (xo : oM N q (out a)) → Runs N q → RT N xo k e → RS N xo ≺ k → Unpinned e → ¬ RL (RC′ N xo) k
                  → ¬ Off N q k → ¬ Off* N (val* N q) (lφ (RC′ N xo) k)
           put-on : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e l} (xo : oM N q (out a)) → Runs N q → RT N xo k e → RS N xo ≺ k
@@ -438,6 +442,21 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         -- end, is the elaborated join's.
         lane-row* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a l e′} (xo : oM N q (out a)) → Runs* N (val* N q) → RT* N xo l e′ → ¬ Off* N (val* N q) l → Work e′ → TR (Q′ N) l e′
         lane-row* N xo r y nc w = j*← (Joining.lane (each-row xo) r (lane-at* N xo y) nc w)
+
+        -- A lane's pin kept: its lane uncut there, or the pin inside its
+        -- connect, uncut at the connect (`Joining.left`).
+        Kept : ℕ → Pos → Pos → Pos → Set
+        Kept N q k r = ¬ Off N q k ⊎ (T (inside r k) × ¬ Off N q r)
+
+        -- A kept pin's put shows the elaborated join's pin: by its lane
+        -- uncut, or inside its elaborated connect, which the lane's pin
+        -- bounds (`left-pin*`).
+        pin-row* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k r l p′} (xo : oM N q (out a)) → Runs N q → RT N xo k (pin r) → RS N xo ≺ k
+                 → Kept N q k r → lPut (RC′ N xo) k l → RT* N xo l (pin p′) → (∀ {u u*} → Fair (maps env) ρ N (LaneRec.st (RC′ N xo)) (laneX (LaneRec.stE (RC′ N xo))) true u u* → u* ≺ p′ → u ≺ r) → TR (Q′ N) l (pin p′)
+        pin-row* N xo rn y lt (inj₁ nc) pu y* _ = lane-row* N xo (runs→ N xo rn) y* (put-on N xo rn y lt nc pu) tt
+        pin-row* N xo rn y lt (inj₂ (ins , nr)) pu y* fc =
+          j*← (Joining.left (each-row xo) (runs→ N xo rn) (lane-at* N xo y*) (left-pin* N xo rn y lt ins nr fc)
+                 (pin-ok (3 + N) n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f (LaneRec.a (RC′ N xo))) k′ c′)) {ρ*c N} (LaneRec.stE (RC′ N xo)) (rt*-tab N xo y*)))
 
         ----------------------------------------------------------------------
         -- IMAGES, part by part.
@@ -817,8 +836,8 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       ; tr*← = λ {N} j → merge-tr← n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} uρ*c c₁ {N} j
       ; done? = λ N c → done-dec (λ _ → ⊤) (λ _ → ⊥) (λ _ → yes tt) (λ _ → no (λ ())) (listC (3 + N) n s (ρ N) p) (λ a q → listC (3 + N) n (f a) (ρ N) q) c
       ; done*? = λ N c → done-dec (λ _ → ⊤) (λ _ → ⊥) (λ _ → yes tt) (λ _ → no (λ ())) (listC (3 + N) n eachS (ρ*c N) c₁) (λ a q → listC (3 + N) n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) (ρ*c N) q) c
-      ; runs→ = λ _ _ _ → tt ; runs← = λ _ _ _ → tt ; off-up = λ { _ () } ; off-inside = λ { _ _ _ _ _ () }
-      ; off*-inside = λ { _ _ _ _ _ () } ; img-on = λ { _ _ _ _ _ _ _ _ () } ; put-on = λ { _ _ _ _ _ _ _ () } ; on← = λ { _ _ _ _ _ _ _ _ _ () }
+      ; runs→ = λ _ _ _ → tt ; runs← = λ _ _ _ → tt ; off-up = λ { _ () } ; left-on = λ _ _ _ _ _ → inj₁ (λ ())
+      ; left-on* = λ _ _ _ _ _ → inj₁ (λ ()) ; left-pin* = λ { _ _ _ _ _ _ _ _ () } ; img-on = λ { _ _ _ _ _ _ _ _ () } ; put-on = λ { _ _ _ _ _ _ _ () } ; on← = λ { _ _ _ _ _ _ _ _ _ () }
       ; seat-runs = λ { _ _ _ _ _ _ () } ; lead-on = λ _ _ _ _ _ _ _ _ _ _ → inj₁ (λ ()) }
 
   -- THE MERGE'S CORRESPONDENCE, ITS PARTS.
