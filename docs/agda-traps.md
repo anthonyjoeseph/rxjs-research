@@ -257,6 +257,17 @@ opaque unfolding Sh′ ; sh-in k P … (Connecting.body … r …) = …  -- mat
 them under `unfolding` (a `subst` or a wrapper converting the type: 6–12 s).
 Measured: `lane-at` 42 s, `ended-fail` 43 s → under 2 s each.
 
+```agda
+p≡ = pin≡ (tab-func … y* (subst (… TR (LT (RC N xo)) …) … (lane-pin-row (RC N xo) yr)))  -- RC = valRec
+field left-pin* : … TR (ETab (RC′ N xo) N) l e′ …   -- instantiated at mergeSeat: same
+```
+```agda
+fc = λ F lt → RL′.pin-fair (RC N xo) N F … lt   -- the fact proven once over an abstract record
+field left-pin* : … RT* N xo l e′ …              -- the seating's own spelling of the row
+```
+Two spellings of a concrete lane record's table meet only by unfolding the lane: heap
+exhausted at 12 GB, both times. Take the fact from a lemma over an abstract record.
+
 ### A module applied to many arguments pays in the dead-code walk
 
 ```agda

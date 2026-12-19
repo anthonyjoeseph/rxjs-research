@@ -113,7 +113,7 @@ image; a late row whose placement does is in that cut, placed there.
 Untried. Settled by bodies, or a deeper row before the elaborated hangs
 whose shallower image or placement moved.
 
-Members: `cc-stable`, `sw-done*-agree`, `sw-lane-clear`, `ex-done*-agree`, `ex-runs-pull`, `cold-pull`, `defer-stable`, `rd-stable`,
+Members: `cc-stable`, `cold-pull`, `defer-stable`, `rd-stable`,
 `cb-stable`, `sr-stable`, `ct-stable`, `take-steady`.
 
 #### THE ROOT'S LEAVES
@@ -140,12 +140,10 @@ Members: `ct-src-out`, `ct-src-held`.
 #### THE JOINS' HANGS
 
 A joiner's pair is `JoinHang.HangBy`'s, over `JoinPair` at the running,
-uncut lanes. Open: the switch's lane cut alike at a pair no join row lies
-over (`Superseded` read off the outer on each side); the bounded merge's
-whole pair. Settled by bodies, or a value between a lane and a boundary
-on one side only.
+uncut lanes. Open: the bounded merge's whole pair. Settled by its body,
+or a lane started between a boundary pair on one side only.
 
-Members: `cc-bcorr`, `sw-cut→`, `sw-cut←`.
+Members: `cc-bcorr`.
 
 #### THE CONNECT'S HANGS
 
@@ -208,23 +206,16 @@ Members: `flatmap-order`.
 #### THE SWITCH
 
 The switch's record is the merge's assembly over every lane, a lane cut
-off (`Superseded`) where the next value arrives. Untried: the cut-off
-line agrees across the image, pins stay uncut, the end decides alike.
-Settled by bodies, or a lane cut at one side's row only.
+off (`Superseded`) where the next value arrives. Open: a kept pin
+inside its connect's burst, past a superseding value, is owed its lane
+clear up to its placement, though only the join is. A superseding value
+lies under the connect there, so either no outer row can (the case is
+vacuous), or the pin settles as a pin does (`Cuts.Bounded.fwd-pin`:
+clear at the connect, held boundaries past the row), which `Hangs`
+cannot yet say. Settled by its body, or an outer row under a lane's
+connect, or a free lane boundary in a burst before a kept pin.
 
-Members: `sw-done?`, `sw-done*?`, `sw-off-inside`, `sw-off*-inside`,
-`sw-img-on`, `sw-put-on`, `sw-on←`, `sw-lead-on`, `sw-done-src`,
-`sw-done-lane`.
-
-#### THE EXHAUST
-
-The exhaust's record is the merge's assembly over every lane, a lane run
-as its `ExhaustOn.Run` says; both sides run the same values. Open: its
-end decided (`Run` is inductive over values, so decidable only by a
-bound on the values before a cut), and its end at the outer's end and at
-a lane's matched to the image's. Settled by bodies.
-
-Members: `ex-done?`, `ex-done*?`, `ex-done-src`, `ex-done-lane`.
+Members: `sw-lane-kept`.
 
 #### THE BOUNDED MERGE
 

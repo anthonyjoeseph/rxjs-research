@@ -41,7 +41,7 @@ open import simultaneous.LaneEnd using (corr-end)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import simultaneous.TableEnv using (LinkedOn; lv-of; AlignedAt; alignedAt-r*; Ren; Maps; EnvR; maps; lw; lw*; Admits; Aligned;
-  Linked; Alike; Placed; Off; relMap; shownᵇ; Fair; Order; Ahead; Twin; Parts; EnvCut; BdFair;
+  Linked; Alike; Placed; relMap; shownᵇ; Fair; Order; Ahead; Twin; Parts; EnvCut; BdFair;
   RestAt; Out; _⊕ˡ_; rel-twin; rel-pre; ord-back; apart-ext; Lvl; lvl-sub; pl-sub; alike; cut;
   cut-put; ⊑-⊕ˡ; fair-to; fair-ord; ord-down; ahead-up; twin-ext; linked-l*; linked-r*)
 open import simultaneous.LaneEndSched using (readerR; laneX)
@@ -725,9 +725,9 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     pin-inj refl = refl
 
     pf-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u* q a k r l p′} → Fair Ψ ρ N p p* true u u* → (xo : oM N q (out a)) → MJn.Runs N q
-            → LM a (q ⊕ [ ix 1 ]) N k (pin r) → (q ⊕ [ ix 1 ]) ≺ k → ¬ MJn.Off N q k → Put′ N k l → TR (Q′ N) l (pin p′)
+            → LM a (q ⊕ [ ix 1 ]) N k (pin r) → (q ⊕ [ ix 1 ]) ≺ k → MJn.Kept N q k r → Put′ N k l → TR (Q′ N) l (pin p′)
             → u* ≺ p′ → u ≺ r
-    pf-lane N {u} {u*} {q} {a} {k} {r} {l} {p′} F xo rn y ly nc pl yq h = go (lane-put→ xo y ly pl)
+    pf-lane N {u} {u*} {q} {a} {k} {r} {l} {p′} F xo rn y ly kp pl yq h = go (lane-put→ xo y ly pl)
       where
         go : lPut (RC N xo) k l → u ≺ r
         go lp =
@@ -746,16 +746,16 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             at = proj₂ (proj₂ (pn y))
             row : TR (Q′ N) l (pin p₀)
             row = subst (λ z → TR (Q′ N) z (pin p₀)) (sym at)
-                    (MJn.lane-row* N xo (MJn.runs→ N xo rn) (LCo.lane-pin-row (RC N xo) yr′)
-                      (subst (λ z → ¬ MJn.Off* N _ z) at (MJn.put-on N xo rn y ly nc lp)) tt)
+                    (MJn.pin-row* N xo rn y ly kp (subst (lPut (RC N xo) k) at lp) (LCo.lane-pin-row (RC N xo) yr′)
+                      (λ F′ lt → RL′.pin-fair (RC N xo) N ⦃ rc-ok N xo ⦄ F′ {k} {r} {l′} {p₀} y pu yr′ lt))
             p≡ : p′ ≡ p₀
             p≡ = pin-inj (Rel.func* R yq row)
 
     pf-jc : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u* k r l p′} → Fair Ψ ρ N p p* true u u* → TR (Pd op N) k (pin r) → MJ.Jc N k (pin r) → Put′ N k l
           → TR (Q′ N) l (pin p′) → u* ≺ p′ → u ≺ r
     pf-jc N F x (Joining.opin x₀) pl yq h                  = ⊥-elim (MJn.no-opin x x₀)
-    pf-jc N F x (Joining.lane xo rn (y , ly) nc _) pl yq h = pf-lane N F xo rn y ly nc pl yq h
-    pf-jc N F x (Joining.left xo rn (y , ly) nc i) pl yq h = pf-lane N F xo rn y ly (MJn.off-inside N xo y i nc) pl yq h
+    pf-jc N F x (Joining.lane xo rn (y , ly) nc _) pl yq h = pf-lane N F xo rn y ly (inj₁ nc) pl yq h
+    pf-jc N F x (Joining.left xo rn (y , ly) nr i) pl yq h = pf-lane N F xo rn y ly (inj₂ (i , nr)) pl yq h
     pf-jc N F x (Joining.run () _) pl yq h
 
     j-pin-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair Ψ ρ N p p* true u u* → ∀ {k r l p′} → TR (Pd op N) k (pin r) → Put′ N k l → TR (Q′ N) l (pin p′)
