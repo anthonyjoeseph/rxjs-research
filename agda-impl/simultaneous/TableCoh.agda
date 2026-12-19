@@ -37,7 +37,7 @@ open import denotation.Up using (up)
 open import simultaneous.TableEnv using (Ren; Tab; _⊕ˡ_; Aligned; LinkedOn; lv-of; EnvR; maps; lw; lw*; Admits; Out; HotD; den-cons)
 open import simultaneous.LaneEndSched using (laneX; readerR)
 open import simultaneous.TableFlat using (module Flat; module Vals; module TabRows; if-≡; lastWith)
-open import simultaneous.TableJoin using (module Joiners; module Runs)
+open import simultaneous.TableJoin using (module Joiners)
 
 open TabRows using (endAt; rowAt; endsAt)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (laneˢ; laneSrc)
@@ -281,7 +281,7 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           lanes′ : ∀ N → List (P′.LaneRec N)
           lanes′ N = CT′.recs N (CT′.entriesAt N) []
           pw : LanesX′ (lanes N) (lanes′ N)
-          pw = recs-x N (Runs.entriesAt n f s ρ p k N) []
+          pw = recs-x N (CT.entriesAt N) []
 
     -- Each value's lane, of either side.
     valLanes : ∀ N → List (P.LaneRec N)

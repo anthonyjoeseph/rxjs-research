@@ -230,6 +230,10 @@ merge-joined … = JR.RestBy.joined … mergeJ (Over.mergeH …)   -- concrete h
 merge-by … H = JR.RestBy.joined … mergeJ H     -- over a variable hangs: 0.5 s
 merge-joined … = merge-by … (Over.mergeH …)     -- 0.2 s
 ```
+```agda
+root-is N xo x bu with cc-root N xo               -- goal holds a concrete seat's `RS N xo`: heap exhausted
+root-is N xo x bu = root-at N {ls = rt-ls N xo} x (rt-x N xo) (rt-eq N xo) bu   -- root-at over an abstract w, matched refl: 3.7 s
+```
 
 ```agda
 peel r = … (conn-out s F p (conn-out s′ F′ p′ r))   -- s, F re-elaborated in the term: whole program unfolds

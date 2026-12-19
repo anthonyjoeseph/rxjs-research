@@ -23,7 +23,7 @@ open import simultaneous.HorizonCorr using (ix0-first)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Unpinned; Work; pin; _≼_; _≺_; Ev; out; skip; end; module Joining)
 open import simultaneous.Readings using (instantOf)
-open import denotation.Laws.Modulus using (≺-trans; ≼-refl; ticks; ≺→≼; ≺-ext)
+open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≺-ext)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
@@ -32,11 +32,11 @@ open import simultaneous.TableKit using (TR; m-ss; m-ee; ends) renaming (M to Ma
 open import simultaneous.Attribution using (One; Shown; Live)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.TableEnv using (LinkedOn; lv-of; Ren; Tab; tab-at; Admits; EnvR; lw; lw*; Aligned; maps; inst-ˡ)
+open import simultaneous.TableEnv using (LinkedOn; lv-of; Ren; tab-at; Admits; EnvR; lw; lw*; Aligned; maps; inst-ˡ)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
 open import denotation.Up using (up)
-open import simultaneous.MergeCorr using (dec; pin-skip; work←; ⇔-subst; flip⇔)
+open import simultaneous.MergeCorr using (dec; pin-skip; work←; ⇔-subst)
 open import simultaneous.MergeParts using (module MergeParts)
 open import simultaneous.CorrPlace using (module PlaceBy)
 
@@ -360,7 +360,7 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       home-part N un nl (psrc {k} x₀ ne up) =
         ⇔-subst (sym (trans (cong instantOf (mg-φ-src N x₀ ne (up un))) (src-inst N (RO.φ N k)))) (sym ic₁) refl refl
           (CO.home N x₀ (up un) (λ l → nl (src-late← x₀ l)))
-      home-part N un nl (plane xo y ly ee) =
+      home-part N un nl (plane xo y ly ee _) =
         ⇔-subst (cong instantOf (sym (lane-φ xo y ly))) refl refl refl (home-lane N xo y ly (unp₀ ee un) (lane-nl xo y ly nl))
       home-part N un nl (phand {c = c} xo y ly h) =
         ⇔-subst (sym (trans (cong instantOf (hand-φ N xo y h)) (inst-⊕ (lφ (RC N xo) c) [ ix 0 ]))) refl (sym (inst-⊕ c [ ix 0 ])) refl

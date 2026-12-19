@@ -217,16 +217,41 @@ connect, or a free lane boundary in a burst before a kept pin.
 
 Members: `sw-lane-kept`.
 
-#### THE BOUNDED MERGE
+#### THE BOUNDED MERGE'S QUEUE
+
+A queued lane is seated at the end of the lane it waited on, so its
+subscription lies under a chain of ends down to a value's second child.
+Its order facts are written over that chain (`cc-root`, `cc-queue`);
+open: instants along it — a queued lane's subscription, its seat's
+marker and its hand-off row imaged in the instants their chain's are.
+Settled by bodies, or a chain whose image's instants part from its own.
+
+Members: `cc-root`, `cc-root*`, `cc-queue`, `cc-mark-twin`,
+`cc-sub-inst`, `cc-seat-img`, `cc-hand-twin`, `cc-hand-lane-twin`,
+`cc-pin-past`.
+
+#### THE BOUNDED MERGE'S ASSEMBLY
+
+The merge's hangs and order facts are written for lanes at their value's
+second child (`JoinHang`, `JoinRest`); open: the same over any seating,
+so the bounded merge's correspondence comes from the shared assembly.
+Settled by those modules generic over the seating.
+
+Members: `cc-img`, `cc-order`.
+
+#### THE BOUNDED MERGE'S SEATING
 
 The bounded merge's record is written: lanes enumerated level by level,
-a queued lane's record had from the lane it waited on, at its end, and
-subscribed under that end's image (probed). Untried:
-its fields, the queue's state a run's. Settled by bodies.
+a queued lane's record had from the lane it waited on, at its end.
+Untried: its seating's facts read off the listing, the queue's state a
+run's. Settled by bodies.
 
-Members: `cc-row→`, `cc-late-put`, `cc-pin→`, `cc-put-before`,
-`cc-pin-before`, `cc-shown←`, `cc-reach`, `cc-mono`, `cc-inst`,
-`cc-home`, `cc-in-bk`, `cc-after-φ`, `cc-img`, `cc-order`.
+Members: `cc-rc-sub`, `cc-unheld`, `cc-mark-unheld`, `cc-end-above`,
+`cc-mark-above`, `cc-holder`, `cc-lane-at*`, `cc-lane-of*`,
+`cc-lane-same`, `cc-hand?`, `cc-hand→*`, `cc-hand*←`, `cc-hand-not-src`,
+`cc-put-unhanded`, `cc-seat-of`, `cc-hand-unheld`, `cc-hand-above`,
+`cc-done?`, `cc-done*?`, `cc-runs→`, `cc-runs←`, `cc-seat-runs`,
+`cc-done-src`, `cc-done-lane`.
 
 #### THE CLOSER AND THE SHARE
 

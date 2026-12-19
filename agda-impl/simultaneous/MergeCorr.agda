@@ -652,7 +652,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
           pmark : ∀ {q a} → oM N q (out a) → Part N (q ⊕ [ ix 0 ]) skip
           psrc  : ∀ {k e₀ e} → oM N k e₀ → (∀ {a} → ¬ e₀ ≡ out a) → (Unpinned e → Unpinned e₀) → Part N k e
           plane : ∀ {q a k e₀ e} (xo : oM N q (out a)) → RT N xo k e₀ → RS N xo ≺ k
-                → (¬ e₀ ≡ end → e₀ ≡ e) → Part N k e
+                → (¬ e₀ ≡ end → e₀ ≡ e) → (e₀ ≡ end → ¬ Hand N k) → Part N k e
           phand : ∀ {q a c} (xo : oM N q (out a)) → RT N xo c end → RS N xo ≺ c → Hand N c → Part N (c ⊕ [ ix 0 ]) skip
 
         part : ∀ {N k e} → MJ.Jc N k e → Part N k e
@@ -661,11 +661,11 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         part (Joining.opin x)               = psrc x (λ ()) (λ u → u)
         part (Joining.oend x _)             = psrc x (λ ()) (λ _ → tt)
         part (Joining.opass x _)            = psrc x (λ ()) (λ _ → tt)
-        part {N} (Joining.lane xo _ y _ _)      = plane xo (proj₁ (lane→ N xo y)) (proj₂ (lane→ N xo y)) (λ _ → refl)
-        part {N} (Joining.lend xo _ y _ _ _)    = plane xo (proj₁ (lane→ N xo y)) (proj₂ (lane→ N xo y)) (λ _ → refl)
-        part {N} (Joining.lpass xo _ y _ _ _)   = plane xo (proj₁ (lane→ N xo y)) (proj₂ (lane→ N xo y)) (λ ne → ⊥-elim (ne refl))
+        part {N} (Joining.lane xo _ y _ w)      = plane xo (proj₁ (lane→ N xo y)) (proj₂ (lane→ N xo y)) (λ _ → refl) (λ { refl _ → w })
+        part {N} (Joining.lend xo _ y _ nh _)   = plane xo (proj₁ (lane→ N xo y)) (proj₂ (lane→ N xo y)) (λ _ → refl) (λ _ → nh)
+        part {N} (Joining.lpass xo _ y _ nh _)  = plane xo (proj₁ (lane→ N xo y)) (proj₂ (lane→ N xo y)) (λ ne → ⊥-elim (ne refl)) (λ _ → nh)
         part {N} (Joining.hand xo _ y _ h)      = phand xo (proj₁ (lane→ N xo y)) (proj₂ (lane→ N xo y)) h
-        part {N} (Joining.left xo _ y _ _)      = plane xo (proj₁ (lane→ N xo y)) (proj₂ (lane→ N xo y)) (λ _ → refl)
+        part {N} (Joining.left xo _ y _ _)      = plane xo (proj₁ (lane→ N xo y)) (proj₂ (lane→ N xo y)) (λ _ → refl) (λ ())
         part (Joining.run () _)
         part (Joining.rend () _ _)
         part (Joining.rpass () _ _)
@@ -682,7 +682,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         OuterAt N k = (Σ (Ev A) λ e₀ → oM N k e₀ × (∀ {a} → ¬ e₀ ≡ out a)) ⊎ (Σ Pos λ q → Σ A λ a → oM N q (out a) × k ≡ q ⊕ [ ix 0 ])
 
         LaneAt : ℕ → Pos → Pos → Ev B → Set
-        LaneAt N q k e = Σ A λ a → Σ (oM N q (out a)) λ xo → Σ (Ev B) λ e₀ → RT N xo k e₀ × RS N xo ≺ k × (¬ e₀ ≡ end → e₀ ≡ e)
+        LaneAt N q k e = Σ A λ a → Σ (oM N q (out a)) λ xo → Σ (Ev B) λ e₀ → RT N xo k e₀ × RS N xo ≺ k × (¬ e₀ ≡ end → e₀ ≡ e) × (e₀ ≡ end → ¬ Hand N k)
 
         -- Two rows of different parts.
         Apart : ℕ → Pos → Pos → Ev B → Ev B → Set
@@ -708,14 +708,14 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         pair (phand xo y ly h) _ = handed (inj₁ (_ , _ , xo , _ , y , ly , h , refl))
         pair (pmark _) (phand xo′ y′ ly′ h′) = handed (inj₂ (_ , _ , xo′ , _ , y′ , ly′ , h′ , refl))
         pair (psrc _ _ _) (phand xo′ y′ ly′ h′) = handed (inj₂ (_ , _ , xo′ , _ , y′ , ly′ , h′ , refl))
-        pair (plane _ _ _ _) (phand xo′ y′ ly′ h′) = handed (inj₂ (_ , _ , xo′ , _ , y′ , ly′ , h′ , refl))
-        pair {N} (plane {q = q} {a = a} xo y ly ee) (plane {q = q′} {a = a′} xo′ y′ ly′ ee′) =
+        pair (plane _ _ _ _ _) (phand xo′ y′ ly′ h′) = handed (inj₂ (_ , _ , xo′ , _ , y′ , ly′ , h′ , refl))
+        pair {N} (plane {q = q} {a = a} xo y ly ee nh) (plane {q = q′} {a = a′} xo′ y′ ly′ ee′ nh′) =
           dec (q ≟ᵖ q′) (λ eq → pair-same eq (o-func xo (subst (λ z → oM N z (out a′)) (sym eq) xo′)) xo xo′ y ly ee y′ ly′ ee′)
-                        (λ ne → apart (inj₂ (inj₂ (q , q′ , (a , xo , _ , y , ly , ee) , (a′ , xo′ , _ , y′ , ly′ , ee′) , ne))))
-        pair (plane {q = q} {a = a} xo y ly ee) (pmark xo′)       = apart (inj₂ (inj₁ ((q , a , xo , _ , y , ly , ee) , inj₂ (_ , _ , xo′ , refl))))
-        pair (plane {q = q} {a = a} xo y ly ee) (psrc x′ ne′ _)   = apart (inj₂ (inj₁ ((q , a , xo , _ , y , ly , ee) , inj₁ (_ , x′ , ne′))))
-        pair (pmark xo) (plane {q = q′} {a = a′} xo′ y′ ly′ ee′)   = apart (inj₁ (inj₂ (_ , _ , xo , refl) , q′ , a′ , xo′ , _ , y′ , ly′ , ee′))
-        pair (psrc x ne _) (plane {q = q′} {a = a′} xo′ y′ ly′ ee′) = apart (inj₁ (inj₁ (_ , x , ne) , q′ , a′ , xo′ , _ , y′ , ly′ , ee′))
+                        (λ ne → apart (inj₂ (inj₂ (q , q′ , (a , xo , _ , y , ly , ee , nh) , (a′ , xo′ , _ , y′ , ly′ , ee′ , nh′) , ne))))
+        pair (plane {q = q} {a = a} xo y ly ee nh) (pmark xo′)       = apart (inj₂ (inj₁ ((q , a , xo , _ , y , ly , ee , nh) , inj₂ (_ , _ , xo′ , refl))))
+        pair (plane {q = q} {a = a} xo y ly ee nh) (psrc x′ ne′ _)   = apart (inj₂ (inj₁ ((q , a , xo , _ , y , ly , ee , nh) , inj₁ (_ , x′ , ne′))))
+        pair (pmark xo) (plane {q = q′} {a = a′} xo′ y′ ly′ ee′ nh′)   = apart (inj₁ (inj₂ (_ , _ , xo , refl) , q′ , a′ , xo′ , _ , y′ , ly′ , ee′ , nh′))
+        pair (psrc x ne _) (plane {q = q′} {a = a′} xo′ y′ ly′ ee′ nh′) = apart (inj₁ (inj₁ (_ , x , ne) , q′ , a′ , xo′ , _ , y′ , ly′ , ee′ , nh′))
         pair (pmark xo)    (pmark xo′)      = outer (inj₂ (_ , _ , xo , refl)) (inj₂ (_ , _ , xo′ , refl))
         pair (pmark xo)    (psrc x′ ne′ _)  = outer (inj₂ (_ , _ , xo , refl)) (inj₁ (_ , x′ , ne′))
         pair (psrc x ne _) (pmark xo′)      = outer (inj₁ (_ , x , ne)) (inj₂ (_ , _ , xo′ , refl))

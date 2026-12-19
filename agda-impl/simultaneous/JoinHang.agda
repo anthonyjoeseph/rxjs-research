@@ -1146,7 +1146,7 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           go (pmark xo)          _  = ⊥-elim (RO.flat xo (proj₁ (proj₂ (outer-put N (inj₂ (_ , _ , xo , refl)) pl))))
             where module RO = Rel (Out.rel Os)
           go (psrc x₀ ne up)     bd = outer x₀ ne (up tt) bd
-          go (plane xo ly lq ee) bd = inlane xo ly lq ee bd
+          go (plane xo ly lq ee _) bd = inlane xo ly lq ee bd
           go (phand _ _ _ ()) bd
 
       rel : Rel Sp (Pd op) Q′ p c₁
