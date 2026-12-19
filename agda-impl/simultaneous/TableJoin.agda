@@ -31,7 +31,7 @@ open import Function using (_⇔_)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 open import Relation.Nullary using (does; Dec)
 
-open import Tree using (Obs; mergeᶠ; switchᶠ; exhaustᶠ)
+open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; inside; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Unpinned; pin; _≼_; _≺_; Ev; skip; out; end; At; Superseded; module ExhaustOn)
@@ -40,7 +40,6 @@ open import simultaneous.Horizon using (module Cuts; free; held)
 open import simultaneous.HorizonJoin using (module JoinBd; module JoinJ)
 open import simultaneous.CutParts using (ex-tr→; ex-tr←; sw-tr→; sw-tr←)
 open import simultaneous.CorrPlace using (module PlaceBy)
-open import simultaneous.MergeOrd using (module MergeOrd)
 open import denotation.Laws.Modulus using (≺-≼-≺; ≺-trans)
 open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.Attribution using (Shown; One)
@@ -66,10 +65,9 @@ import denotation.EmissionSet as ES
 open import denotation.Laws.Cut using (capprox)
 open import simultaneous.TableFlat using (module Flat; module Vals)
 open import simultaneous.TableMerge using (module MergeTab)
-open import simultaneous.JoinHang using (module JoinHang)
-open import simultaneous.JoinRest using (module JoinRest)
 open import simultaneous.TableSwitch using (module Switching)
 open import simultaneous.TableExhaust using (module Exhausting)
+open import simultaneous.JoinRest using (module JoinRest)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; each; laneˢ; laneSrc; closer; combined; trackers)
 
@@ -93,9 +91,6 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  module MO = MergeOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  module JH = JoinHang n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  module JR = JoinRest n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
   module TS = Switching n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
   module TX = Exhausting n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
@@ -227,42 +222,23 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       postulate
         cc-order : RestAt (maps env) ρ p p* cc-rel
 
-  -- Each joiner's core.  The three hung as a joiner's are named as
-  -- `JoinRest.RestBy` names the Rel its order facts are about, joiner and
-  -- hangs spelled as their order facts spell them.
-  mergeJ′ : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
-          → MergeTab.MCo.Joiners.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
-  mergeJ′ Os Ls Lc al lk = MergeTab.MCo.Joiners.mergeJ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
+  -- EACH JOINER'S CORE WITH ITS ORDER FACTS: the three whose lanes run
+  -- as the merge's by the joiner's assembly (`JoinRest.RestBy`), each in
+  -- its own module; the bounded merge's by its own.
+  Joined : FlatOp → (ℕ → Set) → Set₁
+  Joined = JoinRest.Joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
-  merge-core : Core (mergeᶠ nothing)
-  merge-core Os Ls Lc al lk = JR.RestBy.R Os Ls Lc al lk (mergeJ′ Os Ls Lc al lk) (MergeTab.Over.mergeH n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk)
-
-  merge-order : ∀ {Sp} Os Ls Lc (al : Aligned (maps env) ρ Sp p p*) lk → RestAt (maps env) ρ p p* (JR.RestBy.R Os Ls Lc al lk (mergeJ′ Os Ls Lc al lk) (MergeTab.Over.mergeH n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk))
-  merge-order Os Ls Lc al lk = JR.RestBy.rest Os Ls Lc al lk (mergeJ′ Os Ls Lc al lk) (MergeTab.Over.mergeH n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk)
-
-  concat-core : ∀ k → Core (mergeᶠ (just k))
-  concat-core k Os Ls Lc al lk = Joins.ConcatTab.cc-rel Os Ls Lc al lk k
-
-  switch-core : Core switchᶠ
-  switch-core Os Ls Lc al lk = JR.RestBy.R Os Ls Lc al lk (TS.SwitchTab.swJ Os Ls Lc al lk) (TS.SwitchTab.swH Os Ls Lc al lk)
-
-  exhaust-core : Core exhaustᶠ
-  exhaust-core Os Ls Lc al lk = JR.RestBy.R Os Ls Lc al lk (TX.ExhaustTab.exJ Os Ls Lc al lk) (TX.ExhaustTab.exH Os Ls Lc al lk)
+  flat-joined : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) → Joined op Sp
+  flat-joined (mergeᶠ nothing)  = MergeTab.merge-joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+  flat-joined (mergeᶠ (just k)) Os Ls Lc al lk = record { rel = Joins.ConcatTab.cc-rel Os Ls Lc al lk k ; rest = Joins.ConcatTab.cc-order Os Ls Lc al lk k }
+  flat-joined switchᶠ           = TS.switch-joined
+  flat-joined exhaustᶠ          = TX.exhaust-joined
 
   flat-core : ∀ op → Core op
-  flat-core (mergeᶠ nothing)  = merge-core
-  flat-core (mergeᶠ (just k)) = concat-core k
-  flat-core switchᶠ           = switch-core
-  flat-core exhaustᶠ          = exhaust-core
+  flat-core op Os Ls Lc al lk = JoinRest.Joined.rel (flat-joined op Os Ls Lc al lk)
 
-  -- EVERY JOINER'S ORDER FACTS: the three whose lanes run as the
-  -- merge's by the joiner's assembly (`JoinRest.RestBy`), the bounded
-  -- merge's by its own.
   flat-order : ∀ op {Sp} Os Ls Lc (al : Aligned (maps env) ρ Sp p p*) lk → RestAt (maps env) ρ p p* (flat-core op Os Ls Lc al lk)
-  flat-order (mergeᶠ nothing)  = merge-order
-  flat-order (mergeᶠ (just k)) Os Ls Lc al lk = Joins.ConcatTab.cc-order Os Ls Lc al lk k
-  flat-order switchᶠ           Os Ls Lc al lk = JR.RestBy.rest Os Ls Lc al lk (TS.SwitchTab.swJ Os Ls Lc al lk) (TS.SwitchTab.swH Os Ls Lc al lk)
-  flat-order exhaustᶠ          Os Ls Lc al lk = JR.RestBy.rest Os Ls Lc al lk (TX.ExhaustTab.exJ Os Ls Lc al lk) (TX.ExhaustTab.exH Os Ls Lc al lk)
+  flat-order op Os Ls Lc al lk = JoinRest.Joined.rest (flat-joined op Os Ls Lc al lk)
 
   -- Every joiner's core hangs as its tree does.
   flat-core-pin : ∀ op {Sp} Os Ls Lc (al : Aligned (maps env) ρ Sp p p*) lk → SameBd (Rel.Bd (flat-core op Os Ls Lc al lk)) (jbd op)

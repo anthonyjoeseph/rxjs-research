@@ -198,6 +198,17 @@ x : Same (flat-core … op) …              -- the consumer's spelling
 Measured: `lx` 22 s → under 2 s; the `flat-core` spelling took the concat case from 15 s to under 2 s.
 
 ```agda
+order : RestAt Ψ ρ p p* (JR.RestBy.R … J H)   -- stated outside: meets rest's own R, both records whnf
+order = JR.RestBy.rest … J H                  -- generic J: 127 s; the concrete joiner: heap exhausted
+```
+```agda
+record Joined op Sp where field rel : Rel Sp … ; rest : RestAt … rel
+joined = record { rel = R ; rest = rest }      -- paired inside RestBy, where they share one name
+merge-joined : JR.Joined (mergeᶠ nothing) Sp   -- the consumer compares the operator only
+```
+Measured: `merge-joined` 74 ms. A type left as `_` is as cheap and shows the stated one is the cost.
+
+```agda
 peel r = … (conn-out s F p (conn-out s′ F′ p′ r))   -- s, F re-elaborated in the term: whole program unfolds
 peel r = … (share-id K n (x k) b ρ P r)            -- even a generic identity over the same program
 ```

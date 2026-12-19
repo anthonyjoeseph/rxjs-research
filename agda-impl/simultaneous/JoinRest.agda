@@ -15,7 +15,7 @@ module simultaneous.JoinRest where
 
 open import Data.Bool using (T; true; false)
 open import Data.List using (List; []; _∷_; [_]; _++_)
-open import Data.Nat using (ℕ)
+open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -24,7 +24,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 open import Function using (_⇔_)
 
-open import Tree using (Obs)
+open import Tree using (Obs; FlatOp)
 open import denotation.Position using (Pos; Label; ix; sub; last; _⊕_; _≟ᵖ_)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (Unpinned; pin; _≺_; _≼_; Ev; out; skip; end; module Joining)
@@ -35,7 +35,7 @@ open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)
 import quickcheck.Tabled as Tb
 open import Data.List.Relation.Unary.All using (All)
-open import simultaneous.Listing using (UncutEnv)
+open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev)
 open import simultaneous.LaneEnd using (corr-end)
 open import simultaneous.TableKit using (TR)
@@ -94,10 +94,17 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Src; Lanes; LanesCoh; Pd; sp*; c₁; endAt; endAt-E)
+  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Src; Lanes; LanesCoh; Pd; core; ρ*c; sp*; c₁; endAt; endAt-E)
   module JH = JoinHang n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
   open JH using (module Base; module HangBy; module MCo)
 
+
+  -- A joiner's core carried with its order facts, built where the two
+  -- name one Rel: a consumer then compares only the joiner's operator.
+  record Joined (op : FlatOp) (Sp : ℕ → Set) : Set₁ where
+    field
+      rel  : Rel Sp (Pd op) (λ N → listC (3 + N) n (core op) (ρ*c N) c₁) p c₁
+      rest : RestAt (maps env) ρ p p* rel
 
   module RestBy {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
                 (J : MCo.Joiners.Joiner Os Ls Lc al lk) (H : Base.Hangs Os Ls Lc al lk J) where
@@ -846,3 +853,6 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       { linked = j-linked ; cuts = j-cuts ; seen = j-seen
       ; bcorr-env = j-bcorr-env ; apart = j-apart ; put-apart = j-put-apart ; twin = j-twin ; put-ahead = j-put-ahead
       ; pin-fair = j-pin-fair ; fair-below = j-fair-below ; fair-apart = j-fair-apart ; fair-mark = j-fair-mark }
+
+    joined : Joined op Sp
+    joined = record { rel = R ; rest = rest }

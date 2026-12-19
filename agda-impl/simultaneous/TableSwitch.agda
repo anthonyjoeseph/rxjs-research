@@ -29,7 +29,6 @@ open import simultaneous.Horizon using (module Cuts; free; held)
 open import simultaneous.HorizonJoin using (module JoinBd; module JoinJ)
 open import simultaneous.CutParts using (ex-tr→; ex-tr←; sw-tr→; sw-tr←)
 open import simultaneous.CorrPlace using (module PlaceBy)
-open import simultaneous.MergeOrd using (module MergeOrd)
 open import denotation.Laws.Modulus using (≺-≼-≺; ≺-trans)
 open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.Attribution using (Shown; One)
@@ -55,7 +54,6 @@ import denotation.EmissionSet as ES
 open import denotation.Laws.Cut using (capprox)
 open import simultaneous.TableFlat using (module Flat; module Vals)
 open import simultaneous.TableMerge using (module MergeTab)
-open import simultaneous.JoinHang using (module JoinHang)
 open import simultaneous.JoinRest using (module JoinRest)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; each; laneˢ; laneSrc; closer; combined; trackers)
@@ -67,8 +65,9 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  module MO = MergeOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  module JH = JoinHang n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+  module JR = JoinRest n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+  open JR using (module JH)
+  open JH using () renaming (module MCo to MO)
 
   ----------------------------------------------------------------------
   -- THE SWITCH: every value's lane subscribed under its row, its rows
@@ -149,3 +148,8 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       ; done-src = λ N {c} → sw-done-src N {c} ; done-lane = λ N {q} {a} {c} → sw-done-lane N {q} {a} {c}
       ; done*-agree = λ {N} {N′} {z} → sw-done*-agree {N} {N′} {z}
       ; lane-clear = λ le xo xo′ st≡ y ly _ nc mk zz cl → tt , sw-lane-clear le xo xo′ st≡ y ly nc mk zz cl }
+
+  -- The switch's core with its order facts, by the joiner's assembly.
+  switch-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
+               → JR.Joined switchᶠ Sp
+  switch-joined Os Ls Lc al lk = JR.RestBy.joined Os Ls Lc al lk (SwitchTab.swJ Os Ls Lc al lk) (SwitchTab.swH Os Ls Lc al lk)

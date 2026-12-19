@@ -31,8 +31,7 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import denotation.Position using (root; _≟ᵖ_)
 open import denotation.Events using (fresh)
 open import simultaneous.TableFlat using (module Flat)
-open import simultaneous.MergeOrd using (module MergeOrd)
-open import simultaneous.JoinHang using (module JoinHang)
+open import simultaneous.JoinRest using (module JoinRest)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (laneˢ; laneSrc)
 
@@ -41,8 +40,9 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  module MCo = MergeOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  module JH = JoinHang n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+  module JR = JoinRest n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+  open JR using (module JH)
+  open JH using (module MCo)
 
   module Over {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) where
       open JH.Base Os Ls Lc al lk (MCo.Joiners.mergeJ Os Ls Lc al lk)
@@ -85,3 +85,8 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         ; done*-agree = λ {N} {N′} {z} → done*-agree {N} {N′} {z}
         ; lane-clear = λ {N} {N′} {q} {a} {k} {e} {m} {z} _ xo xo′ st≡ _ _ _ _ _ _ cl →
             tt , (λ ()) , lane-clear-by {N} {N′} {q} {a} {z} xo xo′ st≡ (λ {b} {g} y → mg-laneB* (each-row xo) y) cl }
+
+  -- The merge's core with its order facts, by the joiner's assembly.
+  merge-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
+               → JR.Joined (mergeᶠ nothing) Sp
+  merge-joined Os Ls Lc al lk = JR.RestBy.joined Os Ls Lc al lk (MCo.Joiners.mergeJ Os Ls Lc al lk) (Over.mergeH Os Ls Lc al lk)
