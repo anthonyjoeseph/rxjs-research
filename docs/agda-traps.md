@@ -123,6 +123,18 @@ tuple handed to a continuation; the second, 12 s → past 20 min; the third,
 past 19 min → under a second, two lemmas of one merge module.
 
 ```agda
+all* l* lt* with end← N xo l*          -- … | c , l , refl: c* in the goal, past 10 min
+XO*.run cr* (B.each-row xo) (end→ N xo l) (Equivalence.to …) …   -- constructor's implicits from its args
+```
+```agda
+all* l* = from-end (end← N xo l*)      -- from-end (c , l , eq) = … subst … eq …
+XO*.run {N} {q₁*} … cr* x1 r1 r2 …     -- every implicit given, every argument a signed where-binding
+```
+Measured: each past 10 min → under a second, the run chain of an exhaust joiner.
+A module-applied data type's constructor takes the module's own parameter
+HIDDEN (`XO*.run {N}`), though its type takes it explicit (`XO*.Cur N`).
+
+```agda
 f N xo y with Corr.row→ (lane-corr (RC N xo)) y tt   -- L* an elaborated table: runs it
 g x x′ with tab-func n eachS … x x′                   -- … | refl: the same, over an `each`
 h N y with done*? N l                                 -- goal names the elaborated merge

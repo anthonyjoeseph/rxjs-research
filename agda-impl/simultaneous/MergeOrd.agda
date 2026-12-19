@@ -213,7 +213,7 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                   → Runs* N q* → ¬ Off* N q* l → LaneOf N l e′
           lane-had N (q , a , xo , y*′ , refl) r* nc* = q , a , xo , y*′ , r* , nc*
 
-      shown-at : ∀ N {q a l e′} (xo : oM N q (out a)) → Runs* N (val* N q) → ¬ Off* N (val* N q) l → Work e′
+      shown-at : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a l e′} (xo : oM N q (out a)) → Runs* N (val* N q) → ¬ Off* N (val* N q) l → Work e′
                → (Σ Pos λ k → Σ (Ev B) λ e → l ≡ lφ (RC N xo) k × LM a (q ⊕ [ ix 1 ]) N k e × Unpinned e × ¬ RL (RC N xo) k × Matches e e′)
                → Back N l e′
       shown-at N xo r* nc* w (k , e , refl , yk , un , nl , mt) =

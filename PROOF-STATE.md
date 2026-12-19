@@ -219,12 +219,12 @@ Members: `sw-done?`, `sw-done*?`, `sw-off-inside`, `sw-off*-inside`,
 #### THE EXHAUST
 
 The exhaust's record is the merge's assembly over every lane, a lane run
-as its `ExhaustOn.Run` says. Untried: the elaborated exhaust runs the
-same values, though its lanes end at their end images. Settled by
-bodies, or a value run on one side only.
+as its `ExhaustOn.Run` says; both sides run the same values. Open: its
+end decided (`Run` is inductive over values, so decidable only by a
+bound on the values before a cut), and its end at the outer's end and at
+a lane's matched to the image's. Settled by bodies.
 
-Members: `ex-done?`, `ex-done*?`, `ex-runs→`, `ex-runs←`, `ex-done-src`,
-`ex-done-lane`.
+Members: `ex-done?`, `ex-done*?`, `ex-done-src`, `ex-done-lane`.
 
 #### THE BOUNDED MERGE
 

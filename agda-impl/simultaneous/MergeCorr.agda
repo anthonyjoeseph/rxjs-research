@@ -259,8 +259,8 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
           tr*← : ∀ {N l e} → JoinS.Jc oM* Lane* Runs* Off* Hand* N l e → TR (listC (3 + N) n (core op) (ρ*c N) c₁) l e
           done? : ∀ N c → Dec (JoinS.J.Done oM Lane Runs Off Hand N c)
           done*? : ∀ N c → Dec (JoinS.J.Done oM* Lane* Runs* Off* Hand* N c)
-          runs→ : ∀ N {q a} → oM N q (out a) → Runs N q → Runs* N (val* N q)
-          runs← : ∀ N {q a} → oM N q (out a) → Runs* N (val* N q) → Runs N q
+          runs→ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → Runs N q → Runs* N (val* N q)
+          runs← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → Runs* N (val* N q) → Runs N q
           off-up : ∀ N {q k k′} → Off N q k → k ≼ k′ → Off N q k′
           off-inside : ∀ N {q a k r} (xo : oM N q (out a)) → RT N xo k (pin r) → T (inside r k) → ¬ Off N q r → ¬ Off N q k
           off*-inside : ∀ N {q* a* m r} → oM* N q* (out a*) → Lane* N q* a* m (pin r) → T (inside r m) → ¬ Off* N q* r → ¬ Off* N q* m
