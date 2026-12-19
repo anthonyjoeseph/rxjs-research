@@ -219,18 +219,17 @@ Members: `sw-lane-kept`.
 
 #### THE BOUNDED MERGE'S QUEUE
 
-A queued lane is seated at the end of the lane it waited on, under a
-value's second child only when every end down its chain stays in its
-instant; past a timer end it lies under no source row (`cc-src-pos`).
-Open: whether such a lane is fair to the source and to the lanes it
-is not queued behind (`cc-src-far`, `cc-lanes-pos`), and instants along
-a chain — its subscription, seat's marker and hand-off row imaged in
-the instants their chain's are.  Settled by bodies, or a timer end
-whose image's instant parts from its own.
+A queued lane is seated at the end of the lane it waited on; its
+source fairness and subscription order are carried down its chain
+(`chain-fair`, `chain-after`).  Open: a source row under the waited-on
+lane's subscription but not the queued one's, past a timer end
+(`cc-root-far`); whether a queued lane and another are one behind the
+other or fair (`cc-lanes-q`); instants along a chain.  Settled by bodies, or a timer
+end whose image's instant parts from its own.
 
-Members: `cc-src-pos`, `cc-root*`, `cc-src-far`, `cc-lanes-pos`,
-`cc-mark-twin`, `cc-sub-inst`, `cc-seat-img`, `cc-hand-twin`,
-`cc-hand-lane-twin`, `cc-pin-past`.
+Members: `cc-root-far`, `cc-lanes-q`, `cc-chain`, `cc-own*`,
+`cc-behind*`, `cc-src-pos`, `cc-mark-twin`, `cc-sub-inst`, `cc-seat-img`,
+`cc-hand-twin`, `cc-hand-lane-twin`, `cc-pin-past`.
 
 #### THE BOUNDED MERGE'S ASSEMBLY
 

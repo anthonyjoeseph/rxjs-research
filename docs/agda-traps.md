@@ -234,6 +234,16 @@ merge-joined … = merge-by … (Over.mergeH …)     -- 0.2 s
 root-is N xo x bu with cc-root N xo               -- goal holds a concrete seat's `RS N xo`: heap exhausted
 root-is N xo x bu = root-at N {ls = rt-ls N xo} x (rt-x N xo) (rt-eq N xo) bu   -- root-at over an abstract w, matched refl: 3.7 s
 ```
+```agda
+data Chain N : ∀ {q a} → oM N q (out a) → Set where      -- constructors name RS N xo, RCc N xo: heap exhausted
+  behind : … → RS N xo′ ≺ LaneRec.seat (RCc N xo) → … → Chain N xo
+subst (p ≺_) … (≺-trans {p} {RS N xo′} {c ⊕ [ ix 1 ]} …)  -- RS N xo against c ⊕ [ ix 1 ] by conversion: same
+```
+```agda
+module ChainOf N (seat Rs : ∀ {q a} → oM N q (out a) → Pos) … where data Chain …   -- seats abstract
+st-at : ∀ {N} (R : LaneRec N) {c} → LaneRec.seat R ≡ c → LaneRec.st R ≡ c ⊕ [ ix 1 ] ; st-at R refl = refl
+subst (p ≺_) (sym (st-at (RCc N xo) refl)) …          -- the spellings meet as an equation: 0.7 s
+```
 
 ```agda
 peel r = … (conn-out s F p (conn-out s′ F′ p′ r))   -- s, F re-elaborated in the term: whole program unfolds
