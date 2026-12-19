@@ -39,7 +39,7 @@ open import Relation.Nullary using (¬_; Dec; does; yes; no)
 open import Tree using (Obs; mergeᶠ)
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Unpinned; pin; _≺_; out; end; EmissionSet; Ended)
+open import denotation.EmissionSet using (Unpinned; pin; _≺_; out; end; skip; EmissionSet; Ended)
 open import denotation.Up using (up)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows; values; afterL; module BoundedL; module Order)
@@ -47,7 +47,7 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; Same; nl-ev)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.TableEnv using (LinkedOn; Ren; Tab; Admits; EnvR; lw; lw*; Aligned; maps; Out; Parts; Fair; Twin; Order; ord-down; fair-to; _⊕ˡ_; ⊑-⊕ˡ;
+open import simultaneous.TableEnv using (LinkedOn; Ren; Tab; Admits; EnvR; lw; lw*; Aligned; maps; Out; Parts; Fair; Twin; Order; ord-down; fair-to; _⊕ˡ_; ⊑-⊕ˡ; linked-l*; linked-r*; twin-ext;
   ⊑-cmp; rel-pre; module RestAt)
 open import denotation.Laws.Modulus using (≺-≼-≺; ≼-≺-≺; ≺-ext; ≺-trans; ≼-trans; ticks)
 open import denotation.Laws.Count using (⊑?)
@@ -58,6 +58,7 @@ open import simultaneous.TableFlat using (lastWith)
 open import simultaneous.LaneEndSched using (laneX)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.MergeOrd using (module MergeOrd)
+open import simultaneous.MergeCorr using (skip-out)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
 
@@ -274,7 +275,7 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     open Seated ccSeat using (RS; RS*; HandAt; module Joins)
     open Joins ccJ using (φ′; Late′; op; module MJ; module MJ*)
     module CJ = Joins ccJ
-    open SeatOrdOf Os Ls Lc al lk ccSeat ccJ using (SFair; LParts; LKeep; SeatOrd; src-after)
+    open SeatOrdOf Os Ls Lc al lk ccSeat ccJ using (SFair; LParts; LKeep; SeatOrd; src-after; SrcParts; src-parts)
 
     -- A LANE'S SUBSCRIPTION AGAINST THE SOURCE: a value's lane, or one
     -- queued behind a chain of lanes each ending in the instant it
@@ -350,11 +351,32 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       cc-behind* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′))
                  → RTc N xo′ (LaneRec.seat (RCc N xo)) end → CB.BN.Queued N (LaneRec.seat (RCc N xo))
                  → Σ Label λ l* → Σ (List Label) λ ls* → laneX (RS* N xo) ≡ Rel.φ (Out.rel (LaneRec.lane (RCc N xo′))) N (LaneRec.seat (RCc N xo)) ⊕ˡ (l* ∷ ls*)
-      -- the source's rows under the waited-on lane's subscription and
-      -- not under the queued one's, fair to the queued one
-      cc-root-far : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′))
-                  → RTc N xo′ (LaneRec.seat (RCc N xo)) end → RS N xo′ ≺ LaneRec.seat (RCc N xo) → CB.BN.Queued N (LaneRec.seat (RCc N xo))
-                  → Parts (maps env) ρ (Out.rel Os) N (RS N xo) (laneX (RS* N xo)) (λ k → k ⊑ RS N xo′ × ¬ k ⊑ RS N xo)
+      -- a source value under the waited-on lane's subscription and not
+      -- under the queued one's, twin to the queued one
+      cc-root-twin : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ k a₀} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′))
+                   → RTc N xo′ (LaneRec.seat (RCc N xo)) end → RS N xo′ ≺ LaneRec.seat (RCc N xo) → CB.BN.Queued N (LaneRec.seat (RCc N xo))
+                   → oM N k (out a₀) → k ⊑ RS N xo′ → ¬ k ⊑ RS N xo → Twin k (RO.φ N k) (RS N xo) (laneX (RS* N xo))
+
+    -- The source's rows under a waited-on lane's subscription and not
+    -- under the queued one's: values (`cc-root-out`), so marked against
+    -- it by their twin; and no skip.
+    cc-root-far : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′))
+                → RTc N xo′ (LaneRec.seat (RCc N xo)) end → RS N xo′ ≺ LaneRec.seat (RCc N xo) → CB.BN.Queued N (LaneRec.seat (RCc N xo))
+                → SrcParts N (RS N xo) (laneX (RS* N xo)) (λ k → k ⊑ RS N xo′ × ¬ k ⊑ RS N xo)
+    cc-root-far N xo xo′ tc lt hd = rowR , putR
+      where
+        rowR : ∀ {k e} zs zs* → oM N k e → Unpinned e → ¬ RO.Late N k → k ⊑ RS N xo′ × ¬ k ⊑ RS N xo
+             → Fair (maps env) ρ N (RS N xo) (laneX (RS* N xo)) true (k ⊕ˡ zs) (RO.φ N k ⊕ˡ zs*)
+        rowR {k} {e} zs zs* x u nl (kb , nk) = go (cc-root-out N xo′ x kb)
+          where
+            go : Σ A (λ a₀ → e ≡ out a₀) → Fair (maps env) ρ N (RS N xo) (laneX (RS* N xo)) true (k ⊕ˡ zs) (RO.φ N k ⊕ˡ zs*)
+            go (a₀ , refl) =
+              RestAt.fair-mark (Out.rest Os) N x tt nl (⊑-⊕ˡ k zs) (⊑-⊕ˡ (RO.φ N k) zs*)
+                (linked-r* (linked-l* (RestAt.linked (Out.rest Os) N x tt nl) zs) zs*)
+                (twin-ext zs zs* [] [] (cc-root-twin N xo xo′ tc lt hd x kb nk))
+        putR : ∀ {k l} zs zs* → oM N k skip → RO.Put N k l → k ⊑ RS N xo′ × ¬ k ⊑ RS N xo
+             → Fair (maps env) ρ N (RS N xo) (laneX (RS* N xo)) false (k ⊕ˡ zs) (l ⊕ˡ zs*)
+        putR zs zs* x _ (kb , _) = ⊥-elim (skip-out (proj₂ (cc-root-out N xo′ x kb)))
 
     -- A record's subscription, its seat's second child, read over the
     -- record abstractly: read off a concrete seat, the listing is
@@ -377,8 +399,8 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     -- The source's rows not under a lane's subscription fair to it, along
     -- its chain.
     chain-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → Chain N xo
-               → Parts (maps env) ρ (Out.rel Os) N (RS N xo) (laneX (RS* N xo)) (λ y → ¬ y ⊑ RS N xo)
-    chain-fair N xo (own _ eq) = src-fair-at N {ls = []} {ls* = proj₁ (cc-own* N xo eq)} xo (st-at (RCc N xo) eq) (proj₂ (cc-own* N xo eq))
+               → SrcParts N (RS N xo) (laneX (RS* N xo)) (λ y → ¬ y ⊑ RS N xo)
+    chain-fair N xo (own _ eq) = src-parts (src-fair-at N {ls = []} {ls* = proj₁ (cc-own* N xo eq)} xo (st-at (RCc N xo) eq) (proj₂ (cc-own* N xo eq)))
     chain-fair N xo (behind _ xo′ ch tc lt hd) =
         (λ zs zs* x u nl nk → rowBy zs zs* x u nl nk (⊑? _ (RS N xo′)))
       , (λ zs zs* x pu nk → putBy zs zs* x pu nk (⊑? _ (RS N xo′)))
@@ -390,12 +412,12 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
               → Fair (maps env) ρ N (RS N xo) (laneX (RS* N xo)) true (k ⊕ˡ zs) (RO.φ N k ⊕ˡ zs*)
         rowBy zs zs* x u nl nk (yes kb) = proj₁ RF zs zs* x u nl (kb , nk)
         rowBy zs zs* x u nl nk (no kb)  = FT (proj₁ PF zs zs* x u nl kb)
-        putBy : ∀ {k e l} zs zs* → TR (S N) k e → RO.Put N k l → ¬ k ⊑ RS N xo → Dec (k ⊑ RS N xo′)
+        putBy : ∀ {k l} zs zs* → TR (S N) k skip → RO.Put N k l → ¬ k ⊑ RS N xo → Dec (k ⊑ RS N xo′)
               → Fair (maps env) ρ N (RS N xo) (laneX (RS* N xo)) false (k ⊕ˡ zs) (l ⊕ˡ zs*)
         putBy zs zs* x pu nk (yes kb) = proj₂ RF zs zs* x pu (kb , nk)
         putBy zs zs* x pu nk (no kb)  = FT (proj₂ PF zs zs* x pu kb)
 
-    cc-src-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → Parts (maps env) ρ (Out.rel Os) N (RS N xo) (laneX (RS* N xo)) (λ y → ¬ y ⊑ RS N xo)
+    cc-src-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → SrcParts N (RS N xo) (laneX (RS* N xo)) (λ y → ¬ y ⊑ RS N xo)
     cc-src-fair N xo = chain-fair N xo (cc-chain N xo)
 
     -- A lane subscribes past the source's, as its image past the image's,

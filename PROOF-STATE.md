@@ -221,13 +221,13 @@ Members: `sw-lane-kept`.
 
 A queued lane is seated at the end of the lane it waited on; its
 source fairness and subscription order are carried down its chain
-(`chain-fair`, `chain-after`).  Open: a source row under the waited-on
-lane's subscription but not the queued one's, past a timer end
-(`cc-root-far`); whether a queued lane and another are one behind the
-other or fair (`cc-lanes-q`); instants along a chain.  Settled by bodies, or a timer
-end whose image's instant parts from its own.
+(`chain-fair`, `chain-after`).  Open: the chain's root value twin to a
+lane queued past a timer end (`cc-root-twin`); whether a queued lane and
+another are one behind the other or fair (`cc-lanes-q`); instants along
+a chain.  Settled by bodies, or a timer end whose image's instant parts
+from its own.
 
-Members: `cc-root-far`, `cc-lanes-q`, `cc-chain`, `cc-own*`,
+Members: `cc-root-twin`, `cc-lanes-q`, `cc-chain`, `cc-own*`,
 `cc-behind*`, `cc-src-pos`, `cc-mark-twin`, `cc-sub-inst`, `cc-seat-img`,
 `cc-hand-twin`, `cc-hand-lane-twin`, `cc-pin-past`.
 

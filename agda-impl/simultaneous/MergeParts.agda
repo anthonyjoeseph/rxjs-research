@@ -121,6 +121,16 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     LParts : ∀ N {q a} → oM N q (out a) → Pos → Pos → (Pos → Set) → Set₁
     LParts N xo w w* K = Parts (maps env) ρ (Out.rel (LaneRec.lane (RC N xo))) N w w* K
 
+    -- The source's rows and its puts on skips fair to a pair, those
+    -- kept: a lane's order reads no put on a value.
+    SrcParts : ℕ → Pos → Pos → (Pos → Set) → Set₁
+    SrcParts N w w* K =
+        (∀ {k e} zs zs* → oM N k e → Unpinned e → ¬ RO.Late N k → K k → Fair (maps env) ρ N w w* true (k ⊕ˡ zs) (RO.φ N k ⊕ˡ zs*))
+      × (∀ {k l} zs zs* → oM N k skip → RO.Put N k l → K k → Fair (maps env) ρ N w w* false (k ⊕ˡ zs) (l ⊕ˡ zs*))
+
+    src-parts : ∀ {N w w* K} → Parts (maps env) ρ (Out.rel Os) N w w* K → SrcParts N w w* K
+    src-parts P = proj₁ P , (λ zs zs* x → proj₂ P zs zs* x)
+
     -- A lane's rows kept against another lane's subscription: all but an
     -- end it hands off that the subscription lies under.
     LKeep : ∀ N {q a q′ a′} → oM N q (out a) → oM N q′ (out a′) → Pos → Set
@@ -149,7 +159,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
     record SeatOrd : Set₁ where
       field
-        src-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → Parts (maps env) ρ (Out.rel Os) N (RS N xo) (laneX (RS* N xo)) (λ k → ¬ k ⊑ RS N xo)
+        src-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → SrcParts N (RS N xo) (laneX (RS* N xo)) (λ k → ¬ k ⊑ RS N xo)
         root-out : ∀ N {q a b e} (xo : oM N q (out a)) → oM N b e → b ⊑ RS N xo → Σ A λ a′ → e ≡ out a′
         mark-twin : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b a′ k e} (xo : oM N q (out a)) → oM N b (out a′) → b ⊑ RS N xo
                   → RT N xo k e → RS N xo ≺ k → Unpinned e → ¬ RL (RC N xo) k
@@ -763,7 +773,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     open Joiners Os Ls Lc al lk
     open Joins J
     open LC.Over Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lZs; lφ-ˡ)
-    open SeatOrdOf Os Ls Lc al lk mergeSeat J using (SeatOrd; LParts; src-after)
+    open SeatOrdOf Os Ls Lc al lk mergeSeat J using (SeatOrd; LParts; src-after; src-parts)
     open Seating mergeSeat using (RT; RT*)
 
     LS : Pos → List Label
@@ -894,7 +904,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
     mergeOrd : SeatOrd
     mergeOrd = record
-      { src-fair = below-under
+      { src-fair = λ N xo → src-parts (below-under N xo)
       ; root-out = λ N {q} {a} xo x bu → a , RO.func x (subst (λ z → oM N z (out a)) (sym (src-under N xo x bu)) xo)
       ; mark-twin = λ N {q} {k = k} xo xb bu y ly un nl →
           subst (λ z → Twin (z ⊕ [ ix 0 ]) (φ′ N (z ⊕ [ ix 0 ])) k (φ′ N k)) (sym (src-under N xo xb bu)) (mark-twin N xo y ly un nl)
