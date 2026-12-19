@@ -72,7 +72,7 @@ module RunOn {X Y : Set} (O : Tb.Listed X) (L : X → Pos → Maybe (Tb.Listed Y
   lst-exact s (just l) = record { sound = snd ; complete = cmp }
     where
       snd : ∀ {k e} → (k , e) ∈ Tb.rows (lst s (just l)) → TR (just l) k e × s ≺ k
-      snd r = (l , refl , proj₁ (∈-filter⁻ (λ r′ → T? (s <ᵖ proj₁ r′)) r)) , proj₂ (∈-filter⁻ (λ r′ → T? (s <ᵖ proj₁ r′)) r)
+      snd r = (l , refl , proj₁ (∈-filter⁻ (λ r′ → T? (s <ᵖ proj₁ r′)) {xs = Tb.rows l} r)) , proj₂ (∈-filter⁻ (λ r′ → T? (s <ᵖ proj₁ r′)) {xs = Tb.rows l} r)
       cmp : ∀ {k e} → TR (just l) k e × s ≺ k → (k , e) ∈ Tb.rows (lst s (just l))
       cmp ((_ , refl , r) , lt) = ∈-filter⁺ (λ r′ → T? (s <ᵖ proj₁ r′)) r lt
 
@@ -369,7 +369,7 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     ex-lb {g = held _} x r y = laneH x r y (λ ())
 
     ex-lc : XA.LaneCl
-    ex-lc cl x r _ y = cl (ex-lb x r y)
+    ex-lc {N} {z} {q*} {a*} cl x r _ {b} {g} y = cl {b} {g} (ex-lb {N} {q*} {a*} {b} {g} x r y)
     module ER = ExhaustRuns B.oM* B.LM*
 
     -- Two cuts agreeing up to a row on the outer and on every lane run
@@ -378,7 +378,7 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     ex-ra oa la qz = ER.runs→ oa (λ x r yz _ → upto (la x r (λ ())) yz) qz , ER.runs← oa (λ x r yz _ → upto (la x r (λ ())) yz) qz
 
     ex-done*-agree : ∀ {N N′ z} → N ≤ N′ → HX.CQ N z → (HX.MJ*.J.Done N z → HX.MJ*.J.Done N′ z) × (HX.MJ*.J.Done N′ z → HX.MJ*.J.Done N z)
-    ex-done*-agree = XV.done*-agree ex-lc ex-ra (λ _ _ → (λ c → c) , (λ c → c))
+    ex-done*-agree {N} {N′} {z} = XV.done*-agree (λ {N₀} {z₀} {q₀} {a₀} → ex-lc {N₀} {z₀} {q₀} {a₀}) ex-ra (λ _ _ → (λ c → c) , (λ c → c)) {N} {N′} {z}
 
     -- A lane's row run in a deeper cut, whose elaborated value lies at
     -- or before the hang point, runs in the shallower one: the two
@@ -397,7 +397,7 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         clv = HX.clear-≼ (B.val* N′ q) z hv cl
 
         r* : XRun* N (B.val* N′ q)
-        r* = ER.runs← (XV.outer-agree le clv) (λ x r yz _ → upto (XV.lanes-agree ex-lc le clv x r (λ ())) yz) (≼-refl {B.val* N′ q}) (ex-runs→ N′ xo′ rn′)
+        r* = ER.runs← {N} {N′} {B.val* N′ q} {B.val* N′ q} (XV.outer-agree {N} {N′} {B.val* N′ q} le clv) (λ {q₀} {a₀} {y₀} {e₀} x r yz _ → upto (XV.lanes-agree (λ {N₀} {z₀} {q₁} {a₁} → ex-lc {N₀} {z₀} {q₁} {a₁}) {N} {N′} {B.val* N′ q} {q₀} {a₀} le clv x r (λ ())) {y₀} {e₀} yz) (≼-refl {B.val* N′ q}) (ex-runs→ N′ xo′ rn′)
 
     exH : HX.Hangs
     exH = record
@@ -407,7 +407,7 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       ; done-src = λ N {c} → XD.done-src N {c} ; done-lane = λ N {q} {a} {c} → XD.done-lane N {q} {a} {c}
       ; done*-agree = λ {N} {N′} {z} → ex-done*-agree {N} {N′} {z}
       ; lane-clear = λ {N} {N′} {q} {a} {k} {e} {m} {z} le xo xo′ st≡ _ _ rn′ _ _ _ _ bd cl →
-          let rn = ex-runs-pull le xo xo′ st≡ rn′ bd cl
+          let rn = ex-runs-pull {N} {N′} {q} {a} {z} le xo xo′ st≡ rn′ bd cl
           in rn , (λ ()) , HX.lane-clear-by {N} {N′} {q} {a} {z} xo xo′ st≡ (λ {b} {g} y* → ex-lb (HX.each-row xo) (ex-runs→ N xo rn) y*) cl }
 
   -- The exhaust's core with its order facts, by the joiner's assembly.
