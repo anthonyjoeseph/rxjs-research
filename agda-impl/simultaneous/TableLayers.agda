@@ -549,7 +549,7 @@ module FlatRel {Γ A B} n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs T
 
   Os : F.Src Sp
   Os = Fs ρ uρ (wk ρι) F.ρ*s F.uρ*s (env-wk env F.ttD) p F.sp* ad F.adS
-         (aligned-r* {Ψ = maps env} {ρ = ρ} al path) (linked-on (λ l → linked-r* l path) lk)
+         (aligned-r* {Ψ = maps env} {ρ = ρ} al path) (linked-on {Ψ = maps env} {y = p} {y* = p*} (λ l → linked-r* l path) lk)
 
   Ls : F.Lanes
   Ls a t₁ t₂ t₃ t₄ u h₄ h₃ h₂ h₁ = Ff a ρ uρ F.ρι⁴ (λ N → t₁ N ∷ t₂ N ∷ t₃ N ∷ t₄ N ∷ ρ* N) u (env-wk (env-wk (env-wk (env-wk env h₄) h₃) h₂) h₁)
@@ -585,7 +585,7 @@ src-coh : ∀ {Γ A B} n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Ti
 src-coh n op f s Fs Ff Ffc cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ =
   cs ρ uρ (wk ρι) X.F.ρ*s X.F.uρ*s (env-wk E X.F.ttD) (env-wk E′ X′.F.ttD) (env-wk-eq {E = E} {E′ = E′} X.F.ttD X′.F.ttD ee) p X.F.sp* a a′
      X.F.adS X′.F.adS
-     (aligned-r* {Ψ = maps E} {ρ = ρ} al X.path) (aligned-r* {Ψ = maps E′} {ρ = ρ} al′ X.path) (linked-on (λ l → linked-r* l X.path) lk) (linked-on (λ l → linked-r* l X.path) lk′)
+     (aligned-r* {Ψ = maps E} {ρ = ρ} al X.path) (aligned-r* {Ψ = maps E′} {ρ = ρ} al′ X.path) (linked-on {Ψ = maps E} {y = p} {y* = p*} (λ l → linked-r* l X.path) lk) (linked-on {Ψ = maps E′} {y = p} {y* = p*} (λ l → linked-r* l X.path) lk′)
   where
     module X  = FlatRel n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E  p p* a  a*  al  lk
     module X′ = FlatRel n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′
