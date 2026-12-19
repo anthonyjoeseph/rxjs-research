@@ -107,7 +107,7 @@ Members: `ct-body-src-put←`.
 #### THE HANGS ACROSS CUTS
 
 Each `Rel` owes `TableCorr.Across`; `TableCorr.across-of` builds it from
-one cut's `bcorr` and `TableCorr.Stable`: an own row whose image lies
+one cut's `bcorr` and `TableCorr.Stable`, both at aligned cuts only: an own row whose image lies
 before a shallower cut's elaborated hangs is in that cut, on the same
 image; a late row whose placement does is in that cut, placed there.
 Untried. Settled by bodies, or a deeper row before the elaborated hangs

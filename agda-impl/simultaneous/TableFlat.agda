@@ -834,18 +834,24 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       constructor laneRec
       field
         a   : A
-        st  : Pos
+        -- The row the lane is seated at: its value's, or the end that
+        -- frees it, queued.
+        seat : Pos
         stE : Pos
         -- The cuts the lane's pair is aligned at, among them this one
         -- wherever the source is related.
         Sl  : ℕ → Set
         ok  : ⦃ _ : OkAt Sp N ⦄ → OkAt Sl N
-        alL : Aligned (maps env) ρ Sl st (laneL stE)
-        alX : Aligned (maps env) ρ Sl st (laneX stE)
-        lkX : LinkedOn (maps env) Sl st (laneX stE)
-        adm : Admits (lw env) st
+        alL : Aligned (maps env) ρ Sl (seat ⊕ [ ix 1 ]) (laneL stE)
+        alX : Aligned (maps env) ρ Sl (seat ⊕ [ ix 1 ]) (laneX stE)
+        lkX : LinkedOn (maps env) Sl (seat ⊕ [ ix 1 ]) (laneX stE)
+        adm : Admits (lw env) (seat ⊕ [ ix 1 ])
         adm* : Admits Dc stE
-        lane : Out n (f a) ρ uρ ρι⁴ (λ N′ → trig stE N′ ∷ ρ*c N′) (utrig stE) (maps env) Sl (lw env) (laneDen stE adm*) st (laneX stE)
+        lane : Out n (f a) ρ uρ ρι⁴ (λ N′ → trig stE N′ ∷ ρ*c N′) (utrig stE) (maps env) Sl (lw env) (laneDen stE adm*) (seat ⊕ [ ix 1 ]) (laneX stE)
+
+      -- Its subscription, its seat's second child.
+      st : Pos
+      st = seat ⊕ [ ix 1 ]
 
       -- The lane's plain tables.
       tab : Maybe (Tb.Listed B)
@@ -931,7 +937,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     -- A value's lane, subscribed under its row.
     valRec : ∀ N → ValAt N → LaneRec N
-    valRec N (valAt q a x) = laneRec a (q ⊕ [ ix 1 ]) (st* N q) (OkL N q) (λ ⦃ i ⦄ → okAt (i , (a , x) , refl))
+    valRec N (valAt q a x) = laneRec a q (st* N q) (OkL N q) (λ ⦃ i ⦄ → okAt (i , (a , x) , refl))
       (valAlL N q) (valAlX N q) (valLkX N q) (valAd N x) (stAd* N q) (to-lane (stAd* N q) (
       Ls a (trig (st* N q)) cl-tab sh-tab tt-tab (utrig (st* N q)) ttD shD clD (trigD (st* N q) (stAd* N q)) (q ⊕ [ ix 1 ]) (laneX (st* N q))
          (valAd N x) (laneAdm (st* N q) (stAd* N q)) (valAlX N q) (valLkX N q)))
@@ -979,7 +985,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     -- A value's lane, queued under the end of the lane it waited on.
     queuedRec : ∀ N (R : LaneRec N) {c} → TR (LaneRec.tab R) c end → A → LaneRec N
-    queuedRec N R {c} cx a = laneRec a (c ⊕ [ ix 1 ]) (qSt R c) (OkQ R c) (λ ⦃ i ⦄ → okAt (LaneRec.ok R ⦃ i ⦄ , cx , refl))
+    queuedRec N R {c} cx a = laneRec a c (qSt R c) (OkQ R c) (λ ⦃ i ⦄ → okAt (LaneRec.ok R ⦃ i ⦄ , cx , refl))
       (qAlL R c) (qAlX R c) (qLkX R c) (qAd R cx) (qAd* R c) (to-lane (qAd* R c) (
       Ls a (trig (qSt R c)) cl-tab sh-tab tt-tab (utrig (qSt R c)) ttD shD clD (trigD (qSt R c) (qAd* R c)) (c ⊕ [ ix 1 ]) (laneX (qSt R c))
          (qAd R cx) (laneAdm (qSt R c) (qAd* R c)) (qAlX R c) (qLkX R c)))

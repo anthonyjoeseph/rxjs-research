@@ -118,6 +118,17 @@ module JoinRows {A : Set} (o : ℕ → EmissionSet A) (H : ℕ → Pos → Set) 
 -- A join's cuts
 
 -- The join of an outer's cuts and its lanes', each value's lane
+-- subscribed where its policy seats it, an end handing its place on
+-- where `Hand` holds.
+module JoinS {A B : Set} (o : ℕ → EmissionSet A) (Lane : ℕ → Pos → A → EmissionSet B)
+  (Runs : ℕ → Pos → Set) (Cut : ℕ → Pos → Pos → Set) (Hand : ℕ → Pos → Set) where
+
+  module J (N : ℕ) = Joining (Lane N) (o N) (λ _ _ → ⊥) (Ended (o N)) (Runs N) (Cut N) (Hand N)
+
+  Jc : ℕ → EmissionSet B
+  Jc N = J.JoinT N
+
+-- The join of an outer's cuts and its lanes', each value's lane
 -- subscribed under its row, running and cut as the policy says.
 module JoinJ {A B : Set} (o : ℕ → EmissionSet A) (L : A → Pos → ℕ → EmissionSet B)
   (Runs : ℕ → Pos → Set) (Cut : ℕ → Pos → Pos → Set) where
@@ -125,10 +136,7 @@ module JoinJ {A B : Set} (o : ℕ → EmissionSet A) (L : A → Pos → ℕ → 
   Lane : ℕ → Pos → A → EmissionSet B
   Lane N = At (λ a s → L a s N)
 
-  module J (N : ℕ) = Joining (Lane N) (o N) (λ _ _ → ⊥) (Ended (o N)) (Runs N) (Cut N) (λ _ → ⊥)
-
-  Jc : ℕ → EmissionSet B
-  Jc N = J.JoinT N
+  open JoinS o Lane Runs Cut (λ _ _ → ⊥) public
 
   -- Two cuts agree up to `k` on every running lane's rows it is not cut
   -- before.
