@@ -269,7 +269,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     un-part (pmark xo) un x₀ ne         = ⊥-elim (RO.flat xo x₀)
     un-part (psrc x′ ne′ up) un x₀ ne   = subst Unpinned (RO.func x′ x₀) (up un)
     un-part (plane xo y ly ee _) un x₀ ne = ⊥-elim (held-apart xo y ly (inj₁ (_ , x₀ , ne)))
-    un-part {N} (phand xo y _ h) un x₀ ne = ⊥-elim (hand-not-src N xo y h x₀)
+    un-part {N} (phand xo y _ _ _ h) un x₀ ne = ⊥-elim (hand-not-src N xo y h x₀)
 
     obase : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (Pd op N) k e → Unpinned e → ¬ Late′ N k → OuterAt N k → Base N k
     obase N {k} x un nl (inj₁ (e₀ , x₀ , ne)) =
@@ -563,7 +563,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     part-after N x (pmark xo)         un nl = base-after N (obase N x un nl (inj₂ (_ , _ , xo , refl)))
     part-after N x (psrc x₀ ne _)     un nl = base-after N (obase N x un nl (inj₁ (_ , x₀ , ne)))
     part-after N x (plane xo y ly ee _) un nl = lane-after N xo y ly (unp₀ ee un) (lane-nl xo y ly nl)
-    part-after N x (phand {c = c} xo y ly h) un nl =
+    part-after N x (phand {c = c} xo y ly _ _ h) un nl =
       subst (c₁ ≺_) (sym (hand-φ N xo y h))
         (≺-≼-≺ {c₁} {lφ (RC N xo) c} {lφ (RC N xo) c ⊕ [ ix 0 ]}
           (subst (c₁ ≺_) (lane-φ xo y ly) (lane-after N xo y ly tt (lane-nl xo y ly (lane-end-late xo y ly))))
@@ -579,15 +579,19 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
                    ⊎ (Σ Pos λ q → Σ A λ a → Σ (Ev B) λ e′ → Σ (oM N q (out a)) λ xo → (RT N xo k e′ × RS N xo ≺ k) × Put′ N k l)
                    ⊎ (HandAt N k × l ≡ φ′ N k)
 
-    part-put : ∀ N {k e l} → Part N k e → Put′ N k l → PutSplit N k l
-    part-put N (pmark xo) pl                     = ⊥-elim (RO.flat xo (proj₁ (proj₂ (outer-put N (inj₂ (_ , _ , xo , refl)) pl))))
-    part-put N (psrc x₀ ne _) pl                 = inj₁ (_ , x₀ , pl)
-    part-put N (plane {q} {a} xo y ly ee _) pl     = inj₂ (inj₁ (q , a , _ , xo , (y , ly) , pl))
-    part-put N {l = l} (phand {c = c} xo y ly h) pl = hp (subst (putAt N (c ⊕ [ ix 0 ]) l) (hand-unheld N xo y h) pl)
+    -- A hand-off's row is put only on its own image.
+    hand-split : ∀ N {q a c l} (xo : oM N q (out a)) → RT N xo c end → RS N xo ≺ c → Hand N c → Put′ N (c ⊕ [ ix 0 ]) l → PutSplit N (c ⊕ [ ix 0 ]) l
+    hand-split N {c = c} {l} xo y ly h pl = hp (subst (putAt N (c ⊕ [ ix 0 ]) l) (hand-unheld N xo y h) pl)
       where
         hp : putAt N (c ⊕ [ ix 0 ]) l nothing → PutSplit N (c ⊕ [ ix 0 ]) l
         hp (inj₁ (_ , x₀ , _)) = ⊥-elim (hand-not-src N xo y h x₀)
         hp (inj₂ (_ , _ , eq)) = inj₂ (inj₂ ((_ , _ , xo , c , y , ly , h , refl) , eq))
+
+    part-put : ∀ N {k e l} → Part N k e → Put′ N k l → PutSplit N k l
+    part-put N (pmark xo) pl                     = ⊥-elim (RO.flat xo (proj₁ (proj₂ (outer-put N (inj₂ (_ , _ , xo , refl)) pl))))
+    part-put N (psrc x₀ ne _) pl                 = inj₁ (_ , x₀ , pl)
+    part-put N (plane {q} {a} xo y ly ee _) pl     = inj₂ (inj₁ (q , a , _ , xo , (y , ly) , pl))
+    part-put N (phand xo y ly _ _ h) pl            = hand-split N xo y ly h pl
 
     -- A lane's put lands on no end of its lane.
     lput-end : ∀ {N} (R : LaneRec N) {c l} → lPut R c l → TR (LaneRec.tab R) c end → ⊥
@@ -603,7 +607,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
     -- A hand-off's row: put on its own image, not late, no pin.
     hand-put : ∀ N {k l} → HandAt N k → Put′ N k l → l ≡ φ′ N k
-    hand-put N {l = l} (_ , _ , xo , c , y , ly , h , refl) pl = hp (part-put N (phand xo y ly h) pl)
+    hand-put N {l = l} (_ , _ , xo , c , y , ly , h , refl) pl = hp (hand-split N xo y ly h pl)
       where
         hp : PutSplit N (c ⊕ [ ix 0 ]) l → l ≡ φ′ N (c ⊕ [ ix 0 ])
         hp (inj₁ (_ , x₀ , _)) = ⊥-elim (hand-not-src N xo y h x₀)
@@ -722,7 +726,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         (bk-lane N (lastWith-∈ _ (Seats N) (mg-holder N xo y ly))
           (in-up {B = Rel.bk (Out.rel (LaneRec.lane (RC N xo))) N}
                  (Rel.in-bk (Out.rel (LaneRec.lane (RC N xo))) ⦃ rc-ok N xo ⦄ (rt-tab N xo y) (unp₀ ee un) (lane-nl xo y ly nl)) (lane-up (RC N xo) k)))
-    part-bk N x (phand xo y ly h) un nl = hand-bk N xo y ly h
+    part-bk N x (phand xo y ly _ _ h) un nl = hand-bk N xo y ly h
 
     mg-in-bk : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (Pd op N) k e → Unpinned e → ¬ Late′ N k → k ∈ bk′ N (φ′ N k)
     mg-in-bk {N} x un nl = part-bk N x (part (j→ x)) un nl

@@ -135,6 +135,11 @@ chain : ∀ {k z w w′ z*} → (k ≺ z → w ≺ z*) × (w ≺ z* → k ≺ z)
       → (k ≺ z → w′ ≺ z*) × (w′ ≺ z* → k ≺ z)
 chain (f , g) (f′ , g′) = (λ lt → f′ (f lt)) , (λ lt → g (g′ lt))
 
+-- A pair ordered against another keeps the other's image off its own.
+ord-off : ∀ {t u u* z z*} → Order t u u* z z* → ¬ u* ⊑ z*
+ord-off {true}  (_ , _ , _ , _ , a , _) = a
+ord-off {false} (_ , a , _)             = a
+
 module Relax {A B : Set} (o : ℕ → EmissionSet A) (L : A → Pos → ℕ → EmissionSet B) (Runs : ℕ → Pos → Set) (Off : ℕ → Pos → Pos → Set) where
   module RJ = JoinJ o L Runs Off
   module MJ₀ = MergeJ o L
@@ -784,11 +789,11 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                      {Bd = JP.JBd N} {Bd* = JP.JBd* N} row put (bd→ N) (bd← N) (bd*→ N) (bd*← N)
         (MP.CX.corrX JX xO xL)
         where
-          module MP = JP.Pair N (OX N) (LX N) (mg-outer-bcorr N) (mg-val→ N) (mg-val← N)
+          module MP = JP.Pair N (OX N) (λ {q} {a} _ → LX N q a) (mg-outer-bcorr N) (mg-val→ N) (mg-val← N)
               (λ x r → subst (Runs* N) (sym (φo-val N x)) (runs→ N x r)) (λ x r* → runs← N x (subst (Runs* N) (φo-val N x) r*))
               (mg-o-func N) (mg-lane-bcorr N)
               (mg-φ-outer N) (mg-φ-val N) (λ _ _ → refl) (λ ()) (λ ()) (mg-nl-out N) (λ l → l) (λ _ _ l → l)
-              (mg-put-split N) (mg-img-val N) (λ _ _ ()) (λ _ _ ()) (λ _ _ ())
+              (λ j pl → [ inj₁ , (λ s → inj₂ (inj₁ s)) ]′ (mg-put-split N j pl)) (mg-img-val N) (λ _ _ ()) (λ _ _ _ _ ()) (λ _ _ ())
               (λ b₀ → mg-gap (outerB b₀)) (λ b₀ → mg-gap* (outerB b₀)) (λ b₀ → mg-held (outerB b₀)) (λ b₀ → mg-held* (outerB b₀))
               (λ x b₀ → mg-gap (mg-laneB x b₀)) (λ x b₀ → mg-gap* (mg-laneB* x b₀))
               (λ x b₀ → mg-held (laneH x tt b₀ (λ ()))) (λ x b₀ → mg-held* (laneH x tt b₀ (λ ())))
@@ -1092,10 +1097,6 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       -- partner pair is ordered apart from every pair fair to its lane,
       -- which another part's rows are, and a lane's own pair keeps its
       -- rows' images off its mark (`LOrd`).
-      ord-off : ∀ {t u u* z z*} → Order t u u* z z* → ¬ u* ⊑ z*
-      ord-off {true}  (_ , _ , _ , _ , a , _) = a
-      ord-off {false} (_ , a , _)             = a
-
       mg-put-off* : ∀ {N y l b g} ⦃ _ : OkAt Sp N ⦄ → TR ((Pd op) N) y skip → ¬ Late′ N y → Put′ N y l → jbd* op N b g → ¬ φ′ N y ⊑ b
       mg-put-off* {N} {y} x nl pl b₀ = go (part (j→ x)) (bd*← N b₀)
         where
@@ -1147,7 +1148,7 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             where module RO = Rel (Out.rel Os)
           go (psrc x₀ ne up)     bd = outer x₀ ne (up tt) bd
           go (plane xo ly lq ee _) bd = inlane xo ly lq ee bd
-          go (phand _ _ _ ()) bd
+          go (phand _ _ _ _ _ ()) bd
 
       rel : Rel Sp (Pd op) Q′ p c₁
       rel = record

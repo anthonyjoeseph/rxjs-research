@@ -137,14 +137,6 @@ subscription.
 
 Members: `ct-src-out`, `ct-src-held`.
 
-#### THE JOINS' HANGS
-
-A joiner's pair is `JoinHang.HangBy`'s, over `JoinPair` at the running,
-uncut lanes. Open: the bounded merge's whole pair. Settled by its body,
-or a lane started between a boundary pair on one side only.
-
-Members: `cc-bcorr`.
-
 #### THE CONNECT'S HANGS
 
 The connect's bounded is `Horizon.ConnB`'s and its pair `HorizonConn.ConnPair`'s,
@@ -231,14 +223,25 @@ Members: `cc-root-twin`, `cc-lanes-twin`, `cc-chain`, `cc-own*`,
 `cc-behind*`, `cc-src-pos`, `cc-mark-twin`, `cc-sub-inst`, `cc-seat-img`,
 `cc-hand-twin`, `cc-hand-lane-twin`, `cc-pin-past`.
 
+#### THE BOUNDED MERGE'S PAIRS
+
+Its pair is the seated joiner's (`JoinGen`); a lane's pair orders every
+row fair to it, by `SeatOrd.lanes-hang`. Open: an outer pair fair to
+every lane; a guard or hand-off a lane is seated under fair to it; a
+lane queued under another's end, cut by and off the other's pairs.
+Untried. Settled by bodies, or a queued lane's row between a pair of its
+waited-on lane on one side only.
+
+Members: `cc-o-fair`, `cc-mark-fair`, `cc-hand-fair`, `cc-queued-row`,
+`cc-queued-put`, `cc-queued-off`.
+
 #### THE BOUNDED MERGE'S ASSEMBLY
 
-The merge's hangs and order facts are written for lanes at their value's
-second child (`JoinHang`, `JoinRest`); open: the same over any seating,
-so the bounded merge's correspondence comes from the shared assembly.
-Settled by those modules generic over the seating.
+The merge's order facts are written for lanes at their value's second
+child (`JoinRest`); open: the same over any seating. Settled by that
+module generic over the seating.
 
-Members: `cc-img`, `cc-order`.
+Members: `cc-order`.
 
 #### THE BOUNDED MERGE'S SEATING
 
@@ -252,7 +255,8 @@ Members: `cc-rc-sub`, `cc-unheld`, `cc-mark-unheld`, `cc-end-above`,
 `cc-lane-same`, `cc-hand?`, `cc-hand→*`, `cc-hand*←`, `cc-hand-not-src`,
 `cc-put-unhanded`, `cc-seat-of`, `cc-hand-unheld`, `cc-hand-above`,
 `cc-done?`, `cc-done*?`, `cc-runs→`, `cc-runs←`, `cc-seat-runs`,
-`cc-done-src`, `cc-done-lane`.
+`cc-done-src`, `cc-done-lane`, `cc-sub*-started`, `cc-rc-sub*`,
+`cc-sub*-at`.
 
 #### THE CLOSER AND THE SHARE
 

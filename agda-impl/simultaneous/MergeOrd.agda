@@ -362,7 +362,7 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           (CO.home N x₀ (up un) (λ l → nl (src-late← x₀ l)))
       home-part N un nl (plane xo y ly ee _) =
         ⇔-subst (cong instantOf (sym (lane-φ xo y ly))) refl refl refl (home-lane N xo y ly (unp₀ ee un) (lane-nl xo y ly nl))
-      home-part N un nl (phand {c = c} xo y ly h) =
+      home-part N un nl (phand {c = c} xo y ly _ _ h) =
         ⇔-subst (sym (trans (cong instantOf (hand-φ N xo y h)) (inst-⊕ (lφ (RC N xo) c) [ ix 0 ]))) refl (sym (inst-⊕ c [ ix 0 ])) refl
           (home-lane N xo y ly tt (lane-nl xo y ly (lane-end-late xo y ly)))
 
