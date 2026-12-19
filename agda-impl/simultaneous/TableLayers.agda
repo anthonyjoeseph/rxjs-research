@@ -38,10 +38,11 @@ open import simultaneous.TableKit using (TR; Got)
 open import simultaneous.Horizon using (Tag; free; held; hold; module Cuts)
 open import simultaneous.HorizonCorr using (module Inter; module Wrap; Own; OwnPut; Btw; PB; PA)
 open import denotation.Up using (up; up-⊕)
-open import simultaneous.TableEnv using (Ren; wk; got-ok; pin-ok; after-ok; pin-after-ok; Tab; Tab*; _⊕ˡ_; ⊑-⊕ˡ; Linked; linked-r*;
-  Aligned; aligned-r*; LinkedOn; linked-on; Rest; RestAt; Out; out; same-bd; EnvR; maps; lw; lw*; hot-coh; env-wk;
-  env-wk-eq; EnvEq; Full; Coh; Admits; dbd; tab-func; tab-flat; tab-at; SameBd; sameBd; Fair;
-  FairAll; HangTo; HangFrom; plain-free; elab-free; both-held; hangs→; hangs←; twin-sym)
+open import simultaneous.TableEnv using (Ren; wk; got-ok; pin-ok; after-ok; pin-after-ok; Tab; Tab*; _⊕ˡ_; ⊑-⊕ˡ; linked-r*; Aligned;
+  aligned-r*; LinkedOn; linked-on; Rest; RestAt; Out; out; same-bd; EnvR; maps; lw; lw*;
+  hot-coh; env-wk; env-wk-eq; EnvEq; Full; Coh; Admits; dbd; tab-func; tab-flat; tab-at;
+  SameBd; sameBd; Fair; FairAll; HangTo; HangFrom; plain-free; elab-free; both-held; hangs→;
+  hangs←; twin-sym)
 open import simultaneous.TreeBounded using (tree-bounded; flat-bounded; env-elim; env-in)
 open import simultaneous.HorizonTree using (bd; BdEnv; EnvB; module FlatW)
 
@@ -308,7 +309,12 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     cb-keeps′ N x (inj₂ (y , _)) btw = y
 
     cb-only′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {b g} → cb-bd* N b g → Σ Tag λ g₀ → Mid N b g₀ × (g ≡ g₀ ⊎ g ≡ free)
-    cb-only′ N {g = g} y = [ (λ { (g₀ , z , eq) → g₀ , inj₁ z , eq }) , (λ e → g , inj₂ (y , e) , inj₁ refl) ]′ (cb-only N y)
+    cb-only′ N y = only-mid y (cb-only N y)
+      where
+        only-mid : ∀ {b g} → cb-bd* N b g → (Σ Tag λ g₀ → Rel.Bd* R N b g₀ × (g ≡ g₀ ⊎ g ≡ free)) ⊎ EnvB ιβ* N b g
+                 → Σ Tag λ g₀ → Mid N b g₀ × (g ≡ g₀ ⊎ g ≡ free)
+        only-mid _ (inj₁ (g₀ , z , eq)) = g₀ , inj₁ z , eq
+        only-mid {g = g} y′ (inj₂ e) = g , inj₂ (y′ , e) , inj₁ refl
 
     cb-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (cb-bd N) (cb-bd* N)
     cb-bcorr N = Wrap.corr (Own (TR (P′ N)) (Late′ N)) (Rel.φ R N) (φ′ N) (OwnPut (TR (P′ N)) (Rel.Put R N)) (OwnPut (TR (P′ N)) (Put′ N))
@@ -510,7 +516,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       ; flat = tab-flat n (flatMap op f s) uρ (lw env) ad ; flat* = tab-flat n (elab _ (flatMap op f s)) uρ* (lw* env) ad*
       ; pin-in = sr-pin-in ; pin-in* = sr-pin-in* ; got = sr-got ; got* = sr-got*
       ; after = sr-after ; after* = sr-after* ; after-φ = sr-after-φ ; pin-after* = sr-pin-after*
-      ; Bd = Rel.Bd R ; Bd* = sr-bd* ; bounded = sr-bounded ; bounded* = sr-bounded* ; bcorr = sr-bcorr ; across = across-of sr-bcorr sr-stable ; steady = steady-of sr-stable ; skip-off* = sr-put-off* }
+      ; Bd = Rel.Bd R ; Bd* = sr-bd* ; bounded = sr-bounded ; bounded* = sr-bounded* ; bcorr = sr-bcorr ; across = across-of (λ N → sr-bcorr N) sr-stable ; steady = steady-of sr-stable ; skip-off* = sr-put-off* }
 
   -- THE LANES' FLATMAP'S ORDER FACTS, anchored at the flatMap's
   -- subscription.

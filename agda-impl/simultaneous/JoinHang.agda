@@ -49,9 +49,10 @@ open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev; Across; off*-mark; Stable; steady-of; across-of; rel-pull; rel-put-pull; Same)
 open import simultaneous.TableKit using (TR; Got; ends) renaming (M to Matches)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB; PA; module SubX)
-open import simultaneous.TableEnv using (LinkedOn; lv-of; Ren; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; Linked; Aligned; EnvR; maps; lw; lw*;
-  Admits; tab-func; tab-at; admits-row; dbd; SameBd; Out; wk; _⊕ˡ_; RestAt; Order; twin-sym;
-  ord-ext; ⊑-⊕ˡ; EnvCut; BdFair; Fair; shownᵇ; Twin; twin-ext; linked-l; linked-r; linked-r*)
+open import simultaneous.TableEnv using (LinkedOn; lv-of; Ren; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; Aligned; EnvR; maps;
+  lw; lw*; Admits; tab-func; tab-at; admits-row; dbd; SameBd; Out; wk; _⊕ˡ_; RestAt; Order;
+  twin-sym; ord-ext; ⊑-⊕ˡ; EnvCut; BdFair; Fair; shownᵇ; Twin; twin-ext; linked-l; linked-r;
+  linked-r*)
 open import Function using (Equivalence; _⇔_; mk⇔)
 open import simultaneous.MergeCorr using (dec; skip-out)
 open JoinBd using (outerB; laneB; laneH)

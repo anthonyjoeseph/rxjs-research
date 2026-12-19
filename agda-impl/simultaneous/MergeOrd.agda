@@ -30,7 +30,7 @@ open import simultaneous.TableKit using (TR; m-ss; m-ee; ends) renaming (M to Ma
 open import simultaneous.Attribution using (One; Shown; Live)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.TableEnv using (LinkedOn; lv-of; Ren; Tab; tab-at; Admits; EnvR; lw; lw*; Linked; Aligned; maps; inst-ˡ)
+open import simultaneous.TableEnv using (LinkedOn; lv-of; Ren; Tab; tab-at; Admits; EnvR; lw; lw*; Aligned; maps; inst-ˡ)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
 open import denotation.Up using (up)

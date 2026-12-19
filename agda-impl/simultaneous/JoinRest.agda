@@ -40,8 +40,10 @@ open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev)
 open import simultaneous.LaneEnd using (corr-end)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
-open import simultaneous.TableEnv using (LinkedOn; lv-of; AlignedAt; alignedAt-r*; Ren; Maps; EnvR; maps; lw; lw*; Admits; Aligned; Linked; Alike; Placed; Off; relMap; shownᵇ;
-  Fair; Order; Ahead; Twin; Parts; EnvCut; BdFair; RestAt; Out; _⊕ˡ_; rel-twin; rel-pre; ord-back; apart-ext; aligned-r*; Lvl; lvl-sub; pl-sub; alike; cut; cut-put; ⊑-⊕ˡ; fair-to; fair-ord; ord-down; ahead-up; twin-ext; linked-l*; linked-r*)
+open import simultaneous.TableEnv using (LinkedOn; lv-of; AlignedAt; alignedAt-r*; Ren; Maps; EnvR; maps; lw; lw*; Admits; Aligned;
+  Linked; Alike; Placed; Off; relMap; shownᵇ; Fair; Order; Ahead; Twin; Parts; EnvCut; BdFair;
+  RestAt; Out; _⊕ˡ_; rel-twin; rel-pre; ord-back; apart-ext; Lvl; lvl-sub; pl-sub; alike; cut;
+  cut-put; ⊑-⊕ˡ; fair-to; fair-ord; ord-down; ahead-up; twin-ext; linked-l*; linked-r*)
 open import simultaneous.LaneEndSched using (readerR; laneX)
 open import simultaneous.JoinHang using (module JoinHang; sib-apart; lt-up; ⊕ˡ-++; cons-of)
 open import simultaneous.TableFlat using (module Flat)

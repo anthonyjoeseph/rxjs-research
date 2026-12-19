@@ -22,25 +22,22 @@ open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there) renaming (map to any-map)
 open import Data.Maybe using (just; nothing; maybe)
 import Data.Maybe as M
-open import Data.Nat using (ℕ; _+_; _≤_)
+open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₂)
 open import Data.Sum using (_⊎_; [_,_]′)
-open import Data.Unit using (⊤; tt)
-open import Data.Empty using (⊥)
+open import Data.Unit using (tt)
 open import Function using (_⇔_)
 open import Relation.Binary.PropositionalEquality using (_≡_)
-open import Relation.Nullary using (does; Dec)
+open import Relation.Nullary using (does)
 
 open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; inside; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Unpinned; pin; _≼_; _≺_; Ev; skip; out; end; At; Superseded; module ExhaustOn)
+open import denotation.EmissionSet using (Unpinned; pin; _≼_; _≺_; Ev; skip)
 open import denotation.Laws.Worlds using (_⊑_)
-open import simultaneous.Horizon using (module Cuts; free; held)
-open import simultaneous.HorizonJoin using (module JoinBd; module JoinJ)
-open import simultaneous.CutParts using (ex-tr→; ex-tr←; sw-tr→; sw-tr←)
+open import simultaneous.Horizon using (module Cuts)
+open import simultaneous.HorizonJoin using (module JoinBd)
 open import simultaneous.CorrPlace using (module PlaceBy)
-open import denotation.Laws.Modulus using (≺-≼-≺; ≺-trans)
 open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.Attribution using (Shown; One)
 open import simultaneous.InstEmit using (valuesOf)
@@ -54,8 +51,8 @@ open import simultaneous.TableCorr using (OkAt; Rel; Corr; Stable; across-of; st
 open import simultaneous.TableKit using (TR; Got) renaming (M to Matches)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import denotation.Up using (up)
-open import simultaneous.TableEnv using (Ren; got-ok; pin-ok; after-ok; pin-after-ok; LinkedOn; lv-of; Aligned; EnvR; maps; lw; lw*; den;
-  Admits; SameBd; same-bd; Out; RestAt)
+open import simultaneous.TableEnv using (Ren; got-ok; pin-ok; after-ok; pin-after-ok; LinkedOn; lv-of; Aligned; EnvR; maps; lw; lw*;
+  den; Admits; SameBd; same-bd; RestAt)
 open JoinBd using (outerB; laneB; laneH)
 
 
@@ -215,7 +212,7 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         ; func = pd-func {(mergeᶠ (just k))} ; func* = core-func {(mergeᶠ (just k))} ; flat = pd-flat {(mergeᶠ (just k))} ; flat* = core-flat {(mergeᶠ (just k))}
         ; pin-in = cc-pin-in ; pin-in* = cc-pin-in* ; got = cc-got ; got* = cc-got*
         ; after = cc-after ; after* = cc-after* ; after-φ = cc-after-φ ; pin-after* = cc-pin-after*
-        ; Bd = jbd (mergeᶠ (just k)) ; Bd* = jbd* (mergeᶠ (just k)) ; bounded = jbounded (mergeᶠ (just k)) ; bounded* = jbounded* (mergeᶠ (just k)) ; bcorr = cc-bcorr ; across = across-of cc-bcorr cc-stable ; steady = steady-of cc-stable ; skip-off* = cc-put-off* }
+        ; Bd = jbd (mergeᶠ (just k)) ; Bd* = jbd* (mergeᶠ (just k)) ; bounded = jbounded (mergeᶠ (just k)) ; bounded* = jbounded* (mergeᶠ (just k)) ; bcorr = cc-bcorr ; across = across-of (λ N → cc-bcorr N) cc-stable ; steady = steady-of cc-stable ; skip-off* = cc-put-off* }
 
       -- THE BOUNDED MERGE'S ORDER FACTS: a queued lane's rows are its
       -- own lane's, imaged under its value's image as a running lane's.
