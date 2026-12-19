@@ -588,6 +588,8 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           (rel-twin (Out.rest (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄ y y′ (unp₀ ee un) (unp₀ ee′ un′) (lane-nl xo y ly nl) (lane-nl xo y′ ly′ nl′) ne))
     jtw N x x′ un un′ nl nl′ ne (MJn.outer o o′) = tw-bb N (PB.obase N x un nl o) (PB.obase N x′ un′ nl′ o′) ne
     jtw N x x′ un un′ nl nl′ ne (MJn.apart ap)   = PB.twin-x N x x′ un un′ nl nl′ ap
+    jtw N x x′ un un′ nl nl′ ne (MJn.handed (inj₁ (_ , _ , _ , _ , _ , _ , () , _)))
+    jtw N x x′ un un′ nl nl′ ne (MJn.handed (inj₂ (_ , _ , _ , _ , _ , _ , () , _)))
 
     j-apart : ∀ N ⦃ _ : OkAt Sp N ⦄ {k k′ e e′} → TR (Pd op N) k e → TR (Pd op N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′ → ¬ k ≡ k′
             → ¬ φ′ N k ⊑ φ′ N k′
@@ -707,6 +709,8 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       inj₁ (lpa-outer N xo y ly pl (PB.obase N x′ un′ nl′ o′) lt)
     pa-pair N x pl x′ un′ nl′ lt (MJn.apart (inj₂ (inj₂ (_ , _ , (_ , xo , _ , y , ly , _) , (_ , xo′ , _ , y′ , ly′ , ee′) , ne)))) =
       inj₁ (lpa-fair N xo y ly pl (PB.lane-fair N xo xo′ (λ e → ne (sym e)) y′ ly′ (unp₀ ee′ un′) (lane-nl xo′ y′ ly′ nl′)))
+    pa-pair N x pl x′ un′ nl′ lt (MJn.handed (inj₁ (_ , _ , _ , _ , _ , _ , () , _)))
+    pa-pair N x pl x′ un′ nl′ lt (MJn.handed (inj₂ (_ , _ , _ , _ , _ , _ , () , _)))
 
     j-put-apart : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e l k′ e′} → TR (Pd op N) k e → Put′ N k l → TR (Pd op N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′
                 → ¬ l ⊑ φ′ N k′ ⊎ l ≡ φ′ N k′
