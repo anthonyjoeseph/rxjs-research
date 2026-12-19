@@ -34,8 +34,6 @@ open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr)
 open import simultaneous.TableKit using (TR; Got) renaming (M to Matches)
 open import simultaneous.TableEnv using (Ren; LinkedOn; lv-of; Aligned; EnvR; maps; lw; lw*; Admits; Out)
-open JoinBd using (outerB; laneB; laneH)
-
 
 open import Relation.Nullary using (¬_)
 import denotation.EmissionSet as ES
@@ -43,8 +41,6 @@ open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.JoinRest using (module JoinRest)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; each; laneˢ; laneSrc; closer; combined; trackers)
-
--- What the plain joiners run, the same in every environment.
 
 module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
