@@ -167,9 +167,9 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       module MJs = MCo.Joiners Os Ls Lc al lk
       module MJn = MJs.Joins J
 
-      open MJs using (oM; oM*; LM; LM*; RC; RL; mergeJ; rc-ok; rc-ok<; mg-lane-same) renaming (mg-val← to mc-val←) public
+      open MJs using (oM; oM*; LM; LM*; RC; RL; mergeJ; rc-ok; rc-ok<; mg-lane-same; each-func) renaming (mg-val← to mc-val←) public
       open MJn using (Q′; φ′; Late′; Put′; bk′; pb-few′; mg-φ-src; mg-φ-mark; src-late←; src-late→; img-mark; j*→; lane-nl; lane-put→;
-        j→; j←; mark-late; lane-φ; lane-late→; no-opin; src-put←; lane-row; lane-put←; Part; pmark; psrc; plane; phand; part; unp₀; each-func;
+        j→; j←; mark-late; lane-φ; lane-late→; no-opin; src-put←; lane-row; lane-put←; Part; pmark; psrc; plane; phand; part; unp₀;
         held-apart; module MJ; module MJ*; op; Runs; Off; Runs*; Off*; runs→; runs←; off-up; tr←; tr*←) public
       open MCo.OrdBy Os Ls Lc al lk J using (lx-eq; mg-after-φ; mg-in-bk; mg-put-split; LFair; LS; below; lane-fair; twin-lane; mark-twin; lput-x;
         srcAt-ˡ; srcZs; SrcPut; src-put; outer-put; lφ-ˡ; lZs; lput-xr; module Fields) public
@@ -184,9 +184,12 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       BdoM  N = bdP n s ρ uρ (dbd (lw env)) p N
       BdoM* N = bd n eachS ρ*c uρ*c (dbd Dc) c₁ N
 
+      BdL* : A → Pos → ℕ → Pos → Tag → Set
+      BdL* a w = bd n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c uρ*c (dbd Dc) w
+
       BdLM BdLM* : ℕ → Pos → A → Pos → Tag → Set
       BdLM  N q a = bdP n (f a) ρ uρ (dbd (lw env)) (q ⊕ [ ix 1 ]) N
-      BdLM* N q a = bd n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c uρ*c (dbd Dc) (q ⊕ [ ix 1 ]) N
+      BdLM* N q a = BdL* a (q ⊕ [ ix 1 ]) N
 
       -- THE OUTER'S MAP: a value at its elaborated value, `each`'s row
       -- under the shared hot's; any other row where the merge puts it.
@@ -413,11 +416,11 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       bdl*-sv : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → st* N q ≡ val* N q ⊕ [ ix 1 ]
       bdl*-sv N xo = st*-val (proj₁ (mg-valAt N xo))
 
-      bdl*-to : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b g} → oM N q (out a) → bd n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c uρ*c (dbd Dc) (st* N q) N b g → BdLM* N (val* N q) a b g
-      bdl*-to N {q} {a} {b} {g} xo y = subst (λ w → bd n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c uρ*c (dbd Dc) w N b g) (bdl*-sv N xo) y
+      bdl*-to : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b g} → oM N q (out a) → BdL* a (st* N q) N b g → BdLM* N (val* N q) a b g
+      bdl*-to N {q} {a} {b} {g} xo y = subst (λ w → BdL* a w N b g) (bdl*-sv N xo) y
 
-      bdl*-from : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b g} → oM N q (out a) → BdLM* N (val* N q) a b g → bd n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c uρ*c (dbd Dc) (st* N q) N b g
-      bdl*-from N {q} {a} {b} {g} xo y = subst (λ w → bd n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c uρ*c (dbd Dc) w N b g) (sym (bdl*-sv N xo)) y
+      bdl*-from : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b g} → oM N q (out a) → BdLM* N (val* N q) a b g → BdL* a (st* N q) N b g
+      bdl*-from N {q} {a} {b} {g} xo y = subst (λ w → BdL* a w N b g) (sym (bdl*-sv N xo)) y
 
       mg-lane-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a a*} → oM N q (out a) → oM* N (φo N q) (out a*) → JP.IL.BCorrX N q a (φo N q) a* (LX N q a)
       mg-lane-bcorr N {q} {a} {a*} xo x* =
@@ -700,7 +703,7 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       lane-clear-by : ∀ {N N′ q a z} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → (xo : oM N q (out a)) (xo′ : oM N′ q (out a)) → st* N q ≡ st* N′ q
                     → (∀ {b g} → BdLM* N (val* N q) a b g → jbd* op N b g) → CQ N z → LaneClear N N′ xo′ z
       lane-clear-by {N} {N′} {q} {a} {z} xo xo′ st≡ gb cl {b} {g} y =
-        cl (gb (bdl*-to N xo (subst (λ w → bd n (laneˢ LA.x) ρ*c uρ*c (dbd Dc) w N b g) (sym st≡)
+        cl (gb (bdl*-to N xo (subst (λ w → BdL* a w N b g) (sym st≡)
                  (LA.lane-bd← (SameBd.to (Out.bd-pin* (LaneRec.lane (RC N′ xo′))) y)))))
         where module LA = LB.At a (st* N′ q) (LaneRec.adm* (RC N′ xo′))
 

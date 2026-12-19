@@ -111,13 +111,16 @@ rows abstracts over every lane's `Out`. Measured: `o-func` past 17 min,
 ```agda
 [ (λ x → … proj₁ x …) , (λ y → …) ]′ (anat r)   -- arms checked before the scrutinee types them
 let (a , b) = E₁ ; (c , d) = E₂ a ; … in …       -- each projection re-elaborates the chain above it
+mk⇔ (λ le lt → le (g x′ x lt)) (λ …)              -- implicits of g solved from the lambda: same hang
 ```
 ```agda
 case anat r of [ (λ x → …) , (λ y → …) ]′        -- or a local eliminator taking the row first
 E₁ |>′ λ (a , b) → …                             -- one let per value, never a chain
+mk⇔ to from where to : k ≼ k′ → …                 -- signed arms, g's implicits given
 ```
 Measured: the first, 10–20 s per arm pair, and 75 s → 2 s for one pair inside a
-tuple handed to a continuation; the second, 12 s → past 20 min.
+tuple handed to a continuation; the second, 12 s → past 20 min; the third,
+past 19 min → under a second, two lemmas of one merge module.
 
 ```agda
 f N xo y with Corr.row→ (lane-corr (RC N xo)) y tt   -- L* an elaborated table: runs it

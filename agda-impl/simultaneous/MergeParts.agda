@@ -553,14 +553,23 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     -- Two unpinned merge rows order as their images do.
     mono← : ∀ N ⦃ _ : OkAt Sp N ⦄ {k k′ e e′} → TR (Pd op N) k e → TR (Pd op N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′
           → φ′ N k ≺ φ′ N k′ → k ≺ k′
-    mono← N {k} {k′} x x′ un un′ nl nl′ lt* =
-      [ (λ le → [ (λ lt → lt) , (λ eq → ⊥-elim (≺-irrefl {φ′ N k′} (subst (λ z → φ′ N z ≺ φ′ N k′) eq lt*))) ]′ (≼-split {k} {k′} le))
-      , (λ gt → ⊥-elim (≺-absurd {φ′ N k} {φ′ N k′} lt* (mono′ N x′ x un′ un nl′ nl gt))) ]′ (≼-or-≻ k k′)
+    mono← N {k} {k′} x x′ un un′ nl nl′ lt* = go (≼-or-≻ k k′)
+      where
+        same-or : k ≺ k′ ⊎ k ≡ k′ → k ≺ k′
+        same-or (inj₁ lt) = lt
+        same-or (inj₂ eq) = ⊥-elim (≺-irrefl {φ′ N k′} (subst (λ z → φ′ N z ≺ φ′ N k′) eq lt*))
+        go : k ≼ k′ ⊎ k′ ≺ k → k ≺ k′
+        go (inj₁ le) = same-or (≼-split {k} {k′} le)
+        go (inj₂ gt) = ⊥-elim (≺-absurd {φ′ N k} {φ′ N k′} lt* (mono′ N x′ x un′ un nl′ nl gt))
 
     ≼-img : ∀ N ⦃ _ : OkAt Sp N ⦄ {k k′ e e′} → TR (Pd op N) k e → TR (Pd op N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′
           → (k ≼ k′ ⇔ φ′ N k ≼ φ′ N k′)
-    ≼-img N x x′ un un′ nl nl′ =
-      mk⇔ (λ le lt* → le (mono← N x′ x un′ un nl′ nl lt*)) (λ le* lt → le* (mono′ N x′ x un′ un nl′ nl lt))
+    ≼-img N {k} {k′} x x′ un un′ nl nl′ = mk⇔ to from
+      where
+        to : k ≼ k′ → φ′ N k ≼ φ′ N k′
+        to le lt* = le (mono← N {k′} {k} x′ x un′ un nl′ nl lt*)
+        from : φ′ N k ≼ φ′ N k′ → k ≼ k′
+        from le* lt = le* (mono′ N {k′} {k} x′ x un′ un nl′ nl lt)
 
     -- The merge's row at a source end, and at a lane end.
     oend-row : ∀ N {c} → oM N c end → Σ (Ev B) λ e → TR (Pd op N) c e × Unpinned e
