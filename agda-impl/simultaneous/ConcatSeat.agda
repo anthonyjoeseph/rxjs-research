@@ -482,8 +482,35 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     swap-pos N (inj₂ (inj₂ F)) = inj₂ (inj₁ F)
 
     postulate
-      cc-lanes-q : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → ¬ q′ ≡ q
-                 → CB.BN.Queued N (LaneRec.seat (RCc N xo)) → LanesPos N xo xo′
+      -- a queued lane and another: one behind the other, or their
+      -- subscriptions twins
+      cc-lanes-twin : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → ¬ q′ ≡ q
+                    → CB.BN.Queued N (LaneRec.seat (RCc N xo))
+                    → (Behind N xo xo′ ⊎ Behind N xo′ xo) ⊎ Twin (RS N xo) (laneX (RS* N xo)) (RS N xo′) (laneX (RS* N xo′))
+
+    -- A queued lane and another: one behind the other, or the queued
+    -- one's subscription, under its waited-on lane's end and the end's
+    -- image, marked against the other's (`RestAt.fair-mark`).
+    lanes-q : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q₁ a₁ q′ a′} (xo : oM N q (out a)) (xo₁ : oM N q₁ (out a₁)) (xo′ : oM N q′ (out a′)) → ¬ q′ ≡ q
+            → RTc N xo₁ (LaneRec.seat (RCc N xo)) end → CB.BN.Queued N (LaneRec.seat (RCc N xo)) → LanesPos N xo xo′
+    lanes-q N xo xo₁ xo′ ne tc hd = go (cc-lanes-twin N xo xo′ ne hd)
+      where
+        B* = cc-behind* N xo xo₁ tc hd
+        R₁ = LaneRec.lane (RCc N xo₁)
+        c = LaneRec.seat (RCc N xo)
+        φ₁ = Rel.φ (Out.rel R₁) N
+        st-eq : RS N xo ≡ c ⊕ [ ix 1 ]
+        st-eq = st-at (RCc N xo) refl
+        nl₁ : ¬ Rel.Late (Out.rel R₁) N c
+        nl₁ = nl-ev (Rel.corr (Out.rel R₁) N ⦃ LaneRec.ok (RCc N xo₁) ⦄) (proj₂ tc) (λ ())
+        go : (Behind N xo xo′ ⊎ Behind N xo′ xo) ⊎ Twin (RS N xo) (laneX (RS* N xo)) (RS N xo′) (laneX (RS* N xo′)) → LanesPos N xo xo′
+        go (inj₁ b)  = inj₁ b
+        go (inj₂ tw) = inj₂ (inj₁
+          (subst₂ (SFair N xo′ true) (sym st-eq) (sym (proj₂ (proj₂ B*)))
+            (RestAt.fair-mark (Out.rest R₁) N ⦃ LaneRec.ok (RCc N xo₁) ⦄ (proj₂ tc) tt nl₁
+               (⊑-⊕ˡ c [ ix 1 ]) (⊑-⊕ˡ (φ₁ c) (proj₁ B* ∷ proj₁ (proj₂ B*)))
+               (linked-r* (linked-l* (RestAt.linked (Out.rest R₁) N ⦃ LaneRec.ok (RCc N xo₁) ⦄ (proj₂ tc) tt nl₁) [ ix 1 ]) (proj₁ B* ∷ proj₁ (proj₂ B*)))
+               (subst₂ (λ v v* → Twin v v* (RS N xo′) (laneX (RS* N xo′))) st-eq (proj₂ (proj₂ B*)) tw))))
 
     -- Two values' own lanes: each subscribes under its value's row, which
     -- the other's subscription does not lie under, so is fair to it.
@@ -497,8 +524,8 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     chain-lanes : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → ¬ q′ ≡ q
                 → Chain N xo → Chain N xo′ → LanesPos N xo xo′
     chain-lanes N xo xo′ ne (own _ eq) (own _ eq′)          = inj₂ (inj₁ (own-fair N xo xo′ ne eq eq′))
-    chain-lanes N xo xo′ ne (behind _ _ _ _ _ hd) _          = cc-lanes-q N xo xo′ ne hd
-    chain-lanes N xo xo′ ne (own _ _) (behind _ _ _ _ _ hd′) = swap-pos N (cc-lanes-q N xo′ xo (λ e → ne (sym e)) hd′)
+    chain-lanes N xo xo′ ne (behind _ xo₁ _ tc _ hd) _          = lanes-q N xo xo₁ xo′ ne tc hd
+    chain-lanes N xo xo′ ne (own _ _) (behind _ xo₁ _ tc′ _ hd′) = swap-pos N (lanes-q N xo′ xo₁ xo (λ e → ne (sym e)) tc′ hd′)
 
     -- A lane's rows fair to a subscription behind it, but its end there.
     behind-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → Behind N xo xo′
