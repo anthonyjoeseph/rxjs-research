@@ -14,43 +14,34 @@
 -- up to a row's image putting the outer and the lanes read in agreement.
 module simultaneous.TableJoin where
 
-open import Data.Bool using (T; if_then_else_)
-open import Data.List using (List; []; _∷_; [_]; _++_)
+open import Data.Bool using (T)
+open import Data.List using (List)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Relation.Unary.All using (All; _∷_)
+open import Data.List.Relation.Unary.All using (All)
 open import Data.List.Relation.Unary.Any using (here; there) renaming (map to any-map)
-open import Data.Maybe using (just; nothing; maybe)
+open import Data.Maybe using (just; nothing)
 import Data.Maybe as M
 open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₂)
-open import Data.Sum using (_⊎_; [_,_]′)
+open import Data.Sum using ([_,_]′)
 open import Data.Unit using (tt)
-open import Function using (_⇔_)
-open import Relation.Binary.PropositionalEquality using (_≡_)
-open import Relation.Nullary using (does)
 
 open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; inside; _⊕_)
+open import denotation.Position using (Pos; root; _≟ᵖ_; inside)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Unpinned; pin; _≼_; _≺_; Ev; skip)
+open import denotation.EmissionSet using (Unpinned; pin; _≼_; Ev; skip)
 open import denotation.Laws.Worlds using (_⊑_)
 open import simultaneous.Horizon using (module Cuts)
 open import simultaneous.HorizonJoin using (module JoinBd)
-open import simultaneous.CorrPlace using (module PlaceBy)
 open import simultaneous.LaneCorr using (module LaneCorr)
-open import simultaneous.Attribution using (Shown; One)
-open import simultaneous.InstEmit using (valuesOf)
-open import simultaneous.Readings using (instantOf)
 open JoinBd using (outerB; laneB; laneH)
 import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (rows; values; afterL; module BoundedL; module Order)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; Stable; across-of; steady-of)
 open import simultaneous.TableKit using (TR; Got) renaming (M to Matches)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
-open import denotation.Up using (up)
 open import simultaneous.TableEnv using (Ren; got-ok; pin-ok; after-ok; pin-after-ok; LinkedOn; lv-of; Aligned; EnvR; maps; lw; lw*;
   den; Admits; SameBd; same-bd; RestAt)
 open JoinBd using (outerB; laneB; laneH)
@@ -60,36 +51,20 @@ open import Relation.Nullary using (¬_)
 open import denotation.EmissionSet using (DenEnv; Den)
 import denotation.EmissionSet as ES
 open import denotation.Laws.Cut using (capprox)
-open import simultaneous.TableFlat using (module Flat; module Vals)
+open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.TableMerge using (module MergeTab)
 open import simultaneous.TableSwitch using (module Switching)
 open import simultaneous.TableExhaust using (module Exhausting)
 open import simultaneous.JoinRest using (module JoinRest)
+open import simultaneous.ConcatSeat using (module ConcatSeat)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; each; laneˢ; laneSrc; closer; combined; trackers)
-
--- What the plain joiners run, the same in every environment.
-module Runs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) (ρ : ℕ → All Tb.Listed Γ) (p : Pos) where
-  open Vals n s ρ p using (S)
-
-  -- The bounded merge's entries at a cut: each value with its
-  -- subscriptions.
-  entriesAt : ℕ → ∀ N → List (ℕ × Pos × A × List (Pos × Tb.Listed B))
-  entriesAt k N with S N
-  ... | nothing = []
-  ... | just o with BoundedL.levels k (afterL (λ a → listC (3 + N) n (f a) (ρ N))) o
-                      (L.length (values (rows o))) 0 [] (Order.nths (values (rows o)) 0)
-  ...   | nothing = []
-  ...   | just gs = gs
-
 
 module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  module TS = Switching n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  module TX = Exhausting n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
   ----------------------------------------------------------------------
   -- The cut programs
@@ -122,59 +97,28 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       P′ = Pd (mergeᶠ (just k))
       Q′ = λ N → listC (3 + N) n (core (mergeᶠ (just k))) (ρ*c N) c₁
 
+      one = ConcatSeat.Seat.one n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
+      recs = ConcatSeat.Seat.recs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
+
       entriesAt : ∀ N → List (ℕ × Pos × A × List (Pos × Tb.Listed B))
-      entriesAt = Runs.entriesAt n f s ρ p k
+      entriesAt = ConcatSeat.entriesAt n f s ρ uρ ρι ρ* uρ* env p p* ad ad* k
 
-      -- A subscription's lane: its value's, under the value's row, or a
-      -- queued one, under the end of the lane it waited on.
-      one : ∀ N → Pos → A → List (LaneRec N) → Pos × Tb.Listed B → List (LaneRec N)
-      one N q a acc (st , _) = if does (st ≟ᵖ (q ⊕ [ ix 1 ]))
-                               then maybe (λ v → [ valRec N v ]) [] (valAtPos N q)
-                               else maybe (λ { (R , cx) → [ queuedRec N R cx a ] }) [] (waitedOn acc (up st))
+      φ′ = ConcatSeat.Seat.CJ.φ′ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
+      Put′ = ConcatSeat.Seat.CJ.Put′ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
+      Late′ = ConcatSeat.Seat.CJ.Late′ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
+      bk′ = ConcatSeat.Seat.CJ.bk′ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
+      pb-few′ = ConcatSeat.Seat.CJ.pb-few′ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
 
-      -- Each entry's lanes, after those of the levels before.
-      recs : ∀ N → List (ℕ × Pos × A × List (Pos × Tb.Listed B)) → List (LaneRec N) → List (LaneRec N)
-      recs N []                       acc = acc
-      recs N ((_ , q , a , ss) ∷ es) acc = recs N es (acc ++ L.concatMap (one N q a acc) ss)
-
-      open Tabs (mergeᶠ (just k)) (λ N → recs N (entriesAt N) [])
-
-      module CCP (N : ℕ) = PlaceBy p c₁ (φ′ N) (Put′ N) (Late′ N) (P′ N) (TR (Q′ N))
-
-      -- A row's image, or its put, as its correspondence owes.
-      cc-out : ℕ → Pos → Ev B → Set
-      cc-out N k e = (CCP.Imaged N k e × ¬ Late′ N k) ⊎ (e ≡ skip × CCP.PutAt N k)
-
-      -- WHAT THE BOUNDED MERGE OWES BEYOND ITS ROWS: the fields its correspondence
-      -- shares with the merge's, its place from where its image rows lie.
-      postulate
-        cc-late-put   : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → Late′ N k → TR (P′ N) k e → e ≡ skip × CCP.PutAt N k
-        cc-pin→       : ∀ N ⦃ _ : OkAt Sp N ⦄ {k r} → TR (P′ N) k (pin r) → CCP.PinAt N k r
-        cc-put-before : ∀ N ⦃ _ : OkAt Sp N ⦄ {k l k′ e′} → TR (P′ N) k skip → Put′ N k l → TR (P′ N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′ → l ≼ φ′ N k′
-        cc-pin-before : ∀ N ⦃ _ : OkAt Sp N ⦄ {k r l k′ e′} → TR (P′ N) k (pin r) → Put′ N k l → TR (P′ N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′ → l ≼ φ′ N k′
-        cc-shown←     : ∀ N ⦃ _ : OkAt Sp N ⦄ {l e′} → TR (Q′ N) l e′ → Shown (One valuesOf) e′
-                       → Σ Pos λ k → Σ (Ev B) λ e → l ≡ φ′ N k × TR (P′ N) k e × Unpinned e × ¬ Late′ N k × Matches e e′
-        cc-reach      : ∀ N ⦃ _ : OkAt Sp N ⦄ → CCP.Reach N
-        cc-mono       : ∀ N ⦃ _ : OkAt Sp N ⦄ {k k′ e e′} → TR (P′ N) k e → TR (P′ N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′ → k ≺ k′ → φ′ N k ≺ φ′ N k′
-        cc-inst       : ∀ N ⦃ _ : OkAt Sp N ⦄ {k k′ e e′} → TR (P′ N) k e → TR (P′ N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′
-                       → (instantOf (φ′ N k) ≡ instantOf (φ′ N k′) ⇔ instantOf k ≡ instantOf k′)
-        cc-home       : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P′ N) k e → Unpinned e → ¬ Late′ N k → (instantOf (φ′ N k) ≡ instantOf c₁ ⇔ instantOf k ≡ instantOf p)
-
-      postulate
-        -- each row of the bounded merge, imaged or put
-        cc-row→ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P′ N) k e → Unpinned e → cc-out N k e
-
-
+      -- The bounded merge's correspondence and parts, by its seating.
       cc-corr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr p c₁ (φ′ N) (Put′ N) (Late′ N) (TR (P′ N)) (TR (Q′ N))
-      cc-corr N = CCP.corr-by N (cc-row→ N) (cc-late-put N) (cc-pin→ N) (cc-put-before N) (cc-pin-before N) (cc-shown← N)
-                     (cc-reach N) (cc-mono N) (cc-inst N) (cc-home N)
+      cc-corr = ConcatSeat.Seat.cc-corr n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
 
-      postulate
-        cc-in-bk       : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k e → Unpinned e → ¬ Late′ N k → k ∈ bk′ N (φ′ N k)
-        cc-after-φ     : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k e → Unpinned e → ¬ Late′ N k → c₁ ≼ φ′ N k
+      cc-in-bk : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k e → Unpinned e → ¬ Late′ N k → k ∈ bk′ N (φ′ N k)
+      cc-in-bk = ConcatSeat.Seat.SP.mg-in-bk n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
 
-      -- THE BOUNDED MERGE'S HANGS: its outer's boundaries, and each running
-      -- lane's before the lane's cut; each partnered with its image's.
+      cc-after-φ : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k e → Unpinned e → ¬ Late′ N k → c₁ ≼ φ′ N k
+      cc-after-φ = ConcatSeat.Seat.SP.mg-after-φ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
+
       postulate
         cc-bcorr    : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (jbd (mergeᶠ (just k)) N) (jbd* (mergeᶠ (just k)) N)
         cc-stable : Stable Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ (jbd (mergeᶠ (just k))) (jbd* (mergeᶠ (just k)))
@@ -227,9 +171,9 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
   flat-joined : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) → Joined op Sp
   flat-joined (mergeᶠ nothing)  = MergeTab.merge-joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  flat-joined (mergeᶠ (just k)) Os Ls Lc al lk = record { rel = Joins.ConcatTab.cc-rel Os Ls Lc al lk k ; rest = Joins.ConcatTab.cc-order Os Ls Lc al lk k }
-  flat-joined switchᶠ           = TS.switch-joined
-  flat-joined exhaustᶠ          = TX.exhaust-joined
+  flat-joined (mergeᶠ (just k)) Os Ls Lc al lk = record { rel = Joins.ConcatTab.cc-rel Os Ls Lc al lk k ; rest = Joins.ConcatTab.cc-order Os Ls Lc al lk k ; bd-same = same-bd }
+  flat-joined switchᶠ           = Switching.switch-joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+  flat-joined exhaustᶠ          = Exhausting.exhaust-joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
   flat-core : ∀ op → Core op
   flat-core op Os Ls Lc al lk = JoinRest.Joined.rel (flat-joined op Os Ls Lc al lk)
@@ -239,7 +183,4 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
   -- Every joiner's core hangs as its tree does.
   flat-core-pin : ∀ op {Sp} Os Ls Lc (al : Aligned (maps env) ρ Sp p p*) lk → SameBd (Rel.Bd (flat-core op Os Ls Lc al lk)) (jbd op)
-  flat-core-pin (mergeᶠ nothing)  _ _ _ _ _ = same-bd
-  flat-core-pin (mergeᶠ (just k)) _ _ _ _ _ = same-bd
-  flat-core-pin switchᶠ           _ _ _ _ _ = same-bd
-  flat-core-pin exhaustᶠ          _ _ _ _ _ = same-bd
+  flat-core-pin op Os Ls Lc al lk = JoinRest.Joined.bd-same (flat-joined op Os Ls Lc al lk)

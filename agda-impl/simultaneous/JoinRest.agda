@@ -41,11 +41,12 @@ open import simultaneous.LaneEnd using (corr-end)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import simultaneous.TableEnv using (LinkedOn; lv-of; AlignedAt; alignedAt-r*; Ren; Maps; EnvR; maps; lw; lw*; Admits; Aligned;
-  Linked; Alike; Placed; Off; relMap; shownᵇ; Fair; Order; Ahead; Twin; Parts; EnvCut; BdFair;
-  RestAt; Out; _⊕ˡ_; rel-twin; rel-pre; ord-back; apart-ext; Lvl; lvl-sub; pl-sub; alike; cut;
+  Linked; Alike; Placed; relMap; shownᵇ; Fair; Order; Ahead; Twin; Parts; EnvCut; BdFair;
+  RestAt; SameBd; same-bd; Out; _⊕ˡ_; rel-twin; rel-pre; ord-back; apart-ext; Lvl; lvl-sub; pl-sub; alike; cut;
   cut-put; ⊑-⊕ˡ; fair-to; fair-ord; ord-down; ahead-up; twin-ext; linked-l*; linked-r*)
 open import simultaneous.LaneEndSched using (readerR; laneX)
-open import simultaneous.JoinHang using (module JoinHang; sib-apart; lt-up; ⊕ˡ-++; cons-of)
+open import simultaneous.JoinHang using (module JoinHang; sib-apart; lt-up; cons-of)
+open import simultaneous.MergeParts using (⊕ˡ-++)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.MergeCorr using (dec; skip-out)
 
@@ -96,7 +97,7 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Src; Lanes; LanesCoh; Pd; core; ρ*c; sp*; c₁; endAt; endAt-E)
+  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Src; Lanes; LanesCoh; Pd; core; ρ*c; sp*; c₁; endAt; endAt-E; jbd)
   module JH = JoinHang n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
   open JH using (module Base; module HangBy; module MCo)
 
@@ -107,6 +108,7 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     field
       rel  : Rel Sp (Pd op) (λ N → listC (3 + N) n (core op) (ρ*c N) c₁) p c₁
       rest : RestAt (maps env) ρ p p* rel
+      bd-same : SameBd (Rel.Bd rel) (jbd op)
 
   module RestBy {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
                 (J : MCo.Joiners.Joiner Os Ls Lc al lk) (H : Base.Hangs Os Ls Lc al lk J) where
@@ -168,7 +170,7 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     tw-part : ∀ N ⦃ _ : OkAt Sp N ⦄ {b u u* k e} → Fair Ψ ρ N p p* b u u* → TR (Pd op N) k e → Unpinned e → ¬ Late′ N k → Part N k e → Order b u u* k (φ′ N k)
     tw-part N F x un nl (pmark xo)         = tw-base N F (PB.obase N x un nl (inj₂ (_ , _ , xo , refl)))
     tw-part N F x un nl (psrc x₀ ne _)     = tw-base N F (PB.obase N x un nl (inj₁ (_ , x₀ , ne)))
-    tw-part N F x un nl (plane xo y ly ee) = tw-lane N F xo y ly (unp₀ ee un) (lane-nl xo y ly nl)
+    tw-part N F x un nl (plane xo y ly ee _) = tw-lane N F xo y ly (unp₀ ee un) (lane-nl xo y ly nl)
     tw-part N F x un nl (phand _ _ _ ())
 
     j-twin : ∀ N ⦃ _ : OkAt Sp N ⦄ {b u u*} → Fair Ψ ρ N p p* b u u* → ∀ {k e} → TR (Pd op N) k e → Unpinned e → ¬ Late′ N k → Order b u u* k (φ′ N k)
@@ -196,7 +198,7 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     ah-part : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u* k e l} → Fair Ψ ρ N p p* true u u* → Part N k e → Put′ N k l → Ahead k l u u*
     ah-part N F (pmark xo) pl         = ⊥-elim (mark-put N xo pl)
     ah-part N F (psrc x₀ ne _) pl     = ah-src N F (src-put N x₀ pl)
-    ah-part N F (plane xo y ly ee) pl = ah-lane N F xo y (lput N xo y ly pl)
+    ah-part N F (plane xo y ly ee _) pl = ah-lane N F xo y (lput N xo y ly pl)
     ah-part N F (phand _ _ _ ()) pl
 
     j-put-ahead : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair Ψ ρ N p p* true u u* → ∀ {k e l} → TR (Pd op N) k e → Put′ N k l → Ahead k l u u*
@@ -219,13 +221,13 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           → Fair Ψ ρ N w w* true (k ⊕ˡ zs) (φ′ N k ⊕ˡ zs*)
       row x un nl (pmark xo)         = SB (PB.obase N x un nl (inj₂ (_ , _ , xo , refl)))
       row x un nl (psrc x₀ ne _)     = SB (PB.obase N x un nl (inj₁ (_ , x₀ , ne)))
-      row x un nl (plane xo y ly ee) = LR xo y ly (unp₀ ee un) nl
+      row x un nl (plane xo y ly ee _) = LR xo y ly (unp₀ ee un) nl
       row x un nl (phand _ _ _ ())
 
       put : ∀ {k e l} → Part N k e → Put′ N k l → Keep k → ∀ zs zs* → Fair Ψ ρ N w w* false (k ⊕ˡ zs) (l ⊕ˡ zs*)
       put (pmark xo) pl         = ⊥-elim (mark-put N xo pl)
       put (psrc x₀ ne _) pl     = SPt (src-put N x₀ pl)
-      put (plane xo y ly ee) pl = LPt xo y ly pl
+      put (plane xo y ly ee _) pl = LPt xo y ly pl
       put (phand _ _ _ ()) pl
 
       parts : Parts Ψ ρ R N w w* Keep
@@ -524,7 +526,7 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       put : ∀ {k e l} → Part N k e → Put′ N k l → Placed q q* k l
       put (pmark xo) pl         = ⊥-elim (mark-put N xo pl)
       put (psrc x₀ _ _) pl      = sput (src-put N x₀ pl)
-      put (plane xo y ly _) pl  = lput′ xo y ly pl
+      put (plane xo y ly _ _) pl  = lput′ xo y ly pl
       put (phand _ _ _ ()) pl
 
     j-seen : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt Ψ ρ N q q* → Lvl true q q* p p* → q ≺ p → Alike (relMap R N) (TR (Pd op N)) q q*
@@ -539,7 +541,7 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     lk-part : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (Pd op N) k e → Unpinned e → ¬ Late′ N k → Part N k e → Linked k (φ′ N k)
     lk-part N x un nl (pmark xo)         = lk-base N (PB.obase N x un nl (inj₂ (_ , _ , xo , refl)))
     lk-part N x un nl (psrc x₀ ne _)     = lk-base N (PB.obase N x un nl (inj₁ (_ , x₀ , ne)))
-    lk-part N {k} x un nl (plane xo y ly ee) =
+    lk-part N {k} x un nl (plane xo y ly ee _) =
       subst (Linked k) (sym (lane-img N xo y ly)) (linked-r* (RL′.linked (RC N xo) N ⦃ rc-ok N xo ⦄ y (unp₀ ee un) (lane-nl xo y ly nl)) (lZs (RC N xo) k))
     lk-part N x un nl (phand _ _ _ ())
 
@@ -655,9 +657,10 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
               → PB.Base N k′ → k ≺ k′ → ¬ l ⊑ φ′ N k′
     lpa-outer N {q} {k = k} {l = l} {k′ = k′} xo y ly pl B lt = go (PB.outer-fair N xo B)
       where
-        go : LFair N q true k′ (φ′ N k′) ⊎ k′ ≡ q ⊕ [ ix 0 ] → ¬ l ⊑ φ′ N k′
+        go : LFair N q true k′ (φ′ N k′) ⊎ PB.RootMark N xo k′ → ¬ l ⊑ φ′ N k′
         go (inj₁ F)    = lpa-fair N xo y ly pl F
-        go (inj₂ refl) = ⊥-elim (≺-irrefl {k} (≺-trans {k} {q ⊕ [ ix 0 ]} {k} lt (≺-trans {q ⊕ [ ix 0 ]} {q ⊕ [ ix 1 ]} {k} (ticks q 0) ly)))
+        go (inj₂ (b , _ , xb , bu , refl)) =
+          ⊥-elim (≺-irrefl {k} (≺-trans {k} {b ⊕ [ ix 0 ]} {k} lt (≺-trans {b ⊕ [ ix 0 ]} {q ⊕ [ ix 1 ]} {k} (PB.SO.mark-sub N xo xb bu) ly)))
 
     -- A lane's put against a later row of the lane: the lane's own,
     -- read one label down.
@@ -703,11 +706,11 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       subst (λ z → ¬ l ⊑ z ⊎ l ≡ z) (sym (lane-img N xo y′ ly′))
         (lpa-in N (RC N xo) ⦃ rc-ok N xo ⦄ y (lane-put→ xo y ly pl) y′ (unp₀ ee′ un′) (lane-nl xo y′ ly′ nl′) lt)
     pa-pair N x pl x′ un′ nl′ lt (MJn.outer o o′) = spa-base N (outer-put N o pl) (PB.obase N x′ un′ nl′ o′) lt
-    pa-pair N x pl x′ un′ nl′ lt (MJn.apart (inj₁ (o , _ , _ , xo′ , _ , y′ , ly′ , ee′))) =
+    pa-pair N x pl x′ un′ nl′ lt (MJn.apart (inj₁ (o , _ , _ , xo′ , _ , y′ , ly′ , ee′ , _))) =
       inj₁ (spa-lane N (outer-put N o pl) xo′ y′ ly′ (unp₀ ee′ un′) (lane-nl xo′ y′ ly′ nl′))
-    pa-pair N x pl x′ un′ nl′ lt (MJn.apart (inj₂ (inj₁ ((_ , _ , xo , _ , y , ly , _) , o′)))) =
+    pa-pair N x pl x′ un′ nl′ lt (MJn.apart (inj₂ (inj₁ ((_ , _ , xo , _ , y , ly , _ , _) , o′)))) =
       inj₁ (lpa-outer N xo y ly pl (PB.obase N x′ un′ nl′ o′) lt)
-    pa-pair N x pl x′ un′ nl′ lt (MJn.apart (inj₂ (inj₂ (_ , _ , (_ , xo , _ , y , ly , _) , (_ , xo′ , _ , y′ , ly′ , ee′) , ne)))) =
+    pa-pair N x pl x′ un′ nl′ lt (MJn.apart (inj₂ (inj₂ (_ , _ , (_ , xo , _ , y , ly , _ , _) , (_ , xo′ , _ , y′ , ly′ , ee′ , _) , ne)))) =
       inj₁ (lpa-fair N xo y ly pl (PB.lane-fair N xo xo′ (λ e → ne (sym e)) y′ ly′ (unp₀ ee′ un′) (lane-nl xo′ y′ ly′ nl′)))
     pa-pair N x pl x′ un′ nl′ lt (MJn.handed (inj₁ (_ , _ , _ , _ , _ , _ , () , _)))
     pa-pair N x pl x′ un′ nl′ lt (MJn.handed (inj₂ (_ , _ , _ , _ , _ , _ , () , _)))
@@ -725,9 +728,9 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     pin-inj refl = refl
 
     pf-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u* q a k r l p′} → Fair Ψ ρ N p p* true u u* → (xo : oM N q (out a)) → MJn.Runs N q
-            → LM a (q ⊕ [ ix 1 ]) N k (pin r) → (q ⊕ [ ix 1 ]) ≺ k → ¬ MJn.Off N q k → Put′ N k l → TR (Q′ N) l (pin p′)
+            → LM a (q ⊕ [ ix 1 ]) N k (pin r) → (q ⊕ [ ix 1 ]) ≺ k → MJn.Kept N q k r → Put′ N k l → TR (Q′ N) l (pin p′)
             → u* ≺ p′ → u ≺ r
-    pf-lane N {u} {u*} {q} {a} {k} {r} {l} {p′} F xo rn y ly nc pl yq h = go (lane-put→ xo y ly pl)
+    pf-lane N {u} {u*} {q} {a} {k} {r} {l} {p′} F xo rn y ly kp pl yq h = go (lane-put→ xo y ly pl)
       where
         go : lPut (RC N xo) k l → u ≺ r
         go lp =
@@ -746,16 +749,16 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             at = proj₂ (proj₂ (pn y))
             row : TR (Q′ N) l (pin p₀)
             row = subst (λ z → TR (Q′ N) z (pin p₀)) (sym at)
-                    (MJn.lane-row* N xo (MJn.runs→ N xo rn) (LCo.lane-pin-row (RC N xo) yr′)
-                      (subst (λ z → ¬ MJn.Off* N _ z) at (MJn.put-on N xo rn y ly nc lp)) tt)
+                    (MJn.pin-row* N xo rn y ly kp (subst (lPut (RC N xo) k) at lp) (LCo.lane-pin-row (RC N xo) yr′)
+                      (λ F′ lt → RL′.pin-fair (RC N xo) N ⦃ rc-ok N xo ⦄ F′ {k} {r} {l′} {p₀} y pu yr′ lt))
             p≡ : p′ ≡ p₀
             p≡ = pin-inj (Rel.func* R yq row)
 
     pf-jc : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u* k r l p′} → Fair Ψ ρ N p p* true u u* → TR (Pd op N) k (pin r) → MJ.Jc N k (pin r) → Put′ N k l
           → TR (Q′ N) l (pin p′) → u* ≺ p′ → u ≺ r
     pf-jc N F x (Joining.opin x₀) pl yq h                  = ⊥-elim (MJn.no-opin x x₀)
-    pf-jc N F x (Joining.lane xo rn (y , ly) nc _) pl yq h = pf-lane N F xo rn y ly nc pl yq h
-    pf-jc N F x (Joining.left xo rn (y , ly) nc i) pl yq h = pf-lane N F xo rn y ly (MJn.off-inside N xo y i nc) pl yq h
+    pf-jc N F x (Joining.lane xo rn (y , ly) nc _) pl yq h = pf-lane N F xo rn y ly (inj₁ nc) pl yq h
+    pf-jc N F x (Joining.left xo rn (y , ly) nr i) pl yq h = pf-lane N F xo rn y ly (inj₂ (i , nr)) pl yq h
     pf-jc N F x (Joining.run () _) pl yq h
 
     j-pin-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair Ψ ρ N p p* true u u* → ∀ {k r l p′} → TR (Pd op N) k (pin r) → Put′ N k l → TR (Q′ N) l (pin p′)
@@ -867,4 +870,4 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       ; pin-fair = j-pin-fair ; fair-below = j-fair-below ; fair-apart = j-fair-apart ; fair-mark = j-fair-mark }
 
     joined : Joined op Sp
-    joined = record { rel = R ; rest = rest }
+    joined = record { rel = R ; rest = rest ; bd-same = same-bd }

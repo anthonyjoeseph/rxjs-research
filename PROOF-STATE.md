@@ -113,7 +113,7 @@ image; a late row whose placement does is in that cut, placed there.
 Untried. Settled by bodies, or a deeper row before the elaborated hangs
 whose shallower image or placement moved.
 
-Members: `cc-stable`, `sw-done*-agree`, `sw-lane-clear`, `ex-done*-agree`, `ex-runs-pull`, `cold-pull`, `defer-stable`, `rd-stable`,
+Members: `cc-stable`, `cold-pull`, `defer-stable`, `rd-stable`,
 `cb-stable`, `sr-stable`, `ct-stable`, `take-steady`.
 
 #### THE ROOT'S LEAVES
@@ -140,12 +140,10 @@ Members: `ct-src-out`, `ct-src-held`.
 #### THE JOINS' HANGS
 
 A joiner's pair is `JoinHang.HangBy`'s, over `JoinPair` at the running,
-uncut lanes. Open: the switch's lane cut alike at a pair no join row lies
-over (`Superseded` read off the outer on each side); the bounded merge's
-whole pair. Settled by bodies, or a value between a lane and a boundary
-on one side only.
+uncut lanes. Open: the bounded merge's whole pair. Settled by its body,
+or a lane started between a boundary pair on one side only.
 
-Members: `cc-bcorr`, `sw-cut→`, `sw-cut←`.
+Members: `cc-bcorr`.
 
 #### THE CONNECT'S HANGS
 
@@ -208,34 +206,54 @@ Members: `flatmap-order`.
 #### THE SWITCH
 
 The switch's record is the merge's assembly over every lane, a lane cut
-off (`Superseded`) where the next value arrives. Untried: the cut-off
-line agrees across the image, pins stay uncut, the end decides alike.
-Settled by bodies, or a lane cut at one side's row only.
+off (`Superseded`) where the next value arrives. Open: a kept pin
+inside its connect's burst, past a superseding value, is owed its lane
+clear up to its placement, though only the join is. A superseding value
+lies under the connect there, so either no outer row can (the case is
+vacuous), or the pin settles as a pin does (`Cuts.Bounded.fwd-pin`:
+clear at the connect, held boundaries past the row), which `Hangs`
+cannot yet say. Settled by its body, or an outer row under a lane's
+connect, or a free lane boundary in a burst before a kept pin.
 
-Members: `sw-done?`, `sw-done*?`, `sw-off-inside`, `sw-off*-inside`,
-`sw-img-on`, `sw-put-on`, `sw-on←`, `sw-lead-on`, `sw-done-src`,
-`sw-done-lane`.
+Members: `sw-lane-kept`.
 
-#### THE EXHAUST
+#### THE BOUNDED MERGE'S QUEUE
 
-The exhaust's record is the merge's assembly over every lane, a lane run
-as its `ExhaustOn.Run` says; both sides run the same values. Open: its
-end decided (`Run` is inductive over values, so decidable only by a
-bound on the values before a cut), and its end at the outer's end and at
-a lane's matched to the image's. Settled by bodies.
+A queued lane is seated at the end of the lane it waited on, under a
+value's second child only when every end down its chain stays in its
+instant; past a timer end it lies under no source row (`cc-src-pos`).
+Open: whether such a lane is fair to the source and to the lanes it
+is not queued behind (`cc-src-far`, `cc-lanes-pos`), and instants along
+a chain — its subscription, seat's marker and hand-off row imaged in
+the instants their chain's are.  Settled by bodies, or a timer end
+whose image's instant parts from its own.
 
-Members: `ex-done?`, `ex-done*?`, `ex-done-src`, `ex-done-lane`.
+Members: `cc-src-pos`, `cc-root*`, `cc-src-far`, `cc-lanes-pos`,
+`cc-mark-twin`, `cc-sub-inst`, `cc-seat-img`, `cc-hand-twin`,
+`cc-hand-lane-twin`, `cc-pin-past`.
 
-#### THE BOUNDED MERGE
+#### THE BOUNDED MERGE'S ASSEMBLY
+
+The merge's hangs and order facts are written for lanes at their value's
+second child (`JoinHang`, `JoinRest`); open: the same over any seating,
+so the bounded merge's correspondence comes from the shared assembly.
+Settled by those modules generic over the seating.
+
+Members: `cc-img`, `cc-order`.
+
+#### THE BOUNDED MERGE'S SEATING
 
 The bounded merge's record is written: lanes enumerated level by level,
-a queued lane's record had from the lane it waited on, at its end, and
-subscribed under that end's image (probed). Untried:
-its fields, the queue's state a run's. Settled by bodies.
+a queued lane's record had from the lane it waited on, at its end.
+Untried: its seating's facts read off the listing, the queue's state a
+run's. Settled by bodies.
 
-Members: `cc-row→`, `cc-late-put`, `cc-pin→`, `cc-put-before`,
-`cc-pin-before`, `cc-shown←`, `cc-reach`, `cc-mono`, `cc-inst`,
-`cc-home`, `cc-in-bk`, `cc-after-φ`, `cc-img`, `cc-order`.
+Members: `cc-rc-sub`, `cc-unheld`, `cc-mark-unheld`, `cc-end-above`,
+`cc-mark-above`, `cc-holder`, `cc-lane-at*`, `cc-lane-of*`,
+`cc-lane-same`, `cc-hand?`, `cc-hand→*`, `cc-hand*←`, `cc-hand-not-src`,
+`cc-put-unhanded`, `cc-seat-of`, `cc-hand-unheld`, `cc-hand-above`,
+`cc-done?`, `cc-done*?`, `cc-runs→`, `cc-runs←`, `cc-seat-runs`,
+`cc-done-src`, `cc-done-lane`.
 
 #### THE CLOSER AND THE SHARE
 

@@ -23,8 +23,9 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst
 open import Relation.Nullary using (does)
 
 open import denotation.Position using (Pos; _<ᵖ_; _≟ᵖ_; ix; _⊕_)
-open import denotation.EmissionSet using (out; skip; end; EmissionSet; Den; After; LaneOf)
+open import denotation.EmissionSet using (out; skip; end; EmissionSet; Den; After; LaneOf; At; enter)
 import denotation.EmissionSet as Tb
+open import denotation.Laws.JoinInv using (cur-val)
 open import quickcheck.Tabled
   using (Row; Listed; rows; short; concatMap; when; endBy; endBefore; values; outerRow; exhaustRows;
   module ExhaustL; module Order)
@@ -33,43 +34,25 @@ open import quickcheck.Tabled.Exact.Base
   any⁻; any⁺; any-off; all⁻; all⁺; single⁻; when⁻; when⁺; if⁻; if-t; cm⁻; cm⁺; values⁻; values⁺;
   endBy→; →endBy; endBefore→; →endBefore; proper→; →proper; cnt; cnt≤; cnt-lt; module OrderX)
 
-module ExhaustX {A B : Set} (fD : A → Den B) (t : EmissionSet A) (o : Listed A) (ls : List (Pos × A × Listed B))
-  (u : short (exhaustRows o ls) ≡ false)
-  (eo : Exactly o t)
-  (ls-from : ∀ {q a l} → (q , a , l) ∈ ls → (q , a) ∈ values (rows o) × Exactly l (After (fD a) (q ⊕ [ ix 1 ])))
-  (ls-to : ∀ {q a} → (q , a) ∈ values (rows o) → Σ (Listed B) λ l → (q , a , l) ∈ ls)
+-- `Exhaust.Cur` read off a listing, whatever the lanes: the last runs at
+-- each value are the listing's `curs`, and a lane runs exactly where
+-- `runᵇ` and `ranᵇ` say.
+module ExhaustRunX {A B : Set} (L : A → Pos → EmissionSet B) (t : EmissionSet A) (o : Listed A) (ls : List (Pos × A × Listed B))
+  (exo : Exact o t)
+  (exl : ∀ {q a l} → (q , a , l) ∈ ls → Exact l (At L q a))
+  (out-of : ∀ {q a l} → (q , a , l) ∈ ls → t q (out a))
+  (lane-of : ∀ {q a} → t q (out a) → Σ (Listed B) λ l → (q , a , l) ∈ ls)
   where
-  open Tb.Exhaust fD t
+  open Tb.ExhaustOn (At L) t
   open Tb.Values t using (Next)
   open ExhaustL o ls using (vals; moves; curs; prior; runᵇ; runs)
-  open ExhaustL.Ran o ls runs using (ranᵇ; done; laneRow)
+  open ExhaustL.Ran o ls runs using (ranᵇ)
   open Order vals using (minᵇ; nextᵇ)
-
-  private
-    exo : Exact o t
-    exo = eo (proj₁ (∨-false {short o} u))
-
-    uncut : ∀ {q a l} → (q , a , l) ∈ ls → short l ≡ false
-    uncut m = any-off {xs = ls} (proj₂ (∨-false {short o} u)) m
-
-    exl : ∀ {q a l} → (q , a , l) ∈ ls → Exact l (After (fD a) (q ⊕ [ ix 1 ]))
-    exl m = proj₂ (ls-from m) (uncut m)
-
-    out-of : ∀ {q a l} → (q , a , l) ∈ ls → t q (out a)
-    out-of m = sound exo (values⁻ (proj₁ (ls-from m)))
-
-    lane-of : ∀ {q a} → t q (out a) → Σ (Listed B) λ l → (q , a , l) ∈ ls
-    lane-of x = ls-to (values⁺ (complete exo x))
 
   open OrderX exo using (min→; →min; next→; →next)
 
   ----------------------------------------------------------------------
   -- The last runs
-
-  cur-val : ∀ {q₂ q} → Cur q₂ q → Σ A λ a → t q₂ (out a)
-  cur-val (cur₀ x _)           = _ , x
-  cur-val (run _ _ _ _ x _ _)  = _ , x
-  cur-val (drop _ _ _ x _ _)   = _ , x
 
   moves-s : ∀ {q₁ q q₂ a₂ r p} → Cur q₁ q → t q₂ (out a₂) → q₁ Tb.≺ q₂ → Next q₁ q₂ → r ∈ ls → p ∈ moves q₂ q r → Cur q₂ p
   moves-s {q = q} {q₂} {r = q′ , a , l} C x₂ lt nx m h with if⁻ {b = does (q′ ≟ᵖ q)} h
@@ -126,6 +109,37 @@ module ExhaustX {A B : Set} (fD : A → Den B) (t : EmissionSet A) (o : Listed A
 
   →ran : ∀ q {a} → t q (out a) → Run q → ranᵇ q ≡ true
   →ran q x R = let (l , m) = lane-of x in any⁺ {xs = runs} (cm⁺ m (when⁺ (→run q R))) (≟-refl q)
+
+
+module ExhaustX {A B : Set} (fD : A → Den B) (t : EmissionSet A) (o : Listed A) (ls : List (Pos × A × Listed B))
+  (u : short (exhaustRows o ls) ≡ false)
+  (eo : Exactly o t)
+  (ls-from : ∀ {q a l} → (q , a , l) ∈ ls → (q , a) ∈ values (rows o) × Exactly l (After (fD a) (q ⊕ [ ix 1 ])))
+  (ls-to : ∀ {q a} → (q , a) ∈ values (rows o) → Σ (Listed B) λ l → (q , a , l) ∈ ls)
+  where
+  open Tb.Exhaust fD t
+  open Tb.Values t using (Next)
+  open ExhaustL o ls using (vals; moves; curs; prior; runᵇ; runs)
+  open ExhaustL.Ran o ls runs using (ranᵇ; done; laneRow)
+  open Order vals using (minᵇ; nextᵇ)
+
+  private
+    exo : Exact o t
+    exo = eo (proj₁ (∨-false {short o} u))
+
+    uncut : ∀ {q a l} → (q , a , l) ∈ ls → short l ≡ false
+    uncut m = any-off {xs = ls} (proj₂ (∨-false {short o} u)) m
+
+    exl : ∀ {q a l} → (q , a , l) ∈ ls → Exact l (After (fD a) (q ⊕ [ ix 1 ]))
+    exl m = proj₂ (ls-from m) (uncut m)
+
+    out-of : ∀ {q a l} → (q , a , l) ∈ ls → t q (out a)
+    out-of m = sound exo (values⁻ (proj₁ (ls-from m)))
+
+    lane-of : ∀ {q a} → t q (out a) → Σ (Listed B) λ l → (q , a , l) ∈ ls
+    lane-of x = ls-to (values⁺ (complete exo x))
+
+  open ExhaustRunX (λ a → enter (fD a)) t o ls exo exl out-of lane-of using (run→; →run; ran→; →ran)
 
   ----------------------------------------------------------------------
   -- The rows

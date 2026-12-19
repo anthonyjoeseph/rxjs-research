@@ -224,6 +224,18 @@ merge-joined : JR.Joined (mergeᶠ nothing) Sp   -- the consumer compares the op
 Measured: `merge-joined` 74 ms. A type left as `_` is as cheap and shows the stated one is the cost.
 
 ```agda
+merge-joined … = JR.RestBy.joined … mergeJ (Over.mergeH …)   -- concrete hangs as RestBy's argument: heap exhausted
+```
+```agda
+merge-by … H = JR.RestBy.joined … mergeJ H     -- over a variable hangs: 0.5 s
+merge-joined … = merge-by … (Over.mergeH …)     -- 0.2 s
+```
+```agda
+root-is N xo x bu with cc-root N xo               -- goal holds a concrete seat's `RS N xo`: heap exhausted
+root-is N xo x bu = root-at N {ls = rt-ls N xo} x (rt-x N xo) (rt-eq N xo) bu   -- root-at over an abstract w, matched refl: 3.7 s
+```
+
+```agda
 peel r = … (conn-out s F p (conn-out s′ F′ p′ r))   -- s, F re-elaborated in the term: whole program unfolds
 peel r = … (share-id K n (x k) b ρ P r)            -- even a generic identity over the same program
 ```
@@ -257,6 +269,17 @@ opaque unfolding Sh′ ; sh-in k P … (Connecting.body … r …) = …  -- mat
 them under `unfolding` (a `subst` or a wrapper converting the type: 6–12 s).
 Measured: `lane-at` 42 s, `ended-fail` 43 s → under 2 s each.
 
+```agda
+p≡ = pin≡ (tab-func … y* (subst (… TR (LT (RC N xo)) …) … (lane-pin-row (RC N xo) yr)))  -- RC = valRec
+field left-pin* : … TR (ETab (RC′ N xo) N) l e′ …   -- instantiated at mergeSeat: same
+```
+```agda
+fc = λ F lt → RL′.pin-fair (RC N xo) N F … lt   -- the fact proven once over an abstract record
+field left-pin* : … RT* N xo l e′ …              -- the seating's own spelling of the row
+```
+Two spellings of a concrete lane record's table meet only by unfolding the lane: heap
+exhausted at 12 GB, both times. Take the fact from a lemma over an abstract record.
+
 ### A module applied to many arguments pays in the dead-code walk
 
 ```agda
@@ -272,6 +295,18 @@ open Seated mergeSeat public                                               -- th
 The cost is `DeadCode.DeadCodeReachable` (`--profile=internal`), billed to no definition,
 so `--profile=definitions` shows only "Miscellaneous". Not the copies' export: dropping
 `public` changed nothing. `--save-metas`: no help. Measured: MergeCorr 687 s → 82 s.
+
+Few arguments do not save a BIG module: an application copies every definition in it,
+nested applications included, so applying a joiner's whole table module to read one name
+exhausted the heap.
+```agda
+module TS = Switching n f s ρ … ad ad*                 -- 13 min, then heap exhausted
+flat-joined switchᶠ = TS.switch-joined
+```
+```agda
+flat-joined switchᶠ = Switching.switch-joined n f s ρ … ad ad*   -- no copy; module 30 s
+```
+Reach a member as `M.x args`; apply `M` only where most of it is used.
 
 ### An unsigned `where` tuple guesses its Σ family
 
