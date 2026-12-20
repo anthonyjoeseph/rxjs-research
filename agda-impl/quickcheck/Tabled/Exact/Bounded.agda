@@ -249,15 +249,16 @@ module BoundedX {A B : Set} (n : ℕ) (fD : A → Den B) (t : EmissionSet A) (ln
   private
     levG = levels-ok (length vals) 0 [] eG (λ m → m) tt
 
-    fine-all : ∀ {j e} → (j , e) ∈ G → Fine j e
-    fine-all = proj₁ levG
+  fine-all : ∀ {j e} → (j , e) ∈ G → Fine j e
+  fine-all = proj₁ levG
 
-    -- Every value's level is listed.
-    found-all : ∀ {j q a} → Nth j q a → Σ (List (Pos × Listed B)) λ ss → (j , q , a , ss) ∈ G
-    found-all N = proj₂ levG z≤n
-      (subst (λ x → _ < x) (sym (+-identityʳ (length vals)))
-        (≤-<-trans (nth-cnt N) (cnt-in (values⁺ (complete exo (nth-val N)))))) N
+  -- Every value's level is listed.
+  found-all : ∀ {j q a} → Nth j q a → Σ (List (Pos × Listed B)) λ ss → (j , q , a , ss) ∈ G
+  found-all N = proj₂ levG z≤n
+    (subst (λ x → _ < x) (sym (+-identityʳ (length vals)))
+      (≤-<-trans (nth-cnt N) (cnt-in (values⁺ (complete exo (nth-val N)))))) N
 
+  private
     sub-of : ∀ {j q a ss s l} → (j , q , a , ss) ∈ G → (s , l) ∈ ss → Sub j q s a × Exact l (After (fD a) s)
     sub-of gm sm = let (N , snd , _) = fine-all gm ; (St , el) = snd sm in (N , St) , exl gm sm el
 
@@ -393,3 +394,20 @@ bounded-exact : ∀ {A B} (k : ℕ) (fD : A → Den B) (t : EmissionSet A) (ln :
 bounded-exact k fD t ln o eo eln e u with bind⁻ {m = BoundedL.levels k ln o (length (values (rows o))) 0 [] (Order.nths (values (rows o)) 0)} e
 ... | (G , eG , refl) = record { sound = sound-b ; complete = complete-b }
   where open BoundedX k fD t ln o eo eln G eG u
+
+-- THE LISTING'S LEVELS: each entry a value of its level with its lane at
+-- every start `Starts` allows and only there, and every value listed.
+LevelsFine : ∀ {A B} (k : ℕ) (fD : A → Den B) (t : EmissionSet A) (ln : A → Pos → Maybe (Listed B))
+  → List (ℕ × Pos × A × List (Pos × Listed B)) → Set
+LevelsFine {A} {B} k fD t ln G =
+    (∀ {j q a ss} → (j , q , a , ss) ∈ G → Tb.Values.Nth t j q a
+      × (∀ {s l} → (s , l) ∈ ss → Tb.Bounded.Starts k fD t j q (Tb.Bounded.Sched k fD t j) s × ln a s ≡ just l)
+      × (∀ {s} → Tb.Bounded.Starts k fD t j q (Tb.Bounded.Sched k fD t j) s → Σ (Listed B) λ l → (s , l) ∈ ss))
+  × (∀ {j q a} → Tb.Values.Nth t j q a → Σ (List (Pos × Listed B)) λ ss → (j , q , a , ss) ∈ G)
+
+bounded-levels : ∀ {A B} (k : ℕ) (fD : A → Den B) (t : EmissionSet A) (ln : A → Pos → Maybe (Listed B)) (o : Listed A)
+  → Exactly o t → (∀ {a s l} → ln a s ≡ just l → Exactly l (After (fD a) s))
+  → ∀ {G} → BoundedL.levels k ln o (length (values (rows o))) 0 [] (Order.nths (values (rows o)) 0) ≡ just G
+  → short (BoundedL.boundedRows k ln o G) ≡ false → LevelsFine k fD t ln G
+bounded-levels k fD t ln o eo eln eG u = fine-all , found-all
+  where open BoundedX k fD t ln o eo eln _ eG u

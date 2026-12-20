@@ -101,12 +101,6 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       P′ = Pd (mergeᶠ (just k))
       Q′ = λ N → listC (3 + N) n (core (mergeᶠ (just k))) (ρ*c N) c₁
 
-      one = ConcatSeat.Seat.one n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
-      recs = ConcatSeat.Seat.recs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
-
-      entriesAt : ∀ N → List (ℕ × Pos × A × List (Pos × Tb.Listed B))
-      entriesAt = ConcatSeat.entriesAt n f s ρ uρ ρι ρ* uρ* env p p* ad ad* k
-
       φ′ = ConcatSeat.Seat.CJ.φ′ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
       Put′ = ConcatSeat.Seat.CJ.Put′ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
       Late′ = ConcatSeat.Seat.CJ.Late′ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k

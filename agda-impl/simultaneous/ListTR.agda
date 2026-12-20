@@ -13,7 +13,7 @@ module simultaneous.ListTR where
 open import Data.Bool using (true; false; T)
 open import Data.Bool.Properties using (T-≡)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; [_]) renaming (map to mapL)
+open import Data.List using (List; []; _∷_; [_]; length) renaming (map to mapL)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.List.Relation.Unary.All using (All)
@@ -33,10 +33,10 @@ open import denotation.EmissionSet using (Ev; out; end; EmissionSet; Den; coldAt
   module Merge; module Switch; module Exhaust; module Bounded; module Values; module Scan)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≼-trans; ≼-or-≻)
 import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (rows; afterL; values)
+open import quickcheck.Tabled using (rows; afterL; values; module BoundedL; module Order)
 open import quickcheck.Tabled.Exact using (map-exact; merge-exact; truncate-exact)
 open import quickcheck.Tabled.Exact.Scan using (scan-exact)
-open import quickcheck.Tabled.Exact.Bounded using (bounded-exact)
+open import quickcheck.Tabled.Exact.Bounded using (bounded-exact; LevelsFine; bounded-levels)
 open import quickcheck.Tabled.Exact.Switch using (switch-exact)
 open import quickcheck.Tabled.Exact.Exhaust using (exhaust-exact)
 open import quickcheck.Tabled.Exact.Base using (Exact; Exactly; sound; complete; bind⁻; lanes-from; lanes-to; afterL-exact;
@@ -170,6 +170,19 @@ bounded-tr K n j f s {ρ} uρ p with listC-ok K n (flatMap (mergeᶠ (just j)) f
     ex : Exact L (Bounded.JoinT j (laneD K n f ρ) (TR (listC K n s ρ p)))
     ex = bounded-exact j (laneD K n f ρ) (TR (listC K n s ρ p)) (afterL (λ a → listC K n (f a) ρ)) o (self-exact eo)
       (afterL-exact {ln = λ a → listC K n (f a) ρ} {D = λ a → enter (laneD K n f ρ a)} (λ el → truncate-exact (self-exact el))) e₁ u
+
+-- The bounded merge's levels, as its listing grows them: each entry a
+-- value with its lane at each start the schedule allows.
+bounded-entries : ∀ {Γ} {X Y : Set} K n j (f : X → Obs Timeline Γ Y) (s : Obs Timeline Γ X) {ρ : All Tb.Listed Γ} → UncutEnv ρ → ∀ p
+  → Σ (Tb.Listed X) λ o → Σ (List (ℕ × Pos × X × List (Pos × Tb.Listed Y))) λ G → listC K n s ρ p ≡ just o
+    × BoundedL.levels j (afterL (λ a → listC K n (f a) ρ)) o (length (values (rows o))) 0 [] (Order.nths (values (rows o)) 0) ≡ just G
+    × LevelsFine j (laneD K n f ρ) (TR (listC K n s ρ p)) (afterL (λ a → listC K n (f a) ρ)) G
+bounded-entries K n j f s {ρ} uρ p with listC-ok K n (flatMap (mergeᶠ (just j)) f s) uρ p
+... | L , eq , u with bind⁻ {m = listC K n s ρ p} eq
+... | o , eo , e₁ with bind⁻ {m = BoundedL.levels j (afterL (λ a → listC K n (f a) ρ)) o (length (values (rows o))) 0 [] (Order.nths (values (rows o)) 0)} e₁
+... | G , eG , refl = o , G , eo , eG ,
+  bounded-levels j (laneD K n f ρ) (TR (listC K n s ρ p)) (afterL (λ a → listC K n (f a) ρ)) o (self-exact eo)
+    (afterL-exact {ln = λ a → listC K n (f a) ρ} {D = λ a → enter (laneD K n f ρ a)} (λ el → truncate-exact (self-exact el))) eG u
 
 ------------------------------------------------------------------------
 -- A finite exact table's values, in order
