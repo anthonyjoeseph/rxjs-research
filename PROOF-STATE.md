@@ -42,11 +42,12 @@ the plain flatMap hangs at those hangs while it runs. A watched pair is
 the environment's (`hangs→`, `hangs←`), cut alike by the lanes' flatMap
 through its `Rest`. Owed: the scan keeps an image's hang exactly while
 the plain flatMap runs before its partner, its own hangs are the lanes'
-flatMap's or such, and its re-emits move no row across either. Untried.
+flatMap's or such, and no boundary of the lanes' flatMap's lies under one
+of its placements. Untried.
 Settled by unfolding the scan's tree, or a hang between the lanes'
 flatMap's end and the scan's `nothing`.
 
-Members: `cb-in`, `cb-unended`, `cb-only`, `cb-moved`, `cb-moved-q`, `cb-putw`.
+Members: `cb-in`, `cb-unended`, `cb-only`, `cb-place-off*`.
 
 #### A HOT'S HANGS ARE ITS IMAGE'S
 
@@ -168,7 +169,7 @@ combined scan, closer and share owe which rows they keep, which they
 move and where. Untried. Settled by
 bodies, or a kept row whose hang the layer drops.
 
-Members: `cb-keeps`, `cz-keeps`, `cz-only`, `sr-bcorr`.
+Members: `cb-keeps`, `cz-keeps`, `cz-only`, `sr-bcorr-env`.
 
 #### THE ONE-CHILD HANGS
 
@@ -187,13 +188,26 @@ the scan emitting nothing but marks besides. Settled by bodies.
 
 Members: `cb-corr`.
 
-#### THE FLATMAP'S ORDER FACTS
+#### THE SCAN'S END
 
-Untried: the whole flatMap's rows carry the order facts, each row a
-source or lane row imaged along its stream's map through the layers.
-Settled by its body.
+The combined scan re-emits every row of the lanes' flatMap under its
+image but the end, imaged at the scan's own end past its branches' ends.
+Untried: that end stands for the lanes' flatMap's — linked, cut alike,
+apart, and ordered against every fair pair as that end is. Settled by
+bodies, or a pair the two ends order differently.
 
-Members: `flatmap-order`.
+Members: `cb-end-moved`, `cb-end-linked`, `cb-end-cuts`, `cb-end-seen`, `cb-end-apart`,
+`cb-end-put`, `cb-end-twin`, `cb-end-mark`, `cb-end-below`, `cb-below-end`,
+`cb-end-fair`, `cb-end-bd`, `cb-watch-x`.
+
+#### THE LAYERS' ROWS
+
+Untried: a row a layer shows at a put is its body's there; puts stay
+off the scan's reads and the share's source connect; the source's pin
+puts are fair as its rows are. Settled by bodies.
+
+Members: `cb-row←`, `cb-put-under`, `cz-row←`, `sr-row←`, `sr-src-row←`,
+`sr-pin-noput`, `sr-src-apart`, `sr-src-below`.
 
 #### THE SWITCH
 

@@ -141,14 +141,13 @@ past-spin s {i} {w} {y} sw wy nl j with where? s y
 ... | inj₂ (inj₁ (suc k , sy)) = ⊥-elim (nl (k , sy))
 ... | inj₂ (inj₂ far) = far j
 
-private
-  -- Past a row of a subtree, and not in it: past all of it.
-  past-sub : ∀ {s w y z} → s ⊑ w → w ≺ y → ¬ s ⊑ y → s ⊑ z → z ≺ y
-  past-sub {s} {w} {y} {z} sw wy ny sz with ≼-or-≻ y z
-  ... | inj₂ zy = zy
-  ... | inj₁ yz with ≼-split {y} {z} yz
-  ...   | inj₁ lt   = ⊥-elim (ny (conv sw (≺→≼ {w} {y} wy) lt sz))
-  ...   | inj₂ refl = ⊥-elim (ny sz)
+-- Past a row of a subtree, and not in it: past all of it.
+past-sub : ∀ {s w y z} → s ⊑ w → w ≺ y → ¬ s ⊑ y → s ⊑ z → z ≺ y
+past-sub {s} {w} {y} {z} sw wy ny sz with ≼-or-≻ y z
+... | inj₂ zy = zy
+... | inj₁ yz with ≼-split {y} {z} yz
+...   | inj₁ lt   = ⊥-elim (ny (conv sw (≺→≼ {w} {y} wy) lt sz))
+...   | inj₂ refl = ⊥-elim (ny sz)
 
 
 ------------------------------------------------------------------------

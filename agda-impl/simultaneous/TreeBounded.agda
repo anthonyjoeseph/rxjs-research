@@ -101,7 +101,7 @@ listEv n o D c N = Proper (enter (capprox (3 + N) n o (den D N)) (c ⊕ [ ix 1 ]
 -- The leaves owed
 
 -- Which hot's.
-env-elim : ∀ {Γ} (β : BdEnv Γ) {N b g} {P : Set} → (∀ {X : Set} (i : X ∈ Γ) → β i N b g → P) → EnvB β N b g → P
+env-elim : ∀ {Γ} (β : BdEnv Γ) {N b g} {ℓ} {P : Set ℓ} → (∀ {X : Set} (i : X ∈ Γ) → β i N b g → P) → EnvB β N b g → P
 env-elim {[]}    β k ()
 env-elim {_ ∷ Γ} β k (inj₁ x) = k (here refl) x
 env-elim {_ ∷ Γ} β k (inj₂ y) = env-elim (λ {X} i → β {X} (there i)) (λ i → k (there i)) y
