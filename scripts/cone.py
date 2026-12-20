@@ -124,6 +124,54 @@ def main():
                         r[h] = None
                         changed = True
 
+    # Record fields by record name: `R.f` with `f` a field of record `R` is a
+    # projection, not a use of a top-level `f`.
+    rec_fields = defaultdict(set)
+    rec_re = re.compile(r"^(\s*)record\s+(\S+)")
+    for rel in files:
+        lines = corpus[rel][0].split("\n") if corpus[rel][0] else []
+        cur, ind, infield = None, 0, False
+        for line in lines:
+            m = rec_re.match(line)
+            if m:
+                cur, ind, infield = m.group(2), len(m.group(1)), False
+                continue
+            if cur is None or not line.strip():
+                continue
+            lind = len(line) - len(line.lstrip())
+            if lind <= ind:
+                cur = None
+                continue
+            if line.strip() == "field" or line.strip().startswith("field "):
+                infield = True
+                rest = line.strip()[len("field"):].strip()
+                if rest and ":" in rest:
+                    for nm in rest.split(":")[0].split():
+                        rec_fields[cur].add(nm)
+                continue
+            if infield and ":" in line:
+                head = line.split(":")[0].split()
+                if head and not line.strip().startswith("→") and not line.strip().startswith("-"):
+                    for nm in head:
+                        rec_fields[cur].add(nm)
+
+    # Modules declared in each file: `M.n` with `M` one of the file's own
+    # modules and `n` defined in the file is that file's `n` alone.
+    local_mods = defaultdict(set)
+    mod_re = re.compile(r"^\s*module\s+([^\s=(]+)")
+    for rel in files:
+        for line in (corpus[rel][0] or "").split("\n"):
+            m = mod_re.match(line)
+            if m:
+                local_mods[rel].add(m.group(1))
+
+    def qualifier(text, idx):
+        j = idx - 1
+        k = j
+        while k > 0 and not cw.is_boundary(text[k - 1]) and text[k - 1] != ".":
+            k -= 1
+        return text[k:j]
+
     def is_postulate(n, f):
         return n in pnames and psites[n][0] == f
 
@@ -156,7 +204,13 @@ def main():
                             o = cw.owner_of(by_file, rel, ln)
                             if o is not None and o != n:
                                 qualified = before == "."
-                                for g in targets:
+                                if qualified and n in rec_fields.get(qualifier(text, idx), ()):
+                                    idx = text.find(term, idx + 1)
+                                    continue
+                                tg = targets
+                                if qualified and rel in targets and qualifier(text, idx) in local_mods[rel]:
+                                    tg = [rel]
+                                for g in tg:
                                     names = vis[g]
                                     if g == rel or names is None or qualified or n in names:
                                         edges[(o, rel)].add((n, g))
