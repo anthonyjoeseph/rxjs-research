@@ -25,15 +25,16 @@ open import Data.Nat.Properties using (≤-refl; n≤1+n; ≤-trans; <⇒≱; <-
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
-open import Data.Empty using (⊥-elim)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
+open import Data.Empty using (⊥; ⊥-elim)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong)
+open import Data.List.Properties using (++-assoc; ++-identityʳ; map-++)
 
 open import denotation.Position using (Pos; ix; _⊕_; _≟ᵖ_)
 open import Relation.Nullary using (yes; no)
 open import denotation.EmissionSet using (EmissionSet; Den; _≺_; _≼_; out; skip; end; pin; module Bounded)
 open import denotation.Laws.Modulus using (≺-trans; ≼-≺-≺; ≼-or-≻; ≼-split)
-open import quickcheck.Tabled using (Row; Listed; concatMap; mapM; values; rows; module BoundedL; module Order)
-open import quickcheck.Tabled.Exact.Base using (bind⁻; cm⁻; cm⁺)
+open import quickcheck.Tabled using (Row; Listed; mapM; values; rows; module BoundedL; module Order)
+open import quickcheck.Tabled.Exact.Base using (bind⁻)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TableFlat using (module TabRows)
 open TabRows using (endIn; endsAt)
@@ -64,11 +65,15 @@ split (y ∷ xs) (there m) with split xs m
 ... | pre , post , refl = y ∷ pre , post , refl
 
 -- A member of an optional singleton.
-maybe-∈ : ∀ {ℓ} {X : Set} {Y : Set ℓ} {g : X → Y} (m : Maybe X) {y} → y ∈ maybe′ (λ x → g x ∷ []) [] m
+maybe-∈ : ∀ {ℓ ℓ′} {X : Set ℓ′} {Y : Set ℓ} {g : X → Y} (m : Maybe X) {y} → y ∈ maybe′ (λ x → g x ∷ []) [] m
         → Σ X λ x → m ≡ just x × y ≡ g x
 maybe-∈ (just x) (here refl) = x , refl , refl
 maybe-∈ (just x) (there ())
 maybe-∈ nothing  ()
+
+-- Nothing is not something.
+no-just : ∀ {ℓ} {X : Set ℓ} {x : X} → nothing ≡ just x → ⊥
+no-just ()
 
 -- An end among some rows is found.
 mutual
@@ -169,9 +174,24 @@ module Recs {A L : Set} {ℓ} {Rec : Set ℓ} (one : Pos → A → List Rec → 
   Entry : Set
   Entry = ℕ × Pos × A × List (Pos × L)
 
+  -- Some lists' records, one after another.
+  cmap : ∀ {X : Set} → (X → List Rec) → List X → List Rec
+  cmap g []       = []
+  cmap g (x ∷ xs) = g x ++ cmap g xs
+
+  cm⁺ : ∀ {X : Set} {g : X → List Rec} {xs x y} → x ∈ xs → y ∈ g x → y ∈ cmap g xs
+  cm⁺ {xs = x ∷ xs} (here refl) h = ∈-++⁺ˡ h
+  cm⁺ {g = g} {xs = x ∷ xs} (there m) h = ∈-++⁺ʳ (g x) (cm⁺ {g = g} m h)
+
+  cm⁻ : ∀ {X : Set} {g : X → List Rec} {xs y} → y ∈ cmap g xs → Σ X λ x → x ∈ xs × y ∈ g x
+  cm⁻ {g = g} {xs = x ∷ xs} m with ∈-++⁻ (g x) m
+  ... | inj₁ h = x , here refl , h
+  ... | inj₂ h with cm⁻ {g = g} {xs = xs} h
+  ...   | x′ , m′ , h′ = x′ , there m′ , h′
+
   -- An entry's records, against those before it.
   new : List Rec → Entry → List Rec
-  new acc (_ , q , a , ss) = concatMap (one q a acc) ss
+  new acc (_ , q , a , ss) = cmap (one q a acc) ss
 
   recs : List Entry → List Rec → List Rec
   recs []       acc = acc
@@ -194,7 +214,7 @@ module Recs {A L : Set} {ℓ} {Rec : Set ℓ} (one : Pos → A → List Rec → 
   -- An entry's record, built at its place, is among the records.
   one-∈ : ∀ pre {post j q a ss acc sl R} → sl ∈ ss → R ∈ one q a (recs pre acc) sl → R ∈ recs (pre ++ (j , q , a , ss) ∷ post) acc
   one-∈ pre {post} {j} {q} {a} {ss} {acc} m h rewrite recs-++ pre {(j , q , a , ss) ∷ post} {acc} =
-    recs-⊇ post (∈-++⁺ʳ (recs pre acc) (cm⁺ {f = one q a (recs pre acc)} {xs = ss} m h))
+    recs-⊇ post (∈-++⁺ʳ (recs pre acc) (cm⁺ {g = one q a (recs pre acc)} {xs = ss} m h))
 
   -- A tagged record is one its value's entry built, at its place.
   Built : List Entry → List Rec → Pos → Rec → Set ℓ
@@ -204,11 +224,25 @@ module Recs {A L : Set} {ℓ} {Rec : Set ℓ} (one : Pos → A → List Rec → 
   recsT-⁻ : ∀ es {acc q R} → (q , R) ∈ recsT es acc → Built es acc q R
   recsT-⁻ ((j , q , a , ss) ∷ es) {acc} m with ∈-++⁻ (mapL (q ,_) (new acc (j , q , a , ss))) m
   ... | inj₁ h with ∈-map⁻ (q ,_) h
-  ...   | R , hR , refl with cm⁻ {f = one q a acc} {xs = ss} hR
+  ...   | R , hR , refl with cm⁻ {g = one q a acc} {xs = ss} hR
   ...     | sl , sm , h′ = [] , j , a , ss , es , refl , sl , sm , h′
   recsT-⁻ ((j , q , a , ss) ∷ es) {acc} m | inj₂ h with recsT-⁻ es h
   ... | pre , j′ , a′ , ss′ , post , refl , sl , sm , h′ = (j , q , a , ss) ∷ pre , j′ , a′ , ss′ , post , refl , sl , sm , h′
 
   recsT-⁺ : ∀ pre {post j q a ss acc sl R} → sl ∈ ss → R ∈ one q a (recs pre acc) sl → (q , R) ∈ recsT (pre ++ (j , q , a , ss) ∷ post) acc
-  recsT-⁺ [] {q = q} {a} {ss} {acc} m h = ∈-++⁺ˡ (∈-map⁺ (q ,_) (cm⁺ {f = one q a acc} {xs = ss} m h))
+  recsT-⁺ [] {q = q} {a} {ss} {acc} m h = ∈-++⁺ˡ (∈-map⁺ (q ,_) (cm⁺ {g = one q a acc} {xs = ss} m h))
   recsT-⁺ ((j′ , q′ , a′ , ss′) ∷ pre) {acc = acc} m h = ∈-++⁺ʳ (mapL (q′ ,_) (new acc (j′ , q′ , a′ , ss′))) (recsT-⁺ pre m h)
+
+  untag : ∀ (q : Pos) (xs : List Rec) → mapL proj₂ (mapL (q ,_) xs) ≡ xs
+  untag q []       = refl
+  untag q (x ∷ xs) = cong (x ∷_) (untag q xs)
+
+  -- The records, untagged: those before, then the tagged ones.
+  recs-T : ∀ es acc → recs es acc ≡ acc ++ mapL proj₂ (recsT es acc)
+  recs-T []                     acc = sym (++-identityʳ acc)
+  recs-T ((j , q , a , ss) ∷ es) acc =
+    trans (recs-T es (acc ++ nw))
+      (trans (++-assoc acc nw (mapL proj₂ (recsT es (acc ++ nw))))
+        (cong (acc ++_) (trans (cong (_++ mapL proj₂ (recsT es (acc ++ nw))) (sym (untag q nw)))
+                               (sym (map-++ proj₂ (mapL (q ,_) nw) (recsT es (acc ++ nw)))))))
+    where nw = new acc (j , q , a , ss)

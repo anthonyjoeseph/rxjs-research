@@ -146,6 +146,17 @@ h N y = dec (done*? N l) (λ d → …) (λ nd → …)         -- split the joi
 ```
 Measured: one module past 10 min at 13 GB → 30 s, no other change.
 
+A small helper is not enough when its OWN patterns name the big term:
+```agda
+h (just (valAt q′ a′ r)) hq … (here refl) with hq refl    -- R := valRec …: heap exhausted
+k P with bounded-entries …                                 -- a with-built package, whnf'd
+```
+```agda
+h (just v) hq … (here eq) = trans (cong LaneRec.st eq) … , … (ValAt.row v) …   -- project, never match
+k′ (o , G , _ , eG , _) = …        -- a helper takes the package; its listing stays a variable
+```
+Measured: each heap exhausted at 6 GB → the module in 36 s.
+
 ### A deep `with` charges every term in its branches
 
 ```agda
