@@ -14,8 +14,8 @@
 -- up to a row's image putting the outer and the lanes read in agreement.
 module simultaneous.TableJoin where
 
-open import Data.Bool using (T)
-open import Data.List using (List)
+open import Data.Bool using (T; true)
+open import Data.List using (List; _∷_)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)
@@ -24,11 +24,14 @@ open import Data.Maybe using (just; nothing)
 import Data.Maybe as M
 open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (_×_)
+open import Data.Sum using (_⊎_)
+open import Data.Unit using (⊤)
+open import Relation.Binary.PropositionalEquality using (_≡_)
 
 open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_; inside)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Unpinned; pin; _≼_; skip)
+open import denotation.EmissionSet using (Unpinned; pin; _≼_; _≺_; skip)
 open import denotation.Laws.Worlds using (_⊑_)
 open import simultaneous.HorizonJoin using (module JoinBd)
 open import simultaneous.LaneCorr using (module LaneCorr)
@@ -40,7 +43,8 @@ open import simultaneous.TableCorr using (OkAt; Rel; Corr; Stable; across-of; st
 open import simultaneous.TableKit using (TR; Got) renaming (M to Matches)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import simultaneous.TableEnv using (Ren; got-ok; pin-ok; after-ok; pin-after-ok; LinkedOn; lv-of; Aligned; EnvR; maps; lw; lw*;
-  den; Admits; SameBd; same-bd; RestAt)
+  den; Admits; SameBd; same-bd; RestAt; Maps; Linked; AlignedAt; Alike; relMap; Lvl; Fair; Order; Ahead; Twin; EnvCut; BdFair; shownᵇ; _⊕ˡ_)
+  renaming (Parts to PartsAt)
 open JoinBd using (outerB; laneB; laneH)
 
 
@@ -160,8 +164,8 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       -- THE BOUNDED MERGE'S ORDER FACTS: the generic seated joiner's,
       -- each named in full (a module application here exhausts the heap),
-      -- over its pieces named once (named per field, the record is over
-      -- the time budget).
+      -- over its pieces named once; each field typed on its own, or the
+      -- record is over the time budget.
       ccS = ConcatSeat.Seat.ccSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
       ccJ′ = ConcatSeat.Seat.ccJ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
       ccO = ConcatSeat.Seat.ccOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
@@ -169,20 +173,65 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       ccG = ConcatPair.Pair.hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
       ccR = ConcatRest.Rest.rests n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
 
+      Ψ : Maps Γ
+      Ψ = maps env
+
+      cc-linked : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P′ N) k e → Unpinned e → ¬ Late′ N k → Linked k (φ′ N k)
+      cc-linked = JoinGenRest.GenRest.Ordered.j-linked n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
+
+      cc-cuts : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P′ N) k e → T (shownᵇ e) → AlignedAt Ψ ρ N k (φ′ N k)
+      cc-cuts = JoinGenRest.GenRest.Ordered.j-cuts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
+
+      cc-seen : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt Ψ ρ N q q* → Lvl true q q* p p* → q ≺ p → Alike (relMap cc-rel N) (TR (P′ N)) q q*
+      cc-seen = JoinGenRest.GenRest.Ordered.j-seen n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
+
+      cc-bcorr-env : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (jbd (mergeᶠ (just k)) N) (jbd* (mergeᶠ (just k)) N)
+                     (λ z z* → EnvCut Ψ ρ N z z* × BdFair Ψ ρ N p p* (TR (P′ N)) (φ′ N) (Late′ N) z z*)
+      cc-bcorr-env = JoinGenRest.GenRest.Ordered.j-bcorr-env n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
+
+      cc-apart : ∀ N ⦃ _ : OkAt Sp N ⦄ {k k′ e e′} → TR (P′ N) k e → TR (P′ N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′ → ¬ k ≡ k′
+                 → ¬ φ′ N k ⊑ φ′ N k′
+      cc-apart = JoinGenRest.GenRest.Ordered.j-apart n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
+
+      cc-put-apart : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e l k′ e′} → TR (P′ N) k e → Put′ N k l → TR (P′ N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′
+                     → ¬ l ⊑ φ′ N k′ ⊎ l ≡ φ′ N k′
+      cc-put-apart = JoinGenRest.GenRest.Ordered.j-put-apart n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
+
+      cc-twin : ∀ N ⦃ _ : OkAt Sp N ⦄ {b u u*} → Fair Ψ ρ N p p* b u u* → ∀ {k e} → TR (P′ N) k e → Unpinned e → ¬ Late′ N k → Order b u u* k (φ′ N k)
+      cc-twin = JoinGenRest.GenRest.Ordered.j-twin n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
+
+      cc-put-ahead : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair Ψ ρ N p p* true u u* → ∀ {k e l} → TR (P′ N) k e → Put′ N k l → Ahead k l u u*
+      cc-put-ahead = JoinGenRest.GenRest.Ordered.j-put-ahead n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
+
+      cc-pin-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair Ψ ρ N p p* true u u* → ∀ {k r l p′} → TR (P′ N) k (pin r) → Put′ N k l → TR (Q′ N) l (pin p′)
+                    → u* ≺ p′ → u ≺ r
+      cc-pin-fair = JoinGenRest.GenRest.Ordered.j-pin-fair n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
+
+      cc-fair-below : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e l ls l* ls*} → TR (P′ N) y e → T (shownᵇ e) → ¬ Late′ N y
+                      → PartsAt Ψ ρ cc-rel N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) (λ k → ¬ k ≡ y)
+      cc-fair-below = JoinGenRest.GenRest.Ordered.j-fair-below n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
+
+      cc-fair-apart : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → Fair Ψ ρ N p p* true w w* → PartsAt Ψ ρ cc-rel N w w* (λ _ → ⊤)
+      cc-fair-apart = JoinGenRest.GenRest.Ordered.j-fair-apart n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
+
+      cc-fair-mark : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e u u* w w*} → TR (P′ N) y e → T (shownᵇ e) → ¬ Late′ N y → y ⊑ u → φ′ N y ⊑ u*
+                     → Linked u u* → Twin u u* w w* → Fair Ψ ρ N w w* true u u*
+      cc-fair-mark = JoinGenRest.GenRest.Ordered.j-fair-mark n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
+
       cc-order : RestAt (maps env) ρ p p* cc-rel
       cc-order = record
-        { linked = JoinGenRest.GenRest.Ordered.j-linked n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
-        ; cuts = JoinGenRest.GenRest.Ordered.j-cuts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
-        ; seen = JoinGenRest.GenRest.Ordered.j-seen n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
-        ; bcorr-env = JoinGenRest.GenRest.Ordered.j-bcorr-env n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
-        ; apart = JoinGenRest.GenRest.Ordered.j-apart n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
-        ; put-apart = JoinGenRest.GenRest.Ordered.j-put-apart n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
-        ; twin = JoinGenRest.GenRest.Ordered.j-twin n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
-        ; put-ahead = JoinGenRest.GenRest.Ordered.j-put-ahead n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
-        ; pin-fair = JoinGenRest.GenRest.Ordered.j-pin-fair n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
-        ; fair-below = JoinGenRest.GenRest.Ordered.j-fair-below n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
-        ; fair-apart = JoinGenRest.GenRest.Ordered.j-fair-apart n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
-        ; fair-mark = JoinGenRest.GenRest.Ordered.j-fair-mark n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
+        { linked = cc-linked
+        ; cuts = cc-cuts
+        ; seen = cc-seen
+        ; bcorr-env = cc-bcorr-env
+        ; apart = cc-apart
+        ; put-apart = cc-put-apart
+        ; twin = cc-twin
+        ; put-ahead = cc-put-ahead
+        ; pin-fair = cc-pin-fair
+        ; fair-below = cc-fair-below
+        ; fair-apart = cc-fair-apart
+        ; fair-mark = cc-fair-mark
         }
 
   -- EACH JOINER'S CORE WITH ITS ORDER FACTS: the three whose lanes run
