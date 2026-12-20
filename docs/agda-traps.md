@@ -316,7 +316,9 @@ flat-joined switchᶠ = TS.switch-joined
 ```agda
 flat-joined switchᶠ = Switching.switch-joined n f s ρ … ad ad*   -- no copy; module 30 s
 ```
-Reach a member as `M.x args`; apply `M` only where most of it is used.
+Reach a member as `M.x args`; apply `M` only where most of it is used. The cost adds up
+per applied module: a sixty-line leaves module applying four seated-joiner modules
+exhausted the heap; reaching every name in full, it checks in 30 s.
 
 ### An unsigned `where` tuple guesses its Σ family
 
