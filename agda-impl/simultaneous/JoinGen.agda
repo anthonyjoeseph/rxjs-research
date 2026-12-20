@@ -9,7 +9,7 @@
 -- lane's subscription (`SeatOrd.lanes-hang`): every row but an end the
 -- lane is seated under, whose hand-off is fair to the lane
 -- (`Hold.hand-fair`); or, the other lane seated under this one's end, as
--- that lane's rows are cut by this one's pairs (`Hold.queued-row`).  A
+-- that lane's rows are cut by this one's pairs (`Pairs.queued-row`).  A
 -- source row is fair to a lane unless the lane's subscription lies under
 -- it, when it is a value cut as its guard (`Hold.mark-fair`).
 
@@ -48,7 +48,7 @@ open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev; off*-mark)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB; PA; module SubX)
 open import simultaneous.TableEnv using (LinkedOn; Ren; Aligned; EnvR; maps; lw; lw*; Admits; dbd; SameBd; Out; wk; _⊕ˡ_; RestAt; Order;
-  twin-sym; ord-ext; ⊑-⊕ˡ; EnvCut; BdFair; Fair; shownᵇ; Twin)
+  twin-sym; ord-ext; ⊑-⊕ˡ; EnvCut; BdFair; Fair; shownᵇ; Twin; fair-ord)
 open import simultaneous.MergeCorr using (dec; skip-out)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.MergeOrd using (module MergeOrd)
@@ -126,8 +126,7 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- WHAT THE SEATING OWES ITS PAIRS: its lanes' boundaries their
     -- records', apart from the join's rows; an outer pair fair to every
     -- lane; a value a lane's subscription lies under, and an end it is
-    -- seated under, fair to the lane through their guards; and a lane
-    -- seated under another's end cut by the other's pairs.
+    -- seated under, fair to the lane through their guards.
     record Hold : Set₁ where
       field
         BdL BdL* : ℕ → Pos → A → Pos → Tag → Set
@@ -151,13 +150,6 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                   → SFair N xo true (b ⊕ [ ix 0 ]) (val* N b ⊕ [ ix 0 ])
         hand-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ c} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → RT N xo′ c end → Hand N c → c ⊑ RS N xo
                   → SFair N xo true (c ⊕ [ ix 0 ]) (φ′ N (c ⊕ [ ix 0 ]))
-        queued-row : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ z z*} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → Under N xo′ xo
-                   → Mark (BdL N q a) z → Mark (BdL* N (val* N q) a) z* → LOrd N xo z z* → OwnBtw N xo z z* → OwnBtw N xo′ z z*
-        queued-put : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ z z*} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → Under N xo′ xo
-                   → Mark (BdL N q a) z → Mark (BdL* N (val* N q) a) z* → LOrd N xo z z* → OwnBtw N xo z z*
-                   → ∀ {k e l} → RT N xo′ k e → Put′ N k l → (k ≺ z → l ≺ z*) × (l ≺ z* → k ≺ z)
-        queued-off : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ z z* k e l} (xo′ : oM N q′ (out a′)) (xo : oM N q (out a)) → Under N xo xo′
-                   → Mark (BdL* N (val* N q′) a′) z* → LOrd N xo′ z z* → RT N xo k e → RS N xo ≺ k → Put′ N k l → ¬ φ′ N k ⊑ z*
 
     -- A lane's row, read at another proof of its value.
     lane-move : ∀ N {q a a′ k e} (xo′ : oM N q (out a′)) → a ≡ a′ → Lane N q a k e → RT N xo′ k e × RS N xo′ ≺ k
@@ -180,11 +172,37 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       OX : ℕ → Pos → Pos → Set₁
       OX N z z* = OFair N z z* × EnvCut (maps env) ρ N z z* × BdFair (maps env) ρ N p sp* (oM N) (RO.φ N) (RO.Late N) z z*
 
+      -- A pair fair to whatever lies under a lane's rows.
+      RowFair : ∀ N {q a} → oM N q (out a) → Pos → Pos → Set₁
+      RowFair N xo z z* = ∀ {y e l ls l* ls*} → TR (LaneRec.tab (RC N xo)) y e → T (shownᵇ e) → ¬ Rel.Late (Out.rel (LaneRec.lane (RC N xo))) N y
+                        → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (Rel.φ (Out.rel (LaneRec.lane (RC N xo))) N y ⊕ˡ (l* ∷ ls*)) true z z*
+
       LX : ∀ N {q a} → oM N q (out a) → Pos → Pos → Set₁
-      LX N xo z z* = LOrd N xo z z* × OwnBtw N xo z z* × EnvCut (maps env) ρ N z z*
-                   × (∀ {y e l ls l* ls*} → TR (LaneRec.tab (RC N xo)) y e → T (shownᵇ e) → ¬ Rel.Late (Out.rel (LaneRec.lane (RC N xo))) N y
-                      → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (Rel.φ (Out.rel (LaneRec.lane (RC N xo))) N y ⊕ˡ (l* ∷ ls*)) true z z*)
+      LX N xo z z* = LOrd N xo z z* × OwnBtw N xo z z* × EnvCut (maps env) ρ N z z* × RowFair N xo z z*
                    × (∀ {w w*} → SFair N xo true w w* → Fair (maps env) ρ N w w* true z z*)
+
+      -- A LANE QUEUED UNDER ANOTHER'S END subscribes under the end on both
+      -- sides, so a pair fair to what lies under the other's rows is fair
+      -- to it, and its rows to the pair.
+      queued-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ z z*} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → Under N xo′ xo
+                  → RowFair N xo z z* → LParts N xo′ z z* (λ _ → ⊤)
+      queued-fair N {z = z} {z*} xo xo′ (c , tc , _ , (ls , e) , (l* , ls* , e*)) rf =
+        RestAt.fair-apart (Out.rest (LaneRec.lane (RC N xo′))) N ⦃ rc-ok N xo′ ⦄
+          (subst₂ (λ w w* → Fair (maps env) ρ N w w* true z z*) (sym e) (sym e*)
+            (rf {l = ix 1} {ls = ls} {l* = l*} {ls* = ls*} tc tt (nl-ev (Rel.corr (Out.rel (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄) tc (λ ()))))
+
+      queued-row : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ z z*} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → Under N xo′ xo
+                 → RowFair N xo z z* → OwnBtw N xo′ z z*
+      queued-row N xo xo′ U rf y ly un nl = twin⇔ (fair-ord (lp-lrow N xo′ (queued-fair N xo xo′ U (λ {y₀} {e₀} {l₀} {ls₀} {l*₀} {ls*₀} → rf {y₀} {e₀} {l₀} {ls₀} {l*₀} {ls*₀})) y ly un (lane-nl xo′ y ly nl) tt))
+
+      queued-put : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ z z*} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → Under N xo′ xo
+                 → RowFair N xo z z* → ∀ {k e l} → RT N xo′ k e → RS N xo′ ≺ k → Put′ N k l → (k ≺ z → l ≺ z*) × (l ≺ z* → k ≺ z)
+      queued-put N xo xo′ U rf y ly pl = Equivalence.to O , Equivalence.from O
+        where O = proj₁ (fair-ord (lp-put N xo′ (queued-fair N xo xo′ U (λ {y₀} {e₀} {l₀} {ls₀} {l*₀} {ls*₀} → rf {y₀} {e₀} {l₀} {ls₀} {l*₀} {ls*₀})) y ly pl tt))
+
+      queued-off : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ z z* k e} (xo′ : oM N q′ (out a′)) (xo : oM N q (out a)) → Under N xo xo′
+                 → RowFair N xo′ z z* → RT N xo k e → RS N xo ≺ k → Unpinned e → ¬ Late′ N k → ¬ φ′ N k ⊑ z*
+      queued-off N xo′ xo U rf y ly un nl = ord-off {true} (fair-ord (lp-lrow N xo (queued-fair N xo′ xo U (λ {y₀} {e₀} {l₀} {ls₀} {l*₀} {ls*₀} → rf {y₀} {e₀} {l₀} {ls₀} {l*₀} {ls*₀})) y ly un (lane-nl xo y ly nl) tt))
 
       ----------------------------------------------------------------------
       -- THE OUTER: the source's pairs, at the tree's boundaries on both
@@ -493,7 +511,7 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       lane-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a a* z z*} (xo : oM N q (out a)) → oM* N (φo N q) (out a*) → Mark (BdL N q a) z → Mark (BdL* N (φo N q) a*) z*
                 → JP.IL.Between N q a (φo N q) a* z z* → LX N xo z z*
                 → ∀ {q′ a′} → oM N q′ (out a′) → ¬ q′ ≡ q → Btw (Own (Lane N q′ a′) (Late′ N)) (φ′ N) z z*
-      lane-lane N {z = z} {z*} xo x* mz mz* _ (xl , ob , _) xo′ ne {k} (e′ , yl′ , un′ , nl′) = hang (SO.lanes-hang N xo xo′ ne)
+      lane-lane N {z = z} {z*} xo x* mz mz* _ (xl , ob , _ , rf , _) xo′ ne {k} (e′ , yl′ , un′ , nl′) = hang (SO.lanes-hang N xo xo′ ne)
         where
           y′ = proj₁ (lane→ N xo′ yl′)
           ly′ = proj₂ (lane→ N xo′ yl′)
@@ -503,29 +521,29 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           kept (inj₂ hd) _ = held-ord N xo xo′ (proj₁ xl) hd
           hang : LParts N xo′ (RS N xo) (laneX (RS* N xo)) (LKeep N xo xo′) ⊎ Under N xo′ xo → (k ≺ z → φ′ N k ≺ z*) × (φ′ N k ≺ z* → k ≺ z)
           hang (inj₁ L) = kept (kept-or-held N xo xo′ y′) L
-          hang (inj₂ U) = queued-row N xo xo′ U mz (mark*-val N xo x* mz*) xl ob y′ ly′ un′ nl′
+          hang (inj₂ U) = queued-row N xo xo′ U (λ {y₀} {e₀} {l₀} {ls₀} {l*₀} {ls*₀} → rf {y₀} {e₀} {l₀} {ls₀} {l*₀} {ls*₀}) y′ ly′ un′ nl′
 
       lane-lane-put : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a a* z z*} (xo : oM N q (out a)) → oM* N (φo N q) (out a*) → Mark (BdL N q a) z → Mark (BdL* N (φo N q) a*) z*
                     → JP.IL.PutBefore N q a (φo N q) a* z z* → LX N xo z z*
                     → ∀ {q′ a′} → oM N q′ (out a′) → ¬ q′ ≡ q → PB (OwnPut (Lane N q′ a′) (Put′ N)) z z*
-      lane-lane-put N {z = z} {z*} xo x* mz mz* _ (xl , ob , _) xo′ ne {k} {l} ((e′ , yl′) , pl) lt = hang (SO.lanes-hang N xo xo′ ne)
+      lane-lane-put N {z = z} {z*} xo x* mz mz* _ (xl , ob , _ , rf , _) xo′ ne {k} {l} ((e′ , yl′) , pl) lt = hang (SO.lanes-hang N xo xo′ ne)
         where
           y′ = proj₁ (lane→ N xo′ yl′)
           ly′ = proj₂ (lane→ N xo′ yl′)
           hang : LParts N xo′ (RS N xo) (laneX (RS* N xo)) (LKeep N xo xo′) ⊎ Under N xo′ xo → l ≺ z*
           hang (inj₁ L) = Equivalence.to (proj₁ (proj₁ xl (lp-put N xo′ L y′ ly′ pl (kept-put N xo xo′ y′ ly′ pl)))) lt
-          hang (inj₂ U) = proj₁ (queued-put N xo xo′ U mz (mark*-val N xo x* mz*) xl ob y′ pl) lt
+          hang (inj₂ U) = proj₁ (queued-put N xo xo′ U (λ {y₀} {e₀} {l₀} {ls₀} {l*₀} {ls*₀} → rf {y₀} {e₀} {l₀} {ls₀} {l*₀} {ls*₀}) y′ ly′ pl) lt
 
       lane-lane-put← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a a* z z*} (xo : oM N q (out a)) → oM* N (φo N q) (out a*) → Mark (BdL N q a) z → Mark (BdL* N (φo N q) a*) z*
                      → JP.IL.PutAfter N q a (φo N q) a* z z* → LX N xo z z*
                      → ∀ {q′ a′} → oM N q′ (out a′) → ¬ q′ ≡ q → PA (OwnPut (Lane N q′ a′) (Put′ N)) z z*
-      lane-lane-put← N {z = z} {z*} xo x* mz mz* _ (xl , ob , _) xo′ ne {k} {l} ((e′ , yl′) , pl) lt = hang (SO.lanes-hang N xo xo′ ne)
+      lane-lane-put← N {z = z} {z*} xo x* mz mz* _ (xl , ob , _ , rf , _) xo′ ne {k} {l} ((e′ , yl′) , pl) lt = hang (SO.lanes-hang N xo xo′ ne)
         where
           y′ = proj₁ (lane→ N xo′ yl′)
           ly′ = proj₂ (lane→ N xo′ yl′)
           hang : LParts N xo′ (RS N xo) (laneX (RS* N xo)) (LKeep N xo xo′) ⊎ Under N xo′ xo → k ≺ z
           hang (inj₁ L) = Equivalence.from (proj₁ (proj₁ xl (lp-put N xo′ L y′ ly′ pl (kept-put N xo xo′ y′ ly′ pl)))) lt
-          hang (inj₂ U) = proj₂ (queued-put N xo xo′ U mz (mark*-val N xo x* mz*) xl ob y′ pl) lt
+          hang (inj₂ U) = proj₂ (queued-put N xo xo′ U (λ {y₀} {e₀} {l₀} {ls₀} {l*₀} {ls*₀} → rf {y₀} {e₀} {l₀} {ls₀} {l*₀} {ls*₀}) y′ ly′ pl) lt
 
       ----------------------------------------------------------------------
       -- THE JOIN'S PUT ROWS, SPLIT BY PART: a source skip, a lane's row,
@@ -626,13 +644,13 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         -- an outer row's is the source's, below it; past that, a
         -- boundary's partner pair is ordered apart from every pair fair
         -- to its lane, which another lane's rows are unless that lane is
-        -- queued under the lane's end (`Hold.queued-off`), and a lane's
+        -- queued under the lane's end (`Pairs.queued-off`), and a lane's
         -- own pair keeps its rows' images off its mark (`LOrd`).
         put-off* : ∀ {N y l b g} ⦃ _ : OkAt Sp N ⦄ → TR (Pd op N) y skip → ¬ Late′ N y → Put′ N y l → jbd* op N b g → ¬ φ′ N y ⊑ b
         put-off* {N} {y} {b = b₀′} {g₀} x nl pl b₀ = po-go (part (j→ x))
           where
             po-lane-pair : ∀ {q* a* b g} → oM* N q* (out a*) → BdL* N q* a* b g
-                      → (∀ {q a} (xo : oM N q (out a)) → Mark (BdL* N (val* N q) a) b → ∀ {b′} → LOrd N xo b′ b → ⊥) → ⊥
+                      → (∀ {q a} (xo : oM N q (out a)) → Mark (BdL* N (val* N q) a) b → ∀ {b′} → LX N xo b′ b → ⊥) → ⊥
             po-lane-pair {q*} {a*} {b} {g} x* bl k = po-pick (g-val← N x*)
               where
                 po-pick : (Σ Pos λ q → Σ A λ a → oM N q (out a) × q* ≡ φo N q) → ⊥
@@ -642,7 +660,7 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                     bl′ = subst (λ v → BdL* N v a* b g) e bl
                     from-lx : (Σ Pos λ b′ → Σ Tag λ g′ → BdL N q a b′ g′ × JP.IL.Between N q a (φo N q) a* b′ b
                                 × JP.IL.PutBefore N q a (φo N q) a* b′ b × LX N xo b′ b × JP.IL.TagFromX N q a (φo N q) a* (LX N xo) g′ g) → ⊥
-                    from-lx (_ , _ , _ , _ , _ , lx , _) = k xo (mark*-val N xo x*′ (mark bl′)) (proj₁ lx)
+                    from-lx (_ , _ , _ , _ , _ , lx , _) = k xo (mark*-val N xo x*′ (mark bl′)) lx
 
             po-outer : ∀ {e₀ b g} → oM N y e₀ → (∀ {a} → ¬ e₀ ≡ out a) → Unpinned e₀ → JP.JBd* N b g → ¬ φ′ N y ⊑ b
             po-outer {e₀} {b} {g} x₀ ne u₀ bd h = po-on bd
@@ -655,7 +673,7 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                 po-nb xo bu = ne (proj₂ (SO.root-out N xo x₀ bu))
                 po-lane : ∀ {q* a*} → oM* N q* (out a*) → BdL* N q* a* b g → ⊥
                 po-lane x* bl = po-lane-pair x* bl λ xo _ lo →
-                  ord-off {true} (proj₁ lo (proj₁ (SO.src-fair N xo) [] (proj₁ zs) x₀ u₀ nlo (po-nb xo))) (subst (_⊑ b) φ≡ h)
+                  ord-off {true} (proj₁ (proj₁ lo) (proj₁ (SO.src-fair N xo) [] (proj₁ zs) x₀ u₀ nlo (po-nb xo))) (subst (_⊑ b) φ≡ h)
                 po-on : JP.JBd* N b g → ⊥
                 po-on (outerB b₁)      = off*-mark (Out.rel Os) (e₀ , x₀ , u₀ , nlo) (_ , _ , SameBd.from (Out.bd-pin* Os) (g-each-bd→ N b₁) , inj₁ refl)
                                         (⊑-trans (subst (RO.φ N y ⊑_) (sym φ≡) (⊑-⊕ˡ (RO.φ N y) (proj₁ zs))) h)
@@ -668,15 +686,15 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
               where
                 un = unp₀ ee tt
                 nlL = lane-nl xo yt ly nl
-                po-other : ∀ {q′ a′ b′} (xo′ : oM N q′ (out a′)) → Mark (BdL* N (val* N q′) a′) b → LOrd N xo′ b′ b → ¬ q′ ≡ q → ⊥
+                po-other : ∀ {q′ a′ b′} (xo′ : oM N q′ (out a′)) → Mark (BdL* N (val* N q′) a′) b → LX N xo′ b′ b → ¬ q′ ≡ q → ⊥
                 po-other {b′ = b′} xo′ m lo ne = po-hang (SO.lanes-hang N xo′ xo (λ e → ne (sym e)))
                   where
                     po-hang : LParts N xo (RS N xo′) (laneX (RS* N xo′)) (LKeep N xo′ xo) ⊎ Under N xo xo′ → ⊥
-                    po-hang (inj₁ L) = ord-off {true} (proj₁ lo (lp-lrow N xo L yt ly un nlL (kept-row N xo′ xo yt nh))) h
-                    po-hang (inj₂ U) = queued-off N xo′ xo U m lo yt ly pl h
+                    po-hang (inj₁ L) = ord-off {true} (proj₁ (proj₁ lo) (lp-lrow N xo L yt ly un nlL (kept-row N xo′ xo yt nh))) h
+                    po-hang (inj₂ U) = queued-off N xo′ xo U (λ {y₀} {e₀} {l₀} {ls₀} {l*₀} {ls*₀} → proj₁ (proj₂ (proj₂ (proj₂ lo))) {y₀} {e₀} {l₀} {ls₀} {l*₀} {ls*₀}) yt ly un nl h
                 po-lane : ∀ {q* a*} → oM* N q* (out a*) → BdL* N q* a* b g → ⊥
                 po-lane x* bl = po-lane-pair x* bl λ {q′} {a′} xo′ m lo → dec (q′ ≟ᵖ q)
-                  (λ { refl → proj₂ lo (proj₁ (lane-move N xo′ (o-func xo xo′) (→lane N xo yt ly))) (proj₂ (lane-move N xo′ (o-func xo xo′) (→lane N xo yt ly))) un nl h })
+                  (λ { refl → proj₂ (proj₁ lo) (proj₁ (lane-move N xo′ (o-func xo xo′) (→lane N xo yt ly))) (proj₂ (lane-move N xo′ (o-func xo xo′) (→lane N xo yt ly))) un nl h })
                   (po-other xo′ m lo)
                 po-on : JP.JBd* N b g → ⊥
                 po-on (outerB b₁) =

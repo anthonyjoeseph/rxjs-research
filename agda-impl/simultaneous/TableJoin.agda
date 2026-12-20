@@ -15,7 +15,7 @@
 module simultaneous.TableJoin where
 
 open import Data.Bool using (T; true)
-open import Data.List using (List; _∷_)
+open import Data.List using (_∷_)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)

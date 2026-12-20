@@ -37,7 +37,7 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (tt)
-open import denotation.Laws.Worlds using (Ok; InvD; _⊑_; ⊑-≼; ⊑-refl; ⊕-injˡ; ⊕-injʳ; InvAt; W; W⁼; here; inW; step; plain-ix; w-up; Hots; nest; nest⁼; not-up; world-after)
+open import denotation.Laws.Worlds using (Ok; InvD; _⊑_; ⊑-≼; ⊑-refl; ⊑-trans; ⊕-injˡ; ⊕-injʳ; InvAt; W; W⁼; here; inW; step; plain-ix; w-up; Hots; nest; nest⁼; not-up; world-after)
 open import denotation.Laws.BoundedInv using (module BoundedI)
 open import denotation.Laws.Cut using (inv-sub)
 open import Relation.Binary.Definitions using (Tri; tri<; tri≈; tri>)
@@ -59,7 +59,7 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; Same; nl-ev)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.TableEnv using (LinkedOn; tab-at; tab-inv; admits-at; den-ex; den-ok; DenOf; Ren; Tab; Admits; EnvR; lw; lw*; Aligned; maps; Out; Parts; Fair; Twin; Order; ord-down; fair-to; fair-ord; AlignedAt; Lvl; cut; _⊕ˡ_; ⊑-⊕ˡ; linked-l*; linked-r*; twin-ext; twin-sym;
+open import simultaneous.TableEnv using (LinkedOn; tab-at; tab-inv; admits-at; den-ex; den-ok; DenOf; Ren; Tab; Admits; EnvR; lw; lw*; Aligned; maps; Out; Parts; Fair; Twin; Order; ord-down; fair-to; BdFair; fair-ord; AlignedAt; Lvl; cut; _⊕ˡ_; ⊑-⊕ˡ; Linked; lv-of; linked-l; linked-r; linked-l*; linked-r*; twin-ext; twin-sym;
   ⊑-cmp; rel-pre; module RestAt)
 open import denotation.Laws.Modulus using (≺-≼-≺; ≼-≺-≺; ≺-ext; ≺-trans; ≼-trans; ticks)
 open import denotation.Laws.Count using (⊑?)
@@ -76,6 +76,7 @@ open import simultaneous.Readings using (instantOf)
 open import simultaneous.MergeOrd using (module MergeOrd)
 open import simultaneous.MergeCorr using (skip-out)
 open import simultaneous.JoinRest using (lvl-sub*; down)
+open import simultaneous.JoinHang using (sib-twin)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
 
@@ -735,7 +736,7 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     -- past its waited-on lane's end, so every pair fair to the end is
     -- fair to it.
     open Seated ccSeat using (RS; RS*; HandAt; module Joins)
-    open Joins ccJ using (φ′; Late′; op; module MJ; module MJ*)
+    open Joins ccJ using (φ′; Late′; op; hand-φ; module MJ; module MJ*)
     module CJ = Joins ccJ
     open SeatOrdOf Os Ls Lc al lk ccSeat ccJ using (SFair; LParts; LKeep; Under; under-fair; SeatOrd; src-after; SrcParts; src-parts)
 
@@ -751,6 +752,9 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
     postulate
       cc-src-pos : ∀ N {q a} (xo : oM N q (out a)) → Rooted N xo ⊎ Unrooted N xo
+      -- a rooted lane subscribed under its root's image's second child
+      cc-root* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b a′ ls} (xo : oM N q (out a)) → oM N b (out a′) → RS N xo ≡ b ⊕ˡ (ix 1 ∷ ls)
+               → Σ (List Label) λ ls* → laneX (RS* N xo) ≡ val* N b ⊕ˡ (ix 1 ∷ ls*)
 
     -- Each fact over an abstract subscription, then applied: matching on
     -- the root under the seat's own spelling exhausts the heap.
@@ -834,9 +838,6 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
           view (inj₂ (j , _ , nth₂ , _)) = chainF (suc j) N xo (λ n₃ → subst (_< suc j) (sym (NT.nth-inj N n₃ nth₂)) ≤-refl)
 
     postulate
-      -- a value's own lane subscribed under its row's image
-      cc-own* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → LaneRec.seat (RCc N xo) ≡ q
-              → Σ (List Label) λ ls* → laneX (RS* N xo) ≡ RO.φ N q ⊕ˡ (sub c₁ ∷ ls*)
       -- a queued lane subscribed under its waited-on end's image
       cc-behind* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′))
                  → RTc N xo′ (LaneRec.seat (RCc N xo)) end → CB.BN.Queued N (LaneRec.seat (RCc N xo))
@@ -873,6 +874,12 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     -- unfolded.
     st-at : ∀ {N} (R : LaneRec N) {c} → LaneRec.seat R ≡ c → LaneRec.st R ≡ c ⊕ [ ix 1 ]
     st-at R refl = refl
+
+    -- A value's own lane subscribed under its row's image.
+    cc-own* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → LaneRec.seat (RCc N xo) ≡ q
+            → Σ (List Label) λ ls* → laneX (RS* N xo) ≡ RO.φ N q ⊕ˡ (sub c₁ ∷ ls*)
+    cc-own* N xo eq = ix 1 ∷ ix 0 ∷ ix 1 ∷ proj₁ R* , proj₂ R*
+      where R* = cc-root* N {ls = []} xo xo (st-at (RCc N xo) eq)
 
     -- A pair fair to a waited-on lane is ordered against the subscription
     -- queued at its end as against the end.
@@ -935,6 +942,67 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         go (inj₁ (b₀ , a₀ , x₀ , ls , eq)) = subst (λ z → (z ⊕ [ ix 0 ]) ≺ RS N xo) (sym (root-at N {ls = ls} xb x₀ eq bu)) (mark-sub-at {ls = ls} eq)
         go (inj₂ u) = ⊥-elim (u xb bu)
 
+    -- A value a lane's subscription lies under is its root, and its
+    -- guard, before its second child on both sides, is fair to the lane.
+    mark-fair-at : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b a′ ls ls*} (xo : oM N q (out a)) → oM N b (out a′) → RS N xo ≡ b ⊕ˡ (ix 1 ∷ ls)
+                 → laneX (RS* N xo) ≡ val* N b ⊕ˡ (ix 1 ∷ ls*) → SFair N xo true (b ⊕ [ ix 0 ]) (val* N b ⊕ [ ix 0 ])
+    mark-fair-at N {b = b} {ls = ls} {ls*} xo xb e e* =
+      subst₂ (λ w w* → Fair (maps env) ρ N w w* true (b ⊕ [ ix 0 ]) (val* N b ⊕ [ ix 0 ])) (sym e) (sym e*)
+        (RestAt.fair-mark (Out.rest Os) N xb tt nl ([ ix 0 ] , refl) (⊑-trans (⊑-⊕ˡ (RO.φ N b) (sub c₁ ∷ ix 1 ∷ ix 0 ∷ [])) ([ ix 0 ] , refl))
+           (linked-r (linked-r* (linked-l (RestAt.linked (Out.rest Os) N xb tt nl) (ix 0)) (sub c₁ ∷ ix 1 ∷ ix 0 ∷ [])) (ix 0))
+           (twin-ext [] [] ls ls* (sib-twin b (val* N b))))
+      where nl = nl-ev (RO.corr N) xb (λ ())
+
+    cc-mark-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b a′} (xo : oM N q (out a)) → oM N b (out a′) → b ⊑ RS N xo
+                 → SFair N xo true (b ⊕ [ ix 0 ]) (val* N b ⊕ [ ix 0 ])
+    cc-mark-fair N {b = b} xo xb bu = go (cc-src-pos N xo)
+      where
+        go : Rooted N xo ⊎ Unrooted N xo → SFair N xo true (b ⊕ [ ix 0 ]) (val* N b ⊕ [ ix 0 ])
+        go (inj₁ (b₀ , a₀ , x₀ , ls , eq)) = mark-fair-at N {ls = ls} {ls* = proj₁ R*} xo xb eq′ (proj₂ R*)
+          where
+            eq′ : RS N xo ≡ b ⊕ˡ (ix 1 ∷ ls)
+            eq′ = subst (λ v → RS N xo ≡ v ⊕ˡ (ix 1 ∷ ls)) (sym (root-at N {ls = ls} xb x₀ eq bu)) eq
+            R* = cc-root* N {ls = ls} xo xb eq′
+        go (inj₂ u) = ⊥-elim (u xb bu)
+
+    postulate
+      -- an end a lane is seated under, the lane subscribed under its
+      -- second child, as its image's
+      cc-hand-sub : ∀ N {q a q′ a′ c} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → RTc N xo′ c end → CB.BN.Queued N c → c ⊑ RS N xo
+                  → Σ (List Label) λ ls → RS N xo ≡ c ⊕ˡ (ix 1 ∷ ls)
+      cc-hand-sub* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ c ls} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → RTc N xo′ c end → CB.BN.Queued N c
+                   → RS N xo ≡ c ⊕ˡ (ix 1 ∷ ls) → Σ (List Label) λ ls* → laneX (RS* N xo) ≡ lφ (RCc N xo′) c ⊕ˡ (ix 1 ∷ ls*)
+
+    -- An end a lane is seated under: its hand-off, before its second
+    -- child on both sides, is fair to the lane.
+    hand-fair-at : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ c ls ls*} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → RTc N xo′ c end → CB.BN.Queued N c
+                 → RS N xo ≡ c ⊕ˡ (ix 1 ∷ ls) → laneX (RS* N xo) ≡ lφ (RCc N xo′) c ⊕ˡ (ix 1 ∷ ls*)
+                 → SFair N xo true (c ⊕ [ ix 0 ]) (φ′ N (c ⊕ [ ix 0 ]))
+    hand-fair-at N {c = c} {ls} {ls*} xo xo′ te h e e* =
+      subst₂ (λ w w* → Fair (maps env) ρ N w w* true (c ⊕ [ ix 0 ]) (φ′ N (c ⊕ [ ix 0 ]))) (sym e) (sym e*)
+        (subst (Fair (maps env) ρ N (c ⊕ˡ (ix 1 ∷ ls)) (lφ R c ⊕ˡ (ix 1 ∷ ls*)) true (c ⊕ [ ix 0 ])) (sym (hand-φ N xo′ te h))
+          (RestAt.fair-mark (Out.rest R₁) N ⦃ LaneRec.ok R ⦄ (proj₂ te) tt nl₁ ([ ix 0 ] , refl) φ⊑ lnk
+             (twin-ext [] [] ls ls* (sib-twin c (lφ R c)))))
+      where
+        R = RCc N xo′
+        R₁ = LaneRec.lane R
+        module LCo = LC.Over Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
+        nl₁ : ¬ Rel.Late (Out.rel R₁) N c
+        nl₁ = nl-ev (Rel.corr (Out.rel R₁) N ⦃ LaneRec.ok R ⦄) (proj₂ te) (λ ())
+        φ⊑ : Rel.φ (Out.rel R₁) N c ⊑ (lφ R c ⊕ [ ix 0 ])
+        φ⊑ = subst (λ w → Rel.φ (Out.rel R₁) N c ⊑ (w ⊕ [ ix 0 ])) (sym (LCo.lφ-ˡ R c))
+               (⊑-trans (⊑-⊕ˡ (Rel.φ (Out.rel R₁) N c) (LCo.lZs R c)) ([ ix 0 ] , refl))
+        lnk : Linked (c ⊕ [ ix 0 ]) (lφ R c ⊕ [ ix 0 ])
+        lnk = subst (λ w → Linked (c ⊕ [ ix 0 ]) (w ⊕ [ ix 0 ])) (sym (LCo.lφ-ˡ R c))
+               (linked-r (linked-r* (linked-l (RestAt.linked (Out.rest R₁) N ⦃ LaneRec.ok R ⦄ (proj₂ te) tt nl₁) (ix 0)) (LCo.lZs R c)) (ix 0))
+
+    cc-hand-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ c} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → RTc N xo′ c end → CB.BN.Queued N c → c ⊑ RS N xo
+                 → SFair N xo true (c ⊕ [ ix 0 ]) (φ′ N (c ⊕ [ ix 0 ]))
+    cc-hand-fair N xo xo′ te h cu = hand-fair-at N {ls = proj₁ hsx} {ls* = proj₁ hsx*} xo xo′ te h (proj₂ hsx) (proj₂ hsx*)
+      where
+        hsx = cc-hand-sub N xo xo′ te h cu
+        hsx* = cc-hand-sub* N {ls = proj₁ hsx} xo xo′ te h (proj₂ hsx)
+
     postulate
       cc-mark-twin : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b a′ y e} (xo : oM N q (out a)) → oM N b (out a′) → b ⊑ RS N xo
                    → RTc N xo y e → RS N xo ≺ y → Unpinned e → ¬ RL (RCc N xo) y
@@ -976,6 +1044,21 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
     cc-seat-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) {b u u*} → Fair (maps env) ρ N p p* b u u* → SFair N xo b u u*
     cc-seat-fair N xo = chain-seat-fair N xo (cc-chain N xo)
+
+    -- A pair fair to the outer's rows and subscription fair to each lane,
+    -- along its chain: to a value's own as to the value's row, to a
+    -- queued one as to the lane it waited on.
+    chain-o-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → BdFair (maps env) ρ N p sp* (oM N) (RO.φ N) (RO.Late N) z z*
+                 → ∀ {q a} (xo : oM N q (out a)) → Chain N xo → SFair N xo true z z*
+    chain-o-fair N {z} {z*} BF xo (own _ eq) =
+      subst₂ (λ w w* → Fair (maps env) ρ N w w* true z z*) (sym (st-at (RCc N xo) eq)) (sym (proj₂ O*))
+        (proj₁ BF {l = ix 1} {ls = []} {l* = sub c₁} {ls* = proj₁ O*} xo tt (nl-ev (RO.corr N) xo (λ ())))
+      where O* = cc-own* N xo eq
+    chain-o-fair N BF xo (behind _ xo′ ch tc lt hd) = fair-to (behind-ord N xo xo′ tc hd) (chain-o-fair N BF xo′ ch)
+
+    cc-o-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → BdFair (maps env) ρ N p sp* (oM N) (RO.φ N) (RO.Late N) z z*
+              → ∀ {q a} (xo : oM N q (out a)) → SFair N xo true z z*
+    cc-o-fair N BF xo = chain-o-fair N BF xo (cc-chain N xo)
 
     -- A pair cut before the bounded merge, cut before each lane alike,
     -- along its chain: as before its value's row, or the end it waited

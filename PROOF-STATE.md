@@ -229,25 +229,14 @@ A queued lane is seated at the end of the lane it waited on; its
 source fairness and subscription order are carried down its chain
 (`chain-fair`, `chain-after`).  Open: the chain's root value twin to a
 lane queued past a timer end (`cc-root-twin`); whether a queued lane and
-another are one behind the other or twins (`cc-lanes-twin`); instants
-along a chain.  Settled by bodies, or a timer end whose image's instant parts
+another are one behind the other or twins (`cc-lanes-twin`); a lane
+subscribed, on both sides, under its root value's or waited-on end's
+second child; instants along a chain.  Settled by bodies, or a timer end whose image's instant parts
 from its own.
 
-Members: `cc-root-twin`, `cc-lanes-twin`, `cc-chain`, `cc-own*`,
-`cc-behind*`, `cc-src-pos`, `cc-mark-twin`, `cc-sub-inst`, `cc-seat-img`,
-`cc-hand-twin`, `cc-hand-lane-twin`, `cc-pin-past`.
-
-#### THE BOUNDED MERGE'S PAIRS
-
-Its pair is the seated joiner's (`JoinGen`); a lane's pair orders every
-row fair to it, by `SeatOrd.lanes-hang`. Open: an outer pair fair to
-every lane; a guard or hand-off a lane is seated under fair to it; a
-lane queued under another's end, cut by and off the other's pairs.
-Untried. Settled by bodies, or a queued lane's row between a pair of its
-waited-on lane on one side only.
-
-Members: `cc-o-fair`, `cc-mark-fair`, `cc-hand-fair`, `cc-queued-row`,
-`cc-queued-put`, `cc-queued-off`.
+Members: `cc-root-twin`, `cc-lanes-twin`, `cc-root*`, `cc-behind*`,
+`cc-src-pos`, `cc-hand-sub`, `cc-hand-sub*`, `cc-mark-twin`, `cc-sub-inst`,
+`cc-seat-img`, `cc-hand-twin`, `cc-hand-lane-twin`, `cc-pin-past`.
 
 #### THE BOUNDED MERGE'S SETTLING
 
@@ -262,18 +251,15 @@ Members: `cc-seat-settle`, `cc-val-sub`, `cc-done*-agree`, `cc-hand*-agree`.
 
 #### THE BOUNDED MERGE'S SEATING
 
-The bounded merge's record is written: lanes enumerated level by level,
-a queued lane's record had from the lane it waited on, at its end.
-Untried: its seating's facts read off the listing, the queue's state a
-run's. Settled by bodies.
+The bounded merge's record and its pairs' holder are written. Open: the
+seating's facts read off the listing, the queue's state a run's, the
+elaborated queue subscribing where the plain one does. Untried. Settled
+by bodies.
 
-Members: `cc-rc-sub`, `cc-unheld`, `cc-mark-unheld`, `cc-end-above`,
-`cc-mark-above`, `cc-holder`, `cc-lane-at*`, `cc-lane-of*`,
-`cc-lane-same`, `cc-hand?`, `cc-hand→*`, `cc-hand*←`, `cc-hand-not-src`,
-`cc-put-unhanded`, `cc-seat-of`, `cc-hand-unheld`, `cc-hand-above`,
-`cc-done?`, `cc-done*?`, `cc-runs→`, `cc-runs←`, `cc-seat-runs`,
-`cc-done-src`, `cc-done-lane`, `cc-sub*-started`, `cc-rc-sub*`,
-`cc-sub*-at`.
+Members: `cc-lane-at*`, `cc-lane-of*`, `cc-lane-same`, `cc-hand→*`,
+`cc-hand*←`, `cc-hand-not-src`, `cc-put-unhanded`, `cc-done?`, `cc-done*?`,
+`cc-runs→`, `cc-runs←`, `cc-done-src`, `cc-done-lane`, `cc-sub*-started`,
+`cc-rc-sub*`, `cc-sub*-at`.
 
 #### THE CLOSER AND THE SHARE
 

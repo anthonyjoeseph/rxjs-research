@@ -9,8 +9,7 @@
 -- they stand, and no lane is cut off.
 module simultaneous.ConcatPair where
 
-open import Data.Bool using (true)
-open import Data.List using ([_])
+open import Data.Sum using ([_,_])
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ; _≤_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
@@ -18,22 +17,21 @@ open import Relation.Binary.PropositionalEquality using (_≡_; sym; subst; subs
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
+open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (out; end; skip; _≺_; _≼_)
+open import denotation.EmissionSet using (out; skip; _≺_; _≼_)
 open import simultaneous.LaneEndSched using (laneX)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans)
 open import simultaneous.Horizon using (Tag; free; held; module Cuts)
 open import simultaneous.HorizonTree using (bd; bdP)
 open import simultaneous.HorizonJoin using (module JoinBd)
-open import simultaneous.HorizonConn using (Mark)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Stable)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.TableEnv using (LinkedOn; Ren; Aligned; EnvR; maps; lw; lw*; Admits; dbd; SameBd; Out; BdFair; lv-of)
+open import simultaneous.TableEnv using (LinkedOn; Ren; Aligned; EnvR; maps; lw; lw*; Admits; dbd; SameBd; Out; lv-of)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.MergeOrd using (module MergeOrd)
 open import simultaneous.LaneBd using (module LaneBd)
@@ -58,7 +56,7 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
   module Pair {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
               (k : ℕ) where
     open MCo.Joiners Os Ls Lc al lk using (oM; oM*; val*; LaneRec; module RO)
-    open CS.Seat Os Ls Lc al lk k using (module CB; module CB*; RCc; RTc; Started; cc-rc-sub; ccSeat; ccJ; ccOrd; cc-done-src; cc-done-lane; module CJ)
+    open CS.Seat Os Ls Lc al lk k using (module CB; module CB*; RCc; RTc; Started; cc-rc-sub; ccSeat; ccJ; ccOrd; cc-done-src; cc-done-lane; cc-o-fair; cc-mark-fair; cc-hand-fair; module CJ)
     open CJ using (op; φ′; Late′; Put′; module MJ; module MJ*)
     open MCo.SeatOrdOf Os Ls Lc al lk ccSeat ccJ using (RS; Under; SFair)
     open MCo.Joiners.Seated.Joiner ccJ using (tr←; tr*←)
@@ -85,24 +83,6 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       cc-sub*-started : ∀ N ⦃ _ : OkAt Sp N ⦄ {i q a s*} (xo : oM N q (out a)) → CB*.BN.Sub N i (val* N q) s* a → Started N xo
       cc-rc-sub* : ∀ N ⦃ _ : OkAt Sp N ⦄ {i q a s*} (xo : oM N q (out a)) → CB*.BN.Sub N i (val* N q) s* a → LaneRec.stE (RCc N xo) ≡ s*
       cc-sub*-at : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → Started N xo → Σ ℕ λ i → CB*.BN.Sub N i (val* N q) (LaneRec.stE (RCc N xo)) a
-      -- an outer pair fair to every lane
-      cc-o-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → BdFair (maps env) ρ N p sp* (oM N) (RO.φ N) (RO.Late N) z z*
-                → ∀ {q a} (xo : oM N q (out a)) → SFair N xo true z z*
-      -- a value a lane's subscription lies under, fair to the lane through its guard
-      cc-mark-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b a′} (xo : oM N q (out a)) → oM N b (out a′) → b ⊑ RS N xo
-                   → SFair N xo true (b ⊕ [ ix 0 ]) (val* N b ⊕ [ ix 0 ])
-      -- an end a lane is seated under, fair to the lane through its hand-off
-      cc-hand-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ c} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → RTc N xo′ c end → CB.BN.Queued N c → c ⊑ RS N xo
-                   → SFair N xo true (c ⊕ [ ix 0 ]) (φ′ N (c ⊕ [ ix 0 ]))
-      -- a lane queued under another's end, cut by the other's pairs
-      cc-queued-row : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ z z*} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → Under N xo′ xo
-                    → Mark (BdLc N q a) z → Mark (BdLc* N (val* N q) a) z* → G.LOrd N xo z z* → G.OwnBtw N xo z z* → G.OwnBtw N xo′ z z*
-      cc-queued-put : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ z z*} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → Under N xo′ xo
-                    → Mark (BdLc N q a) z → Mark (BdLc* N (val* N q) a) z* → G.LOrd N xo z z* → G.OwnBtw N xo z z*
-                    → ∀ {k e l} → RTc N xo′ k e → Put′ N k l → (k ≺ z → l ≺ z*) × (l ≺ z* → k ≺ z)
-      -- a lane queued under another's end puts its rows off the other's marks
-      cc-queued-off : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ z z* k e l} (xo′ : oM N q′ (out a′)) (xo : oM N q (out a)) → Under N xo xo′
-                    → Mark (BdLc* N (val* N q′) a′) z* → G.LOrd N xo′ z z* → RTc N xo k e → RS N xo ≺ k → Put′ N k l → ¬ φ′ N k ⊑ z*
 
     -- A subscribed lane's boundaries are its record's.
     bdl→ : ∀ N {q a b g} (xo : oM N q (out a)) → BdLc N q a b g → Rel.Bd (Out.rel (LaneRec.lane (RCc N xo))) N b g
@@ -156,8 +136,7 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       ; held-l* = λ N x₀ y j jr → Cuts.Bounded.gap (jbounded* op) (lane-jbd* N x₀ y) (tr*← j) (⊑-trans jr (Cuts.Bounded.held-under (jbounded* op) (lane-jbd* N x₀ y)))
       ; held-in-l = λ N x₀ y → Cuts.Bounded.held-in (jtree op) (lane-jbd N x₀ y)
       ; held-in-l* = λ N x₀ y → Cuts.Bounded.held-in (jbounded* op) (lane-jbd* N x₀ y)
-      ; o-fair = cc-o-fair ; mark-fair = cc-mark-fair ; hand-fair = cc-hand-fair
-      ; queued-row = cc-queued-row ; queued-put = cc-queued-put ; queued-off = cc-queued-off }
+      ; o-fair = cc-o-fair ; mark-fair = cc-mark-fair ; hand-fair = cc-hand-fair }
 
     module GP = G.Pairs hold
 

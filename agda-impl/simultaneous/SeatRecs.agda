@@ -31,7 +31,7 @@ open import Data.List.Properties using (++-assoc; ++-identityʳ; map-++)
 
 open import denotation.Position using (Pos; ix; _⊕_; _≟ᵖ_)
 open import Relation.Nullary using (yes; no)
-open import denotation.EmissionSet using (EmissionSet; Den; _≺_; _≼_; out; skip; end; pin; module Bounded)
+open import denotation.EmissionSet using (EmissionSet; Den; _≺_; out; skip; end; pin; module Bounded)
 open import denotation.Laws.Modulus using (≺-trans; ≼-≺-≺; ≼-or-≻; ≼-split)
 open import quickcheck.Tabled using (Row; Listed; mapM; values; rows; module BoundedL; module Order)
 open import quickcheck.Tabled.Exact.Base using (bind⁻)
