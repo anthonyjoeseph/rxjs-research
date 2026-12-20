@@ -213,30 +213,28 @@ Members: `cb-row←`, `cb-put-under`, `cz-row←`, `sr-row←`, `sr-src-row←`,
 
 The switch's record is the merge's assembly over every lane, a lane cut
 off (`Superseded`) where the next value arrives. Open: a kept pin
-inside its connect's burst, past a superseding value, is owed its lane
-clear up to its placement, though only the join is. A superseding value
-lies under the connect there, so either no outer row can (the case is
-vacuous), or the pin settles as a pin does (`Cuts.Bounded.fwd-pin`:
-clear at the connect, held boundaries past the row), which `Hangs`
-cannot yet say. Settled by its body, or an outer row under a lane's
-connect, or a free lane boundary in a burst before a kept pin.
+inside its connect's burst, its lane cut at the pin by a value of its
+instant, pulls to a shallower cut placed alike. Its lane need not be
+clear there, so the row must settle as a pin (`Cuts.Bounded.fwd-pin`).
+Settled by its body, or an outer row under a lane's connect.
 
-Members: `sw-lane-kept`.
+Members: `sw-kept-pull`.
 
 #### THE BOUNDED MERGE'S QUEUE
 
-A queued lane is seated at the end of the lane it waited on; its
-source fairness and subscription order are carried down its chain
-(`chain-fair`, `chain-after`).  Open: the chain's root value twin to a
-lane queued past a timer end (`cc-root-twin`); whether a queued lane and
-another are one behind the other or twins (`cc-lanes-twin`); a lane
-subscribed, on both sides, under its root value's or waited-on end's
-second child; instants along a chain.  Settled by bodies, or a timer end whose image's instant parts
-from its own.
+A queued lane is seated at the end of the lane it waited on; two lanes
+are ordered down their chains (`lanes-both`), a queued lane twin to
+whatever is fair to the lane it waited on. Open: a lane under another's
+handed end against a third (`cc-past`: a lane queued behind a hot
+reader's end lies under no source value); a lane's subscription under
+another's nests under its handed end (`cc-sub-nest`); a handed end's
+mark against every lane row (`cc-hand-lane-twin`, false of the handed
+end's own row as stated: owes a hypothesis parting the two). Settled by
+bodies, or a lane past a handed end ordered unlike its image.
 
-Members: `cc-root-twin`, `cc-lanes-twin`, `cc-root*`, `cc-behind*`,
-`cc-src-pos`, `cc-hand-sub`, `cc-hand-sub*`, `cc-mark-twin`, `cc-sub-inst`,
-`cc-seat-img`, `cc-hand-twin`, `cc-hand-lane-twin`, `cc-pin-past`.
+Members: `cc-past`, `cc-sub-nest`, `cc-own-free`, `cc-end-one`,
+`cc-img-under`, `cc-root*`, `cc-behind*`, `cc-src-pos`, `cc-hand-sub`,
+`cc-hand-sub*`, `cc-hand-twin`, `cc-hand-lane-twin`, `cc-pin-past`.
 
 #### THE BOUNDED MERGE'S SETTLING
 

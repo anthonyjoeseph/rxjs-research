@@ -12,7 +12,7 @@ open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ; _≤_)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Unit using (tt)
-open import Relation.Nullary using (¬_)
+open import Relation.Nullary using (¬_; no)
 
 open import Tree using (Obs; mergeᶠ)
 open import Data.Maybe using (nothing)
@@ -136,7 +136,9 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         ; done-src = λ N {c} → done-src N {c} ; done-lane = λ N {q} {a} {c} → done-lane N {q} {a} {c}
         ; done*-agree = λ {N} {N′} {z} → done*-agree {N} {N′} {z}
         ; lane-clear = λ {N} {N′} {q} {a} {k} {e} {m} {z} _ xo xo′ st≡ _ _ _ _ _ _ _ _ cl →
-            tt , (λ ()) , lane-clear-by {N} {N′} {q} {a} {z} xo xo′ st≡ (λ {b} {g} y → mg-laneB* (each-row xo) y) cl }
+            tt , (λ ()) , lane-clear-by {N} {N′} {q} {a} {z} xo xo′ st≡ (λ {b} {g} y → mg-laneB* (each-row xo) y) cl
+        ; off? = λ _ _ _ → no (λ ())
+        ; left-cut = λ { _ _ _ _ _ _ _ () _ _ } }
 
   -- The merge's core with its order facts, by the joiner's assembly.
   -- Over abstract hangs, then applied: the concrete hangs passed straight

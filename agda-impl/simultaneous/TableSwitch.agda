@@ -313,16 +313,24 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
           nc* (B.val* N q′ , a′ , B.each-row x , Equivalence.to (PO.val≺ N xo x) l₁
               , HS.val-before le xo xo′ st≡ y′ zz lc x (λ { refl → ≺-irrefl {q} l₁ }) (≺-≼-≺ {q′} {m} {k} l₂ mk))
 
-    -- A lane's row kept inside its connect's burst, in a deeper cut: its
-    -- lane clear and uncut in a shallower cut before which it hangs.
-    -- Past a superseding value, the join is clear there but the lane need
-    -- not be: the value lies under the connect, so either no outer row
-    -- can, or the row settles as a pin does (`Cuts.Bounded.fwd-pin`).
+    -- A pin kept inside its connect's burst, its lane cut at the pin by a
+    -- value of the pin's instant (`sw-left-on`), placed in a deeper cut
+    -- and the join clear in a shallower one up to the placement: the
+    -- value and its pinned row are the shallower cut's too, placed alike.
+    -- The open route settles the row as a pin (`Cuts.Bounded.fwd-pin`,
+    -- `HorizonJoin.lane-pins`): a pin's path through `Rel`'s steady and
+    -- across facts.
+    --
+    -- DEAD ROUTE: through the lane's own clearness at the placement, as
+    --   for an uncut lane (`sw-lane-uncut`). The superseding value's image
+    --   cuts the elaborated lane before the placement too (`PO.val-ahead`),
+    --   so a lane boundary between them is no join boundary, and a body
+    --   boundary inside the burst stays free (`ConnBd.CBd` re-tags only the
+    --   source's): the join clear there leaves the lane not.
     postulate
-      sw-lane-kept : ∀ {N N′ q a k e m z} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → (xo : B.oM N q (out a)) (xo′ : B.oM N′ q (out a)) → HS.st* N q ≡ HS.st* N′ q
-                   → B.LM a (q ⊕ [ ix 1 ]) N′ k e → (q ⊕ [ ix 1 ]) ≺ k → ¬ SOff N′ q m → m ≼ k → T (inside m k)
-                   → HS.ZRow N′ xo′ k e z → laneX (HS.st* N′ q) ≼ z → HS.CQ N z
-                   → ¬ SOff N q m × HS.LaneClear N N′ xo′ z
+      sw-kept-pull : ∀ {N N′ q a k r l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → (xo′ : B.oM N′ q (out a)) → B.LM a (q ⊕ [ ix 1 ]) N′ k (pin r) → (q ⊕ [ ix 1 ]) ≺ k
+                   → ¬ SOff N′ q r → T (inside r k) → SOff N′ q k → HS.Put′ N′ k l → HS.CQ N l
+                   → Σ (B.oM N q (out a)) λ xo → B.LM a (q ⊕ [ ix 1 ]) N k (pin r) × HS.Put′ N k l × ¬ SOff N q r
 
     swH : HS.Hangs
     swH = record
@@ -331,8 +339,9 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       ; cut→ = λ N {q} {a} {z} {z*} → sw-cut→ N {q} {a} {z} {z*} ; cut← = λ N {q} {a} {z} {z*} → sw-cut← N {q} {a} {z} {z*}
       ; done-src = λ N {c} → SD.done-src N {c} ; done-lane = λ N {q} {a} {c} → SD.done-lane N {q} {a} {c}
       ; done*-agree = λ {N} {N′} {z} → SV.done*-agree sw-lc (λ _ _ _ → (λ _ → tt) , (λ _ → tt)) sw-ca {N} {N′} {z}
-      ; lane-clear = λ { le xo xo′ st≡ y ly _ nc mk (inj₁ nck) zz bd cl → tt , sw-lane-uncut le xo xo′ st≡ y nck mk zz cl
-                       ; le xo xo′ st≡ y ly _ nc mk (inj₂ ins) zz bd cl → tt , sw-lane-kept le xo xo′ st≡ y ly nc mk ins zz bd cl } }
+      ; lane-clear = λ le xo xo′ st≡ y ly _ nc mk nck zz bd cl → tt , sw-lane-uncut le xo xo′ st≡ y nck mk zz cl
+      ; off? = λ N q k → sup? (listC (3 + N) n s (ρ N) p) q k
+      ; left-cut = λ le xo′ y ly _ nr ins ck pl cl → let (xo , y₀ , pu , nc) = sw-kept-pull le xo′ y ly nr ins ck pl cl in xo , y₀ , pu , tt , nc }
 
   -- The switch's core with its order facts, by the joiner's assembly.
   -- Over abstract hangs, then applied: the concrete hangs passed straight

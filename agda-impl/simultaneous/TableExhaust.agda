@@ -408,7 +408,9 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       ; done*-agree = λ {N} {N′} {z} → ex-done*-agree {N} {N′} {z}
       ; lane-clear = λ {N} {N′} {q} {a} {k} {e} {m} {z} le xo xo′ st≡ _ _ rn′ _ _ _ _ bd cl →
           let rn = ex-runs-pull {N} {N′} {q} {a} {z} le xo xo′ st≡ rn′ bd cl
-          in rn , (λ ()) , HX.lane-clear-by {N} {N′} {q} {a} {z} xo xo′ st≡ (λ {b} {g} y* → ex-lb (HX.each-row xo) (ex-runs→ N xo rn) y*) cl }
+          in rn , (λ ()) , HX.lane-clear-by {N} {N′} {q} {a} {z} xo xo′ st≡ (λ {b} {g} y* → ex-lb (HX.each-row xo) (ex-runs→ N xo rn) y*) cl
+      ; off? = λ _ _ _ → no (λ ())
+      ; left-cut = λ { _ _ _ _ _ _ _ () _ _ } }
 
   -- The exhaust's core with its order facts, by the joiner's assembly.
   -- Over abstract hangs, then applied: the concrete hangs passed straight
