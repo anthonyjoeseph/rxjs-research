@@ -12,7 +12,7 @@ module simultaneous.ConcatPair where
 open import Data.Bool using (true)
 open import Data.List using ([_])
 open import Data.List.Relation.Unary.All using (All)
-open import Data.Nat using (ℕ)
+open import Data.Nat using (ℕ; _≤_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; sym; subst; subst₂)
 open import Relation.Nullary using (¬_)
@@ -20,7 +20,8 @@ open import Relation.Nullary using (¬_)
 open import Tree using (Obs)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (out; end; skip; _≺_)
+open import denotation.EmissionSet using (out; end; skip; _≺_; _≼_)
+open import simultaneous.LaneEndSched using (laneX)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans)
 open import simultaneous.Horizon using (Tag; free; held; module Cuts)
 open import simultaneous.HorizonTree using (bd; bdP)
@@ -30,7 +31,7 @@ open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableCorr using (OkAt; Rel)
+open import simultaneous.TableCorr using (OkAt; Rel; Stable)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TableEnv using (LinkedOn; Ren; Aligned; EnvR; maps; lw; lw*; Admits; dbd; SameBd; Out; BdFair; lv-of)
 open import simultaneous.TableFlat using (module Flat)
@@ -38,6 +39,7 @@ open import simultaneous.MergeOrd using (module MergeOrd)
 open import simultaneous.LaneBd using (module LaneBd)
 open import simultaneous.ConcatSeat using (module ConcatSeat)
 open import simultaneous.JoinGen using (module JoinGen)
+open import simultaneous.JoinGenHang using (module JoinGenHang)
 open JoinBd using (outerB; laneB; laneH)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (laneˢ; laneSrc)
@@ -50,6 +52,7 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
   module MCo = MergeOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
   module CS = ConcatSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
   module JG = JoinGen n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+  module JGH = JoinGenHang n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
   module LBo = LaneBd n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
   module Pair {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
@@ -173,3 +176,35 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     -- A put skip's image lies over no elaborated boundary.
     cc-put-off* : ∀ {N y l b g} ⦃ _ : OkAt Sp N ⦄ → TR (Pd op N) y skip → ¬ Late′ N y → Put′ N y l → jbd* op N b g → ¬ φ′ N y ⊑ b
     cc-put-off* = GP.PairBy.put-off* hangs
+
+    ----------------------------------------------------------------------
+    -- THE BOUNDED MERGE'S ROWS SETTLE ACROSS CUTS: the generic seated
+    -- joiner's (`JoinGenHang.GenHang.Settled.stable`), its lanes never
+    -- cut off.
+    module GH = JGH.GenHang Os Ls Lc al lk ccSeat ccJ ccOrd hold hangs
+
+    postulate
+      -- the elaborated join's end and hand-offs read off its rows up to them
+      cc-done*-agree : ∀ {N N′ z} → N ≤ N′ → GH.CQ N z → (MJ*.J.Done N z → MJ*.J.Done N′ z) × (MJ*.J.Done N′ z → MJ*.J.Done N z)
+      cc-hand*-agree : ∀ {N N′ z} → N ≤ N′ → GH.CQ N z → (CB*.BN.Queued N z → CB*.BN.Queued N′ z) × (CB*.BN.Queued N′ z → CB*.BN.Queued N z)
+      -- a value's image lies before its lane's elaborated subscription
+      cc-val-sub : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → RO.φ N q ≼ laneX (LaneRec.stE (RCc N xo))
+      -- a running lane row's lane, at a shallower cut before which where
+      -- the row hangs lies, is subscribed there, seated alike
+      cc-seat-settle : ∀ {N N′ q a k e z} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → (xo : oM N q (out a)) (xo′ : oM N′ q (out a))
+                     → RTc N′ xo′ k e → LaneRec.st (RCc N′ xo′) ≺ k → CB.BN.Indexed N′ q
+                     → GH.ZRow N′ xo′ k e z → laneX (LaneRec.stE (RCc N′ xo′)) ≼ z → GH.CQ N z
+                     → CB.BN.Indexed N q × GH.LClear N (RCc N′ xo′) z × GH.SeatSame (RCc N xo) (RCc N′ xo′) × Started N xo
+                       × OkAt (LaneRec.Sl (RCc N′ xo′)) N
+
+    settles : GH.Settles
+    settles = record
+      { done*-agree = cc-done*-agree
+      ; hand*-agree = cc-hand*-agree
+      ; val-sub = cc-val-sub
+      ; seat-settle = λ le xo xo′ y ly rn _ _ _ zr lx cl →
+          let (r , lc , sa , st , ok) = cc-seat-settle le xo xo′ y ly rn zr lx cl
+          in r , (λ ()) , lc , sa , (λ ty → st , ty) , ok }
+
+    cc-stable : Stable Sp (λ N → TR (Pd op N)) (λ N → TR (CJ.Q′ N)) φ′ Put′ Late′ (jbd op) (jbd* op)
+    cc-stable = GH.Settled.stable settles

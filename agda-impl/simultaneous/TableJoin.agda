@@ -120,8 +120,8 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       cc-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (jbd (mergeᶠ (just k)) N) (jbd* (mergeᶠ (just k)) N)
       cc-bcorr = ConcatPair.Pair.cc-bcorr n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
 
-      postulate
-        cc-stable : Stable Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ (jbd (mergeᶠ (just k))) (jbd* (mergeᶠ (just k)))
+      cc-stable : Stable Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ (jbd (mergeᶠ (just k))) (jbd* (mergeᶠ (just k)))
+      cc-stable = ConcatPair.Pair.cc-stable n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
 
       -- A put skip's image lies over no elaborated boundary.
       cc-put-off* : ∀ {N y l b g} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) y skip → ¬ Late′ N y → Put′ N y l → jbd* (mergeᶠ (just k)) N b g → ¬ φ′ N y ⊑ b

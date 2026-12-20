@@ -113,7 +113,7 @@ image; a late row whose placement does is in that cut, placed there.
 Untried. Settled by bodies, or a deeper row before the elaborated hangs
 whose shallower image or placement moved.
 
-Members: `cc-stable`, `cold-pull`, `defer-stable`, `rd-stable`,
+Members: `cold-pull`, `defer-stable`, `rd-stable`,
 `cb-stable`, `sr-stable`, `ct-stable`, `take-steady`.
 
 #### THE ROOT'S LEAVES
@@ -234,6 +234,17 @@ waited-on lane on one side only.
 
 Members: `cc-o-fair`, `cc-mark-fair`, `cc-hand-fair`, `cc-queued-row`,
 `cc-queued-put`, `cc-queued-off`.
+
+#### THE BOUNDED MERGE'S SETTLING
+
+Its rows settle as the seated joiner's (`JoinGenHang`). Open: a lane row
+whose hang point is clear at a shallower cut has its lane subscribed
+there, seated alike; a value's image before its lane's elaborated
+subscription; the elaborated end and hand-offs read off the rows up to
+them. Untried. Settled by bodies, or a queued lane started only past a
+shallower cut's hangs.
+
+Members: `cc-seat-settle`, `cc-val-sub`, `cc-done*-agree`, `cc-hand*-agree`.
 
 #### THE BOUNDED MERGE'S ASSEMBLY
 
