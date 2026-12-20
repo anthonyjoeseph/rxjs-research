@@ -37,7 +37,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_; Dec; does; yes; no)
 
 open import Tree using (Obs; mergeᶠ)
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; _⊕_)
+open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Unpinned; pin; _≺_; out; end; skip; EmissionSet; Ended)
 open import denotation.Up using (up)
@@ -47,7 +47,7 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; Same; nl-ev)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.TableEnv using (LinkedOn; Ren; Tab; Admits; EnvR; lw; lw*; Aligned; maps; Out; Parts; Fair; Twin; Order; ord-down; fair-to; _⊕ˡ_; ⊑-⊕ˡ; linked-l*; linked-r*; twin-ext; twin-sym;
+open import simultaneous.TableEnv using (LinkedOn; Ren; Tab; Admits; EnvR; lw; lw*; Aligned; maps; Out; Parts; Fair; Twin; Order; ord-down; fair-to; fair-ord; AlignedAt; Lvl; cut; _⊕ˡ_; ⊑-⊕ˡ; linked-l*; linked-r*; twin-ext; twin-sym;
   ⊑-cmp; rel-pre; module RestAt)
 open import denotation.Laws.Modulus using (≺-≼-≺; ≼-≺-≺; ≺-ext; ≺-trans; ≼-trans; ticks)
 open import denotation.Laws.Count using (⊑?)
@@ -59,6 +59,7 @@ open import simultaneous.LaneEndSched using (laneX)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.MergeOrd using (module MergeOrd)
 open import simultaneous.MergeCorr using (skip-out)
+open import simultaneous.JoinRest using (lvl-sub*; down)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
 
@@ -461,6 +462,67 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
     cc-sub-after : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → p ≺ RS N xo × c₁ ≺ laneX (RS* N xo)
     cc-sub-after N xo = chain-after N xo (cc-chain N xo)
+
+    -- The source's subscription, under its anchor's image.
+    spZs : List Label
+    spZs = ix 1 ∷ last ∷ sub (p* ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ []
+
+    -- A pair fair to the bounded merge fair to each lane, along its
+    -- chain: to a value's own as to the value's row, twin to it; to a
+    -- queued one as to the lane it waited on.
+    chain-seat-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → Chain N xo
+                    → ∀ {b u u*} → Fair (maps env) ρ N p p* b u u* → SFair N xo b u u*
+    chain-seat-fair N {q} xo (own _ eq) = fair-to {Ψ = maps env} {ρ = ρ} {N = N} {p = p} {p* = p*} {q = RS N xo} {q* = laneX (RS* N xo)} own-ord
+      where
+        O* = cc-own* N xo eq
+        own-ord : ∀ {b u u*} → Fair (maps env) ρ N p p* b u u* → Order b u u* (RS N xo) (laneX (RS* N xo))
+        own-ord {b} {u} {u*} F =
+          subst₂ (Order b u u*) (sym (st-at (RCc N xo) eq)) (sym (proj₂ O*))
+            (ord-down {b} {u} {u*} {q} {RO.φ N q} [ ix 1 ] (sub c₁ ∷ proj₁ O*)
+              (RestAt.twin (Out.rest Os) N
+                 (fair-to {Ψ = maps env} {ρ = ρ} {N = N} {p = p} {p* = p*} {q = p} {q* = sp*}
+                    (λ {b′} {v} {v*} F′ → ord-down {b′} {v} {v*} {p} {p*} [] spZs (fair-ord F′)) F)
+                 xo tt (nl-ev (RO.corr N) xo (λ ()))))
+    chain-seat-fair N xo (behind _ xo′ ch tc lt hd) F = fair-to (behind-ord N xo xo′ tc hd) (chain-seat-fair N xo′ ch F)
+
+    cc-seat-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) {b u u*} → Fair (maps env) ρ N p p* b u u* → SFair N xo b u u*
+    cc-seat-fair N xo = chain-seat-fair N xo (cc-chain N xo)
+
+    -- A pair cut before the bounded merge, cut before each lane alike,
+    -- along its chain: as before its value's row, or the end it waited
+    -- on.
+    chain-seat-seen : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt (maps env) ρ N q q* → Lvl true q q* p p* → q ≺ p
+                    → ∀ {qv a} (xo : oM N qv (out a)) → Chain N xo → Lvl true q q* (RS N xo) (laneX (RS* N xo))
+    chain-seat-seen N {q} {q*} al′ ct qp {qv} xo (own _ eq) =
+      subst₂ (Lvl true q q*) (sym (st-at (RCc N xo) eq)) (sym (proj₂ O*))
+        (down {true} {q} {q*} {qv} {RO.φ N qv} C qv′ (proj₁ C qv′) [ ix 1 ] (sub c₁ ∷ proj₁ O*))
+      where
+        O* = cc-own* N xo eq
+        qv′ : q ≺ qv
+        qv′ = ≺-≼-≺ {q} {p} {qv} qp (RO.after xo)
+        C : Lvl true q q* qv (RO.φ N qv)
+        C = cut (RestAt.seen (Out.rest Os) N al′ (lvl-sub* {true} {q} {q*} {p} {p*} ct (proj₁ ct qp) spZs) qp) xo tt (nl-ev (RO.corr N) xo (λ ()))
+    chain-seat-seen N {q} {q*} al′ ct qp xo (behind _ xo′ ch tc lt hd) =
+      subst₂ (Lvl true q q*) (sym (st-at (RCc N xo) refl)) (sym (proj₂ (proj₂ B*)))
+        (down {true} {q} {q*} {c} {φ₁ c} C qc (proj₁ C qc) [ ix 1 ] (proj₁ B* ∷ proj₁ (proj₂ B*)))
+      where
+        c = LaneRec.seat (RCc N xo)
+        R₁ = Out.rel (LaneRec.lane (RCc N xo′))
+        φ₁ = Rel.φ R₁ N
+        B* = cc-behind* N xo xo′ tc hd
+        qs : q ≺ RS N xo′
+        qs = ≺-trans {q} {p} {RS N xo′} qp (proj₁ (chain-after N xo′ ch))
+        qc : q ≺ c
+        qc = ≺-trans {q} {RS N xo′} {c} qs lt
+        nl₁ : ¬ Rel.Late R₁ N c
+        nl₁ = nl-ev (Rel.corr R₁ N ⦃ LaneRec.ok (RCc N xo′) ⦄) (proj₂ tc) (λ ())
+        C : Lvl true q q* c (φ₁ c)
+        C = cut (RestAt.seen (Out.rest (LaneRec.lane (RCc N xo′))) N ⦃ LaneRec.ok (RCc N xo′) ⦄ al′ (chain-seat-seen N al′ ct qp xo′ ch) qs)
+                (proj₂ tc) tt nl₁
+
+    cc-seat-seen : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt (maps env) ρ N q q* → Lvl true q q* p p* → q ≺ p
+                 → ∀ {qv a} (xo : oM N qv (out a)) → Lvl true q q* (RS N xo) (laneX (RS* N xo))
+    cc-seat-seen N al′ ct qp xo = chain-seat-seen N al′ ct qp xo (cc-chain N xo)
 
     -- Two lanes: one queued under the other's end, or the one's
     -- subscription fair to the other's stream.
