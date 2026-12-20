@@ -82,9 +82,9 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
   -- rows but the one its subscription lies under are fair to a lane
   -- (`src-fair`); that one is a value (`root-out`), its marker twin to
   -- the lane's rows and before its subscription (`mark-twin`,
-  -- `mark-sub`); of two lanes, one's rows are fair to the other but an
-  -- end handed off over the other's subscription (`lanes-fair`): a queued
-  -- lane is seated at such an end; a lane subscribes after
+  -- `mark-sub`); of two lanes, one's rows are fair to the other's
+  -- subscription but an end handed off over it, or that subscription is
+  -- queued under the one's end (`lanes-hang`); a lane subscribes after
   -- the joiner, in its instant as the joiner's image is in its own
   -- (`sub-after`, `sub-inst`); a hand-off's row is twin to every other
   -- row and every lane row (`hand-twin`, `hand-lane-twin`); a lane's
@@ -121,10 +121,42 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     LParts : ∀ N {q a} → oM N q (out a) → Pos → Pos → (Pos → Set) → Set₁
     LParts N xo w w* K = Parts (maps env) ρ (Out.rel (LaneRec.lane (RC N xo))) N w w* K
 
+    -- The source's rows and its puts on skips fair to a pair, those
+    -- kept: a lane's order reads no put on a value.
+    SrcParts : ℕ → Pos → Pos → (Pos → Set) → Set₁
+    SrcParts N w w* K =
+        (∀ {k e} zs zs* → oM N k e → Unpinned e → ¬ RO.Late N k → K k → Fair (maps env) ρ N w w* true (k ⊕ˡ zs) (RO.φ N k ⊕ˡ zs*))
+      × (∀ {k l} zs zs* → oM N k skip → RO.Put N k l → K k → Fair (maps env) ρ N w w* false (k ⊕ˡ zs) (l ⊕ˡ zs*))
+
+    src-parts : ∀ {N w w* K} → Parts (maps env) ρ (Out.rel Os) N w w* K → SrcParts N w w* K
+    src-parts P = proj₁ P , (λ zs zs* x → proj₂ P zs zs* x)
+
     -- A lane's rows kept against another lane's subscription: all but an
     -- end it hands off that the subscription lies under.
     LKeep : ∀ N {q a q′ a′} → oM N q (out a) → oM N q′ (out a′) → Pos → Set
     LKeep N xo xo′ k = ¬ (k ⊑ RS N xo × TR (LaneRec.tab (RC N xo′)) k end × Hand N k)
+
+    -- A lane's subscription under another's end it hands off, as its
+    -- image under the end's.
+    Under : ∀ N {q a q′ a′} → oM N q (out a) → oM N q′ (out a′) → Set
+    Under N xo xo′ =
+      Σ Pos λ c → TR (LaneRec.tab (RC N xo′)) c end × Hand N c
+      × (Σ (List Label) λ ls → RS N xo ≡ c ⊕ˡ (ix 1 ∷ ls))
+      × (Σ Label λ l* → Σ (List Label) λ ls* → laneX (RS* N xo) ≡ Rel.φ (Out.rel (LaneRec.lane (RC N xo′))) N c ⊕ˡ (l* ∷ ls*))
+
+    -- A lane's rows fair to a subscription under its end, but the end.
+    under-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → Under N xo xo′
+               → LParts N xo′ (RS N xo) (laneX (RS* N xo)) (LKeep N xo xo′)
+    under-fair N xo xo′ (c , tc , hc , (ls , eq) , (l* , ls* , eq*)) =
+      subst₂ (λ w w* → LParts N xo′ w w* (LKeep N xo xo′)) (sym eq) (sym eq*)
+        ( (λ zs zs* x u nl nk → proj₁ FL zs zs* x u nl (nc nk))
+        , (λ zs zs* x pu nk → proj₂ FL zs zs* x pu (nc nk)) )
+      where
+        R′ = Out.rel (LaneRec.lane (RC N xo′))
+        FL = RestAt.fair-below (Out.rest (LaneRec.lane (RC N xo′))) N ⦃ rc-ok N xo′ ⦄ {l = ix 1} {ls = ls} {l* = l*} {ls* = ls*}
+               tc tt (nl-ev (Rel.corr R′ N ⦃ rc-ok N xo′ ⦄) tc (λ ()))
+        nc : ∀ {k} → LKeep N xo xo′ k → ¬ k ≡ c
+        nc nk refl = nk (subst (c ⊑_) (sym eq) (⊑-⊕ˡ c (ix 1 ∷ ls)) , tc , hc)
 
     -- A lane's put, the lane's own read one label down, its landing a
     -- row of the elaborated lane.
@@ -149,14 +181,14 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
     record SeatOrd : Set₁ where
       field
-        src-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → Parts (maps env) ρ (Out.rel Os) N (RS N xo) (laneX (RS* N xo)) (λ k → ¬ k ⊑ RS N xo)
+        src-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → SrcParts N (RS N xo) (laneX (RS* N xo)) (λ k → ¬ k ⊑ RS N xo)
         root-out : ∀ N {q a b e} (xo : oM N q (out a)) → oM N b e → b ⊑ RS N xo → Σ A λ a′ → e ≡ out a′
         mark-twin : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b a′ k e} (xo : oM N q (out a)) → oM N b (out a′) → b ⊑ RS N xo
                   → RT N xo k e → RS N xo ≺ k → Unpinned e → ¬ RL (RC N xo) k
                   → Twin (b ⊕ [ ix 0 ]) (φ′ N (b ⊕ [ ix 0 ])) k (φ′ N k)
         mark-sub : ∀ N {q a b a′} (xo : oM N q (out a)) → oM N b (out a′) → b ⊑ RS N xo → (b ⊕ [ ix 0 ]) ≺ RS N xo
-        lanes-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → ¬ q′ ≡ q
-                   → LParts N xo′ (RS N xo) (laneX (RS* N xo)) (LKeep N xo xo′) ⊎ LParts N xo (RS N xo′) (laneX (RS* N xo′)) (LKeep N xo′ xo)
+        lanes-hang : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → ¬ q′ ≡ q
+                   → LParts N xo′ (RS N xo) (laneX (RS* N xo)) (LKeep N xo xo′) ⊎ Under N xo′ xo
         sub-after : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → p ≺ RS N xo × c₁ ≺ laneX (RS* N xo)
         sub-inst : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → (instantOf (RS N xo) ≡ instantOf p ⇔ instantOf (laneX (RS* N xo)) ≡ instantOf c₁)
         hand-twin : ∀ N ⦃ _ : OkAt Sp N ⦄ {k k′ e′} → HandAt N k → TR (Pd op N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → ¬ k′ ≡ k
@@ -176,6 +208,17 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     open SeatOrdOf Os Ls Lc al lk Sg J hiding (lput-xr; lput-x; src-after; SFair; LParts)
     open SeatOrdOf Os Ls Lc al lk Sg J using (lput-xr; lput-x; src-after; SFair; LParts) public
     module SO = SeatOrd SO
+
+    -- Of two lanes, one's rows fair to the other's subscription but an
+    -- end handed off over it.
+    lanes-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → ¬ q′ ≡ q
+               → LParts N xo′ (RS N xo) (laneX (RS* N xo)) (LKeep N xo xo′) ⊎ LParts N xo (RS N xo′) (laneX (RS* N xo′)) (LKeep N xo′ xo)
+    lanes-fair N xo xo′ ne = go (SO.lanes-hang N xo xo′ ne)
+      where
+        go : LParts N xo′ (RS N xo) (laneX (RS* N xo)) (LKeep N xo xo′) ⊎ Under N xo′ xo
+           → LParts N xo′ (RS N xo) (laneX (RS* N xo)) (LKeep N xo xo′) ⊎ LParts N xo (RS N xo′) (laneX (RS* N xo′)) (LKeep N xo′ xo)
+        go (inj₁ L) = inj₁ L
+        go (inj₂ U) = inj₂ (under-fair N xo′ xo U)
     open LC.Over Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr)
     open LC.Over Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lZs; lφ-ˡ) public
 
@@ -226,7 +269,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     un-part (pmark xo) un x₀ ne         = ⊥-elim (RO.flat xo x₀)
     un-part (psrc x′ ne′ up) un x₀ ne   = subst Unpinned (RO.func x′ x₀) (up un)
     un-part (plane xo y ly ee _) un x₀ ne = ⊥-elim (held-apart xo y ly (inj₁ (_ , x₀ , ne)))
-    un-part {N} (phand xo y _ h) un x₀ ne = ⊥-elim (hand-not-src N xo y h x₀)
+    un-part {N} (phand xo y _ _ _ h) un x₀ ne = ⊥-elim (hand-not-src N xo y h x₀)
 
     obase : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (Pd op N) k e → Unpinned e → ¬ Late′ N k → OuterAt N k → Base N k
     obase N {k} x un nl (inj₁ (e₀ , x₀ , ne)) =
@@ -407,7 +450,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
                    → (xo : oM N q (out a)) → RT N xo k e₀ → RS N xo ≺ k → (¬ e₀ ≡ end → e₀ ≡ e) → (e₀ ≡ end → ¬ Hand N k)
                    → (xo′ : oM N q′ (out a′)) → RT N xo′ k′ e₀′ → RS N xo′ ≺ k′ → (¬ e₀′ ≡ end → e₀′ ≡ e′) → (e₀′ ≡ end → ¬ Hand N k′)
                    → ¬ q′ ≡ q → Twin k (φ′ N k) k′ (φ′ N k′)
-    lane-lane-twin N {k} {k′} x x′ un un′ nl nl′ xo y ly ee nh xo′ y′ ly′ ee′ nh′ ne = ll (SO.lanes-fair N xo xo′ ne)
+    lane-lane-twin N {k} {k′} x x′ un un′ nl nl′ xo y ly ee nh xo′ y′ ly′ ee′ nh′ ne = ll (lanes-fair N xo xo′ ne)
       where
         ll : LParts N xo′ (RS N xo) (laneX (RS* N xo)) (LKeep N xo xo′) ⊎ LParts N xo (RS N xo′) (laneX (RS* N xo′)) (LKeep N xo′ xo)
            → Twin k (φ′ N k) k′ (φ′ N k′)
@@ -476,7 +519,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         ob (inj₂ (b , _ , xb , bu , eq)) =
           ⊥-elim (≺-irrefl {k} (≺-trans {k} {b ⊕ [ ix 0 ]} {k} (subst (k ≺_) eq lt) (≺-trans {b ⊕ [ ix 0 ]} {RS N xo} {k} (SO.mark-sub N xo xb bu) ly)))
     lane-before N {k = k} {l = l} {k′ = k′} x xo y ly ee pl x′ un′ nl′ lt (inj₂ (q′ , (a′ , xo′ , e₀′ , y′ , ly′ , ee′ , nh′) , ne)) =
-      lb (SO.lanes-fair N xo xo′ (λ e → ne (sym e)))
+      lb (lanes-fair N xo xo′ (λ e → ne (sym e)))
       where
         lb : LParts N xo′ (RS N xo) (laneX (RS* N xo)) (LKeep N xo xo′) ⊎ LParts N xo (RS N xo′) (laneX (RS* N xo′)) (LKeep N xo′ xo)
            → l ≼ φ′ N k′
@@ -520,7 +563,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     part-after N x (pmark xo)         un nl = base-after N (obase N x un nl (inj₂ (_ , _ , xo , refl)))
     part-after N x (psrc x₀ ne _)     un nl = base-after N (obase N x un nl (inj₁ (_ , x₀ , ne)))
     part-after N x (plane xo y ly ee _) un nl = lane-after N xo y ly (unp₀ ee un) (lane-nl xo y ly nl)
-    part-after N x (phand {c = c} xo y ly h) un nl =
+    part-after N x (phand {c = c} xo y ly _ _ h) un nl =
       subst (c₁ ≺_) (sym (hand-φ N xo y h))
         (≺-≼-≺ {c₁} {lφ (RC N xo) c} {lφ (RC N xo) c ⊕ [ ix 0 ]}
           (subst (c₁ ≺_) (lane-φ xo y ly) (lane-after N xo y ly tt (lane-nl xo y ly (lane-end-late xo y ly))))
@@ -536,15 +579,19 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
                    ⊎ (Σ Pos λ q → Σ A λ a → Σ (Ev B) λ e′ → Σ (oM N q (out a)) λ xo → (RT N xo k e′ × RS N xo ≺ k) × Put′ N k l)
                    ⊎ (HandAt N k × l ≡ φ′ N k)
 
-    part-put : ∀ N {k e l} → Part N k e → Put′ N k l → PutSplit N k l
-    part-put N (pmark xo) pl                     = ⊥-elim (RO.flat xo (proj₁ (proj₂ (outer-put N (inj₂ (_ , _ , xo , refl)) pl))))
-    part-put N (psrc x₀ ne _) pl                 = inj₁ (_ , x₀ , pl)
-    part-put N (plane {q} {a} xo y ly ee _) pl     = inj₂ (inj₁ (q , a , _ , xo , (y , ly) , pl))
-    part-put N {l = l} (phand {c = c} xo y ly h) pl = hp (subst (putAt N (c ⊕ [ ix 0 ]) l) (hand-unheld N xo y h) pl)
+    -- A hand-off's row is put only on its own image.
+    hand-split : ∀ N {q a c l} (xo : oM N q (out a)) → RT N xo c end → RS N xo ≺ c → Hand N c → Put′ N (c ⊕ [ ix 0 ]) l → PutSplit N (c ⊕ [ ix 0 ]) l
+    hand-split N {c = c} {l} xo y ly h pl = hp (subst (putAt N (c ⊕ [ ix 0 ]) l) (hand-unheld N xo y h) pl)
       where
         hp : putAt N (c ⊕ [ ix 0 ]) l nothing → PutSplit N (c ⊕ [ ix 0 ]) l
         hp (inj₁ (_ , x₀ , _)) = ⊥-elim (hand-not-src N xo y h x₀)
         hp (inj₂ (_ , _ , eq)) = inj₂ (inj₂ ((_ , _ , xo , c , y , ly , h , refl) , eq))
+
+    part-put : ∀ N {k e l} → Part N k e → Put′ N k l → PutSplit N k l
+    part-put N (pmark xo) pl                     = ⊥-elim (RO.flat xo (proj₁ (proj₂ (outer-put N (inj₂ (_ , _ , xo , refl)) pl))))
+    part-put N (psrc x₀ ne _) pl                 = inj₁ (_ , x₀ , pl)
+    part-put N (plane {q} {a} xo y ly ee _) pl     = inj₂ (inj₁ (q , a , _ , xo , (y , ly) , pl))
+    part-put N (phand xo y ly _ _ h) pl            = hand-split N xo y ly h pl
 
     -- A lane's put lands on no end of its lane.
     lput-end : ∀ {N} (R : LaneRec N) {c l} → lPut R c l → TR (LaneRec.tab R) c end → ⊥
@@ -560,7 +607,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
     -- A hand-off's row: put on its own image, not late, no pin.
     hand-put : ∀ N {k l} → HandAt N k → Put′ N k l → l ≡ φ′ N k
-    hand-put N {l = l} (_ , _ , xo , c , y , ly , h , refl) pl = hp (part-put N (phand xo y ly h) pl)
+    hand-put N {l = l} (_ , _ , xo , c , y , ly , h , refl) pl = hp (hand-split N xo y ly h pl)
       where
         hp : PutSplit N (c ⊕ [ ix 0 ]) l → l ≡ φ′ N (c ⊕ [ ix 0 ])
         hp (inj₁ (_ , x₀ , _)) = ⊥-elim (hand-not-src N xo y h x₀)
@@ -596,7 +643,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         same-q : ∀ {q′ a′ e′} → q′ ≡ q → (xo′ : oM N q′ (out a′)) → RT N xo′ k e′ → Put′ N k l → l ≼ φ′ N c
         same-q refl xo′ y′ pl₀ = same-a (o-func xo′ xo) xo′ y′ pl₀
         other : ∀ {q′ a′ e′} → ¬ q′ ≡ q → (xo′ : oM N q′ (out a′)) → RT N xo′ k e′ → RS N xo′ ≺ k → Put′ N k l → l ≼ φ′ N c
-        other ne xo′ y′ ly′ pl₀ = lb (SO.lanes-fair N xo xo′ ne)
+        other ne xo′ y′ ly′ pl₀ = lb (lanes-fair N xo xo′ ne)
           where
             lb : LParts N xo′ (RS N xo) (laneX (RS* N xo)) (LKeep N xo xo′) ⊎ LParts N xo (RS N xo′) (laneX (RS* N xo′)) (LKeep N xo′ xo)
                → l ≼ φ′ N c
@@ -679,7 +726,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         (bk-lane N (lastWith-∈ _ (Seats N) (mg-holder N xo y ly))
           (in-up {B = Rel.bk (Out.rel (LaneRec.lane (RC N xo))) N}
                  (Rel.in-bk (Out.rel (LaneRec.lane (RC N xo))) ⦃ rc-ok N xo ⦄ (rt-tab N xo y) (unp₀ ee un) (lane-nl xo y ly nl)) (lane-up (RC N xo) k)))
-    part-bk N x (phand xo y ly h) un nl = hand-bk N xo y ly h
+    part-bk N x (phand xo y ly _ _ h) un nl = hand-bk N xo y ly h
 
     mg-in-bk : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (Pd op N) k e → Unpinned e → ¬ Late′ N k → k ∈ bk′ N (φ′ N k)
     mg-in-bk {N} x un nl = part-bk N x (part (j→ x)) un nl
@@ -763,7 +810,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     open Joiners Os Ls Lc al lk
     open Joins J
     open LC.Over Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lZs; lφ-ˡ)
-    open SeatOrdOf Os Ls Lc al lk mergeSeat J using (SeatOrd; LParts; src-after)
+    open SeatOrdOf Os Ls Lc al lk mergeSeat J using (SeatOrd; LParts; src-after; src-parts)
     open Seating mergeSeat using (RT; RT*)
 
     LS : Pos → List Label
@@ -894,12 +941,12 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
     mergeOrd : SeatOrd
     mergeOrd = record
-      { src-fair = below-under
+      { src-fair = λ N xo → src-parts (below-under N xo)
       ; root-out = λ N {q} {a} xo x bu → a , RO.func x (subst (λ z → oM N z (out a)) (sym (src-under N xo x bu)) xo)
       ; mark-twin = λ N {q} {k = k} xo xb bu y ly un nl →
           subst (λ z → Twin (z ⊕ [ ix 0 ]) (φ′ N (z ⊕ [ ix 0 ])) k (φ′ N k)) (sym (src-under N xo xb bu)) (mark-twin N xo y ly un nl)
       ; mark-sub = λ N {q} xo xb bu → subst (λ z → (z ⊕ [ ix 0 ]) ≺ (q ⊕ [ ix 1 ])) (sym (src-under N xo xb bu)) (ticks q 0)
-      ; lanes-fair = λ N xo xo′ ne → inj₁ (keep-all (lanes-fair₁ N xo xo′ ne))
+      ; lanes-hang = λ N xo xo′ ne → inj₁ (keep-all (lanes-fair₁ N xo xo′ ne))
       ; sub-after = mg-sub-after
       ; sub-inst = mg-sub-inst
       ; hand-twin = mg-hand-twin

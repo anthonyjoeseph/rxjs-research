@@ -23,16 +23,13 @@ open import Data.List.Relation.Unary.Any using (here; there) renaming (map to an
 open import Data.Maybe using (just; nothing)
 import Data.Maybe as M
 open import Data.Nat using (ℕ; _+_)
-open import Data.Product using (Σ; _×_; _,_; proj₂)
-open import Data.Sum using ([_,_]′)
-open import Data.Unit using (tt)
+open import Data.Product using (_×_)
 
 open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_; inside)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Unpinned; pin; _≼_; Ev; skip)
+open import denotation.EmissionSet using (Unpinned; pin; _≼_; skip)
 open import denotation.Laws.Worlds using (_⊑_)
-open import simultaneous.Horizon using (module Cuts)
 open import simultaneous.HorizonJoin using (module JoinBd)
 open import simultaneous.LaneCorr using (module LaneCorr)
 open JoinBd using (outerB; laneB; laneH)
@@ -57,6 +54,7 @@ open import simultaneous.TableSwitch using (module Switching)
 open import simultaneous.TableExhaust using (module Exhausting)
 open import simultaneous.JoinRest using (module JoinRest)
 open import simultaneous.ConcatSeat using (module ConcatSeat)
+open import simultaneous.ConcatPair using (module ConcatPair)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; each; laneˢ; laneSrc; closer; combined; trackers)
 
@@ -119,15 +117,15 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       cc-after-φ : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k e → Unpinned e → ¬ Late′ N k → c₁ ≼ φ′ N k
       cc-after-φ = ConcatSeat.Seat.SP.mg-after-φ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
 
-      postulate
-        cc-bcorr    : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (jbd (mergeᶠ (just k)) N) (jbd* (mergeᶠ (just k)) N)
-        cc-stable : Stable Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ (jbd (mergeᶠ (just k))) (jbd* (mergeᶠ (just k)))
-        -- every row not late imaged at a row of the elaborated join
-        cc-img : ∀ N ⦃ _ : OkAt Sp N ⦄ {y} → Own (TR (P′ N)) (Late′ N) y → Σ (Ev (IE B)) (TR (Q′ N) (φ′ N y))
+      cc-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (jbd (mergeᶠ (just k)) N) (jbd* (mergeᶠ (just k)) N)
+      cc-bcorr = ConcatPair.Pair.cc-bcorr n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
 
-      -- A put skip is imaged as any row is, so over no boundary.
+      postulate
+        cc-stable : Stable Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ (jbd (mergeᶠ (just k))) (jbd* (mergeᶠ (just k)))
+
+      -- A put skip's image lies over no elaborated boundary.
       cc-put-off* : ∀ {N y l b g} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) y skip → ¬ Late′ N y → Put′ N y l → jbd* (mergeᶠ (just k)) N b g → ¬ φ′ N y ⊑ b
-      cc-put-off* x nl _ b₀ = Cuts.Bounded.gap (jbounded* (mergeᶠ (just k))) b₀ (proj₂ (cc-img _ (skip , x , tt , nl)))
+      cc-put-off* = ConcatPair.Pair.cc-put-off* n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
 
       cc-got : ∀ N → Got (P′ N)
       cc-got N = pd-got (mergeᶠ (just k)) N
