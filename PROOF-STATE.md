@@ -246,16 +246,6 @@ shallower cut's hangs.
 
 Members: `cc-seat-settle`, `cc-val-sub`, `cc-done*-agree`, `cc-hand*-agree`.
 
-#### THE BOUNDED MERGE'S ORDER
-
-Its order facts are the seated joiner's (`JoinGenRest`). Open: a pair
-fair to, or cut before, the merge so to each lane at its seat; a put
-before a hand-off apart from the hand-off's image; a lane queued under
-another's end seeing the other's pairs fair. Untried. Settled by bodies,
-or a fair pair crossing a queued lane's seat.
-
-Members: `cc-seat-fair`, `cc-seat-seen`, `cc-put-hand-apart`, `cc-under-bd`.
-
 #### THE BOUNDED MERGE'S SEATING
 
 The bounded merge's record is written: lanes enumerated level by level,

@@ -16,7 +16,7 @@
 module simultaneous.JoinGen where
 
 open import Data.Bool using (T; true; false; if_then_else_)
-open import Data.List using (List; []; _∷_; [_]; _++_)
+open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
@@ -52,9 +52,8 @@ open import simultaneous.TableEnv using (LinkedOn; Ren; Aligned; EnvR; maps; lw;
 open import simultaneous.MergeCorr using (dec; skip-out)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.MergeOrd using (module MergeOrd)
-open import simultaneous.MergeParts using (⊕ˡ-++)
 open import simultaneous.ShareBd using (module ShareBd)
-open import simultaneous.JoinHang using (cons-of; past-ext; ext⇔; kid; chain; ord-off)
+open import simultaneous.JoinHang using (past-ext; ext⇔; kid; chain; ord-off)
 open JoinBd using (outerB; laneB; laneH)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab)
@@ -183,8 +182,8 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       LX : ∀ N {q a} → oM N q (out a) → Pos → Pos → Set₁
       LX N xo z z* = LOrd N xo z z* × OwnBtw N xo z z* × EnvCut (maps env) ρ N z z*
-                   × (∀ {y e l ls l* ls*} → RT N xo y e → T (shownᵇ e) → ¬ Late′ N y
-                      → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*)
+                   × (∀ {y e l ls l* ls*} → TR (LaneRec.tab (RC N xo)) y e → T (shownᵇ e) → ¬ Rel.Late (Out.rel (LaneRec.lane (RC N xo))) N y
+                      → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (Rel.φ (Out.rel (LaneRec.lane (RC N xo))) N y ⊕ˡ (l* ∷ ls*)) true z z*)
                    × (∀ {w w*} → SFair N xo true w w* → Fair (maps env) ρ N w w* true z z*)
 
       ----------------------------------------------------------------------
@@ -367,19 +366,7 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
               ( proj₁ (proj₂ bf)
               , λ {k} {e} y ly un nl h → off*-mark RL′ (e , rt-tab N xo y , un , lane-nl xo y ly nl) mz*
                   (⊑-trans (⊑-⊕ˡ (Rel.φ RL′ N k) (lZs R k)) (subst (_⊑ z*) (trans (lane-φ xo y ly) (lφ-ˡ R k)) h)))
-            , own-btw N {q* = val* N q} {a* = a} xo bt , ec , (λ {y} {e} {l} {ls} {l*} {ls*} → shown {y} {e} {l} {ls} {l*} {ls*}) , proj₂ (proj₂ bf)
-            where
-              shown : ∀ {y e l ls l* ls*} → RT N xo y e → T (shownᵇ e) → ¬ Late′ N y
-                    → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*
-              shown {y} {e} {l} {ls} {l*} {ls*} y′ sh nl = go (cons-of (lZs R y) l* ls*)
-                where
-                  ly = lane-past N xo y′
-                  go : (Σ Label λ h → Σ (List Label) λ t → lZs R y ++ (l* ∷ ls*) ≡ h ∷ t)
-                     → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*
-                  go (h , t , eq) = subst (λ v → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) v true z z*)
-                    (trans (cong (Rel.φ RL′ N y ⊕ˡ_) (sym eq))
-                      (trans (⊕ˡ-++ (Rel.φ RL′ N y) (lZs R y) (l* ∷ ls*)) (cong (_⊕ˡ (l* ∷ ls*)) (sym (trans (lane-φ xo y′ ly) (lφ-ˡ R y))))))
-                    (proj₁ bf {y} {e} {l} {ls} {h} {t} (rt-tab N xo y′) sh (lane-nl xo y′ ly nl))
+            , own-btw N {q* = val* N q} {a* = a} xo bt , ec , (λ {y} {e} {l} {ls} {l*} {ls*} → proj₁ bf {y} {e} {l} {ls} {l*} {ls*}) , proj₂ (proj₂ bf)
 
           tagTo : ∀ {b* g g*} → Rel.Bd* RL′ N b* g* → IR.TagToX XR g g* → JP.IL.TagToX N q a (val* N q) a (LX N xo) g g*
           tagTo _ IR.plain-free          = Inter.plain-free

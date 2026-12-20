@@ -29,40 +29,12 @@ module ConcatRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
   module Rest {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
               (k : ℕ) where
-    postulate
-      -- a pair fair to the bounded merge is fair to each lane
-      cc-seat-fair : JoinGenRest.GenRest.SeatFair n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
-                   (ConcatSeat.Seat.ccSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
-                   (ConcatSeat.Seat.ccJ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
-                   (ConcatSeat.Seat.ccOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
-                   (ConcatPair.Pair.hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
-                   (ConcatPair.Pair.hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
-      -- a pair cut before the bounded merge is cut before each lane alike
-      cc-seat-seen : JoinGenRest.GenRest.SeatSeen n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
-                   (ConcatSeat.Seat.ccSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
-                   (ConcatSeat.Seat.ccJ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
-                   (ConcatSeat.Seat.ccOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
-                   (ConcatPair.Pair.hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
-                   (ConcatPair.Pair.hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
-      -- a put before a hand-off lies apart from the hand-off's image, or on it
-      cc-put-hand-apart : JoinGenRest.GenRest.PutHandApart n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
-                   (ConcatSeat.Seat.ccSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
-                   (ConcatSeat.Seat.ccJ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
-                   (ConcatSeat.Seat.ccOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
-                   (ConcatPair.Pair.hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
-                   (ConcatPair.Pair.hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
-      -- a lane queued under another's end sees the other's pairs fair
-      cc-under-bd : JoinGenRest.GenRest.UnderBd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
-                   (ConcatSeat.Seat.ccSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
-                   (ConcatSeat.Seat.ccJ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
-                   (ConcatSeat.Seat.ccOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
-                   (ConcatPair.Pair.hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
-                   (ConcatPair.Pair.hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
-
     rests : JoinGenRest.GenRest.Rests n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
                    (ConcatSeat.Seat.ccSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
                    (ConcatSeat.Seat.ccJ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
                    (ConcatSeat.Seat.ccOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
                    (ConcatPair.Pair.hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
                    (ConcatPair.Pair.hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
-    rests = record { seat-fair = cc-seat-fair ; seat-seen = cc-seat-seen ; put-hand-apart = cc-put-hand-apart ; under-bd = cc-under-bd }
+    rests = record
+      { seat-fair = λ N ⦃ ok ⦄ {q} {a} xo {b} {u} {u*} → ConcatSeat.Seat.cc-seat-fair n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k N ⦃ ok ⦄ {q} {a} xo {b} {u} {u*}
+      ; seat-seen = λ N ⦃ ok ⦄ {q} {q*} al′ ct qp {qv} {a} xo → ConcatSeat.Seat.cc-seat-seen n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k N ⦃ ok ⦄ {q} {q*} al′ ct qp {qv} {a} xo }
