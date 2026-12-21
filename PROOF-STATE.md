@@ -169,7 +169,7 @@ combined scan, closer and share owe which rows they keep, which they
 move and where. Untried. Settled by
 bodies, or a kept row whose hang the layer drops.
 
-Members: `cb-keeps`, `cz-keeps`, `cz-only`, `sr-bcorr-env`.
+Members: `cb-keeps`, `cz-only`, `sr-bcorr-env`.
 
 #### THE ONE-CHILD HANGS
 

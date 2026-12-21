@@ -36,7 +36,7 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; listC-ok; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Same; Rel; off*-mark; Corr; Across; Stable; across-of; module Across; Steady; steady-of)
 open import simultaneous.TableKit using (TR; Got)
-open import simultaneous.Horizon using (Tag; free; held; hold; module Cuts)
+open import simultaneous.Horizon using (Tag; free; held; hold; module Cuts; module ConnBd)
 open import simultaneous.HorizonCorr using (module Inter; module Wrap; Own; OwnPut; Btw; PB; PA)
 open import denotation.Up using (up; up-⊕)
 open import simultaneous.TableEnv using (Ren; wk; got-ok; pin-ok; after-ok; pin-after-ok; Tab; Tab*; _⊕ˡ_; ⊑-⊕ˡ; linked-r*; Aligned;
@@ -490,8 +490,14 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     cz-bounded* : Cuts.Bounded (λ N → TR (Q′ N)) cz-bd*
     cz-bounded* = tree-bounded false n (body op) ρ*h uρ*h Dh c₃ ad₃
 
-    postulate
+    -- The combined run's hangs are the closer's body's, as its tree's are.
+    opaque
+      unfolding cl-tab uρ*c clD
+
       cz-keeps    : ∀ N ⦃ _ : OkAt Sp N ⦄ {b b* g g*} → Rel.Bd R N b g → Rel.Bd* R N b* g* → Btw (Own (TR (P′ N)) (Late′ N)) (Rel.φ R N) b b* → cz-bd* N b* g*
+      cz-keeps N _ bd* _ = ConnBd.bodyB bd*
+
+    postulate
       cz-only     : ∀ N ⦃ _ : OkAt Sp N ⦄ {b g} → cz-bd* N b g → Σ Tag λ g₀ → Rel.Bd* R N b g₀ × (g ≡ g₀ ⊎ g ≡ free)
 
     -- Every hang of the combined run is the closer's, partnered as it is:
