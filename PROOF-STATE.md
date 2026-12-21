@@ -213,41 +213,28 @@ Members: `cb-row←`, `cb-put-under`, `cz-row←`, `sr-row←`, `sr-src-row←`,
 
 The switch's record is the merge's assembly over every lane, a lane cut
 off (`Superseded`) where the next value arrives. Open: a kept pin
-inside its connect's burst, past a superseding value, is owed its lane
-clear up to its placement, though only the join is. A superseding value
-lies under the connect there, so either no outer row can (the case is
-vacuous), or the pin settles as a pin does (`Cuts.Bounded.fwd-pin`:
-clear at the connect, held boundaries past the row), which `Hangs`
-cannot yet say. Settled by its body, or an outer row under a lane's
-connect, or a free lane boundary in a burst before a kept pin.
+inside its connect's burst, its lane cut at the pin by a value of its
+instant, pulls to a shallower cut placed alike. Its lane need not be
+clear there, so the row must settle as a pin (`Cuts.Bounded.fwd-pin`).
+Settled by its body, or an outer row under a lane's connect.
 
-Members: `sw-lane-kept`.
+Members: `sw-kept-pull`.
 
 #### THE BOUNDED MERGE'S QUEUE
 
-A queued lane is seated at the end of the lane it waited on; its
-source fairness and subscription order are carried down its chain
-(`chain-fair`, `chain-after`).  Open: the chain's root value twin to a
-lane queued past a timer end (`cc-root-twin`); whether a queued lane and
-another are one behind the other or twins (`cc-lanes-twin`); instants
-along a chain.  Settled by bodies, or a timer end whose image's instant parts
-from its own.
+A queued lane is seated at the end of the lane it waited on; two lanes
+are ordered down their chains (`lanes-both`), a queued lane twin to
+whatever is fair to the lane it waited on. Open: a lane under another's
+handed end against a third (`cc-past`: a lane queued behind a hot
+reader's end lies under no source value); a lane's subscription under
+another's nests under its handed end (`cc-sub-nest`); a handed end's
+mark against every lane row (`cc-hand-lane-twin`, false of the handed
+end's own row as stated: owes a hypothesis parting the two). Settled by
+bodies, or a lane past a handed end ordered unlike its image.
 
-Members: `cc-root-twin`, `cc-lanes-twin`, `cc-chain`, `cc-own*`,
-`cc-behind*`, `cc-src-pos`, `cc-mark-twin`, `cc-sub-inst`, `cc-seat-img`,
-`cc-hand-twin`, `cc-hand-lane-twin`, `cc-pin-past`.
-
-#### THE BOUNDED MERGE'S PAIRS
-
-Its pair is the seated joiner's (`JoinGen`); a lane's pair orders every
-row fair to it, by `SeatOrd.lanes-hang`. Open: an outer pair fair to
-every lane; a guard or hand-off a lane is seated under fair to it; a
-lane queued under another's end, cut by and off the other's pairs.
-Untried. Settled by bodies, or a queued lane's row between a pair of its
-waited-on lane on one side only.
-
-Members: `cc-o-fair`, `cc-mark-fair`, `cc-hand-fair`, `cc-queued-row`,
-`cc-queued-put`, `cc-queued-off`.
+Members: `cc-past`, `cc-sub-nest`, `cc-own-free`, `cc-end-one`,
+`cc-img-under`, `cc-root*`, `cc-behind*`, `cc-src-pos`, `cc-hand-sub`,
+`cc-hand-sub*`, `cc-hand-twin`, `cc-hand-lane-twin`, `cc-pin-past`.
 
 #### THE BOUNDED MERGE'S SETTLING
 
@@ -262,27 +249,28 @@ Members: `cc-seat-settle`, `cc-val-sub`, `cc-done*-agree`, `cc-hand*-agree`.
 
 #### THE BOUNDED MERGE'S SEATING
 
-The bounded merge's record is written: lanes enumerated level by level,
-a queued lane's record had from the lane it waited on, at its end.
-Untried: its seating's facts read off the listing, the queue's state a
-run's. Settled by bodies.
+The bounded merge's record and its pairs' holder are written. Open: the
+seating's facts read off the listing, the queue's state a run's, the
+elaborated queue subscribing where the plain one does. Untried. Settled
+by bodies.
 
-Members: `cc-rc-sub`, `cc-unheld`, `cc-mark-unheld`, `cc-end-above`,
-`cc-mark-above`, `cc-holder`, `cc-lane-at*`, `cc-lane-of*`,
-`cc-lane-same`, `cc-hand?`, `cc-hand→*`, `cc-hand*←`, `cc-hand-not-src`,
-`cc-put-unhanded`, `cc-seat-of`, `cc-hand-unheld`, `cc-hand-above`,
-`cc-done?`, `cc-done*?`, `cc-runs→`, `cc-runs←`, `cc-seat-runs`,
-`cc-done-src`, `cc-done-lane`, `cc-sub*-started`, `cc-rc-sub*`,
-`cc-sub*-at`.
+Members: `cc-lane-at*`, `cc-lane-of*`, `cc-lane-same`, `cc-hand→*`,
+`cc-hand*←`, `cc-hand-not-src`, `cc-put-unhanded`, `cc-done?`, `cc-done*?`,
+`cc-runs→`, `cc-runs←`, `cc-done-src`, `cc-done-lane`, `cc-sub*-started`,
+`cc-rc-sub*`, `cc-sub*-at`.
 
 #### THE CLOSER AND THE SHARE
 
 Each record is its body's, the connect showing its body's rows as they
 are and its source's only as pins and skips; the share puts the
 source's pins where its connect shows them, the layers inside relating
-the plain flatMap without them. Untried: the fields. Settled by bodies.
+the plain flatMap without them. The closer's correspondence is its
+body's grown (`corr-grow`), owing only that each closer mark shares the
+instant of an earlier inner row (the scan reads the same outer row
+first). The share's pins sit before every reader, so borrowing cannot
+place them: untried. Settled by bodies.
 
-Members: `cz-corr`, `sr-corr`, `sr-img`.
+Members: `cz-borrow`, `sr-corr`, `sr-img`.
 
 #### THE CONNECT'S HOT
 

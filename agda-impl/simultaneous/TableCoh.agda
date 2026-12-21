@@ -38,6 +38,7 @@ open import simultaneous.TableEnv using (Ren; Tab; _⊕ˡ_; Aligned; LinkedOn; l
 open import simultaneous.LaneEndSched using (laneX; readerR)
 open import simultaneous.TableFlat using (module Flat; module Vals; module TabRows; if-≡; lastWith)
 open import simultaneous.TableJoin using (module Joiners)
+open import simultaneous.ConcatSeat using (module ConcatSeat)
 
 open TabRows using (endAt; rowAt; endsAt)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (laneˢ; laneSrc)
@@ -46,11 +47,6 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (lan
 -- Lists related element by element
 
 module _ {a b r : Level} {X : Set a} {Y : Set b} {R : X → Y → Set r} where
-  if-pw : ∀ c {xs ys xs′ ys′} → (c ≡ true → Pointwise R xs xs′) → (c ≡ false → Pointwise R ys ys′)
-        → Pointwise R (if c then xs else ys) (if c then xs′ else ys′)
-  if-pw true  t _ = t refl
-  if-pw false _ f = f refl
-
   maybe-pw : ∀ {w q : Level} {W W′ : Set w} {Q : W → W′ → Set q} {m m′} {g : W → List X} {g′ : W′ → List Y}
            → MP.Pointwise Q m m′ → (∀ {v v′} → Q v v′ → Pointwise R (g v) (g′ v′)) → Pointwise R (maybe g [] m) (maybe g′ [] m′)
   maybe-pw (just q) k = k q
@@ -60,11 +56,6 @@ module _ {a b r : Level} {X : Set a} {Y : Set b} {R : X → Y → Set r} where
              → Pointwise R (maybe g [] m) (maybe g′ [] m)
   maybe-same (just v) k = k v
   maybe-same nothing  _ = []
-
-  cm-pw : ∀ {i : Level} {I : Set i} {g : I → List X} {g′ : I → List Y} → (∀ x → Pointwise R (g x) (g′ x))
-        → ∀ xs → Pointwise R (L.concatMap g xs) (L.concatMap g′ xs)
-  cm-pw k []       = []
-  cm-pw k (x ∷ xs) = pw-++ (k x) (cm-pw k xs)
 
 -- One table's ends, read twice.
 endsAt-≡ : ∀ {X : Set} {m m′ : Maybe (Tb.Listed X)} → m ≡ m′ → ∀ c → MP.Pointwise (λ _ _ → ⊤) (endsAt m c) (endsAt m′ c)
@@ -258,30 +249,38 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     map-x N []       = []
     map-x N (v ∷ vs) = valRec-x v ∷ map-x N vs
 
+    -- The bounded merge's entries are the listing's, whatever the environment.
+    opaque
+      unfolding ConcatSeat.entriesAt
+      ent-same : ∀ k N → ConcatSeat.entriesAt n f s ρ uρ ρι ρ* uρ* E p p* a a* k N ≡ ConcatSeat.entriesAt n f s ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ k N
+      ent-same k N = refl
+
     module _ (k : ℕ) (al : Aligned (maps E) ρ Sp p p*) (al′ : Aligned (maps E′) ρ Sp′ p p*) where
-      module CT  = Joiners.Joins.ConcatTab n f s ρ uρ ρι ρ* uρ* E  p p* a  a*  Os  Ls  Lc  al  lk  k
-      module CT′ = Joiners.Joins.ConcatTab n f s ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ Os′ Ls′ Lc′ al′ lk′ k
+      module CS  = ConcatSeat.Seat n f s ρ uρ ρι ρ* uρ* E  p p* a  a*  Os  Ls  Lc  al  lk  k
+      module CS′ = ConcatSeat.Seat n f s ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ Os′ Ls′ Lc′ al′ lk′ k
 
       -- The bounded merge's lanes, level by level, alike.
-      recs-x : ∀ N es {acc acc′} → LanesX′ acc acc′ → LanesX′ (CT.recs N es acc) (CT′.recs N es acc′)
+      recs-x : ∀ N es {acc acc′} → LanesX′ acc acc′ → LanesX′ (CS.SR.recs N es acc) (CS′.SR.recs N es acc′)
       recs-x N [] pw = pw
-      recs-x N ((_ , q , b , ss) ∷ es) {acc} {acc′} pw = recs-x N es (pw-++ pw (cm-pw one-x ss))
+      recs-x N ((_ , q , b , ss) ∷ es) {acc} {acc′} pw = recs-x N es (pw-++ pw (new-x ss))
         where
-          one-x : ∀ x → LanesX′ (CT.one N q b acc x) (CT′.one N q b acc′ x)
-          one-x (st , _) = if-pw (does (st ≟ᵖ (q ⊕ [ ix 1 ])))
-            (λ _ → maybe-same (valAtPos N q) (λ v → valRec-x v ∷ []))
-            (λ _ → maybe-pw (waitedOn-x pw (up st)) (λ {w} {w′} x → queuedRec-x x (proj₂ w) (proj₂ w′) b ∷ []))
+          by-x : ∀ st bo → LanesX′ (CS.oneBy N q b acc st bo) (CS′.oneBy N q b acc′ st bo)
+          by-x st true  = maybe-same (valAtPos N q) (λ v → valRec-x v ∷ [])
+          by-x st false = maybe-pw (waitedOn-x pw (up st)) (λ {w} {w′} x → queuedRec-x x (proj₂ w) (proj₂ w′) b ∷ [])
+          new-x : ∀ xs → LanesX′ (CS.SR.cmap N (CS.one N q b acc) xs) (CS′.SR.cmap N (CS′.one N q b acc′) xs)
+          new-x [] = []
+          new-x ((st , _) ∷ xs) = pw-++ (by-x st (does (st ≟ᵖ (q ⊕ [ ix 1 ])))) (new-x xs)
 
       concat-x : ∀ N y → Same (Joiners.flat-core n f s ρ uρ ρι ρ* uρ* E  p p* a  a*  (mergeᶠ (just k)) Os  Ls  Lc  al  lk)
                               (Joiners.flat-core n f s ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ (mergeᶠ (just k)) Os′ Ls′ Lc′ al′ lk′) N y
       concat-x N y = same (tabs-x (mergeᶠ (just k)) lanes lanes′ pw y) (tabs-late-x (mergeᶠ (just k)) lanes lanes′ pw y) (tabs-put-x (mergeᶠ (just k)) lanes lanes′ pw y)
         where
           lanes : ∀ N → List (P.LaneRec N)
-          lanes N = CT.recs N (CT.entriesAt N) []
+          lanes N = CS.Seats N
           lanes′ : ∀ N → List (P′.LaneRec N)
-          lanes′ N = CT′.recs N (CT′.entriesAt N) []
+          lanes′ N = CS′.Seats N
           pw : LanesX′ (lanes N) (lanes′ N)
-          pw = recs-x N (CT.entriesAt N) []
+          pw = subst (λ es → LanesX′ (lanes N) (CS′.SR.recs N es [])) (ent-same k N) (recs-x N (ConcatSeat.entriesAt n f s ρ uρ ρι ρ* uρ* E p p* a a* k N) [])
 
     -- Each value's lane, of either side.
     valLanes : ∀ N → List (P.LaneRec N)
