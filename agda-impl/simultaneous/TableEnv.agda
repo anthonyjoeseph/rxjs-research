@@ -741,10 +741,10 @@ img-row : ∀ {X : Set} {Sp′ P₁ Q₁ s₁ s₁*} (R₁ : Rel {X} Sp′ P₁ 
 img-row R₁ M {e = out _} x _ with Corr.row→ (Rel.corr R₁ M) x tt
 ... | inj₁ ((e′ , y , _) , _) = e′ , y
 ... | inj₂ (() , _)
-img-row R₁ M {e = end} x _ with Corr.row→ (Rel.corr R₁ M) x tt
+img-row R₁ M {e = ES.end} x _ with Corr.row→ (Rel.corr R₁ M) x tt
 ... | inj₁ ((e′ , y , _) , _) = e′ , y
 ... | inj₂ (() , _)
-img-row R₁ M {e = skip} x ()
+img-row R₁ M {e = ES.skip} x ()
 img-row R₁ M {e = pin _} x ()
 
 -- A put ahead of a pair before its row lies past the pair's image,
