@@ -264,9 +264,13 @@ Members: `cc-lane-at*`, `cc-lane-of*`, `cc-lane-same`, `cc-hand→*`,
 Each record is its body's, the connect showing its body's rows as they
 are and its source's only as pins and skips; the share puts the
 source's pins where its connect shows them, the layers inside relating
-the plain flatMap without them. Untried: the fields. Settled by bodies.
+the plain flatMap without them. The closer's correspondence is its
+body's grown (`corr-grow`), owing only that each closer mark shares the
+instant of an earlier inner row (the scan reads the same outer row
+first). The share's pins sit before every reader, so borrowing cannot
+place them: untried. Settled by bodies.
 
-Members: `cz-corr`, `sr-corr`, `sr-img`.
+Members: `cz-borrow`, `sr-corr`, `sr-img`.
 
 #### THE CONNECT'S HOT
 

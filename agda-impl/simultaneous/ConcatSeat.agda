@@ -85,6 +85,12 @@ open import simultaneous.JoinHang using (sib-twin)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
 
+-- The bounded merge's entries at a cut, by the listing alone.
+opaque
+  entriesOf : ∀ {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) (p : Pos)
+            → ℕ → ℕ → List (ℕ × Pos × A × List (Pos × Tb.Listed B))
+  entriesOf n f s ρ uρ p k N = proj₁ (proj₂ (bounded-entries (3 + N) n k f s {ρ N} (uρ N) p))
+
 module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
@@ -101,9 +107,12 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
   -- The bounded merge's entries at a cut: each value with its
   -- subscriptions, as the schedule starts them, level by level.
+  -- Named off the environment, so both sides of a coherence share it.
+  entriesAt : ℕ → ℕ → List (ℕ × Pos × A × List (Pos × Tb.Listed B))
+  entriesAt = entriesOf n f s ρ uρ p
+
   opaque
-    entriesAt : ℕ → ℕ → List (ℕ × Pos × A × List (Pos × Tb.Listed B))
-    entriesAt k N = proj₁ (proj₂ (bounded-entries (3 + N) n k f s {ρ N} (uρ N) p))
+    unfolding entriesOf
 
     ent-fine : ∀ k N → LevelsFine k (laneD (3 + N) n f (ρ N)) (TR (S N)) (afterL (λ a → listC (3 + N) n (f a) (ρ N))) (entriesAt k N)
     ent-fine k N = proj₂ (proj₂ (proj₂ (proj₂ (bounded-entries (3 + N) n k f s {ρ N} (uρ N) p))))

@@ -27,7 +27,7 @@ open import denotation.Position using (Pos; Label; root; _≟ᵖ_; _<ᵖ_; ix; s
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; Ev; Unpinned; pin; skip; _≺_; _≼_)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-refl; InvAt)
-open import denotation.Laws.Truth using (past-sub)
+open import denotation.Laws.Truth using (past-sub; instant-⊕)
 open import simultaneous.HorizonConn using (Mark; mark)
 open import denotation.Laws.Modulus using (≼-trans; ≺→≼; ≺-ext; ≺-trans; ≼-≺-≺)
 import quickcheck.Tabled as Tb
@@ -50,6 +50,9 @@ open import simultaneous.HorizonTree using (bd; BdEnv; EnvB; module FlatW)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; each; laneˢ; closer; combined; trackers)
 
 open import simultaneous.TableFlat using (module Flat; in-if; max-ge; ≼-ˡ; any-≟)
+open import simultaneous.LayerGrow using (corr-grow; conn-in; conn-out; borrow; Borrow; PlacedRow; MarkEv)
+open import simultaneous.Readings using (instantOf)
+open import simultaneous.Attribution using (Live)
 open import simultaneous.TableJoin using (module Joiners)
 open import simultaneous.TableCoh using (module Two)
 
@@ -400,6 +403,13 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       ; after = Rel.after R ; after* = cb-after* ; after-φ = cb-after-φ ; pin-after* = cb-pin-after*
       ; Bd = cb-bd ; Bd* = cb-bd* ; bounded = cb-bounded ; bounded* = cb-bounded* ; bcorr = cb-bcorr ; across = across-of cb-bcorr cb-stable ; steady = steady-of cb-stable ; skip-off* = cb-put-off* }
 
+  -- The closer, listed: the combined run reads it as its hot.
+  opaque
+    unfolding cl-tab
+    cl-σ : ∀ N → Σ (Tb.Listed (IE B)) λ σ → listC (3 + N) n (closer {B = B}) (ρ*h N) (c₃ ⊕ [ ix 1 ]) ≡ M.just σ × cl-tab N ≡ hotOf σ
+    cl-σ N = proj₁ G , proj₁ (proj₂ G) , refl
+      where G = listC-ok (3 + N) n (closer {B = B}) {ρ*h N} (uρ*h N) (c₃ ⊕ [ ix 1 ])
+
   ----------------------------------------------------------------------
   -- THE CLOSER: the combined run is the closer's connect's body, its rows
   -- shown as they are; the closer, that connect's source, shows only
@@ -421,8 +431,28 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     Late′ : ℕ → Pos → Set
     Late′ = Rel.Late R
 
+    L* : ℕ → EmissionSet (IE B)
+    L* N = TR (listC (3 + N) n (inner op) (ρ*c N) c₂)
+
     postulate
-      cz-corr        : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr p c₃ (φ′ N) (Put′ N) (Late′ N) (TR (P′ N)) (TR (Q′ N))
+      -- a mark the closer adds lies past the combined run's reading of
+      -- the same outer row, the scan subscribed before the closer
+      cz-borrow : ∀ N {k} {e₀ : Ev (IE B)} → TR (listC (3 + N) n (closer {B = B}) (ρ*h N) (c₃ ⊕ [ ix 1 ])) k e₀
+                → Live (L* N) (k ⊕ [ ix 0 ]) → Borrow (L* N) c₃ (k ⊕ [ ix 0 ])
+
+    -- THE CLOSER'S CORRESPONDENCE is the combined run's, grown by the
+    -- closer's marks.
+    cz-corr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr p c₃ (φ′ N) (Put′ N) (Late′ N) (TR (P′ N)) (TR (Q′ N))
+    cz-corr N = corr-grow ins (conn-in (3 + N) n closer (inner op) (ρ*h N) c₃ (proj₁ (proj₂ cl)) (proj₂ (proj₂ cl))) grow (Rel.corr R N)
+      where
+        cl = cl-σ N
+        ins : instantOf c₃ ≡ instantOf c₂
+        ins = sym (instant-⊕ c₃ [ ix 0 ])
+
+        grow : ∀ {m e′} → TR (Q′ N) m e′ → L* N m e′ ⊎ (MarkEv e′ × (Live (L* N) m → PlacedRow c₃ (φ′ N) (Late′ N) (TR (P′ N)) (L* N) m))
+        grow y with conn-out (3 + N) n closer (inner op) (ρ*h N) c₃ (proj₁ (proj₂ cl)) (proj₂ (proj₂ cl)) y
+        ... | inj₁ y′ = inj₁ y′
+        ... | inj₂ (k , e₀ , x , refl , mk) = inj₂ (mk , λ lv → borrow (Rel.corr R N) ins lv (cz-borrow N x lv))
 
     -- THE CLOSER'S HANGS: the closer wraps the combined run alone, its
     -- rows where they were; it keeps the boundaries a plain one partners.
