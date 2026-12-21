@@ -31,7 +31,7 @@ open import denotation.Events using (Timeline; fresh; <ᵖ-part; <ᵖ-ix)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import denotation.EmissionSet using (Ev; Unpinned; pin; out; skip; end; _≺_; _≼_)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊕-cancelˡ; ⊕-assoc; ⊕-identityʳ)
-open import denotation.Laws.Modulus using (≺-≼-≺; ≼-trans; ≺-trans; ≺-irrefl; ≺-ext)
+open import denotation.Laws.Modulus using (≺-≼-≺; ≼-≺-≺; ≺→≼; ≼-trans; ≺-trans; ≺-irrefl; ≺-ext)
 open import denotation.Laws.Count using (⊑?)
 import quickcheck.Tabled as Tb
 open import simultaneous.Listing using (listC; listC-ok; UncutEnv)
@@ -113,13 +113,15 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       -- no put of the lanes' flatMap lies under the scan's read of a row's image
       cb-put-under  : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e l′ k′ e′} → TR (Pd op N) k e → Rel.Put R N k l′ → TR (Pd op N) k′ e′ → Unpinned e′
                     → ¬ Rel.Late R N k′ → ¬ (Rel.φ R N k′ ⊕ [ sub (rB 1) ]) ⊑ l′
-      -- each of the outer's and the closer's ends the scan reads after it
-      -- happens lies before, and apart from, a put of the lanes' flatMap's
-      -- past its end
-      cb-share-end-before : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e k′ e′ l′ e″} → TR (Pd op N) k e → End N k → ¬ Rel.Late R N k → TR (Pd op N) k′ e′
-                          → Rel.Put R N k′ l′ → TR (CoreQ N) l′ e″ → k ≺ k′ → All (ReadPast l′ 0) (Tb.ends (Tb.rows (sh-tab N)))
-      cb-close-end-before : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e k′ e′ l′ e″} → TR (Pd op N) k e → End N k → ¬ Rel.Late R N k → TR (Pd op N) k′ e′
-                          → Rel.Put R N k′ l′ → TR (CoreQ N) l′ e″ → k ≺ k′ → All (ReadPast l′ 2) (Tb.ends (Tb.rows (cl-tab N)))
+      -- the outer's end, read by the lanes' flatMap, lies at or before the
+      -- flatMap's end's image
+      cb-share-end-read   : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (Pd op N) k e → End N k → ¬ Rel.Late R N k
+                          → ∀ {es} → (es , end) ∈ Tb.rows (sh-tab N) → (es ⊕ [ sub c₁ ]) ≼ Rel.φ R N k
+      -- the closer's end lies under the outer's: it ends reading it
+      cb-close-under      : ∀ N {ec} → (ec , end) ∈ Tb.rows (cl-tab N) → Σ Pos λ es → (es , end) ∈ Tb.rows (sh-tab N) × es ⊑ ec
+      -- a put of the lanes' flatMap's past its end lies off the outer's end
+      cb-put-off-outer    : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e k′ e′ l′ e″} → TR (Pd op N) k e → End N k → ¬ Rel.Late R N k → TR (Pd op N) k′ e′
+                          → Rel.Put R N k′ l′ → TR (CoreQ N) l′ e″ → k ≺ k′ → ∀ {es} → (es , end) ∈ Tb.rows (sh-tab N) → ¬ es ⊑ l′
       -- THE SCAN'S END stands for the lanes' flatMap's end: linked to it,
       -- cut alike, apart from every other image and put, ordered against
       -- every pair seen as another part's as the end is
@@ -258,6 +260,54 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
             before = RestAt.put-past Rs N xe tt nl x′ (pu , e″ , y) lt
             off : ¬ Rel.φ R N k ⊑ l′
             off = cb-put-off-end N xe nl x′ pu y lt
+
+    T→≡ : ∀ {b} → T b → b ≡ true
+    T→≡ {true}  _ = refl
+    T→≡ {false} ()
+
+    -- The scan's read of a hot's row lies before, and apart from, the
+    -- lanes' flatMap's read of it: the scan reads in its lane branch's
+    -- first child, the flatMap in its second.
+    read-before : ∀ es → ¬ (es ⊕ [ sub (rB 0) ]) ⊑ (es ⊕ [ sub c₁ ]) × (es ⊕ [ sub (rB 0) ]) ≺ (es ⊕ [ sub c₁ ])
+    read-before es = (λ h → ≺-irrefl {c₁} (subst (_≺ c₁) (sub-inj (head-of es (sub (rB 0)) [] [] (sub c₁) [] h)) r0))
+                   , subst T (sym (<ᵖ-part es [] [] (T→≡ r0))) tt
+      where
+        r0 : rB 0 ≺ c₁
+        r0 = proj₂ (floor-under (ix 1 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ []))
+        sub-inj : ∀ {a b} → sub a ≡ sub b → a ≡ b
+        sub-inj refl = refl
+
+    -- The outer's end the scan reads lies before the lanes' flatMap's read
+    -- of it, so before, and apart from, a put past the flatMap's end.
+    cb-share-end-before : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e k′ e′ l′ e″} → TR (Pd op N) k e → End N k → ¬ Rel.Late R N k → TR (Pd op N) k′ e′
+                        → Rel.Put R N k′ l′ → TR (CoreQ N) l′ e″ → k ≺ k′ → All (ReadPast l′ 0) (Tb.ends (Tb.rows (sh-tab N)))
+    cb-share-end-before N {k} {k′ = k′} {e′} {l′} {e″} x en nl x′ pu y lt =
+      all-ends (ReadPast l′ 0) (Tb.rows (sh-tab N)) λ {es} m _ →
+        apart-past (proj₁ (read-before es)) (proj₂ (read-before es))
+          (≺→≼ {es ⊕ [ sub c₁ ]} {l′} (≼-≺-≺ {es ⊕ [ sub c₁ ]} {Rel.φ R N k} {l′} (cb-share-end-read N x en nl m)
+            (RestAt.put-past Rs N (endAt-E (Pd op N) en) tt nl x′ (pu , e″ , y) lt)))
+
+    -- Under a position before, and apart from, another: before and apart
+    -- from it too.
+    under-past : ∀ {x l z} → ¬ x ⊑ l → x ≺ l → x ⊑ z → z ≺ l × ¬ z ⊑ l
+    under-past {x} {l} nx lt (zs , refl) = subst (_≺ l) (sym (⊕-ˡ x zs)) (ord-ext zs [] nx lt)
+                                         , λ h → nx (⊑-trans {x} {x ⊕ zs} {l} (zs , refl) h)
+
+    -- The closer's end the scan reads lies under the outer's end, which
+    -- lies before, and off, a put past the lanes' flatMap's end.
+    cb-close-end-before : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e k′ e′ l′ e″} → TR (Pd op N) k e → End N k → ¬ Rel.Late R N k → TR (Pd op N) k′ e′
+                        → Rel.Put R N k′ l′ → TR (CoreQ N) l′ e″ → k ≺ k′ → All (ReadPast l′ 2) (Tb.ends (Tb.rows (cl-tab N)))
+    cb-close-end-before N {k} {k′ = k′} {e′} {l′} {e″} x en nl x′ pu y lt =
+      all-ends (ReadPast l′ 2) (Tb.rows (cl-tab N)) λ {ec} m _ → go ec (cb-close-under N m)
+      where
+        go : ∀ ec → Σ Pos (λ es → (es , end) ∈ Tb.rows (sh-tab N) × es ⊑ ec) → Past l′ (ec ⊕ [ sub (rB 2) ])
+        go ec (es , ms , ue) = under-past (cb-put-off-outer N x en nl x′ pu y lt ms) esl
+          (⊑-trans {es} {ec} {ec ⊕ [ sub (rB 2) ]} ue ([ sub (rB 2) ] , refl))
+          where
+            esl : es ≺ l′
+            esl = ≺-trans {es} {Rel.φ R N k} {l′}
+              (≺-≼-≺ {es} {es ⊕ [ sub c₁ ]} {Rel.φ R N k} (≺-ext es []) (cb-share-end-read N x en nl ms))
+              (RestAt.put-past Rs N (endAt-E (Pd op N) en) tt nl x′ (pu , e″ , y) lt)
 
     -- Every branch's end the scan reads lies before, and apart from, a
     -- put of the lanes' flatMap's past its end.
