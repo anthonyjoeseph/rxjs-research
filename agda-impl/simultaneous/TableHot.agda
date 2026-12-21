@@ -35,10 +35,12 @@ open import Function using (Equivalence; mk⇔)
 
 open import Tree using (Obs; connected)
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; inside; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; fresh; <ᵖ-part)
+open import denotation.Laws.BoundedInv using (end-uniq)
+open import Data.Bool.Properties using (T-≡)
 open import denotation.EmissionSet using (Ev; out; skip; end; Unpinned; pin; _≺_; _≼_; Rejoin; shown; heard)
-open import denotation.Laws.Modulus using (≺→≼; ≺-ext; ≺-≼-≺; ≼-≺-≺; ≺-trans; ≺-irrefl)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-≼; here; ⊑-snoc; ⊕-identityʳ)
+open import denotation.Laws.Modulus using (≺→≼; ≺-ext; ≺-≼-≺; ≼-≺-≺; ≺-trans; ≺-irrefl; ≼-refl; ≼-or-≻)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-≼; here; ⊑-snoc; ⊕-identityʳ; ⊕-assoc)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf; ends; rows)
 open import quickcheck.Tabled.Exact.Base using (Exact)
@@ -57,16 +59,17 @@ open import simultaneous.TableEnv
   SameBd; same-bd; HotD; hbd; HotR; EnvR; maps; lw; lw*; unended; den; Admits; HotsAll; den-ex;
   den-cons; dbd; tab-func; tab-flat; cut-put; EnvCut; BdFair; Fair; Parts; Order; Ahead; Twin;
   PutPast; Placed; alike; alike-l; alike-r*; inst-ˡ; ord-ext; twin-ext; rel-twin; rel-pre;
-  lt-up; RestAt; ord-back; flat-ap)
+  lt-up; RestAt; ord-back; flat-ap; tab-at; admits-ix)
 open import simultaneous.TreeBounded using (listHot; tree-bounded; admits-body; listHot-u)
 open import simultaneous.HorizonTree using (bd; bdP; _∷ᵇ_; BdEnv)
 open import simultaneous.ElabUndone using (env-ext; EnvU)
 open import simultaneous.TableFlat using (if-≡; in-if; module TabRows)
 open import simultaneous.TableRows using (proper⊆; RjRow; rejoin-inv; unpin)
 open import simultaneous.LaneEndSched using (emitAt; ≺-ˡ)
+open import simultaneous.LaneEnd using (corr-end)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate; reader)
-open TabRows using (endAt; endsOf; endAt-I; ends-tr; endAt-E; skip≢end; outAt)
+open TabRows using (endAt; endsOf; endAt-I; ends-tr; endAt-E; skip≢end; outAt; outAt-E)
 open JoinBd using (outerB; laneB; laneH)
 open ConnBd using (bodyB; burstB; echoB; keptB)
 
@@ -532,6 +535,11 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
       (CutVal.al-val N ⦃ src-ok lk N ⦄ m₀ (sh-un e₀ sh))
   rd-cut-row lk N {k} x sh (inj₂ (_ , _ , _ , _ , ee)) ek = ⊥-elim (false≢true (trans (sym ek) (endAt-I (P N) (subst (TR (P N) k) ee x))))
 
+  -- The annotation's end below an elaborated source's end: its `of`,
+  -- after the source's reader.
+  annEnd : Pos → Pos
+  annEnd w = (w ⊕ [ sub (reader* p*) ]) ⊕ (ix 1 ∷ last ∷ [])
+
   -- THE READER'S ORDER FACTS: each row linked to its image; its end
   -- cutting every hot alike with the elaborated reader's; every pair
   -- before the reader cutting its rows alike; and a put past every
@@ -541,15 +549,112 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
               → ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P N) k e → Unpinned e → ¬ Lateᵣ N k → Linked k (φᵣ N k)
     rd-cuts-end : ∀ {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) → Aligned (Ψ′ Rs) ρ′ Sp q q* → (lk : LinkedOn (Ψ′ Rs) Sp q q*)
                 → ∀ N ⦃ _ : OkAt Sp N ⦄ {k} → TR (P N) k end → AlignedAt (Ψ′ Rs) ρ′ N k (headOr (q* ⊕ [ last ]) (endsOf (Q N)))
-    -- the elaborated reader ends no later than its source's end read
-    -- past the subscription, or, its source ended before it, than the
-    -- subscription's last
-    rd-end-at : ∀ {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) → Aligned (Ψ′ Rs) ρ′ Sp q q* → (lk : LinkedOn (Ψ′ Rs) Sp q q*)
-              → ∀ N ⦃ _ : OkAt Sp N ⦄ {h} → Rows (hotOf (σ N)) h end → q ≺ h → headOr (q* ⊕ [ last ]) (endsOf (Q N)) ≼ imgAt N (Rel.φ R₀ N h)
-    rd-late-end : ∀ {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) → Aligned (Ψ′ Rs) ρ′ Sp q q* → (lk : LinkedOn (Ψ′ Rs) Sp q q*)
-                → ∀ N ⦃ _ : OkAt Sp N ⦄ {h} → Rows (hotOf (σ N)) h end → ¬ q ≺ h → headOr (q* ⊕ [ last ]) (endsOf (Q N)) ≼ (q* ⊕ [ last ])
+    -- the elaborated reader ends in its own subscribe, or one label
+    -- under the annotation's end past the subscription, that end under
+    -- its source's end: the annotation's concat ends its `of` past the
+    -- source's reader
+    rd-end-src* : Admits D*′ q* → ∀ N {c} → TR (Q N) c end
+                → c ≡ q* ⊕ [ last ]
+                ⊎ Σ Pos λ w → TR (S* N) w end × q* ≺ annEnd w × c ≡ annEnd w ⊕ [ sub q* ]
+    -- the elaborated reader is subscribed nowhere from its source's end's
+    -- image to the annotation's end: there only the annotation's own
+    -- `of` and its rows lie
+    rd-sub-ann : Admits D*′ q* → ∀ N {w} → TR (S* N) w end → (w ⊕ [ sub (reader* p*) ]) ≼ q* → q* ≺ annEnd w → ⊥
     rd-seen   : ∀ {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) → (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) → (lk : LinkedOn (Ψ′ Rs) Sp q q*)
               → ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → AlignedAt (Ψ′ Rs) ρ′ N u u* → Lvl true u u* q q* → u ≺ q → Alike (relMap (rel′ ad ad* al lk) N) (TR (P N)) u u*
+
+  out≢end : ∀ {X : Set} {a : X} → out a ≡ end → ⊥
+  out≢end ()
+
+  -- An end of the reader's hot: the elaborated source's end at its image,
+  -- which is no emit.
+  module EndRow N (ok₀ : OkAt Sp₀ N) {h} (m : Rows (hotOf (σ N)) h end) where
+    φh : Pos
+    φh = Rel.φ R₀ N h
+
+    x : Pos
+    x = φh ⊕ [ sub (reader* p*) ]
+
+    nl₀ : ¬ Rel.Late R₀ N h
+    nl₀ = nl-ev (Rel.corr R₀ N ⦃ ok₀ ⦄) (src-row N m) (λ ())
+
+    ye : TR (S* N) φh end
+    ye = corr-end (Rel.corr R₀ N ⦃ ok₀ ⦄) (src-row N m)
+
+    ad₂ : Admits (lw* env) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
+    ad₂ = admits-ix (lw* env) 1 (admits-ix (lw* env) 1 a*)
+
+    -- the elaborated source's end, its only one
+    at-end : ∀ {w} → TR (S* N) w end → w ≡ φh
+    at-end yw = end-uniq (tab-at n (elab ρι s) uρ* (lw* env) ad₂ N) yw ye
+
+    not-out : ∀ b → outAt (S* N) φh ≡ b → b ≡ false
+    not-out false _ = refl
+    not-out true eq = ⊥-elim (out≢end (tab-func n (elab ρι s) uρ* (lw* env) ad₂ (proj₂ (outAt-E (S* N) eq)) ye))
+
+    img≡ : imgAt N φh ≡ x ⊕ [ sub q* ]
+    img≡ = cong (λ b → if b then emitAt (x ⊕ [ sub q* ]) else x ⊕ [ sub q* ]) (not-out (outAt (S* N) φh) refl)
+
+  -- The first of some ends, each under a bound, the default too.
+  heads : ∀ {g} (G : Pos → Set g) cs → G (q* ⊕ [ last ]) → (∀ {c} → c ∈ cs → G c) → G (headOr (q* ⊕ [ last ]) cs)
+  heads G []      d _ = d
+  heads G (_ ∷ _) _ f = f (here refl)
+
+  -- THE ELABORATED READER ENDS NO LATER THAN ITS SOURCE'S END READ PAST
+  -- THE SUBSCRIPTION.  The annotation's end lies under the image a label
+  -- before the reader's subscription's, and a reader ending in its own
+  -- subscribe lies before the image, which the subscription is not over.
+  rd-end-at : ∀ {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) → Aligned (Ψ′ Rs) ρ′ Sp q q* → (lk : LinkedOn (Ψ′ Rs) Sp q q*)
+            → ∀ N ⦃ _ : OkAt Sp N ⦄ {h} → Rows (hotOf (σ N)) h end → q ≺ h → headOr (q* ⊕ [ last ]) (endsOf (Q N)) ≼ imgAt N (Rel.φ R₀ N h)
+  rd-end-at ad ad* al lk N {h} m qh =
+    subst (headOr (q* ⊕ [ last ]) (endsOf (Q N)) ≼_) (sym img≡)
+      (heads (_≼ (x ⊕ [ sub q* ])) (endsOf (Q N)) dflt (λ c∈ → ends′ (ends-tr (Q N) c∈)))
+    where
+      open EndRow N (src-ok lk N) m
+
+      lv : Lvl true q q* h x
+      lv = cut (al (here refl) N) m tt nl₀
+
+      dflt : (q* ⊕ [ last ]) ≼ (x ⊕ [ sub q* ])
+      dflt = ≺→≼ {q* ⊕ [ last ]} {x ⊕ [ sub q* ]} (ord-ext {q*} {x} [ last ] [ sub q* ] (proj₂ (proj₂ (proj₂ (proj₂ lv)))) (proj₁ lv qh))
+
+      before : (annEnd φh ⊕ [ sub q* ]) ≼ (x ⊕ [ sub q* ])
+      before = ≺→≼ {annEnd φh ⊕ [ sub q* ]} {x ⊕ [ sub q* ]}
+                 (subst (_≺ (x ⊕ [ sub q* ])) (sym (⊕-assoc x (ix 1 ∷ last ∷ []) [ sub q* ]))
+                   (Equivalence.from T-≡ (<ᵖ-part x (last ∷ sub q* ∷ []) [] refl)))
+
+      case : ∀ {c} → c ≡ q* ⊕ [ last ] ⊎ (Σ Pos λ w → TR (S* N) w end × q* ≺ annEnd w × c ≡ annEnd w ⊕ [ sub q* ]) → c ≼ (x ⊕ [ sub q* ])
+      case (inj₁ eq)                = subst (_≼ (x ⊕ [ sub q* ])) (sym eq) dflt
+      case (inj₂ (w , yw , _ , eq)) = subst (_≼ (x ⊕ [ sub q* ])) (sym (trans eq (cong (λ z → annEnd z ⊕ [ sub q* ]) (at-end yw)))) before
+
+      ends′ : ∀ {c} → TR (Q N) c end → c ≼ (x ⊕ [ sub q* ])
+      ends′ y = case (rd-end-src* ad* N y)
+
+  -- A SOURCE ENDED BEFORE THE READER: the elaborated reader ends in its
+  -- own subscribe, its subscription not before the end's image, so not
+  -- before the annotation's end.
+  rd-late-end : ∀ {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) → Aligned (Ψ′ Rs) ρ′ Sp q q* → (lk : LinkedOn (Ψ′ Rs) Sp q q*)
+              → ∀ N ⦃ _ : OkAt Sp N ⦄ {h} → Rows (hotOf (σ N)) h end → ¬ q ≺ h → headOr (q* ⊕ [ last ]) (endsOf (Q N)) ≼ (q* ⊕ [ last ])
+  rd-late-end ad ad* al lk N {h} m nqh =
+    heads (_≼ (q* ⊕ [ last ])) (endsOf (Q N)) (≼-refl {q* ⊕ [ last ]}) (λ c∈ → ends′ (ends-tr (Q N) c∈))
+    where
+      open EndRow N (src-ok lk N) m
+
+      lv : Lvl true q q* h x
+      lv = cut (al (here refl) N) m tt nl₀
+
+      -- the subscription not before the end's image
+      not-before : x ≼ q* ⊎ q* ≺ x → x ≼ q*
+      not-before (inj₁ xq) = xq
+      not-before (inj₂ qx) = ⊥-elim (nqh (proj₁ (proj₂ lv) tt qx))
+
+      case : ∀ {c} → c ≡ q* ⊕ [ last ] ⊎ (Σ Pos λ w → TR (S* N) w end × q* ≺ annEnd w × c ≡ annEnd w ⊕ [ sub q* ]) → c ≼ (q* ⊕ [ last ])
+      case (inj₁ eq)                 = subst (_≼ (q* ⊕ [ last ])) (sym eq) (≼-refl {q* ⊕ [ last ]})
+      case (inj₂ (w , yw , qc , _)) =
+        ⊥-elim (rd-sub-ann ad* N yw (subst (λ z → (z ⊕ [ sub (reader* p*) ]) ≼ q*) (sym (at-end yw)) (not-before (≼-or-≻ x q*))) qc)
+
+      ends′ : ∀ {c} → TR (Q N) c end → c ≼ (q* ⊕ [ last ])
+      ends′ y = case (rd-end-src* ad* N y)
 
   -- THE READER AS ANOTHER PART: its rows' and puts' order against a pair
   -- fair to it, and fair to a pair under or apart from it.

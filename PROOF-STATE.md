@@ -26,16 +26,17 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-#### A PUT LIES PAST EARLIER IMAGES
+#### THE ANNOTATION'S END
 
-A reader's value row cuts its own hot alike only if every put of the
-source's lies past each earlier shown row's image (`Rest.put-past`).
-Joins, re-emits, shares and the scan carry it; a reader's end does if
-the elaborated reader ends no later than its source's end's image (or
-the subscription's last). Open: that. Settle by listing the annotated
-reader's end against its source's; a reader ending past both refutes.
+A reader subscribed after its source ended ends in its own subscribe
+only if no elaborated reader is subscribed from the source end's
+annotated image up to the annotation's end; there lie the annotation's
+`of` and whatever reacts to its `nothing`. Open: whether a subscription
+made off the `nothing`'s joins lies there. Untried. Settle by listing
+where an elaborated subscription can lie under an annotated row; one
+under the `nothing` refutes.
 
-Members: `rd-end-at`, `rd-late-end`.
+Members: `rd-sub-ann`.
 
 #### THE FLATMAP'S WATCH
 
@@ -282,7 +283,7 @@ source's carried under the annotation's reader and its own, its end
 on the elaborated reader's. Riskiest: the elaborated reader's rows
 reading back to the source's. Settled by bodies.
 
-Members: `rd-corr`, `rd-linked`, `rd-seen`, `rd-cuts-end`.
+Members: `rd-corr`, `rd-linked`, `rd-seen`, `rd-cuts-end`, `rd-end-src*`.
 
 #### THE CONNECT
 
