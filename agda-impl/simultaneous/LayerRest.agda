@@ -40,7 +40,7 @@ open import simultaneous.HorizonTree using (EnvB; module FlatW)
 open import simultaneous.TreeBounded using (env-elim; env-in)
 open import simultaneous.TableEnv using (Ren; Maps; RestAt; Out; out; same-bd; Full; Coh; Tab; Tab*; wk; fair-to; fair-ord; Alike; alike; cut; cut-put; EnvR; maps; lw; lw*; Admits; EnvCut; BdFair;
   Aligned; LinkedOn; AlignedAt; alignedAt-r*; Linked; linked-r*; Lvl; Fair; Order; Twin; Parts; shownᵇ; _⊕ˡ_; ⊑-⊕ˡ; ⊑-cmp; ⊕-ˡ;
-  apart-ext; ord-down; ahead-up; Ahead; Placed; dbd; FairAll; HangTo; HangFrom; plain-free; elab-free; both-held; hangs→; hangs←)
+  apart-ext; ord-down; ahead-up; Ahead; Placed; PutPast; dbd; FairAll; HangTo; HangFrom; plain-free; elab-free; both-held; hangs→; hangs←)
 open import simultaneous.TableFlat using (module Flat; ≼-ˡ; if-≡; module TabRows; unpin-pin←)
 open import simultaneous.TableLayers using (module Layers; module FlatRel; fbd-same; src-coh; core-coh)
 open import simultaneous.MergeParts using (⊕ˡ-++)
@@ -95,6 +95,8 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       -- no put of the lanes' flatMap lies under the scan's read of a row's image
       cb-put-under  : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e l′ k′ e′} → TR (Pd op N) k e → Rel.Put R N k l′ → TR (Pd op N) k′ e′ → Unpinned e′
                     → ¬ Rel.Late R N k′ → ¬ (Rel.φ R N k′ ⊕ [ sub (rB 1) ]) ⊑ l′
+      -- a put lies past every earlier shown row's image, the scan's end's too
+      cb-put-past   : ∀ N ⦃ _ : OkAt Sp N ⦄ → PutPast R′ N
       -- THE SCAN'S END stands for the lanes' flatMap's end: linked to it,
       -- cut alike, apart from every other image and put, ordered against
       -- every pair seen as another part's as the end is
@@ -259,6 +261,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
               (λ _ → apart-ext rs rs (RestAt.apart Rs N x x′ u u′ nl nl′ ne) (RestAt.apart Rs N x′ x u′ u nl′ nl (λ eq → ne (sym eq)))))
       ; put-apart = λ N {k} {e} {l} {k′} x pt x′ u′ nl′ lt →
           byEnd N k′ (λ v → ¬ l ⊑ v ⊎ l ≡ v) (λ en → cb-end-put N x pt x′ en nl′ lt) (λ _ → putApart N x pt x′ u′ nl′ lt)
+      ; put-past = cb-put-past
       ; twin = λ N {b} {u₀} {u*} F {k} x u nl → byEnd N k (Order b u₀ u* k) (λ en → cb-end-twin N F x en nl)
           (λ _ → ord-down {b} {u₀} {u*} {k} {Rel.φ R N k} [] rs (RestAt.twin Rs N F x u nl))
       ; put-ahead = λ N F x pt → putAhead N F x pt
@@ -365,6 +368,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       ; bcorr-env = λ N ⦃ ok ⦄ → corrX N ⦃ ok ⦄ (RestAt.bcorr-env Rs N ⦃ ok ⦄)
       ; apart = RestAt.apart Rs
       ; put-apart = RestAt.put-apart Rs
+      ; put-past = λ N ⦃ ok ⦄ x sh nl x′ (pu , e′ , y) lt → RestAt.put-past Rs N ⦃ ok ⦄ x sh nl x′ (pu , e′ , cz-row← N pu y) lt
       ; twin = RestAt.twin Rs
       ; put-ahead = RestAt.put-ahead Rs
       ; pin-fair = λ N ⦃ ok ⦄ F x pu y lt → RestAt.pin-fair Rs N ⦃ ok ⦄ F x pu (cz-row← N pu y) lt
@@ -395,6 +399,9 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       -- stands for the elaborated source's at the put, a pin the same pin
       sr-src-row←   : ∀ N {k l′ e′} → Rel.Put RO N k l′ → TR (SH.Q′ N) (l′ ⊕ [ ix 0 ]) e′
                     → Σ _ λ e″ → TR (Tab* n (wk ρι) s ρ*s sp* N) l′ e″ × (∀ {p′} → e′ ≡ pin p′ → e″ ≡ pin p′)
+      -- a source pin's put lies past every earlier shown row's image
+      sr-pin-past   : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e k′ r l′ e′} → TR (P op N) k e → T (shownᵇ e) → ¬ SH.Late′ N k → TR (Tab n s ρ p N) k′ (pin r)
+                    → Rel.Put RO N k′ l′ → TR (SH.Q′ N) (l′ ⊕ [ ix 0 ]) e′ → k ≺ k′ → Rel.φ R N k ≺ l′ ⊕ [ ix 0 ]
       -- the closer puts nothing at a source pin, which it never shows
       sr-pin-noput  : ∀ N {k l} → k ∈ srcPins N → ¬ Rel.Put R N k l
       -- a source pin's put lies under the share's source connect, apart
@@ -451,6 +458,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       ; bcorr-env = SH.sr-bcorr-env
       ; apart = λ N x x′ u u′ nl nl′ ne → RestAt.apart Rs N (pd-keep {op} {N} x u) (pd-keep {op} {N} x′ u′) u u′ (nl-pd {N} x u nl) (nl-pd {N} x′ u′ nl′) ne
       ; put-apart = λ N x pt x′ u′ nl′ lt → putApart N x pt x′ u′ nl′ lt
+      ; put-past = putPast
       ; twin = λ N F x u nl → RestAt.twin Rs N F (pd-keep {op} {N} x u) u (nl-pd {N} x u nl)
       ; put-ahead = λ N F x pt → putAhead N F x pt
       ; pin-fair = λ N F x pt y lt → pinFair N F x pt y lt
@@ -460,6 +468,13 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       ; fair-apart = λ N F → partsTo (λ zs zs* xs pu _ → proj₂ (RestAt.fair-apart SR N (fair-src N F)) zs (ix 0 ∷ zs*) xs pu tt) (RestAt.fair-apart Rs N F)
       ; fair-mark = λ N x sh nl yu φu L T → RestAt.fair-mark Rs N (pd-keep {op} {N} x (sh-un sh)) sh (nl-pd {N} x (sh-un sh) nl) yu φu L T }
       where
+        -- a body's put as the closer places it, a source pin's as the
+        -- source does
+        putPast : ∀ N ⦃ _ : OkAt Sp N ⦄ → PutPast R′ N
+        putPast N x sh nl x′ (inj₁ pu , e′ , y) lt =
+          RestAt.put-past Rs N (pd-keep {op} {N} x (sh-un sh)) sh (nl-pd {N} x (sh-un sh) nl) (rowPd {N} x′ pu) (pu , e′ , sr-row← N pu y) lt
+        putPast N x sh nl x′ (inj₂ ((r , xs) , l′ , pu , refl) , e′ , y) lt = sr-pin-past N x sh nl xs pu y lt
+
         seenPut : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt (maps env) ρ N q q* → Lvl true q q* p p* → q ≺ p
                 → ∀ {k e l} → TR (P op N) k e → SH.Put′ N k l × Σ _ (TR (SH.Q′ N) l) → Placed q q* k l
         seenPut N al′ ct qp x (inj₁ pu , e′ , y) = cut-put (RestAt.seen Rs N al′ ct qp) (rowPd {N} x pu) (pu , e′ , sr-row← N pu y)

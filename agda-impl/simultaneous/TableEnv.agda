@@ -42,8 +42,8 @@ open import denotation.Position using (Pos; Label; Instant; _∙_; root; _≟ᵖ
 open import denotation.Events using (Timeline; fresh; <ᵖ-split)
 open import denotation.EmissionSet using (EmissionSet; Ev; Unpinned; _≺_; _≼_; pin; out; DenEnv; enter)
 import denotation.EmissionSet as ES
-open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≺-absurd; ≼-or-≻; ≼-false; ≼-split)
-open import denotation.Laws.Worlds using (_⊑_; ⊕-assoc; ⊕-identityʳ; ⊑-refl; ⊑-trans; ⊑-snoc⁺; ⊑-snoc; Ok; InvAt; GoodEnv; Hots; Lawful; ok-step; W;
+open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≺-absurd; ≼-or-≻; ≼-false; ≼-split; ≺-irrefl; ≺-≼-≺)
+open import denotation.Laws.Worlds using (_⊑_; ⊕-assoc; ⊕-identityʳ; ⊑-refl; ⊑-trans; ⊑-snoc⁺; ⊑-snoc; ⊑-≼; Ok; InvAt; GoodEnv; Hots; Lawful; ok-step; W;
   W⁼; step; timer; join; here; inW; real-snoc; plain-ix; shrink; ok-in; _∪ʰ_)
 open import denotation.Laws.Count using (child)
 open import denotation.Laws.Cut using (inv-capprox; inv-sub)
@@ -298,6 +298,10 @@ private
 
 ⊑-cmp : ∀ {x y z} → x ⊑ z → y ⊑ z → x ⊑ y ⊎ y ⊑ x
 ⊑-cmp {i ∙ a} {j ∙ b} (zs , refl) (ws , eq) = cmp-at i j a b zs ws eq
+
+-- A position before another is not under it.
+lt-up : ∀ {x y} → x ≺ y → ¬ y ⊑ x
+lt-up {x} {y} lt le = ≺-irrefl {x} (≺-≼-≺ {x} {y} {x} lt (⊑-≼ le))
 
 -- Two positions neither under the other: one before the other, and so
 -- every descendant of the one before every descendant of the other.
@@ -720,6 +724,11 @@ BdFair Ψ ρ N p p* L φ Late z z* =
 relMap : ∀ {A Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*} → Rel Sp P Q p p* → ℕ → HotMap
 relMap {Q = Q} R N = hotMap (Rel.φ R N) (λ k l → Rel.Put R N k l × Σ _ λ e′ → TR (Q N) l e′) (Rel.Late R N) ⊤
 
+-- A put on a row lies past every earlier shown row's image.
+PutPast : ∀ {A Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*} → Rel Sp P Q p p* → ℕ → Set
+PutPast {P = P} R N = ∀ {k e k′ e′ l} → TR (P N) k e → T (shownᵇ e) → ¬ Rel.Late R N k → TR (P N) k′ e′ → π (relMap R N) k′ l → k ≺ k′
+                    → Rel.φ R N k ≺ l
+
 -- A table's rows but those under a position.
 Off : ∀ {X : Set} → Pos → EmissionSet X → EmissionSet X
 Off k t y e = t y e × ¬ (k ⊑ y)
@@ -745,7 +754,8 @@ EnvCut {_ ∷ Γ} Ψ ρ N z z* =
 --
 -- ANOTHER PART'S ROWS, as a join holds them: two rows' images neither
 -- over the other (`apart`), a put on a later row's image or apart from
--- it (`put-apart`); every row and put ordered against a pair fair to the
+-- it (`put-apart`), and past every earlier shown row's image
+-- (`put-past`); every row and put ordered against a pair fair to the
 -- stream (`twin`, `put-ahead`), a pin's connect too, as its elaborated
 -- pin's (`pin-fair`); and its rows and puts fair to a
 -- subscription under one of its shown rows (`fair-below`), or to one
@@ -773,6 +783,7 @@ record RestAt {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (f f* : Pos)
                → ¬ Rel.φ R N k ⊑ Rel.φ R N k′
     put-apart  : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e l k′ e′} → TR (P N) k e → Rel.Put R N k l → TR (P N) k′ e′ → Unpinned e′ → ¬ Rel.Late R N k′ → k ≺ k′
                → ¬ l ⊑ Rel.φ R N k′ ⊎ l ≡ Rel.φ R N k′
+    put-past   : ∀ N ⦃ _ : OkAt Sp N ⦄ → PutPast R N
     twin       : ∀ N ⦃ _ : OkAt Sp N ⦄ {b u u*} → Fair Ψ ρ N f f* b u u* → ∀ {k e} → TR (P N) k e → Unpinned e → ¬ Rel.Late R N k → Order b u u* k (Rel.φ R N k)
     put-ahead  : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair Ψ ρ N f f* true u u* → ∀ {k e l} → TR (P N) k e → Rel.Put R N k l → Ahead k l u u*
     pin-fair   : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair Ψ ρ N f f* true u u* → ∀ {k r l p′} → TR (P N) k (pin r) → Rel.Put R N k l → TR (Q N) l (pin p′)

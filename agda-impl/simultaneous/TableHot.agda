@@ -30,21 +30,22 @@ open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; sym; trans; subst)
-open import Relation.Nullary using (¬_)
+open import Relation.Nullary using (¬_; yes; no)
+open import Function using (Equivalence; mk⇔)
 
 open import Tree using (Obs; connected)
-open import denotation.Position using (Pos; root; _≟ᵖ_; inside; ix; sub; last; _⊕_)
+open import denotation.Position using (Pos; Label; root; _≟ᵖ_; inside; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (out; skip; end; Unpinned; pin; _≺_; _≼_; Rejoin; shown; heard)
-open import denotation.Laws.Modulus using (≺→≼; ≺-ext; ≺-≼-≺)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-≼; here)
+open import denotation.EmissionSet using (Ev; out; skip; end; Unpinned; pin; _≺_; _≼_; Rejoin; shown; heard)
+open import denotation.Laws.Modulus using (≺→≼; ≺-ext; ≺-≼-≺; ≺-trans; ≺-irrefl)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-≼; here; ⊑-snoc; ⊕-identityʳ)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf; ends; rows)
 open import quickcheck.Tabled.Exact.Base using (Exact)
 open import quickcheck.Tabled.Exact using (proper-exact)
 open import simultaneous.SObs using (lone; ext; module Elaborate)
 open import simultaneous.Listing using (listC-ok; listC-exact; UncutEnv)
-open import simultaneous.TableCorr using (Rel; Stable; stable-sub; OkAt; across-of; steady-of; Same; same; φ≡; nl→; put→; Corr; keys; in-keys)
+open import simultaneous.TableCorr using (Rel; Stable; stable-sub; OkAt; across-of; steady-of; Same; same; φ≡; nl→; put→; Corr; keys; in-keys; nl-ev)
 open import simultaneous.TableKit using (Rows; TR; Got)
 open import simultaneous.Horizon using (Tag; module Cuts; module RejoinB; bounded-≃; module ConnBd)
 open import simultaneous.HorizonJoin using (module JoinBd)
@@ -54,13 +55,14 @@ open import simultaneous.TableEnv
   using (Ren; HotMap; hotMap; π; relMap; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; _⊕ˡ_;
   ⊑-⊕ˡ; Linked; LinkedOn; Lvl; cut; Alike; Aligned; AlignedAt; shownᵇ; Maps; Rest; Out; out; SameBd; same-bd; HotD;
   hbd; HotR; EnvR; maps; lw; lw*; unended; den; Admits; HotsAll; den-ex; den-cons; dbd;
-  tab-func; tab-flat; EnvCut; BdFair; Fair; Parts; Order; Ahead; Twin)
+  tab-func; tab-flat; EnvCut; BdFair; Fair; Parts; Order; Ahead; Twin; PutPast; Placed; alike; alike-l; alike-r*; inst-ˡ; ord-ext;
+  twin-ext; rel-twin; rel-pre; lt-up; RestAt; ψ; late)
 open import simultaneous.TreeBounded using (listHot; tree-bounded; admits-body; listHot-u)
 open import simultaneous.HorizonTree using (bd; bdP; _∷ᵇ_; BdEnv)
 open import simultaneous.ElabUndone using (env-ext; EnvU)
 open import simultaneous.TableFlat using (if-≡; in-if; module TabRows)
-open import simultaneous.TableRows using (proper⊆; RjRow; rejoin-inv)
-open import simultaneous.LaneEndSched using (emitAt)
+open import simultaneous.TableRows using (proper⊆; RjRow; rejoin-inv; unpin)
+open import simultaneous.LaneEndSched using (emitAt; ≺-ˡ)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate; reader)
 open TabRows using (endAt; endsOf; endAt-I; ends-tr; endAt-E; skip≢end; outAt)
@@ -423,19 +425,122 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
     ; across = across-of (λ N → rd-bcorr N ⦃ src-ok lk N ⦄) (stable-sub (src-ok lk) rd-stable) ; steady = steady-of (stable-sub (src-ok lk) rd-stable)
     ; skip-off* = λ {N} {k} {l} {b} {g} ⦃ _ ⦄ → rd-put-off* ad {N} {k} {l} {b} {g} ⦃ src-ok lk N ⦄ }
 
-  -- THE READER'S ORDER FACTS: each row linked to its image; each shown
-  -- row cutting every hot alike with it, and the reader's own rows of
-  -- every cut; and every pair before the reader cutting its rows alike.
-  --
-  -- At an old hot (`there`) a row's cuts are its hot row's, the source's
-  -- `RestAt.cuts` carried one label down on each side.  At the hot itself
-  -- (`here`) they compare the reader's row, read at one cut, with the
-  -- source's rows at every cut.
+  -- An image carried under the readers: one label each side, then the
+  -- emit's.
+  emitZs : Bool → List Label
+  emitZs b = if b then ix 1 ∷ ix 1 ∷ ix 1 ∷ ix 0 ∷ [] else []
+
+  imgZs : ℕ → Pos → List Label
+  imgZs N l = sub (reader* p*) ∷ sub q* ∷ emitZs (outAt (S* N) l)
+
+  img-ˡ : ∀ N l → imgAt N l ≡ l ⊕ˡ imgZs N l
+  img-ˡ N l = go (outAt (S* N) l)
+    where
+      go : ∀ b → (if b then emitAt (under l) else under l) ≡ l ⊕ˡ (sub (reader* p*) ∷ sub q* ∷ emitZs b)
+      go true  = refl
+      go false = refl
+
+  sh-un : ∀ (e₀ : Ev A) → T (shownᵇ (unpin e₀)) → T (shownᵇ e₀)
+  sh-un (out _) t = t
+  sh-un end     t = t
+  sh-un skip    ()
+  sh-un (pin _) ()
+
+  sh-unp : ∀ (e₀ : Ev A) → T (shownᵇ e₀) → Unpinned e₀
+  sh-unp (out _) _ = tt
+  sh-unp end     _ = tt
+  sh-unp skip    ()
+  sh-unp (pin _) ()
+
+  -- Ordered, timed and apart as another pair: cut alike with it.
+  lvl-twin : ∀ {b u u* y y*} → Twin u u* y y* → Lvl b u u* y y*
+  lvl-twin (o , i , a , _ , c , _) =
+    Equivalence.to o , (λ _ → Equivalence.from o) , mk⇔ (λ e → sym (Equivalence.to i (sym e))) (λ e → sym (Equivalence.from i (sym e))) , a , c
+
+  -- A READER'S SHOWN VALUE ROW CUTS EVERY HOT AS ITS HOT ROW: an old hot
+  -- as the source's row does (its `cuts`), one label down each side;
+  -- its own hot's rows as the source orders their images against the
+  -- row's (`rel-twin`), its hot row itself above it on both sides; and a
+  -- put of the source's as the source places it past the row's image
+  -- (`put-past`), both elaborated rows, so neither over the other.
+  module CutVal N ⦃ ok : OkAt Sp₀ N ⦄ {h₀ e₀} (m₀ : Rows (hotOf (σ N)) h₀ e₀) (sh₀ : T (shownᵇ e₀)) where
+    RS = Out.rest Rs
+    x₀ = src-row N m₀
+    φ₀ = Rel.φ R₀ N h₀
+    ψ₀ = φ₀ ⊕ [ sub (reader* p*) ]
+    E  = emitZs (outAt (S* N) φ₀)
+    u  = h₀ ⊕ [ sub q ]
+    u* = φ₀ ⊕ˡ imgZs N φ₀
+
+    un₀ : Unpinned e₀
+    un₀ = sh-unp e₀ sh₀
+
+    nl₀ : ¬ Rel.Late R₀ N h₀
+    nl₀ = nl-ev (Rel.corr R₀ N) x₀ (λ eq → subst (λ z → T (shownᵇ z)) eq sh₀)
+
+    img₀ : Σ _ λ e₁ → TR (S* N) φ₀ e₁
+    img₀ with Corr.row→ (Rel.corr R₀ N) x₀ un₀
+    ... | inj₁ ((e₁ , y₁ , _) , _) = e₁ , y₁
+    ... | inj₂ (eq , _)            = ⊥-elim (subst (λ z → T (shownᵇ z)) eq sh₀)
+
+    -- an elaborated row under the row's image is the image
+    pre* : ∀ {l e′} → TR (S* N) l e′ → φ₀ ⊑ l → l ≡ φ₀
+    pre* y ([] , eq)    = trans eq (⊕-identityʳ φ₀)
+    pre* y (_ ∷ _ , refl) = ⊥-elim (Rel.flat* R₀ (proj₂ img₀) y)
+
+    self : ∀ {b} → Lvl b u u* h₀ ψ₀
+    self = (λ lt → ⊥-elim (lt-up lt ([ sub q ] , refl)))
+         , (λ _ lt → ⊥-elim (lt-up lt (⊑-⊕ˡ ψ₀ (sub q* ∷ E))))
+         , mk⇔ (λ _ → trans (inst-ˡ φ₀ (sub (reader* p*) ∷ [])) (sym (inst-ˡ φ₀ (imgZs N φ₀)))) (λ _ → sym (inst-ˡ h₀ (sub q ∷ [])))
+         , lt-up (≺-ext h₀ [])
+         , lt-up (≺-ˡ ψ₀ (sub q*) E)
+
+    cut′ : ∀ {h e} → Rows (hotOf (σ N)) h e → Unpinned e → ¬ Rel.Late R₀ N h → Lvl (shownᵇ e) u u* h (Rel.φ R₀ N h ⊕ [ sub (reader* p*) ])
+    cut′ {h} m un nl with h ≟ᵖ h₀
+    ... | yes refl = self
+    ... | no ne    = lvl-twin (twin-ext (sub q ∷ []) (imgZs N φ₀) [] (sub (reader* p*) ∷ [])
+                       (rel-twin RS N x₀ (src-row N m) un₀ un nl₀ nl (λ eq → ne (sym eq))))
+
+    nu : ∀ {h e} → Rows (hotOf (σ N)) h e → ¬ u ⊑ h
+    nu {h} m le with h ≟ᵖ h₀
+    ... | yes refl = lt-up (≺-ext h₀ []) le
+    ... | no ne    = rel-pre R₀ x₀ (src-row N m) (λ eq → ne (sym eq)) (⊑-trans {h₀} {u} {h} ([ sub q ] , refl) le)
+
+    nu* : ∀ {l e′} → TR (S* N) l e′ → ¬ u* ⊑ (l ⊕ [ sub (reader* p*) ])
+    nu* {l} y le with ⊑-snoc l {sub (reader* p*)} (⊑-trans {φ₀} {u*} {l ⊕ [ sub (reader* p*) ]} (⊑-⊕ˡ φ₀ (imgZs N φ₀)) le)
+    ... | inj₁ a  = lt-up (≺-ˡ ψ₀ (sub q*) E) (subst (λ z → u* ⊑ (z ⊕ [ sub (reader* p*) ])) (pre* y a) le)
+    ... | inj₂ eq = Rel.flat* R₀ y (subst (λ z → TR (S* N) z (proj₁ img₀)) eq (proj₂ img₀))
+
+    put′ : ∀ {h e l′} → Rows (hotOf (σ N)) h e → π (srcMap Rs N) h l′ → Placed u u* h l′
+    put′ {h} m (l , pp@(_ , _ , y) , refl) =
+        (λ lt → let pl = RestAt.put-past RS N x₀ sh₀ nl₀ (src-row N m) pp (≺-trans {h₀} {u} {h} (≺-ext h₀ []) lt) in
+                ord-ext (imgZs N φ₀) (sub (reader* p*) ∷ []) (λ le → ≺-irrefl {φ₀} (subst (φ₀ ≺_) (pre* y le) pl)) pl)
+      , nu m , nu* y
+
+    al-val : AlignedAt (Ψ′ Rs) ρ′ N u u*
+    al-val (here refl) = alike cut′ put′
+    al-val (there j)   = alike-r* (alike-l (RestAt.cuts RS N x₀ sh₀ j) (sub q)) (imgZs N φ₀)
+
+  -- A reader's shown row not its end: a value off its hot row.
+  rd-cut-row : ∀ {Sp} → LinkedOn (Ψ′ Rs) Sp q q* → ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P N) k e → T (shownᵇ e) → RjRow q (hotOf (σ N)) k e
+             → endAt (P N) k ≡ false → AlignedAt (Ψ′ Rs) ρ′ N k (imgAt N (Rel.φ R₀ N (up k)))
+  rd-cut-row lk N x sh (inj₁ (h₀ , e₀ , m₀ , _ , refl , refl)) _ =
+    subst (AlignedAt (Ψ′ Rs) ρ′ N (h₀ ⊕ [ sub q ]))
+      (trans (sym (img-ˡ N (Rel.φ R₀ N h₀))) (cong (λ z → imgAt N (Rel.φ R₀ N z)) (sym (up-⊕ h₀ (sub q)))))
+      (CutVal.al-val N ⦃ src-ok lk N ⦄ m₀ (sh-un e₀ sh))
+  rd-cut-row lk N {k} x sh (inj₂ (_ , _ , _ , _ , ee)) ek = ⊥-elim (false≢true (trans (sym ek) (endAt-I (P N) (subst (TR (P N) k) ee x))))
+
+  -- THE READER'S ORDER FACTS: each row linked to its image; its end
+  -- cutting every hot alike with the elaborated reader's; every pair
+  -- before the reader cutting its rows alike; and a put past every
+  -- earlier shown row's image.
   postulate
     rd-linked : ∀ {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) → Aligned (Ψ′ Rs) ρ′ Sp q q* → (lk : LinkedOn (Ψ′ Rs) Sp q q*)
               → ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P N) k e → Unpinned e → ¬ Lateᵣ N k → Linked k (φᵣ N k)
-    rd-cuts   : ∀ {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) → Aligned (Ψ′ Rs) ρ′ Sp q q* → (lk : LinkedOn (Ψ′ Rs) Sp q q*)
-              → ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P N) k e → T (shownᵇ e) → AlignedAt (Ψ′ Rs) ρ′ N k (φᵣ N k)
+    rd-cuts-end : ∀ {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) → Aligned (Ψ′ Rs) ρ′ Sp q q* → (lk : LinkedOn (Ψ′ Rs) Sp q q*)
+                → ∀ N ⦃ _ : OkAt Sp N ⦄ {k} → TR (P N) k end → AlignedAt (Ψ′ Rs) ρ′ N k (headOr (q* ⊕ [ last ]) (endsOf (Q N)))
+    rd-put-past : ∀ {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) (lk : LinkedOn (Ψ′ Rs) Sp q q*)
+                → ∀ N ⦃ _ : OkAt Sp N ⦄ → PutPast (rel′ ad ad* al lk) N
     rd-seen   : ∀ {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) → (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) → (lk : LinkedOn (Ψ′ Rs) Sp q q*)
               → ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → AlignedAt (Ψ′ Rs) ρ′ N u u* → Lvl true u u* q q* → u ≺ q → Alike (relMap (rel′ ad ad* al lk) N) (TR (P N)) u u*
 
@@ -464,11 +569,21 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
                   → ∀ N ⦃ _ : OkAt Sp N ⦄ {y e u u* w w*} → TR (P N) y e → T (shownᵇ e) → ¬ Lateᵣ N y → y ⊑ u → φᵣ N y ⊑ u*
                   → Linked u u* → Twin u u* w w* → Fair (Ψ′ Rs) ρ′ N w w* true u u*
 
+  -- Each shown row cuts every hot alike with its image: the end as
+  -- the elaborated reader's, a value as its hot row.
+  rd-cuts : ∀ {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) → Aligned (Ψ′ Rs) ρ′ Sp q q* → (lk : LinkedOn (Ψ′ Rs) Sp q q*)
+          → ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P N) k e → T (shownᵇ e) → AlignedAt (Ψ′ Rs) ρ′ N k (φᵣ N k)
+  rd-cuts ad ad* al lk N {k} x sh = go (endAt (P N) k) refl
+    where
+      go : ∀ c → endAt (P N) k ≡ c → AlignedAt (Ψ′ Rs) ρ′ N k (if c then headOr (q* ⊕ [ last ]) (endsOf (Q N)) else imgAt N (Rel.φ R₀ N (up k)))
+      go true  ek = rd-cuts-end ad ad* al lk N (endAt-E (P N) ek)
+      go false ek = rd-cut-row lk N x sh (rd-row x) ek
+
   rest′ : ∀ {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) (lk : LinkedOn (Ψ′ Rs) Sp q q*) → Rest (Ψ′ Rs) ρ′ (rel′ ad ad* al lk)
   rest′ ad ad* al lk = record
     { linked = rd-linked ad ad* al lk ; cuts = rd-cuts ad ad* al lk
     ; seen = rd-seen ad ad* al lk ; bcorr-env = λ N → rd-bcorr-env N ⦃ src-ok lk N ⦄
-    ; apart = rd-img-apart ad ad* al lk ; put-apart = rd-put-img ad ad* al lk ; twin = rd-twin ad ad* al lk
+    ; apart = rd-img-apart ad ad* al lk ; put-apart = rd-put-img ad ad* al lk ; put-past = rd-put-past ad ad* al lk ; twin = rd-twin ad ad* al lk
     ; put-ahead = rd-put-ahead ad ad* al lk ; pin-fair = rd-pin-fair ad ad* al lk ; fair-below = rd-fair-below ad ad* al lk ; fair-apart = rd-fair-apart ad ad* al lk
     ; fair-mark = rd-fair-mark ad ad* al lk }
 

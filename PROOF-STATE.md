@@ -26,14 +26,17 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-#### A READER'S ROW CUTS ITS HOT ALIKE
+#### A PUT LIES PAST EARLIER IMAGES
 
-`Rel` is indexed by the cuts its subscription is aligned at, so a
-reader's shown row is owed alignment only against its hot's rows of
-its own cut. Untried: the reader's row against the source's rows of
-that cut, through the source's `cuts`. Settled by `rd-cuts`'s body.
+A reader's value row cuts its own hot alike only if every put of the
+source's lies past each earlier shown row's image (`Rest.put-past`).
+Untried at every former. A put is made only where a queue's skip past
+a lane's end is put on its own image, past earlier images by
+`Corr.mono`; every other former carries its parts' puts, so the
+cross-part orders are owed. Settled by `j-put-past`'s body, or a put
+on an earlier row's image.
 
-Members: `rd-cuts`.
+Members: `j-put-past`, `cc-put-past`, `cb-put-past`, `sr-pin-past`, `rd-put-past`.
 
 #### THE FLATMAP'S WATCH
 
@@ -276,11 +279,11 @@ Members: `cz-borrow`, `sr-corr`, `sr-img`.
 
 A reader of the connect's hot is related wherever it is subscribed:
 its rows are the source's hot rows one label down, its images the
-source's carried under the annotation's reader and its own. Riskiest:
-the elaborated reader's rows reading back to the source's. Settled by
-bodies.
+source's carried under the annotation's reader and its own, its end
+on the elaborated reader's. Riskiest: the elaborated reader's rows
+reading back to the source's. Settled by bodies.
 
-Members: `rd-corr`, `rd-linked`, `rd-seen`.
+Members: `rd-corr`, `rd-linked`, `rd-seen`, `rd-cuts-end`.
 
 #### THE CONNECT
 

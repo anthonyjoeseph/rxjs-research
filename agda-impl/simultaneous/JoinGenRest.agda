@@ -46,9 +46,9 @@ open import simultaneous.TableKit using (TR)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import simultaneous.TableEnv using (LinkedOn; lv-of; RestAt; AlignedAt; alignedAt-r*; Ren; Maps; EnvR; maps; lw; lw*; Admits; Aligned;
   Linked; Alike; Placed; hotMap; shownᵇ; Fair; fair; Order; Ahead; Twin; EnvCut; BdFair; Out; _⊕ˡ_; rel-twin; rel-pre; ord-back;
-  apart-ext; Lvl; alike; cut; cut-put; ⊑-⊕ˡ; fair-to; ord-down; ahead-up; twin-ext; twin-sym; linked-l*; linked-r*; tab-func)
+  apart-ext; Lvl; alike; cut; cut-put; ⊑-⊕ˡ; fair-to; ord-down; ahead-up; twin-ext; twin-sym; linked-l*; linked-r*; tab-func; lt-up)
 open import simultaneous.LaneEndSched using (readerR; laneX)
-open import simultaneous.JoinHang using (sib-apart; lt-up; cons-of)
+open import simultaneous.JoinHang using (sib-apart; cons-of)
 open import simultaneous.JoinRest using (lvl-wk; lvl-sub*; pl-sub*; pa-ext; down)
 open import simultaneous.MergeParts using (⊕ˡ-++; below-mark)
 open import simultaneous.TableFlat using (module Flat)

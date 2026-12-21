@@ -43,9 +43,9 @@ open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import simultaneous.TableEnv using (LinkedOn; lv-of; AlignedAt; alignedAt-r*; Ren; Maps; EnvR; maps; lw; lw*; Admits; Aligned;
   Linked; Alike; Placed; relMap; shownᵇ; Fair; Order; Ahead; Twin; Parts; EnvCut; BdFair;
   RestAt; SameBd; same-bd; Out; _⊕ˡ_; rel-twin; rel-pre; ord-back; apart-ext; Lvl; lvl-sub; pl-sub; alike; cut;
-  cut-put; ⊑-⊕ˡ; fair-to; fair-ord; ord-down; ahead-up; twin-ext; linked-l*; linked-r*)
+  cut-put; ⊑-⊕ˡ; fair-to; fair-ord; ord-down; ahead-up; twin-ext; linked-l*; linked-r*; lt-up; PutPast)
 open import simultaneous.LaneEndSched using (readerR; laneX)
-open import simultaneous.JoinHang using (module JoinHang; sib-apart; lt-up; cons-of)
+open import simultaneous.JoinHang using (module JoinHang; sib-apart; cons-of)
 open import simultaneous.MergeParts using (⊕ˡ-++)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.MergeCorr using (dec; skip-out)
@@ -863,10 +863,16 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     j-bcorr-env : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (Pd op N)) (Late′ N)) (φ′ N) (OwnPut (TR (Pd op N)) (Put′ N)) (Rel.Bd R N) (Rel.Bd* R N) (JXj N)
     j-bcorr-env N = HangBy.mg-bcorrX Os Ls Lc al lk J H N (JXj N) (λ {z} {z*} → jx-outer N {z} {z*}) (λ {q} {a} {z} {z*} xo → jx-lane N {q} {a} {z} {z*} xo)
 
+    -- A PUT PAST EVERY EARLIER SHOWN ROW'S IMAGE: an outer put past the
+    -- outer rows' images and every lane's started before it, a lane's
+    -- past its own rows' and the parts' before it.
+    postulate
+      j-put-past : ∀ N ⦃ _ : OkAt Sp N ⦄ → PutPast R N
+
     rest : RestAt Ψ ρ p p* R
     rest = record
       { linked = j-linked ; cuts = j-cuts ; seen = j-seen
-      ; bcorr-env = j-bcorr-env ; apart = j-apart ; put-apart = j-put-apart ; twin = j-twin ; put-ahead = j-put-ahead
+      ; bcorr-env = j-bcorr-env ; apart = j-apart ; put-apart = j-put-apart ; put-past = j-put-past ; twin = j-twin ; put-ahead = j-put-ahead
       ; pin-fair = j-pin-fair ; fair-below = j-fair-below ; fair-apart = j-fair-apart ; fair-mark = j-fair-mark }
 
     joined : Joined op Sp
