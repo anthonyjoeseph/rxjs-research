@@ -119,8 +119,11 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
                           → ∀ {es} → (es , end) ∈ Tb.rows (sh-tab N) → (es ⊕ [ sub c₁ ]) ≼ Rel.φ R N k
       -- the closer's end lies under the outer's: it ends reading it
       cb-close-under      : ∀ N {ec} → (ec , end) ∈ Tb.rows (cl-tab N) → Σ Pos λ es → (es , end) ∈ Tb.rows (sh-tab N) × es ⊑ ec
-      -- a put of the lanes' flatMap's past its end lies off the outer's end
-      cb-put-off-outer    : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e k′ e′ l′ e″} → TR (Pd op N) k e → End N k → ¬ Rel.Late R N k → TR (Pd op N) k′ e′
+      -- a put of the lanes' flatMap's past its end lies off the outer's
+      -- end; the listing's world alone admits a read of the closer's hot,
+      -- which lies under it, so the put must be confined to the hots the
+      -- lanes' flatMap reads
+      cb-put-off-outer   : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e k′ e′ l′ e″} → TR (Pd op N) k e → End N k → ¬ Rel.Late R N k → TR (Pd op N) k′ e′
                           → Rel.Put R N k′ l′ → TR (CoreQ N) l′ e″ → k ≺ k′ → ∀ {es} → (es , end) ∈ Tb.rows (sh-tab N) → ¬ es ⊑ l′
       -- THE SCAN'S END stands for the lanes' flatMap's end: linked to it,
       -- cut alike, apart from every other image and put, ordered against
