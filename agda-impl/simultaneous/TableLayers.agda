@@ -45,7 +45,7 @@ open import simultaneous.TableEnv using (Ren; wk; got-ok; pin-ok; after-ok; pin-
   BdFair; Fair; FairAll; HangTo; HangFrom; plain-free; elab-free; both-held; hangs→; hangs←;
   twin-sym)
 open import simultaneous.TreeBounded using (tree-bounded; flat-bounded; env-elim; env-in)
-open import simultaneous.HorizonTree using (bd; BdEnv; EnvB; module FlatW)
+open import simultaneous.HorizonTree using (bd; BdEnv; EnvB; module FlatW; bodyρ; bodyU; _∷ᵇ_)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; each; laneˢ; closer; combined; trackers)
 
@@ -55,6 +55,14 @@ open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (Live)
 open import simultaneous.TableJoin using (module Joiners)
 open import simultaneous.TableCoh using (module Two)
+
+-- A tree's hangs read at equal scopes are the same: the equation is
+-- checked on the scope, never by unfolding the tree.
+bd-at : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ ρ′ : ℕ → All Tb.Listed Γ} {uρ : ∀ N → UncutEnv (ρ N)} {uρ′ : ∀ N → UncutEnv (ρ′ N)}
+        {β β′ : BdEnv Γ} {q q′ : Pos}
+      → _≡_ {A = Σ (ℕ → All Tb.Listed Γ) λ ρ → (∀ N → UncutEnv (ρ N)) × BdEnv Γ × Pos} (ρ , uρ , β , q) (ρ′ , uρ′ , β′ , q′)
+      → ∀ {N b g} → bd n o ρ uρ β q N b g → bd n o ρ′ uρ′ β′ q′ N b g
+bd-at n o refl x = x
 
 module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
@@ -495,7 +503,9 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       unfolding cl-tab uρ*c clD
 
       cz-keeps    : ∀ N ⦃ _ : OkAt Sp N ⦄ {b b* g g*} → Rel.Bd R N b g → Rel.Bd* R N b* g* → Btw (Own (TR (P′ N)) (Late′ N)) (Rel.φ R N) b b* → cz-bd* N b* g*
-      cz-keeps N _ bd* _ = ConnBd.bodyB bd*
+      cz-keeps N _ bd* _ = ConnBd.bodyB (bd-at n (inner op)
+        {ρ*c} {bodyρ n closer {ρ*h} uρ*h c₃} {uρ*c} {bodyU n closer {ρ*h} uρ*h c₃}
+        {dbd Dc} {bd n closer ρ*h uρ*h (dbd Dh) (c₃ ⊕ [ ix 1 ]) ∷ᵇ dbd Dh} {c₂} {c₃ ⊕ [ ix 0 ]} refl bd*)
 
     postulate
       cz-only     : ∀ N ⦃ _ : OkAt Sp N ⦄ {b g} → cz-bd* N b g → Σ Tag λ g₀ → Rel.Bd* R N b g₀ × (g ≡ g₀ ⊎ g ≡ free)
