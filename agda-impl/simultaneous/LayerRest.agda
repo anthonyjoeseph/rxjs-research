@@ -187,12 +187,12 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       -- no put of the lanes' flatMap lies under the scan's read of a row's image
       cb-put-under  : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e l′ k′ e′} → TR (Pd op N) k e → Rel.Put R N k l′ → TR (Pd op N) k′ e′ → Unpinned e′
                     → ¬ Rel.Late R N k′ → ¬ (Rel.φ R N k′ ⊕ [ sub (rB 1) ]) ⊑ l′
-      -- a put of the lanes' flatMap's past its end lies off the outer's
-      -- end; the listing's world alone admits a read of the closer's hot,
-      -- which lies under it, so the put must be confined to the hots the
-      -- lanes' flatMap reads
-      cb-put-off-outer   : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e k′ e′ l′ e″} → TR (Pd op N) k e → End N k → ¬ Rel.Late R N k → TR (Pd op N) k′ e′
-                          → Rel.Put R N k′ l′ → TR (CoreQ N) l′ e″ → k ≺ k′ → ∀ {es} → (es , end) ∈ Tb.rows (sh-tab N) → ¬ es ⊑ l′
+      -- a row of the lanes' flatMap's under the outer's end is its
+      -- reading of it: only `each` reads the shared hot, and its rows under
+      -- the end are the end's.  The listing's world alone admits a lane's
+      -- read of the shared hot, so the lanes' rows must be confined to the
+      -- hots they read
+      cb-row-under : ∀ N {l e es} → TR (CoreQ N) l e → (es , end) ∈ Tb.rows (sh-tab N) → es ⊑ l → l ≡ es ⊕ [ sub c₁ ]
       -- THE SCAN'S END stands for the lanes' flatMap's end: linked to it,
       -- cut alike, apart from every other image and put, ordered against
       -- every pair seen as another part's as the end is
@@ -377,6 +377,15 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     ...   | (c₀′ , t₀ , c₀′c₀) with sh-read N (sh-past N (ix 0 ∷ ix 1 ∷ [])) t₀
     ...   | (h , mh , refl) with sh-end-uniq N mh ms
     ...   | refl = ≼-trans {h ⊕ [ sub c₁ ]} {c₀} {Rel.φ R N k} c₀′c₀ c₀φ
+
+    -- A put of the lanes' flatMap's past its end lies off the outer's
+    -- end: one under it is the flatMap's reading of the end, which lies at
+    -- or before the flatMap's end.
+    cb-put-off-outer : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e k′ e′ l′ e″} → TR (Pd op N) k e → End N k → ¬ Rel.Late R N k → TR (Pd op N) k′ e′
+                     → Rel.Put R N k′ l′ → TR (CoreQ N) l′ e″ → k ≺ k′ → ∀ {es} → (es , end) ∈ Tb.rows (sh-tab N) → ¬ es ⊑ l′
+    cb-put-off-outer N {k} {e″ = e″} x en nl x′ pu y lt ms h =
+      cb-share-end-read N x en nl ms (subst (Rel.φ R N k ≺_) (cb-row-under N y ms h)
+        (RestAt.put-past Rs N (endAt-E (Pd op N) en) tt nl x′ (pu , e″ , y) lt))
 
     -- The closer's listing's rows are the closer's.
     opaque
