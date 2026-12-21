@@ -249,6 +249,12 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     map-x N []       = []
     map-x N (v ∷ vs) = valRec-x v ∷ map-x N vs
 
+    -- The bounded merge's entries are the listing's, whatever the environment.
+    opaque
+      unfolding ConcatSeat.entriesAt
+      ent-same : ∀ k N → ConcatSeat.entriesAt n f s ρ uρ ρι ρ* uρ* E p p* a a* k N ≡ ConcatSeat.entriesAt n f s ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ k N
+      ent-same k N = refl
+
     module _ (k : ℕ) (al : Aligned (maps E) ρ Sp p p*) (al′ : Aligned (maps E′) ρ Sp′ p p*) where
       module CS  = ConcatSeat.Seat n f s ρ uρ ρι ρ* uρ* E  p p* a  a*  Os  Ls  Lc  al  lk  k
       module CS′ = ConcatSeat.Seat n f s ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ Os′ Ls′ Lc′ al′ lk′ k
@@ -274,7 +280,7 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           lanes′ : ∀ N → List (P′.LaneRec N)
           lanes′ N = CS′.Seats N
           pw : LanesX′ (lanes N) (lanes′ N)
-          pw = recs-x N (ConcatSeat.entriesAt n f s ρ uρ ρι ρ* uρ* E p p* a a* k N) []
+          pw = subst (λ es → LanesX′ (lanes N) (CS′.SR.recs N es [])) (ent-same k N) (recs-x N (ConcatSeat.entriesAt n f s ρ uρ ρι ρ* uρ* E p p* a a* k N) [])
 
     -- Each value's lane, of either side.
     valLanes : ∀ N → List (P.LaneRec N)
