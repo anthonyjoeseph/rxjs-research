@@ -7,7 +7,7 @@
 -- assembled from them.
 module simultaneous.LayerRest where
 
-open import Data.Bool using (true; false; T; if_then_else_)
+open import Data.Bool using (Bool; true; false; T; if_then_else_)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.List.Properties using (∷-injectiveˡ)
 open import Data.List.Membership.Propositional using (_∈_)
@@ -17,7 +17,7 @@ open import Data.List.Relation.Unary.Any using (any?; here; there)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (tt)
 import Data.List as L
-open import Data.Nat using (ℕ; _+_)
+open import Data.Nat using (ℕ; _+_; s≤s)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
@@ -31,7 +31,10 @@ open import denotation.Events using (Timeline; fresh; <ᵖ-part; <ᵖ-ix)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (valuesOf)
 open import denotation.EmissionSet using (Ev; Unpinned; pin; out; skip; end; _≺_; _≼_)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊕-cancelˡ; ⊕-assoc; ⊕-identityʳ; InvAt; world-after)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊕-cancelˡ; ⊕-assoc; ⊕-identityʳ; InvAt; Lawful; world-after)
+open import denotation.Laws.Worlds.Leaves using (of-end)
+open import simultaneous.CombSent using (module EachAt)
+open import simultaneous.ConcatTwo using (module Two; starts₀)
 import denotation.EmissionSet as ES
 open import adequacy.LaneEnd using (join-end; done-over)
 open import quickcheck.Tabled.Exact.Base using (complete)
@@ -59,7 +62,7 @@ open TabRows using (endAt; endAt-E)
 open import simultaneous.JoinRest using (lvl-sub*; pl-sub*)
 open import simultaneous.MergeCorr using (dec)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; closer; closing)
 
 -- A JOINER ENDS PAST ITS OUTER'S END.
 fm-ended : ∀ op {X Y : Set} (F : X → ES.Den Y) (O : ES.Den X) p {k} → ES.enter (ES.Op.flatMap op F O) p k end → ES.Ended (ES.enter O p) k
@@ -67,6 +70,64 @@ fm-ended (mergeᶠ nothing)  F O p x = done-over (mergeᶠ nothing) {F = F} {O =
 fm-ended (mergeᶠ (just m)) F O p x = done-over (mergeᶠ (just m)) {F = F} {O = ES.enter O p} (join-end (mergeᶠ (just m)) F (ES.enter O p) (proj₁ x))
 fm-ended switchᶠ                 F O p x = done-over switchᶠ {F = F} {O = ES.enter O p} (join-end switchᶠ F (ES.enter O p) (proj₁ x))
 fm-ended exhaustᶠ                F O p x = done-over exhaustᶠ {F = F} {O = ES.enter O p} (join-end exhaustᶠ F (ES.enter O p) (proj₁ x))
+
+-- AN `each` OVER A LAWFUL HOT ENDS WHERE ITS READING OF THE HOT DOES:
+-- a lane's end lies before the reading's.
+module EachTail {X Y : Set} (g : X → List Y) (t : ES.EmissionSet X) (L : Lawful t) (s : Pos) where
+  private
+    module Mg = ES.Merge (λ x → ES.Op.of (g x)) (ES.enter (ES.hot t) s)
+
+  each-at-end : ∀ {c} → ES.enter (ES.Op.flatMap (mergeᶠ nothing) (λ x → ES.Op.of (g x)) (ES.hot t)) s c end → ES.enter (ES.hot t) s c end
+  each-at-end (Mg.oend r _ , _) = r
+  each-at-end (Mg.lane _ _ _ _ () , _)
+  each-at-end (Mg.lend {q} {a} (ES.shown x _ sr , _) _ (l , _) _ _ ((_ , (rj , _) , c₀c) , _) , _) with of-end (q ⊕ [ ix 1 ]) 0 (g a) (proj₁ l)
+  ... | refl = ⊥-elim (EachAt.lane-past g t L s x sr rj c₀c)
+  each-at-end (Mg.run () _ , _)
+  each-at-end (Mg.rend () _ _ , _)
+
+-- A CONCAT ENDS UNDER ITS FIRST LANE'S END, where that lane ends under
+-- some `Z` past its second value and its own end, and its second lane
+-- ends under its subscription: never at its outer's end, which comes
+-- first, nor in a second lane started before the first ends.
+module ConcatUnder {B : Set} (F : Bool → ES.Den B) (Q : Pos) (Z : Pos → Set)
+  (fst-end   : ∀ {c} → ES.After (F true) (Q ⊕ [ ix 0 ] ⊕ [ ix 1 ]) c end → Σ Pos λ z → Z z × z ⊑ c)
+  (past-z    : ∀ {z} → Z z → (Q ⊕ [ ix 1 ]) ≺ z × (Q ⊕ [ last ]) ≺ z)
+  (snd-under : ∀ {s c} → ES.After (F false) s c end → s ⊑ c) where
+  open ES.Bounded 1 F (ES.enter (ES.Op.of (true ∷ false ∷ [])) Q)
+  module T2 = Two F (ES.enter (ES.Op.of (true ∷ false ∷ [])) Q) Q true false (λ y → y) (λ y → y)
+
+  ≺-⊑ : ∀ {x z c} → z ⊑ c → x ≺ z → x ≺ c
+  ≺-⊑ {x} {z} ([] , refl) lt = subst (x ≺_) (sym (⊕-identityʳ z)) lt
+  ≺-⊑ {x} {z} ((l ∷ w) , refl) lt = ≺-trans {x} {z} {z ⊕ (l ∷ w)} lt (≺-ext z w)
+
+  fst-past : ∀ {c} → ES.After (F true) (T2.q₀ ⊕ [ ix 1 ]) c end → T2.q₁ ≺ c × T2.qL ≺ c
+  fst-past aft with fst-end aft
+  ... | z , zz , zc = ≺-⊑ {T2.q₁} {z} zc (proj₁ (past-z zz)) , ≺-⊑ {T2.qL} {z} zc (proj₂ (past-z zz))
+
+  lane₀ : ∀ {c} → Lane T2.q₀ true c end → ES.After (F true) (T2.q₀ ⊕ [ ix 1 ]) c end
+  lane₀ (i , s , (n , st) , aft) with T2.nth-c n
+  ... | T2.n₀ with starts₀ st
+  ...   | refl = aft
+
+  snd : ∀ {s c} → Starts 1 T2.q₁ (Sched 1) s → ES.After (F false) s c end → Σ Pos λ z → Z z × z ⊑ c
+  snd (room (s≤s ())) _
+  snd (freed _ (inj₁ (c₀ , ec , lt))) _ = ⊥-elim (≺-irrefl {T2.q₁} (≺-trans {T2.q₁} {c₀} {T2.q₁} (proj₁ (fst-past (T2.end-of ec))) lt))
+  snd (freed _ (inj₂ ())) _
+  snd (queued {c₀} _ _ (inj₁ (_ , ec , refl)) _ _) aft with fst-end (T2.end-of ec)
+  ... | z , zz , zc = z , zz , ⊑-trans {z} {c₀} zc (⊑-trans {c₀} {c₀ ⊕ [ ix 1 ]} ([ ix 1 ] , refl) (snd-under aft))
+  snd (queued _ _ (inj₂ ()) _ _) _
+
+  concat-under : ∀ {c} → JoinT c end → Σ Pos λ z → Z z × z ⊑ c
+  concat-under (oend xo dn) with T2.o-row xo
+  ... | T2.rL with proj₂ dn T2.ob₀ (0 , true , T2.nth₀) (part-≺ Q [] [] refl) (λ ())
+  ...   | c₀ , l₀ , c₀qL = ⊥-elim (c₀qL (proj₂ (fst-past (lane₀ l₀))))
+  concat-under (lane _ _ _ _ ())
+  concat-under (lend xo ru (i , s , (n , st) , aft) nc nh dn) with T2.nth-c n
+  ... | T2.n₀ with starts₀ st
+  ...   | refl = fst-end aft
+  concat-under (lend xo ru (i , s , (n , st) , aft) nc nh dn) | T2.n₁ = snd st aft
+  concat-under (run () _)
+  concat-under (rend () _ _)
 
 -- A LAYER: a record with its order facts, paired where they share one
 -- name, so a consumer meets the layer's tables and never its record.
@@ -80,7 +141,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; P; Src; Lanes; LanesCoh; srcPins; pd-keep; src-show; sp*; ρ*s; uρ*s; shared; Ds; ad₄; shD; Dc; core; inner; body; ρ*c; ρ*h; c₁; c₂; c₃; sh-tab; cl-tab; uρ*c; pd-sub; core-flat)
+  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; P; Src; Lanes; LanesCoh; srcPins; pd-keep; src-show; sp*; ρ*s; uρ*s; shared; Ds; ad₄; shD; Dh; uρ*h; Dc; core; inner; body; ρ*c; ρ*h; c₁; c₂; c₃; sh-tab; cl-tab; uρ*c; pd-sub; core-flat)
   open Layers n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CloseTab; module CombTab; module ShareTab; cA; rB; reEmit; ιβ*)
 
   ----------------------------------------------------------------------
@@ -126,8 +187,6 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       -- no put of the lanes' flatMap lies under the scan's read of a row's image
       cb-put-under  : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e l′ k′ e′} → TR (Pd op N) k e → Rel.Put R N k l′ → TR (Pd op N) k′ e′ → Unpinned e′
                     → ¬ Rel.Late R N k′ → ¬ (Rel.φ R N k′ ⊕ [ sub (rB 1) ]) ⊑ l′
-      -- the closer's end lies under the outer's: it ends reading it
-      cb-close-under      : ∀ N {ec} → (ec , end) ∈ Tb.rows (cl-tab N) → Σ Pos λ es → (es , end) ∈ Tb.rows (sh-tab N) × es ⊑ ec
       -- a put of the lanes' flatMap's past its end lies off the outer's
       -- end; the listing's world alone admits a read of the closer's hot,
       -- which lies under it, so the put must be confined to the hots the
@@ -289,12 +348,21 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     sh-end-uniq : ∀ N {c c′} → (c , end) ∈ Tb.rows (sh-tab N) → (c′ , end) ∈ Tb.rows (sh-tab N) → c ≡ c′
     sh-end-uniq N m m′ = end-uniq (tab-at n shared uρ*s Ds (admits-step Ds ad₄) N) (sh-tr N m) (sh-tr N m′)
 
-    sh-past : ∀ N {k e} → (k , e) ∈ Tb.rows (sh-tab N) → c₁ ≺ k
-    sh-past N {k} m = ≺-trans {c₁} {p* ⊕ [ ix 0 ] ⊕ [ ix 1 ]} {k} (part-≺ (p* ⊕ [ ix 0 ]) (ix 0 ∷ ix 1 ∷ []) [] refl)
+    sh-past : ∀ N zs {k e} → (k , e) ∈ Tb.rows (sh-tab N) → ((p* ⊕ [ ix 0 ]) ⊕ˡ (ix 0 ∷ zs)) ≺ k
+    sh-past N zs {k} m = ≺-trans {(p* ⊕ [ ix 0 ]) ⊕ˡ (ix 0 ∷ zs)} {p* ⊕ [ ix 0 ] ⊕ [ ix 1 ]} {k} (part-≺ (p* ⊕ [ ix 0 ]) zs [] refl)
       (world-after (InvAt.world I y) (InvAt.real I y))
       where
         I = tab-at n shared uρ*s Ds (admits-step Ds ad₄) N
         y = sh-tr N m
+
+    -- A rejoined end of the shared hot read before its rows is its end
+    -- one `sub` down.
+    sh-read : ∀ N {s c} → (∀ {k e} → (k , e) ∈ Tb.rows (sh-tab N) → s ≺ k) → ES.enter (ES.hot (HotD.hev shD N)) s c end
+            → Σ Pos λ es → (es , end) ∈ Tb.rows (sh-tab N) × c ≡ es ⊕ [ sub s ]
+    sh-read N {s} sp r with rejoin-inv s (sh-tab N) (complete (HotD.hex shD N s (proj₁ (proj₂ (uρ*c N)))) r)
+    ... | inj₂ (h , mh , nlt , _ , _) = ⊥-elim (nlt (sp mh))
+    ... | inj₁ (h , e₀ , mh , _ , eq , ee) with unpin-end {e₀ = e₀} ee
+    ... | refl = h , mh , eq
 
     -- The outer's end, read by the lanes' flatMap, lies at or before the
     -- flatMap's end's image: the flatMap ends past `each`'s end, which
@@ -306,11 +374,32 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     ... | inj₁ ((e′ , yφ , mφ) , _)
       with fm-ended op _ _ c₁ (tr-in (3 + N) n (core op) {ρ*c N} (den-ex Dc N) (uρ*c N) c₁ (subst (TR (CoreQ N) (Rel.φ R N k)) (proj₁ mφ tt) yφ))
     ...   | (c₀ , x₀ , c₀φ) with fm-ended (mergeᶠ nothing) (λ a → ES.Op.of (valuesOf a)) (ES.hot (HotD.hev shD N)) c₁ x₀
-    ...   | (c₀′ , t₀ , c₀′c₀) with rejoin-inv c₁ (sh-tab N) (complete (HotD.hex shD N c₁ (proj₁ (proj₂ (uρ*c N)))) t₀)
-    ...   | inj₂ (h , mh , nlt , _ , _) = ⊥-elim (nlt (sh-past N mh))
-    ...   | inj₁ (h , e₀ , mh , _ , refl , ee) with unpin-end {e₀ = e₀} ee
-    ...   | refl with sh-end-uniq N mh ms
+    ...   | (c₀′ , t₀ , c₀′c₀) with sh-read N (sh-past N (ix 0 ∷ ix 1 ∷ [])) t₀
+    ...   | (h , mh , refl) with sh-end-uniq N mh ms
     ...   | refl = ≼-trans {h ⊕ [ sub c₁ ]} {c₀} {Rel.φ R N k} c₀′c₀ c₀φ
+
+    -- The closer's listing's rows are the closer's.
+    opaque
+      unfolding cl-tab
+      cl-tr : ∀ N {k e} → (k , e) ∈ Tb.rows (cl-tab N) → TR (listC (3 + N) n closer (ρ*h N) (c₃ ⊕ [ ix 1 ])) k e
+      cl-tr N m =
+        let G = listC-ok (3 + N) n closer {ρ*h N} (uρ*h N) (c₃ ⊕ [ ix 1 ])
+        in proj₁ G , proj₁ (proj₂ G) , proper⊆ (Tb.ends (Tb.rows (proj₁ G))) (Tb.rows (proj₁ G)) m
+
+    -- The closer's first lane, `each` over the shared hot, ends one `sub`
+    -- below the hot's end.
+    cl-first : ∀ N {c} → ES.After (ES.Op.flatMap (mergeᶠ nothing) (λ x → ES.Op.of (closing {A = A} {B = B} x)) (ES.hot (HotD.hev shD N))) (c₃ ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 1 ]) c end
+             → Σ Pos λ z → (z , end) ∈ Tb.rows (sh-tab N) × z ⊑ c
+    cl-first N aft with sh-read N (sh-past N (ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) (EachTail.each-at-end closing (HotD.hev shD N) (HotD.hlaw shD N) (c₃ ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 1 ]) (proj₁ aft))
+    ... | (h , mh , eq) = h , mh , ([ sub (c₃ ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 1 ]) ] , eq)
+
+    -- The closer's end lies under the outer's: it ends reading it.
+    cb-close-under : ∀ N {ec} → (ec , end) ∈ Tb.rows (cl-tab N) → Σ Pos λ es → (es , end) ∈ Tb.rows (sh-tab N) × es ⊑ ec
+    cb-close-under N m =
+      ConcatUnder.concat-under {B = IE B} _ (c₃ ⊕ [ ix 1 ]) (λ z → (z , end) ∈ Tb.rows (sh-tab N)) (cl-first N)
+        (λ mz → sh-past N (ix 1 ∷ ix 1 ∷ []) mz , sh-past N (ix 1 ∷ last ∷ []) mz)
+        (λ {s} aft → [ last ] , of-end s 0 _ (proj₁ (proj₁ aft)))
+        (proj₁ (tr-in (3 + N) n closer {ρ*h N} (den-ex Dh N) (uρ*h N) (c₃ ⊕ [ ix 1 ]) (cl-tr N m)))
 
     -- The scan's read of a hot's row lies before, and apart from, the
     -- lanes' flatMap's read of it: the scan reads in its lane branch's

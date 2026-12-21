@@ -33,11 +33,11 @@ source's lies past each earlier shown row's image (`Rest.put-past`).
 Joins, re-emits, shares and the scan carry it; a reader's end does if
 the elaborated reader ends no later than its source's end's image (or
 the subscription's last); the scan's end if no put past the lanes'
-flatMap's end lies under the outer's end, which the closer ends
-reading. Open: those. A pin put in the flatMap's reading of the outer's
-end, after the flatMap ends, refutes.
+flatMap's end lies under the outer's end. Open: those. Settle by
+confining the flatMap's rows to the hots it reads; a pin put in its
+reading of the outer's end, after it ends, refutes.
 
-Members: `cb-put-off-outer`, `cb-close-under`, `rd-end-at`, `rd-late-end`.
+Members: `cb-put-off-outer`, `rd-end-at`, `rd-late-end`.
 
 #### THE FLATMAP'S WATCH
 
