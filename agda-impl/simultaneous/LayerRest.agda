@@ -50,7 +50,8 @@ open import simultaneous.TableEnv using (tab-at; den-ex; HotD; admits-step; Ren;
   Aligned; LinkedOn; AlignedAt; alignedAt-r*; Linked; linked-r*; Lvl; Fair; Order; Twin; Parts; shownᵇ; _⊕ˡ_; ⊑-⊕ˡ; ⊑-cmp; ⊕-ˡ;
   apart-ext; ord-ext; ahead-back; flat-ap; img-row; ord-down; ahead-up; Ahead; Placed; PutPast; dbd; FairAll; HangTo; HangFrom; plain-free; elab-free; both-held; hangs→; hangs←)
 open import simultaneous.TableFlat using (module Flat; ≼-ˡ; if-≡; module TabRows; unpin-pin←; in-if)
-open import simultaneous.TableRows using (proper⊆; part-≺; rejoin-inv; unpin)
+open import simultaneous.TableRows using (proper⊆; part-≺; rejoin-inv)
+open import simultaneous.MergeEach using (unpin-end)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import simultaneous.TableLayers using (module Layers; module FlatRel; fbd-same; src-coh; core-coh)
 open import simultaneous.MergeParts using (⊕ˡ-++)
@@ -66,13 +67,6 @@ fm-ended (mergeᶠ nothing)  F O p x = done-over (mergeᶠ nothing) {F = F} {O =
 fm-ended (mergeᶠ (just m)) F O p x = done-over (mergeᶠ (just m)) {F = F} {O = ES.enter O p} (join-end (mergeᶠ (just m)) F (ES.enter O p) (proj₁ x))
 fm-ended switchᶠ                 F O p x = done-over switchᶠ {F = F} {O = ES.enter O p} (join-end switchᶠ F (ES.enter O p) (proj₁ x))
 fm-ended exhaustᶠ                F O p x = done-over exhaustᶠ {F = F} {O = ES.enter O p} (join-end exhaustᶠ F (ES.enter O p) (proj₁ x))
-
--- A row read as a skip is an end only where it was one.
-unpin-end : ∀ {X : Set} (e : Ev X) → end ≡ unpin e → e ≡ end
-unpin-end end     _  = refl
-unpin-end (out _) ()
-unpin-end skip    ()
-unpin-end (pin _) ()
 
 -- A LAYER: a record with its order facts, paired where they share one
 -- name, so a consumer meets the layer's tables and never its record.
@@ -314,7 +308,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     ...   | (c₀ , x₀ , c₀φ) with fm-ended (mergeᶠ nothing) (λ a → ES.Op.of (valuesOf a)) (ES.hot (HotD.hev shD N)) c₁ x₀
     ...   | (c₀′ , t₀ , c₀′c₀) with rejoin-inv c₁ (sh-tab N) (complete (HotD.hex shD N c₁ (proj₁ (proj₂ (uρ*c N)))) t₀)
     ...   | inj₂ (h , mh , nlt , _ , _) = ⊥-elim (nlt (sh-past N mh))
-    ...   | inj₁ (h , e₀ , mh , _ , refl , ee) with unpin-end e₀ ee
+    ...   | inj₁ (h , e₀ , mh , _ , refl , ee) with unpin-end {e₀ = e₀} ee
     ...   | refl with sh-end-uniq N mh ms
     ...   | refl = ≼-trans {h ⊕ [ sub c₁ ]} {c₀} {Rel.φ R N k} c₀′c₀ c₀φ
 
