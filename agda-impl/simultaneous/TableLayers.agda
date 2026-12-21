@@ -452,7 +452,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         grow : ∀ {m e′} → TR (Q′ N) m e′ → L* N m e′ ⊎ (MarkEv e′ × (Live (L* N) m → PlacedRow c₃ (φ′ N) (Late′ N) (TR (P′ N)) (L* N) m))
         grow y with conn-out (3 + N) n closer (inner op) (ρ*h N) c₃ (proj₁ (proj₂ cl)) (proj₂ (proj₂ cl)) y
         ... | inj₁ y′ = inj₁ y′
-        ... | inj₂ (k , e₀ , x , refl , mk) = inj₂ (mk , λ lv → borrow (Rel.corr R N) ins lv (cz-borrow N x lv))
+        ... | inj₂ (k , e₀ , x , refl , mk) = inj₂ (mk , λ lv → borrow {s* = c₂} {s*′ = c₃} (Rel.corr R N) ins lv (cz-borrow N x lv))
 
     -- THE CLOSER'S HANGS: the closer wraps the combined run alone, its
     -- rows where they were; it keeps the boundaries a plain one partners.
