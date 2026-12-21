@@ -88,7 +88,7 @@ module JoinGenPast {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
     -- A hand-off's put past a row fair to its lane before it: the row
     -- ordered against the lane's end, one label down.
     pp-hand-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c y l} (xo : oM N q (out a)) → RT N xo c end → RS N xo ≺ c → Hand N c
-                 → Put′ N (c ⊕ [ ix 0 ]) l → SFair N xo true y (φ′ N y) → y ≺ c ⊕ [ ix 0 ] → φ′ N y ≺ l
+                 → Put′ N (c ⊕ [ ix 0 ]) l → SFair N xo true y (φ′ N y) → y ≺ (c ⊕ [ ix 0 ]) → φ′ N y ≺ l
     pp-hand-fair N {c = c} {y} xo yc lc h pl F lt =
       subst (φ′ N y ≺_) (trans (sym (hand-img N xo yc h)) (sym (hand-put N (handAt N xo yc lc h) pl)))
         (Equivalence.to (proj₁ (ord-down {true} {y} {φ′ N y} {c} {φL (RC N xo) c} (ix 0 ∷ []) (lZs (RC N xo) c ++ ix 0 ∷ [])
@@ -172,7 +172,7 @@ module JoinGenPast {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
     -- the row before its end, apart from it.
     pp-hand-own : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e c l} (xo : oM N q (out a)) → RT N xo k e → RS N xo ≺ k → T (shownᵇ e)
                 → (e ≡ end → ¬ Hand N k) → ¬ RL (RC N xo) k → RT N xo c end → RS N xo ≺ c → Hand N c → Put′ N (c ⊕ [ ix 0 ]) l
-                → k ≺ c ⊕ [ ix 0 ] → φ′ N k ≺ l
+                → k ≺ (c ⊕ [ ix 0 ]) → φ′ N k ≺ l
     pp-hand-own N {k = k} {c = c} {l} xo y ly sh nh nlL yc lc h pl lt = go (below-mark lt)
       where
         go : k ≺ c ⊎ k ≡ c → φ′ N k ≺ l
@@ -192,7 +192,7 @@ module JoinGenPast {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
     -- hand-off fair to the row's lane, or the row to the hand-off's.
     pp-hand-lanes : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e q′ a′ c l} (xo : oM N q (out a)) → RT N xo k e → RS N xo ≺ k → T (shownᵇ e)
                   → (e ≡ end → ¬ Hand N k) → ¬ Late′ N k → (xo′ : oM N q′ (out a′)) → RT N xo′ c end → RS N xo′ ≺ c → Hand N c
-                  → Put′ N (c ⊕ [ ix 0 ]) l → ¬ q′ ≡ q → k ≺ c ⊕ [ ix 0 ] → φ′ N k ≺ l
+                  → Put′ N (c ⊕ [ ix 0 ]) l → ¬ q′ ≡ q → k ≺ (c ⊕ [ ix 0 ]) → φ′ N k ≺ l
     pp-hand-lanes N {k = k} {c = c} {l} xo y ly sh nh nl xo′ yc lc h pl ne lt = go (lanes-fair N xo xo′ ne)
       where
         go : LParts N xo′ (RS N xo) (laneX (RS* N xo)) (LKeep N xo xo′) ⊎ LParts N xo (RS N xo′) (laneX (RS* N xo′)) (LKeep N xo′ xo)
