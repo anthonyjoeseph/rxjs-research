@@ -23,7 +23,7 @@ open import Data.List.Relation.Unary.Any using (here; there) renaming (map to an
 open import Data.Maybe using (just; nothing)
 import Data.Maybe as M
 open import Data.Nat using (ℕ; _+_)
-open import Data.Product using (_×_)
+open import Data.Product using (_×_; _,_)
 open import Data.Sum using (_⊎_)
 open import Data.Unit using (⊤)
 open import Relation.Binary.PropositionalEquality using (_≡_)
@@ -61,6 +61,7 @@ open import simultaneous.ConcatSeat using (module ConcatSeat)
 open import simultaneous.ConcatPair using (module ConcatPair)
 open import simultaneous.ConcatRest using (module ConcatRest)
 open import simultaneous.JoinGenRest using (module JoinGenRest)
+open import simultaneous.JoinGenPast using (module JoinGenPast)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; each; laneˢ; laneSrc; closer; combined; trackers)
 
@@ -191,9 +192,9 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                      → ¬ l ⊑ φ′ N k′ ⊎ l ≡ φ′ N k′
       cc-put-apart = JoinGenRest.GenRest.Ordered.j-put-apart n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
 
-      -- a put lies past every earlier shown row's image, as the merge's
-      postulate
-        cc-put-past : ∀ N ⦃ _ : OkAt Sp N ⦄ → PutPast cc-rel N
+      cc-put-past : ∀ N ⦃ _ : OkAt Sp N ⦄ → PutPast cc-rel N
+      cc-put-past N x sh nl x′ (pl , _) lt =
+        JoinGenPast.GenPast.j-put-past n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR N x sh nl x′ pl lt
 
       cc-twin : ∀ N ⦃ _ : OkAt Sp N ⦄ {b u u*} → Fair Ψ ρ N p p* b u u* → ∀ {k e} → TR (P′ N) k e → Unpinned e → ¬ Late′ N k → Order b u u* k (φ′ N k)
       cc-twin = JoinGenRest.GenRest.Ordered.j-twin n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
