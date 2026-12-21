@@ -63,77 +63,17 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; P; Src; Lanes; LanesCoh; srcPins; pd-keep; src-show; sp*; ρ*s; core; inner; body; ρ*c; ρ*h; c₁; c₂; c₃)
-  open Layers n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CloseTab; module CombTab; module ShareTab; rB; reEmit; ιβ*; flat-hangs; core-order; core-rel)
-
-  ----------------------------------------------------------------------
-  -- THE CLOSER (`CloseRest`) keeps the combined run's map, puts and late
-  -- rows; only its elaborated table and hangs differ, the combined run's
-  -- rows where they were, its hangs those a plain one partners.
-  module CloseRest {Sp} (op : FlatOp) (Lw : Layer (maps env) ρ Sp (Pd op) (λ N → listC (3 + N) n (inner op) (ρ*c N) c₂) p p* c₂) where
-    R = Layer.rel Lw
-    Rs = Layer.rest Lw
-    module CZ = CloseTab op R
-    R′ = CZ.rel′
-
-    postulate
-      -- a put landing on a row of the closer's body lands on the
-      -- combined run's row there, alike
-      cz-row← : ∀ N {k l e′} → Rel.Put R N k l → TR (listC (3 + N) n (body op) (ρ*h N) c₃) l e′ → TR (listC (3 + N) n (inner op) (ρ*c N) c₂) l e′
-
-    -- The combined run's pairs cut alike, read against the closer's hangs.
-    X : ℕ → Pos → Pos → Set₁
-    X N z z* = EnvCut (maps env) ρ N z z* × BdFair (maps env) ρ N p p* (TR (Pd op N)) (Rel.φ R N) (Rel.Late R N) z z*
-
-    module I  (N : ℕ) = Inter (Own (TR (Pd op N)) (Rel.Late R N)) (Rel.φ R N) (OwnPut (TR (Pd op N)) (Rel.Put R N)) (Rel.Bd R N) (Rel.Bd* R N)
-    module Iz (N : ℕ) = Inter (Own (TR (Pd op N)) (Rel.Late R N)) (Rel.φ R N) (OwnPut (TR (Pd op N)) (Rel.Put R N)) (Rel.Bd R N) (CZ.cz-bd* N)
-
-    tagTo : ∀ {N g g*} → I.TagToX N (X N) g g* → Iz.TagToX N (X N) g g*
-    tagTo (I.plain-free)      = Iz.plain-free
-    tagTo (I.both-held btw x) = Iz.both-held btw x
-
-    tagFrom : ∀ {N g g* g′} → I.TagFromX N (X N) g g* → g′ ≡ g* ⊎ g′ ≡ free → Iz.TagFromX N (X N) g g′
-    tagFrom _                   (inj₂ refl) = Iz.elab-free
-    tagFrom I.elab-free         (inj₁ refl) = Iz.elab-free
-    tagFrom (I.both-held btw x) (inj₁ refl) = Iz.both-held btw x
-
-    -- The combined run's correspondence, its elaborated hangs the
-    -- closer's: those a plain one partners, and only those, save freed.
-    corrX : ∀ N ⦃ _ : OkAt Sp N ⦄ → I.BCorrX N (X N) → Iz.BCorrX N (X N)
-    corrX N C = record { to = to′ ; from = from′ }
-      where
-        to′ : ∀ {b g} → Rel.Bd R N b g → Σ Pos λ b* → Σ Tag λ g* → CZ.cz-bd* N b* g* × Iz.Between N b b* × Iz.PutAfter N b b* × X N b b* × Iz.TagToX N (X N) g g*
-        to′ bd = let (b* , g* , bd* , btw , pa , x , tg) = I.BCorrX.to C bd in b* , g* , CZ.cz-keeps N bd bd* btw , btw , pa , x , tagTo tg
-
-        from′ : ∀ {b* g′} → CZ.cz-bd* N b* g′ → Σ Pos λ b → Σ Tag λ g → Rel.Bd R N b g × Iz.Between N b b* × Iz.PutBefore N b b* × X N b b* × Iz.TagFromX N (X N) g g′
-        from′ {b*} {g′} bdz = let (g* , bd* , eq) = CZ.cz-only N bdz in let (b , g , bd , btw , pb , x , tf) = I.BCorrX.from C bd* in b , g , bd , btw , pb , x , tagFrom tf eq
-
-    rest : RestAt (maps env) ρ p p* R′
-    rest = record
-      { linked = RestAt.linked Rs
-      ; cuts = RestAt.cuts Rs
-      ; seen = λ N ⦃ ok ⦄ al′ ct qp → let A = RestAt.seen Rs N ⦃ ok ⦄ al′ ct qp in
-          alike (Alike.cut A) (λ x (pu , e′ , y) → Alike.cut-put A x (pu , e′ , cz-row← N pu y))
-      ; bcorr-env = λ N ⦃ ok ⦄ → corrX N ⦃ ok ⦄ (RestAt.bcorr-env Rs N ⦃ ok ⦄)
-      ; apart = RestAt.apart Rs
-      ; put-apart = RestAt.put-apart Rs
-      ; twin = RestAt.twin Rs
-      ; put-ahead = RestAt.put-ahead Rs
-      ; pin-fair = λ N ⦃ ok ⦄ F x pu y lt → RestAt.pin-fair Rs N ⦃ ok ⦄ F x pu (cz-row← N pu y) lt
-      ; fair-below = RestAt.fair-below Rs
-      ; fair-apart = RestAt.fair-apart Rs
-      ; fair-mark = RestAt.fair-mark Rs }
-
-    layer : Layer (maps env) ρ Sp (Pd op) (λ N → listC (3 + N) n (body op) (ρ*h N) c₃) p p* c₃
-    layer = record { rel = R′ ; rest = rest }
+  open Layers n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CloseTab; module CombTab; module ShareTab; rB; reEmit; ιβ*)
 
   ----------------------------------------------------------------------
   -- THE COMBINED SCAN (`CombRest`) re-emits each row of the lanes'
   -- flatMap under its own, so every fact about a row but the end carries
   -- down that path; the end's image is the scan's own end, past the last
   -- of its branches' ends.
-  module CombRest {Sp} (op : FlatOp) (R : Rel Sp (Pd op) (λ N → listC (3 + N) n (core op) (ρ*c N) c₁) p c₁)
-                  (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) (Rs : RestAt (maps env) ρ p p* R) where
-    module CB = CombTab op R al lk Rs
+  module CombRest {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) where
+    module CB = CombTab op Os Ls Lc al lk
+    R = CB.R
+    Rs = CB.Rs
     R′ = CB.rel′
 
     -- the path a re-emit walks under the lanes' flatMap's image
@@ -375,14 +315,74 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     layer = record { rel = R′ ; rest = rest }
 
   ----------------------------------------------------------------------
+  -- THE CLOSER (`CloseRest`) keeps the combined run's map, puts and late
+  -- rows; only its elaborated table and hangs differ, the combined run's
+  -- rows where they were, its hangs those a plain one partners.
+  module CloseRest {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) where
+    module CZ = CloseTab op Os Ls Lc al lk
+    R = CZ.R
+    Rs = Layer.rest (CombRest.layer op Os Ls Lc al lk)
+    R′ = CZ.rel′
+
+    postulate
+      -- a put landing on a row of the closer's body lands on the
+      -- combined run's row there, alike
+      cz-row← : ∀ N {k l e′} → Rel.Put R N k l → TR (listC (3 + N) n (body op) (ρ*h N) c₃) l e′ → TR (listC (3 + N) n (inner op) (ρ*c N) c₂) l e′
+
+    -- The combined run's pairs cut alike, read against the closer's hangs.
+    X : ℕ → Pos → Pos → Set₁
+    X N z z* = EnvCut (maps env) ρ N z z* × BdFair (maps env) ρ N p p* (TR (Pd op N)) (Rel.φ R N) (Rel.Late R N) z z*
+
+    module I  (N : ℕ) = Inter (Own (TR (Pd op N)) (Rel.Late R N)) (Rel.φ R N) (OwnPut (TR (Pd op N)) (Rel.Put R N)) (Rel.Bd R N) (Rel.Bd* R N)
+    module Iz (N : ℕ) = Inter (Own (TR (Pd op N)) (Rel.Late R N)) (Rel.φ R N) (OwnPut (TR (Pd op N)) (Rel.Put R N)) (Rel.Bd R N) (CZ.cz-bd* N)
+
+    tagTo : ∀ {N g g*} → I.TagToX N (X N) g g* → Iz.TagToX N (X N) g g*
+    tagTo (I.plain-free)      = Iz.plain-free
+    tagTo (I.both-held btw x) = Iz.both-held btw x
+
+    tagFrom : ∀ {N g g* g′} → I.TagFromX N (X N) g g* → g′ ≡ g* ⊎ g′ ≡ free → Iz.TagFromX N (X N) g g′
+    tagFrom _                   (inj₂ refl) = Iz.elab-free
+    tagFrom I.elab-free         (inj₁ refl) = Iz.elab-free
+    tagFrom (I.both-held btw x) (inj₁ refl) = Iz.both-held btw x
+
+    -- The combined run's correspondence, its elaborated hangs the
+    -- closer's: those a plain one partners, and only those, save freed.
+    corrX : ∀ N ⦃ _ : OkAt Sp N ⦄ → I.BCorrX N (X N) → Iz.BCorrX N (X N)
+    corrX N C = record { to = to′ ; from = from′ }
+      where
+        to′ : ∀ {b g} → Rel.Bd R N b g → Σ Pos λ b* → Σ Tag λ g* → CZ.cz-bd* N b* g* × Iz.Between N b b* × Iz.PutAfter N b b* × X N b b* × Iz.TagToX N (X N) g g*
+        to′ bd = let (b* , g* , bd* , btw , pa , x , tg) = I.BCorrX.to C bd in b* , g* , CZ.cz-keeps N bd bd* btw , btw , pa , x , tagTo tg
+
+        from′ : ∀ {b* g′} → CZ.cz-bd* N b* g′ → Σ Pos λ b → Σ Tag λ g → Rel.Bd R N b g × Iz.Between N b b* × Iz.PutBefore N b b* × X N b b* × Iz.TagFromX N (X N) g g′
+        from′ {b*} {g′} bdz = let (g* , bd* , eq) = CZ.cz-only N bdz in let (b , g , bd , btw , pb , x , tf) = I.BCorrX.from C bd* in b , g , bd , btw , pb , x , tagFrom tf eq
+
+    rest : RestAt (maps env) ρ p p* R′
+    rest = record
+      { linked = RestAt.linked Rs
+      ; cuts = RestAt.cuts Rs
+      ; seen = λ N ⦃ ok ⦄ al′ ct qp → let A = RestAt.seen Rs N ⦃ ok ⦄ al′ ct qp in
+          alike (Alike.cut A) (λ x (pu , e′ , y) → Alike.cut-put A x (pu , e′ , cz-row← N pu y))
+      ; bcorr-env = λ N ⦃ ok ⦄ → corrX N ⦃ ok ⦄ (RestAt.bcorr-env Rs N ⦃ ok ⦄)
+      ; apart = RestAt.apart Rs
+      ; put-apart = RestAt.put-apart Rs
+      ; twin = RestAt.twin Rs
+      ; put-ahead = RestAt.put-ahead Rs
+      ; pin-fair = λ N ⦃ ok ⦄ F x pu y lt → RestAt.pin-fair Rs N ⦃ ok ⦄ F x pu (cz-row← N pu y) lt
+      ; fair-below = RestAt.fair-below Rs
+      ; fair-apart = RestAt.fair-apart Rs
+      ; fair-mark = RestAt.fair-mark Rs }
+
+    layer : Layer (maps env) ρ Sp (Pd op) (λ N → listC (3 + N) n (body op) (ρ*h N) c₃) p p* c₃
+    layer = record { rel = R′ ; rest = rest }
+
+  ----------------------------------------------------------------------
   -- THE SHARE (`ShareRest`) shows the closer's rows where they are and
   -- returns the source's pins, put one label under the source's puts; a
   -- row's facts are the closer's, a source pin's the source's.
-  module ShareRest {Sp} (op : FlatOp) (Os : Src Sp) (Lw : Layer (maps env) ρ Sp (Pd op) (λ N → listC (3 + N) n (body op) (ρ*h N) c₃) p p* c₃)
-                   (hb : Cuts.Bounded (λ N → TR (P op N)) (Rel.Bd (Layer.rel Lw))) where
-    R = Layer.rel Lw
-    Rs = Layer.rest Lw
-    module SH = ShareTab op Os R hb
+  module ShareRest {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) where
+    module SH = ShareTab op Os Ls Lc al lk
+    R = SH.R
+    Rs = Layer.rest (CloseRest.layer op Os Ls Lc al lk)
     R′ = SH.rel′
     SR = Out.rest Os
     RO = Out.rel Os
@@ -501,7 +501,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   flatmap-layer : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
                 → Layer (maps env) ρ Sp (P op) (Tab* n ρι (flatMap op f s) ρ* p*) p p* p*
   flatmap-layer op Os Ls Lc al lk =
-    ShareRest.layer op Os (CloseRest.layer op (CombRest.layer op (core-rel op Os Ls Lc al lk) al lk (core-order op Os Ls Lc al lk))) (flat-hangs op Os Ls Lc al lk)
+    ShareRest.layer op Os Ls Lc al lk
 
 flat-rel : ∀ {Γ A B} n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
          → Full n s → (Ff : ∀ a → Full n (f a)) → (∀ a → Coh n (f a) (Ff a)) → Full n (flatMap op f s)

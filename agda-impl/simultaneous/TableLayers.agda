@@ -80,13 +80,38 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   ιβ* : BdEnv Γ
   ιβ* i = dbd (lw* env) (ρι (∈-map⁺ AIE i))
 
+  -- THE LANES' FLATMAP'S RECORD, sealed: the layers read it through its
+  -- facts alone, so no conversion ever unfolds the joiners' bodies.
+  opaque
+    core-rel : ∀ op → Core op
+    core-rel = flat-core
+
+  -- THE LANES' FLATMAP'S ORDER FACTS, anchored at the flatMap's
+  -- subscription, and its boundaries, the joiner's tree's.
+  opaque
+    unfolding core-rel
+
+    core-order : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) → RestAt (maps env) ρ p p* (core-rel op Os Ls Lc al lk)
+    core-order op = flat-order op
+
+    core-pin : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) → SameBd (Rel.Bd (core-rel op Os Ls Lc al lk)) (jbd op)
+    core-pin op = flat-core-pin op
+
+    core-rel-≡ : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) → core-rel op Os Ls Lc al lk ≡ flat-core op Os Ls Lc al lk
+    core-rel-≡ op Os Ls Lc al lk = refl
+
   ----------------------------------------------------------------------
   -- THE COMBINED SCAN: each row of the lanes' flatMap read by the scan's
   -- lane branch and re-emitted by `each` as it is, the scan's other emits
   -- all marks; the flatMap's end at the `nothing` the scan's concat sends
   -- past the last of its three branches' ends.
-  module CombTab {Sp} (op : FlatOp) (R : Rel Sp (Pd op) (λ N → listC (3 + N) n (core op) (ρ*c N) c₁) p c₁)
-    (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) (Rs : RestAt (maps env) ρ p p* R) where
+  module CombTab {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) where
+    R : Rel Sp (Pd op) (λ N → listC (3 + N) n (core op) (ρ*c N) c₁) p c₁
+    R = core-rel op Os Ls Lc al lk
+
+    Rs : RestAt (maps env) ρ p p* R
+    Rs = core-order op Os Ls Lc al lk
+
     P′ Q′ : ℕ → _
     P′ = Pd op
     Q′ = λ N → listC (3 + N) n (inner op) (ρ*c N) c₂
@@ -414,7 +439,10 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- THE CLOSER: the combined run is the closer's connect's body, its rows
   -- shown as they are; the closer, that connect's source, shows only
   -- pins and skips.
-  module CloseTab {Sp} (op : FlatOp) (R : Rel Sp (Pd op) (λ N → listC (3 + N) n (inner op) (ρ*c N) c₂) p c₂) where
+  module CloseTab {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) where
+    R : Rel Sp (Pd op) (λ N → listC (3 + N) n (inner op) (ρ*c N) c₂) p c₂
+    R = CombTab.rel′ op Os Ls Lc al lk
+
     P′ Q′ : ℕ → _
     P′ = Pd op
     Q′ = λ N → listC (3 + N) n (body op) (ρ*h N) c₃
@@ -508,13 +536,29 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         ; put = λ {N} {N′} {k} {e} {e′} {l} le x x′ pl cl* → Steady.put (Rel.steady R) le x x′ pl (cz-clear {N} {l} cl*) }
       ; skip-off* = λ {N} x nl pl bd → Rel.skip-off* R x nl pl (proj₁ (proj₂ (cz-only N bd))) }
 
+  opaque
+    unfolding core-rel
+
+    -- The layers pass the scan's boundaries through: the flatMap's tree's.
+    flat-hangs : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
+               → Cuts.Bounded (λ N → TR (P op N)) (Rel.Bd (CloseTab.rel′ op Os Ls Lc al lk))
+    flat-hangs (mergeᶠ M.nothing)  Os Ls Lc al lk = tree-bounded true n (flatMap (mergeᶠ M.nothing) f s) ρ uρ (lw env) p ad
+    flat-hangs (mergeᶠ (M.just k)) Os Ls Lc al lk = tree-bounded true n (flatMap (mergeᶠ (M.just k)) f s) ρ uρ (lw env) p ad
+    flat-hangs switchᶠ           Os Ls Lc al lk = tree-bounded true n (flatMap switchᶠ f s) ρ uρ (lw env) p ad
+    flat-hangs exhaustᶠ          Os Ls Lc al lk = tree-bounded true n (flatMap exhaustᶠ f s) ρ uρ (lw env) p ad
+
   ----------------------------------------------------------------------
   -- THE SHARE: the body is the share's two connects' body, its rows shown
   -- as they are; the trigger's are pins, the shared run's are shown one
   -- label down, so the source's pins return, the layers inside lacking
   -- them.
-  module ShareTab {Sp} (op : FlatOp) (Os : Src Sp) (R : Rel Sp (Pd op) (λ N → listC (3 + N) n (body op) (ρ*h N) c₃) p c₃)
-    (sr-bounded : Cuts.Bounded (λ N → TR (P op N)) (Rel.Bd R)) where
+  module ShareTab {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) where
+    R : Rel Sp (Pd op) (λ N → listC (3 + N) n (body op) (ρ*h N) c₃) p c₃
+    R = CloseTab.rel′ op Os Ls Lc al lk
+
+    sr-bounded : Cuts.Bounded (λ N → TR (P op N)) (Rel.Bd R)
+    sr-bounded = flat-hangs op Os Ls Lc al lk
+
     P′ Q′ : ℕ → _
     P′ = P op
     Q′ = Tab* n ρι (flatMap op f s) ρ* p*
@@ -612,34 +656,6 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       ; pin-in = sr-pin-in ; pin-in* = sr-pin-in* ; got = sr-got ; got* = sr-got*
       ; after = sr-after ; after* = sr-after* ; after-φ = sr-after-φ ; pin-after* = sr-pin-after*
       ; Bd = Rel.Bd R ; Bd* = sr-bd* ; bounded = sr-bounded ; bounded* = sr-bounded* ; bcorr = sr-bcorr ; across = across-of (λ N → sr-bcorr N) sr-stable ; steady = steady-of sr-stable ; skip-off* = sr-put-off* }
-
-  -- THE LANES' FLATMAP'S RECORD, sealed: the layers read it through its
-  -- facts alone, so no conversion ever unfolds the joiners' bodies.
-  opaque
-    core-rel : ∀ op → Core op
-    core-rel = flat-core
-
-  -- THE LANES' FLATMAP'S ORDER FACTS, anchored at the flatMap's
-  -- subscription, and its boundaries, the joiner's tree's.
-  opaque
-    unfolding core-rel
-
-    core-order : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) → RestAt (maps env) ρ p p* (core-rel op Os Ls Lc al lk)
-    core-order op = flat-order op
-
-    core-pin : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) → SameBd (Rel.Bd (core-rel op Os Ls Lc al lk)) (jbd op)
-    core-pin op = flat-core-pin op
-
-    core-rel-≡ : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) → core-rel op Os Ls Lc al lk ≡ flat-core op Os Ls Lc al lk
-    core-rel-≡ op Os Ls Lc al lk = refl
-
-    -- The layers pass the scan's boundaries through: the flatMap's tree's.
-    flat-hangs : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
-               → Cuts.Bounded (λ N → TR (P op N)) (Rel.Bd (CloseTab.rel′ op (CombTab.rel′ op (core-rel op Os Ls Lc al lk) al lk (core-order op Os Ls Lc al lk))))
-    flat-hangs (mergeᶠ M.nothing)  Os Ls Lc al lk = tree-bounded true n (flatMap (mergeᶠ M.nothing) f s) ρ uρ (lw env) p ad
-    flat-hangs (mergeᶠ (M.just k)) Os Ls Lc al lk = tree-bounded true n (flatMap (mergeᶠ (M.just k)) f s) ρ uρ (lw env) p ad
-    flat-hangs switchᶠ           Os Ls Lc al lk = tree-bounded true n (flatMap switchᶠ f s) ρ uρ (lw env) p ad
-    flat-hangs exhaustᶠ          Os Ls Lc al lk = tree-bounded true n (flatMap exhaustᶠ f s) ρ uρ (lw env) p ad
 
 -- THE FLATMAP'S PARTS: its source's record, under the trigger's hot, and
 -- each lane's, under the hots the lane's elaboration subscribes.
