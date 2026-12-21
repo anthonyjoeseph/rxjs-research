@@ -67,7 +67,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; P; Src; Lanes; LanesCoh; srcPins; pd-keep; src-show; sp*; ρ*s; core; inner; body; ρ*c; ρ*h; c₁; c₂; c₃; sh-tab; cl-tab; uρ*c; pd-sub)
+  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; P; Src; Lanes; LanesCoh; srcPins; pd-keep; src-show; sp*; ρ*s; core; inner; body; ρ*c; ρ*h; c₁; c₂; c₃; sh-tab; cl-tab; uρ*c; pd-sub; core-flat)
   open Layers n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CloseTab; module CombTab; module ShareTab; cA; rB; reEmit; ιβ*)
 
   ----------------------------------------------------------------------
@@ -120,9 +120,6 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
                           → Rel.Put R N k′ l′ → TR (CoreQ N) l′ e″ → k ≺ k′ → All (ReadPast l′ 0) (Tb.ends (Tb.rows (sh-tab N)))
       cb-close-end-before : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e k′ e′ l′ e″} → TR (Pd op N) k e → End N k → ¬ Rel.Late R N k → TR (Pd op N) k′ e′
                           → Rel.Put R N k′ l′ → TR (CoreQ N) l′ e″ → k ≺ k′ → All (ReadPast l′ 2) (Tb.ends (Tb.rows (cl-tab N)))
-      -- a put of the lanes' flatMap's past its end lies off the end's image
-      cb-put-off-end      : ∀ N ⦃ _ : OkAt Sp N ⦄ {k k′ e′ l′ e″} → TR (Pd op N) k end → ¬ Rel.Late R N k → TR (Pd op N) k′ e′
-                          → Rel.Put R N k′ l′ → TR (CoreQ N) l′ e″ → k ≺ k′ → ¬ Rel.φ R N k ⊑ l′
       -- THE SCAN'S END stands for the lanes' flatMap's end: linked to it,
       -- cut alike, apart from every other image and put, ordered against
       -- every pair seen as another part's as the end is
@@ -226,6 +223,20 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     core-hot-end N {c} m = proj₁ G , proj₁ (proj₂ G) , proper⊆ (Tb.ends (Tb.rows (proj₁ G))) (Tb.rows (proj₁ G)) m
       where
         G = listC-ok (3 + N) n (core op) {ρ*c N} (uρ*c N) c₁
+
+    -- A put of the lanes' flatMap's past its end lies off the end's image:
+    -- past it, and no listed row lies under another.
+    cb-put-off-end : ∀ N ⦃ _ : OkAt Sp N ⦄ {k k′ e′ l′ e″} → TR (Pd op N) k end → ¬ Rel.Late R N k → TR (Pd op N) k′ e′
+                   → Rel.Put R N k′ l′ → TR (CoreQ N) l′ e″ → k ≺ k′ → ¬ Rel.φ R N k ⊑ l′
+    cb-put-off-end N {k} {k′} {e′} {l′} {e″} xe nl x′ pu y lt (zs , eq) with Corr.row→ (Rel.corr R N) xe tt
+    ... | inj₂ (() , _)
+    ... | inj₁ ((_ , yφ , _) , _) = go zs eq
+      where
+        before : Rel.φ R N k ≺ l′
+        before = RestAt.put-past Rs N xe tt nl x′ (pu , e″ , y) lt
+        go : ∀ zs → l′ ≡ Rel.φ R N k ⊕ zs → ⊥
+        go []      e = ≺-irrefl {Rel.φ R N k} (subst (Rel.φ R N k ≺_) (trans e (⊕-identityʳ (Rel.φ R N k))) before)
+        go (a ∷ w) e = core-flat {op} {N} yφ (subst (λ z → TR (CoreQ N) z e″) e y)
 
     -- The lanes' end the scan reads is the image of the lanes' flatMap's
     -- one end, before a put past it and off it.
