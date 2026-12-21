@@ -34,7 +34,7 @@ import quickcheck.Tabled as Tb
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Same; same; φ≡; nl→; put→)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.Horizon using (Tag; free; held; module Cuts)
+open import simultaneous.Horizon using (Tag; free; held)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import simultaneous.HorizonTree using (EnvB; module FlatW)
 open import simultaneous.TreeBounded using (env-elim; env-in)
