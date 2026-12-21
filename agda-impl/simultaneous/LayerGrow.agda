@@ -22,6 +22,7 @@ open import Data.Empty using (⊥-elim)
 open import Function using (mk⇔; Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans)
 open import Relation.Nullary using (¬_)
+open import Data.List.Relation.Unary.All using (All)
 
 open import Tree using (Obs; connect)
 open import denotation.Position using (Pos; ix; inside; _⊕_; root; _≟ᵖ_)
