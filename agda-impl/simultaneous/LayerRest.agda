@@ -40,7 +40,7 @@ open import simultaneous.HorizonTree using (EnvB; module FlatW)
 open import simultaneous.TreeBounded using (env-elim; env-in)
 open import simultaneous.TableEnv using (Ren; Maps; RestAt; Out; out; same-bd; Full; Coh; Tab; Tab*; wk; fair-to; fair-ord; Alike; alike; cut; cut-put; EnvR; maps; lw; lw*; Admits; EnvCut; BdFair;
   Aligned; LinkedOn; AlignedAt; alignedAt-r*; Linked; linked-r*; Lvl; Fair; Order; Twin; Parts; shownᵇ; _⊕ˡ_; ⊑-⊕ˡ; ⊑-cmp; ⊕-ˡ;
-  apart-ext; ord-down; ahead-up; Ahead; Placed; PutPast; dbd; FairAll; HangTo; HangFrom; plain-free; elab-free; both-held; hangs→; hangs←)
+  apart-ext; ord-ext; flat-ap; img-row; ord-down; ahead-up; Ahead; Placed; PutPast; dbd; FairAll; HangTo; HangFrom; plain-free; elab-free; both-held; hangs→; hangs←)
 open import simultaneous.TableFlat using (module Flat; ≼-ˡ; if-≡; module TabRows; unpin-pin←)
 open import simultaneous.TableLayers using (module Layers; module FlatRel; fbd-same; src-coh; core-coh)
 open import simultaneous.MergeParts using (⊕ˡ-++)
@@ -95,8 +95,9 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       -- no put of the lanes' flatMap lies under the scan's read of a row's image
       cb-put-under  : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e l′ k′ e′} → TR (Pd op N) k e → Rel.Put R N k l′ → TR (Pd op N) k′ e′ → Unpinned e′
                     → ¬ Rel.Late R N k′ → ¬ (Rel.φ R N k′ ⊕ [ sub (rB 1) ]) ⊑ l′
-      -- a put lies past every earlier shown row's image, the scan's end's too
-      cb-put-past   : ∀ N ⦃ _ : OkAt Sp N ⦄ → PutPast R′ N
+      -- a later put lies past the scan's end's image
+      cb-end-past   : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e k′ e′ l e″} → TR (Pd op N) k e → End N k → ¬ Rel.Late R N k → TR (Pd op N) k′ e′
+                    → CB.Put′ N k′ l → TR (CB.Q′ N) l e″ → k ≺ k′ → CB.φ′ N k ≺ l
       -- THE SCAN'S END stands for the lanes' flatMap's end: linked to it,
       -- cut alike, apart from every other image and put, ordered against
       -- every pair seen as another part's as the end is
@@ -261,7 +262,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
               (λ _ → apart-ext rs rs (RestAt.apart Rs N x x′ u u′ nl nl′ ne) (RestAt.apart Rs N x′ x u′ u nl′ nl (λ eq → ne (sym eq)))))
       ; put-apart = λ N {k} {e} {l} {k′} x pt x′ u′ nl′ lt →
           byEnd N k′ (λ v → ¬ l ⊑ v ⊎ l ≡ v) (λ en → cb-end-put N x pt x′ en nl′ lt) (λ _ → putApart N x pt x′ u′ nl′ lt)
-      ; put-past = cb-put-past
+      ; put-past = putPast
       ; twin = λ N {b} {u₀} {u*} F {k} x u nl → byEnd N k (Order b u₀ u* k) (λ en → cb-end-twin N F x en nl)
           (λ _ → ord-down {b} {u₀} {u*} {k} {Rel.φ R N k} [] rs (RestAt.twin Rs N F x u nl))
       ; put-ahead = λ N F x pt → putAhead N F x pt
@@ -300,6 +301,21 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
                 ix≢sub ()
             go (inj₁ refl) (inj₁ na) = inj₁ (put-far rs na nu)
             go (inj₂ refl) (inj₁ na) = inj₁ (put-far (ix 0 ∷ []) na nu)
+
+        -- a put past a re-emitted row's image as the lanes' flatMap's put
+        -- past the row's, re-emitted or marked
+        putPast : ∀ N ⦃ _ : OkAt Sp N ⦄ → PutPast R′ N
+        putPast N {k} {l = l} x sh nl x′ ((l′ , pu , eqs) , e″ , y) lt =
+          byEnd N k (_≺ l) (λ en → cb-end-past N x en nl x′ (l′ , pu , eqs) y lt) (λ _ → go eqs)
+          where
+            y′ = cb-row← N pu eqs y
+            pl : Rel.φ R N k ≺ l′
+            pl = RestAt.put-past Rs N x sh nl x′ (pu , e″ , y′) lt
+            na : ¬ Rel.φ R N k ⊑ l′
+            na = flat-ap R (proj₂ (img-row R N x sh)) y′ pl
+            go : l ≡ reEmit l′ ⊎ l ≡ l′ ⊕ [ ix 0 ] → reEmit (Rel.φ R N k) ≺ l
+            go (inj₁ eq) = subst (reEmit (Rel.φ R N k) ≺_) (sym eq) (ord-ext rs rs na pl)
+            go (inj₂ eq) = subst (reEmit (Rel.φ R N k) ≺_) (sym eq) (ord-ext rs (ix 0 ∷ []) na pl)
 
         putAhead : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair (maps env) ρ N p p* true u u* → ∀ {k e l} → TR (Pd op N) k e → CB.Put′ N k l → Ahead k l u u*
         putAhead N F x (l′ , pu , inj₁ refl) = ahead-up rs (RestAt.put-ahead Rs N F x pu)

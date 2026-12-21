@@ -729,6 +729,29 @@ PutPast : ∀ {A Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Li
 PutPast {P = P} R N = ∀ {k e k′ e′ l} → TR (P N) k e → T (shownᵇ e) → ¬ Rel.Late R N k → TR (P N) k′ e′ → π (relMap R N) k′ l → k ≺ k′
                     → Rel.φ R N k ≺ l
 
+-- Two rows of a flat elaborated table, the one before: the later not
+-- under it.
+flat-ap : ∀ {X : Set} {Sp′ P₁ Q₁ s₁ s₁*} (R₁ : Rel {X} Sp′ P₁ Q₁ s₁ s₁*) {M a b e₁ e₂} → TR (Q₁ M) a e₁ → TR (Q₁ M) b e₂ → a ≺ b → ¬ a ⊑ b
+flat-ap R₁ {a = a} ya yb lt ([] , eq)    = ≺-irrefl {a} (subst (a ≺_) (trans eq (⊕-identityʳ a)) lt)
+flat-ap R₁ ya yb lt (_ ∷ _ , refl) = Rel.flat* R₁ ya yb
+
+-- A shown row's image, a row of the elaborated table.
+img-row : ∀ {X : Set} {Sp′ P₁ Q₁ s₁ s₁*} (R₁ : Rel {X} Sp′ P₁ Q₁ s₁ s₁*) M ⦃ _ : OkAt Sp′ M ⦄ {k e} → TR (P₁ M) k e → T (shownᵇ e)
+        → Σ _ (TR (Q₁ M) (Rel.φ R₁ M k))
+img-row R₁ M {e = out _} x _ with Corr.row→ (Rel.corr R₁ M) x tt
+... | inj₁ ((e′ , y , _) , _) = e′ , y
+... | inj₂ (() , _)
+img-row R₁ M {e = end} x _ with Corr.row→ (Rel.corr R₁ M) x tt
+... | inj₁ ((e′ , y , _) , _) = e′ , y
+... | inj₂ (() , _)
+img-row R₁ M {e = skip} x ()
+img-row R₁ M {e = pin _} x ()
+
+-- A put ahead of a pair before its row lies past the pair's image,
+-- not under it.
+ahead-back : ∀ {u u* y y*} → Ahead u u* y y* → y ≺ u → y* ≺ u* × ¬ y* ⊑ u*
+ahead-back {u} {u*} {y} {y*} (o , a , c , _) lt = other {u*} {y*} a (λ h → ≺-absurd {y} {u} lt (Equivalence.from o h)) , c
+
 -- A table's rows but those under a position.
 Off : ∀ {X : Set} → Pos → EmissionSet X → EmissionSet X
 Off k t y e = t y e × ¬ (k ⊑ y)
