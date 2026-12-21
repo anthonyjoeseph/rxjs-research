@@ -12,6 +12,7 @@ open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.List.Properties using (∷-injectiveˡ)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Data.List.Relation.Unary.All.Properties using (++⁺)
 open import Data.List.Relation.Unary.Any using (any?)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (tt)
@@ -64,7 +65,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; P; Src; Lanes; LanesCoh; srcPins; pd-keep; src-show; sp*; ρ*s; core; inner; body; ρ*c; ρ*h; c₁; c₂; c₃)
+  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; P; Src; Lanes; LanesCoh; srcPins; pd-keep; src-show; sp*; ρ*s; core; inner; body; ρ*c; ρ*h; c₁; c₂; c₃; sh-tab; cl-tab)
   open Layers n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CloseTab; module CombTab; module ShareTab; cA; rB; reEmit; ιβ*)
 
   ----------------------------------------------------------------------
@@ -85,6 +86,15 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     End : ℕ → Pos → Set
     End N k = endAt (Pd op N) k ≡ true
 
+    -- Before and apart from a position.
+    Past : Pos → Pos → Set
+    Past l′ z = z ≺ l′ × ¬ z ⊑ l′
+
+    -- A branch's end, read by the scan at `rB i` after it happens, lies
+    -- before and apart from a position.
+    ReadPast : Pos → ℕ → Pos → Set
+    ReadPast l′ i e = T (rB i <ᵖ e) → Past l′ (e ⊕ [ sub (rB i) ])
+
     X X′ : ℕ → Pos → Pos → Set₁
     X  N z z* = EnvCut (maps env) ρ N z z* × BdFair (maps env) ρ N p p* (TR (Pd op N)) (Rel.φ R N) (Rel.Late R N) z z*
     X′ N z z* = EnvCut (maps env) ρ N z z* × BdFair (maps env) ρ N p p* (TR (Pd op N)) (CB.φ′ N) (Rel.Late R N) z z*
@@ -97,10 +107,15 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       -- no put of the lanes' flatMap lies under the scan's read of a row's image
       cb-put-under  : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e l′ k′ e′} → TR (Pd op N) k e → Rel.Put R N k l′ → TR (Pd op N) k′ e′ → Unpinned e′
                     → ¬ Rel.Late R N k′ → ¬ (Rel.φ R N k′ ⊕ [ sub (rB 1) ]) ⊑ l′
-      -- every branch's end the scan reads lies before, and apart from, a
-      -- put of the lanes' flatMap's past its end
-      cb-ends-before : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e k′ e′ l′} → TR (Pd op N) k e → End N k → ¬ Rel.Late R N k → TR (Pd op N) k′ e′
-                     → Rel.Put R N k′ l′ → k ≺ k′ → All (λ z → z ≺ l′ × ¬ z ⊑ l′) (CB.aEnds N)
+      -- each branch's end the scan reads after it happens lies before,
+      -- and apart from, a put of the lanes' flatMap's past its end: the
+      -- outer's, the lanes' and the closer's
+      cb-share-end-before : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e k′ e′ l′} → TR (Pd op N) k e → End N k → ¬ Rel.Late R N k → TR (Pd op N) k′ e′
+                          → Rel.Put R N k′ l′ → k ≺ k′ → All (ReadPast l′ 0) (Tb.ends (Tb.rows (sh-tab N)))
+      cb-core-end-before  : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e k′ e′ l′} → TR (Pd op N) k e → End N k → ¬ Rel.Late R N k → TR (Pd op N) k′ e′
+                          → Rel.Put R N k′ l′ → k ≺ k′ → All (ReadPast l′ 1) (Tb.ends (Tb.rows (CB.core-hot N)))
+      cb-close-end-before : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e k′ e′ l′} → TR (Pd op N) k e → End N k → ¬ Rel.Late R N k → TR (Pd op N) k′ e′
+                          → Rel.Put R N k′ l′ → k ≺ k′ → All (ReadPast l′ 2) (Tb.ends (Tb.rows (cl-tab N)))
       -- THE SCAN'S END stands for the lanes' flatMap's end: linked to it,
       -- cut alike, apart from every other image and put, ordered against
       -- every pair seen as another part's as the end is
@@ -172,15 +187,32 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     max-all Q b []       qb []         = qb
     max-all Q b (x ∷ xs) qb (qx ∷ qs) = in-if (x <ᵖ L.foldr (λ x y → if x <ᵖ y then y else x) b xs) Q (λ _ → max-all Q b xs qb qs) (λ _ → qx)
 
-    -- The scan's floor lies in its lane branch's first child, before and
-    -- apart from the lanes' flatMap, which lies in the second.
-    floor-apart : ¬ (cA ⊕ [ last ]) ⊑ c₁ × (cA ⊕ [ last ]) ≺ c₁
-    floor-apart = (λ h → i01 (head-of c₂ (ix 0) [] t (ix 1) [] h))
-                , ord-ext t [] (λ h → i01 (head-of c₂ (ix 0) [] [] (ix 1) [] h)) (subst T (sym (<ᵖ-part c₂ [] [] (<ᵖ-ix 0))) tt)
+    -- The scan's lane branch's first child lies before and apart from
+    -- the lanes' flatMap, which lies in the second.
+    floor-under : ∀ t → ¬ ((c₂ ⊕ [ ix 0 ]) ⊕ˡ t) ⊑ c₁ × ((c₂ ⊕ [ ix 0 ]) ⊕ˡ t) ≺ c₁
+    floor-under t = (λ h → i01 (head-of c₂ (ix 0) [] t (ix 1) [] h))
+                  , ord-ext t [] (λ h → i01 (head-of c₂ (ix 0) [] [] (ix 1) [] h)) (subst T (sym (<ᵖ-part c₂ [] [] (<ᵖ-ix 0))) tt)
       where
-        t = ix 1 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ last ∷ []
         i01 : ix 0 ≡ ix 1 → ⊥
         i01 ()
+
+    -- A branch's ends the scan reads: one read after it happens as the
+    -- branch's, one before at the read's own end, under the floor.
+    read-all : ∀ {l′} i es → c₁ ≼ l′ → All (ReadPast l′ i) es → All (Past l′) (CB.readEnd (rB i) es)
+    read-all i []       cl []       = []
+    read-all {l′} i (e ∷ es) cl (q ∷ qs) =
+      in-if (rB i <ᵖ e) (Past l′) (λ eq → q (subst T (sym eq) tt))
+        (λ _ → apart-past (proj₁ (floor-under t)) (proj₂ (floor-under t)) cl) ∷ read-all i es cl qs
+      where
+        t = ix 1 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ ix i ∷ ix 1 ∷ last ∷ []
+
+    -- Every branch's end the scan reads lies before, and apart from, a
+    -- put of the lanes' flatMap's past its end.
+    cb-ends-before : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e k′ e′ l′} → TR (Pd op N) k e → End N k → ¬ Rel.Late R N k → TR (Pd op N) k′ e′
+                   → Rel.Put R N k′ l′ → k ≺ k′ → c₁ ≼ l′ → All (Past l′) (CB.aEnds N)
+    cb-ends-before N x en nl x′ pu lt cl =
+      ++⁺ (read-all 0 _ cl (cb-share-end-before N x en nl x′ pu lt))
+        (++⁺ (read-all 1 _ cl (cb-core-end-before N x en nl x′ pu lt)) (read-all 2 _ cl (cb-close-end-before N x en nl x′ pu lt)))
 
     -- A later put lies past the scan's end's image: the lanes' flatMap's
     -- put lies past every branch's end the scan reads.
@@ -188,10 +220,13 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
                 → CB.Put′ N k′ l → TR (CB.Q′ N) l e″ → k ≺ k′ → CB.φ′ N k ≺ l
     cb-end-past N {k} {l = l} x en nl x′ (l′ , pu , eqs) y lt = go eqs
       where
+        t = ix 1 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ last ∷ []
+        cl : c₁ ≼ l′
+        cl = Rel.after* R (cb-row← N pu eqs y)
         top : CB.aEnd N ≺ l′ × ¬ CB.aEnd N ⊑ l′
         top = max-all (λ z → z ≺ l′ × ¬ z ⊑ l′) (cA ⊕ [ last ]) (CB.aEnds N)
-                (apart-past (proj₁ floor-apart) (proj₂ floor-apart) (Rel.after* R (cb-row← N pu eqs y)))
-                (cb-ends-before N x en nl x′ pu lt)
+                (apart-past (proj₁ (floor-under t)) (proj₂ (floor-under t)) cl)
+                (cb-ends-before N x en nl x′ pu lt cl)
         φe : CB.φ′ N k ≡ CB.aEnd N ⊕ˡ (ix 1 ∷ ix 0 ∷ last ∷ [])
         φe = cong (λ b → if b then CB.aEnd N ⊕ˡ (ix 1 ∷ ix 0 ∷ last ∷ []) else reEmit (Rel.φ R N k)) en
         go : l ≡ reEmit l′ ⊎ l ≡ l′ ⊕ [ ix 0 ] → CB.φ′ N k ≺ l

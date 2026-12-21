@@ -36,7 +36,7 @@ the subscription's last); the scan's end if each branch's end it reads
 lies before a put past the lanes' flatMap's end. Open: those ends. A
 pin put inside an end's cascade, between two branches' reads, refutes.
 
-Members: `cb-ends-before`, `rd-end-at`, `rd-late-end`.
+Members: `cb-share-end-before`, `cb-core-end-before`, `cb-close-end-before`, `rd-end-at`, `rd-late-end`.
 
 #### THE FLATMAP'S WATCH
 
