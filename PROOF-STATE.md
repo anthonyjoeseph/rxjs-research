@@ -32,12 +32,10 @@ A reader's value row cuts its own hot alike only if every put of the
 source's lies past each earlier shown row's image (`Rest.put-past`).
 Joins, re-emits, shares and the scan carry it; a reader's end does if
 the elaborated reader ends no later than its source's end's image (or
-the subscription's last); the scan's end if every row of the lanes'
-flatMap under the outer's end is its reading of that end. Open: those.
-Settle by confining the lanes' rows to the hots they read; a lane row
-under the outer's end refutes.
+the subscription's last). Open: that. Settle by listing the annotated
+reader's end against its source's; a reader ending past both refutes.
 
-Members: `cb-row-under`, `rd-end-at`, `rd-late-end`.
+Members: `rd-end-at`, `rd-late-end`.
 
 #### THE FLATMAP'S WATCH
 

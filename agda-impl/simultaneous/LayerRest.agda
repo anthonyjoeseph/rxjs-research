@@ -11,11 +11,11 @@ open import Data.Bool using (Bool; true; false; T; if_then_else_)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.List.Properties using (∷-injectiveˡ)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Data.List.Relation.Unary.All using (All; []; _∷_; lookup)
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
 open import Data.List.Relation.Unary.Any using (any?; here; there)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Unit using (tt)
+open import Data.Unit using (⊤; tt)
 import Data.List as L
 open import Data.Nat using (ℕ; _+_; s≤s)
 open import Data.Maybe using (Maybe; just; nothing)
@@ -31,13 +31,19 @@ open import denotation.Events using (Timeline; fresh; <ᵖ-part; <ᵖ-ix)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (valuesOf)
 open import denotation.EmissionSet using (Ev; Unpinned; pin; out; skip; end; _≺_; _≼_)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊕-cancelˡ; ⊕-assoc; ⊕-identityʳ; InvAt; Lawful; world-after)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊕-cancelˡ; ⊕-assoc; ⊕-identityʳ; InvAt; Lawful; world-after; W; W⁼; InvD; Hots;
+  ⊕-injˡ; ⊕-injʳ; self; up; plain; plain-ix; anc-lin; anc-trans; world-anc; world-anc⁼; shrink;
+  ⊑-inside)
+open import simultaneous.RowUnder using (module Under)
+import denotation.Laws.Worlds as Wd
+open import simultaneous.InvReads using (inv-capproxʳ; lane-r; lsrc-reads)
+open import denotation.Laws.Cut using (capprox)
 open import denotation.Laws.Worlds.Leaves using (of-end)
 open import simultaneous.CombSent using (module EachAt)
 open import simultaneous.ConcatTwo using (module Two; starts₀)
 import denotation.EmissionSet as ES
 open import adequacy.LaneEnd using (join-end; done-over)
-open import quickcheck.Tabled.Exact.Base using (complete)
+open import quickcheck.Tabled.Exact.Base using (complete; sound)
 open import simultaneous.LaneEndSched using (tr-in)
 open import denotation.Laws.Modulus using (≺-≼-≺; ≼-≺-≺; ≺→≼; ≼-trans; ≺-trans; ≺-irrefl; ≺-ext)
 open import denotation.Laws.Count using (⊑?)
@@ -49,12 +55,12 @@ open import simultaneous.Horizon using (Tag; free; held)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import simultaneous.HorizonTree using (EnvB; module FlatW)
 open import simultaneous.TreeBounded using (env-elim; env-in)
-open import simultaneous.TableEnv using (tab-at; den-ex; HotD; admits-step; Ren; Maps; RestAt; Out; out; same-bd; Full; Coh; Tab; Tab*; wk; fair-to; fair-ord; Alike; alike; cut; cut-put; EnvR; maps; lw; lw*; Admits; EnvCut; BdFair;
+open import simultaneous.TableEnv using (tab-at; den-ex; den; den-ok; admits-at; w-mono; HotD; admits-step; Ren; Maps; RestAt; Out; out; same-bd; Full; Coh; Tab; Tab*; wk; fair-to; fair-ord; Alike; alike; cut; cut-put; EnvR; maps; lw; lw*; Admits; EnvCut; BdFair;
   Aligned; LinkedOn; AlignedAt; alignedAt-r*; Linked; linked-r*; Lvl; Fair; Order; Twin; Parts; shownᵇ; _⊕ˡ_; ⊑-⊕ˡ; ⊑-cmp; ⊕-ˡ;
   apart-ext; ord-ext; ahead-back; flat-ap; img-row; ord-down; ahead-up; Ahead; Placed; PutPast; dbd; FairAll; HangTo; HangFrom; plain-free; elab-free; both-held; hangs→; hangs←)
 open import simultaneous.TableFlat using (module Flat; ≼-ˡ; if-≡; module TabRows; unpin-pin←; in-if)
 open import simultaneous.TableRows using (proper⊆; part-≺; rejoin-inv)
-open import simultaneous.MergeEach using (unpin-end)
+open import simultaneous.MergeEach using (unpin-end; rejoin-end)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import simultaneous.TableLayers using (module Layers; module FlatRel; fbd-same; src-coh; core-coh)
 open import simultaneous.MergeParts using (⊕ˡ-++)
@@ -62,7 +68,7 @@ open TabRows using (endAt; endAt-E)
 open import simultaneous.JoinRest using (lvl-sub*; pl-sub*)
 open import simultaneous.MergeCorr using (dec)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; closer; closing)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; closer; closing; laneˢ; laneSrc)
 
 -- A JOINER ENDS PAST ITS OUTER'S END.
 fm-ended : ∀ op {X Y : Set} (F : X → ES.Den Y) (O : ES.Den X) p {k} → ES.enter (ES.Op.flatMap op F O) p k end → ES.Ended (ES.enter O p) k
@@ -141,7 +147,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; P; Src; Lanes; LanesCoh; srcPins; pd-keep; src-show; sp*; ρ*s; uρ*s; shared; Ds; ad₄; shD; Dh; uρ*h; Dc; core; inner; body; ρ*c; ρ*h; c₁; c₂; c₃; sh-tab; cl-tab; uρ*c; pd-sub; core-flat)
+  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; P; Src; Lanes; LanesCoh; srcPins; pd-keep; src-show; sp*; ρ*s; uρ*s; shared; Ds; ad₄; shD; Dh; uρ*h; Dc; core; inner; body; ρ*c; ρ*h; c₁; c₂; c₃; sh-tab; cl-tab; uρ*c; pd-sub; core-flat; ρι⁴; ad₁)
   open Layers n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CloseTab; module CombTab; module ShareTab; cA; rB; reEmit; ιβ*)
 
   ----------------------------------------------------------------------
@@ -187,12 +193,6 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       -- no put of the lanes' flatMap lies under the scan's read of a row's image
       cb-put-under  : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e l′ k′ e′} → TR (Pd op N) k e → Rel.Put R N k l′ → TR (Pd op N) k′ e′ → Unpinned e′
                     → ¬ Rel.Late R N k′ → ¬ (Rel.φ R N k′ ⊕ [ sub (rB 1) ]) ⊑ l′
-      -- a row of the lanes' flatMap's under the outer's end is its
-      -- reading of it: only `each` reads the shared hot, and its rows under
-      -- the end are the end's.  The listing's world alone admits a lane's
-      -- read of the shared hot, so the lanes' rows must be confined to the
-      -- hots they read
-      cb-row-under : ∀ N {l e es} → TR (CoreQ N) l e → (es , end) ∈ Tb.rows (sh-tab N) → es ⊑ l → l ≡ es ⊕ [ sub c₁ ]
       -- THE SCAN'S END stands for the lanes' flatMap's end: linked to it,
       -- cut alike, apart from every other image and put, ordered against
       -- every pair seen as another part's as the end is
@@ -354,6 +354,51 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       where
         I = tab-at n shared uρ*s Ds (admits-step Ds ad₄) N
         y = sh-tr N m
+
+    -- The shared hot's rows lie in its source's world,
+    sh-w : ∀ N {k e} → (k , e) ∈ Tb.rows (sh-tab N) → W (Hots (den Ds N)) (p* ⊕ [ ix 0 ] ⊕ [ ix 1 ]) k
+    sh-w N m = InvAt.world (tab-at n shared uρ*s Ds (admits-step Ds ad₄) N) (sh-tr N m)
+
+    -- apart from the world of anything subscribed at the lanes' flatMap:
+    -- the two descend from sibling children of the share's subscription.
+    sh-apart : ∀ N {H k e} → (k , e) ∈ Tb.rows (sh-tab N) → W⁼ H c₁ k → ⊥
+    sh-apart N m v with anc-lin (world-anc⁼ v) (world-anc (sh-w N m))
+    ... | inj₁ a = Wd.apart (proj₁ (proj₁ ad₄)) (anc-trans (up (up self (plain plain-ix refl)) (plain plain-ix refl)) a) self
+    ... | inj₂ a = Wd.apart (proj₁ (proj₁ ad₄)) (up (up self (plain plain-ix refl)) (plain plain-ix refl)) a
+
+    -- The shared hot's listed end is its emission set's.
+    sh-hev : ∀ N {es} → (es , end) ∈ Tb.rows (sh-tab N) → HotD.hev shD N es end
+    sh-hev N {es} ms = go (proj₁ (sound (HotD.hex shD N c₁ (proj₁ (proj₂ (uρ*c N))))
+                                   (rejoin-end c₁ (sh-tab N) ms (sh-past N (ix 0 ∷ ix 1 ∷ []) ms)))) refl
+      where
+        go : ∀ {r} → ES.Rejoin c₁ (HotD.hev shD N) r end → r ≡ es ⊕ [ sub c₁ ] → HotD.hev shD N es end
+        go (ES.ended y _) eq = subst (λ z → HotD.hev shD N z end) (⊕-injˡ _ es eq) y
+        go (ES.late _ _)  eq with ⊕-injʳ c₁ es eq
+        ... | ()
+
+    -- The lanes read only the hots in scope of the flatMap.
+    Ux : ∀ {X} → X ∈ (IE B ∷ IE A ∷ ⊤ ∷ Δ) → Set
+    Ux (here _)                 = ⊥
+    Ux (there (here _))         = ⊥
+    Ux (there (there (here _))) = ⊥
+    Ux (there (there (there _))) = ⊤
+
+    ux : ∀ N {X} (i : X ∈ (IE B ∷ IE A ∷ ⊤ ∷ Δ)) → Ux i → InvD (Hots (den (lw* env) N)) (lookup (den Dc N) i)
+    ux N (there (there (there j))) _ = proj₁ (den-ok (lw* env) N j)
+
+    -- A ROW OF THE LANES' FLATMAP UNDER THE OUTER'S END is its reading of
+    -- it: only `each` reads the shared hot, and the lanes' worlds join
+    -- only hots the share's subscription admits, none under its rows.
+    cb-row-under : ∀ N {l e es} → TR (CoreQ N) l e → (es , end) ∈ Tb.rows (sh-tab N) → es ⊑ l → l ≡ es ⊕ [ sub c₁ ]
+    cb-row-under N {es = es} y ms h =
+      Under.CoreUnder.core-under (Hots (den Dc N)) c₁ es (admits-at Dc ad₁ N) (sh-apart N ms)
+        (HotD.hev shD N) valuesOf (λ a → capprox (3 + N) n (laneˢ (λ k c → laneSrc ρι⁴ (f a) k c)) (den Dc N))
+        {H′ = Hots (den (lw* env) N)} (HotD.hlaw shD N) (sh-hev N ms) (sh-past N (ix 0 ∷ ix 1 ∷ last ∷ []) ms)
+        (proj₁ (den-ok Dc N (there (here refl)))) (λ hh → inj₂ (inj₂ (inj₂ hh)))
+        (λ hh le → proj₂ (proj₁ ad₄) (N , inj₂ hh) (shrink (w-mono (λ x → N , x) (sh-w N ms))) (⊑-inside le))
+        (λ a → inv-capproxʳ (3 + N) n (laneˢ (λ k c → laneSrc ρι⁴ (f a) k c)) (den Dc N) Ux
+                 (lane-r {n} {U = Ux} (λ k c → laneSrc ρι⁴ (f a) k c) (λ k c → lsrc-reads n ρι⁴ (f a) Ux (λ _ → tt) k c)) (ux N))
+        op (tr-in (3 + N) n (core op) {ρ*c N} (den-ex Dc N) (uρ*c N) c₁ y) h
 
     -- A rejoined end of the shared hot read before its rows is its end
     -- one `sub` down.
