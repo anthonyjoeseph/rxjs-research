@@ -34,15 +34,17 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.Unit using (⊤; tt)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]; [_,_]′)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong; subst; sym)
 open import Relation.Nullary using (¬_; does)
 
 open import Tree using (Obs; Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; inside; _⊕_)
-open import denotation.Events using (Timeline; From; fresh)
+open import denotation.Events using (Timeline; From; fresh; <ᵖ-part)
+open import Data.Bool.Properties using (T-≡)
+open import Function using (Equivalence)
 open import denotation.EmissionSet using (Ev; end; skip; EmissionSet; Unpinned; pin; _≺_; _≼_; module Connecting)
-open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; Ok)
+open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-irrefl)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; Ok; ⊑-≼; ⊕-assoc)
 open import denotation.Laws.Count using (under-guard)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf; anyᵇ)
@@ -58,7 +60,7 @@ open import simultaneous.HorizonConn using (Mark; module ConnPair)
 open import simultaneous.HorizonCorr using (module Inter; module Sub; Own; OwnPut; Btw; PB; PA)
 open import denotation.Up using (up)
 open import simultaneous.TableEnv
-  using (Ren; ψ; π; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; Linked; Lvl; lvl-sub; pl-sub;
+  using (Ren; ψ; π; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; Linked; Lvl; pl-sub;
   shownᵇ; Alike; alike; cut; cut-put; alike-l; alike-r; linked-l; linked-r; Maps; Aligned;
   aligned-⊕; alignedAt-⊕; AlignedAt; LinkedOn; linked-on; HotsLive; Rest; RestAt; Out; out; SameBd; sameBd; same-bd; HotR; EnvR; envR; EnvEq; CohAt; maps; lw; lw*;
   hot; hot-coh; EnvCut; Full; Coh; Admits; DenOf; dbd; admits-step; admits-wk; tab-func;
@@ -72,7 +74,8 @@ open import simultaneous.TableOf using (of-tab)
 open import simultaneous.TableCold using (cold-tab)
 open import simultaneous.LayerRest using (flat-rel; flat-coh)
 open import simultaneous.TableFlat using (if-≡)
-open import simultaneous.TableHot using (reader*; module ConnEnv; conn-hot; conn-hot-coh)
+open import simultaneous.TableHot using (reader*; annZs; module ConnEnv; conn-hot; conn-hot-coh)
+open import simultaneous.JoinRest using (lvl-sub*)
 open import simultaneous.InstEmit using (instEmit; value)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate; passes)
@@ -142,10 +145,17 @@ postulate
   -- it creates.
   cut-body : ∀ {p p*} → Linked p p* → Lvl true (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ]) (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
 
-  -- A position at or past `p* ⊕ [ix 1] ⊕ [ix 1]` is not over
-  -- `p* ⊕ [ix 0]`: what is over it precedes it, and it precedes the
-  -- source.
-  past-src : ∀ {p* y*} → (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) ≼ y* → ¬ (y* ⊑ (p* ⊕ [ ix 0 ]))
+-- A position at or past `p* ⊕ [ix 1] ⊕ [ix 1]` is past `p* ⊕ [ix 0]`,
+-- the first label before the second.
+src-past : ∀ {p* y*} → (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) ≼ y* → (p* ⊕ [ ix 0 ]) ≺ y*
+src-past {p*} {y*} le = ≺-≼-≺ {p* ⊕ [ ix 0 ]} {p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]} {y*} lt le
+  where
+    lt : (p* ⊕ [ ix 0 ]) ≺ (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
+    lt = subst ((p* ⊕ [ ix 0 ]) ≺_) (sym (⊕-assoc p* [ ix 1 ] [ ix 1 ])) (Equivalence.from T-≡ (<ᵖ-part p* [] [ ix 1 ] refl))
+
+-- So not over it: what is over it precedes it.
+past-src : ∀ {p* y*} → (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) ≼ y* → ¬ (y* ⊑ (p* ⊕ [ ix 0 ]))
+past-src {p*} {y*} le u = ≺-irrefl {p* ⊕ [ ix 0 ]} (≺-≼-≺ {p* ⊕ [ ix 0 ]} {y*} {p* ⊕ [ ix 0 ]} (src-past {p*} {y*} le) (⊑-≼ {y*} {p* ⊕ [ ix 0 ]} u))
 
 -- A subscription live in a scope is live in the scope's tail.
 lk-tail : ∀ {Γ X} {Ψ : Maps (X ∷ Γ)} {Sp q q*} → LinkedOn Ψ Sp q q* → LinkedOn (λ i → Ψ (there i)) Sp q q*
@@ -258,7 +268,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
   conn-cut : ∀ {Sp} (Rs : Src Sp) → Aligned (maps env) ρ Sp p p* → LinkedOn (maps env) Sp p p*
            → ∀ N ⦃ _ : OkAt Sp N ⦄ → Alike (Ψ′ Rs (here refl) N) (Rows (hotOf (σ N))) (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ])
   conn-cut Rs al lk N = alike
-    (λ x un nl → lvl-sub (cut seen (src-row N x) un nl) (past-src (Rel.after-φ (Out.rel Rs) {N} (src-row N x) un nl)) (sub (reader* p*)))
+    (λ {k} x un nl → lvl-sub* (cut seen (src-row N x) un nl) (src-past {p*} {Rel.φ (Out.rel Rs) N k} (Rel.after-φ (Out.rel Rs) {N} (src-row N x) un nl)) (annZs (Tab n s ρ (p ⊕ [ ix 1 ]) N) p* k))
     (λ { x (l , (pt , e′ , y) , refl) → pl-sub (cut-put seen (src-row N x) (pt , e′ , y)) (past-src (Rel.after* (Out.rel Rs) y)) (sub (reader* p*)) })
     where
       seen = RestAt.seen (Out.rest Rs) N (alignedAt-⊕ {Ψ = maps env} {ρ = ρ} (λ i → al i N) (ix 0) (ix 0)) (cut-body (proj₁ (lk N))) (under-guard p (⊑-refl (p ⊕ [ ix 0 ])))
@@ -648,7 +658,7 @@ module ConnCoh {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
   -- on the rest.
   conn-φ : ∀ N y → Rel.φ (Out.rel (conn-rel n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk)) N y
                  ≡ Rel.φ (Out.rel (conn-rel n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′)) N y
-  conn-φ N y = if-≡ refl (λ _ → φ≡ (bφ N y)) (λ _ → cong (λ u → (u ⊕ [ sub (reader* p*) ]) ⊕ [ ix 0 ]) (φ≡ (sφ N (up y))))
+  conn-φ N y = if-≡ refl (λ _ → φ≡ (bφ N y)) (λ _ → cong (λ u → (u ⊕ˡ annZs (Tab n s ρ (p ⊕ [ ix 1 ]) N) p* (up y)) ⊕ [ ix 0 ]) (φ≡ (sφ N (up y))))
 
   -- The late rows, alike on each branch.
   conn-nl : ∀ N y → ¬ Rel.Late (Out.rel (conn-rel n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk)) N y

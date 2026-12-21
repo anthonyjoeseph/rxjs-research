@@ -26,18 +26,6 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-#### THE ANNOTATION'S END
-
-A reader subscribed after its source ended ends in its own subscribe
-only if no elaborated reader is subscribed from the source end's
-annotated image up to the annotation's end; there lie the annotation's
-`of` and whatever reacts to its `nothing`. Open: whether a subscription
-made off the `nothing`'s joins lies there. Untried. Settle by listing
-where an elaborated subscription can lie under an annotated row; one
-under the `nothing` refutes.
-
-Members: `rd-sub-ann`.
-
 #### THE FLATMAP'S WATCH
 
 The combined scan reads every hot in scope until its branches are done;
@@ -368,6 +356,6 @@ Members: `walk-under`, `walk-end`, `walk-before`, `walk-apart`,
 #### THE CUT ARITHMETIC
 
 Untried, order arithmetic: the body's subscription cuts the source's
-alike up the link, and what is past the source is not over the body.
+alike up the link.
 
-Members: `cut-body`, `past-src`.
+Members: `cut-body`.

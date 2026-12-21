@@ -39,7 +39,7 @@ open import denotation.Events using (Timeline; fresh; <ᵖ-part)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import Data.Bool.Properties using (T-≡)
 open import denotation.EmissionSet using (Ev; out; skip; end; Unpinned; pin; _≺_; _≼_; Rejoin; shown; heard)
-open import denotation.Laws.Modulus using (≺→≼; ≺-ext; ≺-≼-≺; ≼-≺-≺; ≺-trans; ≺-irrefl; ≼-refl; ≼-or-≻)
+open import denotation.Laws.Modulus using (≺→≼; ≺-ext; ≺-≼-≺; ≼-≺-≺; ≺-trans; ≺-irrefl; ≼-refl)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-≼; here; ⊑-snoc; ⊕-identityʳ; ⊕-assoc)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf; ends; rows)
@@ -59,7 +59,7 @@ open import simultaneous.TableEnv
   SameBd; same-bd; HotD; hbd; HotR; EnvR; maps; lw; lw*; unended; den; Admits; HotsAll; den-ex;
   den-cons; dbd; tab-func; tab-flat; cut-put; EnvCut; BdFair; Fair; Parts; Order; Ahead; Twin;
   PutPast; Placed; alike; alike-l; alike-r*; inst-ˡ; ord-ext; twin-ext; rel-twin; rel-pre;
-  lt-up; RestAt; ord-back; flat-ap; tab-at; admits-ix)
+  lt-up; RestAt; ord-back; flat-ap; tab-at; admits-ix; ⊕-ˡ; ψ)
 open import simultaneous.TreeBounded using (listHot; tree-bounded; admits-body; listHot-u)
 open import simultaneous.HorizonTree using (bd; bdP; _∷ᵇ_; BdEnv)
 open import simultaneous.ElabUndone using (env-ext; EnvU)
@@ -99,6 +99,24 @@ annotate-bd n s ρ uρ β p (keptB x _ _) = _ , x
 -- reader that the annotation's concat subscribes first.
 reader* : Pos → Pos
 reader* p* = p* ⊕ˡ (ix 1 ∷ ix 0 ∷ ix 0 ∷ ix 1 ∷ [])
+
+-- The labels from a source row's image to its annotated row: under the
+-- annotation's reader, and for the source's end, past the annotation's
+-- `of` to its own end.
+endZs : Bool → List Label
+endZs true  = ix 1 ∷ last ∷ []
+endZs false = []
+
+annZs : ∀ {X : Set} → Maybe (Tb.Listed X) → Pos → Pos → List Label
+annZs t p* k = sub (reader* p*) ∷ endZs (endAt t k)
+
+-- No end at a row none ends at.
+end-false : ∀ {X : Set} (t : Maybe (Tb.Listed X)) {k} → (TR t k end → ⊥) → endAt t k ≡ false
+end-false t {k} ne = go (endAt t k) refl
+  where
+    go : ∀ b → endAt t k ≡ b → b ≡ false
+    go false _  = refl
+    go true  eq = ⊥-elim (ne (endAt-E t eq))
 
 -- THE CONNECT'S SCOPE: the source subscribed under the connect's second
 -- label, its two hots listed off it, and the maps a body reads them by.
@@ -165,16 +183,28 @@ module ConnEnv {Γ A} n (s : Obs Timeline Γ A)
     unended′ : ∀ N → EnvU (ext ρι) (den D*′ N)
     unended′ N = env-ext (listHot-u n s uρ* (lw* env) p* a* (unended env) N) (unended env N)
 
-  -- The source's hot maps each row to its annotated image, each late
-  -- placement to its annotated one; its late rows are the source's.
+  -- The source's hot maps each row to its annotated row, the end to the
+  -- annotation's end; each late placement to its annotated one; its late
+  -- rows are the source's.
   srcMap : ∀ {Sp} → Src Sp → ℕ → HotMap
-  srcMap {Sp} Rs N = hotMap (λ k → Rel.φ (Out.rel Rs) N k ⊕ [ sub (reader* p*) ])
+  srcMap {Sp} Rs N = hotMap (λ k → Rel.φ (Out.rel Rs) N k ⊕ˡ annZs (Tab n s ρ (p ⊕ [ ix 1 ]) N) p* k)
                        (λ k l′ → Σ Pos λ l → π (relMap (Out.rel Rs) N) k l × l′ ≡ l ⊕ [ sub (reader* p*) ])
                        (Rel.Late (Out.rel Rs) N) (OkAt Sp N)
 
   Ψ′ : ∀ {Sp} → Src Sp → Maps (A ∷ Γ)
   Ψ′ Rs (here refl) = srcMap Rs
   Ψ′ Rs (there j)   = maps env j
+
+  -- A row other than the end: imaged under the annotation's reader.
+  ψ-val : ∀ {Sp} (Rs : Src Sp) N {k e} → TR (Tab n s ρ (p ⊕ [ ix 1 ]) N) k e → ¬ e ≡ end
+        → ψ (srcMap Rs N) k ≡ Rel.φ (Out.rel Rs) N k ⊕ [ sub (reader* p*) ]
+  ψ-val Rs N {k} x ne =
+    cong (λ c → Rel.φ (Out.rel Rs) N k ⊕ˡ (sub (reader* p*) ∷ endZs c)) (end-false (Tab n s ρ (p ⊕ [ ix 1 ]) N) (λ y → ne (Rel.func (Out.rel Rs) x y)))
+
+  -- The end: imaged at the annotation's end.
+  ψ-end : ∀ {Sp} (Rs : Src Sp) N {k} → TR (Tab n s ρ (p ⊕ [ ix 1 ]) N) k end
+        → ψ (srcMap Rs N) k ≡ Rel.φ (Out.rel Rs) N k ⊕ˡ (sub (reader* p*) ∷ ix 1 ∷ last ∷ [])
+  ψ-end Rs N {k} x = cong (λ c → Rel.φ (Out.rel Rs) N k ⊕ˡ (sub (reader* p*) ∷ endZs c)) (endAt-I (Tab n s ρ (p ⊕ [ ix 1 ]) N) x)
 
   -- A source row is a row of the source's table.
   src-row : ∀ N {k e} → Rows (hotOf (σ N)) k e → TR (Tab n s ρ (p ⊕ [ ix 1 ]) N) k e
@@ -206,12 +236,12 @@ private
 -- elaborated reader's end or a default, any other row on its hot row's.
 reader-cases : ∀ {X : Set} q (L : Tb.Listed X) (G : Pos → Set) (b : Bool) d (cs : List Pos) (img : Pos → Pos) {k e}
              → RjRow q L k e → (e ≡ end → b ≡ true) → G d → (∀ {c} → c ∈ cs → G c)
-             → (∀ {h e₀} → Rows L h e₀ → q ≺ h → k ≡ h ⊕ [ sub q ] → b ≡ false → G (img h))
+             → (∀ {h e₀} → Rows L h e₀ → q ≺ h → k ≡ h ⊕ [ sub q ] → b ≡ false → ¬ e₀ ≡ end → G (img h))
              → G (if b then headOr d cs else img (up k))
 reader-cases q L G true  d []       img _ _ gd gc _ = gd
 reader-cases q L G true  d (c ∷ cs) img _ _ gd gc _ = gc (here refl)
-reader-cases q L G false d cs img (inj₁ (h , e₀ , m , qh , kk , _)) _ _ _ gi =
-  subst (λ z → G (img z)) (sym (trans (cong up kk) (up-⊕ h (sub q)))) (gi m qh kk refl)
+reader-cases q L G false d cs img (inj₁ (h , e₀ , m , qh , kk , ee)) eb _ _ gi =
+  subst (λ z → G (img z)) (sym (trans (cong up kk) (up-⊕ h (sub q)))) (gi m qh kk refl (λ e0 → false≢true (eb (trans ee (cong unpin e0)))))
 reader-cases q L G false d cs img (inj₂ (_ , _ , _ , _ , ee)) eb _ _ _ = ⊥-elim (false≢true (eb ee))
 
 -- A READER OF THE CONNECT'S HOT, subscribed at `q` and `q*`: its rows
@@ -345,8 +375,8 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
       (λ ee → endAt-I (P N) (subst (TR (P N) k) ee x))
       (≺→≼ {q*} {q* ⊕ [ last ]} (≺-ext q* []))
       (λ c∈ → rd-after* (ends-tr (Q N) c∈))
-      (λ {h} m qh kk ek → img-past N (Rel.φ R₀ N h)
-         (proj₁ (cut (al (here refl) N) m (proj₁ (rd-src kk ek m nl)) (proj₂ (rd-src kk ek m nl))) qh))
+      (λ {h} m qh kk ek ne → img-past N (Rel.φ R₀ N h)
+         (subst (q* ≺_) (ψ-val Rs N (src-row N m) ne) (proj₁ (cut (al (here refl) N) m (proj₁ (rd-src kk ek m nl)) (proj₂ (rd-src kk ek m nl))) qh)))
 
   -- THE READER'S CORRESPONDENCE.
   postulate
@@ -500,10 +530,10 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
          , lt-up {h₀} {u} (≺-ext h₀ [])
          , lt-up {ψ₀} {u*} (≺-ˡ ψ₀ (sub q*) E)
 
-    cut′ : ∀ {h e} → Rows (hotOf (σ N)) h e → Unpinned e → ¬ Rel.Late R₀ N h → Lvl (shownᵇ e) u u* h (Rel.φ R₀ N h ⊕ [ sub (reader* p*) ])
-    cut′ {h} m un nl with h ≟ᵖ h₀
-    ... | yes refl = self
-    ... | no ne    = lvl-twin (twin-ext (sub q ∷ []) (imgZs N φ₀) [] (sub (reader* p*) ∷ [])
+    cut′ : ¬ e₀ ≡ end → ∀ {h e} → Rows (hotOf (σ N)) h e → Unpinned e → ¬ Rel.Late R₀ N h → Lvl (shownᵇ e) u u* h (ψ (srcMap Rs N) h)
+    cut′ ne₀ {h} m un nl with h ≟ᵖ h₀
+    ... | yes refl = subst (Lvl _ u u* h₀) (sym (ψ-val Rs N x₀ ne₀)) self
+    ... | no ne    = lvl-twin (twin-ext (sub q ∷ []) (imgZs N φ₀) [] (annZs (Tab n s ρ (p ⊕ [ ix 1 ]) N) p* h)
                        (rel-twin RS N x₀ (src-row N m) un₀ un nl₀ nl (λ eq → ne (sym eq))))
 
     nu : ∀ {h e} → Rows (hotOf (σ N)) h e → ¬ u ⊑ h
@@ -522,17 +552,18 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
                 ord-ext (imgZs N φ₀) (sub (reader* p*) ∷ []) (λ le → ≺-irrefl {φ₀} (subst (φ₀ ≺_) (pre* y le) pl)) pl)
       , nu m , nu* y
 
-    al-val : AlignedAt (Ψ′ Rs) ρ′ N u u*
-    al-val (here refl) = alike cut′ put′
-    al-val (there j)   = alike-r* (alike-l (RestAt.cuts RS N x₀ sh₀ j) (sub q)) (imgZs N φ₀)
+    al-val : ¬ e₀ ≡ end → AlignedAt (Ψ′ Rs) ρ′ N u u*
+    al-val ne₀ (here refl) = alike (cut′ ne₀) put′
+    al-val _   (there j)   = alike-r* (alike-l (RestAt.cuts RS N x₀ sh₀ j) (sub q)) (imgZs N φ₀)
 
   -- A reader's shown row not its end: a value off its hot row.
   rd-cut-row : ∀ {Sp} → LinkedOn (Ψ′ Rs) Sp q q* → ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P N) k e → T (shownᵇ e) → RjRow q (hotOf (σ N)) k e
              → endAt (P N) k ≡ false → AlignedAt (Ψ′ Rs) ρ′ N k (imgAt N (Rel.φ R₀ N (up k)))
-  rd-cut-row lk N x sh (inj₁ (h₀ , e₀ , m₀ , _ , refl , refl)) _ =
+  rd-cut-row lk N x sh (inj₁ (h₀ , e₀ , m₀ , _ , refl , refl)) ek =
     subst (AlignedAt (Ψ′ Rs) ρ′ N (h₀ ⊕ [ sub q ]))
       (trans (sym (img-ˡ N (Rel.φ R₀ N h₀))) (cong (λ z → imgAt N (Rel.φ R₀ N z)) (sym (up-⊕ h₀ (sub q)))))
-      (CutVal.al-val N ⦃ src-ok lk N ⦄ m₀ (sh-un e₀ sh))
+      (CutVal.al-val N ⦃ src-ok lk N ⦄ m₀ (sh-un e₀ sh)
+        (λ e0 → false≢true (trans (sym ek) (endAt-I (P N) (subst (TR (P N) (h₀ ⊕ [ sub q ])) (cong unpin e0) x)))))
   rd-cut-row lk N {k} x sh (inj₂ (_ , _ , _ , _ , ee)) ek = ⊥-elim (false≢true (trans (sym ek) (endAt-I (P N) (subst (TR (P N) k) ee x))))
 
   -- The annotation's end below an elaborated source's end: its `of`,
@@ -556,10 +587,6 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
     rd-end-src* : Admits D*′ q* → ∀ N {c} → TR (Q N) c end
                 → c ≡ q* ⊕ [ last ]
                 ⊎ Σ Pos λ w → TR (S* N) w end × q* ≺ annEnd w × c ≡ annEnd w ⊕ [ sub q* ]
-    -- the elaborated reader is subscribed nowhere from its source's end's
-    -- image to the annotation's end: there only the annotation's own
-    -- `of` and its rows lie
-    rd-sub-ann : Admits D*′ q* → ∀ N {w} → TR (S* N) w end → (w ⊕ [ sub (reader* p*) ]) ≼ q* → q* ≺ annEnd w → ⊥
     rd-seen   : ∀ {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) → (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) → (lk : LinkedOn (Ψ′ Rs) Sp q q*)
               → ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → AlignedAt (Ψ′ Rs) ρ′ N u u* → Lvl true u u* q q* → u ≺ q → Alike (relMap (rel′ ad ad* al lk) N) (TR (P N)) u u*
 
@@ -592,6 +619,10 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
     not-out false _ = refl
     not-out true eq = ⊥-elim (out≢end (tab-func n (elab ρι s) uρ* (lw* env) ad₂ (proj₂ (outAt-E (S* N) eq)) ye))
 
+    -- the source's end cut as the annotation's end
+    ann-lvl : ∀ {b u u*} → Lvl b u u* h (ψ (srcMap Rs N) h) → Lvl b u u* h (annEnd φh)
+    ann-lvl = subst (Lvl _ _ _ h) (trans (ψ-end Rs N (src-row N m)) (sym (⊕-ˡ x (ix 1 ∷ last ∷ []))))
+
     img≡ : imgAt N φh ≡ x ⊕ [ sub q* ]
     img≡ = cong (λ b → if b then emitAt (x ⊕ [ sub q* ]) else x ⊕ [ sub q* ]) (not-out (outAt (S* N) φh) refl)
 
@@ -612,11 +643,27 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
     where
       open EndRow N (src-ok lk N) m
 
-      lv : Lvl true q q* h x
-      lv = cut (al (here refl) N) m tt nl₀
+      lv : Lvl true q q* h (annEnd φh)
+      lv = ann-lvl (cut (al (here refl) N) m tt nl₀)
+
+      -- the annotation's end before the image
+      ann-img : annEnd φh ≺ (x ⊕ [ sub q* ])
+      ann-img = Equivalence.from T-≡ (<ᵖ-part x (last ∷ []) [] refl)
+
+      qy : q* ≺ (x ⊕ [ sub q* ])
+      qy = ≺-trans {q*} {annEnd φh} {x ⊕ [ sub q* ]} (proj₁ lv qh) ann-img
+
+      -- the subscription not over the image: over it is over the
+      -- annotation's end, or is the image, past itself
+      nsub : ¬ q* ⊑ (x ⊕ [ sub q* ])
+      nsub le = no-sub (⊑-snoc x {sub q*} le)
+        where
+          no-sub : q* ⊑ x ⊎ q* ≡ x ⊕ [ sub q* ] → ⊥
+          no-sub (inj₁ a)  = proj₂ (proj₂ (proj₂ (proj₂ lv))) (⊑-trans {q*} {x} {annEnd φh} a (ix 1 ∷ last ∷ [] , refl))
+          no-sub (inj₂ eq) = ≺-irrefl {q*} (subst (q* ≺_) (sym eq) qy)
 
       dflt : (q* ⊕ [ last ]) ≼ (x ⊕ [ sub q* ])
-      dflt = ≺→≼ {q* ⊕ [ last ]} {x ⊕ [ sub q* ]} (ord-ext {q*} {x} [ last ] [ sub q* ] (proj₂ (proj₂ (proj₂ (proj₂ lv)))) (proj₁ lv qh))
+      dflt = ≺→≼ {q* ⊕ [ last ]} {x ⊕ [ sub q* ]} (ord-ext {q*} {x ⊕ [ sub q* ]} [ last ] [] nsub qy)
 
       before : (annEnd φh ⊕ [ sub q* ]) ≼ (x ⊕ [ sub q* ])
       before = ≺→≼ {annEnd φh ⊕ [ sub q* ]} {x ⊕ [ sub q* ]}
@@ -631,8 +678,8 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
       ends′ y = case (rd-end-src* ad* N y)
 
   -- A SOURCE ENDED BEFORE THE READER: the elaborated reader ends in its
-  -- own subscribe, its subscription not before the end's image, so not
-  -- before the annotation's end.
+  -- own subscribe, its subscription not before the annotation's end, the
+  -- source's end's image.
   rd-late-end : ∀ {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) → Aligned (Ψ′ Rs) ρ′ Sp q q* → (lk : LinkedOn (Ψ′ Rs) Sp q q*)
               → ∀ N ⦃ _ : OkAt Sp N ⦄ {h} → Rows (hotOf (σ N)) h end → ¬ q ≺ h → headOr (q* ⊕ [ last ]) (endsOf (Q N)) ≼ (q* ⊕ [ last ])
   rd-late-end ad ad* al lk N {h} m nqh =
@@ -640,18 +687,13 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
     where
       open EndRow N (src-ok lk N) m
 
-      lv : Lvl true q q* h x
-      lv = cut (al (here refl) N) m tt nl₀
-
-      -- the subscription not before the end's image
-      not-before : x ≼ q* ⊎ q* ≺ x → x ≼ q*
-      not-before (inj₁ xq) = xq
-      not-before (inj₂ qx) = ⊥-elim (nqh (proj₁ (proj₂ lv) tt qx))
+      lv : Lvl true q q* h (annEnd φh)
+      lv = ann-lvl (cut (al (here refl) N) m tt nl₀)
 
       case : ∀ {c} → c ≡ q* ⊕ [ last ] ⊎ (Σ Pos λ w → TR (S* N) w end × q* ≺ annEnd w × c ≡ annEnd w ⊕ [ sub q* ]) → c ≼ (q* ⊕ [ last ])
       case (inj₁ eq)                 = subst (_≼ (q* ⊕ [ last ])) (sym eq) (≼-refl {q* ⊕ [ last ]})
       case (inj₂ (w , yw , qc , _)) =
-        ⊥-elim (rd-sub-ann ad* N yw (subst (λ z → (z ⊕ [ sub (reader* p*) ]) ≼ q*) (sym (at-end yw)) (not-before (≼-or-≻ x q*))) qc)
+        ⊥-elim (nqh (proj₁ (proj₂ lv) tt (subst (λ z → q* ≺ annEnd z) (at-end yw) qc)))
 
       ends′ : ∀ {c} → TR (Q N) c end → c ≼ (q* ⊕ [ last ])
       ends′ y = case (rd-end-src* ad* N y)
