@@ -29,7 +29,8 @@ open import denotation.Events using (Timeline; fresh)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import denotation.EmissionSet using (Ev; Unpinned; pin; out; skip; end; _≺_)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊕-cancelˡ; ⊕-assoc; ⊕-identityʳ)
-open import denotation.Laws.Modulus using (≺-≼-≺; ≼-trans)
+open import denotation.Laws.Modulus using (≺-≼-≺; ≼-trans; ≺-trans; ≺-irrefl; ≺-ext)
+open import denotation.Laws.Count using (⊑?)
 import quickcheck.Tabled as Tb
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Same; same; φ≡; nl→; put→)
@@ -40,7 +41,7 @@ open import simultaneous.HorizonTree using (EnvB; module FlatW)
 open import simultaneous.TreeBounded using (env-elim; env-in)
 open import simultaneous.TableEnv using (Ren; Maps; RestAt; Out; out; same-bd; Full; Coh; Tab; Tab*; wk; fair-to; fair-ord; Alike; alike; cut; cut-put; EnvR; maps; lw; lw*; Admits; EnvCut; BdFair;
   Aligned; LinkedOn; AlignedAt; alignedAt-r*; Linked; linked-r*; Lvl; Fair; Order; Twin; Parts; shownᵇ; _⊕ˡ_; ⊑-⊕ˡ; ⊑-cmp; ⊕-ˡ;
-  apart-ext; ord-ext; flat-ap; img-row; ord-down; ahead-up; Ahead; Placed; PutPast; dbd; FairAll; HangTo; HangFrom; plain-free; elab-free; both-held; hangs→; hangs←)
+  apart-ext; ord-ext; ahead-back; flat-ap; img-row; ord-down; ahead-up; Ahead; Placed; PutPast; dbd; FairAll; HangTo; HangFrom; plain-free; elab-free; both-held; hangs→; hangs←)
 open import simultaneous.TableFlat using (module Flat; ≼-ˡ; if-≡; module TabRows; unpin-pin←)
 open import simultaneous.TableLayers using (module Layers; module FlatRel; fbd-same; src-coh; core-coh)
 open import simultaneous.MergeParts using (⊕ˡ-++)
@@ -415,9 +416,6 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       -- stands for the elaborated source's at the put, a pin the same pin
       sr-src-row←   : ∀ N {k l′ e′} → Rel.Put RO N k l′ → TR (SH.Q′ N) (l′ ⊕ [ ix 0 ]) e′
                     → Σ _ λ e″ → TR (Tab* n (wk ρι) s ρ*s sp* N) l′ e″ × (∀ {p′} → e′ ≡ pin p′ → e″ ≡ pin p′)
-      -- a source pin's put lies past every earlier shown row's image
-      sr-pin-past   : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e k′ r l′ e′} → TR (P op N) k e → T (shownᵇ e) → ¬ SH.Late′ N k → TR (Tab n s ρ p N) k′ (pin r)
-                    → Rel.Put RO N k′ l′ → TR (SH.Q′ N) (l′ ⊕ [ ix 0 ]) e′ → k ≺ k′ → Rel.φ R N k ≺ l′ ⊕ [ ix 0 ]
       -- the closer puts nothing at a source pin, which it never shows
       sr-pin-noput  : ∀ N {k l} → k ∈ srcPins N → ¬ Rel.Put R N k l
       -- a source pin's put lies under the share's source connect, apart
@@ -429,6 +427,24 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       sr-src-below  : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e l ls l* ls* k r l′} → TR (P op N) y e → T (shownᵇ e) → ¬ SH.Late′ N y
                     → TR (Tab n s ρ p N) k (pin r) → Rel.Put RO N k l′ → ¬ k ≡ y
                     → ∀ zs zs* → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (Rel.φ R N y ⊕ˡ (l* ∷ ls*)) false (k ⊕ˡ zs) ((l′ ⊕ [ ix 0 ]) ⊕ˡ zs*)
+
+    -- A source pin's put lies past every earlier shown row's image: the
+    -- row one label down is seen from under the pin, and nothing of the
+    -- row's lies over the pin.
+    sr-pin-past : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e k′ r l′ e′} → TR (P op N) k e → T (shownᵇ e) → ¬ SH.Late′ N k → TR (Tab n s ρ p N) k′ (pin r)
+                → Rel.Put RO N k′ l′ → TR (SH.Q′ N) (l′ ⊕ [ ix 0 ]) e′ → k ≺ k′ → Rel.φ R N k ≺ l′ ⊕ [ ix 0 ]
+    sr-pin-past N {k} {e} {k′} {r} {l′} x sh nl xs pu _ lt = dec (⊑? k k′) under apart
+      where
+        F : ∀ l ls → Ahead k′ (l′ ⊕ [ ix 0 ]) (k ⊕ˡ (l ∷ ls)) (Rel.φ R N k ⊕ˡ (ix 0 ∷ []))
+        F l ls = fair-ord (sr-src-below N {k} {e} {l} {ls} {ix 0} {[]} x sh nl xs pu (λ eq → ≺-irrefl {k} (subst (k ≺_) eq lt)) [] [])
+
+        under : k ⊑ k′ → Rel.φ R N k ≺ l′ ⊕ [ ix 0 ]
+        under ([] , eq)     = ⊥-elim (≺-irrefl {k} (subst (k ≺_) (trans eq (⊕-identityʳ k)) lt))
+        under (l ∷ ls , eq) = ⊥-elim (proj₂ (proj₂ (proj₂ (F l ls))) ([] , trans eq (trans (⊕-ˡ k (l ∷ ls)) (sym (⊕-identityʳ (k ⊕ˡ (l ∷ ls)))))))
+
+        apart : ¬ k ⊑ k′ → Rel.φ R N k ≺ l′ ⊕ [ ix 0 ]
+        apart nk = ≺-trans {Rel.φ R N k} {Rel.φ R N k ⊕ [ ix 0 ]} {l′ ⊕ [ ix 0 ]} (≺-ext (Rel.φ R N k) [])
+          (proj₁ (ahead-back (F (ix 0) []) (ord-ext (ix 0 ∷ []) [] nk lt)))
 
     srcZs : List Label
     srcZs = ix 1 ∷ last ∷ sub (p* ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ []

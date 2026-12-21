@@ -31,12 +31,12 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 A reader's value row cuts its own hot alike only if every put of the
 source's lies past each earlier shown row's image (`Rest.put-past`).
 A join carries it from its parts' puts, fair across parts; a re-emit
-from its source's. A reader's value carries its source's. Open:
-a pin put past an end's image (the scan's, the reader's: rows past an
-end are pins), a share's pin, a concat's. Settled by `rd-end-past`'s
-body, or a pin put before an end's image.
+from its source's; a share's pin from its fairness. Open: a pin put
+past an end's image (the scan's, the reader's: rows past an end are
+pins), a concat's. Settled by `rd-end-past`'s body, or a pin put
+before an end's image.
 
-Members: `cc-put-past`, `cb-end-past`, `sr-pin-past`, `rd-end-past`.
+Members: `cc-put-past`, `cb-end-past`, `rd-end-past`.
 
 #### THE FLATMAP'S WATCH
 
