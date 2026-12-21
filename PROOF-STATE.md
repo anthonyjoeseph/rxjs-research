@@ -26,14 +26,17 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-#### A READER'S ROW CUTS ITS HOT ALIKE
+#### A PUT LIES PAST EARLIER IMAGES
 
-`Rel` is indexed by the cuts its subscription is aligned at, so a
-reader's shown row is owed alignment only against its hot's rows of
-its own cut. Untried: the reader's row against the source's rows of
-that cut, through the source's `cuts`. Settled by `rd-cuts`'s body.
+A reader's value row cuts its own hot alike only if every put of the
+source's lies past each earlier shown row's image (`Rest.put-past`).
+Joins, re-emits, shares and the scan carry it; a reader's end does if
+the elaborated reader ends no later than its source's end's image (or
+the subscription's last); the scan's end if each branch's end it reads
+lies before a put past the lanes' flatMap's end. Open: those ends. A
+pin put inside an end's cascade, between two branches' reads, refutes.
 
-Members: `rd-cuts`.
+Members: `cb-ends-before`, `rd-end-at`, `rd-late-end`.
 
 #### THE FLATMAP'S WATCH
 
@@ -169,7 +172,7 @@ combined scan, closer and share owe which rows they keep, which they
 move and where. Untried. Settled by
 bodies, or a kept row whose hang the layer drops.
 
-Members: `cb-keeps`, `cz-keeps`, `cz-only`, `sr-bcorr-env`.
+Members: `cb-keeps`, `cz-only`, `sr-bcorr-env`.
 
 #### THE ONE-CHILD HANGS
 
@@ -276,11 +279,11 @@ Members: `cz-borrow`, `sr-corr`, `sr-img`.
 
 A reader of the connect's hot is related wherever it is subscribed:
 its rows are the source's hot rows one label down, its images the
-source's carried under the annotation's reader and its own. Riskiest:
-the elaborated reader's rows reading back to the source's. Settled by
-bodies.
+source's carried under the annotation's reader and its own, its end
+on the elaborated reader's. Riskiest: the elaborated reader's rows
+reading back to the source's. Settled by bodies.
 
-Members: `rd-corr`, `rd-linked`, `rd-seen`.
+Members: `rd-corr`, `rd-linked`, `rd-seen`, `rd-cuts-end`.
 
 #### THE CONNECT
 

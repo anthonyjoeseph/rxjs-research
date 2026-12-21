@@ -7,41 +7,43 @@
 -- assembled from them.
 module simultaneous.LayerRest where
 
-open import Data.Bool using (true; false; T)
+open import Data.Bool using (true; false; T; if_then_else_)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.List.Properties using (∷-injectiveˡ)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Relation.Unary.All using (All)
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.Any using (any?)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (tt)
+import Data.List as L
 open import Data.Nat using (ℕ; _+_)
 open import Data.Maybe using (Maybe)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Function using (case_of_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst; subst₂)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; FlatOp; flatMap)
-open import denotation.Position using (Pos; Label; ix; sub; last; root; _⊕_; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Position using (Pos; Label; ix; sub; last; root; _⊕_; _≟ᵖ_; _<ᵖ_)
+open import denotation.Events using (Timeline; fresh; <ᵖ-part; <ᵖ-ix)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import denotation.EmissionSet using (Ev; Unpinned; pin; out; skip; end; _≺_)
+open import denotation.EmissionSet using (Ev; Unpinned; pin; out; skip; end; _≺_; _≼_)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊕-cancelˡ; ⊕-assoc; ⊕-identityʳ)
-open import denotation.Laws.Modulus using (≺-≼-≺; ≼-trans)
+open import denotation.Laws.Modulus using (≺-≼-≺; ≼-trans; ≺-trans; ≺-irrefl; ≺-ext)
+open import denotation.Laws.Count using (⊑?)
 import quickcheck.Tabled as Tb
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Same; same; φ≡; nl→; put→)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.Horizon using (Tag; free; held; module Cuts)
+open import simultaneous.Horizon using (Tag; free; held)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import simultaneous.HorizonTree using (EnvB; module FlatW)
 open import simultaneous.TreeBounded using (env-elim; env-in)
 open import simultaneous.TableEnv using (Ren; Maps; RestAt; Out; out; same-bd; Full; Coh; Tab; Tab*; wk; fair-to; fair-ord; Alike; alike; cut; cut-put; EnvR; maps; lw; lw*; Admits; EnvCut; BdFair;
   Aligned; LinkedOn; AlignedAt; alignedAt-r*; Linked; linked-r*; Lvl; Fair; Order; Twin; Parts; shownᵇ; _⊕ˡ_; ⊑-⊕ˡ; ⊑-cmp; ⊕-ˡ;
-  apart-ext; ord-down; ahead-up; Ahead; Placed; dbd; FairAll; HangTo; HangFrom; plain-free; elab-free; both-held; hangs→; hangs←)
-open import simultaneous.TableFlat using (module Flat; ≼-ˡ; if-≡; module TabRows; unpin-pin←)
+  apart-ext; ord-ext; ahead-back; flat-ap; img-row; ord-down; ahead-up; Ahead; Placed; PutPast; dbd; FairAll; HangTo; HangFrom; plain-free; elab-free; both-held; hangs→; hangs←)
+open import simultaneous.TableFlat using (module Flat; ≼-ˡ; if-≡; module TabRows; unpin-pin←; in-if)
 open import simultaneous.TableLayers using (module Layers; module FlatRel; fbd-same; src-coh; core-coh)
 open import simultaneous.MergeParts using (⊕ˡ-++)
 open TabRows using (endAt)
@@ -63,77 +65,17 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; P; Src; Lanes; LanesCoh; srcPins; pd-keep; src-show; sp*; ρ*s; core; inner; body; ρ*c; ρ*h; c₁; c₂; c₃)
-  open Layers n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CloseTab; module CombTab; module ShareTab; rB; reEmit; ιβ*; flat-hangs; core-order; core-rel)
-
-  ----------------------------------------------------------------------
-  -- THE CLOSER (`CloseRest`) keeps the combined run's map, puts and late
-  -- rows; only its elaborated table and hangs differ, the combined run's
-  -- rows where they were, its hangs those a plain one partners.
-  module CloseRest {Sp} (op : FlatOp) (Lw : Layer (maps env) ρ Sp (Pd op) (λ N → listC (3 + N) n (inner op) (ρ*c N) c₂) p p* c₂) where
-    R = Layer.rel Lw
-    Rs = Layer.rest Lw
-    module CZ = CloseTab op R
-    R′ = CZ.rel′
-
-    postulate
-      -- a put landing on a row of the closer's body lands on the
-      -- combined run's row there, alike
-      cz-row← : ∀ N {k l e′} → Rel.Put R N k l → TR (listC (3 + N) n (body op) (ρ*h N) c₃) l e′ → TR (listC (3 + N) n (inner op) (ρ*c N) c₂) l e′
-
-    -- The combined run's pairs cut alike, read against the closer's hangs.
-    X : ℕ → Pos → Pos → Set₁
-    X N z z* = EnvCut (maps env) ρ N z z* × BdFair (maps env) ρ N p p* (TR (Pd op N)) (Rel.φ R N) (Rel.Late R N) z z*
-
-    module I  (N : ℕ) = Inter (Own (TR (Pd op N)) (Rel.Late R N)) (Rel.φ R N) (OwnPut (TR (Pd op N)) (Rel.Put R N)) (Rel.Bd R N) (Rel.Bd* R N)
-    module Iz (N : ℕ) = Inter (Own (TR (Pd op N)) (Rel.Late R N)) (Rel.φ R N) (OwnPut (TR (Pd op N)) (Rel.Put R N)) (Rel.Bd R N) (CZ.cz-bd* N)
-
-    tagTo : ∀ {N g g*} → I.TagToX N (X N) g g* → Iz.TagToX N (X N) g g*
-    tagTo (I.plain-free)      = Iz.plain-free
-    tagTo (I.both-held btw x) = Iz.both-held btw x
-
-    tagFrom : ∀ {N g g* g′} → I.TagFromX N (X N) g g* → g′ ≡ g* ⊎ g′ ≡ free → Iz.TagFromX N (X N) g g′
-    tagFrom _                   (inj₂ refl) = Iz.elab-free
-    tagFrom I.elab-free         (inj₁ refl) = Iz.elab-free
-    tagFrom (I.both-held btw x) (inj₁ refl) = Iz.both-held btw x
-
-    -- The combined run's correspondence, its elaborated hangs the
-    -- closer's: those a plain one partners, and only those, save freed.
-    corrX : ∀ N ⦃ _ : OkAt Sp N ⦄ → I.BCorrX N (X N) → Iz.BCorrX N (X N)
-    corrX N C = record { to = to′ ; from = from′ }
-      where
-        to′ : ∀ {b g} → Rel.Bd R N b g → Σ Pos λ b* → Σ Tag λ g* → CZ.cz-bd* N b* g* × Iz.Between N b b* × Iz.PutAfter N b b* × X N b b* × Iz.TagToX N (X N) g g*
-        to′ bd = let (b* , g* , bd* , btw , pa , x , tg) = I.BCorrX.to C bd in b* , g* , CZ.cz-keeps N bd bd* btw , btw , pa , x , tagTo tg
-
-        from′ : ∀ {b* g′} → CZ.cz-bd* N b* g′ → Σ Pos λ b → Σ Tag λ g → Rel.Bd R N b g × Iz.Between N b b* × Iz.PutBefore N b b* × X N b b* × Iz.TagFromX N (X N) g g′
-        from′ {b*} {g′} bdz = let (g* , bd* , eq) = CZ.cz-only N bdz in let (b , g , bd , btw , pb , x , tf) = I.BCorrX.from C bd* in b , g , bd , btw , pb , x , tagFrom tf eq
-
-    rest : RestAt (maps env) ρ p p* R′
-    rest = record
-      { linked = RestAt.linked Rs
-      ; cuts = RestAt.cuts Rs
-      ; seen = λ N ⦃ ok ⦄ al′ ct qp → let A = RestAt.seen Rs N ⦃ ok ⦄ al′ ct qp in
-          alike (Alike.cut A) (λ x (pu , e′ , y) → Alike.cut-put A x (pu , e′ , cz-row← N pu y))
-      ; bcorr-env = λ N ⦃ ok ⦄ → corrX N ⦃ ok ⦄ (RestAt.bcorr-env Rs N ⦃ ok ⦄)
-      ; apart = RestAt.apart Rs
-      ; put-apart = RestAt.put-apart Rs
-      ; twin = RestAt.twin Rs
-      ; put-ahead = RestAt.put-ahead Rs
-      ; pin-fair = λ N ⦃ ok ⦄ F x pu y lt → RestAt.pin-fair Rs N ⦃ ok ⦄ F x pu (cz-row← N pu y) lt
-      ; fair-below = RestAt.fair-below Rs
-      ; fair-apart = RestAt.fair-apart Rs
-      ; fair-mark = RestAt.fair-mark Rs }
-
-    layer : Layer (maps env) ρ Sp (Pd op) (λ N → listC (3 + N) n (body op) (ρ*h N) c₃) p p* c₃
-    layer = record { rel = R′ ; rest = rest }
+  open Layers n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CloseTab; module CombTab; module ShareTab; cA; rB; reEmit; ιβ*)
 
   ----------------------------------------------------------------------
   -- THE COMBINED SCAN (`CombRest`) re-emits each row of the lanes'
   -- flatMap under its own, so every fact about a row but the end carries
   -- down that path; the end's image is the scan's own end, past the last
   -- of its branches' ends.
-  module CombRest {Sp} (op : FlatOp) (R : Rel Sp (Pd op) (λ N → listC (3 + N) n (core op) (ρ*c N) c₁) p c₁)
-                  (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) (Rs : RestAt (maps env) ρ p p* R) where
-    module CB = CombTab op R al lk Rs
+  module CombRest {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) where
+    module CB = CombTab op Os Ls Lc al lk
+    R = CB.R
+    Rs = CB.Rs
     R′ = CB.rel′
 
     -- the path a re-emit walks under the lanes' flatMap's image
@@ -155,6 +97,10 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       -- no put of the lanes' flatMap lies under the scan's read of a row's image
       cb-put-under  : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e l′ k′ e′} → TR (Pd op N) k e → Rel.Put R N k l′ → TR (Pd op N) k′ e′ → Unpinned e′
                     → ¬ Rel.Late R N k′ → ¬ (Rel.φ R N k′ ⊕ [ sub (rB 1) ]) ⊑ l′
+      -- every branch's end the scan reads lies before, and apart from, a
+      -- put of the lanes' flatMap's past its end
+      cb-ends-before : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e k′ e′ l′} → TR (Pd op N) k e → End N k → ¬ Rel.Late R N k → TR (Pd op N) k′ e′
+                     → Rel.Put R N k′ l′ → k ≺ k′ → All (λ z → z ≺ l′ × ¬ z ⊑ l′) (CB.aEnds N)
       -- THE SCAN'S END stands for the lanes' flatMap's end: linked to it,
       -- cut alike, apart from every other image and put, ordered against
       -- every pair seen as another part's as the end is
@@ -214,6 +160,43 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     ... | inj₂ ([] , refl) = nl ([] , sym (trans (⊕-identityʳ (y ⊕ [])) (⊕-identityʳ y)))
     ... | inj₂ (a ∷ w , refl) with head-of y a w t (sub (rB 1)) (ix 1 ∷ ix 0 ∷ []) h
     ...   | refl = nu (w , sym (⊕-assoc y [ sub (rB 1) ] w))
+
+    -- Before and apart from a position at or before another: before and
+    -- apart from that one too.
+    apart-past : ∀ {x c l} → ¬ x ⊑ c → x ≺ c → c ≼ l → x ≺ l × ¬ x ⊑ l
+    apart-past {x} {c} {l} nx lt cl = ≺-≼-≺ {x} {c} {l} lt cl ,
+      λ { (zs , eq) → cl (subst (_≺ c) (sym (trans eq (⊕-ˡ x zs))) (ord-ext zs [] nx lt)) }
+
+    -- What holds of a floor and of every position holds of their latest.
+    max-all : ∀ (Q : Pos → Set) b xs → Q b → All Q xs → Q (L.foldr (λ x y → if x <ᵖ y then y else x) b xs)
+    max-all Q b []       qb []         = qb
+    max-all Q b (x ∷ xs) qb (qx ∷ qs) = in-if (x <ᵖ L.foldr (λ x y → if x <ᵖ y then y else x) b xs) Q (λ _ → max-all Q b xs qb qs) (λ _ → qx)
+
+    -- The scan's floor lies in its lane branch's first child, before and
+    -- apart from the lanes' flatMap, which lies in the second.
+    floor-apart : ¬ (cA ⊕ [ last ]) ⊑ c₁ × (cA ⊕ [ last ]) ≺ c₁
+    floor-apart = (λ h → i01 (head-of c₂ (ix 0) [] t (ix 1) [] h))
+                , ord-ext t [] (λ h → i01 (head-of c₂ (ix 0) [] [] (ix 1) [] h)) (subst T (sym (<ᵖ-part c₂ [] [] (<ᵖ-ix 0))) tt)
+      where
+        t = ix 1 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ last ∷ []
+        i01 : ix 0 ≡ ix 1 → ⊥
+        i01 ()
+
+    -- A later put lies past the scan's end's image: the lanes' flatMap's
+    -- put lies past every branch's end the scan reads.
+    cb-end-past : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e k′ e′ l e″} → TR (Pd op N) k e → End N k → ¬ Rel.Late R N k → TR (Pd op N) k′ e′
+                → CB.Put′ N k′ l → TR (CB.Q′ N) l e″ → k ≺ k′ → CB.φ′ N k ≺ l
+    cb-end-past N {k} {l = l} x en nl x′ (l′ , pu , eqs) y lt = go eqs
+      where
+        top : CB.aEnd N ≺ l′ × ¬ CB.aEnd N ⊑ l′
+        top = max-all (λ z → z ≺ l′ × ¬ z ⊑ l′) (cA ⊕ [ last ]) (CB.aEnds N)
+                (apart-past (proj₁ floor-apart) (proj₂ floor-apart) (Rel.after* R (cb-row← N pu eqs y)))
+                (cb-ends-before N x en nl x′ pu lt)
+        φe : CB.φ′ N k ≡ CB.aEnd N ⊕ˡ (ix 1 ∷ ix 0 ∷ last ∷ [])
+        φe = cong (λ b → if b then CB.aEnd N ⊕ˡ (ix 1 ∷ ix 0 ∷ last ∷ []) else reEmit (Rel.φ R N k)) en
+        go : l ≡ reEmit l′ ⊎ l ≡ l′ ⊕ [ ix 0 ] → CB.φ′ N k ≺ l
+        go (inj₁ eq) = subst₂ _≺_ (sym φe) (sym eq) (ord-ext (ix 1 ∷ ix 0 ∷ last ∷ []) rs (proj₂ top) (proj₁ top))
+        go (inj₂ eq) = subst₂ _≺_ (sym φe) (sym eq) (ord-ext (ix 1 ∷ ix 0 ∷ last ∷ []) (ix 0 ∷ []) (proj₂ top) (proj₁ top))
 
     -- The lanes' flatMap's images lie past the flatMap's subscription.
     qφ : ∀ {N q* k e} ⦃ _ : OkAt Sp N ⦄ → q* ≺ p* → TR (Pd op N) k e → Unpinned e → ¬ Rel.Late R N k → q* ≺ Rel.φ R N k
@@ -319,6 +302,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
               (λ _ → apart-ext rs rs (RestAt.apart Rs N x x′ u u′ nl nl′ ne) (RestAt.apart Rs N x′ x u′ u nl′ nl (λ eq → ne (sym eq)))))
       ; put-apart = λ N {k} {e} {l} {k′} x pt x′ u′ nl′ lt →
           byEnd N k′ (λ v → ¬ l ⊑ v ⊎ l ≡ v) (λ en → cb-end-put N x pt x′ en nl′ lt) (λ _ → putApart N x pt x′ u′ nl′ lt)
+      ; put-past = putPast
       ; twin = λ N {b} {u₀} {u*} F {k} x u nl → byEnd N k (Order b u₀ u* k) (λ en → cb-end-twin N F x en nl)
           (λ _ → ord-down {b} {u₀} {u*} {k} {Rel.φ R N k} [] rs (RestAt.twin Rs N F x u nl))
       ; put-ahead = λ N F x pt → putAhead N F x pt
@@ -358,6 +342,21 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
             go (inj₁ refl) (inj₁ na) = inj₁ (put-far rs na nu)
             go (inj₂ refl) (inj₁ na) = inj₁ (put-far (ix 0 ∷ []) na nu)
 
+        -- a put past a re-emitted row's image as the lanes' flatMap's put
+        -- past the row's, re-emitted or marked
+        putPast : ∀ N ⦃ _ : OkAt Sp N ⦄ → PutPast R′ N
+        putPast N {k} {l = l} x sh nl x′ ((l′ , pu , eqs) , e″ , y) lt =
+          byEnd N k (_≺ l) (λ en → cb-end-past N x en nl x′ (l′ , pu , eqs) y lt) (λ _ → go eqs)
+          where
+            y′ = cb-row← N pu eqs y
+            pl : Rel.φ R N k ≺ l′
+            pl = RestAt.put-past Rs N x sh nl x′ (pu , e″ , y′) lt
+            na : ¬ Rel.φ R N k ⊑ l′
+            na = flat-ap R (proj₂ (img-row R N x sh)) y′ pl
+            go : l ≡ reEmit l′ ⊎ l ≡ l′ ⊕ [ ix 0 ] → reEmit (Rel.φ R N k) ≺ l
+            go (inj₁ eq) = subst (reEmit (Rel.φ R N k) ≺_) (sym eq) (ord-ext rs rs na pl)
+            go (inj₂ eq) = subst (reEmit (Rel.φ R N k) ≺_) (sym eq) (ord-ext rs (ix 0 ∷ []) na pl)
+
         putAhead : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair (maps env) ρ N p p* true u u* → ∀ {k e l} → TR (Pd op N) k e → CB.Put′ N k l → Ahead k l u u*
         putAhead N F x (l′ , pu , inj₁ refl) = ahead-up rs (RestAt.put-ahead Rs N F x pu)
         putAhead N F x (l′ , pu , inj₂ refl) = ahead-up (ix 0 ∷ []) (RestAt.put-ahead Rs N F x pu)
@@ -375,14 +374,75 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     layer = record { rel = R′ ; rest = rest }
 
   ----------------------------------------------------------------------
+  -- THE CLOSER (`CloseRest`) keeps the combined run's map, puts and late
+  -- rows; only its elaborated table and hangs differ, the combined run's
+  -- rows where they were, its hangs those a plain one partners.
+  module CloseRest {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) where
+    module CZ = CloseTab op Os Ls Lc al lk
+    R = CZ.R
+    Rs = Layer.rest (CombRest.layer op Os Ls Lc al lk)
+    R′ = CZ.rel′
+
+    postulate
+      -- a put landing on a row of the closer's body lands on the
+      -- combined run's row there, alike
+      cz-row← : ∀ N {k l e′} → Rel.Put R N k l → TR (listC (3 + N) n (body op) (ρ*h N) c₃) l e′ → TR (listC (3 + N) n (inner op) (ρ*c N) c₂) l e′
+
+    -- The combined run's pairs cut alike, read against the closer's hangs.
+    X : ℕ → Pos → Pos → Set₁
+    X N z z* = EnvCut (maps env) ρ N z z* × BdFair (maps env) ρ N p p* (TR (Pd op N)) (Rel.φ R N) (Rel.Late R N) z z*
+
+    module I  (N : ℕ) = Inter (Own (TR (Pd op N)) (Rel.Late R N)) (Rel.φ R N) (OwnPut (TR (Pd op N)) (Rel.Put R N)) (Rel.Bd R N) (Rel.Bd* R N)
+    module Iz (N : ℕ) = Inter (Own (TR (Pd op N)) (Rel.Late R N)) (Rel.φ R N) (OwnPut (TR (Pd op N)) (Rel.Put R N)) (Rel.Bd R N) (CZ.cz-bd* N)
+
+    tagTo : ∀ {N g g*} → I.TagToX N (X N) g g* → Iz.TagToX N (X N) g g*
+    tagTo (I.plain-free)      = Iz.plain-free
+    tagTo (I.both-held btw x) = Iz.both-held btw x
+
+    tagFrom : ∀ {N g g* g′} → I.TagFromX N (X N) g g* → g′ ≡ g* ⊎ g′ ≡ free → Iz.TagFromX N (X N) g g′
+    tagFrom _                   (inj₂ refl) = Iz.elab-free
+    tagFrom I.elab-free         (inj₁ refl) = Iz.elab-free
+    tagFrom (I.both-held btw x) (inj₁ refl) = Iz.both-held btw x
+
+    -- The combined run's correspondence, its elaborated hangs the
+    -- closer's: those a plain one partners, and only those, save freed.
+    corrX : ∀ N ⦃ _ : OkAt Sp N ⦄ → I.BCorrX N (X N) → Iz.BCorrX N (X N)
+    corrX N C = record { to = to′ ; from = from′ }
+      where
+        to′ : ∀ {b g} → Rel.Bd R N b g → Σ Pos λ b* → Σ Tag λ g* → CZ.cz-bd* N b* g* × Iz.Between N b b* × Iz.PutAfter N b b* × X N b b* × Iz.TagToX N (X N) g g*
+        to′ bd = let (b* , g* , bd* , btw , pa , x , tg) = I.BCorrX.to C bd in b* , g* , CZ.cz-keeps N bd bd* btw , btw , pa , x , tagTo tg
+
+        from′ : ∀ {b* g′} → CZ.cz-bd* N b* g′ → Σ Pos λ b → Σ Tag λ g → Rel.Bd R N b g × Iz.Between N b b* × Iz.PutBefore N b b* × X N b b* × Iz.TagFromX N (X N) g g′
+        from′ {b*} {g′} bdz = let (g* , bd* , eq) = CZ.cz-only N bdz in let (b , g , bd , btw , pb , x , tf) = I.BCorrX.from C bd* in b , g , bd , btw , pb , x , tagFrom tf eq
+
+    rest : RestAt (maps env) ρ p p* R′
+    rest = record
+      { linked = RestAt.linked Rs
+      ; cuts = RestAt.cuts Rs
+      ; seen = λ N ⦃ ok ⦄ al′ ct qp → let A = RestAt.seen Rs N ⦃ ok ⦄ al′ ct qp in
+          alike (Alike.cut A) (λ x (pu , e′ , y) → Alike.cut-put A x (pu , e′ , cz-row← N pu y))
+      ; bcorr-env = λ N ⦃ ok ⦄ → corrX N ⦃ ok ⦄ (RestAt.bcorr-env Rs N ⦃ ok ⦄)
+      ; apart = RestAt.apart Rs
+      ; put-apart = RestAt.put-apart Rs
+      ; put-past = λ N ⦃ ok ⦄ x sh nl x′ (pu , e′ , y) lt → RestAt.put-past Rs N ⦃ ok ⦄ x sh nl x′ (pu , e′ , cz-row← N pu y) lt
+      ; twin = RestAt.twin Rs
+      ; put-ahead = RestAt.put-ahead Rs
+      ; pin-fair = λ N ⦃ ok ⦄ F x pu y lt → RestAt.pin-fair Rs N ⦃ ok ⦄ F x pu (cz-row← N pu y) lt
+      ; fair-below = RestAt.fair-below Rs
+      ; fair-apart = RestAt.fair-apart Rs
+      ; fair-mark = RestAt.fair-mark Rs }
+
+    layer : Layer (maps env) ρ Sp (Pd op) (λ N → listC (3 + N) n (body op) (ρ*h N) c₃) p p* c₃
+    layer = record { rel = R′ ; rest = rest }
+
+  ----------------------------------------------------------------------
   -- THE SHARE (`ShareRest`) shows the closer's rows where they are and
   -- returns the source's pins, put one label under the source's puts; a
   -- row's facts are the closer's, a source pin's the source's.
-  module ShareRest {Sp} (op : FlatOp) (Os : Src Sp) (Lw : Layer (maps env) ρ Sp (Pd op) (λ N → listC (3 + N) n (body op) (ρ*h N) c₃) p p* c₃)
-                   (hb : Cuts.Bounded (λ N → TR (P op N)) (Rel.Bd (Layer.rel Lw))) where
-    R = Layer.rel Lw
-    Rs = Layer.rest Lw
-    module SH = ShareTab op Os R hb
+  module ShareRest {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) where
+    module SH = ShareTab op Os Ls Lc al lk
+    R = SH.R
+    Rs = Layer.rest (CloseRest.layer op Os Ls Lc al lk)
     R′ = SH.rel′
     SR = Out.rest Os
     RO = Out.rel Os
@@ -406,6 +466,24 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       sr-src-below  : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e l ls l* ls* k r l′} → TR (P op N) y e → T (shownᵇ e) → ¬ SH.Late′ N y
                     → TR (Tab n s ρ p N) k (pin r) → Rel.Put RO N k l′ → ¬ k ≡ y
                     → ∀ zs zs* → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (Rel.φ R N y ⊕ˡ (l* ∷ ls*)) false (k ⊕ˡ zs) ((l′ ⊕ [ ix 0 ]) ⊕ˡ zs*)
+
+    -- A source pin's put lies past every earlier shown row's image: the
+    -- row one label down is seen from under the pin, and nothing of the
+    -- row's lies over the pin.
+    sr-pin-past : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e k′ r l′ e′} → TR (P op N) k e → T (shownᵇ e) → ¬ SH.Late′ N k → TR (Tab n s ρ p N) k′ (pin r)
+                → Rel.Put RO N k′ l′ → TR (SH.Q′ N) (l′ ⊕ [ ix 0 ]) e′ → k ≺ k′ → Rel.φ R N k ≺ (l′ ⊕ [ ix 0 ])
+    sr-pin-past N {k} {e} {k′} {r} {l′} x sh nl xs pu _ lt = dec (⊑? k k′) under apart
+      where
+        F : ∀ l ls → Ahead k′ (l′ ⊕ [ ix 0 ]) (k ⊕ˡ (l ∷ ls)) (Rel.φ R N k ⊕ˡ (ix 0 ∷ []))
+        F l ls = fair-ord (sr-src-below N {k} {e} {l} {ls} {ix 0} {[]} x sh nl xs pu (λ eq → ≺-irrefl {k} (subst (k ≺_) eq lt)) [] [])
+
+        under : k ⊑ k′ → Rel.φ R N k ≺ (l′ ⊕ [ ix 0 ])
+        under ([] , eq)     = ⊥-elim (≺-irrefl {k} (subst (k ≺_) (trans eq (⊕-identityʳ k)) lt))
+        under (l ∷ ls , eq) = ⊥-elim (proj₂ (proj₂ (proj₂ (F l ls))) ([] , trans eq (trans (⊕-ˡ k (l ∷ ls)) (sym (⊕-identityʳ (k ⊕ˡ (l ∷ ls)))))))
+
+        apart : ¬ k ⊑ k′ → Rel.φ R N k ≺ (l′ ⊕ [ ix 0 ])
+        apart nk = ≺-trans {Rel.φ R N k} {Rel.φ R N k ⊕ [ ix 0 ]} {l′ ⊕ [ ix 0 ]} (≺-ext (Rel.φ R N k) [])
+          (proj₁ (ahead-back (F (ix 0) []) (ord-ext (ix 0 ∷ []) [] nk lt)))
 
     srcZs : List Label
     srcZs = ix 1 ∷ last ∷ sub (p* ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ []
@@ -451,6 +529,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       ; bcorr-env = SH.sr-bcorr-env
       ; apart = λ N x x′ u u′ nl nl′ ne → RestAt.apart Rs N (pd-keep {op} {N} x u) (pd-keep {op} {N} x′ u′) u u′ (nl-pd {N} x u nl) (nl-pd {N} x′ u′ nl′) ne
       ; put-apart = λ N x pt x′ u′ nl′ lt → putApart N x pt x′ u′ nl′ lt
+      ; put-past = putPast
       ; twin = λ N F x u nl → RestAt.twin Rs N F (pd-keep {op} {N} x u) u (nl-pd {N} x u nl)
       ; put-ahead = λ N F x pt → putAhead N F x pt
       ; pin-fair = λ N F x pt y lt → pinFair N F x pt y lt
@@ -460,6 +539,13 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       ; fair-apart = λ N F → partsTo (λ zs zs* xs pu _ → proj₂ (RestAt.fair-apart SR N (fair-src N F)) zs (ix 0 ∷ zs*) xs pu tt) (RestAt.fair-apart Rs N F)
       ; fair-mark = λ N x sh nl yu φu L T → RestAt.fair-mark Rs N (pd-keep {op} {N} x (sh-un sh)) sh (nl-pd {N} x (sh-un sh) nl) yu φu L T }
       where
+        -- a body's put as the closer places it, a source pin's as the
+        -- source does
+        putPast : ∀ N ⦃ _ : OkAt Sp N ⦄ → PutPast R′ N
+        putPast N x sh nl x′ (inj₁ pu , e′ , y) lt =
+          RestAt.put-past Rs N (pd-keep {op} {N} x (sh-un sh)) sh (nl-pd {N} x (sh-un sh) nl) (rowPd {N} x′ pu) (pu , e′ , sr-row← N pu y) lt
+        putPast N x sh nl x′ (inj₂ ((r , xs) , l′ , pu , refl) , e′ , y) lt = sr-pin-past N x sh nl xs pu y lt
+
         seenPut : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt (maps env) ρ N q q* → Lvl true q q* p p* → q ≺ p
                 → ∀ {k e l} → TR (P op N) k e → SH.Put′ N k l × Σ _ (TR (SH.Q′ N) l) → Placed q q* k l
         seenPut N al′ ct qp x (inj₁ pu , e′ , y) = cut-put (RestAt.seen Rs N al′ ct qp) (rowPd {N} x pu) (pu , e′ , sr-row← N pu y)
@@ -501,7 +587,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   flatmap-layer : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
                 → Layer (maps env) ρ Sp (P op) (Tab* n ρι (flatMap op f s) ρ* p*) p p* p*
   flatmap-layer op Os Ls Lc al lk =
-    ShareRest.layer op Os (CloseRest.layer op (CombRest.layer op (core-rel op Os Ls Lc al lk) al lk (core-order op Os Ls Lc al lk))) (flat-hangs op Os Ls Lc al lk)
+    ShareRest.layer op Os Ls Lc al lk
 
 flat-rel : ∀ {Γ A B} n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
          → Full n s → (Ff : ∀ a → Full n (f a)) → (∀ a → Coh n (f a) (Ff a)) → Full n (flatMap op f s)

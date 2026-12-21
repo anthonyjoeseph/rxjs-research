@@ -34,7 +34,7 @@ open import simultaneous.MergeEach using (out-agree; end-agree)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-≼; ⊑-snoc; ⊑-refl; InvAt; inside-⊑)
 open import denotation.Laws.BoundedInv using (first-child)
 open import simultaneous.TakeCut using (inst-⊕)
-open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≼-trans; ≼-≺-≺; ≼-refl; ≺→≼; AgreeTo; upto; ≼-or-≻; ≺-≼-≺; ≺-irrefl; ≼-split; ticks)
+open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≼-trans; ≼-≺-≺; ≼-refl; ≺→≼; AgreeTo; upto; ≼-or-≻; ≺-irrefl; ≼-split; ticks)
 open import simultaneous.Horizon using (Tag; free; held; module Cuts; past-child)
 open import simultaneous.HorizonTree using (Cut; bd; bdP)
 open import simultaneous.HorizonJoin using (module MergeJ; module JoinJ; module JoinBd)
@@ -52,7 +52,7 @@ open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB; 
 open import simultaneous.TableEnv using (LinkedOn; lv-of; Ren; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; Aligned; EnvR; maps;
   lw; lw*; Admits; tab-func; tab-at; admits-row; dbd; SameBd; Out; wk; _⊕ˡ_; RestAt; Order;
   twin-sym; ord-ext; ⊑-⊕ˡ; EnvCut; BdFair; Fair; shownᵇ; Twin; twin-ext; linked-l; linked-r;
-  linked-r*)
+  linked-r*; lt-up)
 open import Function using (Equivalence; _⇔_; mk⇔)
 open import simultaneous.MergeCorr using (dec; skip-out)
 open JoinBd using (outerB; laneB; laneH)
@@ -86,10 +86,6 @@ past-ext {o} {b} l (l′ ∷ ls) nb =
 ext⇔ : ∀ {o b} ls → ¬ o ⊑ b → (o ≺ b → (o ⊕ˡ ls) ≺ b) × ((o ⊕ˡ ls) ≺ b → o ≺ b)
 ext⇔ []       _  = (λ lt → lt) , (λ lt → lt)
 ext⇔ {o} {b} (l ∷ ls) nb = past-ext {o} {b} l ls nb
-
--- A position before another is not under it.
-lt-up : ∀ {x y} → x ≺ y → ¬ y ⊑ x
-lt-up {x} {y} lt le = ≺-irrefl {x} (≺-≼-≺ {x} {y} {x} lt (⊑-≼ le))
 
 -- A guard is not over its body.
 sib-apart : ∀ x → ¬ (x ⊕ [ ix 0 ]) ⊑ (x ⊕ [ ix 1 ])

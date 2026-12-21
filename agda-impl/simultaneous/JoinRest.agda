@@ -43,9 +43,9 @@ open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import simultaneous.TableEnv using (LinkedOn; lv-of; AlignedAt; alignedAt-r*; Ren; Maps; EnvR; maps; lw; lw*; Admits; Aligned;
   Linked; Alike; Placed; relMap; shownᵇ; Fair; Order; Ahead; Twin; Parts; EnvCut; BdFair;
   RestAt; SameBd; same-bd; Out; _⊕ˡ_; rel-twin; rel-pre; ord-back; apart-ext; Lvl; lvl-sub; pl-sub; alike; cut;
-  cut-put; ⊑-⊕ˡ; fair-to; fair-ord; ord-down; ahead-up; twin-ext; linked-l*; linked-r*)
+  cut-put; ⊑-⊕ˡ; fair-to; fair-ord; ord-down; ahead-up; twin-ext; linked-l*; linked-r*; lt-up; PutPast; ord-ext; flat-ap; img-row; ahead-back)
 open import simultaneous.LaneEndSched using (readerR; laneX)
-open import simultaneous.JoinHang using (module JoinHang; sib-apart; lt-up; cons-of)
+open import simultaneous.JoinHang using (module JoinHang; sib-apart; cons-of)
 open import simultaneous.MergeParts using (⊕ˡ-++)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.MergeCorr using (dec; skip-out)
@@ -863,10 +863,119 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     j-bcorr-env : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (Pd op N)) (Late′ N)) (φ′ N) (OwnPut (TR (Pd op N)) (Put′ N)) (Rel.Bd R N) (Rel.Bd* R N) (JXj N)
     j-bcorr-env N = HangBy.mg-bcorrX Os Ls Lc al lk J H N (JXj N) (λ {z} {z*} → jx-outer N {z} {z*}) (λ {q} {a} {z} {z*} xo → jx-lane N {q} {a} {z} {z*} xo)
 
+    ----------------------------------------------------------------------
+    -- A PUT PAST EVERY EARLIER SHOWN ROW'S IMAGE (`put-past`): a shown row
+    -- is a source's end or a lane's shown row.  An outer put is the
+    -- source's: past an end's image as the source puts it past its row's,
+    -- and past a lane row's as the lane orders the put fair to it.  A
+    -- lane's put is the lane's own: past its own rows' as the lane puts
+    -- it, and past a source end's or another lane's row's as the lane
+    -- puts ahead of a row fair to it.
+
+    -- A lane's row of a value seen as another of the same value's.
+    lane-at : ∀ N {q q′ a a′ k e₀} (xo : oM N q (out a)) → oM N q′ (out a′) → q′ ≡ q → LM a′ (q′ ⊕ [ ix 1 ]) N k e₀ → (q′ ⊕ [ ix 1 ]) ≺ k
+            → Σ (LM a (q ⊕ [ ix 1 ]) N k e₀) λ _ → (q ⊕ [ ix 1 ]) ≺ k
+    lane-at N xo xo′ refl y′ ly′ with out-inj (RO.func xo′ xo)
+    ... | refl = y′ , ly′
+
+    -- A source end's image, and a source put past it.
+    pp-end-src : ∀ N ⦃ _ : OkAt Sp N ⦄ {c k′ l} → oM N c end → SrcPut N k′ l → c ≺ k′ → φ′ N c ≺ l
+    pp-end-src N {c} x₀ (l′ , xs , pu , refl , e* , y*) lt =
+      subst₂ _≺_ (sym (trans (mg-φ-src N x₀ (λ ()) tt) (srcAt-ˡ N (RO.φ N c)))) (sym (srcAt-ˡ N l′))
+        (ord-ext (srcZs N (RO.φ N c)) (srcZs N l′) (flat-ap (Out.rel Os) (proj₂ (img-row (Out.rel Os) N x₀ tt)) y* pl) pl)
+      where
+        pl : RO.φ N c ≺ l′
+        pl = RS.put-past N x₀ tt (nl-ev (RO.corr N) x₀ (λ ())) xs (pu , e* , y*) lt
+
+    -- A lane's put past a row fair to the lane before it.
+    pp-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e₀ l k₁} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e₀ → (q ⊕ [ ix 1 ]) ≺ k → Put′ N k l
+            → LFair N q true k₁ (φ′ N k₁) → k₁ ≺ k → φ′ N k₁ ≺ l
+    pp-fair N {k = k} {l = l} {k₁ = k₁} xo y ly pl F lt = go (lput N xo y ly pl)
+      where
+        go : LPut N xo k l → φ′ N k₁ ≺ l
+        go (l′ , pu , x , refl) =
+          ≺-≼-≺ {φ′ N k₁} {l′} {l′ ⊕ [ x ]} (proj₁ (ahead-back (RL′.put-ahead (RC N xo) N ⦃ rc-ok N xo ⦄ {k₁} {φ′ N k₁} F {k} {_} {l′} y pu) lt))
+            (⊑-≼ {l′} {l′ ⊕ [ x ]} ([ x ] , refl))
+
+    -- A lane's put past a source end before it: the end fair to the lane,
+    -- no marker of a value.
+    pp-end-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {c q a k e₀ l} → TR (Pd op N) c end → oM N c end → ¬ Late′ N c → (xo : oM N q (out a))
+                → LM a (q ⊕ [ ix 1 ]) N k e₀ → (q ⊕ [ ix 1 ]) ≺ k → Put′ N k l → c ≺ k → φ′ N c ≺ l
+    pp-end-lane N {c} {q} {l = l} x x₀ nl xo y ly pl lt = go (PB.outer-fair N xo (PB.obase N x tt nl (inj₁ (_ , x₀ , λ ()))))
+      where
+        go : LFair N q true c (φ′ N c) ⊎ PB.RootMark N xo c → φ′ N c ≺ l
+        go (inj₁ F) = pp-fair N xo y ly pl F lt
+        go (inj₂ (_ , _ , xb , _ , eq)) = ⊥-elim (RO.flat xb (subst (λ z → oM N z end) eq x₀))
+
+    pp-end : ∀ N ⦃ _ : OkAt Sp N ⦄ {c k′ e′ l} → TR (Pd op N) c end → oM N c end → ¬ Late′ N c → Part N k′ e′ → Put′ N k′ l → c ≺ k′ → φ′ N c ≺ l
+    pp-end N x x₀ nl (pmark xo) pl lt              = ⊥-elim (mark-put N xo pl)
+    pp-end N x x₀ nl (psrc xs _ _) pl lt           = pp-end-src N x₀ (src-put N xs pl) lt
+    pp-end N x x₀ nl (plane xo y ly _ _) pl lt     = pp-end-lane N x x₀ nl xo y ly pl lt
+    pp-end N x x₀ nl (phand _ _ _ _ _ ()) pl lt
+
+    -- A source put past a lane's row before it, fair to the lane.
+    pp-lane-src : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e₀ k′ l} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e₀ → (q ⊕ [ ix 1 ]) ≺ k → Unpinned e₀
+                → ¬ RL (RC N xo) k → SrcPut N k′ l → k ≺ k′ → φ′ N k ≺ l
+    pp-lane-src N {q} {a} {k} {k′ = k′} xo y ly un nlL (l′ , xs , pu , refl , _) lt =
+      subst₂ _≺_ (sym (lane-img N xo y ly)) (sym (srcAt-ˡ N l′)) (ord-ext (lZs (RC N xo) k) [] (proj₂ ab) (proj₁ ab))
+      where
+        nq : ¬ k′ ≡ q
+        nq e = skip-out (RO.func xs (subst (λ z → oM N z (out a)) (sym e) xo))
+        ab : (φL (RC N xo) k ≺ (l′ ⊕ˡ srcZs N l′)) × ¬ φL (RC N xo) k ⊑ (l′ ⊕ˡ srcZs N l′)
+        ab = ahead-back (RL′.twin (RC N xo) N ⦃ rc-ok N xo ⦄ (proj₂ (below N xo) [] (srcZs N l′) xs pu nq) y un nlL) lt
+
+    -- A lane's put past its own row before it, as the lane puts it.
+    pp-lane-own : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e₀ k′ e₀′ l} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e₀ → (q ⊕ [ ix 1 ]) ≺ k
+                → T (shownᵇ e₀) → ¬ RL (RC N xo) k → LM a (q ⊕ [ ix 1 ]) N k′ e₀′ → (q ⊕ [ ix 1 ]) ≺ k′ → Put′ N k′ l → k ≺ k′ → φ′ N k ≺ l
+    pp-lane-own N {k = k} {k′ = k′} {l = l} xo y ly sh nlL y′ ly′ pl lt = go (lane-put→ xo y′ ly′ pl)
+      where
+        go : lPut (RC N xo) k′ l → φ′ N k ≺ l
+        go ((l′ , pu , _ , ex , e* , yr , _ , _) , _ , _) = subst (_≺ l) (sym (lane-img N xo y ly)) (by ex)
+          where
+            pl′ : φL (RC N xo) k ≺ l′
+            pl′ = RL′.put-past (RC N xo) N ⦃ rc-ok N xo ⦄ y sh nlL y′ (pu , e* , yr) lt
+            na : ¬ φL (RC N xo) k ⊑ l′
+            na = flat-ap (Out.rel (LaneRec.lane (RC N xo))) (proj₂ (img-row (Out.rel (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄ y sh)) yr pl′
+            at : ∀ {x} → l ≡ l′ ⊕ [ x ] → (φL (RC N xo) k ⊕ˡ lZs (RC N xo) k) ≺ l
+            at {x} eq = subst ((φL (RC N xo) k ⊕ˡ lZs (RC N xo) k) ≺_) (sym eq) (ord-ext (lZs (RC N xo) k) (x ∷ []) na pl′)
+            by : ∀ {x x′} → l ≡ l′ ⊕ [ x ] ⊎ l ≡ l′ ⊕ [ x′ ] → (φL (RC N xo) k ⊕ˡ lZs (RC N xo) k) ≺ l
+            by (inj₁ eq) = at eq
+            by (inj₂ eq) = at eq
+
+    pp-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e₀ k′ e′ l} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e₀ → (q ⊕ [ ix 1 ]) ≺ k
+            → T (shownᵇ e₀) → ¬ RL (RC N xo) k → Part N k′ e′ → Put′ N k′ l → k ≺ k′ → φ′ N k ≺ l
+    pp-lane N xo y ly sh nlL (pmark xo′) pl lt    = ⊥-elim (mark-put N xo′ pl)
+    pp-lane N xo y ly sh nlL (psrc xs _ _) pl lt  = pp-lane-src N xo y ly (sh-un sh) nlL (src-put N xs pl) lt
+    pp-lane N {q} xo y ly sh nlL (plane {q = q′} xo′ y′ ly′ _ _) pl lt =
+      dec (q′ ≟ᵖ q)
+        (λ e₁ → pp-lane-own N xo y ly sh nlL (proj₁ (lane-at N xo xo′ e₁ y′ ly′)) (proj₂ (lane-at N xo xo′ e₁ y′ ly′)) pl lt)
+        (λ ne → pp-fair N xo′ y′ ly′ pl (PB.lane-fair N xo′ xo (λ e → ne (sym e)) y ly (sh-un sh) nlL) lt)
+    pp-lane N xo y ly sh nlL (phand _ _ _ _ _ ()) pl lt
+
+    pp-at : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e k′ e′ l} → TR (Pd op N) k e → MJ.Jc N k e → T (shownᵇ e) → ¬ Late′ N k → Part N k′ e′ → Put′ N k′ l
+          → k ≺ k′ → φ′ N k ≺ l
+    pp-at N x (Joining.val _) ()
+    pp-at N x (Joining.step _) ()
+    pp-at N x (Joining.opin _) ()
+    pp-at N x (Joining.oend x₀ _) _ nl pt pl lt                 = pp-end N x x₀ nl pt pl lt
+    pp-at N x (Joining.opass _ _) ()
+    pp-at N x (Joining.lane xo _ (y , ly) _ _) sh nl pt pl lt    = pp-lane N xo y ly sh (lane-nl xo y ly nl) pt pl lt
+    pp-at N x (Joining.lend xo _ (y , ly) _ _ _) _ nl pt pl lt  = pp-lane N xo y ly tt (lane-nl xo y ly nl) pt pl lt
+    pp-at N x (Joining.lpass _ _ _ _ _ _) ()
+    pp-at N x (Joining.hand _ _ _ _ ())
+    pp-at N x (Joining.left _ _ _ _ _) ()
+    pp-at N x (Joining.run () _)
+    pp-at N x (Joining.rend () _ _)
+    pp-at N x (Joining.rpass () _ _)
+    pp-at N x (Joining.rhand () _)
+
+    j-put-past : ∀ N ⦃ _ : OkAt Sp N ⦄ → PutPast R N
+    j-put-past N x sh nl x′ (pl , _) lt = pp-at N x (j→ x) sh nl (part (j→ x′)) pl lt
+
     rest : RestAt Ψ ρ p p* R
     rest = record
       { linked = j-linked ; cuts = j-cuts ; seen = j-seen
-      ; bcorr-env = j-bcorr-env ; apart = j-apart ; put-apart = j-put-apart ; twin = j-twin ; put-ahead = j-put-ahead
+      ; bcorr-env = j-bcorr-env ; apart = j-apart ; put-apart = j-put-apart ; put-past = j-put-past ; twin = j-twin ; put-ahead = j-put-ahead
       ; pin-fair = j-pin-fair ; fair-below = j-fair-below ; fair-apart = j-fair-apart ; fair-mark = j-fair-mark }
 
     joined : Joined op Sp
