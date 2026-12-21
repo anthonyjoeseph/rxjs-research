@@ -895,7 +895,7 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         go : LPut N xo k l → φ′ N k₁ ≺ l
         go (l′ , pu , x , refl) =
           ≺-≼-≺ {φ′ N k₁} {l′} {l′ ⊕ [ x ]} (proj₁ (ahead-back (RL′.put-ahead (RC N xo) N ⦃ rc-ok N xo ⦄ {k₁} {φ′ N k₁} F {k} {_} {l′} y pu) lt))
-            (⊑-≼ ([ x ] , refl))
+            (⊑-≼ {l′} {l′ ⊕ [ x ]} ([ x ] , refl))
 
     -- A lane's put past a source end before it: the end fair to the lane,
     -- no marker of a value.

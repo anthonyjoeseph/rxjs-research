@@ -83,7 +83,7 @@ module JoinGenPast {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
         go (l′ , pu , x , refl) =
           ≺-≼-≺ {φ′ N k₁} {l′} {l′ ⊕ [ x ]}
             (proj₁ (ahead-back (RL′.put-ahead (RC N xo) N ⦃ rc-ok N xo ⦄ {k₁} {φ′ N k₁} F {k} {_} {l′} (rt-tab N xo y) pu) lt))
-            (⊑-≼ ([ x ] , refl))
+            (⊑-≼ {l′} {l′ ⊕ [ x ]} ([ x ] , refl))
 
     -- A hand-off's put past a row fair to its lane before it: the row
     -- ordered against the lane's end, one label down.

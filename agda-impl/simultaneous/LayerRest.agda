@@ -7,27 +7,28 @@
 -- assembled from them.
 module simultaneous.LayerRest where
 
-open import Data.Bool using (true; false; T)
+open import Data.Bool using (true; false; T; if_then_else_)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.List.Properties using (∷-injectiveˡ)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Relation.Unary.All using (All)
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.Any using (any?)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (tt)
+import Data.List as L
 open import Data.Nat using (ℕ; _+_)
 open import Data.Maybe using (Maybe)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Function using (case_of_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst; subst₂)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; FlatOp; flatMap)
-open import denotation.Position using (Pos; Label; ix; sub; last; root; _⊕_; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Position using (Pos; Label; ix; sub; last; root; _⊕_; _≟ᵖ_; _<ᵖ_)
+open import denotation.Events using (Timeline; fresh; <ᵖ-part; <ᵖ-ix)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import denotation.EmissionSet using (Ev; Unpinned; pin; out; skip; end; _≺_)
+open import denotation.EmissionSet using (Ev; Unpinned; pin; out; skip; end; _≺_; _≼_)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊕-cancelˡ; ⊕-assoc; ⊕-identityʳ)
 open import denotation.Laws.Modulus using (≺-≼-≺; ≼-trans; ≺-trans; ≺-irrefl; ≺-ext)
 open import denotation.Laws.Count using (⊑?)
@@ -42,7 +43,7 @@ open import simultaneous.TreeBounded using (env-elim; env-in)
 open import simultaneous.TableEnv using (Ren; Maps; RestAt; Out; out; same-bd; Full; Coh; Tab; Tab*; wk; fair-to; fair-ord; Alike; alike; cut; cut-put; EnvR; maps; lw; lw*; Admits; EnvCut; BdFair;
   Aligned; LinkedOn; AlignedAt; alignedAt-r*; Linked; linked-r*; Lvl; Fair; Order; Twin; Parts; shownᵇ; _⊕ˡ_; ⊑-⊕ˡ; ⊑-cmp; ⊕-ˡ;
   apart-ext; ord-ext; ahead-back; flat-ap; img-row; ord-down; ahead-up; Ahead; Placed; PutPast; dbd; FairAll; HangTo; HangFrom; plain-free; elab-free; both-held; hangs→; hangs←)
-open import simultaneous.TableFlat using (module Flat; ≼-ˡ; if-≡; module TabRows; unpin-pin←)
+open import simultaneous.TableFlat using (module Flat; ≼-ˡ; if-≡; module TabRows; unpin-pin←; in-if)
 open import simultaneous.TableLayers using (module Layers; module FlatRel; fbd-same; src-coh; core-coh)
 open import simultaneous.MergeParts using (⊕ˡ-++)
 open TabRows using (endAt)
@@ -64,7 +65,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; P; Src; Lanes; LanesCoh; srcPins; pd-keep; src-show; sp*; ρ*s; core; inner; body; ρ*c; ρ*h; c₁; c₂; c₃)
-  open Layers n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CloseTab; module CombTab; module ShareTab; rB; reEmit; ιβ*)
+  open Layers n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CloseTab; module CombTab; module ShareTab; cA; rB; reEmit; ιβ*)
 
   ----------------------------------------------------------------------
   -- THE COMBINED SCAN (`CombRest`) re-emits each row of the lanes'
@@ -96,9 +97,10 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       -- no put of the lanes' flatMap lies under the scan's read of a row's image
       cb-put-under  : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e l′ k′ e′} → TR (Pd op N) k e → Rel.Put R N k l′ → TR (Pd op N) k′ e′ → Unpinned e′
                     → ¬ Rel.Late R N k′ → ¬ (Rel.φ R N k′ ⊕ [ sub (rB 1) ]) ⊑ l′
-      -- a later put lies past the scan's end's image
-      cb-end-past   : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e k′ e′ l e″} → TR (Pd op N) k e → End N k → ¬ Rel.Late R N k → TR (Pd op N) k′ e′
-                    → CB.Put′ N k′ l → TR (CB.Q′ N) l e″ → k ≺ k′ → CB.φ′ N k ≺ l
+      -- every branch's end the scan reads lies before, and apart from, a
+      -- put of the lanes' flatMap's past its end
+      cb-ends-before : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e k′ e′ l′} → TR (Pd op N) k e → End N k → ¬ Rel.Late R N k → TR (Pd op N) k′ e′
+                     → Rel.Put R N k′ l′ → k ≺ k′ → All (λ z → z ≺ l′ × ¬ z ⊑ l′) (CB.aEnds N)
       -- THE SCAN'S END stands for the lanes' flatMap's end: linked to it,
       -- cut alike, apart from every other image and put, ordered against
       -- every pair seen as another part's as the end is
@@ -158,6 +160,43 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     ... | inj₂ ([] , refl) = nl ([] , sym (trans (⊕-identityʳ (y ⊕ [])) (⊕-identityʳ y)))
     ... | inj₂ (a ∷ w , refl) with head-of y a w t (sub (rB 1)) (ix 1 ∷ ix 0 ∷ []) h
     ...   | refl = nu (w , sym (⊕-assoc y [ sub (rB 1) ] w))
+
+    -- Before and apart from a position at or before another: before and
+    -- apart from that one too.
+    apart-past : ∀ {x c l} → ¬ x ⊑ c → x ≺ c → c ≼ l → x ≺ l × ¬ x ⊑ l
+    apart-past {x} {c} {l} nx lt cl = ≺-≼-≺ {x} {c} {l} lt cl ,
+      λ { (zs , eq) → cl (subst (_≺ c) (sym (trans eq (⊕-ˡ x zs))) (ord-ext zs [] nx lt)) }
+
+    -- What holds of a floor and of every position holds of their latest.
+    max-all : ∀ (Q : Pos → Set) b xs → Q b → All Q xs → Q (L.foldr (λ x y → if x <ᵖ y then y else x) b xs)
+    max-all Q b []       qb []         = qb
+    max-all Q b (x ∷ xs) qb (qx ∷ qs) = in-if (x <ᵖ L.foldr (λ x y → if x <ᵖ y then y else x) b xs) Q (λ _ → max-all Q b xs qb qs) (λ _ → qx)
+
+    -- The scan's floor lies in its lane branch's first child, before and
+    -- apart from the lanes' flatMap, which lies in the second.
+    floor-apart : ¬ (cA ⊕ [ last ]) ⊑ c₁ × (cA ⊕ [ last ]) ≺ c₁
+    floor-apart = (λ h → i01 (head-of c₂ (ix 0) [] t (ix 1) [] h))
+                , ord-ext t [] (λ h → i01 (head-of c₂ (ix 0) [] [] (ix 1) [] h)) (subst T (sym (<ᵖ-part c₂ [] [] (<ᵖ-ix 0))) tt)
+      where
+        t = ix 1 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ last ∷ []
+        i01 : ix 0 ≡ ix 1 → ⊥
+        i01 ()
+
+    -- A later put lies past the scan's end's image: the lanes' flatMap's
+    -- put lies past every branch's end the scan reads.
+    cb-end-past : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e k′ e′ l e″} → TR (Pd op N) k e → End N k → ¬ Rel.Late R N k → TR (Pd op N) k′ e′
+                → CB.Put′ N k′ l → TR (CB.Q′ N) l e″ → k ≺ k′ → CB.φ′ N k ≺ l
+    cb-end-past N {k} {l = l} x en nl x′ (l′ , pu , eqs) y lt = go eqs
+      where
+        top : CB.aEnd N ≺ l′ × ¬ CB.aEnd N ⊑ l′
+        top = max-all (λ z → z ≺ l′ × ¬ z ⊑ l′) (cA ⊕ [ last ]) (CB.aEnds N)
+                (apart-past (proj₁ floor-apart) (proj₂ floor-apart) (Rel.after* R (cb-row← N pu eqs y)))
+                (cb-ends-before N x en nl x′ pu lt)
+        φe : CB.φ′ N k ≡ CB.aEnd N ⊕ˡ (ix 1 ∷ ix 0 ∷ last ∷ [])
+        φe = cong (λ b → if b then CB.aEnd N ⊕ˡ (ix 1 ∷ ix 0 ∷ last ∷ []) else reEmit (Rel.φ R N k)) en
+        go : l ≡ reEmit l′ ⊎ l ≡ l′ ⊕ [ ix 0 ] → CB.φ′ N k ≺ l
+        go (inj₁ eq) = subst₂ _≺_ (sym φe) (sym eq) (ord-ext (ix 1 ∷ ix 0 ∷ last ∷ []) rs (proj₂ top) (proj₁ top))
+        go (inj₂ eq) = subst₂ _≺_ (sym φe) (sym eq) (ord-ext (ix 1 ∷ ix 0 ∷ last ∷ []) (ix 0 ∷ []) (proj₂ top) (proj₁ top))
 
     -- The lanes' flatMap's images lie past the flatMap's subscription.
     qφ : ∀ {N q* k e} ⦃ _ : OkAt Sp N ⦄ → q* ≺ p* → TR (Pd op N) k e → Unpinned e → ¬ Rel.Late R N k → q* ≺ Rel.φ R N k

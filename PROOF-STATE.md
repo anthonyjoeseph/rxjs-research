@@ -34,11 +34,12 @@ A join carries it from its parts' puts, fair across parts (a
 hand-off's as its lane's end); a re-emit from its source's; a share's
 pin from its fairness; a reader's end as its source's, if the
 elaborated reader ends no later than the source's end's image (or the
-subscription's last). Open: those two ends, and the scan's end (the
-last of three branches'). Settled by `cb-end-past`'s body, or a pin
-put before an end's image.
+subscription's last); a scan's end if every branch's end it reads
+lies before a put past the lanes' flatMap's end. Open: those reader
+ends, and the branches' ends — a pin put during an end's cascade could
+land between two branches' reads. Settled by their bodies, or such a pin.
 
-Members: `cb-end-past`, `rd-end-at`, `rd-late-end`.
+Members: `cb-ends-before`, `rd-end-at`, `rd-late-end`.
 
 #### THE FLATMAP'S WATCH
 
