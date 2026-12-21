@@ -22,10 +22,10 @@ open import Function using (Equivalence)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Relation.Nullary using (¬_)
 
-open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; flatMap)
+open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; flatMap; of)
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; _<ᵖ_; ix; sub; last; inside; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; Ev; Unpinned; pin; skip; _≺_; _≼_)
+open import denotation.EmissionSet using (EmissionSet; Ev; Unpinned; pin; skip; end; _≺_; _≼_; module TakeWhile)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-refl; InvAt)
 open import denotation.Laws.Truth using (past-sub; instant-⊕)
 open import simultaneous.HorizonConn using (Mark; mark)
@@ -34,7 +34,7 @@ import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf; rows; ends)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; listC-ok; UncutEnv)
-open import simultaneous.TableCorr using (OkAt; Same; Rel; off*-mark; Corr; Across; Stable; across-of; module Across; Steady; steady-of)
+open import simultaneous.TableCorr using (OkAt; Same; Rel; off*-mark; nl-ev; Corr; Across; Stable; across-of; module Across; Steady; steady-of)
 open import simultaneous.TableKit using (TR; Got)
 open import simultaneous.Horizon using (Tag; free; held; hold; module Cuts; module ConnBd)
 open import simultaneous.HorizonCorr using (module Inter; module Wrap; Own; OwnPut; Btw; PB; PA)
@@ -43,11 +43,11 @@ open import simultaneous.TableEnv using (Ren; wk; got-ok; pin-ok; after-ok; pin-
   aligned-r*; LinkedOn; linked-on; RestAt; Out; EnvR; maps; lw; lw*; hot-coh; env-wk;
   env-wk-eq; EnvEq; Full; Coh; Admits; dbd; tab-func; tab-flat; tab-at; SameBd; sameBd; EnvCut;
   BdFair; Fair; FairAll; HangTo; HangFrom; plain-free; elab-free; both-held; hangs→; hangs←;
-  twin-sym)
+  twin-sym; dsettles)
 open import simultaneous.TreeBounded using (tree-bounded; flat-bounded; env-elim; env-in)
-open import simultaneous.HorizonTree using (bd; BdEnv; EnvB; module FlatW; bodyρ; bodyU; _∷ᵇ_)
+open import simultaneous.HorizonTree using (bd; BdEnv; EnvB; module FlatW; bodyρ; bodyU; _∷ᵇ_; Cut)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; each; laneˢ; closer; combined; trackers)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; each; laneˢ; closer; combined; trackers; fed; watch; going; Input)
 
 open import simultaneous.TableFlat using (module Flat; in-if; max-ge; ≼-ˡ; any-≟)
 open import simultaneous.LayerGrow using (corr-grow; conn-in; conn-out; borrow; Borrow; PlacedRow; MarkEv)
@@ -214,6 +214,15 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     FairC : ℕ → Pos → Pos → Set₁
     FairC N = Fair (maps env) ρ N p p* true
 
+    -- THE SCAN'S TAKE: the watch and the flatMap's own branches, merged,
+    -- the take stopping on the `nothing` sent past the branches' ends.
+    fedC : ℕ → EmissionSet (M.Maybe (Input B))
+    fedC = Cut n (flatMap (mergeᶠ M.nothing) (fed (watch Γ (wk (wk (wk (wk ρι)))))) (of (true ∷ false ∷ []))) (bodyρ n (core op) uρ*c c₂) (c₂ ⊕ [ ix 0 ])
+
+    -- A `nothing` lies before `z`: the scan has stopped there.
+    Stopped : ℕ → Pos → Set
+    Stopped N = TakeWhile.Failed false going (fedC N)
+
     postulate
       cb-keeps    : ∀ N ⦃ _ : OkAt Sp N ⦄ {b b* g g*} → cb-bd N b g → Rel.Bd* R N b* g* → Btw (Own (TR (P′ N)) (Late′ N)) (Rel.φ R N) b b* → cb-bd* N b* g*
       cb-only     : ∀ N ⦃ _ : OkAt Sp N ⦄ {b g} → cb-bd* N b g → (Σ Tag λ g₀ → Rel.Bd* R N b g₀ × (g ≡ g₀ ⊎ g ≡ free)) ⊎ EnvB ιβ* N b g
@@ -223,13 +232,17 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                    → (Rel.φ R N k ≺ z → φ′ N k ≺ z) × (φ′ N k ≺ z → Rel.φ R N k ≺ z)
       -- no boundary of the lanes' flatMap's lies under a placement of its
       cb-place-off* : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e l b g} → TR (P′ N) k e → Rel.Put R N k l → Rel.Bd* R N b g → ¬ l ⊑ b
-      -- THE SCAN WATCHES A HOT'S IMAGE WHILE THE FLATMAP RUNS: an image's
-      -- hang is the scan's while its plain partner's precedes the plain
-      -- flatMap's end, and a hang the scan watches is so partnered.  The
-      -- scan's `nothing` and the lanes' flatMap's end lie in one instant,
-      -- nothing in scope hanging between them.
-      cb-in       : ∀ N ⦃ _ : OkAt Sp N ⦄ {b g b* g*} → EnvB ιβ* N b* g* → FairC N b b* → HangTo (FairC N) g g* → ¬ Ended N (hold g b) → cb-bd* N b* g*
-      cb-unended  : ∀ N ⦃ _ : OkAt Sp N ⦄ {b g b* g*} → cb-bd* N b* g* → EnvB ιβ* N b* g* → FairC N b b* → HangFrom (FairC N) g g* → ¬ Ended N (hold g b)
+      -- THE SCAN WATCHES A HOT IN SCOPE UNTIL IT STOPS: a watched hang is
+      -- the scan's exactly while no `nothing` precedes where it holds.
+      cb-watch-kept : ∀ N ⦃ _ : OkAt Sp N ⦄ {b* g*} → EnvB ιβ* N b* g* → ¬ Stopped N (hold g* b*) → cb-bd* N b* g*
+      cb-watch-live : ∀ N ⦃ _ : OkAt Sp N ⦄ {b* g*} → cb-bd* N b* g* → EnvB ιβ* N b* g* → ¬ Stopped N (hold g* b*)
+      -- THE `nothing` FOLLOWS THE LANES' FLATMAP'S END: sent past the
+      -- three branches' ends, the lane branch's past the end's image.
+      cb-stop-past : ∀ N ⦃ _ : OkAt Sp N ⦄ {z} → Stopped N z → Σ Pos λ k → TR (P′ N) k end × Rel.φ R N k ≺ z
+      -- and precedes every watched hang past that image: the end and the
+      -- `nothing` lie under one position of the flatMap's world, which no
+      -- hang in scope lies under
+      cb-stop-before : ∀ N ⦃ _ : OkAt Sp N ⦄ {k b* g*} → TR (P′ N) k end → EnvB ιβ* N b* g* → Rel.φ R N k ≺ hold g* b* → Stopped N (hold g* b*)
       cb-stable : Stable Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ cb-bd cb-bd*
 
     fairC : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → FairAll (maps env) ρ (lw env) (lw* env) N z z* → FairC N z z*
@@ -263,6 +276,48 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     tag-hang← elab-free      = IC.elab-free
     tag-hang← (both-held fc) = IC.both-held (fair-btw fc)
 
+    -- A watched hang holds before itself, a plain one too.
+    env-held* : ∀ {N b q} → EnvB ιβ* N b (held q) → q ≺ b
+    env-held* = env-elim ιβ* (λ i bi → Cuts.Settles.held-in (dsettles (lw* env) (ρι (∈-map⁺ AIE i))) bi)
+
+    env-held : ∀ {N b q} → EnvB (dbd (lw env)) N b (held q) → q ≺ b
+    env-held = env-elim (dbd (lw env)) (λ i bi → Cuts.Settles.held-in (dsettles (lw env) i) bi)
+
+    -- The lanes' flatMap's end, its own row.
+    end-own : ∀ {N k} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k end → Own (TR (P′ N)) (Late′ N) k
+    end-own {N} x = end , x , tt , nl-ev (Rel.corr R N) x (λ ())
+
+    -- THE SCAN WATCHES A HOT'S IMAGE WHILE THE FLATMAP RUNS: a stop before
+    -- the image's hold is the lanes' flatMap's end before it, so the plain
+    -- end before the partner's hold.
+    cb-in : ∀ N ⦃ _ : OkAt Sp N ⦄ {b g b* g*} → EnvB ιβ* N b* g* → FairC N b b* → HangTo (FairC N) g g* → ¬ Ended N (hold g b) → cb-bd* N b* g*
+    cb-in N {b} {g} {b*} {g*} e fc tg ne = cb-watch-kept N e (λ st → ne (ended tg (cb-stop-past N st)))
+      where
+        ended : HangTo (FairC N) g g* → (Σ Pos λ k → TR (P′ N) k end × Rel.φ R N k ≺ hold g* b*) → Ended N (hold g b)
+        ended plain-free (k , x , lt) = k , pd-sub {op} {N} x , proj₂ (fair-btw fc (end-own x)) (img-b g* e lt)
+          where
+            img-b : ∀ g′ → EnvB ιβ* N b* g′ → Rel.φ R N k ≺ hold g′ b* → Rel.φ R N k ≺ b*
+            img-b free     _  l = l
+            img-b (held q) e′ l = ≺-trans {Rel.φ R N k} {q} {b*} l (env-held* e′)
+        ended (both-held fq) (k , x , lt) = k , pd-sub {op} {N} x , proj₂ (fair-btw fq (end-own x)) lt
+
+    -- A hang the scan watches is partnered before the plain flatMap ends:
+    -- an end before the partner's hold has its image before the hang's,
+    -- so the scan stopped before it.
+    cb-unended : ∀ N ⦃ _ : OkAt Sp N ⦄ {b g b* g*} → EnvB (dbd (lw env)) N b g → cb-bd* N b* g* → EnvB ιβ* N b* g* → FairC N b b* → HangFrom (FairC N) g g* → ¬ Ended N (hold g b)
+    cb-unended N {b} {g} {b*} {g*} pe y e fc tg (k , x , lt) = cb-watch-live N y e (cb-stop-before N x′ e (img tg))
+      where
+        x′ : TR (P′ N) k end
+        x′ = pd-keep {op} {N} x tt
+
+        plain-b : ∀ g′ → EnvB (dbd (lw env)) N b g′ → k ≺ hold g′ b → k ≺ b
+        plain-b free     _   l = l
+        plain-b (held q) pe′ l = ≺-trans {k} {q} {b} l (env-held pe′)
+
+        img : HangFrom (FairC N) g g* → Rel.φ R N k ≺ hold g* b*
+        img elab-free      = proj₁ (fair-btw fc (end-own x′)) (plain-b g pe lt)
+        img (both-held fq) = proj₁ (fair-btw fq (end-own x′)) lt
+
     -- A WATCHED HOT'S HANG, before the flatMap ends, is partnered by its
     -- image's (`hangs→`), the scan's.
     cb-watch→ : ∀ N ⦃ _ : OkAt Sp N ⦄ {b g} → EnvB (dbd (lw env)) N b g → ¬ Ended N (hold g b)
@@ -291,7 +346,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             pick : (Σ Pos λ b → Σ Tag λ g → dbd (lw env) i N b g × FairAll (maps env) ρ (lw env) (lw* env) N b b* × HangFrom (FairAll (maps env) ρ (lw env) (lw* env) N) g g*)
                  → Σ Pos λ b → Σ Tag λ g → cb-bd N b g × IC.Between N b b* × IC.PutBefore N b b* × IC.TagFrom N g g*
             pick (b , g , x , fa , tg) =
-              b , g , FlatW.watchB (env-in (dbd (lw env)) i x) (cb-unended N y e (fairC fa) (hang-from tg)) , fair-btw (fairC fa) , fair-pb (fairC fa) , tag-hang← (hang-from tg)
+              b , g , FlatW.watchB (env-in (dbd (lw env)) i x) (cb-unended N (env-in (dbd (lw env)) i x) y e (fairC fa) (hang-from tg)) , fair-btw (fairC fa) , fair-pb (fairC fa) , tag-hang← (hang-from tg)
 
     -- A skip's image re-emits the lanes' flatMap's: over a boundary only
     -- where that is.
