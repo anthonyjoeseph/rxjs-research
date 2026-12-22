@@ -705,7 +705,8 @@ Parts Ψ ρ {P = P} R N w w* Keep =
   × (∀ {k e l} zs zs* → TR (P N) k e → Rel.Put R N k l → Keep k → Fair Ψ ρ N w w* false (k ⊕ˡ zs) (l ⊕ˡ zs*))
 
 -- A BOUNDARY'S PAIR SEEN AS ANOTHER PART'S, as the stream's rows are:
--- fair to every subscription under one of the stream's shown rows, and
+-- fair to every subscription under one of the stream's shown rows not
+-- under the pair (a connect's burst holds over its own rows), and
 -- to every subscription fair to the stream; ordered against every pair
 -- fair to the stream as a row and its image are.  A join's lane
 -- subscribes under its source's value, so its rows cut the source's
@@ -714,7 +715,7 @@ Parts Ψ ρ {P = P} R N w w* Keep =
 -- subscription fair to the first.
 BdFair : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) → ℕ → Pos → Pos → EmissionSet A → (Pos → Pos) → (Pos → Set) → Pos → Pos → Set₁
 BdFair Ψ ρ N p p* L φ Late z z* =
-    (∀ {y e l ls l* ls*} → L y e → T (shownᵇ e) → ¬ Late y → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φ y ⊕ˡ (l* ∷ ls*)) true z z*)
+    (∀ {y e l ls l* ls*} → L y e → T (shownᵇ e) → ¬ Late y → ¬ z ⊑ y → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φ y ⊕ˡ (l* ∷ ls*)) true z z*)
   × (∀ {b u u*} → Fair Ψ ρ N p p* b u u* → Order b u u* z z*)
   × (∀ {w w*} → Fair Ψ ρ N p p* true w w* → Fair Ψ ρ N w w* true z z*)
 

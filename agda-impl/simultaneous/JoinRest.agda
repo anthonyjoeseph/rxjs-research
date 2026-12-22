@@ -29,6 +29,7 @@ open import denotation.Position using (Pos; Label; ix; sub; last; _⊕_; _≟ᵖ
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (Unpinned; pin; _≺_; _≼_; Ev; out; skip; end; module Joining)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc; ⊑-snoc⁺; ⊑-≼)
+open import denotation.Laws.Count using (⊑?)
 open import denotation.Laws.Truth.Connect.Cuts using (sib-row)
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≺-irrefl; ≺-≼-≺; ≼-split; ticks)
 open import simultaneous.Readings using (instantOf)
@@ -806,17 +807,17 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     -- A pair fair to every lane is fair under each shown row: the source's
     -- end's by `end`, a lane's by the lane.
-    shown-fair : ∀ N {z z*} → (∀ {c l ls h t} → oM N c end → ¬ Late′ N c → Fair Ψ ρ N (c ⊕ˡ (l ∷ ls)) (RO.φ N c ⊕ˡ (h ∷ t)) true z z*)
-               → (∀ {q a y e l ls l* ls*} → oM N q (out a) → LM a (q ⊕ [ ix 1 ]) N y e → (q ⊕ [ ix 1 ]) ≺ y → T (shownᵇ e) → ¬ Late′ N y
+    shown-fair : ∀ N {z z*} → (∀ {c l ls h t} → oM N c end → ¬ Late′ N c → ¬ z ⊑ c → Fair Ψ ρ N (c ⊕ˡ (l ∷ ls)) (RO.φ N c ⊕ˡ (h ∷ t)) true z z*)
+               → (∀ {q a y e l ls l* ls*} → oM N q (out a) → LM a (q ⊕ [ ix 1 ]) N y e → (q ⊕ [ ix 1 ]) ≺ y → T (shownᵇ e) → ¬ Late′ N y → ¬ z ⊑ y
                   → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*)
-               → ∀ {y e l ls l* ls*} → MJ.Jc N y e → T (shownᵇ e) → ¬ Late′ N y → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*
+               → ∀ {y e l ls l* ls*} → MJ.Jc N y e → T (shownᵇ e) → ¬ Late′ N y → ¬ z ⊑ y → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*
     shown-fair N en ln (Joining.val _) ()
     shown-fair N en ln (Joining.step _) ()
     shown-fair N en ln (Joining.opin _) ()
-    shown-fair N en ln {l = l} {ls} {l*} {ls*} (Joining.oend x₀ _) _ nl = end-sub N {l = l} {ls} {l*} {ls*} x₀ nl (λ {h} {t} → en {l = l} {ls = ls} {h = h} {t = t} x₀ nl)
+    shown-fair N en ln {l = l} {ls} {l*} {ls*} (Joining.oend x₀ _) _ nl nz = end-sub N {l = l} {ls} {l*} {ls*} x₀ nl (λ {h} {t} → en {l = l} {ls = ls} {h = h} {t = t} x₀ nl nz)
     shown-fair N en ln (Joining.opass _ _) ()
-    shown-fair N en ln {l = l} {ls} {l*} {ls*} (Joining.lane xo _ (y , ly) _ _) sh nl = ln {l = l} {ls} {l*} {ls*} xo y ly sh nl
-    shown-fair N en ln {l = l} {ls} {l*} {ls*} (Joining.lend xo _ (y , ly) _ _ _) sh nl = ln {l = l} {ls} {l*} {ls*} xo y ly sh nl
+    shown-fair N en ln {l = l} {ls} {l*} {ls*} (Joining.lane xo _ (y , ly) _ _) sh nl nz = ln {l = l} {ls} {l*} {ls*} xo y ly sh nl nz
+    shown-fair N en ln {l = l} {ls} {l*} {ls*} (Joining.lend xo _ (y , ly) _ _ _) sh nl nz = ln {l = l} {ls} {l*} {ls*} xo y ly sh nl nz
     shown-fair N en ln (Joining.lpass _ _ _ _ _ _) ()
     shown-fair N en ln (Joining.hand _ _ _ _ ())
     shown-fair N en ln (Joining.left _ _ _ _ _) ()
@@ -828,20 +829,22 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     jx-outer : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → OX N z z* → JXj N z z*
     jx-outer N {z} {z*} (of , ec , f₁ , f₂ , f₃) =
         ec
-      , (λ {y} {e} {l} {ls} {l*} {ls*} x sh nl → shown-fair N {z} {z*}
-                       (λ {c} {l₀} {ls₀} {h} {t} x₀ nl′ → f₁ {c} {end} {l₀} {ls₀} {h} {t} x₀ tt (λ lt → nl′ (src-late← x₀ lt)))
-                       (λ {q′} {a′} {y′} {e′} {l₀} {ls₀} {l₀*} {ls₀*} xo y₀ ly sh′ nl′ → lane-sub N {l₀} {ls₀} {l₀*} {ls₀*} xo y₀ ly sh′ nl′ (of xo))
-                       {y} {e} {l} {ls} {l*} {ls*} (j→ x) sh nl)
+      , (λ {y} {e} {l} {ls} {l*} {ls*} x sh nl nz → shown-fair N {z} {z*}
+                       (λ {c} {l₀} {ls₀} {h} {t} x₀ nl′ nz′ → f₁ {c} {end} {l₀} {ls₀} {h} {t} x₀ tt (λ lt → nl′ (src-late← x₀ lt)) nz′)
+                       (λ {q′} {a′} {y′} {e′} {l₀} {ls₀} {l₀*} {ls₀*} xo y₀ ly sh′ nl′ nz′ → dec (⊑? z (q′ ⊕ [ ix 1 ]))
+                          (λ u → proj₂ (proj₂ (proj₂ (of xo) u)) {y′} {e′} {l₀} {ls₀} {l₀*} {ls₀*} y₀ ly sh′ nl′ nz′)
+                          (λ nu → lane-sub N {l₀} {ls₀} {l₀*} {ls₀*} xo y₀ ly sh′ nl′ (proj₁ (of xo) nu)))
+                       {y} {e} {l} {ls} {l*} {ls*} (j→ x) sh nl nz)
       , (λ F → f₂ (fair-src N F))
       , (λ F → f₃ (fair-src N F))
 
     jx-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a z z*} → oM N q (out a) → LX N q a z z* → JXj N z z*
     jx-lane N {q} {a} {z} {z*} xo (lo , ec , own , f₃) =
         ec
-      , (λ {y} {e} {l} {ls} {l*} {ls*} x sh nl → shown-fair N {z} {z*}
-                       (λ {c} {l₀} {ls₀} {h} {t} → en {c} {l₀} {ls₀} {h} {t})
+      , (λ {y} {e} {l} {ls} {l*} {ls*} x sh nl nz → shown-fair N {z} {z*}
+                       (λ {c} {l₀} {ls₀} {h} {t} x₀ nl′ _ → en {c} {l₀} {ls₀} {h} {t} x₀ nl′)
                        (λ {q′} {a′} {y′} {e′} {l₀} {ls₀} {l₀*} {ls₀*} → ln {q′} {a′} {y′} {e′} {l₀} {ls₀} {l₀*} {ls₀*})
-                       {y} {e} {l} {ls} {l*} {ls*} (j→ x) sh nl)
+                       {y} {e} {l} {ls} {l*} {ls*} (j→ x) sh nl nz)
       , (λ F → proj₁ lo (fair-lane N xo F))
       , (λ F → f₃ (fair-lane N xo F))
       where
@@ -850,15 +853,15 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           f₃ (proj₁ (below N xo) (l ∷ ls) (h ∷ t) x₀ tt (λ lt → nl (src-late← x₀ lt)) (λ e → end-out (RO.func x₀ (subst (λ w → oM N w (out a)) (sym e) xo))))
         same : ∀ {q′ a′} → oM N q′ (out a′) → q′ ≡ q → a′ ≡ a
         same x refl = out-inj (RO.func x xo)
-        ln : ∀ {q′ a′ y e l ls l* ls*} → oM N q′ (out a′) → LM a′ (q′ ⊕ [ ix 1 ]) N y e → (q′ ⊕ [ ix 1 ]) ≺ y → T (shownᵇ e) → ¬ Late′ N y
+        ln : ∀ {q′ a′ y e l ls l* ls*} → oM N q′ (out a′) → LM a′ (q′ ⊕ [ ix 1 ]) N y e → (q′ ⊕ [ ix 1 ]) ≺ y → T (shownᵇ e) → ¬ Late′ N y → ¬ z ⊑ y
            → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*
-        ln {q′} {a′} {y} {e} {l} {ls} {l*} {ls*} xo′ y′ ly sh nl = dec (q′ ≟ᵖ q) (λ eq → mine eq (same xo′ eq) y′ ly)
+        ln {q′} {a′} {y} {e} {l} {ls} {l*} {ls*} xo′ y′ ly sh nl nz = dec (q′ ≟ᵖ q) (λ eq → mine eq (same xo′ eq) y′ ly)
           (λ ne → lane-sub N {l = l} {ls} {l*} {ls*} xo′ y′ ly sh nl
                     (subst (λ v → Fair Ψ ρ N (q′ ⊕ [ ix 1 ]) v true z z*) (lx-eq N xo′) (f₃ (proj₁ (below N xo) (ix 1 ∷ []) (sub c₁ ∷ LS (st* N q′)) xo′ tt (nlv N xo′) ne))))
           where
             mine : q′ ≡ q → a′ ≡ a → LM a′ (q′ ⊕ [ ix 1 ]) N y e → (q′ ⊕ [ ix 1 ]) ≺ y
                  → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*
-            mine refl refl y″ ly″ = own {l = l} {ls} {l*} {ls*} y″ ly″ sh nl
+            mine refl refl y″ ly″ = own {l = l} {ls} {l*} {ls*} y″ ly″ sh nl nz
 
     j-bcorr-env : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (Pd op N)) (Late′ N)) (φ′ N) (OwnPut (TR (Pd op N)) (Put′ N)) (Rel.Bd R N) (Rel.Bd* R N) (JXj N)
     j-bcorr-env N = HangBy.mg-bcorrX Os Ls Lc al lk J H N (JXj N) (λ {z} {z*} → jx-outer N {z} {z*}) (λ {q} {a} {z} {z*} xo → jx-lane N {q} {a} {z} {z*} xo)

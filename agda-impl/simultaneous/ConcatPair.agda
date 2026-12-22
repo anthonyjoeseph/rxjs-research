@@ -56,7 +56,7 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
   module Pair {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
               (k : ℕ) where
     open MCo.Joiners Os Ls Lc al lk using (oM; oM*; val*; LaneRec; module RO)
-    open CS.Seat Os Ls Lc al lk k using (module CB; module CB*; RCc; RTc; Started; cc-rc-sub; ccSeat; ccJ; ccOrd; cc-done-src; cc-done-lane; cc-o-fair; cc-mark-fair; cc-hand-fair; module CJ)
+    open CS.Seat Os Ls Lc al lk k using (module CB; module CB*; RCc; RTc; Started; cc-rc-sub; ccSeat; ccJ; ccOrd; cc-done-src; cc-done-lane; cc-o-fair; cc-mark-fair; cc-hand-fair; module CJ; BehindUnder)
     open CJ using (op; φ′; Late′; Put′; module MJ; module MJ*)
     open MCo.SeatOrdOf Os Ls Lc al lk ccSeat ccJ using (RS; Under; SFair)
     open MCo.Joiners.Seated.Joiner ccJ using (tr←; tr*←)
@@ -123,6 +123,17 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     lane-jbd* N {g = free}   x₀ y@(i , _ , sb , _) = laneB x₀ (i , _ , proj₁ sb) y (λ ())
     lane-jbd* N {g = held r} x₀ y@(i , _ , sb , _) = laneH x₀ (i , _ , proj₁ sb) y (λ ())
 
+    -- A PAIR OVER A LANE: a connect's burst in the source holds over the
+    -- row a value came on, so over the value's lane, and, at a lane's end,
+    -- over the lanes queued there.  Such a lane lies past the pair on both
+    -- sides, its shown rows' subscriptions fair to the pair; a lane queued
+    -- at its end and not under the pair is fair to it.
+    postulate
+      cc-behind-under : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → G.OPair N z z* → BehindUnder N z z*
+      cc-o-under : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → G.OPair N z z* → ∀ {q a} (xo : oM N q (out a)) → z ⊑ RS N xo → G.LUnder N xo z z*
+      cc-l-under : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ z z*} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → Under N xo′ xo
+                 → G.LPair N xo z z* → z ⊑ RS N xo′ → G.LUnder N xo′ z z*
+
     hold : G.Hold
     hold = record
       { BdL = BdLc ; BdL* = BdLc*
@@ -136,7 +147,9 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       ; held-l* = λ N x₀ y j jr → Cuts.Bounded.gap (jbounded* op) (lane-jbd* N x₀ y) (tr*← j) (⊑-trans jr (Cuts.Bounded.held-under (jbounded* op) (lane-jbd* N x₀ y)))
       ; held-in-l = λ N x₀ y → Cuts.Bounded.held-in (jtree op) (lane-jbd N x₀ y)
       ; held-in-l* = λ N x₀ y → Cuts.Bounded.held-in (jbounded* op) (lane-jbd* N x₀ y)
-      ; o-fair = cc-o-fair ; mark-fair = cc-mark-fair ; hand-fair = cc-hand-fair }
+      ; o-fair = λ N o xo nz → cc-o-fair N (proj₂ (proj₂ (proj₂ (proj₂ o)))) (cc-behind-under N o) xo nz
+      ; o-under = cc-o-under ; l-under = cc-l-under
+      ; mark-fair = cc-mark-fair ; hand-fair = cc-hand-fair }
 
     module GP = G.Pairs hold
 

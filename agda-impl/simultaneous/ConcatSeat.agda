@@ -78,7 +78,7 @@ open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.Instants using (btw)
 open import simultaneous.MergeOrd using (module MergeOrd)
-open import simultaneous.MergeCorr using (skip-out; flip⇔; ⇔-subst)
+open import simultaneous.MergeCorr using (skip-out; flip⇔; ⇔-subst; dec)
 open import simultaneous.MergeParts using (⊕ˡ-++)
 open import simultaneous.JoinRest using (lvl-sub*; down)
 open import simultaneous.JoinHang using (sib-twin)
@@ -1257,20 +1257,29 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     cc-seat-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) {b u u*} → Fair (maps env) ρ N p p* b u u* → SFair N xo b u u*
     cc-seat-fair N xo = chain-seat-fair N xo (cc-chain N xo)
 
-    -- A pair fair to the outer's rows and subscription fair to each lane,
-    -- along its chain: to a value's own as to the value's row, to a
-    -- queued one as to the lane it waited on.
-    chain-o-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → BdFair (maps env) ρ N p sp* (oM N) (RO.φ N) (RO.Late N) z z*
-                 → ∀ {q a} (xo : oM N q (out a)) → Chain N xo → SFair N xo true z z*
-    chain-o-fair N {z} {z*} BF xo (own _ eq) =
-      subst₂ (λ w w* → Fair (maps env) ρ N w w* true z z*) (sym (st-at (RCc N xo) eq)) (sym (proj₂ O*))
-        (proj₁ BF {l = ix 1} {ls = []} {l* = sub c₁} {ls* = proj₁ O*} xo tt (nl-ev (RO.corr N) xo (λ ())))
-      where O* = cc-own* N xo eq
-    chain-o-fair N BF xo (behind _ xo′ ch tc lt hd) = fair-to (behind-ord N xo xo′ tc hd) (chain-o-fair N BF xo′ ch)
+    -- A lane queued at the end of a lane under a pair, itself not under
+    -- it, fair to the pair.
+    BehindUnder : ℕ → Pos → Pos → Set₁
+    BehindUnder N z z* = ∀ {q a q′ a′} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → RTc N xo′ (LaneRec.seat (RCc N xo)) end
+                       → CB.BN.Queued N (LaneRec.seat (RCc N xo)) → z ⊑ RS N xo′ → ¬ z ⊑ RS N xo → SFair N xo true z z*
 
-    cc-o-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → BdFair (maps env) ρ N p sp* (oM N) (RO.φ N) (RO.Late N) z z*
-              → ∀ {q a} (xo : oM N q (out a)) → SFair N xo true z z*
-    cc-o-fair N BF xo = chain-o-fair N BF xo (cc-chain N xo)
+    -- A pair fair to the outer's rows and subscription fair to each lane
+    -- not under it, along its chain: to a value's own as to the value's
+    -- row, to a queued one as to the lane it waited on.
+    chain-o-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → BdFair (maps env) ρ N p sp* (oM N) (RO.φ N) (RO.Late N) z z* → BehindUnder N z z*
+                 → ∀ {q a} (xo : oM N q (out a)) → Chain N xo → ¬ z ⊑ RS N xo → SFair N xo true z z*
+    chain-o-fair N {z} {z*} BF _ {q} xo (own _ eq) nz =
+      subst₂ (λ w w* → Fair (maps env) ρ N w w* true z z*) (sym (st-at (RCc N xo) eq)) (sym (proj₂ O*))
+        (proj₁ BF {l = ix 1} {ls = []} {l* = sub c₁} {ls* = proj₁ O*} xo tt (nl-ev (RO.corr N) xo (λ ()))
+          (λ zq → nz (subst (z ⊑_) (sym (st-at (RCc N xo) eq)) (⊑-trans zq (⊑-⊕ˡ q [ ix 1 ])))))
+      where O* = cc-own* N xo eq
+    chain-o-fair N {z} BF bu xo (behind _ xo′ ch tc lt hd) nz = dec (⊑? z (RS N xo′))
+      (λ u → bu xo xo′ tc hd u nz)
+      (λ nu → fair-to (behind-ord N xo xo′ tc hd) (chain-o-fair N BF bu xo′ ch nu))
+
+    cc-o-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → BdFair (maps env) ρ N p sp* (oM N) (RO.φ N) (RO.Late N) z z* → BehindUnder N z z*
+              → ∀ {q a} (xo : oM N q (out a)) → ¬ z ⊑ RS N xo → SFair N xo true z z*
+    cc-o-fair N BF bu xo = chain-o-fair N BF bu xo (cc-chain N xo)
 
     -- A pair cut before the bounded merge, cut before each lane alike,
     -- along its chain: as before its value's row, or the end it waited

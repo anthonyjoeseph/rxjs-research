@@ -301,7 +301,7 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
     -- A shown body row's subscriptions see a source boundary pair as
     -- another part's.
     c-body-src-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → Mark (Rel.Bd RS N) z → Mark (ct-ann-bd* N) z* → CP.IS.Between N z z* → SrcX N z z*
-                    → ∀ {y e l ls l* ls*} → βc N y e → T (shownᵇ e) → ¬ Rel.Late Rb N y
+                    → ∀ {y e l ls l* ls*} → βc N y e → T (shownᵇ e) → ¬ Rel.Late Rb N y → ¬ z ⊑ y
                     → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (Rel.φ Rb N y ⊕ˡ (l* ∷ ls*)) true z z*
     -- THE CONNECT'S OWN PAIR, which its burst holds, as a boundary pair:
     -- cutting the scope alike, seen from its shown rows' subscriptions,
@@ -314,11 +314,13 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
     c-skip-p : ∀ N ⦃ _ : OkAt Sp N ⦄ {X} (i : X ∈ Γ) {h e} → Rows (lookup (ρ N) i) h e → Unpinned e → ¬ late (maps env i N) h
              → T (not (shownᵇ e)) → h ≺ p → ψ (maps env i N) h ≺ p*
     c-put-p  : ∀ N ⦃ _ : OkAt Sp N ⦄ {X} (i : X ∈ Γ) {h e l} → Rows (lookup (ρ N) i) h e → π (maps env i N) h l → h ≺ p → l ≺ p*
-    -- FALSE where a shown row lies under the connect: a fair pair is off
-    -- its subscription (`Twin`), and the burst's pair is over every row
-    -- the connect makes.  `BdFair` asks it of a held pair all the same.
-    c-rows-p : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Late′ N y
-             → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true p p*
+    -- A ROW NOT UNDER THE CONNECT, its subscriptions twin to the connect's
+    -- pair, and the connect under a row in scope seen fair by them.
+    c-rows-tw : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Late′ N y → ¬ p ⊑ y
+              → Twin p p* (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*))
+    c-rows-sub : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Late′ N y → ¬ p ⊑ y
+               → ∀ {X} (i : X ∈ Γ) {h e′ x ys x* ys*} → Rows (lookup (ρ N) i) h e′ → p ≡ h ⊕ˡ (sub x ∷ ys)
+               → p* ≡ ψ (maps env i N) h ⊕ˡ (sub x* ∷ ys*) → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true x x*
     -- A row in scope not over the pair: its image not over it either.
     c-img-up : ∀ N ⦃ _ : OkAt Sp N ⦄ {X} (i : X ∈ Γ) {h e} → Rows (lookup (ρ N) i) h e → Unpinned e → ¬ late (maps env i N) h
              → ¬ h ⊑ p → ¬ ψ (maps env i N) h ⊑ p*
@@ -538,10 +540,10 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
   no-pin refl ()
 
   -- A shown connect row is a body row, its image the body's.
-  shown-body : ∀ N {z z*} → (∀ {y e l ls l* ls*} → βc N y e → T (shownᵇ e) → ¬ Rel.Late Rb N y → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (Rel.φ Rb N y ⊕ˡ (l* ∷ ls*)) true z z*)
-             → ∀ {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Late′ N y → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*
-  shown-body N {z} {z*} f {y} {e} {l} {ls} {l*} {ls*} x sh nl with row x
-  ... | bodyR eq bx    = subst (λ w → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (w ⊕ˡ (l* ∷ ls*)) true z z*) (sym (ct-φc-body bx)) (f {y} {e} {l} {ls} {l*} {ls*} bx sh (nl-body eq nl))
+  shown-body : ∀ N {z z*} → (∀ {y e l ls l* ls*} → βc N y e → T (shownᵇ e) → ¬ Rel.Late Rb N y → ¬ z ⊑ y → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (Rel.φ Rb N y ⊕ˡ (l* ∷ ls*)) true z z*)
+             → ∀ {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Late′ N y → ¬ z ⊑ y → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*
+  shown-body N {z} {z*} f {y} {e} {l} {ls} {l*} {ls*} x sh nl nz with row x
+  ... | bodyR eq bx    = subst (λ w → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (w ⊕ˡ (l* ∷ ls*)) true z z*) (sym (ct-φc-body bx)) (f {y} {e} {l} {ls} {l*} {ls*} bx sh (nl-body eq nl) nz)
   ... | echoR _ _ _ es = ⊥-elim (no-skip es sh)
   ... | pinR _ _ ep    = ⊥-elim (no-pin ep sh)
 
@@ -549,7 +551,7 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
   βZ : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → BodyX N z z* → ZC N z z*
   βZ N ((ec , b1 , b2 , b3) , _) =
     proj₂ ec
-    , (λ {y} {e} {l} {ls} {l*} {ls*} → shown-body N (λ {y′} {e′} {l′} {ls′} {l*′} {ls*′} bx sh nl → fair-wk {t = λ N′ → hotOf (σ N′)} {ρ = ρ} (b1 {y′} {e′} {l′} {ls′} {l*′} {ls*′} bx sh nl)) {y} {e} {l} {ls} {l*} {ls*})
+    , (λ {y} {e} {l} {ls} {l*} {ls*} → shown-body N (λ {y′} {e′} {l′} {ls′} {l*′} {ls*′} bx sh nl nz → fair-wk {t = λ N′ → hotOf (σ N′)} {ρ = ρ} (b1 {y′} {e′} {l′} {ls′} {l*′} {ls*′} bx sh nl nz)) {y} {e} {l} {ls} {l*} {ls*})
     , (λ F → b2 (fair-up N F))
     , (λ F → fair-wk {t = λ N′ → hotOf (σ N′)} {ρ = ρ} (b3 (fair-up N F)))
 
@@ -562,13 +564,27 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
   c-env-p : ∀ N ⦃ _ : OkAt Sp N ⦄ → EnvCut (maps env) ρ N p p*
   c-env-p N = env-cut (maps env) ρ N (λ {X} i → al {X} i N) (λ {X} i {h} {e} → c-skip-p N {X} i {h} {e}) (λ {X} i {h} {e} {l} → c-put-p N {X} i {h} {e} {l})
 
-  -- WHAT THE CONNECT IS FAIR TO IS FAIR TO IT: twins, the connect linked
-  -- and twin to every row in scope not over it.
-  c-back-p : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → Fair (maps env) ρ N p p* true w w* → Fair (maps env) ρ N w w* true p p*
-  c-back-p N F = fair (twin-sym (fair-ord F)) (proj₁ (lk N))
+  -- A SUBSCRIPTION TWIN TO THE CONNECT SEES IT FAIR: the connect linked
+  -- and twin to every row in scope not over it, where the subscription
+  -- sees fair the lane of a row in scope the connect lies under.
+  fair-p : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → Twin p p* w w*
+         → (∀ {X} (i : X ∈ Γ) {h e x ys x* ys*} → Rows (lookup (ρ N) i) h e → p ≡ h ⊕ˡ (sub x ∷ ys)
+            → p* ≡ ψ (maps env i N) h ⊕ˡ (sub x* ∷ ys*) → Fair (maps env) ρ N w w* true x x*)
+         → Fair (maps env) ρ N w w* true p p*
+  fair-p N tw sb = fair tw (proj₁ (lk N))
     (λ {X} i {h} {e} x un nl nh → lvl-twin (cut (al i N) x un nl) (c-skip-p N i x un nl) nh (c-img-up N i x un nl nh))
     (λ _ {X} i {h} {e} {x} {ys} r eq → c-sub-p N i {h} {e} {x} {ys} r eq)
-    (λ _ {X} i {h} {e} {x} {ys} {x*} {ys*} r eq eq* → c-sub-back N F i {h} {e} {x} {ys} {x*} {ys*} r eq eq*)
+    (λ _ {X} i {h} {e} {x} {ys} {x*} {ys*} r eq eq* → sb i {h} {e} {x} {ys} {x*} {ys*} r eq eq*)
+
+  -- WHAT THE CONNECT IS FAIR TO IS FAIR TO IT.
+  c-back-p : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → Fair (maps env) ρ N p p* true w w* → Fair (maps env) ρ N w w* true p p*
+  c-back-p N F = fair-p N (twin-sym (fair-ord F)) (λ {X} i {h} {e} {x} {ys} {x*} {ys*} r eq eq* → c-sub-back N F i {h} {e} {x} {ys} {x*} {ys*} r eq eq*)
+
+  -- THE CONNECT'S ROWS NOT UNDER IT SEE IT FAIR.
+  c-rows-p : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Late′ N y → ¬ p ⊑ y
+           → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true p p*
+  c-rows-p N {y} {e} {l} {ls} {l*} {ls*} x sh nl np =
+    fair-p N (c-rows-tw N x sh nl np) (λ {X} i {h} {e′} {x′} {ys} {x*} {ys*} r eq eq* → c-rows-sub N {y} {e} {l} {ls} {l*} {ls*} x sh nl np i {h} {e′} {x′} {ys} {x*} {ys*} r eq eq*)
 
   pZ : ∀ N ⦃ _ : OkAt Sp N ⦄ → ZC N p p*
   pZ N = c-env-p N , (λ {y} {e} {l} {ls} {l*} {ls*} → c-rows-p N {y} {e} {l} {ls} {l*} {ls*}) , (λ F → fair-ord F) , c-back-p N
