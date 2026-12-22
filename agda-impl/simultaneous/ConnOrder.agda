@@ -257,6 +257,9 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
     -- THE CONNECT'S OWN PAIR, which its burst holds, as a boundary pair:
     -- cutting the scope alike, seen from its shown rows' subscriptions,
     -- and seeing every pair fair to it.
+    -- DEAD ROUTE: `c-env-p` from the pair's alignment — `Alike` brings a
+    -- skip's image back past the pair only for a shown row, and a
+    -- truncated end's skip images ahead of its position (`Lvl`).
     c-env-p  : ∀ N ⦃ _ : OkAt Sp N ⦄ → EnvCut (maps env) ρ N p p*
     c-rows-p : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Late′ N y
              → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true p p*
@@ -512,9 +515,9 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
       (λ {k} {e} → ct-rows-after {N} {k} {e}) (λ ()))
 
   -- Typed by the table's own name, not the opened copy: the copy's head
-  -- differs, so `conn-order` would compare the two records field by field.
-  conn-rest : Rest (maps env) ρ (Conn.ConnTab.ct-rel n s b ρ uρ ρι ρ* uρ* env p p* a a* Rs Ob)
-  conn-rest = record
+  -- differs, so a caller would compare the two records field by field.
+  conn-order : Rest (maps env) ρ (Conn.ConnTab.ct-rel n s b ρ uρ ρι ρ* uρ* env p p* a a* Rs Ob)
+  conn-order = record
     { linked = c-linked ; cuts = c-cuts ; seen = c-seen ; bcorr-env = c-bcorr-env
     ; apart = c-apart ; put-apart = c-put-apart ; put-past = c-put-past ; twin = c-twin
     ; put-ahead = c-put-ahead ; pin-fair = c-pin-fair ; fair-below = c-fair-below ; fair-apart = c-fair-apart
