@@ -26,9 +26,8 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; FlatOp; flatMap; mergeᶠ; switchᶠ; exhaustᶠ)
-open import denotation.Position using (Pos; Label; ix; sub; last; root; _⊕_; _≟ᵖ_; _<ᵖ_)
-open import denotation.Events using (Timeline; fresh; <ᵖ-part; <ᵖ-ix)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import denotation.Position using (Pos; Label; ix; sub; last; _⊕_; _≟ᵖ_; _<ᵖ_)
+open import denotation.Events using (Timeline; <ᵖ-part; <ᵖ-ix)
 open import simultaneous.InstEmit using (valuesOf)
 open import denotation.EmissionSet using (Ev; Unpinned; pin; out; skip; end; _≺_; _≼_)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊕-cancelˡ; ⊕-assoc; ⊕-identityʳ; InvAt; Lawful; world-after; W; W⁼; InvD; Hots;
@@ -58,7 +57,8 @@ open import simultaneous.TreeBounded using (env-elim; env-in)
 open import simultaneous.TableEnv using (tab-at; den-ex; den; den-ok; admits-at; w-mono; HotD; admits-step; Ren; Maps; RestAt; Out; out; same-bd; Full; Coh; Tab; Tab*; wk; fair-to; fair-ord; Alike; alike; cut; cut-put; EnvR; maps; lw; lw*; Admits; EnvCut; BdFair;
   Aligned; LinkedOn; AlignedAt; alignedAt-r*; Linked; linked-r*; Lvl; Fair; Order; Twin; Parts; shownᵇ; _⊕ˡ_; ⊑-⊕ˡ; ⊑-cmp; ⊕-ˡ;
   apart-ext; ord-ext; ahead-back; flat-ap; img-row; ord-down; ahead-up; Ahead; Placed; PutPast; dbd; FairAll; HangTo; HangFrom; plain-free; elab-free; both-held; hangs→; hangs←)
-open import simultaneous.TableFlat using (module Flat; ≼-ˡ; if-≡; module TabRows; unpin-pin←; in-if)
+open import simultaneous.TableFlat using (module Flat; ≼-ˡ; if-≡; module TabRows; unpin-pin←; in-if; module ElabT)
+open ElabT using (IE; closing; closer; laneˢ; laneSrc)
 open import simultaneous.TableRows using (proper⊆; part-≺; rejoin-inv)
 open import simultaneous.MergeEach using (unpin-end; rejoin-end)
 open import denotation.Laws.BoundedInv using (end-uniq)
@@ -67,8 +67,6 @@ open import simultaneous.MergeParts using (⊕ˡ-++)
 open TabRows using (endAt; endAt-E)
 open import simultaneous.JoinRest using (lvl-sub*; pl-sub*)
 open import simultaneous.MergeCorr using (dec)
-
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; closer; closing; laneˢ; laneSrc)
 
 -- A JOINER ENDS PAST ITS OUTER'S END.
 fm-ended : ∀ op {X Y : Set} (F : X → ES.Den Y) (O : ES.Den X) p {k} → ES.enter (ES.Op.flatMap op F O) p k end → ES.Ended (ES.enter O p) k

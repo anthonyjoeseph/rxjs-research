@@ -14,7 +14,7 @@ open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there) renaming (map to any-map)
 import Data.Maybe as M
 open import Data.Nat using (ℕ; _+_)
-open import Data.Unit using (tt)
+open import Data.Unit using (tt; ⊤)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst; subst₂)
@@ -22,9 +22,9 @@ open import Function using (Equivalence)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Relation.Nullary using (¬_)
 
-open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; flatMap; of)
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; _<ᵖ_; ix; sub; last; inside; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; flatMap; of; connect)
+open import denotation.Position using (Pos; Label; _<ᵖ_; ix; sub; last; inside; _⊕_)
+open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (EmissionSet; Ev; Unpinned; pin; skip; end; _≺_; _≼_; module TakeWhile)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-refl; InvAt)
 open import denotation.Laws.Truth using (past-sub; instant-⊕)
@@ -32,7 +32,6 @@ open import simultaneous.HorizonConn using (Mark; mark)
 open import denotation.Laws.Modulus using (≼-trans; ≺→≼; ≺-ext; ≺-trans; ≼-≺-≺)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf; rows; ends)
-open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; listC-ok; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Same; Rel; off*-mark; nl-ev; Corr; Across; Stable; across-of; module Across; Steady; steady-of)
 open import simultaneous.TableKit using (TR; Got)
@@ -41,28 +40,37 @@ open import simultaneous.HorizonCorr using (module Inter; module Wrap; Own; OwnP
 open import denotation.Up using (up; up-⊕)
 open import simultaneous.TableEnv using (Ren; wk; got-ok; pin-ok; after-ok; pin-after-ok; Tab; Tab*; _⊕ˡ_; ⊑-⊕ˡ; linked-r*; Aligned;
   aligned-r*; LinkedOn; linked-on; RestAt; Out; EnvR; maps; lw; lw*; hot-coh; env-wk;
-  env-wk-eq; EnvEq; Full; Coh; Admits; dbd; tab-func; tab-flat; tab-at; SameBd; sameBd; EnvCut;
+  env-wk-eq; EnvEq; Full; Coh; Admits; DenOf; den-cons; dbd; tab-func; tab-flat; tab-at; SameBd; sameBd; EnvCut;
   BdFair; Fair; FairAll; HangTo; HangFrom; plain-free; elab-free; both-held; hangs→; hangs←;
   twin-sym; dsettles)
-open import simultaneous.TreeBounded using (tree-bounded; flat-bounded; env-elim; env-in)
-open import simultaneous.HorizonTree using (bd; BdEnv; EnvB; module FlatW; bodyρ; bodyU; _∷ᵇ_; Cut)
+open import simultaneous.TreeBounded using (listHot; tree-bounded; flat-bounded; env-elim; env-in)
+open import simultaneous.HorizonTree using (bd; BdEnv; EnvB; module FlatW; bodyρ; bodyU; Cut)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; each; laneˢ; closer; combined; trackers; fed; watch; going; Input)
-
-open import simultaneous.TableFlat using (module Flat; in-if; max-ge; ≼-ˡ; any-≟)
+open import simultaneous.TableFlat using (module Flat; in-if; max-ge; ≼-ˡ; any-≟; module ElabT)
+open ElabT using (IE; AIE; elab; each; laneˢ; closer; combined; trackers; fed; watch; going; Input)
 open import simultaneous.LayerGrow using (corr-grow; conn-in; conn-out; borrow; Borrow; PlacedRow; MarkEv)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (Live)
 open import simultaneous.TableJoin using (module Joiners)
 open import simultaneous.TableCoh using (module Two)
 
--- A tree's hangs read at equal scopes are the same: the equation is
--- checked on the scope, never by unfolding the tree.
-bd-at : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ ρ′ : ℕ → All Tb.Listed Γ} {uρ : ∀ N → UncutEnv (ρ N)} {uρ′ : ∀ N → UncutEnv (ρ′ N)}
-        {β β′ : BdEnv Γ} {q q′ : Pos}
-      → _≡_ {A = Σ (ℕ → All Tb.Listed Γ) λ ρ → (∀ N → UncutEnv (ρ N)) × BdEnv Γ × Pos} (ρ , uρ , β , q) (ρ′ , uρ′ , β′ , q′)
-      → ∀ {N b g} → bd n o ρ uρ β q N b g → bd n o ρ′ uρ′ β′ q′ N b g
-bd-at n o refl x = x
+-- A tree's hangs under a scope whose environment is a `DenOf`.  A table
+-- states its hangs through this, so the environment is a variable
+-- substituted at a use: spelled, `dbd` of a definition is η-expanded, and
+-- two hangs that differ only so are compared by unfolding the whole tree.
+tbd : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Tb.Listed Γ} (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) (q : Pos) → ℕ → Pos → Tag → Set
+tbd n o {ρ} uρ D q = bd n o ρ uρ (dbd D) q
+
+-- A connect's body's hangs are the connect's, the body met at any scope
+-- equal to the one the connect lists it under.  The trees are read off the
+-- connect, never spelled, so they are the connect's own terms.
+close-bd : ∀ {Γ X Y} n {s : Obs Timeline Γ X} {b : Obs Timeline (X ∷ Γ) Y} {o : Obs Timeline Γ Y} → o ≡ connect s b
+         → {ρ : ℕ → All Tb.Listed Γ} (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) (q : Pos) (a : Admits D q)
+         → {ρc : ℕ → All Tb.Listed (X ∷ Γ)} {uρc : ∀ N → UncutEnv (ρc N)} {Dc : DenOf ρc} {qc : Pos}
+         → _≡_ {A = Σ (ℕ → All Tb.Listed (X ∷ Γ)) λ ρ → (∀ N → UncutEnv (ρ N)) × BdEnv (X ∷ Γ) × Pos}
+             (ρc , uρc , dbd Dc , qc) (bodyρ n s uρ q , bodyU n s uρ q , dbd (den-cons (listHot false n s uρ D q a)) , q ⊕ [ ix 0 ])
+         → ∀ {N b′ g} → tbd n b uρc Dc qc N b′ g → tbd n o uρ D q N b′ g
+close-bd n refl uρ D q a refl x = ConnBd.bodyB x
 
 module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
@@ -185,7 +193,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- re-emitting each of its rows; it keeps the boundaries a plain one
     -- partners, moving no row across one.
     cb-bd* : ℕ → Pos → Tag → Set
-    cb-bd* = bd n (inner op) ρ*c uρ*c (dbd Dc) c₂
+    cb-bd* = tbd n (inner op) {ρ*c} uρ*c Dc c₂
 
     cb-bounded* : Cuts.Bounded (λ N → TR (Q′ N)) cb-bd*
     cb-bounded* = tree-bounded false n (inner op) ρ*c uρ*c Dc c₂ ad₂
@@ -216,8 +224,11 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     -- THE SCAN'S TAKE: the watch and the flatMap's own branches, merged,
     -- the take stopping on the `nothing` sent past the branches' ends.
+    fedO : Obs Timeline (IE B ∷ IE B ∷ IE A ∷ ⊤ ∷ Δ) (M.Maybe (Input B))
+    fedO = flatMap (mergeᶠ M.nothing) (fed {⊤ ∷ Δ} {A} {B} (watch Γ (wk (wk (wk (wk ρι)))))) (of (true ∷ false ∷ []))
+
     fedC : ℕ → EmissionSet (M.Maybe (Input B))
-    fedC = Cut n (flatMap (mergeᶠ M.nothing) (fed (watch Γ (wk (wk (wk (wk ρι)))))) (of (true ∷ false ∷ []))) (bodyρ n (core op) uρ*c c₂) (c₂ ⊕ [ ix 0 ])
+    fedC = Cut {IE B ∷ IE B ∷ IE A ∷ ⊤ ∷ Δ} {M.Maybe (Input B)} n fedO (bodyρ n (core op) {ρ*c} uρ*c c₂) (c₂ ⊕ [ ix 0 ])
 
     -- A `nothing` lies before `z`: the scan has stopped there.
     Stopped : ℕ → Pos → Set
@@ -548,7 +559,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- THE CLOSER'S HANGS: the closer wraps the combined run alone, its
     -- rows where they were; it keeps the boundaries a plain one partners.
     cz-bd* : ℕ → Pos → Tag → Set
-    cz-bd* = bd n (body op) ρ*h uρ*h (dbd Dh) c₃
+    cz-bd* = tbd n (body op) {ρ*h} uρ*h Dh c₃
 
     cz-bounded* : Cuts.Bounded (λ N → TR (Q′ N)) cz-bd*
     cz-bounded* = tree-bounded false n (body op) ρ*h uρ*h Dh c₃ ad₃
@@ -557,10 +568,9 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     opaque
       unfolding cl-tab uρ*c clD
 
-      cz-keeps    : ∀ N ⦃ _ : OkAt Sp N ⦄ {b b* g g*} → Rel.Bd R N b g → Rel.Bd* R N b* g* → Btw (Own (TR (P′ N)) (Late′ N)) (Rel.φ R N) b b* → cz-bd* N b* g*
-      cz-keeps N _ bd* _ = ConnBd.bodyB (bd-at n (inner op)
-        {ρ*c} {bodyρ n closer {ρ*h} uρ*h c₃} {uρ*c} {bodyU n closer {ρ*h} uρ*h c₃}
-        {dbd Dc} {bd n closer ρ*h uρ*h (dbd Dh) (c₃ ⊕ [ ix 1 ]) ∷ᵇ dbd Dh} {c₂} {c₃ ⊕ [ ix 0 ]} refl bd*)
+      cz-keeps : ∀ N ⦃ _ : OkAt Sp N ⦄ {b b* g g*} → Rel.Bd R N b g → Rel.Bd* R N b* g* → Btw (Own (TR (P′ N)) (Late′ N)) (Rel.φ R N) b b* → cz-bd* N b* g*
+      cz-keeps N {b* = b*} {g* = g*} _ bd* _ =
+        close-bd n {o = body op} refl {ρ*h} uρ*h Dh c₃ ad₃ {ρ*c} {uρ*c} {Dc} {c₂} refl {N} {b*} {g*} bd*
 
     postulate
       cz-only     : ∀ N ⦃ _ : OkAt Sp N ⦄ {b g} → cz-bd* N b g → Σ Tag λ g₀ → Rel.Bd* R N b g₀ × (g ≡ g₀ ⊎ g ≡ free)
