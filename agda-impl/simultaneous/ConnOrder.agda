@@ -27,7 +27,7 @@ open import Data.Maybe using (Maybe)
 open import Tree using (Obs)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Ev; skip; pin; Unpinned; _≺_; module Connecting)
+open import denotation.EmissionSet using (Ev; out; end; skip; pin; Unpinned; _≺_; module Connecting)
 open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-trans; ≺-irrefl)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-snoc; ⊑-snoc⁺; ⊑-≼)
 import quickcheck.Tabled as Tb
@@ -44,7 +44,7 @@ open import denotation.Up using (up; up-⊕)
 open import simultaneous.TableEnv
   using (Ren; ψ; π; Tab; Linked; Lvl; Placed; shownᵇ; Alike; alike; cut; cut-put; linked-l; linked-r; linked-r*;
   Aligned; AlignedAt; LinkedOn; Rest; RestAt; Out; EnvR; maps; lw; lw*; Admits; EnvCut; BdFair; Fair; Parts; PutPast;
-  Order; Ahead; Twin; relMap; _⊕ˡ_; ⊑-⊕ˡ; Maps; apart-ext; fair; fair-wk; fair-ord; fair-to; ord-down; twin-sym; late; Rows)
+  Order; Ahead; Twin; relMap; _⊕ˡ_; ⊑-⊕ˡ; Maps; apart-ext; fair; fair-wk; fair-ord; fair-to; ord-down; twin-sym; late)
 open import simultaneous.TableHot using (reader*; annZs; module ConnEnv)
 open import simultaneous.JoinRest using (lvl-sub*; lvl-dn*; lvl-wk; pl-sub*; down)
 open import simultaneous.ConnTable using (module Conn; if-t; if-t→; if-t←; if-f→; if-f←)
@@ -77,20 +77,24 @@ fair-off {R = R} Rr N F {k} x zs refl = go x
     put-off : ∀ {e l} → TR _ k e → Rel.Put R N k l → ⊥
     put-off y pt = proj₂ (proj₂ (proj₂ (fair-ord (proj₂ pa zs [] y pt tt)))) (⊑-refl (k ⊕ˡ zs))
 
+    unp-off : ∀ {e} → TR _ k e → Unpinned e → ⊥
+    unp-off y un with Corr.row→ C y un
+    ... | inj₁ (_ , nl)  = proj₁ (proj₂ (proj₂ (fair-ord (proj₁ pa zs [] y un nl tt)))) (⊑-refl (k ⊕ˡ zs))
+    ... | inj₂ (_ , pa′) = put-off y (proj₂ (proj₂ (proj₂ (proj₁ pa′))))
+
     go : ∀ {e} → TR _ k e → ⊥
     go {pin r} y = put-off y (proj₁ (proj₂ (proj₂ (proj₂ (proj₁ (Corr.pin→ C y))))))
     go {out a} y = unp-off y tt
     go {skip}  y = unp-off y tt
     go {end}   y = unp-off y tt
 
-    unp-off : ∀ {e} → TR _ k e → Unpinned e → ⊥
-    unp-off y un with Corr.row→ C y un
-    ... | inj₁ (_ , nl)  = proj₁ (proj₂ (proj₂ (fair-ord (proj₁ pa zs [] y un nl tt)))) (⊑-refl (k ⊕ˡ zs))
-    ... | inj₂ (_ , pa′) = put-off y (proj₂ (proj₂ (proj₂ (proj₁ pa′))))
-
 -- A row seen alike is placed alike at its image.
 lvl-placed : ∀ {b q q* y y*} → Lvl b q q* y y* → Placed q q* y y*
 lvl-placed (to , _ , _ , nq , nq*) = to , nq , nq*
+
+-- `subst` over positions, implicits nameable.
+substᴾ : ∀ {ℓ} {x y : Pos} (P : Pos → Set ℓ) → x ≡ y → P x → P y
+substᴾ P refl p = p
 
 module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
@@ -293,9 +297,9 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
   fair-up : ∀ N ⦃ _ : OkAt Sp N ⦄ {c u u*} → Fair (maps env) ρ N p p* c u u* → Fair (Ψ′ Rs) ρ′ N (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ]) c u u*
   fair-up N {c} {u} {u*} F@(fair o td al rd rf) =
     fair (ord-down {c} {u} {u*} (ix 0 ∷ []) (ix 0 ∷ []) o) td al′
-      (λ { tb (here refl) {h} {e} {x} {ys} r eq → ⊥-elim (off tb r eq)
+      (λ { tb (here refl) {h} {e} {x} {ys} r eq → ⊥-elim (off {h} {e} {x} {ys} tb r eq)
          ; tb (there i) {h} {e} {x} {ys} r eq → rd tb i {h} {e} {x} {ys} r eq })
-      (λ { tb (here refl) {h} {e} {x} {ys} {x*} {ys*} r eq _ → ⊥-elim (off tb r eq)
+      (λ { tb (here refl) {h} {e} {x} {ys} {x*} {ys*} r eq _ → ⊥-elim (off {h} {e} {x} {ys} tb r eq)
          ; tb (there i) {h} {e} {x} {ys} {x*} {ys*} r eq e* → fair-up N (rf tb i {h} {e} {x} {ys} {x*} {ys*} r eq e*) })
     where
       off : ∀ {h e x ys} → T c → Rows (hotOf (σ N)) h e → u ≡ h ⊕ˡ (sub x ∷ ys) → ⊥
@@ -352,22 +356,44 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
   src-fair N G = (λ zs′ zs* x un nl → proj₁ PS (ix 0 ∷ zs′) zs* x un nl tt) , (λ zs′ zs* x pt → proj₂ PS (ix 0 ∷ zs′) zs* x pt tt)
     where PS = RestAt.fair-apart RR N G
 
-  src-rows : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → SrcParts N w w*
-           → ∀ {j e₀} zs′ zs* → σc N j e₀ → Unpinned e₀ → ¬ Rel.Late RS N j
-           → Fair (maps env) ρ N w w* true (j ⊕ [ ix 0 ] ⊕ˡ zs′) (φσ N j ⊕ [ ix 0 ] ⊕ˡ zs*)
-  src-rows N {w} {w*} G {j} zs′ zs* x un nl =
-    subst (Fair (maps env) ρ N w w* true (j ⊕ [ ix 0 ] ⊕ˡ zs′)) (⊕ˡ-++ (Rel.φ RS N j) (zs N j) (ix 0 ∷ zs*))
-      (proj₁ G zs′ (zs N j ++ ix 0 ∷ zs*) x un nl)
+  -- Opaque: unfolded, it runs the source's listing at every consumer.
+  opaque
+    src-rows : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → SrcParts N w w*
+             → ∀ {j e₀} zs′ zs* → σc N j e₀ → Unpinned e₀ → ¬ Rel.Late RS N j
+             → Fair (maps env) ρ N w w* true (j ⊕ [ ix 0 ] ⊕ˡ zs′) (φσ N j ⊕ [ ix 0 ] ⊕ˡ zs*)
+    src-rows N {w} {w*} G {j} zs′ zs* x un nl =
+      subst (Fair (maps env) ρ N w w* true (j ⊕ [ ix 0 ] ⊕ˡ zs′)) (⊕ˡ-++ (Rel.φ RS N j) (zs N j) (ix 0 ∷ zs*))
+        (proj₁ G zs′ (zs N j ++ ix 0 ∷ zs*) x un nl)
+
+  -- A put the hot's map makes, one label down.
+  src-put : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → SrcParts N w w* → ∀ {j e₀ l l′} zs′ zs* → σc N j e₀ → π (srcMap Rs N) j l′ → l ≡ l′ ⊕ [ ix 0 ]
+          → Fair (maps env) ρ N w w* false (j ⊕ [ ix 0 ] ⊕ˡ zs′) (l ⊕ˡ zs*)
+  src-put N G zs′ zs* x (l₀ , (pt , _) , refl) refl = proj₂ G zs′ (sub (reader* p*) ∷ ix 0 ∷ zs*) x pt
+
+  -- At the row's image, the row unpinned and not late.
+  src-img : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → SrcParts N w w* → ∀ {j e₀ l} zs′ zs* → σc N j e₀
+          → l ≡ φ′ N (j ⊕ [ ix 0 ]) → Own (σc N) (Rel.Late RS N) (up (j ⊕ [ ix 0 ]))
+          → Fair (maps env) ρ N w w* false (j ⊕ [ ix 0 ] ⊕ˡ zs′) (l ⊕ˡ zs*)
+  src-img N {w} {w*} G {j} {e₀} {l} zs′ zs* x eq (e′ , x′ , u′ , nl′) =
+    substᴾ {x = φσ N j ⊕ [ ix 0 ]} {y = l} (λ z → Fair (maps env) ρ N w w* false (j ⊕ [ ix 0 ] ⊕ˡ zs′) (z ⊕ˡ zs*)) (sym (trans eq (ct-φc-echo {N} {j} {e₀} x)))
+      (fair-tf {Γ} {maps env} {ρ} {N} {w} {w*} {j ⊕ [ ix 0 ] ⊕ˡ zs′} {φσ N j ⊕ [ ix 0 ] ⊕ˡ zs*} (src-rows N {w} {w*} G {j} {e′} zs′ zs* x₀ u′ nl₀))
+    where
+      x₀ : σc N j e′
+      x₀ = substᴾ {x = up (j ⊕ [ ix 0 ])} {y = j} (λ z → σc N z e′) (up-⊕ j (ix 0)) x′
+
+      nl₀ : ¬ Rel.Late RS N j
+      nl₀ = substᴾ {x = up (j ⊕ [ ix 0 ])} {y = j} (λ z → ¬ Rel.Late RS N z) (up-⊕ j (ix 0)) nl′
 
   src-parts : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → SrcParts N w w*
             → ∀ {j e₀ l} zs′ zs* → σc N j e₀ → Put′ N (j ⊕ [ ix 0 ]) l
             → Fair (maps env) ρ N w w* false (j ⊕ [ ix 0 ] ⊕ˡ zs′) (l ⊕ˡ zs*)
-  src-parts N {w} {w*} G {j} zs′ zs* x pu with if-f→ (echo-false x) pu
-  ... | _ , inj₁ (refl , (_ , x′ , u′ , nl′)) =
-    subst (λ z → Fair (maps env) ρ N w w* false (j ⊕ [ ix 0 ] ⊕ˡ zs′) (z ⊕ˡ zs*)) (sym (ct-φc-echo x))
-      (fair-tf (src-rows N G zs′ zs* (subst (λ z → σc N z _) (up-⊕ j (ix 0)) x′) u′ (subst (λ z → ¬ Rel.Late RS N z) (up-⊕ j (ix 0)) nl′)))
-  ... | _ , inj₂ (l′ , pl , refl) with subst (λ z → π (srcMap Rs N) z l′) (up-⊕ j (ix 0)) pl
-  ...   | l₀ , (pt , _) , refl = proj₂ G zs′ (sub (reader* p*) ∷ ix 0 ∷ zs*) x pt
+  src-parts N {w} {w*} G {j} {e₀} {l} zs′ zs* x pu = arms (proj₂ (if-f→ (echo-false x) pu))
+    where
+      arms : (l ≡ φ′ N (j ⊕ [ ix 0 ]) × Own (σc N) (Rel.Late RS N) (up (j ⊕ [ ix 0 ])))
+             ⊎ (Σ Pos λ l′ → π (srcMap Rs N) (up (j ⊕ [ ix 0 ])) l′ × l ≡ l′ ⊕ [ ix 0 ])
+           → Fair (maps env) ρ N w w* false (j ⊕ [ ix 0 ] ⊕ˡ zs′) (l ⊕ˡ zs*)
+      arms (inj₁ (eq , o))         = src-img N G zs′ zs* x eq o
+      arms (inj₂ (l′ , pl , eq))   = src-put N G zs′ zs* x (subst (λ z → π (srcMap Rs N) z l′) (up-⊕ j (ix 0)) pl) eq
 
   c-put-ahead : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair (maps env) ρ N p p* true u u* → ∀ {k e l} → TR (P N) k e → Put′ N k l → Ahead k l u u*
   c-put-ahead N F x pu with row x
@@ -418,19 +444,24 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
   -- child, as the source's.
   c-pin-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair (maps env) ρ N p p* true u u* → ∀ {k r l p′} → TR (P N) k (pin r) → Put′ N k l → TR (Q N) l (pin p′)
              → u* ≺ p′ → u ≺ r
-  c-pin-fair N F x pu y lt with row x
-  ... | bodyR eq bx with if-t→ eq pu
-  ...   | pt , e₁ , y₁ with ct-func* y (ct-conn*← (Connecting.body y₁))
-  ...     | refl = RestAt.pin-fair RB N (fair-up N F) bx pt y₁ lt
-  c-pin-fair N F x pu y lt | echoR refl sx _ ()
-  c-pin-fair N F x pu y lt | pinR refl sx refl = c-pin-fair-src N F sx x pu y lt
+  c-pin-fair N F x = pin-row F x (row x)
+    where
+      pin-body : ∀ {u u*} → Fair (maps env) ρ N p p* true u u* → ∀ {k r l p′} → βc N k (pin r)
+               → Rel.Put Rb N k l × Σ _ (βc* N l) → TR (Q N) l (pin p′) → u* ≺ p′ → u ≺ r
+      pin-body F′ bx (pt , _ , y₁) y lt =
+        RestAt.pin-fair RB N (fair-up N F′) bx pt (subst (βc* N _) (sym (ct-func* y (ct-conn*← (Connecting.body y₁)))) y₁) lt
+
+      pin-row : ∀ {u u*} → Fair (maps env) ρ N p p* true u u* → ∀ {k r l p′} → TR (P N) k (pin r) → Row N k (pin r)
+              → Put′ N k l → TR (Q N) l (pin p′) → u* ≺ p′ → u ≺ r
+      pin-row F′ _ (bodyR eq bx) pu = pin-body F′ bx (if-t→ eq pu)
+      pin-row F′ _ (echoR _ _ _ ())
+      pin-row F′ x′ (pinR refl sx refl) pu = c-pin-fair-src N F′ sx x′ pu
 
   ----------------------------------------------------------------------
   -- The connect's partners cut alike what its parts' do
 
-  ZC XB : ℕ → Pos → Pos → Set₁
+  ZC : ℕ → Pos → Pos → Set₁
   ZC N z z* = EnvCut (maps env) ρ N z z* × BdFair (maps env) ρ N p p* (TR (P N)) (φ′ N) (Late′ N) z z*
-  XB N z z* = EnvCut (Ψ′ Rs) ρ′ N z z* × BdFair (Ψ′ Rs) ρ′ N (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ]) (βc N) (Rel.φ Rb N) (Rel.Late Rb N) z z*
 
   no-skip : ∀ {e : Ev B} → e ≡ skip → T (shownᵇ e) → ⊥
   no-skip refl ()
@@ -442,55 +473,49 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
   shown-body : ∀ N {z z*} → (∀ {y e l ls l* ls*} → βc N y e → T (shownᵇ e) → ¬ Rel.Late Rb N y → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (Rel.φ Rb N y ⊕ˡ (l* ∷ ls*)) true z z*)
              → ∀ {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Late′ N y → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*
   shown-body N {z} {z*} f {y} {e} {l} {ls} {l*} {ls*} x sh nl with row x
-  ... | bodyR eq bx    = subst (λ w → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (w ⊕ˡ (l* ∷ ls*)) true z z*) (sym (if-t eq)) (f bx sh (nl-body eq nl))
+  ... | bodyR eq bx    = subst (λ w → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (w ⊕ˡ (l* ∷ ls*)) true z z*) (sym (ct-φc-body bx)) (f {y} {e} {l} {ls} {l*} {ls*} bx sh (nl-body eq nl))
   ... | echoR _ _ _ es = ⊥-elim (no-skip es sh)
   ... | pinR _ _ ep    = ⊥-elim (no-pin ep sh)
 
   -- A body pair: the scope's tail, and fair to the connect as to the body.
-  βZ : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → XB N z z* → ZC N z z*
-  βZ N (ec , b1 , b2 , b3) =
+  βZ : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → BodyX N z z* → ZC N z z*
+  βZ N ((ec , b1 , b2 , b3) , _) =
     proj₂ ec
-    , shown-body N (λ bx sh nl → fair-wk {t = λ N′ → hotOf (σ N′)} {ρ = ρ} (b1 bx sh nl))
+    , (λ {y} {e} {l} {ls} {l*} {ls*} → shown-body N (λ {y′} {e′} {l′} {ls′} {l*′} {ls*′} bx sh nl → fair-wk {t = λ N′ → hotOf (σ N′)} {ρ = ρ} (b1 {y′} {e′} {l′} {ls′} {l*′} {ls*′} bx sh nl)) {y} {e} {l} {ls} {l*} {ls*})
     , (λ F → b2 (fair-up N F))
     , (λ F → fair-wk {t = λ N′ → hotOf (σ N′)} {ρ = ρ} (b3 (fair-up N F)))
 
   -- A source pair: fair to the connect as to the source.
   σZ : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → Mark (Rel.Bd RS N) z → Mark (ct-ann-bd* N) z* → CP.IS.Between N z z* → SrcX N z z* → ZC N z z*
   σZ N m m* btw x@(ec , s1 , s2 , s3) =
-    ec , shown-body N (c-body-src-fair N m m* btw x) , (λ F → s2 (to-src F)) , (λ F → s3 (to-src F))
+    ec , (λ {y} {e} {l} {ls} {l*} {ls*} → shown-body N (λ {y′} {e′} {l′} {ls′} {l*′} {ls*′} → c-body-src-fair N m m* btw x {y′} {e′} {l′} {ls′} {l*′} {ls*′}) {y} {e} {l} {ls} {l*} {ls*}) , (λ F → s2 (to-src F)) , (λ F → s3 (to-src F))
 
   pZ : ∀ N ⦃ _ : OkAt Sp N ⦄ → ZC N p p*
-  pZ N = c-env-p N , c-rows-p N , (λ F → fair-ord F) , c-back-p N
+  pZ N = c-env-p N , (λ {y} {e} {l} {ls} {l*} {ls*} → c-rows-p N {y} {e} {l} {ls} {l*} {ls*}) , (λ F → fair-ord F) , c-back-p N
 
   c-bcorr-env : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (P N)) (Late′ N)) (φ′ N) (OwnPut (TR (P N)) (Put′ N)) (ct-bd N) (ct-bd* N) (ZC N)
   c-bcorr-env N = SubX.restrict
     (λ { (e , x , un , nl) → inj₁ (e , ct-conn→ x , un , nl) })
     (λ { ((e , x) , pl) → inj₁ ((e , ct-conn→ x) , pl) })
     (λ bd → bd) (λ bd → bd) (λ bd → bd) (λ bd → bd)
-    (CX.PairX.conn-corrX N (SrcX N) (ct-src-bcorr N) (XB N) (RestAt.bcorr-env RB N) (ZC N)
-      (λ {z} {z*} x → src-cut {N} {z} {z*} (proj₁ x)) (βZ N) (σZ N) (pZ N)
+    (CX.PairX.conn-corrX N (SrcX N) (ct-src-bcorr N) (BodyX N) (ct-body-pins N) (ZC N)
+      (λ {z} {z*} → body-cut {N} {z} {z*}) (βZ N) (σZ N) (pZ N)
       (λ {k} {e} → ct-φc-body {N} {k} {e}) (λ {k} {e} → ct-φc-echo {N} {k} {e}) (λ ())
-      (λ {k} → ct-late-body {N} {k}) (λ {k} → ct-late-echo {N} {k})
-      (λ {k} {e} {l} → ct-put-split {N} {k} {e} {l}) (λ {k} → ct-img {N} {k}) (λ {k} {e} {l} → ct-put-row {N} {k} {e} {l})
+      (λ {k} {e} → ct-late-body {N} {k} {e}) (λ {k} {e} → ct-late-echo {N} {k} {e})
+      (λ {k} {e} {l} → ct-put-split {N} {k} {e} {l}) (λ {k} {z*} → ct-img-off {N} {k} {z*}) (λ {k} → ct-img-after {N} {k})
+      (λ {k} {e} {l} {z*} → ct-put-off {N} {k} {e} {l} {z*})
       (λ {b} {g} {y} {e} → ct-gap-src {N} {b} {g} {y} {e}) (λ {b} {g} {y} {e} → ct-gap-src* {N} {b} {g} {y} {e})
       (λ {b} {q} {y} {e} → ct-held-src {N} {b} {q} {y} {e}) (λ {b} {q} {y} {e} → ct-held-src* {N} {b} {q} {y} {e})
-      (λ {b} {q} {y} {e} → ct-held-body {N} {b} {q} {y} {e}) (λ {b} {q} {y} {e} → ct-held-body* {N} {b} {q} {y} {e})
+      (λ {b} {q} {y} {e} → ct-held-body {N} {b} {q} {y} {e})
       (λ {z} {z*} → ct-body-src {N} {z} {z*}) (λ {z} {z*} → ct-body-src-put {N} {z} {z*}) (λ {z} {z*} → ct-body-src-put← {N} {z} {z*})
-      (λ {b} {b*} {g} {g*} → ct-home→ {N} {b} {b*} {g} {g*}) (λ {b} {b*} {g} {g*} → ct-home← {N} {b} {b*} {g} {g*})
       (λ {c} → ct-end→ {N} {c}) (λ {c*} → ct-end← {N} {c*})
-      (λ {k} {e} → ct-rows-after {N} {k} {e}) (λ {k} {e} → ct-rows-after* {N} {k} {e}) (λ ()))
+      (λ {k} {e} → ct-rows-after {N} {k} {e}) (λ ()))
 
-  conn-rest : Rest (maps env) ρ ct-rel
+  -- Typed by the table's own name, not the opened copy: the copy's head
+  -- differs, so `conn-order` would compare the two records field by field.
+  conn-rest : Rest (maps env) ρ (Conn.ConnTab.ct-rel n s b ρ uρ ρι ρ* uρ* env p p* a a* Rs Ob)
   conn-rest = record
     { linked = c-linked ; cuts = c-cuts ; seen = c-seen ; bcorr-env = c-bcorr-env
     ; apart = c-apart ; put-apart = c-put-apart ; put-past = c-put-past ; twin = c-twin
     ; put-ahead = c-put-ahead ; pin-fair = c-pin-fair ; fair-below = c-fair-below ; fair-apart = c-fair-apart
     ; fair-mark = c-fair-mark }
-
--- THE CONNECT'S ORDER FACTS: its body's and its source's.
-conn-order : ∀ {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
-               (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
-               (env : EnvR ρ ρι ρ*) (p p* : Pos) (a : Admits (lw env) p) (a* : Admits (lw* env) p*)
-           → ∀ {Sp} (Rs : ConnEnv.Src n s ρ uρ ρι ρ* uρ* env p p* a a* Sp) Ob
-           → Aligned (maps env) ρ Sp p p* → LinkedOn (maps env) Sp p p* → Rest (maps env) ρ (Conn.conn-tab n s b ρ uρ ρι ρ* uρ* env p p* a a* Rs Ob)
-conn-order n s b ρ uρ ρι ρ* uρ* env p p* a a* Rs Ob al lk = ConnOrd.conn-rest n s b ρ uρ ρι ρ* uρ* env p p* a a* Rs Ob al lk

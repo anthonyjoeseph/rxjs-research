@@ -352,6 +352,37 @@ conn-gap-bs m ρ uρ D n s b p a {t} hD u′ a′ σrow sgap P {N} {b′} {g} {k
     through : ∀ {z} → Cn.Apart.Through (hev hD N) p (admits-at D a N) σw (k ⊕ [ ix 0 ]) z → ⊥
     through (_ , _ , (_ , σh) , kh , _) = InvAt.under I kx (σrow N σh) plain-ix here kh
 
+-- A BODY ROW AND A SOURCE ROW'S FIRST CHILD LIE APART: the body's world
+-- leads no source position, and a source position leads the body only
+-- through a joined source row, which would lie under another's plain
+-- child.
+conn-apart : ∀ {Γ A B} (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) p (a : Admits D p)
+           {t : ℕ → Tb.Listed A} (hD : HotD D t) (u′ : ∀ N → UncutEnv (t N ∷ ρ N)) (a′ : Admits (den-cons hD) (p ⊕ [ ix 0 ]))
+           (σrow : ∀ N {h e} → hev hD N h e → enter (capprox (3 + N) n s (den D N)) (p ⊕ [ ix 1 ]) h e)
+           → ∀ {N y e k e₀} → Cut n b (λ M → t M ∷ ρ M) (p ⊕ [ ix 0 ]) N y e → Cut n s ρ (p ⊕ [ ix 1 ]) N k e₀
+           → ¬ y ⊑ (k ⊕ [ ix 0 ]) × ¬ (k ⊕ [ ix 0 ]) ⊑ y
+conn-apart ρ uρ D n s b p a {t} hD u′ a′ σrow {N} {y} {e} {k} {e₀} x z =
+  (λ le → Cn.Apart.body-leads (hev hD N) p (admits-at D a N) σw (inW yw) (inW kw₀) le)
+  , (λ le → through (Cn.Apart.source-leads (hev hD N) p (admits-at D a N) σw (inW kw₀) (inW yw) le))
+  where
+    I : InvAt (Hots (den D N)) (p ⊕ [ ix 1 ]) (enter (capprox (3 + N) n s (den D N)) (p ⊕ [ ix 1 ]))
+    I = inv-capprox (3 + N) n s (den D N) (den-ok D N) (p ⊕ [ ix 1 ]) (ok-step p (admits-at D a N))
+
+    σw : ∀ {h e} → hev hD N h e → W (Hots (den D N)) (p ⊕ [ ix 1 ]) h
+    σw z′ = InvAt.world I (σrow N z′)
+
+    yw : W (Hots (den (den-cons hD) N)) (p ⊕ [ ix 0 ]) y
+    yw = InvAt.world (tab-at n b u′ (den-cons hD) a′ N) x
+
+    kx : enter (capprox (3 + N) n s (den D N)) (p ⊕ [ ix 1 ]) k e₀
+    kx = cut-enter n s uρ D (p ⊕ [ ix 1 ]) N z
+
+    kw₀ : W (Hots (den D N)) (p ⊕ [ ix 1 ]) (k ⊕ [ ix 0 ])
+    kw₀ = step (inW (InvAt.world I kx)) plain-ix
+
+    through : ∀ {w} → Cn.Apart.Through (hev hD N) p (admits-at D a N) σw (k ⊕ [ ix 0 ]) w → ⊥
+    through (_ , _ , (_ , σh) , kh , _) = InvAt.under I kx (σrow N σh) plain-ix here kh
+
 -- A CONNECT'S BOUNDARIES ARE PLACED, over the hot `hD` listing its
 -- source's rows: a source boundary of its own lies in the source's
 -- world, a body boundary of its own in the body's, and the body's scope

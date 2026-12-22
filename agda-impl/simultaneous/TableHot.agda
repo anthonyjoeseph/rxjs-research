@@ -38,7 +38,8 @@ open import denotation.Position using (Pos; Label; root; _≟ᵖ_; inside; ix; s
 open import denotation.Events using (Timeline; fresh; <ᵖ-part)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import Data.Bool.Properties using (T-≡)
-open import denotation.EmissionSet using (Ev; out; skip; end; Unpinned; pin; _≺_; _≼_; Rejoin; shown; heard)
+open import denotation.EmissionSet using (Ev; out; skip; end; Unpinned; pin; _≺_; _≼_; Rejoin; shown; heard; enter)
+open import denotation.Laws.Cut using (capprox)
 open import denotation.Laws.Modulus using (≺→≼; ≺-ext; ≺-≼-≺; ≼-≺-≺; ≺-trans; ≺-irrefl; ≼-refl)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-≼; here; ⊑-snoc; ⊕-identityʳ; ⊕-assoc)
 import quickcheck.Tabled as Tb
@@ -56,7 +57,7 @@ open import denotation.Up using (up; up-⊕)
 open import simultaneous.TableEnv
   using (Ren; HotMap; hotMap; π; relMap; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; _⊕ˡ_;
   ⊑-⊕ˡ; Linked; LinkedOn; Lvl; cut; Alike; Aligned; AlignedAt; shownᵇ; Maps; Rest; Out; out;
-  SameBd; same-bd; HotD; hbd; HotR; EnvR; maps; lw; lw*; unended; den; Admits; HotsAll; den-ex;
+  SameBd; same-bd; HotD; hbd; hev; HotR; EnvR; maps; lw; lw*; unended; den; Admits; HotsAll; den-ex;
   den-cons; dbd; tab-func; tab-flat; cut-put; EnvCut; BdFair; Fair; Parts; Order; Ahead; Twin;
   PutPast; Placed; alike; alike-l; alike-r*; inst-ˡ; ord-ext; twin-ext; rel-twin; rel-pre;
   lt-up; RestAt; ord-back; flat-ap; tab-at; admits-ix; ⊕-ˡ; ψ)
@@ -164,6 +165,16 @@ module ConnEnv {Γ A} n (s : Obs Timeline Γ A)
     -- The hot hangs at its source's tree's boundaries.
     hD-bd : hbd hD ≡ bdP n s ρ uρ (dbd (lw env)) (p ⊕ [ ix 1 ])
     hD-bd = refl
+
+    hD*-bd : hbd hD* ≡ bd n (annotate (elab ρι s)) ρ* uρ* (dbd (lw* env)) (p* ⊕ [ ix 1 ])
+    hD*-bd = refl
+
+    -- The hot's rows are its source's.
+    hD-row : ∀ N {h e} → hev hD N h e → enter (capprox (3 + N) n s (den (lw env) N)) (p ⊕ [ ix 1 ]) h e
+    hD-row N = proj₁
+
+    hD*-row : ∀ N {h e} → hev hD* N h e → enter (capprox (3 + N) n (annotate (elab ρι s)) (den (lw* env) N)) (p* ⊕ [ ix 1 ]) h e
+    hD*-row N = proj₁
 
     -- The scope's boundaries: the source's tree's, then the old.
     D′-bd : (λ {X} → dbd D′ {X}) ≡ (λ {X} → (bdP n s ρ uρ (dbd (lw env)) (p ⊕ [ ix 1 ]) ∷ᵇ dbd (lw env)) {X})

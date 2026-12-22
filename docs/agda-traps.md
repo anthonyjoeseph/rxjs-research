@@ -90,6 +90,10 @@ existential-index case: 18 s pinned against 14 GB unpinned.
 A slow check is charged to the definition that TRIGGERS the unfolding, not the large one.
 Cap the heap (`agda +RTS -M4G -RTS`) so it fails fast, and profile
 (`make bg T=check F=… AGDA_PROFILE="--profile=definitions"`) before rewriting anything.
+**Profile the bisection's green prefix first:** a cap below the module's own
+baseline peak (imports, `Miscellaneous`) exhausts on whatever definition comes
+next, and the bisection names an innocent one. Measured: a connect module's
+prefix peaked near 6 GB; capped at 6 GB, a cheap lemma read as the culprit.
 
 ### A `with` normalises its head and pays for its context
 
@@ -145,6 +149,9 @@ g x x′ = out-inj (tab-func n eachS … x x′)            -- an injectivity, n
 h N y = dec (done*? N l) (λ d → …) (λ nd → …)         -- split the join by clause, sums passed on
 ```
 Measured: one module past 10 min at 13 GB → 30 s, no other change.
+Again for a pin case, `with if-t→ eq pu` then `with tab-func … | refl`: past
+20 min at 12 GB → under a second as two local helpers, the `Row` an argument,
+the equation passed to `subst`.
 
 A small helper is not enough when its OWN patterns name the big term:
 ```agda
