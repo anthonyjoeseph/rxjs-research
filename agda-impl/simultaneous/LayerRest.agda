@@ -248,7 +248,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       cb-end-fair   : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → Fair (maps env) ρ N p p* true w w* → ∀ {k e} → TR (Pd op N) k e → End N k
                     → ¬ Rel.Late R N k → ∀ zs zs* → Fair (maps env) ρ N w w* true (k ⊕ˡ zs) (CB.φ′ N k ⊕ˡ zs*)
       -- a boundary pair of the lanes' flatMap's is fair under the scan's end
-      cb-end-bd     : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → X N z z* → ∀ {y e l ls l* ls*} → TR (Pd op N) y e → End N y → ¬ Rel.Late R N y
+      cb-end-bd     : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → X N z z* → ∀ {y e l ls l* ls*} → TR (Pd op N) y e → End N y → ¬ Rel.Late R N y → ¬ z ⊑ y
                     → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (CB.φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*
       -- a pair seen as another part's from every subscription cuts every
       -- hot alike, fair as the scan's rows are
@@ -584,10 +584,10 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     xTo : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → X N z z* → X′ N z z*
     xTo {N} {z} {z*} xr@(ec , (c₁′ , c₂′ , c₃′)) = ec , ((λ {y} {e} {l} {ls} {l*} {ls*} → c₁″ {y} {e} {l} {ls} {l*} {ls*}) , c₂′ , c₃′)
       where
-        c₁″ : ∀ {y e l ls l* ls*} → TR (Pd op N) y e → T (shownᵇ e) → ¬ Rel.Late R N y → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (CB.φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*
-        c₁″ {y} {e} {l} {ls} {l*} {ls*} x sh nl = byEnd N y (λ v → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (v ⊕ˡ (l* ∷ ls*)) true z z*)
-          (λ en → cb-end-bd N xr {y} {e} {l} {ls} {l*} {ls*} x en nl)
-          (λ _ → subst (λ v → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) v true z z*) (⊕ˡ-++ (Rel.φ R N y) rs (l* ∷ ls*)) (c₁′ {y} {e} {l} {ls} {sub (rB 1)} {ix 1 ∷ ix 0 ∷ l* ∷ ls*} x sh nl))
+        c₁″ : ∀ {y e l ls l* ls*} → TR (Pd op N) y e → T (shownᵇ e) → ¬ Rel.Late R N y → ¬ z ⊑ y → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (CB.φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*
+        c₁″ {y} {e} {l} {ls} {l*} {ls*} x sh nl nz = byEnd N y (λ v → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (v ⊕ˡ (l* ∷ ls*)) true z z*)
+          (λ en → cb-end-bd N xr {y} {e} {l} {ls} {l*} {ls*} x en nl nz)
+          (λ _ → subst (λ v → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) v true z z*) (⊕ˡ-++ (Rel.φ R N y) rs (l* ∷ ls*)) (c₁′ {y} {e} {l} {ls} {sub (rB 1)} {ix 1 ∷ ix 0 ∷ l* ∷ ls*} x sh nl nz))
 
     -- THE SCAN'S BOUNDARIES CUT ALIKE: the lanes' flatMap's pairs as they
     -- are, a watched hot's as every subscription sees it.

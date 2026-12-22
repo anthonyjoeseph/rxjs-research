@@ -246,14 +246,14 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         mg-o-under : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → Mark (Rel.Bd (Out.rel Os) N) z → Mark (Rel.Bd* (Out.rel Os) N) z*
                    → Inter.Between (Own (oM N) (Rel.Late (Out.rel Os) N)) (Rel.φ (Out.rel Os) N) (OwnPut (oM N) (Rel.Put (Out.rel Os) N)) (Rel.Bd (Out.rel Os) N) (Rel.Bd* (Out.rel Os) N) z z*
                    → EnvCut (maps env) ρ N z z* → BdFair (maps env) ρ N p sp* (oM N) (Rel.φ (Out.rel Os) N) (Rel.Late (Out.rel Os) N) z z*
-                   → ∀ {q a} → oM N q (out a) → z ⊑ q ⊕ [ ix 1 ] → MUnder N q a z z*
+                   → ∀ {q a} → oM N q (out a) → z ⊑ (q ⊕ [ ix 1 ]) → MUnder N q a z z*
 
       -- An outer boundary's pair fair to every value's lane; a lane's
       -- ordered against every pair fair to the lane, and against the
       -- lane's own value and its image, its elaborated mark under no
       -- image of the lane's own rows.
       OFair : ℕ → Pos → Pos → Set₁
-      OFair N z z* = ∀ {q a} → oM N q (out a) → (¬ z ⊑ q ⊕ [ ix 1 ] → LFair N q true z z*) × (z ⊑ q ⊕ [ ix 1 ] → MUnder N q a z z*)
+      OFair N z z* = ∀ {q a} → oM N q (out a) → (¬ z ⊑ (q ⊕ [ ix 1 ]) → LFair N q true z z*) × (z ⊑ (q ⊕ [ ix 1 ]) → MUnder N q a z z*)
 
       LOrd : ℕ → Pos → A → Pos → Pos → Set₁
       LOrd N q a z z* = (∀ {b u u*} → LFair N q b u u* → Order b u u* z z*) × ((q ≺ z → φo N q ≺ z*) × (φo N q ≺ z* → q ≺ z))
@@ -626,7 +626,7 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         dec (⊑? z (q ⊕ [ ix 1 ])) (λ u → ⊥-elim (≺-absurd {k} {z} lt (≼-≺-≺ {z} {q ⊕ [ ix 1 ]} {k} (⊑-≼ u) ly)))
           (λ nu → go nu (lput-x {N} {RC N xo} {k} {l} (lane-put→ xo y ly pl)))
         where
-          go : ∀ {l} → ¬ z ⊑ q ⊕ [ ix 1 ] → (Σ Pos λ l′ → Rel.Put (Out.rel (LaneRec.lane (RC N xo))) N k l′ × Σ Label λ x → l ≡ l′ ⊕ [ x ]) → l ≺ z*
+          go : ∀ {l} → ¬ z ⊑ (q ⊕ [ ix 1 ]) → (Σ Pos λ l′ → Rel.Put (Out.rel (LaneRec.lane (RC N xo))) N k l′ × Σ Label λ x → l ≡ l′ ⊕ [ x ]) → l ≺ z*
           go nu (l′ , pu , x , refl) =
             let ah = RestAt.put-ahead (Out.rest (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄ (proj₁ (of xo) nu) y pu
             in ord-ext {l′} {z*} (x ∷ []) [] (proj₁ (proj₂ ah)) (Equivalence.to (proj₁ ah) lt)
@@ -676,7 +676,7 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         dec (⊑? z (q ⊕ [ ix 1 ])) (λ u → ⊥-elim (proj₁ (proj₂ (proj₂ (of xo) u)) y ly pl lt))
           (λ nu → go nu (lput-x {N} {RC N xo} {k} {l} (lane-put→ xo y ly pl)) lt)
         where
-          go : ∀ {l} → ¬ z ⊑ q ⊕ [ ix 1 ] → (Σ Pos λ l′ → Rel.Put (Out.rel (LaneRec.lane (RC N xo))) N k l′ × Σ Label λ x → l ≡ l′ ⊕ [ x ]) → l ≺ z* → k ≺ z
+          go : ∀ {l} → ¬ z ⊑ (q ⊕ [ ix 1 ]) → (Σ Pos λ l′ → Rel.Put (Out.rel (LaneRec.lane (RC N xo))) N k l′ × Σ Label λ x → l ≡ l′ ⊕ [ x ]) → l ≺ z* → k ≺ z
           go nu (l′ , pu , x , refl) h =
             Equivalence.from (proj₁ (RestAt.put-ahead (Out.rest (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄ (proj₁ (of xo) nu) y pu))
               (≺-trans {l′} {l′ ⊕ [ x ]} {z*} (≺-ext l′ []) h)
@@ -1174,8 +1174,12 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                 (λ ne → ord-off {true} (proj₁ lo {true} (lane-fair N xo′ xo (λ e → ne (sym e)) ly lq un nlL)) h)
               on : JP.JBd* N b g → ⊥
               on (outerB b₁) =
-                proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (twin-lane N xo ly lq (RestAt.twin (Out.rest (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄
-                  (proj₁ (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (Inter.BCorrX.from (mg-outer-bcorr N) b₁))))))) xo) ly un nlL)))))) h
+                let fb = Inter.BCorrX.from (mg-outer-bcorr N) b₁
+                    ofx = proj₁ (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ fb)))))) xo
+                in dec (⊑? (proj₁ fb) (q ⊕ [ ix 1 ]))
+                     (λ u → ⊑-≼ h (proj₁ (proj₂ ofx u) ly lq un nl))
+                     (λ nu → proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (twin-lane N xo ly lq (RestAt.twin (Out.rest (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄
+                        (proj₁ ofx nu) ly un nlL)))))) h)
               on (laneB x* _ bl _) = lane x* bl
               on (laneH x* _ bl _) = lane x* bl
 

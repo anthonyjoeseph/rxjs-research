@@ -136,11 +136,11 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     -- A lane's pair, as its record hands it over.
     LPair : ∀ N {q a} → oM N q (out a) → Pos → Pos → Set₁
-    LPair N xo z z* = Mark (Rel.Bd* RL N) z*
-                    × Inter.Between (Own (TR T) (Rel.Late RL N)) (Rel.φ RL N) (OwnPut (TR T) (Rel.Put RL N)) (Rel.Bd RL N) (Rel.Bd* RL N) z z*
-                    × EnvCut (maps env) ρ N z z* × BdFair (maps env) ρ N (RS N xo) (laneX (RS* N xo)) (TR T) (Rel.φ RL N) (Rel.Late RL N) z z*
-      where RL = Out.rel (LaneRec.lane (RC N xo))
-            T = LaneRec.tab (RC N xo)
+    LPair N xo z z* = Mark (Rel.Bd* Rₗ N) z*
+                    × Inter.Between (Own (TR Tₗ) (Rel.Late Rₗ N)) (Rel.φ Rₗ N) (OwnPut (TR Tₗ) (Rel.Put Rₗ N)) (Rel.Bd Rₗ N) (Rel.Bd* Rₗ N) z z*
+                    × EnvCut (maps env) ρ N z z* × BdFair (maps env) ρ N (RS N xo) (laneX (RS* N xo)) (TR Tₗ) (Rel.φ Rₗ N) (Rel.Late Rₗ N) z z*
+      where Rₗ = Out.rel (LaneRec.lane (RC N xo))
+            Tₗ = LaneRec.tab (RC N xo)
 
     -- A lane's pair, ordered against every pair fair to the lane, its
     -- elaborated mark under no image of the lane's own rows.
@@ -204,7 +204,6 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       RowFair N xo z z* = ∀ {y e l ls l* ls*} → TR (LaneRec.tab (RC N xo)) y e → T (shownᵇ e) → ¬ Rel.Late (Out.rel (LaneRec.lane (RC N xo))) N y → ¬ z ⊑ y
                         → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (Rel.φ (Out.rel (LaneRec.lane (RC N xo))) N y ⊕ˡ (l* ∷ ls*)) true z z*
 
-      LX : ∀ N {q a} → oM N q (out a) → Pos → Pos → Set₁
       -- A lane queued under the lane's end, under the pair, past it.
       QUnder : ∀ N {q a} → oM N q (out a) → Pos → Pos → Set₁
       QUnder N xo z z* = ∀ {q′ a′} (xo′ : oM N q′ (out a′)) → Under N xo′ xo → z ⊑ RS N xo′ → LUnder N xo′ z z*
@@ -751,8 +750,12 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                   (po-other xo′ m lo)
                 po-on : JP.JBd* N b g → ⊥
                 po-on (outerB b₁) =
-                  proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (twin-lane N xo yt ly (RestAt.twin (Out.rest (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄
-                    (proj₁ (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (Inter.BCorrX.from (outer-bcorr N) b₁))))))) xo) (rt-tab N xo yt) un nlL)))))) h
+                  let fb = Inter.BCorrX.from (outer-bcorr N) b₁
+                      ofx = proj₁ (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ fb)))))) xo
+                  in dec (⊑? (proj₁ fb) (RS N xo))
+                       (λ u → ⊑-≼ h (proj₁ (proj₂ ofx u) yt ly un nl))
+                       (λ nu → proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (twin-lane N xo yt ly (RestAt.twin (Out.rest (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄
+                          (proj₁ ofx nu) (rt-tab N xo yt) un nlL)))))) h)
                 po-on (laneB x* _ bl _) = po-lane x* bl
                 po-on (laneH x* _ bl _) = po-lane x* bl
 

@@ -28,13 +28,15 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 #### THE HELD PAIR OVER ITS ROWS
 
-`c-rows-p` is false for a row under the connect: a fair pair is off its
-subscription, and the burst's held pair is over every row the connect
-makes. `BdFair`'s first clause must not be asked of a held pair over
-the stream's rows, nor `JoinGen`'s `o-fair` of a lane under one.
-Settled by restating that clause and what consumes it.
+`BdFair`'s first clause now skips shown rows under the pair, and a
+joiner's pair over a lane's subscription owes the lane's rows' images,
+puts and shown subscriptions past it (`LUnder`, `MUnder`). Owed: the
+connect's held pair twin to rows off it, and the joiners' under-lane
+facts from the boundary that cut the pair. Untried. Settled by bodies
+from the burst's hold (`Cuts.Bounded.held-under`) and the lanes' `after`.
 
-Members: `c-rows-p`.
+Members: `c-rows-tw`, `c-rows-sub`, `cc-behind-under`, `cc-o-under`, `cc-l-under`,
+`mg-o-under`.
 
 #### THE FLATMAP'S WATCH
 
