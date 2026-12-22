@@ -48,7 +48,7 @@ open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev; off*-mark)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB; PA; module SubX)
 open import simultaneous.TableEnv using (LinkedOn; Ren; Aligned; EnvR; maps; lw; lw*; Admits; dbd; SameBd; Out; wk; _⊕ˡ_; RestAt; Order;
-  twin-sym; ord-ext; ⊑-⊕ˡ; EnvCut; BdFair; Fair; shownᵇ; Twin; fair-ord)
+  twin-sym; ord-ext; ⊑-⊕ˡ; EnvCut; BdFair; Fair; LaneFree; shownᵇ; Twin; fair-ord)
 open import simultaneous.MergeCorr using (dec; skip-out)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.MergeOrd using (module MergeOrd)
@@ -125,7 +125,7 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     LUnder N xo z z* = (∀ {k e} → RT N xo k e → RS N xo ≺ k → Unpinned e → ¬ Late′ N k → z* ≺ φ′ N k)
                      × (∀ {k e l} → RT N xo k e → RS N xo ≺ k → Put′ N k l → z* ≼ l)
                      × (∀ {y e l ls l* ls*} → RT N xo y e → RS N xo ≺ y → T (shownᵇ e) → ¬ Late′ N y → ¬ z ⊑ y
-                        → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*)
+                        → LaneFree ρ N (y ⊕ˡ (l ∷ ls)) z → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*)
 
     -- A source's pair, as its record hands it over: at its marks, cutting
     -- its rows alike, the environment's, fair under its shown rows.
@@ -202,6 +202,7 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       -- A pair fair to whatever lies under a lane's rows.
       RowFair : ∀ N {q a} → oM N q (out a) → Pos → Pos → Set₁
       RowFair N xo z z* = ∀ {y e l ls l* ls*} → TR (LaneRec.tab (RC N xo)) y e → T (shownᵇ e) → ¬ Rel.Late (Out.rel (LaneRec.lane (RC N xo))) N y → ¬ z ⊑ y
+                        → LaneFree ρ N (y ⊕ˡ (l ∷ ls)) z
                         → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (Rel.φ (Out.rel (LaneRec.lane (RC N xo))) N y ⊕ˡ (l* ∷ ls*)) true z z*
 
       -- A lane queued under the lane's end, under the pair, past it.
@@ -210,7 +211,7 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       LX : ∀ N {q a} → oM N q (out a) → Pos → Pos → Set₁
       LX N xo z z* = LOrd N xo z z* × OwnBtw N xo z z* × EnvCut (maps env) ρ N z z* × RowFair N xo z z*
-                   × (∀ {w w*} → SFair N xo true w w* → Fair (maps env) ρ N w w* true z z*) × QUnder N xo z z*
+                   × (∀ {w w*} → SFair N xo true w w* → LaneFree ρ N w z → Fair (maps env) ρ N w w* true z z*) × QUnder N xo z z*
 
       -- A LANE QUEUED UNDER ANOTHER'S END subscribes under the end on both
       -- sides, so a pair fair to what lies under the other's rows is fair

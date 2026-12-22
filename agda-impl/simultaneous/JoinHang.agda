@@ -52,7 +52,7 @@ open import simultaneous.TableKit using (TR; Got; ends) renaming (M to Matches)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB; PA; module SubX)
 open import simultaneous.TableEnv using (LinkedOn; lv-of; Ren; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; Aligned; EnvR; maps;
   lw; lw*; Admits; tab-func; tab-at; admits-row; dbd; SameBd; Out; wk; _⊕ˡ_; RestAt; Order;
-  twin-sym; ord-ext; ⊑-⊕ˡ; EnvCut; BdFair; Fair; shownᵇ; Twin; twin-ext; linked-l; linked-r;
+  twin-sym; ord-ext; ⊑-⊕ˡ; EnvCut; BdFair; Fair; LaneFree; shownᵇ; Twin; twin-ext; linked-l; linked-r;
   linked-r*; lt-up)
 open import Function using (Equivalence; _⇔_; mk⇔)
 open import simultaneous.MergeCorr using (dec; skip-out)
@@ -240,13 +240,17 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       MUnder N q a z z* = (∀ {k e} → LM a (q ⊕ [ ix 1 ]) N k e → (q ⊕ [ ix 1 ]) ≺ k → Unpinned e → ¬ Late′ N k → z* ≺ φ′ N k)
                         × (∀ {k e l} → LM a (q ⊕ [ ix 1 ]) N k e → (q ⊕ [ ix 1 ]) ≺ k → Put′ N k l → z* ≼ l)
                         × (∀ {y e l ls l* ls*} → LM a (q ⊕ [ ix 1 ]) N y e → (q ⊕ [ ix 1 ]) ≺ y → T (shownᵇ e) → ¬ Late′ N y → ¬ z ⊑ y
-                           → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*)
+                           → LaneFree ρ N (y ⊕ˡ (l ∷ ls)) z → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*)
 
       postulate
         mg-o-under : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → Mark (Rel.Bd (Out.rel Os) N) z → Mark (Rel.Bd* (Out.rel Os) N) z*
                    → Inter.Between (Own (oM N) (Rel.Late (Out.rel Os) N)) (Rel.φ (Out.rel Os) N) (OwnPut (oM N) (Rel.Put (Out.rel Os) N)) (Rel.Bd (Out.rel Os) N) (Rel.Bd* (Out.rel Os) N) z z*
                    → EnvCut (maps env) ρ N z z* → BdFair (maps env) ρ N p sp* (oM N) (Rel.φ (Out.rel Os) N) (Rel.Late (Out.rel Os) N) z z*
                    → ∀ {q a} → oM N q (out a) → z ⊑ (q ⊕ [ ix 1 ]) → MUnder N q a z z*
+        -- AN OUTER PAIR UNDER NO LANE OF A READER IN A VALUE'S LANE: the
+        -- source's positions are the source's.
+        mg-o-free : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → Mark (Rel.Bd (Out.rel Os) N) z → Mark (Rel.Bd* (Out.rel Os) N) z*
+                  → ∀ {q a} → oM N q (out a) → ¬ z ⊑ (q ⊕ [ ix 1 ]) → LaneFree ρ N (q ⊕ [ ix 1 ]) z
 
       -- An outer boundary's pair fair to every value's lane; a lane's
       -- ordered against every pair fair to the lane, and against the
@@ -269,8 +273,8 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       LX : ℕ → Pos → A → Pos → Pos → Set₁
       LX N q a z z* = LOrd N q a z z* × EnvCut (maps env) ρ N z z*
                     × (∀ {y e l ls l* ls*} → LM a (q ⊕ [ ix 1 ]) N y e → (q ⊕ [ ix 1 ]) ≺ y → T (shownᵇ e) → ¬ Late′ N y → ¬ z ⊑ y
-                       → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*)
-                    × (∀ {w w*} → LFair N q true w w* → Fair (maps env) ρ N w w* true z z*)
+                       → LaneFree ρ N (y ⊕ˡ (l ∷ ls)) z → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*)
+                    × (∀ {w w*} → LFair N q true w w* → LaneFree ρ N w z → Fair (maps env) ρ N w w* true z z*)
 
       -- A PAIR ORDERING WHAT IS FAIR TO A VALUE'S LANE CUTS THE VALUE AS
       -- ITS IMAGE: the value's guard, under its row and before the lane,
@@ -421,7 +425,7 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
               (λ {q} {a} xo →
                   (λ nz → subst (λ w → Fair (maps env) ρ N (q ⊕ [ ix 1 ]) w true _ _) (lx-eq N xo)
                     (proj₁ (proj₂ x) {l = ix 1} {ls = []} {l* = sub c₁} {ls* = LS (st* N q)} xo tt (nl-ev (Rel.corr RO N) xo (λ ()))
-                      (λ zq → nz (⊑-trans zq (⊑-snoc⁺ q)))))
+                      (λ zq → nz (⊑-trans zq (⊑-snoc⁺ q))) (mg-o-free N mz mz* xo nz)))
                 , mg-o-under N mz mz* btw (proj₁ x) (proj₂ x) xo)
             , x
 
@@ -515,15 +519,15 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             , ec , (λ {y} {e} {l} {ls} {l*} {ls*} → shown {y} {e} {l} {ls} {l*} {ls*}) , proj₂ (proj₂ bf)
             where
               shown : ∀ {y e l ls l* ls*} → LM a (q ⊕ [ ix 1 ]) N y e → (q ⊕ [ ix 1 ]) ≺ y → T (shownᵇ e) → ¬ Late′ N y → ¬ z ⊑ y
-                    → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*
-              shown {y} {e} {l} {ls} {l*} {ls*} y′ ly sh nl nz = go (cons-of (lZs R y) l* ls*)
+                    → LaneFree ρ N (y ⊕ˡ (l ∷ ls)) z → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*
+              shown {y} {e} {l} {ls} {l*} {ls*} y′ ly sh nl nz lf = go (cons-of (lZs R y) l* ls*)
                 where
                   go : (Σ Label λ h → Σ (List Label) λ t → lZs R y ++ (l* ∷ ls*) ≡ h ∷ t)
                      → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*
                   go (h , t , eq) = subst (λ v → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) v true z z*)
                     (trans (cong (Rel.φ RL′ N y ⊕ˡ_) (sym eq))
                       (trans (⊕ˡ-++ (Rel.φ RL′ N y) (lZs R y) (l* ∷ ls*)) (cong (_⊕ˡ (l* ∷ ls*)) (sym (trans (lane-φ xo y′ ly) (lφ-ˡ R y))))))
-                    (proj₁ bf {y} {e} {l} {ls} {h} {t} y′ sh (lane-nl xo y′ ly nl) nz)
+                    (proj₁ bf {y} {e} {l} {ls} {h} {t} y′ sh (lane-nl xo y′ ly nl) nz lf)
 
           tagTo : ∀ {b b* g g*} → Rel.Bd RL′ N b g → Rel.Bd* RL′ N b* g* → IR.TagToX XR g g* → JP.IL.TagToX N q a (val* N q) a (LX N q a) g g*
           tagTo _ _ IR.plain-free          = Inter.plain-free

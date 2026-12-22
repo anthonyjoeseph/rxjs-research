@@ -28,14 +28,30 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 #### THE CONNECT UNDER A READER'S LANE
 
-`Fair` asks of a pair under a hot row's lane that its image lie under
-the row's image, and that the reader's subscription be fair to whatever
-sees the pair (the reader's twin needs it). The connect mints its own
-pair, and nothing in its context relates its path under a reader to the
-elaborated one. Settled by threading that relation from the reader as
-context (an `Alike` field, and the reader's pair fair onward).
+`Fair` now carries each side's lanes: where the subscription lies under a
+hot row's lane, its image under the row's image, and that lane's reader
+fair to the pair (and back, under `LaneFree`). The connect mints its own
+subscriptions — source, body, rows — and nothing in its context relates
+their paths under a reader to the elaborated ones, nor says the body's
+pairs lie under no reader's lane. Settled by threading that relation
+from the reader as context.
 
-Members: `c-sub-p`, `c-sub-back`, `c-rows-sub`.
+Members: `c-sub-p`, `c-lane-fair`, `c-rows-sub`, `c-rows-lane-at`,
+`c-rows-lane-fair`, `c-body-lane-in`, `c-body-lane-free`.
+
+#### A SUBSCRIPTION'S LANES
+
+Each operator that mints a subscription (a lane, a lane row's
+descendants) owes `fair-to` the lanes it lies under and their readers'
+fairness, and each pair it hands on owes `LaneFree` for the lanes it
+subscribes. Untried; the same relation as the group above, at every
+other operator. Settled by an invariant on `RestAt` (subscriptions under
+a reader's lane are the reader's) or by per-operator proofs.
+
+Members: `mg-o-free`, `jr-lane-at`, `jr-lane-fair`, `jr-row-at`,
+`jr-row-fair`, `jr-lane-free`, `jg-row-at`, `jg-row-fair`,
+`jg-under-free`, `cc-sub-lanes`, `cc-own-sub-fair`,
+`cc-queued-sub-fair`, `cc-o-free`.
 
 #### THE HELD PAIR OVER ITS ROWS
 

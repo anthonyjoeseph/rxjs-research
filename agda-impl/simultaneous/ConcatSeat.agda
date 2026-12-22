@@ -61,7 +61,7 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; Same; nl-ev)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.TableEnv using (LinkedOn; tab-at; tab-inv; admits-at; den-ex; den-ok; DenOf; Ren; Tab; Admits; EnvR; lw; lw*; Aligned; maps; Out; Parts; Fair; Twin; Order; ord-down; fair-to; BdFair; fair-ord; AlignedAt; Lvl; cut; _⊕ˡ_; ⊑-⊕ˡ; Linked; lv-of; linked-l; linked-r; linked-l*; linked-r*; twin-ext; twin-sym; inst-ˡ;
+open import simultaneous.TableEnv using (LinkedOn; tab-at; tab-inv; admits-at; den-ex; den-ok; DenOf; Ren; Tab; Admits; EnvR; lw; lw*; Aligned; maps; Out; Parts; Fair; Twin; Order; ord-down; fair-to; fair-dn; BdFair; LaneAt; LaneFair; LaneFree; fair-ord; AlignedAt; Lvl; cut; _⊕ˡ_; ⊑-⊕ˡ; Linked; lv-of; linked-l; linked-r; linked-l*; linked-r*; twin-ext; twin-sym; inst-ˡ;
   ⊑-cmp; rel-pre; under-past; module RestAt)
 open import denotation.Laws.Modulus using (≺-≼-≺; ≼-≺-≺; ≺-ext; ≺-trans; ≼-trans; ticks; ≺-irrefl; ≼-split; ≺-absurd)
 open import denotation.Laws.Count using (⊑?)
@@ -975,7 +975,7 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       where
         PF = chain-fair N xo′ ch
         RF = cc-root-far N xo xo′ tc lt hd
-        FT = fair-to (behind-ord N xo xo′ tc hd)
+        FT = fair-to (behind-ord N xo xo′ tc hd) (λ _ → cc-sub-lanes N xo) (cc-queued-sub-fair N xo xo′ tc hd)
         rowBy : ∀ {k e} zs zs* → TR (S N) k e → Unpinned e → ¬ RO.Late N k → ¬ k ⊑ RS N xo → Dec (k ⊑ RS N xo′)
               → Fair (maps env) ρ N (RS N xo) (laneX (RS* N xo)) true (k ⊕ˡ zs) (RO.φ N k ⊕ˡ zs*)
         rowBy zs zs* x u nl nk (yes kb) = proj₁ RF zs zs* x u nl (kb , nk)
@@ -1220,6 +1220,20 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     cc-seat-img : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → instantOf (φ′ N (LaneRec.seat (RCc N xo) ⊕ [ ix 0 ])) ≡ instantOf (RS* N xo)
     cc-seat-img N xo = chain-seat-img N xo (cc-chain N xo)
 
+    -- THE LANES A LANE'S SUBSCRIPTION LIES UNDER: each under its image;
+    -- its reader seen from a pair fair to the bounded merge, or to the
+    -- lane it queued on, as another part's.  A pair of the outer's not
+    -- over a lane under no lane of a reader in it.
+    postulate
+      cc-sub-lanes : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → LaneAt (maps env) ρ N (RS N xo) (laneX (RS* N xo))
+      cc-own-sub-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → ∀ {u u*} → Fair (maps env) ρ N p p* true u u*
+                       → LaneFair (maps env) ρ N (RS N xo) (laneX (RS* N xo)) u u*
+      cc-queued-sub-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′))
+                          → RTc N xo′ (LaneRec.seat (RCc N xo)) end → CB.BN.Queued N (LaneRec.seat (RCc N xo))
+                          → ∀ {u u*} → Fair (maps env) ρ N (RS N xo′) (laneX (RS* N xo′)) true u u* → LaneFair (maps env) ρ N (RS N xo) (laneX (RS* N xo)) u u*
+      cc-o-free : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → BdFair (maps env) ρ N p sp* (oM N) (RO.φ N) (RO.Late N) z z*
+                → ∀ {q a} (xo : oM N q (out a)) → ¬ z ⊑ RS N xo → LaneFree ρ N (RS N xo) z
+
     postulate
       cc-hand-twin : ∀ N ⦃ _ : OkAt Sp N ⦄ {y y′ e′} → HandAt N y → TR (Pd op N) y′ e′ → Unpinned e′ → ¬ Late′ N y′ → ¬ y′ ≡ y
                    → Twin y (φ′ N y) y′ (φ′ N y′)
@@ -1242,6 +1256,7 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     chain-seat-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → Chain N xo
                     → ∀ {b u u*} → Fair (maps env) ρ N p p* b u u* → SFair N xo b u u*
     chain-seat-fair N {q} xo (own _ eq) = fair-to {Ψ = maps env} {ρ = ρ} {N = N} {p = p} {p* = p*} {q = RS N xo} {q* = laneX (RS* N xo)} own-ord
+      (λ _ → cc-sub-lanes N xo) (cc-own-sub-fair N xo)
       where
         O* = cc-own* N xo eq
         own-ord : ∀ {b u u*} → Fair (maps env) ρ N p p* b u u* → Order b u u* (RS N xo) (laneX (RS* N xo))
@@ -1251,7 +1266,7 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
               (RestAt.twin (Out.rest Os) N
                  (fair-dn {Ψ = maps env} {ρ = ρ} {N = N} {p = p} {p* = p*} [] spZs (λ ()) F)
                  xo tt (nl-ev (RO.corr N) xo (λ ()))))
-    chain-seat-fair N xo (behind _ xo′ ch tc lt hd) F = fair-to (behind-ord N xo xo′ tc hd) (chain-seat-fair N xo′ ch F)
+    chain-seat-fair N xo (behind _ xo′ ch tc lt hd) F = fair-to (behind-ord N xo xo′ tc hd) (λ _ → cc-sub-lanes N xo) (cc-queued-sub-fair N xo xo′ tc hd) (chain-seat-fair N xo′ ch F)
 
     cc-seat-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) {b u u*} → Fair (maps env) ρ N p p* b u u* → SFair N xo b u u*
     cc-seat-fair N xo = chain-seat-fair N xo (cc-chain N xo)
@@ -1270,11 +1285,12 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     chain-o-fair N {z} {z*} BF _ {q} xo (own _ eq) nz =
       subst₂ (λ w w* → Fair (maps env) ρ N w w* true z z*) (sym (st-at (RCc N xo) eq)) (sym (proj₂ O*))
         (proj₁ BF {l = ix 1} {ls = []} {l* = sub c₁} {ls* = proj₁ O*} xo tt (nl-ev (RO.corr N) xo (λ ()))
-          (λ zq → nz (subst (z ⊑_) (sym (st-at (RCc N xo) eq)) (⊑-trans zq (⊑-⊕ˡ q [ ix 1 ])))))
+          (λ zq → nz (subst (z ⊑_) (sym (st-at (RCc N xo) eq)) (⊑-trans zq (⊑-⊕ˡ q [ ix 1 ]))))
+          (subst (λ w → LaneFree ρ N w z) (st-at (RCc N xo) eq) (cc-o-free N BF xo nz)))
       where O* = cc-own* N xo eq
     chain-o-fair N {z} BF bu xo (behind _ xo′ ch tc lt hd) nz = dec (⊑? z (RS N xo′))
       (λ u → bu xo xo′ tc hd u nz)
-      (λ nu → fair-to (behind-ord N xo xo′ tc hd) (chain-o-fair N BF bu xo′ ch nu))
+      (λ nu → fair-to (behind-ord N xo xo′ tc hd) (λ _ → cc-sub-lanes N xo) (cc-queued-sub-fair N xo xo′ tc hd) (chain-o-fair N BF bu xo′ ch nu))
 
     cc-o-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → BdFair (maps env) ρ N p sp* (oM N) (RO.φ N) (RO.Late N) z z* → BehindUnder N z z*
               → ∀ {q a} (xo : oM N q (out a)) → ¬ z ⊑ RS N xo → SFair N xo true z z*
