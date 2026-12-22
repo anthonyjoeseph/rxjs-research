@@ -26,6 +26,16 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
+#### THE HELD PAIR OVER ITS ROWS
+
+`c-rows-p` is false for a row under the connect: a fair pair is off its
+subscription, and the burst's held pair is over every row the connect
+makes. `BdFair`'s first clause must not be asked of a held pair over
+the stream's rows, nor `JoinGen`'s `o-fair` of a lane under one.
+Settled by restating that clause and what consumes it.
+
+Members: `c-rows-p`.
+
 #### THE FLATMAP'S WATCH
 
 The scan watches each hot in scope until its `nothing`, sent past the
@@ -273,15 +283,12 @@ first children (`echo-below`); the connect's own pair as a boundary
 pair — riskiest, an unshown row or a placement before it imaged
 before it (`c-skip-p`, `c-put-p`), which alignment gives only for
 shown rows — then its image off rows in scope and its place under
-one (`c-img-up`, `c-sub-p`, `c-sub-back`). `c-rows-p` is false for a
-row under the connect: `BdFair`'s first clause must not be asked of a
-held pair over the stream's rows, nor `JoinGen`'s `o-fair` of a lane
-under it; body and source
+one (`c-img-up`, `c-sub-p`, `c-sub-back`); body and source
 images apart and ordered (`c-apart-bs`, `c-put-apart`, `c-put-past`);
 a source pin's elaborated pin (`c-pin-fair-src`). Settled by bodies.
 
 Members: `conn-old-cut`, `conn-old-bcorr`, `ct-corr`,
-`c-body-src-fair`, `c-skip-p`, `c-put-p`, `c-img-up`, `c-sub-p`, `c-sub-back`, `c-rows-p`, `echo-below`, `c-apart-bs`, `c-put-apart`, `c-put-past`,
+`c-body-src-fair`, `c-skip-p`, `c-put-p`, `c-img-up`, `c-sub-p`, `c-sub-back`, `echo-below`, `c-apart-bs`, `c-put-apart`, `c-put-past`,
 `c-pin-fair-src`.
 
 #### THE ORDER FACTS
