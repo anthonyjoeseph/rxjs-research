@@ -2,6 +2,7 @@
         wiring wiring-gate wiring-selftest unsafe-check dup-check dup-selftest \
         imports-check imports-fix imports-selftest comments-check comments-selftest \
         roadmap-check roadmap-selftest time-check time-lets time-selftest \
+        conv-report spelled-check spelled-tighten spelled-selftest \
         find find-prose postulates cone notify split \
         ts-check ts-lint ts-format-check ts-gate
 
@@ -63,6 +64,8 @@ help:
 	@echo "  wiring        the wiring report (wiring-gate: the same, exiting 1)"
 	@echo "  imports-fix   delete unused imports and names"
 	@echo "  time-check    every definition the last gate timed within budget:  make time-check TIME_LOG=<agda log>"
+	@echo "  spelled-check   evaluators opaque, unfolded only at home, no new program spelled in a type"
+	@echo "  conv-report   comparisons settled by unfolding, per module:  make conv-report TIME_LOG=<log> [BASE=<log>]"
 	@echo "  split         cut a long module:  make split F=<file> (lists cuts);  make split F=<file> P='Mod Mod.B@120'"
 	@echo "                a nested one, in place:  make split F=<file> SUB='Inner Inner2@300'"
 	@echo "  bg / bg-check / bg-wait   run a long target detached; read its verdict"
@@ -80,6 +83,7 @@ GATE_CHEAP = wiring-selftest wiring-gate \
              roadmap-selftest roadmap-check \
              comments-selftest comments-check \
              time-selftest time-lets \
+             spelled-selftest spelled-check \
              ts-gate
 
 gate-cheap:
@@ -105,9 +109,10 @@ check:
 gate:
 	@$(MAKE) --no-print-directory gate-cheap || { scripts/notify.py "RED (cheap checks)"; exit 1; }
 	@mkdir -p $(dir $(TIME_LOG))
-	@bash -o pipefail -c '$(MAKE) --no-print-directory agda AGDA_PROFILE=--profile=definitions 2>&1 | tee $(TIME_LOG)' \
+	@bash -o pipefail -c '$(MAKE) --no-print-directory agda AGDA_PROFILE="--profile=definitions --profile=conversion" 2>&1 | tee $(TIME_LOG)' \
 	  || { scripts/notify.py "RED (agda)"; exit 1; }
 	@$(MAKE) --no-print-directory time-check || { scripts/notify.py "RED (time-check)"; exit 1; }
+	@$(MAKE) --no-print-directory conv-report
 	@echo "gate: ALL GREEN"
 	@scripts/notify.py "GREEN"
 
@@ -142,8 +147,29 @@ time-selftest:
 	    echo "SELFTEST FAIL: let-bad failed without reporting PATTERN LET"; fail=1; fi; \
 	  $$T lets --src $$S/let-ok > /dev/null \
 	    || { echo "SELFTEST FAIL: a let in a proof module, or in a comment, was rejected"; fail=1; }; \
+	  $$T conv --log $$S/conv.log | grep -q "1,234 comparisons by unfolding in 2 modules" \
+	    || { echo "SELFTEST FAIL: conv miscounted its tables"; fail=1; }; \
 	  if [ $$fail -eq 0 ]; then echo "time-selftest: PASS (over budget and a runtime pattern let fire; a log within budget, a proof-module let and a commented let do not)"; \
 	  else exit 1; fi
+
+# A report, never a verdict: which module's types unfold most, and against
+# BASE, which moved.  docs/time-check.md.
+conv-report:
+	@scripts/check-time.py conv --log $(TIME_LOG) $(if $(BASE),--base $(BASE))
+
+# ─────────────────────────────────────────────────────────────────────────
+# SPELLED-CHECK: an evaluator a type can run.  A guarded one is opaque and
+# unfolded only in its boundary modules; the rest are held to a ratchet.
+# docs/spelled-check.md.
+# ─────────────────────────────────────────────────────────────────────────
+spelled-check:
+	@scripts/check-spelled.py --src $(SRC)
+
+spelled-tighten:
+	@scripts/check-spelled.py --src $(SRC) --tighten
+
+spelled-selftest:
+	@scripts/spelled-selftest/run.sh
 
 # ─────────────────────────────────────────────────────────────────────────
 # THE BUG CACHE: every program that ever made the semantics disagree,

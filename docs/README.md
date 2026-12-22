@@ -30,6 +30,8 @@ evidence behind a rule come here.
 | `comments-check` | [comments-check.md](comments-check.md) | date a source comment, record what happened to a declaration, bury the evidence mid-paragraph, cite a twin that is not there |
 | `time-selftest` | [time-check.md](time-check.md) | ship a time checker that has stopped firing |
 | `time-lets` | [time-check.md](time-check.md) | put a pattern `let` in a module the compiled binaries run |
+| `spelled-selftest` | [spelled-check.md](spelled-check.md) | ship a spelled-program checker that has stopped firing |
+| `spelled-check` | [spelled-check.md](spelled-check.md) | make a guarded evaluator transparent, unfold one outside its boundary, or spell a new program under a transparent one |
 | `ts-gate` | — | land TypeScript that does not typecheck or lint |
 | `agda` | [agda-build.md](agda-build.md) | land anything that does not typecheck from Main, warnings included |
 | `time-check` | [time-check.md](time-check.md) | land a definition over the time budget |
