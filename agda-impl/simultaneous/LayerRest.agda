@@ -25,17 +25,18 @@ open import Function using (case_of_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst; subst₂)
 open import Relation.Nullary using (¬_)
 
-open import Tree using (Obs; FlatOp; flatMap; mergeᶠ; switchᶠ; exhaustᶠ)
-open import denotation.Position using (Pos; Label; ix; sub; last; _⊕_; _≟ᵖ_; _<ᵖ_)
-open import denotation.Events using (Timeline; <ᵖ-part; <ᵖ-ix)
+open import Tree using (Obs; FlatOp; flatMap; mergeᶠ; switchᶠ; exhaustᶠ; of; connected)
+open import denotation.Position using (Pos; Label; ix; sub; last; root; _⊕_; _≟ᵖ_; _<ᵖ_)
+open import denotation.Events using (Timeline; fresh; <ᵖ-part; <ᵖ-ix)
+open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (valuesOf)
 open import denotation.EmissionSet using (Ev; Unpinned; pin; out; skip; end; _≺_; _≼_)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊕-cancelˡ; ⊕-assoc; ⊕-identityʳ; InvAt; Lawful; world-after; W; W⁼; InvD; Hots;
+open import denotation.Laws.Worlds using (Ok; _⊑_; ⊑-trans; ⊕-cancelˡ; ⊕-assoc; ⊕-identityʳ; InvAt; Lawful; world-after; W; W⁼; InvD; Hots;
   ⊕-injˡ; ⊕-injʳ; self; up; plain; plain-ix; anc-lin; anc-trans; world-anc; world-anc⁼; shrink;
   ⊑-inside)
 open import simultaneous.RowUnder using (module Under)
 import denotation.Laws.Worlds as Wd
-open import simultaneous.InvReads using (inv-capproxʳ; lane-r; lsrc-reads)
+open import simultaneous.InvReads using (inv-capproxʳ; lane-r; lsrc-reads; Vars; Reads)
 open import denotation.Laws.Cut using (capprox)
 open import denotation.Laws.Worlds.Leaves using (of-end)
 open import simultaneous.CombSent using (module EachAt)
@@ -57,8 +58,7 @@ open import simultaneous.TreeBounded using (env-elim; env-in)
 open import simultaneous.TableEnv using (tab-at; den-ex; den; den-ok; admits-at; w-mono; HotD; admits-step; Ren; Maps; RestAt; Out; out; same-bd; Full; Coh; Tab; Tab*; wk; fair-to; fair-ord; Alike; alike; cut; cut-put; EnvR; maps; lw; lw*; Admits; EnvCut; BdFair;
   Aligned; LinkedOn; AlignedAt; alignedAt-r*; Linked; linked-r*; Lvl; Fair; Order; Twin; Parts; shownᵇ; _⊕ˡ_; ⊑-⊕ˡ; ⊑-cmp; ⊕-ˡ;
   apart-ext; ord-ext; ahead-back; flat-ap; img-row; ord-down; ahead-up; Ahead; Placed; PutPast; dbd; FairAll; HangTo; HangFrom; plain-free; elab-free; both-held; hangs→; hangs←)
-open import simultaneous.TableFlat using (module Flat; ≼-ˡ; if-≡; module TabRows; unpin-pin←; in-if; module ElabT)
-open ElabT using (IE; closing; closer; laneˢ; laneSrc)
+open import simultaneous.TableFlat using (module Flat; ≼-ˡ; if-≡; module TabRows; unpin-pin←; in-if)
 open import simultaneous.TableRows using (proper⊆; part-≺; rejoin-inv)
 open import simultaneous.MergeEach using (unpin-end; rejoin-end)
 open import denotation.Laws.BoundedInv using (end-uniq)
@@ -68,12 +68,46 @@ open TabRows using (endAt; endAt-E)
 open import simultaneous.JoinRest using (lvl-sub*; pl-sub*)
 open import simultaneous.MergeCorr using (dec)
 
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; closer; closing; laneˢ; laneSrc)
+
 -- A JOINER ENDS PAST ITS OUTER'S END.
 fm-ended : ∀ op {X Y : Set} (F : X → ES.Den Y) (O : ES.Den X) p {k} → ES.enter (ES.Op.flatMap op F O) p k end → ES.Ended (ES.enter O p) k
 fm-ended (mergeᶠ nothing)  F O p x = done-over (mergeᶠ nothing) {F = F} {O = ES.enter O p} (join-end (mergeᶠ nothing) F (ES.enter O p) (proj₁ x))
 fm-ended (mergeᶠ (just m)) F O p x = done-over (mergeᶠ (just m)) {F = F} {O = ES.enter O p} (join-end (mergeᶠ (just m)) F (ES.enter O p) (proj₁ x))
 fm-ended switchᶠ                 F O p x = done-over switchᶠ {F = F} {O = ES.enter O p} (join-end switchᶠ F (ES.enter O p) (proj₁ x))
 fm-ended exhaustᶠ                F O p x = done-over exhaustᶠ {F = F} {O = ES.enter O p} (join-end exhaustᶠ F (ES.enter O p) (proj₁ x))
+
+-- THE JOINER OVER AN `each` OF A HOT, its branches read off the tree: a
+-- branch function spelled at the use meets the tree's own only by
+-- unfolding the denotation, so the branches are never spelled.
+core-under-at : ∀ {Γ X Y Z} (H : Pos → Set) (c₁ es : Pos) (ok : Ok H c₁) (no-c₁ : W⁼ H c₁ es → ⊥) K n
+                {o : Obs Timeline Γ Z} {op : FlatOp} {g : Y → Obs Timeline Γ Z} {i : X ∈ Γ} (gv : X → List Y)
+              → o ≡ flatMap op g (flatMap (mergeᶠ nothing) (λ x → of (gv x)) (connected i))
+              → (ρ : ES.DenEnv Γ) (t : ES.EmissionSet X) → lookup ρ i ≡ ES.hot t
+              → {H′ : Pos → Set} → Lawful t → t es end → (c₁ ⊕ [ last ]) ≺ es → InvD H (ES.hot t)
+              → (∀ {h} → H′ h → H h) → (∀ {h} → H′ h → ¬ es ⊑ h)
+              → (U : Vars Γ) → (∀ a → Reads n U (g a)) → (∀ {W} (j : W ∈ Γ) → U j → InvD H′ (lookup ρ j))
+              → ∀ {l e} → ES.enter (capprox K n o ρ) c₁ l e → es ⊑ l → l ≡ es ⊕ [ sub c₁ ]
+core-under-at H c₁ es ok no-c₁ K n {op = op} {g = g} gv refl ρ t eq L te lp It i₁ i₂ U rg ux {l} {e} x le =
+  Under.CoreUnder.core-under H c₁ es ok no-c₁ t gv (λ a → capprox K n (g a) ρ) L te lp It i₁ i₂
+    (λ a → inv-capproxʳ K n (g a) ρ U (rg a) ux) op
+    (subst (λ d → ES.enter (ES.Op.flatMap op (λ a → capprox K n (g a) ρ) (ES.Op.flatMap (mergeᶠ nothing) (λ x → ES.Op.of (gv x)) d)) c₁ l e) eq x) le
+
+-- A JOINER OVER AN `each` OF A HOT ENDS PAST THE HOT'S END, its
+-- branches read off the tree as `core-under-at`'s are.
+each-ended-at : ∀ {Γ X Y Z} c₁ K n {o : Obs Timeline Γ Z} {op : FlatOp} {g : Y → Obs Timeline Γ Z} {i : X ∈ Γ} (gv : X → List Y)
+              → o ≡ flatMap op g (flatMap (mergeᶠ nothing) (λ x → of (gv x)) (connected i))
+              → (ρ : ES.DenEnv Γ) (t : ES.EmissionSet X) → lookup ρ i ≡ ES.hot t
+              → ∀ {k} → ES.enter (capprox K n o ρ) c₁ k end → ES.Ended (ES.enter (ES.hot t) c₁) k
+each-ended-at c₁ K n {op = op} {g = g} gv refl ρ t eq {k} x = proj₁ E₁ , proj₁ (proj₂ E₁) , ≼-trans {proj₁ E₁} {proj₁ E₀} {k} (proj₂ (proj₂ E₁)) (proj₂ (proj₂ E₀))
+  where
+    O : ES.Den _
+    O = ES.Op.flatMap (mergeᶠ nothing) (λ x → ES.Op.of (gv x)) (ES.hot t)
+    E₀ : ES.Ended (ES.enter O c₁) k
+    E₀ = fm-ended op (λ a → capprox K n (g a) ρ) O c₁
+           (subst (λ d → ES.enter (ES.Op.flatMap op (λ a → capprox K n (g a) ρ) (ES.Op.flatMap (mergeᶠ nothing) (λ x → ES.Op.of (gv x)) d)) c₁ k end) eq x)
+    E₁ : ES.Ended (ES.enter (ES.hot t) c₁) (proj₁ E₀)
+    E₁ = fm-ended (mergeᶠ nothing) (λ x → ES.Op.of (gv x)) (ES.hot t) c₁ (proj₁ (proj₂ E₀))
 
 -- AN `each` OVER A LAWFUL HOT ENDS WHERE ITS READING OF THE HOT DOES:
 -- a lane's end lies before the reading's.
@@ -389,14 +423,13 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     -- only hots the share's subscription admits, none under its rows.
     cb-row-under : ∀ N {l e es} → TR (CoreQ N) l e → (es , end) ∈ Tb.rows (sh-tab N) → es ⊑ l → l ≡ es ⊕ [ sub c₁ ]
     cb-row-under N {es = es} y ms h =
-      Under.CoreUnder.core-under (Hots (den Dc N)) c₁ es (admits-at Dc ad₁ N) (sh-apart N ms)
-        (HotD.hev shD N) valuesOf (λ a → capprox (3 + N) n (laneˢ (λ k c → laneSrc ρι⁴ (f a) k c)) (den Dc N))
+      core-under-at (Hots (den Dc N)) c₁ es (admits-at Dc ad₁ N) (sh-apart N ms) (3 + N) n {o = core op} valuesOf refl
+        (den Dc N) (HotD.hev shD N) refl
         {H′ = Hots (den (lw* env) N)} (HotD.hlaw shD N) (sh-hev N ms) (sh-past N (ix 0 ∷ ix 1 ∷ last ∷ []) ms)
         (proj₁ (den-ok Dc N (there (here refl)))) (λ hh → inj₂ (inj₂ (inj₂ hh)))
         (λ hh le → proj₂ (proj₁ ad₄) (N , inj₂ hh) (shrink (w-mono (λ x → N , x) (sh-w N ms))) (⊑-inside le))
-        (λ a → inv-capproxʳ (3 + N) n (laneˢ (λ k c → laneSrc ρι⁴ (f a) k c)) (den Dc N) Ux
-                 (lane-r {n} {U = Ux} (λ k c → laneSrc ρι⁴ (f a) k c) (λ k c → lsrc-reads n ρι⁴ (f a) Ux (λ _ → tt) k c)) (ux N))
-        op (tr-in (3 + N) n (core op) {ρ*c N} (den-ex Dc N) (uρ*c N) c₁ y) h
+        Ux (λ a → lane-r {n} {U = Ux} (λ k c → laneSrc ρι⁴ (f a) k c) (λ k c → lsrc-reads n ρι⁴ (f a) Ux (λ _ → tt) k c)) (ux N)
+        (tr-in (3 + N) n (core op) {ρ*c N} (den-ex Dc N) (uρ*c N) c₁ y) h
 
     -- A rejoined end of the shared hot read before its rows is its end
     -- one `sub` down.
@@ -415,11 +448,13 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     cb-share-end-read N {k} x en nl {es} ms with Corr.row→ (Rel.corr R N) (endAt-E (Pd op N) en) tt
     ... | inj₂ (() , _)
     ... | inj₁ ((e′ , yφ , mφ) , _)
-      with fm-ended op _ _ c₁ (tr-in (3 + N) n (core op) {ρ*c N} (den-ex Dc N) (uρ*c N) c₁ (subst (TR (CoreQ N) (Rel.φ R N k)) (proj₁ mφ tt) yφ))
-    ...   | (c₀ , x₀ , c₀φ) with fm-ended (mergeᶠ nothing) (λ a → ES.Op.of (valuesOf a)) (ES.hot (HotD.hev shD N)) c₁ x₀
-    ...   | (c₀′ , t₀ , c₀′c₀) with sh-read N (sh-past N (ix 0 ∷ ix 1 ∷ [])) t₀
-    ...   | (h , mh , refl) with sh-end-uniq N mh ms
-    ...   | refl = ≼-trans {h ⊕ [ sub c₁ ]} {c₀} {Rel.φ R N k} c₀′c₀ c₀φ
+      = fin (each-ended-at c₁ (3 + N) n {o = core op} valuesOf refl (den Dc N) (HotD.hev shD N) refl
+             (tr-in (3 + N) n (core op) {ρ*c N} (den-ex Dc N) (uρ*c N) c₁ (subst (TR (CoreQ N) (Rel.φ R N k)) (proj₁ mφ tt) yφ)))
+      where
+        fin : ES.Ended (ES.enter (ES.hot (HotD.hev shD N)) c₁) (Rel.φ R N k) → (es ⊕ [ sub c₁ ]) ≼ Rel.φ R N k
+        fin (c₀′ , t₀ , c₀′φ) with sh-read N (sh-past N (ix 0 ∷ ix 1 ∷ [])) t₀
+        ... | (h , mh , refl) with sh-end-uniq N mh ms
+        ... | refl = c₀′φ
 
     -- A put of the lanes' flatMap's past its end lies off the outer's
     -- end: one under it is the flatMap's reading of the end, which lies at

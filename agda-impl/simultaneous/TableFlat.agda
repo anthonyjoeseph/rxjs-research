@@ -70,10 +70,7 @@ open import simultaneous.ElabUndone using (elab-undone)
 open import simultaneous.LaneEndSched using (laneXt; laneL; laneX; readerR; tr-in; module Share)
 open import simultaneous.LaneEnd using (corr-end; module Lane)
 
--- The elaboration, applied once and named: a consumer opens this one, so
--- its names are this module's own and meet its trees' without unfolding.
-module ElabT = Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone
-open ElabT using (IE; elab; each; laneˢ; laneSrc; srcLane; closer; combined; watch)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; each; laneˢ; laneSrc; srcLane; closer; combined; watch)
 
 -- Two conditionals alike branch for branch.
 if-≡ : ∀ {X : Set} {b b′ : Bool} {x y x′ y′ : X} → b ≡ b′ → (b ≡ true → x ≡ x′) → (b ≡ false → y ≡ y′)
