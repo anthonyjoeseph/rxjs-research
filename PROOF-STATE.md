@@ -139,8 +139,7 @@ image (`ct-src-img`), which the body's placements need; then the
 annotated source's pair and the cross-part leaves. Settled by bodies,
 or a late source row placed off its image.
 
-Members: `ct-src-img`, `ct-src-hot`, `ct-src-bcorr`, `ct-φc-body`,
-`ct-φc-echo`, `ct-late-body`, `ct-late-echo`, `ct-put-split`, `ct-img`,
+Members: `ct-src-img`, `ct-src-hot`, `ct-src-bcorr`, `ct-late-body`, `ct-late-echo`, `ct-put-split`, `ct-img`,
 `ct-put-row`, `ct-gap-sb`, `ct-gap-bs`, `ct-gap-sb*`, `ct-gap-bs*`, `ct-gap-src`, `ct-gap-src*`, `ct-held-src`, `ct-held-src*`,
 `ct-held-body`, `ct-held-body*`, `ct-body-src`, `ct-body-src-put`, `ct-home→`,
 `ct-home←`, `ct-end→`, `ct-end←`, `ct-rows-after`, `ct-rows-after*`.
@@ -276,12 +275,18 @@ Members: `rd-corr`, `rd-linked`, `rd-seen`, `rd-cuts-end`, `rd-end-src*`.
 
 #### THE CONNECT
 
-The connect's record is written: body rows along the body's map, source
-rows one label down at their annotated image. Untried: its field leaves,
-an old hot's reader cutting the new alike, rows and partners
-(`conn-old-cut`, `conn-old-bcorr`). Settled by bodies.
+The connect's order facts are its body's, or its source's one label
+down, a pair fair to the connect fair to both. Open: a body row
+seeing a source boundary pair (`c-body-src-fair`) and the source's
+first children (`echo-below`); the connect's own pair as a boundary
+pair (`c-env-p`, `c-rows-p`, `c-back-p`); body and source
+images apart and ordered (`c-apart-bs`, `c-put-apart`, `c-put-past`);
+a source pin's elaborated pin (`c-pin-fair-src`); body and source rows
+apart (`ct-apart-bs`). Settled by bodies.
 
-Members: `conn-old-cut`, `conn-old-bcorr`, `conn-order`, `ct-corr`, `ct-in-bk`, `ct-after-φ`.
+Members: `conn-old-cut`, `conn-old-bcorr`, `ct-corr`, `ct-in-bk`, `ct-after-φ`,
+`c-body-src-fair`, `c-env-p`, `c-rows-p`, `c-back-p`, `echo-below`, `c-apart-bs`, `c-put-apart`, `c-put-past`,
+`c-pin-fair-src`, `ct-apart-bs`, `ct-apart-bs*`.
 
 #### THE ORDER FACTS
 
