@@ -69,7 +69,7 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
   -- A JOINER'S CORRESPONDENCE, ASSEMBLED over its seating, given where
   -- its end is decided as its image's.
-  module SeatOrdBy {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
+  module SeatOrdBy {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                    (Sg : Joiners.Seating Os Ls Lc al lk) (J : Joiners.Seated.Joiner Os Ls Lc al lk Sg)
                    (SO : SeatOrdOf.SeatOrd Os Ls Lc al lk Sg J) where
     open Joiners Os Ls Lc al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
@@ -544,13 +544,13 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         ; shown← = shown←′ N ; place = place′ N ; mono = mono′ N ; inst = inst′ N ; home = home′ N }
 
   -- THE PLAIN MERGE'S PARTS AND CORRESPONDENCE.
-  module OrdBy {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
+  module OrdBy {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                (J : Joiners.Joiner Os Ls Lc al lk) where
     open PartsBy Os Ls Lc al lk J public
     open SeatOrdBy Os Ls Lc al lk (Joiners.mergeSeat Os Ls Lc al lk) J mergeOrd public
 
   -- THE PLAIN MERGE'S.
-  module OverOrd {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) where
+  module OverOrd {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     open PartsOrd Os Ls Lc al lk public
     open OrdBy Os Ls Lc al lk (Joiners.mergeJ Os Ls Lc al lk) public
     open Fields done-src done-lane public

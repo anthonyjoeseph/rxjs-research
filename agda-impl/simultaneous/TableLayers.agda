@@ -40,7 +40,7 @@ open import simultaneous.Horizon using (Tag; free; held; hold; module Cuts; modu
 open import simultaneous.HorizonCorr using (module Inter; module Wrap; Own; OwnPut; Btw; PB; PA)
 open import denotation.Up using (up; up-⊕)
 open import simultaneous.TableEnv using (Ren; wk; got-ok; pin-ok; after-ok; pin-after-ok; Tab; Tab*; _⊕ˡ_; ⊑-⊕ˡ; linked-r*; Aligned;
-  aligned-r*; LinkedOn; linked-on; RestAt; Out; EnvR; maps; lw; lw*; hot-coh; env-wk;
+  aligned-r*; LinkedOn; linked-on; ns-[]; RestAt; Out; EnvR; maps; lw; lw*; hot-coh; env-wk;
   env-wk-eq; EnvEq; Full; Coh; Admits; DenOf; den-cons; dbd; tab-func; tab-flat; tab-at; SameBd; sameBd; EnvCut;
   BdFair; Fair; FairAll; HangTo; HangFrom; plain-free; elab-free; both-held; hangs→; hangs←;
   twin-sym; dsettles)
@@ -109,13 +109,13 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   opaque
     unfolding core-rel
 
-    core-order : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) → RestAt (maps env) ρ p p* (core-rel op Os Ls Lc al lk)
+    core-order : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) → RestAt (maps env) ρ p p* (core-rel op Os Ls Lc al lk)
     core-order op = flat-order op
 
-    core-pin : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) → SameBd (Rel.Bd (core-rel op Os Ls Lc al lk)) (jbd op)
+    core-pin : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) → SameBd (Rel.Bd (core-rel op Os Ls Lc al lk)) (jbd op)
     core-pin op = flat-core-pin op
 
-    core-rel-≡ : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) → core-rel op Os Ls Lc al lk ≡ flat-core op Os Ls Lc al lk
+    core-rel-≡ : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) → core-rel op Os Ls Lc al lk ≡ flat-core op Os Ls Lc al lk
     core-rel-≡ op Os Ls Lc al lk = refl
 
   ----------------------------------------------------------------------
@@ -123,7 +123,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- lane branch and re-emitted by `each` as it is, the scan's other emits
   -- all marks; the flatMap's end at the `nothing` the scan's concat sends
   -- past the last of its three branches' ends.
-  module CombTab {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) where
+  module CombTab {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     R : Rel Sp (Pd op) (λ N → listC (3 + N) n (core op) (ρ*c N) c₁) p c₁
     R = core-rel op Os Ls Lc al lk
 
@@ -515,7 +515,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- THE CLOSER: the combined run is the closer's connect's body, its rows
   -- shown as they are; the closer, that connect's source, shows only
   -- pins and skips.
-  module CloseTab {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) where
+  module CloseTab {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     R : Rel Sp (Pd op) (λ N → listC (3 + N) n (inner op) (ρ*c N) c₂) p c₂
     R = CombTab.rel′ op Os Ls Lc al lk
 
@@ -623,7 +623,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     unfolding core-rel
 
     -- The layers pass the scan's boundaries through: the flatMap's tree's.
-    flat-hangs : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
+    flat-hangs : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                → Cuts.Bounded (λ N → TR (P op N)) (Rel.Bd (CloseTab.rel′ op Os Ls Lc al lk))
     flat-hangs (mergeᶠ M.nothing)  Os Ls Lc al lk = tree-bounded true n (flatMap (mergeᶠ M.nothing) f s) ρ uρ (lw env) p ad
     flat-hangs (mergeᶠ (M.just k)) Os Ls Lc al lk = tree-bounded true n (flatMap (mergeᶠ (M.just k)) f s) ρ uρ (lw env) p ad
@@ -635,7 +635,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- as they are; the trigger's are pins, the shared run's are shown one
   -- label down, so the source's pins return, the layers inside lacking
   -- them.
-  module ShareTab {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) where
+  module ShareTab {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     R : Rel Sp (Pd op) (λ N → listC (3 + N) n (body op) (ρ*h N) c₃) p c₃
     R = CloseTab.rel′ op Os Ls Lc al lk
 
@@ -745,7 +745,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 module FlatRel {Γ A B} n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (Fs : Full n s) (Ff : ∀ a → Full n (f a)) (Ffc : ∀ a → Coh n (f a) (Ff a))
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
-  (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) {Sp} (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) where
+  (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) {Sp} (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
   module F = Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
   module G = Layers n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
@@ -754,7 +754,7 @@ module FlatRel {Γ A B} n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs T
 
   Os : F.Src Sp
   Os = Fs ρ uρ (wk ρι) F.ρ*s F.uρ*s (env-wk env F.ttD) p F.sp* ad F.adS
-         (aligned-r* {Ψ = maps env} {ρ = ρ} al path) (linked-on {Ψ = maps env} {y = p} {y* = p*} (λ l → linked-r* l path) lk)
+         (aligned-r* {Ψ = maps env} {ρ = ρ} al path) (linked-on {Ψ = maps env} {y = p} {y* = p*} [] path ns-[] (λ l → linked-r* l path) lk)
 
   Ls : F.Lanes
   Ls a t₁ t₂ t₃ t₄ u h₄ h₃ h₂ h₁ = Ff a ρ uρ F.ρι⁴ (λ N → t₁ N ∷ t₂ N ∷ t₃ N ∷ t₄ N ∷ ρ* N) u (env-wk (env-wk (env-wk (env-wk env h₄) h₃) h₂) h₁)
@@ -779,12 +779,12 @@ src-coh : ∀ {Γ A B} n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Ti
           (Fs : Full n s) (Ff : ∀ a → Full n (f a)) (Ffc : ∀ a → Coh n (f a) (Ff a)) → Coh n s Fs
         → ∀ (ρ : ℕ → All Tb.Listed Γ) uρ {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) uρ* (E E′ : EnvR ρ ρι ρ*) → EnvEq E E′
         → ∀ p p* (a : Admits (lw E) p) (a′ : Admits (lw E′) p) (a* : Admits (lw* E) p*) (a*′ : Admits (lw* E′) p*)
-            {Sp Sp′} (al : Aligned (maps E) ρ Sp p p*) (al′ : Aligned (maps E′) ρ Sp′ p p*) (lk : LinkedOn (maps E) Sp p p*) (lk′ : LinkedOn (maps E′) Sp′ p p*) N y
+            {Sp Sp′} (al : Aligned (maps E) ρ Sp p p*) (al′ : Aligned (maps E′) ρ Sp′ p p*) (lk : LinkedOn (maps E) ρ Sp p p*) (lk′ : LinkedOn (maps E′) ρ Sp′ p p*) N y
         → Same (Out.rel (FlatRel.Os n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E p p* a a* al lk)) (Out.rel (FlatRel.Os n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′)) N y
 src-coh n op f s Fs Ff Ffc cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ =
   cs ρ uρ (wk ρι) X.F.ρ*s X.F.uρ*s (env-wk E X.F.ttD) (env-wk E′ X′.F.ttD) (env-wk-eq {E = E} {E′ = E′} X.F.ttD X′.F.ttD ee) p X.F.sp* a a′
      X.F.adS X′.F.adS
-     (aligned-r* {Ψ = maps E} {ρ = ρ} al X.path) (aligned-r* {Ψ = maps E′} {ρ = ρ} al′ X.path) (linked-on {Ψ = maps E} {y = p} {y* = p*} (λ l → linked-r* l X.path) lk) (linked-on {Ψ = maps E′} {y = p} {y* = p*} (λ l → linked-r* l X.path) lk′)
+     (aligned-r* {Ψ = maps E} {ρ = ρ} al X.path) (aligned-r* {Ψ = maps E′} {ρ = ρ} al′ X.path) (linked-on {Ψ = maps E} {y = p} {y* = p*} [] X.path ns-[] (λ l → linked-r* l X.path) lk) (linked-on {Ψ = maps E′} {y = p} {y* = p*} [] X.path ns-[] (λ l → linked-r* l X.path) lk′)
   where
     module X  = FlatRel n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E  p p* a  a*  al  lk
     module X′ = FlatRel n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′
@@ -796,7 +796,7 @@ core-coh : ∀ {Γ A B} n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs T
            (Fs : Full n s) (Ff : ∀ a → Full n (f a)) (Ffc : ∀ a → Coh n (f a) (Ff a)) → Coh n s Fs
          → ∀ (ρ : ℕ → All Tb.Listed Γ) uρ {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) uρ* (E E′ : EnvR ρ ρι ρ*) → EnvEq E E′
          → ∀ p p* (a : Admits (lw E) p) (a′ : Admits (lw E′) p) (a* : Admits (lw* E) p*) (a*′ : Admits (lw* E′) p*)
-             {Sp Sp′} (al : Aligned (maps E) ρ Sp p p*) (al′ : Aligned (maps E′) ρ Sp′ p p*) (lk : LinkedOn (maps E) Sp p p*) (lk′ : LinkedOn (maps E′) Sp′ p p*) N y
+             {Sp Sp′} (al : Aligned (maps E) ρ Sp p p*) (al′ : Aligned (maps E′) ρ Sp′ p p*) (lk : LinkedOn (maps E) ρ Sp p p*) (lk′ : LinkedOn (maps E′) ρ Sp′ p p*) N y
          → Same (FlatRel.Rc n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E p p* a a* al lk) (FlatRel.Rc n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′) N y
 core-coh n op f s Fs Ff Ffc cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y =
   subst₂ (λ R R′ → Same R R′ N y) (sym (X.G.core-rel-≡ op X.Os X.Ls X.Lc al lk)) (sym (X′.G.core-rel-≡ op X′.Os X′.Ls X′.Lc al′ lk′))

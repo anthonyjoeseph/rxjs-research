@@ -187,7 +187,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   -- flatMap under its own, so every fact about a row but the end carries
   -- down that path; the end's image is the scan's own end, past the last
   -- of its branches' ends.
-  module CombRest {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) where
+  module CombRest {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     module CB = CombTab op Os Ls Lc al lk
     R = CB.R
     Rs = CB.Rs
@@ -659,7 +659,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
           alike (λ {k} {e} x u nl → byEnd N k (Lvl (shownᵇ e) q q* k) (λ en → cb-end-seen N al′ ct qp x en nl)
                     (λ _ → lvl-sub* (cut A x u nl) (qφ {N} {q*} {k} {e} (proj₁ ct qp) x u nl) rs))
                 (λ {k} {e} {l} x pp → seenPut N al′ ct qp x pp)
-                (λ x eq → ⊥-elim (before-lane {p = p} qp (Rel.after R′ x) eq))
+                (λ {k} {_} {v} {ys} x eq → ⊥-elim (before-lane {p = p} {k = k} {v = v} {ys = ys} qp (Rel.after R′ x) eq))
       ; bcorr-env = bcorrX
       ; apart = λ N {k} {k′} x x′ u u′ nl nl′ ne →
           byEnd N k (λ v → ¬ v ⊑ CB.φ′ N k′) (λ en → proj₁ (cb-end-apart N x en x′ u′ nl nl′ ne))
@@ -743,7 +743,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   -- THE CLOSER (`CloseRest`) keeps the combined run's map, puts and late
   -- rows; only its elaborated table and hangs differ, the combined run's
   -- rows where they were, its hangs those a plain one partners.
-  module CloseRest {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) where
+  module CloseRest {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     module CZ = CloseTab op Os Ls Lc al lk
     R = CZ.R
     Rs = Layer.rest (CombRest.layer op Os Ls Lc al lk)
@@ -805,7 +805,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   -- THE SHARE (`ShareRest`) shows the closer's rows where they are and
   -- returns the source's pins, put one label under the source's puts; a
   -- row's facts are the closer's, a source pin's the source's.
-  module ShareRest {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) where
+  module ShareRest {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     module SH = ShareTab op Os Ls Lc al lk
     R = SH.R
     Rs = Layer.rest (CloseRest.layer op Os Ls Lc al lk)
@@ -891,7 +891,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       ; cuts = λ N x sh → RestAt.cuts Rs N (pd-keep {op} {N} x (sh-un sh)) sh
       ; seen = λ N {q} {q*} al′ ct qp → let A = RestAt.seen Rs N al′ ct qp in
           alike (λ x u nl → cut A (pd-keep {op} {N} x u) u (nl-pd {N} x u nl)) (λ x pp → seenPut N al′ ct qp x pp)
-                (λ x eq → ⊥-elim (before-lane {p = p} qp (Rel.after R′ x) eq))
+                (λ {k} {_} {v} {ys} x eq → ⊥-elim (before-lane {p = p} {k = k} {v = v} {ys = ys} qp (Rel.after R′ x) eq))
       ; bcorr-env = SH.sr-bcorr-env
       ; apart = λ N x x′ u u′ nl nl′ ne → RestAt.apart Rs N (pd-keep {op} {N} x u) (pd-keep {op} {N} x′ u′) u u′ (nl-pd {N} x u nl) (nl-pd {N} x′ u′ nl′) ne
       ; put-apart = λ N x pt x′ u′ nl′ lt → putApart N x pt x′ u′ nl′ lt
@@ -950,7 +950,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   ----------------------------------------------------------------------
   -- THE FLATMAP'S LAYER: the lanes' flatMap's order facts carried out
   -- through the combined scan, the closer and the share.
-  flatmap-layer : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
+  flatmap-layer : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                 → Layer (maps env) ρ Sp (P op) (Tab* n ρι (flatMap op f s) ρ* p*) p p* p*
   flatmap-layer op Os Ls Lc al lk =
     ShareRest.layer op Os Ls Lc al lk

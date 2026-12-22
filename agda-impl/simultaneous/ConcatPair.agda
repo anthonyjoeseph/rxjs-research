@@ -31,7 +31,7 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Stable)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.TableEnv using (LinkedOn; Ren; Aligned; EnvR; maps; lw; lw*; Admits; dbd; SameBd; Out; lv-of)
+open import simultaneous.TableEnv using (LaneFree; LinkedOn; Ren; Aligned; EnvR; maps; lw; lw*; Admits; dbd; SameBd; Out; lv-of)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.MergeOrd using (module MergeOrd)
 open import simultaneous.LaneBd using (module LaneBd)
@@ -53,7 +53,7 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
   module JGH = JoinGenHang n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
   module LBo = LaneBd n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
-  module Pair {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
+  module Pair {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
               (k : ℕ) where
     open MCo.Joiners Os Ls Lc al lk using (oM; oM*; val*; LaneRec; module RO)
     open CS.Seat Os Ls Lc al lk k using (module CB; module CB*; RCc; RTc; Started; cc-rc-sub; ccSeat; ccJ; ccOrd; cc-done-src; cc-done-lane; cc-o-fair; cc-mark-fair; cc-hand-fair; module CJ; BehindUnder)
@@ -133,6 +133,8 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       cc-o-under : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → G.OPair N z z* → ∀ {q a} (xo : oM N q (out a)) → z ⊑ RS N xo → G.LUnder N xo z z*
       cc-l-under : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ z z*} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → Under N xo′ xo
                  → G.LPair N xo z z* → z ⊑ RS N xo′ → G.LUnder N xo′ z z*
+      cc-l-free : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ z z*} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → Under N xo′ xo
+                → G.LPair N xo z z* → ¬ z ⊑ RS N xo′ → LaneFree ρ N (RS N xo′) z
 
     hold : G.Hold
     hold = record
@@ -148,7 +150,7 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       ; held-in-l = λ N x₀ y → Cuts.Bounded.held-in (jtree op) (lane-jbd N x₀ y)
       ; held-in-l* = λ N x₀ y → Cuts.Bounded.held-in (jbounded* op) (lane-jbd* N x₀ y)
       ; o-fair = λ N o xo nz → cc-o-fair N (proj₂ (proj₂ (proj₂ (proj₂ o)))) (cc-behind-under N o) xo nz
-      ; o-under = cc-o-under ; l-under = cc-l-under
+      ; o-under = cc-o-under ; l-under = cc-l-under ; l-free = cc-l-free
       ; mark-fair = cc-mark-fair ; hand-fair = cc-hand-fair }
 
     module GP = G.Pairs hold

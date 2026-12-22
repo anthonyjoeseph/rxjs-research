@@ -62,7 +62,7 @@ open import denotation.Up using (up)
 open import simultaneous.TableEnv
   using (Ren; ψ; π; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; Linked; Lvl; pl-sub;
   shownᵇ; Alike; alike; cut; cut-put; alike-l; alike-r; linked-l; linked-r; Maps; Aligned;
-  aligned-⊕; alignedAt-⊕; AlignedAt; LinkedOn; linked-on; HotsLive; Rest; RestAt; Out; out; SameBd; sameBd; same-bd; HotR; EnvR; envR; EnvEq; CohAt; maps; lw; lw*;
+  aligned-⊕; alignedAt-⊕; AlignedAt; LinkedOn; linked-on; ns-ix; HotsLive; Rest; RestAt; Out; out; SameBd; sameBd; same-bd; HotR; EnvR; envR; EnvEq; CohAt; maps; lw; lw*;
   hot; hot-coh; EnvCut; Full; Coh; Admits; DenOf; dbd; admits-step; admits-wk; tab-func;
   tab-flat; BdFair; Fair; fair-wk; Parts; _⊕ˡ_; Twin; FairAll; HangTo; HangFrom)
 open import simultaneous.TableMap using (map-tab)
@@ -76,6 +76,7 @@ open import simultaneous.LayerRest using (flat-rel; flat-coh)
 open import simultaneous.TableFlat using (if-≡)
 open import simultaneous.TableHot using (reader*; annZs; module ConnEnv; conn-hot; conn-hot-coh)
 open import simultaneous.ConnTable using (module Conn; lk-tail; if-case)
+open import simultaneous.ConnFair using (module ConnFair)
 open import simultaneous.ConnOrder using (module ConnOrd)
 open import simultaneous.JoinRest using (lvl-sub*)
 open import simultaneous.InstEmit using (instEmit; value)
@@ -91,11 +92,11 @@ postulate
   -- imaged at the alike step of the elaborated subscription; so each row
   -- inherits its subscription's link and its cuts of the hots in scope.
   cold-order : ∀ {Γ A} (m : From A 0) n {Δ} {ρ : ℕ → All Tb.Listed Γ} (ρ* : ℕ → All Tb.Listed Δ) uρ* (D* : DenOf ρ*) (Ψ : Maps Γ) p p* (a* : Admits D* p*) {H} (ok : Ok H p)
-            → ∀ {Sp} → Aligned Ψ ρ Sp p p* → LinkedOn Ψ Sp p p* → Rest Ψ ρ (cold-tab m n ρ* uρ* D* p p* a* ok {Sp})
+            → ∀ {Sp} → Aligned Ψ ρ Sp p p* → LinkedOn Ψ ρ Sp p p* → Rest Ψ ρ (cold-tab m n ρ* uρ* D* p p* a* ok {Sp})
   of-order   : ∀ {Γ A} (xs : List A) v vals (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) p p*
-            → ∀ {Sp} → Aligned Ψ ρ Sp p p* → LinkedOn Ψ Sp p p* → Rest Ψ ρ (of-tab xs v vals p p* {Sp})
+            → ∀ {Sp} → Aligned Ψ ρ Sp p p* → LinkedOn Ψ ρ Sp p p* → Rest Ψ ρ (of-tab xs v vals p p* {Sp})
   spin-order : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) p p*
-            → ∀ {Sp} → Aligned Ψ ρ Sp p p* → LinkedOn Ψ Sp p p* → Rest Ψ ρ (spin-tab {A} p p* {Sp})
+            → ∀ {Sp} → Aligned Ψ ρ Sp p p* → LinkedOn Ψ ρ Sp p p* → Rest Ψ ρ (spin-tab {A} p p* {Sp})
 
   -- A ONE-TO-ONE FORMER'S ROWS: map's and take's rows are the child's
   -- rows at the child's positions, along the child's map; scan's are the
@@ -113,7 +114,7 @@ postulate
   -- body, and cuts it alike: the body's subscription is in the defer's
   -- instant, past it, and under neither of the pair.
   defer-order : ∀ {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} p p* {P Q Sp} (R : Rel {A} Sp P Q (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ]))
-             → Rest Ψ ρ R → Aligned Ψ ρ Sp p p* → LinkedOn Ψ Sp p p* → Rest Ψ ρ (defer-tab p p* R)
+             → Rest Ψ ρ R → Aligned Ψ ρ Sp p p* → LinkedOn Ψ ρ Sp p p* → Rest Ψ ρ (defer-tab p p* R)
 
 ------------------------------------------------------------------------
 -- Boundaries moved along their parts' pins
@@ -142,7 +143,7 @@ cbd-map {p = p} {σ} {β} sσ sβ = sameBd (go (SameBd.to sσ) (SameBd.to sβ)) 
 -- body's, in the scope the source's hot extends.
 module ConnRel {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) (Fs : Full n s) (Fb : Full n b)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
-  (env : EnvR ρ ρι ρ*) (p p* : Pos) (a : Admits (lw env) p) (a* : Admits (lw* env) p*) {Sp} (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) where
+  (env : EnvR ρ ρι ρ*) (p p* : Pos) (a : Admits (lw env) p) (a* : Admits (lw* env) p*) {Sp} (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
   module CE = ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
   module C  = Conn n s b ρ uρ ρι ρ* uρ* env p p* a a*
 
@@ -151,15 +152,15 @@ module ConnRel {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
   alS : Aligned (maps env) ρ Sp (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
   alS i N = alike-r (alike-r (alike-l (al i N) (ix 1) (λ _ _ ())) (ix 1)) (ix 1)
 
-  lkS : LinkedOn (maps env) Sp (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
-  lkS = linked-on {Ψ = maps env} {y = p} {y* = p*} (λ l → linked-r (linked-r (linked-l l (ix 1)) (ix 1)) (ix 1)) lk
+  lkS : LinkedOn (maps env) ρ Sp (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
+  lkS = linked-on {Ψ = maps env} {y = p} {y* = p*} (ix 1 ∷ []) (ix 1 ∷ ix 1 ∷ []) ns-ix (λ l → linked-r (linked-r (linked-l l (ix 1)) (ix 1)) (ix 1)) lk
 
   Rs : CE.Src Sp
   Rs = Fs ρ uρ ρι ρ* uρ* env (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
          (admits-step (lw env) a) (admits-step (lw* env) (admits-step (lw* env) a*)) alS lkS
 
-  lkB : LinkedOn (CE.Ψ′ Rs) Sp (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ])
-  lkB = C.lk′ Rs lk
+  lkB : LinkedOn (CE.Ψ′ Rs) CE.ρ′ Sp (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ])
+  lkB = ConnFair.body-lk n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk
 
   Ob : Out n b CE.ρ′ CE.uρ′ (ext ρι) CE.ρ*′ CE.uρ*′ (CE.Ψ′ Rs) Sp CE.D′ CE.D*′ (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ])
   Ob = Fb CE.ρ′ CE.uρ′ (ext ρι) CE.ρ*′ CE.uρ*′ (C.env′ Rs) (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ])
@@ -186,7 +187,7 @@ module ConnCoh {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (E E′ : EnvR ρ ρι ρ*) (ee : EnvEq E E′) (p p* : Pos)
   (a : Admits (lw E) p) (a′ : Admits (lw E′) p) (a* : Admits (lw* E) p*) (a*′ : Admits (lw* E′) p*)
-  {Sp Sp′} (al : Aligned (maps E) ρ Sp p p*) (al′ : Aligned (maps E′) ρ Sp′ p p*) (lk : LinkedOn (maps E) Sp p p*) (lk′ : LinkedOn (maps E′) Sp′ p p*) where
+  {Sp Sp′} (al : Aligned (maps E) ρ Sp p p*) (al′ : Aligned (maps E′) ρ Sp′ p p*) (lk : LinkedOn (maps E) ρ Sp p p*) (lk′ : LinkedOn (maps E′) ρ Sp′ p p*) where
 
   sφ : ∀ N y → Same (Out.rel (ConnRel.Rs n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk)) (Out.rel (ConnRel.Rs n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′)) N y
   sφ = cs ρ uρ ρι ρ* uρ* E E′ ee (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
@@ -275,7 +276,7 @@ take-coh n i q s Fs cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al
 
 defer-rel : ∀ {Γ A} n (l : Later Timeline Γ A) → Full n (Later.force l) → Full (suc n) (defer l)
 defer-rel n l Fl ρ uρ ρι ρ* uρ* env p p* a a* al lk =
-  let O = Fl ρ uρ ρι ρ* uρ* env (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ]) (admits-step (lw env) a) (admits-step (lw* env) a*) (aligned-⊕ {Ψ = maps env} {ρ = ρ} al (ix 1) (ix 1) (λ ())) (linked-on {Ψ = maps env} {y = p} {y* = p*} (λ l → linked-r (linked-l l (ix 1)) (ix 1)) lk)
+  let O = Fl ρ uρ ρι ρ* uρ* env (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ]) (admits-step (lw env) a) (admits-step (lw* env) a*) (aligned-⊕ {Ψ = maps env} {ρ = ρ} al (ix 1) (ix 1) (λ ())) (linked-on {Ψ = maps env} {y = p} {y* = p*} (ix 1 ∷ []) (ix 1 ∷ []) ns-ix (λ l → linked-r (linked-l l (ix 1)) (ix 1)) lk)
   in out (defer-tab p p* (Out.rel O)) (defer-order p p* (Out.rel O) (Out.rest O) al lk) (Out.bd-pin O) (Out.bd-pin* O)
 
 defer-coh : ∀ {Γ A} n (l : Later Timeline Γ A) (Fl : Full n (Later.force l)) → Coh n (Later.force l) Fl → Coh (suc n) (defer l) (defer-rel n l Fl)
@@ -287,8 +288,8 @@ defer-coh n l Fl cl ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′
   where
     al₁  = aligned-⊕ {Ψ = maps E}  {ρ = ρ} al  (ix 1) (ix 1) (λ ())
     al₁′ = aligned-⊕ {Ψ = maps E′} {ρ = ρ} al′ (ix 1) (ix 1) (λ ())
-    lk₁  = linked-on {Ψ = maps E} {y = p} {y* = p*} (λ l → linked-r (linked-l l (ix 1)) (ix 1)) lk
-    lk₁′ = linked-on {Ψ = maps E′} {y = p} {y* = p*} (λ l → linked-r (linked-l l (ix 1)) (ix 1)) lk′
+    lk₁  = linked-on {Ψ = maps E} {y = p} {y* = p*} (ix 1 ∷ []) (ix 1 ∷ []) ns-ix (λ l → linked-r (linked-l l (ix 1)) (ix 1)) lk
+    lk₁′ = linked-on {Ψ = maps E′} {y = p} {y* = p*} (ix 1 ∷ []) (ix 1 ∷ []) ns-ix (λ l → linked-r (linked-l l (ix 1)) (ix 1)) lk′
 
 ------------------------------------------------------------------------
 -- Every author subterm

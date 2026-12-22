@@ -176,7 +176,7 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
   ----------------------------------------------------------------------
   -- A JOINER'S PARTS' PAIRS, and what the joiner owes besides.
-  module Base {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
+  module Base {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
               (J : MCo.Joiners.Joiner Os Ls Lc al lk) where
       open Parts Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) public
       module LB = LBo.Over Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
@@ -810,7 +810,7 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
   ----------------------------------------------------------------------
   -- A JOINER'S HANGS, given what it owes.
-  module HangBy {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
+  module HangBy {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                 (J : MCo.Joiners.Joiner Os Ls Lc al lk) (H : Base.Hangs Os Ls Lc al lk J) where
       open Base Os Ls Lc al lk J
       open Hangs H

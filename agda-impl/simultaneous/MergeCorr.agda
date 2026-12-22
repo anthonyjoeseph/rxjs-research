@@ -184,7 +184,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   ic₁ = trans (inst-⊕ c₂ [ ix 1 ]) (trans (inst-⊕ c₃ [ ix 0 ]) (trans (inst-⊕ (p* ⊕ [ ix 0 ]) [ ix 0 ]) (trans (inst-⊕ p* [ ix 0 ])
           (sym (inst-ˡ p* (ix 1 ∷ last ∷ sub (p* ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ []))))))
 
-  module Joiners {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) where
+  module Joiners {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     open Each Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) public
     open LC.Over Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr)
 
@@ -748,7 +748,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     -- records (`LanesCoh`).
     lane-same-at : ∀ {q a st st′ S₀ S₀′} → st ≡ st′ → (d : Admits Dc st) (d′ : Admits Dc st′) (ad₀ ad₀′ : Admits (lw env) (q ⊕ [ ix 1 ]))
                  → (al₀ : Aligned (maps env) ρ S₀ (q ⊕ [ ix 1 ]) (laneX st)) (al₀′ : Aligned (maps env) ρ S₀′ (q ⊕ [ ix 1 ]) (laneX st′))
-                 → (lk₀ : LinkedOn (maps env) S₀ (q ⊕ [ ix 1 ]) (laneX st)) (lk₀′ : LinkedOn (maps env) S₀′ (q ⊕ [ ix 1 ]) (laneX st′))
+                 → (lk₀ : LinkedOn (maps env) ρ S₀ (q ⊕ [ ix 1 ]) (laneX st)) (lk₀′ : LinkedOn (maps env) ρ S₀′ (q ⊕ [ ix 1 ]) (laneX st′))
                  → ∀ M y → Same (Out.rel (Ls a (trig st′) cl-tab sh-tab tt-tab (utrig st′) ttD shD clD (trigD st′ d′) (q ⊕ [ ix 1 ]) (laneX st′) ad₀′ (laneAdm st′ d′) al₀′ lk₀′))
                                  (Out.rel (Ls a (trig st) cl-tab sh-tab tt-tab (utrig st) ttD shD clD (trigD st d) (q ⊕ [ ix 1 ]) (laneX st) ad₀ (laneAdm st d) al₀ lk₀)) M y
     lane-same-at {q} {a} {st} refl d d′ ad₀ ad₀′ al₀ al₀′ lk₀ lk₀′ =
@@ -843,6 +843,6 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       ; seat-runs = λ { _ _ _ _ _ () } ; lead-on = λ _ _ _ _ _ _ _ _ _ _ → inj₁ (λ ()) }
 
   -- THE MERGE'S CORRESPONDENCE, ITS PARTS.
-  module Over {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) where
+  module Over {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     open Joiners Os Ls Lc al lk public
     open Joins mergeJ public

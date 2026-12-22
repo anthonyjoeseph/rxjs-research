@@ -45,8 +45,9 @@ open import simultaneous.LaneEnd using (corr-end)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import simultaneous.TableEnv using (LinkedOn; lv-of; RestAt; AlignedAt; alignedAt-r*; Ren; Maps; EnvR; maps; lw; lw*; Admits; Aligned;
-  Linked; Alike; Placed; hotMap; shownᵇ; Fair; fair; Order; Ahead; Twin; EnvCut; BdFair; LaneAt; LaneFair; LaneFree; Out; _⊕ˡ_; rel-twin; rel-pre; ord-back;
+  Linked; Alike; Placed; hotMap; shownᵇ; Fair; fair; Order; Ahead; Twin; EnvCut; BdFair; LaneFair; LaneFree; Out; _⊕ˡ_; rel-twin; rel-pre; ord-back;
   apart-ext; Lvl; alike; cut; cut-put; ⊑-⊕ˡ; fair-to; ord-down; ahead-up; twin-ext; twin-sym; fair-dn; linked-l*; linked-r*; tab-func; lt-up; before-lane; lane-of-ext; row-free)
+  renaming (LaneAt to EnvLaneAt)
 open import simultaneous.LaneEndSched using (readerR; laneX)
 open import simultaneous.JoinHang using (sib-apart; cons-of)
 open import simultaneous.JoinRest using (lvl-wk; lvl-sub*; pl-sub*; pa-ext; down)
@@ -83,7 +84,7 @@ module JoinGenRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
   module MCo = MergeOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
   module JG = JoinGen n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
-  module GenRest {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
+  module GenRest {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                  (Sg : MCo.Joiners.Seating Os Ls Lc al lk) (J : MCo.Joiners.Seated.Joiner Os Ls Lc al lk Sg)
                  (SO : MCo.SeatOrdOf.SeatOrd Os Ls Lc al lk Sg J)
                  (Hd : JG.GenBase.Hold Os Ls Lc al lk Sg J SO) (H : JG.GenBase.Pairs.Hangs Os Ls Lc al lk Sg J SO Hd) where
@@ -174,7 +175,7 @@ module JoinGenRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       -- part's.  A lane queued under another's end subscribes under no lane
       -- of a reader the other's pair lies in.
       jg-row-at : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a y e l ls h t} (xo : oM N q (out a)) → RT N xo y e → RS N xo ≺ y
-                → T (shownᵇ e) → ¬ Late′ N y → LaneAt Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φL (RC N xo) y ⊕ˡ (h ∷ t))
+                → T (shownᵇ e) → ¬ Late′ N y → EnvLaneAt Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φL (RC N xo) y ⊕ˡ (h ∷ t))
       jg-row-at N {l = l} {ls} {h} {t} xo y _ sh _ =
         lane-of-ext {Ψ = Ψ} {ρ = ρ} {N = N} (RL′.cuts (RC N xo) N ⦃ rc-ok N xo ⦄ (rt-tab N xo y) sh)
           (λ i r → row-free n (f (LaneRec.a (RC N xo))) uρ (lw env) (LaneRec.adm (RC N xo)) N (rt-tab N xo y) i r) (l ∷ ls) (h ∷ t)
@@ -182,8 +183,6 @@ module JoinGenRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       postulate
         jg-row-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a y e l ls h t} (xo : oM N q (out a)) → RT N xo y e → RS N xo ≺ y
                     → T (shownᵇ e) → ¬ Late′ N y → ∀ {u u*} → SFair N xo true u u* → LaneFair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φL (RC N xo) y ⊕ˡ (h ∷ t)) u u*
-        jg-under-free : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ z z*} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → Under N xo′ xo
-                      → LX N xo z z* → ¬ z ⊑ RS N xo′ → LaneFree ρ N (RS N xo′) z
 
       ----------------------------------------------------------------------
       -- ORDER AGAINST A FAIR PAIR (`twin`, `put-ahead`).
@@ -630,7 +629,7 @@ module JoinGenRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       j-seen : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt Ψ ρ N q q* → Lvl true q q* p p* → q ≺ p
              → Alike (hotMap (φ′ N) (λ k l → Put′ N k l × Σ _ λ e′ → TR (Q′ N) l e′) (Late′ N) ⊤) (TR (Pd op N)) q q*
       j-seen N al′ ct qp = alike (λ x un nl → Seen.row N al′ ct qp (j→ x) un nl) (λ x pl → Seen.put N al′ ct qp (part (j→ x)) (proj₁ pl))
-        (λ x eq → ⊥-elim (before-lane {p = p} qp (pd-after {op} {N} x) eq))
+        (λ {k} {_} {v} {ys} x eq → ⊥-elim (before-lane {p = p} {k = k} {v = v} {ys = ys} qp (pd-after {op} {N} x) eq))
 
       ----------------------------------------------------------------------
       -- EACH ROW AS ITS PART'S: linked to its image, a shown one cutting
@@ -977,7 +976,7 @@ module JoinGenRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
         subst₂ (λ w w* → Fair Ψ ρ N w w* true z z*) (sym eq) (sym eq*)
           (bf {c} {end} {ix 1} {ls} {l*} {ls*} tc tt (nl-ev (Rel.corr (Out.rel (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄) tc (λ ()))
             (λ zc → nz (subst (z ⊑_) (sym eq) (⊑-trans zc (⊑-⊕ˡ c (ix 1 ∷ ls)))))
-            (subst (λ w → LaneFree ρ N w z) eq (jg-under-free N xo xo′ U lx nz)))
+            (subst (λ w → LaneFree ρ N w z) eq (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ lx)))) xo′ U) nz)))
 
       lane-sub : ∀ N ⦃ _ : OkAt Sp N ⦄ {l ls l* ls* q a y e} (xo : oM N q (out a)) → RT N xo y e → RS N xo ≺ y → T (shownᵇ e) → ¬ Late′ N y
                → ∀ {b u u*} → SFair N xo b u u* → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) b u u*
@@ -1066,7 +1065,7 @@ module JoinGenRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
                     → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*
               other (inj₁ L) = sf (lr-of N xo′ L y′ ly (sh-un sh) nl (kept-row N xo xo′ y′ nh) (l ∷ ls) (l* ∷ ls*)) lf
               other (inj₂ U) = dec (⊑? z (RS N xo′))
-                (λ u → proj₂ (proj₂ (qu xo′ U u)) {y} {e} {l} {ls} {l*} {ls*} y′ ly sh nl nz lf)
+                (λ u → proj₂ (proj₂ (proj₁ (qu xo′ U) u)) {y} {e} {l} {ls} {l*} {ls*} y′ ly sh nl nz lf)
                 (λ nu → lane-sub N {l = l} {ls} {l*} {ls*} xo′ y′ ly sh nl (under-bd N xo xo′ U lx nu))
 
       j-bcorr-env : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (Pd op N)) (Late′ N)) (φ′ N) (OwnPut (TR (Pd op N)) (Put′ N)) (jbd op N) (jbd* op N) (JXj N)

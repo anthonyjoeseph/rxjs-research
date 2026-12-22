@@ -79,7 +79,7 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   -- shown only before the next value's row; its correspondence is the
   -- merge's assembly over every lane, a lane cut off where the next
   -- value arrives (`MergeCorr.Joiners.Joiner`).
-  module SwitchTab {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) where
+  module SwitchTab {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     open Parts Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
     open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr)
 
@@ -346,10 +346,10 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   -- The switch's core with its order facts, by the joiner's assembly.
   -- Over abstract hangs, then applied: the concrete hangs passed straight
   -- to `RestBy` exhaust the heap (`docs/agda-traps.md`).
-  switch-by : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
+  switch-by : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
             → JH.Base.Hangs Os Ls Lc al lk (SwitchTab.swJ Os Ls Lc al lk) → JR.Joined switchᶠ Sp
   switch-by Os Ls Lc al lk H = JR.RestBy.joined Os Ls Lc al lk (SwitchTab.swJ Os Ls Lc al lk) H
 
-  switch-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
+  switch-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                → JR.Joined switchᶠ Sp
   switch-joined Os Ls Lc al lk = switch-by Os Ls Lc al lk (SwitchTab.swH Os Ls Lc al lk)

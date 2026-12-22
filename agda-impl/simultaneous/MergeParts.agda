@@ -98,7 +98,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
   --   fails for a queued lane against the one it waited on, whose end
   --   lies under its subscription; keeping all but the lane's seat fails
   --   along a chain of two or more, the seat only the nearest such end.
-  module SeatOrdOf {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
+  module SeatOrdOf {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                    (Sg : Joiners.Seating Os Ls Lc al lk) (J : Joiners.Seated.Joiner Os Ls Lc al lk Sg) where
     open Joiners Os Ls Lc al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
     open Seating Sg public
@@ -201,7 +201,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         seat-img : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → instantOf (φ′ N (LaneRec.seat (RC N xo) ⊕ [ ix 0 ])) ≡ instantOf (RS* N xo)
 
   -- A JOINER'S PARTS, ORDERED, given its seating's order.
-  module SeatParts {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
+  module SeatParts {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                    (Sg : Joiners.Seating Os Ls Lc al lk) (J : Joiners.Seated.Joiner Os Ls Lc al lk Sg)
                    (SO : SeatOrdOf.SeatOrd Os Ls Lc al lk Sg J) where
     open Joiners Os Ls Lc al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
@@ -805,7 +805,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
   -- it another lane's rows (`lane-fair`); its value's marker lies before
   -- the lane's subscription, and its image before the lane's elaborated
   -- subscription (`mark-twin`).
-  module MergeSeat {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
+  module MergeSeat {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                    (J : Joiners.Joiner Os Ls Lc al lk) where
     open Joiners Os Ls Lc al lk
     open Joins J
@@ -956,7 +956,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       }
 
   -- THE PLAIN MERGE'S PARTS, ORDERED.
-  module PartsBy {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
+  module PartsBy {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                  (J : Joiners.Joiner Os Ls Lc al lk) where
     open Joiners Os Ls Lc al lk using (oM; LnM; mergeSeat)
     open Joiners.Joins Os Ls Lc al lk J using (Put′; module MJ; part)
@@ -976,7 +976,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     mg-put-split N j pl = put-two N (part-put N (part j) pl)
 
   -- THE PLAIN MERGE'S END, decided as its image's.
-  module PartsOrd {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) where
+  module PartsOrd {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     open Over Os Ls Lc al lk
     open LC.Over Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr)
     open PartsBy Os Ls Lc al lk mergeJ

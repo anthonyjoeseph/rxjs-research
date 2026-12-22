@@ -57,7 +57,7 @@ module JoinGenPast {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
   module JG = JoinGen n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
   module JGR = JoinGenRest n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
-  module GenPast {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
+  module GenPast {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                  (Sg : MCo.Joiners.Seating Os Ls Lc al lk) (J : MCo.Joiners.Seated.Joiner Os Ls Lc al lk Sg)
                  (SO : MCo.SeatOrdOf.SeatOrd Os Ls Lc al lk Sg J)
                  (Hd : JG.GenBase.Hold Os Ls Lc al lk Sg J SO) (H : JG.GenBase.Pairs.Hangs Os Ls Lc al lk Sg J SO Hd)

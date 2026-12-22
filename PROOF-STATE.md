@@ -50,7 +50,7 @@ a reader's lane are the reader's) or by per-operator proofs.
 
 Members: `mg-o-free`, `jr-lane-fair`,
 `jr-row-fair`, `jr-lane-free`, `jg-row-fair`,
-`jg-under-free`, `cc-own-sub-fair`,
+`cc-own-sub-fair`,
 `cc-queued-sub-fair`, `cc-o-free`.
 
 #### THE HELD PAIR OVER ITS ROWS
@@ -63,7 +63,7 @@ and the joiners' under-lane facts from the boundary that cut the pair.
 Settled by the connect's alignment (`Alike`'s `Lvl`) over a body row's
 home, and the lanes' `after` under the burst's hold.
 
-Members: `c-body-img-off`, `c-body-inst`, `cc-o-under`, `cc-l-under`,
+Members: `c-body-img-off`, `c-body-inst`, `cc-o-under`, `cc-l-under`, `cc-l-free`,
 `mg-o-under`.
 
 #### THE FLATMAP'S WATCH

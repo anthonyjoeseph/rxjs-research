@@ -111,7 +111,7 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     ent-rising : ∀ k N → Rising (entriesAt k N)
     ent-rising k N = rising-pkg k (afterL (λ a → listC (3 + N) n (f a) (ρ N))) (bounded-entries (3 + N) n k f s {ρ N} (uρ N) p)
 
-  module Seat {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
+  module Seat {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
               (k : ℕ) where
     open Joiners Os Ls Lc al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
 
@@ -964,6 +964,23 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
              (nl-ev (Rel.corr (Out.rel (LaneRec.lane (RCc N xo′))) N ⦃ LaneRec.ok (RCc N xo′) ⦄) (proj₂ tc) (λ ()))))
       where B* = cc-behind* N xo xo′ tc hd
 
+    -- THE LANES A LANE'S SUBSCRIPTION LIES UNDER: each under its image;
+    -- its reader seen from a pair fair to the bounded merge, or to the
+    -- lane it queued on, as another part's.  A pair of the outer's not
+    -- over a lane under no lane of a reader in it.
+    postulate
+      cc-own-sub-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → ∀ {u u*} → Fair (maps env) ρ N p p* true u u*
+                       → LaneFair (maps env) ρ N (RS N xo) (laneX (RS* N xo)) u u*
+      cc-queued-sub-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′))
+                          → RTc N xo′ (LaneRec.seat (RCc N xo)) end → CB.BN.Queued N (LaneRec.seat (RCc N xo))
+                          → ∀ {u u*} → Fair (maps env) ρ N (RS N xo′) (laneX (RS* N xo′)) true u u* → LaneFair (maps env) ρ N (RS N xo) (laneX (RS* N xo)) u u*
+      cc-o-free : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → BdFair (maps env) ρ N p sp* (oM N) (RO.φ N) (RO.Late N) z z*
+                → ∀ {q a} (xo : oM N q (out a)) → ¬ z ⊑ RS N xo → LaneFree ρ N (RS N xo) z
+
+    -- A lane's subscription and its image lie in the same lanes.
+    cc-sub-lanes : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → LaneAt (maps env) ρ N (RS N xo) (laneX (RS* N xo))
+    cc-sub-lanes N xo = lane-of {Ψ = maps env} {ρ = ρ} {N = N} (λ i → LaneRec.alX (RCc N xo) i N ⦃ LaneRec.ok (RCc N xo) ⦄)
+
     -- The source's rows not under a lane's subscription fair to it, along
     -- its chain.
     chain-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → Chain N xo
@@ -1219,22 +1236,6 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
     cc-seat-img : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → instantOf (φ′ N (LaneRec.seat (RCc N xo) ⊕ [ ix 0 ])) ≡ instantOf (RS* N xo)
     cc-seat-img N xo = chain-seat-img N xo (cc-chain N xo)
-
-    -- THE LANES A LANE'S SUBSCRIPTION LIES UNDER: each under its image;
-    -- its reader seen from a pair fair to the bounded merge, or to the
-    -- lane it queued on, as another part's.  A pair of the outer's not
-    -- over a lane under no lane of a reader in it.
-    cc-sub-lanes : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → LaneAt (maps env) ρ N (RS N xo) (laneX (RS* N xo))
-    cc-sub-lanes N xo = lane-of {Ψ = maps env} {ρ = ρ} {N = N} (λ i → LaneRec.alX (RCc N xo) i N ⦃ LaneRec.ok (RCc N xo) ⦄)
-
-    postulate
-      cc-own-sub-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → ∀ {u u*} → Fair (maps env) ρ N p p* true u u*
-                       → LaneFair (maps env) ρ N (RS N xo) (laneX (RS* N xo)) u u*
-      cc-queued-sub-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′))
-                          → RTc N xo′ (LaneRec.seat (RCc N xo)) end → CB.BN.Queued N (LaneRec.seat (RCc N xo))
-                          → ∀ {u u*} → Fair (maps env) ρ N (RS N xo′) (laneX (RS* N xo′)) true u u* → LaneFair (maps env) ρ N (RS N xo) (laneX (RS* N xo)) u u*
-      cc-o-free : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → BdFair (maps env) ρ N p sp* (oM N) (RO.φ N) (RO.Late N) z z*
-                → ∀ {q a} (xo : oM N q (out a)) → ¬ z ⊑ RS N xo → LaneFree ρ N (RS N xo) z
 
     postulate
       cc-hand-twin : ∀ N ⦃ _ : OkAt Sp N ⦄ {y y′ e′} → HandAt N y → TR (Pd op N) y′ e′ → Unpinned e′ → ¬ Late′ N y′ → ¬ y′ ≡ y

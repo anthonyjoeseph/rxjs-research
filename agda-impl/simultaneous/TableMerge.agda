@@ -47,7 +47,7 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- A JOIN'S ELABORATED COMPLETION SETTLES BEFORE ITS HANGS, whatever its
   -- joiner, where its runs and cuts do: its outer and each running lane
   -- agree there.
-  module AgreeBy {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
+  module AgreeBy {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                  (J : MCo.Joiners.Joiner Os Ls Lc al lk) where
       open JH.Base Os Ls Lc al lk J
 
@@ -114,7 +114,7 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                       (c₂ , (y′ , ly) , cz) = ls′ x*′ (proj₁ (ra oa la qz) r) lt (λ c′ → nc (proj₂ (ca oa qz) c′))
                   in c₂ , (proj₂ (upto (la x* r nc) {c₂} {end} cz) y′ , ly) , cz
 
-  module Over {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) where
+  module Over {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
       open JH.Base Os Ls Lc al lk (MCo.Joiners.mergeJ Os Ls Lc al lk)
       open MCo.PartsOrd Os Ls Lc al lk using (done-src; done-lane)
       open AgreeBy Os Ls Lc al lk (MCo.Joiners.mergeJ Os Ls Lc al lk) using (RunsAgree; CutsAgree; module AgreeVia)
@@ -143,10 +143,10 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- The merge's core with its order facts, by the joiner's assembly.
   -- Over abstract hangs, then applied: the concrete hangs passed straight
   -- to `RestBy` exhaust the heap (`docs/agda-traps.md`).
-  merge-by : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
+  merge-by : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
             → JH.Base.Hangs Os Ls Lc al lk (MCo.Joiners.mergeJ Os Ls Lc al lk) → JR.Joined (mergeᶠ nothing) Sp
   merge-by Os Ls Lc al lk H = JR.RestBy.joined Os Ls Lc al lk (MCo.Joiners.mergeJ Os Ls Lc al lk) H
 
-  merge-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
+  merge-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                → JR.Joined (mergeᶠ nothing) Sp
   merge-joined Os Ls Lc al lk = merge-by Os Ls Lc al lk (Over.mergeH Os Ls Lc al lk)
