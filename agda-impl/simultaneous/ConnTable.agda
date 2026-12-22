@@ -42,7 +42,7 @@ open import simultaneous.Listing using (UncutEnv; listC; listC-ok)
 open import simultaneous.TableCorr using (Rel; module Rel; OkAt; off*; off*-mark; Stable; across-of; steady-of; Same; same; φ≡; nl→; put→; Corr; keys; in-keys)
 open import simultaneous.TableKit using (Rows; TR; Got; ends)
 open import simultaneous.Horizon using (Tag; held; hold; module Cuts; not-T; T-not; module ConnB; module ConnBd; module TakeBd; bounded-≃)
-open import simultaneous.TreeBounded using (tree-bounded; tree-placed; src-out; src-held; conn-gap-sb; conn-gap-bs; conn-apart)
+open import simultaneous.TreeBounded using (tree-bounded; tree-placed; tree-ends; src-out; src-held; conn-gap-sb; conn-gap-bs; conn-apart)
 open import simultaneous.CutParts using (conn-tr→; conn-tr←)
 open import simultaneous.HorizonTree using (bd; bdP; BdEnv)
 open ConnBd using (burstB)
@@ -689,9 +689,12 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     ann-src : ∀ {N b* g*} → ct-ann-bd* N b* g* → Σ Tag (Rel.Bd* RS N b*)
     ann-src x = let a = annotate-bd n (elab ρι s) ρ* uρ* (dbd (lw* env)) (p* ⊕ [ ix 1 ]) x in proj₁ a , SameBd.from (Out.bd-pin* Rs) (proj₂ a)
 
+    -- A SOURCE HANGS BEFORE IT ENDS: its tree's.
+    ct-src-ends : ∀ N → Cuts.EndsAt (λ N → TR (Rel.Q RS N)) (Rel.Bd* RS) N
+    ct-src-ends N x = tree-ends false n (elab ρι s) ρ* uρ* (lw* env) ((p* ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) (admits-step (lw* env) (admits-step (lw* env) a*))
+      {N} (SameBd.to (Out.bd-pin* Rs) x)
+
     postulate
-      -- A SOURCE HANGS BEFORE IT ENDS: ended, it reads nothing further.
-      ct-src-ends : ∀ N ⦃ _ : OkAt Sp N ⦄ → Cuts.EndsAt (λ N → TR (Rel.Q RS N)) (Rel.Bd* RS) N
       -- THE ANNOTATION KEEPS ITS SOURCE'S BOUNDARIES OUT OF ITS BURST until
       -- the source ends: its body reads the source to its end.
       ct-ann-keep : ∀ {N b* g} ⦃ _ : OkAt Sp N ⦄ → Rel.Bd* RS N b* g → T (not (inside ((p* ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) b*))
@@ -726,7 +729,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     ... | yes ins = held (p* ⊕ [ ix 1 ]) , burstB (SameBd.to (Out.bd-pin* Rs) bd*) ins
                   , λ nin → ⊥-elim (T-not nin (⊑-inside {p* ⊕ [ ix 1 ]} {b*}
                       (⊑-trans {p* ⊕ [ ix 1 ]} {(p* ⊕ [ ix 1 ]) ⊕ [ ix 1 ]} {b*} (⊑-snoc⁺ (p* ⊕ [ ix 1 ])) (inside-⊑ ((p* ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) b* ins))))
-    ... | no nin  = _ , ct-ann-keep bd* (not-T nin) (λ {e} → ct-src-ends N bd* {e = e}) , λ _ → refl
+    ... | no nin  = _ , ct-ann-keep bd* (not-T nin) (λ {e} → ct-src-ends N {e = e} bd*) , λ _ → refl
 
     ct-ann-tag : ∀ {N b* g*} (x : ct-ann-bd* N b* g*) → T (not (inside (p* ⊕ [ ix 1 ]) b*)) → g* ≡ proj₁ (ann-src x)
     ct-ann-tag x = annotate-tag n (elab ρι s) ρ* uρ* (dbd (lw* env)) (p* ⊕ [ ix 1 ]) x
