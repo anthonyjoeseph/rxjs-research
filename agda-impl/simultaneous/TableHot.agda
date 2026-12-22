@@ -22,7 +22,7 @@ open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Bool using (Bool; true; false; T; if_then_else_)
+open import Data.Bool using (Bool; true; false; T; if_then_else_; not)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (⊤; tt)
 open import Data.Maybe using (Maybe)
@@ -41,7 +41,7 @@ open import Data.Bool.Properties using (T-≡)
 open import denotation.EmissionSet using (Ev; out; skip; end; Unpinned; pin; _≺_; _≼_; Rejoin; shown; heard; enter)
 open import denotation.Laws.Cut using (capprox)
 open import denotation.Laws.Modulus using (≺→≼; ≺-ext; ≺-≼-≺; ≼-≺-≺; ≺-trans; ≺-irrefl; ≼-refl)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-≼; here; ⊑-snoc; ⊕-identityʳ; ⊕-assoc)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-inside; inside-⊑; ⊑-≼; here; ⊑-snoc; ⊕-identityʳ; ⊕-assoc)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf; ends; rows)
 open import quickcheck.Tabled.Exact.Base using (Exact)
@@ -50,7 +50,7 @@ open import simultaneous.SObs using (lone; ext; module Elaborate)
 open import simultaneous.Listing using (listC-ok; listC-exact; UncutEnv)
 open import simultaneous.TableCorr using (Rel; Stable; stable-sub; OkAt; across-of; steady-of; Same; same; φ≡; nl→; put→; Corr; keys; in-keys; nl-ev)
 open import simultaneous.TableKit using (Rows; TR; Got)
-open import simultaneous.Horizon using (Tag; module Cuts; module RejoinB; bounded-≃; module ConnBd)
+open import simultaneous.Horizon using (Tag; T-not; module Cuts; module RejoinB; bounded-≃; module ConnBd)
 open import simultaneous.HorizonJoin using (module JoinBd)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import denotation.Up using (up; up-⊕)
@@ -95,6 +95,20 @@ annotate-bd n s ρ uρ β p (bodyB (laneH {a = false} _ _ (_ , _ , _ , ()) _))
 annotate-bd n s ρ uρ β p (burstB x _)  = _ , x
 annotate-bd n s ρ uρ β p (echoB x _ _) = _ , x
 annotate-bd n s ρ uρ β p (keptB x _ _) = _ , x
+
+-- OUT OF ITS BURST AN ANNOTATED BOUNDARY KEEPS ITS SOURCE'S TAG: the
+-- burst lies under the annotation.
+annotate-tag : ∀ n {Γ A} (s : Obs Timeline Γ (IE A)) (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) (β : BdEnv Γ) p {N b g}
+             → (x : bd n (annotate s) ρ uρ β p N b g) → T (not (inside p b)) → g ≡ proj₁ (annotate-bd n s ρ uρ β p x)
+annotate-tag n s ρ uρ β p (bodyB (outerB ())) _
+annotate-tag n s ρ uρ β p (bodyB (laneB {a = true} _ _ (_ , _ , _ , y) _)) _ = refl
+annotate-tag n s ρ uρ β p (bodyB (laneB {a = false} _ _ (_ , _ , _ , ()) _)) _
+annotate-tag n s ρ uρ β p (bodyB (laneH {a = true} _ _ (_ , _ , _ , y) _)) _ = refl
+annotate-tag n s ρ uρ β p (bodyB (laneH {a = false} _ _ (_ , _ , _ , ()) _)) _
+annotate-tag n s ρ uρ β p {b = b} (burstB x ins) nin =
+  ⊥-elim (T-not nin (⊑-inside {p} {b} (⊑-trans {p} {p ⊕ [ ix 1 ]} {b} (⊑-snoc⁺ p) (inside-⊑ (p ⊕ [ ix 1 ]) b ins))))
+annotate-tag n s ρ uρ β p (echoB x _ _) _ = refl
+annotate-tag n s ρ uρ β p (keptB x _ _) _ = refl
 
 -- The annotated hot rows: the elaborated source's own, rejoined under the
 -- reader that the annotation's concat subscribes first.

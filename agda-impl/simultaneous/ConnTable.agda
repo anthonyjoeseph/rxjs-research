@@ -21,7 +21,8 @@ open import Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈
 open import Data.Unit using (⊤; tt)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]; [_,_]′)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong; subst; sym)
-open import Relation.Nullary using (¬_; does)
+open import Relation.Nullary using (¬_; does; yes; no)
+open import Relation.Nullary.Decidable.Core using (T?)
 
 open import Tree using (Obs; Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; inside; _⊕_; _∙_; last)
@@ -30,7 +31,7 @@ open import Data.Bool.Properties using (T-≡; ∨-zeroʳ)
 open import Function using (Equivalence; mk⇔)
 open import denotation.EmissionSet using (Ev; end; skip; EmissionSet; Unpinned; pin; _≺_; _≼_; module Connecting)
 open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-irrefl; ≺-trans; ≼-or-≻; ≼-refl; ≼-trans; ≺→≼)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; Ok; ⊑-≼; ⊕-assoc; ⊑-trans; ⊑-snoc⁺; InvAt; ⊑-snoc; ⊕-injʳ)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-inside; inside-⊑; Ok; ⊑-≼; ⊕-assoc; ⊑-trans; ⊑-snoc⁺; InvAt; ⊑-snoc; ⊕-injʳ)
 open import simultaneous.HotRows using (hot-ex)
 open import denotation.Laws.Count using (under-guard)
 import quickcheck.Tabled as Tb
@@ -39,10 +40,11 @@ open import simultaneous.SObs using (SObs; fixedˢ; plain; plainˡ; lone; ext; m
 open import simultaneous.Listing using (UncutEnv; listC; listC-ok)
 open import simultaneous.TableCorr using (Rel; module Rel; OkAt; off*; off*-mark; Stable; across-of; steady-of; Same; same; φ≡; nl→; put→; Corr; keys; in-keys)
 open import simultaneous.TableKit using (Rows; TR; Got; ends)
-open import simultaneous.Horizon using (Tag; held; module Cuts; not-T; T-not; module ConnB; module ConnBd; module TakeBd; bounded-≃)
+open import simultaneous.Horizon using (Tag; held; hold; module Cuts; not-T; T-not; module ConnB; module ConnBd; module TakeBd; bounded-≃)
 open import simultaneous.TreeBounded using (tree-bounded; tree-placed; src-out; src-held; conn-gap-sb; conn-gap-bs; conn-apart)
 open import simultaneous.CutParts using (conn-tr→; conn-tr←)
 open import simultaneous.HorizonTree using (bd; bdP; BdEnv)
+open ConnBd using (burstB)
 open import simultaneous.HorizonConn using (Mark; module ConnPair)
 open import simultaneous.ConnPairX using (module ConnPairX)
 open import simultaneous.HorizonCorr using (module Inter; module Sub; Own; OwnPut; Btw; PB; PA)
@@ -63,7 +65,7 @@ open import simultaneous.TableCold using (cold-tab)
 open import simultaneous.LayerRest using (flat-rel; flat-coh)
 open import simultaneous.TableFlat using (if-≡; any-≟)
 open import quickcheck.Tabled.Exact.Base using (≟-refl; complete)
-open import simultaneous.TableHot using (reader*; annZs; annotate-bd; module ConnEnv; conn-hot; conn-hot-coh)
+open import simultaneous.TableHot using (annotate-tag; reader*; annZs; annotate-bd; module ConnEnv; conn-hot; conn-hot-coh)
 open import simultaneous.JoinRest using (lvl-sub*)
 open import simultaneous.JoinHang using (ext⇔)
 open import simultaneous.InstEmit using (instEmit; value)
@@ -693,18 +695,34 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     ann-src x = let a = annotate-bd n (elab ρι s) ρ* uρ* (dbd (lw* env)) (p* ⊕ [ ix 1 ]) x in proj₁ a , SameBd.from (Out.bd-pin* Rs) (proj₂ a)
 
     postulate
-      -- AN ELABORATED SOURCE BOUNDARY PARTNERING ONE THE CONNECT KEEPS IS
-      -- ANNOTATED: in the burst, or past it where the reader is alive,
-      -- keeping its tag out of the burst.
-      ct-ann-to : ∀ {N b g b* g₀} ⦃ _ : OkAt Sp N ⦄ → Rel.Bd RS N b g → CX.Kept N b g → Rel.Bd* RS N b* g₀ → SR.Between N b b*
-                → Σ Tag λ g* → ct-ann-bd* N b* g* × (T (not (inside (p* ⊕ [ ix 1 ]) b*)) → g* ≡ g₀)
-      -- Out of the burst the annotation keeps its source's tag.
-      ct-ann-tag : ∀ {N b* g*} (x : ct-ann-bd* N b* g*) → T (not (inside (p* ⊕ [ ix 1 ]) b*)) → g* ≡ proj₁ (ann-src x)
+      -- A SOURCE HANGS BEFORE IT ENDS: ended, it reads nothing further.
+      ct-src-ends : ∀ N ⦃ _ : OkAt Sp N ⦄ → Cuts.EndsAt (λ N → TR (Rel.Q RS N)) (Rel.Bd* RS) N
+      -- THE ANNOTATION KEEPS ITS SOURCE'S BOUNDARIES OUT OF ITS BURST until
+      -- the source ends: its body reads the source to its end.
+      ct-ann-keep : ∀ {N b* g} ⦃ _ : OkAt Sp N ⦄ → Rel.Bd* RS N b* g → T (not (inside ((p* ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) b*))
+                  → (∀ {e} → TR (Rel.Q RS N) e end → hold g b* ≼ e) → ct-ann-bd* N b* g
       -- No elaborated placement lies over a mark.
       ct-src-put-off : ∀ {N k e l z*} ⦃ _ : OkAt Sp N ⦄ → σc N k e → Rel.Put RS N k l → Mark (Rel.Bd* RS N) z* → ¬ l ⊑ z*
       -- PARTNERS IN THE SOURCE'S OWN SCOPE TOGETHER: the source's own
       -- boundaries lie in it on both sides, its environment's before it.
+      -- A fact of the partners `RestAt.bcorr-env` picks, not of their order.
+      -- DEAD ROUTE: from `SR.Between` alone — an own hang no source row
+      -- precedes is between any partner before the subscription, an
+      -- environment's among them.
       ct-src-home : ∀ {N b g b* g₀} ⦃ _ : OkAt Sp N ⦄ → Rel.Bd RS N b g → Rel.Bd* RS N b* g₀ → SR.Between N b b* → CX.Home N b b*
+
+    -- AN ELABORATED SOURCE BOUNDARY IS ANNOTATED: in the burst, held by
+    -- the annotation; past it, kept with its tag.
+    ct-ann-to : ∀ {N b g b* g₀} ⦃ _ : OkAt Sp N ⦄ → Rel.Bd RS N b g → CX.Kept N b g → Rel.Bd* RS N b* g₀ → SR.Between N b b*
+              → Σ Tag λ g* → ct-ann-bd* N b* g* × (T (not (inside (p* ⊕ [ ix 1 ]) b*)) → g* ≡ g₀)
+    ct-ann-to {N} {b* = b*} _ _ bd* _ with T? (inside ((p* ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) b*)
+    ... | yes ins = held (p* ⊕ [ ix 1 ]) , burstB (SameBd.to (Out.bd-pin* Rs) bd*) ins
+                  , λ nin → ⊥-elim (T-not nin (⊑-inside {p* ⊕ [ ix 1 ]} {b*}
+                      (⊑-trans {p* ⊕ [ ix 1 ]} {(p* ⊕ [ ix 1 ]) ⊕ [ ix 1 ]} {b*} (⊑-snoc⁺ (p* ⊕ [ ix 1 ])) (inside-⊑ ((p* ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) b* ins))))
+    ... | no nin  = _ , ct-ann-keep bd* (not-T nin) (λ {e} → ct-src-ends N bd* {e = e}) , λ _ → refl
+
+    ct-ann-tag : ∀ {N b* g*} (x : ct-ann-bd* N b* g*) → T (not (inside (p* ⊕ [ ix 1 ]) b*)) → g* ≡ proj₁ (ann-src x)
+    ct-ann-tag x = annotate-tag n (elab ρι s) ρ* uρ* (dbd (lw* env)) (p* ⊕ [ ix 1 ]) x
 
     -- A SOURCE PAIR ORDERS THE ANNOTATED IMAGES AS THE ELABORATED ONES: an
     -- annotated row lies under its elaborated one, which no mark lies under.
