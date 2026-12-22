@@ -26,7 +26,8 @@ open import Data.Unit using (⊤; tt)
 open import Data.Maybe using (Maybe)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
+open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; _⊕_)
+open import Function using (Equivalence; mk⇔)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin; Unpinned; _≺_; module Connecting)
 open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-trans; ≺-irrefl; ≺-absurd)
@@ -103,6 +104,14 @@ lvl-btw : ∀ {b z z* h h*} → Lvl b z z* h h* → (T (not b) → h ≺ z → h
 lvl-btw {true}  {z} {z*} {h} {h*} (to , fr , _ , nq , nq*) _ =
   (λ hz → other {z*} {h*} nq* (λ zq → ≺-absurd {h} {z} hz (fr tt zq))) , (λ qz → other {z} {h} nq (λ zh → ≺-absurd {h*} {z*} qz (to zh)))
 lvl-btw {false} {z} {z*} {h} {h*} (to , _ , _ , nq , _) sk = sk tt , (λ qz → other {z} {h} nq (λ zh → ≺-absurd {h*} {z*} qz (to zh)))
+
+-- A row seen alike, neither it nor its image under the pair, and where
+-- unshown and before the pair imaged before it: twin to the pair.
+lvl-twin : ∀ {b z z* h h*} → Lvl b z z* h h* → (T (not b) → h ≺ z → h* ≺ z*) → ¬ h ⊑ z → ¬ h* ⊑ z* → Twin z z* h h*
+lvl-twin {b} {z} {z*} {h} {h*} lv@(to , _ , ie , nq , nq*) sk nh nh* =
+  mk⇔ to (λ q → other {h} {z} nh (λ hz → ≺-absurd {h*} {z*} (proj₁ (lvl-btw lv sk) hz) q))
+  , mk⇔ (λ e → sym (Equivalence.to ie (sym e))) (λ e → sym (Equivalence.from ie (sym e)))
+  , nq , nh , nq* , nh*
 
 private
   lk-hd : ∀ {X Γ} (xs : All Tb.Listed (X ∷ Γ)) → All.head xs ≡ lookup xs (here refl)
@@ -305,9 +314,21 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
     c-skip-p : ∀ N ⦃ _ : OkAt Sp N ⦄ {X} (i : X ∈ Γ) {h e} → Rows (lookup (ρ N) i) h e → Unpinned e → ¬ late (maps env i N) h
              → T (not (shownᵇ e)) → h ≺ p → ψ (maps env i N) h ≺ p*
     c-put-p  : ∀ N ⦃ _ : OkAt Sp N ⦄ {X} (i : X ∈ Γ) {h e l} → Rows (lookup (ρ N) i) h e → π (maps env i N) h l → h ≺ p → l ≺ p*
+    -- FALSE where a shown row lies under the connect: a fair pair is off
+    -- its subscription (`Twin`), and the burst's pair is over every row
+    -- the connect makes.  `BdFair` asks it of a held pair all the same.
     c-rows-p : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Late′ N y
              → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true p p*
-    c-back-p : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → Fair (maps env) ρ N p p* true w w* → Fair (maps env) ρ N w w* true p p*
+    -- A row in scope not over the pair: its image not over it either.
+    c-img-up : ∀ N ⦃ _ : OkAt Sp N ⦄ {X} (i : X ∈ Γ) {h e} → Rows (lookup (ρ N) i) h e → Unpinned e → ¬ late (maps env i N) h
+             → ¬ h ⊑ p → ¬ ψ (maps env i N) h ⊑ p*
+    -- THE CONNECT UNDER A ROW IN SCOPE: under its image, and what is fair
+    -- to the connect sees the row's lane fair to it.
+    c-sub-p : ∀ N ⦃ _ : OkAt Sp N ⦄ {X} (i : X ∈ Γ) {h e x ys} → Rows (lookup (ρ N) i) h e → p ≡ h ⊕ˡ (sub x ∷ ys)
+            → Σ Pos λ x* → Σ (List Label) λ ys* → p* ≡ ψ (maps env i N) h ⊕ˡ (sub x* ∷ ys*)
+    c-sub-back : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → Fair (maps env) ρ N p p* true w w*
+               → ∀ {X} (i : X ∈ Γ) {h e x ys x* ys*} → Rows (lookup (ρ N) i) h e → p ≡ h ⊕ˡ (sub x ∷ ys)
+               → p* ≡ ψ (maps env i N) h ⊕ˡ (sub x* ∷ ys*) → Fair (maps env) ρ N w w* true x x*
     -- A body row's image and a source row's first child's apart.
     c-apart-bs : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e j e₀} → βc N y e → Unpinned e → ¬ Rel.Late Rb N y → σc N j e₀ → Unpinned e₀ → ¬ Rel.Late RS N j
                → ¬ Rel.φ Rb N y ⊑ (φσ N j ⊕ [ ix 0 ]) × ¬ (φσ N j ⊕ [ ix 0 ]) ⊑ Rel.φ Rb N y
@@ -540,6 +561,14 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
   -- THE CONNECT'S PAIR CUTS ITS SCOPE ALIKE: aligned there.
   c-env-p : ∀ N ⦃ _ : OkAt Sp N ⦄ → EnvCut (maps env) ρ N p p*
   c-env-p N = env-cut (maps env) ρ N (λ {X} i → al {X} i N) (λ {X} i {h} {e} → c-skip-p N {X} i {h} {e}) (λ {X} i {h} {e} {l} → c-put-p N {X} i {h} {e} {l})
+
+  -- WHAT THE CONNECT IS FAIR TO IS FAIR TO IT: twins, the connect linked
+  -- and twin to every row in scope not over it.
+  c-back-p : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → Fair (maps env) ρ N p p* true w w* → Fair (maps env) ρ N w w* true p p*
+  c-back-p N F = fair (twin-sym (fair-ord F)) (proj₁ (lk N))
+    (λ {X} i {h} {e} x un nl nh → lvl-twin (cut (al i N) x un nl) (c-skip-p N i x un nl) nh (c-img-up N i x un nl nh))
+    (λ _ {X} i {h} {e} {x} {ys} r eq → c-sub-p N i {h} {e} {x} {ys} r eq)
+    (λ _ {X} i {h} {e} {x} {ys} {x*} {ys*} r eq eq* → c-sub-back N F i {h} {e} {x} {ys} {x*} {ys*} r eq eq*)
 
   pZ : ∀ N ⦃ _ : OkAt Sp N ⦄ → ZC N p p*
   pZ N = c-env-p N , (λ {y} {e} {l} {ls} {l*} {ls*} → c-rows-p N {y} {e} {l} {ls} {l*} {ls*}) , (λ F → fair-ord F) , c-back-p N
