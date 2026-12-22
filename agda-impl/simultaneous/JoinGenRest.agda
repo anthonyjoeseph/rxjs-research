@@ -46,7 +46,7 @@ open import simultaneous.TableKit using (TR)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import simultaneous.TableEnv using (LinkedOn; lv-of; RestAt; AlignedAt; alignedAt-r*; Ren; Maps; EnvR; maps; lw; lw*; Admits; Aligned;
   Linked; Alike; Placed; hotMap; shownᵇ; Fair; fair; Order; Ahead; Twin; EnvCut; BdFair; Out; _⊕ˡ_; rel-twin; rel-pre; ord-back;
-  apart-ext; Lvl; alike; cut; cut-put; ⊑-⊕ˡ; fair-to; ord-down; ahead-up; twin-ext; twin-sym; linked-l*; linked-r*; tab-func; lt-up)
+  apart-ext; Lvl; alike; cut; cut-put; ⊑-⊕ˡ; fair-to; ord-down; ahead-up; twin-ext; twin-sym; fair-dn; linked-l*; linked-r*; tab-func; lt-up)
 open import simultaneous.LaneEndSched using (readerR; laneX)
 open import simultaneous.JoinHang using (sib-apart; cons-of)
 open import simultaneous.JoinRest using (lvl-wk; lvl-sub*; pl-sub*; pa-ext; down)
@@ -64,7 +64,7 @@ tw-ah (o , _ , _ , b , c , d) = o , c , d , b
 
 -- A pair fair as a row is fair as a placement.
 fair-tf : ∀ {Γ} {Ψ : Maps Γ} {ρ N f f* u u*} → Fair Ψ ρ N f f* true u u* → Fair Ψ ρ N f f* false u u*
-fair-tf {u* = u*} (fair o td al _ _) = fair (tw-ah o) (u* , td , ≼-refl {u*}) (λ i r un nl nu → tw-ah (al i r un nl nu)) (λ ()) (λ ())
+fair-tf {u* = u*} (fair o td al _ _ _ _) = fair (tw-ah o) (u* , td , ≼-refl {u*}) (λ i r un nl nu → tw-ah (al i r un nl nu)) (λ ()) (λ ()) (λ ()) (λ ())
 
 end-out : ∀ {X : Set} {a : X} → _≡_ {A = Ev X} end (out a) → ⊥
 end-out ()
@@ -167,11 +167,7 @@ module JoinGenRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       -- FAIRNESS CARRIED TO THE PARTS.
 
       fair-src : ∀ N ⦃ _ : OkAt Sp N ⦄ {b u u*} → Fair Ψ ρ N p p* b u u* → Fair Ψ ρ N p sp* b u u*
-      fair-src N = fair-to {Ψ = Ψ} {ρ = ρ} {N = N} {p = p} {p* = p*} {q = p} {q* = sp*}
-        (λ {b} {u} {u*} F → ord-down {b} {u} {u*} {p} {p*} [] (ix 1 ∷ _ ∷ _ ∷ ix 1 ∷ []) (fair-ord′ F))
-        where
-          fair-ord′ : ∀ {b u u*} → Fair Ψ ρ N p p* b u u* → Order b u u* p p*
-          fair-ord′ (fair o _ _ _ _) = o
+      fair-src N = fair-dn {Ψ = Ψ} {ρ = ρ} {N = N} {p = p} {p* = p*} [] (ix 1 ∷ _ ∷ _ ∷ ix 1 ∷ []) (λ ())
 
       ----------------------------------------------------------------------
       -- ORDER AGAINST A FAIR PAIR (`twin`, `put-ahead`).

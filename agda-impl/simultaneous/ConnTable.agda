@@ -93,22 +93,22 @@ child-⊑ x le = ≺-irrefl {x} (≺-≼-≺ {x} {x ⊕ [ _ ]} {x} (≺-ext x []
 -- under neither.
 cut-body : ∀ p p* → Lvl true (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ]) (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
 cut-body (i ∙ ps) (i* ∙ ps*) = (λ _ → src-past {i* ∙ ps*} {(i* ∙ ps*) ⊕ [ ix 1 ] ⊕ [ ix 1 ]} ≼-refl) , (λ _ _ → lt)
-                             , mk⇔ (λ _ → refl) (λ _ → refl) , no , no*
+                             , mk⇔ (λ _ → refl) (λ _ → refl) , nu₀ , nu₀*
   where
     lt : ((i ∙ ps) ⊕ [ ix 0 ]) ≺ ((i ∙ ps) ⊕ [ ix 1 ])
     lt = Equivalence.from T-≡ (<ᵖ-part (i ∙ ps) [] [] refl)
 
-    no : ¬ ((i ∙ ps) ⊕ [ ix 0 ]) ⊑ ((i ∙ ps) ⊕ [ ix 1 ])
-    no le with ⊑-snoc (i ∙ ps) le
+    nu₀ : ¬ ((i ∙ ps) ⊕ [ ix 0 ]) ⊑ ((i ∙ ps) ⊕ [ ix 1 ])
+    nu₀ le with ⊑-snoc (i ∙ ps) le
     ... | inj₁ le′ = child-⊑ (i ∙ ps) le′
     ... | inj₂ e with ⊕-injʳ (i ∙ ps) (i ∙ ps) e
     ...   | ()
 
-    no* : ¬ ((i* ∙ ps*) ⊕ [ ix 0 ]) ⊑ ((i* ∙ ps*) ⊕ [ ix 1 ] ⊕ [ ix 1 ])
-    no* le with ⊑-snoc ((i* ∙ ps*) ⊕ [ ix 1 ]) le
+    nu₀* : ¬ ((i* ∙ ps*) ⊕ [ ix 0 ]) ⊑ ((i* ∙ ps*) ⊕ [ ix 1 ] ⊕ [ ix 1 ])
+    nu₀* le with ⊑-snoc ((i* ∙ ps*) ⊕ [ ix 1 ]) le
     ... | inj₂ e with ⊕-injʳ (i* ∙ ps*) ((i* ∙ ps*) ⊕ [ ix 1 ]) e
     ...   | ()
-    no* le | inj₁ le′ with ⊑-snoc (i* ∙ ps*) le′
+    nu₀* le | inj₁ le′ with ⊑-snoc (i* ∙ ps*) le′
     ... | inj₁ le″ = child-⊑ (i* ∙ ps*) le″
     ... | inj₂ e with ⊕-injʳ (i* ∙ ps*) (i* ∙ ps*) e
     ...   | ()
@@ -512,6 +512,9 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
             mem : j ∈ Rel.bk RS N (Rel.φ RS N j)
             mem = Rel.in-bk RS sx′ u₀′ nl₀
 
+            eq2 : ∀ {e′} → σc N j e′ → ¬ e′ ≡ end → up (up (φσ N j ⊕ [ ix 0 ])) ≡ Rel.φ RS N j
+            eq2 y ne = trans (cong up (up-⊕ (φσ N j) (ix 0))) (trans (cong up (ψ-val Rs N y ne)) (up-⊕ _ (sub (reader* p*))))
+
             at : ∀ e′ → σc N j e′ → Unpinned e′
                → j ∈ (Rel.bk RS N (up (up (φσ N j ⊕ [ ix 0 ]))) ++ Rel.bk RS N (up (up (up (up (φσ N j ⊕ [ ix 0 ]))))))
             at end y _ = ∈-++⁺ʳ (Rel.bk RS N (up (up (φσ N j ⊕ [ ix 0 ])))) (subst (λ z → j ∈ Rel.bk RS N z) (sym eq4) mem)
@@ -521,11 +524,9 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
                        (trans (cong (λ z → up (up (up z))) (ψ-end Rs N y))
                          (trans (cong (λ z → up (up z)) (up-⊕ _ last)) (trans (cong up (up-⊕ _ (ix 1))) (up-⊕ _ (sub (reader* p*))))))
             at (pin _) _ ()
-            at (out _) y _ = ∈-++⁺ˡ (subst (λ z → j ∈ Rel.bk RS N z) (sym (eq2 y (λ ()))) mem)
+            at (Ev.out _) y _ = ∈-++⁺ˡ (subst (λ z → j ∈ Rel.bk RS N z) (sym (eq2 y (λ ()))) mem)
             at skip y _     = ∈-++⁺ˡ (subst (λ z → j ∈ Rel.bk RS N z) (sym (eq2 y (λ ()))) mem)
 
-            eq2 : ∀ {e′} → σc N j e′ → ¬ e′ ≡ end → up (up (φσ N j ⊕ [ ix 0 ])) ≡ Rel.φ RS N j
-            eq2 y ne = trans (cong up (up-⊕ (φσ N j) (ix 0))) (trans (cong up (ψ-val Rs N y ne)) (up-⊕ _ (sub (reader* p*))))
 
     -- A source row's first child put: at its image's first child, or
     -- under where the hot puts the row.
@@ -662,13 +663,13 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
         -- A put row: a pin, or the hot's.
         pb-row : ∀ {k e l} → σc N k e → Pσ N k l → π (srcMap Rs N) k l → k ≺ z → l ≺ z*
         pb-row {e = pin r} x pl _ = pbp (r , x , pl)
-        pb-row {e = out _} x _ pl = pbs ((_ , ct-src-hot x tt) , pl)
+        pb-row {e = Ev.out _} x _ pl = pbs ((_ , ct-src-hot x tt) , pl)
         pb-row {e = skip}  x _ pl = pbs ((_ , ct-src-hot x tt) , pl)
         pb-row {e = end}   x _ pl = pbs ((_ , ct-src-hot x tt) , pl)
 
         pa-row : ∀ {k e l} → σc N k e → Pσ N k l → π (srcMap Rs N) k l → l ≺ z* → k ≺ z
         pa-row {e = pin r} x pl _ = pap (r , x , pl)
-        pa-row {e = out _} x _ pl = pas ((_ , ct-src-hot x tt) , pl)
+        pa-row {e = Ev.out _} x _ pl = pas ((_ , ct-src-hot x tt) , pl)
         pa-row {e = skip}  x _ pl = pas ((_ , ct-src-hot x tt) , pl)
         pa-row {e = end}   x _ pl = pas ((_ , ct-src-hot x tt) , pl)
 
@@ -690,7 +691,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     ann-src x = let a = annotate-bd n (elab ρι s) ρ* uρ* (dbd (lw* env)) (p* ⊕ [ ix 1 ]) x in proj₁ a , SameBd.from (Out.bd-pin* Rs) (proj₂ a)
 
     -- A SOURCE HANGS BEFORE IT ENDS: its tree's.
-    ct-src-ends : ∀ N → Cuts.EndsAt (λ N → TR (Rel.Q RS N)) (Rel.Bd* RS) N
+    ct-src-ends : ∀ N → Cuts.EndsAt (λ N′ → TR (Tab* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) N′)) (Rel.Bd* RS) N
     ct-src-ends N x = tree-ends false n (elab ρι s) ρ* uρ* (lw* env) ((p* ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) (admits-step (lw* env) (admits-step (lw* env) a*))
       {N} (SameBd.to (Out.bd-pin* Rs) x)
 
@@ -698,7 +699,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
       -- THE ANNOTATION KEEPS ITS SOURCE'S BOUNDARIES OUT OF ITS BURST until
       -- the source ends: its body reads the source to its end.
       ct-ann-keep : ∀ {N b* g} ⦃ _ : OkAt Sp N ⦄ → Rel.Bd* RS N b* g → T (not (inside ((p* ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) b*))
-                  → (∀ {e} → TR (Rel.Q RS N) e end → hold g b* ≼ e) → ct-ann-bd* N b* g
+                  → (∀ {e} → TR (Tab* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) N) e end → hold g b* ≼ e) → ct-ann-bd* N b* g
       -- No elaborated placement lies over a mark.
       ct-src-put-off : ∀ {N k e l z*} ⦃ _ : OkAt Sp N ⦄ → σc N k e → Rel.Put RS N k l → Mark (Rel.Bd* RS N) z* → ¬ l ⊑ z*
       -- THE CONNECT'S OTHER SUBSCRIPTIONS ARE FAIR TO ITS SOURCE: the

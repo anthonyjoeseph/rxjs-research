@@ -22,7 +22,7 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
+open import Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈-++⁺ʳ)
 open import Data.List.Relation.Unary.All using (All; _∷_; lookup)
 import Data.List.Relation.Unary.All as All
 open import Data.List.Relation.Unary.Any using (here; there)
@@ -32,13 +32,13 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
 open import Data.Bool.Properties using (T-≡)
-open import Data.List.Properties using (∷-injective)
+open import Data.List.Properties using (∷-injective; ++-cancelˡ)
 open import Function using (_⇔_; Equivalence; mk⇔)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂; cong)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; connected)
-open import denotation.Position using (Pos; Label; Instant; _∙_; root; _≟ᵖ_; _⊕_; frame; cascade; inside; ix; sub)
+open import denotation.Position using (Pos; Label; Instant; _∙_; root; _≟ᵖ_; _⊕_; frame; cascade; inside; ix; sub; instant; path)
 open import denotation.Events using (Timeline; fresh; <ᵖ-split)
 open import denotation.EmissionSet using (EmissionSet; Ev; Unpinned; _≺_; _≼_; pin; out; DenEnv; enter)
 import denotation.EmissionSet as ES
@@ -109,6 +109,44 @@ infixl 5 _⊕ˡ_
 _⊕ˡ_ : Pos → List Label → Pos
 q ⊕ˡ []       = q
 q ⊕ˡ (l ∷ ls) = (q ⊕ [ l ]) ⊕ˡ ls
+
+-- Walked or stepped, one path.
+⊕ˡ-⊕ : ∀ q ls → q ⊕ˡ ls ≡ q ⊕ ls
+⊕ˡ-⊕ q []       = sym (⊕-identityʳ q)
+⊕ˡ-⊕ q (l ∷ ls) = trans (⊕ˡ-⊕ (q ⊕ [ l ]) ls) (⊕-assoc q [ l ] ls)
+
+⊕ˡ-++ : ∀ q xs ys → q ⊕ˡ (xs L.++ ys) ≡ (q ⊕ˡ xs) ⊕ˡ ys
+⊕ˡ-++ q []       ys = refl
+⊕ˡ-++ q (x ∷ xs) ys = ⊕ˡ-++ (q ⊕ [ x ]) xs ys
+
+-- A walk naming no reader's lane.
+NoSub : List Label → Set
+NoSub zs = ∀ {v} → ¬ sub v ∈ zs
+
+-- A list past a label its tail lacks: the label in its head.
+split-off : ∀ {A : Set} (as zs bs : List A) {x ys} → ¬ x ∈ zs → as L.++ zs ≡ bs L.++ (x ∷ ys) → Σ (List A) λ ys′ → as ≡ bs L.++ (x ∷ ys′)
+split-off []       zs []       nx eq = ⊥-elim (nx (subst (_ ∈_) (sym eq) (here refl)))
+split-off (a ∷ as) zs []       nx eq = as , cong (_∷ as) (proj₁ (∷-injective eq))
+split-off []       zs (b ∷ bs) nx eq = ⊥-elim (nx (subst (_ ∈_) (sym eq) (∈-++⁺ʳ (b ∷ bs) (here refl))))
+split-off (a ∷ as) zs (b ∷ bs) nx eq with ∷-injective eq
+... | refl , eq′ with split-off as zs bs nx eq′
+...   | ys′ , e = ys′ , cong (b ∷_) e
+
+-- A WALK NAMING NO LANE KEEPS THE LANES IT STARTS UNDER.
+lane-up : ∀ p zs {h v ys} → NoSub zs → p ⊕ˡ zs ≡ h ⊕ˡ (sub v ∷ ys) → Σ (List Label) λ ys′ → p ≡ h ⊕ˡ (sub v ∷ ys′)
+lane-up (i ∙ pp) zs {j ∙ hp} {v} {ys} ns eq = go (trans (sym (⊕ˡ-⊕ (i ∙ pp) zs)) (trans eq (⊕ˡ-⊕ (j ∙ hp) (sub v ∷ ys))))
+  where
+    go : (i ∙ (pp L.++ zs)) ≡ (j ∙ (hp L.++ (sub v ∷ ys))) → Σ (List Label) λ ys′ → (i ∙ pp) ≡ (j ∙ hp) ⊕ˡ (sub v ∷ ys′)
+    go e with cong instant e | split-off pp zs hp ns (cong path e)
+    ... | refl | ys′ , e′ = ys′ , trans (cong (i ∙_) e′) (sym (⊕ˡ-⊕ (i ∙ hp) (sub v ∷ ys′)))
+
+-- ONE ROW'S LANE NAMES ONE READER.
+lane-inj : ∀ h {a b as bs} → h ⊕ˡ (sub a ∷ as) ≡ h ⊕ˡ (sub b ∷ bs) → a ≡ b
+lane-inj (i ∙ hp) {a} {b} {as} {bs} eq =
+  sub-inj (proj₁ (∷-injective (++-cancelˡ hp (sub a ∷ as) (sub b ∷ bs) (cong path (trans (sym (⊕ˡ-⊕ (i ∙ hp) (sub a ∷ as))) (trans eq (⊕ˡ-⊕ (i ∙ hp) (sub b ∷ bs))))))))
+  where
+    sub-inj : ∀ {x y} → sub x ≡ sub y → x ≡ y
+    sub-inj refl = refl
 
 ------------------------------------------------------------------------
 -- Alike instants, alike cuts
@@ -678,23 +716,85 @@ data Fair {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (N : ℕ) (p p* : 
           → Σ Pos λ x* → Σ (List Label) λ ys* → u* ≡ ψ (Ψ i N) h ⊕ˡ (sub x* ∷ ys*))
        → (T b → ∀ {X} (i : X ∈ Γ) {h e x ys x* ys*} → Rows (lookup (ρ N) i) h e → u ≡ h ⊕ˡ (sub x ∷ ys)
           → u* ≡ ψ (Ψ i N) h ⊕ˡ (sub x* ∷ ys*) → Fair Ψ ρ N p p* true x x*)
+       → (T b → ∀ {X} (i : X ∈ Γ) {h e v ys} → Rows (lookup (ρ N) i) h e → p ≡ h ⊕ˡ (sub v ∷ ys)
+          → Σ Pos λ v* → Σ (List Label) λ ys* → p* ≡ ψ (Ψ i N) h ⊕ˡ (sub v* ∷ ys*))
+       → (T b → ∀ {X} (i : X ∈ Γ) {h e v ys v* ys*} → Rows (lookup (ρ N) i) h e → p ≡ h ⊕ˡ (sub v ∷ ys)
+          → p* ≡ ψ (Ψ i N) h ⊕ˡ (sub v* ∷ ys*) → ¬ u ⊑ v → Fair Ψ ρ N u u* true v v*)
        → Fair Ψ ρ N p p* b u u*
+
+-- A subscription under a lane, its image under the lane's image.
+LaneAt : ∀ {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (N : ℕ) (q q* : Pos) → Set₁
+LaneAt {Γ} Ψ ρ N q q* = ∀ {X} (i : X ∈ Γ) {h e v ys} → Rows (lookup (ρ N) i) h e → q ≡ h ⊕ˡ (sub v ∷ ys)
+  → Σ Pos λ v* → Σ (List Label) λ ys* → q* ≡ ψ (Ψ i N) h ⊕ˡ (sub v* ∷ ys*)
+
+-- The reader of each lane a subscription lies under, seen from a pair
+-- not over it.
+LaneFair : ∀ {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (N : ℕ) (q q* u u* : Pos) → Set₁
+LaneFair {Γ} Ψ ρ N q q* u u* = ∀ {X} (i : X ∈ Γ) {h e v ys v* ys*} → Rows (lookup (ρ N) i) h e → q ≡ h ⊕ˡ (sub v ∷ ys)
+  → q* ≡ ψ (Ψ i N) h ⊕ˡ (sub v* ∷ ys*) → ¬ u ⊑ v → Fair Ψ ρ N u u* true v v*
+
+-- A subscription no lane of a pair's lies under.
+LaneFree : ∀ {Γ} → (ℕ → All Tb.Listed Γ) → ℕ → Pos → Pos → Set₁
+LaneFree {Γ} ρ N w z = ∀ {X} (i : X ∈ Γ) {h e x ys} → Rows (lookup (ρ N) i) h e → z ≡ h ⊕ˡ (sub x ∷ ys) → ¬ w ⊑ x
 
 -- Seen with a hot fewer.
 fair-wk : ∀ {Γ X} {Ψ : Maps (X ∷ Γ)} {t : ℕ → Tb.Listed X} {ρ : ℕ → All Tb.Listed Γ} {N p p* b u u*}
         → Fair Ψ (λ N′ → t N′ ∷ ρ N′) N p p* b u u* → Fair (λ i → Ψ (there i)) ρ N p p* b u u*
-fair-wk (fair o td al rd rf) = fair o td (λ i → al (there i)) (λ tb i {h} {e} {x} {ys} r eq → rd tb (there i) {h} {e} {x} {ys} r eq)
+fair-wk (fair o td al rd rf la lf) = fair o td (λ i → al (there i)) (λ tb i {h} {e} {x} {ys} r eq → rd tb (there i) {h} {e} {x} {ys} r eq)
   (λ tb i {h} {e} {x} {ys} {x*} {ys*} r eq e* → fair-wk (rf tb (there i) {h} {e} {x} {ys} {x*} {ys*} r eq e*))
+  (λ tb i {h} {e} {v} {ys} r eq → la tb (there i) {h} {e} {v} {ys} r eq)
+  (λ tb i {h} {e} {v} {ys} {v*} {ys*} r eq e* nu → fair-wk (lf tb (there i) {h} {e} {v} {ys} {v*} {ys*} r eq e* nu))
 
 -- A pair seen from one subscription is seen from another every pair so
 -- seen is ordered against alike.
 fair-ord : ∀ {Γ} {Ψ : Maps Γ} {ρ N p p* b u u*} → Fair Ψ ρ N p p* b u u* → Order b u u* p p*
-fair-ord (fair o _ _ _ _) = o
+fair-ord (fair o _ _ _ _ _ _) = o
+
+fair-true : ∀ {Γ} {Ψ : Maps Γ} {ρ N p p* b u u*} → T b → Fair Ψ ρ N p p* b u u* → Fair Ψ ρ N p p* true u u*
+fair-true {b = true} _ G = G
 
 fair-to : ∀ {Γ} {Ψ : Maps Γ} {ρ N p p* q q*} → (∀ {b u u*} → Fair Ψ ρ N p p* b u u* → Order b u u* q q*)
+        → (∀ {u u*} → Fair Ψ ρ N p p* true u u* → LaneAt Ψ ρ N q q*)
+        → (∀ {u u*} → Fair Ψ ρ N p p* true u u* → LaneFair Ψ ρ N q q* u u*)
         → ∀ {b u u*} → Fair Ψ ρ N p p* b u u* → Fair Ψ ρ N q q* b u u*
-fair-to c F@(fair o td al rd rf) =
-  fair (c F) td al rd (λ tb i {h} {e} {x} {ys} {x*} {ys*} r eq e* → fair-to c (rf tb i {h} {e} {x} {ys} {x*} {ys*} r eq e*))
+fair-to c ca cf F@(fair o td al rd rf la lf) =
+  fair (c F) td al rd (λ tb i {h} {e} {x} {ys} {x*} {ys*} r eq e* → fair-to c ca cf (rf tb i {h} {e} {x} {ys} {x*} {ys*} r eq e*))
+    (λ tb → ca (fair-true tb F)) (λ tb → cf (fair-true tb F))
+
+-- WHAT A PAIR IS FAIR TO IS FAIR TO IT, where none of the pair's lanes'
+-- readers lies under it: each side's lanes are the other's.
+fair-flip : ∀ {Γ} {Ψ : Maps Γ} {ρ N p p* w w*} → Fair Ψ ρ N p p* true w w* → Tied true p p*
+          → (∀ {X} (i : X ∈ Γ) {h e} → Rows (lookup (ρ N) i) h e → Unpinned e → ¬ late (Ψ i N) h → ¬ h ⊑ p → Order true p p* h (ψ (Ψ i N) h))
+          → LaneFree ρ N w p → Fair Ψ ρ N w w* true p p*
+fair-flip (fair o _ _ rd rf la lf) td al nf =
+  fair (twin-sym o) td al (λ _ → la tt)
+    (λ _ i {h} {e} {x} {ys} {x*} {ys*} r eq e* → lf tt i {h} {e} {x} {ys} {x*} {ys*} r eq e* (nf i {h} {e} {x} {ys} r eq))
+    (λ _ → rd tt) (λ _ i {h} {e} {v} {ys} {v*} {ys*} r eq e* _ → rf tt i {h} {e} {v} {ys} {v*} {ys*} r eq e*)
+
+-- Down a walk naming no lane, a subscription keeps its lanes.
+lane-at-dn : ∀ {Γ} {Ψ : Maps Γ} {ρ N p p*} zs zs* → NoSub zs → LaneAt Ψ ρ N p p* → LaneAt Ψ ρ N (p ⊕ˡ zs) (p* ⊕ˡ zs*)
+lane-at-dn {Ψ = Ψ} {N = N} {p} zs zs* ns la i {h} {e} {v} {ys} r eq with lane-up p zs {h} {v} {ys} ns eq
+... | ys′ , eq′ with la i {h} {e} {v} {ys′} r eq′
+...   | v* , ys* , e* = v* , ys* L.++ zs* , trans (cong (_⊕ˡ zs*) e*) (sym (⊕ˡ-++ (ψ (Ψ i N) h) (sub v* ∷ ys*) zs*))
+
+lane-fair-dn : ∀ {Γ} {Ψ : Maps Γ} {ρ N p p* u u*} zs zs* → NoSub zs → LaneAt Ψ ρ N p p* → LaneFair Ψ ρ N p p* u u*
+             → LaneFair Ψ ρ N (p ⊕ˡ zs) (p* ⊕ˡ zs*) u u*
+lane-fair-dn {Ψ = Ψ} {ρ} {N} {p} {p*} {u} {u*} zs zs* ns la lf i {h} {e} {v} {ys} {v*} {ys*} r eq e* nu with lane-up p zs {h} {v} {ys} ns eq
+... | ys′ , eq′ with la i {h} {e} {v} {ys′} r eq′
+...   | w* , ws* , ew = subst (λ a → Fair Ψ ρ N u u* true v a) (lane-inj (ψ (Ψ i N) h) {w*} {v*} {ws* L.++ zs*} {ys*} ew′) (lf i {h} {e} {v} {ys′} {w*} {ws*} r eq′ ew nu)
+  where
+    ew′ : ψ (Ψ i N) h ⊕ˡ (sub w* ∷ ws* L.++ zs*) ≡ ψ (Ψ i N) h ⊕ˡ (sub v* ∷ ys*)
+    ew′ = trans (⊕ˡ-++ (ψ (Ψ i N) h) (sub w* ∷ ws*) zs*) (trans (cong (_⊕ˡ zs*) (sym ew)) e*)
+
+-- A pair seen from a subscription is seen alike from one down a walk
+-- naming no lane.
+fair-dn : ∀ {Γ} {Ψ : Maps Γ} {ρ N p p*} zs zs* → NoSub zs → ∀ {b u u*} → Fair Ψ ρ N p p* b u u* → Fair Ψ ρ N (p ⊕ˡ zs) (p* ⊕ˡ zs*) b u u*
+fair-dn {Ψ = Ψ} {ρ} {N} {p} {p*} zs zs* ns = fair-to (λ {b} {u} {u*} F → ord-down {b} {u} {u*} zs zs* (fair-ord F)) at af
+  where
+    at : ∀ {u u*} → Fair Ψ ρ N p p* true u u* → LaneAt Ψ ρ N (p ⊕ˡ zs) (p* ⊕ˡ zs*)
+    at (fair _ _ _ _ _ la _) = lane-at-dn {Ψ = Ψ} {ρ} {N} {p} {p*} zs zs* ns (la tt)
+    af : ∀ {u u*} → Fair Ψ ρ N p p* true u u* → LaneFair Ψ ρ N (p ⊕ˡ zs) (p* ⊕ˡ zs*) u u*
+    af {u} {u*} (fair _ _ _ _ _ la lf) = lane-fair-dn {Ψ = Ψ} {ρ} {N} {p} {p*} {u} {u*} zs zs* ns (la tt) (lf tt)
 
 -- A stream's rows not late and its puts, and their descendants, seen
 -- from a subscription as another part's: those it keeps.
@@ -715,9 +815,10 @@ Parts Ψ ρ {P = P} R N w w* Keep =
 -- subscription fair to the first.
 BdFair : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) → ℕ → Pos → Pos → EmissionSet A → (Pos → Pos) → (Pos → Set) → Pos → Pos → Set₁
 BdFair Ψ ρ N p p* L φ Late z z* =
-    (∀ {y e l ls l* ls*} → L y e → T (shownᵇ e) → ¬ Late y → ¬ z ⊑ y → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φ y ⊕ˡ (l* ∷ ls*)) true z z*)
+    (∀ {y e l ls l* ls*} → L y e → T (shownᵇ e) → ¬ Late y → ¬ z ⊑ y → LaneFree ρ N (y ⊕ˡ (l ∷ ls)) z
+       → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φ y ⊕ˡ (l* ∷ ls*)) true z z*)
   × (∀ {b u u*} → Fair Ψ ρ N p p* b u u* → Order b u u* z z*)
-  × (∀ {w w*} → Fair Ψ ρ N p p* true w w* → Fair Ψ ρ N w w* true z z*)
+  × (∀ {w w*} → Fair Ψ ρ N p p* true w w* → LaneFree ρ N w z → Fair Ψ ρ N w w* true z z*)
 
 ------------------------------------------------------------------------
 -- The record and what it carries past the correspondence

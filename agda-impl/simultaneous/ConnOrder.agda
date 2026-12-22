@@ -32,7 +32,7 @@ open import simultaneous.Readings using (instantOf)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin; Unpinned; _≺_; module Connecting)
 open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-trans; ≺-irrefl; ≺-absurd)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-snoc; ⊑-snoc⁺; ⊑-≼)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-snoc; ⊑-snoc⁺; ⊑-≼; ⊑-cmp; ⊑-trans)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
 open import simultaneous.SObs using (lone; ext; module Elaborate)
@@ -47,7 +47,7 @@ open import denotation.Up using (up; up-⊕)
 open import simultaneous.TableEnv
   using (Ren; ψ; π; Tab; Linked; Lvl; Placed; shownᵇ; Alike; alike; cut; cut-put; linked-l; linked-r; linked-r*;
   Aligned; AlignedAt; LinkedOn; Rest; RestAt; Out; EnvR; maps; lw; lw*; Admits; EnvCut; BdFair; Fair; Parts; PutPast;
-  Order; Ahead; Twin; relMap; _⊕ˡ_; ⊑-⊕ˡ; Maps; apart-ext; fair; fair-wk; fair-ord; fair-to; ord-down; twin-sym; late; other)
+  Order; Ahead; Twin; relMap; _⊕ˡ_; ⊑-⊕ˡ; Maps; apart-ext; fair; fair-wk; fair-ord; fair-dn; fair-flip; LaneAt; LaneFair; LaneFree; NoSub; ord-down; twin-sym; late; other)
 open import simultaneous.TableHot using (reader*; annZs; module ConnEnv)
 open import simultaneous.JoinRest using (lvl-sub*; lvl-dn*; lvl-wk; pl-sub*; down)
 open import simultaneous.ConnTable using (module Conn; if-t; if-t→; if-t←; if-f→; if-f←)
@@ -302,7 +302,7 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
     -- A shown body row's subscriptions see a source boundary pair as
     -- another part's.
     c-body-src-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → Mark (Rel.Bd RS N) z → Mark (ct-ann-bd* N) z* → CP.IS.Between N z z* → SrcX N z z*
-                    → ∀ {y e l ls l* ls*} → βc N y e → T (shownᵇ e) → ¬ Rel.Late Rb N y → ¬ z ⊑ y
+                    → ∀ {y e l ls l* ls*} → βc N y e → T (shownᵇ e) → ¬ Rel.Late Rb N y → ¬ z ⊑ y → LaneFree ρ N (y ⊕ˡ (l ∷ ls)) z
                     → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (Rel.φ Rb N y ⊕ˡ (l* ∷ ls*)) true z z*
     -- THE CONNECT'S OWN PAIR, which its burst holds, as a boundary pair:
     -- cutting the scope alike, seen from its shown rows' subscriptions,
@@ -323,7 +323,7 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
                 → (instantOf p ≡ instantOf y ⇔ instantOf p* ≡ instantOf (Rel.φ Rb N y))
     -- The connect under a row in scope seen fair by a row off it.
     c-rows-sub : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Late′ N y → ¬ p ⊑ y
-               → ∀ {X} (i : X ∈ Γ) {h e′ x ys x* ys*} → Rows (lookup (ρ N) i) h e′ → p ≡ h ⊕ˡ (sub x ∷ ys)
+               → LaneFree ρ N (y ⊕ˡ (l ∷ ls)) p → ∀ {X} (i : X ∈ Γ) {h e′ x ys x* ys*} → Rows (lookup (ρ N) i) h e′ → p ≡ h ⊕ˡ (sub x ∷ ys)
                → p* ≡ ψ (maps env i N) h ⊕ˡ (sub x* ∷ ys*) → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true x x*
     -- A row in scope not over the pair: its image not over it either.
     c-img-up : ∀ N ⦃ _ : OkAt Sp N ⦄ {X} (i : X ∈ Γ) {h e} → Rows (lookup (ρ N) i) h e → Unpinned e → ¬ late (maps env i N) h
@@ -337,11 +337,21 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
     -- places the elaborated pair under the row's image, nor orders the
     -- reader's subscription against a pair twin to the connect.  Owed by
     -- the reader that subscribed the lane, threaded as context.
-    c-sub-p : ∀ N ⦃ _ : OkAt Sp N ⦄ {X} (i : X ∈ Γ) {h e x ys} → Rows (lookup (ρ N) i) h e → p ≡ h ⊕ˡ (sub x ∷ ys)
-            → Σ Pos λ x* → Σ (List Label) λ ys* → p* ≡ ψ (maps env i N) h ⊕ˡ (sub x* ∷ ys*)
-    c-sub-back : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → Fair (maps env) ρ N p p* true w w*
-               → ∀ {X} (i : X ∈ Γ) {h e x ys x* ys*} → Rows (lookup (ρ N) i) h e → p ≡ h ⊕ˡ (sub x ∷ ys)
-               → p* ≡ ψ (maps env i N) h ⊕ˡ (sub x* ∷ ys*) → Fair (maps env) ρ N w w* true x x*
+    c-sub-p : ∀ N ⦃ _ : OkAt Sp N ⦄ → LaneAt (maps env) ρ N p p*
+    c-lane-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {X} (i : X ∈ Γ) {h e v ys v* ys*} → Rows (lookup (ρ N) i) h e → p ≡ h ⊕ˡ (sub v ∷ ys)
+                → p* ≡ ψ (maps env i N) h ⊕ˡ (sub v* ∷ ys*) → Fair (maps env) ρ N p p* true v v*
+    -- A CONNECT ROW UNDER A ROW IN SCOPE (a body reader's): its image under
+    -- the row's image, and the reader seeing the connect fair.
+    c-rows-lane-at : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Late′ N y → ¬ p ⊑ y
+                   → LaneAt (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*))
+    c-rows-lane-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Late′ N y → ¬ p ⊑ y
+                     → LaneFair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) p p*
+    -- A BODY PAIR UNDER THE SOURCE'S HOT: the lane's reader in the body,
+    -- under no subscription under a shown body row.
+    c-body-lane-in : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → BodyX N z z* → ∀ {h e x ys} → Rows (hotOf (σ N)) h e → z ≡ h ⊕ˡ (sub x ∷ ys)
+                   → (p ⊕ [ ix 0 ]) ⊑ x
+    c-body-lane-free : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → BodyX N z z* → ∀ {y e l ls} → βc N y e → T (shownᵇ e) → ¬ Rel.Late Rb N y → ¬ z ⊑ y
+                     → ∀ {h e′ x ys} → Rows (hotOf (σ N)) h e′ → z ≡ h ⊕ˡ (sub x ∷ ys) → ¬ (y ⊕ˡ (l ∷ ls)) ⊑ x
     -- A body row's image and a source row's first child's apart.
     c-apart-bs : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e j e₀} → βc N y e → Unpinned e → ¬ Rel.Late Rb N y → σc N j e₀ → Unpinned e₀ → ¬ Rel.Late RS N j
                → ¬ Rel.φ Rb N y ⊑ (φσ N j ⊕ [ ix 0 ]) × ¬ (φσ N j ⊕ [ ix 0 ]) ⊑ Rel.φ Rb N y
@@ -389,29 +399,72 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
 
   -- Ordered against the connect's anchor, so against the source's.
   to-src : ∀ {N c u u*} → Fair (maps env) ρ N p p* c u u* → Fair (maps env) ρ N (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) c u u*
-  to-src = fair-to (λ {c} {u} {u*} G → ord-down {c} {u} {u*} (ix 1 ∷ []) (ix 1 ∷ ix 1 ∷ []) (fair-ord G))
+  to-src = fair-dn (ix 1 ∷ []) (ix 1 ∷ ix 1 ∷ []) ns-ix
+
+  ns-ix : ∀ {n} → NoSub (ix n ∷ [])
+  ns-ix (here ())
+  ns-ix (there ())
+
+  -- The connect lies under no row of its source's hot: each lies past it.
+  p-off : ∀ N {h e v ys} → Rows (hotOf (σ N)) h e → p ≡ h ⊕ˡ (sub v ∷ ys) → ⊥
+  p-off N {h} {v = v} {ys} r eq =
+    ⊑-≼ (subst (h ⊑_) (sym eq) (⊑-⊕ˡ h (sub v ∷ ys))) (≺-≼-≺ {p} {p ⊕ [ ix 1 ]} {h} (≺-ext p []) (Rel.after RS (src-row N r)))
 
   as-true : ∀ {N c u u*} → T c → Fair (maps env) ρ N p p* c u u* → Fair (maps env) ρ N p p* true u u*
   as-true {c = true} _ F = F
 
-  -- A PAIR FAIR TO THE CONNECT IS FAIR TO ITS BODY: ordered against the
-  -- body's anchor as against the connect's, against a source row as the
-  -- source orders it, and read off no source row: it lies under none.
-  fair-up : ∀ N ⦃ _ : OkAt Sp N ⦄ {c u u*} → Fair (maps env) ρ N p p* c u u* → Fair (Ψ′ Rs) ρ′ N (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ]) c u u*
-  fair-up N {c} {u} {u*} F@(fair o td al rd rf) =
-    fair (ord-down {c} {u} {u*} (ix 0 ∷ []) (ix 0 ∷ []) o) td al′
-      (λ { tb (here refl) {h} {e} {x} {ys} r eq → ⊥-elim (off {h} {e} {x} {ys} tb r eq)
-         ; tb (there i) {h} {e} {x} {ys} r eq → rd tb i {h} {e} {x} {ys} r eq })
-      (λ { tb (here refl) {h} {e} {x} {ys} {x*} {ys*} r eq _ → ⊥-elim (off {h} {e} {x} {ys} tb r eq)
-         ; tb (there i) {h} {e} {x} {ys} {x*} {ys*} r eq e* → fair-up N (rf tb i {h} {e} {x} {ys} {x*} {ys*} r eq e*) })
+  -- A PAIR SEEN FROM A SUBSCRIPTION IS SEEN SO IN THE BODY'S SCOPE, the
+  -- subscription under no source row's lane, the pair and each reader of
+  -- a lane the subscription lies under fair to the connect: ordered
+  -- against a source row as the source orders it, and read off none.
+  fair-ext : ∀ N ⦃ _ : OkAt Sp N ⦄ {s s* c u u*} → Fair (maps env) ρ N s s* c u u* → Fair (maps env) ρ N p p* c u u*
+           → (∀ {X} (i : X ∈ Γ) {h e v ys v* ys*} → Rows (lookup (ρ N) i) h e → s ≡ h ⊕ˡ (sub v ∷ ys)
+              → s* ≡ ψ (maps env i N) h ⊕ˡ (sub v* ∷ ys*) → Fair (maps env) ρ N p p* true v v*)
+           → (∀ {h e v ys} → Rows (hotOf (σ N)) h e → s ≡ h ⊕ˡ (sub v ∷ ys) → ⊥)
+           → Fair (Ψ′ Rs) ρ′ N s s* c u u*
+  fair-ext N {s} {s*} {c} {u} {u*} (fair o td al rd rf la lf) G L ns = fair o td al′ rd′ rf′ la′ lf′
     where
       off : ∀ {h e x ys} → T c → Rows (hotOf (σ N)) h e → u ≡ h ⊕ˡ (sub x ∷ ys) → ⊥
-      off {x = x} {ys} tb r = fair-off RR N (to-src (as-true tb F)) (src-row N r) (sub x ∷ ys)
+      off {x = x} {ys} tb r = fair-off RR N (to-src (as-true tb G)) (src-row N r) (sub x ∷ ys)
+
+      G5 : T c → ∀ {X} (i : X ∈ Γ) {h e x ys x* ys*} → Rows (lookup (ρ N) i) h e → u ≡ h ⊕ˡ (sub x ∷ ys)
+         → u* ≡ ψ (maps env i N) h ⊕ˡ (sub x* ∷ ys*) → Fair (maps env) ρ N p p* true x x*
+      G5 tb with G
+      ... | fair _ _ _ _ rfG _ _ = rfG tb
 
       al′ : ∀ {X} (i : X ∈ A ∷ Γ) {h e} → Rows (lookup (ρ′ N) i) h e → Unpinned e → ¬ late (Ψ′ Rs i N) h → ¬ h ⊑ u
           → Order c u u* h (ψ (Ψ′ Rs i N) h)
-      al′ (here refl) {h} r un nl _ = ord-down {c} {u} {u*} [] (zs N h) (RestAt.twin RR N (to-src F) (src-row N r) un nl)
+      al′ (here refl) {h} r un nl _ = ord-down {c} {u} {u*} [] (zs N h) (RestAt.twin RR N (to-src G) (src-row N r) un nl)
       al′ (there i) r un nl nu = al i r un nl nu
+
+      rd′ : T c → ∀ {X} (i : X ∈ A ∷ Γ) {h e x ys} → Rows (lookup (ρ′ N) i) h e → u ≡ h ⊕ˡ (sub x ∷ ys)
+          → Σ Pos λ x* → Σ (List Label) λ ys* → u* ≡ ψ (Ψ′ Rs i N) h ⊕ˡ (sub x* ∷ ys*)
+      rd′ tb (here refl) {h} {e} {x} {ys} r eq = ⊥-elim (off {h} {e} {x} {ys} tb r eq)
+      rd′ tb (there i) {h} {e} {x} {ys} r eq = rd tb i {h} {e} {x} {ys} r eq
+
+      rf′ : T c → ∀ {X} (i : X ∈ A ∷ Γ) {h e x ys x* ys*} → Rows (lookup (ρ′ N) i) h e → u ≡ h ⊕ˡ (sub x ∷ ys)
+          → u* ≡ ψ (Ψ′ Rs i N) h ⊕ˡ (sub x* ∷ ys*) → Fair (Ψ′ Rs) ρ′ N s s* true x x*
+      rf′ tb (here refl) {h} {e} {x} {ys} r eq _ = ⊥-elim (off {h} {e} {x} {ys} tb r eq)
+      rf′ tb (there i) {h} {e} {x} {ys} {x*} {ys*} r eq e* =
+        fair-ext N (rf tb i {h} {e} {x} {ys} {x*} {ys*} r eq e*) (G5 tb i {h} {e} {x} {ys} {x*} {ys*} r eq e*) L ns
+
+      la′ : T c → ∀ {X} (i : X ∈ A ∷ Γ) {h e v ys} → Rows (lookup (ρ′ N) i) h e → s ≡ h ⊕ˡ (sub v ∷ ys)
+          → Σ Pos λ v* → Σ (List Label) λ ys* → s* ≡ ψ (Ψ′ Rs i N) h ⊕ˡ (sub v* ∷ ys*)
+      la′ tb (here refl) {h} {e} {v} {ys} r eq = ⊥-elim (ns {h} {e} {v} {ys} r eq)
+      la′ tb (there i) {h} {e} {v} {ys} r eq = la tb i {h} {e} {v} {ys} r eq
+
+      lf′ : T c → ∀ {X} (i : X ∈ A ∷ Γ) {h e v ys v* ys*} → Rows (lookup (ρ′ N) i) h e → s ≡ h ⊕ˡ (sub v ∷ ys)
+          → s* ≡ ψ (Ψ′ Rs i N) h ⊕ˡ (sub v* ∷ ys*) → ¬ u ⊑ v → Fair (Ψ′ Rs) ρ′ N u u* true v v*
+      lf′ tb (here refl) {h} {e} {v} {ys} r eq _ _ = ⊥-elim (ns {h} {e} {v} {ys} r eq)
+      lf′ tb (there i) {h} {e} {v} {ys} {v*} {ys*} r eq e* nu =
+        fair-ext N (lf tb i {h} {e} {v} {ys} {v*} {ys*} r eq e* nu) (L i {h} {e} {v} {ys} {v*} {ys*} r eq e*)
+          (λ {X} j {h′} {e′} {x} {ys′} {x*} {ys*′} r′ eq′ e*′ → G5 tb j {h′} {e′} {x} {ys′} {x*} {ys*′} r′ eq′ e*′)
+          (λ {h′} {e′} {x} {ys′} r′ eq′ → off {h′} {e′} {x} {ys′} tb r′ eq′)
+
+  -- A PAIR FAIR TO THE CONNECT IS FAIR TO ITS BODY.
+  fair-up : ∀ N ⦃ _ : OkAt Sp N ⦄ {c u u*} → Fair (maps env) ρ N p p* c u u* → Fair (Ψ′ Rs) ρ′ N (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ]) c u u*
+  fair-up N F = fair-dn (ix 0 ∷ []) (ix 0 ∷ []) ns-ix
+    (fair-ext N F F (λ {X} i {h} {e} {v} {ys} {v*} {ys*} → c-lane-fair N i {h} {e} {v} {ys} {v*} {ys*}) (λ {h} {e} {v} {ys} → p-off N {h} {e} {v} {ys}))
 
   -- A source row's first child ordered against a fair pair as the
   -- source row is, one label down.
@@ -573,51 +626,69 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
   no-pin refl ()
 
   -- A shown connect row is a body row, its image the body's.
-  shown-body : ∀ N {z z*} → (∀ {y e l ls l* ls*} → βc N y e → T (shownᵇ e) → ¬ Rel.Late Rb N y → ¬ z ⊑ y → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (Rel.φ Rb N y ⊕ˡ (l* ∷ ls*)) true z z*)
-             → ∀ {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Late′ N y → ¬ z ⊑ y → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*
-  shown-body N {z} {z*} f {y} {e} {l} {ls} {l*} {ls*} x sh nl nz with row x
-  ... | bodyR eq bx    = subst (λ w → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (w ⊕ˡ (l* ∷ ls*)) true z z*) (sym (ct-φc-body bx)) (f {y} {e} {l} {ls} {l*} {ls*} bx sh (nl-body eq nl) nz)
+  shown-body : ∀ N {z z*} → (∀ {y e l ls l* ls*} → βc N y e → T (shownᵇ e) → ¬ Rel.Late Rb N y → ¬ z ⊑ y → LaneFree ρ N (y ⊕ˡ (l ∷ ls)) z
+                              → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (Rel.φ Rb N y ⊕ˡ (l* ∷ ls*)) true z z*)
+             → ∀ {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Late′ N y → ¬ z ⊑ y → LaneFree ρ N (y ⊕ˡ (l ∷ ls)) z
+             → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*
+  shown-body N {z} {z*} f {y} {e} {l} {ls} {l*} {ls*} x sh nl nz lf with row x
+  ... | bodyR eq bx    = subst (λ w → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (w ⊕ˡ (l* ∷ ls*)) true z z*) (sym (ct-φc-body bx)) (f {y} {e} {l} {ls} {l*} {ls*} bx sh (nl-body eq nl) nz lf)
   ... | echoR _ _ _ es = ⊥-elim (no-skip es sh)
   ... | pinR _ _ ep    = ⊥-elim (no-pin ep sh)
 
   -- A body pair: the scope's tail, and fair to the connect as to the body.
   βZ : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → BodyX N z z* → ZC N z z*
-  βZ N ((ec , b1 , b2 , b3) , _) =
+  βZ N {z} {z*} bX@((ec , b1 , b2 , b3) , _) =
     proj₂ ec
-    , (λ {y} {e} {l} {ls} {l*} {ls*} → shown-body N (λ {y′} {e′} {l′} {ls′} {l*′} {ls*′} bx sh nl nz → fair-wk {t = λ N′ → hotOf (σ N′)} {ρ = ρ} (b1 {y′} {e′} {l′} {ls′} {l*′} {ls*′} bx sh nl nz)) {y} {e} {l} {ls} {l*} {ls*})
+    , (λ {y} {e} {l} {ls} {l*} {ls*} → shown-body N (λ {y′} {e′} {l′} {ls′} {l*′} {ls*′} bx sh nl nz lf → fair-wk {t = λ N′ → hotOf (σ N′)} {ρ = ρ}
+                    (b1 {y′} {e′} {l′} {ls′} {l*′} {ls*′} bx sh nl nz (free-up lf (λ {h} {e″} {x} {ys} → c-body-lane-free N bX {y′} {e′} {l′} {ls′} bx sh nl nz {h} {e″} {x} {ys}))))
+                 {y} {e} {l} {ls} {l*} {ls*})
     , (λ F → b2 (fair-up N F))
-    , (λ F → fair-wk {t = λ N′ → hotOf (σ N′)} {ρ = ρ} (b3 (fair-up N F)))
+    , (λ {w} {w*} F lf → fair-wk {t = λ N′ → hotOf (σ N′)} {ρ = ρ} (b3 (fair-up N F) (free-up lf (body-free F))))
+    where
+      -- Free of the body's scope's lanes: of the scope's, and of the
+      -- source's hot's.
+      free-up : ∀ {w} → LaneFree ρ N w z → (∀ {h e x ys} → Rows (hotOf (σ N)) h e → z ≡ h ⊕ˡ (sub x ∷ ys) → ¬ w ⊑ x) → LaneFree ρ′ N w z
+      free-up lf hf (here refl) {h} {e} {x} {ys} r eq = hf {h} {e} {x} {ys} r eq
+      free-up lf hf (there i) {h} {e} {x} {ys} r eq = lf i {h} {e} {x} {ys} r eq
+
+      -- A pair fair to the connect is over no reader in the body: the
+      -- reader under the connect, the pair beside it.
+      body-free : ∀ {w w*} → Fair (maps env) ρ N p p* true w w* → ∀ {h e x ys} → Rows (hotOf (σ N)) h e → z ≡ h ⊕ˡ (sub x ∷ ys) → ¬ w ⊑ x
+      body-free {w} F {h} {e} {x} {ys} r eq wx with ⊑-cmp w (p ⊕ [ ix 0 ]) wx (c-body-lane-in N bX {h} {e} {x} {ys} r eq)
+      ... | inj₂ pw = proj₁ (proj₂ (proj₂ (proj₂ (fair-ord F)))) (⊑-trans {p} {p ⊕ [ ix 0 ]} {w} (⊑-snoc⁺ p) pw)
+      ... | inj₁ wp with ⊑-snoc p wp
+      ...   | inj₁ w⊑p = proj₁ (proj₂ (proj₂ (fair-ord F))) w⊑p
+      ...   | inj₂ refl = proj₁ (proj₂ (proj₂ (proj₂ (fair-ord F)))) (⊑-snoc⁺ p)
 
   -- A source pair: fair to the connect as to the source.
   σZ : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → Mark (Rel.Bd RS N) z → Mark (ct-ann-bd* N) z* → CP.IS.Between N z z* → SrcX N z z* → ZC N z z*
   σZ N m m* btw x@(ec , s1 , s2 , s3) =
-    ec , (λ {y} {e} {l} {ls} {l*} {ls*} → shown-body N (λ {y′} {e′} {l′} {ls′} {l*′} {ls*′} → c-body-src-fair N m m* btw x {y′} {e′} {l′} {ls′} {l*′} {ls*′}) {y} {e} {l} {ls} {l*} {ls*}) , (λ F → s2 (to-src F)) , (λ F → s3 (to-src F))
+    ec , (λ {y} {e} {l} {ls} {l*} {ls*} → shown-body N (λ {y′} {e′} {l′} {ls′} {l*′} {ls*′} → c-body-src-fair N m m* btw x {y′} {e′} {l′} {ls′} {l*′} {ls*′}) {y} {e} {l} {ls} {l*} {ls*})
+       , (λ F → s2 (to-src F)) , (λ F lf → s3 (to-src F) lf)
 
   -- THE CONNECT'S PAIR CUTS ITS SCOPE ALIKE: aligned there.
   c-env-p : ∀ N ⦃ _ : OkAt Sp N ⦄ → EnvCut (maps env) ρ N p p*
   c-env-p N = env-cut (maps env) ρ N (λ {X} i → al {X} i N) (λ {X} i {h} {e} → c-skip-p N {X} i {h} {e}) (λ {X} i {h} {e} {l} → c-put-p N {X} i {h} {e} {l})
 
-  -- A SUBSCRIPTION TWIN TO THE CONNECT SEES IT FAIR: the connect linked
-  -- and twin to every row in scope not over it, where the subscription
-  -- sees fair the lane of a row in scope the connect lies under.
-  fair-p : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → Twin p p* w w*
-         → (∀ {X} (i : X ∈ Γ) {h e x ys x* ys*} → Rows (lookup (ρ N) i) h e → p ≡ h ⊕ˡ (sub x ∷ ys)
-            → p* ≡ ψ (maps env i N) h ⊕ˡ (sub x* ∷ ys*) → Fair (maps env) ρ N w w* true x x*)
-         → Fair (maps env) ρ N w w* true p p*
-  fair-p N tw sb = fair tw (proj₁ (lk N))
-    (λ {X} i {h} {e} x un nl nh → lvl-twin (cut (al i N) x un nl) (c-skip-p N i x un nl) nh (c-img-up N i x un nl nh))
-    (λ _ {X} i {h} {e} {x} {ys} r eq → c-sub-p N i {h} {e} {x} {ys} r eq)
-    (λ _ {X} i {h} {e} {x} {ys} {x*} {ys*} r eq eq* → sb i {h} {e} {x} {ys} {x*} {ys*} r eq eq*)
+  -- THE CONNECT TWIN TO EVERY ROW IN SCOPE NOT OVER IT.
+  al-p : ∀ N ⦃ _ : OkAt Sp N ⦄ {X} (i : X ∈ Γ) {h e} → Rows (lookup (ρ N) i) h e → Unpinned e → ¬ late (maps env i N) h → ¬ h ⊑ p
+       → Order true p p* h (ψ (maps env i N) h)
+  al-p N i {h} {e} x un nl nh = lvl-twin (cut (al i N) x un nl) (c-skip-p N i x un nl) nh (c-img-up N i x un nl nh)
 
-  -- WHAT THE CONNECT IS FAIR TO IS FAIR TO IT.
-  c-back-p : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → Fair (maps env) ρ N p p* true w w* → Fair (maps env) ρ N w w* true p p*
-  c-back-p N F = fair-p N (twin-sym (fair-ord F)) (λ {X} i {h} {e} {x} {ys} {x*} {ys*} r eq eq* → c-sub-back N F i {h} {e} {x} {ys} {x*} {ys*} r eq eq*)
+  -- WHAT THE CONNECT IS FAIR TO IS FAIR TO IT, over none of its lanes'
+  -- readers.
+  c-back-p : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → Fair (maps env) ρ N p p* true w w* → LaneFree ρ N w p → Fair (maps env) ρ N w w* true p p*
+  c-back-p N F = fair-flip F (proj₁ (lk N)) (λ {X} i {h} {e} → al-p N {X} i {h} {e})
 
   -- THE CONNECT'S ROWS NOT UNDER IT SEE IT FAIR.
-  c-rows-p : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Late′ N y → ¬ p ⊑ y
+  c-rows-p : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Late′ N y → ¬ p ⊑ y → LaneFree ρ N (y ⊕ˡ (l ∷ ls)) p
            → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true p p*
-  c-rows-p N {y} {e} {l} {ls} {l*} {ls*} x sh nl np =
-    fair-p N (c-rows-tw N x sh nl np) (λ {X} i {h} {e′} {x′} {ys} {x*} {ys*} r eq eq* → c-rows-sub N {y} {e} {l} {ls} {l*} {ls*} x sh nl np i {h} {e′} {x′} {ys} {x*} {ys*} r eq eq*)
+  c-rows-p N {y} {e} {l} {ls} {l*} {ls*} x sh nl np lf =
+    fair (c-rows-tw N x sh nl np) (proj₁ (lk N)) (λ {X} i {h} {e′} → al-p N {X} i {h} {e′})
+      (λ _ {X} i {h} {e′} {x′} {ys} → c-sub-p N {X} i {h} {e′} {x′} {ys})
+      (λ _ {X} i {h} {e′} {x′} {ys} {x*} {ys*} r eq eq* → c-rows-sub N {y} {e} {l} {ls} {l*} {ls*} x sh nl np lf i {h} {e′} {x′} {ys} {x*} {ys*} r eq eq*)
+      (λ _ {X} i {h} {e′} {v} {ys} → c-rows-lane-at N {y} {e} {l} {ls} {l*} {ls*} x sh nl np {X} i {h} {e′} {v} {ys})
+      (λ _ {X} i {h} {e′} {v} {ys} {v*} {ys*} → c-rows-lane-fair N {y} {e} {l} {ls} {l*} {ls*} x sh nl np {X} i {h} {e′} {v} {ys} {v*} {ys*})
 
   pZ : ∀ N ⦃ _ : OkAt Sp N ⦄ → ZC N p p*
   pZ N = c-env-p N , (λ {y} {e} {l} {ls} {l*} {ls*} → c-rows-p N {y} {e} {l} {ls} {l*} {ls*}) , (λ F → fair-ord F) , c-back-p N

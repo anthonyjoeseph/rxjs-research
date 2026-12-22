@@ -55,7 +55,7 @@ open import simultaneous.Horizon using (Tag; free; held)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import simultaneous.HorizonTree using (EnvB; module FlatW)
 open import simultaneous.TreeBounded using (env-elim; env-in)
-open import simultaneous.TableEnv using (tab-at; den-ex; den; den-ok; admits-at; w-mono; HotD; admits-step; Ren; Maps; RestAt; Out; out; same-bd; Full; Coh; Tab; Tab*; wk; fair-to; fair-ord; Alike; alike; cut; cut-put; EnvR; maps; lw; lw*; Admits; EnvCut; BdFair;
+open import simultaneous.TableEnv using (tab-at; den-ex; den; den-ok; admits-at; w-mono; HotD; admits-step; Ren; Maps; RestAt; Out; out; same-bd; Full; Coh; Tab; Tab*; wk; fair-dn; fair-ord; Alike; alike; cut; cut-put; EnvR; maps; lw; lw*; Admits; EnvCut; BdFair;
   Aligned; LinkedOn; AlignedAt; alignedAt-r*; Linked; linked-r*; Lvl; Fair; Order; Twin; Parts; shownᵇ; _⊕ˡ_; ⊑-⊕ˡ; ⊑-cmp; ⊕-ˡ;
   apart-ext; ord-ext; ahead-back; flat-ap; img-row; ord-down; ahead-up; Ahead; Placed; PutPast; dbd; FairAll; HangTo; HangFrom; plain-free; elab-free; both-held; hangs→; hangs←)
 open import simultaneous.TableFlat using (module Flat; ≼-ˡ; if-≡; module TabRows; unpin-pin←; in-if)
@@ -853,8 +853,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     srcZs = ix 1 ∷ last ∷ sub (p* ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ []
 
     fair-src : ∀ N ⦃ _ : OkAt Sp N ⦄ {b u u*} → Fair (maps env) ρ N p p* b u u* → Fair (maps env) ρ N p sp* b u u*
-    fair-src N = fair-to {Ψ = maps env} {ρ = ρ} {N = N} {p = p} {p* = p*} {q = p} {q* = sp*}
-      (λ {b} {u} {u*} F → ord-down {b} {u} {u*} {p} {p*} [] srcZs (fair-ord F))
+    fair-src N = fair-dn {Ψ = maps env} {ρ = ρ} {N = N} {p = p} {p* = p*} [] srcZs (λ ())
 
     sh-un : ∀ {X : Set} {e : Ev X} → T (shownᵇ e) → Unpinned e
     sh-un {e = out _} _ = tt

@@ -44,7 +44,7 @@ open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import simultaneous.TableEnv using (LinkedOn; lv-of; AlignedAt; alignedAt-r*; Ren; Maps; EnvR; maps; lw; lw*; Admits; Aligned;
   Linked; Alike; Placed; relMap; shownᵇ; Fair; Order; Ahead; Twin; Parts; EnvCut; BdFair;
   RestAt; SameBd; same-bd; Out; _⊕ˡ_; rel-twin; rel-pre; ord-back; apart-ext; Lvl; lvl-sub; pl-sub; alike; cut;
-  cut-put; ⊑-⊕ˡ; fair-to; fair-ord; ord-down; ahead-up; twin-ext; linked-l*; linked-r*; lt-up; PutPast; ord-ext; flat-ap; img-row; ahead-back)
+  cut-put; ⊑-⊕ˡ; fair-to; fair-dn; fair-ord; ord-down; ahead-up; twin-ext; linked-l*; linked-r*; lt-up; PutPast; ord-ext; flat-ap; img-row; ahead-back)
 open import simultaneous.LaneEndSched using (readerR; laneX)
 open import simultaneous.JoinHang using (module JoinHang; sib-apart; cons-of)
 open import simultaneous.MergeParts using (⊕ˡ-++)
@@ -147,8 +147,7 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- source's value to each lane.
 
     fair-src : ∀ N ⦃ _ : OkAt Sp N ⦄ {b u u*} → Fair Ψ ρ N p p* b u u* → Fair Ψ ρ N p sp* b u u*
-    fair-src N = fair-to {Ψ = Ψ} {ρ = ρ} {N = N} {p = p} {p* = p*} {q = p} {q* = sp*}
-      (λ {b} {u} {u*} F → ord-down {b} {u} {u*} {p} {p*} [] (ix 1 ∷ _ ∷ _ ∷ ix 1 ∷ []) (fair-ord F))
+    fair-src N = fair-dn {Ψ = Ψ} {ρ = ρ} {N = N} {p = p} {p* = p*} [] (ix 1 ∷ _ ∷ _ ∷ ix 1 ∷ []) (λ ())
 
     fair-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → ∀ {b u u*} → Fair Ψ ρ N p p* b u u* → LFair N q b u u*
     fair-lane N {q} xo = fair-to {Ψ = Ψ} {ρ = ρ} {N = N} {p = p} {p* = p*}

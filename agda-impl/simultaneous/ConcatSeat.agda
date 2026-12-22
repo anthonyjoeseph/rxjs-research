@@ -1249,8 +1249,7 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
           subst₂ (Order b u u*) (sym (st-at (RCc N xo) eq)) (sym (proj₂ O*))
             (ord-down {b} {u} {u*} {q} {RO.φ N q} [ ix 1 ] (sub c₁ ∷ proj₁ O*)
               (RestAt.twin (Out.rest Os) N
-                 (fair-to {Ψ = maps env} {ρ = ρ} {N = N} {p = p} {p* = p*} {q = p} {q* = sp*}
-                    (λ {b′} {v} {v*} F′ → ord-down {b′} {v} {v*} {p} {p*} [] spZs (fair-ord F′)) F)
+                 (fair-dn {Ψ = maps env} {ρ = ρ} {N = N} {p = p} {p* = p*} [] spZs (λ ()) F)
                  xo tt (nl-ev (RO.corr N) xo (λ ()))))
     chain-seat-fair N xo (behind _ xo′ ch tc lt hd) F = fair-to (behind-ord N xo xo′ tc hd) (chain-seat-fair N xo′ ch F)
 
