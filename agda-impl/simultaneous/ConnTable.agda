@@ -348,7 +348,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     φσ N = ψ (srcMap Rs N)
 
     Pσ : ℕ → Pos → Pos → Set
-    Pσ N k l = l ≡ ψ (srcMap Rs N) k ⊎ π (srcMap Rs N) k l
+    Pσ N k l = (l ≡ ψ (srcMap Rs N) k × Own (σc N) (Rel.Late RS N) k) ⊎ π (srcMap Rs N) k l
 
     -- The annotated source's hangs: its tree's.
     ct-ann-bd* : ℕ → Pos → Tag → Set
@@ -533,7 +533,8 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
              → (Σ (Ev B) λ e′ → βc N (j ⊕ [ ix 0 ]) e′ × Rel.Put Rb N (j ⊕ [ ix 0 ]) l)
              ⊎ (Σ Pos λ j′ → Σ (Ev A) λ e′ → Σ Pos λ l₀ → σc N j′ e′ × j ⊕ [ ix 0 ] ≡ j′ ⊕ [ ix 0 ] × Pσ N j′ l₀ × l ≡ l₀ ⊕ [ ix 0 ])
     echo-put {N} {j} {e₀} x pu with proj₂ (if-f→ (echo-false x) pu)
-    ... | inj₁ (eq , _)       = inj₂ (j , e₀ , ψ (srcMap Rs N) j , x , refl , inj₁ refl , trans eq (ct-φc-echo x))
+    ... | inj₁ (eq , o)       = inj₂ (j , e₀ , ψ (srcMap Rs N) j , x , refl , inj₁ (refl , subst (Own (σc N) (Rel.Late RS N)) (up-⊕ j (ix 0)) o)
+                                     , trans eq (ct-φc-echo x))
     ... | inj₂ (l′ , pl , eq) = inj₂ (j , e₀ , l′ , x , refl , inj₂ (subst (λ z → π (srcMap Rs N) z l′) (up-⊕ j (ix 0)) pl) , eq)
 
     -- The connect's rows lie past it: the body's past its first label,
@@ -644,9 +645,6 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
                  × PB (PinPut N) z z* × PA (PinPut N) z z*
 
     postulate
-      -- A source row that is pinned or late is placed at its image.
-      ct-src-img : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → σc N k e → (Unpinned e × ¬ Rel.Late RS N k) ⊎ π (srcMap Rs N) k (φσ N k)
-
       -- THE BODY'S PARTNERS CUT THE SOURCE'S PINS ALIKE, as they cut its
       -- hot.  The hot drops the pins past the source's end
       -- (`simultaneous.HotRows`), so the body's own record
@@ -676,16 +674,12 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
 
         pb : PB (CP.SrcPut N) z z*
         pb (inj₁ ((e , x) , pσ@(inj₂ pl))) = pb-row x pσ pl
-        pb (inj₁ ((e , x) , pσ@(inj₁ refl))) kz with ct-src-img x
-        ... | inj₁ (un , nl) = proj₁ (bs (e , ct-src-hot x un , un , nl)) kz
-        ... | inj₂ pl        = pb-row x pσ pl kz
+        pb (inj₁ (_ , inj₁ (refl , (e , x , un , nl)))) kz = proj₁ (bs (e , ct-src-hot x un , un , nl)) kz
         pb (inj₂ ()) _
 
         pa : PA (CP.SrcPut N) z z*
         pa (inj₁ ((e , x) , pσ@(inj₂ pl))) = pa-row x pσ pl
-        pa (inj₁ ((e , x) , pσ@(inj₁ refl))) lz with ct-src-img x
-        ... | inj₁ (un , nl) = proj₂ (bs (e , ct-src-hot x un , un , nl)) lz
-        ... | inj₂ pl        = pa-row x pσ pl lz
+        pa (inj₁ (_ , inj₁ (refl , (e , x , un , nl)))) lz = proj₂ (bs (e , ct-src-hot x un , un , nl)) lz
         pa (inj₂ ()) _
 
     -- The source's own partners (`RestAt.bcorr-env`).
@@ -754,16 +748,12 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     put-a {z* = z*} pa x (l , pl , refl) lt = pa ((_ , x) , pl) (≺-trans {l} {l ⊕ [ sub (reader* p*) ]} {z*} (≺-ext l []) lt)
 
     src-pb : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → Mark (Rel.Bd* RS N) z* → SR.Between N z z* → SR.PutBefore N z z* → CP.IS.PutBefore N z z*
-    src-pb m btw pb (inj₁ ((e , x) , inj₁ refl)) lt with ct-src-img x
-    ... | inj₁ (un , nl) = proj₁ (src-btw m btw (inj₁ (e , x , un , nl))) lt
-    ... | inj₂ pl        = put-b m pb x pl lt
+    src-pb m btw pb (inj₁ (_ , inj₁ (refl , o))) lt = proj₁ (src-btw m btw (inj₁ o)) lt
     src-pb m btw pb (inj₁ ((e , x) , inj₂ pl)) lt = put-b m pb x pl lt
     src-pb m btw pb (inj₂ ()) _
 
     src-pa : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → Mark (Rel.Bd* RS N) z* → SR.Between N z z* → SR.PutAfter N z z* → CP.IS.PutAfter N z z*
-    src-pa m btw pa (inj₁ ((e , x) , inj₁ refl)) lt with ct-src-img x
-    ... | inj₁ (un , nl) = proj₂ (src-btw m btw (inj₁ (e , x , un , nl))) lt
-    ... | inj₂ pl        = put-a pa x pl lt
+    src-pa m btw pa (inj₁ (_ , inj₁ (refl , o))) lt = proj₂ (src-btw m btw (inj₁ o)) lt
     src-pa m btw pa (inj₁ ((e , x) , inj₂ pl)) lt = put-a pa x pl lt
     src-pa m btw pa (inj₂ ()) _
 
@@ -829,9 +819,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     src-pπ-off x (l , pl , refl) bd* le = ct-src-put-off x pl (_ , _ , proj₂ (ann-src bd*) , inj₁ refl) (⊑ˡ-up (sub (reader* p*) ∷ ix 0 ∷ []) le)
 
     src-put-off : ∀ {N j e l₀ b* g*} ⦃ _ : OkAt Sp N ⦄ → σc N j e → Pσ N j l₀ → ct-ann-bd* N b* g* → ¬ (l₀ ⊕ [ ix 0 ]) ⊑ b*
-    src-put-off x (inj₁ refl) bd* with ct-src-img x
-    ... | inj₁ (un , nl) = src-img-off x un nl bd*
-    ... | inj₂ pl        = src-pπ-off x pl bd*
+    src-put-off _ (inj₁ (refl , (_ , x , un , nl))) bd* = src-img-off x un nl bd*
     src-put-off x (inj₂ pl) bd* = src-pπ-off x pl bd*
 
     body-off : ∀ {N k e b* g*} ⦃ _ : OkAt Sp N ⦄ → βc N k e → Unpinned e → ¬ Rel.Late Rb N k → CB*.CBd N b* g* → ¬ Rel.φ Rb N k ⊑ b*
