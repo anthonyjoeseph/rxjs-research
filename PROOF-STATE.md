@@ -119,30 +119,19 @@ by bodies over the tree, or a placement that moves between agreeing cuts.
 Members: `root-real`, `root-real*`, `root-off`, `root-off*`,
 `root-φ-agree`, `root-late-agree`, `root-put-up`, `root-put-down`.
 
-#### THE SOURCE PAST ITS SUBSCRIPTION
-
-`Horizon.ConnB` keeps a source boundary before the connect as an echo,
-so it asks only that none lies inside the connect's own window and that
-a burst's held pin is past the subscription; the plain side's are bodies
-over the placement. Left: the elaborated side's. Untried. Settled by a proof over the
-tree, or a source boundary between the connect and its source's
-subscription.
-
-Members: `ct-src-out`, `ct-src-held`.
-
 #### THE CONNECT'S HANGS
 
-The connect's bounded is `Horizon.ConnB`'s and its pair `HorizonConn.ConnPair`'s,
-the elaborated over the annotated source. The body's pair cuts its source alike through
-`Rest.bcorr-env`. Riskiest: a pinned or late source row is placed at its
-image (`ct-src-img`), which the body's placements need; then the
-annotated source's pair and the cross-part leaves. Settled by bodies,
-or a late source row placed off its image.
+The connect's pair is `ConnPairX.PairX`: the body's pair cut through
+`Rest.bcorr-env` with its pins ordered (`ct-body-pins`), the annotated
+source's a `ConnPairX.SrcCorr` owed only on kept boundaries. Riskiest:
+a pinned or late source row placed at its image (`ct-src-img`); the
+annotated source's boundaries matching the elaborated (`ct-ann-to`,
+`ct-ann-tag`, `ct-src-home`); then each part's images and placements
+off the other's boundaries. Settled by bodies, or a late source row
+placed off its image.
 
-Members: `ct-src-img`, `ct-src-hot`, `ct-src-bcorr`, `ct-late-body`, `ct-late-echo`, `ct-put-split`, `ct-img`,
-`ct-put-row`, `ct-gap-sb`, `ct-gap-bs`, `ct-gap-sb*`, `ct-gap-bs*`, `ct-gap-src`, `ct-gap-src*`, `ct-held-src`, `ct-held-src*`,
-`ct-held-body`, `ct-held-body*`, `ct-body-src`, `ct-body-src-put`, `ct-home→`,
-`ct-home←`, `ct-end→`, `ct-end←`, `ct-rows-after`, `ct-rows-after*`.
+Members: `ct-src-img`, `ct-ann-to`, `ct-ann-tag`, `ct-src-home`, `ct-src-put-off`, `ct-body-pins`,
+`ct-body-img-src`, `ct-echo-img-body`, `ct-src-put-body`, `ct-body-put-off`, `ct-body-src`, `ct-body-src-put`.
 
 #### THE HOT READER'S HANGS
 
@@ -281,12 +270,11 @@ seeing a source boundary pair (`c-body-src-fair`) and the source's
 first children (`echo-below`); the connect's own pair as a boundary
 pair (`c-env-p`, `c-rows-p`, `c-back-p`); body and source
 images apart and ordered (`c-apart-bs`, `c-put-apart`, `c-put-past`);
-a source pin's elaborated pin (`c-pin-fair-src`); body and source rows
-apart (`ct-apart-bs`). Settled by bodies.
+a source pin's elaborated pin (`c-pin-fair-src`). Settled by bodies.
 
-Members: `conn-old-cut`, `conn-old-bcorr`, `ct-corr`, `ct-in-bk`, `ct-after-φ`,
+Members: `conn-old-cut`, `conn-old-bcorr`, `ct-corr`,
 `c-body-src-fair`, `c-env-p`, `c-rows-p`, `c-back-p`, `echo-below`, `c-apart-bs`, `c-put-apart`, `c-put-past`,
-`c-pin-fair-src`, `ct-apart-bs`, `ct-apart-bs*`.
+`c-pin-fair-src`.
 
 #### THE ORDER FACTS
 
@@ -358,10 +346,3 @@ walk of one timeline. Settled by bodies.
 Members: `walk-under`, `walk-end`, `walk-before`, `walk-apart`,
 `walk-ren→`, `walk-ren←`, `walk-kind`, `walk-func`, `walk-flat`, `walk-alone`,
 `φ-mono`, `φ-inst`, `φ-home`, `φ-after`, `φ-back`.
-
-#### THE CUT ARITHMETIC
-
-Untried, order arithmetic: the body's subscription cuts the source's
-alike up the link.
-
-Members: `cut-body`.
