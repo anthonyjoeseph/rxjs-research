@@ -27,7 +27,8 @@ open import Data.Maybe using (Maybe)
 
 open import Tree using (Obs)
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; _⊕_)
-open import Function using (Equivalence; mk⇔)
+open import Function using (Equivalence; mk⇔; _⇔_)
+open import simultaneous.Readings using (instantOf)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin; Unpinned; _≺_; module Connecting)
 open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-trans; ≺-irrefl; ≺-absurd)
@@ -314,10 +315,13 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
     c-skip-p : ∀ N ⦃ _ : OkAt Sp N ⦄ {X} (i : X ∈ Γ) {h e} → Rows (lookup (ρ N) i) h e → Unpinned e → ¬ late (maps env i N) h
              → T (not (shownᵇ e)) → h ≺ p → ψ (maps env i N) h ≺ p*
     c-put-p  : ∀ N ⦃ _ : OkAt Sp N ⦄ {X} (i : X ∈ Γ) {h e l} → Rows (lookup (ρ N) i) h e → π (maps env i N) h l → h ≺ p → l ≺ p*
-    -- A ROW NOT UNDER THE CONNECT, its subscriptions twin to the connect's
-    -- pair, and the connect under a row in scope seen fair by them.
-    c-rows-tw : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Late′ N y → ¬ p ⊑ y
-              → Twin p p* (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*))
+    -- A SHOWN BODY ROW NOT UNDER THE CONNECT (a row of a hot in scope):
+    -- its image not under the connect's, at the connect's instant exactly
+    -- where the image is at its partner's.
+    c-body-img-off : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e} → βc N y e → T (shownᵇ e) → ¬ Rel.Late Rb N y → ¬ p ⊑ y → ¬ p* ⊑ Rel.φ Rb N y
+    c-body-inst : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e} → βc N y e → T (shownᵇ e) → ¬ Rel.Late Rb N y → ¬ p ⊑ y
+                → (instantOf p ≡ instantOf y ⇔ instantOf p* ≡ instantOf (Rel.φ Rb N y))
+    -- The connect under a row in scope seen fair by a row off it.
     c-rows-sub : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Late′ N y → ¬ p ⊑ y
                → ∀ {X} (i : X ∈ Γ) {h e′ x ys x* ys*} → Rows (lookup (ρ N) i) h e′ → p ≡ h ⊕ˡ (sub x ∷ ys)
                → p* ≡ ψ (maps env i N) h ⊕ˡ (sub x* ∷ ys*) → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true x x*
@@ -350,6 +354,28 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
     -- subscription, which no pair twin to it lies under.
     echo-below : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e l ls l* ls*} → βc N y e → T (shownᵇ e) → ¬ Rel.Late Rb N y
                → SrcParts N (y ⊕ˡ (l ∷ ls)) (Rel.φ Rb N y ⊕ˡ (l* ∷ ls*))
+
+  -- Past a pair and under neither side of it: twin to it.
+  off-twin : ∀ {u u* y y*} → u ≺ y → ¬ u ⊑ y → u* ≺ y* → ¬ u* ⊑ y*
+           → (instantOf u ≡ instantOf y ⇔ instantOf u* ≡ instantOf y*) → Twin u u* y y*
+  off-twin lt nu lt* nu* ie = mk⇔ (λ _ → lt*) (λ _ → lt) , ie , nu , (λ yu → ⊑-≼ yu lt) , nu* , (λ yu → ⊑-≼ yu lt*)
+
+  -- A ROW NOT UNDER THE CONNECT is a shown body row's: past the connect,
+  -- as the body is, and its image likewise.
+  c-rows-tw : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Late′ N y → ¬ p ⊑ y
+            → Twin p p* (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*))
+  c-rows-tw N {y} {e} {l} {ls} {l*} {ls*} x sh nl np with row x
+  ... | bodyR eq bx = twin-ext [] [] (l ∷ ls) (l* ∷ ls*) (subst (Twin p p* y) (sym (if-t eq))
+          (off-twin (≺-≼-≺ {p} {p ⊕ [ ix 0 ]} {y} (≺-ext p []) (Rel.after Rb bx)) np
+                    (≺-≼-≺ {p*} {p* ⊕ [ ix 0 ]} {Rel.φ Rb N y} (≺-ext p* []) (Rel.after-φ Rb bx (un e sh) nlb))
+                    (c-body-img-off N bx sh nlb np) (c-body-inst N bx sh nlb np)))
+    where
+      nlb = nl-body eq nl
+      un : ∀ (e₀ : Ev B) → T (shownᵇ e₀) → Unpinned e₀
+      un (out _) _ = tt
+      un end     _ = tt
+  ... | echoR refl _ _ refl = ⊥-elim sh
+  ... | pinR refl _ refl    = ⊥-elim sh
 
   ----------------------------------------------------------------------
   -- A pair fair to the connect

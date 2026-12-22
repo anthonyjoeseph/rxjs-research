@@ -30,12 +30,13 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 `BdFair`'s first clause now skips shown rows under the pair, and a
 joiner's pair over a lane's subscription owes the lane's rows' images,
-puts and shown subscriptions past it (`LUnder`, `MUnder`). Owed: the
-connect's held pair twin to rows off it, and the joiners' under-lane
-facts from the boundary that cut the pair. Untried. Settled by bodies
-from the burst's hold (`Cuts.Bounded.held-under`) and the lanes' `after`.
+puts and shown subscriptions past it (`LUnder`, `MUnder`). Owed: a body
+row off the connect (a hot's row) imaged off it, at its instant alike;
+and the joiners' under-lane facts from the boundary that cut the pair.
+Settled by the connect's alignment (`Alike`'s `Lvl`) over a body row's
+home, and the lanes' `after` under the burst's hold.
 
-Members: `c-rows-tw`, `c-rows-sub`, `cc-behind-under`, `cc-o-under`, `cc-l-under`,
+Members: `c-body-img-off`, `c-body-inst`, `c-rows-sub`, `cc-behind-under`, `cc-o-under`, `cc-l-under`,
 `mg-o-under`.
 
 #### THE FLATMAP'S WATCH
