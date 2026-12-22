@@ -330,6 +330,13 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
              → ¬ h ⊑ p → ¬ ψ (maps env i N) h ⊑ p*
     -- THE CONNECT UNDER A ROW IN SCOPE: under its image, and what is fair
     -- to the connect sees the row's lane fair to it.
+    --
+    -- DEAD ROUTE: from the module's hypotheses.  `Admits`, `Aligned` and
+    -- `LinkedOn` relate the connect's pair to each hot row, never the
+    -- connect's path through a reader's lane to the image's: nothing
+    -- places the elaborated pair under the row's image, nor orders the
+    -- reader's subscription against a pair twin to the connect.  Owed by
+    -- the reader that subscribed the lane, threaded as context.
     c-sub-p : ∀ N ⦃ _ : OkAt Sp N ⦄ {X} (i : X ∈ Γ) {h e x ys} → Rows (lookup (ρ N) i) h e → p ≡ h ⊕ˡ (sub x ∷ ys)
             → Σ Pos λ x* → Σ (List Label) λ ys* → p* ≡ ψ (maps env i N) h ⊕ˡ (sub x* ∷ ys*)
     c-sub-back : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → Fair (maps env) ρ N p p* true w w*

@@ -26,6 +26,17 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
+#### THE CONNECT UNDER A READER'S LANE
+
+`Fair` asks of a pair under a hot row's lane that its image lie under
+the row's image, and that the reader's subscription be fair to whatever
+sees the pair (the reader's twin needs it). The connect mints its own
+pair, and nothing in its context relates its path under a reader to the
+elaborated one. Settled by threading that relation from the reader as
+context (an `Alike` field, and the reader's pair fair onward).
+
+Members: `c-sub-p`, `c-sub-back`, `c-rows-sub`.
+
 #### THE HELD PAIR OVER ITS ROWS
 
 `BdFair`'s first clause now skips shown rows under the pair, and a
@@ -36,7 +47,7 @@ and the joiners' under-lane facts from the boundary that cut the pair.
 Settled by the connect's alignment (`Alike`'s `Lvl`) over a body row's
 home, and the lanes' `after` under the burst's hold.
 
-Members: `c-body-img-off`, `c-body-inst`, `c-rows-sub`, `cc-behind-under`, `cc-o-under`, `cc-l-under`,
+Members: `c-body-img-off`, `c-body-inst`, `cc-o-under`, `cc-l-under`,
 `mg-o-under`.
 
 #### THE FLATMAP'S WATCH
@@ -285,13 +296,12 @@ seeing a source boundary pair (`c-body-src-fair`) and the source's
 first children (`echo-below`); the connect's own pair as a boundary
 pair — riskiest, an unshown row or a placement before it imaged
 before it (`c-skip-p`, `c-put-p`), which alignment gives only for
-shown rows — then its image off rows in scope and its place under
-one (`c-img-up`, `c-sub-p`, `c-sub-back`); body and source
+shown rows — then its image off rows in scope (`c-img-up`); body and source
 images apart and ordered (`c-apart-bs`, `c-put-apart`, `c-put-past`);
 a source pin's elaborated pin (`c-pin-fair-src`). Settled by bodies.
 
 Members: `conn-old-cut`, `conn-old-bcorr`, `ct-corr`,
-`c-body-src-fair`, `c-skip-p`, `c-put-p`, `c-img-up`, `c-sub-p`, `c-sub-back`, `echo-below`, `c-apart-bs`, `c-put-apart`, `c-put-past`,
+`c-body-src-fair`, `c-skip-p`, `c-put-p`, `c-img-up`, `echo-below`, `c-apart-bs`, `c-put-apart`, `c-put-past`,
 `c-pin-fair-src`.
 
 #### THE ORDER FACTS
