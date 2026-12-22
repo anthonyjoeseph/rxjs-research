@@ -355,8 +355,24 @@ f = conn⁴ … (elab ρ (flatMap op f s)) …   -- ρ arrives eta-expanded: no 
 f = conn⁴ … (elab _ (flatMap op f s)) …   -- or leave it to refl; ρ comes from the goal
 lemma (λ i → there (there (there (there (ρ i))))) …   -- the upstream module's spelling, verbatim
 ```
+```agda
+T  = bd n o ρ uρ (dbd D) q          -- D a definition: stored as λ {X} → dbd D {X}
+lemma : ∀ D → … bd n o ρ uρ (dbd D) q   -- D a variable: substituted, stays dbd D
+x : T ; x = lemma D …                -- unequal spellings: bd unfolds over the whole tree
+f = lemma {Γ = IE A ∷ ⊤ ∷ Δ} …       -- a spelled context mismatches the tree's own too
+```
+```agda
+x : enter (Op.flatMap op (λ a → capprox K n (laneˢ …) ρ) O) …   -- branch function re-spelled
+x = tr-in … (core op) …                -- capprox unfolds the whole denotation to compare
+```
+```agda
+tbd n o uρ D q = bd n o _ uρ (dbd D) q  -- every table states its hangs through the variable
+f = lemma n {o = body op} refl …        -- contexts and subtrees read off the goal's term
+lemma : o ≡ flatMap op g s → … capprox K n (g a) ρ …  -- branches bound by the refl, never spelled
+```
 Unification copies the goal's spelling; nothing unfolds. `opaque` and `NOT_PROJECTION_LIKE` don't help.
-Measured: a named renaming against the inline one, 25 s → 3 s for a single consumer.
+Measured: a named renaming against the inline one, 25 s → 3 s for a single consumer; one hangs
+boundary, 757 s → 7 s; a re-spelled branch function, 34 s → 0.15 s.
 
 ### A big closed numeral meets a variable
 

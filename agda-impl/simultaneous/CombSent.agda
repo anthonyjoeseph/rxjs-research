@@ -12,7 +12,7 @@ import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ; zero; suc; s≤s; z≤n)
+open import Data.Nat using (ℕ; s≤s; z≤n)
 open import Data.Bool.Properties using (T-≡)
 open import Function using (Equivalence)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
@@ -32,6 +32,7 @@ open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-≼-≺; �
 open import denotation.Laws.Truth using () renaming (past to ix≺last)
 open import simultaneous.BranchSplit using (OwnOf; idx; of-own)
 open import denotation.Laws.Cut using (ix-asc)
+open import denotation.Laws.SchedGood using (module SchedGood)
 open import denotation.Laws.Worlds using (⊕-assoc; ⊕-identityʳ; Lawful; Hots)
 open import denotation.Laws.Worlds.Leaves using (of-reach; of-end; of-idx)
 open import simultaneous.TakeKit using (ix<last)
@@ -358,20 +359,12 @@ module CatGood {X : Set} (G : Bool → Den X) (Good : Pos → Set) (ext : ∀ {c
   outer-good (x , _) with of-at s₀ 0 _ x
   ... | l , refl = ext g₀ [ l ]
 
-  mutual
-    lane-end : ∀ i {q a s c} → Values.Nth (enter (Op.of (true ∷ false ∷ [])) s₀) i q a → Bd.Starts i q (Bd.Sched i) s
-             → After (G a) s c end → Good c
-    lane-end i nt st (x , _) = lane-good _ (starts i st (outer-good (nth-row nt))) (first-start i nt st) x
+  module SG = SchedGood 1 G (enter (Op.of (true ∷ false ∷ [])) s₀) Good (λ g → ext g [ ix 1 ]) (λ _ nt → outer-good (nth-row nt))
+                (λ i nt st gs aft → lane-good _ gs (first-start i nt st) (proj₁ aft))
 
-    starts : ∀ i {q s} → Bd.Starts i q (Bd.Sched i) s → Good q → Good s
-    starts i (Bd.room _)           gq = ext gq [ ix 1 ]
-    starts i (Bd.freed _ _)        gq = ext gq [ ix 1 ]
-    starts i (Bd.queued _ _ k _ _) gq = ext (sched i k) [ ix 1 ]
-
-    sched : ∀ i {c} → Bd.Kth (_≡ c) (Bd.Sched i) 0 → Good c
-    sched zero ()
-    sched (suc i) (inj₁ (_ , (_ , _ , _ , nt , st , aft) , refl)) = lane-end i nt st aft
-    sched (suc i) (inj₂ k) = sched i k
+  lane-end : ∀ i {q a s c} → Values.Nth (enter (Op.of (true ∷ false ∷ [])) s₀) i q a → Bd.Starts i q (Bd.Sched i) s
+           → After (G a) s c end → Good c
+  lane-end i nt st (x , _) = lane-good _ (SG.starts i nt st) (first-start i nt st) x
 
   cat-end : ∀ {c} → enter (Op.flatMap (mergeᶠ (just 1)) G (Op.of (true ∷ false ∷ []))) s₀ c end → Good c
   cat-end (Bd.oend o _ , _) with of-end s₀ 0 (true ∷ false ∷ []) (proj₁ o)
@@ -517,7 +510,7 @@ module SrcEnd {B : Set} (F G : Bool → Den (Maybe (Input B))) (T : Branch → D
   ...     | _ , _ , ()
   nothing-at r | q , false , oq , l , _ | q₂ , false , i , s , oq₂ , (nt , st) , (l′ , _)
     with of-at s 0 (nothing ∷ []) (proj₁ (subst (λ d → enter d _ _ (out nothing)) eG l′))
-  ... | l₀ , refl = where-ext (CatAt.starts (q ⊕ [ ix 1 ]) uq i st (CatAt.outer-good (q ⊕ [ ix 1 ]) uq oq₂)) [ l₀ ]
+  ... | l₀ , refl = where-ext (CatAt.SG.starts (q ⊕ [ ix 1 ]) uq i nt st) [ l₀ ]
     where
       uq : Under P (q ⊕ [ ix 1 ])
       uq = under-ext (of-under (true ∷ false ∷ []) oq) [ ix 1 ]

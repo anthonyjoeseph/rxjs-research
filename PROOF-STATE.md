@@ -26,31 +26,20 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-#### A PUT LIES PAST EARLIER IMAGES
-
-A reader's value row cuts its own hot alike only if every put of the
-source's lies past each earlier shown row's image (`Rest.put-past`).
-Joins, re-emits, shares and the scan carry it; a reader's end does if
-the elaborated reader ends no later than its source's end's image (or
-the subscription's last); the scan's end if each branch's end it reads
-lies before a put past the lanes' flatMap's end. Open: those ends. A
-pin put inside an end's cascade, between two branches' reads, refutes.
-
-Members: `cb-ends-before`, `rd-end-at`, `rd-late-end`.
-
 #### THE FLATMAP'S WATCH
 
-The combined scan reads every hot in scope until its branches are done;
-the plain flatMap hangs at those hangs while it runs. A watched pair is
-the environment's (`hangs→`, `hangs←`), cut alike by the lanes' flatMap
-through its `Rest`. Owed: the scan keeps an image's hang exactly while
-the plain flatMap runs before its partner, its own hangs are the lanes'
-flatMap's or such, and no boundary of the lanes' flatMap's lies under one
-of its placements. Untried.
-Settled by unfolding the scan's tree, or a hang between the lanes'
-flatMap's end and the scan's `nothing`.
+The scan watches each hot in scope until its `nothing`, sent past the
+three branches' ends. Owed: the watch's hangs are kept exactly while no
+`nothing` precedes their hold; the `nothing` follows the lanes'
+flatMap's end's image, and precedes every watched hang past it (the two
+share a world position no hang in scope lies under, `env-lead`); the
+scan's hangs are the lanes' flatMap's, tags kept (none in the inner
+connect's burst), or the watch's; no core boundary under a core
+placement. Untried. Settled by unfolding the scan's tree, or a hang
+between the lanes' flatMap's end and the `nothing`.
 
-Members: `cb-in`, `cb-unended`, `cb-only`, `cb-place-off*`.
+Members: `cb-watch-kept`, `cb-watch-live`, `cb-stop-past`, `cb-stop-before`, `cb-only`,
+`cb-place-off*`.
 
 #### A HOT'S HANGS ARE ITS IMAGE'S
 
@@ -283,7 +272,7 @@ source's carried under the annotation's reader and its own, its end
 on the elaborated reader's. Riskiest: the elaborated reader's rows
 reading back to the source's. Settled by bodies.
 
-Members: `rd-corr`, `rd-linked`, `rd-seen`, `rd-cuts-end`.
+Members: `rd-corr`, `rd-linked`, `rd-seen`, `rd-cuts-end`, `rd-end-src*`.
 
 #### THE CONNECT
 
@@ -368,6 +357,6 @@ Members: `walk-under`, `walk-end`, `walk-before`, `walk-apart`,
 #### THE CUT ARITHMETIC
 
 Untried, order arithmetic: the body's subscription cuts the source's
-alike up the link, and what is past the source is not over the body.
+alike up the link.
 
-Members: `cut-body`, `past-src`.
+Members: `cut-body`.
