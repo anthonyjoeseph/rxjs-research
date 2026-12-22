@@ -12,9 +12,10 @@ module simultaneous.ConnOrder where
 
 open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Relation.Unary.All using (All)
+open import Data.List.Relation.Unary.All using (All; _∷_)
+import Data.List.Relation.Unary.All as All
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Bool using (Bool; true; false; T)
+open import Data.Bool using (Bool; true; false; T; not)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
@@ -28,7 +29,7 @@ open import Tree using (Obs)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin; Unpinned; _≺_; module Connecting)
-open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-trans; ≺-irrefl)
+open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-trans; ≺-irrefl; ≺-absurd)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-snoc; ⊑-snoc⁺; ⊑-≼)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
@@ -44,7 +45,7 @@ open import denotation.Up using (up; up-⊕)
 open import simultaneous.TableEnv
   using (Ren; ψ; π; Tab; Linked; Lvl; Placed; shownᵇ; Alike; alike; cut; cut-put; linked-l; linked-r; linked-r*;
   Aligned; AlignedAt; LinkedOn; Rest; RestAt; Out; EnvR; maps; lw; lw*; Admits; EnvCut; BdFair; Fair; Parts; PutPast;
-  Order; Ahead; Twin; relMap; _⊕ˡ_; ⊑-⊕ˡ; Maps; apart-ext; fair; fair-wk; fair-ord; fair-to; ord-down; twin-sym; late)
+  Order; Ahead; Twin; relMap; _⊕ˡ_; ⊑-⊕ˡ; Maps; apart-ext; fair; fair-wk; fair-ord; fair-to; ord-down; twin-sym; late; other)
 open import simultaneous.TableHot using (reader*; annZs; module ConnEnv)
 open import simultaneous.JoinRest using (lvl-sub*; lvl-dn*; lvl-wk; pl-sub*; down)
 open import simultaneous.ConnTable using (module Conn; if-t; if-t→; if-t←; if-f→; if-f←)
@@ -95,6 +96,45 @@ lvl-placed (to , _ , _ , nq , nq*) = to , nq , nq*
 -- `subst` over positions, implicits nameable.
 substᴾ : ∀ {ℓ} {x y : Pos} (P : Pos → Set ℓ) → x ≡ y → P x → P y
 substᴾ P refl p = p
+
+-- A row seen alike, where it is shown or is before the pair imaged
+-- before it, cuts the pair alike.
+lvl-btw : ∀ {b z z* h h*} → Lvl b z z* h h* → (T (not b) → h ≺ z → h* ≺ z*) → (h ≺ z → h* ≺ z*) × (h* ≺ z* → h ≺ z)
+lvl-btw {true}  {z} {z*} {h} {h*} (to , fr , _ , nq , nq*) _ =
+  (λ hz → other {z*} {h*} nq* (λ zq → ≺-absurd {h} {z} hz (fr tt zq))) , (λ qz → other {z} {h} nq (λ zh → ≺-absurd {h*} {z*} qz (to zh)))
+lvl-btw {false} {z} {z*} {h} {h*} (to , _ , _ , nq , _) sk = sk tt , (λ qz → other {z} {h} nq (λ zh → ≺-absurd {h*} {z*} qz (to zh)))
+
+private
+  lk-hd : ∀ {X Γ} (xs : All Tb.Listed (X ∷ Γ)) → All.head xs ≡ lookup xs (here refl)
+  lk-hd (_ ∷ _) = refl
+
+  lk-tl : ∀ {X Y Γ} (xs : All Tb.Listed (X ∷ Γ)) (i : Y ∈ Γ) → lookup (All.tail xs) i ≡ lookup xs (there i)
+  lk-tl (_ ∷ _) i = refl
+
+-- A SUBSCRIPTION'S PAIR CUTS ITS SCOPE ALIKE where every unshown row and
+-- every placement before the one is imaged before the other: its
+-- alignment brings the rest.
+env-cut : ∀ {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) N {z z*} → AlignedAt Ψ ρ N z z*
+        → (∀ {X} (i : X ∈ Γ) {h e} → Rows (lookup (ρ N) i) h e → Unpinned e → ¬ late (Ψ i N) h → T (not (shownᵇ e)) → h ≺ z → ψ (Ψ i N) h ≺ z*)
+        → (∀ {X} (i : X ∈ Γ) {h e l} → Rows (lookup (ρ N) i) h e → π (Ψ i N) h l → h ≺ z → l ≺ z*)
+        → EnvCut Ψ ρ N z z*
+env-cut {[]}    Ψ ρ N al sk pb = tt
+env-cut {X ∷ Γ} Ψ ρ N {z} {z*} al sk pb =
+  ( (λ { (_ , x , un , nl) → lvl-btw (cut (al (here refl)) (hd x) un nl) (sk (here refl) (hd x) un nl) })
+  , (λ { ((_ , x) , q) → pb (here refl) (hd x) q })
+  , (λ { {k} {l} ((_ , x) , q) lz → pa (cut-put (al (here refl)) (hd x) q) lz }) )
+  , env-cut (λ i → Ψ (there i)) (λ N′ → All.tail (ρ N′)) N
+      (λ i → subst (λ L → Alike (Ψ (there i) N) (Rows L) z z*) (sym (lk-tl (ρ N) i)) (al (there i)))
+      (λ i x → sk (there i) (tl i x)) (λ i x → pb (there i) (tl i x))
+  where
+    hd : ∀ {h e} → Rows (All.head (ρ N)) h e → Rows (lookup (ρ N) (here refl)) h e
+    hd {h} {e} = subst (λ L → Rows L h e) (lk-hd (ρ N))
+
+    pa : ∀ {k l} → Placed z z* k l → l ≺ z* → k ≺ z
+    pa {k} {l} (to , nq , _) lz = other {z} {k} nq (λ zk → ≺-absurd {l} {z*} lz (to zk))
+
+    tl : ∀ {Y} (i : Y ∈ Γ) {h e} → Rows (lookup (All.tail (ρ N)) i) h e → Rows (lookup (ρ N) (there i)) h e
+    tl i {h} {e} = subst (λ L → Rows L h e) (lk-tl (ρ N) i)
 
 module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
@@ -257,10 +297,14 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
     -- THE CONNECT'S OWN PAIR, which its burst holds, as a boundary pair:
     -- cutting the scope alike, seen from its shown rows' subscriptions,
     -- and seeing every pair fair to it.
-    -- DEAD ROUTE: `c-env-p` from the pair's alignment — `Alike` brings a
-    -- skip's image back past the pair only for a shown row, and a
-    -- truncated end's skip images ahead of its position (`Lvl`).
-    c-env-p  : ∀ N ⦃ _ : OkAt Sp N ⦄ → EnvCut (maps env) ρ N p p*
+    -- An unshown row in scope before the pair imaged before it, and a
+    -- placement likewise.
+    -- DEAD ROUTE: `c-skip-p` from the pair's alignment — `Alike` brings an
+    -- image back past the pair only for a shown row, and a truncated end's
+    -- skip images ahead of its position (`Lvl`).
+    c-skip-p : ∀ N ⦃ _ : OkAt Sp N ⦄ {X} (i : X ∈ Γ) {h e} → Rows (lookup (ρ N) i) h e → Unpinned e → ¬ late (maps env i N) h
+             → T (not (shownᵇ e)) → h ≺ p → ψ (maps env i N) h ≺ p*
+    c-put-p  : ∀ N ⦃ _ : OkAt Sp N ⦄ {X} (i : X ∈ Γ) {h e l} → Rows (lookup (ρ N) i) h e → π (maps env i N) h l → h ≺ p → l ≺ p*
     c-rows-p : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Late′ N y
              → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true p p*
     c-back-p : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → Fair (maps env) ρ N p p* true w w* → Fair (maps env) ρ N w w* true p p*
@@ -492,6 +536,10 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
   σZ : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → Mark (Rel.Bd RS N) z → Mark (ct-ann-bd* N) z* → CP.IS.Between N z z* → SrcX N z z* → ZC N z z*
   σZ N m m* btw x@(ec , s1 , s2 , s3) =
     ec , (λ {y} {e} {l} {ls} {l*} {ls*} → shown-body N (λ {y′} {e′} {l′} {ls′} {l*′} {ls*′} → c-body-src-fair N m m* btw x {y′} {e′} {l′} {ls′} {l*′} {ls*′}) {y} {e} {l} {ls} {l*} {ls*}) , (λ F → s2 (to-src F)) , (λ F → s3 (to-src F))
+
+  -- THE CONNECT'S PAIR CUTS ITS SCOPE ALIKE: aligned there.
+  c-env-p : ∀ N ⦃ _ : OkAt Sp N ⦄ → EnvCut (maps env) ρ N p p*
+  c-env-p N = env-cut (maps env) ρ N (λ {X} i → al {X} i N) (λ {X} i {h} {e} → c-skip-p N {X} i {h} {e}) (λ {X} i {h} {e} {l} → c-put-p N {X} i {h} {e} {l})
 
   pZ : ∀ N ⦃ _ : OkAt Sp N ⦄ → ZC N p p*
   pZ N = c-env-p N , (λ {y} {e} {l} {ls} {l*} {ls*} → c-rows-p N {y} {e} {l} {ls} {l*} {ls*}) , (λ F → fair-ord F) , c-back-p N

@@ -321,9 +321,10 @@ private
   past-ext []       _  h = h
   past-ext {x} {y} (l ∷ ls) nx h = past-ext {x ⊕ [ l ]} {y} ls (λ u → nx (up⊑ x l u)) (down x l h nx)
 
-  ⊑ˡ-up : ∀ {x z} xs → (x ⊕ˡ xs) ⊑ z → x ⊑ z
-  ⊑ˡ-up []       u = u
-  ⊑ˡ-up {x} (l ∷ ls) u = up⊑ x l (⊑ˡ-up {x ⊕ [ l ]} ls u)
+-- Under a position extended: under the position.
+⊑ˡ-up : ∀ {x z} xs → (x ⊕ˡ xs) ⊑ z → x ⊑ z
+⊑ˡ-up []       u = u
+⊑ˡ-up {x} (l ∷ ls) u = up⊑ x l (⊑ˡ-up {x ⊕ [ l ]} ls u)
 
 -- A position under the earlier of two apart is before the later.
 ⊕-ˡ : ∀ x zs → x ⊕ zs ≡ x ⊕ˡ zs

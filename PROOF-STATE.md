@@ -126,12 +126,12 @@ The connect's pair is `ConnPairX.PairX`: the body's pair cut through
 source's a `ConnPairX.SrcCorr` owed only on kept boundaries. Riskiest:
 the source's subscription's siblings fair to it (`ct-sib-fair`),
 which homes its partners alike;
-a source hanging only before its end (`ct-src-ends`), so the annotation
-keeps its boundaries (`ct-ann-keep`); then each part's images and
+the annotation keeping its source's boundaries until the source
+ends (`ct-ann-keep`); then each part's images and
 placements off the other's boundaries. Settled by bodies, or a
 sibling pair the scope's rows order apart.
 
-Members: `ct-sib-fair`, `ct-src-ends`, `ct-ann-keep`, `ct-src-put-off`,
+Members: `ct-sib-fair`, `ct-ann-keep`, `ct-src-put-off`,
 `ct-body-pins`, `ct-body-img-src`, `ct-echo-img-body`, `ct-src-put-body`,
 `ct-body-put-off`, `ct-body-src`, `ct-body-src-put`.
 
@@ -270,12 +270,14 @@ The connect's order facts are its body's, or its source's one label
 down, a pair fair to the connect fair to both. Open: a body row
 seeing a source boundary pair (`c-body-src-fair`) and the source's
 first children (`echo-below`); the connect's own pair as a boundary
-pair (`c-env-p`, `c-rows-p`, `c-back-p`); body and source
+pair — riskiest, an unshown row or a placement before it imaged
+before it (`c-skip-p`, `c-put-p`), which alignment gives only for
+shown rows — then `c-rows-p`, `c-back-p`; body and source
 images apart and ordered (`c-apart-bs`, `c-put-apart`, `c-put-past`);
 a source pin's elaborated pin (`c-pin-fair-src`). Settled by bodies.
 
 Members: `conn-old-cut`, `conn-old-bcorr`, `ct-corr`,
-`c-body-src-fair`, `c-env-p`, `c-rows-p`, `c-back-p`, `echo-below`, `c-apart-bs`, `c-put-apart`, `c-put-past`,
+`c-body-src-fair`, `c-skip-p`, `c-put-p`, `c-rows-p`, `c-back-p`, `echo-below`, `c-apart-bs`, `c-put-apart`, `c-put-past`,
 `c-pin-fair-src`.
 
 #### THE ORDER FACTS
