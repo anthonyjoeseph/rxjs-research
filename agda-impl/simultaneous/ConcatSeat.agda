@@ -61,7 +61,7 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; Same; nl-ev)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.TableEnv using (LinkedOn; tab-at; tab-inv; admits-at; den-ex; den-ok; DenOf; Ren; Tab; Admits; EnvR; lw; lw*; Aligned; maps; Out; Parts; Fair; Twin; Order; ord-down; fair-to; fair-dn; BdFair; LaneAt; LaneFair; LaneFree; fair-ord; AlignedAt; Lvl; cut; _⊕ˡ_; ⊑-⊕ˡ; Linked; lv-of; linked-l; linked-r; linked-l*; linked-r*; twin-ext; twin-sym; inst-ˡ;
+open import simultaneous.TableEnv using (LinkedOn; tab-at; tab-inv; admits-at; den-ex; den-ok; DenOf; Ren; Tab; Admits; EnvR; lw; lw*; Aligned; maps; Out; Parts; Fair; Twin; Order; ord-down; fair-to; fair-dn; BdFair; LaneAt; lane-of; LaneFair; LaneFree; fair-ord; AlignedAt; Lvl; cut; _⊕ˡ_; ⊑-⊕ˡ; Linked; lv-of; linked-l; linked-r; linked-l*; linked-r*; twin-ext; twin-sym; inst-ˡ;
   ⊑-cmp; rel-pre; under-past; module RestAt)
 open import denotation.Laws.Modulus using (≺-≼-≺; ≼-≺-≺; ≺-ext; ≺-trans; ≼-trans; ticks; ≺-irrefl; ≼-split; ≺-absurd)
 open import denotation.Laws.Count using (⊑?)
@@ -1224,8 +1224,10 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     -- its reader seen from a pair fair to the bounded merge, or to the
     -- lane it queued on, as another part's.  A pair of the outer's not
     -- over a lane under no lane of a reader in it.
+    cc-sub-lanes : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → LaneAt (maps env) ρ N (RS N xo) (laneX (RS* N xo))
+    cc-sub-lanes N xo = lane-of {Ψ = maps env} {ρ = ρ} {N = N} (λ i → LaneRec.alX (RCc N xo) i N ⦃ LaneRec.ok (RCc N xo) ⦄)
+
     postulate
-      cc-sub-lanes : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → LaneAt (maps env) ρ N (RS N xo) (laneX (RS* N xo))
       cc-own-sub-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → ∀ {u u*} → Fair (maps env) ρ N p p* true u u*
                        → LaneFair (maps env) ρ N (RS N xo) (laneX (RS* N xo)) u u*
       cc-queued-sub-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′))

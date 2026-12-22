@@ -44,7 +44,7 @@ open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import simultaneous.TableEnv using (LinkedOn; lv-of; AlignedAt; alignedAt-r*; Ren; Maps; EnvR; maps; lw; lw*; Admits; Aligned;
   Linked; Alike; Placed; relMap; shownᵇ; Fair; Order; Ahead; Twin; Parts; EnvCut; BdFair;
   RestAt; SameBd; same-bd; Out; _⊕ˡ_; rel-twin; rel-pre; ord-back; apart-ext; Lvl; lvl-sub; pl-sub; alike; cut;
-  cut-put; ⊑-⊕ˡ; fair-to; fair-dn; fair-ord; LaneAt; LaneFair; LaneFree; ord-down; ahead-up; twin-ext; linked-l*; linked-r*; lt-up; PutPast; ord-ext; flat-ap; img-row; ahead-back)
+  cut-put; ⊑-⊕ˡ; fair-to; fair-dn; fair-ord; LaneAt; LaneFair; LaneFree; ord-down; ahead-up; twin-ext; linked-l*; linked-r*; lt-up; PutPast; ord-ext; flat-ap; img-row; ahead-back; before-lane; lane-of-ext; row-free; admits-row)
 open import simultaneous.LaneEndSched using (readerR; laneX)
 open import simultaneous.JoinHang using (module JoinHang; sib-apart; cons-of)
 open import simultaneous.MergeParts using (⊕ˡ-++)
@@ -98,7 +98,7 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Src; Lanes; LanesCoh; Pd; core; ρ*c; sp*; c₁; endAt; endAt-E; jbd)
+  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Src; Lanes; LanesCoh; Pd; core; ρ*c; sp*; c₁; endAt; endAt-E; jbd; pd-after)
   module JH = JoinHang n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
   open JH using (module Base; module HangBy; module MCo)
 
@@ -153,16 +153,25 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- descendants lie under: each under its image, its reader seen from
     -- a pair fair to the joiner, or to the lane, as another part's.
     postulate
-      jr-lane-at : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → LaneAt Ψ ρ N (q ⊕ [ ix 1 ]) (laneX (st* N q))
       jr-lane-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → ∀ {u u*} → Fair Ψ ρ N p p* true u u*
                    → LaneFair Ψ ρ N (q ⊕ [ ix 1 ]) (laneX (st* N q)) u u*
-      jr-row-at : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a y e l ls h t} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N y e → (q ⊕ [ ix 1 ]) ≺ y
-                → T (shownᵇ e) → ¬ Late′ N y → LaneAt Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φL (RC N xo) y ⊕ˡ (h ∷ t))
       jr-row-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a y e l ls h t} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N y e → (q ⊕ [ ix 1 ]) ≺ y
                   → T (shownᵇ e) → ¬ Late′ N y → ∀ {u u*} → LFair N q true u u* → LaneFair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φL (RC N xo) y ⊕ˡ (h ∷ t)) u u*
       -- A lane's pair under no lane of a reader in another value's lane.
       jr-lane-free : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ z z*} → oM N q (out a) → LX N q a z z* → oM N q′ (out a′) → ¬ q′ ≡ q
                    → LaneFree ρ N (q′ ⊕ [ ix 1 ]) z
+
+    -- A lane's subscription and its rows' descendants lie under each
+    -- lane their row is cut alike in, no hot row in their world.
+    jr-lane-at : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → LaneAt Ψ ρ N (q ⊕ [ ix 1 ]) (laneX (st* N q))
+    jr-lane-at N {q} xo = subst (LaneAt Ψ ρ N (q ⊕ [ ix 1 ])) (lx-eq N xo)
+      (lane-of-ext {Ψ = Ψ} {ρ = ρ} {N = N} (RS.cuts N xo tt) (λ i r → row-free n s uρ (lw env) ad N xo i r) (ix 1 ∷ []) (sub c₁ ∷ LS (st* N q)))
+
+    jr-row-at : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a y e l ls h t} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N y e → (q ⊕ [ ix 1 ]) ≺ y
+              → T (shownᵇ e) → ¬ Late′ N y → LaneAt Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φL (RC N xo) y ⊕ˡ (h ∷ t))
+    jr-row-at N {q} {a} {l = l} {ls} {h} {t} xo y _ sh _ =
+      lane-of-ext {Ψ = Ψ} {ρ = ρ} {N = N} (RL′.cuts (RC N xo) N ⦃ rc-ok N xo ⦄ y sh)
+        (λ i r → row-free n (f a) uρ (lw env) (admits-row n s uρ (lw env) ad xo) N y i r) (l ∷ ls) (h ∷ t)
 
     fair-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → ∀ {b u u*} → Fair Ψ ρ N p p* b u u* → LFair N q b u u*
     fair-lane N {q} xo = fair-to {Ψ = Ψ} {ρ = ρ} {N = N} {p = p} {p* = p*}
@@ -548,6 +557,7 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     j-seen : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt Ψ ρ N q q* → Lvl true q q* p p* → q ≺ p → Alike (relMap R N) (TR (Pd op N)) q q*
     j-seen N al′ ct qp = alike (λ x un nl → Seen.row N al′ ct qp (j→ x) un nl) (λ x pl → Seen.put N al′ ct qp (part (j→ x)) (proj₁ pl))
+      (λ x eq → ⊥-elim (before-lane {p = p} qp (pd-after {op} {N} x) eq))
 
     ----------------------------------------------------------------------
     -- EACH ROW AS ITS PART'S: linked to its image, a shown one cutting
@@ -876,7 +886,7 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         ln {q′} {a′} {y} {e} {l} {ls} {l*} {ls*} xo′ y′ ly sh nl nz lf = dec (q′ ≟ᵖ q) (λ eq → mine eq (same xo′ eq) y′ ly)
           (λ ne → lane-sub N {l = l} {ls} {l*} {ls*} xo′ y′ ly sh nl
                     (subst (λ v → Fair Ψ ρ N (q′ ⊕ [ ix 1 ]) v true z z*) (lx-eq N xo′)
-                      (f₃ (proj₁ (below N xo) (ix 1 ∷ []) (sub c₁ ∷ LS (st* N q′)) xo′ tt (nlv N xo′) ne) (jr-lane-free N xo (lo , ec , own , f₃) xo′ ne))))
+                      (f₃ (proj₁ (below N xo) (ix 1 ∷ []) (sub c₁ ∷ LS (st* N q′)) xo′ tt (nlv N xo′) ne) (jr-lane-free N xo (lo , ec , (λ {y₁} {e₁} {l₁} {ls₁} {l₁*} {ls₁*} → own {y₁} {e₁} {l₁} {ls₁} {l₁*} {ls₁*}) , f₃) xo′ ne))))
           where
             mine : q′ ≡ q → a′ ≡ a → LM a′ (q′ ⊕ [ ix 1 ]) N y e → (q′ ⊕ [ ix 1 ]) ≺ y
                  → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*

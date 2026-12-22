@@ -41,7 +41,7 @@ open import Data.Bool.Properties using (T-≡)
 open import denotation.EmissionSet using (Ev; out; skip; end; Unpinned; pin; _≺_; _≼_; Rejoin; shown; heard; enter)
 open import denotation.Laws.Cut using (capprox)
 open import denotation.Laws.Modulus using (≺→≼; ≺-ext; ≺-≼-≺; ≼-≺-≺; ≺-trans; ≺-irrefl; ≼-refl)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-inside; inside-⊑; ⊑-≼; here; ⊑-snoc; ⊕-identityʳ; ⊕-assoc)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc⁺; ⊑-inside; inside-⊑; ⊑-≼; here; ⊑-snoc; ⊕-identityʳ; ⊕-assoc)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf; ends; rows)
 open import quickcheck.Tabled.Exact.Base using (Exact)
@@ -59,8 +59,8 @@ open import simultaneous.TableEnv
   ⊑-⊕ˡ; Linked; LinkedOn; Lvl; cut; Alike; Aligned; AlignedAt; shownᵇ; Maps; Rest; Out; out;
   SameBd; same-bd; HotD; hbd; hev; HotR; EnvR; maps; lw; lw*; unended; den; Admits; HotsAll; den-ex;
   den-cons; dbd; tab-func; tab-flat; cut-put; EnvCut; BdFair; Fair; Parts; Order; Ahead; Twin;
-  PutPast; Placed; alike; alike-l; alike-r*; inst-ˡ; ord-ext; twin-ext; rel-twin; rel-pre;
-  lt-up; RestAt; ord-back; flat-ap; tab-at; admits-ix; ⊕-ˡ; ψ)
+  PutPast; Placed; alike; alike-l; alike-r*; lane-snoc; inst-ˡ; ord-ext; twin-ext; rel-twin; rel-pre;
+  lt-up; RestAt; ord-back; flat-ap; tab-at; admits-ix; admits-step; row-free; ⊕-ˡ; ψ)
 open import simultaneous.TreeBounded using (listHot; tree-bounded; admits-body; listHot-u)
 open import simultaneous.HorizonTree using (bd; bdP; _∷ᵇ_; BdEnv)
 open import simultaneous.ElabUndone using (env-ext; EnvU)
@@ -517,6 +517,11 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
   lvl-twin (o , i , a , _ , c , _) =
     Equivalence.to o , (λ _ → Equivalence.from o) , mk⇔ (λ e → sym (Equivalence.to i (sym e))) (λ e → sym (Equivalence.from i (sym e))) , a , c
 
+  -- A SOURCE ROW IS NO OLDER HOT'S: it lies in the source's world, which
+  -- holds no hot row in scope.
+  hot-src-fresh : ∀ N {X} (j : X ∈ Γ) {h e k e′} → Rows (hotOf (σ N)) h e → Rows (lookup (ρ N) j) k e′ → ¬ h ≡ k
+  hot-src-fresh N j {h} m r eq = row-free n s uρ (lw env) (admits-step (lw env) a) N (src-row N m) j r (subst (h ⊑_) eq (⊑-refl h))
+
   -- A READER'S SHOWN VALUE ROW CUTS EVERY HOT AS ITS HOT ROW: an old hot
   -- as the source's row does (its `cuts`), one label down each side;
   -- its own hot's rows as the source orders their images against the
@@ -577,9 +582,18 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
                 ord-ext (imgZs N φ₀) (sub (reader* p*) ∷ []) (λ le → ≺-irrefl {φ₀} (subst (φ₀ ≺_) (pre* y le) pl)) pl)
       , nu m , nu* y
 
+    -- The reader's value in its own row's lane, its image in the image's.
+    lane′ : ¬ e₀ ≡ end → ∀ {h e v ys} → Rows (hotOf (σ N)) h e → u ≡ h ⊕ˡ (sub v ∷ ys)
+          → Σ Pos λ v* → Σ (List Label) λ ys* → u* ≡ ψ (srcMap Rs N) h ⊕ˡ (sub v* ∷ ys*)
+    lane′ ne₀ {h} {e} {v} {ys} m eq with lane-snoc h₀ (sub q) {h} {v} {ys} eq
+    ... | inj₁ (refl , _) = q* , E , cong (_⊕ˡ (sub q* ∷ E)) (sym (ψ-val Rs N x₀ ne₀))
+    ... | inj₂ (ys′ , e′) with h ≟ᵖ h₀
+    ...   | yes refl = ⊥-elim (≺-irrefl {h₀} (subst (h₀ ≺_) (sym e′) (≺-ˡ h₀ (sub v) ys′)))
+    ...   | no ne    = ⊥-elim (rel-pre R₀ (src-row N m) x₀ ne (subst (h ⊑_) (sym e′) (⊑-⊕ˡ h (sub v ∷ ys′))))
+
     al-val : ¬ e₀ ≡ end → AlignedAt (Ψ′ Rs) ρ′ N u u*
-    al-val ne₀ (here refl) = alike (cut′ ne₀) put′
-    al-val _   (there j)   = alike-r* (alike-l (RestAt.cuts RS N x₀ sh₀ j) (sub q)) (imgZs N φ₀)
+    al-val ne₀ (here refl) = alike (cut′ ne₀) put′ (λ {h} {e} {v} {ys} → lane′ ne₀ {h} {e} {v} {ys})
+    al-val _   (there j)   = alike-r* (alike-l (RestAt.cuts RS N x₀ sh₀ j) (sub q) (λ y eq _ → hot-src-fresh N j m₀ y eq)) (imgZs N φ₀)
 
   -- A reader's shown row not its end: a value off its hot row.
   rd-cut-row : ∀ {Sp} → LinkedOn (Ψ′ Rs) Sp q q* → ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P N) k e → T (shownᵇ e) → RjRow q (hotOf (σ N)) k e

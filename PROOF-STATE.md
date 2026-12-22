@@ -36,7 +36,7 @@ their paths under a reader to the elaborated ones, nor says the body's
 pairs lie under no reader's lane. Settled by threading that relation
 from the reader as context.
 
-Members: `c-sub-p`, `c-lane-fair`, `c-rows-sub`, `c-rows-lane-at`,
+Members: `c-lane-fair`, `c-rows-sub`,
 `c-rows-lane-fair`, `c-body-lane-in`, `c-body-lane-free`.
 
 #### A SUBSCRIPTION'S LANES
@@ -48,9 +48,9 @@ subscribes. Untried; the same relation as the group above, at every
 other operator. Settled by an invariant on `RestAt` (subscriptions under
 a reader's lane are the reader's) or by per-operator proofs.
 
-Members: `mg-o-free`, `jr-lane-at`, `jr-lane-fair`, `jr-row-at`,
-`jr-row-fair`, `jr-lane-free`, `jg-row-at`, `jg-row-fair`,
-`jg-under-free`, `cc-sub-lanes`, `cc-own-sub-fair`,
+Members: `mg-o-free`, `jr-lane-fair`,
+`jr-row-fair`, `jr-lane-free`, `jg-row-fair`,
+`jg-under-free`, `cc-own-sub-fair`,
 `cc-queued-sub-fair`, `cc-o-free`.
 
 #### THE HELD PAIR OVER ITS ROWS

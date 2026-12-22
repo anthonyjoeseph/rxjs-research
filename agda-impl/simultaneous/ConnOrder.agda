@@ -45,7 +45,7 @@ open import simultaneous.HorizonCorr using (module Inter; module SubX; Own; OwnP
 open import simultaneous.HorizonConn using (Mark)
 open import denotation.Up using (up; up-⊕)
 open import simultaneous.TableEnv
-  using (Ren; ψ; π; Tab; Linked; Lvl; Placed; shownᵇ; Alike; alike; cut; cut-put; linked-l; linked-r; linked-r*;
+  using (Ren; ψ; π; Tab; Linked; Lvl; Placed; shownᵇ; Alike; alike; cut; cut-put; before-lane; lane-of; lane-of-ext; row-free; linked-l; linked-r; linked-r*;
   Aligned; AlignedAt; LinkedOn; Rest; RestAt; Out; EnvR; maps; lw; lw*; Admits; EnvCut; BdFair; Fair; Parts; PutPast;
   Order; Ahead; Twin; relMap; _⊕ˡ_; ⊑-⊕ˡ; Maps; apart-ext; fair; fair-wk; fair-ord; fair-dn; fair-flip; LaneAt; LaneFair; LaneFree; NoSub; ord-down; twin-sym; late; other)
 open import simultaneous.TableHot using (reader*; annZs; module ConnEnv)
@@ -244,6 +244,7 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
       (λ {k} x un nl → lvl-sub* (cut srcS (src-row N x) un nl) (qj* (src-row N x) un nl) (zs N k))
       (λ { x (l , pr , refl) → pl-sub* (cut-put srcS (src-row N x) pr)
              (≺-≼-≺ {q*} {p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]} {l} q11* (Rel.after* RS (proj₂ (proj₂ pr)))) [ sub (reader* p*) ] })
+      (λ x eq → ⊥-elim (before-lane {p = p ⊕ [ ix 1 ]} q1 (Rel.after RS (src-row N x)) eq))
 
     alB : AlignedAt (Ψ′ Rs) ρ′ N q q*
     alB (here refl) = hotS
@@ -284,8 +285,20 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
     ... | echoR refl sx _ refl   = c-src-put sx pu
     ... | pinR refl sx refl      = c-src-put sx pu
 
+  -- The connect under a row in scope lies under its image: the pair is
+  -- cut alike.
+  c-sub-p : ∀ N ⦃ _ : OkAt Sp N ⦄ → LaneAt (maps env) ρ N p p*
+  c-sub-p N = lane-of {Ψ = maps env} {ρ = ρ} {N = N} (λ i → al i N)
+
+  -- A connect row's descendant under a row in scope: under its image, the
+  -- row cut alike and no hot row in its world.
+  c-rows-lane-at : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Late′ N y → ¬ p ⊑ y
+                 → LaneAt (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*))
+  c-rows-lane-at N {l = l} {ls} {l*} {ls*} x sh _ _ =
+    lane-of-ext {Ψ = maps env} {ρ = ρ} {N = N} (c-cuts N x sh) (λ i r → row-free n (connect s b) uρ (lw env) a N x i r) (l ∷ ls) (l* ∷ ls*)
+
   c-seen : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt (maps env) ρ N q q* → Lvl true q q* p p* → q ≺ p → Alike (relMap ct-rel N) (TR (P N)) q q*
-  c-seen N al₀ lv qp = alike (Seen.c-cut N al₀ lv qp) (Seen.c-put N al₀ lv qp)
+  c-seen N al₀ lv qp = alike (Seen.c-cut N al₀ lv qp) (Seen.c-put N al₀ lv qp) (λ x eq → ⊥-elim (before-lane {p = p} qp (Rel.after ct-rel x) eq))
 
   ----------------------------------------------------------------------
   -- The rest of the connect's order facts
@@ -328,22 +341,17 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
     -- A row in scope not over the pair: its image not over it either.
     c-img-up : ∀ N ⦃ _ : OkAt Sp N ⦄ {X} (i : X ∈ Γ) {h e} → Rows (lookup (ρ N) i) h e → Unpinned e → ¬ late (maps env i N) h
              → ¬ h ⊑ p → ¬ ψ (maps env i N) h ⊑ p*
-    -- THE CONNECT UNDER A ROW IN SCOPE: under its image, and what is fair
-    -- to the connect sees the row's lane fair to it.
+    -- THE CONNECT UNDER A ROW IN SCOPE: what is fair to the connect sees
+    -- the row's lane fair to it.
     --
     -- DEAD ROUTE: from the module's hypotheses.  `Admits`, `Aligned` and
-    -- `LinkedOn` relate the connect's pair to each hot row, never the
-    -- connect's path through a reader's lane to the image's: nothing
-    -- places the elaborated pair under the row's image, nor orders the
-    -- reader's subscription against a pair twin to the connect.  Owed by
-    -- the reader that subscribed the lane, threaded as context.
-    c-sub-p : ∀ N ⦃ _ : OkAt Sp N ⦄ → LaneAt (maps env) ρ N p p*
+    -- `LinkedOn` relate the connect's pair to each hot row, never order
+    -- the reader's subscription against a pair twin to the connect.  Owed
+    -- by the reader that subscribed the lane, threaded as context.
     c-lane-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {X} (i : X ∈ Γ) {h e v ys v* ys*} → Rows (lookup (ρ N) i) h e → p ≡ h ⊕ˡ (sub v ∷ ys)
                 → p* ≡ ψ (maps env i N) h ⊕ˡ (sub v* ∷ ys*) → Fair (maps env) ρ N p p* true v v*
-    -- A CONNECT ROW UNDER A ROW IN SCOPE (a body reader's): its image under
-    -- the row's image, and the reader seeing the connect fair.
-    c-rows-lane-at : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Late′ N y → ¬ p ⊑ y
-                   → LaneAt (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*))
+    -- A CONNECT ROW UNDER A ROW IN SCOPE (a body reader's): the reader
+    -- seeing the connect fair.
     c-rows-lane-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Late′ N y → ¬ p ⊑ y
                      → LaneFair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) p p*
     -- A BODY PAIR UNDER THE SOURCE'S HOT: the lane's reader in the body,
