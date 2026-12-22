@@ -16,6 +16,7 @@ open import Data.Bool using (Bool; true; false; T; if_then_else_; _∨_; not)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Maybe using (Maybe; just)
 open import Data.Nat using (ℕ; zero; suc; _+_)
+open import simultaneous.SibPos using (sib-in; sib-out)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈-map⁻)
 open import Data.Unit using (⊤; tt)
@@ -30,7 +31,7 @@ open import denotation.Events using (Timeline; From; fresh; <ᵖ-part)
 open import Data.Bool.Properties using (T-≡; ∨-zeroʳ)
 open import Function using (Equivalence; mk⇔)
 open import denotation.EmissionSet using (Ev; end; skip; EmissionSet; Unpinned; pin; _≺_; _≼_; module Connecting)
-open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-irrefl; ≺-trans; ≼-or-≻; ≼-refl; ≼-trans; ≺→≼)
+open import denotation.Laws.Modulus using (≺-absurd; ≺-ext; ≺-≼-≺; ≺-irrefl; ≺-trans; ≼-or-≻; ≼-refl; ≼-trans; ≺→≼)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-inside; inside-⊑; Ok; ⊑-≼; ⊕-assoc; ⊑-trans; ⊑-snoc⁺; InvAt; ⊑-snoc; ⊕-injʳ)
 open import simultaneous.HotRows using (hot-ex)
 open import denotation.Laws.Count using (under-guard)
@@ -703,13 +704,25 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
                   → (∀ {e} → TR (Rel.Q RS N) e end → hold g b* ≼ e) → ct-ann-bd* N b* g
       -- No elaborated placement lies over a mark.
       ct-src-put-off : ∀ {N k e l z*} ⦃ _ : OkAt Sp N ⦄ → σc N k e → Rel.Put RS N k l → Mark (Rel.Bd* RS N) z* → ¬ l ⊑ z*
-      -- PARTNERS IN THE SOURCE'S OWN SCOPE TOGETHER: the source's own
-      -- boundaries lie in it on both sides, its environment's before it.
-      -- A fact of the partners `RestAt.bcorr-env` picks, not of their order.
-      -- DEAD ROUTE: from `SR.Between` alone — an own hang no source row
-      -- precedes is between any partner before the subscription, an
-      -- environment's among them.
-      ct-src-home : ∀ {N b g b* g₀} ⦃ _ : OkAt Sp N ⦄ → Rel.Bd RS N b g → Rel.Bd* RS N b* g₀ → SR.Between N b b* → CX.Home N b b*
+      -- THE CONNECT'S OTHER SUBSCRIPTIONS ARE FAIR TO ITS SOURCE: the
+      -- source's subscription's siblings, on both sides.
+      ct-sib-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {i} → ¬ i ≡ 1 → Fair (maps env) ρ N (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) true (p ⊕ [ ix i ]) (p* ⊕ [ ix i ])
+
+    -- TWINS OF BOTH SIBLINGS OF A SUBSCRIPTION LIE UNDER IT TOGETHER.
+    home-by : ∀ c c* {b b*} → Twin (c ⊕ [ ix 0 ]) (c* ⊕ [ ix 0 ]) b b* → Twin (c ⊕ [ ix 2 ]) (c* ⊕ [ ix 2 ]) b b*
+            → T (inside (c ⊕ [ ix 1 ]) b) → T (inside (c* ⊕ [ ix 1 ]) b*)
+    home-by c c* {b} {b*} (o₀ , _ , _ , _ , u₀ , _) (o₂ , _ , _ , _ , u₂ , _) ins with sib-out c b ins
+    ... | a₀ , b₂ = sib-in c* b* (Equivalence.to o₀ a₀) u₀ (λ lt → ≺-absurd {b} {c ⊕ [ ix 2 ]} b₂ (Equivalence.from o₂ lt)) u₂
+
+    twin-swap : ∀ {u u* y y*} → Twin u u* y y* → Twin u* u y* y
+    twin-swap (o , i , a , b′ , c′ , d) = mk⇔ (Equivalence.from o) (Equivalence.to o) , mk⇔ (Equivalence.from i) (Equivalence.to i) , c′ , d , a , b′
+
+    -- PARTNERS IN THE SOURCE'S OWN SCOPE TOGETHER: fair to its
+    -- subscription's siblings, so under it together.
+    ct-src-home : ∀ {N b b*} ⦃ _ : OkAt Sp N ⦄ → SrcX N b b* → CX.Home N b b*
+    ct-src-home {N} (_ , _ , ord , _) =
+      let t₀ = ord (ct-sib-fair N {0} (λ ())) ; t₂ = ord (ct-sib-fair N {2} (λ ()))
+      in home-by p p* t₀ t₂ , home-by p* p (twin-swap t₀) (twin-swap t₂)
 
     -- AN ELABORATED SOURCE BOUNDARY IS ANNOTATED: in the burst, held by
     -- the annotation; past it, kept with its tag.
@@ -776,7 +789,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
         to bd kp with SR.BCorrX.to N C bd
         ... | b* , g₀ , bd* , btw , pa , x , tg with ct-ann-to bd kp bd* btw
         ...   | g* , ab , eq =
-          let m* = (b* , g₀ , bd* , inj₁ refl) ; h = ct-src-home bd bd* btw
+          let m* = (b* , g₀ , bd* , inj₁ refl) ; h = ct-src-home {N} x
           in b* , g* , ab , src-btw m* btw , src-pa m* btw pa , x , h , (λ nin → tagTo bd* tg (eq (out→ h nin)))
 
         from : ∀ {b* g*} → ct-ann-bd* N b* g* → Σ Pos λ b → Σ Tag λ g → Rel.Bd RS N b g × CP.IS.Between N b b* × CP.IS.PutBefore N b b* × SrcX N b b*
@@ -784,7 +797,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
         from {b*} ab with SR.BCorrX.from N C (proj₂ (ann-src ab))
         ... | b , g , bd , btw , pb , x , tf =
           let bd* = proj₂ (ann-src ab) ; m* = (b* , _ , bd* , inj₁ refl)
-          in b , g , bd , src-btw m* btw , src-pb m* btw pb , x , ct-src-home bd bd* btw , (λ nin* → tagFrom bd* tf (ct-ann-tag ab nin*))
+          in b , g , bd , src-btw m* btw , src-pb m* btw pb , x , ct-src-home {N} x , (λ nin* → tagFrom bd* tf (ct-ann-tag ab nin*))
 
     postulate
       -- A PART'S IMAGES AND PLACEMENTS LIE OVER NO BOUNDARY OF THE OTHER

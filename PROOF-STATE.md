@@ -124,14 +124,14 @@ Members: `root-real`, `root-real*`, `root-off`, `root-off*`,
 The connect's pair is `ConnPairX.PairX`: the body's pair cut through
 `Rest.bcorr-env` with its pins ordered (`ct-body-pins`), the annotated
 source's a `ConnPairX.SrcCorr` owed only on kept boundaries. Riskiest:
-partners homed alike (`ct-src-home`), which their order does not
-decide; a pinned or late source row placed at its image (`ct-src-img`);
+the source's subscription's siblings fair to it (`ct-sib-fair`),
+which homes its partners alike; a pinned or late source row placed at its image (`ct-src-img`);
 a source hanging only before its end (`ct-src-ends`), so the annotation
 keeps its boundaries (`ct-ann-keep`); then each part's images and
-placements off the other's boundaries. Settled by bodies, or partners
-one in the source's scope and one not.
+placements off the other's boundaries. Settled by bodies, or a
+sibling pair the scope's rows order apart.
 
-Members: `ct-src-home`, `ct-src-img`, `ct-src-ends`, `ct-ann-keep`, `ct-src-put-off`, `ct-body-pins`,
+Members: `ct-sib-fair`, `ct-src-img`, `ct-src-ends`, `ct-ann-keep`, `ct-src-put-off`, `ct-body-pins`,
 `ct-body-img-src`, `ct-echo-img-body`, `ct-src-put-body`, `ct-body-put-off`,
 `ct-body-src`, `ct-body-src-put`.
 
