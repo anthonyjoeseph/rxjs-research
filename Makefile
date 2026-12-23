@@ -3,6 +3,7 @@
         imports-check imports-fix imports-selftest comments-check comments-selftest \
         roadmap-check roadmap-selftest time-check time-lets time-selftest \
         conv-report spelled-check spelled-tighten spelled-selftest \
+        copies-check copies-tighten copies-selftest \
         find find-prose postulates cone notify split \
         ts-check ts-lint ts-format-check ts-gate
 
@@ -65,6 +66,7 @@ help:
 	@echo "  imports-fix   delete unused imports and names"
 	@echo "  time-check    every definition the last gate timed within budget:  make time-check TIME_LOG=<agda log>"
 	@echo "  spelled-check   evaluators opaque, unfolded only at home, no new program spelled in a type"
+	@echo "  copies-check    no submodule through an applied alias, no application copying a whole tower"
 	@echo "  conv-report   comparisons settled by unfolding, per module:  make conv-report TIME_LOG=<log> [BASE=<log>]"
 	@echo "  split         cut a long module:  make split F=<file> (lists cuts);  make split F=<file> P='Mod Mod.B@120'"
 	@echo "                a nested one, in place:  make split F=<file> SUB='Inner Inner2@300'"
@@ -84,6 +86,7 @@ GATE_CHEAP = wiring-selftest wiring-gate \
              comments-selftest comments-check \
              time-selftest time-lets \
              spelled-selftest spelled-check \
+             copies-selftest copies-check \
              ts-gate
 
 gate-cheap:
@@ -170,6 +173,20 @@ spelled-tighten:
 
 spelled-selftest:
 	@scripts/spelled-selftest/run.sh
+
+# ─────────────────────────────────────────────────────────────────────────
+# COPIES-CHECK: a module application copies all the module holds, so a
+# whole tower applied, or a submodule taken through an applied alias, costs
+# minutes no definition is charged for.  docs/copies-check.md.
+# ─────────────────────────────────────────────────────────────────────────
+copies-check:
+	@scripts/check-copies.py --src $(SRC)
+
+copies-tighten:
+	@scripts/check-copies.py --src $(SRC) --tighten
+
+copies-selftest:
+	@scripts/copies-selftest/run.sh
 
 # ─────────────────────────────────────────────────────────────────────────
 # THE BUG CACHE: every program that ever made the semantics disagree,

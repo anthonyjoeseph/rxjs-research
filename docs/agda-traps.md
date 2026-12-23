@@ -348,6 +348,15 @@ module G = JG.GenBase Os … ; open MCo.Joiners Os …
 module G = JoinGen.GenBase args Os …                       -- only GenBase is copied
 open MergeCorr.Joiners args Os … using (…)                 -- from the module that DEFINES it
 ```
+
+A submodule taken through an applied ALIAS is far dearer than the same one named in full.
+```agda
+module MJs = MergeCorr.Joiners args ; module MJn = MJs.Joins J    -- over 9 min, never finished
+```
+```agda
+module MJn = MergeCorr.Joiners.Joins args J                       -- the whole module: 158 s
+```
+`make copies-check` fires on both shapes.
 Measured: ConcatPair, heap exhausted at 12 GB → 4 GB and 81 s, no proof changed.
 
 ### An unsigned `where` tuple guesses its Σ family

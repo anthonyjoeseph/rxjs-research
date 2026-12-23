@@ -1,0 +1,298 @@
+#!/usr/bin/env python3
+"""copies-check: a module application copies everything the module holds.
+See docs/copies-check.md.
+
+  check-copies.py [--src D] [--ratchet F] [--budget N] [--tighten] [--list]
+      ALIAS     no module takes more submodules through an applied alias than
+                the ratchet records for it.
+      WEIGHT    no application copies more definitions than the budget, but
+                as often as the ratchet records for its module.
+  --tighten   rewrite the ratchet to the counts found, never upwards.
+  --list      every application over a tenth of the budget, heaviest first.
+"""
+import argparse
+import os
+import re
+import sys
+
+BUDGET = 700
+HEAD = re.compile(r'^(\s*)(?:private\s+|instance\s+)?(open\s+)?module\s+([^\s(){}]+)(.*)$')
+OPEN = re.compile(r'^(\s*)(?:private\s+)?open\s+(?!import\b|module\b)([^\s(){};]+)(.*)$')
+SIG = re.compile(r'^\s*(?:field\s+)?(?:[^\s(){}:=;]+\s+)*[^\s(){}:=;]+\s+:\s')
+IMPORTED = re.compile(r'open import\s+(\S+)')
+BLOCK = re.compile(r'^\s*(?:private|opaque|abstract|instance|mutual|postulate|field|unfolding\b.*|(?:record|data)\b.*\bwhere)\s*$')
+DIRECTIVE = re.compile(r'^(?:using|hiding|renaming|public)\b')
+
+
+def code(path):
+    s = open(path, encoding='utf-8').read()
+    s = re.sub(r'\{-.*?-\}', lambda m: '\n' * m.group(0).count('\n'), s, flags=re.S)
+    return re.sub(r'(?<![^\s(){};])--+(?=\s|$)[^\n]*', '', s)
+
+
+def indent(line):
+    return len(line) - len(line.lstrip())
+
+
+class Mod:
+    """A module: its own signatures, its submodules, and what it applies."""
+
+    def __init__(self, name, parent, where):
+        self.name, self.parent, self.where = name, parent, where
+        self.sigs, self.subs, self.apps, self.imports = 0, {}, [], []
+        # The indents of its declarations, a block's among them, each with
+        # whether it is private; a `where`'s are none of them.
+        self.levels, self.carried = [], True
+
+    def path(self):
+        return self.name if self.parent is None else self.parent.path() + '.' + self.name
+
+
+class App:
+    """One application: `module name = target args`, or `open target args`.
+    `carried` where a copy of its module copies it too: private names are not."""
+
+    def __init__(self, name, target, public, line, carried):
+        self.name, self.target, self.public, self.line = name, target, public, line
+        self.carried = carried and (public or name is not None)
+
+
+def logical(lines, i, stop):
+    """The declaration starting at line `i`: it and its deeper lines, up to `stop`."""
+    k, out = indent(lines[i]), lines[i]
+    j = i
+    while not re.search(stop, out) and j + 1 < len(lines) and (not lines[j + 1].strip() or indent(lines[j + 1]) > k):
+        j += 1
+        out += ' ' + lines[j].strip()
+    return out
+
+
+def parse(mod, path):
+    root = Mod(mod, None, path)
+    stack = [(-1, root)]
+    lines = code(path).split('\n')
+    for i, line in enumerate(lines):
+        if not line.strip():
+            continue
+        k = indent(line)
+        while stack[-1][0] >= k and len(stack) > 1:
+            stack.pop()
+        cur = stack[-1][1]
+        if not cur.levels:
+            cur.levels = [[k, False, -1]]
+        while len(cur.levels) > 1 and k <= cur.levels[-1][2]:
+            cur.levels.pop()
+        if cur.levels[-1][0] is None:
+            cur.levels[-1][0] = k
+        ours = k == cur.levels[-1][0]
+        shown = ours and not cur.levels[-1][1] and not line.lstrip().startswith('private ')
+        if BLOCK.match(line):
+            if ours:
+                hidden = cur.levels[-1][1] or line.strip() == 'private'
+                cur.levels.append([None, hidden, k])
+            continue
+        m = IMPORTED.search(line)
+        if m:
+            cur.imports.append(m.group(1))
+            continue
+        m = HEAD.match(line)
+        if m:
+            text = logical(lines, i, r'\bwhere\b|(?<=\s)=\s')
+            if re.search(r'\bwhere\b', text) and not re.search(r'\s=\s.*\bwhere\b', text):
+                if m.group(3) == mod:
+                    continue
+                sub = Mod(m.group(3), cur, path)
+                sub.carried = shown
+                cur.subs[sub.name if sub.name != '_' else f'_{i}'] = sub
+                stack.append((k, sub))
+            else:
+                t = re.search(r'\s=\s+([^\s(){}]+)\s*(.*)$', logical(lines, i, r'$^'))
+                if t and t.group(2) and not DIRECTIVE.match(t.group(2)):
+                    cur.apps.append(App(m.group(3), t.group(1), bool(m.group(2)) and ' public' in t.group(2), i + 1, shown))
+            continue
+        m = OPEN.match(line)
+        if m:
+            rest = logical(lines, i, r'$^')[m.end(2):].strip()
+            if rest and not DIRECTIVE.match(rest):
+                cur.apps.append(App(None, m.group(2), bool(re.search(r'\bpublic\b', rest)), i + 1, shown))
+            continue
+        if shown and SIG.match(line):
+            cur.sigs += 1
+    return root
+
+
+class Tree:
+    def __init__(self, src):
+        self.files, self.weights, self.top = {}, {}, {}
+        for root, dirs, files in os.walk(src):
+            dirs[:] = [d for d in dirs if not d.startswith('_')]
+            for f in sorted(files):
+                if f.endswith('.agda'):
+                    p = os.path.join(root, f)
+                    name = os.path.relpath(p, src)[:-5].replace(os.sep, '.')
+                    self.files[name] = parse(name, p)
+        self.busy, self.found, self.members = set(), {}, {}
+
+    def member(self, m, name):
+        """Submodule `name` of `m`: its own, an instance, or re-exported."""
+        key = (id(m), name)
+        if key not in self.members:
+            self.members[key] = None
+            self.members[key] = self.search(m, name)
+        return self.members[key]
+
+    def search(self, m, name):
+        if name in m.subs:
+            return m.subs[name]
+        for a in m.apps:
+            if a.name == name:
+                return self.target(m, a)
+        for a in m.apps:
+            if a.public:
+                t = self.target(m, a)
+                r = t and self.member(t, name)
+                if r:
+                    return r
+        for s in m.subs.values():
+            if s.name == '_' and name in s.subs:
+                return s.subs[name]
+        return None
+
+    def target(self, m, a):
+        key = (id(m), a.line)
+        if key in self.found:
+            return self.found[key]
+        if key in self.busy:
+            return None
+        self.busy.add(key)
+        r = self.resolve(m, a.target)
+        self.busy.discard(key)
+        if r or not self.busy:
+            self.found[key] = r
+        return r
+
+    def resolve(self, m, path):
+        parts = path.split('.')
+        at, scope = None, m
+        while scope is not None and at is None:
+            at = self.member(scope, parts[0]) or self.opened(scope, parts[0])
+            if at is None and scope.parent is None:
+                for imp in scope.imports:
+                    f = self.files.get(imp)
+                    at = f and self.member(f, parts[0])
+                    if at:
+                        break
+            scope = scope.parent
+        for q in parts[1:]:
+            at = at and self.member(at, q)
+        return at
+
+    def opened(self, m, name):
+        for a in m.apps:
+            if a.name is None:
+                t = self.target(m, a)
+                r = t and self.member(t, name)
+                if r:
+                    return r
+        return None
+
+    def weight(self, m):
+        """The definitions an application of `m` copies: its own, and those of every instance inside it."""
+        if id(m) in self.weights:
+            return self.weights[id(m)]
+        self.weights[id(m)] = 0
+        n = m.sigs + sum(self.weight(s) for s in m.subs.values() if s.carried)
+        for a in m.apps:
+            if not a.carried:
+                continue
+            t = self.target(m, a)
+            n += self.weight(t) if t else 0
+        self.weights[id(m)] = n
+        return n
+
+    def walk(self, m):
+        yield m
+        for s in m.subs.values():
+            yield from self.walk(s)
+
+
+def aliased(m, a):
+    """The applied alias of the same file that `a` takes its module through."""
+    parts = a.target.split('.')
+    scope = m
+    while len(parts) > 1 and scope is not None:
+        for b in scope.apps:
+            if b.name == parts[0]:
+                return b
+        if parts[0] in scope.subs:
+            return None
+        scope = scope.parent
+    return None
+
+
+def read_ratchet(path):
+    out = {}
+    if os.path.exists(path):
+        for line in open(path, encoding='utf-8'):
+            f = line.split()
+            if len(f) == 3 and not line.startswith('#'):
+                out[f[0], f[1]] = int(f[2])
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--src', default='agda-impl')
+    ap.add_argument('--ratchet', default='scripts/copies-ratchet.txt')
+    ap.add_argument('--budget', type=int, default=BUDGET)
+    ap.add_argument('--tighten', action='store_true')
+    ap.add_argument('--list', action='store_true')
+    a = ap.parse_args()
+    tree, counts, found, rows = Tree(a.src), {}, {}, []
+    for name, root in tree.files.items():
+        for m in tree.walk(root):
+            for x in m.apps:
+                t = tree.target(m, x)
+                w = tree.weight(t) if t else 0
+                rows.append((w, f'{root.where}:{x.line}: {x.target}'))
+                b = aliased(m, x)
+                if b:
+                    k = (name, 'alias')
+                    counts[k] = counts.get(k, 0) + 1
+                    found.setdefault(k, []).append(f'{root.where}:{x.line}: {x.target}, where {b.name} = {b.target} …')
+                if w > a.budget:
+                    k = (name, 'heavy')
+                    counts[k] = counts.get(k, 0) + 1
+                    found.setdefault(k, []).append(f'{root.where}:{x.line}: {x.target} copies about {w} definitions')
+    if a.list:
+        for w, s in sorted(rows, reverse=True):
+            if w * 10 > a.budget:
+                print(f'{w:6} {s}')
+        return
+    old = read_ratchet(a.ratchet)
+    if a.tighten:
+        new = {k: min(n, old.get(k, 0 if old else n)) for k, n in counts.items()}
+        old = {k: n for k, n in new.items() if n}
+        with open(a.ratchet, 'w', encoding='utf-8') as fh:
+            fh.write('# Submodules taken through an applied alias, and applications over the\n# budget, by module: docs/copies-check.md.\n')
+            for m, k in sorted(old):
+                fh.write(f'{m} {k} {old[m, k]}\n')
+    bad = False
+    for k, n in sorted(counts.items()):
+        if n > old.get(k, 0):
+            bad = True
+            what = 'ALIAS' if k[1] == 'alias' else 'WEIGHT'
+            print(f'copies-check: {what} {k[0]}: {n}, {old.get(k, 0)} allowed')
+            for s in found[k]:
+                print(f'  {s}')
+    if bad:
+        print('copies-check: RED — read docs/copies-check.md')
+        sys.exit(1)
+    slack = sum(old.values()) - sum(counts.get(k, 0) for k in old)
+    print(f'copies-check: GREEN ({sum(n for k, n in counts.items() if k[1] == "alias")} through an alias, '
+          f'{sum(n for k, n in counts.items() if k[1] == "heavy")} over {a.budget} definitions'
+          + (f'; {slack} under the ratchet — make copies-tighten)' if slack else ')'))
+
+
+if __name__ == '__main__':
+    main()

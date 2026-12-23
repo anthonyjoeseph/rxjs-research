@@ -4,3 +4,5 @@ x : R (listC n (connect s b)) (capprox n o)
 x = y
 z : R (capprox n (connect s b)) (⟦ of xs ⟧ ρ)
 z = y
+w : R (ev nothing (of xs) ρ) (ev (just n) (of xs) ρ)
+w = y

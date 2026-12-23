@@ -27,7 +27,13 @@ nothing; one that unfolds pays for every program its types mention.
 
 `SPELLED` counts an evaluator of `TRANSPARENT` with an argument that begins with
 a former of `Obs`, read off `Tree.agda`. It sees what is written, not what Agda
-infers, and it finds risk, not cost: `time-check` is what measures cost.
+infers, and it finds risk, not cost: `time-check` is what measures cost. Two
+applications are stuck and so not counted: `ev m` under a variable mode, which it
+cases on, and any evaluator at a `defer`, a limit or a wait on the depth.
+
+A proof repeated per evaluator is stated once over a variable one, given
+`Reads` (`denotation.Laws.Reads`), the equations its formers satisfy: a program
+under a variable evaluator cannot run at all.
 
 ## The ratchet
 
@@ -40,5 +46,5 @@ upwards. A module absent from it is allowed none.
 
 `make spelled-selftest`: `scripts/spelled-selftest/` holds one tree per finding,
 each of which must fail naming it, a clean tree that must pass with a program
-spelled in a comment and one under a guarded evaluator, and a tree whose count
-the ratchet allows.
+spelled in a comment, one under a guarded evaluator and two stuck ones, and a tree
+whose count the ratchet allows.

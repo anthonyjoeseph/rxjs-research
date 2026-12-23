@@ -1,0 +1,19 @@
+# Submodules taken through an applied alias, and applications over the
+# budget, by module: docs/copies-check.md.
+adequacy.Enter alias 2
+denotation.Laws.Truth.Bounded alias 1
+denotation.Laws.Truth.Join alias 1
+simultaneous.CombFirst alias 2
+simultaneous.ConcatPair alias 3
+simultaneous.DropShows alias 1
+simultaneous.HeldSrc alias 2
+simultaneous.Horizon alias 5
+simultaneous.HorizonJoin alias 1
+simultaneous.JoinGen alias 3
+simultaneous.JoinHang alias 3
+simultaneous.LaneIdle alias 2
+simultaneous.MergeCorr alias 1
+simultaneous.MergeOrd heavy 1
+simultaneous.MergeParts heavy 1
+simultaneous.TableCoh alias 2
+simultaneous.TakeCut alias 2

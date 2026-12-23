@@ -18,6 +18,8 @@ import sys
 GUARDED = {'listC': 'simultaneous.Listing', 'capprox': 'denotation.Laws.Cut'}
 SPELLED = 'spelled'
 TRANSPARENT = ['⟦', 'approx', 'ev']
+# Where every evaluator stops: a `defer` is a limit, or waits on its depth.
+STUCK = {'defer'}
 
 FORMER = re.compile(r'^    (\w+)\s*:.*→ Obs C|^    (\w+)\s*: .*Obs C Γ A$')
 TOKEN = re.compile(r'[(){}⟦⟧;]|[^\s(){}⟦⟧;]+')
@@ -32,7 +34,7 @@ def formers(src):
         m = FORMER.match(line)
         if m:
             out.add(m.group(1) or m.group(2))
-    return out
+    return out - STUCK
 
 
 def code(path):
@@ -56,6 +58,9 @@ def spelled(text, fs):
     ts, n = TOKEN.findall(text), 0
     for i, t in enumerate(ts):
         if t not in TRANSPARENT:
+            continue
+        # `ev` cases on its mode, so under a variable one it is stuck.
+        if t == 'ev' and ts[i + 1:i + 2] != ['nothing'] and ts[i + 1:i + 3] != ['(', 'just']:
             continue
         depth = 0
         for j in range(i + 1, min(i + 400, len(ts))):

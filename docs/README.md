@@ -32,6 +32,8 @@ evidence behind a rule come here.
 | `time-lets` | [time-check.md](time-check.md) | put a pattern `let` in a module the compiled binaries run |
 | `spelled-selftest` | [spelled-check.md](spelled-check.md) | ship a spelled-program checker that has stopped firing |
 | `spelled-check` | [spelled-check.md](spelled-check.md) | make a guarded evaluator transparent, unfold one outside its boundary, or spell a new program under a transparent one |
+| `copies-selftest` | [copies-check.md](copies-check.md) | ship a module-copy checker that has stopped firing |
+| `copies-check` | [copies-check.md](copies-check.md) | apply a whole module tower, or take a submodule through an applied alias, in a new place |
 | `ts-gate` | — | land TypeScript that does not typecheck or lint |
 | `agda` | [agda-build.md](agda-build.md) | land anything that does not typecheck from Main, warnings included |
 | `time-check` | [time-check.md](time-check.md) | land a definition over the time budget |
