@@ -329,7 +329,7 @@ module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
 
   -- A value the take passes is the reader's.
   val-back : ∀ {v a} → Row K n M ρ₀ st v (out a) → One valuesOf a → Under v a
-  val-back {v} {a} r oa = merge-v oa (backR K n M Sh′ (of (lanePart ∷ burstPart ∷ [])) ρ₀ M-eq st v a r)
+  val-back {v} {a} r oa = merge-v oa (backR K n M Sh′ (lanePart ∷ burstPart ∷ []) ρ₀ M-eq st v a r)
 
   -- The merge ends past the lane part's frame, so past its `laneDone`,
   -- which the take reads first.

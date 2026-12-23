@@ -210,47 +210,52 @@ spinN-inv {A} {H} N p ok = inv-sub sub (spin-inv {A} {H} p ok)
 -- The program, cut
 
 -- `approx n`, its cold streams and spins cut at `N` rows.
-capprox : ∀ {Γ A} → ℕ → ℕ → Obs Timeline Γ A → DenEnv Γ → Den A
-capprox N n       (cold c)          ρ = coldN N c
-capprox N n       empty             ρ = Op.empty
-capprox N n       (of xs)           ρ = Op.of xs
-capprox N n       (map f s)         ρ = Op.map f (capprox N n s ρ)
-capprox N n       (scan f z s)      ρ = Op.scan f z (capprox N n s ρ)
-capprox N n       (takeWhile i p s) ρ = Op.takeWhile i p (capprox N n s ρ)
-capprox N n       (flatMap op f s)  ρ = Op.flatMap op (λ a → capprox N n (f a) ρ) (capprox N n s ρ)
-capprox N n       (connect s b)     ρ = Op.connect (capprox N n s ρ) λ h → capprox N n b (h ∷ ρ)
-capprox N n       (connected i)     ρ = lookup ρ i
-capprox N zero    (defer l)         ρ = spinN N
-capprox N (suc n) (defer l)         ρ = Op.defer (capprox N n (Later.force l) ρ)
+opaque
+  capprox : ∀ {Γ A} → ℕ → ℕ → Obs Timeline Γ A → DenEnv Γ → Den A
+  capprox N n       (cold c)          ρ = coldN N c
+  capprox N n       empty             ρ = Op.empty
+  capprox N n       (of xs)           ρ = Op.of xs
+  capprox N n       (map f s)         ρ = Op.map f (capprox N n s ρ)
+  capprox N n       (scan f z s)      ρ = Op.scan f z (capprox N n s ρ)
+  capprox N n       (takeWhile i p s) ρ = Op.takeWhile i p (capprox N n s ρ)
+  capprox N n       (flatMap op f s)  ρ = Op.flatMap op (λ a → capprox N n (f a) ρ) (capprox N n s ρ)
+  capprox N n       (connect s b)     ρ = Op.connect (capprox N n s ρ) λ h → capprox N n b (h ∷ ρ)
+  capprox N n       (connected i)     ρ = lookup ρ i
+  capprox N zero    (defer l)         ρ = spinN N
+  capprox N (suc n) (defer l)         ρ = Op.defer (capprox N n (Later.force l) ρ)
 
-inv-capprox : ∀ {Γ A} N n (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → GoodEnv ρ → InvD (Hots ρ) (capprox N n o ρ)
-inv-capprox N n       (cold c)          ρ g = coldN-inv N c
-inv-capprox N n       empty             ρ g = empty-inv
-inv-capprox N n       (of xs)           ρ g = of-inv xs
-inv-capprox N n       (map f s)         ρ g = map-inv f {capprox N n s ρ} (inv-capprox N n s ρ g)
-inv-capprox N n       (scan f z s)      ρ g = scan-inv f z {capprox N n s ρ} (inv-capprox N n s ρ g)
-inv-capprox N n       (takeWhile i k s) ρ g = takeWhile-inv i k {capprox N n s ρ} (inv-capprox N n s ρ g)
-inv-capprox N n       (flatMap op f s)  ρ g = flatMap-inv op (inv-capprox N n s ρ g) λ a → inv-capprox N n (f a) ρ g
-inv-capprox N n       (connect s b)     ρ g =
-  connect-inv {s = capprox N n s ρ} {F = λ h → capprox N n b (h ∷ ρ)} (inv-capprox N n s ρ g) λ {t} L → inv-capprox N n b (hot t ∷ ρ) (good-cons L g)
-inv-capprox N n       (connected i)     ρ g = proj₁ (g i)
-inv-capprox N zero    (defer l)         ρ g = spinN-inv N
-inv-capprox N (suc n) (defer l)         ρ g = defer-inv (inv-capprox N n (Later.force l) ρ g)
+opaque
+  unfolding capprox
+  inv-capprox : ∀ {Γ A} N n (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → GoodEnv ρ → InvD (Hots ρ) (capprox N n o ρ)
+  inv-capprox N n       (cold c)          ρ g = coldN-inv N c
+  inv-capprox N n       empty             ρ g = empty-inv
+  inv-capprox N n       (of xs)           ρ g = of-inv xs
+  inv-capprox N n       (map f s)         ρ g = map-inv f {capprox N n s ρ} (inv-capprox N n s ρ g)
+  inv-capprox N n       (scan f z s)      ρ g = scan-inv f z {capprox N n s ρ} (inv-capprox N n s ρ g)
+  inv-capprox N n       (takeWhile i k s) ρ g = takeWhile-inv i k {capprox N n s ρ} (inv-capprox N n s ρ g)
+  inv-capprox N n       (flatMap op f s)  ρ g = flatMap-inv op (inv-capprox N n s ρ g) λ a → inv-capprox N n (f a) ρ g
+  inv-capprox N n       (connect s b)     ρ g =
+    connect-inv {s = capprox N n s ρ} {F = λ h → capprox N n b (h ∷ ρ)} (inv-capprox N n s ρ g) λ {t} L → inv-capprox N n b (hot t ∷ ρ) (good-cons L g)
+  inv-capprox N n       (connected i)     ρ g = proj₁ (g i)
+  inv-capprox N zero    (defer l)         ρ g = spinN-inv N
+  inv-capprox N (suc n) (defer l)         ρ g = defer-inv (inv-capprox N n (Later.force l) ρ g)
 
-causal-capprox : ∀ {Γ A q} N n (o : Obs Timeline Γ A) {ρ ρ′ : DenEnv Γ} → EnvAg q ρ ρ′ → capprox N n o ρ ~⟨ q ⟩ capprox N n o ρ′
-causal-capprox N n       (cold c)          e = ~-refl (coldN N c)
-causal-capprox N n       empty             e = ~-refl Op.empty
-causal-capprox N n       (of xs)           e = ~-refl (Op.of xs)
-causal-capprox N n       (map f s)         {ρ} {ρ′} e = map-causal f {capprox N n s ρ} {capprox N n s ρ′} (causal-capprox N n s e)
-causal-capprox N n       (scan f z s)      {ρ} {ρ′} e = scan-causal f z {capprox N n s ρ} {capprox N n s ρ′} (causal-capprox N n s e)
-causal-capprox N n       (takeWhile i k s) {ρ} {ρ′} e = takeWhile-causal i k {capprox N n s ρ} {capprox N n s ρ′} (causal-capprox N n s e)
-causal-capprox N n       (flatMap op f s)  e = flatMap-causal op (causal-capprox N n s e) λ a → causal-capprox N n (f a) e
-causal-capprox N n       (connect s b)     {ρ} {ρ′} e =
-  connect-causal {s = capprox N n s ρ} {capprox N n s ρ′} {λ h → capprox N n b (h ∷ ρ)} {λ h → capprox N n b (h ∷ ρ′)}
-    (causal-capprox N n s e) λ a → causal-capprox N n b (ag-cons (hot-causal a) e)
-causal-capprox N n       (connected i)     e = e i
-causal-capprox N zero    (defer l)         e = ~-refl (spinN N)
-causal-capprox N (suc n) (defer l)         e = defer-causal (causal-capprox N n (Later.force l) e)
+opaque
+  unfolding capprox
+  causal-capprox : ∀ {Γ A q} N n (o : Obs Timeline Γ A) {ρ ρ′ : DenEnv Γ} → EnvAg q ρ ρ′ → capprox N n o ρ ~⟨ q ⟩ capprox N n o ρ′
+  causal-capprox N n       (cold c)          e = ~-refl (coldN N c)
+  causal-capprox N n       empty             e = ~-refl Op.empty
+  causal-capprox N n       (of xs)           e = ~-refl (Op.of xs)
+  causal-capprox N n       (map f s)         {ρ} {ρ′} e = map-causal f {capprox N n s ρ} {capprox N n s ρ′} (causal-capprox N n s e)
+  causal-capprox N n       (scan f z s)      {ρ} {ρ′} e = scan-causal f z {capprox N n s ρ} {capprox N n s ρ′} (causal-capprox N n s e)
+  causal-capprox N n       (takeWhile i k s) {ρ} {ρ′} e = takeWhile-causal i k {capprox N n s ρ} {capprox N n s ρ′} (causal-capprox N n s e)
+  causal-capprox N n       (flatMap op f s)  e = flatMap-causal op (causal-capprox N n s e) λ a → causal-capprox N n (f a) e
+  causal-capprox N n       (connect s b)     {ρ} {ρ′} e =
+    connect-causal {s = capprox N n s ρ} {capprox N n s ρ′} {λ h → capprox N n b (h ∷ ρ)} {λ h → capprox N n b (h ∷ ρ′)}
+      (causal-capprox N n s e) λ a → causal-capprox N n b (ag-cons (hot-causal a) e)
+  causal-capprox N n       (connected i)     e = e i
+  causal-capprox N zero    (defer l)         e = ~-refl (spinN N)
+  causal-capprox N (suc n) (defer l)         e = defer-causal (causal-capprox N n (Later.force l) e)
 
 private
   causal-cat : ∀ {Γ A B} N n (b : Obs Timeline (A ∷ Γ) B) (ρ : DenEnv Γ) → Causal (λ h → capprox N n b (h ∷ ρ))
@@ -258,27 +263,29 @@ private
 
 -- CUT PAST `m + 1` ROWS, THE PROGRAM IS WITHIN `m` of its approximant:
 -- each operator keeps the modulus, and each leaf is within it.
-cut-ne : ∀ {Γ A m N} → suc (suc m) ≤ N → ∀ n (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → GoodEnv ρ
-       → capprox N n o ρ ≈ᶜ⟨ Ok (Hots ρ) ∣ m ⟩ approx n o ρ
-cut-ne mN n       (cold c)          ρ g = coldN-ne c mN
-cut-ne mN n       empty             ρ g = ≈ᶜ-refl Op.empty
-cut-ne mN n       (of xs)           ρ g = ≈ᶜ-refl (Op.of xs)
-cut-ne {N = N} mN n (map f s)       ρ g = map-ne f {capprox N n s ρ} {approx n s ρ} (cut-ne mN n s ρ g)
-cut-ne {N = N} mN n (scan f z s)    ρ g = scan-ne f z {capprox N n s ρ} {approx n s ρ} (cut-ne mN n s ρ g)
-cut-ne {N = N} mN n (takeWhile i k s) ρ g =
-  takeWhile-ne i k {capprox N n s ρ} {approx n s ρ} (inv-capprox N n s ρ g) (inv-approx n s ρ g) (cut-ne mN n s ρ g)
-cut-ne {N = N} mN n (flatMap op f s) ρ g =
-  flatMap-ne op (inv-capprox N n s ρ g) (inv-approx n s ρ g) (λ a → inv-capprox N n (f a) ρ g) (λ a → inv-approx n (f a) ρ g)
-    (cut-ne mN n s ρ g) λ a → cut-ne mN n (f a) ρ g
-cut-ne {N = N} mN n (connect s b)   ρ g =
-  connect-ne {s = capprox N n s ρ} {approx n s ρ} {λ h → capprox N n b (h ∷ ρ)} {λ h → approx n b (h ∷ ρ)}
-    (inv-capprox N n s ρ g) (inv-approx n s ρ g)
-    (λ {t} L → inv-capprox N n b (hot t ∷ ρ) (good-cons L g)) (λ {t} L → inv-approx n b (hot t ∷ ρ) (good-cons L g))
-    (causal-cat N n b ρ) (causal-at n b ρ)
-    (cut-ne mN n s ρ g) λ {t} L → cut-ne mN n b (hot t ∷ ρ) (good-cons L g)
-cut-ne mN n       (connected i)     ρ g = ≈ᶜ-refl (lookup ρ i)
-cut-ne mN zero    (defer l)         ρ g = spinN-ne mN
-cut-ne {m = m} {N} mN (suc n) (defer l) ρ g =
-  ≈ᶜ-mono {R = Ok (Hots ρ)} {m} {suc m} {Op.defer (capprox N n (Later.force l) ρ)} {Op.defer (approx n (Later.force l) ρ)} (n≤1+n m)
-    (contract ok-step (aft (capprox N n (Later.force l) ρ) (inv-capprox N n (Later.force l) ρ g))
-      (aft (approx n (Later.force l) ρ) (inv-approx n (Later.force l) ρ g)) (cut-ne mN n (Later.force l) ρ g))
+opaque
+  unfolding capprox
+  cut-ne : ∀ {Γ A m N} → suc (suc m) ≤ N → ∀ n (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → GoodEnv ρ
+         → capprox N n o ρ ≈ᶜ⟨ Ok (Hots ρ) ∣ m ⟩ approx n o ρ
+  cut-ne mN n       (cold c)          ρ g = coldN-ne c mN
+  cut-ne mN n       empty             ρ g = ≈ᶜ-refl Op.empty
+  cut-ne mN n       (of xs)           ρ g = ≈ᶜ-refl (Op.of xs)
+  cut-ne {N = N} mN n (map f s)       ρ g = map-ne f {capprox N n s ρ} {approx n s ρ} (cut-ne mN n s ρ g)
+  cut-ne {N = N} mN n (scan f z s)    ρ g = scan-ne f z {capprox N n s ρ} {approx n s ρ} (cut-ne mN n s ρ g)
+  cut-ne {N = N} mN n (takeWhile i k s) ρ g =
+    takeWhile-ne i k {capprox N n s ρ} {approx n s ρ} (inv-capprox N n s ρ g) (inv-approx n s ρ g) (cut-ne mN n s ρ g)
+  cut-ne {N = N} mN n (flatMap op f s) ρ g =
+    flatMap-ne op (inv-capprox N n s ρ g) (inv-approx n s ρ g) (λ a → inv-capprox N n (f a) ρ g) (λ a → inv-approx n (f a) ρ g)
+      (cut-ne mN n s ρ g) λ a → cut-ne mN n (f a) ρ g
+  cut-ne {N = N} mN n (connect s b)   ρ g =
+    connect-ne {s = capprox N n s ρ} {approx n s ρ} {λ h → capprox N n b (h ∷ ρ)} {λ h → approx n b (h ∷ ρ)}
+      (inv-capprox N n s ρ g) (inv-approx n s ρ g)
+      (λ {t} L → inv-capprox N n b (hot t ∷ ρ) (good-cons L g)) (λ {t} L → inv-approx n b (hot t ∷ ρ) (good-cons L g))
+      (causal-cat N n b ρ) (causal-at n b ρ)
+      (cut-ne mN n s ρ g) λ {t} L → cut-ne mN n b (hot t ∷ ρ) (good-cons L g)
+  cut-ne mN n       (connected i)     ρ g = ≈ᶜ-refl (lookup ρ i)
+  cut-ne mN zero    (defer l)         ρ g = spinN-ne mN
+  cut-ne {m = m} {N} mN (suc n) (defer l) ρ g =
+    ≈ᶜ-mono {R = Ok (Hots ρ)} {m} {suc m} {Op.defer (capprox N n (Later.force l) ρ)} {Op.defer (approx n (Later.force l) ρ)} (n≤1+n m)
+      (contract ok-step (aft (capprox N n (Later.force l) ρ) (inv-capprox N n (Later.force l) ρ g))
+        (aft (approx n (Later.force l) ρ) (inv-approx n (Later.force l) ρ g)) (cut-ne mN n (Later.force l) ρ g))

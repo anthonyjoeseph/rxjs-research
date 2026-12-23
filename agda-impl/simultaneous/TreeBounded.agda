@@ -801,33 +801,36 @@ mutual
 -- end read by a blocker lane of a flatMap subscribed one label under
 -- the body, the child queued behind that blocker.  The child's lane,
 -- past the trigger's end, is admissible.
-admits-trig : ∀ {Γ} n {ρ : ℕ → All Tb.Listed Γ} (u : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) c (a : Admits D c)
-            → Admits (den-cons (listHot false n (empty {A = ⊤}) u D c a))
-                     (c ⊕ˡ (ix 1 ∷ last ∷ sub (c ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ []))
-admits-trig n u D c a =
-  ok-step (h ⊕ [ sub r ]) (ok-in (proj₁ ar) (join (inj₁ hh) here lt) (real-sub h rh (proj₁ (proj₁ ar)) (≺-trans {r} {h} {h ⊕ [ sub r ]} lt (≺-ext h [])))) ,
-  inside-by (den-cons hD) (λ i → inW (step (inW (join (dnest (den-cons hD) i hh) (inside-at (den-cons hD) (proj₂ ar) i) lt)) plain-ix))
-  where
-    hD = listHot false n (empty {A = ⊤}) u D c a
-    r h : Pos
-    r = c ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])
-    h = c ⊕ˡ (ix 1 ∷ last ∷ [])
+opaque
+  unfolding capprox
+  admits-trig : ∀ {Γ} n {ρ : ℕ → All Tb.Listed Γ} (u : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) c (a : Admits D c)
+              → Admits (den-cons (listHot false n (empty {A = ⊤}) u D c a))
+                       (c ⊕ˡ (ix 1 ∷ last ∷ sub (c ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ []))
+  admits-trig n u D c a =
+    ok-step (h ⊕ [ sub r ]) (ok-in (proj₁ ar) (join (inj₁ hh) here lt) (real-sub h rh (proj₁ (proj₁ ar)) (≺-trans {r} {h} {h ⊕ [ sub r ]} lt (≺-ext h [])))) ,
+    inside-by (den-cons hD) (λ i → inW (step (inW (join (dnest (den-cons hD) i hh) (inside-at (den-cons hD) (proj₂ ar) i) lt)) plain-ix))
+    where
+      hD : HotD D (λ N → hotOf (proj₁ (listC-ok (3 + N) n (empty {A = ⊤}) (u N) (c ⊕ [ ix 1 ]))))
+      hD = listHot false n (empty {A = ⊤}) u D c a
+      r h : Pos
+      r = c ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])
+      h = c ⊕ˡ (ix 1 ∷ last ∷ [])
 
-    ar : Admits (den-cons hD) r
-    ar = admits-ix (den-cons hD) 1 (admits-ix (den-cons hD) 0 (admits-step (den-cons hD) (admits-body false n (empty {A = ⊤}) u D c a)))
+      ar : Admits (den-cons hD) r
+      ar = admits-ix (den-cons hD) 1 (admits-ix (den-cons hD) 0 (admits-step (den-cons hD) (admits-body false n (empty {A = ⊤}) u D c a)))
 
-    rh : Real h
-    rh = real-snoc (c ⊕ [ ix 1 ]) plain-last (real-snoc c plain-ix (proj₁ (proj₁ a)))
+      rh : Real h
+      rh = real-snoc (c ⊕ [ ix 1 ]) plain-last (real-snoc c plain-ix (proj₁ (proj₁ a)))
 
-    lt : r ≺ h
-    lt = part-≺ c (ix 1 ∷ ix 0 ∷ ix 1 ∷ []) (last ∷ []) refl
+      lt : r ≺ h
+      lt = part-≺ c (ix 1 ∷ ix 0 ∷ ix 1 ∷ []) (last ∷ []) refl
 
-    -- The trigger's end.
-    row : hev hD 0 h end
-    row = (at-end , (h ∷ []) , λ { at-end _ _ → here refl }) , λ { (at-end , _) → ≼-refl {h} }
+      -- The trigger's end.
+      row : hev hD 0 h end
+      row = (at-end , (h ∷ []) , λ { at-end _ _ → here refl }) , λ { (at-end , _) → ≼-refl {h} }
 
-    hh : HotsAll (den-cons hD) h
-    hh = 0 , inj₁ (end , row)
+      hh : HotsAll (den-cons hD) h
+      hh = 0 , inj₁ (end , row)
 
 -- An elaborated connect's hot ends no lane, wherever its scope's hots end none.
 listHot-u : ∀ {Γ Δ X} n {ρι : Ren Γ Δ} (s : Obs Timeline Γ X) {ρ* : ℕ → All Tb.Listed Δ} (u : ∀ N → UncutEnv (ρ* N)) (D : DenOf ρ*) c a

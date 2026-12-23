@@ -93,22 +93,24 @@ inv-approxʳ zero    (defer l)         ρ U r g = spin-inv
 inv-approxʳ (suc n) (defer l)         ρ U r g = defer-inv (inv-approxʳ n (Later.force l) ρ U r g)
 
 -- The cut approximant alike.
-inv-capproxʳ : ∀ {Γ A H} N n (o : Obs Timeline Γ A) (ρ : DenEnv Γ) (U : Vars Γ) → Reads n U o
-             → (∀ {X} (i : X ∈ Γ) → U i → InvD H (lookup ρ i)) → InvD H (capprox N n o ρ)
-inv-capproxʳ N n       (cold c)          ρ U r g = coldN-inv N c
-inv-capproxʳ N n       empty             ρ U r g = empty-inv
-inv-capproxʳ N n       (of xs)           ρ U r g = of-inv xs
-inv-capproxʳ N n       (map f s)         ρ U r g = map-inv f {capprox N n s ρ} (inv-capproxʳ N n s ρ U r g)
-inv-capproxʳ N n       (scan f z s)      ρ U r g = scan-inv f z {capprox N n s ρ} (inv-capproxʳ N n s ρ U r g)
-inv-capproxʳ N n       (takeWhile i k s) ρ U r g = takeWhile-inv i k {capprox N n s ρ} (inv-capproxʳ N n s ρ U r g)
-inv-capproxʳ N n       (flatMap op f s)  ρ U (r , rf) g =
-  flatMap-inv op (inv-capproxʳ N n s ρ U r g) λ a → inv-capproxʳ N n (f a) ρ U (rf a) g
-inv-capproxʳ N n       (connect s b)     ρ U (r , rb) g =
-  connect-inv {s = capprox N n s ρ} {F = λ h → capprox N n b (h ∷ ρ)} (inv-capproxʳ N n s ρ U r g)
-    λ {t} L → inv-capproxʳ N n b (hot t ∷ ρ) (extᵛ U) rb (cons-reads {t = t} {ρ} U L g)
-inv-capproxʳ N n       (connected i)     ρ U r g = g i r
-inv-capproxʳ N zero    (defer l)         ρ U r g = spinN-inv N
-inv-capproxʳ N (suc n) (defer l)         ρ U r g = defer-inv (inv-capproxʳ N n (Later.force l) ρ U r g)
+opaque
+  unfolding capprox
+  inv-capproxʳ : ∀ {Γ A H} N n (o : Obs Timeline Γ A) (ρ : DenEnv Γ) (U : Vars Γ) → Reads n U o
+               → (∀ {X} (i : X ∈ Γ) → U i → InvD H (lookup ρ i)) → InvD H (capprox N n o ρ)
+  inv-capproxʳ N n       (cold c)          ρ U r g = coldN-inv N c
+  inv-capproxʳ N n       empty             ρ U r g = empty-inv
+  inv-capproxʳ N n       (of xs)           ρ U r g = of-inv xs
+  inv-capproxʳ N n       (map f s)         ρ U r g = map-inv f {capprox N n s ρ} (inv-capproxʳ N n s ρ U r g)
+  inv-capproxʳ N n       (scan f z s)      ρ U r g = scan-inv f z {capprox N n s ρ} (inv-capproxʳ N n s ρ U r g)
+  inv-capproxʳ N n       (takeWhile i k s) ρ U r g = takeWhile-inv i k {capprox N n s ρ} (inv-capproxʳ N n s ρ U r g)
+  inv-capproxʳ N n       (flatMap op f s)  ρ U (r , rf) g =
+    flatMap-inv op (inv-capproxʳ N n s ρ U r g) λ a → inv-capproxʳ N n (f a) ρ U (rf a) g
+  inv-capproxʳ N n       (connect s b)     ρ U (r , rb) g =
+    connect-inv {s = capprox N n s ρ} {F = λ h → capprox N n b (h ∷ ρ)} (inv-capproxʳ N n s ρ U r g)
+      λ {t} L → inv-capproxʳ N n b (hot t ∷ ρ) (extᵛ U) rb (cons-reads {t = t} {ρ} U L g)
+  inv-capproxʳ N n       (connected i)     ρ U r g = g i r
+  inv-capproxʳ N zero    (defer l)         ρ U r g = spinN-inv N
+  inv-capproxʳ N (suc n) (defer l)         ρ U r g = defer-inv (inv-capproxʳ N n (Later.force l) ρ U r g)
 
 inv-⟦⟧ʳ : ∀ {Γ A H} (o : Obs Timeline Γ A) (ρ : DenEnv Γ) (U : Vars Γ) → (∀ n → Reads n U o)
         → (∀ {X} (i : X ∈ Γ) → U i → InvD H (lookup ρ i)) → InvD H (⟦ o ⟧ ρ)

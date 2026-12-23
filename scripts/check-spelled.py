@@ -20,7 +20,7 @@ import sys
 GUARDED = {
     'listC': ('simultaneous.Listing', {
         'simultaneous.ListTR', 'simultaneous.ListPin', 'simultaneous.ListAfter',
-        'simultaneous.LayerGrow', 'simultaneous.CutParts', 'simultaneous.TableEnv'}),
+        'simultaneous.LayerGrow', 'simultaneous.CutParts', 'simultaneous.TableEnv', 'simultaneous.TableFlat'}),
 }
 TRANSPARENT = ['⟦', 'approx', 'capprox', 'ev']
 

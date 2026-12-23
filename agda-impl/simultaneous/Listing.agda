@@ -190,7 +190,7 @@ Own (connected i) = ⊥
 Own _             = ⊤
 
 opaque
-  unfolding listC
+  unfolding listC capprox
 
   mutual
     -- AN OPERATOR'S ROWS BEFORE TRUNCATION ARE ITS LISTING'S: each is read

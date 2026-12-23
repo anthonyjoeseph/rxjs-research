@@ -272,22 +272,24 @@ connD : ∀ {A B} (ds : Den A) (F : Den A → Den (IE B)) → (∀ q → Undone 
 connD ds F h p r = h (p ⊕ (ix 1 ∷ [])) (p ⊕ (ix 0 ∷ [])) (conn-out ds F p r)
 
 -- A cold's steps send values and routes.
-render-u : ∀ N n {Δ A} (x : Bool × Tag A) (env : DenEnv Δ) → Undone (capprox N n (render x) env)
-render-u N n (false , val a) env p (r , _) with of-mem p 0 _ r
-... | here refl = tt
-... | there ()
-render-u N n (true , val a) env p r
-  with merge-out (λ m → Op.of (instEmit (mark begin) m ∷ instEmit (value a) m ∷ instEmit (mark over) m ∷ [])) (capprox N n (cold (fresh (λ p → p))) env) p r
-... | q , m , _ , (l , _) , _ with of-mem (q ⊕ (ix 1 ∷ [])) 0 (instEmit (mark begin) m ∷ instEmit (value a) m ∷ instEmit (mark over) m ∷ []) l
-...   | here refl                 = tt
-...   | there (here refl)         = tt
-...   | there (there (here refl)) = tt
-...   | there (there (there ()))
-render-u N n (true , cdone) env p r with map-out′ (λ m → instEmit (mark begin) m) (capprox N n (cold (fresh (λ p → p))) env) p r
-... | _ , _ , refl = tt
-render-u N n (false , cdone) env p (() , _)
-render-u N n (false , tick)  env p (() , _)
-render-u N n (true , tick)   env p (() , _)
+opaque
+  unfolding capprox
+  render-u : ∀ N n {Δ A} (x : Bool × Tag A) (env : DenEnv Δ) → Undone (capprox N n (render x) env)
+  render-u N n (false , val a) env p (r , _) with of-mem p 0 _ r
+  ... | here refl = tt
+  ... | there ()
+  render-u N n (true , val a) env p r
+    with merge-out (λ m → Op.of (instEmit (mark begin) m ∷ instEmit (value a) m ∷ instEmit (mark over) m ∷ [])) (capprox N n (cold (fresh (λ p → p))) env) p r
+  ... | q , m , _ , (l , _) , _ with of-mem (q ⊕ (ix 1 ∷ [])) 0 (instEmit (mark begin) m ∷ instEmit (value a) m ∷ instEmit (mark over) m ∷ []) l
+  ...   | here refl                 = tt
+  ...   | there (here refl)         = tt
+  ...   | there (there (here refl)) = tt
+  ...   | there (there (there ()))
+  render-u N n (true , cdone) env p r with map-out′ (λ m → instEmit (mark begin) m) (capprox N n (cold (fresh (λ p → p))) env) p r
+  ... | _ , _ , refl = tt
+  render-u N n (false , cdone) env p (() , _)
+  render-u N n (false , tick)  env p (() , _)
+  render-u N n (true , tick)   env p (() , _)
 
 -- The flatMap's scan sends values and routes, whatever it reads.
 react-u : ∀ {B} op (z : Out B) (d : Den (Maybe (Input B))) → Undone (Op.flatMap (mergeᶠ nothing) (λ x → Op.of (proj₂ x)) (Op.scan (react op) z d))
@@ -295,9 +297,11 @@ react-u op z d p r with each-one proj₂ (Op.scan (react op) z d) p r
 ... | _ , x , dx , yi with scan-out (react op) z d p dx
 ...   | st , inp , _ , eq = U.react-sends op st inp u-sub (subst (λ w → _ ∈ proj₂ w) eq yi)
 
-comb-u : ∀ N n {Δ A B} op (tk : E (IE B ∷ IE B ∷ IE A ∷ Δ) (ℕ × Routes)) (env : DenEnv (IE B ∷ IE B ∷ IE A ∷ Δ)) → Undone (capprox N n (combined op tk) env)
-comb-u N n op tk env = react-u op (flat root 0 0 false false false 0 0 0 0 [] , [])
-  (capprox N n (takeWhile false going (flatMap (mergeᶠ nothing) (fed tk) (of (true ∷ false ∷ [])))) env)
+opaque
+  unfolding capprox
+  comb-u : ∀ N n {Δ A B} op (tk : E (IE B ∷ IE B ∷ IE A ∷ Δ) (ℕ × Routes)) (env : DenEnv (IE B ∷ IE B ∷ IE A ∷ Δ)) → Undone (capprox N n (combined op tk) env)
+  comb-u N n op tk env = react-u op (flat root 0 0 false false false 0 0 0 0 [] , [])
+    (capprox N n (takeWhile false going (flatMap (mergeᶠ nothing) (fed tk) (of (true ∷ false ∷ [])))) env)
 
 comb-uᵃ : ∀ n {Δ A B} op (tk : E (IE B ∷ IE B ∷ IE A ∷ Δ) (ℕ × Routes)) (env : DenEnv (IE B ∷ IE B ∷ IE A ∷ Δ)) → Undone (approx n (combined op tk) env)
 comb-uᵃ n op tk env = react-u op (flat root 0 0 false false false 0 0 0 0 [] , [])
@@ -336,64 +340,70 @@ conn⁴ 𝓔 hom o s₁ s₂ s₃ s₄ k env refl h =
 z₀ : ∀ {A} → Routes × AIE A
 z₀ = (root , 0) , ((root , 0) , nothing)
 
-ann-u : ∀ N n {Δ A} (s : E Δ (IE A)) (env : DenEnv Δ) → Undone (capprox N n s env) → AUndone (capprox N n (annotate s) env)
-ann-u N n s env us p {y = y} rw with map-out′ proj₂ (Op.scan annStep z₀ (capprox N n (connect (map just s) (concatˢ (connected (here refl)) (of (nothing ∷ [])))) env)) p rw
-... | x , sx , eq with scan-out annStep z₀ (capprox N n (connect (map just s) (concatˢ (connected (here refl)) (of (nothing ∷ [])))) env) p sx
-...   | st , a , ca , eq′ with ann-step st a (trans eq (cong proj₂ eq′))
-...     | refl with Cat.cat-out (λ c → capprox N n (if c then connected (here refl) else of (nothing ∷ []))
-                                    (hot (Proper (enter (capprox N n (map just s) env) (p ⊕ (ix 1 ∷ [])))) ∷ᴬ env))
-                              (p ⊕ (ix 0 ∷ []))
-                              (conn-out (capprox N n (map just s) env) (λ h → capprox N n (concatˢ (connected (here refl)) (of (nothing ∷ []))) (h ∷ᴬ env)) p ca)
-...       | inj₂ (_ , (l , _)) with of-mem _ 0 _ l
-...         | here ()
-...         | there ()
-ann-u N n s env us p {y = y} rw | x , sx , eq | st , a , ca , eq′ | refl | inj₁ l with hot-out {b = just y} l
-... | _ , (σx , _) , _ , _ with map-out′ just (capprox N n s env) (p ⊕ (ix 1 ∷ [])) σx
-...   | _ , sy , refl = us _ sy
+opaque
+  unfolding capprox
+  ann-u : ∀ N n {Δ A} (s : E Δ (IE A)) (env : DenEnv Δ) → Undone (capprox N n s env) → AUndone (capprox N n (annotate s) env)
+  ann-u N n s env us p {y = y} rw with map-out′ proj₂ (Op.scan annStep z₀ (capprox N n (connect (map just s) (concatˢ (connected (here refl)) (of (nothing ∷ [])))) env)) p rw
+  ... | x , sx , eq with scan-out annStep z₀ (capprox N n (connect (map just s) (concatˢ (connected (here refl)) (of (nothing ∷ [])))) env) p sx
+  ...   | st , a , ca , eq′ with ann-step st a (trans eq (cong proj₂ eq′))
+  ...     | refl with Cat.cat-out (λ c → capprox N n (if c then connected (here refl) else of (nothing ∷ []))
+                                      (hot (Proper (enter (capprox N n (map just s) env) (p ⊕ (ix 1 ∷ [])))) ∷ᴬ env))
+                                (p ⊕ (ix 0 ∷ []))
+                                (conn-out (capprox N n (map just s) env) (λ h → capprox N n (concatˢ (connected (here refl)) (of (nothing ∷ []))) (h ∷ᴬ env)) p ca)
+  ...       | inj₂ (_ , (l , _)) with of-mem _ 0 _ l
+  ...         | here ()
+  ...         | there ()
+  ann-u N n s env us p {y = y} rw | x , sx , eq | st , a , ca , eq′ | refl | inj₁ l with hot-out {b = just y} l
+  ... | _ , (σx , _) , _ , _ with map-out′ just (capprox N n s env) (p ⊕ (ix 1 ∷ [])) σx
+  ...   | _ , sy , refl = us _ sy
 
 -- A connect's elaboration ends no lane where its source's and body's end none.
-conn-u : ∀ N n {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) (env : DenEnv Δ) → EnvU ρ env
-       → Undone (capprox N n (elab ρ s) env) → (∀ e → EnvU (ext ρ) e → Undone (capprox N n (elab (ext ρ) b) e))
-       → Undone (capprox N n (elab ρ (connect s b)) env)
-conn-u N n ρ s b env eu us ub =
-  connH (capprox N n) (λ _ _ _ → refl) (annotate (elab ρ s)) (elab (ext ρ) b) env λ q →
-    ub (hot (Proper (enter (capprox N n (annotate (elab ρ s)) env) q)) ∷ᴬ env) (env-ext (λ z r →
-      let (_ , (x , _) , _) = hot-out {t = Proper (enter (capprox N n (annotate (elab ρ s)) env) q)} r
-      in ann-u N n (elab ρ s) env us q x) eu)
+opaque
+  unfolding capprox
+  conn-u : ∀ N n {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) (env : DenEnv Δ) → EnvU ρ env
+         → Undone (capprox N n (elab ρ s) env) → (∀ e → EnvU (ext ρ) e → Undone (capprox N n (elab (ext ρ) b) e))
+         → Undone (capprox N n (elab ρ (connect s b)) env)
+  conn-u N n ρ s b env eu us ub =
+    connH (capprox N n) (λ _ _ _ → refl) (annotate (elab ρ s)) (elab (ext ρ) b) env λ q →
+      ub (hot (Proper (enter (capprox N n (annotate (elab ρ s)) env) q)) ∷ᴬ env) (env-ext (λ z r →
+        let (_ , (x , _) , _) = hot-out {t = Proper (enter (capprox N n (annotate (elab ρ s)) env) q)} r
+        in ann-u N n (elab ρ s) env us q x) eu)
 
 ------------------------------------------------------------------------
 -- The elaboration
 
-elab-undone : ∀ N n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvU ρ env
-            → Undone (capprox N n (elab ρ o) env)
-elab-undone N n ρ (cold c) env eu p r
-  with merge-out (λ x → capprox N n (render x) env)
-         (capprox N n (scan phase (false , tick) (Tree.merge (concatˢ (map val (cold c)) (of (cdone ∷ []))) (of (tick ∷ [])))) env) p r
-... | _ , x , _ , l , _ = render-u N n x env _ l
-elab-undone N n ρ empty env eu p (() , _)
-elab-undone N n ρ (of xs) env eu p (r , _) with ∈-map⁻ _ (of-mem p 0 _ r)
-... | _ , _ , refl = tt
-elab-undone N n ρ (map f s) env eu p r with map-out′ (mapIE f) (capprox N n (elab ρ s) env) p r
-... | x , sx , refl = mapIE-u f x (elab-undone N n ρ s env eu p sx)
-elab-undone N n ρ (scan f z s) env eu p r with map-out′ proj₂ (Op.scan (scanIE f) (z , marked begin) (capprox N n (elab ρ s) env)) p r
-... | _ , sx , refl with scan-out (scanIE f) (z , marked begin) (capprox N n (elab ρ s) env) p sx
-...   | st , x , dx , refl = scanIE-u f st x (elab-undone N n ρ s env eu p dx)
-elab-undone N n ρ (takeWhile i keep s) env eu p r =
-  let (_ , sx) = take-row i (passes keep) (capprox N n (elab ρ s) env) p r in elab-undone N n ρ s env eu p sx
-elab-undone N n ρ (flatMap op f s) env eu =
-  conn⁴ (capprox N n) (λ _ _ _ → refl) (elab _ (flatMap op f s)) _ _ _ _ _ env refl λ e → comb-u N n op _ e
-elab-undone N n ρ (connect s b) env eu =
-  conn-u N n ρ s b env eu (elab-undone N n ρ s env eu) (λ e eu′ → elab-undone N n (ext ρ) b e eu′)
-elab-undone N n ρ (connected i) env eu p r
-  with merge-out (λ x → Op.flatMap (mergeᶠ nothing) (λ b → Op.of (if b then proj₁ (proj₂ x) else proj₂ (proj₂ x))) (Op.of (true ∷ false ∷ [])))
-         (Op.scan joinStep (true , ([] , [])) (lookup env (ρ (∈-map⁺ AIE i)))) p r
-... | _ , x , dx , l₁ , _ with merge-out (λ b → Op.of (if b then proj₁ (proj₂ x) else proj₂ (proj₂ x))) (Op.of (true ∷ false ∷ [])) _ l₁
-...   | _ , b , _ , (l₂ , _) , _ with scan-out joinStep (true , ([] , [])) (lookup env (ρ (∈-map⁺ AIE i))) p dx
-...     | st , a , da , refl with U.join-u st a b (of-mem _ 0 _ l₂)
-...       | inj₁ u = u
-...       | inj₂ e = eu i p (subst (λ m → enter (lookup env (ρ (∈-map⁺ AIE i))) p _ (out (proj₁ a , m))) e da)
-elab-undone N zero    ρ (defer l) env eu p (((), _) , _)
-elab-undone N (suc n) ρ (defer l) env eu p (DeferT.body r , _) = elab-undone N n ρ (Later.force l) env eu _ r
+opaque
+  unfolding capprox
+  elab-undone : ∀ N n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvU ρ env
+              → Undone (capprox N n (elab ρ o) env)
+  elab-undone N n ρ (cold c) env eu p r
+    with merge-out (λ x → capprox N n (render x) env)
+           (capprox N n (scan phase (false , tick) (Tree.merge (concatˢ (map val (cold c)) (of (cdone ∷ []))) (of (tick ∷ [])))) env) p r
+  ... | _ , x , _ , l , _ = render-u N n x env _ l
+  elab-undone N n ρ empty env eu p (() , _)
+  elab-undone N n ρ (of xs) env eu p (r , _) with ∈-map⁻ _ (of-mem p 0 _ r)
+  ... | _ , _ , refl = tt
+  elab-undone N n ρ (map f s) env eu p r with map-out′ (mapIE f) (capprox N n (elab ρ s) env) p r
+  ... | x , sx , refl = mapIE-u f x (elab-undone N n ρ s env eu p sx)
+  elab-undone N n ρ (scan f z s) env eu p r with map-out′ proj₂ (Op.scan (scanIE f) (z , marked begin) (capprox N n (elab ρ s) env)) p r
+  ... | _ , sx , refl with scan-out (scanIE f) (z , marked begin) (capprox N n (elab ρ s) env) p sx
+  ...   | st , x , dx , refl = scanIE-u f st x (elab-undone N n ρ s env eu p dx)
+  elab-undone N n ρ (takeWhile i keep s) env eu p r =
+    let (_ , sx) = take-row i (passes keep) (capprox N n (elab ρ s) env) p r in elab-undone N n ρ s env eu p sx
+  elab-undone N n ρ (flatMap op f s) env eu =
+    conn⁴ (capprox N n) (λ _ _ _ → refl) (elab _ (flatMap op f s)) _ _ _ _ _ env refl λ e → comb-u N n op _ e
+  elab-undone N n ρ (connect s b) env eu =
+    conn-u N n ρ s b env eu (elab-undone N n ρ s env eu) (λ e eu′ → elab-undone N n (ext ρ) b e eu′)
+  elab-undone N n ρ (connected i) env eu p r
+    with merge-out (λ x → Op.flatMap (mergeᶠ nothing) (λ b → Op.of (if b then proj₁ (proj₂ x) else proj₂ (proj₂ x))) (Op.of (true ∷ false ∷ [])))
+           (Op.scan joinStep (true , ([] , [])) (lookup env (ρ (∈-map⁺ AIE i)))) p r
+  ... | _ , x , dx , l₁ , _ with merge-out (λ b → Op.of (if b then proj₁ (proj₂ x) else proj₂ (proj₂ x))) (Op.of (true ∷ false ∷ [])) _ l₁
+  ...   | _ , b , _ , (l₂ , _) , _ with scan-out joinStep (true , ([] , [])) (lookup env (ρ (∈-map⁺ AIE i))) p dx
+  ...     | st , a , da , refl with U.join-u st a b (of-mem _ 0 _ l₂)
+  ...       | inj₁ u = u
+  ...       | inj₂ e = eu i p (subst (λ m → enter (lookup env (ρ (∈-map⁺ AIE i))) p _ (out (proj₁ a , m))) e da)
+  elab-undone N zero    ρ (defer l) env eu p (((), _) , _)
+  elab-undone N (suc n) ρ (defer l) env eu p (DeferT.body r , _) = elab-undone N n ρ (Later.force l) env eu _ r
 
 ------------------------------------------------------------------------
 -- The approximants and the meaning
