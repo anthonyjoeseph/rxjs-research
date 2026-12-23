@@ -62,8 +62,10 @@ module ShareCut {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ 
     cut-in : ∀ {X} (o : Obs Timeline _ X) q {k e} → enter (capprox (3 + N) n o SS.ρ₁) q k e → Cut n o SS.ℓ₁ q N k e
     cut-in o q = tr-out (3 + N) n o (den-ex SS.D₁ N) (SS.u₁ N) q
 
-    o-in : ∀ {k e} → O N k e → SS.Os k e
-    o-in = tr-in (3 + N) n (of (true ∷ false ∷ [])) (den-ex SS.D₁ N) (SS.u₁ N) SS.S
+    opaque
+      unfolding capprox
+      o-in : ∀ {k e} → O N k e → SS.Os k e
+      o-in = tr-in (3 + N) n (of (true ∷ false ∷ [])) (den-ex SS.D₁ N) (SS.u₁ N) SS.S
 
     os-val : ∀ {q a} → SS.Os q (out a) → (q ≡ S0 × a ≡ true) ⊎ (q ≡ S1 × a ≡ false)
     os-val (at-out , _)                 = inj₁ (refl , refl)
@@ -71,11 +73,15 @@ module ShareCut {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ 
     os-val (on-out (on-out ()) , _)
 
     -- The two values, first and second.
-    o₀ : O N S0 (out true)
-    o₀ = cut-in (of (true ∷ false ∷ [])) SS.S SS.os₀
+    opaque
+      unfolding capprox
+      o₀ : O N S0 (out true)
+      o₀ = cut-in (of (true ∷ false ∷ [])) SS.S SS.os₀
 
-    o₁ : O N S1 (out false)
-    o₁ = cut-in (of (true ∷ false ∷ [])) SS.S SS.os₁
+    opaque
+      unfolding capprox
+      o₁ : O N S1 (out false)
+      o₁ = cut-in (of (true ∷ false ∷ [])) SS.S SS.os₁
 
     nC₀ : Values.Nth (O N) 0 S0 true
     nC₀ = Values.first o₀ λ x → SS.os-min (o-in x)

@@ -67,7 +67,7 @@ module ShareBd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       S1 = SS.S ⊕ [ ix 1 ]
 
     opaque
-      unfolding tt-tab uρ*s ttD
+      unfolding tt-tab uρ*s ttD capprox
 
       -- A row of the program before truncation is a row of its cut.
       cut-in : ∀ {X} (o : Obs Timeline _ X) q {k e} → enter (capprox (3 + N) n o (den Ds N)) q k e → Cut n o ρ*s q N k e

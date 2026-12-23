@@ -29,4 +29,4 @@ must_pass ok none.txt
 must_pass spelled ratchet.txt
 
 if [ "$fail" -ne 0 ]; then exit 1; fi
-echo "spelled-selftest: PASS (a transparent evaluator, an unfolding outside its boundary and a new spelled program fire; the clean tree and the ratchet do not)"
+echo "spelled-selftest: PASS (a transparent evaluator, a new unfolding and a new spelled program fire; the clean tree and the ratchet do not)"

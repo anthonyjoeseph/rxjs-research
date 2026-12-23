@@ -62,8 +62,10 @@ module Place {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.ma
   module PL = Peel lanePart L
 
   -- The trigger hot as listed, at the denotation's own spelling.
-  ρ₁-eq : PL.ρ₁P ≡ ρ₁
-  ρ₁-eq = refl
+  opaque
+    unfolding capprox
+    ρ₁-eq : PL.ρ₁P ≡ ρ₁
+    ρ₁-eq = refl
 
   -- The lane part's share: in its connect's instant, or the child's.
   lane-σ′ : ∀ {k e} → instantOf k ≡ instantOf L ⊎ ChildAt k e → Inst (instantOf k)
@@ -80,15 +82,19 @@ module Place {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.ma
   module SB = Share n (x burstPart) refl u D BL (admits-ix D 1 (admits-ix D 1 ad)) N
   module PB = Peel burstPart BL
 
-  ρB-eq : PB.ρ₁P ≡ SB.ρ₁
-  ρB-eq = refl
+  opaque
+    unfolding capprox
+    ρB-eq : PB.ρ₁P ≡ SB.ρ₁
+    ρB-eq = refl
 
   -- The burst part's child is empty: its end lies in the share's instant.
-  burst-σ′ : ∀ {k e} → instantOf k ≡ instantOf BL ⊎ SB.ChildAt k e → Inst (instantOf k)
-  burst-σ′ (inj₁ ic) = inj₁ (trans ic (inst-ˡ st (ix 1 ∷ ix 1 ∷ [])))
-  burst-σ′ (inj₂ (_ , _ , (at-end , _) , _ , ie , _)) =
-    inj₁ (trans (sym ie) (trans (inst-⊕ SB.Xp [ last ]) (trans (inst-⊕ SB.T′ [ ix 1 ])
-      (trans (inst-ˡ BL (ix 1 ∷ last ∷ sub SB.bq ∷ [])) (inst-ˡ st (ix 1 ∷ ix 1 ∷ []))))))
+  opaque
+    unfolding capprox
+    burst-σ′ : ∀ {k e} → instantOf k ≡ instantOf BL ⊎ SB.ChildAt k e → Inst (instantOf k)
+    burst-σ′ (inj₁ ic) = inj₁ (trans ic (inst-ˡ st (ix 1 ∷ ix 1 ∷ [])))
+    burst-σ′ (inj₂ (_ , _ , (at-end , _) , _ , ie , _)) =
+      inj₁ (trans (sym ie) (trans (inst-⊕ SB.Xp [ last ]) (trans (inst-⊕ SB.T′ [ ix 1 ])
+        (trans (inst-ˡ BL (ix 1 ∷ last ∷ sub SB.bq ∷ [])) (inst-ˡ st (ix 1 ∷ ix 1 ∷ []))))))
 
   burst-σ : Within Inst PB.σ₂P
   burst-σ {k} {e} r = burst-σ′ (SB.share-inst⁻ (subst (λ ρ″ → enter (capprox K n (Sh burstPart) ρ″) ((BL ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) k e) ρB-eq r))
@@ -97,25 +103,31 @@ module Place {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.ma
   module At (k : Part) (P : Pos) (iP : Inst (instantOf P)) where
 
     module _ (hσ : Within Inst (Peel.σ₂P k P)) where
-      piece-in : ∀ k′ {q j s} → enter (Op.of (0 ∷ 1 ∷ 2 ∷ [])) (Peel.BP k P) q (ES.out j) → Inst (instantOf s)
-               → Within Inst (enter (capprox K n (piece k′ j) (Peel.ρ₂P k P)) s)
-      piece-in lanePart  {s = s} (at-out , _)                 is = of-in Inst (marked {B} laneStart ∷ []) s is
-      piece-in burstPart {s = s} (at-out , _)                 is = of-in Inst (marked {B} burstEnd ∷ []) s is
-      piece-in lanePart  {s = s} (on-out at-out , _)          is = hot-in Inst {t = Proper (Peel.σ₂P k P)} s (proper-in Inst {t = (Peel.σ₂P k P)} hσ) is
-      piece-in burstPart {s = s} (on-out at-out , _)          is = hot-in Inst {t = Proper (Peel.σ₂P k P)} s (proper-in Inst {t = (Peel.σ₂P k P)} hσ) is
-      piece-in lanePart  {s = s} (on-out (on-out at-out) , _) is = of-in Inst (marked {B} (laneDone 0) ∷ []) s is
-      piece-in burstPart {s = s} (on-out (on-out at-out) , _) is = empty-in Inst {A = IE B} s is
-      piece-in _ (on-out (on-out (on-out ())) , _) _
+      opaque
+        unfolding capprox
+        piece-in : ∀ k′ {q j s} → enter (Op.of (0 ∷ 1 ∷ 2 ∷ [])) (Peel.BP k P) q (ES.out j) → Inst (instantOf s)
+                 → Within Inst (enter (capprox K n (piece k′ j) (Peel.ρ₂P k P)) s)
+        piece-in lanePart  {s = s} (at-out , _)                 is = of-in Inst (marked {B} laneStart ∷ []) s is
+        piece-in burstPart {s = s} (at-out , _)                 is = of-in Inst (marked {B} burstEnd ∷ []) s is
+        piece-in lanePart  {s = s} (on-out at-out , _)          is = hot-in Inst {t = Proper (Peel.σ₂P k P)} s (proper-in Inst {t = (Peel.σ₂P k P)} hσ) is
+        piece-in burstPart {s = s} (on-out at-out , _)          is = hot-in Inst {t = Proper (Peel.σ₂P k P)} s (proper-in Inst {t = (Peel.σ₂P k P)} hσ) is
+        piece-in lanePart  {s = s} (on-out (on-out at-out) , _) is = of-in Inst (marked {B} (laneDone 0) ∷ []) s is
+        piece-in burstPart {s = s} (on-out (on-out at-out) , _) is = empty-in Inst {A = IE B} s is
+        piece-in _ (on-out (on-out (on-out ())) , _) _
 
       iB : Inst (instantOf (Peel.BP k P))
       iB = under Inst (P ⊕ [ ix 0 ]) (ix 0) (under Inst P (ix 0) iP)
 
-      frame-in : Within Inst (enter (capprox K n (counted (framed k)) (Peel.ρ₂P k P)) (Peel.BP k P))
-      frame-in = map-in Inst proj₂ (Op.scan laneStep z₀ (capprox K n (framed k) (Peel.ρ₂P k P))) (Peel.BP k P) (scan-in Inst laneStep z₀ (capprox K n (framed k) (Peel.ρ₂P k P)) (Peel.BP k P)
-        (bounded-in Inst 1 (λ j → capprox K n (piece k j) (Peel.ρ₂P k P)) (Op.of (0 ∷ 1 ∷ 2 ∷ [])) (Peel.BP k P) (of-in Inst (0 ∷ 1 ∷ 2 ∷ []) (Peel.BP k P) iB) (piece-in k)))
+      opaque
+        unfolding capprox
+        frame-in : Within Inst (enter (capprox K n (counted (framed k)) (Peel.ρ₂P k P)) (Peel.BP k P))
+        frame-in = map-in Inst proj₂ (Op.scan laneStep z₀ (capprox K n (framed k) (Peel.ρ₂P k P))) (Peel.BP k P) (scan-in Inst laneStep z₀ (capprox K n (framed k) (Peel.ρ₂P k P)) (Peel.BP k P)
+          (bounded-in Inst 1 (λ j → capprox K n (piece k j) (Peel.ρ₂P k P)) (Op.of (0 ∷ 1 ∷ 2 ∷ [])) (Peel.BP k P) (of-in Inst (0 ∷ 1 ∷ 2 ∷ []) (Peel.BP k P) iB) (piece-in k)))
 
-      e-in : Within Inst (enter (capprox K n Tree.empty ρ₀) (P ⊕ [ ix 1 ]))
-      e-in = empty-in Inst {A = ⊤} (P ⊕ [ ix 1 ]) (under Inst P (ix 1) iP)
+      opaque
+        unfolding capprox
+        e-in : Within Inst (enter (capprox K n (Tree.empty {A = ⊤}) ρ₀) (P ⊕ [ ix 1 ]))
+        e-in = empty-in Inst {A = ⊤} (P ⊕ [ ix 1 ]) (under Inst P (ix 1) iP)
 
   L-eq : L ≡ (st ⊕ [ ix 0 ]) ⊕ [ ix 1 ]
   L-eq = refl
@@ -137,7 +149,7 @@ module Place {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.ma
   -- A part's share at `P`: its frame's rows, and its trigger's and
   -- source's one label down.
   opaque
-    unfolding Sh′
+    unfolding Sh′ capprox
     sh-in : ∀ k P → Inst (instantOf P) → Within Inst (Peel.σ₂P k P) → Within Inst (enter (capprox K n (Sh′ k) ρ₀) P)
     sh-in k P iP hσ (ES.Connecting.body (ES.Connecting.body r , _) , _)           = At.frame-in k P iP hσ r
     sh-in k P iP hσ (ES.Connecting.body (ES.Connecting.burst {c} r _ , _) , _)    = under Inst c (ix 0) (hσ r)
@@ -156,11 +168,13 @@ module Place {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.ma
   part-in {q} {k} r = sh-in k (q ⊕ [ ix 1 ]) (iP-at r) (hσ-at r)
 
   -- The lane's take over its parts' merge, for any parts.
-  lane-gen : ∀ (g : Part → Obs Timeline Θ (IE B))
-           → (∀ {q k} → enter (Op.of (lanePart ∷ burstPart ∷ [])) st q (ES.out k) → Within Inst (enter (capprox K n (g k) ρ₀) (q ⊕ [ ix 1 ])))
-           → Within Inst (enter (capprox K n (Tree.takeWhile true undone (Tree.flatMap (Tree.mergeᶠ nothing) g (Tree.of (lanePart ∷ burstPart ∷ [])))) ρ₀) st)
-  lane-gen g h = take-in Inst true undone (Op.flatMap (Tree.mergeᶠ nothing) (λ a → capprox K n (g a) ρ₀) (Op.of (lanePart ∷ burstPart ∷ []))) st
-    (merge-in Inst (λ a → capprox K n (g a) ρ₀) (Op.of (lanePart ∷ burstPart ∷ [])) st (of-in Inst (lanePart ∷ burstPart ∷ []) st (inj₁ refl)) h)
+  opaque
+    unfolding capprox
+    lane-gen : ∀ (g : Part → Obs Timeline Θ (IE B))
+             → (∀ {q k} → enter (Op.of (lanePart ∷ burstPart ∷ [])) st q (ES.out k) → Within Inst (enter (capprox K n (g k) ρ₀) (q ⊕ [ ix 1 ])))
+             → Within Inst (enter (capprox K n (Tree.takeWhile true undone (Tree.flatMap (Tree.mergeᶠ nothing) g (Tree.of (lanePart ∷ burstPart ∷ [])))) ρ₀) st)
+    lane-gen g h = take-in Inst true undone (Op.flatMap (Tree.mergeᶠ nothing) (λ a → capprox K n (g a) ρ₀) (Op.of (lanePart ∷ burstPart ∷ []))) st
+      (merge-in Inst (λ a → capprox K n (g a) ρ₀) (Op.of (lanePart ∷ burstPart ∷ [])) st (of-in Inst (lanePart ∷ burstPart ∷ []) st (inj₁ refl)) h)
 
   lane-full : Within Inst (enter (capprox K n (Tree.takeWhile true undone (Tree.flatMap (Tree.mergeᶠ nothing) Sh′ (Tree.of (lanePart ∷ burstPart ∷ [])))) ρ₀) st)
   lane-full = lane-gen Sh′ part-in

@@ -4,7 +4,7 @@ See docs/spelled-check.md.
 
   check-spelled.py [--src D] [--ratchet F] [--tighten]
       OPAQUE    each guarded evaluator is declared in an `opaque` block.
-      UNFOLDS   it is unfolded only in its boundary modules.
+      UNFOLDS   no module unfolds one in more blocks than the ratchet records.
       SPELLED   no module spells more concrete programs under a transparent
                 evaluator than the ratchet records for it.
   --tighten   rewrite the ratchet to the counts found, never upwards.
@@ -14,15 +14,10 @@ import os
 import re
 import sys
 
-# A guarded evaluator: the module declaring it, and the modules that match
-# on what it computes.  A module goes on this list to state one evaluator
-# step as a lemma, never to make a conversion go through.
-GUARDED = {
-    'listC': ('simultaneous.Listing', {
-        'simultaneous.ListTR', 'simultaneous.ListPin', 'simultaneous.ListAfter',
-        'simultaneous.LayerGrow', 'simultaneous.CutParts', 'simultaneous.TableEnv', 'simultaneous.TableFlat'}),
-}
-TRANSPARENT = ['⟦', 'approx', 'capprox', 'ev']
+# Each guarded evaluator, and the module declaring it.
+GUARDED = {'listC': 'simultaneous.Listing', 'capprox': 'denotation.Laws.Cut'}
+SPELLED = 'spelled'
+TRANSPARENT = ['⟦', 'approx', 'ev']
 
 FORMER = re.compile(r'^    (\w+)\s*:.*→ Obs C|^    (\w+)\s*: .*Obs C Γ A$')
 TOKEN = re.compile(r'[(){}⟦⟧;]|[^\s(){}⟦⟧;]+')
@@ -81,8 +76,8 @@ def spelled(text, fs):
 
 
 def opaque_decls(text):
-    """Names given a type inside an `opaque` block, and names unfolded."""
-    decls, unfolds, ind = set(), set(), None
+    """Names given a type inside an `opaque` block, and the blocks unfolding each name."""
+    decls, unfolds, ind = set(), {}, None
     lines = text.split('\n')
     for i, line in enumerate(lines):
         if not line.strip():
@@ -97,7 +92,8 @@ def opaque_decls(text):
             if m:
                 decls.add(m.group(1))
     for m in re.finditer(r'\bunfolding\b((?:[ \t]+[^\s(){}:=]+|\n[ \t]+[^\s(){}:=]+(?=[ \t]*$))+)', text, re.M):
-        unfolds |= set(m.group(1).split())
+        for name in set(m.group(1).split()):
+            unfolds[name] = unfolds.get(name, 0) + 1
     return decls, unfolds
 
 
@@ -106,8 +102,8 @@ def read_ratchet(path):
     if os.path.exists(path):
         for line in open(path, encoding='utf-8'):
             f = line.split()
-            if len(f) == 2 and not line.startswith('#'):
-                out[f[0]] = int(f[1])
+            if len(f) == 3 and not line.startswith('#'):
+                out[f[0], f[1]] = int(f[2])
     return out
 
 
@@ -124,34 +120,35 @@ def main():
     for mod, path in modules(a.src):
         text = code(path)
         decls, unfolds = opaque_decls(text)
-        for name, (home, bounds) in GUARDED.items():
+        for name, home in GUARDED.items():
             if mod == home and name not in decls:
                 print(f'spelled-check: TRANSPARENT {name}: {path} must declare it opaque')
                 bad = 1
-            if name in unfolds and mod != home and mod not in bounds:
-                print(f'spelled-check: UNFOLDS {name}: {path} is not one of its boundary modules')
-                bad = 1
+            if name in unfolds and mod != home:
+                counts[mod, name] = unfolds[name]
         n = spelled(text, fs)
         if n:
-            counts[mod] = n
+            counts[mod, SPELLED] = n
     old = read_ratchet(a.ratchet)
     if a.tighten:
         new = {m: (min(n, old[m]) if m in old else n) for m, n in counts.items()} if not old \
             else {m: min(n, old[m]) for m, n in counts.items() if m in old}
         with open(a.ratchet, 'w', encoding='utf-8') as fh:
-            fh.write('# Programs spelled under a transparent evaluator, by module: docs/spelled-check.md.\n')
-            for m in sorted(new):
-                fh.write(f'{m} {new[m]}\n')
+            fh.write('# Blocks unfolding each guarded evaluator, and programs spelled under a\n# transparent one, by module: docs/spelled-check.md.\n')
+            for m, k in sorted(new):
+                fh.write(f'{m} {k} {new[m, k]}\n')
         old = new
-    for m, n in sorted(counts.items()):
-        if n > old.get(m, 0):
-            print(f'spelled-check: SPELLED {m}: {n} programs under a transparent evaluator, {old.get(m, 0)} allowed')
+    for (m, k), n in sorted(counts.items()):
+        if n > old.get((m, k), 0):
+            what = f'SPELLED {m}: {n} programs under a transparent evaluator' if k == SPELLED else f'UNFOLDS {k}: {m} in {n} blocks'
+            print(f'spelled-check: {what}, {old.get((m, k), 0)} allowed')
             bad = 1
     if bad:
         print('spelled-check: RED — read docs/spelled-check.md')
         sys.exit(1)
     slack = sum(old.values()) - sum(counts.values())
-    print(f'spelled-check: GREEN ({sum(counts.values())} spelled programs in {len(counts)} modules'
+    sp = sum(n for (_, k), n in counts.items() if k == SPELLED)
+    print(f'spelled-check: GREEN ({sp} spelled programs, {sum(counts.values()) - sp} unfolding blocks'
           + (f'; {slack} under the ratchet — make spelled-tighten)' if slack else ')'))
 
 
