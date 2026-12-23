@@ -26,7 +26,7 @@ open import Relation.Nullary using (¬_; Dec; yes; no)
 open import Tree using (Obs; mergeᶠ; empty; of; map; flatMap; takeWhile; scan; connect)
 open import denotation.Position using (Pos; ix; sub; last; root; _≟ᵖ_; _⊕_; inside)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; MapT; Work; map-out; map-end; out; skip; end; pin; DenEnv; enter; Proper; ended; late; at-out; on-out; _≺_; _≼_; Few;
+open import denotation.EmissionSet using (EmissionSet; Den; MapT; Work; map-out; map-end; out; skip; end; pin; DenEnv; enter; Proper; ended; late; at-out; on-out; _≺_; _≼_; Few;
   module Op; module Joining; module Merge; module Connecting; module Scan; module TakeWhile)
 import denotation.EmissionSet as ES
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≼-refl; ≺→≼; ≺-ext; ≼-≺-≺; ≺-≼-≺)
