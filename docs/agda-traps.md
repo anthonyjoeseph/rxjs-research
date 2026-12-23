@@ -358,6 +358,17 @@ module MJn = MergeCorr.Joiners.Joins args J                       -- the whole m
 ```
 `make copies-check` fires on both shapes.
 
+A member applied to its module's arguments in full, under a STATED type, has its result
+compared before those arguments are read: each is an unknown, and the unifier unfolds the
+member's type to find them.
+```agda
+j : ∀ N → BCorrX (φ′ N) … ; j N = HangBy.mg-bcorrX args N …    -- over 30 min, never finished
+```
+```agda
+by = HangBy.mg-bcorrX args                                     -- no type stated: arguments first
+j : ∀ N → BCorrX (φ′ N) … ; j N = by N …                       -- 0.06 s
+```
+
 A big Σ-type two copies of a module name is compared by CONTENTS once the copies' heads
 differ; as a record it is compared by name, and one line went from never finishing to 0.4 s.
 ```agda

@@ -894,8 +894,12 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                  → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*
             mine refl refl y″ ly″ = own {l = l} {ls} {l*} {ls*} y″ ly″ sh nl nz lf
 
+    -- Named with its arguments given and no type stated: under a stated
+    -- one the result is compared first, every argument still unknown.
+    pairs-by = JoinHang.HangBy.mg-bcorrX n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J H
+
     j-bcorr-env : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (Pd op N)) (Late′ N)) (φ′ N) (OwnPut (TR (Pd op N)) (Put′ N)) (Rel.Bd R N) (Rel.Bd* R N) (JXj N)
-    j-bcorr-env N = JoinHang.HangBy.mg-bcorrX n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J H N (JXj N) (λ {z} {z*} → jx-outer N {z} {z*}) (λ {q} {a} {z} {z*} xo → jx-lane N {q} {a} {z} {z*} xo)
+    j-bcorr-env N = pairs-by N (JXj N) (λ {z} {z*} → jx-outer N {z} {z*}) (λ {q} {a} {z} {z*} xo → jx-lane N {q} {a} {z} {z*} xo)
 
     ----------------------------------------------------------------------
     -- A PUT PAST EVERY EARLIER SHOWN ROW'S IMAGE (`put-past`): a shown row
