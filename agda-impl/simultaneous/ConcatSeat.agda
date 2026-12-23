@@ -1555,5 +1555,5 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     module SP = MergeParts.SeatParts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccSeat ccJ ccOrd
     module CF = MergeOrd.SeatOrdBy.Fields n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccSeat ccJ ccOrd (λ N {c} → cc-done-src N {c}) (λ N {q} {a} {c} → cc-done-lane N {q} {a} {c})
 
-    cc-corr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr {B} p c₁ (φ′ N) (Joins.Put′ ccJ N) (Late′ N) (TR (Pd op N)) (TR (Joins.Q′ ccJ N))
+    cc-corr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr {B} p c₁ (φ′ N) (CJ.Put′ N) (Late′ N) (TR (Pd op N)) (TR (CJ.Q′ N))
     cc-corr = CF.j-corr
