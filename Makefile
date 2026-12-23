@@ -3,7 +3,7 @@
         imports-check imports-fix imports-selftest comments-check comments-selftest \
         roadmap-check roadmap-selftest time-check time-lets time-selftest \
         conv-report spelled-check spelled-tighten spelled-selftest \
-        copies-check copies-tighten copies-selftest \
+        copies-check copies-tighten copies-selftest clock-selftest \
         find find-prose postulates cone notify split \
         ts-check ts-lint ts-format-check ts-gate
 
@@ -42,7 +42,9 @@ AGDA_SRC := $(shell find $(SRC) -name '*.agda' -not -path '*/_build/*' -not -pat
 AGDA_BIN ?= agda
 export AGDA_BIN
 AGDA_HEAP := 12G
-AGDA := $(AGDA_BIN) +RTS -M$(AGDA_HEAP) -A256m -RTS -W error
+# Every module is timed, and the run stopped at one over the limit: docs/time-check.md.
+MODULE_LIMIT_S ?= 180
+AGDA := $(CURDIR)/scripts/agda-clock.py --limit $(MODULE_LIMIT_S) -- $(AGDA_BIN) +RTS -M$(AGDA_HEAP) -A256m -RTS -W error
 
 # PER-DEFINITION TIMES, opt in: `make agda AGDA_PROFILE=--profile=definitions`.
 # Agda leaves profiling options out of an interface's validity key, so this
@@ -84,7 +86,7 @@ GATE_CHEAP = wiring-selftest wiring-gate \
              imports-selftest imports-check \
              roadmap-selftest roadmap-check \
              comments-selftest comments-check \
-             time-selftest time-lets \
+             time-selftest time-lets clock-selftest \
              spelled-selftest spelled-check \
              copies-selftest copies-check \
              ts-gate
@@ -154,6 +156,9 @@ time-selftest:
 	    || { echo "SELFTEST FAIL: conv miscounted its tables"; fail=1; }; \
 	  if [ $$fail -eq 0 ]; then echo "time-selftest: PASS (over budget and a runtime pattern let fire; a log within budget, a proof-module let and a commented let do not)"; \
 	  else exit 1; fi
+
+clock-selftest:
+	@scripts/clock-selftest/run.sh
 
 # A report, never a verdict: which module's types unfold most, and against
 # BASE, which moved.  docs/time-check.md.

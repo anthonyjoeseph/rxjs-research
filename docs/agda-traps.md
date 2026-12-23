@@ -369,6 +369,14 @@ by = HangBy.mg-bcorrX args                                     -- no type stated
 j : ∀ N → BCorrX (φ′ N) … ; j N = by N …                       -- 0.06 s
 ```
 
+A `with` under a long module telescope abstracts over all of it: a two-line lemma never ended.
+```agda
+lane-at xo xo′ refl y′ ly′ with out-inj (RO.func xo′ xo) ; ... | refl = y′ , ly′
+```
+```agda
+lane-at {q} {k = k} xo xo′ refl y′ ly′ = subst (λ v → Σ (LM v …) λ _ → …) (out-inj (RO.func xo′ xo)) (y′ , ly′)
+```
+
 A big Σ-type two copies of a module name is compared by CONTENTS once the copies' heads
 differ; as a record it is compared by name, and one line went from never finishing to 0.4 s.
 ```agda

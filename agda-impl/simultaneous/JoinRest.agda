@@ -913,8 +913,8 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- A lane's row of a value seen as another of the same value's.
     lane-at : ∀ N {q q′ a a′ k e₀} (xo : oM N q (out a)) → oM N q′ (out a′) → q′ ≡ q → LM a′ (q′ ⊕ [ ix 1 ]) N k e₀ → (q′ ⊕ [ ix 1 ]) ≺ k
             → Σ (LM a (q ⊕ [ ix 1 ]) N k e₀) λ _ → (q ⊕ [ ix 1 ]) ≺ k
-    lane-at N xo xo′ refl y′ ly′ with out-inj (RO.func xo′ xo)
-    ... | refl = y′ , ly′
+    lane-at N {q} {k = k} {e₀} xo xo′ refl y′ ly′ =
+      subst (λ v → Σ (LM v (q ⊕ [ ix 1 ]) N k e₀) λ _ → (q ⊕ [ ix 1 ]) ≺ k) (out-inj (RO.func xo′ xo)) (y′ , ly′)
 
     -- A source end's image, and a source put past it.
     pp-end-src : ∀ N ⦃ _ : OkAt Sp N ⦄ {c k′ l} → oM N c end → SrcPut N k′ l → c ≺ k′ → φ′ N c ≺ l
