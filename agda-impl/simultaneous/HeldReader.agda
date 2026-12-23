@@ -131,7 +131,7 @@ open import Data.List.Membership.Propositional.Properties using (∈-++⁻)
 open import Data.List.Relation.Unary.Any using (any?) renaming (map to any-map)
 open import Data.Sum using ([_,_]′)
 open import simultaneous.Relabel using (endAt)
-open import simultaneous.HeldRead using (Rl-trans; under-ext; rd-mg; module AnnConn; ev-ann; ev-cn; CnO; Cn; Fm)
+open import simultaneous.HeldRead using (Rl-trans; under-ext; module AnnConn; ev-ann; ev-cn; CnO; Cn; Fm)
 open import simultaneous.HeldMap using (module MapRun)
 open import denotation.EmissionSet using (module Connecting)
 open import denotation.Events using (Timeline; fresh)
@@ -269,7 +269,7 @@ module NoPin {X} (A : EmissionSet (AIE X)) (p : Pos) where
   module Mg = Merge Fl (enter Sc p)
 
   rd-nopin : ∀ {k r} → enter (RD D) p k (pin r) → ⊥
-  rd-nopin x with rd-mg D p x
+  rd-nopin x with x
   ... | (Mg.opin y , _)               = sc-nopin y
   ... | (Mg.lane {q = q} {a = a} _ _ (l , _) _ _ , _) = fl-nopin a (q ⊕ [ ix 1 ]) l
   ... | (Mg.left {q = q} {a = a} _ _ (l , _) _ _ , _) = fl-nopin a (q ⊕ [ ix 1 ]) l
@@ -344,7 +344,7 @@ module Quiet {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (t : EmissionSet (AIE X
 -- A SILENT ROW OF THE READER lies under a source row, or under the
 -- annotation's connect body: the hot shows the body's own steps.
 read-quiet : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) p {y e} → enter (RD d) p y e → Nl.¬ Visible e → Under b y
-read-quiet {X} b p {y} {e} r nv = Quiet.quiet b (Ann b) (ann-under b) p (rd-mg (hot (Proper (Ann b))) p (subst (λ D′ → enter (RD D′) p y e) (Bound.is b) r)) nv
+read-quiet {X} b p {y} {e} r nv = Quiet.quiet b (Ann b) (ann-under b) p (subst (λ D′ → enter (RD D′) p y e) (Bound.is b) r) nv
 
 
 sync-up : ∀ {c y} zs → Sync (c ⊕ zs) y → Sync c y

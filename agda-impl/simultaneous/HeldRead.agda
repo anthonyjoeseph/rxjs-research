@@ -57,7 +57,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Tree using (connected)
 open import denotation.Position using (Pos; Path; root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; Den; enter; ⟦_⟧; out; end)
+open import denotation.EmissionSet using (EmissionSet; Den; enter; out; end)
 open import denotation.Laws.Worlds using (ok-step)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; begin)
@@ -87,11 +87,19 @@ open import simultaneous.Layers using (snoc-view; snoc≢[])
 open import denotation.EmissionSet using (LaneOf; Ended)
 open import denotation.Laws.Worlds.Leaves using (of-idx)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; reader; annotate; annStep; joinStep; concatˢ; elab)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; annotate; annStep; joinStep; concatˢ; elab)
 
--- The reader of a binder's meaning.
+-- A reader's scan state: whether it has met a row, its joins, its emit.
+JS : Set → Set
+JS X = Bool × (List (IE X) × List (IE X))
+
+-- A scan state's lanes.
+Fl : ∀ {X} → JS X → Den (IE X)
+Fl st = Op.flatMap (mergeᶠ nothing) (λ c → Op.of (if c then proj₁ (proj₂ st) else proj₂ (proj₂ st))) (Op.of (true ∷ false ∷ []))
+
+-- The reader of a binder's meaning, a merge of its scan's lanes.
 RD : ∀ {X} → Den (AIE X) → Den (IE X)
-RD d = ⟦ reader (connected (here refl)) ⟧ (d ∷ᵉ []ᵉ)
+RD d = Op.flatMap (mergeᶠ nothing) Fl (Op.scan joinStep (true , ([] , [])) d)
 
 -- A reader row lies below the source row it shows.
 Rl : Pos → Pos → Set
@@ -376,10 +384,6 @@ nameOf-rl {w = w} (zs , refl) = name-ext w zs
 
 ------------------------------------------------------------------------
 -- A reader row
-
--- A reader's scan state: whether it has met a row, its joins, its emit.
-JS : Set → Set
-JS X = Bool × (List (IE X) × List (IE X))
 
 pick : ∀ {A : Set} (c : Bool) {f g : List A} {x} → x ∈ (if c then f else g) → x ∈ f ⊎ x ∈ g
 pick true  i = inj₁ i
@@ -675,12 +679,3 @@ lane-in {X} st s (r , _) = go r
     go (Mg.rend () _ _)
     go (Mg.rpass () _ _)
     go (Mg.rhand () _)
-
--- A scan state's lanes.
-Fl : ∀ {X} → JS X → Den (IE X)
-Fl st = Op.flatMap (mergeᶠ nothing) (λ c → Op.of (if c then proj₁ (proj₂ st) else proj₂ (proj₂ st))) (Op.of (true ∷ false ∷ []))
-
--- The reader is a merge of its scan's lanes.
-rd-mg : ∀ {X} (D : Den (AIE X)) p {y e} → enter (RD D) p y e
-      → enter (Op.flatMap (mergeᶠ nothing) Fl (Op.scan joinStep (true , ([] , [])) D)) p y e
-rd-mg D p r = r

@@ -32,7 +32,7 @@ open import quickcheck.Tabled using (Row; Listed; _⊣_; rows; mapRow; scanRows;
   connRows; rejoinRow; outerRow; afterL; lanes; values; concatMap; when; mapM; module ScanL;
   module TakeL; module MergeL; module SwitchL; module ExhaustL; module BoundedL)
 open import quickcheck.Tabled.Exact.Base using (cm⁻; when⁻; if⁻; bind⁻; mapM⁻; pastRows⁻; ∧-true)
-open import simultaneous.Listing using (listC)
+open import simultaneous.Listing using (listC; LStep; listC-is)
 open import simultaneous.ColdOrder using (walk-nopin)
 
 -- Every pin of a table lies inside its connect.
@@ -253,40 +253,44 @@ private
 
 -- A LISTED PIN LIES INSIDE ITS CONNECT.
 opaque
-  unfolding listC
-
   listC-pin : ∀ {Γ A} N n (o : Obs Timeline Γ A) {ρL : All Listed Γ} p {l} → listC N n o ρL p ≡ just l → PinsIn (rows l)
-  listC-pin N n       (cold c)          p refl m = ⊥-elim (walk-nopin N _ m)
-  listC-pin N n       empty             p refl (here ())
-  listC-pin N n       empty             p refl (there ())
-  listC-pin N n       (of xs)           p refl m = ⊥-elim (walk-nopin (suc (Data.List.length xs)) _ m)
-  listC-pin N n       (map f s) {ρL}    p e with bind⁻ {m = listC N n s ρL p} e
+
+  -- One former deep.
+  pin-step : ∀ {Γ A} N n (o : Obs Timeline Γ A) {ρL : All Listed Γ} p {l} → LStep N n o ρL p ≡ just l → PinsIn (rows l)
+
+  listC-pin N n o {ρL} p e = pin-step N n o p (trans (sym (listC-is N n o ρL p)) e)
+
+  pin-step N n       (cold c)          p refl m = ⊥-elim (walk-nopin N _ m)
+  pin-step N n       empty             p refl (here ())
+  pin-step N n       empty             p refl (there ())
+  pin-step N n       (of xs)           p refl m = ⊥-elim (walk-nopin (suc (Data.List.length xs)) _ m)
+  pin-step N n       (map f s) {ρL}    p e with bind⁻ {m = listC N n s ρL p} e
   ... | ((rs ⊣ b) , e₀ , refl) = map-pin f rs (listC-pin N n s p e₀)
-  listC-pin N n       (scan f z s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
+  pin-step N n       (scan f z s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
   ... | (o , e₀ , refl) = scan-pin f z o (listC-pin N n s p e₀)
-  listC-pin N n       (takeWhile i q s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
+  pin-step N n       (takeWhile i q s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
   ... | (o , e₀ , refl) = take-pin i q o
-  listC-pin N n       (flatMap (mergeᶠ nothing) f s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
+  pin-step N n       (flatMap (mergeᶠ nothing) f s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
   ... | (o , e₀ , e₁) with bind⁻ {m = lanes (afterL (λ a → listC N n (f a) ρL)) (values (rows o))} e₁
   ... | (ls , els , refl) =
     merge-pin o ls (listC-pin N n s p e₀) (lanes-pin {ln = afterL (λ a → listC N n (f a) ρL)} {vs = values (rows o)} (afterL-pin {ln = λ a → listC N n (f a) ρL} (λ {a} {s′} → listC-pin N n (f a) s′)) els)
-  listC-pin N n       (flatMap (mergeᶠ (just k)) f s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
+  pin-step N n       (flatMap (mergeᶠ (just k)) f s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
   ... | (o , e₀ , e₁) = bounded-pin k (afterL (λ a → listC N n (f a) ρL)) o (listC-pin N n s p e₀)
                           (afterL-pin {ln = λ a → listC N n (f a) ρL} (λ {a} {s′} → listC-pin N n (f a) s′)) e₁
-  listC-pin N n       (flatMap switchᶠ f s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
+  pin-step N n       (flatMap switchᶠ f s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
   ... | (o , e₀ , e₁) with bind⁻ {m = lanes (afterL (λ a → listC N n (f a) ρL)) (values (rows o))} e₁
   ... | (ls , els , refl) =
     switch-pin o ls (listC-pin N n s p e₀) (lanes-pin {ln = afterL (λ a → listC N n (f a) ρL)} {vs = values (rows o)} (afterL-pin {ln = λ a → listC N n (f a) ρL} (λ {a} {s′} → listC-pin N n (f a) s′)) els)
-  listC-pin N n       (flatMap exhaustᶠ f s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
+  pin-step N n       (flatMap exhaustᶠ f s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
   ... | (o , e₀ , e₁) with bind⁻ {m = lanes (afterL (λ a → listC N n (f a) ρL)) (values (rows o))} e₁
   ... | (ls , els , refl) =
     exhaust-pin o ls (listC-pin N n s p e₀) (lanes-pin {ln = afterL (λ a → listC N n (f a) ρL)} {vs = values (rows o)} (afterL-pin {ln = λ a → listC N n (f a) ρL} (λ {a} {s′} → listC-pin N n (f a) s′)) els)
-  listC-pin N n       (connect s b) {ρL} p e with bind⁻ {m = listC N n s ρL (p ⊕ [ ix 1 ])} e
+  pin-step N n       (connect s b) {ρL} p e with bind⁻ {m = listC N n s ρL (p ⊕ [ ix 1 ])} e
   ... | (σ , eσ , e₁) with bind⁻ {m = listC N n b (Tb.hotOf σ All.∷ ρL) (p ⊕ [ ix 0 ])} e₁
   ... | (β , eβ , refl) = conn-pin p σ β (listC-pin N n s (p ⊕ [ ix 1 ]) eσ) (listC-pin N n b (p ⊕ [ ix 0 ]) eβ)
-  listC-pin N n       (connected i) {ρL} p refl with lookup ρL i
+  pin-step N n       (connected i) {ρL} p refl with lookup ρL i
   ... | rs ⊣ b = λ m → ⊥-elim (rejoin-nopin p rs m)
-  listC-pin N zero    (defer l)         p refl m with ∈-applyUpTo⁻ _ m
+  pin-step N zero    (defer l)         p refl m with ∈-applyUpTo⁻ _ m
   ... | (_ , _ , ())
-  listC-pin N (suc n) (defer l) {ρL}    p e with bind⁻ {m = listC N n (Later.force l) ρL (p ⊕ [ ix 1 ])} e
+  pin-step N (suc n) (defer l) {ρL}    p e with bind⁻ {m = listC N n (Later.force l) ρL (p ⊕ [ ix 1 ])} e
   ... | (b , eb , refl) = λ { (here ()) ; (there m) → listC-pin N n (Later.force l) (p ⊕ [ ix 1 ]) eb m }

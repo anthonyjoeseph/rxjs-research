@@ -23,8 +23,8 @@ open import Data.Nat using (ℕ; zero; suc; _<_)
 open import Data.Nat.Properties using (≤-refl; <-≤-trans; ≤-pred)
 open import Data.Product using (Σ; _×_; _,_; proj₁)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Function using (_⇔_; mk⇔; Equivalence)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst)
+open import Function using (_⇔_; mk⇔; Equivalence; case_of_)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 
 open import Tree using (Obs; mergeᶠ; switchᶠ; exhaustᶠ; flatMap; cold; of; map; scan)
 open import denotation.Position using (Pos; _<ᵖ_; ix; last; _⊕_)
@@ -41,7 +41,7 @@ open import quickcheck.Tabled.Exact.Switch using (switch-exact)
 open import quickcheck.Tabled.Exact.Exhaust using (exhaust-exact)
 open import quickcheck.Tabled.Exact.Base using (Exact; Exactly; sound; complete; bind⁻; lanes-from; lanes-to; afterL-exact;
   values⁺; values⁻; cnt; cnt-lt)
-open import simultaneous.Listing using (walkN; listC; listC-ok; UncutEnv)
+open import simultaneous.Listing using (walkN; listC; listC-is; cold-is; of-is; listC-ok; UncutEnv)
 open import simultaneous.TableKit using (TR)
 
 ------------------------------------------------------------------------
@@ -74,23 +74,23 @@ ent K n o uρ s x with listC-ok K n o uρ s
 -- The leaves
 
 opaque
-  unfolding listC
-
   cold-tr : ∀ {Γ} {X : Set} K n (m : From X 0) {ρ : All Tb.Listed Γ} p {k e}
     → TR (listC K n (cold (fixed m)) ρ p) k e ⇔ ((k , e) ∈ walkN K (start p m))
-  cold-tr K n m p = mk⇔ (λ { (_ , refl , x) → x }) (λ x → _ , refl , x)
+  cold-tr K n m p = mk⇔ (λ x → rows-of (via (cold-is K n (fixed m) p) x)) (λ x → via (sym (cold-is K n (fixed m) p)) (_ , refl , x))
+    where
+      rows-of : ∀ {X : Set} {L : Tb.Listed X} {k e} → TR (just L) k e → (k , e) ∈ rows L
+      rows-of (_ , refl , x) = x
 
 data Of1 {X : Set} (p : Pos) (x : X) : Pos → Ev X → Set where
   o₀ : Of1 p x (p ⊕ [ ix 0 ]) (out x)
   oₑ : Of1 p x (p ⊕ [ last ]) end
 
 opaque
-  unfolding listC
-
   of1 : ∀ {Γ} {X : Set} K n (x : X) {ρ : All Tb.Listed Γ} p {k e}
     → TR (listC K n (of (x ∷ [])) ρ p) k e ⇔ Of1 p x k e
-  of1 K n x p = mk⇔ (λ { (_ , refl , here refl) → o₀ ; (_ , refl , there (here refl)) → oₑ ; (_ , refl , there (there ())) })
-                    (λ { o₀ → _ , refl , here refl ; oₑ → _ , refl , there (here refl) })
+  of1 K n x p = mk⇔
+    (λ r → case via (of-is K n (x ∷ []) p) r of λ { (_ , refl , here refl) → o₀ ; (_ , refl , there (here refl)) → oₑ ; (_ , refl , there (there ())) })
+    (λ o → via (sym (of-is K n (x ∷ []) p)) (case o of λ { o₀ → _ , refl , here refl ; oₑ → _ , refl , there (here refl) }))
 
 data Of2 {X : Set} (p : Pos) (x y : X) : Pos → Ev X → Set where
   o₀ : Of2 p x y (p ⊕ [ ix 0 ]) (out x)
@@ -98,37 +98,33 @@ data Of2 {X : Set} (p : Pos) (x y : X) : Pos → Ev X → Set where
   oₑ : Of2 p x y (p ⊕ [ last ]) end
 
 opaque
-  unfolding listC
-
   of2 : ∀ {Γ} {X : Set} K n (x y : X) {ρ : All Tb.Listed Γ} p {k e}
     → TR (listC K n (of (x ∷ y ∷ [])) ρ p) k e ⇔ Of2 p x y k e
-  of2 K n x y p = mk⇔ (λ { (_ , refl , here refl) → o₀ ; (_ , refl , there (here refl)) → o₁
-                         ; (_ , refl , there (there (here refl))) → oₑ ; (_ , refl , there (there (there ()))) })
-                      (λ { o₀ → _ , refl , here refl ; o₁ → _ , refl , there (here refl)
-                         ; oₑ → _ , refl , there (there (here refl)) })
+  of2 K n x y p = mk⇔
+    (λ r → case via (of-is K n (x ∷ y ∷ []) p) r of
+      λ { (_ , refl , here refl) → o₀ ; (_ , refl , there (here refl)) → o₁
+        ; (_ , refl , there (there (here refl))) → oₑ ; (_ , refl , there (there (there ()))) })
+    (λ o → via (sym (of-is K n (x ∷ y ∷ []) p))
+      (case o of λ { o₀ → _ , refl , here refl ; o₁ → _ , refl , there (here refl) ; oₑ → _ , refl , there (there (here refl)) }))
 
 ------------------------------------------------------------------------
 -- One input
 
 opaque
-  unfolding listC
-
   map-tr : ∀ {Γ} {X Y : Set} K n (g : X → Y) (s : Obs Timeline Γ X) {ρ : All Tb.Listed Γ} → UncutEnv ρ → ∀ p {k e}
     → TR (listC K n (map g s) ρ p) k e ⇔ MapT g (TR (listC K n s ρ p)) k e
   map-tr K n g s {ρ} uρ p with listC-ok K n (map g s) uρ p
-  ... | L , eq , u with bind⁻ {m = listC K n s ρ p} eq
+  ... | L , eq , u with bind⁻ {m = listC K n s ρ p} (trans (sym (listC-is K n (map g s) ρ p)) eq)
   ... | o , eo , refl = mk⇔ (λ x → sound ex (tr-at eq x)) (λ x → at-tr eq (complete ex x))
     where
       ex : Exact (Tb.mapRows g o) (MapT g (TR (listC K n s ρ p)))
       ex = map-exact g (self-exact eo) u
 
 opaque
-  unfolding listC
-
   scan-tr : ∀ {Γ} {X Y : Set} K n (f : Y → X → Y) (z : Y) (s : Obs Timeline Γ X) {ρ : All Tb.Listed Γ} → UncutEnv ρ → ∀ p {k e}
     → TR (listC K n (scan f z s) ρ p) k e ⇔ Scan.ScanT f z (TR (listC K n s ρ p)) k e
   scan-tr K n f z s {ρ} uρ p with listC-ok K n (scan f z s) uρ p
-  ... | L , eq , u with bind⁻ {m = listC K n s ρ p} eq
+  ... | L , eq , u with bind⁻ {m = listC K n s ρ p} (trans (sym (listC-is K n (scan f z s) ρ p)) eq)
   ... | o , eo , refl = mk⇔ (λ x → sound ex (tr-at eq x)) (λ x → at-tr eq (complete ex x))
     where
       ex : Exact (Tb.scanRows f z o) (Scan.ScanT f z (TR (listC K n s ρ p)))
@@ -142,12 +138,10 @@ laneD : ∀ {Γ} {X Y : Set} → ℕ → ℕ → (X → Obs Timeline Γ Y) → A
 laneD K n f ρ x = coldAt (λ s → TR (listC K n (f x) ρ s))
 
 opaque
-  unfolding listC
-
   merge-tr : ∀ {Γ} {X Y : Set} K n (f : X → Obs Timeline Γ Y) (s : Obs Timeline Γ X) {ρ : All Tb.Listed Γ} → UncutEnv ρ → ∀ p {k e}
     → TR (listC K n (flatMap (mergeᶠ nothing) f s) ρ p) k e ⇔ Merge.JoinT (laneD K n f ρ) (TR (listC K n s ρ p)) k e
   merge-tr K n f s {ρ} uρ p with listC-ok K n (flatMap (mergeᶠ nothing) f s) uρ p
-  ... | L , eq , u with bind⁻ {m = listC K n s ρ p} eq
+  ... | L , eq , u with bind⁻ {m = listC K n s ρ p} (trans (sym (listC-is K n (flatMap (mergeᶠ nothing) f s) ρ p)) eq)
   ... | o , eo , e₁ with bind⁻ {m = Tb.lanes (afterL (λ a → listC K n (f a) ρ)) (values (rows o))} e₁
   ... | ls , els , refl = mk⇔ (λ x → sound ex (tr-at eq x)) (λ x → at-tr eq (complete ex x))
     where
@@ -158,12 +152,10 @@ opaque
         (lanes-to {ln = afterL (λ a → listC K n (f a) ρ)} els) u
 
 opaque
-  unfolding listC
-
   sw-tr : ∀ {Γ} {X Y : Set} K n (f : X → Obs Timeline Γ Y) (s : Obs Timeline Γ X) {ρ : All Tb.Listed Γ} → UncutEnv ρ → ∀ p {k e}
     → TR (listC K n (flatMap switchᶠ f s) ρ p) k e ⇔ Switch.JoinT (laneD K n f ρ) (TR (listC K n s ρ p)) k e
   sw-tr K n f s {ρ} uρ p with listC-ok K n (flatMap switchᶠ f s) uρ p
-  ... | L , eq , u with bind⁻ {m = listC K n s ρ p} eq
+  ... | L , eq , u with bind⁻ {m = listC K n s ρ p} (trans (sym (listC-is K n (flatMap switchᶠ f s) ρ p)) eq)
   ... | o , eo , e₁ with bind⁻ {m = Tb.lanes (afterL (λ a → listC K n (f a) ρ)) (values (rows o))} e₁
   ... | ls , els , refl = mk⇔ (λ x → sound ex (tr-at eq x)) (λ x → at-tr eq (complete ex x))
     where
@@ -174,12 +166,10 @@ opaque
         (lanes-to {ln = afterL (λ a → listC K n (f a) ρ)} els) u
 
 opaque
-  unfolding listC
-
   ex-tr : ∀ {Γ} {X Y : Set} K n (f : X → Obs Timeline Γ Y) (s : Obs Timeline Γ X) {ρ : All Tb.Listed Γ} → UncutEnv ρ → ∀ p {k e}
     → TR (listC K n (flatMap exhaustᶠ f s) ρ p) k e ⇔ Exhaust.JoinT (laneD K n f ρ) (TR (listC K n s ρ p)) k e
   ex-tr K n f s {ρ} uρ p with listC-ok K n (flatMap exhaustᶠ f s) uρ p
-  ... | L , eq , u with bind⁻ {m = listC K n s ρ p} eq
+  ... | L , eq , u with bind⁻ {m = listC K n s ρ p} (trans (sym (listC-is K n (flatMap exhaustᶠ f s) ρ p)) eq)
   ... | o , eo , e₁ with bind⁻ {m = Tb.lanes (afterL (λ a → listC K n (f a) ρ)) (values (rows o))} e₁
   ... | ls , els , refl = mk⇔ (λ x → sound ex (tr-at eq x)) (λ x → at-tr eq (complete ex x))
     where
@@ -190,12 +180,10 @@ opaque
         (lanes-to {ln = afterL (λ a → listC K n (f a) ρ)} els) u
 
 opaque
-  unfolding listC
-
   bounded-tr : ∀ {Γ} {X Y : Set} K n j (f : X → Obs Timeline Γ Y) (s : Obs Timeline Γ X) {ρ : All Tb.Listed Γ} → UncutEnv ρ → ∀ p {k e}
     → TR (listC K n (flatMap (mergeᶠ (just j)) f s) ρ p) k e ⇔ Bounded.JoinT j (laneD K n f ρ) (TR (listC K n s ρ p)) k e
   bounded-tr K n j f s {ρ} uρ p with listC-ok K n (flatMap (mergeᶠ (just j)) f s) uρ p
-  ... | L , eq , u with bind⁻ {m = listC K n s ρ p} eq
+  ... | L , eq , u with bind⁻ {m = listC K n s ρ p} (trans (sym (listC-is K n (flatMap (mergeᶠ (just j)) f s) ρ p)) eq)
   ... | o , eo , e₁ = mk⇔ (λ x → sound ex (tr-at eq x)) (λ x → at-tr eq (complete ex x))
     where
       ex : Exact L (Bounded.JoinT j (laneD K n f ρ) (TR (listC K n s ρ p)))
@@ -205,14 +193,12 @@ opaque
 -- The bounded merge's levels, as its listing grows them: each entry a
 -- value with its lane at each start the schedule allows.
 opaque
-  unfolding listC
-
   bounded-entries : ∀ {Γ} {X Y : Set} K n j (f : X → Obs Timeline Γ Y) (s : Obs Timeline Γ X) {ρ : All Tb.Listed Γ} → UncutEnv ρ → ∀ p
     → Σ (Tb.Listed X) λ o → Σ (List (ℕ × Pos × X × List (Pos × Tb.Listed Y))) λ G → listC K n s ρ p ≡ just o
       × BoundedL.levels j (afterL (λ a → listC K n (f a) ρ)) o (length (values (rows o))) 0 [] (Order.nths (values (rows o)) 0) ≡ just G
       × LevelsFine j (laneD K n f ρ) (TR (listC K n s ρ p)) (afterL (λ a → listC K n (f a) ρ)) G
   bounded-entries K n j f s {ρ} uρ p with listC-ok K n (flatMap (mergeᶠ (just j)) f s) uρ p
-  ... | L , eq , u with bind⁻ {m = listC K n s ρ p} eq
+  ... | L , eq , u with bind⁻ {m = listC K n s ρ p} (trans (sym (listC-is K n (flatMap (mergeᶠ (just j)) f s) ρ p)) eq)
   ... | o , eo , e₁ with bind⁻ {m = BoundedL.levels j (afterL (λ a → listC K n (f a) ρ)) o (length (values (rows o))) 0 [] (Order.nths (values (rows o)) 0)} e₁
   ... | G , eG , refl = o , G , eo , eG ,
     bounded-levels j (laneD K n f ρ) (TR (listC K n s ρ p)) (afterL (λ a → listC K n (f a) ρ)) o (self-exact eo)

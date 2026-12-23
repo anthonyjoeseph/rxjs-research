@@ -34,7 +34,7 @@ open import quickcheck.Tabled using (Row; Listed; _⊣_; rows; mapRow; scanRows;
   connRows; rejoinRow; outerRow; afterL; lanes; values; concatMap; when; module ScanL; module TakeL;
   module MergeL; module SwitchL; module ExhaustL; module BoundedL; module ConnL)
 open import quickcheck.Tabled.Exact.Base using (cm⁻; when⁻; if⁻; bind⁻; mapM⁻; pastRows⁻; ∧-true; values⁻)
-open import simultaneous.Listing using (listC)
+open import simultaneous.Listing using (listC; LStep; listC-is)
 open import simultaneous.ColdOrder using (walk-past; walk-nopin)
 open import simultaneous.ListPin using (no-endpin; queued-endpin; Keeps; rejoin-nopin; merge-keeps; exhaust-keeps)
 open import simultaneous.TableOf using (after-W)
@@ -339,52 +339,55 @@ private
 
 -- A LISTED ROW LIES PAST ITS SUBSCRIPTION.
 opaque
-  unfolding listC
-
   listC-past : ∀ {Γ A} N n (o : Obs Timeline Γ A) {ρL : All Listed Γ} p {l} → listC N n o ρL p ≡ just l → Past p (rows l)
-  listC-past N n       (cold c)          p refl m = ≺→≼ {p} (walk-past N p (timelineAt c p) m)
-  listC-past N n       empty             p refl (here refl) = ≼-⊕ p [ last ]
-  listC-past N n       empty             p refl (there ())
-  listC-past N n       (of xs)           p refl m = after-W p 0 xs m
-  listC-past N n       (map f s) {ρL}    p e with bind⁻ {m = listC N n s ρL p} e
+
+  -- One former deep.
+  past-step : ∀ {Γ A} N n (o : Obs Timeline Γ A) {ρL : All Listed Γ} p {l} → LStep N n o ρL p ≡ just l → Past p (rows l)
+
+  listC-past N n o {ρL} p e = past-step N n o p (trans (sym (listC-is N n o ρL p)) e)
+
+  past-step N n       (cold c)          p refl m = ≺→≼ {p} (walk-past N p (timelineAt c p) m)
+  past-step N n       empty             p refl (here refl) = ≼-⊕ p [ last ]
+  past-step N n       empty             p refl (there ())
+  past-step N n       (of xs)           p refl m = after-W p 0 xs m
+  past-step N n       (map f s) {ρL}    p e with bind⁻ {m = listC N n s ρL p} e
   ... | ((rs ⊣ b) , e₀ , refl) = map-past f rs (listC-past N n s p e₀)
-  listC-past N n       (scan f z s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
+  past-step N n       (scan f z s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
   ... | (o , e₀ , refl) = scan-past f z o (listC-past N n s p e₀)
-  listC-past N n       (takeWhile i q s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
+  past-step N n       (takeWhile i q s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
   ... | (o , e₀ , refl) = take-past i q o (listC-past N n s p e₀)
-  listC-past N n       (flatMap (mergeᶠ nothing) f s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
+  past-step N n       (flatMap (mergeᶠ nothing) f s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
   ... | (o , e₀ , e₁) with bind⁻ {m = lanes (afterL (λ a → listC N n (f a) ρL)) (values (rows o))} e₁
   ... | (ls , els , refl) = merge-past o ls h (lanes-past {ln = λ a → listC N n (f a) ρL} {rs = rows o} h els)
     where
       h : Past p (rows o)
       h = listC-past N n s p e₀
-  listC-past N n       (flatMap (mergeᶠ (just k)) f s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
+  past-step N n       (flatMap (mergeᶠ (just k)) f s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
   ... | (o , e₀ , e₁) = bounded-past {C = ⊤′} k (λ a → listC N n (f a) ρL) o (listC-past N n s p e₀) e₁
     where open import Data.Unit using () renaming (⊤ to ⊤′)
-  listC-past N n       (flatMap switchᶠ f s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
+  past-step N n       (flatMap switchᶠ f s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
   ... | (o , e₀ , e₁) with bind⁻ {m = lanes (afterL (λ a → listC N n (f a) ρL)) (values (rows o))} e₁
   ... | (ls , els , refl) = switch-past o ls h (lanes-past {ln = λ a → listC N n (f a) ρL} {rs = rows o} h els)
     where
       h : Past p (rows o)
       h = listC-past N n s p e₀
-  listC-past N n       (flatMap exhaustᶠ f s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
+  past-step N n       (flatMap exhaustᶠ f s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
   ... | (o , e₀ , e₁) with bind⁻ {m = lanes (afterL (λ a → listC N n (f a) ρL)) (values (rows o))} e₁
   ... | (ls , els , refl) = exhaust-past o ls h (lanes-past {ln = λ a → listC N n (f a) ρL} {rs = rows o} h els)
     where
       h : Past p (rows o)
       h = listC-past N n s p e₀
-  listC-past N n       (connect s b) {ρL} p e with bind⁻ {m = listC N n s ρL (p ⊕ [ ix 1 ])} e
+  past-step N n       (connect s b) {ρL} p e with bind⁻ {m = listC N n s ρL (p ⊕ [ ix 1 ])} e
   ... | (σ , eσ , e₁) with bind⁻ {m = listC N n b (Tb.hotOf σ ∷ ρL) (p ⊕ [ ix 0 ])} e₁
   ... | (β , eβ , refl) = conn-past p σ β (listC-past N n s (p ⊕ [ ix 1 ]) eσ) (listC-past N n b (p ⊕ [ ix 0 ]) eβ)
-  listC-past N n       (connected i) {ρL} p refl with lookup ρL i
+  past-step N n       (connected i) {ρL} p refl with lookup ρL i
   ... | rs ⊣ b = rejoin-past p rs
-  listC-past N zero    (defer l)         p refl m with ∈-applyUpTo⁻ _ m
+  past-step N zero    (defer l)         p refl m with ∈-applyUpTo⁻ _ m
   ... | (i , _ , refl) = ≼-⊕ p [ ix i ]
-  listC-past N (suc n) (defer l) {ρL}    p e {k} m with bind⁻ {m = listC N n (Later.force l) ρL (p ⊕ [ ix 1 ])} e
+  past-step N (suc n) (defer l) {ρL}    p e {k} m with bind⁻ {m = listC N n (Later.force l) ρL (p ⊕ [ ix 1 ])} e
   ... | (b , eb , refl) with m
   ...   | here refl = ≼-⊕ p [ ix 0 ]
   ...   | there m′  = down {p} {k} [ ix 1 ] (listC-past N n (Later.force l) (p ⊕ [ ix 1 ]) eb m′)
-
 -- Every pin of a table names a connect at or past `p`.
 PinsPast : ∀ {A} → Pos → List (Row A) → Set
 PinsPast p rs = ∀ {k r} → (k , pin r) ∈ rs → p ≼ r
@@ -555,42 +558,46 @@ private
 -- source's rows with its own subscription, a reader turns a hot's pins to
 -- skips, and every other former passes a child's pin on.
 opaque
-  unfolding listC
-
   listC-pinpast : ∀ {Γ A} N n (o : Obs Timeline Γ A) {ρL : All Listed Γ} p {l} → listC N n o ρL p ≡ just l → PinsPast p (rows l)
-  listC-pinpast N n       (cold c)          p refl m = ⊥-elim (walk-nopin N _ m)
-  listC-pinpast N n       empty             p refl (here ())
-  listC-pinpast N n       empty             p refl (there ())
-  listC-pinpast N n       (of xs)           p refl m = ⊥-elim (walk-nopin (suc (length xs)) _ m)
-  listC-pinpast N n       (map f s) {ρL}    p e with bind⁻ {m = listC N n s ρL p} e
+
+  -- One former deep.
+  pinpast-step : ∀ {Γ A} N n (o : Obs Timeline Γ A) {ρL : All Listed Γ} p {l} → LStep N n o ρL p ≡ just l → PinsPast p (rows l)
+
+  listC-pinpast N n o {ρL} p e = pinpast-step N n o p (trans (sym (listC-is N n o ρL p)) e)
+
+  pinpast-step N n       (cold c)          p refl m = ⊥-elim (walk-nopin N _ m)
+  pinpast-step N n       empty             p refl (here ())
+  pinpast-step N n       empty             p refl (there ())
+  pinpast-step N n       (of xs)           p refl m = ⊥-elim (walk-nopin (suc (length xs)) _ m)
+  pinpast-step N n       (map f s) {ρL}    p e with bind⁻ {m = listC N n s ρL p} e
   ... | ((rs ⊣ b) , e₀ , refl) = map-pp f rs (listC-pinpast N n s p e₀)
-  listC-pinpast N n       (scan f z s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
+  pinpast-step N n       (scan f z s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
   ... | (o , e₀ , refl) = scan-pp f z o (listC-pinpast N n s p e₀)
-  listC-pinpast N n       (takeWhile i q s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
+  pinpast-step N n       (takeWhile i q s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
   ... | (o , e₀ , refl) = take-pp i q o (listC-pinpast N n s p e₀)
-  listC-pinpast N n       (flatMap (mergeᶠ nothing) f s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
+  pinpast-step N n       (flatMap (mergeᶠ nothing) f s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
   ... | (o , e₀ , e₁) with bind⁻ {m = lanes (afterL (λ a → listC N n (f a) ρL)) (values (rows o))} e₁
   ... | (ls , els , refl) = merge-pp o ls (listC-pinpast N n s p e₀)
           (lanes-pp {ln = λ a → listC N n (f a) ρL} {rs = rows o} (listC-past N n s p e₀) (λ {a} {s′} → listC-pinpast N n (f a) s′) els)
-  listC-pinpast N n       (flatMap (mergeᶠ (just k)) f s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
+  pinpast-step N n       (flatMap (mergeᶠ (just k)) f s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
   ... | (o , e₀ , e₁) = bounded-pp k (λ a → listC N n (f a) ρL) o (listC-past N n s p e₀) (listC-pinpast N n s p e₀)
                           (λ {a} {s′} → listC-pinpast N n (f a) s′) e₁
-  listC-pinpast N n       (flatMap switchᶠ f s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
+  pinpast-step N n       (flatMap switchᶠ f s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
   ... | (o , e₀ , e₁) with bind⁻ {m = lanes (afterL (λ a → listC N n (f a) ρL)) (values (rows o))} e₁
   ... | (ls , els , refl) = switch-pp o ls (listC-pinpast N n s p e₀)
           (lanes-pp {ln = λ a → listC N n (f a) ρL} {rs = rows o} (listC-past N n s p e₀) (λ {a} {s′} → listC-pinpast N n (f a) s′) els)
-  listC-pinpast N n       (flatMap exhaustᶠ f s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
+  pinpast-step N n       (flatMap exhaustᶠ f s) {ρL} p e with bind⁻ {m = listC N n s ρL p} e
   ... | (o , e₀ , e₁) with bind⁻ {m = lanes (afterL (λ a → listC N n (f a) ρL)) (values (rows o))} e₁
   ... | (ls , els , refl) = exhaust-pp o ls (listC-pinpast N n s p e₀)
           (lanes-pp {ln = λ a → listC N n (f a) ρL} {rs = rows o} (listC-past N n s p e₀) (λ {a} {s′} → listC-pinpast N n (f a) s′) els)
-  listC-pinpast N n       (connect s b) {ρL} p e with bind⁻ {m = listC N n s ρL (p ⊕ [ ix 1 ])} e
+  pinpast-step N n       (connect s b) {ρL} p e with bind⁻ {m = listC N n s ρL (p ⊕ [ ix 1 ])} e
   ... | (σ , eσ , e₁) with bind⁻ {m = listC N n b (Tb.hotOf σ ∷ ρL) (p ⊕ [ ix 0 ])} e₁
   ... | (β , eβ , refl) = conn-pp p σ β (listC-pinpast N n s (p ⊕ [ ix 1 ]) eσ) (listC-pinpast N n b (p ⊕ [ ix 0 ]) eβ)
-  listC-pinpast N n       (connected i) {ρL} p refl with lookup ρL i
+  pinpast-step N n       (connected i) {ρL} p refl with lookup ρL i
   ... | rs ⊣ b = λ m → ⊥-elim (rejoin-nopin p rs m)
-  listC-pinpast N zero    (defer l)         p refl m with ∈-applyUpTo⁻ _ m
+  pinpast-step N zero    (defer l)         p refl m with ∈-applyUpTo⁻ _ m
   ... | (_ , _ , ())
-  listC-pinpast N (suc n) (defer l) {ρL}    p e {k} {r} m with bind⁻ {m = listC N n (Later.force l) ρL (p ⊕ [ ix 1 ])} e
+  pinpast-step N (suc n) (defer l) {ρL}    p e {k} {r} m with bind⁻ {m = listC N n (Later.force l) ρL (p ⊕ [ ix 1 ])} e
   ... | (b , eb , refl) with m
   ...   | here ()
   ...   | there m′ = down {p} {r} [ ix 1 ] (listC-pinpast N n (Later.force l) (p ⊕ [ ix 1 ]) eb m′)

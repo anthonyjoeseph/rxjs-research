@@ -2,12 +2,11 @@
 """spelled-check: a program an evaluator can run inside a type.
 See docs/spelled-check.md.
 
-  check-spelled.py [--src D] [--ratchet F] [--tighten]
-      OPAQUE    each guarded evaluator is declared in an `opaque` block.
-      UNFOLDS   no module unfolds one in more blocks than the ratchet records.
-      SPELLED   no module spells more concrete programs under a transparent
-                evaluator than the ratchet records for it.
-  --tighten   rewrite the ratchet to the counts found, never upwards.
+  check-spelled.py [--src D]
+      TRANSPARENT  a guarded evaluator is declared outside an `opaque` block.
+      UNFOLDS      a module other than its own unfolds one.
+      SPELLED      a program spelled under a transparent evaluator, past the
+                   one former an equation of that evaluator steps by.
 """
 import argparse
 import os
@@ -16,7 +15,6 @@ import sys
 
 # Each guarded evaluator, and the module declaring it.
 GUARDED = {'listC': 'simultaneous.Listing', 'capprox': 'denotation.Laws.Cut'}
-SPELLED = 'spelled'
 TRANSPARENT = ['⟦', 'approx', 'ev']
 # Where every evaluator stops: a `defer` is a limit, or waits on its depth.
 STUCK = {'defer'}
@@ -53,31 +51,45 @@ def modules(src):
                 yield os.path.relpath(p, src)[:-5].replace(os.sep, '.'), p
 
 
+def program(ts, i, fs):
+    """The tokens of the program the evaluator at `i` is applied to, up to its
+    closing bracket, or None: the first bracketed argument naming a former."""
+    if ts[i] == '⟦':
+        depth = 0
+        for j in range(i + 1, len(ts)):
+            depth += (ts[j] == '⟦') - (ts[j] == '⟧')
+            if depth < 0:
+                return ts[i + 1:j]
+        return None
+    depth = 0
+    for j in range(i + 1, len(ts)):
+        u = ts[j]
+        if depth == 0 and (u in STOP or u in (')', '}', '⟧')):
+            return None
+        if u in ('(', '{'):
+            depth += 1
+            start = j if depth == 1 else start
+        elif u in (')', '}'):
+            depth -= 1
+            if depth == 0 and fs & set(ts[start:j]):
+                return ts[start + 1:j]
+    return None
+
+
 def spelled(text, fs):
-    """Evaluators applied to a program spelled by its former."""
-    ts, n = TOKEN.findall(text), 0
+    """Programs an evaluator can run: a former anywhere but alone at the head,
+    where its evaluator takes the one step an equation states and stops."""
+    ts, out = TOKEN.findall(text), []
     for i, t in enumerate(ts):
         if t not in TRANSPARENT:
             continue
         # `ev` cases on its mode, so under a variable one it is stuck.
         if t == 'ev' and ts[i + 1:i + 2] != ['nothing'] and ts[i + 1:i + 3] != ['(', 'just']:
             continue
-        depth = 0
-        for j in range(i + 1, min(i + 400, len(ts))):
-            u = ts[j]
-            if u == '⟧' and depth == 0 or depth == 0 and (u in STOP or u in ')}'):
-                break
-            if t == '⟦' and depth == 0 and j == i + 1 and u in fs:
-                n += 1
-                break
-            if u in '({':
-                if u == '(' and depth == 0 and ts[j + 1] in fs:
-                    n += 1
-                    break
-                depth += 1
-            elif u in ')}':
-                depth -= 1
-    return n
+        p = program(ts, i, fs)
+        if p and any(u in fs for u in p[1:]):
+            out.append(' '.join(p))
+    return out
 
 
 def opaque_decls(text):
@@ -102,59 +114,34 @@ def opaque_decls(text):
     return decls, unfolds
 
 
-def read_ratchet(path):
-    out = {}
-    if os.path.exists(path):
-        for line in open(path, encoding='utf-8'):
-            f = line.split()
-            if len(f) == 3 and not line.startswith('#'):
-                out[f[0], f[1]] = int(f[2])
-    return out
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--src', default='agda-impl')
-    ap.add_argument('--ratchet', default='scripts/spelled-ratchet.txt')
-    ap.add_argument('--tighten', action='store_true')
     a = ap.parse_args()
-    fs, bad, counts = formers(a.src), 0, {}
+    fs, found, seen = formers(a.src), [], set()
     if not fs:
         print('spelled-check: RED — no formers read off Tree.agda')
         sys.exit(1)
     for mod, path in modules(a.src):
+        seen.add(mod)
         text = code(path)
         decls, unfolds = opaque_decls(text)
         for name, home in GUARDED.items():
             if mod == home and name not in decls:
-                print(f'spelled-check: TRANSPARENT {name}: {path} must declare it opaque')
-                bad = 1
+                found.append(f'TRANSPARENT {name}: {path} must declare it opaque')
             if name in unfolds and mod != home:
-                counts[mod, name] = unfolds[name]
-        n = spelled(text, fs)
-        if n:
-            counts[mod, SPELLED] = n
-    old = read_ratchet(a.ratchet)
-    if a.tighten:
-        new = {m: (min(n, old[m]) if m in old else n) for m, n in counts.items()} if not old \
-            else {m: min(n, old[m]) for m, n in counts.items() if m in old}
-        with open(a.ratchet, 'w', encoding='utf-8') as fh:
-            fh.write('# Blocks unfolding each guarded evaluator, and programs spelled under a\n# transparent one, by module: docs/spelled-check.md.\n')
-            for m, k in sorted(new):
-                fh.write(f'{m} {k} {new[m, k]}\n')
-        old = new
-    for (m, k), n in sorted(counts.items()):
-        if n > old.get((m, k), 0):
-            what = f'SPELLED {m}: {n} programs under a transparent evaluator' if k == SPELLED else f'UNFOLDS {k}: {m} in {n} blocks'
-            print(f'spelled-check: {what}, {old.get((m, k), 0)} allowed')
-            bad = 1
-    if bad:
+                found.append(f'UNFOLDS {name}: {mod} in {unfolds[name]} blocks')
+        for p in spelled(text, fs):
+            found.append(f'SPELLED {mod}: {p}')
+    for name, home in GUARDED.items():
+        if home not in seen:
+            found.append(f'TRANSPARENT {name}: no module {home}')
+    for f in found:
+        print(f'spelled-check: {f}')
+    if found:
         print('spelled-check: RED — read docs/spelled-check.md')
         sys.exit(1)
-    slack = sum(old.values()) - sum(counts.values())
-    sp = sum(n for (_, k), n in counts.items() if k == SPELLED)
-    print(f'spelled-check: GREEN ({sp} spelled programs, {sum(counts.values()) - sp} unfolding blocks'
-          + (f'; {slack} under the ratchet — make spelled-tighten)' if slack else ')'))
+    print(f'spelled-check: GREEN ({len(seen)} modules)')
 
 
 if __name__ == '__main__':

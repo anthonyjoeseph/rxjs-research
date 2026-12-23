@@ -813,8 +813,11 @@ module LoneLayer {X : Set} (s : Obs Timeline [] X) (a : X) where
   bs : List Bool
   bs = true ∷ false ∷ []
 
+  laneˡ : Bool → Obs Timeline [] X
+  laneˡ b = if b then s else cold (lone a)
+
   F : Bool → Den X
-  F b = ⟦ if b then s else cold (lone a) ⟧ []
+  F b = ⟦ laneˡ b ⟧ []
 
   O = enter (Op.of bs) root
 

@@ -52,7 +52,8 @@ open import denotation.Laws.Worlds using (_⊑_; InvAt; Lawful; Real; _∪ʰ_; o
   ⊑-inside; ⊑-snoc; lead; l-root; l-in; l-hot; w-up; not-up; ⊕-injʳ; narrow; narrow⁼; shrink; shrink⁼; Plain; nest⁼;
   anc-lead; anc-view; world-anc⁼; world-anc; anc-trans; Anc; self; up; apart; Lead; parent-fun; step-parent; ⊕-injˡ; ext≢)
 open import denotation.Laws.Worlds.Leaves using (empty-inv)
-open import denotation.Laws.Cut using (capprox; inv-capprox)
+open import denotation.Laws.Cut using (capprox; capprox-is; inv-capprox)
+open import denotation.Laws.Reads using (row-is)
 import denotation.Laws.Connect as Cn
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf; rejoin)
@@ -802,7 +803,6 @@ mutual
 -- the body, the child queued behind that blocker.  The child's lane,
 -- past the trigger's end, is admissible.
 opaque
-  unfolding capprox
   admits-trig : ∀ {Γ} n {ρ : ℕ → All Tb.Listed Γ} (u : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) c (a : Admits D c)
               → Admits (den-cons (listHot false n (empty {A = ⊤}) u D c a))
                        (c ⊕ˡ (ix 1 ∷ last ∷ sub (c ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ []))
@@ -827,7 +827,13 @@ opaque
 
       -- The trigger's end.
       row : hev hD 0 h end
-      row = (at-end , (h ∷ []) , λ { at-end _ _ → here refl }) , λ { (at-end , _) → ≼-refl {h} }
+      row = row-is (sym e-is) (at-end , (h ∷ []) , λ { at-end _ _ → here refl }) , λ x → only (row-is e-is x)
+        where
+          e-is : capprox 3 n (empty {A = ⊤}) (den D 0) ≡ Op.empty
+          e-is = capprox-is 3 n empty (den D 0)
+
+          only : ∀ {k} → enter (Op.empty {A = ⊤}) (c ⊕ [ ix 1 ]) k end → h ≼ k
+          only (at-end , _) = ≼-refl {h}
 
       hh : HotsAll (den-cons hD) h
       hh = 0 , inj₁ (end , row)
