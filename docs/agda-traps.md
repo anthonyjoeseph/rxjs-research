@@ -89,7 +89,7 @@ existential-index case: 18 s pinned against 14 GB unpinned.
 `make time-check` fails a definition over budget by name ([time-check.md](time-check.md)).
 A slow check is charged to the definition that TRIGGERS the unfolding, not the large one.
 Cap the heap (`agda +RTS -M4G -RTS`) so it fails fast, and profile
-(`make bg T=check F=… AGDA_PROFILE="--profile=definitions"`) before rewriting anything.
+(`make bg T=agda F=… AGDA_PROFILE="--profile=definitions"`) before rewriting anything.
 **Profile the bisection's green prefix first:** a cap below the module's own
 baseline peak (imports, `Miscellaneous`) exhausts on whatever definition comes
 next, and the bisection names an innocent one. Measured: a connect module's

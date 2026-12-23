@@ -1203,7 +1203,7 @@ def is_module_app(tokens):
 _APP_END = {">>=", ">>", "$", "\u2192", "\u03bb", "\\", "then", "else", "in", "let", "where", "with", "|"}
 
 
-def postulate_arg_sites(src_dir, files, defs, def_lines, postulate_names):
+def postulate_arg_sites(src_dir, files, defs, def_lines, postulate_names, corpus):
     """R2's suppression set: (file, line) -> {names passed as BARE arguments
     to an applied postulate}.
 
@@ -1226,8 +1226,10 @@ def postulate_arg_sites(src_dir, files, defs, def_lines, postulate_names):
             if relpath == ROOT_REL:
                 continue
             _raw, visible = load_file(src_dir, relpath)
+            if P not in corpus[relpath][0]:
+                continue                              # `pat` contains P literally
             for i, line in enumerate(visible, start=1):
-                if (relpath, i) in own or not pat.search(line):
+                if P not in line or (relpath, i) in own or not pat.search(line):
                     continue
                 base = len(line) - len(line.lstrip())
                 # Walk UP to the clause head first.  A postulate applied on a
@@ -1292,6 +1294,28 @@ def postulate_arg_sites(src_dir, files, defs, def_lines, postulate_names):
     return suppressed
 
 
+_SPLIT = re.compile("[" + re.escape("".join(sorted(BOUNDARY_CHARS))) + "]+")
+
+
+def token_index(files, corpus):
+    """token -> the files holding it, tokens being the runs between boundary
+    characters.  Searching every file for every name is quadratic in the tree."""
+    index = defaultdict(set)
+    for relpath in files:
+        for tok in set(_SPLIT.split(corpus[relpath][0])):
+            index[tok].add(relpath)
+    return index
+
+
+def files_with(term, index, files):
+    """The files that can hold `term` between two boundaries: those holding
+    every token of it.  A term of boundary characters alone may be anywhere."""
+    toks = [t for t in _SPLIT.split(term) if t]
+    if not toks:
+        return files
+    return set.intersection(*(index.get(t, set()) for t in toks))
+
+
 def build_graph(src_dir, files, defs, def_lines, postulate_names, order,
                 corpus, main_claims, suppressed):
     """edges: name -> names it reaches.  consumers: name -> names reaching it.
@@ -1304,6 +1328,7 @@ def build_graph(src_dir, files, defs, def_lines, postulate_names, order,
     root_entries = {mods[m]: set(MODULE_ROOTS[m][1]) for m in MODULE_ROOTS if m in mods}
     edges, consumers = defaultdict(set), defaultdict(set)
     seed = {c for c in main_claims if c in defs}
+    index = token_index(files, corpus)
     for name in order:
         if (name in root_entries.get(defs[name].file, ())
                 or defs[name].kind == "anon"):
@@ -1313,13 +1338,11 @@ def build_graph(src_dir, files, defs, def_lines, postulate_names, order,
         if core:
             terms.append(core)
         own = def_lines.get(name, ())
-        for relpath in files:
-            if relpath == ROOT_REL:
-                continue
-            text, offsets, import_lines, _margs = corpus[relpath]
-            if not text:
-                continue
-            for term in terms:
+        for term in terms:
+            for relpath in files_with(term, index, files):
+                if relpath == ROOT_REL:
+                    continue
+                text, offsets, import_lines, _margs = corpus[relpath]
                 idx = text.find(term)
                 while idx != -1:
                     end = idx + len(term)
@@ -1426,7 +1449,7 @@ def main():
     ctors = data_constructors(src_dir, files)
     main_claims = {c if c in defs else ctors.get(c, c) for c in main_claims}
     suppressed = postulate_arg_sites(src_dir, files, defs, def_lines,
-                                     postulate_names)
+                                     postulate_names, corpus)
     edges, consumers, seed = build_graph(
         src_dir, files, defs, def_lines, postulate_names, order, corpus,
         main_claims, suppressed)
