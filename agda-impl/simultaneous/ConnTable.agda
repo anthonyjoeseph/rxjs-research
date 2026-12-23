@@ -37,7 +37,7 @@ open import denotation.Laws.Count using (under-guard)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf; anyᵇ)
 open import simultaneous.SObs using (lone; ext; module Elaborate)
-open import simultaneous.Listing using (UncutEnv; connected-wk; read-wk)
+open import simultaneous.Listing using (UncutEnv; listC; connected-wk; read-wk)
 open import simultaneous.TableCorr using (Rel; module Rel; OkAt; off*; off*-mark; Stable; across-of; steady-of; Same; same; φ≡; nl→; put→; Corr; keys; in-keys)
 open import simultaneous.TableKit using (Rows; TR; Got; ends)
 open import simultaneous.Horizon using (Tag; held; hold; module Cuts; module ConnB; bounded-≃)
@@ -206,7 +206,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
                 → Σ Pos λ b → Σ Tag λ g → dbd D′ i N b g × FairAll (Ψ′ Rs) ρ′ D′ D*′ N b b* × HangFrom (FairAll (Ψ′ Rs) ρ′ D′ D*′ N) g g*
 
   -- An old hot's elaborated reader lists as it did.
-  old-reads : ∀ {X} (j : X ∈ Γ) n′ q* → Tab* n′ (ext ρι) (connected j) ρ*′ q* ≡ Tab* n′ ρι (connected j) ρ* q*
+  old-reads : ∀ {X} (j : X ∈ Γ) n′ q* → Tab* n′ (ext ρι) (connected (there j)) ρ*′ q* ≡ Tab* n′ ρι (connected j) ρ* q*
   old-reads {X} j n′ q* = read-wk (3 +_) n′ (ρι (∈-map⁺ AIE j)) _ ρ* (λ x → proj₁ (proj₂ x)) (λ x → proj₂ (proj₂ x)) (joinStep {X}) (true , ([] , [])) q*
 
   -- An old hot is read as before; its rows cut the new hot alike.
@@ -226,7 +226,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
       ; fair-below = conn-old-below Rs j n′ q q* ad ad* al lk
       ; fair-apart = conn-old-apart Rs j n′ q q* ad ad* al lk
       ; fair-mark = conn-old-mark Rs j n′ q q* ad ad* al lk
-      }) (Out.bd-pin O) (subst (SameBd _) (sym (bd-read n′ (ρι (∈-map⁺ AIE j)) _ ρ* u* _ _ q*)) (Out.bd-pin* O))
+      }) (Out.bd-pin O) (subst (SameBd _) (sym (bd-read n′ (ρι (∈-map⁺ AIE j)) _ ρ* u* (hbd hD*) (dbd (lw* env)) q*)) (Out.bd-pin* O))
       where
         O : Out n′ (connected j) ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) q q*
         O = hot env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk)
