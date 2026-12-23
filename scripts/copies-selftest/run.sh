@@ -28,8 +28,9 @@ must_fail alias ALIAS
 must_fail heavy WEIGHT
 must_fail record RECORD
 must_fail telescope TELESCOPE
+must_fail foreign 'FOREIGN Owed: 1,'
 must_pass ok none.txt
 must_pass heavy ratchet.txt
 
 if [ "$fail" -ne 0 ]; then exit 1; fi
-echo "copies-selftest: PASS (a submodule through an alias, a tower's copy, a record value opened over and a telescope told twice fire; the clean tree and the ratchet do not)"
+echo "copies-selftest: PASS (a submodule through an alias, a tower's copy, a record value opened over, a telescope told twice and a parameter opened by a copy of its record fire; the clean tree and the ratchet do not)"

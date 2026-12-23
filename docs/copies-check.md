@@ -17,12 +17,18 @@ defines `Joins` brought it to minutes, though both copy as many definitions.
 | `ALIAS` | a submodule taken through an applied alias, `X.Sub args` where `module X = M …` | apply `M.Sub` with `M`'s arguments first |
 | `WEIGHT` | an application copying more definitions than the budget | apply the inner module that defines what is used, from the module that declares it |
 | `TELESCOPE` | two modules spelling out the same long parameters | one `no-eta-equality` record of them, the modules taking it alone |
+| `FOREIGN` | a parameter typed `M.R args` in a module that does `open M args`, then `open R x` | open `M` first, take the parameter after it, `module _ (x : R) where` |
 | `RECORD` | `open M … X public` where `X = record { … }` | define `X` by copatterns, its record type `no-eta-equality` |
 
 A `record` value unfolds: once the module around it is copied, the copy's types name
 the copy's `X` and the original's name `X`, and comparing the two compares their
 fields, proofs included. One such comparison never finished; by copatterns `X` stays a
 name and it takes no time (`docs/agda-traps.md`).
+
+`open M args` makes a copy of `M`, its records among it. A parameter whose type names
+`M`'s record and which is opened by the copy's has every field's type compared between
+the two, each unfolding the whole of `M`. One such line ran past every limit; with the
+parameter taken after the `open` it cost nothing measurable.
 
 The weight is an estimate read off the source: signatures at the module's own
 level, in its submodules, and in every application a copy carries on, which is one
@@ -40,7 +46,8 @@ their names by opening the record — so a proof does not change.
 ## The ratchet
 
 `scripts/copies-ratchet.txt` holds, per module, the aliases, the heavy
-applications, the `record` values and the repeated telescopes already there. A count may fall and never rise; `make copies-tighten`
+applications, the `record` values, the repeated telescopes and the parameters opened by a copy
+already there. A count may fall and never rise; `make copies-tighten`
 rewrites the file to the counts found, never upwards. A module absent from it is
 allowed none. An alias over a small module costs little: the ratchet is where
 such a one is recorded.

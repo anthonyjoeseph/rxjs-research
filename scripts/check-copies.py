@@ -11,6 +11,8 @@ See docs/copies-check.md.
                 but as often as the ratchet records for its module.
       TELESCOPE no two modules spell out the same parameters, over the shared
                 budget of characters, but as often as the ratchet records.
+      FOREIGN   no parameter typed `M.R …` is opened by the `R` that `open M …`
+                brings beneath it, but as often as the ratchet records.
   --tighten   rewrite the ratchet to the counts found, never upwards.
   --list      every application over a tenth of the budget, heaviest first.
 """
@@ -254,6 +256,16 @@ def aliased(m, a):
     return None
 
 
+def foreign(m):
+    """The parameters typed by a module's record and opened by its copy: (name, type, line)."""
+    for text in sorted(m.params):
+        t = re.match(r'\(([^(){}:]+) : ([^\s(){}]+)\.([^\s(){}.]+)', text)
+        if t and any(a.name is None and a.target == t.group(2) for a in m.apps):
+            for a in m.apps:
+                if a.name is None and a.target == t.group(3) and a.args & set(t.group(1).split()):
+                    yield t.group(1), f'{t.group(2)}.{t.group(3)}', a.line
+
+
 def twins(tree):
     """Per module, the one it shares the most characters of parameters with."""
     mods = [m for r in tree.files.values() for m in tree.walk(r) if sum(map(len, m.params)) > SHARED]
@@ -286,6 +298,10 @@ def main():
     for name, root in tree.files.items():
         records = set(RECORD.findall(code(root.where)))
         for m in tree.walk(root):
+            for v, t, line in foreign(m):
+                k = (name, 'foreign')
+                counts[k] = counts.get(k, 0) + 1
+                found.setdefault(k, []).append(f'{root.where}:{line}: {v} is typed by {t} and opened by a copy of it')
             for x in m.apps:
                 for v in sorted(x.args & records) if x.public else ():
                     k = (name, 'record')
@@ -318,14 +334,14 @@ def main():
         new = {k: min(n, old.get(k, 0 if old else n)) for k, n in counts.items()}
         old = {k: n for k, n in new.items() if n}
         with open(a.ratchet, 'w', encoding='utf-8') as fh:
-            fh.write('# Submodules taken through an applied alias, applications over the\n# budget, `record` values opened over, and telescopes repeated, by module: docs/copies-check.md.\n')
+            fh.write('# Submodules taken through an applied alias, applications over the\n# budget, `record` values opened over, telescopes repeated, and\n# parameters opened by a copy of their record, by module: docs/copies-check.md.\n')
             for m, k in sorted(old):
                 fh.write(f'{m} {k} {old[m, k]}\n')
     bad = False
     for k, n in sorted(counts.items()):
         if n > old.get(k, 0):
             bad = True
-            what = {'alias': 'ALIAS', 'heavy': 'WEIGHT', 'record': 'RECORD', 'telescope': 'TELESCOPE'}[k[1]]
+            what = {'alias': 'ALIAS', 'heavy': 'WEIGHT', 'record': 'RECORD', 'telescope': 'TELESCOPE', 'foreign': 'FOREIGN'}[k[1]]
             print(f'copies-check: {what} {k[0]}: {n}, {old.get(k, 0)} allowed')
             for s in found[k]:
                 print(f'  {s}')
@@ -336,7 +352,8 @@ def main():
     print(f'copies-check: GREEN ({sum(n for k, n in counts.items() if k[1] == "alias")} through an alias, '
           f'{sum(n for k, n in counts.items() if k[1] == "heavy")} over {a.budget} definitions, '
           f'{sum(n for k, n in counts.items() if k[1] == "record")} over a record value, '
-          f'{sum(n for k, n in counts.items() if k[1] == "telescope")} repeating a telescope'
+          f'{sum(n for k, n in counts.items() if k[1] == "telescope")} repeating a telescope, '
+          f'{sum(n for k, n in counts.items() if k[1] == "foreign")} opened by a copy'
           + (f'; {slack} under the ratchet — make copies-tighten)' if slack else ')'))
 
 

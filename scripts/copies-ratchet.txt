@@ -1,5 +1,6 @@
 # Submodules taken through an applied alias, applications over the
-# budget, `record` values opened over, and telescopes repeated, by module: docs/copies-check.md.
+# budget, `record` values opened over, telescopes repeated, and
+# parameters opened by a copy of their record, by module: docs/copies-check.md.
 adequacy.Enter alias 2
 denotation.Laws.Truth.Bounded alias 1
 denotation.Laws.Truth.Join alias 1
@@ -27,6 +28,7 @@ simultaneous.LaneStart telescope 1
 simultaneous.MergeCorr alias 1
 simultaneous.MergeCorr record 1
 simultaneous.MergeOrd heavy 1
+simultaneous.MergeParts foreign 1
 simultaneous.MergeParts heavy 1
 simultaneous.MergeSeats heavy 1
 simultaneous.TableCoh alias 2

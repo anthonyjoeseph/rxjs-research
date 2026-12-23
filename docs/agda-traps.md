@@ -373,6 +373,20 @@ module MJn = MergeCorr.Joiners.Joins args J                       -- the whole m
 ```
 `make copies-check` fires on both shapes.
 
+A parameter typed by a module's own record, then opened by the copy that `open M args`
+makes, has every field's type compared between the two.
+```agda
+module HangBy … (J : Joiner …) (H : JoinHang.Base.Hangs args J) where    -- over 180 s, never finished
+  open JoinHang.Base args J ; open Hangs H
+```
+```agda
+module HangBy … (J : Joiner …) where                                     -- the whole module: 47 s
+  open JoinHang.Base args J
+  module _ (H : Hangs) where
+    open Hangs H
+```
+`make copies-check` fires on it (`FOREIGN`).
+
 A member applied to its module's arguments in full, under a STATED type, has its result
 compared before those arguments are read: each is an unknown, and the unifier unfolds the
 member's type to find them.
