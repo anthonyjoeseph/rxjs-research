@@ -121,30 +121,63 @@ spin-exact N p = record
 ------------------------------------------------------------------------
 -- The cut program, listed
 
--- `quickcheck.Tabled.listT`, each leaf cut as `capprox` cuts it.
-listC : ∀ {Γ A} → ℕ → ℕ → Obs Timeline Γ A → All Tb.Listed Γ → Pos → Maybe (Tb.Listed A)
-listC N n       (cold c)          ρ p = just (walkN N (start p (timelineAt c p)) ⊣ false)
-listC N n       empty             ρ p = just ([ p ⊕ [ last ] , end ] ⊣ false)
-listC N n       (of xs)           ρ p = just (walkN (suc (length xs)) (ofᴱ p 0 xs) ⊣ false)
-listC N n       (map f s)         ρ p = bind (listC N n s ρ p) λ l → just (mapRows f l)
-listC N n       (scan f z s)      ρ p = bind (listC N n s ρ p) λ l → just (scanRows f z l)
-listC N n       (takeWhile i q s) ρ p = bind (listC N n s ρ p) λ l → just (takeRows i q l)
-listC N n       (flatMap (mergeᶠ nothing) f s) ρ p =
-  bind (listC N n s ρ p) λ o → bind (lanes (afterL (λ a → listC N n (f a) ρ)) (values (rows o))) λ ls → just (mergeRows o ls)
-listC N n       (flatMap (mergeᶠ (just k)) f s) ρ p =
-  bind (listC N n s ρ p) λ o → BoundedL.listB k (afterL (λ a → listC N n (f a) ρ)) o
-listC N n       (flatMap switchᶠ f s) ρ p =
-  bind (listC N n s ρ p) λ o → bind (lanes (afterL (λ a → listC N n (f a) ρ)) (values (rows o))) λ ls → just (switchRows o ls)
-listC N n       (flatMap exhaustᶠ f s) ρ p =
-  bind (listC N n s ρ p) λ o → bind (lanes (afterL (λ a → listC N n (f a) ρ)) (values (rows o))) λ ls → just (exhaustRows o ls)
-listC N n       (connect s b)     ρ p =
-  bind (listC N n s ρ (p ⊕ [ ix 1 ])) λ σ →
-  bind (listC N n b (hotOf σ ∷ ρ) (p ⊕ [ ix 0 ])) λ β →
-  just (connRows p σ β)
-listC N n       (connected i)     ρ p = just (rejoin p (lookup ρ i))
-listC N zero    (defer l)         ρ p = just (spinRows N p ⊣ false)
-listC N (suc n) (defer l)         ρ p =
-  bind (listC N n (Later.force l) ρ (p ⊕ [ ix 1 ])) λ b → just (((p ⊕ [ ix 0 ] , skip) ∷ rows b) ⊣ short b)
+-- `quickcheck.Tabled.listT`, each leaf cut as `capprox` cuts it.  Opaque:
+-- a type mentions a program's table and never runs it.
+opaque
+  listC : ∀ {Γ A} → ℕ → ℕ → Obs Timeline Γ A → All Tb.Listed Γ → Pos → Maybe (Tb.Listed A)
+  listC N n       (cold c)          ρ p = just (walkN N (start p (timelineAt c p)) ⊣ false)
+  listC N n       empty             ρ p = just ([ p ⊕ [ last ] , end ] ⊣ false)
+  listC N n       (of xs)           ρ p = just (walkN (suc (length xs)) (ofᴱ p 0 xs) ⊣ false)
+  listC N n       (map f s)         ρ p = bind (listC N n s ρ p) λ l → just (mapRows f l)
+  listC N n       (scan f z s)      ρ p = bind (listC N n s ρ p) λ l → just (scanRows f z l)
+  listC N n       (takeWhile i q s) ρ p = bind (listC N n s ρ p) λ l → just (takeRows i q l)
+  listC N n       (flatMap (mergeᶠ nothing) f s) ρ p =
+    bind (listC N n s ρ p) λ o → bind (lanes (afterL (λ a → listC N n (f a) ρ)) (values (rows o))) λ ls → just (mergeRows o ls)
+  listC N n       (flatMap (mergeᶠ (just k)) f s) ρ p =
+    bind (listC N n s ρ p) λ o → BoundedL.listB k (afterL (λ a → listC N n (f a) ρ)) o
+  listC N n       (flatMap switchᶠ f s) ρ p =
+    bind (listC N n s ρ p) λ o → bind (lanes (afterL (λ a → listC N n (f a) ρ)) (values (rows o))) λ ls → just (switchRows o ls)
+  listC N n       (flatMap exhaustᶠ f s) ρ p =
+    bind (listC N n s ρ p) λ o → bind (lanes (afterL (λ a → listC N n (f a) ρ)) (values (rows o))) λ ls → just (exhaustRows o ls)
+  listC N n       (connect s b)     ρ p =
+    bind (listC N n s ρ (p ⊕ [ ix 1 ])) λ σ →
+    bind (listC N n b (hotOf σ ∷ ρ) (p ⊕ [ ix 0 ])) λ β →
+    just (connRows p σ β)
+  listC N zero    (defer l)         ρ p = just (spinRows N p ⊣ false)
+  listC N (suc n) (defer l)         ρ p =
+    bind (listC N n (Later.force l) ρ (p ⊕ [ ix 1 ])) λ b → just (((p ⊕ [ ix 0 ] , skip) ∷ rows b) ⊣ short b)
+  listC N n       (connected i)     ρ p = just (rejoin p (lookup ρ i))
+
+-- What each leaf and each operator over one input lists, as an equation: a
+-- proof about one reads its table by it, and never opens the listing.
+opaque
+  unfolding listC
+
+  cold-is : ∀ {Γ A} N n (c : Timeline A) {ρ : All Tb.Listed Γ} p → listC N n (cold c) ρ p ≡ just (walkN N (start p (timelineAt c p)) ⊣ false)
+  cold-is N n c p = refl
+
+  empty-is : ∀ {Γ A} N n {ρ : All Tb.Listed Γ} p → listC {A = A} N n empty ρ p ≡ just ([ p ⊕ [ last ] , end ] ⊣ false)
+  empty-is N n p = refl
+
+  of-is : ∀ {Γ A} N n (xs : List A) {ρ : All Tb.Listed Γ} p → listC N n (of xs) ρ p ≡ just (walkN (suc (length xs)) (ofᴱ p 0 xs) ⊣ false)
+  of-is N n xs p = refl
+
+  map-is : ∀ {Γ A B} N n (f : A → B) (s : Obs Timeline Γ A) {ρ : All Tb.Listed Γ} p → listC N n (map f s) ρ p ≡ bind (listC N n s ρ p) λ l → just (mapRows f l)
+  map-is N n f s p = refl
+
+  scan-is : ∀ {Γ A B} N n (f : B → A → B) (z : B) (s : Obs Timeline Γ A) {ρ : All Tb.Listed Γ} p
+          → listC N n (scan f z s) ρ p ≡ bind (listC N n s ρ p) λ l → just (scanRows f z l)
+  scan-is N n f z s p = refl
+
+  take-is : ∀ {Γ A} N n i (q : A → Bool) (s : Obs Timeline Γ A) {ρ : All Tb.Listed Γ} p
+          → listC N n (takeWhile i q s) ρ p ≡ bind (listC N n s ρ p) λ l → just (takeRows i q l)
+  take-is N n i q s p = refl
+
+  spin-is : ∀ {Γ A} N (l : Later Timeline Γ A) {ρ : All Tb.Listed Γ} p → listC N zero (defer l) ρ p ≡ just (spinRows N p ⊣ false)
+  spin-is N l p = refl
+
+  connected-is : ∀ {Γ A} N n (i : A ∈ Γ) {ρ : All Tb.Listed Γ} p → listC N n (connected i) ρ p ≡ just (rejoin p (lookup ρ i))
+  connected-is N n i p = refl
 
 -- What a reading shows before it is truncated to what it reaches.
 Raw : ∀ {A} → Den A → Pos → EmissionSet A
@@ -156,71 +189,75 @@ Own : ∀ {Γ A} → Obs Timeline Γ A → Set
 Own (connected i) = ⊥
 Own _             = ⊤
 
-mutual
-  -- AN OPERATOR'S ROWS BEFORE TRUNCATION ARE ITS LISTING'S: each is read
-  -- off its operands' listings.
-  raw-exact : ∀ {Γ A} N n (o : Obs Timeline Γ A) → Own o → {ρL : All Tb.Listed Γ} {ρD : DenEnv Γ} → EnvRel ρL ρD
-    → ∀ p {l} → listC N n o ρL p ≡ just l → Exactly l (Raw (capprox N n o ρD) p)
-  raw-exact N n (cold c) _ ρ p refl = λ _ → walkN-exact N _
-  raw-exact N n empty    _ ρ p refl = λ _ → record { sound = λ { (here refl) → at-end ; (there ()) } ; complete = λ { at-end → here refl } }
-  raw-exact N n (of xs)  _ ρ p refl = λ _ → of-exact p xs
-  raw-exact N n (map f s) _ {ρL} ρ p e with bind⁻ {m = listC N n s ρL p} e
-  ... | (l₀ , e₀ , refl) = map-exact f (listC-exact N n s ρ p e₀)
-  raw-exact N n (scan f z s) _ {ρL} ρ p e with bind⁻ {m = listC N n s ρL p} e
-  ... | (l₀ , e₀ , refl) = scan-exact f z l₀ (listC-exact N n s ρ p e₀)
-  raw-exact N n (takeWhile i q s) _ {ρL} ρ p e with bind⁻ {m = listC N n s ρL p} e
-  ... | (l₀ , e₀ , refl) = take-exact i q l₀ (listC-exact N n s ρ p e₀)
-  raw-exact N n (flatMap (mergeᶠ nothing) f s) _ {ρL} {ρD} ρ p e with bind⁻ {m = listC N n s ρL p} e
-  ... | (o , eo , e₁) with bind⁻ {m = lanes (afterL (λ a → listC N n (f a) ρL)) (values (rows o))} e₁
-  ... | (ls , els , refl) = merge-exact (λ a → capprox N n (f a) ρD) o ls (listC-exact N n s ρ p eo)
-    (lanes-from {ln = afterL (λ a → listC N n (f a) ρL)} {D = λ a → After (capprox N n (f a) ρD)}
-      (afterL-exact {ln = λ a → listC N n (f a) ρL} {D = λ a → enter (capprox N n (f a) ρD)} (λ {a} {s′} el → listC-exact N n (f a) ρ s′ el)) els)
-    (lanes-to {ln = afterL (λ a → listC N n (f a) ρL)} els)
-  raw-exact N n (flatMap (mergeᶠ (just k)) f s) _ {ρL} {ρD} ρ p e with bind⁻ {m = listC N n s ρL p} e
-  ... | (o , eo , e₁) =
-    bounded-exact k (λ a → capprox N n (f a) ρD) _ (afterL (λ a → listC N n (f a) ρL)) o (listC-exact N n s ρ p eo)
-      (afterL-exact {ln = λ a → listC N n (f a) ρL} {D = λ a → enter (capprox N n (f a) ρD)} (λ {a} {s′} el → listC-exact N n (f a) ρ s′ el)) e₁
-  raw-exact N n (flatMap switchᶠ f s) _ {ρL} {ρD} ρ p e with bind⁻ {m = listC N n s ρL p} e
-  ... | (o , eo , e₁) with bind⁻ {m = lanes (afterL (λ a → listC N n (f a) ρL)) (values (rows o))} e₁
-  ... | (ls , els , refl) = switch-exact (λ a → capprox N n (f a) ρD) o ls (listC-exact N n s ρ p eo)
-    (lanes-from {ln = afterL (λ a → listC N n (f a) ρL)} {D = λ a → After (capprox N n (f a) ρD)}
-      (afterL-exact {ln = λ a → listC N n (f a) ρL} {D = λ a → enter (capprox N n (f a) ρD)} (λ {a} {s′} el → listC-exact N n (f a) ρ s′ el)) els)
-    (lanes-to {ln = afterL (λ a → listC N n (f a) ρL)} els)
-  raw-exact N n (flatMap exhaustᶠ f s) _ {ρL} {ρD} ρ p e with bind⁻ {m = listC N n s ρL p} e
-  ... | (o , eo , e₁) with bind⁻ {m = lanes (afterL (λ a → listC N n (f a) ρL)) (values (rows o))} e₁
-  ... | (ls , els , refl) = exhaust-exact (λ a → capprox N n (f a) ρD) o ls (listC-exact N n s ρ p eo)
-    (lanes-from {ln = afterL (λ a → listC N n (f a) ρL)} {D = λ a → After (capprox N n (f a) ρD)}
-      (afterL-exact {ln = λ a → listC N n (f a) ρL} {D = λ a → enter (capprox N n (f a) ρD)} (λ {a} {s′} el → listC-exact N n (f a) ρ s′ el)) els)
-    (lanes-to {ln = afterL (λ a → listC N n (f a) ρL)} els)
-  raw-exact N n (connect s b) _ {ρL} {ρD} ρ p e with bind⁻ {m = listC N n s ρL (p ⊕ [ ix 1 ])} e
-  ... | (σl , eσ , e₁) with bind⁻ {m = listC N n b (hotOf σl ∷ ρL) (p ⊕ [ ix 0 ])} e₁
-  ... | (βl , eβ , refl) =
-    conn-exact (capprox N n s ρD) (λ h → capprox N n b (h ∷ ρD)) p σl βl σx
-      (listC-exact N n b ((λ p′ → truncate-exact (rejoin-exact (proper-exact σx) p′)) ∷ ρ) (p ⊕ [ ix 0 ]) eβ)
-    where
-      σx = listC-exact N n s ρ (p ⊕ [ ix 1 ]) eσ
-  raw-exact N n (connected i) () ρ p e
-  raw-exact N zero    (defer l) _ ρ p refl = λ _ → spin-exact N p
-  raw-exact N (suc n) (defer l) _ {ρL} ρ p e with bind⁻ {m = listC N n (Later.force l) ρL (p ⊕ [ ix 1 ])} e
-  ... | (b , eb , refl) = defer-exact (listC-exact N n (Later.force l) ρ (p ⊕ [ ix 1 ]) eb)
+opaque
+  unfolding listC capprox
 
-  -- WHAT `listC` LISTS UNCUT IS EXACTLY THE CUT PROGRAM'S ROWS.
-  listC-exact : ∀ {Γ A} N n (o : Obs Timeline Γ A) {ρL : All Tb.Listed Γ} {ρD : DenEnv Γ} → EnvRel ρL ρD
-    → ∀ p {l} → listC N n o ρL p ≡ just l → Exactly l (enter (capprox N n o ρD) p)
-  listC-exact N n       (cold c)          ρ p e = truncate-exact (raw-exact N n (cold c) tt ρ p e)
-  listC-exact N n       empty             ρ p e = truncate-exact (raw-exact N n empty tt ρ p e)
-  listC-exact N n       (of xs)           ρ p e = truncate-exact (raw-exact N n (of xs) tt ρ p e)
-  listC-exact N n       (map f s)         ρ p e = truncate-exact (raw-exact N n (map f s) tt ρ p e)
-  listC-exact N n       (scan f z s)      ρ p e = truncate-exact (raw-exact N n (scan f z s) tt ρ p e)
-  listC-exact N n       (takeWhile i q s) ρ p e = truncate-exact (raw-exact N n (takeWhile i q s) tt ρ p e)
-  listC-exact N n       (flatMap (mergeᶠ nothing) f s)  ρ p e = truncate-exact (raw-exact N n (flatMap (mergeᶠ nothing) f s) tt ρ p e)
-  listC-exact N n       (flatMap (mergeᶠ (just k)) f s) ρ p e = truncate-exact (raw-exact N n (flatMap (mergeᶠ (just k)) f s) tt ρ p e)
-  listC-exact N n       (flatMap switchᶠ f s)           ρ p e = truncate-exact (raw-exact N n (flatMap switchᶠ f s) tt ρ p e)
-  listC-exact N n       (flatMap exhaustᶠ f s)          ρ p e = truncate-exact (raw-exact N n (flatMap exhaustᶠ f s) tt ρ p e)
-  listC-exact N n       (connect s b)     ρ p e = truncate-exact (raw-exact N n (connect s b) tt ρ p e)
-  listC-exact N n       (connected i)     ρ p refl = env-lookup ρ i p
-  listC-exact N zero    (defer l)         ρ p e = truncate-exact (raw-exact N zero (defer l) tt ρ p e)
-  listC-exact N (suc n) (defer l)         ρ p e = truncate-exact (raw-exact N (suc n) (defer l) tt ρ p e)
+  mutual
+    -- AN OPERATOR'S ROWS BEFORE TRUNCATION ARE ITS LISTING'S: each is read
+    -- off its operands' listings.
+    raw-exact : ∀ {Γ A} N n (o : Obs Timeline Γ A) → Own o → {ρL : All Tb.Listed Γ} {ρD : DenEnv Γ} → EnvRel ρL ρD
+      → ∀ p {l} → listC N n o ρL p ≡ just l → Exactly l (Raw (capprox N n o ρD) p)
+    raw-exact N n (cold c) _ ρ p refl = λ _ → walkN-exact N _
+    raw-exact N n empty    _ ρ p refl = λ _ → record { sound = λ { (here refl) → at-end ; (there ()) } ; complete = λ { at-end → here refl } }
+    raw-exact N n (of xs)  _ ρ p refl = λ _ → of-exact p xs
+    raw-exact N n (map f s) _ {ρL} ρ p e with bind⁻ {m = listC N n s ρL p} e
+    ... | (l₀ , e₀ , refl) = map-exact f (listC-exact N n s ρ p e₀)
+    raw-exact N n (scan f z s) _ {ρL} ρ p e with bind⁻ {m = listC N n s ρL p} e
+    ... | (l₀ , e₀ , refl) = scan-exact f z l₀ (listC-exact N n s ρ p e₀)
+    raw-exact N n (takeWhile i q s) _ {ρL} ρ p e with bind⁻ {m = listC N n s ρL p} e
+    ... | (l₀ , e₀ , refl) = take-exact i q l₀ (listC-exact N n s ρ p e₀)
+    raw-exact N n (flatMap (mergeᶠ nothing) f s) _ {ρL} {ρD} ρ p e with bind⁻ {m = listC N n s ρL p} e
+    ... | (o , eo , e₁) with bind⁻ {m = lanes (afterL (λ a → listC N n (f a) ρL)) (values (rows o))} e₁
+    ... | (ls , els , refl) = merge-exact (λ a → capprox N n (f a) ρD) o ls (listC-exact N n s ρ p eo)
+      (lanes-from {ln = afterL (λ a → listC N n (f a) ρL)} {D = λ a → After (capprox N n (f a) ρD)}
+        (afterL-exact {ln = λ a → listC N n (f a) ρL} {D = λ a → enter (capprox N n (f a) ρD)} (λ {a} {s′} el → listC-exact N n (f a) ρ s′ el)) els)
+      (lanes-to {ln = afterL (λ a → listC N n (f a) ρL)} els)
+    raw-exact N n (flatMap (mergeᶠ (just k)) f s) _ {ρL} {ρD} ρ p e with bind⁻ {m = listC N n s ρL p} e
+    ... | (o , eo , e₁) =
+      bounded-exact k (λ a → capprox N n (f a) ρD) _ (afterL (λ a → listC N n (f a) ρL)) o (listC-exact N n s ρ p eo)
+        (afterL-exact {ln = λ a → listC N n (f a) ρL} {D = λ a → enter (capprox N n (f a) ρD)} (λ {a} {s′} el → listC-exact N n (f a) ρ s′ el)) e₁
+    raw-exact N n (flatMap switchᶠ f s) _ {ρL} {ρD} ρ p e with bind⁻ {m = listC N n s ρL p} e
+    ... | (o , eo , e₁) with bind⁻ {m = lanes (afterL (λ a → listC N n (f a) ρL)) (values (rows o))} e₁
+    ... | (ls , els , refl) = switch-exact (λ a → capprox N n (f a) ρD) o ls (listC-exact N n s ρ p eo)
+      (lanes-from {ln = afterL (λ a → listC N n (f a) ρL)} {D = λ a → After (capprox N n (f a) ρD)}
+        (afterL-exact {ln = λ a → listC N n (f a) ρL} {D = λ a → enter (capprox N n (f a) ρD)} (λ {a} {s′} el → listC-exact N n (f a) ρ s′ el)) els)
+      (lanes-to {ln = afterL (λ a → listC N n (f a) ρL)} els)
+    raw-exact N n (flatMap exhaustᶠ f s) _ {ρL} {ρD} ρ p e with bind⁻ {m = listC N n s ρL p} e
+    ... | (o , eo , e₁) with bind⁻ {m = lanes (afterL (λ a → listC N n (f a) ρL)) (values (rows o))} e₁
+    ... | (ls , els , refl) = exhaust-exact (λ a → capprox N n (f a) ρD) o ls (listC-exact N n s ρ p eo)
+      (lanes-from {ln = afterL (λ a → listC N n (f a) ρL)} {D = λ a → After (capprox N n (f a) ρD)}
+        (afterL-exact {ln = λ a → listC N n (f a) ρL} {D = λ a → enter (capprox N n (f a) ρD)} (λ {a} {s′} el → listC-exact N n (f a) ρ s′ el)) els)
+      (lanes-to {ln = afterL (λ a → listC N n (f a) ρL)} els)
+    raw-exact N n (connect s b) _ {ρL} {ρD} ρ p e with bind⁻ {m = listC N n s ρL (p ⊕ [ ix 1 ])} e
+    ... | (σl , eσ , e₁) with bind⁻ {m = listC N n b (hotOf σl ∷ ρL) (p ⊕ [ ix 0 ])} e₁
+    ... | (βl , eβ , refl) =
+      conn-exact (capprox N n s ρD) (λ h → capprox N n b (h ∷ ρD)) p σl βl σx
+        (listC-exact N n b ((λ p′ → truncate-exact (rejoin-exact (proper-exact σx) p′)) ∷ ρ) (p ⊕ [ ix 0 ]) eβ)
+      where
+        σx : Exactly σl (enter (capprox N n s ρD) (p ⊕ [ ix 1 ]))
+        σx = listC-exact N n s ρ (p ⊕ [ ix 1 ]) eσ
+    raw-exact N n (connected i) () ρ p e
+    raw-exact N zero    (defer l) _ ρ p refl = λ _ → spin-exact N p
+    raw-exact N (suc n) (defer l) _ {ρL} ρ p e with bind⁻ {m = listC N n (Later.force l) ρL (p ⊕ [ ix 1 ])} e
+    ... | (b , eb , refl) = defer-exact (listC-exact N n (Later.force l) ρ (p ⊕ [ ix 1 ]) eb)
+
+    -- WHAT `listC` LISTS UNCUT IS EXACTLY THE CUT PROGRAM'S ROWS.
+    listC-exact : ∀ {Γ A} N n (o : Obs Timeline Γ A) {ρL : All Tb.Listed Γ} {ρD : DenEnv Γ} → EnvRel ρL ρD
+      → ∀ p {l} → listC N n o ρL p ≡ just l → Exactly l (enter (capprox N n o ρD) p)
+    listC-exact N n       (cold c)          ρ p e = truncate-exact (raw-exact N n (cold c) tt ρ p e)
+    listC-exact N n       empty             ρ p e = truncate-exact (raw-exact N n empty tt ρ p e)
+    listC-exact N n       (of xs)           ρ p e = truncate-exact (raw-exact N n (of xs) tt ρ p e)
+    listC-exact N n       (map f s)         ρ p e = truncate-exact (raw-exact N n (map f s) tt ρ p e)
+    listC-exact N n       (scan f z s)      ρ p e = truncate-exact (raw-exact N n (scan f z s) tt ρ p e)
+    listC-exact N n       (takeWhile i q s) ρ p e = truncate-exact (raw-exact N n (takeWhile i q s) tt ρ p e)
+    listC-exact N n       (flatMap (mergeᶠ nothing) f s)  ρ p e = truncate-exact (raw-exact N n (flatMap (mergeᶠ nothing) f s) tt ρ p e)
+    listC-exact N n       (flatMap (mergeᶠ (just k)) f s) ρ p e = truncate-exact (raw-exact N n (flatMap (mergeᶠ (just k)) f s) tt ρ p e)
+    listC-exact N n       (flatMap switchᶠ f s)           ρ p e = truncate-exact (raw-exact N n (flatMap switchᶠ f s) tt ρ p e)
+    listC-exact N n       (flatMap exhaustᶠ f s)          ρ p e = truncate-exact (raw-exact N n (flatMap exhaustᶠ f s) tt ρ p e)
+    listC-exact N n       (connect s b)     ρ p e = truncate-exact (raw-exact N n (connect s b) tt ρ p e)
+    listC-exact N n       (connected i)     ρ p refl = env-lookup ρ i p
+    listC-exact N zero    (defer l)         ρ p e = truncate-exact (raw-exact N zero (defer l) tt ρ p e)
+    listC-exact N (suc n) (defer l)         ρ p e = truncate-exact (raw-exact N (suc n) (defer l) tt ρ p e)
 
 -- A row a reading shows before truncation, listed in full, it shows.
 in-raw : ∀ {A} (d : Den A) p {l : Tb.Listed A} → Exactly l (Raw d p) → short l ≡ false → ∀ {q e} → Raw d p q e → enter d p q e
@@ -292,30 +329,33 @@ private
         boundedRows gs , refl , or-false uo (none (all-map none ags))
 
 -- THE CUT PROGRAM IS LISTED IN FULL: every leaf is finite.
-listC-ok : ∀ {Γ A} N n (o : Obs Timeline Γ A) {ρL : All Tb.Listed Γ} → UncutEnv ρL → ∀ p → Gets Uncut (listC N n o ρL p)
-listC-ok N n       (cold c)          u p = _ , refl , refl
-listC-ok N n       empty             u p = _ , refl , refl
-listC-ok N n       (of xs)           u p = _ , refl , refl
-listC-ok N n       (map f s)         u p = bind-gets (listC-ok N n s u p) λ l ul → _ , refl , ul
-listC-ok N n       (scan f z s)      u p = bind-gets (listC-ok N n s u p) λ l ul → _ , refl , ul
-listC-ok N n       (takeWhile i q s) u p = bind-gets (listC-ok N n s u p) λ l ul → _ , refl , ul
-listC-ok N n       (flatMap (mergeᶠ nothing) f s) {ρL} u p =
-  bind-gets (listC-ok N n s u p) λ o uo → bind-gets (L.lanes-ok (values (rows o))) λ ls uls → _ , refl , or-false uo (none uls)
-  where module L = Lanes (λ a → listC N n (f a) ρL) (λ a → listC-ok N n (f a) u)
-listC-ok N n       (flatMap (mergeᶠ (just k)) f s) {ρL} u p =
-  bind-gets (listC-ok N n s u p) λ o uo → L.bounded-ok k o uo
-  where module L = Lanes (λ a → listC N n (f a) ρL) (λ a → listC-ok N n (f a) u)
-listC-ok N n       (flatMap switchᶠ f s) {ρL} u p =
-  bind-gets (listC-ok N n s u p) λ o uo → bind-gets (L.lanes-ok (values (rows o))) λ ls uls → _ , refl , or-false uo (none uls)
-  where module L = Lanes (λ a → listC N n (f a) ρL) (λ a → listC-ok N n (f a) u)
-listC-ok N n       (flatMap exhaustᶠ f s) {ρL} u p =
-  bind-gets (listC-ok N n s u p) λ o uo → bind-gets (L.lanes-ok (values (rows o))) λ ls uls → _ , refl , or-false uo (none uls)
-  where module L = Lanes (λ a → listC N n (f a) ρL) (λ a → listC-ok N n (f a) u)
-listC-ok N n       (connect s b)     u p =
-  bind-gets (listC-ok N n s u (p ⊕ [ ix 1 ])) λ σ uσ → bind-gets (listC-ok N n b (uσ , u) (p ⊕ [ ix 0 ])) λ β uβ → _ , refl , or-false uσ uβ
-listC-ok N n       (connected i)     u p = _ , refl , uncut-lookup u i
-listC-ok N zero    (defer l)         u p = _ , refl , refl
-listC-ok N (suc n) (defer l)         u p = bind-gets (listC-ok N n (Later.force l) u (p ⊕ [ ix 1 ])) λ b ub → _ , refl , ub
+opaque
+  unfolding listC
+
+  listC-ok : ∀ {Γ A} N n (o : Obs Timeline Γ A) {ρL : All Tb.Listed Γ} → UncutEnv ρL → ∀ p → Gets Uncut (listC N n o ρL p)
+  listC-ok N n       (cold c)          u p = _ , refl , refl
+  listC-ok N n       empty             u p = _ , refl , refl
+  listC-ok N n       (of xs)           u p = _ , refl , refl
+  listC-ok N n       (map f s)         u p = bind-gets (listC-ok N n s u p) λ l ul → _ , refl , ul
+  listC-ok N n       (scan f z s)      u p = bind-gets (listC-ok N n s u p) λ l ul → _ , refl , ul
+  listC-ok N n       (takeWhile i q s) u p = bind-gets (listC-ok N n s u p) λ l ul → _ , refl , ul
+  listC-ok N n       (flatMap (mergeᶠ nothing) f s) {ρL} u p =
+    bind-gets (listC-ok N n s u p) λ o uo → bind-gets (L.lanes-ok (values (rows o))) λ ls uls → _ , refl , or-false uo (none uls)
+    where module L = Lanes (λ a → listC N n (f a) ρL) (λ a → listC-ok N n (f a) u)
+  listC-ok N n       (flatMap (mergeᶠ (just k)) f s) {ρL} u p =
+    bind-gets (listC-ok N n s u p) λ o uo → L.bounded-ok k o uo
+    where module L = Lanes (λ a → listC N n (f a) ρL) (λ a → listC-ok N n (f a) u)
+  listC-ok N n       (flatMap switchᶠ f s) {ρL} u p =
+    bind-gets (listC-ok N n s u p) λ o uo → bind-gets (L.lanes-ok (values (rows o))) λ ls uls → _ , refl , or-false uo (none uls)
+    where module L = Lanes (λ a → listC N n (f a) ρL) (λ a → listC-ok N n (f a) u)
+  listC-ok N n       (flatMap exhaustᶠ f s) {ρL} u p =
+    bind-gets (listC-ok N n s u p) λ o uo → bind-gets (L.lanes-ok (values (rows o))) λ ls uls → _ , refl , or-false uo (none uls)
+    where module L = Lanes (λ a → listC N n (f a) ρL) (λ a → listC-ok N n (f a) u)
+  listC-ok N n       (connect s b)     u p =
+    bind-gets (listC-ok N n s u (p ⊕ [ ix 1 ])) λ σ uσ → bind-gets (listC-ok N n b (uσ , u) (p ⊕ [ ix 0 ])) λ β uβ → _ , refl , or-false uσ uβ
+  listC-ok N n       (connected i)     u p = _ , refl , uncut-lookup u i
+  listC-ok N zero    (defer l)         u p = _ , refl , refl
+  listC-ok N (suc n) (defer l)         u p = bind-gets (listC-ok N n (Later.force l) u (p ⊕ [ ix 1 ])) λ b ub → _ , refl , ub
 
 ------------------------------------------------------------------------
 -- A reading's rows, listed

@@ -13,6 +13,7 @@
 -- one, the subscription holds the route above.
 module simultaneous.EndDrop where
 
+open import simultaneous.FlatCtx using (FlatCtx)
 open import Data.List using (List; []; _∷_; _++_; [_])
 import Data.List as L
 open import Data.List.Properties using (++-assoc; ++-identityʳ)
@@ -33,18 +34,17 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym
 import Relation.Nullary as Nl
 open import Relation.Nullary using (¬_)
 
-open import Tree using (Obs; FlatOp)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_; _∙_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (hot; enter; DenEnv; Ev; out; end; Few; _≺_)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; _⊑_)
+open import denotation.EmissionSet using (enter; Ev; out; end; Few; _≺_)
+open import denotation.Laws.Worlds using (InvAt; _⊑_)
 open import denotation.Laws.Modulus using (≺-irrefl)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import simultaneous.SObs using (lone; module Elaborate; Flat; outerB; laneB; closeB)
 open import simultaneous.InstEmit using (instEmit; mark; begin; outerDone; completed)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Shut using (r₀)
-open import simultaneous.Routed using (exI-root; Held; Early; Placed; Ex; ExI; Closes; cl-end; cl-done; ex-exI; exI-ext; nameOf; nm; cnt)
+open import simultaneous.Routed using (exI-root; Ex; ExI; Closes; cl-end; cl-done; ex-exI; exI-ext; nameOf; nm; cnt)
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.HeldComb using (ev; CombIn; RunHeld; outRows; init; from; past; lay; lay-in; from-++; run-row; laid-in; laid; ended;
   ShutRun; ShutEndRun; Local; Locals; locals-runs; local-end; walk; step-local; inv-past)
@@ -59,9 +59,7 @@ open import simultaneous.ScanPast using (run-catch)
 open import simultaneous.HeldTake using (++-split′)
 open import simultaneous.Counts using (Shuts; s-value; s-done)
 open import simultaneous.LaneHelp using (bproj-++)
-open import simultaneous.HeldBase using (EnvHeld; Fresh)
 open import simultaneous.HeldFirst using (FirstBegun; IH)
-open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.HeldSrc using (module CombSrc; Opens; o-value; o-done)
 open import simultaneous.CombSent using (closing-mark)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
@@ -103,32 +101,20 @@ alone-rows : ∀ {B} op {o : Out B} rx₀ {q b x′ L₀ y ext′ rs₀} → Ope
 alone-rows op {o} rx₀ {q} {L₀ = L₀} ox e₁ e₄ =
   trans e₁ (trans (cong (outRows op o rx₀ ++_) (single-lay L₀ (trans e₄ (cong (lay q 0) (proj₂ (one-lay op ox (past op o rx₀))))))) (++-identityʳ _))
 
-module CombDrop (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
-               (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)
-               (hf : ∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a)) (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s)
-               (p : Pos) (ok : Ok (Hots env) p) (fr : Fresh eh p) (ep : Early p)
-               (H₁ : Held (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]))
-                          ((FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]) ∷ p ∷ cs)) (T₁ : FirstBegun eh (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ])) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]))
-               (tp : Placed (Fresh eh) (FlatHots.σ₁ m ρ op f s env p))
-               (L₁ : Lawful (FlatHots.σ₁ m ρ op f s env p)) (L₂ : Lawful (FlatHots.σ₂ m ρ op f s env p))
-               (L₃ : Lawful (FlatHots.σ₃ m ρ op f s env p))
-               (ok₁ : Ok (Hots (hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p)) (FlatHots.p₀ m ρ op f s env p))
-               (ok₂ : Ok (Hots (hot (FlatHots.σ₂ m ρ op f s env p) ∷ hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p))
-                         (FlatHots.p₀₀ m ρ op f s env p))
-               (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p))
-               (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
-  open FlatHots m ρ op f s env p
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
+module CombDrop (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; trig; Γ))
+                (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s) (T₁ : FirstBegun eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ])) where
+  open FlatCtx Φ using (A; B; op; M; R; σ₁)
+  open CombSrc Φ
     using (named; cs′; I-M; I₁; module OS; met-before; end-free; m-rows; close-marks; close; late; mdone; outer-held-at)
-  open CombReal m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (early; ends; value-open; over-open; start-current)
-  open CombShut m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
+  open CombReal Φ using (early; ends; value-open; over-open; start-current)
+  open CombShut Φ
     using (value-lane; nc-of; out-named; between-N; zero-tot; rest-rows; rebegun)
-  open LastEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Row; odx; done-x; Last; module Last; off-ex)
-  open CombEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
+  open LastEnd Φ using (Row; odx; done-x; Last; module Last; off-ex)
+  open CombEnd Φ
     using (EndTot; Idle; end-met; ⊑-inst; ⊑-name; last-span; last-done; last-on; od-one; OuterRan; outer-ran; end-idle; end-under; end-open)
-  open LaneDrop m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
+  open LaneDrop Φ hs T₁
     using (dead-drop; outer-origin; outer-row-dead)
-  open LaneDead m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (l-shuts; l-end; o-close; or-end; begun; begin-proj; done-row)
+  open LaneDead Φ T₁ using (l-shuts; l-end; o-close; or-end; begun; begin-proj; done-row)
 
   -- A row the source meets that the scan opens on: a closing row of a
   -- branch, or the source's end.

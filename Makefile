@@ -2,6 +2,8 @@
         wiring wiring-gate wiring-selftest unsafe-check dup-check dup-selftest \
         imports-check imports-fix imports-selftest comments-check comments-selftest \
         roadmap-check roadmap-selftest time-check time-lets time-selftest \
+        conv-report spelled-check spelled-tighten spelled-selftest \
+        copies-check copies-selftest clock-selftest \
         find find-prose postulates cone notify split \
         ts-check ts-lint ts-format-check ts-gate
 
@@ -32,15 +34,16 @@ AGDA_SRC := $(shell find $(SRC) -name '*.agda' -not -path '*/_build/*' -not -pat
 #
 # THE NURSERY IS LARGE: at GHC's default allocation area a third of a full
 # check is garbage collection, most of it a million minor collections.
-# 256 MB halves the collector's time; a gigabyte buys nothing more.  A
-# third generation keeps the long-lived signature out of the collections
-# that sweep the medium-lived terms: HeldSrc 123 s to 81 s.  `--save-metas`
-# was measured too, and is slower.
+# 256 MB halves the collector's time; a gigabyte buys nothing more.
+# A third generation copies the signature whole when it is promoted, and
+# outran the heap; `--save-metas` was slower.
 # ─────────────────────────────────────────────────────────────────────────
 AGDA_BIN ?= agda
 export AGDA_BIN
 AGDA_HEAP := 12G
-AGDA := $(AGDA_BIN) +RTS -M$(AGDA_HEAP) -A256m -RTS -W error
+# Every module is timed, and the run stopped at one over the limit: docs/time-check.md.
+MODULE_LIMIT_S ?= 120
+AGDA := $(CURDIR)/scripts/agda-clock.py --limit $(MODULE_LIMIT_S) -- $(AGDA_BIN) +RTS -M$(AGDA_HEAP) -A256m -RTS -W error
 
 # PER-DEFINITION TIMES, opt in: `make agda AGDA_PROFILE=--profile=definitions`.
 # Agda leaves profiling options out of an interface's validity key, so this
@@ -63,6 +66,9 @@ help:
 	@echo "  wiring        the wiring report (wiring-gate: the same, exiting 1)"
 	@echo "  imports-fix   delete unused imports and names"
 	@echo "  time-check    every definition the last gate timed within budget:  make time-check TIME_LOG=<agda log>"
+	@echo "  spelled-check   evaluators opaque, unfolded only at home, no new program spelled in a type"
+	@echo "  copies-check    no submodule through an applied alias, no application copying a whole tower"
+	@echo "  conv-report   comparisons settled by unfolding, per module:  make conv-report TIME_LOG=<log> [BASE=<log>]"
 	@echo "  split         cut a long module:  make split F=<file> (lists cuts);  make split F=<file> P='Mod Mod.B@120'"
 	@echo "                a nested one, in place:  make split F=<file> SUB='Inner Inner2@300'"
 	@echo "  bg / bg-check / bg-wait   run a long target detached; read its verdict"
@@ -79,7 +85,9 @@ GATE_CHEAP = wiring-selftest wiring-gate \
              imports-selftest imports-check \
              roadmap-selftest roadmap-check \
              comments-selftest comments-check \
-             time-selftest time-lets \
+             time-selftest time-lets clock-selftest \
+             spelled-selftest spelled-check \
+             copies-selftest copies-check \
              ts-gate
 
 gate-cheap:
@@ -91,7 +99,7 @@ gate-cheap:
 # a cold cone over the held tower outgrows the heap in one process though
 # no module does alone.  Each stage writes its interfaces and exits; the
 # next loads them.  Main is still the last stage, and the claim graph.
-AGDA_STAGES := simultaneous/HeldIdle.agda simultaneous/HeldLive.agda simultaneous/Held.agda simultaneous/JoinRest.agda simultaneous/JoinGen.agda simultaneous/JoinGenHang.agda simultaneous/ConcatPair.agda simultaneous/JoinGenRest.agda simultaneous/ConcatRest.agda simultaneous/TableSwitch.agda simultaneous/TableJoin.agda simultaneous/LayerRest.agda simultaneous/TableHot.agda simultaneous/TableRel.agda simultaneous/Erasure.agda simultaneous/Closing.agda
+AGDA_STAGES := simultaneous/HeldIdle.agda simultaneous/HeldLive.agda simultaneous/Held.agda simultaneous/JoinHangBy.agda simultaneous/JoinRest.agda simultaneous/JoinGen.agda simultaneous/JoinGenHang.agda simultaneous/ConcatPair.agda simultaneous/JoinGenRest.agda simultaneous/ConcatRest.agda simultaneous/TableSwitch.agda simultaneous/TableJoin.agda simultaneous/LayerRest.agda simultaneous/TableHot.agda simultaneous/TableRel.agda simultaneous/Erasure.agda simultaneous/Closing.agda
 
 agda:
 	@cd $(SRC) && for f in $(AGDA_STAGES) Main.agda; do $(AGDA) $(AGDA_PROFILE) $$f || exit $$?; done
@@ -105,9 +113,10 @@ check:
 gate:
 	@$(MAKE) --no-print-directory gate-cheap || { scripts/notify.py "RED (cheap checks)"; exit 1; }
 	@mkdir -p $(dir $(TIME_LOG))
-	@bash -o pipefail -c '$(MAKE) --no-print-directory agda AGDA_PROFILE=--profile=definitions 2>&1 | tee $(TIME_LOG)' \
+	@bash -o pipefail -c '$(MAKE) --no-print-directory agda AGDA_PROFILE="--profile=definitions --profile=conversion" 2>&1 | tee $(TIME_LOG)' \
 	  || { scripts/notify.py "RED (agda)"; exit 1; }
 	@$(MAKE) --no-print-directory time-check || { scripts/notify.py "RED (time-check)"; exit 1; }
+	@$(MAKE) --no-print-directory conv-report
 	@echo "gate: ALL GREEN"
 	@scripts/notify.py "GREEN"
 
@@ -142,8 +151,43 @@ time-selftest:
 	    echo "SELFTEST FAIL: let-bad failed without reporting PATTERN LET"; fail=1; fi; \
 	  $$T lets --src $$S/let-ok > /dev/null \
 	    || { echo "SELFTEST FAIL: a let in a proof module, or in a comment, was rejected"; fail=1; }; \
+	  $$T conv --log $$S/conv.log | grep -q "1,234 comparisons by unfolding in 2 modules" \
+	    || { echo "SELFTEST FAIL: conv miscounted its tables"; fail=1; }; \
 	  if [ $$fail -eq 0 ]; then echo "time-selftest: PASS (over budget and a runtime pattern let fire; a log within budget, a proof-module let and a commented let do not)"; \
 	  else exit 1; fi
+
+clock-selftest:
+	@scripts/clock-selftest/run.sh
+
+# A report, never a verdict: which module's types unfold most, and against
+# BASE, which moved.  docs/time-check.md.
+conv-report:
+	@scripts/check-time.py conv --log $(TIME_LOG) $(if $(BASE),--base $(BASE))
+
+# ─────────────────────────────────────────────────────────────────────────
+# SPELLED-CHECK: an evaluator a type can run.  A guarded one is opaque and
+# unfolded only in its boundary modules; the rest are held to a ratchet.
+# docs/spelled-check.md.
+# ─────────────────────────────────────────────────────────────────────────
+spelled-check:
+	@scripts/check-spelled.py --src $(SRC)
+
+spelled-tighten:
+	@scripts/check-spelled.py --src $(SRC) --tighten
+
+spelled-selftest:
+	@scripts/spelled-selftest/run.sh
+
+# ─────────────────────────────────────────────────────────────────────────
+# COPIES-CHECK: a module application copies all the module holds, so a
+# whole tower applied, or a submodule taken through an applied alias, costs
+# minutes no definition is charged for.  docs/copies-check.md.
+# ─────────────────────────────────────────────────────────────────────────
+copies-check:
+	@scripts/check-copies.py --src $(SRC)
+
+copies-selftest:
+	@scripts/copies-selftest/run.sh
 
 # ─────────────────────────────────────────────────────────────────────────
 # THE BUG CACHE: every program that ever made the semantics disagree,
@@ -204,7 +248,7 @@ wiring-selftest:
 	  echo "$$out" | grep -q "    deep-dead$$" || { echo "SELFTEST FAIL: deep-dead not reported — a module nested in a module is invisible again"; fail=1; }; \
 	  for n in good-lemma nested computed other top-line via-top via-mod both-mods run deep-live \
 	           consume with-only via-with nested-with-only via-nested-with \
-	           import-arg via-import-arg apply cop-helper cop-pair; do \
+	           import-arg via-import-arg apply cop-helper cop-pair arg-helper cop-of; do \
 	    echo "$$out" | grep -q "    $$n$$" && { echo "SELFTEST FAIL: $$n reported, but it is legitimately wired"; fail=1; }; \
 	  done; \
 	  echo "$$out" | grep -q "^    Pair\.fst$$" && { echo "SELFTEST FAIL: a copattern clause surfaced as a definition of its projection"; fail=1; }; \

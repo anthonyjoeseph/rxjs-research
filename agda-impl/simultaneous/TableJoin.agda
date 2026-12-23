@@ -86,7 +86,7 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   ----------------------------------------------------------------------
   -- The joiners
 
-  module Joins {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) where
+  module Joins {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     open Parts Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
     open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr)
 
@@ -240,7 +240,7 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   Joined : FlatOp → (ℕ → Set) → Set₁
   Joined = JoinRest.Joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
-  flat-joined : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) → Joined op Sp
+  flat-joined : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) → Joined op Sp
   flat-joined (mergeᶠ nothing)  = MergeTab.merge-joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
   flat-joined (mergeᶠ (just k)) Os Ls Lc al lk = record { rel = Joins.ConcatTab.cc-rel Os Ls Lc al lk k ; rest = Joins.ConcatTab.cc-order Os Ls Lc al lk k ; bd-same = same-bd }
   flat-joined switchᶠ           = Switching.switch-joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad*

@@ -52,7 +52,7 @@ open import denotation.Laws.Worlds using (Ok)
 open import simultaneous.HeldTo using (Unfailed; IdleTo; HeldTo; held-to)
 open import simultaneous.HeldIn using (++-split)
 open import simultaneous.Layers using (cursor-snoc; after-≺)
-open import simultaneous.TakeKit using (apart; ix<last; module Take) renaming (Run to Shape)
+open import simultaneous.TakeKit using (apart; ix<last; module Take) renaming (Run to Shape; module Run to Shape)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; count; passes)
 
@@ -87,7 +87,9 @@ module TakeBack {A : Set} {H : Pos → Set} (incl : Bool) (keep : A → Bool) (d
   Tk = enter (Op.takeWhile incl keep d) p
 
   R : Shape S
-  R = record { func = InvAt.func iv ; flat = InvAt.flat iv ; pin-in = λ x → proj₂ (InvAt.pinned iv x) }
+  Shape.func   R = InvAt.func iv
+  Shape.flat   R = InvAt.flat iv
+  Shape.pin-in R x = proj₂ (InvAt.pinned iv x)
 
   open TakeWhile incl keep S public
   open Take incl keep public using (Made; at0; atl)

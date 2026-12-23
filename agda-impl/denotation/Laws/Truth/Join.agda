@@ -91,7 +91,6 @@ module Joiners {A B : Set} {H : Pos → Set} {f f′ : A → Den B} {s s′ : De
 
   module J  = JoinerSide ok f If (Is p ok)
   module J′ = JoinerSide ok f′ If′ (Is′ p ok)
-  module C  = Core {A} {B} {H} {f} {f′} {s} {s′} Is Is′ If If′ R Rf p ok (λ g _ → LaneOf g) Runs Cut (λ _ _ _ → ⊥) J.slots J′.slots
 
   Lanes : Pos → Set
   Lanes Q = LJ.Join.JoinerJ.Lanes {A} {B} Q Runs Cut o f f′
@@ -126,7 +125,8 @@ module Joiners {A B : Set} {H : Pos → Set} {f f′ : A → Den B} {s s′ : De
            → o′ q (out a) → LaneOf f′ q a w (pin r) → enter (f′ a₀) s₀ w (pin r)
   one-lane {q₀} x₀ refl _ c⁼ _ li _ ag₀ _ _ _ x′ l′ = J′.same (proj₁ (upto ag₀ {q₀} (≼-refl {q₀})) x₀) c⁼ x′ l′ (lies-⊑ li)
 
-  module P = C.Policy Lanes mk-lanes (λ _ _ _ _ sl → sl) (λ _ _ _ _ sl → sl) in-lane at-lane at-hand one-lane
+  module P = Core.Policy {A} {B} {H} {f} {f′} {s} {s′} Is Is′ If If′ R Rf p ok (λ g _ → LaneOf g) Runs Cut (λ _ _ _ → ⊥) J.slots J′.slots
+    Lanes mk-lanes (λ _ _ _ _ sl → sl) (λ _ _ _ _ sl → sl) in-lane at-lane at-hand one-lane
 
 ------------------------------------------------------------------------
 -- The joiners

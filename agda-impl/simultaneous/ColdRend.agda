@@ -20,7 +20,7 @@ open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (_×_; _,_; proj₁)
 open import Data.Unit using (⊤; tt)
-open import Function using (_⇔_; mk⇔; Equivalence)
+open import Function using (_⇔_; mk⇔; Equivalence; case_of_)
 open import Relation.Binary.PropositionalEquality using (refl)
 open import Relation.Nullary using (¬_)
 
@@ -33,9 +33,9 @@ open import denotation.Laws.Modulus using (≼-refl; ≺→≼)
 import quickcheck.Tabled as Tb
 open import simultaneous.InstEmit using (InstEmit; instEmit; value; mark; begin; over)
 open import simultaneous.SObs using (Tag; val; cdone; tick; lone; module Elaborate)
-open import simultaneous.Listing using (listC; UncutEnv)
+open import simultaneous.Listing using (listC; UncutEnv; cold-is; empty-is; of-is)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.ListTR using (laneD; ent; merge-tr; map-tr; Of1; o₀; oₑ; of1)
+open import simultaneous.ListTR using (laneD; tr-at; at-tr; ent; merge-tr; map-tr; Of1; o₀; oₑ; of1)
 open import simultaneous.ColdOrder using (down; dn2; dn3; part; nest3; ≺-flat)
 open import simultaneous.ColdRows using (module At)
 
@@ -53,10 +53,11 @@ data Of3 {X : Set} (p : Pos) (x y z : X) : Pos → Ev X → Set where
 of3 : ∀ {Γ} {X : Set} K n (x y z : X) {ρ : All Tb.Listed Γ} p {k e}
   → TR (listC K n (of (x ∷ y ∷ z ∷ [])) ρ p) k e ⇔ Of3 p x y z k e
 of3 K n x y z p = mk⇔
-  (λ { (_ , refl , here refl) → t₀ ; (_ , refl , there (here refl)) → t₁ ; (_ , refl , there (there (here refl))) → t₂
-     ; (_ , refl , there (there (there (here refl)))) → tₑ ; (_ , refl , there (there (there (there ())))) })
-  (λ { t₀ → _ , refl , here refl ; t₁ → _ , refl , there (here refl) ; t₂ → _ , refl , there (there (here refl))
-     ; tₑ → _ , refl , there (there (there (here refl))) })
+  (λ r → case tr-at (of-is K n (x ∷ y ∷ z ∷ []) p) r of λ
+     { (here refl) → t₀ ; (there (here refl)) → t₁ ; (there (there (here refl))) → t₂
+     ; (there (there (there (here refl)))) → tₑ ; (there (there (there (there ())))) })
+  (λ r → at-tr (of-is K n (x ∷ y ∷ z ∷ []) p) (case r of λ
+     { t₀ → here refl ; t₁ → there (here refl) ; t₂ → there (there (here refl)) ; tₑ → there (there (there (here refl))) }))
 
 ------------------------------------------------------------------------
 -- The mint's rows
@@ -80,15 +81,15 @@ module Rnd {A : Set} (N n : ℕ) {Δ : List Set} (ρ : All Tb.Listed Δ) (uρ : 
 
   private
     mint-to : ∀ {s k e} → Mint s k e → MintRow s k e
-    mint-to (_ , refl , here refl)                       = mn₀
-    mint-to (_ , refl , there (here refl))               = mn₁
-    mint-to (_ , refl , there (there (here refl)))       = mnₑ
-    mint-to (_ , refl , there (there (there ())))
+    mint-to {s} x with tr-at (cold-is K n (fresh (λ p → p)) s) x
+    ... | here refl                 = mn₀
+    ... | there (here refl)         = mn₁
+    ... | there (there (here refl)) = mnₑ
 
     mint-fr : ∀ {s k e} → MintRow s k e → Mint s k e
-    mint-fr mn₀ = _ , refl , here refl
-    mint-fr mn₁ = _ , refl , there (here refl)
-    mint-fr mnₑ = _ , refl , there (there (here refl))
+    mint-fr {s} mn₀ = at-tr (cold-is K n (fresh (λ p → p)) s) (here refl)
+    mint-fr {s} mn₁ = at-tr (cold-is K n (fresh (λ p → p)) s) (there (here refl))
+    mint-fr {s} mnₑ = at-tr (cold-is K n (fresh (λ p → p)) s) (there (there (here refl)))
 
     mint-pin : ∀ {s k r} → MintRow s k (pin r) → ⊥
     mint-pin ()
@@ -218,8 +219,11 @@ module Rnd {A : Set} (N n : ℕ) {Δ : List Set} (ρ : All Tb.Listed Δ) (uρ : 
 
     -- No render.
     e-to : ∀ {q x k e} → TR (listC K n (empty {A = InstEmit Pos A}) ρ (q ⊕ [ ix 1 ])) k e → Rend q x k e
-    e-to (_ , refl , here refl) = r-end
-    e-to (_ , refl , there ())
+    e-to {q} x with tr-at (empty-is K n (q ⊕ [ ix 1 ])) x
+    ... | here refl = r-end
+
+    e-fr : ∀ {q} → TR (listC K n (empty {A = InstEmit Pos A}) ρ (q ⊕ [ ix 1 ])) (q ⊕ [ ix 1 ] ⊕ [ last ]) end
+    e-fr {q} = at-tr (empty-is K n (q ⊕ [ ix 1 ])) (here refl)
 
   rend-to : ∀ q x {k e} → TR (listC K n (render x) ρ (q ⊕ [ ix 1 ])) k e → Rend q x k e
   rend-to q (false , val a) t = s-to (Equivalence.to (of1 K n (instEmit (value a) root) {ρ = ρ} (q ⊕ [ ix 1 ])) t)
@@ -233,9 +237,9 @@ module Rnd {A : Set} (N n : ℕ) {Δ : List Set} (ρ : All Tb.Listed Δ) (uρ : 
   rend-fr q (false , val a) r = Equivalence.from (of1 K n (instEmit (value a) root) {ρ = ρ} (q ⊕ [ ix 1 ])) (s-fr r)
   rend-fr q (true  , val a) r = Equivalence.from (merge-tr K n (fv a) (cold (fresh (λ p → p))) uρ (q ⊕ [ ix 1 ])) (V.v-fr a q r)
   rend-fr q (true  , cdone) r = Equivalence.from (map-tr K n gb (cold (fresh (λ p → p))) uρ (q ⊕ [ ix 1 ])) (c-fr r)
-  rend-fr q (false , cdone) r-end = _ , refl , here refl
-  rend-fr q (true  , tick)  r-end = _ , refl , here refl
-  rend-fr q (false , tick)  r-end = _ , refl , here refl
+  rend-fr q (false , cdone) r-end = e-fr
+  rend-fr q (true  , tick)  r-end = e-fr
+  rend-fr q (false , tick)  r-end = e-fr
 
   -- A render's rows lie under its subscription.
   rend-past : ∀ q {x k e} → Rend q x k e → (q ⊕ [ ix 1 ]) ≺ k

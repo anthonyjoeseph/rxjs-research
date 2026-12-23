@@ -172,12 +172,14 @@ module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
     nf = no-fail V≺
 
     -- The reader's row, as heard, is the take's.
-    shows : ∀ {e} → Rejoin R (Proper σ₂) V e → Bare e → (∀ {a} → e ≡ out a → T (undone a))
-          → TR (listC K n (laneˢ x) (ρ N) st) V e
-    shows {e} rj b ud = tr-of (up L≺V nf e fr b ud)
-      where
-        fr : Fr V e
-        fr = raw-in K n (framed lanePart) tt {ℓ₂ N} (den-ex D₂ N) (u₂ N) Bc (Joining.lane ob₁ (1 , 1 , nth₁) (1 , R , sb₁ , (hot-in n (Sh lanePart) {ℓ₁} u₁ D₁ B₀ N R rj , R≺V)) (λ ()) (bare-work e b))
+    opaque
+      unfolding capprox
+      shows : ∀ {e} → Rejoin R (Proper σ₂) V e → Bare e → (∀ {a} → e ≡ out a → T (undone a))
+            → TR (listC K n (laneˢ x) (ρ N) st) V e
+      shows {e} rj b ud = tr-of (up L≺V nf e fr b ud)
+        where
+          fr : Fr V e
+          fr = raw-in K n (framed lanePart) tt {ℓ₂ N} (den-ex D₂ N) (u₂ N) Bc (Joining.lane ob₁ (1 , 1 , nth₁) (1 , R , sb₁ , (hot-in n (Sh lanePart) {ℓ₁} u₁ D₁ B₀ N R rj , R≺V)) (λ ()) (bare-work e b))
 
   ----------------------------------------------------------------------
   -- The lane's rows under the reader
@@ -264,9 +266,11 @@ module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
     via {r} c₁ h i = tr-of (leftR K n undone M {ρ N} {ρ₀} (den-ex D N) (u N) st (z ⊕ [ ix 0 ]) r (Thru.m-val (z ⊕ [ ix 0 ]) c₁ tt L≺) (no-fail h) i)
 
     -- Not under the share: the pin, kept.
-    kept-row : T (not (inside S z)) → TR (listC K n (laneˢ x) (ρ N) st) (z ⊕ [ ix 0 ]) (pin p′)
-    kept-row ni = via (raw-in K n (connect (Sh lanePart) ccf) tt {ℓ₁ N} {env₁} (den-ex D₁ N) (u₁ N) (P₀ ⊕ [ ix 0 ]) (Connecting.kept σz alive ni in-z))
-      p′≺ (⊑-inside (⊑-trans (inside-⊑ p′ z in-z) ([ ix 0 ] , refl)))
+    opaque
+      unfolding capprox
+      kept-row : T (not (inside S z)) → TR (listC K n (laneˢ x) (ρ N) st) (z ⊕ [ ix 0 ]) (pin p′)
+      kept-row ni = via (raw-in K n (connect (Sh lanePart) ccf) tt {ℓ₁ N} {env₁} (den-ex D₁ N) (u₁ N) (P₀ ⊕ [ ix 0 ]) (Connecting.kept σz alive ni in-z))
+        p′≺ (⊑-inside (⊑-trans (inside-⊑ p′ z in-z) ([ ix 0 ] , refl)))
 
     pin-row : TR (listC K n (laneˢ x) (ρ N) st) (z ⊕ [ ix 0 ]) (pin p′)
     pin-row = kept-row (not-in lx (inside S z) refl)
@@ -281,8 +285,10 @@ module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
   -- under its row; an end, the take's stop past the lane's `laneDone`.
 
   -- The reader's subscription.
-  sub-R : ∀ {i s} → Bd.Sub i (Bc ⊕ [ ix 1 ]) s 1 → s ≡ R
-  sub-R {s = s} sb = proj₂ (proj₂ (BI.sub-fun (subst (λ j → Bd.Sub j (Bc ⊕ [ ix 1 ]) s 1) (nth-inj (proj₁ sb) nth₁) sb) sb₁))
+  opaque
+    unfolding capprox
+    sub-R : ∀ {i s} → Bd.Sub i (Bc ⊕ [ ix 1 ]) s 1 → s ≡ R
+    sub-R {s = s} sb = proj₂ (proj₂ (BI.sub-fun (subst (λ j → Bd.Sub j (Bc ⊕ [ ix 1 ]) s 1) (nth-inj (proj₁ sb) nth₁) sb) sb₁))
 
   Under : Pos → IE B → Set
   Under v a = Σ Pos λ y → v ≡ y ⊕ [ sub R ] × σ₂ y (out a)
@@ -305,7 +311,7 @@ module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
       one-none ()
 
   opaque
-    unfolding Sh′
+    unfolding Sh′ capprox
     share-fr : ∀ {c₀} → enter (capprox K n (Sh′ lanePart) ρ₀) L c₀ end → Fr c₀ end
     share-fr (ES.Connecting.body (ES.Connecting.body r , _) , _) = ccf-end r
 
@@ -315,10 +321,12 @@ module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
   told : ∀ k P {v a} → One valuesOf a → Peel.Told k P v a → Peel.FrP k P v (out a)
   told k P {v} {a} oa (s₀ , a₀ , fa , eq) = subst (λ c → Peel.FrP k P v (out c)) (tell-back (proj₁ s₀) a₀ (sym eq) (one-undone a oa)) fa
 
-  part-v : ∀ {q₁ k v a} → enter (Op.of (lanePart ∷ burstPart ∷ [])) st q₁ (out k) → Peel.Read k (q₁ ⊕ [ ix 1 ]) v a → Under v a
-  part-v (at-out , _)             (_ , _ , sb , h) = under-at (sub-R sb) h
-  part-v {q₁} (on-out at-out , _) (_ , _ , _ , h)  = ⊥-elim (Peel.burst-h burstPart (q₁ ⊕ [ ix 1 ]) refl h)
-  part-v (on-out (on-out ()) , _) _
+  opaque
+    unfolding capprox
+    part-v : ∀ {q₁ k v a} → enter (Op.of (lanePart ∷ burstPart ∷ [])) st q₁ (out k) → Peel.Read k (q₁ ⊕ [ ix 1 ]) v a → Under v a
+    part-v (at-out , _)             (_ , _ , sb , h) = under-at (sub-R sb) h
+    part-v {q₁} (on-out at-out , _) (_ , _ , _ , h)  = ⊥-elim (Peel.burst-h burstPart (q₁ ⊕ [ ix 1 ]) refl h)
+    part-v (on-out (on-out ()) , _) _
 
   merge-v : ∀ {v a} → One valuesOf a
           → (Σ Pos λ q₁ → Σ Part λ k → enter (Op.of (lanePart ∷ burstPart ∷ [])) st q₁ (out k)
@@ -329,7 +337,7 @@ module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
 
   -- A value the take passes is the reader's.
   val-back : ∀ {v a} → Row K n M ρ₀ st v (out a) → One valuesOf a → Under v a
-  val-back {v} {a} r oa = merge-v oa (backR K n M Sh′ (of (lanePart ∷ burstPart ∷ [])) ρ₀ M-eq st v a r)
+  val-back {v} {a} r oa = merge-v oa (backR K n M Sh′ (lanePart ∷ burstPart ∷ []) ρ₀ M-eq st v a r)
 
   -- The merge ends past the lane part's frame, so past its `laneDone`,
   -- which the take reads first.
@@ -346,13 +354,17 @@ module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
   st-end : ∀ {c} → Ended (enter (Op.of (lanePart ∷ burstPart ∷ [])) st) c → (st ⊕ [ ix 0 ]) ≺ c
   st-end (_ , (on-out (on-out at-end) , _) , le) = ≺-≼-≺ {st ⊕ [ ix 0 ]} {st ⊕ [ last ]} {_} (part-≺ st {ix 0} {last} [] [] refl) le
 
-  done-none : ∀ {c} → Merge.Done (λ k → capprox K n (Sh′ k) ρ₀) (enter (Op.of (lanePart ∷ burstPart ∷ [])) st) c
-            → ¬ TakeWhile.Failed true undone (Row K n M ρ₀ st) c → ⊥
-  done-none (ov , ln) = ended-fail (ln (raw-in K n (of (lanePart ∷ burstPart ∷ [])) tt {ρ N} (den-ex D N) (u N) st at-out) tt (st-end ov) (λ ()))
+  opaque
+    unfolding capprox
+    done-none : ∀ {c} → Merge.Done (λ k → capprox K n (Sh′ k) ρ₀) (enter (Op.of (lanePart ∷ burstPart ∷ [])) st) c
+              → ¬ TakeWhile.Failed true undone (Row K n M ρ₀ st) c → ⊥
+    done-none (ov , ln) = ended-fail (ln (raw-in K n (of (lanePart ∷ burstPart ∷ [])) tt {ρ N} (den-ex D N) (u N) st at-out) tt (st-end ov) (λ ()))
 
   -- The merge never ends before the take fails.
-  end-none : ∀ {c} → Row K n M ρ₀ st c end → ¬ TakeWhile.Failed true undone (Row K n M ρ₀ st) c → ⊥
-  end-none {c} r = done-none (mergeEndR K n Sh′ (of (lanePart ∷ burstPart ∷ [])) ρ₀ st c (subst (λ m → Row K n m ρ₀ st c end) M-eq r))
+  opaque
+    unfolding capprox
+    end-none : ∀ {c} → Row K n M ρ₀ st c end → ¬ TakeWhile.Failed true undone (Row K n M ρ₀ st) c → ⊥
+    end-none {c} r = done-none (mergeEndR K n Sh′ (of (lanePart ∷ burstPart ∷ [])) ρ₀ st c (subst (λ m → Row K n m ρ₀ st c end) M-eq r))
 
   Back : Pos → Ev (IE B) → Set
   Back l e′ = (Σ Pos λ z → l ≡ z ⊕ [ sub R ] × TR (listC K n (elab ρ′ o) (trig N ∷ ρ N) (laneX st)) z e′ × ¬ e′ ≡ end)
@@ -407,11 +419,13 @@ module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
     nf₀ (q , a , mq , nu , lt) = ≺-irrefl {Q} (subst (_≺ Q) (back mq nu) (≺-trans {q} {z ⊕ [ ix 0 ]} {Q} lt zQ))
 
     -- Not under the share: the end, echoed.
-    echo-row : T (not (inside S z)) → TR (listC K n (laneˢ x) (ρ N) st) (z ⊕ [ ix 0 ]) skip
-    echo-row ni = tr-of (stepR K n undone M {ρ N} {ρ₀} (den-ex D N) (u N) st (z ⊕ [ ix 0 ]) (Thru.m-val (z ⊕ [ ix 0 ]) c₁ tt L≺) nf₀)
-      where
-        c₁ : enter (capprox K n (connect (Sh lanePart) ccf) env₁) (P₀ ⊕ [ ix 0 ]) (z ⊕ [ ix 0 ]) skip
-        c₁ = raw-in K n (connect (Sh lanePart) ccf) tt {ℓ₁ N} {env₁} (den-ex D₁ N) (u₁ N) (P₀ ⊕ [ ix 0 ]) (Connecting.echo σ₂-end alive tt ni)
+    opaque
+      unfolding capprox
+      echo-row : T (not (inside S z)) → TR (listC K n (laneˢ x) (ρ N) st) (z ⊕ [ ix 0 ]) skip
+      echo-row ni = tr-of (stepR K n undone M {ρ N} {ρ₀} (den-ex D N) (u N) st (z ⊕ [ ix 0 ]) (Thru.m-val (z ⊕ [ ix 0 ]) c₁ tt L≺) nf₀)
+        where
+          c₁ : enter (capprox K n (connect (Sh lanePart) ccf) env₁) (P₀ ⊕ [ ix 0 ]) (z ⊕ [ ix 0 ]) skip
+          c₁ = raw-in K n (connect (Sh lanePart) ccf) tt {ℓ₁ N} {env₁} (den-ex D₁ N) (u₁ N) (P₀ ⊕ [ ix 0 ]) (Connecting.echo σ₂-end alive tt ni)
 
     end-row : Σ (Ev (IE B)) λ e″ → TR (listC K n (laneˢ x) (ρ N) st) (z ⊕ [ ix 0 ]) e″
     end-row = skip , echo-row (not-in lx (inside S z) refl)

@@ -90,6 +90,10 @@ existential-index case: 18 s pinned against 14 GB unpinned.
 A slow check is charged to the definition that TRIGGERS the unfolding, not the large one.
 Cap the heap (`agda +RTS -M4G -RTS`) so it fails fast, and profile
 (`make bg T=check F=… AGDA_PROFILE="--profile=definitions"`) before rewriting anything.
+**Profile the bisection's green prefix first:** a cap below the module's own
+baseline peak (imports, `Miscellaneous`) exhausts on whatever definition comes
+next, and the bisection names an innocent one. Measured: a connect module's
+prefix peaked near 6 GB; capped at 6 GB, a cheap lemma read as the culprit.
 
 ### A `with` normalises its head and pays for its context
 
@@ -145,6 +149,9 @@ g x x′ = out-inj (tab-func n eachS … x x′)            -- an injectivity, n
 h N y = dec (done*? N l) (λ d → …) (λ nd → …)         -- split the join by clause, sums passed on
 ```
 Measured: one module past 10 min at 13 GB → 30 s, no other change.
+Again for a pin case, `with if-t→ eq pu` then `with tab-func … | refl`: past
+20 min at 12 GB → under a second as two local helpers, the `Row` an argument,
+the equation passed to `subst`.
 
 A small helper is not enough when its OWN patterns name the big term:
 ```agda
@@ -317,6 +324,21 @@ The cost is `DeadCode.DeadCodeReachable` (`--profile=internal`), billed to no de
 so `--profile=definitions` shows only "Miscellaneous". Not the copies' export: dropping
 `public` changed nothing. `--save-metas`: no help. Measured: MergeCorr 687 s → 82 s.
 
+The same bundling pays where MANY modules share the arguments: each definition's type holds
+the telescope, and each `open` of a sibling copies it again. Telling sign: every definition
+costs about the same second, and typing is a third of `--profile=internal`.
+```agda
+module CombLanes (m : …) (ρ : …) … (H₁ : Held (…) …) … (ep₃ : …) where     -- 23 parameters, in 34 modules
+  open CombSrc m ρ op f s env … ok₃ ep₃
+```
+```agda
+module CombLanes (Φ : FlatCtx) where                                       -- a record, no-eta-equality
+  open FlatCtx Φ ; open CombSrc Φ
+```
+Measured: HeldSrc 168 s → 49 s, HeldLaneRoutes 172 s → 41 s, no proof changed. The arguments
+of an application inside such a module are copied as well: name each, with its type, and pass
+the names (HeldSrc 112 s → 71 s of those). `make copies-check` fires on the repeated telescope.
+
 Few arguments do not save a BIG module: an application copies every definition in it,
 nested applications included, so applying a joiner's whole table module to read one name
 exhausted the heap.
@@ -330,6 +352,95 @@ flat-joined switchᶠ = Switching.switch-joined n f s ρ … ad ad*   -- no copy
 Reach a member as `M.x args`; apply `M` only where most of it is used. The cost adds up
 per applied module: a sixty-line leaves module applying four seated-joiner modules
 exhausted the heap; reaching every name in full, it checks in 30 s.
+
+The same holds for a submodule, and through every `public` re-export: applying the top of a
+re-exporting tower copies the tower, once per consumer, before anything is proved.
+```agda
+module JG = JoinGen args ; module MCo = MergeOrd args      -- five of these, empty body: 8.8 GB
+module G = JG.GenBase Os … ; open MCo.Joiners Os …
+```
+```agda
+module G = JoinGen.GenBase args Os …                       -- only GenBase is copied
+open MergeCorr.Joiners args Os … using (…)                 -- from the module that DEFINES it
+```
+
+A submodule taken through an applied ALIAS is far dearer than the same one named in full.
+```agda
+module MJs = MergeCorr.Joiners args ; module MJn = MJs.Joins J    -- over 9 min, never finished
+```
+```agda
+module MJn = MergeCorr.Joiners.Joins args J                       -- the whole module: 158 s
+```
+`make copies-check` fires on both shapes.
+
+A parameter typed by a module's own record, then opened by the copy that `open M args`
+makes, has every field's type compared between the two.
+```agda
+module HangBy … (J : Joiner …) (H : JoinHang.Base.Hangs args J) where    -- over 180 s, never finished
+  open JoinHang.Base args J ; open Hangs H
+```
+```agda
+module HangBy … (J : Joiner …) where                                     -- the whole module: 47 s
+  open JoinHang.Base args J
+  module _ (H : Hangs) where
+    open Hangs H
+```
+`make copies-check` fires on it (`FOREIGN`).
+
+A member applied to its module's arguments in full, under a STATED type, has its result
+compared before those arguments are read: each is an unknown, and the unifier unfolds the
+member's type to find them.
+```agda
+j : ∀ N → BCorrX (φ′ N) … ; j N = HangBy.mg-bcorrX args N …    -- over 30 min, never finished
+```
+```agda
+by = HangBy.mg-bcorrX args                                     -- no type stated: arguments first
+j : ∀ N → BCorrX (φ′ N) … ; j N = by N …                       -- 0.06 s
+```
+
+A `with` under a long module telescope abstracts over all of it: a two-line lemma never ended.
+```agda
+lane-at xo xo′ refl y′ ly′ with out-inj (RO.func xo′ xo) ; ... | refl = y′ , ly′
+```
+```agda
+lane-at {q} {k = k} xo xo′ refl y′ ly′ = subst (λ v → Σ (LM v …) λ _ → …) (out-inj (RO.func xo′ xo)) (y′ , ly′)
+```
+
+A big Σ-type two copies of a module name is compared by CONTENTS once the copies' heads
+differ; as a record it is compared by name, and one line went from never finishing to 0.4 s.
+```agda
+OX : ℕ → Pos → Pos → Set₁ ; OX N z z* = OFair N z z* × EnvCut … × BdFair …
+```
+```agda
+record OX (N : ℕ) (z z* : Pos) : Set₁ where no-eta-equality ; pattern ; constructor mkOX ; field …
+```
+A VALUE of a record type has the same trap: written `record { … }` it unfolds, and two
+copies' proofs are compared field by field. By copatterns, in a `no-eta-equality` record,
+it stays a name. Telling sign: `λ J → J` from the copy's type to the original's never ends.
+```agda
+mergeSeat = record { Seats = Lns ; … }
+```
+```agda
+Seating.Seats mergeSeat = Lns ; …
+```
+An ARGUMENT whose type names a copy's function is compared the same way. State it where that
+function is a variable, or apply only the member needed, not its module.
+```agda
+off→ : (val q′ ≺ MV.φ′ N c) → … ; module SD = DoneBy args off→           -- never finished
+```
+```agda
+off→ : ∀ {m} → (val q′ ≺ m) → … ; module SD = DoneBy args (λ N → off→ N)  -- 0.1 s
+```
+
+A tuple's part met once as `proj₁ en` and once as its `where` name differs in spelling, so
+everything built from it is unfolded and compared. Take the parts as a lemma's variables.
+```agda
+waited N k₀ = … nth′ , (… , tc) where nth′ = proj₁ (proj₂ en) ; tc = … nth′ …   -- never finished
+```
+```agda
+waited-of N nth′ sts′ y l = … ; waited N k₀ = go (sched-end N k₀) where go (… , nth′ , sts′ , …) = waited-of …
+```
+Measured: ConcatPair, heap exhausted at 12 GB → 4 GB and 81 s, no proof changed.
 
 ### An unsigned `where` tuple guesses its Σ family
 

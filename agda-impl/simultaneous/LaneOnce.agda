@@ -58,14 +58,35 @@ flat-at : ∀ m {Γ X Y} op (g : X → Obs Timeline Γ Y) (o : Obs Timeline Γ X
 flat-at nothing  op g o ρ p r = r
 flat-at (just _) op g o ρ p r = r
 
-module LaneOnce (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f : A → Obs Timeline Γ B)
-                (ρ₄ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ ⊤ ∷ IE B ∷ IE A ∷ Θ)
-                (t₂ : EmissionSet (IE B)) (t₁ : EmissionSet (IE A)) (env₀ : DenEnv Θ)
-                (g₂ : GoodEnv (hot t₂ ∷ hot t₁ ∷ env₀)) (L₁ : Lawful t₁)
-                (tv : ∀ {r b n} → t₁ r (out (instEmit (value b) n)) → Early r) (te : EndsEarly t₁) (tp : Placed Fr t₁)
-                (ad : Adm (Hots (hot t₂ ∷ hot t₁ ∷ env₀)) Fr) (cs : List Pos)
-                (held : ∀ a {t} → Lawful t → HeldD (Hots (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀)) Fr (ev m (elab ρ₄ (f a)) (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀)) cs)
-                (placed : ∀ a {t} → Lawful t → PlacedD (Hots (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀)) Fr (ev m (elab ρ₄ (f a)) (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀))) where
+-- WHERE A FLATMAP'S LANES STAND: the operator and its body, the two
+-- outer shares and their scope, and what holds of each body's program
+-- there.  One argument for every module over a lane: a telescope is
+-- copied onto the type of each definition beneath it.
+record LaneCtx : Set₁ where
+  no-eta-equality
+  field
+    m    : Maybe ℕ
+    {Γ Θ} : List Set
+    {A B} : Set
+    Fr   : Pos → Set
+    op   : FlatOp
+    f    : A → Obs Timeline Γ B
+    ρ₄   : ∀ {X} → X ∈ L.map AIE Γ → X ∈ ⊤ ∷ IE B ∷ IE A ∷ Θ
+    t₂   : EmissionSet (IE B)
+    t₁   : EmissionSet (IE A)
+    env₀ : DenEnv Θ
+    g₂   : GoodEnv (hot t₂ ∷ hot t₁ ∷ env₀)
+    L₁   : Lawful t₁
+    tv   : ∀ {r b n} → t₁ r (out (instEmit (value b) n)) → Early r
+    te   : EndsEarly t₁
+    tp   : Placed Fr t₁
+    ad   : Adm (Hots (hot t₂ ∷ hot t₁ ∷ env₀)) Fr
+    cs   : List Pos
+    held : ∀ a {t} → Lawful t → HeldD (Hots (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀)) Fr (ev m (elab ρ₄ (f a)) (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀)) cs
+    placed : ∀ a {t} → Lawful t → PlacedD (Hots (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀)) Fr (ev m (elab ρ₄ (f a)) (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀))
+
+module LaneOnce (Λ : LaneCtx) where
+  open LaneCtx Λ
 
   open LaneReal m op f ρ₄ t₂ t₁ env₀ g₂ L₁ tv te tp ad (λ a L p ok fp ep → held-fit (held a L p ok fp ep) (placed a L p ok fp ep)) using (env₂; x; srcE; laneE)
 

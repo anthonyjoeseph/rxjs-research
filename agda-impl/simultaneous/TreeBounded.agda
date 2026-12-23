@@ -36,7 +36,7 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Unit using (⊤; tt)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; mergeᶠ; switchᶠ; exhaustᶠ; Later; cold; empty; of; map; scan; takeWhile; flatMap;
@@ -61,8 +61,8 @@ open import quickcheck.Tabled.Exact.Base using (Exact; Exactly; sound; complete)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.ElabUndone using (EnvU; AUndone; ann-u; elab-undone)
 open import simultaneous.DenRows using (hot-out)
-open import simultaneous.Listing using (listC; listC-ok; listC-exact; UncutEnv; Uncut)
-open import simultaneous.TableKit using (Rows)
+open import simultaneous.Listing using (listC; listC-ok; listC-exact; UncutEnv; Uncut; connected-is; spin-is; empty-is; of-is; map-is; scan-is; take-is)
+open import simultaneous.TableKit using (Rows; TR)
 open import simultaneous.TableCorr using (keys; in-keys)
 open import simultaneous.TableMap using (map-bounded; tr-map→)
 open import simultaneous.TableScan using (scan-bounded; scan-of; scan-src)
@@ -70,12 +70,12 @@ open import simultaneous.TableTake using (tr-take→; tr-take←; failed?)
 open import simultaneous.TableRows using (part-≺)
 open import simultaneous.TableEnv using (_⊕ˡ_; admits-ix; Ren; HotD; hotD; hev; hin; hbd; DenOf; den; den-ex; tab-at; den-ok; dbd; dsettles; HotsAll; w-mono; w-mono⁼; ok-mono; transfer; scope-lead; reader-lead; each; each-at; inside-by; inside-at; dnest; dH; dlo; dends;
   Admits; admits-at; admits-step; admits-row; den-cons; tab-func; tab-flat; tab-inv; pin-ok; after-ok; pin-after-ok)
-open import simultaneous.SpinKit using (sp→)
+open import simultaneous.SpinKit using (sp→; S)
 open import simultaneous.Horizon using (Tag; held; hold; past-child; under-child; module Cuts; module SpinB; module TakeB; module ConnB; module ConnBd; module RejoinB; const-bounded;
   bounded-≃)
 open import simultaneous.HorizonTree using (Cut; BdEnv; bodyρ; bodyU; bdM; join-bd; EnvB; flat-bd; module FlatW)
 open import simultaneous.Placed using (module Placing)
-open import simultaneous.ListTR using (tr-at; ent)
+open import simultaneous.ListTR using (tr-at; at-tr; via; ent)
 open import simultaneous.HorizonCc using (module CcB)
 open import simultaneous.ColdBounded using (cold-bounded; cold-placed; cold-ends)
 open import simultaneous.HotRows using (hot-rows-settle; hot-rows-ends)
@@ -85,6 +85,13 @@ open import simultaneous.CutParts using (merge-tr→; merge-tr←; cc-tr→; cc-
 open import simultaneous.JoinPolicy using (module ExhaustRuns)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (elab; annotate)
+
+------------------------------------------------------------------------
+-- A spent guard lists a spin
+
+private
+  as-spin : ∀ {Γ A N} (l : Later Timeline Γ A) {ρ : All Tb.Listed Γ} p {k e} → TR (listC (3 + N) zero (defer l) ρ p) k e → TR (S (3 + N) p) k e
+  as-spin {N = N} l p x = at-tr refl (tr-at (spin-is (3 + N) l p) x)
 
 ------------------------------------------------------------------------
 -- A reader's table is its hot's, rejoined
@@ -211,7 +218,7 @@ module _ (m : Bool) {Γ} (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutE
       rp = proj₁ (proj₁ a)
 
       under : ∀ {x e k w} → Cut zero (defer l) ρ p N x e → Plain k → W⁼ (Hots (den D N)) (x ⊕ [ k ]) w → ¬ w ⊑ (p ⊕ [ ix (3 + N) ])
-      under x pl v le with sp→ x
+      under x pl v le with sp→ (as-spin {N = N} l p x)
       ... | i , _ , refl , refl with ⊑-snoc p le
       ...   | inj₁ wp   = anc-lead (world-anc⁼ v) wp rp (≺-trans {p} {p ⊕ [ ix i ]} (≺-ext p []) (≺-ext (p ⊕ [ ix i ]) []))
       ...   | inj₂ refl with anc-view (world-anc⁼ v)
@@ -352,6 +359,37 @@ conn-gap-bs m ρ uρ D n s b p a {t} hD u′ a′ σrow sgap P {N} {b′} {g} {k
     through : ∀ {z} → Cn.Apart.Through (hev hD N) p (admits-at D a N) σw (k ⊕ [ ix 0 ]) z → ⊥
     through (_ , _ , (_ , σh) , kh , _) = InvAt.under I kx (σrow N σh) plain-ix here kh
 
+-- A BODY ROW AND A SOURCE ROW'S FIRST CHILD LIE APART: the body's world
+-- leads no source position, and a source position leads the body only
+-- through a joined source row, which would lie under another's plain
+-- child.
+conn-apart : ∀ {Γ A B} (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) p (a : Admits D p)
+           {t : ℕ → Tb.Listed A} (hD : HotD D t) (u′ : ∀ N → UncutEnv (t N ∷ ρ N)) (a′ : Admits (den-cons hD) (p ⊕ [ ix 0 ]))
+           (σrow : ∀ N {h e} → hev hD N h e → enter (capprox (3 + N) n s (den D N)) (p ⊕ [ ix 1 ]) h e)
+           → ∀ {N y e k e₀} → Cut n b (λ M → t M ∷ ρ M) (p ⊕ [ ix 0 ]) N y e → Cut n s ρ (p ⊕ [ ix 1 ]) N k e₀
+           → ¬ y ⊑ (k ⊕ [ ix 0 ]) × ¬ (k ⊕ [ ix 0 ]) ⊑ y
+conn-apart ρ uρ D n s b p a {t} hD u′ a′ σrow {N} {y} {e} {k} {e₀} x z =
+  (λ le → Cn.Apart.body-leads (hev hD N) p (admits-at D a N) σw (inW yw) (inW kw₀) le)
+  , (λ le → through (Cn.Apart.source-leads (hev hD N) p (admits-at D a N) σw (inW kw₀) (inW yw) le))
+  where
+    I : InvAt (Hots (den D N)) (p ⊕ [ ix 1 ]) (enter (capprox (3 + N) n s (den D N)) (p ⊕ [ ix 1 ]))
+    I = inv-capprox (3 + N) n s (den D N) (den-ok D N) (p ⊕ [ ix 1 ]) (ok-step p (admits-at D a N))
+
+    σw : ∀ {h e} → hev hD N h e → W (Hots (den D N)) (p ⊕ [ ix 1 ]) h
+    σw z′ = InvAt.world I (σrow N z′)
+
+    yw : W (Hots (den (den-cons hD) N)) (p ⊕ [ ix 0 ]) y
+    yw = InvAt.world (tab-at n b u′ (den-cons hD) a′ N) x
+
+    kx : enter (capprox (3 + N) n s (den D N)) (p ⊕ [ ix 1 ]) k e₀
+    kx = cut-enter n s uρ D (p ⊕ [ ix 1 ]) N z
+
+    kw₀ : W (Hots (den D N)) (p ⊕ [ ix 1 ]) (k ⊕ [ ix 0 ])
+    kw₀ = step (inW (InvAt.world I kx)) plain-ix
+
+    through : ∀ {w} → Cn.Apart.Through (hev hD N) p (admits-at D a N) σw (k ⊕ [ ix 0 ]) w → ⊥
+    through (_ , _ , (_ , σh) , kh , _) = InvAt.under I kx (σrow N σh) plain-ix here kh
+
 -- A CONNECT'S BOUNDARIES ARE PLACED, over the hot `hD` listing its
 -- source's rows: a source boundary of its own lies in the source's
 -- world, a body boundary of its own in the body's, and the body's scope
@@ -487,6 +525,8 @@ mutual
     hotD hv hx hl c a src-in (bdM m n o ρ u (dbd D) (c ⊕ [ ix 1 ]))
       (hot-rows-settle n o u c (tree-bounded m n o ρ u D (c ⊕ [ ix 1 ]) (admits-step D a)))
       src-lead (hot-rows-ends n o u c (λ {M′} {b′} {g′} {e′} → tree-ends m n o ρ u D (c ⊕ [ ix 1 ]) (admits-step D a) {M′} {b′} {g′} {e′}))
+      (λ N x → let ok = listC-ok (3 + N) n o (u N) (c ⊕ [ ix 1 ]) in
+               sound (proper-exact (listC-exact (3 + N) n o (den-ex D N) (c ⊕ [ ix 1 ]) (proj₁ (proj₂ ok))) (proj₂ (proj₂ ok))) x)
     where
       hv : ℕ → EmissionSet _
       hv = listEv n o D c
@@ -537,13 +577,13 @@ mutual
   tree-placed m n       empty             ρ uρ D p a = λ ()
   tree-placed m n       (of xs)           ρ uρ D p a = λ ()
   tree-placed m n       (map f s)         ρ uρ D p a =
-    placed-sub (λ {N} x → let (e₀ , x₀ , _) = tr-map→ f (listC (3 + N) n s (ρ N) p) x in _ , (e₀ , x₀) , inj₁ refl) (λ b → b)
+    placed-sub (λ {N} x → let (e₀ , x₀ , _) = tr-map→ f (listC (3 + N) n s (ρ N) p) (via (map-is (3 + N) n f s p) x) in _ , (e₀ , x₀) , inj₁ refl) (λ b → b)
       (tree-placed m n s ρ uρ D p a)
   tree-placed m n       (scan f z s)      ρ uρ D p a =
-    placed-sub (λ {N} x → _ , scan-src (proj₁ (scan-of f z (listC-ok (3 + N) n s (uρ N) p)) x) , inj₁ refl) (λ b → b)
+    placed-sub (λ {N} x → _ , scan-src (proj₁ (scan-of f z (listC-ok (3 + N) n s (uρ N) p)) (via (scan-is (3 + N) n f z s p) x)) , inj₁ refl) (λ b → b)
       (tree-placed m n s ρ uρ D p a)
   tree-placed m n       (takeWhile i q s) ρ uρ D p a =
-    placed-sub {Bd′ = bdM m n (takeWhile i q s) ρ uρ (dbd D) p} (λ {N} x → take-stands i q (tr-take→ i q (listC (3 + N) n s (ρ N) p) x)) (λ { (b , _) → b }) (tree-placed m n s ρ uρ D p a)
+    placed-sub {Bd′ = bdM m n (takeWhile i q s) ρ uρ (dbd D) p} (λ {N} x → take-stands i q (tr-take→ i q (listC (3 + N) n s (ρ N) p) (via (take-is (3 + N) n i q s p) x))) (λ { (b , _) → b }) (tree-placed m n s ρ uρ D p a)
   tree-placed m n (flatMap (mergeᶠ nothing) f s) ρ uρ D p a =
     flat-placed m (dbd D) (
     placed-sub (λ {N} x → _ , (_ , merge-tr→ n f s uρ p x) , inj₁ refl) (λ b → b)
@@ -596,12 +636,14 @@ mutual
   tree-placed m (suc n) (defer l)         ρ uρ D p a = placed-defer m ρ uρ D n l p a (tree-placed m n (Later.force l) ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a))
 
   tree-bounded m n       (cold c)          ρ uρ D p a = cold-bounded n c ρ p (proj₁ a)
-  tree-bounded m n       empty             ρ uρ D p a = const-bounded _
-  tree-bounded m n       (of xs)           ρ uρ D p a = const-bounded _
-  tree-bounded m n       (map f s)         ρ uρ D p a = map-bounded f (λ N → listC (3 + N) n s (ρ N) p) (tree-bounded m n s ρ uρ D p a)
-  tree-bounded m n       (scan f z s)      ρ uρ D p a = scan-bounded f z (λ N → listC (3 + N) n s (ρ N) p) (λ N → listC-ok (3 + N) n s (uρ N) p) (tree-bounded m n s ρ uρ D p a)
+  tree-bounded m n       empty             ρ uρ D p a =
+    bounded-≃ (λ {N} → via (sym (empty-is (3 + N) n p))) (λ {N} → via (empty-is (3 + N) n p)) (const-bounded _)
+  tree-bounded m n       (of xs)           ρ uρ D p a =
+    bounded-≃ (λ {N} → via (sym (of-is (3 + N) n xs p))) (λ {N} → via (of-is (3 + N) n xs p)) (const-bounded _)
+  tree-bounded m n       (map f s)         ρ uρ D p a = bounded-≃ (λ {N} → via (sym (map-is (3 + N) n f s p))) (λ {N} → via (map-is (3 + N) n f s p)) (map-bounded f (λ N → listC (3 + N) n s (ρ N) p) (tree-bounded m n s ρ uρ D p a))
+  tree-bounded m n       (scan f z s)      ρ uρ D p a = bounded-≃ (λ {N} → via (sym (scan-is (3 + N) n f z s p))) (λ {N} → via (scan-is (3 + N) n f z s p)) (scan-bounded f z (λ N → listC (3 + N) n s (ρ N) p) (λ N → listC-ok (3 + N) n s (uρ N) p) (tree-bounded m n s ρ uρ D p a))
   tree-bounded m n       (takeWhile i q s) ρ uρ D p a =
-    bounded-≃ (λ {N} → tr-take← i q (listC (3 + N) n s (ρ N) p)) (λ {N} → tr-take→ i q (listC (3 + N) n s (ρ N) p))
+    bounded-≃ (λ {N} x → via (sym (take-is (3 + N) n i q s p)) (tr-take← i q (listC (3 + N) n s (ρ N) p) x)) (λ {N} x → tr-take→ i q (listC (3 + N) n s (ρ N) p) (via (take-is (3 + N) n i q s p) x))
       (TakeB.bounded′ i q (Cut n s ρ p) (bdM m n s ρ uρ (dbd D) p)
         (λ N → record { func = tab-func n s uρ D a {N} ; flat = tab-flat n s uρ D a {N} ; pin-in = pin-ok (3 + N) n s p })
         (λ N → failed? i q (listC (3 + N) n s (ρ N) p))
@@ -625,13 +667,14 @@ mutual
            (λ {M} {b″} {g′} {k′} {e′} → Cuts.Bounded.gap (tree-bounded m n s ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a)) {M} {b″} {g′} {k′} {e′})
            (tree-placed m n b (bodyρ n s uρ p) (bodyU n s uρ p) (den-cons (listHot m n s uρ D p a)) (p ⊕ [ ix 0 ]) (admits-body m n s uρ D p a)) {N} {b′} {g} {k} {e}))
   tree-bounded m n       (connected i)     ρ uρ D p a =
-    bounded-≃ (λ {N} {y} {e} x → rejoin p (lookup (ρ N) i) , refl , complete (ex N) x)
-              (λ {N} {y} {e} → λ { (_ , refl , m) → sound (ex N) m })
+    bounded-≃ (λ {N} {y} {e} x → at-tr (connected-is (3 + N) n i p) (complete (ex N) x))
+              (λ {N} {y} {e} → λ x → sound (ex N) (tr-at (connected-is (3 + N) n i p) x))
       (RejoinB.bounded-j p (λ N → Rows (lookup (ρ N) i)) (dbd D i) (dsettles D i) (λ {N} {b} {g} bi → reader-lead D a i bi {N} (inW (step here plain-last))))
     where
       ex : ∀ N → Exact (rejoin p (lookup (ρ N) i)) (Rejoin p (Rows (lookup (ρ N) i)))
-      ex N = rj (lookup (ρ N) i) p (listC-ok (3 + N) n (connected i) (uρ N) p)
-  tree-bounded m zero    (defer l)         ρ uρ D p a = SpinB.bounded p
+      ex N = rj (lookup (ρ N) i) p (subst (λ m → Σ _ λ x → m ≡ just x × Uncut x) (connected-is (3 + N) n i p) (listC-ok (3 + N) n (connected i) (uρ N) p))
+  tree-bounded m zero    (defer l)         ρ uρ D p a =
+    bounded-≃ (λ {N} x → at-tr (spin-is (3 + N) l p) (tr-at refl x)) (λ {N} x → as-spin {N = N} l p x) (SpinB.bounded p)
   tree-bounded m (suc n) (defer l)         ρ uρ D p a =
     bounded-≃ (λ {N} {y} {e} → defer-tr← n l uρ p {N} {y} {e}) (λ {N} {y} {e} → defer-tr→ n l uρ p {N} {y} {e})
       (MarkB.bounded (p ⊕ [ ix 0 ]) (Cut n (Later.force l) ρ (p ⊕ [ ix 1 ])) (bdM m n (Later.force l) ρ uρ (dbd D) (p ⊕ [ ix 1 ]))
@@ -704,10 +747,10 @@ mutual
   tree-ends m n       (cold c)          ρ uρ D p a = cold-ends n c ρ p
   tree-ends m n       empty             ρ uρ D p a = λ ()
   tree-ends m n       (of xs)           ρ uρ D p a = λ ()
-  tree-ends m n       (map f s)         ρ uρ D p a {N} bb x = tree-ends m n s ρ uρ D p a bb (map-end f (listC (3 + N) n s (ρ N) p) x)
-  tree-ends m n       (scan f z s)      ρ uρ D p a {N} bb x = tree-ends m n s ρ uρ D p a bb (scan-end (proj₁ (scan-of f z (listC-ok (3 + N) n s (uρ N) p)) x))
+  tree-ends m n       (map f s)         ρ uρ D p a {N} bb x = tree-ends m n s ρ uρ D p a bb (map-end f (listC (3 + N) n s (ρ N) p) (via (map-is (3 + N) n f s p) x))
+  tree-ends m n       (scan f z s)      ρ uρ D p a {N} bb x = tree-ends m n s ρ uρ D p a bb (scan-end (proj₁ (scan-of f z (listC-ok (3 + N) n s (uρ N) p)) (via (scan-is (3 + N) n f z s p) x)))
   tree-ends m n       (takeWhile i q s) ρ uρ D p a {N} bb x =
-    TakeE.ends i q (Cut n s ρ p) (bdM m n s ρ uρ (dbd D) p) (λ {M′} {b′} {g′} {e′} → tree-ends m n s ρ uρ D p a {M′} {b′} {g′} {e′}) bb (tr-take→ i q (listC (3 + N) n s (ρ N) p) x)
+    TakeE.ends i q (Cut n s ρ p) (bdM m n s ρ uρ (dbd D) p) (λ {M′} {b′} {g′} {e′} → tree-ends m n s ρ uρ D p a {M′} {b′} {g′} {e′}) bb (tr-take→ i q (listC (3 + N) n s (ρ N) p) (via (take-is (3 + N) n i q s p) x))
   tree-ends m n (flatMap (mergeᶠ nothing) f s) ρ uρ D p a =
     flat-ends m (dbd D) (λ {N} bb x →
     joinj-ends (Cut n s ρ p) (bdM m n s ρ uρ (dbd D) p) (λ v q → Cut n (f v) ρ q) (λ v q → bdM m n (f v) ρ uρ (dbd D) q) (λ _ _ → ⊤) (λ _ _ _ → ⊥)
@@ -746,10 +789,10 @@ mutual
       (λ {M′} {b′} {g′} {e′} → tree-ends m n b (bodyρ n s uρ p) (bodyU n s uρ p) (den-cons (listHot m n s uρ D p a)) (p ⊕ [ ix 0 ]) (admits-body m n s uρ D p a) {M′} {b′} {g′} {e′})
       (λ {M} {c} y → ≺-≼-≺ {p} {p ⊕ [ ix 0 ]} {c} (≺-ext p []) (after-ok (3 + M) n b (p ⊕ [ ix 0 ]) y))
       bb (conn-tr→ n s b uρ p x)
-  tree-ends m n       (connected i)     ρ uρ D p a {N} bb (_ , refl , rm) =
+  tree-ends m n       (connected i)     ρ uρ D p a {N} bb x =
     rejoin-ends p {h = λ M → Rows (lookup (ρ M) i)} (λ {M′} {b′} {g′} {e′} → dends D i {M′} {b′} {g′} {e′}) bb
-      (sound (rj (lookup (ρ N) i) p (listC-ok (3 + N) n (connected i) (uρ N) p)) rm)
-  tree-ends m zero    (defer l)         ρ uρ D p a = spin-ends p
+      (sound (rj (lookup (ρ N) i) p (subst (λ m → Σ _ λ x → m ≡ just x × Uncut x) (connected-is (3 + N) n i p) (listC-ok (3 + N) n (connected i) (uρ N) p))) (tr-at (connected-is (3 + N) n i p) x))
+  tree-ends m zero    (defer l)         ρ uρ D p a {N} bb x = spin-ends p bb (as-spin {N = N} l p x)
   tree-ends m (suc n) (defer l)         ρ uρ D p a {N} bb x =
     mark-ends (p ⊕ [ ix 0 ]) {c = Cut n (Later.force l) ρ (p ⊕ [ ix 1 ])} (λ {M′} {b′} {g′} {e′} → tree-ends m n (Later.force l) ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a) {M′} {b′} {g′} {e′}) bb
       (defer-tr→ n l uρ p x)
@@ -758,33 +801,36 @@ mutual
 -- end read by a blocker lane of a flatMap subscribed one label under
 -- the body, the child queued behind that blocker.  The child's lane,
 -- past the trigger's end, is admissible.
-admits-trig : ∀ {Γ} n {ρ : ℕ → All Tb.Listed Γ} (u : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) c (a : Admits D c)
-            → Admits (den-cons (listHot false n (empty {A = ⊤}) u D c a))
-                     (c ⊕ˡ (ix 1 ∷ last ∷ sub (c ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ []))
-admits-trig n u D c a =
-  ok-step (h ⊕ [ sub r ]) (ok-in (proj₁ ar) (join (inj₁ hh) here lt) (real-sub h rh (proj₁ (proj₁ ar)) (≺-trans {r} {h} {h ⊕ [ sub r ]} lt (≺-ext h [])))) ,
-  inside-by (den-cons hD) (λ i → inW (step (inW (join (dnest (den-cons hD) i hh) (inside-at (den-cons hD) (proj₂ ar) i) lt)) plain-ix))
-  where
-    hD = listHot false n (empty {A = ⊤}) u D c a
-    r h : Pos
-    r = c ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])
-    h = c ⊕ˡ (ix 1 ∷ last ∷ [])
+opaque
+  unfolding capprox
+  admits-trig : ∀ {Γ} n {ρ : ℕ → All Tb.Listed Γ} (u : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) c (a : Admits D c)
+              → Admits (den-cons (listHot false n (empty {A = ⊤}) u D c a))
+                       (c ⊕ˡ (ix 1 ∷ last ∷ sub (c ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ []))
+  admits-trig n u D c a =
+    ok-step (h ⊕ [ sub r ]) (ok-in (proj₁ ar) (join (inj₁ hh) here lt) (real-sub h rh (proj₁ (proj₁ ar)) (≺-trans {r} {h} {h ⊕ [ sub r ]} lt (≺-ext h [])))) ,
+    inside-by (den-cons hD) (λ i → inW (step (inW (join (dnest (den-cons hD) i hh) (inside-at (den-cons hD) (proj₂ ar) i) lt)) plain-ix))
+    where
+      hD : HotD D (λ N → hotOf (proj₁ (listC-ok (3 + N) n (empty {A = ⊤}) (u N) (c ⊕ [ ix 1 ]))))
+      hD = listHot false n (empty {A = ⊤}) u D c a
+      r h : Pos
+      r = c ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])
+      h = c ⊕ˡ (ix 1 ∷ last ∷ [])
 
-    ar : Admits (den-cons hD) r
-    ar = admits-ix (den-cons hD) 1 (admits-ix (den-cons hD) 0 (admits-step (den-cons hD) (admits-body false n (empty {A = ⊤}) u D c a)))
+      ar : Admits (den-cons hD) r
+      ar = admits-ix (den-cons hD) 1 (admits-ix (den-cons hD) 0 (admits-step (den-cons hD) (admits-body false n (empty {A = ⊤}) u D c a)))
 
-    rh : Real h
-    rh = real-snoc (c ⊕ [ ix 1 ]) plain-last (real-snoc c plain-ix (proj₁ (proj₁ a)))
+      rh : Real h
+      rh = real-snoc (c ⊕ [ ix 1 ]) plain-last (real-snoc c plain-ix (proj₁ (proj₁ a)))
 
-    lt : r ≺ h
-    lt = part-≺ c (ix 1 ∷ ix 0 ∷ ix 1 ∷ []) (last ∷ []) refl
+      lt : r ≺ h
+      lt = part-≺ c (ix 1 ∷ ix 0 ∷ ix 1 ∷ []) (last ∷ []) refl
 
-    -- The trigger's end.
-    row : hev hD 0 h end
-    row = (at-end , (h ∷ []) , λ { at-end _ _ → here refl }) , λ { (at-end , _) → ≼-refl {h} }
+      -- The trigger's end.
+      row : hev hD 0 h end
+      row = (at-end , (h ∷ []) , λ { at-end _ _ → here refl }) , λ { (at-end , _) → ≼-refl {h} }
 
-    hh : HotsAll (den-cons hD) h
-    hh = 0 , inj₁ (end , row)
+      hh : HotsAll (den-cons hD) h
+      hh = 0 , inj₁ (end , row)
 
 -- An elaborated connect's hot ends no lane, wherever its scope's hots end none.
 listHot-u : ∀ {Γ Δ X} n {ρι : Ren Γ Δ} (s : Obs Timeline Γ X) {ρ* : ℕ → All Tb.Listed Δ} (u : ∀ N → UncutEnv (ρ* N)) (D : DenOf ρ*) c a

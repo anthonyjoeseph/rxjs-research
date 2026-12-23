@@ -26,6 +26,44 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
+#### THE CONNECT UNDER A READER'S LANE
+
+A subscription lies `Below` a reader's; the connect sees each lane's
+reader neither above nor below it as another part's. Open: a connect row
+in the lane of a hot row it read (`c-hot-lane-*`); a body pair seen by
+what the connect is fair to, whose own `BdFair` asks more
+(`c-body-back`); the body's pairs below no lane of the source's hot.
+Settled by bodies, or a body pair in a lane its reader does not see.
+
+Members: `c-body-lane-free`, `c-body-back`, `c-hot-lane-fair`, `c-hot-lane-under`.
+
+#### A SUBSCRIPTION'S LANES
+
+Each operator that mints a subscription (a lane, a lane row's
+descendants) owes `fair-to` the lanes it lies under and their readers'
+fairness, and each pair it hands on owes `LaneFree` for the lanes it
+subscribes. Untried; the same relation as the group above, at every
+other operator. Settled by an invariant on `RestAt` (subscriptions under
+a reader's lane are the reader's) or by per-operator proofs.
+
+Members: `val-seat`, `q-seat`, `mg-o-free`, `jr-lane-fair`,
+`jr-row-fair`, `jr-lane-free`, `jg-row-fair`,
+`cc-own-sub-fair`,
+`cc-queued-sub-fair`, `cc-o-free`.
+
+#### THE HELD PAIR OVER ITS ROWS
+
+`BdFair`'s first clause now skips shown rows under the pair, and a
+joiner's pair over a lane's subscription owes the lane's rows' images,
+puts and shown subscriptions past it (`LUnder`, `MUnder`). Owed: a body
+row off the connect (a hot's row) imaged off it, at its instant alike;
+and the joiners' under-lane facts from the boundary that cut the pair.
+Settled by the connect's alignment (`Alike`'s `Lvl`) over a body row's
+home, and the lanes' `after` under the burst's hold.
+
+Members: `c-body-img-off`, `c-body-inst`, `cc-o-under`, `cc-l-under`, `cc-l-free`,
+`mg-o-under`.
+
 #### THE FLATMAP'S WATCH
 
 The scan watches each hot in scope until its `nothing`, sent past the
@@ -119,31 +157,21 @@ by bodies over the tree, or a placement that moves between agreeing cuts.
 Members: `root-real`, `root-real*`, `root-off`, `root-off*`,
 `root-φ-agree`, `root-late-agree`, `root-put-up`, `root-put-down`.
 
-#### THE SOURCE PAST ITS SUBSCRIPTION
-
-`Horizon.ConnB` keeps a source boundary before the connect as an echo,
-so it asks only that none lies inside the connect's own window and that
-a burst's held pin is past the subscription; the plain side's are bodies
-over the placement. Left: the elaborated side's. Untried. Settled by a proof over the
-tree, or a source boundary between the connect and its source's
-subscription.
-
-Members: `ct-src-out`, `ct-src-held`.
-
 #### THE CONNECT'S HANGS
 
-The connect's bounded is `Horizon.ConnB`'s and its pair `HorizonConn.ConnPair`'s,
-the elaborated over the annotated source. The body's pair cuts its source alike through
-`Rest.bcorr-env`. Riskiest: a pinned or late source row is placed at its
-image (`ct-src-img`), which the body's placements need; then the
-annotated source's pair and the cross-part leaves. Settled by bodies,
-or a late source row placed off its image.
+The connect's pair is `ConnPairX.PairX`: the body's pair cut through
+`Rest.bcorr-env` with its pins ordered (`ct-body-pins`), the annotated
+source's a `ConnPairX.SrcCorr` owed only on kept boundaries. Riskiest:
+the source's subscription's siblings fair to it (`ct-sib-fair`),
+which homes its partners alike;
+the annotation keeping its source's boundaries until the source
+ends (`ct-ann-keep`); then each part's images and
+placements off the other's boundaries. Settled by bodies, or a
+sibling pair the scope's rows order apart.
 
-Members: `ct-src-img`, `ct-src-hot`, `ct-src-bcorr`, `ct-φc-body`,
-`ct-φc-echo`, `ct-late-body`, `ct-late-echo`, `ct-put-split`, `ct-img`,
-`ct-put-row`, `ct-gap-sb`, `ct-gap-bs`, `ct-gap-sb*`, `ct-gap-bs*`, `ct-gap-src`, `ct-gap-src*`, `ct-held-src`, `ct-held-src*`,
-`ct-held-body`, `ct-held-body*`, `ct-body-src`, `ct-body-src-put`, `ct-home→`,
-`ct-home←`, `ct-end→`, `ct-end←`, `ct-rows-after`, `ct-rows-after*`.
+Members: `ct-sib-fair`, `ct-ann-keep`, `ct-src-put-off`,
+`ct-body-pins`, `ct-body-img-src`, `ct-echo-img-body`, `ct-src-put-body`,
+`ct-body-put-off`, `ct-body-src`, `ct-body-src-put`.
 
 #### THE HOT READER'S HANGS
 
@@ -276,12 +304,19 @@ Members: `rd-corr`, `rd-linked`, `rd-seen`, `rd-cuts-end`, `rd-end-src*`.
 
 #### THE CONNECT
 
-The connect's record is written: body rows along the body's map, source
-rows one label down at their annotated image. Untried: its field leaves,
-an old hot's reader cutting the new alike, rows and partners
-(`conn-old-cut`, `conn-old-bcorr`). Settled by bodies.
+The connect's order facts are its body's, or its source's one label
+down, a pair fair to the connect fair to both. Open: a body row
+seeing a source boundary pair (`c-body-src-fair`) and the source's
+first children (`echo-below`); the connect's own pair as a boundary
+pair — riskiest, an unshown row or a placement before it imaged
+before it (`c-skip-p`, `c-put-p`), which alignment gives only for
+shown rows — then its image off rows in scope (`c-img-up`); body and source
+images apart and ordered (`c-apart-bs`, `c-put-apart`, `c-put-past`);
+a source pin's elaborated pin (`c-pin-fair-src`). Settled by bodies.
 
-Members: `conn-old-cut`, `conn-old-bcorr`, `conn-order`, `ct-corr`, `ct-in-bk`, `ct-after-φ`.
+Members: `conn-old-cut`, `conn-old-bcorr`, `ct-corr`,
+`c-body-src-fair`, `c-skip-p`, `c-put-p`, `c-img-up`, `echo-below`, `c-apart-bs`, `c-put-apart`, `c-put-past`,
+`c-pin-fair-src`.
 
 #### THE ORDER FACTS
 
@@ -353,10 +388,3 @@ walk of one timeline. Settled by bodies.
 Members: `walk-under`, `walk-end`, `walk-before`, `walk-apart`,
 `walk-ren→`, `walk-ren←`, `walk-kind`, `walk-func`, `walk-flat`, `walk-alone`,
 `φ-mono`, `φ-inst`, `φ-home`, `φ-after`, `φ-back`.
-
-#### THE CUT ARITHMETIC
-
-Untried, order arithmetic: the body's subscription cuts the source's
-alike up the link.
-
-Members: `cut-body`.

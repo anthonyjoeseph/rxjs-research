@@ -9,13 +9,13 @@
 -- comes before the binder's end, and the scan passes it on.
 module simultaneous.FlatOwn where
 
-open import Data.List using (List; []; _∷_; [_])
+open import simultaneous.FlatCtx using (FlatCtx)
+open import Data.List using ([]; _∷_; [_])
 open import Data.List.Relation.Unary.All using (_∷_)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 import Data.List.Relation.Unary.Any as Any
-open import Data.Maybe using (Maybe; just)
-open import Data.Nat using (ℕ)
+open import Data.Maybe using (just)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -23,10 +23,9 @@ open import Data.Bool using (T)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; subst; cong)
 import Relation.Nullary as Nl
 
-open import Tree using (Obs; FlatOp)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_; _∙_; inside)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Ev; hot; enter; DenEnv; out; end; _≺_; _≼_)
+open import denotation.EmissionSet using (Ev; enter; out; end; _≺_; _≼_)
 open import denotation.Laws.Under using (under-c₀)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; W; W⁼; world-after; world-after⁼; Real; real-last; real-init; _⊑_; ⊑-inside; ⊑-cmp; ⊑-trans; ⊑-snoc; ⊑-snoc⁺;
   ⊑-refl; ⊑-≼; ok-step; ⊕-injˡ; ⊕-injʳ; ⊕-assoc; ⊕-identityʳ; inW; step; join; plain-ix; plain-last; plain-sub; step≢root; lead; l-root; l-in; l-hot;
@@ -34,7 +33,7 @@ open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; W; W
 open import denotation.Laws.Modulus using (≺→≼; ≺-≼-≺; ≼-≺-≺; ≼-trans; ≺-irrefl; ≺-trans; ≺-ext; ≼-split; ≼-or-≻)
 open import simultaneous.SObs using (lone; module Elaborate; outerB; laneB)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
-open import simultaneous.Routed using (Held; Early; Placed; ExI; Ex; exI-ext; exI-root; nameOf; nm; Sync; c-value)
+open import simultaneous.Routed using (Held; ExI; Ex; exI-ext; exI-root; nameOf; nm; Sync; c-value)
 open import simultaneous.AnnHolds using (unflat; between; flat-past)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.Horizon using (past-sub)
@@ -62,7 +61,6 @@ open import simultaneous.LaneTot using (module LaneTot)
 open import simultaneous.LaneEpoch using (module Lanes)
 open import simultaneous.BeginRead using (module BeginRead)
 open import simultaneous.HeldConnect using (rootOf-ext)
-open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.WorldInst using (w-map)
 open import denotation.Laws.HotBelow using (w-down)
 open import simultaneous.ReaderMoves using (sub≢last; sub≢ix; reader-moves)
@@ -70,7 +68,7 @@ open import simultaneous.WorldInst using (from; from-case)
 open import simultaneous.LaneHelp using (timer-later)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import denotation.Laws.Worlds using (inside-⊑)
-open import simultaneous.HeldBase using (EnvHeld; Fresh; module OffAt; Ann; BEx; Leaves; lv-out; binder; module Binds; binders)
+open import simultaneous.HeldBase using (EnvHeld; module OffAt; Ann; BEx; Leaves; lv-out; binder; module Binds; binders)
 open import simultaneous.HeldFirst using (FirstBegun; IH; Own; Begins; End; end-hot; end-bh; Before; before-past; shown-ext; LateRow; Through; ann-hot)
 open import Data.Bool.Properties using (T?)
 open import denotation.Position using (_<ᵖ_)
@@ -92,46 +90,32 @@ open import simultaneous.LaneFirst using (module LaneFirst)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; react; combined; opening) renaming (past to routes-past)
 
-module OwnComb (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
-                (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)
-                (hf : ∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
-                (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s)
-                (p : Pos) (ok : Ok (Hots env) p) (fr : Fresh eh p) (ep : Early p)
-                (H₁ : Held (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]))
-                           ((FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]) ∷ p ∷ cs)) (T₁ : FirstBegun eh (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ])) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]))
-                (TO : Own eh (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ])) p)
-                (tp : Placed (Fresh eh) (FlatHots.σ₁ m ρ op f s env p))
-                (L₁ : Lawful (FlatHots.σ₁ m ρ op f s env p)) (L₂ : Lawful (FlatHots.σ₂ m ρ op f s env p))
-                (L₃ : Lawful (FlatHots.σ₃ m ρ op f s env p))
-                (ok₁ : Ok (Hots (hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p)) (FlatHots.p₀ m ρ op f s env p))
-                (ok₂ : Ok (Hots (hot (FlatHots.σ₂ m ρ op f s env p) ∷ hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p))
-                          (FlatHots.p₀₀ m ρ op f s env p))
-                (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p))
-                (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
-  open FlatHots m ρ op f s env p
+module OwnComb (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s; trig; Γ))
+               (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s) (T₁ : FirstBegun eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ])) (TO : Own eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) p) where
+  open FlatCtx Φ using (A; B; op; f; env; cs; ok; fr; H₁; tp; L₃; M; P; p₀₀; real; σ₁; σ₃)
   open Binds eh using (BR; BH; bh-env)
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
+  open CombSrc Φ
     using (met-before; late; g₃; I-M; I₁; I₃; ok₀′; mq′; toM; m-rows; under; done; b-lane; b-close; outer-shown; lane-shown; module OS; module LS; module CD; close-sent; close-marks; σ₁-after; end-free; named; done-before-end; outer-held-at; outer-before-done; σ₁-run; outer-sent)
-  open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (RO; module RV; fL; σ₃-lane; sub-at; ro-sub; J≺ro; shown-at; ro-row; ro-at; done-ends; LaneMark; DoneMark; act; OpenMark; lane-mark) renaming (Own to LOwn)
-  open LaneRoutes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (σ₃-before; σ-join; lane-end-at; LaneEmit)
-  open LastEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (ro-under; lane-before-end; odx; y-mark; Last; done-x)
-  open CombEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
+  open CombLanes Φ using (RO; module RV; fL; σ₃-lane; sub-at; ro-sub; J≺ro; shown-at; ro-row; ro-at; done-ends; LaneMark; DoneMark; act; OpenMark; lane-mark) renaming (Own to LOwn)
+  open LaneRoutes Φ using (σ₃-before; σ-join; lane-end-at; LaneEmit)
+  open LastEnd Φ using (ro-under; lane-before-end; odx; y-mark; Last; done-x)
+  open CombEnd Φ
     using (Idle; OuterRan; module OuterRan; outer-ran; end-idle-by; od-one; ⊑-name; ⊑-inst; last-done; last-held)
-  open LiveEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (last-of; t-done)
-  open LaneHold m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lanes-floor-at)
-  open LaneTot m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lanes-of; room-tot-at; room-opened; ro-inj)
+  open LiveEnd Φ using (last-of; t-done)
+  open LaneHold Φ using (lanes-floor-at)
+  open LaneTot Φ using (lanes-of; room-tot-at; room-opened; ro-inj)
   open Lanes {B} op LOwn (LaneMark laneStart) DoneMark act LaneEmit using (oc-total)
-  open CombFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lane-own-shuts; lane-own-done; lane-done-kept; LaneOwn; sub-past; module CH)
-  open CombBegun m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
+  open CombFirst Φ using (lane-own-shuts; lane-own-done; lane-done-kept; LaneOwn; sub-past; module CH)
+  open CombBegun Φ T₁
     using (begin-src; off-σ₁; mono-o; mono-l; tg-inj; begun-out)
-  open LaneDead m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (bh-lh; lane-ok; lane-reads; kept-past; begun-at; outer-cut; LRow; l-shuts; l-end)
-  open BeginRead m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (sub-late; outer-echo; lane-echo; cl-lane; begin-under; under-fits; quiet-own; kq; sq; no-fit)
-  open KeptComb m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (St; Kept; kept-run; own-spent; yO)
+  open LaneDead Φ T₁ using (bh-lh; lane-ok; lane-reads; kept-past; begun-at; outer-cut; LRow; l-shuts; l-end)
+  open BeginRead Φ hs T₁ using (sub-late; outer-echo; lane-echo; cl-lane; begin-under; under-fits; quiet-own; kq; sq; no-fit)
+  open KeptComb Φ using (St; Kept; kept-run; own-spent; yO)
 
-  open OwnKeep m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ TO tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
-  open CombHold m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ TO tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Holding; late-hold; held-keep; jt-before)
-  open CombTrack m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Tt; IAn; Tr)
-  open LaneFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (begin-shown)
+  open OwnKeep Φ hs T₁ TO
+  open CombHold Φ hs T₁ TO using (Holding; late-hold; held-keep; jt-before)
+  open CombTrack Φ using (Tt; IAn; Tr)
+  open LaneFirst Φ using (begin-shown)
 
   -- A JOIN AT OR PAST A BINDER'S END `h`: a hot row `u` at or past the end,
   -- joined to the flatMap's world, under which the trigger owns what it

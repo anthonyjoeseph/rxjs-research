@@ -64,7 +64,7 @@ open import denotation.Up using (up; up-⊕)
 open import simultaneous.TableEnv using (Ren; wk; got-ok; pin-ok; after-ok; Tab; Tab*; _⊕ˡ_; Linked; LinkedOn; HotsLive; linked-l; linked-r; linked-r*;
   Aligned; AlignedAt; at-only; aligned-⊕; aligned-r*; RestAt; Out; out; SameBd; EnvR; maps; lw; lw*; unended; den;
   den-ex; dbd; env-wk; Holds; Admits; admits-step; admits-ix; admits-row; den-cons; HotD;
-  DenOf; tab-func; tab-flat; tab-at)
+  DenOf; tab-func; tab-flat; tab-at; SeatedAt)
 
 open import simultaneous.ElabUndone using (elab-undone)
 open import simultaneous.LaneEndSched using (laneXt; laneL; laneX; readerR; tr-in; module Share)
@@ -510,7 +510,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   LanesCoh Ls = ∀ a t₁ t₂ t₃ t₄ u h₄ h₃ h₂ (h₁ h₁′ : HotD (den-cons h₂) t₁) q q* (ad ad′ : Admits (lw env) q)
                   (ad* : Admits (den-cons h₁) q*)
                   (ad*′ : Admits (den-cons h₁′) q*)
-                  {Sp Sp′} (al : Aligned (maps env) ρ Sp q q*) (al′ : Aligned (maps env) ρ Sp′ q q*) (lk : LinkedOn (maps env) Sp q q*) (lk′ : LinkedOn (maps env) Sp′ q q*) N y
+                  {Sp Sp′} (al : Aligned (maps env) ρ Sp q q*) (al′ : Aligned (maps env) ρ Sp′ q q*) (lk : LinkedOn (maps env) ρ Sp q q*) (lk′ : LinkedOn (maps env) ρ Sp′ q q*) N y
               → Same (Out.rel (Ls a t₁ t₂ t₃ t₄ u h₄ h₃ h₂ h₁ q q* ad ad* al lk)) (Out.rel (Ls a t₁ t₂ t₃ t₄ u h₄ h₃ h₂ h₁′ q q* ad′ ad*′ al′ lk′)) N y
 
   -- The plain flatMap's tables.
@@ -669,7 +669,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
   -- The lanes' flatMap related to the plain flatMap.
   Core : FlatOp → Set₁
-  Core op = ∀ {Sp} → Src Sp → (Ls : Lanes) → LanesCoh Ls → Aligned (maps env) ρ Sp p p* → LinkedOn (maps env) Sp p p*
+  Core op = ∀ {Sp} → Src Sp → (Ls : Lanes) → LanesCoh Ls → Aligned (maps env) ρ Sp p p* → LinkedOn (maps env) ρ Sp p p*
           → Rel Sp (Pd op) (λ N → listC (3 + N) n (core op) (ρ*c N) c₁) p c₁
 
   ----------------------------------------------------------------------
@@ -748,6 +748,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- A value the shared hot keeps past the lanes' flatMap's subscription
     -- is listed by `each` one lane down.
     opaque
+      unfolding listC
       each-at : ∀ {N k x′ a} → (k , out x′) ∈ rows (sh-tab N) → c₁ ≺ k → valuesOf x′ ≡ a ∷ []
               → TR (Tab n eachS ρ*c c₁ N) (k ⊕ˡ (sub c₁ ∷ ix 1 ∷ ix 0 ∷ [])) (out a)
       each-at {N} {k} {x′} {a} r ck rd =
@@ -844,7 +845,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         ok  : ⦃ _ : OkAt Sp N ⦄ → OkAt Sl N
         alL : Aligned (maps env) ρ Sl (seat ⊕ [ ix 1 ]) (laneL stE)
         alX : Aligned (maps env) ρ Sl (seat ⊕ [ ix 1 ]) (laneX stE)
-        lkX : LinkedOn (maps env) Sl (seat ⊕ [ ix 1 ]) (laneX stE)
+        lkX : LinkedOn (maps env) ρ Sl (seat ⊕ [ ix 1 ]) (laneX stE)
         adm : Admits (lw env) (seat ⊕ [ ix 1 ])
         adm* : Admits Dc stE
         lane : Out n (f a) ρ uρ ρι⁴ (λ N′ → trig stE N′ ∷ ρ*c N′) (utrig stE) (maps env) Sl (lw env) (laneDen stE adm*) (seat ⊕ [ ix 1 ]) (laneX stE)
@@ -922,18 +923,23 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     valAlL : ∀ N q → Aligned (maps env) ρ (OkL N q) (q ⊕ [ ix 1 ]) (laneL (st* N q))
     valAlL N q i M ⦃ okAt (ok , (_ , x) , eq) ⦄ =
       subst (λ w → AlignedAt (maps env) ρ M (q ⊕ [ ix 1 ]) (laneL w)) (trans (sym (st*-val ⦃ ok ⦄ x)) eq)
-        (λ j → aligned-r* {Ψ = maps env} {ρ = ρ} (aligned-⊕ {Ψ = maps env} {ρ = ρ} (at-only {Ψ = maps env} {ρ = ρ} (RestAt.cuts (Out.rest Os) M ⦃ ok ⦄ x tt)) (ix 1) (sub c₁))
+        (λ j → aligned-r* {Ψ = maps env} {ρ = ρ} (aligned-⊕ {Ψ = maps env} {ρ = ρ} (at-only {Ψ = maps env} {ρ = ρ} (RestAt.cuts (Out.rest Os) M ⦃ ok ⦄ x tt)) (ix 1) (sub c₁) (λ ()))
            (ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ []) j M ⦃ okAt refl ⦄) i
 
     valAlX : ∀ N q → Aligned (maps env) ρ (OkL N q) (q ⊕ [ ix 1 ]) (laneX (st* N q))
     valAlX N q = aligned-r* {Ψ = maps env} {ρ = ρ} (valAlL N q) (laneXt (st* N q))
 
-    valLkX : ∀ N q → LinkedOn (maps env) (OkL N q) (q ⊕ [ ix 1 ]) (laneX (st* N q))
-    valLkX N q M ⦃ okAt (ok , (_ , x) , eq) ⦄ =
+    -- A LANE SEATED: each reader of a lane its row lies under seen from
+    -- the lane's pair as another part's, a value's lane and a queued one.
+    postulate
+      val-seat : ∀ N q M ⦃ _ : OkAt (OkL N q) M ⦄ → SeatedAt (maps env) ρ M (q ⊕ [ ix 1 ]) (laneX (st* N q))
+
+    valLkX : ∀ N q → LinkedOn (maps env) ρ (OkL N q) (q ⊕ [ ix 1 ]) (laneX (st* N q))
+    valLkX N q M ⦃ okAt (ok , (a′ , x) , eq) ⦄ =
       subst (λ w → Linked (q ⊕ [ ix 1 ]) (laneX w)) (trans (sym (st*-val ⦃ ok ⦄ x)) eq)
         (linked-r* (linked-r (linked-l (RestAt.linked (Out.rest Os) M ⦃ ok ⦄ x tt (nl-ev (Rel.corr (Out.rel Os) M ⦃ ok ⦄) x (λ ()))) (ix 1)) (sub c₁))
            (ix 1 ∷ ix 0 ∷ ix 1 ∷ laneXs (val* M q ⊕ [ ix 1 ])))
-      , lv M ⦃ ok ⦄
+      , lv M ⦃ ok ⦄ , val-seat N q M ⦃ okAt (ok , (a′ , x) , eq) ⦄
 
     -- A value's lane, subscribed under its row.
     valRec : ∀ N → ValAt N → LaneRec N
@@ -969,19 +975,22 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     qAlL R c i M ⦃ okAt (ok , cx , eq) ⦄ =
       subst (λ w → AlignedAt (maps env) ρ M (c ⊕ [ ix 1 ]) (laneL w)) (trans (sym (qSt-end R M ⦃ ok ⦄ cx)) eq)
         (λ j → aligned-r* {Ψ = maps env} {ρ = ρ} (aligned-⊕ {Ψ = maps env} {ρ = ρ} (at-only {Ψ = maps env} {ρ = ρ} (RestAt.cuts (Out.rest (LaneRec.lane R)) M ⦃ ok ⦄ cx tt))
-             (ix 1) (sub (readerR (LaneRec.stE R))))
+             (ix 1) (sub (readerR (LaneRec.stE R))) (λ ()))
            (ix 1 ∷ ix 0 ∷ last ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ []) j M ⦃ okAt refl ⦄) i
 
     qAlX : ∀ {N} (R : LaneRec N) c → Aligned (maps env) ρ (OkQ R c) (c ⊕ [ ix 1 ]) (laneX (qSt R c))
     qAlX R c = aligned-r* {Ψ = maps env} {ρ = ρ} (qAlL R c) (laneXt (qSt R c))
 
-    qLkX : ∀ {N} (R : LaneRec N) c → LinkedOn (maps env) (OkQ R c) (c ⊕ [ ix 1 ]) (laneX (qSt R c))
+    postulate
+      q-seat : ∀ {N} (R : LaneRec N) c M ⦃ _ : OkAt (OkQ R c) M ⦄ → SeatedAt (maps env) ρ M (c ⊕ [ ix 1 ]) (laneX (qSt R c))
+
+    qLkX : ∀ {N} (R : LaneRec N) c → LinkedOn (maps env) ρ (OkQ R c) (c ⊕ [ ix 1 ]) (laneX (qSt R c))
     qLkX R c M ⦃ okAt (ok , cx , eq) ⦄ =
       subst (λ w → Linked (c ⊕ [ ix 1 ]) (laneX w)) (trans (sym (qSt-end R M ⦃ ok ⦄ cx)) eq)
         (linked-r* (linked-r (linked-l (RestAt.linked (Out.rest (LaneRec.lane R)) M ⦃ ok ⦄ cx tt (nl-ev (Rel.corr (Out.rel (LaneRec.lane R)) M ⦃ ok ⦄) cx (λ ()))) (ix 1))
                      (sub (readerR (LaneRec.stE R))))
            (ix 1 ∷ ix 0 ∷ last ∷ ix 1 ∷ laneXs (endImageAt R M c ⊕ [ ix 1 ])))
-      , proj₂ (LaneRec.lkX R M ⦃ ok ⦄)
+      , proj₁ (proj₂ (LaneRec.lkX R M ⦃ ok ⦄)) , q-seat R c M ⦃ okAt (ok , cx , eq) ⦄
 
     -- A value's lane, queued under the end of the lane it waited on.
     queuedRec : ∀ N (R : LaneRec N) {c} → TR (LaneRec.tab R) c end → A → LaneRec N

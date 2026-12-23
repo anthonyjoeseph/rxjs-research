@@ -7,6 +7,7 @@
 -- `flat-current` is the case of a wait at the source's next row.
 module simultaneous.WaitIdle where
 
+open import simultaneous.FlatCtx using (FlatCtx)
 open import Data.List using (List; []; _∷_; _++_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
@@ -28,19 +29,20 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym
 open import Relation.Nullary using (¬_)
 open import Relation.Nullary.Decidable using (decidable-stable; _⊎-dec_)
 
-open import Tree using (Obs; FlatOp; mergeᶠ)
+open import Tree using (mergeᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_; _∙_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; hot; enter; DenEnv; Ev; out; end; skip; pin; Few; _≼_; _≺_; module Op; module TakeWhile; Truncate)
+open import denotation.EmissionSet using (EmissionSet; enter; Ev; out; end; skip; pin; Few; _≼_; _≺_; module Op; module TakeWhile;
+  Truncate)
 open import denotation.Read using (After; Visible; cursor; Run; _∷_)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; ⊑-≼; _⊑_; ⊕-cancelˡ; ⊕-identityʳ)
+open import denotation.Laws.Worlds using (InvAt; ⊑-≼; _⊑_; ⊕-cancelˡ; ⊕-identityʳ)
 open import denotation.Laws.Modulus using (≼-or-≻; ≺-irrefl; ≼-≺-≺; ≺-≼-≺; ≺→≼; ≼-split; ≺-trans; entered-few; few-ind)
 open import denotation.Laws.Shows using (few-down)
 open import denotation.Laws.Lift using (few-lift)
 open import simultaneous.SObs using (lone; module Elaborate; Flat; closeB; laneB)
 open import simultaneous.InstEmit using (instEmit; mark; outerDone)
 open import simultaneous.Relations using (Met)
-open import simultaneous.Routed using (Held; Early; Placed; nameOf; nm; cnt)
+open import simultaneous.Routed using (nameOf; nm; cnt)
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.Horizon using (sub-between)
@@ -49,9 +51,6 @@ open import simultaneous.FlatSim using (NoCB; tot)
 open import simultaneous.Layers using (run-tail; run-after; run-has; cursor-in; cursor-++) renaming (run-row to run-row∈)
 open import simultaneous.HeldLim using (run-below)
 open import simultaneous.Project using (run-prefix)
-open import simultaneous.HeldBase using (EnvHeld; Fresh)
-open import simultaneous.HeldFirst using (IH)
-open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.HeldSrc using (module CombSrc; between-inst)
 open import simultaneous.CombSent using (src-op)
 open import simultaneous.FlatLanes using (bproj-end)
@@ -109,26 +108,13 @@ tail-past {w = w} rx′ r (inj₂ (k₀ , e₀ , tl′ , refl , wk₀)) {k} (the
 under-name : ∀ {u w} → u ⊑ w → nameOf u ≡ nameOf w
 under-name {u} (zs , eq) = sym (cong nm (trans (cong rootOf eq) (rootOf-ext u zs)))
 
-module CombWait (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
-               (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)
-               (hf : ∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
-               (p : Pos) (ok : Ok (Hots env) p) (fr : Fresh eh p) (ep : Early p)
-               (H₁ : Held (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]))
-                          ((FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]) ∷ p ∷ cs))
-               (tp : Placed (Fresh eh) (FlatHots.σ₁ m ρ op f s env p))
-               (L₁ : Lawful (FlatHots.σ₁ m ρ op f s env p)) (L₂ : Lawful (FlatHots.σ₂ m ρ op f s env p))
-               (L₃ : Lawful (FlatHots.σ₃ m ρ op f s env p))
-               (ok₁ : Ok (Hots (hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p)) (FlatHots.p₀ m ρ op f s env p))
-               (ok₂ : Ok (Hots (hot (FlatHots.σ₂ m ρ op f s env p) ∷ hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p))
-                         (FlatHots.p₀₀ m ρ op f s env p))
-               (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p))
-               (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
-  open FlatHots m ρ op f s env p
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (m-rows; I-M; module FM2; module FM4; module FB3; module OS; module CS; module LS; I-fed; toM; mq′; outer-count; outer-idle; few-σ₁; close-done; sh-σ₁; sh-σ₃; shM4; shB3; shM2; shTW)
-  open CombReal m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (no-cb; sum-current; done-met-at; src-ends-at; not-after; held-at; parked-at)
-  open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (OpenMark; ro-at; Upto)
-  open LaneWait m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Caught; lane-idle; lane-end-shut)
-  open CombBurst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Few₃; few-shown)
+module CombWait (Φ : FlatCtx) where
+  open FlatCtx Φ using (m; B; op; ok; M; P; R; c; env′; g; tk; σ₁; σ₃)
+  open CombSrc Φ using (m-rows; I-M; module FM2; module FM4; module FB3; module OS; module CS; module LS; I-fed; toM; mq′; outer-count; outer-idle; few-σ₁; close-done; sh-σ₁; sh-σ₃; shM4; shB3; shM2; shTW)
+  open CombReal Φ using (no-cb; sum-current; done-met-at; src-ends-at; not-after; held-at; parked-at)
+  open CombLanes Φ using (OpenMark; ro-at; Upto)
+  open LaneWait Φ using (Caught; lane-idle; lane-end-shut)
+  open CombBurst Φ using (Few₃; few-shown)
 
   St : List (Pos × Ev (Maybe (Input B))) → Flat Pos
   St rx = proj₁ (past op init rx)

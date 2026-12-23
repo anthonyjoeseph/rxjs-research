@@ -90,14 +90,16 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                     (ad : Admits (lw E) q) (ad′ : Admits (lw E′) q)
                     (ad* : Admits (den-cons h₁) q*)
                     (ad*′ : Admits (den-cons h₁′) q*)
-                    {Sp Sp′} (al : Aligned (maps E) ρ Sp q q*) (al′ : Aligned (maps E′) ρ Sp′ q q*) (lk : LinkedOn (maps E) Sp q q*) (lk′ : LinkedOn (maps E′) Sp′ q q*) N y
+                    {Sp Sp′} (al : Aligned (maps E) ρ Sp q q*) (al′ : Aligned (maps E′) ρ Sp′ q q*) (lk : LinkedOn (maps E) ρ Sp q q*) (lk′ : LinkedOn (maps E′) ρ Sp′ q q*) N y
                 → Same (Out.rel (Ls b t₁ t₂ t₃ t₄ u h₄ h₃ h₂ h₁ q q* ad ad* al lk)) (Out.rel (Ls′ b t₁ t₂ t₃ t₄ u h₄′ h₃′ h₂′ h₁′ q q* ad′ ad*′ al′ lk′)) N y
 
   module On {Sp Sp′} (Os : X.Src Sp) (Os′ : X′.Src Sp′) (Ls : X.Lanes) (Ls′ : X′.Lanes) (Lc : X.LanesCoh Ls) (Lc′ : X′.LanesCoh Ls′)
            (os≡ : ∀ N y → Same (Out.rel Os) (Out.rel Os′) N y) (ls≡ : LanesX Ls Ls′)
-           (lk : LinkedOn (maps E) Sp p p*) (lk′ : LinkedOn (maps E′) Sp′ p p*) where
-    module P  = X.Parts Os Ls Lc (lv-of {Ψ = maps E} {y = p} {y* = p*} lk)
-    module P′ = X′.Parts Os′ Ls′ Lc′ (lv-of {Ψ = maps E′} {y = p} {y* = p*} lk′)
+           (lk : LinkedOn (maps E) ρ Sp p p*) (lk′ : LinkedOn (maps E′) ρ Sp′ p p*) where
+    module P  = Flat.Parts n f s ρ uρ ρι ρ* uρ* E  p p* a  a*
+      Os Ls Lc (lv-of {Ψ = maps E} {y = p} {y* = p*} lk)
+    module P′ = Flat.Parts n f s ρ uρ ρι ρ* uρ* E′ p p* a′ a*′
+      Os′ Ls′ Lc′ (lv-of {Ψ = maps E′} {y = p} {y* = p*} lk′)
 
     -- TWO ENVIRONMENTS' RECORDS OF ONE LANE: one value, one pair of
     -- subscriptions, one map, late alike.
@@ -125,7 +127,7 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     lane-x : ∀ {b q st st′} → st ≡ st′ → (ad* : Admits X.Dc st) (ad*′ : Admits X′.Dc st′)
            → (ad : Admits (lw E) q) (ad′ : Admits (lw E′) q)
            → ∀ {Sl Sl′} (al : Aligned (maps E) ρ Sl q (laneX st)) (al′ : Aligned (maps E′) ρ Sl′ q (laneX st′))
-           → (lk : LinkedOn (maps E) Sl q (laneX st)) (lk′ : LinkedOn (maps E′) Sl′ q (laneX st′)) → ∀ N y
+           → (lk : LinkedOn (maps E) ρ Sl q (laneX st)) (lk′ : LinkedOn (maps E′) ρ Sl′ q (laneX st′)) → ∀ N y
            → Same (Out.rel (Ls b (P.trig st) X.cl-tab X.sh-tab X.tt-tab (P.utrig st) X.ttD X.shD X.clD (P.trigD st ad*)
                                 q (laneX st) ad (P.laneAdm st ad*) al lk))
                   (Out.rel (Ls′ b (P′.trig st′) X′.cl-tab X′.sh-tab X′.tt-tab (P′.utrig st′) X′.ttD X′.shD X′.clD (P′.trigD st′ ad*′)
@@ -324,7 +326,7 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- live where each source's are.
   joiners-coh : ∀ {Sp Sp′} (Os : X.Src Sp) (Os′ : X′.Src Sp′) (Ls : X.Lanes) (Ls′ : X′.Lanes) (Lc : X.LanesCoh Ls) (Lc′ : X′.LanesCoh Ls′)
               → (∀ N y → Same (Out.rel Os) (Out.rel Os′) N y) → LanesX Ls Ls′
-              → ∀ op (al : Aligned (maps E) ρ Sp p p*) (al′ : Aligned (maps E′) ρ Sp′ p p*) (lk : LinkedOn (maps E) Sp p p*) (lk′ : LinkedOn (maps E′) Sp′ p p*) N y
+              → ∀ op (al : Aligned (maps E) ρ Sp p p*) (al′ : Aligned (maps E′) ρ Sp′ p p*) (lk : LinkedOn (maps E) ρ Sp p p*) (lk′ : LinkedOn (maps E′) ρ Sp′ p p*) N y
               → Same (Joiners.flat-core n f s ρ uρ ρι ρ* uρ* E  p p* a  a*  op Os  Ls  Lc  al  lk)
                      (Joiners.flat-core n f s ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ op Os′ Ls′ Lc′ al′ lk′) N y
   joiners-coh Os Os′ Ls Ls′ Lc Lc′ os≡ ls≡ op al al′ lk lk′ = On.joiners-coh′ Os Os′ Ls Ls′ Lc Lc′ os≡ ls≡ lk lk′ op al al′

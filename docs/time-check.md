@@ -4,12 +4,14 @@ Most Agda traps stop the build. The cost traps do not: a definition that takes
 three minutes typechecks, and the only symptom is a slower gate for every PR
 after it. `time-check` turns that into a failure naming the definition.
 
-## The three commands
+## The commands
 
 ```
 make time-check           the profile in TIME_LOG within budget, then time-lets   ← in the gate, after agda
 make time-lets            no pattern `let` in a runtime module                    ← in the cheap block
 make time-selftest        the checker still fires, both ways                       ← in the cheap block
+make clock-selftest       the module limit still stops a run and names the module     ← in the cheap block
+make conv-report          comparisons settled by unfolding, per module             ← printed by the gate, never fails it
 ```
 
 Against a log of your own (a session does not run the gate):
@@ -38,6 +40,37 @@ it: see `docs/agda-traps.md`, "Cost".
 
 **Every definition is held to the budget; there is no list of slow ones.** The
 repair for a definition over budget is the trap's (`docs/agda-traps.md`, "Cost").
+
+## The module limit
+
+Much of a module's time is charged to no definition: the copies its module
+applications make, reachability, writing the interface. The budget above cannot
+see it, nor a definition that never ends, whose profile is never printed.
+
+So every Agda call in the Makefile runs under `scripts/agda-clock.py`. It prints
+each module's own time, its imports' left out (`module-clock  94.1s  M`), and
+**stops the run at a module over `MODULE_LIMIT_S`**, naming it. A module never
+legitimately needs longer; do not wait on one and do not raise the limit to pass.
+
+To find the line, check prefixes of the file: cut before a definition at the
+module's own level, and halve. The usual causes, with their repairs, are in
+`docs/agda-traps.md`, "Cost": a tower copied, a member called with its module's
+arguments under a stated type, a Σ-type compared by contents, a `with` under a
+long telescope.
+
+## The unfolding count — `conv-report`
+
+The gate also passes `--profile=conversion`, which prints, per module, how many
+comparisons Agda settled by unfolding. A count does not depend on the machine, so
+two logs can be compared where two times cannot:
+
+```
+make bg T=check F=<file> AGDA_PROFILE="--profile=definitions --profile=conversion"
+make conv-report TIME_LOG=<after> BASE=<before>
+```
+
+It names a module, not a definition, and a large module has a large count, so it
+is a diagnosis and not a budget. Only modules present in both logs are compared.
 
 ## The runtime half — `time-lets`
 

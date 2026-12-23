@@ -4,6 +4,7 @@
 -- still counts a route of the end's instant (`end-tot`).
 module simultaneous.HeldEnd where
 
+open import simultaneous.FlatCtx using (FlatCtx)
 open import Data.Bool using (Bool; true; false; _∧_; T)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; _++_; [_])
@@ -25,13 +26,11 @@ open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; subst)
 
-open import Tree using (Obs; FlatOp)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_; _∙_)
+open import denotation.Position using (Pos; root; _≟ᵖ_; sub; _⊕_; _∙_)
 open import denotation.Events using (Timeline; fresh; inside-++; inside-self)
-open import denotation.EmissionSet using (hot; enter; DenEnv; Ev; out; end; skip; pin; _≼_; _≺_)
+open import denotation.EmissionSet using (Ev; out; end; skip; pin; _≼_; _≺_)
 open import denotation.Read using (After; cursor; Run; Visible) renaming (_∷_ to _∷ᴿ_; [] to []ᴿ)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; _⊑_; ⊑-trans; ⊑-≼; ⊑-snoc; ⊑-cmp; ⊑-inside; inside-⊑;
-  ⊕-assoc)
+open import denotation.Laws.Worlds using (InvAt; _⊑_; ⊑-trans; ⊑-≼; ⊑-snoc; ⊑-cmp; ⊑-inside; inside-⊑; ⊕-assoc)
 open import denotation.Laws.Modulus using (≺-irrefl; ≼-split; ≺-≼-≺; ≼-≺-≺; ≺-ext; ≺-trans; ≺-absurd; ≺→≼)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import simultaneous.SObs using (lone; module Elaborate; Flat; outerB; laneB; closeB; isZero)
@@ -39,13 +38,13 @@ open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; ove
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Shut using (r₀)
-open import simultaneous.Routed using (Held; Early; Ex; Sync; Valued; opos; nameOf; nm; c-end; Placed; cnt)
+open import simultaneous.Routed using (Held; Early; Ex; Sync; Valued; opos; nameOf; nm; c-end; cnt)
 open import simultaneous.Readings using (instantOf; rootOf)
 open import simultaneous.Instants using (btw)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.Horizon using (sub-between)
 open import simultaneous.HeldConnect using (rootOf-ext)
-open import simultaneous.HeldComb using (ev; outRows; init; from; past; inv-past; exact-past; inv-at)
+open import simultaneous.HeldComb using (outRows; init; from; past; inv-past; exact-past; inv-at)
 open import simultaneous.FlatSim using (tot)
 open import simultaneous.FlatLanes using (end-last; bproj-end; BProj)
 open import simultaneous.Layers using (run-tail; run-after; run-++; cursor-in) renaming (run-row to run-row∈)
@@ -55,9 +54,6 @@ open import simultaneous.HeldKeep using (Keeps; Along; OverIn; Names; names-of; 
 open import simultaneous.ScanCalm using (Up; Calm; c-none; c-track; c-value; c-begin; c-stop; c-mark; done-up; past-up)
 open import simultaneous.CombSent using (close-sub)
 open import simultaneous.DenRows using (hot-out)
-open import simultaneous.HeldBase using (EnvHeld; Fresh)
-open import simultaneous.HeldFirst using (IH)
-open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.HeldReal using (module CombReal)
 open import simultaneous.HeldLast using (module LastEnd)
@@ -69,29 +65,16 @@ open import simultaneous.ScanCount using (past-active)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; opening; Input; Out; react; ended)
 
-module CombEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
-               (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)
-               (hf : ∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
-               (p : Pos) (ok : Ok (Hots env) p) (fr : Fresh eh p) (ep : Early p)
-               (H₁ : Held (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]))
-                          ((FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]) ∷ p ∷ cs))
-               (tp : Placed (Fresh eh) (FlatHots.σ₁ m ρ op f s env p))
-               (L₁ : Lawful (FlatHots.σ₁ m ρ op f s env p)) (L₂ : Lawful (FlatHots.σ₂ m ρ op f s env p))
-               (L₃ : Lawful (FlatHots.σ₃ m ρ op f s env p))
-               (ok₁ : Ok (Hots (hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p)) (FlatHots.p₀ m ρ op f s env p))
-               (ok₂ : Ok (Hots (hot (FlatHots.σ₂ m ρ op f s env p) ∷ hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p))
-                         (FlatHots.p₀₀ m ρ op f s env p))
-               (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p))
-               (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
-  open FlatHots m ρ op f s env p
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
-  open CombReal m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
+module CombEnd (Φ : FlatCtx) where
+  open FlatCtx Φ using (m; A; B; op; f; s; cs; H₁; M; P; R; c; env′; g; tk; σ₁)
+  open CombSrc Φ
+  open CombReal Φ
     using (early; ends; start-current; value-open; over-open; nocb)
-  open LastEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
+  open LastEnd Φ
     using (Row; odx; done-x; Quiet; Last; module Last; ex-p₀; CloseAt; close-at; end-span; Unstopped; off-ex; y-mark)
-  open LaneTot m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (done-state)
-  open LiveEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (act-live; live-done; met-at; busy-done; last-of; done-turn; lanes-under)
-  open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (no-end; DoneMark)
+  open LaneTot Φ using (done-state)
+  open LiveEnd Φ using (act-live; live-done; met-at; busy-done; last-of; done-turn; lanes-under)
+  open CombLanes Φ using (no-end; DoneMark)
 
   -- What the source's end finds the scan counting: a route of its instant.
   EndTot : List Row → Pos → Set

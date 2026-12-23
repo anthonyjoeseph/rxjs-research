@@ -42,9 +42,9 @@ open import simultaneous.HorizonTree using (BdEnv; _∷ᵇ_; bd; Cut; bodyρ; bo
 open import simultaneous.Placed using (module Placing)
 open import simultaneous.TreeBounded using (tree-placed; tree-ends; env-lead)
 open import simultaneous.TableCorr using (OkAt)
-open import simultaneous.TableEnv using (HotsLive; maps; Ren; Tab; Tab*; EnvR; lw; lw*; Admits; DenOf; den; den-ex; unended; den-cons; admits-ix; dbd;
+open import simultaneous.TableEnv using (⊕ˡ-⊕; HotsLive; maps; Ren; Tab; Tab*; EnvR; lw; lw*; Admits; DenOf; den; den-ex; unended; den-cons; admits-ix; dbd;
   SameBd; sameBd; _⊕ˡ_)
-open import simultaneous.TableRows using (⊕ˡ-⊕; part-≺)
+open import simultaneous.TableRows using (part-≺)
 open import simultaneous.LaneEndSched using (laneL; laneX; raw-in; tr-in; tr-out)
 open import simultaneous.LaneEnd using (toRow; fromRow; module Lane)
 open import simultaneous.ElabUndone using (Undone; elab-undone)
@@ -185,9 +185,11 @@ module LaneBd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       conn {g = held q} y nin al = ConnBd.bodyB (ConnBd.keptB y nin al)
 
       -- The lane part, the merge's first value.
-      oq : ∀ N → Cut n (of (lanePart ∷ burstPart ∷ [])) ρ*c st N (st ⊕ [ ix 0 ]) (out lanePart)
-      oq N = tr-out (3 + N) n (of (lanePart ∷ burstPart ∷ [])) (den-ex Dc N) (uρ*c N) st
-               (raw-in (3 + N) n (of (lanePart ∷ burstPart ∷ [])) tt (den-ex Dc N) (uρ*c N) st at-out)
+      opaque
+        unfolding capprox
+        oq : ∀ N → Cut n (of (lanePart ∷ burstPart ∷ [])) ρ*c st N (st ⊕ [ ix 0 ]) (out lanePart)
+        oq N = tr-out (3 + N) n (of (lanePart ∷ burstPart ∷ [])) (den-ex Dc N) (uρ*c N) st
+                 (raw-in (3 + N) n (of (lanePart ∷ burstPart ∷ [])) tt (den-ex Dc N) (uρ*c N) st at-out)
 
       merge : ∀ {N b g} → bd n (shareˢ (x lanePart) (counted (framed lanePart))) ρ*c uρ*c (dbd Dc) c₀ N b g
             → bd n M ρ*c uρ*c (dbd Dc) st N b g
@@ -271,11 +273,13 @@ module LaneBd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       burst-bd (ConnBd.keptB () _ _)
 
       -- `laneˢ`'s parts: the lane part first.
-      part-val : ∀ {N q k} → Cut n (of (lanePart ∷ burstPart ∷ [])) ρ*c st N q (out k) → (q ≡ st ⊕ [ ix 0 ] × k ≡ lanePart) ⊎ k ≡ burstPart
-      part-val {N} xq with tr-in (3 + N) n (of (lanePart ∷ burstPart ∷ [])) (den-ex Dc N) (uρ*c N) st xq
-      ... | at-out , _            = inj₁ (refl , refl)
-      ... | on-out at-out , _     = inj₂ refl
-      ... | on-out (on-out ()) , _
+      opaque
+        unfolding capprox
+        part-val : ∀ {N q k} → Cut n (of (lanePart ∷ burstPart ∷ [])) ρ*c st N q (out k) → (q ≡ st ⊕ [ ix 0 ] × k ≡ lanePart) ⊎ k ≡ burstPart
+        part-val {N} xq with tr-in (3 + N) n (of (lanePart ∷ burstPart ∷ [])) (den-ex Dc N) (uρ*c N) st xq
+        ... | at-out , _            = inj₁ (refl , refl)
+        ... | on-out at-out , _     = inj₂ refl
+        ... | on-out (on-out ()) , _
 
       c₀-eq : (st ⊕ [ ix 0 ]) ⊕ [ ix 1 ] ≡ c₀
       c₀-eq = refl

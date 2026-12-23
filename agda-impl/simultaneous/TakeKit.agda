@@ -38,6 +38,7 @@ open import simultaneous.TableKit using (Cons; ag-ind)
 
 -- One event per position, none under another's, a pin inside its connect.
 record Run {A : Set} (t : EmissionSet A) : Set where
+  no-eta-equality
   field
     func   : ∀ {y e e′} → t y e → t y e′ → e ≡ e′
     flat   : ∀ {y e l ys e′} → t y e → t (y ⊕ (l ∷ ys)) e′ → ⊥

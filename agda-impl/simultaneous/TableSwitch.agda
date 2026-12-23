@@ -48,6 +48,9 @@ open import simultaneous.TableEnv using (Ren; LinkedOn; lv-of; Aligned; EnvR; ma
 
 open import Relation.Nullary using (¬_)
 import denotation.EmissionSet as ES
+open import simultaneous.JoinHang using (module JoinHang)
+open import simultaneous.MergeCorr using (module MergeCorr)
+open import simultaneous.MergeSeats using (module MergeSeats)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.JoinRest using (module JoinRest)
 
@@ -69,21 +72,17 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  module JR = JoinRest n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  module MT = MergeTab n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  open JR using (module JH)
-  open JH using () renaming (module MCo to MO)
 
   ----------------------------------------------------------------------
   -- THE SWITCH: every value's lane subscribed under its row, its rows
   -- shown only before the next value's row; its correspondence is the
   -- merge's assembly over every lane, a lane cut off where the next
   -- value arrives (`MergeCorr.Joiners.Joiner`).
-  module SwitchTab {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*) where
+  module SwitchTab {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     open Parts Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
     open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr)
 
-    module B = MO.Joiners Os Ls Lc al lk
+    module B = MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
 
     SOff SOff* : ℕ → Pos → Pos → Set
     SOff  N = Superseded (B.oM N)
@@ -102,22 +101,21 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     sw-done*? N c = done-dec (λ _ → ⊤) (λ q → SOff* N q c) (λ _ → yes tt) (λ q → sup? (listC (3 + N) n eachS (ρ*c N) c₁) q c)
                       (listC (3 + N) n eachS (ρ*c N) c₁) (λ a q → listC (3 + N) n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) (ρ*c N) q) c
 
-    module PO = MO.PartsOrd Os Ls Lc al lk
-    module MV = MO.Over Os Ls Lc al lk
+    module PO = MergeSeats.PartsOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
 
     -- A value superseded before a row is so in the elaboration before the
-    -- row's image, where every value orders against the row as its image
+    -- row's image, or any row every value orders against as its image
     -- does: the superseding value's image supersedes it there.
-    sw-off→ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c} → (∀ {q′ a′} → B.oM N q′ (out a′) → (q′ ≺ c ⇔ B.val* N q′ ≺ MV.φ′ N c))
-            → B.oM N q (out a) → SOff N q c → SOff* N (B.val* N q) (MV.φ′ N c)
+    sw-off→ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c m} → (∀ {q′ a′} → B.oM N q′ (out a′) → (q′ ≺ c ⇔ B.val* N q′ ≺ m))
+            → B.oM N q (out a) → SOff N q c → SOff* N (B.val* N q) m
     sw-off→ N vo xo (q′ , a′ , x′ , lt , lt′) =
       B.val* N q′ , a′ , B.each-row x′ , Equivalence.to (PO.val≺ N xo x′) lt , Equivalence.to (vo x′) lt′
 
-    sw-off← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c} → (∀ {q′ a′} → B.oM N q′ (out a′) → (q′ ≺ c ⇔ B.val* N q′ ≺ MV.φ′ N c))
-            → B.oM N q (out a) → SOff* N (B.val* N q) (MV.φ′ N c) → SOff N q c
-    sw-off← N {q} {c = c} vo xo (_ , _ , x* , lt , lt′) = sb (B.mg-val← N x*) lt lt′
+    sw-off← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c m} → (∀ {q′ a′} → B.oM N q′ (out a′) → (q′ ≺ c ⇔ B.val* N q′ ≺ m))
+            → B.oM N q (out a) → SOff* N (B.val* N q) m → SOff N q c
+    sw-off← N {q} {c = c} {m} vo xo (_ , _ , x* , lt , lt′) = sb (B.mg-val← N x*) lt lt′
       where
-        sb : ∀ {q*} → (Σ Pos λ q′ → Σ A λ a′ → B.oM N q′ (out a′) × q* ≡ B.val* N q′) → B.val* N q ≺ q* → q* ≺ MV.φ′ N c → SOff N q c
+        sb : ∀ {q*} → (Σ Pos λ q′ → Σ A λ a′ → B.oM N q′ (out a′) × q* ≡ B.val* N q′) → B.val* N q ≺ q* → q* ≺ m → SOff N q c
         sb (q′ , a′ , x′ , refl) lt₁ lt₂ = q′ , a′ , x′ , Equivalence.from (PO.val≺ N xo x′) lt₁ , Equivalence.from (vo x′) lt₂
 
     -- A lane's shown row uncut exactly where its image is: a later value
@@ -232,14 +230,14 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       ; img-on = λ N xo _ → sw-img-on N xo ; put-on = λ N xo _ → sw-put-on N xo
       ; on← = λ N xo _ → sw-on← N xo ; seat-runs = λ { _ _ _ _ _ () } ; lead-on = λ N xo _ → sw-lead-on N xo }
 
-    module HS = JH.Base Os Ls Lc al lk swJ
+    module HS = JoinHang.Base n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ
 
     -- The switch's end, at its outer's end and at a lane's, the image's.
-    module SD = PO.DoneBy swJ sw-off→ sw-off←
+    module SD = MergeSeats.PartsOrd.DoneBy n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ (λ N {q} {a} {c} vo → sw-off→ N {q} {a} {c} vo) (λ N {q} {a} {c} vo → sw-off← N {q} {a} {c} vo)
 
     -- Two cuts agreeing up to a row supersede a value before it alike.
-    module SA = MT.AgreeBy Os Ls Lc al lk swJ
-    module SV = SA.AgreeVia (λ N b → b)
+    module SA = MergeTab.AgreeBy n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ
+    module SV = MergeTab.AgreeBy.AgreeVia n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ (λ N b → b)
 
     -- A value superseded before a row is superseded before any later one.
     sw-sup-up : ∀ {N q m z} → SOff* N q m → m ≼ z → SOff* N q z
@@ -343,13 +341,12 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       ; off? = λ N q k → sup? (listC (3 + N) n s (ρ N) p) q k
       ; left-cut = λ le xo′ y ly _ nr ins ck pl cl → let (xo , y₀ , pu , nc) = sw-kept-pull le xo′ y ly nr ins ck pl cl in xo , y₀ , pu , tt , nc }
 
-  -- The switch's core with its order facts, by the joiner's assembly.
-  -- Over abstract hangs, then applied: the concrete hangs passed straight
-  -- to `RestBy` exhaust the heap (`docs/agda-traps.md`).
-  switch-by : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
-            → JH.Base.Hangs Os Ls Lc al lk (SwitchTab.swJ Os Ls Lc al lk) → JR.Joined switchᶠ Sp
-  switch-by Os Ls Lc al lk H = JR.RestBy.joined Os Ls Lc al lk (SwitchTab.swJ Os Ls Lc al lk) H
+    -- The switch's core with its order facts, by the joiner's assembly,
+    -- over abstract hangs: the concrete ones passed to `RestBy` exhaust
+    -- the heap.  No type stated: under one, the result is compared
+    -- before the arguments are read (`docs/agda-traps.md`).
+    switch-by = JoinRest.RestBy.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ
 
-  switch-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) Sp p p*)
-               → JR.Joined switchᶠ Sp
-  switch-joined Os Ls Lc al lk = switch-by Os Ls Lc al lk (SwitchTab.swH Os Ls Lc al lk)
+  switch-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
+               → JoinRest.Joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* switchᶠ Sp
+  switch-joined Os Ls Lc al lk = SwitchTab.switch-by Os Ls Lc al lk (SwitchTab.swH Os Ls Lc al lk)

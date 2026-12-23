@@ -6,6 +6,10 @@
       budget.
   check-time.py lets [--src D]
       No pattern `let` in a module the compiled binaries import.
+  check-time.py conv --log L [--base B] [--top N]
+      A report, never a verdict: the comparisons each module settled by
+      unfolding, from L's `--profile=conversion` tables; against B's with
+      --base, for the modules both logs checked.
 """
 import argparse
 import os
@@ -13,6 +17,8 @@ import re
 import sys
 
 ROW = re.compile(r'^(\S+)\s+([\d,]+)ms\s*$')
+STATS = re.compile(r'^Statistics for (\S+)')
+REDUCED = re.compile(r'^compare by reduction\s+([\d,]+)\s*$')
 NOT_DEFS = {'Total', 'Miscellaneous'}
 RUNTIME_ROOTS = ['quickcheck/Bug-Cache-Runner.agda', 'quickcheck/Oracle-CLI.agda']
 IMPORT = re.compile(r'^\s*(?:open\s+)?import\s+([^\s(;]+)', re.M)
@@ -44,6 +50,43 @@ def profile(a):
         print('time-check: RED — read docs/agda-traps.md, "Cost"')
         return 1
     print(f'time-check: GREEN ({len(ts)} definitions timed, budget {a.budget_ms / 1000:.0f}s)')
+    return 0
+
+
+def conversions(log):
+    """Module -> comparisons settled by unfolding, the accumulated table left out."""
+    out, mod = {}, None
+    with open(log, encoding='utf-8', errors='replace') as fh:
+        for line in fh:
+            m = STATS.match(line)
+            if m:
+                mod = m.group(1)
+                out.setdefault(mod, 0)
+            elif line.startswith('Accumulated'):
+                mod = None
+            elif mod:
+                m = REDUCED.match(line)
+                if m:
+                    out[mod] = max(out[mod], int(m.group(1).replace(',', '')))
+    return out
+
+
+def conv(a):
+    if not os.path.exists(a.log):
+        print(f'conv-report: no profile log at {a.log}')
+        return 1
+    new = conversions(a.log)
+    if a.base:
+        old = conversions(a.base)
+        both = [m for m in new if m in old]
+        for m in sorted(both, key=lambda m: -abs(new[m] - old[m]))[:a.top]:
+            print(f'  {old[m]:>10,} -> {new[m]:>10,}  {m}')
+        print(f'conv-report: {sum(old[m] for m in both):,} -> {sum(new[m] for m in both):,}'
+              f' comparisons by unfolding, over the {len(both)} modules in both logs')
+        return 0
+    for m in sorted(new, key=lambda m: -new[m])[:a.top]:
+        print(f'  {new[m]:>10,}  {m}')
+    print(f'conv-report: {sum(new.values()):,} comparisons by unfolding in {len(new)} modules')
     return 0
 
 
@@ -84,8 +127,12 @@ def main():
     p.add_argument('--budget-ms', type=int, default=10000)
     l = sub.add_parser('lets')
     l.add_argument('--src', default='agda-impl')
+    c = sub.add_parser('conv')
+    c.add_argument('--log', required=True)
+    c.add_argument('--base')
+    c.add_argument('--top', type=int, default=10)
     a = ap.parse_args()
-    sys.exit(profile(a) if a.cmd == 'profile' else lets(a))
+    sys.exit({'profile': profile, 'lets': lets, 'conv': conv}[a.cmd](a))
 
 
 if __name__ == '__main__':

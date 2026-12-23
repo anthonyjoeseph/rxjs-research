@@ -161,20 +161,26 @@ private
   bind≡ k refl = refl
 
 -- THE BODY'S ROWS ARE THE CONNECT'S, where they were.
-conn-in : ∀ {Γ A B} N n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) (ρ : All Tb.Listed Γ) p {σ h}
-        → listC N n s ρ (p ⊕ [ ix 1 ]) ≡ just σ → h ≡ hotOf σ
-        → ∀ {q e} → TR (listC N n b (h ∷ ρ) (p ⊕ [ ix 0 ])) q e → TR (listC N n (connect s b) ρ p) q e
-conn-in N n s b ρ p {σ} eq refl (β , eβ , m) =
-  connRows p σ β , trans (bind≡ _ eq) (trans (bind≡ _ eβ) refl) , ∈-++⁺ˡ m
+opaque
+  unfolding listC
+
+  conn-in : ∀ {Γ A B} N n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) (ρ : All Tb.Listed Γ) p {σ h}
+          → listC N n s ρ (p ⊕ [ ix 1 ]) ≡ just σ → h ≡ hotOf σ
+          → ∀ {q e} → TR (listC N n b (h ∷ ρ) (p ⊕ [ ix 0 ])) q e → TR (listC N n (connect s b) ρ p) q e
+  conn-in N n s b ρ p {σ} eq refl (β , eβ , m) =
+    connRows p σ β , trans (bind≡ _ eq) (trans (bind≡ _ eβ) refl) , ∈-++⁺ˡ m
 
 -- A CONNECT'S ROW is its body's, or a source row's mark one label down.
-conn-out : ∀ {Γ A B} N n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) (ρ : All Tb.Listed Γ) p {σ h}
-         → listC N n s ρ (p ⊕ [ ix 1 ]) ≡ just σ → h ≡ hotOf σ
-         → ∀ {q e} → TR (listC N n (connect s b) ρ p) q e
-         → TR (listC N n b (h ∷ ρ) (p ⊕ [ ix 0 ])) q e
-           ⊎ Σ Pos λ k → Σ (Ev A) λ e₀ → TR (listC N n s ρ (p ⊕ [ ix 1 ])) k e₀ × q ≡ k ⊕ [ ix 0 ] × MarkEv e
-conn-out N n s b ρ p {σ} eq refl (L , eL , m) with bind⁻ {m = listC N n s ρ (p ⊕ [ ix 1 ])} eL
-... | (σ′ , eσ′ , e₁) with trans (sym eq) eσ′
-...   | refl with bind⁻ {m = listC N n b (hotOf σ ∷ ρ) (p ⊕ [ ix 0 ])} e₁
-...     | (β , eβ , refl) =
-  [ (λ h → inj₁ (β , eβ , h)) , (λ { (k , e₀ , km , qe , mk) → inj₂ (k , e₀ , (σ , eq , km) , qe , mk) }) ]′ (conn-rows⁻ p σ β m)
+opaque
+  unfolding listC
+
+  conn-out : ∀ {Γ A B} N n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) (ρ : All Tb.Listed Γ) p {σ h}
+           → listC N n s ρ (p ⊕ [ ix 1 ]) ≡ just σ → h ≡ hotOf σ
+           → ∀ {q e} → TR (listC N n (connect s b) ρ p) q e
+           → TR (listC N n b (h ∷ ρ) (p ⊕ [ ix 0 ])) q e
+             ⊎ Σ Pos λ k → Σ (Ev A) λ e₀ → TR (listC N n s ρ (p ⊕ [ ix 1 ])) k e₀ × q ≡ k ⊕ [ ix 0 ] × MarkEv e
+  conn-out N n s b ρ p {σ} eq refl (L , eL , m) with bind⁻ {m = listC N n s ρ (p ⊕ [ ix 1 ])} eL
+  ... | (σ′ , eσ′ , e₁) with trans (sym eq) eσ′
+  ...   | refl with bind⁻ {m = listC N n b (hotOf σ ∷ ρ) (p ⊕ [ ix 0 ])} e₁
+  ...     | (β , eβ , refl) =
+    [ (λ h → inj₁ (β , eβ , h)) , (λ { (k , e₀ , km , qe , mk) → inj₂ (k , e₀ , (σ , eq , km) , qe , mk) }) ]′ (conn-rows⁻ p σ β m)

@@ -78,11 +78,26 @@ cop-helper x = x
 cop-pair : Pair
 Pair.fst cop-pair = cop-helper
 
+-- The value of an argument, `Pick.snd (cop-of n) = …`, is `cop-of`'s,
+-- though the projection is only ever read opened.
+record Pick : Set where
+  field snd : Nat → Nat
+
+arg-helper : Nat → Nat
+arg-helper x = x
+
+cop-of : Nat → Pick
+Pick.snd (cop-of n) = arg-helper
+
+read-pick : Pick → Nat → Nat
+read-pick p = snd
+  where open Pick p
+
 top-line : Nat → Nat
-top-line z = Pair.fst cop-pair (other (parent-core bad-lemma
+top-line z = Pair.fst cop-pair (read-pick (cop-of z) (other (parent-core bad-lemma
                      (nested (both-mods
                        (eta-parent (λ w → eta-lemma w)
-                                   (λ w → computed (nested w)) z)))))
+                                   (λ w → computed (nested w)) z))))))
 
 -- MODULE APPLICATIONS.  `module M = F args` is a BINDING, not a scope: the
 -- names on its right are real uses, and a scanner that skips the line hands

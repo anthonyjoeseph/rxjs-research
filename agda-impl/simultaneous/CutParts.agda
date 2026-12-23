@@ -236,19 +236,22 @@ module _ {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) {ρ 
       exact : Exactly (Tb.connRows p σl βl) (ES.Connect.ConnT sD F p)
       exact = conn-exact sD F p σl βl (truncate-exact (self-exact refl)) (truncate-exact (self-exact refl))
 
-  conn-tr→ : ∀ {y e} → Cut n (connect s b) ρ p N y e
-           → Connecting.ConnT p (Cut n s ρ (p ⊕ [ ix 1 ]) N) (Cut n b (bodyρ n s uρ p) (p ⊕ [ ix 0 ]) N) y e
-  conn-tr→ (l , eq , r) with bind⁻ {m = listC (3 + N) n s (ρ N) (p ⊕ [ ix 1 ])} eq
-  ... | (σl , eσ , e₁) with bind⁻ {m = listC (3 + N) n b (hotOf σl ∷ ρ N) (p ⊕ [ ix 0 ])} e₁
-  ...   | (βl , eβ , refl) =
-    P.Cg.to σl βl eσ eβ (sound (P.exact σl βl eσ eβ (uncut-of (listC-ok (3 + N) n (connect s b) (uρ N) p) eq)) r)
+  opaque
+    unfolding listC
 
-  conn-tr← : ∀ {y e} → Connecting.ConnT p (Cut n s ρ (p ⊕ [ ix 1 ]) N) (Cut n b (bodyρ n s uρ p) (p ⊕ [ ix 0 ]) N) y e
-           → Cut n (connect s b) ρ p N y e
-  conn-tr← j with listC-ok (3 + N) n (connect s b) (uρ N) p
-  ... | (l , eq , u) with bind⁻ {m = listC (3 + N) n s (ρ N) (p ⊕ [ ix 1 ])} eq
-  ...   | (σl , eσ , e₁) with bind⁻ {m = listC (3 + N) n b (hotOf σl ∷ ρ N) (p ⊕ [ ix 0 ])} e₁
-  ...     | (βl , eβ , refl) = _ , eq , complete (P.exact σl βl eσ eβ u) (P.Cg.from σl βl eσ eβ j)
+    conn-tr→ : ∀ {y e} → Cut n (connect s b) ρ p N y e
+             → Connecting.ConnT p (Cut n s ρ (p ⊕ [ ix 1 ]) N) (Cut n b (bodyρ n s uρ p) (p ⊕ [ ix 0 ]) N) y e
+    conn-tr→ (l , eq , r) with bind⁻ {m = listC (3 + N) n s (ρ N) (p ⊕ [ ix 1 ])} eq
+    ... | (σl , eσ , e₁) with bind⁻ {m = listC (3 + N) n b (hotOf σl ∷ ρ N) (p ⊕ [ ix 0 ])} e₁
+    ...   | (βl , eβ , refl) =
+      P.Cg.to σl βl eσ eβ (sound (P.exact σl βl eσ eβ (uncut-of (listC-ok (3 + N) n (connect s b) (uρ N) p) eq)) r)
+
+    conn-tr← : ∀ {y e} → Connecting.ConnT p (Cut n s ρ (p ⊕ [ ix 1 ]) N) (Cut n b (bodyρ n s uρ p) (p ⊕ [ ix 0 ]) N) y e
+             → Cut n (connect s b) ρ p N y e
+    conn-tr← j with listC-ok (3 + N) n (connect s b) (uρ N) p
+    ... | (l , eq , u) with bind⁻ {m = listC (3 + N) n s (ρ N) (p ⊕ [ ix 1 ])} eq
+    ...   | (σl , eσ , e₁) with bind⁻ {m = listC (3 + N) n b (hotOf σl ∷ ρ N) (p ⊕ [ ix 0 ])} e₁
+    ...     | (βl , eβ , refl) = _ , eq , complete (P.exact σl βl eσ eβ u) (P.Cg.from σl βl eσ eβ j)
 
 ------------------------------------------------------------------------
 -- A defer's cut
@@ -289,9 +292,13 @@ module MarkB {A : Set} (q : Pos) (c : ℕ → EmissionSet A) (Bd : ℕ → Pos �
 module _ {Γ A} n (l : Later Timeline Γ A) {ρ : ℕ → All Tb.Listed Γ} (uρ : ∀ N → UncutEnv (ρ N)) p where
 
   -- A DEFER'S TABLE is its marker, then its body's, one label down.
-  defer-tr→ : ∀ {N y e} → Cut (suc n) (defer l) ρ p N y e → Marked (p ⊕ [ ix 0 ]) (Cut n (Later.force l) ρ (p ⊕ [ ix 1 ]) N) y e
-  defer-tr→ {N} = mk-to (p ⊕ [ ix 0 ]) {m = listC (3 + N) n (Later.force l) (ρ N) (p ⊕ [ ix 1 ])}
+  opaque
+    unfolding listC
 
-  defer-tr← : ∀ {N y e} → Marked (p ⊕ [ ix 0 ]) (Cut n (Later.force l) ρ (p ⊕ [ ix 1 ]) N) y e → Cut (suc n) (defer l) ρ p N y e
-  defer-tr← {N} = mk-from (p ⊕ [ ix 0 ]) {m = listC (3 + N) n (Later.force l) (ρ N) (p ⊕ [ ix 1 ])} (proj₁ ok , proj₁ (proj₂ ok))
-    where ok = listC-ok (3 + N) n (Later.force l) (uρ N) (p ⊕ [ ix 1 ])
+    defer-tr→ : ∀ {N y e} → Cut (suc n) (defer l) ρ p N y e → Marked (p ⊕ [ ix 0 ]) (Cut n (Later.force l) ρ (p ⊕ [ ix 1 ]) N) y e
+    defer-tr→ {N} = mk-to (p ⊕ [ ix 0 ]) {m = listC (3 + N) n (Later.force l) (ρ N) (p ⊕ [ ix 1 ])}
+
+    defer-tr← : ∀ {N y e} → Marked (p ⊕ [ ix 0 ]) (Cut n (Later.force l) ρ (p ⊕ [ ix 1 ]) N) y e → Cut (suc n) (defer l) ρ p N y e
+    defer-tr← {N} =
+      let ok = listC-ok (3 + N) n (Later.force l) (uρ N) (p ⊕ [ ix 1 ])
+      in mk-from (p ⊕ [ ix 0 ]) {m = listC (3 + N) n (Later.force l) (ρ N) (p ⊕ [ ix 1 ])} (proj₁ ok , proj₁ (proj₂ ok))

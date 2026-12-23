@@ -17,28 +17,29 @@ open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; �
 open import Data.List.Relation.Unary.Any using (here; there; any?)
 open import Relation.Nullary.Decidable using (decidable-stable)
 open import Data.List.Relation.Unary.All using (_∷_)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; zero; suc)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Unit using (tt)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong; cong₂)
 open import Relation.Nullary using (¬_; yes; no)
 open import simultaneous.Instants using (_≺ⁱ_; ≺-instant; instant-≺)
 
-open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; of; flatMap; takeWhile)
+open import Tree using (Obs; mergeᶠ; switchᶠ; exhaustᶠ; of; flatMap; takeWhile)
 open import denotation.Position using (Pos; root; _≟ᵖ_; _≟ⁱ_; ix; instant; _⊕_)
 open import denotation.Events using (Timeline; fresh; inside-self)
 open import denotation.EmissionSet using (EmissionSet; Den; Ev; DenEnv; hot; enter; out; end; pin; Few; _≺_; _≼_; After; shown; module Op; module Bounded; module Merge; Ended)
 open import denotation.Laws.Modulus using (≼-or-≻; ≼-split; ≼-refl; ≺→≼; ≼-antisym)
 open import denotation.Laws.Worlds.Leaves using (ine-pin)
 open import denotation.Read using ([]; _∷_; Run)
-open import denotation.Laws.Worlds using (Ok; InvAt; InvD; Lawful; Hots; GoodEnv; ok-step; plain-ix; world-after; ⊕-identityʳ; ⊕-assoc)
+open import denotation.Laws.Worlds using (Ok; InvAt; InvD; Hots; ok-step; plain-ix; world-after; ⊕-identityʳ; ⊕-assoc)
 open import denotation.Laws.BoundedInv using (module BoundedI)
 open import simultaneous.SObs using (lone; lanePart; burstPart; module Elaborate)
-open import simultaneous.InstEmit using (instEmit; value; mark; laneDone; burstEnd; begin)
+open import simultaneous.InstEmit using (instEmit; mark; laneDone; burstEnd; begin)
 open import simultaneous.Relations using (Met)
-open import simultaneous.Routed using (exI-root; Held; Early; Idle; HeldD; Placed; PlacedD; Adm; Sync; Ex; ExI; atI; pastI; exI-ext; Carried; c-end; cl-end; cnt; nameOf)
+open import simultaneous.Routed using (exI-root; Held; Early; Idle; Adm; Sync; Ex; ExI; atI; pastI; exI-ext; Carried; c-end; cl-end;
+  cnt; nameOf)
 open import simultaneous.Counts using (idle-row; Counts; module Alike; counts-held; counts-at; module TakeCounts)
 open import simultaneous.HeldTake using (name-ext; sync-ext; ex-ext)
 open import simultaneous.HeldDefer using (sync-up)
@@ -48,8 +49,8 @@ open import simultaneous.HeldConnect using (early-inst; rootOf-ext)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.HeldTake using (module TakeIdle; module TakeBack)
 open import simultaneous.HeldTo using (IdleTo; Unfailed)
-open import simultaneous.LaneLocal using (inv-ev; EndsEarly; held-fit; module FlatFit; module LaneReal; undone-done; done; of-outer)
-open import simultaneous.LaneOnce using (module LaneOnce)
+open import simultaneous.LaneLocal using (inv-ev; held-fit; module FlatFit; module LaneReal; undone-done; done; of-outer)
+open import simultaneous.LaneOnce using (LaneCtx; module LaneOnce)
 open import simultaneous.RealView using (module View)
 open import simultaneous.IdleThin using (module Thin)
 open import simultaneous.ConcatTwo using (module Two; starts₀)
@@ -153,18 +154,11 @@ beginAt : ∀ {A B : Set} {R} {rs′ : List (Pos × Ev (IE B))} {rs : List (Pos 
 beginAt ra i with memAt ra i
 ... | q , _ , i′ , r , same-mark e = q , subst (λ j → (q , out (instEmit (mark begin) j)) ∈ _) (sym (e refl)) i′ , r
 
-module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f : A → Obs Timeline Γ B)
-                (ρ₄ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ ⊤ ∷ IE B ∷ IE A ∷ Θ)
-                (t₂ : EmissionSet (IE B)) (t₁ : EmissionSet (IE A)) (env₀ : DenEnv Θ)
-                (g₂ : GoodEnv (hot t₂ ∷ hot t₁ ∷ env₀)) (L₁ : Lawful t₁)
-                (tv : ∀ {r b n} → t₁ r (out (instEmit (value b) n)) → Early r) (te : EndsEarly t₁) (tp : Placed Fr t₁)
-                (ad : Adm (Hots (hot t₂ ∷ hot t₁ ∷ env₀)) Fr) (cs : List Pos)
-                (held : ∀ a {t} → Lawful t → HeldD (Hots (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀)) Fr (ev m (elab ρ₄ (f a)) (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀)) cs)
-                (placed : ∀ a {t} → Lawful t → PlacedD (Hots (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀)) Fr (ev m (elab ρ₄ (f a)) (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀)))
+module LaneIdle (Λ : LaneCtx) (open LaneCtx Λ)
                 (pu : ∀ a {t} → Undone (ev m (elab ρ₄ (f a)) (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀))) where
 
   open LaneReal m op f ρ₄ t₂ t₁ env₀ g₂ L₁ tv te tp ad (λ a L p ok fp ep → held-fit (held a L p ok fp ep) (placed a L p ok fp ep)) using (env₂; x; srcE; laneE)
-  open LaneOnce m op f ρ₄ t₂ t₁ env₀ g₂ L₁ tv te tp ad cs held placed using (dR; fL; Id; Il; ok-o; vals; module Share)
+  open LaneOnce Λ using (dR; fL; Id; Il; ok-o; vals; module Share)
 
   -- A lane's two parts, merged, ahead of its take.
   merged : A → Obs Timeline (IE B ∷ IE A ∷ Θ) (IE B)
@@ -367,7 +361,8 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
         u₀ : ∀ {c′} → After (fc true) (T2.q₀ ⊕ [ ix 1 ]) c′ end → c′ ≡ c₀
         u₀ e′ = BoundedI.lane-end okQ 1 fc fi Io T2.sub₀ e′ e₀
 
-        module E2 = T2.End {c₀} {c} {s′} e₀ u₀ St (uc , world-after (InvAt.world Ip uc) (InvAt.real Ip uc))
+        module E2 = Two.End fc (enter dQ Q) Q true false (λ {y} {e} r → of-to m (true ∷ false ∷ []) env′ Q {y} {e} r) (λ {y} {e} r → of-from m (true ∷ false ∷ []) env′ Q {y} {e} r)
+          {c₀} {c} {s′} e₀ u₀ St (uc , world-after (InvAt.world Ip uc) (InvAt.real Ip uc))
 
         E = proj₁ E2.end-at
         ea = proj₂ E2.end-at
@@ -396,7 +391,8 @@ module LaneIdle (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
                       (h (proj₂ (sh-lift rn r)) (mid c c y E (≼-refl {c}) cy (≺→≼ {y} {E} yE) (sym (E2.end-inst ea)))))))) ]′
           (≼-or-≻ y c)
 
-        module R = E2.Row E KS blk-in prog-in
+        module R = Two.End.Row fc (enter dQ Q) Q true false (λ {y} {e} r → of-to m (true ∷ false ∷ []) env′ Q {y} {e} r) (λ {y} {e} r → of-from m (true ∷ false ∷ []) env′ Q {y} {e} r) {c₀} {c} {s′} e₀ u₀ St (uc , world-after (InvAt.world Ip uc) (InvAt.real Ip uc))
+          E KS blk-in prog-in
 
     -- PAST THE PROGRAM'S END, SHORT OF THE SHARE'S, A READER WITH FEW ROWS
     -- BEFORE IT IS IN THE END'S INSTANT: were it later, the share's rows of

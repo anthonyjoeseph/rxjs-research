@@ -1,0 +1,30 @@
+# Blocks unfolding each guarded evaluator, and programs spelled under a
+# transparent one, by module: docs/spelled-check.md.
+Main spelled 2
+denotation.EmissionSet spelled 18
+denotation.Laws spelled 16
+denotation.Laws.Cut spelled 1
+denotation.Laws.Reads capprox 2
+simultaneous.ConnTable listC 1
+simultaneous.CutParts listC 2
+simultaneous.ElabUndone capprox 1
+simultaneous.HeldBeside spelled 1
+simultaneous.HeldRead spelled 1
+simultaneous.HeldWrap spelled 1
+simultaneous.InvReads capprox 1
+simultaneous.LaneBd capprox 2
+simultaneous.LaneEnd capprox 19
+simultaneous.LaneEndSched capprox 38
+simultaneous.LanePlace capprox 8
+simultaneous.LaneShow capprox 8
+simultaneous.LayerGrow listC 2
+simultaneous.ListAfter listC 2
+simultaneous.ListPin listC 1
+simultaneous.ListTR listC 10
+simultaneous.Listing capprox 1
+simultaneous.ShareBd capprox 1
+simultaneous.ShareCut capprox 3
+simultaneous.TableEnv listC 1
+simultaneous.TableFlat listC 1
+simultaneous.TableRel listC 2
+simultaneous.TreeBounded capprox 1

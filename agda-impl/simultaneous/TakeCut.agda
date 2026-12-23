@@ -58,8 +58,10 @@ module TakeCut₀ {A : Set} (incl : Bool) (keep : A → Bool) {s : Pos} {Late : 
   module Te = Take incl (passes keep)
   module W  = TakeWhile incl keep t
   module W* = TakeWhile incl (passes keep) u
-  module O  = Tp.One R
-  module O* = Te.One R*
+  module O  = Take.One incl keep
+    R
+  module O* = Take.One incl (passes keep)
+    R*
 
   open W using (Failed)
 

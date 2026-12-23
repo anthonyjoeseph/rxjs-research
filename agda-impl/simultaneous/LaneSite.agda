@@ -46,11 +46,11 @@ open import simultaneous.Layers using (to≺; from≺)
 open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.SObs using (lone; Part; lanePart; burstPart; module Elaborate)
-open import simultaneous.InstEmit using (instEmit; mark; laneStart; laneDone; burstEnd)
+open import simultaneous.InstEmit using (instEmit; mark; laneDone; burstEnd)
 open import simultaneous.LaneLayers using (Under; acc-row; bd-lane-past; conn-few; few-row; few-tr; join-past; map-few; of-after;
   scan-few; under-ext; under-refl; under-trans; under-≺; under-⊕)
 import simultaneous.LaneStart as LaneStart
-open LaneStart using (z₀; module Core)
+open LaneStart using (z₀; LanePieces; module LanePieces; module Core)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; laneˢ; laneSrc; laneStep; undone; marked; piece; shareˢ; counted; framed)
 
@@ -130,21 +130,10 @@ record Sited {B : Set} (t : EmissionSet (IE B)) (yd : Pos) (k : ℕ) : Set where
     told : k ≡ proj₂ r
     fold : FoldOf (λ y v → t y (out v)) yd r
 
-module Site {B : Set} (SH : Part → Den ⊤ → Den (IE B)) (PC : Part → ℕ → Den ⊤ → Den (IE B) → Den (IE B))
-  (pc0    : ∀ h h′ s → enter (PC lanePart 0 h h′) s (s ⊕ [ ix 0 ]) (out (marked laneStart)))
-  (pc0-at : ∀ k h h′ s {y a} → enter (PC k 0 h h′) s y (out a) → y ≡ s ⊕ [ ix 0 ] × T (undone a))
-  (pc1    : ∀ k h h′ s {y a} → enter (PC k 1 h h′) s y (out a) → enter h′ s y (out a))
-  (pc2    : ∀ h h′ s {y a} → enter (PC burstPart 2 h h′) s y (out a) → ⊥)
-  (sh-b   : ∀ h p {y a} → enter (SH burstPart h) p y (out a) → ⊥)
-  (pc0-b  : ∀ h h′ s {y n} → enter (PC burstPart 0 h h′) s y (out (instEmit (mark laneStart) n)) → ⊥)
-  (pc2-l  : ∀ h h′ s {y n} → enter (PC lanePart 2 h h′) s y (out (instEmit (mark laneStart) n)) → ⊥)
-  (pc0-rows : ∀ k h h′ s {y e} → enter (PC k 0 h h′) s y e → y ≡ s ⊕ [ ix 0 ] ⊎ y ≡ s ⊕ [ last ])
-  (pc0-ls   : ∀ h h′ s {y a} → enter (PC lanePart 0 h h′) s y (out a) → a ≡ marked laneStart)
-  (pc0-be   : ∀ h h′ s {y a} → enter (PC burstPart 0 h h′) s y (out a) → a ≡ marked burstEnd)
-  (sh-past  : ∀ k h p {y e} → enter (SH k h) p y e → p ≺ y)
+module Site {B : Set} (Π : LanePieces B) (open LanePieces Π)
   -- The burst part's first piece shows its mark at its first child.
   (pc0b     : ∀ h h′ s → enter (PC burstPart 0 h h′) s (s ⊕ [ ix 0 ]) (out (marked burstEnd))) where
-  open Core SH PC pc0 pc0-at pc1 pc2 sh-b pc0-b pc2-l pc0-rows pc0-ls pc0-be sh-past public
+  open Core Π public
 
   St : Set
   St = Routes × IE B
@@ -523,15 +512,13 @@ module Site {B : Set} (SH : Part → Den ⊤ → Den (IE B)) (PC : Part → ℕ 
 -- The lane, as the elaboration builds it
 
 module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B) (ρ : DenEnv Θ) (g : GoodEnv ρ) where
-  open LaneStart using (Sh; pc0; pc0-at; pc1; pc2; sh-b; pc0-b; pc2-l; pc0-rows; pc0-ls; pc0-be; sh-past; lane-eq; sv-eq)
+  open LaneStart using (Sh; lane-eq; sv-eq)
 
   pc0b : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s → enter (ev m (piece {B = B} burstPart 0) (h′ ∷ h ∷ ρ)) s (s ⊕ [ ix 0 ]) (out (marked burstEnd))
   pc0b nothing  h h′ s = at-out , of-reach s 0 (marked burstEnd ∷ []) {s ⊕ [ ix 0 ]} {out (marked burstEnd)}
   pc0b (just _) h h′ s = at-out , of-reach s 0 (marked burstEnd ∷ []) {s ⊕ [ ix 0 ]} {out (marked burstEnd)}
 
-  module S (m : Maybe ℕ) = Site (λ k (h : Den ⊤) → ev m (Sh ρ′ o ρ k) (h ∷ ρ)) (λ k j (h : Den ⊤) (h′ : Den (IE B)) → ev m (piece k j) (h′ ∷ h ∷ ρ))
-    (pc0 ρ′ o ρ m) (pc0-at ρ′ o ρ m) (pc1 ρ′ o ρ m) (pc2 ρ′ o ρ m) (sh-b ρ′ o ρ m) (pc0-b ρ′ o ρ m) (pc2-l ρ′ o ρ m) (pc0-rows ρ′ o ρ m)
-    (pc0-ls ρ′ o ρ m) (pc0-be ρ′ o ρ m) (sh-past ρ′ o ρ m) (pc0b m)
+  module S (m : Maybe ℕ) = Site (LaneStart.pieces ρ′ o ρ m) (pc0b m)
 
   -- Each part's connect, and the lane part's frame, as the elaboration
   -- builds them.

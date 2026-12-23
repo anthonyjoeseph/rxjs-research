@@ -37,7 +37,7 @@ open import denotation.Laws.Cut using (ix-asc)
 open import denotation.Laws.Count using (reach-down)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.DenRows using (conn-out; merge-out; map-out′; scan-out; bounded-out; hot-out; each-one)
-open import simultaneous.LaneEndSched using (of-one)
+open import simultaneous.LaneEndSched using (of-one; burst≢lane)
 open import simultaneous.ElabUndone using (tell-undone; tell-back)
 open import simultaneous.SObs using (lone; Part; lanePart; burstPart; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; laneStart; laneDone; begin; burstEnd)
@@ -57,27 +57,37 @@ z₀ = (root , 0) , marked begin
 laneAt : Pos → Pos
 laneAt s = (s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]
 
-module Core {B : Set} (SH : Part → Den ⊤ → Den (IE B)) (PC : Part → ℕ → Den ⊤ → Den (IE B) → Den (IE B))
-  -- The lane part's first piece shows its mark at its first child,
-  (pc0    : ∀ h h′ s → enter (PC lanePart 0 h h′) s (s ⊕ [ ix 0 ]) (out (marked laneStart)))
-  -- and either part's shows only there, and ends no lane.
-  (pc0-at : ∀ k h h′ s {y a} → enter (PC k 0 h h′) s y (out a) → y ≡ s ⊕ [ ix 0 ] × T (undone a))
-  -- The second piece reads the share.
-  (pc1    : ∀ k h h′ s {y a} → enter (PC k 1 h h′) s y (out a) → enter h′ s y (out a))
-  -- The burst part's third piece shows nothing,
-  (pc2    : ∀ h h′ s {y a} → enter (PC burstPart 2 h h′) s y (out a) → ⊥)
-  -- nor does its share.
-  (sh-b   : ∀ h p {y a} → enter (SH burstPart h) p y (out a) → ⊥)
-  -- The burst part's first piece shows no `laneStart`, nor the lane part's third.
-  (pc0-b  : ∀ h h′ s {y n} → enter (PC burstPart 0 h h′) s y (out (instEmit (mark laneStart) n)) → ⊥)
-  (pc2-l  : ∀ h h′ s {y n} → enter (PC lanePart 2 h h′) s y (out (instEmit (mark laneStart) n)) → ⊥)
-  -- Either part's first piece's rows are its mark and its end, the lane
-  -- part's mark its `laneStart`.
-  (pc0-rows : ∀ k h h′ s {y e} → enter (PC k 0 h h′) s y e → y ≡ s ⊕ [ ix 0 ] ⊎ y ≡ s ⊕ [ last ])
-  (pc0-ls   : ∀ h h′ s {y a} → enter (PC lanePart 0 h h′) s y (out a) → a ≡ marked laneStart)
-  (pc0-be   : ∀ h h′ s {y a} → enter (PC burstPart 0 h h′) s y (out a) → a ≡ marked burstEnd)
-  -- A share's rows lie past its subscription.
-  (sh-past  : ∀ k h p {y e} → enter (SH k h) p y e → p ≺ y) where
+-- A LANE'S PIECES: each part's share and pieces, and what holds of their
+-- rows.  One argument for every module over them: a telescope is copied
+-- onto the type of each definition beneath it.
+record LanePieces (B : Set) : Set₁ where
+  no-eta-equality
+  field
+    SH : Part → Den ⊤ → Den (IE B)
+    PC : Part → ℕ → Den ⊤ → Den (IE B) → Den (IE B)
+    -- The lane part's first piece shows its mark at its first child,
+    pc0    : ∀ h h′ s → enter (PC lanePart 0 h h′) s (s ⊕ [ ix 0 ]) (out (marked laneStart))
+    -- and either part's shows only there, and ends no lane.
+    pc0-at : ∀ k h h′ s {y a} → enter (PC k 0 h h′) s y (out a) → y ≡ s ⊕ [ ix 0 ] × T (undone a)
+    -- The second piece reads the share.
+    pc1    : ∀ k h h′ s {y a} → enter (PC k 1 h h′) s y (out a) → enter h′ s y (out a)
+    -- The burst part's third piece shows nothing,
+    pc2    : ∀ h h′ s {y a} → enter (PC burstPart 2 h h′) s y (out a) → ⊥
+    -- nor does its share.
+    sh-b   : ∀ h p {y a} → enter (SH burstPart h) p y (out a) → ⊥
+    -- The burst part's first piece shows no `laneStart`, nor the lane part's third.
+    pc0-b  : ∀ h h′ s {y n} → enter (PC burstPart 0 h h′) s y (out (instEmit (mark laneStart) n)) → ⊥
+    pc2-l  : ∀ h h′ s {y n} → enter (PC lanePart 2 h h′) s y (out (instEmit (mark laneStart) n)) → ⊥
+    -- Either part's first piece's rows are its mark and its end, the lane
+    -- part's mark its `laneStart`.
+    pc0-rows : ∀ k h h′ s {y e} → enter (PC k 0 h h′) s y e → y ≡ s ⊕ [ ix 0 ] ⊎ y ≡ s ⊕ [ last ]
+    pc0-ls   : ∀ h h′ s {y a} → enter (PC lanePart 0 h h′) s y (out a) → a ≡ marked laneStart
+    pc0-be   : ∀ h h′ s {y a} → enter (PC burstPart 0 h h′) s y (out a) → a ≡ marked burstEnd
+    -- A share's rows lie past its subscription.
+    sh-past  : ∀ k h p {y e} → enter (SH k h) p y e → p ≺ y
+
+module Core {B : Set} (Π : LanePieces B) where
+  open LanePieces Π
 
   ls : IE B
   ls = marked laneStart
@@ -329,9 +339,6 @@ module Core {B : Set} (SH : Part → Den ⊤ → Den (IE B)) (PC : Part → ℕ 
   startAt : Pos → Pos
   startAt s = Frame.V₀ lanePart (H₁ (laneAt s)) (H₂ (laneAt s) lanePart) (Bp (laneAt s))
 
-  bl : burstPart ≡ lanePart → ⊥
-  bl ()
-
   -- A LANE SHOWS `laneStart` AT ONE PLACE, when its lane part's share shows
   -- none.
   start-at : ∀ s → (∀ {y n} → enter (SH lanePart (H₁ (laneAt s))) ((laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) y (out (instEmit (mark laneStart) n)) → ⊥)
@@ -341,7 +348,7 @@ module Core {B : Set} (SH : Part → Den ⊤ → Den (IE B)) (PC : Part → ℕ 
       part : ∀ {y n} → (Σ Pos λ kq → Σ Part λ k → enter (Op.of (lanePart ∷ burstPart ∷ [])) s kq (out k)
                × enter (Sv k) (kq ⊕ [ ix 1 ]) y (out (instEmit (mark laneStart) n)) × (kq ⊕ [ ix 1 ]) ≺ y) → y ≡ startAt s
       part (_ , _ , (at-out , _) , svr , _) = proj₂ (down-start lanePart (laneAt s) svr (h₂-no (laneAt s) lanePart hn))
-      part (_ , _ , (on-out at-out , _) , svr , _) = ⊥-elim (bl (proj₁ (down-start burstPart _ svr (h₂-no _ burstPart (sh-b _ _)))))
+      part (_ , _ , (on-out at-out , _) , svr , _) = ⊥-elim (burst≢lane (proj₁ (down-start burstPart _ svr (h₂-no _ burstPart (sh-b _ _)))))
       part (_ , _ , (on-out (on-out ()) , _) , _ , _)
   start-at s hn (TakeWhile.fail _ () _ _ , _)
 
@@ -450,7 +457,7 @@ module Core {B : Set} (SH : Part → Den ⊤ → Den (IE B)) (PC : Part → ℕ 
           late (_ , _ , (at-out , _) , svr , _) =
             let (_ , _ , _ , _ , _ , vlt) = down lanePart P svr nk′
             in ≺-absurd {E₀} {q′} (vlt u-E₀) lt′
-          late (_ , _ , (on-out at-out , _) , svr , _) = bl (proj₁ (down burstPart _ svr nk′))
+          late (_ , _ , (on-out at-out , _) , svr , _) = burst≢lane (proj₁ (down burstPart _ svr nk′))
           late (_ , _ , (on-out (on-out ()) , _) , _ , _)
 
   -- A LANE'S UNDONE ROW, NO PIECE'S MARK, FOLLOWS ITS OWN `laneStart`,
@@ -629,8 +636,22 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
   sh-past nothing  k h p (r , _) = join-past {p = p} (of-after p (true ∷ false ∷ [])) (λ _ → bd-lane-past) (λ ()) r
   sh-past (just _) k h p (r , _) = join-past {p = p} (of-after p (true ∷ false ∷ [])) (λ _ → bd-lane-past) (λ ()) r
 
-  module C (m : Maybe ℕ) = Core (λ k (h : Den ⊤) → ev m (Sh k) (h ∷ ρ)) (λ k j (h : Den ⊤) (h′ : Den (IE B)) → ev m (piece k j) (h′ ∷ h ∷ ρ))
-    (pc0 m) (pc0-at m) (pc1 m) (pc2 m) (sh-b m) (pc0-b m) (pc2-l m) (pc0-rows m) (pc0-ls m) (pc0-be m) (sh-past m)
+  pieces : Maybe ℕ → LanePieces B
+  LanePieces.SH       (pieces m) = λ k h → ev m (Sh k) (h ∷ ρ)
+  LanePieces.PC       (pieces m) = λ k j h h′ → ev m (piece k j) (h′ ∷ h ∷ ρ)
+  LanePieces.pc0      (pieces m) = pc0 m
+  LanePieces.pc0-at   (pieces m) = pc0-at m
+  LanePieces.pc1      (pieces m) = pc1 m
+  LanePieces.pc2      (pieces m) = pc2 m
+  LanePieces.sh-b     (pieces m) = sh-b m
+  LanePieces.pc0-b    (pieces m) = pc0-b m
+  LanePieces.pc2-l    (pieces m) = pc2-l m
+  LanePieces.pc0-rows (pieces m) = pc0-rows m
+  LanePieces.pc0-ls   (pieces m) = pc0-ls m
+  LanePieces.pc0-be   (pieces m) = pc0-be m
+  LanePieces.sh-past  (pieces m) = sh-past m
+
+  module C (m : Maybe ℕ) = Core (pieces m)
 
   -- The elaborated lane IS the core's, paid once: each reading below
   -- moves along it, rather than re-converting its whole denotation.

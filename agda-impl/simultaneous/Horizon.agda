@@ -233,8 +233,8 @@ module Settle {A : Set}
   where
   module P = Cuts c Bd
   module E = Cuts d Bd*
-  module PB = P.Bounded B
-  module EB = E.Bounded B*
+  module PB = Cuts.Bounded B
+  module EB = Cuts.Bounded B*
 
   settle→ : ∀ {N k e} → c N k e → Unpinned e → ¬ Late N k → P.Settled N k → E.Settled N (φ N k)
   settle→ x un nl st = EB.fwd (clear→ x un nl (P.clear R (off x) st))
@@ -520,8 +520,8 @@ module ConnB {A B : Set} (p : Pos) (σ : ℕ → EmissionSet A) (β : ℕ → Em
   module Sσ = Cuts σ Bdσ
   module Sβ = Cuts β Bdβ
   module SC = Cuts Cc CBd
-  module BS = Sσ.Bounded Bσ
-  module BB = Sβ.Bounded Bβ
+  module BS = Cuts.Bounded Bσ
+  module BB = Cuts.Bounded Bβ
 
   held-in : ∀ {N b q} → CBd N b (held q) → q ≺ b
   held-in {N} {b} (bodyB bd)       = BB.held-in {N} {b} bd
@@ -727,7 +727,7 @@ module RejoinB {A : Set} (s : Pos) (h : ℕ → EmissionSet A) (Bdh : ℕ → Po
 
   module H  = Cuts h Bdh
   module SJ = Cuts J JBd
-  module BH = H.Settles Bh
+  module BH = Cuts.Settles Bh
 
   -- A hot row leads no boundary.
   gap-j : ∀ {N b g y e} → JBd N b g → J N y e → ¬ y ⊑ b
