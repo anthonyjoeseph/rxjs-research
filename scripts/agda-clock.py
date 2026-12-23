@@ -43,14 +43,8 @@ class Clock:
 
 
 def plain(cmd):
-    """`cmd` without its file, its profiling, or its warnings as errors: a prefix of a module warns."""
-    out = []
-    for w in cmd[:-1]:
-        if w == 'error' and out[-1:] == ['-W']:
-            out.pop()
-        elif not w.startswith('--profile'):
-            out.append(w)
-    return out
+    """`cmd` without its file or its profiling.  `-W error` stays: without it no interface is valid."""
+    return [w for w in cmd[:-1] if not w.startswith('--profile')]
 
 
 def main():

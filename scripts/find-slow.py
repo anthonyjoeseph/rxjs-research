@@ -53,7 +53,9 @@ def cuts(text):
     lines = code(text).split('\n')
     # A level: its indent, its module's path, the names signed and those owed a clause.
     levels, out, i = [], [], 0
-    opening = ('', 0)
+    # `opening`: the block a header just began; `bare`: nothing in it yet, and
+    # a prefix ending there would warn of an empty block.
+    opening, bare = ('', 0), False
     while i < len(lines):
         line = lines[i]
         if not line.strip():
@@ -85,8 +87,9 @@ def cuts(text):
         module = re.match(r'(?:private\s+)?module\s+([^\s(){}]+)(.*)$', header)
         applied = module and re.search(r'(?:^|\s)=\s', module.group(2).partition(' where')[0])
         names = sig.group(1).split() if sig else [module.group(1)] if module else [body[:60]] if word in WHOLE else [word]
-        if not any(o for _, _, _, o in levels) and not re.match(r'(?:open\s+)?import\b', body):
+        if not bare and not any(o for _, _, _, o in levels) and not re.match(r'(?:open\s+)?import\b', body):
             out.append((i, '.'.join([path] * bool(path) + [' '.join(names)])))
+        bare = body == word and bool(OPENS.match(body)) or bare and word == 'unfolding'
         if sig:
             signed.update(names)
             owed.update(names)

@@ -165,7 +165,7 @@ clock-selftest:
 # module that is slow and still under the limit.
 find-slow:
 	@test -n "$(F)" || { echo "usage: make find-slow F=<file under $(SRC)>"; exit 2; }
-	@cd $(SRC) && $(CURDIR)/scripts/find-slow.py $(F) -- $(AGDA_BIN) +RTS -M$(AGDA_HEAP) -A256m -RTS
+	@cd $(SRC) && $(CURDIR)/scripts/find-slow.py $(F) -- $(AGDA_BIN) +RTS -M$(AGDA_HEAP) -A256m -RTS -W error
 
 find-slow-selftest:
 	@scripts/find-slow-selftest/run.sh

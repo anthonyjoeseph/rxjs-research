@@ -62,6 +62,10 @@ more, printed `find-slow: SLOW  <file>:<line>: <name>`. Where no one declaration
 does, it says the time is spread. It gives up after 15 minutes, naming the lines it
 had narrowed to. `make find-slow F=<file under agda-impl>` runs it on a module that
 is slow and still under the limit; it is an Agda build, so not beside another.
+It must pass the Makefile's own `-W error`: under any other warning mode no saved
+interface is valid, and the scratch copy rechecks every import
+([agda-build.md](agda-build.md)). On a slow module from history it named the
+definition in ten tries and seven minutes.
 
 The usual causes, with their repairs, are in
 `docs/agda-traps.md`, "Cost": a tower copied, a member called with its module's

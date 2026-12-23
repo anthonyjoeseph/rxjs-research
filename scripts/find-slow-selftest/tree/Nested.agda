@@ -14,6 +14,8 @@ module Outer (a : T)
       where
         go : T
         go = T
+    shown : T
+    shown = T
 
   even odd : T → T
   even x = odd x              -- HALF
