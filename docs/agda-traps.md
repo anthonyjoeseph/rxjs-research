@@ -394,6 +394,23 @@ mergeSeat = record { Seats = Lns ; … }
 ```agda
 Seating.Seats mergeSeat = Lns ; …
 ```
+An ARGUMENT whose type names a copy's function is compared the same way. State it where that
+function is a variable, or apply only the member needed, not its module.
+```agda
+off→ : (val q′ ≺ MV.φ′ N c) → … ; module SD = DoneBy args off→           -- never finished
+```
+```agda
+off→ : ∀ {m} → (val q′ ≺ m) → … ; module SD = DoneBy args (λ N → off→ N)  -- 0.1 s
+```
+
+A tuple's part met once as `proj₁ en` and once as its `where` name differs in spelling, so
+everything built from it is unfolded and compared. Take the parts as a lemma's variables.
+```agda
+waited N k₀ = … nth′ , (… , tc) where nth′ = proj₁ (proj₂ en) ; tc = … nth′ …   -- never finished
+```
+```agda
+waited-of N nth′ sts′ y l = … ; waited N k₀ = go (sched-end N k₀) where go (… , nth′ , sts′ , …) = waited-of …
+```
 Measured: ConcatPair, heap exhausted at 12 GB → 4 GB and 81 s, no proof changed.
 
 ### An unsigned `where` tuple guesses its Σ family
