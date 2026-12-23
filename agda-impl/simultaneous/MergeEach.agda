@@ -45,7 +45,8 @@ import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows; rejoin)
 open import quickcheck.Tabled.Exact.Base using (Exact; sound; complete; cm⁺; when⁺; fromT; any⁻; ≟-true; ends⁺)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Listing using (listC; listC-ok; listC-exact; UncutEnv)
+open import simultaneous.Listing using (listC; listC-ok; listC-exact; UncutEnv; of-is; connected-is)
+open import simultaneous.ListTR using (tr-at; at-tr)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr)
 open import simultaneous.TableKit using (TR; ends) renaming (M to Matches)
 open import simultaneous.Attribution using (One; Live)
@@ -124,31 +125,30 @@ unpin-out {e₀ = pin _} ()
 -- An `of` of one emit's values: its end at the subscription's last, its
 -- value, if any, at the first child.
 ofv-end : ∀ {Θ} {Nm X : Set} K n (x : InstEmit Nm X) {ρ : All Tb.Listed Θ} q → TR (listC K n (of (valuesOf x)) ρ q) (q ⊕ [ last ]) end
-ofv-end K n (instEmit (value a) _) q = _ , refl , there (here refl)
-ofv-end K n (instEmit (mark _) _)  q = _ , refl , here refl
+ofv-end K n x@(instEmit (value a) _) q = at-tr (of-is K n (valuesOf x) q) (there (here refl))
+ofv-end K n x@(instEmit (mark _) _)  q = at-tr (of-is K n (valuesOf x) q) (here refl)
 
 ofv-end⁻ : ∀ {Θ} {Nm X : Set} K n (x : InstEmit Nm X) {ρ : All Tb.Listed Θ} q {k} → TR (listC K n (of (valuesOf x)) ρ q) k end → k ≡ q ⊕ [ last ]
-ofv-end⁻ K n (instEmit (value a) _) q (_ , refl , here ())
-ofv-end⁻ K n (instEmit (value a) _) q (_ , refl , there (here refl)) = refl
-ofv-end⁻ K n (instEmit (value a) _) q (_ , refl , there (there ()))
-ofv-end⁻ K n (instEmit (mark _) _)  q (_ , refl , here refl) = refl
-ofv-end⁻ K n (instEmit (mark _) _)  q (_ , refl , there ())
+ofv-end⁻ K n x@(instEmit (value a) _) q y with tr-at (of-is K n (valuesOf x) q) y
+... | there (here refl) = refl
+ofv-end⁻ K n x@(instEmit (mark _) _)  q y with tr-at (of-is K n (valuesOf x) q) y
+... | here refl = refl
 
 -- Its rows lie in its subscription's instant.
 ofv-inst : ∀ {Θ} {Nm X : Set} K n (x : InstEmit Nm X) {ρ : All Tb.Listed Θ} q {k e} → TR (listC K n (of (valuesOf x)) ρ q) k e → instantOf k ≡ instantOf q
-ofv-inst K n (instEmit (value a) _) q (_ , refl , here refl)         = inst-⊕ q [ ix 0 ]
-ofv-inst K n (instEmit (value a) _) q (_ , refl , there (here refl)) = inst-⊕ q [ last ]
-ofv-inst K n (instEmit (value a) _) q (_ , refl , there (there ()))
-ofv-inst K n (instEmit (mark _) _)  q (_ , refl , here refl)         = inst-⊕ q [ last ]
-ofv-inst K n (instEmit (mark _) _)  q (_ , refl , there ())
+ofv-inst K n x@(instEmit (value a) _) q y with tr-at (of-is K n (valuesOf x) q) y
+... | here refl         = inst-⊕ q [ ix 0 ]
+... | there (here refl) = inst-⊕ q [ last ]
+ofv-inst K n x@(instEmit (mark _) _)  q y with tr-at (of-is K n (valuesOf x) q) y
+... | here refl         = inst-⊕ q [ last ]
 
 ofv-val : ∀ {Θ} {Nm X : Set} K n (x : InstEmit Nm X) {ρ : All Tb.Listed Θ} q {k b} → TR (listC K n (of (valuesOf x)) ρ q) k (out b)
         → k ≡ q ⊕ [ ix 0 ] × valuesOf x ≡ b ∷ []
-ofv-val K n (instEmit (value a) _) q (_ , refl , here refl) = refl , refl
-ofv-val K n (instEmit (value a) _) q (_ , refl , there (here ()))
-ofv-val K n (instEmit (value a) _) q (_ , refl , there (there ()))
-ofv-val K n (instEmit (mark _) _)  q (_ , refl , here ())
-ofv-val K n (instEmit (mark _) _)  q (_ , refl , there ())
+ofv-val K n x@(instEmit (value a) _) q y with tr-at (of-is K n (valuesOf x) q) y
+... | here refl = refl , refl
+... | there (there ())
+ofv-val K n x@(instEmit (mark _) _)  q y with tr-at (of-is K n (valuesOf x) q) y
+... | there ()
 
 -- A row matched by an elaborated value is a value it reads.
 m-out : ∀ {A : Set} {e : Ev A} {x : IE A} → One valuesOf x → Matches e (out x) → Σ A λ a → e ≡ out a × valuesOf x ≡ a ∷ []
@@ -266,7 +266,10 @@ module MergeEach {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     ej→ {N} y = merge-tr→ n (λ x → of (valuesOf x)) (connected (there (here refl))) {ρ*c} uρ*c c₁ {N} y
 
     hot-row : ∀ {N k e} → (k , e) ∈ rows (rejoin c₁ (sh-tab N)) → Hot N k e
-    hot-row m = _ , refl , m
+    hot-row {N} m = at-tr (connected-is (3 + N) n (there (here refl)) c₁) m
+
+    hot-row⁻ : ∀ {N k e} → Hot N k e → RjRow c₁ (sh-tab N) k e
+    hot-row⁻ {N} x = rejoin-inv c₁ (sh-tab N) (tr-at (connected-is (3 + N) n (there (here refl)) c₁) x)
 
     module SS (N : ℕ) = Share n (λ c → srcLane ρι s c) refl uρ* (lw* env) p* ad* N
 
@@ -408,7 +411,7 @@ module MergeEach {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     end-row N (inj₂ (h , hm , nch , _ , _))         = ⊥-elim (nch (sh-end-past hm))
 
     end-j : ∀ N ⦃ _ : OkAt Sp N ⦄ {l} → EJ.Jc N l end → Σ Pos λ c → oM N c end × l ≡ srcφ N c
-    end-j N (Joining.oend (_ , refl , m) _)   = end-row N (rejoin-inv c₁ (sh-tab N) m)
+    end-j N (Joining.oend x _)                = end-row N (hot-row⁻ x)
     end-j N (Joining.lend xo _ (y , _) _ _ d) = ⊥-elim (lend-no N xo y d)
     end-j N (Joining.lane _ _ _ _ ())
     end-j N (Joining.run () _)
@@ -432,8 +435,8 @@ module MergeEach {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     val-row N (inj₂ (_ , _ , _ , _ , ())) _ _
 
     val-j : ∀ N ⦃ _ : OkAt Sp N ⦄ {q* a*} → EJ.Jc N q* (out a*) → Σ Pos λ q → Σ A λ a → oM N q (out a) × q* ≡ val* N q
-    val-j N (Joining.lane {q = q} {a = x} (_ , refl , m) _ (y , _) _ _) =
-      val-row N (rejoin-inv c₁ (sh-tab N) m) (proj₁ (ofv-val (3 + N) n x {ρ*c N} (q ⊕ [ ix 1 ]) y)) (proj₂ (ofv-val (3 + N) n x {ρ*c N} (q ⊕ [ ix 1 ]) y))
+    val-j N (Joining.lane {q = q} {a = x} xo _ (y , _) _ _) =
+      val-row N (hot-row⁻ xo) (proj₁ (ofv-val (3 + N) n x {ρ*c N} (q ⊕ [ ix 1 ]) y)) (proj₂ (ofv-val (3 + N) n x {ρ*c N} (q ⊕ [ ix 1 ]) y))
     val-j N (Joining.run () _)
 
     mg-val← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q* a*} → oM* N q* (out a*) → Σ Pos λ q → Σ A λ a → oM N q (out a) × q* ≡ val* N q
@@ -446,7 +449,7 @@ module MergeEach {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     EachAt N i = i ≡ instantOf c₁ ⊎ Σ Pos λ l → Σ (Ev (IE A)) λ e′ → S* N l e′ × Live (S* N) l × instantOf l ≡ i
 
     hot-at : ∀ N {q e i} → Hot N q e → instantOf q ≡ i → EachAt N i
-    hot-at N (_ , refl , qm) ie = rj (rejoin-inv c₁ (sh-tab N) qm) ie
+    hot-at N x ie = rj (hot-row⁻ x) ie
       where
         sh : ∀ {h e₀ i} → (h , e₀) ∈ rows (sh-tab N) → instantOf h ≡ i → EachAt N i
         sh hm ie with sh-inst⁻ hm

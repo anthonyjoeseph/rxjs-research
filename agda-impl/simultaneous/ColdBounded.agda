@@ -28,7 +28,8 @@ open import denotation.Laws.Worlds.Leaves using (ine-pin)
 open import denotation.Laws.ColdInv using (depth; cold-inv; cold-reach; cold-asc)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled.Exact.Base using (sound; complete)
-open import simultaneous.Listing using (walkN-exact)
+open import simultaneous.Listing using (walkN-exact; cold-is)
+open import simultaneous.ListTR using (tr-at; at-tr)
 open import simultaneous.Horizon using (Tag; module Cuts)
 open import simultaneous.Placed using (module Placing)
 open import simultaneous.HorizonTree using (Cut; cold-bd)
@@ -76,7 +77,7 @@ private
 -- A row of the cut at `N` is a row of the stream, shallower than `3 + N`.
 cold-row : ∀ {Γ A} n (c : Timeline A) (ρ : ℕ → All Tb.Listed Γ) p {N y e}
          → Cut n (cold c) ρ p N y e → Σ (InE (start p (timelineAt c p)) y e) λ x → depth x < 3 + N
-cold-row n c ρ p {N} (_ , refl , mem) = sound (walkN-exact (3 + N) (start p (timelineAt c p))) mem
+cold-row n c ρ p {N} x = sound (walkN-exact (3 + N) (start p (timelineAt c p))) (tr-at (cold-is (3 + N) n c p) x)
 
 cold-bounded : ∀ {Γ A} n (c : Timeline A) (ρ : ℕ → All Tb.Listed Γ) p {H} → Ok H p → Cuts.Bounded (Cut n (cold c) ρ p) (cold-bd c p)
 cold-bounded {A = A} n c ρ p ok = record
@@ -94,7 +95,7 @@ cold-bounded {A = A} n c ρ p ok = record
     row = cold-row n c ρ p
 
     cut : ∀ {N y e} (x : InE ev y e) → depth x < 3 + N → Cut n (cold c) ρ p N y e
-    cut {N} x lt = _ , refl , complete (walkN-exact (3 + N) ev) (x , lt)
+    cut {N} x lt = at-tr (cold-is (3 + N) n c p) (complete (walkN-exact (3 + N) ev) (x , lt))
 
     entered : ∀ {y e} → InE ev y e → enter (Op.cold c) p y e
     entered x = x , cold-reach p (timelineAt c p) rp x

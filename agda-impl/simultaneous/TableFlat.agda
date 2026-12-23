@@ -748,6 +748,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- A value the shared hot keeps past the lanes' flatMap's subscription
     -- is listed by `each` one lane down.
     opaque
+      unfolding listC
       each-at : ∀ {N k x′ a} → (k , out x′) ∈ rows (sh-tab N) → c₁ ≺ k → valuesOf x′ ≡ a ∷ []
               → TR (Tab n eachS ρ*c c₁ N) (k ⊕ˡ (sub c₁ ∷ ix 1 ∷ ix 0 ∷ [])) (out a)
       each-at {N} {k} {x′} {a} r ck rd =

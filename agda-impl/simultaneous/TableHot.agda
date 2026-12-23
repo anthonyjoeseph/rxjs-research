@@ -20,7 +20,7 @@ module simultaneous.TableHot where
 
 open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Relation.Unary.All using (All; _∷_)
+open import Data.List.Relation.Unary.All using (All; _∷_; lookup)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Bool using (Bool; true; false; T; if_then_else_; not)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -47,7 +47,7 @@ open import quickcheck.Tabled using (hotOf; ends; rows)
 open import quickcheck.Tabled.Exact.Base using (Exact)
 open import quickcheck.Tabled.Exact using (proper-exact)
 open import simultaneous.SObs using (lone; ext; module Elaborate)
-open import simultaneous.Listing using (listC-ok; listC-exact; UncutEnv)
+open import simultaneous.Listing using (listC-ok; listC-exact; UncutEnv; connected-is)
 open import simultaneous.TableCorr using (Rel; Stable; stable-sub; OkAt; across-of; steady-of; Same; same; φ≡; nl→; put→; Corr; keys; in-keys; nl-ev)
 open import simultaneous.TableKit using (Rows; TR; Got)
 open import simultaneous.Horizon using (Tag; T-not; module Cuts; module RejoinB; bounded-≃; module ConnBd)
@@ -364,7 +364,7 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
 
   -- A reader row, read off its hot.
   rd-row : ∀ {N k e} → TR (P N) k e → RjRow q (hotOf (σ N)) k e
-  rd-row {N} (_ , refl , r) = rejoin-inv q (hotOf (σ N)) r
+  rd-row {N} x = rejoin-inv q (hotOf (σ N)) (tr-at (connected-is (3 + N) n′ (here refl) q) x)
 
   -- A reader row off a hot row, not late: that row unpinned and not late
   -- for the source.

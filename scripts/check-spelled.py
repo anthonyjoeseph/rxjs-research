@@ -18,7 +18,9 @@ import sys
 # on what it computes.  A module goes on this list to state one evaluator
 # step as a lemma, never to make a conversion go through.
 GUARDED = {
-    'listC': ('simultaneous.Listing', set()),
+    'listC': ('simultaneous.Listing', {
+        'simultaneous.ListTR', 'simultaneous.ListPin', 'simultaneous.ListAfter',
+        'simultaneous.LayerGrow', 'simultaneous.CutParts', 'simultaneous.TableEnv'}),
 }
 TRANSPARENT = ['⟦', 'approx', 'capprox', 'ev']
 

@@ -53,6 +53,10 @@ tr-at refl (_ , refl , x) = x
 at-tr : ∀ {X : Set} {m : Maybe (Tb.Listed X)} {L k e} → m ≡ just L → (k , e) ∈ rows L → TR m k e
 at-tr {L = L} eq x = L , eq , x
 
+-- Rows of a table, read off an equal one.
+via : ∀ {X : Set} {m m′ : Maybe (Tb.Listed X)} {k e} → m ≡ m′ → TR m k e → TR m′ k e
+via refl x = x
+
 self-exact : ∀ {X : Set} {m : Maybe (Tb.Listed X)} {L} → m ≡ just L → Exactly L (TR m)
 self-exact eq _ = record { sound = at-tr eq ; complete = tr-at eq }
 
@@ -69,51 +73,66 @@ ent K n o uρ s x with listC-ok K n o uρ s
 ------------------------------------------------------------------------
 -- The leaves
 
-cold-tr : ∀ {Γ} {X : Set} K n (m : From X 0) {ρ : All Tb.Listed Γ} p {k e}
-  → TR (listC K n (cold (fixed m)) ρ p) k e ⇔ ((k , e) ∈ walkN K (start p m))
-cold-tr K n m p = mk⇔ (λ { (_ , refl , x) → x }) (λ x → _ , refl , x)
+opaque
+  unfolding listC
+
+  cold-tr : ∀ {Γ} {X : Set} K n (m : From X 0) {ρ : All Tb.Listed Γ} p {k e}
+    → TR (listC K n (cold (fixed m)) ρ p) k e ⇔ ((k , e) ∈ walkN K (start p m))
+  cold-tr K n m p = mk⇔ (λ { (_ , refl , x) → x }) (λ x → _ , refl , x)
 
 data Of1 {X : Set} (p : Pos) (x : X) : Pos → Ev X → Set where
   o₀ : Of1 p x (p ⊕ [ ix 0 ]) (out x)
   oₑ : Of1 p x (p ⊕ [ last ]) end
 
-of1 : ∀ {Γ} {X : Set} K n (x : X) {ρ : All Tb.Listed Γ} p {k e}
-  → TR (listC K n (of (x ∷ [])) ρ p) k e ⇔ Of1 p x k e
-of1 K n x p = mk⇔ (λ { (_ , refl , here refl) → o₀ ; (_ , refl , there (here refl)) → oₑ ; (_ , refl , there (there ())) })
-                  (λ { o₀ → _ , refl , here refl ; oₑ → _ , refl , there (here refl) })
+opaque
+  unfolding listC
+
+  of1 : ∀ {Γ} {X : Set} K n (x : X) {ρ : All Tb.Listed Γ} p {k e}
+    → TR (listC K n (of (x ∷ [])) ρ p) k e ⇔ Of1 p x k e
+  of1 K n x p = mk⇔ (λ { (_ , refl , here refl) → o₀ ; (_ , refl , there (here refl)) → oₑ ; (_ , refl , there (there ())) })
+                    (λ { o₀ → _ , refl , here refl ; oₑ → _ , refl , there (here refl) })
 
 data Of2 {X : Set} (p : Pos) (x y : X) : Pos → Ev X → Set where
   o₀ : Of2 p x y (p ⊕ [ ix 0 ]) (out x)
   o₁ : Of2 p x y (p ⊕ [ ix 1 ]) (out y)
   oₑ : Of2 p x y (p ⊕ [ last ]) end
 
-of2 : ∀ {Γ} {X : Set} K n (x y : X) {ρ : All Tb.Listed Γ} p {k e}
-  → TR (listC K n (of (x ∷ y ∷ [])) ρ p) k e ⇔ Of2 p x y k e
-of2 K n x y p = mk⇔ (λ { (_ , refl , here refl) → o₀ ; (_ , refl , there (here refl)) → o₁
-                       ; (_ , refl , there (there (here refl))) → oₑ ; (_ , refl , there (there (there ()))) })
-                    (λ { o₀ → _ , refl , here refl ; o₁ → _ , refl , there (here refl)
-                       ; oₑ → _ , refl , there (there (here refl)) })
+opaque
+  unfolding listC
+
+  of2 : ∀ {Γ} {X : Set} K n (x y : X) {ρ : All Tb.Listed Γ} p {k e}
+    → TR (listC K n (of (x ∷ y ∷ [])) ρ p) k e ⇔ Of2 p x y k e
+  of2 K n x y p = mk⇔ (λ { (_ , refl , here refl) → o₀ ; (_ , refl , there (here refl)) → o₁
+                         ; (_ , refl , there (there (here refl))) → oₑ ; (_ , refl , there (there (there ()))) })
+                      (λ { o₀ → _ , refl , here refl ; o₁ → _ , refl , there (here refl)
+                         ; oₑ → _ , refl , there (there (here refl)) })
 
 ------------------------------------------------------------------------
 -- One input
 
-map-tr : ∀ {Γ} {X Y : Set} K n (g : X → Y) (s : Obs Timeline Γ X) {ρ : All Tb.Listed Γ} → UncutEnv ρ → ∀ p {k e}
-  → TR (listC K n (map g s) ρ p) k e ⇔ MapT g (TR (listC K n s ρ p)) k e
-map-tr K n g s {ρ} uρ p with listC-ok K n (map g s) uρ p
-... | L , eq , u with bind⁻ {m = listC K n s ρ p} eq
-... | o , eo , refl = mk⇔ (λ x → sound ex (tr-at eq x)) (λ x → at-tr eq (complete ex x))
-  where
-    ex : Exact (Tb.mapRows g o) (MapT g (TR (listC K n s ρ p)))
-    ex = map-exact g (self-exact eo) u
+opaque
+  unfolding listC
 
-scan-tr : ∀ {Γ} {X Y : Set} K n (f : Y → X → Y) (z : Y) (s : Obs Timeline Γ X) {ρ : All Tb.Listed Γ} → UncutEnv ρ → ∀ p {k e}
-  → TR (listC K n (scan f z s) ρ p) k e ⇔ Scan.ScanT f z (TR (listC K n s ρ p)) k e
-scan-tr K n f z s {ρ} uρ p with listC-ok K n (scan f z s) uρ p
-... | L , eq , u with bind⁻ {m = listC K n s ρ p} eq
-... | o , eo , refl = mk⇔ (λ x → sound ex (tr-at eq x)) (λ x → at-tr eq (complete ex x))
-  where
-    ex : Exact (Tb.scanRows f z o) (Scan.ScanT f z (TR (listC K n s ρ p)))
-    ex = scan-exact f z o (self-exact eo) u
+  map-tr : ∀ {Γ} {X Y : Set} K n (g : X → Y) (s : Obs Timeline Γ X) {ρ : All Tb.Listed Γ} → UncutEnv ρ → ∀ p {k e}
+    → TR (listC K n (map g s) ρ p) k e ⇔ MapT g (TR (listC K n s ρ p)) k e
+  map-tr K n g s {ρ} uρ p with listC-ok K n (map g s) uρ p
+  ... | L , eq , u with bind⁻ {m = listC K n s ρ p} eq
+  ... | o , eo , refl = mk⇔ (λ x → sound ex (tr-at eq x)) (λ x → at-tr eq (complete ex x))
+    where
+      ex : Exact (Tb.mapRows g o) (MapT g (TR (listC K n s ρ p)))
+      ex = map-exact g (self-exact eo) u
+
+opaque
+  unfolding listC
+
+  scan-tr : ∀ {Γ} {X Y : Set} K n (f : Y → X → Y) (z : Y) (s : Obs Timeline Γ X) {ρ : All Tb.Listed Γ} → UncutEnv ρ → ∀ p {k e}
+    → TR (listC K n (scan f z s) ρ p) k e ⇔ Scan.ScanT f z (TR (listC K n s ρ p)) k e
+  scan-tr K n f z s {ρ} uρ p with listC-ok K n (scan f z s) uρ p
+  ... | L , eq , u with bind⁻ {m = listC K n s ρ p} eq
+  ... | o , eo , refl = mk⇔ (λ x → sound ex (tr-at eq x)) (λ x → at-tr eq (complete ex x))
+    where
+      ex : Exact (Tb.scanRows f z o) (Scan.ScanT f z (TR (listC K n s ρ p)))
+      ex = scan-exact f z o (self-exact eo) u
 
 ------------------------------------------------------------------------
 -- Joiners
@@ -122,67 +141,82 @@ scan-tr K n f z s {ρ} uρ p with listC-ok K n (scan f z s) uρ p
 laneD : ∀ {Γ} {X Y : Set} → ℕ → ℕ → (X → Obs Timeline Γ Y) → All Tb.Listed Γ → X → Den Y
 laneD K n f ρ x = coldAt (λ s → TR (listC K n (f x) ρ s))
 
-merge-tr : ∀ {Γ} {X Y : Set} K n (f : X → Obs Timeline Γ Y) (s : Obs Timeline Γ X) {ρ : All Tb.Listed Γ} → UncutEnv ρ → ∀ p {k e}
-  → TR (listC K n (flatMap (mergeᶠ nothing) f s) ρ p) k e ⇔ Merge.JoinT (laneD K n f ρ) (TR (listC K n s ρ p)) k e
-merge-tr K n f s {ρ} uρ p with listC-ok K n (flatMap (mergeᶠ nothing) f s) uρ p
-... | L , eq , u with bind⁻ {m = listC K n s ρ p} eq
-... | o , eo , e₁ with bind⁻ {m = Tb.lanes (afterL (λ a → listC K n (f a) ρ)) (values (rows o))} e₁
-... | ls , els , refl = mk⇔ (λ x → sound ex (tr-at eq x)) (λ x → at-tr eq (complete ex x))
-  where
-    ex : Exact L (Merge.JoinT (laneD K n f ρ) (TR (listC K n s ρ p)))
-    ex = merge-exact (laneD K n f ρ) o ls (self-exact eo)
-      (lanes-from {ln = afterL (λ a → listC K n (f a) ρ)} {D = λ a → After (laneD K n f ρ a)}
-        (afterL-exact {ln = λ a → listC K n (f a) ρ} {D = λ a → enter (laneD K n f ρ a)} (λ el → truncate-exact (self-exact el))) els)
-      (lanes-to {ln = afterL (λ a → listC K n (f a) ρ)} els) u
+opaque
+  unfolding listC
 
-sw-tr : ∀ {Γ} {X Y : Set} K n (f : X → Obs Timeline Γ Y) (s : Obs Timeline Γ X) {ρ : All Tb.Listed Γ} → UncutEnv ρ → ∀ p {k e}
-  → TR (listC K n (flatMap switchᶠ f s) ρ p) k e ⇔ Switch.JoinT (laneD K n f ρ) (TR (listC K n s ρ p)) k e
-sw-tr K n f s {ρ} uρ p with listC-ok K n (flatMap switchᶠ f s) uρ p
-... | L , eq , u with bind⁻ {m = listC K n s ρ p} eq
-... | o , eo , e₁ with bind⁻ {m = Tb.lanes (afterL (λ a → listC K n (f a) ρ)) (values (rows o))} e₁
-... | ls , els , refl = mk⇔ (λ x → sound ex (tr-at eq x)) (λ x → at-tr eq (complete ex x))
-  where
-    ex : Exact L (Switch.JoinT (laneD K n f ρ) (TR (listC K n s ρ p)))
-    ex = switch-exact (laneD K n f ρ) o ls (self-exact eo)
-      (lanes-from {ln = afterL (λ a → listC K n (f a) ρ)} {D = λ a → After (laneD K n f ρ a)}
-        (afterL-exact {ln = λ a → listC K n (f a) ρ} {D = λ a → enter (laneD K n f ρ a)} (λ el → truncate-exact (self-exact el))) els)
-      (lanes-to {ln = afterL (λ a → listC K n (f a) ρ)} els) u
+  merge-tr : ∀ {Γ} {X Y : Set} K n (f : X → Obs Timeline Γ Y) (s : Obs Timeline Γ X) {ρ : All Tb.Listed Γ} → UncutEnv ρ → ∀ p {k e}
+    → TR (listC K n (flatMap (mergeᶠ nothing) f s) ρ p) k e ⇔ Merge.JoinT (laneD K n f ρ) (TR (listC K n s ρ p)) k e
+  merge-tr K n f s {ρ} uρ p with listC-ok K n (flatMap (mergeᶠ nothing) f s) uρ p
+  ... | L , eq , u with bind⁻ {m = listC K n s ρ p} eq
+  ... | o , eo , e₁ with bind⁻ {m = Tb.lanes (afterL (λ a → listC K n (f a) ρ)) (values (rows o))} e₁
+  ... | ls , els , refl = mk⇔ (λ x → sound ex (tr-at eq x)) (λ x → at-tr eq (complete ex x))
+    where
+      ex : Exact L (Merge.JoinT (laneD K n f ρ) (TR (listC K n s ρ p)))
+      ex = merge-exact (laneD K n f ρ) o ls (self-exact eo)
+        (lanes-from {ln = afterL (λ a → listC K n (f a) ρ)} {D = λ a → After (laneD K n f ρ a)}
+          (afterL-exact {ln = λ a → listC K n (f a) ρ} {D = λ a → enter (laneD K n f ρ a)} (λ el → truncate-exact (self-exact el))) els)
+        (lanes-to {ln = afterL (λ a → listC K n (f a) ρ)} els) u
 
-ex-tr : ∀ {Γ} {X Y : Set} K n (f : X → Obs Timeline Γ Y) (s : Obs Timeline Γ X) {ρ : All Tb.Listed Γ} → UncutEnv ρ → ∀ p {k e}
-  → TR (listC K n (flatMap exhaustᶠ f s) ρ p) k e ⇔ Exhaust.JoinT (laneD K n f ρ) (TR (listC K n s ρ p)) k e
-ex-tr K n f s {ρ} uρ p with listC-ok K n (flatMap exhaustᶠ f s) uρ p
-... | L , eq , u with bind⁻ {m = listC K n s ρ p} eq
-... | o , eo , e₁ with bind⁻ {m = Tb.lanes (afterL (λ a → listC K n (f a) ρ)) (values (rows o))} e₁
-... | ls , els , refl = mk⇔ (λ x → sound ex (tr-at eq x)) (λ x → at-tr eq (complete ex x))
-  where
-    ex : Exact L (Exhaust.JoinT (laneD K n f ρ) (TR (listC K n s ρ p)))
-    ex = exhaust-exact (laneD K n f ρ) o ls (self-exact eo)
-      (lanes-from {ln = afterL (λ a → listC K n (f a) ρ)} {D = λ a → After (laneD K n f ρ a)}
-        (afterL-exact {ln = λ a → listC K n (f a) ρ} {D = λ a → enter (laneD K n f ρ a)} (λ el → truncate-exact (self-exact el))) els)
-      (lanes-to {ln = afterL (λ a → listC K n (f a) ρ)} els) u
+opaque
+  unfolding listC
 
-bounded-tr : ∀ {Γ} {X Y : Set} K n j (f : X → Obs Timeline Γ Y) (s : Obs Timeline Γ X) {ρ : All Tb.Listed Γ} → UncutEnv ρ → ∀ p {k e}
-  → TR (listC K n (flatMap (mergeᶠ (just j)) f s) ρ p) k e ⇔ Bounded.JoinT j (laneD K n f ρ) (TR (listC K n s ρ p)) k e
-bounded-tr K n j f s {ρ} uρ p with listC-ok K n (flatMap (mergeᶠ (just j)) f s) uρ p
-... | L , eq , u with bind⁻ {m = listC K n s ρ p} eq
-... | o , eo , e₁ = mk⇔ (λ x → sound ex (tr-at eq x)) (λ x → at-tr eq (complete ex x))
-  where
-    ex : Exact L (Bounded.JoinT j (laneD K n f ρ) (TR (listC K n s ρ p)))
-    ex = bounded-exact j (laneD K n f ρ) (TR (listC K n s ρ p)) (afterL (λ a → listC K n (f a) ρ)) o (self-exact eo)
-      (afterL-exact {ln = λ a → listC K n (f a) ρ} {D = λ a → enter (laneD K n f ρ a)} (λ el → truncate-exact (self-exact el))) e₁ u
+  sw-tr : ∀ {Γ} {X Y : Set} K n (f : X → Obs Timeline Γ Y) (s : Obs Timeline Γ X) {ρ : All Tb.Listed Γ} → UncutEnv ρ → ∀ p {k e}
+    → TR (listC K n (flatMap switchᶠ f s) ρ p) k e ⇔ Switch.JoinT (laneD K n f ρ) (TR (listC K n s ρ p)) k e
+  sw-tr K n f s {ρ} uρ p with listC-ok K n (flatMap switchᶠ f s) uρ p
+  ... | L , eq , u with bind⁻ {m = listC K n s ρ p} eq
+  ... | o , eo , e₁ with bind⁻ {m = Tb.lanes (afterL (λ a → listC K n (f a) ρ)) (values (rows o))} e₁
+  ... | ls , els , refl = mk⇔ (λ x → sound ex (tr-at eq x)) (λ x → at-tr eq (complete ex x))
+    where
+      ex : Exact L (Switch.JoinT (laneD K n f ρ) (TR (listC K n s ρ p)))
+      ex = switch-exact (laneD K n f ρ) o ls (self-exact eo)
+        (lanes-from {ln = afterL (λ a → listC K n (f a) ρ)} {D = λ a → After (laneD K n f ρ a)}
+          (afterL-exact {ln = λ a → listC K n (f a) ρ} {D = λ a → enter (laneD K n f ρ a)} (λ el → truncate-exact (self-exact el))) els)
+        (lanes-to {ln = afterL (λ a → listC K n (f a) ρ)} els) u
+
+opaque
+  unfolding listC
+
+  ex-tr : ∀ {Γ} {X Y : Set} K n (f : X → Obs Timeline Γ Y) (s : Obs Timeline Γ X) {ρ : All Tb.Listed Γ} → UncutEnv ρ → ∀ p {k e}
+    → TR (listC K n (flatMap exhaustᶠ f s) ρ p) k e ⇔ Exhaust.JoinT (laneD K n f ρ) (TR (listC K n s ρ p)) k e
+  ex-tr K n f s {ρ} uρ p with listC-ok K n (flatMap exhaustᶠ f s) uρ p
+  ... | L , eq , u with bind⁻ {m = listC K n s ρ p} eq
+  ... | o , eo , e₁ with bind⁻ {m = Tb.lanes (afterL (λ a → listC K n (f a) ρ)) (values (rows o))} e₁
+  ... | ls , els , refl = mk⇔ (λ x → sound ex (tr-at eq x)) (λ x → at-tr eq (complete ex x))
+    where
+      ex : Exact L (Exhaust.JoinT (laneD K n f ρ) (TR (listC K n s ρ p)))
+      ex = exhaust-exact (laneD K n f ρ) o ls (self-exact eo)
+        (lanes-from {ln = afterL (λ a → listC K n (f a) ρ)} {D = λ a → After (laneD K n f ρ a)}
+          (afterL-exact {ln = λ a → listC K n (f a) ρ} {D = λ a → enter (laneD K n f ρ a)} (λ el → truncate-exact (self-exact el))) els)
+        (lanes-to {ln = afterL (λ a → listC K n (f a) ρ)} els) u
+
+opaque
+  unfolding listC
+
+  bounded-tr : ∀ {Γ} {X Y : Set} K n j (f : X → Obs Timeline Γ Y) (s : Obs Timeline Γ X) {ρ : All Tb.Listed Γ} → UncutEnv ρ → ∀ p {k e}
+    → TR (listC K n (flatMap (mergeᶠ (just j)) f s) ρ p) k e ⇔ Bounded.JoinT j (laneD K n f ρ) (TR (listC K n s ρ p)) k e
+  bounded-tr K n j f s {ρ} uρ p with listC-ok K n (flatMap (mergeᶠ (just j)) f s) uρ p
+  ... | L , eq , u with bind⁻ {m = listC K n s ρ p} eq
+  ... | o , eo , e₁ = mk⇔ (λ x → sound ex (tr-at eq x)) (λ x → at-tr eq (complete ex x))
+    where
+      ex : Exact L (Bounded.JoinT j (laneD K n f ρ) (TR (listC K n s ρ p)))
+      ex = bounded-exact j (laneD K n f ρ) (TR (listC K n s ρ p)) (afterL (λ a → listC K n (f a) ρ)) o (self-exact eo)
+        (afterL-exact {ln = λ a → listC K n (f a) ρ} {D = λ a → enter (laneD K n f ρ a)} (λ el → truncate-exact (self-exact el))) e₁ u
 
 -- The bounded merge's levels, as its listing grows them: each entry a
 -- value with its lane at each start the schedule allows.
-bounded-entries : ∀ {Γ} {X Y : Set} K n j (f : X → Obs Timeline Γ Y) (s : Obs Timeline Γ X) {ρ : All Tb.Listed Γ} → UncutEnv ρ → ∀ p
-  → Σ (Tb.Listed X) λ o → Σ (List (ℕ × Pos × X × List (Pos × Tb.Listed Y))) λ G → listC K n s ρ p ≡ just o
-    × BoundedL.levels j (afterL (λ a → listC K n (f a) ρ)) o (length (values (rows o))) 0 [] (Order.nths (values (rows o)) 0) ≡ just G
-    × LevelsFine j (laneD K n f ρ) (TR (listC K n s ρ p)) (afterL (λ a → listC K n (f a) ρ)) G
-bounded-entries K n j f s {ρ} uρ p with listC-ok K n (flatMap (mergeᶠ (just j)) f s) uρ p
-... | L , eq , u with bind⁻ {m = listC K n s ρ p} eq
-... | o , eo , e₁ with bind⁻ {m = BoundedL.levels j (afterL (λ a → listC K n (f a) ρ)) o (length (values (rows o))) 0 [] (Order.nths (values (rows o)) 0)} e₁
-... | G , eG , refl = o , G , eo , eG ,
-  bounded-levels j (laneD K n f ρ) (TR (listC K n s ρ p)) (afterL (λ a → listC K n (f a) ρ)) o (self-exact eo)
-    (afterL-exact {ln = λ a → listC K n (f a) ρ} {D = λ a → enter (laneD K n f ρ a)} (λ el → truncate-exact (self-exact el))) eG u
+opaque
+  unfolding listC
+
+  bounded-entries : ∀ {Γ} {X Y : Set} K n j (f : X → Obs Timeline Γ Y) (s : Obs Timeline Γ X) {ρ : All Tb.Listed Γ} → UncutEnv ρ → ∀ p
+    → Σ (Tb.Listed X) λ o → Σ (List (ℕ × Pos × X × List (Pos × Tb.Listed Y))) λ G → listC K n s ρ p ≡ just o
+      × BoundedL.levels j (afterL (λ a → listC K n (f a) ρ)) o (length (values (rows o))) 0 [] (Order.nths (values (rows o)) 0) ≡ just G
+      × LevelsFine j (laneD K n f ρ) (TR (listC K n s ρ p)) (afterL (λ a → listC K n (f a) ρ)) G
+  bounded-entries K n j f s {ρ} uρ p with listC-ok K n (flatMap (mergeᶠ (just j)) f s) uρ p
+  ... | L , eq , u with bind⁻ {m = listC K n s ρ p} eq
+  ... | o , eo , e₁ with bind⁻ {m = BoundedL.levels j (afterL (λ a → listC K n (f a) ρ)) o (length (values (rows o))) 0 [] (Order.nths (values (rows o)) 0)} e₁
+  ... | G , eG , refl = o , G , eo , eG ,
+    bounded-levels j (laneD K n f ρ) (TR (listC K n s ρ p)) (afterL (λ a → listC K n (f a) ρ)) o (self-exact eo)
+      (afterL-exact {ln = λ a → listC K n (f a) ρ} {D = λ a → enter (laneD K n f ρ a)} (λ el → truncate-exact (self-exact el))) eG u
 
 ------------------------------------------------------------------------
 -- A finite exact table's values, in order
