@@ -327,26 +327,31 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
                 shape (inj₂ (c , e₁ , _ , k₀)) =
                   inj₂ (j₂ , a₂ , proj₁ sb , c , subst (CB.BN.Starts N j₂ q (CB.BN.Sched N j₂)) e₁ (proj₂ sb) , ⊕-injˡ (LaneRec.seat (RCc N xo)) c (trans stq e₁) , k₀)
 
+    -- A record's table is its value's at its subscription.
+    tab-of : ∀ N (R : LaneRec N) {s₀ a₀ c e} → LaneRec.st R ≡ s₀ → LaneRec.a R ≡ a₀ → TR (Tab n (f a₀) ρ s₀ N) c e → TR (LaneRec.tab R) c e
+    tab-of N R refl refl y = y
+
     -- The lane a queued one waited on: of a lower level, started, its
     -- record ending at the queued one's seat, subscribed before.
     Waited : ∀ N → ℕ → Pos → Set
     Waited N j c = Σ ℕ λ j′ → j′ < j × Σ Pos λ q′ → Σ A λ a′ → Σ (Values.Nth (oM N) j′ q′ a′) λ nth′
       → (Started N (NT.nth-val N nth′) × TR (LaneRec.tab (RCc N (NT.nth-val N nth′))) c end) × LaneRec.st (RCc N (NT.nth-val N nth′)) ≺ c
 
-    waited : ∀ N {j c} → CB.BN.Kth N (_≡ c) (CB.BN.Sched N j) 0 → Waited N j c
-    waited N {j} {c} k₀ = proj₁ SE , proj₁ (proj₂ SE) , q′ , a′ , nth′ , ((proj₁ SE , s₀ , (nth′ , sts′) , sym (proj₁ r)) , tc) , subst (_≺ c) (sym (proj₁ r)) (proj₂ aft)
+    -- Over its parts as variables: a projection of the schedule against
+    -- its `where` name compares two whole records (`docs/agda-traps.md`).
+    waited-of : ∀ N {j c j′ q′ a′ s₀} → j′ < j → (nth′ : Values.Nth (oM N) j′ q′ a′) → CB.BN.Starts N j′ q′ (CB.BN.Sched N j′) s₀
+              → TR (Tab n (f a′) ρ s₀ N) c end → s₀ ≺ c → Waited N j c
+    waited-of N {c = c} {j′} {q′} {a′} {s₀} lt nth′ sts′ y l =
+      j′ , lt , q′ , a′ , nth′ , ((j′ , s₀ , (nth′ , sts′) , sym (proj₁ r)) , tab-of N (RCc N (NT.nth-val N nth′)) (proj₁ r) (proj₂ r) y)
+      , subst (_≺ c) (sym (proj₁ r)) l
       where
-        SE = SO.sched-end N j k₀
-        en = proj₂ (proj₂ SE)
-        q′ = proj₁ en
-        a′ = proj₁ (proj₂ en)
-        s₀ = proj₁ (proj₂ (proj₂ en))
-        nth′ = proj₁ (proj₂ (proj₂ (proj₂ en)))
-        sts′ = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ en))))
-        aft = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ en))))
         r = cc-rc-sub N (NT.nth-val N nth′) (nth′ , sts′)
-        tc : TR (LaneRec.tab (RCc N (NT.nth-val N nth′))) c end
-        tc = subst₂ (λ w b → TR (Tab n (f b) ρ w N) c end) (sym (proj₁ r)) (sym (proj₂ r)) (proj₁ (proj₁ aft))
+
+    waited : ∀ N {j c} → CB.BN.Kth N (_≡ c) (CB.BN.Sched N j) 0 → Waited N j c
+    waited N {j} {c} k₀ = go (SO.sched-end N j k₀)
+      where
+        go : _ → Waited N j c
+        go (_ , lt , _ , _ , _ , nth′ , sts′ , (y , _) , l) = waited-of N lt nth′ sts′ y l
 
     ----------------------------------------------------------------------
     -- EVERY SEAT IN A VALUE'S WORLD: a value's lane under its row's
@@ -1553,7 +1558,10 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
                    → MJ.J.Done N c ⇔ MJ*.J.Done N (lφ (RCc N xo) c)
 
     module SP = MergeParts.SeatParts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccSeat ccJ ccOrd
-    module CF = MergeOrd.SeatOrdBy.Fields n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccSeat ccJ ccOrd (λ N {c} → cc-done-src N {c}) (λ N {q} {a} {c} → cc-done-lane N {q} {a} {c})
+
+    -- The assembly's one member named, not its module applied: the copy
+    -- never finishes (`docs/agda-traps.md`).
+    corr-by = MergeOrd.SeatOrdBy.Fields.j-corr n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccSeat ccJ ccOrd
 
     cc-corr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr {B} p c₁ (φ′ N) (CJ.Put′ N) (Late′ N) (TR (Pd op N)) (TR (CJ.Q′ N))
-    cc-corr = CF.j-corr
+    cc-corr = corr-by (λ N {c} → cc-done-src N {c}) (λ N {q} {a} {c} → cc-done-lane N {q} {a} {c})
