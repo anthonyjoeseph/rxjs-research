@@ -38,7 +38,7 @@ open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (Rel; module Rel; OkAt; Corr; module Corr)
 open import simultaneous.TableKit using (Rows; TR)
 open import simultaneous.TableEnv
-  using (Ren; ψ; Tab; LinkedOn; RestAt; Out; EnvR; maps; lw; lw*; Admits; Fair; fair; fair-dn; fair-ord; Order; Maps;
+  using (Below; Ren; ψ; Tab; LinkedOn; RestAt; Out; EnvR; maps; lw; lw*; Admits; Fair; fair; fair-dn; fair-ord; Order; Maps;
   _⊕ˡ_; ⊕ˡ-⊕; ⊑-⊕ˡ; ord-down; late; ns-ix; SeatedAt; seat-at; seat-of; seat-dn; HotsLive; linked-l; linked-r)
 open import simultaneous.TableHot using (annZs; module ConnEnv)
 
@@ -88,6 +88,11 @@ fair-off {R = R} Rr N F {k} x zs refl = go x
     go {skip}  y = unp-off y tt
     go {end}   y = unp-off y tt
 
+-- A pair seen is seen by the reader of each lane it lies in.
+reads-fair : ∀ {Γ} {Ψ : Maps Γ} {ρ N q q* c u u*} → Fair Ψ ρ N q q* c u u* → T c → ∀ {X} (i : X ∈ Γ) {h e x ys x* ys*}
+           → Rows (lookup (ρ N) i) h e → u ≡ h ⊕ˡ (sub x ∷ ys) → u* ≡ ψ (Ψ i N) h ⊕ˡ (sub x* ∷ ys*) → Fair Ψ ρ N q q* true x x*
+reads-fair (fair _ _ _ _ rf _ _) = rf
+
 -- THE CONNECT'S PAIRS, from its source's record and its link.
 module ConnFair {Γ A} n (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
@@ -128,8 +133,7 @@ module ConnFair {Γ A} n (s : Obs Timeline Γ A)
 
       G5 : T c → ∀ {X} (i : X ∈ Γ) {h e x ys x* ys*} → Rows (lookup (ρ N) i) h e → u ≡ h ⊕ˡ (sub x ∷ ys)
          → u* ≡ ψ (maps env i N) h ⊕ˡ (sub x* ∷ ys*) → Fair (maps env) ρ N p p* true x x*
-      G5 tb with G
-      ... | fair _ _ _ _ rfG _ _ = rfG tb
+      G5 = reads-fair G
 
       al′ : ∀ {X} (i : X ∈ A ∷ Γ) {h e} → Rows (lookup (ρ′ N) i) h e → Unpinned e → ¬ late (Ψ′ Rs i N) h → ¬ h ⊑ u
           → Order c u u* h (ψ (Ψ′ Rs i N) h)
@@ -145,7 +149,8 @@ module ConnFair {Γ A} n (s : Obs Timeline Γ A)
           → u* ≡ ψ (Ψ′ Rs i N) h ⊕ˡ (sub x* ∷ ys*) → Fair (Ψ′ Rs) ρ′ N s s* true x x*
       rf′ tb (here refl) {h} {e} {x} {ys} r eq _ = ⊥-elim (off {h} {e} {x} {ys} tb r eq)
       rf′ tb (there i) {h} {e} {x} {ys} {x*} {ys*} r eq e* =
-        fair-ext N (rf tb i {h} {e} {x} {ys} {x*} {ys*} r eq e*) (G5 tb i {h} {e} {x} {ys} {x*} {ys*} r eq e*) L ns
+        fair-ext N (rf tb i {h} {e} {x} {ys} {x*} {ys*} r eq e*) (G5 tb i {h} {e} {x} {ys} {x*} {ys*} r eq e*)
+          (λ {X} j {h′} {e′} {v} {ys′} {v*} {ys*′} → L {X} j {h′} {e′} {v} {ys′} {v*} {ys*′}) (λ {h′} {e′} {v} {ys′} → ns {h′} {e′} {v} {ys′})
 
       la′ : T c → ∀ {X} (i : X ∈ A ∷ Γ) {h e v ys} → Rows (lookup (ρ′ N) i) h e → s ≡ h ⊕ˡ (sub v ∷ ys)
           → Σ Pos λ v* → Σ (List Label) λ ys* → s* ≡ ψ (Ψ′ Rs i N) h ⊕ˡ (sub v* ∷ ys*)
@@ -153,7 +158,7 @@ module ConnFair {Γ A} n (s : Obs Timeline Γ A)
       la′ tb (there i) {h} {e} {v} {ys} r eq = la tb i {h} {e} {v} {ys} r eq
 
       lf′ : T c → ∀ {X} (i : X ∈ A ∷ Γ) {h e v ys v* ys*} → Rows (lookup (ρ′ N) i) h e → s ≡ h ⊕ˡ (sub v ∷ ys)
-          → s* ≡ ψ (Ψ′ Rs i N) h ⊕ˡ (sub v* ∷ ys*) → ¬ u ⊑ v → Fair (Ψ′ Rs) ρ′ N u u* true v v*
+          → s* ≡ ψ (Ψ′ Rs i N) h ⊕ˡ (sub v* ∷ ys*) → ¬ Below u v → Fair (Ψ′ Rs) ρ′ N u u* true v v*
       lf′ tb (here refl) {h} {e} {v} {ys} r eq _ _ = ⊥-elim (ns {h} {e} {v} {ys} r eq)
       lf′ tb (there i) {h} {e} {v} {ys} {v*} {ys*} r eq e* nu =
         fair-ext N (lf tb i {h} {e} {v} {ys} {v*} {ys*} r eq e* nu) (L i {h} {e} {v} {ys} {v*} {ys*} r eq e*)
