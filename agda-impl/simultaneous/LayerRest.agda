@@ -50,7 +50,7 @@ open import denotation.Laws.Modulus using (≺-≼-≺; ≼-≺-≺; ≺→≼; 
 open import denotation.Laws.Count using (⊑?)
 import quickcheck.Tabled as Tb
 open import simultaneous.Listing using (listC; listC-ok; UncutEnv)
-open import simultaneous.TableCorr using (OkAt; Rel; Corr; Same; same; φ≡; nl→; put→)
+open import simultaneous.TableCorr using (OkAt; Rel; Corr)
 open import simultaneous.TableKit using (TR; M) renaming (ends to end-m)
 open import simultaneous.Horizon using (Tag; free; held)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
@@ -59,11 +59,11 @@ open import simultaneous.TreeBounded using (env-elim; env-in)
 open import simultaneous.TableEnv using (tab-at; den-ex; den; den-ok; admits-at; w-mono; HotD; admits-step; Ren; Maps; RestAt; Out; out; same-bd; Full; Coh; Tab; Tab*; wk; fair-dn; fair-ord; before-lane; Alike; alike; cut; cut-put; EnvR; maps; lw; lw*; Admits; EnvCut; BdFair; LaneFree;
   Aligned; LinkedOn; AlignedAt; alignedAt-r*; Linked; linked-r*; Lvl; Fair; Order; Twin; Parts; shownᵇ; _⊕ˡ_; ⊑-⊕ˡ; ⊑-cmp; ⊕-ˡ;
   apart-ext; ord-ext; ahead-back; flat-ap; img-row; ord-down; ahead-up; Ahead; Placed; PutPast; dbd; FairAll; HangTo; HangFrom; plain-free; elab-free; both-held; hangs→; hangs←)
-open import simultaneous.TableFlat using (module Flat; ≼-ˡ; if-≡; module TabRows; unpin-pin←; in-if)
+open import simultaneous.TableFlat using (module Flat; ≼-ˡ; module TabRows; unpin-pin←; in-if)
 open import simultaneous.TableRows using (proper⊆; part-≺; rejoin-inv)
 open import simultaneous.MergeEach using (unpin-end; rejoin-end)
 open import denotation.Laws.BoundedInv using (end-uniq)
-open import simultaneous.TableLayers using (module Layers; module FlatRel; fbd-same; src-coh; core-coh)
+open import simultaneous.TableLayers using (module Layers; module FlatRel; fbd-same)
 open import simultaneous.MergeParts using (⊕ˡ-++)
 open TabRows using (endAt; endAt-E)
 open import simultaneous.JoinRest using (lvl-sub*; pl-sub*)
@@ -965,28 +965,3 @@ flat-rel n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* env p p* ad ad* al lk =
   out (Layer.rel Lf) (Layer.rest Lf) (fbd-same (G.core-pin op Os Ls Lc al lk)) same-bd
   where open FlatRel n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* env p p* ad ad* al lk
         Lf = LayerRest.flatmap-layer n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls Lc al lk
-
-
--- A flatMap's map is its lanes' flatMap's, re-emitted by the combined
--- scan: coherent where the lanes' flatMap is.
-flat-coh : ∀ {Γ A B} n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-           (Fs : Full n s) (Ff : ∀ a → Full n (f a)) (Ffc : ∀ a → Coh n (f a) (Ff a))
-         → Coh n s Fs → Coh n (flatMap op f s) (flat-rel n op f s Fs Ff Ffc)
-flat-coh n op f s Fs Ff Ffc cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y =
-  same φe nle pte
-  where R  = Out.rel (flat-rel n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E p p* a a* al lk)
-        R′ = Out.rel (flat-rel n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′)
-        module X  = FlatRel n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E  p p* a  a*  al  lk
-        module X′ = FlatRel n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′
-        cc : Same (FlatRel.Rc n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E p p* a a* al lk) (FlatRel.Rc n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′) N y
-        cc = core-coh n op f s Fs Ff Ffc cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y
-        sc : Same (Out.rel (FlatRel.Os n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E p p* a a* al lk)) (Out.rel (FlatRel.Os n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′)) N y
-        sc = src-coh n op f s Fs Ff Ffc cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y
-        φe : Rel.φ R N y ≡ Rel.φ R′ N y
-        φe = if-≡ {b = X.F.endAt (X.F.Pd op N) y} {b′ = X.F.endAt (X′.F.Pd op N) y} refl (λ _ → refl) (λ _ → cong X.G.reEmit (φ≡ cc))
-        nle : ¬ Rel.Late R N y → ¬ Rel.Late R′ N y
-        nle nl (r , lt) = nl→ cc (λ lt₀ → nl (r , lt₀)) lt
-        pte : ∀ {l} → Rel.Put R N y l → Rel.Put R′ N y l
-        pte (inj₁ (l′ , pu , e)) = inj₁ (l′ , put→ cc pu , e)
-        pte (inj₂ (rt , l′ , pu , e)) = inj₂ (rt , l′ , put→ sc pu , e)
-

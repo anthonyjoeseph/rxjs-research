@@ -502,17 +502,24 @@ opaque
             × (me ≡ just x ⊎ (x ≡ instEmit (mark begin) (nameOf y) × Joined b p q₁ y))
   read-at {X} b p {y} {x} r = row-hot (subst (λ D → enter (RD D) p y (out x)) (Bound.is b) r)
     where
-      row-hot : enter (RD (hot (Proper (Ann b)))) p y (out x)
-              → Σ Pos λ q₁ → Σ Routes λ r → Σ (Maybe (IE X)) λ me → Ann b q₁ (out (r , me)) × p ≺ q₁ × Rl y (q₁ ⊕ [ sub p ])
-                × (me ≡ just x ⊎ (x ≡ instEmit (mark begin) (nameOf y) × Joined b p q₁ y))
-      row-hot r′ with row-each (hot (Proper (Ann b))) p r′
-      ... | q , st , sq , xi , yq with scan-first joinStep (true , ([] , [])) (hot (Proper (Ann b))) p sq
-      ...   | st₀ , (rt , me) , hq , refl , fs with hot-out hq
-      ...     | q₁ , (aq , _) , pq , refl with ann-row b aq
-      ...       | pre , w , e , run , rc , qw , ann with js-mem st₀ rt me ann xi
-      ...         | inj₂ refl = q₁ , rt , me , aq , pq , yq , inj₁ refl
-      ...         | inj₁ (ji , t₀) with join-name b pre run rc ji
-      ...           | xb , nw = q₁ , rt , me , aq , pq , yq , inj₂ (trans xb (cong (λ n → instEmit (mark begin) n) ny) , fst , pre , w , e , run , qw , sent)
+      At : Set
+      At = Σ Pos λ q₁ → Σ Routes λ r → Σ (Maybe (IE X)) λ me → Ann b q₁ (out (r , me)) × p ≺ q₁ × Rl y (q₁ ⊕ [ sub p ])
+             × (me ≡ just x ⊎ (x ≡ instEmit (mark begin) (nameOf y) × Joined b p q₁ y))
+
+      no-join : JS X
+      no-join = true , ([] , [])
+
+      -- The state a row is read at: the reader's first, or a later one.
+      From : JS X → Pos → Set
+      From st₀ k = (st₀ ≡ no-join × ∀ {k′ a′} → enter (hot (Proper (Ann b))) p k′ (out a′) → k ≼ k′)
+                 ⊎ Σ (JS X) λ st′ → Σ (Routes × Maybe (IE X)) λ a′ → st₀ ≡ joinStep st′ a′
+
+      -- A row that joins, at the annotated row it is sent before.
+      joined : ∀ {st₀ rt me q₁ w e} pre → Ann b q₁ (out (rt , me)) → p ≺ q₁ → Rl y (q₁ ⊕ [ sub p ]) → From st₀ (q₁ ⊕ [ sub p ]) → proj₁ st₀ ≡ true
+             → Met (Src b) (pre ++ [ (w , e) ]) → rt ≡ cnt pre → Rl q₁ w → x ∈ jl rt e
+             → x ≡ instEmit (mark begin) (proj₁ rt) × proj₁ rt ≡ nameOf w → At
+      joined {st₀} {rt} {me} {q₁} {w} {e} pre aq pq yq fs t₀ run rc qw ji (xb , nw) =
+        q₁ , rt , me , aq , pq , yq , inj₂ (trans xb (cong (λ n → instEmit (mark begin) n) ny) , fst , pre , w , e , run , qw , sent)
         where
           ny : proj₁ rt ≡ nameOf y
           ny = trans nw (sym (nameOf-rl (Rl-trans yq (Rl-trans ([ sub p ] , refl) qw))))
@@ -526,6 +533,21 @@ opaque
           sent with cnt-begin r₀ pre pk
           ... | inj₁ (q′ , i)     = q′ , subst (λ n → (q′ , out (instEmit (mark begin) n)) ∈ pre) (trans (cong proj₁ (sym rc)) ny) i
           ... | inj₂ (_ , _ , ())
+
+      annotated : ∀ st₀ rt me {q₁} → Ann b q₁ (out (rt , me)) → p ≺ q₁ → Rl y (q₁ ⊕ [ sub p ]) → From st₀ (q₁ ⊕ [ sub p ])
+                → x ∈ proj₁ (proj₂ (joinStep st₀ (rt , me))) ⊎ x ∈ proj₂ (proj₂ (joinStep st₀ (rt , me))) → At
+      annotated st₀ rt me {q₁} aq pq yq fs xi = let pre , w , e , run , rc , qw , ann = ann-row b aq in
+        [ (λ (ji , t₀) → joined pre aq pq yq fs t₀ run rc qw ji (join-name b pre run rc ji)) , (λ eq → q₁ , rt , me , aq , pq , yq , inj₁ eq) ]′
+        (js-mem st₀ rt me ann xi)
+
+      scanned : ∀ {q st} → enter (Op.scan joinStep no-join (hot (Proper (Ann b)))) p q (out st)
+              → x ∈ proj₁ (proj₂ st) ⊎ x ∈ proj₂ (proj₂ st) → Rl y q → At
+      scanned sq xi yq with scan-first joinStep no-join (hot (Proper (Ann b))) p sq
+      ... | st₀ , (rt , me) , hq , refl , fs with hot-out hq
+      ...   | q₁ , (aq , _) , pq , refl = annotated st₀ rt me aq pq yq fs xi
+
+      row-hot : enter (RD (hot (Proper (Ann b)))) p y (out x) → At
+      row-hot r′ = let q , st , sq , xi , yq = row-each (hot (Proper (Ann b))) p r′ in scanned sq xi yq
 
 opaque
   -- A READER ROW NO BEGIN lies on the emits' lane of its subscription's
