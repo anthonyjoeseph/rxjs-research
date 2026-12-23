@@ -38,6 +38,7 @@ open import simultaneous.RowUnder using (module Under)
 import denotation.Laws.Worlds as Wd
 open import simultaneous.InvReads using (inv-capproxʳ; lane-r; lsrc-reads; Vars; Reads)
 open import denotation.Laws.Cut using (capprox)
+open import denotation.Laws.Reads using (each-cut; listed-cut; row-is; after-is; capprox-reads) renaming (module Reads to EvReads)
 open import denotation.Laws.Worlds.Leaves using (of-end)
 open import simultaneous.CombSent using (module EachAt)
 open import simultaneous.ConcatTwo using (module Two; starts₀)
@@ -88,10 +89,10 @@ core-under-at : ∀ {Γ X Y Z} (H : Pos → Set) (c₁ es : Pos) (ok : Ok H c₁
               → (∀ {h} → H′ h → H h) → (∀ {h} → H′ h → ¬ es ⊑ h)
               → (U : Vars Γ) → (∀ a → Reads n U (g a)) → (∀ {W} (j : W ∈ Γ) → U j → InvD H′ (lookup ρ j))
               → ∀ {l e} → ES.enter (capprox K n o ρ) c₁ l e → es ⊑ l → l ≡ es ⊕ [ sub c₁ ]
-core-under-at H c₁ es ok no-c₁ K n {op = op} {g = g} gv refl ρ t eq L te lp It i₁ i₂ U rg ux {l} {e} x le =
+core-under-at H c₁ es ok no-c₁ K n {op = op} {g = g} {i} gv refl ρ t eq L te lp It i₁ i₂ U rg ux {l} {e} x le =
   Under.CoreUnder.core-under H c₁ es ok no-c₁ t gv (λ a → capprox K n (g a) ρ) L te lp It i₁ i₂
     (λ a → inv-capproxʳ K n (g a) ρ U (rg a) ux) op
-    (subst (λ d → ES.enter (ES.Op.flatMap op (λ a → capprox K n (g a) ρ) (ES.Op.flatMap (mergeᶠ nothing) (λ x → ES.Op.of (gv x)) d)) c₁ l e) eq x) le
+    (subst (λ d → ES.enter (ES.Op.flatMap op (λ a → capprox K n (g a) ρ) (ES.Op.flatMap (mergeᶠ nothing) (λ x → ES.Op.of (gv x)) d)) c₁ l e) eq (row-is (each-cut K n op g (mergeᶠ nothing) gv i ρ) x)) le
 
 -- A JOINER OVER AN `each` OF A HOT ENDS PAST THE HOT'S END, its
 -- branches read off the tree as `core-under-at`'s are.
@@ -99,13 +100,13 @@ each-ended-at : ∀ {Γ X Y Z} c₁ K n {o : Obs Timeline Γ Z} {op : FlatOp} {g
               → o ≡ flatMap op g (flatMap (mergeᶠ nothing) (λ x → of (gv x)) (connected i))
               → (ρ : ES.DenEnv Γ) (t : ES.EmissionSet X) → lookup ρ i ≡ ES.hot t
               → ∀ {k} → ES.enter (capprox K n o ρ) c₁ k end → ES.Ended (ES.enter (ES.hot t) c₁) k
-each-ended-at c₁ K n {op = op} {g = g} gv refl ρ t eq {k} x = proj₁ E₁ , proj₁ (proj₂ E₁) , ≼-trans {proj₁ E₁} {proj₁ E₀} {k} (proj₂ (proj₂ E₁)) (proj₂ (proj₂ E₀))
+each-ended-at c₁ K n {op = op} {g = g} {i} gv refl ρ t eq {k} x = proj₁ E₁ , proj₁ (proj₂ E₁) , ≼-trans {proj₁ E₁} {proj₁ E₀} {k} (proj₂ (proj₂ E₁)) (proj₂ (proj₂ E₀))
   where
     O : ES.Den _
     O = ES.Op.flatMap (mergeᶠ nothing) (λ x → ES.Op.of (gv x)) (ES.hot t)
     E₀ : ES.Ended (ES.enter O c₁) k
     E₀ = fm-ended op (λ a → capprox K n (g a) ρ) O c₁
-           (subst (λ d → ES.enter (ES.Op.flatMap op (λ a → capprox K n (g a) ρ) (ES.Op.flatMap (mergeᶠ nothing) (λ x → ES.Op.of (gv x)) d)) c₁ k end) eq x)
+           (subst (λ d → ES.enter (ES.Op.flatMap op (λ a → capprox K n (g a) ρ) (ES.Op.flatMap (mergeᶠ nothing) (λ x → ES.Op.of (gv x)) d)) c₁ k end) eq (row-is (each-cut K n op g (mergeᶠ nothing) gv i ρ) x))
     E₁ : ES.Ended (ES.enter (ES.hot t) c₁) (proj₁ E₀)
     E₁ = fm-ended (mergeᶠ nothing) (λ x → ES.Op.of (gv x)) (ES.hot t) c₁ (proj₁ (proj₂ E₀))
 
@@ -480,13 +481,16 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     cl-first N aft with sh-read N (sh-past N (ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) (EachTail.each-at-end closing (HotD.hev shD N) (HotD.hlaw shD N) (c₃ ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 1 ]) (proj₁ aft))
     ... | (h , mh , eq) = h , mh , ([ sub (c₃ ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 1 ]) ] , eq)
 
+    module CR (N : ℕ) = EvReads (capprox-reads (3 + N) n)
+
     -- The closer's end lies under the outer's: it ends reading it.
     cb-close-under : ∀ N {ec} → (ec , end) ∈ Tb.rows (cl-tab N) → Σ Pos λ es → (es , end) ∈ Tb.rows (sh-tab N) × es ⊑ ec
     cb-close-under N m =
-      ConcatUnder.concat-under {B = IE B} _ (c₃ ⊕ [ ix 1 ]) (λ z → (z , end) ∈ Tb.rows (sh-tab N)) (cl-first N)
+      ConcatUnder.concat-under {B = IE B} _ (c₃ ⊕ [ ix 1 ]) (λ z → (z , end) ∈ Tb.rows (sh-tab N))
+        (λ aft → cl-first N (after-is (listed-cut (3 + N) n (mergeᶠ nothing) closing (here refl) (den Dh N)) aft))
         (λ mz → sh-past N (ix 1 ∷ ix 1 ∷ []) mz , sh-past N (ix 1 ∷ last ∷ []) mz)
-        (λ {s} aft → [ last ] , of-end s 0 _ (proj₁ (proj₁ aft)))
-        (proj₁ (tr-in (3 + N) n closer {ρ*h N} (den-ex Dh N) (uρ*h N) (c₃ ⊕ [ ix 1 ]) (cl-tr N m)))
+        (λ {s} aft → [ last ] , of-end s 0 _ (proj₁ (proj₁ (after-is (CR.of-is N _ (den Dh N)) aft))))
+        (proj₁ (row-is (CR.pair-is N _ _ _ (den Dh N)) (tr-in (3 + N) n closer {ρ*h N} (den-ex Dh N) (uρ*h N) (c₃ ⊕ [ ix 1 ]) (cl-tr N m))))
 
     -- The scan's read of a hot's row lies before, and apart from, the
     -- lanes' flatMap's read of it: the scan reads in its lane branch's
