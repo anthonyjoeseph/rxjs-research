@@ -44,7 +44,7 @@ open import simultaneous.Horizon using (Tag; held; hold; module Cuts; module Con
 open import simultaneous.TreeBounded using (tree-bounded; tree-placed; tree-ends; src-out; src-held; conn-gap-sb; conn-gap-bs; conn-apart)
 open import simultaneous.CutParts using (conn-tr→; conn-tr←)
 open import simultaneous.HorizonTree using (bd)
-open import simultaneous.HorizonConn using (Mark; module ConnPair)
+open import simultaneous.HorizonConn using (Mark; ConnParts; module ConnParts; PairOwes; module PairOwes; module ConnPair)
 open import simultaneous.ConnPairX using (module ConnPairX)
 open import simultaneous.HorizonCorr using (module Inter; module Sub; Own; OwnPut; Btw; PB; PA)
 open import denotation.Up using (up; up-⊕)
@@ -462,20 +462,48 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     module CB* = ConnB p* σc* βc* ct-ann-bd* (Rel.Bd* Rb) ct-ann-bounded* (Rel.bounded* Rb)
       (λ {N} {b} {g} → ct-ann-out* {N} {b} {g}) (λ {N} {b} {q} → ct-ann-held* {N} {b} {q}) (λ {N} {c} → ct-body-after* {N} {c})
       (λ {N} {b} {g} {y} {e} → ct-gap-sb* {N} {b} {g} {y} {e}) (λ {N} {b} {g} {k} {e} → ct-gap-bs* {N} {b} {g} {k} {e})
-    module CP (N : ℕ) = ConnPair N p p* σc βc (Rel.Bd RS) (Rel.Bd Rb) (Rel.bounded RS) (Rel.bounded Rb)
-      (λ {N} {b} {g} → ct-src-out {N} {b} {g}) (λ {N} {b} {q} → ct-src-held {N} {b} {q}) (λ {N} {c} → ct-body-after {N} {c})
-      (λ {N} {b} {g} {y} {e} → ct-gap-sb {N} {b} {g} {y} {e}) (λ {N} {b} {g} {k} {e} → ct-gap-bs {N} {b} {g} {k} {e})
-      σc* βc* ct-ann-bd* (Rel.Bd* Rb) ct-ann-bounded* (Rel.bounded* Rb)
-      (λ {N} {b} {g} → ct-ann-out* {N} {b} {g}) (λ {N} {b} {q} → ct-ann-held* {N} {b} {q}) (λ {N} {c} → ct-body-after* {N} {c})
-      (λ {N} {b} {g} {y} {e} → ct-gap-sb* {N} {b} {g} {y} {e}) (λ {N} {b} {g} {k} {e} → ct-gap-bs* {N} {b} {g} {k} {e})
-      (λ _ → ⊥) (λ _ _ → ⊥) (φσ N) (Rel.φ Rb N) (φ′ N) (Rel.Late RS N) (Rel.Late Rb N) (Late′ N) (Pσ N) (Rel.Put Rb N) (Put′ N)
-    module CX (N : ℕ) = ConnPairX N p p* σc βc (Rel.Bd RS) (Rel.Bd Rb) (Rel.bounded RS) (Rel.bounded Rb)
-      (λ {N} {b} {g} → ct-src-out {N} {b} {g}) (λ {N} {b} {q} → ct-src-held {N} {b} {q}) (λ {N} {c} → ct-body-after {N} {c})
-      (λ {N} {b} {g} {y} {e} → ct-gap-sb {N} {b} {g} {y} {e}) (λ {N} {b} {g} {k} {e} → ct-gap-bs {N} {b} {g} {k} {e})
-      σc* βc* ct-ann-bd* (Rel.Bd* Rb) ct-ann-bounded* (Rel.bounded* Rb)
-      (λ {N} {b} {g} → ct-ann-out* {N} {b} {g}) (λ {N} {b} {q} → ct-ann-held* {N} {b} {q}) (λ {N} {c} → ct-body-after* {N} {c})
-      (λ {N} {b} {g} {y} {e} → ct-gap-sb* {N} {b} {g} {y} {e}) (λ {N} {b} {g} {k} {e} → ct-gap-bs* {N} {b} {g} {k} {e})
-      (λ _ → ⊥) (λ _ _ → ⊥) (φσ N) (Rel.φ Rb N) (φ′ N) (Rel.Late RS N) (Rel.Late Rb N) (Late′ N) (Pσ N) (Rel.Put Rb N) (Put′ N)
+
+    -- The two connects' parts, at a cut.
+    conn-parts : ℕ → ConnParts _ _ _ _
+    ConnParts.N        (conn-parts N) = N
+    ConnParts.p        (conn-parts N) = p
+    ConnParts.p*       (conn-parts N) = p*
+    ConnParts.σ        (conn-parts N) = σc
+    ConnParts.β        (conn-parts N) = βc
+    ConnParts.Bdσ      (conn-parts N) = Rel.Bd RS
+    ConnParts.Bdβ      (conn-parts N) = Rel.Bd Rb
+    ConnParts.Bσ       (conn-parts N) = Rel.bounded RS
+    ConnParts.Bβ       (conn-parts N) = Rel.bounded Rb
+    ConnParts.σ-out    (conn-parts N) = λ {N} {b} {g} → ct-src-out {N} {b} {g}
+    ConnParts.σ-held   (conn-parts N) = λ {N} {b} {q} → ct-src-held {N} {b} {q}
+    ConnParts.β-after  (conn-parts N) = λ {N} {c} → ct-body-after {N} {c}
+    ConnParts.gap-sb   (conn-parts N) = λ {N} {b} {g} {y} {e} → ct-gap-sb {N} {b} {g} {y} {e}
+    ConnParts.gap-bs   (conn-parts N) = λ {N} {b} {g} {k} {e} → ct-gap-bs {N} {b} {g} {k} {e}
+    ConnParts.σ*       (conn-parts N) = σc*
+    ConnParts.β*       (conn-parts N) = βc*
+    ConnParts.Bdσ*     (conn-parts N) = ct-ann-bd*
+    ConnParts.Bdβ*     (conn-parts N) = Rel.Bd* Rb
+    ConnParts.Bσ*      (conn-parts N) = ct-ann-bounded*
+    ConnParts.Bβ*      (conn-parts N) = Rel.bounded* Rb
+    ConnParts.σ-out*   (conn-parts N) = λ {N} {b} {g} → ct-ann-out* {N} {b} {g}
+    ConnParts.σ-held*  (conn-parts N) = λ {N} {b} {q} → ct-ann-held* {N} {b} {q}
+    ConnParts.β-after* (conn-parts N) = λ {N} {c} → ct-body-after* {N} {c}
+    ConnParts.gap-sb*  (conn-parts N) = λ {N} {b} {g} {y} {e} → ct-gap-sb* {N} {b} {g} {y} {e}
+    ConnParts.gap-bs*  (conn-parts N) = λ {N} {b} {g} {k} {e} → ct-gap-bs* {N} {b} {g} {k} {e}
+    ConnParts.Env      (conn-parts N) = λ _ → ⊥
+    ConnParts.EnvPut   (conn-parts N) = λ _ _ → ⊥
+    ConnParts.φσ       (conn-parts N) = φσ N
+    ConnParts.φβ       (conn-parts N) = Rel.φ Rb N
+    ConnParts.φc       (conn-parts N) = φ′ N
+    ConnParts.Lσ       (conn-parts N) = Rel.Late RS N
+    ConnParts.Lβ       (conn-parts N) = Rel.Late Rb N
+    ConnParts.Lc       (conn-parts N) = Late′ N
+    ConnParts.Pσ       (conn-parts N) = Pσ N
+    ConnParts.Pβ       (conn-parts N) = Rel.Put Rb N
+    ConnParts.Pc       (conn-parts N) = Put′ N
+
+    module CP (N : ℕ) = ConnPair (conn-parts N)
+    module CX (N : ℕ) = ConnPairX (conn-parts N)
 
     -- What the source's partners cut alike: the scope, and the source's
     -- rows and the pairs fair to it.
@@ -870,22 +898,35 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     ct-put-off* : ∀ {N k l b g} ⦃ _ : OkAt Sp N ⦄ → TR (P N) k skip → ¬ Late′ N k → Put′ N k l → ct-bd* N b g → ¬ φ′ N k ⊑ b
     ct-put-off* x nl _ b₀ = img-off-bd (skip , ct-conn→ x , tt , nl) b₀
 
+    -- What the parts owe the pair, at a cut.
+    ct-owes : ∀ N ⦃ _ : OkAt Sp N ⦄ → PairOwes (conn-parts N)
+    PairOwes.φc-body    (ct-owes N) = λ {k} {e} → ct-φc-body {N} {k} {e}
+    PairOwes.φc-echo    (ct-owes N) = λ {k} {e} → ct-φc-echo {N} {k} {e}
+    PairOwes.φc-env     (ct-owes N) = λ ()
+    PairOwes.late-body  (ct-owes N) = λ {k} {e} → ct-late-body {N} {k} {e}
+    PairOwes.late-echo  (ct-owes N) = λ {k} {e} → ct-late-echo {N} {k} {e}
+    PairOwes.put-split  (ct-owes N) = λ {k} {e} {l} → ct-put-split {N} {k} {e} {l}
+    PairOwes.img-off    (ct-owes N) = λ {k} {z*} → ct-img-off {N} {k} {z*}
+    PairOwes.img-after  (ct-owes N) = λ {k} → ct-img-after {N} {k}
+    PairOwes.put-off    (ct-owes N) = λ {k} {e} {l} {z*} → ct-put-off {N} {k} {e} {l} {z*}
+    PairOwes.body-src   (ct-owes N) = λ {z} {z*} → ct-body-src {N} {z} {z*}
+    PairOwes.end→       (ct-owes N) = λ {c} → ct-end→ {N} {c}
+    PairOwes.end←       (ct-owes N) = λ {c*} → ct-end← {N} {c*}
+    PairOwes.rows-after (ct-owes N) = λ {k} {e} → ct-rows-after {N} {k} {e}
+    PairOwes.env-p      (ct-owes N) = λ ()
+
     ct-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P N)) (Late′ N)) (φ′ N) (OwnPut (TR (P N)) (Put′ N)) (ct-bd N) (ct-bd* N)
     ct-bcorr N = Sub.restrict
       (λ { (e , x , un , nl) → inj₁ (e , ct-conn→ x , un , nl) })
       (λ { ((e , x) , pl) → inj₁ ((e , ct-conn→ x) , pl) })
-      (CP.IC.forget N (CX.PairX.conn-corrX N (SrcX N) (ct-src-bcorr N) (CP.SrcCut N) (ct-body-bcorr N) (λ _ _ → ⊤)
-        (λ x → x) (λ _ → tt) (λ _ _ _ _ → tt) tt
-        (λ {k} {e} → ct-φc-body {N} {k} {e}) (λ {k} {e} → ct-φc-echo {N} {k} {e}) (λ ())
-        (λ {k} {e} → ct-late-body {N} {k} {e}) (λ {k} {e} → ct-late-echo {N} {k} {e})
-        (λ {k} {e} {l} → ct-put-split {N} {k} {e} {l}) (λ {k} {z*} → ct-img-off {N} {k} {z*}) (λ {k} → ct-img-after {N} {k})
-        (λ {k} {e} {l} {z*} → ct-put-off {N} {k} {e} {l} {z*})
-        (λ {b} {g} {y} {e} → ct-gap-src {N} {b} {g} {y} {e}) (λ {b} {g} {y} {e} → ct-gap-src* {N} {b} {g} {y} {e})
-        (λ {b} {q} {y} {e} → ct-held-src {N} {b} {q} {y} {e}) (λ {b} {q} {y} {e} → ct-held-src* {N} {b} {q} {y} {e})
+      (CP.IC.forget N (CX.PairX.conn-corrX N (SrcX N) (ct-src-bcorr N) (CP.SrcCut N) (ct-body-bcorr N) (λ _ _ → ⊤) (λ x → x) (λ _ → tt) (λ _ _ _ _ → tt) tt (ct-owes N)
+        (λ {b} {g} {y} {e} → ct-gap-src {N} {b} {g} {y} {e})
+        (λ {b} {g} {y} {e} → ct-gap-src* {N} {b} {g} {y} {e})
+        (λ {b} {q} {y} {e} → ct-held-src {N} {b} {q} {y} {e})
+        (λ {b} {q} {y} {e} → ct-held-src* {N} {b} {q} {y} {e})
         (λ {b} {q} {y} {e} → ct-held-body {N} {b} {q} {y} {e})
-        (λ {z} {z*} → ct-body-src {N} {z} {z*}) (λ {z} {z*} → ct-body-src-put {N} {z} {z*}) (λ {z} {z*} → ct-body-src-put← {N} {z} {z*})
-        (λ {c} → ct-end→ {N} {c}) (λ {c*} → ct-end← {N} {c*})
-        (λ {k} {e} → ct-rows-after {N} {k} {e}) (λ ())))
+        (λ {z} {z*} → ct-body-src-put {N} {z} {z*})
+        (λ {z} {z*} → ct-body-src-put← {N} {z} {z*})))
 
     -- One event at a position, none under another: each table is listed
     -- off its lawful emission set.

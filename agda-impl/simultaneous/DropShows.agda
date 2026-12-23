@@ -161,7 +161,8 @@ module Drp (m : Maybe ℕ) {Δ} (env : DenEnv Δ) (g : GoodEnv env) where
       I-D₀ = subst (λ d → InvAt (Hots env) CD.s₁ (enter d CD.s₁)) first-op
         (inv-ev m Ec env g CD.s₁ (ok-step CD.q₀ (ok-in (MG.okL true) (InvAt.world Io CD.o₀) (InvAt.real Io CD.o₀))))
 
-      module FE = CD.FirstEnd ry fy (InvAt.flat I-D₀)
+      module FE = OwnCD.FirstEnd J past
+        ry fy (InvAt.flat I-D₀)
 
       row : enter (ev m (Side Γ i ρ true) env) J (Zd {Γ = X ∷ Γ} (here refl) s y) (out v)
       row = proj₁ (proj₂ (proj₂ FE.item-row))

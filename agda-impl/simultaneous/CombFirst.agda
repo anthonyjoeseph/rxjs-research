@@ -45,7 +45,8 @@ open import simultaneous.HeldConnect using (early-inst)
 open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.HeldLanes using (module CombLanes)
 open import simultaneous.LaneIdle using (module LaneIdle; ev-take)
-open import simultaneous.LaneOnce using (module LaneOnce)
+open import simultaneous.ElabUndone using (Undone)
+open import simultaneous.LaneOnce using (LaneCtx; module LaneCtx; module LaneOnce)
 open import simultaneous.ColdRuns using (beg-open)
 open import simultaneous.Horizon using (past-sub)
 open import simultaneous.HeldLaneRoutes using (module LaneRoutes)
@@ -129,21 +130,36 @@ module CombFirst (Φ : FlatCtx) where
   ρ₄ i = there (there (there (there (ρ i))))
 
   private
-    module LO = LaneOnce m {Fr = Fresh eh} op f ρ₄ σ₂ σ₁ env₀ g₂ L₁
-                  (λ r → Held.early H₁ (proj₁ r)) (λ r → Held.ends H₁ (proj₁ r)) tp ad₂ cs
-                  (λ a {t} L → IH.holds (hf a ρ₄) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs (good-cons L g₂) (eh₄ {t}))
-                  (λ a {t} L → IH.placed (hf a ρ₄) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs (good-cons L g₂) (eh₄ {t}))
+    -- Where this flatMap's lanes stand.
+    Λ : LaneCtx
+    LaneCtx.m      Λ = m
+    LaneCtx.Fr     Λ = Fresh eh
+    LaneCtx.op     Λ = op
+    LaneCtx.f      Λ = f
+    LaneCtx.ρ₄     Λ = ρ₄
+    LaneCtx.t₂     Λ = σ₂
+    LaneCtx.t₁     Λ = σ₁
+    LaneCtx.env₀   Λ = env₀
+    LaneCtx.g₂     Λ = g₂
+    LaneCtx.L₁     Λ = L₁
+    LaneCtx.tv     Λ = λ r → Held.early H₁ (proj₁ r)
+    LaneCtx.te     Λ = λ r → Held.ends H₁ (proj₁ r)
+    LaneCtx.tp     Λ = tp
+    LaneCtx.ad     Λ = ad₂
+    LaneCtx.cs     Λ = cs
+    LaneCtx.held   Λ = λ a {t} L → IH.holds (hf a ρ₄) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs (good-cons L g₂) (eh₄ {t})
+    LaneCtx.placed Λ = λ a {t} L → IH.placed (hf a ρ₄) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs (good-cons L g₂) (eh₄ {t})
 
-    module LI = LaneIdle m {Fr = Fresh eh} op f ρ₄ σ₂ σ₁ env₀ g₂ L₁
-                  (λ r → Held.early H₁ (proj₁ r)) (λ r → Held.ends H₁ (proj₁ r)) tp ad₂ cs
-                  (λ a {t} L → IH.holds (hf a ρ₄) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs (good-cons L g₂) (eh₄ {t}))
-                  (λ a {t} L → IH.placed (hf a ρ₄) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs (good-cons L g₂) (eh₄ {t}))
-                  (λ a {t} → ev-undone m ρ₄ (f a) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) (eh-u (eh₄ {t})))
+    undone-lanes : ∀ a {t} → Undone (ev m (elab ρ₄ (f a)) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀))
+    undone-lanes a {t} = ev-undone m ρ₄ (f a) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) (eh-u (eh₄ {t}))
+
+    module LO = LaneOnce Λ
+    module LI = LaneIdle Λ undone-lanes
 
   -- THE LANE AT ONE SUBSCRIPTION KEEPS ITS PROGRAM'S FIRST BEGINS.
   module Sub (a : A) (s′ : Pos) (oks : Ok (Hots (hot σ₂ ∷ hot σ₁ ∷ env₀)) s′) (fs : Fresh eh s′) (es : Early s′) where
-    open LI.Rows a s′ oks fs es
-    open LO.Share a s′ oks fs es using (tS; Lt; Q) renaming (P to Pₛ)
+    open LaneIdle.Rows Λ undone-lanes a s′ oks fs es
+    open LaneOnce.Share Λ a s′ oks fs es using (tS; Lt; Q) renaming (P to Pₛ)
 
     Ln : EmissionSet (IE B)
     Ln = enter (LO.fL a) s′

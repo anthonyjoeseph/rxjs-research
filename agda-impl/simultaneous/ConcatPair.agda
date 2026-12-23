@@ -56,7 +56,6 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     open CJ using (op; φ′; Late′; Put′; module MJ; module MJ*)
     open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccSeat ccJ using (RS; Under; SFair)
     open MergeCorr.Joiners.Seated.Joiner ccJ using (tr←; tr*←)
-    module LB = LaneBd.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
     module G = JoinGen.GenBase n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccSeat ccJ ccOrd
 
     -- A lane's boundaries, plain and elaborated, at the subscription its
@@ -97,7 +96,8 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         R = RCc N xo
         a≡ : LaneRec.a R ≡ a
         a≡ = proj₂ (cc-rc-sub N xo (proj₁ (proj₂ (proj₂ (cc-sub*-started N xo sb)))))
-        module LA = LB.At (LaneRec.a R) (LaneRec.stE R) (LaneRec.adm* R)
+        module LA = LaneBd.Over.At n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
+          (LaneRec.a R) (LaneRec.stE R) (LaneRec.adm* R)
 
     bdl*← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b g} (xo : oM N q (out a)) → Started N xo → Rel.Bd* (Out.rel (LaneRec.lane (RCc N xo))) N b g → BdLc* N (val* N q) a b g
     bdl*← N {a = a} {b} {g} xo st x =
@@ -107,7 +107,8 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         si = cc-sub*-at N xo st
         a≡ : LaneRec.a R ≡ a
         a≡ = proj₂ (cc-rc-sub N xo (proj₁ (proj₂ (proj₂ st))))
-        module LA = LB.At (LaneRec.a R) (LaneRec.stE R) (LaneRec.adm* R)
+        module LA = LaneBd.Over.At n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
+          (LaneRec.a R) (LaneRec.stE R) (LaneRec.adm* R)
 
     -- A lane's boundaries are the join's: past no row of it, and what
     -- they hold under them.
@@ -149,7 +150,8 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       ; o-under = cc-o-under ; l-under = cc-l-under ; l-free = cc-l-free
       ; mark-fair = cc-mark-fair ; hand-fair = cc-hand-fair }
 
-    module GP = G.Pairs hold
+    module GP = JoinGen.GenBase.Pairs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccSeat ccJ ccOrd
+      hold
 
     hangs : GP.Hangs
     hangs = record

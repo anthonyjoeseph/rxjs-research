@@ -342,7 +342,7 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           X₀ z z* = EnvCut (maps env) ρ N z z* × BdFair (maps env) ρ N p sp* (oM N) (RO.φ N) (RO.Late N) z z*
           C : IB.BCorrX X₀
           C = RestAt.bcorr-env (Out.rest Os) N
-          module C = IB.BCorrX C
+          module C = Inter.BCorrX C
 
           -- the source's pair, fair to a lane over it, past one under it
           ox : ∀ {z z*} → Mark (Rel.Bd R₀ N) z → Mark (Rel.Bd* R₀ N) z* → IB.Between z z* → X₀ z z* → OX N z z*
@@ -396,7 +396,7 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           XR z z* = EnvCut (maps env) ρ N z z* × BdFair (maps env) ρ N (RS N xo) (laneX (RS* N xo)) (TR (LaneRec.tab R)) (Rel.φ RL′ N) (Rel.Late RL′ N) z z*
           C : IR.BCorrX XR
           C = RestAt.bcorr-env (Out.rest (LaneRec.lane R)) N
-          module C = IR.BCorrX C
+          module C = Inter.BCorrX C
 
           btw : ∀ {z z*} → Mark (Rel.Bd* RL′ N) z* → IR.Between z z* → JP.IL.Between N q a (val* N q) a z z*
           btw {z} {z*} mz* b {k} (inj₁ (e , yl , un , nl)) =
@@ -681,7 +681,8 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                        {Bd = JP.JBd N} {Bd* = JP.JBd* N} row put (bd→ N) (bd← N) (bd*→ N) (bd*← N)
           (MP.CX.corrX JX xO xL)
           where
-            module MP = JP.Pair N (OX N) (λ {q} {a} x → LX N x) (outer-bcorr N) (g-val→ N) (g-val← N)
+            module MP = JoinPair.Pair (Lane N) (oM N) (Ended (oM N)) (Runs N) (Off N) (Lane* N) (oM* N) (Ended (oM* N)) (Runs* N) (Off* N) (Hand N) (Hand* N) (BdoM N) (BdL N) (BdoM* N) (BdL* N) (λ _ → ⊥) (λ _ _ → ⊥) (φo N) (φ′ N) (λ _ _ → φ′ N) (Late′ N) (Late′ N) (λ _ _ → Late′ N) (Put′ N) (Put′ N) (λ _ _ → Put′ N)
+              (OX N) (λ {q} {a} x → LX N x) (outer-bcorr N) (g-val→ N) (g-val← N)
                 (λ x r → subst (Runs* N) (sym (φo-val N x)) (runs→ N x r)) (λ x r* → runs← N x (subst (Runs* N) (φo-val N x) r*))
                 (λ x x′ → o-func x x′) (lane-bcorr N)
                 (g-φ-outer N) (g-φ-val N) (λ _ _ → refl) (λ ()) (λ ()) (g-nl-out N) (λ l → l) (λ _ _ l → l)

@@ -3,12 +3,12 @@
 -- A CONNECT OVER CORRESPONDING PARTS CORRESPONDS.  The plain connect's
 -- source and body each correspond to the elaborated connect's, the body
 -- seeing the source's rows as its environment; then the two connects'
--- boundaries correspond (`ConnPair.corr`).
+-- boundaries correspond (`ConnPairX.conn-corrX`).
 --
 -- A connect's own rows are its body's, at their places, and its echoes,
 -- each a source row's first child; its pins are no row.  So against any
 -- pair the body's rows and the source's cut alike, a connect row orders
--- as its part's (`ConnPair.lift`): an echo as its source row, since
+-- as its part's (`Pair.lift`): an echo as its source row, since
 -- nothing lies between a position and its first child but what is under
 -- that child.
 --
@@ -17,7 +17,7 @@
 -- connect itself, whose position orders against the connect's rows and
 -- the environment alike; past it, echoed while the body is alive on both
 -- sides together, since the body's ends are each other's images and the
--- body's rows cut the pair alike (`ConnPair.al→`, `ConnPair.al←`).
+-- body's rows cut the pair alike (`Pair.al→`, `Pair.al←`).
 --
 -- WHAT THE PARTS OWE, as parameters: their correspondences, the body's
 -- partners cutting its source alike along the source's map (`SrcCut`);
@@ -56,25 +56,44 @@ mark-q {b = b} {q} bd = b , held q , bd , inj₂ refl
 retarget : ∀ {k z z* w w′} → w′ ≡ w → (k ≺ z → w ≺ z*) × (w ≺ z* → k ≺ z) → (k ≺ z → w′ ≺ z*) × (w′ ≺ z* → k ≺ z)
 retarget refl x = x
 
-module ConnPair {A B X Y : Set} (N : ℕ) (p p* : Pos)
-  (σ : ℕ → EmissionSet A) (β : ℕ → EmissionSet B) (Bdσ Bdβ : ℕ → Pos → Tag → Set)
-  (Bσ : Cuts.Bounded σ Bdσ) (Bβ : Cuts.Bounded β Bdβ)
-  (σ-out : ∀ {N b g} → Bdσ N b g → b ≺ p ⊎ (p ⊕ [ ix 1 ]) ≺ b)
-  (σ-held : ∀ {N b q} → Bdσ N b (held q) → T (inside (p ⊕ [ ix 1 ]) b) → (p ⊕ [ ix 1 ]) ≼ q)
-  (β-after : ∀ {N c} → β N c end → p ≺ c)
-  (gap-sb : ∀ {N b g y e} → Bdσ N b g → β N y e → ¬ y ⊑ b)
-  (gap-bs : ∀ {N b g k e} → Bdβ N b g → σ N k e → ¬ (k ⊕ [ ix 0 ]) ⊑ b)
-  (σ* : ℕ → EmissionSet X) (β* : ℕ → EmissionSet Y) (Bdσ* Bdβ* : ℕ → Pos → Tag → Set)
-  (Bσ* : Cuts.Bounded σ* Bdσ*) (Bβ* : Cuts.Bounded β* Bdβ*)
-  (σ-out* : ∀ {N b g} → Bdσ* N b g → b ≺ p* ⊎ (p* ⊕ [ ix 1 ]) ≺ b)
-  (σ-held* : ∀ {N b q} → Bdσ* N b (held q) → T (inside (p* ⊕ [ ix 1 ]) b) → (p* ⊕ [ ix 1 ]) ≼ q)
-  (β-after* : ∀ {N c} → β* N c end → p* ≺ c)
-  (gap-sb* : ∀ {N b g y e} → Bdσ* N b g → β* N y e → ¬ y ⊑ b)
-  (gap-bs* : ∀ {N b g k e} → Bdβ* N b g → σ* N k e → ¬ (k ⊕ [ ix 0 ]) ⊑ b)
-  -- the environment, and each part's map, late rows and placements
-  (Env : Pos → Set) (EnvPut : Pos → Pos → Set)
-  (φσ φβ φc : Pos → Pos) (Lσ Lβ Lc : Pos → Set) (Pσ Pβ Pc : Pos → Pos → Set)
-  where
+-- THE PARTS OF TWO CONNECTS, the plain and the elaborated: their
+-- sources, bodies and boundaries, and the environment with each part's
+-- map, late rows and placements.  One argument for every module over
+-- them: a telescope is copied onto the type of each definition beneath it.
+record ConnParts (A B X Y : Set) : Set₁ where
+  no-eta-equality
+  field
+    N : ℕ
+    p p* : Pos
+    σ : ℕ → EmissionSet A
+    β : ℕ → EmissionSet B
+    Bdσ Bdβ : ℕ → Pos → Tag → Set
+    Bσ : Cuts.Bounded σ Bdσ
+    Bβ : Cuts.Bounded β Bdβ
+    σ-out : ∀ {N b g} → Bdσ N b g → b ≺ p ⊎ (p ⊕ [ ix 1 ]) ≺ b
+    σ-held : ∀ {N b q} → Bdσ N b (held q) → T (inside (p ⊕ [ ix 1 ]) b) → (p ⊕ [ ix 1 ]) ≼ q
+    β-after : ∀ {N c} → β N c end → p ≺ c
+    gap-sb : ∀ {N b g y e} → Bdσ N b g → β N y e → ¬ y ⊑ b
+    gap-bs : ∀ {N b g k e} → Bdβ N b g → σ N k e → ¬ (k ⊕ [ ix 0 ]) ⊑ b
+    σ* : ℕ → EmissionSet X
+    β* : ℕ → EmissionSet Y
+    Bdσ* Bdβ* : ℕ → Pos → Tag → Set
+    Bσ* : Cuts.Bounded σ* Bdσ*
+    Bβ* : Cuts.Bounded β* Bdβ*
+    σ-out* : ∀ {N b g} → Bdσ* N b g → b ≺ p* ⊎ (p* ⊕ [ ix 1 ]) ≺ b
+    σ-held* : ∀ {N b q} → Bdσ* N b (held q) → T (inside (p* ⊕ [ ix 1 ]) b) → (p* ⊕ [ ix 1 ]) ≼ q
+    β-after* : ∀ {N c} → β* N c end → p* ≺ c
+    gap-sb* : ∀ {N b g y e} → Bdσ* N b g → β* N y e → ¬ y ⊑ b
+    gap-bs* : ∀ {N b g k e} → Bdβ* N b g → σ* N k e → ¬ (k ⊕ [ ix 0 ]) ⊑ b
+    -- the environment, and each part's map, late rows and placements
+    Env : Pos → Set
+    EnvPut : Pos → Pos → Set
+    φσ φβ φc : Pos → Pos
+    Lσ Lβ Lc : Pos → Set
+    Pσ Pβ Pc : Pos → Pos → Set
+
+module ConnPair {A B X Y : Set} (Π : ConnParts A B X Y) where
+  open ConnParts Π
   module P = ConnB p σ β Bdσ Bdβ Bσ Bβ σ-out σ-held β-after gap-sb gap-bs
   module E = ConnB p* σ* β* Bdσ* Bdβ* Bσ* Bβ* σ-out* σ-held* β-after* gap-sb* gap-bs*
 
@@ -103,89 +122,98 @@ module ConnPair {A B X Y : Set} (N : ℕ) (p p* : Pos)
   r  = p ⊕ [ ix 1 ]
   r* = p* ⊕ [ ix 1 ]
 
-  module Pair
+-- WHAT THE PARTS OWE THE PAIR.
+record PairOwes {A B X Y : Set} (Π : ConnParts A B X Y) : Set where
+  no-eta-equality
+  open ConnParts Π
+  open ConnPair Π
+  field
     -- one map: the connect reads its body's rows and environment as they
     -- do, an echo under its row's
-    (φc-body : ∀ {k e} → β N k e → φc k ≡ φβ k)
-    (φc-echo : ∀ {k e} → σ N k e → φc (k ⊕ [ ix 0 ]) ≡ φσ k ⊕ [ ix 0 ])
-    (φc-env : ∀ {k} → Env k → φc k ≡ φσ k)
-    (late-body : ∀ {k e} → β N k e → Lβ k → Lc k)
-    (late-echo : ∀ {k e} → σ N k e → Lσ k → Lc (k ⊕ [ ix 0 ]))
-    (put-split : ∀ {k e l} → P.Cc N k e → Pc k l
-               → (Σ (Ev B) λ e′ → β N k e′ × Pβ k l)
-               ⊎ (Σ Pos λ j → Σ (Ev A) λ e′ → Σ Pos λ l₀ → σ N j e′ × k ≡ j ⊕ [ ix 0 ] × Pσ j l₀ × l ≡ l₀ ⊕ [ ix 0 ]))
+    φc-body : ∀ {k e} → β N k e → φc k ≡ φβ k
+    φc-echo : ∀ {k e} → σ N k e → φc (k ⊕ [ ix 0 ]) ≡ φσ k ⊕ [ ix 0 ]
+    φc-env : ∀ {k} → Env k → φc k ≡ φσ k
+    late-body : ∀ {k e} → β N k e → Lβ k → Lc k
+    late-echo : ∀ {k e} → σ N k e → Lσ k → Lc (k ⊕ [ ix 0 ])
+    put-split : ∀ {k e l} → P.Cc N k e → Pc k l
+      → (Σ (Ev B) λ e′ → β N k e′ × Pβ k l)
+      ⊎ (Σ Pos λ j → Σ (Ev A) λ e′ → Σ Pos λ l₀ → σ N j e′ × k ≡ j ⊕ [ ix 0 ] × Pσ j l₀ × l ≡ l₀ ⊕ [ ix 0 ])
     -- a row's image lies past the connect, and neither an image nor a
     -- placement over an elaborated boundary or what one waits on
-    (img-off : ∀ {k z*} → Own (P.Cc N) Lc k → Mark (E.CBd N) z* → ¬ φc k ⊑ z*)
-    (img-after : ∀ {k} → Own (P.Cc N) Lc k → p* ≼ φc k)
-    (put-off : ∀ {k e l z*} → P.Cc N k e → Pc k l → Mark (E.CBd N) z* → ¬ l ⊑ z*)
+    img-off : ∀ {k z*} → Own (P.Cc N) Lc k → Mark (E.CBd N) z* → ¬ φc k ⊑ z*
+    img-after : ∀ {k} → Own (P.Cc N) Lc k → p* ≼ φc k
+    put-off : ∀ {k e l z*} → P.Cc N k e → Pc k l → Mark (E.CBd N) z* → ¬ l ⊑ z*
     -- the body's rows cut each source mark pair alike
-    (body-src : ∀ {z z*} → Mark (Bdσ N) z → Mark (Bdσ* N) z* → IS.Between z z* → Btw (Own (β N) Lβ) φβ z z*)
+    body-src : ∀ {z z*} → Mark (Bdσ N) z → Mark (Bdσ* N) z* → IS.Between z z* → Btw (Own (β N) Lβ) φβ z z*
     -- the body's ends are each other's images
-    (end→ : ∀ {c} → β N c end → ¬ Lβ c × β* N (φβ c) end)
-    (end← : ∀ {c*} → β* N c* end → Σ Pos λ c → β N c end × ¬ Lβ c × c* ≡ φβ c)
+    end→ : ∀ {c} → β N c end → ¬ Lβ c × β* N (φβ c) end
+    end← : ∀ {c*} → β* N c* end → Σ Pos λ c → β N c end × ¬ Lβ c × c* ≡ φβ c
     -- the connect's rows lie past it; the environment cuts the two alike
-    (rows-after  : ∀ {k e} → P.Cc N k e → p ≺ k)
-    (env-p : Btw Env φc p p*)
-    where
-    gapc : ∀ {b g y e} → P.CBd N b g → P.Cc N y e → ¬ y ⊑ b
-    gapc cb y = P.gap-c cb y
+    rows-after  : ∀ {k e} → P.Cc N k e → p ≺ k
+    env-p : Btw Env φc p p*
 
-    -- A CONNECT ROW ORDERS AS ITS PART'S ROW.
-    lift : ∀ {z z*} → Btw (Own (β N) Lβ) φβ z z* → Btw SrcRow φσ z z*
-         → (∀ {y e} → P.Cc N y e → ¬ y ⊑ z) → Mark (E.CBd N) z*
-         → Btw ConnRow φc z z*
-    lift {z} {z*} bb bs ng m* {k} (inj₂ en) = retarget {k} {z} {z*} (φc-env en) (bs (inj₂ en))
-    lift {z} {z*} bb bs ng m* {k} (inj₁ (e , Connecting.body x , un , nl)) = retarget {k} {z} {z*} (φc-body x) (bb (e , x , un , λ l → nl (late-body x l)))
-    lift bb bs ng m* (inj₁ (_ , Connecting.burst _ _ , () , _))
-    lift bb bs ng m* (inj₁ (_ , Connecting.kept _ _ _ _ , () , _))
-    lift {z} {z*} bb bs ng m* (inj₁ (_ , y@(Connecting.echo {j} {e} x al un nin) , un′ , nl)) =
-      retarget {j ⊕ [ ix 0 ]} {z} {z*} (φc-echo x)
-        (first-child {j} {φσ j} {z} {z*} (bs (inj₁ (e , x , un , λ l → nl (late-echo x l)))) (ng y)
-          (subst (λ w → ¬ w ⊑ z*) (φc-echo x) (img-off (_ , y , un′ , nl) m*)))
+module Pair {A B X Y : Set} (Π : ConnParts A B X Y) (O : PairOwes Π) where
+  open ConnParts Π
+  open ConnPair Π
+  open PairOwes O
+  gapc : ∀ {b g y e} → P.CBd N b g → P.Cc N y e → ¬ y ⊑ b
+  gapc cb y = P.gap-c cb y
 
-    liftβ : ∀ {z z*} → IB.Between z z* → SrcCut z z* → (∀ {y e} → P.Cc N y e → ¬ y ⊑ z) → Mark (E.CBd N) z* → IC.Between z z*
-    liftβ btw (bs , _) = lift btw bs
+  -- A CONNECT ROW ORDERS AS ITS PART'S ROW.
+  lift : ∀ {z z*} → Btw (Own (β N) Lβ) φβ z z* → Btw SrcRow φσ z z*
+       → (∀ {y e} → P.Cc N y e → ¬ y ⊑ z) → Mark (E.CBd N) z*
+       → Btw ConnRow φc z z*
+  lift {z} {z*} bb bs ng m* {k} (inj₂ en) = retarget {k} {z} {z*} (φc-env en) (bs (inj₂ en))
+  lift {z} {z*} bb bs ng m* {k} (inj₁ (e , Connecting.body x , un , nl)) = retarget {k} {z} {z*} (φc-body x) (bb (e , x , un , λ l → nl (late-body x l)))
+  lift bb bs ng m* (inj₁ (_ , Connecting.burst _ _ , () , _))
+  lift bb bs ng m* (inj₁ (_ , Connecting.kept _ _ _ _ , () , _))
+  lift {z} {z*} bb bs ng m* (inj₁ (_ , y@(Connecting.echo {j} {e} x al un nin) , un′ , nl)) =
+    retarget {j ⊕ [ ix 0 ]} {z} {z*} (φc-echo x)
+      (first-child {j} {φσ j} {z} {z*} (bs (inj₁ (e , x , un , λ l → nl (late-echo x l)))) (ng y)
+        (subst (λ w → ¬ w ⊑ z*) (φc-echo x) (img-off (_ , y , un′ , nl) m*)))
 
-    liftσ : ∀ {z z*} → Mark (Bdσ N) z → Mark (Bdσ* N) z* → IS.Between z z*
-          → (∀ {y e} → P.Cc N y e → ¬ y ⊑ z) → Mark (E.CBd N) z* → IC.Between z z*
-    liftσ m m* btw = lift (body-src m m* btw) btw
+  liftβ : ∀ {z z*} → IB.Between z z* → SrcCut z z* → (∀ {y e} → P.Cc N y e → ¬ y ⊑ z) → Mark (E.CBd N) z* → IC.Between z z*
+  liftβ btw (bs , _) = lift btw bs
 
-    -- A late connect row is a body row or an echo, placed as there.
-    putC : ∀ {z z*} → PB (OwnPut (β N) Pβ) z z* → PB SrcPut z z* → Mark (E.CBd N) z* → PB ConnPut z z*
-    putC pbb pbs m* (inj₂ x) kz = pbs (inj₂ x) kz
-    putC {z} pbb pbs m* (inj₁ ((e , y) , pl)) kz with put-split y pl
-    ... | inj₁ (e′ , x , pl′) = pbb ((e′ , x) , pl′) kz
-    ... | inj₂ (j , e′ , l₀ , x , refl , pl′ , refl) =
-      ix0-first (pbs (inj₁ ((e′ , x) , pl′)) (≺-trans {j} {j ⊕ [ ix 0 ]} {z} (≺-ext j []) kz)) (put-off y pl m*)
+  liftσ : ∀ {z z*} → Mark (Bdσ N) z → Mark (Bdσ* N) z* → IS.Between z z*
+        → (∀ {y e} → P.Cc N y e → ¬ y ⊑ z) → Mark (E.CBd N) z* → IC.Between z z*
+  liftσ m m* btw = lift (body-src m m* btw) btw
 
-    putC← : ∀ {z z*} → PA (OwnPut (β N) Pβ) z z* → PA SrcPut z z* → (∀ {y e} → P.Cc N y e → ¬ y ⊑ z) → PA ConnPut z z*
-    putC← pab pas ng (inj₂ x) lz = pas (inj₂ x) lz
-    putC← {z} {z*} pab pas ng (inj₁ ((e , y) , pl)) lz with put-split y pl
-    ... | inj₁ (e′ , x , pl′) = pab ((e′ , x) , pl′) lz
-    ... | inj₂ (j , e′ , l₀ , x , refl , pl′ , refl) =
-      ix0-first (pas (inj₁ ((e′ , x) , pl′)) (≺-trans {l₀} {l₀ ⊕ [ ix 0 ]} {z*} (≺-ext l₀ []) lz)) (ng y)
+  -- A late connect row is a body row or an echo, placed as there.
+  putC : ∀ {z z*} → PB (OwnPut (β N) Pβ) z z* → PB SrcPut z z* → Mark (E.CBd N) z* → PB ConnPut z z*
+  putC pbb pbs m* (inj₂ x) kz = pbs (inj₂ x) kz
+  putC {z} pbb pbs m* (inj₁ ((e , y) , pl)) kz with put-split y pl
+  ... | inj₁ (e′ , x , pl′) = pbb ((e′ , x) , pl′) kz
+  ... | inj₂ (j , e′ , l₀ , x , refl , pl′ , refl) =
+    ix0-first (pbs (inj₁ ((e′ , x) , pl′)) (≺-trans {j} {j ⊕ [ ix 0 ]} {z} (≺-ext j []) kz)) (put-off y pl m*)
 
-    -- The connect's own position, against its rows and the environment.
-    at-p : Btw ConnRow φc p p*
-    at-p (inj₂ en) = env-p en
-    at-p {k} (inj₁ o@(_ , y , _ , _)) =
-      (λ lt → ⊥-elim (≺-absurd {k} {p} lt (rows-after y)))
-      , (λ lt → ⊥-elim (≺-irrefl {φc k} (≺-≼-≺ {φc k} {p*} {φc k} lt (img-after o))))
+  putC← : ∀ {z z*} → PA (OwnPut (β N) Pβ) z z* → PA SrcPut z z* → (∀ {y e} → P.Cc N y e → ¬ y ⊑ z) → PA ConnPut z z*
+  putC← pab pas ng (inj₂ x) lz = pas (inj₂ x) lz
+  putC← {z} {z*} pab pas ng (inj₁ ((e , y) , pl)) lz with put-split y pl
+  ... | inj₁ (e′ , x , pl′) = pab ((e′ , x) , pl′) lz
+  ... | inj₂ (j , e′ , l₀ , x , refl , pl′ , refl) =
+    ix0-first (pas (inj₁ ((e′ , x) , pl′)) (≺-trans {l₀} {l₀ ⊕ [ ix 0 ]} {z*} (≺-ext l₀ []) lz)) (ng y)
 
-    -- ALIVE TOGETHER: the body's ends are images, cutting the pair alike.
-    al→ : ∀ {z z*} → Btw (Own (β N) Lβ) φβ z z* → (∀ {y e} → E.Cc N y e → ¬ y ⊑ z*) → P.Al N z → E.Al N z*
-    al→ {z} {z*} bb ng* al {c*} x* with end← x*
-    ... | c , x , nl , refl with ≼-or-≻ z* (φβ c)
-    ...   | inj₂ lt = ⊥-elim (≺-absurd {z} {c} (al x) (proj₂ (bb (end , x , _ , nl)) lt))
-    ...   | inj₁ le with ≼-split {z*} {φβ c} le
-    ...     | inj₁ lt   = lt
-    ...     | inj₂ refl = ⊥-elim (ng* (Connecting.body x*) (⊑-refl z*))
+  -- The connect's own position, against its rows and the environment.
+  at-p : Btw ConnRow φc p p*
+  at-p (inj₂ en) = env-p en
+  at-p {k} (inj₁ o@(_ , y , _ , _)) =
+    (λ lt → ⊥-elim (≺-absurd {k} {p} lt (rows-after y)))
+    , (λ lt → ⊥-elim (≺-irrefl {φc k} (≺-≼-≺ {φc k} {p*} {φc k} lt (img-after o))))
 
-    al← : ∀ {z z*} → Btw (Own (β N) Lβ) φβ z z* → (∀ {y e} → P.Cc N y e → ¬ y ⊑ z) → E.Al N z* → P.Al N z
-    al← {z} {z*} bb ng al* {c} x with end→ x
-    ... | nl , x* with ≼-or-≻ z c
-    ...   | inj₂ lt = ⊥-elim (≺-absurd {z*} {φβ c} (al* x*) (proj₁ (bb (end , x , _ , nl)) lt))
-    ...   | inj₁ le with ≼-split {z} {c} le
-    ...     | inj₁ lt   = lt
-    ...     | inj₂ refl = ⊥-elim (ng (Connecting.body x) (⊑-refl z))
+  -- ALIVE TOGETHER: the body's ends are images, cutting the pair alike.
+  al→ : ∀ {z z*} → Btw (Own (β N) Lβ) φβ z z* → (∀ {y e} → E.Cc N y e → ¬ y ⊑ z*) → P.Al N z → E.Al N z*
+  al→ {z} {z*} bb ng* al {c*} x* with end← x*
+  ... | c , x , nl , refl with ≼-or-≻ z* (φβ c)
+  ...   | inj₂ lt = ⊥-elim (≺-absurd {z} {c} (al x) (proj₂ (bb (end , x , _ , nl)) lt))
+  ...   | inj₁ le with ≼-split {z*} {φβ c} le
+  ...     | inj₁ lt   = lt
+  ...     | inj₂ refl = ⊥-elim (ng* (Connecting.body x*) (⊑-refl z*))
+
+  al← : ∀ {z z*} → Btw (Own (β N) Lβ) φβ z z* → (∀ {y e} → P.Cc N y e → ¬ y ⊑ z) → E.Al N z* → P.Al N z
+  al← {z} {z*} bb ng al* {c} x with end→ x
+  ... | nl , x* with ≼-or-≻ z c
+  ...   | inj₂ lt = ⊥-elim (≺-absurd {z*} {φβ c} (al* x*) (proj₁ (bb (end , x , _ , nl)) lt))
+  ...   | inj₁ le with ≼-split {z} {c} le
+  ...     | inj₁ lt   = lt
+  ...     | inj₂ refl = ⊥-elim (ng (Connecting.body x) (⊑-refl z))

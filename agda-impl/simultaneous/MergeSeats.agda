@@ -40,14 +40,16 @@ open import simultaneous.LaneEndSched using (laneXt; laneX)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
 open import Data.List.Relation.Unary.Any using () renaming (map to any-map)
+open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.MergeCorr using (dec; flip⇔; ⇔-subst; module MergeCorr)
+open import simultaneous.MergeHeld using (module MergeHeld)
 open import simultaneous.MergeParts using (module MergeParts)
 
 module MergeSeats {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open MergeCorr n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+  open MergeHeld n f s ρ uρ ρι ρ* uρ* env p p* ad ad* hiding (∧-l; ∧-r; outᵇ-t; outAt-t; outAt-E)
 
   -- THE MERGE'S SEATING, ORDERED: each lane subscribes under its value's
   -- row, so the source's other rows are fair to it (`below`), and through
@@ -55,10 +57,10 @@ module MergeSeats {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
   -- the lane's subscription, and its image before the lane's elaborated
   -- subscription (`mark-twin`).
   module MergeSeat {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-                   (J : Joiners.Joiner Os Ls Lc al lk) where
-    open Joiners Os Ls Lc al lk
+                   (J : MergeCorr.Joiners.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk) where
+    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
     open Joins J
-    open LC.Over Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lZs; lφ-ˡ)
+    open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lZs; lφ-ˡ)
     open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J using (SeatOrd; module SeatOrd; LParts; src-after; src-parts)
     open Seating mergeSeat using (RT; RT*)
 
@@ -204,9 +206,9 @@ module MergeSeats {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
   -- THE PLAIN MERGE'S PARTS, ORDERED.
   module PartsBy {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-                 (J : Joiners.Joiner Os Ls Lc al lk) where
-    open Joiners Os Ls Lc al lk using (oM; LnM; mergeSeat)
-    open Joiners.Joins Os Ls Lc al lk J using (Put′; module MJ; part)
+                 (J : MergeCorr.Joiners.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk) where
+    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk using (oM; LnM; mergeSeat)
+    open MergeCorr.Joiners.Joins n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J using (Put′; module MJ; part)
     open MergeSeat Os Ls Lc al lk J public
     open MergeParts.SeatParts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J mergeOrd public
 
@@ -224,8 +226,8 @@ module MergeSeats {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
   -- THE PLAIN MERGE'S END, decided as its image's.
   module PartsOrd {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
-    open Over Os Ls Lc al lk
-    open LC.Over Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr)
+    open MergeCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
+    open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr)
     open PartsBy Os Ls Lc al lk mergeJ
 
     lane-of-val* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a l e′} → oM N q (out a) → LM* a (val* N q ⊕ [ ix 1 ]) N l e′ → LM* a (st* N q) N l e′

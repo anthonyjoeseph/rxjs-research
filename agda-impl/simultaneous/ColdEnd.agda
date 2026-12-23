@@ -11,7 +11,7 @@
 -- rows at every layer, so each end is reached as the completion is.
 module simultaneous.ColdEnd where
 
-open import Data.Bool using (Bool; true; false; if_then_else_)
+open import Data.Bool using (Bool; true; false)
 open import Data.Bool.Properties using (T-≡)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; [_]; _++_)
@@ -32,7 +32,7 @@ open import Relation.Nullary.Decidable using (T?)
 open import Tree using (mergeᶠ; cold; of; map)
 open import denotation.Position using (Pos; ix; last; cascade; _∙_; _⊕_; _≟ᵖ_; _<ᵖ_; root; instant; path)
 open import denotation.Events using (Timeline; fresh; <ᵖ-part)
-open import denotation.EmissionSet using (EmissionSet; Den; DenEnv; enter; Ev; out; end; at-end; on-out; on-skip; _≺_; _≼_; Reach; Dep;
+open import denotation.EmissionSet using (EmissionSet; DenEnv; enter; Ev; out; end; at-end; on-out; on-skip; _≺_; _≼_; Reach; Dep;
   Ended; LaneOf; MapT; map-out; map-skip; map-pin; map-end; Truncate; module Op;
   module Joining; module Merge; module Scan; module Bounded; module Values)
 open import denotation.Laws.Modulus using (≺-ext; ≼-split; ≼-refl; ≺→≼)
@@ -45,10 +45,10 @@ open import simultaneous.SObs using (lone; Tag; val; cdone; tick; module Elabora
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; over)
 open import simultaneous.Instants using (≺-instant; instant-≺; btw)
 open import simultaneous.CombSent using (assoc³)
-open import simultaneous.ColdFew using (Fresh; fresh-⊑; fresh-self; fresh-past; ⊑₂; Place; f-end; Leaf; module Pair; Ticks; Tickless;
-  Rendered; RZ; Mint; mint-in; rv-raw; O; o-row; module Core)
+open import simultaneous.ColdFew using (Fresh; fresh-⊑; fresh-self; fresh-past; ⊑₂; Place; f-end; module Pair; RZ; Mint; mint-in;
+  rv-raw; O; o-row; module Core)
 import simultaneous.ColdFew as CF
-open import simultaneous.ColdShape using (module Shape; lead-⊑; ROut; IsVal; lf-rows; lf-vals; lf-uniqs; lf-bes; fc-outs; fc-ends; fm-ticks; r-outs)
+open import simultaneous.ColdShape using (ColdParts; parts; module Shape; lead-⊑; ROut)
 open import simultaneous.ColdBegin using (same-≺; rz; fm-backs)
 open import simultaneous.ColdRuns using (B⁰)
 open import simultaneous.ColdOrder using (⊕1-inj)
@@ -91,21 +91,7 @@ few-at {Zs} {s} {I} f {t = t} pl = L.map (I ∙_) Zs , go
 ------------------------------------------------------------------------
 -- The end, from the cold's parts
 
-module Ends {A : Set} (Fc Fm : Bool → Den (Tag A)) (R : Bool × Tag A → Den (IE A))
-  (fc-true  : ∀ s {y e} → enter (Fc true) s y e → CF.Place CF.One s y × Tickless e)
-  (fc-false : ∀ s {y e} → enter (Fc false) s y e → (y ≡ s ⊕ [ ix 0 ] ⊎ y ≡ s ⊕ [ last ]) × Tickless e)
-  (fm-true  : ∀ s {y e} → enter (Fm true) s y e → enter (Op.flatMap (mergeᶠ (just 1)) Fc (Op.of (true ∷ false ∷ []))) s y e)
-  (fm-false : ∀ s {y e} → enter (Fm false) s y e → s ⊑ y × Ticks e)
-  (r-in     : ∀ x s {y e} → enter (R x) s y e → Rendered s y)
-  (r-begin  : ∀ x s {y n} → enter (R x) s y (out (instEmit (mark begin) n)) → CF.Late x)
-  (lf-row   : ∀ s {y e} → enter (Fc true) s y e → Leaf s y e)
-  (lf-val   : ∀ s {y v} → enter (Fc true) s y (out v) → IsVal v)
-  (lf-uniq  : ∀ s {c c′} → enter (Fc true) s c end → enter (Fc true) s c′ end → c ≡ c′)
-  (lf-be    : ∀ s {y e c} → enter (Fc true) s y e → enter (Fc true) s c end → y ≼ c)
-  (fc-out   : ∀ s {y v} → enter (Fc false) s y (out v) → y ≡ s ⊕ [ ix 0 ] × v ≡ cdone)
-  (fc-end   : ∀ s {y} → enter (Fc false) s y end → y ≡ s ⊕ [ last ])
-  (fm-tick  : ∀ s → enter (Fm false) s (s ⊕ [ ix 0 ]) (out tick))
-  (r-out    : ∀ x s {y v} → enter (R x) s y (out v) → ROut x s y v)
+module Ends {A : Set} (Π : ColdParts A) (open ColdParts Π)
   (fm-back  : ∀ s {y e} → enter (Op.flatMap (mergeᶠ (just 1)) Fc (Op.of (true ∷ false ∷ []))) s y e → enter (Fm true) s y e)
   (fc-fin   : ∀ s → enter (Fc false) s (s ⊕ [ last ]) end)
   (fm-fin   : ∀ s → enter (Fm false) s (s ⊕ [ last ]) end)
@@ -113,7 +99,7 @@ module Ends {A : Set} (Fc Fm : Bool → Den (Tag A)) (R : Bool × Tag A → Den 
 
   open Core Fc Fm R fc-true fc-false fm-true fm-false r-in r-begin using (S₁; Acc; Sc; Mg; acc-tag; read-late; step-few; mg-pl;
     module Cat)
-  open Shape Fc Fm R fc-true fc-false fm-true fm-false r-in r-begin lf-row lf-val lf-uniq lf-be fc-out fc-end fm-tick r-out
+  open Shape Π
     using (L1; module Mgs; module Cat′)
 
   module At (p : Pos) where
@@ -391,12 +377,7 @@ module _ {Δ : List Set} (env : DenEnv Δ) where
   r-ends (just _) (true , tick)   s = em-end s
 
   module EndsOf (m : Maybe ℕ) {A : Set} (c : Timeline A) =
-    Ends (λ b → ev m (if b then map val (cold c) else of (cdone ∷ [])) env)
-         (λ b → ev m (if b then concatˢ (map val (cold c)) (of (cdone ∷ [])) else of (tick ∷ [])) env)
-         (λ x → ev m (render x) env)
-         (CF.fc-true env m c) (CF.fc-false env m) (CF.fm-true env m c) (CF.fm-false env m) (CF.render-in env m) (CF.render-begin env m)
-         (lf-rows env m c) (lf-vals env m c) (lf-uniqs env m c) (lf-bes env m c) (fc-outs env m) (fc-ends env m) (fm-ticks env m) (r-outs env m)
-         (fm-backs env m c) (fc-fins m) (fm-fins m) (r-ends m)
+    Ends (parts env m c) (fm-backs env m c) (fc-fins m) (fm-fins m) (r-ends m)
 
 ------------------------------------------------------------------------
 -- The cold's

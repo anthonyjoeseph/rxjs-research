@@ -118,8 +118,6 @@ module Bnds {A B : Set} {H : Pos → Set} (n : ℕ) {f f′ : A → Den B} {s s�
   module J′ = BoundedSide ok n f′ If′ (Is′ p ok)
   module BI = J.BI
   open BI using (Lr; lr-row; lr-hand; apart; queued-in)
-  module C  = Core {A} {B} {H} {f} {f′} {s} {s′} Is Is′ If If′ R Rf p ok (λ g u → Bounded.Lane n g u) (λ g u → Bounded.Indexed n g u)
-                   (λ _ _ _ _ → ⊥) (λ g u → Bounded.Queued n g u) J.slots J′.slots
 
   Lanes : Pos → Set
   Lanes Q = LJ.Join.BoundedJ.Lanes {A} {B} Q n o f f′
@@ -250,7 +248,8 @@ module Bnds {A B : Set} {H : Pos → Set} (n : ℕ) {f f′ : A → Den B} {s s�
     one-at sb₀ tr c⁼ ct li ends
       (LJ.Join.BoundedJ.sub-from {A} {B} r n agr L (LJ.Join.BoundedJ.stem-≼ {A} {B} r n s₁ (pinned-after (J′.BI.LI sb′) (proj₁ lw′))) sb′) (proj₁ lw′)
 
-  module P = C.Policy Lanes mk-lanes sl-to sl-from in-lane at-lane at-hand one-lane
+  module P = Core.Policy {A} {B} {H} {f} {f′} {s} {s′} Is Is′ If If′ R Rf p ok (λ g u → Bounded.Lane n g u) (λ g u → Bounded.Indexed n g u) (λ _ _ _ _ → ⊥) (λ g u → Bounded.Queued n g u) J.slots J′.slots
+    Lanes mk-lanes sl-to sl-from in-lane at-lane at-hand one-lane
 
 bounded-truth : ∀ {A B H} n {f f′ : A → Den B} {s s′ : Den A}
               → InvD H s → InvD H s′ → (∀ a → InvD H (f a)) → (∀ a → InvD H (f′ a))

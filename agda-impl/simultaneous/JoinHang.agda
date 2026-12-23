@@ -423,7 +423,7 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           X₀ z z* = EnvCut (maps env) ρ N z z* × BdFair (maps env) ρ N p sp* (oM N) (Rel.φ RO N) (Rel.Late RO N) z z*
           C : IB.BCorrX X₀
           C = RestAt.bcorr-env (Out.rest Os) N
-          module C = IB.BCorrX C
+          module C = Inter.BCorrX C
 
           -- the source's pair, fair to a lane over it, past one under it
           ox : ∀ {z z*} → Mark (Rel.Bd RO N) z → Mark (Rel.Bd* RO N) z* → IB.Between z z* → X₀ z z* → OX N z z*
@@ -484,13 +484,14 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             rcI : OkAt (LaneRec.Sl R) N
             rcI = rc-ok N xo
           RL′ = Out.rel (LaneRec.lane R)
-          module LA = LB.At a (st* N q) (LaneRec.adm* R)
+          module LA = LaneBd.Over.At n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
+            a (st* N q) (LaneRec.adm* R)
           module IR = Inter (Own (TR (LaneRec.tab R)) (Rel.Late RL′ N)) (Rel.φ RL′ N) (OwnPut (TR (LaneRec.tab R)) (Rel.Put RL′ N)) (Rel.Bd RL′ N) (Rel.Bd* RL′ N)
           XR : Pos → Pos → Set₁
           XR z z* = EnvCut (maps env) ρ N z z* × BdFair (maps env) ρ N (q ⊕ [ ix 1 ]) (laneX (st* N q)) (TR (LaneRec.tab R)) (Rel.φ RL′ N) (Rel.Late RL′ N) z z*
           C : IR.BCorrX XR
           C = RestAt.bcorr-env (Out.rest (LaneRec.lane R)) N
-          module C = IR.BCorrX C
+          module C = Inter.BCorrX C
 
           btw : ∀ {z z*} → Mark (Rel.Bd* RL′ N) z* → IR.Between z z* → JP.IL.Between N q a (val* N q) a z z*
           btw {z} {z*} mz* b {k} (inj₁ (e , (y , ly) , un , nl)) =

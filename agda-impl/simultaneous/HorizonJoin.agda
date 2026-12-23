@@ -277,8 +277,7 @@ module JoinB {A B : Set} (o : ℕ → EmissionSet A) (Bdo : ℕ → Pos → Tag 
   open JoinBd using (outerB; laneB; laneH)
 
   module SM = Cuts Jc MBd
-  module SO = Cuts o Bdo
-  module BO = SO.Bounded Bo
+  module BO = Cuts.Bounded Bo
   module BLn {N q a} (x : o N q (out a)) = Cuts.Bounded (BL x)
 
   held-in : ∀ {N b r} → MBd N b (held r) → r ≺ b

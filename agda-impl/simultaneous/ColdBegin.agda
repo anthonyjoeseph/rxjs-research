@@ -8,7 +8,7 @@
 -- shown under a double negation.
 module simultaneous.ColdBegin where
 
-open import Data.Bool using (Bool; true; false; T; if_then_else_)
+open import Data.Bool using (true; false; T; if_then_else_)
 open import Data.Bool.Properties using (T-≡)
 open import Function.Bundles using (Equivalence)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -18,18 +18,18 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; s≤s)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Product using (Σ; _,_; proj₁; proj₂)
+open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
+open import Relation.Binary.PropositionalEquality using (refl; sym; subst)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (mergeᶠ; cold; of; map)
 open import denotation.Position using (Pos; ix; last; cascade; _∙_; _⊕_; _≟ᵖ_; root; isLt; cmpPath; lexi)
 open import denotation.Events using (Timeline; fresh; ofᴱ)
-open import denotation.EmissionSet using (EmissionSet; Den; DenEnv; enter; Ev; out; end; InE; at-out; on-out; on-skip; _≺_; _≼_; Reach;
-  Truncate; Few; map-out; map-skip; map-pin; map-end; module Op; module Joining;
-  module Bounded; module Merge; module Scan)
+open import denotation.EmissionSet using (EmissionSet; DenEnv; enter; Ev; out; end; InE; at-out; on-out; on-skip; _≺_; Reach; Truncate;
+  Few; map-out; map-skip; map-pin; map-end; module Op; module Joining; module Bounded;
+  module Merge; module Scan)
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ticks)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊕-assoc)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
@@ -40,11 +40,10 @@ open import simultaneous.HeldComb using (ev)
 open import simultaneous.SObs using (lone; Tag; val; cdone; tick; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; over)
 open import simultaneous.CombSent using (assoc³)
-open import simultaneous.ColdFew using (Fresh; fresh-past; ⊑₂; f-end; Leaf; module Pair; Ticks; Tickless; Rendered; RZ; Mint;
-  mint-in; module Core; O; o-row; o-under)
+open import simultaneous.ColdFew using (Fresh; fresh-past; ⊑₂; f-end; module Pair; Rendered; RZ; Mint; mint-in; module Core; O;
+  o-row; o-under)
 import simultaneous.ColdFew as CF
-open import simultaneous.ColdShape using (module Shape; lead-⊑; ROut; v-value; v-over; IsVal; lf-rows; lf-vals; lf-uniqs; lf-bes; fc-outs;
-  fc-ends; fm-ticks; r-outs)
+open import simultaneous.ColdShape using (ColdParts; parts; module Shape; lead-⊑; ROut; v-value; v-over)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; coldˢ; render; concatˢ; phase)
 
@@ -65,21 +64,7 @@ inh-end {q = q} {y} (ks , h) lt = ks , λ {k} r kl _ → h r (≺-trans {k} {q} 
 ------------------------------------------------------------------------
 -- The begins, from the cold's parts
 
-module Begins {A : Set} (Fc Fm : Bool → Den (Tag A)) (R : Bool × Tag A → Den (IE A))
-  (fc-true  : ∀ s {y e} → enter (Fc true) s y e → CF.Place CF.One s y × Tickless e)
-  (fc-false : ∀ s {y e} → enter (Fc false) s y e → (y ≡ s ⊕ [ ix 0 ] ⊎ y ≡ s ⊕ [ last ]) × Tickless e)
-  (fm-true  : ∀ s {y e} → enter (Fm true) s y e → enter (Op.flatMap (mergeᶠ (just 1)) Fc (Op.of (true ∷ false ∷ []))) s y e)
-  (fm-false : ∀ s {y e} → enter (Fm false) s y e → s ⊑ y × Ticks e)
-  (r-in     : ∀ x s {y e} → enter (R x) s y e → Rendered s y)
-  (r-begin  : ∀ x s {y n} → enter (R x) s y (out (instEmit (mark begin) n)) → CF.Late x)
-  (lf-row   : ∀ s {y e} → enter (Fc true) s y e → Leaf s y e)
-  (lf-val   : ∀ s {y v} → enter (Fc true) s y (out v) → IsVal v)
-  (lf-uniq  : ∀ s {c c′} → enter (Fc true) s c end → enter (Fc true) s c′ end → c ≡ c′)
-  (lf-be    : ∀ s {y e c} → enter (Fc true) s y e → enter (Fc true) s c end → y ≼ c)
-  (fc-out   : ∀ s {y v} → enter (Fc false) s y (out v) → y ≡ s ⊕ [ ix 0 ] × v ≡ cdone)
-  (fc-end   : ∀ s {y} → enter (Fc false) s y end → y ≡ s ⊕ [ last ])
-  (fm-tick  : ∀ s → enter (Fm false) s (s ⊕ [ ix 0 ]) (out tick))
-  (r-out    : ∀ x s {y v} → enter (R x) s y (out v) → ROut x s y v)
+module Begins {A : Set} (Π : ColdParts A) (open ColdParts Π)
   (fm-back  : ∀ s {y e} → enter (Op.flatMap (mergeᶠ (just 1)) Fc (Op.of (true ∷ false ∷ []))) s y e → enter (Fm true) s y e)
   (fc-cd    : ∀ s → enter (Fc false) s (s ⊕ [ ix 0 ]) (out cdone))
   (r-vb     : ∀ a s {y v} → enter (R (true , val a)) s y (out v)
@@ -87,7 +72,7 @@ module Begins {A : Set} (Fc Fm : Bool → Den (Tag A)) (R : Bool × Tag A → De
   (r-cd     : ∀ s → enter (R (true , cdone)) s (s ⊕ [ ix 0 ]) (out (instEmit (mark begin) s))) where
 
   open Core Fc Fm R fc-true fc-false fm-true fm-false r-in r-begin using (S₁; Mg; Acc; Sc; acc-tag; module Cat)
-  open Shape Fc Fm R fc-true fc-false fm-true fm-false r-in r-begin lf-row lf-val lf-uniq lf-be fc-out fc-end fm-tick r-out
+  open Shape Π
     using (module Mgs; module Cat′)
 
   module At (p : Pos) where
@@ -298,12 +283,7 @@ module _ {Δ : List Set} (env : DenEnv Δ) where
   r-cds (just _) s = cd-beg s
 
   module BeginsOf (m : Maybe ℕ) {A : Set} (c : Timeline A) =
-    Begins (λ b → ev m (if b then map val (cold c) else of (cdone ∷ [])) env)
-           (λ b → ev m (if b then concatˢ (map val (cold c)) (of (cdone ∷ [])) else of (tick ∷ [])) env)
-           (λ x → ev m (render x) env)
-           (CF.fc-true env m c) (CF.fc-false env m) (CF.fm-true env m c) (CF.fm-false env m) (CF.render-in env m) (CF.render-begin env m)
-           (lf-rows env m c) (lf-vals env m c) (lf-uniqs env m c) (lf-bes env m c) (fc-outs env m) (fc-ends env m) (fm-ticks env m) (r-outs env m)
-           (fm-backs m c) (fc-cds m) (r-vbs m) (r-cds m)
+    Begins (parts env m c) (fm-backs m c) (fc-cds m) (r-vbs m) (r-cds m)
 
 ------------------------------------------------------------------------
 -- The cold's begins

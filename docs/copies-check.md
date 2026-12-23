@@ -12,6 +12,8 @@ defines `Joins` brought it to minutes, though both copy as many definitions.
 
 ## What it checks
 
+Every finding is a failure, wherever it is and however small the module.
+
 | Finding | Meaning | Repair |
 | --- | --- | --- |
 | `ALIAS` | a submodule taken through an applied alias, `X.Sub args` where `module X = M …` | apply `M.Sub` with `M`'s arguments first |
@@ -43,17 +45,8 @@ modules once shared a list of twenty-three, and one record in its place cut the
 slowest from 168 s to 49 s. Moving the parameters is mechanical — the bodies keep
 their names by opening the record — so a proof does not change.
 
-## The ratchet
-
-`scripts/copies-ratchet.txt` holds, per module, the aliases, the heavy
-applications, the `record` values, the repeated telescopes and the parameters opened by a copy
-already there. A count may fall and never rise; `make copies-tighten`
-rewrites the file to the counts found, never upwards. A module absent from it is
-allowed none. An alias over a small module costs little: the ratchet is where
-such a one is recorded.
-
 ## Self-test
 
 `make copies-selftest`: `scripts/copies-selftest/` holds a tree per finding, each
-of which must fail naming it, a clean tree whose private instances exceed the
-budget and must pass, and a count the ratchet allows.
+of which must fail naming it, and a clean tree whose private instances exceed the
+budget and must pass.

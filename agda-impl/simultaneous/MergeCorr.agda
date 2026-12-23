@@ -177,7 +177,6 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open MergeEach n f s ρ uρ ρι ρ* uρ* env p p* ad ad* public
-  module LC = LaneCorr n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
   -- The share's reader and the lanes' flatMap begin in one instant.
   ic₁ : instantOf c₁ ≡ instantOf sp*
@@ -186,7 +185,8 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
   module Joiners {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     open Each Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) public
-    open LC.Over Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr)
+    open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+      Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr)
 
     RL : ∀ {N} → LaneRec N → Pos → Set
     RL {N} R = Rel.Late (Out.rel (LaneRec.lane R)) N
@@ -275,6 +275,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       -- and not cut off at a row exactly where its elaboration is at the
       -- row's image.
       record Joiner : Set₁ where
+        no-eta-equality
         field
           op : FlatOp
           Runs : ℕ → Pos → Set
@@ -830,17 +831,28 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
     -- THE MERGE: every value runs, no lane is cut off.
     mergeJ : Joiner
-    mergeJ = record
-      { op = mergeᶠ nothing ; Runs = λ _ _ → ⊤ ; Off = λ _ _ _ → ⊥ ; Runs* = λ _ _ → ⊤ ; Off* = λ _ _ _ → ⊥
-      ; tr→ = λ {N} x → merge-tr→ n f s uρ p {N} x
-      ; tr← = λ {N} j → merge-tr← n f s uρ p {N} j
-      ; tr*→ = λ {N} y → merge-tr→ n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} uρ*c c₁ {N} y
-      ; tr*← = λ {N} j → merge-tr← n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} uρ*c c₁ {N} j
-      ; done? = λ N c → done-dec (λ _ → ⊤) (λ _ → ⊥) (λ _ → yes tt) (λ _ → no (λ ())) (listC (3 + N) n s (ρ N) p) (λ a q → listC (3 + N) n (f a) (ρ N) q) c
-      ; done*? = λ N c → done-dec (λ _ → ⊤) (λ _ → ⊥) (λ _ → yes tt) (λ _ → no (λ ())) (listC (3 + N) n eachS (ρ*c N) c₁) (λ a q → listC (3 + N) n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) (ρ*c N) q) c
-      ; runs→ = λ _ _ _ → tt ; runs← = λ _ _ _ → tt ; off-up = λ { _ () } ; left-on = λ _ _ _ _ _ → inj₁ (λ ())
-      ; left-on* = λ _ _ _ _ _ → inj₁ (λ ()) ; left-pin* = λ { _ _ _ _ _ _ _ _ () } ; img-on = λ { _ _ _ _ _ _ _ _ () } ; put-on = λ { _ _ _ _ _ _ _ () } ; on← = λ { _ _ _ _ _ _ _ _ _ () }
-      ; seat-runs = λ { _ _ _ _ _ () } ; lead-on = λ _ _ _ _ _ _ _ _ _ _ → inj₁ (λ ()) }
+    Joiner.op        mergeJ = mergeᶠ nothing
+    Joiner.Runs      mergeJ = λ _ _ → ⊤
+    Joiner.Off       mergeJ = λ _ _ _ → ⊥
+    Joiner.Runs*     mergeJ = λ _ _ → ⊤
+    Joiner.Off*      mergeJ = λ _ _ _ → ⊥
+    Joiner.tr→       mergeJ = λ {N} x → merge-tr→ n f s uρ p {N} x
+    Joiner.tr←       mergeJ = λ {N} j → merge-tr← n f s uρ p {N} j
+    Joiner.tr*→      mergeJ = λ {N} y → merge-tr→ n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} uρ*c c₁ {N} y
+    Joiner.tr*←      mergeJ = λ {N} j → merge-tr← n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} uρ*c c₁ {N} j
+    Joiner.done?     mergeJ = λ N c → done-dec (λ _ → ⊤) (λ _ → ⊥) (λ _ → yes tt) (λ _ → no (λ ())) (listC (3 + N) n s (ρ N) p) (λ a q → listC (3 + N) n (f a) (ρ N) q) c
+    Joiner.done*?    mergeJ = λ N c → done-dec (λ _ → ⊤) (λ _ → ⊥) (λ _ → yes tt) (λ _ → no (λ ())) (listC (3 + N) n eachS (ρ*c N) c₁) (λ a q → listC (3 + N) n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) (ρ*c N) q) c
+    Joiner.runs→     mergeJ = λ _ _ _ → tt
+    Joiner.runs←     mergeJ = λ _ _ _ → tt
+    Joiner.off-up    mergeJ = λ { _ () }
+    Joiner.left-on   mergeJ = λ _ _ _ _ _ → inj₁ (λ ())
+    Joiner.left-on*  mergeJ = λ _ _ _ _ _ → inj₁ (λ ())
+    Joiner.left-pin* mergeJ = λ { _ _ _ _ _ _ _ _ () }
+    Joiner.img-on    mergeJ = λ { _ _ _ _ _ _ _ _ () }
+    Joiner.put-on    mergeJ = λ { _ _ _ _ _ _ _ () }
+    Joiner.on←       mergeJ = λ { _ _ _ _ _ _ _ _ _ () }
+    Joiner.seat-runs mergeJ = λ { _ _ _ _ _ () }
+    Joiner.lead-on   mergeJ = λ _ _ _ _ _ _ _ _ _ _ → inj₁ (λ ())
 
   -- THE MERGE'S CORRESPONDENCE, ITS PARTS.
   module Over {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where

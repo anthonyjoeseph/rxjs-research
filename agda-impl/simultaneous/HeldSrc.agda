@@ -558,8 +558,10 @@ module CombSrc (Φ : FlatCtx) where
                 × (∀ {x} → e ≡ out x → z ≡ y ⊕ [ sub OS.J ] × e″ ≡ out (OS.g x))
   outer-shown ry mq = OS.Rows.Shown.shown′ OS.dpast shM4 shB3 shM2 shTW (λ r → proj₂ (InvAt.pinned I-fed r)) mq (OS.dshow sh-σ₁) ry
 
-  module LN = LS.Next lane-shown lane-under
-  module ON = OS.Next outer-shown outer-under
+  module LN = HotSplit.Next laneB σ₃ L₃ P Fds Cts Tgs own-is cat-is lane-is no-track-is no-close-is branch-is src-func lanes-past
+    lane-shown lane-under
+  module ON = OuterSplit.Next σ₁ L₁ P Fds Cts Tgs own-is cat-is outer-is no-track-is no-close-is branch-is src-func outer-past
+    outer-shown outer-under
 
   opaque
     lane-next : ∀ rx₁ {q a rx₂} → Met M (rx₁ ++ (q , out a) ∷ rx₂)

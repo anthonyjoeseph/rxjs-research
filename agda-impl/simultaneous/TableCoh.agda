@@ -96,8 +96,10 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   module On {Sp Sp′} (Os : X.Src Sp) (Os′ : X′.Src Sp′) (Ls : X.Lanes) (Ls′ : X′.Lanes) (Lc : X.LanesCoh Ls) (Lc′ : X′.LanesCoh Ls′)
            (os≡ : ∀ N y → Same (Out.rel Os) (Out.rel Os′) N y) (ls≡ : LanesX Ls Ls′)
            (lk : LinkedOn (maps E) ρ Sp p p*) (lk′ : LinkedOn (maps E′) ρ Sp′ p p*) where
-    module P  = X.Parts Os Ls Lc (lv-of {Ψ = maps E} {y = p} {y* = p*} lk)
-    module P′ = X′.Parts Os′ Ls′ Lc′ (lv-of {Ψ = maps E′} {y = p} {y* = p*} lk′)
+    module P  = Flat.Parts n f s ρ uρ ρι ρ* uρ* E  p p* a  a*
+      Os Ls Lc (lv-of {Ψ = maps E} {y = p} {y* = p*} lk)
+    module P′ = Flat.Parts n f s ρ uρ ρι ρ* uρ* E′ p p* a′ a*′
+      Os′ Ls′ Lc′ (lv-of {Ψ = maps E′} {y = p} {y* = p*} lk′)
 
     -- TWO ENVIRONMENTS' RECORDS OF ONE LANE: one value, one pair of
     -- subscriptions, one map, late alike.

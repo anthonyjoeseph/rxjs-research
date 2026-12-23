@@ -238,7 +238,8 @@ module Lanes {Γ A B} (sc : Scope Γ) (f : A → Obs Timeline Γ B) {O : Emissio
 
   -- A lane at a value's second child.
   module Un (Runs : Pos → Set) (Cut : Pos → Pos → Set) where
-    open J.View (λ _ → ⊥) (λ _ _ _ → ⊤) using (V; v-o; v-val; v-lane; o-skip; o-pin; o-pass; o-nout; l-work; l-pass)
+    open Join.View (JInv.ok ji) f′ (JInv.fi ji) Io
+      (λ _ → ⊥) (λ _ _ _ → ⊤) using (V; v-o; v-val; v-lane; o-skip; o-pin; o-pass; o-nout; l-work; l-pass)
     open Joining (LaneOf f′) O (λ _ _ → ⊥) (Ended O) Runs Cut (λ _ → ⊥)
       using (JoinT; val; opin; oend; opass; lane; lend; lpass; hand; left; run; rend; rpass; rhand) renaming (step to o-step)
 
@@ -283,7 +284,8 @@ module Lanes {Γ A B} (sc : Scope Γ) (f : A → Obs Timeline Γ B) {O : Emissio
     open BoundedI (JInv.ok ji) m f′ (JInv.fi ji) Io
       using (V; v-o; v-val; v-l; vw; lr; Lr; lr-row; lr-hand; Rel; apart; queued-in; rel; child-in; nest-under; row-not-c; lane-end;
              module LK; LI; sub-fun; row-w; s-w; seat*; seat′) renaming (sub-same to same)
-    open J.View (Bounded.Done m f′ O) (λ _ _ _ → ⊤) using (o-nout)
+    open Join.View (JInv.ok ji) f′ (JInv.fi ji) Io
+      (Bounded.Done m f′ O) (λ _ _ _ → ⊤) using (o-nout)
     open Nths O using (nth-inj; nth-val)
 
     Sub : ℕ → Pos → Pos → A → Set

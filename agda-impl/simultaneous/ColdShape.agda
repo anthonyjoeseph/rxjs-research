@@ -175,21 +175,32 @@ tk-tl {v = tick} _ ()
 ------------------------------------------------------------------------
 -- The elaborated cold, row by row
 
-module Shape {A : Set} (Fc Fm : Bool → Den (Tag A)) (R : Bool × Tag A → Den (IE A))
-  (fc-true  : ∀ s {y e} → enter (Fc true) s y e → CF.Place CF.One s y × Tickless e)
-  (fc-false : ∀ s {y e} → enter (Fc false) s y e → (y ≡ s ⊕ [ ix 0 ] ⊎ y ≡ s ⊕ [ last ]) × Tickless e)
-  (fm-true  : ∀ s {y e} → enter (Fm true) s y e → enter (Op.flatMap (mergeᶠ (just 1)) Fc (Op.of (true ∷ false ∷ []))) s y e)
-  (fm-false : ∀ s {y e} → enter (Fm false) s y e → s ⊑ y × Ticks e)
-  (r-in     : ∀ x s {y e} → enter (R x) s y e → Rendered s y)
-  (r-begin  : ∀ x s {y n} → enter (R x) s y (out (instEmit (mark begin) n)) → CF.Late x)
-  (lf-row   : ∀ s {y e} → enter (Fc true) s y e → Leaf s y e)
-  (lf-val   : ∀ s {y v} → enter (Fc true) s y (out v) → IsVal v)
-  (lf-uniq  : ∀ s {c c′} → enter (Fc true) s c end → enter (Fc true) s c′ end → c ≡ c′)
-  (lf-be    : ∀ s {y e c} → enter (Fc true) s y e → enter (Fc true) s c end → y ≼ c)
-  (fc-out   : ∀ s {y v} → enter (Fc false) s y (out v) → y ≡ s ⊕ [ ix 0 ] × v ≡ cdone)
-  (fc-end   : ∀ s {y} → enter (Fc false) s y end → y ≡ s ⊕ [ last ])
-  (fm-tick  : ∀ s → enter (Fm false) s (s ⊕ [ ix 0 ]) (out tick))
-  (r-out    : ∀ x s {y v} → enter (R x) s y (out v) → ROut x s y v) where
+-- A COLD'S PARTS: its first pass, its loop and its renders, each over
+-- both flags, and what holds of their rows.  One argument for every
+-- module that reasons over them: a telescope is copied onto the type of
+-- each definition beneath it.
+record ColdParts (A : Set) : Set₁ where
+  no-eta-equality
+  field
+    Fc Fm : Bool → Den (Tag A)
+    R     : Bool × Tag A → Den (IE A)
+    fc-true  : ∀ s {y e} → enter (Fc true) s y e → CF.Place CF.One s y × Tickless e
+    fc-false : ∀ s {y e} → enter (Fc false) s y e → (y ≡ s ⊕ [ ix 0 ] ⊎ y ≡ s ⊕ [ last ]) × Tickless e
+    fm-true  : ∀ s {y e} → enter (Fm true) s y e → enter (Op.flatMap (mergeᶠ (just 1)) Fc (Op.of (true ∷ false ∷ []))) s y e
+    fm-false : ∀ s {y e} → enter (Fm false) s y e → s ⊑ y × Ticks e
+    r-in     : ∀ x s {y e} → enter (R x) s y e → Rendered s y
+    r-begin  : ∀ x s {y n} → enter (R x) s y (out (instEmit (mark begin) n)) → CF.Late x
+    lf-row   : ∀ s {y e} → enter (Fc true) s y e → Leaf s y e
+    lf-val   : ∀ s {y v} → enter (Fc true) s y (out v) → IsVal v
+    lf-uniq  : ∀ s {c c′} → enter (Fc true) s c end → enter (Fc true) s c′ end → c ≡ c′
+    lf-be    : ∀ s {y e c} → enter (Fc true) s y e → enter (Fc true) s c end → y ≼ c
+    fc-out   : ∀ s {y v} → enter (Fc false) s y (out v) → y ≡ s ⊕ [ ix 0 ] × v ≡ cdone
+    fc-end   : ∀ s {y} → enter (Fc false) s y end → y ≡ s ⊕ [ last ]
+    fm-tick  : ∀ s → enter (Fm false) s (s ⊕ [ ix 0 ]) (out tick)
+    r-out    : ∀ x s {y v} → enter (R x) s y (out v) → ROut x s y v
+
+module Shape {A : Set} (Π : ColdParts A) where
+  open ColdParts Π
 
   open Core Fc Fm R fc-true fc-false fm-true fm-false r-in r-begin
 
@@ -640,12 +651,26 @@ module _ {Δ : List Set} (env : DenEnv Δ) where
   r-outs (just _) (false , tick)  s (() , _)
   r-outs (just _) (true , tick)   s (() , _)
 
-  module ShapeOf (m : Maybe ℕ) {A : Set} (c : Timeline A) =
-    Shape (λ b → ev m (if b then map val (cold c) else of (cdone ∷ [])) env)
-          (λ b → ev m (if b then concatˢ (map val (cold c)) (of (cdone ∷ [])) else of (tick ∷ [])) env)
-          (λ x → ev m (render x) env)
-          (CF.fc-true env m c) (CF.fc-false env m) (CF.fm-true env m c) (CF.fm-false env m) (CF.render-in env m) (CF.render-begin env m)
-          (lf-rows m c) (lf-vals m c) (lf-uniqs m c) (lf-bes m c) (fc-outs m) (fc-ends m) (fm-ticks m) (r-outs m)
+  parts : ∀ m {A} → Timeline A → ColdParts A
+  ColdParts.Fc       (parts m c) = λ b → ev m (if b then map val (cold c) else of (cdone ∷ [])) env
+  ColdParts.Fm       (parts m c) = λ b → ev m (if b then concatˢ (map val (cold c)) (of (cdone ∷ [])) else of (tick ∷ [])) env
+  ColdParts.R        (parts m c) = λ x → ev m (render x) env
+  ColdParts.fc-true  (parts m c) = CF.fc-true env m c
+  ColdParts.fc-false (parts m c) = CF.fc-false env m
+  ColdParts.fm-true  (parts m c) = CF.fm-true env m c
+  ColdParts.fm-false (parts m c) = CF.fm-false env m
+  ColdParts.r-in     (parts m c) = CF.render-in env m
+  ColdParts.r-begin  (parts m c) = CF.render-begin env m
+  ColdParts.lf-row   (parts m c) = lf-rows m c
+  ColdParts.lf-val   (parts m c) = lf-vals m c
+  ColdParts.lf-uniq  (parts m c) = lf-uniqs m c
+  ColdParts.lf-be    (parts m c) = lf-bes m c
+  ColdParts.fc-out   (parts m c) = fc-outs m
+  ColdParts.fc-end   (parts m c) = fc-ends m
+  ColdParts.fm-tick  (parts m c) = fm-ticks m
+  ColdParts.r-out    (parts m c) = r-outs m
+
+  module ShapeOf (m : Maybe ℕ) {A : Set} (c : Timeline A) = Shape (parts m c)
 
 -- EVERY ROW OF THE COLD SHOWN IS ONE OF ITS SHAPES.
 cold-rows : ∀ m {Δ A} (c : Timeline A) (env : DenEnv Δ) p {y e} → enter (ev m (coldˢ c) env) p y e → Visible e → ColdRow p y e

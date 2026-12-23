@@ -3,7 +3,7 @@
         imports-check imports-fix imports-selftest comments-check comments-selftest \
         roadmap-check roadmap-selftest time-check time-lets time-selftest \
         conv-report spelled-check spelled-tighten spelled-selftest \
-        copies-check copies-tighten copies-selftest clock-selftest \
+        copies-check copies-selftest clock-selftest \
         find find-prose postulates cone notify split \
         ts-check ts-lint ts-format-check ts-gate
 
@@ -186,9 +186,6 @@ spelled-selftest:
 copies-check:
 	@scripts/check-copies.py --src $(SRC)
 
-copies-tighten:
-	@scripts/check-copies.py --src $(SRC) --tighten
-
 copies-selftest:
 	@scripts/copies-selftest/run.sh
 
@@ -251,7 +248,7 @@ wiring-selftest:
 	  echo "$$out" | grep -q "    deep-dead$$" || { echo "SELFTEST FAIL: deep-dead not reported — a module nested in a module is invisible again"; fail=1; }; \
 	  for n in good-lemma nested computed other top-line via-top via-mod both-mods run deep-live \
 	           consume with-only via-with nested-with-only via-nested-with \
-	           import-arg via-import-arg apply cop-helper cop-pair; do \
+	           import-arg via-import-arg apply cop-helper cop-pair arg-helper cop-of; do \
 	    echo "$$out" | grep -q "    $$n$$" && { echo "SELFTEST FAIL: $$n reported, but it is legitimately wired"; fail=1; }; \
 	  done; \
 	  echo "$$out" | grep -q "^    Pair\.fst$$" && { echo "SELFTEST FAIL: a copattern clause surfaced as a definition of its projection"; fail=1; }; \

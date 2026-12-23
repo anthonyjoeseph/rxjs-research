@@ -1,6 +1,6 @@
 {-# OPTIONS --guardedness #-}
 
--- A CONNECT'S PARTNERS CUT ALIKE WHAT ITS PARTS' DO.  `ConnPair.Pair`
+-- A CONNECT'S PARTNERS CUT ALIKE WHAT ITS PARTS' DO.  `Pair`
 -- partners the connect's boundaries; here each pair carries more (`Z`),
 -- as its part's pair does: a body boundary's from the body's (`βZ`), a
 -- source boundary's from the source's (`σZ`), and the burst, held by the
@@ -9,41 +9,21 @@ module simultaneous.ConnPairX where
 
 open import Level using (Level)
 open import Data.Bool using (T; not)
-open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.List using ([_])
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Relation.Nullary using (¬_)
 
-open import denotation.Position using (Pos; inside; ix; _⊕_)
-open import denotation.EmissionSet using (Ev; end; EmissionSet; _≺_; _≼_)
+open import denotation.Position using (Pos; inside)
 open import denotation.Laws.Modulus using (≺→≼)
 open import denotation.Laws.Worlds using (_⊑_)
-open import simultaneous.Horizon using (Tag; free; held; module Cuts; not-T; T-not)
-open import simultaneous.HorizonCorr using (Btw; PB; PA; Own; OwnPut; module Inter)
-open import simultaneous.HorizonConn using (Mark; mark; mark-q; module ConnPair)
+open import simultaneous.Horizon using (Tag; free; held; not-T; T-not)
+open import simultaneous.HorizonCorr using (PB; PA; Own; OwnPut; module Inter)
+open import simultaneous.HorizonConn using (Mark; mark; mark-q; ConnParts; module ConnParts; PairOwes; module PairOwes; module ConnPair; module Pair)
 
-module ConnPairX {A B X Y : Set} (N : ℕ) (p p* : Pos)
-  (σ : ℕ → EmissionSet A) (β : ℕ → EmissionSet B) (Bdσ Bdβ : ℕ → Pos → Tag → Set)
-  (Bσ : Cuts.Bounded σ Bdσ) (Bβ : Cuts.Bounded β Bdβ)
-  (σ-out : ∀ {N b g} → Bdσ N b g → b ≺ p ⊎ (p ⊕ [ ix 1 ]) ≺ b)
-  (σ-held : ∀ {N b q} → Bdσ N b (held q) → T (inside (p ⊕ [ ix 1 ]) b) → (p ⊕ [ ix 1 ]) ≼ q)
-  (β-after : ∀ {N c} → β N c end → p ≺ c)
-  (gap-sb : ∀ {N b g y e} → Bdσ N b g → β N y e → ¬ y ⊑ b)
-  (gap-bs : ∀ {N b g k e} → Bdβ N b g → σ N k e → ¬ (k ⊕ [ ix 0 ]) ⊑ b)
-  (σ* : ℕ → EmissionSet X) (β* : ℕ → EmissionSet Y) (Bdσ* Bdβ* : ℕ → Pos → Tag → Set)
-  (Bσ* : Cuts.Bounded σ* Bdσ*) (Bβ* : Cuts.Bounded β* Bdβ*)
-  (σ-out* : ∀ {N b g} → Bdσ* N b g → b ≺ p* ⊎ (p* ⊕ [ ix 1 ]) ≺ b)
-  (σ-held* : ∀ {N b q} → Bdσ* N b (held q) → T (inside (p* ⊕ [ ix 1 ]) b) → (p* ⊕ [ ix 1 ]) ≼ q)
-  (β-after* : ∀ {N c} → β* N c end → p* ≺ c)
-  (gap-sb* : ∀ {N b g y e} → Bdσ* N b g → β* N y e → ¬ y ⊑ b)
-  (gap-bs* : ∀ {N b g k e} → Bdβ* N b g → σ* N k e → ¬ (k ⊕ [ ix 0 ]) ⊑ b)
-  (Env : Pos → Set) (EnvPut : Pos → Pos → Set)
-  (φσ φβ φc : Pos → Pos) (Lσ Lβ Lc : Pos → Set) (Pσ Pβ Pc : Pos → Pos → Set)
-  where
-  open ConnPair N p p* σ β Bdσ Bdβ Bσ Bβ σ-out σ-held β-after gap-sb gap-bs σ* β* Bdσ* Bdβ* Bσ* Bβ* σ-out* σ-held* β-after* gap-sb* gap-bs*
-    Env EnvPut φσ φβ φc Lσ Lβ Lc Pσ Pβ Pc
+module ConnPairX {A B X Y : Set} (Π : ConnParts A B X Y) where
+  open ConnParts Π
+  open ConnPair Π
 
   -- Partners in the burst together.
   Home : Pos → Pos → Set
@@ -109,32 +89,17 @@ module ConnPairX {A B X Y : Set} (N : ℕ) (p p* : Pos)
     (βZ : ∀ {z z*} → Xβ z z* → Z z z*)
     (σZ : ∀ {z z*} → Mark (Bdσ N) z → Mark (Bdσ* N) z* → IS.Between z z* → Xσ z z* → Z z z*)
     (pZ : Z p p*)
-    (φc-body : ∀ {k e} → β N k e → φc k ≡ φβ k)
-    (φc-echo : ∀ {k e} → σ N k e → φc (k ⊕ [ ix 0 ]) ≡ φσ k ⊕ [ ix 0 ])
-    (φc-env : ∀ {k} → Env k → φc k ≡ φσ k)
-    (late-body : ∀ {k e} → β N k e → Lβ k → Lc k)
-    (late-echo : ∀ {k e} → σ N k e → Lσ k → Lc (k ⊕ [ ix 0 ]))
-    (put-split : ∀ {k e l} → P.Cc N k e → Pc k l
-               → (Σ (Ev B) λ e′ → β N k e′ × Pβ k l)
-               ⊎ (Σ Pos λ j → Σ (Ev A) λ e′ → Σ Pos λ l₀ → σ N j e′ × k ≡ j ⊕ [ ix 0 ] × Pσ j l₀ × l ≡ l₀ ⊕ [ ix 0 ]))
-    (img-off : ∀ {k z*} → Own (P.Cc N) Lc k → Mark (E.CBd N) z* → ¬ φc k ⊑ z*)
-    (img-after : ∀ {k} → Own (P.Cc N) Lc k → p* ≼ φc k)
-    (put-off : ∀ {k e l z*} → P.Cc N k e → Pc k l → Mark (E.CBd N) z* → ¬ l ⊑ z*)
+    (O : PairOwes Π)
     (gap-src  : ∀ {b g y e} → Bdσ N b g → P.Cc N y e → ¬ y ⊑ b)
     (gap-src* : ∀ {b g y e} → Bdσ* N b g → E.Cc N y e → ¬ y ⊑ b)
     (held-src  : ∀ {b q y e} → Bdσ N b (held q) → P.Cc N y e → ¬ y ⊑ q)
     (held-src* : ∀ {b q y e} → Bdσ* N b (held q) → E.Cc N y e → ¬ y ⊑ q)
     (held-body  : ∀ {b q y e} → Bdβ N b (held q) → P.Cc N y e → ¬ y ⊑ q)
-    (body-src : ∀ {z z*} → Mark (Bdσ N) z → Mark (Bdσ* N) z* → IS.Between z z* → Btw (Own (β N) Lβ) φβ z z*)
     (body-src-put : ∀ {z z*} → Mark (Bdσ N) z → Mark (Bdσ* N) z* → IS.PutBefore z z* → PB (OwnPut (β N) Pβ) z z*)
     (body-src-put← : ∀ {z z*} → Mark (Bdσ N) z → Mark (Bdσ* N) z* → IS.PutAfter z z* → PA (OwnPut (β N) Pβ) z z*)
-    (end→ : ∀ {c} → β N c end → ¬ Lβ c × β* N (φβ c) end)
-    (end← : ∀ {c*} → β* N c* end → Σ Pos λ c → β N c end × ¬ Lβ c × c* ≡ φβ c)
-    (rows-after  : ∀ {k e} → P.Cc N k e → p ≺ k)
-    (env-p : Btw Env φc p p*)
     where
-    open Pair φc-body φc-echo φc-env late-body late-echo put-split img-off img-after put-off body-src end→ end← rows-after env-p
-      using (liftβ; liftσ; putC; putC←; at-p; al→; al←; gapc)
+    open PairOwes O using (body-src)
+    open Pair Π O using (liftβ; liftσ; putC; putC←; at-p; al→; al←; gapc)
     open SrcCorr Cσ renaming (to to toσ; from to fromσ)
     open Inter.BCorrX Cβ renaming (to to toβ; from to fromβ)
 

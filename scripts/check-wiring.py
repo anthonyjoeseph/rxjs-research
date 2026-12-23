@@ -414,12 +414,13 @@ def extract_definitions(src_dir, files):
     # OwnedAlg … = coldOwed …` is a clause of `OwnedAlg`: its head is the
     # projection, qualified, and the value is the token after it.  Read as a
     # definition of `Alg.coldᶜ` it has no consumer, and every name its body
-    # uses loses its route home.
+    # uses loses its route home.  A value of arguments is parenthesised,
+    # `ColdParts.Fc (parts m c) = …`, and is the token past the bracket.
     def copattern_owner(tokens):
         head = tokens[0]
         if (len(tokens) > 1 and "." in head.strip(".") and "=" in tokens
-                and tokens[1] in defs):
-            return tokens[1]
+                and tokens[1].lstrip("({") in defs):
+            return tokens[1].lstrip("({")
         return None
 
     def register(name, relpath, lineno, kind):

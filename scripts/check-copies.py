@@ -2,18 +2,14 @@
 """copies-check: a module application copies everything the module holds.
 See docs/copies-check.md.
 
-  check-copies.py [--src D] [--ratchet F] [--budget N] [--tighten] [--list]
-      ALIAS     no module takes more submodules through an applied alias than
-                the ratchet records for it.
-      WEIGHT    no application copies more definitions than the budget, but
-                as often as the ratchet records for its module.
-      RECORD    no `public` application takes a value written `record { … }`,
-                but as often as the ratchet records for its module.
+  check-copies.py [--src D] [--budget N] [--list]
+      ALIAS     no submodule is taken through an applied alias.
+      WEIGHT    no application copies more definitions than the budget.
+      RECORD    no `public` application takes a value written `record { … }`.
       TELESCOPE no two modules spell out the same parameters, over the shared
-                budget of characters, but as often as the ratchet records.
+                budget of characters.
       FOREIGN   no parameter typed `M.R …` is opened by the `R` that `open M …`
-                brings beneath it, but as often as the ratchet records.
-  --tighten   rewrite the ratchet to the counts found, never upwards.
+                brings beneath it.
   --list      every application over a tenth of the budget, heaviest first.
 """
 import argparse
@@ -276,85 +272,46 @@ def twins(tree):
             yield m, t, n
 
 
-def read_ratchet(path):
-    out = {}
-    if os.path.exists(path):
-        for line in open(path, encoding='utf-8'):
-            f = line.split()
-            if len(f) == 3 and not line.startswith('#'):
-                out[f[0], f[1]] = int(f[2])
-    return out
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--src', default='agda-impl')
-    ap.add_argument('--ratchet', default='scripts/copies-ratchet.txt')
     ap.add_argument('--budget', type=int, default=BUDGET)
-    ap.add_argument('--tighten', action='store_true')
     ap.add_argument('--list', action='store_true')
     a = ap.parse_args()
-    tree, counts, found, rows = Tree(a.src), {}, {}, []
-    for name, root in tree.files.items():
+    tree, found, rows = Tree(a.src), [], []
+    for root in tree.files.values():
         records = set(RECORD.findall(code(root.where)))
         for m in tree.walk(root):
             for v, t, line in foreign(m):
-                k = (name, 'foreign')
-                counts[k] = counts.get(k, 0) + 1
-                found.setdefault(k, []).append(f'{root.where}:{line}: {v} is typed by {t} and opened by a copy of it')
+                found.append(f'FOREIGN {root.where}:{line}: {v} is typed by {t} and opened by a copy of it')
             for x in m.apps:
+                at = f'{root.where}:{x.line}: {x.target}'
                 for v in sorted(x.args & records) if x.public else ():
-                    k = (name, 'record')
-                    counts[k] = counts.get(k, 0) + 1
-                    found.setdefault(k, []).append(f'{root.where}:{x.line}: {x.target} … {v}, where {v} = record …')
+                    found.append(f'RECORD {at} … {v}, where {v} = record …')
                 t = tree.target(m, x)
                 w = tree.weight(t) if t else 0
-                rows.append((w, f'{root.where}:{x.line}: {x.target}'))
+                rows.append((w, at))
                 b = aliased(m, x)
                 if b:
-                    k = (name, 'alias')
-                    counts[k] = counts.get(k, 0) + 1
-                    found.setdefault(k, []).append(f'{root.where}:{x.line}: {x.target}, where {b.name} = {b.target} …')
+                    found.append(f'ALIAS {at}, where {b.name} = {b.target} …')
                 if w > a.budget:
-                    k = (name, 'heavy')
-                    counts[k] = counts.get(k, 0) + 1
-                    found.setdefault(k, []).append(f'{root.where}:{x.line}: {x.target} copies about {w} definitions')
-    named = {r.where: f for f, r in tree.files.items()}
+                    found.append(f'WEIGHT {at} copies about {w} definitions')
     for m, t, n in twins(tree):
-        k = (named[m.where], 'telescope')
-        counts[k] = counts.get(k, 0) + 1
-        found.setdefault(k, []).append(f'{m.where}:{m.line}: {m.name} repeats {n} characters of {t.name}\'s parameters ({t.where})')
+        found.append(f'TELESCOPE {m.where}:{m.line}: {m.name} repeats {n} characters of {t.name}\'s parameters ({t.where})')
     if a.list:
         for w, s in sorted(rows, reverse=True):
             if w * 10 > a.budget:
                 print(f'{w:6} {s}')
         return
-    old = read_ratchet(a.ratchet)
-    if a.tighten:
-        new = {k: min(n, old.get(k, 0 if old else n)) for k, n in counts.items()}
-        old = {k: n for k, n in new.items() if n}
-        with open(a.ratchet, 'w', encoding='utf-8') as fh:
-            fh.write('# Submodules taken through an applied alias, applications over the\n# budget, `record` values opened over, telescopes repeated, and\n# parameters opened by a copy of their record, by module: docs/copies-check.md.\n')
-            for m, k in sorted(old):
-                fh.write(f'{m} {k} {old[m, k]}\n')
-    bad = False
-    for k, n in sorted(counts.items()):
-        if n > old.get(k, 0):
-            bad = True
-            what = {'alias': 'ALIAS', 'heavy': 'WEIGHT', 'record': 'RECORD', 'telescope': 'TELESCOPE', 'foreign': 'FOREIGN'}[k[1]]
-            print(f'copies-check: {what} {k[0]}: {n}, {old.get(k, 0)} allowed')
-            for s in found[k]:
-                print(f'  {s}')
-    if bad:
+    for f in sorted(found):
+        print(f'copies-check: {f}')
+    if found:
         print('copies-check: RED — read docs/copies-check.md')
         sys.exit(1)
-    slack = sum(old.values()) - sum(counts.get(k, 0) for k in old)
-    print(f'copies-check: GREEN ({sum(n for k, n in counts.items() if k[1] == "alias")} through an alias, '
-          f'{sum(n for k, n in counts.items() if k[1] == "heavy")} over {a.budget} definitions, '
-          f'{sum(n for k, n in counts.items() if k[1] == "record")} over a record value, '
-          f'{sum(n for k, n in counts.items() if k[1] == "telescope")} repeating a telescope, '
-          f'{sum(n for k, n in counts.items() if k[1] == "foreign")} opened by a copy'
-          + (f'; {slack} under the ratchet — make copies-tighten)' if slack else ')'))
+    if not tree.files:
+        print(f'copies-check: RED — no module under {a.src}')
+        sys.exit(1)
+    print(f'copies-check: GREEN ({len(rows)} applications in {len(tree.files)} modules)')
 
 
 if __name__ == '__main__':

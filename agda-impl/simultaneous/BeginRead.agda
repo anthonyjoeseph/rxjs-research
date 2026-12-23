@@ -89,6 +89,7 @@ open import denotation.Laws using (good-cons)
 open import simultaneous.FlatBegun using (eh-there; echo-trigger; module CombLate)
 open import simultaneous.HeldBase using (FitsS; s-skip; s-pin; s-begin; s-mark; i-skip; i-pin; i-begin; i-mark; fits-or)
 open import simultaneous.Sends using (shape; ashape; w-done; en-lane; en-outer; Ender; Sort; NoWrap; d-value; d-end)
+open import simultaneous.LaneOnce using (LaneCtx; module LaneCtx)
 open import simultaneous.LaneFrom using (module LaneFrom)
 open import simultaneous.HeldBase using (ev-undone; eh-u)
 open import simultaneous.HeldConnect using (early-inst)
@@ -294,11 +295,27 @@ module BeginRead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s;
   ρ₄ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ ⊤ ∷ IE B ∷ IE A ∷ ⊤ ∷ Δ
   ρ₄ i = there (there (there (there (ρ i))))
 
-  module LF = LaneFrom m {Fr = Fresh eh} op f ρ₄ σ₂ σ₁ env₀ g₂ L₁
-                (λ r → Held.early H₁ (proj₁ r)) (λ r → Held.ends H₁ (proj₁ r)) tp ad₂ cs
-                (λ a {t} L → IH.holds (hf a ρ₄) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs (good-cons L g₂) (eh₄ {t}))
-                (λ a {t} L → IH.placed (hf a ρ₄) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs (good-cons L g₂) (eh₄ {t}))
-                (λ a {t} → ev-undone m ρ₄ (f a) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) (eh-u (eh₄ {t})))
+  -- Where this flatMap's lanes stand.
+  Λ : LaneCtx
+  LaneCtx.m      Λ = m
+  LaneCtx.Fr     Λ = Fresh eh
+  LaneCtx.op     Λ = op
+  LaneCtx.f      Λ = f
+  LaneCtx.ρ₄     Λ = ρ₄
+  LaneCtx.t₂     Λ = σ₂
+  LaneCtx.t₁     Λ = σ₁
+  LaneCtx.env₀   Λ = env₀
+  LaneCtx.g₂     Λ = g₂
+  LaneCtx.L₁     Λ = L₁
+  LaneCtx.tv     Λ = λ r → Held.early H₁ (proj₁ r)
+  LaneCtx.te     Λ = λ r → Held.ends H₁ (proj₁ r)
+  LaneCtx.tp     Λ = tp
+  LaneCtx.ad     Λ = ad₂
+  LaneCtx.cs     Λ = cs
+  LaneCtx.held   Λ = λ a {t} L → IH.holds (hf a ρ₄) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs (good-cons L g₂) (eh₄ {t})
+  LaneCtx.placed Λ = λ a {t} L → IH.placed (hf a ρ₄) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs (good-cons L g₂) (eh₄ {t})
+
+  module LF = LaneFrom Λ (λ a {t} → ev-undone m ρ₄ (f a) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) (eh-u (eh₄ {t})))
   open LF using (ProgRow)
 
   -- A LANE'S VISIBLE ROW IS ITS OWN, OR DERIVED AT OR UNDER ITS

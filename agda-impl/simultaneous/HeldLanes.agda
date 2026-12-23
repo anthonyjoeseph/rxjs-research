@@ -97,7 +97,8 @@ open import Data.List.Relation.Unary.Any using (Any)
 open import Data.List.Relation.Unary.Any.Properties using () renaming (++⁺ʳ to any-++ʳ)
 open import Data.List.Membership.Propositional using (find)
 open import Tree using (mergeᶠ; exhaustᶠ)
-open import simultaneous.LaneOnce using (module LaneOnce)
+open import simultaneous.ElabUndone using (Undone)
+open import simultaneous.LaneOnce using (LaneCtx; module LaneCtx; module LaneOnce)
 open import simultaneous.LaneIdle using (module LaneIdle)
 open import denotation.Laws using (good-cons)
 open import simultaneous.HeldConnect using (early-inst)
@@ -665,16 +666,31 @@ module CombLanes (Φ : FlatCtx) where
   ... | refl = refl
 
   private
-    module LO = LaneOnce m {Fr = Fresh eh} op f (λ i → there (there (there (there (ρ i))))) σ₂ σ₁ env₀ g₂ L₁
-                  (λ r → Held.early H₁ (proj₁ r)) (λ r → Held.ends H₁ (proj₁ r)) tp ad₂ cs
-                  (λ a {t} L → IH.holds (hf a (λ i → there (there (there (there (ρ i)))))) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs (good-cons L g₂) (eh₄ {t}))
-                  (λ a {t} L → IH.placed (hf a (λ i → there (there (there (there (ρ i)))))) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs (good-cons L g₂) (eh₄ {t}))
+    -- Where this flatMap's lanes stand.
+    Λ : LaneCtx
+    LaneCtx.m      Λ = m
+    LaneCtx.Fr     Λ = Fresh eh
+    LaneCtx.op     Λ = op
+    LaneCtx.f      Λ = f
+    LaneCtx.ρ₄     Λ = λ i → there (there (there (there (ρ i))))
+    LaneCtx.t₂     Λ = σ₂
+    LaneCtx.t₁     Λ = σ₁
+    LaneCtx.env₀   Λ = env₀
+    LaneCtx.g₂     Λ = g₂
+    LaneCtx.L₁     Λ = L₁
+    LaneCtx.tv     Λ = λ r → Held.early H₁ (proj₁ r)
+    LaneCtx.te     Λ = λ r → Held.ends H₁ (proj₁ r)
+    LaneCtx.tp     Λ = tp
+    LaneCtx.ad     Λ = ad₂
+    LaneCtx.cs     Λ = cs
+    LaneCtx.held   Λ = λ a {t} L → IH.holds (hf a (λ i → there (there (there (there (ρ i)))))) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs (good-cons L g₂) (eh₄ {t})
+    LaneCtx.placed Λ = λ a {t} L → IH.placed (hf a (λ i → there (there (there (there (ρ i)))))) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs (good-cons L g₂) (eh₄ {t})
 
-    module LI = LaneIdle m {Fr = Fresh eh} op f (λ i → there (there (there (there (ρ i))))) σ₂ σ₁ env₀ g₂ L₁
-                  (λ r → Held.early H₁ (proj₁ r)) (λ r → Held.ends H₁ (proj₁ r)) tp ad₂ cs
-                  (λ a {t} L → IH.holds (hf a (λ i → there (there (there (there (ρ i)))))) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs (good-cons L g₂) (eh₄ {t}))
-                  (λ a {t} L → IH.placed (hf a (λ i → there (there (there (there (ρ i)))))) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs (good-cons L g₂) (eh₄ {t}))
-                  (λ a {t} → ev-undone m (λ i → there (there (there (there (ρ i))))) (f a) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) (eh-u (eh₄ {t})))
+    undone-lanes : ∀ a {t} → Undone (ev m (elab (λ i → there (there (there (there (ρ i))))) (f a)) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀))
+    undone-lanes a {t} = ev-undone m (λ i → there (there (there (there (ρ i))))) (f a) (hot t ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) (eh-u (eh₄ {t}))
+
+    module LO = LaneOnce Λ
+    module LI = LaneIdle Λ undone-lanes
 
   -- A LANE IS IDLE ON ITS OWN.
   lane-idle-own : ∀ {q a} → RO q (out a) → Idle (RV.Lane op q a)
