@@ -92,6 +92,8 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
   open MergeHeld n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
+  ic₁ = MergeCorr.ic₁ n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+
   -- A listing's levels rise, read off its package with the listing a
   -- variable: never the listing itself, which runs the program.
   rising-pkg : ∀ K (ln : A → Pos → Maybe (Tb.Listed B)) {X : Tb.Listed A → Set} {Y : Tb.Listed A → List (ℕ × Pos × A × List (Pos × Tb.Listed B)) → Set}
