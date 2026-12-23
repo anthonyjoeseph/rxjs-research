@@ -33,7 +33,8 @@ open import simultaneous.TableCorr using (OkAt; Rel; Stable)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TableEnv using (LaneFree; LinkedOn; Ren; Aligned; EnvR; maps; lw; lw*; Admits; dbd; SameBd; Out; lv-of)
 open import simultaneous.TableFlat using (module Flat)
-open import simultaneous.MergeOrd using (module MergeOrd)
+open import simultaneous.MergeCorr using (module MergeCorr)
+open import simultaneous.MergeParts using (module MergeParts)
 open import simultaneous.LaneBd using (module LaneBd)
 open import simultaneous.ConcatSeat using (module ConcatSeat)
 open import simultaneous.JoinGen using (module JoinGen)
@@ -47,21 +48,16 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  module MCo = MergeOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  module CS = ConcatSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  module JG = JoinGen n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  module JGH = JoinGenHang n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  module LBo = LaneBd n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
   module Pair {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
               (k : ℕ) where
-    open MCo.Joiners Os Ls Lc al lk using (oM; oM*; val*; LaneRec; module RO)
-    open CS.Seat Os Ls Lc al lk k using (module CB; module CB*; RCc; RTc; Started; cc-rc-sub; ccSeat; ccJ; ccOrd; cc-done-src; cc-done-lane; cc-o-fair; cc-mark-fair; cc-hand-fair; module CJ; BehindUnder)
+    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk using (oM; oM*; val*; LaneRec; module RO)
+    open ConcatSeat.Seat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k using (module CB; module CB*; RCc; RTc; Started; cc-rc-sub; ccSeat; ccJ; ccOrd; cc-done-src; cc-done-lane; cc-o-fair; cc-mark-fair; cc-hand-fair; module CJ; BehindUnder)
     open CJ using (op; φ′; Late′; Put′; module MJ; module MJ*)
-    open MCo.SeatOrdOf Os Ls Lc al lk ccSeat ccJ using (RS; Under; SFair)
-    open MCo.Joiners.Seated.Joiner ccJ using (tr←; tr*←)
-    module LB = LBo.Over Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
-    module G = JG.GenBase Os Ls Lc al lk ccSeat ccJ ccOrd
+    open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccSeat ccJ using (RS; Under; SFair)
+    open MergeCorr.Joiners.Seated.Joiner ccJ using (tr←; tr*←)
+    module LB = LaneBd.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
+    module G = JoinGen.GenBase n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccSeat ccJ ccOrd
 
     -- A lane's boundaries, plain and elaborated, at the subscription its
     -- queue gives it.
@@ -175,7 +171,7 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     -- THE BOUNDED MERGE'S ROWS SETTLE ACROSS CUTS: the generic seated
     -- joiner's (`JoinGenHang.GenHang.Settled.stable`), its lanes never
     -- cut off.
-    module GH = JGH.GenHang Os Ls Lc al lk ccSeat ccJ ccOrd hold hangs
+    module GH = JoinGenHang.GenHang n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccSeat ccJ ccOrd hold hangs
 
     postulate
       -- the elaborated join's end and hand-offs read off its rows up to them

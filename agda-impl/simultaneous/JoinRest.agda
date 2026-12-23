@@ -48,6 +48,10 @@ open import simultaneous.TableEnv using (LinkedOn; lv-of; AlignedAt; alignedAt-r
 open import simultaneous.LaneEndSched using (readerR; laneX)
 open import simultaneous.JoinHang using (module JoinHang; sib-apart; cons-of)
 open import simultaneous.MergeParts using (⊕ˡ-++)
+open import simultaneous.LaneCorr using (module LaneCorr)
+open import simultaneous.MergeCorr using (module MergeCorr)
+open import simultaneous.MergeEach using (module MergeEach)
+open import simultaneous.MergeOrd using (module MergeOrd)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.MergeCorr using (dec; skip-out)
 
@@ -99,8 +103,6 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Src; Lanes; LanesCoh; Pd; core; ρ*c; sp*; c₁; endAt; endAt-E; jbd; pd-after)
-  module JH = JoinHang n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  open JH using (module Base; module HangBy; module MCo)
 
 
   -- A joiner's core carried with its order facts, built where the two
@@ -112,13 +114,13 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       bd-same : SameBd (Rel.Bd rel) (jbd op)
 
   module RestBy {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-                (J : MCo.Joiners.Joiner Os Ls Lc al lk) (H : Base.Hangs Os Ls Lc al lk J) where
+                (J : MergeCorr.Joiners.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk) (H : Base.Hangs Os Ls Lc al lk J) where
     open Base Os Ls Lc al lk J using (op; rc-ok; φ′; Put′; Late′; Q′; oM; LM; RC; RL; LaneRec; st*; LFair; LS; below; lZs; lφ-ˡ; lput-x; lPut;
       srcZs; srcAt; srcAt-ˡ; SrcPut; src-put; outer-put; Part; pmark; psrc; plane; phand; part; j→; unp₀; lane-nl; lane-φ; lane-put→; mark-twin;
       src-late←; mg-φ-src; mg-φ-mark; OX; LX; module MJ)
-    module PB = MCo.OrdBy Os Ls Lc al lk J
+    module PB = MergeOrd.OrdBy n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J
     open PB using (lx-eq)
-    module MJs = MCo.Joiners Os Ls Lc al lk
+    module MJs = MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
     module RO = Rel (Out.rel Os)
     module RS = RestAt (Out.rest Os)
     R : Rel Sp (Pd op) Q′ p c₁
@@ -631,8 +633,8 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- lane's put on its end's image is read where `laneˢ` shows the end,
     -- under the end's reader, never one label down (`lPut`).
 
-    module LCo = MCo.LC.Over Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
-    module EA = MCo.Each Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
+    module LCo = LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
+    module EA = MergeEach.Each n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
 
     -- A source put against a later outer row, split on the source's own.
     spa-sp : ∀ N ⦃ _ : OkAt Sp N ⦄ {k l′ b′ e₀′ zs′ zs*′} → oM N k skip → RO.Put N k l′ → oM N b′ e₀′ → Unpinned e₀′ → ¬ RO.Late N b′

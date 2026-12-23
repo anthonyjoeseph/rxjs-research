@@ -46,6 +46,9 @@ open import quickcheck.Tabled.Exact.Base using (Exact; values⁻; values⁺)
 open import quickcheck.Tabled.Exact.Exhaust using (module ExhaustRunX)
 
 import denotation.EmissionSet as ES
+open import simultaneous.JoinHang using (module JoinHang)
+open import simultaneous.MergeCorr using (module MergeCorr)
+open import simultaneous.MergeParts using (module MergeParts)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.JoinRest using (module JoinRest)
 open import simultaneous.TableMerge using (module MergeTab)
@@ -127,10 +130,6 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  module JR = JoinRest n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  module MT = MergeTab n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  open JR using (module JH)
-  open JH using () renaming (module MCo to MO)
 
   ----------------------------------------------------------------------
   -- THE EXHAUST: every value's lane subscribed under its row, run only
@@ -140,7 +139,7 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     open Parts Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
     open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr; lZs; lφ-ˡ)
 
-    module B = MO.Joiners Os Ls Lc al lk
+    module B = MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
 
     module XO  (N : ℕ) = ExhaustOn (At (λ a q → B.LM a q N)) (B.oM N)
     module XO* (N : ℕ) = ExhaustOn (At (λ a q → B.LM* a q N)) (B.oM* N)
@@ -170,8 +169,8 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     -- (`lane-end*`, `Corr.shown←`), and a lane's end orders against
     -- another value as its image does (`below`, `RestAt.twin`): the
     -- merge's facts, which no joiner field enters.
-    module PB = MO.PartsBy Os Ls Lc al lk B.mergeJ
-    module PO = MO.PartsOrd Os Ls Lc al lk
+    module PB = MergeParts.PartsBy n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk B.mergeJ
+    module PO = MergeParts.PartsOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
 
     -- A run's last value lies before the next value.
     ne-last : ∀ N {q₁ q q₂} → XO.Cur N q₁ q → q₁ ≺ q₂ → ¬ q₂ ≡ q
@@ -351,7 +350,7 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       ; seat-runs = λ { _ _ _ _ _ () }
       ; lead-on = λ _ _ _ _ _ _ _ _ _ _ → inj₁ (λ ()) }
 
-    module HX = JH.Base Os Ls Lc al lk exJ
+    module HX = JoinHang.Base n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ
 
     -- The exhaust's end, at its outer's end and at a lane's, the image's:
     -- no lane is cut off on either side.
@@ -360,7 +359,7 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     -- WHAT THE EXHAUST OWES ITS HANGS: its end alike in two cuts
     -- agreeing up to it, and a lane's row run in a shallower cut before
     -- which its image or placement lies.
-    module XA = MT.AgreeBy Os Ls Lc al lk exJ
+    module XA = MergeTab.AgreeBy n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ
     module XV = XA.AgreeVia (λ N b → b)
 
     -- A running lane's elaborated boundaries are the exhaust's.
@@ -416,9 +415,9 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
   -- Over abstract hangs, then applied: the concrete hangs passed straight
   -- to `RestBy` exhaust the heap (`docs/agda-traps.md`).
   exhaust-by : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-            → JH.Base.Hangs Os Ls Lc al lk (ExhaustTab.exJ Os Ls Lc al lk) → JR.Joined exhaustᶠ Sp
-  exhaust-by Os Ls Lc al lk H = JR.RestBy.joined Os Ls Lc al lk (ExhaustTab.exJ Os Ls Lc al lk) H
+            → JoinHang.Base.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk (ExhaustTab.exJ Os Ls Lc al lk) → JoinRest.Joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* exhaustᶠ Sp
+  exhaust-by Os Ls Lc al lk H = JoinRest.RestBy.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk (ExhaustTab.exJ Os Ls Lc al lk) H
 
   exhaust-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-               → JR.Joined exhaustᶠ Sp
+               → JoinRest.Joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* exhaustᶠ Sp
   exhaust-joined Os Ls Lc al lk = exhaust-by Os Ls Lc al lk (ExhaustTab.exH Os Ls Lc al lk)

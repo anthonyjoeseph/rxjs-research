@@ -245,51 +245,84 @@ conn-coh n s b Fs Fb cs cb ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ {
 ------------------------------------------------------------------------
 -- The one-to-one formers and `defer`, over any child
 
-map-rel : ∀ {Γ A B} n (f : A → B) (s : Obs Timeline Γ A) → Full n s → Full n (map f s)
-map-rel n f s Fs ρ uρ ρι ρ* uρ* env p p* a a* al lk =
-  let O = Fs ρ uρ ρι ρ* uρ* env p p* a a* al lk in out (map-tab f (Out.rel O)) (map-order f (Out.rel O) (Out.rest O)) (Out.bd-pin O) (Out.bd-pin* O)
+opaque
+  unfolding listC
+  map-rel : ∀ {Γ A B} n (f : A → B) (s : Obs Timeline Γ A) → Full n s → Full n (map f s)
+  map-rel n f s Fs ρ uρ ρι ρ* uρ* env p p* a a* al lk =
+    let O = Fs ρ uρ ρι ρ* uρ* env p p* a a* al lk in out (map-tab f (Out.rel O)) (map-order f (Out.rel O) (Out.rest O)) (Out.bd-pin O) (Out.bd-pin* O)
 
-map-coh : ∀ {Γ A B} n (f : A → B) (s : Obs Timeline Γ A) (Fs : Full n s) → Coh n s Fs → Coh n (map f s) (map-rel n f s Fs)
-map-coh n f s Fs cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y =
-  let c = cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y in same (φ≡ c) (nl→ c) (put→ c)
+  map-coh : ∀ {Γ A B} n (f : A → B) (s : Obs Timeline Γ A) (Fs : Full n s) → Coh n s Fs → Coh n (map f s) (map-rel n f s Fs)
+  map-coh n f s Fs cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y =
+    let c = cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y in same (φ≡ c) (nl→ c) (put→ c)
 
-scan-rel : ∀ {Γ A B} n (f : B → A → B) (z : B) (s : Obs Timeline Γ A) → Full n s → Full n (scan f z s)
-scan-rel n f z s Fs ρ uρ ρι ρ* uρ* env p p* a a* al lk =
-  let O = Fs ρ uρ ρι ρ* uρ* env p p* a a* al lk in out (scan-tab f z (Out.rel O) uP uQ) (scan-order f z (Out.rel O) uP uQ (Out.rest O)) (Out.bd-pin O) (Out.bd-pin* O)
-  where
-    uP = λ N → listC-ok (3 + N) n s (uρ N) p
-    uQ = λ N → listC-ok (3 + N) n (elab ρι s) (uρ* N) p*
+  scan-rel : ∀ {Γ A B} n (f : B → A → B) (z : B) (s : Obs Timeline Γ A) → Full n s → Full n (scan f z s)
+  scan-rel n f z s Fs ρ uρ ρι ρ* uρ* env p p* a a* al lk =
+    let O = Fs ρ uρ ρι ρ* uρ* env p p* a a* al lk in out (scan-tab f z (Out.rel O) uP uQ) (scan-order f z (Out.rel O) uP uQ (Out.rest O)) (Out.bd-pin O) (Out.bd-pin* O)
+    where
+      uP = λ N → listC-ok (3 + N) n s (uρ N) p
+      uQ = λ N → listC-ok (3 + N) n (elab ρι s) (uρ* N) p*
 
-scan-coh : ∀ {Γ A B} n (f : B → A → B) (z : B) (s : Obs Timeline Γ A) (Fs : Full n s) → Coh n s Fs → Coh n (scan f z s) (scan-rel n f z s Fs)
-scan-coh n f z s Fs cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y =
-  let c = cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y in same (φ≡ c) (nl→ c) (put→ c)
+  scan-coh : ∀ {Γ A B} n (f : B → A → B) (z : B) (s : Obs Timeline Γ A) (Fs : Full n s) → Coh n s Fs → Coh n (scan f z s) (scan-rel n f z s Fs)
+  scan-coh n f z s Fs cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y =
+    let c = cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y in same (φ≡ c) (nl→ c) (put→ c)
 
-take-rel : ∀ {Γ A} n i (q : A → Bool) (s : Obs Timeline Γ A) → Full n s → Full n (takeWhile i q s)
-take-rel n i q s Fs ρ uρ ρι ρ* uρ* env p p* a a* al lk =
-  let O = Fs ρ uρ ρι ρ* uρ* env p p* a a* al lk in out (take-tab i q (Out.rel O)) (take-order i q (Out.rel O) (Out.rest O)) (keep-map {i = i} {q = q} {c = λ N → TR (Tab n s ρ p N)} {Bd = Rel.Bd (Out.rel O)} (take-bd i q (Out.rel O)) (Out.bd-pin O))
-      (keep-map {i = i} {q = passes q} {c = λ N → TR (Tab* n ρι s ρ* p* N)} {Bd = Rel.Bd* (Out.rel O)} (take-bd* i q (Out.rel O)) (Out.bd-pin* O))
+  take-rel : ∀ {Γ A} n i (q : A → Bool) (s : Obs Timeline Γ A) → Full n s → Full n (takeWhile i q s)
+  take-rel n i q s Fs ρ uρ ρι ρ* uρ* env p p* a a* al lk =
+    let O = Fs ρ uρ ρι ρ* uρ* env p p* a a* al lk in out (take-tab i q (Out.rel O)) (take-order i q (Out.rel O) (Out.rest O)) (keep-map {i = i} {q = q} {c = λ N → TR (Tab n s ρ p N)} {Bd = Rel.Bd (Out.rel O)} (take-bd i q (Out.rel O)) (Out.bd-pin O))
+        (keep-map {i = i} {q = passes q} {c = λ N → TR (Tab* n ρι s ρ* p* N)} {Bd = Rel.Bd* (Out.rel O)} (take-bd* i q (Out.rel O)) (Out.bd-pin* O))
 
-take-coh : ∀ {Γ A} n i (q : A → Bool) (s : Obs Timeline Γ A) (Fs : Full n s) → Coh n s Fs → Coh n (takeWhile i q s) (take-rel n i q s Fs)
-take-coh n i q s Fs cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ =
-  take-cong i q (Out.rel (Fs ρ uρ ρι ρ* uρ* E p p* a a* al lk)) (Out.rel (Fs ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′))
-    (cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′)
+  take-coh : ∀ {Γ A} n i (q : A → Bool) (s : Obs Timeline Γ A) (Fs : Full n s) → Coh n s Fs → Coh n (takeWhile i q s) (take-rel n i q s Fs)
+  take-coh n i q s Fs cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ =
+    take-cong i q (Out.rel (Fs ρ uρ ρι ρ* uρ* E p p* a a* al lk)) (Out.rel (Fs ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′))
+      (cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′)
 
-defer-rel : ∀ {Γ A} n (l : Later Timeline Γ A) → Full n (Later.force l) → Full (suc n) (defer l)
-defer-rel n l Fl ρ uρ ρι ρ* uρ* env p p* a a* al lk =
-  let O = Fl ρ uρ ρι ρ* uρ* env (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ]) (admits-step (lw env) a) (admits-step (lw* env) a*) (aligned-⊕ {Ψ = maps env} {ρ = ρ} al (ix 1) (ix 1) (λ ())) (linked-on {Ψ = maps env} {y = p} {y* = p*} (ix 1 ∷ []) (ix 1 ∷ []) ns-ix (λ l → linked-r (linked-l l (ix 1)) (ix 1)) lk)
-  in out (defer-tab p p* (Out.rel O)) (defer-order p p* (Out.rel O) (Out.rest O) al lk) (Out.bd-pin O) (Out.bd-pin* O)
+  defer-rel : ∀ {Γ A} n (l : Later Timeline Γ A) → Full n (Later.force l) → Full (suc n) (defer l)
+  defer-rel n l Fl ρ uρ ρι ρ* uρ* env p p* a a* al lk =
+    let O = Fl ρ uρ ρι ρ* uρ* env (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ]) (admits-step (lw env) a) (admits-step (lw* env) a*) (aligned-⊕ {Ψ = maps env} {ρ = ρ} al (ix 1) (ix 1) (λ ())) (linked-on {Ψ = maps env} {y = p} {y* = p*} (ix 1 ∷ []) (ix 1 ∷ []) ns-ix (λ l → linked-r (linked-l l (ix 1)) (ix 1)) lk)
+    in out (defer-tab p p* (Out.rel O)) (defer-order p p* (Out.rel O) (Out.rest O) al lk) (Out.bd-pin O) (Out.bd-pin* O)
 
-defer-coh : ∀ {Γ A} n (l : Later Timeline Γ A) (Fl : Full n (Later.force l)) → Coh n (Later.force l) Fl → Coh (suc n) (defer l) (defer-rel n l Fl)
-defer-coh n l Fl cl ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ =
-  defer-cong p p* (Out.rel (Fl ρ uρ ρι ρ* uρ* E (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ]) (admits-step (lw E) a) (admits-step (lw* E) a*) al₁ lk₁))
-                  (Out.rel (Fl ρ uρ ρι ρ* uρ* E′ (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ]) (admits-step (lw E′) a′) (admits-step (lw* E′) a*′) al₁′ lk₁′))
-    (cl ρ uρ ρι ρ* uρ* E E′ ee (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])
-      (admits-step (lw E) a) (admits-step (lw E′) a′) (admits-step (lw* E) a*) (admits-step (lw* E′) a*′) al₁ al₁′ lk₁ lk₁′)
-  where
-    al₁  = aligned-⊕ {Ψ = maps E}  {ρ = ρ} al  (ix 1) (ix 1) (λ ())
-    al₁′ = aligned-⊕ {Ψ = maps E′} {ρ = ρ} al′ (ix 1) (ix 1) (λ ())
-    lk₁  = linked-on {Ψ = maps E} {y = p} {y* = p*} (ix 1 ∷ []) (ix 1 ∷ []) ns-ix (λ l → linked-r (linked-l l (ix 1)) (ix 1)) lk
-    lk₁′ = linked-on {Ψ = maps E′} {y = p} {y* = p*} (ix 1 ∷ []) (ix 1 ∷ []) ns-ix (λ l → linked-r (linked-l l (ix 1)) (ix 1)) lk′
+  defer-coh : ∀ {Γ A} n (l : Later Timeline Γ A) (Fl : Full n (Later.force l)) → Coh n (Later.force l) Fl → Coh (suc n) (defer l) (defer-rel n l Fl)
+  defer-coh n l Fl cl ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ =
+    defer-cong p p* (Out.rel (Fl ρ uρ ρι ρ* uρ* E (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ]) (admits-step (lw E) a) (admits-step (lw* E) a*) al₁ lk₁))
+                    (Out.rel (Fl ρ uρ ρι ρ* uρ* E′ (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ]) (admits-step (lw E′) a′) (admits-step (lw* E′) a*′) al₁′ lk₁′))
+      (cl ρ uρ ρι ρ* uρ* E E′ ee (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])
+        (admits-step (lw E) a) (admits-step (lw E′) a′) (admits-step (lw* E) a*) (admits-step (lw* E′) a*′) al₁ al₁′ lk₁ lk₁′)
+    where
+      al₁  = aligned-⊕ {Ψ = maps E}  {ρ = ρ} al  (ix 1) (ix 1) (λ ())
+      al₁′ = aligned-⊕ {Ψ = maps E′} {ρ = ρ} al′ (ix 1) (ix 1) (λ ())
+      lk₁  = linked-on {Ψ = maps E} {y = p} {y* = p*} (ix 1 ∷ []) (ix 1 ∷ []) ns-ix (λ l → linked-r (linked-l l (ix 1)) (ix 1)) lk
+      lk₁′ = linked-on {Ψ = maps E′} {y = p} {y* = p*} (ix 1 ∷ []) (ix 1 ∷ []) ns-ix (λ l → linked-r (linked-l l (ix 1)) (ix 1)) lk′
+
+------------------------------------------------------------------------
+-- The leaves, whose maps read no environment
+
+opaque
+  unfolding listC
+  cold-rel : ∀ {Γ A} n (m : From A 0) → Full {Γ} n (plain (cold (fixedˢ m)))
+  cold-rel n m ρ uρ ρι ρ* uρ* env p p* a a* al lk = out (cold-tab m n ρ* uρ* (lw* env) p p* a* (proj₁ a)) (cold-order m n ρ* uρ* (lw* env) (maps env) p p* a* (proj₁ a) al lk) same-bd same-bd
+
+  cold-coh : ∀ {Γ A} n (m : From A 0) → Coh {Γ} n (plain (cold (fixedˢ m))) (cold-rel n m)
+  cold-coh n m ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y = same refl (λ nl → nl) (λ pl → pl)
+
+  of-rel : ∀ {Γ A} n (xs : List A) → Full {Γ} n (of xs)
+  of-rel n xs ρ uρ ρι ρ* uρ* env p p* a a* al lk =
+    out (of-tab xs (λ x → instEmit (value x) root) (λ _ → refl) p p*) (of-order xs _ _ (maps env) ρ p p* al lk) same-bd same-bd
+
+  of-coh : ∀ {Γ A} n (xs : List A) → Coh {Γ} n (of xs) (of-rel n xs)
+  of-coh n xs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y = same refl (λ nl → nl) (λ pl → pl)
+
+  empty-rel : ∀ {Γ A} n → Full {Γ} {A} n empty
+  empty-rel n ρ uρ ρι ρ* uρ* env p p* a a* al lk =
+    out (of-tab [] (λ x → instEmit (value x) root) (λ _ → refl) p p*) (of-order [] _ _ (maps env) ρ p p* al lk) same-bd same-bd
+
+  empty-coh : ∀ {Γ A} n → Coh {Γ} {A} n empty (empty-rel n)
+  empty-coh n ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y = same refl (λ nl → nl) (λ pl → pl)
+
+  spin-rel : ∀ {Γ A} (l : Later Timeline Γ A) → Full zero (defer l)
+  spin-rel l ρ uρ ρι ρ* uρ* env p p* a a* al lk = out (spin-tab p p*) (spin-order (maps env) ρ p p* al lk) same-bd same-bd
+
+  spin-coh : ∀ {Γ A} (l : Later Timeline Γ A) → Coh zero (defer l) (spin-rel l)
+  spin-coh l ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y = same refl (λ nl → nl) (λ pl → pl)
 
 ------------------------------------------------------------------------
 -- Every author subterm
@@ -306,23 +339,21 @@ rel : ∀ {Γ A} n (o : SObs Γ A) → Full n (plain o)
 -- `connect`'s are their children's.
 rel-coh : ∀ {Γ A} n (o : SObs Γ A) → Coh n (plain o) (rel n o)
 
-rel n (cold (fixedˢ m)) ρ uρ ρι ρ* uρ* env p p* a a* al lk = out (cold-tab m n ρ* uρ* (lw* env) p p* a* (proj₁ a)) (cold-order m n ρ* uρ* (lw* env) (maps env) p p* a* (proj₁ a) al lk) same-bd same-bd
-rel n empty             ρ uρ ρι ρ* uρ* env p p* a a* al lk =
-  out (of-tab [] (λ x → instEmit (value x) root) (λ _ → refl) p p*) (of-order [] _ _ (maps env) ρ p p* al lk) same-bd same-bd
-rel n (of xs)           ρ uρ ρι ρ* uρ* env p p* a a* al lk =
-  out (of-tab xs (λ x → instEmit (value x) root) (λ _ → refl) p p*) (of-order xs _ _ (maps env) ρ p p* al lk) same-bd same-bd
+rel n (cold (fixedˢ m)) = cold-rel n m
+rel n empty             = empty-rel n
+rel n (of xs)           = of-rel n xs
 rel n (map f s)         = map-rel n f (plain s) (rel n s)
 rel n (scan f z s)      = scan-rel n f z (plain s) (rel n s)
 rel n (takeWhile i q s) = take-rel n i q (plain s) (rel n s)
 rel n (flatMap op f s)  = flat-rel n op (λ a → plain (f a)) (plain s) (rel n s) (λ a → rel n (f a)) (λ a → rel-coh n (f a))
 rel n (connect s b)     = conn-rel n (plain s) (plain b) (rel n s) (rel n b)
 rel n (connected i)     ρ uρ ρι ρ* uρ* env p p* a a* al lk = hot env i uρ uρ* n p p* a a* al lk
-rel zero    (defer l)   ρ uρ ρι ρ* uρ* env p p* a a* al lk = out (spin-tab p p*) (spin-order (maps env) ρ p p* al lk) same-bd same-bd
+rel zero    (defer l)   = spin-rel (plainˡ l)
 rel (suc n) (defer l)   = defer-rel n (plainˡ l) (rel n (Later.force l))
 
-rel-coh n (cold (fixedˢ m)) ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y = same refl (λ nl → nl) (λ pl → pl)
-rel-coh n empty             ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y = same refl (λ nl → nl) (λ pl → pl)
-rel-coh n (of xs)           ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y = same refl (λ nl → nl) (λ pl → pl)
+rel-coh n (cold (fixedˢ m)) = cold-coh n m
+rel-coh n empty             = empty-coh n
+rel-coh n (of xs)           = of-coh n xs
 rel-coh n (map f s)         = map-coh n f (plain s) (rel n s) (rel-coh n s)
 rel-coh n (scan f z s)      = scan-coh n f z (plain s) (rel n s) (rel-coh n s)
 rel-coh n (takeWhile i q s) = take-coh n i q (plain s) (rel n s) (rel-coh n s)
@@ -330,5 +361,5 @@ rel-coh n (flatMap op f s)  =
   flat-coh n op (λ a → plain (f a)) (plain s) (rel n s) (λ a → rel n (f a)) (λ a → rel-coh n (f a)) (rel-coh n s)
 rel-coh n (connect s b)     = conn-coh n (plain s) (plain b) (rel n s) (rel n b) (rel-coh n s) (rel-coh n b)
 rel-coh n (connected i)     ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ = ee i uρ uρ* n p p* a a′ a* a*′ al al′ lk lk′
-rel-coh zero    (defer l)   ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y = same refl (λ nl → nl) (λ pl → pl)
+rel-coh zero    (defer l)   = spin-coh (plainˡ l)
 rel-coh (suc n) (defer l)   = defer-coh n (plainˡ l) (rel n (Later.force l)) (rel-coh n (Later.force l))

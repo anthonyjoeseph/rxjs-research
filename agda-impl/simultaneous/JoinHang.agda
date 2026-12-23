@@ -61,6 +61,8 @@ open JoinBd using (outerB; laneB; laneH)
 
 open import Relation.Nullary using (¬_; Dec) renaming (yes to yesᵈ; no to noᵈ)
 import denotation.EmissionSet as ES
+open import simultaneous.MergeCorr using (module MergeCorr)
+open import simultaneous.MergeHeld using (module MergeHeld)
 open import simultaneous.TableFlat using (module Flat; unpin-pin←)
 open import simultaneous.MergeOrd using (module MergeOrd)
 open import simultaneous.MergeParts using (⊕ˡ-++)
@@ -170,26 +172,23 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  module MCo = MergeOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
   open ShareBd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (share-bd→; share-bd←)
-  module LBo = LaneBd n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
   ----------------------------------------------------------------------
   -- A JOINER'S PARTS' PAIRS, and what the joiner owes besides.
   module Base {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-              (J : MCo.Joiners.Joiner Os Ls Lc al lk) where
+              (J : MergeCorr.Joiners.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk) where
       open Parts Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) public
-      module LB = LBo.Over Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
-      module MJs = MCo.Joiners Os Ls Lc al lk
+      module LB = LaneBd.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
+      module MJs = MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
       module MJn = MJs.Joins J
 
       open MJs using (oM; oM*; LM; LM*; RC; RL; mergeJ; rc-ok; rc-ok<; mg-lane-same; each-func) renaming (mg-val← to mc-val←) public
       open MJn using (Q′; φ′; Late′; Put′; bk′; pb-few′; mg-φ-src; mg-φ-mark; src-late←; src-late→; img-mark; j*→; lane-nl; lane-put→;
         j→; j←; mark-late; lane-φ; lane-late→; no-opin; src-put←; lane-row; lane-put←; Part; pmark; psrc; plane; phand; part; unp₀;
         held-apart; module MJ; module MJ*; op; Runs; Off; Runs*; Off*; runs→; runs←; off-up; tr←; tr*←) public
-      open MCo.OrdBy Os Ls Lc al lk J using (lx-eq; mg-after-φ; mg-in-bk; mg-put-split; LFair; LS; below; lane-fair; twin-lane; mark-twin; lput-x;
+      open MergeOrd.OrdBy n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J using (lx-eq; mg-after-φ; mg-in-bk; mg-put-split; LFair; LS; below; lane-fair; twin-lane; mark-twin; lput-x;
         srcAt-ˡ; srcZs; SrcPut; src-put; outer-put; lφ-ˡ; lZs; lput-xr; module Fields) public
-      open MCo using (mg-is-val; mg-not-val; mg-valAt) public
 
       -- THE JOINER'S HANGS: its outer's boundaries, and each running
       -- lane's before its cut; each partnered with its image's.  The
@@ -290,7 +289,7 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           tw = ord {true} (RestAt.fair-mark (Out.rest Os) N xo tt nl ([ ix 0 ] , refl)
                  (⊑-trans (⊑-⊕ˡ (Rel.φ (Out.rel Os) N q) (sub c₁ ∷ ix 1 ∷ ix 0 ∷ [])) ([ ix 0 ] , refl))
                  (linked-r (linked-r* (linked-l (RestAt.linked (Out.rest Os) N xo tt nl) (ix 0)) (sub c₁ ∷ ix 1 ∷ ix 0 ∷ [])) (ix 0))
-                 (subst (λ w → Twin (q ⊕ [ ix 0 ]) (v ⊕ [ ix 0 ]) (q ⊕ [ ix 1 ]) (laneX w)) (sym (st*-val (proj₁ (mg-valAt N xo))))
+                 (subst (λ w → Twin (q ⊕ [ ix 0 ]) (v ⊕ [ ix 0 ]) (q ⊕ [ ix 1 ]) (laneX w)) (sym (st*-val (proj₁ (MergeHeld.mg-valAt n f s ρ uρ ρι ρ* uρ* env p p* ad ad* N xo))))
                    (twin-ext [] [] [] (ix 0 ∷ ix 1 ∷ laneXt (v ⊕ [ ix 1 ])) (sib-twin q v))))
           fw : q ≺ z → v ≺ z*
           fw h = ≺-trans {v} {v ⊕ [ ix 0 ]} {z*} (≺-ext v []) (Equivalence.to (proj₁ tw) (kid q h (proj₁ (proj₂ (proj₂ (proj₂ tw))))))
@@ -311,7 +310,7 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       -- A value's image is its value's row in the elaborated outer.
       φo-val : ∀ N {q a} → oM N q (out a) → φo N q ≡ val* N q
-      φo-val N {q} x = cong (λ c → if c then val* N q else φ′ N q) (mg-is-val N x)
+      φo-val N {q} x = cong (λ c → if c then val* N q else φ′ N q) (MergeHeld.mg-is-val n f s ρ uρ ρι ρ* uρ* env p p* ad ad* N x)
 
       -- Every value of the elaborated outer is a value's image.
       mg-val← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q* a*} → oM* N q* (out a*) → Σ Pos λ q → Σ A λ a → oM N q (out a) × q* ≡ φo N q
@@ -329,7 +328,7 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       -- The merge reads its outer's other rows where the outer's map does.
       mg-φ-outer : ∀ N {k e} → oM N k e → (∀ {a} → ¬ e ≡ out a) → φ′ N k ≡ φo N k
-      mg-φ-outer N {k} x nv = cong (λ c → if c then val* N k else φ′ N k) (sym (mg-not-val N x nv))
+      mg-φ-outer N {k} x nv = cong (λ c → if c then val* N k else φ′ N k) (sym (MergeHeld.mg-not-val n f s ρ uρ ρι ρ* uρ* env p p* ad ad* N x nv))
 
       -- An image of the source's values lies over no mark of its
       -- elaborated boundaries.
@@ -459,7 +458,7 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       -- lands on an elaborated row, so off them too.
       -- A value's elaborated lane's boundaries, under its elaborated value.
       bdl*-sv : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → st* N q ≡ val* N q ⊕ [ ix 1 ]
-      bdl*-sv N xo = st*-val (proj₁ (mg-valAt N xo))
+      bdl*-sv N xo = st*-val (proj₁ (MergeHeld.mg-valAt n f s ρ uρ ρι ρ* uρ* env p p* ad ad* N xo))
 
       bdl*-to : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b g} → oM N q (out a) → BdL* a (st* N q) N b g → BdLM* N (val* N q) a b g
       bdl*-to N {q} {a} {b} {g} xo y = subst (λ w → BdL* a w N b g) (bdl*-sv N xo) y
@@ -811,7 +810,7 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   ----------------------------------------------------------------------
   -- A JOINER'S HANGS, given what it owes.
   module HangBy {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-                (J : MCo.Joiners.Joiner Os Ls Lc al lk) (H : Base.Hangs Os Ls Lc al lk J) where
+                (J : MergeCorr.Joiners.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk) (H : Base.Hangs Os Ls Lc al lk J) where
       open Base Os Ls Lc al lk J
       open Hangs H
       open Fields (λ N {c} → done-src N {c}) (λ N {q} {a} {c} → done-lane N {q} {a} {c}) using (j-corr)

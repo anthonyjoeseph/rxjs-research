@@ -30,6 +30,9 @@ open JoinBd using (outerB)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import denotation.Position using (root; _≟ᵖ_)
 open import denotation.Events using (fresh)
+open import simultaneous.JoinHang using (module JoinHang)
+open import simultaneous.MergeCorr using (module MergeCorr)
+open import simultaneous.MergeParts using (module MergeParts)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.JoinRest using (module JoinRest)
 
@@ -40,16 +43,13 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  module JR = JoinRest n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  open JR using (module JH)
-  open JH using (module MCo)
 
   -- A JOIN'S ELABORATED COMPLETION SETTLES BEFORE ITS HANGS, whatever its
   -- joiner, where its runs and cuts do: its outer and each running lane
   -- agree there.
   module AgreeBy {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-                 (J : MCo.Joiners.Joiner Os Ls Lc al lk) where
-      open JH.Base Os Ls Lc al lk J
+                 (J : MergeCorr.Joiners.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk) where
+      open JoinHang.Base n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J
 
       -- Two cuts agreeing up to `z` on the outer and on every running lane
       -- uncut there run the same lanes there, and cut them alike.
@@ -115,9 +115,9 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                   in c₂ , (proj₂ (upto (la x* r nc) {c₂} {end} cz) y′ , ly) , cz
 
   module Over {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
-      open JH.Base Os Ls Lc al lk (MCo.Joiners.mergeJ Os Ls Lc al lk)
-      open MCo.PartsOrd Os Ls Lc al lk using (done-src; done-lane)
-      open AgreeBy Os Ls Lc al lk (MCo.Joiners.mergeJ Os Ls Lc al lk) using (RunsAgree; CutsAgree; module AgreeVia)
+      open JoinHang.Base n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk (MergeCorr.Joiners.mergeJ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk)
+      open MergeParts.PartsOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk using (done-src; done-lane)
+      open AgreeBy Os Ls Lc al lk (MergeCorr.Joiners.mergeJ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk) using (RunsAgree; CutsAgree; module AgreeVia)
 
       -- Every lane runs and none is cut.
       done*-agree : ∀ {N N′ z} → N ≤ N′ → CQ N z → (MJ*.J.Done N z → MJ*.J.Done N′ z) × (MJ*.J.Done N′ z → MJ*.J.Done N z)
@@ -144,9 +144,9 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- Over abstract hangs, then applied: the concrete hangs passed straight
   -- to `RestBy` exhaust the heap (`docs/agda-traps.md`).
   merge-by : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-            → JH.Base.Hangs Os Ls Lc al lk (MCo.Joiners.mergeJ Os Ls Lc al lk) → JR.Joined (mergeᶠ nothing) Sp
-  merge-by Os Ls Lc al lk H = JR.RestBy.joined Os Ls Lc al lk (MCo.Joiners.mergeJ Os Ls Lc al lk) H
+            → JoinHang.Base.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk (MergeCorr.Joiners.mergeJ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk) → JoinRest.Joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* (mergeᶠ nothing) Sp
+  merge-by Os Ls Lc al lk H = JoinRest.RestBy.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk (MergeCorr.Joiners.mergeJ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk) H
 
   merge-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-               → JR.Joined (mergeᶠ nothing) Sp
+               → JoinRest.Joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* (mergeᶠ nothing) Sp
   merge-joined Os Ls Lc al lk = merge-by Os Ls Lc al lk (Over.mergeH Os Ls Lc al lk)

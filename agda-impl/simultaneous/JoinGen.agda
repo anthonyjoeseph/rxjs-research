@@ -50,8 +50,10 @@ open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB; 
 open import simultaneous.TableEnv using (LinkedOn; Ren; Aligned; EnvR; maps; lw; lw*; Admits; dbd; SameBd; Out; wk; _⊕ˡ_; RestAt; Order;
   twin-sym; ord-ext; ⊑-⊕ˡ; EnvCut; BdFair; Fair; LaneFree; shownᵇ; Twin; fair-ord)
 open import simultaneous.MergeCorr using (dec; skip-out)
+open import simultaneous.MergeCorr using (module MergeCorr)
+open import simultaneous.MergeParts using (module MergeParts)
+open import simultaneous.MergeHeld using (module MergeHeld)
 open import simultaneous.TableFlat using (module Flat)
-open import simultaneous.MergeOrd using (module MergeOrd)
 open import simultaneous.ShareBd using (module ShareBd)
 open import simultaneous.JoinHang using (past-ext; ext⇔; kid; chain; ord-off)
 open JoinBd using (outerB; laneB; laneH)
@@ -74,20 +76,18 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  module MCo = MergeOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
   open ShareBd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (share-bd→; share-bd←)
 
   ----------------------------------------------------------------------
   -- A SEATED JOINER'S PARTS' PAIRS.
   module GenBase {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-                 (Sg : MCo.Joiners.Seating Os Ls Lc al lk) (J : MCo.Joiners.Seated.Joiner Os Ls Lc al lk Sg)
-                 (SO : MCo.SeatOrdOf.SeatOrd Os Ls Lc al lk Sg J) where
-    open MCo.Joiners Os Ls Lc al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok) renaming (mg-val← to mc-val←)
-    open MCo.SeatOrdOf Os Ls Lc al lk Sg J hiding (lput-xr; lput-x; src-after; SFair; LParts)
-    open MCo.SeatParts Os Ls Lc al lk Sg J SO using (lput-xr; lput-x; SFair; LParts; lZs; lφ-ˡ; twin-lane; lp-lrow; lp-put; kept-row; kept-put;
+                 (Sg : MergeCorr.Joiners.Seating n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg)
+                 (SO : MergeParts.SeatOrdOf.SeatOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J) where
+    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok) renaming (mg-val← to mc-val←)
+    open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J hiding (lput-xr; lput-x; src-after; SFair; LParts)
+    open MergeParts.SeatParts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO using (lput-xr; lput-x; SFair; LParts; lZs; lφ-ˡ; twin-lane; lp-lrow; lp-put; kept-row; kept-put;
       srcZs; srcAt-ˡ; SrcPut; src-put; outer-put; hand-put)
-    open MCo using (mg-is-val; mg-not-val)
-    module SO = MCo.SeatOrdOf.SeatOrd SO
+    module SO = MergeParts.SeatOrdOf.SeatOrd SO
 
     BdoM BdoM* : ℕ → Pos → Tag → Set
     BdoM  N = bdP n s ρ uρ (dbd (lw env)) p N
@@ -254,7 +254,7 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       -- THE OUTER: the source's pairs, at the tree's boundaries on both
       -- sides, the elaborated one's through `each`.
       φo-val : ∀ N {q a} → oM N q (out a) → φo N q ≡ val* N q
-      φo-val N {q} x = cong (λ c → if c then val* N q else φ′ N q) (mg-is-val N x)
+      φo-val N {q} x = cong (λ c → if c then val* N q else φ′ N q) (MergeHeld.mg-is-val n f s ρ uρ ρι ρ* uρ* env p p* ad ad* N x)
 
       g-val← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q* a*} → oM* N q* (out a*) → Σ Pos λ q → Σ A λ a → oM N q (out a) × q* ≡ φo N q
       g-val← N y = let (q , a , x , eq) = mc-val← N y in q , a , x , trans eq (sym (φo-val N x))
@@ -269,7 +269,7 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       g-val→ N {a = a} x = a , subst (λ z → oM* N z (out a)) (sym (φo-val N x)) (each-row x)
 
       g-φ-outer : ∀ N {k e} → oM N k e → (∀ {a} → ¬ e ≡ out a) → φ′ N k ≡ φo N k
-      g-φ-outer N {k} x nv = cong (λ c → if c then val* N k else φ′ N k) (sym (mg-not-val N x nv))
+      g-φ-outer N {k} x nv = cong (λ c → if c then val* N k else φ′ N k) (sym (MergeHeld.mg-not-val n f s ρ uρ ρι ρ* uρ* env p p* ad ad* N x nv))
 
       module TBs = Cuts.Bounded (tree-bounded false n s* ρ*s uρ*s Ds sp* adS)
 

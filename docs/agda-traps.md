@@ -338,6 +338,18 @@ Reach a member as `M.x args`; apply `M` only where most of it is used. The cost 
 per applied module: a sixty-line leaves module applying four seated-joiner modules
 exhausted the heap; reaching every name in full, it checks in 30 s.
 
+The same holds for a submodule, and through every `public` re-export: applying the top of a
+re-exporting tower copies the tower, once per consumer, before anything is proved.
+```agda
+module JG = JoinGen args ; module MCo = MergeOrd args      -- five of these, empty body: 8.8 GB
+module G = JG.GenBase Os … ; open MCo.Joiners Os …
+```
+```agda
+module G = JoinGen.GenBase args Os …                       -- only GenBase is copied
+open MergeCorr.Joiners args Os … using (…)                 -- from the module that DEFINES it
+```
+Measured: ConcatPair, heap exhausted at 12 GB → 4 GB and 81 s, no proof changed.
+
 ### An unsigned `where` tuple guesses its Σ family
 
 ```agda
