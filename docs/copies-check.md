@@ -16,6 +16,12 @@ defines `Joins` brought it to minutes, though both copy as many definitions.
 | --- | --- | --- |
 | `ALIAS` | a submodule taken through an applied alias, `X.Sub args` where `module X = M …` | apply `M.Sub` with `M`'s arguments first |
 | `WEIGHT` | an application copying more definitions than the budget | apply the inner module that defines what is used, from the module that declares it |
+| `RECORD` | `open M … X public` where `X = record { … }` | define `X` by copatterns, its record type `no-eta-equality` |
+
+A `record` value unfolds: once the module around it is copied, the copy's types name
+the copy's `X` and the original's name `X`, and comparing the two compares their
+fields, proofs included. One such comparison never finished; by copatterns `X` stays a
+name and it takes no time (`docs/agda-traps.md`).
 
 The weight is an estimate read off the source: signatures at the module's own
 level, in its submodules, and in every application a copy carries on, which is one
@@ -25,8 +31,8 @@ are not copied, so none counts. `make copies-check` with `--list`
 
 ## The ratchet
 
-`scripts/copies-ratchet.txt` holds, per module, the aliases and the heavy
-applications already there. A count may fall and never rise; `make copies-tighten`
+`scripts/copies-ratchet.txt` holds, per module, the aliases, the heavy
+applications and the `record` values already there. A count may fall and never rise; `make copies-tighten`
 rewrites the file to the counts found, never upwards. A module absent from it is
 allowed none. An alias over a small module costs little: the ratchet is where
 such a one is recorded.

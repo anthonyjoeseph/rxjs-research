@@ -7,6 +7,8 @@ See docs/copies-check.md.
                 the ratchet records for it.
       WEIGHT    no application copies more definitions than the budget, but
                 as often as the ratchet records for its module.
+      RECORD    no `public` application takes a value written `record { … }`,
+                but as often as the ratchet records for its module.
   --tighten   rewrite the ratchet to the counts found, never upwards.
   --list      every application over a tenth of the budget, heaviest first.
 """
@@ -20,6 +22,7 @@ HEAD = re.compile(r'^(\s*)(?:private\s+|instance\s+)?(open\s+)?module\s+([^\s(){
 OPEN = re.compile(r'^(\s*)(?:private\s+)?open\s+(?!import\b|module\b)([^\s(){};]+)(.*)$')
 SIG = re.compile(r'^\s*(?:field\s+)?(?:[^\s(){}:=;]+\s+)*[^\s(){}:=;]+\s+:\s')
 IMPORTED = re.compile(r'open import\s+(\S+)')
+RECORD = re.compile(r'^\s*([^\s(){}:=;]+)\s+=\s+record\b', re.M)
 BLOCK = re.compile(r'^\s*(?:private|opaque|abstract|instance|mutual|postulate|field|unfolding\b.*|(?:record|data)\b.*\bwhere)\s*$')
 DIRECTIVE = re.compile(r'^(?:using|hiding|renaming|public)\b')
 
@@ -52,7 +55,8 @@ class App:
     """One application: `module name = target args`, or `open target args`.
     `carried` where a copy of its module copies it too: private names are not."""
 
-    def __init__(self, name, target, public, line, carried):
+    def __init__(self, name, target, args, public, line, carried):
+        self.args = set(re.findall(r'[^\s(){};]+', re.split(r'\s(?:using|hiding|renaming|public)\b', args)[0]))
         self.name, self.target, self.public, self.line = name, target, public, line
         self.carried = carried and (public or name is not None)
 
@@ -108,13 +112,13 @@ def parse(mod, path):
             else:
                 t = re.search(r'\s=\s+([^\s(){}]+)\s*(.*)$', logical(lines, i, r'$^'))
                 if t and t.group(2) and not DIRECTIVE.match(t.group(2)):
-                    cur.apps.append(App(m.group(3), t.group(1), bool(m.group(2)) and ' public' in t.group(2), i + 1, shown))
+                    cur.apps.append(App(m.group(3), t.group(1), t.group(2), bool(m.group(2)) and ' public' in t.group(2), i + 1, shown))
             continue
         m = OPEN.match(line)
         if m:
             rest = logical(lines, i, r'$^')[m.end(2):].strip()
             if rest and not DIRECTIVE.match(rest):
-                cur.apps.append(App(None, m.group(2), bool(re.search(r'\bpublic\b', rest)), i + 1, shown))
+                cur.apps.append(App(None, m.group(2), rest, bool(re.search(r'\bpublic\b', rest)), i + 1, shown))
             continue
         if shown and SIG.match(line):
             cur.sigs += 1
@@ -250,8 +254,13 @@ def main():
     a = ap.parse_args()
     tree, counts, found, rows = Tree(a.src), {}, {}, []
     for name, root in tree.files.items():
+        records = set(RECORD.findall(code(root.where)))
         for m in tree.walk(root):
             for x in m.apps:
+                for v in sorted(x.args & records) if x.public else ():
+                    k = (name, 'record')
+                    counts[k] = counts.get(k, 0) + 1
+                    found.setdefault(k, []).append(f'{root.where}:{x.line}: {x.target} … {v}, where {v} = record …')
                 t = tree.target(m, x)
                 w = tree.weight(t) if t else 0
                 rows.append((w, f'{root.where}:{x.line}: {x.target}'))
@@ -274,14 +283,14 @@ def main():
         new = {k: min(n, old.get(k, 0 if old else n)) for k, n in counts.items()}
         old = {k: n for k, n in new.items() if n}
         with open(a.ratchet, 'w', encoding='utf-8') as fh:
-            fh.write('# Submodules taken through an applied alias, and applications over the\n# budget, by module: docs/copies-check.md.\n')
+            fh.write('# Submodules taken through an applied alias, applications over the\n# budget, and `record` values opened over, by module: docs/copies-check.md.\n')
             for m, k in sorted(old):
                 fh.write(f'{m} {k} {old[m, k]}\n')
     bad = False
     for k, n in sorted(counts.items()):
         if n > old.get(k, 0):
             bad = True
-            what = 'ALIAS' if k[1] == 'alias' else 'WEIGHT'
+            what = {'alias': 'ALIAS', 'heavy': 'WEIGHT', 'record': 'RECORD'}[k[1]]
             print(f'copies-check: {what} {k[0]}: {n}, {old.get(k, 0)} allowed')
             for s in found[k]:
                 print(f'  {s}')
@@ -290,7 +299,8 @@ def main():
         sys.exit(1)
     slack = sum(old.values()) - sum(counts.get(k, 0) for k in old)
     print(f'copies-check: GREEN ({sum(n for k, n in counts.items() if k[1] == "alias")} through an alias, '
-          f'{sum(n for k, n in counts.items() if k[1] == "heavy")} over {a.budget} definitions'
+          f'{sum(n for k, n in counts.items() if k[1] == "heavy")} over {a.budget} definitions, '
+          f'{sum(n for k, n in counts.items() if k[1] == "record")} over a record value'
           + (f'; {slack} under the ratchet — make copies-tighten)' if slack else ')'))
 
 

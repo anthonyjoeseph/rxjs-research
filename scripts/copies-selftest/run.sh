@@ -26,8 +26,9 @@ must_pass() {
 
 must_fail alias ALIAS
 must_fail heavy WEIGHT
+must_fail record RECORD
 must_pass ok none.txt
 must_pass heavy ratchet.txt
 
 if [ "$fail" -ne 0 ]; then exit 1; fi
-echo "copies-selftest: PASS (a submodule through an alias and a tower's copy fire; the clean tree and the ratchet do not)"
+echo "copies-selftest: PASS (a submodule through an alias, a tower's copy and a record value opened over fire; the clean tree and the ratchet do not)"

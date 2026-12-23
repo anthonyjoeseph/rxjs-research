@@ -385,6 +385,15 @@ OX : ℕ → Pos → Pos → Set₁ ; OX N z z* = OFair N z z* × EnvCut … × 
 ```agda
 record OX (N : ℕ) (z z* : Pos) : Set₁ where no-eta-equality ; pattern ; constructor mkOX ; field …
 ```
+A VALUE of a record type has the same trap: written `record { … }` it unfolds, and two
+copies' proofs are compared field by field. By copatterns, in a `no-eta-equality` record,
+it stays a name. Telling sign: `λ J → J` from the copy's type to the original's never ends.
+```agda
+mergeSeat = record { Seats = Lns ; … }
+```
+```agda
+Seating.Seats mergeSeat = Lns ; …
+```
 Measured: ConcatPair, heap exhausted at 12 GB → 4 GB and 81 s, no proof changed.
 
 ### An unsigned `where` tuple guesses its Σ family
