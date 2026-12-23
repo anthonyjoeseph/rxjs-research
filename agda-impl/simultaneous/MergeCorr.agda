@@ -790,41 +790,41 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
                            (subst (λ z → LM* a* z N l e*) (sym (st*-val (proj₁ (mg-valAt N xo)))) y) , refl
 
     -- THE MERGE'S SEATING: each value's lane under its row, no hand-offs.
+    -- By copatterns, so that two module copies of it compare by name: a
+    -- `record` expression unfolds, and its proofs are compared.
     mergeSeat : Seating
-    mergeSeat = record
-      { Seats = Lns
-      ; RC′ = RC
-      ; RT = λ N {q} {a} _ → LM a (q ⊕ [ ix 1 ]) N
-      ; RT* = λ N {q} {a} _ → LM* a (st* N q) N
-      ; Lane = LnM
-      ; Hand = λ _ _ → ⊥
-      ; Lane* = LnM*
-      ; Hand* = λ _ _ → ⊥
-      ; rt-tab = λ N xo y → y
-      ; rt*-tab = λ N xo y → y
-      ; rt-of = λ N xo _ y → y
-      ; rt*-of = λ N xo _ y → y
-      ; rt-of* = λ N xo _ y → y
-      ; lns-unheld = merge-unheld
-      ; lns-mark-unheld = merge-mark-unheld
-      ; lns-end-above = merge-end-above
-      ; lns-mark-above = merge-mark-above
-      ; lns-holder = λ N xo y lt → merge-holder N xo y lt
-      ; lane→ = λ N xo y → y
-      ; →lane = λ N xo y lt → y , lt
-      ; lane-at* = λ N xo y → mg-lane-at* N xo y
-      ; lane-of* = λ N xo* y* → mg-lane-of* N xo* (proj₁ y*)
-      ; lane-same = λ xo xo′ e → mg-lane-same xo xo′ e
-      ; rt-irr = λ N xo xo′ y → y
-      ; hand? = λ N c → no (λ ())
-      ; hand→* = λ N xo y ()
-      ; hand*← = λ N xo y ()
-      ; hand-not-src = λ N xo y ()
-      ; put-unhanded = λ N xo y pu ()
-      ; seat-of = λ N xo → inj₁ refl
-      ; hand-unheld = λ N xo y ()
-      ; hand-above = λ N xo y ()
-      }
+    Seating.Seats mergeSeat = Lns
+    Seating.RC′ mergeSeat = RC
+    Seating.RT mergeSeat = λ N {q} {a} _ → LM a (q ⊕ [ ix 1 ]) N
+    Seating.RT* mergeSeat = λ N {q} {a} _ → LM* a (st* N q) N
+    Seating.Lane mergeSeat = LnM
+    Seating.Hand mergeSeat = λ _ _ → ⊥
+    Seating.Lane* mergeSeat = LnM*
+    Seating.Hand* mergeSeat = λ _ _ → ⊥
+    Seating.rt-tab mergeSeat = λ N xo y → y
+    Seating.rt*-tab mergeSeat = λ N xo y → y
+    Seating.rt-of mergeSeat = λ N xo _ y → y
+    Seating.rt*-of mergeSeat = λ N xo _ y → y
+    Seating.rt-of* mergeSeat = λ N xo _ y → y
+    Seating.lns-unheld mergeSeat = merge-unheld
+    Seating.lns-mark-unheld mergeSeat = merge-mark-unheld
+    Seating.lns-end-above mergeSeat = merge-end-above
+    Seating.lns-mark-above mergeSeat = merge-mark-above
+    Seating.lns-holder mergeSeat = λ N xo y lt → merge-holder N xo y lt
+    Seating.lane→ mergeSeat = λ N xo y → y
+    Seating.→lane mergeSeat = λ N xo y lt → y , lt
+    Seating.lane-at* mergeSeat = λ N xo y → mg-lane-at* N xo y
+    Seating.lane-of* mergeSeat = λ N xo* y* → mg-lane-of* N xo* (proj₁ y*)
+    Seating.lane-same mergeSeat = λ xo xo′ e → mg-lane-same xo xo′ e
+    Seating.rt-irr mergeSeat = λ N xo xo′ y → y
+    Seating.hand? mergeSeat = λ N c → no (λ ())
+    Seating.hand→* mergeSeat = λ N xo y ()
+    Seating.hand*← mergeSeat = λ N xo y ()
+    Seating.hand-not-src mergeSeat = λ N xo y ()
+    Seating.put-unhanded mergeSeat = λ N xo y pu ()
+    Seating.seat-of mergeSeat = λ N xo → inj₁ refl
+    Seating.hand-unheld mergeSeat = λ N xo y ()
+    Seating.hand-above mergeSeat = λ N xo y ()
 
     open Seated mergeSeat public
 
