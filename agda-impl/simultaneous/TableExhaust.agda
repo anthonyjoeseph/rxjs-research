@@ -411,13 +411,12 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       ; off? = λ _ _ _ → no (λ ())
       ; left-cut = λ { _ _ _ _ _ _ _ () _ _ } }
 
-  -- The exhaust's core with its order facts, by the joiner's assembly.
-  -- Over abstract hangs, then applied: the concrete hangs passed straight
-  -- to `RestBy` exhaust the heap (`docs/agda-traps.md`).
-  exhaust-by : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-            → JoinHang.Base.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk (ExhaustTab.exJ Os Ls Lc al lk) → JoinRest.Joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* exhaustᶠ Sp
-  exhaust-by Os Ls Lc al lk H = JoinRest.RestBy.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk (ExhaustTab.exJ Os Ls Lc al lk) H
+    -- The exhaust's core with its order facts, by the joiner's assembly,
+    -- over abstract hangs: the concrete ones passed to `RestBy` exhaust
+    -- the heap.  No type stated: under one, the result is compared
+    -- before the arguments are read (`docs/agda-traps.md`).
+    exhaust-by = JoinRest.RestBy.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ
 
   exhaust-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                → JoinRest.Joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* exhaustᶠ Sp
-  exhaust-joined Os Ls Lc al lk = exhaust-by Os Ls Lc al lk (ExhaustTab.exH Os Ls Lc al lk)
+  exhaust-joined Os Ls Lc al lk = ExhaustTab.exhaust-by Os Ls Lc al lk (ExhaustTab.exH Os Ls Lc al lk)

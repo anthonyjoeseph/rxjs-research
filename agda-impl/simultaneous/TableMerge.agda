@@ -140,13 +140,12 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         ; off? = λ _ _ _ → no (λ ())
         ; left-cut = λ { _ _ _ _ _ _ _ () _ _ } }
 
-  -- The merge's core with its order facts, by the joiner's assembly.
-  -- Over abstract hangs, then applied: the concrete hangs passed straight
-  -- to `RestBy` exhaust the heap (`docs/agda-traps.md`).
-  merge-by : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-            → JoinHang.Base.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk (MergeCorr.Joiners.mergeJ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk) → JoinRest.Joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* (mergeᶠ nothing) Sp
-  merge-by Os Ls Lc al lk H = JoinRest.RestBy.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk (MergeCorr.Joiners.mergeJ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk) H
+      -- The merge's core with its order facts, by the joiner's assembly,
+      -- over abstract hangs: the concrete ones passed to `RestBy` exhaust
+      -- the heap.  No type stated: under one, the result is compared
+      -- before the arguments are read (`docs/agda-traps.md`).
+      merge-by = JoinRest.RestBy.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk (MergeCorr.Joiners.mergeJ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk)
 
   merge-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                → JoinRest.Joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* (mergeᶠ nothing) Sp
-  merge-joined Os Ls Lc al lk = merge-by Os Ls Lc al lk (Over.mergeH Os Ls Lc al lk)
+  merge-joined Os Ls Lc al lk = Over.merge-by Os Ls Lc al lk (Over.mergeH Os Ls Lc al lk)

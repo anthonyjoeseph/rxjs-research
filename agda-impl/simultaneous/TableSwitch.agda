@@ -342,13 +342,12 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       ; off? = λ N q k → sup? (listC (3 + N) n s (ρ N) p) q k
       ; left-cut = λ le xo′ y ly _ nr ins ck pl cl → let (xo , y₀ , pu , nc) = sw-kept-pull le xo′ y ly nr ins ck pl cl in xo , y₀ , pu , tt , nc }
 
-  -- The switch's core with its order facts, by the joiner's assembly.
-  -- Over abstract hangs, then applied: the concrete hangs passed straight
-  -- to `RestBy` exhaust the heap (`docs/agda-traps.md`).
-  switch-by : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-            → JoinHang.Base.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk (SwitchTab.swJ Os Ls Lc al lk) → JoinRest.Joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* switchᶠ Sp
-  switch-by Os Ls Lc al lk H = JoinRest.RestBy.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk (SwitchTab.swJ Os Ls Lc al lk) H
+    -- The switch's core with its order facts, by the joiner's assembly,
+    -- over abstract hangs: the concrete ones passed to `RestBy` exhaust
+    -- the heap.  No type stated: under one, the result is compared
+    -- before the arguments are read (`docs/agda-traps.md`).
+    switch-by = JoinRest.RestBy.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ
 
   switch-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                → JoinRest.Joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* switchᶠ Sp
-  switch-joined Os Ls Lc al lk = switch-by Os Ls Lc al lk (SwitchTab.swH Os Ls Lc al lk)
+  switch-joined Os Ls Lc al lk = SwitchTab.switch-by Os Ls Lc al lk (SwitchTab.swH Os Ls Lc al lk)
