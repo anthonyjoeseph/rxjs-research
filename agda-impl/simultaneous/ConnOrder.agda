@@ -657,16 +657,11 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
     (λ bd → bd) (λ bd → bd) (λ bd → bd) (λ bd → bd)
     (CX.PairX.conn-corrX N (SrcX N) (ct-src-bcorr N) (BodyX N) (ct-body-pins N) (ZC N)
       (λ {z} {z*} → body-cut {N} {z} {z*}) (βZ N) (σZ N) (pZ N)
-      (λ {k} {e} → ct-φc-body {N} {k} {e}) (λ {k} {e} → ct-φc-echo {N} {k} {e}) (λ ())
-      (λ {k} {e} → ct-late-body {N} {k} {e}) (λ {k} {e} → ct-late-echo {N} {k} {e})
-      (λ {k} {e} {l} → ct-put-split {N} {k} {e} {l}) (λ {k} {z*} → ct-img-off {N} {k} {z*}) (λ {k} → ct-img-after {N} {k})
-      (λ {k} {e} {l} {z*} → ct-put-off {N} {k} {e} {l} {z*})
+      (ct-owes N)
       (λ {b} {g} {y} {e} → ct-gap-src {N} {b} {g} {y} {e}) (λ {b} {g} {y} {e} → ct-gap-src* {N} {b} {g} {y} {e})
       (λ {b} {q} {y} {e} → ct-held-src {N} {b} {q} {y} {e}) (λ {b} {q} {y} {e} → ct-held-src* {N} {b} {q} {y} {e})
       (λ {b} {q} {y} {e} → ct-held-body {N} {b} {q} {y} {e})
-      (λ {z} {z*} → ct-body-src {N} {z} {z*}) (λ {z} {z*} → ct-body-src-put {N} {z} {z*}) (λ {z} {z*} → ct-body-src-put← {N} {z} {z*})
-      (λ {c} → ct-end→ {N} {c}) (λ {c*} → ct-end← {N} {c*})
-      (λ {k} {e} → ct-rows-after {N} {k} {e}) (λ ()))
+      (λ {z} {z*} → ct-body-src-put {N} {z} {z*}) (λ {z} {z*} → ct-body-src-put← {N} {z} {z*}))
 
   -- Typed by the table's own name, not the opened copy: the copy's head
   -- differs, so a caller would compare the two records field by field.
