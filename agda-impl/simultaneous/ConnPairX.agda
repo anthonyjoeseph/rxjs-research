@@ -13,7 +13,7 @@ open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.List using ([_])
 open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; inside; ix; _⊕_)
@@ -69,6 +69,39 @@ module ConnPairX {A B X Y : Set} (N : ℕ) (p p* : Pos)
                                   × (T (not (inside r b)) → IS.TagToX Xσ g g*)
       from : ∀ {b* g*} → Bdσ* N b* g* → Σ Pos λ b → Σ Tag λ g → Bdσ N b g × IS.Between b b* × IS.PutBefore b b* × Xσ b b* × Home b b*
                                   × (T (not (inside r* b*)) → IS.TagFromX Xσ g g*)
+
+  -- AN ANNOTATED SOURCE'S PARTNERS ARE THE UNANNOTATED'S (`Bde`, along its
+  -- own images `φe` and placements `Pe`), where the annotation orders a
+  -- pair as its source does, keeps what the connect keeps, and re-tags
+  -- only its burst.
+  module Annotated {ℓ : Level} (Xσ : Pos → Pos → Set ℓ) (Bde : Pos → Tag → Set) (φe : Pos → Pos) (Pe : Pos → Pos → Set) where
+    module SE = Inter (Own (σ N) Lσ) φe (OwnPut (σ N) Pe) (Bdσ N) Bde
+
+    src-corr : SE.BCorrX Xσ
+             → (∀ {z z*} → Mark Bde z* → SE.Between z z* → IS.Between z z*)
+             → (∀ {z z*} → Mark Bde z* → SE.Between z z* → SE.PutBefore z z* → IS.PutBefore z z*)
+             → (∀ {z z*} → Mark Bde z* → SE.Between z z* → SE.PutAfter z z* → IS.PutAfter z z*)
+             → (∀ {b b*} → Xσ b b* → Home b b*)
+             → (∀ {b g b* g₀} → Bdσ N b g → Kept b g → Bde b* g₀ → SE.Between b b* → Σ Tag λ g* → Bdσ* N b* g* × (T (not (inside r* b*)) → g* ≡ g₀))
+             → (∀ {b* g*} → Bdσ* N b* g* → Σ Tag λ g₀ → Bde b* g₀ × (T (not (inside r* b*)) → g* ≡ g₀))
+             → SrcCorr Xσ
+    src-corr C btw pb pa home ann-to ann-from = record
+      { to   = λ bd kp → let (b* , g₀ , bd* , bt , ap , x , tg) = SE.BCorrX.to C bd
+                             (g* , ab , eq) = ann-to bd kp bd* bt
+                             m* = mark bd* ; h = home x
+                         in b* , g* , ab , btw m* bt , pa m* bt ap , x , h , λ nin → tagTo bd* tg (eq (not-T (λ i → T-not nin (proj₂ h i))))
+      ; from = λ ab → let (_ , bd* , eq) = ann-from ab
+                          (b , g , bd , bt , bp , x , tg) = SE.BCorrX.from C bd*
+                          m* = mark bd*
+                      in b , g , bd , btw m* bt , pb m* bt bp , x , home x , λ nin* → tagFrom bd* tg (eq nin*) }
+      where
+        tagTo : ∀ {b* g g₀ g*} → Bde b* g₀ → SE.TagToX Xσ g g₀ → g* ≡ g₀ → IS.TagToX Xσ g g*
+        tagTo _   SE.plain-free        _    = IS.plain-free
+        tagTo bd* (SE.both-held bt x)  refl = IS.both-held (btw (mark-q bd*) bt) x
+
+        tagFrom : ∀ {b* g g₀ g*} → Bde b* g₀ → SE.TagFromX Xσ g g₀ → g* ≡ g₀ → IS.TagFromX Xσ g g*
+        tagFrom _   SE.elab-free        refl = IS.elab-free
+        tagFrom bd* (SE.both-held bt x) refl = IS.both-held (btw (mark-q bd*) bt) x
 
   module PairX {ℓσ ℓβ ℓ : Level}
     (Xσ : Pos → Pos → Set ℓσ) (Cσ : SrcCorr Xσ) (Xβ : Pos → Pos → Set ℓβ) (Cβ : IB.BCorrX Xβ) (Z : Pos → Pos → Set ℓ)

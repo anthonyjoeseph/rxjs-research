@@ -31,6 +31,7 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; sym; trans; subst; subst₂)
 open import Relation.Nullary using (¬_; yes; no)
+open import Relation.Nullary.Decidable.Core using (T?)
 open import Function using (Equivalence; mk⇔)
 
 open import Tree using (Obs; connected)
@@ -51,7 +52,7 @@ open import simultaneous.Listing using (listC-ok; listC-exact; UncutEnv; connect
 open import simultaneous.TableCorr using (Rel; Stable; stable-sub; OkAt; across-of; steady-of; Same; same; φ≡; nl→; put→; Corr; keys; in-keys; nl-ev)
 open import simultaneous.TableKit using (Rows; TR; Got)
 open import simultaneous.ListTR using (tr-at)
-open import simultaneous.Horizon using (Tag; T-not; module Cuts; module RejoinB; bounded-≃; module ConnBd)
+open import simultaneous.Horizon using (Tag; held; not-T; T-not; module Cuts; module RejoinB; bounded-≃; module ConnBd)
 open import simultaneous.HorizonJoin using (module JoinBd)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import denotation.Up using (up; up-⊕)
@@ -110,6 +111,16 @@ annotate-tag n s ρ uρ β p {b = b} (burstB x ins) nin =
   ⊥-elim (T-not nin (⊑-inside {p} {b} (⊑-trans {p} {p ⊕ [ ix 1 ]} {b} (⊑-snoc⁺ p) (inside-⊑ (p ⊕ [ ix 1 ]) b ins))))
 annotate-tag n s ρ uρ β p (echoB x _ _) _ = refl
 annotate-tag n s ρ uρ β p (keptB x _ _) _ = refl
+
+-- A SOURCE BOUNDARY IS ANNOTATED: in the burst, held by the annotation;
+-- past it, kept with its tag wherever the annotation keeps it.
+annotate-to : ∀ n {Γ A} (s : Obs Timeline Γ (IE A)) (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) (β : BdEnv Γ) p {N b g₀}
+            → bd n s ρ uρ β (p ⊕ [ ix 1 ]) N b g₀ → (T (not (inside (p ⊕ [ ix 1 ]) b)) → bd n (annotate s) ρ uρ β p N b g₀)
+            → Σ Tag λ g → bd n (annotate s) ρ uρ β p N b g × (T (not (inside p b)) → g ≡ g₀)
+annotate-to n s ρ uρ β p {b = b} x keep with T? (inside (p ⊕ [ ix 1 ]) b)
+... | yes ins = held p , burstB x ins
+              , λ nin → ⊥-elim (T-not nin (⊑-inside {p} {b} (⊑-trans {p} {p ⊕ [ ix 1 ]} {b} (⊑-snoc⁺ p) (inside-⊑ (p ⊕ [ ix 1 ]) b ins))))
+... | no nin  = _ , keep (not-T nin) , λ _ → refl
 
 -- The annotated hot rows: the elaborated source's own, rejoined under the
 -- reader that the annotation's concat subscribes first.
