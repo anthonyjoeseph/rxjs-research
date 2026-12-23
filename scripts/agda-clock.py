@@ -5,9 +5,11 @@ See docs/time-check.md, "The module limit".
   agda-clock.py [--limit SECONDS] -- agda ARGS…
 
 A module is charged its own time, its imports' left out.  Agda's exit code is
-passed through; a module over the limit ends the run with exit 1, named.
+passed through; a module over the limit ends the run with exit 1, named, and
+`find-slow.py` then names the definition.
 """
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -38,6 +40,17 @@ class Clock:
             while self.stack.pop() != mod:
                 pass
             return self.own[mod]
+
+
+def plain(cmd):
+    """`cmd` without its file, its profiling, or its warnings as errors: a prefix of a module warns."""
+    out = []
+    for w in cmd[:-1]:
+        if w == 'error' and out[-1:] == ['-W']:
+            out.pop()
+        elif not w.startswith('--profile'):
+            out.append(w)
+    return out
 
 
 def main():
@@ -80,7 +93,11 @@ def main():
     code = p.wait()
     if over:
         print(f'agda-clock: MODULE OVER LIMIT  {over[0]}: not done after {a.limit:.0f}s of its own')
-        print('agda-clock: RED — bisect it by prefix; read docs/time-check.md, "The module limit"')
+        file = over[0].replace('.', '/') + '.agda'
+        if os.path.exists(file):
+            print('agda-clock: finding the definition', flush=True)
+            subprocess.run([os.path.join(os.path.dirname(os.path.abspath(__file__)), 'find-slow.py'), file, '--', *plain(cmd)])
+        print('agda-clock: RED — read docs/time-check.md, "The module limit"')
         return 1
     return code if code >= 0 else 1
 

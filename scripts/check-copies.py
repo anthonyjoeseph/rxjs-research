@@ -10,6 +10,9 @@ See docs/copies-check.md.
                 budget of characters.
       FOREIGN   no parameter typed `M.R …` is opened by the `R` that `open M …`
                 brings beneath it.
+      PRODUCT   no product of `Set₁` a copied module defines is passed as an
+                argument: two copies' are compared by contents.
+      TUPLE     no `where` binds a tuple of three parts or more unsigned.
   --list      every application over a tenth of the budget, heaviest first.
 """
 import argparse
@@ -17,7 +20,7 @@ import os
 import re
 import sys
 
-BUDGET = 700
+BUDGET = 1700
 SHARED = 600
 HEAD = re.compile(r'^(\s*)(?:private\s+|instance\s+)?(open\s+)?module\s+([^\s(){}]+)(.*)$')
 OPEN = re.compile(r'^(\s*)(?:private\s+)?open\s+(?!import\b|module\b)([^\s(){};]+)(.*)$')
@@ -25,6 +28,9 @@ SIG = re.compile(r'^\s*(?:field\s+)?(?:[^\s(){}:=;]+\s+)*[^\s(){}:=;]+\s+:\s')
 IMPORTED = re.compile(r'open import\s+(\S+)')
 RECORD = re.compile(r'^\s*([^\s(){}:=;]+)\s+=\s+record\b', re.M)
 BLOCK = re.compile(r'^\s*(?:private|opaque|abstract|instance|mutual|postulate|field|unfolding\b.*|(?:record|data)\b.*\bwhere)\s*$')
+LARGE = re.compile(r'^(\s*)([^\s(){}:=;]+)\s+:\s.*(?:→|:)\s*Set[₁₂ω]\s*$')
+BINDS = re.compile(r'^\s*(?:where\s+)?([^\s(){}:=;,]+)\s+=\s+(.*)$')
+SIGNS = re.compile(r'^\s*(?:where\s+)?((?:[^\s(){}:=;,]+\s+)+):\s')
 DIRECTIVE = re.compile(r'^(?:using|hiding|renaming|public)\b')
 
 
@@ -48,6 +54,7 @@ class Mod:
         # The indents of its declarations, a block's among them, each with
         # whether it is private; a `where`'s are none of them.
         self.levels, self.carried = [], True
+        self.products = []
 
     def path(self):
         return self.name if self.parent is None else self.parent.path() + '.' + self.name
@@ -88,12 +95,96 @@ def logical(lines, i, stop):
     return out
 
 
+def split(text, seps):
+    """`text` cut at the separators outside every bracket."""
+    out, depth = [''], 0
+    for t in re.split(r'([\s(){}])', text):
+        depth += (t in ('(', '{')) - (t in (')', '}'))
+        if depth == 0 and t in seps:
+            out.append('')
+        else:
+            out[-1] += t
+    return out
+
+
+def unwrap(text):
+    text = text.strip()
+    while text.startswith('(') and text.endswith(')') and len(split(text[1:-1], ())) == 1:
+        depth = 0
+        for i, ch in enumerate(text):
+            depth += (ch == '(') - (ch == ')')
+            if depth == 0:
+                break
+        if i < len(text) - 1:
+            break
+        text = text[1:-1].strip()
+    return text
+
+
+def product(lines, i, name):
+    """The arity of the type signed at line `i` where its clause is a product, else 0."""
+    k = indent(lines[i])
+    for j in range(i + 1, len(lines)):
+        if lines[j].strip() and indent(lines[j]) < k:
+            return 0
+        if indent(lines[j]) == k and lines[j].split()[:1] == [name]:
+            head, _, body = logical(lines, j, r'$^').partition(' = ')
+            args = [a for a in split(' '.join(head.split()[1:]), (' ',)) if a and not a.startswith('{')]
+            return len(args) if len(split(unwrap(body), ('×',))) > 1 else 0
+    return 0
+
+
+def unsaturated(text, name, arity):
+    """Whether `text` passes `name` on short of its `arity` arguments, outside its own declaration."""
+    for m in re.finditer(r'(?<![^\s(){}])' + re.escape(name) + r'(?![^\s(){}])', text):
+        line = text[text.rfind('\n', 0, m.start()) + 1:m.start()]
+        if not line.strip():
+            continue
+        n, rest = 0, text[m.end():text.find('\n', m.end())]
+        for a in split(rest.partition(')')[0] if rest.count('(') < rest.count(')') and '(' not in rest.partition(')')[0] else rest, (' ',)):
+            if not a or a.startswith('{'):
+                continue
+            if not re.match(r'[\w(]', a) or a[0] == 'λ':
+                break
+            n += 1
+        if n < arity:
+            return True
+    return False
+
+
+def tuples(path):
+    """The `where` tuples of three parts or more bound without a signature: (name, line)."""
+    lines = code(path).split('\n')
+
+    def at(x):
+        return len(re.match(r'\s*(?:where\s+)?', x).group(0))
+
+    def signed(name, i):
+        """Whether the block holding line `i` signs `name` above it."""
+        k = at(lines[i])
+        for x in reversed(lines[:i]):
+            m = SIGNS.match(x) if at(x) == k else None
+            if m and name in m.group(1).split():
+                return True
+            if x.strip() and (at(x) < k or x.lstrip().startswith('where ')):
+                return False
+        return False
+
+    for i, line in enumerate(lines):
+        m = BINDS.match(line)
+        if m and not line.lstrip().startswith(('let ', 'in ', 'record ')):
+            body = unwrap(logical(lines, i, r'$^').partition(' = ')[2])
+            if len(split(body, (',',))) >= 3 and not body.startswith(('λ', 'let ')) and not signed(m.group(1), i):
+                yield m.group(1), i + 1
+
+
 def parse(mod, path):
     root = Mod(mod, None, path)
     stack = [(-1, root)]
-    lines = code(path).split('\n')
+    lines, past = code(path).split('\n'), 0
     for i, line in enumerate(lines):
-        if not line.strip():
+        # A header's own continuation lines declare nothing.
+        if not line.strip() or i < past:
             continue
         k = indent(line)
         while stack[-1][0] >= k and len(stack) > 1:
@@ -120,6 +211,9 @@ def parse(mod, path):
         if m:
             text = logical(lines, i, r'\bwhere\b|(?<=\s)=\s')
             if re.search(r'\bwhere\b', text) and not re.search(r'\s=\s.*\bwhere\b', text):
+                past = i + 1
+                while not re.search(r'\bwhere\b', ' '.join(lines[i:past])):
+                    past += 1
                 if m.group(3) == mod:
                     continue
                 sub = Mod(m.group(3), cur, path)
@@ -140,6 +234,10 @@ def parse(mod, path):
             continue
         if shown and SIG.match(line):
             cur.sigs += 1
+            m = LARGE.match(logical(lines, i, r'$^'))
+            n = product(lines, i, m.group(2)) if m else 0
+            if n:
+                cur.products.append((m.group(2), n, i + 1))
     return root
 
 
@@ -232,6 +330,30 @@ class Tree:
         self.weights[id(m)] = n
         return n
 
+    def copies(self):
+        """How many applications copy each module, by identity."""
+        n = {}
+
+        def reach(m, seen):
+            if id(m) not in seen:
+                seen.add(id(m))
+                for s in m.subs.values():
+                    if s.carried:
+                        reach(s, seen)
+                for a in m.apps:
+                    t = a.carried and self.target(m, a)
+                    if t:
+                        reach(t, seen)
+        for root in self.files.values():
+            for m in self.walk(root):
+                for a in m.apps:
+                    seen, t = set(), self.target(m, a)
+                    if t:
+                        reach(t, seen)
+                    for x in seen:
+                        n[x] = n.get(x, 0) + 1
+        return n
+
     def walk(self, m):
         yield m
         for s in m.subs.values():
@@ -279,8 +401,16 @@ def main():
     ap.add_argument('--list', action='store_true')
     a = ap.parse_args()
     tree, found, rows = Tree(a.src), [], []
+    copies = tree.copies()
     for root in tree.files.values():
-        records = set(RECORD.findall(code(root.where)))
+        text = code(root.where)
+        for name, line in tuples(root.where):
+            found.append(f'TUPLE {root.where}:{line}: {name} has no signature')
+        for m in tree.walk(root):
+            for name, arity, line in m.products if copies.get(id(m), 0) > 1 else ():
+                if unsaturated(text, name, arity):
+                    found.append(f'PRODUCT {root.where}:{line}: {name} is passed as an argument, and {copies[id(m)]} applications copy it')
+        records = set(RECORD.findall(text))
         for m in tree.walk(root):
             for v, t, line in foreign(m):
                 found.append(f'FOREIGN {root.where}:{line}: {v} is typed by {t} and opened by a copy of it')

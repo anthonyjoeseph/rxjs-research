@@ -33,8 +33,9 @@ evidence behind a rule come here.
 | `spelled-selftest` | [spelled-check.md](spelled-check.md) | ship a spelled-program checker that has stopped firing |
 | `spelled-check` | [spelled-check.md](spelled-check.md) | make a guarded evaluator transparent, unfold one outside its own module, or spell a program under a transparent one |
 | `clock-selftest` | [time-check.md](time-check.md) | ship a module limit that no longer stops a slow module |
+| `find-slow-selftest` | [time-check.md](time-check.md) | ship a search that names the wrong definition, or none |
 | `copies-selftest` | [copies-check.md](copies-check.md) | ship a module-copy checker that has stopped firing |
-| `copies-check` | [copies-check.md](copies-check.md) | apply a whole module tower, or take a submodule through an applied alias, in a new place |
+| `copies-check` | [copies-check.md](copies-check.md) | apply a whole module tower, take a submodule through an applied alias, pass a product on as an argument, or leave a long `where` tuple unsigned |
 | `ts-gate` | — | land TypeScript that does not typecheck or lint |
 | `agda` | [agda-build.md](agda-build.md) | land anything that does not typecheck from Main, warnings included |
 | `time-check` | [time-check.md](time-check.md) | land a definition over the time budget |

@@ -551,7 +551,7 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
 
   -- A body pair: the scope's tail, and fair to the connect as to the body.
   βZ : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → BodyX N z z* → ZC N z z*
-  βZ N {z} {z*} bX@((ec , b1 , b2 , _) , _) =
+  βZ N {z} {z*} bX@(mkBodyX ec (b1 , b2 , _) _ _) =
     proj₂ ec
     , (λ {y} {e} {l} {ls} {l*} {ls*} → shown-body N (λ {y′} {e′} {l′} {ls′} {l*′} {ls*′} bx sh nl nz lf → fair-wk {t = λ N′ → hotOf (σ N′)} {ρ = ρ}
                     (b1 {y′} {e′} {l′} {ls′} {l*′} {ls*′} bx sh nl nz (free-up lf (λ {h} {e″} {x} {ys} → c-body-lane-free N bX {y′} {e′} {l′} {ls′} bx sh nl nz {h} {e″} {x} {ys}))))
@@ -567,7 +567,7 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
 
   -- A source pair: fair to the connect as to the source.
   σZ : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → Mark (Rel.Bd RS N) z → Mark (ct-ann-bd* N) z* → CP.IS.Between N z z* → SrcX N z z* → ZC N z z*
-  σZ N m m* btw x@(ec , s1 , s2 , s3) =
+  σZ N m m* btw x@(mkSrcX ec (_ , s2 , s3)) =
     ec , (λ {y} {e} {l} {ls} {l*} {ls*} → shown-body N (λ {y′} {e′} {l′} {ls′} {l*′} {ls*′} → c-body-src-fair N m m* btw x {y′} {e′} {l′} {ls′} {l*′} {ls*′}) {y} {e} {l} {ls} {l*} {ls*})
        , (λ F → s2 (to-src F)) , (λ F lf → s3 (to-src F) lf)
 

@@ -3,7 +3,7 @@
         imports-check imports-fix imports-selftest comments-check comments-selftest \
         roadmap-check roadmap-selftest time-check time-lets time-selftest \
         conv-report spelled-check spelled-selftest \
-        copies-check copies-selftest clock-selftest \
+        copies-check copies-selftest clock-selftest find-slow find-slow-selftest \
         find find-prose postulates cone notify split \
         ts-check ts-lint ts-format-check ts-gate
 
@@ -68,6 +68,7 @@ help:
 	@echo "  time-check    every definition the last gate timed within budget:  make time-check TIME_LOG=<agda log>"
 	@echo "  spelled-check   evaluators opaque, unfolded only at home, no program spelled under one a type can run"
 	@echo "  copies-check    no submodule through an applied alias, no application copying a whole tower"
+	@echo "  find-slow     which definition a slow module spends its time on:  make find-slow F=<file>"
 	@echo "  conv-report   comparisons settled by unfolding, per module:  make conv-report TIME_LOG=<log> [BASE=<log>]"
 	@echo "  split         cut a long module:  make split F=<file> (lists cuts);  make split F=<file> P='Mod Mod.B@120'"
 	@echo "                a nested one, in place:  make split F=<file> SUB='Inner Inner2@300'"
@@ -85,7 +86,7 @@ GATE_CHEAP = wiring-selftest wiring-gate \
              imports-selftest imports-check \
              roadmap-selftest roadmap-check \
              comments-selftest comments-check \
-             time-selftest time-lets clock-selftest \
+             time-selftest time-lets clock-selftest find-slow-selftest \
              spelled-selftest spelled-check \
              copies-selftest copies-check \
              ts-gate
@@ -158,6 +159,16 @@ time-selftest:
 
 clock-selftest:
 	@scripts/clock-selftest/run.sh
+
+# Which definition a slow module spends its time on, by checking prefixes of
+# it in a scratch copy.  The module limit runs it by itself; this is for a
+# module that is slow and still under the limit.
+find-slow:
+	@test -n "$(F)" || { echo "usage: make find-slow F=<file under $(SRC)>"; exit 2; }
+	@cd $(SRC) && $(CURDIR)/scripts/find-slow.py $(F) -- $(AGDA_BIN) +RTS -M$(AGDA_HEAP) -A256m -RTS
+
+find-slow-selftest:
+	@scripts/find-slow-selftest/run.sh
 
 # A report, never a verdict: which module's types unfold most, and against
 # BASE, which moved.  docs/time-check.md.

@@ -29,8 +29,11 @@ must_fail heavy WEIGHT
 must_fail record RECORD
 must_fail telescope TELESCOPE
 must_fail foreign 'FOREIGN .*Owed.agda'
+must_fail product 'PRODUCT .*Pair.agda:4: X '
+must_fail tuple 'TUPLE .*Own.agda:11: o '
+must_fail header WEIGHT
 must_fail absent 'no module'
 must_pass ok
 
 if [ "$fail" -ne 0 ]; then exit 1; fi
-echo "copies-selftest: PASS (a submodule through an alias, a tower's copy, a record value opened over, a telescope told twice and a parameter opened by a copy of its record fire, as does an empty tree; the clean tree does not)"
+echo "copies-selftest: PASS (a submodule through an alias, a tower's copy, a record value opened over, a telescope told twice, a parameter opened by a copy of its record, a product passed as an argument, an unsigned tuple and a copy under a header of two lines fire, as does an empty tree; the clean tree does not)"
