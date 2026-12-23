@@ -47,7 +47,7 @@ open import simultaneous.LaneEndSched using (laneX; readerR; raw-in; tr-in; tr-o
 open import simultaneous.TableRows using (part-≺)
 open import simultaneous.LaneEnd using (Row; toRow; backR; mergeEndR; takeR⁻; passR; stepR; leftR; rowTR; module Lane)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; laneˢ; shareˢ; elab; counted; framed; laneStep; undone)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; laneˢ; shareˢ; elab; counted; framed; piece; laneStep; undone)
 
 -- Not an end, so work.
 work-of : ∀ {X : Set} (e : Ev X) → ¬ e ≡ end → Work e

@@ -750,18 +750,17 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     opaque
       each-at : ∀ {N k x′ a} → (k , out x′) ∈ rows (sh-tab N) → c₁ ≺ k → valuesOf x′ ≡ a ∷ []
               → TR (Tab n eachS ρ*c c₁ N) (k ⊕ˡ (sub c₁ ∷ ix 1 ∷ ix 0 ∷ [])) (out a)
-      each-at {N} {k} {x′} {a} r ck rd = go (just-injective (trans (sym (connected-is (3 + N) n (there (here refl)) c₁)) (proj₁ (proj₂ outer)))) (proj₂ (proj₂ outer))
+      each-at {N} {k} {x′} {a} r ck rd =
+        let outer = bind⁻ {m = listC (3 + N) n (connected (there (here refl))) (ρ*c N) c₁} (trans (sym (listC-is (3 + N) n eachS (ρ*c N) c₁)) (proj₁ (proj₂ (okE N))))
+        in go (just-injective (trans (sym (connected-is (3 + N) n (there (here refl)) c₁)) (proj₁ (proj₂ outer)))) (proj₂ (proj₂ outer))
        where
-        reads = connected (there (here refl))
-        outer = bind⁻ {m = listC (3 + N) n reads (ρ*c N) c₁} (trans (sym (listC-is (3 + N) n eachS (ρ*c N) c₁)) (proj₁ (proj₂ (okE N))))
-
         go : ∀ {o} → rejoin c₁ (sh-tab N) ≡ o
            → bind (lanes (afterL (λ x → listC (3 + N) n (of (valuesOf x)) (ρ*c N))) (values (rows o))) (λ ls → just (mergeRows o ls)) ≡ just (proj₁ (okE N))
            → TR (Tab n eachS ρ*c c₁ N) (k ⊕ˡ (sub c₁ ∷ ix 1 ∷ ix 0 ∷ [])) (out a)
         go refl e₁ =
          let ls , els , e₂ = bind⁻ {m = lanes (afterL (λ x → listC (3 + N) n (of (valuesOf x)) (ρ*c N))) (values (rows (rejoin c₁ (sh-tab N))))} e₁
          in proj₁ (okE N) , proj₁ (proj₂ (okE N)) , subst (λ L → _ ∈ rows L) (just-injective e₂)
-              (merge-lane-out (rejoin c₁ (sh-tab N)) ls (lane-of {ln = afterL (λ x → listC (3 + N) n (of (valuesOf x)) (ρ*c N))} els (values⁺ (rejoin-in c₁ (sh-tab N) r ck)) refl) (of-past (k ⊕ [ sub c₁ ] ⊕ [ ix 1 ]) (valuesOf x′) rd))
+              (merge-lane-out (rejoin c₁ (sh-tab N)) ls (lane-of {ln = afterL (λ x → listC (3 + N) n (of (valuesOf x)) (ρ*c N))} els (values⁺ (rejoin-in c₁ (sh-tab N) r ck)) (cong (λ m → bind m (λ l → just (Tb.past (k ⊕ [ sub c₁ ] ⊕ [ ix 1 ]) l))) (listC-is (3 + N) n (of (valuesOf x′)) (ρ*c N) (k ⊕ [ sub c₁ ] ⊕ [ ix 1 ])))) (of-past (k ⊕ [ sub c₁ ] ⊕ [ ix 1 ]) (valuesOf x′) rd))
 
     -- The elaborated source's rows lie past its subscription.
     each-inv = λ N → tab-at n s* uρ*s Ds adS N
