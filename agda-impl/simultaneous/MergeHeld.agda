@@ -26,7 +26,7 @@ open import Relation.Nullary using (¬_; does; yes; no)
 open import Relation.Nullary.Decidable using (dec-true)
 
 open import Tree using (Obs; FlatOp; mergeᶠ)
-open import denotation.Position using (Pos; Label; _∙_; _≟ᵖ_; ix; _⊕_)
+open import denotation.Position using (Pos; Label; _∙_; _≟ᵖ_; ix; last; sub; _⊕_)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (Ev; Unpinned; out; skip; end; pin; _≺_; EmissionSet)
 open import denotation.Up using (up; up-⊕)
@@ -37,7 +37,9 @@ open import quickcheck.Tabled using (Row; rows)
 open import quickcheck.Tabled.Exact.Base using (≟-true; any⁻; any⁺)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.TableEnv using (Ren; Tab; Admits; EnvR; maps; lw; lw*; tab-at; tab-func; admits-at; admits-row; HotsLive)
+open import simultaneous.Readings using (instantOf)
+open import simultaneous.TakeCut using (inst-⊕)
+open import simultaneous.TableEnv using (_⊕ˡ_; inst-ˡ; Ren; Tab; Admits; EnvR; maps; lw; lw*; tab-at; tab-func; admits-at; admits-row; HotsLive)
 open import simultaneous.TableCorr using (OkAt; okAt)
 open import simultaneous.TableFlat using (module Flat; module TabRows; lastWith)
 
@@ -119,6 +121,11 @@ module MergeHeld {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* public
+
+  -- The share's reader and the lanes' flatMap begin in one instant.
+  ic₁ : instantOf c₁ ≡ instantOf sp*
+  ic₁ = trans (inst-⊕ c₂ [ ix 1 ]) (trans (inst-⊕ c₃ [ ix 0 ]) (trans (inst-⊕ (p* ⊕ [ ix 0 ]) [ ix 0 ]) (trans (inst-⊕ p* [ ix 0 ])
+          (sym (inst-ˡ p* (ix 1 ∷ last ∷ sub (p* ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ []))))))
 
   private
     -- The source's laws at a cut, and a value's lane's.

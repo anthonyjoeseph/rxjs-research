@@ -474,22 +474,22 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     ConnParts.Bdβ      (conn-parts N) = Rel.Bd Rb
     ConnParts.Bσ       (conn-parts N) = Rel.bounded RS
     ConnParts.Bβ       (conn-parts N) = Rel.bounded Rb
-    ConnParts.σ-out    (conn-parts N) = λ {N} {b} {g} → ct-src-out {N} {b} {g}
-    ConnParts.σ-held   (conn-parts N) = λ {N} {b} {q} → ct-src-held {N} {b} {q}
-    ConnParts.β-after  (conn-parts N) = λ {N} {c} → ct-body-after {N} {c}
-    ConnParts.gap-sb   (conn-parts N) = λ {N} {b} {g} {y} {e} → ct-gap-sb {N} {b} {g} {y} {e}
-    ConnParts.gap-bs   (conn-parts N) = λ {N} {b} {g} {k} {e} → ct-gap-bs {N} {b} {g} {k} {e}
+    ConnParts.σ-out    (conn-parts _) {N} {b} {g} = ct-src-out {N} {b} {g}
+    ConnParts.σ-held   (conn-parts _) {N} {b} {q} = ct-src-held {N} {b} {q}
+    ConnParts.β-after  (conn-parts _) {N} {c} = ct-body-after {N} {c}
+    ConnParts.gap-sb   (conn-parts _) {N} {b} {g} {y} {e} = ct-gap-sb {N} {b} {g} {y} {e}
+    ConnParts.gap-bs   (conn-parts _) {N} {b} {g} {k} {e} = ct-gap-bs {N} {b} {g} {k} {e}
     ConnParts.σ*       (conn-parts N) = σc*
     ConnParts.β*       (conn-parts N) = βc*
     ConnParts.Bdσ*     (conn-parts N) = ct-ann-bd*
     ConnParts.Bdβ*     (conn-parts N) = Rel.Bd* Rb
     ConnParts.Bσ*      (conn-parts N) = ct-ann-bounded*
     ConnParts.Bβ*      (conn-parts N) = Rel.bounded* Rb
-    ConnParts.σ-out*   (conn-parts N) = λ {N} {b} {g} → ct-ann-out* {N} {b} {g}
-    ConnParts.σ-held*  (conn-parts N) = λ {N} {b} {q} → ct-ann-held* {N} {b} {q}
-    ConnParts.β-after* (conn-parts N) = λ {N} {c} → ct-body-after* {N} {c}
-    ConnParts.gap-sb*  (conn-parts N) = λ {N} {b} {g} {y} {e} → ct-gap-sb* {N} {b} {g} {y} {e}
-    ConnParts.gap-bs*  (conn-parts N) = λ {N} {b} {g} {k} {e} → ct-gap-bs* {N} {b} {g} {k} {e}
+    ConnParts.σ-out*   (conn-parts _) {N} {b} {g} = ct-ann-out* {N} {b} {g}
+    ConnParts.σ-held*  (conn-parts _) {N} {b} {q} = ct-ann-held* {N} {b} {q}
+    ConnParts.β-after* (conn-parts _) {N} {c} = ct-body-after* {N} {c}
+    ConnParts.gap-sb*  (conn-parts _) {N} {b} {g} {y} {e} = ct-gap-sb* {N} {b} {g} {y} {e}
+    ConnParts.gap-bs*  (conn-parts _) {N} {b} {g} {k} {e} = ct-gap-bs* {N} {b} {g} {k} {e}
     ConnParts.Env      (conn-parts N) = λ _ → ⊥
     ConnParts.EnvPut   (conn-parts N) = λ _ _ → ⊥
     ConnParts.φσ       (conn-parts N) = φσ N
@@ -900,19 +900,19 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
 
     -- What the parts owe the pair, at a cut.
     ct-owes : ∀ N ⦃ _ : OkAt Sp N ⦄ → PairOwes (conn-parts N)
-    PairOwes.φc-body    (ct-owes N) = λ {k} {e} → ct-φc-body {N} {k} {e}
-    PairOwes.φc-echo    (ct-owes N) = λ {k} {e} → ct-φc-echo {N} {k} {e}
+    PairOwes.φc-body    (ct-owes N) {k} {e} = ct-φc-body {N} {k} {e}
+    PairOwes.φc-echo    (ct-owes N) {k} {e} = ct-φc-echo {N} {k} {e}
     PairOwes.φc-env     (ct-owes N) = λ ()
-    PairOwes.late-body  (ct-owes N) = λ {k} {e} → ct-late-body {N} {k} {e}
-    PairOwes.late-echo  (ct-owes N) = λ {k} {e} → ct-late-echo {N} {k} {e}
-    PairOwes.put-split  (ct-owes N) = λ {k} {e} {l} → ct-put-split {N} {k} {e} {l}
-    PairOwes.img-off    (ct-owes N) = λ {k} {z*} → ct-img-off {N} {k} {z*}
-    PairOwes.img-after  (ct-owes N) = λ {k} → ct-img-after {N} {k}
-    PairOwes.put-off    (ct-owes N) = λ {k} {e} {l} {z*} → ct-put-off {N} {k} {e} {l} {z*}
-    PairOwes.body-src   (ct-owes N) = λ {z} {z*} → ct-body-src {N} {z} {z*}
-    PairOwes.end→       (ct-owes N) = λ {c} → ct-end→ {N} {c}
-    PairOwes.end←       (ct-owes N) = λ {c*} → ct-end← {N} {c*}
-    PairOwes.rows-after (ct-owes N) = λ {k} {e} → ct-rows-after {N} {k} {e}
+    PairOwes.late-body  (ct-owes N) {k} {e} = ct-late-body {N} {k} {e}
+    PairOwes.late-echo  (ct-owes N) {k} {e} = ct-late-echo {N} {k} {e}
+    PairOwes.put-split  (ct-owes N) {k} {e} {l} = ct-put-split {N} {k} {e} {l}
+    PairOwes.img-off    (ct-owes N) {k} {z*} = ct-img-off {N} {k} {z*}
+    PairOwes.img-after  (ct-owes N) {k} = ct-img-after {N} {k}
+    PairOwes.put-off    (ct-owes N) {k} {e} {l} {z*} = ct-put-off {N} {k} {e} {l} {z*}
+    PairOwes.body-src   (ct-owes N) {z} {z*} = ct-body-src {N} {z} {z*}
+    PairOwes.end→       (ct-owes N) {c} = ct-end→ {N} {c}
+    PairOwes.end←       (ct-owes N) {c*} = ct-end← {N} {c*}
+    PairOwes.rows-after (ct-owes N) {k} {e} = ct-rows-after {N} {k} {e}
     PairOwes.env-p      (ct-owes N) = λ ()
 
     ct-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P N)) (Late′ N)) (φ′ N) (OwnPut (TR (P N)) (Put′ N)) (ct-bd N) (ct-bd* N)

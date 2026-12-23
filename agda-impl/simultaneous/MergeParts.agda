@@ -99,108 +99,107 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
   --   fails for a queued lane against the one it waited on, whose end
   --   lies under its subscription; keeping all but the lane's seat fails
   --   along a chain of two or more, the seat only the nearest such end.
-  module SeatOrdOf {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
-    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
+  module SeatOrdOf {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
+                   (open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok))
+                   (Sg : Seating) (J : Seated.Joiner Sg) where
+    open Seating Sg public
+    open Seated Sg public using (RS; RS*; HandAt; module Joins)
+    open Joins J public
 
-    module _ (Sg : Seating) (J : Seated.Joiner Sg) where
-      open Seating Sg public
-      open Seated Sg public using (RS; RS*; HandAt; module Joins)
-      open Joins J public
+    -- A value's lane.
+    RC : ∀ N {q a} → oM N q (out a) → LaneRec N
+    RC = RC′
 
-      -- A value's lane.
-      RC : ∀ N {q a} → oM N q (out a) → LaneRec N
-      RC = RC′
+    rc-ok : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → OkAt (LaneRec.Sl (RC N xo)) N
+    rc-ok N xo = LaneRec.ok (RC′ N xo)
 
-      rc-ok : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → OkAt (LaneRec.Sl (RC N xo)) N
-      rc-ok N xo = LaneRec.ok (RC′ N xo)
+    -- A pair fair to a value's lane.
+    SFair : ∀ N {q a} → oM N q (out a) → Bool → Pos → Pos → Set₁
+    SFair N xo = Fair (maps env) ρ N (RS N xo) (laneX (RS* N xo))
 
-      -- A pair fair to a value's lane.
-      SFair : ∀ N {q a} → oM N q (out a) → Bool → Pos → Pos → Set₁
-      SFair N xo = Fair (maps env) ρ N (RS N xo) (laneX (RS* N xo))
+    -- A lane's rows and puts fair to a pair, those kept, as its own record
+    -- holds them.
+    LParts : ∀ N {q a} → oM N q (out a) → Pos → Pos → (Pos → Set) → Set₁
+    LParts N xo w w* K = Parts (maps env) ρ (Out.rel (LaneRec.lane (RC N xo))) N w w* K
 
-      -- A lane's rows and puts fair to a pair, those kept, as its own record
-      -- holds them.
-      LParts : ∀ N {q a} → oM N q (out a) → Pos → Pos → (Pos → Set) → Set₁
-      LParts N xo w w* K = Parts (maps env) ρ (Out.rel (LaneRec.lane (RC N xo))) N w w* K
+    -- The source's rows and its puts on skips fair to a pair, those
+    -- kept: a lane's order reads no put on a value.
+    SrcParts : ℕ → Pos → Pos → (Pos → Set) → Set₁
+    SrcParts N w w* K =
+        (∀ {k e} zs zs* → oM N k e → Unpinned e → ¬ RO.Late N k → K k → Fair (maps env) ρ N w w* true (k ⊕ˡ zs) (RO.φ N k ⊕ˡ zs*))
+      × (∀ {k l} zs zs* → oM N k skip → RO.Put N k l → K k → Fair (maps env) ρ N w w* false (k ⊕ˡ zs) (l ⊕ˡ zs*))
 
-      -- The source's rows and its puts on skips fair to a pair, those
-      -- kept: a lane's order reads no put on a value.
-      SrcParts : ℕ → Pos → Pos → (Pos → Set) → Set₁
-      SrcParts N w w* K =
-          (∀ {k e} zs zs* → oM N k e → Unpinned e → ¬ RO.Late N k → K k → Fair (maps env) ρ N w w* true (k ⊕ˡ zs) (RO.φ N k ⊕ˡ zs*))
-        × (∀ {k l} zs zs* → oM N k skip → RO.Put N k l → K k → Fair (maps env) ρ N w w* false (k ⊕ˡ zs) (l ⊕ˡ zs*))
+    src-parts : ∀ {N w w* K} → Parts (maps env) ρ (Out.rel Os) N w w* K → SrcParts N w w* K
+    src-parts P = proj₁ P , (λ zs zs* x → proj₂ P zs zs* x)
 
-      src-parts : ∀ {N w w* K} → Parts (maps env) ρ (Out.rel Os) N w w* K → SrcParts N w w* K
-      src-parts P = proj₁ P , (λ zs zs* x → proj₂ P zs zs* x)
+    -- A lane's rows kept against another lane's subscription: all but an
+    -- end it hands off that the subscription lies under.
+    LKeep : ∀ N {q a q′ a′} → oM N q (out a) → oM N q′ (out a′) → Pos → Set
+    LKeep N xo xo′ k = ¬ (k ⊑ RS N xo × TR (LaneRec.tab (RC N xo′)) k end × Hand N k)
 
-      -- A lane's rows kept against another lane's subscription: all but an
-      -- end it hands off that the subscription lies under.
-      LKeep : ∀ N {q a q′ a′} → oM N q (out a) → oM N q′ (out a′) → Pos → Set
-      LKeep N xo xo′ k = ¬ (k ⊑ RS N xo × TR (LaneRec.tab (RC N xo′)) k end × Hand N k)
+    -- A lane's subscription under another's end it hands off, as its
+    -- image under the end's.
+    Under : ∀ N {q a q′ a′} → oM N q (out a) → oM N q′ (out a′) → Set
+    Under N xo xo′ =
+      Σ Pos λ c → TR (LaneRec.tab (RC N xo′)) c end × Hand N c
+      × (Σ (List Label) λ ls → RS N xo ≡ c ⊕ˡ (ix 1 ∷ ls))
+      × (Σ Label λ l* → Σ (List Label) λ ls* → laneX (RS* N xo) ≡ Rel.φ (Out.rel (LaneRec.lane (RC N xo′))) N c ⊕ˡ (l* ∷ ls*))
 
-      -- A lane's subscription under another's end it hands off, as its
-      -- image under the end's.
-      Under : ∀ N {q a q′ a′} → oM N q (out a) → oM N q′ (out a′) → Set
-      Under N xo xo′ =
-        Σ Pos λ c → TR (LaneRec.tab (RC N xo′)) c end × Hand N c
-        × (Σ (List Label) λ ls → RS N xo ≡ c ⊕ˡ (ix 1 ∷ ls))
-        × (Σ Label λ l* → Σ (List Label) λ ls* → laneX (RS* N xo) ≡ Rel.φ (Out.rel (LaneRec.lane (RC N xo′))) N c ⊕ˡ (l* ∷ ls*))
+    -- A lane's rows fair to a subscription under its end, but the end.
+    under-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → Under N xo xo′
+               → LParts N xo′ (RS N xo) (laneX (RS* N xo)) (LKeep N xo xo′)
+    under-fair N xo xo′ (c , tc , hc , (ls , eq) , (l* , ls* , eq*)) =
+      subst₂ (λ w w* → LParts N xo′ w w* (LKeep N xo xo′)) (sym eq) (sym eq*)
+        ( (λ zs zs* x u nl nk → proj₁ FL zs zs* x u nl (nc nk))
+        , (λ zs zs* x pu nk → proj₂ FL zs zs* x pu (nc nk)) )
+      where
+        R′ = Out.rel (LaneRec.lane (RC N xo′))
+        FL = RestAt.fair-below (Out.rest (LaneRec.lane (RC N xo′))) N ⦃ rc-ok N xo′ ⦄ {l = ix 1} {ls = ls} {l* = l*} {ls* = ls*}
+               tc tt (nl-ev (Rel.corr R′ N ⦃ rc-ok N xo′ ⦄) tc (λ ()))
+        nc : ∀ {k} → LKeep N xo xo′ k → ¬ k ≡ c
+        nc nk refl = nk (subst (c ⊑_) (sym eq) (⊑-⊕ˡ c (ix 1 ∷ ls)) , tc , hc)
 
-      -- A lane's rows fair to a subscription under its end, but the end.
-      under-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → Under N xo xo′
-                 → LParts N xo′ (RS N xo) (laneX (RS* N xo)) (LKeep N xo xo′)
-      under-fair N xo xo′ (c , tc , hc , (ls , eq) , (l* , ls* , eq*)) =
-        subst₂ (λ w w* → LParts N xo′ w w* (LKeep N xo xo′)) (sym eq) (sym eq*)
-          ( (λ zs zs* x u nl nk → proj₁ FL zs zs* x u nl (nc nk))
-          , (λ zs zs* x pu nk → proj₂ FL zs zs* x pu (nc nk)) )
-        where
-          R′ = Out.rel (LaneRec.lane (RC N xo′))
-          FL = RestAt.fair-below (Out.rest (LaneRec.lane (RC N xo′))) N ⦃ rc-ok N xo′ ⦄ {l = ix 1} {ls = ls} {l* = l*} {ls* = ls*}
-                 tc tt (nl-ev (Rel.corr R′ N ⦃ rc-ok N xo′ ⦄) tc (λ ()))
-          nc : ∀ {k} → LKeep N xo xo′ k → ¬ k ≡ c
-          nc nk refl = nk (subst (c ⊑_) (sym eq) (⊑-⊕ˡ c (ix 1 ∷ ls)) , tc , hc)
+    -- A lane's put, the lane's own read one label down, its landing a
+    -- row of the elaborated lane.
+    lput-xr : ∀ {N} {R : LaneRec N} {k l} → lPut R k l
+            → Σ Pos λ l′ → Rel.Put (Out.rel (LaneRec.lane R)) N k l′ × Σ _ (TR (LaneRec.tab* R) l′) × Σ Label λ x → l ≡ l′ ⊕ [ x ]
+    lput-xr ((l′ , pu , _ , inj₁ e , e* , r , _) , _) = l′ , pu , (e* , r) , _ , e
+    lput-xr ((l′ , pu , _ , inj₂ e , e* , r , _) , _) = l′ , pu , (e* , r) , _ , e
 
-      -- A lane's put, the lane's own read one label down, its landing a
-      -- row of the elaborated lane.
-      lput-xr : ∀ {N} {R : LaneRec N} {k l} → lPut R k l
-              → Σ Pos λ l′ → Rel.Put (Out.rel (LaneRec.lane R)) N k l′ × Σ _ (TR (LaneRec.tab* R) l′) × Σ Label λ x → l ≡ l′ ⊕ [ x ]
-      lput-xr ((l′ , pu , _ , inj₁ e , e* , r , _) , _) = l′ , pu , (e* , r) , _ , e
-      lput-xr ((l′ , pu , _ , inj₂ e , e* , r , _) , _) = l′ , pu , (e* , r) , _ , e
+    lput-x : ∀ {N} {R : LaneRec N} {k l} → lPut R k l → Σ Pos λ l′ → Rel.Put (Out.rel (LaneRec.lane R)) N k l′ × Σ Label λ x → l ≡ l′ ⊕ [ x ]
+    lput-x {N} {R} {k} {l} pl = proj₁ w , proj₁ (proj₂ w) , proj₂ (proj₂ (proj₂ w))
+      where w = lput-xr {N} {R} {k} {l} pl
 
-      lput-x : ∀ {N} {R : LaneRec N} {k l} → lPut R k l → Σ Pos λ l′ → Rel.Put (Out.rel (LaneRec.lane R)) N k l′ × Σ Label λ x → l ≡ l′ ⊕ [ x ]
-      lput-x {N} {R} {k} {l} pl = proj₁ w , proj₁ (proj₂ w) , proj₂ (proj₂ (proj₂ w))
-        where w = lput-xr {N} {R} {k} {l} pl
+    -- `each` subscribes before the source's elaborated subscription, and
+    -- every image lies under a source row's image.
+    c₁-sp* : c₁ ≺ sp*
+    c₁-sp* = ord-ext (ix 0 ∷ ix 0 ∷ ix 1 ∷ []) (last ∷ sub (p* ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ [])
+                     (sib-row p* ix01) (ticks p* 0)
 
-      -- `each` subscribes before the source's elaborated subscription, and
-      -- every image lies under a source row's image.
-      c₁-sp* : c₁ ≺ sp*
-      c₁-sp* = ord-ext (ix 0 ∷ ix 0 ∷ ix 1 ∷ []) (last ∷ sub (p* ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ [])
-                       (sib-row p* ix01) (ticks p* 0)
+    src-after : ∀ N ⦃ _ : OkAt Sp N ⦄ {b e₀} → oM N b e₀ → Unpinned e₀ → ¬ RO.Late N b → ∀ zs → c₁ ≺ (RO.φ N b ⊕ˡ zs)
+    src-after N {b} x u nl zs =
+      ≺-≼-≺ {c₁} {RO.φ N b} {RO.φ N b ⊕ˡ zs} (≺-≼-≺ {c₁} {sp*} {RO.φ N b} c₁-sp* (RO.after-φ x u nl)) (⊑-≼ (⊑-⊕ˡ (RO.φ N b) zs))
 
-      src-after : ∀ N ⦃ _ : OkAt Sp N ⦄ {b e₀} → oM N b e₀ → Unpinned e₀ → ¬ RO.Late N b → ∀ zs → c₁ ≺ (RO.φ N b ⊕ˡ zs)
-      src-after N {b} x u nl zs =
-        ≺-≼-≺ {c₁} {RO.φ N b} {RO.φ N b ⊕ˡ zs} (≺-≼-≺ {c₁} {sp*} {RO.φ N b} c₁-sp* (RO.after-φ x u nl)) (⊑-≼ (⊑-⊕ˡ (RO.φ N b) zs))
-
-      record SeatOrd : Set₁ where
-        field
-          src-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → SrcParts N (RS N xo) (laneX (RS* N xo)) (λ k → ¬ k ⊑ RS N xo)
-          root-out : ∀ N {q a b e} (xo : oM N q (out a)) → oM N b e → b ⊑ RS N xo → Σ A λ a′ → e ≡ out a′
-          mark-twin : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b a′ k e} (xo : oM N q (out a)) → oM N b (out a′) → b ⊑ RS N xo
-                    → RT N xo k e → RS N xo ≺ k → Unpinned e → ¬ RL (RC N xo) k
-                    → Twin (b ⊕ [ ix 0 ]) (φ′ N (b ⊕ [ ix 0 ])) k (φ′ N k)
-          mark-sub : ∀ N {q a b a′} (xo : oM N q (out a)) → oM N b (out a′) → b ⊑ RS N xo → (b ⊕ [ ix 0 ]) ≺ RS N xo
-          lanes-hang : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → ¬ q′ ≡ q
-                     → LParts N xo′ (RS N xo) (laneX (RS* N xo)) (LKeep N xo xo′) ⊎ Under N xo′ xo
-          sub-after : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → p ≺ RS N xo × c₁ ≺ laneX (RS* N xo)
-          sub-inst : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → (instantOf (RS N xo) ≡ instantOf p ⇔ instantOf (laneX (RS* N xo)) ≡ instantOf c₁)
-          hand-twin : ∀ N ⦃ _ : OkAt Sp N ⦄ {k k′ e′} → HandAt N k → TR (Pd op N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → ¬ k′ ≡ k
-                    → Twin k (φ′ N k) k′ (φ′ N k′)
-          pin-past : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k r l p′ q₀ a₀ k₀ b} (xo : oM N q (out a)) → RT N xo k (pin r) → RS N xo ≺ k → lPut (RC N xo) k l
-                   → RT* N xo l (pin p′) → (∀ {u u*} → SFair N xo true u u* → u* ≺ p′ → u ≺ r)
-                   → (xo₀ : oM N q₀ (out a₀)) → ¬ q₀ ≡ q → RT N xo₀ k₀ (out b) → RS N xo₀ ≺ k₀ → φ′ N k₀ ≺ p′ → k₀ ≺ r
-          hand-lane-twin : ∀ N ⦃ _ : OkAt Sp N ⦄ {k q a c e} → HandAt N k → (xo : oM N q (out a)) → RT N xo c e → RS N xo ≺ c → Unpinned e
-                         → ¬ RL (RC N xo) c → ¬ c ≡ k → Twin k (φ′ N k) c (φ′ N c)
-          seat-img : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → instantOf (φ′ N (LaneRec.seat (RC N xo) ⊕ [ ix 0 ])) ≡ instantOf (RS* N xo)
+    record SeatOrd : Set₁ where
+      field
+        src-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → SrcParts N (RS N xo) (laneX (RS* N xo)) (λ k → ¬ k ⊑ RS N xo)
+        root-out : ∀ N {q a b e} (xo : oM N q (out a)) → oM N b e → b ⊑ RS N xo → Σ A λ a′ → e ≡ out a′
+        mark-twin : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b a′ k e} (xo : oM N q (out a)) → oM N b (out a′) → b ⊑ RS N xo
+                  → RT N xo k e → RS N xo ≺ k → Unpinned e → ¬ RL (RC N xo) k
+                  → Twin (b ⊕ [ ix 0 ]) (φ′ N (b ⊕ [ ix 0 ])) k (φ′ N k)
+        mark-sub : ∀ N {q a b a′} (xo : oM N q (out a)) → oM N b (out a′) → b ⊑ RS N xo → (b ⊕ [ ix 0 ]) ≺ RS N xo
+        lanes-hang : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → ¬ q′ ≡ q
+                   → LParts N xo′ (RS N xo) (laneX (RS* N xo)) (LKeep N xo xo′) ⊎ Under N xo′ xo
+        sub-after : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → p ≺ RS N xo × c₁ ≺ laneX (RS* N xo)
+        sub-inst : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → (instantOf (RS N xo) ≡ instantOf p ⇔ instantOf (laneX (RS* N xo)) ≡ instantOf c₁)
+        hand-twin : ∀ N ⦃ _ : OkAt Sp N ⦄ {k k′ e′} → HandAt N k → TR (Pd op N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → ¬ k′ ≡ k
+                  → Twin k (φ′ N k) k′ (φ′ N k′)
+        pin-past : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k r l p′ q₀ a₀ k₀ b} (xo : oM N q (out a)) → RT N xo k (pin r) → RS N xo ≺ k → lPut (RC N xo) k l
+                 → RT* N xo l (pin p′) → (∀ {u u*} → SFair N xo true u u* → u* ≺ p′ → u ≺ r)
+                 → (xo₀ : oM N q₀ (out a₀)) → ¬ q₀ ≡ q → RT N xo₀ k₀ (out b) → RS N xo₀ ≺ k₀ → φ′ N k₀ ≺ p′ → k₀ ≺ r
+        hand-lane-twin : ∀ N ⦃ _ : OkAt Sp N ⦄ {k q a c e} → HandAt N k → (xo : oM N q (out a)) → RT N xo c e → RS N xo ≺ c → Unpinned e
+                       → ¬ RL (RC N xo) c → ¬ c ≡ k → Twin k (φ′ N k) c (φ′ N c)
+        seat-img : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → instantOf (φ′ N (LaneRec.seat (RC N xo) ⊕ [ ix 0 ])) ≡ instantOf (RS* N xo)
 
   -- A JOINER'S PARTS, ORDERED, given its seating's order.
   module SeatParts {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)

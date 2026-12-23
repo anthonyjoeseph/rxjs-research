@@ -298,6 +298,10 @@ module BeginRead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s;
   -- Where this flatMap's lanes stand.
   Λ : LaneCtx
   LaneCtx.m      Λ = m
+  LaneCtx.Γ      Λ = Γ
+  LaneCtx.Θ      Λ = ⊤ ∷ Δ
+  LaneCtx.A      Λ = A
+  LaneCtx.B      Λ = B
   LaneCtx.Fr     Λ = Fresh eh
   LaneCtx.op     Λ = op
   LaneCtx.f      Λ = f

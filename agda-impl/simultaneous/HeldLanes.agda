@@ -42,7 +42,7 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List.Relation.Unary.Any using (here; there) renaming (map to any-map)
 open import simultaneous.InstEmit using (begin; completed; instEmit; value; mark; over; outerDone; Mark; laneStart; laneDone; stop; outerOpen; outerClose; burstEnd; subscribed)
 open import Data.Product using (_×_; _,_; proj₁; Σ; proj₂)
-open import Data.Unit using (tt)
+open import Data.Unit using (⊤; tt)
 open import simultaneous.TakeCut using (inst-⊕)
 import denotation.Laws.ShowsJoin as SJ
 open import denotation.Laws.Count using (reach-down)
@@ -212,7 +212,7 @@ held-nonempty []      ()
 held-nonempty (_ ∷ _) ()
 
 module CombLanes (Φ : FlatCtx) where
-  open FlatCtx Φ using (m; A; B; ρ; op; f; s; cs; eh; hf; ep; H₁; tp; L₁; ok₂; M; R; c; env₀; g; p₀; p₀₀; real; trig; σ₁; σ₂; σ₃)
+  open FlatCtx Φ using (m; Γ; Δ; A; B; ρ; op; f; s; cs; eh; hf; ep; H₁; tp; L₁; ok₂; M; R; c; env₀; g; p₀; p₀₀; real; trig; σ₁; σ₂; σ₃)
   open CombSrc Φ
 
   -- THE REAL FLATMAP, READ THROUGH ITS POLICY: its outer is the hot
@@ -669,6 +669,10 @@ module CombLanes (Φ : FlatCtx) where
     -- Where this flatMap's lanes stand.
     Λ : LaneCtx
     LaneCtx.m      Λ = m
+    LaneCtx.Γ      Λ = Γ
+    LaneCtx.Θ      Λ = ⊤ ∷ Δ
+    LaneCtx.A      Λ = A
+    LaneCtx.B      Λ = B
     LaneCtx.Fr     Λ = Fresh eh
     LaneCtx.op     Λ = op
     LaneCtx.f      Λ = f

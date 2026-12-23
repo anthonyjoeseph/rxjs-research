@@ -27,7 +27,7 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
 
 open import Tree using (Obs; FlatOp; mergeᶠ)
-open import denotation.Position using (Pos; root; _≟ᵖ_; _<ᵖ_; ix; sub; last; _⊕_; inside)
+open import denotation.Position using (Pos; root; _≟ᵖ_; _<ᵖ_; ix; sub; _⊕_; inside)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Unpinned; Work; pin; _≼_; _≺_; Ev; out; skip; end; EmissionSet; Ended; At; Superseded; module Joining)
 open import simultaneous.Readings using (instantOf)
@@ -45,8 +45,8 @@ open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev; Same)
 open import simultaneous.TableKit using (TR; m-ss; m-ee; ends) renaming (M to Matches)
 open import simultaneous.Attribution using (Live)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.TableEnv using (LinkedOn; lv-of; Ren; Tab; Admits; EnvR; lw; lw*; Aligned; maps; Out; tab-at; tab-func; _⊕ˡ_;
-  inst-ˡ; pin-ok; Fair)
+open import simultaneous.TableEnv using (LinkedOn; lv-of; Ren; Tab; Admits; EnvR; lw; lw*; Aligned; maps; Out; tab-at; tab-func;
+  pin-ok; Fair)
 open import simultaneous.HorizonTree using (Cut)
 open import simultaneous.TableFlat using (unpin-pin; unpin-pin←; lastWith)
 open import simultaneous.MergeHeld using (if-t)
@@ -177,11 +177,6 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open MergeEach n f s ρ uρ ρι ρ* uρ* env p p* ad ad* public
-
-  -- The share's reader and the lanes' flatMap begin in one instant.
-  ic₁ : instantOf c₁ ≡ instantOf sp*
-  ic₁ = trans (inst-⊕ c₂ [ ix 1 ]) (trans (inst-⊕ c₃ [ ix 0 ]) (trans (inst-⊕ (p* ⊕ [ ix 0 ]) [ ix 0 ]) (trans (inst-⊕ p* [ ix 0 ])
-          (sym (inst-ˡ p* (ix 1 ∷ last ∷ sub (p* ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ []))))))
 
   module Joiners {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     open Each Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) public
@@ -836,10 +831,10 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     Joiner.Off       mergeJ = λ _ _ _ → ⊥
     Joiner.Runs*     mergeJ = λ _ _ → ⊤
     Joiner.Off*      mergeJ = λ _ _ _ → ⊥
-    Joiner.tr→       mergeJ = λ {N} x → merge-tr→ n f s uρ p {N} x
-    Joiner.tr←       mergeJ = λ {N} j → merge-tr← n f s uρ p {N} j
-    Joiner.tr*→      mergeJ = λ {N} y → merge-tr→ n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} uρ*c c₁ {N} y
-    Joiner.tr*←      mergeJ = λ {N} j → merge-tr← n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} uρ*c c₁ {N} j
+    Joiner.tr→       mergeJ {N} x = merge-tr→ n f s uρ p {N} x
+    Joiner.tr←       mergeJ {N} j = merge-tr← n f s uρ p {N} j
+    Joiner.tr*→      mergeJ {N} y = merge-tr→ n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} uρ*c c₁ {N} y
+    Joiner.tr*←      mergeJ {N} j = merge-tr← n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} uρ*c c₁ {N} j
     Joiner.done?     mergeJ = λ N c → done-dec (λ _ → ⊤) (λ _ → ⊥) (λ _ → yes tt) (λ _ → no (λ ())) (listC (3 + N) n s (ρ N) p) (λ a q → listC (3 + N) n (f a) (ρ N) q) c
     Joiner.done*?    mergeJ = λ N c → done-dec (λ _ → ⊤) (λ _ → ⊥) (λ _ → yes tt) (λ _ → no (λ ())) (listC (3 + N) n eachS (ρ*c N) c₁) (λ a q → listC (3 + N) n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) (ρ*c N) q) c
     Joiner.runs→     mergeJ = λ _ _ _ → tt
