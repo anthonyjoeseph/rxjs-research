@@ -11,6 +11,8 @@ make time-check           the profile in TIME_LOG within budget, then time-lets 
 make time-lets            no pattern `let` in a runtime module                    ← in the cheap block
 make time-selftest        the checker still fires, both ways                       ← in the cheap block
 make clock-selftest       the module limit still stops a run and names the module     ← in the cheap block
+make find-slow F=<file>   which definition a slow module spends its time on       ← run by the module limit
+make find-slow-selftest   the search names the definition, and blames none where time is spread   ← in the cheap block
 make conv-report          comparisons settled by unfolding, per module             ← printed by the gate, never fails it
 ```
 
@@ -52,8 +54,20 @@ each module's own time, its imports' left out (`module-clock  94.1s  M`), and
 **stops the run at a module over `MODULE_LIMIT_S`**, naming it. A module never
 legitimately needs longer; do not wait on one and do not raise the limit to pass.
 
-To find the line, check prefixes of the file: cut before a definition at the
-module's own level, and halve. The usual causes, with their repairs, are in
+It then finds the declaration (`scripts/find-slow.py`): Agda never says which one it
+is checking, so the script checks prefixes of the module in a scratch copy of the
+tree, halving between one that is fast and one that is not. A prefix is slow once it
+runs 30 s past the fast one below it; the answer is a declaration that costs 10 s or
+more, printed `find-slow: SLOW  <file>:<line>: <name>`. Where no one declaration
+does, it says the time is spread. It gives up after 15 minutes, naming the lines it
+had narrowed to. `make find-slow F=<file under agda-impl>` runs it on a module that
+is slow and still under the limit; it is an Agda build, so not beside another.
+It must pass the Makefile's own `-W error`: under any other warning mode no saved
+interface is valid, and the scratch copy rechecks every import
+([agda-build.md](agda-build.md)). On a slow module from history it named the
+definition in ten tries and seven minutes.
+
+The usual causes, with their repairs, are in
 `docs/agda-traps.md`, "Cost": a tower copied, a member called with its module's
 arguments under a stated type, a Σ-type compared by contents, a `with` under a
 long telescope.

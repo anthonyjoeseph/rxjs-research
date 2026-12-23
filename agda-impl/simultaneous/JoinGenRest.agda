@@ -94,7 +94,7 @@ module JoinGenRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
     open MergeParts.SeatParts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO using (lput-xr; lput-x; SFair; LParts; RootMark; lZs; lφ-ˡ; lp-row; lp-put; kept-row; kept-put;
       srcZs; srcAt-ˡ; SrcPut; src-put; outer-put; hand-put; part-put; PutSplit; lput-end; Base; base; Kind; obase; base-one; not-base; val-img; outer-fair; twin-x; lanes-fair)
     open JoinGen.GenBase n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO using (module Pairs)
-    open Pairs Hd using (LX; module PairBy)
+    open Pairs Hd using (mkOX; LX; mkLX; module PairBy)
     module SO = MergeParts.SeatOrdOf.SeatOrd SO
 
     Ψ : Maps Γ
@@ -973,11 +973,11 @@ module JoinGenRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       -- A lane queued under another's end: the other's pairs fair under
       -- the end, so to the queued lane's subscription.
       under-bd : UnderBd
-      under-bd N {z = z} {z*} xo xo′ U@(c , tc , _ , (ls , eq) , (l* , ls* , eq*)) lx@(_ , _ , _ , bf , _) nz =
+      under-bd N {z = z} {z*} xo xo′ U@(c , tc , _ , (ls , eq) , (l* , ls* , eq*)) (mkLX _ _ _ bf _ qu) nz =
         subst₂ (λ w w* → Fair Ψ ρ N w w* true z z*) (sym eq) (sym eq*)
           (bf {c} {end} {ix 1} {ls} {l*} {ls*} tc tt (nl-ev (Rel.corr (Out.rel (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄) tc (λ ()))
             (λ zc → nz (subst (z ⊑_) (sym eq) (⊑-trans zc (⊑-⊕ˡ c (ix 1 ∷ ls)))))
-            (subst (λ w → LaneFree ρ N w z) eq (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ lx)))) xo′ U) nz)))
+            (subst (λ w → LaneFree ρ N w z) eq (proj₂ (qu xo′ U) nz)))
 
       lane-sub : ∀ N ⦃ _ : OkAt Sp N ⦄ {l ls l* ls* q a y e} (xo : oM N q (out a)) → RT N xo y e → RS N xo ≺ y → T (shownᵇ e) → ¬ Late′ N y
                → ∀ {b u u*} → SFair N xo b u u* → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) b u u*
@@ -1033,7 +1033,7 @@ module JoinGenRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       OXg = Pairs.OX Hd
 
       jx-outer : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → OXg N z z* → JXj N z z*
-      jx-outer N {z} {z*} (of , ec , f₁ , f₂ , f₃) =
+      jx-outer N {z} {z*} (mkOX of ec (f₁ , f₂ , f₃)) =
           ec
         , (λ {y} {e} {l} {ls} {l*} {ls*} x sh nl nz lf → shown-fair N {z} {z*}
                          (λ {c} {l₀} {ls₀} {h} {t} x₀ nl′ nz′ lf′ → f₁ {c} {end} {l₀} {ls₀} {h} {t} x₀ tt (λ lt → nl′ (src-late← x₀ lt)) nz′ lf′)
@@ -1045,7 +1045,7 @@ module JoinGenRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
         , (λ F lf → f₃ (fair-src N F) lf)
 
       jx-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a z z*} (xo : oM N q (out a)) → LX N xo z z* → JXj N z z*
-      jx-lane N {q} {a} {z} {z*} xo lx@(lo , _ , ec , own , sf , qu) =
+      jx-lane N {q} {a} {z} {z*} xo lx@(mkLX lo _ ec own sf qu) =
           ec
         , (λ {y} {e} {l} {ls} {l*} {ls*} x sh nl nz lf → shown-fair N {z} {z*}
                          (λ {c} {l₀} {ls₀} {h} {t} x₀ nl′ _ lf′ → en {c} {l₀} {ls₀} {h} {t} x₀ nl′ lf′)

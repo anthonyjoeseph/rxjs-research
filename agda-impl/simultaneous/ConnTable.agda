@@ -510,8 +510,12 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
 
     -- What the source's partners cut alike: the scope, and the source's
     -- rows and the pairs fair to it.
-    SrcX : ℕ → Pos → Pos → Set₁
-    SrcX N z z* = EnvCut (maps env) ρ N z z* × BdFair (maps env) ρ N (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) (σc N) (Rel.φ RS N) (Rel.Late RS N) z z*
+    record SrcX (N : ℕ) (z z* : Pos) : Set₁ where
+      no-eta-equality ; pattern
+      constructor mkSrcX
+      field
+        sx-cut : EnvCut (maps env) ρ N z z*
+        sx-bd  : BdFair (maps env) ρ N (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) (σc N) (Rel.φ RS N) (Rel.Late RS N) z z*
 
     -- WHAT THE PARTS OWE THE PAIR: the source's pair against the annotated
     -- source; one map and the parts' late rows and placements; the gaps; the
@@ -675,9 +679,14 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
 
     -- A body pair: cutting the body's scope alike, fair as the body's pairs
     -- are, and cutting the source's pins alike.
-    BodyX : ℕ → Pos → Pos → Set₁
-    BodyX N z z* = (EnvCut (Ψ′ Rs) ρ′ N z z* × BdFair (Ψ′ Rs) ρ′ N (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ]) (βc N) (Rel.φ Rb N) (Rel.Late Rb N) z z*)
-                 × PB (PinPut N) z z* × PA (PinPut N) z z*
+    record BodyX (N : ℕ) (z z* : Pos) : Set₁ where
+      no-eta-equality ; pattern
+      constructor mkBodyX
+      field
+        bx-cut : EnvCut (Ψ′ Rs) ρ′ N z z*
+        bx-bd  : BdFair (Ψ′ Rs) ρ′ N (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ]) (βc N) (Rel.φ Rb N) (Rel.Late Rb N) z z*
+        bx-pb  : PB (PinPut N) z z*
+        bx-pa  : PA (PinPut N) z z*
 
     postulate
       -- THE BODY'S PARTNERS CUT THE SOURCE'S PINS ALIKE, as they cut its
@@ -752,7 +761,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     -- PARTNERS IN THE SOURCE'S OWN SCOPE TOGETHER: fair to its
     -- subscription's siblings, so under it together.
     ct-src-home : ∀ {N b b*} ⦃ _ : OkAt Sp N ⦄ → SrcX N b b* → CX.Home N b b*
-    ct-src-home {N} (_ , _ , ord , _) =
+    ct-src-home {N} (mkSrcX _ (_ , ord , _)) =
       let t₀ = ord (ct-sib-fair N {0} (λ ())) ; t₂ = ord (ct-sib-fair N {2} (λ ()))
       in home-by p p* t₀ t₂ , home-by p* p (twin-swap t₀) (twin-swap t₂)
 
@@ -794,7 +803,8 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
 
     -- THE SOURCE'S PARTNERS ARE ITS OWN RECORD'S, annotated.
     ct-src-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → CX.SrcCorr N (SrcX N)
-    ct-src-bcorr N = CX.Annotated.src-corr N (SrcX N) (Rel.Bd* RS N) (Rel.φ RS N) (Rel.Put RS N) (RestAt.bcorr-env (Out.rest Rs) N)
+    ct-src-bcorr N = CX.Annotated.src-corr N (SrcX N) (Rel.Bd* RS N) (Rel.φ RS N) (Rel.Put RS N)
+      (Inter.weakenX _ _ _ _ _ (λ (ec , bf) → mkSrcX ec bf) (RestAt.bcorr-env (Out.rest Rs) N))
       (λ {z} {z*} → src-btw {N} {z} {z*}) (λ {z} {z*} → src-pb {N} {z} {z*}) (λ {z} {z*} → src-pa {N} {z} {z*}) (λ {b} {b*} → ct-src-home {N} {b} {b*})
       (λ {b} {g} {b*} {g₀} → ct-ann-to {N} {b} {g} {b*} {g₀}) (λ ab → proj₁ (ann-src ab) , proj₂ (ann-src ab) , ct-ann-tag ab)
 
@@ -876,7 +886,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     ct-put-off y pl = off-mark (put-off-bd y pl)
 
     body-cut : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → BodyX N z z* → CP.SrcCut N z z*
-    body-cut {N} {z} {z*} ((ec , _) , pbp , pap) = src-cut {N} {z} {z*} ec pbp pap
+    body-cut {N} {z} {z*} (mkBodyX ec _ pbp pap) = src-cut {N} {z} {z*} ec pbp pap
 
     ct-body-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → CP.IB.BCorrX N (CP.SrcCut N)
     ct-body-bcorr N = Inter.weakenX _ _ _ _ _ (λ {z} {z*} → body-cut {N} {z} {z*}) (ct-body-pins N)

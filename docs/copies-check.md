@@ -21,6 +21,8 @@ Every finding is a failure, wherever it is and however small the module.
 | `TELESCOPE` | two modules spelling out the same long parameters | one `no-eta-equality` record of them, the modules taking it alone |
 | `FOREIGN` | a parameter typed `M.R args` in a module that does `open M args`, then `open R x` | open `M` first, take the parameter after it, `module _ (x : R) where` |
 | `RECORD` | `open M … X public` where `X = record { … }` | define `X` by copatterns, its record type `no-eta-equality` |
+| `PRODUCT` | a module copied more than once defines a product `X a b = P × Q` in `Set₁` or above and passes `X` on short of its arguments | a `no-eta-equality ; pattern` record with a constructor |
+| `TUPLE` | a `where` name bound to a tuple of three parts or more, with no signature | sign it, or write the tuple where it is used |
 
 A `record` value unfolds: once the module around it is copied, the copy's types name
 the copy's `X` and the original's name `X`, and comparing the two compares their
@@ -31,6 +33,17 @@ name and it takes no time (`docs/agda-traps.md`).
 `M`'s record and which is opened by the copy's has every field's type compared between
 the two, each unfolding the whole of `M`. One such line ran past every limit; with the
 parameter taken after the `open` it cost nothing measurable.
+
+Two copies of a product passed as an argument are compared by contents, where two
+copies of a record are compared by name. An unsigned tuple guesses the family of each
+Σ in it, then compares the guess with what its user wanted. Each took a module past
+every limit (`docs/agda-traps.md`, "Cost").
+
+Three more causes in "Cost" have no check, because the source does not tell the slow
+ones apart: a `with` under a long telescope (hundreds are fast), a member called with
+its module's arguments under a stated type, and a run of `where` names projecting one
+tuple. The module limit catches those, and names the declaration
+([time-check.md](time-check.md)).
 
 The weight is an estimate read off the source: signatures at the module's own
 level, in its submodules, and in every application a copy carries on, which is one

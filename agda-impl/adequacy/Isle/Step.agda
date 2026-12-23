@@ -201,13 +201,13 @@ body-ig : ∀ {R Γ X B} (c : Ctx R Γ B) {cl sl sa p as ow cx ea sr sc} {o : St
         → G (plug c (connS (cs cl sl sa (just p) as ow cx ea sr sc) o b))
         → Lo (plug c (connS (cs cl sl sa nothing (just (p ⊕ [ ix 1 ])) ow cx ea sr sc) o b)) (after (p ⊕ [ ix 1 ]))
         → Ig ⟨ inSrc (cs cl sl sa nothing (just (p ⊕ [ ix 1 ])) ow cx ea sr sc) b c , o , subscribing , p ⊕ [ ix 1 ] ⟩
-body-ig c {p = p} {o = o} {b} lo ca g fl = (nb , ca) , gd-swap c ca g gx sw
+body-ig c {p = p} {o = o} {b} lo ca g fl = (nb , ca) , gd-swap c ca g
+    (inj₂ (inj₂ (_ , refl)) , (λ {_} a → (λ {_} ki → proj₁ (up a) ki) , λ ()) , proj₁ (proj₂ (proj₂ gh)) , proj₂ (proj₂ (proj₂ gh))) sw
   where
     gh = g-hole c g
     up = proj₁ (proj₂ gh)
     nb : NoAttB b
     nb a = at-after-≮ (p ⊕ [ ix 1 ]) _ (proj₂ (up a) refl) (lo (plug-in c (k-kid (k-body (att-key a)))))
-    gx = inj₂ (inj₂ (_ , refl)) , (λ {_} a → (λ {_} ki → proj₁ (up a) ki) , λ ()) , proj₁ (proj₂ (proj₂ gh)) , proj₂ (proj₂ (proj₂ gh))
     sw : Swap c _ _
     sw (a-here refl) = inj₂ fl
     sw (a-src a)     = inj₁ (a-src a)

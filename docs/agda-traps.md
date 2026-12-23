@@ -408,6 +408,7 @@ lane-at {q} {k = k} xo xo′ refl y′ ly′ = subst (λ v → Σ (LM v …) λ 
 
 A big Σ-type two copies of a module name is compared by CONTENTS once the copies' heads
 differ; as a record it is compared by name, and one line went from never finishing to 0.4 s.
+`make copies-check` fires on it (`PRODUCT`).
 ```agda
 OX : ℕ → Pos → Pos → Set₁ ; OX N z z* = OFair N z z* × EnvCut … × BdFair …
 ```
@@ -452,7 +453,7 @@ Measured: ConcatPair, heap exhausted at 12 GB → 4 GB and 81 s, no proof change
 where o : Own (TR (LaneRec.tab R)) (Rel.Late RL N) k ; o = e , y , un , nl
 ```
 The signature checks each component against the consumer's spelling; nothing is re-guessed.
-Measured: past 12 GB → the whole module in 47 s.
+Measured: past 12 GB → the whole module in 47 s. `make copies-check` fires on it (`TUPLE`).
 
 ### Re-spelling a renaming argument
 
