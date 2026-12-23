@@ -45,6 +45,10 @@ Every `*-selftest` proves its checker still fires; they are not findings, they a
 | `comments-check` | a date, a historical marker or a LINE NUMBER in `agda-impl`; evidence not last and in order; a DOUBLED marker (`-- -- RECOVERY:`); a `REFUTED`/`RECOVERY` that doesn't resolve. `DEAD ROUTE` is unvalidated — it names nothing | [docs/comments-check.md](docs/comments-check.md) |
 | `agda` | anything that does not typecheck from Main — **a warning is a failure** (`-W error`, exit 42) | [docs/agda-build.md](docs/agda-build.md) |
 | `time-check` | a definition over the per-definition time budget in what the run rechecks; a pattern `let` in a runtime module | [docs/time-check.md](docs/time-check.md) |
+| `spelled-check` | a statement spelling out a concrete program outside the ratchet | [docs/spelled-check.md](docs/spelled-check.md) |
+| `copies-check` | a module application that copies a tower, a repeated long telescope, a record opened through a copy | [docs/copies-check.md](docs/copies-check.md) |
+| module limit | a module over `MODULE_LIMIT_S`: the build stops and names it. Never raise it to pass | [docs/time-check.md](docs/time-check.md) |
+| `conv-report` | nothing: it reports comparisons settled by unfolding | [docs/time-check.md](docs/time-check.md) |
 
 Also: `make imports-fix`, `make postulates` (the complete remaining-work ledger, by name), `make find`, `make find-prose`.
 
