@@ -102,21 +102,20 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
                       (listC (3 + N) n eachS (ρ*c N) c₁) (λ a q → listC (3 + N) n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) (ρ*c N) q) c
 
     module PO = MergeParts.PartsOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
-    module MV = MergeCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
 
     -- A value superseded before a row is so in the elaboration before the
-    -- row's image, where every value orders against the row as its image
+    -- row's image, or any row every value orders against as its image
     -- does: the superseding value's image supersedes it there.
-    sw-off→ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c} → (∀ {q′ a′} → B.oM N q′ (out a′) → (q′ ≺ c ⇔ B.val* N q′ ≺ MV.φ′ N c))
-            → B.oM N q (out a) → SOff N q c → SOff* N (B.val* N q) (MV.φ′ N c)
+    sw-off→ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c m} → (∀ {q′ a′} → B.oM N q′ (out a′) → (q′ ≺ c ⇔ B.val* N q′ ≺ m))
+            → B.oM N q (out a) → SOff N q c → SOff* N (B.val* N q) m
     sw-off→ N vo xo (q′ , a′ , x′ , lt , lt′) =
       B.val* N q′ , a′ , B.each-row x′ , Equivalence.to (PO.val≺ N xo x′) lt , Equivalence.to (vo x′) lt′
 
-    sw-off← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c} → (∀ {q′ a′} → B.oM N q′ (out a′) → (q′ ≺ c ⇔ B.val* N q′ ≺ MV.φ′ N c))
-            → B.oM N q (out a) → SOff* N (B.val* N q) (MV.φ′ N c) → SOff N q c
-    sw-off← N {q} {c = c} vo xo (_ , _ , x* , lt , lt′) = sb (B.mg-val← N x*) lt lt′
+    sw-off← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c m} → (∀ {q′ a′} → B.oM N q′ (out a′) → (q′ ≺ c ⇔ B.val* N q′ ≺ m))
+            → B.oM N q (out a) → SOff* N (B.val* N q) m → SOff N q c
+    sw-off← N {q} {c = c} {m} vo xo (_ , _ , x* , lt , lt′) = sb (B.mg-val← N x*) lt lt′
       where
-        sb : ∀ {q*} → (Σ Pos λ q′ → Σ A λ a′ → B.oM N q′ (out a′) × q* ≡ B.val* N q′) → B.val* N q ≺ q* → q* ≺ MV.φ′ N c → SOff N q c
+        sb : ∀ {q*} → (Σ Pos λ q′ → Σ A λ a′ → B.oM N q′ (out a′) × q* ≡ B.val* N q′) → B.val* N q ≺ q* → q* ≺ m → SOff N q c
         sb (q′ , a′ , x′ , refl) lt₁ lt₂ = q′ , a′ , x′ , Equivalence.from (PO.val≺ N xo x′) lt₁ , Equivalence.from (vo x′) lt₂
 
     -- A lane's shown row uncut exactly where its image is: a later value
@@ -234,7 +233,7 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     module HS = JoinHang.Base n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ
 
     -- The switch's end, at its outer's end and at a lane's, the image's.
-    module SD = MergeParts.PartsOrd.DoneBy n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ sw-off→ sw-off←
+    module SD = MergeParts.PartsOrd.DoneBy n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ (λ N {q} {a} {c} vo → sw-off→ N {q} {a} {c} vo) (λ N {q} {a} {c} vo → sw-off← N {q} {a} {c} vo)
 
     -- Two cuts agreeing up to a row supersede a value before it alike.
     module SA = MergeTab.AgreeBy n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ
