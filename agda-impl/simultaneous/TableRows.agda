@@ -22,22 +22,17 @@ open import denotation.Position using (Pos; ix; sub; last; _<ˡ_; _<ᵖ_; _⊕_)
 open import denotation.Events using (<ᵖ-part; ofᴱ)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin; _≺_; _≼_)
 open import denotation.Laws.Modulus using (≺-ext)
-open import denotation.Laws.Worlds using (⊕-assoc; ⊕-identityʳ)
 open import quickcheck.Tabled using (Row; Listed; _⊣_; rows; bind; lanes; mergeRows; proper; properAt; allᵇ; _≼ᵇ_; rejoin;
   rejoinRow; pastRows)
 open import quickcheck.Tabled.Exact.Base using (cm⁺; cm⁻; when⁺; when⁻; if⁻; offT; all⁺; all⁻; T-not; not-T; ends⁻; mapM⁺; fromT; pastRows⁺)
 open import simultaneous.Listing using (walkN)
-open import simultaneous.TableEnv using (_⊕ˡ_)
+open import simultaneous.TableEnv using (_⊕ˡ_; ⊕ˡ-⊕)
 
 ------------------------------------------------------------------------
 -- Positions
 
 toT : ∀ {b} → b ≡ true → T b
 toT refl = tt
-
-⊕ˡ-⊕ : ∀ q ls → q ⊕ˡ ls ≡ q ⊕ ls
-⊕ˡ-⊕ q []       = sym (⊕-identityʳ q)
-⊕ˡ-⊕ q (l ∷ ls) = trans (⊕ˡ-⊕ (q ⊕ [ l ]) ls) (⊕-assoc q [ l ] ls)
 
 -- Two positions parting at one label, ordered by it.
 part-≺ : ∀ p {a b} ys zs → a <ˡ b ≡ true → (p ⊕ˡ (a ∷ ys)) ≺ (p ⊕ˡ (b ∷ zs))

@@ -17,6 +17,6 @@ simultaneous.MergeCorr alias 1
 simultaneous.MergeCorr record 1
 simultaneous.MergeOrd heavy 1
 simultaneous.MergeParts heavy 1
-simultaneous.MergeParts record 1
+simultaneous.MergeSeats heavy 1
 simultaneous.TableCoh alias 2
 simultaneous.TakeCut alias 2

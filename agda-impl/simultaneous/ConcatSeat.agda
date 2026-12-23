@@ -61,8 +61,11 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; Same; nl-ev)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.TableEnv using (LinkedOn; tab-at; tab-inv; admits-at; den-ex; den-ok; DenOf; Ren; Tab; Admits; EnvR; lw; lw*; Aligned; maps; Out; Parts; Fair; Twin; Order; ord-down; fair-to; fair-dn; BdFair; LaneAt; lane-of; LaneFair; LaneFree; fair-ord; AlignedAt; Lvl; cut; _⊕ˡ_; ⊑-⊕ˡ; Linked; lv-of; linked-l; linked-r; linked-l*; linked-r*; twin-ext; twin-sym; inst-ˡ;
-  ⊑-cmp; rel-pre; under-past; module RestAt)
+open import simultaneous.TableEnv using (LinkedOn; tab-at; tab-inv; admits-at; den-ex; den-ok; DenOf; Ren; Tab; Admits; EnvR; lw; lw*;
+  Aligned; maps; Out; Parts; Fair; Twin; Order; ord-down; fair-to; fair-dn; BdFair; LaneAt;
+  lane-of; LaneFair; LaneFree; AlignedAt; Lvl; cut; _⊕ˡ_; ⊑-⊕ˡ; Linked; lv-of; linked-l;
+  linked-r; linked-l*; linked-r*; twin-ext; twin-sym; inst-ˡ; ⊑-cmp; rel-pre; under-past;
+  module RestAt)
 open import denotation.Laws.Modulus using (≺-≼-≺; ≼-≺-≺; ≺-ext; ≺-trans; ≼-trans; ticks; ≺-irrefl; ≼-split; ≺-absurd)
 open import denotation.Laws.Count using (⊑?)
 open import simultaneous.HorizonJoin using (module CcJ; module JoinS)

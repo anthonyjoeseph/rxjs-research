@@ -50,7 +50,7 @@ open import Relation.Nullary using (¬_)
 import denotation.EmissionSet as ES
 open import simultaneous.JoinHang using (module JoinHang)
 open import simultaneous.MergeCorr using (module MergeCorr)
-open import simultaneous.MergeParts using (module MergeParts)
+open import simultaneous.MergeSeats using (module MergeSeats)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.JoinRest using (module JoinRest)
 
@@ -101,7 +101,7 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     sw-done*? N c = done-dec (λ _ → ⊤) (λ q → SOff* N q c) (λ _ → yes tt) (λ q → sup? (listC (3 + N) n eachS (ρ*c N) c₁) q c)
                       (listC (3 + N) n eachS (ρ*c N) c₁) (λ a q → listC (3 + N) n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) (ρ*c N) q) c
 
-    module PO = MergeParts.PartsOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
+    module PO = MergeSeats.PartsOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
 
     -- A value superseded before a row is so in the elaboration before the
     -- row's image, or any row every value orders against as its image
@@ -233,7 +233,7 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     module HS = JoinHang.Base n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ
 
     -- The switch's end, at its outer's end and at a lane's, the image's.
-    module SD = MergeParts.PartsOrd.DoneBy n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ (λ N {q} {a} {c} vo → sw-off→ N {q} {a} {c} vo) (λ N {q} {a} {c} vo → sw-off← N {q} {a} {c} vo)
+    module SD = MergeSeats.PartsOrd.DoneBy n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ (λ N {q} {a} {c} vo → sw-off→ N {q} {a} {c} vo) (λ N {q} {a} {c} vo → sw-off← N {q} {a} {c} vo)
 
     -- Two cuts agreeing up to a row supersede a value before it alike.
     module SA = MergeTab.AgreeBy n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ

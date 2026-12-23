@@ -9,7 +9,7 @@
 module simultaneous.ElabUndone where
 
 open import Data.Bool using (Bool; true; false; T; if_then_else_; _∧_)
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Empty using (⊥-elim)
 import Data.List as L
 open import Data.List using (List; []; _∷_; replicate)
 open import Data.List.Membership.Propositional using (_∈_)
@@ -22,20 +22,20 @@ open import Data.Nat.Properties using (≤-refl)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym; trans; cong)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; trans; cong)
 open import Relation.Nullary using (does)
 
 open import Tree using (Obs; Later; mergeᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
-open import denotation.Position using (root; _≟ᵖ_; _⊕_; ix)
+open import denotation.Position using (root; _≟ᵖ_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (out; Den; hot; Proper; DenEnv; enter; module Op; module DeferT; approx; ⟦_⟧; from)
+open import denotation.EmissionSet using (out; Den; hot; Proper; DenEnv; enter; module DeferT; approx; ⟦_⟧; from)
 open import denotation.Laws.Cut using (capprox)
-open import denotation.Laws.Reads using (Eval; Reads; row-is; approx-reads; sem-reads; capprox-reads)
+open import denotation.Laws.Reads using (Eval; Reads; approx-reads; sem-reads; capprox-reads)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; over; stop; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
-open import simultaneous.SObs using (lone; ext; Tag; val; cdone; tick; flat; Flat; isZero; module Elaborate)
+open import simultaneous.SObs using (lone; ext; Tag; val; cdone; tick; Flat; isZero; module Elaborate)
 open import simultaneous.EvalRows using (module EvalRows)
-open import simultaneous.DenRows using (conn-out; merge-out; hot-out; map-out′; scan-out; take-row; of-mem; each-one; module Cat)
+open import simultaneous.DenRows using (hot-out)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; E; AIE; Routes; elab; srcLane; laneSrc; annotate; undone; joins;
   joinStep; annStep; tell; render; phase; passes; mapIE; scanIE; combined; react; onMark; cut; unpark; arrive; ended; burstOver;

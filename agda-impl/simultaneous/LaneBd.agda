@@ -42,9 +42,9 @@ open import simultaneous.HorizonTree using (BdEnv; _∷ᵇ_; bd; Cut; bodyρ; bo
 open import simultaneous.Placed using (module Placing)
 open import simultaneous.TreeBounded using (tree-placed; tree-ends; env-lead)
 open import simultaneous.TableCorr using (OkAt)
-open import simultaneous.TableEnv using (HotsLive; maps; Ren; Tab; Tab*; EnvR; lw; lw*; Admits; DenOf; den; den-ex; unended; den-cons; admits-ix; dbd;
+open import simultaneous.TableEnv using (⊕ˡ-⊕; HotsLive; maps; Ren; Tab; Tab*; EnvR; lw; lw*; Admits; DenOf; den; den-ex; unended; den-cons; admits-ix; dbd;
   SameBd; sameBd; _⊕ˡ_)
-open import simultaneous.TableRows using (⊕ˡ-⊕; part-≺)
+open import simultaneous.TableRows using (part-≺)
 open import simultaneous.LaneEndSched using (laneL; laneX; raw-in; tr-in; tr-out)
 open import simultaneous.LaneEnd using (toRow; fromRow; module Lane)
 open import simultaneous.ElabUndone using (Undone; elab-undone)

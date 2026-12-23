@@ -48,7 +48,7 @@ open import quickcheck.Tabled.Exact.Exhaust using (module ExhaustRunX)
 import denotation.EmissionSet as ES
 open import simultaneous.JoinHang using (module JoinHang)
 open import simultaneous.MergeCorr using (module MergeCorr)
-open import simultaneous.MergeParts using (module MergeParts)
+open import simultaneous.MergeSeats using (module MergeSeats)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.JoinRest using (module JoinRest)
 open import simultaneous.TableMerge using (module MergeTab)
@@ -169,8 +169,8 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     -- (`lane-end*`, `Corr.shown←`), and a lane's end orders against
     -- another value as its image does (`below`, `RestAt.twin`): the
     -- merge's facts, which no joiner field enters.
-    module PB = MergeParts.PartsBy n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk B.mergeJ
-    module PO = MergeParts.PartsOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
+    module PB = MergeSeats.PartsBy n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk B.mergeJ
+    module PO = MergeSeats.PartsOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
 
     -- A run's last value lies before the next value.
     ne-last : ∀ N {q₁ q q₂} → XO.Cur N q₁ q → q₁ ≺ q₂ → ¬ q₂ ≡ q
@@ -354,7 +354,7 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
     -- The exhaust's end, at its outer's end and at a lane's, the image's:
     -- no lane is cut off on either side.
-    module XD = MergeParts.PartsOrd.DoneBy n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ (λ _ _ _ ()) (λ _ _ _ ())
+    module XD = MergeSeats.PartsOrd.DoneBy n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ (λ _ _ _ ()) (λ _ _ _ ())
 
     -- WHAT THE EXHAUST OWES ITS HANGS: its end alike in two cuts
     -- agreeing up to it, and a lane's row run in a shallower cut before

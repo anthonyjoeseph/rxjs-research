@@ -43,10 +43,13 @@ open import simultaneous.TableKit using (TR)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import simultaneous.TableEnv using (LinkedOn; lv-of; AlignedAt; alignedAt-r*; Ren; Maps; EnvR; maps; lw; lw*; Admits; Aligned;
   Linked; Alike; Placed; relMap; shownᵇ; Fair; Order; Ahead; Twin; Parts; EnvCut; BdFair;
-  RestAt; SameBd; same-bd; Out; _⊕ˡ_; rel-twin; rel-pre; ord-back; apart-ext; Lvl; lvl-sub; pl-sub; alike; cut;
-  cut-put; ⊑-⊕ˡ; fair-to; fair-dn; fair-ord; LaneAt; LaneFair; LaneFree; ord-down; ahead-up; twin-ext; linked-l*; linked-r*; lt-up; PutPast; ord-ext; flat-ap; img-row; ahead-back; before-lane; lane-of-ext; row-free; admits-row)
+  RestAt; SameBd; same-bd; Out; _⊕ˡ_; rel-twin; rel-pre; ord-back; apart-ext; Lvl; lvl-sub;
+  pl-sub; alike; cut; cut-put; ⊑-⊕ˡ; fair-to; fair-dn; LaneAt; LaneFair; LaneFree; ord-down;
+  ahead-up; twin-ext; linked-l*; linked-r*; lt-up; PutPast; ord-ext; flat-ap; img-row;
+  ahead-back; before-lane; lane-of-ext; row-free; admits-row)
 open import simultaneous.LaneEndSched using (readerR; laneX)
 open import simultaneous.JoinHang using (module JoinHang; sib-apart; cons-of)
+open import simultaneous.JoinHangBy using (module JoinHangBy)
 open import simultaneous.MergeParts using (⊕ˡ-++)
 open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.MergeCorr using (module MergeCorr)
@@ -124,7 +127,7 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     module RO = Rel (Out.rel Os)
     module RS = RestAt (Out.rest Os)
     R : Rel Sp (Pd op) Q′ p c₁
-    R = JoinHang.HangBy.rel n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J H
+    R = JoinHangBy.HangBy.rel n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J H
 
     Ψ : Maps Γ
     Ψ = maps env
@@ -896,7 +899,7 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     -- Named with its arguments given and no type stated: under a stated
     -- one the result is compared first, every argument still unknown.
-    pairs-by = JoinHang.HangBy.mg-bcorrX n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J H
+    pairs-by = JoinHangBy.HangBy.mg-bcorrX n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J H
 
     j-bcorr-env : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (Pd op N)) (Late′ N)) (φ′ N) (OwnPut (TR (Pd op N)) (Put′ N)) (Rel.Bd R N) (Rel.Bd* R N) (JXj N)
     j-bcorr-env N = pairs-by N (JXj N) (λ {z} {z*} → jx-outer N {z} {z*}) (λ {q} {a} {z} {z*} xo → jx-lane N {q} {a} {z} {z*} xo)

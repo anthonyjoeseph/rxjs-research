@@ -27,7 +27,7 @@
 -- every former's boundaries keep from its rows.
 module simultaneous.HorizonConn where
 
-open import Data.Bool using (T; not)
+open import Data.Bool using (T)
 open import Data.Empty using (⊥-elim)
 open import Data.List using ([]; [_])
 open import Data.Nat using (ℕ)
@@ -38,9 +38,9 @@ open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; inside; ix; _⊕_)
 open import denotation.EmissionSet using (Ev; end; EmissionSet; _≺_; _≼_; module Connecting)
-open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-absurd; ≺→≼; ≼-or-≻; ≼-split; ≺-irrefl; ≺-≼-≺)
+open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-absurd; ≼-or-≻; ≼-split; ≺-irrefl; ≺-≼-≺)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl)
-open import simultaneous.Horizon using (Tag; free; held; module Cuts; module ConnB; not-T; T-not)
+open import simultaneous.Horizon using (Tag; held; module Cuts; module ConnB)
 open import simultaneous.HorizonCorr using (Btw; PB; PA; Own; OwnPut; _∪_; _∪²_; module Inter; first-child; ix0-first)
 
 -- A boundary, or the connect a held one waits on.

@@ -15,15 +15,14 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All; _∷_)
 import Data.List.Relation.Unary.All as All
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Bool using (Bool; true; false; T; not)
+open import Data.Bool using (true; false; T; not)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Nat using (ℕ; _+_)
+open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong; subst; subst₂; sym)
 open import Relation.Nullary using (¬_)
 open import Data.Unit using (⊤; tt)
-open import Data.Maybe using (Maybe)
 
 open import Tree using (Obs; connect)
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; _⊕_)
@@ -32,24 +31,26 @@ open import simultaneous.Readings using (instantOf)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin; Unpinned; _≺_; module Connecting)
 open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-trans; ≺-irrefl; ≺-absurd)
-open import denotation.Laws.Worlds using (module InvAt; Hots; _⊑_; ⊑-refl; ⊑-snoc; ⊑-snoc⁺; ⊑-≼; ⊑-cmp; ⊑-trans)
+open import denotation.Laws.Worlds using (module InvAt; Hots; _⊑_; ⊑-refl; ⊑-snoc; ⊑-snoc⁺; ⊑-≼)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
 open import simultaneous.SObs using (lone; ext; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableCorr using (Rel; module Rel; OkAt; Corr; module Corr)
-open import simultaneous.JoinGenRest using (tw-ah; fair-tf)
+open import simultaneous.TableCorr using (Rel; module Rel; OkAt)
+open import simultaneous.JoinGenRest using (fair-tf)
 open import Data.List.Relation.Unary.All using (lookup)
 open import simultaneous.TableKit using (Rows; TR)
 open import simultaneous.HorizonCorr using (module Inter; module SubX; Own; OwnPut)
 open import simultaneous.HorizonConn using (Mark)
 open import denotation.Up using (up; up-⊕)
 open import simultaneous.TableEnv
-  using (twin-ext; Ren; ψ; π; Tab; Linked; Lvl; Placed; shownᵇ; Alike; alike; cut; cut-put; before-lane; lane-of; lane-of-ext; row-free; linked-l; linked-r; linked-r*;
-  Aligned; AlignedAt; LinkedOn; Rest; RestAt; Out; EnvR; maps; lw; lw*; Admits; EnvCut; BdFair; Fair; Parts; PutPast;
-  Order; Ahead; Twin; relMap; _⊕ˡ_; ⊕ˡ-++; ⊑-⊕ˡ; ns-ix; Maps; apart-ext; fair; fair-wk; fair-ord; fair-dn; fair-flip; LaneAt; LaneFair; LaneFree; NoSub; ord-down; twin-sym; late; other;
-  Below; b-at; b-via; below-trans; world-lane′; tab-at; den; seat-at; seat-of)
-open import simultaneous.TableHot using (reader*; annZs; module ConnEnv)
+  using (twin-ext; Ren; ψ; π; Linked; Lvl; Placed; shownᵇ; Alike; alike; cut; cut-put; before-lane;
+  lane-of; lane-of-ext; row-free; linked-l; linked-r; linked-r*; Aligned; AlignedAt; LinkedOn;
+  Rest; RestAt; Out; EnvR; maps; lw; lw*; Admits; EnvCut; BdFair; Fair; Parts; PutPast; Order;
+  Ahead; Twin; relMap; _⊕ˡ_; ⊕ˡ-++; ⊑-⊕ˡ; Maps; apart-ext; fair; fair-wk; fair-ord; fair-flip;
+  LaneAt; LaneFair; LaneFree; ord-down; late; other; Below; b-at; b-via; below-trans;
+  world-lane′; tab-at; den; seat-at; seat-of)
+open import simultaneous.TableHot using (reader*; module ConnEnv)
 open import simultaneous.JoinRest using (lvl-sub*; lvl-dn*; lvl-wk; pl-sub*; down)
 open import simultaneous.ConnTable using (module Conn; if-t; if-t→; if-t←; if-f→; if-f←)
 open import simultaneous.ConnFair using (module ConnFair; lane-or-over)

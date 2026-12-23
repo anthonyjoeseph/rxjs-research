@@ -4,15 +4,16 @@
 -- source's subscription; and every position under it lies so.
 module simultaneous.SibPos where
 
-open import Data.Bool using (T; true; false)
+open import Data.Bool using (T; true)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using ([]; _∷_; [_]; _++_)
 open import Data.Nat using (suc)
-open import Data.Product using (Σ; _×_; _,_)
+open import Data.Product using (_×_; _,_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; sym; subst)
 open import Relation.Nullary using (¬_)
 
-open import denotation.Position using (Path; ix; sub; last; _∙_; _⊕_; inside; insideᵗ; isLt; cmpPath; cmpLabel; cmpInstant; _<ᵖ_; lt; eq; gt)
+open import denotation.Position using (ix; sub; last; _∙_; _⊕_; inside; insideᵗ; isLt; cmpPath; cmpLabel; cmpInstant; _<ᵖ_; lt; eq;
+  gt)
 open import denotation.EmissionSet using (_≺_)
 open import denotation.Events using (<ᵖ-part)
 open import denotation.Simultaneity using (eqˡ; eqⁱ)

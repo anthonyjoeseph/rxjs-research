@@ -765,10 +765,6 @@ below-trans bux (b-at xy)       = below-⊑ bux xy
 below-trans bux (b-via {h = h} {r} {ys} eq bxr) = b-via {h = h} {r} {ys} eq (below-trans bux bxr)
 below-trans bux (b-fire ie bxe) = b-fire ie (below-trans bux bxe)
 
--- A lane lies below its reader.
-below-lane : ∀ h r ys → Below r (h ⊕ˡ (sub r ∷ ys))
-below-lane h r ys = b-via {h = h} {r} {ys} refl (b-at (⊑-refl r))
-
 -- A subscription's world lies below it.
 mutual
   world-below : ∀ {H p x} → W⁼ H p x → Below p x

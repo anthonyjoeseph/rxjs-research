@@ -8,7 +8,6 @@ open import Data.Bool using (Bool)
 open import Data.List using (List; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (lookup) renaming (_∷_ to _∷ᴬ_)
-open import Data.Nat using (ℕ)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong; subst)
 
 open import Tree using (Obs; empty; of; map; scan; takeWhile; flatMap; connect; connected)

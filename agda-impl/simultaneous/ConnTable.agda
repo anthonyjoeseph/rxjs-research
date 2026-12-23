@@ -12,62 +12,53 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Bool using (Bool; true; false; T; if_then_else_; _∨_; not)
+open import Data.Bool using (Bool; true; false; T; if_then_else_; not)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Maybe using (Maybe; just)
-open import Data.Nat using (ℕ; zero; suc; _+_)
+open import Data.Nat using (ℕ; _+_)
 open import simultaneous.SibPos using (sib-in; sib-out)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈-map⁻)
 open import Data.Unit using (⊤; tt)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]; [_,_]′)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong; subst; sym)
-open import Relation.Nullary using (¬_; does; yes; no)
+open import Relation.Nullary using (¬_; does)
 
-open import Tree using (Obs; Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
+open import Tree using (Obs; map; connect; connected)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; inside; _⊕_; _∙_; last)
-open import denotation.Events using (Timeline; From; fresh; <ᵖ-part)
+open import denotation.Events using (Timeline; fresh; <ᵖ-part)
 open import Data.Bool.Properties using (T-≡; ∨-zeroʳ)
 open import Function using (Equivalence; mk⇔)
 open import denotation.EmissionSet using (Ev; end; skip; EmissionSet; Unpinned; pin; _≺_; _≼_; module Connecting)
 open import denotation.Laws.Modulus using (≺-absurd; ≺-ext; ≺-≼-≺; ≺-irrefl; ≺-trans; ≼-or-≻; ≼-refl; ≼-trans; ≺→≼)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-inside; inside-⊑; Ok; ⊑-≼; ⊕-assoc; ⊑-trans; ⊑-snoc⁺; InvAt; ⊑-snoc; ⊕-injʳ)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-≼; ⊕-assoc; ⊑-trans; ⊑-snoc⁺; InvAt; ⊑-snoc; ⊕-injʳ)
 open import simultaneous.HotRows using (hot-ex)
 open import denotation.Laws.Count using (under-guard)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf; anyᵇ)
-open import simultaneous.SObs using (SObs; fixedˢ; plain; plainˡ; lone; ext; module Elaborate)
-open import simultaneous.Listing using (UncutEnv; listC; listC-ok)
+open import simultaneous.SObs using (lone; ext; module Elaborate)
+open import simultaneous.Listing using (UncutEnv; listC)
 open import simultaneous.TableCorr using (Rel; module Rel; OkAt; off*; off*-mark; Stable; across-of; steady-of; Same; same; φ≡; nl→; put→; Corr; keys; in-keys)
 open import simultaneous.TableKit using (Rows; TR; Got; ends)
-open import simultaneous.Horizon using (Tag; held; hold; module Cuts; not-T; T-not; module ConnB; module TakeBd; bounded-≃)
+open import simultaneous.Horizon using (Tag; held; hold; module Cuts; module ConnB; bounded-≃)
 open import simultaneous.TreeBounded using (tree-bounded; tree-placed; tree-ends; src-out; src-held; conn-gap-sb; conn-gap-bs; conn-apart)
 open import simultaneous.CutParts using (conn-tr→; conn-tr←)
-open import simultaneous.HorizonTree using (bd; bdP; BdEnv)
+open import simultaneous.HorizonTree using (bd)
 open import simultaneous.HorizonConn using (Mark; module ConnPair)
 open import simultaneous.ConnPairX using (module ConnPairX)
 open import simultaneous.HorizonCorr using (module Inter; module Sub; Own; OwnPut; Btw; PB; PA)
 open import denotation.Up using (up; up-⊕)
 open import simultaneous.TableEnv
-  using (Ren; ψ; π; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; Linked; Lvl; pl-sub;
-  shownᵇ; Alike; alike; cut; cut-put; before-lane; alike-l; alike-r; linked-l; linked-r; Maps; Aligned;
-  aligned-⊕; alignedAt-⊕; AlignedAt; LinkedOn; linked-on; HotsLive; Rest; RestAt; Out; out; SameBd; sameBd; same-bd; HotR; EnvR; envR; EnvEq; CohAt; maps; lw; lw*;
-  hot; hot-coh; EnvCut; Full; Coh; Admits; DenOf; dbd; admits-step; admits-wk; tab-func;
-  tab-flat; BdFair; Fair; fair-wk; Parts; _⊕ˡ_; Twin; FairAll; HangTo; HangFrom; hbd; tab-at; ⊑-⊕ˡ; ⊑ˡ-up; seat-wk)
-open import simultaneous.TableMap using (map-tab)
-open import simultaneous.TableTake using (take-tab; take-bd; take-bd*; take-cong)
-open import simultaneous.TableScan using (scan-tab)
-open import simultaneous.TableDefer using (defer-tab; defer-cong)
-open import simultaneous.TableSpin using (spin-tab)
-open import simultaneous.TableOf using (of-tab)
-open import simultaneous.TableCold using (cold-tab)
-open import simultaneous.LayerRest using (flat-rel; flat-coh)
-open import simultaneous.TableFlat using (if-≡; any-≟)
+  using (Ren; ψ; π; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; Linked; Lvl; pl-sub; shownᵇ;
+  Alike; alike; cut; cut-put; before-lane; Maps; Aligned; aligned-⊕; alignedAt-⊕; AlignedAt;
+  LinkedOn; RestAt; Out; out; SameBd; HotR; EnvR; envR; maps; lw; lw*; hot; hot-coh; EnvCut;
+  Admits; dbd; admits-step; admits-wk; tab-func; tab-flat; BdFair; Fair; fair-wk; Parts; _⊕ˡ_;
+  Twin; FairAll; HangTo; HangFrom; hbd; tab-at; ⊑-⊕ˡ; ⊑ˡ-up; seat-wk)
+open import simultaneous.TableFlat using (any-≟)
 open import quickcheck.Tabled.Exact.Base using (≟-refl; complete)
 open import simultaneous.TableHot using (annotate-tag; annotate-to; reader*; annZs; annotate-bd; module ConnEnv; conn-hot; conn-hot-coh)
 open import simultaneous.JoinRest using (lvl-sub*)
 open import simultaneous.JoinHang using (ext⇔)
-open import simultaneous.InstEmit using (instEmit; value)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate; passes)
 
@@ -438,9 +429,6 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     ct-apart-bs : ∀ {N y e k e₀} → βc N y e → σc N k e₀ → ¬ y ⊑ (k ⊕ [ ix 0 ]) × ¬ (k ⊕ [ ix 0 ]) ⊑ y
     ct-apart-bs = conn-apart ρ uρ (lw env) n s b p a hD uρ′ body-ad hD-row
 
-    ct-apart-bs* : ∀ {N y e k e₀} → βc* N y e → σc* N k e₀ → ¬ y ⊑ (k ⊕ [ ix 0 ]) × ¬ (k ⊕ [ ix 0 ]) ⊑ y
-    ct-apart-bs* = conn-apart ρ* uρ* (lw* env) n (annotate (elab ρι s)) (elab (ext ρι) b) p* a* hD* uρ*′ body-ad* hD*-row
-
     -- A body row is a body key; a source row's first child is not.
     opaque
       unfolding isBody
@@ -568,10 +556,6 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     src-after : ∀ {N j e₀} → σc N j e₀ → p ≺ (j ⊕ [ ix 0 ])
     src-after {N} {j} x = ≺-trans {p} {j} {j ⊕ [ ix 0 ]} (≺-≼-≺ {p} {p ⊕ [ ix 1 ]} {j} (≺-ext p []) (Rel.after RS x)) (≺-ext j [])
 
-    src-after* : ∀ {N j e₀} → σc* N j e₀ → p* ≺ (j ⊕ [ ix 0 ])
-    src-after* {N} {j} x = ≺-trans {p*} {j} {j ⊕ [ ix 0 ]}
-      (≺-≼-≺ {p*} {p* ⊕ [ ix 1 ]} {j} (≺-ext p* []) (after-ok (3 + N) n (annotate (elab ρι s)) {ρ* N} (p* ⊕ [ ix 1 ]) x)) (≺-ext j [])
-
     ct-rows-after  : ∀ {N k e} → CB.Cc N k e → p ≺ k
     ct-rows-after {N} {k} (Connecting.body x) = ≺-≼-≺ {p} {p ⊕ [ ix 0 ]} {k} (≺-ext p []) (Rel.after Rb x)
     ct-rows-after (Connecting.burst x _)      = src-after x
@@ -610,12 +594,6 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     ct-gap-body x (Connecting.burst y _)       = ct-gap-bs x y
     ct-gap-body x (Connecting.echo y _ _ _)    = ct-gap-bs x y
     ct-gap-body x (Connecting.kept y _ _ _)    = ct-gap-bs x y
-
-    ct-gap-body* : ∀ {N b g y e} → Rel.Bd* Rb N b g → CB*.Cc N y e → ¬ y ⊑ b
-    ct-gap-body* x (Connecting.body y)         = Cuts.Bounded.gap (Rel.bounded* Rb) x y
-    ct-gap-body* x (Connecting.burst y _)      = ct-gap-bs* x y
-    ct-gap-body* x (Connecting.echo y _ _ _)   = ct-gap-bs* x y
-    ct-gap-body* x (Connecting.kept y _ _ _)   = ct-gap-bs* x y
 
     ct-held-src : ∀ {N b q y e} → Rel.Bd RS N b (held q) → CB.Cc N y e → ¬ y ⊑ q
     ct-held-src x y le = ct-gap-src x y (⊑-trans le (Cuts.Bounded.held-under (Rel.bounded RS) x))
