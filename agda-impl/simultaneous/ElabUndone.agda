@@ -9,9 +9,9 @@
 module simultaneous.ElabUndone where
 
 open import Data.Bool using (Bool; true; false; T; if_then_else_; _∧_)
-open import Data.Empty using (⊥-elim)
+open import Data.Empty using (⊥; ⊥-elim)
 import Data.List as L
-open import Data.List using (List; []; _∷_; replicate)
+open import Data.List using (List; []; _∷_; [_]; replicate)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈-map⁻)
 open import Data.List.Relation.Unary.Any using (here; there)
@@ -26,11 +26,11 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; tra
 open import Relation.Nullary using (does)
 
 open import Tree using (Obs; Later; mergeᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
-open import denotation.Position using (root; _≟ᵖ_)
+open import denotation.Position using (root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (out; Den; hot; Proper; DenEnv; enter; module DeferT; approx; ⟦_⟧; from)
-open import denotation.Laws.Cut using (capprox)
-open import denotation.Laws.Reads using (Eval; Reads; approx-reads; sem-reads; capprox-reads)
+open import denotation.Laws.Cut using (capprox; capprox-is)
+open import denotation.Laws.Reads using (Eval; Reads; approx-reads; sem-reads; capprox-reads; row-is)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; over; stop; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.SObs using (lone; ext; Tag; val; cdone; tick; Flat; isZero; module Elaborate)
@@ -39,7 +39,7 @@ open import simultaneous.DenRows using (hot-out)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; E; AIE; Routes; elab; srcLane; laneSrc; annotate; undone; joins;
   joinStep; annStep; tell; render; phase; passes; mapIE; scanIE; combined; react; onMark; cut; unpark; arrive; ended; burstOver;
-  left; begun; stopped; overed; share; setAt; concatˢ; marked; closer; laneˢ; each; Out; Input; going; fed; bump)
+  left; begun; stopped; overed; share; setAt; concatˢ; elabˡ; marked; closer; laneˢ; each; Out; Input; going; fed; bump)
 
 ------------------------------------------------------------------------
 -- What ends no lane
@@ -368,13 +368,22 @@ module Over (𝓔 : Eval) (R : Reads 𝓔) where
 ann-u : ∀ N n {Δ A} (s : E Δ (IE A)) (env : DenEnv Δ) → Undone (capprox N n s env) → AUndone (capprox N n (annotate s) env)
 ann-u N n = Over.ann-u (capprox N n) (capprox-reads N n)
 
+-- A cut `defer`'s value: none unreached, its body's reached.
+defer-none : ∀ N {Γ A} (l : Later Timeline Γ A) (env : DenEnv Γ) p {k y} → enter (capprox N zero (defer l) env) p k (out y) → ⊥
+defer-none N l env p r with row-is (capprox-is N zero (defer l) env) r
+... | ((() , _) , _)
+
+defer-late : ∀ N n {Γ A} (l : Later Timeline Γ A) (env : DenEnv Γ) p {k y} → enter (capprox N (suc n) (defer l) env) p k (out y)
+           → enter (capprox N n (Later.force l) env) (p ⊕ [ ix 1 ]) k (out y)
+defer-late N n l env p r with row-is (capprox-is N (suc n) (defer l) env) r
+... | (DeferT.body x , _) = x
+
 opaque
-  unfolding capprox
   elab-undone : ∀ N n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvU ρ env
               → Undone (capprox N n (elab ρ o) env)
-  elab-undone N zero    = Over.elab-u (capprox N zero) (capprox-reads N zero) λ { ρ l env eu p (((), _) , _) }
+  elab-undone N zero    = Over.elab-u (capprox N zero) (capprox-reads N zero) λ ρ l env eu p r → ⊥-elim (defer-none N (elabˡ ρ l) env p r)
   elab-undone N (suc n) = Over.elab-u (capprox N (suc n)) (capprox-reads N (suc n))
-    λ { ρ l env eu p (DeferT.body r , _) → elab-undone N n ρ (Later.force l) env eu _ r }
+    λ ρ l env eu p r → elab-undone N n ρ (Later.force l) env eu _ (defer-late N n (elabˡ ρ l) env p r)
 
 elab-undoneᵃ : ∀ n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvU ρ env
              → Undone (approx n (elab ρ o) env)

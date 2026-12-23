@@ -85,7 +85,7 @@ module Pinned where
   _ : Compositional
   _ = compositional
 
-  _ : ∀ {Γ A B C} (f : B → C) (g : A → B) (s : Obs Timeline Γ A) (ρ : DenEnv Γ) → ⟦ map (f ∘ g) s ⟧ ρ ≅ ⟦ map f (map g s) ⟧ ρ
+  _ : ∀ {Γ A B C} (f : B → C) (g : A → B) (s : Obs Timeline Γ A) {t} → t ≡ map g s → (ρ : DenEnv Γ) → ⟦ map (f ∘ g) s ⟧ ρ ≅ ⟦ map f t ⟧ ρ
   _ = map-fusion
 
   _ : Spec

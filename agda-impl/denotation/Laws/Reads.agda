@@ -13,7 +13,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; con
 open import Tree using (Obs; empty; of; map; scan; takeWhile; flatMap; connect; connected)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (Den; DenEnv; enter; After; module Op; approx; ⟦_⟧)
-open import denotation.Laws.Cut using (capprox)
+open import denotation.Laws.Cut using (capprox; capprox-is)
 
 Eval : Set₁
 Eval = ∀ {Γ A} → Obs Timeline Γ A → DenEnv Γ → Den A
@@ -53,21 +53,9 @@ sem-reads = record
   { empty-is = λ _ → refl ; of-is = λ _ _ → refl ; map-is = λ _ _ _ → refl ; scan-is = λ _ _ _ _ → refl
   ; take-is = λ _ _ _ _ → refl ; flat-is = λ _ _ _ _ → refl ; conn-is = λ _ _ _ → refl ; cd-is = λ _ _ → refl }
 
-opaque
-  unfolding capprox
-  capprox-reads : ∀ N n → Reads (capprox N n)
-  capprox-reads N n = record
-    { empty-is = λ _ → refl ; of-is = λ _ _ → refl ; map-is = λ _ _ _ → refl ; scan-is = λ _ _ _ _ → refl
-    ; take-is = λ _ _ _ _ → refl ; flat-is = λ _ _ _ _ → refl ; conn-is = λ _ _ _ → refl ; cd-is = λ _ _ → refl }
-
--- A flatMap over a hot's rows, each listing its values, cut.
-opaque
-  unfolding capprox
-  each-cut : ∀ {Γ X Y Z} K n op (g : Y → Obs Timeline Γ Z) o (gv : X → List Y) (i : X ∈ Γ) (ρ : DenEnv Γ)
-           → capprox K n (flatMap op g (flatMap o (λ x → of (gv x)) (connected i))) ρ
-           ≡ Op.flatMap op (λ a → capprox K n (g a) ρ) (Op.flatMap o (λ x → Op.of (gv x)) (lookup ρ i))
-  each-cut K n op g o gv i ρ = refl
-
-  listed-cut : ∀ {Γ X Y} K n o (gv : X → List Y) (i : X ∈ Γ) (ρ : DenEnv Γ)
-             → capprox K n (flatMap o (λ x → of (gv x)) (connected i)) ρ ≡ Op.flatMap o (λ x → Op.of (gv x)) (lookup ρ i)
-  listed-cut K n o gv i ρ = refl
+capprox-reads : ∀ N n → Reads (capprox N n)
+capprox-reads N n = record
+  { empty-is = λ ρ → capprox-is N n empty ρ ; of-is = λ xs ρ → capprox-is N n (of xs) ρ
+  ; map-is = λ f s ρ → capprox-is N n (map f s) ρ ; scan-is = λ f z s ρ → capprox-is N n (scan f z s) ρ
+  ; take-is = λ i k s ρ → capprox-is N n (takeWhile i k s) ρ ; flat-is = λ op f s ρ → capprox-is N n (flatMap op f s) ρ
+  ; conn-is = λ s b ρ → capprox-is N n (connect s b) ρ ; cd-is = λ i ρ → capprox-is N n (connected i) ρ }

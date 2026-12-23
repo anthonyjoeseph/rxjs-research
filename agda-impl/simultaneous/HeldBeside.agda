@@ -58,8 +58,11 @@ sb₀ : Pos
 sb₀ = (root ⊕ [ ix 0 ]) ⊕ [ ix 1 ]
 
 -- The completed program beside the subscribe mark.
+besideˢ : ∀ {A} → Obs Timeline [] (IE A) → Obs Timeline [] (IE A)
+besideˢ s = merge (completing s) (cold (lone (marked subscribed)))
+
 beside : ∀ {A} → Obs Timeline [] (IE A) → Den (IE A)
-beside s = ⟦ merge (completing s) (cold (lone (marked subscribed))) ⟧ []ᵉ
+beside s = ⟦ besideˢ s ⟧ []ᵉ
 
 module Beside {A : Set} (s : Obs Timeline [] (IE A))
               (closed : ∀ {w c} → Few (enter (⟦ completing s ⟧ []ᵉ) sb₀) w → enter (⟦ completing s ⟧ []ᵉ) sb₀ c end → c ≺ w

@@ -41,7 +41,7 @@ open import denotation.EmissionSet using (_≺_)
 open import Data.Unit using (tt)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past; holds to holdsʳ)
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; watch; closer; combined; laneˢ; each; coldˢ;
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; watch; closer; combined; laneˢ; each; ofˢ; coldˢ;
   Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; mapIE; scanIE; passes)
 open import simultaneous.HeldComb using (ev; RunHeld; run-row; held-runs)
 open import simultaneous.Routed using (valued; Routing; r-begin; r-over)
@@ -241,14 +241,14 @@ own-held-of (just n) ρ xs env cs eh p ok fr ep = own-below-h eh _ p ok λ (x , 
 held-empty : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) → IH m ρ (empty {A = A})
 held-empty nothing  ρ = ih (λ env cs g eh p ok fr ep → Quiet.held _ p cs ep (λ { (at-end , _) _ → [ last ] , refl }) λ { (() , _) })
                           (λ env cs g eh p ok fr ep → Fit.placed (emptyE nothing env (fresh-adm eh) p ok fr ep))
-                          (λ env cs g eh p ok fr ep → Quiet.first (enter (ev nothing (elab ρ empty) env) p) p cs ep (λ { (at-end , _) _ → [ last ] , refl }) (λ { (() , _) }) eh)
+                          (λ env cs g eh p ok fr ep → Quiet.first (enter (Op.empty) p) p cs ep (λ { (at-end , _) _ → [ last ] , refl }) (λ { (() , _) }) eh)
                           (λ env cs g eh S p ok fr ep bd own cl → λ { (at-end , _) → own _ tt (inj₁ (step here plain-last)) })
                           (λ env cs g eh → own-empty nothing ρ env cs eh)
                           (λ env cs g eh → own-held-empty nothing ρ env cs eh)
                           (λ env cs g eh p ok fr ep → λ { (() , _) })
 held-empty (just n) ρ = ih (λ env cs g eh p ok fr ep → Quiet.held _ p cs ep (λ { (at-end , _) _ → [ last ] , refl }) λ { (() , _) })
                           (λ env cs g eh p ok fr ep → Fit.placed (emptyE (just n) env (fresh-adm eh) p ok fr ep))
-                          (λ env cs g eh p ok fr ep → Quiet.first (enter (ev (just n) (elab ρ empty) env) p) p cs ep (λ { (at-end , _) _ → [ last ] , refl }) (λ { (() , _) }) eh)
+                          (λ env cs g eh p ok fr ep → Quiet.first (enter (Op.empty) p) p cs ep (λ { (at-end , _) _ → [ last ] , refl }) (λ { (() , _) }) eh)
                           (λ env cs g eh S p ok fr ep bd own cl → λ { (at-end , _) → own _ tt (inj₁ (step here plain-last)) })
                           (λ env cs g eh → own-empty (just n) ρ env cs eh)
                           (λ env cs g eh → own-held-empty (just n) ρ env cs eh)
@@ -258,7 +258,7 @@ held-of : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (xs
 held-of nothing  ρ xs = ih
   (λ env cs g eh p ok fr ep → Quiet.held _ p cs ep (λ (x , _) _ → of-below p 0 _ x) λ (x , _) → of-mark p xs x)
   (λ env cs g eh p ok fr ep r sh → proj₂ (proj₂ (of-outer nothing _ env (fresh-adm eh) p ok fr ep)) r (shown-vis sh))
-  (λ env cs g eh p ok fr ep → Quiet.first (enter (ev nothing (elab ρ (of xs)) env) p) p cs ep (λ (x , _) _ → of-below p 0 _ x) (λ (x , _) → of-mark p xs x) eh)
+  (λ env cs g eh p ok fr ep → Quiet.first (enter (ev nothing (ofˢ xs) env) p) p cs ep (λ (x , _) _ → of-below p 0 _ x) (λ (x , _) → of-mark p xs x) eh)
   (λ env cs g eh S p ok fr ep bd own cl (x , _) → of-sends S p xs own x)
   (λ env cs g eh → own-of nothing ρ xs env cs eh)
   (λ env cs g eh → own-held-of nothing ρ xs env cs eh)
@@ -266,7 +266,7 @@ held-of nothing  ρ xs = ih
 held-of (just n) ρ xs = ih
   (λ env cs g eh p ok fr ep → Quiet.held _ p cs ep (λ (x , _) _ → of-below p 0 _ x) λ (x , _) → of-mark p xs x)
   (λ env cs g eh p ok fr ep r sh → proj₂ (proj₂ (of-outer (just n) _ env (fresh-adm eh) p ok fr ep)) r (shown-vis sh))
-  (λ env cs g eh p ok fr ep → Quiet.first (enter (ev (just n) (elab ρ (of xs)) env) p) p cs ep (λ (x , _) _ → of-below p 0 _ x) (λ (x , _) → of-mark p xs x) eh)
+  (λ env cs g eh p ok fr ep → Quiet.first (enter (ev (just n) (ofˢ xs) env) p) p cs ep (λ (x , _) _ → of-below p 0 _ x) (λ (x , _) → of-mark p xs x) eh)
   (λ env cs g eh S p ok fr ep bd own cl (x , _) → of-sends S p xs own x)
   (λ env cs g eh → own-of (just n) ρ xs env cs eh)
   (λ env cs g eh → own-held-of (just n) ρ xs env cs eh)

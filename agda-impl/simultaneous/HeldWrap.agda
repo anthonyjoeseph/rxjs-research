@@ -16,7 +16,7 @@ open import Data.Unit using (tt)
 open import Relation.Nullary using (¬_)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 
-open import Tree using (Obs; cold; merge; of; connected)
+open import Tree using (Obs; of; connected)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Relation.Binary.PropositionalEquality using (refl; sym; subst; trans)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; last; _⊕_)
@@ -37,7 +37,7 @@ open import simultaneous.Routed using (Held; HeldD; Early; Ex; ExI; atI; pastI; 
 open import simultaneous.HeldTake using (module Holds; Inert; i-done)
 open import simultaneous.HeldTo using (HeldTo)
 open import simultaneous.HeldIn using (held-in)
-open import simultaneous.HeldBeside using (sb₀; beside; module Beside)
+open import simultaneous.HeldBeside using (sb₀; besideˢ; beside; module Beside)
 open import simultaneous.HeldConnect using (held-conn; held-ex; module ConnRun; rootOf-ext)
 open import simultaneous.HeldDefer using (sync-up)
 open import simultaneous.HeldHot using (module HotRead)
@@ -76,8 +76,15 @@ held-until {X} d p cs iv h = Holds.holds true unfinished d cs p iv h fails fcov 
     ... | i-done = HeldTo.done h x
 
 -- What completes a source read hot: its rows, then the completion mark.
+-- Its two lanes, and the concat.
+laneᶜ : ∀ {A} → Bool → Obs Timeline (IE A ∷ []) (IE A)
+laneᶜ b = if b then connected (here refl) else of (marked completed ∷ [])
+
+closerˢ : ∀ {A} → Obs Timeline (IE A ∷ []) (IE A)
+closerˢ = concatˢ (connected (here refl)) (of (marked completed ∷ []))
+
 closing : ∀ {A} → Den (IE A) → Den (IE A)
-closing h = ⟦ concatˢ (connected (here refl)) (of (marked completed ∷ [])) ⟧ (h ∷ᵉ []ᵉ)
+closing h = ⟦ closerˢ ⟧ (h ∷ᵉ []ᵉ)
 
 -- A source read hot from before its first row, completed by a mark: the
 -- reading holds as the source does (`HotRead`), and the concat shows the
@@ -94,7 +101,7 @@ module Closing {A : Set} (D : Den (IE A)) {H : Pos → Set} (p : Pos) (I : InvD 
   S = enter D r
 
   G : Bool → Den (IE A)
-  G b = ⟦ if b then connected (here refl) else of (marked completed ∷ []) ⟧ (hot (Proper S) ∷ᵉ []ᵉ)
+  G b = ⟦ laneᶜ b ⟧ (hot (Proper S) ∷ᵉ []ᵉ)
 
   IS = I r (ok-step p ok)
 
@@ -152,7 +159,7 @@ held-completing s p cs ok h = held-conn D closing Is IF p ok cs sh (held-in (hel
     Is = inv-⟦⟧ s []ᵉ (λ ())
 
     IF : ∀ {t} → Lawful t → InvD (Hots []ᵉ ∪ʰ t) (closing (hot t))
-    IF L = inv-⟦⟧ (concatˢ (connected (here refl)) (of (marked completed ∷ []))) (hot _ ∷ᵉ []ᵉ) (good-cons L (λ ()))
+    IF L = inv-⟦⟧ closerˢ (hot _ ∷ᵉ []ᵉ) (good-cons L (λ ()))
 
     sh = k-shows λ n → sk-⟦⟧ n s []ᵉ (λ ()) (p ⊕ [ ix 1 ]) (ok-step p ok)
 
@@ -171,7 +178,7 @@ completing-closed s p ok {w} {c} Fw (Connecting.body y , _) cw =
     sh = k-shows λ n → sk-⟦⟧ n s []ᵉ (λ ()) (p ⊕ [ ix 1 ]) (ok-step p ok)
 
     IF : ∀ {t} → Lawful t → InvD (Hots []ᵉ ∪ʰ t) (closing (hot t))
-    IF L = inv-⟦⟧ (concatˢ (connected (here refl)) (of (marked completed ∷ []))) (hot _ ∷ᵉ []ᵉ) (good-cons L (λ ()))
+    IF L = inv-⟦⟧ closerˢ (hot _ ∷ᵉ []ᵉ) (good-cons L (λ ()))
 
     open Closing D p Is ok sh using (module CC)
     module CR = ConnRun D closing Is IF p ok sh
@@ -190,5 +197,5 @@ held-merged s = Beside.held s (λ {w} {c} → completing-closed s sb₀ (tt , λ
 
 held-wrapped : ∀ {A} {F : Pos → Set} (s : Obs Timeline [] (IE A)) → (∀ {y} → F y) → HeldD (Hots []ᵉ) F (⟦ s ⟧ []ᵉ) [] → Held (enter (⟦ wrapped s ⟧ []ᵉ) root) (root ∷ [])
 held-wrapped s fr hs =
-  held-until (beside s) root (root ∷ []) (inv-⟦⟧ (merge (completing s) (cold (lone (marked subscribed)))) []ᵉ (λ ()) root (tt , λ ()))
+  held-until (beside s) root (root ∷ []) (inv-⟦⟧ (besideˢ s) []ᵉ (λ ()) root (tt , λ ()))
     (held-merged s (held-completing s sb₀ [] (tt , λ ()) (hs (sb₀ ⊕ [ ix 1 ]) (tt , λ ()) fr λ ())))

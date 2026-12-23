@@ -43,7 +43,7 @@ open import denotation.Laws.Worlds using (⊑-inside)
 import Relation.Nullary as Nl
 open import Data.Product using (Σ; proj₂)
 open import simultaneous.Layers using (run-tail) renaming (run-row to run-row∈)
-open import denotation.EmissionSet using (out; end; skip; pin; module Connecting)
+open import denotation.EmissionSet using (out; end; skip; pin; module Connecting; module Op)
 open import denotation.Laws.Worlds using (ok-step; _⊑_)
 open import Data.Sum using (inj₁)
 open import Data.Unit using (tt)
@@ -744,7 +744,7 @@ first-connect nothing ρ s b hs hb env cs g eh p ok fr ep {y} {n′} (Connecting
     ok₀ = body-ok {s = S} {F = F} Is IF p ok
     sh = shows-ev nothing (annotate (elab ρ s)) env g (p ⊕ [ ix 1 ]) (ok-step p ok)
     up : ∀ {w} → w ≼ y → enter (F (hot (Proper (enter S (p ⊕ [ ix 1 ]))))) (p ⊕ [ ix 0 ]) w (out (instEmit (mark begin) n′))
-       → enter (ev nothing (elab ρ (connect s b)) env) p w (out (instEmit (mark begin) n′))
+       → enter (Op.connect S F) p w (out (instEmit (mark begin) n′))
     up {w} wy xw = [ (λ lt → ConnRun.lift S F Is IF p ok sh (Connecting.body xb , rr) tt xw lt) , (λ { refl → Connecting.body xb , rr }) ]′ (≼-split {w} {y} wy)
 first-connect (just n) ρ s b hs hb env cs g eh p ok fr ep {y} {n′} (Connecting.body xb , rr) nx J wt aE iy iE k =
   IH.first (hb _) _ (p ∷ cs) (good-cons L g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ (early-inst [ ix 0 ] ep) xb (conn-exI p nx) (there J) wt (open-wide aE) iy iE
@@ -761,7 +761,7 @@ first-connect (just n) ρ s b hs hb env cs g eh p ok fr ep {y} {n′} (Connectin
     ok₀ = body-ok {s = S} {F = F} Is IF p ok
     sh = shows-ev (just n) (annotate (elab ρ s)) env g (p ⊕ [ ix 1 ]) (ok-step p ok)
     up : ∀ {w} → w ≼ y → enter (F (hot (Proper (enter S (p ⊕ [ ix 1 ]))))) (p ⊕ [ ix 0 ]) w (out (instEmit (mark begin) n′))
-       → enter (ev (just n) (elab ρ (connect s b)) env) p w (out (instEmit (mark begin) n′))
+       → enter (Op.connect S F) p w (out (instEmit (mark begin) n′))
     up {w} wy xw = [ (λ lt → ConnRun.lift S F Is IF p ok sh (Connecting.body xb , rr) tt xw lt) , (λ { refl → Connecting.body xb , rr }) ]′ (≼-split {w} {y} wy)
 
 -- A CONNECT'S BEGIN IS ITS BODY'S, under the binders widened by the new

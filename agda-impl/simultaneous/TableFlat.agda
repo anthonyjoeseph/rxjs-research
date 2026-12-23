@@ -49,9 +49,9 @@ open import Relation.Nullary.Decidable using (dec-true)
 open import Data.Maybe.Properties using (just-injective)
 open import simultaneous.TableRows using (merge-lane-out; lane-of; proper-in; rejoin-in; of-past; part-≺)
 open import denotation.Laws.Worlds using (InvAt; PinBy; world-after)
-open import quickcheck.Tabled using (hotOf; Row; rows; ends; anyᵇ; values; afterL; bind; lanes; rejoin)
+open import quickcheck.Tabled using (hotOf; Row; rows; ends; anyᵇ; values; afterL; bind; lanes; rejoin; mergeRows)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Listing using (listC; listC-ok; listC-exact; UncutEnv)
+open import simultaneous.Listing using (listC; listC-is; listC-ok; listC-exact; UncutEnv; connected-is)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.TableCorr using (Same; Rel; Corr; keys; in-keys; nl-ev; OkAt; okAt)
 open import simultaneous.TableKit using (TR; Got; got-bind)
@@ -748,12 +748,19 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- A value the shared hot keeps past the lanes' flatMap's subscription
     -- is listed by `each` one lane down.
     opaque
-      unfolding listC
       each-at : ∀ {N k x′ a} → (k , out x′) ∈ rows (sh-tab N) → c₁ ≺ k → valuesOf x′ ≡ a ∷ []
               → TR (Tab n eachS ρ*c c₁ N) (k ⊕ˡ (sub c₁ ∷ ix 1 ∷ ix 0 ∷ [])) (out a)
-      each-at {N} {k} {x′} {a} r ck rd =
-        let ls , els , e₂ = bind⁻ {m = lanes (afterL (λ x → listC (3 + N) n (of (valuesOf x)) (ρ*c N))) (values (rows (rejoin c₁ (sh-tab N))))} (proj₁ (proj₂ (okE N)))
-        in proj₁ (okE N) , proj₁ (proj₂ (okE N)) , subst (λ L → _ ∈ rows L) (just-injective e₂)
+      each-at {N} {k} {x′} {a} r ck rd = go (just-injective (trans (sym (connected-is (3 + N) n (there (here refl)) c₁)) (proj₁ (proj₂ outer)))) (proj₂ (proj₂ outer))
+       where
+        reads = connected (there (here refl))
+        outer = bind⁻ {m = listC (3 + N) n reads (ρ*c N) c₁} (trans (sym (listC-is (3 + N) n eachS (ρ*c N) c₁)) (proj₁ (proj₂ (okE N))))
+
+        go : ∀ {o} → rejoin c₁ (sh-tab N) ≡ o
+           → bind (lanes (afterL (λ x → listC (3 + N) n (of (valuesOf x)) (ρ*c N))) (values (rows o))) (λ ls → just (mergeRows o ls)) ≡ just (proj₁ (okE N))
+           → TR (Tab n eachS ρ*c c₁ N) (k ⊕ˡ (sub c₁ ∷ ix 1 ∷ ix 0 ∷ [])) (out a)
+        go refl e₁ =
+         let ls , els , e₂ = bind⁻ {m = lanes (afterL (λ x → listC (3 + N) n (of (valuesOf x)) (ρ*c N))) (values (rows (rejoin c₁ (sh-tab N))))} e₁
+         in proj₁ (okE N) , proj₁ (proj₂ (okE N)) , subst (λ L → _ ∈ rows L) (just-injective e₂)
               (merge-lane-out (rejoin c₁ (sh-tab N)) ls (lane-of {ln = afterL (λ x → listC (3 + N) n (of (valuesOf x)) (ρ*c N))} els (values⁺ (rejoin-in c₁ (sh-tab N) r ck)) refl) (of-past (k ⊕ [ sub c₁ ] ⊕ [ ix 1 ]) (valuesOf x′) rd))
 
     -- The elaborated source's rows lie past its subscription.

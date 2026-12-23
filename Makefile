@@ -2,7 +2,7 @@
         wiring wiring-gate wiring-selftest unsafe-check dup-check dup-selftest \
         imports-check imports-fix imports-selftest comments-check comments-selftest \
         roadmap-check roadmap-selftest time-check time-lets time-selftest \
-        conv-report spelled-check spelled-tighten spelled-selftest \
+        conv-report spelled-check spelled-selftest \
         copies-check copies-selftest clock-selftest \
         find find-prose postulates cone notify split \
         ts-check ts-lint ts-format-check ts-gate
@@ -66,7 +66,7 @@ help:
 	@echo "  wiring        the wiring report (wiring-gate: the same, exiting 1)"
 	@echo "  imports-fix   delete unused imports and names"
 	@echo "  time-check    every definition the last gate timed within budget:  make time-check TIME_LOG=<agda log>"
-	@echo "  spelled-check   evaluators opaque, unfolded only at home, no new program spelled in a type"
+	@echo "  spelled-check   evaluators opaque, unfolded only at home, no program spelled under one a type can run"
 	@echo "  copies-check    no submodule through an applied alias, no application copying a whole tower"
 	@echo "  conv-report   comparisons settled by unfolding, per module:  make conv-report TIME_LOG=<log> [BASE=<log>]"
 	@echo "  split         cut a long module:  make split F=<file> (lists cuts);  make split F=<file> P='Mod Mod.B@120'"
@@ -166,14 +166,11 @@ conv-report:
 
 # ─────────────────────────────────────────────────────────────────────────
 # SPELLED-CHECK: an evaluator a type can run.  A guarded one is opaque and
-# unfolded only in its boundary modules; the rest are held to a ratchet.
+# unfolded only in its own module; under the rest, no program is spelled.
 # docs/spelled-check.md.
 # ─────────────────────────────────────────────────────────────────────────
 spelled-check:
 	@scripts/check-spelled.py --src $(SRC)
-
-spelled-tighten:
-	@scripts/check-spelled.py --src $(SRC) --tighten
 
 spelled-selftest:
 	@scripts/spelled-selftest/run.sh

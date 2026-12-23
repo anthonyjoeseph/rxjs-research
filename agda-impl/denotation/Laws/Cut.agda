@@ -16,6 +16,7 @@ module denotation.Laws.Cut where
 
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; [_]; length)
+open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (_∷_; lookup)
 open import Data.List.Relation.Unary.Any using (Any; here; there)
 open import Data.Nat using (ℕ; zero; suc; _≤_; _<_; z≤n; s≤s)
@@ -223,6 +224,49 @@ opaque
   capprox N n       (connected i)     ρ = lookup ρ i
   capprox N zero    (defer l)         ρ = spinN N
   capprox N (suc n) (defer l)         ρ = Op.defer (capprox N n (Later.force l) ρ)
+
+-- One former of the cut program, over its parts' denotations.
+Step : ∀ {Γ A} → ℕ → ℕ → Obs Timeline Γ A → DenEnv Γ → Den A
+Step N n       (cold c)          ρ = coldN N c
+Step N n       empty             ρ = Op.empty
+Step N n       (of xs)           ρ = Op.of xs
+Step N n       (map f s)         ρ = Op.map f (capprox N n s ρ)
+Step N n       (scan f z s)      ρ = Op.scan f z (capprox N n s ρ)
+Step N n       (takeWhile i p s) ρ = Op.takeWhile i p (capprox N n s ρ)
+Step N n       (flatMap op f s)  ρ = Op.flatMap op (λ a → capprox N n (f a) ρ) (capprox N n s ρ)
+Step N n       (connect s b)     ρ = Op.connect (capprox N n s ρ) λ h → capprox N n b (h ∷ ρ)
+Step N n       (connected i)     ρ = lookup ρ i
+Step N zero    (defer l)         ρ = spinN N
+Step N (suc n) (defer l)         ρ = Op.defer (capprox N n (Later.force l) ρ)
+
+opaque
+  unfolding capprox
+
+  -- THE CUT PROGRAM, OPENED ONE FORMER DEEP.  A proof about it reads it
+  -- here, and never unfolds it.
+  capprox-is : ∀ {Γ A} N n (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → capprox N n o ρ ≡ Step N n o ρ
+  capprox-is N n       (cold c)          ρ = refl
+  capprox-is N n       empty             ρ = refl
+  capprox-is N n       (of xs)           ρ = refl
+  capprox-is N n       (map f s)         ρ = refl
+  capprox-is N n       (scan f z s)      ρ = refl
+  capprox-is N n       (takeWhile i p s) ρ = refl
+  capprox-is N n       (flatMap op f s)  ρ = refl
+  capprox-is N n       (connect s b)     ρ = refl
+  capprox-is N n       (connected i)     ρ = refl
+  capprox-is N zero    (defer l)         ρ = refl
+  capprox-is N (suc n) (defer l)         ρ = refl
+
+  -- A flatMap whose lanes each list a value's values, over a hot.
+  listed-cut : ∀ {Γ X Y} K n o (gv : X → List Y) (i : X ∈ Γ) (ρ : DenEnv Γ)
+             → capprox K n (flatMap o (λ x → of (gv x)) (connected i)) ρ ≡ Op.flatMap o (λ x → Op.of (gv x)) (lookup ρ i)
+  listed-cut K n o gv i ρ = refl
+
+  -- A flatMap over it.
+  each-cut : ∀ {Γ X Y Z} K n op (g : Y → Obs Timeline Γ Z) o (gv : X → List Y) (i : X ∈ Γ) (ρ : DenEnv Γ)
+           → capprox K n (flatMap op g (flatMap o (λ x → of (gv x)) (connected i))) ρ
+           ≡ Op.flatMap op (λ a → capprox K n (g a) ρ) (Op.flatMap o (λ x → Op.of (gv x)) (lookup ρ i))
+  each-cut K n op g o gv i ρ = refl
 
 opaque
   unfolding capprox

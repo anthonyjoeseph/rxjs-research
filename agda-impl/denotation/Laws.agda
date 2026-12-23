@@ -510,9 +510,9 @@ compositional = record
   }
 
 -- MAP FUSES: `map (f ∘ g)` and `map f ∘ map g` have the same rows.
-map-fusion : ∀ {Γ A B C} (f : B → C) (g : A → B) (s : Obs Timeline Γ A) (ρ : DenEnv Γ)
-            → ⟦ map (f ∘ g) s ⟧ ρ ≅ ⟦ map f (map g s) ⟧ ρ
-map-fusion f g s ρ p = fuse , split
+map-fusion : ∀ {Γ A B C} (f : B → C) (g : A → B) (s : Obs Timeline Γ A) {t} → t ≡ map g s → (ρ : DenEnv Γ)
+           → ⟦ map (f ∘ g) s ⟧ ρ ≅ ⟦ map f t ⟧ ρ
+map-fusion f g s refl ρ p = fuse , split
   where
     -- A row's image, a pin to the same pin.
     Im : ∀ {X Y} → (Pos → Ev Y → Set) → Pos → Ev X → Set

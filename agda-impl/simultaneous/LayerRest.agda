@@ -37,8 +37,8 @@ open import denotation.Laws.Worlds using (Ok; _⊑_; ⊑-trans; ⊕-cancelˡ; �
 open import simultaneous.RowUnder using (module Under)
 import denotation.Laws.Worlds as Wd
 open import simultaneous.InvReads using (inv-capproxʳ; lane-r; lsrc-reads; Vars; Reads)
-open import denotation.Laws.Cut using (capprox)
-open import denotation.Laws.Reads using (each-cut; listed-cut; row-is; after-is; capprox-reads) renaming (module Reads to EvReads)
+open import denotation.Laws.Cut using (capprox; each-cut; listed-cut)
+open import denotation.Laws.Reads using (row-is; after-is; capprox-reads) renaming (module Reads to EvReads)
 open import denotation.Laws.Worlds.Leaves using (of-end)
 open import simultaneous.CombSent using (module EachAt)
 open import simultaneous.ConcatTwo using (module Two; starts₀)

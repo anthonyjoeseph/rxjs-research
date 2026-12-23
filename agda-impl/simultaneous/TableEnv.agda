@@ -34,7 +34,7 @@ open import Data.Unit using (⊤; tt)
 open import Data.Bool.Properties using (T-≡)
 open import Data.List.Properties using (∷-injective; ++-cancelˡ)
 open import Function using (_⇔_; Equivalence; mk⇔)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂; cong)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂; cong; cong₂)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; connected)
@@ -56,19 +56,19 @@ import quickcheck.Tabled.Exact as Ex
 open import quickcheck.Tabled.Exact.Base using (Exactly; sound)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.ElabUndone using (EnvU)
-open import simultaneous.Listing using (listC; listC-ok; listC-exact; UncutEnv)
+open import simultaneous.Listing using (listC; listC-ok; listC-exact; UncutEnv; read-wk; scanned-wk; of-wk)
 open import simultaneous.ListTR using (tr-at)
 open import simultaneous.ListPin using (listC-pin)
 open import simultaneous.ListAfter using (listC-past; listC-pinpast)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.TableCorr using (Rel; Corr; Same; OkAt; okAt)
+open import simultaneous.TableCorr using (Rel; Corr; Same; same; OkAt; okAt)
 open import simultaneous.TableKit using (Rows; TR; Got)
 open import simultaneous.Horizon using (Tag; free; held; module Cuts)
 open import simultaneous.HorizonCorr using (module Inter; Btw; PB; PA; Own; OwnPut)
-open import simultaneous.HorizonTree using (BdEnv; _∷ᵇ_; bd; bdP)
+open import simultaneous.HorizonTree using (BdEnv; _∷ᵇ_; bd; bdP; merge-bd)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate; reader; joinStep)
 
 ------------------------------------------------------------------------
 -- The subterm's two families of tables
@@ -1243,22 +1243,64 @@ Coh {Γ} n o F = ∀ (ρ : ℕ → All Tb.Listed Γ) uρ {Δ} (ρι : Ren Γ Δ)
                   {Sp Sp′} (al : Aligned (maps E) ρ Sp p p*) (al′ : Aligned (maps E′) ρ Sp′ p p*) (lk : LinkedOn (maps E) ρ Sp p p*) (lk′ : LinkedOn (maps E′) ρ Sp′ p p*) N y
               → CohAt n o F ρ uρ ρι ρ* uρ* E E′ p p* a a′ a* a*′ al al′ lk lk′ N y
 
+-- A SUBTERM'S RECORD, FROM ITS LISTINGS' EQUATIONS: a relation of what the
+-- subterm and its elaboration list, each opened one former deep.
+out-at : ∀ {Γ Δ A n} {o : Obs Timeline Γ A} {ρ : ℕ → All Tb.Listed Γ} {uρ : ∀ N → UncutEnv (ρ N)} {ρι : Ren Γ Δ} {ρ* : ℕ → All Tb.Listed Δ}
+           {uρ* : ∀ N → UncutEnv (ρ* N)} {Ψ : Maps Γ} {Sp} {D : DenOf ρ} {D* : DenOf ρ*} {p p* P Q}
+       → Tab n o ρ p ≡ P → Tab* n ρι o ρ* p* ≡ Q → (R : Rel Sp P Q p p*) → Rest Ψ ρ R
+       → SameBd (Rel.Bd R) (bdP n o ρ uρ (dbd D) p) → SameBd (Rel.Bd* R) (bd n (elab ρι o) ρ* uρ* (dbd D*) p*)
+       → Out n o ρ uρ ρι ρ* uρ* Ψ Sp D D* p p*
+out-at refl refl R r b b* = out R r b b*
+
+-- Two records from one pair of equations map alike where their relations
+-- do.
+same-at : ∀ {Γ Δ A n} {o : Obs Timeline Γ A} {ρ : ℕ → All Tb.Listed Γ} {uρ uρ′ : ∀ N → UncutEnv (ρ N)} {ρι : Ren Γ Δ} {ρ* : ℕ → All Tb.Listed Δ}
+            {uρ* uρ*′ : ∀ N → UncutEnv (ρ* N)} {Ψ Ψ′ : Maps Γ} {Sp Sp′} {D D′ : DenOf ρ} {D* D*′ : DenOf ρ*} {p p* P Q}
+            (e : Tab n o ρ p ≡ P) (e* : Tab* n ρι o ρ* p* ≡ Q) {R : Rel Sp P Q p p*} {R′ : Rel Sp′ P Q p p*}
+            {r : Rest Ψ ρ R} {r′ : Rest Ψ′ ρ R′} {b : SameBd (Rel.Bd R) (bdP n o ρ uρ (dbd D) p)} {b′ : SameBd (Rel.Bd R′) (bdP n o ρ uρ′ (dbd D′) p)}
+            {b* : SameBd (Rel.Bd* R) (bd n (elab ρι o) ρ* uρ* (dbd D*) p*)} {b*′ : SameBd (Rel.Bd* R′) (bd n (elab ρι o) ρ* uρ*′ (dbd D*′) p*)} {N y}
+        → Same R R′ N y
+        → Same (Out.rel (out-at {uρ = uρ} {uρ* = uρ*} {D = D} {D*} e e* R r b b*)) (Out.rel (out-at {uρ = uρ′} {uρ* = uρ*′} {D = D′} {D*′} e e* R′ r′ b′ b*′)) N y
+same-at refl refl s = s
+
+-- And such a record maps as its relation does, both ways.
+module _ {Γ Δ A n} {o : Obs Timeline Γ A} {ρ : ℕ → All Tb.Listed Γ} {uρ : ∀ N → UncutEnv (ρ N)} {ρι : Ren Γ Δ} {ρ* : ℕ → All Tb.Listed Δ}
+         {uρ* : ∀ N → UncutEnv (ρ* N)} {Ψ : Maps Γ} {Sp} {D : DenOf ρ} {D* : DenOf ρ*} {p p* P Q} where
+  same-out : (e : Tab n o ρ p ≡ P) (e* : Tab* n ρι o ρ* p* ≡ Q) → ∀ {R : Rel Sp P Q p p*} {r : Rest Ψ ρ R} {b b* N y}
+           → Same (Out.rel (out-at {uρ = uρ} {uρ* = uρ*} {D = D} {D*} e e* R r b b*)) R N y
+  same-out refl refl = same refl (λ nl → nl) (λ pl → pl)
+
+  out-same : (e : Tab n o ρ p ≡ P) (e* : Tab* n ρι o ρ* p* ≡ Q) → ∀ {R : Rel Sp P Q p p*} {r : Rest Ψ ρ R} {b b* N y}
+           → Same R (Out.rel (out-at {uρ = uρ} {uρ* = uρ*} {D = D} {D*} e e* R r b b*)) N y
+  out-same refl refl = same refl (λ nl → nl) (λ pl → pl)
+
+-- AN ELABORATED READER'S BOUNDARIES are its hot's and its scanned rows',
+-- whatever else is in scope.
+bd-read : ∀ {Δ X Y} n (i : AIE X ∈ Δ) (t : ℕ → Tb.Listed Y) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (t N ∷ ρ* N)) (B : ℕ → Pos → Tag → Set) (β : BdEnv Δ) p
+        → bd n (reader (connected (there i))) (λ N → t N ∷ ρ* N) uρ* (B ∷ᵇ β) p ≡ bd n (reader (connected i)) ρ* (λ N → proj₂ (uρ* N)) β p
+bd-read {X = X} n i t ρ* uρ* B β p =
+  cong₂ (λ sc ofs → merge-bd {B = ⊤} p (λ N → TR (sc N)) (β i) (λ _ _ _ _ _ → ⊥)
+                      (λ _ q → merge-bd {B = ⊤} q (λ N → TR (ofs (true ∷ false ∷ []) q N)) (λ _ _ _ → ⊥) (λ _ _ _ _ _ → ⊥) (λ _ _ _ _ _ → ⊥)))
+    (scanned-wk (3 +_) n i t ρ* (joinStep {X}) (true , ([] , [])) p) (of-wk (3 +_) n i t ρ*)
+
 -- A HOT'S READER LISTS ITS HOT WHATEVER ELSE IS IN SCOPE: its record
 -- under one more elaborated binder, and that record's map its own.
 opaque
-  unfolding listC
-
   rd-wk : ∀ {Γ Δ X Y n} {i : X ∈ Γ} {ρ : ℕ → All Tb.Listed Γ} {uρ : ∀ N → UncutEnv (ρ N)} {ρι : Ren Γ Δ} {ρ* : ℕ → All Tb.Listed Δ} {t : ℕ → Tb.Listed Y}
             {uρ* : ∀ N → UncutEnv (t N ∷ ρ* N)} {Ψ : Maps Γ} {Sp} {D : DenOf ρ} {D* : DenOf ρ*} (h : HotD D* t) {p p*}
         → Out n (connected i) ρ uρ ρι ρ* (λ N → proj₂ (uρ* N)) Ψ Sp D D* p p*
         → Out n (connected i) ρ uρ (wk ρι) (λ N → t N ∷ ρ* N) uρ* Ψ Sp D (den-cons h) p p*
-  rd-wk h O = out (Out.rel O) (Out.rest O) (Out.bd-pin O) (Out.bd-pin* O)
+  rd-wk {X = X} {n = n} {i = i} {ρι = ρι} {ρ*} {t} {uρ*} {D* = D*} h {p* = p*} O =
+    out-at refl (read-wk (3 +_) n (ρι (∈-map⁺ AIE i)) t ρ* (λ x → proj₁ (proj₂ x)) (λ x → proj₂ (proj₂ x)) (joinStep {X}) (true , ([] , [])) p*)
+      (Out.rel O) (Out.rest O) (Out.bd-pin O)
+      (subst (SameBd _) (sym (bd-read {X = X} n (ρι (∈-map⁺ AIE i)) t ρ* uρ* (hbd h) (dbd D*) p*)) (Out.bd-pin* O))
 
   rd-wk-same : ∀ {Γ Δ X Y n} {i : X ∈ Γ} {ρ : ℕ → All Tb.Listed Γ} {uρ : ∀ N → UncutEnv (ρ N)} {ρι : Ren Γ Δ} {ρ* : ℕ → All Tb.Listed Δ} {t : ℕ → Tb.Listed Y}
                  {uρ* : ∀ N → UncutEnv (t N ∷ ρ* N)} {Ψ Ψ′ : Maps Γ} {Sp Sp′} {D D′ : DenOf ρ} {D* D*′ : DenOf ρ*} (h : HotD D* t) (h′ : HotD D*′ t) {p p*}
                (O : Out n (connected i) ρ uρ ρι ρ* (λ N → proj₂ (uρ* N)) Ψ Sp D D* p p*) (O′ : Out n (connected i) ρ uρ ρι ρ* (λ N → proj₂ (uρ* N)) Ψ′ Sp′ D′ D*′ p p*) {N y}
              → Same (Out.rel O) (Out.rel O′) N y → Same (Out.rel (rd-wk {uρ* = uρ*} h O)) (Out.rel (rd-wk {uρ* = uρ*} h′ O′)) N y
-  rd-wk-same h h′ O O′ s = s
+  rd-wk-same {X = X} {n = n} {i = i} {ρι = ρι} {ρ*} {t} h h′ {p* = p*} O O′ s =
+    same-at {o = connected i} {ρι = wk ρι} {ρ* = λ N → t N ∷ ρ* N} refl (read-wk (3 +_) n (ρι (∈-map⁺ AIE i)) t ρ* (λ x → proj₁ (proj₂ x)) (λ x → proj₂ (proj₂ x)) (joinStep {X}) (true , ([] , [])) p*) s
 
 -- An elaborated binder no plain subterm reads changes no reader.
 env-wk : ∀ {Γ Δ X} {ρ : ℕ → All Tb.Listed Γ} {ρι : Ren Γ Δ} {ρ* : ℕ → All Tb.Listed Δ} {t : ℕ → Tb.Listed X}

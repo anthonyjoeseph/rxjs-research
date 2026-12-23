@@ -28,7 +28,8 @@ open import denotation.EmissionSet using (Ev; out; skip; end; pin; enter; Proper
 import denotation.EmissionSet as ES
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-ext; ≼-trans; ≼-split; ≼-≺-≺; ≺-≼-≺; ≼-or-≻)
 open import denotation.Laws.Worlds using (notT; InvAt; world-after; ⊕-identityʳ; _⊑_; ⊑-≼; ⊑-trans; ⊑-inside; inside-⊑)
-open import denotation.Laws.Cut using (capprox)
+open import denotation.Laws.Cut using (capprox; capprox-is)
+open import denotation.Laws.Reads using (row-is)
 open import denotation.Laws.Fold using (fold-dec)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Nth using (module Nths)
@@ -74,7 +75,7 @@ module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
             {ρ : ℕ → All Tb.Listed Θ} (u : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) (st : Pos) (ad : Admits D st) (N : ℕ)
             (ux : ∀ h → Undone (capprox (3 + N) n (elab ρ′ o) (h ∷ den D N))) where
   open Ending n ρ′ o {ρ} u D st ad N ux
-  open Lane n ρ′ o {ρ} u D st ad N ux using (Fr; few-fr; Ix; Sc; scV; scS; Past; done-back; frame-past; ccf-end; P₀; ccf; env₁; env₂; Bp; Mark; frame-mark; done-fwd;
+  open Lane n ρ′ o {ρ} u D st ad N ux using (Fr; Fr-is; oq; few-fr; Ix; Sc; scV; scS; Past; done-back; frame-past; ccf-end; P₀; ccf; env₁; env₂; Bp; Mark; frame-mark; done-fwd;
     module Fwd; module Thru) renaming (module At to EndAt)
   open Nths Ob using (nth-inj)
 
@@ -173,13 +174,12 @@ module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
 
     -- The reader's row, as heard, is the take's.
     opaque
-      unfolding capprox
       shows : ∀ {e} → Rejoin R (Proper σ₂) V e → Bare e → (∀ {a} → e ≡ out a → T (undone a))
             → TR (listC K n (laneˢ x) (ρ N) st) V e
       shows {e} rj b ud = tr-of (up L≺V nf e fr b ud)
         where
           fr : Fr V e
-          fr = raw-in K n (framed lanePart) tt {ℓ₂ N} (den-ex D₂ N) (u₂ N) Bc (Joining.lane ob₁ (1 , 1 , nth₁) (1 , R , sb₁ , (hot-in n (Sh lanePart) {ℓ₁} u₁ D₁ B₀ N R rj , R≺V)) (λ ()) (bare-work e b))
+          fr = raw-in K n (framed lanePart) tt {ℓ₂ N} Fr-is (den-ex D₂ N) (u₂ N) Bc (Joining.lane ob₁ (1 , 1 , nth₁) (1 , R , sb₁ , (row-is (sym (capprox-is K n (piece lanePart 1) ρ₂)) (hot-in n (Sh lanePart) {ℓ₁} u₁ D₁ B₀ N R rj) , R≺V)) (λ ()) (bare-work e b))
 
   ----------------------------------------------------------------------
   -- The lane's rows under the reader
@@ -267,9 +267,8 @@ module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
 
     -- Not under the share: the pin, kept.
     opaque
-      unfolding capprox
       kept-row : T (not (inside S z)) → TR (listC K n (laneˢ x) (ρ N) st) (z ⊕ [ ix 0 ]) (pin p′)
-      kept-row ni = via (raw-in K n (connect (Sh lanePart) ccf) tt {ℓ₁ N} {env₁} (den-ex D₁ N) (u₁ N) (P₀ ⊕ [ ix 0 ]) (Connecting.kept σz alive ni in-z))
+      kept-row ni = via (raw-in K n (connect (Sh lanePart) ccf) tt {ℓ₁ N} {env₁} (capprox-is K n (connect (Sh lanePart) ccf) env₁) (den-ex D₁ N) (u₁ N) (P₀ ⊕ [ ix 0 ]) (Connecting.kept σz alive ni in-z))
         p′≺ (⊑-inside (⊑-trans (inside-⊑ p′ z in-z) ([ ix 0 ] , refl)))
 
     pin-row : TR (listC K n (laneˢ x) (ρ N) st) (z ⊕ [ ix 0 ]) (pin p′)
@@ -286,7 +285,6 @@ module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
 
   -- The reader's subscription.
   opaque
-    unfolding capprox
     sub-R : ∀ {i s} → Bd.Sub i (Bc ⊕ [ ix 1 ]) s 1 → s ≡ R
     sub-R {s = s} sb = proj₂ (proj₂ (BI.sub-fun (subst (λ j → Bd.Sub j (Bc ⊕ [ ix 1 ]) s 1) (nth-inj (proj₁ sb) nth₁) sb) sb₁))
 
@@ -311,9 +309,11 @@ module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
       one-none ()
 
   opaque
-    unfolding Sh′ capprox
+    unfolding Sh′
     share-fr : ∀ {c₀} → enter (capprox K n (Sh′ lanePart) ρ₀) L c₀ end → Fr c₀ end
-    share-fr (ES.Connecting.body (ES.Connecting.body r , _) , _) = ccf-end r
+    share-fr r with row-is (capprox-is K n (Sh′ lanePart) ρ₀) r
+    ... | (ES.Connecting.body b , _) with row-is (capprox-is K n (connect (Sh lanePart) ccf) env₁) b
+    ...   | (ES.Connecting.body b′ , _) = ccf-end b′
 
     peel-v′ : ∀ k P {q a} → enter (capprox K n (Sh′ k) ρ₀) P q (out a) → Peel.Told k P q a
     peel-v′ k P l = Peel.peel-v k P l
@@ -322,7 +322,6 @@ module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
   told k P {v} {a} oa (s₀ , a₀ , fa , eq) = subst (λ c → Peel.FrP k P v (out c)) (tell-back (proj₁ s₀) a₀ (sym eq) (one-undone a oa)) fa
 
   opaque
-    unfolding capprox
     part-v : ∀ {q₁ k v a} → enter (Op.of (lanePart ∷ burstPart ∷ [])) st q₁ (out k) → Peel.Read k (q₁ ⊕ [ ix 1 ]) v a → Under v a
     part-v (at-out , _)             (_ , _ , sb , h) = under-at (sub-R sb) h
     part-v {q₁} (on-out at-out , _) (_ , _ , _ , h)  = ⊥-elim (Peel.burst-h burstPart (q₁ ⊕ [ ix 1 ]) refl h)
@@ -351,18 +350,17 @@ module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
   ended-fail : ∀ {c} → Ended (ES.LaneOf (λ k → capprox K n (Sh′ k) ρ₀) (st ⊕ [ ix 0 ]) lanePart) c → ¬ TakeWhile.Failed true undone (Row K n M ρ₀ st) c → ⊥
   ended-fail = ended-gen (λ k → capprox K n (Sh′ k) ρ₀) share-fr
 
-  st-end : ∀ {c} → Ended (enter (Op.of (lanePart ∷ burstPart ∷ [])) st) c → (st ⊕ [ ix 0 ]) ≺ c
-  st-end (_ , (on-out (on-out at-end) , _) , le) = ≺-≼-≺ {st ⊕ [ ix 0 ]} {st ⊕ [ last ]} {_} (part-≺ st {ix 0} {last} [] [] refl) le
+  st-end : ∀ {c} → Ended (enter (capprox K n (of (lanePart ∷ burstPart ∷ [])) ρ₀) st) c → (st ⊕ [ ix 0 ]) ≺ c
+  st-end (_ , o , le) with row-is (capprox-is K n (of (lanePart ∷ burstPart ∷ [])) ρ₀) o
+  ... | (on-out (on-out at-end) , _) = ≺-≼-≺ {st ⊕ [ ix 0 ]} {st ⊕ [ last ]} {_} (part-≺ st {ix 0} {last} [] [] refl) le
 
   opaque
-    unfolding capprox
-    done-none : ∀ {c} → Merge.Done (λ k → capprox K n (Sh′ k) ρ₀) (enter (Op.of (lanePart ∷ burstPart ∷ [])) st) c
+    done-none : ∀ {c} → Merge.Done (λ k → capprox K n (Sh′ k) ρ₀) (enter (capprox K n (of (lanePart ∷ burstPart ∷ [])) ρ₀) st) c
               → ¬ TakeWhile.Failed true undone (Row K n M ρ₀ st) c → ⊥
-    done-none (ov , ln) = ended-fail (ln (raw-in K n (of (lanePart ∷ burstPart ∷ [])) tt {ρ N} (den-ex D N) (u N) st at-out) tt (st-end ov) (λ ()))
+    done-none (ov , ln) = ended-fail (ln oq tt (st-end ov) (λ ()))
 
   -- The merge never ends before the take fails.
   opaque
-    unfolding capprox
     end-none : ∀ {c} → Row K n M ρ₀ st c end → ¬ TakeWhile.Failed true undone (Row K n M ρ₀ st) c → ⊥
     end-none {c} r = done-none (mergeEndR K n Sh′ (of (lanePart ∷ burstPart ∷ [])) ρ₀ st c (subst (λ m → Row K n m ρ₀ st c end) M-eq r))
 
@@ -420,12 +418,11 @@ module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
 
     -- Not under the share: the end, echoed.
     opaque
-      unfolding capprox
       echo-row : T (not (inside S z)) → TR (listC K n (laneˢ x) (ρ N) st) (z ⊕ [ ix 0 ]) skip
       echo-row ni = tr-of (stepR K n undone M {ρ N} {ρ₀} (den-ex D N) (u N) st (z ⊕ [ ix 0 ]) (Thru.m-val (z ⊕ [ ix 0 ]) c₁ tt L≺) nf₀)
         where
           c₁ : enter (capprox K n (connect (Sh lanePart) ccf) env₁) (P₀ ⊕ [ ix 0 ]) (z ⊕ [ ix 0 ]) skip
-          c₁ = raw-in K n (connect (Sh lanePart) ccf) tt {ℓ₁ N} {env₁} (den-ex D₁ N) (u₁ N) (P₀ ⊕ [ ix 0 ]) (Connecting.echo σ₂-end alive tt ni)
+          c₁ = raw-in K n (connect (Sh lanePart) ccf) tt {ℓ₁ N} {env₁} (capprox-is K n (connect (Sh lanePart) ccf) env₁) (den-ex D₁ N) (u₁ N) (P₀ ⊕ [ ix 0 ]) (Connecting.echo σ₂-end alive tt ni)
 
     end-row : Σ (Ev (IE B)) λ e″ → TR (listC K n (laneˢ x) (ρ N) st) (z ⊕ [ ix 0 ]) e″
     end-row = skip , echo-row (not-in lx (inside S z) refl)

@@ -14,17 +14,18 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Product using (_×_; _,_)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; cong)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst; cong)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; of)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; out; end; enter; at-out; on-out; _≺_; module Values; module Bounded)
+open import denotation.EmissionSet using (EmissionSet; out; end; enter; at-out; on-out; _≺_; module Op; module Values; module Bounded)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≼-refl; ≺-≼-≺)
 open import denotation.Laws.Nth using (module Nths)
 open import denotation.Laws.BoundedInv using (end-uniq)
-open import denotation.Laws.Cut using (capprox)
+open import denotation.Laws.Cut using (capprox; capprox-is)
+open import denotation.Laws.Reads using (row-is)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
@@ -59,13 +60,15 @@ module ShareCut {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ 
     S0 = SS.S ⊕ [ ix 0 ]
     S1 = SS.S ⊕ [ ix 1 ]
 
+    of-is : capprox (3 + N) n (of (true ∷ false ∷ [])) SS.ρ₁ ≡ Op.of (true ∷ false ∷ [])
+    of-is = capprox-is (3 + N) n (of (true ∷ false ∷ [])) SS.ρ₁
+
     cut-in : ∀ {X} (o : Obs Timeline _ X) q {k e} → enter (capprox (3 + N) n o SS.ρ₁) q k e → Cut n o SS.ℓ₁ q N k e
     cut-in o q = tr-out (3 + N) n o (den-ex SS.D₁ N) (SS.u₁ N) q
 
     opaque
-      unfolding capprox
       o-in : ∀ {k e} → O N k e → SS.Os k e
-      o-in = tr-in (3 + N) n (of (true ∷ false ∷ [])) (den-ex SS.D₁ N) (SS.u₁ N) SS.S
+      o-in x = row-is of-is (tr-in (3 + N) n (of (true ∷ false ∷ [])) (den-ex SS.D₁ N) (SS.u₁ N) SS.S x)
 
     os-val : ∀ {q a} → SS.Os q (out a) → (q ≡ S0 × a ≡ true) ⊎ (q ≡ S1 × a ≡ false)
     os-val (at-out , _)                 = inj₁ (refl , refl)
@@ -74,14 +77,12 @@ module ShareCut {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ 
 
     -- The two values, first and second.
     opaque
-      unfolding capprox
       o₀ : O N S0 (out true)
-      o₀ = cut-in (of (true ∷ false ∷ [])) SS.S SS.os₀
+      o₀ = cut-in (of (true ∷ false ∷ [])) SS.S (row-is (sym of-is) SS.os₀)
 
     opaque
-      unfolding capprox
       o₁ : O N S1 (out false)
-      o₁ = cut-in (of (true ∷ false ∷ [])) SS.S SS.os₁
+      o₁ = cut-in (of (true ∷ false ∷ [])) SS.S (row-is (sym of-is) SS.os₁)
 
     nC₀ : Values.Nth (O N) 0 S0 true
     nC₀ = Values.first o₀ λ x → SS.os-min (o-in x)

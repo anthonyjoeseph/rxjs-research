@@ -10,7 +10,7 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Relation.Unary.All using (All; _∷_)
+open import Data.List.Relation.Unary.All using (All; _∷_; lookup)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Nat using (ℕ; _+_; s≤s; z≤n)
 open import Data.Maybe using (just; nothing)
@@ -20,7 +20,7 @@ open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Relation.Nullary using (¬_; Dec; yes; no)
 
-open import Tree using (Obs; mergeᶠ; empty; of; flatMap; scan; connected)
+open import Tree using (Obs; mergeᶠ; empty; of; flatMap; scan; connect)
 open import denotation.Position using (Pos; Label; ix; sub; last; root; _≟ᵖ_; _⊕_)
 open import denotation.Events using (Timeline; fresh; ofᴱ)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; Den; DenEnv; enter; Proper; Rejoin; ended; at-out;
@@ -29,7 +29,9 @@ open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; 
 import denotation.EmissionSet as ES
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ≼-refl; ≺→≼; ≺-ext; ≺-≼-≺)
 open import denotation.Laws.Worlds using (notT; InvAt)
-open import denotation.Laws.Cut using (capprox; inv-capprox; ix-asc)
+open import denotation.Laws.Cut using (capprox; Step; capprox-is; listed-cut; inv-capprox; ix-asc)
+open import denotation.Laws.Reads using (Reads; row-is; capprox-reads)
+open import denotation.Laws.Worlds.Leaves using (of-inv)
 open import denotation.Laws.BoundedInv using (module BoundedI; end-uniq)
 open import denotation.Laws.Nth using (module Nths)
 import quickcheck.Tabled as Tb
@@ -37,7 +39,7 @@ open import quickcheck.Tabled using (hotOf; rows)
 open import quickcheck.Tabled.Exact using (EnvRel; rejoin-exact; proper-exact)
 open import quickcheck.Tabled.Exact.Base using (sound; complete)
 open import simultaneous.SObs using (lone; Part; lanePart; burstPart; module Elaborate)
-open import simultaneous.Listing using (listC; listC-ok; listC-exact; raw-exact; in-raw; Raw; Own; UncutEnv)
+open import simultaneous.Listing using (listC; listC-is; listC-ok; listC-exact; raw-exact; of-exact; in-raw; Raw; Own; UncutEnv)
 open import simultaneous.TableKit using (TR)
 open import denotation.Up using (up; up-⊕)
 open import simultaneous.Readings using (instantOf)
@@ -74,11 +76,28 @@ emitAt r = r ⊕ˡ (ix 1 ∷ ix 1 ∷ ix 1 ∷ ix 0 ∷ [])
 ------------------------------------------------------------------------
 -- Rows read off listings
 
--- An operator's row before truncation is a row.
-raw-in : ∀ {Γ X} K n (o : Obs Timeline Γ X) → Own o → {ρL : All Tb.Listed Γ} {ρD : DenEnv Γ} → EnvRel ρL ρD → UncutEnv ρL
-       → ∀ p {q e} → Raw (capprox K n o ρD) p q e → enter (capprox K n o ρD) p q e
-raw-in K n o ow ex u p x with listC-ok K n o u p
-... | l , eq , ul = in-raw (capprox K n o _) p (raw-exact K n o ow ex p eq) ul x
+-- An operator's row before truncation is a row, the program read as `d`.
+raw-in : ∀ {Γ X} K n (o : Obs Timeline Γ X) → Own o → {ρL : All Tb.Listed Γ} {ρD : DenEnv Γ} {d : Den X} → capprox K n o ρD ≡ d → EnvRel ρL ρD → UncutEnv ρL
+       → ∀ p {q e} → Raw d p q e → enter (capprox K n o ρD) p q e
+raw-in K n o ow {ρD = ρD} eq ex u p {q} {e} x with listC-ok K n o u p
+... | l , el , ul = row-is (sym (capprox-is K n o ρD))
+  (in-raw (Step K n o ρD) p (raw-exact K n o ow ex p (trans (sym (listC-is K n o _ p)) el)) ul (subst (λ w → Raw w p q e) (trans (sym eq) (capprox-is K n o ρD)) x))
+
+-- An `of`'s rows.
+of-ent : ∀ {X : Set} (xs : List X) p {q e} → ES.InE (ofᴱ p 0 xs) q e → enter (Op.of xs) p q e
+of-ent xs p = in-raw (Op.of xs) p (λ _ → of-exact p xs) refl
+
+-- The blocker lists nothing, over its trigger; an `empty` lists its end
+-- only; a pair's flatMap reads its lanes at its values.
+block-is : ∀ {Γ X} K n (ρ : DenEnv (⊤ ∷ Γ)) → capprox K n (blockˢ {X = X}) ρ ≡ Op.flatMap (mergeᶠ nothing) (λ _ → Op.of []) (lookup ρ (here refl))
+block-is K n ρ = listed-cut K n (mergeᶠ nothing) (λ _ → []) (here refl) ρ
+
+empty-out : ∀ {X : Set} p {k y} → enter (Op.empty {A = X}) p k (out y) → ⊥
+empty-out p (() , _)
+
+pairs-is : ∀ {Γ X Y} K n (f : X → Obs Timeline Γ Y) xs (ρ : DenEnv Γ)
+         → capprox K n (flatMap (mergeᶠ (just 1)) f (of xs)) ρ ≡ Op.flatMap (mergeᶠ (just 1)) (λ a → capprox K n (f a) ρ) (Op.of xs)
+pairs-is K n = Reads.pair-is (capprox-reads K n) (mergeᶠ (just 1))
 
 -- A connect's hot, read before truncation.
 hot-in : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Tb.Listed Γ} (u : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) c N p {q e}
@@ -202,16 +221,25 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
   σ₂ : EmissionSet B
   σ₂ = enter (capprox K n Sh ρ₁) S
 
+  -- The trigger, an `empty`; the share, a concat of its children.
+  σ₁-is : capprox K n (empty {A = ⊤}) ρ₀ ≡ Op.empty
+  σ₁-is = capprox-is K n empty ρ₀
+
+  shD : Den B
+  shD = Op.flatMap (mergeᶠ (just 1)) (λ b → capprox K n (F b) ρ₁) (Op.of (true ∷ false ∷ []))
+
+  Sh-is : capprox K n Sh ρ₁ ≡ shD
+  Sh-is = pairs-is K n F (true ∷ false ∷ []) ρ₁
+
   -- The trigger: its end only.
   opaque
-    unfolding capprox
     σ₁-end : σ₁ (L₁ ⊕ [ last ]) end
-    σ₁-end = raw-in K n (empty {A = ⊤}) tt (den-ex D N) (u N) L₁ at-end
+    σ₁-end = raw-in K n (empty {A = ⊤}) tt σ₁-is (den-ex D N) (u N) L₁ at-end
 
   opaque
-    unfolding capprox
     σ₁-end⁻ : ∀ {c′} → σ₁ c′ end → c′ ≡ L₁ ⊕ [ last ]
-    σ₁-end⁻ (at-end , _) = refl
+    σ₁-end⁻ r with row-is σ₁-is r
+    ... | (at-end , _) = refl
 
   H₁-end : Proper σ₁ (L₁ ⊕ [ last ]) end
   H₁-end = σ₁-end , λ c′ → subst (λ c″ → (L₁ ⊕ [ last ]) ≼ c″) (sym (σ₁-end⁻ c′)) (≼-refl {L₁ ⊕ [ last ]})
@@ -225,16 +253,16 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
 
   -- The trigger, joined anywhere, holds its end only.
   opaque
-    unfolding capprox
     hot-no : ∀ {z k y} → enter (ES.hot (Proper σ₁)) z k (out y) → ⊥
     hot-no r with hot-out r
-    ... | _ , ((() , _) , _) , _
+    ... | _ , (x , _) , _ = empty-out L₁ (row-is σ₁-is x)
 
   opaque
-    unfolding capprox
     hot-skip : ∀ {z k} → enter (ES.hot (Proper σ₁)) z k skip → ⊥
-    hot-skip (ES.shown ((() , _) , _) _ _ , _)
-    hot-skip (ES.heard ((() , _) , _) _ , _)
+    hot-skip (ES.shown (x , _) _ _ , _) with row-is σ₁-is x
+    ... | (() , _)
+    hot-skip (ES.heard (x , _) _ , _) with row-is σ₁-is x
+    ... | (() , _)
 
   hot-pin : ∀ {z k r} → enter (ES.hot (Proper σ₁)) z k (pin r) → ⊥
   hot-pin (ES.shown _ () _ , _)
@@ -251,22 +279,19 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
 
   okS = admits-at D₁ aS N
   module BS = BoundedI okS 1 (λ b → capprox K n (F b) ρ₁) (λ b → inv-capprox K n (F b) ρ₁ (den-ok D₁ N))
-    (inv-capprox K n (of (true ∷ false ∷ [])) ρ₁ (den-ok D₁ N) S okS)
+    (of-inv (true ∷ false ∷ []) S okS)
 
   opaque
-    unfolding capprox
     os₀ : Os (S ⊕ [ ix 0 ]) (out true)
-    os₀ = raw-in K n (of (true ∷ false ∷ [])) tt {ℓ₁ N} (den-ex D₁ N) (u₁ N) S at-out
+    os₀ = of-ent (true ∷ false ∷ []) S at-out
 
   opaque
-    unfolding capprox
     os₁ : Os (S ⊕ [ ix 1 ]) (out false)
-    os₁ = raw-in K n (of (true ∷ false ∷ [])) tt {ℓ₁ N} (den-ex D₁ N) (u₁ N) S (on-out at-out)
+    os₁ = of-ent (true ∷ false ∷ []) S (on-out at-out)
 
   opaque
-    unfolding capprox
     os-end : Os (S ⊕ [ last ]) end
-    os-end = raw-in K n (of (true ∷ false ∷ [])) tt {ℓ₁ N} (den-ex D₁ N) (u₁ N) S (on-out (on-out at-end))
+    os-end = of-ent (true ∷ false ∷ []) S (on-out (on-out at-end))
 
   S01 : (S ⊕ [ ix 0 ]) ≺ (S ⊕ [ ix 1 ])
   S01 = ix-asc S (s≤s z≤n)
@@ -295,10 +320,9 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
   Iblk = inv-capprox K n (F true) ρ₁ (den-ok D₁ N) bq (admits-at D₁ abq N)
 
   opaque
-    unfolding capprox
     blk-end : enter (capprox K n (F true) ρ₁) bq T′ end
     blk-end = subst (λ o′ → enter (capprox K n o′ ρ₁) bq T′ end) (sym fb)
-      (raw-in K n (blockˢ {X = B}) tt {ℓ₁ N} (den-ex D₁ N) (u₁ N) bq
+      (raw-in K n (blockˢ {X = B}) tt {ℓ₁ N} (block-is K n ρ₁) (den-ex D₁ N) (u₁ N) bq
         (Joining.oend r₁-end ((T′ , r₁-end , ≼-refl {T′}) , λ hq _ _ _ → ⊥-elim (hot-no hq))))
 
   bq-T : bq ≺ T′
@@ -311,7 +335,6 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
   blk-ends = S ⊕ [ ix 0 ] , true , bq , nS₀ , Bs.room (s≤s z≤n) , (blk-end , bq-T)
 
   opaque
-    unfolding capprox
     blk-uniq : ∀ {c′} → Bs.Ends 0 [] c′ → c′ ≡ T′
     blk-uniq (_ , _ , _ , nq , sq , af) with BS.sub-fun (nq , sq) sbS₀
     ... | refl , refl , refl = end-uniq Iblk (proj₁ af) blk-end
@@ -338,9 +361,8 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
 
   -- The child's rows, but its end, are the share's.
   opaque
-    unfolding capprox
     share-row : ∀ {k e} → enter (capprox K n (F false) ρ₁) Xp k e → Xp ≺ k → Work e → σ₂ k e
-    share-row r lt w = raw-in K n Sh tt {ℓ₁ N} (den-ex D₁ N) (u₁ N) S (Joining.lane os₁ (1 , false , nS₁) (1 , Xp , sbX , (r , lt)) (λ ()) w)
+    share-row r lt w = raw-in K n Sh tt {ℓ₁ N} Sh-is (den-ex D₁ N) (u₁ N) S (Joining.lane os₁ (1 , false , nS₁) (1 , Xp , sbX , (r , lt)) (λ ()) w)
 
   share-out : ∀ {k y} → enter (capprox K n (F false) ρ₁) Xp k (out y) → Xp ≺ k → σ₂ k (out y)
   share-out r lt = share-row r lt tt
@@ -354,7 +376,6 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
   os-end⁻ (on-out (on-out at-end) , _) = refl
 
   opaque
-    unfolding capprox
     child-lane : ∀ {c′} → (Σ Pos λ c₂ → Bs.Lane (S ⊕ [ ix 1 ]) false c₂ end × c₂ ≼ c′)
                → Σ Pos λ c₀ → enter (capprox K n (F false) ρ₁) Xp c₀ end × Xp ≺ c₀ × c₀ ≼ c′
     child-lane (c₂ , (i , s , sb , (xe , lt)) , le) with nth-injS (proj₁ sb) nS₁
@@ -366,38 +387,40 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
     child-lane {c′} (ln os₁ (1 , false , nS₁) (≺-≼-≺ {S ⊕ [ ix 1 ]} {c₀} {c′} (subst ((S ⊕ [ ix 1 ]) ≺_) (sym (os-end⁻ oe)) S1-Sl) le) (λ ()))
 
   opaque
-    unfolding capprox
     share-end⁻ : ∀ {c′} → σ₂ c′ end → Σ Pos λ c₀ → enter (capprox K n (F false) ρ₁) Xp c₀ end × Xp ≺ c₀ × c₀ ≼ c′
-    share-end⁻ (Joining.oend _ d , _)          = child-ended d
-    share-end⁻ (Joining.lend _ _ _ _ _ d , _)  = child-ended d
-    share-end⁻ (Joining.lane _ _ _ _ () , _)
-    share-end⁻ (Joining.run () _ , _)
-    share-end⁻ (Joining.rend () _ _ , _)
+    share-end⁻ r = go (row-is Sh-is r)
+      where
+        go : ∀ {c′} → enter shD S c′ end → Σ Pos λ c₀ → enter (capprox K n (F false) ρ₁) Xp c₀ end × Xp ≺ c₀ × c₀ ≼ c′
+        go (Joining.oend _ d , _)          = child-ended d
+        go (Joining.lend _ _ _ _ _ d , _)  = child-ended d
+        go (Joining.lane _ _ _ _ () , _)
+        go (Joining.run () _ , _)
+        go (Joining.rend () _ _ , _)
 
   -- The blocker sends no value, so the share's values are the child's.
   opaque
-    unfolding capprox
     no-blk : ∀ {s′ k y} → enter (capprox K n (F true) ρ₁) s′ k (out y) → ⊥
-    no-blk {s′} {k} {y} r with each-one (λ _ → []) (capprox K n (connected (here refl)) ρ₁) s′ (subst (λ o′ → enter (capprox K n o′ ρ₁) s′ k (out y)) fb r)
+    no-blk {s′} {k} {y} r with each-one (λ _ → []) (lookup ρ₁ (here refl)) s′ (row-is (block-is K n ρ₁) (subst (λ o′ → enter (capprox K n o′ ρ₁) s′ k (out y)) fb r))
     ... | _ , _ , _ , ()
 
   opaque
-    unfolding capprox
     share-val⁻ : ∀ {k y} → σ₂ k (out y) → enter (capprox K n (F false) ρ₁) Xp k (out y)
-    share-val⁻ (Joining.lane (at-out , _) _ (_ , _ , _ , (r , _)) _ _ , _) = ⊥-elim (no-blk r)
-    share-val⁻ (Joining.lane (on-out at-out , _) _ (i , s , sb , (r , _)) _ _ , _) with nth-injS (proj₁ sb) nS₁
-    ... | refl with BS.sub-fun sb sbX
-    ...   | (_ , _ , refl) = r
-    share-val⁻ (Joining.lane (on-out (on-out ()) , _) _ _ _ _ , _)
-    share-val⁻ (Joining.run () _ , _)
+    share-val⁻ r = go (row-is Sh-is r)
+      where
+        go : ∀ {k y} → enter shD S k (out y) → enter (capprox K n (F false) ρ₁) Xp k (out y)
+        go (Joining.lane (at-out , _) _ (_ , _ , _ , (r , _)) _ _ , _) = ⊥-elim (no-blk r)
+        go (Joining.lane (on-out at-out , _) _ (i , s , sb , (r , _)) _ _ , _) with nth-injS (proj₁ sb) nS₁
+        ... | refl with BS.sub-fun sb sbX
+        ...   | (_ , _ , refl) = r
+        go (Joining.lane (on-out (on-out ()) , _) _ _ _ _ , _)
+        go (Joining.run () _ , _)
 
   -- The blocker shows no work: the trigger it reads holds none.
   opaque
-    unfolding capprox
     blk-work : ∀ {s′ k e} → enter (capprox K n (F true) ρ₁) s′ k e → Work e → ⊥
-    blk-work {s′} {k} {e} r = go (subst (λ o′ → enter (capprox K n o′ ρ₁) s′ k e) fb r)
+    blk-work {s′} {k} {e} r = go (row-is (block-is K n ρ₁) (subst (λ o′ → enter (capprox K n o′ ρ₁) s′ k e) fb r))
       where
-        go : enter (capprox K n (blockˢ {X = B}) ρ₁) s′ k e → Work e → ⊥
+        go : enter (Op.flatMap (mergeᶠ nothing) (λ _ → Op.of []) (lookup ρ₁ (here refl))) s′ k e → Work e → ⊥
         go (Joining.val oq , _)                _ = hot-no oq
         go (Joining.step oq , _)               _ = hot-skip oq
         go (Joining.opin oq , _)               _ = hot-pin oq
@@ -423,7 +446,6 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
   os-inst (on-out (on-out at-end) , _) = iS [ last ]
 
   opaque
-    unfolding capprox
     blk-inst : ∀ {i s c′} → Bs.Sub i (S ⊕ [ ix 0 ]) s true → enter (capprox K n (F true) ρ₁) s c′ end → instantOf c′ ≡ instantOf c
     blk-inst sb r with nth-injS (proj₁ sb) nS₀
     ... | refl with BS.sub-fun sb sbS₀
@@ -435,14 +457,12 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
                 × (k ≡ c₀ × e₀ ≡ e ⊎ e₀ ≡ end)
 
   opaque
-    unfolding capprox
     child-row : ∀ {i s k e} → Bs.Sub i (S ⊕ [ ix 1 ]) s false → enter (capprox K n (F false) ρ₁) s k e → s ≺ k → ChildAt k e
     child-row {k = k} {e} sb r lt with nth-injS (proj₁ sb) nS₁
     ... | refl with BS.sub-fun sb sbX
     ...   | (_ , _ , refl) = k , e , r , lt , refl , inj₁ (refl , refl)
 
   opaque
-    unfolding capprox
     child-end : ∀ {i s c′ k e} → Bs.Sub i (S ⊕ [ ix 1 ]) s false → enter (capprox K n (F false) ρ₁) s c′ end → s ≺ c′
               → instantOf c′ ≡ instantOf k → ChildAt k e
     child-end {c′ = c′} sb r lt ie with nth-injS (proj₁ sb) nS₁
@@ -451,34 +471,36 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
 
   -- A row of the share is in the share's instant or the child's.
   opaque
-    unfolding capprox
     share-inst⁻ : ∀ {k e} → σ₂ k e → instantOf k ≡ instantOf c ⊎ ChildAt k e
-    share-inst⁻ (Joining.val {q = q} oq , _) = inj₁ (trans (inst-⊕ q [ ix 0 ]) (os-inst oq))
-    share-inst⁻ (Joining.step oq , _)        = inj₁ (os-inst oq)
-    share-inst⁻ (Joining.opin oq , _)        = inj₁ (os-inst oq)
-    share-inst⁻ (Joining.oend oc _ , _)      = inj₁ (os-inst oc)
-    share-inst⁻ (Joining.opass oc _ , _)     = inj₁ (os-inst oc)
-    share-inst⁻ (Joining.lane (at-out , _) _ (_ , _ , _ , (r , _)) _ w , _)         = ⊥-elim (blk-work r w)
-    share-inst⁻ (Joining.lane (on-out at-out , _) _ (_ , _ , sb , (r , lt)) _ _ , _) = inj₂ (child-row sb r lt)
-    share-inst⁻ (Joining.lane (on-out (on-out ()) , _) _ _ _ _ , _)
-    share-inst⁻ (Joining.lend (at-out , _) _ (_ , _ , sb , (r , _)) _ _ _ , _)         = inj₁ (blk-inst sb r)
-    share-inst⁻ (Joining.lend (on-out at-out , _) _ (_ , _ , sb , (r , lt)) _ _ _ , _) = inj₂ (child-end sb r lt refl)
-    share-inst⁻ (Joining.lend (on-out (on-out ()) , _) _ _ _ _ _ , _)
-    share-inst⁻ (Joining.lpass (at-out , _) _ (_ , _ , sb , (r , _)) _ _ _ , _)         = inj₁ (blk-inst sb r)
-    share-inst⁻ (Joining.lpass (on-out at-out , _) _ (_ , _ , sb , (r , lt)) _ _ _ , _) = inj₂ (child-end sb r lt refl)
-    share-inst⁻ (Joining.lpass (on-out (on-out ()) , _) _ _ _ _ _ , _)
-    share-inst⁻ (Joining.hand {c = c′} (at-out , _) _ (_ , _ , sb , (r , _)) _ _ , _)         =
-      inj₁ (trans (inst-⊕ c′ [ ix 0 ]) (blk-inst sb r))
-    share-inst⁻ (Joining.hand {c = c′} (on-out at-out , _) _ (_ , _ , sb , (r , lt)) _ _ , _) =
-      inj₂ (child-end sb r lt (sym (inst-⊕ c′ [ ix 0 ])))
-    share-inst⁻ (Joining.hand (on-out (on-out ()) , _) _ _ _ _ , _)
-    share-inst⁻ (Joining.left (at-out , _) _ (_ , _ , _ , (r , _)) _ _ , _)         = ⊥-elim (blk-work r tt)
-    share-inst⁻ (Joining.left (on-out at-out , _) _ (_ , _ , sb , (r , lt)) _ _ , _) = inj₂ (child-row sb r lt)
-    share-inst⁻ (Joining.left (on-out (on-out ()) , _) _ _ _ _ , _)
-    share-inst⁻ (Joining.run () _ , _)
-    share-inst⁻ (Joining.rend () _ _ , _)
-    share-inst⁻ (Joining.rpass () _ _ , _)
-    share-inst⁻ (Joining.rhand () _ , _)
+    share-inst⁻ r = go (row-is Sh-is r)
+      where
+        go : ∀ {k e} → enter shD S k e → instantOf k ≡ instantOf c ⊎ ChildAt k e
+        go (Joining.val {q = q} oq , _) = inj₁ (trans (inst-⊕ q [ ix 0 ]) (os-inst oq))
+        go (Joining.step oq , _)        = inj₁ (os-inst oq)
+        go (Joining.opin oq , _)        = inj₁ (os-inst oq)
+        go (Joining.oend oc _ , _)      = inj₁ (os-inst oc)
+        go (Joining.opass oc _ , _)     = inj₁ (os-inst oc)
+        go (Joining.lane (at-out , _) _ (_ , _ , _ , (r , _)) _ w , _)         = ⊥-elim (blk-work r w)
+        go (Joining.lane (on-out at-out , _) _ (_ , _ , sb , (r , lt)) _ _ , _) = inj₂ (child-row sb r lt)
+        go (Joining.lane (on-out (on-out ()) , _) _ _ _ _ , _)
+        go (Joining.lend (at-out , _) _ (_ , _ , sb , (r , _)) _ _ _ , _)         = inj₁ (blk-inst sb r)
+        go (Joining.lend (on-out at-out , _) _ (_ , _ , sb , (r , lt)) _ _ _ , _) = inj₂ (child-end sb r lt refl)
+        go (Joining.lend (on-out (on-out ()) , _) _ _ _ _ _ , _)
+        go (Joining.lpass (at-out , _) _ (_ , _ , sb , (r , _)) _ _ _ , _)         = inj₁ (blk-inst sb r)
+        go (Joining.lpass (on-out at-out , _) _ (_ , _ , sb , (r , lt)) _ _ _ , _) = inj₂ (child-end sb r lt refl)
+        go (Joining.lpass (on-out (on-out ()) , _) _ _ _ _ _ , _)
+        go (Joining.hand {c = c′} (at-out , _) _ (_ , _ , sb , (r , _)) _ _ , _)         =
+          inj₁ (trans (inst-⊕ c′ [ ix 0 ]) (blk-inst sb r))
+        go (Joining.hand {c = c′} (on-out at-out , _) _ (_ , _ , sb , (r , lt)) _ _ , _) =
+          inj₂ (child-end sb r lt (sym (inst-⊕ c′ [ ix 0 ])))
+        go (Joining.hand (on-out (on-out ()) , _) _ _ _ _ , _)
+        go (Joining.left (at-out , _) _ (_ , _ , _ , (r , _)) _ _ , _)         = ⊥-elim (blk-work r tt)
+        go (Joining.left (on-out at-out , _) _ (_ , _ , sb , (r , lt)) _ _ , _) = inj₂ (child-row sb r lt)
+        go (Joining.left (on-out (on-out ()) , _) _ _ _ _ , _)
+        go (Joining.run () _ , _)
+        go (Joining.rend () _ _ , _)
+        go (Joining.rpass () _ _ , _)
+        go (Joining.rhand () _ , _)
 
   -- The share ends where the child does.
   module ShareEnd {e : Pos} (xe : enter (capprox K n (F false) ρ₁) Xp e end) (lx : Xp ≺ e) where
@@ -493,7 +515,6 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
     not-at refl lt = ≺-irrefl {e} lt
 
     opaque
-      unfolding capprox
       hand-at : ∀ {i q a} → Os q (out a) → Bs.Sub i q (e ⊕ [ ix 1 ]) a → ⊥
       hand-at (at-out , _) sb with nth-injS (proj₁ sb) nS₀
       ... | refl = not-at (snoc-inj (proj₂ (proj₂ (BS.sub-fun sb sbS₀)))) (≺-trans {S ⊕ [ ix 0 ]} {T′} {e} S0-T T-e)
@@ -505,9 +526,8 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
     hand-no (_ , _ , _ , sb) = hand-at (nth-valS (proj₁ sb)) sb
 
     opaque
-      unfolding capprox
       share-end : σ₂ e end
-      share-end = raw-in K n Sh tt {ℓ₁ N} (den-ex D₁ N) (u₁ N) S
+      share-end = raw-in K n Sh tt {ℓ₁ N} Sh-is (den-ex D₁ N) (u₁ N) S
         (Joining.lend os₁ (1 , false , nS₁) (1 , Xp , sbX , (xe , lx)) (λ ()) hand-no
           ((S ⊕ [ last ] , os-end , ≺→≼ {S ⊕ [ last ]} {e} (≺-trans {S ⊕ [ last ]} {T′} {e} Sl-T T-e)) ,
            λ { (at-out , _) _ _ _ → T′ , (0 , bq , sbS₀ , (blk-end , bq-T)) , ≺→≼ {T′} {e} T-e
@@ -555,33 +575,30 @@ module Ending {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.m
 
   -- The blocker sends nothing.
   opaque
-    unfolding capprox
     blk-u : ∀ {Γ} (ρ : DenEnv (⊤ ∷ Γ)) → Undone (capprox K n (blockˢ {X = IE B}) ρ)
-    blk-u ρ p r with each-one (λ _ → []) (capprox K n (connected (here refl)) ρ) p r
+    blk-u ρ p r with each-one (λ _ → []) (lookup ρ (here refl)) p (row-is (block-is K n ρ) r)
     ... | _ , _ , _ , ()
 
   -- No child of a part ends a lane.
   opaque
-    unfolding capprox
     ux′ : ∀ k c h → Undone (capprox K n (x k c) (h ∷ ρ₀))
     ux′ k         true  h = blk-u (h ∷ ρ₀)
     ux′ lanePart  false h = ux h
-    ux′ burstPart false h p (() , _)
+    ux′ burstPart false h p r = ⊥-elim (empty-out p (row-is (capprox-is K n empty (h ∷ ρ₀)) r))
 
   -- No child of the burst part sends a value.
   opaque
-    unfolding capprox
     burst-v : ∀ c h {p v a} → enter (capprox K n (x burstPart c) (h ∷ ρ₀)) p v (out a) → ⊥
-    burst-v true  h {p} r with each-one (λ _ → []) (capprox K n (connected (here refl)) (h ∷ ρ₀)) p r
+    burst-v true  h {p} r with each-one (λ _ → []) h p (row-is (block-is K n (h ∷ ρ₀)) r)
     ... | _ , _ , _ , ()
-    burst-v false h (() , _)
+    burst-v false h {p} r = empty-out p (row-is (capprox-is K n empty (h ∷ ρ₀)) r)
 
   ----------------------------------------------------------------------
   -- Every lane, wherever subscribed: what ends the take
 
   module Peel (k : Part) (P : Pos) where
     σ₁P : EmissionSet ⊤
-    σ₁P = enter Op.empty (P ⊕ [ ix 1 ])
+    σ₁P = enter (capprox K n (empty {A = ⊤}) ρ₀) (P ⊕ [ ix 1 ])
 
     ρ₁P : DenEnv (⊤ ∷ Θ)
     ρ₁P = ES.hot (Proper σ₁P) ∷ ρ₀
@@ -603,12 +620,18 @@ module Ending {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.m
     Told q a = Σ (Routes × IE B) λ s₀ → Σ (IE B) λ a₀ → FrP q (out a₀) × a ≡ proj₂ (laneStep s₀ a₀)
 
     opaque
-      unfolding capprox
       peel-v : ∀ {q a} → enter (capprox K n (shareˢ (x k) (counted (framed k))) ρ₀) P q (out a) → Told q a
-      peel-v (ES.Connecting.body (ES.Connecting.body r , _) , _) =
-        map-out′ proj₂ (Op.scan laneStep z₀ (capprox K n (framed k) ρ₂P)) BP r |>′ λ (y , sv , ya) →
-        scan-out laneStep z₀ (capprox K n (framed k) ρ₂P) BP sv |>′ λ (s₀ , a₀ , fa , eq) →
-        s₀ , a₀ , fa , trans ya (cong proj₂ eq)
+      peel-v r = go (row-is (capprox-is K n (shareˢ (x k) (counted (framed k))) ρ₀) r)
+        where
+          inner : ∀ {q a} → enter (capprox K n (counted (framed k)) ρ₂P) BP q (out a) → Told q a
+          inner r =
+            map-out′ proj₂ (capprox K n (scan laneStep z₀ (framed k)) ρ₂P) BP (row-is (capprox-is K n (counted (framed k)) ρ₂P) r) |>′ λ (y , sv , ya) →
+            scan-out laneStep z₀ (capprox K n (framed k) ρ₂P) BP (row-is (capprox-is K n (scan laneStep z₀ (framed k)) ρ₂P) sv) |>′ λ (s₀ , a₀ , fa , eq) →
+            s₀ , a₀ , fa , trans ya (cong proj₂ eq)
+
+          go : ∀ {q a} → enter (Step K n (shareˢ (x k) (counted (framed k))) ρ₀) P q (out a) → Told q a
+          go (ES.Connecting.body r , _) with row-is (capprox-is K n (connect (Sh k) (counted (framed k))) ρ₁P) r
+          ... | (ES.Connecting.body r′ , _) = inner r′
 
     -- What the lane ends the take with is what its scan read.
     peel-at : ∀ {q a} → Told q a → T (not (undone a)) → Σ (IE B) λ a₀ → FrP q (out a₀) × T (not (undone a₀))
@@ -620,40 +643,36 @@ module Ending {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.m
 
     -- The second part reads the share, whose rows are its children's.
     opaque
-      unfolding capprox
       h₂-u : ∀ {s v a} → enter (ES.hot (Proper σ₂P)) s v (out a) → T (undone a)
       h₂-u r =
         let (_ , (σq , _) , _ , _) = hot-out r
-            (_ , c , _ , _ , _ , _ , (l , _)) = bounded-out 1 (λ c → capprox K n (x k c) ρ₁P) (Op.of (true ∷ false ∷ [])) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) σq
+            (_ , c , _ , _ , _ , _ , (l , _)) = bounded-out 1 (λ c → capprox K n (x k c) ρ₁P) (Op.of (true ∷ false ∷ [])) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) (row-is (pairs-is K n (x k) (true ∷ false ∷ []) ρ₁P) σq)
         in ux′ k c (ES.hot (Proper σ₁P)) _ l
 
     module Bp = Bounded 1 (λ j → capprox K n (piece k j) ρ₂P) (enter (Op.of (0 ∷ 1 ∷ 2 ∷ [])) BP)
 
     -- The first part sends a start mark.
     opaque
-      unfolding capprox
       piece0 : ∀ k′ {s v a} → enter (capprox K n (piece k′ 0) ρ₂P) s v (out a) → T (not (undone a)) → ⊥
-      piece0 lanePart  (at-out , _) ()
-      piece0 lanePart  (on-out () , _) _
-      piece0 burstPart (at-out , _) ()
-      piece0 burstPart (on-out () , _) _
+      piece0 lanePart  r nu with of-one _ _ (proj₁ (row-is (capprox-is K n (piece lanePart 0) ρ₂P) r))
+      ... | _ , refl = nu
+      piece0 burstPart r nu with of-one _ _ (proj₁ (row-is (capprox-is K n (piece burstPart 0) ρ₂P) r))
+      ... | _ , refl = nu
 
     -- The second part reads the share.
     opaque
-      unfolding capprox
       piece1 : ∀ k′ {s v a} → enter (capprox K n (piece k′ 1) ρ₂P) s v (out a) → T (undone a)
-      piece1 lanePart  l = h₂-u l
-      piece1 burstPart l = h₂-u l
+      piece1 lanePart  l = h₂-u (row-is (capprox-is K n (piece lanePart 1) ρ₂P) l)
+      piece1 burstPart l = h₂-u (row-is (capprox-is K n (piece burstPart 1) ρ₂P) l)
 
     -- The third part ends the lane, in the lane part only.
     opaque
-      unfolding capprox
       piece2 : ∀ k′ {i s v a} → Bounded.Sub 1 (λ j → capprox K n (piece k′ j) ρ₂P) (enter (Op.of (0 ∷ 1 ∷ 2 ∷ [])) BP) i (BP ⊕ [ ix 2 ]) s 2
              → enter (capprox K n (piece k′ 2) ρ₂P) s v (out a)
              → k′ ≡ lanePart × Σ ℕ λ i′ → Σ Pos λ s′ → Bounded.Sub 1 (λ j → capprox K n (piece k′ j) ρ₂P) (enter (Op.of (0 ∷ 1 ∷ 2 ∷ [])) BP) i′ (BP ⊕ [ ix 2 ]) s′ 2 × v ≡ s′ ⊕ [ ix 0 ]
-      piece2 lanePart  sb (at-out , _)    = refl , _ , _ , sb , refl
-      piece2 lanePart  sb (on-out () , _)
-      piece2 burstPart sb (() , _)
+      piece2 lanePart  sb r with of-one _ _ (proj₁ (row-is (capprox-is K n (piece lanePart 2) ρ₂P) r))
+      ... | refl , _ = refl , _ , _ , sb , refl
+      piece2 burstPart sb r = ⊥-elim (empty-out _ (row-is (capprox-is K n (piece burstPart 2) ρ₂P) r))
 
     fr-j : ∀ {q j i s v a} → enter (Op.of (0 ∷ 1 ∷ 2 ∷ [])) BP q (out j) → Bp.Sub i q s j → enter (capprox K n (piece k j) ρ₂P) s v (out a)
          → T (not (undone a)) → k ≡ lanePart × Σ ℕ λ i′ → Σ Pos λ s′ → Bp.Sub i′ (BP ⊕ [ ix 2 ]) s′ 2 × v ≡ s′ ⊕ [ ix 0 ]
@@ -664,28 +683,25 @@ module Ending {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.m
 
     -- The burst part's share sends no value.
     opaque
-      unfolding capprox
       burst-h : ∀ {s v a} → k ≡ burstPart → enter (capprox K n (piece k 1) ρ₂P) s v (out a) → ⊥
       burst-h refl r =
-        let (_ , (σq , _) , _ , _) = hot-out r
-            (_ , c , _ , _ , _ , _ , (l , _)) = bounded-out 1 (λ c → capprox K n (x k c) ρ₁P) (Op.of (true ∷ false ∷ [])) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) σq
+        let (_ , (σq , _) , _ , _) = hot-out (row-is (capprox-is K n (piece burstPart 1) ρ₂P) r)
+            (_ , c , _ , _ , _ , _ , (l , _)) = bounded-out 1 (λ c → capprox K n (x k c) ρ₁P) (Op.of (true ∷ false ∷ [])) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) (row-is (pairs-is K n (x k) (true ∷ false ∷ []) ρ₁P) σq)
         in burst-v c (ES.hot (Proper σ₁P)) l
 
     -- The first and third parts send marks.
     opaque
-      unfolding capprox
       piece0-v : ∀ k′ {s v a} → enter (capprox K n (piece k′ 0) ρ₂P) s v (out a) → ¬ valuesOf a ≡ [] → ⊥
-      piece0-v lanePart  (at-out , _) nm = nm refl
-      piece0-v lanePart  (on-out () , _) _
-      piece0-v burstPart (at-out , _) nm = nm refl
-      piece0-v burstPart (on-out () , _) _
+      piece0-v lanePart  r nm with of-one _ _ (proj₁ (row-is (capprox-is K n (piece lanePart 0) ρ₂P) r))
+      ... | _ , refl = nm refl
+      piece0-v burstPart r nm with of-one _ _ (proj₁ (row-is (capprox-is K n (piece burstPart 0) ρ₂P) r))
+      ... | _ , refl = nm refl
 
     opaque
-      unfolding capprox
       piece2-v : ∀ k′ {s v a} → enter (capprox K n (piece k′ 2) ρ₂P) s v (out a) → ¬ valuesOf a ≡ [] → ⊥
-      piece2-v lanePart  (at-out , _) nm = nm refl
-      piece2-v lanePart  (on-out () , _) _
-      piece2-v burstPart (() , _) _
+      piece2-v lanePart  r nm with of-one _ _ (proj₁ (row-is (capprox-is K n (piece lanePart 2) ρ₂P) r))
+      ... | _ , refl = nm refl
+      piece2-v burstPart r _ = empty-out _ (row-is (capprox-is K n (piece burstPart 2) ρ₂P) r)
 
     -- What the scan reads that is a value: the second part's, the share's.
     Read : Pos → IE B → Set
@@ -699,19 +715,17 @@ module Ending {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.m
     fr-jv (on-out (on-out (on-out ())) , _) _ _ _
 
     opaque
-      unfolding capprox
       fr-v : ∀ {v a} → FrP v (out a) → ¬ valuesOf a ≡ [] → Read v a
       fr-v r nm =
-        let (_ , _ , _ , _ , oq , sb , (l , _)) = bounded-out 1 (λ j → capprox K n (piece k j) ρ₂P) (Op.of (0 ∷ 1 ∷ 2 ∷ [])) BP r
+        let (_ , _ , _ , _ , oq , sb , (l , _)) = bounded-out 1 (λ j → capprox K n (piece k j) ρ₂P) (Op.of (0 ∷ 1 ∷ 2 ∷ [])) BP (row-is (pairs-is K n (piece k) (0 ∷ 1 ∷ 2 ∷ []) ρ₂P) r)
         in fr-jv oq sb l nm
 
     -- What the scan reads that ends a lane: the third part's mark.
     opaque
-      unfolding capprox
       fr-back : ∀ {v a₀} → FrP v (out a₀) → T (not (undone a₀))
               → k ≡ lanePart × Σ ℕ λ i → Σ Pos λ s → Bp.Sub i (BP ⊕ [ ix 2 ]) s 2 × v ≡ s ⊕ [ ix 0 ]
       fr-back r nu =
-        let (_ , _ , _ , _ , oq , sb , (l , _)) = bounded-out 1 (λ j → capprox K n (piece k j) ρ₂P) (Op.of (0 ∷ 1 ∷ 2 ∷ [])) BP r
+        let (_ , _ , _ , _ , oq , sb , (l , _)) = bounded-out 1 (λ j → capprox K n (piece k j) ρ₂P) (Op.of (0 ∷ 1 ∷ 2 ∷ [])) BP (row-is (pairs-is K n (piece k) (0 ∷ 1 ∷ 2 ∷ []) ρ₂P) r)
         in fr-j oq sb l nu
 
   ----------------------------------------------------------------------
@@ -773,22 +787,19 @@ module Ending {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.m
   open Nths Ob using (nth-inj)
 
   okB = admits-at D₂ a₂ N
-  module BI = BoundedI okB 1 Fj (λ j → inv-capprox K n (piece lanePart j) ρ₂ (den-ok D₂ N)) (inv-capprox K n (of (0 ∷ 1 ∷ 2 ∷ [])) ρ₂ (den-ok D₂ N) Bc okB)
+  module BI = BoundedI okB 1 Fj (λ j → inv-capprox K n (piece lanePart j) ρ₂ (den-ok D₂ N)) (of-inv (0 ∷ 1 ∷ 2 ∷ []) Bc okB)
 
   opaque
-    unfolding capprox
     ob₀ : Ob (Bc ⊕ [ ix 0 ]) (out 0)
-    ob₀ = raw-in K n (of (0 ∷ 1 ∷ 2 ∷ [])) tt {ℓ₂ N} (den-ex D₂ N) (u₂ N) Bc at-out
+    ob₀ = of-ent (0 ∷ 1 ∷ 2 ∷ []) Bc at-out
 
   opaque
-    unfolding capprox
     ob₁ : Ob (Bc ⊕ [ ix 1 ]) (out 1)
-    ob₁ = raw-in K n (of (0 ∷ 1 ∷ 2 ∷ [])) tt {ℓ₂ N} (den-ex D₂ N) (u₂ N) Bc (on-out at-out)
+    ob₁ = of-ent (0 ∷ 1 ∷ 2 ∷ []) Bc (on-out at-out)
 
   opaque
-    unfolding capprox
     ob₂ : Ob (Bc ⊕ [ ix 2 ]) (out 2)
-    ob₂ = raw-in K n (of (0 ∷ 1 ∷ 2 ∷ [])) tt {ℓ₂ N} (den-ex D₂ N) (u₂ N) Bc (on-out (on-out at-out))
+    ob₂ = of-ent (0 ∷ 1 ∷ 2 ∷ []) Bc (on-out (on-out at-out))
 
   B01 : (Bc ⊕ [ ix 0 ]) ≺ (Bc ⊕ [ ix 1 ])
   B01 = ix-asc Bc (s≤s z≤n)
@@ -828,10 +839,9 @@ module Ending {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.m
   s₀ = (Bc ⊕ [ ix 0 ]) ⊕ [ ix 1 ]
 
   opaque
-    unfolding capprox
     l₀-end : Bd.Ends 0 [] c₀
     l₀-end = Bc ⊕ [ ix 0 ] , 0 , s₀ , nth₀ , Bd.room (s≤s z≤n)
-           , (raw-in K n (of (marked laneStart ∷ [])) tt {ℓ₂ N} (den-ex D₂ N) (u₂ N) s₀ (on-out at-end) , ≺-ext s₀ [])
+           , (row-is (sym (capprox-is K n (piece lanePart 0) ρ₂)) (of-ent (marked laneStart ∷ []) s₀ (on-out at-end)) , ≺-ext s₀ [])
 
   fr₁ : Bd.Starts 1 (Bc ⊕ [ ix 1 ]) (Bd.Sched 1) R
   fr₁ = Bd.freed (s≤s z≤n) (inj₁ (c₀ , l₀-end , c₀-B1))
