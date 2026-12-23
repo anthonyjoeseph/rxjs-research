@@ -10,7 +10,8 @@
 -- its source does: a lane lies under its row, and nothing follows an end.
 module simultaneous.FlatPlaced where
 
-open import Data.List using (List; []; _∷_; [_]; _++_)
+open import simultaneous.FlatCtx using (FlatCtx)
+open import Data.List using ([]; _∷_; [_]; _++_)
 import Data.List as L
 open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.List.Membership.Propositional using (_∈_)
@@ -27,16 +28,16 @@ import Relation.Nullary as Nl
 open import Tree using (Obs; FlatOp; mergeᶠ; flatMap; of; takeWhile)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Den; enter; DenEnv; module Op; out; end; Ended; module Scan; EmissionSet; hot)
+open import denotation.EmissionSet using (Den; enter; DenEnv; module Op; out; end; Ended; module Scan; EmissionSet)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≼-≺-≺; ≼-or-≻; ≼-split)
 open import denotation.Laws.Count using (child)
-open import denotation.Laws.Worlds using (Hots; Ok; Lawful; GoodEnv; W; step; here; ⊑-cmp; ⊑-snoc⁺; ⊑-inside; ⊑-trans; ⊑-≼; ⊕-assoc;
-  ⊕-identityʳ; plain-ix; InvAt; ok-step; _⊑_)
+open import denotation.Laws.Worlds using (Hots; Ok; W; step; here; ⊑-cmp; ⊑-snoc⁺; ⊑-inside; ⊑-trans; ⊑-≼; ⊕-assoc; ⊕-identityʳ;
+  plain-ix; InvAt; ok-step; _⊑_)
 open import denotation.Laws.Worlds.Leaves using (of-end)
 open import simultaneous.SObs using (lone; module Elaborate; outerB; laneB; closeB)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Input; react; combined; Routes; going; fed; closer; Out)
 open import simultaneous.InstEmit using (instEmit; value; mark; laneDone)
-open import simultaneous.Routed using (Held; Early; Placed; Adm; Shown; s-value; s-done; s-end)
+open import simultaneous.Routed using (Placed; Adm; Shown; s-value; s-done; s-end)
 open import simultaneous.FlatSim using (Sent; react-sent; routed; passed)
 open import simultaneous.HeldComb using (ev; init)
 open import simultaneous.DenRows using (merge-out; scan-out; of-mem)
@@ -45,8 +46,7 @@ open import simultaneous.LaneLocal using (Fit; of-ix)
 open import simultaneous.Layers using (pinby-vis)
 open import simultaneous.CombSent using (closing-value; closer-good)
 open import simultaneous.HeldBase using (EnvHeld; Fresh; module OffAt; Gap; apart-all; apart-at; clear-pre)
-open import simultaneous.HeldFirst using (IH; ann-hot; fresh-adm)
-open import simultaneous.HeldConnEv using (module FlatHots)
+open import simultaneous.HeldFirst using (ann-hot; fresh-adm)
 open import simultaneous.HeldSrc using (module CombSrc; open-value)
 
 ------------------------------------------------------------------------
@@ -151,22 +151,9 @@ comb-view (just n) op tk env P r = r
 ------------------------------------------------------------------------
 -- The flatMap's own scan
 
-module FlatPlaced (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
-                  (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)
-                  (hf : ∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
-                  (p : Pos) (ok : Ok (Hots env) p) (fr : Fresh eh p) (ep : Early p)
-                  (H₁ : Held (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]))
-                             ((FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]) ∷ p ∷ cs))
-                  (tp : Placed (Fresh eh) (FlatHots.σ₁ m ρ op f s env p))
-                  (L₁ : Lawful (FlatHots.σ₁ m ρ op f s env p)) (L₂ : Lawful (FlatHots.σ₂ m ρ op f s env p))
-                  (L₃ : Lawful (FlatHots.σ₃ m ρ op f s env p))
-                  (ok₁ : Ok (Hots (hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p)) (FlatHots.p₀ m ρ op f s env p))
-                  (ok₂ : Ok (Hots (hot (FlatHots.σ₂ m ρ op f s env p) ∷ hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p))
-                            (FlatHots.p₀₀ m ρ op f s env p))
-                  (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p))
-                  (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
-  open FlatHots m ρ op f s env p
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
+module FlatPlaced (Φ : FlatCtx) where
+  open FlatCtx Φ using (m; op; eh; ok; fr; tp; L₁; ok₂; M; P; c; env′; env₀; p₀; p₀₀; scanned; src; tk; σ₁; σ₂; σ₃)
+  open CombSrc Φ
   open DeepAt eh
 
   -- The flatMap's own first step, one plain step into its world.

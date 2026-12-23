@@ -34,10 +34,9 @@ AGDA_SRC := $(shell find $(SRC) -name '*.agda' -not -path '*/_build/*' -not -pat
 #
 # THE NURSERY IS LARGE: at GHC's default allocation area a third of a full
 # check is garbage collection, most of it a million minor collections.
-# 256 MB halves the collector's time; a gigabyte buys nothing more.  A
-# third generation keeps the long-lived signature out of the collections
-# that sweep the medium-lived terms: HeldSrc 123 s to 81 s.  `--save-metas`
-# was measured too, and is slower.
+# 256 MB halves the collector's time; a gigabyte buys nothing more.
+# A third generation copies the signature whole when it is promoted, and
+# outran the heap; `--save-metas` was slower.
 # ─────────────────────────────────────────────────────────────────────────
 AGDA_BIN ?= agda
 export AGDA_BIN

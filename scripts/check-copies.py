@@ -9,6 +9,8 @@ See docs/copies-check.md.
                 as often as the ratchet records for its module.
       RECORD    no `public` application takes a value written `record { … }`,
                 but as often as the ratchet records for its module.
+      TELESCOPE no two modules spell out the same parameters, over the shared
+                budget of characters, but as often as the ratchet records.
   --tighten   rewrite the ratchet to the counts found, never upwards.
   --list      every application over a tenth of the budget, heaviest first.
 """
@@ -18,6 +20,7 @@ import re
 import sys
 
 BUDGET = 700
+SHARED = 600
 HEAD = re.compile(r'^(\s*)(?:private\s+|instance\s+)?(open\s+)?module\s+([^\s(){}]+)(.*)$')
 OPEN = re.compile(r'^(\s*)(?:private\s+)?open\s+(?!import\b|module\b)([^\s(){};]+)(.*)$')
 SIG = re.compile(r'^\s*(?:field\s+)?(?:[^\s(){}:=;]+\s+)*[^\s(){}:=;]+\s+:\s')
@@ -43,6 +46,7 @@ class Mod:
     def __init__(self, name, parent, where):
         self.name, self.parent, self.where = name, parent, where
         self.sigs, self.subs, self.apps, self.imports = 0, {}, [], []
+        self.params, self.line = set(), 0
         # The indents of its declarations, a block's among them, each with
         # whether it is private; a `where`'s are none of them.
         self.levels, self.carried = [], True
@@ -59,6 +63,21 @@ class App:
         self.args = set(re.findall(r'[^\s(){};]+', re.split(r'\s(?:using|hiding|renaming|public)\b', args)[0]))
         self.name, self.target, self.public, self.line = name, target, public, line
         self.carried = carried and (public or name is not None)
+
+
+def parameters(telescope):
+    """The explicit parameters of a telescope, `(x : T)` each, spaces normalised."""
+    out, depth, start = set(), 0, 0
+    for i, ch in enumerate(telescope):
+        if ch in '({':
+            start = i if depth == 0 else start
+            depth += 1
+        elif ch in ')}' and depth:
+            depth -= 1
+            text = re.sub(r'\s+', ' ', telescope[start:i + 1])
+            if depth == 0 and re.match(r'\([^(){}:]+ : ', text):
+                out.add(text)
+    return out
 
 
 def logical(lines, i, stop):
@@ -106,6 +125,7 @@ def parse(mod, path):
                 if m.group(3) == mod:
                     continue
                 sub = Mod(m.group(3), cur, path)
+                sub.params, sub.line = parameters(text[m.end(3):]), i + 1
                 sub.carried = shown
                 cur.subs[sub.name if sub.name != '_' else f'_{i}'] = sub
                 stack.append((k, sub))
@@ -234,6 +254,16 @@ def aliased(m, a):
     return None
 
 
+def twins(tree):
+    """Per module, the one it shares the most characters of parameters with."""
+    mods = [m for r in tree.files.values() for m in tree.walk(r) if sum(map(len, m.params)) > SHARED]
+    for m in mods:
+        n, t = max(((sum(map(len, m.params & o.params)), o) for o in mods if o is not m),
+                   key=lambda p: p[0], default=(0, None))
+        if n > SHARED:
+            yield m, t, n
+
+
 def read_ratchet(path):
     out = {}
     if os.path.exists(path):
@@ -273,6 +303,11 @@ def main():
                     k = (name, 'heavy')
                     counts[k] = counts.get(k, 0) + 1
                     found.setdefault(k, []).append(f'{root.where}:{x.line}: {x.target} copies about {w} definitions')
+    named = {r.where: f for f, r in tree.files.items()}
+    for m, t, n in twins(tree):
+        k = (named[m.where], 'telescope')
+        counts[k] = counts.get(k, 0) + 1
+        found.setdefault(k, []).append(f'{m.where}:{m.line}: {m.name} repeats {n} characters of {t.name}\'s parameters ({t.where})')
     if a.list:
         for w, s in sorted(rows, reverse=True):
             if w * 10 > a.budget:
@@ -283,14 +318,14 @@ def main():
         new = {k: min(n, old.get(k, 0 if old else n)) for k, n in counts.items()}
         old = {k: n for k, n in new.items() if n}
         with open(a.ratchet, 'w', encoding='utf-8') as fh:
-            fh.write('# Submodules taken through an applied alias, applications over the\n# budget, and `record` values opened over, by module: docs/copies-check.md.\n')
+            fh.write('# Submodules taken through an applied alias, applications over the\n# budget, `record` values opened over, and telescopes repeated, by module: docs/copies-check.md.\n')
             for m, k in sorted(old):
                 fh.write(f'{m} {k} {old[m, k]}\n')
     bad = False
     for k, n in sorted(counts.items()):
         if n > old.get(k, 0):
             bad = True
-            what = {'alias': 'ALIAS', 'heavy': 'WEIGHT', 'record': 'RECORD'}[k[1]]
+            what = {'alias': 'ALIAS', 'heavy': 'WEIGHT', 'record': 'RECORD', 'telescope': 'TELESCOPE'}[k[1]]
             print(f'copies-check: {what} {k[0]}: {n}, {old.get(k, 0)} allowed')
             for s in found[k]:
                 print(f'  {s}')
@@ -300,7 +335,8 @@ def main():
     slack = sum(old.values()) - sum(counts.get(k, 0) for k in old)
     print(f'copies-check: GREEN ({sum(n for k, n in counts.items() if k[1] == "alias")} through an alias, '
           f'{sum(n for k, n in counts.items() if k[1] == "heavy")} over {a.budget} definitions, '
-          f'{sum(n for k, n in counts.items() if k[1] == "record")} over a record value'
+          f'{sum(n for k, n in counts.items() if k[1] == "record")} over a record value, '
+          f'{sum(n for k, n in counts.items() if k[1] == "telescope")} repeating a telescope'
           + (f'; {slack} under the ratchet — make copies-tighten)' if slack else ')'))
 
 

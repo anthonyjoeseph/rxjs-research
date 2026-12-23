@@ -324,6 +324,21 @@ The cost is `DeadCode.DeadCodeReachable` (`--profile=internal`), billed to no de
 so `--profile=definitions` shows only "Miscellaneous". Not the copies' export: dropping
 `public` changed nothing. `--save-metas`: no help. Measured: MergeCorr 687 s → 82 s.
 
+The same bundling pays where MANY modules share the arguments: each definition's type holds
+the telescope, and each `open` of a sibling copies it again. Telling sign: every definition
+costs about the same second, and typing is a third of `--profile=internal`.
+```agda
+module CombLanes (m : …) (ρ : …) … (H₁ : Held (…) …) … (ep₃ : …) where     -- 23 parameters, in 34 modules
+  open CombSrc m ρ op f s env … ok₃ ep₃
+```
+```agda
+module CombLanes (Φ : FlatCtx) where                                       -- a record, no-eta-equality
+  open FlatCtx Φ ; open CombSrc Φ
+```
+Measured: HeldSrc 168 s → 49 s, HeldLaneRoutes 172 s → 41 s, no proof changed. The arguments
+of an application inside such a module are copied as well: name each, with its type, and pass
+the names (HeldSrc 112 s → 71 s of those). `make copies-check` fires on the repeated telescope.
+
 Few arguments do not save a BIG module: an application copies every definition in it,
 nested applications included, so applying a joiner's whole table module to read one name
 exhausted the heap.

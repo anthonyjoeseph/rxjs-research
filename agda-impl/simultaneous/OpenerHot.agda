@@ -12,30 +12,28 @@
 module simultaneous.OpenerHot where
 
 import Data.List as L
-open import Data.List using (List; []; _∷_; [_])
+open import simultaneous.FlatCtx using (FlatCtx)
+open import Data.List using ([]; _∷_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using (_∷_; lookup)
-open import Data.Maybe using (Maybe)
-open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong)
 open import Relation.Nullary using (¬_)
 
-open import Tree using (Obs; FlatOp; empty; flatMap)
+open import Tree using (empty; flatMap)
 open import denotation.Position using (Pos; ix; sub; _⊕_; _∙_; cascade; fired; _▸_; instant)
 open import denotation.Events using (Timeline)
-open import denotation.EmissionSet using (DenEnv; enter; hot; end)
+open import denotation.EmissionSet using (enter; hot; end)
 open import denotation.Laws.Truth using (instant-⊕)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Disj; ok-step; Lawful; W; _⊑_; ⊑-inside; InvAt; InvD; _∪ʰ_; inv-widen; ⊑-trans; ⊑-snoc⁺)
+open import denotation.Laws.Worlds using (Hots; Ok; Disj; ok-step; W; _⊑_; ⊑-inside; InvAt; InvD; _∪ʰ_; inv-widen; ⊑-trans; ⊑-snoc⁺)
 open import denotation.Laws.HotInv using (lawful-hot)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.Routed using (Held; Early; Placed; ExI; atI; pastI; exI-root)
-open import simultaneous.HeldBase using (EnvHeld; Fresh; Bound; Ann; Outside; module Binds; binder)
-open import simultaneous.HeldFirst using (IH; under-root)
-open import simultaneous.HeldConnEv using (module FlatHots)
+open import simultaneous.Routed using (ExI; atI; pastI; exI-root)
+open import simultaneous.HeldBase using (EnvHeld; Bound; Ann; Outside; module Binds; binder)
+open import simultaneous.HeldFirst using (under-root)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.WorldInst using (From; from; f-root; f-timer; f-hot; w-map)
 open import simultaneous.HeldSrc using (module CombSrc)
@@ -47,10 +45,10 @@ open import simultaneous.SObs using (lone)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; closer)
 
 
-module OpenerHot (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs) (hf : ∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a)) (p : Pos) (ok : Ok (Hots env) p) (fr : Fresh eh p) (ep : Early p) (H₁ : Held (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ])) ((FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]) ∷ p ∷ cs)) (tp : Placed (Fresh eh) (FlatHots.σ₁ m ρ op f s env p)) (L₁ : Lawful (FlatHots.σ₁ m ρ op f s env p)) (L₂ : Lawful (FlatHots.σ₂ m ρ op f s env p)) (L₃ : Lawful (FlatHots.σ₃ m ρ op f s env p)) (ok₁ : Ok (Hots (hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p)) (FlatHots.p₀ m ρ op f s env p)) (ok₂ : Ok (Hots (hot (FlatHots.σ₂ m ρ op f s env p) ∷ hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p)) (FlatHots.p₀₀ m ρ op f s env p)) (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p)) (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
-  open FlatHots m ρ op f s env p
+module OpenerHot (Φ : FlatCtx) where
+  open FlatCtx Φ using (m; Γ; Δ; A; B; ρ; op; f; s; env; eh; p; ok; L₁; L₂; L₃; ok₁; ok₂; ok₃; M; P; R; c; env′; env₀; p₀; p₀₀; real; src; trig; σ₀; σ₁; σ₂; σ₃)
   open Binds eh using (BR; BH; bh-env; bind-inv)
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (L₀; cs′; pP; ok₀′)
+  open CombSrc Φ using (L₀; cs′; pP; ok₀′)
 
   -- Fewer hots, the same subscription: still clear of them.
   narrow : ∀ {K H : Pos → Set} → (∀ {h} → K h → H h) → ∀ {q} → Ok H q → Ok K q

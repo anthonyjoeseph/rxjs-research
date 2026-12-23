@@ -5,6 +5,7 @@
 module simultaneous.HeldLast where
 
 import Data.List as L
+open import simultaneous.FlatCtx using (FlatCtx)
 open import Data.List using (List; []; _∷_; _++_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; ∈-++⁺ˡ; ∈-++⁻)
@@ -23,19 +24,20 @@ open import Data.Bool using (T; true; false)
 open import Relation.Nullary using (¬_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; subst)
 
-open import Tree using (Obs; FlatOp; mergeᶠ)
+open import Tree using (mergeᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh; inside-++; inside-self)
-open import denotation.EmissionSet using (hot; enter; DenEnv; Ev; out; end; Few; _≼_; _≺_; module Op; module TakeWhile)
+open import denotation.EmissionSet using (enter; Ev; out; end; Few; _≼_; _≺_; module Op; module TakeWhile)
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; Real; real-init; nest⁼; world-after⁼; _⊑_; ⊑-trans; ⊑-refl; ⊑-≼; ⊑-snoc⁺; ⊕-identityʳ; ⊕-assoc)
+open import denotation.Laws.Worlds using (InvAt; Real; real-init; nest⁼; world-after⁼; _⊑_; ⊑-trans; ⊑-refl; ⊑-≼; ⊑-snoc⁺; ⊕-identityʳ;
+  ⊕-assoc)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≼-≺-≺; ≺-ext; ≺-trans; ≺→≼; ≼-or-≻)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Count using (child)
 open import simultaneous.SObs using (lone; module Elaborate; laneB; closeB)
 open import simultaneous.InstEmit using (instEmit; mark; laneDone; laneStart; outerDone)
 open import simultaneous.Relations using (Met)
-open import simultaneous.Routed using (Held; Early; Ex; Placed)
+open import simultaneous.Routed using (Ex)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.CombSent using (closer-good; close-sub; src-stop) renaming (under to w-under; past to w-past)
@@ -44,9 +46,6 @@ open import simultaneous.LaneSplit using (Ln)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
 open import simultaneous.ScanPast using (run-catch)
 open import simultaneous.RealView using (join-end)
-open import simultaneous.HeldBase using (EnvHeld; Fresh)
-open import simultaneous.HeldFirst using (IH)
-open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.HeldLanes using (module CombLanes)
 open import simultaneous.HeldLaneRoutes using (module LaneRoutes)
@@ -54,27 +53,14 @@ open import simultaneous.LaneQueued using (module Queued)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; Input; going; fed)
 
-module LastEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
-               (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)
-               (hf : ∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
-               (p : Pos) (ok : Ok (Hots env) p) (fr : Fresh eh p) (ep : Early p)
-               (H₁ : Held (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]))
-                          ((FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]) ∷ p ∷ cs))
-               (tp : Placed (Fresh eh) (FlatHots.σ₁ m ρ op f s env p))
-               (L₁ : Lawful (FlatHots.σ₁ m ρ op f s env p)) (L₂ : Lawful (FlatHots.σ₂ m ρ op f s env p))
-               (L₃ : Lawful (FlatHots.σ₃ m ρ op f s env p))
-               (ok₁ : Ok (Hots (hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p)) (FlatHots.p₀ m ρ op f s env p))
-               (ok₂ : Ok (Hots (hot (FlatHots.σ₂ m ρ op f s env p) ∷ hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p))
-                         (FlatHots.p₀₀ m ρ op f s env p))
-               (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p))
-               (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
-  open FlatHots m ρ op f s env p
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
-  open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
+module LastEnd (Φ : FlatCtx) where
+  open FlatCtx Φ using (m; B; op; L₁; M; P; c; env′; env₀; p₀; p₀₀; real; tk; σ₁; σ₂; σ₃)
+  open CombSrc Φ
+  open CombLanes Φ
     using (RO; module RV; fL; ro-end; ro-row; I-RO)
-  open LaneRoutes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
+  open LaneRoutes Φ
     using (σ-join; lane-end-done; σ₃-before)
-  open Queued m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
+  open Queued Φ
     using (module TakePoint; module CH)
 
   Row : Set

@@ -8,6 +8,7 @@
 -- wait is cut in the scan too.
 module simultaneous.LaneWait where
 
+open import simultaneous.FlatCtx using (FlatCtx)
 open import Data.List using (List; []; _∷_; _++_; [_])
 open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-map⁺)
@@ -15,7 +16,7 @@ open import Data.List.Relation.Unary.Any using (Any; here; there; any?) renaming
 open import Data.Unit using (tt)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Maybe using (Maybe; nothing)
+open import Data.Maybe using (nothing)
 open import Data.Nat using (ℕ)
 import Data.Nat as ℕ
 import Data.Nat.Properties as ℕP
@@ -26,10 +27,10 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym
 open import Relation.Nullary using (¬_; yes; no; Dec)
 open import Relation.Nullary.Decidable using (decidable-stable)
 
-open import Tree using (Obs; FlatOp; switchᶠ; connected)
+open import Tree using (switchᶠ; connected)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (DenEnv; out; end; skip; pin; Few; _≼_; _≺_; enter; hot)
+open import denotation.EmissionSet using (out; end; skip; pin; Few; _≼_; _≺_; hot)
 open import Data.Empty using (⊥; ⊥-elim)
 open import denotation.Laws.Worlds using (⊕-injˡ)
 open import denotation.Laws.Modulus using (≺-trans; ≺-≼-≺; ≺-irrefl)
@@ -42,16 +43,13 @@ import simultaneous.LaneStart as LaneStart
 open import simultaneous.InstEmit using (instEmit; mark; value; laneDone; laneStart; valuesOf)
 open import denotation.EmissionSet using (Superseded; Work)
 open import denotation.Read using (Visible; After; cursor; Run) renaming (_∷_ to _∷ᴿ_; [] to []ᴿ)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful)
 open import simultaneous.SObs using (lone; module Elaborate; Flat; laneB)
 open import denotation.Laws.Worlds using (ok-step)
 open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.Relations using (Met)
 open import simultaneous.LaneEpoch using (module Lanes)
-open import simultaneous.Routed using (Held; Early; Placed; nameOf; nm)
-open import simultaneous.HeldBase using (EnvHeld; Fresh)
-open import simultaneous.HeldFirst using (IH)
-open import simultaneous.HeldConnEv using (module FlatHots; shows-ev)
+open import simultaneous.Routed using (nameOf; nm)
+open import simultaneous.HeldConnEv using (shows-ev)
 open import denotation.Laws.Shows using (few-reach; ∈-stable)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.FlatLanes using (BProj; Tg; brTag; end-last; tagged; bproj-end) renaming (keep to bkeep; drop to bdrop)
@@ -62,24 +60,11 @@ open import simultaneous.HeldLanes using (module CombLanes)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; marked; Out; Input; react; opening; laneˢ; each; shareˢ; counted; framed; undone)
 open import simultaneous.HeldLaneRoutes using (module LaneRoutes; cut-switch; next-≼)
 
-module LaneWait   (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
-                  (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)
-                  (hf : ∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
-                  (p : Pos) (ok : Ok (Hots env) p) (fr : Fresh eh p) (ep : Early p)
-                  (H₁ : Held (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]))
-                             ((FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]) ∷ p ∷ cs))
-                  (tp : Placed (Fresh eh) (FlatHots.σ₁ m ρ op f s env p))
-                  (L₁ : Lawful (FlatHots.σ₁ m ρ op f s env p)) (L₂ : Lawful (FlatHots.σ₂ m ρ op f s env p))
-                  (L₃ : Lawful (FlatHots.σ₃ m ρ op f s env p))
-                  (ok₁ : Ok (Hots (hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p)) (FlatHots.p₀ m ρ op f s env p))
-                  (ok₂ : Ok (Hots (hot (FlatHots.σ₂ m ρ op f s env p) ∷ hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p))
-                            (FlatHots.p₀₀ m ρ op f s env p))
-                  (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p))
-                  (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
-  open FlatHots m ρ op f s env p
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
-  open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
-  open LaneRoutes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
+module LaneWait (Φ : FlatCtx) where
+  open FlatCtx Φ using (m; B; op; f; ok₂; M; P; R; c; env₀; g; p₀₀; σ₁; σ₂; σ₃)
+  open CombSrc Φ
+  open CombLanes Φ
+  open LaneRoutes Φ
   open Lanes {B} op Own (LaneMark laneStart) DoneMark act LaneEmit using (OC)
 
   -- EVERY OUTER VALUE BEFORE THE WAIT HAD ITS `outerOpen` MET.

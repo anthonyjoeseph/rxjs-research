@@ -6,7 +6,8 @@
 -- reads these past a dead point.
 module simultaneous.HeldShut where
 
-open import Data.List using (List; []; _∷_; _++_; [_])
+open import simultaneous.FlatCtx using (FlatCtx)
+open import Data.List using (List; []; _∷_; _++_)
 import Data.List as L
 open import Data.List.Properties using (++-assoc; ++-identityʳ; ++-cancelˡ; ∷-injectiveʳ)
 open import Data.List.Membership.Propositional using (_∈_)
@@ -25,19 +26,17 @@ import Relation.Nullary as Nl
 open import Relation.Nullary using (¬_; does)
 open import Relation.Nullary.Decidable using (dec-true)
 
-open import Tree using (Obs; FlatOp)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_; _∙_; instant)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (hot; enter; DenEnv; Ev; out; end; skip; pin; _≺_)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful)
+open import denotation.EmissionSet using (Ev; out; end; skip; pin; _≺_)
 open import denotation.Laws.Modulus using (≺→≼)
 open import simultaneous.SObs using (lone; module Elaborate; Flat; Branch; outerB; laneB; closeB)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Relations using (Met)
-open import simultaneous.Routed using (Held; Early; Placed; nameOf; nm; cnt)
+open import simultaneous.Routed using (nameOf; nm; cnt)
 open import simultaneous.Readings using (rootOf; instantOf)
-open import simultaneous.HeldComb using (ev; outRows; init; from; past; lay; lay-in; from-++; run-row; laid-in; laid; inv-past; inv-at;
+open import simultaneous.HeldComb using (outRows; init; from; past; lay; lay-in; from-++; run-row; laid-in; laid; inv-past; inv-at;
   exact-past)
 open import simultaneous.ColdRuns using (run-order; beg-open)
 open import simultaneous.FlatSim using (Sent; react-sent; routed; tot; NoCB)
@@ -45,9 +44,6 @@ open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldIdle using (CutLay; comb-in; cut-lay)
 open import simultaneous.ScanPast using (nonempty)
 open import simultaneous.WaitIdle using (outRows-++)
-open import simultaneous.HeldBase using (EnvHeld; Fresh)
-open import simultaneous.HeldFirst using (IH)
-open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.HeldSrc using (module CombSrc; between-inst; open-value)
 open import simultaneous.CombSent using (closing-value)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
@@ -120,23 +116,10 @@ single-lay []            _  = refl
 single-lay (_ ∷ [])      ()
 single-lay (_ ∷ _ ∷ _)   ()
 
-module CombShut (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
-               (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)
-               (hf : ∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
-               (p : Pos) (ok : Ok (Hots env) p) (fr : Fresh eh p) (ep : Early p)
-               (H₁ : Held (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]))
-                          ((FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]) ∷ p ∷ cs))
-               (tp : Placed (Fresh eh) (FlatHots.σ₁ m ρ op f s env p))
-               (L₁ : Lawful (FlatHots.σ₁ m ρ op f s env p)) (L₂ : Lawful (FlatHots.σ₂ m ρ op f s env p))
-               (L₃ : Lawful (FlatHots.σ₃ m ρ op f s env p))
-               (ok₁ : Ok (Hots (hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p)) (FlatHots.p₀ m ρ op f s env p))
-               (ok₂ : Ok (Hots (hot (FlatHots.σ₂ m ρ op f s env p) ∷ hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p))
-                         (FlatHots.p₀₀ m ρ op f s env p))
-               (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p))
-               (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
-  open FlatHots m ρ op f s env p
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (g₃; named; cs′; I-M; met-before; end-free; m-rows; close-marks; outer; close)
-  open CombReal m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (value-open; nocb)
+module CombShut (Φ : FlatCtx) where
+  open FlatCtx Φ using (m; B; op; ok₃; M; P; env′; scanned; src)
+  open CombSrc Φ using (g₃; named; cs′; I-M; met-before; end-free; m-rows; close-marks; outer; close)
+  open CombReal Φ using (value-open; nocb)
 
   full : ∀ {rx} → Met M rx → Met scanned (outRows op init rx)
   full = comb-in m op src env′ P g₃ ok₃

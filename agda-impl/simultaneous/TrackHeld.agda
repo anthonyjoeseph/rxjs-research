@@ -5,6 +5,7 @@
 
 module simultaneous.TrackHeld where
 
+open import simultaneous.FlatCtx using (FlatCtx)
 open import Data.List using (List; []; _∷_; _++_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
@@ -22,24 +23,22 @@ open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 import Relation.Nullary as Nl
 
-open import Tree using (Obs; FlatOp; map; of)
+open import Tree using (Obs; map; merge; of; connected)
 open import denotation.Position using (Pos; Path; root; _≟ᵖ_; ix; sub; _⊕_; _∙_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; Proper; module Op; hot; enter; DenEnv; Ev; out; end; Few; Silent; _≺_; _≼_)
 open import denotation.Read using (Visible; After; cursor)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≺-trans; ≼-or-≻; ≼-≺-≺)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; ⊑-≼; ⊕-assoc; W⁼)
+open import denotation.Laws.Worlds using (Hots; Lawful; InvAt; ⊑-≼; ⊕-assoc; W⁼)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Relations using (Met)
-open import simultaneous.Routed using (Held; Early; Placed; cnt; nameOf; nm)
+open import simultaneous.Routed using (Held; cnt; nameOf; nm)
 open import simultaneous.HeldComb using (ev; ev-reads)
-open import simultaneous.ElabUndone using (module Over)
+open import simultaneous.EvalRows using (module EvalRows)
 open import denotation.Laws.Reads using (module Reads; row-is)
-open import simultaneous.DenRows using (merge-out; map-out′; hot-out; module Cat)
+open import simultaneous.DenRows using (merge-out; hot-out)
 open import simultaneous.CombSent using (sent-track; tf-true; tf-false)
-open import simultaneous.HeldBase using (Ann; Bound; EnvHeld; Fresh)
-open import simultaneous.HeldFirst using (IH)
-open import simultaneous.HeldConnEv using (module FlatHots)
+open import simultaneous.HeldBase using (Ann; Bound; EnvHeld)
 open import simultaneous.HeldRead using (Rl; ann-row; ann-just; ann-none; AnnEv)
 open import simultaneous.HeldBase using (Src)
 open import simultaneous.LiveRuns using (pre-noend)
@@ -86,34 +85,50 @@ Rep : ∀ {Δ} Γ (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (T : ∀ {X
 Rep Γ ρ T i s q x = Σ Set λ X → Σ (X ∈ Γ) λ j → Σ Pos λ c → Σ (AIE X) λ a → Σ Pos λ w
                   → T j c (out a) × x ≡ (pos j + i , routes-past a) × q ≡ c ⊕ [ sub w ] × w ≡ Jt j s × w ≺ c
 
+-- A MERGE OF TWO'S ROW: the first's lane, below its subscription, or the
+-- second's.
+two-rows : ∀ m {Δ B} (a b : Obs Timeline Δ B) (env : DenEnv Δ) s {q x} → enter (ev m (merge a b) env) s q (out x)
+         → (enter (ev m a env) ((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) q (out x) × ((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) ≺ q)
+         ⊎ enter (ev m b env) ((s ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) q (out x)
+two-rows m a b env s r with merge-out (λ c → ev m (if c then a else b) env) (Op.of (true ∷ false ∷ [])) s
+                              (row-is (Reads.pair-is (ev-reads m) (mergeᶠ nothing) (λ c → if c then a else b) (true ∷ false ∷ []) env) r)
+... | _ , true  , oq , l , lt with tf-true oq
+...   | refl = inj₁ (l , lt)
+two-rows m a b env s r | _ , false , oq , l , _ with tf-false oq
+...   | refl = inj₂ l
+
 trackers-rep : ∀ m {Δ} Γ i (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env : DenEnv Δ) (T : ∀ {X} → X ∈ Γ → EmissionSet (AIE X))
              → (∀ {X} (j : X ∈ Γ) → lookup env (ρ (∈-map⁺ AIE j)) ≡ hot (Proper (T j)))
              → ∀ {s q x} → enter (ev m (trackers Γ i ρ) env) s q (out x) → Rep Γ ρ T i s q x
-trackers-rep m []      i ρ env T hs r = ⊥-elim (Over.none (ev m) (ev-reads m) env r)
-trackers-rep m (X ∷ Γ) i ρ env T hs {s} r with merge-out _ (Op.of (true ∷ false ∷ [])) s (row-is (Reads.pair-is (ev-reads m) _ _ _ env) r)
-... | _ , true , oq , l , _ with tf-true oq
-...   | refl with map-out′ (λ a → i , routes-past a) _ _ (row-is (Reads.map-is (ev-reads m) _ _ env) l)
-...     | a , l′ , refl with hot-out (subst (λ d → enter d _ _ _) (hs (here refl)) (row-is (Reads.cd-is (ev-reads m) (ρ (here refl)) env) l′))
-...       | c , tc , zc , refl = X , here refl , c , a , _ , proj₁ tc , refl , refl , refl , zc
-trackers-rep m (X ∷ Γ) i ρ env T hs {s} r | _ , false , oq , l , _ with tf-false oq
-... | refl = shift (trackers-rep m Γ (suc i) (λ j → ρ (there j)) env (λ j → T (there j)) (λ j → hs (there j)) l)
+trackers-rep m []      i ρ env T hs r = ⊥-elim (EvalRows.empty-r (ev m) (ev-reads m) env r)
+trackers-rep m (X ∷ Γ) i ρ env T hs {s} r with two-rows m (map (λ a → i , routes-past a) (connected (ρ (here refl)))) (trackers Γ (suc i) (λ j → ρ (there j))) env s r
+... | inj₁ (l , _) with EvalRows.map-r (ev m) (ev-reads m) (λ a → i , routes-past a) (connected (ρ (here refl))) env ((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) l
+...   | a , l′ , refl with hot-out (row-is (hs (here refl)) (EvalRows.cd-r (ev m) (ev-reads m) (ρ (here refl)) env ((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) l′))
+...     | c , tc , zc , refl = X , here refl , c , a , _ , proj₁ tc , refl , refl , refl , zc
+trackers-rep m (X ∷ Γ) i ρ env T hs {s} r | inj₂ l = shift (trackers-rep m Γ (suc i) (λ j → ρ (there j)) env (λ j → T (there j)) (λ j → hs (there j)) l)
   where
     shift : ∀ {q x} → Rep Γ (λ j → ρ (there j)) (λ j → T (there j)) (suc i) ((s ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) q x → Rep (X ∷ Γ) ρ T i s q x
     shift (Y , j , c , a , w , tc , refl , eq , sp , wc) = Y , there j , c , a , w , tc , cong (_, routes-past a) (+-suc (pos j) i) , eq , sp , wc
 
+-- ONE BINDER'S DROP: silent until it is done, then no route.
+dropped : ∀ {Δ X} → ℕ → AIE X ∈ Δ → Obs Timeline Δ (ℕ × Routes)
+dropped i j = concatˢ (each (λ _ → []) (connected j)) (of ((i , (root , 0)) ∷ []))
+
+dropped-out : ∀ m {Δ X} i (j : AIE X ∈ Δ) (env : DenEnv Δ) {s q x} → enter (ev m (dropped i j) env) s q (out x) → proj₂ (proj₂ x) ≡ 0
+dropped-out m i j env {s} r with EvalRows.cat-r (ev m) (ev-reads m) (λ b → if b then each (λ _ → []) (connected j) else of ((i , (root , 0)) ∷ [])) env s r
+... | inj₁ l with EvalRows.merge-r (ev m) (ev-reads m) (λ _ → of []) (connected j) env ((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) l
+...   | _ , _ , _ , l′ , _ with EvalRows.of-r (ev m) (ev-reads m) [] env l′
+...     | ()
+dropped-out m i j env {s} r | inj₂ (_ , l) with EvalRows.of-r (ev m) (ev-reads m) ((i , (root , 0)) ∷ []) env l
+... | here refl = refl
+
 -- A DROP'S ROW HOLDS NO ROUTE.
 drops-out : ∀ m {Δ} Γ i (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env : DenEnv Δ)
           → ∀ {s q x} → enter (ev m (drops Γ i ρ) env) s q (out x) → proj₂ (proj₂ x) ≡ 0
-drops-out m []      i ρ env r = ⊥-elim (Over.none (ev m) (ev-reads m) env r)
-drops-out m (X ∷ Γ) i ρ env {s} r with merge-out _ (Op.of (true ∷ false ∷ [])) s (row-is (Reads.pair-is (ev-reads m) _ _ _ env) r)
-... | _ , false , _ , l , _ = drops-out m Γ (suc i) (λ j → ρ (there j)) env l
-... | _ , true , _ , l , _ with Cat.cat-out _ _ (row-is (Reads.pair-is (ev-reads m) _ _ _ env) l)
-...   | inj₁ l′ with merge-out _ _ _ (row-is (Reads.flat-is (ev-reads m) _ _ _ env) l′)
-...     | _ , _ , _ , l″ , _ with Over.ofs (ev m) (ev-reads m) [] env l″
-...       | ()
-drops-out m (X ∷ Γ) i ρ env {s} r | _ , true , _ , l , _ | inj₂ (_ , l′) with Over.ofs (ev m) (ev-reads m) ((i , (root , 0)) ∷ []) env l′
-... | here refl = refl
-... | there ()
+drops-out m []      i ρ env r = ⊥-elim (EvalRows.empty-r (ev m) (ev-reads m) env r)
+drops-out m (X ∷ Γ) i ρ env {s} r with two-rows m (dropped i (ρ (here refl))) (drops Γ (suc i) (λ j → ρ (there j))) env s r
+... | inj₂ l       = drops-out m Γ (suc i) (λ j → ρ (there j)) env l
+... | inj₁ (l , _) = dropped-out m i (ρ (here refl)) env l
 
 -- A WATCH'S ROW: a tracker's, read where the watch reads its trackers, or
 -- a drop.
@@ -121,16 +136,14 @@ watch-rep : ∀ m {Δ} Γ (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (en
           → (∀ {X} (j : X ∈ Γ) → lookup env (ρ (∈-map⁺ AIE j)) ≡ hot (Proper (T j)))
           → ∀ {s q x} → enter (ev m (watch Γ ρ) env) s q (out x) → Rep Γ ρ T 0 ((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) q x
                                                                   ⊎ enter (ev m (drops Γ 0 ρ) env) ((s ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) q (out x)
-watch-rep m Γ ρ env T hs {s} r with merge-out _ (Op.of (true ∷ false ∷ [])) s (row-is (Reads.pair-is (ev-reads m) _ _ _ env) r)
-... | _ , false , oq , l , _ with tf-false oq
-...   | refl = inj₂ l
-watch-rep m Γ ρ env T hs {s} r | _ , true , oq , l , _ with tf-true oq
-...   | refl = inj₁ (trackers-rep m Γ 0 ρ env T hs l)
+watch-rep m Γ ρ env T hs {s} r with two-rows m (trackers Γ 0 ρ) (drops Γ 0 ρ) env s r
+... | inj₁ (l , _) = inj₁ (trackers-rep m Γ 0 ρ env T hs l)
+... | inj₂ l       = inj₂ l
 
 -- The watch, as a merge, under every approximant as under the meaning.
 watch-ev : ∀ m {Δ} Γ (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env : DenEnv Δ)
          → ev m (watch Γ ρ) env ≡ Op.flatMap (mergeᶠ nothing) (λ b → ev m (if b then trackers Γ 0 ρ else drops Γ 0 ρ) env) (Op.of (true ∷ false ∷ []))
-watch-ev m Γ ρ env = Reads.pair-is (ev-reads m) _ _ _ env
+watch-ev m Γ ρ env = Reads.pair-is (ev-reads m) (mergeᶠ nothing) (λ b → if b then trackers Γ 0 ρ else drops Γ 0 ρ) (true ∷ false ∷ []) env
 
 -- A binder's position in the merges lies under where they start.
 jt-⊑ : ∀ {X : Set} {Γ : List Set} (j : X ∈ Γ) s → s ⊑ Jt j s
@@ -141,22 +154,9 @@ jt-⊑ (there j) s = ⊑-trans {s} (⊑-trans {s} (⊑-snoc⁺ s) (⊑-snoc⁺ (
 inst-rl : ∀ {y′ y} → Rl y′ y → instantOf y′ ≡ instantOf y
 inst-rl {y = y} (zs , refl) = inst-⊕ y zs
 
-module CombTrack (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
-               (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)
-               (hf : ∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
-               (p : Pos) (ok : Ok (Hots env) p) (fr : Fresh eh p) (ep : Early p)
-               (H₁ : Held (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]))
-                          ((FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]) ∷ p ∷ cs))
-               (tp : Placed (Fresh eh) (FlatHots.σ₁ m ρ op f s env p))
-               (L₁ : Lawful (FlatHots.σ₁ m ρ op f s env p)) (L₂ : Lawful (FlatHots.σ₂ m ρ op f s env p))
-               (L₃ : Lawful (FlatHots.σ₃ m ρ op f s env p))
-               (ok₁ : Ok (Hots (hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p)) (FlatHots.p₀ m ρ op f s env p))
-               (ok₂ : Ok (Hots (hot (FlatHots.σ₂ m ρ op f s env p) ∷ hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p))
-                         (FlatHots.p₀₀ m ρ op f s env p))
-               (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p))
-               (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
-  open FlatHots m ρ op f s env p
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (I-M; module OE; module CS; toM; g₃; I-fed; module FM2; shTW)
+module CombTrack (Φ : FlatCtx) where
+  open FlatCtx Φ using (m; Γ; Δ; A; B; ρ; env; eh; ok; ok₃; M; P; R; c; env′; real; src; tk)
+  open CombSrc Φ using (I-M; module OE; module CS; toM; g₃; I-fed; module FM2; shTW)
 
   -- Where the scan's source reads its watch, and the watch its trackers.
   T₀ Tt : Pos
@@ -378,7 +378,7 @@ module CombTrack (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
       shown zv κ′ =
         D.shown-drp Γ 0 ρ′ (λ j′ → Ann (EnvHeld.bound eh j′)) (λ j′ → Bound.is (EnvHeld.bound eh j′)) LT j Td (MW.okL false)
           pe fy past (MW.down fkw false) Zv λ r → MW.lift fkw false r tt Zv λ t →
-            lift-out Zv (subst (λ d → enter d T₀ Zp _) (sym (watch-ev m Γ ρ′ env′)) t) λ mz →
+            lift-out Zv (row-is {p = T₀} {Zp} {out (pos j + 0 , (root , 0))} (sym (watch-ev m Γ ρ′ env′)) t) λ mz →
               κ′ (subst (λ n → M Zp (Tr n (root , 0))) (trans (+-identityʳ (pos j)) idx) mz)
         where
           module D = Drp m env′ g₃

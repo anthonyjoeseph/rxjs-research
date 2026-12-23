@@ -16,6 +16,7 @@ defines `Joins` brought it to minutes, though both copy as many definitions.
 | --- | --- | --- |
 | `ALIAS` | a submodule taken through an applied alias, `X.Sub args` where `module X = M …` | apply `M.Sub` with `M`'s arguments first |
 | `WEIGHT` | an application copying more definitions than the budget | apply the inner module that defines what is used, from the module that declares it |
+| `TELESCOPE` | two modules spelling out the same long parameters | one `no-eta-equality` record of them, the modules taking it alone |
 | `RECORD` | `open M … X public` where `X = record { … }` | define `X` by copatterns, its record type `no-eta-equality` |
 
 A `record` value unfolds: once the module around it is copied, the copy's types name
@@ -29,10 +30,17 @@ that is named or `public`. A private name, a plain `open`'s names and a `where`'
 are not copied, so none counts. `make copies-check` with `--list`
 (`scripts/check-copies.py --list`) ranks every application.
 
+A telescope is copied onto the type of every definition beneath it, and each module
+that opens another with the same arguments carries the pair again. `TELESCOPE` fires
+where two modules spell out over 600 characters of the same parameters: thirty-four
+modules once shared a list of twenty-three, and one record in its place cut the
+slowest from 168 s to 49 s. Moving the parameters is mechanical — the bodies keep
+their names by opening the record — so a proof does not change.
+
 ## The ratchet
 
 `scripts/copies-ratchet.txt` holds, per module, the aliases, the heavy
-applications and the `record` values already there. A count may fall and never rise; `make copies-tighten`
+applications, the `record` values and the repeated telescopes already there. A count may fall and never rise; `make copies-tighten`
 rewrites the file to the counts found, never upwards. A module absent from it is
 allowed none. An alias over a small module costs little: the ratchet is where
 such a one is recorded.

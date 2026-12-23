@@ -9,6 +9,7 @@
 module simultaneous.HeldLive where
 
 import Data.List as L
+open import simultaneous.FlatCtx using (FlatCtx)
 open import Data.List using (List; []; _∷_; _++_; [_])
 open import Data.List.Membership.Propositional using (_∈_; find)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; ∈-++⁺ˡ; ∈-∃++)
@@ -18,8 +19,7 @@ import Data.List.Relation.Unary.All as All
 open import Data.List.Relation.Unary.Any using (Any; here; there)
 import Data.List.Relation.Unary.Any as Any
 open import Data.List.Relation.Unary.Any.Properties using (++⁺ˡ; ++⁻)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ)
+open import Data.Maybe using (just; nothing)
 open import Data.Nat.Properties using (0≢1+n)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
@@ -28,11 +28,11 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Nullary using (¬_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; subst)
 
-open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; connected)
+open import Tree using (mergeᶠ; switchᶠ; exhaustᶠ; connected)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (hot; enter; DenEnv; out; end; skip; pin; _≺_; _≼_)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; PinBy; _⊑_; ⊑-trans; ⊑-≼; ⊑-snoc⁺; ⊑-cmp; nest⁼; plain-ix; ⊕-assoc; ⊕-identityʳ)
+open import denotation.EmissionSet using (hot; out; end; skip; pin; _≺_; _≼_)
+open import denotation.Laws.Worlds using (InvAt; PinBy; _⊑_; ⊑-trans; ⊑-≼; ⊑-snoc⁺; ⊑-cmp; nest⁼; plain-ix; ⊕-assoc; ⊕-identityʳ)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≼-≺-≺; ≺-trans; ≺→≼; ≼-or-≻; ≼-split; ≼-refl; entered-few)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Count using (child; ⊑?)
@@ -45,16 +45,12 @@ open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; ove
   outerDone; subscribed; completed; valuesOf)
 open import simultaneous.LaneSplit using (Ln)
 open import simultaneous.Relations using (Met)
-open import simultaneous.Routed using (Held; Early; Placed)
 open import simultaneous.HeldComb using (ev; init)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.ScanPast using (run-catch)
 open import simultaneous.ScanCount using (rowKind; markAct; past-active; start-row)
 open import simultaneous.LaneCount using (kStart)
-open import simultaneous.HeldBase using (EnvHeld; Fresh)
-open import simultaneous.HeldFirst using (IH)
-open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.HeldLanes using (module CombLanes)
 open import simultaneous.HeldLaneRoutes using (module LaneRoutes; join-done)
@@ -65,30 +61,17 @@ open import adequacy.QueuedAt using (few-nth)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; each)
 
-module LiveEnd (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
-               (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)
-               (hf : ∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
-               (p : Pos) (ok : Ok (Hots env) p) (fr : Fresh eh p) (ep : Early p)
-               (H₁ : Held (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]))
-                          ((FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]) ∷ p ∷ cs))
-               (tp : Placed (Fresh eh) (FlatHots.σ₁ m ρ op f s env p))
-               (L₁ : Lawful (FlatHots.σ₁ m ρ op f s env p)) (L₂ : Lawful (FlatHots.σ₂ m ρ op f s env p))
-               (L₃ : Lawful (FlatHots.σ₃ m ρ op f s env p))
-               (ok₁ : Ok (Hots (hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p)) (FlatHots.p₀ m ρ op f s env p))
-               (ok₂ : Ok (Hots (hot (FlatHots.σ₂ m ρ op f s env p) ∷ hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p))
-                         (FlatHots.p₀₀ m ρ op f s env p))
-               (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p))
-               (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
-  open FlatHots m ρ op f s env p
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
-  open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
+module LiveEnd (Φ : FlatCtx) where
+  open FlatCtx Φ using (m; op; cs; M; c; env₀; p₀₀; σ₁; σ₂; σ₃)
+  open CombSrc Φ
+  open CombLanes Φ
     using (RO; module RV; fL; module AC; Own; LaneMark; DoneMark; act; no-end; split-met; in-r₁; start-twice; lane-mark; σ₃-lane;
            open-met; upto-row; ro-before; done-lane; que; queued-started; start-via; start-one; ro-func; ro-end; done-ends; I-RO)
-  open LaneRoutes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
+  open LaneRoutes Φ
     using (σ-join; lane-end-done; σ₃-before; opened-cut; queue-live; done-started)
-  open CombReal m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (done-live; cut-never)
-  open LastEnd m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (Row; odx; Quiet; Last; lane-before-end; off-ex; Unstopped; lanes-end; y-mark; ro-under)
-  open Queued m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
+  open CombReal Φ using (done-live; cut-never)
+  open LastEnd Φ using (Row; odx; Quiet; Last; lane-before-end; off-ex; Unstopped; lanes-end; y-mark; ro-under)
+  open Queued Φ
     using (module TakePoint; module CH)
 
   -- A `laneStart` THE SCAN MEETS OPENS A RUN LANE it never met start.

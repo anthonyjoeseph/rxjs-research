@@ -8,6 +8,7 @@
 -- meaning is their limit.
 module simultaneous.Held where
 
+open import simultaneous.FlatCtx using (FlatCtx; flatCtx)
 open import Data.List using ([]; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
@@ -58,7 +59,7 @@ open import simultaneous.HeldConnEv using (module FlatHots; conn-ev; placed-conn
 open import simultaneous.Sends using (Sort; own-in)
 open import Relation.Binary.PropositionalEquality using (refl)
 open import denotation.Laws.Worlds using (step; here; inW)
-open import simultaneous.Routed using (Adm; PlacedD; Placed; adm-∪)
+open import simultaneous.Routed using (Adm; PlacedD; adm-∪)
 open import denotation.Laws.Worlds using (plain-ix)
 open import simultaneous.LaneLocal using (Fit; FitD; held-fit; flatE; blockE; of-outer; empty-ends)
 open import denotation.EmissionSet using (EmissionSet; Proper)
@@ -95,23 +96,15 @@ open import simultaneous.HeldLim using (run-ag; upto-last)
 open import denotation.EmissionSet using (Dep; Ev)
 open import simultaneous.HeldBase using (Leaves; lv-out; lv-end)
 
-held-comb : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) op (f : A → Obs Timeline Γ B) s
-            (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs)
-          → (∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
-          → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s)
-          → ∀ p → Ok (Hots env) p → Fresh eh p → Early p
-          → let open FlatHots m ρ op f s env p in
-            Held (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) ((c ⊕ [ ix 1 ]) ∷ p ∷ cs)
-          → FirstBegun eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ]) → Placed (Fresh eh) σ₁
-          → Lawful σ₁ → Lawful σ₂ → Lawful σ₃ → Ok (Hots (hot σ₁ ∷ env₀)) p₀ → Ok (Hots (hot σ₂ ∷ hot σ₁ ∷ env₀)) p₀₀
-          → Ok (Hots env′) P → Early P
+held-comb : (Φ : FlatCtx) → let open FlatCtx Φ in
+            (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s)
+          → FirstBegun eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ])
           → HeldIn (Few R) scanned (P ∷ p₀₀ ∷ p₀ ∷ c ∷ p ∷ cs)
-held-comb m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ =
+held-comb Φ hs T₁ =
   comb-held m op src env′ P _ (good-cons L₃ (good-cons L₂ (good-cons L₁ (good-cons L₀ gd)))) ok₃ (λ kw F → few-down F kw)
-    (CombDrop.comb m ρ op f s env cs gd eh hf hs p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃)
-    (CombIdle.scan-idle m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃)
+    (CombDrop.comb Φ hs T₁) (CombIdle.scan-idle Φ)
   where
-    open FlatHots m ρ op f s env p using (src; env′; P)
+    open FlatCtx Φ
     L₀ = src-lawful {A = ⊤} {B = ⊤} {s = ev m empty env} {F = λ h → ev m empty (h ∷ env)} (inv-ev m empty env gd) (λ L → inv-ev m empty (hot _ ∷ env) (good-cons L gd)) p ok
 
 -- THE TRIGGER FITS: its blocker's end is admissible, and the source below
@@ -151,7 +144,7 @@ placed-flatMap m ρ op f s hs hf env cs g eh p ok fr ep =
     placed-conn m trig _ _ (good-cons L₀ g) {F = Fresh eh} {G = Fresh eh} (λ x → x) c ok₀ λ L₁ ok₁ →
       placed-conn m closer _ _ (good-cons L₁ (good-cons L₀ g)) {F = Fresh eh} {G = Fresh eh} (λ x → x) p₀ ok₁ λ L₂ ok₂ →
         placed-conn m real _ _ (good-cons L₂ (good-cons L₁ (good-cons L₀ g))) {F = Fresh eh} {G = Fresh eh} (λ x → x) p₀₀ ok₂ λ L₃ ok₃ →
-          FlatPlaced.placed m ρ op f s env cs g eh hf p ok fr ep
+          FlatPlaced.placed (flatCtx m ρ op f s env cs g eh hf p ok fr ep
             (held-trigger m ρ s env cs p g ok ep (fresh-adm eh) fr
               (IH.holds (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; worlds = EnvHeld.worlds eh ; outside = EnvHeld.outside eh ; src-worlds = EnvHeld.src-worlds eh ; above = EnvHeld.above eh ; sends = EnvHeld.sends eh ; first = EnvHeld.first eh ; clear = EnvHeld.clear eh ; unlisted = EnvHeld.unlisted eh ; within = EnvHeld.within eh ; owned = EnvHeld.owned eh }))
             (λ r sh → Fit.placed (trig-fit m ρ s env cs g eh hs p ok fr ep L₀ (c ⊕ [ ix 1 ]) (ok-step c ok₀)
@@ -159,7 +152,7 @@ placed-flatMap m ρ op f s hs hf env cs g eh p ok fr ep =
                                     (early-inst [ ix 1 ] (early-inst [ ix 0 ] ep)))
                                   (proj₁ r) sh)
             L₁ L₂ L₃ ok₁ ok₂ ok₃
-            (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] ep))))
+            (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] ep)))))
 
 -- A FLATMAP KEEPS ITS FIRST BEGIN AHEAD OF A BINDER TIMER'S END: its
 -- scan's, read past the connects that share its outer.
@@ -173,14 +166,15 @@ first-flatMap m ρ op f s hs hf env cs g eh p ok fr ep =
     first-conn m eh trig _ _ (good-cons L₀ g) c ok₀ ep₀ λ L₁ ok₁ ep₁ →
       first-conn m eh closer _ _ (good-cons L₁ (good-cons L₀ g)) p₀ ok₁ ep₁ λ L₂ ok₂ ep₂ →
         first-conn m eh real _ _ (good-cons L₂ (good-cons L₁ (good-cons L₀ g))) p₀₀ ok₂ ep₂ λ L₃ ok₃ ep₃ →
-          first-comb m ρ op f s env cs g eh hf p ok fr ep
-            (held-trigger m ρ s env cs p g ok ep (fresh-adm eh) fr
+          first-comb
+            (flatCtx m ρ op f s env cs g eh hf p ok fr ep
+              (held-trigger m ρ s env cs p g ok ep (fresh-adm eh) fr
               (IH.holds (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; worlds = EnvHeld.worlds eh ; outside = EnvHeld.outside eh ; src-worlds = EnvHeld.src-worlds eh ; above = EnvHeld.above eh ; sends = EnvHeld.sends eh ; first = EnvHeld.first eh ; clear = EnvHeld.clear eh ; unlisted = EnvHeld.unlisted eh ; within = EnvHeld.within eh ; owned = EnvHeld.owned eh }))
-            (first-trigger m ρ s env cs p g ok ep eh fr (IH.first (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) (eh-there σ₀ eh)))
-            (λ r sh → Fit.placed (trig-fit m ρ s env cs g eh hs p ok fr ep L₀ (c ⊕ [ ix 1 ]) (ok-step c ok₀)
+              (λ r sh → Fit.placed (trig-fit m ρ s env cs g eh hs p ok fr ep L₀ (c ⊕ [ ix 1 ]) (ok-step c ok₀)
                                     (Adm.step (adm-∪ {t = σ₀} (fresh-adm eh)) ok₀ (Adm.bare (fresh-adm eh) fr λ ()) plain-ix) (early-inst [ ix 1 ] ep₀))
                                   (proj₁ r) sh)
-            L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
+              L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃)
+            (first-trigger m ρ s env cs p g ok ep eh fr (IH.first (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) (eh-there σ₀ eh)))
 
 -- A FLATMAP BEGINS NO INSTANT UNDER A LISTED POSITION: its begins are
 -- its scan's, read past the connects that share its outer.
@@ -194,14 +188,15 @@ unlisted-flatMap m ρ op f s hs hf env cs g eh p ok fr ep =
     unlisted-conn m eh trig _ _ (good-cons L₀ g) c ok₀ ep₀ λ L₁ ok₁ ep₁ →
       unlisted-conn m eh closer _ _ (good-cons L₁ (good-cons L₀ g)) p₀ ok₁ ep₁ λ L₂ ok₂ ep₂ →
         unlisted-conn m eh real _ _ (good-cons L₂ (good-cons L₁ (good-cons L₀ g))) p₀₀ ok₂ ep₂ λ L₃ ok₃ ep₃ →
-          unlisted-comb m ρ op f s env cs g eh hf p ok fr ep
-            (held-trigger m ρ s env cs p g ok ep (fresh-adm eh) fr
+          unlisted-comb
+            (flatCtx m ρ op f s env cs g eh hf p ok fr ep
+              (held-trigger m ρ s env cs p g ok ep (fresh-adm eh) fr
               (IH.holds (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) (eh-there σ₀ eh)))
-            (unlisted-trigger m ρ s env cs p g ok ep eh fr (IH.unlisted (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) (eh-there σ₀ eh)))
-            (λ r sh → Fit.placed (trig-fit m ρ s env cs g eh hs p ok fr ep L₀ (c ⊕ [ ix 1 ]) (ok-step c ok₀)
+              (λ r sh → Fit.placed (trig-fit m ρ s env cs g eh hs p ok fr ep L₀ (c ⊕ [ ix 1 ]) (ok-step c ok₀)
                                     (Adm.step (adm-∪ {t = σ₀} (fresh-adm eh)) ok₀ (Adm.bare (fresh-adm eh) fr λ ()) plain-ix) (early-inst [ ix 1 ] ep₀))
                                   (proj₁ r) sh)
-            L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
+              L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃)
+            (unlisted-trigger m ρ s env cs p g ok ep eh fr (IH.unlisted (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) (eh-there σ₀ eh)))
 
 holds-flatMap : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) op (f : A → Obs Timeline Γ B) s
               → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s)
@@ -213,14 +208,15 @@ holds-flatMap m ρ op f s hs hf env cs g eh p ok fr ep =
     conn-ev m trig _ _ (p ∷ cs) (good-cons L₀ g) c ok₀ ep₀ λ L₁ ok₁ ep₁ → held-in (
       conn-ev m closer _ _ (c ∷ p ∷ cs) (good-cons L₁ (good-cons L₀ g)) p₀ ok₁ ep₁ λ L₂ ok₂ ep₂ → held-in (
         conn-ev m real _ _ (p₀ ∷ c ∷ p ∷ cs) (good-cons L₂ (good-cons L₁ (good-cons L₀ g))) p₀₀ ok₂ ep₂ λ L₃ ok₃ ep₃ →
-          held-comb m ρ op f s env cs g eh hf hs p ok fr ep
-            (held-trigger m ρ s env cs p g ok ep (fresh-adm eh) fr
+          held-comb
+            (flatCtx m ρ op f s env cs g eh hf p ok fr ep
+              (held-trigger m ρ s env cs p g ok ep (fresh-adm eh) fr
               (IH.holds (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; worlds = EnvHeld.worlds eh ; outside = EnvHeld.outside eh ; src-worlds = EnvHeld.src-worlds eh ; above = EnvHeld.above eh ; sends = EnvHeld.sends eh ; first = EnvHeld.first eh ; clear = EnvHeld.clear eh ; unlisted = EnvHeld.unlisted eh ; within = EnvHeld.within eh ; owned = EnvHeld.owned eh }))
-            (first-trigger m ρ s env cs p g ok ep eh fr (IH.first (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) (eh-there σ₀ eh)))
-            (λ r sh → Fit.placed (trig-fit m ρ s env cs g eh hs p ok fr ep L₀ (c ⊕ [ ix 1 ]) (ok-step c ok₀)
+              (λ r sh → Fit.placed (trig-fit m ρ s env cs g eh hs p ok fr ep L₀ (c ⊕ [ ix 1 ]) (ok-step c ok₀)
                                     (Adm.step (adm-∪ {t = σ₀} (fresh-adm eh)) ok₀ (Adm.bare (fresh-adm eh) fr λ ()) plain-ix) (early-inst [ ix 1 ] ep₀))
                                   (proj₁ r) sh)
-            L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃)))
+              L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃)
+            hs (first-trigger m ρ s env cs p g ok ep eh fr (IH.first (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) (eh-there σ₀ eh))))))
 
 -- A FLATMAP SENDS ROWS OF EVERY SORT its source and lanes send: its
 -- scan's, read past the connects that share its outer.
@@ -234,14 +230,15 @@ sends-flatMap m ρ op f s hs hf env cs g eh S p ok fr ep bo own cl =
     sends-conn m trig _ _ (good-cons L₀ g) c ok₀ ep₀ S λ L₁ ok₁ ep₁ →
       sends-conn m closer _ _ (good-cons L₁ (good-cons L₀ g)) p₀ ok₁ ep₁ S λ L₂ ok₂ ep₂ →
         sends-conn m real _ _ (good-cons L₂ (good-cons L₁ (good-cons L₀ g))) p₀₀ ok₂ ep₂ S λ L₃ ok₃ ep₃ →
-          CombSends.sends m ρ op f s env cs g eh hf p ok fr ep
-            (held-trigger m ρ s env cs p g ok ep (fresh-adm eh) fr
+          CombSends.sends
+            (flatCtx m ρ op f s env cs g eh hf p ok fr ep
+              (held-trigger m ρ s env cs p g ok ep (fresh-adm eh) fr
               (IH.holds (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; worlds = EnvHeld.worlds eh ; outside = EnvHeld.outside eh ; src-worlds = EnvHeld.src-worlds eh ; above = EnvHeld.above eh ; sends = EnvHeld.sends eh ; first = EnvHeld.first eh ; clear = EnvHeld.clear eh ; unlisted = EnvHeld.unlisted eh ; within = EnvHeld.within eh ; owned = EnvHeld.owned eh }))
-            (first-trigger m ρ s env cs p g ok ep eh fr (IH.first (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) (eh-there σ₀ eh)))
-            (λ r sh → Fit.placed (trig-fit m ρ s env cs g eh hs p ok fr ep L₀ (c ⊕ [ ix 1 ]) (ok-step c ok₀)
+              (λ r sh → Fit.placed (trig-fit m ρ s env cs g eh hs p ok fr ep L₀ (c ⊕ [ ix 1 ]) (ok-step c ok₀)
                                     (Adm.step (adm-∪ {t = σ₀} (fresh-adm eh)) ok₀ (Adm.bare (fresh-adm eh) fr λ ()) plain-ix) (early-inst [ ix 1 ] ep₀))
                                   (proj₁ r) sh)
-            L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ hs S bo own cl
+              L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃)
+            (first-trigger m ρ s env cs p g ok ep eh fr (IH.first (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) (eh-there σ₀ eh))) hs S bo own cl
 
 -- WHAT A FLATMAP OWNS of a held binder's row below an older binder's
 -- end: its scan's, read past the connects that share its outer.
@@ -255,15 +252,16 @@ own-held-flatMap m ρ op f s hs hf env cs g eh p ok fr ep =
     own-conn-h m eh trig _ _ (good-cons L₀ g) c ok₀ ep₀ p λ L₁ ok₁ ep₁ →
       own-conn-h m eh closer _ _ (good-cons L₁ (good-cons L₀ g)) p₀ ok₁ ep₁ p λ L₂ ok₂ ep₂ →
         own-conn-h m eh real _ _ (good-cons L₂ (good-cons L₁ (good-cons L₀ g))) p₀₀ ok₂ ep₂ p λ L₃ ok₃ ep₃ →
-          OwnLate.own-comb-h m ρ op f s env cs g eh hf hs p ok fr ep
-            (held-trigger m ρ s env cs p g ok ep (fresh-adm eh) fr
+          OwnLate.own-comb-h
+            (flatCtx m ρ op f s env cs g eh hf p ok fr ep
+              (held-trigger m ρ s env cs p g ok ep (fresh-adm eh) fr
               (IH.holds (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; worlds = EnvHeld.worlds eh ; outside = EnvHeld.outside eh ; src-worlds = EnvHeld.src-worlds eh ; above = EnvHeld.above eh ; sends = EnvHeld.sends eh ; first = EnvHeld.first eh ; clear = EnvHeld.clear eh ; unlisted = EnvHeld.unlisted eh ; within = EnvHeld.within eh ; owned = EnvHeld.owned eh }))
-            (first-trigger m ρ s env cs p g ok ep eh fr (IH.first (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) (eh-there σ₀ eh)))
-            (own-trigger m ρ s env cs p g ok ep eh fr (IH.own (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) (eh-there σ₀ eh)))
-            (λ r sh → Fit.placed (trig-fit m ρ s env cs g eh hs p ok fr ep L₀ (c ⊕ [ ix 1 ]) (ok-step c ok₀)
+              (λ r sh → Fit.placed (trig-fit m ρ s env cs g eh hs p ok fr ep L₀ (c ⊕ [ ix 1 ]) (ok-step c ok₀)
                                     (Adm.step (adm-∪ {t = σ₀} (fresh-adm eh)) ok₀ (Adm.bare (fresh-adm eh) fr λ ()) plain-ix) (early-inst [ ix 1 ] ep₀))
                                   (proj₁ r) sh)
-            L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
+              L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃)
+            hs (first-trigger m ρ s env cs p g ok ep eh fr (IH.first (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) (eh-there σ₀ eh)))
+            (own-trigger m ρ s env cs p g ok ep eh fr (IH.own (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) (eh-there σ₀ eh)))
             (own-held-trigger m ρ s env cs p g ok ep eh fr (IH.own-held (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) (eh-there σ₀ eh)))
 
 -- WHAT A FLATMAP OWNS of a held binder's instant: its scan's, read past
@@ -278,15 +276,16 @@ own-flatMap m ρ op f s hs hf env cs g eh p ok fr ep =
     own-conn m eh trig _ _ (good-cons L₀ g) c ok₀ ep₀ p λ L₁ ok₁ ep₁ →
       own-conn m eh closer _ _ (good-cons L₁ (good-cons L₀ g)) p₀ ok₁ ep₁ p λ L₂ ok₂ ep₂ →
         own-conn m eh real _ _ (good-cons L₂ (good-cons L₁ (good-cons L₀ g))) p₀₀ ok₂ ep₂ p λ L₃ ok₃ ep₃ →
-          OwnEnd.own-comb m ρ op f s env cs g eh hf hs p ok fr ep
-            (held-trigger m ρ s env cs p g ok ep (fresh-adm eh) fr
+          OwnEnd.own-comb
+            (flatCtx m ρ op f s env cs g eh hf p ok fr ep
+              (held-trigger m ρ s env cs p g ok ep (fresh-adm eh) fr
               (IH.holds (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; worlds = EnvHeld.worlds eh ; outside = EnvHeld.outside eh ; src-worlds = EnvHeld.src-worlds eh ; above = EnvHeld.above eh ; sends = EnvHeld.sends eh ; first = EnvHeld.first eh ; clear = EnvHeld.clear eh ; unlisted = EnvHeld.unlisted eh ; within = EnvHeld.within eh ; owned = EnvHeld.owned eh }))
-            (first-trigger m ρ s env cs p g ok ep eh fr (IH.first (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) (eh-there σ₀ eh)))
-            (own-trigger m ρ s env cs p g ok ep eh fr (IH.own (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) (eh-there σ₀ eh)))
-            (λ r sh → Fit.placed (trig-fit m ρ s env cs g eh hs p ok fr ep L₀ (c ⊕ [ ix 1 ]) (ok-step c ok₀)
+              (λ r sh → Fit.placed (trig-fit m ρ s env cs g eh hs p ok fr ep L₀ (c ⊕ [ ix 1 ]) (ok-step c ok₀)
                                     (Adm.step (adm-∪ {t = σ₀} (fresh-adm eh)) ok₀ (Adm.bare (fresh-adm eh) fr λ ()) plain-ix) (early-inst [ ix 1 ] ep₀))
                                   (proj₁ r) sh)
-            L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
+              L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃)
+            hs (first-trigger m ρ s env cs p g ok ep eh fr (IH.first (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) (eh-there σ₀ eh)))
+            (own-trigger m ρ s env cs p g ok ep eh fr (IH.own (hs (λ i → there (ρ i))) _ cs (good-cons L₀ g) (eh-there σ₀ eh)))
 
 -- WHAT A DEFERRAL AND ITS LIMIT OWN of a held binder's instant.
 -- The limit's row is an approximant's agreeing with it up to the row: the

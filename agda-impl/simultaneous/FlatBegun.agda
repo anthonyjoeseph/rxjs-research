@@ -6,6 +6,7 @@
 -- instant follows one it sent before the binder's end (`first-comb`).
 module simultaneous.FlatBegun where
 
+open import simultaneous.FlatCtx using (FlatCtx)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
@@ -42,7 +43,7 @@ open import simultaneous.InstEmit using (value; stop; over; outerOpen; outerClos
 open import Data.Nat using (suc)
 open import Data.List.Relation.Unary.Any using (there)
 
-open import Tree using (Obs; FlatOp; connect; flatMap; mergeᶠ; empty; of)
+open import Tree using (Obs; connect; flatMap; mergeᶠ; empty; of)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_; instant; cascade; fired; _▸_; frame)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; hot; enter; Proper; DenEnv; module Op; module Connecting; out; end; skip; pin; _≺_; _≼_)
@@ -52,7 +53,7 @@ open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvD; _∪�
 open import denotation.Laws.Modulus using (≺→≼; ≺-trans; ≺-≼-≺; ≼-trans; ≼-split; ≼-refl; ≺-irrefl)
 open import denotation.Laws.Truth using (instant-⊑; instant-⊕)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Routed using (Held; Early; Placed; ExI; atI; pastI)
+open import simultaneous.Routed using (Early; ExI; atI; pastI)
 open import simultaneous.InstEmit using (instEmit; mark; begin)
 open import simultaneous.SObs using (Branch; outerB; laneB; closeB)
 open import simultaneous.HeldSrc using (module CombSrc; open-mark)
@@ -74,7 +75,7 @@ open import simultaneous.FlatSim using (routed)
 open import simultaneous.TimerFirst using (name-eq; inst-name)
 open import simultaneous.HeldRead using (nameOf-rl)
 open import simultaneous.HeldBase using (EnvHeld; Fresh; Bound; Ann; Rows; Outside; Opened)
-open import simultaneous.HeldFirst using (FirstBegun; exI-at; IH; ann-hot-vis; ann-hot-end; root-inst; FirstD; fresh-adm)
+open import simultaneous.HeldFirst using (FirstBegun; exI-at; ann-hot-vis; ann-hot-end; root-inst; FirstD; fresh-adm)
 open import simultaneous.HeldBase using (echo-sort; FitsS; s-skip; s-pin; Binders; module Binds)
 open import simultaneous.HeldFirst using (SendsD; End)
 open import simultaneous.HeldBase using (UnlistedAt; UnlistedD; listed-ext; Listed; ⊑-between)
@@ -88,7 +89,7 @@ open import denotation.Laws.Modulus using (≼-≺-≺)
 open import Relation.Binary.PropositionalEquality using (subst₂)
 open import simultaneous.Sends using (shape; ashape; NoWrap; own-clear; OwnRow; own-in; Sort)
 open import denotation.Laws.Worlds using (inW; step; join; plain-ix; plain-last; ⊑-snoc; ⊑-refl; W⁼) renaming (here to here⁼)
-open import simultaneous.HeldConnEv using (module FlatHots; shows-ev)
+open import simultaneous.HeldConnEv using (shows-ev)
 open import simultaneous.HeldTrigger using (module Trig; module Cat; module Spots)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; srcLane; annotate; begun; react; onMark; anew; setAt; Out)
@@ -372,25 +373,12 @@ echo-trigger (just n) ρ s env cs p g ok ep eh fr sd = TrigFirst.echo (just n) �
 ------------------------------------------------------------------------
 -- The scan
 
-module CombLate (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
-                 (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)
-                 (hf : ∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
-                 (p : Pos) (ok : Ok (Hots env) p) (fr : Fresh eh p) (ep : Early p)
-                 (H₁ : Held (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]))
-                            ((FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]) ∷ p ∷ cs))
-                 (tp : Placed (Fresh eh) (FlatHots.σ₁ m ρ op f s env p))
-                 (L₁ : Lawful (FlatHots.σ₁ m ρ op f s env p)) (L₂ : Lawful (FlatHots.σ₂ m ρ op f s env p))
-                 (L₃ : Lawful (FlatHots.σ₃ m ρ op f s env p))
-                 (ok₁ : Ok (Hots (hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p)) (FlatHots.p₀ m ρ op f s env p))
-                 (ok₂ : Ok (Hots (hot (FlatHots.σ₂ m ρ op f s env p) ∷ hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p))
-                           (FlatHots.p₀₀ m ρ op f s env p))
-                 (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p))
-                 (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
-  open FlatHots m ρ op f s env p
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (I-M; I₁; mq′; module OS; module LS; close-sent; close-marks)
-  open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (RO; module RV; σ₃-lane; sub-at; I-RO)
-  open CombFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lane-unlisted; sub-past)
-  open Queued m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (module CH)
+module CombLate (Φ : FlatCtx) where
+  open FlatCtx Φ using (m; A; B; op; eh; p; fr; M; P; c; env′; env₀; p₀; p₀₀; real; scanned; src; tk; trig; σ₁; σ₃)
+  open CombSrc Φ using (I-M; I₁; mq′; module OS; module LS; close-sent; close-marks)
+  open CombLanes Φ using (RO; module RV; σ₃-lane; sub-at; I-RO)
+  open CombFirst Φ using (lane-unlisted; sub-past)
+  open Queued Φ using (module CH)
 
   -- An RO row lies past the lanes' outer's subscription, and so does a
   -- lane's subscription: its value's, or past a queued value's.
@@ -465,29 +453,15 @@ module CombLate (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       go (q , closeB , mq , qy) with close-sent mq
       ... | _ , _ , σc , _ = closing-mark (close-marks σc) (λ ()) (λ ())
 
-module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
-                 (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)
-                 (hf : ∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
-                 (p : Pos) (ok : Ok (Hots env) p) (fr : Fresh eh p) (ep : Early p)
-                 (H₁ : Held (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]))
-                            ((FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]) ∷ p ∷ cs))
-                 (T₁ : FirstBegun eh (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]))
-                                  (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]))
-                 (tp : Placed (Fresh eh) (FlatHots.σ₁ m ρ op f s env p))
-                 (L₁ : Lawful (FlatHots.σ₁ m ρ op f s env p)) (L₂ : Lawful (FlatHots.σ₂ m ρ op f s env p))
-                 (L₃ : Lawful (FlatHots.σ₃ m ρ op f s env p))
-                 (ok₁ : Ok (Hots (hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p)) (FlatHots.p₀ m ρ op f s env p))
-                 (ok₂ : Ok (Hots (hot (FlatHots.σ₂ m ρ op f s env p) ∷ hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p))
-                           (FlatHots.p₀₀ m ρ op f s env p))
-                 (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p))
-                 (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
-  open FlatHots m ρ op f s env p
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
+module CombBegun (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; trig))
+                 (T₁ : FirstBegun eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ])) where
+  open FlatCtx Φ using (Γ; A; B; op; env; cs; p; H₁; L₁; ok₂; ok₃; M; P; env′; p₀₀; scanned; src; σ₁; σ₃)
+  open CombSrc Φ
     using (I-M; named; g₃; I₁; I₃; ok₀′; mq′; toM; outer-shown; lane-shown; module OS; module LS; close-sent; close-marks; rP)
-  open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (RO; module RV; σ₃-lane; sub-at; shown-at)
-  open LaneRoutes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (σ₃-before)
-  open CombFirst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (lane-first; sub-lean; sub-past; lane-named)
-  open CombLate m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ public using (begin-src; tg-inj)
+  open CombLanes Φ using (RO; module RV; σ₃-lane; sub-at; shown-at)
+  open LaneRoutes Φ using (σ₃-before)
+  open CombFirst Φ using (lane-first; sub-lean; sub-past; lane-named)
+  open CombLate Φ public using (begin-src; tg-inj)
 
   -- Two begins of the scan of one name lie in one instant.
   begin-inst : ∀ {w b n} → scanned w (out (instEmit (mark begin) n)) → scanned b (out (instEmit (mark begin) n)) → instant w ≡ instant b
@@ -750,31 +724,13 @@ module CombBegun (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE �
             κ ( w , sw , ≺→≼ {w} {b} (≺-≼-≺ {w} {q} {b} (past-sub q′w (≺→≼ {q′} {q} lt) (m-apart mq′ mq lt)) (⊑-≼ qb))
               , past-sub q′w (≺→≼ {q′} {yE} q′E) (off-M mq′ (ann-hot-vis eh J (Opened.ann aE) (Opened.vis aE))) , begin-inst sw x )
 
-first-comb : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) op (f : A → Obs Timeline Γ B) s
-             (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs)
-           → (∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
-           → ∀ p → Ok (Hots env) p → Fresh eh p → Early p
-           → let open FlatHots m ρ op f s env p in
-             Held (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) ((c ⊕ [ ix 1 ]) ∷ p ∷ cs)
-           → FirstBegun eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ]) → Placed (Fresh eh) σ₁
-           → Lawful σ₁ → Lawful σ₂ → Lawful σ₃ → Ok (Hots (hot σ₁ ∷ env₀)) p₀ → Ok (Hots (hot σ₂ ∷ hot σ₁ ∷ env₀)) p₀₀
-           → Ok (Hots env′) P → Early P
-           → FirstBegun eh scanned P
-first-comb m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ =
-  CombBegun.first m ρ op f s env cs gd eh hf p ok fr ep H₁ T₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
+first-comb : (Φ : FlatCtx) → let open FlatCtx Φ in
+             FirstBegun eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ]) → FirstBegun eh scanned P
+first-comb Φ T₁ = CombBegun.first Φ T₁
 
 -- THE SCAN BEGINS NO INSTANT UNDER A LISTED POSITION: its begins are its
 -- branches', an outer begin a trigger row's, a lane's begin its inner
 -- program's, below a value past the subscription.
-unlisted-comb : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) op (f : A → Obs Timeline Γ B) s
-                (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs)
-              → (∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
-              → ∀ p → Ok (Hots env) p → Fresh eh p → Early p
-              → let open FlatHots m ρ op f s env p in
-                Held (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) ((c ⊕ [ ix 1 ]) ∷ p ∷ cs)
-              → UnlistedAt eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ]) → Placed (Fresh eh) σ₁
-              → Lawful σ₁ → Lawful σ₂ → Lawful σ₃ → Ok (Hots (hot σ₁ ∷ env₀)) p₀ → Ok (Hots (hot σ₂ ∷ hot σ₁ ∷ env₀)) p₀₀
-              → Ok (Hots env′) P → Early P
-              → UnlistedAt eh scanned P
-unlisted-comb m ρ op f s env cs gd eh hf p ok fr ep H₁ U₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ =
-  CombLate.unlisted m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ U₁
+unlisted-comb : (Φ : FlatCtx) → let open FlatCtx Φ in
+                UnlistedAt eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ]) → UnlistedAt eh scanned P
+unlisted-comb Φ U₁ = CombLate.unlisted Φ U₁

@@ -12,11 +12,11 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; suc; z≤n)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; subst)
 
-open import Tree using (Obs; FlatOp; empty; of; map; flatMap; mergeᶠ)
+open import Tree using (empty; of; map; flatMap; mergeᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_; _≟ⁱ_; ix; sub; last; _⊕_; Path; _∙_; instant)
 open import denotation.Events using (Timeline; <ᵖ-between; fresh; <ᵖ-part; <ᵖ-down)
-open import denotation.EmissionSet using (hot; enter; ⟦_⟧; DenEnv; module Op; Ev; out; end; Few; _≼_; EmissionSet; Proper; _≺_)
-open import simultaneous.SObs using (lone; module Elaborate; Flat; outerB; laneB; closeB)
+open import denotation.EmissionSet using (hot; enter; ⟦_⟧; Den; module Op; Ev; out; end; Few; _≼_; EmissionSet; Proper; _≺_)
+open import simultaneous.SObs using (lone; module Elaborate; Flat; Branch; outerB; laneB; closeB)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Routed using (Held; Early; Idle; Ex; nameOf; nm; Valued; opos; cnt; Carried; c-done; c-over; nm-inst)
@@ -49,8 +49,8 @@ open import denotation.Laws.Modulus using (≺→≼; ≺-≼-≺; ≼-≺-≺; 
 open import simultaneous.CombSent using (fed-op; Fed; sent-track; tag-outer)
 open import simultaneous.HeldBase using (EnvHeld; Fresh)
 open import simultaneous.HeldFirst using (IH; fresh-adm)
-open import simultaneous.HeldConnEv using (shows-ev; module FlatHots; ev-none)
-open import simultaneous.Routed using (Placed; Adm; adm-∪; ok-ix)
+open import simultaneous.HeldConnEv using (shows-ev; ev-none)
+open import simultaneous.Routed using (Adm; adm-∪; ok-ix)
 open import denotation.Laws.Worlds using (plain-ix; widen; Anc; anc-trans; world-anc; up; self; plain; l-root; l-in; l-hot; inW) renaming (lead to w-lead; apart to anc-apart)
 open import simultaneous.FlatLanes using (end-last; BProj; past-within; within-of; within₀; co)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; ∈-map⁺)
@@ -70,7 +70,7 @@ open import simultaneous.Instants using (_≺ⁱ_; ≺-instant; instant-≺; fra
 open import simultaneous.OwnEnds using (module OwnEnds)
 open import denotation.Read using (Visible; After; cursor; Run; loud) renaming (_∷_ to _∷ᴿ_)
 open import Function using (Equivalence; _|>′_)
-open import Data.Bool using (true; false)
+open import Data.Bool using (Bool; true; false)
 open import simultaneous.Project using (run-prefix)
 import denotation.Read as Run
 import Data.Nat as ℕ
@@ -86,7 +86,8 @@ open import Data.List.Properties using (++-assoc)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-∃++)
 open import simultaneous.ProperIdle using (proper-idle; run-up)
 
-open import Tree using (Obs; FlatOp; empty; of; map; flatMap)
+open import Tree using (empty; of; map; flatMap)
+open import simultaneous.FlatCtx using (FlatCtx)
 
 
 -- A row between two of one instant is of it.
@@ -130,21 +131,8 @@ data Opens {A : Set} : IE A → Set where
 -- WHAT THE SCAN'S SOURCE MEETS, read past the three connects: a
 -- tracker's report, a branch's row re-keyed where the branch's reader
 -- subscribed it, or the end, under the scan's own subscription.
-module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
-               (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)
-               (hf : ∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
-               (p : Pos) (ok : Ok (Hots env) p) (fr : Fresh eh p) (ep : Early p)
-               (H₁ : Held (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]))
-                          ((FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]) ∷ p ∷ cs))
-               (tp : Placed (Fresh eh) (FlatHots.σ₁ m ρ op f s env p))
-               (L₁ : Lawful (FlatHots.σ₁ m ρ op f s env p)) (L₂ : Lawful (FlatHots.σ₂ m ρ op f s env p))
-               (L₃ : Lawful (FlatHots.σ₃ m ρ op f s env p))
-               (ok₁ : Ok (Hots (hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p)) (FlatHots.p₀ m ρ op f s env p))
-               (ok₂ : Ok (Hots (hot (FlatHots.σ₂ m ρ op f s env p) ∷ hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p))
-                         (FlatHots.p₀₀ m ρ op f s env p))
-               (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p))
-               (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
-  open FlatHots m ρ op f s env p
+module CombSrc (Φ : FlatCtx) where
+  open FlatCtx Φ
 
   L₀ : Lawful σ₀
   L₀ = src-lawful {A = ⊤} {B = ⊤} {s = ev m empty env} {F = λ h → ev m empty (h ∷ env)} (inv-ev m empty env gd) (λ L → inv-ev m empty (hot _ ∷ env) (good-cons L gd)) p ok
@@ -339,17 +327,38 @@ module CombSrc (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
   src-func {y} {e} {e′} a b = InvAt.func (inv-ev m src env′ g₃ P ok₃)
     (subst (λ d → enter d P y e) (sym (src-op tk env′ m)) a) (subst (λ d → enter d P y e′) (sym (src-op tk env′ m)) b)
 
-  module LS = HotSplit laneB σ₃ L₃ P (λ b → ev m (fed tk b) env′) (λ c → ev m (Cat-of tk env′ c) env′) (λ b → ev m (Tag tk env′ b) env′)
-    (own-op tk env′ m) (cat-op tk env′ m) (tag-op tk env′ m) (no-track tk env′ m) (no-close tk env′ m) (λ {b} → tag-branch tk env′ m b)
-    src-func lanes-past
-  module OS = OuterSplit σ₁ L₁ P (λ b → ev m (fed tk b) env′) (λ c′ → ev m (Cat-of tk env′ c′) env′) (λ b → ev m (Tag tk env′ b) env′)
-    (own-op tk env′ m) (cat-op tk env′ m) (tag-outer tk env′ m) (no-track tk env′ m) (no-close tk env′ m) (λ {b} → tag-branch tk env′ m b)
-    src-func outer-past
-  module OE = OwnEnds (λ b → ev m (fed tk b) env′) (λ c′ → ev m (Cat-of tk env′ c′) env′) (λ b → ev m (Tag tk env′ b) env′) P
-    (own-op tk env′ m) (cat-op tk env′ m) (cat-nothing m)
-  module CS = HotSplit closeB σ₂ L₂ P (λ b → ev m (fed tk b) env′) (λ c′ → ev m (Cat-of tk env′ c′) env′) (λ b → ev m (Tag tk env′ b) env′)
-    (own-op tk env′ m) (cat-op tk env′ m) (tag-close m) (no-track tk env′ m) (no-close tk env′ m) (λ {b} → tag-branch tk env′ m b)
-    src-func closer-past
+  -- The source's parts and what each is, by name: an application below
+  -- repeats its arguments in the type of every definition it copies.
+  Fds : Bool → Den (Maybe (Input B))
+  Fds b = ev m (fed tk b) env′
+  Cts : Bool → Den (Maybe (Input B))
+  Cts b = ev m (Cat-of tk env′ b) env′
+  Tgs : Branch → Den (Maybe (Input B))
+  Tgs b = ev m (Tag tk env′ b) env′
+
+  own-is : Fds false ≡ Op.flatMap (mergeᶠ (just 1)) Cts (Op.of (true ∷ false ∷ []))
+  own-is = own-op tk env′ m
+  cat-is : Cts true ≡ Op.flatMap (mergeᶠ nothing) Tgs (Op.of (outerB ∷ laneB ∷ closeB ∷ []))
+  cat-is = cat-op tk env′ m
+  lane-is : Tgs laneB ≡ Op.map (Tg laneB) (hot σ₃)
+  lane-is = tag-op tk env′ m
+  outer-is : Tgs outerB ≡ Op.map (Tg outerB) (Op.map opening (hot σ₁))
+  outer-is = tag-outer tk env′ m
+  close-is : Tgs closeB ≡ Op.map (Tg closeB) (hot σ₂)
+  close-is = tag-close m
+  cat-nothing-is : Cts false ≡ Op.of (nothing ∷ [])
+  cat-nothing-is = cat-nothing m
+  no-track-is : ∀ {s k x} → enter (Fds true) s k (out (just (inj₁ x))) → ⊥
+  no-track-is = no-track tk env′ m
+  no-close-is : ∀ {s k y} → enter (Cts false) s k (out (just y)) → ⊥
+  no-close-is = no-close tk env′ m
+  branch-is : ∀ {b s k b′ x} → enter (Tgs b) s k (out (just (inj₁ (b′ , x)))) → b ≡ b′
+  branch-is {b} = tag-branch tk env′ m b
+
+  module LS = HotSplit laneB σ₃ L₃ P Fds Cts Tgs own-is cat-is lane-is no-track-is no-close-is branch-is src-func lanes-past
+  module OS = OuterSplit σ₁ L₁ P Fds Cts Tgs own-is cat-is outer-is no-track-is no-close-is branch-is src-func outer-past
+  module OE = OwnEnds Fds Cts Tgs P own-is cat-is cat-nothing-is
+  module CS = HotSplit closeB σ₂ L₂ P Fds Cts Tgs own-is cat-is close-is no-track-is no-close-is branch-is src-func closer-past
 
   -- The lanes' rows a run of the source met are a run of the lanes.
   opaque

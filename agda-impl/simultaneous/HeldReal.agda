@@ -6,6 +6,7 @@
 module simultaneous.HeldReal where
 
 
+open import simultaneous.FlatCtx using (FlatCtx)
 open import Data.List using (List; []; _∷_; _++_; [_])
 open import Data.List.Properties using (++-assoc; ∷-injectiveˡ; ∷-injectiveʳ; length-++)
 import Data.List as L
@@ -15,10 +16,10 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; _+_; suc)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; subst; subst₂)
 
-open import Tree using (Obs; FlatOp; map; mergeᶠ; switchᶠ)
+open import Tree using (mergeᶠ; switchᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_; _≟ⁱ_; ix; sub; _⊕_; _∙_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (hot; enter; DenEnv; out; end; Few; _≼_; skip; pin; _≺_)
+open import denotation.EmissionSet using (hot; enter; out; end; Few; _≼_; skip; pin; _≺_)
 open import simultaneous.SObs using (lone; module Elaborate; Flat; outerB; laneB; closeB; isZero)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Shut using (r₀)
@@ -42,10 +43,7 @@ open import simultaneous.FlatHeld using (LD; Thru; thru-head; held-onset; onset-
 open import simultaneous.TakeCut using (inst-⊕)
 import denotation.Laws.ShowsJoin as SJ
 open import denotation.Laws.Modulus using (≼-or-≻; ≺-irrefl; ≼-split; ≺→≼; ≺-≼-≺; ≺-ext; ≺-trans; ≺-absurd; ≼-refl; entered-few)
-open import simultaneous.HeldBase using (EnvHeld; Fresh)
-open import simultaneous.HeldFirst using (IH)
-open import simultaneous.HeldConnEv using (shows-ev; module FlatHots)
-open import simultaneous.Routed using (Placed)
+open import simultaneous.HeldConnEv using (shows-ev)
 open import simultaneous.FlatLanes using (end-last; past-within; co; bproj-end; Within; within; brTag; BProj; Tg; tagged) renaming (keep to bkeep; drop to bdrop)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; ∈-++⁺ˡ)
 
@@ -77,7 +75,7 @@ open import simultaneous.LaneLayers using (under-ext)
 open import simultaneous.HeldBurst using (under-inst; inst-le)
 open import simultaneous.InstEmit using (valuesOf)
 
-open import Tree using (Obs; FlatOp; map; connected)
+open import Tree using (connected)
 
 
 open import simultaneous.LaneCount using (kDone)
@@ -95,27 +93,14 @@ open import simultaneous.HeldBurst using (module CombBurst)
 open import adequacy.QueuedAt using (few-nth; module QueuedAt)
 open import denotation.EmissionSet using (module Bounded; module Values)
 
-module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
-               (s : Obs Timeline Γ A) (env : DenEnv Δ) (cs : List Pos) (gd : GoodEnv env) (eh : EnvHeld ρ env cs)
-               (hf : ∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a))
-               (p : Pos) (ok : Ok (Hots env) p) (fr : Fresh eh p) (ep : Early p)
-               (H₁ : Held (enter (ev m (FlatHots.trig m ρ op f s env p) (FlatHots.env₀ m ρ op f s env p)) (FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]))
-                          ((FlatHots.c m ρ op f s env p ⊕ [ ix 1 ]) ∷ p ∷ cs))
-               (tp : Placed (Fresh eh) (FlatHots.σ₁ m ρ op f s env p))
-               (L₁ : Lawful (FlatHots.σ₁ m ρ op f s env p)) (L₂ : Lawful (FlatHots.σ₂ m ρ op f s env p))
-               (L₃ : Lawful (FlatHots.σ₃ m ρ op f s env p))
-               (ok₁ : Ok (Hots (hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p)) (FlatHots.p₀ m ρ op f s env p))
-               (ok₂ : Ok (Hots (hot (FlatHots.σ₂ m ρ op f s env p) ∷ hot (FlatHots.σ₁ m ρ op f s env p) ∷ FlatHots.env₀ m ρ op f s env p))
-                         (FlatHots.p₀₀ m ρ op f s env p))
-               (ok₃ : Ok (Hots (FlatHots.env′ m ρ op f s env p)) (FlatHots.P m ρ op f s env p))
-               (ep₃ : Early (FlatHots.P m ρ op f s env p)) where
-  open CombLanes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
-  open FlatHots m ρ op f s env p
-  open CombSrc m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃
-  open CombTrack m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (track-held)
-  open LaneRoutes m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (switch-cut; queue-live)
-  open LaneTot m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (value-tot; over-tot)
-  open CombBurst m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ using (burst-next; Q; okQ; Id; If; module Start; module Run; lane-σ₃; no-end-before; sent-few; Shows₃; Few₃)
+module CombReal (Φ : FlatCtx) where
+  open FlatCtx Φ using (m; A; B; op; s; H₁; L₁; ok₂; ep₃; M; P; R; c; env′; env₀; g; p₀₀; tk; σ₁; σ₂; σ₃)
+  open CombLanes Φ
+  open CombSrc Φ
+  open CombTrack Φ using (track-held)
+  open LaneRoutes Φ using (switch-cut; queue-live)
+  open LaneTot Φ using (value-tot; over-tot)
+  open CombBurst Φ using (burst-next; Q; okQ; Id; If; module Start; module Run; lane-σ₃; no-end-before; sent-few; Shows₃; Few₃)
 
   -- NO `laneDone` OF A LANE PRECEDES ITS OWN IN THE SCAN.
   done-once : ∀ r₁ {W} → Met M (r₁ ++ W) → ∀ xs x ys → r₁ ≡ xs ++ x ∷ ys → ∀ {q} → DoneMark q x → ¬ AC.DoneIn [] xs q
@@ -567,11 +552,25 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
     opened-before : ∀ {q x q′ a′ y e} → OpenMark q x → Lane q′ a′ y e → proj₁ x ≺ (y ⊕ [ sub LS.J ]) → q ≺ y
     opened-before (_ , _ , _ , σr , refl , refl) l lt = UnderPast.read-past k σr l lt
 
+    -- A lane's row and a run lane, of the operator or of the bounded
+    -- merge it is.
+    at-merge : op ≡ mergeᶠ (just k) → ∀ {q a y e} → RV.Lane op q a y e → RV.Lane (mergeᶠ (just k)) q a y e
+    at-merge bd {q} {a} {y} {e} = subst (λ o → RV.Lane o q a y e) bd
+
+    of-merge : op ≡ mergeᶠ (just k) → ∀ {q a y e} → RV.Lane (mergeᶠ (just k)) q a y e → RV.Lane op q a y e
+    of-merge bd {q} {a} {y} {e} = subst (λ o → RV.Lane o q a y e) (sym bd)
+
+    run-merge : op ≡ mergeᶠ (just k) → ∀ {q} → RV.Runs (mergeᶠ (just k)) q → RV.Runs op q
+    run-merge bd {q} = subst (λ o → RV.Runs o q) (sym bd)
+
+    merge-uncut : op ≡ mergeᶠ (just k) → ∀ {q y} → ¬ RV.CutAt op q y
+    merge-uncut bd {q} {y} = subst (λ o → ¬ RV.CutAt o q y) (sym bd) λ ()
+
     -- A `laneDone` READ IS A LANE'S, ENDING IN ITS INSTANT.
     done-real : op ≡ mergeᶠ (just k) → ∀ {x y q a kd n} → x ≡ y ⊕ [ sub LS.J ] → σ₃ y (out (instEmit (mark (laneDone kd)) n))
               → RO q (out a) → RV.Lane op q a y (out (instEmit (mark (laneDone kd)) n)) → Done x
-    done-real refl {y = y} ex σd xo l = record
-      { at-x = ex ; seen = σd ; before = proj₂ (proj₂ (proj₂ E)) ; val = xo ; row = l ; ends = proj₁ (proj₂ E)
+    done-real bd {y = y} ex σd xo l = record
+      { at-x = ex ; seen = σd ; before = proj₂ (proj₂ (proj₂ E)) ; val = xo ; row = at-merge bd l ; ends = at-merge bd (proj₁ (proj₂ E))
       ; same = trans (proj₁ (proj₂ (proj₂ E))) (sym (trans (cong instantOf ex) (inst-⊕ y [ sub LS.J ]))) }
       where
         E : Σ Pos λ c → RV.Lane op _ _ c end × instantOf c ≡ instantOf y × y ≺ c
@@ -592,24 +591,24 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
                 → ∀ {i q a} → Sub i q (Done.ce D ⊕ [ ix 1 ]) a
                 → ∀ {q′} → Shows₃ q′ → Few₃ q′ → instantOf (Done.ce D) ≺ⁱ instantOf q′
                 → ¬ ¬ Σ Pos λ y → Σ Pos λ n → M y (out (LnMk laneStart n)) × x ≺ y × instantOf y ≡ instantOf (Done.ce D)
-    start-shown refl {x} D {i} {q} {a} sb {q′} sh F₃ cq =
+    start-shown bd {x} D {i} {q} {a} sb {q′} sh F₃ cq =
       let (c , n , r , u) = start-under {a} (Done.ce D ⊕ [ ix 1 ]) in go c n r (under-ext (Done.ce D ⊕ [ ix 1 ]) u) (under-inst u)
       where
         open Done D
         xo : RO q (out a)
         xo = nth-out (proj₁ sb)
-        rn : RV.Runs (mergeᶠ (just k)) q
-        rn = i , a , proj₁ sb
+        rn : RV.Runs op q
+        rn = run-merge bd (i , a , proj₁ sb)
         go : ∀ c n → enter (fL a) (ce ⊕ [ ix 1 ]) c (out (instEmit (mark laneStart) n)) → (ce ⊕ [ ix 1 ]) ≺ c
            → instantOf c ≡ instantOf ((ce ⊕ [ ix 1 ]) ⊕ [ ix 0 ])
            → ¬ ¬ Σ Pos λ y → Σ Pos λ n → M y (out (LnMk laneStart n)) × x ≺ y × instantOf y ≡ instantOf ce
         go c n r sc u-c no =
-          lane-σ₃ xo rn l tt (λ ()) (≼-refl {c}) noend (F₃ {c} cq′) λ σc →
+          lane-σ₃ xo rn l tt (merge-uncut bd) (≼-refl {c}) noend (F₃ {c} cq′) λ σc →
           Start.Shown.shown-M xo rn l sh F₃ cq′ σc refl refl λ mc →
           no (c ⊕ [ sub LS.J ] , n , mc , subst (_≺ (c ⊕ [ sub LS.J ])) (sym at-x) (LS.mono seen σc ycd) , trans (inst-⊕ c [ sub LS.J ]) ic)
           where
-            l : RV.Lane (mergeᶠ (just k)) q a c (out (instEmit (mark laneStart) n))
-            l = i , _ , sb , r , sc
+            l : RV.Lane op q a c (out (instEmit (mark laneStart) n))
+            l = of-merge bd (i , _ , sb , r , sc)
             ic : instantOf c ≡ instantOf ce
             ic = trans u-c (trans (inst-⊕ (ce ⊕ [ ix 1 ]) [ ix 0 ]) (inst-⊕ ce [ ix 1 ]))
             cq′ : instantOf c ≺ⁱ instantOf q′
@@ -617,7 +616,7 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
             ycd : yd ≺ c
             ycd = ≺-trans {yd} {ce} {c} before (≺-trans {ce} {ce ⊕ [ ix 1 ]} {c} (≺-ext ce []) sc)
             noend : ∀ {d} → R d end → d ≺ c → ⊥
-            noend = no-end-before xo rn (λ ()) λ {yd′} ld′ y′c →
+            noend = no-end-before xo rn (merge-uncut bd) λ {yd′} ld′ y′c →
               let (y₀ , _ , r₀ , s₀ , lt₀) = lane-starts (Run.fwd xo rn l ld′)
               in ≺-irrefl {c} (≺-trans {c} {yd′} {c} (subst (_≺ yd′) (sym (start-once xo l (Run.back xo rn l r₀ s₀))) lt₀) y′c)
 
@@ -627,8 +626,8 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   queued-next : ∀ {k} → op ≡ mergeᶠ (just k) → ∀ r₁ {x xl r₂} → Met M (r₁ ++ (x , out xl) ∷ r₂) → LD xl
               → ¬ Flat.queue (proj₁ (past op init r₁)) ≡ 0 → ∀ {q} → Shows₃ q → Few₃ q → instantOf x ≺ⁱ instantOf q
               → ¬ ¬ Σ Pos λ y → Σ Pos λ n → M y (out (LnMk laneStart n)) × x ≺ y × instantOf y ≡ instantOf x
-  queued-next {k} refl r₁ {x} {xl} mt ld nz {q′} sh F₃ xq no =
-    queue-live refl r₁ mt nz λ (qv , av , xo , oi , ns) →
+  queued-next {k} bd r₁ {x} {xl} mt ld nz {q′} sh F₃ xq no =
+    queue-live bd r₁ mt nz λ (qv , av , xo , oi , ns) →
       let (rw , i , om) = find oi
           qce = ≺-trans {qv} {yd} {ce} (opened-before om row (subst (proj₁ rw ≺_) at-x (met-before r₁ mt i))) before
       in few-nth RO (entered-few (ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀)) (p₀₀ ⊕ [ ix 1 ]) {qv} {out av} (λ {_} {_} → tt) xo) xo λ (iv , nv) →
@@ -636,11 +635,11 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
            { (inj₁ e) → let (_ , sb , sc) = QA.early-at e nv
                             (y , n , l , yce) = started-by D sb sc
                         in between xo ns l yce
-           ; (inj₂ (_ , _ , _ , sb)) → start-shown refl D sb sh F₃ cq λ (y , n , my , lt , iy) → no (y , n , my , lt , trans iy same) }
+           ; (inj₂ (_ , _ , _ , sb)) → start-shown bd D sb sh F₃ cq λ (y , n , my , lt , iy) → no (y , n , my , lt , trans iy same) }
     where
       open Queue k
       D : Done x
-      D = done-at refl r₁ mt ld
+      D = done-at bd r₁ mt ld
       open Done D
 
       cq : instantOf ce ≺ⁱ instantOf q′
@@ -651,19 +650,21 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
       between : ∀ {qv av y n} → RO qv (out av) → ¬ Any (LaneMark laneStart qv) r₁
               → RV.Lane (mergeᶠ (just k)) qv av y (out (instEmit (mark laneStart) n)) → y ≺ ce
               → ⊥
-      between {qv} {av} {y} {n} xo ns l@(il , _ , sbl , _) yce =
-        lane-σ₃ xo rn l tt (λ ()) (≼-refl {y}) noend (F₃ {y} yq) λ σy →
+      between {qv} {av} {y} {n} xo ns l₀@(il , _ , sbl , _) yce =
+        lane-σ₃ xo rn l tt (merge-uncut bd) (≼-refl {y}) noend (F₃ {y} yq) λ σy →
         Start.Shown.shown-M xo rn l sh F₃ yq σy refl refl λ my →
         [ (λ xy → [ (λ lt → no (y ⊕ [ sub LS.J ] , n , my , lt , squeeze lt))
                   , (λ e → ld-start (subst (λ z → M z (out (LnMk laneStart n))) (sym e) my)) ]′ (≼-split {x} {y ⊕ [ sub LS.J ]} xy))
         , (λ jx → ns (start-caught r₁ (row-catch r₁ mt) xo l jx my)) ]′ (≼-or-≻ x (y ⊕ [ sub LS.J ]))
         where
-          rn : RV.Runs (mergeᶠ (just k)) qv
-          rn = il , av , proj₁ sbl
+          l : RV.Lane op qv av y (out (instEmit (mark laneStart) n))
+          l = of-merge bd l₀
+          rn : RV.Runs op qv
+          rn = run-merge bd (il , av , proj₁ sbl)
           yq : instantOf y ≺ⁱ instantOf q′
           yq = inst-le {y} {ce} {q′} yce cq
           noend : ∀ {d} → R d end → d ≺ y → ⊥
-          noend = no-end-before xo rn (λ ()) λ {yd′} ld′ y′y →
+          noend = no-end-before xo rn (merge-uncut bd) λ {yd′} ld′ y′y →
             let (y₀ , _ , r₀ , s₀ , lt₀) = lane-starts (Run.fwd xo rn l ld′)
             in ≺-irrefl {y} (≺-trans {y} {yd′} {y} (subst (_≺ yd′) (sym (start-once xo l (Run.back xo rn l r₀ s₀))) lt₀) y′y)
           ld-start : M x (out (LnMk laneStart n)) → ⊥
@@ -874,7 +875,7 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
 
       at-d : Flat.at (proj₁ (past op init r₁)) ≡ nameOf d
       at-d = [ (λ z → ⊥-elim (ln z)) , (λ a → a) ]′
-        (LaneWait.lanes-current m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ r₁ mt′)
+        (LaneWait.lanes-current Φ r₁ mt′)
 
       why : ¬ Flat.queue (proj₁ (past op init r₁)) ≡ 0
           ⊎ (Flat.queue (proj₁ (past op init r₁)) ≡ 0 × Flat.finished (proj₁ (past op init r₁)) ≡ true × Flat.active (proj₁ (past op init r₁)) ℕ.∸ 1 ≡ 0)
@@ -940,7 +941,7 @@ module CombReal (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ
   flat-current : ∀ rx₁ {q a rx₂} → Met M (rx₁ ++ (q , out a) ∷ rx₂) → Few R q
                → tot (proj₁ (past op init rx₁)) ≡ 0 ⊎ Flat.at (proj₁ (past op init rx₁)) ≡ nameOf q
   flat-current rx₁ mt Fq = sum-current (Flat.outer st) (Flat.lanes st) (Flat.held st) (Flat.parked st)
-    (outer-current rx₁ mt Fq) (LaneWait.lanes-current m ρ op f s env cs gd eh hf p ok fr ep H₁ tp L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ rx₁ mt) (held-current rx₁ mt Fq) (parked-current rx₁ mt)
+    (outer-current rx₁ mt Fq) (LaneWait.lanes-current Φ rx₁ mt) (held-current rx₁ mt Fq) (parked-current rx₁ mt)
     where st = proj₁ (past op init rx₁)
 
   -- Opaque: a consumer's `with` would otherwise run the held chain.
