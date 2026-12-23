@@ -120,6 +120,12 @@ lk-tail : ∀ {Γ X} {Ψ : Maps (X ∷ Γ)} {t : ℕ → Tb.Listed X} {ρ : ℕ 
         → LinkedOn Ψ (λ N → t N ∷ ρ N) Sp q q* → LinkedOn (λ i → Ψ (there i)) ρ Sp q q*
 lk-tail {t = t} {ρ} lk N = proj₁ (lk N) , (λ i → proj₁ (proj₂ (lk N)) (there i)) , seat-wk {t = t} {ρ = ρ} (proj₂ (proj₂ (lk N)))
 
+-- Alike records compose, over three subscriptions of one stream.
+rel-same-trans : ∀ {A} {Sp₁ Sp₂ Sp₃ : ℕ → Set} {P₁ P₂ P₃ : ℕ → Maybe (Tb.Listed A)} {Q₁ Q₂ Q₃ : ℕ → Maybe (Tb.Listed (IE A))}
+               {s₁ s₂ s₃ s₁* s₂* s₃*} {R₁ : Rel Sp₁ P₁ Q₁ s₁ s₁*} {R₂ : Rel Sp₂ P₂ Q₂ s₂ s₂*} {R₃ : Rel Sp₃ P₃ Q₃ s₃ s₃*} {N y}
+               → Same R₁ R₂ N y → Same R₂ R₃ N y → Same R₁ R₃ N y
+rel-same-trans a b = same (trans (φ≡ a) (φ≡ b)) (λ nl → nl→ b (nl→ a nl)) (λ pl → put→ b (put→ a pl))
+
 -- A case on a test, each branch by its own function.
 if-case : ∀ (c : Bool) {X Y Z : Set} → (X → Z) → (Y → Z) → (if c then X else Y) → Z
 if-case true  f _ x = f x
@@ -236,13 +242,14 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
         cuts′ N x sh (here refl) = conn-old-cut Rs j n′ q q* ad ad* al lk N x sh
         cuts′ N x sh (there i)   = RestAt.cuts (Out.rest O) N x sh i
 
-    old-coh : ∀ {Sp₀} (Rs : Src Sp₀) → ∀ {X} (j : X ∈ Γ) u u* n′ q q* (ad ad′ : Admits D′ q) (ad* ad*′ : Admits D*′ q*) {Sp Sp′} (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) (al′ : Aligned (Ψ′ Rs) ρ′ Sp′ q q*)
-              (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*) (lk′ : LinkedOn (Ψ′ Rs) ρ′ Sp′ q q*) N y
-            → Same (Out.rel (old Rs j u u* n′ q q* ad ad* al lk)) (Out.rel (old Rs j u u* n′ q q* ad′ ad*′ al′ lk′)) N y
-    old-coh Rs j _ _ n′ q q* ad ad′ ad* ad*′ al al′ lk lk′ N y =
-      let x = hot-coh env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD ad′) (admits-wk hD* ad*) (admits-wk hD* ad*′)
-                (λ i → al (there i)) (λ i → al′ (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk′) N y
-      in same (φ≡ x) (nl→ x) (put→ x)
+    -- An old hot's record maps as it did before, and back.
+    old-hot : ∀ {Sp₀} (Rs : Src Sp₀) → ∀ {X} (j : X ∈ Γ) u u* n′ q q* (ad : Admits D′ q) (ad* : Admits D*′ q*) {Sp} (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*) N y
+            → Same (Out.rel (old Rs j u u* n′ q q* ad ad* al lk)) (Out.rel (hot env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk))) N y
+    old-hot Rs j _ _ n′ q q* ad ad* al lk N y = same refl (λ nl → nl) (λ pl → pl)
+
+    hot-old : ∀ {Sp₀} (Rs : Src Sp₀) → ∀ {X} (j : X ∈ Γ) u u* n′ q q* (ad : Admits D′ q) (ad* : Admits D*′ q*) {Sp} (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*) N y
+            → Same (Out.rel (hot env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk))) (Out.rel (old Rs j u u* n′ q q* ad ad* al lk)) N y
+    hot-old Rs j _ _ n′ q q* ad ad* al lk N y = same refl (λ nl → nl) (λ pl → pl)
 
   env′ : ∀ {Sp₀} → Src Sp₀ → EnvR ρ′ (ext ρι) ρ*′
   env′ Rs = envR (Ψ′ Rs) D′ D*′ hots hots-coh unended′ (conn-hangs→ Rs) (conn-hangs← Rs)
@@ -255,7 +262,11 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
                  (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*) (lk′ : LinkedOn (Ψ′ Rs) ρ′ Sp′ q q*) N y
                → Same (Out.rel (hots i u u* n′ q q* ad ad* al lk)) (Out.rel (hots i u u* n′ q q* ad′ ad*′ al′ lk′)) N y
       hots-coh (here refl) = conn-hot-coh n s ρ uρ ρι ρ* uρ* env env p p* a a a* a* Rs Rs (λ _ _ → same refl (λ nl → nl) (λ pl → pl))
-      hots-coh (there j) = old-coh Rs j
+      hots-coh (there j) u u* n′ q q* ad ad′ ad* ad*′ al al′ lk lk′ N y =
+        rel-same-trans (old-hot Rs j u u* n′ q q* ad ad* al lk N y)
+          (rel-same-trans (hot-coh env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD ad′) (admits-wk hD* ad*) (admits-wk hD* ad*′)
+                        (λ i → al (there i)) (λ i → al′ (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk′) N y)
+                      (hot-old Rs j u u* n′ q q* ad′ ad*′ al′ lk′ N y))
 
   -- The body's subscriptions cut the source's hot alike: the source sees
   -- the body's pair, before it and cutting it alike, cutting its rows
@@ -286,6 +297,12 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
   opaque
     isBody : ℕ → Pos → Bool
     isBody N y = anyᵇ (λ k → does (k ≟ᵖ y)) (keys (Bp N))
+
+  -- The test reads the body's table alone, whatever the environment maps.
+  opaque
+    unfolding isBody
+    isBody-is : ∀ N y → isBody N y ≡ anyᵇ (λ k → does (k ≟ᵖ y)) (keys (Bp N))
+    isBody-is N y = refl
 
   -- THE CONNECT'S ROWS: the body's, then the source's own past the
   -- body's subscription, one label down, its subscribe burst as pins of
