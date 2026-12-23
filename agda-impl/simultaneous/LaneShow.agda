@@ -323,7 +323,7 @@ module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
 
   opaque
     part-v : ∀ {q₁ k v a} → enter (Op.of (lanePart ∷ burstPart ∷ [])) st q₁ (out k) → Peel.Read k (q₁ ⊕ [ ix 1 ]) v a → Under v a
-    part-v (at-out , _)             (_ , _ , sb , h) = under-at (sub-R sb) h
+    part-v (at-out , _)             (_ , _ , sb , h) = under-at (sub-R sb) (row-is (capprox-is K n (piece lanePart 1) ρ₂) h)
     part-v {q₁} (on-out at-out , _) (_ , _ , _ , h)  = ⊥-elim (Peel.burst-h burstPart (q₁ ⊕ [ ix 1 ]) refl h)
     part-v (on-out (on-out ()) , _) _
 
