@@ -195,19 +195,26 @@ module LaneCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     skippin-end (inj₁ refl) ()
     skippin-end (inj₂ (_ , refl)) ()
 
+    -- The lane's end has its image past every row's that is no pin.
+    end-past : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄ {k e kₑ} → TR (LaneRec.tab R) k e → Unpinned e → ¬ Rel.Late (Out.rel (LaneRec.lane R)) N k
+             → TR (LaneRec.tab R) kₑ end → ¬ Rel.Late (Out.rel (LaneRec.lane R)) N kₑ → iφ R kₑ ≺ iφ R k → ⊥
+    end-past {N} R {k} {e} {kₑ} x un nl xₑ nlₑ ck = by (≼-or-≻ k kₑ)
+      where
+        under : k ≺ kₑ ⊎ k ≡ kₑ → ⊥
+        under (inj₂ eq) = ≺-irrefl {iφ R k} (subst (λ z → iφ R z ≺ iφ R k) (sym eq) ck)
+        under (inj₁ lt) = ≺-irrefl {iφ R k} (≺-trans {iφ R k} {iφ R kₑ} {iφ R k}
+                            (Corr.mono (Rel.corr (Out.rel (LaneRec.lane R)) N) x xₑ un tt nl nlₑ lt) ck)
+
+        by : k ≼ kₑ ⊎ kₑ ≺ k → ⊥
+        by (inj₁ ke) = under (≼-split {k} {kₑ} ke)
+        by (inj₂ ek) = let _ , eq , _ = InvAt.quiet (tab-at n (f (LaneRec.a R)) uρ (lw env) (LaneRec.adm R) N) xₑ x ek in subst Unpinned eq un
+
     -- An image of the lane, at or before the elaborated end: the end's
     -- row is the lane's end, at or past any row not a pin.
     img-live : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄ {k e} → TR (LaneRec.tab R) k e → Unpinned e → ¬ Rel.Late (Out.rel (LaneRec.lane R)) N k
              → Live (TR (LaneRec.tab* R)) (iφ R k)
-    img-live {N} R {k} x un nl {c} yc ck
-      with Corr.shown← (Rel.corr (Out.rel (LaneRec.lane R)) N) yc tt
-    ... | kₑ , eₑ , refl , xₑ , unₑ , nlₑ , mₑ with ≼-or-≻ k kₑ
-    ...   | inj₂ ek with InvAt.quiet (tab-at n (f (LaneRec.a R)) uρ (lw env) (LaneRec.adm R) N) (subst (TR (LaneRec.tab R) kₑ) (ends unₑ mₑ) xₑ) x ek
-    ...     | _ , refl , _ = un
-    img-live {N} R {k} x un nl {c} yc ck | kₑ , eₑ , refl , xₑ , unₑ , nlₑ , mₑ | inj₁ ke with ≼-split {k} {kₑ} ke
-    ...     | inj₂ refl = ≺-irrefl {iφ R k} ck
-    ...     | inj₁ lt = ≺-irrefl {iφ R k} (≺-trans {iφ R k} {iφ R kₑ} {iφ R k}
-                          (Corr.mono (Rel.corr (Out.rel (LaneRec.lane R)) N) x xₑ un unₑ nl nlₑ lt) ck)
+    img-live {N} R {k} x un nl yc ck = let kₑ , eₑ , eq , xₑ , unₑ , nlₑ , mₑ = Corr.shown← (Rel.corr (Out.rel (LaneRec.lane R)) N) yc tt in
+      end-past R x un nl (subst (TR (LaneRec.tab R) kₑ) (ends unₑ mₑ) xₑ) nlₑ (subst (_≺ iφ R k) eq ck)
 
     -- A row's image under the record, shown by `laneˢ`.
     img-at : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄ {k e} → TR (LaneRec.tab R) k e → Unpinned e → ¬ Rel.Late (Out.rel (LaneRec.lane R)) N k
