@@ -42,7 +42,7 @@ AGDA_BIN ?= agda
 export AGDA_BIN
 AGDA_HEAP := 12G
 # Every module is timed, and the run stopped at one over the limit: docs/time-check.md.
-MODULE_LIMIT_S ?= 180
+MODULE_LIMIT_S ?= 120
 AGDA := $(CURDIR)/scripts/agda-clock.py --limit $(MODULE_LIMIT_S) -- $(AGDA_BIN) +RTS -M$(AGDA_HEAP) -A256m -RTS -W error
 
 # PER-DEFINITION TIMES, opt in: `make agda AGDA_PROFILE=--profile=definitions`.

@@ -42,7 +42,7 @@ class Clock:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--limit', type=float, default=180)
+    ap.add_argument('--limit', type=float, default=120)
     ap.add_argument('cmd', nargs=argparse.REMAINDER)
     a = ap.parse_args()
     cmd = a.cmd[1:] if a.cmd[:1] == ['--'] else a.cmd
