@@ -16,12 +16,8 @@ make find-slow-selftest   the search names the definition, and blames none where
 make conv-report          comparisons settled by unfolding, per module             ← printed by the gate, never fails it
 ```
 
-Against a log of your own (a session does not run the gate):
-
-```
-make bg T=check F=<file> AGDA_PROFILE=--profile=definitions
-make time-check TIME_LOG=/tmp/rxjs-bg-rxjs-research-check.log
-```
+`make bg T=gate F='<files>'` holds the modules it rechecks to the same budget
+([agda-build.md](agda-build.md)).
 
 ## The budget
 
@@ -79,7 +75,7 @@ comparisons Agda settled by unfolding. A count does not depend on the machine, s
 two logs can be compared where two times cannot:
 
 ```
-make bg T=check F=<file> AGDA_PROFILE="--profile=definitions --profile=conversion"
+make bg T=agda F=<file> AGDA_PROFILE="--profile=definitions --profile=conversion"
 make conv-report TIME_LOG=<after> BASE=<before>
 ```
 

@@ -10,12 +10,21 @@ anything Main does not reach is not checked. `make gate` runs it after the cheap
 block. A cold check of the whole tree is short, but detach it anyway when
 unsure — see [bg.md](bg.md).
 
-## `make check F=<file>` is the dev loop
+## `make gate F='<files>'` is the dev loop
 
-Checks one module and what it imports, never what consumes it — so an edit
-near the top of the tree costs that module, not the adequacy cone. It is not
-the gate: a consumer broken by the edit is found only by `make agda`. Same
-`AGDA` and cache, so it warms what `make agda` reads.
+The gate, with Agda narrowed to the files you name (a path under `agda-impl`,
+with or without that prefix) and what they import, never what consumes them — so
+an edit near the top of the tree costs that module, not the adequacy cone. The
+cheap block comes first, whole, and a red one spends no Agda; the time budget
+comes after. A consumer broken by the edit is found only by the whole gate, so a
+narrowed green says so in its last line. Same `AGDA` and cache, so it warms what
+the whole gate reads.
+
+Loading a deep module's interfaces costs about half a minute per file, changed or
+not: name a file once, and leave out one that another named file imports.
+
+`make agda F='<files>'` is Agda alone, for reproducing a type error while the
+text checks are still red.
 
 ## THE HEAP IS CAPPED, the same in a session as in CI
 
@@ -23,7 +32,7 @@ the gate: a consumer broken by the edit is found only by `make agda`. Same
 runner. Uncapped, a blow-up OOM-kills the runner itself: the gate step never
 finishes, the job is reported cancelled or failed, and GitHub keeps no log.
 Capped, it fails as `Heap exhausted` in CI and locally alike, so an OOM seen
-in CI reproduces with `make check F=<module>`. Lower it to fail fast
+in CI reproduces with `make agda F=<module>`. Lower it to fail fast
 (`AGDA_HEAP=4G`); never raise it to get green — a module that needs more is
 unfolding something (CLAUDE.md, "A transparent definition unfolds into its
 consumers"). A healthy module peaks under 8 GB; a whole cold tower in one process does not, which is what `AGDA_STAGES` is for.

@@ -53,10 +53,10 @@ AGDA_PROFILE ?=
 all: help
 
 help:
-	@echo "  gate          WHAT YOU TYPE: every cheap check, then Agda on Main"
+	@echo "  gate          WHAT YOU TYPE: every cheap check, then Agda on Main, then the time budget"
+	@echo "                the same on the files you touched:  make gate F='simultaneous/A.agda simultaneous/B.agda'"
 	@echo "  gate-cheap    the textual checks alone (seconds, no Agda)"
 	@echo "  agda          typecheck $(SRC)/Main.agda — everything Main reaches"
-	@echo "  check         typecheck one module and what IT imports:  make check F=simultaneous/Statement.agda"
 	@echo "  bug-cache     compile the bug cache's runner and run every row"
 	@echo "  oracle        the three Agda engines against real rxjs (typescript/ drives it)"
 	@echo "  postulates    every postulate in $(SRC) by name — the work ledger"
@@ -90,11 +90,13 @@ GATE_CHEAP = wiring-selftest wiring-gate \
              spelled-selftest spelled-check \
              copies-selftest copies-check \
              ts-gate
+CHEAP_JOBS ?= 4
 
+# No check depends on another, so they share the cores, and all of them run
+# past a red one: one run reports every finding.
 gate-cheap:
-	@for t in $(GATE_CHEAP); do \
-	  $(MAKE) --no-print-directory $$t || exit $$?; \
-	done
+	@$(MAKE) --no-print-directory -k -j$(CHEAP_JOBS) --output-sync=target $(GATE_CHEAP) \
+	  || { echo "gate-cheap: RED — each failing check ends at a line marked ***"; exit 1; }
 
 # STAGED: one Agda process holds every module it checks until it exits, so
 # a cold cone over the held tower outgrows the heap in one process though
@@ -102,14 +104,12 @@ gate-cheap:
 # next loads them.  Main is still the last stage, and the claim graph.
 AGDA_STAGES := simultaneous/HeldIdle.agda simultaneous/HeldLive.agda simultaneous/Held.agda simultaneous/JoinHangBy.agda simultaneous/JoinRest.agda simultaneous/JoinGen.agda simultaneous/JoinGenHang.agda simultaneous/ConcatPair.agda simultaneous/JoinGenRest.agda simultaneous/ConcatRest.agda simultaneous/TableSwitch.agda simultaneous/TableJoin.agda simultaneous/LayerRest.agda simultaneous/TableHot.agda simultaneous/TableRel.agda simultaneous/Erasure.agda simultaneous/Closing.agda
 
-agda:
-	@cd $(SRC) && for f in $(AGDA_STAGES) Main.agda; do $(AGDA) $(AGDA_PROFILE) $$f || exit $$?; done
+# F NARROWS IT: those files and the cone BELOW each, never what consumes them.
+# Same `AGDA`, so the cache it warms is the one the whole run reads.
+AGDA_FILES = $(if $(F),$(patsubst $(SRC)/%,%,$(F)),$(AGDA_STAGES) Main.agda)
 
-# THE DEV LOOP: one module and the cone BELOW it, never what consumes it.
-# Same `AGDA`, so the cache it warms is the one `make agda` reads.
-check:
-	@test -n "$(F)" || { echo "usage: make check F=<file under $(SRC)>"; exit 2; }
-	@cd $(SRC) && $(AGDA) $(AGDA_PROFILE) $(F)
+agda:
+	@cd $(SRC) && for f in $(AGDA_FILES); do $(AGDA) $(AGDA_PROFILE) $$f || exit $$?; done
 
 gate:
 	@$(MAKE) --no-print-directory gate-cheap || { scripts/notify.py "RED (cheap checks)"; exit 1; }
@@ -118,8 +118,8 @@ gate:
 	  || { scripts/notify.py "RED (agda)"; exit 1; }
 	@$(MAKE) --no-print-directory time-check || { scripts/notify.py "RED (time-check)"; exit 1; }
 	@$(MAKE) --no-print-directory conv-report
-	@echo "gate: ALL GREEN"
-	@scripts/notify.py "GREEN"
+	@echo "gate: $(if $(F),GREEN FOR $(F) ONLY — nothing that consumes it was checked,ALL GREEN)"
+	@$(if $(F),true,scripts/notify.py "GREEN")
 
 # ─────────────────────────────────────────────────────────────────────────
 # TIME-CHECK: what only the clock reports.  The gate's Agda run profiles
@@ -696,7 +696,8 @@ bg-check:
 	    echo "  log's last word: $$last"; \
 	    echo "  ^ READ IT.  Exit 0 can also mean 'did no work' — check that the"; \
 	    echo "    run actually checked what you think it checked."; \
-	  else echo "bg-check: $(T) RED — exit $$ec ($(LOG)).  Last 25 lines:"; \
+	  else echo "bg-check: $(T) RED — exit $$ec ($(LOG)).  Failed targets, then the last 25 lines:"; \
+	       grep -n '\*\*\*' $(LOG); \
 	       tail -25 $(LOG); exit $$ec; fi; \
 	else \
 	  echo "bg-check: $(T) STILL RUNNING ($$(wc -l < $(LOG) | tr -d ' ') lines so far)"; \

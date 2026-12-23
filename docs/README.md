@@ -13,7 +13,10 @@ evidence behind a rule come here.
 **These files are under the same no-dates rule as CLAUDE.md**, enforced by
 `make roadmap-check`.
 
-## `make gate` — the cheap block, in order, then `make agda`
+## `make gate` — the cheap block, then `make agda`
+
+The cheap block's checks run side by side, and all of them run past a red one.
+`make gate F='<files>'` narrows Agda to those files ([agda-build.md](agda-build.md)).
 
 | Target | Doc | What it will not let you do |
 | --- | --- | --- |
