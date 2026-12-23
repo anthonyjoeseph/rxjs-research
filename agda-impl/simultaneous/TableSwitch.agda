@@ -234,11 +234,11 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     module HS = JoinHang.Base n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ
 
     -- The switch's end, at its outer's end and at a lane's, the image's.
-    module SD = PO.DoneBy swJ sw-off→ sw-off←
+    module SD = MergeParts.PartsOrd.DoneBy n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ sw-off→ sw-off←
 
     -- Two cuts agreeing up to a row supersede a value before it alike.
     module SA = MergeTab.AgreeBy n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ
-    module SV = SA.AgreeVia (λ N b → b)
+    module SV = MergeTab.AgreeBy.AgreeVia n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ (λ N b → b)
 
     -- A value superseded before a row is superseded before any later one.
     sw-sup-up : ∀ {N q m z} → SOff* N q m → m ≼ z → SOff* N q z

@@ -295,8 +295,8 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
     -- An unshown row in scope before the pair imaged before it, and a
     -- placement likewise.
     -- DEAD ROUTE: `c-skip-p` from the pair's alignment — `Alike` brings an
-    -- image back past the pair only for a shown row, and a truncated end's
-    -- skip images ahead of its position (`Lvl`).
+    --   image back past the pair only for a shown row, and a truncated end's
+    --   skip images ahead of its position (`Lvl`).
     c-skip-p : ∀ N ⦃ _ : OkAt Sp N ⦄ {X} (i : X ∈ Γ) {h e} → Rows (lookup (ρ N) i) h e → Unpinned e → ¬ late (maps env i N) h
              → T (not (shownᵇ e)) → h ≺ p → ψ (maps env i N) h ≺ p*
     c-put-p  : ∀ N ⦃ _ : OkAt Sp N ⦄ {X} (i : X ∈ Γ) {h e l} → Rows (lookup (ρ N) i) h e → π (maps env i N) h l → h ≺ p → l ≺ p*
@@ -343,9 +343,9 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
     -- CHILDREN as another part's.
     --
     -- DEAD ROUTE: the pair under the row fair to the source's
-    -- subscription, through the body's mark against a body row twin to
-    -- it.  A body reading the source's hot has rows under the source's
-    -- subscription, which no pair twin to it lies under.
+    --   subscription, through the body's mark against a body row twin to
+    --   it.  A body reading the source's hot has rows under the source's
+    --   subscription, which no pair twin to it lies under.
     echo-below : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e l ls l* ls*} → βc N y e → T (shownᵇ e) → ¬ Rel.Late Rb N y
                → SrcParts N (y ⊕ˡ (l ∷ ls)) (Rel.φ Rb N y ⊕ˡ (l* ∷ ls*))
 

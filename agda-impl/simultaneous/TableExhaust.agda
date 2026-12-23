@@ -354,13 +354,13 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
     -- The exhaust's end, at its outer's end and at a lane's, the image's:
     -- no lane is cut off on either side.
-    module XD = PO.DoneBy exJ (λ _ _ _ ()) (λ _ _ _ ())
+    module XD = MergeParts.PartsOrd.DoneBy n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ (λ _ _ _ ()) (λ _ _ _ ())
 
     -- WHAT THE EXHAUST OWES ITS HANGS: its end alike in two cuts
     -- agreeing up to it, and a lane's row run in a shallower cut before
     -- which its image or placement lies.
     module XA = MergeTab.AgreeBy n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ
-    module XV = XA.AgreeVia (λ N b → b)
+    module XV = MergeTab.AgreeBy.AgreeVia n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ (λ N b → b)
 
     -- A running lane's elaborated boundaries are the exhaust's.
     ex-lb : ∀ {N q* a b g} → B.oM* N q* (out a) → XRun* N q* → HX.BdLM* N q* a b g → jbd* exhaustᶠ N b g

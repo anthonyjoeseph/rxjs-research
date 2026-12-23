@@ -114,17 +114,17 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       bd-same : SameBd (Rel.Bd rel) (jbd op)
 
   module RestBy {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-                (J : MergeCorr.Joiners.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk) (H : Base.Hangs Os Ls Lc al lk J) where
-    open Base Os Ls Lc al lk J using (op; rc-ok; φ′; Put′; Late′; Q′; oM; LM; RC; RL; LaneRec; st*; LFair; LS; below; lZs; lφ-ˡ; lput-x; lPut;
+                (J : MergeCorr.Joiners.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk) (H : JoinHang.Base.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J) where
+    open JoinHang.Base n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J using (op; rc-ok; φ′; Put′; Late′; Q′; oM; LM; RC; RL; LaneRec; st*; LFair; LS; below; lZs; lφ-ˡ; lput-x; lPut;
       srcZs; srcAt; srcAt-ˡ; SrcPut; src-put; outer-put; Part; pmark; psrc; plane; phand; part; j→; unp₀; lane-nl; lane-φ; lane-put→; mark-twin;
-      src-late←; mg-φ-src; mg-φ-mark; OX; LX; module MJ)
+      src-late←; mg-φ-src; mg-φ-mark; OX; mkOX; LX; mkLX; module MJ)
     module PB = MergeOrd.OrdBy n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J
     open PB using (lx-eq)
     module MJs = MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
     module RO = Rel (Out.rel Os)
     module RS = RestAt (Out.rest Os)
     R : Rel Sp (Pd op) Q′ p c₁
-    R = HangBy.rel Os Ls Lc al lk J H
+    R = JoinHang.HangBy.rel n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J H
 
     Ψ : Maps Γ
     Ψ = maps env
@@ -565,7 +565,7 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- EACH ROW AS ITS PART'S: linked to its image, a shown one cutting
     -- every hot alike, two apart as their images.
 
-    module MJn = MJs.Joins J
+    module MJn = MergeCorr.Joiners.Joins n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J
 
     lk-part : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (Pd op N) k e → Unpinned e → ¬ Late′ N k → Part N k e → Linked k (φ′ N k)
     lk-part N x un nl (pmark xo)         = lk-base N (PB.obase N x un nl (inj₂ (_ , _ , xo , refl)))
@@ -857,7 +857,7 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     shown-fair N en ln (Joining.rhand () _)
 
     jx-outer : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → OX N z z* → JXj N z z*
-    jx-outer N {z} {z*} (of , ec , f₁ , f₂ , f₃) =
+    jx-outer N {z} {z*} (mkOX of ec (f₁ , f₂ , f₃)) =
         ec
       , (λ {y} {e} {l} {ls} {l*} {ls*} x sh nl nz lf → shown-fair N {z} {z*}
                        (λ {c} {l₀} {ls₀} {h} {t} x₀ nl′ nz′ lf′ → f₁ {c} {end} {l₀} {ls₀} {h} {t} x₀ tt (λ lt → nl′ (src-late← x₀ lt)) nz′ lf′)
@@ -869,7 +869,7 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       , (λ F lf → f₃ (fair-src N F) lf)
 
     jx-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a z z*} → oM N q (out a) → LX N q a z z* → JXj N z z*
-    jx-lane N {q} {a} {z} {z*} xo (lo , ec , own , f₃) =
+    jx-lane N {q} {a} {z} {z*} xo (mkLX lo ec own f₃) =
         ec
       , (λ {y} {e} {l} {ls} {l*} {ls*} x sh nl nz lf → shown-fair N {z} {z*}
                        (λ {c} {l₀} {ls₀} {h} {t} x₀ nl′ _ lf′ → en {c} {l₀} {ls₀} {h} {t} x₀ nl′ lf′)
@@ -888,14 +888,14 @@ module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         ln {q′} {a′} {y} {e} {l} {ls} {l*} {ls*} xo′ y′ ly sh nl nz lf = dec (q′ ≟ᵖ q) (λ eq → mine eq (same xo′ eq) y′ ly)
           (λ ne → lane-sub N {l = l} {ls} {l*} {ls*} xo′ y′ ly sh nl
                     (subst (λ v → Fair Ψ ρ N (q′ ⊕ [ ix 1 ]) v true z z*) (lx-eq N xo′)
-                      (f₃ (proj₁ (below N xo) (ix 1 ∷ []) (sub c₁ ∷ LS (st* N q′)) xo′ tt (nlv N xo′) ne) (jr-lane-free N xo (lo , ec , (λ {y₁} {e₁} {l₁} {ls₁} {l₁*} {ls₁*} → own {y₁} {e₁} {l₁} {ls₁} {l₁*} {ls₁*}) , f₃) xo′ ne))))
+                      (f₃ (proj₁ (below N xo) (ix 1 ∷ []) (sub c₁ ∷ LS (st* N q′)) xo′ tt (nlv N xo′) ne) (jr-lane-free N xo (mkLX lo ec (λ {y₁} {e₁} {l₁} {ls₁} {l₁*} {ls₁*} → own {y₁} {e₁} {l₁} {ls₁} {l₁*} {ls₁*}) f₃) xo′ ne))))
           where
             mine : q′ ≡ q → a′ ≡ a → LM a′ (q′ ⊕ [ ix 1 ]) N y e → (q′ ⊕ [ ix 1 ]) ≺ y
                  → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) true z z*
             mine refl refl y″ ly″ = own {l = l} {ls} {l*} {ls*} y″ ly″ sh nl nz lf
 
     j-bcorr-env : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (Pd op N)) (Late′ N)) (φ′ N) (OwnPut (TR (Pd op N)) (Put′ N)) (Rel.Bd R N) (Rel.Bd* R N) (JXj N)
-    j-bcorr-env N = HangBy.mg-bcorrX Os Ls Lc al lk J H N (JXj N) (λ {z} {z*} → jx-outer N {z} {z*}) (λ {q} {a} {z} {z*} xo → jx-lane N {q} {a} {z} {z*} xo)
+    j-bcorr-env N = JoinHang.HangBy.mg-bcorrX n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J H N (JXj N) (λ {z} {z*} → jx-outer N {z} {z*}) (λ {q} {a} {z} {z*} xo → jx-lane N {q} {a} {z} {z*} xo)
 
     ----------------------------------------------------------------------
     -- A PUT PAST EVERY EARLIER SHOWN ROW'S IMAGE (`put-past`): a shown row

@@ -357,6 +357,15 @@ module MJs = MergeCorr.Joiners args ; module MJn = MJs.Joins J    -- over 9 min,
 module MJn = MergeCorr.Joiners.Joins args J                       -- the whole module: 158 s
 ```
 `make copies-check` fires on both shapes.
+
+A big Σ-type two copies of a module name is compared by CONTENTS once the copies' heads
+differ; as a record it is compared by name, and one line went from never finishing to 0.4 s.
+```agda
+OX : ℕ → Pos → Pos → Set₁ ; OX N z z* = OFair N z z* × EnvCut … × BdFair …
+```
+```agda
+record OX (N : ℕ) (z z* : Pos) : Set₁ where no-eta-equality ; pattern ; constructor mkOX ; field …
+```
 Measured: ConcatPair, heap exhausted at 12 GB → 4 GB and 81 s, no proof changed.
 
 ### An unsigned `where` tuple guesses its Σ family
