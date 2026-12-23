@@ -32,8 +32,8 @@ open import simultaneous.InstEmit using (instEmit; value; mark; begin; subscribe
 open import simultaneous.SObs using (lone; ext; flat; val; cdone; tick; Part; lanePart; burstPart; outerB; laneB; closeB;
   module Elaborate)
 open import simultaneous.DenRows using (conn-out; merge-out; hot-out; map-out′; scan-out; take-row; of-mem; each-one)
-open import simultaneous.ElabUndone using (module Sent; tell-back; ann-p⟦⟧; ann-pᵃ)
-open import simultaneous.HeldComb using (ev)
+open import simultaneous.ElabUndone using (module Sent; tell-back; module Over)
+open import simultaneous.HeldComb using (ev; ev-reads)
 open import simultaneous.RealView using (module View; join-out)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; E; AIE; Routes; elab; srcLane; laneSrc; annotate; undone;
@@ -69,15 +69,12 @@ yes-sub : ∀ {X} {d : Den (IE X)} → Every NoSub d → Unsub d
 yes-sub u p x = u p x refl
 
 -- AN ANNOTATED SOURCE, READ HOT, TELLS NO SUBSCRIBE where the source
--- tells none: its marks are the source's (`ann-p⟦⟧`, `ann-pᵃ`).
+-- tells none: its marks are the source's (`Over.ann-p`).
 ann-unsub : ∀ m {Θ X} (src : Obs Timeline Θ (IE X)) (env : DenEnv Θ) → Unsub (ev m src env)
           → ∀ q → AUnsub (hot (Proper (enter (ev m (annotate src) env) q)))
-ann-unsub nothing src env u q p r =
-  let (_ , (x , _) , _) = hot-out {t = Proper (enter (⟦ annotate src ⟧ env) q)} r
-  in ann-p⟦⟧ NoSub src env (no-sub {d = ⟦ src ⟧ env} u) q x refl
-ann-unsub (just n) src env u q p r =
-  let (_ , (x , _) , _) = hot-out {t = Proper (enter (approx n (annotate src) env) q)} r
-  in ann-pᵃ n NoSub src env (no-sub {d = approx n src env} u) q x refl
+ann-unsub m src env u q p r =
+  let (_ , (x , _) , _) = hot-out {t = Proper (enter (ev m (annotate src) env) q)} r
+  in Over.ann-p (ev m) (ev-reads m) NoSub src env (no-sub {d = ev m src env} u) q x refl
 
 env-s : ∀ {Γ Δ A} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {h : Den (AIE A)}
       → AUnsub h → EnvS ρ env → EnvS {A ∷ Γ} (ext ρ) (h ∷ᴬ env)

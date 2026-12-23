@@ -32,7 +32,9 @@ open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; ⊑-
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Held; Early; Placed; cnt; nameOf; nm)
-open import simultaneous.HeldComb using (ev)
+open import simultaneous.HeldComb using (ev; ev-reads)
+open import simultaneous.ElabUndone using (module Over)
+open import denotation.Laws.Reads using (module Reads; row-is)
 open import simultaneous.DenRows using (merge-out; map-out′; hot-out; each-one; of-mem; module Cat)
 open import simultaneous.CombSent using (sent-track; tf-true; tf-false)
 open import simultaneous.HeldBase using (Ann; Bound; EnvHeld; Fresh)
@@ -87,29 +89,14 @@ Rep Γ ρ T i s q x = Σ Set λ X → Σ (X ∈ Γ) λ j → Σ Pos λ c → Σ 
 trackers-rep : ∀ m {Δ} Γ i (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env : DenEnv Δ) (T : ∀ {X} → X ∈ Γ → EmissionSet (AIE X))
              → (∀ {X} (j : X ∈ Γ) → lookup env (ρ (∈-map⁺ AIE j)) ≡ hot (Proper (T j)))
              → ∀ {s q x} → enter (ev m (trackers Γ i ρ) env) s q (out x) → Rep Γ ρ T i s q x
-trackers-rep nothing  []      i ρ env T hs (() , _)
-trackers-rep (just n) []      i ρ env T hs (() , _)
-trackers-rep nothing  (X ∷ Γ) i ρ env T hs {s} r
-  with merge-out (λ b → ⟦ if b then map (λ a → i , routes-past a) (connected (ρ (here refl))) else trackers Γ (suc i) (λ j → ρ (there j)) ⟧ env)
-                 (Op.of (true ∷ false ∷ [])) s r
+trackers-rep m []      i ρ env T hs r = ⊥-elim (Over.none (ev m) (ev-reads m) env r)
+trackers-rep m (X ∷ Γ) i ρ env T hs {s} r with merge-out _ (Op.of (true ∷ false ∷ [])) s (row-is (Reads.pair-is (ev-reads m) _ _ _ env) r)
 ... | _ , true , oq , l , _ with tf-true oq
-...   | refl with map-out′ (λ a → i , routes-past a) (lookup env (ρ (here refl))) _ l
-...     | a , l′ , refl with hot-out (subst (λ d → enter d _ _ _) (hs (here refl)) l′)
+...   | refl with map-out′ (λ a → i , routes-past a) _ _ (row-is (Reads.map-is (ev-reads m) _ _ env) l)
+...     | a , l′ , refl with hot-out (subst (λ d → enter d _ _ _) (hs (here refl)) (row-is (Reads.cd-is (ev-reads m) (ρ (here refl)) env) l′))
 ...       | c , tc , zc , refl = X , here refl , c , a , _ , proj₁ tc , refl , refl , refl , zc
-trackers-rep nothing  (X ∷ Γ) i ρ env T hs {s} r | _ , false , oq , l , _ with tf-false oq
-... | refl = shift (trackers-rep nothing Γ (suc i) (λ j → ρ (there j)) env (λ j → T (there j)) (λ j → hs (there j)) l)
-  where
-    shift : ∀ {q x} → Rep Γ (λ j → ρ (there j)) (λ j → T (there j)) (suc i) ((s ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) q x → Rep (X ∷ Γ) ρ T i s q x
-    shift (Y , j , c , a , w , tc , refl , eq , sp , wc) = Y , there j , c , a , w , tc , cong (_, routes-past a) (+-suc (pos j) i) , eq , sp , wc
-trackers-rep (just n) (X ∷ Γ) i ρ env T hs {s} r
-  with merge-out (λ b → approx n (if b then map (λ a → i , routes-past a) (connected (ρ (here refl))) else trackers Γ (suc i) (λ j → ρ (there j))) env)
-                 (Op.of (true ∷ false ∷ [])) s r
-... | _ , true , oq , l , _ with tf-true oq
-...   | refl with map-out′ (λ a → i , routes-past a) (lookup env (ρ (here refl))) _ l
-...     | a , l′ , refl with hot-out (subst (λ d → enter d _ _ _) (hs (here refl)) l′)
-...       | c , tc , zc , refl = X , here refl , c , a , _ , proj₁ tc , refl , refl , refl , zc
-trackers-rep (just n) (X ∷ Γ) i ρ env T hs {s} r | _ , false , oq , l , _ with tf-false oq
-... | refl = shift (trackers-rep (just n) Γ (suc i) (λ j → ρ (there j)) env (λ j → T (there j)) (λ j → hs (there j)) l)
+trackers-rep m (X ∷ Γ) i ρ env T hs {s} r | _ , false , oq , l , _ with tf-false oq
+... | refl = shift (trackers-rep m Γ (suc i) (λ j → ρ (there j)) env (λ j → T (there j)) (λ j → hs (there j)) l)
   where
     shift : ∀ {q x} → Rep Γ (λ j → ρ (there j)) (λ j → T (there j)) (suc i) ((s ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) q x → Rep (X ∷ Γ) ρ T i s q x
     shift (Y , j , c , a , w , tc , refl , eq , sp , wc) = Y , there j , c , a , w , tc , cong (_, routes-past a) (+-suc (pos j) i) , eq , sp , wc
@@ -117,26 +104,14 @@ trackers-rep (just n) (X ∷ Γ) i ρ env T hs {s} r | _ , false , oq , l , _ wi
 -- A DROP'S ROW HOLDS NO ROUTE.
 drops-out : ∀ m {Δ} Γ i (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env : DenEnv Δ)
           → ∀ {s q x} → enter (ev m (drops Γ i ρ) env) s q (out x) → proj₂ (proj₂ x) ≡ 0
-drops-out nothing  []      i ρ env (() , _)
-drops-out (just n) []      i ρ env (() , _)
-drops-out nothing  (X ∷ Γ) i ρ env {s} r
-  with merge-out (λ b → ⟦ if b then concatˢ (each (λ _ → []) (connected (ρ (here refl)))) (of ((i , (root , 0)) ∷ [])) else drops Γ (suc i) (λ j → ρ (there j)) ⟧ env)
-                 (Op.of (true ∷ false ∷ [])) s r
-... | _ , false , _ , l , _ = drops-out nothing Γ (suc i) (λ j → ρ (there j)) env l
-... | _ , true , _ , l , _ with Cat.cat-out _ _ l
-...   | inj₁ l′ with each-one (λ _ → []) (lookup env (ρ (here refl))) _ l′
-...     | _ , _ , _ , ()
-drops-out nothing  (X ∷ Γ) i ρ env {s} r | _ , true , _ , l , _ | inj₂ (_ , l′) with of-mem _ 0 ((i , (root , 0)) ∷ []) (proj₁ l′)
-... | here refl = refl
-... | there ()
-drops-out (just n) (X ∷ Γ) i ρ env {s} r
-  with merge-out (λ b → approx n (if b then concatˢ (each (λ _ → []) (connected (ρ (here refl)))) (of ((i , (root , 0)) ∷ [])) else drops Γ (suc i) (λ j → ρ (there j))) env)
-                 (Op.of (true ∷ false ∷ [])) s r
-... | _ , false , _ , l , _ = drops-out (just n) Γ (suc i) (λ j → ρ (there j)) env l
-... | _ , true , _ , l , _ with Cat.cat-out _ _ l
-...   | inj₁ l′ with each-one (λ _ → []) (lookup env (ρ (here refl))) _ l′
-...     | _ , _ , _ , ()
-drops-out (just n) (X ∷ Γ) i ρ env {s} r | _ , true , _ , l , _ | inj₂ (_ , l′) with of-mem _ 0 ((i , (root , 0)) ∷ []) (proj₁ l′)
+drops-out m []      i ρ env r = ⊥-elim (Over.none (ev m) (ev-reads m) env r)
+drops-out m (X ∷ Γ) i ρ env {s} r with merge-out _ (Op.of (true ∷ false ∷ [])) s (row-is (Reads.pair-is (ev-reads m) _ _ _ env) r)
+... | _ , false , _ , l , _ = drops-out m Γ (suc i) (λ j → ρ (there j)) env l
+... | _ , true , _ , l , _ with Cat.cat-out _ _ (row-is (Reads.pair-is (ev-reads m) _ _ _ env) l)
+...   | inj₁ l′ with merge-out _ _ _ (row-is (Reads.flat-is (ev-reads m) _ _ _ env) l′)
+...     | _ , _ , _ , l″ , _ with Over.ofs (ev m) (ev-reads m) [] env l″
+...       | ()
+drops-out m (X ∷ Γ) i ρ env {s} r | _ , true , _ , l , _ | inj₂ (_ , l′) with Over.ofs (ev m) (ev-reads m) ((i , (root , 0)) ∷ []) env l′
 ... | here refl = refl
 ... | there ()
 
@@ -146,22 +121,16 @@ watch-rep : ∀ m {Δ} Γ (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (en
           → (∀ {X} (j : X ∈ Γ) → lookup env (ρ (∈-map⁺ AIE j)) ≡ hot (Proper (T j)))
           → ∀ {s q x} → enter (ev m (watch Γ ρ) env) s q (out x) → Rep Γ ρ T 0 ((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) q x
                                                                   ⊎ enter (ev m (drops Γ 0 ρ) env) ((s ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) q (out x)
-watch-rep nothing Γ ρ env T hs {s} r with merge-out (λ b → ⟦ if b then trackers Γ 0 ρ else drops Γ 0 ρ ⟧ env) (Op.of (true ∷ false ∷ [])) s r
+watch-rep m Γ ρ env T hs {s} r with merge-out _ (Op.of (true ∷ false ∷ [])) s (row-is (Reads.pair-is (ev-reads m) _ _ _ env) r)
 ... | _ , false , oq , l , _ with tf-false oq
 ...   | refl = inj₂ l
-watch-rep nothing Γ ρ env T hs {s} r | _ , true , oq , l , _ with tf-true oq
-...   | refl = inj₁ (trackers-rep nothing Γ 0 ρ env T hs l)
-watch-rep (just n) Γ ρ env T hs {s} r with merge-out (λ b → approx n (if b then trackers Γ 0 ρ else drops Γ 0 ρ) env) (Op.of (true ∷ false ∷ [])) s r
-... | _ , false , oq , l , _ with tf-false oq
-...   | refl = inj₂ l
-watch-rep (just n) Γ ρ env T hs {s} r | _ , true , oq , l , _ with tf-true oq
-...   | refl = inj₁ (trackers-rep (just n) Γ 0 ρ env T hs l)
+watch-rep m Γ ρ env T hs {s} r | _ , true , oq , l , _ with tf-true oq
+...   | refl = inj₁ (trackers-rep m Γ 0 ρ env T hs l)
 
 -- The watch, as a merge, under every approximant as under the meaning.
 watch-ev : ∀ m {Δ} Γ (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env : DenEnv Δ)
          → ev m (watch Γ ρ) env ≡ Op.flatMap (mergeᶠ nothing) (λ b → ev m (if b then trackers Γ 0 ρ else drops Γ 0 ρ) env) (Op.of (true ∷ false ∷ []))
-watch-ev nothing  Γ ρ env = refl
-watch-ev (just n) Γ ρ env = refl
+watch-ev m Γ ρ env = Reads.pair-is (ev-reads m) _ _ _ env
 
 -- A binder's position in the merges lies under where they start.
 jt-⊑ : ∀ {X : Set} {Γ : List Set} (j : X ∈ Γ) s → s ⊑ Jt j s

@@ -27,6 +27,7 @@ open import Relation.Nullary using (¬_)
 open import Tree using (Obs; FlatOp)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; end; skip; pin; Den; DenEnv; ⟦_⟧; approx)
+open import denotation.Laws.Reads using (Reads; approx-reads; sem-reads)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl)
 open import simultaneous.HeldIn using (Upto; ++-split)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over)
@@ -63,6 +64,11 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 ev : Maybe ℕ → ∀ {Γ A} → Obs Timeline Γ A → DenEnv Γ → Den A
 ev nothing  o ρ = ⟦ o ⟧ ρ
 ev (just n) o ρ = approx n o ρ
+
+-- Either reads each former by its operator.
+ev-reads : ∀ m → Reads (ev m)
+ev-reads nothing  = sem-reads
+ev-reads (just n) = approx-reads n
 
 -- The scan's first state: nothing counted, no output.
 init : ∀ {B} → Out B

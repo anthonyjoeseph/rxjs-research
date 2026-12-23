@@ -12,7 +12,7 @@ open import Data.List.Relation.Unary.All using (lookup; _∷_) renaming ([] to [
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym)
-open import simultaneous.ElabUndone using (Undone; AUndone; EnvU; hot-u; ann-u⟦⟧; ann-uᵃ; elab-undone⟦⟧; elab-undoneᵃ)
+open import simultaneous.ElabUndone using (Undone; AUndone; EnvU; hot-u; module Over; elab-undone⟦⟧; elab-undoneᵃ)
 open import simultaneous.ElabUnsub using (Unsub; AUnsub; EnvS; ann-unsub)
 
 open import Tree using (Obs; map)
@@ -46,7 +46,7 @@ open import Data.Unit using (⊤; tt)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past; holds to holdsʳ)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; watch; closer; combined; laneˢ; each; coldˢ;
   Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; mapIE; scanIE; passes)
-open import simultaneous.HeldComb using (ev)
+open import simultaneous.HeldComb using (ev; ev-reads)
 open import denotation.Laws.Worlds using (⊑-inside)
 open import simultaneous.Routed using (Sync)
 open import denotation.Laws.Worlds using (inside-⊑)
@@ -447,8 +447,7 @@ ev-undone (just n) ρ o env eu = elab-undoneᵃ n ρ o env eu
 
 -- An annotated source ends no lane where the source ends none.
 ann-ev : ∀ m {Θ X} (src : Obs Timeline Θ (IE X)) (env : DenEnv Θ) → Undone (ev m src env) → AUndone (ev m (annotate src) env)
-ann-ev nothing  src env u = ann-u⟦⟧ src env u
-ann-ev (just n) src env u = ann-uᵃ n src env u
+ann-ev m = Over.ann-u (ev m) (ev-reads m)
 
 -- No binder in scope ends a lane: each annotates a source that ends none.
 eh-u : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → EnvU ρ env

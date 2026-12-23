@@ -45,8 +45,8 @@ open import Data.List.Relation.Unary.Any using (there)
 open import Tree using (Obs; FlatOp; connect; flatMap; mergeᶠ; empty; of)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_; instant; cascade; fired; _▸_; frame)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; hot; enter; Proper; DenEnv; ⟦_⟧; approx; module Connecting; out; end; skip; pin; _≺_; _≼_)
-open import denotation.Laws using (good-cons; inv-⟦⟧; inv-approx)
+open import denotation.EmissionSet using (EmissionSet; hot; enter; Proper; DenEnv; module Op; module Connecting; out; end; skip; pin; _≺_; _≼_)
+open import denotation.Laws using (good-cons)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvD; _∪ʰ_; ok-step; W; InvAt; world-after; _⊑_; ⊑-inside; ⊑-trans; ⊑-snoc⁺; ⊑-≼; ⊕-identityʳ)
 open import denotation.Laws.Modulus using (≺→≼; ≺-trans; ≺-≼-≺; ≼-trans; ≼-split; ≼-refl; ≺-irrefl)
@@ -65,7 +65,9 @@ open import simultaneous.Routed using (exI-ext; nameOf; nm; c-value)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.Horizon using (past-sub)
 open import Data.Unit using (tt)
-open import simultaneous.HeldComb using (ev)
+open import simultaneous.HeldComb using (ev; ev-reads)
+open import simultaneous.LaneLocal using (inv-ev)
+open import denotation.Laws.Reads using (module Reads; row-is)
 open import simultaneous.HeldConnect using (early-inst; module ConnRun; rootOf-ext)
 open import simultaneous.FlatPlaced using (module ScanSent; comb-view)
 open import simultaneous.FlatSim using (routed)
@@ -106,39 +108,22 @@ first-conn : ∀ m {Γ Δ′ Δ X B} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y 
               → Ok (Hots env ∪ʰ Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) (p ⊕ [ ix 0 ]) → Early (p ⊕ [ ix 0 ])
               → FirstBegun eh (enter (ev m B′ (hot (Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) ∷ env)) (p ⊕ [ ix 0 ])) (p ⊕ [ ix 0 ]))
            → FirstBegun eh (enter (ev m (connect A′ B′) env) p) p
-first-conn nothing eh A′ B′ env g p ok ep k {b} {n} (Connecting.body xb , rr) nx J wt aE iy iE κ =
+first-conn m eh A′ B′ env g p ok ep k {b} {n} r nx J wt aE iy iE κ with row-is (Reads.conn-is (ev-reads m) A′ B′ env) r
+... | Connecting.body xb , rr =
   k L ok′ (early-inst [ ix 0 ] ep) xb (λ e → nx (body-exI p e)) J wt aE iy iE
-    λ (w , xw , wb , wE , iw) → κ (w , up wb xw , wb , wE , iw)
+    λ (w , xw , wb , wE , iw) → κ (w , row-is (sym (Reads.conn-is (ev-reads m) A′ B′ env)) (up wb xw) , wb , wE , iw)
   where
-    S = ⟦ A′ ⟧ env
+    S = ev m A′ env
     F : _ → _
-    F h = ⟦ B′ ⟧ (h ∷ env)
-    Is = inv-⟦⟧ A′ env g
+    F h = ev m B′ (h ∷ env)
+    Is = inv-ev m A′ env g
     IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (F (hot t))
-    IF L′ = inv-⟦⟧ B′ (hot _ ∷ env) (good-cons L′ g)
+    IF L′ = inv-ev m B′ (hot _ ∷ env) (good-cons L′ g)
     L = src-lawful {s = S} {F = F} Is IF p ok
     ok′ = body-ok {s = S} {F = F} Is IF p ok
-    sh = shows-ev nothing A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok)
+    sh = shows-ev m A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok)
     up : ∀ {w} → w ≼ b → enter (F (hot (Proper (enter S (p ⊕ [ ix 1 ]))))) (p ⊕ [ ix 0 ]) w (out (instEmit (mark begin) n))
-       → enter (ev nothing (connect A′ B′) env) p w (out (instEmit (mark begin) n))
-    up {w} wb xw with ≼-split {w} {b} wb
-    ... | inj₁ lt   = ConnRun.lift S F Is IF p ok sh (Connecting.body xb , rr) tt xw lt
-    ... | inj₂ refl = Connecting.body xb , rr
-first-conn (just m′) eh A′ B′ env g p ok ep k {b} {n} (Connecting.body xb , rr) nx J wt aE iy iE κ =
-  k L ok′ (early-inst [ ix 0 ] ep) xb (λ e → nx (body-exI p e)) J wt aE iy iE
-    λ (w , xw , wb , wE , iw) → κ (w , up wb xw , wb , wE , iw)
-  where
-    S = approx m′ A′ env
-    F : _ → _
-    F h = approx m′ B′ (h ∷ env)
-    Is = inv-approx m′ A′ env g
-    IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (F (hot t))
-    IF L′ = inv-approx m′ B′ (hot _ ∷ env) (good-cons L′ g)
-    L = src-lawful {s = S} {F = F} Is IF p ok
-    ok′ = body-ok {s = S} {F = F} Is IF p ok
-    sh = shows-ev (just m′) A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok)
-    up : ∀ {w} → w ≼ b → enter (F (hot (Proper (enter S (p ⊕ [ ix 1 ]))))) (p ⊕ [ ix 0 ]) w (out (instEmit (mark begin) n))
-       → enter (ev (just m′) (connect A′ B′) env) p w (out (instEmit (mark begin) n))
+       → enter (Op.connect S F) p w (out (instEmit (mark begin) n))
     up {w} wb xw with ≼-split {w} {b} wb
     ... | inj₁ lt   = ConnRun.lift S F Is IF p ok sh (Connecting.body xb , rr) tt xw lt
     ... | inj₂ refl = Connecting.body xb , rr
@@ -152,24 +137,16 @@ unlisted-conn : ∀ m {Γ Δ′ Δ X B} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ →
                  → Ok (Hots env ∪ʰ Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) (p ⊕ [ ix 0 ]) → Early (p ⊕ [ ix 0 ])
                  → UnlistedAt eh (enter (ev m B′ (hot (Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) ∷ env)) (p ⊕ [ ix 0 ])) (p ⊕ [ ix 0 ]))
               → UnlistedAt eh (enter (ev m (connect A′ B′) env) p) p
-unlisted-conn nothing eh A′ B′ env g p ok ep k (Connecting.body xb , _) ls cy =
+unlisted-conn m eh A′ B′ env g p ok ep k r ls cy with row-is (Reads.conn-is (ev-reads m) A′ B′ env) r
+... | Connecting.body xb , _ =
   k (src-lawful {s = S} {F = F} Is IF p ok) (body-ok {s = S} {F = F} Is IF p ok) (early-inst [ ix 0 ] ep) xb (listed-ext eh [ ix 0 ] ls) cy
   where
-    S = ⟦ A′ ⟧ env
+    S = ev m A′ env
     F : _ → _
-    F h = ⟦ B′ ⟧ (h ∷ env)
-    Is = inv-⟦⟧ A′ env g
+    F h = ev m B′ (h ∷ env)
+    Is = inv-ev m A′ env g
     IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (F (hot t))
-    IF L′ = inv-⟦⟧ B′ (hot _ ∷ env) (good-cons L′ g)
-unlisted-conn (just m′) eh A′ B′ env g p ok ep k (Connecting.body xb , _) ls cy =
-  k (src-lawful {s = S} {F = F} Is IF p ok) (body-ok {s = S} {F = F} Is IF p ok) (early-inst [ ix 0 ] ep) xb (listed-ext eh [ ix 0 ] ls) cy
-  where
-    S = approx m′ A′ env
-    F : _ → _
-    F h = approx m′ B′ (h ∷ env)
-    Is = inv-approx m′ A′ env g
-    IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (F (hot t))
-    IF L′ = inv-approx m′ B′ (hot _ ∷ env) (good-cons L′ g)
+    IF L′ = inv-ev m B′ (hot _ ∷ env) (good-cons L′ g)
 
 ------------------------------------------------------------------------
 -- The scan's instant
