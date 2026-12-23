@@ -28,16 +28,14 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 #### THE CONNECT UNDER A READER'S LANE
 
-`Fair` now carries each side's lanes: where the subscription lies under a
-hot row's lane, its image under the row's image, and that lane's reader
-fair to the pair (and back, under `LaneFree`). The connect mints its own
-subscriptions — source, body, rows — and nothing in its context relates
-their paths under a reader to the elaborated ones, nor says the body's
-pairs lie under no reader's lane. Settled by threading that relation
-from the reader as context.
+A subscription lies `Below` a reader's; the connect sees each lane's
+reader neither above nor below it as another part's. Open: a connect row
+in the lane of a hot row it read (`c-hot-lane-*`); a body pair seen by
+what the connect is fair to, whose own `BdFair` asks more
+(`c-body-back`); the body's pairs below no lane of the source's hot.
+Settled by bodies, or a body pair in a lane its reader does not see.
 
-Members: `c-lane-fair`, `c-rows-sub`,
-`c-rows-lane-fair`, `c-body-lane-in`, `c-body-lane-free`.
+Members: `c-body-lane-free`, `c-body-back`, `c-hot-lane-fair`, `c-hot-lane-under`.
 
 #### A SUBSCRIPTION'S LANES
 
@@ -48,7 +46,7 @@ subscribes. Untried; the same relation as the group above, at every
 other operator. Settled by an invariant on `RestAt` (subscriptions under
 a reader's lane are the reader's) or by per-operator proofs.
 
-Members: `mg-o-free`, `jr-lane-fair`,
+Members: `val-seat`, `q-seat`, `mg-o-free`, `jr-lane-fair`,
 `jr-row-fair`, `jr-lane-free`, `jg-row-fair`,
 `cc-own-sub-fair`,
 `cc-queued-sub-fair`, `cc-o-free`.
