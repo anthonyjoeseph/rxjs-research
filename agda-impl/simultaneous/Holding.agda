@@ -619,11 +619,22 @@ batches o = early , late
 
     early : ∀ {rs} → Met (ranked B) rs → Σ _ λ rx → Σ Bool λ ov → Met (ranked X) rx × Settles valuesOf X rx ov
           × Prefix _≡_ (stampedᴮ rs) (grouped ov (stampedᴮ rx))
-    early {rs} mbr with early₀ (proj₂ (ranks-b o) mbr)
-    ... | rx₀ , mx , c with proj₁ (ranks-x o) mx
-    ...   | rx , mxr , refl with c
-    ...     | inj₁ (e , pre) = rx , true , mxr , flush-settles o mxr e , prefix-rel (name-rank o) (bs-rel mbr) (groups true mxr) pre
-    ...     | inj₂ pre       = rx , false , mxr , tt , prefix-rel (name-rank o) (bs-rel mbr) (groups false mxr) pre
+    early {rs} mbr = let rx₀ , mx , c = early₀ (proj₂ (ranks-b o) mbr) in to-ranks (proj₁ (ranks-x o) mx) c
+      where
+        -- What the batcher released, against the names met in `rx`.
+        Released : List (Pos × Ev (IE _)) → Set
+        Released rx = (pending (proj₁ (after bstart (values rx))) ≡ [] × Prefix _≡_ (stamped (values (unrank rs))) (byName true rx))
+                    ⊎ Prefix _≡_ (stamped (values (unrank rs))) (byName false rx)
+
+        Early : Set
+        Early = Σ _ λ rx → Σ Bool λ ov → Met (ranked X) rx × Settles valuesOf X rx ov × Prefix _≡_ (stampedᴮ rs) (grouped ov (stampedᴮ rx))
+
+        by : ∀ {rx} → Met (ranked X) rx → Released (unrank rx) → Early
+        by mxr (inj₁ (e , pre)) = _ , true , mxr , flush-settles o mxr e , prefix-rel (name-rank o) (bs-rel mbr) (groups true mxr) pre
+        by mxr (inj₂ pre)       = _ , false , mxr , tt , prefix-rel (name-rank o) (bs-rel mbr) (groups false mxr) pre
+
+        to-ranks : ∀ {rx₀} → (Σ _ λ rx → Met (ranked X) rx × unrank rx ≡ rx₀) → Released rx₀ → Early
+        to-ranks (_ , mxr , refl) c = by mxr c
 
     opaque
       -- what is met of the batched program, from what is met of the elaborated

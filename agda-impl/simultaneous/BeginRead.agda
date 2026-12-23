@@ -421,11 +421,15 @@ module BeginRead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s;
              → (∀ {y} sh → NoWrap sh → (∀ {h} → BH h → h ⊑ y → ⊥) → Sort.Fit S y sh)
              → (∀ {w y} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y)
              → ∀ {y e′} (l : RV.Lane op Q a y e′) → Acc _<_ (CH.rank op l) → ∀ sh → NoWrap sh → Sort.Fit S (sub-at xo l) sh
-  lane-start {Q} xo S bo ofit own cl l (acc rs) sh nw with sub-at xo l ≟ᵖ (Q ⊕ [ ix 1 ])
-  ... | yes eq = subst (λ z → Sort.Fit S z sh) (sym eq) (start-value xo S ofit cl sh nw)
-  ... | no ne with CH.prev op xo l ne
-  ...   | _ , _ , c′ , x′ , l′ , eq , lt =
-    subst (λ z → Sort.Fit S z sh) (sym eq) (lane-down S bo ofit own cl x′ l′ (lane-start x′ S bo ofit own cl l′ (rs lt)) sh nw)
+  lane-start {Q} xo S bo ofit own cl l (acc rs) sh nw = pick (sub-at xo l ≟ᵖ (Q ⊕ [ ix 1 ]))
+    where
+      to : ∀ {z} → sub-at xo l ≡ z → Sort.Fit S z sh → Sort.Fit S (sub-at xo l) sh
+      to eq = subst (λ z → Sort.Fit S z sh) (sym eq)
+
+      pick : Dec (sub-at xo l ≡ Q ⊕ [ ix 1 ]) → Sort.Fit S (sub-at xo l) sh
+      pick (yes eq) = to eq (start-value xo S ofit cl sh nw)
+      pick (no ne)  = let _ , _ , _ , x′ , l′ , eq , lt = CH.prev op xo l ne in
+        to eq (lane-down S bo ofit own cl x′ l′ (lane-start x′ S bo ofit own cl l′ (rs lt)) sh nw)
 
   -- A LANE SENDS EVERY SORT ITS PROGRAM AND THE OUTER DO, at its
   -- subscription.

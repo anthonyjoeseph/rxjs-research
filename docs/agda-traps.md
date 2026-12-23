@@ -424,6 +424,14 @@ mergeSeat = record { Seats = Lns ; … }
 ```agda
 Seating.Seats mergeSeat = Lns ; …
 ```
+A FIELD whose type reads a deep record costs seconds even at `λ x → x`, and each field pays
+again. State it as a definition of its own type and put the name in the record: 22 s to none.
+```agda
+read = record { φ-at = λ _ _ → refl ; late⇒ = λ x → x ; … }                -- 4.5 s a field
+```
+```agda
+φ-read : ∀ N k → Rel.φ RR N k ≡ … ; φ-read _ _ = refl ; read = record { φ-at = φ-read ; … }
+```
 An ARGUMENT whose type names a copy's function is compared the same way. State it where that
 function is a variable, or apply only the member needed, not its module.
 ```agda
