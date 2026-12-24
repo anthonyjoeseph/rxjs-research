@@ -151,7 +151,7 @@ record RestAt {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (f f* : Pos)
     put-past   : ∀ N ⦃ _ : OkAt Sp N ⦄ → PutPast R N
     twin       : ∀ N ⦃ _ : OkAt Sp N ⦄ {b u u*} → Fair Ψ ρ N f f* b u u* → ∀ {k e} → Free Ψ ρ N b u k → TR (P N) k e → Unpinned e → ¬ Rel.Late R N k
                → Order b u u* k (Rel.φ R N k)
-    put-ahead  : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair Ψ ρ N f f* true u u* → ∀ {k e l} → Free Ψ ρ N true u k → TR (P N) k e → Rel.Put R N k l → Ahead k l u u*
+    put-ahead  : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair Ψ ρ N f f* true u u* → ∀ {k e l} → ¬ u ⊑ k → TR (P N) k e → Rel.Put R N k l → Ahead k l u u*
     pin-fair   : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair Ψ ρ N f f* true u u* → ∀ {k r l p′} → TR (P N) k (pin r) → Rel.Put R N k l → TR (Q N) l (pin p′)
                → u* ≺ p′ → u ≺ r
     -- a stream's own live rows cut its pins' connects as their images do

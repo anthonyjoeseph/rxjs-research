@@ -262,7 +262,7 @@ module ConnPas {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
 
   ct-body-src-put : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → Mark (Rel.Bd RS N) z → Mark (ct-ann-bd* N) z* → SrcX N z z* → PB (OwnPut (βc N) (Rel.Put Rb N)) z z*
   ct-body-src-put {N} {z} {z*} m _ sX {k} ((_ , x) , pl) lt =
-    Equivalence.to (proj₁ (RestAt.put-ahead RB N (src-seen N sX) (inj₁ λ zk → ≺-irrefl {k} (≺-≼-≺ {k} {z} {k} lt (⊑-≼ zk))) x pl)) lt
+    Equivalence.to (proj₁ (RestAt.put-ahead RB N (src-seen N sX) (λ zk → ≺-irrefl {k} (≺-≼-≺ {k} {z} {k} lt (⊑-≼ zk))) x pl)) lt
 
   -- Where a late hot row under the mark is put: not before the mark's
   -- image, as the mark's partner orders the source's and the scope's.
@@ -278,7 +278,7 @@ module ConnPas {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
   ct-body-src-put← : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → Mark (Rel.Bd RS N) z → Mark (ct-ann-bd* N) z* → SrcX N z z* → CP.IS.PutAfter N z z*
                    → PA (OwnPut (βc N) (Rel.Put Rb N)) z z*
   ct-body-src-put← {N} {z} {z*} m _ sX pa {k} {l} ((_ , x) , pl) lt with ⊑? z k
-  ... | no nz  = Equivalence.from (proj₁ (RestAt.put-ahead RB N (src-seen N sX) (inj₁ nz) x pl)) lt
+  ... | no nz  = Equivalence.from (proj₁ (RestAt.put-ahead RB N (src-seen N sX) nz x pl)) lt
   ... | yes zk with mark-hot N {z} {z*} m sX x zk
   ...   | _ , i , h , _ , v , ys , r , zh , eq with RestAt.put-lanes RB N x pl i {h} {_} {v} {ys} r eq
   ...     | inj₁ (lv , u) = ⊥-elim (≺-irrefl {l} (≺-≼-≺ {l} {z*} {l} lt (⊑-≼ (⊑-trans (hot-over N {z} {z*} sX i lv zh) u))))

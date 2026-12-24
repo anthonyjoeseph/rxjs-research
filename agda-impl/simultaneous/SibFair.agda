@@ -23,7 +23,7 @@ open import Relation.Nullary using (¬_)
 open import denotation.EmissionSet using (_≺_)
 open import denotation.Events using (<ᵖ-part; ix-<)
 open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-irrefl; ≺-absurd)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-snoc; ⊑-≼; ⊕-injʳ)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-snoc; ⊑-≼; ⊕-injʳ; Ok; W⁼; here; step; plain-ix; leads; w-up; not-up)
 open import denotation.Position using (Label; ix; _⊕_)
 import quickcheck.Tabled as Tb
 open import simultaneous.TablePos using (Linked; linked-l; linked-r; Twin; twin-ext; _⊕ˡ_)
@@ -48,6 +48,16 @@ sib-twin p p* {i} {j} ne =
   mk⇔ (sib-lt p ne p*) (sib-lt p* ne p)
   , mk⇔ (λ _ → trans (inst-⊕ p* [ ix i ]) (sym (inst-⊕ p* [ ix j ]))) (λ _ → trans (inst-⊕ p [ ix i ]) (sym (inst-⊕ p [ ix j ])))
   , sib-off p ne , sib-off p (λ e → ne (sym e)) , sib-off p* ne , sib-off p* (λ e → ne (sym e))
+
+-- One leads nothing in the other's world: the parent's holds no hot row.
+sib-apart : ∀ {H p x} → Ok H p → ∀ {i j} → ¬ i ≡ j → W⁼ H (p ⊕ [ ix j ]) x → ¬ (p ⊕ [ ix i ]) ⊑ x
+sib-apart {p = p} (rp , dj) {i} {j} ne w = leads dj (step here plain-ix) up (sib-off p ne) w
+  where
+    up : ¬ W⁼ _ (p ⊕ [ ix j ]) (p ⊕ [ ix i ])
+    up v with w-up plain-ix v
+    ... | inj₂ v′ = not-up rp v′ (⊑-refl p)
+    ... | inj₁ eq with ⊕-injʳ p p eq
+    ...   | refl = ne refl
 
 -- The one seen from the other, any labels further down.
 sib-fair : ∀ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N c c*} → Linked c c* → Seated Ψ ρ N c c*

@@ -29,7 +29,7 @@ open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; insid
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin; Unpinned; _≺_; _≼_; module Connecting)
 open import denotation.Laws.Modulus using (AgreeTo; upto; ≺-absurd; ≺-ext; ≺-≼-≺; ≼-≺-≺; ≺-irrefl; ≺-trans; ≼-refl; ≼-trans; ≼-or-≻; ≼-split)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-≼; ⊑-trans; ⊑-snoc; ⊑-snoc⁺; ⊑-inside; inside-⊑)
+open import denotation.Laws.Worlds using (inW; module InvAt; _⊑_; ⊑-refl; ⊑-≼; ⊑-trans; ⊑-snoc; ⊑-snoc⁺; ⊑-inside; inside-⊑)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; ext; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
@@ -44,7 +44,8 @@ open import simultaneous.TableFlat using (end-agree)
 open import simultaneous.AnnRows using (module Ann)
 open import simultaneous.CutAlike using (lvl-btw; pl-btw)
 open import simultaneous.TablePos using (Ren; Tab; Tab*; π; Lvl; Placed; shownᵇ; cut; cut-put; other; Ahead; _⊕ˡ_; ⊑-⊕ˡ)
-open import simultaneous.TableDen using (Aligned; Admits; admits-step; tab-at)
+open import simultaneous.SibFair using (sib-apart)
+open import simultaneous.TableDen using (Aligned; Admits; admits-step; admits-at; tab-at)
 open import simultaneous.TableFair using (LinkedOn; Free; free; seat-dn; seat-of)
 open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*)
 open import simultaneous.TableHot using (annZs; endZs; reader*; module ConnEnv)
@@ -200,7 +201,8 @@ module ConnStab {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) 
   sib-free N {i} = inj₂ (tt , free (seat-dn [ ix i ] [ ix i ] (seat-of lk N)))
 
   sib-ahead : ∀ N ⦃ _ : OkAt Sp N ⦄ {i} → ¬ i ≡ 1 → ∀ {j e l} → σc N j e → Rel.Put RS N j l → Ahead j l (p ⊕ [ ix i ]) (p* ⊕ [ ix i ])
-  sib-ahead N ne x pl = RestAt.put-ahead RR N (ct-sib-fair N ne) (sib-free N) x pl
+  sib-ahead N ne x pl = RestAt.put-ahead RR N (ct-sib-fair N ne)
+    (sib-apart (admits-at (lw env) a N) ne (inW (InvAt.world (tab-at n s uρ (lw env) (admits-step (lw env) a) N) x))) x pl
 
   burst→ : ∀ {N j e l₀} ⦃ _ : OkAt Sp N ⦄ → σc N j e → Pσ N j l₀ → T (inside (p ⊕ [ ix 1 ]) j) → T (inside r* l₀)
   burst→ {N} {j} x (inj₁ (refl , (_ , x′ , un , nl))) ins =

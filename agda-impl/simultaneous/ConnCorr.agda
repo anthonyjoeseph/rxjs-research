@@ -225,7 +225,7 @@ module ConnCor {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
   body-before {N} bx (inj₁ refl)       pb (bodyC x′ un′ nl′) lt = Corr.put-before (Rel.corr Rb N) bx pb x′ un′ nl′ lt
   body-before {N} bx (inj₂ (_ , refl)) pb (bodyC x′ un′ nl′) lt = Corr.pin-before (Rel.corr Rb N) bx pb x′ un′ nl′ lt
   body-before {N} {l = l} bx _ pb (echoC {j′} x′ un′ nl′) lt = ≺→≼ {l} {φσ N j′ ⊕ [ ix 0 ]}
-    (Equivalence.to (proj₁ (RestAt.put-ahead RB N (row₁ N (from-body N) x′ un′ nl′ tt [] []) (inj₁ (proj₂ (ct-apart-bs bx x′))) bx pb)) lt)
+    (Equivalence.to (proj₁ (RestAt.put-ahead RB N (row₁ N (from-body N) x′ un′ nl′ tt [] []) (proj₂ (ct-apart-bs bx x′)) bx pb)) lt)
 
   src-before : ∀ {N j e₀ l₀ k′ l′} ⦃ _ : OkAt Sp N ⦄ → σc N j e₀ → Pσ N j l₀ → OwnC N k′ l′ → (j ⊕ [ ix 0 ]) ≺ k′ → (l₀ ⊕ [ ix 0 ]) ≼ l′
   src-before {l₀ = l₀} {l′ = l′} sx ps (bodyC x′ un′ nl′) lt = ≺→≼ {l₀ ⊕ [ ix 0 ]} {l′} (Equivalence.to (proj₁ (put-body sx ps x′ un′ nl′)) lt)
