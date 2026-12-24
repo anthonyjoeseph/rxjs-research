@@ -528,6 +528,8 @@ mutual
       src-lead (hot-rows-ends n o u c (λ {M′} {b′} {g′} {e′} → tree-ends m n o ρ u D (c ⊕ [ ix 1 ]) (admits-step D a) {M′} {b′} {g′} {e′}))
       (λ N x → let ok = listC-ok (3 + N) n o (u N) (c ⊕ [ ix 1 ]) in
                sound (proper-exact (listC-exact (3 + N) n o (den-ex D N) (c ⊕ [ ix 1 ]) (proj₁ (proj₂ ok))) (proj₂ (proj₂ ok))) x)
+      (λ N x → let ok = listC-ok (3 + N) n o (u N) (c ⊕ [ ix 1 ]) in
+               complete (proper-exact (listC-exact (3 + N) n o (den-ex D N) (c ⊕ [ ix 1 ]) (proj₁ (proj₂ ok))) (proj₂ (proj₂ ok))) x)
     where
       hv : ℕ → EmissionSet _
       hv = listEv n o D c
