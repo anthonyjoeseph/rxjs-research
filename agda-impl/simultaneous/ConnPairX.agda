@@ -98,7 +98,7 @@ module ConnPairX {A B X Y : Set} (Π : ConnParts A B X Y) where
     -- the body's rows and its placements cut each source mark pair alike
     (body-src : ∀ {z z*} → Mark (Bdσ N) z → Mark (Bdσ* N) z* → Xσ z z* → Btw (Own (β N) Lβ) φβ z z*)
     (body-src-put : ∀ {z z*} → Mark (Bdσ N) z → Mark (Bdσ* N) z* → Xσ z z* → PB (OwnPut (β N) Pβ) z z*)
-    (body-src-put← : ∀ {z z*} → Mark (Bdσ N) z → Mark (Bdσ* N) z* → Xσ z z* → PA (OwnPut (β N) Pβ) z z*)
+    (body-src-put← : ∀ {z z*} → Mark (Bdσ N) z → Mark (Bdσ* N) z* → Xσ z z* → IS.PutAfter z z* → PA (OwnPut (β N) Pβ) z z*)
     where
     open Pair Π O using (lift; liftβ; putC; putC←; at-p; al→; al←; gapc)
     open SrcCorr Cσ renaming (to to toσ; from to fromσ)
@@ -128,23 +128,23 @@ module ConnPairX {A B X Y : Set} (Π : ConnParts A B X Y) where
     ... | b* , g* , bd* , btw , pa , x , h , _ =
       let c* = E.burstB bd* (proj₁ h ins) in
       b* , held p* , c* , lift (body-src (mark bd) (mark bd*) x) btw (gap-src bd) (mark c*)
-      , putC← (body-src-put← (mark bd) (mark bd*) x) pa (gap-src bd) , σZ (mark bd) (mark bd*) btw x , IC.both-held at-p pZ
+      , putC← (body-src-put← (mark bd) (mark bd*) x pa) pa (gap-src bd) , σZ (mark bd) (mark bd*) btw x , IC.both-held at-p pZ
     to (P.echoB bd nin al) with toσ bd (inj₂ (nin , al))
     ... | b* , free , bd* , btw , pa , x , h , _ =
       let c* = E.echoB bd* (nin→ h nin) (al→ (body-src (mark bd) (mark bd*) x) (gap-src* bd*) al) in
       b* , free , c* , lift (body-src (mark bd) (mark bd*) x) btw (gap-src bd) (mark c*)
-      , putC← (body-src-put← (mark bd) (mark bd*) x) pa (gap-src bd) , σZ (mark bd) (mark bd*) btw x , IC.plain-free
+      , putC← (body-src-put← (mark bd) (mark bd*) x pa) pa (gap-src bd) , σZ (mark bd) (mark bd*) btw x , IC.plain-free
     ... | b* , held q* , bd* , btw , pa , x , h , _ =
       let c* = E.keptB bd* (nin→ h nin)
                  (E.alive-down {N} {b*} {q*} (≺→≼ {q*} {b*} (E.BS.held-in {N} {b*} {q*} bd*)) (al→ (body-src (mark bd) (mark bd*) x) (gap-src* bd*) al)) in
       b* , held q* , c* , lift (body-src (mark bd) (mark bd*) x) btw (gap-src bd) (mark c*)
-      , putC← (body-src-put← (mark bd) (mark bd*) x) pa (gap-src bd) , σZ (mark bd) (mark bd*) btw x , IC.plain-free
+      , putC← (body-src-put← (mark bd) (mark bd*) x pa) pa (gap-src bd) , σZ (mark bd) (mark bd*) btw x , IC.plain-free
     to (P.keptB bd nin alq) with toσ bd (inj₂ (nin , alq))
     ... | b* , _ , bd* , btw , pa , x , h , tg with tg nin
     ...   | IS.both-held btwq xq =
       let c* = E.keptB bd* (nin→ h nin) (al→ (body-src (mark-q bd) (mark-q bd*) xq) (held-src* bd*) alq) in
       b* , _ , c* , lift (body-src (mark bd) (mark bd*) x) btw (gap-src bd) (mark c*)
-      , putC← (body-src-put← (mark bd) (mark bd*) x) pa (gap-src bd) , σZ (mark bd) (mark bd*) btw x
+      , putC← (body-src-put← (mark bd) (mark bd*) x pa) pa (gap-src bd) , σZ (mark bd) (mark bd*) btw x
       , IC.both-held (lift (body-src (mark-q bd) (mark-q bd*) xq) btwq (held-src bd) (mark-q c*)) (σZ (mark-q bd) (mark-q bd*) btwq xq)
 
     from : ∀ {b* g*} → E.CBd N b* g* → Σ Pos λ b → Σ Tag λ g → P.CBd N b g × IC.Between b b* × IC.PutBefore b b* × Z b b* × IC.TagFromX Z g g*
