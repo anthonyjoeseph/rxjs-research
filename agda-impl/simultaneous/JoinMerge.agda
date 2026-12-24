@@ -103,7 +103,8 @@ module JoinMerge {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk using (oM; oM*; LM; LM*; RC; mergeSeat; mergeJ; st*; val*; st*-val; each-row; mg-val←; module Joiner; module Joins)
     open Joins J using (φ′; mg-φ-mark; mark-late)
     open Joiner J using (Runs; Off; Runs*; Off*)
-    open MergeSeats.MergeSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J using (mergeOrd; src-under; LFair; LS; lx-eq; lane-good)
+    open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J using (under₁; under⁺; mkBehind)
+    open MergeSeats.MergeSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J using (mergeOrd; LFair; LS; lx-eq; lane-good)
     module LO = LaneOver.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J
     module G = JoinGen.GenBase n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J mergeOrd
 
@@ -159,11 +160,6 @@ module JoinMerge {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     mg-gap* N b₀ y = Cuts.Bounded.gap (jbounded* (mergeᶠ nothing)) b₀
       (merge-tr← n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} uρ*c c₁ {N} (proj₂ (Rx*.relax (Joiner.done*? mergeJ N) y)))
 
-    -- A value's marker and its lane.
-    mark-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b a′} (xo : oM N q (out a)) → oM N b (out a′) → b ⊑ (q ⊕ [ ix 1 ])
-              → LFair N q asRow (b ⊕ [ ix 0 ]) (val* N b ⊕ [ ix 0 ])
-    mark-fair N {q} xo xb bu = subst (λ w → LFair N q asRow (w ⊕ [ ix 0 ]) (val* N w ⊕ [ ix 0 ])) (sym (src-under N xo xb bu)) (LO.lane-sib N xo 0 (λ ()))
-
     hold : G.Hold
     hold = record
       { BdL = BdLM ; BdL* = BdLM*
@@ -178,9 +174,7 @@ module JoinMerge {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
           Cuts.Bounded.held-in (tree-bounded false n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c uρ*c Dc (q ⊕ [ ix 1 ]) (admits-row n eachS uρ*c Dc ad₁ xo)) b₀
       ; o-fair = λ N bf xo → LO.bd-lane N bf xo
       ; o-out = λ N mk xo → LO.mark-out {N} mk xo
-      ; l-out = λ { _ _ _ (_ , _ , () , _) }
-      ; mark-fair = mark-fair
-      ; hand-fair = λ _ _ _ _ () }
+      ; l-out = λ { _ _ _ (under₁ (mkBehind _ _ _ () _ _ _)) ; _ _ _ (under⁺ (mkBehind _ _ _ () _ _ _) _) } }
 
     ----------------------------------------------------------------------
     -- WHAT THE PLAIN SEATING OWES ITS ORDER (`JoinGenRest.GenRest.Rests`):
@@ -308,5 +302,4 @@ module JoinMerge {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     rests H = record
       { seat-fair = seat-fair ; seat-seen = seat-seen ; seat-world = seat-world ; seat-back = seat-back
       ; src-back = src-back ; mark-back = mark-back
-      ; hand-back = λ { _ _ _ (_ , _ , () , _) }
       ; lanes-back = λ N xo xo′ ne → inj₁ (Good.there′ (lane-good N xo xo′ ne)) }

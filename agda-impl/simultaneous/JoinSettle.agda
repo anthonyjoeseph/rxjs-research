@@ -1,6 +1,6 @@
 {-# OPTIONS --guardedness #-}
 
--- THE PLAIN SEATING'S ROWS SETTLE ACROSS CUTS (`JoinGenHang.GenHang.Settles`)
+-- THE PLAIN SEATING'S ROWS SETTLE ACROSS CUTS (`JoinGenCut.GenCut.Settles`)
 -- for any joiner at it, given what its runs and cuts owe (`Owes`): the
 -- same lanes run and are cut in two cuts agreeing on the outer and on
 -- every running lane; and a row hung where its elaborated lane is uncut
@@ -57,7 +57,7 @@ open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.LaneOver using (module LaneOver)
 open import simultaneous.LaneBd using (module LaneBd)
 open import simultaneous.JoinGen using (module JoinGen)
-open import simultaneous.JoinGenHang using (module JoinGenHang)
+open import simultaneous.JoinGenCut using (module JoinGenCut)
 open import simultaneous.MergeHeld using (module MergeHeld)
 open import simultaneous.MergeParts using (module MergeParts)
 open import simultaneous.JoinMerge using (module JoinMerge)
@@ -120,26 +120,26 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     BdLM* N q a = BdL* a (q ⊕ [ ix 1 ]) N
 
     CQ : ℕ → Pos → Set
-    CQ = JoinGenHang.GenHang.CQ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J mergeOrd (JoinMerge.Base.hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J) H
+    CQ = JoinGenCut.GenCut.CQ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J
 
     LClear LClear₀ : ℕ → ∀ {N′} → LaneRec N′ → Pos → Set
-    LClear = JoinGenHang.GenHang.LClear n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J mergeOrd (JoinMerge.Base.hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J) H
-    LClear₀ = JoinGenHang.GenHang.LClear₀ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J mergeOrd (JoinMerge.Base.hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J) H
+    LClear = JoinGenCut.GenCut.LClear n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J
+    LClear₀ = JoinGenCut.GenCut.LClear₀ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J
 
     LHeld : ℕ → ∀ {N′} → LaneRec N′ → Pos → Pos → Set
-    LHeld = JoinGenHang.GenHang.LHeld n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J mergeOrd (JoinMerge.Base.hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J) H
+    LHeld = JoinGenCut.GenCut.LHeld n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J
 
     ZRow : ∀ N {q a} → oM N q (out a) → Pos → Ev B → Pos → Set
-    ZRow = JoinGenHang.GenHang.ZRow n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J mergeOrd (JoinMerge.Base.hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J) H
+    ZRow = JoinGenCut.GenCut.ZRow n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J
 
     SeatSame : ∀ {N N′} → LaneRec N → LaneRec N′ → Set
-    SeatSame = JoinGenHang.GenHang.SeatSame n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J mergeOrd (JoinMerge.Base.hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J) H
+    SeatSame = JoinGenCut.GenCut.SeatSame n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J
 
     Live : ∀ N {q a} → oM N q (out a) → Set
-    Live = JoinGenHang.GenHang.Live n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J mergeOrd (JoinMerge.Base.hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J) H
+    Live = JoinGenCut.GenCut.Live n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J
 
     KeptPulled : ∀ N N′ → Pos → A → Pos → Pos → Pos → Set
-    KeptPulled = JoinGenHang.GenHang.KeptPulled n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J mergeOrd (JoinMerge.Base.hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J) H
+    KeptPulled = JoinGenCut.GenCut.KeptPulled n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J
 
     clear-≼ : ∀ {N} z w → z ≼ w → CQ N w → CQ N z
     clear-≼ z w h cl bd = ≼-≺-≺ {z} {w} h (cl bd)
@@ -168,19 +168,40 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     HRow N xo k z = (z ≡ Rel.φ (Out.rel (LaneRec.lane (RC N xo))) N k × (Σ (Ev B) λ e → TR (LaneRec.tab (RC N xo)) k e × Unpinned e) × ¬ RL (RC N xo) k)
                   ⊎ Rel.Put (Out.rel (LaneRec.lane (RC N xo))) N k z
 
+    -- What a plain-seated joiner owes its rows' settling: its lanes'
+    -- running and cuts decided alike in agreeing cuts, a lane's cut read off
+    -- its image's, and its kept pins pulled.
+    RunsAgree* : Set
+    RunsAgree* = ∀ {N N′ z q*} → AgreeTo z (oM* N) (oM* N′)
+        → (∀ {q a} → oM* N q (out a) → Runs* N q → ¬ Off* N q z → AgreeTo z (LM* a (q ⊕ [ ix 1 ]) N) (LM* a (q ⊕ [ ix 1 ]) N′))
+        → q* ≼ z → (Runs* N q* → Runs* N′ q*) × (Runs* N′ q* → Runs* N q*)
+
+    CutsAgree* : Set
+    CutsAgree* = ∀ {N N′ z q*} → AgreeTo z (oM* N) (oM* N′) → q* ≼ z → (Off* N q* z → Off* N′ q* z) × (Off* N′ q* z → Off* N q* z)
+
+    CutsAgree : Set
+    CutsAgree = ∀ {N N′ z q} → AgreeTo z (oM N) (oM N′) → q ≼ z → Off N q z → Off N′ q z
+
+    OffBack : Set
+    OffBack = ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e z} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e → (q ⊕ [ ix 1 ]) ≺ k
+        → HRow N xo k z → ¬ Off* N (val* N q) z → ¬ Off N q k
+
+    Off? : Set
+    Off? = ∀ N q k → Dec (Off N q k)
+
+    KeptPull : Set
+    KeptPull = ∀ {N N′ q a k r l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → (xo′ : oM N′ q (out a))
+        → LM a (q ⊕ [ ix 1 ]) N′ k (pin r) → (q ⊕ [ ix 1 ]) ≺ k → Runs N′ q → ¬ Off N′ q r → T (inside r k) → Off N′ q k
+        → Put′ N′ k l → CQ N l → KeptPulled N N′ q a k r l
+
     record Owes : Set₁ where
       field
-        runs-agree* : ∀ {N N′ z q*} → AgreeTo z (oM* N) (oM* N′)
-                    → (∀ {q a} → oM* N q (out a) → Runs* N q → ¬ Off* N q z → AgreeTo z (LM* a (q ⊕ [ ix 1 ]) N) (LM* a (q ⊕ [ ix 1 ]) N′))
-                    → q* ≼ z → (Runs* N q* → Runs* N′ q*) × (Runs* N′ q* → Runs* N q*)
-        cuts-agree* : ∀ {N N′ z q*} → AgreeTo z (oM* N) (oM* N′) → q* ≼ z → (Off* N q* z → Off* N′ q* z) × (Off* N′ q* z → Off* N q* z)
-        cuts-agree  : ∀ {N N′ z q} → AgreeTo z (oM N) (oM N′) → q ≼ z → Off N q z → Off N′ q z
-        off-back    : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e z} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e → (q ⊕ [ ix 1 ]) ≺ k
-                    → HRow N xo k z → ¬ Off* N (val* N q) z → ¬ Off N q k
-        off?        : ∀ N q k → Dec (Off N q k)
-        kept-pull   : ∀ {N N′ q a k r l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → (xo′ : oM N′ q (out a))
-                    → LM a (q ⊕ [ ix 1 ]) N′ k (pin r) → (q ⊕ [ ix 1 ]) ≺ k → Runs N′ q → ¬ Off N′ q r → T (inside r k) → Off N′ q k
-                    → Put′ N′ k l → CQ N l → KeptPulled N N′ q a k r l
+        runs-agree* : RunsAgree*
+        cuts-agree* : CutsAgree*
+        cuts-agree  : CutsAgree
+        off-back    : OffBack
+        off?        : Off?
+        kept-pull   : KeptPull
 
     -- A shallower cut agrees with a deeper one on the outer up to where it
     -- is clear.
@@ -276,7 +297,7 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     -- shallower cut's hangs, the superseding value is that cut's too; its
     -- first superseding value, fair to the lane, bounds the lane's hangs
     -- on both sides, so the pin's connects lie before them, and the pin
-    -- settles as its lane's (`JoinGenHang.GenHang.lpin-pull`).
+    -- settles as its lane's (`JoinGenCut.GenCut.lpin-pull`).
     module Superseding (run : ∀ N q → Runs N q) (run* : ∀ N q → Runs* N q)
                        (off→ : ∀ {N q k} → Off N q k → Superseded (oM N) q k) (off← : ∀ {N q k} → Superseded (oM N) q k → Off N q k)
                        (off*→ : ∀ {N q k} → Off* N q k → Superseded (oM* N) q k) where
@@ -416,7 +437,7 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
           lh {b} y = ≼-≺-≺ {l′} {l} {b} l′l (cl (bd*→ N (laneH (each-row xo) (run* N (val* N q)) (S₂.bdl* y) (unc r*V))))
 
           pp : TR (LaneRec.tab (RC N xo)) k (pin r) × lPut (RC N xo) k l
-          pp = JoinGenHang.GenHang.lpin-pull n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J mergeOrd (JoinMerge.Base.hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J) H (RC N xo) R′ ⦃ S₂.ok ⦄ ⦃ rc-ok N′ xo′ ⦄
+          pp = JoinGenCut.GenCut.lpin-pull n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J (RC N xo) R′ ⦃ S₂.ok ⦄ ⦃ rc-ok N′ xo′ ⦄
                  (refl , refl , S₂.st≡) (mg-lane-same xo xo′ S₂.st≡) le y′ lp P′ bnd at yr lc₀ lc lh
 
     module Settle (Ow : Owes) where
@@ -546,7 +567,7 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
           nc*′ = left-pin* N′ xo′ rn′ y′ ly ins nr′
                    (λ F lt → RestAt.pin-fair (Out.rest (LaneRec.lane R′)) N′ ⦃ rc-ok N′ xo′ ⦄ F y′ P′ yr lt)
 
-      settles : JoinGenHang.GenHang.Settles n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J mergeOrd (JoinMerge.Base.hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J) H
+      settles : JoinGenCut.GenCut.Settles n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J
       settles = record
         { done*-agree = done*-agree
         ; hand*-agree = λ _ _ → (λ ()) , (λ ())
