@@ -35,10 +35,8 @@ subscribes. Untried; the same relation as the group above, at every
 other operator. Settled by an invariant on `RestAt` (subscriptions under
 a reader's lane are the reader's) or by per-operator proofs.
 
-Members: `val-seat`, `q-seat`, `mg-o-free`, `jr-lane-fair`,
-`jr-row-fair`, `jr-lane-free`, `jg-row-fair`,
-`cc-own-sub-fair`,
-`cc-queued-sub-fair`, `cc-o-free`.
+Members: `val-seat`, `q-seat`, `jr-lane-fair`, `jr-row-fair`, `jr-lane-free`,
+`jg-row-fair`, `cc-own-sub-fair`, `cc-queued-sub-fair`, `cc-o-free`.
 
 #### THE HELD PAIR OVER ITS ROWS
 
@@ -50,7 +48,7 @@ and the joiners' under-lane facts from the boundary that cut the pair.
 Settled by the connect's alignment (`Alike`'s `Lvl`) over a body row's
 home, and the lanes' `after` under the burst's hold.
 
-Members: `cc-o-under`, `cc-l-under`, `cc-l-free`, `mg-o-under`.
+Members: `cc-o-under`, `cc-l-under`, `cc-l-free`.
 
 #### THE FLATMAP'S WATCH
 
@@ -90,7 +88,8 @@ connect's old body. Settled by bodies, or a reader row whose image lies
 over another's, or a put fair to a lane with no linked pair after it.
 
 Members: `rd-img-apart`, `rd-put-img`, `rd-twin`, `rd-put-ahead`,
-`rd-fair-below`, `rd-fair-apart`, `conn-old-below`, `conn-old-apart`.
+`rd-fair-below`, `rd-fair-apart`, `conn-old-seat`, `conn-old-lanes`, `conn-old-put-lanes`, `conn-old-put-roots`, `rd-own-seat`, `rd-lanes`, `rd-put-lanes`, `rd-put-roots`,
+`conn-old-below`, `conn-old-apart`.
 
 #### A TAKE'S PINS PAST ITS FAILURE
 
@@ -120,7 +119,8 @@ image; a late row whose placement does is in that cut, placed there.
 Untried. Settled by bodies, or a deeper row before the elaborated hangs
 whose shallower image or placement moved.
 
-Members: `defer-stable`, `rd-stable`, `cb-stable`, `sr-stable`,
+Members: `mg-pin-pull`, `gn-pin-pull`, `cz-pin-row`,
+`defer-stable`, `rd-stable`, `cb-stable`, `sr-stable`,
 `take-steady`.
 
 #### THE ROOT'S LEAVES
@@ -249,7 +249,7 @@ instant of an earlier inner row (the scan reads the same outer row
 first). The share's pins sit before every reader, so borrowing cannot
 place them: untried. Settled by bodies.
 
-Members: `cz-borrow`, `sr-corr`, `sr-img`.
+Members: `cz-borrow`, `sr-corr`.
 
 #### THE CONNECT'S HOT
 
@@ -334,4 +334,3 @@ rows are functional and flat, and the elaborated tree hangs only where
 its cold does. Settled by bodies, or a listed row `CRow` lacks.
 
 Members: `rows-func`, `rows-flat`, `cold-hang→`, `cold-hang←`.
-
