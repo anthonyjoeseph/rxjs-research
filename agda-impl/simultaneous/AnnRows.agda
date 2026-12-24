@@ -31,8 +31,9 @@ open import Relation.Nullary using (¬_)
 open import Tree using (Obs; mergeᶠ; flatMap; of; map; scan; connect; connected)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; inside; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Den; Unpinned; Rejoin; shown; heard; ended; late; Ended; Work; After; MapT; Proper; _≺_; _≼_;
-  map-out; map-skip; map-pin; map-end; module Values; module Bounded; module Scan; module Connecting)
+open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Den; Unpinned; Rejoin; shown; heard; ended; late;
+  Ended; Work; After; MapT; _≺_; _≼_; map-out; map-skip; map-pin; map-end; module Values;
+  module Bounded; module Scan; module Connecting)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≺-trans; ≺-irrefl; ≺-absurd; ≺-≼-≺; ≼-≺-≺; ≼-or-≻)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Worlds using (module InvAt; ⊑-≼; inside-⊑)

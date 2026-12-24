@@ -26,7 +26,6 @@ open import simultaneous.LaneEndSched using (laneX; readerR)
 open import simultaneous.MergeEach using (out-agree; end-agree)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-≼; InvAt; inside-⊑)
 open import denotation.Laws.Modulus using (≼-trans; ≼-refl; ≺→≼; AgreeTo; upto)
-open import denotation.Laws.Count using (⊑?)
 open import simultaneous.Horizon using (module Cuts)
 open import simultaneous.HorizonTree using (Cut; bd)
 open import simultaneous.HorizonJoin using (module JoinBd)
@@ -35,14 +34,13 @@ open import simultaneous.TreeBounded using (tree-bounded)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableCorr using (OkAt; Rel; nl-ev; Across; off*-mark; Stable; steady-of; across-of; rel-pull; rel-put-pull;
+open import simultaneous.TableCorr using (OkAt; Rel; nl-ev; Across; Stable; PinPull; steady-of; across-of; rel-pull; rel-put-pull;
   Same)
 open import simultaneous.TableKit using (TR; Got; ends) renaming (M to Matches)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; module SubX)
 open import simultaneous.TableEnv using (LinkedOn; Ren; Tab; got-ok; pin-ok; after-ok; pin-after-ok; Aligned; EnvR; maps; lw; lw*;
-  Admits; tab-at; admits-row; SameBd; Out; _⊕ˡ_; RestAt; ⊑-⊕ˡ)
+  Admits; tab-at; admits-row; SameBd; Out; _⊕ˡ_; ⊑-⊕ˡ)
 open import Function using (Equivalence; _⇔_)
-open import simultaneous.MergeCorr using (dec)
 open JoinBd using (outerB; laneB; laneH)
 
 
@@ -53,7 +51,7 @@ open import simultaneous.TableFlat using (module Flat; unpin-pin←)
 open import simultaneous.ShareBd using (module ShareBd)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; each; laneˢ; laneSrc; closer; combined; trackers)
-open import simultaneous.JoinHang using (ord-off; module JoinHang)
+open import simultaneous.JoinHang using (module JoinHang)
 
 module JoinHangBy {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
@@ -361,10 +359,17 @@ module JoinHangBy {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       put-j le (Joining.rpass () _ _) _ _ _
       put-j le (Joining.rhand () _) _ _ _
 
+      postulate
+        -- A PIN OF THE MERGE PLACED ON AN ELABORATED PIN whose connect the
+        -- shallower cut settles is the shallower cut's, placed there: its
+        -- lane's, by the lane's record.
+        mg-pin-pull : PinPull Sp (λ N → TR ((Pd op) N)) (λ N → TR (Q′ N)) Put′ (jbd* op)
+
       stable : Stable Sp (λ N → TR ((Pd op) N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ (jbd op) (jbd* op)
       stable = record
         { pull     = λ le x un nl cl* → pull-j le (j→ x) un nl cl*
-        ; put-pull = λ le x pl cl* → put-j le (j→ x) x pl cl* }
+        ; put-pull = λ le x pl cl* → put-j le (j→ x) x pl cl*
+        ; pin-pull = mg-pin-pull }
 
       mg-across : Across Sp (λ N → TR ((Pd op) N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ (jbd op) (jbd* op)
       mg-across = across-of mg-bcorr stable

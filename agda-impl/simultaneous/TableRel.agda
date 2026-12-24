@@ -63,6 +63,7 @@ open import simultaneous.TableFlat using (if-≡)
 open import simultaneous.TableHot using (annZs; module ConnEnv; conn-hot-coh)
 open import simultaneous.ConnTable using (module Conn; rel-same-trans; lk-tail)
 open import simultaneous.ConnFair using (module ConnFair)
+open import simultaneous.ConnRecord using (module ConnRec)
 open import simultaneous.ConnOrder using (module ConnOrd)
 open import simultaneous.InstEmit using (instEmit; value; begin)
 
@@ -153,7 +154,7 @@ module ConnRel {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
 
 conn-rel : ∀ {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) → Full n s → Full n b → Full n (connect s b)
 conn-rel {Γ} {A} n s b Fs Fb ρ uρ {Δ} ρι ρ* uρ* env p p* a a* {Sp} al lk =
-  out (Conn.ConnTab.ct-rel n s b ρ uρ ρι ρ* uρ* env p p* a a* Rs Ob al lk) (ConnOrd.conn-order n s b ρ uρ ρι ρ* uρ* env p p* a a* Rs Ob al lk) (cbd-map (Out.bd-pin Rs) (subst (λ (β : BdEnv (A ∷ Γ)) → SameBd (Rel.Bd (Out.rel Ob)) (bdP n b CE.ρ′ CE.uρ′ β (p ⊕ [ ix 0 ]))) CE.D′-bd (Out.bd-pin Ob)))
+  out (ConnRec.ct-rel n s b ρ uρ ρι ρ* uρ* env p p* a a* Rs Ob al lk) (ConnOrd.conn-order n s b ρ uρ ρι ρ* uρ* env p p* a a* Rs Ob al lk) (cbd-map (Out.bd-pin Rs) (subst (λ (β : BdEnv (A ∷ Γ)) → SameBd (Rel.Bd (Out.rel Ob)) (bdP n b CE.ρ′ CE.uρ′ β (p ⊕ [ ix 0 ]))) CE.D′-bd (Out.bd-pin Ob)))
       (cbd-map same-bd (subst (λ (β : BdEnv (AIE A ∷ Δ)) → SameBd (Rel.Bd* (Out.rel Ob)) (bd n (elab (ext ρι) b) CE.ρ*′ CE.uρ*′ β (p* ⊕ [ ix 0 ]))) CE.D*′-bd (Out.bd-pin* Ob)))
   where open ConnRel n s b Fs Fb ρ uρ ρι ρ* uρ* env p p* a a* {Sp} al lk
 

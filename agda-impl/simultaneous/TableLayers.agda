@@ -571,10 +571,19 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     postulate
       cz-only     : ∀ N ⦃ _ : OkAt Sp N ⦄ {b g} → cz-bd* N b g → Σ Tag λ g₀ → Rel.Bd* R N b g₀ × (g ≡ g₀ ⊎ g ≡ free)
 
+      -- a pin placed on an elaborated pin is placed on the combined run's,
+      -- no mark the closer adds
+      cz-pin-row  : ∀ N ⦃ _ : OkAt Sp N ⦄ {k r l r*} → TR (P′ N) k (pin r) → Put′ N k l → TR (Q′ N) l (pin r*) → L* N l (pin r*)
+
     -- Every hang of the combined run is the closer's, partnered as it is:
     -- what lies before the closer's lies before the combined run's.
     cz-clear : ∀ {N l} ⦃ _ : OkAt Sp N ⦄ → Cuts.Clear (λ N → TR (Q′ N)) cz-bd* N l → Cuts.Clear (λ N → TR (listC (3 + N) n (inner op) (ρ*c N) c₂)) (Rel.Bd* R) N l
     cz-clear {N} {l} cl {b} {g} bd* = cl {b} {g} (cz-keeps N {_} {b} {_} {g} (proj₁ (proj₂ (proj₂ fr))) bd* (proj₁ (proj₂ (proj₂ (proj₂ fr)))))
+      where fr = Inter.BCorr.from (Rel.bcorr R N) bd*
+
+    -- The held ones likewise, each held as it was.
+    cz-held-clear : ∀ {N q l} ⦃ _ : OkAt Sp N ⦄ → Cuts.HeldClear (λ N → TR (Q′ N)) cz-bd* N q l → Cuts.HeldClear (λ N → TR (listC (3 + N) n (inner op) (ρ*c N) c₂)) (Rel.Bd* R) N q l
+    cz-held-clear {N} {q} {l} hc {b} bd* = hc {b} (cz-keeps N {_} {b} {_} {held q} (proj₁ (proj₂ (proj₂ fr))) bd* (proj₁ (proj₂ (proj₂ (proj₂ fr)))))
       where fr = Inter.BCorr.from (Rel.bcorr R N) bd*
 
     cz-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (Rel.Bd R N) (cz-bd* N)
@@ -610,7 +619,8 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         ; put-clear = λ {N} {N′} {k} {e} {l} le x pl cl* → Across.put-clear (Rel.across R) {N} {N′} {k} {e} {l} le x pl (cz-clear {N} {l} cl*) }
       ; steady = record
         { img = λ {N} {N′} {k} le x x′ un nl cl* → Steady.img (Rel.steady R) le x x′ un nl (cz-clear {N} {φ′ N′ k} cl*)
-        ; put = λ {N} {N′} {k} {e} {e′} {l} le x x′ pl cl* → Steady.put (Rel.steady R) le x x′ pl (cz-clear {N} {l} cl*) } }
+        ; put = λ {N} {N′} {k} {e} {e′} {l} le x x′ pl cl* → Steady.put (Rel.steady R) le x x′ pl (cz-clear {N} {l} cl*)
+        ; pin-pull = λ {N} {N′} {k} {r} {l} {r*} le x pl y cl* hc* → Steady.pin-pull (Rel.steady R) le x pl (cz-pin-row N′ x pl y) (cz-clear {N} {r*} cl*) (cz-held-clear {N} {r*} {l} hc*) } }
 
   opaque
     unfolding core-rel

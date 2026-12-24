@@ -26,7 +26,7 @@ open import denotation.Position using (Pos; root; _≟ᵖ_; _≟ⁱ_; inside; ix
 open import denotation.Events using (Timeline; fresh; <ᵖ-part)
 open import denotation.EmissionSet using (Ev; out; skip; pin; Unpinned; _≺_; _≼_)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-absurd; ≺→≼; ≺-≼-≺; ≼-trans; ≺-ext; ticks)
-open import denotation.Laws.Worlds using (⊕-assoc; _⊑_)
+open import denotation.Laws.Worlds using (⊕-assoc)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows; short; bind; _⊣_)
 open import simultaneous.InstEmit using (valuesOf)

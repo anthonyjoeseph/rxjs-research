@@ -15,23 +15,23 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All; _∷_)
 import Data.List.Relation.Unary.All as All
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Bool using (true; false; T; not)
+open import Data.Bool using (true; false; T)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong; subst; subst₂; sym)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; subst; subst₂; sym)
 open import Relation.Nullary using (¬_)
 open import Data.Unit using (⊤; tt)
 
 open import Tree using (Obs; connect)
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; _⊕_)
-open import Function using (Equivalence; mk⇔; _⇔_)
+open import Function using (mk⇔; _⇔_)
 open import simultaneous.Readings using (instantOf)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin; Unpinned; _≺_; module Connecting)
-open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-trans; ≺-irrefl; ≺-absurd)
-open import denotation.Laws.Worlds using (module InvAt; Hots; _⊑_; ⊑-refl; ⊑-snoc; ⊑-snoc⁺; ⊑-≼)
+open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-trans)
+open import denotation.Laws.Worlds using (module InvAt; Hots; _⊑_; ⊑-refl; ⊑-≼)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
 open import simultaneous.SObs using (lone; ext; module Elaborate)
@@ -43,18 +43,19 @@ open import Data.List.Relation.Unary.All using (lookup)
 open import simultaneous.TableKit using (Rows; TR)
 open import simultaneous.HorizonCorr using (module Inter; module SubX; Own; OwnPut)
 open import simultaneous.HorizonConn using (Mark)
-open import denotation.Up using (up; up-⊕)
+open import denotation.Up using (up-⊕)
 open import simultaneous.TableEnv
-  using (Tab*; twin-ext; Ren; ψ; π; Linked; Lvl; Placed; shownᵇ; Alike; alike; cut; cut-put; before-lane;
-  lane-of; lane-of-ext; row-free; linked-l; linked-r; linked-r*; Aligned; AlignedAt; LinkedOn;
-  Rest; RestAt; Out; EnvR; maps; lw; lw*; Admits; EnvCut; BdFair; Fair; Parts; PutPast; Order;
-  Ahead; Twin; relMap; _⊕ˡ_; ⊕ˡ-++; ⊑-⊕ˡ; Maps; apart-ext; fair; fair-wk; fair-ord; fair-flip;
-  LaneAt; LaneFair; LaneFree; ord-down; late; other; Below; b-at; b-via; below-trans;
-  world-lane′; tab-at; den; seat-at; seat-of)
+  using (Tab*; twin-ext; Ren; ψ; π; Linked; Lvl; Placed; shownᵇ; Alike; alike; cut; cut-put;
+  before-lane; lane-of; lane-of-ext; row-free; linked-l; linked-r; linked-r*; Aligned;
+  AlignedAt; LinkedOn; Rest; RestAt; Out; EnvR; maps; lw; lw*; Admits; EnvCut; BdFair; Fair;
+  Parts; PutPast; Order; Ahead; Twin; relMap; _⊕ˡ_; ⊕ˡ-++; ⊑-⊕ˡ; apart-ext; fair; fair-wk;
+  fair-ord; fair-flip; LaneAt; LaneFair; LaneFree; ord-down; late; Below; b-at; b-via;
+  below-trans; world-lane′; tab-at; den; seat-at; seat-of)
 open import simultaneous.CutAlike using (pl-dn; lvl-placed; env-cut; al-twin)
 open import simultaneous.TableHot using (annZs; module ConnEnv)
 open import simultaneous.JoinRest using (lvl-sub*; lvl-dn*; pl-sub*; down)
-open import simultaneous.ConnTable using (module Conn; if-t; if-t→; if-t←; if-f→; if-f←)
+open import simultaneous.ConnTable using (module Conn; if-t; if-t→; if-t←; if-f←)
+open import simultaneous.ConnRecord using (module ConnRec)
 open import simultaneous.ConnFair using (module ConnFair; lane-or-over)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate)
@@ -76,6 +77,7 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
   open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
   open Conn n s b ρ uρ ρι ρ* uρ* env p p* a a* using (P; Q; isBody; module ConnTab)
   open ConnTab Rs Ob al lk
+  open ConnRec n s b ρ uρ ρι ρ* uρ* env p p* a a* Rs Ob al lk using (ct-rel; ct-owes; ct-body-pins; ct-body-src-put; ct-body-src-put←)
 
   -- The children's order facts.
   RB = Out.rest Ob
@@ -586,7 +588,7 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
 
   -- Typed by the table's own name, not the opened copy: the copy's head
   -- differs, so a caller would compare the two records field by field.
-  conn-order : Rest (maps env) ρ (Conn.ConnTab.ct-rel n s b ρ uρ ρι ρ* uρ* env p p* a a* Rs Ob al lk)
+  conn-order : Rest (maps env) ρ (ConnRec.ct-rel n s b ρ uρ ρι ρ* uρ* env p p* a a* Rs Ob al lk)
   conn-order = record
     { linked = c-linked ; cuts = c-cuts ; seen = c-seen ; bcorr-env = c-bcorr-env
     ; apart = c-apart ; put-apart = c-put-apart ; put-past = c-put-past ; twin = c-twin

@@ -39,7 +39,7 @@ open import denotation.Position using (Pos; Label; root; _≟ᵖ_; inside; ix; s
 open import denotation.Events using (Timeline; fresh; <ᵖ-part)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import Data.Bool.Properties using (T-≡)
-open import denotation.EmissionSet using (Ev; out; skip; end; Unpinned; pin; _≺_; _≼_; Rejoin; shown; heard; enter)
+open import denotation.EmissionSet using (Ev; out; skip; end; Unpinned; pin; _≺_; _≼_; Rejoin; enter)
 open import denotation.Laws.Cut using (capprox)
 open import denotation.Laws.Modulus using (≺→≼; ≺-ext; ≺-≼-≺; ≼-≺-≺; ≺-trans; ≺-irrefl; ≼-refl; ≺-absurd; ≼-or-≻; ≼-split)
 open import denotation.Laws.Count using (child)

@@ -39,15 +39,15 @@ import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf; anyᵇ)
 open import simultaneous.SObs using (lone; ext; module Elaborate)
 open import simultaneous.Listing using (UncutEnv; listC; connected-wk; read-wk)
-open import simultaneous.TableCorr using (Rel; module Rel; OkAt; off*; off*-mark; Stable; across-of; steady-of; Same; same; φ≡; nl→; put→; Corr; keys; in-keys)
+open import simultaneous.TableCorr using (Rel; module Rel; OkAt; off*; off*-mark; Same; same; φ≡; nl→; put→; Corr; keys; in-keys)
 open import simultaneous.TableKit using (Rows; TR; Got; ends; M)
 open import simultaneous.Horizon using (Tag; held; hold; module Cuts; module ConnB; bounded-≃)
 open import simultaneous.TreeBounded using (tree-bounded; tree-placed; tree-ends; src-out; src-held; conn-gap-sb; conn-gap-bs; conn-apart)
 open import simultaneous.CutParts using (conn-tr→; conn-tr←)
 open import simultaneous.HorizonTree using (bd)
-open import simultaneous.HorizonConn using (Mark; ConnParts; module ConnParts; PairOwes; module PairOwes; module ConnPair)
+open import simultaneous.HorizonConn using (Mark; ConnParts; module ConnParts; module ConnPair)
 open import simultaneous.ConnPairX using (module ConnPairX)
-open import simultaneous.HorizonCorr using (module Inter; module Sub; Own; OwnPut; Btw; PB; PA)
+open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB; PA)
 open import denotation.Up using (up; up-⊕)
 open import simultaneous.TableEnv
   using (Ren; ψ; π; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; Linked; Lvl; shownᵇ;
@@ -373,9 +373,6 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     bk′ : ℕ → Pos → List Pos
     bk′ N l = Rel.bk Rb N l ++ L.map (λ k → k ⊕ [ ix 0 ]) (Rel.bk (Out.rel Rs) N (up (up l)) ++ Rel.bk (Out.rel Rs) N (up (up (up (up l)))))
 
-    postulate
-      ct-corr        : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr p p* (φ′ N) (Put′ N) (Late′ N) (TR (P N)) (TR (Q N))
-
     -- THE CONNECT'S HANGS: the body's boundaries, the source's subscribe
     -- burst, and the source's own kept past the body's (`ConnB`); each
     -- partnered with its image's (`ConnPair`).  Each table is a connect
@@ -661,14 +658,6 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     ct-put-split (Connecting.echo x _ _ _) pu   = inj₂ (echo-put x pu)
     ct-put-split (Connecting.kept x _ _ _) pu   = inj₂ (echo-put x pu)
 
-    postulate
-      ct-body-src : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → Mark (Rel.Bd RS N) z → Mark (ct-ann-bd* N) z* → CP.IS.Between N z z*
-                  → Btw (Own (βc N) (Rel.Late Rb N)) (Rel.φ Rb N) z z*
-      ct-body-src-put : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → Mark (Rel.Bd RS N) z → Mark (ct-ann-bd* N) z* → CP.IS.PutBefore N z z*
-                      → PB (OwnPut (βc N) (Rel.Put Rb N)) z z*
-      ct-body-src-put← : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → Mark (Rel.Bd RS N) z → Mark (ct-ann-bd* N) z* → CP.IS.PutAfter N z z*
-                       → PA (OwnPut (βc N) (Rel.Put Rb N)) z z*
-
     -- THE BODY'S PAIR CUTS ITS SOURCE ALIKE: the source is the first hot
     -- of the body's scope, so the body's partners cut it alike
     -- (`RestAt.bcorr-env`).  Its rows are the source's table's, its images
@@ -698,14 +687,6 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
         bx-bd  : BdFair (Ψ′ Rs) ρ′ N (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ]) (βc N) (Rel.φ Rb N) (Rel.Late Rb N) z z*
         bx-pb  : PB (PinPut N) z z*
         bx-pa  : PA (PinPut N) z z*
-
-    postulate
-      -- THE BODY'S PARTNERS CUT THE SOURCE'S PINS ALIKE, as they cut its
-      -- hot.  The hot drops the pins past the source's end
-      -- (`simultaneous.HotRows`), so the body's own record
-      -- (`RestAt.bcorr-env`) says nothing of them; a connect still keeps
-      -- them, placed where the source puts them.
-      ct-body-pins : ∀ N ⦃ _ : OkAt Sp N ⦄ → CP.IB.BCorrX N (BodyX N)
 
     src-cut : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → EnvCut (Ψ′ Rs) ρ′ N z z* → PB (PinPut N) z z* → PA (PinPut N) z z* → CP.SrcCut N z z*
     src-cut {N} {z} {z*} ((bs , pbs , pas) , _) pbp pap = btw , pb , pa
@@ -769,10 +750,14 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
 
     -- AN ELABORATED SOURCE BOUNDARY IS ANNOTATED: in the burst, held by
     -- the annotation; past it, kept with its tag.
+    ct-ann-of : ∀ {N b* g₀} ⦃ _ : OkAt Sp N ⦄ → Rel.Bd* RS N b* g₀
+              → Σ Tag λ g* → ct-ann-bd* N b* g* × (T (not (inside (p* ⊕ [ ix 1 ]) b*)) → g* ≡ g₀)
+    ct-ann-of {N} bd* = annotate-to n (elab ρι s) ρ* uρ* (dbd (lw* env)) (p* ⊕ [ ix 1 ]) (SameBd.to (Out.bd-pin* Rs) bd*)
+      λ nin → ct-ann-keep bd* nin (λ {e} → ct-src-ends N {e = e} bd*)
+
     ct-ann-to : ∀ {N b g b* g₀} ⦃ _ : OkAt Sp N ⦄ → Rel.Bd RS N b g → CX.Kept N b g → Rel.Bd* RS N b* g₀ → SR.Between N b b*
               → Σ Tag λ g* → ct-ann-bd* N b* g* × (T (not (inside (p* ⊕ [ ix 1 ]) b*)) → g* ≡ g₀)
-    ct-ann-to {N} _ _ bd* _ = annotate-to n (elab ρι s) ρ* uρ* (dbd (lw* env)) (p* ⊕ [ ix 1 ]) (SameBd.to (Out.bd-pin* Rs) bd*)
-      λ nin → ct-ann-keep bd* nin (λ {e} → ct-src-ends N {e = e} bd*)
+    ct-ann-to _ _ bd* _ = ct-ann-of bd*
 
     ct-ann-tag : ∀ {N b* g*} (x : ct-ann-bd* N b* g*) → T (not (inside (p* ⊕ [ ix 1 ]) b*)) → g* ≡ proj₁ (ann-src x)
     ct-ann-tag x = annotate-tag n (elab ρι s) ρ* uρ* (dbd (lw* env)) (p* ⊕ [ ix 1 ]) x
@@ -980,9 +965,6 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     body-cut : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → BodyX N z z* → CP.SrcCut N z z*
     body-cut {N} {z} {z*} (mkBodyX ec _ pbp pap) = src-cut {N} {z} {z*} ec pbp pap
 
-    ct-body-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → CP.IB.BCorrX N (CP.SrcCut N)
-    ct-body-bcorr N = Inter.weakenX _ _ _ _ _ (λ {z} {z*} → body-cut {N} {z} {z*}) (ct-body-pins N)
-
     ct-bd ct-bd* : ℕ → Pos → Tag → Set
     ct-bd  = CB.CBd
     ct-bd* = CB*.CBd
@@ -992,41 +974,6 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
 
     ct-bounded* : Cuts.Bounded (λ N → TR (Q N)) ct-bd*
     ct-bounded* = bounded-≃ (λ {N} {y} {e} → ct-conn*← {N} {y} {e}) (λ {N} {y} {e} → ct-conn*→ {N} {y} {e}) CB*.bounded
-
-    postulate
-      -- THE CONNECT'S HANGS ACROSS CUTS: its body's and its source's, as
-      -- at one cut.
-      ct-stable : Stable Sp (λ N → TR (P N)) (λ N → TR (Q N)) φ′ Put′ Late′ ct-bd ct-bd*
-
-    -- What the parts owe the pair, at a cut.
-    ct-owes : ∀ N ⦃ _ : OkAt Sp N ⦄ → PairOwes (conn-parts N)
-    PairOwes.φc-body    (ct-owes N) {k} {e} = ct-φc-body {N} {k} {e}
-    PairOwes.φc-echo    (ct-owes N) {k} {e} = ct-φc-echo {N} {k} {e}
-    PairOwes.φc-env     (ct-owes N) = λ ()
-    PairOwes.late-body  (ct-owes N) {k} {e} = ct-late-body {N} {k} {e}
-    PairOwes.late-echo  (ct-owes N) {k} {e} = ct-late-echo {N} {k} {e}
-    PairOwes.put-split  (ct-owes N) {k} {e} {l} = ct-put-split {N} {k} {e} {l}
-    PairOwes.img-off    (ct-owes N) {k} {z*} = ct-img-off {N} {k} {z*}
-    PairOwes.img-after  (ct-owes N) {k} = ct-img-after {N} {k}
-    PairOwes.put-off    (ct-owes N) {k} {e} {l} {z*} = ct-put-off {N} {k} {e} {l} {z*}
-    PairOwes.body-src   (ct-owes N) {z} {z*} = ct-body-src {N} {z} {z*}
-    PairOwes.end→       (ct-owes N) {c} = ct-end→ {N} {c}
-    PairOwes.end←       (ct-owes N) {c*} = ct-end← {N} {c*}
-    PairOwes.rows-after (ct-owes N) {k} {e} = ct-rows-after {N} {k} {e}
-    PairOwes.env-p      (ct-owes N) = λ ()
-
-    ct-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P N)) (Late′ N)) (φ′ N) (OwnPut (TR (P N)) (Put′ N)) (ct-bd N) (ct-bd* N)
-    ct-bcorr N = Sub.restrict
-      (λ { (e , x , un , nl) → inj₁ (e , ct-conn→ x , un , nl) })
-      (λ { ((e , x) , pl) → inj₁ ((e , ct-conn→ x) , pl) })
-      (CP.IC.forget N (CX.PairX.conn-corrX N (SrcX N) (ct-src-bcorr N) (CP.SrcCut N) (ct-body-bcorr N) (λ _ _ → ⊤) (λ x → x) (λ _ → tt) (λ _ _ _ _ → tt) tt (ct-owes N)
-        (λ {b} {g} {y} {e} → ct-gap-src {N} {b} {g} {y} {e})
-        (λ {b} {g} {y} {e} → ct-gap-src* {N} {b} {g} {y} {e})
-        (λ {b} {q} {y} {e} → ct-held-src {N} {b} {q} {y} {e})
-        (λ {b} {q} {y} {e} → ct-held-src* {N} {b} {q} {y} {e})
-        (λ {b} {q} {y} {e} → ct-held-body {N} {b} {q} {y} {e})
-        (λ {z} {z*} → ct-body-src-put {N} {z} {z*})
-        (λ {z} {z*} → ct-body-src-put← {N} {z} {z*})))
 
     -- One event at a position, none under another: each table is listed
     -- off its lawful emission set.
@@ -1062,14 +1009,6 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
 
     ct-pin-after* : ∀ {N l r} → TR (Q N) l (pin r) → p* ≼ r
     ct-pin-after* {N} = pin-after-ok (3 + N) n (elab ρι (connect s b)) {ρ* N} p*
-
-    ct-rel : Rel Sp P Q p p*
-    ct-rel = record
-      { φ = φ′ ; Put = Put′ ; Late = Late′ ; corr = ct-corr ; bk = bk′ ; in-bk = ct-in-bk ; pb-few = ct-pb-few
-      ; func = ct-func ; func* = ct-func* ; flat = ct-flat ; flat* = ct-flat*
-      ; pin-in = ct-pin-in ; pin-in* = ct-pin-in* ; got = ct-got ; got* = ct-got*
-      ; after = ct-after ; after* = ct-after* ; after-φ = ct-after-φ ; pin-after* = ct-pin-after*
-      ; Bd = ct-bd ; Bd* = ct-bd* ; bounded = ct-bounded ; bounded* = ct-bounded* ; bcorr = ct-bcorr ; across = across-of ct-bcorr ct-stable ; steady = steady-of ct-stable }
 
   -- The body's subscriptions cut every hot alike: the source's by
   -- `conn-cut`, the rest as the connect's did.

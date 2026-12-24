@@ -39,7 +39,7 @@ open import simultaneous.HorizonTree using (Cut)
 open import simultaneous.HorizonJoin using (module JoinBd)
 import quickcheck.Tabled as Tb
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableCorr using (OkAt; Rel; nl-ev; Stable; rel-pull; rel-put-pull; Same)
+open import simultaneous.TableCorr using (OkAt; Rel; nl-ev; Stable; PinPull; rel-pull; rel-put-pull; Same)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TableEnv using (Ren; Aligned; EnvR; maps; lw; lw*; Admits; SameBd; Out; _⊕ˡ_; ⊑-⊕ˡ; LinkedOn; Tab)
 open import simultaneous.MergeCorr using (module MergeCorr)
@@ -435,7 +435,14 @@ module JoinGenHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       put-j le (Joining.rpass () _ _) _ _ _
       put-j le (Joining.rhand () _) _ _ _
 
+      postulate
+        -- A PIN OF THE JOINER PLACED ON AN ELABORATED PIN whose connect the
+        -- shallower cut settles is the shallower cut's, placed there: its
+        -- lane's, by the lane's record.
+        gn-pin-pull : PinPull Sp (λ N → TR (Pd op N)) (λ N → TR (Q′ N)) Put′ (jbd* op)
+
       stable : Stable Sp (λ N → TR (Pd op N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ (jbd op) (jbd* op)
       stable = record
         { pull     = λ le x un nl cl* → pull-j le (j→ x) un nl cl*
-        ; put-pull = λ le x pl cl* → put-j le (j→ x) x pl cl* }
+        ; put-pull = λ le x pl cl* → put-j le (j→ x) x pl cl*
+        ; pin-pull = gn-pin-pull }

@@ -177,6 +177,16 @@ record Across {A : Set} (Sp : ℕ → Set) (P : ℕ → EmissionSet A) (Q : ℕ 
                → Cuts.Clear Q Bd* N (φ N′ k) → Cuts.Clear P Bd N k
     put-clear  : ∀ {N N′ k e l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → P N′ k e → Put N′ k l → Cuts.Clear Q Bd* N l → Cuts.Clear P Bd N k
 
+-- A PIN SETTLES WITH ITS CONNECT: a deeper cut's pin whose elaborated pin's
+-- connect lies before a shallower cut's elaborated hangs, and the pin
+-- before those the connect holds, is a pin of the shallower cut, placed
+-- there too.  No other hang bears on it: a connect past its body's end
+-- keeps a pin whatever its source hangs on since.
+PinPull : ∀ {A : Set} (Sp : ℕ → Set) (P : ℕ → EmissionSet A) (Q : ℕ → EmissionSet (IE A)) (Put : ℕ → Pos → Pos → Set) (Bd* : ℕ → Pos → Tag → Set) → Set
+PinPull Sp P Q Put Bd* =
+  ∀ {N N′ k r l r*} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → P N′ k (pin r) → Put N′ k l → Q N′ l (pin r*)
+  → Cuts.Clear Q Bd* N r* → Cuts.HeldClear Q Bd* N r* l → P N k (pin r) × Put N k l
+
 -- A ROW IS CUT-INDEPENDENT BEFORE THE ELABORATED HANGS: a deeper cut's own
 -- row whose image lies before a shallower cut's elaborated hangs is a row
 -- of the shallower cut, as own and on the same image (`pull`); a late
@@ -192,12 +202,15 @@ record Stable {A : Set} (Sp : ℕ → Set) (P : ℕ → EmissionSet A) (Q : ℕ 
              → Cuts.Clear Q Bd* N (φ N′ k) → P N k e × ¬ Late N k × φ N k ≡ φ N′ k
     put-pull : ∀ {N N′ k e l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → P N′ k e → Put N′ k l → Cuts.Clear Q Bd* N l → Σ (Ev A) (P N k) × Put N k l
 
+    pin-pull : PinPull Sp P Q Put Bd*
+
 -- Stable at some cuts, stable at fewer.
 stable-sub : ∀ {A : Set} {Sp Sp′ : ℕ → Set} {P : ℕ → EmissionSet A} {Q : ℕ → EmissionSet (IE A)} {φ Put Late Bd Bd*}
            → (∀ N ⦃ _ : OkAt Sp′ N ⦄ → OkAt Sp N) → Stable Sp P Q φ Put Late Bd Bd* → Stable Sp′ P Q φ Put Late Bd Bd*
 stable-sub f S = record
   { pull     = λ {N} {N′} {k} {e} ⦃ _ ⦄ ⦃ _ ⦄ → Stable.pull S {N} {N′} {k} {e} ⦃ f N ⦄ ⦃ f N′ ⦄
-  ; put-pull = λ {N} {N′} {k} {e} {l} ⦃ _ ⦄ ⦃ _ ⦄ → Stable.put-pull S {N} {N′} {k} {e} {l} ⦃ f N ⦄ ⦃ f N′ ⦄ }
+  ; put-pull = λ {N} {N′} {k} {e} {l} ⦃ _ ⦄ ⦃ _ ⦄ → Stable.put-pull S {N} {N′} {k} {e} {l} ⦃ f N ⦄ ⦃ f N′ ⦄
+  ; pin-pull = λ {N} {N′} {k} {r} {l} {r*} ⦃ _ ⦄ ⦃ _ ⦄ → Stable.pin-pull S {N} {N′} {k} {r} {l} {r*} ⦃ f N ⦄ ⦃ f N′ ⦄ }
 
 -- A ROW OF TWO CUTS IS IMAGED ALIKE BEFORE THE ELABORATED HANGS: not late
 -- at the deeper cut, its image there before the shallower cut's
@@ -210,13 +223,15 @@ record Steady {A : Set} (Sp : ℕ → Set) (P : ℕ → EmissionSet A) (Q : ℕ 
     img : ∀ {N N′ k e e′} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → P N k e → P N′ k e′ → Unpinned e′ → ¬ Late N′ k
         → Cuts.Clear Q Bd* N (φ N′ k) → ¬ Late N k × φ N k ≡ φ N′ k
     put : ∀ {N N′ k e e′ l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → P N k e → P N′ k e′ → Put N′ k l → Cuts.Clear Q Bd* N l → Put N k l
+    pin-pull : PinPull Sp P Q Put Bd*
 
 steady-of : ∀ {A Sp} {P : ℕ → EmissionSet A} {Q : ℕ → EmissionSet (IE A)} {φ : ℕ → Pos → Pos}
             {Put : ℕ → Pos → Pos → Set} {Late : ℕ → Pos → Set} {Bd Bd* : ℕ → Pos → Tag → Set}
           → Stable Sp P Q φ Put Late Bd Bd* → Steady Sp P Q φ Put Late Bd*
 steady-of S = record
   { img = λ le _ x′ un nl cl* → proj₂ (Stable.pull S le x′ un nl cl*)
-  ; put = λ le _ x′ pl cl* → proj₂ (Stable.put-pull S le x′ pl cl*) }
+  ; put = λ le _ x′ pl cl* → proj₂ (Stable.put-pull S le x′ pl cl*)
+  ; pin-pull = Stable.pin-pull S }
 
 -- The hangs across cuts, from one cut's correspondence and stability.
 across-of : ∀ {A Sp} {P : ℕ → EmissionSet A} {Q : ℕ → EmissionSet (IE A)} {φ : ℕ → Pos → Pos}
