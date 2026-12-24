@@ -25,7 +25,7 @@ open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-trans; ≺-
 open import denotation.Laws.Worlds using (_⊑_; ⊑-snoc; ⊑-snoc⁺; ⊑-≼)
 open import denotation.Position using (_⊕_)
 import quickcheck.Tabled as Tb
-open import simultaneous.TablePos using (Lvl; Placed; Alike; Twin; π; cut; cut-put; other)
+open import simultaneous.TablePos using (Lvl; Placed; Alike; Twin; cut; cut-put; other)
 open import simultaneous.TableDen using (AlignedAt; Maps)
 open import simultaneous.TableEnv using (EnvCut)
 open import simultaneous.TableKit using (Rows)
@@ -79,12 +79,5 @@ env-cut {X ∷ Γ} Ψ ρ N {z} {z*} al =
   where
     hd : ∀ {h e} → Rows (All.head (ρ N)) h e → Rows (lookup (ρ N) (here refl)) h e
     hd {h} {e} = subst (λ L → Rows L h e) (lk-hd (ρ N))
-
--- A scope cut alike places each hot's rows alike.
-env-cut-put : ∀ {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) N {z z*} → EnvCut Ψ ρ N z z* → ∀ {X} (i : X ∈ Γ) {h e l} → Rows (lookup (ρ N) i) h e
-            → π (Ψ i N) h l → l ≺ z* → h ≺ z
-env-cut-put Ψ ρ N ((_ , _ , pa) , _) (here refl) {h} {e} r pt = pa ((e , subst (λ L → Rows L h e) (sym (lk-hd (ρ N))) r) , pt)
-env-cut-put Ψ ρ N (_ , ec) (there i) {h} {e} r =
-  env-cut-put (λ i → Ψ (there i)) (λ N′ → All.tail (ρ N′)) N ec i (subst (λ L → Rows L h e) (sym (lk-tl (ρ N) i)) r)
 
 -- AN ALIGNED PAIR IS TWIN TO EVERY ROW IN SCOPE NOT OVER IT.

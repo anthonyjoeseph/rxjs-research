@@ -34,8 +34,8 @@ open import simultaneous.TableCorr using (Rel; OkAt)
 open import simultaneous.TableDen using (HotsLive; Maps)
 open import simultaneous.TableKit using (Rows; TR)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.TablePos using (Mode; asRow; asPut; asRoot; inst-ˡ; Linked; Order; Twin; _⊕ˡ_; lane-inj; late; linked-l*; linked-r*; ord-down; twin-ext; ψ; π;
-  ⊕ˡ-++; ≺-ˡ)
+open import simultaneous.TablePos using (Mode; asRow; asPut; asRoot; inst-ˡ; Linked; Order; _⊕ˡ_; lane-inj; late; linked-l*;
+  linked-r*; ord-down; twin-ext; ψ; π; ⊕ˡ-++; ≺-ˡ)
 open import simultaneous.HorizonCorr using (Own)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
@@ -106,9 +106,6 @@ module _ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N : ℕ} where
   clears-lead : ∀ {u u*} → Clears Ψ ρ N asRow u u* → Fresh Ψ ρ N u
   clears-lead {u} cl = mkFresh λ i {h} l le →
     proj₁ (proj₂ (proj₂ (clear cl i l (λ v ys e → ≺-irrefl {h} (≺-≼-≺ {h} {u} {h} (subst (h ≺_) (sym e) (≺-ˡ h (sub v) ys)) (⊑-≼ le))) root root))) (⊑-trans le (⊑-snoc⁺ h))
-
-  fair-lead : ∀ {p p* u u*} → Fair Ψ ρ N p p* asRow u u* → Fresh Ψ ρ N u
-  fair-lead (fair _ _ cl _ _ _) = clears-lead cl
 
   fair-root : ∀ {p p* b u u*} → Fair Ψ ρ N p p* b u u* → ∀ {t l r r*} → instantOf u ≡ cascade t r l → instantOf u* ≡ cascade t r* l
             → Fair Ψ ρ N p p* asRoot r r*
@@ -242,11 +239,6 @@ module _ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N : ℕ} where
         let F = seat-at s i {h} {x} {ys} {x*} {ys*} l e e*
         in fair-to c (c F) F
 
-  -- As a row; and as a creator, which may lie over it.
-  seat-view : ∀ {y y* w w*} → Seated Ψ ρ N y y* → Linked y y* → Twin y y* w w*
-            → Sees Ψ ρ N y y* w w* → Fair Ψ ρ N w w* asRow y y*
-  seat-view s lk = seat-as s lk (clears s)
-
   seat-root : ∀ {y y* w w*} → Seated Ψ ρ N y y* → Linked y y* → Order asRoot y y* w w*
             → Sees Ψ ρ N y y* w w* → Fair Ψ ρ N w w* asRoot y y*
   seat-root s lk = seat-as s lk (mkClears λ i l nl x x* → tw-bh (clear (clears s) i l nl x x*))
@@ -308,11 +300,6 @@ ord-meet : ∀ {m u u* z z*} → Order m u u* z z* → Meet m u u* z z*
 ord-meet {asRow}  (o , _ , a , _ , c , _) = o , a , c
 ord-meet {asPut}  (o , c , _)             = o , c
 ord-meet {asRoot} (o , _)                 = o
-
-meet-lt : ∀ m {u u* z z*} → Meet m u u* z z* → u ≺ z ⇔ u* ≺ z*
-meet-lt asRow  = proj₁
-meet-lt asPut  = proj₁
-meet-lt asRoot = λ o → o
 
 -- A BOUNDARY'S PAIR, SEEN AS A CREATOR, which alone may lie over a row: so
 -- it is seen from every subscription under a live row of the stream,

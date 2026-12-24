@@ -19,7 +19,7 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (⊤; tt)
-open import Function using (_⇔_; Equivalence; mk⇔)
+open import Function using (_⇔_; Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong; cong₂)
 open import Relation.Nullary using (¬_; Dec; yes; no)
 open import Relation.Nullary.Decidable.Core using (T?; _×-dec_)
@@ -60,12 +60,9 @@ open import simultaneous.LaneEndSched using (laneX)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
 
--- An equivalence of equations, its sides rewritten, or read backwards.
+-- An equivalence of equations, its sides rewritten.
 ⇔-subst : ∀ {X : Set} {a a′ b b′ c c′ d d′ : X} → a ≡ a′ → b ≡ b′ → c ≡ c′ → d ≡ d′ → (a ≡ b ⇔ c ≡ d) → (a′ ≡ b′ ⇔ c′ ≡ d′)
 ⇔-subst refl refl refl refl h = h
-
-flip⇔ : ∀ {X : Set} {a b c d : X} → (a ≡ b ⇔ c ≡ d) → (d ≡ c ⇔ b ≡ a)
-flip⇔ h = mk⇔ (λ e → sym (Equivalence.from h (sym e))) (λ e → sym (Equivalence.to h (sym e)))
 
 skip-out : ∀ {X : Set} {a : X} → _≡_ {A = Ev X} skip (out a) → ⊥
 skip-out ()

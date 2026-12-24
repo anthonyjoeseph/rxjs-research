@@ -104,9 +104,6 @@ ns-ix : ∀ {n} → NoSub (ix n ∷ [])
 ns-ix (here ())
 ns-ix (there ())
 
-ns-[] : NoSub []
-ns-[] ()
-
 -- A list past a label its tail lacks: the label in its head.
 split-off : ∀ {A : Set} (as zs bs : List A) {x ys} → ¬ x ∈ zs → as L.++ zs ≡ bs L.++ (x ∷ ys) → Σ (List A) λ ys′ → as ≡ bs L.++ (x ∷ ys′)
 split-off []       zs []       nx eq = ⊥-elim (nx (subst (_ ∈_) (sym eq) (here refl)))

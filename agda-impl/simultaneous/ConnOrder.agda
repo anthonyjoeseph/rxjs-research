@@ -4,8 +4,7 @@
 -- its partners' pairs.  A boundary of the source's is seen from the
 -- body as from any part of the source's scope; a body's, from the
 -- source's rows' first children; and the connect itself, partnered with
--- the elaborated one, cuts its own rows as its second child would, no
--- row of either under it reaching so far (`ConnLow`).
+-- the elaborated one, cuts its own rows as its second child would.
 module simultaneous.ConnOrder where
 
 open import Data.List using ([]; _∷_; [_]; _++_)
@@ -41,7 +40,6 @@ open import simultaneous.PosDown using (before-lane; lvl-sub*; lvl-dn*; pl-sub*;
 open import simultaneous.CutAlike using (pl-dn; lvl-placed; env-cut)
 open import simultaneous.SibFair using (sib-fair)
 open import simultaneous.OwnSib using (past-behind)
-open import simultaneous.ConnLow using (low-child; low-body)
 open import simultaneous.ConnCx using (ConnCx; module ConnCx)
 open import simultaneous.ConnTable using (module Conn)
 open import simultaneous.ConnRecord using (module ConnRec)

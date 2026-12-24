@@ -64,7 +64,7 @@ module JoinGenJoin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
     open MergeParts.SeatParts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO using (mg-in-bk; mg-after-φ)
     module GP = JoinGen.GenBase.Pairs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO Hd
     module GR = JoinGenRest.GenRest.Ordered n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO Hd H Rs
-    module GF = JoinGenFair.GenFair n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO Hd H Rs
+    module GF = JoinGenFair.GenFair.By n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO Hd H Rs
 
     j-corr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr p c₁ (φ′ N) (Put′ N) (Late′ N) (TR (Pd op N)) (TR (Q′ N))
     j-corr = MergeOrd.SeatOrdBy.Fields.j-corr n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO
@@ -106,7 +106,7 @@ module JoinGenJoin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       ; Bd = jbd op ; Bd* = jbd* op ; bounded = jbounded op ; bounded* = jbounded* op ; bcorr = j-bcorr ; across = across-of (λ N → j-bcorr N) j-stable ; steady = steady-of j-stable }
 
     j-put-past : ∀ N ⦃ _ : OkAt Sp N ⦄ → PutPast rel N
-    j-put-past N x sh nl x′ (pl , _) lt = JoinGenPast.GenPast.j-put-past n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO Hd H Rs N x sh nl x′ pl lt
+    j-put-past N x sh nl x′ (pl , _) lt = JoinGenPast.GenPast.By.j-put-past n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO Hd H Rs N x sh nl x′ pl lt
 
     rest : RestAt (maps env) ρ p p* rel
     rest = record

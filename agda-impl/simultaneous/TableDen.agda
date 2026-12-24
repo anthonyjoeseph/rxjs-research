@@ -182,11 +182,6 @@ reader-lead : ∀ {Γ} {ρ : ℕ → All Tb.Listed Γ} (D : DenOf ρ) {p} → Ad
             → ∀ {M w} → W⁼ (Hots (den D M)) p w → ¬ w ⊑ b
 reader-lead D a i bd {M} v = scope-lead D i bd (λ hh → dnest D i (M , hh)) (each-at (proj₂ a) i) v
 
--- Nor any hot row.
-reader-free : ∀ {Γ} {ρ : ℕ → All Tb.Listed Γ} (D : DenOf ρ) {p} → Admits D p → ∀ {X : Set} (i : X ∈ Γ) {N h e} → Rows (lookup (ρ N) i) h e
-            → ∀ {M w} → W⁼ (Hots (den D M)) p w → ¬ w ⊑ h
-reader-free D a i r {M} v = dfree D i r (transfer⁼ (λ hh → dnest D i (M , hh)) (each-at (proj₂ a) i) v)
-
 admits-at : ∀ {Γ} {ρ : ℕ → All Tb.Listed Γ} (D : DenOf ρ) {p} → Admits D p → ∀ N → Ok (Hots (den D N)) p
 admits-at D a N = ok-mono (λ hh → N , hh) (proj₁ a)
 

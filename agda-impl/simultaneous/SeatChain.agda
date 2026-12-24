@@ -24,7 +24,7 @@ open import Tree using (Obs)
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (_≼_; _≺_; out; end)
-open import denotation.Laws.Worlds using (⊕-injˡ; module InvAt)
+open import denotation.Laws.Worlds using (⊕-injˡ; ⊑-≼; module InvAt)
 open import denotation.Laws.Modulus using (≺-trans; ≺-≼-≺; ≼-≺-≺; ≺-ext; ≼-split; ≼-or-≻)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
@@ -37,7 +37,7 @@ open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev)
 open import simultaneous.TableDen using (Admits; Aligned; tab-at)
 open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out; RestAt)
 open import simultaneous.TableFair using (LinkedOn; lv-of; Parts; Fair; Good; good; there′; back; fair-ext)
-open import simultaneous.TablePos using (asRow; Ren; _⊕ˡ_; inst-ˡ; twin-ext)
+open import simultaneous.TablePos using (asRow; Ren; _⊕ˡ_; inst-ˡ; twin-ext; ⊑-⊕ˡ)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.LaneEndSched using (laneX; laneXt; readerR)
@@ -138,10 +138,6 @@ module SeatChain {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     behind-same N {xo₁ = xo₁} xo₂ refl (mkBehind c y ly h e ls* e*) =
       let (y₂ , ly₂) = same-row N xo₁ xo₂ y ly in
       mkBehind c y₂ ly₂ h e ls* (trans e* (cong (_⊕ˡ (ix 1 ∷ ls*)) (trans (sym (lane-φ xo₁ y ly)) (lane-φ xo₂ y₂ ly₂))))
-
-    under-same : ∀ N {q a q₁ a₁ q₂ a₂} {xo : oM N q (out a)} {xo₁ : oM N q₁ (out a₁)} (xo₂ : oM N q₂ (out a₂)) → q₁ ≡ q₂ → Under N xo xo₁ → Under N xo xo₂
-    under-same N xo₂ eq (under₁ B)   = under₁ (behind-same N xo₂ eq B)
-    under-same N xo₂ eq (under⁺ B U) = under⁺ B (under-same N xo₂ eq U)
 
     -- A lane ends once: past an end, only pins.
     end-one : ∀ N {q a c c′} (xo : oM N q (out a)) → RT N xo c end → RT N xo c′ end → c ≡ c′

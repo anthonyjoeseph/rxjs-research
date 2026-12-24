@@ -4,16 +4,6 @@
 -- to the plain flatMap along `simultaneous.TableFlat`'s shared map, with
 -- its order facts (`flat-order`), by the seated joiner's one assembly
 -- (`JoinGenJoin.GenJoin.joined`).
---
--- A JOINER'S CUTS BACK ARE ITS DENOTATION'S (`mg-back`, `sw-back`).  A
--- table is its cut program's, so two cuts of the plain joiner agree up
--- to a row once their outers do and every lane the joiner reads there
--- does (`denotation.Laws.Join`, one policy over all four joiners).  The
--- policy carries the switch's negative condition: a lane is read only
--- uncut, and past its cut only the pins of its uncut connects.  So the
--- switch owes what the merge owes, its lanes up to their cuts, and a pin
--- leaf besides; what each owes is the elaborated side, the core agreeing
--- up to a row's image putting the outer and the lanes read in agreement.
 module simultaneous.TableJoin where
 
 open import Data.List.Relation.Unary.All using (All)

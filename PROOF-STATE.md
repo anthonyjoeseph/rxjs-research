@@ -26,30 +26,6 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-#### A SUBSCRIPTION'S LANES
-
-Each operator that mints a subscription (a lane, a lane row's
-descendants) owes `fair-to` the lanes it lies under and their readers'
-fairness, and each pair it hands on owes `LaneFree` for the lanes it
-subscribes. Untried; the same relation as the group above, at every
-other operator. Settled by an invariant on `RestAt` (subscriptions under
-a reader's lane are the reader's) or by per-operator proofs.
-
-Members: `val-seat`, `q-seat`, `jr-lane-fair`, `jr-row-fair`, `jr-lane-free`,
-`jg-row-fair`, `cc-own-sub-fair`, `cc-queued-sub-fair`, `cc-o-free`.
-
-#### THE HELD PAIR OVER ITS ROWS
-
-`BdFair`'s first clause now skips shown rows under the pair, and a
-joiner's pair over a lane's subscription owes the lane's rows' images,
-puts and shown subscriptions past it (`LUnder`, `MUnder`). Owed: a body
-row off the connect (a hot's row) imaged off it, at its instant alike;
-and the joiners' under-lane facts from the boundary that cut the pair.
-Settled by the connect's alignment (`Alike`'s `Lvl`) over a body row's
-home, and the lanes' `after` under the burst's hold.
-
-Members: `cc-o-under`, `cc-l-under`, `cc-l-free`.
-
 #### THE FLATMAP'S WATCH
 
 The scan watches each hot in scope until its `nothing`, sent past the
@@ -63,7 +39,7 @@ placement. Untried. Settled by unfolding the scan's tree, or a hang
 between the lanes' flatMap's end and the `nothing`.
 
 Members: `cb-watch-kept`, `cb-watch-live`, `cb-stop-past`, `cb-stop-before`, `cb-only`,
-`cb-place-off*`.
+`cb-place-off*`, `cb-watch-bd`.
 
 #### A HOT'S HANGS ARE ITS IMAGE'S
 
@@ -119,8 +95,7 @@ image; a late row whose placement does is in that cut, placed there.
 Untried. Settled by bodies, or a deeper row before the elaborated hangs
 whose shallower image or placement moved.
 
-Members: `mg-pin-pull`, `gn-pin-pull`, `cz-pin-row`,
-`defer-stable`, `rd-stable`, `cb-stable`, `sr-stable`,
+Members: `cz-pin-row`, `defer-stable`, `rd-stable`, `cb-stable`, `sr-stable`,
 `take-steady`.
 
 #### THE ROOT'S LEAVES
@@ -172,12 +147,13 @@ Members: `cb-corr`.
 The combined scan re-emits every row of the lanes' flatMap under its
 image but the end, imaged at the scan's own end past its branches' ends.
 Untried: that end stands for the lanes' flatMap's — linked, cut alike,
-apart, and ordered against every fair pair as that end is. Settled by
-bodies, or a pair the two ends order differently.
+apart, seated, and ordered against every fair pair as that end is, what
+subscribes under it seeing the other rows alike. Settled by bodies, or a
+pair the two ends order differently.
 
-Members: `cb-end-moved`, `cb-end-linked`, `cb-end-cuts`, `cb-end-seen`, `cb-end-apart`,
-`cb-end-put`, `cb-end-twin`, `cb-end-mark`, `cb-end-below`, `cb-below-end`,
-`cb-end-fair`, `cb-end-bd`, `cb-watch-x`.
+Members: `cb-end-moved`, `cb-end-linked`, `cb-end-cuts`, `cb-end-seen`,
+`cb-end-apart`, `cb-end-put`, `cb-end-twin`, `cb-end-below`, `cb-below-end`,
+`cb-end-fair`, `cb-end-bd`, `cb-end-after`, `cb-end-seat`, `cb-end-roots`.
 
 #### THE LAYERS' ROWS
 
@@ -186,34 +162,17 @@ off the scan's reads and the share's source connect; the source's pin
 puts are fair as its rows are. Settled by bodies.
 
 Members: `cb-row←`, `cb-put-under`, `cz-row←`, `sr-row←`, `sr-src-row←`,
-`sr-pin-noput`, `sr-src-apart`, `sr-src-below`.
-
-#### THE SWITCH
-
-The switch's record is the merge's assembly over every lane, a lane cut
-off (`Superseded`) where the next value arrives. Open: a kept pin
-inside its connect's burst, its lane cut at the pin by a value of its
-instant, pulls to a shallower cut placed alike. Its lane need not be
-clear there, so the row must settle as a pin (`Cuts.Bounded.fwd-pin`).
-Settled by its body, or an outer row under a lane's connect.
-
-Members: `sw-kept-pull`.
+`sr-pin-noput`, `sr-src-apart`, `sr-src-below`, `sr-src-pin`.
 
 #### THE BOUNDED MERGE'S QUEUE
 
-A queued lane is seated at the end of the lane it waited on; two lanes
-are ordered down their chains (`lanes-both`), a queued lane twin to
-whatever is fair to the lane it waited on. Open: a lane under another's
-handed end against a third (`cc-past`: a lane queued behind a hot
-reader's end lies under no source value); a lane's subscription under
-another's nests under its handed end (`cc-sub-nest`); a handed end's
-mark against every lane row (`cc-hand-lane-twin`, false of the handed
-end's own row as stated: owes a hypothesis parting the two). Settled by
-bodies, or a lane past a handed end ordered unlike its image.
+Two lanes are ordered down their chains, each lane under its value's row
+or under another's handed end. Open: the elaborated queue seats each lane
+under the image of the row the plain one does, a value's or an end's.
+Untried. Settled by reading both queues' runs off the listing, or a lane
+handed off past a different image.
 
-Members: `cc-past`, `cc-sub-nest`, `cc-own-free`, `cc-end-one`,
-`cc-img-under`, `cc-root*`, `cc-behind*`, `cc-src-pos`, `cc-hand-sub`,
-`cc-hand-sub*`, `cc-hand-twin`, `cc-hand-lane-twin`, `cc-pin-past`.
+Members: `cc-own*`, `cc-behind*`.
 
 #### THE BOUNDED MERGE'S SETTLING
 
@@ -224,7 +183,7 @@ subscription; the elaborated end and hand-offs read off the rows up to
 them. Untried. Settled by bodies, or a queued lane started only past a
 shallower cut's hangs.
 
-Members: `cc-seat-settle`, `cc-val-sub`, `cc-done*-agree`, `cc-hand*-agree`.
+Members: `cc-seat-settle`, `cc-pin-settle`, `cc-val-sub`, `cc-done*-agree`, `cc-hand*-agree`.
 
 #### THE BOUNDED MERGE'S SEATING
 

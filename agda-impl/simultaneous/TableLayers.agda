@@ -221,8 +221,12 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     -- A pair seen as another part's from the flatMap's subscription, whose
     -- elaboration holds the lanes' flatMap's, and cutting every hot alike.
-    FairC : ℕ → Pos → Pos → Set₁
-    FairC N z z* = EnvCut (maps env) ρ N z z* × Fair (maps env) ρ N p p* asRoot z z*
+    record FairC (N : ℕ) (z z* : Pos) : Set₁ where
+      no-eta-equality ; pattern
+      constructor mkFairC
+      field
+        cut-c  : EnvCut (maps env) ρ N z z*
+        fair-c : Fair (maps env) ρ N p p* asRoot z z*
 
     -- THE SCAN'S TAKE: the watch and the flatMap's own branches, merged,
     -- the take stopping on the `nothing` sent past the branches' ends.
@@ -259,22 +263,22 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       cb-stable : Stable Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ cb-bd cb-bd*
 
     fairC : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → FairAll (maps env) ρ (lw env) (lw* env) N z z* → FairC N z z*
-    fairC {N} (ec , fa) = ec , fa ad ad* (λ i → al i N) (proj₁ (lk N)) (proj₂ (proj₂ (lk N)))
+    fairC {N} (ec , fa) = mkFairC ec (fa ad ad* (λ i → al i N) (proj₁ (lk N)) (proj₂ (proj₂ (lk N))))
 
     -- ANOTHER PART'S PAIR CUTS THE LANES' FLATMAP ALIKE, its rows and its
     -- placements (`RestAt.twin`, `RestAt.put-to`, `RestAt.put-from`).
     fair-btw : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → FairC N z z* → IC.Between N z z*
-    fair-btw {N} (_ , F) (e , x , un , nl) = bh-btw (RestAt.twin Rs N F x un nl)
+    fair-btw {N} (mkFairC _ F) (e , x , un , nl) = bh-btw (RestAt.twin Rs N F x un nl)
 
     -- No subscription reaches a hot's hang.
     watch-far : ∀ {N z g} → EnvB (dbd (lw env)) N z g → ¬ World ρ N p z
     watch-far {z = z} e w = env-lead (lw env) ad e (w-mono⁼ (hot-at ρ (λ i r → drow (lw env) i r)) w) (⊑-refl z)
 
     fair-pa : ∀ {N z z* g} ⦃ _ : OkAt Sp N ⦄ → EnvB (dbd (lw env)) N z g → FairC N z z* → IC.PutAfter N z z*
-    fair-pa {N} e (ec , F) ((_ , x) , pt) lt = [ (λ h → h) , ⊥-elim ]′ (RestAt.put-from Rs N (watch-far e) (cut-from (maps env) ρ N ec) F x pt lt)
+    fair-pa {N} e (mkFairC ec F) ((_ , x) , pt) lt = [ (λ h → h) , ⊥-elim ]′ (RestAt.put-from Rs N (watch-far e) (cut-from (maps env) ρ N ec) F x pt lt)
 
     fair-pb : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → FairC N z z* → IC.PutBefore N z z*
-    fair-pb {N} (ec , F) ((_ , x) , pt) lt = proj₁ (RestAt.put-to Rs N (cut-to (maps env) ρ N ec) F x pt lt)
+    fair-pb {N} (mkFairC ec F) ((_ , x) , pt) lt = proj₁ (RestAt.put-to Rs N (cut-to (maps env) ρ N ec) F x pt lt)
 
     hang-to : ∀ {N g g*} ⦃ _ : OkAt Sp N ⦄ → HangTo (FairAll (maps env) ρ (lw env) (lw* env) N) g g* → HangTo (FairC N) g g*
     hang-to plain-free     = plain-free
@@ -371,7 +375,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     cb-watch-under {N} {k} {b} {g} (_ , x , u , nl) e = env-elim ιβ* go e
       where
         go : ∀ {X : Set} (i : X ∈ Γ) → ιβ* i N b g → ¬ Rel.φ R N k ⊑ b
-        go i y = proj₂ (proj₂ (proj₂ (RestAt.twin Rs N (proj₂ (fairC (proj₁ (proj₂ (proj₂ (proj₂ (hangs← env i N y))))))) x u nl)))
+        go i y = proj₂ (proj₂ (proj₂ (RestAt.twin Rs N (FairC.fair-c (fairC (proj₁ (proj₂ (proj₂ (proj₂ (hangs← env i N y))))))) x u nl)))
 
     -- A non-end row's image is the lanes' flatMap's, re-emitted.
     φ′-re : ∀ {N k} → endAt (P′ N) k ≡ false → φ′ N k ≡ reEmit (Rel.φ R N k)
@@ -441,7 +445,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             far : (Σ Pos λ b₀ → Σ Tag λ g₀ → dbd (lw env) i N b₀ g₀ × FairAll (maps env) ρ (lw env) (lw* env) N b₀ b* × HangFrom (FairAll (maps env) ρ (lw env) (lw* env) N) g₀ g*)
                 → ¬ l′ ⊑ b*
             far (b₀ , g₀ , y₀ , fa , _) =
-              let (ec , F) = fairC fa in
+              let mkFairC ec F = fairC fa in
               proj₂ (RestAt.put-to Rs N (cut-to (maps env) ρ N ec) F x pt (fair-pa (env-in (dbd (lw env)) i y₀) (fairC fa) ((_ , x) , pt) lt))
 
         off : Mid N b* g* → ¬ l′ ⊑ b*

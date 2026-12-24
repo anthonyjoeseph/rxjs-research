@@ -97,209 +97,215 @@ module JoinMerge {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
-  module Base {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-              (J : MergeCorr.Joiners.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk) where
+  module Base {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     open Parts Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (module LaneRec)
-    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk using (oM; oM*; LM; LM*; RC; mergeSeat; mergeJ; st*; val*; st*-val; each-row; mg-val←; module Joiner; module Joins)
-    open Joins J using (φ′; mg-φ-mark; mark-late)
-    open Joiner J using (Runs; Off; Runs*; Off*)
-    open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J using (under₁; under⁺; mkBehind)
-    open MergeSeats.MergeSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J using (mergeOrd; LFair; LS; lx-eq; lane-good)
-    module LO = LaneOver.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J
-    module G = JoinGen.GenBase n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J mergeOrd
+    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk using (oM; oM*; LM; LM*; RC; mergeSeat; mergeJ; st*; val*; st*-val; each-row; mg-val←; Joiner; module Joiner; module Joins)
 
-    BdL* : A → Pos → ℕ → Pos → Tag → Set
-    BdL* a w = bd n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c uρ*c (dbd Dc) w
+    module _ (J : Joiner) where
+      open Joins J using (φ′; mg-φ-mark; mark-late)
+      open Joiner J using (Runs; Off; Runs*; Off*)
+      open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J using (under₁; under⁺; mkBehind)
+      open MergeSeats.MergeSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J using (mergeOrd; LFair; LS; lx-eq; lane-good)
+      module LO = LaneOver.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J
+      module G = JoinGen.GenBase n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J mergeOrd
 
-    BdLM BdLM* : ℕ → Pos → A → Pos → Tag → Set
-    BdLM  N q a = bdP n (f a) ρ uρ (dbd (lw env)) (q ⊕ [ ix 1 ]) N
-    BdLM* N q a = BdL* a (q ⊕ [ ix 1 ]) N
+      BdL* : A → Pos → ℕ → Pos → Tag → Set
+      BdL* a w = bd n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c uρ*c (dbd Dc) w
 
-    -- A value's elaborated lane, read at its schedule's subscription.
-    st-sv : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → st* N q ≡ val* N q ⊕ [ ix 1 ]
-    st-sv N xo = st*-val (proj₁ (MergeHeld.mg-valAt n f s ρ uρ ρι ρ* uρ* env p p* ad ad* N xo))
+      BdLM BdLM* : ℕ → Pos → A → Pos → Tag → Set
+      BdLM  N q a = bdP n (f a) ρ uρ (dbd (lw env)) (q ⊕ [ ix 1 ]) N
+      BdLM* N q a = BdL* a (q ⊕ [ ix 1 ]) N
 
-    bdl*-to : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b g} → oM N q (out a) → BdL* a (st* N q) N b g → BdLM* N (val* N q) a b g
-    bdl*-to N {a = a} {b} {g} xo y = subst (λ w → BdL* a w N b g) (st-sv N xo) y
+      -- A value's elaborated lane, read at its schedule's subscription.
+      st-sv : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → st* N q ≡ val* N q ⊕ [ ix 1 ]
+      st-sv N xo = st*-val (proj₁ (MergeHeld.mg-valAt n f s ρ uρ ρι ρ* uρ* env p p* ad ad* N xo))
 
-    bdl*-from : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b g} → oM N q (out a) → BdLM* N (val* N q) a b g → BdL* a (st* N q) N b g
-    bdl*-from N {a = a} {b} {g} xo y = subst (λ w → BdL* a w N b g) (sym (st-sv N xo)) y
+      bdl*-to : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b g} → oM N q (out a) → BdL* a (st* N q) N b g → BdLM* N (val* N q) a b g
+      bdl*-to N {a = a} {b} {g} xo y = subst (λ w → BdL* a w N b g) (st-sv N xo) y
 
-    -- THE LANE'S BOUNDARIES ARE ITS RECORD'S.
-    bdl→ : ∀ N {q a b g} (xo : oM N q (out a)) → BdLM N q a b g → Rel.Bd (Out.rel (LaneRec.lane (RC N xo))) N b g
-    bdl→ N xo x = SameBd.from (Out.bd-pin (LaneRec.lane (RC N xo))) x
+      bdl*-from : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b g} → oM N q (out a) → BdLM* N (val* N q) a b g → BdL* a (st* N q) N b g
+      bdl*-from N {a = a} {b} {g} xo y = subst (λ w → BdL* a w N b g) (sym (st-sv N xo)) y
 
-    bdl← : ∀ N {q a b g} (xo : oM N q (out a)) → ⊤ → Rel.Bd (Out.rel (LaneRec.lane (RC N xo))) N b g → BdLM N q a b g
-    bdl← N xo _ x = SameBd.to (Out.bd-pin (LaneRec.lane (RC N xo))) x
+      -- THE LANE'S BOUNDARIES ARE ITS RECORD'S.
+      bdl→ : ∀ N {q a b g} (xo : oM N q (out a)) → BdLM N q a b g → Rel.Bd (Out.rel (LaneRec.lane (RC N xo))) N b g
+      bdl→ N xo x = SameBd.from (Out.bd-pin (LaneRec.lane (RC N xo))) x
 
-    bdl*→ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b g} (xo : oM N q (out a)) → BdLM* N (val* N q) a b g → Rel.Bd* (Out.rel (LaneRec.lane (RC N xo))) N b g
-    bdl*→ N {q} {a} xo y = SameBd.from (Out.bd-pin* (LaneRec.lane (RC N xo))) (LA.lane-bd→ (bdl*-from N xo y))
-      where module LA = LaneBd.Over.At n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) a (st* N q) (LaneRec.adm* (RC N xo))
+      bdl← : ∀ N {q a b g} (xo : oM N q (out a)) → ⊤ → Rel.Bd (Out.rel (LaneRec.lane (RC N xo))) N b g → BdLM N q a b g
+      bdl← N xo _ x = SameBd.to (Out.bd-pin (LaneRec.lane (RC N xo))) x
 
-    bdl*← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b g} (xo : oM N q (out a)) → ⊤ → Rel.Bd* (Out.rel (LaneRec.lane (RC N xo))) N b g → BdLM* N (val* N q) a b g
-    bdl*← N {q} {a} xo _ y = bdl*-to N xo (LA.lane-bd← (SameBd.to (Out.bd-pin* (LaneRec.lane (RC N xo))) y))
-      where module LA = LaneBd.Over.At n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) a (st* N q) (LaneRec.adm* (RC N xo))
+      bdl*→ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b g} (xo : oM N q (out a)) → BdLM* N (val* N q) a b g → Rel.Bd* (Out.rel (LaneRec.lane (RC N xo))) N b g
+      bdl*→ N {q} {a} xo y = SameBd.from (Out.bd-pin* (LaneRec.lane (RC N xo))) (LA.lane-bd→ (bdl*-from N xo y))
+        where module LA = LaneBd.Over.At n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) a (st* N q) (LaneRec.adm* (RC N xo))
 
-    -- THE LANES' BOUNDARIES ARE THE MERGE'S.
-    mg-laneB : ∀ N {q a b g} → oM N q (out a) → BdLM N q a b g → jbd (mergeᶠ nothing) N b g
-    mg-laneB N {g = free}   x b₀ = laneB x tt b₀ (λ ())
-    mg-laneB N {g = held r} x b₀ = laneH x tt b₀ (λ ())
+      bdl*← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b g} (xo : oM N q (out a)) → ⊤ → Rel.Bd* (Out.rel (LaneRec.lane (RC N xo))) N b g → BdLM* N (val* N q) a b g
+      bdl*← N {q} {a} xo _ y = bdl*-to N xo (LA.lane-bd← (SameBd.to (Out.bd-pin* (LaneRec.lane (RC N xo))) y))
+        where module LA = LaneBd.Over.At n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) a (st* N q) (LaneRec.adm* (RC N xo))
 
-    mg-laneB* : ∀ N {q a b g} → oM* N q (out a) → BdLM* N q a b g → jbd* (mergeᶠ nothing) N b g
-    mg-laneB* N {g = free}   x b₀ = laneB x tt b₀ (λ ())
-    mg-laneB* N {g = held r} x b₀ = laneH x tt b₀ (λ ())
+      -- THE LANES' BOUNDARIES ARE THE MERGE'S.
+      mg-laneB : ∀ N {q a b g} → oM N q (out a) → BdLM N q a b g → jbd (mergeᶠ nothing) N b g
+      mg-laneB N {g = free}   x b₀ = laneB x tt b₀ (λ ())
+      mg-laneB N {g = held r} x b₀ = laneH x tt b₀ (λ ())
 
-    module Rx  = Relax oM LM Runs Off
-    module Rx* = Relax oM* LM* Runs* Off*
+      mg-laneB* : ∀ N {q a b g} → oM* N q (out a) → BdLM* N q a b g → jbd* (mergeᶠ nothing) N b g
+      mg-laneB* N {g = free}   x b₀ = laneB x tt b₀ (λ ())
+      mg-laneB* N {g = held r} x b₀ = laneH x tt b₀ (λ ())
 
-    mg-gap : ∀ N {b g y e} → jbd (mergeᶠ nothing) N b g → Rx.RJ.Jc N y e → ¬ y ⊑ b
-    mg-gap N b₀ y = Cuts.Bounded.gap (jtree (mergeᶠ nothing)) b₀
-      (merge-tr← n f s uρ p {N} (proj₂ (Rx.relax (Joiner.done? mergeJ N) y)))
+      module Rx  = Relax oM LM Runs Off
+      module Rx* = Relax oM* LM* Runs* Off*
 
-    mg-gap* : ∀ N {b g y e} → jbd* (mergeᶠ nothing) N b g → Rx*.RJ.Jc N y e → ¬ y ⊑ b
-    mg-gap* N b₀ y = Cuts.Bounded.gap (jbounded* (mergeᶠ nothing)) b₀
-      (merge-tr← n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} uρ*c c₁ {N} (proj₂ (Rx*.relax (Joiner.done*? mergeJ N) y)))
+      mg-gap : ∀ N {b g y e} → jbd (mergeᶠ nothing) N b g → Rx.RJ.Jc N y e → ¬ y ⊑ b
+      mg-gap N b₀ y = Cuts.Bounded.gap (jtree (mergeᶠ nothing)) b₀
+        (merge-tr← n f s uρ p {N} (proj₂ (Rx.relax (Joiner.done? mergeJ N) y)))
 
-    hold : G.Hold
-    hold = record
-      { BdL = BdLM ; BdL* = BdLM*
-      ; Subd = λ _ _ → ⊤ ; subd-of = λ _ _ _ → tt ; subd-of* = λ _ _ _ → tt
-      ; bdl→ = bdl→ ; bdl← = bdl← ; bdl*→ = bdl*→ ; bdl*← = bdl*←
-      ; gap-l = λ N xo b₀ y → mg-gap N (mg-laneB N xo b₀) y
-      ; gap-l* = λ N xo b₀ y → mg-gap* N (mg-laneB* N xo b₀) y
-      ; held-l = λ N xo b₀ y yr → mg-gap N (mg-laneB N xo b₀) y (⊑-trans yr (Cuts.Bounded.held-under (jtree (mergeᶠ nothing)) (mg-laneB N xo b₀)))
-      ; held-l* = λ N xo b₀ y yr → mg-gap* N (mg-laneB* N xo b₀) y (⊑-trans yr (Cuts.Bounded.held-under (jbounded* (mergeᶠ nothing)) (mg-laneB* N xo b₀)))
-      ; held-in-l = λ N {q} {a} xo b₀ → Cuts.Bounded.held-in (tree-bounded true n (f a) ρ uρ (lw env) (q ⊕ [ ix 1 ]) (admits-row n s uρ (lw env) ad xo)) b₀
-      ; held-in-l* = λ N {q} {a} xo b₀ →
-          Cuts.Bounded.held-in (tree-bounded false n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c uρ*c Dc (q ⊕ [ ix 1 ]) (admits-row n eachS uρ*c Dc ad₁ xo)) b₀
-      ; o-fair = λ N bf xo → LO.bd-lane N bf xo
-      ; o-out = λ N mk xo → LO.mark-out {N} mk xo
-      ; l-out = λ { _ _ _ (under₁ (mkBehind _ _ _ () _ _ _)) ; _ _ _ (under⁺ (mkBehind _ _ _ () _ _ _) _) } }
+      mg-gap* : ∀ N {b g y e} → jbd* (mergeᶠ nothing) N b g → Rx*.RJ.Jc N y e → ¬ y ⊑ b
+      mg-gap* N b₀ y = Cuts.Bounded.gap (jbounded* (mergeᶠ nothing)) b₀
+        (merge-tr← n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} uρ*c c₁ {N} (proj₂ (Rx*.relax (Joiner.done*? mergeJ N) y)))
 
-    ----------------------------------------------------------------------
-    -- WHAT THE PLAIN SEATING OWES ITS ORDER (`JoinGenRest.GenRest.Rests`):
-    -- each lane is subscribed one label path down from its value's row, so
-    -- the source's record orders it as it does the value.
-    private
-      module RO = Rel (Out.rel Os)
-      module SR = RestAt (Out.rest Os)
+      hold : G.Hold
+      hold .G.Hold.BdL = BdLM
+      hold .G.Hold.BdL* = BdLM*
+      hold .G.Hold.Subd = λ _ _ → ⊤
+      hold .G.Hold.subd-of = λ _ _ _ → tt
+      hold .G.Hold.subd-of* = λ _ _ _ → tt
+      hold .G.Hold.bdl→ = bdl→
+      hold .G.Hold.bdl← = bdl←
+      hold .G.Hold.bdl*→ = bdl*→
+      hold .G.Hold.bdl*← = bdl*←
+      hold .G.Hold.gap-l = λ N xo b₀ y → mg-gap N (mg-laneB N xo b₀) y
+      hold .G.Hold.gap-l* = λ N xo b₀ y → mg-gap* N (mg-laneB* N xo b₀) y
+      hold .G.Hold.held-l = λ N xo b₀ y yr → mg-gap N (mg-laneB N xo b₀) y (⊑-trans yr (Cuts.Bounded.held-under (jtree (mergeᶠ nothing)) (mg-laneB N xo b₀)))
+      hold .G.Hold.held-l* = λ N xo b₀ y yr → mg-gap* N (mg-laneB* N xo b₀) y (⊑-trans yr (Cuts.Bounded.held-under (jbounded* (mergeᶠ nothing)) (mg-laneB* N xo b₀)))
+      hold .G.Hold.held-in-l = λ N {q} {a} xo b₀ → Cuts.Bounded.held-in (tree-bounded true n (f a) ρ uρ (lw env) (q ⊕ [ ix 1 ]) (admits-row n s uρ (lw env) ad xo)) b₀
+      hold .G.Hold.held-in-l* = λ N {q} {a} xo b₀ →
+            Cuts.Bounded.held-in (tree-bounded false n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c uρ*c Dc (q ⊕ [ ix 1 ]) (admits-row n eachS uρ*c Dc ad₁ xo)) b₀
+      hold .G.Hold.o-fair = λ N bf xo → LO.bd-lane N bf xo
+      hold .G.Hold.o-out = λ N mk xo → LO.mark-out {N} mk xo
+      hold .G.Hold.l-out = λ { _ _ _ (under₁ (mkBehind _ _ _ () _ _ _)) ; _ _ _ (under⁺ (mkBehind _ _ _ () _ _ _) _) }
 
-    open JoinGen.GenBase.Pairs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J mergeOrd hold using (Hangs; module JP; φo-val; g-φ-val) public
-    open JoinGen.GenBase n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J mergeOrd using (φo)
+      ----------------------------------------------------------------------
+      -- WHAT THE PLAIN SEATING OWES ITS ORDER (`JoinGenRest.GenRest.Rests`):
+      -- each lane is subscribed one label path down from its value's row, so
+      -- the source's record orders it as it does the value.
+      private
+        module RO = Rel (Out.rel Os)
+        module SR = RestAt (Out.rest Os)
 
-    private
-      Ψ = maps env
+      open JoinGen.GenBase.Pairs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J mergeOrd hold using (Hangs; module JP; φo-val; g-φ-val) public
+      open JoinGen.GenBase n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J mergeOrd using (φo)
 
-      nlv : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → ¬ RO.Late N q
-      nlv N xo = nl-ev (RO.corr N) xo (λ ())
+      private
+        Ψ = maps env
 
-      -- The source's elaborated subscription, under the join's.
-      spZs : List Label
-      spZs = ix 1 ∷ last ∷ sub (p* ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ []
+        nlv : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → ¬ RO.Late N q
+        nlv N xo = nl-ev (RO.corr N) xo (λ ())
 
-      to-src : ∀ N {b u u*} → Fair Ψ ρ N p p* b u u* → Fair Ψ ρ N p sp* b u u*
-      to-src N = fair-dn {Ψ = Ψ} {ρ = ρ} {N = N} {p = p} {p* = p*} [] spZs
+        -- The source's elaborated subscription, under the join's.
+        spZs : List Label
+        spZs = ix 1 ∷ last ∷ sub (p* ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ []
 
-      good-src : ∀ N {w w*} → Good Ψ ρ N p p* w w* → Good Ψ ρ N p sp* w w*
-      good-src N (good there′ back) = good (to-src N there′) (fair-ext {Ψ = Ψ} {ρ = ρ} {N = N} [] spZs back)
+        to-src : ∀ N {b u u*} → Fair Ψ ρ N p p* b u u* → Fair Ψ ρ N p sp* b u u*
+        to-src N = fair-dn {Ψ = Ψ} {ρ = ρ} {N = N} {p = p} {p* = p*} [] spZs
 
-    seat-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) {b u u*} → Fair Ψ ρ N p p* b u u* → LFair N q b u u*
-    seat-fair N {q} xo F = fair-to {Ψ = Ψ} {ρ = ρ} {N = N} {p = p} {p* = p*} (λ {b} {u} {u*} G → ord {b} {u} {u*} G) (ord F) F
-      where
-        ord : ∀ {b u u*} → Fair Ψ ρ N p p* b u u* → Order b u u* (q ⊕ [ ix 1 ]) (laneX (st* N q))
-        ord {b} {u} {u*} G = subst (Order b u u* (q ⊕ [ ix 1 ])) (lx-eq N xo)
-          (ord-down {b} {u} {u*} {q} {RO.φ N q} (ix 1 ∷ []) (sub c₁ ∷ LS (st* N q)) (SR.twin N (to-src N G) xo tt (nlv N xo)))
+        good-src : ∀ N {w w*} → Good Ψ ρ N p p* w w* → Good Ψ ρ N p sp* w w*
+        good-src N (good there′ back) = good (to-src N there′) (fair-ext {Ψ = Ψ} {ρ = ρ} {N = N} [] spZs back)
 
-    seat-seen : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt Ψ ρ N q q* → Lvl q q* p p* → q ≺ p
-              → ∀ {qv a} → oM N qv (out a) → Lvl q q* (qv ⊕ [ ix 1 ]) (laneX (st* N qv))
-    seat-seen N {q} {q*} al′ ct qp {qv} xo =
-      subst (Lvl q q* (qv ⊕ [ ix 1 ])) (lx-eq N xo)
-        (down (cut (SR.seen N al′ (lvl-sub* ct qp* spZs) qp) xo tt (nlv N xo))
-          (≺-≼-≺ {q} {p} {qv} qp (RO.after xo)) (≺-≼-≺ {q*} {sp*} {RO.φ N qv} (≺-≼-≺ {q*} {p*} {sp*} qp* (⊑-≼ (⊑-⊕ˡ p* spZs))) (RO.after-φ xo tt (nlv N xo)))
-          (ix 1 ∷ []) (sub c₁ ∷ LS (st* N qv)))
-      where
-        qp* : q* ≺ p*
-        qp* = proj₁ ct qp
+      seat-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) {b u u*} → Fair Ψ ρ N p p* b u u* → LFair N q b u u*
+      seat-fair N {q} xo F = fair-to {Ψ = Ψ} {ρ = ρ} {N = N} {p = p} {p* = p*} (λ {b} {u} {u*} G → ord {b} {u} {u*} G) (ord F) F
+        where
+          ord : ∀ {b u u*} → Fair Ψ ρ N p p* b u u* → Order b u u* (q ⊕ [ ix 1 ]) (laneX (st* N q))
+          ord {b} {u} {u*} G = subst (Order b u u* (q ⊕ [ ix 1 ])) (lx-eq N xo)
+            (ord-down {b} {u} {u*} {q} {RO.φ N q} (ix 1 ∷ []) (sub c₁ ∷ LS (st* N q)) (SR.twin N (to-src N G) xo tt (nlv N xo)))
 
-    seat-world : ∀ N {q a} → oM N q (out a) → World ρ N p (q ⊕ [ ix 1 ])
-    seat-world N xo =
-      w-mono⁼ (λ hh → let (_ , i , _ , r) = dlist (lw env) {N} hh in at-hot ρ i r)
-        (inW (step (inW (InvAt.world (tab-at n s uρ (lw env) ad N) xo)) plain-ix))
+      seat-seen : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt Ψ ρ N q q* → Lvl q q* p p* → q ≺ p
+                → ∀ {qv a} → oM N qv (out a) → Lvl q q* (qv ⊕ [ ix 1 ]) (laneX (st* N qv))
+      seat-seen N {q} {q*} al′ ct qp {qv} xo =
+        subst (Lvl q q* (qv ⊕ [ ix 1 ])) (lx-eq N xo)
+          (down (cut (SR.seen N al′ (lvl-sub* ct qp* spZs) qp) xo tt (nlv N xo))
+            (≺-≼-≺ {q} {p} {qv} qp (RO.after xo)) (≺-≼-≺ {q*} {sp*} {RO.φ N qv} (≺-≼-≺ {q*} {p*} {sp*} qp* (⊑-≼ (⊑-⊕ˡ p* spZs))) (RO.after-φ xo tt (nlv N xo)))
+            (ix 1 ∷ []) (sub c₁ ∷ LS (st* N qv)))
+        where
+          qp* : q* ≺ p*
+          qp* = proj₁ ct qp
 
-    LRow : ∀ N → Pos → Pos → Pos → Set₁
-    LRow N q w w* = Fair Ψ ρ N w w* asRow (q ⊕ [ ix 1 ]) (laneX (st* N q))
+      seat-world : ∀ N {q a} → oM N q (out a) → World ρ N p (q ⊕ [ ix 1 ])
+      seat-world N xo =
+        w-mono⁼ (λ hh → let (_ , i , _ , r) = dlist (lw env) {N} hh in at-hot ρ i r)
+          (inW (step (inW (InvAt.world (tab-at n s uρ (lw env) ad N) xo)) plain-ix))
 
-    seat-back : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a w w*} → oM N q (out a) → Good Ψ ρ N p p* w w* → LRow N q w w*
-    seat-back N {q} {w = w} {w*} xo G =
-      subst (Fair Ψ ρ N w w* asRow (q ⊕ [ ix 1 ])) (lx-eq N xo)
-        (proj₁ (SR.fair-apart N (good-src N G)) (ix 1 ∷ []) (sub c₁ ∷ LS (st* N q)) xo tt (nlv N xo) tt)
+      LRow : ∀ N → Pos → Pos → Pos → Set₁
+      LRow N q w w* = Fair Ψ ρ N w w* asRow (q ⊕ [ ix 1 ]) (laneX (st* N q))
 
-    -- A row of the source's other than the value.
-    below-back : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b e} → oM N q (out a) → oM N b e → Unpinned e → ¬ RO.Late N b → ¬ q ≡ b
+      seat-back : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a w w*} → oM N q (out a) → Good Ψ ρ N p p* w w* → LRow N q w w*
+      seat-back N {q} {w = w} {w*} xo G =
+        subst (Fair Ψ ρ N w w* asRow (q ⊕ [ ix 1 ])) (lx-eq N xo)
+          (proj₁ (SR.fair-apart N (good-src N G)) (ix 1 ∷ []) (sub c₁ ∷ LS (st* N q)) xo tt (nlv N xo) tt)
+
+      -- A row of the source's other than the value.
+      below-back : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b e} → oM N q (out a) → oM N b e → Unpinned e → ¬ RO.Late N b → ¬ q ≡ b
+                 → ∀ l ls l* ls* → LRow N q (b ⊕ˡ (l ∷ ls)) (RO.φ N b ⊕ˡ (l* ∷ ls*))
+      below-back N {q} {b = b} xo xb un nl ne l ls l* ls* =
+        subst (Fair Ψ ρ N (b ⊕ˡ (l ∷ ls)) (RO.φ N b ⊕ˡ (l* ∷ ls*)) asRow (q ⊕ [ ix 1 ])) (lx-eq N xo)
+          (proj₁ (SR.fair-below N xb un nl l ls l* ls*) (ix 1 ∷ []) (sub c₁ ∷ LS (st* N q)) xo tt (nlv N xo) ne)
+
+      src-back : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b e} → oM N q (out a) → oM N b e → (∀ {a′} → ¬ e ≡ out a′) → Unpinned e → ¬ RO.Late N b
                → ∀ l ls l* ls* → LRow N q (b ⊕ˡ (l ∷ ls)) (RO.φ N b ⊕ˡ (l* ∷ ls*))
-    below-back N {q} {b = b} xo xb un nl ne l ls l* ls* =
-      subst (Fair Ψ ρ N (b ⊕ˡ (l ∷ ls)) (RO.φ N b ⊕ˡ (l* ∷ ls*)) asRow (q ⊕ [ ix 1 ])) (lx-eq N xo)
-        (proj₁ (SR.fair-below N xb un nl l ls l* ls*) (ix 1 ∷ []) (sub c₁ ∷ LS (st* N q)) xo tt (nlv N xo) ne)
+      src-back N xo xb nv un nl = below-back N xo xb un nl (λ { refl → nv (RO.func xb xo) })
 
-    src-back : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b e} → oM N q (out a) → oM N b e → (∀ {a′} → ¬ e ≡ out a′) → Unpinned e → ¬ RO.Late N b
-             → ∀ l ls l* ls* → LRow N q (b ⊕ˡ (l ∷ ls)) (RO.φ N b ⊕ˡ (l* ∷ ls*))
-    src-back N xo xb nv un nl = below-back N xo xb un nl (λ { refl → nv (RO.func xb xo) })
+      -- The value's own marker: its lane's elder sibling.
+      own-back : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a)
+               → ∀ l ls l* ls* → LRow N q ((q ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls)) ((val* N q ⊕ [ ix 0 ]) ⊕ˡ (l* ∷ ls*))
+      own-back N {q} xo l ls l* ls* =
+        subst (Fair Ψ ρ N ((q ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls)) ((v ⊕ [ ix 0 ]) ⊕ˡ (l* ∷ ls*)) asRow (q ⊕ [ ix 1 ])) (lx-eq N xo)
+          (own-sib (Out.rest Os) N xo tt (nlv N xo) 1 (sub c₁) (LS (st* N q)) (ix 0) (l ∷ ls) (sub c₁) (ix 1 ∷ ix 0 ∷ ix 0 ∷ l* ∷ ls*) tw)
+        where
+          v = val* N q
+          tw : Twin (q ⊕ [ ix 1 ]) (RO.φ N q ⊕ˡ (sub c₁ ∷ LS (st* N q))) ((q ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls)) ((v ⊕ [ ix 0 ]) ⊕ˡ (l* ∷ ls*))
+          tw = subst (λ w → Twin (q ⊕ [ ix 1 ]) w ((q ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls)) ((v ⊕ [ ix 0 ]) ⊕ˡ (l* ∷ ls*)))
+                 (trans (sym (cong laneX (st-sv N xo))) (sym (lx-eq N xo)))
+                 (twin-ext [] (ix 0 ∷ ix 1 ∷ laneXt (v ⊕ [ ix 1 ])) (l ∷ ls) (l* ∷ ls*) (sib-twin q v {1} {0} (λ ())))
 
-    -- The value's own marker: its lane's elder sibling.
-    own-back : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a)
-             → ∀ l ls l* ls* → LRow N q ((q ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls)) ((val* N q ⊕ [ ix 0 ]) ⊕ˡ (l* ∷ ls*))
-    own-back N {q} xo l ls l* ls* =
-      subst (Fair Ψ ρ N ((q ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls)) ((v ⊕ [ ix 0 ]) ⊕ˡ (l* ∷ ls*)) asRow (q ⊕ [ ix 1 ])) (lx-eq N xo)
-        (own-sib (Out.rest Os) N xo tt (nlv N xo) 1 (sub c₁) (LS (st* N q)) (ix 0) (l ∷ ls) (sub c₁) (ix 1 ∷ ix 0 ∷ ix 0 ∷ l* ∷ ls*) tw)
-      where
-        v = val* N q
-        tw : Twin (q ⊕ [ ix 1 ]) (RO.φ N q ⊕ˡ (sub c₁ ∷ LS (st* N q))) ((q ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls)) ((v ⊕ [ ix 0 ]) ⊕ˡ (l* ∷ ls*))
-        tw = subst (λ w → Twin (q ⊕ [ ix 1 ]) w ((q ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls)) ((v ⊕ [ ix 0 ]) ⊕ˡ (l* ∷ ls*)))
-               (trans (sym (cong laneX (st-sv N xo))) (sym (lx-eq N xo)))
-               (twin-ext [] (ix 0 ∷ ix 1 ∷ laneXt (v ⊕ [ ix 1 ])) (l ∷ ls) (l* ∷ ls*) (sib-twin q v {1} {0} (λ ())))
+      mark-back : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b a′} → oM N q (out a) → oM N b (out a′)
+                → ∀ l ls l* ls* → LRow N q ((b ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls)) (φ′ N (b ⊕ [ ix 0 ]) ⊕ˡ (l* ∷ ls*))
+      mark-back N {q} {b = b} xo xb l ls l* ls* =
+        subst (λ w → LRow N q ((b ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls)) (w ⊕ˡ (l* ∷ ls*))) (sym (mg-φ-mark N xb)) (by (q ≟ᵖ b))
+        where
+          by : Dec (q ≡ b) → LRow N q ((b ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls)) ((val* N b ⊕ [ ix 0 ]) ⊕ˡ (l* ∷ ls*))
+          by (yesᵈ refl) = own-back N xo l ls l* ls*
+          by (noᵈ ne)    = below-back N xo xb tt (nlv N xb) ne (ix 0) (l ∷ ls) (sub c₁) (ix 1 ∷ ix 0 ∷ ix 0 ∷ l* ∷ ls*)
 
-    mark-back : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b a′} → oM N q (out a) → oM N b (out a′)
-              → ∀ l ls l* ls* → LRow N q ((b ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls)) (φ′ N (b ⊕ [ ix 0 ]) ⊕ˡ (l* ∷ ls*))
-    mark-back N {q} {b = b} xo xb l ls l* ls* =
-      subst (λ w → LRow N q ((b ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls)) (w ⊕ˡ (l* ∷ ls*))) (sym (mg-φ-mark N xb)) (by (q ≟ᵖ b))
-      where
-        by : Dec (q ≡ b) → LRow N q ((b ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls)) ((val* N b ⊕ [ ix 0 ]) ⊕ˡ (l* ∷ ls*))
-        by (yesᵈ refl) = own-back N xo l ls l* ls*
-        by (noᵈ ne)    = below-back N xo xb tt (nlv N xb) ne (ix 0) (l ∷ ls) (sub c₁) (ix 1 ∷ ix 0 ∷ ix 0 ∷ l* ∷ ls*)
+      -- A VALUE CUTS A PAIR AS ITS IMAGE DOES: its marker is a join row, and
+      -- no join row lies over either side; so a value is superseded before
+      -- the pair's plain side exactly where its image is before the other.
+      val-cut : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a z z*} → oM N q (out a) → JP.IJ.Between N z z* → (∀ {y e} → JP.J.JoinT N y e → ¬ y ⊑ z) → (∀ {y e} → JP.J*.JoinT N y e → ¬ y ⊑ z*)
+              → (q ≺ z → val* N q ≺ z*) × (val* N q ≺ z* → q ≺ z)
+      val-cut N {q} {z = z} {z*} x bt nj nj* = to , from
+        where
+          v = val* N q
+          mk≡ : φ′ N (q ⊕ [ ix 0 ]) ≡ v ⊕ [ ix 0 ]
+          mk≡ = trans (g-φ-val N x) (cong (_⊕ [ ix 0 ]) (φo-val N x))
+          mb = bt (inj₁ (skip , Joining.val x , tt , mark-late x))
+          to : q ≺ z → v ≺ z*
+          to lt = ≺-trans {v} {v ⊕ [ ix 0 ]} {z*} (≺-ext v []) (subst (_≺ z*) mk≡ (proj₁ mb (ix0-first {q} {z} lt (nj (Joining.val x)))))
+          from : v ≺ z* → q ≺ z
+          from lt = ≺-trans {q} {q ⊕ [ ix 0 ]} {z} (≺-ext q []) (proj₂ mb (subst (_≺ z*) (sym mk≡) (ix0-first {v} {z*} lt (nj* (Joining.val (each-row x))))))
 
-    -- A VALUE CUTS A PAIR AS ITS IMAGE DOES: its marker is a join row, and
-    -- no join row lies over either side; so a value is superseded before
-    -- the pair's plain side exactly where its image is before the other.
-    val-cut : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a z z*} → oM N q (out a) → JP.IJ.Between N z z* → (∀ {y e} → JP.J.JoinT N y e → ¬ y ⊑ z) → (∀ {y e} → JP.J*.JoinT N y e → ¬ y ⊑ z*)
-            → (q ≺ z → val* N q ≺ z*) × (val* N q ≺ z* → q ≺ z)
-    val-cut N {q} {z = z} {z*} x bt nj nj* = to , from
-      where
-        v = val* N q
-        mk≡ : φ′ N (q ⊕ [ ix 0 ]) ≡ v ⊕ [ ix 0 ]
-        mk≡ = trans (g-φ-val N x) (cong (_⊕ [ ix 0 ]) (φo-val N x))
-        mb = bt (inj₁ (skip , Joining.val x , tt , mark-late x))
-        to : q ≺ z → v ≺ z*
-        to lt = ≺-trans {v} {v ⊕ [ ix 0 ]} {z*} (≺-ext v []) (subst (_≺ z*) mk≡ (proj₁ mb (ix0-first {q} {z} lt (nj (Joining.val x)))))
-        from : v ≺ z* → q ≺ z
-        from lt = ≺-trans {q} {q ⊕ [ ix 0 ]} {z} (≺-ext q []) (proj₂ mb (subst (_≺ z*) (sym mk≡) (ix0-first {v} {z*} lt (nj* (Joining.val (each-row x))))))
+      sup→ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a z z*} → oM N q (out a) → JP.IJ.Between N z z* → (∀ {y e} → JP.J.JoinT N y e → ¬ y ⊑ z) → (∀ {y e} → JP.J*.JoinT N y e → ¬ y ⊑ z*)
+           → ¬ Superseded (oM N) q z → ¬ Superseded (oM* N) (φo N q) z*
+      sup→ N {q} {z = z} {z*} xo bt nj nj* nc (_ , _ , x* , l₁ , l₂) = go (mg-val← N x*) l₁ l₂
+        where
+          go : ∀ {v} → (Σ Pos λ q′ → Σ A λ a′ → oM N q′ (out a′) × v ≡ val* N q′) → φo N q ≺ v → v ≺ z* → ⊥
+          go (q′ , a′ , x′ , refl) m₁ m₂ =
+            nc (q′ , a′ , x′ , Equivalence.from (MergeSeats.PartsOrd.val≺ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk N xo x′) (subst (_≺ val* N q′) (φo-val N xo) m₁) , proj₂ (val-cut N x′ bt nj nj*) m₂)
 
-    sup→ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a z z*} → oM N q (out a) → JP.IJ.Between N z z* → (∀ {y e} → JP.J.JoinT N y e → ¬ y ⊑ z) → (∀ {y e} → JP.J*.JoinT N y e → ¬ y ⊑ z*)
-         → ¬ Superseded (oM N) q z → ¬ Superseded (oM* N) (φo N q) z*
-    sup→ N {q} {z = z} {z*} xo bt nj nj* nc (_ , _ , x* , l₁ , l₂) = go (mg-val← N x*) l₁ l₂
-      where
-        go : ∀ {v} → (Σ Pos λ q′ → Σ A λ a′ → oM N q′ (out a′) × v ≡ val* N q′) → φo N q ≺ v → v ≺ z* → ⊥
-        go (q′ , a′ , x′ , refl) m₁ m₂ =
-          nc (q′ , a′ , x′ , Equivalence.from (MergeSeats.PartsOrd.val≺ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk N xo x′) (subst (_≺ val* N q′) (φo-val N xo) m₁) , proj₂ (val-cut N x′ bt nj nj*) m₂)
+      sup← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a z z*} → oM N q (out a) → JP.IJ.Between N z z* → (∀ {y e} → JP.J.JoinT N y e → ¬ y ⊑ z) → (∀ {y e} → JP.J*.JoinT N y e → ¬ y ⊑ z*)
+           → ¬ Superseded (oM* N) (φo N q) z* → ¬ Superseded (oM N) q z
+      sup← N {q} xo bt nj nj* nc* (q′ , a′ , x′ , sql , sqz) =
+        nc* (val* N q′ , a′ , each-row x′
+            , subst (_≺ val* N q′) (sym (φo-val N xo)) (Equivalence.to (MergeSeats.PartsOrd.val≺ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk N xo x′) sql)
+            , proj₁ (val-cut N x′ bt nj nj*) sqz)
 
-    sup← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a z z*} → oM N q (out a) → JP.IJ.Between N z z* → (∀ {y e} → JP.J.JoinT N y e → ¬ y ⊑ z) → (∀ {y e} → JP.J*.JoinT N y e → ¬ y ⊑ z*)
-         → ¬ Superseded (oM* N) (φo N q) z* → ¬ Superseded (oM N) q z
-    sup← N {q} xo bt nj nj* nc* (q′ , a′ , x′ , sql , sqz) =
-      nc* (val* N q′ , a′ , each-row x′
-          , subst (_≺ val* N q′) (sym (φo-val N xo)) (Equivalence.to (MergeSeats.PartsOrd.val≺ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk N xo x′) sql)
-          , proj₁ (val-cut N x′ bt nj nj*) sqz)
-
-    rests : (H : Hangs) → JoinGenRest.GenRest.Rests n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J mergeOrd hold H
-    rests H = record
-      { seat-fair = seat-fair ; seat-seen = seat-seen ; seat-world = seat-world ; seat-back = seat-back
-      ; src-back = src-back ; mark-back = mark-back
-      ; lanes-back = λ N xo xo′ ne → inj₁ (Good.there′ (lane-good N xo xo′ ne)) }
+      rests : (H : Hangs) → JoinGenRest.GenRest.Rests n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J mergeOrd hold H
+      rests H = record
+        { seat-fair = seat-fair ; seat-seen = seat-seen ; seat-world = seat-world ; seat-back = seat-back
+        ; src-back = src-back ; mark-back = mark-back
+        ; lanes-back = λ N xo xo′ ne → inj₁ (Good.there′ (lane-good N xo xo′ ne)) }

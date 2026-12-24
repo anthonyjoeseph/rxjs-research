@@ -732,7 +732,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     src-pa m btw pa (inj₂ ()) _
 
     -- THE SOURCE'S PARTNERS ARE ITS OWN RECORD'S, annotated.
-    module SE (N : ℕ) = CX.Annotated N (SrcX N) (Rel.Bd* RS N) (Rel.φ RS N) (Rel.Put RS N)
+    module SE (N : ℕ) = ConnPairX.Annotated (conn-parts N) (SrcX N) (Rel.Bd* RS N) (Rel.φ RS N) (Rel.Put RS N)
 
     ct-src-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → CX.SrcCorr N (SrcX N) (SE.SrcTo N) (SE.SrcFrom N)
     ct-src-bcorr N = SE.src-corr N

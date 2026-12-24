@@ -188,18 +188,6 @@ module MergeSeats {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     open MergeSeat Os Ls Lc al lk J public
     open MergeParts.SeatParts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J mergeOrd public
 
-    put-two : ∀ N {k l} → PutSplit N k l
-            → (Σ (Ev A) λ e′ → oM N k e′ × Put′ N k l)
-            ⊎ (Σ Pos λ q → Σ A λ a → Σ (Ev B) λ e′ → oM N q (out a) × LnM N q a k e′ × Put′ N k l)
-    put-two N (inj₁ s)        = inj₁ s
-    put-two N (inj₂ (inj₁ s)) = inj₂ s
-    put-two N (inj₂ (inj₂ ((_ , _ , _ , _ , _ , _ , () , _) , _)))
-
-    mg-put-split : ∀ N {k e l} → MJ.Jc N k e → Put′ N k l
-                 → (Σ (Ev A) λ e′ → oM N k e′ × Put′ N k l)
-                 ⊎ (Σ Pos λ q → Σ A λ a → Σ (Ev B) λ e′ → oM N q (out a) × LnM N q a k e′ × Put′ N k l)
-    mg-put-split N j pl = put-two N (part-put N (part j) pl)
-
   -- THE PLAIN MERGE'S END, decided as its image's.
   module PartsOrd {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     open MergeCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk

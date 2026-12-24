@@ -30,7 +30,7 @@ open import quickcheck.Tabled using (anyᵇ)
 open import quickcheck.Tabled.Exact.Base using (≟-refl)
 open import simultaneous.TableCorr using (keys)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.TablePos using (Lvl; _⊕ˡ_; ⊑ˡ-up)
+open import simultaneous.TablePos using (Lvl)
 
 -- A position at or past `p* ⊕ [ix 1] ⊕ [ix 1]` is past `p* ⊕ [ix 0]`,
 -- the first label before the second.
@@ -43,10 +43,6 @@ src-past {p*} {y*} le = ≺-≼-≺ {p* ⊕ [ ix 0 ]} {p* ⊕ [ ix 1 ] ⊕ [ ix 
 -- No position lies under its own child.
 child-⊑ : ∀ x {l} → ¬ (x ⊕ [ l ]) ⊑ x
 child-⊑ x le = ≺-irrefl {x} (≺-≼-≺ {x} {x ⊕ [ _ ]} {x} (≺-ext x []) (⊑-≼ le))
-
--- Nor under any descendant.
-child-off : ∀ x {l ls} → ¬ (x ⊕ˡ (l ∷ ls)) ⊑ x
-child-off x {l} {ls} le = child-⊑ x (⊑ˡ-up {x ⊕ [ l ]} {x} ls le)
 
 -- THE BODY CUTS ITS SOURCE ALIKE.  Subscribed first, at the first label,
 -- the body is before both sources' subscriptions, in their instant, and

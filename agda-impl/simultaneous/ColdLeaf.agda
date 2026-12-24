@@ -9,7 +9,7 @@ module simultaneous.ColdLeaf where
 
 open import Data.Bool using (true; false)
 open import Data.Empty using (⊥-elim)
-open import Data.List using (List; []; _∷_; [_]; length; drop)
+open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
 open import Data.List.Properties using (∷ʳ-injectiveʳ)
 open import Data.Nat using (_<_)
@@ -36,11 +36,6 @@ open import simultaneous.TakeCut using (inst-⊕)
 
 cs : List Label
 cs = ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ []
-
--- What is left past a path's own length.
-drop-len : ∀ {X : Set} (xs : List X) {ys} → drop (length xs) (xs L.++ ys) ≡ ys
-drop-len []       = refl
-drop-len (_ ∷ xs) = drop-len xs
 
 -- A step is not the close.
 step-off : ∀ x {i} → ¬ x ⊕ [ ix i ] ≡ x ⊕ [ last ]

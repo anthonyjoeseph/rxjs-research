@@ -37,6 +37,7 @@ open import denotation.EmissionSet using (EmissionSet; _≺_; Unpinned)
 open import denotation.Simultaneity using (eqᵖ; reflᵖ; reflⁱ)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl)
+open import denotation.Laws.Truth using (instant-⊑)
 import quickcheck.Tabled as Tb
 open import simultaneous.Instants using (_≺ⁱ_; lt→≺ⁱ; ≺ⁱ→lt; irrⁱ; transⁱ; triⁱ; ≺-instant; instant-≺; past-tick)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
@@ -64,9 +65,6 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 
 later : ∀ x {T e l} → tick x < T → instant x ≺ⁱ cascade T e l
 later x {T} {e} {l} h = ≺-instant x (cascade T e l ∙ []) (past-tick x h) (λ q → <-irrefl (tick-at x q) h)
-
-led-inst : ∀ {x y} → x ⊑ y → instant y ≡ instant x
-led-inst {_ ∙ _} (_ , refl) = refl
 
 lane-inst : ∀ {y h l ls} → y ≡ h ⊕ˡ (l ∷ ls) → instant h ≡ instant y
 lane-inst {h = h} {l} {ls} refl = sym (inst-ˡ h (l ∷ ls))
@@ -113,16 +111,16 @@ module _ {u u* y y*} (S : Sep u u* y y*) where
 
   sep-ord : ∀ b → Order b u u* y y*
   sep-ord asRow  = sep-≺ , mk⇔ (λ q → ⊥-elim (ne q)) (λ q → ⊥-elim (ne* q))
-                 , (λ h → ne (sym (led-inst h))) , (λ h → ne (led-inst h)) , (λ h → ne* (sym (led-inst h))) , (λ h → ne* (led-inst h))
-  sep-ord asPut  = sep-≺ , (λ h → ne* (sym (led-inst h))) , (λ h → ne* (led-inst h)) , (λ h → ne (led-inst h))
-  sep-ord asRoot = sep-≺ , mk⇔ (λ q → ⊥-elim (ne q)) (λ q → ⊥-elim (ne* q)) , (λ h → ne (led-inst h)) , (λ h → ne* (led-inst h))
+                 , (λ h → ne (sym (instant-⊑ h))) , (λ h → ne (instant-⊑ h)) , (λ h → ne* (sym (instant-⊑ h))) , (λ h → ne* (instant-⊑ h))
+  sep-ord asPut  = sep-≺ , (λ h → ne* (sym (instant-⊑ h))) , (λ h → ne* (instant-⊑ h)) , (λ h → ne (instant-⊑ h))
+  sep-ord asRoot = sep-≺ , mk⇔ (λ q → ⊥-elim (ne q)) (λ q → ⊥-elim (ne* q)) , (λ h → ne (instant-⊑ h)) , (λ h → ne* (instant-⊑ h))
 
   sep-lvl : Lvl u u* y y*
   sep-lvl = Equivalence.to sep-≺ , Equivalence.from sep-≺ , mk⇔ (λ q → ⊥-elim (ne (sym q))) (λ q → ⊥-elim (ne* (sym q)))
-          , (λ h → ne (sym (led-inst h))) , (λ h → ne* (sym (led-inst h))) , (λ h → ⊥-elim (ne* (led-inst h)))
+          , (λ h → ne (sym (instant-⊑ h))) , (λ h → ne* (sym (instant-⊑ h))) , (λ h → ⊥-elim (ne* (instant-⊑ h)))
 
   sep-placed : Placed u u* y y*
-  sep-placed = Equivalence.to sep-≺ , (λ h → ne (sym (led-inst h))) , (λ h → ne* (sym (led-inst h))) , Equivalence.from sep-≺
+  sep-placed = Equivalence.to sep-≺ , (λ h → ne (sym (instant-⊑ h))) , (λ h → ne* (sym (instant-⊑ h))) , Equivalence.from sep-≺
 
 -- A twin pair is ordered in any mode.
 tw→ : ∀ b {u u* y y*} → Twin u u* y y* → Order b u u* y y*
