@@ -26,11 +26,11 @@ open import Relation.Nullary using (¬_)
 open import Tree using (Obs)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
 open import denotation.Events using (Timeline; fresh; <ᵖ-part; ix-<)
-open import denotation.EmissionSet using (Ev; out; end; Unpinned; _≺_; _≼_; ends; module Connecting)
+open import denotation.EmissionSet using (Ev; out; end; Unpinned; _≺_; _≼_; module Connecting)
 open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≼-≺-≺; ≺-trans; ≺→≼; ≺-irrefl; ≺-absurd)
 open import denotation.Laws.Worlds using (module InvAt; inW; W⁼; Hots; _⊑_; ⊑-≼; ⊑-trans; ⊑-snoc; ⊑-snoc⁺)
 import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (hotOf; rows)
+open import quickcheck.Tabled using (hotOf; ends; rows)
 open import simultaneous.SObs using (lone; ext; module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Listing using (UncutEnv; listC-ok)
@@ -93,7 +93,6 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
   (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
 
   open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
-  open Conn n s b ρ uρ ρι ρ* uρ* env p p* a a* using (P; Q; isBody; module ConnTab)
   open Conn n s b ρ uρ ρι ρ* uρ* env p p* a a* using (P; Q; module ConnTab)
   open ConnTab Rs Ob al lk
   open ConnRec n s b ρ uρ ρι ρ* uρ* env p p* a a* Rs Ob al lk using (ct-rel; ct-owes)
@@ -161,6 +160,7 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
     src-lvl {j} x un nl =
       lvl-sub* (lvl-sub* (lvl-dn* (cut srcS x un nl) (qj x) [ ix 0 ]) (qj* x un nl) (zs N j))
         (≺-≼-≺ {q*} {Rel.φ RS N j} {φσ N j} (qj* x un nl) (⊑-≼ (⊑-⊕ˡ (Rel.φ RS N j) (zs N j)))) [ ix 0 ]
+
     c-cut : ∀ {k l} → OwnC N k l → Lvl q q* k l
     c-cut (bodyC x un nl) = cut bodyS x un nl
     c-cut (echoC x un nl) = src-lvl x un nl
@@ -173,9 +173,10 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
     -- A source row's put, one label down.
     src-put : ∀ {j e₀ l′} → σc N j e₀ → Pσ N j l′ → Placed q q* (j ⊕ [ ix 0 ]) (l′ ⊕ [ ix 0 ])
     src-put x (inj₁ (refl , (_ , x′ , u′ , nl′))) = lvl-placed (src-lvl x′ u′ nl′)
-    src-put {j} x (inj₂ (inj₁ (_ , l , (pt , _ , y) , _ , refl))) =
+    src-put {j} x (inj₂ (inj₁ (_ , _ , l , (pt , _ , y) , _ , refl))) =
       subst (Placed q q* (j ⊕ [ ix 0 ])) (⊕ˡ-++ l (zs* N l) [ ix 0 ]) (src-dn x pt y (zs* N l ++ [ ix 0 ]))
     src-put x (inj₂ (inj₂ (_ , _ , _ , _ , pt , y , refl))) = src-dn x pt y (ix 0 ∷ ix 0 ∷ [])
+
     c-put : ∀ {k l} → PutC N k l → Placed q q* k l
     c-put (bodyP x pl y) = cut-put bodyS x (pl , _ , y)
     c-put (echoP sx ps)  = src-put sx ps
@@ -186,17 +187,17 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
 
   -- A put past every earlier shown row's image: a shown row is the body's.
   c-put-past : ∀ N ⦃ _ : OkAt Sp N ⦄ → PutPast ct-rel N
-  c-put-past N {l = l} x sh nl x′ (pu , _) lt with ct-conn→ x
+  c-put-past N {k} {e} {k′} {_} {l} x sh nl x′ (pu , _) lt with ct-conn→ x
   ... | Connecting.burst _ _    = ⊥-elim sh
   ... | Connecting.echo _ _ _ _ = ⊥-elim sh
   ... | Connecting.kept _ _ _ _ = ⊥-elim sh
-  ... | Connecting.body bx = subst (_≺ l) (sym (ct-φc-body bx)) (past (put-c x′ pu) lt)
+  ... | Connecting.body bx = subst (_≺ l) (sym (ct-φc-body bx)) (past {k′} {l} (put-c x′ pu) lt)
     where
       nlb = λ lb → nl (ct-late-body bx lb)
 
-      past : ∀ {k′ l′} → PutC N k′ l′ → _ ≺ k′ → Rel.φ Rb N _ ≺ l′
-      past (bodyP bx′ pl y) lt′ = RestAt.put-past RB N bx sh nlb bx′ (pl , _ , y) lt′
-      past (echoP sx ps) lt′ = past-echo N sx ps bx (shown-un sh) nlb lt′
+      past : ∀ {k′ l′} → PutC N k′ l′ → k ≺ k′ → Rel.φ Rb N k ≺ l′
+      past {k₁} {l₁} (bodyP {e = e₁} bx′ pl y) lt′ = RestAt.put-past RB N {k} {e} {k₁} {e₁} {l₁} bx sh nlb bx′ (pl , _ , y) lt′
+      past (echoP {j} {l₀ = l₀} sx ps) lt′ = past-echo N {j} {l₀ = l₀} {k} sx ps bx (shown-un sh) nlb lt′
 
   ----------------------------------------------------------------------
   -- A partner's pair, fair to the connect's rows

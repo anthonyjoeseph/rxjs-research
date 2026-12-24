@@ -123,15 +123,15 @@ module ConnRow {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
   o-lanes : ∀ N ⦃ _ : OkAt Sp N ⦄ {k l} → OwnC N k l → ∀ {X} (i : X ∈ Γ) {h e′ x ys} → Rows (lookup (ρ N) i) h e′
           → k ≡ h ⊕ˡ (sub x ∷ ys) → Live (maps env) ρ N i h × ψ (maps env i N) h ⊑ l
   o-lanes N (bodyC x un nl) i {h} {_} {v} {ys} r eq = RestAt.lanes RB N x un nl (there i) {h} {_} {v} {ys} r eq
-  o-lanes N (echoC {j} x un nl) i {h} {_} {v} {ys} r eq with echo-lane N x i {h} {_} {v} {ys} r eq
+  o-lanes N (echoC {j} x un nl) i {h} {_} {v} {ys} r eq with echo-lane N {j} x i {h} {_} {v} {ys} r eq
   ... | ys′ , eqj with RestAt.lanes RR N x un nl i {h} {_} {v} {ys′} r eqj
   ...   | lv , u = lv , ⊑-trans u (⊑-trans (img-⊑ N j) (⊑-snoc⁺ (φσ N j)))
 
   p-lanes : ∀ N ⦃ _ : OkAt Sp N ⦄ {k m} → PutC N k m → ∀ {X} (i : X ∈ Γ) {h e′ x ys} → Rows (lookup (ρ N) i) h e′ → k ≡ h ⊕ˡ (sub x ∷ ys)
           → (Live (maps env) ρ N i h × ψ (maps env i N) h ⊑ m) ⊎ (late (maps env i N) h × Σ Pos λ l₀ → π (maps env i N) h l₀ × l₀ ⊑ m)
   p-lanes N (bodyP x pl _) i {h} {_} {v} {ys} r eq = RestAt.put-lanes RB N x pl (there i) {h} {_} {v} {ys} r eq
-  p-lanes N (echoP {j} sx ps) i {h} {_} {v} {ys} r eq with echo-lane N sx i {h} {_} {v} {ys} r eq
-  p-lanes N (echoP sx (inj₁ (refl , (_ , x , un , nl)))) i r eq | _ = inj₁ (o-lanes N (echoC x un nl) i r eq)
+  p-lanes N (echoP {j} sx ps) i {h} {_} {v} {ys} r eq with echo-lane N {j} sx i {h} {_} {v} {ys} r eq
+  p-lanes N (echoP sx (inj₁ (refl , (_ , x , un , nl)))) i {h} {_} {v} {ys} r eq | _ = inj₁ (o-lanes N (echoC x un nl) i {h} {_} {v} {ys} r eq)
   p-lanes N (echoP {j} sx (inj₂ (inj₁ (x , _ , l , (pl , _) , _ , refl)))) i {h} {_} {v} r _ | ys′ , eqj with RestAt.put-lanes RR N x pl i {h} {_} {v} {ys′} r eqj
   ... | inj₁ (lv , u)            = inj₁ (lv , ⊑-trans u (⊑-trans (⊑-⊕ˡ l (zs* N l)) (⊑-snoc⁺ _)))
   ... | inj₂ (lt , l₁ , pt , u) = inj₂ (lt , l₁ , pt , ⊑-trans u (⊑-trans (⊑-⊕ˡ l (zs* N l)) (⊑-snoc⁺ _)))
