@@ -16,14 +16,14 @@ open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (tt)
 open import Function using (_⇔_; Equivalence)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst; subst₂)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Ev; EmissionSet; Unpinned; out; end; _≺_; After; module Values)
-open import denotation.Laws.Worlds using (⊑-refl; ⊕-injˡ; ⊕-injʳ; plain-ix; inW; nest⁼; world-after; module InvAt; Ok; InvD)
+open import denotation.EmissionSet using (Ev; EmissionSet; Unpinned; out; end; _≺_; module Values)
+open import denotation.Laws.Worlds using (⊑-refl; ⊕-injˡ; ⊕-injʳ; plain-ix; inW; nest⁼; world-after; module InvAt; InvD)
 open import denotation.Laws.Nth using (module Nths)
 open import denotation.Laws.Cut using (inv-sub)
 open import denotation.Laws.BoundedInv using (module BoundedI)
@@ -31,13 +31,13 @@ import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.ListTR using (ent)
-open import simultaneous.TableCorr using (OkAt; Corr)
+open import simultaneous.TableCorr using (OkAt; Corr; module Rel)
 open import simultaneous.TableKit using (TR; ends) renaming (M to Matches)
-open import simultaneous.TablePos using (Ren; Tab)
-open import simultaneous.TableDen using (Admits; Aligned; tab-at; tab-inv; admits-at; den-ex; den-ok; den)
-open import simultaneous.TableEnv using (EnvR; lw; lw*; maps)
+open import simultaneous.TablePos using (Ren; Tab; _⊕ˡ_)
+open import simultaneous.LaneEndSched using (readerR)
+open import simultaneous.TableDen using (Admits; Aligned; tab-at; tab-inv; admits-at; den-ex; den-ok)
+open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; module Out)
 open import simultaneous.TableFair using (LinkedOn; lv-of)
-open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.MergeCorr using (module MergeCorr)
 open import simultaneous.MergeHeld using (module MergeHeld)
@@ -49,6 +49,24 @@ open import simultaneous.SeatPoints using (module SeatPoints)
 import simultaneous.SchedMap as SM
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
+
+-- An end among a level's values' lanes', and its image.
+record EndOf {A : Set} (Nth : Pos → A → Set) (Row : ∀ {q a} → Nth q a → Set) (img : ∀ {q a} → Nth q a → Pos) (c* : Pos) : Set where
+  no-eta-equality ; pattern
+  constructor endat
+  field
+    {q}  : Pos
+    {a}  : A
+    nth  : Nth q a
+    row  : Row nth
+    img≡ : c* ≡ img nth
+
+-- A put, at a reader's child or a first one, is no end's image.
+put-not-end : ∀ {l l′ w r} → l ≡ l′ ⊕ [ sub r ] ⊎ l ≡ l′ ⊕ [ ix 0 ] → ¬ l ≡ w ⊕ [ last ]
+put-not-end {l′ = l′} {w} (inj₁ a) b with ⊕-injʳ l′ w (trans (sym a) b)
+... | ()
+put-not-end {l′ = l′} {w} (inj₂ a) b with ⊕-injʳ l′ w (trans (sym a) b)
+... | ()
 
 module ConcatSched {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
@@ -113,15 +131,8 @@ module ConcatSched {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
     module _ (N : ℕ) ⦃ okS : OkAt Sp N ⦄ where
 
       -- Level i's lane's end, with its image.
-      record EndAt (i : ℕ) (c c* : Pos) : Set where
-        no-eta-equality ; pattern
-        constructor endat
-        field
-          {q}  : Pos
-          {a}  : A
-          nth  : Values.Nth (oM N) i q a
-          row  : RTc N (NT.nth-val N nth) c end
-          img  : c* ≡ lφ (RCc N (NT.nth-val N nth)) c
+      EndAt : ℕ → Pos → Pos → Set
+      EndAt i c = EndOf (Values.Nth (oM N) i) (λ nth → RTc N (NT.nth-val N nth) c end) (λ nth → lφ (RCc N (NT.nth-val N nth)) c)
 
       -- A value's image is `each`'s row, and each such row is one's.
       val-row* : ∀ {q a} → oM N q (out a) → oM* N (val* N q) (out a)
@@ -245,20 +256,25 @@ module ConcatSched {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
           (nest⁼ rw (inW (BoundedI.row-w ok* k (CB*.fD N) fi* Io* sb (ent (3 + N) n (lane* a) (uρ*c N) s* y , lt)))) (⊑-refl l)
         where module Nths* = Nths O*
 
+    -- So an elaborated lane's row is no value's image.
+    row-off-val : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a l e′ q′ a′} (xo : oM N q (out a)) → Started N xo → TR (ETab (RCc N xo) N) l e′ → oM N q′ (out a′) → ¬ l ≡ val* N q′
+    row-off-val N {l = l} {a′ = a′} xo st y* x e = go (cc-lane-at* N xo st y*)
+      where
+        go : ∀ {q* a e′} → LaneC* N q* a l e′ → ⊥
+        go (_ , _ , sb* , y₁ , lt) = lane-off N sb* y₁ lt (subst (λ z → oM* N z (out a′)) (sym e) (val-row* N x))
+
+    -- A put lies at no lane's end's image.
+    put-off-end : ∀ {N} (R R′ : LaneRec N) {y l c} → lPut R y l → TR (LaneRec.tab R′) c end → ¬ l ≡ lφ R′ c
+    put-off-end {N} R R′ {c = c} ((l′ , _ , _ , sh , _) , _) ty e =
+      put-not-end {l′ = l′} {w = Rel.φ (Out.rel (LaneRec.lane R′)) N c ⊕ˡ (sub (readerR (LaneRec.stE R′)) ∷ ix 1 ∷ ix 0 ∷ [])} sh (trans e (end-img R′ ty))
+
     cc-put-unhanded : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a y e l e′} (xo : oM N q (out a)) → Started N xo → TR (LaneRec.tab (RCc N xo)) y e
                     → TR (ETab (RCc N xo) N) l e′ → lPut (RCc N xo) y l → ¬ CB*.BN.Queued N l
-    cc-put-unhanded N {l = l} xo st y y* ((l′ , _ , _ , sh , _) , _) h = go (AG.queued← N h)
+    cc-put-unhanded N {l = l} xo st _ y* pu h = go (AG.queued← N h)
       where
         go : (Σ Pos λ q′ → Σ A λ a′ → oM N q′ (out a′) × l ≡ val* N q′) ⊎ (Σ ℕ λ j → Σ Pos λ c′ → EndAt N j c′ l × CB.BN.Queued N c′) → ⊥
-        go (inj₁ (_ , _ , x , refl)) =
-          let (_ , _ , sb* , y₁ , lt) = cc-lane-at* N xo st y* in lane-off N sb* y₁ lt (val-row* N x)
-        go (inj₂ (_ , c′ , endat nth (_ , ty) e , _)) = off sh (trans e (end-img (RCc N (NT.nth-val N nth)) ty))
-          where
-            off : ∀ {r w} → l ≡ l′ ⊕ [ sub r ] ⊎ l ≡ l′ ⊕ [ ix 0 ] → l ≡ w ⊕ [ last ] → ⊥
-            off {w = w} (inj₁ a) b with ⊕-injʳ l′ w (trans (sym a) b)
-            ... | ()
-            off {w = w} (inj₂ a) b with ⊕-injʳ l′ w (trans (sym a) b)
-            ... | ()
+        go (inj₁ (_ , _ , x , e)) = row-off-val N xo st y* x e
+        go (inj₂ (_ , _ , endat nth (_ , ty) e , _)) = put-off-end (RCc N xo) (RCc N (NT.nth-val N nth)) pu ty e
 
     -- A value runs exactly where its image does.
     cc-runs→ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → CB.BN.Indexed N q → CB*.BN.Indexed N (val* N q)

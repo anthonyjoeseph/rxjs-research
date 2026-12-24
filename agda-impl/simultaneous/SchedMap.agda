@@ -8,9 +8,9 @@
 -- and its lane ends alike.
 module simultaneous.SchedMap where
 
-open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using ([]; _∷_; [_])
-open import Data.Nat using (ℕ; zero; suc; _∸_; _<_)
+open import Data.Empty using (⊥-elim)
+open import Data.List using ([_])
+open import Data.Nat using (ℕ; zero; suc; _<_)
 open import Data.Nat.Properties using (≤-refl; m<n⇒m<1+n; m<1+n⇒m<n∨m≡n)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)

@@ -164,16 +164,6 @@ puts are fair as its rows are. Settled by bodies.
 Members: `cb-row←`, `cb-put-under`, `cz-row←`, `sr-row←`, `sr-src-row←`,
 `sr-pin-noput`, `sr-src-apart`, `sr-src-below`, `sr-src-pin`.
 
-#### THE BOUNDED MERGE'S QUEUE
-
-Two lanes are ordered down their chains, each lane under its value's row
-or under another's handed end. Open: the elaborated queue seats each lane
-under the image of the row the plain one does, a value's or an end's.
-Untried. Settled by reading both queues' runs off the listing, or a lane
-handed off past a different image.
-
-Members: `cc-own*`, `cc-behind*`.
-
 #### THE BOUNDED MERGE'S SETTLING
 
 Its rows settle as the seated joiner's (`JoinGenHang`). Open: a lane row
@@ -184,18 +174,6 @@ them. Untried. Settled by bodies, or a queued lane started only past a
 shallower cut's hangs.
 
 Members: `cc-seat-settle`, `cc-pin-settle`, `cc-val-sub`, `cc-done*-agree`, `cc-hand*-agree`.
-
-#### THE BOUNDED MERGE'S SEATING
-
-The bounded merge's record and its pairs' holder are written. Open: the
-seating's facts read off the listing, the queue's state a run's, the
-elaborated queue subscribing where the plain one does. Untried. Settled
-by bodies.
-
-Members: `cc-lane-at*`, `cc-lane-of*`, `cc-lane-same`, `cc-hand→*`,
-`cc-hand*←`, `cc-hand-not-src`, `cc-put-unhanded`, `cc-done?`, `cc-done*?`,
-`cc-runs→`, `cc-runs←`, `cc-done-src`, `cc-done-lane`, `cc-sub*-started`,
-`cc-rc-sub*`, `cc-sub*-at`.
 
 #### THE CLOSER AND THE SHARE
 

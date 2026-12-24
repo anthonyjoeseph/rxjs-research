@@ -72,24 +72,17 @@ module ConcatOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
     -- A lane's row, at its value's lane.
     lane-c : ∀ N {q q′ a a′ c} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → q ≡ q′ → RTc N xo′ c end → LaneC N q a c end
-    lane-c N xo xo′ refl y = at (o-func xo xo′)
-      where
-        at : ∀ {a c} → a ≡ _ → LaneC N _ a c end
-        at refl = →lane-c N xo′ y (rc-after N xo′ (proj₂ y))
+    lane-c N {q} {c = c} xo xo′ refl y = subst (λ b → LaneC N q b c end) (o-func xo′ xo) (→lane-c N xo′ y (rc-after N xo′ (proj₂ y)))
 
     -- A position its outer, its values and its lanes' ends lie against as
-    -- their images lie against its image.
-    record Placed (N : ℕ) (c c* : Pos) : Set where
-      no-eta-equality
-      field
-        src  : ∀ {c₀} → oM N c₀ end → (c₀ ≼ c ⇔ srcφ N c₀ ≼ c*)
-        vals : ∀ {q a} → oM N q (out a) → (q ≺ c ⇔ val* N q ≺ c*)
-        lane : ∀ {q a c′} (xo : oM N q (out a)) → RTc N xo c′ end → (c′ ≼ c ⇔ lφ (RCc N xo) c′ ≼ c*)
-
-    done-by : ∀ N ⦃ _ : OkAt Sp N ⦄ {c c*} → Placed N c c* → MJ.J.Done N c ⇔ MJ*.J.Done N c*
-    done-by N {c} {c*} Pl = mk⇔ to from
+    -- their images lie against its image is one its end is decided alike at.
+    done-by : ∀ N ⦃ _ : OkAt Sp N ⦄ {c c*}
+            → (∀ {c₀} → oM N c₀ end → (c₀ ≼ c ⇔ srcφ N c₀ ≼ c*))
+            → (∀ {q a} → oM N q (out a) → (q ≺ c ⇔ val* N q ≺ c*))
+            → (∀ {q a c′} (xo : oM N q (out a)) → RTc N xo c′ end → (c′ ≼ c ⇔ lφ (RCc N xo) c′ ≼ c*))
+            → MJ.J.Done N c ⇔ MJ*.J.Done N c*
+    done-by N {c} {c*} src vals lane = mk⇔ to from
       where
-        open Placed Pl
         lane→ : ∀ {q a} → oM N q (out a) → Ended (LaneC N q a) c → Ended (LaneC* N (val* N q) a) c*
         lane→ xo (c′ , y , le) =
           let (y₁ , _) = lane→c N xo y in
@@ -140,26 +133,27 @@ module ConcatOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         go (inj₁ le) = [ (λ lt → ⊥-elim (no x x′ lt)) , (λ e → e) ]′ (≼-split {c} {c′} le)
 
     cc-done-src : ∀ N ⦃ _ : OkAt Sp N ⦄ {c} → oM N c end → MJ.J.Done N c ⇔ MJ*.J.Done N (srcφ N c)
-    cc-done-src N {c} x = done-by N at
+    cc-done-src N {c} x = done-by N src vals lane
       where
-        at : Placed N c (srcφ N c)
-        Placed.src  at x₀ with src-one N x₀ x
-        ... | refl = mk⇔ (λ _ → ⊑-≼ (⊑-refl (srcφ N c))) (λ _ → ⊑-≼ (⊑-refl c))
-        Placed.vals at {q} {a} xo =
+        no-out : ∀ {a₀ : A} → ¬ end ≡ out a₀
+        no-out ()
+        src : ∀ {c₀} → oM N c₀ end → (c₀ ≼ c ⇔ srcφ N c₀ ≼ srcφ N c)
+        src x₀ = at (src-one N x₀ x)
+          where
+            at : ∀ {c₀} → c₀ ≡ c → (c₀ ≼ c ⇔ srcφ N c₀ ≼ srcφ N c)
+            at refl = mk⇔ (λ _ → ⊑-≼ (⊑-refl (srcφ N c))) (λ _ → ⊑-≼ (⊑-refl c))
+        vals : ∀ {q a} → oM N q (out a) → (q ≺ c ⇔ val* N q ≺ srcφ N c)
+        vals {q} xo =
           subst (λ z → q ≺ c ⇔ val* N q ≺ z) (sym (srcAt-ˡ N (RO.φ N c)))
             (proj₁ (twin-ext {q} {RO.φ N q} {c} {RO.φ N c} [] (sub c₁ ∷ ix 1 ∷ ix 0 ∷ []) [] (srcZs N (RO.φ N c))
-              (rel-twin (Out.rest Os) N xo x tt tt (nl-ev (RO.corr N) xo (λ ())) (nl-ev (RO.corr N) x (λ ())) (λ { refl → no-out (RO.func x xo) }))))
-          where
-            no-out : ∀ {a₀} → ¬ _≡_ {A = Ev A} end (out a₀)
-            no-out ()
-        Placed.lane at {c′ = c′} xo y = AG.order-≼ N {c′} {lφ (RCc N xo) c′} {c} {srcφ N c} (proj₁ (src-lane N x xo y))
+              (rel-twin (Out.rest Os) N xo x tt tt (nl-ev (RO.corr N) xo (λ ())) (nl-ev (RO.corr N) x (λ ())) (λ e → no-out (RO.func (subst (λ z → oM N z end) (sym e) x) xo)))))
+        lane : ∀ {q a c′} (xo : oM N q (out a)) → RTc N xo c′ end → (c′ ≼ c ⇔ lφ (RCc N xo) c′ ≼ srcφ N c)
+        lane {c′ = c′} xo y = AG.order-≼ N {c′} {lφ (RCc N xo) c′} {c} {srcφ N c} (proj₁ (src-lane N x xo y))
 
     cc-done-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c} (xo : oM N q (out a)) → RTc N xo c end → RS N xo ≺ c
                  → MJ.J.Done N c ⇔ MJ*.J.Done N (lφ (RCc N xo) c)
-    cc-done-lane N {c = c} xo y _ = done-by N at
-      where
-        c* = lφ (RCc N xo) c
-        at : Placed N c c*
-        Placed.src  at {c₀} x₀ = AG.order-≼ N {c₀} {srcφ N c₀} {c} {c*} (proj₁ (twin-sym {c₀} {srcφ N c₀} {c} {c*} (src-lane N x₀ xo y)))
-        Placed.vals at x₀ = Pt.mark-end N x₀ xo y
-        Placed.lane at {c′ = c′} xo′ y′ = AG.order-≼ N {c′} {lφ (RCc N xo′) c′} {c} {c*} (Pt.end-end N xo xo′ y y′)
+    cc-done-lane N {c = c} xo y _ = done-by N
+      (λ {c₀} x₀ → AG.order-≼ N {c₀} {srcφ N c₀} {c} {c*} (proj₁ (twin-sym {c₀} {srcφ N c₀} {c} {c*} (src-lane N x₀ xo y))))
+      (λ x₀ → Pt.mark-end N x₀ xo y)
+      (λ {_} {_} {c′} xo′ y′ → AG.order-≼ N {c′} {lφ (RCc N xo′) c′} {c} {c*} (Pt.end-end N xo xo′ y y′))
+      where c* = lφ (RCc N xo) c
