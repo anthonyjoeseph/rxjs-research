@@ -31,7 +31,7 @@ open import Relation.Nullary.Decidable.Core using (T?)
 open import Tree using (Obs)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; inside; _⊕_; _<ᵖ_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (pin; skip; Unpinned; _≼_; _≺_; Ev; out; end; Superseded)
+open import denotation.EmissionSet using (pin; skip; Unpinned; _≼_; _≺_; Ev; out; end; Superseded; EmissionSet)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-snoc⁺; ⊑-trans; ⊑-≼; module InvAt; world-after⁼; inside-⊑; Real; real-init)
 open import denotation.Laws.Modulus using (≼-trans; ≺-trans; ≼-≺-≺; ≺-≼-≺; ≼-or-≻; ≼-split; ≼-refl; ≺→≼; ≺-irrefl; AgreeTo; upto)
 open import simultaneous.Horizon using (Tag; free; held; module Cuts)
@@ -201,6 +201,18 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
           off?        : Off?
           kept-pull   : KeptPull
 
+      -- A joiner running every lane, each cut off where the next value
+      -- arrives.
+      record Supersedes : Set where
+        field
+          run  : ∀ N q → Runs N q
+          run* : ∀ N q → Runs* N q
+          off→ : ∀ {N q k} → Off N q k → Superseded (oM N) q k
+          off← : ∀ {N q k} → Superseded (oM N) q k → Off N q k
+          off*→ : ∀ {N q k} → Off* N q k → Superseded (oM* N) q k
+          off*← : ∀ {N q k} → Superseded (oM* N) q k → Off* N q k
+          off?  : Off?
+
       module On (H : JoinMerge.Base.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J) where
         open JoinGen.GenBase.Pairs.Hangs H using (bd→; bd*→; off*-up)
 
@@ -297,9 +309,8 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         -- first superseding value, fair to the lane, bounds the lane's hangs
         -- on both sides, so the pin's connects lie before them, and the pin
         -- settles as its lane's (`JoinGenCut.GenCut.lpin-pull`).
-        module Superseding (run : ∀ N q → Runs N q) (run* : ∀ N q → Runs* N q)
-                           (off→ : ∀ {N q k} → Off N q k → Superseded (oM N) q k) (off← : ∀ {N q k} → Superseded (oM N) q k → Off N q k)
-                           (off*→ : ∀ {N q k} → Off* N q k → Superseded (oM* N) q k) where
+        module Superseding (Su : Supersedes) where
+          open Supersedes Su
 
           val≺ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} → oM N q (out a) → oM N q′ (out a′) → (q ≺ q′ ⇔ val* N q ≺ val* N q′)
           val≺ N xo x = MergeSeats.PartsOrd.val≺ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk N xo x
@@ -451,6 +462,25 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
                   first (q₁ , a₁ , x₁ , qq₁ , q₁q′ , mn) = done F.nr F.pp
                     where module F = K.Sup.First x′ qq′ q′k x₁ qq₁ q₁q′ mn
 
+          -- Two cuts agreeing up to a row supersede a value before it alike.
+          sup-agree : ∀ {X : Set} {o o′ : EmissionSet X} {z q} → AgreeTo z o o′ → (Superseded o q z → Superseded o′ q z) × (Superseded o′ q z → Superseded o q z)
+          sup-agree oa = (λ { (q′ , a′ , x , l₁ , l₂) → q′ , a′ , proj₁ (upto oa {q′} {out a′} (≺→≼ {q′} l₂)) x , l₁ , l₂ })
+                       , (λ { (q′ , a′ , x , l₁ , l₂) → q′ , a′ , proj₂ (upto oa {q′} {out a′} (≺→≼ {q′} l₂)) x , l₁ , l₂ })
+
+          -- What such a joiner owes, built here once: at a concrete joiner the
+          -- record's fields are compared by unfolding it.
+          owes : Owes
+          owes = record
+            { runs-agree* = λ {_} {_} {_} {q*} _ _ _ → (λ _ → run* _ q*) , (λ _ → run* _ q*)
+            ; cuts-agree* = λ {_} {_} {_} {q*} oa _ → (λ c → off*← {q = q*} (proj₁ (sup-agree {q = q*} oa) (off*→ c))) , (λ c → off*← {q = q*} (proj₂ (sup-agree {q = q*} oa) (off*→ c)))
+            ; cuts-agree = λ {_} {_} {_} {q} oa _ c → off← {q = q} (proj₁ (sup-agree {q = q} oa) (off→ c))
+            ; off? = off?
+            ; kept-pull = λ le xo′ y′ ly _ nr _ ck pl cl → kept-pull le xo′ y′ ly nr ck pl cl }
+
+          -- Its cuts, read off its images'.
+          backs : OffBack
+          backs N {q} {a} {k} {e} {z} xo y _ h nc = off-back N {q} {a} {k} {e} {z} xo y h (λ c → nc (off*← c))
+
         module Settle (Ow : Owes) (off-back : OffBack) where
           open Owes Ow
 
@@ -587,3 +617,8 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
             ; off? = off?
             ; kept-pull = kept-pull
             ; pin-settle = pin-settle }
+
+        -- A superseding joiner's rows settle.  No type stated, and joined
+        -- here: its owings handed to `Settle` from another module are
+        -- compared by unfolding.
+        sup-settles = λ (Su : Supersedes) → Settle.settles (Superseding.owes Su) (Superseding.backs Su)

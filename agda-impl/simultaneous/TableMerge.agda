@@ -58,7 +58,8 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         ; kept-pull = λ { _ _ _ _ _ _ _ () _ _ } }
 
       -- Over abstract hangs: the concrete ones exhaust the heap.
-      merge-by = λ (H : JoinMerge.Base.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeJ) → JoinPlain.PlainBy.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeJ H owes (λ _ _ _ _ _ _ ())
+      merge-by = λ (H : JoinMerge.Base.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeJ) → JoinPlain.PlainBy.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeJ H
+        (JoinSettle.Plain.On.Settle.settles n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeJ H owes (λ _ _ _ _ _ _ ()))
 
   merge-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                → JoinGenJoin.Joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* (mergeᶠ nothing) Sp
