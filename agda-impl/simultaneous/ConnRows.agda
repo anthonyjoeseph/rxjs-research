@@ -42,7 +42,7 @@ open import simultaneous.TableDen using (Aligned; Admits; admits-step; dlist; ta
 open import simultaneous.TableFair using (LinkedOn; Fair; Good; good; Parts; Seated; roots; fair-ord; fair-to; fair-dn; fair-wk; seat-wk)
 open import simultaneous.TableEnv using (RestAt; Out; EnvR; EnvTo; EnvFrom; HotAt; World; at-hot; maps; lw; lw*; rel-pre)
 open import simultaneous.TableHot using (reader*; module ConnEnv)
-open import simultaneous.PosDown using (tw-ah; bh-btw; ext⇔)
+open import simultaneous.PosDown using (tw-ah; bh-btw; ext⇔; past-dn)
 open import simultaneous.ConnPos using (if-t→)
 open import simultaneous.ConnCx using (ConnCx; module ConnCx)
 open import simultaneous.ConnTable using (module Conn)
@@ -202,10 +202,6 @@ module ConnRow {Γ A B} (cx : ConnCx Γ A B) where
 
   body-in : ∀ N {w} → World ρ′ N A0 w → World ρ N p w
   body-in N = transfer⁼ (λ { (inj₁ (_ , r)) → inj₂ (src-in N (src-row N r)) ; (inj₂ h) → inj₁ h }) (inW (step here plain-ix))
-
-  -- Down what is put, before a pair and not over it.
-  past-dn : ∀ {l z*} ws → l ≺ z* × ¬ l ⊑ z* → (l ⊕ˡ ws) ≺ z* × ¬ (l ⊕ˡ ws) ⊑ z*
-  past-dn {l} {z*} ws (lt , off) = proj₁ (ext⇔ ws off) lt , λ u → off (⊑ˡ-up {l} {z*} ws u)
 
   own-to : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → Fair₀ N p p* asRoot z z* → ∀ {j e} → σc N j e → Unpinned e → ¬ Rel.Late RS N j → j ≺ z → Rel.φ RS N j ≺ z* × ¬ Rel.φ RS N j ⊑ z*
   own-to N F x un nl lt = let B = RestAt.twin RR N (to-src F) x un nl in proj₁ (bh-btw B) lt , proj₂ (proj₂ (proj₂ B))

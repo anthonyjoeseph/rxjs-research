@@ -19,10 +19,10 @@ open import denotation.EmissionSet using (_≺_; _≼_)
 open import denotation.Events using (<ᵖ-part)
 open import denotation.Laws.Modulus using (≺-absurd; ≺-ext; ≺-≼-≺; ≺-trans; ≺-irrefl; ≼-or-≻; ≼-split)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc; ⊑-snoc⁺; ⊑-≼; ⊕-injʳ)
-open import denotation.Position using (Label; ix; sub; _⊕_; _∙_; instant; path)
+open import denotation.Position using (Pos; Label; ix; sub; _⊕_; _∙_; instant; path)
 open import simultaneous.Horizon using (past-child)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.TablePos using (Lvl; Placed; Twin; Ahead; Behind; _⊕ˡ_; ⊑-⊕ˡ; ⊕ˡ-⊕; ⊕ˡ-++; twin-ext; lvl-sub; pl-sub; apart-ext; lt-up)
+open import simultaneous.TablePos using (Lvl; Placed; Twin; Ahead; Behind; _⊕ˡ_; ⊑-⊕ˡ; ⊕ˡ-⊕; ⊕ˡ-++; ⊑ˡ-up; twin-ext; lvl-sub; pl-sub; apart-ext; lt-up)
 open import simultaneous.TakeCut using (inst-⊕)
 
 -- Apart from a position, a row and its descendants order alike against
@@ -38,6 +38,26 @@ past-ext {o} {b} l (l′ ∷ ls) nb =
 ext⇔ : ∀ {o b} ls → ¬ o ⊑ b → (o ≺ b → (o ⊕ˡ ls) ≺ b) × ((o ⊕ˡ ls) ≺ b → o ≺ b)
 ext⇔ []       _  = (λ lt → lt) , (λ lt → lt)
 ext⇔ {o} {b} (l ∷ ls) nb = past-ext {o} {b} l ls nb
+
+-- Down a walk, before a pair and not over it.
+past-dn : ∀ {l z*} ws → l ≺ z* × ¬ l ⊑ z* → (l ⊕ˡ ws) ≺ z* × ¬ (l ⊕ˡ ws) ⊑ z*
+past-dn {l} {z*} ws (lt , off) = proj₁ (ext⇔ ws off) lt , λ u → off (⊑ˡ-up {l} {z*} ws u)
+
+-- A walk ended by a label starts with one.
+cons-of : ∀ (as : List Label) b bs → Σ Label λ h → Σ (List Label) λ t → as L.++ (b ∷ bs) ≡ h ∷ t
+cons-of []       b bs = b , bs , refl
+cons-of (a ∷ as) b bs = a , as L.++ (b ∷ bs) , refl
+
+-- What holds of all under a pair holds of all under a pair down a walk
+-- of it.
+walk-r : ∀ {ℓ} (P : Pos → Set ℓ) {b* k*} zs* → k* ≡ b* ⊕ˡ zs* → (∀ h t → P (b* ⊕ˡ (h ∷ t))) → ∀ l* ls* → P (k* ⊕ˡ (l* ∷ ls*))
+walk-r P {b*} zs* refl F l* ls* with cons-of zs* l* ls*
+... | h , t , eq = subst P (trans (cong (b* ⊕ˡ_) (sym eq)) (⊕ˡ-++ b* zs* (l* ∷ ls*))) (F h t)
+
+walk₂ : ∀ {ℓ} (P : Pos → Pos → Set ℓ) {b b* k k*} zs zs* → k ≡ b ⊕ˡ zs → k* ≡ b* ⊕ˡ zs* → (∀ l ls l* ls* → P (b ⊕ˡ (l ∷ ls)) (b* ⊕ˡ (l* ∷ ls*)))
+      → ∀ l ls l* ls* → P (k ⊕ˡ (l ∷ ls)) (k* ⊕ˡ (l* ∷ ls*))
+walk₂ P {k* = k*} zs zs* e e* F l ls l* ls* =
+  walk-r (λ z → P z (k* ⊕ˡ (l* ∷ ls*))) zs e (λ h t → walk-r (P _) zs* e* (F h t) l* ls*) l ls
 
 -- A ROW PAST THE CUT STAYS CUT ALIKE ONE LABEL DOWN, its instant
 -- unchanged.

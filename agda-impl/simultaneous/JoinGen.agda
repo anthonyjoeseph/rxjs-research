@@ -20,7 +20,7 @@ open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂; cong)
@@ -144,9 +144,9 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         o-out  : ∀ N {z q a} → Mark (BdoM N) z → (xo : oM N q (out a)) → ¬ World ρ N (RS N xo) z
         l-out  : ∀ N {z q a q′ a′} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → Under N xo′ xo → Mark (BdL N q a) z → ¬ World ρ N (RS N xo′) z
         mark-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b a′} (xo : oM N q (out a)) → oM N b (out a′) → b ⊑ RS N xo
-                  → SFair N xo true (b ⊕ [ ix 0 ]) (val* N b ⊕ [ ix 0 ])
+                  → SFair N xo asRow (b ⊕ [ ix 0 ]) (val* N b ⊕ [ ix 0 ])
         hand-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ c} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → RT N xo′ c end → Hand N c → c ⊑ RS N xo
-                  → SFair N xo true (c ⊕ [ ix 0 ]) (φ′ N (c ⊕ [ ix 0 ]))
+                  → SFair N xo asRow (c ⊕ [ ix 0 ]) (φ′ N (c ⊕ [ ix 0 ]))
 
     module Pairs (Hd : Hold) where
       open Hold Hd
@@ -180,10 +180,10 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                → (k ≺ z → φ′ N k ≺ z*) × (φ′ N k ≺ z* → k ≺ z)
       root-row N {k = k} {z = z} {z*} xo F y ly un nl =
         retarget {k} {z} {z*} {Rel.φ R N k ⊕ˡ lZs (RC N xo) k} {φ′ N k} (trans (lane-φ xo y ly) (lφ-ˡ (RC N xo) k))
-          (chain {k} {z} {Rel.φ R N k} {Rel.φ R N k ⊕ˡ lZs (RC N xo) k} {z*} (bh-btw B) (ext⇔ (lZs (RC N xo) k) (proj₂ (proj₂ (proj₂ B)))))
+          (chain {k} {z} {Rel.φ R N k} {Rel.φ R N k ⊕ˡ lZs (RC N xo) k} {z*} (bh-btw bh) (ext⇔ (lZs (RC N xo) k) (proj₂ (proj₂ (proj₂ bh)))))
         where
           R = Out.rel (LaneRec.lane (RC N xo))
-          B = RestAt.twin (Out.rest (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄ F (rt-tab N xo y) un (lane-nl xo y ly nl)
+          bh = RestAt.twin (Out.rest (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄ F (rt-tab N xo y) un (lane-nl xo y ly nl)
 
       root-put : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e l z z*} (xo : oM N q (out a)) → EnvCut (maps env) ρ N z z* → SFair N xo asRoot z z* → RT N xo k e → RS N xo ≺ k → Put′ N k l
                → k ≺ z → l ≺ z*
@@ -440,7 +440,7 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                  → oM N k e → Unpinned e → ¬ Late′ N k → ¬ k ⊑ RS N xo → (k ≺ z → φo N k ≺ z*) × (φo N k ≺ z* → k ≺ z)
       root-apart N {k = k} {z = z} {z*} xo ord x un nl nb =
         subst (λ w → (k ≺ z → w ≺ z*) × (w ≺ z* → k ≺ z)) (sym (proj₂ zs))
-          (meet⇔ (proj₁ (ord (proj₁ (SO.src-fair N xo) [] (proj₁ zs) x un (λ l → nl (src-late← x l)) nb))))
+          (meet⇔ {k} {RO.φ N k ⊕ˡ proj₁ zs} {z} {z*} (proj₁ (ord {asRow} {k} {RO.φ N k ⊕ˡ proj₁ zs} (proj₁ (SO.src-fair N xo) [] (proj₁ zs) x un (λ l → nl (src-late← x l)) nb))))
         where zs = φo-ˡ N x un
 
       lane-outer : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a a* z z*} (xo : oM N q (out a)) → oM* N (φo N q) (out a*) → Mark (BdL N q a) z → Mark (BdL* N (φo N q) a*) z*
@@ -494,7 +494,7 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           ly′ = proj₂ (lane→ N xo′ yl′)
           kept : LKeep N xo xo′ k ⊎ (k ⊑ RS N xo × RT N xo′ k end × Hand N k) → LParts N xo′ (RS N xo) (laneX (RS* N xo)) (LKeep N xo xo′)
                → (k ≺ z → φ′ N k ≺ z*) × (φ′ N k ≺ z* → k ≺ z)
-          kept (inj₁ kk) L = meet⇔ (proj₁ (BdFair.ords bf (lp-lrow N xo′ L y′ ly′ un′ (lane-nl xo′ y′ ly′ nl′) kk)))
+          kept (inj₁ kk) L = meet⇔ {k} {φ′ N k} {z} {z*} (proj₁ (BdFair.ords bf (lp-lrow N xo′ L y′ ly′ un′ (lane-nl xo′ y′ ly′ nl′) kk)))
           kept (inj₂ hd) _ = held-ord N xo xo′ (BdFair.ords bf) hd
           hang : LParts N xo′ (RS N xo) (laneX (RS* N xo)) (LKeep N xo xo′) ⊎ Under N xo′ xo → (k ≺ z → φ′ N k ≺ z*) × (φ′ N k ≺ z* → k ≺ z)
           hang (inj₁ L) = kept (kept-or-held N xo xo′ y′) L
