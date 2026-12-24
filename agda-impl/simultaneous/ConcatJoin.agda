@@ -38,6 +38,8 @@ open import simultaneous.MergeCorr using (module MergeCorr)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
 
 open import simultaneous.ConcatSeat using (module ConcatSeat)
+open import simultaneous.ConcatSched using (module ConcatSched)
+open import simultaneous.BoundedDone using (bounded-done?)
 
 module ConcatJoin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
@@ -49,20 +51,8 @@ module ConcatJoin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
               (k : ℕ) where
     open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
     open ConcatSeat.Seat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
-
-    ----------------------------------------------------------------------
-    -- WHAT THE ELABORATED HALF OWES BEYOND ITS DEFINITIONS.
-    postulate
-      -- the elaborated lanes are the plain ones' images
-      cc-lane-at* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a l e′} (xo : oM N q (out a)) → Started N xo → TR (ETab (RCc N xo) N) l e′ → LaneC* N (val* N q) a l e′
-      cc-lane-of* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q* a* l e*} → oM* N q* (out a*) → LaneC* N q* a* l e*
-                  → Σ Pos λ q → Σ A λ a → Σ (oM N q (out a)) λ xo → (Started N xo × TR (ETab (RCc N xo) N) l e*) × q* ≡ val* N q
-      -- a hand-off: alike in the image, past no put
-      cc-hand→* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c} (xo : oM N q (out a)) → Started N xo → TR (LaneRec.tab (RCc N xo)) c end → CB.BN.Queued N c
-                → CB*.BN.Queued N (lφ (RCc N xo) c)
-      cc-hand*← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c} (xo : oM N q (out a)) → Started N xo → TR (LaneRec.tab (RCc N xo)) c end → CB*.BN.Queued N (lφ (RCc N xo) c)
-                → CB.BN.Queued N c
-      cc-put-unhanded : ∀ N {q a y e l} (xo : oM N q (out a)) → Started N xo → TR (LaneRec.tab (RCc N xo)) y e → lPut (RCc N xo) y l → ¬ CB*.BN.Queued N l
+    open ConcatSched.Sched n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
+      using (cc-lane-at*; cc-lane-of*; cc-hand→*; cc-hand*←; cc-put-unhanded; cc-runs→; cc-runs←)
 
     -- THE BOUNDED MERGE'S SEATING.
     ccSeat : Seating
@@ -77,7 +67,7 @@ module ConcatJoin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     Seating.lane-of* ccSeat = cc-lane-of*
     Seating.hand→* ccSeat = λ N xo y h → cc-hand→* N xo (proj₁ y) (proj₂ y) h
     Seating.hand*← ccSeat = λ N xo y h → cc-hand*← N xo (proj₁ y) (proj₂ y) h
-    Seating.put-unhanded ccSeat = λ N xo y pu → cc-put-unhanded N xo (proj₁ y) (proj₂ y) pu
+    Seating.put-unhanded ccSeat = λ N xo y y* pu → cc-put-unhanded N xo (proj₁ y) (proj₂ y) (proj₂ y*) pu
 
     ----------------------------------------------------------------------
     -- THE BOUNDED MERGE'S JOINER: a value with an index runs, none is
@@ -95,13 +85,12 @@ module ConcatJoin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       (λ { {a = a} (i , s′ , sb , ly , lt) → i , s′ , sb , ent (3 + N) n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) (uρ*c N) s′ ly , lt })
       (λ x → x) (λ x → x) (λ x → x) (λ x → x) (λ x → x) (λ x → x)
 
-    postulate
-      -- its end decided, plain and elaborated
-      cc-done? : ∀ N c → Dec (JoinS.J.Done oM LaneC (λ N → CB.BN.Indexed N) (λ _ _ _ → ⊥) (λ N → CB.BN.Queued N) N c)
-      cc-done*? : ∀ N c → Dec (JoinS.J.Done oM* LaneC* (λ N → CB*.BN.Indexed N) (λ _ _ _ → ⊥) (λ N → CB*.BN.Queued N) N c)
-      -- a value runs exactly where its image does
-      cc-runs→ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → CB.BN.Indexed N q → CB*.BN.Indexed N (val* N q)
-      cc-runs← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → CB*.BN.Indexed N (val* N q) → CB.BN.Indexed N q
+    -- Its end decided, plain and elaborated.
+    cc-done? : ∀ N c → Dec (JoinS.J.Done oM LaneC (λ N → CB.BN.Indexed N) (λ _ _ _ → ⊥) (λ N → CB.BN.Queued N) N c)
+    cc-done? N c = bounded-done? (3 + N) n k f s (uρ N) p o-func c
+
+    cc-done*? : ∀ N c → Dec (JoinS.J.Done oM* LaneC* (λ N → CB*.BN.Indexed N) (λ _ _ _ → ⊥) (λ N → CB*.BN.Queued N) N c)
+    cc-done*? N c = bounded-done? (3 + N) n k (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c N} (uρ*c N) c₁ each-func c
 
     -- The lane a queued one waited on ran.
     cc-seat-runs : ∀ N {q a q′ a′} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → CB.BN.Indexed N q

@@ -257,7 +257,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
           → Σ Pos λ q → Σ A λ a → Σ (oM N q (out a)) λ xo → RT* N xo l e* × q* ≡ val* N q
         hand→* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c} (xo : oM N q (out a)) → RT N xo c end → Hand N c → Hand* N (lφ (RC′ N xo) c)
         hand*← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c} (xo : oM N q (out a)) → RT N xo c end → Hand* N (lφ (RC′ N xo) c) → Hand N c
-        put-unhanded : ∀ N {q a k e l} (xo : oM N q (out a)) → RT N xo k e → lPut (RC′ N xo) k l → ¬ Hand* N l
+        put-unhanded : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e l e′} (xo : oM N q (out a)) → RT N xo k e → RT* N xo l e′ → lPut (RC′ N xo) k l → ¬ Hand* N l
 
     module Seated (Sg : Seating) where
       open Seating Sg
@@ -646,7 +646,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
                      → Corr.PutAt (lane-corr (RC′ N xo) ⦃ LaneRec.ok (RC′ N xo) ⦄) k → MPutAt N k
           putAt-lane N xo r y lt nc ((l , e′ , y* , pu) , h) =
             (l , proj₁ any , proj₂ any , lane-put← xo y lt pu) , homed-lane N xo r y lt nc h
-            where any = lane-any* N xo (runs→ N xo r) (rt*-of N xo y y*) (put-on N xo r y lt nc pu) (put-unhanded N xo y pu)
+            where any = lane-any* N xo (runs→ N xo r) (rt*-of N xo y y*) (put-on N xo r y lt nc pu) (put-unhanded N xo y (rt*-of N xo y y*) pu)
 
           putAt-src : ∀ N ⦃ _ : OkAt Sp N ⦄ {k} → oM N k skip → CO.PutAt N k → MPutAt N k
           putAt-src N x ((l , e′ , y , pu) , h) =
@@ -835,7 +835,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     Seating.lane-of* mergeSeat = λ N xo* y* → mg-lane-of* N xo* (proj₁ y*)
     Seating.hand→* mergeSeat = λ N xo y ()
     Seating.hand*← mergeSeat = λ N xo y ()
-    Seating.put-unhanded mergeSeat = λ N xo y pu ()
+    Seating.put-unhanded mergeSeat = λ N xo y y* pu ()
 
     open Seated mergeSeat public
 

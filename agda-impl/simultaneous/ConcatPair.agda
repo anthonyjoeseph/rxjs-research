@@ -42,6 +42,7 @@ open import simultaneous.ConcatChain using (module ConcatChain)
 open import simultaneous.JoinGen using (module JoinGen)
 open import simultaneous.JoinGenCut using (module JoinGenCut)
 open import simultaneous.ConcatOrd using (module ConcatOrd)
+open import simultaneous.ConcatSched using (module ConcatSched)
 open import simultaneous.SeatChainRest using (module SeatChainRest)
 open JoinBd using (outerB; laneB; laneH)
 
@@ -59,6 +60,7 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     open ConcatSeat.Seat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k using (module CB; module CB*; RCc; RTc; Started; cc-rc-sub)
     open ConcatJoin.Join n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k using (ccSeat; ccJ)
     open ConcatOrd.Ord n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k using (module CJ; ccOrd; cc-done-src; cc-done-lane)
+    open ConcatSched.Sched n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k using (cc-sub*-started; cc-rc-sub*; cc-sub*-at)
     open ConcatChain.Chains n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k using (cc-chain)
     open CJ using (op; module MJ*)
     open MergeCorr.Joiners.Seated.Joiner ccJ using (tr←; tr*←)
@@ -74,15 +76,6 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     BdLc BdLc* : ℕ → Pos → A → Pos → Tag → Set
     BdLc  = CB.LBd BdLf
     BdLc* = CB*.LBd BdLf*
-
-    ----------------------------------------------------------------------
-    -- WHAT THE BOUNDED MERGE'S QUEUE OWES ITS PAIRS.
-    postulate
-      -- the elaborated queue subscribes a value's image's lane exactly
-      -- where the value's is, at its record's elaborated subscription
-      cc-sub*-started : ∀ N ⦃ _ : OkAt Sp N ⦄ {i q a s*} (xo : oM N q (out a)) → CB*.BN.Sub N i (val* N q) s* a → Started N xo
-      cc-rc-sub* : ∀ N ⦃ _ : OkAt Sp N ⦄ {i q a s*} (xo : oM N q (out a)) → CB*.BN.Sub N i (val* N q) s* a → LaneRec.stE (RCc N xo) ≡ s*
-      cc-sub*-at : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → Started N xo → Σ ℕ λ i → CB*.BN.Sub N i (val* N q) (LaneRec.stE (RCc N xo)) a
 
     -- A subscribed lane's boundaries are its record's.
     bdl→ : ∀ N {q a b g} (xo : oM N q (out a)) → BdLc N q a b g → Rel.Bd (Out.rel (LaneRec.lane (RCc N xo))) N b g

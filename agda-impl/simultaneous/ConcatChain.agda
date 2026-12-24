@@ -25,7 +25,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Tree using (Obs)
 open import denotation.Position using (Pos; ix; _⊕_)
 open import denotation.Events using (Timeline)
-open import denotation.EmissionSet using (out; end; module Values)
+open import denotation.EmissionSet using (_≺_; out; end; module Values)
 open import denotation.Laws.Worlds using (⊑-refl; ⊕-injˡ; module InvAt; inW; nest⁼; not-up)
 open import denotation.Laws.BoundedInv using (module BoundedI)
 import quickcheck.Tabled as Tb
@@ -69,6 +69,13 @@ module ConcatChain {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
     own-chain N xo e = SeatChain.Over.own (proj₁ X) (st-at (RCc N xo) e) (proj₂ X)
       where X = cc-own* N xo e
 
+    -- A lane queued at a chained lane's end is chained behind it.
+    wait-chain : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ c} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → RTc N xo′ c end → LaneRec.st (RCc N xo′) ≺ c
+               → CB.BN.Queued N c → LaneRec.seat (RCc N xo) ≡ c → Chain N xo′ → Chain N xo
+    wait-chain N {c = c} xo xo′ y rs hd es C =
+      SeatChain.Over.queued (SeatUnder.Over.mkBehind c y rs hd (st-at (RCc N xo) es) (proj₁ B*) (proj₂ B*)) C
+      where B* = cc-behind* N xo xo′ es y
+
     opaque
       -- A lane's chain, down the levels of the lanes it waited on.
       chainF : ∀ F N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → (∀ {j a′} → Values.Nth (oM N) j q a′ → j < F) → Chain N xo
@@ -81,13 +88,8 @@ module ConcatChain {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
             where
               from : Waited N j c → Chain N xo
               from (j′ , lt′ , q′ , a′ , nth′ , y , rs) =
-                SeatChain.Over.queued (SeatUnder.Over.mkBehind c y rs hd (st-at (RCc N xo) es) (proj₁ B*) (proj₂ B*))
-                  (chainF F₁ N xo′ (λ n₃ → subst (_< F₁) (sym (NT.nth-inj N n₃ nth′)) (≤-trans lt′ (≤-pred (h₁ nth₂)))))
-                where
-                  xo′ = NT.nth-val N nth′
-                  hd : CB.BN.Queued N c
-                  hd = j , q , a₂ , nth₂ , sts₂
-                  B* = cc-behind* N xo xo′ es y
+                wait-chain N xo (NT.nth-val N nth′) y rs (j , q , a₂ , nth₂ , sts₂) es
+                  (chainF F₁ N (NT.nth-val N nth′) (λ n₃ → subst (_< F₁) (sym (NT.nth-inj N n₃ nth′)) (≤-trans lt′ (≤-pred (h₁ nth₂)))))
 
       cc-chain : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → Chain N xo
       cc-chain N {q} xo = view (rc-seat N xo)
@@ -114,7 +116,7 @@ module ConcatChain {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
 
     -- An end hands off to one value's lane.
     cc-hand-one : ∀ N {q a q′ a′ q₁ a₁ c} {xo : oM N q (out a)} {xo′ : oM N q′ (out a′)} {xo₁ : oM N q₁ (out a₁)}
-                → RTc N xo₁ c end → CB.BN.Queued N c → LaneRec.st (RCc N xo) ≡ c ⊕ [ ix 1 ] → LaneRec.st (RCc N xo)′ ≡ c ⊕ [ ix 1 ] → q ≡ q′
+                → RTc N xo₁ c end → CB.BN.Queued N c → LaneRec.st (RCc N xo) ≡ c ⊕ [ ix 1 ] → LaneRec.st (RCc N xo′) ≡ c ⊕ [ ix 1 ] → q ≡ q′
     cc-hand-one N {q} {q′ = q′} {c = c} {xo} {xo′} {xo₁} y _ e e′ = go (rc-seat N xo) (rc-seat N xo′)
       where
         s≡ : LaneRec.seat (RCc N xo) ≡ c

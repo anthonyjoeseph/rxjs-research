@@ -12,7 +12,7 @@
 -- down the levels.
 module simultaneous.ConcatRecs where
 
-open import simultaneous.LaneEndSched using (laneX; readerR)
+open import simultaneous.LaneEndSched using (laneX; laneXt; readerR)
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 import Data.List as L
@@ -60,6 +60,7 @@ module ConcatRecs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open MergeHeld n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+  open ConcatSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (entriesAt)
 
   module Records {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
               (k : ℕ) where
@@ -89,16 +90,21 @@ module ConcatRecs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
             fin (pre₁ , j , a , ss , post₁ , refl , _ , sm , h) =
               subst (λ es → (q₁ , R) ∈ SR.recsT N es []) (sym (trans eq (++-assoc pre₁ _ (e₀ ∷ post)))) (SR.recsT-⁺ N pre₁ sm h)
 
+    -- One's view at each choice, over its parts as variables.
+    view-val : ∀ N {q q′ a′} (x : TR (S N) q′ (out a′)) → q′ ≡ q → View N q (valRec N (valAt q′ a′ x))
+    view-val N x refl = vval _ x
+
+    view-true : ∀ N {q R} → (Σ (ValAt N) λ v → valAtPos N q ≡ just v × R ≡ valRec N v) → View N q R
+    view-true N {q} (valAt q′ a′ x , e , eq) =
+      subst (View N q) (sym eq) (view-val N x (≟-true {q′} {q} (lastWith-h (λ v′ → does (ValAt.q v′ ≟ᵖ q)) (valsAt N) e)))
+
+    view-false : ∀ N {q a acc c R} → (∀ {R₁} → R₁ ∈ acc → Σ Pos λ q₁ → (q₁ , R₁) ∈ Tags N)
+               → (Σ (Σ (LaneRec N) λ R₁ → TR (LaneRec.tab R₁) c end) λ w → waitedOn acc c ≡ just w × R ≡ queuedRec N (proj₁ w) (proj₂ w) a) → View N q R
+    view-false N {q} {a} {acc} tg ((R₁ , x) , e , eq) = subst (View N q) (sym eq) (vqd R₁ (proj₂ (tg (waitedOn-∈ acc e))) x a)
+
     view-by : ∀ N {q a acc st R} b → (∀ {R₁} → R₁ ∈ acc → Σ Pos λ q₁ → (q₁ , R₁) ∈ Tags N) → R ∈ oneBy N q a acc st b → View N q R
-    view-by N {q} true _ m = go (maybe-∈ {g = valRec N} (valAtPos N q) m)
-      where
-        go : ∀ {R} → (Σ (ValAt N) λ v → valAtPos N q ≡ just v × R ≡ valRec N v) → View N q R
-        go (valAt q′ a′ x , e , refl) with ≟-true {q′} {q} (lastWith-h (λ v′ → does (ValAt.q v′ ≟ᵖ q)) (valsAt N) e)
-        ... | refl = vval a′ x
-    view-by N {q} {a} {acc} {st} false tg m = go (maybe-∈ {g = λ w → queuedRec N (proj₁ w) (proj₂ w) a} (waitedOn acc (up st)) m)
-      where
-        go : ∀ {R} → (Σ (Σ (LaneRec N) λ R₁ → TR (LaneRec.tab R₁) (up st) end) λ w → waitedOn acc (up st) ≡ just w × R ≡ queuedRec N (proj₁ w) (proj₂ w) a) → View N q R
-        go ((R₁ , x) , e , refl) = vqd R₁ (proj₂ (tg (waitedOn-∈ acc e))) x a
+    view-by N {q} true _ m = view-true N (maybe-∈ {g = valRec N} (valAtPos N q) m)
+    view-by N {q} {a} {acc} {st} false tg m = view-false N tg (maybe-∈ {g = λ w → queuedRec N (proj₁ w) (proj₂ w) a} (waitedOn acc (up st)) m)
 
     view-of : ∀ N {q R} → (q , R) ∈ Tags N → View N q R
     view-of N {q} m = go (SR.recsT-⁻ N (entriesAt k N) m)
@@ -242,8 +248,8 @@ module ConcatRecs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     -- And their subscriptions with their lanes' hidden steps.
     cc-own* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → LaneRec.seat (RCc N xo) ≡ q
             → Σ (List Label) λ ls* → laneX (LaneRec.stE (RCc N xo)) ≡ val* N q ⊕ˡ (ix 1 ∷ ls*)
-    cc-own* N xo e = _ , cong laneX (own-stE N xo e)
+    cc-own* N {q} xo e = ix 0 ∷ ix 1 ∷ laneXt (val* N q ⊕ [ ix 1 ]) , cong laneX (own-stE N xo e)
 
     cc-behind* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ c} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → LaneRec.seat (RCc N xo) ≡ c
                → RTc N xo′ c end → Σ (List Label) λ ls* → laneX (LaneRec.stE (RCc N xo)) ≡ lφ (RCc N xo′) c ⊕ˡ (ix 1 ∷ ls*)
-    cc-behind* N xo xo′ e (st , y) = _ , cong laneX (behind-stE N xo xo′ e st y)
+    cc-behind* N {c = c} xo xo′ e (st , y) = ix 0 ∷ ix 1 ∷ laneXt (lφ (RCc N xo′) c ⊕ [ ix 1 ]) , cong laneX (behind-stE N xo xo′ e st y)
