@@ -37,7 +37,7 @@ open import simultaneous.HorizonCorr using (ix0-first)
 open import simultaneous.TableKit using (Rows; TR)
 open import simultaneous.TablePos using (asRow; asPut; Ren; ψ; π; late; Linked; linked-l; linked-r; linked-r*; Order; Ahead; Twin; _⊕ˡ_; ⊕ˡ-++; ⊑-⊕ˡ; ⊑ˡ-up; apart-ext; ord-down; ahead-up; twin-sym; other)
 open import simultaneous.TableDen using (Aligned; Admits; admits-step; row-free; tab-at)
-open import simultaneous.TableFair using (LinkedOn; Fair; Fresh; mkFresh; off-up; Free; Good; good; Parts; Live; Seated; fair-ord; fair-to; fair-dn; fair-wk; seat-wk)
+open import simultaneous.TableFair using (LinkedOn; Fair; Fresh; mkFresh; Off; off-up; Free; Good; good; Parts; Live; Seated; fair-ord; fair-to; fair-dn; fair-wk; seat-wk)
 open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*; rel-pre)
 open import simultaneous.TableHot using (reader*; module ConnEnv)
 open import simultaneous.PosDown using (lane-or-over; tw-ah)
@@ -239,7 +239,7 @@ module ConnRow {Γ A B} (cx : ConnCx Γ A B) where
 
   -- A pair fair to the body, not over a body row: seen from any
   -- subscription under the row.
-  seen-under : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e} → βc N y e → Unpinned e → ¬ Rel.Late Rb N y → ∀ {c u u*} → Fair₁ N A0 A0* c u u* → ¬ u ⊑ y
+  seen-under : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e} → βc N y e → Unpinned e → ¬ Rel.Late Rb N y → ∀ {c u u*} → Fair₁ N A0 A0* c u u* → Off c u y
              → ∀ l ls l* ls* → Fair₁ N (y ⊕ˡ (l ∷ ls)) (Rel.φ Rb N y ⊕ˡ (l* ∷ ls*)) c u u*
   seen-under N {y} x un nl {c} {u} {u*} F nu l ls l* ls* =
     fair-to (λ {m} {v} {v*} G fr → ord-down {m} {v} {v*} (l ∷ ls) (l* ∷ ls*) (RestAt.twin RB N G (inj₂ fr) x un nl))
