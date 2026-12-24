@@ -803,9 +803,6 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
                   → Order b u u* k (φᵣ N k)
     rd-put-ahead  : ∀ {Sp} → Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ Sp q q* → (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*)
                   → ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair (Ψ′ Rs) ρ′ N q q* true u u* → ∀ {k e l} → Free (Ψ′ Rs) ρ′ N true u k → TR (P N) k e → Putᵣ N k l → Ahead k l u u*
-    rd-pin-fair   : ∀ {Sp} → Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ Sp q q* → (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*)
-                  → ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair (Ψ′ Rs) ρ′ N q q* true u u* → ∀ {k r l p′} → TR (P N) k (pin r) → Putᵣ N k l → TR (Q N) l (pin p′)
-                  → u* ≺ p′ → u ≺ r
     rd-fair-below : ∀ {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) → (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*)
                   → ∀ N ⦃ _ : OkAt Sp N ⦄ {y e} → TR (P N) y e → Unpinned e → ¬ Lateᵣ N y → ∀ l ls l* ls*
                   → Parts (Ψ′ Rs) ρ′ (rel′ ad ad* al lk) N (y ⊕ˡ (l ∷ ls)) (φᵣ N y ⊕ˡ (l* ∷ ls*)) (λ k → ¬ k ≡ y)
@@ -911,12 +908,24 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
       go true  ek = rd-cuts-end ad ad* al lk N (endAt-E (P N) ek)
       go false ek = rd-cut-row lk N x sh (rd-row x) ek
 
+  -- The reader shows no pin.
+  rd-no-pin : ∀ {N k r} → ¬ TR (P N) k (pin r)
+  rd-no-pin x with rd-row x
+  ... | inj₁ (_ , e₀ , _ , _ , _ , eq) = shows e₀ eq
+    where
+      shows : ∀ {r} e₀ → ¬ pin r ≡ unpin e₀
+      shows (out _) ()
+      shows skip    ()
+      shows end     ()
+      shows (pin _) ()
+  ... | inj₂ (_ , _ , _ , _ , ())
+
   rest′ : ∀ {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*) → Rest (Ψ′ Rs) ρ′ (rel′ ad ad* al lk)
   rest′ ad ad* al lk = record
     { linked = rd-linked ad ad* al lk ; cuts = rd-cuts ad ad* al lk
     ; seen = rd-seen ad ad* al lk ; bcorr-env = λ N → rd-bcorr-env N ⦃ src-ok lk N ⦄
     ; apart = rd-img-apart ad ad* al lk ; put-apart = rd-put-img ad ad* al lk ; put-past = rd-put-past ad ad* al lk ; twin = rd-twin ad ad* al lk
-    ; put-ahead = rd-put-ahead ad ad* al lk ; pin-fair = rd-pin-fair ad ad* al lk ; fair-below = rd-fair-below ad ad* al lk ; fair-apart = rd-fair-apart ad ad* al lk
+    ; put-ahead = rd-put-ahead ad ad* al lk ; pin-fair = λ _ _ x _ _ _ → ⊥-elim (rd-no-pin x) ; pin-own = λ _ _ _ _ x _ _ _ → ⊥-elim (rd-no-pin x) ; fair-below = rd-fair-below ad ad* al lk ; fair-apart = rd-fair-apart ad ad* al lk
     ; own-seat = rd-own-seat ad ad* al lk ; lanes = rd-lanes ad ad* al lk ; put-lanes = rd-put-lanes ad ad* al lk }
 
 -- THE CONNECT'S HOT: each reader's record, wherever it is subscribed.

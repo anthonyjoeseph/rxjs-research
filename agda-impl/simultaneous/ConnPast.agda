@@ -6,7 +6,10 @@
 -- lies in no other row's lane, and beside its own readers' only.  A
 -- source boundary likewise (`bd-up`).  So the body's rows and placements
 -- cut each source boundary pair alike (`ct-body-src`), and the body's
--- boundaries cut the source's pins alike (`ct-body-pins`).
+-- boundaries cut the source's pins alike (`ct-body-pins`).  A body row
+-- lies before a source pin's connect where its image lies before the
+-- elaborated pin's (`pin-past`): between the two it would lie in the lane
+-- of a source row under the connect.
 module simultaneous.ConnPast where
 
 open import Data.List using (List; []; _∷_; [_]; _++_)
@@ -24,22 +27,23 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sub
 open import Relation.Nullary using (¬_; yes; no)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; Label; _≟ᵖ_; ix; sub; _⊕_)
-open import denotation.Events using (Timeline)
-open import denotation.EmissionSet using (Ev; Unpinned; pin; skip; _≺_)
-open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-trans; ≼-≺-≺; ≺-irrefl)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-≼; ⊑-trans; InvAt; Hots; W⁼; inW)
+open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; _⊕_)
+open import denotation.Events using (Timeline; fresh)
+open import denotation.EmissionSet using (Ev; Unpinned; end; pin; skip; _≺_; _≼_)
+open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-trans; ≼-≺-≺; ≺-irrefl; ≺-absurd; ≼-or-≻; ≼-split; ≺→≼; ≼-trans)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-≼; ⊑-trans; ⊑-snoc⁺; inside-⊑; InvAt; Hots; W⁼; inW)
 open import denotation.Laws.Count using (⊑?)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
-open import simultaneous.SObs using (ext)
+open import simultaneous.SObs using (lone; ext; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (Rel; module Rel; OkAt; Corr)
 open import simultaneous.TableKit using (Rows; TR)
-open import simultaneous.Horizon using (Tag; held; module Cuts)
+open import simultaneous.Horizon using (Tag; held; sub-between; module Cuts)
+open import simultaneous.TreeBounded using (conn-through; conn-apart)
 open import simultaneous.HorizonConn using (Mark; mark; mark-q)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB; PA; ix0-first)
-open import simultaneous.TablePos using (Ren; late; ψ; π; Tab; Tab*; Order; Twin; Ahead; _⊕ˡ_; ⊕ˡ-++; ⊕-ˡ; ⊑-⊕ˡ; ⊑-cmp; lane-inj; twin-sym)
+open import simultaneous.TablePos using (Ren; late; ψ; π; Tab; Tab*; Order; Twin; Ahead; _⊕ˡ_; ⊕ˡ-++; ⊕-ˡ; ⊑-⊕ˡ; ⊑-cmp; lane-inj; twin-sym; other)
 open import simultaneous.TableDen using (Aligned; Admits; admits-step; row-free; tab-at; under-w; den; dlist; reader-lead; hbd)
 open import simultaneous.TableFair using (LinkedOn; BdFair; Fair; Fresh; Free; Parts; Live; fair-ord; fair-read; fair-tf; seat-of)
 open import simultaneous.TableEnv using (RestAt; Out; SameBd; EnvR; EnvCut; maps; lw; lw*; own-lane)
@@ -50,6 +54,8 @@ open import simultaneous.ConnTable using (module Conn)
 open import simultaneous.ConnFair using (module ConnFair)
 open import simultaneous.TableFlat using (module TabRows)
 open TabRows using (endAt)
+
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (elab; annotate)
 
 module ConnPas {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
@@ -316,3 +322,57 @@ module ConnPas {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
       tagFrom : ∀ {b₁ g g*} → Rel.Bd Rb N b₁ g → IB.TagFromX X₀ g g* → IB.TagFromX (BodyX N) g g*
       tagFrom _  IB.elab-free         = IB.elab-free
       tagFrom bd (IB.both-held btw x) = IB.both-held btw (bodyX (gap-q bd) x)
+
+  ----------------------------------------------------------------------
+  -- The body's rows against the source's pins
+
+  -- An elaborated body row leads no annotated source row's first child.
+  ct-apart-bs* : ∀ {N y e k e₀} → βc* N y e → σc* N k e₀ → ¬ y ⊑ (k ⊕ [ ix 0 ]) × ¬ (k ⊕ [ ix 0 ]) ⊑ y
+  ct-apart-bs* = conn-apart ρ* uρ* (lw* env) n (annotate (elab ρι s)) (elab (ext ρι) b) p* a* hD* uρ*′ body-ad* hD*-row
+
+  -- A body row where a source pin is put: ordered as its image is.
+  pin-put : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e j q l} → βc N k e → Unpinned e → ¬ Rel.Late Rb N k → σc N j (pin q) → Rel.Put RS N j l
+          → Ahead (j ⊕ [ ix 0 ]) (l ⊕ [ ix 0 ]) k (Rel.φ Rb N k)
+  pin-put N {j = j} {l = l} xb un nl x pl =
+    RestAt.twin RB N (put-up N x pl (pin-dead x) [ ix 0 ] [ ix 0 ] (proj₂ (from-body N) [ ix 0 ] [ ix 0 ] x pl tt)) (inj₁ (proj₂ (ct-apart-bs xb x))) xb un nl
+
+  -- So where the pin is put before the image, the pin lies before the row.
+  pin-before-body : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e j q l} → βc N k e → Unpinned e → ¬ Rel.Late Rb N k → σc N j (pin q) → Rel.Put RS N j l
+                  → l ≺ Rel.φ Rb N k → j ≺ k
+  pin-before-body N {k} {j = j} {l = l} xb un nl x pl lt =
+    let (o , nlk , _) = pin-put N xb un nl x pl
+    in ≺-trans {j} {j ⊕ [ ix 0 ]} {k} (≺-ext j []) (Equivalence.from o (ix0-first {l} {Rel.φ Rb N k} lt nlk))
+
+  -- A BODY ROW IMAGED BEFORE AN ELABORATED PIN'S CONNECT LIES BEFORE THE
+  -- PIN'S OWN.
+  pin-past : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e j q l q*} → βc N k e → Unpinned e → ¬ Rel.Late Rb N k → σc N j (pin q) → Rel.Put RS N j l → σe N l (pin q*)
+           → Rel.φ Rb N k ≺ q* → k ≺ q
+  pin-past N {k} {j = j} {q} {l} {q*} xb un nl x pl y lt with ≼-or-≻ q k
+  ... | inj₂ kq = kq
+  ... | inj₁ qk = ⊥-elim (in-lane (conn-through ρ uρ (lw env) n s b p a hD uρ′ body-ad hD-row (proj₁ (InvAt.pinned (tab-at n s uρ (lw env) (admits-step (lw env) a) N) x)) xb qk′))
+    where
+      -- the row lies before where the pin is, so under its connect
+      kj : k ≺ (j ⊕ [ ix 0 ])
+      kj = let (o , nlk , _ , njk) = pin-put N xb un nl x pl
+               lk′ = ≺-≼-≺ {Rel.φ Rb N k} {q*} {l ⊕ [ ix 0 ]} lt (⊑-≼ (⊑-trans (inside-⊑ q* l (Rel.pin-in* RS y)) (⊑-snoc⁺ l)))
+           in other {j ⊕ [ ix 0 ]} {k} (proj₂ (ct-apart-bs xb x)) (λ jk → ≺-absurd {Rel.φ Rb N k} {l ⊕ [ ix 0 ]} lk′ (Equivalence.to o jk))
+
+      qk′ : q ⊑ k
+      qk′ = sub-between {q} {j ⊕ [ ix 0 ]} {k} (⊑-trans (inside-⊑ q j (Rel.pin-in RS x)) (⊑-snoc⁺ j)) qk (≺→≼ {k} {j ⊕ [ ix 0 ]} kj)
+
+      in-lane : ¬ (Σ Pos λ h → Σ Pos λ v → Σ (Ev A) λ e₀ → Rows (hotOf (σ N)) h e₀ × q ⊑ h × (h ⊕ [ sub v ]) ⊑ k)
+      in-lane (h , v , _ , r , qh , ys , eq) with RestAt.lanes RB N xb un nl (here refl) {h} {_} {v} {ys} r (trans eq (⊕-ˡ (h ⊕ [ sub v ]) ys))
+      ... | lv , u with live-row lv
+      ...   | (_ , xh , unh , nlh) = ≺-irrefl {h} (≺-≼-≺ {h} {q} {h}
+                (RestAt.pin-own RR N xh unh nlh x pl y (≼-≺-≺ {Rel.φ RS N h} {Rel.φ Rb N k} {q*} (⊑-≼ (⊑-trans (⊑-⊕ˡ (Rel.φ RS N h) (zs N h)) u)) lt)) (⊑-≼ qh))
+
+  -- THE BODY IS ALIVE AT AN ELABORATED PIN'S CONNECT where it is at the
+  -- pin's own: no elaborated end falls before it.
+  pin-alive : ∀ N ⦃ _ : OkAt Sp N ⦄ {j q l q*} → σc N j (pin q) → Rel.Put RS N j l → σe N l (pin q*) → CB.Al N q → CB*.Al N q*
+  pin-alive N {j} {q} {l} {q*} x pl y al₀ {c*} yc with ct-end← yc
+  ... | c , xc , nl , refl with ≼-or-≻ (Rel.φ Rb N c) q*
+  ...   | inj₂ lt = lt
+  ...   | inj₁ le with ≼-split {Rel.φ Rb N c} {q*} le
+  ...     | inj₁ lt = ⊥-elim (≺-absurd {q} {c} (al₀ xc) (pin-past N xc tt nl x pl y lt))
+  ...     | inj₂ eq = ⊥-elim (proj₁ (ct-apart-bs* yc (proj₂ (pin-echo y)))
+                        (subst (_⊑ (l ⊕ [ ix 0 ] ⊕ [ ix 0 ])) (sym eq) (⊑-trans (inside-⊑ q* l (Rel.pin-in* RS y)) (⊑-trans (⊑-snoc⁺ l) (⊑-snoc⁺ (l ⊕ [ ix 0 ]))))))

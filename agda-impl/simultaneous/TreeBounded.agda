@@ -70,7 +70,7 @@ open import simultaneous.TableScan using (scan-bounded; scan-of; scan-src)
 open import simultaneous.TableTake using (tr-take→; tr-take←; failed?)
 open import simultaneous.TableRows using (part-≺)
 open import simultaneous.TablePos using (_⊕ˡ_; Ren; pin-ok; after-ok; pin-after-ok)
-open import simultaneous.TableDen using (admits-ix; HotD; hotD; hev; hin; hbd; DenOf; den; den-ex; tab-at; den-ok; dbd; dsettles; HotsAll; w-mono; w-mono⁼; ok-mono; transfer; scope-lead; reader-lead; each; each-at; inside-by; inside-at; dnest; dH; dlo; dends; Admits; admits-at; admits-step; admits-row; den-cons; tab-func; tab-flat; tab-inv)
+open import simultaneous.TableDen using (admits-ix; HotD; hotD; hev; hin; hbd; hlist; DenOf; den; den-ex; tab-at; den-ok; dbd; dsettles; HotsAll; w-mono; w-mono⁼; ok-mono; transfer; scope-lead; reader-lead; each; each-at; inside-by; inside-at; dnest; dH; dlo; dends; Admits; admits-at; admits-step; admits-row; den-cons; tab-func; tab-flat; tab-inv)
 open import simultaneous.SpinKit using (sp→; S)
 open import simultaneous.Horizon using (Tag; held; hold; past-child; under-child; module Cuts; module SpinB; module TakeB; module ConnB; module ConnBd; module RejoinB; const-bounded;
   bounded-≃)
@@ -359,6 +359,19 @@ conn-gap-bs m ρ uρ D n s b p a {t} hD u′ a′ σrow sgap P {N} {b′} {g} {k
 
     through : ∀ {z} → Cn.Apart.Through (hev hD N) p (admits-at D a N) σw (k ⊕ [ ix 0 ]) z → ⊥
     through (_ , _ , (_ , σh) , kh , _) = InvAt.under I kx (σrow N σh) plain-ix here kh
+
+-- WHERE THE SOURCE'S WORLD LEADS A BODY ROW, a source row's lane does: the
+-- position leads the source row whose lane the body row lies in.
+conn-through : ∀ {Γ A B} (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) p (a : Admits D p)
+               {t : ℕ → Tb.Listed A} (hD : HotD D t) (u′ : ∀ N → UncutEnv (t N ∷ ρ N)) (a′ : Admits (den-cons hD) (p ⊕ [ ix 0 ]))
+               (σrow : ∀ N {h e} → hev hD N h e → enter (capprox (3 + N) n s (den D N)) (p ⊕ [ ix 1 ]) h e)
+               → ∀ {N q y e} → W⁼ (Hots (den D N)) (p ⊕ [ ix 1 ]) q → Cut n b (λ M → t M ∷ ρ M) (p ⊕ [ ix 0 ]) N y e → q ⊑ y
+               → Σ Pos λ h → Σ Pos λ v → Σ (Ev A) λ e₀ → Rows (t N) h e₀ × q ⊑ h × (h ⊕ [ sub v ]) ⊑ y
+conn-through ρ uρ D n s b p a hD u′ a′ σrow {N} w x le
+  with Cn.Apart.source-leads (hev hD N) p (admits-at D a N)
+         (λ z → InvAt.world (inv-capprox (3 + N) n s (den D N) (den-ok D N) (p ⊕ [ ix 1 ]) (ok-step p (admits-at D a N))) (σrow N z))
+         w (inW (InvAt.world (tab-at n b u′ (den-cons hD) a′ N) x)) le
+... | h , v , (e₀ , σh) , qh , hy = h , v , e₀ , hlist hD N σh , qh , hy
 
 -- A BODY ROW AND A SOURCE ROW'S FIRST CHILD LIE APART: the body's world
 -- leads no source position, and a source position leads the body only

@@ -40,7 +40,7 @@ import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.MergeCorr using (dec; done-dec; sup?)
-open import simultaneous.MergeOrd using (inside-inst)
+open import simultaneous.InsideInst using (sw-inst-in; left-inst)
 open import simultaneous.TableMerge using (module MergeTab)
 open import simultaneous.TableCorr using (OkAt; Corr)
 open import simultaneous.TableKit using (TR; Got) renaming (M to Matches)
@@ -58,17 +58,6 @@ open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.JoinRest using (module JoinRest)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; each; laneˢ; laneSrc; closer; combined; trackers)
-
--- A row between two of one instant lies in it.
-sw-inst-in : ∀ {m v l} → instantOf m ≡ instantOf l → m ≼ v → v ≺ l → instantOf v ≡ instantOf m
-sw-inst-in {m} {v} {l} ml mv vl =
-  dec (instantOf v ≟ⁱ instantOf m) (λ eq → eq)
-    (λ ne → [ (λ lt → ⊥-elim (≺-absurd {v} {l} vl (instant-≺ l v (subst (_≺ⁱ instantOf v) ml (≺-instant m v lt (λ e → ne (sym e)))))))
-            , (λ { refl → ⊥-elim (ne refl) }) ]′ (≼-split {m} {v} mv))
-
--- A row past a connect and before a row inside it: of the row's instant.
-left-inst : ∀ {r v k} → T (inside r k) → r ≼ v → v ≺ k → instantOf v ≡ instantOf k
-left-inst {r} {v} {k} ins rv vk = trans (sw-inst-in {r} {v} {k} (sym (inside-inst r k ins)) rv vk) (sym (inside-inst r k ins))
 
 module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))

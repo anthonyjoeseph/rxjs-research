@@ -9,21 +9,22 @@ open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.Bool.Properties using (T-≡; ∨-zeroʳ)
 open import Data.Empty using (⊥-elim)
 open import Data.List using ([]; _∷_; [_])
+import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁻)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (Maybe; just)
-open import Data.Product using (Σ; _,_; proj₁)
-open import Data.Sum using (inj₁; inj₂)
+open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Product using (Σ; _×_; _,_; proj₁)
+open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Function using (Equivalence; mk⇔)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym)
 open import Relation.Nullary using (¬_; does)
 
-open import denotation.EmissionSet using (Ev; _≺_; _≼_)
+open import denotation.EmissionSet using (Ev; out; skip; end; pin; _≺_; _≼_)
 open import denotation.Events using (<ᵖ-part)
-open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-irrefl; ≼-refl)
+open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-irrefl; ≼-refl; ≼-or-≻)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; ⊕-assoc; ⊑-snoc; ⊕-injʳ)
-open import denotation.Position using (ix; _⊕_; _∙_; _≟ᵖ_)
+open import denotation.Position using (Pos; ix; _⊕_; _∙_; _≟ᵖ_)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (anyᵇ)
 open import quickcheck.Tabled.Exact.Base using (≟-refl)
@@ -103,6 +104,22 @@ if-f← refl y = y
 any-in : ∀ {xs k} → k ∈ xs → anyᵇ (λ k′ → does (k′ ≟ᵖ k)) xs ≡ true
 any-in {k = k} (here refl) rewrite ≟-refl k = refl
 any-in {x ∷ _} (there m) rewrite any-in m = ∨-zeroʳ (does (x ≟ᵖ _))
+
+-- A table's end at or before a position, or all past it.
+end-by : ∀ {X : Set} (m : Maybe (Tb.Listed X)) z → (Σ Pos λ c → TR m c end × c ≼ z) ⊎ (∀ {c} → TR m c end → z ≺ c)
+end-by nothing z = inj₂ λ { (_ , () , _) }
+end-by {X} (just L) z = [ (λ (c , i , cz) → inj₁ (c , (L , refl , i) , cz)) , (λ n → inj₂ λ { (_ , refl , i) → n i }) ]′ (go (Tb.rows L))
+  where
+    go : ∀ (xs : L.List (Pos × Ev X)) → (Σ Pos λ c → (c , end) ∈ xs × c ≼ z) ⊎ (∀ {c} → (c , end) ∈ xs → z ≺ c)
+    go L.[] = inj₂ λ ()
+    go ((c , e) L.∷ xs) with go xs
+    ... | inj₁ (c₀ , i , cz) = inj₁ (c₀ , there i , cz)
+    go ((c , out _) L.∷ xs) | inj₂ n = inj₂ λ { (there i) → n i }
+    go ((c , skip) L.∷ xs)  | inj₂ n = inj₂ λ { (there i) → n i }
+    go ((c , pin _) L.∷ xs) | inj₂ n = inj₂ λ { (there i) → n i }
+    go ((c , end) L.∷ xs)   | inj₂ n with ≼-or-≻ c z
+    ... | inj₁ cz = inj₁ (c , here refl , cz)
+    ... | inj₂ zc = inj₂ λ { (here refl) → zc ; (there i) → n i }
 
 -- A key of a table is one of its rows.
 key-row : ∀ {X : Set} {m : Maybe (Tb.Listed X)} {k} → k ∈ keys m → Σ (Ev X) (TR m k)

@@ -53,10 +53,6 @@ mark≺ {j} {z} lt ne with ⊑? (j ⊕ [ ix 0 ]) z
 ... | yes ([] , eq)      = ⊥-elim (ne (trans eq (⊕-identityʳ (j ⊕ [ ix 0 ]))))
 ... | yes (l ∷ ys , eq)  = subst ((j ⊕ [ ix 0 ]) ≺_) (sym eq) (≺-ext (j ⊕ [ ix 0 ]) ys)
 
--- A row inside another is of its instant.
-inside-inst : ∀ r k → T (inside r k) → instantOf k ≡ instantOf r
-inside-inst r k ins = trans (cong instantOf (proj₂ (inside-⊑ r k ins))) (inst-⊕ r (proj₁ (inside-⊑ r k ins)))
-
 -- A JOINER'S CORRESPONDENCE (`OrdBy.Fields.j-corr`), ASSEMBLED; the plain
 -- merge's is its instance (`OrdBy`).  One part's rows carry their
 -- part's correspondence over field by field, across parts as
