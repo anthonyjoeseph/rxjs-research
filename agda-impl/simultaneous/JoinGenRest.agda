@@ -60,9 +60,6 @@ open import denotation.Laws.Modulus using (ticks)
 end-out : ∀ {X : Set} {a : X} → _≡_ {A = Ev X} end (out a) → ⊥
 end-out ()
 
-out-inj : ∀ {X : Set} {a a′ : X} → _≡_ {A = Ev X} (out a) (out a′) → a ≡ a′
-out-inj refl = refl
-
 module JoinGenRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where

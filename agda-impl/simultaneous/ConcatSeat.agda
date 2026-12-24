@@ -24,9 +24,9 @@ import Data.Maybe as M
 open import Data.Nat using (ℕ; zero; suc; _+_; _<_)
 open import Data.Nat.Properties using (≤-refl; ≤-trans; ≤-pred; <-cmp)
 open import Data.List.Properties using (++-assoc)
-open import Data.List.Membership.Propositional using (_∈_; find; lose)
+open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; ∈-++⁻)
-open import Data.List.Relation.Unary.Any using (here; there; any?)
+open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -61,6 +61,7 @@ open import simultaneous.ListTR using (ent; bounded-entries; laneD)
 open import quickcheck.Tabled.Exact.Bounded using (LevelsFine)
 open import quickcheck.Tabled.Exact.Base using (≟-true; ≟-refl)
 open import simultaneous.SeatRecs using (Rising; rising-before; split; maybe-∈; no-just; endsAt-some; module LevelsRise; module StartsOne; module Recs)
+open import simultaneous.BoundedDone using (queued?)
 open import simultaneous.MergeHeld using (module MergeHeld; lastWith-h; lastWith-some; lastWith-none; lastWith-map; lastWith-cong; false-if; rowAt-I; rowAt-E; up-⊑)
 open import simultaneous.TableFlat using (lastWith; lastWith-∈)
 open import simultaneous.MergeCorr using (module MergeCorr)
@@ -415,17 +416,7 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
     -- A hand-off decided: some entry starts a lane at the second child.
     cc-hand? : ∀ N c → Dec (CB.BN.Queued N c)
-    cc-hand? N c with any? (λ e → any? (λ sl → proj₁ sl ≟ᵖ (c ⊕ [ ix 1 ])) (proj₂ (proj₂ (proj₂ e)))) (entriesAt k N)
-    ... | yes h with find h
-    ...   | (j , q , a , ss) , me , h′ with find h′
-    ...     | (s′ , l) , ms , refl = yes (j , q , a , proj₁ (proj₁ (ent-fine k N) me) , proj₁ (proj₁ (proj₂ (proj₁ (ent-fine k N) me)) ms))
-    cc-hand? N c | no ¬h = no absent
-      where
-        absent : ¬ CB.BN.Queued N c
-        absent (j , q , a , nth , sts) = ¬h (lose me (lose (proj₂ sl) refl))
-          where
-            me = proj₂ (proj₂ (ent-fine k N) nth)
-            sl = proj₂ (proj₂ (proj₁ (ent-fine k N) me)) sts
+    cc-hand? N = queued? k (laneD (3 + N) n f (ρ N)) (TR (S N)) (afterL (λ a → listC (3 + N) n (f a) (ρ N))) (entriesAt k N) (ent-fine k N)
 
     ----------------------------------------------------------------------
     -- TWO LANES SHARE NO ROW: under distinct values' second children,

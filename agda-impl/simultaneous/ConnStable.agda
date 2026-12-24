@@ -424,26 +424,41 @@ module ConnStab {Γ A B} (cx : ConnCx Γ A B) where
       ql : q* ≼ (l₁ ⊕ [ ix 0 ] ⊕ [ ix 0 ])
       ql = ⊑-≼ (⊑-trans (inside-⊑ q* l₁ (Rel.pin-in* RS y)) (⊑-trans (⊑-snoc⁺ l₁) (⊑-snoc⁺ (l₁ ⊕ [ ix 0 ]))))
 
-  pin-pull : ∀ {N N′ k q l q*} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → CB.Cc N′ k (pin q) → Put′ N′ k l → TR (Q N′) l (pin q*)
+  -- A body pin's.
+  pin-body : ∀ {N N′ k q l q*} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → βc N′ k (pin q) → Rel.Put Rb N′ k l → βc* N′ l (pin q*)
            → Cuts.Clear (λ M → TR (P M)) ct-bd N q → ClQ N q* → HcQ N q* l → Pulled N k (pin q) l
-  pin-pull {N} {N′} {l = l} {q*} le (Connecting.body x) pu y cq cp hc with if-t→ (body-true x) pu
-  ... | pb , e* , y′ with ct-func* y (ct-conn*← (Connecting.body y′))
-  ...   | refl =
+  pin-body {N} {N′} {l = l} {q*} le x pb y cq cp hc =
     let cl = λ {b} {g} (bd : Rel.Bd* Rb N b g) → cp (CB*.bodyB bd)
         hl = λ {b} (bd : Rel.Bd* Rb N b (held q*)) → hc (CB*.bodyB bd)
-        (x₀ , pb₀) = Steady.pin-pull (Rel.steady Rb) le x pb y′ (λ bd → cq (CB.bodyB bd)) cl hl
-    in body-put x₀ pb₀ (proj₂ (Cuts.Bounded.fwd-pin (Rel.bounded* Rb) {N} {q*} {l} cl hl le {l} (≼-refl {l})) y′)
-  pin-pull {N} {N′} le (Connecting.burst {j} x ins) pu y cq cp hc with echo-un x pu
-  ... | l₀ , ps , refl with pin-inj (ct-func* y (ct-conn*← (Connecting.burst (proj₂ (pσ-row x ps)) (burst→ x ps ins))))
-  ...   | refl = burst-pull le x ins ps cp hc
-  pin-pull {N} {N′} le (Connecting.kept {j} {q} x al₀ nins ins) pu y cq cp hc with echo-un x pu
-  ... | l₀ , inj₁ (_ , (_ , x′ , un , _)) , _ = ⊥-elim (subst Unpinned (Rel.func RS x′ x) un)
-  ... | l₀ , inj₂ (inj₁ (x′ , _)) , _ = ⊥-elim (subst Unpinned (Rel.func RS x′ x) tt)
-  ... | _ , inj₂ (inj₂ (_ , x′ , l₁ , q₁* , pl , y₁ , refl)) , refl with Rel.func RS x x′
-  ...   | refl with pin-inj (ct-func* y (kept-row x al₀ nins pl y₁))
-  ...     | refl = Kept.by-alive le x al₀ nins ins pl y₁ cp hc alq (CB.src-clear {N} {q} cq alq)
+        (x₀ , pb₀) = Steady.pin-pull (Rel.steady Rb) le x pb y (λ bd → cq (CB.bodyB bd)) cl hl
+    in body-put x₀ pb₀ (proj₂ (Cuts.Bounded.fwd-pin (Rel.bounded* Rb) {N} {q*} {l} cl hl le {l} (≼-refl {l})) y)
+
+  -- A burst pin's, the elaborated pin the connect's own.
+  pin-burst : ∀ {N N′ j e l₀ l q*} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → σc N′ j e → T (inside (p ⊕ [ ix 1 ]) j) → Pσ N′ j l₀
+            → l ≡ l₀ ⊕ [ ix 0 ] → p* ≡ q* → ClQ N q* → HcQ N q* l → Pulled N (j ⊕ [ ix 0 ]) (pin p) l
+  pin-burst le x ins ps refl refl cp hc = burst-pull le x ins ps cp hc
+
+  -- A kept pin's: only the source's own pin is put as one.
+  pin-kept : ∀ {N N′ j q l₀ l q*} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → σc N′ j (pin q) → CB.Al N′ q → T (not (inside (p ⊕ [ ix 1 ]) j)) → T (inside q j)
+           → Pσ N′ j l₀ → l ≡ l₀ ⊕ [ ix 0 ] → TR (Q N′) l (pin q*)
+           → Cuts.Clear (λ M → TR (P M)) ct-bd N q → ClQ N q* → HcQ N q* l → Pulled N (j ⊕ [ ix 0 ]) (pin q) l
+  pin-kept le x al₀ nins ins (inj₁ (_ , (_ , x′ , un , _))) = ⊥-elim (subst Unpinned (Rel.func RS x′ x) un)
+  pin-kept le x al₀ nins ins (inj₂ (inj₁ (x′ , _)))         = ⊥-elim (subst Unpinned (Rel.func RS x′ x) tt)
+  pin-kept {N} {N′} {q = q} le x al₀ nins ins (inj₂ (inj₂ (_ , _ , l₁ , _ , pl , y₁ , refl))) refl y cq cp hc =
+    Kept.by-alive le x al₀ nins ins pl (subst (λ z → σe N′ l₁ (pin z)) (pin-inj (ct-func* (kept-row x al₀ nins pl y₁) y)) y₁) cp hc alq (CB.src-clear {N} {q} cq alq)
     where
       alq = CB.alive← {N} {N′} {q} {q} (CB.BB.fwd {N} {q} (λ bd → cq (CB.bodyB bd)) le) (≼-refl {q}) al₀
+
+  pin-pull : ∀ {N N′ k q l q*} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → CB.Cc N′ k (pin q) → Put′ N′ k l → TR (Q N′) l (pin q*)
+           → Cuts.Clear (λ M → TR (P M)) ct-bd N q → ClQ N q* → HcQ N q* l → Pulled N k (pin q) l
+  pin-pull {N′ = N′} {l = l} le (Connecting.body x) pu y cq cp hc =
+    let (pb , _ , y′) = if-t→ (body-true x) pu
+    in pin-body le x pb (subst (βc* N′ l) (ct-func* (ct-conn*← (Connecting.body y′)) y) y′) cq cp hc
+  pin-pull {N′ = N′} le (Connecting.burst x ins) pu y _ cp hc =
+    let (_ , ps , eq) = echo-un x pu
+    in pin-burst le x ins ps eq (pin-inj (ct-func* (ct-conn*← (Connecting.burst (proj₂ (pσ-row x ps)) (burst→ x ps ins))) (subst (λ z → TR (Q N′) z _) eq y))) cp hc
+  pin-pull le (Connecting.kept x al₀ nins ins) pu y cq cp hc =
+    let (_ , ps , eq) = echo-un x pu in pin-kept le x al₀ nins ins ps eq y cq cp hc
 
   stable : Stable Sp (λ N → TR (P N)) (λ N → TR (Q N)) φ′ Put′ Late′ ct-bd ct-bd*
   stable = record

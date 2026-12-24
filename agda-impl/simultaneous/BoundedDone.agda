@@ -6,19 +6,19 @@
 -- rows say so.
 module simultaneous.BoundedDone where
 
-open import Relation.Nullary.Decidable.Core using (T?)
+open import Relation.Nullary.Decidable.Core using (T?; map′)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_)
+open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Membership.Propositional using (_∈_; find; lose)
-open import Data.List.Relation.Unary.Any using (any?; here; there)
+open import Data.List.Relation.Unary.Any using (Any; any?; here; there)
 open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Nullary using (¬_; Dec; yes; no; _×-dec_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; _<ᵖ_)
+open import denotation.Position using (Pos; _<ᵖ_; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline)
 open import Data.List.Relation.Unary.All using (All)
 open import denotation.EmissionSet using (EmissionSet; Den; Ended; out; end; _≺_; _≼_; module Bounded; module Values)
@@ -31,6 +31,25 @@ open import simultaneous.ListTR using (laneD; bounded-entries)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.CorrPlace using (endedP?)
 open import simultaneous.MergeCorr using (ended?)
+
+-- A HAND-OFF DECIDED: some listed entry starts a lane at the second child.
+queued? : ∀ {A B : Set} k (fD : A → Den B) (t : EmissionSet A) ln G → LevelsFine k fD t ln G → ∀ c → Dec (Bounded.Queued k fD t c)
+queued? {A} {B} k fD t ln G fine c = map′ here→ →here (any? (λ e → any? (λ sl → proj₁ sl ≟ᵖ (c ⊕ [ ix 1 ])) (proj₂ (proj₂ (proj₂ e)))) G)
+  where
+    At : ℕ × Pos × A × List (Pos × Tb.Listed B) → Set
+    At e = Any (λ sl → proj₁ sl ≡ c ⊕ [ ix 1 ]) (proj₂ (proj₂ (proj₂ e)))
+
+    here→ : Any At G → Bounded.Queued k fD t c
+    here→ h =
+      let ((j , q , a , ss) , me , h′) = find h
+          ((s , l) , ms , eq) = find h′
+          (nth , starts , _) = proj₁ fine me
+      in j , q , a , nth , subst (Bounded.Starts k fD t j q (Bounded.Sched k fD t j)) eq (proj₁ (starts ms))
+
+    →here : Bounded.Queued k fD t c → Any At G
+    →here (j , q , a , nth , sts) =
+      let me = proj₂ (proj₂ fine nth)
+      in lose me (lose (proj₂ (proj₂ (proj₂ (proj₁ fine me)) sts)) refl)
 
 module BoundedDone {A B : Set} (k : ℕ) (fD : A → Den B) (t : EmissionSet A) (ln : A → Pos → Maybe (Tb.Listed B)) (G : List (ℕ × Pos × A × List (Pos × Tb.Listed B)))
                    (fine : LevelsFine k fD t ln G) (fu : ∀ {q a a′} → t q (out a) → t q (out a′) → a ≡ a′)

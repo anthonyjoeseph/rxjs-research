@@ -29,7 +29,7 @@ open import simultaneous.TableFair using (LinkedOn)
 open import simultaneous.TableEnv using (Coh; EnvR; Full; Out; lw; lw*; maps)
 open import simultaneous.TableFlat using (module Flat; module TabRows)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.TableLayers using (module Layers; module FlatRel; src-coh; core-coh)
+open import simultaneous.TableLayers using (module Layers; module FlatRel; module FlatTwo)
 open TabRows using (endAt)
 
 -- What the layers add to the lanes' flatMap's map: where its end lies and
@@ -125,13 +125,12 @@ module Read {Γ A B} n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Time
 flat-coh : ∀ {Γ A B} n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
            (Fs : Full n s) (Ff : ∀ a → Full n (f a)) (Ffc : ∀ a → Coh n (f a) (Ff a))
          → Coh n s Fs → Coh n (flatMap op f s) (flat-rel n op f s Fs Ff Ffc)
-flat-coh n op f s Fs Ff Ffc cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y =
-  over-same X.read across cc sc
+flat-coh n op f s Fs Ff Ffc cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ {Sp} {Sp′} al al′ lk lk′ N y =
+  over-same X.read across (K.lanes N y) (K.source N y)
   where
     module X  = Read n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E  p p* a  a*  al  lk
     module X′ = Read n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′
+    module K  = FlatTwo n op f s Fs Ff Ffc cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ {Sp} {Sp′} al al′ lk lk′
     -- The layers add the same under either environment.
     across : Over X.frame X′.RR X′.Rc X′.Ro
     across = X′.read
-    cc = core-coh n op f s Fs Ff Ffc cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y
-    sc = src-coh n op f s Fs Ff Ffc cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y

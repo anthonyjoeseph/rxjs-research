@@ -39,6 +39,13 @@ open import simultaneous.MergeParts using (module MergeParts)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.LaneCorr using (module LaneCorr)
 
+-- A row listed as a pin is no end, where a position lists one event.
+no-end : ∀ {B X : Set} {k r₁ : Pos} {t : Maybe (Tb.Listed B)} → (∀ {e e′} → TR t k e → TR t k e′ → e ≡ e′) → TR t k (pin r₁) → TR t k end → X
+no-end {B} {X} {r₁ = r₁} fn x z = pin≢end (fn x z)
+  where
+    pin≢end : _≡_ {A = Ev B} (pin r₁) end → X
+    pin≢end ()
+
 module JoinGenCut {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
@@ -174,9 +181,6 @@ module JoinGenCut {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         R₁ = Out.rel ln′
         pp = Steady.pin-pull (Rel.steady R₁) ⦃ o ⦄ ⦃ o′ ⦄ le y′ P′ yr lc₀ lc hc
         y = proj₁ pp
-        no-end : ∀ {X : Set} {r₁ : Pos} {t : Maybe (Tb.Listed B)} → (∀ {e e′} → TR t k e → TR t k e′ → e ≡ e′) → TR t k (pin r₁) → TR t k end → X
-        no-end fn x z with fn x z
-        ... | ()
         end≡ : endAt (Tab n (f a) ρ (sa ⊕ [ ix 1 ]) N) k ≡ endAt (Tab n (f a) ρ (sa ⊕ [ ix 1 ]) N′) k
         end≡ = end-agree (Tab n (f a) ρ (sa ⊕ [ ix 1 ]) N) (Tab n (f a) ρ (sa ⊕ [ ix 1 ]) N′)
                  (no-end (Rel.func R₁) y) (no-end (Rel.func R₁) y′)

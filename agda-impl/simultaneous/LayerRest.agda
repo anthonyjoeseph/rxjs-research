@@ -64,8 +64,8 @@ open import simultaneous.TableEnv using (RestAt; World; EnvTo; EnvFrom; Out; out
   ahead-back; flat-ap; img-row; PutPast; FairAll; HangTo; HangFrom; plain-free; elab-free;
   both-held; hangs→; hangs←)
 open import simultaneous.TableFlat using (module Flat; ≼-ˡ; module TabRows; unpin-pin←; in-if)
-open import simultaneous.TableRows using (proper⊆; part-≺; rejoin-inv)
-open import simultaneous.MergeEach using (unpin-end; rejoin-end)
+open import simultaneous.TableRows using (proper⊆; part-≺)
+open import simultaneous.MergeEach using (rejoined-end; rejoin-end)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import simultaneous.TableLayers using (module Layers; module FlatRel; fbd-same)
 open TabRows using (endAt; endAt-E)
@@ -355,10 +355,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     -- one `sub` down.
     sh-read : ∀ N {s c} → (∀ {k e} → (k , e) ∈ Tb.rows (sh-tab N) → s ≺ k) → ES.enter (ES.hot (HotD.hev shD N)) s c end
             → Σ Pos λ es → (es , end) ∈ Tb.rows (sh-tab N) × c ≡ es ⊕ [ sub s ]
-    sh-read N {s} sp r with rejoin-inv s (sh-tab N) (complete (HotD.hex shD N s (proj₁ (proj₂ (uρ*c N)))) r)
-    ... | inj₂ (h , mh , nlt , _ , _) = ⊥-elim (nlt (sp mh))
-    ... | inj₁ (h , e₀ , mh , _ , eq , ee) with unpin-end {e₀ = e₀} ee
-    ... | refl = h , mh , eq
+    sh-read N {s} sp r = rejoined-end s (sh-tab N) sp (complete (HotD.hex shD N s (proj₁ (proj₂ (uρ*c N)))) r)
 
     -- The outer's end, read by the lanes' flatMap, lies at or before the
     -- flatMap's end's image: the flatMap ends past `each`'s end, which

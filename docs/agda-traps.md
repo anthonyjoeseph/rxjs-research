@@ -164,6 +164,23 @@ k′ (o , G , _ , eG , _) = …        -- a helper takes the package; its listin
 ```
 Measured: each heap exhausted at 6 GB → the module in 36 s.
 
+### A parameter whose type opens hidden is wrapped at every pass
+
+```agda
+core : ∀ … (ρι : Ren Γ Δ) … → Same (R ρι …) (R′ ρι …) N y      -- Ren Γ Δ = ∀ {X} → …
+flat = over … (core … ρι …)            -- its type now says R (λ {X} → ρι {X}) …, the goal R ρι …
+```
+```agda
+module Core … (ρι : Ren Γ Δ) … where   -- a module application passes the parameter as it is
+flat = over … K.core where module K = Core … ρι …
+```
+The two types differ only by η, but the syntactic shortcut fails, so the
+records under them are compared in full. `--show-implicit` on a wrong goal
+shows the wrapping. Where the wrapped value comes from a hypothesis no module
+can restate, state NO type on the definition holding it, and read its fields.
+Measured: 13 s, 30 s and 15 s → 1.5 s, under a second and 5 s, the coherence
+of a flatMap, a connect and a defer under two environments.
+
 ### A deep `with` charges every term in its branches
 
 ```agda

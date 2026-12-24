@@ -29,6 +29,7 @@ open import Tree using (Obs; FlatOp; mergeᶠ)
 open import denotation.Position using (Pos; Label; _∙_; _≟ᵖ_; ix; last; sub; _⊕_)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (Ev; Unpinned; out; skip; end; pin; _≺_; EmissionSet)
+open import denotation.Laws.Worlds.Leaves using (out-inj)
 open import denotation.Up using (up; up-⊕)
 open import denotation.Laws.Worlds using (InvAt; inW; _⊑_; ⊑-refl; plain-ix; ⊕-injˡ; ⊕-injʳ; w-up; flat-under)
 open import denotation.Laws.JoinInv using (module Kids; ix10)
@@ -276,8 +277,7 @@ module MergeHeld {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     held-by : ∀ N {q a k e} → TR (S N) q (out a) → TR (Tab n (f a) ρ (q ⊕ [ ix 1 ]) N) k e
             → ∀ {v} → v ∈ valsAt N → rowAt (LaneRec.tab (valRec N v)) k ≡ does (ValAt.q v ≟ᵖ q)
     held-by N {q} {a} {k} xo y {valAt q′ a′ r} _ with q′ ≟ᵖ q
-    ... | yes refl with tab-func n s uρ (lw env) ad r xo
-    ...   | refl = rowAt-I (Tab n (f a) ρ (q ⊕ [ ix 1 ]) N) y
+    ... | yes refl = rowAt-I (Tab n (f a′) ρ (q ⊕ [ ix 1 ]) N) (subst (λ v → TR (Tab n (f v) ρ (q ⊕ [ ix 1 ]) N) k _) (out-inj (tab-func n s uρ (lw env) ad xo r)) y)
     held-by N {q} {a} {k} xo y {valAt q′ a′ r} _ | no ne =
       false-if λ h → K.kids N r xo plain-ix plain-ix (λ eq → ne (⊕-injˡ q′ q eq))
                        (inW (IL.world N (valAt q′ a′ r) (proj₂ (rowAt-E (Tab n (f a′) ρ (q′ ⊕ [ ix 1 ]) N) h))))
