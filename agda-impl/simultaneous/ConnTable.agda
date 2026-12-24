@@ -579,12 +579,11 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     -- A source row's first child put: at its image's first child, or
     -- under where the hot puts the row.
     echo-put : ∀ {N j e₀ l} → σc N j e₀ → Put′ N (j ⊕ [ ix 0 ]) l
-             → (Σ (Ev B) λ e′ → βc N (j ⊕ [ ix 0 ]) e′ × Rel.Put Rb N (j ⊕ [ ix 0 ]) l)
-             ⊎ (Σ Pos λ j′ → Σ (Ev A) λ e′ → Σ Pos λ l₀ → σc N j′ e′ × j ⊕ [ ix 0 ] ≡ j′ ⊕ [ ix 0 ] × Pσ N j′ l₀ × l ≡ l₀ ⊕ [ ix 0 ])
+             → Σ Pos λ j′ → Σ (Ev A) λ e′ → Σ Pos λ l₀ → σc N j′ e′ × j ⊕ [ ix 0 ] ≡ j′ ⊕ [ ix 0 ] × Pσ N j′ l₀ × l ≡ l₀ ⊕ [ ix 0 ]
     echo-put {N} {j} {e₀} x pu with proj₂ (if-f→ (echo-false x) pu)
-    ... | inj₁ (eq , o)       = inj₂ (j , e₀ , ψ (srcMap Rs N) j , x , refl , inj₁ (refl , subst (Own (σc N) (Rel.Late RS N)) (up-⊕ j (ix 0)) o)
-                                     , trans eq (ct-φc-echo x))
-    ... | inj₂ (l′ , pl , eq) = inj₂ (j , e₀ , l′ , x , refl , inj₂ (subst (λ z → π (srcMap Rs N) z l′) (up-⊕ j (ix 0)) pl) , eq)
+    ... | inj₁ (eq , o)       = j , e₀ , ψ (srcMap Rs N) j , x , refl , inj₁ (refl , subst (Own (σc N) (Rel.Late RS N)) (up-⊕ j (ix 0)) o)
+                                     , trans eq (ct-φc-echo x)
+    ... | inj₂ (l′ , pl , eq) = j , e₀ , l′ , x , refl , inj₂ (subst (λ z → π (srcMap Rs N) z l′) (up-⊕ j (ix 0)) pl) , eq
 
     -- The connect's rows lie past it: the body's past its first label,
     -- the source's first children past its second.
@@ -646,9 +645,9 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
                  → (Σ (Ev B) λ e′ → βc N k e′ × Rel.Put Rb N k l)
                  ⊎ (Σ Pos λ j → Σ (Ev A) λ e′ → Σ Pos λ l₀ → σc N j e′ × k ≡ j ⊕ [ ix 0 ] × Pσ N j l₀ × l ≡ l₀ ⊕ [ ix 0 ])
     ct-put-split (Connecting.body x) pu         = inj₁ (_ , x , proj₁ (if-t→ (body-true x) pu))
-    ct-put-split (Connecting.burst x _) pu      = echo-put x pu
-    ct-put-split (Connecting.echo x _ _ _) pu   = echo-put x pu
-    ct-put-split (Connecting.kept x _ _ _) pu   = echo-put x pu
+    ct-put-split (Connecting.burst x _) pu      = inj₂ (echo-put x pu)
+    ct-put-split (Connecting.echo x _ _ _) pu   = inj₂ (echo-put x pu)
+    ct-put-split (Connecting.kept x _ _ _) pu   = inj₂ (echo-put x pu)
 
     postulate
       ct-body-src : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → Mark (Rel.Bd RS N) z → Mark (ct-ann-bd* N) z* → CP.IS.Between N z z*
@@ -743,8 +742,6 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
       -- the source ends: its body reads the source to its end.
       ct-ann-keep : ∀ {N b* g} ⦃ _ : OkAt Sp N ⦄ → Rel.Bd* RS N b* g → T (not (inside ((p* ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) b*))
                   → (∀ {e} → TR (Tab* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) N) e end → hold g b* ≼ e) → ct-ann-bd* N b* g
-      -- No elaborated placement lies over a mark.
-      ct-src-put-off : ∀ {N k e l z*} ⦃ _ : OkAt Sp N ⦄ → σc N k e → Rel.Put RS N k l → Mark (Rel.Bd* RS N) z* → ¬ l ⊑ z*
       -- THE CONNECT'S OTHER SUBSCRIPTIONS ARE FAIR TO ITS SOURCE: the
       -- source's subscription's siblings, on both sides.
       ct-sib-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {i} → ¬ i ≡ 1 → Fair (maps env) ρ N (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) true (p ⊕ [ ix i ]) (p* ⊕ [ ix i ])
@@ -783,10 +780,15 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
       in (λ lt → proj₁ ex (proj₁ (btw o) lt)) , (λ lt → proj₂ (btw o) (proj₂ ex lt))
     src-btw m btw (inj₂ ())
 
+    -- NO ELABORATED SOURCE ROW LIES OVER A MARK, so no placement does.
+    src-row-off : ∀ {N l e z*} → TR (Tab* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) N) l e → Mark (Rel.Bd* RS N) z* → ¬ l ⊑ z*
+    src-row-off y (_ , _ , bd , inj₁ refl) = Cuts.Bounded.gap (Rel.bounded* RS) bd y
+    src-row-off y (_ , _ , bd , inj₂ refl) le = Cuts.Bounded.gap (Rel.bounded* RS) bd y (⊑-trans le (Cuts.Bounded.held-under (Rel.bounded* RS) bd))
+
     -- A source put: the elaborated one under the reader, or an image, a
     -- put's when the row is pinned or late.
     put-b : ∀ {N z z* k e l′} ⦃ _ : OkAt Sp N ⦄ → Mark (Rel.Bd* RS N) z* → SR.PutBefore N z z* → σc N k e → π (srcMap Rs N) k l′ → k ≺ z → l′ ≺ z*
-    put-b m pb x (l , (pl , _) , refl) lt = proj₁ (ext⇔ [ sub (reader* p*) ] (ct-src-put-off x pl m)) (pb ((_ , x) , pl) lt)
+    put-b m pb x (l , (pl , _ , y) , refl) lt = proj₁ (ext⇔ [ sub (reader* p*) ] (src-row-off y m)) (pb ((_ , x) , pl) lt)
 
     put-a : ∀ {N z z* k e l′} ⦃ _ : OkAt Sp N ⦄ → SR.PutAfter N z z* → σc N k e → π (srcMap Rs N) k l′ → l′ ≺ z* → k ≺ z
     put-a {z* = z*} pa x (l , (pl , _) , refl) lt = pa ((_ , x) , pl) (≺-trans {l} {l ⊕ [ sub (reader* p*) ]} {z*} (≺-ext l []) lt)
@@ -816,8 +818,6 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
       ct-echo-img-body : ∀ {N j e b* g*} ⦃ _ : OkAt Sp N ⦄ → σc N j e → Unpinned e → ¬ Rel.Late RS N j → Rel.Bd* Rb N b* g*
                        → ¬ (φσ N j ⊕ [ ix 0 ]) ⊑ b*
       ct-src-put-body : ∀ {N j e l₀ b* g*} ⦃ _ : OkAt Sp N ⦄ → σc N j e → Pσ N j l₀ → Rel.Bd* Rb N b* g* → ¬ (l₀ ⊕ [ ix 0 ]) ⊑ b*
-      -- No body placement over a connect boundary.
-      ct-body-put-off : ∀ {N k e l b* g*} ⦃ _ : OkAt Sp N ⦄ → βc N k e → Rel.Put Rb N k l → CB*.CBd N b* g* → ¬ l ⊑ b*
 
     -- A mark lies under its boundary.
     under-bd : ∀ {N z*} → Mark (CB*.CBd N) z* → Σ Pos λ b* → Σ Tag λ g* → CB*.CBd N b* g* × z* ⊑ b*
@@ -835,7 +835,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
       off* RS (_ , x , un , nl) (proj₂ (ann-src bd*)) (⊑ˡ-up (annZs (Tab n s ρ (p ⊕ [ ix 1 ]) N) p* j) (⊑ˡ-up [ ix 0 ] le))
 
     src-pπ-off : ∀ {N j e l′ b* g*} ⦃ _ : OkAt Sp N ⦄ → σc N j e → π (srcMap Rs N) j l′ → ct-ann-bd* N b* g* → ¬ (l′ ⊕ [ ix 0 ]) ⊑ b*
-    src-pπ-off x (l , (pl , _) , refl) bd* le = ct-src-put-off x pl (_ , _ , proj₂ (ann-src bd*) , inj₁ refl) (⊑ˡ-up (sub (reader* p*) ∷ ix 0 ∷ []) le)
+    src-pπ-off x (l , (_ , _ , y) , refl) bd* le = src-row-off y (_ , _ , proj₂ (ann-src bd*) , inj₁ refl) (⊑ˡ-up (sub (reader* p*) ∷ ix 0 ∷ []) le)
 
     src-put-off : ∀ {N j e l₀ b* g*} ⦃ _ : OkAt Sp N ⦄ → σc N j e → Pσ N j l₀ → ct-ann-bd* N b* g* → ¬ (l₀ ⊕ [ ix 0 ]) ⊑ b*
     src-put-off _ (inj₁ (refl , (_ , x , un , nl))) bd* = src-img-off x un nl bd*
@@ -869,18 +869,23 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     ct-img-after : ∀ {N k} ⦃ _ : OkAt Sp N ⦄ → Own (CB.Cc N) (Late′ N) k → p* ≼ φ′ N k
     ct-img-after (_ , x , un , nl) = ct-after-φ (ct-conn← x) un nl
 
-    -- Nor any connect placement: a body row's the body's, an echo's under
-    -- its source row's.
+    -- Nor any connect placement: a body row's is a row of the elaborated
+    -- connect, an echo's lies under its source row's.
     src-put-bd : ∀ {N j e l₀ b* g*} ⦃ _ : OkAt Sp N ⦄ → σc N j e → Pσ N j l₀ → CB*.CBd N b* g* → ¬ (l₀ ⊕ [ ix 0 ]) ⊑ b*
     src-put-bd x pl (CB*.bodyB bd*)     = ct-src-put-body x pl bd*
     src-put-bd x pl (CB*.burstB bd* _)  = src-put-off x pl bd*
     src-put-bd x pl (CB*.echoB bd* _ _) = src-put-off x pl bd*
     src-put-bd x pl (CB*.keptB bd* _ _) = src-put-off x pl bd*
 
+    echo-put-off : ∀ {N j e l b* g*} ⦃ _ : OkAt Sp N ⦄ → σc N j e → Put′ N (j ⊕ [ ix 0 ]) l → CB*.CBd N b* g* → ¬ l ⊑ b*
+    echo-put-off x pl c with echo-put x pl
+    ... | _ , _ , _ , x′ , _ , pl′ , refl = src-put-bd x′ pl′ c
+
     put-off-bd : ∀ {N k e l b* g*} ⦃ _ : OkAt Sp N ⦄ → CB.Cc N k e → Put′ N k l → CB*.CBd N b* g* → ¬ l ⊑ b*
-    put-off-bd y pl c with ct-put-split y pl
-    ... | inj₁ (_ , x , pl′)                         = ct-body-put-off x pl′ c
-    ... | inj₂ (_ , _ , _ , x , refl , pl′ , refl)  = src-put-bd x pl′ c
+    put-off-bd (Connecting.body x) pl c         = Cuts.Bounded.gap CB*.bounded c (Connecting.body (proj₂ (proj₂ (if-t→ (body-true x) pl))))
+    put-off-bd (Connecting.burst x _) pl c      = echo-put-off x pl c
+    put-off-bd (Connecting.echo x _ _ _) pl c   = echo-put-off x pl c
+    put-off-bd (Connecting.kept x _ _ _) pl c   = echo-put-off x pl c
 
     ct-put-off : ∀ {N k e l z*} ⦃ _ : OkAt Sp N ⦄ → CB.Cc N k e → Put′ N k l → Mark (CB*.CBd N) z* → ¬ l ⊑ z*
     ct-put-off y pl = off-mark (put-off-bd y pl)
