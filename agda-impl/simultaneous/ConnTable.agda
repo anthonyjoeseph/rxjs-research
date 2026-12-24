@@ -10,7 +10,7 @@ open import Data.List using (List; []; _∷_; [_]; _++_)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
-open import Data.List.Relation.Unary.All using (All; _∷_; lookup)
+open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Bool using (Bool; true; false; T; if_then_else_; not)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -50,11 +50,10 @@ open import simultaneous.ConnPairX using (module ConnPairX)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB; PA)
 open import denotation.Up using (up; up-⊕)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.TablePos using (asRow; asRoot; Ren; late; ψ; π; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; shownᵇ; Alike; alike;
-  cut; cut-put; _⊕ˡ_; Twin; ⊑-⊕ˡ; ⊑ˡ-up)
+open import simultaneous.TablePos using (asRow; asRoot; Ren; ψ; π; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; shownᵇ; Alike;
+  alike; cut; cut-put; _⊕ˡ_; ⊑-⊕ˡ; ⊑ˡ-up)
 open import simultaneous.TableDen using (Maps; Aligned; aligned-⊕; alignedAt-⊕; AlignedAt; Admits; dbd; admits-step; admits-wk; tab-func; tab-flat; hbd; tab-at; w-mono⁼; drow)
-open import simultaneous.TableFair using (LinkedOn; BdFair; Fair; Good; Live; Meet; Seated; fair-wk; Parts; seat-dn; seat-wk;
-  seat-of)
+open import simultaneous.TableFair using (LinkedOn; BdFair; Fair; Good; Meet; Seated; fair-wk; Parts; seat-wk)
 open import simultaneous.TableEnv using (RestAt; Out; out-at; same-out; out-same; bd-read; SameBd; HotR; EnvR; envR; maps; lw; lw*; hot; hot-coh; EnvCut; World; hot-at; FairAll; HangTo; HangFrom)
 open import simultaneous.TableFlat using (any-≟; module TabRows)
 open import quickcheck.Tabled.Exact.Base using (complete; sound)

@@ -12,7 +12,7 @@ open import Data.List.Relation.Unary.All using (All)
 open import Data.List.Relation.Unary.Any using (here; there) renaming (map to any-map)
 import Data.Maybe as M
 open import Data.Maybe using (Maybe; nothing; just)
-open import Data.Nat using (ℕ; _≤_; _+_)
+open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; [_,_]′)
 open import Data.Empty using (⊥)
@@ -26,13 +26,10 @@ open import Tree using (Obs; exhaustᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_; _<ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (_≺_; _≼_; Ev; out; end; Unpinned; At; module ExhaustOn)
-open import denotation.Laws.Worlds using (⊑-≼; ⊕-injˡ)
 open import denotation.Laws.JoinInv using (cur-val; cur-last; cur-le)
-open import denotation.Laws.Modulus using (≺-irrefl; ≼-refl; ≼-≺-≺; ≼-trans; upto)
-open import simultaneous.Horizon using (free; held)
+open import denotation.Laws.Modulus using (≺-irrefl; ≼-≺-≺; upto)
 open import simultaneous.HorizonJoin using (module JoinBd; module JoinJ)
 open import simultaneous.CutParts using (ex-tr→; ex-tr←)
-open import simultaneous.LaneEndSched using (laneX)
 open JoinBd using (outerB; laneB; laneH)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
@@ -370,17 +367,16 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     -- WHAT THE EXHAUST OWES ACROSS CUTS, whatever its hangs: two cuts
     -- agreeing up to a row on the outer and on every lane run the same
     -- lanes there (`ExhaustRuns`), and none is cut off.
-    owes : ∀ H → JoinSettle.Plain.Owes n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ H
+    owes : ∀ H → JoinSettle.Plain.Owes n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ
     owes H = record
       { runs-agree* = λ oa la qz → ER.runs→ oa (λ x r yz _ → upto (la x r (λ ())) yz) qz , ER.runs← oa (λ x r yz _ → upto (la x r (λ ())) yz) qz
       ; cuts-agree* = λ _ _ → (λ c → c) , (λ c → c)
       ; cuts-agree = λ _ _ c → c
-      ; off-back = λ _ _ _ _ _ _ ()
       ; off? = λ _ _ _ → no (λ ())
       ; kept-pull = λ { _ _ _ _ _ _ _ () _ _ } }
 
     -- Over abstract hangs: the concrete ones exhaust the heap.
-    exhaust-by = λ H → JoinPlain.PlainBy.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ H (owes H)
+    exhaust-by = λ H → JoinPlain.PlainBy.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ H (owes H) (λ _ _ _ _ _ _ ())
 
   exhaust-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                → JoinGenJoin.Joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* exhaustᶠ Sp

@@ -58,7 +58,10 @@ open import simultaneous.HorizonJoin using (module JoinBd)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import denotation.Up using (up; up-⊕)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.TablePos using (≺-ˡ; asRow; asRoot; Ren; HotMap; hotMap; late; π; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; _⊕ˡ_; ⊑-⊕ˡ; Linked; Lvl; cut; Alike; shownᵇ; cut-put; Order; Ahead; Twin; Placed; alike; alike-l; alike-r*; lane-snoc; inst-ˡ; ord-ext; twin-ext; lt-up; ord-back; ⊕-ˡ; ψ; ⊑-cmp; apart-ext)
+open import simultaneous.TablePos using (≺-ˡ; asRow; asRoot; Ren; HotMap; hotMap; π; Tab; Tab*; got-ok; pin-ok; after-ok;
+  pin-after-ok; _⊕ˡ_; ⊑-⊕ˡ; Linked; Lvl; cut; Alike; shownᵇ; cut-put; Order; Ahead; Twin;
+  Placed; alike; alike-l; alike-r*; lane-snoc; inst-ˡ; ord-ext; twin-ext; lt-up; ord-back; ⊕-ˡ;
+  ψ; ⊑-cmp; apart-ext)
 open import simultaneous.TableDen using (Aligned; AlignedAt; Maps; HotD; hbd; hev; den; Admits; HotsAll; den-ex; den-cons; dbd; tab-func; tab-flat; tab-at; admits-ix; admits-step; row-free)
 open import simultaneous.TableFair using (lv-of; LinkedOn; BdFair; Fair; Good; Parts; Seated)
 open import simultaneous.TableEnv using (relMap; Rest; Out; out; SameBd; same-bd; HotR; EnvR; maps; lw; lw*; unended; EnvCut; EnvTo; EnvFrom; World; PutPast; rel-twin; rel-pre; RestAt; flat-ap)

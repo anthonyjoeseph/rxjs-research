@@ -3,34 +3,31 @@
 -- THE SWITCH'S CORE: its joiner and hangs, for `simultaneous.TableJoin`.
 module simultaneous.TableSwitch where
 
-open import Data.Bool using (T; true)
-open import Data.List using ([]; [_]; _∷_)
+open import Data.Bool using (T)
+open import Data.List using ([_]; _∷_)
 import Data.List as L
 open import Data.List.Relation.Unary.All using (All)
 open import Data.List.Relation.Unary.Any using (here; there) renaming (map to any-map)
 import Data.Maybe as M
-open import Data.Nat using (ℕ; _≤_; _+_)
+open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (⊤; tt)
 open import Function using (_⇔_; Equivalence)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
 open import Relation.Nullary using (Dec; yes)
-open import Relation.Nullary.Decidable.Core using (T?)
-open import simultaneous.Instants using (_≺ⁱ_; ≺-instant; instant-≺)
-open import denotation.Position using (_≟ⁱ_)
 
 open import Tree using (Obs; switchᶠ)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; inside; _⊕_; _<ᵖ_)
+open import denotation.Position using (Pos; root; _≟ᵖ_; ix; inside; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (pin; skip; _≼_; _≺_; out; Superseded; Unpinned; EmissionSet)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊕-injˡ)
+open import denotation.EmissionSet using (pin; _≼_; _≺_; out; Superseded; Unpinned; EmissionSet)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-refl)
 open import adequacy.SubOne using (below-or-under)
 open import simultaneous.HorizonJoin using (module JoinJ)
 open import simultaneous.CutParts using (sw-tr→; sw-tr←)
 open import simultaneous.LaneEndSched using (laneX)
-open import denotation.Laws.Modulus using (≺-≼-≺; ≺-trans; ≺-irrefl; ≺-absurd; ≺→≼; ≼-split; AgreeTo; upto)
+open import denotation.Laws.Modulus using (≺-≼-≺; ≺-trans; ≺-irrefl; ≺→≼; ≼-split; AgreeTo; upto)
 open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.Readings using (instantOf)
 import quickcheck.Tabled as Tb
@@ -238,18 +235,18 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
     -- WHAT THE SWITCH OWES ACROSS CUTS, whatever its hangs: every lane
     -- runs, cut off where the next value arrives (`Superseding`).
-    owes : ∀ H → JoinSettle.Plain.Owes n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ H
+    owes : ∀ H → JoinSettle.Plain.Owes n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ
     owes H = record
       { runs-agree* = λ _ _ _ → (λ _ → tt) , (λ _ → tt)
       ; cuts-agree* = λ oa _ → sup-agree oa
       ; cuts-agree = λ oa _ → proj₁ (sup-agree oa)
-      ; off-back = λ N xo y ly h nc → JoinSettle.Plain.Superseding.off-back n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ H (λ _ _ → tt) (λ _ _ → tt) (λ c → c) (λ c → c) (λ c → c) N xo y h nc
       ; off? = λ N q k → sup? (listC (3 + N) n s (ρ N) p) q k
       ; kept-pull = λ le xo′ y′ ly _ nr _ ck pl cl →
-          JoinSettle.Plain.Superseding.kept-pull n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ H (λ _ _ → tt) (λ _ _ → tt) (λ c → c) (λ c → c) (λ c → c) le xo′ y′ ly nr ck pl cl }
+          JoinSettle.Plain.On.Superseding.kept-pull n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ H (λ _ _ → tt) (λ _ _ → tt) (λ c → c) (λ c → c) (λ c → c) le xo′ y′ ly nr ck pl cl }
 
     -- Over abstract hangs: the concrete ones exhaust the heap.
     switch-by = λ H → JoinPlain.PlainBy.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ H (owes H)
+      (λ N xo y ly h nc → JoinSettle.Plain.On.Superseding.off-back n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ H (λ _ _ → tt) (λ _ _ → tt) (λ c → c) (λ c → c) (λ c → c) N xo y h nc)
 
   switch-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                → JoinGenJoin.Joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* switchᶠ Sp

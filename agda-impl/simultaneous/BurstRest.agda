@@ -6,14 +6,13 @@
 -- `of` is one (`of-order`).
 module simultaneous.BurstRest where
 
-open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; [_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ)
 open import Data.Nat.Properties using (<-irrefl; ≤-<-trans)
-open import Data.Product using (Σ; _×_; _,_; proj₁)
+open import Data.Product using (_×_; _,_; proj₁)
 open import Data.Bool.Properties using (T-≡)
 open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
@@ -21,7 +20,7 @@ open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; last; _⊕_; tick)
 open import denotation.Events using (Timeline; fresh; <ᵖ-part)
-open import denotation.EmissionSet using (_≺_; Unpinned)
+open import denotation.EmissionSet using (_≺_)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-absurd)
 open import denotation.Simultaneity using (effect-tick)
 import quickcheck.Tabled as Tb

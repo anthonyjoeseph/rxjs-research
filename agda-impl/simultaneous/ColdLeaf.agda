@@ -15,7 +15,7 @@ open import Data.List.Properties using (∷ʳ-injectiveʳ)
 open import Data.Nat using (_<_)
 open import Data.Nat.Properties using (<-irrefl; ≤-<-trans)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong)
 open import Relation.Nullary using (¬_; yes; no)
 
 open import denotation.Position using (Pos; Label; ix; last; cascade; _∙_; _⊕_; instant; tick; _≟ⁱ_)

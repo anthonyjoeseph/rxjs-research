@@ -1,7 +1,9 @@
 {-# OPTIONS --guardedness #-}
 
 -- THE JOINERS' CORES (`flat-core`): each joiner's lanes' flatMap related
--- to the plain flatMap along `simultaneous.TableFlat`'s shared map.
+-- to the plain flatMap along `simultaneous.TableFlat`'s shared map, with
+-- its order facts (`flat-order`), by the seated joiner's one assembly
+-- (`JoinGenJoin.GenJoin.joined`).
 --
 -- A JOINER'S CUTS BACK ARE ITS DENOTATION'S (`mg-back`, `sw-back`).  A
 -- table is its cut program's, so two cuts of the plain joiner agree up
@@ -14,57 +16,29 @@
 -- up to a row's image putting the outer and the lanes read in agreement.
 module simultaneous.TableJoin where
 
-open import Data.Bool using (T; true)
-open import Data.List using (_∷_)
-import Data.List as L
-open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)
-open import Data.List.Relation.Unary.Any using (here; there) renaming (map to any-map)
 open import Data.Maybe using (just; nothing)
-import Data.Maybe as M
-open import Data.Nat using (ℕ; _+_)
-open import Data.Product using (_×_; _,_)
-open import Data.Sum using (_⊎_)
-open import Data.Unit using (⊤)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Data.Nat using (ℕ)
 
 open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
-open import denotation.Position using (Pos; root; _≟ᵖ_; inside)
-open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Unpinned; pin; _≼_; _≺_)
-open import denotation.Laws.Worlds using (_⊑_)
-open import simultaneous.HorizonJoin using (module JoinBd)
-open import simultaneous.LaneCorr using (module LaneCorr)
-open JoinBd using (outerB; laneB; laneH)
+open import denotation.Position using (Pos)
+open import denotation.Events using (Timeline)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Listing using (listC; UncutEnv)
-open import simultaneous.TableCorr using (OkAt; Rel; Corr; Stable; across-of; steady-of)
-open import simultaneous.TableKit using (TR; Got) renaming (M to Matches)
-open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
-open import simultaneous.TablePos using (Ren; got-ok; pin-ok; after-ok; pin-after-ok; Linked; Alike; Lvl; Order; Ahead; Twin; shownᵇ; _⊕ˡ_)
-open import simultaneous.TableDen using (Aligned; den; Admits; Maps; AlignedAt)
-open import simultaneous.TableFair using (LinkedOn; lv-of; Fair; BdFair) renaming (Parts to PartsAt)
-open import simultaneous.TableEnv using (EnvR; maps; lw; lw*; SameBd; same-bd; RestAt; relMap; EnvCut; PutPast)
-open JoinBd using (outerB; laneB; laneH)
-
-
-open import Relation.Nullary using (¬_)
-open import denotation.EmissionSet using (DenEnv; Den)
-import denotation.EmissionSet as ES
-open import denotation.Laws.Cut using (capprox)
+open import simultaneous.Listing using (UncutEnv)
+open import simultaneous.TableCorr using (Rel)
+open import simultaneous.TablePos using (Ren)
+open import simultaneous.TableDen using (Aligned; Admits)
+open import simultaneous.TableFair using (LinkedOn)
+open import simultaneous.TableEnv using (EnvR; maps; lw; lw*; SameBd; RestAt)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.TableMerge using (module MergeTab)
 open import simultaneous.TableSwitch using (module Switching)
 open import simultaneous.TableExhaust using (module Exhausting)
-open import simultaneous.JoinRest using (module JoinRest)
+open import simultaneous.JoinGenJoin using (module JoinGenJoin)
 open import simultaneous.ConcatSeat using (module ConcatSeat)
+open import simultaneous.ConcatOrd using (module ConcatOrd)
 open import simultaneous.ConcatPair using (module ConcatPair)
 open import simultaneous.ConcatRest using (module ConcatRest)
-open import simultaneous.JoinGenRest using (module JoinGenRest)
-open import simultaneous.JoinGenPast using (module JoinGenPast)
-
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; each; laneˢ; laneSrc; closer; combined; trackers)
 
 module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
@@ -72,183 +46,41 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
-  ----------------------------------------------------------------------
-  -- The cut programs
-
-  ρD : ℕ → DenEnv Γ
-  ρD N = den (lw env) N
-
-  sD : ℕ → Den A
-  sD N = capprox (3 + N) n s (ρD N)
-
-  fD : ℕ → A → Den B
-  fD N a = capprox (3 + N) n (f a) (ρD N)
-
-  ----------------------------------------------------------------------
-  -- The joiners
-
-  module Joins {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
-    open Parts Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
-    open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr)
-
-    ----------------------------------------------------------------------
-    -- THE BOUNDED MERGE: a value's lane subscribed under its row when
-    -- fewer than `k` lanes are live there, else queued under the end of
-    -- the lane whose end frees its slot.  The queue's state is a run's,
-    -- so the lanes are enumerated level by level as the listing
-    -- subscribes them; a queued lane's record is had from the lane it
-    -- waited on, at its end.
-    module ConcatTab (k : ℕ) where
-      P′ Q′ : ℕ → _
-      P′ = Pd (mergeᶠ (just k))
-      Q′ = λ N → listC (3 + N) n (core (mergeᶠ (just k))) (ρ*c N) c₁
-
-      φ′ = ConcatSeat.Seat.CJ.φ′ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
-      Put′ = ConcatSeat.Seat.CJ.Put′ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
-      Late′ = ConcatSeat.Seat.CJ.Late′ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
-      bk′ = ConcatSeat.Seat.CJ.bk′ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
-      pb-few′ = ConcatSeat.Seat.CJ.pb-few′ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
-
-      -- The bounded merge's correspondence and parts, by its seating.
-      cc-corr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr p c₁ (φ′ N) (Put′ N) (Late′ N) (TR (P′ N)) (TR (Q′ N))
-      cc-corr = ConcatSeat.Seat.cc-corr n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
-
-      cc-in-bk : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k e → Unpinned e → ¬ Late′ N k → k ∈ bk′ N (φ′ N k)
-      cc-in-bk = ConcatSeat.Seat.SP.mg-in-bk n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
-
-      cc-after-φ : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k e → Unpinned e → ¬ Late′ N k → c₁ ≼ φ′ N k
-      cc-after-φ = ConcatSeat.Seat.SP.mg-after-φ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
-
-      cc-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (jbd (mergeᶠ (just k)) N) (jbd* (mergeᶠ (just k)) N)
-      cc-bcorr = ConcatPair.Pair.cc-bcorr n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
-
-      cc-stable : Stable Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ (jbd (mergeᶠ (just k))) (jbd* (mergeᶠ (just k)))
-      cc-stable = ConcatPair.Pair.cc-stable n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
-
-      cc-got : ∀ N → Got (P′ N)
-      cc-got N = pd-got (mergeᶠ (just k)) N
-
-      cc-pin-in : ∀ {N l r} → TR (P′ N) l (pin r) → T (inside r l)
-      cc-pin-in {N} = pd-pin-in {mergeᶠ (just k)} {N}
-
-      cc-after : ∀ {N k e} → TR (P′ N) k e → p ≼ k
-      cc-after {N} = pd-after {mergeᶠ (just k)} {N}
-
-      cc-got* : ∀ N → Got (Q′ N)
-      cc-got* N = got-ok (3 + N) n (core (mergeᶠ (just k))) {ρ*c N} (uρ*c N) c₁
-
-      cc-pin-in* : ∀ {N l r} → TR (Q′ N) l (pin r) → T (inside r l)
-      cc-pin-in* {N} = pin-ok (3 + N) n (core (mergeᶠ (just k))) {ρ*c N} c₁
-
-      cc-after* : ∀ {N l e} → TR (Q′ N) l e → c₁ ≼ l
-      cc-after* {N} = after-ok (3 + N) n (core (mergeᶠ (just k))) {ρ*c N} c₁
-
-      cc-pin-after* : ∀ {N l r} → TR (Q′ N) l (pin r) → c₁ ≼ r
-      cc-pin-after* {N} = pin-after-ok (3 + N) n (core (mergeᶠ (just k))) {ρ*c N} c₁
-
-      cc-rel : Rel Sp (Pd (mergeᶠ (just k))) Q′ p c₁
-      cc-rel = record
-        { φ = φ′ ; Put = Put′ ; Late = Late′ ; corr = cc-corr ; bk = bk′ ; in-bk = cc-in-bk ; pb-few = pb-few′
-        ; func = pd-func {(mergeᶠ (just k))} ; func* = core-func {(mergeᶠ (just k))} ; flat = pd-flat {(mergeᶠ (just k))} ; flat* = core-flat {(mergeᶠ (just k))}
-        ; pin-in = cc-pin-in ; pin-in* = cc-pin-in* ; got = cc-got ; got* = cc-got*
-        ; after = cc-after ; after* = cc-after* ; after-φ = cc-after-φ ; pin-after* = cc-pin-after*
-        ; Bd = jbd (mergeᶠ (just k)) ; Bd* = jbd* (mergeᶠ (just k)) ; bounded = jbounded (mergeᶠ (just k)) ; bounded* = jbounded* (mergeᶠ (just k)) ; bcorr = cc-bcorr ; across = across-of (λ N → cc-bcorr N) cc-stable ; steady = steady-of cc-stable }
-
-      -- THE BOUNDED MERGE'S ORDER FACTS: the generic seated joiner's,
-      -- each named in full (a module application here exhausts the heap),
-      -- over its pieces named once; each field typed on its own, or the
-      -- record is over the time budget.
-      ccS = ConcatSeat.Seat.ccSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
-      ccJ′ = ConcatSeat.Seat.ccJ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
-      ccO = ConcatSeat.Seat.ccOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
-      ccH = ConcatPair.Pair.hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
-      ccG = ConcatPair.Pair.hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
-      ccR = ConcatRest.Rest.rests n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
-
-      Ψ : Maps Γ
-      Ψ = maps env
-
-      cc-linked : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P′ N) k e → Unpinned e → ¬ Late′ N k → Linked k (φ′ N k)
-      cc-linked = JoinGenRest.GenRest.Ordered.j-linked n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
-
-      cc-cuts : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P′ N) k e → T (shownᵇ e) → AlignedAt Ψ ρ N k (φ′ N k)
-      cc-cuts = JoinGenRest.GenRest.Ordered.j-cuts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
-
-      cc-seen : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt Ψ ρ N q q* → Lvl q q* p p* → q ≺ p → Alike (relMap cc-rel N) (TR (P′ N)) q q*
-      cc-seen = JoinGenRest.GenRest.Ordered.j-seen n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
-
-      cc-bcorr-env : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (jbd (mergeᶠ (just k)) N) (jbd* (mergeᶠ (just k)) N)
-                     (λ z z* → EnvCut Ψ ρ N z z* × BdFair Ψ ρ N p p* (TR (P′ N)) (φ′ N) (Late′ N) z z*)
-      cc-bcorr-env = JoinGenRest.GenRest.Ordered.j-bcorr-env n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
-
-      cc-apart : ∀ N ⦃ _ : OkAt Sp N ⦄ {k k′ e e′} → TR (P′ N) k e → TR (P′ N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′ → ¬ k ≡ k′
-                 → ¬ φ′ N k ⊑ φ′ N k′
-      cc-apart = JoinGenRest.GenRest.Ordered.j-apart n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
-
-      cc-put-apart : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e l k′ e′} → TR (P′ N) k e → Put′ N k l → TR (P′ N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′
-                     → ¬ l ⊑ φ′ N k′ ⊎ l ≡ φ′ N k′
-      cc-put-apart = JoinGenRest.GenRest.Ordered.j-put-apart n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
-
-      cc-put-past : ∀ N ⦃ _ : OkAt Sp N ⦄ → PutPast cc-rel N
-      cc-put-past N x sh nl x′ (pl , _) lt =
-        JoinGenPast.GenPast.j-put-past n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR N x sh nl x′ pl lt
-
-      cc-twin : ∀ N ⦃ _ : OkAt Sp N ⦄ {b u u*} → Fair Ψ ρ N p p* b u u* → ∀ {k e} → TR (P′ N) k e → Unpinned e → ¬ Late′ N k → Order b u u* k (φ′ N k)
-      cc-twin = JoinGenRest.GenRest.Ordered.j-twin n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
-
-      cc-put-ahead : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair Ψ ρ N p p* true u u* → ∀ {k e l} → TR (P′ N) k e → Put′ N k l → Ahead k l u u*
-      cc-put-ahead = JoinGenRest.GenRest.Ordered.j-put-ahead n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
-
-      cc-pin-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair Ψ ρ N p p* true u u* → ∀ {k r l p′} → TR (P′ N) k (pin r) → Put′ N k l → TR (Q′ N) l (pin p′)
-                    → u* ≺ p′ → u ≺ r
-      cc-pin-fair = JoinGenRest.GenRest.Ordered.j-pin-fair n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
-
-      cc-fair-below : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e l ls l* ls*} → TR (P′ N) y e → T (shownᵇ e) → ¬ Late′ N y
-                      → PartsAt Ψ ρ cc-rel N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) (λ k → ¬ k ≡ y)
-      cc-fair-below = JoinGenRest.GenRest.Ordered.j-fair-below n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
-
-      cc-fair-apart : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → Fair Ψ ρ N p p* true w w* → PartsAt Ψ ρ cc-rel N w w* (λ _ → ⊤)
-      cc-fair-apart = JoinGenRest.GenRest.Ordered.j-fair-apart n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
-
-      cc-fair-mark : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e u u* w w*} → TR (P′ N) y e → T (shownᵇ e) → ¬ Late′ N y → y ⊑ u → φ′ N y ⊑ u*
-                     → Linked u u* → Twin u u* w w* → Fair Ψ ρ N w w* true u u*
-      cc-fair-mark = JoinGenRest.GenRest.Ordered.j-fair-mark n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
-
-      cc-order : RestAt (maps env) ρ p p* cc-rel
-      cc-order = record
-        { linked = cc-linked
-        ; cuts = cc-cuts
-        ; seen = cc-seen
-        ; bcorr-env = cc-bcorr-env
-        ; apart = cc-apart
-        ; put-apart = cc-put-apart
-        ; put-past = cc-put-past
-        ; twin = cc-twin
-        ; put-ahead = cc-put-ahead
-        ; pin-fair = cc-pin-fair
-        ; fair-below = cc-fair-below
-        ; fair-apart = cc-fair-apart
-        ; fair-mark = cc-fair-mark
-        }
-
-  -- EACH JOINER'S CORE WITH ITS ORDER FACTS: the three whose lanes run
-  -- as the merge's by the joiner's assembly (`JoinRest.RestBy`), each in
-  -- its own module; the bounded merge's by its own.
   Joined : FlatOp → (ℕ → Set) → Set₁
-  Joined = JoinRest.Joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+  Joined = JoinGenJoin.Joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
+  -- THE BOUNDED MERGE: a value's lane subscribed under its row when
+  -- fewer than `k` lanes are live there, else queued under the end of
+  -- the lane whose end frees its slot.  The queue's state is a run's,
+  -- so the lanes are enumerated level by level as the listing
+  -- subscribes them; a queued lane's record is had from the lane it
+  -- waited on, at its end.  Each piece is named in full: a module
+  -- application here exhausts the heap.
+  bounded-joined : ∀ k {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
+                 → Joined (mergeᶠ (just k)) Sp
+  bounded-joined k Os Ls Lc al lk =
+    JoinGenJoin.GenJoin.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
+      (ConcatSeat.Seat.ccSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
+      (ConcatSeat.Seat.ccJ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
+      (ConcatOrd.Ord.ccOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
+      (ConcatPair.Pair.hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
+      (ConcatPair.Pair.hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
+      (ConcatPair.Pair.settles n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
+      (ConcatRest.Rest.rests n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
+
+  -- EACH JOINER'S CORE WITH ITS ORDER FACTS.
   flat-joined : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) → Joined op Sp
   flat-joined (mergeᶠ nothing)  = MergeTab.merge-joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  flat-joined (mergeᶠ (just k)) Os Ls Lc al lk = record { rel = Joins.ConcatTab.cc-rel Os Ls Lc al lk k ; rest = Joins.ConcatTab.cc-order Os Ls Lc al lk k ; bd-same = same-bd }
+  flat-joined (mergeᶠ (just k)) = bounded-joined k
   flat-joined switchᶠ           = Switching.switch-joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
   flat-joined exhaustᶠ          = Exhausting.exhaust-joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
   flat-core : ∀ op → Core op
-  flat-core op Os Ls Lc al lk = JoinRest.Joined.rel (flat-joined op Os Ls Lc al lk)
+  flat-core op Os Ls Lc al lk = JoinGenJoin.Joined.rel (flat-joined op Os Ls Lc al lk)
 
   flat-order : ∀ op {Sp} Os Ls Lc (al : Aligned (maps env) ρ Sp p p*) lk → RestAt (maps env) ρ p p* (flat-core op Os Ls Lc al lk)
-  flat-order op Os Ls Lc al lk = JoinRest.Joined.rest (flat-joined op Os Ls Lc al lk)
+  flat-order op Os Ls Lc al lk = JoinGenJoin.Joined.rest (flat-joined op Os Ls Lc al lk)
 
   -- Every joiner's core hangs as its tree does.
   flat-core-pin : ∀ op {Sp} Os Ls Lc (al : Aligned (maps env) ρ Sp p p*) lk → SameBd (Rel.Bd (flat-core op Os Ls Lc al lk)) (jbd op)
-  flat-core-pin op Os Ls Lc al lk = JoinRest.Joined.bd-same (flat-joined op Os Ls Lc al lk)
+  flat-core-pin op Os Ls Lc al lk = JoinGenJoin.Joined.bd-same (flat-joined op Os Ls Lc al lk)

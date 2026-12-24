@@ -31,16 +31,13 @@ open import Tree using (Obs)
 open import denotation.Position using (Pos; Label; ix; sub; last; _⊕_; _≟ᵖ_)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (Unpinned; pin; _≺_; _≼_; Ev; out; skip; end; module Joining)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-≼)
-open import denotation.Laws.Count using (⊑?)
-open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-≼-≺; ≼-≺-≺; ≼-refl)
-open import denotation.Laws.BoundedInv using (first-child)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-≼)
+open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-≼-≺)
 import quickcheck.Tabled as Tb
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev)
 open import simultaneous.LaneEnd using (corr-end)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.HorizonCorr using (Own; OwnPut)
 open import simultaneous.TablePos using (asRow; asPut; Ren; Linked; Alike; Placed; hotMap; shownᵇ; Order; Ahead; Twin; _⊕ˡ_; ord-back; apart-ext; Lvl; alike; cut; cut-put; ⊑-⊕ˡ; ord-down; ahead-up; twin-ext; twin-sym; ⊕ˡ-++; linked-l*; linked-r*; lt-up)
 open import simultaneous.TableDen using (AlignedAt; alignedAt-r*; Maps; Admits; Aligned; tab-func)
 open import simultaneous.TableFair using (LinkedOn; lv-of; Fair; Good; fair-dn; fair-tf)
@@ -54,7 +51,7 @@ open import simultaneous.MergeCorr using (module MergeCorr)
 open import simultaneous.MergeEach using (module MergeEach)
 open import simultaneous.MergeParts using (module MergeParts)
 open import simultaneous.TableFlat using (module Flat)
-open import simultaneous.MergeCorr using (dec; skip-out)
+open import simultaneous.MergeCorr using (dec)
 open import simultaneous.JoinGen using (module JoinGen)
 open import simultaneous.JoinGenPin using (module JoinGenPin)
 open import denotation.Laws.Truth.Connect.Cuts using (sib-row)
@@ -113,7 +110,7 @@ module JoinGenRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       field
         seat-fair  : SeatFair
         seat-seen  : SeatSeen
-        seat-world : ∀ N {q a} (xo : oM N q (out a)) → World ρ N p (RS N xo)
+        seat-world : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → World ρ N p (RS N xo)
         seat-back  : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a w w*} (xo : oM N q (out a)) → Good Ψ ρ N p p* w w* → LRow N xo w w*
         src-back   : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b e} (xo : oM N q (out a)) → oM N b e → (∀ {a′} → ¬ e ≡ out a′) → Unpinned e → ¬ RO.Late N b
                    → ∀ l ls l* ls* → LRow N xo (b ⊕ˡ (l ∷ ls)) (RO.φ N b ⊕ˡ (l* ∷ ls*))

@@ -5,50 +5,36 @@
 -- child says of a pair.
 module simultaneous.OwnSib where
 
-open import Data.List using (List; []; _∷_; [_])
+open import Data.List using ([]; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)
-open import Data.Bool.Properties using (T-≡)
 open import Data.Maybe using (Maybe)
-open import Data.Nat using (ℕ; _<_)
-open import Data.Nat.Properties using (n≮n)
-open import Data.Product using (Σ; _,_; proj₁; proj₂)
+open import Data.Nat using (ℕ)
+open import Data.Product using (_,_)
 open import Function using (mk⇔; Equivalence)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; subst; sym)
+open import Relation.Binary.PropositionalEquality using (_≡_; trans; subst; sym)
 open import Relation.Nullary using (¬_)
 
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; _⊕_)
-open import denotation.Events using (Timeline; fresh; <ᵖ-part; ix-<)
-open import denotation.EmissionSet using (Unpinned; _≺_; _≼_)
-open import denotation.Laws.Modulus using (≺→≼; ≺-absurd)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; ⊑-snoc⁺)
+open import denotation.Position using (root; _≟ᵖ_; ix; sub; _⊕_)
+open import denotation.Events using (Timeline; fresh)
+open import denotation.EmissionSet using (Unpinned; _≺_)
+open import denotation.Laws.Worlds using (⊑-≼)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.TableCorr using (Rel; OkAt)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.Horizon using (sub-between)
-open import simultaneous.TablePos using (asRow; asRoot; Order; Twin; inst-ˡ; _⊕ˡ_; other; under-past; linked-l; linked-r*; lane-up; lane-inj; ns-ix; ψ)
+open import simultaneous.TablePos using (asRow; asRoot; Order; Twin; inst-ˡ; _⊕ˡ_; linked-l; linked-r*; lane-up; lane-inj; ns-ix; ψ)
 open import simultaneous.TableDen using (Maps)
 open import simultaneous.TableFair using (Fair; fair; Live; clears; roots; seat-lanes)
 open import simultaneous.TableEnv using (RestAt; own-lane)
 open import simultaneous.PosDown using (lane-dn)
-open import simultaneous.SibFair using (sib-off)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 
--- What lies under an earlier child lies before a later one.
-under-first : ∀ {q y} i j → i < j → (q ⊕ [ ix i ]) ⊑ y → y ≺ (q ⊕ [ ix j ])
-under-first {q} {y} i j lt = under-past {q ⊕ [ ix i ]} {q ⊕ [ ix j ]} {y} (sib-off q (λ { refl → n≮n i lt })) (Equivalence.from T-≡ (<ᵖ-part q [] [] (ix-< lt)))
-
--- Two rows past a pair, under both of it or neither: twin to it where
--- twin to its later children.
-past-over : ∀ {q q* y y*} → Twin (q ⊕ [ ix 2 ]) (q* ⊕ [ ix 2 ]) y y* → (q ⊑ y → y ≺ (q ⊕ [ ix 2 ])) → q* ≼ y* → q ⊑ y → q* ⊑ y*
-past-over {q} {q*} {y} {y*} (o , _ , _ , _ , nq , _) lo p≼ qy =
-  sub-between (⊑-snoc⁺ q*) p≼ (≺→≼ {y*} {q* ⊕ [ ix 2 ]} (other {q* ⊕ [ ix 2 ]} {y*} nq (λ h → ≺-absurd {y} {q ⊕ [ ix 2 ]} (lo qy) (Equivalence.from o h))))
-
--- And as a creator: before the row on both sides.
+-- A row whose later child is twin to a pair, before it on both sides, is
+-- its creator.
 past-behind : ∀ {q q* y y*} → Twin (q ⊕ [ ix 2 ]) (q* ⊕ [ ix 2 ]) y y* → q ≺ y → q* ≺ y* → Order asRoot q q* y y*
 past-behind {q} {q*} {y} {y*} (_ , i , _) lt lt* =
   mk⇔ (λ _ → lt*) (λ _ → lt)

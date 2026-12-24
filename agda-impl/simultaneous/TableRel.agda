@@ -35,7 +35,6 @@ open import Tree using (Obs; Later; cold; empty; of; map; scan; takeWhile; flatM
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; From; fixed; fresh)
 open import denotation.EmissionSet using (EmissionSet)
-open import denotation.Laws.Worlds using (Ok)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (bind; scanRows; mapRows)
 open import Data.Maybe using (Maybe; just)
@@ -46,8 +45,8 @@ open import simultaneous.TableKit using (TR)
 open import simultaneous.Horizon using (Tag; module ConnBd; module TakeBd)
 open import simultaneous.HorizonTree using (bd; bdP; BdEnv)
 open import denotation.Up using (up)
-open import simultaneous.TablePos using (Ren; Tab; Tab*; alike-l; alike-r; linked-l; linked-r; ns-ix; _⊕ˡ_)
-open import simultaneous.TableDen using (Maps; Aligned; aligned-⊕; Admits; DenOf; admits-step; admits-wk)
+open import simultaneous.TablePos using (Ren; Tab; Tab*; alike-l; alike-r; _⊕ˡ_)
+open import simultaneous.TableDen using (Maps; Aligned; aligned-⊕; Admits; admits-step; admits-wk)
 open import simultaneous.TableFair using (LinkedOn; linked-on)
 open import simultaneous.TableEnv using (out-at; same-at; Rest; Out; out; SameBd; sameBd; same-bd; EnvR; EnvEq; CohAt; maps; lw; lw*; hot; Full; Coh)
 open import simultaneous.TableMap using (map-tab)
@@ -130,7 +129,7 @@ module ConnRel {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
   alS i N = alike-r (alike-r (alike-l (al i N) (ix 1) (λ _ _ ())) (ix 1)) (ix 1)
 
   lkS : LinkedOn (maps env) ρ Sp (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
-  lkS = linked-on {Ψ = maps env} {y = p} {y* = p*} (ix 1 ∷ []) (ix 1 ∷ ix 1 ∷ []) ns-ix (λ l → linked-r (linked-r (linked-l l (ix 1)) (ix 1)) (ix 1)) lk
+  lkS = linked-on {Ψ = maps env} {y = p} {y* = p*} (ix 1 ∷ []) (ix 1 ∷ ix 1 ∷ []) lk
 
   Rs : CE.Src Sp
   Rs = Fs ρ uρ ρι ρ* uρ* env (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
@@ -280,15 +279,15 @@ opaque
 
   defer-rel : ∀ {Γ A} n (l : Later Timeline Γ A) → Full n (Later.force l) → Full (suc n) (defer l)
   defer-rel n l Fl ρ uρ ρι ρ* uρ* env p p* a a* al lk =
-    let O = Fl ρ uρ ρι ρ* uρ* env (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ]) (admits-step (lw env) a) (admits-step (lw* env) a*) (aligned-⊕ {Ψ = maps env} {ρ = ρ} al (ix 1) (ix 1) (λ ())) (linked-on {Ψ = maps env} {y = p} {y* = p*} (ix 1 ∷ []) (ix 1 ∷ []) ns-ix (λ l → linked-r (linked-l l (ix 1)) (ix 1)) lk)
+    let O = Fl ρ uρ ρι ρ* uρ* env (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ]) (admits-step (lw env) a) (admits-step (lw* env) a*) (aligned-⊕ {Ψ = maps env} {ρ = ρ} al (ix 1) (ix 1) (λ ())) (linked-on {Ψ = maps env} {y = p} {y* = p*} (ix 1 ∷ []) (ix 1 ∷ []) lk)
     in out-at (listC-at (3 +_) (suc n) (defer l) ρ p) (listC-at (3 +_) (suc n) (elab ρι (defer l)) ρ* p*) (defer-tab p p* (Out.rel O)) (defer-order p p* (Out.rel O) (Out.rest O) al lk) (Out.bd-pin O) (Out.bd-pin* O)
 
   defer-coh : ∀ {Γ A} n (l : Later Timeline Γ A) (Fl : Full n (Later.force l)) → Coh n (Later.force l) Fl → Coh (suc n) (defer l) (defer-rel n l Fl)
   defer-coh n l Fl cl ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y =
     let al₁  = aligned-⊕ {Ψ = maps E}  {ρ = ρ} al  (ix 1) (ix 1) (λ ())
         al₁′ = aligned-⊕ {Ψ = maps E′} {ρ = ρ} al′ (ix 1) (ix 1) (λ ())
-        lk₁  = linked-on {Ψ = maps E} {y = p} {y* = p*} (ix 1 ∷ []) (ix 1 ∷ []) ns-ix (λ l → linked-r (linked-l l (ix 1)) (ix 1)) lk
-        lk₁′ = linked-on {Ψ = maps E′} {y = p} {y* = p*} (ix 1 ∷ []) (ix 1 ∷ []) ns-ix (λ l → linked-r (linked-l l (ix 1)) (ix 1)) lk′
+        lk₁  = linked-on {Ψ = maps E} {y = p} {y* = p*} (ix 1 ∷ []) (ix 1 ∷ []) lk
+        lk₁′ = linked-on {Ψ = maps E′} {y = p} {y* = p*} (ix 1 ∷ []) (ix 1 ∷ []) lk′
     in
     same-at (listC-at (3 +_) (suc n) (defer l) ρ p) (listC-at (3 +_) (suc n) (elab ρι (defer l)) ρ* p*) (defer-cong p p* (Out.rel (Fl ρ uρ ρι ρ* uρ* E (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ]) (admits-step (lw E) a) (admits-step (lw* E) a*) al₁ lk₁))
                     (Out.rel (Fl ρ uρ ρι ρ* uρ* E′ (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ]) (admits-step (lw E′) a′) (admits-step (lw* E′) a*′) al₁′ lk₁′))

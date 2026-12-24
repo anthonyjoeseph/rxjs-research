@@ -5,7 +5,6 @@
 -- two subscriptions over one scope.
 module simultaneous.TableDen where
 
-open import Data.Bool using (Bool; true; false)
 open import Data.Empty using (⊥)
 open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
@@ -23,7 +22,7 @@ open import Relation.Nullary using (¬_)
 open import Tree using (Obs)
 open import denotation.Position using (Pos; root; _≟ᵖ_; _⊕_; _∙_; ix; sub)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Ev; EmissionSet; _≼_; DenEnv; enter)
+open import denotation.EmissionSet using (Ev; EmissionSet; DenEnv; enter)
 import denotation.EmissionSet as ES
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc; ⊑-snoc⁺; ⊑-inside; Ok; InvAt; GoodEnv; Hots; Lawful; ok-step; W; W⁼; step; timer; join; here;
   inW; real-snoc; plain-ix; shrink; ok-in; _∪ʰ_)
@@ -44,7 +43,7 @@ open import simultaneous.Horizon using (Tag; module Cuts)
 open import simultaneous.HorizonTree using (BdEnv; _∷ᵇ_; bd)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate; reader; joinStep)
-open import simultaneous.TablePos using (Alike; HotMap; Linked; Tab; _⊕ˡ_; alike-l; alike-r; alike-r*; live)
+open import simultaneous.TablePos using (Alike; HotMap; Tab; _⊕ˡ_; alike-l; alike-r; alike-r*; live)
 
 -- Each cut's hots listed exactly off a lawful environment, so a table's
 -- func and flat are its denotation's, read at an admissible subscription.

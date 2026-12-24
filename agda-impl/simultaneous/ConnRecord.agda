@@ -7,28 +7,16 @@
 -- connect's.
 module simultaneous.ConnRecord where
 
-open import Data.List using (_∷_; [_])
 import Data.List as L
-open import Data.List.Relation.Unary.All using (All; _∷_)
-open import Data.Nat using (ℕ)
 open import Data.Product using (_,_)
 open import Data.Unit using (⊤; tt)
 open import Data.Sum using (inj₁; [_,_]; [_,_]′)
 
-open import Tree using (Obs)
-open import denotation.Position using (Pos; ix; _⊕_)
-open import denotation.Events using (Timeline)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (ext)
-open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableCorr using (Rel; module Rel; OkAt; across-of; steady-of; Corr)
+open import simultaneous.TableCorr using (Rel; module Rel; OkAt; across-of; steady-of)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.HorizonConn using (Mark; PairOwes; module PairOwes)
-open import simultaneous.HorizonCorr using (module Inter; module Sub; Own; OwnPut; Btw; PB; PA)
-open import simultaneous.TablePos using (Ren)
-open import simultaneous.TableDen using (Aligned; Admits)
-open import simultaneous.TableFair using (LinkedOn)
-open import simultaneous.TableEnv using (Out; EnvR; maps; lw; lw*)
+open import simultaneous.HorizonConn using (PairOwes; module PairOwes)
+open import simultaneous.HorizonCorr using (module Inter; module Sub; Own; OwnPut)
 open import simultaneous.TableFlat using (module TabRows)
 open import simultaneous.TableHot using (module ConnEnv)
 open TabRows using (endAt; endAt-I; endAt-E)

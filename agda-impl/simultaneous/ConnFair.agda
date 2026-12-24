@@ -24,14 +24,13 @@ open import Data.Sum using (inj₁; inj₂)
 open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 open import Relation.Nullary using (¬_; Dec; yes; no)
-open import Data.Unit using (tt)
 
 open import Tree using (Obs)
 open import denotation.Position using (Pos; Label; ix; sub; cascade; _⊕_; _≟ᵖ_)
 open import denotation.EmissionSet using (EmissionSet; Unpinned; out; skip; pin)
 import denotation.EmissionSet as ES
 open import denotation.Events using (Timeline; <ᵖ-part)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-snoc⁺; inW; module InvAt)
+open import denotation.Laws.Worlds using (_⊑_; inW; module InvAt)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
 open import simultaneous.Listing using (UncutEnv)

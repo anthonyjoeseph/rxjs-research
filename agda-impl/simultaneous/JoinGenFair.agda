@@ -17,33 +17,31 @@
 
 module simultaneous.JoinGenFair where
 
-open import Data.List using (List; []; _∷_; [_]; _++_)
+open import Data.List using ([]; _∷_; [_]; _++_)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Empty using (⊥-elim)
 open import Data.Unit using (⊤; tt)
-open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂; cong)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; Label; ix; sub; _⊕_; _≟ᵖ_; cascade)
+open import denotation.Position using (Pos; ix; sub; _⊕_; _≟ᵖ_; cascade)
 open import denotation.Events using (Timeline)
-open import denotation.EmissionSet using (Unpinned; pin; _≺_; _≼_; out; skip; end)
-open import denotation.Laws.Worlds using (InvAt; _⊑_; ⊑-≼; ⊑-snoc⁺; inside-⊑; nest⁼)
-open import denotation.Laws.Count using (⊑?)
-open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≼-≺-≺; ≼-trans; ≺-absurd; ≼-or-≻)
+open import denotation.EmissionSet using (Unpinned; pin; _≺_; _≼_; out; end)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; ⊑-snoc⁺; nest⁼)
+open import denotation.Laws.Modulus using (≼-≺-≺; ≼-trans)
 import quickcheck.Tabled as Tb
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableCorr using (OkAt; Rel; nl-ev)
+open import simultaneous.TableCorr using (OkAt; Rel)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
-open import simultaneous.TablePos using (asRow; asPut; asRoot; Mode; Ren; Order; _⊕ˡ_; ⊑-⊕ˡ; ⊕ˡ-++; inst-ˡ)
+open import simultaneous.TablePos using (asRow; asPut; asRoot; Ren; _⊕ˡ_; ⊑-⊕ˡ; ⊕ˡ-++; inst-ˡ)
 open import simultaneous.PosDown using (walk-r; walk₂; past-dn; bh-btw)
-open import simultaneous.TableDen using (Maps; Admits; Aligned; tab-at)
+open import simultaneous.TableDen using (Admits; Aligned)
 open import simultaneous.TableFair using (LinkedOn; Fair; Good; good; there′; back; Seated; roots; BdFair; bdFair; fair-ext)
 open import simultaneous.TableEnv using (RestAt; EnvR; EnvTo; EnvFrom; maps; lw; lw*; EnvCut; Out; World)
 open import simultaneous.LaneEndSched using (laneX; readerR)
@@ -154,15 +152,6 @@ module JoinGenFair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       good (subst (λ z → SFair N xo asRow ((b ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls)) (z ⊕ˡ (l* ∷ ls*))) (sym (mg-φ-mark N xb))
              (SrcClear.marks (SO.src-clear N xo) (l ∷ ls) (l* ∷ ls*) xb))
         (mark-back N xo xb l ls l* ls*)
-
-    -- What is another part's to the lane one is queued behind is to it.
-    step-good : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q₁ a₁ w w*} {xo : oM N q (out a)} {xo₁ : oM N q₁ (out a₁)} → Behind N xo xo₁
-              → LGood N xo₁ w w* → LGood N xo w w*
-    step-good N {w = w} {w*} {xo₁ = xo₁} B@(mkBehind c yc lc _ e ls* e*) G =
-      good (behind-see N B (there′ G))
-        (subst₂ (Fair Ψ ρ N w w* asRow) (sym e) (sym (trans e* (lφ-ext (RC N xo₁) c (ix 1 ∷ ls*))))
-          (proj₁ (RL′.fair-apart (RC N xo₁) N ⦃ rc-ok N xo₁ ⦄ G) (ix 1 ∷ []) (sub (readerR (RS* N xo₁)) ∷ (proj₁ (lzs-sub (RC N xo₁) c) ++ (ix 1 ∷ ls*)))
-            (rt-tab N xo₁ yc) tt (end-nl N xo₁ yc lc) tt))
 
     -- A lane queued under another's end, from under any row of that
     -- lane's and from under a hand-off of its.

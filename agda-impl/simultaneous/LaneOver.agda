@@ -6,42 +6,34 @@
 -- a mark of the boundary's (`mark-out`).
 module simultaneous.LaneOver where
 
-open import Data.Bool using (true)
-open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; [_])
-open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Relation.Unary.All using (All; lookup)
-open import Data.Nat using (ℕ; s≤s; z≤n)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
+open import Data.List using ([]; _∷_; [_])
+open import Data.List.Relation.Unary.All using (All)
+open import Data.Nat using (ℕ)
+open import Data.Product using (_,_; proj₁)
+open import Data.Sum using ([_,_]′)
 open import Data.Unit using (tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; sym; subst)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; _⊕_)
+open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Unpinned; _≼_; _≺_; Ev; out)
-open import denotation.Laws.Count using (⊑?)
-open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≼-≺-≺; ≼-trans)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-≼; ⊑-snoc⁺; W⁼; Hots; inW; plain-ix; module InvAt)
+open import denotation.EmissionSet using (out)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-snoc⁺)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Horizon using (Tag; module Cuts)
+open import simultaneous.Horizon using (Tag)
 open import simultaneous.HorizonConn using (Mark)
 open import simultaneous.HorizonTree using (bdP)
 open import simultaneous.LaneEndSched using (laneX; laneXt)
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.Placed using (module Placing)
 open import simultaneous.TableCorr using (OkAt; Rel; nl-ev)
-open import simultaneous.TableDen using (Admits; Aligned; admits-row; dbd; drow; w-mono⁼)
-open import simultaneous.TableEnv using (EnvR; World; hot-at; Out; RestAt; lw; lw*; maps)
+open import simultaneous.TableDen using (Admits; Aligned; dbd)
+open import simultaneous.TableEnv using (EnvR; World; Out; lw; lw*; maps)
 open import simultaneous.TableFair using (BdFair; Fair; LinkedOn)
-open import simultaneous.TableKit using (Rows)
-open import simultaneous.TablePos using (asRow; asRoot; Ren; Twin; _⊕ˡ_; ⊑-⊕ˡ; ⊑-cmp; ⊕-ˡ; late; lt-up; twin-ext; ψ; π)
-open import simultaneous.CutAlike using (env-cut-put)
-open import simultaneous.TreeBounded using (env-lead; tree-bounded; tree-placed)
-open import simultaneous.MergeCorr using (dec; module MergeCorr)
+open import simultaneous.TablePos using (asRoot; Ren; ⊑-⊕ˡ)
+open import simultaneous.RowOut using (row-out)
+open import simultaneous.MergeCorr using (module MergeCorr)
 open import simultaneous.MergeHeld using (module MergeHeld)
 open import simultaneous.MergeParts using (module MergeParts)
 open import simultaneous.MergeSeats using (module MergeSeats)
@@ -85,10 +77,4 @@ module LaneOver {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     -- NO MARK OF THE SOURCE'S LIES IN A LANE'S WORLD.
     mark-out : ∀ {N z q a} → Mark (BdO N) z → oM N q (out a) → ¬ World ρ N (q ⊕ [ ix 1 ]) z
-    mark-out {N} {z} {q} (b , g , bd , at) xo w₀ =
-      [ (λ own → Placing.Own.under own xo plain-ix w zb) , (λ e → env-lead (lw env) (admits-row n s uρ (lw env) ad {N} xo) e w zb) ]′ (tree-placed true n s ρ uρ (lw env) p ad bd)
-      where
-        w = w-mono⁼ (hot-at ρ (λ i r → drow (lw env) i r)) w₀
-
-        zb : z ⊑ b
-        zb = [ (λ eq → subst (z ⊑_) eq (⊑-refl z)) , (λ { refl → Cuts.Bounded.held-under (tree-bounded true n s ρ uρ (lw env) p ad) bd }) ]′ at
+    mark-out {N} mk xo = row-out n s uρ (lw env) ad {N} mk xo

@@ -309,10 +309,10 @@ HotR : ∀ {Γ Δ X} → X ∈ Γ → (ρ : ℕ → All Tb.Listed Γ) → Ren Γ
 HotR i ρ ρι ρ* Ψ D D* = ∀ uρ uρ* n p p* → Admits D p → Admits D* p* → ∀ {Sp} → Aligned Ψ ρ Sp p p* → LinkedOn Ψ ρ Sp p p* → Out n (connected i) ρ uρ ρι ρ* uρ* Ψ Sp D D* p p*
 
 -- A PAIR SEEN AS ANOTHER PART'S FROM EVERY SUBSCRIPTION both sides admit
--- alike: a hot's hang and its image's, each in its source, apart from
--- every body reading it.
+-- alike, cutting every hot in scope alike: a hot's hang and its image's,
+-- each in its source, apart from every body reading it.
 FairAll : ∀ {Γ Δ} → Maps Γ → (ρ : ℕ → All Tb.Listed Γ) {ρ* : ℕ → All Tb.Listed Δ} → DenOf ρ → DenOf ρ* → ℕ → Pos → Pos → Set₁
-FairAll Ψ ρ D D* N z z* = ∀ {q q*} → Admits D q → Admits D* q* → AlignedAt Ψ ρ N q q* → Linked q q* → Seated Ψ ρ N q q* → Fair Ψ ρ N q q* asRoot z z*
+FairAll Ψ ρ D D* N z z* = EnvCut Ψ ρ N z z* × (∀ {q q*} → Admits D q → Admits D* q* → AlignedAt Ψ ρ N q q* → Linked q q* → Seated Ψ ρ N q q* → Fair Ψ ρ N q q* asRoot z z*)
 
 -- A plain held hang has a held partner, the two waiting alike.
 data HangTo (X : Pos → Pos → Set₁) : Tag → Tag → Set₁ where
@@ -453,7 +453,7 @@ env-wk env h = envR (maps env) (lw env) (den-cons h) (λ i uρ uρ* n p p* a a* 
   (λ i N y → mv← (hangs← env i N y))
   where
     fa-wk : ∀ {N z z*} → FairAll (maps env) _ (lw env) (lw* env) N z z* → FairAll (maps env) _ (lw env) (den-cons h) N z z*
-    fa-wk fa a a* al lk st = fa a (admits-wk h a*) al lk st
+    fa-wk (ec , fa) = ec , λ a a* → fa a (admits-wk h a*)
 
     to-wk : ∀ {N g g*} → HangTo (FairAll (maps env) _ (lw env) (lw* env) N) g g* → HangTo (FairAll (maps env) _ (lw env) (den-cons h) N) g g*
     to-wk plain-free     = plain-free

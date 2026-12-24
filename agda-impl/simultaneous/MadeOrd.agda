@@ -21,22 +21,22 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All; lookup)
 open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ; _<_; _≤_)
-open import Data.Nat.Properties using (<-cmp; <-irrefl; ≤-refl; ≤-<-trans; <⇒≤; ≤-trans; ≤-reflexive)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Nat.Properties using (<-cmp; <-irrefl; ≤-<-trans; <⇒≤; ≤-reflexive)
+open import Data.Product using (_×_; _,_; proj₁; proj₂)
+open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Function using (Equivalence; _⇔_; mk⇔)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst; subst₂)
 open import Relation.Binary.Definitions using (tri<; tri≈; tri>)
 open import Relation.Nullary using (¬_)
-open import Data.List.Relation.Unary.Any using (here)
 
-open import denotation.Position using (Pos; Label; Cmp; lt; eq; gt; lexi; cmpℕ; cmpLabel; cmpPos; cmpInstant; Instant; frame; cascade; ix; sub; last; _<ˡ_; _∙_; _⊕_; instant; tick; root; _≟ᵖ_)
+open import denotation.Position using (Pos; Label; lt; eq; gt; lexi; cmpℕ; cmpLabel; cmpPos; cmpInstant; frame; cascade; ix; sub;
+  last; _<ˡ_; _∙_; _⊕_; instant; tick; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; fresh; <ᵖ-part; ix-<)
 open import denotation.EmissionSet using (EmissionSet; _≺_; Unpinned)
 open import denotation.Simultaneity using (eqᵖ; reflᵖ; reflⁱ)
-open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-irrefl; ≺-absurd; ≺→≼)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc⁺)
+open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-refl)
 import quickcheck.Tabled as Tb
 open import simultaneous.Instants using (_≺ⁱ_; lt→≺ⁱ; ≺ⁱ→lt; irrⁱ; transⁱ; triⁱ; ≺-instant; instant-≺; past-tick)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
@@ -46,13 +46,15 @@ open import simultaneous.PosDown using (down; before-lane; tw-ah; two-off)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.TableCorr using (Rel; OkAt; nl-ev)
 open import simultaneous.TableDen using (Maps; Aligned)
-open import simultaneous.TableEnv using (Rest; RestAt; shown-un)
-open import simultaneous.TableFair using (Live; Fair; fair; fair-ord; fair-link; fair-read; fair-root; fair-to; fair-ext; fair-rt; ord-meet; mkClears; mkLanes; clear;
-  Sees; Cue; Seated; seated; clears; in-lane; free; roots; hots; cued; held; seat-dn; seat-at; seat-lanes; lane-back; lane-same; LinkedOn; seat-of; Parts;
-  there′; back; BdFair; bdFair)
+open import simultaneous.TableEnv using (Rest; shown-un)
+open import simultaneous.TableFair using (Live; Fair; fair; fair-ord; fair-link; fair-read; fair-root; fair-to; fair-ext; fair-rt;
+  ord-meet; mkClears; mkLanes; clear; Sees; Cue; Seated; seated; clears; free; roots; hots;
+  cued; seat-dn; seat-at; seat-lanes; lane-back; lane-same; LinkedOn; seat-of; Parts; there′;
+  back; BdFair; bdFair)
 open import simultaneous.TableKit using (Rows; TR)
-open import simultaneous.TablePos using (Mode; asRow; asPut; asRoot; Order; Twin; Behind; Linked; framed; cascaded; Lvl; Placed; Alike; alike; alike-l; alike-r*; _⊕ˡ_; ⊑-⊕ˡ; inst-ˡ;
-  shownᵇ; lane-up; NoSub; linked-l; linked-l*; linked-r*; ord-down; ord-ext; apart-ext; ⊕ˡ-++; twin-sym; ψ)
+open import simultaneous.TablePos using (Mode; asRow; asPut; asRoot; Order; Twin; Behind; Linked; framed; cascaded; Lvl; Placed;
+  Alike; alike; alike-l; alike-r*; _⊕ˡ_; inst-ˡ; shownᵇ; linked-l; linked-l*; linked-r*;
+  ord-down; ord-ext; apart-ext; ⊕ˡ-++; twin-sym; ψ)
 open import simultaneous.TakeCut using (inst-⊕)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)

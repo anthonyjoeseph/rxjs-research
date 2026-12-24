@@ -8,14 +8,14 @@ module simultaneous.ConnLow where
 
 open import Data.Empty using (⊥-elim)
 open import Data.List using ([_])
-open import Data.List.Relation.Unary.All using (All; _∷_)
+open import Data.List.Relation.Unary.All using (All)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Nat using (ℕ)
 open import Data.Product using (_,_; proj₁)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (refl)
 
-open import denotation.Position using (Pos; ix; sub; _⊕_)
+open import denotation.Position using (ix; _⊕_)
 open import denotation.EmissionSet using (Ev)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc⁺; W⁼; here; Hots; not-up)
 import quickcheck.Tabled as Tb

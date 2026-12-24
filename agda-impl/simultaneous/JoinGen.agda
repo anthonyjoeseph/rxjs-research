@@ -15,7 +15,7 @@
 
 module simultaneous.JoinGen where
 
-open import Data.Bool using (T; true; false; if_then_else_)
+open import Data.Bool using (false; if_then_else_)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ)
@@ -33,8 +33,7 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Unpinned; pin; _≼_; _≺_; Ev; out; skip; end; Ended)
 open import simultaneous.LaneEndSched using (laneX; readerR)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-≼)
-open import denotation.Laws.Count using (⊑?)
-open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≼-≺-≺; ≺→≼; ≺-absurd)
+open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≼-≺-≺; ≺→≼)
 open import simultaneous.Horizon using (Tag; held; module Cuts; past-child)
 open import simultaneous.HorizonTree using (Cut; bd; bdP)
 open import simultaneous.HorizonJoin using (module JoinBd)
@@ -51,7 +50,6 @@ open import simultaneous.TablePos using (asRow; asRoot; asPut; Ren; wk; _⊕ˡ_;
 open import simultaneous.TableDen using (Aligned; Admits; dbd)
 open import simultaneous.TableFair using (Meet; LinkedOn; BdFair; Fair)
 open import simultaneous.TableEnv using (cut-to; cut-from; World; EnvR; maps; lw; lw*; SameBd; Out; RestAt; EnvCut)
-open import simultaneous.MergeCorr using (dec; skip-out)
 open import simultaneous.MergeCorr using (module MergeCorr)
 open import simultaneous.MergeParts using (module MergeParts)
 open import simultaneous.MergeHeld using (module MergeHeld)
@@ -140,8 +138,8 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         held-in-l  : ∀ N {q a b r} → oM N q (out a) → BdL N q a b (held r) → r ≺ b
         held-in-l* : ∀ N {q a b r} → oM* N q (out a) → BdL* N q a b (held r) → r ≺ b
         o-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z* q a} → OBd N z z* → (xo : oM N q (out a)) → SFair N xo asRoot z z*
-        o-out  : ∀ N {z q a} → Mark (BdoM N) z → (xo : oM N q (out a)) → ¬ World ρ N (RS N xo) z
-        l-out  : ∀ N {z q a q′ a′} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → Under N xo′ xo → Mark (BdL N q a) z → ¬ World ρ N (RS N xo′) z
+        o-out  : ∀ N ⦃ _ : OkAt Sp N ⦄ {z q a} → Mark (BdoM N) z → (xo : oM N q (out a)) → ¬ World ρ N (RS N xo) z
+        l-out  : ∀ N ⦃ _ : OkAt Sp N ⦄ {z q a q′ a′} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → Under N xo′ xo → Mark (BdL N q a) z → ¬ World ρ N (RS N xo′) z
 
     module Pairs (Hd : Hold) where
       open Hold Hd

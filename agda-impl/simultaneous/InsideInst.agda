@@ -8,7 +8,7 @@ open import Data.Bool using (T)
 open import Data.Empty using (⊥-elim)
 open import Data.Product using (proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
+open import Relation.Binary.PropositionalEquality using (_≡_; sym; trans; subst; cong)
 open import Relation.Nullary using (yes; no)
 
 open import denotation.Position using (inside; _≟ⁱ_)

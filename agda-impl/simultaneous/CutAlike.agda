@@ -6,7 +6,6 @@
 -- a subscription's pair cuts its scope alike from its alignment alone.
 module simultaneous.CutAlike where
 
-open import Data.Bool using (true)
 
 open import Data.List using ([]; _∷_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
@@ -21,12 +20,12 @@ open import Function using (Equivalence; mk⇔)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
 open import Relation.Nullary using (¬_)
 
-open import denotation.EmissionSet using (Unpinned; _≺_)
+open import denotation.EmissionSet using (_≺_)
 open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-trans; ≺-irrefl; ≺-absurd)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-snoc; ⊑-snoc⁺; ⊑-≼)
 open import denotation.Position using (_⊕_)
 import quickcheck.Tabled as Tb
-open import simultaneous.TablePos using (Lvl; Placed; Alike; Twin; Order; ψ; π; late; cut; cut-put; other)
+open import simultaneous.TablePos using (Lvl; Placed; Alike; Twin; π; cut; cut-put; other)
 open import simultaneous.TableDen using (AlignedAt; Maps)
 open import simultaneous.TableEnv using (EnvCut)
 open import simultaneous.TableKit using (Rows)
