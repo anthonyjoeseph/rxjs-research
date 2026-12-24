@@ -21,6 +21,8 @@ open import simultaneous.TableFair using (LinkedOn)
 open import simultaneous.TableEnv using (EnvR; maps; lw; lw*)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.ConcatSeat using (module ConcatSeat)
+open import simultaneous.ConcatJoin using (module ConcatJoin)
+open import simultaneous.ConcatChain using (module ConcatChain)
 open import simultaneous.ConcatPair using (module ConcatPair)
 open import simultaneous.ConcatOrd using (module ConcatOrd)
 open import simultaneous.SeatChain using (module SeatChain)
@@ -36,8 +38,8 @@ module ConcatRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
   module Rest {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
               (k : ℕ) where
     rests : JoinGenRest.GenRest.Rests n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
-                   (ConcatSeat.Seat.ccSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
-                   (ConcatSeat.Seat.ccJ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
+                   (ConcatJoin.Join.ccSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
+                   (ConcatJoin.Join.ccJ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
                    (ConcatOrd.Ord.ccOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
                    (ConcatPair.Pair.hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
                    (ConcatPair.Pair.hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
@@ -48,9 +50,9 @@ module ConcatRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       ; seat-back = λ N ⦃ ok ⦄ xo → SeatChainRest.Over.seat-back n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk S J N ⦃ ok ⦄ (ch N ⦃ ok ⦄ xo)
       ; src-back = λ N ⦃ ok ⦄ xo → SeatChainRest.Over.src-back n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk S J N ⦃ ok ⦄ (ch N ⦃ ok ⦄ xo)
       ; mark-back = λ N ⦃ ok ⦄ xo → SeatChainRest.Over.mark-back n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk S J N ⦃ ok ⦄ (ch N ⦃ ok ⦄ xo)
-      ; lanes-back = SeatChain.Over.Chained.lanes-back n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk S J ch
-          (λ N {q} {a} {q′} {a′} {q₁} {a₁} {c} {xo} {xo′} {xo₁} → ConcatOrd.Ord.cc-hand-one n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k N {q} {a} {q′} {a′} {q₁} {a₁} {c} {xo} {xo′} {xo₁}) }
+      ; lanes-back = SeatChain.Over.Chained.lanes-back n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk (ConcatSeat.Seat.ccPlain n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k) ch
+          (λ N {q} {a} {q′} {a′} {q₁} {a₁} {c} {xo} {xo′} {xo₁} → ConcatChain.Chains.cc-hand-one n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k N {q} {a} {q′} {a′} {q₁} {a₁} {c} {xo} {xo′} {xo₁}) }
       where
-        S = ConcatSeat.Seat.ccSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
-        J = ConcatSeat.Seat.ccJ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
-        ch = ConcatOrd.Ord.cc-chain n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
+        S = ConcatJoin.Join.ccSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
+        J = ConcatJoin.Join.ccJ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
+        ch = ConcatChain.Chains.cc-chain n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k

@@ -51,7 +51,7 @@ open import simultaneous.TableFair using (LinkedOn; lv-of; Fair; Good; good; fai
 open import simultaneous.TableEnv using (EnvR; maps; lw; lw*; SameBd; Out; RestAt; World; at-hot)
 open import simultaneous.MergeCorr using (module MergeCorr)
 open import simultaneous.MergeHeld using (module MergeHeld)
-open import simultaneous.MergeParts using (module MergeParts)
+open import simultaneous.SeatUnder using (module SeatUnder)
 open import simultaneous.MergeSeats using (module MergeSeats)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.LaneOver using (module LaneOver)
@@ -99,12 +99,12 @@ module JoinMerge {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
   module Base {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     open Parts Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (module LaneRec)
-    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk using (oM; oM*; LM; LM*; RC; mergeSeat; mergeJ; st*; val*; st*-val; each-row; mg-val←; Joiner; module Joiner; module Joins)
+    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk using (oM; oM*; LM; LM*; RC; mergeSeat; mergePlain; mergeJ; st*; val*; st*-val; each-row; mg-val←; Joiner; module Joiner; module Joins)
 
     module _ (J : Joiner) where
       open Joins J using (φ′; mg-φ-mark; mark-late)
       open Joiner J using (Runs; Off; Runs*; Off*)
-      open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J using (under₁; under⁺; mkBehind)
+      open SeatUnder.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergePlain using (under₁; under⁺; mkBehind)
       open MergeSeats.MergeSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J using (mergeOrd; LFair; LS; lx-eq; lane-good)
       module LO = LaneOver.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J
       module G = JoinGen.GenBase n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J mergeOrd

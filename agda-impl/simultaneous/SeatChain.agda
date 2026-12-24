@@ -4,13 +4,14 @@
 -- subscribed under the value's own row, or where another lane's end hands
 -- off, that lane likewise (`Chain`).  What holds of a lane under its
 -- value's row is the source's record's (`own-*`), and it carries along a
--- chain from under the handed-off end (`MergeParts.SeatUnder`).  Of two
+-- chain from under the handed-off end (`SeatUnder`).  Of two
 -- lanes one is queued under the other's end, or each is another part's to
 -- the other (`tri`).
 module simultaneous.SeatChain where
 
 open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.List.Relation.Unary.All using (All)
+open import Data.Maybe.Properties using (just-injective)
 open import Data.Nat using (ℕ)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
@@ -44,6 +45,7 @@ open import simultaneous.LaneEndSched using (laneX; laneXt; readerR)
 open import simultaneous.MergeCorr using (dec; skip-out; module MergeCorr)
 open import simultaneous.MergeHeld using (module MergeHeld)
 open import simultaneous.MergeParts using (module MergeParts)
+open import simultaneous.SeatUnder using (module SeatUnder)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
 
@@ -53,11 +55,12 @@ module SeatChain {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
   open MergeHeld n f s ρ uρ ρι ρ* uρ* env p p* ad ad* hiding (∧-l; ∧-r; outᵇ-t; outAt-t; outAt-E)
 
+  -- Over the seating's plain half alone.
   module Over {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-              (Sg : MergeCorr.Joiners.Seating n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg) where
+              (Ps : MergeCorr.Joiners.PlainSeating n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk) where
     open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
-    open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J
-    open MergeParts.SeatUnder n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J
+    open PlainSeating Ps
+    open SeatUnder.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Ps
     open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lzs-sub)
     private
       module SR = RestAt (Out.rest Os)
@@ -137,7 +140,8 @@ module SeatChain {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     behind-same : ∀ N {q a q₁ a₁ q₂ a₂} {xo : oM N q (out a)} {xo₁ : oM N q₁ (out a₁)} (xo₂ : oM N q₂ (out a₂)) → q₁ ≡ q₂ → Behind N xo xo₁ → Behind N xo xo₂
     behind-same N {xo₁ = xo₁} xo₂ refl (mkBehind c y ly h e ls* e*) =
       let (y₂ , ly₂) = same-row N xo₁ xo₂ y ly in
-      mkBehind c y₂ ly₂ h e ls* (trans e* (cong (_⊕ˡ (ix 1 ∷ ls*)) (trans (sym (lane-φ xo₁ y ly)) (lane-φ xo₂ y₂ ly₂))))
+      mkBehind c y₂ ly₂ h e ls* (trans e* (cong (λ R → lφ R c ⊕ˡ (ix 1 ∷ ls*))
+        (just-injective (trans (sym (lns-holder N xo₁ y ly)) (lns-holder N xo₂ y₂ ly₂)))))
 
     -- A lane ends once: past an end, only pins.
     end-one : ∀ N {q a c c′} (xo : oM N q (out a)) → RT N xo c end → RT N xo c′ end → c ≡ c′
@@ -166,10 +170,12 @@ module SeatChain {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     behind-past N {xo₁ = xo₁} (mkBehind c y ly _ e ls* e*) =
         subst (RS N xo₁ ≺_) (sym e) (≺-trans {RS N xo₁} {c} {c ⊕ [ ix 1 ]} ly (≺-ext c []))
       , subst (laneX (RS* N xo₁) ≺_) (sym (trans e* (lφ-ext (RC N xo₁) c (ix 1 ∷ ls*))))
-          (≼-≺-≺ {laneX (RS* N xo₁)} {φc} {φc ⊕ˡ _} (Rel.after-φ (Out.rel (LaneRec.lane (RC N xo₁))) ⦃ rc-ok N xo₁ ⦄ (rt-tab N xo₁ y) tt (end-nl N xo₁ y ly))
-            (past-ˡ φc))
+          (≼-≺-≺ {laneX (RS* N xo₁)} {φc} {φc ⊕ˡ (rd ∷ tl)} (Rel.after-φ (Out.rel (LaneRec.lane (RC N xo₁))) ⦃ rc-ok N xo₁ ⦄ (rt-tab N xo₁ y) tt (end-nl N xo₁ y ly))
+            (past-ˡ φc {rd} {tl}))
       where
         φc = Rel.φ (Out.rel (LaneRec.lane (RC N xo₁))) N c
+        rd = sub (readerR (LaneRec.stE (RC N xo₁)))
+        tl = proj₁ (lzs-sub (RC N xo₁) c) ++ ix 1 ∷ ls*
         past-ˡ : ∀ x {l ls} → x ≺ (x ⊕ˡ (l ∷ ls))
         past-ˡ x {l} {ls} = ≺-≼-≺ {x} {x ⊕ [ l ]} {(x ⊕ [ l ]) ⊕ˡ ls} (≺-ext x []) (⊑-≼ (⊑-⊕ˡ (x ⊕ [ l ]) ls))
 
@@ -213,7 +219,7 @@ module SeatChain {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       inst-step {p} {c₁} {RS N xo₁} {laneX (RS* N xo₁)} {c} {φc} {RS N xo} {laneX (RS* N xo)}
         (proj₁ A′) ly (proj₂ A′) (Rel.after-φ R₁ ⦃ rc-ok N xo₁ ⦄ (rt-tab N xo₁ y) tt nl)
         (trans (cong instantOf e) (inst-⊕ c [ ix 1 ]))
-        (trans (cong instantOf (trans e* (lφ-ext (RC N xo₁) c (ix 1 ∷ ls*)))) (inst-ˡ φc _))
+        (trans (cong instantOf (trans e* (lφ-ext (RC N xo₁) c (ix 1 ∷ ls*)))) (inst-ˡ φc (sub (readerR (LaneRec.stE (RC N xo₁))) ∷ (proj₁ (lzs-sub (RC N xo₁) c) ++ (ix 1 ∷ ls*)))))
         (Corr.home (Rel.corr R₁ N ⦃ rc-ok N xo₁ ⦄) (rt-tab N xo₁ y) tt nl)
         (chain-inst N C)
       where
@@ -221,18 +227,6 @@ module SeatChain {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         φc = Rel.φ R₁ N c
         nl = end-nl N xo₁ y ly
         A′ = chain-after N C
-
-    -- A lane's seat's row is imaged in its elaborated subscription's
-    -- instant.
-    chain-img : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} {xo : oM N q (out a)} → Chain N xo → instantOf (φ′ N (LaneRec.seat (RC N xo) ⊕ [ ix 0 ])) ≡ instantOf (RS* N xo)
-    chain-img N {xo = xo} C = trans (go C) (inst-ˡ (RS* N xo) (ix 0 ∷ ix 1 ∷ laneXt (RS* N xo)))
-      where
-        at : ∀ {c v ls} → LaneRec.seat (RC N xo) ≡ c → φ′ N (c ⊕ [ ix 0 ]) ≡ v ⊕ [ ix 0 ] → laneX (RS* N xo) ≡ v ⊕ˡ ls
-           → instantOf (φ′ N (LaneRec.seat (RC N xo) ⊕ [ ix 0 ])) ≡ instantOf (laneX (RS* N xo))
-        at {v = v} {ls} refl i e* = trans (cong instantOf i) (trans (inst-⊕ v [ ix 0 ]) (sym (trans (cong instantOf e*) (inst-ˡ v ls))))
-        go : Chain N xo → instantOf (φ′ N (LaneRec.seat (RC N xo) ⊕ [ ix 0 ])) ≡ instantOf (laneX (RS* N xo))
-        go (own ls* e e*) = at (⊕-injˡ (LaneRec.seat (RC N xo)) _ e) (mg-φ-mark N xo) e*
-        go (queued {xo₁ = xo₁} (mkBehind c y ly h e ls* e*) _) = at (⊕-injˡ (LaneRec.seat (RC N xo)) c e) (hand-φ N xo₁ y h) e*
 
     ----------------------------------------------------------------------
     -- TWO LANES.  An end hands off to one value's lane (`hand-one`); so a
@@ -308,9 +302,31 @@ module SeatChain {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
                  → Fair Ψ ρ N (RS N xo′) (laneX (RS* N xo′)) asRow (RS N xo) (laneX (RS* N xo)) ⊎ Under N xo xo′ ⊎ Under N xo′ xo
       lanes-back N xo xo′ ne = back-of N xo xo′ (tri N (chain N xo) (chain N xo′) (λ e → ne (sym e)))
 
-      ord : SeatOrd
-      SeatOrd.src-clear  ord N xo = chain-src N (chain N xo)
-      SeatOrd.lanes-hang ord N xo xo′ ne = hangs-of N xo xo′ (tri N (chain N xo) (chain N xo′) (λ e → ne (sym e)))
-      SeatOrd.sub-after  ord N xo = chain-after N (chain N xo)
-      SeatOrd.sub-inst   ord N xo = chain-inst N (chain N xo)
-      SeatOrd.seat-img   ord N xo = chain-img N (chain N xo)
+  -- THE SEAT ORDER, for a joiner over the seating.
+  module Ord {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
+             (Sg : MergeCorr.Joiners.Seating n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg) where
+    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
+    open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J
+    open SeatUnder.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk plain using (mkBehind)
+    open Over Os Ls Lc al lk plain
+
+    -- A lane's seat's row is imaged in its elaborated subscription's
+    -- instant.
+    chain-img : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} {xo : oM N q (out a)} → Chain N xo → instantOf (φ′ N (LaneRec.seat (RC N xo) ⊕ [ ix 0 ])) ≡ instantOf (RS* N xo)
+    chain-img N {xo = xo} C = trans (go C) (inst-ˡ (RS* N xo) (ix 0 ∷ ix 1 ∷ laneXt (RS* N xo)))
+      where
+        at : ∀ {c v ls} → LaneRec.seat (RC N xo) ≡ c → φ′ N (c ⊕ [ ix 0 ]) ≡ v ⊕ [ ix 0 ] → laneX (RS* N xo) ≡ v ⊕ˡ ls
+           → instantOf (φ′ N (LaneRec.seat (RC N xo) ⊕ [ ix 0 ])) ≡ instantOf (laneX (RS* N xo))
+        at {v = v} {ls} refl i e* = trans (cong instantOf i) (trans (inst-⊕ v [ ix 0 ]) (sym (trans (cong instantOf e*) (inst-ˡ v ls))))
+        go : Chain N xo → instantOf (φ′ N (LaneRec.seat (RC N xo) ⊕ [ ix 0 ])) ≡ instantOf (laneX (RS* N xo))
+        go (own ls* e e*) = at {ls = ix 1 ∷ ls*} (⊕-injˡ (LaneRec.seat (RC N xo)) _ e) (mg-φ-mark N xo) e*
+        go (queued {xo₁ = xo₁} (mkBehind c y ly h e ls* e*) _) = at {v = lφ (RC N xo₁) c} {ls = ix 1 ∷ ls*} (⊕-injˡ (LaneRec.seat (RC N xo)) c e) (hand-φ N xo₁ y h) e*
+
+    ord : (chain : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → Chain N xo)
+          (hand-one : ∀ N {q a q′ a′ q₁ a₁ c} {xo : oM N q (out a)} {xo′ : oM N q′ (out a′)} {xo₁ : oM N q₁ (out a₁)}
+                    → RT N xo₁ c end → Hand N c → RS N xo ≡ c ⊕ [ ix 1 ] → RS N xo′ ≡ c ⊕ [ ix 1 ] → q ≡ q′) → SeatOrd
+    SeatOrd.src-clear  (ord chain hand-one) N xo = chain-src N (chain N xo)
+    SeatOrd.lanes-hang (ord chain hand-one) N xo xo′ ne = Chained.hangs-of chain (λ N {q} {a} {q′} {a′} {q₁} {a₁} {c} {xo} {xo′} {xo₁} → hand-one N {q} {a} {q′} {a′} {q₁} {a₁} {c} {xo} {xo′} {xo₁}) N xo xo′ (Chained.tri chain (λ N {q} {a} {q′} {a′} {q₁} {a₁} {c} {xo} {xo′} {xo₁} → hand-one N {q} {a} {q′} {a′} {q₁} {a₁} {c} {xo} {xo′} {xo₁}) N (chain N xo) (chain N xo′) (λ e → ne (sym e)))
+    SeatOrd.sub-after  (ord chain hand-one) N xo = chain-after N (chain N xo)
+    SeatOrd.sub-inst   (ord chain hand-one) N xo = chain-inst N (chain N xo)
+    SeatOrd.seat-img   (ord chain hand-one) N xo = chain-img N (chain N xo)

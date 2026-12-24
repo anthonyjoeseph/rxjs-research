@@ -1,6 +1,7 @@
 {-# OPTIONS --guardedness #-}
 
--- THE BOUNDED MERGE AS A SEATING (`MergeCorr.Joiners.Seating`): its
+-- THE BOUNDED MERGE AS A SEATING (`MergeCorr.Joiners.Seating`), its
+-- plain half (`ccPlain`; the elaborated is `ConcatJoin`'s): its
 -- lanes are the merge's, each seated where the listing subscribes it,
 -- at its value's row or, queued, at the end of the lane whose end frees
 -- its slot.  A queued lane hands its place on at that end
@@ -39,24 +40,23 @@ open import simultaneous.Sends using (w-in)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
 open import Relation.Nullary using (¬_; Dec; does; yes; no)
 
-open import Tree using (Obs; mergeᶠ)
+open import Tree using (Obs)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Ev; _≺_; out; end; EmissionSet; Ended; After; module Values)
+open import denotation.EmissionSet using (Ev; _≺_; out; end; EmissionSet; After; module Values)
 open import denotation.Laws.Nth using (module Nths)
 open import denotation.Up using (up; up-⊕)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows; values; afterL; module BoundedL; module Order)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
-open import simultaneous.TableCorr using (OkAt; Same)
+open import simultaneous.TableCorr using (Same)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (Ren; Tab; Order)
 open import simultaneous.TableDen using (tab-at; tab-inv; admits-at; den-ex; den-ok; DenOf; Admits; Aligned)
 open import simultaneous.TableFair using (LinkedOn; lv-of)
 open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out)
-open import simultaneous.HorizonJoin using (module CcJ; module JoinS)
-open import simultaneous.CutParts using (cc-tr→; cc-tr←; module JoinCong)
+open import simultaneous.HorizonJoin using (module CcJ)
 open import simultaneous.ListTR using (ent; bounded-entries; laneD)
 open import quickcheck.Tabled.Exact.Bounded using (LevelsFine)
 open import quickcheck.Tabled.Exact.Base using (≟-true; ≟-refl)
@@ -581,22 +581,61 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
               fin (j , s₂ , a₂ , sb₂ , st≡ , a≡) = apart-c sb₂ (subst₂ (λ w b → TR (Tab n (f b) ρ w N) (c ⊕ [ ix 0 ]) e₂) st≡ a≡ x)
 
     ----------------------------------------------------------------------
-    -- WHAT THE BOUNDED MERGE'S SEATING OWES BEYOND ITS DEFINITIONS.
-    postulate
-      -- the elaborated lanes are the plain ones' images
-      cc-lane-at* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a l e′} (xo : oM N q (out a)) → Started N xo → TR (ETab (RCc N xo) N) l e′ → LaneC* N (val* N q) a l e′
-      cc-lane-of* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q* a* l e*} → oM* N q* (out a*) → LaneC* N q* a* l e*
-                  → Σ Pos λ q → Σ A λ a → Σ (oM N q (out a)) λ xo → (Started N xo × TR (ETab (RCc N xo) N) l e*) × q* ≡ val* N q
-      cc-lane-same : ∀ {N N′ q a} (xo : oM N q (out a)) (xo′ : oM N′ q (out a)) → LaneRec.stE (RCc N xo) ≡ LaneRec.stE (RCc N′ xo′)
-                   → ∀ M y → Same (Out.rel (LaneRec.lane (RCc N′ xo′))) (Out.rel (LaneRec.lane (RCc N xo))) M y
-      -- a hand-off: decided, alike in the image, at no outer row, past
-      -- no put, at a lane's seat whose waited-on lane holds it
-      cc-hand→* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c} (xo : oM N q (out a)) → Started N xo → TR (LaneRec.tab (RCc N xo)) c end → CB.BN.Queued N c
-                → CB*.BN.Queued N (lφ (RCc N xo) c)
-      cc-hand*← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c} (xo : oM N q (out a)) → Started N xo → TR (LaneRec.tab (RCc N xo)) c end → CB*.BN.Queued N (lφ (RCc N xo) c)
-                → CB.BN.Queued N c
-      cc-hand-not-src : ∀ N {q a c e} (xo : oM N q (out a)) → Started N xo → TR (LaneRec.tab (RCc N xo)) c end → CB.BN.Queued N c → ¬ TR (S N) (c ⊕ [ ix 0 ]) e
-      cc-put-unhanded : ∀ N {q a y e l} (xo : oM N q (out a)) → Started N xo → TR (LaneRec.tab (RCc N xo)) y e → lPut (RCc N xo) y l → ¬ CB*.BN.Queued N l
+    -- A LANE SEATED AND ELABORATED ALIKE IS RELATED ALIKE: a record is a
+    -- value's or a queued one, either's lane made at its seat.
+    data Canon (N : ℕ) : LaneRec N → Set₁ where
+      cval : ∀ q a (x : TR (S N) q (out a)) → Canon N (valRec N (valAt q a x))
+      cqd  : ∀ R {c} (x : TR (LaneRec.tab R) c end) a → Canon N (queuedRec N R x a)
+
+    canon-oneBy : ∀ N {q a acc st R} b → R ∈ oneBy N q a acc st b → Canon N R
+    canon-oneBy N {q} true m =
+      let (v , _ , eq) = maybe-∈ {g = valRec N} (valAtPos N q) m in subst (Canon N) (sym eq) (cval (ValAt.q v) (ValAt.a v) (ValAt.row v))
+    canon-oneBy N {a = a} {acc} {st} false m =
+      let (w , _ , eq) = maybe-∈ {g = λ w → queuedRec N (proj₁ w) (proj₂ w) a} (waitedOn acc (up st)) m in subst (Canon N) (sym eq) (cqd (proj₁ w) (proj₂ w) a)
+
+    rc-canon : ∀ N {q a} (xo : oM N q (out a)) → Canon N (RCc N xo) × LaneRec.a (RCc N xo) ≡ a
+    rc-canon N {q} {a} xo = go (lastWith hq (SR.recsT N (entriesAt k N) [])) refl
+      where
+        hq : Pos × LaneRec N → Bool
+        hq t = does (proj₁ t ≟ᵖ q)
+        go : ∀ m → lastWith hq (SR.recsT N (entriesAt k N) []) ≡ m → Canon N (RCc N xo) × LaneRec.a (RCc N xo) ≡ a
+        go nothing e = subst (Canon N) (sym (rc-none N xo e)) (cval q a (proj₁ (mg-valAt N xo))) , cong LaneRec.a (rc-none N xo e)
+        go (just (q′ , R′)) e =
+          subst (Canon N) (sym (rc-is N xo e)) (built (SR.recsT-⁻ N (entriesAt k N) m))
+          , trans (cong LaneRec.a (rc-is N xo e)) (is-a (rec-sub N m))
+          where
+            m : (q′ , R′) ∈ SR.recsT N (entriesAt k N) []
+            m = lastWith-∈ hq (SR.recsT N (entriesAt k N) []) e
+            qq : q′ ≡ q
+            qq = ≟-true {q′} {q} (lastWith-h hq (SR.recsT N (entriesAt k N) []) e)
+            built : SR.Built N (entriesAt k N) [] q′ R′ → Canon N R′
+            built (_ , _ , _ , _ , _ , _ , (s′ , _) , _ , h) = canon-oneBy N (does (s′ ≟ᵖ (q′ ⊕ [ ix 1 ]))) h
+            is-a : (Σ ℕ λ j → Σ Pos λ s₂ → Σ A λ a₂ → CB.BN.Sub N j q′ s₂ a₂ × LaneRec.st R′ ≡ s₂ × LaneRec.a R′ ≡ a₂) → LaneRec.a R′ ≡ a
+            is-a (_ , _ , _ , (nth , _) , _ , a≡) = trans a≡ (o-func (subst (λ z → oM N z (out _)) qq (NT.nth-val N nth)) xo)
+
+    canon-same : ∀ {N N′} {R : LaneRec N} {R′ : LaneRec N′} → Canon N R → Canon N′ R′ → LaneRec.seat R ≡ LaneRec.seat R′ → LaneRec.a R ≡ LaneRec.a R′
+               → LaneRec.stE R ≡ LaneRec.stE R′ → ∀ M y → Same (Out.rel (LaneRec.lane R′)) (Out.rel (LaneRec.lane R)) M y
+    canon-same {R = R} {R′} (cval _ _ _) (cval _ _ _) refl refl e =
+      lane-same-at e (LaneRec.adm* R) (LaneRec.adm* R′) (LaneRec.adm R) (LaneRec.adm R′) (LaneRec.alX R) (LaneRec.alX R′) (LaneRec.lkX R) (LaneRec.lkX R′)
+    canon-same {R = R} {R′} (cval _ _ _) (cqd _ _ _) refl refl e =
+      lane-same-at e (LaneRec.adm* R) (LaneRec.adm* R′) (LaneRec.adm R) (LaneRec.adm R′) (LaneRec.alX R) (LaneRec.alX R′) (LaneRec.lkX R) (LaneRec.lkX R′)
+    canon-same {R = R} {R′} (cqd _ _ _) (cval _ _ _) refl refl e =
+      lane-same-at e (LaneRec.adm* R) (LaneRec.adm* R′) (LaneRec.adm R) (LaneRec.adm R′) (LaneRec.alX R) (LaneRec.alX R′) (LaneRec.lkX R) (LaneRec.lkX R′)
+    canon-same {R = R} {R′} (cqd _ _ _) (cqd _ _ _) refl refl e =
+      lane-same-at e (LaneRec.adm* R) (LaneRec.adm* R′) (LaneRec.adm R) (LaneRec.adm R′) (LaneRec.alX R) (LaneRec.alX R′) (LaneRec.lkX R) (LaneRec.lkX R′)
+
+    cc-lane-same : ∀ {N N′ q a} (xo : oM N q (out a)) (xo′ : oM N′ q (out a)) → LaneRec.seat (RCc N xo) ≡ LaneRec.seat (RCc N′ xo′)
+                 → LaneRec.stE (RCc N xo) ≡ LaneRec.stE (RCc N′ xo′)
+                 → ∀ M y → Same (Out.rel (LaneRec.lane (RCc N′ xo′))) (Out.rel (LaneRec.lane (RCc N xo))) M y
+    cc-lane-same {N} {N′} xo xo′ es e =
+      canon-same (proj₁ (rc-canon N xo)) (proj₁ (rc-canon N′ xo′)) es (trans (proj₂ (rc-canon N xo)) (sym (proj₂ (rc-canon N′ xo′)))) e
+
+    -- A hand-off is at no outer row: its lane's end is in a value's
+    -- world.
+    cc-hand-not-src : ∀ N {q a c e} (xo : oM N q (out a)) → Started N xo → TR (LaneRec.tab (RCc N xo)) c end → ¬ TR (S N) (c ⊕ [ ix 0 ]) e
+    cc-hand-not-src N {c = c} xo st cx x = src-out N x (proj₁ (proj₂ (proj₂ W₀))) (inW (step (proj₂ (proj₂ (proj₂ W₀))) plain-ix)) (⊑-refl (c ⊕ [ ix 0 ]))
+      where
+        W₀ = seat-world N (lastWith-∈ (λ R → rowAt (LaneRec.tab R) c) (Seats N) (cc-holder N xo st cx (rc-after N xo cx))) cx
 
     -- A value's lane is seated at its row, or queued at the end of a
     -- started lane.
@@ -647,82 +686,26 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         r = cc-rc-sub N xo sb
         r′ = cc-rc-sub N xo′ sb
 
-    -- THE BOUNDED MERGE'S SEATING.
-    ccSeat : Seating
-    ccSeat = record
-      { Seats = Seats
-      ; RC′ = RCc
-      ; RT = RTc
-      ; RT* = RTc*
-      ; Lane = LaneC
-      ; Hand = λ N → CB.BN.Queued N
-      ; Lane* = LaneC*
-      ; Hand* = λ N → CB*.BN.Queued N
-      ; rt-tab = λ N xo y → proj₂ y
-      ; rt*-tab = λ N xo y → proj₂ y
-      ; rt-of = λ N xo y y₀ → proj₁ y , y₀
-      ; rt*-of = λ N xo y y′ → proj₁ y , y′
-      ; rt-of* = λ N xo y y₀ → proj₁ y , y₀
-      ; lns-unheld = cc-unheld
-      ; lns-mark-unheld = cc-mark-unheld
-      ; lns-end-above = cc-end-above
-      ; lns-mark-above = cc-mark-above
-      ; lns-holder = λ N xo y lt → cc-holder N xo (proj₁ y) (proj₂ y) lt
-      ; lane→ = lane→c
-      ; →lane = →lane-c
-      ; lane-at* = λ N xo y → cc-lane-at* N xo (proj₁ y) (proj₂ y)
-      ; lane-of* = cc-lane-of*
-      ; lane-same = cc-lane-same
-      ; rt-irr = rt-irr-c
-      ; hand? = cc-hand?
-      ; hand→* = λ N xo y h → cc-hand→* N xo (proj₁ y) (proj₂ y) h
-      ; hand*← = λ N xo y h → cc-hand*← N xo (proj₁ y) (proj₂ y) h
-      ; hand-not-src = λ N xo y h → cc-hand-not-src N xo (proj₁ y) (proj₂ y) h
-      ; put-unhanded = λ N xo y pu → cc-put-unhanded N xo (proj₁ y) (proj₂ y) pu
-      ; seat-of = cc-seat-of
-      ; hand-unheld = λ N xo y h → cc-hand-unheld N xo (proj₁ y) (proj₂ y) h
-      ; hand-above = λ N xo y h → cc-hand-above N xo (proj₁ y) (proj₂ y) h
-      }
-
-    ----------------------------------------------------------------------
-    -- THE BOUNDED MERGE'S JOINER: a value with an index runs, none is
-    -- cut off, a queued lane hands its place on; its rows its listing's,
-    -- each lane's read as is.
-    module Cv (N : ℕ) = JoinCong {L = CB.BN.Lane N} {L′ = LaneC N} {o = oM N} {o′ = oM N} {Over = Ended (oM N)} {Over′ = Ended (oM N)}
-      (λ _ _ → ⊥) (CB.BN.Indexed N) (CB.BN.Indexed N) (λ _ _ → ⊥) (CB.BN.Queued N)
-      (λ { (i , s′ , sb , (ly , _) , lt) → i , s′ , sb , ly , lt })
-      (λ { {a = a} (i , s′ , sb , ly , lt) → i , s′ , sb , ent (3 + N) n (f a) (uρ N) s′ ly , lt })
-      (λ x → x) (λ x → x) (λ x → x) (λ x → x) (λ x → x) (λ x → x)
-
-    module Cv* (N : ℕ) = JoinCong {L = CB*.BN.Lane N} {L′ = LaneC* N} {o = oM* N} {o′ = oM* N} {Over = Ended (oM* N)} {Over′ = Ended (oM* N)}
-      (λ _ _ → ⊥) (CB*.BN.Indexed N) (CB*.BN.Indexed N) (λ _ _ → ⊥) (CB*.BN.Queued N)
-      (λ { (i , s′ , sb , (ly , _) , lt) → i , s′ , sb , ly , lt })
-      (λ { {a = a} (i , s′ , sb , ly , lt) → i , s′ , sb , ent (3 + N) n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) (uρ*c N) s′ ly , lt })
-      (λ x → x) (λ x → x) (λ x → x) (λ x → x) (λ x → x) (λ x → x)
-
-    postulate
-      -- its end decided, plain and elaborated
-      cc-done? : ∀ N c → Dec (JoinS.J.Done oM LaneC (λ N → CB.BN.Indexed N) (λ _ _ _ → ⊥) (λ N → CB.BN.Queued N) N c)
-      cc-done*? : ∀ N c → Dec (JoinS.J.Done oM* LaneC* (λ N → CB*.BN.Indexed N) (λ _ _ _ → ⊥) (λ N → CB*.BN.Queued N) N c)
-      -- a value runs exactly where its image does
-      cc-runs→ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → CB.BN.Indexed N q → CB*.BN.Indexed N (val* N q)
-      cc-runs← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → CB*.BN.Indexed N (val* N q) → CB.BN.Indexed N q
-
-    -- The lane a queued one waited on ran.
-    cc-seat-runs : ∀ N {q a q′ a′} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → CB.BN.Indexed N q
-                 → RTc N xo′ (LaneRec.seat (RCc N xo)) end → CB.BN.Queued N (LaneRec.seat (RCc N xo)) → CB.BN.Indexed N q′
-    cc-seat-runs N xo xo′ _ ((i , _ , (nth , _) , _) , _) _ = i , _ , nth
-
-    ccJ : Seated.Joiner ccSeat
-    ccJ = record
-      { op = mergeᶠ (just k) ; Runs = λ N → CB.BN.Indexed N ; Off = λ _ _ _ → ⊥ ; Runs* = λ N → CB*.BN.Indexed N ; Off* = λ _ _ _ → ⊥
-      ; tr→ = λ {N} x → Cv.to N (cc-tr→ n f s uρ p {N} k x)
-      ; tr← = λ {N} j → cc-tr← n f s uρ p {N} k (Cv.from N j)
-      ; tr*→ = λ {N} y → Cv*.to N (cc-tr→ n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} uρ*c c₁ {N} k y)
-      ; tr*← = λ {N} j → cc-tr← n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} uρ*c c₁ {N} k (Cv*.from N j)
-      ; done? = cc-done? ; done*? = cc-done*?
-      ; runs→ = cc-runs→ ; runs← = cc-runs←
-      ; off-up = λ { _ () } ; left-on = λ _ _ _ _ _ → inj₁ (λ ())
-      ; left-on* = λ _ _ _ _ _ → inj₁ (λ ()) ; left-pin* = λ { _ _ _ _ _ _ _ _ () } ; img-on = λ { _ _ _ _ _ _ _ _ () } ; put-on = λ { _ _ _ _ _ _ _ () } ; on← = λ { _ _ _ _ _ _ _ _ _ () }
-      ; seat-runs = λ N xo xo′ r y h → cc-seat-runs N xo xo′ r y h , (λ ())
-      ; lead-on = λ _ _ _ _ _ _ _ _ _ _ → inj₁ (λ ()) }
+    -- THE BOUNDED MERGE'S SEATING, its plain half.
+    ccPlain : PlainSeating
+    PlainSeating.Seats ccPlain = Seats
+    PlainSeating.RC′ ccPlain = RCc
+    PlainSeating.RT ccPlain = RTc
+    PlainSeating.Lane ccPlain = LaneC
+    PlainSeating.Hand ccPlain = λ N → CB.BN.Queued N
+    PlainSeating.rt-tab ccPlain = λ N xo y → proj₂ y
+    PlainSeating.rt-of ccPlain = λ N xo y y₀ → proj₁ y , y₀
+    PlainSeating.lns-unheld ccPlain = cc-unheld
+    PlainSeating.lns-mark-unheld ccPlain = cc-mark-unheld
+    PlainSeating.lns-end-above ccPlain = cc-end-above
+    PlainSeating.lns-mark-above ccPlain = cc-mark-above
+    PlainSeating.lns-holder ccPlain = λ N xo y lt → cc-holder N xo (proj₁ y) (proj₂ y) lt
+    PlainSeating.lane→ ccPlain = lane→c
+    PlainSeating.→lane ccPlain = →lane-c
+    PlainSeating.lane-same ccPlain = cc-lane-same
+    PlainSeating.rt-irr ccPlain = rt-irr-c
+    PlainSeating.hand? ccPlain = cc-hand?
+    PlainSeating.hand-not-src ccPlain = λ N xo y _ → cc-hand-not-src N xo (proj₁ y) (proj₂ y)
+    PlainSeating.seat-of ccPlain = cc-seat-of
+    PlainSeating.hand-unheld ccPlain = λ N xo y h → cc-hand-unheld N xo (proj₁ y) (proj₂ y) h
+    PlainSeating.hand-above ccPlain = λ N xo y h → cc-hand-above N xo (proj₁ y) (proj₂ y) h

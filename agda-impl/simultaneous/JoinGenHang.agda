@@ -64,7 +64,7 @@ module JoinGenHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
                  (SO : MergeParts.SeatOrdOf.SeatOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J)
                  (Hd : JoinGen.GenBase.Hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO) (H : JoinGen.GenBase.Pairs.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO Hd) where
     open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
-    open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J hiding (lput-xr; lput-x; src-after; SFair; LParts)
+    open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J hiding (lput-xr; lput-x)
     open MergeParts.SeatParts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO using (srcZs; srcAt-ˡ; SrcPut; src-put; outer-put; hand-put; lZs; lφ-ˡ)
     open JoinGen.GenBase n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO using (g-each-bd←)
     open JoinGen.GenBase.Pairs.Hangs H using (bd*→; done-src; done-lane)
@@ -150,7 +150,7 @@ module JoinGenHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
           sa = proj₁ (proj₂ (proj₂ (proj₂ ss)))
           lv = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ ss))))
           ok< = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ ss))))
-          rp = row-pull (RC N xo) R′ ⦃ ok< ⦄ ⦃ rc-ok N′ xo′ ⦄ sa (lane-same xo xo′ (proj₂ (proj₂ sa))) le (rt-tab N′ xo′ y′) un nl′ lc
+          rp = row-pull (RC N xo) R′ ⦃ ok< ⦄ ⦃ rc-ok N′ xo′ ⦄ sa (lane-same xo xo′ (proj₁ (proj₂ sa)) (proj₂ (proj₂ sa))) le (rt-tab N′ xo′ y′) un nl′ lc
 
       -- A hand-off's lane is handed off alike where its end settles.
       hand-fwd : ∀ {N N′ q a c} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → (xo : oM N q (out a)) (xo′ : oM N′ q (out a))
@@ -311,7 +311,7 @@ module JoinGenHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
           xo = proj₁ pr
           ss = seat-settle le xo xo′ y′ ly′ rn′ nc′ (inj₂ (l , lp′ , refl)) bnd cl′
           sa = proj₁ (proj₂ (proj₂ (proj₂ ss)))
-          lpp = lput-pull (RC N xo) R′ ⦃ proj₂ (proj₂ (proj₂ (proj₂ (proj₂ ss)))) ⦄ ⦃ rc-ok N′ xo′ ⦄ sa (lane-same xo xo′ (proj₂ (proj₂ sa))) le
+          lpp = lput-pull (RC N xo) R′ ⦃ proj₂ (proj₂ (proj₂ (proj₂ (proj₂ ss)))) ⦄ ⦃ rc-ok N′ xo′ ⦄ sa (lane-same xo xo′ (proj₁ (proj₂ sa)) (proj₂ (proj₂ sa))) le
                   (rt-tab N′ xo′ y′) lp′ (proj₁ (proj₂ (proj₂ ss)))
           y : RT N xo k e₀
           y = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ ss)))) (proj₁ lpp)
@@ -389,7 +389,7 @@ module JoinGenHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
               t₂ = proj₂ (proj₂ (proj₂ t₁))
               sa = proj₁ t₂
               lv = proj₁ (proj₂ t₂)
-              q = lpin-pull (RC N xo) (RC N′ xo′) ⦃ proj₂ (proj₂ t₂) ⦄ ⦃ rc-ok N′ xo′ ⦄ sa (lane-same xo xo′ (proj₂ (proj₂ sa))) le
+              q = lpin-pull (RC N xo) (RC N′ xo′) ⦃ proj₂ (proj₂ t₂) ⦄ ⦃ rc-ok N′ xo′ ⦄ sa (lane-same xo xo′ (proj₁ (proj₂ sa)) (proj₂ (proj₂ sa))) le
                     (rt-tab N′ xo′ y′) lp P′ bnd at yr (proj₁ t₁) (proj₁ (proj₂ t₁)) (proj₁ (proj₂ (proj₂ t₁)))
               ly : RS N xo ≺ k
               ly = subst (_≺ k) (cong (_⊕ [ ix 1 ]) (sym (proj₁ (proj₂ sa)))) ly′
