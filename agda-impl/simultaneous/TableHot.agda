@@ -70,18 +70,9 @@ open import simultaneous.LaneEndSched using (emitAt; ≺-ˡ)
 open import simultaneous.LaneEnd using (corr-end)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate; reader)
-open TabRows using (endAt; endsOf; endAt-I; ends-tr; endAt-E; skip≢end; outAt; outAt-E)
+open TabRows using (endAt; endsOf; endAt-I; ends-tr; endAt-E; outAt; outAt-E)
 open JoinBd using (outerB; laneB; laneH)
 open ConnBd using (bodyB; burstB; echoB; keptB)
-
--- A reader hangs where its hot does: its lanes are lists.
-reader-bd : ∀ n {Γ A} (i : AIE A ∈ Γ) (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) (β : BdEnv Γ) p {N b g}
-          → bd n (reader (connected i)) ρ uρ β p N b g → β i N b g
-reader-bd n i ρ uρ β p (outerB x)                       = x
-reader-bd n i ρ uρ β p (laneB _ _ (outerB ()) _)
-reader-bd n i ρ uρ β p (laneB _ _ (laneB _ _ () _) _)
-reader-bd n i ρ uρ β p (laneH _ _ (outerB ()) _)
-reader-bd n i ρ uρ β p (laneH _ _ (laneH _ _ () _) _)
 
 -- An annotation hangs where its source does: its body reads the
 -- source's hot, then a list.
@@ -435,25 +426,6 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
     rd-bcorr-env : ∀ N ⦃ _ : OkAt Sp₀ N ⦄ → Inter.BCorrX (Own (TR (P N)) (Lateᵣ N)) (φᵣ N) (OwnPut (TR (P N)) (Putᵣ N)) (Rel.Bd R₀ N) (rd-bd* N)
                                       (λ z z* → EnvCut (Ψ′ Rs) ρ′ N z z* × BdFair (Ψ′ Rs) ρ′ N q q* (TR (P N)) (φᵣ N) (Lateᵣ N) z z*)
     rd-stable : Stable Sp₀ (λ N → TR (P N)) (λ N → TR (Q N)) φᵣ Putᵣ Lateᵣ (Rel.Bd R₀) rd-bd*
-
-  -- The elaborated reader hangs where its hot does, the hot where the
-  -- annotation's source does, which is the elaborated source.
-  rd-bd*-src : ∀ {N b g} → rd-bd* N b g → Σ Tag λ g₀ → Rel.Bd* R₀ N b g₀
-  rd-bd*-src {N} {b} {g} x = proj₁ z , SameBd.from (Out.bd-pin* Rs) (proj₂ z)
-    where
-      z = annotate-bd n (elab ρι s) ρ* uρ* (dbd (lw* env)) (p* ⊕ [ ix 1 ])
-            (subst (λ (B : BdEnv (AIE A ∷ Δ)) → B (here refl) N b g) D*′-bd (reader-bd n′ (here refl) ρ*′ uρ*′ (dbd D*′) q* x))
-
-  -- An elaborated source row's place lies under the row.
-  img-ext : ∀ N l → l ⊑ imgAt N l
-  img-ext N l = go (outAt (S* N) l)
-    where
-      und : l ⊑ under l
-      und = ⊑-trans {l} {l ⊕ [ sub (reader* p*) ]} {under l} (⊑-snoc⁺ l) (⊑-snoc⁺ (l ⊕ [ sub (reader* p*) ]))
-
-      go : ∀ c → l ⊑ (if c then emitAt (under l) else under l)
-      go true  = ⊑-trans {l} {under l} {emitAt (under l)} und (⊑-⊕ˡ (under l) (ix 1 ∷ ix 1 ∷ ix 1 ∷ ix 0 ∷ []))
-      go false = und
 
   rd-bounded* : Admits D*′ q* → Cuts.Bounded (λ N → TR (Q N)) rd-bd*
   rd-bounded* ad* = tree-bounded false n′ (elab (ext ρι) (connected (here refl))) ρ*′ uρ*′ D*′ q* ad*

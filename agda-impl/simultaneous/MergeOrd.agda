@@ -227,7 +227,7 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       put-pair N x pl x′ un′ nl′ lt (outer o o′) = put-before-o N x pl x′ un′ nl′ lt o o′
       put-pair N x pl x′ un′ nl′ lt (apart ap)   = put-before-x N x pl x′ un′ nl′ lt ap
       put-pair N x pl x′ un′ nl′ lt (handed (inj₁ h)) = hand-before N h x pl x′ un′ nl′ lt
-      put-pair N x pl x′ un′ nl′ lt (handed (inj₂ h′)) = put-hand N x pl h′ lt
+      put-pair N x pl x′ un′ nl′ lt (handed (inj₂ h′)) = put-hand N x pl x′ h′ lt
 
       put-before′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k l k′ e′} → TR (Pd op N) k skip → Put′ N k l → TR (Pd op N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′ → l ≼ φ′ N k′
       put-before′ N x pl x′ un′ nl′ lt = put-pair N x pl x′ un′ nl′ lt (pair (part (j→ x)) (part (j→ x′)))
@@ -241,7 +241,7 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       pin-pair N x pl x′ un′ nl′ lt (outer o _) = ⊥-elim (pin-not-outer x o)
       pin-pair N x pl x′ un′ nl′ lt (apart ap)  = pin-before-x N x pl x′ un′ nl′ lt ap
       pin-pair N x pl x′ un′ nl′ lt (handed (inj₁ h)) = ⊥-elim (hand-unpin N h x)
-      pin-pair N x pl x′ un′ nl′ lt (handed (inj₂ h′)) = put-hand N x pl h′ lt
+      pin-pair N x pl x′ un′ nl′ lt (handed (inj₂ h′)) = put-hand N x pl x′ h′ lt
 
       pin-before′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k r l k′ e′} → TR (Pd op N) k (pin r) → Put′ N k l → TR (Pd op N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′ → l ≼ φ′ N k′
       pin-before′ N x pl x′ un′ nl′ lt = pin-pair N x pl x′ un′ nl′ lt (pair (part (j→ x)) (part (j→ x′)))

@@ -775,11 +775,6 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
                           (_ , Ann.ann-end n (elab ρι s) uρ* (lw* env) (p* ⊕ [ ix 1 ]) (admits-step (lw* env) a*) N y₀ , tt)
 
     -- The source's ends are each other's images.
-    σ-end→ : ∀ {N c} ⦃ _ : OkAt Sp N ⦄ → σc N c end → ¬ Rel.Late RS N c × σe N (Rel.φ RS N c) end
-    σ-end→ {N} x with Corr.row→ (Rel.corr RS N) x tt
-    ... | inj₁ ((e′ , y , m) , nl) = nl , subst (σe N (Rel.φ RS N _)) (proj₁ m tt) y
-    ... | inj₂ (() , _)
-
     σ-end← : ∀ {N c*} ⦃ _ : OkAt Sp N ⦄ → σe N c* end → Σ Pos λ c → σc N c end × ¬ Rel.Late RS N c × c* ≡ Rel.φ RS N c
     σ-end← {N} y with Corr.shown← (Rel.corr RS N) y tt
     ... | k , e , eq , x , un , nl , m = k , subst (σc N k) (ends un m) x , nl , eq

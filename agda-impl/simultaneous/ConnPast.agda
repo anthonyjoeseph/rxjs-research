@@ -50,6 +50,7 @@ open import simultaneous.TableEnv using (RestAt; Out; SameBd; EnvR; EnvCut; maps
 open import simultaneous.TableHot using (annZs; endZs; reader*; module ConnEnv)
 open import simultaneous.CutAlike using (env-cut-put)
 open import simultaneous.PosDown using (lane-dn; lane-or-over; ix-lane)
+open import simultaneous.ConnCx using (ConnCx; module ConnCx)
 open import simultaneous.ConnTable using (module Conn)
 open import simultaneous.ConnFair using (module ConnFair)
 open import simultaneous.TableFlat using (module TabRows)
@@ -57,15 +58,9 @@ open TabRows using (endAt)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (elab; annotate)
 
-module ConnPas {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
-  (env : EnvR ρ ρι ρ*) (p p* : Pos) (a : Admits (lw env) p) (a* : Admits (lw* env) p*)
-  {Sp} (Rs : ConnEnv.Src n s ρ uρ ρι ρ* uρ* env p p* a a* Sp)
-  (Ob : Out n b (ConnEnv.ρ′ n s ρ uρ ρι ρ* uρ* env p p* a a*) (ConnEnv.uρ′ n s ρ uρ ρι ρ* uρ* env p p* a a*) (ext ρι)
-            (ConnEnv.ρ*′ n s ρ uρ ρι ρ* uρ* env p p* a a*) (ConnEnv.uρ*′ n s ρ uρ ρι ρ* uρ* env p p* a a*)
-            (ConnEnv.Ψ′ n s ρ uρ ρι ρ* uρ* env p p* a a* Rs) Sp
-            (ConnEnv.D′ n s ρ uρ ρι ρ* uρ* env p p* a a*) (ConnEnv.D*′ n s ρ uρ ρι ρ* uρ* env p p* a a*) (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ]))
-  (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
+module ConnPas {Γ A B} (C : ConnCx Γ A B) where
+
+  open ConnCx C
 
   open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
   open Conn n s b ρ uρ ρι ρ* uρ* env p p* a a* using (module ConnTab)
@@ -91,9 +86,6 @@ module ConnPas {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
   -- A live source row is the source's; a pinned or a late one is not live.
   live-row : ∀ {N j} → LiveS N j → Own (σc N) (Rel.Late RS N) j
   live-row {N} (e , r , un , nl) = e , src-row N r , un , nl
-
-  row-live : ∀ {N j e} → σc N j e → Unpinned e → ¬ Rel.Late RS N j → LiveS N j
-  row-live x un nl = _ , ct-src-hot x un , un , nl
 
   pin-dead : ∀ {N k j r} → σc N k (pin r) → LiveS N j → ¬ k ≡ j
   pin-dead {N} x l refl = let (_ , x′ , un , _) = live-row l in subst Unpinned (Rel.func RS x′ x) un

@@ -649,10 +649,6 @@ module Ann {Δ : List Set} {A : Set} n (s : Obs Timeline Δ (IE A)) {ρ : ℕ �
   ann-brs y i with con-ann (c-brs y i)
   ... | (_ , z , ap) = z
 
-  ann-ech : ∀ {k e} → S k e → Unpinned e → T (not (inside (P ⊕ [ ix 1 ]) k)) → Cut n (annotate s) ρ P N (k ⊕ [ ix 0 ]) skip
-  ann-ech y u i with con-ann (c-ech y u i)
-  ... | (_ , z , as) = z
-
   ann-kep : ∀ {k r} → S k (pin r) → T (not (inside (P ⊕ [ ix 1 ]) k)) → T (inside r k) → Cut n (annotate s) ρ P N (k ⊕ [ ix 0 ]) (pin r)
   ann-kep y i j with con-ann (c-kep y i j)
   ... | (_ , z , ap) = z

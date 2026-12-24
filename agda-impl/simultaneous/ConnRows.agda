@@ -42,6 +42,7 @@ open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*; rel-p
 open import simultaneous.TableHot using (reader*; module ConnEnv)
 open import simultaneous.PosDown using (lane-or-over; tw-ah)
 open import simultaneous.ConnPos using (if-t→; child-off)
+open import simultaneous.ConnCx using (ConnCx; module ConnCx)
 open import simultaneous.ConnTable using (module Conn)
 open import simultaneous.ConnFair using (module ConnFair)
 open import simultaneous.ConnPast using (module ConnPas)
@@ -65,24 +66,18 @@ step-ahead {j} {l} {u} {u*} (o , a , c , _) nu =
     ... | no no₀ = ix0-first {j} {u} lt no₀
     ... | yes ju = strict (≼-split {j ⊕ [ ix 0 ]} {u} (⊑-≼ ju))
 
-module ConnRow {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
-  (env : EnvR ρ ρι ρ*) (p p* : Pos) (a : Admits (lw env) p) (a* : Admits (lw* env) p*)
-  {Sp} (Rs : ConnEnv.Src n s ρ uρ ρι ρ* uρ* env p p* a a* Sp)
-  (Ob : Out n b (ConnEnv.ρ′ n s ρ uρ ρι ρ* uρ* env p p* a a*) (ConnEnv.uρ′ n s ρ uρ ρι ρ* uρ* env p p* a a*) (ext ρι)
-            (ConnEnv.ρ*′ n s ρ uρ ρι ρ* uρ* env p p* a a*) (ConnEnv.uρ*′ n s ρ uρ ρι ρ* uρ* env p p* a a*)
-            (ConnEnv.Ψ′ n s ρ uρ ρι ρ* uρ* env p p* a a* Rs) Sp
-            (ConnEnv.D′ n s ρ uρ ρι ρ* uρ* env p p* a a*) (ConnEnv.D*′ n s ρ uρ ρι ρ* uρ* env p p* a a*) (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ]))
-  (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
+module ConnRow {Γ A B} (C : ConnCx Γ A B) where
+
+  open ConnCx C
 
   open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
   open Conn n s b ρ uρ ρι ρ* uρ* env p p* a a* using (P; Q; module ConnTab)
   open ConnTab Rs Ob al lk
   open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (A0; A0*; A1; A1*; zs; up; free-up; to-src; fair-up; ct-sib-fair; src-good; body-good)
-  open ConnPas n s b ρ uρ ρι ρ* uρ* env p p* a a* Rs Ob al lk
+  open ConnPas C
     using (RB; RR; ez; zs*; Fair₀; Fair₁; live-row; SParts; row₀; row₁; put₀; put₁; from-body; ct-apart-bs*; pin-past)
-  open ConnStab n s b ρ uρ ρι ρ* uρ* env p p* a a* Rs Ob al lk using (sib-free; img-⊑; burst→; kept-row; echo-un; pσ-row; pin-inj)
-  open ConnCor n s b ρ uρ ρι ρ* uρ* env p p* a a* Rs Ob al lk using (OwnC; bodyC; echoC; put-body)
+  open ConnStab C using (sib-free; img-⊑; burst→; kept-row; echo-un; pσ-row; pin-inj)
+  open ConnCor C using (OwnC; bodyC; echoC; put-body)
 
   -- A PUT CONNECT ROW, by part.
   data PutC (N : ℕ) : Pos → Pos → Set where

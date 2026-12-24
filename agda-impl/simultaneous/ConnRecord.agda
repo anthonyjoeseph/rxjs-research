@@ -32,27 +32,22 @@ open import simultaneous.TableEnv using (Out; EnvR; maps; lw; lw*)
 open import simultaneous.TableFlat using (module TabRows)
 open import simultaneous.TableHot using (module ConnEnv)
 open TabRows using (endAt; endAt-I; endAt-E)
+open import simultaneous.ConnCx using (ConnCx; module ConnCx)
 open import simultaneous.ConnTable using (module Conn)
 open import simultaneous.ConnPast using (module ConnPas)
 open import simultaneous.ConnStable using (module ConnStab)
 open import simultaneous.ConnCorr using (module ConnCor)
 
-module ConnRec {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
-  (env : EnvR ρ ρι ρ*) (p p* : Pos) (a : Admits (lw env) p) (a* : Admits (lw* env) p*)
-  {Sp} (Rs : ConnEnv.Src n s ρ uρ ρι ρ* uρ* env p p* a a* Sp)
-  (Ob : Out n b (ConnEnv.ρ′ n s ρ uρ ρι ρ* uρ* env p p* a a*) (ConnEnv.uρ′ n s ρ uρ ρι ρ* uρ* env p p* a a*) (ext ρι)
-            (ConnEnv.ρ*′ n s ρ uρ ρι ρ* uρ* env p p* a a*) (ConnEnv.uρ*′ n s ρ uρ ρι ρ* uρ* env p p* a a*)
-            (ConnEnv.Ψ′ n s ρ uρ ρι ρ* uρ* env p p* a a* Rs) Sp
-            (ConnEnv.D′ n s ρ uρ ρι ρ* uρ* env p p* a a*) (ConnEnv.D*′ n s ρ uρ ρι ρ* uρ* env p p* a a*) (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ]))
-  (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
+module ConnRec {Γ A B} (C : ConnCx Γ A B) where
+
+  open ConnCx C
 
   open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
   open Conn n s b ρ uρ ρι ρ* uρ* env p p* a a* using (P; Q; isBody; module ConnTab)
   open ConnTab Rs Ob al lk
-  open ConnStab n s b ρ uρ ρι ρ* uρ* env p p* a a* Rs Ob al lk using (stable)
-  open ConnPas n s b ρ uρ ρι ρ* uρ* env p p* a a* Rs Ob al lk using (ct-body-src; ct-body-src-put; ct-body-src-put←; ct-body-pins)
-  open ConnCor n s b ρ uρ ρι ρ* uρ* env p p* a a* Rs Ob al lk using (ct-corr)
+  open ConnStab C using (stable)
+  open ConnPas C using (ct-body-src; ct-body-src-put; ct-body-src-put←; ct-body-pins)
+  open ConnCor C using (ct-corr)
 
   ct-body-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → CP.IB.BCorrX N (CP.SrcCut N)
   ct-body-bcorr N = Inter.weakenX _ _ _ _ _ (λ {z} {z*} → body-cut {N} {z} {z*}) (ct-body-pins N)

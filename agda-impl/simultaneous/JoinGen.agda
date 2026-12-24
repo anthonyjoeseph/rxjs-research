@@ -182,10 +182,6 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         hand-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ c} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → RT N xo′ c end → Hand N c → c ⊑ RS N xo
                   → SFair N xo true (c ⊕ [ ix 0 ]) (φ′ N (c ⊕ [ ix 0 ]))
 
-    -- A lane's row, read at another proof of its value.
-    lane-move : ∀ N {q a a′ k e} (xo′ : oM N q (out a′)) → a ≡ a′ → Lane N q a k e → RT N xo′ k e × RS N xo′ ≺ k
-    lane-move N xo′ refl yl = lane→ N xo′ yl
-
     module Pairs (Hd : Hold) where
       open Hold Hd
 
@@ -553,11 +549,6 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       lane-outer-put← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a a* z z*} (xo : oM N q (out a)) → oM* N (φo N q) (out a*) → Mark (BdL N q a) z → Mark (BdL* N (φo N q) a*) z*
                       → JP.IL.PutAfter N q a (φo N q) a* z z* → LX N xo z z* → PA (OwnPut (oM N) (Put′ N)) z z*
       lane-outer-put← N xo _ _ _ _ (mkLX xl _ _ _ _ _) ((e , x) , pl) lt = Equivalence.from (proj₁ (proj₁ xl (src-put-fair N xo (src-put N x pl)))) lt
-
-      -- A lane's elaborated marks, read at its value's image.
-      mark*-val : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a a* z*} → oM N q (out a) → oM* N (φo N q) (out a*) → Mark (BdL* N (φo N q) a*) z* → Mark (BdL* N (val* N q) a) z*
-      mark*-val N {q} {a} {a*} {z*} xo x* m =
-        subst₂ (λ w v → Mark (BdL* N w v) z*) (φo-val N xo) (each-func (subst (λ w → oM* N w (out a*)) (φo-val N xo) x*) (each-row xo)) m
 
       -- Another lane's row, against a lane's subscription: kept, or an
       -- end it hands off that the subscription lies under.

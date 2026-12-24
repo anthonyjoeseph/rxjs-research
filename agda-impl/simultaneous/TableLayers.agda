@@ -360,15 +360,6 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             pick (b , g , x , fa , tg) =
               b , g , FlatW.watchB (env-in (dbd (lw env)) i x) (cb-unended N (env-in (dbd (lw env)) i x) y e (fairC fa) (hang-from tg)) , fair-btw (fairC fa) , fair-pb (fairC fa) , tag-hang← (hang-from tg)
 
-    -- A skip's image re-emits the lanes' flatMap's: over a boundary only
-    -- where that is.
-    off-re : ∀ {N k b} → TR (P′ N) k skip → ¬ Rel.φ R N k ⊑ b → ¬ φ′ N k ⊑ b
-    off-re {N} {k} {b} x nφ = go (endAt (P′ N) k) refl
-      where
-        go : ∀ c → endAt (P′ N) k ≡ c → ¬ (if c then aEnd N ⊕ˡ (ix 1 ∷ ix 0 ∷ last ∷ []) else reEmit (Rel.φ R N k)) ⊑ b
-        go true  eq _ = skip≢end (Rel.func R x (endAt-E (P′ N) eq))
-        go false _  h = nφ (⊑-trans (⊑-⊕ˡ (Rel.φ R N k) (sub (rB 1) ∷ ix 1 ∷ ix 0 ∷ [])) h)
-
     -- No row of the lanes' flatMap's lies over a watched hang: its plain
     -- partner, another part's, is ordered against the row as the image is
     -- (`RestAt.twin`).
@@ -377,10 +368,6 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       where
         go : ∀ {X : Set} (i : X ∈ Γ) → ιβ* i N b g → ¬ Rel.φ R N k ⊑ b
         go i y = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (RestAt.twin Rs N (fairC (proj₁ (proj₂ (proj₂ (proj₂ (hangs← env i N y)))))) x u nl)))))
-
-    -- Nor a skip's image.
-    cb-watch-off : ∀ {N k l b g} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k skip → ¬ Late′ N k → Put′ N k l → EnvB ιβ* N b g → ¬ φ′ N k ⊑ b
-    cb-watch-off x nl _ e = off-re x (cb-watch-under (skip , x , tt , nl) e)
 
     -- A non-end row's image is the lanes' flatMap's, re-emitted.
     φ′-re : ∀ {N k} → endAt (P′ N) k ≡ false → φ′ N k ≡ reEmit (Rel.φ R N k)
@@ -698,8 +685,6 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       sr-bcorr-env : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (Rel.Bd R N) (sr-bd* N)
                                          (λ z z* → EnvCut (maps env) ρ N z z* × BdFair (maps env) ρ N p p* (TR (P′ N)) (φ′ N) (Late′ N) z z*)
       sr-stable : Stable Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ (Rel.Bd R) sr-bd*
-      -- every row not late imaged at a row of the elaborated flatMap
-      sr-img      : ∀ N ⦃ _ : OkAt Sp N ⦄ {k} → Own (TR (P′ N)) (Late′ N) k → Σ (Ev (IE B)) (TR (Q′ N) (φ′ N k))
 
     sr-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (Rel.Bd R N) (sr-bd* N)
     sr-bcorr N = Inter.forget _ _ _ _ _ (sr-bcorr-env N)

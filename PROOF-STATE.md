@@ -26,17 +26,6 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-#### THE CONNECT UNDER A READER'S LANE
-
-A subscription lies `Below` a reader's; the connect sees each lane's
-reader neither above nor below it as another part's. Open: a connect row
-in the lane of a hot row it read (`c-hot-lane-*`); a body pair seen by
-what the connect is fair to, whose own `BdFair` asks more
-(`c-body-back`); the body's pairs below no lane of the source's hot.
-Settled by bodies, or a body pair in a lane its reader does not see.
-
-Members: `c-body-lane-free`, `c-body-back`, `c-hot-lane-fair`, `c-hot-lane-under`.
-
 #### A SUBSCRIPTION'S LANES
 
 Each operator that mints a subscription (a lane, a lane row's
@@ -61,8 +50,7 @@ and the joiners' under-lane facts from the boundary that cut the pair.
 Settled by the connect's alignment (`Alike`'s `Lvl`) over a body row's
 home, and the lanes' `after` under the burst's hold.
 
-Members: `c-body-img-off`, `c-body-inst`, `cc-o-under`, `cc-l-under`, `cc-l-free`,
-`mg-o-under`.
+Members: `cc-o-under`, `cc-l-under`, `cc-l-free`, `mg-o-under`.
 
 #### THE FLATMAP'S WATCH
 
@@ -101,9 +89,8 @@ whether every former's puts are. Untried for the hot reader and a
 connect's old body. Settled by bodies, or a reader row whose image lies
 over another's, or a put fair to a lane with no linked pair after it.
 
-Members: `rd-img-apart`, `rd-put-img`, `rd-twin`, `rd-put-ahead`, `rd-pin-fair`,
-`rd-fair-below`, `rd-fair-apart`, `rd-fair-mark`, `conn-old-below`,
-`conn-old-apart`, `conn-old-mark`.
+Members: `rd-img-apart`, `rd-put-img`, `rd-twin`, `rd-put-ahead`,
+`rd-fair-below`, `rd-fair-apart`, `conn-old-below`, `conn-old-apart`.
 
 #### A TAKE'S PINS PAST ITS FAILURE
 
@@ -124,17 +111,6 @@ a cold.
 
 Members: `root-lead`.
 
-#### THE CONNECT'S PLACEMENTS ORDERED BACK
-
-`Inter.BCorr.to` orders placements both ways: a late row whose
-placement lies before an elaborated hang lies before its plain partner
-(`Inter.PutAfter`). Riskiest: the connect places a body's source row at
-its own image, which the source's `Corr` does not constrain. Settled by
-a body, or a put row past a plain hang whose placement lies before the
-partner.
-
-Members: `ct-body-src-put←`.
-
 #### THE HANGS ACROSS CUTS
 
 Each `Rel` owes `TableCorr.Across`; `TableCorr.across-of` builds it from
@@ -144,8 +120,8 @@ image; a late row whose placement does is in that cut, placed there.
 Untried. Settled by bodies, or a deeper row before the elaborated hangs
 whose shallower image or placement moved.
 
-Members: `cold-pull`, `defer-stable`, `rd-stable`,
-`cb-stable`, `sr-stable`, `ct-stable`, `take-steady`.
+Members: `cold-pull`, `defer-stable`, `rd-stable`, `cb-stable`, `sr-stable`,
+`take-steady`.
 
 #### THE ROOT'S LEAVES
 
@@ -156,22 +132,6 @@ by bodies over the tree, or a placement that moves between agreeing cuts.
 
 Members: `root-real`, `root-real*`, `root-off`, `root-off*`,
 `root-φ-agree`, `root-late-agree`, `root-put-up`, `root-put-down`.
-
-#### THE CONNECT'S HANGS
-
-The connect's pair is `ConnPairX.PairX`: the body's pair cut through
-`Rest.bcorr-env` with its pins ordered (`ct-body-pins`), the annotated
-source's a `ConnPairX.SrcCorr` owed only on kept boundaries. Riskiest:
-the source's subscription's siblings fair to it (`ct-sib-fair`),
-which homes its partners alike;
-the annotation keeping its source's boundaries until the source
-ends (`ct-ann-keep`); then each part's images and
-placements off the other's boundaries. Settled by bodies, or a
-sibling pair the scope's rows order apart.
-
-Members: `ct-sib-fair`, `ct-ann-keep`, `ct-src-put-off`,
-`ct-body-pins`, `ct-body-img-src`, `ct-echo-img-body`, `ct-src-put-body`,
-`ct-body-put-off`, `ct-body-src`, `ct-body-src-put`.
 
 #### THE HOT READER'S HANGS
 
@@ -314,9 +274,7 @@ shown rows — then its image off rows in scope (`c-img-up`); body and source
 images apart and ordered (`c-apart-bs`, `c-put-apart`, `c-put-past`);
 a source pin's elaborated pin (`c-pin-fair-src`). Settled by bodies.
 
-Members: `conn-old-cut`, `conn-old-bcorr`, `ct-corr`,
-`c-body-src-fair`, `c-skip-p`, `c-put-p`, `c-img-up`, `echo-below`, `c-apart-bs`, `c-put-apart`, `c-put-past`,
-`c-pin-fair-src`.
+Members: `conn-old-cut`, `conn-old-bcorr`.
 
 #### THE ORDER FACTS
 

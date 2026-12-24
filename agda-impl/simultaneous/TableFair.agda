@@ -83,15 +83,6 @@ module _ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N : ℕ} where
   fair-ord : ∀ {p p* b u u*} → Fair Ψ ρ N p p* b u u* → Order b u u* p p*
   fair-ord (fair o _ _ _ _ _) = o
 
-  fair-tie : ∀ {p p* b u u*} → Fair Ψ ρ N p p* b u u* → Tied b u u*
-  fair-tie (fair _ t _ _ _ _) = t
-
-  fair-clears : ∀ {p p* b u u*} → Fair Ψ ρ N p p* b u u* → Clears Ψ ρ N b u u*
-  fair-clears (fair _ _ c _ _ _) = c
-
-  fair-lanes : ∀ {p p* b u u*} → Fair Ψ ρ N p p* b u u* → Lanes Ψ ρ N u u*
-  fair-lanes (fair _ _ _ l _ _) = l
-
   fair-read : ∀ {p p* b u u*} → Fair Ψ ρ N p p* b u u* → ∀ {X} (i : X ∈ Γ) {h x ys x* ys*} → Live Ψ ρ N i h → u ≡ h ⊕ˡ (sub x ∷ ys)
             → u* ≡ ψ (Ψ i N) h ⊕ˡ (sub x* ∷ ys*) → Fair Ψ ρ N p p* true x x*
   fair-read (fair _ _ _ _ rf _) = rf

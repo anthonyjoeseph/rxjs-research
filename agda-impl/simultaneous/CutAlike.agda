@@ -89,6 +89,3 @@ env-cut-put Ψ ρ N (_ , ec) (there i) {h} {e} r =
   env-cut-put (λ i → Ψ (there i)) (λ N′ → All.tail (ρ N′)) N ec i (subst (λ L → Rows L h e) (sym (lk-tl (ρ N) i)) r)
 
 -- AN ALIGNED PAIR IS TWIN TO EVERY ROW IN SCOPE NOT OVER IT.
-al-twin : ∀ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N z z*} → AlignedAt Ψ ρ N z z*
-        → ∀ {X} (i : X ∈ Γ) {h e} → Rows (lookup (ρ N) i) h e → Unpinned e → ¬ late (Ψ i N) h → ¬ h ⊑ z → Order true z z* h (ψ (Ψ i N) h)
-al-twin al i x un nl nh = lvl-twin (cut (al i) x un nl) nh

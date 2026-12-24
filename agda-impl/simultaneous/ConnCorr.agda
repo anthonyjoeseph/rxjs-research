@@ -56,6 +56,7 @@ open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*; rel-p
 open import simultaneous.TableHot using (annZs; endZs; reader*; module ConnEnv)
 open import simultaneous.TableFlat using (module TabRows)
 open TabRows using (endAt)
+open import simultaneous.ConnCx using (ConnCx; module ConnCx)
 open import simultaneous.ConnTable using (module Conn)
 open import simultaneous.ConnPos using (if-t→; if-t←; end-by)
 open import simultaneous.ConnFair using (module ConnFair)
@@ -87,22 +88,16 @@ first? ((c , e) ∷ xs) i with first? xs i | unpinned? e | instantOf c ≟ⁱ i
 ...   | inj₁ kc = inj₁ (k₀ , e₀ , there m₀ , un₀ , eq₀ , λ { (here refl) _ _ → kc ; (there m) → le m })
 ...   | inj₂ ck = inj₁ (c , e , here refl , un , eq , λ { (here refl) _ _ → ≼-refl {c} ; {k} (there m) u q → ≺→≼ {c} {k} (≺-≼-≺ {c} {k₀} {k} ck (le m u q)) })
 
-module ConnCor {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
-  (env : EnvR ρ ρι ρ*) (p p* : Pos) (a : Admits (lw env) p) (a* : Admits (lw* env) p*)
-  {Sp} (Rs : ConnEnv.Src n s ρ uρ ρι ρ* uρ* env p p* a a* Sp)
-  (Ob : Out n b (ConnEnv.ρ′ n s ρ uρ ρι ρ* uρ* env p p* a a*) (ConnEnv.uρ′ n s ρ uρ ρι ρ* uρ* env p p* a a*) (ext ρι)
-            (ConnEnv.ρ*′ n s ρ uρ ρι ρ* uρ* env p p* a a*) (ConnEnv.uρ*′ n s ρ uρ ρι ρ* uρ* env p p* a a*)
-            (ConnEnv.Ψ′ n s ρ uρ ρι ρ* uρ* env p p* a a* Rs) Sp
-            (ConnEnv.D′ n s ρ uρ ρι ρ* uρ* env p p* a a*) (ConnEnv.D*′ n s ρ uρ ρι ρ* uρ* env p p* a a*) (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ]))
-  (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
+module ConnCor {Γ A B} (C : ConnCx Γ A B) where
+
+  open ConnCx C
 
   open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
   open Conn n s b ρ uρ ρι ρ* uρ* env p p* a a* using (P; Q; Bp; module ConnTab)
   open ConnTab Rs Ob al lk
   open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (A0; A0*; ct-sib-fair)
-  open ConnPas n s b ρ uρ ρι ρ* uρ* env p p* a a* Rs Ob al lk using (RB; RR; zs*; Fair₁; row₁; put₁; from-body; pin-past)
-  open ConnStab n s b ρ uρ ρι ρ* uρ* env p p* a a* Rs Ob al lk using (r*; body-lvl; alive-put; nin-put; sib-free; img-⊑; burst→; pσ-row; kept-row; echo-un; echo-re)
+  open ConnPas C using (RB; RR; zs*; Fair₁; row₁; put₁; from-body; pin-past)
+  open ConnStab C using (r*; body-lvl; alive-put; nin-put; sib-free; img-⊑; burst→; pσ-row; kept-row; echo-un; echo-re)
 
   ----------------------------------------------------------------------
   -- The connect's own rows, by part, each at its image
@@ -164,9 +159,6 @@ module ConnCor {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
 
   ⇔-sym : ∀ {i i′ j j′ : Instant} → (i ≡ i′ ⇔ j ≡ j′) → (j ≡ j′ ⇔ i ≡ i′)
   ⇔-sym e = mk⇔ (Equivalence.from e) (Equivalence.to e)
-
-  ⇔-flip : ∀ {i i′ j j′ : Instant} → (i ≡ i′ ⇔ j ≡ j′) → (i′ ≡ i ⇔ j′ ≡ j)
-  ⇔-flip e = mk⇔ (λ q → sym (Equivalence.to e (sym q))) (λ q → sym (Equivalence.from e (sym q)))
 
   -- AND THE INSTANTS.
   c-inst : ∀ {N k k′ l l′} ⦃ _ : OkAt Sp N ⦄ → OwnC N k l → OwnC N k′ l′ → (instantOf l ≡ instantOf l′ ⇔ instantOf k ≡ instantOf k′)

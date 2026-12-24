@@ -50,6 +50,7 @@ open import simultaneous.PosDown using (before-lane; lvl-sub*; lvl-dn*; pl-sub*;
 open import simultaneous.CutAlike using (pl-dn; lvl-placed; env-cut)
 open import simultaneous.SibFair using (sib-fair; sib-off)
 open import simultaneous.ConnLow using (low-child; low-body)
+open import simultaneous.ConnCx using (ConnCx; module ConnCx)
 open import simultaneous.ConnTable using (module Conn)
 open import simultaneous.ConnRecord using (module ConnRec)
 open import simultaneous.ConnFair using (module ConnFair)
@@ -82,26 +83,20 @@ past-twin {q} {q*} {y} {y*} (_ , i , _) lt nq lt* nq* =
         (λ e → trans (sym (inst-⊕ q [ ix 2 ])) (Equivalence.from i (trans (inst-⊕ q* [ ix 2 ]) e)))
   , nq , (λ yq → ⊑-≼ yq lt) , nq* , (λ yq → ⊑-≼ yq lt*)
 
-module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
-  (env : EnvR ρ ρι ρ*) (p p* : Pos) (a : Admits (lw env) p) (a* : Admits (lw* env) p*)
-  {Sp} (Rs : ConnEnv.Src n s ρ uρ ρι ρ* uρ* env p p* a a* Sp)
-  (Ob : Out n b (ConnEnv.ρ′ n s ρ uρ ρι ρ* uρ* env p p* a a*) (ConnEnv.uρ′ n s ρ uρ ρι ρ* uρ* env p p* a a*) (ext ρι)
-            (ConnEnv.ρ*′ n s ρ uρ ρι ρ* uρ* env p p* a a*) (ConnEnv.uρ*′ n s ρ uρ ρι ρ* uρ* env p p* a a*)
-            (ConnEnv.Ψ′ n s ρ uρ ρι ρ* uρ* env p p* a a* Rs) Sp
-            (ConnEnv.D′ n s ρ uρ ρι ρ* uρ* env p p* a a*) (ConnEnv.D*′ n s ρ uρ ρι ρ* uρ* env p p* a a*) (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ]))
-  (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
+module ConnOrd {Γ A B} (C : ConnCx Γ A B) where
+
+  open ConnCx C
 
   open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
   open Conn n s b ρ uρ ρι ρ* uρ* env p p* a a* using (P; Q; module ConnTab)
   open ConnTab Rs Ob al lk
-  open ConnRec n s b ρ uρ ρι ρ* uρ* env p p* a a* Rs Ob al lk using (ct-rel; ct-owes)
+  open ConnRec C using (ct-rel; ct-owes)
   open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (A0; A0*; A1; A1*; zs; up; free-up; to-src; fair-up; ct-sib-fair; src-good; body-good)
-  open ConnPas n s b ρ uρ ρι ρ* uρ* env p p* a a* Rs Ob al lk
+  open ConnPas C
     using (RB; RR; ez; zs*; Fair₀; row₁; from-body; mark-under; src-seen; body-over; ct-body-src; ct-body-src-put; ct-body-src-put←; ct-body-pins)
-  open ConnStab n s b ρ uρ ρι ρ* uρ* env p p* a a* Rs Ob al lk using (sib-free; img-⊑)
-  open ConnCor n s b ρ uρ ρι ρ* uρ* env p p* a a* Rs Ob al lk using (OwnC; bodyC; echoC; own-c)
-  open ConnRow n s b ρ uρ ρι ρ* uρ* env p p* a a* Rs Ob al lk
+  open ConnStab C using (sib-free; img-⊑)
+  open ConnCor C using (OwnC; bodyC; echoC; own-c)
+  open ConnRow C
 
   ----------------------------------------------------------------------
   -- Each shown row, a body row, cutting the hots as the body's does; and
@@ -348,7 +343,7 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
 
   -- Typed by the table's own name, not the opened copy: the copy's head
   -- differs, so a caller would compare the two records field by field.
-  conn-order : Rest (maps env) ρ (ConnRec.ct-rel n s b ρ uρ ρι ρ* uρ* env p p* a a* Rs Ob al lk)
+  conn-order : Rest (maps env) ρ (ConnRec.ct-rel C)
   conn-order = record
     { linked     = λ N x un nl → o-linked N (own-c x un nl)
     ; cuts       = c-cuts

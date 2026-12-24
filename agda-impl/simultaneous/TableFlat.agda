@@ -211,9 +211,6 @@ module TabRows where
   endAt-E : ∀ {X : Set} (m : Maybe (Tb.Listed X)) {y} → endAt m y ≡ true → TR m y end
   endAt-E m h = ends-tr m (any-≟ h)
 
-  skip≢end : ∀ {X : Set} → ¬ (skip {X} ≡ end)
-  skip≢end ()
-
   rowAt : ∀ {X : Set} → Maybe (Tb.Listed X) → Pos → Bool
   rowAt nothing   y = false
   rowAt (just Lx) y = anyᵇ (λ r → does (proj₁ r ≟ᵖ y)) (rows Lx)
