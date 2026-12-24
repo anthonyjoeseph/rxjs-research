@@ -56,7 +56,7 @@ open import simultaneous.TableScan using (scan-tab)
 open import simultaneous.TableDefer using (defer-tab; defer-cong)
 open import simultaneous.TableSpin using (spin-tab)
 open import simultaneous.TableOf using (of-tab)
-open import simultaneous.TableCold using (cold-tab)
+open import simultaneous.TableCold using (cold-tab; cold-order; linked-ticks)
 open import simultaneous.LayerRest using (flat-rel)
 open import simultaneous.LayerCoh using (flat-coh)
 open import simultaneous.TableFlat using (if-≡)
@@ -74,12 +74,10 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 -- The order facts each one-to-one former keeps
 
 postulate
-  -- A LEAF FORMER'S ROWS: a cold's, an `of`'s and a spin's rows lie at its
-  -- subscription's instant or at steps of timers it created there, each
-  -- imaged at the alike step of the elaborated subscription; so each row
-  -- inherits its subscription's link and its cuts of the hots in scope.
-  cold-order : ∀ {Γ A} (m : From A 0) n {Δ} {ρ : ℕ → All Tb.Listed Γ} (ρ* : ℕ → All Tb.Listed Δ) uρ* (D* : DenOf ρ*) (Ψ : Maps Γ) p p* (a* : Admits D* p*) {H} (ok : Ok H p)
-            → ∀ {Sp} → Aligned Ψ ρ Sp p p* → LinkedOn Ψ ρ Sp p p* → Rest Ψ ρ (cold-tab m n ρ* uρ* D* p p* a* ok {Sp})
+  -- A SILENT LEAF'S ROWS: an `of`'s and a spin's rows lie at its
+  -- subscription's instant, each imaged at the alike step of the
+  -- elaborated subscription; so each row inherits its subscription's link
+  -- and its cuts of the hots in scope.
   of-order   : ∀ {Γ A} (xs : List A) v vals (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) p p*
             → ∀ {Sp} → Aligned Ψ ρ Sp p p* → LinkedOn Ψ ρ Sp p p* → Rest Ψ ρ (of-tab xs v vals p p* {Sp})
   spin-order : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) p p*
@@ -305,7 +303,7 @@ opaque
 
 opaque
   cold-rel : ∀ {Γ A} n (m : From A 0) → Full {Γ} n (plain (cold (fixedˢ m)))
-  cold-rel n m ρ uρ ρι ρ* uρ* env p p* a a* al lk = out-at (listC-at (3 +_) n (cold (fixed m)) ρ p) refl (cold-tab m n ρ* uρ* (lw* env) p p* a* (proj₁ a)) (cold-order m n ρ* uρ* (lw* env) (maps env) p p* a* (proj₁ a) al lk) same-bd same-bd
+  cold-rel n m ρ uρ ρι ρ* uρ* env p p* a a* al lk = out-at (listC-at (3 +_) n (cold (fixed m)) ρ p) refl (cold-tab m n ρ* uρ* (lw* env) p p* a* (proj₁ a) (linked-ticks {Ψ = maps env} {ρ} lk)) (cold-order m n ρ* uρ* (lw* env) (maps env) p p* a* (proj₁ a) al lk) same-bd same-bd
 
   cold-coh : ∀ {Γ A} n (m : From A 0) → Coh {Γ} n (plain (cold (fixedˢ m))) (cold-rel n m)
   cold-coh n m ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y = same-at (listC-at (3 +_) n (cold (fixed m)) ρ p) refl (same refl (λ nl → nl) (λ pl → pl))

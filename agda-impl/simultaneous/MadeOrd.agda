@@ -40,6 +40,7 @@ open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc�
 import quickcheck.Tabled as Tb
 open import simultaneous.Instants using (_≺ⁱ_; lt→≺ⁱ; ≺ⁱ→lt; irrⁱ; transⁱ; triⁱ; ≺-instant; instant-≺; past-tick)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
+open import simultaneous.ColdWalk using (tick-at)
 open import simultaneous.CutAlike using (env-cut)
 open import simultaneous.PosDown using (down; before-lane; tw-ah; two-off)
 open import simultaneous.SObs using (lone; module Elaborate)
@@ -58,9 +59,6 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 
 ------------------------------------------------------------------------
 -- Apart by their instants
-
-tick-at : ∀ x {T e l} → instant x ≡ cascade T e l → tick x ≡ T
-tick-at (cascade _ _ _ ∙ _) refl = refl
 
 later : ∀ x {T e l} → tick x < T → instant x ≺ⁱ cascade T e l
 later x {T} {e} {l} h = ≺-instant x (cascade T e l ∙ []) (past-tick x h) (λ q → <-irrefl (tick-at x q) h)

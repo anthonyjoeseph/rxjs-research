@@ -120,7 +120,7 @@ image; a late row whose placement does is in that cut, placed there.
 Untried. Settled by bodies, or a deeper row before the elaborated hangs
 whose shallower image or placement moved.
 
-Members: `cold-pull`, `defer-stable`, `rd-stable`, `cb-stable`, `sr-stable`,
+Members: `defer-stable`, `rd-stable`, `cb-stable`, `sr-stable`,
 `take-steady`.
 
 #### THE ROOT'S LEAVES
@@ -154,10 +154,9 @@ Members: `cb-keeps`, `cz-only`, `sr-bcorr-env`.
 #### THE ONE-CHILD HANGS
 
 Untried: the defer's bound across its marker row, the take's pair
-where a placement leaves its row, the defer's pair, the cold's pair. Settled by bodies.
+where a placement leaves its row, the defer's pair. Settled by bodies.
 
-Members: `defer-bounded`, `defer-bounded*`, `defer-bcorr`, `take-bcorr`,
-`cold-bcorr`.
+Members: `defer-bounded`, `defer-bounded*`, `defer-bcorr`, `take-bcorr`.
 
 #### THE COMBINED SCAN
 
@@ -285,7 +284,7 @@ rows of every cut alike up each creator chain. A leaf former's rows lie at steps
 at its subscription; a one-to-one former's are its child's. Settled by
 bodies, or a row whose creator chain is cut unlike its image's.
 
-Members: `cold-order`, `of-order`, `spin-order`, `map-order`,
+Members: `of-order`, `spin-order`, `map-order`,
 `scan-order`, `take-order`, `defer-order`.
 
 #### THE BATCH RANK
@@ -332,17 +331,8 @@ Members: `told-rel`, `closed-rel`, `stamped-rel`.
 The rewrite: the elaborated cold's table is its rows written out
 (`CRow`); the top merge, the scan, its merge, the concat's schedule and
 each render are matched. Untried: the
-rows are functional, flat, causal across cuts. Settled by bodies, or a
-listed row `CRow` lacks.
+rows are functional and flat, and the elaborated tree hangs only where
+its cold does. Settled by bodies, or a listed row `CRow` lacks.
 
-Members: `rows-func`, `rows-flat`.
+Members: `rows-func`, `rows-flat`, `cold-hang→`, `cold-hang←`.
 
-#### THE COLD'S WALK
-
-The rewrite: the plain cold's cuts, renamed onto the elaborated
-cold's, keep order, instants and kinds. Untried; each is about one
-walk of one timeline. Settled by bodies.
-
-Members: `walk-under`, `walk-end`, `walk-before`, `walk-apart`,
-`walk-ren→`, `walk-ren←`, `walk-kind`, `walk-func`, `walk-flat`, `walk-alone`,
-`φ-mono`, `φ-inst`, `φ-home`, `φ-after`, `φ-back`.
