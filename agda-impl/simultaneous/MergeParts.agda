@@ -29,7 +29,7 @@ open import Relation.Nullary using (yes; no)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Unpinned; pin; _≼_; _≺_; Ev; out; skip; end; module Joining)
 open import simultaneous.Readings using (instantOf)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-≼; ⊕-identityʳ)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-≼; ⊑-snoc⁺; ⊑-trans; ⊕-identityʳ)
 open import denotation.Laws.Count using (⊑?)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ≼-refl; ≼-trans; ticks; ≺→≼; ≺-≼-≺; ≼-≺-≺; ≼-split; ≺-ext; ≼-or-≻)
 open import denotation.Laws.Truth.Connect.Cuts using (sib-row)
@@ -232,10 +232,6 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     mg-pre {k = k} x x′ lt ([] , eq)     = ≺-irrefl {k} (subst (k ≺_) (trans eq (⊕-identityʳ k)) lt)
     mg-pre {N} x x′ lt (_ ∷ _ , refl) = pd-flat {op} {N} x x′
 
-    -- An outer row leads no hot row, its source row leading none.
-    base-fresh : ∀ {N k} → Base N k → Fresh (maps env) ρ N k
-    base-fresh {N} (base _ _ x _ _ zs _ at _ _) = subst (Fresh (maps env) ρ N) (sym at) (fresh-ext zs (src-fresh x))
-
     pin-not-outer : ∀ {N k r} ⦃ _ : OkAt Sp N ⦄ → TR (Pd op N) k (pin r) → OuterAt N k → ⊥
     pin-not-outer x o = pin-not-j x o (j→ x)
 
@@ -276,6 +272,10 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     data Base (N : ℕ) (k : Pos) : Set where
       base : ∀ b (e₀ : Ev A) → oM N b e₀ → Unpinned e₀ → ¬ RO.Late N b → ∀ zs zs* → k ≡ b ⊕ˡ zs → φ′ N k ≡ RO.φ N b ⊕ˡ zs*
            → Kind N b e₀ zs zs* → Base N k
+
+    -- An outer row leads no hot row, its source row leading none.
+    base-fresh : ∀ {N k} → Base N k → Fresh (maps env) ρ N k
+    base-fresh {N} (base _ _ x _ _ zs _ at _ _) = subst (Fresh (maps env) ρ N) (sym at) (fresh-ext zs (src-fresh x))
 
     -- A merge row on a source row is unpinned as the source's.
     un-part : ∀ {N k e e₀} → Part N k e → Unpinned e → oM N k e₀ → (∀ {a} → ¬ e₀ ≡ out a) → Unpinned e₀
@@ -679,7 +679,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         go (inj₁ kc) =
           subst (l ≼_) (sym (hand-φ N xo y h))
             (≼-trans {l} {φ′ N c} {lφ (RC N xo) c ⊕ [ ix 0 ]}
-              (put-lane-row N x pl xo y ly tt (lane-nl xo y ly (lane-end-late xo y ly)) (λ u → mg-pre x x′ lt (⊑ˡ-up (ix 0 ∷ []) u)) kc)
+              (put-lane-row N x pl xo y ly tt (lane-nl xo y ly (lane-end-late xo y ly)) (λ u → mg-pre x x′ lt (⊑-trans u (⊑-snoc⁺ c))) kc)
               (≺→≼ {φ′ N c} {lφ (RC N xo) c ⊕ [ ix 0 ]} (subst (λ z → z ≺ (lφ (RC N xo) c ⊕ [ ix 0 ])) (sym (lane-φ xo y ly)) (≺-ext (lφ (RC N xo) c) []))))
         go (inj₂ eq) = ⊥-elim (end-unput N xo y ly (subst (λ z → PutSplit N z l) eq (part-put N (part (j→ x)) pl)))
 
