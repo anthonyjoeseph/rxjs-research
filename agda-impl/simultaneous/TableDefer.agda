@@ -33,7 +33,7 @@ open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown; Live)
-open import simultaneous.TableCorr using (Corr; Rel; module Rel; Stable; OkAt; across-of; steady-of; Same; same; φ≡; nl→; put→)
+open import simultaneous.TableCorr using (Corr; Rel; module Rel; Stable; OkAt; across-of; steady-of; Same; same; φ≡; nl→; lt→; put→)
 open import simultaneous.TableKit using (TR; M; Got; got-bind; m-ss)
 open import simultaneous.Horizon using (module Cuts)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
@@ -387,4 +387,4 @@ defer-tab p p* R = DeferTab.rel′ p p* R
 -- Children mapping alike, deferred alike.
 defer-cong : ∀ {A} p p* {P Q Sp Sp′} (R : Rel {A} Sp P Q (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) (R′ : Rel {A} Sp′ P Q (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ]))
            → (∀ N y → Same R R′ N y) → ∀ N y → Same (defer-tab p p* R) (defer-tab p p* R′) N y
-defer-cong p p* R R′ e N y = same (guardφ-cong (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ]) (λ y → φ≡ (e N y)) y) (λ { nl (o , lt) → nl→ (e N y) (λ lt₀ → nl (o , lt₀)) lt }) (λ { (le , pl) → le , put→ (e N y) pl })
+defer-cong p p* R R′ e N y = same (guardφ-cong (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ]) (λ y → φ≡ (e N y)) y) (λ { nl (o , lt) → nl→ (e N y) (λ lt₀ → nl (o , lt₀)) lt }) (λ (o , l) → o , lt→ (e N y) l) (λ { (le , pl) → le , put→ (e N y) pl })

@@ -22,7 +22,7 @@ open import denotation.Position using (Pos; ix; last; _⊕_)
 import quickcheck.Tabled as Tb
 open import simultaneous.LayerRest using (flat-rel)
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableCorr using (Rel; Same; same; φ≡; nl→; put→)
+open import simultaneous.TableCorr using (Rel; Same; same; φ≡; nl→; lt→; put→)
 open import simultaneous.TablePos using (Ren; Tab; _⊕ˡ_)
 open import simultaneous.TableDen using (Admits; Aligned)
 open import simultaneous.TableFair using (LinkedOn)
@@ -62,13 +62,16 @@ over-same : ∀ {A B Sp P Q p p* P₁ Q₁ c P₂ Q₂ o Sp′ P′ Q′ p′ p*
               {R : Rel {B} Sp P Q p p*} {Rc : Rel {B} Sp P₁ Q₁ p c} {Ro : Rel {A} Sp P₂ Q₂ p o}
               {R′ : Rel {B} Sp′ P′ Q′ p′ p*′} {Rc′ : Rel {B} Sp′ P₁′ Q₁′ p′ c′} {Ro′ : Rel {A} Sp′ P₂′ Q₂′ p′ o′}
           → Over F R Rc Ro → Over F R′ Rc′ Ro′ → ∀ {N y} → Same Rc Rc′ N y → Same Ro Ro′ N y → Same R R′ N y
-over-same {F = F} {R} {Rc} {Ro} {R′} {Rc′} {Ro′} O O′ {N} {y} cc sc = same φe nle pte
+over-same {F = F} {R} {Rc} {Ro} {R′} {Rc′} {Ro′} O O′ {N} {y} cc sc = same φe nle lte pte
   where
     φe : Rel.φ R N y ≡ Rel.φ R′ N y
     φe = trans (Over.φ-at O N y) (trans (cong (λ z → if Frame.atEnd F N y then Frame.endImg F N else Frame.emit F z) (φ≡ cc)) (sym (Over.φ-at O′ N y)))
 
     nle : (Rel.Late R N y → _) → Rel.Late R′ N y → _
     nle nl lt = let r , l = Over.late⇒ O′ lt in nl→ cc (λ lt₀ → nl (Over.late⇐ O (r , lt₀))) l
+
+    lte : Rel.Late R N y → Rel.Late R′ N y
+    lte l = let r , lc = Over.late⇒ O l in Over.late⇐ O′ (r , lt→ cc lc)
 
     through : ∀ {l} → PutAt F Rc Ro N y l → PutAt F Rc′ Ro′ N y l
     through (inj₁ (l′ , pu , e))      = inj₁ (l′ , put→ cc pu , e)

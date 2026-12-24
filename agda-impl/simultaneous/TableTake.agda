@@ -35,7 +35,7 @@ open import quickcheck.Tabled.Exact.Base using (Exact)
 open import quickcheck.Tabled.Exact using (module TakeX)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (parent; parent-snoc)
-open import simultaneous.TableCorr using (Corr; Rel; module Rel; Across; module Across; Steady; OkAt; Same; same; φ≡; nl→; put→; corr-≃; keys; in-keys)
+open import simultaneous.TableCorr using (Corr; Rel; module Rel; Across; module Across; Steady; OkAt; Same; same; φ≡; nl→; lt→; put→; corr-≃; keys; in-keys)
 open import simultaneous.TableKit using (TR; got-bind)
 open import simultaneous.TakeKit using (Run; Lab; lab; module Take)
 open import simultaneous.TakeCut using (module TakeCut₀; module TakeCut)
@@ -378,6 +378,6 @@ opaque
   unfolding take-tab
   take-cong : ∀ {A} (i : Bool) (q : A → Bool) {P Q s s* Sp Sp′} (R : Rel Sp P Q s s*) (R′ : Rel Sp′ P Q s s*)
             → (∀ N y → Same R R′ N y) → ∀ N y → Same (take-tab i q R) (take-tab i q R′) N y
-  take-cong i q {P = P} R R′ e N y = same (moved-cong i q (P N) (λ y → φ≡ (e N y)) y) (λ { nl (x , lt) → nl→ (e N y) (λ lt₀ → nl (x , lt₀)) lt })
+  take-cong i q {P = P} R R′ e N y = same (moved-cong i q (P N) (λ y → φ≡ (e N y)) y) (λ { nl (x , lt) → nl→ (e N y) (λ lt₀ → nl (x , lt₀)) lt }) (λ (x , l) → x , lt→ (e N y) l)
     (λ { (x , nF , inj₁ (pu , w)) → x , nF , inj₁ (put→ (e N y) pu , w)
        ; (x , nF , inj₂ (y₁ , pu , f , eq)) → x , nF , inj₂ (y₁ , put→ (e N y) pu , f , eq) })

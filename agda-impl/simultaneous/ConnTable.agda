@@ -39,7 +39,7 @@ import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf; anyᵇ)
 open import simultaneous.SObs using (lone; ext; module Elaborate)
 open import simultaneous.Listing using (UncutEnv; listC; connected-wk; read-wk)
-open import simultaneous.TableCorr using (Rel; module Rel; OkAt; off*; off*-mark; Same; same; φ≡; nl→; put→; Corr; keys; in-keys)
+open import simultaneous.TableCorr using (Rel; module Rel; OkAt; off*; off*-mark; Same; same; φ≡; nl→; lt→; put→; Corr; keys; in-keys)
 open import simultaneous.TableKit using (Rows; TR; Got; ends; M)
 open import simultaneous.Horizon using (Tag; held; hold; module Cuts; module ConnB; bounded-≃)
 open import simultaneous.TreeBounded using (tree-bounded; tree-placed; tree-ends; src-out; src-held; conn-gap-sb; conn-gap-bs; conn-apart)
@@ -78,7 +78,7 @@ lk-tail {t = t} {ρ} lk N = proj₁ (lk N) , (λ i → proj₁ (proj₂ (lk N)) 
 rel-same-trans : ∀ {A} {Sp₁ Sp₂ Sp₃ : ℕ → Set} {P₁ P₂ P₃ : ℕ → Maybe (Tb.Listed A)} {Q₁ Q₂ Q₃ : ℕ → Maybe (Tb.Listed (IE A))}
                {s₁ s₂ s₃ s₁* s₂* s₃*} {R₁ : Rel Sp₁ P₁ Q₁ s₁ s₁*} {R₂ : Rel Sp₂ P₂ Q₂ s₂ s₂*} {R₃ : Rel Sp₃ P₃ Q₃ s₃ s₃*} {N y}
                → Same R₁ R₂ N y → Same R₂ R₃ N y → Same R₁ R₃ N y
-rel-same-trans a b = same (trans (φ≡ a) (φ≡ b)) (λ nl → nl→ b (nl→ a nl)) (λ pl → put→ b (put→ a pl))
+rel-same-trans a b = same (trans (φ≡ a) (φ≡ b)) (λ nl → nl→ b (nl→ a nl)) (λ l → lt→ b (lt→ a l)) (λ pl → put→ b (put→ a pl))
 
 -- THE CONNECT: the body subscribed under the connect's first label, in
 -- the environment the source's hot extends.
@@ -218,7 +218,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
       hots-coh : ∀ {X} (i : X ∈ A ∷ Γ) u u* n′ q q* (ad ad′ : Admits D′ q) (ad* ad*′ : Admits D*′ q*) {Sp Sp′} (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) (al′ : Aligned (Ψ′ Rs) ρ′ Sp′ q q*)
                  (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*) (lk′ : LinkedOn (Ψ′ Rs) ρ′ Sp′ q q*) N y
                → Same (Out.rel (hots i u u* n′ q q* ad ad* al lk)) (Out.rel (hots i u u* n′ q q* ad′ ad*′ al′ lk′)) N y
-      hots-coh (here refl) = conn-hot-coh n s ρ uρ ρι ρ* uρ* env env p p* a a a* a* Rs Rs (λ _ _ → same refl (λ nl → nl) (λ pl → pl))
+      hots-coh (here refl) = conn-hot-coh n s ρ uρ ρι ρ* uρ* env env p p* a a a* a* Rs Rs (λ _ _ → same refl (λ nl → nl) (λ l → l) (λ pl → pl))
       hots-coh (there j) u u* n′ q q* ad ad′ ad* ad*′ al al′ lk lk′ N y =
         rel-same-trans (old-hot Rs j u u* n′ q q* ad ad* al lk N y)
           (rel-same-trans (hot-coh env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD ad′) (admits-wk hD* ad*) (admits-wk hD* ad*′)

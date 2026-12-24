@@ -334,13 +334,13 @@ rel-put-pull R {N} {N′} {k} {e} le x pl cl* = x₀ , proj₁ st , cl , proj₂
     x₀ = proj₂ (upto (Cuts.Bounded.fwd (Rel.bounded R) {N} {k} cl le) {k} {e} (≼-refl {k})) x
     st = Steady.put (Rel.steady R) le x₀ x pl cl*
 
--- Two records of one stream alike at a row: one image, the row late in
--- the second only where it is late in the first, and placed in the
--- second wherever it is placed in the first.
+-- Two records of one stream alike at a row: one image, late in both or
+-- in neither, and placed in the second wherever it is placed in the first.
 record Same {A} {Sp Sp′ : ℕ → Set} {P P′ : ℕ → Maybe (Tb.Listed A)} {Q Q′ : ℕ → Maybe (Tb.Listed (IE A))} {s s′ s* s*′} (R : Rel Sp P Q s s*) (R′ : Rel Sp′ P′ Q′ s′ s*′) (N : ℕ) (y : Pos) : Set where
   constructor same
   field
     φ≡  : Rel.φ R N y ≡ Rel.φ R′ N y
     nl→ : ¬ Rel.Late R N y → ¬ Rel.Late R′ N y
+    lt→ : Rel.Late R N y → Rel.Late R′ N y
     put→ : ∀ {l} → Rel.Put R N y l → Rel.Put R′ N y l
 open Same public

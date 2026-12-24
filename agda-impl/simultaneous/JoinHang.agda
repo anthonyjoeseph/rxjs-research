@@ -728,7 +728,7 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             off? : ∀ N q k → Dec (Off N q k)
             left-cut : ∀ {N N′ q a k r l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → (xo′ : oM N′ q (out a)) → LM a (q ⊕ [ ix 1 ]) N′ k (pin r) → (q ⊕ [ ix 1 ]) ≺ k
                      → Runs N′ q → ¬ Off N′ q r → T (inside r k) → Off N′ q k → Put′ N′ k l → CQ N l
-                     → Σ (oM N q (out a)) λ xo → LM a (q ⊕ [ ix 1 ]) N k (pin r) × Put′ N k l × Runs N q × ¬ Off N q r
+                     → Σ (oM N q (out a)) λ xo → LM a (q ⊕ [ ix 1 ]) N k (pin r) × Put′ N k l × Runs N q × ¬ Off N q r × (Late′ N′ k → Late′ N k)
 
       open HangsBy RC public
 

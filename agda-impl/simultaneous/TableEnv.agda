@@ -352,11 +352,11 @@ module _ {Γ Δ A n} {o : Obs Timeline Γ A} {ρ : ℕ → All Tb.Listed Γ} {u�
          {uρ* : ∀ N → UncutEnv (ρ* N)} {Ψ : Maps Γ} {Sp} {D : DenOf ρ} {D* : DenOf ρ*} {p p* P Q} where
   same-out : (e : Tab n o ρ p ≡ P) (e* : Tab* n ρι o ρ* p* ≡ Q) → ∀ {R : Rel Sp P Q p p*} {r : Rest Ψ ρ R} {b b* N y}
            → Same (Out.rel (out-at {uρ = uρ} {uρ* = uρ*} {D = D} {D*} e e* R r b b*)) R N y
-  same-out refl refl = same refl (λ nl → nl) (λ pl → pl)
+  same-out refl refl = same refl (λ nl → nl) (λ l → l) (λ pl → pl)
 
   out-same : (e : Tab n o ρ p ≡ P) (e* : Tab* n ρι o ρ* p* ≡ Q) → ∀ {R : Rel Sp P Q p p*} {r : Rest Ψ ρ R} {b b* N y}
            → Same R (Out.rel (out-at {uρ = uρ} {uρ* = uρ*} {D = D} {D*} e e* R r b b*)) N y
-  out-same refl refl = same refl (λ nl → nl) (λ pl → pl)
+  out-same refl refl = same refl (λ nl → nl) (λ l → l) (λ pl → pl)
 
 -- AN ELABORATED READER'S BOUNDARIES are its hot's and its scanned rows',
 -- whatever else is in scope.
