@@ -280,7 +280,7 @@ module EvTab {A B : Set} (f : A → B) (g : IE A → IE B)
       { img = λ {N} {N′} le x x′ un nl cl* → let (_ , x₀′ , u₀) = back-row N′ x′ un in
           Steady.img R.steady le (proj₁ (proj₂ (tr-map→ f (P N) x))) x₀′ u₀ nl cl*
       ; put = λ {N} {N′} le x x′ pl cl* → Steady.put R.steady le (proj₁ (proj₂ (tr-map→ f (P N) x))) (proj₁ (proj₂ (tr-map→ f (P N′) x′))) pl cl*
-      ; pin-pull = λ {N} {N′} le x′ pl y cl* hc* → let (x , pl₀) = Steady.pin-pull R.steady le (tr-pin← f (P N′) x′) pl (tr-pin← g (Q N′) y) cl* hc* in tr-map← f (P N) x , pl₀ } }
+      ; pin-pull = λ {N} {N′} le x′ pl y cl cl* hc* → let (x , pl₀) = Steady.pin-pull R.steady le (tr-pin← f (P N′) x′) pl (tr-pin← g (Q N′) y) cl cl* hc* in tr-map← f (P N) x , pl₀ } }
 
 ev-tab : ∀ {A B : Set} (f : A → B) (g : IE A → IE B)
        → (∀ {e e′} → M e e′ → M (ev f e) (ev g e′))

@@ -56,45 +56,6 @@ open import simultaneous.MergeOrd using (module MergeOrd)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.MergeCorr using (dec; skip-out)
 
--- A ROW PAST THE CUT STAYS CUT ALIKE ONE LABEL DOWN, its instant
--- unchanged.
-lvl-dn : ∀ {q q* y y*} → Lvl q q* y y* → q ≺ y → ∀ l → Lvl q q* (y ⊕ [ l ]) y*
-lvl-dn {q} {q*} {y} {y*} (to , fr , ie , nq , nq* , ov) qy l =
-  (λ _ → to qy)
-  , (λ h → ≺-trans {q} {y} {y ⊕ [ l ]} (fr h) (≺-ext y []))
-  , subst (λ z → (z ≡ instantOf q) ⇔ (instantOf y* ≡ instantOf q*)) (sym (inst-⊕ y [ l ])) ie
-  , nsub , nq* , (λ u → ⊥-elim (≺-irrefl {q} (≺-≼-≺ {q} {y} {q} qy (⊑-≼ (ov u)))))
-  where
-    nsub : ¬ (q ⊑ (y ⊕ [ l ]))
-    nsub u with ⊑-snoc y u
-    ... | inj₁ v  = nq v
-    ... | inj₂ eq = ≺-irrefl {q} (≺-≼-≺ {q} {y} {q} qy (⊑-≼ (subst (y ⊑_) (sym eq) (⊑-snoc⁺ y))))
-
-lvl-dn* : ∀ {q q* y y*} → Lvl q q* y y* → q ≺ y → ∀ ys → Lvl q q* (y ⊕ˡ ys) y*
-lvl-dn* c qy []                   = c
-lvl-dn* {q = q} {y = y} c qy (l ∷ ls) = lvl-dn* (lvl-dn c qy l) (≺-trans {q} {y} {y ⊕ [ l ]} qy (≺-ext y [])) ls
-
-lvl-sub* : ∀ {q q* y y*} → Lvl q q* y y* → q* ≺ y* → ∀ ys* → Lvl q q* y (y* ⊕ˡ ys*)
-lvl-sub* c h []                         = c
-lvl-sub* {q* = q*} {y* = y*} c h (l ∷ ls) =
-  lvl-sub* (lvl-sub c (λ u → ≺-irrefl {q*} (≺-≼-≺ {q*} {y*} {q*} h (⊑-≼ u))) l) (≺-trans {q*} {y*} {y* ⊕ [ l ]} h (≺-ext y* [])) ls
-
--- A placement past the cut stays placed alike down its own path.
-pl-sub* : ∀ {q q* y l} → Placed q q* y l → q* ≺ l → ∀ ys → Placed q q* y (l ⊕ˡ ys)
-pl-sub* c h []                       = c
-pl-sub* {q* = q*} {l = l} c h (x ∷ xs) =
-  pl-sub* (pl-sub c (λ u → ≺-irrefl {q*} (≺-≼-≺ {q*} {l} {q*} h (⊑-≼ u))) x) (≺-trans {q*} {l} {l ⊕ [ x ]} h (≺-ext l [])) xs
-
--- At or before a position and not over it: apart from it, below both.
-pa-ext : ∀ {x y} xs ys → x ≼ y → ¬ x ⊑ y → ¬ (x ⊕ˡ xs) ⊑ (y ⊕ˡ ys)
-pa-ext {x} {y} xs ys h na with ≼-split {x} {y} h
-... | inj₁ lt   = apart-ext xs ys na (lt-up lt)
-... | inj₂ refl = ⊥-elim (na (⊑-refl x))
-
--- Both sides down.
-down : ∀ {q q* y y*} → Lvl q q* y y* → q ≺ y → q* ≺ y* → ∀ ys ys* → Lvl q q* (y ⊕ˡ ys) (y* ⊕ˡ ys*)
-down c h h* ys ys* = lvl-sub* (lvl-dn* c h ys) h* ys*
-
 module JoinRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where

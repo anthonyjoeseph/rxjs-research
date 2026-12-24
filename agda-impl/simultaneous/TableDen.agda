@@ -1,5 +1,8 @@
 {-# OPTIONS --guardedness #-}
 
+-- A LISTED STREAM AND ITS DENOTATION: each cut's hots listed exactly off
+-- a lawful environment, the subscriptions it admits, and the alignment of
+-- two subscriptions over one scope.
 module simultaneous.TableDen where
 
 open import Data.Bool using (Bool; true; false)
@@ -18,11 +21,11 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; root; _≟ᵖ_; _⊕_; ix; sub)
+open import denotation.Position using (Pos; root; _≟ᵖ_; _⊕_; _∙_; ix; sub)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; _≼_; DenEnv; enter)
 import denotation.EmissionSet as ES
-open import denotation.Laws.Worlds using (_⊑_; ⊑-inside; Ok; InvAt; GoodEnv; Hots; Lawful; ok-step; W; W⁼; step; timer; join; here;
+open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc; ⊑-snoc⁺; ⊑-inside; Ok; InvAt; GoodEnv; Hots; Lawful; ok-step; W; W⁼; step; timer; join; here;
   inW; real-snoc; plain-ix; shrink; ok-in; _∪ʰ_)
 open import denotation.Laws.Cut using (inv-capprox; inv-sub)
 open import denotation.Laws using (good-cons)
@@ -93,6 +96,36 @@ mutual
   transfer⁼ : ∀ {H H′ : Pos → Set} {f x w} → (∀ {h} → H h → H′ h ⊎ W H′ f h) → W⁼ H′ f x → W⁼ H x w → W⁼ H′ f w
   transfer⁼ t fx here    = fx
   transfer⁼ t fx (inW w) = inW (transfer t fx w)
+
+-- A timer's first position is led by itself alone.
+fire-lead : ∀ {p i} → p ⊑ (i ∙ []) → p ≡ (i ∙ [])
+fire-lead {i ∙ []}      (_ , refl) = refl
+fire-lead {i ∙ (_ ∷ _)} (_ , ())
+
+-- A POSITION LEADING ONE OF A WORLD: past the world's subscription, in
+-- the world, or leading a hot row the world joined.
+mutual
+  under-w : ∀ {H : Pos → Set} {f p k} → W⁼ H f k → p ⊑ k → f ⊑ k ⊎ W⁼ H f p ⊎ (Σ Pos λ h → Σ Pos λ e → H h × p ⊑ h × (h ⊕ [ sub e ]) ⊑ k)
+  under-w {f = f} here _ = inj₁ (⊑-refl f)
+  under-w (inW w) u      = under-w′ w u
+
+  under-w′ : ∀ {H : Pos → Set} {f p k} → W H f k → p ⊑ k → f ⊑ k ⊎ W⁼ H f p ⊎ (Σ Pos λ h → Σ Pos λ e → H h × p ⊑ h × (h ⊕ [ sub e ]) ⊑ k)
+  under-w′ (step {x = x} {l} w pl) u with ⊑-snoc x u
+  ... | inj₂ refl = inj₂ (inj₁ (inW (step w pl)))
+  ... | inj₁ v with under-w w v
+  ...   | inj₁ fx                           = inj₁ (⊑-trans fx (⊑-snoc⁺ x))
+  ...   | inj₂ (inj₁ wp)                    = inj₂ (inj₁ wp)
+  ...   | inj₂ (inj₂ (h , e , hh , ph , q)) = inj₂ (inj₂ (h , e , hh , ph , ⊑-trans q (⊑-snoc⁺ x)))
+  under-w′ (timer t w lt pl) u with fire-lead u
+  ... | refl = inj₂ (inj₁ (inW (timer t w lt pl)))
+  under-w′ (join {h = h} {e} hw w eh) u with ⊑-snoc h u
+  ... | inj₂ refl = inj₂ (inj₁ (inW (join hw w eh)))
+  ... | inj₁ v with hw
+  ...   | inj₁ hh = inj₂ (inj₂ (h , e , hh , v , ⊑-refl _))
+  ...   | inj₂ w′ with under-w′ w′ v
+  ...     | inj₁ fx                              = inj₁ (⊑-trans fx (⊑-snoc⁺ h))
+  ...     | inj₂ (inj₁ wp)                       = inj₂ (inj₁ wp)
+  ...     | inj₂ (inj₂ (h′ , e′ , hh , ph , q)) = inj₂ (inj₂ (h′ , e′ , hh , ph , ⊑-trans q (⊑-snoc⁺ h)))
 
 -- Fewer hot rows, still admissible.
 ok-mono : ∀ {H H′ : Pos → Set} {p} → (∀ {h} → H h → H′ h) → Ok H′ p → Ok H p

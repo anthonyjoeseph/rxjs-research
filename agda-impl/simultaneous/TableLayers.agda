@@ -619,7 +619,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       ; steady = record
         { img = λ {N} {N′} {k} le x x′ un nl cl* → Steady.img (Rel.steady R) le x x′ un nl (cz-clear {N} {φ′ N′ k} cl*)
         ; put = λ {N} {N′} {k} {e} {e′} {l} le x x′ pl cl* → Steady.put (Rel.steady R) le x x′ pl (cz-clear {N} {l} cl*)
-        ; pin-pull = λ {N} {N′} {k} {r} {l} {r*} le x pl y cl* hc* → Steady.pin-pull (Rel.steady R) le x pl (cz-pin-row N′ x pl y) (cz-clear {N} {r*} cl*) (cz-held-clear {N} {r*} {l} hc*) } }
+        ; pin-pull = λ {N} {N′} {k} {r} {l} {r*} le x pl y cl cl* hc* → Steady.pin-pull (Rel.steady R) le x pl (cz-pin-row N′ x pl y) cl (cz-clear {N} {r*} cl*) (cz-held-clear {N} {r*} {l} hc*) } }
 
   opaque
     unfolding core-rel

@@ -57,9 +57,9 @@ open import simultaneous.Horizon using (Tag; held; not-T; T-not; module Cuts; mo
 open import simultaneous.HorizonJoin using (module JoinBd)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import denotation.Up using (up; up-⊕)
-open import simultaneous.TablePos using (Ren; HotMap; hotMap; π; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; _⊕ˡ_; ⊑-⊕ˡ; Linked; Lvl; cut; Alike; shownᵇ; cut-put; Order; Ahead; Twin; Placed; alike; alike-l; alike-r*; lane-snoc; inst-ˡ; ord-ext; twin-ext; lt-up; ord-back; ⊕-ˡ; ψ; ⊑-cmp; apart-ext)
+open import simultaneous.TablePos using (Ren; HotMap; hotMap; late; π; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; _⊕ˡ_; ⊑-⊕ˡ; Linked; Lvl; cut; Alike; shownᵇ; cut-put; Order; Ahead; Twin; Placed; alike; alike-l; alike-r*; lane-snoc; inst-ˡ; ord-ext; twin-ext; lt-up; ord-back; ⊕-ˡ; ψ; ⊑-cmp; apart-ext)
 open import simultaneous.TableDen using (Aligned; AlignedAt; Maps; HotD; hbd; hev; den; Admits; HotsAll; den-ex; den-cons; dbd; tab-func; tab-flat; tab-at; admits-ix; admits-step; row-free)
-open import simultaneous.TableFair using (lv-of; LinkedOn; BdFair; Fair; Parts)
+open import simultaneous.TableFair using (lv-of; LinkedOn; BdFair; Fair; Free; Good; Live; Parts; Seated)
 open import simultaneous.TableEnv using (relMap; Rest; Out; out; SameBd; same-bd; HotR; EnvR; maps; lw; lw*; unended; EnvCut; PutPast; rel-twin; rel-pre; RestAt; flat-ap)
 open import simultaneous.TreeBounded using (listHot; tree-bounded; admits-body; listHot-u)
 open import simultaneous.HorizonTree using (bd; bdP; _∷ᵇ_; BdEnv)
@@ -799,20 +799,28 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
                   → ∀ N ⦃ _ : OkAt Sp N ⦄ {k e l k′ e′} → TR (P N) k e → Putᵣ N k l → TR (P N) k′ e′ → Unpinned e′ → ¬ Lateᵣ N k′ → k ≺ k′
                   → ¬ l ⊑ φᵣ N k′ ⊎ l ≡ φᵣ N k′
     rd-twin       : ∀ {Sp} → Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ Sp q q* → (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*)
-                  → ∀ N ⦃ _ : OkAt Sp N ⦄ {b u u*} → Fair (Ψ′ Rs) ρ′ N q q* b u u* → ∀ {k e} → TR (P N) k e → Unpinned e → ¬ Lateᵣ N k → Order b u u* k (φᵣ N k)
+                  → ∀ N ⦃ _ : OkAt Sp N ⦄ {b u u*} → Fair (Ψ′ Rs) ρ′ N q q* b u u* → ∀ {k e} → Free (Ψ′ Rs) ρ′ N b u k → TR (P N) k e → Unpinned e → ¬ Lateᵣ N k
+                  → Order b u u* k (φᵣ N k)
     rd-put-ahead  : ∀ {Sp} → Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ Sp q q* → (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*)
-                  → ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair (Ψ′ Rs) ρ′ N q q* true u u* → ∀ {k e l} → TR (P N) k e → Putᵣ N k l → Ahead k l u u*
+                  → ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair (Ψ′ Rs) ρ′ N q q* true u u* → ∀ {k e l} → Free (Ψ′ Rs) ρ′ N true u k → TR (P N) k e → Putᵣ N k l → Ahead k l u u*
     rd-pin-fair   : ∀ {Sp} → Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ Sp q q* → (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*)
                   → ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair (Ψ′ Rs) ρ′ N q q* true u u* → ∀ {k r l p′} → TR (P N) k (pin r) → Putᵣ N k l → TR (Q N) l (pin p′)
                   → u* ≺ p′ → u ≺ r
     rd-fair-below : ∀ {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) → (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*)
-                  → ∀ N ⦃ _ : OkAt Sp N ⦄ {y e l ls l* ls*} → TR (P N) y e → T (shownᵇ e) → ¬ Lateᵣ N y
+                  → ∀ N ⦃ _ : OkAt Sp N ⦄ {y e} → TR (P N) y e → Unpinned e → ¬ Lateᵣ N y → ∀ l ls l* ls*
                   → Parts (Ψ′ Rs) ρ′ (rel′ ad ad* al lk) N (y ⊕ˡ (l ∷ ls)) (φᵣ N y ⊕ˡ (l* ∷ ls*)) (λ k → ¬ k ≡ y)
     rd-fair-apart : ∀ {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) → (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*)
-                  → ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → Fair (Ψ′ Rs) ρ′ N q q* true w w* → Parts (Ψ′ Rs) ρ′ (rel′ ad ad* al lk) N w w* (λ _ → ⊤)
-    rd-fair-mark  : ∀ {Sp} → Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ Sp q q* → (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*)
-                  → ∀ N ⦃ _ : OkAt Sp N ⦄ {y e u u* w w*} → TR (P N) y e → T (shownᵇ e) → ¬ Lateᵣ N y → y ⊑ u → φᵣ N y ⊑ u*
-                  → Linked u u* → Twin u u* w w* → Fair (Ψ′ Rs) ρ′ N w w* true u u*
+                  → ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → Good (Ψ′ Rs) ρ′ N q q* w w* → Parts (Ψ′ Rs) ρ′ (rel′ ad ad* al lk) N w w* (λ _ → ⊤)
+    rd-own-seat   : ∀ {Sp} → Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ Sp q q* → (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*)
+                  → ∀ N ⦃ _ : OkAt Sp N ⦄ {y e} → TR (P N) y e → Unpinned e → ¬ Lateᵣ N y → ∀ l ls l* ls*
+                  → Seated (Ψ′ Rs) ρ′ N (y ⊕ˡ (l ∷ ls)) (φᵣ N y ⊕ˡ (l* ∷ ls*))
+    rd-lanes      : ∀ {Sp} → Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ Sp q q* → (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*)
+                  → ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P N) k e → Unpinned e → ¬ Lateᵣ N k → ∀ {X} (i : X ∈ A ∷ Γ) {h e′ x ys} → Rows (lookup (ρ′ N) i) h e′
+                  → k ≡ h ⊕ˡ (sub x ∷ ys) → Live (Ψ′ Rs) ρ′ N i h × ψ (Ψ′ Rs i N) h ⊑ φᵣ N k
+    rd-put-lanes  : ∀ {Sp} → Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ Sp q q* → (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*)
+                  → ∀ N ⦃ _ : OkAt Sp N ⦄ {k e m} → TR (P N) k e → Putᵣ N k m → ∀ {X} (i : X ∈ A ∷ Γ) {h e′ x ys} → Rows (lookup (ρ′ N) i) h e′
+                  → k ≡ h ⊕ˡ (sub x ∷ ys)
+                  → (Live (Ψ′ Rs) ρ′ N i h × ψ (Ψ′ Rs i N) h ⊑ m) ⊎ (late (Ψ′ Rs i N) h × Σ Pos λ l₀ → π (Ψ′ Rs i N) h l₀ × l₀ ⊑ m)
 
   -- A put past a value row before it: its source row's put past the
   -- value's hot row's image, both carried under the readers.
@@ -909,7 +917,7 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
     ; seen = rd-seen ad ad* al lk ; bcorr-env = λ N → rd-bcorr-env N ⦃ src-ok lk N ⦄
     ; apart = rd-img-apart ad ad* al lk ; put-apart = rd-put-img ad ad* al lk ; put-past = rd-put-past ad ad* al lk ; twin = rd-twin ad ad* al lk
     ; put-ahead = rd-put-ahead ad ad* al lk ; pin-fair = rd-pin-fair ad ad* al lk ; fair-below = rd-fair-below ad ad* al lk ; fair-apart = rd-fair-apart ad ad* al lk
-    ; fair-mark = rd-fair-mark ad ad* al lk }
+    ; own-seat = rd-own-seat ad ad* al lk ; lanes = rd-lanes ad ad* al lk ; put-lanes = rd-put-lanes ad ad* al lk }
 
 -- THE CONNECT'S HOT: each reader's record, wherever it is subscribed.
 opaque

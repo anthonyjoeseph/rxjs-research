@@ -31,7 +31,8 @@ open import denotation.Position using (Pos; ix; sub; last; inside; _⊕_)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (Unpinned; pin; _≼_; _≺_; Ev; out; skip; end; module Joining)
 open import simultaneous.LaneEndSched using (laneX; readerR)
-open import simultaneous.MergeEach using (out-agree; end-agree)
+open import simultaneous.MergeEach using (out-agree)
+open import simultaneous.TableFlat using (end-agree)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-≼; ⊑-snoc⁺; inside-⊑)
 open import denotation.Laws.Modulus using (≼-trans; ≼-≺-≺; ≼-refl; AgreeTo; upto)
 open import simultaneous.Horizon using (module Cuts)
@@ -442,7 +443,7 @@ module JoinGenHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
         -- A PIN OF THE JOINER PLACED ON AN ELABORATED PIN whose connect the
         -- shallower cut settles is the shallower cut's, placed there: its
         -- lane's, by the lane's record.
-        gn-pin-pull : PinPull Sp (λ N → TR (Pd op N)) (λ N → TR (Q′ N)) Put′ (jbd* op)
+        gn-pin-pull : PinPull Sp (λ N → TR (Pd op N)) (λ N → TR (Q′ N)) Put′ (jbd op) (jbd* op)
 
       stable : Stable Sp (λ N → TR (Pd op N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ (jbd op) (jbd* op)
       stable = record

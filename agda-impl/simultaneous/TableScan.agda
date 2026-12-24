@@ -557,8 +557,8 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
       { img = λ {N} {N′} le x x′ un nl cl* → let (_ , x₀′ , u₀) = At.back-row N′ x′ un in
           Steady.img R.steady le (proj₂ (row-of f z (tr-scan→ f z (P N) x))) x₀′ u₀ nl cl*
       ; put = λ {N} {N′} le x x′ pl cl* → Steady.put R.steady le (proj₂ (row-of f z (tr-scan→ f z (P N) x))) (proj₂ (row-of f z (tr-scan→ f z (P N′) x′))) pl cl*
-      ; pin-pull = λ {N} {N′} le x′ pl y cl* hc* →
-          let (x , pl₀) = Steady.pin-pull R.steady le (sc-pin (tr-scan→ f z (P N′) x′)) pl (sc-pin (tr-scan→ (scanIE f) z* (Q N′) (tr-pin← proj₂ (S* N′) y))) cl* hc*
+      ; pin-pull = λ {N} {N′} le x′ pl y cl cl* hc* →
+          let (x , pl₀) = Steady.pin-pull R.steady le (sc-pin (tr-scan→ f z (P N′) x′)) pl (sc-pin (tr-scan→ (scanIE f) z* (Q N′) (tr-pin← proj₂ (S* N′) y))) cl cl* hc*
           in tr-scan← f z (P N) (spin x) , pl₀ } }
     where
       sc-pin : ∀ {X C : Set} {g : C → X → C} {c : C} {t : EmissionSet X} {l r} → ScanT g c t l (pin r) → t l (pin r)

@@ -331,7 +331,7 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
   -- A row kept at two cuts is imaged alike before the elaborated take's
   -- kept hangs, and placed alike before them.
   postulate
-    take-steady : Steady Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ K₀.Put′ K₀.Late′ TB*.Bd′
+    take-steady : Steady Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ K₀.Put′ K₀.Late′ TB.Bd′ TB*.Bd′
 
   take-across : Across Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ K₀.Put′ K₀.Late′ TB.Bd′ TB*.Bd′
   take-across = record

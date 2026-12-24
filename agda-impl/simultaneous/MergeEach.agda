@@ -87,17 +87,6 @@ out-agree m m′ {y} to from with TabRows.outAt m y in eq | TabRows.outAt m′ y
   where tf : true ≡ false → ⊥
         tf ()
 
--- Two tables alike at a row end there alike.
-end-agree : ∀ {X : Set} (m m′ : Maybe (Tb.Listed X)) {y} → (TR m y end → TR m′ y end) → (TR m′ y end → TR m y end)
-          → TabRows.endAt m y ≡ TabRows.endAt m′ y
-end-agree m m′ to from = bool-ext (λ h → TabRows.endAt-I m′ (to (TabRows.endAt-E m h))) (λ h → TabRows.endAt-I m (from (TabRows.endAt-E m′ h)))
-  where
-    bool-ext : ∀ {b b′ : Bool} → (b ≡ true → b′ ≡ true) → (b′ ≡ true → b ≡ true) → b ≡ b′
-    bool-ext {false} {false} _ _ = refl
-    bool-ext {false} {true}  _ g = g refl
-    bool-ext {true}  {false} t _ = sym (t refl)
-    bool-ext {true}  {true}  _ _ = refl
-
 -- A rejoined row: a row past the subscription one `sub` down, a pin as a
 -- skip.
 rejoin-skip : ∀ {X : Set} q (L : Tb.Listed X) {k e} → (k , e) ∈ rows L → q ≺ k → (∀ {a} → ¬ e ≡ out a) → ¬ e ≡ end

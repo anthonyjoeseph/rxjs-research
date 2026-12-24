@@ -41,7 +41,7 @@ open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (Shown; One; Live)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr)
-open import simultaneous.TableKit using (TR; ends; m-ss) renaming (M to Matches)
+open import simultaneous.TableKit using (TR; ends; m-ss; m-end) renaming (M to Matches)
 open import simultaneous.TablePos using (Ren; Tab; _⊕ˡ_; ⊑-⊕ˡ; inst-ˡ; ord-ext)
 open import simultaneous.TableDen using (HotsLive; Admits; tab-at; den)
 open import simultaneous.TableFair using (Fair)
@@ -78,10 +78,6 @@ inst-sand : ∀ c z m E → c ≺ z → m ≼ E → instantOf E ≡ instantOf c 
 inst-sand c z m E cz mE Ec zm with instantOf c ≟ⁱ instantOf z
 ... | yes eq = eq
 ... | no ne = ⊥-elim (mE (instant-≺ E m (subst₂ _≺ⁱ_ (sym Ec) zm (≺-instant c z cz ne))))
-
--- A matched end, an end; a row matched by a pin, a skip.
-m-end : ∀ {X : Set} {e : Ev X} {e′} → Matches e e′ → e ≡ end → e′ ≡ end
-m-end m refl = proj₁ m tt
 
 pin-m : ∀ {X : Set} {e : Ev X} {p′} → Unpinned e → Matches e (pin p′) → e ≡ skip
 pin-m {e = out _} _ (c , _) with c tt

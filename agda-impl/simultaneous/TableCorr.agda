@@ -180,12 +180,13 @@ record Across {A : Set} (Sp : ℕ → Set) (P : ℕ → EmissionSet A) (Q : ℕ 
 -- A PIN SETTLES WITH ITS CONNECT: a deeper cut's pin whose elaborated pin's
 -- connect lies before a shallower cut's elaborated hangs, and the pin
 -- before those the connect holds, is a pin of the shallower cut, placed
--- there too.  No other hang bears on it: a connect past its body's end
--- keeps a pin whatever its source hangs on since.
-PinPull : ∀ {A : Set} (Sp : ℕ → Set) (P : ℕ → EmissionSet A) (Q : ℕ → EmissionSet (IE A)) (Put : ℕ → Pos → Pos → Set) (Bd* : ℕ → Pos → Tag → Set) → Set
-PinPull Sp P Q Put Bd* =
+-- there too, where the pin's own connect lies before its plain hangs.
+-- That last is no corollary: a pin whose connect the shallower cut leaves
+-- open sits on an elaborated pin settled there.
+PinPull : ∀ {A : Set} (Sp : ℕ → Set) (P : ℕ → EmissionSet A) (Q : ℕ → EmissionSet (IE A)) (Put : ℕ → Pos → Pos → Set) (Bd Bd* : ℕ → Pos → Tag → Set) → Set
+PinPull Sp P Q Put Bd Bd* =
   ∀ {N N′ k r l r*} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → P N′ k (pin r) → Put N′ k l → Q N′ l (pin r*)
-  → Cuts.Clear Q Bd* N r* → Cuts.HeldClear Q Bd* N r* l → P N k (pin r) × Put N k l
+  → Cuts.Clear P Bd N r → Cuts.Clear Q Bd* N r* → Cuts.HeldClear Q Bd* N r* l → P N k (pin r) × Put N k l
 
 -- A ROW IS CUT-INDEPENDENT BEFORE THE ELABORATED HANGS: a deeper cut's own
 -- row whose image lies before a shallower cut's elaborated hangs is a row
@@ -202,7 +203,7 @@ record Stable {A : Set} (Sp : ℕ → Set) (P : ℕ → EmissionSet A) (Q : ℕ 
              → Cuts.Clear Q Bd* N (φ N′ k) → P N k e × ¬ Late N k × φ N k ≡ φ N′ k
     put-pull : ∀ {N N′ k e l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → P N′ k e → Put N′ k l → Cuts.Clear Q Bd* N l → Σ (Ev A) (P N k) × Put N k l
 
-    pin-pull : PinPull Sp P Q Put Bd*
+    pin-pull : PinPull Sp P Q Put Bd Bd*
 
 -- Stable at some cuts, stable at fewer.
 stable-sub : ∀ {A : Set} {Sp Sp′ : ℕ → Set} {P : ℕ → EmissionSet A} {Q : ℕ → EmissionSet (IE A)} {φ Put Late Bd Bd*}
@@ -218,16 +219,16 @@ stable-sub f S = record
 -- (`img`); placed alike where its placement lies before them (`put`).
 -- With `Across` and the cuts' boundaries it gives `Stable` (`rel-pull`).
 record Steady {A : Set} (Sp : ℕ → Set) (P : ℕ → EmissionSet A) (Q : ℕ → EmissionSet (IE A)) (φ : ℕ → Pos → Pos)
-  (Put : ℕ → Pos → Pos → Set) (Late : ℕ → Pos → Set) (Bd* : ℕ → Pos → Tag → Set) : Set where
+  (Put : ℕ → Pos → Pos → Set) (Late : ℕ → Pos → Set) (Bd Bd* : ℕ → Pos → Tag → Set) : Set where
   field
     img : ∀ {N N′ k e e′} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → P N k e → P N′ k e′ → Unpinned e′ → ¬ Late N′ k
         → Cuts.Clear Q Bd* N (φ N′ k) → ¬ Late N k × φ N k ≡ φ N′ k
     put : ∀ {N N′ k e e′ l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → P N k e → P N′ k e′ → Put N′ k l → Cuts.Clear Q Bd* N l → Put N k l
-    pin-pull : PinPull Sp P Q Put Bd*
+    pin-pull : PinPull Sp P Q Put Bd Bd*
 
 steady-of : ∀ {A Sp} {P : ℕ → EmissionSet A} {Q : ℕ → EmissionSet (IE A)} {φ : ℕ → Pos → Pos}
             {Put : ℕ → Pos → Pos → Set} {Late : ℕ → Pos → Set} {Bd Bd* : ℕ → Pos → Tag → Set}
-          → Stable Sp P Q φ Put Late Bd Bd* → Steady Sp P Q φ Put Late Bd*
+          → Stable Sp P Q φ Put Late Bd Bd* → Steady Sp P Q φ Put Late Bd Bd*
 steady-of S = record
   { img = λ le _ x′ un nl cl* → proj₂ (Stable.pull S le x′ un nl cl*)
   ; put = λ le _ x′ pl cl* → proj₂ (Stable.put-pull S le x′ pl cl*)
@@ -284,7 +285,7 @@ record Rel {A : Set} (Sp : ℕ → Set) (P : ℕ → Maybe (Tb.Listed A)) (Q : �
     bounded*    : Cuts.Bounded (λ N → TR (Q N)) Bd*
     bcorr       : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P N)) (Late N)) (φ N) (OwnPut (TR (P N)) (Put N)) (Bd N) (Bd* N)
     across      : Across Sp (λ N → TR (P N)) (λ N → TR (Q N)) φ Put Late Bd Bd*
-    steady      : Steady Sp (λ N → TR (P N)) (λ N → TR (Q N)) φ Put Late Bd*
+    steady      : Steady Sp (λ N → TR (P N)) (λ N → TR (Q N)) φ Put Late Bd Bd*
     func        : ∀ {N y e e′} → TR (P N) y e → TR (P N) y e′ → e ≡ e′
     func*       : ∀ {N y e e′} → TR (Q N) y e → TR (Q N) y e′ → e ≡ e′
     flat        : ∀ {N y e l ys e′} → TR (P N) y e → TR (P N) (y ⊕ (l ∷ ys)) e′ → ⊥

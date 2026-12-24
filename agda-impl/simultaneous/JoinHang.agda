@@ -75,20 +75,6 @@ cons-of : ∀ (as : List Label) b bs → Σ Label λ h → Σ (List Label) λ t 
 cons-of []       b bs = b , bs , refl
 cons-of (a ∷ as) b bs = a , as ++ (b ∷ bs) , refl
 
--- Apart from a position, a row and its descendants order alike against
--- it.
-past-ext : ∀ {o b} l ls → ¬ o ⊑ b → (o ≺ b → (o ⊕ˡ (l ∷ ls)) ≺ b) × ((o ⊕ˡ (l ∷ ls)) ≺ b → o ≺ b)
-past-ext {o} {b} l []         nb = (λ lt → past-child l lt nb) , λ lt → ≺-trans {o} {o ⊕ [ l ]} {b} (≺-ext o []) lt
-past-ext {o} {b} l (l′ ∷ ls) nb =
-  let (fw , bw) = past-ext {o ⊕ [ l ]} {b} l′ ls (λ h → nb (⊑-trans (⊑-snoc⁺ o) h))
-  in (λ lt → fw (past-child l lt nb)) , (λ lt → ≺-trans {o} {o ⊕ [ l ]} {b} (≺-ext o []) (bw lt))
-
--- Apart from a position, a row and any descendant order alike against
--- it.
-ext⇔ : ∀ {o b} ls → ¬ o ⊑ b → (o ≺ b → (o ⊕ˡ ls) ≺ b) × ((o ⊕ˡ ls) ≺ b → o ≺ b)
-ext⇔ []       _  = (λ lt → lt) , (λ lt → lt)
-ext⇔ {o} {b} (l ∷ ls) nb = past-ext {o} {b} l ls nb
-
 -- A guard is not over its body.
 sib-apart : ∀ x → ¬ (x ⊕ [ ix 0 ]) ⊑ (x ⊕ [ ix 1 ])
 sib-apart x le with ⊑-snoc x le

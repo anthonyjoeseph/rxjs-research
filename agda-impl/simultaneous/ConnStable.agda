@@ -37,7 +37,7 @@ open import simultaneous.TableCorr using (Rel; OkAt; Stable; module Steady; rel-
 open import simultaneous.Horizon using (held; T-not; not-T; sub-between; module Cuts)
 open import simultaneous.SibPos using (sib-in; sib-out)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.MergeEach using (end-agree)
+open import simultaneous.TableFlat using (end-agree)
 open import simultaneous.AnnRows using (module Ann)
 open import simultaneous.CutAlike using (lvl-btw; pl-btw)
 open import simultaneous.TablePos using (Ren; π; Lvl; Placed; shownᵇ; cut; cut-put; other; Ahead; _⊕ˡ_; ⊑-⊕ˡ)
