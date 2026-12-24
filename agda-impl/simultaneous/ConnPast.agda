@@ -58,9 +58,9 @@ open TabRows using (endAt)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (elab; annotate)
 
-module ConnPas {Γ A B} (C : ConnCx Γ A B) where
+module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
 
-  open ConnCx C
+  open ConnCx cx
 
   open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
   open Conn n s b ρ uρ ρι ρ* uρ* env p p* a a* using (module ConnTab)

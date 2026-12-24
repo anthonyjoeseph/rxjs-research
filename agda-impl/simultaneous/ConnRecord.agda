@@ -38,16 +38,16 @@ open import simultaneous.ConnPast using (module ConnPas)
 open import simultaneous.ConnStable using (module ConnStab)
 open import simultaneous.ConnCorr using (module ConnCor)
 
-module ConnRec {Γ A B} (C : ConnCx Γ A B) where
+module ConnRec {Γ A B} (cx : ConnCx Γ A B) where
 
-  open ConnCx C
+  open ConnCx cx
 
   open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
   open Conn n s b ρ uρ ρι ρ* uρ* env p p* a a* using (P; Q; isBody; module ConnTab)
   open ConnTab Rs Ob al lk
-  open ConnStab C using (stable)
-  open ConnPas C using (ct-body-src; ct-body-src-put; ct-body-src-put←; ct-body-pins)
-  open ConnCor C using (ct-corr)
+  open ConnStab cx using (stable)
+  open ConnPas cx using (ct-body-src; ct-body-src-put; ct-body-src-put←; ct-body-pins)
+  open ConnCor cx using (ct-corr)
 
   ct-body-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → CP.IB.BCorrX N (CP.SrcCut N)
   ct-body-bcorr N = Inter.weakenX _ _ _ _ _ (λ {z} {z*} → body-cut {N} {z} {z*}) (ct-body-pins N)

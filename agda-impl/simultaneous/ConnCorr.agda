@@ -88,16 +88,16 @@ first? ((c , e) ∷ xs) i with first? xs i | unpinned? e | instantOf c ≟ⁱ i
 ...   | inj₁ kc = inj₁ (k₀ , e₀ , there m₀ , un₀ , eq₀ , λ { (here refl) _ _ → kc ; (there m) → le m })
 ...   | inj₂ ck = inj₁ (c , e , here refl , un , eq , λ { (here refl) _ _ → ≼-refl {c} ; {k} (there m) u q → ≺→≼ {c} {k} (≺-≼-≺ {c} {k₀} {k} ck (le m u q)) })
 
-module ConnCor {Γ A B} (C : ConnCx Γ A B) where
+module ConnCor {Γ A B} (cx : ConnCx Γ A B) where
 
-  open ConnCx C
+  open ConnCx cx
 
   open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
   open Conn n s b ρ uρ ρι ρ* uρ* env p p* a a* using (P; Q; Bp; module ConnTab)
   open ConnTab Rs Ob al lk
   open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (A0; A0*; ct-sib-fair)
-  open ConnPas C using (RB; RR; zs*; Fair₁; row₁; put₁; from-body; pin-past)
-  open ConnStab C using (r*; body-lvl; alive-put; nin-put; sib-free; img-⊑; burst→; pσ-row; kept-row; echo-un; echo-re)
+  open ConnPas cx using (RB; RR; zs*; Fair₁; row₁; put₁; from-body; pin-past)
+  open ConnStab cx using (r*; body-lvl; alive-put; nin-put; sib-free; img-⊑; burst→; pσ-row; kept-row; echo-un; echo-re)
 
   ----------------------------------------------------------------------
   -- The connect's own rows, by part, each at its image

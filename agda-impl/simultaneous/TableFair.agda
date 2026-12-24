@@ -262,12 +262,22 @@ Parts Ψ ρ {P = P} R N w w* Keep =
     (∀ {k e} zs zs* → TR (P N) k e → Unpinned e → ¬ Rel.Late R N k → Keep k → Fair Ψ ρ N w w* true (k ⊕ˡ zs) (Rel.φ R N k ⊕ˡ zs*))
   × (∀ {k e l} zs zs* → TR (P N) k e → Rel.Put R N k l → Keep k → Fair Ψ ρ N w w* false (k ⊕ˡ zs) (l ⊕ˡ zs*))
 
+-- A PAIR ITSELF: linked, ordered against the hots' lanes, and in them,
+-- as its image is.
+Self : ∀ {Γ} → Maps Γ → (ℕ → All Tb.Listed Γ) → ℕ → Pos → Pos → Set₁
+Self Ψ ρ N z z* = Linked z z* × Clears Ψ ρ N true z z* × Lanes Ψ ρ N z z*
+
+self-wk : ∀ {Γ X} {Ψ : Maps (X ∷ Γ)} {t : ℕ → Tb.Listed X} {ρ : ℕ → All Tb.Listed Γ} {N z z*}
+        → Self Ψ (λ N′ → t N′ ∷ ρ N′) N z z* → Self (λ i → Ψ (there i)) ρ N z z*
+self-wk (l , cl , la) = l , mkClears (λ i {h} → clear cl (there i) {h}) , mkLanes (λ i {h} {x} {ys} → under la (there i) {h} {x} {ys})
+
 -- A BOUNDARY'S PAIR SEEN AS ANOTHER PART'S, as the stream's rows are:
 -- over each live row its image leads, or fair to every subscription
 -- under it (a connect's burst holds over its own rows); ordered against
 -- every pair fair to the stream as a row and its image are; fair to
--- every subscription the stream is another part of; and its image over
--- the image of each hot row it leads.
+-- every subscription the stream is another part of; its image over the
+-- image of each hot row it leads; and itself linked, ordered against the
+-- lanes and in them as its image is.
 record BdFair {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (N : ℕ) (p p* : Pos) (L : EmissionSet A) (φ : Pos → Pos) (Late : Pos → Set) (z z* : Pos) : Set₁ where
   constructor bdFair
   field
@@ -276,3 +286,4 @@ record BdFair {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (N : ℕ) (p
     ords  : ∀ {b u u*} → Fair Ψ ρ N p p* b u u* → Free Ψ ρ N b u z → Order b u u* z z*
     apart : ∀ {w w*} → Good Ψ ρ N p p* w w* → Fair Ψ ρ N w w* true z z*
     hots  : ∀ {X} (i : X ∈ Γ) {h} → Live Ψ ρ N i h → z ⊑ h → z* ⊑ ψ (Ψ i N) h
+    self  : Self Ψ ρ N z z*

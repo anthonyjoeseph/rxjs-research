@@ -57,16 +57,16 @@ open import simultaneous.ConnPast using (module ConnPas)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate)
 
-module ConnStab {Γ A B} (C : ConnCx Γ A B) where
+module ConnStab {Γ A B} (cx : ConnCx Γ A B) where
 
-  open ConnCx C
+  open ConnCx cx
 
   open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
   open Conn n s b ρ uρ ρι ρ* uρ* env p p* a a* using (P; Q; isBody; module ConnTab)
   open ConnTab Rs Ob al lk
 
   open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (ct-sib-fair)
-  open ConnPas C using (RB; RR; pin-alive; pin-before-body; ct-body-src)
+  open ConnPas cx using (RB; RR; pin-alive; pin-before-body; ct-body-src)
 
   r* : Pos
   r* = p* ⊕ [ ix 1 ]

@@ -66,18 +66,18 @@ step-ahead {j} {l} {u} {u*} (o , a , c , _) nu =
     ... | no no₀ = ix0-first {j} {u} lt no₀
     ... | yes ju = strict (≼-split {j ⊕ [ ix 0 ]} {u} (⊑-≼ ju))
 
-module ConnRow {Γ A B} (C : ConnCx Γ A B) where
+module ConnRow {Γ A B} (cx : ConnCx Γ A B) where
 
-  open ConnCx C
+  open ConnCx cx
 
   open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
   open Conn n s b ρ uρ ρι ρ* uρ* env p p* a a* using (P; Q; module ConnTab)
   open ConnTab Rs Ob al lk
   open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (A0; A0*; A1; A1*; zs; up; free-up; to-src; fair-up; ct-sib-fair; src-good; body-good)
-  open ConnPas C
+  open ConnPas cx
     using (RB; RR; ez; zs*; Fair₀; Fair₁; live-row; SParts; row₀; row₁; put₀; put₁; from-body; ct-apart-bs*; pin-past)
-  open ConnStab C using (sib-free; img-⊑; burst→; kept-row; echo-un; pσ-row; pin-inj)
-  open ConnCor C using (OwnC; bodyC; echoC; put-body)
+  open ConnStab cx using (sib-free; img-⊑; burst→; kept-row; echo-un; pσ-row; pin-inj)
+  open ConnCor cx using (OwnC; bodyC; echoC; put-body)
 
   -- A PUT CONNECT ROW, by part.
   data PutC (N : ℕ) : Pos → Pos → Set where

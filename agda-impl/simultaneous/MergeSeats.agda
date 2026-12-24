@@ -24,7 +24,7 @@ open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; _⊕
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Unpinned; pin; _≼_; _≺_; Ev; out; skip; end; Ended; module Joining)
 open import simultaneous.Readings using (instantOf)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-≼; ⊑-snoc; ⊑-snoc⁺)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-≼; ⊑-snoc; ⊑-snoc⁺; plain-ix; inW; Hots; module InvAt)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ticks; ≺-≼-≺; ≼-≺-≺; ≺-ext)
 open import denotation.Laws.Truth.Connect.Cuts using (sib-row)
 open import denotation.Laws.JoinInv using (ix01)
@@ -34,8 +34,8 @@ open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev)
 open import simultaneous.TableKit using (TR; m-ss; m-ee; ends) renaming (M to Matches)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.TablePos using (Ren; _⊕ˡ_; ⊑-⊕ˡ; inst-ˡ; Twin; Ahead; twin-sym; twin-ext; under-past)
-open import simultaneous.TableDen using (Admits; Aligned)
+open import simultaneous.TablePos using (Ren; _⊕ˡ_; ⊑-⊕ˡ; inst-ˡ; Twin; Ahead; twin-sym; twin-ext; under-past; ⊑-cmp)
+open import simultaneous.TableDen using (Admits; Aligned; admits-row; den; dlist; row-free; tab-at; under-w)
 open import simultaneous.TableFair using (LinkedOn; lv-of; Parts; Fair; good; Good; fresh-ext)
 open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out; RestAt; rel-twin; rel-pre)
 open import simultaneous.LaneEndSched using (laneXt; laneX)
@@ -193,6 +193,18 @@ module MergeSeats {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         go (inj₁ bq) = dec (b ≟ᵖ q) (λ eq → eq) (λ ne → ⊥-elim (rel-pre (Out.rel Os) x xo ne bq))
         go (inj₂ eq) = ⊥-elim (RO.flat xo (subst (λ z → oM N z e) eq x))
 
+    -- Nor does any other source row lie over a row of a value's lane: it
+    -- is in no world of the lane's, over no row of a hot, and it lies
+    -- neither over nor under the lane's subscription.
+    src-nlane : ∀ {N q a k e q′ e′} → oM N q (out a) → LM a (q ⊕ [ ix 1 ]) N k e → oM N q′ e′ → ¬ q′ ≡ q → ¬ q′ ⊑ k
+    src-nlane {N} {q} {a} {k} {q′ = q′} xo y x′ ne u =
+      [ (λ fk → [ (λ v → ne (src-under N xo x′ v)) , (λ v → rel-pre (Out.rel Os) xo x′ (λ e → ne (sym e)) (⊑-trans (⊑-snoc⁺ q) v)) ]′ (⊑-cmp u fk))
+      , [ (λ w → InvAt.under (tab-at n s uρ (lw env) ad N) xo x′ plain-ix w (⊑-refl q′)) , hot ]′ ]′
+      (under-w (inW (InvAt.world (tab-at n (f a) uρ (lw env) (admits-row n s uρ (lw env) ad {N} xo) N) y)) u)
+      where
+        hot : (Σ Pos λ h → Σ Pos λ v → Hots (den (lw env) N) h × q′ ⊑ h × (h ⊕ [ sub v ]) ⊑ k) → ⊥
+        hot (_ , _ , hh , le , _) = let (_ , i , _ , r) = dlist (lw env) {N} hh in row-free n s uρ (lw env) ad N x′ i r le
+
     below-under : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a))
                 → Parts (maps env) ρ (Out.rel Os) N (q ⊕ [ ix 1 ]) (laneX (st* N q)) (λ k → ¬ k ⊑ (q ⊕ [ ix 1 ]))
     below-under N {q} xo =
@@ -297,10 +309,10 @@ module MergeSeats {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
     -- A lane's put, another value, and its image.
     val-ahead : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e l′ q₂ a₂} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e
-              → Rel.Put (Out.rel (LaneRec.lane (RC N xo))) N k l′ → oM N q₂ (out a₂) → ¬ q₂ ≡ q → ¬ q₂ ⊑ k → Ahead k l′ q₂ (val* N q₂)
-    val-ahead N xo y P xo₂ ne nu =
+              → Rel.Put (Out.rel (LaneRec.lane (RC N xo))) N k l′ → oM N q₂ (out a₂) → ¬ q₂ ≡ q → Ahead k l′ q₂ (val* N q₂)
+    val-ahead N xo y P xo₂ ne =
       RestAt.put-ahead (Out.rest (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄
-        (proj₁ (below N xo) [] (sub c₁ ∷ ix 1 ∷ ix 0 ∷ []) xo₂ tt (nl-ev (RO.corr N) xo₂ (λ ())) ne) nu y P
+        (proj₁ (below N xo) [] (sub c₁ ∷ ix 1 ∷ ix 0 ∷ []) xo₂ tt (nl-ev (RO.corr N) xo₂ (λ ())) ne) (src-nlane xo y xo₂ ne) y P
 
     -- Another value before a lane's shown row exactly where its image is
     -- before the row's.

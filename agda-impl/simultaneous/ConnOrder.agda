@@ -43,12 +43,13 @@ open import simultaneous.HorizonCorr using (module Inter; module SubX; Own; OwnP
 open import simultaneous.HorizonConn using (Mark)
 open import simultaneous.TablePos using (twin-ext; Ren; π; Lvl; Placed; shownᵇ; Alike; alike; cut; cut-put; Twin; _⊕ˡ_; ⊕ˡ-++; ⊑-⊕ˡ; ord-down; other; under-past)
 open import simultaneous.TableDen using (Aligned; AlignedAt; Admits; admits-step; tab-at; den)
-open import simultaneous.TableFair using (LinkedOn; BdFair; bdFair; Fair; Good; back; Parts; Seated; free; leads; fair-wk; fair-ord; seat-of; seat-view)
+open import simultaneous.TableFair using (LinkedOn; BdFair; bdFair; Fair; Good; back; Parts; Seated; free; leads; fair-wk; fair-ord; seat-of; seat-view; seat-lanes; clears; self-wk)
 open import simultaneous.TableEnv using (Rest; RestAt; Out; EnvR; maps; lw; lw*; EnvCut; PutPast; relMap)
 open import simultaneous.TableHot using (reader*; module ConnEnv)
 open import simultaneous.PosDown using (before-lane; lvl-sub*; lvl-dn*; pl-sub*; down)
 open import simultaneous.CutAlike using (pl-dn; lvl-placed; env-cut)
-open import simultaneous.SibFair using (sib-fair; sib-off)
+open import simultaneous.SibFair using (sib-fair)
+open import simultaneous.OwnSib using (under-first; past-over; past-twin)
 open import simultaneous.ConnLow using (low-child; low-body)
 open import simultaneous.ConnCx using (ConnCx; module ConnCx)
 open import simultaneous.ConnTable using (module Conn)
@@ -66,37 +67,20 @@ shown-un : ∀ {X : Set} {e : Ev X} → T (shownᵇ e) → Unpinned e
 shown-un {e = out _} _ = tt
 shown-un {e = end}   _ = tt
 
--- What lies under an earlier child lies before a later one.
-under-first : ∀ {q y} i j → i < j → (q ⊕ [ ix i ]) ⊑ y → y ≺ (q ⊕ [ ix j ])
-under-first {q} {y} i j lt = under-past {q ⊕ [ ix i ]} {q ⊕ [ ix j ]} {y} (sib-off q (λ { refl → n≮n i lt })) (Equivalence.from T-≡ (<ᵖ-part q [] [] (ix-< lt)))
+module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
 
--- Two rows past a pair, under both of it or neither: twin to it where
--- twin to its later children.
-past-over : ∀ {q q* y y*} → Twin (q ⊕ [ ix 2 ]) (q* ⊕ [ ix 2 ]) y y* → (q ⊑ y → y ≺ (q ⊕ [ ix 2 ])) → q* ≼ y* → q ⊑ y → q* ⊑ y*
-past-over {q} {q*} {y} {y*} (o , _ , _ , _ , nq , _) lo p≼ qy =
-  sub-between (⊑-snoc⁺ q*) p≼ (≺→≼ {y*} {q* ⊕ [ ix 2 ]} (other {q* ⊕ [ ix 2 ]} {y*} nq (λ h → ≺-absurd {y} {q ⊕ [ ix 2 ]} (lo qy) (Equivalence.from o h))))
-
-past-twin : ∀ {q q* y y*} → Twin (q ⊕ [ ix 2 ]) (q* ⊕ [ ix 2 ]) y y* → q ≺ y → ¬ q ⊑ y → q* ≺ y* → ¬ q* ⊑ y* → Twin q q* y y*
-past-twin {q} {q*} {y} {y*} (_ , i , _) lt nq lt* nq* =
-  mk⇔ (λ _ → lt*) (λ _ → lt)
-  , mk⇔ (λ e → trans (sym (inst-⊕ q* [ ix 2 ])) (Equivalence.to i (trans (inst-⊕ q [ ix 2 ]) e)))
-        (λ e → trans (sym (inst-⊕ q [ ix 2 ])) (Equivalence.from i (trans (inst-⊕ q* [ ix 2 ]) e)))
-  , nq , (λ yq → ⊑-≼ yq lt) , nq* , (λ yq → ⊑-≼ yq lt*)
-
-module ConnOrd {Γ A B} (C : ConnCx Γ A B) where
-
-  open ConnCx C
+  open ConnCx cx
 
   open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
   open Conn n s b ρ uρ ρι ρ* uρ* env p p* a a* using (P; Q; module ConnTab)
   open ConnTab Rs Ob al lk
-  open ConnRec C using (ct-rel; ct-owes)
+  open ConnRec cx using (ct-rel; ct-owes)
   open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (A0; A0*; A1; A1*; zs; up; free-up; to-src; fair-up; ct-sib-fair; src-good; body-good)
-  open ConnPas C
+  open ConnPas cx
     using (RB; RR; ez; zs*; Fair₀; row₁; from-body; mark-under; src-seen; body-over; ct-body-src; ct-body-src-put; ct-body-src-put←; ct-body-pins)
-  open ConnStab C using (sib-free; img-⊑)
-  open ConnCor C using (OwnC; bodyC; echoC; own-c)
-  open ConnRow C
+  open ConnStab cx using (sib-free; img-⊑)
+  open ConnCor cx using (OwnC; bodyC; echoC; own-c)
+  open ConnRow cx
 
   ----------------------------------------------------------------------
   -- Each shown row, a body row, cutting the hots as the body's does; and
@@ -225,7 +209,7 @@ module ConnOrd {Γ A B} (C : ConnCx Γ A B) where
     (λ (_ , x , un , nl) → src-below N sX (own-c x un nl))
     (λ F fr → BdFair.ords bf (to-src F) fr)
     (λ G → BdFair.apart bf (src-good N G))
-    (BdFair.hots bf)
+    (BdFair.hots bf) (BdFair.self bf)
 
   σZ : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → Mark (Rel.Bd RS N) z → Mark (ct-ann-bd* N) z* → CP.IS.Between N z z* → SrcX N z z* → ZC N z z*
   σZ N {z} {z*} m _ _ sX@(mkSrcX ec _) = ec , src-bd N {z} {z*} m sX
@@ -247,7 +231,7 @@ module ConnOrd {Γ A B} (C : ConnCx Γ A B) where
     (λ (_ , x , un , nl) → body-bd-below N bX (own-c x un nl))
     (λ F fr → BdFair.ords bf (fair-up N F) (free-up N (to-src F) fr))
     (λ G → fair-wk (BdFair.apart bf (body-good N G)))
-    (λ i → BdFair.hots bf (there i))
+    (λ i → BdFair.hots bf (there i)) (self-wk (BdFair.self bf))
 
   βZ : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → BodyX N z z* → ZC N z z*
   βZ N bX@(mkBodyX ec _ _ _) = proj₂ ec , body-bd N bX
@@ -265,7 +249,7 @@ module ConnOrd {Γ A B} (C : ConnCx Γ A B) where
   ... | inj₁ u = under-first 0 2 (s≤s z≤n) u
   ... | inj₂ u = under-first 1 2 (s≤s (s≤s z≤n)) u
   c-low N (echoC {j} x _ _) py with ⊑-snoc j py
-  ... | inj₂ refl = ⊥-elim (≺-irrefl {p} (src-after x))
+  ... | inj₂ eq = ⊥-elim (≺-irrefl {p} (subst (p ≺_) (sym eq) (src-after x)))
   ... | inj₁ pj   = under-first 1 2 (s≤s (s≤s z≤n)) (⊑-trans (low-child (lw env) a 1 N (inW (InvAt.world (tab-at n s uρ (lw env) (admits-step (lw env) a) N) x)) pj) (⊑-snoc⁺ j))
 
   ann-world : ∀ N {k e} → σc* N k e → W⁼ (Hots (den (lw* env) N)) (p* ⊕ [ ix 1 ]) k
@@ -320,6 +304,7 @@ module ConnOrd {Γ A B} (C : ConnCx Γ A B) where
     (λ (_ , x , un , nl) → p-below N (own-c x un nl))
     (λ F _ → fair-ord F) back
     (λ i l ph → ⊥-elim (leads (free (seat-of lk N)) i l ph))
+    (proj₁ (lk N) , clears (seat-of lk N) , seat-lanes (seat-of lk N))
 
   ----------------------------------------------------------------------
   -- The record
@@ -343,7 +328,7 @@ module ConnOrd {Γ A B} (C : ConnCx Γ A B) where
 
   -- Typed by the table's own name, not the opened copy: the copy's head
   -- differs, so a caller would compare the two records field by field.
-  conn-order : Rest (maps env) ρ (ConnRec.ct-rel C)
+  conn-order : Rest (maps env) ρ (ConnRec.ct-rel cx)
   conn-order = record
     { linked     = λ N x un nl → o-linked N (own-c x un nl)
     ; cuts       = c-cuts
