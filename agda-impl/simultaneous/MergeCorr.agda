@@ -45,7 +45,7 @@ open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev; Same)
 open import simultaneous.TableKit using (TR; m-ss; m-ee; ends) renaming (M to Matches)
 open import simultaneous.Attribution using (Live)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.TablePos using (Ren; Tab; pin-ok)
+open import simultaneous.TablePos using (Ren; Tab; asRow; pin-ok)
 open import simultaneous.TableDen using (Admits; Aligned; tab-at; tab-func)
 open import simultaneous.TableFair using (LinkedOn; lv-of; Fair)
 open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out)
@@ -293,7 +293,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
           left-on* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q* a* m r} → oM* N q* (out a*) → Lane* N q* a* m (pin r) → T (inside r m) → ¬ Off* N q* r
                    → ¬ Off* N q* m ⊎ (Σ Pos λ q′ → Σ A λ a′ → oM N q′ (out a′) × instantOf (val* N q′) ≡ instantOf m)
           left-pin* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k r p′} (xo : oM N q (out a)) → Runs N q → RT N xo k (pin r) → RS N xo ≺ k → T (inside r k)
-                    → ¬ Off N q r → (∀ {u u*} → Fair (maps env) ρ N (LaneRec.st (RC′ N xo)) (laneX (LaneRec.stE (RC′ N xo))) true u u* → u* ≺ p′ → u ≺ r) → ¬ Off* N (val* N q) p′
+                    → ¬ Off N q r → (∀ {u u*} → Fair (maps env) ρ N (LaneRec.st (RC′ N xo)) (laneX (LaneRec.stE (RC′ N xo))) asRow u u* → u* ≺ p′ → u ≺ r) → ¬ Off* N (val* N q) p′
           img-on : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e} (xo : oM N q (out a)) → Runs N q → RT N xo k e → RS N xo ≺ k → Unpinned e → ¬ RL (RC′ N xo) k
                  → ¬ Off N q k → ¬ Off* N (val* N q) (lφ (RC′ N xo) k)
           put-on : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e l} (xo : oM N q (out a)) → Runs N q → RT N xo k e → RS N xo ≺ k
@@ -454,7 +454,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         -- uncut, or inside its elaborated connect, which the lane's pin
         -- bounds (`left-pin*`).
         pin-row* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k r l p′} (xo : oM N q (out a)) → Runs N q → RT N xo k (pin r) → RS N xo ≺ k
-                 → Kept N q k r → lPut (RC′ N xo) k l → RT* N xo l (pin p′) → (∀ {u u*} → Fair (maps env) ρ N (LaneRec.st (RC′ N xo)) (laneX (LaneRec.stE (RC′ N xo))) true u u* → u* ≺ p′ → u ≺ r) → TR (Q′ N) l (pin p′)
+                 → Kept N q k r → lPut (RC′ N xo) k l → RT* N xo l (pin p′) → (∀ {u u*} → Fair (maps env) ρ N (LaneRec.st (RC′ N xo)) (laneX (LaneRec.stE (RC′ N xo))) asRow u u* → u* ≺ p′ → u ≺ r) → TR (Q′ N) l (pin p′)
         pin-row* N xo rn y lt (inj₁ nc) pu y* _ = lane-row* N xo (runs→ N xo rn) y* (put-on N xo rn y lt nc pu) tt
         pin-row* N xo rn y lt (inj₂ (ins , nr)) pu y* fc =
           j*← (Joining.left (each-row xo) (runs→ N xo rn) (lane-at* N xo y*) (left-pin* N xo rn y lt ins nr fc)

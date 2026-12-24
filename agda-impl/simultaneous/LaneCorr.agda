@@ -42,7 +42,7 @@ open import simultaneous.Attribution using (Shown; One; Live)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr)
 open import simultaneous.TableKit using (TR; ends; m-ss; m-end) renaming (M to Matches)
-open import simultaneous.TablePos using (Ren; Tab; _⊕ˡ_; ⊑-⊕ˡ; inst-ˡ; ord-ext)
+open import simultaneous.TablePos using (Ren; Tab; asRow; _⊕ˡ_; ⊑-⊕ˡ; inst-ˡ; ord-ext)
 open import simultaneous.TableDen using (HotsLive; Admits; tab-at; den)
 open import simultaneous.TableFair using (Fair)
 open import simultaneous.TableEnv using (EnvR; lw; lw*; Out; RestAt; maps; unended)
@@ -443,7 +443,7 @@ module LaneCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- elaborated lane's pin, whose connect the record bounds as it bounds
     -- the plain pin's.
     lane-pin-fair : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄ {k r} (x : TR (LaneRec.tab R) k (pin r)) {u u*}
-                  → Fair (maps env) ρ N (LaneRec.st R) (laneX (LaneRec.stE R)) true u u*
+                  → Fair (maps env) ρ N (LaneRec.st R) (laneX (LaneRec.stE R)) asRow u u*
                   → u* ≺ proj₁ (proj₂ (proj₁ (lane-pin→ R x))) → u ≺ r
     lane-pin-fair {N} R x F lt = RestAt.pin-fair (Out.rest (LaneRec.lane R)) N F x (proj₁ (proj₂ (proj₂ (proj₂ pl)))) (proj₁ (proj₂ (proj₂ pl))) lt
       where pl = proj₁ (Corr.pin→ (Rel.corr (Out.rel (LaneRec.lane R)) N) x)
