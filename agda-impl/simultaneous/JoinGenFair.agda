@@ -29,8 +29,8 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; Label; ix; sub; _⊕_; _≟ᵖ_)
-open import denotation.Events using (Timeline; cascade)
+open import denotation.Position using (Pos; Label; ix; sub; _⊕_; _≟ᵖ_; cascade)
+open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (Unpinned; pin; _≺_; _≼_; out; skip; end)
 open import denotation.Laws.Worlds using (InvAt; _⊑_; ⊑-≼; ⊑-snoc⁺; inside-⊑; nest⁼)
 open import denotation.Laws.Count using (⊑?)
@@ -446,8 +446,8 @@ module JoinGenFair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
             -- One of a lane seated under an end of the pin's.
             un-end : ∀ {q′ a′} (xo′ : oM N q′ (out a′)) → Under N xo′ xo → laneX (RS* N xo′) ≼ φ′ N y → y ≺ r
             un-end xo′ (c , tc , _ , _ , (l* , ls* , e*)) le =
-              ⊥-elim (end-pin N xo tc yk
-                (pin-own-lane N xo yk pu yr tc tt (nl-ev (Rel.corr (Out.rel (LaneRec.lane Lr)) N ⦃ rc-ok N xo ⦄) tc (λ ()))
+              ⊥-elim (end-pin N xo (rt-of N xo yk tc) yk
+                (pin-own-lane N xo yk pu yr (rt-of N xo yk tc) tt (nl-ev (Rel.corr (Out.rel (LaneRec.lane Lr)) N ⦃ rc-ok N xo ⦄) tc (λ ()))
                   {laneX (RS* N xo′)} (subst (φL Lr c ⊑_) (sym e*) (⊑-⊕ˡ (φL Lr c) (l* ∷ ls*))) (≼-≺-≺ {laneX (RS* N xo′)} {φ′ N y} {p′} le lt)))
 
             by : Part N y _ → y ≺ r
