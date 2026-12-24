@@ -231,11 +231,12 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       ; off*-up = λ { _ {_} {k} {k′} (q′ , a′ , x , l₁ , l₂) lt → q′ , a′ , x , l₁ , ≺-trans {q′} {k} {k′} l₂ lt }
       ; cut→ = λ N xo bt nj nj* → JoinMerge.Base.sup→ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ N xo bt nj nj*
       ; cut← = λ N xo bt nj nj* → JoinMerge.Base.sup← n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ N xo bt nj nj*
-      ; done-src = λ N {c} → SD.done-src N {c} ; done-lane = λ N {q} {a} {c} → SD.done-lane N {q} {a} {c} }
+      ; done-src = λ N {c} → SD.done-src N {c}
+      ; done-lane = λ N {q} {a} {c} → MergeSeats.PartsOrd.DoneBy.done-lane n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ (λ N {q} {a} {c} vo → sw-off→ N {q} {a} {c} vo) (λ N {q} {a} {c} vo → sw-off← N {q} {a} {c} vo) N {q} {a} {c} }
 
     -- WHAT THE SWITCH OWES ACROSS CUTS, whatever its hangs: every lane
     -- runs, cut off where the next value arrives (`Superseding`).
-    owes : ∀ H → JoinSettle.Plain.Owes n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ
+    owes : ∀ (H : JoinMerge.Base.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ) → JoinSettle.Plain.Owes n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ
     owes H = record
       { runs-agree* = λ _ _ _ → (λ _ → tt) , (λ _ → tt)
       ; cuts-agree* = λ oa _ → sup-agree oa
@@ -245,7 +246,7 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
           JoinSettle.Plain.On.Superseding.kept-pull n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ H (λ _ _ → tt) (λ _ _ → tt) (λ c → c) (λ c → c) (λ c → c) le xo′ y′ ly nr ck pl cl }
 
     -- Over abstract hangs: the concrete ones exhaust the heap.
-    switch-by = λ H → JoinPlain.PlainBy.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ H (owes H)
+    switch-by = λ (H : JoinMerge.Base.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ) → JoinPlain.PlainBy.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ H (owes H)
       (λ N xo y ly h nc → JoinSettle.Plain.On.Superseding.off-back n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ H (λ _ _ → tt) (λ _ _ → tt) (λ c → c) (λ c → c) (λ c → c) N xo y h nc)
 
   switch-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)

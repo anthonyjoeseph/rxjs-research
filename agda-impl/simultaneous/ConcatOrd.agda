@@ -19,7 +19,7 @@ open import Relation.Nullary using (¬_)
 open import Tree using (Obs)
 open import denotation.Position using (Pos; ix; sub)
 open import denotation.Events using (Timeline)
-open import denotation.EmissionSet using (Ev; Ended; _≺_; _≼_; out; end)
+open import denotation.EmissionSet using (Ended; _≺_; _≼_; out; end)
 open import denotation.Laws.Modulus using (≼-or-≻; ≼-split)
 open import denotation.Laws.Worlds using (⊑-refl; ⊑-≼; module InvAt)
 import quickcheck.Tabled as Tb

@@ -24,7 +24,7 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Unpinned; _≼_; _≺_; Ev; out; skip; end; Ended; module Joining)
 open import simultaneous.Readings using (instantOf)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc; ⊑-snoc⁺; plain-ix; inW; Hots; module InvAt)
-open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≼-≺-≺; ≺-ext; ≼-or-≻; ≼-split)
+open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≼-≺-≺; ≺-ext)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
@@ -348,10 +348,12 @@ module MergeSeats {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
              (λ {q} {a} → vo-src N x (λ ()) tt (nl-ev (RO.corr N) x (λ ())) {q} {a}))
         where r = oend-row N x
 
+      -- The lane's record as the seated joiner spells it, which only this
+      -- module converts cheaply.
       done-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N c end → (q ⊕ [ ix 1 ]) ≺ c
-                → DJ.MJ.J.Done N c ⇔ DJ.MJ*.J.Done N (lφ (RC N xo) c)
+                → DJ.MJ.J.Done N c ⇔ DJ.MJ*.J.Done N (lφ (MergeParts.SeatOrdOf.RC n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J N xo) c)
       done-lane N {c = c} xo y ly =
-        subst (λ z → DJ.MJ.J.Done N c ⇔ DJ.MJ*.J.Done N z) (lane-φ xo y ly)
+        subst (λ z → DJ.MJ.J.Done N c ⇔ DJ.MJ*.J.Done N z) (DJ.lane-φ xo y ly)
           (done-at N (proj₁ (proj₂ r)) (proj₂ (proj₂ r)) (lane-end-late xo y ly) (λ {q′} {a′} → vo-lane N xo y ly {q′} {a′}))
         where r = lend-row N xo y
 

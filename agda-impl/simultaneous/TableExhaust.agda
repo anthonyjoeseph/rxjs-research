@@ -362,13 +362,14 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       { bd→ = λ N b → b ; bd← = λ N b → b ; bd*→ = λ N b → b ; bd*← = λ N b → b
       ; off*-up = λ _ ()
       ; cut→ = λ N _ _ _ _ _ () ; cut← = λ N _ _ _ _ _ ()
-      ; done-src = λ N {c} → XD.done-src N {c} ; done-lane = λ N {q} {a} {c} → XD.done-lane N {q} {a} {c} }
+      ; done-src = λ N {c} → XD.done-src N {c}
+      ; done-lane = λ N {q} {a} {c} → MergeSeats.PartsOrd.DoneBy.done-lane n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ (λ _ _ _ ()) (λ _ _ _ ()) N {q} {a} {c} }
 
-    -- WHAT THE EXHAUST OWES ACROSS CUTS, whatever its hangs: two cuts
+    -- WHAT THE EXHAUST OWES ACROSS CUTS: two cuts
     -- agreeing up to a row on the outer and on every lane run the same
     -- lanes there (`ExhaustRuns`), and none is cut off.
-    owes : ∀ H → JoinSettle.Plain.Owes n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ
-    owes H = record
+    owes : JoinSettle.Plain.Owes n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ
+    owes = record
       { runs-agree* = λ oa la qz → ER.runs→ oa (λ x r yz _ → upto (la x r (λ ())) yz) qz , ER.runs← oa (λ x r yz _ → upto (la x r (λ ())) yz) qz
       ; cuts-agree* = λ _ _ → (λ c → c) , (λ c → c)
       ; cuts-agree = λ _ _ c → c
@@ -376,7 +377,7 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       ; kept-pull = λ { _ _ _ _ _ _ _ () _ _ } }
 
     -- Over abstract hangs: the concrete ones exhaust the heap.
-    exhaust-by = λ H → JoinPlain.PlainBy.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ H (owes H) (λ _ _ _ _ _ _ ())
+    exhaust-by = λ (H : JoinMerge.Base.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ) → JoinPlain.PlainBy.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ H owes (λ _ _ _ _ _ _ ())
 
   exhaust-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                → JoinGenJoin.Joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* exhaustᶠ Sp

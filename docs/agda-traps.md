@@ -432,6 +432,18 @@ read = record { φ-at = λ _ _ → refl ; late⇒ = λ x → x ; … }          
 ```agda
 φ-read : ∀ N k → Rel.φ RR N k ≡ … ; φ-read _ _ = refl ; read = record { φ-at = φ-read ; … }
 ```
+A record of facts ABOUT concrete records has every field's type compared through them. Build
+it once where they are variables, and apply that.
+```agda
+rests : Rests ccSeat ccJ ccOrd hold hangs ; rests = record { seat-fair = … cc-chain … ; … }  -- never finished
+```
+```agda
+module Chaining (Sg : Seating) (J : Joiner Sg) (SO : …) … where rests : Chains Sg → Rests Sg J SO …
+rests = Chaining.rests … ccSeat ccJ ccOrd hold hangs cc-chain                                 -- 9 s
+```
+The same holds of a `record` DECLARED at concrete records: its positivity walk reads through
+them. Declare it at top level over variables.
+
 An ARGUMENT whose type names a copy's function is compared the same way. State it where that
 function is a variable, or apply only the member needed, not its module.
 ```agda
@@ -493,6 +505,16 @@ lemma : o ≡ flatMap op g s → … capprox K n (g a) ρ …  -- branches bound
 Unification copies the goal's spelling; nothing unfolds. `opaque` and `NOT_PROJECTION_LIKE` don't help.
 Measured: a named renaming against the inline one, 25 s → 3 s for a single consumer; one hangs
 boundary, 757 s → 7 s; a re-spelled branch function, 34 s → 0.15 s.
+
+A fact about a module's record, handed back to a lemma of that module applied in full, meets
+the renaming both ways: `Put (lane (RC ρ …))` against `Put (lane (RC (λ {X} → ρ {X}) …))`.
+```agda
+hang N xo P = M.hang-before n f s ρ … ρι … N xo (inj₂ P)    -- P : Put (lane (RC N xo)); never finished
+```
+```agda
+hang-before N xo y (inj₂ P) … = … Rest.put-ahead (rest (lane (RC N xo))) … P  -- proven where it is used
+```
+`_` for the renaming, an equation `R ≡ RC N xo` and `opaque` on the type don't help.
 
 ### A big closed numeral meets a variable
 
