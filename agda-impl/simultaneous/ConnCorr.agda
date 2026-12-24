@@ -31,7 +31,7 @@ open import Relation.Nullary using (¬_; yes; no)
 open import Relation.Nullary.Decidable.Core using (T?)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; Instant; root; _≟ᵖ_; _≟ⁱ_; ix; sub; inside; _⊕_)
+open import denotation.Position using (Pos; Instant; root; _≟ᵖ_; _≟ⁱ_; ix; sub; last; inside; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin; Unpinned; _≺_; _≼_; module Connecting)
 open import denotation.Laws.Modulus using (≺-absurd; ≺-ext; ≺-≼-≺; ≼-≺-≺; ≺-irrefl; ≺-trans; ≼-refl; ≼-trans; ≼-or-≻; ≼-split; ≺→≼)
@@ -46,14 +46,16 @@ open import simultaneous.TableCorr using (Rel; OkAt; Corr; nl-ev)
 open import simultaneous.Horizon using (T-not; not-T)
 open import simultaneous.TableKit using (TR; M; m-ss)
 open import simultaneous.AnnRows using (module Ann)
-open import simultaneous.TablePos using (Ren; Twin; Ahead; shownᵇ; _⊕ˡ_; ⊑-⊕ˡ; ⊑-cmp; apart-ext; ord-ext; ord-back; inst-ˡ; twin-sym; other)
+open import simultaneous.TablePos using (Ren; Tab; Tab*; Twin; Ahead; shownᵇ; _⊕ˡ_; ⊑-⊕ˡ; ⊑-cmp; apart-ext; ord-ext; ord-back; inst-ˡ; twin-sym; other)
 open import simultaneous.TableRows using (part-≺)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.InsideInst using (inside-inst; sw-inst-in; left-inst)
 open import simultaneous.TableDen using (Aligned; Admits; admits-step; tab-at)
 open import simultaneous.TableFair using (LinkedOn)
-open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*; Tab; Tab*; rel-pre)
-open import simultaneous.TableHot using (annZs; module ConnEnv)
+open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*; rel-pre)
+open import simultaneous.TableHot using (annZs; endZs; reader*; module ConnEnv)
+open import simultaneous.TableFlat using (module TabRows)
+open TabRows using (endAt)
 open import simultaneous.ConnTable using (module Conn)
 open import simultaneous.ConnPos using (if-t→; if-t←; end-by)
 open import simultaneous.ConnFair using (module ConnFair)
@@ -213,38 +215,28 @@ module ConnCor {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
       strict (inj₁ h)  = h
       strict (inj₂ eq) = ⊥-elim (na (subst (l ⊑_) eq (⊑-refl l)))
   ... | inj₂ refl = ≺→≼ {l ⊕ [ ix 0 ] ⊕ [ ix 0 ]} {φσ N j′ ⊕ [ ix 0 ]}
-                      (≺-trans {l ⊕ [ ix 0 ] ⊕ [ ix 0 ]} {φσ N j′} {φσ N j′ ⊕ [ ix 0 ]} (part-≺ l [ ix 0 ] _ refl) (≺-ext (φσ N j′) []))
+                      (≺-trans {l ⊕ [ ix 0 ] ⊕ [ ix 0 ]} {φσ N j′} {φσ N j′ ⊕ [ ix 0 ]} (part-≺ l {ix 0} {sub (reader* p*)} [ ix 0 ] (endZs (endAt (Tab n s ρ (p ⊕ [ ix 1 ]) N) j′)) refl) (≺-ext (φσ N j′) []))
 
   -- EVERY CONNECT ROW NOT IMAGED IS PUT NO LATER THAN ANY LATER IMAGE.
   Mute : ∀ {X : Set} → Ev X → Set
   Mute e = e ≡ skip ⊎ Σ Pos λ r → e ≡ pin r
 
-  c-before : ∀ {N k e l k′ l′} ⦃ _ : OkAt Sp N ⦄ → TR (P N) k e → Mute e → Put′ N k l → OwnC N k′ l′ → k ≺ k′ → l ≼ l′
-  c-before {N} {l = l} x mu pu o lt with ct-conn→ x
-  ... | Connecting.body bx = at mu o lt
-    where
-      pb = proj₁ (if-t→ (body-true bx) pu)
+  body-before : ∀ {N k e l k′ l′} ⦃ _ : OkAt Sp N ⦄ → βc N k e → Mute e → Rel.Put Rb N k l → OwnC N k′ l′ → k ≺ k′ → l ≼ l′
+  body-before {N} bx (inj₁ refl)       pb (bodyC x′ un′ nl′) lt = Corr.put-before (Rel.corr Rb N) bx pb x′ un′ nl′ lt
+  body-before {N} bx (inj₂ (_ , refl)) pb (bodyC x′ un′ nl′) lt = Corr.pin-before (Rel.corr Rb N) bx pb x′ un′ nl′ lt
+  body-before {N} {l = l} bx _ pb (echoC {j′} x′ un′ nl′) lt = ≺→≼ {l} {φσ N j′ ⊕ [ ix 0 ]}
+    (Equivalence.to (proj₁ (RestAt.put-ahead RB N (row₁ N (from-body N) x′ un′ nl′ tt [] []) (inj₁ (proj₂ (ct-apart-bs bx x′))) bx pb)) lt)
 
-      at : ∀ {k′ l′} → Mute _ → OwnC N k′ l′ → _ ≺ k′ → l ≼ l′
-      at (inj₁ refl)       (bodyC x′ un′ nl′) lt = Corr.put-before (Rel.corr Rb N) bx pb x′ un′ nl′ lt
-      at (inj₂ (_ , refl)) (bodyC x′ un′ nl′) lt = Corr.pin-before (Rel.corr Rb N) bx pb x′ un′ nl′ lt
-      at _ (echoC {j′} x′ un′ nl′) lt = ≺→≼ {l} {φσ N j′ ⊕ [ ix 0 ]}
-        (Equivalence.to (proj₁ (RestAt.put-ahead RB N (row₁ N (from-body N) x′ un′ nl′ tt [] []) (inj₁ (proj₂ (ct-apart-bs bx x′))) bx pb)) lt)
-  ... | Connecting.burst sx _     = src sx (echo-un sx pu) o lt
-    where
-      src : ∀ {j e₀ k′ l′} → σc N j e₀ → (Σ Pos λ l₀ → Pσ N j l₀ × l ≡ l₀ ⊕ [ ix 0 ]) → OwnC N k′ l′ → (j ⊕ [ ix 0 ]) ≺ k′ → l ≼ l′
-      src {l′ = l′} sx (l₀ , ps , refl) (bodyC x′ un′ nl′) lt = ≺→≼ {l₀ ⊕ [ ix 0 ]} {l′} (Equivalence.to (proj₁ (put-body sx ps x′ un′ nl′)) lt)
-      src sx (_ , ps , refl) (echoC x′ un′ nl′) lt = pσ-before ps x′ un′ nl′ (src-back sx x′ lt)
-  ... | Connecting.echo sx _ _ _  = src sx (echo-un sx pu) o lt
-    where
-      src : ∀ {j e₀ k′ l′} → σc N j e₀ → (Σ Pos λ l₀ → Pσ N j l₀ × l ≡ l₀ ⊕ [ ix 0 ]) → OwnC N k′ l′ → (j ⊕ [ ix 0 ]) ≺ k′ → l ≼ l′
-      src {l′ = l′} sx (l₀ , ps , refl) (bodyC x′ un′ nl′) lt = ≺→≼ {l₀ ⊕ [ ix 0 ]} {l′} (Equivalence.to (proj₁ (put-body sx ps x′ un′ nl′)) lt)
-      src sx (_ , ps , refl) (echoC x′ un′ nl′) lt = pσ-before ps x′ un′ nl′ (src-back sx x′ lt)
-  ... | Connecting.kept sx _ _ _  = src sx (echo-un sx pu) o lt
-    where
-      src : ∀ {j e₀ k′ l′} → σc N j e₀ → (Σ Pos λ l₀ → Pσ N j l₀ × l ≡ l₀ ⊕ [ ix 0 ]) → OwnC N k′ l′ → (j ⊕ [ ix 0 ]) ≺ k′ → l ≼ l′
-      src {l′ = l′} sx (l₀ , ps , refl) (bodyC x′ un′ nl′) lt = ≺→≼ {l₀ ⊕ [ ix 0 ]} {l′} (Equivalence.to (proj₁ (put-body sx ps x′ un′ nl′)) lt)
-      src sx (_ , ps , refl) (echoC x′ un′ nl′) lt = pσ-before ps x′ un′ nl′ (src-back sx x′ lt)
+  src-before : ∀ {N j e₀ l₀ k′ l′} ⦃ _ : OkAt Sp N ⦄ → σc N j e₀ → Pσ N j l₀ → OwnC N k′ l′ → (j ⊕ [ ix 0 ]) ≺ k′ → (l₀ ⊕ [ ix 0 ]) ≼ l′
+  src-before {l₀ = l₀} {l′ = l′} sx ps (bodyC x′ un′ nl′) lt = ≺→≼ {l₀ ⊕ [ ix 0 ]} {l′} (Equivalence.to (proj₁ (put-body sx ps x′ un′ nl′)) lt)
+  src-before sx ps (echoC x′ un′ nl′) lt = pσ-before ps x′ un′ nl′ (src-back sx x′ lt)
+
+  c-before : ∀ {N k e l k′ l′} ⦃ _ : OkAt Sp N ⦄ → TR (P N) k e → Mute e → Put′ N k l → OwnC N k′ l′ → k ≺ k′ → l ≼ l′
+  c-before {N} {l′ = l′} x mu pu o lt with ct-conn→ x
+  ... | Connecting.body bx        = body-before bx mu (proj₁ (if-t→ (body-true bx) pu)) o lt
+  ... | Connecting.burst sx _     = let (_ , ps , eq) = echo-un sx pu in subst (_≼ l′) (sym eq) (src-before sx ps o lt)
+  ... | Connecting.echo sx _ _ _  = let (_ , ps , eq) = echo-un sx pu in subst (_≼ l′) (sym eq) (src-before sx ps o lt)
+  ... | Connecting.kept sx _ _ _  = let (_ , ps , eq) = echo-un sx pu in subst (_≼ l′) (sym eq) (src-before sx ps o lt)
 
   ----------------------------------------------------------------------
   -- Each own row on its image
@@ -277,7 +269,7 @@ module ConnCor {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
   echo-own {N} {j} x un nl al₀ nins with φσ-row x un nl
   ... | (_ , y , uy) = ct-conn← (Connecting.echo x al₀ un nins) , tt , (λ l → nl (proj₁ (ct-late-echo→ x l)))
     , (skip , subst (λ z → TR (Q N) z skip) (sym (ct-φc-echo x))
-                (ct-conn*← (Connecting.echo y (proj₁ (alive-put {l = φσ N j} x un (inj₁ (refl , (_ , x , un , nl)))) al₀) uy (not-T (nin-img x un nl nins)))) , m-ss)
+                (ct-conn*← (Connecting.echo y (proj₁ (alive-put {l = φσ N j} x un (inj₁ (refl , (_ , x , un , nl)))) al₀) uy (not-T (nin-img x un nl nins)))) , m-ss {B})
 
   ----------------------------------------------------------------------
   -- Homed in the subscription's instant or an own row's
@@ -470,14 +462,12 @@ module ConnCor {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
       at Ann.a-v₀          = sbs (ix 1 ∷ ix 0 ∷ ix 0 ∷ ix 0 ∷ [])
       at Ann.a-v₁          = sbs (ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 0 ∷ [])
       at Ann.a-cl          = sbs (ix 1 ∷ ix 0 ∷ last ∷ [])
-        where open import denotation.Position using (last)
       at (Ann.a-out y₀)    = dn [ sub R* ] y₀
       at (Ann.a-skp y₀)    = dn [ sub R* ] y₀
       at (Ann.a-pin y₀ _)  = dn [ sub R* ] y₀
       at (Ann.a-hnd y₀)    = dn (sub R* ∷ ix 0 ∷ []) y₀
       at (Ann.a-nil y₀)    = dn (sub R* ∷ ix 1 ∷ ix 0 ∷ []) y₀
       at (Ann.a-end y₀)    = dn (sub R* ∷ ix 1 ∷ last ∷ []) y₀
-        where open import denotation.Position using (last)
       at (Ann.a-brs y₀ _)   = dn [ ix 0 ] y₀
       at (Ann.a-ech y₀ _ _) = dn [ ix 0 ] y₀
       at (Ann.a-kep y₀ _ _) = dn [ ix 0 ] y₀
@@ -490,8 +480,8 @@ module ConnCor {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
   ... | inj₂ (j , e , x , un , nl , eq) with T? (inside (p ⊕ [ ix 1 ]) j)
   ...   | yes i = inj₁ (trans (inst-⊕ l [ ix 0 ]) (trans (sym eq) (trans (Equivalence.from (Corr.home (Rel.corr RS N) x un nl) (inside-inst (p ⊕ [ ix 1 ]) j i)) inst-q*)))
   ...   | no ni with end-by (Bp N) j
-  ...     | inj₂ al₀ = placed (echo-own x un nl al₀ (not-T ni)) (trans (cong instantOf (ct-φc-echo x)) (trans (inst-img N j) (trans eq (sym (inst-⊕ l [ ix 0 ])))))
-  ...     | inj₁ (c , xc , cj) = placed (end-row xc) (trans (cong instantOf (ct-φc-body xc)) (sw-inst-in {m} {Rel.φ Rb N c} {φσ N j} m-j (lv (ct-conn*← (Connecting.body (proj₂ (ct-end→ xc))))) c-j))
+  ...     | inj₂ al₀ = placed {m = m} (echo-own x un nl al₀ (not-T ni)) (trans (cong instantOf (ct-φc-echo x)) (trans (inst-img N j) (trans eq (sym (inst-⊕ l [ ix 0 ])))))
+  ...     | inj₁ (c , xc , cj) = placed {m = m} (end-row xc) (trans (cong instantOf (ct-φc-body xc)) (sw-inst-in {m} {Rel.φ Rb N c} {φσ N j} m-j (lv (ct-conn*← (Connecting.body (proj₂ (ct-end→ xc))))) c-j))
     where
       m-j : instantOf m ≡ instantOf (φσ N j)
       m-j = trans (inst-⊕ l [ ix 0 ]) (trans (sym eq) (sym (inst-ˡ (Rel.φ RS N j) (annZs (Tab n s ρ (p ⊕ [ ix 1 ]) N) p* j))))
@@ -500,13 +490,13 @@ module ConnCor {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
       c-j = proj₁ (body-lvl xc x un nl) (end-ne x xc cj)
 
   c-place : ∀ {N m e′} ⦃ _ : OkAt Sp N ⦄ → TR (Q N) m e′ → Live (TR (Q N)) m → Placed N m
-  c-place {N} y lv with ct-conn*→ y
+  c-place {N} {m} y lv with ct-conn*→ y
   ... | Connecting.burst ya _    = src-place ya refl lv
   ... | Connecting.echo ya _ _ _ = src-place ya refl lv
   ... | Connecting.kept ya _ _ _ = src-place ya refl lv
   ... | Connecting.body by with Corr.place (Rel.corr Rb N) by (λ yc → lv (ct-conn*← (Connecting.body yc)))
   ...   | inj₁ eq = inj₁ (trans eq (inst-⊕ p* [ ix 0 ]))
-  ...   | inj₂ (_ , _ , x , un , nl , (_ , y₀ , m) , _ , eq) = placed (body-own x un nl y₀ m) (trans (cong instantOf (ct-φc-body x)) eq)
+  ...   | inj₂ (_ , _ , x , un , nl , (_ , y₀ , mm) , _ , eq) = placed {m = m} (body-own x un nl y₀ mm) (trans (cong instantOf (ct-φc-body x)) eq)
 
   ct-corr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr p p* (φ′ N) (Put′ N) (Late′ N) (TR (P N)) (TR (Q N))
   ct-corr N = record

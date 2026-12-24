@@ -12,7 +12,7 @@ module simultaneous.ConnStable where
 open import Data.List using ([]; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.List.Relation.Unary.Any using (here)
-open import Data.Bool using (T; not)
+open import Data.Bool using (T; not; true)
 open import Data.Empty using (⊥-elim)
 open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ; _≤_)
@@ -43,7 +43,7 @@ open import simultaneous.TableKit using (TR)
 open import simultaneous.TableFlat using (end-agree)
 open import simultaneous.AnnRows using (module Ann)
 open import simultaneous.CutAlike using (lvl-btw; pl-btw)
-open import simultaneous.TablePos using (Ren; π; Lvl; Placed; shownᵇ; cut; cut-put; other; Ahead; _⊕ˡ_; ⊑-⊕ˡ)
+open import simultaneous.TablePos using (Ren; Tab; Tab*; π; Lvl; Placed; shownᵇ; cut; cut-put; other; Ahead; _⊕ˡ_; ⊑-⊕ˡ)
 open import simultaneous.TableDen using (Aligned; Admits; admits-step; tab-at)
 open import simultaneous.TableFair using (LinkedOn; Free; free; seat-dn; seat-of)
 open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*)
@@ -145,7 +145,6 @@ module ConnStab {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) 
 
   S* : ℕ → Maybe (Tb.Listed (IE A))
   S* = Tab* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
-    where open import simultaneous.TableEnv using (Tab*)
 
   -- The elaborated source's cuts agree up to a position before its hangs.
   σe-ag : ∀ {N N′ l} → N ≤ N′ → ClS N l → AgreeTo l (σe N) (σe N′)
@@ -167,7 +166,6 @@ module ConnStab {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) 
 
   img-⊑ : ∀ N j → Rel.φ RS N j ⊑ φσ N j
   img-⊑ N j = ⊑-⊕ˡ (Rel.φ RS N j) (annZs (Tab n s ρ (p ⊕ [ ix 1 ]) N) p* j)
-    where open import simultaneous.TableEnv using (Tab)
 
   pσ-pull : ∀ {N N′ j e l₀} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → σc N′ j e → Pσ N′ j l₀ → (∀ {l} → l ⊑ l₀ → ClS N l)
           → σc N j e × Pσ N j l₀ × (Rel.Late RS N′ j → Rel.Late RS N j)
@@ -331,7 +329,6 @@ module ConnStab {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) 
     -- so past the connect the body is alive at.
     by-put : ClQ N (l ⊕ [ ix 0 ] ⊕ [ ix 0 ]) → Res
     by-put clm with end-by (Tab* n (ext ρι) b ρ*′ (p* ⊕ [ ix 0 ]) N) l
-      where open import simultaneous.TableEnv using (Tab*)
     ... | inj₂ al-l = pulled x₀ pl₀ alq
       where
         clS : ClS N l
