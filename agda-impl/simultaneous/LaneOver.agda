@@ -33,8 +33,6 @@ open import simultaneous.HorizonTree using (bdP)
 open import simultaneous.LaneEndSched using (laneX; laneXt)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.Placed using (module Placing)
-open import simultaneous.SibFair using (sib-twin)
-open import simultaneous.OwnSib using (own-sib)
 open import simultaneous.TableCorr using (OkAt; Rel; nl-ev)
 open import simultaneous.TableDen using (Admits; Aligned; admits-row; dbd; drow; w-mono⁼)
 open import simultaneous.TableEnv using (EnvR; World; hot-at; Out; RestAt; lw; lw*; maps)
@@ -71,17 +69,6 @@ module LaneOver {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     val*-⊑-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → val* N q ⊑ laneX (st* N q)
     val*-⊑-lane N {q} xo = subst (λ w → val* N q ⊑ laneX w) (sym (lane-val N xo))
       (⊑-trans (⊑-snoc⁺ (val* N q)) (⊑-⊕ˡ (val* N q ⊕ [ ix 1 ]) (ix 0 ∷ ix 1 ∷ laneXt (val* N q ⊕ [ ix 1 ]))))
-
-    -- A value's other children, fair to its lane.
-    lane-sib : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → ∀ j → ¬ j ≡ 1 → LFair N q asRow (q ⊕ [ ix j ]) (val* N q ⊕ [ ix j ])
-    lane-sib N {q} xo j nj =
-      subst (λ w → Fair (maps env) ρ N (q ⊕ [ ix 1 ]) w asRow (q ⊕ [ ix j ]) (val* N q ⊕ [ ix j ])) (lx-eq N xo)
-        (own-sib (Out.rest Os) N xo tt (nl-ev (RO.corr N) xo (λ ())) j (sub c₁) (ix 1 ∷ ix 0 ∷ ix j ∷ []) (ix 1) [] (sub c₁) (LS (st* N q)) tw)
-      where
-        v = val* N q
-        tw : Twin (q ⊕ [ ix j ]) (v ⊕ [ ix j ]) (q ⊕ [ ix 1 ]) (RO.φ N q ⊕ˡ (sub c₁ ∷ LS (st* N q)))
-        tw = subst (Twin (q ⊕ [ ix j ]) (v ⊕ [ ix j ]) (q ⊕ [ ix 1 ])) (trans (sym (subst (λ w → laneX (st* N q) ≡ laneX w) (lane-val N xo) refl)) (sym (lx-eq N xo)))
-               (twin-ext [] [] [] (ix 0 ∷ ix 1 ∷ laneXt (v ⊕ [ ix 1 ])) (sib-twin q v nj))
 
     -- THE SOURCE'S BOUNDARY'S PAIR, as the source's record has it.
     OBd : ℕ → Pos → Pos → Set₁
