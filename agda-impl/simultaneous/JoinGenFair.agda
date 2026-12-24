@@ -51,6 +51,7 @@ open import simultaneous.MergeCorr using (dec; skip-out; module MergeCorr)
 open import simultaneous.MergeParts using (module MergeParts)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.JoinGen using (module JoinGen)
+open import simultaneous.JoinGenPin using (module JoinGenPin)
 open import simultaneous.JoinGenRest using (module JoinGenRest)
 
 module JoinGenFair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
@@ -73,7 +74,8 @@ module JoinGenFair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
     open JoinGenRest.GenRest n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO Hd H using (Ψ; JParts; LRow; module Rests; module Ordered)
     open Rests Rs
     open Ordered Rs using (φL; nlv; lane-img; hand-img; end-nl; sameL; not-hand; handAt; fair-src; tw-hand; mark-put; LPut; lput; module Asm; bse; SParts; sb-of; spt-of; lr-of;
-      lpt-of; hr-of; lanes-asm; end-not-root; PinAt; pin-at)
+      lpt-of; hr-of; lanes-asm; end-not-root)
+    open JoinGenPin.GenPin n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J using (PinAt; mkPin; pin-at)
     module SO = MergeParts.SeatOrdOf.SeatOrd SO
     module SR = RestAt (Out.rest Os)
     module RL′ {N} (L : LaneRec N) = RestAt (Out.rest (LaneRec.lane L))
@@ -432,10 +434,10 @@ module JoinGenFair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
 
     j-pin-own : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e} → TR (Pd op N) y e → Unpinned e → ¬ Late′ N y → ∀ {k r l p′} → TR (Pd op N) k (pin r) → Put′ N k l → TR (Q′ N) l (pin p′)
               → φ′ N y ≺ p′ → y ≺ r
-    j-pin-own N {y} x un nl {k} {r} {l} {p′} xk pl yq lt = at (pin-at N xk (j→ xk) pl yq)
+    j-pin-own N {y} x un nl {k} {r} {l} {p′} xk pl yq lt = at (pin-at N xk pl yq)
       where
-        at : PinAt N k r p′ → y ≺ r
-        at (q , a , xo , yk , lk′ , l′ , pu , yr) = by (part (j→ x))
+        at : PinAt N k r l p′ → y ≺ r
+        at (mkPin {q} {a} xo yk lk′ _ _ _ _ l′ pu _ yr _) = by (part (j→ x))
           where
             Lr = RC N xo
 

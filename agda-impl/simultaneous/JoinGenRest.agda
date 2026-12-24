@@ -56,6 +56,7 @@ open import simultaneous.MergeParts using (module MergeParts)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.MergeCorr using (dec; skip-out)
 open import simultaneous.JoinGen using (module JoinGen)
+open import simultaneous.JoinGenPin using (module JoinGenPin)
 open import denotation.Laws.Truth.Connect.Cuts using (sib-row)
 open import denotation.Laws.Modulus using (ticks)
 
@@ -64,9 +65,6 @@ end-out ()
 
 out-inj : ∀ {X : Set} {a a′ : X} → _≡_ {A = Ev X} (out a) (out a′) → a ≡ a′
 out-inj refl = refl
-
-pin-inj : ∀ {X : Set} {x y : Pos} → _≡_ {A = Ev X} (pin x) (pin y) → x ≡ y
-pin-inj refl = refl
 
 module JoinGenRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
@@ -82,6 +80,7 @@ module JoinGenRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
     open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J hiding (lput-xr; lput-x; src-after; SFair; LParts)
     open MergeParts.SeatParts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO using (lput-xr; lput-x; SFair; LParts; RootMark; lZs; lφ-ˡ; lp-row; lp-put; kept-row; kept-put;
       srcZs; srcAt-ˡ; SrcPut; src-put; outer-put; hand-put; part-put; PutSplit; lput-end; Base; base; Kind; obase; base-one; not-base; val-img; outer-fair; twin-x; lanes-fair)
+    open JoinGenPin.GenPin n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J using (PinAt; mkPin; pin-at)
     module SO = MergeParts.SeatOrdOf.SeatOrd SO
 
     Ψ : Maps Γ
@@ -709,44 +708,9 @@ module JoinGenRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       -- A PIN'S PUT AGAINST A FAIR PAIR (`pin-fair`): every pin is a lane's,
       -- put where its lane puts it; the lane's own then.
 
-      PinAt : ℕ → Pos → Pos → Pos → Set
-      PinAt N k r p′ = Σ Pos λ q → Σ A λ a → Σ (oM N q (out a)) λ xo → RT N xo k (pin r) × RS N xo ≺ k
-                     × Σ Pos λ l′ → Rel.Put (Out.rel (LaneRec.lane (RC N xo))) N k l′ × TR (LaneRec.tab* (RC N xo)) l′ (pin p′)
-
-      pin-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k r l p′} (xo : oM N q (out a)) → Runs N q
-               → RT N xo k (pin r) → RS N xo ≺ k → Kept N q k r → Put′ N k l → TR (Q′ N) l (pin p′) → PinAt N k r p′
-      pin-lane N {q} {a} {k} {r} {l} {p′} xo rn y ly kp pl yq = go (lane-put→ xo y ly pl)
-        where
-          go : lPut (RC N xo) k l → PinAt N k r p′
-          go lp = q , a , xo , y , ly , l′ , pu , subst (λ z → TR (LaneRec.tab* (RC N xo)) l′ (pin z)) (sym p≡) yr′
-            where
-              Lp = proj₁ lp
-              l′ = proj₁ Lp
-              pu = proj₁ (proj₂ Lp)
-              E = proj₂ (proj₂ (proj₂ (proj₂ Lp)))
-              yr = proj₁ (proj₂ E)
-              pn = proj₂ (proj₂ (proj₂ E))
-              p₀ = proj₁ (pn (rt-tab N xo y))
-              yr′ : TR (LaneRec.tab* (RC N xo)) l′ (pin p₀)
-              yr′ = subst (TR (LaneRec.tab* (RC N xo)) l′) (proj₁ (proj₂ (pn (rt-tab N xo y)))) yr
-              at : l ≡ l′ ⊕ [ ix 0 ]
-              at = proj₂ (proj₂ (pn (rt-tab N xo y)))
-              row : TR (Q′ N) l (pin p₀)
-              row = subst (λ z → TR (Q′ N) z (pin p₀)) (sym at)
-                      (pin-row* N xo rn y ly kp (subst (lPut (RC N xo) k) at lp) (rt*-of N xo y (LCo.lane-pin-row (RC N xo) yr′))
-                        (λ F′ lt → RL′.pin-fair (RC N xo) N ⦃ rc-ok N xo ⦄ F′ {k} {r} {l′} {p₀} (rt-tab N xo y) pu yr′ lt))
-              p≡ : p′ ≡ p₀
-              p≡ = pin-inj (core-func {op} yq row)
-
-      pin-at : ∀ N ⦃ _ : OkAt Sp N ⦄ {k r l p′} → TR (Pd op N) k (pin r) → MJ.Jc N k (pin r) → Put′ N k l → TR (Q′ N) l (pin p′) → PinAt N k r p′
-      pin-at N x (Joining.opin x₀) pl yq            = ⊥-elim (no-opin x x₀)
-      pin-at N x (Joining.lane xo rn yl nc _) pl yq = pin-lane N xo rn (proj₁ (lane→ N xo yl)) (proj₂ (lane→ N xo yl)) (inj₁ nc) pl yq
-      pin-at N x (Joining.left xo rn yl nr i) pl yq = pin-lane N xo rn (proj₁ (lane→ N xo yl)) (proj₂ (lane→ N xo yl)) (inj₂ (i , nr)) pl yq
-      pin-at N x (Joining.run () _) pl yq
-
       j-pin-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair Ψ ρ N p p* asRow u u* → ∀ {k r l p′} → TR (Pd op N) k (pin r) → Put′ N k l → TR (Q′ N) l (pin p′)
                  → u* ≺ p′ → u ≺ r
-      j-pin-fair N {u} F {k} {r} {p′ = p′} x pl yq h = by (pin-at N x (j→ x) pl yq)
+      j-pin-fair N {u} F {k} {r} {p′ = p′} x pl yq h = by (pin-at N x pl yq)
         where
-          by : PinAt N k r p′ → u ≺ r
-          by (_ , _ , xo , y , _ , _ , pu , yr) = RL′.pin-fair (RC N xo) N ⦃ rc-ok N xo ⦄ (seat-fair N xo F) (rt-tab N xo y) pu yr h
+          by : ∀ {l} → PinAt N k r l p′ → u ≺ r
+          by (mkPin xo y _ _ _ _ _ _ pu _ yr _) = RL′.pin-fair (RC N xo) N ⦃ rc-ok N xo ⦄ (seat-fair N xo F) (rt-tab N xo y) pu yr h

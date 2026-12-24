@@ -16,6 +16,7 @@ module simultaneous.JoinGenHang where
 open import Data.Bool using (T; if_then_else_)
 open import Data.List using ([]; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All)
+open import Data.Maybe using (Maybe)
 import Data.Maybe as M
 open import Data.Nat using (ℕ; _≤_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
@@ -40,7 +41,7 @@ open import simultaneous.HorizonTree using (Cut)
 open import simultaneous.HorizonJoin using (module JoinBd)
 import quickcheck.Tabled as Tb
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableCorr using (OkAt; Rel; nl-ev; Stable; PinPull; rel-pull; rel-put-pull; Same)
+open import simultaneous.TableCorr using (OkAt; Rel; nl-ev; Stable; Steady; PinPull; rel-pull; rel-put-pull; Same)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (Ren; _⊕ˡ_; ⊑-⊕ˡ; Tab)
 open import simultaneous.TableDen using (Aligned; Admits)
@@ -50,6 +51,7 @@ open import simultaneous.MergeCorr using (module MergeCorr)
 open import simultaneous.MergeParts using (module MergeParts)
 open import simultaneous.TableFlat using (module Flat; unpin-pin←)
 open import simultaneous.JoinGen using (module JoinGen)
+open import simultaneous.JoinGenPin using (module JoinGenPin)
 open JoinBd using (outerB)
 
 module JoinGenHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
@@ -67,6 +69,7 @@ module JoinGenHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
     open MergeParts.SeatParts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO using (srcZs; srcAt-ˡ; SrcPut; src-put; outer-put; hand-put; lZs; lφ-ˡ)
     open JoinGen.GenBase n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO using (g-each-bd←)
     open JoinGen.GenBase.Pairs.Hangs H using (bd*→; done-src; done-lane)
+    open JoinGenPin.GenPin n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J using (PinAt; mkPin; pin-at)
 
     -- Before the elaborated joiner's hangs at a cut.
     CQ : ℕ → Pos → Set
@@ -78,6 +81,14 @@ module JoinGenHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
     -- Before a lane's elaborated hangs at a cut.
     LClear : ℕ → ∀ {N′} → LaneRec N′ → Pos → Set
     LClear N R z = Cuts.Clear (λ M → TR (tabE (LaneRec.a R) (LaneRec.stE R) M)) (Rel.Bd* (Out.rel (LaneRec.lane R))) N z
+
+    -- Before a lane's plain hangs at a cut, and before those of its
+    -- elaborated ones a connect holds.
+    LClear₀ : ℕ → ∀ {N′} → LaneRec N′ → Pos → Set
+    LClear₀ N R z = Cuts.Clear (λ M → TR (Tab n (f (LaneRec.a R)) ρ (LaneRec.st R) M)) (Rel.Bd (Out.rel (LaneRec.lane R))) N z
+
+    LHeld : ℕ → ∀ {N′} → LaneRec N′ → Pos → Pos → Set
+    LHeld N R r z = Cuts.HeldClear (λ M → TR (tabE (LaneRec.a R) (LaneRec.stE R) M)) (Rel.Bd* (Out.rel (LaneRec.lane R))) N r z
 
     -- Where a lane's row hangs: at its image, shown, or where placed.
     ZRow : ∀ N {q a} → oM N q (out a) → Pos → Ev B → Pos → Set
@@ -98,7 +109,8 @@ module JoinGenHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
     -- value's image before its lane's elaborated subscription; and a
     -- running, uncut lane row's lane, at a shallower cut before which
     -- where the row hangs lies, running, uncut, clear, seated alike and
-    -- started there.
+    -- started there; and so a pin's lane, uncut at its connect, where the
+    -- cut settles both connects.
     record Settles : Set₁ where
       field
         done*-agree : ∀ {N N′ z} → N ≤ N′ → CQ N z → (MJ*.J.Done N z → MJ*.J.Done N′ z) × (MJ*.J.Done N′ z → MJ*.J.Done N z)
@@ -109,6 +121,12 @@ module JoinGenHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
                     → ZRow N′ xo′ k e z → laneX (RS* N′ xo′) ≼ z → CQ N z
                     → Runs N q × ¬ Off N q m × LClear N (RC N′ xo′) z × SeatSame (RC N xo) (RC N′ xo′) × Live N xo
                       × OkAt (LaneRec.Sl (RC N′ xo′)) N
+        pin-settle : ∀ {N N′ q a k r l′ r*} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → (xo′ : oM N′ q (out a))
+                   → RT N′ xo′ k (pin r) → RS N′ xo′ ≺ k → Runs N′ q → ¬ Off N′ q r → T (inside r k)
+                   → Rel.Put (Out.rel (LaneRec.lane (RC N′ xo′))) N′ k l′ → TR (LaneRec.tab* (RC N′ xo′)) l′ (pin r*)
+                   → Cuts.Clear (λ M → TR (Pd op M)) (jbd op) N r → CQ N r* → Cuts.HeldClear (λ M → TR (Q′ M)) (jbd* op) N r* l′
+                   → Σ (oM N q (out a)) λ xo → Runs N q × ¬ Off N q r × LClear₀ N (RC N′ xo′) r × LClear N (RC N′ xo′) r* × LHeld N (RC N′ xo′) r* l′
+                     × SeatSame (RC N xo) (RC N′ xo′) × Live N xo × OkAt (LaneRec.Sl (RC N′ xo′)) N
 
     ----------------------------------------------------------------------
     -- ONE LANE, TWO CUTS: a row of the deeper cut's record, imaged before
@@ -151,6 +169,27 @@ module JoinGenHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
         end≡ = end-agree (Tab n (f a) ρ (sa ⊕ [ ix 1 ]) N) (Tab n (f a) ρ (sa ⊕ [ ix 1 ]) N′)
                  (proj₁ (upto ag {k} {end} (≼-refl {k}))) (proj₂ (upto ag {k} {end} (≼-refl {k})))
         r₀ = proj₂ (upto (Cuts.Bounded.fwd (Rel.bounded* R₁) {N} {l′} lc le) {l′} {e*} (≼-refl {l′})) r
+
+    -- A lane's pin settles where both its connects do, placed alike.
+    lpin-pull : ∀ {N N′ k r l r* l′} (R : LaneRec N) (R′ : LaneRec N′) ⦃ o : OkAt (LaneRec.Sl R′) N ⦄ ⦃ o′ : OkAt (LaneRec.Sl R′) N′ ⦄ → SeatSame R R′
+              → (∀ M y → Same (Out.rel (LaneRec.lane R′)) (Out.rel (LaneRec.lane R)) M y) → N ≤ N′
+              → TR (LaneRec.tab R′) k (pin r) → lPut R′ k l → Rel.Put (Out.rel (LaneRec.lane R′)) N′ k l′ → laneX (LaneRec.stE R′) ≼ l′ → l ≡ l′ ⊕ [ ix 0 ]
+              → TR (LaneRec.tab* R′) l′ (pin r*) → LClear₀ N R′ r → LClear N R′ r* → LHeld N R′ r* l′
+              → TR (LaneRec.tab R) k (pin r) × lPut R k l
+    lpin-pull {N} {N′} {k} {r} {l} {r*} {l′} (laneRec a sa st _ _ _ _ _ _ _ _) (laneRec _ _ _ _ _ _ _ _ _ _ ln′) ⦃ o ⦄ ⦃ o′ ⦄ (refl , refl , refl) sm le y′
+              (_ , ef′ , _) P′ bnd at yr lc₀ lc hc =
+      y , ((l′ , Same.put→ (sm N k) (proj₂ pp) , bnd , inj₂ at , pin r* , r₀ , (λ _ ()) , (λ _ → r* , refl , at)) , trans end≡ ef′ , λ x → inj₂ (r , Rel.func R₁ x y))
+      where
+        R₁ = Out.rel ln′
+        pp = Steady.pin-pull (Rel.steady R₁) ⦃ o ⦄ ⦃ o′ ⦄ le y′ P′ yr lc₀ lc hc
+        y = proj₁ pp
+        no-end : ∀ {X : Set} {r₁ : Pos} {t : Maybe (Tb.Listed B)} → (∀ {e e′} → TR t k e → TR t k e′ → e ≡ e′) → TR t k (pin r₁) → TR t k end → X
+        no-end fn x z with fn x z
+        ... | ()
+        end≡ : endAt (Tab n (f a) ρ (sa ⊕ [ ix 1 ]) N) k ≡ endAt (Tab n (f a) ρ (sa ⊕ [ ix 1 ]) N′) k
+        end≡ = end-agree (Tab n (f a) ρ (sa ⊕ [ ix 1 ]) N) (Tab n (f a) ρ (sa ⊕ [ ix 1 ]) N′)
+                 (no-end (Rel.func R₁) y) (no-end (Rel.func R₁) y′)
+        r₀ = proj₂ (Cuts.Bounded.fwd-pin (Rel.bounded* R₁) {N} {r*} {l′} lc hc le {l′} (≼-refl {l′})) yr
 
     module Settled (St : Settles) where
       open Settles St
@@ -442,14 +481,33 @@ module JoinGenHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       put-j le (Joining.rpass () _ _) _ _ _
       put-j le (Joining.rhand () _) _ _ _
 
-      postulate
-        -- A PIN OF THE JOINER PLACED ON AN ELABORATED PIN whose connect the
-        -- shallower cut settles is the shallower cut's, placed there: its
-        -- lane's, by the lane's record.
-        gn-pin-pull : PinPull Sp (λ N → TR (Pd op N)) (λ N → TR (Q′ N)) Put′ (jbd op) (jbd* op)
+      -- A PIN OF THE JOINER PLACED ON AN ELABORATED PIN whose connect the
+      -- shallower cut settles is the shallower cut's, placed there: its
+      -- lane's, by the lane's record.
+      pin-j : PinPull Sp (λ N → TR (Pd op N)) (λ N → TR (Q′ N)) Put′ (jbd op) (jbd* op)
+      pin-j {N} {N′} {k} {r} {l} {r*} le x pl yq cp cq hc = go (pin-at N′ x pl yq)
+        where
+          go : PinAt N′ k r l r* → TR (Pd op N) k (pin r) × Put′ N k l
+          go (mkPin xo′ y′ ly′ rn′ nr′ ins lp l′ P′ bnd yr at) =
+            left-row xo rn (lv (proj₁ q)) ly nr ins , lane-put← xo (lv (proj₁ q)) ly (proj₂ q)
+            where
+              l′≼ : l′ ≼ l
+              l′≼ = subst (l′ ≼_) (sym at) (⊑-≼ (⊑-snoc⁺ l′))
+              ss = pin-settle le xo′ y′ ly′ rn′ nr′ ins P′ yr cp cq (λ {b} bd → ≼-≺-≺ {l′} {l} {b} l′≼ (hc bd))
+              xo = proj₁ ss
+              rn = proj₁ (proj₂ ss)
+              nr = proj₁ (proj₂ (proj₂ ss))
+              t₁ = proj₂ (proj₂ (proj₂ ss))
+              t₂ = proj₂ (proj₂ (proj₂ t₁))
+              sa = proj₁ t₂
+              lv = proj₁ (proj₂ t₂)
+              q = lpin-pull (RC N xo) (RC N′ xo′) ⦃ proj₂ (proj₂ t₂) ⦄ ⦃ rc-ok N′ xo′ ⦄ sa (lane-same xo xo′ (proj₂ (proj₂ sa))) le
+                    (rt-tab N′ xo′ y′) lp P′ bnd at yr (proj₁ t₁) (proj₁ (proj₂ t₁)) (proj₁ (proj₂ (proj₂ t₁)))
+              ly : RS N xo ≺ k
+              ly = subst (_≺ k) (cong (_⊕ [ ix 1 ]) (sym (proj₁ (proj₂ sa)))) ly′
 
       stable : Stable Sp (λ N → TR (Pd op N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ (jbd op) (jbd* op)
       stable = record
         { pull     = λ le x un nl cl* → pull-j le (j→ x) un nl cl*
         ; put-pull = λ le x pl cl* → put-j le (j→ x) x pl cl*
-        ; pin-pull = gn-pin-pull }
+        ; pin-pull = pin-j }
