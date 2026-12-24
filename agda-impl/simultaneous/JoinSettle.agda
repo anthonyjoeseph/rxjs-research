@@ -100,7 +100,7 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
   module Plain {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                (J : MergeCorr.Joiners.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk)
                (H : JoinMerge.Base.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J) where
-    open Parts Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (module LaneRec; lφ; lPut)
+    open Parts Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (LaneRec; module LaneRec; lφ; lPut)
     open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
       using (oM; oM*; LM; LM*; RC; RL; rc-ok; rc-ok<; mg-lane-same; mergeSeat; mg-val←; st*; val*; st*-val; each-row; module Joiner; module Joins)
     open Joiner J using (op; Runs; Off; Runs*; Off*; runs→; runs←; off-up; img-on; put-on; left-pin*)
