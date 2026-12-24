@@ -38,8 +38,10 @@ open import simultaneous.TableCorr using (OkAt; Rel; nl-ev; Across; Stable; PinP
   Same)
 open import simultaneous.TableKit using (TR; Got; ends) renaming (M to Matches)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; module SubX)
-open import simultaneous.TableEnv using (LinkedOn; Ren; Tab; got-ok; pin-ok; after-ok; pin-after-ok; Aligned; EnvR; maps; lw; lw*;
-  Admits; tab-at; admits-row; SameBd; Out; _⊕ˡ_; ⊑-⊕ˡ)
+open import simultaneous.TablePos using (Ren; Tab; got-ok; pin-ok; after-ok; pin-after-ok; _⊕ˡ_; ⊑-⊕ˡ)
+open import simultaneous.TableDen using (Aligned; Admits; tab-at; admits-row)
+open import simultaneous.TableFair using (LinkedOn)
+open import simultaneous.TableEnv using (EnvR; maps; lw; lw*; SameBd; Out)
 open import Function using (Equivalence; _⇔_)
 open JoinBd using (outerB; laneB; laneH)
 

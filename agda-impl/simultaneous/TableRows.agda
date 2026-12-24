@@ -26,7 +26,7 @@ open import quickcheck.Tabled using (Row; Listed; _⊣_; rows; bind; lanes; merg
   rejoinRow; pastRows)
 open import quickcheck.Tabled.Exact.Base using (cm⁺; cm⁻; when⁺; when⁻; if⁻; offT; all⁺; all⁻; T-not; not-T; ends⁻; mapM⁺; fromT; pastRows⁺)
 open import simultaneous.Listing using (walkN)
-open import simultaneous.TableEnv using (_⊕ˡ_; ⊕ˡ-⊕)
+open import simultaneous.TablePos using (_⊕ˡ_; ⊕ˡ-⊕)
 
 ------------------------------------------------------------------------
 -- Positions

@@ -42,9 +42,10 @@ open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; Stable; across-of; steady-of)
 open import simultaneous.TableKit using (TR; Got) renaming (M to Matches)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
-open import simultaneous.TableEnv using (Ren; got-ok; pin-ok; after-ok; pin-after-ok; LinkedOn; lv-of; Aligned; EnvR; maps; lw; lw*;
-  den; Admits; SameBd; same-bd; RestAt; Maps; Linked; AlignedAt; Alike; relMap; Lvl; Fair; Order; Ahead; Twin; EnvCut; BdFair; shownᵇ; _⊕ˡ_; PutPast)
-  renaming (Parts to PartsAt)
+open import simultaneous.TablePos using (Ren; got-ok; pin-ok; after-ok; pin-after-ok; Linked; Alike; Lvl; Order; Ahead; Twin; shownᵇ; _⊕ˡ_)
+open import simultaneous.TableDen using (Aligned; den; Admits; Maps; AlignedAt)
+open import simultaneous.TableFair using (LinkedOn; lv-of; Fair; BdFair) renaming (Parts to PartsAt)
+open import simultaneous.TableEnv using (EnvR; maps; lw; lw*; SameBd; same-bd; RestAt; relMap; EnvCut; PutPast)
 open JoinBd using (outerB; laneB; laneH)
 
 

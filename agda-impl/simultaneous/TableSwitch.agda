@@ -44,7 +44,10 @@ open import simultaneous.MergeOrd using (inside-inst)
 open import simultaneous.TableMerge using (module MergeTab)
 open import simultaneous.TableCorr using (OkAt; Corr)
 open import simultaneous.TableKit using (TR; Got) renaming (M to Matches)
-open import simultaneous.TableEnv using (Ren; LinkedOn; lv-of; Aligned; EnvR; maps; lw; lw*; Admits; Ahead; Fair)
+open import simultaneous.TablePos using (Ren; Ahead)
+open import simultaneous.TableDen using (Aligned; Admits)
+open import simultaneous.TableFair using (LinkedOn; lv-of; Fair)
+open import simultaneous.TableEnv using (EnvR; maps; lw; lw*)
 
 open import Relation.Nullary using (¬_)
 import denotation.EmissionSet as ES

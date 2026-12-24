@@ -40,9 +40,10 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev)
 open import simultaneous.TableKit using (TR; m-ss; m-ee; ends) renaming (M to Matches)
-open import simultaneous.TableEnv using (LinkedOn; lv-of; Ren; Tab; Admits; EnvR; lw; lw*; Aligned; maps; Out; RestAt; Parts; _⊕ˡ_;
-  ⊑-⊕ˡ; inst-ˡ; Fair; Twin; Ahead; twin-sym; twin-ext; ord-ext; ord-back; rel-twin; rel-pre;
-  tab-func)
+open import simultaneous.TablePos using (Ren; Tab; _⊕ˡ_; ⊑-⊕ˡ; inst-ˡ; Twin; Ahead; twin-sym; twin-ext; ord-ext; ord-back)
+open import simultaneous.TableDen using (Admits; Aligned; tab-func)
+open import simultaneous.TableFair using (LinkedOn; lv-of; Parts; Fair)
+open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out; RestAt; rel-twin; rel-pre)
 open import simultaneous.LaneEndSched using (laneX; readerR)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)

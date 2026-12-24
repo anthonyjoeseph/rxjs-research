@@ -28,8 +28,9 @@ open import denotation.Laws.Worlds using (_⊑_; ⊑-snoc; ⊑-≼; ⊕-injʳ)
 open import denotation.Position using (Label; ix; sub; _⊕_)
 import quickcheck.Tabled as Tb
 open import simultaneous.CutAlike using (al-twin)
-open import simultaneous.TableEnv using (Maps; AlignedAt; alignedAt-⊕; Linked; linked-l; linked-r; SeatedAt; seat-at; Fair; fair; fair-dn;
-  NoSub; ns-ix; lane-up; lane-of; lane-at-dn; Twin; twin-ext; ψ; _⊕ˡ_)
+open import simultaneous.TablePos using (Linked; linked-l; linked-r; NoSub; ns-ix; lane-up; Twin; twin-ext; ψ; _⊕ˡ_)
+open import simultaneous.TableDen using (Maps; AlignedAt; alignedAt-⊕)
+open import simultaneous.TableFair using (SeatedAt; seat-at; Fair; fair; fair-dn; lane-of; lane-at-dn)
 open import simultaneous.TableKit using (Rows)
 open import simultaneous.TakeCut using (inst-⊕)
 

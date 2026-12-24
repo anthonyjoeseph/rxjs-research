@@ -26,7 +26,9 @@ open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-trans; ≺-
 open import denotation.Laws.Worlds using (_⊑_; ⊑-snoc; ⊑-snoc⁺; ⊑-≼)
 open import denotation.Position using (_⊕_)
 import quickcheck.Tabled as Tb
-open import simultaneous.TableEnv using (Lvl; Placed; Alike; AlignedAt; Maps; EnvCut; Twin; Order; ψ; late; cut; cut-put; other)
+open import simultaneous.TablePos using (Lvl; Placed; Alike; Twin; Order; ψ; late; cut; cut-put; other)
+open import simultaneous.TableDen using (AlignedAt; Maps)
+open import simultaneous.TableEnv using (EnvCut)
 open import simultaneous.TableKit using (Rows)
 
 -- A placement past a position's subscription stays placed one label down.

@@ -56,9 +56,10 @@ open import simultaneous.Horizon using (Tag; free; held)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import simultaneous.HorizonTree using (EnvB; module FlatW)
 open import simultaneous.TreeBounded using (env-elim; env-in)
-open import simultaneous.TableEnv using (tab-at; den-ex; den; den-ok; admits-at; w-mono; HotD; admits-step; Ren; Maps; RestAt; Out; out; same-bd; Full; Coh; Tab; Tab*; wk; fair-dn; fair-ord; before-lane; Alike; alike; cut; cut-put; EnvR; maps; lw; lw*; Admits; EnvCut; BdFair; LaneFree;
-  Aligned; LinkedOn; AlignedAt; alignedAt-r*; Linked; linked-r*; Lvl; Fair; Order; Twin; Parts; shownᵇ; _⊕ˡ_; ⊑-⊕ˡ; ⊑-cmp; ⊕-ˡ;
-  apart-ext; ord-ext; ahead-back; flat-ap; img-row; ord-down; ahead-up; Ahead; Placed; PutPast; dbd; FairAll; HangTo; HangFrom; plain-free; elab-free; both-held; hangs→; hangs←)
+open import simultaneous.TablePos using (Ren; Tab; Tab*; wk; Alike; alike; cut; cut-put; Linked; linked-r*; Lvl; Order; Twin; shownᵇ; _⊕ˡ_; ⊑-⊕ˡ; ⊑-cmp; ⊕-ˡ; apart-ext; ord-ext; ord-down; ahead-up; Ahead; Placed)
+open import simultaneous.TableDen using (tab-at; den-ex; den; den-ok; admits-at; w-mono; HotD; admits-step; Maps; Admits; Aligned; AlignedAt; alignedAt-r*; dbd)
+open import simultaneous.TableFair using (fair-dn; fair-ord; before-lane; BdFair; LaneFree; LinkedOn; Fair; Parts)
+open import simultaneous.TableEnv using (RestAt; Out; out; same-bd; Full; Coh; EnvR; maps; lw; lw*; EnvCut; ahead-back; flat-ap; img-row; PutPast; FairAll; HangTo; HangFrom; plain-free; elab-free; both-held; hangs→; hangs←)
 open import simultaneous.TableFlat using (module Flat; ≼-ˡ; module TabRows; unpin-pin←; in-if)
 open import simultaneous.TableRows using (proper⊆; part-≺; rejoin-inv)
 open import simultaneous.MergeEach using (unpin-end; rejoin-end)

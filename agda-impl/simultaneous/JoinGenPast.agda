@@ -38,8 +38,10 @@ import quickcheck.Tabled as Tb
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.TableEnv using (LinkedOn; RestAt; Ren; EnvR; maps; lw; lw*; Admits; Aligned; shownᵇ; Out; _⊕ˡ_;
-  ord-down; ord-ext; flat-ap; img-row; ahead-back)
+open import simultaneous.TablePos using (Ren; shownᵇ; _⊕ˡ_; ord-down; ord-ext)
+open import simultaneous.TableDen using (Admits; Aligned)
+open import simultaneous.TableFair using (LinkedOn)
+open import simultaneous.TableEnv using (RestAt; EnvR; maps; lw; lw*; Out; flat-ap; img-row; ahead-back)
 open import simultaneous.MergeParts using (below-mark)
 open import simultaneous.LaneEndSched using (laneX)
 open import simultaneous.MergeCorr using (module MergeCorr)

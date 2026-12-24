@@ -39,11 +39,10 @@ open import simultaneous.TableKit using (TR; Got)
 open import simultaneous.Horizon using (Tag; free; held; hold; module Cuts; module ConnBd)
 open import simultaneous.HorizonCorr using (module Inter; module Wrap; Own; OwnPut; Btw; PB; PA)
 open import denotation.Up using (up; up-⊕)
-open import simultaneous.TableEnv using (Ren; wk; got-ok; pin-ok; after-ok; pin-after-ok; Tab; Tab*; _⊕ˡ_; ⊑-⊕ˡ; linked-r*; Aligned;
-  aligned-r*; LinkedOn; linked-on; ns-[]; RestAt; Out; EnvR; maps; lw; lw*; hot-coh; env-wk;
-  env-wk-eq; EnvEq; Full; Coh; Admits; DenOf; den-cons; dbd; tab-func; tab-flat; tab-at; SameBd; sameBd; EnvCut;
-  BdFair; Fair; FairAll; HangTo; HangFrom; plain-free; elab-free; both-held; hangs→; hangs←;
-  twin-sym; dsettles)
+open import simultaneous.TablePos using (Ren; wk; got-ok; pin-ok; after-ok; pin-after-ok; Tab; Tab*; _⊕ˡ_; ⊑-⊕ˡ; linked-r*; ns-[]; twin-sym)
+open import simultaneous.TableDen using (Aligned; aligned-r*; Admits; DenOf; den-cons; dbd; tab-func; tab-flat; tab-at; dsettles)
+open import simultaneous.TableFair using (LinkedOn; linked-on; BdFair; Fair)
+open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*; hot-coh; env-wk; env-wk-eq; EnvEq; Full; Coh; SameBd; sameBd; EnvCut; FairAll; HangTo; HangFrom; plain-free; elab-free; both-held; hangs→; hangs←)
 open import simultaneous.TreeBounded using (listHot; tree-bounded; flat-bounded; env-elim; env-in)
 open import simultaneous.HorizonTree using (bd; BdEnv; EnvB; module FlatW; bodyρ; bodyU; Cut)
 

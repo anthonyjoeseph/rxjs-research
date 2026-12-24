@@ -41,12 +41,10 @@ open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev)
 open import simultaneous.LaneEnd using (corr-end)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
-open import simultaneous.TableEnv using (LinkedOn; lv-of; AlignedAt; alignedAt-r*; Ren; Maps; EnvR; maps; lw; lw*; Admits; Aligned;
-  Linked; Alike; Placed; relMap; shownᵇ; Fair; Order; Ahead; Twin; Parts; EnvCut; BdFair;
-  RestAt; SameBd; same-bd; Out; _⊕ˡ_; rel-twin; rel-pre; ord-back; apart-ext; Lvl; lvl-sub;
-  pl-sub; alike; cut; cut-put; ⊑-⊕ˡ; fair-to; fair-dn; LaneAt; LaneFair; LaneFree; ord-down;
-  ahead-up; twin-ext; linked-l*; linked-r*; lt-up; PutPast; ord-ext; flat-ap; img-row;
-  ahead-back; before-lane; lane-of-ext; row-free; admits-row)
+open import simultaneous.TablePos using (Ren; Linked; Alike; Placed; shownᵇ; Order; Ahead; Twin; _⊕ˡ_; ord-back; apart-ext; Lvl; lvl-sub; pl-sub; alike; cut; cut-put; ⊑-⊕ˡ; ord-down; ahead-up; twin-ext; linked-l*; linked-r*; lt-up; ord-ext)
+open import simultaneous.TableDen using (AlignedAt; alignedAt-r*; Maps; Admits; Aligned; row-free; admits-row)
+open import simultaneous.TableFair using (LinkedOn; lv-of; Fair; Parts; BdFair; fair-to; fair-dn; LaneAt; LaneFair; LaneFree; before-lane; lane-of-ext)
+open import simultaneous.TableEnv using (EnvR; maps; lw; lw*; relMap; EnvCut; RestAt; SameBd; same-bd; Out; rel-twin; rel-pre; PutPast; flat-ap; img-row; ahead-back)
 open import simultaneous.LaneEndSched using (readerR; laneX)
 open import simultaneous.JoinHang using (module JoinHang; sib-apart; cons-of)
 open import simultaneous.JoinHangBy using (module JoinHangBy)

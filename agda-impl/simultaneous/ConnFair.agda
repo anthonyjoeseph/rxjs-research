@@ -37,9 +37,10 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (Rel; module Rel; OkAt; Corr; module Corr)
 open import simultaneous.TableKit using (Rows; TR)
-open import simultaneous.TableEnv
-  using (Below; Ren; ψ; Tab; LinkedOn; RestAt; Out; EnvR; maps; lw; lw*; Admits; Fair; fair; fair-dn; fair-ord; Order; Maps;
-  _⊕ˡ_; ⊕ˡ-⊕; ⊑-⊕ˡ; ord-down; late; ns-ix; SeatedAt; seat-at; seat-of; seat-dn; HotsLive; linked-l; linked-r)
+open import simultaneous.TablePos using (Ren; ψ; Tab; Order; _⊕ˡ_; ⊕ˡ-⊕; ⊑-⊕ˡ; ord-down; late; ns-ix; linked-l; linked-r)
+open import simultaneous.TableDen using (Admits; Maps; HotsLive)
+open import simultaneous.TableFair using (Below; LinkedOn; Fair; fair; fair-dn; fair-ord; SeatedAt; seat-at; seat-of; seat-dn)
+open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*)
 open import simultaneous.TableHot using (annZs; module ConnEnv)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)

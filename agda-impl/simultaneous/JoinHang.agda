@@ -49,9 +49,10 @@ open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev; off*-mark; rel-pull; rel-put-pull; Same)
 open import simultaneous.TableKit using (TR; Got; ends) renaming (M to Matches)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB; PA)
-open import simultaneous.TableEnv using (LinkedOn; lv-of; Ren; Tab; Tab*; Aligned; EnvR; maps; lw; lw*; Admits; tab-func; dbd; SameBd;
-  Out; wk; _⊕ˡ_; RestAt; Order; twin-sym; ord-ext; ⊑-⊕ˡ; EnvCut; BdFair; Fair; LaneFree;
-  shownᵇ; Twin; twin-ext; linked-l; linked-r; linked-r*; lt-up)
+open import simultaneous.TablePos using (Ren; Tab; Tab*; wk; _⊕ˡ_; Order; twin-sym; ord-ext; ⊑-⊕ˡ; shownᵇ; Twin; twin-ext; linked-l; linked-r; linked-r*; lt-up)
+open import simultaneous.TableDen using (Aligned; Admits; tab-func; dbd)
+open import simultaneous.TableFair using (LinkedOn; lv-of; BdFair; Fair; LaneFree)
+open import simultaneous.TableEnv using (EnvR; maps; lw; lw*; SameBd; Out; RestAt; EnvCut)
 open import Function using (Equivalence; _⇔_; mk⇔)
 open import simultaneous.MergeCorr using (dec; skip-out)
 open JoinBd using (outerB; laneB; laneH)

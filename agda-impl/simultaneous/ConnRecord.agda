@@ -24,8 +24,10 @@ open import simultaneous.TableCorr using (Rel; module Rel; OkAt; across-of; stea
 open import simultaneous.TableKit using (TR)
 open import simultaneous.HorizonConn using (Mark; PairOwes; module PairOwes)
 open import simultaneous.HorizonCorr using (module Inter; module Sub; Own; OwnPut; Btw; PB; PA)
-open import simultaneous.TableEnv
-  using (Ren; Aligned; LinkedOn; Out; EnvR; maps; lw; lw*; Admits)
+open import simultaneous.TablePos using (Ren)
+open import simultaneous.TableDen using (Aligned; Admits)
+open import simultaneous.TableFair using (LinkedOn)
+open import simultaneous.TableEnv using (Out; EnvR; maps; lw; lw*)
 open import simultaneous.TableFlat using (module TabRows)
 open import simultaneous.TableHot using (module ConnEnv)
 open TabRows using (endAt; endAt-I; endAt-E)

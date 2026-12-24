@@ -40,9 +40,10 @@ open import simultaneous.TableKit using (TR)
 open import simultaneous.MergeEach using (end-agree)
 open import simultaneous.AnnRows using (module Ann)
 open import simultaneous.CutAlike using (lvl-btw; pl-btw)
-open import simultaneous.TableEnv
-  using (Ren; π; Lvl; Placed; shownᵇ; cut; cut-put; Aligned; LinkedOn; RestAt; Out; EnvR; maps; lw;
-  lw*; Admits; admits-step; other; Ahead; _⊕ˡ_; ⊑-⊕ˡ)
+open import simultaneous.TablePos using (Ren; π; Lvl; Placed; shownᵇ; cut; cut-put; other; Ahead; _⊕ˡ_; ⊑-⊕ˡ)
+open import simultaneous.TableDen using (Aligned; Admits; admits-step)
+open import simultaneous.TableFair using (LinkedOn)
+open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*)
 open import simultaneous.TableHot using (annZs; endZs; reader*; module ConnEnv)
 open import simultaneous.ConnTable using (module Conn; if-t→; if-t←; if-f→; if-f←)
 

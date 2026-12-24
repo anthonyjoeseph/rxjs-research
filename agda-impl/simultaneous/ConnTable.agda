@@ -49,12 +49,10 @@ open import simultaneous.HorizonConn using (Mark; ConnParts; module ConnParts; m
 open import simultaneous.ConnPairX using (module ConnPairX)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB; PA)
 open import denotation.Up using (up; up-⊕)
-open import simultaneous.TableEnv
-  using (Ren; ψ; π; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; Linked; Lvl; shownᵇ;
-  Alike; alike; cut; cut-put; before-lane; Maps; Aligned; aligned-⊕; alignedAt-⊕; AlignedAt;
-  LinkedOn; RestAt; Out; out-at; same-out; out-same; bd-read; SameBd; HotR; EnvR; envR; maps; lw; lw*; hot; hot-coh; EnvCut;
-  Admits; dbd; admits-step; admits-wk; tab-func; tab-flat; BdFair; Fair; fair-wk; Parts; _⊕ˡ_;
-  Twin; FairAll; HangTo; HangFrom; hbd; tab-at; ⊑-⊕ˡ; ⊑ˡ-up; seat-wk; seat-of; ns-ix)
+open import simultaneous.TablePos using (Ren; ψ; π; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; Linked; Lvl; shownᵇ; Alike; alike; cut; cut-put; _⊕ˡ_; Twin; ⊑-⊕ˡ; ⊑ˡ-up; ns-ix)
+open import simultaneous.TableDen using (Maps; Aligned; aligned-⊕; alignedAt-⊕; AlignedAt; Admits; dbd; admits-step; admits-wk; tab-func; tab-flat; hbd; tab-at)
+open import simultaneous.TableFair using (before-lane; LinkedOn; BdFair; Fair; fair-wk; Parts; seat-wk; seat-of)
+open import simultaneous.TableEnv using (RestAt; Out; out-at; same-out; out-same; bd-read; SameBd; HotR; EnvR; envR; maps; lw; lw*; hot; hot-coh; EnvCut; FairAll; HangTo; HangFrom)
 open import simultaneous.TableFlat using (any-≟; module TabRows)
 open import quickcheck.Tabled.Exact.Base using (≟-refl; complete; sound)
 open import simultaneous.TableHot using (annotate-tag; annotate-to; reader*; annZs; endZs; end-false; annotate-bd; module ConnEnv; conn-hot; conn-hot-coh)

@@ -46,10 +46,10 @@ open import simultaneous.TableKit using (TR)
 open import simultaneous.Horizon using (Tag; module ConnBd; module TakeBd)
 open import simultaneous.HorizonTree using (bd; bdP; BdEnv)
 open import denotation.Up using (up)
-open import simultaneous.TableEnv
-  using (Ren; Tab; Tab*; out-at; same-at; alike-l; alike-r; linked-l; linked-r; Maps; Aligned; aligned-⊕; LinkedOn;
-  linked-on; ns-ix; Rest; Out; out; SameBd; sameBd; same-bd; EnvR; EnvEq; CohAt; maps; lw; lw*;
-  hot; Full; Coh; Admits; DenOf; admits-step; admits-wk; _⊕ˡ_)
+open import simultaneous.TablePos using (Ren; Tab; Tab*; alike-l; alike-r; linked-l; linked-r; ns-ix; _⊕ˡ_)
+open import simultaneous.TableDen using (Maps; Aligned; aligned-⊕; Admits; DenOf; admits-step; admits-wk)
+open import simultaneous.TableFair using (LinkedOn; linked-on)
+open import simultaneous.TableEnv using (out-at; same-at; Rest; Out; out; SameBd; sameBd; same-bd; EnvR; EnvEq; CohAt; maps; lw; lw*; hot; Full; Coh)
 open import simultaneous.TableMap using (map-tab)
 open import simultaneous.TableTake using (take-tab; take-bd; take-bd*; take-cong)
 open import simultaneous.TableScan using (scan-tab)

@@ -44,13 +44,10 @@ open import simultaneous.TableKit using (Rows; TR)
 open import simultaneous.HorizonCorr using (module Inter; module SubX; Own; OwnPut)
 open import simultaneous.HorizonConn using (Mark)
 open import denotation.Up using (up-⊕)
-open import simultaneous.TableEnv
-  using (Tab*; twin-ext; Ren; ψ; π; Linked; Lvl; Placed; shownᵇ; Alike; alike; cut; cut-put;
-  before-lane; lane-of; lane-of-ext; row-free; linked-l; linked-r; linked-r*; Aligned;
-  AlignedAt; LinkedOn; Rest; RestAt; Out; EnvR; maps; lw; lw*; Admits; EnvCut; BdFair; Fair;
-  Parts; PutPast; Order; Ahead; Twin; relMap; _⊕ˡ_; ⊕ˡ-++; ⊑-⊕ˡ; apart-ext; fair; fair-wk;
-  fair-ord; fair-flip; LaneAt; LaneFair; LaneFree; ord-down; late; Below; b-at; b-via;
-  below-trans; world-lane′; tab-at; den; seat-at; seat-of)
+open import simultaneous.TablePos using (Tab*; twin-ext; Ren; ψ; π; Linked; Lvl; Placed; shownᵇ; Alike; alike; cut; cut-put; linked-l; linked-r; linked-r*; Order; Ahead; Twin; _⊕ˡ_; ⊕ˡ-++; ⊑-⊕ˡ; apart-ext; ord-down; late)
+open import simultaneous.TableDen using (row-free; Aligned; AlignedAt; Admits; tab-at; den)
+open import simultaneous.TableFair using (before-lane; lane-of; lane-of-ext; LinkedOn; BdFair; Fair; Parts; fair; fair-wk; fair-ord; fair-flip; LaneAt; LaneFair; LaneFree; Below; b-at; b-via; below-trans; world-lane′; seat-at; seat-of)
+open import simultaneous.TableEnv using (Rest; RestAt; Out; EnvR; maps; lw; lw*; EnvCut; PutPast; relMap)
 open import simultaneous.CutAlike using (pl-dn; lvl-placed; env-cut; al-twin)
 open import simultaneous.TableHot using (annZs; module ConnEnv)
 open import simultaneous.JoinRest using (lvl-sub*; lvl-dn*; pl-sub*; down)
