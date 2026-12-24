@@ -24,7 +24,7 @@ open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong; cong₂)
-open import Relation.Nullary using (¬_)
+open import Relation.Nullary using (¬_; Dec; yes; no)
 open import Function using (Equivalence; _⇔_)
 
 open import Tree using (Obs)
@@ -93,7 +93,7 @@ module JoinGenHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
     -- Where a lane's row hangs: at its image, shown, or where placed.
     ZRow : ∀ N {q a} → oM N q (out a) → Pos → Ev B → Pos → Set
     ZRow N xo k e z = (z ≡ Rel.φ (Out.rel (LaneRec.lane (RC N xo))) N k × Unpinned e × ¬ RL (RC N xo) k)
-                    ⊎ Rel.Put (Out.rel (LaneRec.lane (RC N xo))) N k z
+                    ⊎ Σ Pos λ l → Σ (lPut (RC N xo) k l) λ lp → z ≡ proj₁ (proj₁ lp)
 
     -- Two cuts' lane records of one lane: one value, one seat, one
     -- elaborated subscription.
@@ -104,23 +104,33 @@ module JoinGenHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
     Live : ∀ N {q a} → oM N q (out a) → Set
     Live N xo = ∀ {k e} → TR (LaneRec.tab (RC N xo)) k e → RT N xo k e
 
+    -- A pin's row settled at a cut, its lane uncut at its connect there.
+    KeptPulled : ∀ N N′ → Pos → A → Pos → Pos → Pos → Set
+    KeptPulled N N′ q a k r l =
+      Σ (oM N q (out a)) λ xo → RT N xo k (pin r) × RS N xo ≺ k × Put′ N k l × Runs N q × ¬ Off N q r × (Late′ N′ k → Late′ N k)
+
     -- WHAT A SEATED JOINER OWES ITS ROWS' SETTLING: its elaborated end
     -- and hand-off decided alike in two cuts agreeing up to them; a
     -- value's image before its lane's elaborated subscription; and a
     -- running, uncut lane row's lane, at a shallower cut before which
     -- where the row hangs lies, running, uncut, clear, seated alike and
     -- started there; and so a pin's lane, uncut at its connect, where the
-    -- cut settles both connects.
+    -- cut settles both connects, or cut at the pin but not at its connect,
+    -- where its placement lies before the cut's hangs.
     record Settles : Set₁ where
       field
         done*-agree : ∀ {N N′ z} → N ≤ N′ → CQ N z → (MJ*.J.Done N z → MJ*.J.Done N′ z) × (MJ*.J.Done N′ z → MJ*.J.Done N z)
         hand*-agree : ∀ {N N′ z} → N ≤ N′ → CQ N z → (Hand* N z → Hand* N′ z) × (Hand* N′ z → Hand* N z)
         val-sub : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → RO.φ N q ≼ laneX (RS* N xo)
-        seat-settle : ∀ {N N′ q a k e m z} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → (xo : oM N q (out a)) (xo′ : oM N′ q (out a))
-                    → RT N′ xo′ k e → RS N′ xo′ ≺ k → Runs N′ q → ¬ Off N′ q m → m ≼ k → ¬ Off N′ q k ⊎ T (inside m k)
+        seat-settle : ∀ {N N′ q a k e z} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → (xo : oM N q (out a)) (xo′ : oM N′ q (out a))
+                    → RT N′ xo′ k e → RS N′ xo′ ≺ k → Runs N′ q → ¬ Off N′ q k
                     → ZRow N′ xo′ k e z → laneX (RS* N′ xo′) ≼ z → CQ N z
-                    → Runs N q × ¬ Off N q m × LClear N (RC N′ xo′) z × SeatSame (RC N xo) (RC N′ xo′) × Live N xo
+                    → Runs N q × ¬ Off N q k × LClear N (RC N′ xo′) z × SeatSame (RC N xo) (RC N′ xo′) × Live N xo
                       × OkAt (LaneRec.Sl (RC N′ xo′)) N
+        off? : ∀ N q k → Dec (Off N q k)
+        kept-pull : ∀ {N N′ q a k r l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → (xo′ : oM N′ q (out a))
+                  → RT N′ xo′ k (pin r) → RS N′ xo′ ≺ k → Runs N′ q → ¬ Off N′ q r → T (inside r k) → Off N′ q k → Put′ N′ k l → CQ N l
+                  → KeptPulled N N′ q a k r l
         pin-settle : ∀ {N N′ q a k r l′ r*} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → (xo′ : oM N′ q (out a))
                    → RT N′ xo′ k (pin r) → RS N′ xo′ ≺ k → Runs N′ q → ¬ Off N′ q r → T (inside r k)
                    → Rel.Put (Out.rel (LaneRec.lane (RC N′ xo′))) N′ k l′ → TR (LaneRec.tab* (RC N′ xo′)) l′ (pin r*)
@@ -263,7 +273,7 @@ module JoinGenHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
                  (src-cl {z = RO.φ N′ q} (clear-≼ (RO.φ N′ q) z (≼-trans {RO.φ N′ q} {laneX (RS* N′ xo′)} {z} (val-sub N′ xo′) aφ) clz))
           xo : oM N q (out a)
           xo = proj₁ pr
-          ss = seat-settle le xo xo′ y′ ly′ rn′ nc′ (≼-refl {k}) (inj₁ nc′) (inj₁ (refl , un , nl′)) aφ clz
+          ss = seat-settle le xo xo′ y′ ly′ rn′ nc′ (inj₁ (refl , un , nl′)) aφ clz
           rn = proj₁ ss
           nc = proj₁ (proj₂ ss)
           lc = proj₁ (proj₂ (proj₂ ss))
@@ -403,10 +413,10 @@ module JoinGenHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
           (λ m → held-apart xo y ly (inj₁ (_ , proj₂ (src-pk→ m) , (λ ()))))
 
       -- A lane's placed row settles where its placement does.
-      lane-put-pull : ∀ {N N′ q a k e₀ l m} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → (xo′ : oM N′ q (out a)) → RT N′ xo′ k e₀ → RS N′ xo′ ≺ k
-                    → Runs N′ q → ¬ Off N′ q m → m ≼ k → ¬ Off N′ q k ⊎ T (inside m k) → Put′ N′ k l → CQ N l
-                    → Σ (oM N q (out a)) λ xo → Σ (RT N xo k e₀) λ _ → Σ (RS N xo ≺ k) λ _ → Put′ N k l × Runs N q × ¬ Off N q m × (Late′ N′ k → Late′ N k)
-      lane-put-pull {N} {N′} {q} {a} {k} {e₀} {l} {m} le xo′ y′ ly′ rn′ nc′ mk nck pl cl* =
+      lane-put-pull : ∀ {N N′ q a k e₀ l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → (xo′ : oM N′ q (out a)) → RT N′ xo′ k e₀ → RS N′ xo′ ≺ k
+                    → Runs N′ q → ¬ Off N′ q k → Put′ N′ k l → CQ N l
+                    → Σ (oM N q (out a)) λ xo → Σ (RT N xo k e₀) λ _ → Σ (RS N xo ≺ k) λ _ → Put′ N k l × Runs N q × ¬ Off N q k × (Late′ N′ k → Late′ N k)
+      lane-put-pull {N} {N′} {q} {a} {k} {e₀} {l} le xo′ y′ ly′ rn′ nc′ pl cl* =
         xo , y , ly , lane-put← xo y ly (proj₁ (proj₂ lpp)) , proj₁ ss , proj₁ (proj₂ ss)
         , (λ l₀ → lane-late← xo y ly (proj₂ (proj₂ lpp) (lane-late→ xo′ y′ ly′ l₀)))
         where
@@ -429,7 +439,7 @@ module JoinGenHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
                  (src-cl {z = RO.φ N′ q} (clear-≼ (RO.φ N′ q) l′ (≼-trans {RO.φ N′ q} {laneX (RS* N′ xo′)} {l′} (val-sub N′ xo′) bnd) cl′))
           xo : oM N q (out a)
           xo = proj₁ pr
-          ss = seat-settle le xo xo′ y′ ly′ rn′ nc′ mk nck (inj₂ P′) bnd cl′
+          ss = seat-settle le xo xo′ y′ ly′ rn′ nc′ (inj₂ (l , lp′ , refl)) bnd cl′
           sa = proj₁ (proj₂ (proj₂ (proj₂ ss)))
           lpp = lput-pull (RC N xo) R′ ⦃ proj₂ (proj₂ (proj₂ (proj₂ (proj₂ ss)))) ⦄ ⦃ rc-ok N′ xo′ ⦄ sa (lane-same xo xo′ (proj₂ (proj₂ sa))) le
                   (rt-tab N′ xo′ y′) lp′ (proj₁ (proj₂ (proj₂ ss)))
@@ -451,13 +461,21 @@ module JoinGenHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       put-j {N′ = N′} le (Joining.oend x′ _) _ pl _ = ⊥-elim (end-skip (RO.func x′ (proj₁ (proj₂ (src-put N′ x′ pl)))))
       put-j {N′ = N′} le (Joining.opass x′ _) _ pl _ = ⊥-elim (end-skip (RO.func x′ (proj₁ (proj₂ (src-put N′ x′ pl)))))
       put-j {N} {N′} {k} le (Joining.lane xo′ rn′ yl′ nc′ w) _ pl cl* =
-        let (xo , y , ly , pu , rn , nc , ll) = lane-put-pull le xo′ (proj₁ (lane→ N′ xo′ yl′)) (proj₂ (lane→ N′ xo′ yl′)) rn′ nc′ (≼-refl {k}) (inj₁ nc′) pl cl*
+        let (xo , y , ly , pu , rn , nc , ll) = lane-put-pull le xo′ (proj₁ (lane→ N′ xo′ yl′)) (proj₂ (lane→ N′ xo′ yl′)) rn′ nc′ pl cl*
         in (_ , lane-row xo rn y ly nc w) , pu , ll
       put-j {N′ = N′} le (Joining.lend xo′ _ yl′ _ _ _) _ pl _ = ⊥-elim (end-put xo′ (proj₁ (lane→ N′ xo′ yl′)) (proj₂ (lane→ N′ xo′ yl′)) pl)
       put-j {N′ = N′} le (Joining.lpass xo′ _ yl′ _ _ _) _ pl _ = ⊥-elim (end-put xo′ (proj₁ (lane→ N′ xo′ yl′)) (proj₂ (lane→ N′ xo′ yl′)) pl)
-      put-j {N} {N′} {k} le (Joining.left {r = r} xo′ rn′ yl′ nc′ ins) _ pl cl* =
-        let (xo , y , ly , pu , rn , nc , ll) = lane-put-pull le xo′ (proj₁ (lane→ N′ xo′ yl′)) (proj₂ (lane→ N′ xo′ yl′)) rn′ nc′ (⊑-≼ (inside-⊑ r k ins)) (inj₂ ins) pl cl*
-        in (_ , left-row xo rn y ly nc ins) , pu , ll
+      put-j {N} {N′} {k} {l = l} le (Joining.left {q} {a} {r = r} xo′ rn′ yl′ nc′ ins) _ pl cl* = at (kept (off? N′ q k))
+        where
+          y′ = proj₁ (lane→ N′ xo′ yl′)
+          ly′ = proj₂ (lane→ N′ xo′ yl′)
+          kept : Dec (Off N′ q k) → KeptPulled N N′ q a k r l
+          kept (no nck) =
+            let (xo , y , ly , pu , rn , nc , ll) = lane-put-pull le xo′ y′ ly′ rn′ nck pl cl*
+            in xo , y , ly , pu , rn , (λ o → nc (off-up N o (⊑-≼ (inside-⊑ r k ins)))) , ll
+          kept (yes ck) = kept-pull le xo′ y′ ly′ rn′ nc′ ins ck pl cl*
+          at : KeptPulled N N′ q a k r l → Σ (Ev B) (λ e′ → TR (Pd op N) k e′) × Put′ N k l × (Late′ N′ k → Late′ N k)
+          at (xo , y , ly , pu , rn , nc , ll) = (_ , left-row xo rn y ly nc ins) , pu , ll
       put-j {N} {N′} {l = l} le (Joining.hand {c = c} xo′ rn′ yl′ nc′ h′) _ pl cl* =
         (skip , j← (Joining.hand xo rn (→lane N xo y ly) nc h) tt)
         , subst (putAt N (c ⊕ [ ix 0 ]) l) (sym (hand-unheld N xo y h))

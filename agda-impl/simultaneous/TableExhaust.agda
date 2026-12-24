@@ -49,12 +49,13 @@ open import quickcheck.Tabled.Exact.Base using (Exact; values⁻; values⁺)
 open import quickcheck.Tabled.Exact.Exhaust using (module ExhaustRunX)
 
 import denotation.EmissionSet as ES
-open import simultaneous.JoinHang using (module JoinHang)
 open import simultaneous.MergeCorr using (module MergeCorr)
 open import simultaneous.MergeSeats using (module MergeSeats)
 open import simultaneous.TableFlat using (module Flat)
-open import simultaneous.JoinRest using (module JoinRest)
-open import simultaneous.TableMerge using (module MergeTab)
+open import simultaneous.JoinMerge using (module JoinMerge)
+open import simultaneous.JoinSettle using (module JoinSettle)
+open import simultaneous.JoinGenJoin using (module JoinGenJoin)
+open import simultaneous.JoinPlain using (module JoinPlain)
 open import simultaneous.JoinPolicy using (module ExhaustRuns)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; each; laneˢ; laneSrc; closer; combined; trackers)
@@ -353,73 +354,34 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       ; seat-runs = λ { _ _ _ _ _ () }
       ; lead-on = λ _ _ _ _ _ _ _ _ _ _ → inj₁ (λ ()) }
 
-    module HX = JoinHang.Base n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ
-
     -- The exhaust's end, at its outer's end and at a lane's, the image's:
     -- no lane is cut off on either side.
     module XD = MergeSeats.PartsOrd.DoneBy n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ (λ _ _ _ ()) (λ _ _ _ ())
 
-    -- WHAT THE EXHAUST OWES ITS HANGS: its end alike in two cuts
-    -- agreeing up to it, and a lane's row run in a shallower cut before
-    -- which its image or placement lies.
-    module XA = MergeTab.AgreeBy n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ
-    module XV = MergeTab.AgreeBy.AgreeVia n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ (λ N b → b)
-
-    -- A running lane's elaborated boundaries are the exhaust's.
-    ex-lb : ∀ {N q* a b g} → B.oM* N q* (out a) → XRun* N q* → HX.BdLM* N q* a b g → jbd* exhaustᶠ N b g
-    ex-lb {g = free}   x r y = laneB x r y (λ ())
-    ex-lb {g = held _} x r y = laneH x r y (λ ())
-
-    ex-lc : XA.LaneCl
-    ex-lc {N} {z} {q*} {a*} cl x r _ {b} {g} y = cl {b} {g} (ex-lb {N} {q*} {a*} {b} {g} x r y)
     module ER = ExhaustRuns B.oM* B.LM*
 
-    -- Two cuts agreeing up to a row on the outer and on every lane run
-    -- the same lanes there (`ExhaustRuns`).
-    ex-ra : XA.RunsAgree
-    ex-ra oa la qz = ER.runs→ oa (λ x r yz _ → upto (la x r (λ ())) yz) qz , ER.runs← oa (λ x r yz _ → upto (la x r (λ ())) yz) qz
-
-    ex-done*-agree : ∀ {N N′ z} → N ≤ N′ → HX.CQ N z → (HX.MJ*.J.Done N z → HX.MJ*.J.Done N′ z) × (HX.MJ*.J.Done N′ z → HX.MJ*.J.Done N z)
-    ex-done*-agree {N} {N′} {z} = XV.done*-agree (λ {N₀} {z₀} {q₀} {a₀} → ex-lc {N₀} {z₀} {q₀} {a₀}) ex-ra (λ _ _ → (λ c → c) , (λ c → c)) {N} {N′} {z}
-
-    -- A lane's row run in a deeper cut, whose elaborated value lies at
-    -- or before the hang point, runs in the shallower one: the two
-    -- agree up to that value on the outer and on every lane.
-    ex-runs-pull : ∀ {N N′ q a z} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → (xo : B.oM N q (out a)) (xo′ : B.oM N′ q (out a))
-                 → HX.st* N q ≡ HX.st* N′ q → XRun N′ q → laneX (HX.st* N′ q) ≼ z → HX.CQ N z → XRun N q
-    ex-runs-pull {N} {N′} {q} {a} {z} le xo xo′ st≡ rn′ bd cl = ex-runs← N xo (subst (XRun* N) (sym v≡) r*)
-      where
-        v≡ : B.val* N q ≡ B.val* N′ q
-        v≡ = ⊕-injˡ (B.val* N q) (B.val* N′ q) (trans (sym (HX.bdl*-sv N xo)) (trans st≡ (HX.bdl*-sv N′ xo′)))
-
-        hv : B.val* N′ q ≼ z
-        hv = ≼-trans {B.val* N′ q} {laneX (HX.st* N′ q)} {z} (⊑-≼ (HX.val*-⊑-lane N′ xo′)) bd
-
-        clv : HX.CQ N (B.val* N′ q)
-        clv = HX.clear-≼ (B.val* N′ q) z hv cl
-
-        r* : XRun* N (B.val* N′ q)
-        r* = ER.runs← {N} {N′} {B.val* N′ q} {B.val* N′ q} (XV.outer-agree {N} {N′} {B.val* N′ q} le clv) (λ {q₀} {a₀} {y₀} {e₀} x r yz _ → upto (XV.lanes-agree (λ {N₀} {z₀} {q₁} {a₁} → ex-lc {N₀} {z₀} {q₁} {a₁}) {N} {N′} {B.val* N′ q} {q₀} {a₀} le clv x r (λ ())) {y₀} {e₀} yz) (≼-refl {B.val* N′ q}) (ex-runs→ N′ xo′ rn′)
-
-    exH : HX.Hangs
+    exH : JoinMerge.Base.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ
     exH = record
       { bd→ = λ N b → b ; bd← = λ N b → b ; bd*→ = λ N b → b ; bd*← = λ N b → b
       ; off*-up = λ _ ()
       ; cut→ = λ N _ _ _ _ _ () ; cut← = λ N _ _ _ _ _ ()
-      ; done-src = λ N {c} → XD.done-src N {c} ; done-lane = λ N {q} {a} {c} → XD.done-lane N {q} {a} {c}
-      ; done*-agree = λ {N} {N′} {z} → ex-done*-agree {N} {N′} {z}
-      ; lane-clear = λ {N} {N′} {q} {a} {k} {e} {m} {z} le xo xo′ st≡ _ _ rn′ _ _ _ _ bd cl →
-          let rn = ex-runs-pull {N} {N′} {q} {a} {z} le xo xo′ st≡ rn′ bd cl
-          in rn , (λ ()) , HX.lane-clear-by {N} {N′} {q} {a} {z} xo xo′ st≡ (λ {b} {g} y* → ex-lb (HX.each-row xo) (ex-runs→ N xo rn) y*) cl
-      ; off? = λ _ _ _ → no (λ ())
-      ; left-cut = λ { _ _ _ _ _ _ _ () _ _ } }
+      ; done-src = λ N {c} → XD.done-src N {c} ; done-lane = λ N {q} {a} {c} → XD.done-lane N {q} {a} {c} }
 
-    -- The exhaust's core with its order facts, by the joiner's assembly,
-    -- over abstract hangs: the concrete ones passed to `RestBy` exhaust
-    -- the heap.  No type stated: under one, the result is compared
-    -- before the arguments are read (`docs/agda-traps.md`).
-    exhaust-by = JoinRest.RestBy.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ
+    -- WHAT THE EXHAUST OWES ACROSS CUTS, whatever its hangs: two cuts
+    -- agreeing up to a row on the outer and on every lane run the same
+    -- lanes there (`ExhaustRuns`), and none is cut off.
+    owes : ∀ H → JoinSettle.Plain.Owes n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ H
+    owes H = record
+      { runs-agree* = λ oa la qz → ER.runs→ oa (λ x r yz _ → upto (la x r (λ ())) yz) qz , ER.runs← oa (λ x r yz _ → upto (la x r (λ ())) yz) qz
+      ; cuts-agree* = λ _ _ → (λ c → c) , (λ c → c)
+      ; cuts-agree = λ _ _ c → c
+      ; off-back = λ _ _ _ _ _ _ ()
+      ; off? = λ _ _ _ → no (λ ())
+      ; kept-pull = λ { _ _ _ _ _ _ _ () _ _ } }
+
+    -- Over abstract hangs: the concrete ones exhaust the heap.
+    exhaust-by = λ H → JoinPlain.PlainBy.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ H (owes H)
 
   exhaust-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-               → JoinRest.Joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* exhaustᶠ Sp
+               → JoinGenJoin.Joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* exhaustᶠ Sp
   exhaust-joined Os Ls Lc al lk = ExhaustTab.exhaust-by Os Ls Lc al lk (ExhaustTab.exH Os Ls Lc al lk)
