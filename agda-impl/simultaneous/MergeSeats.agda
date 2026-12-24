@@ -259,25 +259,6 @@ module MergeSeats {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       RestAt.put-ahead (Out.rest (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄
         (proj₁ (below N xo) [] (sub c₁ ∷ ix 1 ∷ ix 0 ∷ []) xo₂ tt (nl-ev (RO.corr N) xo₂ (λ ())) ne) (src-nlane xo y xo₂ ne) y P
 
-    -- Where a lane's row hangs at a cut: at its image, shown, or where its
-    -- lane places it; another value before the row is imaged before that.
-    HRow : ∀ N {q a} → oM N q (out a) → Pos → Pos → Set
-    HRow N xo k z = (z ≡ Rel.φ (Out.rel (LaneRec.lane (RC N xo))) N k × (Σ (Ev B) λ e → TR (LaneRec.tab (RC N xo)) k e × Unpinned e) × ¬ RL (RC N xo) k)
-                  ⊎ Rel.Put (Out.rel (LaneRec.lane (RC N xo))) N k z
-
-    hang-before : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e z q₂ a₂} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e → HRow N xo k z
-                → oM N q₂ (out a₂) → ¬ q₂ ≡ q → q₂ ≺ k → val* N q₂ ≺ z
-    hang-before N {k = k} {q₂ = q₂} xo y (inj₁ (eq , (_ , y₁ , un) , nl)) x ne lt =
-      subst (val* N q₂ ≺_) (sym eq) (Equivalence.to (proj₁ (RestAt.twin (Out.rest (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄ (val-fair-lane N xo x ne) y₁ un nl)) lt)
-    hang-before N {k = k} {z = z} {q₂} xo y (inj₂ P) x ne lt = go (≼-or-≻ z (val* N q₂))
-      where
-        ah : Ahead k z q₂ (val* N q₂)
-        ah = val-ahead N xo y P x ne
-        go : z ≼ val* N q₂ ⊎ val* N q₂ ≺ z → val* N q₂ ≺ z
-        go (inj₂ h) = h
-        go (inj₁ h) = ⊥-elim ([ (λ zv → ≺-irrefl {k} (≺-trans {k} {q₂} {k} (Equivalence.from (proj₁ ah) zv) lt))
-                              , (λ e → proj₁ (proj₂ ah) (subst (z ⊑_) e (⊑-refl z))) ]′ (≼-split {z} {val* N q₂} h))
-
     -- Another value before a lane's shown row exactly where its image is
     -- before the row's.
     row> : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e q₂ a₂} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e → Unpinned e → ¬ RL (RC N xo) k

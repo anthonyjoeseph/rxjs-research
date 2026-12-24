@@ -306,6 +306,6 @@ module JoinMerge {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
       rests : (H : Hangs) → JoinGenRest.GenRest.Rests n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J mergeOrd hold H
       rests H = record
-        { seat-fair = seat-fair ; seat-seen = seat-seen ; seat-world = seat-world ; seat-back = seat-back
+        { seat-fair = seat-fair ; seat-seen = seat-seen ; seat-world = λ N xo → seat-world N xo ; seat-back = seat-back
         ; src-back = src-back ; mark-back = mark-back
         ; lanes-back = λ N xo xo′ ne → inj₁ (Good.there′ (lane-good N xo xo′ ne)) }

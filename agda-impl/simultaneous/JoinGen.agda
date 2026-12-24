@@ -85,7 +85,7 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                  (SO : MergeParts.SeatOrdOf.SeatOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J) where
     open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok) renaming (mg-val← to mc-val←)
     open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J hiding (lput-xr; lput-x)
-    open MergeParts.SeatParts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO using (lput-xr; lput-x; SFair; LParts; lZs; lφ-ˡ; lzs-sub; twin-lane; lp-lrow; lp-put; kept-put; kept-or-held; lφ-ext; behind-see; clear-hand; end-nl;
+    open MergeParts.SeatParts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO using (Clear; module Clear; module SrcClear; under₁; under⁺; mkBehind; lput-xr; lput-x; SFair; Under; LParts; lZs; lφ-ˡ; lzs-sub; twin-lane; lp-lrow; lp-put; kept-put; kept-or-held; lφ-ext; behind-see; clear-hand; end-nl;
       srcZs; srcAt-ˡ; SrcPut; src-put; outer-put; hand-put)
     module SO = MergeParts.SeatOrdOf.SeatOrd SO
 
