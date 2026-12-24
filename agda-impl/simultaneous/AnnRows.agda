@@ -46,12 +46,14 @@ open import simultaneous.Listing using (listC; listC-ok; connected-is; Uncut; Un
 open import simultaneous.TableKit using (TR; Rows)
 open import simultaneous.ListTR using (laneD; ent; map-tr; scan-tr; tr-at; at-tr; bounded-tr; self-exact; Of1; Of2; o₀; o₁; oₑ; of1; of2; module NthAny; module AccOf)
 open import simultaneous.HotRows using (hot-ex)
-open import simultaneous.HorizonTree using (Cut; srcL; bodyρ; bodyU)
+open import simultaneous.Horizon using (free; held; hold; module ConnBd)
+open import simultaneous.HorizonTree using (Cut; srcL; bodyρ; bodyU; BdEnv; bd)
 open import simultaneous.CutParts using (conn-tr→; conn-tr←)
 open import simultaneous.ColdOrder using (down; dn2; part; ⊕1-inj; ≺-≢)
 open import simultaneous.TableEnv using (DenOf; Admits; admits-step; after-ok; tab-at)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; annotate; annStep; Routes)
+open ConnBd using (echoB; keptB)
 
 ------------------------------------------------------------------------
 -- A reader
@@ -652,3 +654,10 @@ module Ann {Δ : List Set} {A : Set} n (s : Obs Timeline Δ (IE A)) {ρ : ℕ �
   ann-kep : ∀ {k r} → S k (pin r) → T (not (inside (P ⊕ [ ix 1 ]) k)) → T (inside r k) → Cut n (annotate s) ρ P N (k ⊕ [ ix 0 ]) (pin r)
   ann-kep y i j with con-ann (c-kep y i j)
   ... | (_ , z , ap) = z
+
+  -- A SOURCE BOUNDARY PAST THE BURST IS KEPT WITH ITS TAG, hanging before
+  -- the source ends: the annotation's body ends past it.
+  ann-hang : ∀ (β : BdEnv Δ) {b} g → bd n s ρ uρ β (P ⊕ [ ix 1 ]) N b g → T (not (inside (P ⊕ [ ix 1 ]) b)) → (∀ {c} → S c end → hold g b ≼ c)
+           → bd n (annotate s) ρ uρ β P N b g
+  ann-hang β {b} free     x nin le = echoB x nin (λ {c} → alive {b} le {c})
+  ann-hang β     (held q) x nin le = keptB x nin (λ {c} → alive {q} le {c})

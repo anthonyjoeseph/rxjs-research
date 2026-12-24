@@ -17,6 +17,7 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Maybe using (Maybe; just)
 open import Data.Nat using (ℕ; _+_)
 open import simultaneous.SibPos using (sib-in; sib-out)
+open import simultaneous.SibFair using (sib-fair)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈-map⁻)
 open import Data.Unit using (⊤; tt)
@@ -53,7 +54,7 @@ open import simultaneous.TableEnv
   Alike; alike; cut; cut-put; before-lane; Maps; Aligned; aligned-⊕; alignedAt-⊕; AlignedAt;
   LinkedOn; RestAt; Out; out-at; same-out; out-same; bd-read; SameBd; HotR; EnvR; envR; maps; lw; lw*; hot; hot-coh; EnvCut;
   Admits; dbd; admits-step; admits-wk; tab-func; tab-flat; BdFair; Fair; fair-wk; Parts; _⊕ˡ_;
-  Twin; FairAll; HangTo; HangFrom; hbd; tab-at; ⊑-⊕ˡ; ⊑ˡ-up; seat-wk)
+  Twin; FairAll; HangTo; HangFrom; hbd; tab-at; ⊑-⊕ˡ; ⊑ˡ-up; seat-wk; seat-of; ns-ix)
 open import simultaneous.TableFlat using (any-≟; module TabRows)
 open import quickcheck.Tabled.Exact.Base using (≟-refl; complete; sound)
 open import simultaneous.TableHot using (annotate-tag; annotate-to; reader*; annZs; endZs; end-false; annotate-bd; module ConnEnv; conn-hot; conn-hot-coh)
@@ -305,7 +306,8 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
   -- the connect and the rest unsubscribed while the body runs.  A body
   -- row is imaged along the body's map; a source row at its annotated
   -- image, one label down, as the elaborated connect shows it.
-  module ConnTab {Sp} (Rs : Src Sp) (Ob : Out n b ρ′ uρ′ (ext ρι) ρ*′ uρ*′ (Ψ′ Rs) Sp D′ D*′ (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ])) where
+  module ConnTab {Sp} (Rs : Src Sp) (Ob : Out n b ρ′ uρ′ (ext ρι) ρ*′ uρ*′ (Ψ′ Rs) Sp D′ D*′ (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ]))
+    (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     Rb : Rel Sp Bp (Tab* n (ext ρι) b ρ*′ (p* ⊕ [ ix 0 ])) (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ])
     Rb = Out.rel Ob
 
@@ -736,14 +738,18 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     ct-src-ends N x = tree-ends false n (elab ρι s) ρ* uρ* (lw* env) ((p* ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) (admits-step (lw* env) (admits-step (lw* env) a*))
       {N} (SameBd.to (Out.bd-pin* Rs) x)
 
-    postulate
-      -- THE ANNOTATION KEEPS ITS SOURCE'S BOUNDARIES OUT OF ITS BURST until
-      -- the source ends: its body reads the source to its end.
-      ct-ann-keep : ∀ {N b* g} ⦃ _ : OkAt Sp N ⦄ → Rel.Bd* RS N b* g → T (not (inside ((p* ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) b*))
-                  → (∀ {e} → TR (Tab* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) N) e end → hold g b* ≼ e) → ct-ann-bd* N b* g
-      -- THE CONNECT'S OTHER SUBSCRIPTIONS ARE FAIR TO ITS SOURCE: the
-      -- source's subscription's siblings, on both sides.
-      ct-sib-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {i} → ¬ i ≡ 1 → Fair (maps env) ρ N (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) true (p ⊕ [ ix i ]) (p* ⊕ [ ix i ])
+    -- THE ANNOTATION KEEPS ITS SOURCE'S BOUNDARIES OUT OF ITS BURST until
+    -- the source ends: its body reads the source to its end.
+    ct-ann-keep : ∀ {N b* g} ⦃ _ : OkAt Sp N ⦄ → Rel.Bd* RS N b* g → T (not (inside ((p* ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) b*))
+                → (∀ {e} → TR (Tab* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) N) e end → hold g b* ≼ e) → ct-ann-bd* N b* g
+    ct-ann-keep {N} {g = g} bd* = Ann.ann-hang n (elab ρι s) uρ* (lw* env) (p* ⊕ [ ix 1 ]) (admits-step (lw* env) a*) N (dbd (lw* env)) g (SameBd.to (Out.bd-pin* Rs) bd*)
+
+    -- THE CONNECT'S OTHER SUBSCRIPTIONS ARE FAIR TO ITS SOURCE: the
+    -- source's subscription's siblings, on both sides.
+    ct-sib-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {i} → ¬ i ≡ 1 → Fair (maps env) ρ N (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) true (p ⊕ [ ix i ]) (p* ⊕ [ ix i ])
+    ct-sib-fair N ne =
+      sib-fair {Ψ = maps env} {ρ = ρ} {N = N} {c = p} {c* = p*} (λ i → al i N) (proj₁ (lk N)) (seat-of {Ψ = maps env} {ρ = ρ} lk N)
+        (λ e → ne (sym e)) [] (ix 1 ∷ []) ns-ix (λ { (here ()) ; (there (here ())) })
 
     -- TWINS OF BOTH SIBLINGS OF A SUBSCRIPTION LIE UNDER IT TOGETHER.
     home-by : ∀ c c* {b b*} → Twin (c ⊕ [ ix 0 ]) (c* ⊕ [ ix 0 ]) b b* → Twin (c ⊕ [ ix 2 ]) (c* ⊕ [ ix 2 ]) b b*

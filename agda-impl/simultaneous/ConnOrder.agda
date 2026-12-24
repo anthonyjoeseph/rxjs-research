@@ -36,7 +36,8 @@ import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
 open import simultaneous.SObs using (lone; ext; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableCorr using (Rel; module Rel; OkAt)
+open import simultaneous.TableCorr using (Rel; module Rel; OkAt; Corr)
+open import simultaneous.TreeBounded using (conn-apart)
 open import simultaneous.JoinGenRest using (fair-tf)
 open import Data.List.Relation.Unary.All using (lookup)
 open import simultaneous.TableKit using (Rows; TR)
@@ -74,7 +75,7 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
 
   open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
   open Conn n s b ρ uρ ρι ρ* uρ* env p p* a a* using (P; Q; isBody; module ConnTab)
-  open ConnTab Rs Ob
+  open ConnTab Rs Ob al lk
 
   -- The children's order facts.
   RB = Out.rest Ob
@@ -268,9 +269,6 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
     -- subscription under a shown body row.
     c-body-lane-free : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → BodyX N z z* → ∀ {y e l ls} → βc N y e → T (shownᵇ e) → ¬ Rel.Late Rb N y → ¬ z ⊑ y
                      → ∀ {h e′ x ys} → Rows (hotOf (σ N)) h e′ → z ≡ h ⊕ˡ (sub x ∷ ys) → ¬ Below (y ⊕ˡ (l ∷ ls)) x
-    -- A body row's image and a source row's first child's apart.
-    c-apart-bs : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e j e₀} → βc N y e → Unpinned e → ¬ Rel.Late Rb N y → σc N j e₀ → Unpinned e₀ → ¬ Rel.Late RS N j
-               → ¬ Rel.φ Rb N y ⊑ (φσ N j ⊕ [ ix 0 ]) × ¬ (φσ N j ⊕ [ ix 0 ]) ⊑ Rel.φ Rb N y
     c-put-apart : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e l k′ e′} → TR (P N) k e → Put′ N k l → TR (P N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′
                 → ¬ l ⊑ φ′ N k′ ⊎ l ≡ φ′ N k′
     c-put-past : ∀ N ⦃ _ : OkAt Sp N ⦄ → PutPast ct-rel N
@@ -287,6 +285,14 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
     --   subscription, which no pair twin to it lies under.
     echo-below : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e l ls l* ls*} → βc N y e → T (shownᵇ e) → ¬ Rel.Late Rb N y
                → SrcParts N (y ⊕ˡ (l ∷ ls)) (Rel.φ Rb N y ⊕ˡ (l* ∷ ls*))
+
+  -- A BODY ROW'S IMAGE AND A SOURCE ROW'S FIRST CHILD'S LIE APART: rows of
+  -- the elaborated body and of the annotated source.
+  c-apart-bs : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e j e₀} → βc N y e → Unpinned e → ¬ Rel.Late Rb N y → σc N j e₀ → Unpinned e₀ → ¬ Rel.Late RS N j
+             → ¬ Rel.φ Rb N y ⊑ (φσ N j ⊕ [ ix 0 ]) × ¬ (φσ N j ⊕ [ ix 0 ]) ⊑ Rel.φ Rb N y
+  c-apart-bs N x un nl sx u₀ nl₀ with Corr.row→ (Rel.corr Rb N) x un
+  ... | inj₁ ((_ , y , _) , _) = conn-apart ρ* uρ* (lw* env) n (annotate (elab ρι s)) (elab (ext ρι) b) p* a* hD* uρ*′ body-ad* hD*-row y (proj₂ (φσ-row sx u₀ nl₀))
+  ... | inj₂ (_ , lt , _)      = ⊥-elim (nl lt)
 
   -- Past a pair and under neither side of it: twin to it.
   off-twin : ∀ {u u* y y*} → u ≺ y → ¬ u ⊑ y → u* ≺ y* → ¬ u* ⊑ y*
@@ -580,7 +586,7 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
 
   -- Typed by the table's own name, not the opened copy: the copy's head
   -- differs, so a caller would compare the two records field by field.
-  conn-order : Rest (maps env) ρ (Conn.ConnTab.ct-rel n s b ρ uρ ρι ρ* uρ* env p p* a a* Rs Ob)
+  conn-order : Rest (maps env) ρ (Conn.ConnTab.ct-rel n s b ρ uρ ρι ρ* uρ* env p p* a a* Rs Ob al lk)
   conn-order = record
     { linked = c-linked ; cuts = c-cuts ; seen = c-seen ; bcorr-env = c-bcorr-env
     ; apart = c-apart ; put-apart = c-put-apart ; put-past = c-put-past ; twin = c-twin
