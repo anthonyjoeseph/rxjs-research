@@ -27,7 +27,7 @@ open import denotation.Laws.Worlds using (W⁼; here; inW; step; plain-ix; Real;
 open import denotation.Laws.Worlds.Leaves using (of-inv)
 open import denotation.Laws.FlatInv using (flatMap-inv)
 open import denotation.Laws.SchedGood using (module SchedGood)
-open import simultaneous.TableEnv using (w-mono; ok-mono)
+open import simultaneous.TableDen using (w-mono; ok-mono)
 
 -- Not a value.
 NotOut : ∀ {X : Set} → Ev X → Set

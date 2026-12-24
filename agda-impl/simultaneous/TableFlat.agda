@@ -61,10 +61,10 @@ open import simultaneous.HorizonJoin using (module JoinBd)
 open import simultaneous.CutParts using (merge-tr←; cc-tr←; sw-tr←; ex-tr←)
 open import simultaneous.TreeBounded using (tree-bounded; own-bounded; listHot; admits-body; admits-trig)
 open import denotation.Up using (up; up-⊕)
-open import simultaneous.TableEnv using (Ren; wk; got-ok; pin-ok; after-ok; Tab; Tab*; _⊕ˡ_; Linked; LinkedOn; HotsLive; linked-l; linked-r; linked-r*;
-  Aligned; AlignedAt; at-only; aligned-⊕; aligned-r*; RestAt; Out; out; SameBd; EnvR; maps; lw; lw*; unended; den;
-  den-ex; dbd; env-wk; Holds; Admits; admits-step; admits-ix; admits-row; den-cons; HotD;
-  DenOf; tab-func; tab-flat; tab-at; SeatedAt)
+open import simultaneous.TablePos using (Ren; wk; got-ok; pin-ok; after-ok; Tab; Tab*; _⊕ˡ_; Linked; linked-l; linked-r; linked-r*)
+open import simultaneous.TableDen using (HotsLive; Aligned; AlignedAt; at-only; aligned-⊕; aligned-r*; den; den-ex; dbd; Admits; admits-step; admits-ix; admits-row; den-cons; HotD; DenOf; tab-func; tab-flat; tab-at)
+open import simultaneous.TableFair using (LinkedOn; Seated)
+open import simultaneous.TableEnv using (RestAt; Out; out; SameBd; EnvR; maps; lw; lw*; unended; env-wk; Holds)
 
 open import simultaneous.ElabUndone using (elab-undone)
 open import simultaneous.LaneEndSched using (laneXt; laneL; laneX; readerR; tr-in; module Share)
@@ -211,9 +211,6 @@ module TabRows where
   endAt-E : ∀ {X : Set} (m : Maybe (Tb.Listed X)) {y} → endAt m y ≡ true → TR m y end
   endAt-E m h = ends-tr m (any-≟ h)
 
-  skip≢end : ∀ {X : Set} → ¬ (skip {X} ≡ end)
-  skip≢end ()
-
   rowAt : ∀ {X : Set} → Maybe (Tb.Listed X) → Pos → Bool
   rowAt nothing   y = false
   rowAt (just Lx) y = anyᵇ (λ r → does (proj₁ r ≟ᵖ y)) (rows Lx)
@@ -301,6 +298,17 @@ module TabRows where
   endsAt : ∀ {X : Set} (m : Maybe (Tb.Listed X)) c → Maybe (TR m c end)
   endsAt nothing   c = nothing
   endsAt (just Lx) c = M.map (λ e → Lx , refl , e) (endIn (rows Lx) c)
+
+-- Two tables alike at a row end there alike.
+end-agree : ∀ {X : Set} (m m′ : Maybe (Tb.Listed X)) {y} → (TR m y end → TR m′ y end) → (TR m′ y end → TR m y end)
+          → TabRows.endAt m y ≡ TabRows.endAt m′ y
+end-agree m m′ to from = bool-ext (λ h → TabRows.endAt-I m′ (to (TabRows.endAt-E m h))) (λ h → TabRows.endAt-I m (from (TabRows.endAt-E m′ h)))
+  where
+    bool-ext : ∀ {b b′ : Bool} → (b ≡ true → b′ ≡ true) → (b′ ≡ true → b ≡ true) → b ≡ b′
+    bool-ext {false} {false} _ _ = refl
+    bool-ext {false} {true}  _ g = g refl
+    bool-ext {true}  {false} t _ = sym (t refl)
+    bool-ext {true}  {true}  _ _ = refl
 
 -- The source's values, the same in every environment.
 module Vals {Γ A} n (s : Obs Timeline Γ A) (ρ : ℕ → All Tb.Listed Γ) (p : Pos) where
@@ -935,10 +943,12 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     valAlX : ∀ N q → Aligned (maps env) ρ (OkL N q) (q ⊕ [ ix 1 ]) (laneX (st* N q))
     valAlX N q = aligned-r* {Ψ = maps env} {ρ = ρ} (valAlL N q) (laneXt (st* N q))
 
-    -- A LANE SEATED: each reader of a lane its row lies under seen from
-    -- the lane's pair as another part's, a value's lane and a queued one.
-    postulate
-      val-seat : ∀ N q M ⦃ _ : OkAt (OkL N q) M ⦄ → SeatedAt (maps env) ρ M (q ⊕ [ ix 1 ]) (laneX (st* N q))
+    -- A LANE SEATED, as whatever subscribes under its value's row is.
+    val-seat : ∀ N q M ⦃ _ : OkAt (OkL N q) M ⦄ → Seated (maps env) ρ M (q ⊕ [ ix 1 ]) (laneX (st* N q))
+    val-seat N q M ⦃ okAt (ok , (a′ , x) , eq) ⦄ =
+      subst (λ w → Seated (maps env) ρ M (q ⊕ [ ix 1 ]) (laneX w)) (trans (sym (st*-val ⦃ ok ⦄ x)) eq)
+        (RestAt.own-seat (Out.rest Os) M ⦃ ok ⦄ x tt (nl-ev (Rel.corr (Out.rel Os) M ⦃ ok ⦄) x (λ ())) (ix 1) [] (sub c₁)
+          (ix 1 ∷ ix 0 ∷ ix 1 ∷ laneXs (val* M q ⊕ [ ix 1 ])))
 
     valLkX : ∀ N q → LinkedOn (maps env) ρ (OkL N q) (q ⊕ [ ix 1 ]) (laneX (st* N q))
     valLkX N q M ⦃ okAt (ok , (a′ , x) , eq) ⦄ =
@@ -987,8 +997,12 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     qAlX : ∀ {N} (R : LaneRec N) c → Aligned (maps env) ρ (OkQ R c) (c ⊕ [ ix 1 ]) (laneX (qSt R c))
     qAlX R c = aligned-r* {Ψ = maps env} {ρ = ρ} (qAlL R c) (laneXt (qSt R c))
 
-    postulate
-      q-seat : ∀ {N} (R : LaneRec N) c M ⦃ _ : OkAt (OkQ R c) M ⦄ → SeatedAt (maps env) ρ M (c ⊕ [ ix 1 ]) (laneX (qSt R c))
+    -- A queued lane, as whatever subscribes under the end it waited on is.
+    q-seat : ∀ {N} (R : LaneRec N) c M ⦃ _ : OkAt (OkQ R c) M ⦄ → Seated (maps env) ρ M (c ⊕ [ ix 1 ]) (laneX (qSt R c))
+    q-seat R c M ⦃ okAt (ok , cx , eq) ⦄ =
+      subst (λ w → Seated (maps env) ρ M (c ⊕ [ ix 1 ]) (laneX w)) (trans (sym (qSt-end R M ⦃ ok ⦄ cx)) eq)
+        (RestAt.own-seat (Out.rest (LaneRec.lane R)) M ⦃ ok ⦄ cx tt (nl-ev (Rel.corr (Out.rel (LaneRec.lane R)) M ⦃ ok ⦄) cx (λ ())) (ix 1) []
+          (sub (readerR (LaneRec.stE R))) (ix 1 ∷ ix 0 ∷ last ∷ ix 1 ∷ laneXs (endImageAt R M c ⊕ [ ix 1 ])))
 
     qLkX : ∀ {N} (R : LaneRec N) c → LinkedOn (maps env) ρ (OkQ R c) (c ⊕ [ ix 1 ]) (laneX (qSt R c))
     qLkX R c M ⦃ okAt (ok , cx , eq) ⦄ =

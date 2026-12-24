@@ -41,9 +41,11 @@ open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (Shown; One; Live)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr)
-open import simultaneous.TableKit using (TR; ends; m-ss) renaming (M to Matches)
-open import simultaneous.TableEnv using (HotsLive; Ren; Tab; EnvR; Admits; lw; lw*; Out; RestAt; Fair; maps; tab-at; unended; den; _⊕ˡ_; ⊑-⊕ˡ;
-  inst-ˡ; ord-ext)
+open import simultaneous.TableKit using (TR; ends; m-ss; m-end) renaming (M to Matches)
+open import simultaneous.TablePos using (Ren; Tab; asRow; _⊕ˡ_; ⊑-⊕ˡ; inst-ˡ; ord-ext)
+open import simultaneous.TableDen using (HotsLive; Admits; tab-at; den)
+open import simultaneous.TableFair using (Fair)
+open import simultaneous.TableEnv using (EnvR; lw; lw*; Out; RestAt; maps; unended)
 open import simultaneous.TableRows using (part-≺)
 open import simultaneous.LaneEndSched using (laneX; laneXt; readerR)
 open import simultaneous.TableFlat using (module Flat)
@@ -76,10 +78,6 @@ inst-sand : ∀ c z m E → c ≺ z → m ≼ E → instantOf E ≡ instantOf c 
 inst-sand c z m E cz mE Ec zm with instantOf c ≟ⁱ instantOf z
 ... | yes eq = eq
 ... | no ne = ⊥-elim (mE (instant-≺ E m (subst₂ _≺ⁱ_ (sym Ec) zm (≺-instant c z cz ne))))
-
--- A matched end, an end; a row matched by a pin, a skip.
-m-end : ∀ {X : Set} {e : Ev X} {e′} → Matches e e′ → e ≡ end → e′ ≡ end
-m-end m refl = proj₁ m tt
 
 pin-m : ∀ {X : Set} {e : Ev X} {p′} → Unpinned e → Matches e (pin p′) → e ≡ skip
 pin-m {e = out _} _ (c , _) with c tt
@@ -282,10 +280,10 @@ module LaneCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- THE LANE'S CORRESPONDENCE, field by field.
     row-at : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄ {k e} → TR (LaneRec.tab R) k e → Unpinned e
            → (Corr.Imaged (Rel.corr (Out.rel (LaneRec.lane R)) N) k e × ¬ Rel.Late (Out.rel (LaneRec.lane R)) N k)
-             ⊎ (e ≡ skip × Corr.PutAt (Rel.corr (Out.rel (LaneRec.lane R)) N) k)
-           → (LImaged R k e × ¬ Rel.Late (Out.rel (LaneRec.lane R)) N k) ⊎ (e ≡ skip × LPutAt R k)
+             ⊎ (e ≡ skip × Rel.Late (Out.rel (LaneRec.lane R)) N k × Corr.PutAt (Rel.corr (Out.rel (LaneRec.lane R)) N) k)
+           → (LImaged R k e × ¬ Rel.Late (Out.rel (LaneRec.lane R)) N k) ⊎ (e ≡ skip × Rel.Late (Out.rel (LaneRec.lane R)) N k × LPutAt R k)
     row-at R x un (inj₁ (im , nl)) = inj₁ (img R x un nl im , nl)
-    row-at R x un (inj₂ (eq , pa)) = inj₂ (eq , put-at R x eq pa)
+    row-at R x un (inj₂ (eq , lt , pa)) = inj₂ (eq , lt , put-at R x eq pa)
 
     pin-back : ∀ {N} (R : LaneRec N) {r p′} → (∀ {k₀ a} → TR (LaneRec.tab R) k₀ (out a) → iφ R k₀ ≺ p′ → k₀ ≺ r)
              → ∀ {k₀ a} → TR (LaneRec.tab R) k₀ (out a) → lφ R k₀ ≺ p′ → k₀ ≺ r
@@ -294,7 +292,7 @@ module LaneCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         (subst (_≺ p′) (out-F R (endAt-F R x₀ (λ ()))) h))
 
     lane-row→ : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄ {k e} → TR (LaneRec.tab R) k e → Unpinned e
-              → (LImaged R k e × ¬ Rel.Late (Out.rel (LaneRec.lane R)) N k) ⊎ (e ≡ skip × LPutAt R k)
+              → (LImaged R k e × ¬ Rel.Late (Out.rel (LaneRec.lane R)) N k) ⊎ (e ≡ skip × Rel.Late (Out.rel (LaneRec.lane R)) N k × LPutAt R k)
     lane-row→ {N} R x un = row-at R x un (Corr.row→ (Rel.corr (Out.rel (LaneRec.lane R)) N) x un)
 
     lane-late-put : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄ {k e} → Rel.Late (Out.rel (LaneRec.lane R)) N k → TR (LaneRec.tab R) k e → e ≡ skip × LPutAt R k
@@ -445,7 +443,7 @@ module LaneCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- elaborated lane's pin, whose connect the record bounds as it bounds
     -- the plain pin's.
     lane-pin-fair : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄ {k r} (x : TR (LaneRec.tab R) k (pin r)) {u u*}
-                  → Fair (maps env) ρ N (LaneRec.st R) (laneX (LaneRec.stE R)) true u u*
+                  → Fair (maps env) ρ N (LaneRec.st R) (laneX (LaneRec.stE R)) asRow u u*
                   → u* ≺ proj₁ (proj₂ (proj₁ (lane-pin→ R x))) → u ≺ r
     lane-pin-fair {N} R x F lt = RestAt.pin-fair (Out.rest (LaneRec.lane R)) N F x (proj₁ (proj₂ (proj₂ (proj₂ pl)))) (proj₁ (proj₂ (proj₂ pl))) lt
       where pl = proj₁ (Corr.pin→ (Rel.corr (Out.rel (LaneRec.lane R)) N) x)

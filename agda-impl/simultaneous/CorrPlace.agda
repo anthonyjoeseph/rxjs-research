@@ -136,7 +136,7 @@ module PlaceBy {A : Set} (s s* : Pos) (φ : Pos → Pos) (Put : Pos → Pos → 
   Place : Pos → Set
   Place m = instantOf m ≡ instantOf s* ⊎ Σ Pos λ k → Σ (Ev A) λ e → TR t k e × Unpinned e × ¬ Late k × Imaged k e × (φ k ≼ m ⊎ Leads k) × instantOf (φ k) ≡ instantOf m
 
-  place-by : (∀ {k e} → TR t k e → Unpinned e → (Imaged k e × ¬ Late k) ⊎ (e ≡ skip × PutAt k))
+  place-by : (∀ {k e} → TR t k e → Unpinned e → (Imaged k e × ¬ Late k) ⊎ (e ≡ skip × Late k × PutAt k))
            → (∀ {k k′ e e′} → TR t k e → TR t k′ e′ → Unpinned e → Unpinned e′ → ¬ Late k → ¬ Late k′
               → (instantOf (φ k) ≡ instantOf (φ k′) ⇔ instantOf k ≡ instantOf k′))
            → (∀ {k e} → TR t k e → Unpinned e → ¬ Late k → (instantOf (φ k) ≡ instantOf s* ⇔ instantOf k ≡ instantOf s))
@@ -147,13 +147,13 @@ module PlaceBy {A : Set} (s s* : Pos) (φ : Pos → Pos) (Put : Pos → Pos → 
       Low = Σ Pos λ m₀ → Σ (Ev A) λ e₀ → TR t m₀ e₀ × InInst k m₀ e₀ × (∀ {k′ e′} → TR t k′ e′ → InInst k k′ e′ → m₀ ≼ k′)
 
       at : ∀ {m₀ e₀} → TR t m₀ e₀ → Unpinned e₀ → instantOf m₀ ≡ instantOf k → (∀ {k′ e′} → TR t k′ e′ → InInst k k′ e′ → m₀ ≼ k′)
-         → (Imaged m₀ e₀ × ¬ Late m₀) ⊎ (e₀ ≡ skip × PutAt m₀) → Place m
+         → (Imaged m₀ e₀ × ¬ Late m₀) ⊎ (e₀ ≡ skip × Late m₀ × PutAt m₀) → Place m
       at {m₀} {e₀} x₀ un₀ i₀ lo (inj₁ (im₀ , nl₀)) =
         inj₂ (m₀ , e₀ , x₀ , un₀ , nl₀ , im₀ , inj₂ (λ x′ un′ i′ → lo x′ (un′ , trans i′ i₀))
              , trans (Equivalence.from (inst x₀ x₁ un₀ un₁ nl₀ nl₁) i₀) ik)
-      at x₀ un₀ i₀ lo (inj₂ (_ , _ , inj₁ ip)) =
+      at x₀ un₀ i₀ lo (inj₂ (_ , _ , _ , inj₁ ip)) =
         inj₁ (trans (sym ik) (Equivalence.from (home x₁ un₁ nl₁) (trans (sym i₀) ip)))
-      at x₀ un₀ i₀ lo (inj₂ (_ , _ , inj₂ (_ , _ , x′ , un′ , _ , _ , lt , i′))) = ⊥-elim (lo x′ (un′ , trans i′ i₀) lt)
+      at x₀ un₀ i₀ lo (inj₂ (_ , _ , _ , inj₂ (_ , _ , x′ , un′ , _ , _ , lt , i′))) = ⊥-elim (lo x′ (un′ , trans i′ i₀) lt)
 
       from-low : Low → Place m
       from-low (_ , _ , x₀ , (un₀ , i₀) , lo) = at x₀ un₀ i₀ lo (row→ x₀ un₀)

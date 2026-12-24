@@ -34,7 +34,10 @@ open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (Same; module Same; same; Rel)
 open import simultaneous.TableKit using (TR)
 open import denotation.Up using (up)
-open import simultaneous.TableEnv using (Ren; Tab; _⊕ˡ_; Aligned; LinkedOn; lv-of; EnvR; maps; lw; lw*; Admits; Out; HotD; den-cons)
+open import simultaneous.TablePos using (Ren; Tab; _⊕ˡ_)
+open import simultaneous.TableDen using (Aligned; Admits; HotD; den-cons)
+open import simultaneous.TableFair using (LinkedOn; lv-of)
+open import simultaneous.TableEnv using (EnvR; maps; lw; lw*; Out)
 open import simultaneous.LaneEndSched using (laneX; readerR)
 open import simultaneous.TableFlat using (module Flat; module Vals; module TabRows; if-≡; lastWith)
 open import simultaneous.TableJoin using (module Joiners)
@@ -110,6 +113,7 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         stE≡ : P.LaneRec.stE R ≡ P′.LaneRec.stE R′
         φ≡   : ∀ y → Rel.φ (Out.rel (P.LaneRec.lane R)) N y ≡ Rel.φ (Out.rel (P′.LaneRec.lane R′)) N y
         late→ : ∀ y → ¬ Rel.Late (Out.rel (P.LaneRec.lane R)) N y → ¬ Rel.Late (Out.rel (P′.LaneRec.lane R′)) N y
+        lt→  : ∀ y → Rel.Late (Out.rel (P.LaneRec.lane R)) N y → Rel.Late (Out.rel (P′.LaneRec.lane R′)) N y
         put→ : ∀ y {l} → Rel.Put (Out.rel (P.LaneRec.lane R)) N y l → Rel.Put (Out.rel (P′.LaneRec.lane R′)) N y l
 
     tab-x : ∀ {N} {R : P.LaneRec N} {R′ : P′.LaneRec N} → LaneX R R′ → P.LaneRec.tab R ≡ P′.LaneRec.tab R′
@@ -138,7 +142,7 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     -- A value's two lanes.
     valRec-x : ∀ {N} v → LaneX (P.valRec N v) (P′.valRec N v)
-    valRec-x {N} v@(valAt q b x) = record { a≡ = refl ; st≡ = refl ; stE≡ = st≡ ; φ≡ = λ y → Same.φ≡ (lx y) ; late→ = λ y → Same.nl→ (lx y) ; put→ = λ y → Same.put→ (lx y) }
+    valRec-x {N} v@(valAt q b x) = record { a≡ = refl ; st≡ = refl ; stE≡ = st≡ ; φ≡ = λ y → Same.φ≡ (lx y) ; late→ = λ y → Same.nl→ (lx y) ; lt→ = λ y → Same.lt→ (lx y) ; put→ = λ y → Same.put→ (lx y) }
       where
         st≡ : P.st* N q ≡ P′.st* N q
         v≡ : P.val* N q ≡ P′.val* N q
@@ -152,7 +156,7 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- waited on.
     queuedRec-x : ∀ {N} {R : P.LaneRec N} {R′ : P′.LaneRec N} {c} → LaneX R R′ → (cx : TR (P.LaneRec.tab R) c end) (cx′ : TR (P′.LaneRec.tab R′) c end)
                 → ∀ b → LaneX (P.queuedRec N R cx b) (P′.queuedRec N R′ cx′ b)
-    queuedRec-x {N} {R} {R′} {c} x cx cx′ b = record { a≡ = refl ; st≡ = refl ; stE≡ = st≡ ; φ≡ = λ y → Same.φ≡ (lx y) ; late→ = λ y → Same.nl→ (lx y) ; put→ = λ y → Same.put→ (lx y) }
+    queuedRec-x {N} {R} {R′} {c} x cx cx′ b = record { a≡ = refl ; st≡ = refl ; stE≡ = st≡ ; φ≡ = λ y → Same.φ≡ (lx y) ; late→ = λ y → Same.nl→ (lx y) ; lt→ = λ y → Same.lt→ (lx y) ; put→ = λ y → Same.put→ (lx y) }
       where
         st≡ : P.qSt R c ≡ P′.qSt R′ c
         t≡ : P.ETab R N ≡ P′.ETab R′ N
@@ -220,6 +224,10 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       late-x {y = y} (just x) nl = LaneX.late→ x y nl
       late-x {N} {y} nothing nl (r , lt) = Same.nl→ (os≡ N y) (λ lt₀ → nl (r , lt₀)) lt
 
+      lt-x : ∀ {N y m m′} → PickX m m′ → P.Tabs.lateAt op lanes N y m → P′.Tabs.lateAt op lanes′ N y m′
+      lt-x {y = y} (just x) l = LaneX.lt→ x y l
+      lt-x {N} {y} nothing (r , lt) = r , Same.lt→ (os≡ N y) lt
+
       hold-x : ∀ {N} → LanesX′ (lanes N) (lanes′ N) → ∀ y → PickX (P.holder (lanes N) y) (P′.holder (lanes′ N) y)
       hold-x pw y = lastWith-x (λ R → rowAt (P.LaneRec.tab R) y) (λ R → rowAt (P′.LaneRec.tab R) y) (λ x → cong (λ t → rowAt t y) (tab-x x)) pw
 
@@ -245,6 +253,9 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       tabs-late-x : ∀ {N} → LanesX′ (lanes N) (lanes′ N) → ∀ y → ¬ P.Tabs.Late′ op lanes N y → ¬ P′.Tabs.Late′ op lanes′ N y
       tabs-late-x pw y = late-x (hold-x pw y)
+
+      tabs-lt-x : ∀ {N} → LanesX′ (lanes N) (lanes′ N) → ∀ y → P.Tabs.Late′ op lanes N y → P′.Tabs.Late′ op lanes′ N y
+      tabs-lt-x pw y = lt-x (hold-x pw y)
 
     -- Each value's lane, alike.
     map-x : ∀ N vs → LanesX′ (L.map (P.valRec N) vs) (L.map (P′.valRec N) vs)
@@ -275,7 +286,7 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       concat-x : ∀ N y → Same (Joiners.flat-core n f s ρ uρ ρι ρ* uρ* E  p p* a  a*  (mergeᶠ (just k)) Os  Ls  Lc  al  lk)
                               (Joiners.flat-core n f s ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ (mergeᶠ (just k)) Os′ Ls′ Lc′ al′ lk′) N y
-      concat-x N y = same (tabs-x (mergeᶠ (just k)) lanes lanes′ pw y) (tabs-late-x (mergeᶠ (just k)) lanes lanes′ pw y) (tabs-put-x (mergeᶠ (just k)) lanes lanes′ pw y)
+      concat-x N y = same (tabs-x (mergeᶠ (just k)) lanes lanes′ pw y) (tabs-late-x (mergeᶠ (just k)) lanes lanes′ pw y) (tabs-lt-x (mergeᶠ (just k)) lanes lanes′ pw y) (tabs-put-x (mergeᶠ (just k)) lanes lanes′ pw y)
         where
           lanes : ∀ N → List (P.LaneRec N)
           lanes N = CS.Seats N
@@ -296,21 +307,21 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                 → Same (Joiners.flat-core n f s ρ uρ ρι ρ* uρ* E  p p* a  a*  (mergeᶠ nothing) Os  Ls  Lc  al  lk)
                        (Joiners.flat-core n f s ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ (mergeᶠ nothing) Os′ Ls′ Lc′ al′ lk′) N y
     merge-coh al al′ N y =
-      same (tabs-x (mergeᶠ nothing) valLanes valLanes′ (map-x N (valsAt N)) y) (tabs-late-x (mergeᶠ nothing) valLanes valLanes′ (map-x N (valsAt N)) y)
+      same (tabs-x (mergeᶠ nothing) valLanes valLanes′ (map-x N (valsAt N)) y) (tabs-late-x (mergeᶠ nothing) valLanes valLanes′ (map-x N (valsAt N)) y) (tabs-lt-x (mergeᶠ nothing) valLanes valLanes′ (map-x N (valsAt N)) y)
            (tabs-put-x (mergeᶠ nothing) valLanes valLanes′ (map-x N (valsAt N)) y)
 
     switch-coh : ∀ (al : Aligned (maps E) ρ Sp p p*) (al′ : Aligned (maps E′) ρ Sp′ p p*) N y
                 → Same (Joiners.flat-core n f s ρ uρ ρι ρ* uρ* E  p p* a  a*  switchᶠ Os  Ls  Lc  al  lk)
                        (Joiners.flat-core n f s ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ switchᶠ Os′ Ls′ Lc′ al′ lk′) N y
     switch-coh al al′ N y =
-      same (tabs-x switchᶠ valLanes valLanes′ (map-x N (valsAt N)) y) (tabs-late-x switchᶠ valLanes valLanes′ (map-x N (valsAt N)) y)
+      same (tabs-x switchᶠ valLanes valLanes′ (map-x N (valsAt N)) y) (tabs-late-x switchᶠ valLanes valLanes′ (map-x N (valsAt N)) y) (tabs-lt-x switchᶠ valLanes valLanes′ (map-x N (valsAt N)) y)
            (tabs-put-x switchᶠ valLanes valLanes′ (map-x N (valsAt N)) y)
 
     exhaust-coh : ∀ (al : Aligned (maps E) ρ Sp p p*) (al′ : Aligned (maps E′) ρ Sp′ p p*) N y
                 → Same (Joiners.flat-core n f s ρ uρ ρι ρ* uρ* E  p p* a  a*  exhaustᶠ Os  Ls  Lc  al  lk)
                        (Joiners.flat-core n f s ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ exhaustᶠ Os′ Ls′ Lc′ al′ lk′) N y
     exhaust-coh al al′ N y =
-      same (tabs-x exhaustᶠ valLanes valLanes′ (map-x N (valsAt N)) y) (tabs-late-x exhaustᶠ valLanes valLanes′ (map-x N (valsAt N)) y)
+      same (tabs-x exhaustᶠ valLanes valLanes′ (map-x N (valsAt N)) y) (tabs-late-x exhaustᶠ valLanes valLanes′ (map-x N (valsAt N)) y) (tabs-lt-x exhaustᶠ valLanes valLanes′ (map-x N (valsAt N)) y)
            (tabs-put-x exhaustᶠ valLanes valLanes′ (map-x N (valsAt N)) y)
 
     -- Each joiner's, at the hots' liveness its lanes read.

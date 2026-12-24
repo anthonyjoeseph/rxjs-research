@@ -102,7 +102,11 @@ gate-cheap:
 # a cold cone over the held tower outgrows the heap in one process though
 # no module does alone.  Each stage writes its interfaces and exits; the
 # next loads them.  Main is still the last stage, and the claim graph.
-AGDA_STAGES := simultaneous/HeldIdle.agda simultaneous/HeldLive.agda simultaneous/Held.agda simultaneous/JoinHangBy.agda simultaneous/JoinRest.agda simultaneous/JoinGen.agda simultaneous/JoinGenHang.agda simultaneous/ConcatPair.agda simultaneous/JoinGenRest.agda simultaneous/ConcatRest.agda simultaneous/TableSwitch.agda simultaneous/TableJoin.agda simultaneous/LayerRest.agda simultaneous/TableHot.agda simultaneous/TableRel.agda simultaneous/Erasure.agda simultaneous/Closing.agda
+AGDA_STAGES := simultaneous/HeldIdle.agda simultaneous/HeldLive.agda simultaneous/Held.agda simultaneous/JoinGen.agda simultaneous/JoinGenHang.agda simultaneous/JoinGenJoin.agda simultaneous/JoinSettle.agda simultaneous/ConcatPair.agda simultaneous/ConcatOrd.agda simultaneous/ConcatRest.agda simultaneous/TableSwitch.agda simultaneous/TableJoin.agda simultaneous/LayerRest.agda simultaneous/TableHot.agda simultaneous/TableRel.agda simultaneous/Erasure.agda simultaneous/Closing.agda
+
+# A stage whose module is gone fails every target now, not the build once
+# it gets there.
+$(foreach f,$(AGDA_STAGES),$(if $(wildcard $(SRC)/$(f)),,$(error AGDA_STAGES names $(f), which does not exist)))
 
 # F NARROWS IT: those files and the cone BELOW each, never what consumes them.
 # Same `AGDA`, so the cache it warms is the one the whole run reads.

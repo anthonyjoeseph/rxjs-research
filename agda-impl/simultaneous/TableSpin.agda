@@ -10,6 +10,7 @@ module simultaneous.TableSpin where
 open import Data.Bool using (false)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using ([]; [_])
+open import Data.List.Relation.Unary.All using (All)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here)
 open import Data.Maybe using (Maybe; just)
@@ -32,18 +33,20 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown)
 open import simultaneous.Listing using (spinRows)
-open import simultaneous.TableCorr using (Corr; Rel)
+open import simultaneous.BurstRest using (Both; both; burst-rest)
+open import simultaneous.TableOf using (at-ix)
+open import simultaneous.TableCorr using (Corr; Rel; OkAt)
+open import simultaneous.TableDen using (Maps; Aligned)
+open import simultaneous.TableEnv using (Rest)
+open import simultaneous.TableFair using (LinkedOn)
 open import simultaneous.TableKit using (TR; M; m-ss)
 open import simultaneous.TakeCut using (inst-⊕)
 
-open import simultaneous.Horizon using (module SpinB; module Cuts)
-open import simultaneous.HorizonCorr using (module SpinPair; module Sub)
+open import simultaneous.Horizon using (free; module SpinB; module Cuts)
+open import simultaneous.HorizonCorr using (module SpinPair; module Sub; module Inter; Own; OwnPut)
 open import simultaneous.SpinKit using (S; sp→; sp←; lastL; lastL-⊕; spin-flat)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
-
-------------------------------------------------------------------------
--- A spin's table
 
 ------------------------------------------------------------------------
 -- The record
@@ -86,7 +89,7 @@ module SpinTab {A : Set} (p p* : Pos) where
     ; home = λ {k} x _ _ → mk⇔ (λ _ → same x) (λ _ → inst-⊕ p* [ lastL k ]) }
     where
       row→′ : ∀ {k e} → TR (P N) k e → Unpinned e
-            → ((Σ (Ev (IE A)) λ e′ → TR (Q N) (φ′ N k) e′ × M e e′) × ¬ ⊥) ⊎ (e ≡ skip × Corr.PutAt (corr′ N) k)
+            → ((Σ (Ev (IE A)) λ e′ → TR (Q N) (φ′ N k) e′ × M e e′) × ¬ ⊥) ⊎ (e ≡ skip × ⊥ × Corr.PutAt (corr′ N) k)
       row→′ x _ with sp→ x
       ... | i , lt , refl , refl = inj₁ ((skip , subst (λ z → TR (Q N) z skip) (sym (φ-ix {N} i)) (sp← lt) , m-ss {A}) , (λ ()))
 
@@ -113,8 +116,7 @@ module SpinTab {A : Set} (p p* : Pos) where
     ; bcorr = λ N → Sub.restrict inj₁ (λ { (_ , ()) })
         (SpinPair.corr p p* N (φ′ N) (λ _ → ⊥) (λ _ _ → ⊥) rows* (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()))
     ; across = record { back-clear = λ _ x _ _ cl* → back-clear′ x cl* ; put-clear = λ _ _ () }
-    ; steady = record { img = λ _ _ _ _ _ _ → (λ ()) , refl ; put = λ _ _ _ () }
-    ; skip-off* = λ _ _ ()
+    ; steady = record { img = λ _ _ _ _ _ _ → (λ ()) , refl ; put = λ _ _ _ () ; pin-pull = λ _ _ () }
     ; func = λ x x′ → trans (proj₂ (proj₂ (proj₂ (sp→ x)))) (sym (proj₂ (proj₂ (proj₂ (sp→ x′)))))
     ; func* = λ y y′ → trans (proj₂ (proj₂ (proj₂ (sp→ y)))) (sym (proj₂ (proj₂ (proj₂ (sp→ y′)))))
     ; flat = spin-flat
@@ -158,3 +160,32 @@ module SpinTab {A : Set} (p p* : Pos) where
 
 spin-tab : ∀ {A} p p* {Sp} → Rel {A} Sp (λ N → just (spinRows (3 + N) p ⊣ false)) (λ N → just (spinRows (3 + N) p* ⊣ false)) p p*
 spin-tab p p* = SpinTab.rel′ p p*
+
+-- THE SPIN'S ORDER FACTS: each tick a step of the subscription's burst,
+-- imaged at the same step, and its hang the next.
+spin-order : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) p p*
+           → ∀ {Sp} → Aligned Ψ ρ Sp p p* → LinkedOn Ψ ρ Sp p p* → Rest Ψ ρ (spin-tab {A} p p* {Sp})
+spin-order {A = A} Ψ ρ p p* {Sp} = burst-rest p p* Ψ ρ (spin-tab p p*) (λ N x → rows N x) (λ _ ()) pairs
+  where
+    open SpinTab {A} p p* using (P; φ′; φ-ix)
+
+    rows : ∀ N {k e} → TR (P N) k e → Both p p* k (φ′ N k)
+    rows N x with sp→ x
+    ... | i , _ , refl , _ = subst (Both p p* (p ⊕ [ ix i ])) (sym (φ-ix {N} i)) (both (at-ix i))
+
+    pairs : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (P N)) (λ _ → ⊥)) (φ′ N) (OwnPut (TR (P N)) (λ _ _ → ⊥)) (SpinB.Bd {A} p N) (SpinB.Bd {IE A} p* N)
+              (λ z z* → Both p p* z z* × (∀ {y} → Own (TR (P N)) (λ _ → ⊥) y → y ≺ z))
+    pairs N = record
+      { to   = λ { (refl , refl) → p* ⊕ [ ix (3 + N) ] , free , (refl , refl) , (λ {k} → btw {k}) , (λ { (_ , ()) }) , here′ , Inter.plain-free }
+      ; from = λ { (refl , refl) → p ⊕ [ ix (3 + N) ] , free , (refl , refl) , (λ {k} → btw {k}) , (λ { (_ , ()) }) , here′ , Inter.elab-free } }
+      where
+        before : ∀ {y} → Own (TR (P N)) (λ _ → ⊥) y → y ≺ (p ⊕ [ ix (3 + N) ])
+        before (_ , x , _) with sp→ x
+        ... | _ , lt , refl , _ = ix-asc p lt
+
+        here′ : Both p p* (p ⊕ [ ix (3 + N) ]) (p* ⊕ [ ix (3 + N) ]) × (∀ {y} → Own (TR (P N)) (λ _ → ⊥) y → y ≺ (p ⊕ [ ix (3 + N) ]))
+        here′ = both (at-ix (3 + N)) , λ {y} → before {y}
+
+        btw : ∀ {k} → Own (TR (P N)) (λ _ → ⊥) k → (k ≺ (p ⊕ [ ix (3 + N) ]) → φ′ N k ≺ (p* ⊕ [ ix (3 + N) ])) × (φ′ N k ≺ (p* ⊕ [ ix (3 + N) ]) → k ≺ (p ⊕ [ ix (3 + N) ]))
+        btw {k} o@(_ , x , _) with sp→ x
+        ... | i , lt , refl , _ = (λ _ → subst (_≺ (p* ⊕ [ ix (3 + N) ])) (sym (φ-ix {N} i)) (ix-asc p* lt)) , (λ _ → ix-asc p lt)

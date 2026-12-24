@@ -86,7 +86,7 @@ corr-grow : ∀ {A s s* s*′ φ Put Late} {L : EmissionSet A} {L* K* : Emission
           → (∀ {m e′} → K* m e′ → L* m e′ ⊎ (MarkEv e′ × (Live L* m → PlacedRow s*′ φ Late L L* m)))
           → Corr s s* φ Put Late L L* → Corr s s*′ φ Put Late L K*
 corr-grow {A} {s} {s*} {s*′} {φ} {Put} {Late} {L} {L*} {K*} ins to* grow C = record
-  { row→ = λ x un → [ (λ { (im , nl) → inj₁ (imaged im , nl) }) , (λ { (eq , pa) → inj₂ (eq , putAt pa) }) ]′ (C.row→ x un)
+  { row→ = λ x un → [ (λ { (im , nl) → inj₁ (imaged im , nl) }) , (λ { (eq , lt , pa) → inj₂ (eq , lt , putAt pa) }) ]′ (C.row→ x un)
   ; late-put = λ lt x → let (eq , pa) = C.late-put lt x in eq , putAt pa
   ; pin→ = λ x → let ((l , p′ , y , pl , bf) , h) = C.pin→ x in (l , p′ , to* y , pl , bf) , homed h
   ; put-before = C.put-before

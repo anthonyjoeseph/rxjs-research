@@ -16,7 +16,7 @@
 -- asks the row live.
 module simultaneous.MergeEach where
 
-open import Data.Bool using (Bool; true; false; _∧_; if_then_else_)
+open import Data.Bool using (true; false; _∧_; if_then_else_)
 open import Data.List using ([]; _∷_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)
@@ -24,7 +24,7 @@ open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
@@ -51,7 +51,9 @@ open import simultaneous.TableCorr using (OkAt; Rel; Corr)
 open import simultaneous.TableKit using (TR; ends) renaming (M to Matches)
 open import simultaneous.Attribution using (One; Live)
 open import simultaneous.InstEmit using (InstEmit; instEmit; value; mark; valuesOf)
-open import simultaneous.TableEnv using (HotsLive; maps; Ren; Admits; EnvR; lw; lw*; Out; den; den-ex; tab-at; tab-func; admits-step; _⊕ˡ_)
+open import simultaneous.TablePos using (Ren; _⊕ˡ_)
+open import simultaneous.TableDen using (HotsLive; Admits; den; den-ex; tab-at; tab-func; admits-step)
+open import simultaneous.TableEnv using (maps; EnvR; lw; lw*; Out)
 open import simultaneous.HorizonTree using (Cut)
 open import simultaneous.TableRows using (RjRow; rejoin-inv; rejoin-in; proper-in; proper⊆; properAt-le; unpin; part-≺)
 open import simultaneous.Readings using (instantOf)
@@ -85,17 +87,6 @@ out-agree m m′ {y} to from with TabRows.outAt m y in eq | TabRows.outAt m′ y
   where tf : true ≡ false → ⊥
         tf ()
 
--- Two tables alike at a row end there alike.
-end-agree : ∀ {X : Set} (m m′ : Maybe (Tb.Listed X)) {y} → (TR m y end → TR m′ y end) → (TR m′ y end → TR m y end)
-          → TabRows.endAt m y ≡ TabRows.endAt m′ y
-end-agree m m′ to from = bool-ext (λ h → TabRows.endAt-I m′ (to (TabRows.endAt-E m h))) (λ h → TabRows.endAt-I m (from (TabRows.endAt-E m′ h)))
-  where
-    bool-ext : ∀ {b b′ : Bool} → (b ≡ true → b′ ≡ true) → (b′ ≡ true → b ≡ true) → b ≡ b′
-    bool-ext {false} {false} _ _ = refl
-    bool-ext {false} {true}  _ g = g refl
-    bool-ext {true}  {false} t _ = sym (t refl)
-    bool-ext {true}  {true}  _ _ = refl
-
 -- A rejoined row: a row past the subscription one `sub` down, a pin as a
 -- skip.
 rejoin-skip : ∀ {X : Set} q (L : Tb.Listed X) {k e} → (k , e) ∈ rows L → q ≺ k → (∀ {a} → ¬ e ≡ out a) → ¬ e ≡ end
@@ -115,6 +106,19 @@ unpin-end {e₀ = end}   refl = refl
 unpin-end {e₀ = out _} ()
 unpin-end {e₀ = skip}  ()
 unpin-end {e₀ = pin _} ()
+
+skip≢end : ∀ {X W : Set} → _≡_ {A = Ev X} skip end → W
+skip≢end ()
+
+-- A rejoined end, the hot's rows all past the reader, is the hot's end
+-- one `sub` down.
+rejoined-end : ∀ {X : Set} q (L : Tb.Listed X) {c} → (∀ {k e} → (k , e) ∈ rows L → q ≺ k) → (c , end) ∈ rows (rejoin q L)
+             → Σ Pos λ es → (es , end) ∈ rows L × c ≡ es ⊕ [ sub q ]
+rejoined-end q L sp r = back (rejoin-inv q L r)
+  where
+    back : ∀ {c} → RjRow q L c end → Σ Pos λ es → (es , end) ∈ rows L × c ≡ es ⊕ [ sub q ]
+    back (inj₁ (h , _ , mh , _ , eq , ee)) = h , subst (λ e → (h , e) ∈ rows L) (unpin-end ee) mh , eq
+    back (inj₂ (_ , mh , nlt , _ , _))     = ⊥-elim (nlt (sp mh))
 
 unpin-out : ∀ {X : Set} {e₀ : Ev X} {x} → out x ≡ unpin e₀ → e₀ ≡ out x
 unpin-out {e₀ = out _} refl = refl
@@ -241,20 +245,21 @@ module MergeEach {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     -- An unpinned row's image, the row live and not late, is live: the
     -- image's ends are images of the source's, after it.
     live-img : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → oM N k e → Unpinned e → ¬ RO.Late N k → Live (oM N) k → Live (S* N) (RO.φ N k)
-    live-img N {k} x un nl lv y* lt with CO.shown← N y* tt
-    ... | (c , e′ , refl , xc , unc , nlc , mt) with ends unc mt
-    ...   | refl with ≼-split {k} {c} (lv xc)
-    ...     | inj₁ kc   = ≺-absurd {RO.φ N k} {RO.φ N c} (CO.mono N x xc un tt nl nlc kc) lt
-    ...     | inj₂ refl = ≺-irrefl {RO.φ N k} lt
+    live-img N {k} x un nl lv {c*} y* lt =
+      let (c , _ , eq , xc , unc , nlc , mt) = CO.shown← N y* tt
+          lt′ = subst (_≺ RO.φ N k) eq lt
+      in [ (λ kc → ≺-absurd {RO.φ N k} {RO.φ N c} (CO.mono N x xc un unc nl nlc kc) lt′)
+         , (λ kc → ≺-irrefl {RO.φ N k} (subst (λ z → RO.φ N z ≺ RO.φ N k) (sym kc) lt′)) ]′
+         (≼-split {k} {c} (lv (subst (oM N c) (ends unc mt) xc)))
 
     -- What a skip puts lies before every end of the image.
     put-live : ∀ N ⦃ _ : OkAt Sp N ⦄ {k l} → oM N k skip → RO.Put N k l → Live (S* N) l
-    put-live N {k} {l} x pu y* lt with CO.shown← N y* tt
-    ... | (c , e′ , refl , xc , unc , nlc , mt) with ends unc mt
-    ...   | refl with ≼-split {k} {c} (skip-live N x xc)
-    ...     | inj₁ kc   = CO.put-before N x pu xc tt nlc kc lt
-    ...     | inj₂ refl with tab-func n s uρ (lw env) ad x xc
-    ...       | ()
+    put-live N {k} {l} x pu y* lt =
+      let (c , _ , eq , xc , unc , nlc , mt) = CO.shown← N y* tt
+          xe = subst (oM N c) (ends unc mt) xc
+      in [ (λ kc → CO.put-before N x pu xc unc nlc kc (subst (_≺ l) eq lt))
+         , (λ kc → skip≢end (tab-func n s uρ (lw env) ad x (subst (λ z → oM N z end) (sym kc) xe))) ]′
+         (≼-split {k} {c} (skip-live N x xe))
 
     -- `each`'s rows are its join's.
     module EJ = MergeJ Hot (λ x q → Cut n (of (valuesOf x)) ρ*c q)
@@ -323,8 +328,8 @@ module MergeEach {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
       -- An end the shared hot keeps lies past `each`'s subscription.
       sh-end-past : ∀ {N h} → (h , end) ∈ rows (sh-tab N) → c₁ ≺ h
-      sh-end-past {N} {h} hm with sh-ends (sh-kept hm)
-      ... | (c₀ , y₀ , le) = ≺-≼-≺ {c₁} {c₀} {h} (c₁-past y₀) le
+      sh-end-past {N} {h} hm =
+        let (c₀ , y₀ , le) = sh-ends (sh-kept hm) in ≺-≼-≺ {c₁} {c₀} {h} (c₁-past y₀) le
 
       -- A value the shared hot keeps is the image's.
       sh-val⁻ : ∀ {N h x} → (h , out x) ∈ rows (sh-tab N) → S* N h (out x)

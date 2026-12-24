@@ -17,73 +17,63 @@ open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Properties using (∷ʳ-injectiveˡ)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Nat using (ℕ; zero; suc; _<_; _≤_; _+_; s≤s; z≤n)
-open import Data.Nat.Properties using (m<m+n; ≤-trans)
-open import Data.Product using (Σ; _,_; proj₁)
+open import Data.Nat using (ℕ; zero; suc)
+open import Data.Nat.Properties using (≤-antisym; m≤n⇒m<n∨m≡n)
+open import Data.Product using (Σ; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Relation.Nullary using (yes; no)
 
-open import denotation.Position using (Pos; Label; _∙_; _≟ⁱ_; _<ˡ_; ix; last; _⊕_; instant; tick; nested; fired)
-open import denotation.Events using (<ᵖ-part; Events; From; Frame; start; frames; burst; done; quiet; at; emit; stall; close; Frame∞; From∞)
+open import denotation.Position using (Pos; Label; _∙_; _≟ⁱ_; _<ˡ_; ix; last; _⊕_; instant)
+open import denotation.Events using (<ᵖ-part; Events; From; start)
 import denotation.Events as Ev
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; Work; _≺_; InE; at-out; at-skip; at-end; on-out; on-skip)
+open import denotation.EmissionSet using (Ev; out; skip; end; pin; Work; _≺_; InE)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-ext)
 open import denotation.Laws.Worlds using (⊕-assoc; ∙-inj)
 open import quickcheck.Tabled using (Row)
-open import simultaneous.Instants using (_≺ⁱ_; ≺-instant; instant-≺; past-tick)
+open import simultaneous.Instants using (_≺ⁱ_; ≺-instant; instant-≺)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Listing using (walkN; walkN-exact)
 open import quickcheck.Tabled.Exact.Base using (sound)
 open import simultaneous.TakeCut using (inst-⊕)
+open import simultaneous.ColdWalk using (det; end-deep; asc; past-start; steps; step-at)
 open import simultaneous.ColdRows using (module At)
 
 ------------------------------------------------------------------------
 -- A cold's walk
 
--- EVERY ROW OF A COLD LIES PAST ITS SUBSCRIPTION: the subscribe burst
--- under it, every later frame at a later tick.
-mutual
-  frames-past : ∀ {A t} s {e} (m : From A t) → 1 ≤ t → s ≺ e → ∀ {y v} → InE (frames (tick s) e m) y v → s ≺ y
-  frames-past s done          _   se at-end = se
-  frames-past s quiet         _   _  ()
-  frames-past s (at t′ le b) one _  x      = fired-past s 0 b (m<m+n (tick s) (≤-trans one le)) x
-
-  fired-past : ∀ {A t} s {e} i (b : Frame A t) → tick s < tick s + t → ∀ {y v} → InE (burst (tick s) (fired (tick s + t) e) i b) y v → s ≺ y
-  fired-past s i (emit a k) lt at-out      = past-tick s lt
-  fired-past s i (emit a k) lt (on-out x)  = fired-past s (suc i) k lt x
-  fired-past s i (stall k)  lt at-skip     = past-tick s lt
-  fired-past s i (stall k)  lt (on-skip x) = fired-past s (suc i) (Frame∞.force k) lt x
-  fired-past s i (close k)  lt at-skip     = past-tick s lt
-  fired-past s i (close k)  lt (on-skip x) = frames-past s (From∞.force k) (s≤s z≤n) (past-tick s lt) x
-
-nested-past : ∀ {A} s i (b : Frame A 0) → ∀ {y v} → InE (burst (tick s) (nested s) i b) y v → s ≺ y
-nested-past s i (emit a k) at-out      = ≺-ext s []
-nested-past s i (emit a k) (on-out x)  = nested-past s (suc i) k x
-nested-past s i (stall k)  at-skip     = ≺-ext s []
-nested-past s i (stall k)  (on-skip x) = nested-past s (suc i) (Frame∞.force k) x
-nested-past s i (close k)  at-skip     = ≺-ext s []
-nested-past s i (close k)  (on-skip x) = frames-past s (From∞.force k) (s≤s z≤n) (≺-ext s []) x
-
-start-past : ∀ {A} s (m : From A 0) {y v} → InE (start s m) y v → s ≺ y
-start-past s done              at-end = ≺-ext s []
-start-past s quiet             ()
-start-past s (at zero _ b)     x      = nested-past s 0 b x
-start-past s (at (suc t) le b) x      = fired-past s 0 b (m<m+n (tick s) (s≤s z≤n)) x
+private
+  -- A listed row, in the stream.
+  in-ev : ∀ {A} K s (m : From A 0) {k e} → (k , e) ∈ walkN K (start s m) → InE (start s m) k e
+  in-ev K s m x = proj₁ (sound (walkN-exact K (start s m)) x)
 
 walk-past : ∀ {A} K s (m : From A 0) {k e} → (k , e) ∈ walkN K (start s m) → s ≺ k
-walk-past K s m x = start-past s m (proj₁ (sound (walkN-exact K (start s m)) x))
+walk-past K s m x = past-start s m (in-ev K s m x)
 
-postulate
-  -- THE COLD'S WALK.
-  walk-under : ∀ {A} K s (m : From A 0) {k e} → (k , e) ∈ walkN K (start s m)
-             → instantOf k ≡ instantOf s → Σ Label λ l → k ≡ s ⊕ [ l ]
-  walk-end   : ∀ {A} K s (m : From A 0) {c c′} → (c , end) ∈ walkN K (start s m) → (c′ , end) ∈ walkN K (start s m) → c ≡ c′
-  walk-before : ∀ {A} K s (m : From A 0) {c k e} → (c , end) ∈ walkN K (start s m) → (k , e) ∈ walkN K (start s m)
-              → Work e → k ≺ c
-  walk-apart : ∀ {A} K s (m : From A 0) {k e k′ e′} → (k , e) ∈ walkN K (start s m) → (k′ , e′) ∈ walkN K (start s m)
-             → instantOf k ≡ instantOf k′ → (instantOf k ≡ instantOf s → ⊥) → k ≡ k′
+walk-under : ∀ {A} K s (m : From A 0) {k e} → (k , e) ∈ walkN K (start s m)
+           → instantOf k ≡ instantOf s → Σ Label λ l → k ≡ s ⊕ [ l ]
+walk-under K s m x i with step-at (proj₂ (steps s m (in-ev K s m x)))
+... | inj₁ u       = u
+... | inj₂ (n , _) = ⊥-elim (n i)
+
+walk-end : ∀ {A} K s (m : From A 0) {c c′} → (c , end) ∈ walkN K (start s m) → (c′ , end) ∈ walkN K (start s m) → c ≡ c′
+walk-end K s m c c′ = let (x , x′) = (in-ev K s m c , in-ev K s m c′) in cong proj₁ (det x x′ (≤-antisym (end-deep x′ x) (end-deep x x′)))
+
+walk-before : ∀ {A} K s (m : From A 0) {c k e} → (c , end) ∈ walkN K (start s m) → (k , e) ∈ walkN K (start s m)
+            → Work e → k ≺ c
+walk-before K s m c k w with in-ev K s m c | in-ev K s m k
+... | x | y with m≤n⇒m<n∨m≡n (end-deep x y)
+...   | inj₁ h = asc s m y x h
+...   | inj₂ q with det y x q
+...     | refl = ⊥-elim w
+
+walk-apart : ∀ {A} K s (m : From A 0) {k e k′ e′} → (k , e) ∈ walkN K (start s m) → (k′ , e′) ∈ walkN K (start s m)
+           → instantOf k ≡ instantOf k′ → (instantOf k ≡ instantOf s → ⊥) → k ≡ k′
+walk-apart K s m x x′ i n with step-at (proj₂ (steps s m (in-ev K s m x))) | step-at (proj₂ (steps s m (in-ev K s m x′)))
+... | inj₁ (l , refl) | _                = ⊥-elim (n (inst-⊕ s [ l ]))
+... | inj₂ _          | inj₁ (l , refl) = ⊥-elim (n (trans i (inst-⊕ s [ l ])))
+... | inj₂ (_ , q)    | inj₂ (_ , q′)   = trans q (trans (cong (_∙ []) i) (sym q′))
 
 -- A walk shows no pin.
 walk-nopin : ∀ {A} K (ev : Events A) {k r} → (k , pin r) ∈ walkN K ev → ⊥

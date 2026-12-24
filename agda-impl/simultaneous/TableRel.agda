@@ -35,34 +35,36 @@ open import Tree using (Obs; Later; cold; empty; of; map; scan; takeWhile; flatM
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; From; fixed; fresh)
 open import denotation.EmissionSet using (EmissionSet)
-open import denotation.Laws.Worlds using (Ok)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (bind; scanRows; mapRows)
 open import Data.Maybe using (Maybe; just)
 open import simultaneous.SObs using (SObs; fixedˢ; plain; plainˡ; lone; ext; module Elaborate)
 open import simultaneous.Listing using (UncutEnv; listC; listC-ok; listC-at)
-open import simultaneous.TableCorr using (Rel; module Rel; Same; same; φ≡; nl→; put→)
+open import simultaneous.TableCorr using (Rel; module Rel; Same; same; φ≡; nl→; lt→; put→)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.Horizon using (Tag; module ConnBd; module TakeBd)
 open import simultaneous.HorizonTree using (bd; bdP; BdEnv)
 open import denotation.Up using (up)
-open import simultaneous.TableEnv
-  using (Ren; Tab; Tab*; out-at; same-at; alike-l; alike-r; linked-l; linked-r; Maps; Aligned; aligned-⊕; LinkedOn;
-  linked-on; ns-ix; Rest; Out; out; SameBd; sameBd; same-bd; EnvR; EnvEq; CohAt; maps; lw; lw*;
-  hot; Full; Coh; Admits; DenOf; admits-step; admits-wk; _⊕ˡ_)
+open import simultaneous.TablePos using (Ren; Tab; Tab*; alike-l; alike-r; _⊕ˡ_)
+open import simultaneous.TableDen using (Maps; Aligned; aligned-⊕; Admits; admits-step; admits-wk)
+open import simultaneous.TableFair using (LinkedOn; linked-on)
+open import simultaneous.TableEnv using (out-at; same-at; Rest; Out; out; SameBd; sameBd; same-bd; EnvR; EnvEq; CohAt; maps; lw; lw*; hot; Full; Coh)
 open import simultaneous.TableMap using (map-tab)
 open import simultaneous.TableTake using (take-tab; take-bd; take-bd*; take-cong)
 open import simultaneous.TableScan using (scan-tab)
 open import simultaneous.TableDefer using (defer-tab; defer-cong)
-open import simultaneous.TableSpin using (spin-tab)
+open import simultaneous.TableSpin using (spin-tab; spin-order)
 open import simultaneous.TableOf using (of-tab)
-open import simultaneous.TableCold using (cold-tab)
+open import simultaneous.BurstRest using (of-order)
+open import simultaneous.TableCold using (cold-tab; cold-order; linked-ticks)
 open import simultaneous.LayerRest using (flat-rel)
 open import simultaneous.LayerCoh using (flat-coh)
 open import simultaneous.TableFlat using (if-≡)
 open import simultaneous.TableHot using (annZs; module ConnEnv; conn-hot-coh)
 open import simultaneous.ConnTable using (module Conn; rel-same-trans; lk-tail)
 open import simultaneous.ConnFair using (module ConnFair)
+open import simultaneous.ConnCx using (ConnCx)
+open import simultaneous.ConnRecord using (module ConnRec)
 open import simultaneous.ConnOrder using (module ConnOrd)
 open import simultaneous.InstEmit using (instEmit; value; begin)
 
@@ -72,17 +74,6 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 -- The order facts each one-to-one former keeps
 
 postulate
-  -- A LEAF FORMER'S ROWS: a cold's, an `of`'s and a spin's rows lie at its
-  -- subscription's instant or at steps of timers it created there, each
-  -- imaged at the alike step of the elaborated subscription; so each row
-  -- inherits its subscription's link and its cuts of the hots in scope.
-  cold-order : ∀ {Γ A} (m : From A 0) n {Δ} {ρ : ℕ → All Tb.Listed Γ} (ρ* : ℕ → All Tb.Listed Δ) uρ* (D* : DenOf ρ*) (Ψ : Maps Γ) p p* (a* : Admits D* p*) {H} (ok : Ok H p)
-            → ∀ {Sp} → Aligned Ψ ρ Sp p p* → LinkedOn Ψ ρ Sp p p* → Rest Ψ ρ (cold-tab m n ρ* uρ* D* p p* a* ok {Sp})
-  of-order   : ∀ {Γ A} (xs : List A) v vals (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) p p*
-            → ∀ {Sp} → Aligned Ψ ρ Sp p p* → LinkedOn Ψ ρ Sp p p* → Rest Ψ ρ (of-tab xs v vals p p* {Sp})
-  spin-order : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) p p*
-            → ∀ {Sp} → Aligned Ψ ρ Sp p p* → LinkedOn Ψ ρ Sp p p* → Rest Ψ ρ (spin-tab {A} p p* {Sp})
-
   -- A ONE-TO-ONE FORMER'S ROWS: map's and take's rows are the child's
   -- rows at the child's positions, along the child's map; scan's are the
   -- child's renamed in place.  Each order fact is the child's, read
@@ -138,7 +129,7 @@ module ConnRel {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
   alS i N = alike-r (alike-r (alike-l (al i N) (ix 1) (λ _ _ ())) (ix 1)) (ix 1)
 
   lkS : LinkedOn (maps env) ρ Sp (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
-  lkS = linked-on {Ψ = maps env} {y = p} {y* = p*} (ix 1 ∷ []) (ix 1 ∷ ix 1 ∷ []) ns-ix (λ l → linked-r (linked-r (linked-l l (ix 1)) (ix 1)) (ix 1)) lk
+  lkS = linked-on {Ψ = maps env} {y = p} {y* = p*} (ix 1 ∷ []) (ix 1 ∷ ix 1 ∷ []) lk
 
   Rs : CE.Src Sp
   Rs = Fs ρ uρ ρι ρ* uρ* env (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
@@ -151,9 +142,14 @@ module ConnRel {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
   Ob = Fb CE.ρ′ CE.uρ′ (ext ρι) CE.ρ*′ CE.uρ*′ (C.env′ Rs) (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ])
          CE.body-ad CE.body-ad* (C.al′ Rs al lk) lkB
 
+  -- What the connect is proven from, as one record.
+  cx : ConnCx Γ A B
+  cx = record { n = n ; s = s ; b = b ; ρ = ρ ; uρ = uρ ; ρι = ρι ; ρ* = ρ* ; uρ* = uρ* ; env = env ; p = p ; p* = p*
+              ; a = a ; a* = a* ; Rs = Rs ; Ob = Ob ; al = al ; lk = lk }
+
 conn-rel : ∀ {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) → Full n s → Full n b → Full n (connect s b)
 conn-rel {Γ} {A} n s b Fs Fb ρ uρ {Δ} ρι ρ* uρ* env p p* a a* {Sp} al lk =
-  out (Conn.ConnTab.ct-rel n s b ρ uρ ρι ρ* uρ* env p p* a a* Rs Ob) (ConnOrd.conn-order n s b ρ uρ ρι ρ* uρ* env p p* a a* Rs Ob al lk) (cbd-map (Out.bd-pin Rs) (subst (λ (β : BdEnv (A ∷ Γ)) → SameBd (Rel.Bd (Out.rel Ob)) (bdP n b CE.ρ′ CE.uρ′ β (p ⊕ [ ix 0 ]))) CE.D′-bd (Out.bd-pin Ob)))
+  out (ConnRec.ct-rel cx) (ConnOrd.conn-order cx) (cbd-map (Out.bd-pin Rs) (subst (λ (β : BdEnv (A ∷ Γ)) → SameBd (Rel.Bd (Out.rel Ob)) (bdP n b CE.ρ′ CE.uρ′ β (p ⊕ [ ix 0 ]))) CE.D′-bd (Out.bd-pin Ob)))
       (cbd-map same-bd (subst (λ (β : BdEnv (AIE A ∷ Δ)) → SameBd (Rel.Bd* (Out.rel Ob)) (bd n (elab (ext ρι) b) CE.ρ*′ CE.uρ*′ β (p* ⊕ [ ix 0 ]))) CE.D*′-bd (Out.bd-pin* Ob)))
   where open ConnRel n s b Fs Fb ρ uρ ρι ρ* uρ* env p p* a a* {Sp} al lk
 
@@ -192,7 +188,9 @@ module ConnCoh {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
                (admits-wk (ConnRel.CE.hD* n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk) ad*) (admits-wk (ConnRel.CE.hD* n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′) ad*′) (λ i → al₁ (there i)) (λ i → al₁′ (there i)) (lk-tail {Ψ = Ψ₁} {q = q} {q* = q*} lk₁) (lk-tail {Ψ = Ψ₁′} {q = q} {q* = q*} lk₁′) N′ y′)
         (Conn.hot-old n s b ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ (ConnRel.Rs n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′) j u u* n′ q q* ad′ ad*′ al₁′ lk₁′ N′ y′))
 
-  bφ : ∀ N y → Same (Out.rel (ConnRel.Ob n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk)) (Out.rel (ConnRel.Ob n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′)) N y
+  -- The bodies' maps, alike.  No type is stated: `cb`'s own is this one
+  -- up to the wrapping its hidden-argument parameters pick up, and the two
+  -- would be compared by unfolding both bodies' records.
   bφ = cb (ConnRel.CE.ρ′ n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk) (ConnRel.CE.uρ′ n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk) (ext ρι) (ConnRel.CE.ρ*′ n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk) (ConnRel.CE.uρ*′ n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk) ((ConnRel.C.env′ n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk) (ConnRel.Rs n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk)) ((ConnRel.C.env′ n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′) (ConnRel.Rs n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′)) ee′ (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ])
          (ConnRel.CE.body-ad n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk) (ConnRel.CE.body-ad n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′) (ConnRel.CE.body-ad* n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk) (ConnRel.CE.body-ad* n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′) ((ConnRel.C.al′ n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk) (ConnRel.Rs n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk) al lk) ((ConnRel.C.al′ n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′) (ConnRel.Rs n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′) al′ lk′) (ConnRel.lkB n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk) (ConnRel.lkB n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′)
 
@@ -210,19 +208,26 @@ module ConnCoh {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
   conn-nl : ∀ N y → ¬ Rel.Late (Out.rel (conn-rel n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk)) N y
                   → ¬ Rel.Late (Out.rel (conn-rel n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′)) N y
   conn-nl N y = late-if ((ConnRel.C.isBody n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk) N y) (body-eq N y) (λ _ → nl→ (bφ N y))
-                  (λ _ nl → [ (λ lt → nl→ (sφ N (up y)) (λ lt₀ → nl (inj₁ lt₀)) lt) , (λ pn → nl (inj₂ pn)) ]′)
+                  (λ _ nl (lt , ni) → nl→ (sφ N (up y)) (λ lt₀ → nl (lt₀ , ni)) lt)
+
+  conn-lt : ∀ N y → Rel.Late (Out.rel (conn-rel n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk)) N y
+                  → Rel.Late (Out.rel (conn-rel n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′)) N y
+  conn-lt N y = put-if ((ConnRel.C.isBody n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk) N y) (body-eq N y) (λ _ → lt→ (bφ N y))
+                  (λ _ (l , ni) → lt→ (sφ N (up y)) l , ni)
 
   -- The placements, alike on each branch: the body's by the body's, a
   -- source row's at its image or through the source's placements.
   conn-put : ∀ N y {l} → Rel.Put (Out.rel (conn-rel n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk)) N y l
                        → Rel.Put (Out.rel (conn-rel n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′)) N y l
   conn-put N y {l} = put-if ((ConnRel.C.isBody n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk) N y) (body-eq N y) (λ _ pr → put→ (bφ N y) (proj₁ pr) , proj₂ pr)
-    (λ _ → λ { (r , inj₁ (e , (e₀ , x , u , nl))) → r , inj₁ (trans e (conn-φ N y) , (e₀ , x , u , nl→ (sφ N (up y)) nl))
-             ; (r , inj₂ (l′ , (l₀ , (pu , y*) , e₀) , e)) → r , inj₂ (l′ , (l₀ , (put→ (sφ N (up y)) pu , y*) , e₀) , e) })
+    (λ _ → λ { (r , l₀ , inj₁ (e , (e₀ , x , u , nl)) , eq) →
+                 r , l₀ , inj₁ (trans e (cong (_⊕ˡ annZs (Tab n s ρ (p ⊕ [ ix 1 ]) N) p* (up y)) (φ≡ (sφ N (up y)))) , (e₀ , x , u , nl→ (sφ N (up y)) nl)) , eq
+             ; (r , l₀ , inj₂ (inj₁ (x , lt , l′ , (pu , y*) , hid , e)) , eq) → r , l₀ , inj₂ (inj₁ (x , lt→ (sφ N (up y)) lt , l′ , (put→ (sφ N (up y)) pu , y*) , hid , e)) , eq
+             ; (r , l₀ , inj₂ (inj₂ (q , x , l′ , r* , pu , y* , e)) , eq) → r , l₀ , inj₂ (inj₂ (q , x , l′ , r* , put→ (sφ N (up y)) pu , y* , e)) , eq })
 
   -- Both, in the spelling `Coh` checks against.
   conn-same : ∀ N y → CohAt n (connect s b) (conn-rel n s b Fs Fb) ρ uρ ρι ρ* uρ* E E′ p p* a a′ a* a*′ al al′ lk lk′ N y
-  conn-same N y = same (conn-φ N y) (conn-nl N y) (conn-put N y)
+  conn-same N y = same (conn-φ N y) (conn-nl N y) (conn-lt N y) (conn-put N y)
 
 -- A connect's map and late rows are its body's on the body's rows and
 -- its source's one label down on the rest: coherent where both children are, the body's
@@ -250,7 +255,7 @@ opaque
   map-coh : ∀ {Γ A B} n (f : A → B) (s : Obs Timeline Γ A) (Fs : Full n s) → Coh n s Fs → Coh n (map f s) (map-rel n f s Fs)
   map-coh n f s Fs cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y =
     let c = cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y in
-    same-at (listC-at (3 +_) n (map f s) ρ p) (listC-at (3 +_) n (map (mapIE f) (elab ρι s)) ρ* p*) (same (φ≡ c) (nl→ c) (put→ c))
+    same-at (listC-at (3 +_) n (map f s) ρ p) (listC-at (3 +_) n (map (mapIE f) (elab ρι s)) ρ* p*) (same (φ≡ c) (nl→ c) (lt→ c) (put→ c))
 
   scan-rel : ∀ {Γ A B} n (f : B → A → B) (z : B) (s : Obs Timeline Γ A) → Full n s → Full n (scan f z s)
   scan-rel n f z s Fs ρ uρ ρι ρ* uρ* env p p* a a* al lk =
@@ -262,7 +267,7 @@ opaque
   scan-coh : ∀ {Γ A B} n (f : B → A → B) (z : B) (s : Obs Timeline Γ A) (Fs : Full n s) → Coh n s Fs → Coh n (scan f z s) (scan-rel n f z s Fs)
   scan-coh n f z s Fs cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y =
     let c = cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y in
-    same-at (listC-at (3 +_) n (scan f z s) ρ p) (scanned-at n f z (elab ρι s) ρ* p*) (same (φ≡ c) (nl→ c) (put→ c))
+    same-at (listC-at (3 +_) n (scan f z s) ρ p) (scanned-at n f z (elab ρι s) ρ* p*) (same (φ≡ c) (nl→ c) (lt→ c) (put→ c))
 
   take-rel : ∀ {Γ A} n i (q : A → Bool) (s : Obs Timeline Γ A) → Full n s → Full n (takeWhile i q s)
   take-rel n i q s Fs ρ uρ ρι ρ* uρ* env p p* a a* al lk =
@@ -276,50 +281,49 @@ opaque
 
   defer-rel : ∀ {Γ A} n (l : Later Timeline Γ A) → Full n (Later.force l) → Full (suc n) (defer l)
   defer-rel n l Fl ρ uρ ρι ρ* uρ* env p p* a a* al lk =
-    let O = Fl ρ uρ ρι ρ* uρ* env (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ]) (admits-step (lw env) a) (admits-step (lw* env) a*) (aligned-⊕ {Ψ = maps env} {ρ = ρ} al (ix 1) (ix 1) (λ ())) (linked-on {Ψ = maps env} {y = p} {y* = p*} (ix 1 ∷ []) (ix 1 ∷ []) ns-ix (λ l → linked-r (linked-l l (ix 1)) (ix 1)) lk)
+    let O = Fl ρ uρ ρι ρ* uρ* env (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ]) (admits-step (lw env) a) (admits-step (lw* env) a*) (aligned-⊕ {Ψ = maps env} {ρ = ρ} al (ix 1) (ix 1) (λ ())) (linked-on {Ψ = maps env} {y = p} {y* = p*} (ix 1 ∷ []) (ix 1 ∷ []) lk)
     in out-at (listC-at (3 +_) (suc n) (defer l) ρ p) (listC-at (3 +_) (suc n) (elab ρι (defer l)) ρ* p*) (defer-tab p p* (Out.rel O)) (defer-order p p* (Out.rel O) (Out.rest O) al lk) (Out.bd-pin O) (Out.bd-pin* O)
 
   defer-coh : ∀ {Γ A} n (l : Later Timeline Γ A) (Fl : Full n (Later.force l)) → Coh n (Later.force l) Fl → Coh (suc n) (defer l) (defer-rel n l Fl)
   defer-coh n l Fl cl ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y =
     let al₁  = aligned-⊕ {Ψ = maps E}  {ρ = ρ} al  (ix 1) (ix 1) (λ ())
         al₁′ = aligned-⊕ {Ψ = maps E′} {ρ = ρ} al′ (ix 1) (ix 1) (λ ())
-        lk₁  = linked-on {Ψ = maps E} {y = p} {y* = p*} (ix 1 ∷ []) (ix 1 ∷ []) ns-ix (λ l → linked-r (linked-l l (ix 1)) (ix 1)) lk
-        lk₁′ = linked-on {Ψ = maps E′} {y = p} {y* = p*} (ix 1 ∷ []) (ix 1 ∷ []) ns-ix (λ l → linked-r (linked-l l (ix 1)) (ix 1)) lk′
-    in
-    same-at (listC-at (3 +_) (suc n) (defer l) ρ p) (listC-at (3 +_) (suc n) (elab ρι (defer l)) ρ* p*) (defer-cong p p* (Out.rel (Fl ρ uρ ρι ρ* uρ* E (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ]) (admits-step (lw E) a) (admits-step (lw* E) a*) al₁ lk₁))
-                    (Out.rel (Fl ρ uρ ρι ρ* uρ* E′ (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ]) (admits-step (lw E′) a′) (admits-step (lw* E′) a*′) al₁′ lk₁′))
-      (cl ρ uρ ρι ρ* uρ* E E′ ee (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])
-        (admits-step (lw E) a) (admits-step (lw E′) a′) (admits-step (lw* E) a*) (admits-step (lw* E′) a*′) al₁ al₁′ lk₁ lk₁′) N y)
+        lk₁  = linked-on {Ψ = maps E} {y = p} {y* = p*} (ix 1 ∷ []) (ix 1 ∷ []) lk
+        lk₁′ = linked-on {Ψ = maps E′} {y = p} {y* = p*} (ix 1 ∷ []) (ix 1 ∷ []) lk′
+        r    = defer-cong p p* _ _
+                 (cl ρ uρ ρι ρ* uρ* E E′ ee (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])
+                   (admits-step (lw E) a) (admits-step (lw E′) a′) (admits-step (lw* E) a*) (admits-step (lw* E′) a*′) al₁ al₁′ lk₁ lk₁′) N y
+    in same-at (listC-at (3 +_) (suc n) (defer l) ρ p) (listC-at (3 +_) (suc n) (elab ρι (defer l)) ρ* p*) (same (φ≡ r) (nl→ r) (lt→ r) (put→ r))
 
 ------------------------------------------------------------------------
 -- The leaves, whose maps read no environment
 
 opaque
   cold-rel : ∀ {Γ A} n (m : From A 0) → Full {Γ} n (plain (cold (fixedˢ m)))
-  cold-rel n m ρ uρ ρι ρ* uρ* env p p* a a* al lk = out-at (listC-at (3 +_) n (cold (fixed m)) ρ p) refl (cold-tab m n ρ* uρ* (lw* env) p p* a* (proj₁ a)) (cold-order m n ρ* uρ* (lw* env) (maps env) p p* a* (proj₁ a) al lk) same-bd same-bd
+  cold-rel n m ρ uρ ρι ρ* uρ* env p p* a a* al lk = out-at (listC-at (3 +_) n (cold (fixed m)) ρ p) refl (cold-tab m n ρ* uρ* (lw* env) p p* a* (proj₁ a) (linked-ticks {Ψ = maps env} {ρ} lk)) (cold-order m n ρ* uρ* (lw* env) (maps env) p p* a* (proj₁ a) al lk) same-bd same-bd
 
   cold-coh : ∀ {Γ A} n (m : From A 0) → Coh {Γ} n (plain (cold (fixedˢ m))) (cold-rel n m)
-  cold-coh n m ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y = same-at (listC-at (3 +_) n (cold (fixed m)) ρ p) refl (same refl (λ nl → nl) (λ pl → pl))
+  cold-coh n m ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y = same-at (listC-at (3 +_) n (cold (fixed m)) ρ p) refl (same refl (λ nl → nl) (λ l → l) (λ pl → pl))
 
   of-rel : ∀ {Γ A} n (xs : List A) → Full {Γ} n (of xs)
   of-rel n xs ρ uρ ρι ρ* uρ* env p p* a a* al lk =
     out-at (listC-at (3 +_) n (of xs) ρ p) (listC-at (3 +_) n (elab ρι (of xs)) ρ* p*) (of-tab xs (λ x → instEmit (value x) root) (λ _ → refl) p p*) (of-order xs _ _ (maps env) ρ p p* al lk) same-bd same-bd
 
   of-coh : ∀ {Γ A} n (xs : List A) → Coh {Γ} n (of xs) (of-rel n xs)
-  of-coh n xs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y = same-at (listC-at (3 +_) n (of xs) ρ p) (listC-at (3 +_) n (elab ρι (of xs)) ρ* p*) (same refl (λ nl → nl) (λ pl → pl))
+  of-coh n xs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y = same-at (listC-at (3 +_) n (of xs) ρ p) (listC-at (3 +_) n (elab ρι (of xs)) ρ* p*) (same refl (λ nl → nl) (λ l → l) (λ pl → pl))
 
   empty-rel : ∀ {Γ A} n → Full {Γ} {A} n empty
   empty-rel n ρ uρ ρι ρ* uρ* env p p* a a* al lk =
     out-at (listC-at (3 +_) n empty ρ p) (listC-at (3 +_) n empty ρ* p*) (of-tab [] (λ x → instEmit (value x) root) (λ _ → refl) p p*) (of-order [] _ _ (maps env) ρ p p* al lk) same-bd same-bd
 
   empty-coh : ∀ {Γ A} n → Coh {Γ} {A} n empty (empty-rel n)
-  empty-coh n ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y = same-at (listC-at (3 +_) n empty ρ p) (listC-at (3 +_) n empty ρ* p*) (same refl (λ nl → nl) (λ pl → pl))
+  empty-coh n ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y = same-at (listC-at (3 +_) n empty ρ p) (listC-at (3 +_) n empty ρ* p*) (same refl (λ nl → nl) (λ l → l) (λ pl → pl))
 
   spin-rel : ∀ {Γ A} (l : Later Timeline Γ A) → Full zero (defer l)
   spin-rel l ρ uρ ρι ρ* uρ* env p p* a a* al lk = out-at (listC-at (3 +_) zero (defer l) ρ p) (listC-at (3 +_) zero (elab ρι (defer l)) ρ* p*) (spin-tab p p*) (spin-order (maps env) ρ p p* al lk) same-bd same-bd
 
   spin-coh : ∀ {Γ A} (l : Later Timeline Γ A) → Coh zero (defer l) (spin-rel l)
-  spin-coh l ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y = same-at (listC-at (3 +_) zero (defer l) ρ p) (listC-at (3 +_) zero (elab ρι (defer l)) ρ* p*) (same refl (λ nl → nl) (λ pl → pl))
+  spin-coh l ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y = same-at (listC-at (3 +_) zero (defer l) ρ p) (listC-at (3 +_) zero (elab ρι (defer l)) ρ* p*) (same refl (λ nl → nl) (λ l → l) (λ pl → pl))
 
 ------------------------------------------------------------------------
 -- Every author subterm

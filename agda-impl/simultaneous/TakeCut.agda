@@ -297,11 +297,11 @@ module TakeCut {A : Set} (incl : Bool) (keep : A → Bool) {s s* : Pos} {φ : Po
   ----------------------------------------------------------------------
   -- The correspondence
 
-  row→′ : ∀ {k e} → TT k e → Unpinned e → (Imaged′ k e × ¬ Late′ k) ⊎ (e ≡ skip × ((Σ Pos λ l → Σ (Ev (IE A)) λ e′ → UU l e′ × Put′ k l) × Homed′ k))
+  row→′ : ∀ {k e} → TT k e → Unpinned e → (Imaged′ k e × ¬ Late′ k) ⊎ (e ≡ skip × Late′ k × ((Σ Pos λ l → Σ (Ev (IE A)) λ e′ → UU l e′ × Put′ k l) × Homed′ k))
   row→′ tk un with O.kind tk un
   ... | O.kept x nF nf with C.row→ x un
   ...   | inj₁ (im , nl) = inj₁ (kept-img x un nl nF nf im , nl-up nl)
-  ...   | inj₂ (refl , ((l , e′ , y , pl) , h)) = inj₂ (refl , put-at x nF pl y , homed′ nF h)
+  ...   | inj₂ (refl , lt , ((l , e′ , y , pl) , h)) = inj₂ (refl , ((_ , x) , lt) , put-at x nF pl y , homed′ nF h)
   row→′ tk un | O.made x nk nF (l , refl , m) = inj₁ (made-img x nk nF m , nl-new x)
 
   pin→′ : ∀ {k p} → TT k (pin p)

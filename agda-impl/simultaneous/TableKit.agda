@@ -102,6 +102,10 @@ ends {e = out a} _ (c , _) with c tt
 ends {e = skip} _ (_ , d) = ⊥-elim (d (λ ()) tt)
 ends {e = end} _ _ = refl
 
+-- A matched end, an end; a row matched by a pin, a skip.
+m-end : ∀ {X : Set} {e : Ev X} {e′} → M e e′ → e ≡ end → e′ ≡ end
+m-end m refl = proj₁ m tt
+
 -- A shown elaborated value is matched by the value it reads.
 m-back : ∀ {A : Set} {e : Ev A} {x : IE A} → Unpinned e → M e (out x) → Shown (One valuesOf) (out x)
        → Σ A λ a → e ≡ out a × valuesOf x ≡ a ∷ []

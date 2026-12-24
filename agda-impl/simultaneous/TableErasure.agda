@@ -78,7 +78,10 @@ open import simultaneous.Listing using (listC; listC-ok; listC-exact)
 open import simultaneous.Attribution using (Live; Attribution; Every; One; Reads; Shown; Into)
 open import simultaneous.TableCorr using (Corr; Rel; module Rel; module Across; corr-≃) renaming (Every to Everyᶜ)
 open import simultaneous.TableKit using (Rows; TR; M; ag-≃; ends)
-open import simultaneous.TableEnv using (Out; envR; framed; none)
+open import simultaneous.TablePos using (framed)
+open import simultaneous.TableDen using (none)
+open import simultaneous.TableFair using (seated; mkClears)
+open import simultaneous.TableEnv using (Out; envR)
 open import simultaneous.Horizon using (module Cuts)
 open import simultaneous.HorizonCorr using (module Inter; module Root)
 open import simultaneous.TableRel using (rel)
@@ -235,7 +238,7 @@ module Erase {A : Set} (t : EmissionSet A) (u : EmissionSet (IE A))
       → (Σ Pos λ l → Img k l × Σ (Ev (IE A)) λ e′ → u l e′ × Few u l × M e e′) ⊎ (e ≡ skip × Into Img u PB root k)
   img {k} x un _ fw with cutS fw {bP fw} ≤-refl′
   ... | ag with Corr.row→ (T (bP fw)) (RP.to-row (RP.now ag) (≼-refl {k}) x) un
-  ...   | inj₂ (eq , pa) = inj₂ (eq , into ag (RP.to-row (RP.now ag) (≼-refl {k}) x) pa)
+  ...   | inj₂ (eq , _ , pa) = inj₂ (eq , into ag (RP.to-row (RP.now ag) (≼-refl {k}) x) pa)
   ...   | inj₁ (im , nl) with imaged ag x un nl im
   ...     | e′ , y , fw* , mt = inj₁ (φ (bP fw) k , (bP fw , RP.now ag , refl , _ , x , un , nl , fw , fw* , e′ , y , mt) , e′ , y , fw* , mt)
 
@@ -431,7 +434,7 @@ module At (n : ℕ) {A : Set} (o : SObs [] A) where
   -- elaboration under the batcher's plumbing.
   R : Rel Everyᶜ (λ N → listC (3 + N) n P [] root) (λ N → listC (3 + N) n Q [] root) root root
   R = top-rel n P (Out.rel (rel n o (λ _ → []) (λ _ → tt) (λ i → i) (λ _ → []) (λ _ → tt) (envR (λ ()) none none (λ ()) (λ ()) (λ _ ()) (λ ()) (λ ())) root (root ⊕ (ix 0 ∷ ix 1 ∷ ix 1 ∷ []))
-                                 ((tt , λ { (_ , ()) }) , tt) ((tt , λ { (_ , ()) }) , tt) {Everyᶜ} (λ ()) (λ _ → framed refl refl , (λ ()) , (λ ()))))
+                                 ((tt , λ { (_ , ()) }) , tt) ((tt , λ { (_ , ()) }) , tt) {Everyᶜ} (λ ()) (λ _ → framed refl refl , (λ ()) , seated (mkClears (λ ())) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()))))
 
   module R = Rel R
 

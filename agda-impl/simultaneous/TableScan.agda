@@ -30,7 +30,6 @@ open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; Emi
 open import denotation.Laws.Fold using (Latest)
 open import denotation.Laws.Modulus using (few-ind; ≺-irrefl; ≺-absurd; ≼-refl; ≺→≼; ≼-trans; ≼-antisym; ≼-or-≻; ≼-split; ≼-≺-≺)
 open import denotation.Laws.Worlds.Leaves using (module AccF)
-open import denotation.Laws.Worlds using (_⊑_)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows; bind; scanRows)
 open import quickcheck.Tabled.Exact.Scan using (module ScanX)
@@ -459,12 +458,12 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
     leads→ : ∀ {k} → C.Leads k → Leads′ k
     leads→ ld x′ un′ ie′ = let (_ , x₀ , u₀) = back-row x′ un′ in ld x₀ u₀ ie′
 
-    row→′ : ∀ {k e} → TR (P′ N) k e → Unpinned e → (Imaged′ k e × ¬ R.Late N k) ⊎ (e ≡ skip × PutAt′ k)
+    row→′ : ∀ {k e} → TR (P′ N) k e → Unpinned e → (Imaged′ k e × ¬ R.Late N k) ⊎ (e ≡ skip × R.Late N k × PutAt′ k)
     row→′ x un with tr-scan→ f z (P N) x
     ... | sval ac = inj₁ (img-val ac , nl-out (proj₂ (acc-val ac)))
     ... | sstep xs with C.row→ xs tt
     ...   | inj₁ (im , nl) = inj₁ (img-skip im , nl)
-    ...   | inj₂ (_ , pa)  = inj₂ (refl , put→ pa)
+    ...   | inj₂ (_ , lt , pa) = inj₂ (refl , lt , put→ pa)
     row→′ x un | send xe with C.row→ xe tt
     ... | inj₁ (im , nl) = inj₁ (img-end im , nl)
     ... | inj₂ (() , _)
@@ -557,13 +556,11 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
     ; steady = record
       { img = λ {N} {N′} le x x′ un nl cl* → let (_ , x₀′ , u₀) = At.back-row N′ x′ un in
           Steady.img R.steady le (proj₂ (row-of f z (tr-scan→ f z (P N) x))) x₀′ u₀ nl cl*
-      ; put = λ {N} {N′} le x x′ pl cl* → Steady.put R.steady le (proj₂ (row-of f z (tr-scan→ f z (P N) x))) (proj₂ (row-of f z (tr-scan→ f z (P N′) x′))) pl cl* }
-    ; skip-off* = skip-off*′ }
+      ; put = λ {N} {N′} le x x′ pl cl* → Steady.put R.steady le (proj₂ (row-of f z (tr-scan→ f z (P N) x))) (proj₂ (row-of f z (tr-scan→ f z (P N′) x′))) pl cl*
+      ; pin-pull = λ {N} {N′} le x′ pl y cl cl* hc* →
+          let (x , pl₀) = Steady.pin-pull R.steady le (sc-pin (tr-scan→ f z (P N′) x′)) pl (sc-pin (tr-scan→ (scanIE f) z* (Q N′) (tr-pin← proj₂ (S* N′) y))) cl cl* hc*
+          in tr-scan← f z (P N) (spin x) , pl₀ } }
     where
-      skip-off*′ : ∀ {N k l b t} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k skip → ¬ R.Late N k → R.Put N k l → R.Bd* N b t → ¬ R.φ N k ⊑ b
-      skip-off*′ {N} x with tr-scan→ f z (P N) x
-      ... | sstep xs = R.skip-off* xs
-
       sc-pin : ∀ {X C : Set} {g : C → X → C} {c : C} {t : EmissionSet X} {l r} → ScanT g c t l (pin r) → t l (pin r)
       sc-pin (spin x) = x
 

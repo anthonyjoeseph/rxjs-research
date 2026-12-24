@@ -22,11 +22,14 @@ open import denotation.Position using (Pos; ix; last; _⊕_)
 import quickcheck.Tabled as Tb
 open import simultaneous.LayerRest using (flat-rel)
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableCorr using (Rel; Same; same; φ≡; nl→; put→)
-open import simultaneous.TableEnv using (Admits; Aligned; Coh; EnvR; Full; LinkedOn; Out; Ren; Tab; _⊕ˡ_; lw; lw*; maps)
+open import simultaneous.TableCorr using (Rel; Same; same; φ≡; nl→; lt→; put→)
+open import simultaneous.TablePos using (Ren; Tab; _⊕ˡ_)
+open import simultaneous.TableDen using (Admits; Aligned)
+open import simultaneous.TableFair using (LinkedOn)
+open import simultaneous.TableEnv using (Coh; EnvR; Full; Out; lw; lw*; maps)
 open import simultaneous.TableFlat using (module Flat; module TabRows)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.TableLayers using (module Layers; module FlatRel; src-coh; core-coh)
+open import simultaneous.TableLayers using (module Layers; module FlatRel; module FlatTwo)
 open TabRows using (endAt)
 
 -- What the layers add to the lanes' flatMap's map: where its end lies and
@@ -59,13 +62,16 @@ over-same : ∀ {A B Sp P Q p p* P₁ Q₁ c P₂ Q₂ o Sp′ P′ Q′ p′ p*
               {R : Rel {B} Sp P Q p p*} {Rc : Rel {B} Sp P₁ Q₁ p c} {Ro : Rel {A} Sp P₂ Q₂ p o}
               {R′ : Rel {B} Sp′ P′ Q′ p′ p*′} {Rc′ : Rel {B} Sp′ P₁′ Q₁′ p′ c′} {Ro′ : Rel {A} Sp′ P₂′ Q₂′ p′ o′}
           → Over F R Rc Ro → Over F R′ Rc′ Ro′ → ∀ {N y} → Same Rc Rc′ N y → Same Ro Ro′ N y → Same R R′ N y
-over-same {F = F} {R} {Rc} {Ro} {R′} {Rc′} {Ro′} O O′ {N} {y} cc sc = same φe nle pte
+over-same {F = F} {R} {Rc} {Ro} {R′} {Rc′} {Ro′} O O′ {N} {y} cc sc = same φe nle lte pte
   where
     φe : Rel.φ R N y ≡ Rel.φ R′ N y
     φe = trans (Over.φ-at O N y) (trans (cong (λ z → if Frame.atEnd F N y then Frame.endImg F N else Frame.emit F z) (φ≡ cc)) (sym (Over.φ-at O′ N y)))
 
     nle : (Rel.Late R N y → _) → Rel.Late R′ N y → _
     nle nl lt = let r , l = Over.late⇒ O′ lt in nl→ cc (λ lt₀ → nl (Over.late⇐ O (r , lt₀))) l
+
+    lte : Rel.Late R N y → Rel.Late R′ N y
+    lte l = let r , lc = Over.late⇒ O l in Over.late⇐ O′ (r , lt→ cc lc)
 
     through : ∀ {l} → PutAt F Rc Ro N y l → PutAt F Rc′ Ro′ N y l
     through (inj₁ (l′ , pu , e))      = inj₁ (l′ , put→ cc pu , e)
@@ -119,13 +125,12 @@ module Read {Γ A B} n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Time
 flat-coh : ∀ {Γ A B} n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
            (Fs : Full n s) (Ff : ∀ a → Full n (f a)) (Ffc : ∀ a → Coh n (f a) (Ff a))
          → Coh n s Fs → Coh n (flatMap op f s) (flat-rel n op f s Fs Ff Ffc)
-flat-coh n op f s Fs Ff Ffc cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y =
-  over-same X.read across cc sc
+flat-coh n op f s Fs Ff Ffc cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ {Sp} {Sp′} al al′ lk lk′ N y =
+  over-same X.read across (K.lanes N y) (K.source N y)
   where
     module X  = Read n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E  p p* a  a*  al  lk
     module X′ = Read n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′
+    module K  = FlatTwo n op f s Fs Ff Ffc cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ {Sp} {Sp′} al al′ lk lk′
     -- The layers add the same under either environment.
     across : Over X.frame X′.RR X′.Rc X′.Ro
     across = X′.read
-    cc = core-coh n op f s Fs Ff Ffc cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y
-    sc = src-coh n op f s Fs Ff Ffc cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y

@@ -34,7 +34,7 @@ open import simultaneous.HorizonJoin using (module CcJ; module JoinBd)
 open JoinBd using (outerB; laneB; laneH)
 open import simultaneous.Horizon using (free; held)
 open import simultaneous.ListTR using (ent)
-open import simultaneous.TableEnv using (DenOf; Admits; den-ex)
+open import simultaneous.TableDen using (DenOf; Admits; den-ex)
 open import simultaneous.LaneEndSched using (tr-in; tr-out; module Share)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (blockˢ)

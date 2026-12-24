@@ -21,13 +21,13 @@
 --
 -- WHAT THE PARTS OWE, as parameters: their correspondences, the body's
 -- partners cutting its source alike along the source's map (`SrcCut`);
--- the body's rows cut each source boundary pair alike (`body-src`); the burst holds partners together (`home→`,
+-- the burst holds partners together (`home→`,
 -- `home←`); the body's ends correspond; rows lie past the connect, and
 -- the environment cuts the two connects alike (`env-p`); and the gaps
 -- every former's boundaries keep from its rows.
 module simultaneous.HorizonConn where
 
-open import Data.Bool using (T)
+open import Data.Bool using (T; not)
 open import Data.Empty using (⊥-elim)
 open import Data.List using ([]; [_])
 open import Data.Nat using (ℕ)
@@ -134,7 +134,7 @@ record PairOwes {A B X Y : Set} (Π : ConnParts A B X Y) : Set where
     φc-echo : ∀ {k e} → σ N k e → φc (k ⊕ [ ix 0 ]) ≡ φσ k ⊕ [ ix 0 ]
     φc-env : ∀ {k} → Env k → φc k ≡ φσ k
     late-body : ∀ {k e} → β N k e → Lβ k → Lc k
-    late-echo : ∀ {k e} → σ N k e → Lσ k → Lc (k ⊕ [ ix 0 ])
+    late-echo : ∀ {k e} → σ N k e → T (not (inside (p ⊕ [ ix 1 ]) k)) → Lσ k → Lc (k ⊕ [ ix 0 ])
     put-split : ∀ {k e l} → P.Cc N k e → Pc k l
       → (Σ (Ev B) λ e′ → β N k e′ × Pβ k l)
       ⊎ (Σ Pos λ j → Σ (Ev A) λ e′ → Σ Pos λ l₀ → σ N j e′ × k ≡ j ⊕ [ ix 0 ] × Pσ j l₀ × l ≡ l₀ ⊕ [ ix 0 ])
@@ -143,8 +143,6 @@ record PairOwes {A B X Y : Set} (Π : ConnParts A B X Y) : Set where
     img-off : ∀ {k z*} → Own (P.Cc N) Lc k → Mark (E.CBd N) z* → ¬ φc k ⊑ z*
     img-after : ∀ {k} → Own (P.Cc N) Lc k → p* ≼ φc k
     put-off : ∀ {k e l z*} → P.Cc N k e → Pc k l → Mark (E.CBd N) z* → ¬ l ⊑ z*
-    -- the body's rows cut each source mark pair alike
-    body-src : ∀ {z z*} → Mark (Bdσ N) z → Mark (Bdσ* N) z* → IS.Between z z* → Btw (Own (β N) Lβ) φβ z z*
     -- the body's ends are each other's images
     end→ : ∀ {c} → β N c end → ¬ Lβ c × β* N (φβ c) end
     end← : ∀ {c*} → β* N c* end → Σ Pos λ c → β N c end × ¬ Lβ c × c* ≡ φβ c
@@ -169,15 +167,11 @@ module Pair {A B X Y : Set} (Π : ConnParts A B X Y) (O : PairOwes Π) where
   lift bb bs ng m* (inj₁ (_ , Connecting.kept _ _ _ _ , () , _))
   lift {z} {z*} bb bs ng m* (inj₁ (_ , y@(Connecting.echo {j} {e} x al un nin) , un′ , nl)) =
     retarget {j ⊕ [ ix 0 ]} {z} {z*} (φc-echo x)
-      (first-child {j} {φσ j} {z} {z*} (bs (inj₁ (e , x , un , λ l → nl (late-echo x l)))) (ng y)
+      (first-child {j} {φσ j} {z} {z*} (bs (inj₁ (e , x , un , λ l → nl (late-echo x nin l)))) (ng y)
         (subst (λ w → ¬ w ⊑ z*) (φc-echo x) (img-off (_ , y , un′ , nl) m*)))
 
   liftβ : ∀ {z z*} → IB.Between z z* → SrcCut z z* → (∀ {y e} → P.Cc N y e → ¬ y ⊑ z) → Mark (E.CBd N) z* → IC.Between z z*
   liftβ btw (bs , _) = lift btw bs
-
-  liftσ : ∀ {z z*} → Mark (Bdσ N) z → Mark (Bdσ* N) z* → IS.Between z z*
-        → (∀ {y e} → P.Cc N y e → ¬ y ⊑ z) → Mark (E.CBd N) z* → IC.Between z z*
-  liftσ m m* btw = lift (body-src m m* btw) btw
 
   -- A late connect row is a body row or an echo, placed as there.
   putC : ∀ {z z*} → PB (OwnPut (β N) Pβ) z z* → PB SrcPut z z* → Mark (E.CBd N) z* → PB ConnPut z z*

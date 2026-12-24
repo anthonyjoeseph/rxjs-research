@@ -28,14 +28,14 @@ open import denotation.Position using (Pos; Label; root; _≟ᵖ_; _<ᵖ_; ix; l
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; _≺_; _≼_; module TakeWhile)
 open import denotation.Laws.Modulus using (≼-refl; ≼-trans; ≺→≼; ≺-ext; ≺-trans; ≼-≺-≺; ≼-or-≻; upto)
-open import denotation.Laws.Worlds using (⊕-injˡ; ⊕-injʳ; _⊑_)
+open import denotation.Laws.Worlds using (⊕-injˡ; ⊕-injʳ)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows; bind; takeRows)
 open import quickcheck.Tabled.Exact.Base using (Exact)
 open import quickcheck.Tabled.Exact using (module TakeX)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (parent; parent-snoc)
-open import simultaneous.TableCorr using (Corr; Rel; module Rel; Across; module Across; Steady; OkAt; Same; same; φ≡; nl→; put→; corr-≃; keys; in-keys)
+open import simultaneous.TableCorr using (Corr; Rel; module Rel; Across; module Across; Steady; OkAt; Same; same; φ≡; nl→; lt→; put→; corr-≃; keys; in-keys)
 open import simultaneous.TableKit using (TR; got-bind)
 open import simultaneous.TakeKit using (Run; Lab; lab; module Take)
 open import simultaneous.TakeCut using (module TakeCut₀; module TakeCut)
@@ -331,21 +331,12 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
   -- A row kept at two cuts is imaged alike before the elaborated take's
   -- kept hangs, and placed alike before them.
   postulate
-    take-steady : Steady Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ K₀.Put′ K₀.Late′ TB*.Bd′
+    take-steady : Steady Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ K₀.Put′ K₀.Late′ TB.Bd′ TB*.Bd′
 
   take-across : Across Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ K₀.Put′ K₀.Late′ TB.Bd′ TB*.Bd′
   take-across = record
     { back-clear = λ {N} {N′} {k} {e} → back-clear′ {N} {N′} {k} {e}
     ; put-clear  = λ {N} {N′} {k} {e} {l} → put-clear′ {N} {N′} {k} {e} {l} }
-
-  -- A take's put skip is a kept one, put where the child put it or under
-  -- the failing value there; it lies where the child's does, and a kept
-  -- boundary is the child's.
-  skip-off*′ : ∀ {N k l b t} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k skip → ¬ K₀.Late′ N k → K₀.Put′ N k l → TB*.Bd′ N b t → ¬ φ′ N k ⊑ b
-  skip-off*′ {N} {k} x nl (_ , _ , pl) (bd , _) with K₀.O.kind N (from x) tt | pl
-  ... | K₀.O.kept xk _ _ | inj₁ (pk , _)     = subst (λ z → ¬ z ⊑ _) (sym (old N xk)) (R.skip-off* xk (K₀.nl-kept N xk nl) pk bd)
-  ... | K₀.O.kept xk _ _ | inj₂ (_ , pk , _) = subst (λ z → ¬ z ⊑ _) (sym (old N xk)) (R.skip-off* xk (K₀.nl-kept N xk nl) pk bd)
-  ... | K₀.O.made _ _ _ (_ , _ , ()) | _
 
   rel′ : Rel Sp P′ Q′ s s*
   rel′ = record
@@ -362,7 +353,7 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
     ; got* = λ N → got-bind (takeRows i (passes q)) (R.got* N)
     ; after = λ {N} {k} x → let (y , _ , x₀ , le) = take-row i q (from x) in ≼-trans {s} {y} {k} (R.after x₀) le
     ; after* = λ {N} {l} y → let (w , _ , y₀ , le) = take-row i (passes q) (from* y) in ≼-trans {s*} {w} {l} (R.after* y₀) le
-    ; after-φ = after-φ ; pin-after* = pin-after* ; skip-off* = skip-off*′ }
+    ; after-φ = after-φ ; pin-after* = pin-after* }
 
 -- Kept folded: a consumer needs only its type, and unfolding the record
 -- in a conversion costs the whole table.
@@ -387,6 +378,6 @@ opaque
   unfolding take-tab
   take-cong : ∀ {A} (i : Bool) (q : A → Bool) {P Q s s* Sp Sp′} (R : Rel Sp P Q s s*) (R′ : Rel Sp′ P Q s s*)
             → (∀ N y → Same R R′ N y) → ∀ N y → Same (take-tab i q R) (take-tab i q R′) N y
-  take-cong i q {P = P} R R′ e N y = same (moved-cong i q (P N) (λ y → φ≡ (e N y)) y) (λ { nl (x , lt) → nl→ (e N y) (λ lt₀ → nl (x , lt₀)) lt })
+  take-cong i q {P = P} R R′ e N y = same (moved-cong i q (P N) (λ y → φ≡ (e N y)) y) (λ { nl (x , lt) → nl→ (e N y) (λ lt₀ → nl (x , lt₀)) lt }) (λ (x , l) → x , lt→ (e N y) l)
     (λ { (x , nF , inj₁ (pu , w)) → x , nF , inj₁ (put→ (e N y) pu , w)
        ; (x , nF , inj₂ (y₁ , pu , f , eq)) → x , nF , inj₂ (y₁ , put→ (e N y) pu , f , eq) })

@@ -18,14 +18,14 @@ open import Data.Unit using (tt; ⊤)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst; subst₂)
-open import Function using (Equivalence)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; flatMap; of; connect)
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; _<ᵖ_; ix; sub; last; inside; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; Ev; Unpinned; pin; skip; end; _≺_; _≼_; module TakeWhile)
+open import denotation.EmissionSet using (EmissionSet; Ev; Unpinned; pin; end; _≺_; _≼_; module TakeWhile)
+open import Data.Empty using (⊥-elim)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-refl; InvAt)
 open import denotation.Laws.Truth using (past-sub; instant-⊕)
 open import simultaneous.HorizonConn using (Mark; mark)
@@ -39,12 +39,12 @@ open import simultaneous.TableKit using (TR; Got)
 open import simultaneous.Horizon using (Tag; free; held; hold; module Cuts; module ConnBd)
 open import simultaneous.HorizonCorr using (module Inter; module Wrap; Own; OwnPut; Btw; PB; PA)
 open import denotation.Up using (up; up-⊕)
-open import simultaneous.TableEnv using (Ren; wk; got-ok; pin-ok; after-ok; pin-after-ok; Tab; Tab*; _⊕ˡ_; ⊑-⊕ˡ; linked-r*; Aligned;
-  aligned-r*; LinkedOn; linked-on; ns-[]; RestAt; Out; EnvR; maps; lw; lw*; hot-coh; env-wk;
-  env-wk-eq; EnvEq; Full; Coh; Admits; DenOf; den-cons; dbd; tab-func; tab-flat; tab-at; SameBd; sameBd; EnvCut;
-  BdFair; Fair; FairAll; HangTo; HangFrom; plain-free; elab-free; both-held; hangs→; hangs←;
-  twin-sym; dsettles)
-open import simultaneous.TreeBounded using (listHot; tree-bounded; flat-bounded; env-elim; env-in)
+open import simultaneous.TablePos using (Ren; wk; got-ok; pin-ok; after-ok; pin-after-ok; Tab; Tab*; _⊕ˡ_; ⊑-⊕ˡ; asRoot)
+open import simultaneous.PosDown using (bh-btw)
+open import simultaneous.TableDen using (Aligned; aligned-r*; Admits; DenOf; den-cons; dbd; tab-func; tab-flat; tab-at; dsettles; drow; w-mono⁼)
+open import simultaneous.TableFair using (LinkedOn; linked-on; BdFair; Fair)
+open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*; hot-coh; env-wk; env-wk-eq; EnvEq; Full; Coh; SameBd; sameBd; EnvCut; cut-to; cut-from; World; hot-at; FairAll; HangTo; HangFrom; plain-free; elab-free; both-held; hangs→; hangs←)
+open import simultaneous.TreeBounded using (listHot; tree-bounded; flat-bounded; env-elim; env-in; env-lead)
 open import simultaneous.HorizonTree using (bd; BdEnv; EnvB; module FlatW; bodyρ; bodyU; Cut)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; each; laneˢ; closer; combined; trackers; fed; watch; going; Input)
@@ -220,9 +220,13 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     Ended = FlatW.Ended (λ M → TR (P op M)) (dbd (lw env)) (Rel.Bd R)
 
     -- A pair seen as another part's from the flatMap's subscription, whose
-    -- elaboration holds the lanes' flatMap's.
-    FairC : ℕ → Pos → Pos → Set₁
-    FairC N = Fair (maps env) ρ N p p* true
+    -- elaboration holds the lanes' flatMap's, and cutting every hot alike.
+    record FairC (N : ℕ) (z z* : Pos) : Set₁ where
+      no-eta-equality ; pattern
+      constructor mkFairC
+      field
+        cut-c  : EnvCut (maps env) ρ N z z*
+        fair-c : Fair (maps env) ρ N p p* asRoot z z*
 
     -- THE SCAN'S TAKE: the watch and the flatMap's own branches, merged,
     -- the take stopping on the `nothing` sent past the branches' ends.
@@ -259,19 +263,22 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       cb-stable : Stable Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ cb-bd cb-bd*
 
     fairC : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → FairAll (maps env) ρ (lw env) (lw* env) N z z* → FairC N z z*
-    fairC {N} fa = fa ad ad* (λ i → al i N) (proj₁ (lk N))
+    fairC {N} (ec , fa) = mkFairC ec (fa ad ad* (λ i → al i N) (proj₁ (lk N)) (proj₂ (proj₂ (lk N))))
 
     -- ANOTHER PART'S PAIR CUTS THE LANES' FLATMAP ALIKE, its rows and its
-    -- placements (`RestAt.twin`, `RestAt.put-ahead`).
+    -- placements (`RestAt.twin`, `RestAt.put-to`, `RestAt.put-from`).
     fair-btw : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → FairC N z z* → IC.Between N z z*
-    fair-btw {N} fc (e , x , un , nl) = Equivalence.to i , Equivalence.from i
-      where i = proj₁ (twin-sym (RestAt.twin Rs N fc x un nl))
+    fair-btw {N} (mkFairC _ F) (e , x , un , nl) = bh-btw (RestAt.twin Rs N F x un nl)
 
-    fair-pa : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → FairC N z z* → IC.PutAfter N z z*
-    fair-pa {N} fc ((e , x) , pt) = Equivalence.from (proj₁ (RestAt.put-ahead Rs N fc x pt))
+    -- No subscription reaches a hot's hang.
+    watch-far : ∀ {N z g} → EnvB (dbd (lw env)) N z g → ¬ World ρ N p z
+    watch-far {z = z} e w = env-lead (lw env) ad e (w-mono⁼ (hot-at ρ (λ i r → drow (lw env) i r)) w) (⊑-refl z)
+
+    fair-pa : ∀ {N z z* g} ⦃ _ : OkAt Sp N ⦄ → EnvB (dbd (lw env)) N z g → FairC N z z* → IC.PutAfter N z z*
+    fair-pa {N} e (mkFairC ec F) ((_ , x) , pt) lt = [ (λ h → h) , ⊥-elim ]′ (RestAt.put-from Rs N (watch-far e) (cut-from (maps env) ρ N ec) F x pt lt)
 
     fair-pb : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → FairC N z z* → IC.PutBefore N z z*
-    fair-pb {N} fc ((e , x) , pt) = Equivalence.to (proj₁ (RestAt.put-ahead Rs N fc x pt))
+    fair-pb {N} (mkFairC ec F) ((_ , x) , pt) lt = proj₁ (RestAt.put-to Rs N (cut-to (maps env) ρ N ec) F x pt lt)
 
     hang-to : ∀ {N g g*} ⦃ _ : OkAt Sp N ⦄ → HangTo (FairAll (maps env) ρ (lw env) (lw* env) N) g g* → HangTo (FairC N) g g*
     hang-to plain-free     = plain-free
@@ -344,7 +351,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             pick : (Σ Pos λ b* → Σ Tag λ g* → ιβ* i N b* g* × FairAll (maps env) ρ (lw env) (lw* env) N b b* × HangTo (FairAll (maps env) ρ (lw env) (lw* env) N) g g*)
                  → Σ Pos λ b* → Σ Tag λ g* → (cb-bd* N b* g* × EnvB ιβ* N b* g*) × IC.Between N b b* × IC.PutAfter N b b* × IC.TagTo N g g*
             pick (b* , g* , y , fa , tg) =
-              b* , g* , (cb-in N (env-in ιβ* i y) (fairC fa) (hang-to tg) ne , env-in ιβ* i y) , fair-btw (fairC fa) , fair-pa (fairC fa) , tag-hang (hang-to tg)
+              b* , g* , (cb-in N (env-in ιβ* i y) (fairC fa) (hang-to tg) ne , env-in ιβ* i y) , fair-btw (fairC fa) , fair-pa e (fairC fa) , tag-hang (hang-to tg)
 
     -- A hang the scan watches is partnered by its plain hot's (`hangs←`),
     -- before the plain flatMap ends.
@@ -361,15 +368,6 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             pick (b , g , x , fa , tg) =
               b , g , FlatW.watchB (env-in (dbd (lw env)) i x) (cb-unended N (env-in (dbd (lw env)) i x) y e (fairC fa) (hang-from tg)) , fair-btw (fairC fa) , fair-pb (fairC fa) , tag-hang← (hang-from tg)
 
-    -- A skip's image re-emits the lanes' flatMap's: over a boundary only
-    -- where that is.
-    off-re : ∀ {N k b} → TR (P′ N) k skip → ¬ Rel.φ R N k ⊑ b → ¬ φ′ N k ⊑ b
-    off-re {N} {k} {b} x nφ = go (endAt (P′ N) k) refl
-      where
-        go : ∀ c → endAt (P′ N) k ≡ c → ¬ (if c then aEnd N ⊕ˡ (ix 1 ∷ ix 0 ∷ last ∷ []) else reEmit (Rel.φ R N k)) ⊑ b
-        go true  eq _ = skip≢end (Rel.func R x (endAt-E (P′ N) eq))
-        go false _  h = nφ (⊑-trans (⊑-⊕ˡ (Rel.φ R N k) (sub (rB 1) ∷ ix 1 ∷ ix 0 ∷ [])) h)
-
     -- No row of the lanes' flatMap's lies over a watched hang: its plain
     -- partner, another part's, is ordered against the row as the image is
     -- (`RestAt.twin`).
@@ -377,11 +375,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     cb-watch-under {N} {k} {b} {g} (_ , x , u , nl) e = env-elim ιβ* go e
       where
         go : ∀ {X : Set} (i : X ∈ Γ) → ιβ* i N b g → ¬ Rel.φ R N k ⊑ b
-        go i y = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (RestAt.twin Rs N (fairC (proj₁ (proj₂ (proj₂ (proj₂ (hangs← env i N y)))))) x u nl)))))
-
-    -- Nor a skip's image.
-    cb-watch-off : ∀ {N k l b g} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k skip → ¬ Late′ N k → Put′ N k l → EnvB ιβ* N b g → ¬ φ′ N k ⊑ b
-    cb-watch-off x nl _ e = off-re x (cb-watch-under (skip , x , tt , nl) e)
+        go i y = proj₂ (proj₂ (proj₂ (RestAt.twin Rs N (FairC.fair-c (fairC (proj₁ (proj₂ (proj₂ (proj₂ (hangs← env i N y))))))) x u nl)))
 
     -- A non-end row's image is the lanes' flatMap's, re-emitted.
     φ′-re : ∀ {N k} → endAt (P′ N) k ≡ false → φ′ N k ≡ reEmit (Rel.φ R N k)
@@ -437,7 +431,8 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- which it re-emits or marks: that lies before the boundary too.
     -- A placement before a boundary of the scan's lies over none, so its
     -- re-emit and mark lie before it too: a watched hang's plain partner,
-    -- another part's, is ordered against the placement (`RestAt.put-ahead`).
+    -- another part's, is ordered against the placement (`fair-pa`), so
+    -- lies past it, its image not under it (`RestAt.put-to`).
     cb-putw : ∀ N ⦃ _ : OkAt Sp N ⦄ {b b* g*} → Mid N b* g* → PB (OwnPut (TR (P′ N)) (Rel.Put R N)) b b* → PB (OwnPut (TR (P′ N)) (Put′ N)) b b*
     cb-putw N {b} {b*} {g*} m pb {k} {l} ((e , x) , l′ , pt , eqs) kb = past eqs
       where
@@ -445,7 +440,13 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         lt = pb ((e , x) , pt) kb
 
         go : ∀ {X : Set} (i : X ∈ Γ) → ιβ* i N b* g* → ¬ l′ ⊑ b*
-        go i y = proj₁ (proj₂ (RestAt.put-ahead Rs N (fairC (proj₁ (proj₂ (proj₂ (proj₂ (hangs← env i N y)))))) x pt))
+        go i y = far (hangs← env i N y)
+          where
+            far : (Σ Pos λ b₀ → Σ Tag λ g₀ → dbd (lw env) i N b₀ g₀ × FairAll (maps env) ρ (lw env) (lw* env) N b₀ b* × HangFrom (FairAll (maps env) ρ (lw env) (lw* env) N) g₀ g*)
+                → ¬ l′ ⊑ b*
+            far (b₀ , g₀ , y₀ , fa , _) =
+              let mkFairC ec F = fairC fa in
+              proj₂ (RestAt.put-to Rs N (cut-to (maps env) ρ N ec) F x pt (fair-pa (env-in (dbd (lw env)) i y₀) (fairC fa) ((_ , x) , pt) lt))
 
         off : Mid N b* g* → ¬ l′ ⊑ b*
         off (inj₁ bd*)    = cb-place-off* N x pt bd*
@@ -460,12 +461,6 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       pa (x , pt) (≼-≺-≺ {l′} {reEmit l′} {b*} (≼-ˡ l′ (sub (rB 1) ∷ ix 1 ∷ ix 0 ∷ [])) lz)
     cb-putw← N {b* = b*} _ pa (x , l′ , pt , inj₂ refl) lz =
       pa (x , pt) (≺-trans {l′} {l′ ⊕ [ ix 0 ]} {b*} (≺-ext l′ []) lz)
-
-    -- A put skip is no end: re-emitted, its image lies under the lanes'
-    -- flatMap's, over no boundary of the flatMap's, nor a watched hot's.
-    cb-put-off* : ∀ {N k l b g} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k skip → ¬ Late′ N k → Put′ N k l → cb-bd* N b g → ¬ φ′ N k ⊑ b
-    cb-put-off* {N} {k} {l} {b} {g} x nl pt bd =
-      [ (λ { (_ , y , _) → off-re x (Rel.skip-off* R x nl (proj₁ (proj₂ pt)) y) }) , cb-watch-off {N} {k} {l} {b} {g} x nl pt ]′ (cb-only N bd)
 
     cb-keeps′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {b b* g g*} → cb-bd N b g → Mid N b* g* → Btw (Own (TR (P′ N)) (Late′ N)) (Rel.φ R N) b b* → cb-bd* N b* g*
     cb-keeps′ N x (inj₁ y)       btw = cb-keeps N x y btw
@@ -502,7 +497,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       ; func = Rel.func R ; func* = tab-func n (inner op) uρ*c Dc ad₂ ; flat = Rel.flat R ; flat* = tab-flat n (inner op) uρ*c Dc ad₂
       ; pin-in = Rel.pin-in R ; pin-in* = cb-pin-in* ; got = Rel.got R ; got* = cb-got*
       ; after = Rel.after R ; after* = cb-after* ; after-φ = cb-after-φ ; pin-after* = cb-pin-after*
-      ; Bd = cb-bd ; Bd* = cb-bd* ; bounded = cb-bounded ; bounded* = cb-bounded* ; bcorr = cb-bcorr ; across = across-of cb-bcorr cb-stable ; steady = steady-of cb-stable ; skip-off* = cb-put-off* }
+      ; Bd = cb-bd ; Bd* = cb-bd* ; bounded = cb-bounded ; bounded* = cb-bounded* ; bcorr = cb-bcorr ; across = across-of cb-bcorr cb-stable ; steady = steady-of cb-stable }
 
   -- The closer, listed: the combined run reads it as its hot.
   opaque
@@ -577,10 +572,19 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     postulate
       cz-only     : ∀ N ⦃ _ : OkAt Sp N ⦄ {b g} → cz-bd* N b g → Σ Tag λ g₀ → Rel.Bd* R N b g₀ × (g ≡ g₀ ⊎ g ≡ free)
 
+      -- a pin placed on an elaborated pin is placed on the combined run's,
+      -- no mark the closer adds
+      cz-pin-row  : ∀ N ⦃ _ : OkAt Sp N ⦄ {k r l r*} → TR (P′ N) k (pin r) → Put′ N k l → TR (Q′ N) l (pin r*) → L* N l (pin r*)
+
     -- Every hang of the combined run is the closer's, partnered as it is:
     -- what lies before the closer's lies before the combined run's.
     cz-clear : ∀ {N l} ⦃ _ : OkAt Sp N ⦄ → Cuts.Clear (λ N → TR (Q′ N)) cz-bd* N l → Cuts.Clear (λ N → TR (listC (3 + N) n (inner op) (ρ*c N) c₂)) (Rel.Bd* R) N l
     cz-clear {N} {l} cl {b} {g} bd* = cl {b} {g} (cz-keeps N {_} {b} {_} {g} (proj₁ (proj₂ (proj₂ fr))) bd* (proj₁ (proj₂ (proj₂ (proj₂ fr)))))
+      where fr = Inter.BCorr.from (Rel.bcorr R N) bd*
+
+    -- The held ones likewise, each held as it was.
+    cz-held-clear : ∀ {N q l} ⦃ _ : OkAt Sp N ⦄ → Cuts.HeldClear (λ N → TR (Q′ N)) cz-bd* N q l → Cuts.HeldClear (λ N → TR (listC (3 + N) n (inner op) (ρ*c N) c₂)) (Rel.Bd* R) N q l
+    cz-held-clear {N} {q} {l} hc {b} bd* = hc {b} (cz-keeps N {_} {b} {_} {held q} (proj₁ (proj₂ (proj₂ fr))) bd* (proj₁ (proj₂ (proj₂ (proj₂ fr)))))
       where fr = Inter.BCorr.from (Rel.bcorr R N) bd*
 
     cz-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (Rel.Bd R N) (cz-bd* N)
@@ -616,8 +620,8 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         ; put-clear = λ {N} {N′} {k} {e} {l} le x pl cl* → Across.put-clear (Rel.across R) {N} {N′} {k} {e} {l} le x pl (cz-clear {N} {l} cl*) }
       ; steady = record
         { img = λ {N} {N′} {k} le x x′ un nl cl* → Steady.img (Rel.steady R) le x x′ un nl (cz-clear {N} {φ′ N′ k} cl*)
-        ; put = λ {N} {N′} {k} {e} {e′} {l} le x x′ pl cl* → Steady.put (Rel.steady R) le x x′ pl (cz-clear {N} {l} cl*) }
-      ; skip-off* = λ {N} x nl pl bd → Rel.skip-off* R x nl pl (proj₁ (proj₂ (cz-only N bd))) }
+        ; put = λ {N} {N′} {k} {e} {e′} {l} le x x′ pl cl* → Steady.put (Rel.steady R) le x x′ pl (cz-clear {N} {l} cl*)
+        ; pin-pull = λ {N} {N′} {k} {r} {l} {r*} le x pl y cl cl* hc* → Steady.pin-pull (Rel.steady R) le x pl (cz-pin-row N′ x pl y) cl (cz-clear {N} {r*} cl*) (cz-held-clear {N} {r*} {l} hc*) } }
 
   opaque
     unfolding core-rel
@@ -696,15 +700,9 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       sr-bcorr-env : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (Rel.Bd R N) (sr-bd* N)
                                          (λ z z* → EnvCut (maps env) ρ N z z* × BdFair (maps env) ρ N p p* (TR (P′ N)) (φ′ N) (Late′ N) z z*)
       sr-stable : Stable Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ (Rel.Bd R) sr-bd*
-      -- every row not late imaged at a row of the elaborated flatMap
-      sr-img      : ∀ N ⦃ _ : OkAt Sp N ⦄ {k} → Own (TR (P′ N)) (Late′ N) k → Σ (Ev (IE B)) (TR (Q′ N) (φ′ N k))
 
     sr-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (Rel.Bd R N) (sr-bd* N)
     sr-bcorr N = Inter.forget _ _ _ _ _ (sr-bcorr-env N)
-
-    -- A put skip is imaged as any row is, so over no boundary.
-    sr-put-off* : ∀ {N k l b g} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k skip → ¬ Late′ N k → Put′ N k l → sr-bd* N b g → ¬ φ′ N k ⊑ b
-    sr-put-off* x nl _ b₀ = Cuts.Bounded.gap sr-bounded* b₀ (proj₂ (sr-img _ (skip , x , tt , nl)))
 
     sr-got : ∀ N → Got (P′ N)
     sr-got N = got-ok (3 + N) n (flatMap op f s) {ρ N} (uρ N) p
@@ -738,7 +736,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       ; flat = tab-flat n (flatMap op f s) uρ (lw env) ad ; flat* = tab-flat n (elab _ (flatMap op f s)) uρ* (lw* env) ad*
       ; pin-in = sr-pin-in ; pin-in* = sr-pin-in* ; got = sr-got ; got* = sr-got*
       ; after = sr-after ; after* = sr-after* ; after-φ = sr-after-φ ; pin-after* = sr-pin-after*
-      ; Bd = Rel.Bd R ; Bd* = sr-bd* ; bounded = sr-bounded ; bounded* = sr-bounded* ; bcorr = sr-bcorr ; across = across-of (λ N → sr-bcorr N) sr-stable ; steady = steady-of sr-stable ; skip-off* = sr-put-off* }
+      ; Bd = Rel.Bd R ; Bd* = sr-bd* ; bounded = sr-bounded ; bounded* = sr-bounded* ; bcorr = sr-bcorr ; across = across-of (λ N → sr-bcorr N) sr-stable ; steady = steady-of sr-stable }
 
 -- THE FLATMAP'S PARTS: its source's record, under the trigger's hot, and
 -- each lane's, under the hots the lane's elaboration subscribes.
@@ -754,7 +752,7 @@ module FlatRel {Γ A B} n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs T
 
   Os : F.Src Sp
   Os = Fs ρ uρ (wk ρι) F.ρ*s F.uρ*s (env-wk env F.ttD) p F.sp* ad F.adS
-         (aligned-r* {Ψ = maps env} {ρ = ρ} al path) (linked-on {Ψ = maps env} {y = p} {y* = p*} [] path ns-[] (λ l → linked-r* l path) lk)
+         (aligned-r* {Ψ = maps env} {ρ = ρ} al path) (linked-on {Ψ = maps env} {y = p} {y* = p*} [] path lk)
 
   Ls : F.Lanes
   Ls a t₁ t₂ t₃ t₄ u h₄ h₃ h₂ h₁ = Ff a ρ uρ F.ρι⁴ (λ N → t₁ N ∷ t₂ N ∷ t₃ N ∷ t₄ N ∷ ρ* N) u (env-wk (env-wk (env-wk (env-wk env h₄) h₃) h₂) h₁)
@@ -773,47 +771,40 @@ fbd-same : ∀ {Γ A} {c : ℕ → EmissionSet A} {β : BdEnv Γ} {J J′ : ℕ 
 fbd-same S = sameBd (λ { (FlatW.ownB x) → FlatW.ownB (SameBd.to S x) ; (FlatW.watchB e ne) → FlatW.watchB e ne })
                     (λ { (FlatW.ownB x) → FlatW.ownB (SameBd.from S x) ; (FlatW.watchB e ne) → FlatW.watchB e ne })
 
--- The source's map is alike under two environments whose hots map alike,
--- by the source's coherence.
-src-coh : ∀ {Γ A B} n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-          (Fs : Full n s) (Ff : ∀ a → Full n (f a)) (Ffc : ∀ a → Coh n (f a) (Ff a)) → Coh n s Fs
-        → ∀ (ρ : ℕ → All Tb.Listed Γ) uρ {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) uρ* (E E′ : EnvR ρ ρι ρ*) → EnvEq E E′
-        → ∀ p p* (a : Admits (lw E) p) (a′ : Admits (lw E′) p) (a* : Admits (lw* E) p*) (a*′ : Admits (lw* E′) p*)
-            {Sp Sp′} (al : Aligned (maps E) ρ Sp p p*) (al′ : Aligned (maps E′) ρ Sp′ p p*) (lk : LinkedOn (maps E) ρ Sp p p*) (lk′ : LinkedOn (maps E′) ρ Sp′ p p*) N y
-        → Same (Out.rel (FlatRel.Os n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E p p* a a* al lk)) (Out.rel (FlatRel.Os n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′)) N y
-src-coh n op f s Fs Ff Ffc cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ =
-  cs ρ uρ (wk ρι) X.F.ρ*s X.F.uρ*s (env-wk E X.F.ttD) (env-wk E′ X′.F.ttD) (env-wk-eq {E = E} {E′ = E′} X.F.ttD X′.F.ttD ee) p X.F.sp* a a′
-     X.F.adS X′.F.adS
-     (aligned-r* {Ψ = maps E} {ρ = ρ} al X.path) (aligned-r* {Ψ = maps E′} {ρ = ρ} al′ X.path) (linked-on {Ψ = maps E} {y = p} {y* = p*} [] X.path ns-[] (λ l → linked-r* l X.path) lk) (linked-on {Ψ = maps E′} {y = p} {y* = p*} [] X.path ns-[] (λ l → linked-r* l X.path) lk′)
-  where
-    module X  = FlatRel n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E  p p* a  a*  al  lk
-    module X′ = FlatRel n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′
+-- THE FLATMAP UNDER TWO ENVIRONMENTS whose hots map alike.  Its
+-- parameters are a module's, handed on by module application: a function
+-- wraps each whose type opens with a hidden argument, and every reading
+-- of its result is then compared in full.
+module FlatTwo {Γ A B} n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
+  (Fs : Full n s) (Ff : ∀ a → Full n (f a)) (Ffc : ∀ a → Coh n (f a) (Ff a)) (cs : Coh n s Fs)
+  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (E E′ : EnvR ρ ρι ρ*) (ee : EnvEq E E′) (p p* : Pos)
+  (a : Admits (lw E) p) (a′ : Admits (lw E′) p) (a* : Admits (lw* E) p*) (a*′ : Admits (lw* E′) p*)
+  {Sp Sp′} (al : Aligned (maps E) ρ Sp p p*) (al′ : Aligned (maps E′) ρ Sp′ p p*) (lk : LinkedOn (maps E) ρ Sp p p*) (lk′ : LinkedOn (maps E′) ρ Sp′ p p*) where
+  module X  = FlatRel n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E  p p* a  a*  al  lk
+  module X′ = FlatRel n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′
 
--- THE LANES' MAP IS THE SUBSCRIPTIONS': two environments whose hots map
--- alike give the lanes' flatMap one map and late rows, the source's map alike by the
--- source's coherence and each lane's by the lane's.
-core-coh : ∀ {Γ A B} n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-           (Fs : Full n s) (Ff : ∀ a → Full n (f a)) (Ffc : ∀ a → Coh n (f a) (Ff a)) → Coh n s Fs
-         → ∀ (ρ : ℕ → All Tb.Listed Γ) uρ {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) uρ* (E E′ : EnvR ρ ρι ρ*) → EnvEq E E′
-         → ∀ p p* (a : Admits (lw E) p) (a′ : Admits (lw E′) p) (a* : Admits (lw* E) p*) (a*′ : Admits (lw* E′) p*)
-             {Sp Sp′} (al : Aligned (maps E) ρ Sp p p*) (al′ : Aligned (maps E′) ρ Sp′ p p*) (lk : LinkedOn (maps E) ρ Sp p p*) (lk′ : LinkedOn (maps E′) ρ Sp′ p p*) N y
-         → Same (FlatRel.Rc n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E p p* a a* al lk) (FlatRel.Rc n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′) N y
-core-coh n op f s Fs Ff Ffc cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y =
-  subst₂ (λ R R′ → Same R R′ N y) (sym (X.G.core-rel-≡ op X.Os X.Ls X.Lc al lk)) (sym (X′.G.core-rel-≡ op X′.Os X′.Ls X′.Lc al′ lk′))
-    (Two.joiners-coh n f s ρ uρ ρι ρ* uρ* E E′ p p* a a′ a* a*′ X.Os X′.Os X.Ls X′.Ls X.Lc X′.Lc os≡ ls≡ op al al′ lk lk′ N y)
-  where
-    module X  = FlatRel n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E  p p* a  a*  al  lk
-    module X′ = FlatRel n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′
-    os≡ : ∀ N y → Same (Out.rel X.Os) (Out.rel X′.Os) N y
-    os≡ = src-coh n op f s Fs Ff Ffc cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′
-    ls≡ : Two.LanesX n f s ρ uρ ρι ρ* uρ* E E′ p p* a a′ a* a*′ X.Ls X′.Ls
-    ls≡ b t₁ t₂ t₃ t₄ u h₄ h₄′ h₃ h₃′ h₂ h₂′ h₁ h₁′ =
-      Ffc b ρ uρ X.F.ρι⁴ (λ N → t₁ N ∷ t₂ N ∷ t₃ N ∷ t₄ N ∷ ρ* N) u (env-wk E₂ h₁) (env-wk E₂′ h₁′)
-          (env-wk-eq {E = E₂} {E′ = E₂′} h₁ h₁′ (env-wk-eq {E = E₃} {E′ = E₃′} h₂ h₂′ (env-wk-eq {E = E₄} {E′ = E₄′} h₃ h₃′ (env-wk-eq {E = E} {E′ = E′} h₄ h₄′ ee))))
-      where
-        E₄  = env-wk E h₄
-        E₄′ = env-wk E′ h₄′
-        E₃  = env-wk E₄ h₃
-        E₃′ = env-wk E₄′ h₃′
-        E₂  = env-wk E₃ h₂
-        E₂′ = env-wk E₃′ h₂′
+  -- The source's map is alike, by the source's coherence.
+  source : ∀ N y → Same (Out.rel X.Os) (Out.rel X′.Os) N y
+  source = cs ρ uρ (wk ρι) X.F.ρ*s X.F.uρ*s (env-wk E X.F.ttD) (env-wk E′ X′.F.ttD) (env-wk-eq {E = E} {E′ = E′} X.F.ttD X′.F.ttD ee) p X.F.sp* a a′
+     X.F.adS X′.F.adS
+     (aligned-r* {Ψ = maps E} {ρ = ρ} al X.path) (aligned-r* {Ψ = maps E′} {ρ = ρ} al′ X.path) (linked-on {Ψ = maps E} {y = p} {y* = p*} [] X.path lk) (linked-on {Ψ = maps E′} {y = p} {y* = p*} [] X.path lk′)
+
+  -- Each lane's, by the lane's.
+  ls≡ : Two.LanesX n f s ρ uρ ρι ρ* uρ* E E′ p p* a a′ a* a*′ X.Ls X′.Ls
+  ls≡ b t₁ t₂ t₃ t₄ u h₄ h₄′ h₃ h₃′ h₂ h₂′ h₁ h₁′ =
+    Ffc b ρ uρ X.F.ρι⁴ (λ N → t₁ N ∷ t₂ N ∷ t₃ N ∷ t₄ N ∷ ρ* N) u (env-wk E₂ h₁) (env-wk E₂′ h₁′)
+        (env-wk-eq {E = E₂} {E′ = E₂′} h₁ h₁′ (env-wk-eq {E = E₃} {E′ = E₃′} h₂ h₂′ (env-wk-eq {E = E₄} {E′ = E₄′} h₃ h₃′ (env-wk-eq {E = E} {E′ = E′} h₄ h₄′ ee))))
+    where
+      E₄  = env-wk E h₄
+      E₄′ = env-wk E′ h₄′
+      E₃  = env-wk E₄ h₃
+      E₃′ = env-wk E₄′ h₃′
+      E₂  = env-wk E₃ h₂
+      E₂′ = env-wk E₃′ h₂′
+
+  -- So the lanes' flatMap's is one map, with one set of late rows.
+  lanes : ∀ N y → Same X.Rc X′.Rc N y
+  lanes N y =
+    subst₂ (λ R R′ → Same R R′ N y) (sym (X.G.core-rel-≡ op X.Os X.Ls X.Lc al lk)) (sym (X′.G.core-rel-≡ op X′.Os X′.Ls X′.Lc al′ lk′))
+      (Two.joiners-coh n f s ρ uρ ρι ρ* uρ* E E′ p p* a a′ a* a*′ X.Os X′.Os X.Ls X′.Ls X.Lc X′.Lc source ls≡ op al al′ lk lk′ N y)
