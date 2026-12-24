@@ -1310,20 +1310,20 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     -- A pair cut before the bounded merge, cut before each lane alike,
     -- along its chain: as before its value's row, or the end it waited
     -- on.
-    chain-seat-seen : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt (maps env) ρ N q q* → Lvl true q q* p p* → q ≺ p
-                    → ∀ {qv a} (xo : oM N qv (out a)) → Chain N xo → Lvl true q q* (RS N xo) (laneX (RS* N xo))
+    chain-seat-seen : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt (maps env) ρ N q q* → Lvl q q* p p* → q ≺ p
+                    → ∀ {qv a} (xo : oM N qv (out a)) → Chain N xo → Lvl q q* (RS N xo) (laneX (RS* N xo))
     chain-seat-seen N {q} {q*} al′ ct qp {qv} xo (own _ eq) =
-      subst₂ (Lvl true q q*) (sym (st-at (RCc N xo) eq)) (sym (proj₂ O*))
-        (down {true} {q} {q*} {qv} {RO.φ N qv} C qv′ (proj₁ C qv′) [ ix 1 ] (sub c₁ ∷ proj₁ O*))
+      subst₂ (Lvl q q*) (sym (st-at (RCc N xo) eq)) (sym (proj₂ O*))
+        (down {q} {q*} {qv} {RO.φ N qv} C qv′ (proj₁ C qv′) [ ix 1 ] (sub c₁ ∷ proj₁ O*))
       where
         O* = cc-own* N xo eq
         qv′ : q ≺ qv
         qv′ = ≺-≼-≺ {q} {p} {qv} qp (RO.after xo)
-        C : Lvl true q q* qv (RO.φ N qv)
-        C = cut (RestAt.seen (Out.rest Os) N al′ (lvl-sub* {true} {q} {q*} {p} {p*} ct (proj₁ ct qp) spZs) qp) xo tt (nl-ev (RO.corr N) xo (λ ()))
+        C : Lvl q q* qv (RO.φ N qv)
+        C = cut (RestAt.seen (Out.rest Os) N al′ (lvl-sub* {q} {q*} {p} {p*} ct (proj₁ ct qp) spZs) qp) xo tt (nl-ev (RO.corr N) xo (λ ()))
     chain-seat-seen N {q} {q*} al′ ct qp xo (behind _ xo′ ch tc lt hd) =
-      subst₂ (Lvl true q q*) (sym (st-at (RCc N xo) refl)) (sym (proj₂ (proj₂ B*)))
-        (down {true} {q} {q*} {c} {φ₁ c} C qc (proj₁ C qc) [ ix 1 ] (proj₁ B* ∷ proj₁ (proj₂ B*)))
+      subst₂ (Lvl q q*) (sym (st-at (RCc N xo) refl)) (sym (proj₂ (proj₂ B*)))
+        (down {q} {q*} {c} {φ₁ c} C qc (proj₁ C qc) [ ix 1 ] (proj₁ B* ∷ proj₁ (proj₂ B*)))
       where
         c = LaneRec.seat (RCc N xo)
         R₁ = Out.rel (LaneRec.lane (RCc N xo′))
@@ -1335,12 +1335,12 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         qc = ≺-trans {q} {RS N xo′} {c} qs lt
         nl₁ : ¬ Rel.Late R₁ N c
         nl₁ = nl-ev (Rel.corr R₁ N ⦃ LaneRec.ok (RCc N xo′) ⦄) (proj₂ tc) (λ ())
-        C : Lvl true q q* c (φ₁ c)
+        C : Lvl q q* c (φ₁ c)
         C = cut (RestAt.seen (Out.rest (LaneRec.lane (RCc N xo′))) N ⦃ LaneRec.ok (RCc N xo′) ⦄ al′ (chain-seat-seen N al′ ct qp xo′ ch) qs)
                 (proj₂ tc) tt nl₁
 
-    cc-seat-seen : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt (maps env) ρ N q q* → Lvl true q q* p p* → q ≺ p
-                 → ∀ {qv a} (xo : oM N qv (out a)) → Lvl true q q* (RS N xo) (laneX (RS* N xo))
+    cc-seat-seen : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt (maps env) ρ N q q* → Lvl q q* p p* → q ≺ p
+                 → ∀ {qv a} (xo : oM N qv (out a)) → Lvl q q* (RS N xo) (laneX (RS* N xo))
     cc-seat-seen N al′ ct qp xo = chain-seat-seen N al′ ct qp xo (cc-chain N xo)
 
     -- Two lanes: one queued under the other's end, or the one's

@@ -196,26 +196,18 @@ shownᵇ ES.end  = true
 shownᵇ _       = false
 
 -- A position seen from one subscription as its image is from the other:
--- the image past the other when the position is past the one, and,
--- where the position is shown (`b`), back; in its instant exactly when
--- the image is in the other's; and under neither.
---
--- An unshown position need not come back.  A cut that truncates a lane
--- shows a flatMap's outer end as a skip where a longer cut shows its
--- end, and a reader images the two apart: the end at the annotation's
--- end, under `ix 1`, the skip under its own `sub`.  So a row of one cut
--- whose image lies between the two is past the skip's image though not
--- past its position.  What such a skip's image is past, the reader's
--- elaborated table shows only as an unshown row.
-Lvl : Bool → Pos → Pos → Pos → Pos → Set
-Lvl b q q* y y* = (q ≺ y → q* ≺ y*) × (T b → q* ≺ y* → q ≺ y) × (instantOf y ≡ instantOf q ⇔ instantOf y* ≡ instantOf q*)
-                × ¬ (q ⊑ y) × ¬ (q* ⊑ y*)
+-- past the one exactly when the image is past the other; in its instant
+-- exactly when the image is in the other's; under neither; and over the
+-- one where the image is over the other.
+Lvl : Pos → Pos → Pos → Pos → Set
+Lvl q q* y y* = (q ≺ y → q* ≺ y*) × (q* ≺ y* → q ≺ y) × (instantOf y ≡ instantOf q ⇔ instantOf y* ≡ instantOf q*)
+              × ¬ (q ⊑ y) × ¬ (q* ⊑ y*) × (y* ⊑ q* → y ⊑ q)
 
 -- A placement seen from one subscription as its row from the other: past
--- the other where the row is past the one, and under neither.  No instant
--- is kept: a placement lies where the row's skip is read.
+-- the other exactly where the row is past the one, and under neither.  No
+-- instant is kept: a placement lies where the row's skip is read.
 Placed : Pos → Pos → Pos → Pos → Set
-Placed q q* y l = (q ≺ y → q* ≺ l) × ¬ (q ⊑ y) × ¬ (q* ⊑ l)
+Placed q q* y l = (q ≺ y → q* ≺ l) × ¬ (q ⊑ y) × ¬ (q* ⊑ l) × (q* ≺ l → q ≺ y)
 
 -- A run's map onto its elaborated run: each row's image, each row's late
 -- placements, and its late rows.
@@ -235,7 +227,7 @@ open HotMap public
 record Alike {X : Set} (h : HotMap) (t : EmissionSet X) (q q* : Pos) : Set where
   constructor alike
   field
-    cut     : ∀ {k e} → t k e → Unpinned e → ¬ late h k → Lvl (shownᵇ e) q q* k (ψ h k)
+    cut     : ∀ {k e} → t k e → Unpinned e → ¬ late h k → Lvl q q* k (ψ h k)
     cut-put : ∀ {k e l} → t k e → π h k l → Placed q q* k l
     lane    : ∀ {k e v ys} → t k e → q ≡ k ⊕ˡ (sub v ∷ ys) → Σ Pos λ v* → Σ (List Label) λ ys* → q* ≡ ψ h k ⊕ˡ (sub v* ∷ ys*)
 open Alike public
@@ -259,46 +251,55 @@ private
   ... | inj₁ v  = nq v
   ... | inj₂ eq = ny (subst (y* ⊑_) (sym eq) (⊑-snoc⁺ y*))
 
-lvl-l : ∀ {b q q* y y*} → Lvl b q q* y y* → ∀ l → Lvl b (q ⊕ [ l ]) q* y y*
-lvl-l {b} {q} {q*} {y} {y*} (to , fr , ie , nq , nq*) l =
+lvl-l : ∀ {q q* y y*} → Lvl q q* y y* → ∀ l → Lvl (q ⊕ [ l ]) q* y y*
+lvl-l {q} {q*} {y} {y*} (to , fr , ie , nq , nq* , ov) l =
   (λ h → to (≺-trans {q} {q ⊕ [ l ]} {y} (≺-ext q []) h))
-  , (λ t h → down q l (fr t h) nq)
+  , (λ h → down q l (fr h) nq)
   , subst₂ (λ a b → instantOf y ≡ a ⇔ instantOf y* ≡ b) (sym (inst-⊕ q [ l ])) refl ie
-  , (λ u → nq (up⊑ q l u)) , nq*
+  , (λ u → nq (up⊑ q l u)) , nq* , (λ u → ⊑-trans (ov u) (⊑-snoc⁺ q))
 
-lvl-r : ∀ {b q q* y y*} → Lvl b q q* y y* → ∀ l* → Lvl b q (q* ⊕ [ l* ]) y y*
-lvl-r {b} {q} {q*} {y} {y*} (to , fr , ie , nq , nq*) l* =
+lvl-r : ∀ {q q* y y*} → Lvl q q* y y* → ∀ l* → Lvl q (q* ⊕ [ l* ]) y y*
+lvl-r {q} {q*} {y} {y*} (to , fr , ie , nq , nq* , ov) l* =
   (λ h → down q* l* (to h) nq*)
-  , (λ t h → fr t (≺-trans {q*} {q* ⊕ [ l* ]} {y*} (≺-ext q* []) h))
+  , (λ h → fr (≺-trans {q*} {q* ⊕ [ l* ]} {y*} (≺-ext q* []) h))
   , subst₂ (λ a b → instantOf y ≡ a ⇔ instantOf y* ≡ b) refl (sym (inst-⊕ q* [ l* ])) ie
-  , nq , (λ u → nq* (up⊑ q* l* u))
+  , nq , (λ u → nq* (up⊑ q* l* u)) , over
+  where
+    over : y* ⊑ (q* ⊕ [ l* ]) → y ⊑ q
+    over u with ⊑-snoc q* u
+    ... | inj₁ v    = ov v
+    ... | inj₂ refl = ⊥-elim (nq* (⊑-snoc⁺ q*))
 
 pl-l : ∀ {q q* y l} → Placed q q* y l → ∀ x → Placed (q ⊕ [ x ]) q* y l
-pl-l {q} {q*} {y} (to , nq , nq*) x = (λ h → to (≺-trans {q} {q ⊕ [ x ]} {y} (≺-ext q []) h)) , (λ u → nq (up⊑ q x u)) , nq*
+pl-l {q} {q*} {y} (to , nq , nq* , fr) x =
+  (λ h → to (≺-trans {q} {q ⊕ [ x ]} {y} (≺-ext q []) h)) , (λ u → nq (up⊑ q x u)) , nq* , (λ h → down q x (fr h) nq)
 
 pl-r : ∀ {q q* y l} → Placed q q* y l → ∀ x* → Placed q (q* ⊕ [ x* ]) y l
-pl-r {q} {q*} (to , nq , nq*) x* = (λ h → down q* x* (to h) nq*) , nq , (λ u → nq* (up⊑ q* x* u))
+pl-r {q} {q*} {l = l} (to , nq , nq* , fr) x* =
+  (λ h → down q* x* (to h) nq*) , nq , (λ u → nq* (up⊑ q* x* u)) , (λ h → fr (≺-trans {q*} {q* ⊕ [ x* ]} {l} (≺-ext q* []) h))
 
--- A ROW NOT OVER THE CUT STAYS CUT ALIKE ONE LABEL DOWN: nothing strictly
--- between a position and its child lies outside the position.
-lvl-sub : ∀ {b q q* y y*} → Lvl b q q* y y* → ¬ (y* ⊑ q*) → ∀ l → Lvl b q q* y (y* ⊕ [ l ])
-lvl-sub {b} {q} {q*} {y} {y*} (to , fr , ie , nq , nq*) ny l =
+-- Nothing strictly between a position and its child lies outside the
+-- position.
+sub-back : ∀ q* y* l → ¬ (q* ⊑ y*) → ¬ (y* ⊑ q*) → q* ≺ (y* ⊕ [ l ]) → q* ≺ y*
+sub-back q* y* l nq* ny h with ≼-or-≻ q* y*
+... | inj₂ yq with child l yq
+...   | inj₁ u  = ⊥-elim (ny u)
+...   | inj₂ lt = ⊥-elim (≺-absurd {q*} {y* ⊕ [ l ]} h lt)
+sub-back q* y* l nq* ny h | inj₁ qy with <ᵖ-split q* y* (≼-false {q*} {y*} qy)
+... | inj₁ lt   = Equivalence.from T-≡ lt
+... | inj₂ refl = ⊥-elim (nq* (⊑-refl q*))
+
+-- A ROW NOT OVER THE CUT STAYS CUT ALIKE ONE LABEL DOWN.
+lvl-sub : ∀ {q q* y y*} → Lvl q q* y y* → ¬ (y* ⊑ q*) → ∀ l → Lvl q q* y (y* ⊕ [ l ])
+lvl-sub {q} {q*} {y} {y*} (to , fr , ie , nq , nq* , ov) ny l =
   (λ h → ≺-trans {q*} {y*} {y* ⊕ [ l ]} (to h) (≺-ext y* []))
-  , (λ t h → fr t (back h))
+  , (λ h → fr (sub-back q* y* l nq* ny h))
   , subst (λ a → instantOf y ≡ instantOf q ⇔ a ≡ instantOf q*) (sym (inst-⊕ y* [ l ])) ie
-  , nq , sub-apart nq* ny l
-  where
-    back : q* ≺ (y* ⊕ [ l ]) → q* ≺ y*
-    back h with ≼-or-≻ q* y*
-    ... | inj₂ yq with child l yq
-    ...   | inj₁ u  = ⊥-elim (ny u)
-    ...   | inj₂ lt = ⊥-elim (≺-absurd {q*} {y* ⊕ [ l ]} h lt)
-    back h | inj₁ qy with <ᵖ-split q* y* (≼-false {q*} {y*} qy)
-    ... | inj₁ lt   = Equivalence.from T-≡ lt
-    ... | inj₂ refl = ⊥-elim (nq* (⊑-refl q*))
+  , nq , sub-apart nq* ny l , (λ u → ⊥-elim (ny (up⊑ y* l u)))
 
 pl-sub : ∀ {q q* y l} → Placed q q* y l → ¬ (l ⊑ q*) → ∀ x → Placed q q* y (l ⊕ [ x ])
-pl-sub {q} {q*} {y} {l} (to , nq , nq*) nl x = (λ h → ≺-trans {q*} {l} {l ⊕ [ x ]} (to h) (≺-ext l [])) , nq , sub-apart nq* nl x
+pl-sub {q} {q*} {y} {l} (to , nq , nq* , fr) nl x =
+  (λ h → ≺-trans {q*} {l} {l ⊕ [ x ]} (to h) (≺-ext l [])) , nq , sub-apart nq* nl x , (λ h → fr (sub-back q* l x nq* nl h))
 
 -- Down a label into no row's lane.
 alike-l : ∀ {X : Set} {h : HotMap} {t : EmissionSet X} {q q*} → Alike h t q q* → ∀ l
@@ -1095,7 +1096,7 @@ record RestAt {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (f f* : Pos)
   field
     linked    : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P N) k e → Unpinned e → ¬ Rel.Late R N k → Linked k (Rel.φ R N k)
     cuts      : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P N) k e → T (shownᵇ e) → AlignedAt Ψ ρ N k (Rel.φ R N k)
-    seen      : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt Ψ ρ N q q* → Lvl true q q* f f* → q ≺ f → Alike (relMap R N) (TR (P N)) q q*
+    seen      : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt Ψ ρ N q q* → Lvl q q* f f* → q ≺ f → Alike (relMap R N) (TR (P N)) q q*
     bcorr-env : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (P N)) (Rel.Late R N)) (Rel.φ R N) (OwnPut (TR (P N)) (Rel.Put R N)) (Rel.Bd R N) (Rel.Bd* R N)
                                    (λ z z* → EnvCut Ψ ρ N z z* × BdFair Ψ ρ N f f* (TR (P N)) (Rel.φ R N) (Rel.Late R N) z z*)
     apart      : ∀ N ⦃ _ : OkAt Sp N ⦄ {k k′ e e′} → TR (P N) k e → TR (P N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Rel.Late R N k → ¬ Rel.Late R N k′ → ¬ k ≡ k′

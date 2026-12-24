@@ -231,8 +231,8 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       -- every pair seen as another part's as the end is
       cb-end-linked : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (Pd op N) k e → End N k → ¬ Rel.Late R N k → Linked k (CB.φ′ N k)
       cb-end-cuts   : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (Pd op N) k e → End N k → AlignedAt (maps env) ρ N k (CB.φ′ N k)
-      cb-end-seen   : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt (maps env) ρ N q q* → Lvl true q q* p p* → q ≺ p
-                    → ∀ {k e} → TR (Pd op N) k e → End N k → ¬ Rel.Late R N k → Lvl (shownᵇ e) q q* k (CB.φ′ N k)
+      cb-end-seen   : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt (maps env) ρ N q q* → Lvl q q* p p* → q ≺ p
+                    → ∀ {k e} → TR (Pd op N) k e → End N k → ¬ Rel.Late R N k → Lvl q q* k (CB.φ′ N k)
       cb-end-apart  : ∀ N ⦃ _ : OkAt Sp N ⦄ {k k′ e e′} → TR (Pd op N) k e → End N k → TR (Pd op N) k′ e′ → Unpinned e′
                     → ¬ Rel.Late R N k → ¬ Rel.Late R N k′ → ¬ k ≡ k′ → ¬ CB.φ′ N k ⊑ CB.φ′ N k′ × ¬ CB.φ′ N k′ ⊑ CB.φ′ N k
       cb-end-put    : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e l k′ e′} → TR (Pd op N) k e → CB.Put′ N k l → TR (Pd op N) k′ e′ → End N k′
@@ -660,7 +660,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       { linked = λ N {k} x u nl → byEnd N k (Linked k) (λ en → cb-end-linked N x en nl) (λ _ → linked-r* (RestAt.linked Rs N x u nl) rs)
       ; cuts = λ N {k} x sh → byEnd N k (AlignedAt (maps env) ρ N k) (λ en → cb-end-cuts N x en) (λ _ → alignedAt-r* {Ψ = maps env} {ρ = ρ} {N = N} {q = k} (RestAt.cuts Rs N x sh) rs)
       ; seen = λ N {q} {q*} al′ ct qp → let A = RestAt.seen Rs N al′ ct qp in
-          alike (λ {k} {e} x u nl → byEnd N k (Lvl (shownᵇ e) q q* k) (λ en → cb-end-seen N al′ ct qp x en nl)
+          alike (λ {k} {e} x u nl → byEnd N k (Lvl q q* k) (λ en → cb-end-seen N al′ ct qp x en nl)
                     (λ _ → lvl-sub* (cut A x u nl) (qφ {N} {q*} {k} {e} (proj₁ ct qp) x u nl) rs))
                 (λ {k} {e} {l} x pp → seenPut N al′ ct qp x pp)
                 (λ {k} {_} {v} {ys} x eq → ⊥-elim (before-lane {p = p} {k = k} {v = v} {ys = ys} qp (Rel.after R′ x) eq))
@@ -685,7 +685,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       ; fair-apart = λ N F → partsTo (λ zs zs* x en nl _ → cb-end-fair N F x en nl zs zs*) (RestAt.fair-apart Rs N F)
       ; fair-mark = λ N x sh nl yu φu L T → fairMark N x sh nl yu φu L T }
       where
-        seenPut : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt (maps env) ρ N q q* → Lvl true q q* p p* → q ≺ p
+        seenPut : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt (maps env) ρ N q q* → Lvl q q* p p* → q ≺ p
                 → ∀ {k e l} → TR (Pd op N) k e → CB.Put′ N k l × Σ _ (TR (CB.Q′ N) l) → Placed q q* k l
         seenPut N {q} {q*} al′ ct qp x ((l′ , pu , eqs) , e′ , y) = place eqs
           where
@@ -916,7 +916,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
           RestAt.put-past Rs N (pd-keep {op} {N} x (sh-un sh)) sh (nl-pd {N} x (sh-un sh) nl) (rowPd {N} x′ pu) (pu , e′ , sr-row← N pu y) lt
         putPast N x sh nl x′ (inj₂ ((r , xs) , l′ , pu , refl) , e′ , y) lt = sr-pin-past N x sh nl xs pu y lt
 
-        seenPut : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt (maps env) ρ N q q* → Lvl true q q* p p* → q ≺ p
+        seenPut : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt (maps env) ρ N q q* → Lvl q q* p p* → q ≺ p
                 → ∀ {k e l} → TR (P op N) k e → SH.Put′ N k l × Σ _ (TR (SH.Q′ N) l) → Placed q q* k l
         seenPut N al′ ct qp x (inj₁ pu , e′ , y) = cut-put (RestAt.seen Rs N al′ ct qp) (rowPd {N} x pu) (pu , e′ , sr-row← N pu y)
         seenPut N {q} {q*} al′ ct qp x (inj₂ ((r , xs) , l′ , pu , refl) , e′ , y) =
@@ -927,7 +927,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
             qp* = proj₁ ct qp
             qs* : q* ≺ sp*
             qs* = ≺-≼-≺ {q*} {p*} {sp*} qp* (≼-ˡ p* srcZs)
-            cs : Lvl true q q* p sp*
+            cs : Lvl q q* p sp*
             cs = lvl-sub* ct qp* srcZs
 
         putApart : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e l k′ e′} → TR (P op N) k e → SH.Put′ N k l → TR (P op N) k′ e′ → Unpinned e′

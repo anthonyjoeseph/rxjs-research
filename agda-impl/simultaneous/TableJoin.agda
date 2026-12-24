@@ -173,7 +173,7 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       cc-cuts : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P′ N) k e → T (shownᵇ e) → AlignedAt Ψ ρ N k (φ′ N k)
       cc-cuts = JoinGenRest.GenRest.Ordered.j-cuts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
 
-      cc-seen : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt Ψ ρ N q q* → Lvl true q q* p p* → q ≺ p → Alike (relMap cc-rel N) (TR (P′ N)) q q*
+      cc-seen : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt Ψ ρ N q q* → Lvl q q* p p* → q ≺ p → Alike (relMap cc-rel N) (TR (P′ N)) q q*
       cc-seen = JoinGenRest.GenRest.Ordered.j-seen n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccS ccJ′ ccO ccH ccG ccR
 
       cc-bcorr-env : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (jbd (mergeᶠ (just k)) N) (jbd* (mergeᶠ (just k)) N)
