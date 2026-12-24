@@ -46,7 +46,7 @@ open import simultaneous.CutAlike using (lvl-btw; pl-btw)
 open import simultaneous.TablePos using (asRow; Ren; Tab; Tab*; π; Lvl; Placed; shownᵇ; cut; cut-put; other; Ahead; _⊕ˡ_; ⊑-⊕ˡ)
 open import simultaneous.SibFair using (sib-apart)
 open import simultaneous.TableDen using (Aligned; Admits; admits-step; admits-at; tab-at)
-open import simultaneous.TableFair using (LinkedOn; Free; leading; free; seat-dn; seat-of)
+open import simultaneous.TableFair using (LinkedOn; ord-meet)
 open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*)
 open import simultaneous.TableHot using (annZs; endZs; reader*; module ConnEnv)
 open import simultaneous.ConnCx using (ConnCx; module ConnCx)
@@ -191,10 +191,6 @@ module ConnStab {Γ A B} (cx : ConnCx Γ A B) where
   put-home← {j} {l} a₀ (_ , _ , _ , n₀j) (o₂ , _ , _ , n₂j) ins with sib-out p* l ins
   ... | _ , l₂ = sib-in p j a₀ n₀j (λ lt → ≺-absurd {p ⊕ [ ix 2 ]} {j} lt (Equivalence.from o₂ l₂)) n₂j
 
-  -- The connect's other subscriptions lead no hot row.
-  sib-free : ∀ N ⦃ _ : OkAt Sp N ⦄ {i z} → Free (maps env) ρ N asRow (p ⊕ [ ix i ]) z
-  sib-free N {i} = inj₂ (leading (free (seat-dn [ ix i ] [ ix i ] (seat-of lk N))))
-
   sib-ahead : ∀ N ⦃ _ : OkAt Sp N ⦄ {i} → ¬ i ≡ 1 → ∀ {j e l} → σc N j e → Rel.Put RS N j l → Ahead j l (p ⊕ [ ix i ]) (p* ⊕ [ ix i ])
   sib-ahead N ne x pl = RestAt.put-ahead RR N (ct-sib-fair N ne)
     (sib-apart (admits-at (lw env) a N) ne (inW (InvAt.world (tab-at n s uρ (lw env) (admits-step (lw env) a) N) x))) x pl
@@ -202,7 +198,7 @@ module ConnStab {Γ A B} (cx : ConnCx Γ A B) where
   burst→ : ∀ {N j e l₀} ⦃ _ : OkAt Sp N ⦄ → σc N j e → Pσ N j l₀ → T (inside (p ⊕ [ ix 1 ]) j) → T (inside r* l₀)
   burst→ {N} {j} x (inj₁ (refl , (_ , x′ , un , nl))) ins =
     ⊑-inside {r*} {φσ N j} (⊑-trans (inside-⊑ r* (Rel.φ RS N j)
-      (home-by p p* (RestAt.twin RR N (ct-sib-fair N {0} (λ ())) (sib-free N) x′ un nl) (RestAt.twin RR N (ct-sib-fair N {2} (λ ())) (sib-free N) x′ un nl) ins)) (img-⊑ N j))
+      (home-by p p* (ord-meet {asRow} (RestAt.twin RR N (ct-sib-fair N {0} (λ ())) x′ un nl)) (ord-meet {asRow} (RestAt.twin RR N (ct-sib-fair N {2} (λ ())) x′ un nl)) ins)) (img-⊑ N j))
   burst→ {N} {j} x (inj₂ (inj₁ (x′ , _ , l , (pl , _) , _ , refl))) ins =
     ⊑-inside {r*} {l ⊕ˡ annZs (S* N) p* l} (⊑-trans (inside-⊑ r* l (put-home→ (sib-ahead N {0} (λ ()) x′ pl) (sib-ahead N {2} (λ ()) x′ pl) ins)) (⊑-⊕ˡ l (annZs (S* N) p* l)))
   burst→ {N} {j} x (inj₂ (inj₂ (_ , x′ , l , _ , pl , _ , refl))) ins =

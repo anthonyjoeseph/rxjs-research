@@ -88,7 +88,7 @@ connect's old body. Settled by bodies, or a reader row whose image lies
 over another's, or a put fair to a lane with no linked pair after it.
 
 Members: `rd-img-apart`, `rd-put-img`, `rd-twin`, `rd-put-ahead`,
-`rd-fair-below`, `rd-fair-apart`, `conn-old-seat`, `conn-old-lanes`, `conn-old-put-lanes`, `conn-old-put-roots`, `rd-own-seat`, `rd-lanes`, `rd-put-lanes`, `rd-put-roots`,
+`rd-fair-below`, `rd-fair-apart`, `conn-old-seat`, `conn-old-put-roots`, `rd-own-seat`, `rd-put-to`, `rd-put-from`, `rd-put-roots`,
 `conn-old-below`, `conn-old-apart`.
 
 #### A TAKE'S PINS PAST ITS FAILURE

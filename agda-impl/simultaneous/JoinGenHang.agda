@@ -135,15 +135,16 @@ module JoinGenHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
     lput-pull : ∀ {N N′ k e₀ l} (R : LaneRec N) (R′ : LaneRec N′) ⦃ o : OkAt (LaneRec.Sl R′) N ⦄ ⦃ o′ : OkAt (LaneRec.Sl R′) N′ ⦄ → SeatSame R R′
               → (∀ M y → Same (Out.rel (LaneRec.lane R′)) (Out.rel (LaneRec.lane R)) M y) → N ≤ N′
               → TR (LaneRec.tab R′) k e₀ → (lp : lPut R′ k l) → LClear N R′ (proj₁ (proj₁ lp))
-              → TR (LaneRec.tab R) k e₀ × lPut R k l
+              → TR (LaneRec.tab R) k e₀ × lPut R k l × (RL R′ k → RL R k)
     lput-pull {N} {N′} {k} {e₀} {l} (laneRec a sa st _ _ _ _ _ _ _ _) (laneRec _ _ _ _ _ _ _ _ _ _ ln′) ⦃ o ⦄ ⦃ o′ ⦄ (refl , refl , refl) sm le y′
               ((l′ , P′ , bnd , fm , e* , r , ne , spin) , ef′ , sk′) lc =
       proj₁ pp , ((l′ , Same.put→ (sm N k) (proj₁ (proj₂ pp)) , bnd , fm , e* , r₀ , ne , λ x → spin (up x)) , trans end≡ ef′ , λ x → sk′ (up x))
+      , λ l₀ → Same.lt→ (sm N k) (proj₂ (proj₂ (proj₂ pp)) l₀)
       where
         R₁ = Out.rel ln′
         pp = rel-put-pull R₁ ⦃ o ⦄ ⦃ o′ ⦄ le y′ P′ lc
         ag : AgreeTo k (TR (Tab n (f a) ρ (sa ⊕ [ ix 1 ]) N)) (TR (Tab n (f a) ρ (sa ⊕ [ ix 1 ]) N′))
-        ag = Cuts.Bounded.fwd (Rel.bounded R₁) {N} {k} (proj₂ (proj₂ pp)) le
+        ag = Cuts.Bounded.fwd (Rel.bounded R₁) {N} {k} (proj₁ (proj₂ (proj₂ pp))) le
         up : ∀ {e} → TR (Tab n (f a) ρ (sa ⊕ [ ix 1 ]) N) k e → TR (Tab n (f a) ρ (sa ⊕ [ ix 1 ]) N′) k e
         up {e} = proj₁ (upto ag {k} {e} (≼-refl {k}))
         end≡ : endAt (Tab n (f a) ρ (sa ⊕ [ ix 1 ]) N) k ≡ endAt (Tab n (f a) ρ (sa ⊕ [ ix 1 ]) N′) k
@@ -365,9 +366,10 @@ module JoinGenHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       -- A lane's placed row settles where its placement does.
       lane-put-pull : ∀ {N N′ q a k e₀ l m} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → (xo′ : oM N′ q (out a)) → RT N′ xo′ k e₀ → RS N′ xo′ ≺ k
                     → Runs N′ q → ¬ Off N′ q m → m ≼ k → ¬ Off N′ q k ⊎ T (inside m k) → Put′ N′ k l → CQ N l
-                    → Σ (oM N q (out a)) λ xo → Σ (RT N xo k e₀) λ _ → Σ (RS N xo ≺ k) λ _ → Put′ N k l × Runs N q × ¬ Off N q m
+                    → Σ (oM N q (out a)) λ xo → Σ (RT N xo k e₀) λ _ → Σ (RS N xo ≺ k) λ _ → Put′ N k l × Runs N q × ¬ Off N q m × (Late′ N′ k → Late′ N k)
       lane-put-pull {N} {N′} {q} {a} {k} {e₀} {l} {m} le xo′ y′ ly′ rn′ nc′ mk nck pl cl* =
-        xo , y , ly , lane-put← xo y ly (proj₂ lpp) , proj₁ ss , proj₁ (proj₂ ss)
+        xo , y , ly , lane-put← xo y ly (proj₁ (proj₂ lpp)) , proj₁ ss , proj₁ (proj₂ ss)
+        , (λ l₀ → lane-late← xo y ly (proj₂ (proj₂ lpp) (lane-late→ xo′ y′ ly′ l₀)))
         where
           R′ = RC N′ xo′
           lp′ = lane-put→ xo′ y′ ly′ pl
@@ -398,29 +400,30 @@ module JoinGenHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
           ly = subst (_≺ k) (cong (_⊕ [ ix 1 ]) (sym (proj₁ (proj₂ sa)))) ly′
 
       put-j : ∀ {N N′ k e l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → MJ.Jc N′ k e → TR (Pd op N′) k e → Put′ N′ k l → CQ N l
-            → Σ (Ev B) (λ e′ → TR (Pd op N) k e′) × Put′ N k l
+            → Σ (Ev B) (λ e′ → TR (Pd op N) k e′) × Put′ N k l × (Late′ N′ k → Late′ N k)
       put-j {N′ = N′} le (Joining.val xo′) _ pl _ = ⊥-elim (RO.flat xo′ (proj₁ (proj₂ (outer-put N′ (inj₂ (_ , _ , xo′ , refl)) pl))))
       put-j {N} {N′} {k} {l = l} le (Joining.step x′) _ pl cl* =
         let (l′ , x₁ , pu , eq , (e′ , r′)) = src-put N′ x′ pl
             clr = src-cl {z = l′} (clear-≼ l′ l (⊑-≼ (subst (l′ ⊑_) (sym (trans eq (srcAt-ˡ N′ l′))) (⊑-⊕ˡ l′ (srcZs N′ l′)))) cl*)
-            (x , pu₀ , _) = rel-put-pull (Out.rel Os) le x₁ pu clr
+            (x , pu₀ , _ , ll) = rel-put-pull (Out.rel Os) le x₁ pu clr
             r = proj₂ (upto (Cuts.Bounded.fwd (Rel.bounded* (Out.rel Os)) {N} {l′} clr le) {l′} {e′} (≼-refl {l′})) r′
-        in (skip , j← (Joining.step x) tt) , subst (Put′ N k) (trans (src-at-same {l = l′} le clr) (sym eq)) (src-put← x pu₀ r)
+        in (skip , j← (Joining.step x) tt) , subst (Put′ N k) (trans (src-at-same {l = l′} le clr) (sym eq)) (src-put← x pu₀ r) , (λ l₀ → src-late← x (ll (src-late→ x′ l₀)))
       put-j le (Joining.opin x′) x _ _ = ⊥-elim (no-opin x x′)
       put-j {N′ = N′} le (Joining.oend x′ _) _ pl _ = ⊥-elim (end-skip (RO.func x′ (proj₁ (proj₂ (src-put N′ x′ pl)))))
       put-j {N′ = N′} le (Joining.opass x′ _) _ pl _ = ⊥-elim (end-skip (RO.func x′ (proj₁ (proj₂ (src-put N′ x′ pl)))))
       put-j {N} {N′} {k} le (Joining.lane xo′ rn′ yl′ nc′ w) _ pl cl* =
-        let (xo , y , ly , pu , rn , nc) = lane-put-pull le xo′ (proj₁ (lane→ N′ xo′ yl′)) (proj₂ (lane→ N′ xo′ yl′)) rn′ nc′ (≼-refl {k}) (inj₁ nc′) pl cl*
-        in (_ , lane-row xo rn y ly nc w) , pu
+        let (xo , y , ly , pu , rn , nc , ll) = lane-put-pull le xo′ (proj₁ (lane→ N′ xo′ yl′)) (proj₂ (lane→ N′ xo′ yl′)) rn′ nc′ (≼-refl {k}) (inj₁ nc′) pl cl*
+        in (_ , lane-row xo rn y ly nc w) , pu , ll
       put-j {N′ = N′} le (Joining.lend xo′ _ yl′ _ _ _) _ pl _ = ⊥-elim (end-put xo′ (proj₁ (lane→ N′ xo′ yl′)) (proj₂ (lane→ N′ xo′ yl′)) pl)
       put-j {N′ = N′} le (Joining.lpass xo′ _ yl′ _ _ _) _ pl _ = ⊥-elim (end-put xo′ (proj₁ (lane→ N′ xo′ yl′)) (proj₂ (lane→ N′ xo′ yl′)) pl)
       put-j {N} {N′} {k} le (Joining.left {r = r} xo′ rn′ yl′ nc′ ins) _ pl cl* =
-        let (xo , y , ly , pu , rn , nc) = lane-put-pull le xo′ (proj₁ (lane→ N′ xo′ yl′)) (proj₂ (lane→ N′ xo′ yl′)) rn′ nc′ (⊑-≼ (inside-⊑ r k ins)) (inj₂ ins) pl cl*
-        in (_ , left-row xo rn y ly nc ins) , pu
+        let (xo , y , ly , pu , rn , nc , ll) = lane-put-pull le xo′ (proj₁ (lane→ N′ xo′ yl′)) (proj₂ (lane→ N′ xo′ yl′)) rn′ nc′ (⊑-≼ (inside-⊑ r k ins)) (inj₂ ins) pl cl*
+        in (_ , left-row xo rn y ly nc ins) , pu , ll
       put-j {N} {N′} {l = l} le (Joining.hand {c = c} xo′ rn′ yl′ nc′ h′) _ pl cl* =
         (skip , j← (Joining.hand xo rn (→lane N xo y ly) nc h) tt)
         , subst (putAt N (c ⊕ [ ix 0 ]) l) (sym (hand-unheld N xo y h))
             (inj₂ (subst (λ w → T (M.is-just w)) (sym (hand-above N xo y h)) tt , (skip , tr← (Joining.hand xo rn (→lane N xo y ly) nc h)) , trans eqh (sym eq)))
+        , (λ l₀ → ⊥-elim (hand-late xo′ y′ h′ l₀))
         where
           y′ = proj₁ (lane→ N′ xo′ yl′)
           ly′ = proj₂ (lane→ N′ xo′ yl′)

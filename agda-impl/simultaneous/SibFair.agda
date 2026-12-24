@@ -12,7 +12,7 @@ open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ)
 open import Data.Nat.Properties using (<-cmp)
-open import Data.Product using (_,_; proj₂)
+open import Data.Product using (_,_)
 open import Data.Sum using (inj₁; inj₂)
 open import Function using (Equivalence; mk⇔)
 open import Relation.Binary.Definitions using (tri<; tri≈; tri>)
@@ -27,7 +27,7 @@ open import denotation.Position using (Label; ix; _⊕_)
 import quickcheck.Tabled as Tb
 open import simultaneous.TablePos using (asRow; Linked; linked-l; linked-r; Twin; twin-ext; _⊕ˡ_)
 open import simultaneous.TableDen using (Maps)
-open import simultaneous.TableFair using (Seated; clears; in-lane; free; roots; seat-at; seat-dn; seat-lanes; Fair; fair; fair-dn; lane-back; lane-same)
+open import simultaneous.TableFair using (Seated; clears; free; roots; seat-at; seat-dn; seat-lanes; Fair; fair; fair-dn; lane-back; lane-same)
 open import simultaneous.TakeCut using (inst-⊕)
 
 sib-lt : ∀ p {i j} → ¬ i ≡ j → ∀ p* → (p ⊕ [ ix i ]) ≺ (p ⊕ [ ix j ]) → (p* ⊕ [ ix i ]) ≺ (p* ⊕ [ ix j ])
@@ -68,7 +68,6 @@ sib-fair {c = c} {c*} lk st {i} {j} ne ys ys* =
       let (ys′ , e′) = lane-back {u = c} [ ix j ] (free st) k {h} {x} {zs} l e
           (ws , ew)  = lane-same {u = c} {c*} [ ix j ] (seat-lanes st) k {h} {x} {ys′} {x*} {zs*} l e′ e*
       in fair-dn (ix i ∷ ys) (ix i ∷ ys*) (seat-at st k {h} {x} {ys′} {x*} {ws} l e′ ew))
-    (λ k {h} {x} {zs} l e → proj₂ (proj₂ (proj₂ (proj₂ (in-lane sj k {h} {x} {zs} l e)))))
     (λ e e* → fair-dn (ix i ∷ ys) (ix i ∷ ys*) (roots st (trans (sym (inst-⊕ c [ ix j ])) e) (trans (sym (inst-⊕ c* [ ix j ])) e*)))
   where
     sj = seat-dn [ ix j ] [ ix j ] st

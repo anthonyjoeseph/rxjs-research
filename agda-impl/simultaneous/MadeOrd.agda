@@ -47,8 +47,8 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.TableCorr using (Rel; OkAt; nl-ev)
 open import simultaneous.TableDen using (Maps; Aligned)
 open import simultaneous.TableEnv using (Rest; RestAt; shown-un)
-open import simultaneous.TableFair using (Live; Fresh; mkFresh; leads; Fair; fair; fair-ord; fair-link; fair-read; fair-root; fair-to; fair-ext; fresh-ext; mkClears; mkLanes; clear;
-  Loose; leading; made; Sees; Cue; Seated; seated; clears; in-lane; free; roots; hots; cued; held; seat-dn; seat-at; seat-lanes; lane-back; lane-same; LinkedOn; seat-of; Parts;
+open import simultaneous.TableFair using (Live; Fair; fair; fair-ord; fair-link; fair-read; fair-root; fair-to; fair-ext; fair-rt; ord-meet; mkClears; mkLanes; clear;
+  Sees; Cue; Seated; seated; clears; in-lane; free; roots; hots; cued; held; seat-dn; seat-at; seat-lanes; lane-back; lane-same; LinkedOn; seat-of; Parts;
   there′; back; BdFair; bdFair)
 open import simultaneous.TableKit using (Rows; TR)
 open import simultaneous.TablePos using (Mode; asRow; asPut; asRoot; Order; Twin; Behind; Linked; framed; cascaded; Lvl; Placed; Alike; alike; alike-l; alike-r*; _⊕ˡ_; ⊑-⊕ˡ; inst-ˡ;
@@ -367,9 +367,8 @@ module Made (p p* : Pos) (cs : List Label) where
     -- Whatever the leaf's own see is ordered against.
     view-at : ∀ {q q*} → Sees Ψ ρ N p p* q q* → View q q*
     reads (view-at c) i {h} {x} {ys} {x*} {ys*} l e e* =
-      let F = seat-at s i {h} {x} {ys} {x*} {ys*} l e e* ; (_ , _ , _ , _ , fr) = in-lane s i {h} {x} {ys} l e
-      in fair-to c (c F (leading fr)) F
-    makes (view-at c) e e* = fair-to c (c (roots s e e*) made) (roots s e e*)
+      let F = seat-at s i {h} {x} {ys} {x*} {ys*} l e e* in fair-to c (c F) F
+    makes (view-at c) e e* = fair-to c (c (roots s e e*)) (roots s e e*)
 
     -- Whatever sees the leaf.
     view-of : ∀ {w w*} → Fr w w* asRow p p* → View w w*
@@ -379,12 +378,11 @@ module Made (p p* : Pos) (cs : List Label) where
     -- What lies under the leaf's subscription.
     under-fair : ∀ {q q*} → View q q* → ∀ b zs zs* → Order b (p ⊕ˡ zs) (p* ⊕ˡ zs*) q q* → Fr q q* b (p ⊕ˡ zs) (p* ⊕ˡ zs*)
     under-fair v b zs zs* o = fair o (linked-l* (linked-r* lk zs*) zs)
-      (mkClears λ i l nl _ x x* → tw→ b (clear (clears sd) i l nl (leads (free sd) i l) x x*)) (seat-lanes sd)
+      (mkClears λ i l nl x x* → tw→ b (clear (clears sd) i l nl x x*)) (seat-lanes sd)
       (λ i {h} {x} {ys} {x*} {ys*} l e e* →
         let (ys′ , e′) = lane-back {u = p} zs (free s) i {h} {x} {ys} l e
             (ws , ew)  = lane-same {u = p} {p*} zs* (seat-lanes s) i {h} {x} {ys′} {x*} {ys*} l e′ e*
         in reads v i {h} {x} {ys′} {x*} {ws} l e′ ew)
-      (λ i {h} {x} {ys} l e → proj₂ (proj₂ (proj₂ (proj₂ (in-lane sd i {h} {x} {ys} l e)))))
       (λ e e* → makes v (trans (sym (inst-ˡ p zs)) e) (trans (sym (inst-ˡ p* zs*)) e*))
       where sd = seat-dn zs zs* s
 
@@ -402,22 +400,17 @@ module Made (p p* : Pos) (cs : List Label) where
       late-fair : ∀ {q q* e e* T m} → View q q* → ∀ b l → Ahd (cascade T e l ∙ []) q q* → Mk e e* → tick e < T → tick e* < T → instant m ≡ cascade T e* l
                 → Order b (cascade T e l ∙ []) m q q* → Fr q q* b (cascade T e l ∙ []) m
       late-fair {e = e} {T = T} v b l ah mk a c im o = fair o (rw-link lk (late l mk a c im))
-        (mkClears λ i {h} lv _ _ x x* → ord-down {b} [ sub x ] [ sub x* ] (sep-ord (cue-sep i (inj₁ (lv , refl)) mk im) b))
+        (mkClears λ i {h} lv _ x x* → ord-down {b} [ sub x ] [ sub x* ] (sep-ord (cue-sep i (inj₁ (lv , refl)) mk im) b))
         (mkLanes λ i {h} {x} {ys} lv q → ⊥-elim (hot-off i (proj₁ (proj₂ lv)) mk (lane-inst {h = h} {sub x} {ys} q)))
         (λ i {h} {x} {ys} lv q _ → ⊥-elim (hot-off i (proj₁ (proj₂ lv)) mk (lane-inst {h = h} {sub x} {ys} q)))
-        (λ i {h} {x} {ys} lv q → ⊥-elim (hot-off i (proj₁ (proj₂ lv)) mk (lane-inst {h = h} {sub x} {ys} q)))
         (λ { refl q* → ro (trans (sym im) q*) })
         where
           ro : ∀ {r*} → cascade T _ l ≡ cascade T r* l → Fr _ _ asRoot e r*
           ro refl = mk-fair v ah mk (past-tick e a)
 
-    rw-fresh : ∀ {k m} → Rw k m → Fresh Ψ ρ N k
-    rw-fresh (now {l} _ _ _) = fresh-ext [ l ] (free s)
-    rw-fresh (late l mk _ _ _) = mkFresh λ i (_ , r , _) u → hot-off i r mk (led-inst u)
-
     -- A ROW SEEN, given its order and its creators'.
     rw-fair : ∀ {q q* k m} → View q q* → Rw k m → Ahd k q q* → Twin k m q q* → ∀ zs zs* → Fr q q* asRow (k ⊕ˡ zs) (m ⊕ˡ zs*)
-    rw-fair {q} {q*} {k} {m} v r ah tw zs zs* = fair-ext zs zs* (rw-fresh r) (go r ah tw)
+    rw-fair {q} {q*} {k} {m} v r ah tw zs zs* = fair-ext zs zs* (go r ah tw)
       where
         go : ∀ {k m} → Rw k m → Ahd k q q* → Twin k m q q* → Fr q q* asRow k m
         go (now {l} zs refl _)     ah tw = under-fair v asRow [ l ] zs tw
@@ -427,31 +420,17 @@ module Made (p p* : Pos) (cs : List Label) where
     rw-seat : ∀ {k m} → Rw k m → ∀ zs zs* → Seated Ψ ρ N (k ⊕ˡ zs) (m ⊕ˡ zs*)
     rw-seat (now {l} ws refl _) zs zs* = seat-dn zs zs* (seat-dn [ l ] ws s)
     rw-seat r@(late {m} {e} {e*} {T} l mk a c im) zs zs* = seat-dn zs zs* (seated
-      (mkClears λ i {h} lv _ _ x x* → ord-down {asRow} [ sub x ] [ sub x* ] (sep-ord (cue-sep i (inj₁ (lv , refl)) mk im) asRow))
+      (mkClears λ i {h} lv _ x x* → ord-down {asRow} [ sub x ] [ sub x* ] (sep-ord (cue-sep i (inj₁ (lv , refl)) mk im) asRow))
       (λ i {h} {x} {ys} lv q → ⊥-elim (hot-off i (proj₁ (proj₂ lv)) mk (lane-inst {h = h} {sub x} {ys} q)))
-      (rw-fresh r)
       (λ { refl q* → ro (trans (sym im) q*) })
-      (λ i cu → proj₁ (hots s i cu) , λ q q* → let F = proj₂ (hots s i cu) q q* in fair-to sees (sees F made) F)
+      (λ i cu → proj₁ (hots s i cu) , λ q q* → let F = proj₂ (hots s i cu) q q* in fair-to sees (sees F) F)
       (cued s)
       (λ i {h} {_} {x} {ys} ws rh q → ⊥-elim (hot-off i rh mk (trans (lane-inst {h = h} {sub x} {ys} q) (inst-ˡ (cascade T e l ∙ []) ws)))))
       where
         sees : Sees Ψ ρ N p p* (cascade T e l ∙ []) m
-        sees F _ = rw-twin F r
+        sees F = rw-twin F r
         ro : ∀ {r*} → cascade T e* l ≡ cascade T r* l → Fr (cascade T e l ∙ []) m asRoot e r*
         ro refl = mk-fair (view-at sees) (λ {a′} mk′ w → mk-row mk′ r (λ q → ≺-irrefl {a′} (subst (a′ ≺_) q w))) mk (past-tick e a)
-
-    -- A ROW IN A HOT ROW'S LANE: the subscription is, and the hot row
-    -- shown.
-    rw-lane : ∀ {k m} → Rw k m → ∀ {X} (i : X ∈ Γ) {h e x ys} → Rows (lookup (ρ N) i) h e → k ≡ h ⊕ˡ (sub x ∷ ys) → Live Ψ ρ N i h × ψ (Ψ i N) h ⊑ m
-    rw-lane (now {l} zs refl sh) i {h} {_} {x} {ys} r q =
-      let lv = held s i {h} {_} {x} {ys} [ l ] r q
-          (ys′ , e) = lane-up p [ l ] {h} {x} {ys} ns q
-          (v* , ys* , e* , _) = in-lane s i {h} {x} {ys′} lv e
-      in lv , ⊑-trans (subst (ψ (Ψ i N) h ⊑_) (sym e*) (⊑-⊕ˡ (ψ (Ψ i N) h) (sub v* ∷ ys*))) (⊑-⊕ˡ p* zs)
-      where
-        ns : NoSub [ l ]
-        ns (here q′) = no-sub sh (sym q′)
-    rw-lane (late l mk _ _ _) i {h} {_} {x} {ys} r q = ⊥-elim (hot-off i r mk (lane-inst {h = h} {sub x} {ys} q))
 
     -- A ROW CUTS EVERY HOT IN SCOPE AS ITS IMAGE DOES.
     rw-cut : (∀ {X} (i : X ∈ Γ) → Alike (Ψ i N) (Rows (lookup (ρ N) i)) p p*) → ∀ {k m} → Rw k m
@@ -474,19 +453,16 @@ module Made (p p* : Pos) (cs : List Label) where
         ... | inj₂ (inj₁ q) = subst (_≺ⁱ i) (sym q) h
         ... | inj₂ (inj₂ r) = ⊥-elim (≺-absurd {x} {y} w (instant-≺ y x r))
 
-    -- A BOUNDARY'S PAIR, such a row past every listed one: over none,
-    -- and another part's as each row is.
+    -- A BOUNDARY'S PAIR, such a row past every listed one: a creator to
+    -- all that sees it.
     rw-bd : ∀ {A} {L : EmissionSet A} {φ : Pos → Pos} {Late : Pos → Set} {z z*} → Rw z z* → (∀ {y} → Own L Late y → Rw y (φ y) × Past z y) → BdFair Ψ ρ N p p* L φ Late z z*
     rw-bd {z = z} {z*} rz own = bdFair
-      (λ o zy → let (_ , _ , f , _) = rw-rw rz (proj₁ (own o)) (λ e → Past.off (proj₂ (own o)) (sym e)) in ⊥-elim (f zy))
-      (λ o _ l ls l* ls* → let (ry , pa) = own o in
-        rw-fair (view-at (λ {m} {u} {u*} F _ → ord-down {m} {u} {u*} (l ∷ ls) (l* ∷ ls*) (rw-twin F ry))) rz
+      (λ o l ls l* ls* → let (ry , pa) = own o in fair-rt
+        (rw-fair (view-at (λ {m} {u} {u*} F → ord-down {m} {u} {u*} (l ∷ ls) (l* ∷ ls*) (rw-twin F ry))) rz
           (λ {c} {c*} mk w → ord-down {asRoot} {c} {c*} (l ∷ ls) (l* ∷ ls*) (mk-row mk ry (Past.top pa mk w)))
-          (ord-down {asRow} {z} {z*} (l ∷ ls) (l* ∷ ls*) (rw-rw rz ry (λ e → Past.off pa (sym e)))) [] [])
-      (λ F _ → rw-twin F rz)
-      (λ G → rw-fair (view-of (back G)) rz (λ mk _ → mk-twin (there′ G) mk) (twin-sym (rw-twin (there′ G) rz)) [] [])
-      (λ i l zh → ⊥-elim (leads (rw-fresh rz) i l zh))
-      (rw-link lk rz , clears (rw-seat rz [] []) , seat-lanes (rw-seat rz [] []))
+          (ord-down {asRow} {z} {z*} (l ∷ ls) (l* ∷ ls*) (rw-rw rz ry (λ e → Past.off pa (sym e)))) [] []))
+      (λ F → ord-meet (rw-twin F rz))
+      (λ G → fair-rt (rw-fair (view-of (back G)) rz (λ mk _ → mk-twin (there′ G) mk) (twin-sym (rw-twin (there′ G) rz)) [] []))
 
 ------------------------------------------------------------------------
 -- THE ORDER FACTS OF A LEAF: a record all of whose rows are such, none
@@ -509,8 +485,10 @@ leaf-rest {Γ} Ψ ρ {Sp} {P} {p = p} {p*} cs R rw np top bc al lk = record
   ; apart = λ N x x′ un un′ nl nl′ ne → let (_ , _ , _ , _ , f , _) = rw-rw (rw N x un nl) (rw N x′ un′ nl′) ne in f
   ; put-apart = λ N _ pl → ⊥-elim (np N pl)
   ; put-past = λ N _ _ _ _ pl → ⊥-elim (np N (proj₁ pl))
-  ; twin = λ N F _ x un nl → S.rw-twin N F (rw N x un nl)
+  ; twin = λ N F x un nl → S.rw-twin N F (rw N x un nl)
   ; put-ahead = λ N _ _ _ pl → ⊥-elim (np N pl)
+  ; put-to = λ N _ _ _ pl → ⊥-elim (np N pl)
+  ; put-from = λ N _ _ _ _ pl → ⊥-elim (np N pl)
   ; pin-fair = λ N _ _ pl → ⊥-elim (np N pl)
   ; pin-own = λ N _ _ _ _ pl → ⊥-elim (np N pl)
   ; fair-below = λ N x un nl → below N x un nl
@@ -518,9 +496,7 @@ leaf-rest {Γ} Ψ ρ {Sp} {P} {p = p} {p*} cs R rw np top bc al lk = record
       (λ zs zs* x un nl _ → S.rw-fair N (S.view-of N (back G)) (rw N x un nl) (λ mk _ → S.mk-twin N (there′ G) mk) (twin-sym (S.rw-twin N (there′ G) (rw N x un nl))) zs zs*)
       , λ _ _ _ pl → ⊥-elim (np N pl)
   ; own-seat = λ N x un nl l ls l* ls* → S.rw-seat N (rw N x un nl) (l ∷ ls) (l* ∷ ls*)
-  ; put-roots = λ N _ _ _ _ pl → ⊥-elim (np N pl)
-  ; lanes = λ N x un nl i {h} {_} {v} {ys} → S.rw-lane N (rw N x un nl) i {h} {_} {v} {ys}
-  ; put-lanes = λ N _ pl → ⊥-elim (np N pl) }
+  ; put-roots = λ N _ _ _ _ pl → ⊥-elim (np N pl) }
   where
     open Made p p* cs
 
@@ -533,7 +509,7 @@ leaf-rest {Γ} Ψ ρ {Sp} {P} {p = p} {p*} cs R rw np top bc al lk = record
     below : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e} → TR (P N) y e → Unpinned e → ¬ Rel.Late R N y → ∀ l ls l* ls*
           → Parts Ψ ρ R N (y ⊕ˡ (l ∷ ls)) (Rel.φ R N y ⊕ˡ (l* ∷ ls*)) (λ k → ¬ k ≡ y)
     below N {y} xy uy ny l ls l* ls* =
-      (λ {k} zs zs* x un nl ne → S.rw-fair N (S.view-at N (λ {m} {u} {u*} F _ → ord-down {m} {u} {u*} (l ∷ ls) (l* ∷ ls*) (S.rw-twin N F ry))) (rw N x un nl)
+      (λ {k} zs zs* x un nl ne → S.rw-fair N (S.view-at N (λ {m} {u} {u*} F → ord-down {m} {u} {u*} (l ∷ ls) (l* ∷ ls*) (S.rw-twin N F ry))) (rw N x un nl)
         (λ {c} {c*} mk w → ord-down {asRoot} {c} {c*} (l ∷ ls) (l* ∷ ls*) (mk-row mk ry (top N x xy mk w)))
         (ord-down {asRow} {k} {Rel.φ R N k} (l ∷ ls) (l* ∷ ls*)
           (rw-rw (rw N x un nl) ry ne)) zs zs*)

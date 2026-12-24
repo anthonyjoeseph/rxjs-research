@@ -17,12 +17,12 @@ open import Relation.Nullary using (¬_)
 open import Data.Bool.Properties using (T-≡)
 open import denotation.EmissionSet using (_≺_; _≼_)
 open import denotation.Events using (<ᵖ-part)
-open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-trans; ≺-irrefl; ≼-split)
+open import denotation.Laws.Modulus using (≺-absurd; ≺-ext; ≺-≼-≺; ≺-trans; ≺-irrefl; ≼-or-≻; ≼-split)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc; ⊑-snoc⁺; ⊑-≼; ⊕-injʳ)
 open import denotation.Position using (Label; ix; sub; _⊕_; _∙_; instant; path)
 open import simultaneous.Horizon using (past-child)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.TablePos using (Lvl; Placed; Twin; Ahead; _⊕ˡ_; ⊑-⊕ˡ; ⊕ˡ-⊕; ⊕ˡ-++; twin-ext; lvl-sub; pl-sub; apart-ext; lt-up)
+open import simultaneous.TablePos using (Lvl; Placed; Twin; Ahead; Behind; _⊕ˡ_; ⊑-⊕ˡ; ⊕ˡ-⊕; ⊕ˡ-++; twin-ext; lvl-sub; pl-sub; apart-ext; lt-up)
 open import simultaneous.TakeCut using (inst-⊕)
 
 -- Apart from a position, a row and its descendants order alike against
@@ -129,3 +129,23 @@ ix-lane j j* {a} {x} {x*} zs zs* = twin-ext zs zs* [] []
 -- A twin pair is ahead of each other.
 tw-ah : ∀ {u u* y y*} → Twin u u* y y* → Ahead u u* y y*
 tw-ah (o , _ , _ , b , c , d) = o , c , d , b
+
+-- And behind each other.
+tw-bh : ∀ {u u* y y*} → Twin u u* y y* → Behind u u* y y*
+tw-bh (o , i , _ , b , _ , d) = o , i , b , d
+
+-- What a creator's pair lies behind is ordered against it alike.
+bh-btw : ∀ {u u* y y*} → Behind u u* y y* → (y ≺ u → y* ≺ u*) × (y* ≺ u* → y ≺ u)
+bh-btw {u} {u*} {y} {y*} (o , _ , b , d) = side {u} {u*} {y} {y*} (Equivalence.from o) d , side {u*} {u} {y*} {y} (Equivalence.to o) b
+  where
+    side : ∀ {u u* y y*} → (u* ≺ y* → u ≺ y) → ¬ y* ⊑ u* → y ≺ u → y* ≺ u*
+    side {u} {u*} {y} {y*} b d lt with ≼-or-≻ u* y*
+    ... | inj₂ h = h
+    ... | inj₁ le with ≼-split {u*} {y*} le
+    ...   | inj₁ h    = ⊥-elim (≺-absurd {y} {u} lt (b h))
+    ...   | inj₂ refl = ⊥-elim (d (⊑-refl y*))
+
+-- Two orderings chained.
+chain : ∀ {k z w w′ z*} → (k ≺ z → w ≺ z*) × (w ≺ z* → k ≺ z) → (w ≺ z* → w′ ≺ z*) × (w′ ≺ z* → w ≺ z*)
+      → (k ≺ z → w′ ≺ z*) × (w′ ≺ z* → k ≺ z)
+chain (f , g) (f′ , g′) = (λ lt → f′ (f lt)) , (λ lt → g (g′ lt))

@@ -314,21 +314,27 @@ cut-enter n o uρ D q N x with listC-ok (3 + N) n o (uρ N) q
 -- A CONNECT'S GAPS, over the hot `hD` listing its source's rows.  A
 -- source boundary of its own lies in the source's world, which no body
 -- position leads; a scope's, under no position of the connect's.
-conn-gap-sb : (m : Bool) → ∀ {Γ A B} (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) p (a : Admits D p)
-            {t : ℕ → Tb.Listed A} (hD : HotD D t) (u′ : ∀ N → UncutEnv (t N ∷ ρ N)) (a′ : Admits (den-cons hD) (p ⊕ [ ix 0 ]))
+conn-gap-at : (m : Bool) → ∀ {Γ A} (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) n (s : Obs Timeline Γ A) p (a : Admits D p)
+            {t : ℕ → Tb.Listed A} (hD : HotD D t)
             (σrow : ∀ N {h e} → hev hD N h e → enter (capprox (3 + N) n s (den D N)) (p ⊕ [ ix 1 ]) h e)
             → PlacedAt m ρ uρ D n s (p ⊕ [ ix 1 ])
-            → ∀ {N b′ g y e} → bdM m n s ρ uρ (dbd D) (p ⊕ [ ix 1 ]) N b′ g → Cut n b (λ M → t M ∷ ρ M) (p ⊕ [ ix 0 ]) N y e → ¬ y ⊑ b′
-conn-gap-sb m ρ uρ D n s b p a {t} hD u′ a′ σrow P {N} {b′} {g} {y} bd′ x le =
-  [ (λ own → Cn.Apart.body-leads (hev hD N) p (admits-at D a N) σw (inW yw) (inW (Placing.Own.world own)) le)
-  , (λ env → env-lead D a env (inW (narrow⁼ (λ z → shrink (σw z)) (inW yw))) le) ]′
+            → ∀ {N b′ g w} → bdM m n s ρ uρ (dbd D) (p ⊕ [ ix 1 ]) N b′ g → W⁼ (Hots (den (den-cons hD) N)) (p ⊕ [ ix 0 ]) w → ¬ w ⊑ b′
+conn-gap-at m ρ uρ D n s p a {t} hD σrow P {N} {b′} {g} {w} bd′ yw le =
+  [ (λ own → Cn.Apart.body-leads (hev hD N) p (admits-at D a N) σw yw (inW (Placing.Own.world own)) le)
+  , (λ env → env-lead D a env (inW (narrow⁼ (λ z → shrink (σw z)) yw)) le) ]′
   (P bd′)
   where
     σw : ∀ {h e} → hev hD N h e → W (Hots (den D N)) (p ⊕ [ ix 1 ]) h
     σw z = InvAt.world (inv-capprox (3 + N) n s (den D N) (den-ok D N) (p ⊕ [ ix 1 ]) (ok-step p (admits-at D a N))) (σrow N z)
 
-    yw : W (Hots (den (den-cons hD) N)) (p ⊕ [ ix 0 ]) y
-    yw = InvAt.world (tab-at n b u′ (den-cons hD) a′ N) x
+-- So no body row.
+conn-gap-sb : (m : Bool) → ∀ {Γ A B} (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) p (a : Admits D p)
+            {t : ℕ → Tb.Listed A} (hD : HotD D t) (u′ : ∀ N → UncutEnv (t N ∷ ρ N)) (a′ : Admits (den-cons hD) (p ⊕ [ ix 0 ]))
+            (σrow : ∀ N {h e} → hev hD N h e → enter (capprox (3 + N) n s (den D N)) (p ⊕ [ ix 1 ]) h e)
+            → PlacedAt m ρ uρ D n s (p ⊕ [ ix 1 ])
+            → ∀ {N b′ g y e} → bdM m n s ρ uρ (dbd D) (p ⊕ [ ix 1 ]) N b′ g → Cut n b (λ M → t M ∷ ρ M) (p ⊕ [ ix 0 ]) N y e → ¬ y ⊑ b′
+conn-gap-sb m ρ uρ D n s b p a hD u′ a′ σrow P {N} {b′} {g} bd′ x =
+  conn-gap-at m ρ uρ D n s p a hD σrow P {N} {b′} {g} bd′ (inW (InvAt.world (tab-at n b u′ (den-cons hD) a′ N) x))
 
 -- A body boundary of its own is led by a source position only through a
 -- joined source row, which would lie under another's plain child; the

@@ -92,6 +92,10 @@ q ⊕ˡ (l ∷ ls) = (q ⊕ [ l ]) ⊕ˡ ls
 ⊕ˡ-++ q []       ys = refl
 ⊕ˡ-++ q (x ∷ xs) ys = ⊕ˡ-++ (q ⊕ [ x ]) xs ys
 
+-- A position precedes whatever lies strictly under it.
+≺-ˡ : ∀ x l ls → x ≺ (x ⊕ˡ (l ∷ ls))
+≺-ˡ x l ls = subst (x ≺_) (sym (⊕ˡ-⊕ x (l ∷ ls))) (≺-ext x ls)
+
 -- A walk naming no reader's lane.
 NoSub : List Label → Set
 NoSub zs = ∀ {v} → ¬ sub v ∈ zs

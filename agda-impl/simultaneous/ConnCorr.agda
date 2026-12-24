@@ -46,12 +46,12 @@ open import simultaneous.TableCorr using (Rel; OkAt; Corr; nl-ev)
 open import simultaneous.Horizon using (T-not; not-T)
 open import simultaneous.TableKit using (TR; M; m-ss)
 open import simultaneous.AnnRows using (module Ann)
-open import simultaneous.TablePos using (Ren; Tab; Tab*; Twin; Ahead; shownᵇ; _⊕ˡ_; ⊑-⊕ˡ; ⊑-cmp; apart-ext; ord-ext; ord-back; inst-ˡ; twin-sym; other)
+open import simultaneous.TablePos using (asRow; Ren; Tab; Tab*; Twin; Ahead; shownᵇ; _⊕ˡ_; ⊑-⊕ˡ; ⊑-cmp; apart-ext; ord-ext; ord-back; inst-ˡ; twin-sym; other)
 open import simultaneous.TableRows using (part-≺)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.InsideInst using (inside-inst; sw-inst-in; left-inst)
 open import simultaneous.TableDen using (Aligned; Admits; admits-step; tab-at)
-open import simultaneous.TableFair using (LinkedOn)
+open import simultaneous.TableFair using (LinkedOn; ord-meet)
 open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*; rel-pre)
 open import simultaneous.TableHot using (annZs; endZs; reader*; module ConnEnv)
 open import simultaneous.TableFlat using (module TabRows)
@@ -97,7 +97,7 @@ module ConnCor {Γ A B} (cx : ConnCx Γ A B) where
   open ConnTab Rs Ob al lk
   open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (A0; A0*; ct-sib-fair)
   open ConnPas cx using (RB; RR; zs*; Fair₁; row₁; put₁; from-body; pin-past)
-  open ConnStab cx using (r*; body-lvl; alive-put; nin-put; sib-free; img-⊑; burst→; pσ-row; kept-row; echo-un; echo-re)
+  open ConnStab cx using (r*; body-lvl; alive-put; nin-put; img-⊑; burst→; pσ-row; kept-row; echo-un; echo-re)
 
   ----------------------------------------------------------------------
   -- The connect's own rows, by part, each at its image
@@ -116,11 +116,11 @@ module ConnCor {Γ A B} (cx : ConnCx Γ A B) where
   -- A source row's first child, seen from the body, and where it is put.
   echo-body : ∀ {N j e k e₀} ⦃ _ : OkAt Sp N ⦄ → σc N j e → Unpinned e → ¬ Rel.Late RS N j → βc N k e₀ → Unpinned e₀ → ¬ Rel.Late Rb N k
             → Twin (j ⊕ [ ix 0 ]) (φσ N j ⊕ [ ix 0 ]) k (Rel.φ Rb N k)
-  echo-body {N} x un nl bx un₀ nl₀ = RestAt.twin RB N (row₁ N (from-body N) x un nl tt [] []) (inj₁ (proj₂ (ct-apart-bs bx x))) bx un₀ nl₀
+  echo-body {N} x un nl bx un₀ nl₀ = RestAt.twin RB N (row₁ N (from-body N) x un nl tt [] []) bx un₀ nl₀
 
   put-body : ∀ {N j e l₀ k e₀} ⦃ _ : OkAt Sp N ⦄ → σc N j e → Pσ N j l₀ → βc N k e₀ → Unpinned e₀ → ¬ Rel.Late Rb N k
            → Ahead (j ⊕ [ ix 0 ]) (l₀ ⊕ [ ix 0 ]) k (Rel.φ Rb N k)
-  put-body {N} x ps bx un₀ nl₀ = RestAt.twin RB N (put₁ N (from-body N) ps tt [] []) (inj₁ (proj₂ (ct-apart-bs bx x))) bx un₀ nl₀
+  put-body {N} x ps bx un₀ nl₀ = RestAt.twin RB N (put₁ N (from-body N) ps tt [] []) bx un₀ nl₀
 
   -- Two source rows, one label down.
   src-ne : ∀ {N j j′ e e′} → σc N j e → σc N j′ e′ → j ≺ j′ → ¬ j ⊑ j′
@@ -252,10 +252,10 @@ module ConnCor {Γ A B} (cx : ConnCx Γ A B) where
 
   nin-img : ∀ {N j e} ⦃ _ : OkAt Sp N ⦄ → σc N j e → Unpinned e → ¬ Rel.Late RS N j → T (not (inside (p ⊕ [ ix 1 ]) j)) → ¬ T (inside r* (φσ N j))
   nin-img {N} {j} x un nl nins = nin-ext {Rel.φ RS N j} (annZs (Tab n s ρ (p ⊕ [ ix 1 ]) N) p* j) (past-r* (Rel.after-φ RS x un nl))
-    (λ i → T-not nins (home-by p* p (twin-swap (tw 0 (λ ()))) (twin-swap (tw 2 (λ ()))) i))
+    (λ i → T-not nins (home-by p* p (meet-swap (ord-meet {asRow} (tw 0 (λ ())))) (meet-swap (ord-meet {asRow} (tw 2 (λ ())))) i))
     where
       tw : ∀ i → ¬ i ≡ 1 → Twin (p ⊕ [ ix i ]) (p* ⊕ [ ix i ]) j (Rel.φ RS N j)
-      tw i ne = RestAt.twin RR N (ct-sib-fair N ne) (sib-free N) x un nl
+      tw i ne = RestAt.twin RR N (ct-sib-fair N ne) x un nl
 
   echo-own : ∀ {N j e} ⦃ _ : OkAt Sp N ⦄ → σc N j e → Unpinned e → ¬ Rel.Late RS N j → CB.Al N j → T (not (inside (p ⊕ [ ix 1 ]) j)) → Row N (j ⊕ [ ix 0 ]) skip
   echo-own {N} {j} x un nl al₀ nins with φσ-row x un nl

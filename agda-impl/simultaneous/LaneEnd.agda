@@ -45,7 +45,7 @@ open import simultaneous.SObs using (lone; Part; lanePart; burstPart; module Ela
 open import simultaneous.Listing using (listC; listC-ok; listC-exact; Raw; Uncut; UncutEnv)
 open import simultaneous.TableCorr using (Corr)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.TablePos using (_⊕ˡ_; Tab)
+open import simultaneous.TablePos using (_⊕ˡ_; ≺-ˡ; Tab)
 open import simultaneous.TableDen using (DenOf; den; den-ex; den-ok; Admits; admits-at)
 open import simultaneous.TreeBounded using (admits-trig)
 open import simultaneous.DenRows using (merge-out)
@@ -55,7 +55,7 @@ open import simultaneous.InstEmit using (stop)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; laneˢ; shareˢ; elab; counted; framed; piece; laneStep; undone; marked)
 
 open import simultaneous.TableRows using (part-≺)
-open import simultaneous.LaneEndSched using (burst≢lane; laneX; readerR; ≺-ˡ; raw-in; of-ent; pairs-is; hot-in; tr-in; tr-out; dec-end; acc-last; module Ending)
+open import simultaneous.LaneEndSched using (burst≢lane; laneX; readerR; raw-in; of-ent; pairs-is; hot-in; tr-in; tr-out; dec-end; acc-last; module Ending)
 
 ------------------------------------------------------------------------
 -- One layer's row, read forward

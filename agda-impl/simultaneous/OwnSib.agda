@@ -29,9 +29,9 @@ open import simultaneous.TableCorr using (Rel; OkAt)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.Horizon using (sub-between)
-open import simultaneous.TablePos using (asRow; Twin; inst-ˡ; _⊕ˡ_; other; under-past; linked-l; linked-r*; lane-up; lane-inj; ns-ix; ψ)
+open import simultaneous.TablePos using (asRow; asRoot; Order; Twin; inst-ˡ; _⊕ˡ_; other; under-past; linked-l; linked-r*; lane-up; lane-inj; ns-ix; ψ)
 open import simultaneous.TableDen using (Maps)
-open import simultaneous.TableFair using (Fair; fair; Fresh; Live; clears; in-lane; roots; seat-lanes)
+open import simultaneous.TableFair using (Fair; fair; Live; clears; roots; seat-lanes)
 open import simultaneous.TableEnv using (RestAt; own-lane)
 open import simultaneous.PosDown using (lane-dn)
 open import simultaneous.SibFair using (sib-off)
@@ -48,12 +48,13 @@ past-over : ∀ {q q* y y*} → Twin (q ⊕ [ ix 2 ]) (q* ⊕ [ ix 2 ]) y y* →
 past-over {q} {q*} {y} {y*} (o , _ , _ , _ , nq , _) lo p≼ qy =
   sub-between (⊑-snoc⁺ q*) p≼ (≺→≼ {y*} {q* ⊕ [ ix 2 ]} (other {q* ⊕ [ ix 2 ]} {y*} nq (λ h → ≺-absurd {y} {q ⊕ [ ix 2 ]} (lo qy) (Equivalence.from o h))))
 
-past-twin : ∀ {q q* y y*} → Twin (q ⊕ [ ix 2 ]) (q* ⊕ [ ix 2 ]) y y* → q ≺ y → ¬ q ⊑ y → q* ≺ y* → ¬ q* ⊑ y* → Twin q q* y y*
-past-twin {q} {q*} {y} {y*} (_ , i , _) lt nq lt* nq* =
+-- And as a creator: before the row on both sides.
+past-behind : ∀ {q q* y y*} → Twin (q ⊕ [ ix 2 ]) (q* ⊕ [ ix 2 ]) y y* → q ≺ y → q* ≺ y* → Order asRoot q q* y y*
+past-behind {q} {q*} {y} {y*} (_ , i , _) lt lt* =
   mk⇔ (λ _ → lt*) (λ _ → lt)
   , mk⇔ (λ e → trans (sym (inst-⊕ q* [ ix 2 ])) (Equivalence.to i (trans (inst-⊕ q [ ix 2 ]) e)))
         (λ e → trans (sym (inst-⊕ q [ ix 2 ])) (Equivalence.from i (trans (inst-⊕ q* [ ix 2 ]) e)))
-  , nq , (λ yq → ⊑-≼ yq lt) , nq* , (λ yq → ⊑-≼ yq lt*)
+  , (λ yq → ⊑-≼ yq lt) , (λ yq → ⊑-≼ yq lt*)
 
 -- A LIVE ROW'S CHILD, fair to another subscription under the row it is
 -- twin to: it lies in the row's lanes alone, whose readers are fair to
@@ -63,7 +64,7 @@ own-sib : ∀ {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {f f* Sp} {P
         → ∀ j m* ms* l ls l* ls* → Twin (q ⊕ [ ix j ]) (Rel.φ R N q ⊕ˡ (m* ∷ ms*)) (q ⊕ˡ (l ∷ ls)) (Rel.φ R N q ⊕ˡ (l* ∷ ls*))
         → Fair Ψ ρ N (q ⊕ˡ (l ∷ ls)) (Rel.φ R N q ⊕ˡ (l* ∷ ls*)) asRow (q ⊕ [ ix j ]) (Rel.φ R N q ⊕ˡ (m* ∷ ms*))
 own-sib {Γ} {Ψ = Ψ} {ρ} {R = R} Rs N {q} x un nl j m* ms* l ls l* ls* tw =
-  fair tw (linked-r* (linked-l (RestAt.linked Rs N x un nl) (ix j)) (m* ∷ ms*)) (clears s) (seat-lanes s) rf fr
+  fair tw (linked-r* (linked-l (RestAt.linked Rs N x un nl) (ix j)) (m* ∷ ms*)) (clears s) (seat-lanes s) rf
     (λ e e* → roots (RestAt.own-seat Rs N x un nl l ls l* ls*)
       (trans (inst-ˡ q (l ∷ ls)) (trans (sym (inst-⊕ q [ ix j ])) e)) (trans (inst-ˡ (Rel.φ R N q) (l* ∷ ls*)) (trans (sym (inst-ˡ (Rel.φ R N q) (m* ∷ ms*))) e*)))
   where
@@ -73,11 +74,8 @@ own-sib {Γ} {Ψ = Ψ} {ρ} {R = R} Rs N {q} x un nl j m* ms* l ls l* ls* tw =
        → Fair Ψ ρ N (q ⊕ˡ (l ∷ ls)) (Rel.φ R N q ⊕ˡ (l* ∷ ls*)) asRow v v*
     rf i {h} {v} {ys} {v*} {ys*} lv eq eq* with lane-up q (ix j ∷ []) {h} {v} {ys} ns-ix eq
     ... | ys′ , e′ with own-lane Rs N x un nl i {h} {v} {ys′} lv e′
-    ...   | w* , ws , ew , G , _ =
+    ...   | w* , ws , ew , G =
       subst (Fair Ψ ρ N (q ⊕ˡ (l ∷ ls)) (Rel.φ R N q ⊕ˡ (l* ∷ ls*)) asRow v)
         (lane-inj (ψ (Ψ i N) h) {w*} {v*} {ws L.++ (m* ∷ ms*)} {ys*}
           (trans (sym (lane-dn {Rel.φ R N q} {ψ (Ψ i N) h} {w*} {ws} (m* ∷ ms*) ew)) eq*))
         (G l ls l* ls*)
-
-    fr : ∀ {X} (i : X ∈ Γ) {h v ys} → Live Ψ ρ N i h → q ⊕ [ ix j ] ≡ h ⊕ˡ (sub v ∷ ys) → Fresh Ψ ρ N v
-    fr i {h} {v} {ys} lv eq = proj₂ (proj₂ (proj₂ (proj₂ (in-lane s i {h} {v} {ys} lv eq))))

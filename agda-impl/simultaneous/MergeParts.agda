@@ -42,7 +42,7 @@ open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev)
 open import simultaneous.TableKit using (TR; m-ss; m-ee; ends) renaming (M to Matches)
 open import simultaneous.TablePos using (asRow; asPut; Mode; Ren; Tab; _⊕ˡ_; ⊕ˡ-++; ⊑-⊕ˡ; ⊑ˡ-up; inst-ˡ; Twin; Ahead; twin-sym; twin-ext; ord-ext; ord-back)
 open import simultaneous.TableDen using (Admits; Aligned; tab-func; row-free)
-open import simultaneous.TableFair using (leading; LinkedOn; lv-of; Parts; Fair; Fresh; mkFresh; fresh-ext; Free)
+open import simultaneous.TableFair using (LinkedOn; lv-of; Parts; Fair)
 open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out; RestAt; rel-twin; rel-pre)
 open import simultaneous.LaneEndSched using (laneX; readerR)
 
@@ -176,13 +176,6 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     src-after N {b} x u nl zs =
       ≺-≼-≺ {c₁} {RO.φ N b} {RO.φ N b ⊕ˡ zs} (≺-≼-≺ {c₁} {sp*} {RO.φ N b} c₁-sp* (RO.after-φ x u nl)) (⊑-≼ (⊑-⊕ˡ (RO.φ N b) zs))
 
-    -- A source row leads no hot row, nor does a lane's.
-    src-fresh : ∀ {N b e} → oM N b e → Fresh (maps env) ρ N b
-    src-fresh {N} x = mkFresh λ i (_ , r , _) → row-free n s uρ (lw env) ad N x i r
-
-    lane-fresh : ∀ {N q a k e} (xo : oM N q (out a)) → RT N xo k e → Fresh (maps env) ρ N k
-    lane-fresh {N} xo y = mkFresh λ i (_ , r , _) → row-free n (f (LaneRec.a (RC N xo))) uρ (lw env) (LaneRec.adm (RC N xo)) N (rt-tab N xo y) i r
-
     record SeatOrd : Set₁ where
       field
         src-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → SrcParts N (RS N xo) (laneX (RS* N xo)) (λ k → ¬ k ⊑ RS N xo)
@@ -272,10 +265,6 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     data Base (N : ℕ) (k : Pos) : Set where
       base : ∀ b (e₀ : Ev A) → oM N b e₀ → Unpinned e₀ → ¬ RO.Late N b → ∀ zs zs* → k ≡ b ⊕ˡ zs → φ′ N k ≡ RO.φ N b ⊕ˡ zs*
            → Kind N b e₀ zs zs* → Base N k
-
-    -- An outer row leads no hot row, its source row leading none.
-    base-fresh : ∀ {N k} → Base N k → Fresh (maps env) ρ N k
-    base-fresh {N} (base _ _ x _ _ zs _ at _ _) = subst (Fresh (maps env) ρ N) (sym at) (fresh-ext zs (src-fresh x))
 
     -- A merge row on a source row is unpinned as the source's.
     un-part : ∀ {N k e e₀} → Part N k e → Unpinned e → oM N k e₀ → (∀ {a} → ¬ e₀ ≡ out a) → Unpinned e₀
@@ -422,7 +411,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     outer-lane-twin N {k} {q} {k′ = k′} B xo y ly un nl = ol (outer-fair N xo B)
       where
         ol : SFair N xo asRow k (φ′ N k) ⊎ RootMark N xo k → Twin k (φ′ N k) k′ (φ′ N k′)
-        ol (inj₁ F)  = twin-lane N xo y ly (RestAt.twin (Out.rest (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄ F (inj₂ (leading (base-fresh B))) (rt-tab N xo y) un nl)
+        ol (inj₁ F)  = twin-lane N xo y ly (RestAt.twin (Out.rest (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄ F (rt-tab N xo y) un nl)
         ol (inj₂ (_ , _ , xb , bu , eq)) = subst (λ z → Twin z (φ′ N z) k′ (φ′ N k′)) (sym eq) (SO.mark-twin N xo xb bu y ly un nl)
 
     -- A lane's row and its put, fair as its lane's parts say.
@@ -468,9 +457,9 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         ll : LParts N xo′ (RS N xo) (laneX (RS* N xo)) (LKeep N xo xo′) ⊎ LParts N xo (RS N xo′) (laneX (RS* N xo′)) (LKeep N xo′ xo)
            → Twin k (φ′ N k) k′ (φ′ N k′)
         ll (inj₁ L) = twin-sym (twin-lane N xo y ly (RestAt.twin (Out.rest (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄
-                        (lp-row N xo′ L y′ ly′ ee′ un′ nl′ (kept-row N xo xo′ y′ nh′)) (inj₂ (leading (lane-fresh xo′ y′))) (rt-tab N xo y) (unp₀ ee un) (lane-nl xo y ly nl)))
+                        (lp-row N xo′ L y′ ly′ ee′ un′ nl′ (kept-row N xo xo′ y′ nh′)) (rt-tab N xo y) (unp₀ ee un) (lane-nl xo y ly nl)))
         ll (inj₂ L) = twin-lane N xo′ y′ ly′ (RestAt.twin (Out.rest (LaneRec.lane (RC N xo′))) N ⦃ rc-ok N xo′ ⦄
-                        (lp-row N xo L y ly ee un nl (kept-row N xo′ xo y nh)) (inj₂ (leading (lane-fresh xo y))) (rt-tab N xo′ y′) (unp₀ ee′ un′) (lane-nl xo′ y′ ly′ nl′))
+                        (lp-row N xo L y ly ee un nl (kept-row N xo′ xo y nh)) (rt-tab N xo′ y′) (unp₀ ee′ un′) (lane-nl xo′ y′ ly′ nl′))
 
     twin-x : ∀ N ⦃ _ : OkAt Sp N ⦄ {k k′ e e′} → TR (Pd op N) k e → TR (Pd op N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Late′ N k → ¬ Late′ N k′
            → Apart N k k′ e e′ → Twin k (φ′ N k) k′ (φ′ N k′)
@@ -510,7 +499,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       where
         φL = Rel.φ (Out.rel (LaneRec.lane (RC N xo))) N
         ah : Ahead k l k′ (φL k′)
-        ah = RestAt.twin (Out.rest (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄ F (inj₁ nu) (rt-tab N xo y) un nl
+        ah = RestAt.twin (Out.rest (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄ F (rt-tab N xo y) un nl
 
     -- A source put before a later lane row.
     src-lane-put : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k l k′ e′} (xo : oM N q (out a)) → RT N xo k′ e′ → RS N xo ≺ k′ → Unpinned e′ → ¬ RL (RC N xo) k′

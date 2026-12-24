@@ -72,7 +72,7 @@ module ConnRec {Γ A B} (cx : ConnCx Γ A B) where
   ct-bcorr N = Sub.restrict
     (λ { (e , x , un , nl) → inj₁ (e , ct-conn→ x , un , nl) })
     (λ { ((e , x) , pl) → inj₁ ((e , ct-conn→ x) , pl) })
-    (CP.IC.forget N (CX.PairX.conn-corrX N (SrcX N) (ct-src-bcorr N) (CP.SrcCut N) (ct-body-bcorr N) (λ _ _ → ⊤) (λ x → x) (λ _ → tt) (λ _ _ _ _ → tt) tt (ct-owes N)
+    (CP.IC.forget N (CX.PairX.conn-corrX N (SrcX N) (SE.SrcTo N) (SE.SrcFrom N) (ct-src-bcorr N) (CP.SrcCut N) (ct-body-bcorr N) (λ _ _ → ⊤) (λ x → x) (λ _ → tt) (λ _ _ _ _ → tt) tt (ct-owes N)
       (λ {b} {g} {y} {e} → ct-gap-src {N} {b} {g} {y} {e})
       (λ {b} {g} {y} {e} → ct-gap-src* {N} {b} {g} {y} {e})
       (λ {b} {q} {y} {e} → ct-held-src {N} {b} {q} {y} {e})

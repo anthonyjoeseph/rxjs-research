@@ -44,7 +44,7 @@ open import simultaneous.TableKit using (TR)
 open import denotation.Up using (up; up-⊕)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.TablePos using (⊕ˡ-⊕; _⊕ˡ_; inst-ˡ)
+open import simultaneous.TablePos using (⊕ˡ-⊕; ≺-ˡ; _⊕ˡ_; inst-ˡ)
 open import simultaneous.TableDen using (DenOf; den; den-ex; den-ok; den-cons; Admits; admits-ix; admits-at; admits-step)
 open import simultaneous.TreeBounded using (listHot; admits-body)
 open import simultaneous.TableRows using (part-≺)
@@ -70,9 +70,6 @@ readerR st = laneL st ⊕ˡ (ix 0 ∷ ix 0 ∷ ix 1 ∷ ix 1 ∷ [])
 -- Where `counted` sends what its scan reads at `r`.
 emitAt : Pos → Pos
 emitAt r = r ⊕ˡ (ix 1 ∷ ix 1 ∷ ix 1 ∷ ix 0 ∷ [])
-
-≺-ˡ : ∀ x l ls → x ≺ (x ⊕ˡ (l ∷ ls))
-≺-ˡ x l ls = subst (x ≺_) (sym (⊕ˡ-⊕ x (l ∷ ls))) (≺-ext x ls)
 
 ------------------------------------------------------------------------
 -- Rows read off listings

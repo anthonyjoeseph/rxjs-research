@@ -35,7 +35,7 @@ open import simultaneous.InsideInst using (inside-inst)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TablePos using (asRow; Ren; inst-ˡ)
 open import simultaneous.TableDen using (tab-at; Admits; Aligned)
-open import simultaneous.TableFair using (leading; LinkedOn; lv-of)
+open import simultaneous.TableFair using (LinkedOn; lv-of)
 open import simultaneous.TableEnv using (EnvR; lw; lw*; maps)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
