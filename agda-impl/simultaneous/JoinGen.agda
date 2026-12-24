@@ -258,7 +258,7 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                  → RowFair N xo′ z z* → QUnder N xo′ z z* → RT N xo k e → RS N xo ≺ k → Unpinned e → ¬ Late′ N k → ¬ φ′ N k ⊑ z*
       queued-off N {z = z} {z*} {k} xo′ xo U rf qu y ly un nl = dec (⊑? z (RS N xo))
         (λ u h → ⊑-≼ h (proj₁ (proj₁ (qu xo U) u) y ly un nl))
-        (λ nu → ord-off {true} (fair-ord (lp-lrow N xo (queued-fair N xo′ xo U (λ {y₀} {e₀} {l₀} {ls₀} {l*₀} {ls*₀} → rf {y₀} {e₀} {l₀} {ls₀} {l*₀} {ls*₀}) nu (proj₂ (qu xo U) nu)) y ly un (lane-nl xo y ly nl) tt)))
+        (λ nu → ord-off (fair-ord (lp-lrow N xo (queued-fair N xo′ xo U (λ {y₀} {e₀} {l₀} {ls₀} {l*₀} {ls*₀} → rf {y₀} {e₀} {l₀} {ls₀} {l*₀} {ls*₀}) nu (proj₂ (qu xo U) nu)) y ly un (lane-nl xo y ly nl) tt)))
 
       ----------------------------------------------------------------------
       -- THE OUTER: the source's pairs, at the tree's boundaries on both

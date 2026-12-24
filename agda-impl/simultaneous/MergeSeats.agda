@@ -34,9 +34,9 @@ open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev)
 open import simultaneous.TableKit using (TR; m-ss; m-ee; ends) renaming (M to Matches)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.TablePos using (Ren; _⊕ˡ_; ⊑-⊕ˡ; inst-ˡ; Twin; Ahead; twin-sym; twin-ext; under-past; ⊑-cmp)
+open import simultaneous.TablePos using (asRow; Mode; Ren; _⊕ˡ_; ⊑-⊕ˡ; inst-ˡ; Twin; Ahead; twin-sym; twin-ext; under-past; ⊑-cmp)
 open import simultaneous.TableDen using (Admits; Aligned; admits-row; den; dlist; row-free; tab-at; under-w)
-open import simultaneous.TableFair using (LinkedOn; lv-of; Parts; Fair; good; Good; fresh-ext)
+open import simultaneous.TableFair using (leading; LinkedOn; lv-of; Parts; Fair; good; Good; fresh-ext)
 open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out; RestAt; rel-twin; rel-pre)
 open import simultaneous.LaneEndSched using (laneXt; laneX)
 
@@ -69,7 +69,7 @@ module MergeSeats {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     LS : Pos → List Label
     LS st = ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ laneXt st
 
-    LFair : ℕ → Pos → Bool → Pos → Pos → Set₁
+    LFair : ℕ → Pos → Mode → Pos → Pos → Set₁
     LFair N q = Fair (maps env) ρ N (q ⊕ [ ix 1 ]) (laneX (st* N q))
 
     -- A value's lane subscribes under its row's image.
@@ -88,16 +88,16 @@ module MergeSeats {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     lane-good N xo xo′ ne = good (seen xo′ xo (λ e → ne (sym e))) (seen xo xo′ ne) (fresh-ext (ix 1 ∷ []) (src-fresh xo))
       where
         seen : ∀ {q a q′ a′} → oM N q (out a) → oM N q′ (out a′) → ¬ q′ ≡ q
-             → Fair (maps env) ρ N (q ⊕ [ ix 1 ]) (laneX (st* N q)) true (q′ ⊕ [ ix 1 ]) (laneX (st* N q′))
+             → Fair (maps env) ρ N (q ⊕ [ ix 1 ]) (laneX (st* N q)) asRow (q′ ⊕ [ ix 1 ]) (laneX (st* N q′))
         seen {q} {q′ = q′} x x′ n =
-          subst (Fair (maps env) ρ N (q ⊕ [ ix 1 ]) (laneX (st* N q)) true (q′ ⊕ [ ix 1 ])) (lx-eq N x′)
+          subst (Fair (maps env) ρ N (q ⊕ [ ix 1 ]) (laneX (st* N q)) asRow (q′ ⊕ [ ix 1 ])) (lx-eq N x′)
             (proj₁ (below N x) (ix 1 ∷ []) (sub c₁ ∷ LS (st* N q′)) x′ tt (nl-ev (RO.corr N) x′ (λ ())) n)
 
     -- Another lane's row fair to a value's lane.
     lane-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ k′ e′} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → ¬ q′ ≡ q
-              → LM a′ (q′ ⊕ [ ix 1 ]) N k′ e′ → (q′ ⊕ [ ix 1 ]) ≺ k′ → Unpinned e′ → ¬ RL (RC N xo′) k′ → LFair N q true k′ (φ′ N k′)
+              → LM a′ (q′ ⊕ [ ix 1 ]) N k′ e′ → (q′ ⊕ [ ix 1 ]) ≺ k′ → Unpinned e′ → ¬ RL (RC N xo′) k′ → LFair N q asRow k′ (φ′ N k′)
     lane-fair N {q} {k′ = k′} xo xo′ ne y′ ly′ un′ nl′ =
-      subst (LFair N q true k′) (trans (sym (lφ-ˡ (RC N xo′) k′)) (sym (lane-φ xo′ y′ ly′)))
+      subst (LFair N q asRow k′) (trans (sym (lφ-ˡ (RC N xo′) k′)) (sym (lane-φ xo′ y′ ly′)))
         (proj₁ (RestAt.fair-apart (Out.rest (LaneRec.lane (RC N xo′))) N ⦃ rc-ok N xo′ ⦄ (lane-good N xo xo′ ne))
           [] (lZs (RC N xo′) k′) y′ un′ nl′ tt)
 
@@ -159,14 +159,14 @@ module MergeSeats {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
     -- A lane pin's connect bounds the other lanes' values imaged before
     -- its elaborated pin: each is fair to the pin's lane.
-    pin-past-x : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a r p′ q₀ a₀ k₀ b} (xo : oM N q (out a)) → (∀ {u u*} → LFair N q true u u* → u* ≺ p′ → u ≺ r)
+    pin-past-x : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a r p′ q₀ a₀ k₀ b} (xo : oM N q (out a)) → (∀ {u u*} → LFair N q asRow u u* → u* ≺ p′ → u ≺ r)
                → oM N q₀ (out a₀) → ¬ q₀ ≡ q → LM a₀ (q₀ ⊕ [ ix 1 ]) N k₀ (out b) → (q₀ ⊕ [ ix 1 ]) ≺ k₀ → φ′ N k₀ ≺ p′ → k₀ ≺ r
     pin-past-x N xo fc xo₀ ne y₀ ly₀ lt =
       fc (lane-fair N xo xo₀ ne y₀ ly₀ tt (nl-ev (Rel.corr (Out.rel (LaneRec.lane (RC N xo₀))) N ⦃ rc-ok N xo₀ ⦄) y₀ (λ ()))) lt
 
 
     mg-pin-past : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k r l p′ q₀ a₀ k₀ b} (xo : oM N q (out a)) → RT N xo k (pin r) → RS N xo ≺ k → lPut (RC N xo) k l
-                → RT* N xo l (pin p′) → (∀ {u u*} → LFair N q true u u* → u* ≺ p′ → u ≺ r)
+                → RT* N xo l (pin p′) → (∀ {u u*} → LFair N q asRow u u* → u* ≺ p′ → u ≺ r)
                 → (xo₀ : oM N q₀ (out a₀)) → ¬ q₀ ≡ q → RT N xo₀ k₀ (out b) → RS N xo₀ ≺ k₀ → φ′ N k₀ ≺ p′ → k₀ ≺ r
     mg-pin-past N xo _ _ _ _ fc xo₀ ne y₀ ly₀ lt = pin-past-x N xo fc xo₀ ne y₀ ly₀ lt
 
@@ -292,7 +292,7 @@ module MergeSeats {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
     -- Another value is fair to a lane (`below`).
     val-fair-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} (xo : oM N q (out a)) → oM N q′ (out a′) → ¬ q′ ≡ q
-                  → Fair (maps env) ρ N (q ⊕ [ ix 1 ]) (laneX (st* N q)) true q′ (val* N q′)
+                  → Fair (maps env) ρ N (q ⊕ [ ix 1 ]) (laneX (st* N q)) asRow q′ (val* N q′)
     val-fair-lane N xo x′ ne = proj₁ (below N xo) [] (sub c₁ ∷ ix 1 ∷ ix 0 ∷ []) x′ tt (nl-ev (RO.corr N) x′ (λ ())) ne
 
     -- A lane's shown row, another value, and their images.
@@ -301,7 +301,7 @@ module MergeSeats {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     row-twin N {q} {k = k} {q₂ = q₂} xo y un nl xo₂ ne =
       twin-sym (subst (Twin q₂ (val* N q₂) k) (sym (lφ-ˡ (RC N xo) k)) (twin-ext [] [] [] (lZs (RC N xo) k)
         (RestAt.twin (Out.rest (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄
-           (proj₁ (below N xo) [] (sub c₁ ∷ ix 1 ∷ ix 0 ∷ []) xo₂ tt (nl-ev (RO.corr N) xo₂ (λ ())) ne) (inj₂ (tt , src-fresh xo₂)) y un nl)))
+           (proj₁ (below N xo) [] (sub c₁ ∷ ix 1 ∷ ix 0 ∷ []) xo₂ tt (nl-ev (RO.corr N) xo₂ (λ ())) ne) (inj₂ (leading (src-fresh xo₂))) y un nl)))
 
     row< : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e q₂ a₂} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e → Unpinned e → ¬ RL (RC N xo) k
          → oM N q₂ (out a₂) → ¬ q₂ ≡ q → (k ≺ q₂ ⇔ lφ (RC N xo) k ≺ val* N q₂)
@@ -334,7 +334,7 @@ module MergeSeats {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         other-l : ¬ q ≡ q₁ → (q ≺ c ⇔ val* N q ≺ φ′ N c)
         other-l ne = proj₁ (twin-lane N xo₁ y ly (RestAt.twin (Out.rest (LaneRec.lane (RC N xo₁))) N ⦃ rc-ok N xo₁ ⦄
                      (proj₁ (below N xo₁) [] (sub c₁ ∷ ix 1 ∷ ix 0 ∷ []) xo tt (nl-ev (RO.corr N) xo (λ ())) ne)
-                     (inj₂ (tt , src-fresh xo)) y tt (nl-ev (lane-corr (RC N xo₁) ⦃ rc-ok N xo₁ ⦄) y (λ ()))))
+                     (inj₂ (leading (src-fresh xo))) y tt (nl-ev (lane-corr (RC N xo₁) ⦃ rc-ok N xo₁ ⦄) y (λ ()))))
 
     -- A JOIN ON THE MERGE'S SEATING ENDS AS ITS IMAGE DOES, whatever its
     -- joiner, where a value's lane is cut off exactly where its image's

@@ -42,7 +42,7 @@ open import simultaneous.TableDen using (Admits; Aligned; admits-row; dbd; den; 
 open import simultaneous.TableEnv using (EnvCut; EnvR; Out; RestAt; lw; lw*; maps)
 open import simultaneous.TableFair using (BdFair; Fair; LinkedOn; fair-ord; fresh-ext; Fresh)
 open import simultaneous.TableKit using (Rows)
-open import simultaneous.TablePos using (Ren; Twin; _⊕ˡ_; ⊑-⊕ˡ; ⊑-cmp; ⊕-ˡ; late; lt-up; twin-ext; ψ; π)
+open import simultaneous.TablePos using (asRow; Ren; Twin; _⊕ˡ_; ⊑-⊕ˡ; ⊑-cmp; ⊕-ˡ; late; lt-up; twin-ext; ψ; π)
 open import simultaneous.CutAlike using (env-cut-put)
 open import simultaneous.TreeBounded using (env-lead; tree-bounded; tree-placed)
 open import simultaneous.MergeCorr using (dec; module MergeCorr)
@@ -75,9 +75,9 @@ module LaneOver {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       (⊑-trans (⊑-snoc⁺ (val* N q)) (⊑-⊕ˡ (val* N q ⊕ [ ix 1 ]) (ix 0 ∷ ix 1 ∷ laneXt (val* N q ⊕ [ ix 1 ]))))
 
     -- A value's other children, fair to its lane.
-    lane-sib : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → ∀ j → ¬ j ≡ 1 → LFair N q true (q ⊕ [ ix j ]) (val* N q ⊕ [ ix j ])
+    lane-sib : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → ∀ j → ¬ j ≡ 1 → LFair N q asRow (q ⊕ [ ix j ]) (val* N q ⊕ [ ix j ])
     lane-sib N {q} xo j nj =
-      subst (λ w → Fair (maps env) ρ N (q ⊕ [ ix 1 ]) w true (q ⊕ [ ix j ]) (val* N q ⊕ [ ix j ])) (lx-eq N xo)
+      subst (λ w → Fair (maps env) ρ N (q ⊕ [ ix 1 ]) w asRow (q ⊕ [ ix j ]) (val* N q ⊕ [ ix j ])) (lx-eq N xo)
         (own-sib (Out.rest Os) N xo tt (nl-ev (RO.corr N) xo (λ ())) j (sub c₁) (ix 1 ∷ ix 0 ∷ ix j ∷ []) (ix 1) [] (sub c₁) (LS (st* N q)) tw)
       where
         v = val* N q
@@ -101,9 +101,9 @@ module LaneOver {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     bd-val N {q = q} bf xo zq = ⊑-trans (BdFair.over bf (_ , xo , tt , nl-ev (RO.corr N) xo (λ ())) zq) (⊑-⊕ˡ (RO.φ N q) (sub c₁ ∷ ix 1 ∷ ix 0 ∷ []))
 
     -- Over none: fair to its lane.
-    bd-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z* q a} → OBd N z z* → oM N q (out a) → ¬ z ⊑ q → LFair N q true z z*
+    bd-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z* q a} → OBd N z z* → oM N q (out a) → ¬ z ⊑ q → LFair N q asRow z z*
     bd-lane N {z} {z*} {q} bf xo nz =
-      subst (λ w → Fair (maps env) ρ N (q ⊕ [ ix 1 ]) w true z z*) (lx-eq N xo)
+      subst (λ w → Fair (maps env) ρ N (q ⊕ [ ix 1 ]) w asRow z z*) (lx-eq N xo)
         (BdFair.below bf (_ , xo , tt , nl-ev (RO.corr N) xo (λ ())) nz (ix 1) [] (sub c₁) (LS (st* N q)))
 
     -- WHERE A LANE'S ROW LIES UNDER A BOUNDARY OF THE SOURCE'S: under the

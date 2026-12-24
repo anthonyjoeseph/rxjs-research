@@ -52,7 +52,7 @@ open import denotation.Up using (up; up-⊕)
 open import simultaneous.TablePos using (Ren; late; ψ; π; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; shownᵇ; Alike; alike;
   cut; cut-put; _⊕ˡ_; Twin; ⊑-⊕ˡ; ⊑ˡ-up)
 open import simultaneous.TableDen using (Maps; Aligned; aligned-⊕; alignedAt-⊕; AlignedAt; Admits; dbd; admits-step; admits-wk; tab-func; tab-flat; hbd; tab-at)
-open import simultaneous.TableFair using (LinkedOn; BdFair; Good; Live; Seated; fair-wk; free; free-wk; Parts; seat-dn; seat-wk;
+open import simultaneous.TableFair using (LinkedOn; BdFair; Good; Live; Seated; fair-wk; free; leading; free-wk; Parts; seat-dn; seat-wk;
   seat-of)
 open import simultaneous.TableEnv using (RestAt; Out; out-at; same-out; out-same; bd-read; SameBd; HotR; EnvR; envR; maps; lw; lw*; hot; hot-coh; EnvCut; FairAll; HangTo; HangFrom)
 open import simultaneous.TableFlat using (any-≟; module TabRows)
@@ -694,7 +694,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     ct-src-home {N} {b} {b*} (mkSrcX _ bf) = home-by p p* (sib 0 (λ ())) (sib 2 (λ ())) , home-by p* p (twin-swap (sib 0 (λ ()))) (twin-swap (sib 2 (λ ())))
       where
         sib : ∀ i → ¬ i ≡ 1 → Twin (p ⊕ [ ix i ]) (p* ⊕ [ ix i ]) b b*
-        sib i ne = BdFair.ords bf (ConnFair.ct-sib-fair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk N ne) (inj₂ (tt , free (seat-dn [ ix i ] [ ix i ] (seat-of lk N))))
+        sib i ne = BdFair.ords bf (ConnFair.ct-sib-fair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk N ne) (inj₂ (leading (free (seat-dn [ ix i ] [ ix i ] (seat-of lk N)))))
 
     -- AN ELABORATED SOURCE BOUNDARY IS ANNOTATED: in the burst, held by
     -- the annotation; past it, kept with its tag.

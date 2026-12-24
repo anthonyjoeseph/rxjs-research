@@ -33,9 +33,9 @@ open import simultaneous.Attribution using (One; Shown; Live)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.InsideInst using (inside-inst)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.TablePos using (Ren; inst-ˡ)
+open import simultaneous.TablePos using (asRow; Ren; inst-ˡ)
 open import simultaneous.TableDen using (tab-at; Admits; Aligned)
-open import simultaneous.TableFair using (LinkedOn; lv-of)
+open import simultaneous.TableFair using (leading; LinkedOn; lv-of)
 open import simultaneous.TableEnv using (EnvR; lw; lw*; maps)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
@@ -167,7 +167,7 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       bound-at N xo bd refl xo₀ y₀ lt = bound-same N xo xo₀ (o-func xo₀ xo) bd y₀ lt
 
       bound-j : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k r l p′ k₀ b} (xo : oM N q (out a)) → RT N xo k (pin r) → RS N xo ≺ k → lPut (RC N xo) k l
-              → RT* N xo l (pin p′) → (∀ {u u*} → SFair N xo true u u* → u* ≺ p′ → u ≺ r)
+              → RT* N xo l (pin p′) → (∀ {u u*} → SFair N xo asRow u u* → u* ≺ p′ → u ≺ r)
               → (∀ {k₀ b} → TR (LaneRec.tab (RC N xo)) k₀ (out b) → lφ (RC N xo) k₀ ≺ p′ → k₀ ≺ r)
               → MJ.Jc N k₀ (out b) → φ′ N k₀ ≺ p′ → k₀ ≺ r
       bound-j N {q} xo y ly pu y* fc bd (Joining.lane {q = q₀} xo₀ _ yl₀ _ _) lt =
@@ -175,7 +175,7 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       bound-j N xo y ly pu y* fc bd (Joining.run () _) lt
 
       pin-bound : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k r l p′} (xo : oM N q (out a)) → RT N xo k (pin r) → RS N xo ≺ k → lPut (RC N xo) k l
-                → RT* N xo l (pin p′) → (∀ {u u*} → SFair N xo true u u* → u* ≺ p′ → u ≺ r)
+                → RT* N xo l (pin p′) → (∀ {u u*} → SFair N xo asRow u u* → u* ≺ p′ → u ≺ r)
                 → (∀ {k₀ b} → TR (LaneRec.tab (RC N xo)) k₀ (out b) → lφ (RC N xo) k₀ ≺ p′ → k₀ ≺ r)
                 → ∀ {k₀ b} → TR (Pd op N) k₀ (out b) → φ′ N k₀ ≺ p′ → k₀ ≺ r
       pin-bound N xo y ly pu y* fc bd x₀ lt = bound-j N xo y ly pu y* fc bd (j→ x₀) lt
@@ -194,7 +194,7 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       pin-at : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k r} (xo : oM N q (out a)) → Runs N q → (y : RT N xo k (pin r)) → RS N xo ≺ k → Kept N q k r
              → (pa : Corr.PinAt (lane-corr (RC N xo) ⦃ rc-ok N xo ⦄) k r)
-             → (∀ {u u*} → SFair N xo true u u* → u* ≺ proj₁ (proj₂ (proj₁ pa)) → u ≺ r)
+             → (∀ {u u*} → SFair N xo asRow u u* → u* ≺ proj₁ (proj₂ (proj₁ pa)) → u ≺ r)
              → MPinAt N k r
       pin-at N xo ro y ly kp ((l , p′ , y* , pu , bd) , h) fc =
         (l , p′ , pin-row* N xo ro y ly kp pu y*′ fc , lane-put← xo y ly pu , pin-bound N xo y ly pu y*′ fc bd) , homed-kept N xo ro y ly kp h

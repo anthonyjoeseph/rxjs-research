@@ -11,7 +11,7 @@ module simultaneous.ConnOrder where
 open import Data.List using ([]; _∷_; [_]; _++_)
 open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Bool using (true; T)
+open import Data.Bool using (T)
 open import Data.Bool.Properties using (T-≡)
 open import Data.Empty using (⊥-elim)
 open import Data.Nat using (ℕ; _+_; _<_; s≤s; z≤n)
@@ -41,9 +41,9 @@ open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.Horizon using (module Cuts; sub-between)
 open import simultaneous.HorizonCorr using (module Inter; module SubX; Own; OwnPut)
 open import simultaneous.HorizonConn using (Mark)
-open import simultaneous.TablePos using (twin-ext; Ren; π; Lvl; Placed; shownᵇ; Alike; alike; cut; cut-put; Twin; _⊕ˡ_; ⊕ˡ-++; ⊑-⊕ˡ; ord-down; other; under-past)
+open import simultaneous.TablePos using (asRow; twin-ext; Ren; π; Lvl; Placed; shownᵇ; Alike; alike; cut; cut-put; Twin; _⊕ˡ_; ⊕ˡ-++; ⊑-⊕ˡ; ord-down; other; under-past)
 open import simultaneous.TableDen using (Aligned; AlignedAt; Admits; admits-step; tab-at; den)
-open import simultaneous.TableFair using (LinkedOn; BdFair; bdFair; Fair; Good; back; Parts; Seated; free; leads; fair-wk; fair-ord; seat-of; seat-view; seat-lanes; clears; self-wk)
+open import simultaneous.TableFair using (LinkedOn; BdFair; bdFair; Fair; Good; back; Parts; Seated; free; leads; leading; fair-wk; fair-ord; seat-of; seat-view; seat-lanes; clears; self-wk)
 open import simultaneous.TableEnv using (Rest; RestAt; Out; EnvR; maps; lw; lw*; EnvCut; PutPast; relMap)
 open import simultaneous.TableHot using (reader*; module ConnEnv)
 open import simultaneous.PosDown using (before-lane; lvl-sub*; lvl-dn*; pl-sub*; down)
@@ -188,7 +188,7 @@ module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
   ZC N z z* = EnvCut (maps env) ρ N z z* × Bd₀ N z z*
 
   Below : ℕ → Pos → Pos → Set₁
-  Below N z z* = ∀ {y m} → OwnC N y m → ¬ z ⊑ y → ∀ l ls l* ls* → Fair₀ N (y ⊕ˡ (l ∷ ls)) (m ⊕ˡ (l* ∷ ls*)) true z z*
+  Below N z z* = ∀ {y m} → OwnC N y m → ¬ z ⊑ y → ∀ l ls l* ls* → Fair₀ N (y ⊕ˡ (l ∷ ls)) (m ⊕ˡ (l* ∷ ls*)) asRow z z*
 
   -- A SOURCE BOUNDARY'S.
   src-over : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → Mark (Rel.Bd RS N) z → SrcX N z z* → ∀ {y m} → OwnC N y m → z ⊑ y → z* ⊑ m
@@ -200,7 +200,7 @@ module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
   src-below : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → SrcX N z z* → Below N z z*
   src-below N sX (bodyC x un nl) nz l ls l* ls* = fair-wk (seen-under N x un nl (src-seen N sX) nz l ls l* ls*)
   src-below N {z} {z*} (mkSrcX _ bf) (echoC {j} x un nl) nz l ls l* ls* =
-    subst (λ w* → Fair₀ N (j ⊕ˡ (ix 0 ∷ l ∷ ls)) w* true z z*) (img-walk N j (ix 0 ∷ l* ∷ ls*))
+    subst (λ w* → Fair₀ N (j ⊕ˡ (ix 0 ∷ l ∷ ls)) w* asRow z z*) (img-walk N j (ix 0 ∷ l* ∷ ls*))
       (BdFair.below bf (_ , x , un , nl) (λ zj → nz (⊑-trans zj (⊑-snoc⁺ j))) (ix 0) (l ∷ ls) (sub (reader* p*)) (ez N j ++ ix 0 ∷ l* ∷ ls*))
 
   src-bd : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → Mark (Rel.Bd RS N) z → SrcX N z z* → Bd₀ N z z*
@@ -219,7 +219,7 @@ module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
   body-bd-over : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → BodyX N z z* → ∀ {y m} → OwnC N y m → z ⊑ y → z* ⊑ m
   body-bd-over N (mkBodyX _ bf _ _) (bodyC x un nl) zy = BdFair.over bf (_ , x , un , nl) zy
   body-bd-over N (mkBodyX _ bf _ _) (echoC x un nl) zy =
-    ⊥-elim (proj₁ (proj₂ (proj₂ (proj₂ (BdFair.ords bf (row₁ N (from-body N) x un nl tt [] []) (inj₂ (tt , echo-fresh N x [])))))) zy)
+    ⊥-elim (proj₁ (proj₂ (proj₂ (proj₂ (BdFair.ords bf (row₁ N (from-body N) x un nl tt [] []) (inj₂ (leading (echo-fresh N x []))))))) zy)
 
   body-bd-below : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → BodyX N z z* → Below N z z*
   body-bd-below N (mkBodyX _ bf _ _) (bodyC x un nl) nz l ls l* ls* = fair-wk (BdFair.below bf (_ , x , un , nl) nz l ls l* ls*)
@@ -296,7 +296,7 @@ module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
   p-below : ∀ N ⦃ _ : OkAt Sp N ⦄ → Below N p p*
   p-below N {y} {m} o np l ls l* ls* =
     seat-view (seat-of lk N) (proj₁ (lk N)) (twin-ext {p} {p*} {y} {m} [] [] (l ∷ ls) (l* ∷ ls*) (p-twin N o np))
-      (λ {x} {x*} F fr → ord-down {true} {x} {x*} {y} {m} (l ∷ ls) (l* ∷ ls*) (c-twin N F (inj₂ (tt , fr)) o))
+      (λ {c} {x} {x*} F fr → ord-down {c} {x} {x*} {y} {m} (l ∷ ls) (l* ∷ ls*) (c-twin N F (inj₂ fr) o))
 
   pZ : ∀ N ⦃ _ : OkAt Sp N ⦄ → ZC N p p*
   pZ N = env-cut (maps env) ρ N (λ i → al i N) , bdFair

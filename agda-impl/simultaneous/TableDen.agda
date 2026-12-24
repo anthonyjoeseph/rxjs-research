@@ -334,12 +334,3 @@ alignedAt-⊕ al l l* nl i = alike-r (alike-l (al i) l (λ _ _ e → nl e)) l*
 
 alignedAt-r* : ∀ {Γ} {Ψ : Maps Γ} {ρ N q q*} → AlignedAt Ψ ρ N q q* → ∀ ys → AlignedAt Ψ ρ N q (q* ⊕ˡ ys)
 alignedAt-r* al ys i = alike-r* (al i) ys
-
--- A pair stepping alike: a row linked to its image, a placement at or
--- before the image linked to its row.  Position order is tick first:
--- untied, a pair at ticks 10 and 20 past a cold's subscription would be
--- fair to the cold, whose row at tick 15 lies after the one and before
--- the other.
-Tied : Bool → Pos → Pos → Set
-Tied true  u u* = Linked u u*
-Tied false u u* = Σ Pos λ v* → Linked u v* × u* ≼ v*

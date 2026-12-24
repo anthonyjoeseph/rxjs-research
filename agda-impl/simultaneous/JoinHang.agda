@@ -49,9 +49,9 @@ open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev; off*-mark; rel-pull; rel-put-pull; Same)
 open import simultaneous.TableKit using (TR; Got; ends) renaming (M to Matches)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB; PA)
-open import simultaneous.TablePos using (Ren; Tab; Tab*; wk; _⊕ˡ_; Order; twin-sym; ord-ext; ⊑-⊕ˡ; Twin)
+open import simultaneous.TablePos using (asRow; Ren; Tab; Tab*; wk; _⊕ˡ_; Order; twin-sym; ord-ext; ⊑-⊕ˡ; Twin)
 open import simultaneous.TableDen using (Aligned; Admits; tab-func; dbd)
-open import simultaneous.TableFair using (LinkedOn; lv-of; BdFair; Free)
+open import simultaneous.TableFair using (leading; LinkedOn; lv-of; BdFair; Free)
 open import simultaneous.TableEnv using (EnvR; maps; lw; lw*; SameBd; Out; RestAt; EnvCut)
 open import Function using (Equivalence; _⇔_; mk⇔)
 open import simultaneous.MergeCorr using (dec; skip-out)
@@ -108,9 +108,8 @@ chain : ∀ {k z w w′ z*} → (k ≺ z → w ≺ z*) × (w ≺ z* → k ≺ z)
 chain (f , g) (f′ , g′) = (λ lt → f′ (f lt)) , (λ lt → g (g′ lt))
 
 -- A pair ordered against another keeps the other's image off its own.
-ord-off : ∀ {t u u* z z*} → Order t u u* z z* → ¬ u* ⊑ z*
-ord-off {true}  (_ , _ , _ , _ , a , _) = a
-ord-off {false} (_ , a , _)             = a
+ord-off : ∀ {u u* z z*} → Twin u u* z z* → ¬ u* ⊑ z*
+ord-off (_ , _ , _ , _ , a , _) = a
 
 module Relax {A B : Set} (o : ℕ → EmissionSet A) (L : A → Pos → ℕ → EmissionSet B) (Runs : ℕ → Pos → Set) (Off : ℕ → Pos → Pos → Set) where
   module RJ = JoinJ o L Runs Off
@@ -229,13 +228,13 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       -- ITS IMAGE: the value's guard, under its row and before the lane,
       -- is fair to the lane (`LaneOver.lane-sib`); the value lies just before
       -- its guard, which the pair lies over on neither side.
-      mg-lane-val : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a z z*} → oM N q (out a) → (∀ {u u*} → LFair N q true u u* → Free (maps env) ρ N true u z → Twin u u* z z*)
+      mg-lane-val : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a z z*} → oM N q (out a) → (∀ {u u*} → LFair N q asRow u u* → Free (maps env) ρ N asRow u z → Twin u u* z z*)
                   → (q ≺ z → val* N q ≺ z*) × (val* N q ≺ z* → q ≺ z)
       mg-lane-val N {q} {a} {z} {z*} xo ord = fw , bw
         where
           v = val* N q
           tw : Twin (q ⊕ [ ix 0 ]) (v ⊕ [ ix 0 ]) z z*
-          tw = ord (LO.lane-sib N xo 0 (λ ())) (inj₂ (tt , LO.kid-fresh 0 xo))
+          tw = ord (LO.lane-sib N xo 0 (λ ())) (inj₂ (leading (LO.kid-fresh 0 xo)))
           fw : q ≺ z → v ≺ z*
           fw h = ≺-trans {v} {v ⊕ [ ix 0 ]} {z*} (≺-ext v []) (Equivalence.to (proj₁ tw) (kid q h (proj₁ (proj₂ (proj₂ (proj₂ tw))))))
           bw : v ≺ z* → q ≺ z
@@ -601,7 +600,7 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           (λ eq → subst (λ w → (w ≺ z → φo N w ≺ z*) × (φo N w ≺ z* → w ≺ z)) (sym eq)
                     (retarget {q} {z} {z*} {val* N q} {φo N q} (φo-val N xo) (mg-lane-val N xo (BdFair.ords bf))))
           (λ ne → subst (λ w → (k ≺ z → w ≺ z*) × (w ≺ z* → k ≺ z)) (sym (proj₂ zs))
-                    (let tw = BdFair.ords bf (proj₁ (below N xo) [] (proj₁ zs) x un nlo ne) (inj₂ (tt , src-fresh x)) in Equivalence.to (proj₁ tw) , Equivalence.from (proj₁ tw)))
+                    (let tw = BdFair.ords bf (proj₁ (below N xo) [] (proj₁ zs) x un nlo ne) (inj₂ (leading (src-fresh x))) in Equivalence.to (proj₁ tw) , Equivalence.from (proj₁ tw)))
         where
           zs = φo-ˡ N x un
           nlo = λ l → nl (src-late← x l)
@@ -620,7 +619,7 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                    → JP.IL.Between N q a (φo N q) a* z z* → LX N q a z z*
                    → ∀ {q′ a′} → oM N q′ (out a′) → ¬ q′ ≡ q → Btw (Own (JoinJ.Lane oM LM Runs Off N q′ a′) (Late′ N)) (φ′ N) z z*
       mg-lane-lane N xo _ _ _ _ (mkLX _ _ bf) xo′ ne (e′ , (y′ , ly′) , un′ , nl′) =
-        let tw = BdFair.ords bf (lane-fair N xo xo′ ne y′ ly′ un′ (lane-nl xo′ y′ ly′ nl′)) (inj₂ (tt , lane-fresh xo′ y′))
+        let tw = BdFair.ords bf (lane-fair N xo xo′ ne y′ ly′ un′ (lane-nl xo′ y′ ly′ nl′)) (inj₂ (leading (lane-fresh xo′ y′)))
         in Equivalence.to (proj₁ tw) , Equivalence.from (proj₁ tw)
 
       mg-lane-lane-put : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a a* z z*} → oM N q (out a) → oM* N (φo N q) (out a*) → Mark (BdLM N q a) z → Mark (BdLM* N (φo N q) a*) z*
@@ -744,7 +743,7 @@ module JoinHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                → oM N q′ (out a′) → ¬ q′ ≡ q → q′ ≺ k ⇔ val* N q′ ≺ z
       val-fair N xo y (inj₁ (refl , un , nl)) x′ ne =
         proj₁ (RestAt.twin (Out.rest (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄
-          (proj₁ (below N xo) [] (sub c₁ ∷ ix 1 ∷ ix 0 ∷ []) x′ tt (nl-ev (Rel.corr (Out.rel Os) N) x′ (λ ())) ne) (inj₂ (tt , src-fresh x′)) y un nl)
+          (proj₁ (below N xo) [] (sub c₁ ∷ ix 1 ∷ ix 0 ∷ []) x′ tt (nl-ev (Rel.corr (Out.rel Os) N) x′ (λ ())) ne) (inj₂ (leading (src-fresh x′))) y un nl)
       val-fair N xo y (inj₂ pu) x′ ne = ord-back (proj₁ ah) (proj₁ (proj₂ (proj₂ ah))) (proj₂ (proj₂ (proj₂ ah)))
         where
           ah = RestAt.put-ahead (Out.rest (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄

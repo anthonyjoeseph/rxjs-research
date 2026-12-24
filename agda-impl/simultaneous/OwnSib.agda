@@ -9,7 +9,6 @@ open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)
-open import Data.Bool using (true)
 open import Data.Bool.Properties using (T-≡)
 open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ; _<_)
@@ -30,9 +29,9 @@ open import simultaneous.TableCorr using (Rel; OkAt)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.Horizon using (sub-between)
-open import simultaneous.TablePos using (Twin; _⊕ˡ_; other; under-past; linked-l; linked-r*; lane-up; lane-inj; ns-ix; ψ)
+open import simultaneous.TablePos using (asRow; Twin; inst-ˡ; _⊕ˡ_; other; under-past; linked-l; linked-r*; lane-up; lane-inj; ns-ix; ψ)
 open import simultaneous.TableDen using (Maps)
-open import simultaneous.TableFair using (Fair; fair; Fresh; Live; clears; in-lane; seat-lanes)
+open import simultaneous.TableFair using (Fair; fair; Fresh; Live; clears; in-lane; roots; seat-lanes)
 open import simultaneous.TableEnv using (RestAt; own-lane)
 open import simultaneous.PosDown using (lane-dn)
 open import simultaneous.SibFair using (sib-off)
@@ -62,18 +61,20 @@ past-twin {q} {q*} {y} {y*} (_ , i , _) lt nq lt* nq* =
 own-sib : ∀ {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {f f* Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*}
             {R : Rel Sp P Q p p*} → RestAt Ψ ρ f f* R → ∀ N ⦃ _ : OkAt Sp N ⦄ {q e} → TR (P N) q e → Unpinned e → ¬ Rel.Late R N q
         → ∀ j m* ms* l ls l* ls* → Twin (q ⊕ [ ix j ]) (Rel.φ R N q ⊕ˡ (m* ∷ ms*)) (q ⊕ˡ (l ∷ ls)) (Rel.φ R N q ⊕ˡ (l* ∷ ls*))
-        → Fair Ψ ρ N (q ⊕ˡ (l ∷ ls)) (Rel.φ R N q ⊕ˡ (l* ∷ ls*)) true (q ⊕ [ ix j ]) (Rel.φ R N q ⊕ˡ (m* ∷ ms*))
+        → Fair Ψ ρ N (q ⊕ˡ (l ∷ ls)) (Rel.φ R N q ⊕ˡ (l* ∷ ls*)) asRow (q ⊕ [ ix j ]) (Rel.φ R N q ⊕ˡ (m* ∷ ms*))
 own-sib {Γ} {Ψ = Ψ} {ρ} {R = R} Rs N {q} x un nl j m* ms* l ls l* ls* tw =
   fair tw (linked-r* (linked-l (RestAt.linked Rs N x un nl) (ix j)) (m* ∷ ms*)) (clears s) (seat-lanes s) rf fr
+    (λ e e* → roots (RestAt.own-seat Rs N x un nl l ls l* ls*)
+      (trans (inst-ˡ q (l ∷ ls)) (trans (sym (inst-⊕ q [ ix j ])) e)) (trans (inst-ˡ (Rel.φ R N q) (l* ∷ ls*)) (trans (sym (inst-ˡ (Rel.φ R N q) (m* ∷ ms*))) e*)))
   where
     s = RestAt.own-seat Rs N x un nl (ix j) [] m* ms*
 
     rf : ∀ {X} (i : X ∈ Γ) {h v ys v* ys*} → Live Ψ ρ N i h → q ⊕ [ ix j ] ≡ h ⊕ˡ (sub v ∷ ys) → Rel.φ R N q ⊕ˡ (m* ∷ ms*) ≡ ψ (Ψ i N) h ⊕ˡ (sub v* ∷ ys*)
-       → Fair Ψ ρ N (q ⊕ˡ (l ∷ ls)) (Rel.φ R N q ⊕ˡ (l* ∷ ls*)) true v v*
+       → Fair Ψ ρ N (q ⊕ˡ (l ∷ ls)) (Rel.φ R N q ⊕ˡ (l* ∷ ls*)) asRow v v*
     rf i {h} {v} {ys} {v*} {ys*} lv eq eq* with lane-up q (ix j ∷ []) {h} {v} {ys} ns-ix eq
     ... | ys′ , e′ with own-lane Rs N x un nl i {h} {v} {ys′} lv e′
     ...   | w* , ws , ew , G , _ =
-      subst (Fair Ψ ρ N (q ⊕ˡ (l ∷ ls)) (Rel.φ R N q ⊕ˡ (l* ∷ ls*)) true v)
+      subst (Fair Ψ ρ N (q ⊕ˡ (l ∷ ls)) (Rel.φ R N q ⊕ˡ (l* ∷ ls*)) asRow v)
         (lane-inj (ψ (Ψ i N) h) {w*} {v*} {ws L.++ (m* ∷ ms*)} {ys*}
           (trans (sym (lane-dn {Rel.φ R N q} {ψ (Ψ i N) h} {w*} {ws} (m* ∷ ms*) ew)) eq*))
         (G l ls l* ls*)

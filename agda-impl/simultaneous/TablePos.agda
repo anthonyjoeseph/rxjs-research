@@ -417,9 +417,21 @@ Twin u u* y y* = (u ≺ y ⇔ u* ≺ y*) × (instantOf u ≡ instantOf y ⇔ ins
 Ahead : Pos → Pos → Pos → Pos → Set
 Ahead u u* y y* = (u ≺ y ⇔ u* ≺ y*) × ¬ u* ⊑ y* × ¬ y* ⊑ u* × ¬ y ⊑ u
 
-Order : Bool → Pos → Pos → Pos → Pos → Set
-Order true  = Twin
-Order false = Ahead
+-- A creator's image before another exactly when it is, in alike instants,
+-- the other over neither.  A stream's burst may lie under what made
+-- another part's row, so it may lie over the other.
+Behind : Pos → Pos → Pos → Pos → Set
+Behind u u* y y* = (u ≺ y ⇔ u* ≺ y*) × (instantOf u ≡ instantOf y ⇔ instantOf u* ≡ instantOf y*) × ¬ y ⊑ u × ¬ y* ⊑ u*
+
+-- What a pair is to a stream: a row and its image, a row and where it is
+-- put, or what made a row and what made its image.
+data Mode : Set where
+  asRow asPut asRoot : Mode
+
+Order : Mode → Pos → Pos → Pos → Pos → Set
+Order asRow  = Twin
+Order asPut  = Ahead
+Order asRoot = Behind
 
 twin-sym : ∀ {u u* y y*} → Twin u u* y y* → Twin y y* u u*
 twin-sym {u} {u*} {y} {y*} (o , i , a , b , c , d) =
@@ -439,23 +451,26 @@ twin-ext {u} {u*} {y} {y*} us us* ys ys* (o , i , a , b , c , d) =
 
 -- Descendants of a pair ordered against another are ordered against it
 -- alike.
+private
+  over-back : ∀ {u y} ys → ¬ y ⊑ u → u ≺ (y ⊕ˡ ys) → u ≺ y
+  over-back {u} {y} ys d h with ≼-or-≻ y u
+  ... | inj₂ lt = lt
+  ... | inj₁ le with ≼-split {y} {u} le
+  ...   | inj₁ lt   = ⊥-elim (≺-absurd {u} {y ⊕ˡ ys} h (past-ext ys d lt))
+  ...   | inj₂ refl = ⊥-elim (d (⊑-refl y))
+
 ord-down : ∀ {b u u* y y*} ys ys* → Order b u u* y y* → Order b u u* (y ⊕ˡ ys) (y* ⊕ˡ ys*)
-ord-down {true}  ys ys* tw = twin-ext [] [] ys ys* tw
-ord-down {false} {u} {u*} {y} {y*} ys ys* (o , a , c , d) =
-  mk⇔ fw bw , apart-ext [] ys* a c , apart-ext ys* [] c a , (λ w → d (⊑ˡ-up ys w))
-  where
-    back : u ≺ (y ⊕ˡ ys) → u ≺ y
-    back h with ≼-or-≻ y u
-    ... | inj₂ lt = lt
-    ... | inj₁ le with ≼-split {y} {u} le
-    ...   | inj₁ lt   = ⊥-elim (≺-absurd {u} {y ⊕ˡ ys} h (past-ext ys d lt))
-    ...   | inj₂ refl = ⊥-elim (d (⊑-refl y))
-
-    fw : u ≺ (y ⊕ˡ ys) → u* ≺ (y* ⊕ˡ ys*)
-    fw h = ext-past {u*} {y*} ys* (Equivalence.to o (back h))
-
-    bw : u* ≺ (y* ⊕ˡ ys*) → u ≺ (y ⊕ˡ ys)
-    bw h = ext-past {u} {y} ys (Equivalence.from o (ord-back [] ys* a c h))
+ord-down {asRow}  ys ys* tw = twin-ext [] [] ys ys* tw
+ord-down {asPut} {u} {u*} {y} {y*} ys ys* (o , a , c , d) =
+  mk⇔ (λ h → ext-past {u*} {y*} ys* (Equivalence.to o (over-back ys d h)))
+      (λ h → ext-past {u} {y} ys (Equivalence.from o (ord-back [] ys* a c h)))
+  , apart-ext [] ys* a c , apart-ext ys* [] c a , (λ w → d (⊑ˡ-up ys w))
+ord-down {asRoot} {u} {u*} {y} {y*} ys ys* (o , i , d , d*) =
+  mk⇔ (λ h → ext-past {u*} {y*} ys* (Equivalence.to o (over-back ys d h)))
+      (λ h → ext-past {u} {y} ys (Equivalence.from o (over-back ys* d* h)))
+  , mk⇔ (λ e → trans (Equivalence.to i (trans e (inst-ˡ y ys))) (sym (inst-ˡ y* ys*)))
+        (λ e → trans (Equivalence.from i (trans e (inst-ˡ y* ys*))) (sym (inst-ˡ y ys)))
+  , (λ w → d (⊑ˡ-up ys w)) , (λ w → d* (⊑ˡ-up ys* w))
 
 -- A placement's image placed further down, ordered alike.
 ahead-up : ∀ {u u* y y*} us* → Ahead u u* y y* → Ahead u (u* ⊕ˡ us*) y y*

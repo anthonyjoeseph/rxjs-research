@@ -12,7 +12,7 @@ open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All; _∷_; lookup)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Bool using (true; false; T; not)
+open import Data.Bool using (T; not)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
@@ -35,9 +35,9 @@ open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (Rel; module Rel; OkAt)
 open import simultaneous.HorizonCorr using (ix0-first)
 open import simultaneous.TableKit using (Rows; TR)
-open import simultaneous.TablePos using (Ren; ψ; π; late; Linked; linked-l; linked-r; linked-r*; Order; Ahead; Twin; _⊕ˡ_; ⊕ˡ-++; ⊑-⊕ˡ; ⊑ˡ-up; apart-ext; ord-down; ahead-up; twin-sym; other)
+open import simultaneous.TablePos using (asRow; asPut; Ren; ψ; π; late; Linked; linked-l; linked-r; linked-r*; Order; Ahead; Twin; _⊕ˡ_; ⊕ˡ-++; ⊑-⊕ˡ; ⊑ˡ-up; apart-ext; ord-down; ahead-up; twin-sym; other)
 open import simultaneous.TableDen using (Aligned; Admits; admits-step; row-free; tab-at)
-open import simultaneous.TableFair using (LinkedOn; Fair; Fresh; mkFresh; Free; Good; good; Parts; Live; Seated; fair-ord; fair-to; fair-dn; fair-wk; seat-wk)
+open import simultaneous.TableFair using (LinkedOn; Fair; Fresh; mkFresh; off-up; Free; Good; good; Parts; Live; Seated; fair-ord; fair-to; fair-dn; fair-wk; seat-wk)
 open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*; rel-pre)
 open import simultaneous.TableHot using (reader*; module ConnEnv)
 open import simultaneous.PosDown using (lane-or-over; tw-ah)
@@ -183,7 +183,7 @@ module ConnRow {Γ A B} (cx : ConnCx Γ A B) where
 
   -- Free of a source row's first child, so of the row.
   free-row : ∀ {N c u j} → Free (maps env) ρ N c u (j ⊕ [ ix 0 ]) → Free (maps env) ρ N c u j
-  free-row {j = j} (inj₁ nu) = inj₁ (λ u → nu (⊑-trans u (⊑-snoc⁺ j)))
+  free-row {j = j} (inj₁ nu) = inj₁ (off-up (⊑-snoc⁺ j) nu)
   free-row (inj₂ fr) = inj₂ fr
 
   -- An order against a source row, down its descendants.
@@ -198,7 +198,7 @@ module ConnRow {Γ A B} (cx : ConnCx Γ A B) where
   c-twin : ∀ N ⦃ _ : OkAt Sp N ⦄ {c u u*} → Fair₀ N p p* c u u* → ∀ {k l} → Free (maps env) ρ N c u k → OwnC N k l → Order c u u* k l
   c-twin N F = o-twin N (to-src F) (fair-dn (ix 0 ∷ []) (ix 0 ∷ []) F)
 
-  p-ahead : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair₀ N p p* true u u* → ∀ {k l} → ¬ u ⊑ k → PutC N k l → Ahead k l u u*
+  p-ahead : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair₀ N p p* asRow u u* → ∀ {k l} → ¬ u ⊑ k → PutC N k l → Ahead k l u u*
   p-ahead N F nu (bodyP x pl _) = RestAt.put-ahead RB N (fair-up N F) nu x pl
   p-ahead N {u} {u*} F nu (echoP {j} _ (inj₁ (refl , (_ , x , un , nl)))) = tw-ah (twin-sym (c-twin N F (inj₁ nu) (echoC x un nl)))
   p-ahead N {u} {u*} F nu (echoP {j} _ (inj₂ (inj₁ (x , _ , l , (pl , _) , _ , refl)))) =
@@ -214,8 +214,8 @@ module ConnRow {Γ A B} (cx : ConnCx Γ A B) where
   -- descendants, seen from a pair.
   EParts : ℕ → Pos → Pos → (Pos → Set) → Set₁
   EParts N w w* K =
-      (∀ {j e} zs′ zs″ → σc N j e → Unpinned e → ¬ Rel.Late RS N j → K j → Fair₀ N w w* true (j ⊕ˡ (ix 0 ∷ zs′)) (φσ N j ⊕ˡ (ix 0 ∷ zs″)))
-    × (∀ {j e l₀} zs′ zs″ → σc N j e → Pσ N j l₀ → K j → Fair₀ N w w* false (j ⊕ˡ (ix 0 ∷ zs′)) (l₀ ⊕ˡ (ix 0 ∷ zs″)))
+      (∀ {j e} zs′ zs″ → σc N j e → Unpinned e → ¬ Rel.Late RS N j → K j → Fair₀ N w w* asRow (j ⊕ˡ (ix 0 ∷ zs′)) (φσ N j ⊕ˡ (ix 0 ∷ zs″)))
+    × (∀ {j e l₀} zs′ zs″ → σc N j e → Pσ N j l₀ → K j → Fair₀ N w w* asPut (j ⊕ˡ (ix 0 ∷ zs′)) (l₀ ⊕ˡ (ix 0 ∷ zs″)))
 
   -- As the source sees them.
   src-parts : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w* K} → SParts N w w* K → EParts N w w* K
@@ -225,12 +225,12 @@ module ConnRow {Γ A B} (cx : ConnCx Γ A B) where
   BParts N w w* K = Parts (Ψ′ Rs) ρ′ Rb N w w* K
 
   o-part : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} {K K′ : Pos → Set} → (∀ {j} → K (j ⊕ [ ix 0 ]) → K′ j) → BParts N w w* K → EParts N w w* K′
-         → ∀ {k l} → OwnC N k l → K k → ∀ zs′ zs″ → Fair₀ N w w* true (k ⊕ˡ zs′) (l ⊕ˡ zs″)
+         → ∀ {k l} → OwnC N k l → K k → ∀ zs′ zs″ → Fair₀ N w w* asRow (k ⊕ˡ zs′) (l ⊕ˡ zs″)
   o-part N _ PB _ (bodyC x un nl) k zs′ zs″ = fair-wk (proj₁ PB zs′ zs″ x un nl k)
   o-part N t _ G (echoC x un nl) k zs′ zs″  = proj₁ G zs′ zs″ x un nl (t k)
 
   p-part : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} {K K′ : Pos → Set} → (∀ {j} → K (j ⊕ [ ix 0 ]) → K′ j) → BParts N w w* K → EParts N w w* K′
-         → ∀ {k l} → PutC N k l → K k → ∀ zs′ zs″ → Fair₀ N w w* false (k ⊕ˡ zs′) (l ⊕ˡ zs″)
+         → ∀ {k l} → PutC N k l → K k → ∀ zs′ zs″ → Fair₀ N w w* asPut (k ⊕ˡ zs′) (l ⊕ˡ zs″)
   p-part N _ PB _ (bodyP x pl _) k zs′ zs″ = fair-wk (proj₂ PB zs′ zs″ x pl k)
   p-part N t _ G (echoP sx ps) k zs′ zs″   = proj₂ G zs′ zs″ sx ps (t k)
 
@@ -242,7 +242,7 @@ module ConnRow {Γ A B} (cx : ConnCx Γ A B) where
   seen-under : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e} → βc N y e → Unpinned e → ¬ Rel.Late Rb N y → ∀ {c u u*} → Fair₁ N A0 A0* c u u* → ¬ u ⊑ y
              → ∀ l ls l* ls* → Fair₁ N (y ⊕ˡ (l ∷ ls)) (Rel.φ Rb N y ⊕ˡ (l* ∷ ls*)) c u u*
   seen-under N {y} x un nl {c} {u} {u*} F nu l ls l* ls* =
-    fair-to (λ {v} {v*} G fr → ord-down {true} {v} {v*} (l ∷ ls) (l* ∷ ls*) (RestAt.twin RB N G (inj₂ (tt , fr)) x un nl))
+    fair-to (λ {m} {v} {v*} G fr → ord-down {m} {v} {v*} (l ∷ ls) (l* ∷ ls*) (RestAt.twin RB N G (inj₂ fr) x un nl))
       (ord-down {c} {u} {u*} (l ∷ ls) (l* ∷ ls*) (RestAt.twin RB N F (inj₁ nu) x un nl)) F
 
   body-echo : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e} → βc N y e → Unpinned e → ¬ Rel.Late Rb N y → ∀ l ls l* ls*
@@ -270,14 +270,14 @@ module ConnRow {Γ A B} (cx : ConnCx Γ A B) where
             → Good (Ψ′ Rs) ρ′ N A0 A0* (j ⊕ˡ (ix 0 ∷ ls)) (φσ N j ⊕ˡ (ix 0 ∷ ls*))
   echo-good N {j} x un nl ls ls* = good (row₁ N (from-body N) x un nl tt ls ls*) (up N sib back) (echo-fresh N x ls)
     where
-      sib : Fair₀ N A1 A1* true A0 A0*
+      sib : Fair₀ N A1 A1* asRow A0 A0*
       sib = ct-sib-fair N {0} (λ ())
 
-      dn : ∀ {u u*} → Twin u u* j (Rel.φ RS N j) → Twin u u* (j ⊕ˡ (ix 0 ∷ ls)) (φσ N j ⊕ˡ (ix 0 ∷ ls*))
-      dn {u} {u*} = echo-dn N {true} {u} {u*} {j} (ix 0 ∷ ls) (ix 0 ∷ ls*)
+      dn : ∀ {m u u*} → Order m u u* j (Rel.φ RS N j) → Order m u u* (j ⊕ˡ (ix 0 ∷ ls)) (φσ N j ⊕ˡ (ix 0 ∷ ls*))
+      dn {m} {u} {u*} = echo-dn N {m} {u} {u*} {j} (ix 0 ∷ ls) (ix 0 ∷ ls*)
 
-      back : Fair₀ N (j ⊕ˡ (ix 0 ∷ ls)) (φσ N j ⊕ˡ (ix 0 ∷ ls*)) true A0 A0*
-      back = fair-to (λ {v} {v*} G fr → dn {v} {v*} (RestAt.twin RR N G (inj₂ (tt , fr)) x un nl)) (dn {A0} {A0*} (RestAt.twin RR N sib (sib-free N) x un nl)) sib
+      back : Fair₀ N (j ⊕ˡ (ix 0 ∷ ls)) (φσ N j ⊕ˡ (ix 0 ∷ ls*)) asRow A0 A0*
+      back = fair-to (λ {m} {v} {v*} G fr → dn {m} {v} {v*} (RestAt.twin RR N G (inj₂ fr) x un nl)) (dn {asRow} {A0} {A0*} (RestAt.twin RR N sib (sib-free N) x un nl)) sib
 
   -- THE CONNECT'S ROWS SEEN FROM UNDER ONE OF THEM.
   below-body : ∀ N ⦃ _ : OkAt Sp N ⦄ {y m} → OwnC N y m → ∀ l ls l* ls* → BParts N (y ⊕ˡ (l ∷ ls)) (m ⊕ˡ (l* ∷ ls*)) (λ k → ¬ k ≡ y)
@@ -329,7 +329,7 @@ module ConnRow {Γ A B} (cx : ConnCx Γ A B) where
   kept-pin N x al₀ nins (inj₂ (inj₂ (_ , x′ , l₁ , q* , pl , y₁ , refl))) y =
     l₁ , pl , subst (λ q₀ → σe N l₁ (pin q₀)) (pin-inj (sym (ct-func* y (kept-row x al₀ nins pl y₁)))) y₁
 
-  c-pin-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair₀ N p p* true u u* → ∀ {k r l p′} → TR (P N) k (pin r) → Put′ N k l → TR (Q N) l (pin p′) → u* ≺ p′ → u ≺ r
+  c-pin-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair₀ N p p* asRow u u* → ∀ {k r l p′} → TR (P N) k (pin r) → Put′ N k l → TR (Q N) l (pin p′) → u* ≺ p′ → u ≺ r
   c-pin-fair N F x pu y lt with ct-conn→ x
   ... | Connecting.body bx =
     let (pl , _ , y₁) = if-t→ (body-true bx) pu in RestAt.pin-fair RB N (fair-up N F) bx pl (pin-is y y₁) lt

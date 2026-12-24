@@ -6,7 +6,6 @@
 -- is a lane of the parent, so of the other.
 module simultaneous.SibFair where
 
-open import Data.Bool using (true)
 open import Data.Bool.Properties using (T-≡)
 open import Data.Empty using (⊥-elim)
 open import Data.List using (List; []; _∷_; [_])
@@ -26,9 +25,9 @@ open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-irrefl; ≺
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-snoc; ⊑-≼; ⊕-injʳ; Ok; W⁼; here; step; plain-ix; leads; w-up; not-up)
 open import denotation.Position using (Label; ix; _⊕_)
 import quickcheck.Tabled as Tb
-open import simultaneous.TablePos using (Linked; linked-l; linked-r; Twin; twin-ext; _⊕ˡ_)
+open import simultaneous.TablePos using (asRow; Linked; linked-l; linked-r; Twin; twin-ext; _⊕ˡ_)
 open import simultaneous.TableDen using (Maps)
-open import simultaneous.TableFair using (Seated; clears; in-lane; free; seat-at; seat-dn; seat-lanes; Fair; fair; fair-dn; lane-back; lane-same)
+open import simultaneous.TableFair using (Seated; clears; in-lane; free; roots; seat-at; seat-dn; seat-lanes; Fair; fair; fair-dn; lane-back; lane-same)
 open import simultaneous.TakeCut using (inst-⊕)
 
 sib-lt : ∀ p {i j} → ¬ i ≡ j → ∀ p* → (p ⊕ [ ix i ]) ≺ (p ⊕ [ ix j ]) → (p* ⊕ [ ix i ]) ≺ (p* ⊕ [ ix j ])
@@ -62,7 +61,7 @@ sib-apart {p = p} (rp , dj) {i} {j} ne w = leads dj (step here plain-ix) up (sib
 -- The one seen from the other, any labels further down.
 sib-fair : ∀ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N c c*} → Linked c c* → Seated Ψ ρ N c c*
          → ∀ {i j} → ¬ i ≡ j → ∀ (ys ys* : List Label)
-         → Fair Ψ ρ N (c ⊕ [ ix i ] ⊕ˡ ys) (c* ⊕ [ ix i ] ⊕ˡ ys*) true (c ⊕ [ ix j ]) (c* ⊕ [ ix j ])
+         → Fair Ψ ρ N (c ⊕ [ ix i ] ⊕ˡ ys) (c* ⊕ [ ix i ] ⊕ˡ ys*) asRow (c ⊕ [ ix j ]) (c* ⊕ [ ix j ])
 sib-fair {c = c} {c*} lk st {i} {j} ne ys ys* =
   fair (twin-ext [] [] ys ys* (sib-twin c c* (λ e → ne (sym e)))) (linked-r (linked-l lk (ix j)) (ix j)) (clears sj) (seat-lanes sj)
     (λ k {h} {x} {zs} {x*} {zs*} l e e* →
@@ -70,5 +69,6 @@ sib-fair {c = c} {c*} lk st {i} {j} ne ys ys* =
           (ws , ew)  = lane-same {u = c} {c*} [ ix j ] (seat-lanes st) k {h} {x} {ys′} {x*} {zs*} l e′ e*
       in fair-dn (ix i ∷ ys) (ix i ∷ ys*) (seat-at st k {h} {x} {ys′} {x*} {ws} l e′ ew))
     (λ k {h} {x} {zs} l e → proj₂ (proj₂ (proj₂ (proj₂ (in-lane sj k {h} {x} {zs} l e)))))
+    (λ e e* → fair-dn (ix i ∷ ys) (ix i ∷ ys*) (roots st (trans (sym (inst-⊕ c [ ix j ])) e) (trans (sym (inst-⊕ c* [ ix j ])) e*)))
   where
     sj = seat-dn [ ix j ] [ ix j ] st

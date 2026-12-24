@@ -16,18 +16,18 @@ open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All; lookup)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Bool using (true; false; T)
+open import Data.Bool using (T)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
 open import Function using (Equivalence)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; subst; subst₂; sym)
+open import Relation.Binary.PropositionalEquality using (_≡_; cong; refl; trans; subst; subst₂; sym)
 open import Relation.Nullary using (¬_; yes; no)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; _⊕_)
+open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; cascade; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; Unpinned; end; pin; skip; _≺_; _≼_)
 open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-trans; ≼-≺-≺; ≺-irrefl; ≺-absurd; ≼-or-≻; ≼-split; ≺→≼; ≼-trans)
@@ -43,9 +43,11 @@ open import simultaneous.Horizon using (Tag; held; sub-between; module Cuts)
 open import simultaneous.TreeBounded using (conn-through; conn-apart)
 open import simultaneous.HorizonConn using (Mark; mark; mark-q)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB; PA; ix0-first)
-open import simultaneous.TablePos using (Ren; late; ψ; π; Tab; Tab*; Order; Twin; Ahead; _⊕ˡ_; ⊕ˡ-++; ⊕-ˡ; ⊑-⊕ˡ; ⊑-cmp; lane-inj; twin-sym; other)
+open import simultaneous.TakeCut using (inst-⊕)
+open import simultaneous.Readings using (instantOf)
+open import simultaneous.TablePos using (asRow; asPut; asRoot; inst-ˡ; Ren; late; ψ; π; Tab; Tab*; Order; Twin; Ahead; _⊕ˡ_; ⊕ˡ-++; ⊕-ˡ; ⊑-⊕ˡ; ⊑-cmp; lane-inj; twin-sym; other)
 open import simultaneous.TableDen using (Aligned; Admits; admits-step; row-free; tab-at; under-w; den; dlist; reader-lead; hbd)
-open import simultaneous.TableFair using (LinkedOn; BdFair; Fair; Fresh; Free; Parts; Live; fair-ord; fair-read; fair-tf; seat-of)
+open import simultaneous.TableFair using (LinkedOn; BdFair; Fair; Fresh; Free; Parts; Live; fair-ord; fair-read; fair-root; fair-tf; roots; seat-of)
 open import simultaneous.TableEnv using (RestAt; Out; SameBd; EnvR; EnvCut; maps; lw; lw*; own-lane)
 open import simultaneous.TableHot using (annZs; endZs; reader*; module ConnEnv)
 open import simultaneous.CutAlike using (env-cut-put)
@@ -65,7 +67,7 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
   open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
   open Conn n s b ρ uρ ρι ρ* uρ* env p p* a a* using (module ConnTab)
   open ConnTab Rs Ob al lk
-  open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (A0; A0*; A1; A1*; LiveS; zs; ψσ; mkSeen; extend; ct-body-src-good)
+  open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (A0; A0*; A1; A1*; LiveS; zs; ψσ; Seen; mkSeen; Makers; extend; ct-body-src-good)
 
   -- The children's order facts.
   RB = Out.rest Ob
@@ -97,26 +99,26 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
   -- Another source row, seen from under a live one's lane
 
   below-src : ∀ N ⦃ _ : OkAt Sp N ⦄ {j j′ e} → σc N j e → Unpinned e → ¬ Rel.Late RS N j → LiveS N j′ → ¬ j ≡ j′ → ∀ y y* ws ws*
-            → Fair₀ N (j′ ⊕ [ sub y ]) (ψσ N j′ ⊕ [ sub y* ]) true (j ⊕ˡ ws) (ψσ N j ⊕ˡ ws*)
+            → Fair₀ N (j′ ⊕ [ sub y ]) (ψσ N j′ ⊕ [ sub y* ]) asRow (j ⊕ˡ ws) (ψσ N j ⊕ˡ ws*)
   below-src N {j} {j′} x un nl l ne y y* ws ws* = let (_ , x′ , un′ , nl′) = live-row l in
-    subst₂ (λ f u → Fair₀ N (j′ ⊕ [ sub y ]) f true (j ⊕ˡ ws) u)
+    subst₂ (λ f u → Fair₀ N (j′ ⊕ [ sub y ]) f asRow (j ⊕ˡ ws) u)
       (⊕ˡ-++ (Rel.φ RS N j′) (zs N j′) [ sub y* ]) (⊕ˡ-++ (Rel.φ RS N j) (zs N j) ws*)
       (proj₁ (RestAt.fair-below RR N x′ un′ nl′ (sub y) [] (sub (reader* p*)) (ez N j′ ++ [ sub y* ])) ws (zs N j ++ ws*) x un nl ne)
 
   below-put : ∀ N ⦃ _ : OkAt Sp N ⦄ {k j′ e l} → σc N k e → Rel.Put RS N k l → LiveS N j′ → ¬ k ≡ j′ → ∀ y y* ws ws*
-            → Fair₀ N (j′ ⊕ [ sub y ]) (ψσ N j′ ⊕ [ sub y* ]) false (k ⊕ˡ ws) (l ⊕ˡ ws*)
+            → Fair₀ N (j′ ⊕ [ sub y ]) (ψσ N j′ ⊕ [ sub y* ]) asPut (k ⊕ˡ ws) (l ⊕ˡ ws*)
   below-put N {k} {j′} {e} {l} x pl lv ne y y* ws ws* = let (_ , x′ , un′ , nl′) = live-row lv in
-    subst (λ f → Fair₀ N (j′ ⊕ [ sub y ]) f false (k ⊕ˡ ws) (l ⊕ˡ ws*)) (⊕ˡ-++ (Rel.φ RS N j′) (zs N j′) [ sub y* ])
+    subst (λ f → Fair₀ N (j′ ⊕ [ sub y ]) f asPut (k ⊕ˡ ws) (l ⊕ˡ ws*)) (⊕ˡ-++ (Rel.φ RS N j′) (zs N j′) [ sub y* ])
       (proj₂ (RestAt.fair-below RR N x′ un′ nl′ (sub y) [] (sub (reader* p*)) (ez N j′ ++ [ sub y* ])) ws ws* x pl ne)
 
   -- The reader of a lane a live source row lies in is another part's from
   -- the row's own readers, whichever descendant's image names it.
   own-reader : ∀ N ⦃ _ : OkAt Sp N ⦄ {j e} → σc N j e → Unpinned e → ¬ Rel.Late RS N j → ∀ {X} (i : X ∈ Γ) {h v ys v* ys*} ws*
              → Live (maps env) ρ N i h → j ≡ h ⊕ˡ (sub v ∷ ys) → ψσ N j ⊕ˡ ws* ≡ ψ (maps env i N) h ⊕ˡ (sub v* ∷ ys*)
-             → ∀ y y* → Fair₀ N (j ⊕ [ sub y ]) (ψσ N j ⊕ [ sub y* ]) true v v*
+             → ∀ y y* → Fair₀ N (j ⊕ [ sub y ]) (ψσ N j ⊕ [ sub y* ]) asRow v v*
   own-reader N {j} x un nl i {h} {v} {ys} {v*} {ys*} ws* l eqj e* y y* with own-lane RR N x un nl i {h} {v} {ys} l eqj
   ... | w* , us , e₀ , G , _ =
-    subst₂ (λ f w → Fair₀ N (j ⊕ [ sub y ]) f true v w) (⊕ˡ-++ (Rel.φ RS N j) (zs N j) [ sub y* ])
+    subst₂ (λ f w → Fair₀ N (j ⊕ [ sub y ]) f asRow v w) (⊕ˡ-++ (Rel.φ RS N j) (zs N j) [ sub y* ])
       (lane-inj (ψ (maps env i N) h) {w*} {v*} {(us ++ zs N j) ++ ws*} {ys*}
         (trans (sym (lane-dn {ψσ N j} {ψ (maps env i N) h} {w*} {us ++ zs N j} ws* (lane-dn {Rel.φ RS N j} {ψ (maps env i N) h} {w*} {us} (zs N j) e₀))) e*))
       (G (sub y) [] (sub (reader* p*)) (ez N j ++ [ sub y* ]))
@@ -124,48 +126,65 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
   ----------------------------------------------------------------------
   -- Seen with the source's hot in scope
 
+  -- What made a live source row's instant, from the row's own readers.
+  own-make : ∀ N ⦃ _ : OkAt Sp N ⦄ {j e} → σc N j e → Unpinned e → ¬ Rel.Late RS N j → ∀ {t l r r*}
+           → instantOf j ≡ cascade t r l → instantOf (ψσ N j) ≡ cascade t r* l → ∀ y y* → Fair₀ N (j ⊕ [ sub y ]) (ψσ N j ⊕ [ sub y* ]) asRoot r r*
+  own-make N {j} x un nl {r = r} {r*} e e* y y* =
+    subst (λ f → Fair₀ N (j ⊕ [ sub y ]) f asRoot r r*) (⊕ˡ-++ (Rel.φ RS N j) (zs N j) [ sub y* ])
+      (roots (RestAt.own-seat RR N x un nl (sub y) [] (sub (reader* p*)) (ez N j ++ [ sub y* ])) (trans (inst-⊕ j [ sub y ]) e)
+        (trans (inst-ˡ (Rel.φ RS N j) (sub (reader* p*) ∷ ez N j ++ [ sub y* ])) (trans (sym (inst-ˡ (Rel.φ RS N j) (zs N j))) e*)))
+
   -- A SOURCE ROW'S PLAIN DESCENDANT: beside its own row's lanes, and
   -- another part's from every other's.
   row-up : ∀ N ⦃ _ : OkAt Sp N ⦄ {f f* j e c} → σc N j e → Unpinned e → ¬ Rel.Late RS N j → ∀ ws ws*
-         → Fair₀ N f f* true (j ⊕ˡ (ix c ∷ ws)) (ψσ N j ⊕ˡ (ix c ∷ ws*)) → Fair₁ N f f* true (j ⊕ˡ (ix c ∷ ws)) (ψσ N j ⊕ˡ (ix c ∷ ws*))
-  row-up N {f} {f*} {j} {e} {c} x un nl ws ws* F = extend N F ords rds
+         → Fair₀ N f f* asRow (j ⊕ˡ (ix c ∷ ws)) (ψσ N j ⊕ˡ (ix c ∷ ws*)) → Fair₁ N f f* asRow (j ⊕ˡ (ix c ∷ ws)) (ψσ N j ⊕ˡ (ix c ∷ ws*))
+  row-up N {f} {f*} {j} {e} {c} x un nl ws ws* F = extend N F ords rds mks
     where
-      ords : ∀ {j′} → LiveS N j′ → ¬ (j ⊕ˡ (ix c ∷ ws)) ⊑ j′ → ∀ y y* → Order true (j ⊕ˡ (ix c ∷ ws)) (ψσ N j ⊕ˡ (ix c ∷ ws*)) (j′ ⊕ [ sub y ]) (ψσ N j′ ⊕ [ sub y* ])
+      ords : ∀ {j′} → LiveS N j′ → ¬ (j ⊕ˡ (ix c ∷ ws)) ⊑ j′ → ∀ y y* → Order asRow (j ⊕ˡ (ix c ∷ ws)) (ψσ N j ⊕ˡ (ix c ∷ ws*)) (j′ ⊕ [ sub y ]) (ψσ N j′ ⊕ [ sub y* ])
       ords {j′} l _ y y* with j ≟ᵖ j′
       ... | yes refl = ix-lane j (ψσ N j) ws ws*
       ... | no ne    = fair-ord (below-src N x un nl l ne y y* (ix c ∷ ws) (ix c ∷ ws*))
 
       rds : ∀ {X} (i : X ∈ Γ) {h v ys v* ys*} → Live (maps env) ρ N i h → j ⊕ˡ (ix c ∷ ws) ≡ h ⊕ˡ (sub v ∷ ys)
-          → ψσ N j ⊕ˡ (ix c ∷ ws*) ≡ ψ (maps env i N) h ⊕ˡ (sub v* ∷ ys*) → ConnFair.Seen n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk N v v*
+          → ψσ N j ⊕ˡ (ix c ∷ ws*) ≡ ψ (maps env i N) h ⊕ˡ (sub v* ∷ ys*) → Seen N asRow v v*
       rds i {h} {v} {ys} {v*} {ys*} l@(_ , r , _) e₁ e* with lane-or-over j (ix c ∷ ws) {h} {v} {ys} e₁
       ... | inj₂ jh          = ⊥-elim (row-free n s uρ (lw env) (admits-step (lw env) a) N x i r jh)
       ... | inj₁ (ys′ , eqj) = mkSeen go
         where
-          go : ∀ {j′} → LiveS N j′ → ∀ y y* → Fair₀ N (j′ ⊕ [ sub y ]) (ψσ N j′ ⊕ [ sub y* ]) true v v*
+          go : ∀ {j′} → LiveS N j′ → ∀ y y* → Fair₀ N (j′ ⊕ [ sub y ]) (ψσ N j′ ⊕ [ sub y* ]) asRow v v*
           go {j′} lj y y* with j ≟ᵖ j′
           ... | yes refl = own-reader N x un nl i {h} {v} {ys′} {v*} {ys*} (ix c ∷ ws*) l eqj e* y y*
           ... | no ne    = fair-read (below-src N x un nl lj ne y y* (ix c ∷ ws) (ix c ∷ ws*)) i {h} {v} {ys} {v*} {ys*} l e₁ e*
 
+      mks : Makers N (j ⊕ˡ (ix c ∷ ws)) (ψσ N j ⊕ˡ (ix c ∷ ws*))
+      mks {r = r} {r*} e₁ e* = mkSeen go
+        where
+          go : ∀ {j′} → LiveS N j′ → ∀ y y* → Fair₀ N (j′ ⊕ [ sub y ]) (ψσ N j′ ⊕ [ sub y* ]) asRoot r r*
+          go {j′} lj y y* with j ≟ᵖ j′
+          ... | yes refl = own-make N x un nl (trans (sym (inst-ˡ j (ix c ∷ ws))) e₁) (trans (sym (inst-ˡ (ψσ N j) (ix c ∷ ws*))) e*) y y*
+          ... | no ne    = fair-root (below-src N x un nl lj ne y y* (ix c ∷ ws) (ix c ∷ ws*)) e₁ e*
+
   -- A SOURCE ROW'S PUT, the row not live: another part's from every lane.
   put-up : ∀ N ⦃ _ : OkAt Sp N ⦄ {f f* k e l} → σc N k e → Rel.Put RS N k l → (∀ {j} → LiveS N j → ¬ k ≡ j) → ∀ ws ws*
-         → Fair₀ N f f* false (k ⊕ˡ ws) (l ⊕ˡ ws*) → Fair₁ N f f* false (k ⊕ˡ ws) (l ⊕ˡ ws*)
+         → Fair₀ N f f* asPut (k ⊕ˡ ws) (l ⊕ˡ ws*) → Fair₁ N f f* asPut (k ⊕ˡ ws) (l ⊕ˡ ws*)
   put-up N x pl ne ws ws* F = extend N F (λ lv _ y y* → fair-ord (below-put N x pl lv (ne lv) y y* ws ws*))
     (λ i {h} {v} {ys} {v*} {ys*} l e e* → mkSeen λ lv y y* → fair-read (below-put N x pl lv (ne lv) y y* ws ws*) i {h} {v} {ys} {v*} {ys*} l e e*)
+    (λ e e* → mkSeen λ lv y y* → fair-root (below-put N x pl lv (ne lv) y y* ws ws*) e e*)
 
   -- A SOURCE BOUNDARY'S PAIR: over a live row, in the row's lanes alone.
   bd-up : ∀ N ⦃ _ : OkAt Sp N ⦄ {f f* z z*} → BdFair (maps env) ρ N A1 A1* (σc N) (Rel.φ RS N) (Rel.Late RS N) z z*
-        → Fair₀ N f f* true z z* → Fair₁ N f f* true z z*
-  bd-up N {f} {f*} {z} {z*} bf F = extend N F (λ l nz y y* → fair-ord (bel l nz y y*)) rds
+        → Fair₀ N f f* asRow z z* → Fair₁ N f f* asRow z z*
+  bd-up N {f} {f*} {z} {z*} bf F = extend N F (λ l nz y y* → fair-ord (bel l nz y y*)) rds mks
     where
-      bel : ∀ {j} → LiveS N j → ¬ z ⊑ j → ∀ y y* → Fair₀ N (j ⊕ [ sub y ]) (ψσ N j ⊕ [ sub y* ]) true z z*
-      bel {j} l nz y y* = subst (λ f → Fair₀ N (j ⊕ [ sub y ]) f true z z*) (⊕ˡ-++ (Rel.φ RS N j) (zs N j) [ sub y* ])
+      bel : ∀ {j} → LiveS N j → ¬ z ⊑ j → ∀ y y* → Fair₀ N (j ⊕ [ sub y ]) (ψσ N j ⊕ [ sub y* ]) asRow z z*
+      bel {j} l nz y y* = subst (λ f → Fair₀ N (j ⊕ [ sub y ]) f asRow z z*) (⊕ˡ-++ (Rel.φ RS N j) (zs N j) [ sub y* ])
         (BdFair.below bf (live-row l) nz (sub y) [] (sub (reader* p*)) (ez N j ++ [ sub y* ]))
 
       rds : ∀ {X} (i : X ∈ Γ) {h v ys v* ys*} → Live (maps env) ρ N i h → z ≡ h ⊕ˡ (sub v ∷ ys)
-          → z* ≡ ψ (maps env i N) h ⊕ˡ (sub v* ∷ ys*) → ConnFair.Seen n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk N v v*
+          → z* ≡ ψ (maps env i N) h ⊕ˡ (sub v* ∷ ys*) → Seen N asRow v v*
       rds i {h} {v} {ys} {v*} {ys*} l e e* = mkSeen go
         where
-          go : ∀ {j} → LiveS N j → ∀ y y* → Fair₀ N (j ⊕ [ sub y ]) (ψσ N j ⊕ [ sub y* ]) true v v*
+          go : ∀ {j} → LiveS N j → ∀ y y* → Fair₀ N (j ⊕ [ sub y ]) (ψσ N j ⊕ [ sub y* ]) asRow v v*
           go {j} lj y y* with ⊑? z j
           ... | no nz = fair-read (bel lj nz y y*) i {h} {v} {ys} {v*} {ys*} l e e*
           ... | yes zj@(us , eqj) with live-row lj
@@ -175,6 +194,17 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
               (trans eqj (trans (⊕-ˡ z us) (lane-dn {z} {h} {v} {ys} us e)))
               (lane-dn {Rel.φ RS N j} {ψ (maps env i N) h} {v*} {ys* ++ us*} (zs N j) (trans eqφ (trans (⊕-ˡ z* us*) (lane-dn {z*} {ψ (maps env i N) h} {v*} {ys*} us* e*)))) y y*
 
+      mks : Makers N z z*
+      mks {r = r} {r*} e e* = mkSeen go
+        where
+          go : ∀ {j} → LiveS N j → ∀ y y* → Fair₀ N (j ⊕ [ sub y ]) (ψσ N j ⊕ [ sub y* ]) asRoot r r*
+          go {j} lj y y* with ⊑? z j
+          ... | no nz = fair-root (bel lj nz y y*) e e*
+          ... | yes zj@(us , eqj) with live-row lj
+          ...   | (_ , x , un , nl) with BdFair.over bf (_ , x , un , nl) zj
+          ...     | us* , eqφ = own-make N x un nl (trans (cong instantOf eqj) (trans (inst-⊕ z us) e))
+            (trans (inst-ˡ (Rel.φ RS N j) (zs N j)) (trans (cong instantOf eqφ) (trans (inst-⊕ z* us*) e*))) y y*
+
   ----------------------------------------------------------------------
   -- The source's parts seen from a pair, down the annotation
 
@@ -182,25 +212,25 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
   SParts N w w* K = Parts (maps env) ρ RS N w w* K
 
   row₀ : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w* K} → SParts N w w* K → ∀ {j e} → σc N j e → Unpinned e → ¬ Rel.Late RS N j → K j → ∀ ws ws*
-       → Fair₀ N w w* true (j ⊕ˡ ws) (φσ N j ⊕ˡ ws*)
-  row₀ N {w} {w*} PS {j} x un nl kj ws ws* = subst (Fair₀ N w w* true (j ⊕ˡ ws)) (⊕ˡ-++ (Rel.φ RS N j) (zs N j) ws*) (proj₁ PS ws (zs N j ++ ws*) x un nl kj)
+       → Fair₀ N w w* asRow (j ⊕ˡ ws) (φσ N j ⊕ˡ ws*)
+  row₀ N {w} {w*} PS {j} x un nl kj ws ws* = subst (Fair₀ N w w* asRow (j ⊕ˡ ws)) (⊕ˡ-++ (Rel.φ RS N j) (zs N j) ws*) (proj₁ PS ws (zs N j ++ ws*) x un nl kj)
 
   row₁ : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w* K} → SParts N w w* K → ∀ {j e c} → σc N j e → Unpinned e → ¬ Rel.Late RS N j → K j → ∀ ws ws*
-       → Fair₁ N w w* true (j ⊕ˡ (ix c ∷ ws)) (φσ N j ⊕ˡ (ix c ∷ ws*))
+       → Fair₁ N w w* asRow (j ⊕ˡ (ix c ∷ ws)) (φσ N j ⊕ˡ (ix c ∷ ws*))
   row₁ N PS {c = c} x un nl kj ws ws* = row-up N x un nl ws ws* (row₀ N PS x un nl kj (ix c ∷ ws) (ix c ∷ ws*))
 
   put₀ : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w* K} → SParts N w w* K → ∀ {j l₀} → Pσ N j l₀ → K j → ∀ ws ws*
-       → Fair₀ N w w* false (j ⊕ˡ ws) (l₀ ⊕ˡ ws*)
+       → Fair₀ N w w* asPut (j ⊕ˡ ws) (l₀ ⊕ˡ ws*)
   put₀ N PS (inj₁ (refl , (_ , x , un , nl))) kj ws ws* = fair-tf (row₀ N PS x un nl kj ws ws*)
   put₀ N {w} {w*} PS {j} (inj₂ (inj₁ (x , _ , l , (pl , _) , _ , refl))) kj ws ws* =
-    subst (Fair₀ N w w* false (j ⊕ˡ ws)) (⊕ˡ-++ l (zs* N l) ws*) (proj₂ PS ws (zs* N l ++ ws*) x pl kj)
+    subst (Fair₀ N w w* asPut (j ⊕ˡ ws)) (⊕ˡ-++ l (zs* N l) ws*) (proj₂ PS ws (zs* N l ++ ws*) x pl kj)
   put₀ N PS (inj₂ (inj₂ (_ , x , _ , _ , pl , _ , refl))) kj ws ws* = proj₂ PS ws (ix 0 ∷ ws*) x pl kj
 
   put₁ : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w* K} → SParts N w w* K → ∀ {j l₀ c} → Pσ N j l₀ → K j → ∀ ws ws*
-       → Fair₁ N w w* false (j ⊕ˡ (ix c ∷ ws)) (l₀ ⊕ˡ (ix c ∷ ws*))
+       → Fair₁ N w w* asPut (j ⊕ˡ (ix c ∷ ws)) (l₀ ⊕ˡ (ix c ∷ ws*))
   put₁ N PS (inj₁ (refl , (_ , x , un , nl))) kj ws ws* = fair-tf (row₁ N PS x un nl kj ws ws*)
   put₁ N {w} {w*} PS {j} {c = c} (inj₂ (inj₁ (x , lt , l , (pl , _) , _ , refl))) kj ws ws* =
-    subst (Fair₁ N w w* false (j ⊕ˡ (ix c ∷ ws))) (⊕ˡ-++ l (zs* N l) (ix c ∷ ws*))
+    subst (Fair₁ N w w* asPut (j ⊕ˡ (ix c ∷ ws))) (⊕ˡ-++ l (zs* N l) (ix c ∷ ws*))
       (put-up N x pl (late-dead lt) (ix c ∷ ws) (zs* N l ++ (ix c ∷ ws*)) (proj₂ PS (ix c ∷ ws) (zs* N l ++ (ix c ∷ ws*)) x pl kj))
   put₁ N PS {c = c} (inj₂ (inj₂ (_ , x , _ , _ , pl , _ , refl))) kj ws ws* =
     put-up N x pl (pin-dead x) (ix c ∷ ws) (ix 0 ∷ ix c ∷ ws*) (proj₂ PS (ix c ∷ ws) (ix 0 ∷ ix c ∷ ws*) x pl kj)
@@ -218,7 +248,7 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
   mark-under (b₁ , _ , bd , inj₂ refl) = b₁ , _ , bd , Cuts.Bounded.held-under (Rel.bounded RS) bd
 
   -- Seen from the body's subscription.
-  src-seen : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → SrcX N z z* → Fair₁ N A0 A0* true z z*
+  src-seen : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → SrcX N z z* → Fair₁ N A0 A0* asRow z z*
   src-seen N (mkSrcX _ bf) = bd-up N bf (BdFair.apart bf (ct-body-src-good N))
 
   -- A BODY ROW UNDER A SOURCE MARK lies in a hot row's lane, the hot row

@@ -43,10 +43,10 @@ open import simultaneous.TableKit using (TR)
 open import simultaneous.TableFlat using (end-agree)
 open import simultaneous.AnnRows using (module Ann)
 open import simultaneous.CutAlike using (lvl-btw; pl-btw)
-open import simultaneous.TablePos using (Ren; Tab; Tab*; π; Lvl; Placed; shownᵇ; cut; cut-put; other; Ahead; _⊕ˡ_; ⊑-⊕ˡ)
+open import simultaneous.TablePos using (asRow; Ren; Tab; Tab*; π; Lvl; Placed; shownᵇ; cut; cut-put; other; Ahead; _⊕ˡ_; ⊑-⊕ˡ)
 open import simultaneous.SibFair using (sib-apart)
 open import simultaneous.TableDen using (Aligned; Admits; admits-step; admits-at; tab-at)
-open import simultaneous.TableFair using (LinkedOn; Free; free; seat-dn; seat-of)
+open import simultaneous.TableFair using (LinkedOn; Free; leading; free; seat-dn; seat-of)
 open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*)
 open import simultaneous.TableHot using (annZs; endZs; reader*; module ConnEnv)
 open import simultaneous.ConnCx using (ConnCx; module ConnCx)
@@ -192,8 +192,8 @@ module ConnStab {Γ A B} (cx : ConnCx Γ A B) where
   ... | _ , l₂ = sib-in p j a₀ n₀j (λ lt → ≺-absurd {p ⊕ [ ix 2 ]} {j} lt (Equivalence.from o₂ l₂)) n₂j
 
   -- The connect's other subscriptions lead no hot row.
-  sib-free : ∀ N ⦃ _ : OkAt Sp N ⦄ {i z} → Free (maps env) ρ N true (p ⊕ [ ix i ]) z
-  sib-free N {i} = inj₂ (tt , free (seat-dn [ ix i ] [ ix i ] (seat-of lk N)))
+  sib-free : ∀ N ⦃ _ : OkAt Sp N ⦄ {i z} → Free (maps env) ρ N asRow (p ⊕ [ ix i ]) z
+  sib-free N {i} = inj₂ (leading (free (seat-dn [ ix i ] [ ix i ] (seat-of lk N))))
 
   sib-ahead : ∀ N ⦃ _ : OkAt Sp N ⦄ {i} → ¬ i ≡ 1 → ∀ {j e l} → σc N j e → Rel.Put RS N j l → Ahead j l (p ⊕ [ ix i ]) (p* ⊕ [ ix i ])
   sib-ahead N ne x pl = RestAt.put-ahead RR N (ct-sib-fair N ne)
