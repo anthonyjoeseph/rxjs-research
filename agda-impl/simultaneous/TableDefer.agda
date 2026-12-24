@@ -212,12 +212,12 @@ module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : �
   ... | inj₁ (refl , refl) = ⊥-elim (ne (trans (sym ie′) ig))
   ... | inj₂ x₁            = ld x₁ un′ ie′
 
-  row→′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P′ N) k e → Unpinned e → (Img′ N k e × ¬ Late′ N k) ⊎ (e ≡ skip × PutAt′ N k)
+  row→′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P′ N) k e → Unpinned e → (Img′ N k e × ¬ Late′ N k) ⊎ (e ≡ skip × Late′ N k × PutAt′ N k)
   row→′ N x un with tr-g→ g (P N) x
   ... | inj₁ (refl , refl) = inj₁ (img-g N , nl-g {N})
   ... | inj₂ x₀ with Corr.row→ (R.corr N) x₀ un
   ...   | inj₁ (im , nl)                  = inj₁ (img→ x₀ im , λ { (_ , l) → nl l })
-  ...   | inj₂ (eq , (l , e′ , y , pl) , h) = inj₂ (eq , (l , e′ , tr-g← g* (Q N) y , R.after x₀ , pl) , homed→ h)
+  ...   | inj₂ (eq , lt , (l , e′ , y , pl) , h) = inj₂ (eq , (R.after x₀ , lt) , (l , e′ , tr-g← g* (Q N) y , R.after x₀ , pl) , homed→ h)
 
   late-put′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → Late′ N k → TR (P′ N) k e → e ≡ skip × PutAt′ N k
   late-put′ N (ok , lt) x with tr-g→ g (P N) x
@@ -328,12 +328,6 @@ module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : �
     defer-bcorr    : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (R.Bd N) (R.Bd* N)
     defer-stable : Stable Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ R.Bd R.Bd*
 
-  -- The guard is put nowhere; a child's skip lies where the child's does.
-  skip-off*′ : ∀ {N k l b t} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k skip → ¬ Late′ N k → Put′ N k l → R.Bd* N b t → ¬ φ′ N k ⊑ b
-  skip-off*′ {N} {k} x nl (ok , pl) bd with tr-g→ g (P N) x
-  ... | inj₁ (refl , _) = ⊥-elim (ok (ticks p 0))
-  ... | inj₂ x₀ = subst (λ z → ¬ z ⊑ _) (sym (φ-c {N} {k} (ab N x₀))) (R.skip-off* x₀ (nl-c x₀ nl) pl bd)
-
   rel′ : Rel Sp P′ Q′ p p*
   rel′ = record
     { φ = φ′ ; Put = Put′ ; Late = Late′ ; corr = λ N → corr′ N
@@ -352,7 +346,7 @@ module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : �
     ; after* = after*′
     ; after-φ = after-φ′
     ; pin-after* = pin-after*′
-    ; Bd = R.Bd ; Bd* = R.Bd* ; bounded = defer-bounded ; bounded* = defer-bounded* ; bcorr = defer-bcorr ; across = across-of (λ N → defer-bcorr N) (defer-stable) ; steady = steady-of defer-stable ; skip-off* = skip-off*′ }
+    ; Bd = R.Bd ; Bd* = R.Bd* ; bounded = defer-bounded ; bounded* = defer-bounded* ; bcorr = defer-bcorr ; across = across-of (λ N → defer-bcorr N) (defer-stable) ; steady = steady-of defer-stable }
     where
       in-bk′ : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k e → Unpinned e → ¬ Late′ N k → k ∈ (g ∷ R.bk N (φ′ N k))
       in-bk′ {N} {k} x un nl with tr-g→ g (P N) x

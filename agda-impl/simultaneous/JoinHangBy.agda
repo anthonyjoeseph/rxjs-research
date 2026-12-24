@@ -390,73 +390,11 @@ module JoinHangBy {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       mg-pin-after* : ∀ {N l r} → TR (Q′ N) l (pin r) → c₁ ≼ r
       mg-pin-after* {N} = pin-after-ok (3 + N) n (core op) {ρ*c N} c₁
 
-      -- A PUT SKIP'S IMAGE lies over no boundary of the elaborated merge:
-      -- an outer row's is the source's, below it; past that, a boundary's
-      -- partner pair is ordered apart from every pair fair to its lane,
-      -- which another part's rows are, and a lane's own pair keeps its
-      -- rows' images off its mark (`LOrd`).
-      mg-put-off* : ∀ {N y l b g} ⦃ _ : OkAt Sp N ⦄ → TR ((Pd op) N) y skip → ¬ Late′ N y → Put′ N y l → jbd* op N b g → ¬ φ′ N y ⊑ b
-      mg-put-off* {N} {y} x nl pl b₀ = go (part (j→ x)) (bd*← N b₀)
-        where
-          lane-pair : ∀ {q* a* b g} → oM* N q* (out a*) → BdLM* N q* a* b g
-                    → (∀ {q a} → oM N q (out a) → ∀ {b′} → LOrd N q a b′ b → ⊥) → ⊥
-          lane-pair {q*} {a*} {b} {g} x* bl k = pick (mg-val← N x*)
-            where
-              pick : (Σ Pos λ q → Σ A λ a → oM N q (out a) × q* ≡ φo N q) → ⊥
-              pick (q , a , xo , e) =
-                k xo (LX.l-ord (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (Inter.BCorrX.from (mg-lane-bcorr N xo (subst (λ v → oM* N v (out a*)) e x*))
-                                                                                    (subst (λ v → BdLM* N v a* b g) e bl)))))))))
-
-          outer : ∀ {e₀ b g} → oM N y e₀ → (∀ {a} → ¬ e₀ ≡ out a) → Unpinned e₀ → JP.JBd* N b g → ¬ φ′ N y ⊑ b
-          outer {e₀} {b} {g} x₀ ne u₀ bd h = on bd
-            where
-              nlo = λ l → nl (src-late← x₀ l)
-              zs = φo-ˡ N x₀ u₀
-              φ≡ : φ′ N y ≡ Rel.φ (Out.rel Os) N y ⊕ˡ proj₁ zs
-              φ≡ = trans (mg-φ-outer N x₀ ne) (proj₂ zs)
-              lane : ∀ {q* a*} → oM* N q* (out a*) → BdLM* N q* a* b g → ⊥
-              lane x* bl = lane-pair x* bl λ {q} {a} xo lo →
-                ord-off {true} (proj₁ lo {true} (proj₁ (below N xo) [] (proj₁ zs) x₀ u₀ nlo (λ e → ne (Rel.func (Out.rel Os) x₀ (subst (λ w → oM N w (out a)) (sym e) xo)))))
-                  (subst (_⊑ _) φ≡ h)
-              on : JP.JBd* N b g → ⊥
-              on (outerB b₁)      = off*-mark (Out.rel Os) (e₀ , x₀ , u₀ , nlo) (_ , _ , SameBd.from (Out.bd-pin* Os) (mg-each-bd→ N b₁) , inj₁ refl)
-                                      (⊑-trans (src-⊑ N x₀ ne u₀) h)
-              on (laneB x* _ bl _) = lane x* bl
-              on (laneH x* _ bl _) = lane x* bl
-
-          inlane : ∀ {q a e₀ b g} → oM N q (out a) → LM a (q ⊕ [ ix 1 ]) N y e₀ → (q ⊕ [ ix 1 ]) ≺ y → (¬ e₀ ≡ end → e₀ ≡ skip)
-                 → JP.JBd* N b g → ¬ φ′ N y ⊑ b
-          inlane {q} {a} {b = b} {g} xo ly lq ee bd h = on bd
-            where
-              un = unp₀ ee tt
-              nlL = lane-nl xo ly lq nl
-              lane : ∀ {q* a*} → oM* N q* (out a*) → BdLM* N q* a* b g → ⊥
-              lane x* bl = lane-pair x* bl λ {q′} {a′} xo′ lo → dec (q′ ≟ᵖ q)
-                (λ { refl → proj₂ (proj₂ lo) (subst (λ v → LM v (q ⊕ [ ix 1 ]) N y _) (mg-o-func N xo xo′) ly) lq un nl h })
-                (λ ne → ord-off {true} (proj₁ lo {true} (lane-fair N xo′ xo (λ e → ne (sym e)) ly lq un nlL)) h)
-              on : JP.JBd* N b g → ⊥
-              on (outerB b₁) =
-                let fb = Inter.BCorrX.from (mg-outer-bcorr N) b₁
-                    ofx = OX.o-fair (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ fb)))))) xo
-                in dec (⊑? (proj₁ fb) (q ⊕ [ ix 1 ]))
-                     (λ u → ⊑-≼ h (proj₁ (proj₂ ofx u) ly lq un nl))
-                     (λ nu → proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (twin-lane N xo ly lq (RestAt.twin (Out.rest (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄
-                        (proj₁ ofx nu) ly un nlL)))))) h)
-              on (laneB x* _ bl _) = lane x* bl
-              on (laneH x* _ bl _) = lane x* bl
-
-          go : ∀ {b g} → Part N y skip → JP.JBd* N b g → ¬ φ′ N y ⊑ b
-          go (pmark xo)          _  = ⊥-elim (RO.flat xo (proj₁ (proj₂ (outer-put N (inj₂ (_ , _ , xo , refl)) pl))))
-            where module RO = Rel (Out.rel Os)
-          go (psrc x₀ ne up)     bd = outer x₀ ne (up tt) bd
-          go (plane xo ly lq ee _) bd = inlane xo ly lq ee bd
-          go (phand _ _ _ _ _ ()) bd
-
       rel : Rel Sp (Pd op) Q′ p c₁
       rel = record
         { φ = φ′ ; Put = Put′ ; Late = Late′ ; corr = j-corr ; bk = bk′ ; in-bk = mg-in-bk ; pb-few = pb-few′
         ; func = pd-func {op} ; func* = core-func {op} ; flat = pd-flat {op} ; flat* = core-flat {op}
         ; pin-in = mg-pin-in ; pin-in* = mg-pin-in* ; got = mg-got ; got* = mg-got*
         ; after = mg-after ; after* = mg-after* ; after-φ = mg-after-φ ; pin-after* = mg-pin-after*
-        ; Bd = jbd op ; Bd* = jbd* op ; bounded = jbounded op ; bounded* = jbounded* op ; bcorr = mg-bcorr ; across = mg-across ; steady = steady-of stable ; skip-off* = mg-put-off* }
+        ; Bd = jbd op ; Bd* = jbd* op ; bounded = jbounded op ; bounded* = jbounded* op ; bcorr = mg-bcorr ; across = mg-across ; steady = steady-of stable }
 

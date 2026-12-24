@@ -165,10 +165,6 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     cc-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (Pd op N)) (Late′ N)) (φ′ N) (OwnPut (TR (Pd op N)) (Put′ N)) (jbd op N) (jbd* op N)
     cc-bcorr = GP.PairBy.bcorr hangs
 
-    -- A put skip's image lies over no elaborated boundary.
-    cc-put-off* : ∀ {N y l b g} ⦃ _ : OkAt Sp N ⦄ → TR (Pd op N) y skip → ¬ Late′ N y → Put′ N y l → jbd* op N b g → ¬ φ′ N y ⊑ b
-    cc-put-off* = GP.PairBy.put-off* hangs
-
     ----------------------------------------------------------------------
     -- THE BOUNDED MERGE'S ROWS SETTLE ACROSS CUTS: the generic seated
     -- joiner's (`JoinGenHang.GenHang.Settled.stable`), its lanes never

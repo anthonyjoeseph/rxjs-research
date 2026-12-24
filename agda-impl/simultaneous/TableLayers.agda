@@ -461,12 +461,6 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     cb-putw← N {b* = b*} _ pa (x , l′ , pt , inj₂ refl) lz =
       pa (x , pt) (≺-trans {l′} {l′ ⊕ [ ix 0 ]} {b*} (≺-ext l′ []) lz)
 
-    -- A put skip is no end: re-emitted, its image lies under the lanes'
-    -- flatMap's, over no boundary of the flatMap's, nor a watched hot's.
-    cb-put-off* : ∀ {N k l b g} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k skip → ¬ Late′ N k → Put′ N k l → cb-bd* N b g → ¬ φ′ N k ⊑ b
-    cb-put-off* {N} {k} {l} {b} {g} x nl pt bd =
-      [ (λ { (_ , y , _) → off-re x (Rel.skip-off* R x nl (proj₁ (proj₂ pt)) y) }) , cb-watch-off {N} {k} {l} {b} {g} x nl pt ]′ (cb-only N bd)
-
     cb-keeps′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {b b* g g*} → cb-bd N b g → Mid N b* g* → Btw (Own (TR (P′ N)) (Late′ N)) (Rel.φ R N) b b* → cb-bd* N b* g*
     cb-keeps′ N x (inj₁ y)       btw = cb-keeps N x y btw
     cb-keeps′ N x (inj₂ (y , _)) btw = y
@@ -502,7 +496,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       ; func = Rel.func R ; func* = tab-func n (inner op) uρ*c Dc ad₂ ; flat = Rel.flat R ; flat* = tab-flat n (inner op) uρ*c Dc ad₂
       ; pin-in = Rel.pin-in R ; pin-in* = cb-pin-in* ; got = Rel.got R ; got* = cb-got*
       ; after = Rel.after R ; after* = cb-after* ; after-φ = cb-after-φ ; pin-after* = cb-pin-after*
-      ; Bd = cb-bd ; Bd* = cb-bd* ; bounded = cb-bounded ; bounded* = cb-bounded* ; bcorr = cb-bcorr ; across = across-of cb-bcorr cb-stable ; steady = steady-of cb-stable ; skip-off* = cb-put-off* }
+      ; Bd = cb-bd ; Bd* = cb-bd* ; bounded = cb-bounded ; bounded* = cb-bounded* ; bcorr = cb-bcorr ; across = across-of cb-bcorr cb-stable ; steady = steady-of cb-stable }
 
   -- The closer, listed: the combined run reads it as its hot.
   opaque
@@ -616,8 +610,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         ; put-clear = λ {N} {N′} {k} {e} {l} le x pl cl* → Across.put-clear (Rel.across R) {N} {N′} {k} {e} {l} le x pl (cz-clear {N} {l} cl*) }
       ; steady = record
         { img = λ {N} {N′} {k} le x x′ un nl cl* → Steady.img (Rel.steady R) le x x′ un nl (cz-clear {N} {φ′ N′ k} cl*)
-        ; put = λ {N} {N′} {k} {e} {e′} {l} le x x′ pl cl* → Steady.put (Rel.steady R) le x x′ pl (cz-clear {N} {l} cl*) }
-      ; skip-off* = λ {N} x nl pl bd → Rel.skip-off* R x nl pl (proj₁ (proj₂ (cz-only N bd))) }
+        ; put = λ {N} {N′} {k} {e} {e′} {l} le x x′ pl cl* → Steady.put (Rel.steady R) le x x′ pl (cz-clear {N} {l} cl*) } }
 
   opaque
     unfolding core-rel
@@ -702,10 +695,6 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     sr-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (Rel.Bd R N) (sr-bd* N)
     sr-bcorr N = Inter.forget _ _ _ _ _ (sr-bcorr-env N)
 
-    -- A put skip is imaged as any row is, so over no boundary.
-    sr-put-off* : ∀ {N k l b g} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k skip → ¬ Late′ N k → Put′ N k l → sr-bd* N b g → ¬ φ′ N k ⊑ b
-    sr-put-off* x nl _ b₀ = Cuts.Bounded.gap sr-bounded* b₀ (proj₂ (sr-img _ (skip , x , tt , nl)))
-
     sr-got : ∀ N → Got (P′ N)
     sr-got N = got-ok (3 + N) n (flatMap op f s) {ρ N} (uρ N) p
 
@@ -738,7 +727,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       ; flat = tab-flat n (flatMap op f s) uρ (lw env) ad ; flat* = tab-flat n (elab _ (flatMap op f s)) uρ* (lw* env) ad*
       ; pin-in = sr-pin-in ; pin-in* = sr-pin-in* ; got = sr-got ; got* = sr-got*
       ; after = sr-after ; after* = sr-after* ; after-φ = sr-after-φ ; pin-after* = sr-pin-after*
-      ; Bd = Rel.Bd R ; Bd* = sr-bd* ; bounded = sr-bounded ; bounded* = sr-bounded* ; bcorr = sr-bcorr ; across = across-of (λ N → sr-bcorr N) sr-stable ; steady = steady-of sr-stable ; skip-off* = sr-put-off* }
+      ; Bd = Rel.Bd R ; Bd* = sr-bd* ; bounded = sr-bounded ; bounded* = sr-bounded* ; bcorr = sr-bcorr ; across = across-of (λ N → sr-bcorr N) sr-stable ; steady = steady-of sr-stable }
 
 -- THE FLATMAP'S PARTS: its source's record, under the trigger's hot, and
 -- each lane's, under the hots the lane's elaboration subscribes.

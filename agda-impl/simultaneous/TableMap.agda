@@ -198,11 +198,11 @@ module EvTab {A B : Set} (f : A → B) (g : IE A → IE B)
   leadsOr (inj₁ le) = inj₁ le
   leadsOr (inj₂ ld) = inj₂ (leads→ ld)
 
-  row→′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P′ N) k e → Unpinned e → (Img′ N k e × ¬ R.Late N k) ⊎ (e ≡ skip × PutAt′ N k)
+  row→′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P′ N) k e → Unpinned e → (Img′ N k e × ¬ R.Late N k) ⊎ (e ≡ skip × R.Late N k × PutAt′ N k)
   row→′ N x un with tr-map→ f (P N) x
   ... | e₀ , x₀ , refl with Corr.row→ (R.corr N) x₀ (un→ f e₀ un)
   ...   | inj₁ (im , nl)   = inj₁ (img→ im , nl)
-  ...   | inj₂ (refl , pa) = inj₂ (refl , put→ pa)
+  ...   | inj₂ (refl , lt , pa) = inj₂ (refl , lt , put→ pa)
 
   late-put′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → R.Late N k → TR (P′ N) k e → e ≡ skip × PutAt′ N k
   late-put′ N lt x with tr-map→ f (P N) x
@@ -279,8 +279,7 @@ module EvTab {A B : Set} (f : A → B) (g : IE A → IE B)
     ; steady = record
       { img = λ {N} {N′} le x x′ un nl cl* → let (_ , x₀′ , u₀) = back-row N′ x′ un in
           Steady.img R.steady le (proj₁ (proj₂ (tr-map→ f (P N) x))) x₀′ u₀ nl cl*
-      ; put = λ {N} {N′} le x x′ pl cl* → Steady.put R.steady le (proj₁ (proj₂ (tr-map→ f (P N) x))) (proj₁ (proj₂ (tr-map→ f (P N′) x′))) pl cl* }
-    ; skip-off* = λ {N} x → R.skip-off* (tr-skip← f (P N) x) }
+      ; put = λ {N} {N′} le x x′ pl cl* → Steady.put R.steady le (proj₁ (proj₂ (tr-map→ f (P N) x))) (proj₁ (proj₂ (tr-map→ f (P N′) x′))) pl cl* } }
 
 ev-tab : ∀ {A B : Set} (f : A → B) (g : IE A → IE B)
        → (∀ {e e′} → M e e′ → M (ev f e) (ev g e′))

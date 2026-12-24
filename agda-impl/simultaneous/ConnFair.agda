@@ -80,7 +80,7 @@ fair-off {R = R} Rr N F {k} x zs refl = go x
     unp-off : ∀ {e} → TR _ k e → Unpinned e → ⊥
     unp-off y un with Corr.row→ C y un
     ... | inj₁ (_ , nl)  = proj₁ (proj₂ (proj₂ (fair-ord (proj₁ pa zs [] y un nl tt)))) (⊑-refl (k ⊕ˡ zs))
-    ... | inj₂ (_ , pa′) = put-off y (proj₂ (proj₂ (proj₂ (proj₁ pa′))))
+    ... | inj₂ (_ , _ , pa′) = put-off y (proj₂ (proj₂ (proj₂ (proj₁ pa′))))
 
     go : ∀ {e} → TR _ k e → ⊥
     go {pin r} y = put-off y (proj₁ (proj₂ (proj₂ (proj₂ (proj₁ (Corr.pin→ C y))))))

@@ -456,25 +456,6 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
       go true  = ⊑-trans {l} {under l} {emitAt (under l)} und (⊑-⊕ˡ (under l) (ix 1 ∷ ix 1 ∷ ix 1 ∷ ix 0 ∷ []))
       go false = und
 
-  -- A skip the reader puts is no end and no pin's, so a skip its source
-  -- shows: its image lies under the source's, over no boundary of the
-  -- elaborated source, where the elaborated reader's are.
-  rd-put-off* : Admits D′ q → ∀ {N k l b g} ⦃ _ : OkAt Sp₀ N ⦄ → TR (P N) k skip → ¬ Lateᵣ N k → Putᵣ N k l → rd-bd* N b g → ¬ φᵣ N k ⊑ b
-  rd-put-off* ad {N} {k} {b = b} x nl pt bd = go (endAt (P N) k) refl
-    where
-      -- the source's row: a skip it shows, a pin's being late
-      from : ∀ {y} → (∀ {r} → ¬ TR (S N) (up y) (pin r)) → Rejoin q (TR (S N)) y skip → TR (S N) (up y) skip
-      from np (shown {q = q₀} y′ _ _) = subst (λ z → TR (S N) z skip) (sym (up-⊕ q₀ (sub q))) y′
-      from np (heard {q = q₀} y′ _)   = ⊥-elim (np (subst (λ z → TR (S N) z (pin _)) (sym (up-⊕ q₀ (sub q))) y′))
-
-      src : endAt (P N) k ≡ false → TR (S N) (up k) skip
-      src eq = from (λ py → nl (eq , inj₁ (_ , py))) (rd-rejoin→ x)
-
-      go : ∀ c → endAt (P N) k ≡ c → ¬ (if c then headOr (q* ⊕ [ last ]) (endsOf (Q N)) else imgAt N (Rel.φ R₀ N (up k))) ⊑ b
-      go true  eq _ = skip≢end (tab-func n′ (connected (here refl)) uρ′ D′ ad x (endAt-E (P N) eq))
-      go false eq h = Rel.skip-off* R₀ (src eq) (λ lt → nl (eq , inj₂ lt)) (proj₁ (proj₂ (proj₂ pt))) (proj₂ (rd-bd*-src bd))
-                        (⊑-trans {Rel.φ R₀ N (up k)} {imgAt N (Rel.φ R₀ N (up k))} {b} (img-ext N (Rel.φ R₀ N (up k))) h)
-
   rd-bounded* : Admits D*′ q* → Cuts.Bounded (λ N → TR (Q N)) rd-bd*
   rd-bounded* ad* = tree-bounded false n′ (elab (ext ρι) (connected (here refl))) ρ*′ uρ*′ D*′ q* ad*
 
@@ -496,8 +477,7 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
     ; pin-in = rd-pin-in ; pin-in* = rd-pin-in* ; got = rd-got ; got* = rd-got*
     ; after = rd-after ; after* = rd-after* ; after-φ = rd-after-φ al ; pin-after* = rd-pin-after*
     ; Bd = Rel.Bd R₀ ; Bd* = rd-bd* ; bounded = rd-bounded ; bounded* = rd-bounded* ad* ; bcorr = λ N → rd-bcorr N ⦃ src-ok lk N ⦄
-    ; across = across-of (λ N → rd-bcorr N ⦃ src-ok lk N ⦄) (stable-sub (src-ok lk) rd-stable) ; steady = steady-of (stable-sub (src-ok lk) rd-stable)
-    ; skip-off* = λ {N} {k} {l} {b} {g} ⦃ _ ⦄ → rd-put-off* ad {N} {k} {l} {b} {g} ⦃ src-ok lk N ⦄ }
+    ; across = across-of (λ N → rd-bcorr N ⦃ src-ok lk N ⦄) (stable-sub (src-ok lk) rd-stable) ; steady = steady-of (stable-sub (src-ok lk) rd-stable) }
 
   -- An image carried under the readers: one label each side, then the
   -- emit's.

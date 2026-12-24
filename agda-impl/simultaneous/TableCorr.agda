@@ -13,7 +13,7 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; _≤_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_])
-open import Data.Empty using (⊥)
+open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (⊤; tt)
 open import Function using (_⇔_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
@@ -39,7 +39,7 @@ open import simultaneous.TableKit using (Got; TR; M)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 
 -- TWO RUNS CORRESPOND along `φ`, subscribed at `s` and `s*`: each
--- unpinned plain row on its image, a skip possibly put late instead, as
+-- unpinned plain row on its image, a late skip put late instead, as
 -- every pin is (`put`, homed in the subscription's instant or a carried
 -- row's before it), past the run's end too, where a joiner still live
 -- shows its lane's pins; each shown elaborated row back on a plain one; each
@@ -77,7 +77,7 @@ record Corr {A : Set} (s s* : Pos) (φ : Pos → Pos) (Put : Pos → Pos → Set
             × Homed k
 
   field
-    row→   : ∀ {k e} → L k e → Unpinned e → (Imaged k e × ¬ Late k) ⊎ (e ≡ skip × PutAt k)
+    row→   : ∀ {k e} → L k e → Unpinned e → (Imaged k e × ¬ Late k) ⊎ (e ≡ skip × Late k × PutAt k)
     late-put : ∀ {k e} → Late k → L k e → e ≡ skip × PutAt k
     pin→   : ∀ {k p} → L k (pin p) → PinAt k p
     put-before : ∀ {k l k′ e′} → L k skip → Put k l → L k′ e′ → Unpinned e′ → ¬ Late k′ → k ≺ k′ → l ≼ φ k′
@@ -110,7 +110,7 @@ corr-≃ : ∀ {A s s* φ Put Late} {L K : EmissionSet A} {L* K* : EmissionSet (
        → (∀ {k e} → L* k e → K* k e) → (∀ {k e} → K* k e → L* k e)
        → Corr s s* φ Put Late L L* → Corr s s* φ Put Late K K*
 corr-≃ {A} {s} {s*} {φ} {Put} {Late} {L} {K} {L*} {K*} to from to* from* C = record
-  { row→ = λ x un → [ (λ { (im , nl) → inj₁ (imaged im , nl) }) , (λ { (eq , pa) → inj₂ (eq , putAt pa) }) ] (C.row→ (from x) un)
+  { row→ = λ x un → [ (λ { (im , nl) → inj₁ (imaged im , nl) }) , (λ { (eq , lt , pa) → inj₂ (eq , lt , putAt pa) }) ] (C.row→ (from x) un)
   ; late-put = λ lt x → let (eq , pa) = C.late-put lt (from x) in eq , putAt pa
   ; pin→ = λ x → pinAt (C.pin→ (from x))
   ; put-before = λ x pl x′ un′ nl lt → C.put-before (from x) pl (from x′) un′ nl lt
@@ -254,8 +254,6 @@ across-of {Sp = Sp} {P = P} {Q} {φ} {Put} {Late} {Bd} {Bd*} C S = record
 -- imaged alike across cuts before the elaborated hangs (`steady`).
 --
 -- LATE ROWS (`Late`) have no image: the order facts are over the rest.
--- A skip put rather than imaged still lies over no elaborated boundary
--- (`skip-off*`), as an image, a row, does not.
 record Rel {A : Set} (Sp : ℕ → Set) (P : ℕ → Maybe (Tb.Listed A)) (Q : ℕ → Maybe (Tb.Listed (IE A))) (s s* : Pos) : Set₁ where
   field
     φ           : ℕ → Pos → Pos
@@ -272,7 +270,6 @@ record Rel {A : Set} (Sp : ℕ → Set) (P : ℕ → Maybe (Tb.Listed A)) (Q : �
     bcorr       : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P N)) (Late N)) (φ N) (OwnPut (TR (P N)) (Put N)) (Bd N) (Bd* N)
     across      : Across Sp (λ N → TR (P N)) (λ N → TR (Q N)) φ Put Late Bd Bd*
     steady      : Steady Sp (λ N → TR (P N)) (λ N → TR (Q N)) φ Put Late Bd*
-    skip-off*   : ∀ {N k l b g} ⦃ _ : OkAt Sp N ⦄ → TR (P N) k skip → ¬ Late N k → Put N k l → Bd* N b g → ¬ φ N k ⊑ b
     func        : ∀ {N y e e′} → TR (P N) y e → TR (P N) y e′ → e ≡ e′
     func*       : ∀ {N y e e′} → TR (Q N) y e → TR (Q N) y e′ → e ≡ e′
     flat        : ∀ {N y e l ys e′} → TR (P N) y e → TR (P N) (y ⊕ (l ∷ ys)) e′ → ⊥
@@ -286,12 +283,11 @@ record Rel {A : Set} (Sp : ℕ → Set) (P : ℕ → Maybe (Tb.Listed A)) (Q : �
     after-φ     : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P N) k e → Unpinned e → ¬ Late N k → s* ≼ φ N k
     pin-after*  : ∀ {N l r} → TR (Q N) l (pin r) → s* ≼ r
 
--- NO OWN ROW'S IMAGE LIES OVER AN ELABORATED BOUNDARY: an imaged row's
--- image is a row; a put one's by `skip-off*`.
+-- NO OWN ROW'S IMAGE LIES OVER AN ELABORATED BOUNDARY: it is a row.
 off* : ∀ {A Sp P Q s s*} (R : Rel {A} Sp P Q s s*) {N k b g} ⦃ _ : OkAt Sp N ⦄ → Own (TR (P N)) (Rel.Late R N) k → Rel.Bd* R N b g → ¬ Rel.φ R N k ⊑ b
 off* R {N} (e , x , un , nl) bd with Corr.row→ (Rel.corr R N) x un
 ... | inj₁ ((_ , y , _) , _)        = Cuts.Bounded.gap (Rel.bounded* R) bd y
-... | inj₂ (refl , ((_ , _ , _ , pl) , _)) = Rel.skip-off* R x nl pl bd
+... | inj₂ (_ , lt , _)             = ⊥-elim (nl lt)
 
 -- Nor over a connect a boundary waits on, which lies under it.
 off*-mark : ∀ {A Sp P Q s s*} (R : Rel {A} Sp P Q s s*) {N k z*} ⦃ _ : OkAt Sp N ⦄ → Own (TR (P N)) (Rel.Late R N) k → Mark (Rel.Bd* R N) z* → ¬ Rel.φ R N k ⊑ z*

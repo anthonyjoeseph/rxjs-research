@@ -124,10 +124,6 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       cc-stable : Stable Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ (jbd (mergeᶠ (just k))) (jbd* (mergeᶠ (just k)))
       cc-stable = ConcatPair.Pair.cc-stable n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
 
-      -- A put skip's image lies over no elaborated boundary.
-      cc-put-off* : ∀ {N y l b g} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) y skip → ¬ Late′ N y → Put′ N y l → jbd* (mergeᶠ (just k)) N b g → ¬ φ′ N y ⊑ b
-      cc-put-off* = ConcatPair.Pair.cc-put-off* n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
-
       cc-got : ∀ N → Got (P′ N)
       cc-got N = pd-got (mergeᶠ (just k)) N
 
@@ -155,7 +151,7 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         ; func = pd-func {(mergeᶠ (just k))} ; func* = core-func {(mergeᶠ (just k))} ; flat = pd-flat {(mergeᶠ (just k))} ; flat* = core-flat {(mergeᶠ (just k))}
         ; pin-in = cc-pin-in ; pin-in* = cc-pin-in* ; got = cc-got ; got* = cc-got*
         ; after = cc-after ; after* = cc-after* ; after-φ = cc-after-φ ; pin-after* = cc-pin-after*
-        ; Bd = jbd (mergeᶠ (just k)) ; Bd* = jbd* (mergeᶠ (just k)) ; bounded = jbounded (mergeᶠ (just k)) ; bounded* = jbounded* (mergeᶠ (just k)) ; bcorr = cc-bcorr ; across = across-of (λ N → cc-bcorr N) cc-stable ; steady = steady-of cc-stable ; skip-off* = cc-put-off* }
+        ; Bd = jbd (mergeᶠ (just k)) ; Bd* = jbd* (mergeᶠ (just k)) ; bounded = jbounded (mergeᶠ (just k)) ; bounded* = jbounded* (mergeᶠ (just k)) ; bcorr = cc-bcorr ; across = across-of (λ N → cc-bcorr N) cc-stable ; steady = steady-of cc-stable }
 
       -- THE BOUNDED MERGE'S ORDER FACTS: the generic seated joiner's,
       -- each named in full (a module application here exhausts the heap),

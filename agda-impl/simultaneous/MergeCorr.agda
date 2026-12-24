@@ -376,6 +376,9 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         lane-at {N} {k = k} {skip}  xo y ee _        = subst (RT N xo k) (ee (λ ())) y
         lane-at {N} {k = k} {pin _} xo y ee _        = subst (RT N xo k) (ee (λ ())) y
 
+        lane-late← : ∀ {N q a k e} (xo : oM N q (out a)) → RT N xo k e → RS N xo ≺ k → RL (RC′ N xo) k → Late′ N k
+        lane-late← {N} {k = k} xo y lt l = subst (lateAt N k) (sym (mg-holder N xo y lt)) l
+
         src-late→ : ∀ {N k e} → oM N k e → Late′ N k → RO.Late N k
         src-late→ {N} {k} x l = proj₂ (subst (lateAt N k) (mg-unheld N x) l)
 

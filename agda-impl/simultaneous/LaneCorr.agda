@@ -282,10 +282,10 @@ module LaneCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- THE LANE'S CORRESPONDENCE, field by field.
     row-at : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄ {k e} → TR (LaneRec.tab R) k e → Unpinned e
            → (Corr.Imaged (Rel.corr (Out.rel (LaneRec.lane R)) N) k e × ¬ Rel.Late (Out.rel (LaneRec.lane R)) N k)
-             ⊎ (e ≡ skip × Corr.PutAt (Rel.corr (Out.rel (LaneRec.lane R)) N) k)
-           → (LImaged R k e × ¬ Rel.Late (Out.rel (LaneRec.lane R)) N k) ⊎ (e ≡ skip × LPutAt R k)
+             ⊎ (e ≡ skip × Rel.Late (Out.rel (LaneRec.lane R)) N k × Corr.PutAt (Rel.corr (Out.rel (LaneRec.lane R)) N) k)
+           → (LImaged R k e × ¬ Rel.Late (Out.rel (LaneRec.lane R)) N k) ⊎ (e ≡ skip × Rel.Late (Out.rel (LaneRec.lane R)) N k × LPutAt R k)
     row-at R x un (inj₁ (im , nl)) = inj₁ (img R x un nl im , nl)
-    row-at R x un (inj₂ (eq , pa)) = inj₂ (eq , put-at R x eq pa)
+    row-at R x un (inj₂ (eq , lt , pa)) = inj₂ (eq , lt , put-at R x eq pa)
 
     pin-back : ∀ {N} (R : LaneRec N) {r p′} → (∀ {k₀ a} → TR (LaneRec.tab R) k₀ (out a) → iφ R k₀ ≺ p′ → k₀ ≺ r)
              → ∀ {k₀ a} → TR (LaneRec.tab R) k₀ (out a) → lφ R k₀ ≺ p′ → k₀ ≺ r
@@ -294,7 +294,7 @@ module LaneCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         (subst (_≺ p′) (out-F R (endAt-F R x₀ (λ ()))) h))
 
     lane-row→ : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄ {k e} → TR (LaneRec.tab R) k e → Unpinned e
-              → (LImaged R k e × ¬ Rel.Late (Out.rel (LaneRec.lane R)) N k) ⊎ (e ≡ skip × LPutAt R k)
+              → (LImaged R k e × ¬ Rel.Late (Out.rel (LaneRec.lane R)) N k) ⊎ (e ≡ skip × Rel.Late (Out.rel (LaneRec.lane R)) N k × LPutAt R k)
     lane-row→ {N} R x un = row-at R x un (Corr.row→ (Rel.corr (Out.rel (LaneRec.lane R)) N) x un)
 
     lane-late-put : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄ {k e} → Rel.Late (Out.rel (LaneRec.lane R)) N k → TR (LaneRec.tab R) k e → e ≡ skip × LPutAt R k

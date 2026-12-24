@@ -86,7 +86,7 @@ module SpinTab {A : Set} (p p* : Pos) where
     ; home = λ {k} x _ _ → mk⇔ (λ _ → same x) (λ _ → inst-⊕ p* [ lastL k ]) }
     where
       row→′ : ∀ {k e} → TR (P N) k e → Unpinned e
-            → ((Σ (Ev (IE A)) λ e′ → TR (Q N) (φ′ N k) e′ × M e e′) × ¬ ⊥) ⊎ (e ≡ skip × Corr.PutAt (corr′ N) k)
+            → ((Σ (Ev (IE A)) λ e′ → TR (Q N) (φ′ N k) e′ × M e e′) × ¬ ⊥) ⊎ (e ≡ skip × ⊥ × Corr.PutAt (corr′ N) k)
       row→′ x _ with sp→ x
       ... | i , lt , refl , refl = inj₁ ((skip , subst (λ z → TR (Q N) z skip) (sym (φ-ix {N} i)) (sp← lt) , m-ss {A}) , (λ ()))
 
@@ -114,7 +114,6 @@ module SpinTab {A : Set} (p p* : Pos) where
         (SpinPair.corr p p* N (φ′ N) (λ _ → ⊥) (λ _ _ → ⊥) rows* (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()))
     ; across = record { back-clear = λ _ x _ _ cl* → back-clear′ x cl* ; put-clear = λ _ _ () }
     ; steady = record { img = λ _ _ _ _ _ _ → (λ ()) , refl ; put = λ _ _ _ () }
-    ; skip-off* = λ _ _ ()
     ; func = λ x x′ → trans (proj₂ (proj₂ (proj₂ (sp→ x)))) (sym (proj₂ (proj₂ (proj₂ (sp→ x′)))))
     ; func* = λ y y′ → trans (proj₂ (proj₂ (proj₂ (sp→ y)))) (sym (proj₂ (proj₂ (proj₂ (sp→ y′)))))
     ; flat = spin-flat

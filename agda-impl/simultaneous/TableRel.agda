@@ -217,8 +217,10 @@ module ConnCoh {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
   conn-put : ∀ N y {l} → Rel.Put (Out.rel (conn-rel n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk)) N y l
                        → Rel.Put (Out.rel (conn-rel n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′)) N y l
   conn-put N y {l} = put-if ((ConnRel.C.isBody n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk) N y) (body-eq N y) (λ _ pr → put→ (bφ N y) (proj₁ pr) , proj₂ pr)
-    (λ _ → λ { (r , inj₁ (e , (e₀ , x , u , nl))) → r , inj₁ (trans e (conn-φ N y) , (e₀ , x , u , nl→ (sφ N (up y)) nl))
-             ; (r , inj₂ (l′ , (l₀ , (pu , y*) , e₀) , e)) → r , inj₂ (l′ , (l₀ , (put→ (sφ N (up y)) pu , y*) , e₀) , e) })
+    (λ _ → λ { (r , l₀ , inj₁ (e , (e₀ , x , u , nl)) , eq) →
+                 r , l₀ , inj₁ (trans e (cong (_⊕ˡ annZs (Tab n s ρ (p ⊕ [ ix 1 ]) N) p* (up y)) (φ≡ (sφ N (up y)))) , (e₀ , x , u , nl→ (sφ N (up y)) nl)) , eq
+             ; (r , l₀ , inj₂ (inj₁ (x , l′ , (pu , y*) , e)) , eq) → r , l₀ , inj₂ (inj₁ (x , l′ , (put→ (sφ N (up y)) pu , y*) , e)) , eq
+             ; (r , l₀ , inj₂ (inj₂ (q , x , l′ , r* , pu , y* , e)) , eq) → r , l₀ , inj₂ (inj₂ (q , x , l′ , r* , put→ (sφ N (up y)) pu , y* , e)) , eq })
 
   -- Both, in the spelling `Coh` checks against.
   conn-same : ∀ N y → CohAt n (connect s b) (conn-rel n s b Fs Fb) ρ uρ ρι ρ* uρ* E E′ p p* a a′ a* a*′ al al′ lk lk′ N y

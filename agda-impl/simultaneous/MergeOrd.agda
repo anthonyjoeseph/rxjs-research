@@ -96,18 +96,18 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       -- THE FIELDS.  Each splits its row's join by pattern, never by a
       -- `with`: a `with` here abstracts over a context holding the
       -- elaborated tables.
-      row-step : ∀ N ⦃ _ : OkAt Sp N ⦄ {k} (x₀ : oM N k skip) → (CO.Imaged N k skip × ¬ RO.Late N k) ⊎ (_≡_ {A = Ev A} skip skip × CO.PutAt N k)
-               → (MImaged N k skip × ¬ Late′ N k) ⊎ (_≡_ {A = Ev B} skip skip × MPutAt N k)
+      row-step : ∀ N ⦃ _ : OkAt Sp N ⦄ {k} (x₀ : oM N k skip) → (CO.Imaged N k skip × ¬ RO.Late N k) ⊎ (_≡_ {A = Ev A} skip skip × RO.Late N k × CO.PutAt N k)
+               → (MImaged N k skip × ¬ Late′ N k) ⊎ (_≡_ {A = Ev B} skip skip × Late′ N k × MPutAt N k)
       row-step N x₀ (inj₁ (im , nl)) = inj₁ (img-step N x₀ nl im , λ l → nl (src-late→ x₀ l))
-      row-step N x₀ (inj₂ (_ , pa))  = inj₂ (refl , putAt-src N x₀ pa)
+      row-step N x₀ (inj₂ (_ , lt , pa)) = inj₂ (refl , src-late← x₀ lt , putAt-src N x₀ pa)
 
       row-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e} (xo : oM N q (out a)) → Runs N q → (y : RT N xo k e) (ly : RS N xo ≺ k) → ¬ Off N q k → Work e → Unpinned e
-               → (Corr.Imaged (lane-corr (RC N xo) ⦃ rc-ok N xo ⦄) k e × ¬ RL (RC N xo) k) ⊎ (e ≡ skip × Corr.PutAt (lane-corr (RC N xo) ⦃ rc-ok N xo ⦄) k)
-               → (MImaged N k e × ¬ Late′ N k) ⊎ (e ≡ skip × MPutAt N k)
+               → (Corr.Imaged (lane-corr (RC N xo) ⦃ rc-ok N xo ⦄) k e × ¬ RL (RC N xo) k) ⊎ (e ≡ skip × RL (RC N xo) k × Corr.PutAt (lane-corr (RC N xo) ⦃ rc-ok N xo ⦄) k)
+               → (MImaged N k e × ¬ Late′ N k) ⊎ (e ≡ skip × Late′ N k × MPutAt N k)
       row-lane N xo r y ly nc w un (inj₁ (im , nl)) = inj₁ (img-lane N xo r y ly un nl nc w im , λ l → nl (lane-late→ xo y ly l))
-      row-lane N xo r y ly nc w _ (inj₂ (eq , pa)) = inj₂ (eq , putAt-lane N xo r y ly nc pa)
+      row-lane N xo r y ly nc w _ (inj₂ (eq , lt , pa)) = inj₂ (eq , lane-late← xo y ly lt , putAt-lane N xo r y ly nc pa)
 
-      row-j : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → MJ.Jc N k e → Unpinned e → (MImaged N k e × ¬ Late′ N k) ⊎ (e ≡ skip × MPutAt N k)
+      row-j : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → MJ.Jc N k e → Unpinned e → (MImaged N k e × ¬ Late′ N k) ⊎ (e ≡ skip × Late′ N k × MPutAt N k)
       row-j N (Joining.val xo) un                    = inj₁ (img-mark N xo , mark-late xo)
       row-j N (Joining.step x₀) un                   = row-step N x₀ (CO.row→ N x₀ tt)
       row-j N (Joining.opin _) un                    = ⊥-elim un
@@ -124,7 +124,7 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       row-j N (Joining.rpass () _ _) un
       row-j N (Joining.rhand () _) un
 
-      row→′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (Pd op N) k e → Unpinned e → (MImaged N k e × ¬ Late′ N k) ⊎ (e ≡ skip × MPutAt N k)
+      row→′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (Pd op N) k e → Unpinned e → (MImaged N k e × ¬ Late′ N k) ⊎ (e ≡ skip × Late′ N k × MPutAt N k)
       row→′ N x un = row-j N (j→ x) un
 
       late-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e} (xo : oM N q (out a)) → Runs N q → RT N xo k e → RS N xo ≺ k → ¬ Off N q k

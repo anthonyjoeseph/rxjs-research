@@ -235,7 +235,7 @@ module Erase {A : Set} (t : EmissionSet A) (u : EmissionSet (IE A))
       → (Σ Pos λ l → Img k l × Σ (Ev (IE A)) λ e′ → u l e′ × Few u l × M e e′) ⊎ (e ≡ skip × Into Img u PB root k)
   img {k} x un _ fw with cutS fw {bP fw} ≤-refl′
   ... | ag with Corr.row→ (T (bP fw)) (RP.to-row (RP.now ag) (≼-refl {k}) x) un
-  ...   | inj₂ (eq , pa) = inj₂ (eq , into ag (RP.to-row (RP.now ag) (≼-refl {k}) x) pa)
+  ...   | inj₂ (eq , _ , pa) = inj₂ (eq , into ag (RP.to-row (RP.now ag) (≼-refl {k}) x) pa)
   ...   | inj₁ (im , nl) with imaged ag x un nl im
   ...     | e′ , y , fw* , mt = inj₁ (φ (bP fw) k , (bP fw , RP.now ag , refl , _ , x , un , nl , fw , fw* , e′ , y , mt) , e′ , y , fw* , mt)
 

@@ -44,13 +44,13 @@ open import simultaneous.HorizonCorr using (module Inter; module SubX; Own; OwnP
 open import simultaneous.HorizonConn using (Mark)
 open import denotation.Up using (up; up-⊕)
 open import simultaneous.TableEnv
-  using (twin-ext; Ren; ψ; π; Linked; Lvl; Placed; shownᵇ; Alike; alike; cut; cut-put; before-lane;
+  using (Tab*; twin-ext; Ren; ψ; π; Linked; Lvl; Placed; shownᵇ; Alike; alike; cut; cut-put; before-lane;
   lane-of; lane-of-ext; row-free; linked-l; linked-r; linked-r*; Aligned; AlignedAt; LinkedOn;
   Rest; RestAt; Out; EnvR; maps; lw; lw*; Admits; EnvCut; BdFair; Fair; Parts; PutPast; Order;
   Ahead; Twin; relMap; _⊕ˡ_; ⊕ˡ-++; ⊑-⊕ˡ; Maps; apart-ext; fair; fair-wk; fair-ord; fair-flip;
   LaneAt; LaneFair; LaneFree; ord-down; late; other; Below; b-at; b-via; below-trans;
   world-lane′; tab-at; den; seat-at; seat-of)
-open import simultaneous.TableHot using (reader*; module ConnEnv)
+open import simultaneous.TableHot using (annZs; module ConnEnv)
 open import simultaneous.JoinRest using (lvl-sub*; lvl-dn*; lvl-wk; pl-sub*; down)
 open import simultaneous.ConnTable using (module Conn; if-t; if-t→; if-t←; if-f→; if-f←)
 open import simultaneous.ConnFair using (module ConnFair; lane-or-over)
@@ -141,6 +141,10 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
 
   open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (zs; to-src; p-off; as-true; fair-up)
 
+  -- An elaborated source row, down the annotation.
+  zs* : ℕ → Pos → List Label
+  zs* N l = annZs (Tab* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) N) p* l
+
   ----------------------------------------------------------------------
   -- A connect row
 
@@ -216,7 +220,7 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
     hotS = alike
       (λ {k} x un nl → lvl-sub* (cut srcS (src-row N x) un nl) (qj* (src-row N x) un nl) (zs N k))
       (λ { x (l , pr , refl) → pl-sub* (cut-put srcS (src-row N x) pr)
-             (≺-≼-≺ {q*} {p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]} {l} q11* (Rel.after* RS (proj₂ (proj₂ pr)))) [ sub (reader* p*) ] })
+             (≺-≼-≺ {q*} {p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]} {l} q11* (Rel.after* RS (proj₂ (proj₂ pr)))) (zs* N l) })
       (λ {k} {_} {v} {ys} x eq → ⊥-elim (before-lane {p = p ⊕ [ ix 1 ]} {k = k} {v = v} {ys = ys} q1 (Rel.after RS (src-row N x)) eq))
 
     alB : AlignedAt (Ψ′ Rs) ρ′ N q q*
@@ -238,19 +242,21 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
     ... | echoR {j} refl sx u₀ refl = subst (Lvl false q q* (j ⊕ [ ix 0 ])) (sym (ct-φc-echo sx)) (src-lvl sx u₀ (nl-echo sx nl))
     ... | pinR refl _ refl = ⊥-elim un
 
-    -- A source row's put, where the source puts it, one label down.
-    src-put : ∀ {j e₀ l′} → σc N j e₀ → π (srcMap Rs N) j l′ → Placed q q* (j ⊕ [ ix 0 ]) (l′ ⊕ [ ix 0 ])
-    src-put {j} x (l , pr , refl) =
-      pl-sub* (pl-dn (pl-sub* (cut-put srcS x pr) ql [ sub (reader* p*) ]) (qj x) (ix 0))
-        (≺-trans {q*} {l} {l ⊕ [ sub (reader* p*) ]} ql (≺-ext l [])) [ ix 0 ]
-      where ql = ≺-≼-≺ {q*} {p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]} {l} q11* (Rel.after* RS (proj₂ (proj₂ pr)))
+    -- A source row put on an elaborated source row, both labels down.
+    src-dn : ∀ {j e₀ l} → σc N j e₀ → Rel.Put RS N j l → ∀ {e*} → σe N l e* → ∀ ys → Placed q q* (j ⊕ [ ix 0 ]) (l ⊕ˡ ys)
+    src-dn {j} {l = l} x pt y ys =
+      pl-sub* (pl-dn (cut-put srcS x (pt , _ , y)) (qj x) (ix 0)) (≺-≼-≺ {q*} {p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]} {l} q11* (Rel.after* RS y)) ys
+
+    -- A source row's put, one label down.
+    src-put : ∀ {j e₀ l′} → σc N j e₀ → Pσ N j l′ → Placed q q* (j ⊕ [ ix 0 ]) (l′ ⊕ [ ix 0 ])
+    src-put x (inj₁ (refl , (_ , x′ , u′ , nl′))) = lvl-placed (src-lvl x′ u′ nl′)
+    src-put {j} x (inj₂ (inj₁ (_ , l , (pt , _ , y) , refl))) =
+      substᴾ (Placed q q* (j ⊕ [ ix 0 ])) (sym (⊕ˡ-++ l (zs* N l) [ ix 0 ])) (src-dn x pt y (zs* N l ++ [ ix 0 ]))
+    src-put x (inj₂ (inj₂ (_ , _ , _ , _ , pt , y , refl))) = src-dn x pt y (ix 0 ∷ ix 0 ∷ [])
 
     c-src-put : ∀ {j e₀ l} → σc N j e₀ → Put′ N (j ⊕ [ ix 0 ]) l → Placed q q* (j ⊕ [ ix 0 ]) l
-    c-src-put {j} x pu with if-f→ (echo-false x) pu
-    ... | _ , inj₁ (refl , (_ , x′ , u′ , nl′)) =
-      subst (Placed q q* (j ⊕ [ ix 0 ])) (sym (ct-φc-echo x))
-        (lvl-placed (src-lvl (subst (λ z → σc N z _) (up-⊕ j (ix 0)) x′) u′ (subst (λ z → ¬ Rel.Late RS N z) (up-⊕ j (ix 0)) nl′)))
-    ... | _ , inj₂ (l′ , pl , refl) = src-put x (subst (λ z → π (srcMap Rs N) z l′) (up-⊕ j (ix 0)) pl)
+    c-src-put x pu with echo-put x pu
+    ... | _ , _ , _ , x′ , eq , pl , refl = substᴾ (λ z → Placed q q* z _) (sym eq) (src-put x′ pl)
 
     c-put : ∀ {k e l} → TR (P N) k e → π (relMap ct-rel N) k l → Placed q q* k l
     c-put x (pu , _) with row x
@@ -435,35 +441,21 @@ module ConnOrd {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
       subst (Fair (maps env) ρ N w w* true (j ⊕ [ ix 0 ] ⊕ˡ zs′)) (⊕ˡ-++ (Rel.φ RS N j) (zs N j) (ix 0 ∷ zs*))
         (proj₁ G zs′ (zs N j ++ ix 0 ∷ zs*) x un nl)
 
-  -- A put the hot's map makes, one label down.
-  src-put : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → SrcParts N w w* → ∀ {j e₀ l l′} zs′ zs* → σc N j e₀ → π (srcMap Rs N) j l′ → l ≡ l′ ⊕ [ ix 0 ]
-          → Fair (maps env) ρ N w w* false (j ⊕ [ ix 0 ] ⊕ˡ zs′) (l ⊕ˡ zs*)
-  src-put N G zs′ zs* x (l₀ , (pt , _) , refl) refl = proj₂ G zs′ (sub (reader* p*) ∷ ix 0 ∷ zs*) x pt
-
-  -- At the row's image, the row unpinned and not late.
-  src-img : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → SrcParts N w w* → ∀ {j e₀ l} zs′ zs* → σc N j e₀
-          → l ≡ φ′ N (j ⊕ [ ix 0 ]) → Own (σc N) (Rel.Late RS N) (up (j ⊕ [ ix 0 ]))
-          → Fair (maps env) ρ N w w* false (j ⊕ [ ix 0 ] ⊕ˡ zs′) (l ⊕ˡ zs*)
-  src-img N {w} {w*} G {j} {e₀} {l} zs′ zs* x eq (e′ , x′ , u′ , nl′) =
-    substᴾ {x = φσ N j ⊕ [ ix 0 ]} {y = l} (λ z → Fair (maps env) ρ N w w* false (j ⊕ [ ix 0 ] ⊕ˡ zs′) (z ⊕ˡ zs*)) (sym (trans eq (ct-φc-echo {N} {j} {e₀} x)))
-      (fair-tf {Γ} {maps env} {ρ} {N} {w} {w*} {j ⊕ [ ix 0 ] ⊕ˡ zs′} {φσ N j ⊕ [ ix 0 ] ⊕ˡ zs*} (src-rows N {w} {w*} G {j} {e′} zs′ zs* x₀ u′ nl₀))
-    where
-      x₀ : σc N j e′
-      x₀ = substᴾ {x = up (j ⊕ [ ix 0 ])} {y = j} (λ z → σc N z e′) (up-⊕ j (ix 0)) x′
-
-      nl₀ : ¬ Rel.Late RS N j
-      nl₀ = substᴾ {x = up (j ⊕ [ ix 0 ])} {y = j} (λ z → ¬ Rel.Late RS N z) (up-⊕ j (ix 0)) nl′
+  -- A source row where it is put, one label down.
+  src-put : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → SrcParts N w w* → ∀ {j e₀ l} zs′ ys* → σc N j e₀ → Pσ N j l
+          → Fair (maps env) ρ N w w* false (j ⊕ [ ix 0 ] ⊕ˡ zs′) (l ⊕ [ ix 0 ] ⊕ˡ ys*)
+  src-put N {w} {w*} G {j} zs′ ys* _ (inj₁ (refl , (_ , x , un , nl))) =
+    fair-tf {Γ} {maps env} {ρ} {N} {w} {w*} {j ⊕ [ ix 0 ] ⊕ˡ zs′} {φσ N j ⊕ [ ix 0 ] ⊕ˡ ys*} (src-rows N G zs′ ys* x un nl)
+  src-put N {w} {w*} G {j} zs′ ys* _ (inj₂ (inj₁ (x , l , (pt , _) , refl))) =
+    substᴾ (Fair (maps env) ρ N w w* false (j ⊕ [ ix 0 ] ⊕ˡ zs′)) (⊕ˡ-++ l (zs* N l) (ix 0 ∷ ys*)) (proj₂ G zs′ (zs* N l ++ ix 0 ∷ ys*) x pt)
+  src-put N G zs′ ys* _ (inj₂ (inj₂ (_ , x , _ , _ , pt , _ , refl))) = proj₂ G zs′ (ix 0 ∷ ix 0 ∷ ys*) x pt
 
   src-parts : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → SrcParts N w w*
-            → ∀ {j e₀ l} zs′ zs* → σc N j e₀ → Put′ N (j ⊕ [ ix 0 ]) l
-            → Fair (maps env) ρ N w w* false (j ⊕ [ ix 0 ] ⊕ˡ zs′) (l ⊕ˡ zs*)
-  src-parts N {w} {w*} G {j} {e₀} {l} zs′ zs* x pu = arms (proj₂ (if-f→ (echo-false x) pu))
-    where
-      arms : (l ≡ φ′ N (j ⊕ [ ix 0 ]) × Own (σc N) (Rel.Late RS N) (up (j ⊕ [ ix 0 ])))
-             ⊎ (Σ Pos λ l′ → π (srcMap Rs N) (up (j ⊕ [ ix 0 ])) l′ × l ≡ l′ ⊕ [ ix 0 ])
-           → Fair (maps env) ρ N w w* false (j ⊕ [ ix 0 ] ⊕ˡ zs′) (l ⊕ˡ zs*)
-      arms (inj₁ (eq , o))         = src-img N G zs′ zs* x eq o
-      arms (inj₂ (l′ , pl , eq))   = src-put N G zs′ zs* x (subst (λ z → π (srcMap Rs N) z l′) (up-⊕ j (ix 0)) pl) eq
+            → ∀ {j e₀ l} zs′ ys* → σc N j e₀ → Put′ N (j ⊕ [ ix 0 ]) l
+            → Fair (maps env) ρ N w w* false (j ⊕ [ ix 0 ] ⊕ˡ zs′) (l ⊕ˡ ys*)
+  src-parts N {w} {w*} G zs′ ys* x pu with echo-put x pu
+  ... | _ , _ , _ , x′ , eq , pl , refl =
+    substᴾ (λ z → Fair (maps env) ρ N w w* false (z ⊕ˡ zs′) (_ ⊕ˡ ys*)) (sym eq) (src-put N G zs′ ys* x′ pl)
 
   c-put-ahead : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair (maps env) ρ N p p* true u u* → ∀ {k e l} → TR (P N) k e → Put′ N k l → Ahead k l u u*
   c-put-ahead N F x pu with row x
