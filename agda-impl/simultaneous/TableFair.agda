@@ -33,8 +33,8 @@ open import simultaneous.TableCorr using (Rel; OkAt)
 open import simultaneous.TableDen using (HotsLive; Maps)
 open import simultaneous.TableKit using (Rows; TR)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.TablePos using (Mode; asRow; asPut; asRoot; inst-ˡ; Linked; Order; Twin; _⊕ˡ_; lane-inj; late; linked-l*; linked-r*; ord-down; twin-ext; ψ;
-  ⊑ˡ-up)
+open import simultaneous.TablePos using (Mode; asRow; asPut; asRoot; inst-ˡ; Linked; Order; Twin; _⊕ˡ_; lane-inj; late; linked-l*; linked-r*; ord-down; twin-ext; ψ; π;
+  ⊑ˡ-up; ⊕ˡ-++)
 open import simultaneous.HorizonCorr using (Own)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
@@ -113,6 +113,9 @@ module _ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N : ℕ} where
 
   fair-ord : ∀ {p p* b u u*} → Fair Ψ ρ N p p* b u u* → Order b u u* p p*
   fair-ord (fair o _ _ _ _ _ _) = o
+
+  fair-link : ∀ {p p* b u u*} → Fair Ψ ρ N p p* b u u* → Linked u u*
+  fair-link (fair _ td _ _ _ _ _) = td
 
   fair-read : ∀ {p p* b u u*} → Fair Ψ ρ N p p* b u u* → ∀ {X} (i : X ∈ Γ) {h x ys x* ys*} → Live Ψ ρ N i h → u ≡ h ⊕ˡ (sub x ∷ ys)
             → u* ≡ ψ (Ψ i N) h ⊕ˡ (sub x* ∷ ys*) → Fair Ψ ρ N p p* asRow x x*
@@ -197,9 +200,16 @@ fair-wk (fair o td cl la rf rs ra) =
 ------------------------------------------------------------------------
 -- A subscription among the lanes
 
+-- A hot row and where it is shown or put.
+Cue : ∀ {Γ X} → Maps Γ → (ℕ → All Tb.Listed Γ) → ℕ → X ∈ Γ → Pos → Pos → Set
+Cue Ψ ρ N i h m = (Live Ψ ρ N i h × m ≡ ψ (Ψ i N) h) ⊎ (Σ _ (Rows (lookup (ρ N) i) h) × π (Ψ i N) h m)
+
 -- A SUBSCRIPTION SEES EACH READER WHOSE LANE IT LIES UNDER as another
 -- part's, is ordered against every other lane as its image is, and leads
--- no hot row; and so sees whatever made its instant.
+-- no hot row; and so sees whatever made its instant, and whatever made
+-- each hot row's: a timer created here is ordered against a hot row of
+-- one tick by what made each.  Every hot row is shown or put, and one
+-- whose lane holds something under it is shown.
 record Seated {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (N : ℕ) (y y* : Pos) : Set₁ where
   constructor seated
   field
@@ -208,6 +218,10 @@ record Seated {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (N : ℕ) (y y
             → Σ Pos λ v* → Σ (List Label) λ ys* → (y* ≡ ψ (Ψ i N) h ⊕ˡ (sub v* ∷ ys*)) × Fair Ψ ρ N y y* asRow v v* × Fresh Ψ ρ N v
     free : Fresh Ψ ρ N y
     roots : ∀ {t l r r*} → instantOf y ≡ cascade t r l → instantOf y* ≡ cascade t r* l → Fair Ψ ρ N y y* asRoot r r*
+    hots  : ∀ {X} (i : X ∈ Γ) {h m} → Cue Ψ ρ N i h m
+          → Linked h m × (∀ {t l r r*} → instantOf h ≡ cascade t r l → instantOf m ≡ cascade t r* l → Fair Ψ ρ N y y* asRoot r r*)
+    cued  : ∀ {X} (i : X ∈ Γ) {h e} → Rows (lookup (ρ N) i) h e → Σ Pos (Cue Ψ ρ N i h)
+    held  : ∀ {X} (i : X ∈ Γ) {h e v ys} zs → Rows (lookup (ρ N) i) h e → y ⊕ˡ zs ≡ h ⊕ˡ (sub v ∷ ys) → Live Ψ ρ N i h
 open Seated public
 
 module _ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N : ℕ} where
@@ -219,6 +233,8 @@ module _ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N : ℕ} where
   seat-dn : ∀ {y y*} zs zs* → Seated Ψ ρ N y y* → Seated Ψ ρ N (y ⊕ˡ zs) (y* ⊕ˡ zs*)
   seat-dn {y} {y*} zs zs* s = seated (clears-ext zs zs* (free s) (clears s)) il (fresh-ext zs (free s))
     (λ e e* → fair-dn zs zs* (roots s (trans (sym (inst-ˡ y zs)) e) (trans (sym (inst-ˡ y* zs*)) e*)))
+    (λ i c → proj₁ (hots s i c) , λ e e* → fair-dn zs zs* (proj₂ (hots s i c) e e*)) (cued s)
+    (λ i {h} {_} {v} {ys} ws r e → held s i {h} {_} {v} {ys} (zs L.++ ws) r (trans (⊕ˡ-++ y zs ws) e))
     where
       il : ∀ {X} (i : X ∈ Γ) {h v ys} → Live Ψ ρ N i h → y ⊕ˡ zs ≡ h ⊕ˡ (sub v ∷ ys)
          → Σ Pos λ v* → Σ (List Label) λ ys* → (y* ⊕ˡ zs* ≡ ψ (Ψ i N) h ⊕ˡ (sub v* ∷ ys*)) × Fair Ψ ρ N (y ⊕ˡ zs) (y* ⊕ˡ zs*) asRow v v* × Fresh Ψ ρ N v
@@ -251,6 +267,8 @@ module _ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N : ℕ} where
 seat-wk : ∀ {Γ X} {Ψ : Maps (X ∷ Γ)} {t : ℕ → Tb.Listed X} {ρ : ℕ → All Tb.Listed Γ} {N y y*}
         → Seated Ψ (λ N′ → t N′ ∷ ρ N′) N y y* → Seated (λ i → Ψ (there i)) ρ N y y*
 seat-wk {Γ} {Ψ = Ψ} {t} {ρ} {N} {y} {y*} s = seated (mkClears λ i {h} → clear (clears s) (there i) {h}) il (fresh-wk (free s)) (λ e e* → fair-wk (roots s e e*))
+  (λ i c → proj₁ (hots s (there i) c) , λ e e* → fair-wk (proj₂ (hots s (there i) c) e e*)) (λ i → cued s (there i))
+  (λ i {h} {_} {v} {ys} → held s (there i) {h} {_} {v} {ys})
   where
     il : ∀ {X} (i : X ∈ Γ) {h v ys} → Live (λ i → Ψ (there i)) ρ N i h → y ≡ h ⊕ˡ (sub v ∷ ys)
        → Σ Pos λ v* → Σ (List Label) λ ys* → (y* ≡ ψ (Ψ (there i) N) h ⊕ˡ (sub v* ∷ ys*)) × Fair (λ i → Ψ (there i)) ρ N y y* asRow v v* × Fresh (λ i → Ψ (there i)) ρ N v

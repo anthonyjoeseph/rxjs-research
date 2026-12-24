@@ -49,14 +49,12 @@ open import simultaneous.TablePos using (asRow; asPut; asRoot; inst-ˡ; Ren; lat
 open import simultaneous.TableDen using (Aligned; Admits; admits-step; row-free; tab-at; under-w; den; dlist; reader-lead; hbd)
 open import simultaneous.TableFair using (LinkedOn; BdFair; Fair; Fresh; Free; Parts; Live; fair-ord; fair-read; fair-root; fair-tf; roots; seat-of)
 open import simultaneous.TableEnv using (RestAt; Out; SameBd; EnvR; EnvCut; maps; lw; lw*; own-lane)
-open import simultaneous.TableHot using (annZs; endZs; reader*; module ConnEnv)
+open import simultaneous.TableHot using (annZs; reader*; module ConnEnv)
 open import simultaneous.CutAlike using (env-cut-put)
 open import simultaneous.PosDown using (lane-dn; lane-or-over; ix-lane)
 open import simultaneous.ConnCx using (ConnCx; module ConnCx)
 open import simultaneous.ConnTable using (module Conn)
 open import simultaneous.ConnFair using (module ConnFair)
-open import simultaneous.TableFlat using (module TabRows)
-open TabRows using (endAt)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (elab; annotate)
 
@@ -67,15 +65,11 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
   open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
   open Conn n s b ρ uρ ρι ρ* uρ* env p p* a a* using (module ConnTab)
   open ConnTab Rs Ob al lk
-  open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (A0; A0*; A1; A1*; LiveS; zs; ψσ; Seen; mkSeen; Makers; extend; ct-body-src-good)
+  open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (A0; A0*; A1; A1*; LiveS; zs; ez; ψσ; Seen; mkSeen; Makers; extend; ct-body-src-good)
 
   -- The children's order facts.
   RB = Out.rest Ob
   RR = Out.rest Rs
-
-  -- What a source row's image is annotated with past its reader.
-  ez : ℕ → Pos → List Label
-  ez N j = endZs (endAt (Tab n s ρ (p ⊕ [ ix 1 ]) N) j)
 
   -- An elaborated source row, down the annotation.
   zs* : ℕ → Pos → List Label

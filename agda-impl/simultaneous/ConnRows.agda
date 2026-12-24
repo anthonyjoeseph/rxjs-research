@@ -23,7 +23,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; tran
 open import Relation.Nullary using (¬_; yes; no)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; inside; _⊕_)
+open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; inside; cascade; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; pin; Unpinned; _≺_; module Connecting)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≼-≺-≺; ≺-≼-≺; ≺-irrefl; ≺-absurd; ≼-split)
@@ -35,9 +35,11 @@ open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (Rel; module Rel; OkAt)
 open import simultaneous.HorizonCorr using (ix0-first)
 open import simultaneous.TableKit using (Rows; TR)
-open import simultaneous.TablePos using (asRow; asPut; Ren; ψ; π; late; Linked; linked-l; linked-r; linked-r*; Order; Ahead; Twin; _⊕ˡ_; ⊕ˡ-++; ⊑-⊕ˡ; ⊑ˡ-up; apart-ext; ord-down; ahead-up; twin-sym; other)
+open import simultaneous.Readings using (instantOf)
+open import simultaneous.TakeCut using (inst-⊕)
+open import simultaneous.TablePos using (asRow; asPut; asRoot; Ren; ψ; π; late; Linked; linked-l; linked-r; linked-r*; Order; Ahead; Twin; _⊕ˡ_; ⊕ˡ-++; ⊑-⊕ˡ; ⊑ˡ-up; inst-ˡ; apart-ext; ord-down; ahead-up; twin-sym; other)
 open import simultaneous.TableDen using (Aligned; Admits; admits-step; row-free; tab-at)
-open import simultaneous.TableFair using (LinkedOn; Fair; Fresh; mkFresh; Off; off-up; Free; Good; good; Parts; Live; Seated; fair-ord; fair-to; fair-dn; fair-wk; seat-wk)
+open import simultaneous.TableFair using (LinkedOn; Fair; Fresh; mkFresh; Off; off-up; Free; Good; good; Parts; Live; Seated; roots; fair-ord; fair-to; fair-dn; fair-wk; seat-wk)
 open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*; rel-pre)
 open import simultaneous.TableHot using (reader*; module ConnEnv)
 open import simultaneous.PosDown using (lane-or-over; tw-ah)
@@ -73,9 +75,9 @@ module ConnRow {Γ A B} (cx : ConnCx Γ A B) where
   open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
   open Conn n s b ρ uρ ρι ρ* uρ* env p p* a a* using (P; Q; module ConnTab)
   open ConnTab Rs Ob al lk
-  open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (A0; A0*; A1; A1*; zs; up; free-up; to-src; fair-up; ct-sib-fair; src-good; body-good)
+  open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (A0; A0*; A1; A1*; zs; ez; up; free-up; to-src; fair-up; ct-sib-fair; src-good; body-good)
   open ConnPas cx
-    using (RB; RR; ez; zs*; Fair₀; Fair₁; live-row; SParts; row₀; row₁; put₀; put₁; from-body; ct-apart-bs*; pin-past)
+    using (RB; RR; zs*; Fair₀; Fair₁; live-row; SParts; row₀; row₁; put₀; put₁; from-body; ct-apart-bs*; pin-past)
   open ConnStab cx using (sib-free; img-⊑; burst→; kept-row; echo-un; pσ-row; pin-inj)
   open ConnCor cx using (OwnC; bodyC; echoC; put-body)
 
@@ -107,6 +109,22 @@ module ConnRow {Γ A B} (cx : ConnCx Γ A B) where
   o-seat N (echoC {j} x un nl) l ls l* ls* =
     subst (Seated (maps env) ρ N (j ⊕ˡ (ix 0 ∷ l ∷ ls))) (img-walk N j (ix 0 ∷ l* ∷ ls*))
       (RestAt.own-seat RR N x un nl (ix 0) (l ∷ ls) (sub (reader* p*)) (ez N j ++ ix 0 ∷ l* ∷ ls*))
+
+  -- What made a row's put is seen from what subscribes under the row: a
+  -- put row that is no pin is late, and has no image.
+  p-roots : ∀ N ⦃ _ : OkAt Sp N ⦄ {y y′ m m′} → OwnC N y m → PutC N y′ m′ → y ≡ y′ → ∀ l ls l* ls* → ∀ {t c r r*} → instantOf y′ ≡ cascade t r c → instantOf m′ ≡ cascade t r* c
+          → Fair₀ N (y ⊕ˡ (l ∷ ls)) (m ⊕ˡ (l* ∷ ls*)) asRoot r r*
+  p-roots N (bodyC x un nl) (bodyP x′ pl _) refl l ls l* ls* = λ e e* → fair-wk (RestAt.put-roots RB N x un nl x′ pl l ls l* ls* e e*)
+  p-roots N (bodyC x _ _) (echoP {j} sx _) refl _ _ _ _ = ⊥-elim (proj₁ (ct-apart-bs x sx) (⊑-refl (j ⊕ [ ix 0 ])))
+  p-roots N (echoC {j} x _ _) (bodyP x′ _ _) refl _ _ _ _ = ⊥-elim (proj₁ (ct-apart-bs x′ x) (⊑-refl (j ⊕ [ ix 0 ])))
+  p-roots N (echoC {j} x un nl) (echoP {j′} sx ps) eq l ls l* ls* with ⊕-injˡ j j′ eq
+  p-roots N o@(echoC {j} _ _ _) (echoP _ (inj₁ (refl , _))) _ l ls l* ls* | refl = λ e e* →
+    roots (o-seat N o l ls l* ls*) (trans (inst-ˡ (j ⊕ [ ix 0 ]) (l ∷ ls)) e) (trans (inst-ˡ (φσ N j ⊕ [ ix 0 ]) (l* ∷ ls*)) e*)
+  p-roots N (echoC _ _ nl) (echoP _ (inj₂ (inj₁ (_ , lt , _)))) _ _ _ _ _ | refl = ⊥-elim (nl lt)
+  p-roots N (echoC {j} x un nl) (echoP _ (inj₂ (inj₂ (_ , x′ , l₀ , _ , pl , _ , refl)))) _ l ls l* ls* | refl = λ e e* →
+    subst (λ w* → Fair₀ N (j ⊕ˡ (ix 0 ∷ l ∷ ls)) w* asRoot _ _) (img-walk N j (ix 0 ∷ l* ∷ ls*))
+      (RestAt.put-roots RR N x un nl x′ pl (ix 0) (l ∷ ls) (sub (reader* p*)) (ez N j ++ ix 0 ∷ l* ∷ ls*)
+        (trans (sym (inst-⊕ j [ ix 0 ])) e) (trans (sym (trans (inst-⊕ (l₀ ⊕ [ ix 0 ]) [ ix 0 ]) (inst-⊕ l₀ [ ix 0 ]))) e*))
 
   -- A source row's first child in a lane: the row in it.
   echo-lane : ∀ N {j e} → σc N j e → ∀ {X} (i : X ∈ Γ) {h e′ x ys} → Rows (lookup (ρ N) i) h e′ → j ⊕ [ ix 0 ] ≡ h ⊕ˡ (sub x ∷ ys)

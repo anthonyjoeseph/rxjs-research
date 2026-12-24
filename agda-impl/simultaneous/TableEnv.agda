@@ -36,7 +36,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; connected)
-open import denotation.Position using (Pos; Label; ix; sub; root; _≟ᵖ_)
+open import denotation.Position using (Pos; Label; ix; sub; root; cascade; _≟ᵖ_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; Unpinned; _≺_; pin; out)
 import denotation.EmissionSet as ES
@@ -56,14 +56,20 @@ open import simultaneous.HorizonCorr using (module Inter; Btw; PB; PA; Own; OwnP
 open import simultaneous.HorizonTree using (BdEnv; _∷ᵇ_; bd; bdP; merge-bd)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate; reader; joinStep)
-open import simultaneous.TablePos using (asRow; Ahead; Alike; HotMap; Linked; Lvl; Order; Ren; Tab; Tab*; Twin; _⊕ˡ_; hotMap; lane-up; late; ns-ix; other; shownᵇ; wk; π; ψ)
+open import simultaneous.TablePos using (asRow; asRoot; Ahead; Alike; HotMap; Linked; Lvl; Order; Ren; Tab; Tab*; Twin; _⊕ˡ_; hotMap; lane-up; late; ns-ix; other; shownᵇ; wk; π; ψ)
 open import simultaneous.TableDen using (Admits; Aligned; AlignedAt; DenOf; HotD; Maps; admits-wk; dbd; den; den-cons; hbd)
 open import simultaneous.PosDown using (lane-dn)
+open import simultaneous.Readings using (instantOf)
 open import simultaneous.TableFair using (BdFair; Fair; Free; Fresh; Good; LinkedOn; Live; Parts; Seated; in-lane; seat-at)
 
 -- A record's map at a cut, as a hot's.
 relMap : ∀ {A Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*} → Rel Sp P Q p p* → ℕ → HotMap
 relMap {Q = Q} R N = hotMap (Rel.φ R N) (λ k l → Rel.Put R N k l × Σ _ λ e′ → TR (Q N) l e′) (Rel.Late R N) ⊤
+
+-- Shown, so unpinned.
+shown-un : ∀ {X : Set} {e : ES.Ev X} → T (shownᵇ e) → Unpinned e
+shown-un {e = out _}  _ = tt
+shown-un {e = ES.end} _ = tt
 
 -- A put on a row lies past every earlier shown row's image.
 PutPast : ∀ {A Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*} → Rel Sp P Q p p* → ℕ → Set
@@ -128,7 +134,8 @@ EnvCut {_ ∷ Γ} Ψ ρ N z z* =
 -- lane, and one lane's to another's through it.
 --
 -- WHERE ITS ROWS LIE AMONG THE LANES: whatever subscribes under a live
--- row is seated (`own-seat`), and a row in the lane of a hot row has its
+-- row is seated (`own-seat`), and sees what made the instants of the
+-- row's own puts (`put-roots`); and a row in the lane of a hot row has its
 -- image under that row's, or its placement under that row's placement
 -- (`lanes`, `put-lanes`).
 --
@@ -161,6 +168,10 @@ record RestAt {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (f f* : Pos)
                → Parts Ψ ρ R N (y ⊕ˡ (l ∷ ls)) (Rel.φ R N y ⊕ˡ (l* ∷ ls*)) (λ k → ¬ k ≡ y)
     fair-apart : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → Good Ψ ρ N f f* w w* → Parts Ψ ρ R N w w* (λ _ → ⊤)
     own-seat   : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e} → TR (P N) y e → Unpinned e → ¬ Rel.Late R N y → ∀ l ls l* ls* → Seated Ψ ρ N (y ⊕ˡ (l ∷ ls)) (Rel.φ R N y ⊕ˡ (l* ∷ ls*))
+    -- what made a put's instant, seen from whatever subscribes under the
+    -- row's own image
+    put-roots  : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e e′ m} → TR (P N) y e → Unpinned e → ¬ Rel.Late R N y → TR (P N) y e′ → Rel.Put R N y m → ∀ l ls l* ls*
+               → ∀ {t c r r*} → instantOf y ≡ cascade t r c → instantOf m ≡ cascade t r* c → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (Rel.φ R N y ⊕ˡ (l* ∷ ls*)) asRoot r r*
     lanes      : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P N) k e → Unpinned e → ¬ Rel.Late R N k → ∀ {X} (i : X ∈ Γ) {h e′ x ys} → Rows (lookup (ρ N) i) h e′
                → k ≡ h ⊕ˡ (sub x ∷ ys) → Live Ψ ρ N i h × ψ (Ψ i N) h ⊑ Rel.φ R N k
     put-lanes  : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e m} → TR (P N) k e → Rel.Put R N k m → ∀ {X} (i : X ∈ Γ) {h e′ x ys} → Rows (lookup (ρ N) i) h e′
@@ -190,15 +201,14 @@ rel-pre : ∀ {A Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Li
 rel-pre R {y = y} z z′ n ([] , eq)    = n (sym (trans eq (⊕-identityʳ y)))
 rel-pre R z z′ n (_ ∷ _ , refl) = Rel.flat R z z′
 
--- Two rows of a record, neither late: ordered, timed and apart as their
--- images.
-rel-twin : ∀ {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {f f* Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*}
-           {R : Rel Sp P Q p p*} → RestAt Ψ ρ f f* R → ∀ N ⦃ _ : OkAt Sp N ⦄ {k k′ e e′} → TR (P N) k e → TR (P N) k′ e′ → Unpinned e → Unpinned e′
-         → ¬ Rel.Late R N k → ¬ Rel.Late R N k′ → ¬ k ≡ k′ → Twin k (Rel.φ R N k) k′ (Rel.φ R N k′)
-rel-twin {R = R} Rs N {k} {k′} x x′ un un′ nl nl′ ne =
+-- Two rows of a record, neither late, their images apart: ordered, timed
+-- and apart as their images.
+img-twin : ∀ {A Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*} (R : Rel Sp P Q p p*) N ⦃ _ : OkAt Sp N ⦄ {k k′ e e′}
+         → TR (P N) k e → TR (P N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Rel.Late R N k → ¬ Rel.Late R N k′ → ¬ k ≡ k′
+         → ¬ Rel.φ R N k ⊑ Rel.φ R N k′ → ¬ Rel.φ R N k′ ⊑ Rel.φ R N k → Twin k (Rel.φ R N k) k′ (Rel.φ R N k′)
+img-twin R N {k} {k′} x x′ un un′ nl nl′ ne a a′ =
   mk⇔ (Corr.mono C x x′ un un′ nl nl′) back , mk⇔ (Equivalence.from i) (Equivalence.to i)
-  , rel-pre R x x′ ne , rel-pre R x′ x (λ e → ne (sym e))
-  , RestAt.apart Rs N x x′ un un′ nl nl′ ne , RestAt.apart Rs N x′ x un′ un nl′ nl (λ e → ne (sym e))
+  , rel-pre R x x′ ne , rel-pre R x′ x (λ e → ne (sym e)) , a , a′
   where
     C = Rel.corr R N
     i = Corr.inst C x x′ un un′ nl nl′
@@ -208,6 +218,13 @@ rel-twin {R = R} Rs N {k} {k′} x x′ un un′ nl nl′ ne =
     ... | inj₁ le with ≼-split {k′} {k} le
     ...   | inj₁ lt   = ⊥-elim (≺-absurd {Rel.φ R N k} {Rel.φ R N k′} h (Corr.mono C x′ x un′ un nl′ nl lt))
     ...   | inj₂ refl = ⊥-elim (ne refl)
+
+-- And so any two of a record holding its order facts.
+rel-twin : ∀ {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {f f* Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*}
+           {R : Rel Sp P Q p p*} → RestAt Ψ ρ f f* R → ∀ N ⦃ _ : OkAt Sp N ⦄ {k k′ e e′} → TR (P N) k e → TR (P N) k′ e′ → Unpinned e → Unpinned e′
+         → ¬ Rel.Late R N k → ¬ Rel.Late R N k′ → ¬ k ≡ k′ → Twin k (Rel.φ R N k) k′ (Rel.φ R N k′)
+rel-twin {R = R} Rs N x x′ un un′ nl nl′ ne =
+  img-twin R N x x′ un un′ nl nl′ ne (RestAt.apart Rs N x x′ un un′ nl nl′ ne) (RestAt.apart Rs N x′ x un′ un nl′ nl (λ e → ne (sym e)))
 
 -- Two families holding the same boundaries.
 record SameBd (Bd Bd′ : ℕ → Pos → Tag → Set) : Set where

@@ -15,30 +15,43 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Empty using (⊥-elim)
-open import Data.Nat using (ℕ)
+open import Data.Bool using (T)
+open import Data.Bool.Properties using (T-≡)
+open import Data.List.Relation.Unary.All using (lookup)
+open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
-open import Relation.Nullary using (¬_)
+open import Function using (Equivalence)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
+open import Relation.Nullary using (¬_; Dec; yes; no)
 open import Data.Unit using (tt)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; Label; ix; sub; cascade; _⊕_)
-open import denotation.Events using (Timeline)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-snoc⁺)
+open import denotation.Position using (Pos; Label; ix; sub; cascade; _⊕_; _≟ᵖ_)
+open import denotation.EmissionSet using (EmissionSet; Unpinned; out; skip; pin)
+import denotation.EmissionSet as ES
+open import denotation.Events using (Timeline; <ᵖ-part)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-snoc⁺; inW; module InvAt)
 import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (hotOf)
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableCorr using (OkAt; module Rel)
+open import simultaneous.TableCorr using (OkAt; Corr; module Rel)
+open import simultaneous.TableKit using (Rows; TR)
+open import simultaneous.TakeCut using (inst-⊕)
+open import simultaneous.PosDown using (lane-or-over; before-lane)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.TablePos using (Ren; ψ; Tab; Mode; asRow; asPut; asRoot; Order; _⊕ˡ_; ⊑-⊕ˡ; ord-down; linked-l; linked-r)
-open import simultaneous.TableDen using (Admits; HotsLive)
+open import simultaneous.TablePos using (Ren; ψ; Tab; Tab*; shownᵇ; after-ok; Linked; linked-r*; inst-ˡ; ⊕ˡ-++; Mode; asRow; asPut; asRoot; Order; _⊕ˡ_; ⊑-⊕ˡ; ord-down; linked-l; linked-r)
+open import simultaneous.TableDen using (Admits; HotsLive; admits-at; admits-step; tab-at)
 open import simultaneous.TableFair using (LinkedOn; Live; Fair; fair; mkClears; mkLanes; clear; under; Fresh; mkFresh; leads; fair-dn;
   fair-to; fair-ord; fair-ext; fair-read; fair-fresh; fair-root; Seated; seated; clears; in-lane; free; roots; Off; Loose; leading; made;
-  seat-of; seat-dn; Good; good; there′; back; fresh′; Free)
-open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*)
-open import simultaneous.TableHot using (annZs; module ConnEnv)
+  fair-link; Cue; hots; cued; held; seat-of; seat-dn; Good; good; there′; back; fresh′; Free)
+open import simultaneous.TableEnv using (Rest; RestAt; Out; EnvR; maps; lw; lw*)
+open import simultaneous.TableFlat using (module TabRows)
+open import simultaneous.TableHot using (annZs; endZs; reader*; module ConnEnv)
 open import simultaneous.ConnPos using (child-off)
-open import simultaneous.SibFair using (sib-fair)
+open import simultaneous.SibFair using (sib-fair; sib-apart)
+
+open TabRows using (endAt)
 
 -- An order holds the second pair over the first in no case.
 ord-over : ∀ b {u u* y y*} → Order b u u* y y* → ¬ y ⊑ u
@@ -72,6 +85,10 @@ module ConnFair {Γ A} n (s : Obs Timeline Γ A)
 
   zs : ℕ → Pos → L.List Label
   zs N = annZs (Tab n s ρ (p ⊕ [ ix 1 ]) N) p*
+
+  -- What a source row's image is annotated with past its reader.
+  ez : ℕ → Pos → L.List Label
+  ez N j = endZs (endAt (Tab n s ρ (p ⊕ [ ix 1 ]) N) j)
 
   ψσ : ℕ → Pos → Pos
   ψσ N j = Rel.φ (Out.rel Rs) N j ⊕ˡ zs N j
@@ -203,30 +220,123 @@ module ConnFair {Γ A} n (s : Obs Timeline Γ A)
   body-good N G = good (fair-up N (there′ G)) (up N (ct-sib-fair N (λ ())) (fair-ext [ ix 0 ] [ ix 0 ] (free (seat-of lk N)) (back G)))
     (fresh-up N (to-src (there′ G)) (fresh′ G))
 
-  -- A SUBSCRIPTION FAIR TO THE SOURCE, SEATED, IS SEATED WITH ITS HOT IN
-  -- SCOPE: in no lane of the source's, its readers carried.
-  seat-up : ∀ N ⦃ _ : OkAt Sp N ⦄ {y y*} → Fair (maps env) ρ N A1 A1* asRow y y* → Seated (maps env) ρ N y y* → Seated (Ψ′ Rs) ρ′ N y y*
-  seat-up N {y} {y*} F s = seated (mkClears cl) il (fresh-up N F (free s))
-    (λ e e* → up N (fair-root F e e*) (roots s e e*))
+  ----------------------------------------------------------------------
+  -- The source's own rows, seen from the body
+
+  RS : Rest (maps env) ρ (Out.rel Rs)
+  RS = Out.rest Rs
+
+  srcT : ℕ → EmissionSet A
+  srcT N = TR (Tab n s ρ A1 N)
+
+  -- What made a source row's instant and its image's, or its put's.
+  MadeS : ℕ → Pos → Pos → Pos → Pos → Set
+  MadeS N j r l r* = Σ ℕ λ t → Σ Label λ c → instantOf j ≡ cascade t r c × instantOf l ≡ cascade t r* c
+
+  -- SEEN FROM EVERY LANE OF THE SOURCE'S HOT, a live row's maker, and a
+  -- put's: through the row below another, and from the row itself.
+  row-made : ∀ N ⦃ _ : OkAt Sp N ⦄ {j e r r*} → srcT N j e → Unpinned e → ¬ Rel.Late (Out.rel Rs) N j
+           → MadeS N j r (Rel.φ (Out.rel Rs) N j) r* → Seen N asRoot r r*
+  row-made N {j} {r = r} {r*} x un nl (t , c , e , e*) = mkSeen λ {j₂} l y y* → go l y y* (j ≟ᵖ j₂)
     where
-      ords : ∀ {j} → LiveS N j → ¬ y ⊑ j → ∀ x x* → Order asRow y y* (j ⊕ [ sub x ]) (ψσ N j ⊕ [ sub x* ])
+      go : ∀ {j₂} → LiveS N j₂ → ∀ y y* → Dec (j ≡ j₂) → Fair (maps env) ρ N (j₂ ⊕ [ sub y ]) (ψσ N j₂ ⊕ [ sub y* ]) asRoot r r*
+      go {j₂} (_ , m , un₂ , nl₂) y y* (yes refl) =
+        subst (λ z → Fair (maps env) ρ N (j ⊕ [ sub y ]) z asRoot r r*) (⊕ˡ-++ (Rel.φ (Out.rel Rs) N j) (zs N j) [ sub y* ])
+          (roots (RestAt.own-seat RS N x un nl (sub y) [] (sub (reader* p*)) (ez N j L.++ [ sub y* ])) (trans (inst-⊕ j [ sub y ]) e) (trans (inst-ˡ (Rel.φ (Out.rel Rs) N j) (zs N j L.++ [ sub y* ])) e*))
+      go {j₂} (_ , m , un₂ , nl₂) y y* (no ne) =
+        subst (λ z → Fair (maps env) ρ N (j₂ ⊕ [ sub y ]) z asRoot r r*) (⊕ˡ-++ (Rel.φ (Out.rel Rs) N j₂) (zs N j₂) [ sub y* ])
+          (fair-root (proj₁ (RestAt.fair-below RS N (src-row N m) un₂ nl₂ (sub y) [] (sub (reader* p*)) (ez N j₂ L.++ [ sub y* ])) [] [] x un nl ne) e e*)
+
+  put-made : ∀ N ⦃ _ : OkAt Sp N ⦄ {j e l r r*} → srcT N j e → Rel.Put (Out.rel Rs) N j l → MadeS N j r l r* → Seen N asRoot r r*
+  put-made N {j} {l = l} {r} {r*} x pl (t , c , e , e*) = mkSeen λ {j₂} lj y y* → go lj y y* (j ≟ᵖ j₂)
+    where
+      go : ∀ {j₂} → LiveS N j₂ → ∀ y y* → Dec (j ≡ j₂) → Fair (maps env) ρ N (j₂ ⊕ [ sub y ]) (ψσ N j₂ ⊕ [ sub y* ]) asRoot r r*
+      go {j₂} (_ , m , un₂ , nl₂) y y* (yes refl) =
+        subst (λ z → Fair (maps env) ρ N (j ⊕ [ sub y ]) z asRoot r r*) (⊕ˡ-++ (Rel.φ (Out.rel Rs) N j) (zs N j) [ sub y* ])
+          (RestAt.put-roots RS N (src-row N m) un₂ nl₂ x pl (sub y) [] (sub (reader* p*)) (ez N j L.++ [ sub y* ]) e e*)
+      go {j₂} (_ , m , un₂ , nl₂) y y* (no ne) =
+        subst (λ z → Fair (maps env) ρ N (j₂ ⊕ [ sub y ]) z asRoot r r*) (⊕ˡ-++ (Rel.φ (Out.rel Rs) N j₂) (zs N j₂) [ sub y* ])
+          (fair-root (proj₂ (RestAt.fair-below RS N (src-row N m) un₂ nl₂ (sub y) [] (sub (reader* p*)) (ez N j₂ L.++ [ sub y* ])) [] [] x pl ne) e e*)
+
+  -- So the body sees it.
+  made-up : ∀ N ⦃ _ : OkAt Sp N ⦄ {r r*} → Fair (maps env) ρ N A0 A0* asRoot r r* → Seen N asRoot r r* → Fair (Ψ′ Rs) ρ′ N A0 A0* asRoot r r*
+  made-up N F S = extend N F (λ lj _ y y* → fair-ord (sees S lj y y*))
+    (λ i {h} {x} {ys} {x*} {ys*} → seen-read N S i {h} {x} {ys} {x*} {ys*}) (seen-make N S)
+
+  src-cue : ∀ N ⦃ _ : OkAt Sp N ⦄ {j m} → Cue (Ψ′ Rs) ρ′ N (here refl) j m
+          → Linked j m × (∀ {t c r r*} → instantOf j ≡ cascade t r c → instantOf m ≡ cascade t r* c → Fair (Ψ′ Rs) ρ′ N A0 A0* asRoot r r*)
+  src-cue N {j} (inj₁ ((_ , r , un , nl) , refl)) =
+    linked-r* (RestAt.linked RS N x un nl) (zs N j)
+    , λ {t} {c} e e* → let e*′ = trans (sym (inst-ˡ (Rel.φ (Out.rel Rs) N j) (zs N j))) e*
+                       in made-up N (fair-root (proj₁ (RestAt.fair-apart RS N (ct-body-src-good N)) [] [] x un nl _) e e*′)
+                            (row-made N x un nl (t , c , e , e*′))
+    where x = src-row N r
+  src-cue N {j} (inj₂ ((_ , r) , (l , (pl , _) , _ , refl))) =
+    linked-r* (fair-link (proj₂ (RestAt.fair-apart RS N (ct-body-src-good N)) [] [] x pl _)) ls
+    , λ {t} {c} e e* → let e*′ = trans (sym (inst-ˡ l ls)) e*
+                       in made-up N (fair-root (proj₂ (RestAt.fair-apart RS N (ct-body-src-good N)) [] [] x pl _) e e*′)
+                            (put-made N x pl (t , c , e , e*′))
+    where
+      x  = src-row N r
+      ls = annZs (Tab* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) N) p* l
+
+  -- Each source row is shown, or put: an unshown one, or a pin.
+  src-cued : ∀ N ⦃ _ : OkAt Sp N ⦄ {j e} → Rows (hotOf (σ N)) j e → Σ Pos (Cue (Ψ′ Rs) ρ′ N (here refl) j)
+  src-cued N {j} {pin r} m with Corr.pin→ (Rel.corr (Out.rel Rs) N) (src-row N m)
+  ... | (l , q , y , pl , _) , _ = _ , inj₂ ((_ , m) , l , (pl , _ , y) , (λ z → subst (λ e → ¬ T (shownᵇ e)) (Rel.func (Out.rel Rs) (src-row N m) z) (λ ())) , refl)
+  src-cued N {j} {out v} m with Corr.row→ (Rel.corr (Out.rel Rs) N) (src-row N m) _
+  ... | inj₁ (_ , nl) = _ , inj₁ ((_ , m , _ , nl) , refl)
+  ... | inj₂ (() , _)
+  src-cued N {j} {ES.end} m with Corr.row→ (Rel.corr (Out.rel Rs) N) (src-row N m) _
+  ... | inj₁ (_ , nl) = _ , inj₁ ((_ , m , _ , nl) , refl)
+  ... | inj₂ (() , _)
+  src-cued N {j} {skip} m with Corr.row→ (Rel.corr (Out.rel Rs) N) (src-row N m) _
+  ... | inj₁ (_ , nl) = _ , inj₁ ((_ , m , _ , nl) , refl)
+  ... | inj₂ (_ , _ , (l , _ , y , pl) , _) = _ , inj₂ ((_ , m) , l , (pl , _ , y) , (λ z → subst (λ e → ¬ T (shownᵇ e)) (Rel.func (Out.rel Rs) (src-row N m) z) (λ ())) , refl)
+
+  -- No source row's lane holds the body, before the whole source and
+  -- leading none of its rows.
+  src-held : ∀ N ⦃ _ : OkAt Sp N ⦄ {j e v ys} ws → Rows (hotOf (σ N)) j e → ¬ A0 ⊕ˡ ws ≡ j ⊕ˡ (sub v ∷ ys)
+  src-held N {j} {_} {v} {ys} ws m eq with lane-or-over A0 ws {j} {v} {ys} eq
+  ... | inj₁ (ys′ , e) = before-lane {A0} {A1} {j} {v} {ys′} (Equivalence.from T-≡ (<ᵖ-part p {ix 0} {ix 1} [] [] refl)) (after-ok (3 + N) n s {ρ N} A1 (src-row N m)) e
+  ... | inj₂ le        = sib-apart (admits-at (lw env) a N) (λ ()) (inW (InvAt.world (tab-at n s uρ (lw env) (admits-step (lw env) a) N) (src-row N m))) le
+
+  -- THE BODY'S SUBSCRIPTION, SEATED WITH THE SOURCE'S HOT IN SCOPE: in
+  -- no lane of the source's, its readers carried, and each source row's
+  -- maker seen.
+  body-seat : ∀ N ⦃ _ : OkAt Sp N ⦄ → Seated (Ψ′ Rs) ρ′ N A0 A0*
+  body-seat N = seated (mkClears cl) il (fresh-up N F (free s0)) (λ e e* → up N (fair-root F e e*) (roots s0 e e*)) ho cu he
+    where
+      F  = ct-sib-fair N (λ ())
+      s0 = seat-dn [ ix 0 ] [ ix 0 ] (seat-of lk N)
+
+      ords : ∀ {j} → LiveS N j → ¬ A0 ⊑ j → ∀ x x* → Order asRow A0 A0* (j ⊕ [ sub x ]) (ψσ N j ⊕ [ sub x* ])
       ords l nu = twin-src N F l (inj₁ nu)
 
-      cl : ∀ {X} (i : X ∈ A ∷ Γ) {h} → Live (Ψ′ Rs) ρ′ N i h → (∀ v ys → ¬ y ≡ h ⊕ˡ (sub v ∷ ys)) → ¬ y ⊑ h
-         → ∀ x x* → Order asRow y y* (h ⊕ [ sub x ]) (ψ (Ψ′ Rs i N) h ⊕ [ sub x* ])
+      cl : ∀ {X} (i : X ∈ A ∷ Γ) {h} → Live (Ψ′ Rs) ρ′ N i h → (∀ v ys → ¬ A0 ≡ h ⊕ˡ (sub v ∷ ys)) → ¬ A0 ⊑ h
+         → ∀ x x* → Order asRow A0 A0* (h ⊕ [ sub x ]) (ψ (Ψ′ Rs i N) h ⊕ [ sub x* ])
       cl (here refl) l _  nu = ords l nu
-      cl (there i)   l nl nu = clear (clears s) i l nl nu
+      cl (there i)   l nl nu = clear (clears s0) i l nl nu
 
-      il : ∀ {X} (i : X ∈ A ∷ Γ) {h v ys} → Live (Ψ′ Rs) ρ′ N i h → y ≡ h ⊕ˡ (sub v ∷ ys)
-         → Σ Pos λ v* → Σ (L.List Label) λ ys* → (y* ≡ ψ (Ψ′ Rs i N) h ⊕ˡ (sub v* ∷ ys*)) × Fair (Ψ′ Rs) ρ′ N y y* asRow v v* × Fresh (Ψ′ Rs) ρ′ N v
-      il (here refl) {h} {v} {ys} l e = ⊥-elim (no-lane N {asRow} {y} {y*} {h} {v} {ys} (ords l) e)
-      il (there i) {h} {v} {ys} l e with in-lane s i {h} {v} {ys} l e
+      il : ∀ {X} (i : X ∈ A ∷ Γ) {h v ys} → Live (Ψ′ Rs) ρ′ N i h → A0 ≡ h ⊕ˡ (sub v ∷ ys)
+         → Σ Pos λ v* → Σ (L.List Label) λ ys* → (A0* ≡ ψ (Ψ′ Rs i N) h ⊕ˡ (sub v* ∷ ys*)) × Fair (Ψ′ Rs) ρ′ N A0 A0* asRow v v* × Fresh (Ψ′ Rs) ρ′ N v
+      il (here refl) {h} {v} {ys} l e = ⊥-elim (no-lane N {asRow} {A0} {A0*} {h} {v} {ys} (ords l) e)
+      il (there i) {h} {v} {ys} l e with in-lane s0 i {h} {v} {ys} l e
       ... | v* , ys* , e* , G , fr =
         let F′ = fair-read F i {h} {v} {ys} {v*} {ys*} l e e* in v* , ys* , e* , up N F′ G , fresh-up N F′ fr
 
-  -- So the body's subscription.
-  body-seat : ∀ N ⦃ _ : OkAt Sp N ⦄ → Seated (Ψ′ Rs) ρ′ N A0 A0*
-  body-seat N = seat-up N (ct-sib-fair N (λ ())) (seat-dn [ ix 0 ] [ ix 0 ] (seat-of lk N))
+      ho : ∀ {X} (i : X ∈ A ∷ Γ) {h m} → Cue (Ψ′ Rs) ρ′ N i h m
+         → Linked h m × (∀ {t l r r*} → instantOf h ≡ cascade t r l → instantOf m ≡ cascade t r* l → Fair (Ψ′ Rs) ρ′ N A0 A0* asRoot r r*)
+      ho (here refl) c = src-cue N c
+      ho (there i)   c = proj₁ (hots s0 i c) , λ e e* → up N (proj₂ (hots (seat-dn [ ix 1 ] (ix 1 ∷ ix 1 ∷ []) (seat-of lk N)) i c) e e*) (proj₂ (hots s0 i c) e e*)
+
+      cu : ∀ {X} (i : X ∈ A ∷ Γ) {h e} → Rows (lookup (ρ′ N) i) h e → Σ Pos (Cue (Ψ′ Rs) ρ′ N i h)
+      cu (here refl) = src-cued N
+      cu (there i)   = cued s0 i
+
+      he : ∀ {X} (i : X ∈ A ∷ Γ) {h e v ys} ws → Rows (lookup (ρ′ N) i) h e → A0 ⊕ˡ ws ≡ h ⊕ˡ (sub v ∷ ys) → Live (Ψ′ Rs) ρ′ N i h
+      he (here refl) {h} {_} {v} {ys} ws r e = ⊥-elim (src-held N {h} {_} {v} {ys} ws r e)
+      he (there i)   {h} {_} {v} {ys} ws r e = held s0 i {h} {_} {v} {ys} ws r e
 
   -- THE BODY IS LINKED WHERE THE CONNECT IS: the new hot is its
   -- source's, related at the connect's cuts, and the body seated.

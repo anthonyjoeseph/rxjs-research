@@ -44,7 +44,7 @@ open import simultaneous.HorizonConn using (Mark)
 open import simultaneous.TablePos using (asRow; twin-ext; Ren; π; Lvl; Placed; shownᵇ; Alike; alike; cut; cut-put; Twin; _⊕ˡ_; ⊕ˡ-++; ⊑-⊕ˡ; ord-down; other; under-past)
 open import simultaneous.TableDen using (Aligned; AlignedAt; Admits; admits-step; tab-at; den)
 open import simultaneous.TableFair using (LinkedOn; BdFair; bdFair; Fair; Good; back; Parts; Seated; free; leads; leading; fair-wk; fair-ord; seat-of; seat-view; seat-lanes; clears; self-wk)
-open import simultaneous.TableEnv using (Rest; RestAt; Out; EnvR; maps; lw; lw*; EnvCut; PutPast; relMap)
+open import simultaneous.TableEnv using (Rest; RestAt; Out; EnvR; maps; lw; lw*; EnvCut; PutPast; relMap; shown-un)
 open import simultaneous.TableHot using (reader*; module ConnEnv)
 open import simultaneous.PosDown using (before-lane; lvl-sub*; lvl-dn*; pl-sub*; down)
 open import simultaneous.CutAlike using (pl-dn; lvl-placed; env-cut)
@@ -62,11 +62,6 @@ open import simultaneous.ConnRows using (module ConnRow)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; elab; annotate)
 
--- Shown, so unpinned.
-shown-un : ∀ {X : Set} {e : Ev X} → T (shownᵇ e) → Unpinned e
-shown-un {e = out _} _ = tt
-shown-un {e = end}   _ = tt
-
 module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
 
   open ConnCx cx
@@ -75,9 +70,9 @@ module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
   open Conn n s b ρ uρ ρι ρ* uρ* env p p* a a* using (P; Q; module ConnTab)
   open ConnTab Rs Ob al lk
   open ConnRec cx using (ct-rel; ct-owes)
-  open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (A0; A0*; A1; A1*; zs; up; free-up; to-src; fair-up; ct-sib-fair; src-good; body-good)
+  open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (A0; A0*; A1; A1*; zs; ez; up; free-up; to-src; fair-up; ct-sib-fair; src-good; body-good)
   open ConnPas cx
-    using (RB; RR; ez; zs*; Fair₀; row₁; from-body; mark-under; src-seen; body-over; ct-body-src; ct-body-src-put; ct-body-src-put←; ct-body-pins)
+    using (RB; RR; zs*; Fair₀; row₁; from-body; mark-under; src-seen; body-over; ct-body-src; ct-body-src-put; ct-body-src-put←; ct-body-pins)
   open ConnStab cx using (sib-free; img-⊑)
   open ConnCor cx using (OwnC; bodyC; echoC; own-c)
   open ConnRow cx
@@ -344,5 +339,6 @@ module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
     ; fair-below = λ N x un nl l ls l* ls* → own-parts N (λ ne → ne) (below-body N (own-c x un nl) l ls l* ls*) (below-echo N (own-c x un nl) l ls l* ls*)
     ; fair-apart = λ N G → own-parts N (λ _ → tt) (apart-body N G) (apart-echo N G)
     ; own-seat   = λ N x un nl → o-seat N (own-c x un nl)
+    ; put-roots  = λ N x un nl x′ pl → p-roots N (own-c x un nl) (put-c x′ pl) refl
     ; lanes      = λ N x un nl i {h} {_} {v} {ys} → o-lanes N (own-c x un nl) i {h} {_} {v} {ys}
     ; put-lanes  = λ N x pl i {h} {_} {v} {ys} → p-lanes N (put-c x pl) i {h} {_} {v} {ys} }

@@ -35,7 +35,7 @@ open import Relation.Nullary.Decidable.Core using (T?)
 open import Function using (Equivalence; mk⇔)
 
 open import Tree using (Obs; connected)
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; inside; ix; sub; last; _⊕_)
+open import denotation.Position using (Pos; Label; root; _≟ᵖ_; inside; ix; sub; last; cascade; _⊕_)
 open import denotation.Events using (Timeline; fresh; <ᵖ-part)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import Data.Bool.Properties using (T-≡)
@@ -57,7 +57,8 @@ open import simultaneous.Horizon using (Tag; held; not-T; T-not; module Cuts; mo
 open import simultaneous.HorizonJoin using (module JoinBd)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import denotation.Up using (up; up-⊕)
-open import simultaneous.TablePos using (asRow; Ren; HotMap; hotMap; late; π; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; _⊕ˡ_; ⊑-⊕ˡ; Linked; Lvl; cut; Alike; shownᵇ; cut-put; Order; Ahead; Twin; Placed; alike; alike-l; alike-r*; lane-snoc; inst-ˡ; ord-ext; twin-ext; lt-up; ord-back; ⊕-ˡ; ψ; ⊑-cmp; apart-ext)
+open import simultaneous.Readings using (instantOf)
+open import simultaneous.TablePos using (asRow; asRoot; Ren; HotMap; hotMap; late; π; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; _⊕ˡ_; ⊑-⊕ˡ; Linked; Lvl; cut; Alike; shownᵇ; cut-put; Order; Ahead; Twin; Placed; alike; alike-l; alike-r*; lane-snoc; inst-ˡ; ord-ext; twin-ext; lt-up; ord-back; ⊕-ˡ; ψ; ⊑-cmp; apart-ext)
 open import simultaneous.TableDen using (Aligned; AlignedAt; Maps; HotD; hbd; hev; den; Admits; HotsAll; den-ex; den-cons; dbd; tab-func; tab-flat; tab-at; admits-ix; admits-step; row-free)
 open import simultaneous.TableFair using (lv-of; LinkedOn; BdFair; Fair; Free; Good; Live; Parts; Seated)
 open import simultaneous.TableEnv using (relMap; Rest; Out; out; SameBd; same-bd; HotR; EnvR; maps; lw; lw*; unended; EnvCut; PutPast; rel-twin; rel-pre; RestAt; flat-ap)
@@ -783,6 +784,9 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
     rd-own-seat   : ∀ {Sp} → Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ Sp q q* → (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*)
                   → ∀ N ⦃ _ : OkAt Sp N ⦄ {y e} → TR (P N) y e → Unpinned e → ¬ Lateᵣ N y → ∀ l ls l* ls*
                   → Seated (Ψ′ Rs) ρ′ N (y ⊕ˡ (l ∷ ls)) (φᵣ N y ⊕ˡ (l* ∷ ls*))
+    rd-put-roots  : ∀ {Sp} → Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ Sp q q* → (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*)
+                  → ∀ N ⦃ _ : OkAt Sp N ⦄ {y e e′ m} → TR (P N) y e → Unpinned e → ¬ Lateᵣ N y → TR (P N) y e′ → Putᵣ N y m → ∀ l ls l* ls*
+                  → ∀ {t c r r*} → instantOf y ≡ cascade t r c → instantOf m ≡ cascade t r* c → Fair (Ψ′ Rs) ρ′ N (y ⊕ˡ (l ∷ ls)) (φᵣ N y ⊕ˡ (l* ∷ ls*)) asRoot r r*
     rd-lanes      : ∀ {Sp} → Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ Sp q q* → (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*)
                   → ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P N) k e → Unpinned e → ¬ Lateᵣ N k → ∀ {X} (i : X ∈ A ∷ Γ) {h e′ x ys} → Rows (lookup (ρ′ N) i) h e′
                   → k ≡ h ⊕ˡ (sub x ∷ ys) → Live (Ψ′ Rs) ρ′ N i h × ψ (Ψ′ Rs i N) h ⊑ φᵣ N k
@@ -898,7 +902,7 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
     ; seen = rd-seen ad ad* al lk ; bcorr-env = λ N → rd-bcorr-env N ⦃ src-ok lk N ⦄
     ; apart = rd-img-apart ad ad* al lk ; put-apart = rd-put-img ad ad* al lk ; put-past = rd-put-past ad ad* al lk ; twin = rd-twin ad ad* al lk
     ; put-ahead = rd-put-ahead ad ad* al lk ; pin-fair = λ _ _ x _ _ _ → ⊥-elim (rd-no-pin x) ; pin-own = λ _ _ _ _ x _ _ _ → ⊥-elim (rd-no-pin x) ; fair-below = rd-fair-below ad ad* al lk ; fair-apart = rd-fair-apart ad ad* al lk
-    ; own-seat = rd-own-seat ad ad* al lk ; lanes = rd-lanes ad ad* al lk ; put-lanes = rd-put-lanes ad ad* al lk }
+    ; own-seat = rd-own-seat ad ad* al lk ; put-roots = rd-put-roots ad ad* al lk ; lanes = rd-lanes ad ad* al lk ; put-lanes = rd-put-lanes ad ad* al lk }
 
 -- THE CONNECT'S HOT: each reader's record, wherever it is subscribed.
 opaque

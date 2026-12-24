@@ -27,7 +27,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; con
 open import Relation.Nullary using (¬_; does)
 
 open import Tree using (Obs; map; connect; connected)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; inside; _⊕_; last)
+open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; inside; _⊕_; last; cascade)
 open import denotation.Events using (Timeline; fresh)
 open import Function using (Equivalence; mk⇔)
 open import denotation.EmissionSet using (Ev; end; skip; out; EmissionSet; Unpinned; pin; _≺_; _≼_; module Connecting)
@@ -49,10 +49,11 @@ open import simultaneous.HorizonConn using (Mark; ConnParts; module ConnParts; m
 open import simultaneous.ConnPairX using (module ConnPairX)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB; PA)
 open import denotation.Up using (up; up-⊕)
-open import simultaneous.TablePos using (Ren; late; ψ; π; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; shownᵇ; Alike; alike;
+open import simultaneous.Readings using (instantOf)
+open import simultaneous.TablePos using (asRoot; Ren; late; ψ; π; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; shownᵇ; Alike; alike;
   cut; cut-put; _⊕ˡ_; Twin; ⊑-⊕ˡ; ⊑ˡ-up)
 open import simultaneous.TableDen using (Maps; Aligned; aligned-⊕; alignedAt-⊕; AlignedAt; Admits; dbd; admits-step; admits-wk; tab-func; tab-flat; hbd; tab-at)
-open import simultaneous.TableFair using (LinkedOn; BdFair; Good; Live; Seated; fair-wk; free; leading; free-wk; Parts; seat-dn; seat-wk;
+open import simultaneous.TableFair using (LinkedOn; BdFair; Fair; Good; Live; Seated; fair-wk; free; leading; free-wk; Parts; seat-dn; seat-wk;
   seat-of)
 open import simultaneous.TableEnv using (RestAt; Out; out-at; same-out; out-same; bd-read; SameBd; HotR; EnvR; envR; maps; lw; lw*; hot; hot-coh; EnvCut; FairAll; HangTo; HangFrom)
 open import simultaneous.TableFlat using (any-≟; module TabRows)
@@ -120,12 +121,18 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
                      ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → Good (Ψ′ Rs) ρ′ N q q* w w* → Parts (Ψ′ Rs) ρ′ R N w w* (λ _ → ⊤)
 
     -- WHERE AN OLD HOT'S READER'S ROWS LIE AMONG THE NEW HOT'S LANES: what
-    -- subscribes under one is seated, and one in a lane of the new hot has
+    -- subscribes under one is seated, and sees whatever made the row's
+    -- put; and one in a lane of the new hot has
     -- its image, or its placement, under that lane's row's.
     conn-old-seat : ∀ {Sp₀} (Rs : Src Sp₀) → ∀ {X} (j : X ∈ Γ) n′ q q* (ad : Admits D′ q) (ad* : Admits D*′ q*) {Sp} (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*)
                    → let R = Out.rel (hot env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk)) in
                      ∀ N ⦃ _ : OkAt Sp N ⦄ {y e} → TR (Tab n′ (connected j) ρ q N) y e → Unpinned e → ¬ Rel.Late R N y → ∀ l ls l* ls*
                    → Seated (Ψ′ Rs) ρ′ N (y ⊕ˡ (l ∷ ls)) (Rel.φ R N y ⊕ˡ (l* ∷ ls*))
+    conn-old-put-roots : ∀ {Sp₀} (Rs : Src Sp₀) → ∀ {X} (j : X ∈ Γ) n′ q q* (ad : Admits D′ q) (ad* : Admits D*′ q*) {Sp} (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*)
+                   → let R = Out.rel (hot env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk)) in
+                     ∀ N ⦃ _ : OkAt Sp N ⦄ {y e e′ m} → TR (Tab n′ (connected j) ρ q N) y e → Unpinned e → ¬ Rel.Late R N y
+                   → TR (Tab n′ (connected j) ρ q N) y e′ → Rel.Put R N y m → ∀ l ls l* ls* → ∀ {t c r r*} → instantOf y ≡ cascade t r c → instantOf m ≡ cascade t r* c
+                   → Fair (Ψ′ Rs) ρ′ N (y ⊕ˡ (l ∷ ls)) (Rel.φ R N y ⊕ˡ (l* ∷ ls*)) asRoot r r*
     conn-old-lanes : ∀ {Sp₀} (Rs : Src Sp₀) → ∀ {X} (j : X ∈ Γ) n′ q q* (ad : Admits D′ q) (ad* : Admits D*′ q*) {Sp} (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*)
                    → let R = Out.rel (hot env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk)) in
                      ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (Tab n′ (connected j) ρ q N) k e → Unpinned e → ¬ Rel.Late R N k → ∀ {h e′ x ys}
@@ -168,6 +175,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
       ; fair-below = conn-old-below Rs j n′ q q* ad ad* al lk
       ; fair-apart = conn-old-apart Rs j n′ q q* ad ad* al lk
       ; own-seat  = conn-old-seat Rs j n′ q q* ad ad* al lk
+      ; put-roots = conn-old-put-roots Rs j n′ q q* ad ad* al lk
       ; lanes     = lanes′
       ; put-lanes = put-lanes′
       }) (Out.bd-pin O) (subst (SameBd _) (sym (bd-read n′ (ρι (∈-map⁺ AIE j)) _ ρ* u* (hbd hD*) (dbd (lw* env)) q*)) (Out.bd-pin* O))
