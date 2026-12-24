@@ -19,7 +19,7 @@ open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
+open import Relation.Binary.PropositionalEquality using (_≡_; sym; trans; subst)
 open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; sub; _⊕_)
@@ -33,7 +33,8 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.TableCorr using (Rel; OkAt)
 open import simultaneous.TableDen using (HotsLive; Maps; Tied)
 open import simultaneous.TableKit using (Rows; TR)
-open import simultaneous.TablePos using (Linked; Order; Twin; _⊕ˡ_; lane-inj; late; linked-l*; linked-r*; ord-down; twin-ext; ψ; ⊑ˡ-up; ⊕ˡ-++)
+open import simultaneous.TablePos using (Linked; Order; Twin; _⊕ˡ_; lane-inj; late; linked-l*; linked-r*; ord-down; twin-ext; ψ;
+  ⊑ˡ-up)
 open import simultaneous.HorizonCorr using (Own)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
@@ -90,6 +91,13 @@ module _ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N : ℕ} where
 
   fair-lanes : ∀ {p p* b u u*} → Fair Ψ ρ N p p* b u u* → Lanes Ψ ρ N u u*
   fair-lanes (fair _ _ _ l _ _) = l
+
+  fair-read : ∀ {p p* b u u*} → Fair Ψ ρ N p p* b u u* → ∀ {X} (i : X ∈ Γ) {h x ys x* ys*} → Live Ψ ρ N i h → u ≡ h ⊕ˡ (sub x ∷ ys)
+            → u* ≡ ψ (Ψ i N) h ⊕ˡ (sub x* ∷ ys*) → Fair Ψ ρ N p p* true x x*
+  fair-read (fair _ _ _ _ rf _) = rf
+
+  fair-fresh : ∀ {p p* b u u*} → Fair Ψ ρ N p p* b u u* → ∀ {X} (i : X ∈ Γ) {h x ys} → Live Ψ ρ N i h → u ≡ h ⊕ˡ (sub x ∷ ys) → Fresh Ψ ρ N x
+  fair-fresh (fair _ _ _ _ _ rs) = rs
 
   -- Seen from another subscription, where each reader of its lanes is.
   fair-to : ∀ {p p* q q*} → (∀ {x x*} → Fair Ψ ρ N p p* true x x* → Fresh Ψ ρ N x → Twin x x* q q*)
@@ -248,6 +256,12 @@ open Good public
 -- Outside a position, or, as a row, leading no hot row.
 Free : ∀ {Γ} → Maps Γ → (ℕ → All Tb.Listed Γ) → ℕ → Bool → Pos → Pos → Set₁
 Free Ψ ρ N b u z = ¬ u ⊑ z ⊎ (T b × Fresh Ψ ρ N u)
+
+-- Free with a hot fewer.
+free-wk : ∀ {Γ X} {Ψ : Maps (X ∷ Γ)} {t : ℕ → Tb.Listed X} {ρ : ℕ → All Tb.Listed Γ} {N b u z}
+        → Free Ψ (λ N′ → t N′ ∷ ρ N′) N b u z → Free (λ i → Ψ (there i)) ρ N b u z
+free-wk (inj₁ nu)       = inj₁ nu
+free-wk (inj₂ (t , fr)) = inj₂ (t , fresh-wk fr)
 
 -- A stream's live rows and its puts, and their descendants, seen from a
 -- subscription as another part's: those it keeps.

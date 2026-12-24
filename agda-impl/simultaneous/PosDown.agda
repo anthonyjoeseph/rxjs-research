@@ -8,7 +8,7 @@ open import Data.Empty using (⊥-elim)
 open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
 open import Data.List.Properties using (∷-injective)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product using (Σ; _×_; _,_; proj₁)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Function using (Equivalence; _⇔_; mk⇔)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
@@ -19,10 +19,10 @@ open import denotation.EmissionSet using (_≺_; _≼_)
 open import denotation.Events using (<ᵖ-part)
 open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-trans; ≺-irrefl; ≼-split)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc; ⊑-snoc⁺; ⊑-≼; ⊕-injʳ)
-open import denotation.Position using (Pos; Label; ix; sub; _⊕_; _∙_; instant; path)
+open import denotation.Position using (Label; ix; sub; _⊕_; _∙_; instant; path)
 open import simultaneous.Horizon using (past-child)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.TablePos using (Lvl; Placed; Twin; Ahead; _⊕ˡ_; ⊕ˡ-⊕; ⊕ˡ-++; twin-ext; lvl-sub; pl-sub; apart-ext; lt-up)
+open import simultaneous.TablePos using (Lvl; Placed; Twin; Ahead; _⊕ˡ_; ⊑-⊕ˡ; ⊕ˡ-⊕; ⊕ˡ-++; twin-ext; lvl-sub; pl-sub; apart-ext; lt-up)
 open import simultaneous.TakeCut using (inst-⊕)
 
 -- Apart from a position, a row and its descendants order alike against
@@ -103,6 +103,10 @@ lane-or-over (i ∙ yp) zs {j ∙ hp} {v} {ys} eq = go (trans (sym (⊕ˡ-⊕ (i
 -- A lane, down any labels.
 lane-dn : ∀ {y h v ys} zs → y ≡ h ⊕ˡ (sub v ∷ ys) → y ⊕ˡ zs ≡ h ⊕ˡ (sub v ∷ ys L.++ zs)
 lane-dn {h = h} {v} {ys} zs e = trans (cong (_⊕ˡ zs) e) (sym (⊕ˡ-++ h (sub v ∷ ys) zs))
+
+-- A cut before a row is in none of its lanes.
+before-lane : ∀ {q p k v ys} → q ≺ p → p ≼ k → ¬ q ≡ k ⊕ˡ (sub v ∷ ys)
+before-lane {q} {p} {k} {v} {ys} qp pk refl = lt-up {q} {k} (≺-≼-≺ {q} {p} {k} qp pk) (⊑-⊕ˡ k (sub v ∷ ys))
 
 -- Two labels under one position, neither over the other.
 two-off : ∀ p {l l′} → ¬ l ≡ l′ → ¬ (p ⊕ [ l ]) ⊑ (p ⊕ [ l′ ])

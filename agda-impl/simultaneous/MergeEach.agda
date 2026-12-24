@@ -16,7 +16,7 @@
 -- asks the row live.
 module simultaneous.MergeEach where
 
-open import Data.Bool using (Bool; true; false; _∧_; if_then_else_)
+open import Data.Bool using (true; false; _∧_; if_then_else_)
 open import Data.List using ([]; _∷_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)

@@ -1,98 +1,49 @@
 {-# OPTIONS --guardedness #-}
 
--- A PAIR FAIR TO A CONNECT IS FAIR TO ITS BODY, in the scope the
--- source's hot extends: ordered against the source's rows as the source
--- orders it (the source's `twin`), and read off none of them.  Each
--- reader of a lane the connect lies under is fair to the connect (its
--- `LinkedOn`), so is carried over too; the body's subscription is seated
--- so, which its link carries.  Stated over the source's record alone, so
--- the body is subscribed with it.
+-- THE CONNECT'S PAIRS WITH ITS SOURCE'S HOT IN SCOPE.  The body reads
+-- one hot more than the connect does, so whatever is seen without it
+-- must be seen with it: a pair fair to the source is ordered against
+-- each live source row by the source's own `twin`, under any labels
+-- (`twin-src`), so lies in no lane of one, and its readers likewise
+-- (`Seen`, `extend`, `up`).  So the body's subscription is seated, and
+-- linked (`body-lk`).
 module simultaneous.ConnFair where
 
-open import Data.List using (List; []; _∷_; [_])
-import Data.List
+open import Data.List using ([]; _∷_; [_])
+import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Relation.Unary.All using (All; _∷_; lookup)
+open import Data.List.Relation.Unary.All using (All)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Bool using (true; T)
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Bool using (true; false)
+open import Data.Empty using (⊥-elim)
 open import Data.Nat using (ℕ)
-open import Data.Product using (Σ; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym; cong; trans)
+open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Sum using (inj₁; inj₂)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Relation.Nullary using (¬_)
 open import Data.Unit using (tt)
-open import Data.Maybe using (Maybe)
 
-open import Data.List.Properties using (∷-injective)
 open import Tree using (Obs)
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; _⊕_; _∙_; instant; path)
-open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (out; end; skip; pin; Unpinned)
-open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-≼)
+open import denotation.Position using (Pos; Label; ix; sub; _⊕_)
+open import denotation.Events using (Timeline)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-snoc⁺)
 import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (hotOf)
-open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableCorr using (Rel; module Rel; OkAt; Corr; module Corr)
-open import simultaneous.TableKit using (Rows; TR)
-open import simultaneous.TablePos using (Ren; ψ; Tab; Order; _⊕ˡ_; ⊕ˡ-⊕; ⊑-⊕ˡ; ord-down; late; ns-ix; linked-l; linked-r)
-open import simultaneous.TableDen using (Admits; Maps; HotsLive)
-open import simultaneous.TableFair using (Below; LinkedOn; Fair; fair; fair-dn; fair-ord; SeatedAt; seat-at; seat-of; seat-dn)
+open import simultaneous.TableCorr using (OkAt; module Rel)
+open import simultaneous.TablePos using (Ren; ψ; Tab; Order; _⊕ˡ_; ⊑-⊕ˡ; ord-down; linked-l; linked-r)
+open import simultaneous.TableDen using (Admits; HotsLive)
+open import simultaneous.TableFair using (LinkedOn; Live; Fair; fair; mkClears; mkLanes; clear; under; Fresh; mkFresh; leads; fair-dn;
+  fair-to; fair-ord; fair-ext; fair-read; fair-fresh; Seated; seated; clears; in-lane; free;
+  seat-of; seat-dn; Good; good; there′; back; fresh′; Free)
 open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*)
 open import simultaneous.TableHot using (annZs; module ConnEnv)
+open import simultaneous.ConnPos using (child-off)
+open import simultaneous.SibFair using (sib-fair)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
-
--- A LIST PAST A LABEL: the label in its head, or its head a prefix of
--- what precedes the label.
-app-split : ∀ {A : Set} (as zs bs : List A) {x ys} → as Data.List.++ zs ≡ bs Data.List.++ (x ∷ ys)
-          → (Σ (List A) λ ys′ → as ≡ bs Data.List.++ (x ∷ ys′)) ⊎ Σ (List A) λ ws → bs ≡ as Data.List.++ ws
-app-split []       zs bs       eq = inj₂ (bs , refl)
-app-split (a ∷ as) zs []       eq = inj₁ (as , cong (_∷ as) (proj₁ (∷-injective eq)))
-app-split (a ∷ as) zs (b ∷ bs) eq with ∷-injective eq
-... | refl , eq′ with app-split as zs bs eq′
-...   | inj₁ (ys′ , e) = inj₁ (ys′ , cong (b ∷_) e)
-...   | inj₂ (ws , e)  = inj₂ (ws , cong (b ∷_) e)
-
--- A DESCENDANT IN A LANE: the position in the lane, or over its row.
-lane-or-over : ∀ y zs {h v ys} → y ⊕ˡ zs ≡ h ⊕ˡ (sub v ∷ ys) → (Σ (List Label) λ ys′ → y ≡ h ⊕ˡ (sub v ∷ ys′)) ⊎ y ⊑ h
-lane-or-over (i ∙ yp) zs {j ∙ hp} {v} {ys} eq = go (trans (sym (⊕ˡ-⊕ (i ∙ yp) zs)) (trans eq (⊕ˡ-⊕ (j ∙ hp) (sub v ∷ ys))))
-  where
-    go : (i ∙ (yp Data.List.++ zs)) ≡ (j ∙ (hp Data.List.++ (sub v ∷ ys)))
-       → (Σ (List Label) λ ys′ → (i ∙ yp) ≡ (j ∙ hp) ⊕ˡ (sub v ∷ ys′)) ⊎ (i ∙ yp) ⊑ (j ∙ hp)
-    go q with cong instant q | app-split yp zs hp (cong path q)
-    ... | refl | inj₁ (ys′ , e) = inj₁ (ys′ , trans (cong (i ∙_) e) (sym (⊕ˡ-⊕ (i ∙ hp) (sub v ∷ ys′))))
-    ... | refl | inj₂ (ws , e)  = inj₂ (ws , cong (i ∙_) e)
-
--- NOTHING FAIR TO A RECORD'S ANCHOR LIES AT OR UNDER ONE OF ITS ROWS: a
--- row, under any labels, is fair to the pair, so neither over the other.
-fair-off : ∀ {Γ A} {Ψ : Maps Γ} {ρ f f* Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {s s*} {R : Rel Sp P Q s s*}
-         → RestAt Ψ ρ f f* R → ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair Ψ ρ N f f* true u u* → ∀ {k e} → TR (P N) k e → ∀ zs → ¬ u ≡ k ⊕ˡ zs
-fair-off {R = R} Rr N F {k} x zs refl = go x
-  where
-    C = Rel.corr R N
-    pa = RestAt.fair-apart Rr N F
-
-    put-off : ∀ {e l} → TR _ k e → Rel.Put R N k l → ⊥
-    put-off y pt = proj₂ (proj₂ (proj₂ (fair-ord (proj₂ pa zs [] y pt tt)))) (⊑-refl (k ⊕ˡ zs))
-
-    unp-off : ∀ {e} → TR _ k e → Unpinned e → ⊥
-    unp-off y un with Corr.row→ C y un
-    ... | inj₁ (_ , nl)  = proj₁ (proj₂ (proj₂ (fair-ord (proj₁ pa zs [] y un nl tt)))) (⊑-refl (k ⊕ˡ zs))
-    ... | inj₂ (_ , _ , pa′) = put-off y (proj₂ (proj₂ (proj₂ (proj₁ pa′))))
-
-    go : ∀ {e} → TR _ k e → ⊥
-    go {pin r} y = put-off y (proj₁ (proj₂ (proj₂ (proj₂ (proj₁ (Corr.pin→ C y))))))
-    go {out a} y = unp-off y tt
-    go {skip}  y = unp-off y tt
-    go {end}   y = unp-off y tt
-
--- A pair seen is seen by the reader of each lane it lies in.
-reads-fair : ∀ {Γ} {Ψ : Maps Γ} {ρ N q q* c u u*} → Fair Ψ ρ N q q* c u u* → T c → ∀ {X} (i : X ∈ Γ) {h e x ys x* ys*}
-           → Rows (lookup (ρ N) i) h e → u ≡ h ⊕ˡ (sub x ∷ ys) → u* ≡ ψ (Ψ i N) h ⊕ˡ (sub x* ∷ ys*) → Fair Ψ ρ N q q* true x x*
-reads-fair (fair _ _ _ _ rf _ _) = rf
+-- An order holds the second pair over the first in no case.
+ord-over : ∀ b {u u* y y*} → Order b u u* y y* → ¬ y ⊑ u
+ord-over true  (_ , _ , _ , over , _) = over
+ord-over false (_ , _ , _ , over)     = over
 
 -- THE CONNECT'S PAIRS, from its source's record and its link.
 module ConnFair {Γ A} n (s : Obs Timeline Γ A)
@@ -102,91 +53,159 @@ module ConnFair {Γ A} n (s : Obs Timeline Γ A)
 
   open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
 
-  -- The annotation's labels under a source row's image.
-  zs : ℕ → Pos → List _
+  A0 A0* A1 A1* : Pos
+  A0  = p ⊕ [ ix 0 ]
+  A0* = p* ⊕ [ ix 0 ]
+  A1  = p ⊕ [ ix 1 ]
+  A1* = p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]
+
+  -- A live row of the source's hot, its image there, and the labels from
+  -- the source's own image to it.
+  LiveS : ℕ → Pos → Set
+  LiveS N j = Live (Ψ′ Rs) ρ′ N (here refl) j
+
+  zs : ℕ → Pos → L.List Label
   zs N = annZs (Tab n s ρ (p ⊕ [ ix 1 ]) N) p*
 
-  -- Ordered against the connect's anchor, so against the source's.
-  to-src : ∀ {N c u u*} → Fair (maps env) ρ N p p* c u u* → Fair (maps env) ρ N (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) c u u*
-  to-src = fair-dn (ix 1 ∷ []) (ix 1 ∷ ix 1 ∷ []) ns-ix
+  ψσ : ℕ → Pos → Pos
+  ψσ N j = Rel.φ (Out.rel Rs) N j ⊕ˡ zs N j
 
-  -- The connect lies under no row of its source's hot: each lies past it.
-  p-off : ∀ N {h e v ys} → Rows (hotOf (σ N)) h e → p ≡ h ⊕ˡ (sub v ∷ ys) → ⊥
-  p-off N {h} {v = v} {ys} r eq =
-    ⊑-≼ (subst (h ⊑_) (sym eq) (⊑-⊕ˡ h (sub v ∷ ys))) (≺-≼-≺ {p} {p ⊕ [ ix 1 ]} {h} (≺-ext p []) (Rel.after (Out.rel Rs) (src-row N r)))
+  -- FAIR TO THE SOURCE, ORDERED AGAINST EACH OF ITS ROWS' LANES.
+  twin-src : ∀ N ⦃ _ : OkAt Sp N ⦄ {b u u* j} → Fair (maps env) ρ N A1 A1* b u u* → LiveS N j → Free (maps env) ρ N b u j
+           → ∀ x x* → Order b u u* (j ⊕ [ sub x ]) (ψσ N j ⊕ [ sub x* ])
+  twin-src N {b} {u} {u*} {j} F (e , r , un , nl) fr x x* =
+    ord-down {b} {u} {u*} {j} {ψσ N j} [ sub x ] [ sub x* ]
+      (ord-down {b} {u} {u*} {j} {Rel.φ (Out.rel Rs) N j} [] (zs N j) (RestAt.twin (Out.rest Rs) N F fr (src-row N r) un nl))
 
-  as-true : ∀ {N c u u*} → T c → Fair (maps env) ρ N p p* c u u* → Fair (maps env) ρ N p p* true u u*
-  as-true {c = true} _ F = F
+  -- A READER ANOTHER PART'S FROM EVERY LANE OF THE SOURCE'S HOT.
+  record Seen (N : ℕ) (x x* : Pos) : Set₁ where
+    constructor mkSeen
+    field sees : ∀ {j} → LiveS N j → ∀ y y* → Fair (maps env) ρ N (j ⊕ [ sub y ]) (ψσ N j ⊕ [ sub y* ]) true x x*
+  open Seen
 
-  -- A PAIR SEEN FROM A SUBSCRIPTION IS SEEN SO IN THE BODY'S SCOPE, the
-  -- subscription under no source row's lane, the pair and each reader of
-  -- a lane the subscription lies under fair to the connect: ordered
-  -- against a source row as the source orders it, and read off none.
-  fair-ext : ∀ N ⦃ _ : OkAt Sp N ⦄ {s s* c u u*} → Fair (maps env) ρ N s s* c u u* → Fair (maps env) ρ N p p* c u u*
-           → (∀ {X} (i : X ∈ Γ) {h e v ys v* ys*} → Rows (lookup (ρ N) i) h e → s ≡ h ⊕ˡ (sub v ∷ ys)
-              → s* ≡ ψ (maps env i N) h ⊕ˡ (sub v* ∷ ys*) → Fair (maps env) ρ N p p* true v v*)
-           → (∀ {h e v ys} → Rows (hotOf (σ N)) h e → s ≡ h ⊕ˡ (sub v ∷ ys) → ⊥)
-           → Fair (Ψ′ Rs) ρ′ N s s* c u u*
-  fair-ext N {s} {s*} {c} {u} {u*} (fair o td al rd rf la lf) G L ns = fair o td al′ rd′ rf′ la′ lf′
+  seen-read : ∀ N {x x*} → Seen N x x* → ∀ {X} (i : X ∈ Γ) {h z ys z* ys*} → Live (maps env) ρ N i h → x ≡ h ⊕ˡ (sub z ∷ ys)
+            → x* ≡ ψ (maps env i N) h ⊕ˡ (sub z* ∷ ys*) → Seen N z z*
+  seen-read N S i {h} {z} {ys} {z*} {ys*} l e e* = mkSeen λ lj y y* → fair-read (sees S lj y y*) i {h} {z} {ys} {z*} {ys*} l e e*
+
+  seen-nu : ∀ N {x x* j} → Seen N x x* → LiveS N j → ¬ x ⊑ j
+  seen-nu N {x} {x*} {j} S l le =
+    let (_ , _ , nu , _) = fair-ord (sees S l j j) in nu (⊑-trans {x} {j} {j ⊕ [ sub j ]} le (⊑-snoc⁺ j))
+
+  seen-fresh : ∀ N {x x*} → Seen N x x* → Fresh (maps env) ρ N x → Fresh (Ψ′ Rs) ρ′ N x
+  seen-fresh N {x} S fr = mkFresh go
     where
-      off : ∀ {h e x ys} → T c → Rows (hotOf (σ N)) h e → u ≡ h ⊕ˡ (sub x ∷ ys) → ⊥
-      off {x = x} {ys} tb r = fair-off (Out.rest Rs) N (to-src (as-true tb G)) (src-row N r) (sub x ∷ ys)
+      go : ∀ {X} (i : X ∈ A ∷ Γ) {h} → Live (Ψ′ Rs) ρ′ N i h → ¬ x ⊑ h
+      go (here refl) l = seen-nu N S l
+      go (there i)   l = leads fr i l
 
-      G5 : T c → ∀ {X} (i : X ∈ Γ) {h e x ys x* ys*} → Rows (lookup (ρ N) i) h e → u ≡ h ⊕ˡ (sub x ∷ ys)
-         → u* ≡ ψ (maps env i N) h ⊕ˡ (sub x* ∷ ys*) → Fair (maps env) ρ N p p* true x x*
-      G5 = reads-fair G
+  -- A pair ordered against each lane of the source's hot lies in none.
+  no-lane : ∀ N {b u u* j v ys} → (¬ u ⊑ j → ∀ x x* → Order b u u* (j ⊕ [ sub x ]) (ψσ N j ⊕ [ sub x* ])) → ¬ u ≡ j ⊕ˡ (sub v ∷ ys)
+  no-lane N {b} {u} {u*} {j} {v} {ys} o refl = ord-over b {u} {u*} {j ⊕ [ sub v ]} {ψσ N j ⊕ [ sub v ]} (o (child-off j {sub v} {ys}) v v) (⊑-⊕ˡ (j ⊕ [ sub v ]) ys)
 
-      al′ : ∀ {X} (i : X ∈ A ∷ Γ) {h e} → Rows (lookup (ρ′ N) i) h e → Unpinned e → ¬ late (Ψ′ Rs i N) h → ¬ h ⊑ u
-          → Order c u u* h (ψ (Ψ′ Rs i N) h)
-      al′ (here refl) {h} r un nl _ = ord-down {c} {u} {u*} [] (zs N h) (RestAt.twin (Out.rest Rs) N (to-src G) (src-row N r) un nl)
-      al′ (there i) r un nl nu = al i r un nl nu
+  -- SEEN WITH THE SOURCE'S HOT IN SCOPE, the pair ordered against its
+  -- lanes and each reader seen from them.
+  extend : ∀ N {f f* b u u*} → Fair (maps env) ρ N f f* b u u*
+         → (∀ {j} → LiveS N j → ¬ u ⊑ j → ∀ x x* → Order b u u* (j ⊕ [ sub x ]) (ψσ N j ⊕ [ sub x* ]))
+         → (∀ {X} (i : X ∈ Γ) {h x ys x* ys*} → Live (maps env) ρ N i h → u ≡ h ⊕ˡ (sub x ∷ ys) → u* ≡ ψ (maps env i N) h ⊕ˡ (sub x* ∷ ys*) → Seen N x x*)
+         → Fair (Ψ′ Rs) ρ′ N f f* b u u*
+  extend N {f} {f*} {b} {u} {u*} (fair o td cl la rf rs) ords rds = fair o td (mkClears cl′) (mkLanes la′) rf′ rs′
+    where
+      cl′ : ∀ {X} (i : X ∈ A ∷ Γ) {h} → Live (Ψ′ Rs) ρ′ N i h → (∀ v ys → ¬ u ≡ h ⊕ˡ (sub v ∷ ys)) → ¬ u ⊑ h
+          → ∀ x x* → Order b u u* (h ⊕ [ sub x ]) (ψ (Ψ′ Rs i N) h ⊕ [ sub x* ])
+      cl′ (here refl) l _  nu = ords l nu
+      cl′ (there i)   l nl nu = clear cl i l nl nu
 
-      rd′ : T c → ∀ {X} (i : X ∈ A ∷ Γ) {h e x ys} → Rows (lookup (ρ′ N) i) h e → u ≡ h ⊕ˡ (sub x ∷ ys)
-          → Σ Pos λ x* → Σ (List Label) λ ys* → u* ≡ ψ (Ψ′ Rs i N) h ⊕ˡ (sub x* ∷ ys*)
-      rd′ tb (here refl) {h} {e} {x} {ys} r eq = ⊥-elim (off {h} {e} {x} {ys} tb r eq)
-      rd′ tb (there i) {h} {e} {x} {ys} r eq = rd tb i {h} {e} {x} {ys} r eq
+      la′ : ∀ {X} (i : X ∈ A ∷ Γ) {h x ys} → Live (Ψ′ Rs) ρ′ N i h → u ≡ h ⊕ˡ (sub x ∷ ys)
+          → Σ Pos λ x* → Σ (L.List Label) λ ys* → u* ≡ ψ (Ψ′ Rs i N) h ⊕ˡ (sub x* ∷ ys*)
+      la′ (here refl) {h} {x} {ys} l e = ⊥-elim (no-lane N {b} {u} {u*} {h} {x} {ys} (ords l) e)
+      la′ (there i)   {h} {x} {ys} l e = under la i {h} {x} {ys} l e
 
-      rf′ : T c → ∀ {X} (i : X ∈ A ∷ Γ) {h e x ys x* ys*} → Rows (lookup (ρ′ N) i) h e → u ≡ h ⊕ˡ (sub x ∷ ys)
-          → u* ≡ ψ (Ψ′ Rs i N) h ⊕ˡ (sub x* ∷ ys*) → Fair (Ψ′ Rs) ρ′ N s s* true x x*
-      rf′ tb (here refl) {h} {e} {x} {ys} r eq _ = ⊥-elim (off {h} {e} {x} {ys} tb r eq)
-      rf′ tb (there i) {h} {e} {x} {ys} {x*} {ys*} r eq e* =
-        fair-ext N (rf tb i {h} {e} {x} {ys} {x*} {ys*} r eq e*) (G5 tb i {h} {e} {x} {ys} {x*} {ys*} r eq e*)
-          (λ {X} j {h′} {e′} {v} {ys′} {v*} {ys*′} → L {X} j {h′} {e′} {v} {ys′} {v*} {ys*′}) (λ {h′} {e′} {v} {ys′} → ns {h′} {e′} {v} {ys′})
+      rf′ : ∀ {X} (i : X ∈ A ∷ Γ) {h x ys x* ys*} → Live (Ψ′ Rs) ρ′ N i h → u ≡ h ⊕ˡ (sub x ∷ ys)
+          → u* ≡ ψ (Ψ′ Rs i N) h ⊕ˡ (sub x* ∷ ys*) → Fair (Ψ′ Rs) ρ′ N f f* true x x*
+      rf′ (here refl) {h} {x} {ys} l e _ = ⊥-elim (no-lane N {b} {u} {u*} {h} {x} {ys} (ords l) e)
+      rf′ (there i) {h} {x} {ys} {x*} {ys*} l e e* =
+        let S = rds i {h} {x} {ys} {x*} {ys*} l e e*
+        in extend N (rf i {h} {x} {ys} {x*} {ys*} l e e*) (λ lj _ y y* → fair-ord (sees S lj y y*))
+             (λ k {h′} {z} {zs} {z*} {zs*} → seen-read N S k {h′} {z} {zs} {z*} {zs*})
 
-      la′ : T c → ∀ {X} (i : X ∈ A ∷ Γ) {h e v ys} → Rows (lookup (ρ′ N) i) h e → s ≡ h ⊕ˡ (sub v ∷ ys)
-          → Σ Pos λ v* → Σ (List Label) λ ys* → s* ≡ ψ (Ψ′ Rs i N) h ⊕ˡ (sub v* ∷ ys*)
-      la′ tb (here refl) {h} {e} {v} {ys} r eq = ⊥-elim (ns {h} {e} {v} {ys} r eq)
-      la′ tb (there i) {h} {e} {v} {ys} r eq = la tb i {h} {e} {v} {ys} r eq
+      rs′ : ∀ {X} (i : X ∈ A ∷ Γ) {h x ys} → Live (Ψ′ Rs) ρ′ N i h → u ≡ h ⊕ˡ (sub x ∷ ys) → Fresh (Ψ′ Rs) ρ′ N x
+      rs′ (here refl) {h} {x} {ys} l e = ⊥-elim (no-lane N {b} {u} {u*} {h} {x} {ys} (ords l) e)
+      rs′ (there i) {h} {x} {ys} l e =
+        let (x* , ys* , e*) = under la i {h} {x} {ys} l e
+        in seen-fresh N (rds i {h} {x} {ys} {x*} {ys*} l e e*) (rs i {h} {x} {ys} l e)
 
-      lf′ : T c → ∀ {X} (i : X ∈ A ∷ Γ) {h e v ys v* ys*} → Rows (lookup (ρ′ N) i) h e → s ≡ h ⊕ˡ (sub v ∷ ys)
-          → s* ≡ ψ (Ψ′ Rs i N) h ⊕ˡ (sub v* ∷ ys*) → ¬ Below u v → Fair (Ψ′ Rs) ρ′ N u u* true v v*
-      lf′ tb (here refl) {h} {e} {v} {ys} r eq _ _ = ⊥-elim (ns {h} {e} {v} {ys} r eq)
-      lf′ tb (there i) {h} {e} {v} {ys} {v*} {ys*} r eq e* nu =
-        fair-ext N (lf tb i {h} {e} {v} {ys} {v*} {ys*} r eq e* nu) (L i {h} {e} {v} {ys} {v*} {ys*} r eq e*)
-          (λ {X} j {h′} {e′} {x} {ys′} {x*} {ys*′} r′ eq′ e*′ → G5 tb j {h′} {e′} {x} {ys′} {x*} {ys*′} r′ eq′ e*′)
-          (λ {h′} {e′} {x} {ys′} r′ eq′ → off {h′} {e′} {x} {ys′} tb r′ eq′)
+  -- A reader fair to the source, leading no hot row, is seen so.
+  seen-src : ∀ N ⦃ _ : OkAt Sp N ⦄ {x x*} → Fair (maps env) ρ N A1 A1* true x x* → Fresh (maps env) ρ N x → Seen N x x*
+  seen-src N F fr = mkSeen λ l y y* → fair-to (λ G fr′ → twin-src N G l (inj₂ (tt , fr′)) y y*) (twin-src N F l (inj₂ (tt , fr)) y y*) F
 
-  -- A PAIR FAIR TO THE CONNECT IS FAIR TO ITS BODY.
-  fair-up : ∀ N ⦃ _ : OkAt Sp N ⦄ {c u u*} → Fair (maps env) ρ N p p* c u u* → Fair (Ψ′ Rs) ρ′ N (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ]) c u u*
-  fair-up N F = fair-dn (ix 0 ∷ []) (ix 0 ∷ []) ns-ix
-    (fair-ext N F F (λ {X} i {h} {e} {v} {ys} {v*} {ys*} r eq e* → seat-at (seat-of lk N) i {h} {e} {v} {ys} {v*} {ys*} r eq e*)
-      (λ {h} {e} {v} {ys} → p-off N {h} {e} {v} {ys}))
+  -- SO WHAT IS FAIR TO THE SOURCE IS SEEN AS IT WAS, FROM ANYWHERE.
+  up : ∀ N ⦃ _ : OkAt Sp N ⦄ {f f* b u u*} → Fair (maps env) ρ N A1 A1* b u u* → Fair (maps env) ρ N f f* b u u* → Fair (Ψ′ Rs) ρ′ N f f* b u u*
+  up N G F = extend N F (λ l nu → twin-src N G l (inj₁ nu))
+    (λ i {h} {x} {ys} {x*} {ys*} l e e* → seen-src N (fair-read G i {h} {x} {ys} {x*} {ys*} l e e*) (fair-fresh G i {h} {x} {ys} l e))
 
-  -- THE CONNECT SEATED IN THE BODY'S SCOPE: under no source row, and
-  -- each reader of its lanes seen as before, carried over.
-  ext-seat : ∀ N ⦃ _ : OkAt Sp N ⦄ → SeatedAt (Ψ′ Rs) ρ′ N p p*
-  ext-seat N (here refl) {h} {e} {v} {ys} r eq = ⊥-elim (p-off N {h} {e} {v} {ys} r eq)
-  ext-seat N (there j) {h} {e} {v} {ys} r eq with seat-of lk N j {h} {e} {v} {ys} r eq
-  ... | v* , ys* , e* , F = v* , ys* , e* , fair-ext N F F (λ {X} i {h′} {e′} {v′} {ys′} {v*′} {ys*′} r′ eq′ e*′ → seat-at (seat-of lk N) i {h′} {e′} {v′} {ys′} {v*′} {ys*′} r′ eq′ e*′)
-      (λ {h′} {e′} {v′} {ys′} → p-off N {h′} {e′} {v′} {ys′})
+  fresh-up : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair (maps env) ρ N A1 A1* true u u* → Fresh (maps env) ρ N u → Fresh (Ψ′ Rs) ρ′ N u
+  fresh-up N F fr = seen-fresh N (seen-src N F fr) fr
 
-  -- So the body's subscription, one label down.
-  body-seat : ∀ N ⦃ _ : OkAt Sp N ⦄ → SeatedAt (Ψ′ Rs) ρ′ N (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ])
-  body-seat N = seat-dn (ix 0 ∷ []) (ix 0 ∷ []) ns-ix (ext-seat N)
+  free-up : ∀ N ⦃ _ : OkAt Sp N ⦄ {b u u* z} → Fair (maps env) ρ N A1 A1* b u u* → Free (maps env) ρ N b u z → Free (Ψ′ Rs) ρ′ N b u z
+  free-up N _ (inj₁ nu) = inj₁ nu
+  free-up N {true} F (inj₂ (_ , fr)) = inj₂ (tt , fresh-up N F fr)
+  free-up N {false} F (inj₂ (() , _))
+
+  -- Seen from the connect, so from its source, and from its body.
+  to-src : ∀ {N b u u*} → Fair (maps env) ρ N p p* b u u* → Fair (maps env) ρ N A1 A1* b u u*
+  to-src = fair-dn (ix 1 ∷ []) (ix 1 ∷ ix 1 ∷ [])
+
+  fair-up : ∀ N ⦃ _ : OkAt Sp N ⦄ {b u u*} → Fair (maps env) ρ N p p* b u u* → Fair (Ψ′ Rs) ρ′ N A0 A0* b u u*
+  fair-up N F = up N (to-src F) (fair-dn (ix 0 ∷ []) (ix 0 ∷ []) F)
+
+  -- THE CONNECT'S OTHER SUBSCRIPTIONS, seen from its source; the source
+  -- seen from its body.
+  ct-sib-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {i} → ¬ i ≡ 1 → Fair (maps env) ρ N A1 A1* true (p ⊕ [ ix i ]) (p* ⊕ [ ix i ])
+  ct-sib-fair N {i} ne = sib-fair (proj₁ (lk N)) (seat-of lk N) {1} {i} (λ e → ne (sym′ e)) [] [ ix 1 ]
+    where
+      sym′ : ∀ {i j : ℕ} → i ≡ j → j ≡ i
+      sym′ refl = refl
+
+  ct-body-src-good : ∀ N ⦃ _ : OkAt Sp N ⦄ → Good (maps env) ρ N A1 A1* A0 A0*
+  ct-body-src-good N = good (ct-sib-fair N (λ ()))
+    (fair-ext [] [ ix 1 ] (free (seat-dn [ ix 1 ] [ ix 1 ] (seat-of lk N))) (sib-fair (proj₁ (lk N)) (seat-of lk N) {0} {1} (λ ()) [] []))
+    (free (seat-dn [ ix 0 ] [ ix 0 ] (seat-of lk N)))
+
+  -- Another part from the connect is one from its source and its body.
+  src-good : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → Good (maps env) ρ N p p* w w* → Good (maps env) ρ N A1 A1* w w*
+  src-good N G = good (to-src (there′ G)) (fair-ext (ix 1 ∷ []) (ix 1 ∷ ix 1 ∷ []) (free (seat-of lk N)) (back G)) (fresh′ G)
+
+  body-good : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → Good (maps env) ρ N p p* w w* → Good (Ψ′ Rs) ρ′ N A0 A0* w w*
+  body-good N G = good (fair-up N (there′ G)) (up N (ct-sib-fair N (λ ())) (fair-ext [ ix 0 ] [ ix 0 ] (free (seat-of lk N)) (back G)))
+    (fresh-up N (to-src (there′ G)) (fresh′ G))
+
+  -- A SUBSCRIPTION FAIR TO THE SOURCE, SEATED, IS SEATED WITH ITS HOT IN
+  -- SCOPE: in no lane of the source's, its readers carried.
+  seat-up : ∀ N ⦃ _ : OkAt Sp N ⦄ {y y*} → Fair (maps env) ρ N A1 A1* true y y* → Seated (maps env) ρ N y y* → Seated (Ψ′ Rs) ρ′ N y y*
+  seat-up N {y} {y*} F s = seated (mkClears cl) il (fresh-up N F (free s))
+    where
+      ords : ∀ {j} → LiveS N j → ¬ y ⊑ j → ∀ x x* → Order true y y* (j ⊕ [ sub x ]) (ψσ N j ⊕ [ sub x* ])
+      ords l nu = twin-src N F l (inj₁ nu)
+
+      cl : ∀ {X} (i : X ∈ A ∷ Γ) {h} → Live (Ψ′ Rs) ρ′ N i h → (∀ v ys → ¬ y ≡ h ⊕ˡ (sub v ∷ ys)) → ¬ y ⊑ h
+         → ∀ x x* → Order true y y* (h ⊕ [ sub x ]) (ψ (Ψ′ Rs i N) h ⊕ [ sub x* ])
+      cl (here refl) l _  nu = ords l nu
+      cl (there i)   l nl nu = clear (clears s) i l nl nu
+
+      il : ∀ {X} (i : X ∈ A ∷ Γ) {h v ys} → Live (Ψ′ Rs) ρ′ N i h → y ≡ h ⊕ˡ (sub v ∷ ys)
+         → Σ Pos λ v* → Σ (L.List Label) λ ys* → (y* ≡ ψ (Ψ′ Rs i N) h ⊕ˡ (sub v* ∷ ys*)) × Fair (Ψ′ Rs) ρ′ N y y* true v v* × Fresh (Ψ′ Rs) ρ′ N v
+      il (here refl) {h} {v} {ys} l e = ⊥-elim (no-lane N {true} {y} {y*} {h} {v} {ys} (ords l) e)
+      il (there i) {h} {v} {ys} l e with in-lane s i {h} {v} {ys} l e
+      ... | v* , ys* , e* , G , fr =
+        let F′ = fair-read F i {h} {v} {ys} {v*} {ys*} l e e* in v* , ys* , e* , up N F′ G , fresh-up N F′ fr
+
+  -- So the body's subscription.
+  body-seat : ∀ N ⦃ _ : OkAt Sp N ⦄ → Seated (Ψ′ Rs) ρ′ N A0 A0*
+  body-seat N = seat-up N (ct-sib-fair N (λ ())) (seat-dn [ ix 0 ] [ ix 0 ] (seat-of lk N))
 
   -- THE BODY IS LINKED WHERE THE CONNECT IS: the new hot is its
   -- source's, related at the connect's cuts, and the body seated.
-  body-lk : LinkedOn (Ψ′ Rs) ρ′ Sp (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ])
+  body-lk : LinkedOn (Ψ′ Rs) ρ′ Sp A0 A0*
   body-lk N ⦃ o ⦄ = linked-r (linked-l (proj₁ (lk N)) (ix 0)) (ix 0) , live′ , body-seat N
     where
       live′ : HotsLive (Ψ′ Rs) N
