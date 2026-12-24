@@ -277,15 +277,14 @@ Members: `conn-old-cut`, `conn-old-bcorr`.
 
 #### THE ORDER FACTS
 
-Probed at every uncut subterm, unproven: each
+Unproven: each one-to-one
 former's rows carry the record's order facts (`Rest`): linked to their
 images, each shown row cutting every hot in scope and the stream's own
-rows of every cut alike up each creator chain. A leaf former's rows lie at steps of timers it created
-at its subscription; a one-to-one former's are its child's. Settled by
+rows of every cut alike up each creator chain. A one-to-one
+former's are its child's. Settled by
 bodies, or a row whose creator chain is cut unlike its image's.
 
-Members: `of-order`, `spin-order`, `map-order`,
-`scan-order`, `take-order`, `defer-order`.
+Members: `map-order`, `scan-order`, `take-order`, `defer-order`.
 
 #### THE BATCH RANK
 

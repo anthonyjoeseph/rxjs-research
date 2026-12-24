@@ -54,8 +54,9 @@ open import simultaneous.TableMap using (map-tab)
 open import simultaneous.TableTake using (take-tab; take-bd; take-bd*; take-cong)
 open import simultaneous.TableScan using (scan-tab)
 open import simultaneous.TableDefer using (defer-tab; defer-cong)
-open import simultaneous.TableSpin using (spin-tab)
+open import simultaneous.TableSpin using (spin-tab; spin-order)
 open import simultaneous.TableOf using (of-tab)
+open import simultaneous.BurstRest using (of-order)
 open import simultaneous.TableCold using (cold-tab; cold-order; linked-ticks)
 open import simultaneous.LayerRest using (flat-rel)
 open import simultaneous.LayerCoh using (flat-coh)
@@ -74,15 +75,6 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 -- The order facts each one-to-one former keeps
 
 postulate
-  -- A SILENT LEAF'S ROWS: an `of`'s and a spin's rows lie at its
-  -- subscription's instant, each imaged at the alike step of the
-  -- elaborated subscription; so each row inherits its subscription's link
-  -- and its cuts of the hots in scope.
-  of-order   : ∀ {Γ A} (xs : List A) v vals (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) p p*
-            → ∀ {Sp} → Aligned Ψ ρ Sp p p* → LinkedOn Ψ ρ Sp p p* → Rest Ψ ρ (of-tab xs v vals p p* {Sp})
-  spin-order : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) p p*
-            → ∀ {Sp} → Aligned Ψ ρ Sp p p* → LinkedOn Ψ ρ Sp p p* → Rest Ψ ρ (spin-tab {A} p p* {Sp})
-
   -- A ONE-TO-ONE FORMER'S ROWS: map's and take's rows are the child's
   -- rows at the child's positions, along the child's map; scan's are the
   -- child's renamed in place.  Each order fact is the child's, read
