@@ -80,6 +80,7 @@ open import simultaneous.TableCorr using (Corr; Rel; module Rel; module Across; 
 open import simultaneous.TableKit using (Rows; TR; M; ag-≃; ends)
 open import simultaneous.TablePos using (framed)
 open import simultaneous.TableDen using (none)
+open import simultaneous.TableFair using (seated; mkClears)
 open import simultaneous.TableEnv using (Out; envR)
 open import simultaneous.Horizon using (module Cuts)
 open import simultaneous.HorizonCorr using (module Inter; module Root)
@@ -433,7 +434,7 @@ module At (n : ℕ) {A : Set} (o : SObs [] A) where
   -- elaboration under the batcher's plumbing.
   R : Rel Everyᶜ (λ N → listC (3 + N) n P [] root) (λ N → listC (3 + N) n Q [] root) root root
   R = top-rel n P (Out.rel (rel n o (λ _ → []) (λ _ → tt) (λ i → i) (λ _ → []) (λ _ → tt) (envR (λ ()) none none (λ ()) (λ ()) (λ _ ()) (λ ()) (λ ())) root (root ⊕ (ix 0 ∷ ix 1 ∷ ix 1 ∷ []))
-                                 ((tt , λ { (_ , ()) }) , tt) ((tt , λ { (_ , ()) }) , tt) {Everyᶜ} (λ ()) (λ _ → framed refl refl , (λ ()) , (λ ()))))
+                                 ((tt , λ { (_ , ()) }) , tt) ((tt , λ { (_ , ()) }) , tt) {Everyᶜ} (λ ()) (λ _ → framed refl refl , (λ ()) , seated (mkClears (λ ())) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()))))
 
   module R = Rel R
 

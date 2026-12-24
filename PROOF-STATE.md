@@ -26,6 +26,18 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
+#### THE CONNECT'S OLD HOTS
+
+The connect's order facts are proven; left is what the new hot adds to
+an old hot's reader: the reader's rows cutting the new hot's as its
+images do, and its hangs' pairs cutting it alike. Suspected short of a
+fact: an old row is read under both the source and the reader, and no
+record orders the source's elaborated subscription against the reader's.
+Settled by a record field placing images as reads of an old row's image,
+or two such reads the two sides order differently.
+
+Members: `conn-old-cut`, `conn-old-bcorr`.
+
 #### THE FLATMAP'S WATCH
 
 The scan watches each hot in scope until its `nothing`, sent past the
@@ -197,20 +209,6 @@ on the elaborated reader's. Riskiest: the elaborated reader's rows
 reading back to the source's. Settled by bodies.
 
 Members: `rd-corr`, `rd-linked`, `rd-seen`, `rd-cuts-end`, `rd-end-src*`.
-
-#### THE CONNECT
-
-The connect's order facts are its body's, or its source's one label
-down, a pair fair to the connect fair to both. Open: a body row
-seeing a source boundary pair (`c-body-src-fair`) and the source's
-first children (`echo-below`); the connect's own pair as a boundary
-pair — riskiest, an unshown row or a placement before it imaged
-before it (`c-skip-p`, `c-put-p`), which alignment gives only for
-shown rows — then its image off rows in scope (`c-img-up`); body and source
-images apart and ordered (`c-apart-bs`, `c-put-apart`, `c-put-past`);
-a source pin's elaborated pin (`c-pin-fair-src`). Settled by bodies.
-
-Members: `conn-old-cut`, `conn-old-bcorr`.
 
 #### THE ORDER FACTS
 
