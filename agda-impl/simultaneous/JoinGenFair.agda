@@ -39,6 +39,7 @@ open import simultaneous.TableCorr using (OkAt; Rel)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
+open import simultaneous.SrcSeen using (fewer)
 open import simultaneous.TablePos using (asRow; asPut; asRoot; Ren; _⊕ˡ_; ⊑-⊕ˡ; ⊕ˡ-++; inst-ˡ)
 open import simultaneous.PosDown using (walk-r; walk₂; past-dn; bh-btw)
 open import simultaneous.TableDen using (Admits; Aligned)
@@ -548,4 +549,4 @@ module JoinGenFair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
 
       j-bcorr-env : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (Pd op N)) (Late′ N)) (φ′ N) (OwnPut (TR (Pd op N)) (Put′ N)) (jbd op N) (jbd* op N)
                                                      (λ z z* → EnvCut Ψ ρ N z z* × BdFair Ψ ρ N p p* (TR (Pd op N)) (φ′ N) (Late′ N) z z*)
-      j-bcorr-env N = PairBy.bcorrX H N _ (λ {z} {z*} → jx-outer N {z} {z*}) (λ {q} {a} {z} {z*} xo → jx-lane N {q} {a} {z} {z*} xo)
+      j-bcorr-env N = fewer (PairBy.bcorrX H N _ (λ {z} {z*} → jx-outer N {z} {z*}) (λ {q} {a} {z} {z*} xo → jx-lane N {q} {a} {z} {z*} xo))

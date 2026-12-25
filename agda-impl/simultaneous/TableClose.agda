@@ -12,7 +12,7 @@ open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there) renaming (map to any-map)
 import Data.Maybe as M
 open import Data.Nat using (ℕ; _+_)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans)
 open import Relation.Nullary using (¬_)
@@ -28,8 +28,8 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; Across; module Across; Steady)
 open import simultaneous.TableKit using (TR; Got)
-open import simultaneous.Horizon using (Tag; free; held; module Cuts)
-open import simultaneous.HorizonCorr using (module Inter; module Wrap; Own; OwnPut; Btw)
+open import simultaneous.Horizon using (Tag; module Cuts)
+open import simultaneous.HorizonCorr using (module Inter; module Wrap; Own; OwnPut)
 open import simultaneous.TablePos using (Ren; got-ok; pin-ok; after-ok; pin-after-ok)
 open import simultaneous.TableDen using (Aligned; Admits; tab-func; tab-flat)
 open import simultaneous.TableFair using (EnvCut; LinkedOn; linked-on; BdFair; Fair; wcut; seat-of; lv-of) renaming (watch to watch-at)
@@ -46,7 +46,8 @@ open import Data.Sum using () renaming (map₁ to ⊎-map₁)
 open import simultaneous.LayerGrow using (re-anchor)
 open import simultaneous.PlaceNear using (near)
 open import simultaneous.ShareRows using (module ShareRows)
-open import simultaneous.TableLayers using (module Layers; tbd; close-bd)
+open import simultaneous.ShareHangs using (module ShareHangs)
+open import simultaneous.TableLayers using (module Layers; tbd)
 open import simultaneous.CombTab using (module Combs)
 open import simultaneous.TablePos using (inst-ˡ)
 
@@ -67,6 +68,7 @@ module Closer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     R = CombTab.rel′ op Os Ls Lc al lk
 
     open ShareRows n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op using (Seen; clo-seen; cz-row)
+    open ShareHangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op using (close-keeps; close-only)
 
     P′ Q′ : ℕ → _
     P′ = Pd op
@@ -108,45 +110,31 @@ module Closer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             at lv (inj₂ (l , i , nr)) = ⊎-map₁ (re-anchor {s* = c₂} {s*′ = c₃} {φ = φ′ N} {Late = Late′ N} {L = TR (P′ N)} {L* = L* N} ins {m = k ⊕ [ ix 0 ]}) (near (Rel.corr R N) (heard-in ρι ρ*) {k ⊕ [ ix 0 ]} {l} lv (trans i (sym (inst-ˡ k (ix 0 ∷ [])))) nr)
 
     -- THE CLOSER'S HANGS: the closer wraps the combined run alone, its
-    -- rows where they were; it keeps the boundaries a plain one partners.
+    -- rows where they were, and hangs where that run does (`ShareHangs`).
     cz-bd* : ℕ → Pos → Tag → Set
     cz-bd* = tbd n (body op) {ρ*h} uρ*h Dh c₃
 
     cz-bounded* : Cuts.Bounded (λ N → TR (Q′ N)) cz-bd*
     cz-bounded* = tree-bounded false n (body op) ρ*h uρ*h Dh c₃ ad₃
 
-    -- The combined run's hangs are the closer's body's, as its tree's are.
-    opaque
-      unfolding cl-tab uρ*c clD
-
-      cz-keeps : ∀ N ⦃ _ : OkAt Sp N ⦄ {b b* g g*} → Rel.Bd R N b g → Rel.Bd* R N b* g* → Btw (Own (TR (P′ N)) (Late′ N)) (Rel.φ R N) b b* → cz-bd* N b* g*
-      cz-keeps N {b* = b*} {g* = g*} _ bd* _ =
-        close-bd n {o = body op} refl {ρ*h} uρ*h Dh c₃ ad₃ {ρ*c} {uρ*c} {Dc} {c₂} refl {N} {b*} {g*} bd*
-
-    postulate
-      -- the closer hangs where the combined run does, or frees a hang
-      cz-only     : ∀ N ⦃ _ : OkAt Sp N ⦄ {b g} → cz-bd* N b g → Σ Tag λ g₀ → Rel.Bd* R N b g₀ × (g ≡ g₀ ⊎ g ≡ free)
-
     -- A pin placed on an elaborated pin is placed on the combined run's,
     -- no mark the closer adds.
     cz-pin-row : ∀ N {k r l r*} → TR (P′ N) k (pin r) → Put′ N k l → TR (Q′ N) l (pin r*) → L* N l (pin r*)
     cz-pin-row N _ (_ , _ , refl , _ , y) z = cz-row y z
 
-    -- Every hang of the combined run is the closer's, partnered as it is:
-    -- what lies before the closer's lies before the combined run's.
-    cz-clear : ∀ {N l} ⦃ _ : OkAt Sp N ⦄ → Cuts.Clear (λ N → TR (Q′ N)) cz-bd* N l → Cuts.Clear (λ N → TR (listC (3 + N) n (inner op) (ρ*c N) c₂)) (Rel.Bd* R) N l
-    cz-clear {N} {l} cl {b} {g} bd* = cl {b} {g} (cz-keeps N {_} {b} {_} {g} (proj₁ (proj₂ (proj₂ fr))) bd* (proj₁ (proj₂ (proj₂ (proj₂ fr)))))
-      where fr = Inter.BCorr.from (Rel.bcorr R N) bd*
+    -- Every hang of the combined run is the closer's: what lies before the
+    -- closer's lies before the combined run's.
+    cz-clear : ∀ {N l} → Cuts.Clear (λ N → TR (Q′ N)) cz-bd* N l → Cuts.Clear (λ N → TR (listC (3 + N) n (inner op) (ρ*c N) c₂)) (Rel.Bd* R) N l
+    cz-clear cl bd* = cl (close-keeps bd*)
 
     -- The held ones likewise, each held as it was.
-    cz-held-clear : ∀ {N q l} ⦃ _ : OkAt Sp N ⦄ → Cuts.HeldClear (λ N → TR (Q′ N)) cz-bd* N q l → Cuts.HeldClear (λ N → TR (listC (3 + N) n (inner op) (ρ*c N) c₂)) (Rel.Bd* R) N q l
-    cz-held-clear {N} {q} {l} hc {b} bd* = hc {b} (cz-keeps N {_} {b} {_} {held q} (proj₁ (proj₂ (proj₂ fr))) bd* (proj₁ (proj₂ (proj₂ (proj₂ fr)))))
-      where fr = Inter.BCorr.from (Rel.bcorr R N) bd*
+    cz-held-clear : ∀ {N q l} → Cuts.HeldClear (λ N → TR (Q′ N)) cz-bd* N q l → Cuts.HeldClear (λ N → TR (listC (3 + N) n (inner op) (ρ*c N) c₂)) (Rel.Bd* R) N q l
+    cz-held-clear hc bd* = hc (close-keeps bd*)
 
     cz-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (Rel.Bd R N) (cz-bd* N)
     cz-bcorr N = Wrap.corr (Own (TR (P′ N)) (Late′ N)) (Rel.φ R N) (φ′ N) (OwnPut (TR (P′ N)) (Rel.Put R N)) (OwnPut (TR (P′ N)) (Put′ N))
       (Rel.Bd R N) (Rel.Bd* R N) (cz-bd* N) (Rel.bcorr R N)
-      (cz-keeps N) (cz-only N) (λ _ _ → (λ x → x) , (λ x → x)) (λ _ _ → (λ x → x) , (λ x → x)) (λ _ pb → pb) (λ _ pa → pa)
+      (λ _ bd* _ → close-keeps bd*) (λ {b} {g} y → g , close-only y , inj₁ refl) (λ _ _ → (λ x → x) , (λ x → x)) (λ _ _ → (λ x → x) , (λ x → x)) (λ _ pb → pb) (λ _ pa → pa)
 
     cz-got* : ∀ N → Got (Q′ N)
     cz-got* N = got-ok (3 + N) n (body op) {ρ*h N} (uρ*h N) c₃

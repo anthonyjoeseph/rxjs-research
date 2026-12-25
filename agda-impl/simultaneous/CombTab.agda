@@ -58,7 +58,7 @@ open import simultaneous.CombImage using (module Path; PutC)
 open import simultaneous.TableLayers using (tbd; module Layers)
 open import simultaneous.LayerHots using (module LayerHots)
 open import simultaneous.CombHangs using (module CombHangs)
-open import simultaneous.SrcSeen using (SrcSeen; EndSees)
+open import simultaneous.SrcSeen using (SrcSeen; EndSees; fewer)
 
 module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
@@ -212,7 +212,7 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- (`SrcSeen.bcorr-end`).
     outer-off : ∀ N ⦃ _ : OkAt Sp N ⦄ {k z es} → TR (P′ N) k end → Mark (Rel.Bd* R N) z → Rel.φ R N k ≺ z → Rel.φ R N k ≡ es ⊕ [ sub c₁ ] → ¬ es ⊑ z
     outer-off N {k} {z} {es} x (b , g , bd , mz) lt eq (zs , zeq) = let (x₀ , eo) = SrcSeen.src-end SS N x eq in
-      over zs zeq (λ h t → subst (λ m → ¬ (m ⊕ˡ (h ∷ t)) ⊑ z) (sym eo) (seen x₀ mz (Inter.BCorrX.from (SrcSeen.bcorr-end SS N) bd) h t))
+      over zs zeq (λ h t → subst (λ m → ¬ (m ⊕ˡ (h ∷ t)) ⊑ z) (sym eo) (seen x₀ mz (Inter.BCorrX.from (fewer (SrcSeen.bcorr-end SS N)) bd) h t))
       where
         SS = core-src op Os Ls Lc al lk
         RO = Out.rel Os

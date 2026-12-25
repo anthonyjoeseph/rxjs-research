@@ -6,7 +6,6 @@
 -- flatMap's parts, its source's and lanes' records.
 module simultaneous.TableLayers where
 
-open import Data.Bool using (false)
 open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
 open import Data.List.Relation.Unary.All using (All; _∷_)
@@ -17,7 +16,7 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using ([_,_]′)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst₂)
 
-open import Tree using (Obs; FlatOp; connect)
+open import Tree using (Obs; FlatOp)
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet)
@@ -26,14 +25,13 @@ open import quickcheck.Tabled using (hotOf)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; listC-ok; UncutEnv)
 open import simultaneous.TableCorr using (Same; Rel)
-open import simultaneous.Horizon using (Tag; module ConnBd)
+open import simultaneous.Horizon using (Tag)
 open import simultaneous.TablePos using (Ren; wk; _⊕ˡ_)
-open import simultaneous.TableDen using (Aligned; aligned-r*; Admits; DenOf; den-cons; dbd)
+open import simultaneous.TableDen using (Aligned; aligned-r*; Admits; DenOf; dbd)
 open import simultaneous.TableFair using (EnvCut; LinkedOn; linked-on; BdFair; Fair; wcut; seat-of; lv-of) renaming (watch to watch-at)
 open import simultaneous.TableEnv using (Heard; RestAt; Out; EnvR; maps; lw; lw*; hot-coh; env-wk; env-wk-eq; EnvEq; Full; Coh;
   SameBd; sameBd)
-open import simultaneous.TreeBounded using (listHot)
-open import simultaneous.HorizonTree using (bd; BdEnv; module FlatW; bodyρ; bodyU)
+open import simultaneous.HorizonTree using (bd; BdEnv; module FlatW)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; each; laneˢ; closer; combined; trackers; fed; watch; going; Input)
 
@@ -48,17 +46,6 @@ open import simultaneous.TableCoh using (module Two)
 -- two hangs that differ only so are compared by unfolding the whole tree.
 tbd : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Tb.Listed Γ} (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) (q : Pos) → ℕ → Pos → Tag → Set
 tbd n o {ρ} uρ D q = bd n o ρ uρ (dbd D) q
-
--- A connect's body's hangs are the connect's, the body met at any scope
--- equal to the one the connect lists it under.  The trees are read off the
--- connect, never spelled, so they are the connect's own terms.
-close-bd : ∀ {Γ X Y} n {s : Obs Timeline Γ X} {b : Obs Timeline (X ∷ Γ) Y} {o : Obs Timeline Γ Y} → o ≡ connect s b
-         → {ρ : ℕ → All Tb.Listed Γ} (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) (q : Pos) (a : Admits D q)
-         → {ρc : ℕ → All Tb.Listed (X ∷ Γ)} {uρc : ∀ N → UncutEnv (ρc N)} {Dc : DenOf ρc} {qc : Pos}
-         → _≡_ {A = Σ (ℕ → All Tb.Listed (X ∷ Γ)) λ ρ → (∀ N → UncutEnv (ρ N)) × BdEnv (X ∷ Γ) × Pos}
-             (ρc , uρc , dbd Dc , qc) (bodyρ n s uρ q , bodyU n s uρ q , dbd (den-cons (listHot false n s uρ D q a)) , q ⊕ [ ix 0 ])
-         → ∀ {N b′ g} → tbd n b uρc Dc qc N b′ g → tbd n o uρ D q N b′ g
-close-bd n refl uρ D q a refl x = ConnBd.bodyB x
 
 module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
