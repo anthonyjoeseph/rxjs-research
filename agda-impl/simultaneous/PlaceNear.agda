@@ -59,11 +59,11 @@ near {A} {s} {s*} {φ} {Put} {Late} {Hd} {t} {t*} C hd {m} {l} lv lm (inj₁ (c 
     ... | inj₂ eq = trans (cong instantOf eq) lm
 
     by : _ → PlacedRow s* φ Late (TR t) (TR t*) m ⊎ Hd m
-    by (k , e , eq , x , un , nl , _) = inj₁ (PlaceBy.place-by s s* φ Put Late t (TR t*) C.row→ C.inst C.home x un nl (trans (sym (cong instantOf eq)) (mid cl)))
+    by (k , e , eq , x , un , nl , _) = inj₁ (PlaceBy.place-by s s* φ Put Late t (TR t*) C.row→ C.inst C.home {m = m} x un nl (trans (sym (cong instantOf eq)) (mid cl)))
 near {A} {s} {s*} {φ} {Put} {Late} {Hd} {t} {t*} C hd {m} {l} lv lm (inj₂ (l′ , e′ , y , il)) with ended? t* l′
-... | inj₁ ey = near C hd lv (trans il lm) (inj₁ ey)
-... | inj₂ lv′ with Corr.place C y lv′
+... | inj₁ ey = near C hd {m} {l′} lv (trans il lm) (inj₁ ey)
+... | inj₂ lv′ with Corr.place C {m = l′} y lv′
 ...   | inj₂ h = inj₂ (hd l′ m (trans il lm) h)
 ...   | inj₁ (inj₁ eq) = inj₁ (inj₁ (trans (sym (trans il lm)) eq))
 ...   | inj₁ (inj₂ (_ , _ , x , un , nl , _ , _ , eq)) =
-        inj₁ (PlaceBy.place-by s s* φ Put Late t (TR t*) (Corr.row→ C) (Corr.inst C) (Corr.home C) x un nl (trans eq (trans il lm)))
+        inj₁ (PlaceBy.place-by s s* φ Put Late t (TR t*) (Corr.row→ C) (Corr.inst C) (Corr.home C) {m = m} x un nl (trans eq (trans il lm)))

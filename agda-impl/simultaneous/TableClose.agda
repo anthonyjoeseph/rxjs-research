@@ -31,7 +31,7 @@ open import denotation.Laws.Truth using (past-sub; instant-⊕)
 open import simultaneous.HorizonConn using (Mark; mark)
 open import denotation.Laws.Modulus using (≼-trans; ≺→≼; ≺-ext; ≺-trans; ≼-≺-≺)
 import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (hotOf; rows; ends)
+open import quickcheck.Tabled using (hotOf; rows)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; listC-ok; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Same; Rel; off*-mark; nl-ev; Corr; Across; Stable; across-of; module Across; Steady; steady-of)
@@ -119,7 +119,7 @@ module Closer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             -- or in one the lanes' flatMap shows near
             at : Live (L* N) (k ⊕ [ ix 0 ]) → instantOf k ≡ instantOf c₃ ⊎ Seen N k → PlacedRow c₃ (φ′ N) (Late′ N) (TR (P′ N)) (L* N) (k ⊕ [ ix 0 ]) ⊎ Heard ρι ρ* N (k ⊕ [ ix 0 ])
             at _  (inj₁ eq)           = inj₁ (inj₁ (trans (inst-ˡ k (ix 0 ∷ [])) eq))
-            at lv (inj₂ (l , i , nr)) = ⊎-map₁ (re-anchor ins) (near (Rel.corr R N) (heard-in ρι ρ*) lv (trans i (sym (inst-ˡ k (ix 0 ∷ [])))) nr)
+            at lv (inj₂ (l , i , nr)) = ⊎-map₁ (re-anchor {s* = c₂} {s*′ = c₃} {φ = φ′ N} {Late = Late′ N} {L = TR (P′ N)} {L* = L* N} ins {m = k ⊕ [ ix 0 ]}) (near (Rel.corr R N) (heard-in ρι ρ*) {k ⊕ [ ix 0 ]} {l} lv (trans i (sym (inst-ˡ k (ix 0 ∷ [])))) nr)
 
     -- THE CLOSER'S HANGS: the closer wraps the combined run alone, its
     -- rows where they were; it keeps the boundaries a plain one partners.

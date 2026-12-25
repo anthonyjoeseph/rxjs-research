@@ -30,7 +30,7 @@ open import denotation.Laws.Truth using (past-sub; instant-⊕)
 open import simultaneous.HorizonConn using (Mark; mark)
 open import denotation.Laws.Modulus using (≼-trans; ≺→≼; ≺-ext; ≺-trans; ≼-≺-≺)
 import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (hotOf; rows; ends)
+open import quickcheck.Tabled using (hotOf; rows)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; listC-ok; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Same; Rel; off*-mark; nl-ev; Corr; Across; Stable; across-of; module Across; Steady; steady-of)
@@ -127,7 +127,7 @@ module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- THE SHARE'S CORRESPONDENCE is the closer's, grown by the source's
     -- pins, each marked where the shared run shows it (`ShareRows.pin-back`).
     module Grow (N : ℕ) ⦃ ok : OkAt Sp N ⦄ where
-      module G = PinGrow (Rel.corr R N) (λ {k} {e} → pd-sub {op} {N} {k} {e}) (λ {k} {e} → pd-keep {op} {N} {k} {e})
+      module G = PinGrow {s*′ = p*} {P = TR (P op N)} {K* = TR (Q′ N)} (Rel.corr R N) (λ {k} {e} → pd-sub {op} {N} {k} {e}) (λ {k} {e} → pd-keep {op} {N} {k} {e})
                    (tab-func n (flatMap op f s) uρ (lw env) ad {N}) (SrcPut N)
       RO = Out.rel Os
 
@@ -201,7 +201,7 @@ module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           at : _ → PlacedRow c₃ (φ′ N) (Rel.Late R N) (TR (Pd op N)) (TR (Q″ N)) m ⊎ Heard ρι ρ* N m
           at (inj₁ z)                         = Corr.place (Rel.corr R N) z lv″
           at (inj₂ (_ , inj₁ eq))             = inj₁ (inj₁ (trans eq (sym ins)))
-          at (inj₂ (_ , inj₂ (_ , i , nr)))   = near (Rel.corr R N) (heard-in ρι ρ*) lv″ i (bod-near nr)
+          at (inj₂ (_ , inj₂ (l , i , nr)))   = near (Rel.corr R N) (heard-in ρι ρ*) {m} {l} lv″ i (bod-near {N} {l} nr)
 
       corr : Corr p p* (φ′ N) (Put′ N) (Late′ N) (Heard ρι ρ* N) (TR (P′ N)) (TR (Q′ N))
       corr = G.Go.grown bod-q (λ { ((r , xs) , _) → r , src-show op xs }) pin-by before shown ins placed

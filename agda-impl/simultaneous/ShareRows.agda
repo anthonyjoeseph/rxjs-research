@@ -28,14 +28,14 @@ open import Relation.Nullary using (¬_)
 open import Tree using (Obs; FlatOp; empty; connect; flatMap)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; inside; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; _≺_; _≼_; module Connecting)
+open import denotation.EmissionSet using (Ev; Work; out; skip; end; pin; at-end; Unpinned; EmissionSet; _≺_; _≼_; module Connecting)
 open import denotation.Laws.Cut using (capprox-is)
 open import denotation.Laws.Modulus using (≺→≼; ≼-split; ≼-≺-≺)
 open import denotation.Laws.Reads using (row-is)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; ⊕-injˡ; ⊕-cancelˡ; ⊕-assoc; Anc; self; up; plain; plain-ix; plain-last; named; apart; anc-trans; world-anc; world-anc⁼; world-after; inside-⊑;
   InvAt)
 import quickcheck.Tabled as Tb
-open import quickcheck.Tabled.Exact.Base using (complete; at-end)
+open import quickcheck.Tabled.Exact.Base using (complete)
 open import simultaneous.CutParts using (conn-tr→; conn-tr←)
 open import simultaneous.Horizon using (T-not; not-T; sub-between)
 open import simultaneous.HorizonTree using (Cut; bodyρ; bodyU)
@@ -98,7 +98,7 @@ module ShareRows {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     Mid : ℕ → EmissionSet (IE B)
     Mid N = TR (listC (3 + N) n (connect shared (body op)) (ρ*s N) (p* ⊕ [ ix 0 ]))
 
-    cmb : Obs Timeline _ (IE B)
+    cmb : Obs Timeline (IE B ∷ IE B ∷ IE A ∷ ⊤ ∷ Δ) (IE B)
     cmb = combined op (watch Γ (wk (wk (wk (wk ρι)))))
 
     trg-end : ∀ {N k e} → Trg N k e → k ≡ (p* ⊕ [ ix 1 ]) ⊕ [ last ] × e ≡ end
@@ -189,7 +189,7 @@ module ShareRows {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
   -- A mark of the trigger's, off everything under the share's connect.
   trg-off : ∀ {N k e l} → Trg N k e → Anc (p* ⊕ [ ix 0 ]) l → k ≡ l → ⊥
-  trg-off x a refl = apart real₀ a (subst (Anc (p* ⊕ [ ix 1 ])) (sym (proj₁ (trg-end x))) (up self (plain plain-last refl)))
+  trg-off {N} {k} x a refl = apart real₀ a (subst (Anc (p* ⊕ [ ix 1 ])) (sym (proj₁ (trg-end {N} {k} x))) (up self (plain plain-last refl)))
 
   ----------------------------------------------------------------------
   -- A PUT ON AN OUTER ROW IS ON THE INNER ONE, one label down a row of
@@ -207,8 +207,8 @@ module ShareRows {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       go (Connecting.kept x _ _ _) eq = ⊥-elim (off x eq)
 
   -- The flatMap's row there, the share's own connect's.
-  q-mid : ∀ {N l e″ e′} {X : Set} → (Anc (p* ⊕ [ ix 0 ]) l) → {e₀ : Ev X} → e₀ ≡ e″ → Q N (l ⊕ [ ix 0 ]) e′ → Mid N (l ⊕ [ ix 0 ]) e′
-  q-mid {N} {l} a _ z = go (q→ z) refl
+  q-mid : ∀ {N l e′} → Anc (p* ⊕ [ ix 0 ]) l → Q N (l ⊕ [ ix 0 ]) e′ → Mid N (l ⊕ [ ix 0 ]) e′
+  q-mid {N} {l} a z = go (q→ z) refl
     where
       go : ∀ {m e} → Connecting.ConnT p* (Trg N) (Mid N) m e → m ≡ l ⊕ [ ix 0 ] → Mid N m e
       go (Connecting.body x)             _  = x
@@ -217,7 +217,7 @@ module ShareRows {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       go (Connecting.kept {k = k} x _ _ _) eq = ⊥-elim (trg-off x a (⊕-injˡ k l eq))
 
   sr-row : ∀ {N l e″ e′} → Cor N l e″ → Q N (l ⊕ [ ix 0 ]) e′ → Bod N (l ⊕ [ ix 0 ]) e′
-  sr-row {N} {l} {e″} y z = go (m→ (q-mid (anc-trans (up self (plain plain-ix refl)) c₃l) {e₀ = e″} refl z)) refl
+  sr-row {N} {l} {e″} y z = go (m→ (q-mid (anc-trans (up self (plain plain-ix refl)) c₃l) z)) refl
     where
       c₃l : Anc c₃ l
       c₃l = anc-trans (up self (plain plain-ix refl)) (anc-trans c₃-c₁ (cor-anc y))
@@ -236,15 +236,22 @@ module ShareRows {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
   opaque
     unfolding tt-tab uρ*s ttD
+    private
+      module SS (N : ℕ) = Share n (λ c → srcLane ρι s c) refl uρ* (lw* env) p* ad* N
+
+      row-shared : ∀ {N l e} → Work e → Src* N l e → Shr N l e
+      row-shared {N} w y = tr-out (3 + N) n shared (den-ex Ds N) (uρ*s N) shp
+        (SS.share-row N (tr-in (3 + N) n _ (den-ex Ds N) (uρ*s N) sp* y) (src-after {N} y) w)
+
+      end-shared : ∀ {N l} → Src* N l end → Shr N l end
+      end-shared {N} y = tr-out (3 + N) n shared (den-ex Ds N) (uρ*s N) shp
+        (SS.ShareEnd.share-end N (tr-in (3 + N) n _ (den-ex Ds N) (uρ*s N) sp* y) (src-after {N} y))
+
     src-shared : ∀ {N l e} → Src* N l e → Shr N l e
-    src-shared {N} {l} {e} y = tr-out (3 + N) n shared (den-ex Ds N) (uρ*s N) shp (go e (tr-in (3 + N) n _ (den-ex Ds N) (uρ*s N) sp* y))
-      where
-        module SS = Share n (λ c → srcLane ρι s c) refl uρ* (lw* env) p* ad* N
-        go : ∀ e → _ → SS.σ₂ l e
-        go (out _) x = SS.share-row x (src-after y) tt
-        go skip    x = SS.share-row x (src-after y) tt
-        go (pin _) x = SS.share-row x (src-after y) tt
-        go end     x = SS.ShareEnd.share-end x (src-after y)
+    src-shared {N} {e = out _} y = row-shared {N} tt y
+    src-shared {N} {e = skip}  y = row-shared {N} tt y
+    src-shared {N} {e = pin _} y = row-shared {N} tt y
+    src-shared {N} {e = end}   y = end-shared {N} y
 
   -- Past the source's subscription nothing lies in the shared run's burst.
   shp-off : ∀ {l} → sp* ≺ l → ¬ T (inside shp l)
@@ -263,7 +270,7 @@ module ShareRows {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
   -- A PIN ONE LABEL UNDER A SOURCE ROW IS THE SOURCE'S.
   src-pin : ∀ {N l e″ p′} → Src* N l e″ → Q N (l ⊕ [ ix 0 ]) (pin p′) → Src* N l (pin p′)
-  src-pin {N} {l} {e″} {p′} y z = go (m→ (q-mid (anc-trans (up self (plain plain-ix refl)) (src-anc y)) {e₀ = e″} refl z)) refl refl
+  src-pin {N} {l} {e″} {p′} y z = go (m→ (q-mid (anc-trans (up self (plain plain-ix refl)) (src-anc y)) z)) refl refl
     where
       go : ∀ {m e} → Connecting.ConnT (p* ⊕ [ ix 0 ]) (Shr N) (Bod N) m e → m ≡ l ⊕ [ ix 0 ] → e ≡ pin p′ → Src* N l (pin p′)
       go (Connecting.body x)             refl _ = ⊥-elim (bod-shr (bod-anc x) (mark-anc (src-anc y)))
@@ -328,10 +335,10 @@ module ShareRows {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   Seen N k = Σ Pos λ l → instantOf l ≡ instantOf k × Near (listC (3 + N) n (inner op) (ρ*c N) c₂) l
 
   hot-seen : ∀ {N k} → (Σ Pos λ h → Σ (Ev (IE A)) λ e₀ → Rows (sh-tab N) h e₀ × instantOf h ≡ instantOf k) → Seen N k
-  hot-seen {N} (h , _ , y , i) = let (l , _ , z , j) = sh-near op N y in l , trans j i , cor-near z
+  hot-seen {N} {k} (h , _ , y , i) = let (l , _ , z , j) = sh-near op N y in l , trans j i , cor-near z
 
   shr-seen : ∀ {N k e} → Shr N k e → Seen N k
-  shr-seen x = hot-seen (shr-hot x)
+  shr-seen {N} {k} x = hot-seen {N} {k} (shr-hot {N} {k} x)
 
   -- THE FLATMAP'S ROWS: the body's, or marks, each in the subscription's
   -- instant or in one the lanes' flatMap shows near.
@@ -339,10 +346,10 @@ module ShareRows {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   q-view {N} z = outer (q→ z)
     where
       trg : ∀ {k e} → Trg N k e → instantOf (k ⊕ [ ix 0 ]) ≡ instantOf p*
-      trg {k} x = trans (inst-ˡ k (ix 0 ∷ [])) (trans (cong instantOf (proj₁ (trg-end x))) (inst-ˡ p* (ix 1 ∷ last ∷ [])))
+      trg {k} x = trans (inst-ˡ k (ix 0 ∷ [])) (trans (cong instantOf (proj₁ (trg-end {N} {k} x))) (inst-ˡ p* (ix 1 ∷ last ∷ [])))
 
       shr : ∀ {k e} → Shr N k e → Seen N (k ⊕ [ ix 0 ])
-      shr {k} x = let (l , i , nr) = shr-seen x in l , trans i (sym (inst-ˡ k (ix 0 ∷ []))) , nr
+      shr {k} x = let (l , i , nr) = shr-seen {N} {k} x in l , trans i (sym (inst-ˡ k (ix 0 ∷ []))) , nr
 
       mid : ∀ {m e} → Connecting.ConnT (p* ⊕ [ ix 0 ]) (Shr N) (Bod N) m e → Bod N m e ⊎ (MarkEv e × (instantOf m ≡ instantOf p* ⊎ Seen N m))
       mid (Connecting.body x)       = inj₁ x
@@ -357,6 +364,6 @@ module ShareRows {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       outer (Connecting.kept x _ _ _) = inj₂ (inj₂ (_ , refl) , inj₁ (trg x))
 
   clo-seen : ∀ {N k e} → Clo N k e → instantOf k ≡ instantOf c₃ ⊎ Seen N k
-  clo-seen {N} x with ClR.cl-inst N x
+  clo-seen {N} {k} x with ClR.cl-inst N x
   ... | inj₁ eq = inj₁ (trans eq (inst-ˡ c₃ (ix 1 ∷ [])))
-  ... | inj₂ h  = inj₂ (hot-seen h)
+  ... | inj₂ h  = inj₂ (hot-seen {N} {k} h)
