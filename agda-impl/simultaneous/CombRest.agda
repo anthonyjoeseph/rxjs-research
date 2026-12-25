@@ -184,13 +184,11 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- The outer's end, read by the lanes' flatMap, lies at or before the
     -- flatMap's end's image: the flatMap ends past `each`'s end, which
     -- lies one `sub` below the shared hot's.
-    cb-share-end-read : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (Pd op N) k e → End N k → ¬ Rel.Late R N k
-                      → ∀ {es} → (es , end) ∈ Tb.rows (sh-tab N) → (es ⊕ [ sub c₁ ]) ≼ Rel.φ R N k
-    cb-share-end-read N {k} x en nl {es} ms with Corr.row→ (Rel.corr R N) (endAt-E (Pd op N) en) tt
-    ... | inj₂ (() , _)
-    ... | inj₁ ((e′ , yφ , mφ) , _) with core-end op N (subst (TR (CoreQ op N) (Rel.φ R N k)) (proj₁ mφ tt) yφ)
-    ...   | (_ , mh , le) with sh-end-uniq N mh ms
-    ...     | refl = le
+    cb-share-end-read : ∀ N ⦃ _ : OkAt Sp N ⦄ {k} → End N k → ∀ {es} → (es , end) ∈ Tb.rows (sh-tab N) → (es ⊕ [ sub c₁ ]) ≼ Rel.φ R N k
+    cb-share-end-read N {k} en {es} ms = at (core-end op N (CB.img-end (endAt-E (Pd op N) en)))
+      where
+        at : (Σ Pos λ es₀ → (es₀ , end) ∈ Tb.rows (sh-tab N) × (es₀ ⊕ [ sub c₁ ]) ≼ Rel.φ R N k) → (es ⊕ [ sub c₁ ]) ≼ Rel.φ R N k
+        at (_ , mh , le) = subst (λ v → (v ⊕ [ sub c₁ ]) ≼ Rel.φ R N k) (sh-end-uniq N mh ms) le
 
     -- A put of the lanes' flatMap's past its end lies off the outer's
     -- end: one under it is the flatMap's reading of the end, which lies at
@@ -198,7 +196,7 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     cb-put-off-outer : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e k′ e′ l′ e″} → TR (Pd op N) k e → End N k → ¬ Rel.Late R N k → TR (Pd op N) k′ e′
                      → Rel.Put R N k′ l′ → TR (CoreQ op N) l′ e″ → k ≺ k′ → ∀ {es} → (es , end) ∈ Tb.rows (sh-tab N) → ¬ es ⊑ l′
     cb-put-off-outer N {k} {e″ = e″} x en nl x′ pu y lt ms h =
-      cb-share-end-read N x en nl ms (subst (Rel.φ R N k ≺_) (cb-row-under op N y ms h)
+      cb-share-end-read N en ms (subst (Rel.φ R N k ≺_) (cb-row-under op N y ms h)
         (RestAt.put-past Rs N (endAt-E (Pd op N) en) tt nl x′ (pu , e″ , y) lt))
 
     -- The closer's end lies under the outer's: it ends reading it.
@@ -225,7 +223,7 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     cb-share-end-before N {k} {k′ = k′} {e′} {l′} {e″} x en nl x′ pu y lt =
       all-ends (ReadPast l′ 0) (Tb.rows (sh-tab N)) λ {es} m _ →
         apart-past (proj₁ (read-before es)) (proj₂ (read-before es))
-          (≺→≼ {es ⊕ [ sub c₁ ]} {l′} (≼-≺-≺ {es ⊕ [ sub c₁ ]} {Rel.φ R N k} {l′} (cb-share-end-read N x en nl m)
+          (≺→≼ {es ⊕ [ sub c₁ ]} {l′} (≼-≺-≺ {es ⊕ [ sub c₁ ]} {Rel.φ R N k} {l′} (cb-share-end-read N en m)
             (RestAt.put-past Rs N (endAt-E (Pd op N) en) tt nl x′ (pu , e″ , y) lt)))
 
     -- Under a position before, and apart from, another: before and apart
@@ -247,7 +245,7 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           where
             esl : es ≺ l′
             esl = ≺-trans {es} {Rel.φ R N k} {l′}
-              (≺-≼-≺ {es} {es ⊕ [ sub c₁ ]} {Rel.φ R N k} (≺-ext es []) (cb-share-end-read N x en nl ms))
+              (≺-≼-≺ {es} {es ⊕ [ sub c₁ ]} {Rel.φ R N k} (≺-ext es []) (cb-share-end-read N en ms))
               (RestAt.put-past Rs N (endAt-E (Pd op N) en) tt nl x′ (pu , e″ , y) lt)
 
     -- Every branch's end the scan reads lies before, and apart from, a

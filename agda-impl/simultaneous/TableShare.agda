@@ -148,10 +148,13 @@ module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
           -- a plain end before a pin's connect ends the run before the pin
           ended : ∀ {kₑ} → TR (P op N) kₑ end → ¬ kₑ ≺ r
-          ended {kₑ} xe lt with ≼-or-≻ k kₑ
-          ... | inj₁ le′ = ≺-irrefl {kₑ} (≺-≼-≺ {kₑ} {r} {kₑ} lt (≼-trans {r} {k} {kₑ} (⊑-≼ (inside-⊑ r k (proj₂ (InvAt.pinned I x)))) le′))
-          ... | inj₂ lt′ with InvAt.quiet I xe x lt′
-          ...   | (_ , eq , rk) = ≺-absurd {kₑ} {r} lt (subst (_≺ kₑ) (sym (pin-r eq)) rk)
+          ended {kₑ} xe lt = [ at , (λ lt′ → past (InvAt.quiet I xe x lt′)) ]′ (≼-or-≻ k kₑ)
+            where
+              at : k ≼ kₑ → ⊥
+              at le′ = ≺-irrefl {kₑ} (≺-≼-≺ {kₑ} {r} {kₑ} lt (≼-trans {r} {k} {kₑ} (⊑-≼ (inside-⊑ r k (proj₂ (InvAt.pinned I x)))) le′))
+
+              past : (Σ Pos λ r₀ → _≡_ {A = Ev B} (pin r) (pin r₀) × r₀ ≺ kₑ) → ⊥
+              past (_ , eq , rk) = ≺-absurd {kₑ} {r} lt (subst (_≺ kₑ) (sym (pin-r eq)) rk)
 
           shut : c ≺ q ⊎ c ≡ q → (Σ Pos λ kₑ → Σ (Ev B) λ e → c ≡ φ′ N kₑ × TR (Pd op N) kₑ e × Unpinned e × ¬ Rel.Late R N kₑ × M e end) → ⊥
           shut (inj₂ refl) _ = end-pin y z
