@@ -30,6 +30,7 @@ open import denotation.Laws.Count using (⊑?)
 open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-irrefl)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊕-identityʳ; ⊕-assoc; ⊕-cancelˡ)
 import quickcheck.Tabled as Tb
+open import quickcheck.Tabled.Exact.Base using (fromT)
 open import simultaneous.CombImage using (module Path)
 open import simultaneous.LayerHots using (module LayerHots)
 open import simultaneous.Listing using (UncutEnv)

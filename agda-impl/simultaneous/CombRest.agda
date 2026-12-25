@@ -31,6 +31,7 @@ open import denotation.Laws.Reads using (row-is; capprox-reads) renaming (module
 import denotation.EmissionSet as ES
 open import denotation.Laws.Modulus using (≺-≼-≺; ≼-≺-≺; ≺→≼; ≼-trans; ≺-trans; ≺-irrefl; ≺-ext)
 import quickcheck.Tabled as Tb
+open import quickcheck.Tabled.Exact.Base using (fromT)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr)
 open import simultaneous.TableKit using (TR; M) renaming (ends to end-m)
