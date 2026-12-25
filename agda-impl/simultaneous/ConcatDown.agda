@@ -237,7 +237,7 @@ module ConcatDown {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         st-same x x₀ refl (_ , _ , sb , _) =
           ⊕-injˡ (LaneRec.seat (RCc N x)) (LaneRec.seat (RCc N x₀)) (trans (proj₁ (cc-rc-sub N x sb)) (sym (proj₁ (cc-rc-sub N x₀ sb))))
 
-      module Lane {q a} (xo′ : oM N′ q (out a)) (st′ : Started N′ xo′) (rz : LaneRec.stE (RCc N′ xo′) ≼ z) where
+      module _ {q a} (xo′ : oM N′ q (out a)) (st′ : Started N′ xo′) (rz : LaneRec.stE (RCc N′ xo′) ≼ z) where
         private
           R′ : LaneRec N′
           R′ = RCc N′ xo′
@@ -251,21 +251,21 @@ module ConcatDown {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
         -- Its value there, its record's pair speaking for the cut, and its
         -- hangs there the merge's.
-        there : oM N q (out a)
-        there = subst (λ v → oM N q (out v)) a≡ (proj₁ D)
+        lane-there : oM N q (out a)
+        lane-there = subst (λ v → oM N q (out v)) a≡ (proj₁ D)
 
-        speaks : OkAt (LaneRec.Sl R′) N
-        speaks = proj₁ (proj₂ D)
+        lane-speaks : OkAt (LaneRec.Sl R′) N
+        lane-speaks = proj₁ (proj₂ D)
 
-        hangs* : ∀ {b} g → Rel.Bd* (Out.rel (LaneRec.lane R′)) N b g → jbd* (mergeᶠ (just k)) N b g
-        hangs* = rec-jbd* R′ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ D)))))
+        lane-hangs* : ∀ {b} g → Rel.Bd* (Out.rel (LaneRec.lane R′)) N b g → jbd* (mergeᶠ (just k)) N b g
+        lane-hangs* = rec-jbd* R′ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ D)))))
 
         -- Started there, and its records alike.
-        starts : (xo : oM N q (out a)) → Started N xo
-        starts xo = cc-sub*-started N xo (proj₂ sbN)
+        lane-starts : (xo : oM N q (out a)) → Started N xo
+        lane-starts xo = cc-sub*-started N xo (proj₂ sbN)
 
-        alike : (xo : oM N q (out a)) → Alike (RCc N xo) R′
-        alike xo = trans (proj₂ (rc-canon N xo)) (sym a≡)
+        lane-alike : (xo : oM N q (out a)) → Alike (RCc N xo) R′
+        lane-alike xo = trans (proj₂ (rc-canon N xo)) (sym a≡)
           , trans (st-same xo (proj₁ D) a≡ (proj₁ (proj₂ (proj₂ D)))) (proj₁ (proj₂ (proj₁ (proj₂ (proj₂ (proj₂ D))))))
           , cc-rc-sub* N xo (proj₂ sbN)
 

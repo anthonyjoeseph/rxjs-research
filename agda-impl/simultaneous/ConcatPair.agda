@@ -187,10 +187,13 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
                    → RTc N′ xo′ k₀ e → laneX (LaneRec.stE (RCc N′ xo′)) ≼ z → GC.CQ N z
                    → CB.BN.Indexed N q × GC.LClear N (RCc N′ xo′) z × GC.SeatSame (RCc N xo) (RCc N′ xo′) × Started N xo
                      × OkAt (LaneRec.Sl (RCc N′ xo′)) N
-    cc-seat-settle {N} {N′} {q} {z = z} le xo xo′ (st′ , _) lx cl = indexed st , (λ {b} {g} y → cl (La.hangs* g y)) , La.alike xo , st , La.speaks
+    cc-seat-settle {N} {N′} {q} {z = z} le xo xo′ (st′ , _) lx cl = indexed st , (λ {b} {g} y → cl (hangs* g y)) , alike xo , st , CD.lane-speaks {N} {N′} {z} le (λ {b} {g} → cl {b} {g}) xo′ st′ rz
       where
-        module La = ConcatDown.Over.Lane n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k {N} {N′} {z} le (λ {b} {g} → cl {b} {g}) xo′ st′ (stE-≼ (LaneRec.stE (RCc N′ xo′)) z lx)
-        st = La.starts xo
+        rz : LaneRec.stE (RCc N′ xo′) ≼ z
+        rz = stE-≼ (LaneRec.stE (RCc N′ xo′)) z lx
+        hangs* = CD.lane-hangs* {N} {N′} {z} le (λ {b} {g} → cl {b} {g}) xo′ st′ rz
+        alike = CD.lane-alike {N} {N′} {z} le (λ {b} {g} → cl {b} {g}) xo′ st′ rz
+        st = CD.lane-starts {N} {N′} {z} le (λ {b} {g} → cl {b} {g}) xo′ st′ rz xo
 
     -- A running lane's pin alike, at a cut clear of the connect that made
     -- it and of its image's.
@@ -200,12 +203,16 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
                   → Σ (oM N q (out a)) λ xo → CB.BN.Indexed N q × GC.LClear₀ N (RCc N′ xo′) r × GC.LClear N (RCc N′ xo′) r* × GC.LHeld N (RCc N′ xo′) r* l′
                     × GC.SeatSame (RCc N xo) (RCc N′ xo′) × Started N xo × OkAt (LaneRec.Sl (RCc N′ xo′)) N
     cc-pin-settle {N} {N′} {q} {r = r} {r* = r*} le xo′ (st′ , _) yr cp cq hc =
-      La.there , indexed st , (λ {b} {g} y → cp (lane-jbd N La.there (plain-hang {N} {N′} {R′ = R′} st (La.alike La.there) y)))
-      , (λ {b} {g} y → cq (La.hangs* g y)) , (λ {b} y → hc (La.hangs* (held r*) y)) , La.alike La.there , st , La.speaks
+      xo₀ , indexed st , (λ {b} {g} y → cp (lane-jbd N xo₀ (plain-hang {N} {N′} {R′ = R′} st (alike xo₀) y)))
+      , (λ {b} {g} y → cq (hangs* g y)) , (λ {b} y → hc (hangs* (held r*) y)) , alike xo₀ , st , CD.lane-speaks {N} {N′} {r*} le (λ {b} {g} → cq {b} {g}) xo′ st′ rz
       where
         R′ = RCc N′ xo′
-        module La = ConcatDown.Over.Lane n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k {N} {N′} {r*} le (λ {b} {g} → cq {b} {g}) xo′ st′ (stE-≼ (LaneRec.stE R′) r* (Rel.pin-after* (Out.rel (LaneRec.lane R′)) yr))
-        st = La.starts La.there
+        rz : LaneRec.stE (RCc N′ xo′) ≼ r*
+        rz = stE-≼ (LaneRec.stE R′) r* (Rel.pin-after* (Out.rel (LaneRec.lane R′)) yr)
+        xo₀ = CD.lane-there {N} {N′} {r*} le (λ {b} {g} → cq {b} {g}) xo′ st′ rz
+        hangs* = CD.lane-hangs* {N} {N′} {r*} le (λ {b} {g} → cq {b} {g}) xo′ st′ rz
+        alike = CD.lane-alike {N} {N′} {r*} le (λ {b} {g} → cq {b} {g}) xo′ st′ rz
+        st = CD.lane-starts {N} {N′} {r*} le (λ {b} {g} → cq {b} {g}) xo′ st′ rz xo₀
 
     settles : JoinGenCut.GenCut.Settles n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccSeat ccJ
     settles = record
