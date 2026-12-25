@@ -46,12 +46,12 @@ map-np f d h q (map-pin y , _) = h q y
 
 merge-np : ∀ {X Y : Set} (f : X → Den Y) (d : Den X) → (∀ x → NoPin (f x)) → NoPin d → NoPin (Op.flatMap (mergeᶠ nothing) f d)
 merge-np f d hf hd q (Joining.opin y , _)                   = hd q y
-merge-np f d hf hd q (Joining.lane _ _ _ _ () , _)
+merge-np f d hf hd q (Joining.lane {a = a} _ _ (y , _) _ _ , _)   = hf a _ y
 merge-np f d hf hd q (Joining.left {a = a} _ _ (y , _) _ _ , _) = hf a _ y
 
 bounded-np : ∀ {X Y : Set} m (f : X → Den Y) (d : Den X) → (∀ x → NoPin (f x)) → NoPin d → NoPin (Op.flatMap (mergeᶠ (just m)) f d)
 bounded-np m f d hf hd q (Joining.opin y , _)                                 = hd q y
-bounded-np m f d hf hd q (Joining.lane _ _ _ _ () , _)
+bounded-np m f d hf hd q (Joining.lane {a = a} _ _ (_ , _ , _ , (y , _)) _ _ , _) = hf a _ y
 bounded-np m f d hf hd q (Joining.left {a = a} _ _ (_ , _ , _ , (y , _)) _ _ , _) = hf a _ y
 
 ------------------------------------------------------------------------

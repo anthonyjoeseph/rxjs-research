@@ -12,7 +12,7 @@ open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (_,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
@@ -59,8 +59,7 @@ module HotFacts {Γ X} n (s : Obs Timeline Γ X) {ρ : ℕ → All Tb.Listed Γ}
 
   -- An unpinned row of the source is the hot's.
   hears : ∀ {k e} → σ k e → Unpinned e → Rows t k e
-  hears {k} {e} x un with eq
-  ... | refl = complete (hot-ex n s uρ p N) (x , le)
+  hears {k} {e} x un = subst (λ u → Rows u _ _) (sym eq) (complete (hot-ex n s uρ p N) (x , λ {c} → le {c}))
     where
       le : ∀ {c} → σ c end → k ≼ c
       le {c} xc with ≼-or-≻ k c
