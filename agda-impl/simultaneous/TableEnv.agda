@@ -132,6 +132,24 @@ cut-from : ∀ {Γ X} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) N {z z*} �
 cut-from {[]}    Ψ ρ N _ = tt
 cut-from {_ ∷ Γ} Ψ ρ N ((bs , _ , pa) , ec) = ((λ o → proj₂ (bs o)) , (λ o lt → inj₁ (pa o lt))) , cut-from (λ i → Ψ (there i)) (λ N′ → All.tail (ρ N′)) N ec
 
+-- A put of one hot's, by its place in scope.
+hid-hd : ∀ {Γ Y} {xs : All Tb.Listed (Y ∷ Γ)} {h k l} → Hid (lookup xs (here refl)) h k l → Hid (All.head xs) h k l
+hid-hd {xs = _ ∷ _} p = p
+
+hid-tl : ∀ {Γ X Y} {xs : All Tb.Listed (Y ∷ Γ)} {h} (j : X ∈ Γ) {k l} → Hid (lookup xs (there j)) h k l → Hid (lookup (All.tail xs) j) h k l
+hid-tl {xs = _ ∷ _} j p = p
+
+to-put : ∀ {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) N {z z*} → EnvTo Ψ ρ N z z* → ∀ {X} (i : X ∈ Γ) {k l} → Hid (lookup (ρ N) i) (Ψ i N) k l → k ≺ z → Prior l z*
+to-put {_ ∷ Γ} Ψ ρ N ((_ , p) , ec) (here refl) {k} {l} hd = p {k} {l} (hid-hd {xs = ρ N} {Ψ (here refl) N} {k} {l} hd)
+to-put {_ ∷ Γ} Ψ ρ N {z} {z*} (_ , ec) (there j) {k} {l} hd =
+  to-put (λ i → Ψ (there i)) (λ N′ → All.tail (ρ N′)) N {z} {z*} ec j {k} {l} (hid-tl {xs = ρ N} {Ψ (there j) N} j {k} {l} hd)
+
+from-put : ∀ {Γ W} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) N {z z*} → EnvFrom W Ψ ρ N z z* → ∀ {X} (i : X ∈ Γ) {k l} → Hid (lookup (ρ N) i) (Ψ i N) k l
+         → l ≺ z* → Prior k z ⊎ W
+from-put {_ ∷ Γ} Ψ ρ N ((_ , p) , ec) (here refl) {k} {l} hd = p {k} {l} (hid-hd {xs = ρ N} {Ψ (here refl) N} {k} {l} hd)
+from-put {_ ∷ Γ} Ψ ρ N {z} {z*} (_ , ec) (there j) {k} {l} hd =
+  from-put (λ i → Ψ (there i)) (λ N′ → All.tail (ρ N′)) N {z} {z*} ec j {k} {l} (hid-tl {xs = ρ N} {Ψ (there j) N} j {k} {l} hd)
+
 -- WHAT A SUBSCRIPTION REACHES, joining the hot rows listed in its scope.
 HotAt : ∀ {Γ} → (ℕ → All Tb.Listed Γ) → ℕ → Pos → Set
 HotAt {[]}    ρ N h = ⊥
@@ -318,10 +336,15 @@ record Out {Γ Δ A} (n : ℕ) (o : Obs Timeline Γ A) (ρ : ℕ → All Tb.List
 HotR : ∀ {Γ Δ X} → X ∈ Γ → (ρ : ℕ → All Tb.Listed Γ) → Ren Γ Δ → (ρ* : ℕ → All Tb.Listed Δ) → Maps Γ → DenOf ρ → DenOf ρ* → Set₁
 HotR i ρ ρι ρ* Ψ D D* = ∀ uρ uρ* n p p* → Admits D p → Admits D* p* → ∀ {Sp} → Aligned Ψ ρ Sp p p* → LinkedOn Ψ ρ Sp p p* → Out n (connected i) ρ uρ ρι ρ* uρ* Ψ Sp D D* p p*
 
+-- A record's rows read off a hot's.
+OffRel : ∀ {Γ X} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (i : X ∈ Γ) {A Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {q q*}
+       → Rel Sp P Q q q* → ℕ → Set₁
+OffRel Ψ ρ i {P = P} {q = q} {q*} R N = OffHot Ψ ρ i N q q* (TR (P N)) (Rel.φ R N) (Rel.Put R N) (Rel.Late R N)
+
 -- Each of its readers reads its rows.
 HotOffR : ∀ {Γ Δ X} (i : X ∈ Γ) {ρ : ℕ → All Tb.Listed Γ} {ρι : Ren Γ Δ} {ρ* : ℕ → All Tb.Listed Δ} (Ψ : Maps Γ) (D : DenOf ρ) (D* : DenOf ρ*) → HotR i ρ ρι ρ* Ψ D D* → Set₁
 HotOffR i {ρ} Ψ D D* h = ∀ uρ uρ* n p p* (a : Admits D p) (a* : Admits D* p*) {Sp} (al : Aligned Ψ ρ Sp p p*) (lk : LinkedOn Ψ ρ Sp p p*) N ⦃ _ : OkAt Sp N ⦄
-                       → OffHot Ψ ρ i (Out.rel (h uρ uρ* n p p* a a* al lk)) N
+                       → OffRel Ψ ρ i (Out.rel (h uρ uρ* n p p* a a* al lk)) N
 
 -- A plain held hang has a held partner, the two waiting alike.
 data HangTo (X : Pos → Pos → Set₁) : Tag → Tag → Set₁ where
@@ -407,7 +430,7 @@ out-at refl refl R r b b* h = out R r b b* h
 off-at : ∀ {Γ Δ A X n} {o : Obs Timeline Γ A} {ρ : ℕ → All Tb.Listed Γ} {uρ : ∀ N → UncutEnv (ρ N)} {ρι : Ren Γ Δ} {ρ* : ℕ → All Tb.Listed Δ}
            {uρ* : ∀ N → UncutEnv (ρ* N)} {Ψ : Maps Γ} {Sp} {D : DenOf ρ} {D* : DenOf ρ*} {p p* P Q} {i : X ∈ Γ}
            (e : Tab n o ρ p ≡ P) (e* : Tab* n ρι o ρ* p* ≡ Q) {R : Rel Sp P Q p p*} {r : Rest Ψ ρ R} {b b*} {h : ∀ {N m} → Rel.Hd R N m → Heard ρι ρ* N m} {N}
-       → OffHot Ψ ρ i R N → OffHot Ψ ρ i (Out.rel (out-at {uρ = uρ} {uρ* = uρ*} {D = D} {D*} e e* R r b b* h)) N
+       → OffRel Ψ ρ i R N → OffRel Ψ ρ i (Out.rel (out-at {uρ = uρ} {uρ* = uρ*} {D = D} {D*} e e* R r b b* h)) N
 off-at refl refl o = o
 
 -- Two records from one pair of equations map alike where their relations
@@ -458,7 +481,7 @@ opaque
   rd-wk-off : ∀ {Γ Δ X Y n} {i : X ∈ Γ} {ρ : ℕ → All Tb.Listed Γ} {uρ : ∀ N → UncutEnv (ρ N)} {ρι : Ren Γ Δ} {ρ* : ℕ → All Tb.Listed Δ} {t : ℕ → Tb.Listed Y}
                 {uρ* : ∀ N → UncutEnv (t N ∷ ρ* N)} {Ψ : Maps Γ} {Sp} {D : DenOf ρ} {D* : DenOf ρ*} (h : HotD D* t) {p p*}
                 (O : Out n (connected i) ρ uρ ρι ρ* (λ N → proj₂ (uρ* N)) Ψ Sp D D* p p*) {N}
-            → OffHot Ψ ρ i (Out.rel O) N → OffHot Ψ ρ i (Out.rel (rd-wk {uρ* = uρ*} h O)) N
+            → OffRel Ψ ρ i (Out.rel O) N → OffRel Ψ ρ i (Out.rel (rd-wk {uρ* = uρ*} h O)) N
   rd-wk-off {X = X} {n = n} {i = i} {ρι = ρι} {ρ*} {t} h {p* = p*} O o =
     off-at {o = connected i} {ρι = wk ρι} {ρ* = λ N → t N ∷ ρ* N} refl (read-wk (3 +_) n (ρι (∈-map⁺ AIE i)) t ρ* (λ x → proj₁ (proj₂ x)) (λ x → proj₂ (proj₂ x)) (joinStep {X}) (true , ([] , [])) p*) o
 

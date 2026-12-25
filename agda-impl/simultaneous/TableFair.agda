@@ -342,6 +342,10 @@ open Abroad public
 abroad : ∀ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N w w*} → Seated Ψ ρ N w w* → Abroad Ψ ρ N w w*
 abroad s = mkAbroad (watch s) (λ i c → proj₂ (hots s i c)) (lanes s)
 
+abroad-dn : ∀ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N w w*} zs zs* → Abroad Ψ ρ N w w* → Abroad Ψ ρ N (w ⊕ˡ zs) (w* ⊕ˡ zs*)
+abroad-dn zs zs* A = mkAbroad (λ i h → fair-dn zs zs* (hangs A i h)) (λ i c e e* → fair-dn zs zs* (makers A i c e e*))
+  (λ i c j {h} {x} {ys} {x*} {ys*} l e e* → fair-dn zs zs* (readers A i c j {h} {x} {ys} {x*} {ys*} l e e*))
+
 ------------------------------------------------------------------------
 -- Two subscriptions, each another part's from the other, the second
 -- seeing the hots too
@@ -356,11 +360,15 @@ open Good public
 
 -- A stream's live rows and its puts, and their descendants, seen from a
 -- subscription as another part's: those it keeps.
+PartsOf : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) → ℕ → EmissionSet A → (Pos → Pos) → (Pos → Pos → Set) → (Pos → Set)
+        → Pos → Pos → (Pos → Set) → Set₁
+PartsOf Ψ ρ N t φ Put Late w w* Keep =
+    (∀ {k e} zs zs* → t k e → Unpinned e → ¬ Late k → Keep k → Fair Ψ ρ N w w* asRow (k ⊕ˡ zs) (φ k ⊕ˡ zs*))
+  × (∀ {k e l} zs zs* → t k e → Put k l → Keep k → Fair Ψ ρ N w w* asPut (k ⊕ˡ zs) (l ⊕ˡ zs*))
+
 Parts : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*}
       → Rel Sp P Q p p* → ℕ → Pos → Pos → (Pos → Set) → Set₁
-Parts Ψ ρ {P = P} R N w w* Keep =
-    (∀ {k e} zs zs* → TR (P N) k e → Unpinned e → ¬ Rel.Late R N k → Keep k → Fair Ψ ρ N w w* asRow (k ⊕ˡ zs) (Rel.φ R N k ⊕ˡ zs*))
-  × (∀ {k e l} zs zs* → TR (P N) k e → Rel.Put R N k l → Keep k → Fair Ψ ρ N w w* asPut (k ⊕ˡ zs) (l ⊕ˡ zs*))
+Parts Ψ ρ {P = P} R N = PartsOf Ψ ρ N (TR (P N)) (Rel.φ R N) (Rel.Put R N) (Rel.Late R N)
 
 -- What a pair's order says of a boundary's, which may lie over it; a
 -- put's only when.
