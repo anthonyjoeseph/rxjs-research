@@ -69,7 +69,11 @@ open import simultaneous.MergeEach using (rejoined-end; rejoin-end)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import simultaneous.CombEnd using (module CombEnd)
 open import simultaneous.CombRest using (Layer; module CombRest)
-open import simultaneous.TableLayers using (module Layers; module FlatRel; fbd-same)
+open import simultaneous.TableLayers using (module FlatRel; fbd-same)
+open import simultaneous.TableClose using (module Closer)
+open import simultaneous.TableShare using (module Sharer)
+open import simultaneous.ShareRows using (module ShareRows)
+open import simultaneous.SharePin using (module SharePin)
 open TabRows using (endAt; endAt-E)
 open import simultaneous.MergeCorr using (dec)
 
@@ -79,8 +83,9 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; P; Src; Lanes; LanesCoh; srcPins; pd-keep; src-show; sp*; ρ*s; uρ*s; shared; Ds; ad₄; shD; Dh; uρ*h; Dc; core; inner; body; ρ*c; ρ*h; c₁; c₂; c₃; sh-tab; cl-tab; uρ*c; pd-sub; core-flat; ρι⁴; ad₁)
-  open Layers n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CloseTab; module ShareTab)
+  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; P; Src; Lanes; LanesCoh; srcPins; pd-keep; pd-sub; src-show; sp*; ρ*s; uρ*s; shared; Ds; ad₄; shD; Dh; uρ*h; Dc; core; inner; body; ρ*c; ρ*h; c₁; c₂; c₃; sh-tab; cl-tab; uρ*c; pd-sub; core-flat; ρι⁴; ad₁)
+  open Closer n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CloseTab)
+  open Sharer n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module ShareTab)
   open CombEnd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (srcZs; fair-src; good-src)
 
   ----------------------------------------------------------------------
@@ -93,10 +98,10 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     Rs = Layer.rest (CombRest.Of.layer n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls Lc al lk)
     R′ = CZ.rel′
 
-    postulate
-      -- a put landing on a row of the closer's body lands on the
-      -- combined run's row there, alike
-      cz-row← : ∀ N {k l e′} → Rel.Put R N k l → TR (listC (3 + N) n (body op) (ρ*h N) c₃) l e′ → TR (listC (3 + N) n (inner op) (ρ*c N) c₂) l e′
+    -- A put landing on a row of the closer's body lands on the combined
+    -- run's row there, alike.
+    cz-row← : ∀ N {k l e′} → Rel.Put R N k l → TR (listC (3 + N) n (body op) (ρ*h N) c₃) l e′ → TR (listC (3 + N) n (inner op) (ρ*c N) c₂) l e′
+    cz-row← N (_ , _ , refl , _ , y) z = ShareRows.cz-row n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op y z
 
     -- The combined run's pairs cut alike, read against the closer's hangs.
     X : ℕ → Pos → Pos → Set₁
@@ -161,32 +166,20 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     SR = Out.rest Os
     RO = Out.rel Os
 
-    postulate
-      -- a row the elaborated flatMap shows at a put of the closer's is
-      -- the closer's there, alike
-      sr-row←       : ∀ N {k l e′} → Rel.Put R N k l → TR (SH.Q′ N) l e′ → TR (listC (3 + N) n (body op) (ρ*h N) c₃) l e′
-      -- a row the elaborated flatMap shows under a put of the source's
-      -- stands for the elaborated source's at the put, a pin the same pin
-      sr-src-row←   : ∀ N {k l′ e′} → Rel.Put RO N k l′ → TR (SH.Q′ N) (l′ ⊕ [ ix 0 ]) e′
-                    → Σ _ λ e″ → TR (Tab* n (wk ρι) s ρ*s sp* N) l′ e″ × (∀ {p′} → e′ ≡ pin p′ → e″ ≡ pin p′)
-      -- the closer puts nothing at a source pin, which it never shows
-      sr-pin-noput  : ∀ N {k l} → k ∈ srcPins N → ¬ Rel.Put R N k l
-      -- a source pin's put lies under the share's source connect, apart
-      -- from every image of the closer's
-      sr-src-apart  : ∀ N ⦃ _ : OkAt Sp N ⦄ {k r l′ k′ e′} → TR (Tab n s ρ p N) k (pin r) → Rel.Put RO N k l′ → TR (P op N) k′ e′ → Unpinned e′
-                    → ¬ SH.Late′ N k′ → k ≺ k′ → ¬ (l′ ⊕ [ ix 0 ]) ⊑ Rel.φ R N k′ ⊎ (l′ ⊕ [ ix 0 ]) ≡ Rel.φ R N k′
-      -- a source pin's put is seen as another part's from under every
-      -- other shown row of the flatMap
-      sr-src-below  : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e k r l′} → TR (P op N) y e → Unpinned e → ¬ SH.Late′ N y
-                    → TR (Tab n s ρ p N) k (pin r) → Rel.Put RO N k l′ → ¬ k ≡ y → ∀ l ls l* ls* zs zs*
-                    → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (Rel.φ R N y ⊕ˡ (l* ∷ ls*)) asPut (k ⊕ˡ zs) ((l′ ⊕ [ ix 0 ]) ⊕ˡ zs*)
-      -- a row of the flatMap cuts a source pin's connect as its image does
-      sr-src-pin    : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e k r l′ p′} → TR (P op N) y e → Unpinned e → ¬ SH.Late′ N y
-                    → TR (Tab n s ρ p N) k (pin r) → Rel.Put RO N k l′ → TR (Tab* n (wk ρι) s ρ*s sp* N) l′ (pin p′) → Rel.φ R N y ≺ p′ → y ≺ r
+    open ShareRows n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op using (sr-row; src-pin)
+    open SharePin.Of n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls Lc al lk using (src-below; src-past; src-apart)
+
+    -- A row the elaborated flatMap shows at a put of the closer's is the
+    -- closer's there, alike.
+    sr-row← : ∀ N {k l e′} → Rel.Put R N k l → TR (SH.Q′ N) l e′ → TR (listC (3 + N) n (body op) (ρ*h N) c₃) l e′
+    sr-row← N (_ , _ , refl , _ , y) z = sr-row y z
 
     sh-un : ∀ {X : Set} {e : Ev X} → T (shownᵇ e) → Unpinned e
     sh-un {e = out _} _ = tt
     sh-un {e = end}   _ = tt
+
+    nl-pd : ∀ {N k e} → TR (P op N) k e → Unpinned e → ¬ SH.Late′ N k → ¬ Rel.Late R N k
+    nl-pd = SH.nl-pd
 
     -- A source pin's put lies past every earlier shown row's image: the
     -- row one label down is seen from under the pin, and nothing of the
@@ -196,7 +189,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     sr-pin-past N {k} {e} {k′} {r} {l′} x sh nl xs pu _ lt = dec (⊑? k k′) under apart
       where
         F : ∀ l ls → Ahead k′ (l′ ⊕ [ ix 0 ]) (k ⊕ˡ (l ∷ ls)) (Rel.φ R N k ⊕ˡ (ix 0 ∷ []))
-        F l ls = fair-ord (sr-src-below N x (sh-un sh) nl xs pu (λ eq → ≺-irrefl {k} (subst (k ≺_) eq lt)) l ls (ix 0) [] [] [])
+        F l ls = fair-ord (src-below N (pd-keep {op} {N} x (sh-un sh)) (sh-un sh) (nl-pd {N} x (sh-un sh) nl) xs pu (λ eq → ≺-irrefl {k} (subst (k ≺_) eq lt)) l ls (ix 0) [] [] [])
 
         under : k ⊑ k′ → Rel.φ R N k ≺ (l′ ⊕ [ ix 0 ])
         under ([] , eq)     = ⊥-elim (≺-irrefl {k} (subst (k ≺_) (trans eq (⊕-identityʳ k)) lt))
@@ -206,16 +199,9 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         apart nk = ≺-trans {Rel.φ R N k} {Rel.φ R N k ⊕ [ ix 0 ]} {l′ ⊕ [ ix 0 ]} (≺-ext (Rel.φ R N k) [])
           (proj₁ (ahead-back (F (ix 0) []) (ord-ext (ix 0 ∷ []) [] nk lt)))
 
-    nl-pd : ∀ {N k e} → TR (P op N) k e → Unpinned e → ¬ SH.Late′ N k → ¬ Rel.Late R N k
-    nl-pd = SH.nl-pd
-
     -- A row the closer puts at is the closer's.
-    rowPd : ∀ {N k e l} → TR (P op N) k e → Rel.Put R N k l → TR (Pd op N) k e
-    rowPd {N} {e = out _} x _  = pd-keep {op} {N} x tt
-    rowPd {N} {e = skip}  x _  = pd-keep {op} {N} x tt
-    rowPd {N} {e = end}   x _  = pd-keep {op} {N} x tt
-    rowPd {N} {k} {pin r} x pu =
-      dec (any? (k ≟ᵖ_) (srcPins N)) (λ m → ⊥-elim (sr-pin-noput N m pu)) (λ nm → unpin-pin← (srcPins N) (P op N) x nm)
+    rowPd : ∀ {N k e} → TR (P op N) k e → (Σ (Ev B) λ e₀ → TR (Pd op N) k e₀) → TR (Pd op N) k e
+    rowPd {N} {k} x (e₀ , x₀) = subst (TR (Pd op N) k) (Rel.func R′ (pd-sub {op} {N} x₀) x) x₀
 
     -- The closer's pairs are the share's, a source pin's put the source's.
     partsTo : ∀ {N w w*} {K : Pos → Set}
@@ -227,8 +213,8 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         f₁′ zs zs* x u nl kk = f₁ zs zs* (pd-keep {op} {N} x u) u (nl-pd {N} x u nl) kk
 
         f₂′ : ∀ {k e l} zs zs* → TR (P op N) k e → SH.Put′ N k l → _ → Fair (maps env) ρ N w w* asPut (k ⊕ˡ zs) (l ⊕ˡ zs*)
-        f₂′ zs zs* x (inj₁ pu) kk = f₂ zs zs* (rowPd {N} x pu) pu kk
-        f₂′ zs zs* x (inj₂ ((r , xs) , l′ , pu , refl)) kk = sc zs zs* xs pu kk
+        f₂′ zs zs* x (inj₁ (pu , w)) kk = f₂ zs zs* (rowPd {N} x w) pu kk
+        f₂′ zs zs* x (inj₂ ((r , xs) , l′ , pu , refl , _)) kk = sc zs zs* xs pu kk
 
     share-order : RestAt (maps env) ρ p p* R′
     share-order = record
@@ -248,7 +234,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       ; pin-fair = λ N F x pt y lt → pinFair N F x pt y lt
       ; pin-own = λ N xy un nl x pt y lt → pinOwn N xy un nl x pt y lt
       ; fair-below = λ N x un nl l ls l* ls* →
-          partsTo (λ zs zs* xs pu kk → sr-src-below N x un nl xs pu kk l ls l* ls* zs zs*)
+          partsTo (λ zs zs* xs pu kk → src-below N (pd-keep {op} {N} x un) un (nl-pd {N} x un nl) xs pu kk l ls l* ls* zs zs*)
             (RestAt.fair-below Rs N (pd-keep {op} {N} x un) un (nl-pd {N} x un nl) l ls l* ls*)
       ; fair-apart = λ N G → partsTo (λ zs zs* xs pu _ → proj₂ (RestAt.fair-apart SR N (good-src N G)) zs (ix 0 ∷ zs*) xs pu tt) (RestAt.fair-apart Rs N G)
       ; own-seat = λ N x un nl → RestAt.own-seat Rs N (pd-keep {op} {N} x un) un (nl-pd {N} x un nl)
@@ -257,17 +243,16 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         -- a body's put as the closer places it, a source pin's as the
         -- source does
         putPast : ∀ N ⦃ _ : OkAt Sp N ⦄ → PutPast R′ N
-        putPast N x sh nl x′ (inj₁ pu , e′ , y) lt =
-          RestAt.put-past Rs N (pd-keep {op} {N} x (sh-un sh)) sh (nl-pd {N} x (sh-un sh) nl) (rowPd {N} x′ pu) (pu , e′ , sr-row← N pu y) lt
-        putPast N x sh nl x′ (inj₂ ((r , xs) , l′ , pu , refl) , e′ , y) lt = sr-pin-past N x sh nl xs pu y lt
+        putPast N x sh nl x′ (inj₁ (pu , w) , e′ , y) lt =
+          RestAt.put-past Rs N (pd-keep {op} {N} x (sh-un sh)) sh (nl-pd {N} x (sh-un sh) nl) (rowPd {N} x′ w) (pu , e′ , sr-row← N pu y) lt
+        putPast N x sh nl x′ (inj₂ ((r , xs) , l′ , pu , refl , w) , e′ , y) lt = sr-pin-past N x sh nl xs pu y lt
 
         seenPut : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt (maps env) ρ N q q* → Lvl q q* p p* → q ≺ p
                 → ∀ {k e l} → TR (P op N) k e → SH.Put′ N k l × Σ _ (TR (SH.Q′ N) l) → Placed q q* k l
-        seenPut N al′ ct qp x (inj₁ pu , e′ , y) = cut-put (RestAt.seen Rs N al′ ct qp) (rowPd {N} x pu) (pu , e′ , sr-row← N pu y)
-        seenPut N {q} {q*} al′ ct qp x (inj₂ ((r , xs) , l′ , pu , refl) , e′ , y) =
-          pl-sub* (cut-put (RestAt.seen SR N al′ cs qp) xs (pu , proj₁ y′ , proj₁ (proj₂ y′))) (≺-≼-≺ {q*} {sp*} {l′} qs* (Rel.after* RO (proj₁ (proj₂ y′)))) (ix 0 ∷ [])
+        seenPut N al′ ct qp x (inj₁ (pu , w) , e′ , y) = cut-put (RestAt.seen Rs N al′ ct qp) (rowPd {N} x w) (pu , e′ , sr-row← N pu y)
+        seenPut N {q} {q*} al′ ct qp x (inj₂ ((r , xs) , l′ , pu , refl , w) , e′ , y) =
+          pl-sub* (cut-put (RestAt.seen SR N al′ cs qp) xs (pu , w)) (≺-≼-≺ {q*} {sp*} {l′} qs* (Rel.after* RO (proj₂ w))) (ix 0 ∷ [])
           where
-            y′ = sr-src-row← N pu y
             qp* : q* ≺ p*
             qp* = proj₁ ct qp
             qs* : q* ≺ sp*
@@ -277,40 +262,37 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
         putApart : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e l k′ e′} → TR (P op N) k e → SH.Put′ N k l → TR (P op N) k′ e′ → Unpinned e′
                  → ¬ SH.Late′ N k′ → k ≺ k′ → ¬ l ⊑ Rel.φ R N k′ ⊎ l ≡ Rel.φ R N k′
-        putApart N x (inj₁ pu) x′ u′ nl′ lt = RestAt.put-apart Rs N (rowPd {N} x pu) pu (pd-keep {op} {N} x′ u′) u′ (nl-pd {N} x′ u′ nl′) lt
-        putApart N x (inj₂ ((r , xs) , l′ , pu , refl)) x′ u′ nl′ lt = sr-src-apart N xs pu x′ u′ nl′ lt
+        putApart N x (inj₁ (pu , w)) x′ u′ nl′ lt = RestAt.put-apart Rs N (rowPd {N} x w) pu (pd-keep {op} {N} x′ u′) u′ (nl-pd {N} x′ u′ nl′) lt
+        putApart N x (inj₂ ((r , xs) , l′ , pu , refl , _)) x′ u′ nl′ lt = inj₁ (src-apart N (pd-keep {op} {N} x′ u′) u′ (nl-pd {N} x′ u′ nl′) xs pu lt)
 
         putAhead : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair (maps env) ρ N p p* asRow u u* → ∀ {k e l} → ¬ u ⊑ k → TR (P op N) k e → SH.Put′ N k l → Ahead k l u u*
-        putAhead N F nu x (inj₁ pu) = RestAt.put-ahead Rs N F nu (rowPd {N} x pu) pu
-        putAhead N F nu x (inj₂ ((r , xs) , l′ , pu , refl)) = ahead-up (ix 0 ∷ []) (RestAt.put-ahead SR N (fair-src N F) nu xs pu)
+        putAhead N F nu x (inj₁ (pu , w)) = RestAt.put-ahead Rs N F nu (rowPd {N} x w) pu
+        putAhead N F nu x (inj₂ ((r , xs) , l′ , pu , refl , _)) = ahead-up (ix 0 ∷ []) (RestAt.put-ahead SR N (fair-src N F) nu xs pu)
 
         putTo : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → EnvTo (maps env) ρ N z z* → Fair (maps env) ρ N p p* asRoot z z* → ∀ {k e l} → TR (P op N) k e → SH.Put′ N k l
               → k ≺ z → l ≺ z* × ¬ l ⊑ z*
-        putTo N ec F x (inj₁ pu) lt = RestAt.put-to Rs N ec F (rowPd {N} x pu) pu lt
-        putTo N ec F x (inj₂ ((r , xs) , l′ , pu , refl)) lt = past-dn {l′} (ix 0 ∷ []) (RestAt.put-to SR N ec (fair-src N F) xs pu lt)
+        putTo N ec F x (inj₁ (pu , w)) lt = RestAt.put-to Rs N ec F (rowPd {N} x w) pu lt
+        putTo N ec F x (inj₂ ((r , xs) , l′ , pu , refl , _)) lt = past-dn {l′} (ix 0 ∷ []) (RestAt.put-to SR N ec (fair-src N F) xs pu lt)
 
         putFrom : ∀ N ⦃ _ : OkAt Sp N ⦄ {X z z*} → (World ρ N p z → X) → EnvFrom X (maps env) ρ N z z* → Fair (maps env) ρ N p p* asRoot z z*
                 → ∀ {k e l} → TR (P op N) k e → SH.Put′ N k l → l ≺ z* → k ≺ z ⊎ X
-        putFrom N wd ec F x (inj₁ pu) lt = RestAt.put-from Rs N wd ec F (rowPd {N} x pu) pu lt
-        putFrom N {z* = z*} wd ec F x (inj₂ ((r , xs) , l′ , pu , refl)) lt =
+        putFrom N wd ec F x (inj₁ (pu , w)) lt = RestAt.put-from Rs N wd ec F (rowPd {N} x w) pu lt
+        putFrom N {z* = z*} wd ec F x (inj₂ ((r , xs) , l′ , pu , refl , _)) lt =
           RestAt.put-from SR N wd ec (fair-src N F) xs pu (≺-trans {l′} {l′ ⊕ [ ix 0 ]} {z*} (≺-ext l′ []) lt)
 
         pin-r : ∀ {X : Set} {a b : Pos} → _≡_ {A = Ev X} (pin a) (pin b) → a ≡ b
         pin-r refl = refl
 
-        srcPin : ∀ N {k l′ p′} → Rel.Put RO N k l′ → TR (SH.Q′ N) (l′ ⊕ [ ix 0 ]) (pin p′) → TR (Tab* n (wk ρι) s ρ*s sp* N) l′ (pin p′)
-        srcPin N pu y = let (e″ , r , eq) = sr-src-row← N pu y in subst (TR (Tab* n (wk ρι) s ρ*s sp* N) _) (eq refl) r
-
         pinOwn : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e} → TR (P op N) y e → Unpinned e → ¬ SH.Late′ N y → ∀ {k r l p′} → TR (P op N) k (pin r) → SH.Put′ N k l
                → TR (SH.Q′ N) l (pin p′) → Rel.φ R N y ≺ p′ → y ≺ r
-        pinOwn N xy un nl x (inj₁ pu) y lt = RestAt.pin-own Rs N (pd-keep {op} {N} xy un) un (nl-pd {N} xy un nl) (rowPd {N} x pu) pu (sr-row← N pu y) lt
-        pinOwn N {y₀} xy un nl x (inj₂ ((r′ , xs) , l′ , pu , refl)) y lt =
-          subst (y₀ ≺_) (sym (pin-r (Rel.func R′ x (src-show op xs)))) (sr-src-pin N xy un nl xs pu (srcPin N pu y) lt)
+        pinOwn N xy un nl x (inj₁ (pu , w)) y lt = RestAt.pin-own Rs N (pd-keep {op} {N} xy un) un (nl-pd {N} xy un nl) (rowPd {N} x w) pu (sr-row← N pu y) lt
+        pinOwn N {y₀} xy un nl x (inj₂ ((r′ , xs) , l′ , pu , refl , w)) y lt =
+          subst (y₀ ≺_) (sym (pin-r (Rel.func R′ x (src-show op xs)))) (src-past N (pd-keep {op} {N} xy un) un (nl-pd {N} xy un nl) xs pu (src-pin (proj₂ w) y) lt)
 
         putRoots : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e e′ m} → TR (P op N) y e → Unpinned e → ¬ SH.Late′ N y → TR (P op N) y e′ → SH.Put′ N y m
                  → ∀ l ls l* ls* → ∀ {t c r r*} → instantOf y ≡ cascade t r c → instantOf m ≡ cascade t r* c
                  → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (Rel.φ R N y ⊕ˡ (l* ∷ ls*)) asRoot r r*
-        putRoots N x un nl x′ (inj₁ pu) = RestAt.put-roots Rs N (pd-keep {op} {N} x un) un (nl-pd {N} x un nl) (rowPd {N} x′ pu) pu
+        putRoots N x un nl x′ (inj₁ (pu , w)) = RestAt.put-roots Rs N (pd-keep {op} {N} x un) un (nl-pd {N} x un nl) (rowPd {N} x′ w) pu
         putRoots N x un nl x′ (inj₂ ((r , xs) , _)) = ⊥-elim (unshown (Rel.func R′ x (src-show op xs)) un)
           where
             unshown : ∀ {X : Set} {e : Ev X} → e ≡ pin r → ¬ Unpinned e
@@ -318,9 +300,9 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
         pinFair : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair (maps env) ρ N p p* asRow u u* → ∀ {k r l p′} → TR (P op N) k (pin r) → SH.Put′ N k l
                 → TR (SH.Q′ N) l (pin p′) → u* ≺ p′ → u ≺ r
-        pinFair N F x (inj₁ pu) y lt = RestAt.pin-fair Rs N F (rowPd {N} x pu) pu (sr-row← N pu y) lt
-        pinFair N {u} F x (inj₂ ((r′ , xs) , l′ , pu , refl)) y lt =
-          subst (u ≺_) (sym (pin-r (Rel.func R′ x (src-show op xs)))) (RestAt.pin-fair SR N (fair-src N F) xs pu (srcPin N pu y) lt)
+        pinFair N F x (inj₁ (pu , w)) y lt = RestAt.pin-fair Rs N F (rowPd {N} x w) pu (sr-row← N pu y) lt
+        pinFair N {u} F x (inj₂ ((r′ , xs) , l′ , pu , refl , w)) y lt =
+          subst (u ≺_) (sym (pin-r (Rel.func R′ x (src-show op xs)))) (RestAt.pin-fair SR N (fair-src N F) xs pu (src-pin (proj₂ w) y) lt)
 
     layer : Layer (maps env) ρ Sp (P op) (Tab* n ρι (flatMap op f s) ρ* p*) p p* p*
     layer = record { rel = R′ ; rest = share-order }

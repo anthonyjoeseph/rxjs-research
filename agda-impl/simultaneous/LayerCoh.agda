@@ -23,7 +23,7 @@ import quickcheck.Tabled as Tb
 open import simultaneous.LayerRest using (flat-rel)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (Rel; Same; same; φ≡; nl→; lt→; put→)
-open import simultaneous.TablePos using (Ren; Tab; _⊕ˡ_)
+open import simultaneous.TablePos using (Ren; Tab; Tab*; wk; _⊕ˡ_)
 open import simultaneous.TableDen using (Admits; Aligned)
 open import simultaneous.TableFair using (LinkedOn)
 open import simultaneous.TableEnv using (Coh; EnvR; Full; Out; lw; lw*; maps)
@@ -33,8 +33,8 @@ open import simultaneous.TableLayers using (module Layers; module FlatRel; modul
 open TabRows using (endAt)
 
 -- What the layers add to the lanes' flatMap's map: where its end lies and
--- goes, where its rows are taken, which of its puts are rows, and where
--- the source's pins are.
+-- goes, where its rows are taken, which of its puts are rows, where
+-- the source's pins are, and which of the source's puts are rows.
 record Frame : Set₁ where
   field
     atEnd  : ℕ → Pos → Bool
@@ -43,12 +43,13 @@ record Frame : Set₁ where
     Shown  : ℕ → Pos → Set
     Listed : ℕ → Pos → Set
     Pinned : ℕ → Pos → Set
+    Sourced : ℕ → Pos → Set
 
 -- The layers' puts: a lanes' put that is a row, one label down, and a
 -- source pin's.
 PutAt : ∀ {A B Sp P₁ Q₁ p c P₂ Q₂ o} → Frame → Rel {B} Sp P₁ Q₁ p c → Rel {A} Sp P₂ Q₂ p o → ℕ → Pos → Pos → Set
-PutAt F Rc Ro N k l = (Σ Pos λ l′ → Rel.Put Rc N k l′ × l ≡ l′ ⊕ [ ix 0 ] × Frame.Shown F N l′)
-                    ⊎ Frame.Pinned F N k × (Σ Pos λ l′ → Rel.Put Ro N k l′ × l ≡ l′ ⊕ [ ix 0 ])
+PutAt F Rc Ro N k l = ((Σ Pos λ l′ → Rel.Put Rc N k l′ × l ≡ l′ ⊕ [ ix 0 ] × Frame.Shown F N l′) × Frame.Listed F N k)
+                    ⊎ Frame.Pinned F N k × (Σ Pos λ l′ → Rel.Put Ro N k l′ × l ≡ l′ ⊕ [ ix 0 ] × Frame.Sourced F N l′)
 
 -- A record as the layers over a lanes' record and a source's.
 record Over {A B Sp P Q p p* P₁ Q₁ c P₂ Q₂ o} (F : Frame) (R : Rel {B} Sp P Q p p*) (Rc : Rel {B} Sp P₁ Q₁ p c) (Ro : Rel {A} Sp P₂ Q₂ p o) : Set where
@@ -76,7 +77,7 @@ over-same {F = F} {R} {Rc} {Ro} {R′} {Rc′} {Ro′} O O′ {N} {y} cc sc = sa
     lte l = let r , lc = Over.late⇒ O l in Over.late⇐ O′ (r , lt→ cc lc)
 
     through : ∀ {l} → PutAt F Rc Ro N y l → PutAt F Rc′ Ro′ N y l
-    through (inj₁ (l′ , pu , e))      = inj₁ (l′ , put→ cc pu , e)
+    through (inj₁ ((l′ , pu , e) , r)) = inj₁ ((l′ , put→ cc pu , e) , r)
     through (inj₂ (rt , l′ , pu , e)) = inj₂ (rt , l′ , put→ sc pu , e)
 
     pte : ∀ {l} → Rel.Put R N y l → Rel.Put R′ N y l
@@ -88,7 +89,7 @@ module Read {Γ A B} n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Time
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) {Sp} (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
   open FlatRel n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* env p p* ad ad* al lk using (Os; Ls; Lc; Rc) public
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; core; ρ*c; c₁)
+  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; core; ρ*c; c₁; ρ*s; sp*)
   open Layers n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CombTab)
 
   frame : Frame
@@ -98,7 +99,8 @@ module Read {Γ A B} n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Time
     ; emit   = λ N k z → z ⊕ˡ CombTab.tail op Os Ls Lc al lk N k
     ; Shown  = λ N l → Σ _ (TR (listC (3 + N) n (core op) (ρ*c N) c₁) l)
     ; Listed = λ N k → Σ (Ev B) λ e → TR (Pd op N) k e
-    ; Pinned = λ N k → Σ Pos λ r → TR (Tab n s ρ p N) k (pin r) }
+    ; Pinned = λ N k → Σ Pos λ r → TR (Tab n s ρ p N) k (pin r)
+    ; Sourced = λ N l → Σ _ (TR (Tab* n (wk ρι) s ρ*s sp* N) l) }
 
   RR = Out.rel (flat-rel n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* env p p* ad ad* al lk)
   Ro = Out.rel Os
