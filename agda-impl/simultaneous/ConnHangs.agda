@@ -2,13 +2,13 @@
 
 -- THE NEW HOT'S HANGS ARE ITS IMAGE'S (`src-hangs→`, `src-hangs←`).  The
 -- source's record pairs its boundaries (`RestAt.bcorr-env`), the
--- annotation keeps each with its tag (`ct-ann-of`, `ann-src`), and a
+-- annotation keeps each with its tag (`ann-of`, `ann-src`), and a
 -- pair lies in the two bursts together (`src-home`), where each hot is
 -- hung again, held by its own subscription: those two pair as well
 -- (`burst-hang`).
 module simultaneous.ConnHangs where
 
-open import Data.Bool using (T)
+open import Data.Bool using (T; false)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (_∷_; [_]; [])
 open import Data.List.Relation.Unary.All using (All)
@@ -168,9 +168,9 @@ module ConnHangs {Γ A} n (s : Obs Timeline Γ A)
     ; ords   = λ {b} {u} {u*} F _ → ord-meet {b} (ord-down {b} {u} {u*} {p} {p*} [ ix 1 ] [ ix 1 ] (fair-ord F))
     ; apart  = λ _ B _ → fair-rt B
     ; btw    = λ {k} (_ , x , un , nl) → (λ lt → ⊥-elim (≺-irrefl {A1} (≼-≺-≺ {A1} {k} {A1} (Rel.after RS x) lt)))
-                                     , (λ lt → ⊥-elim (far (Rel.after-φ RS x un nl) lt))
+                                     , (λ lt → ⊥-elim (far {Rel.φ RS N k} (Rel.after-φ RS x un nl) lt))
     ; before = λ {k} ((_ , x) , _) lt → ⊥-elim (≺-irrefl {A1} (≼-≺-≺ {A1} {k} {A1} (Rel.after RS x) lt))
-    ; after  = λ _ _ y lt → ⊥-elim (far (Rel.after* RS y) lt)
+    ; after  = λ {_} {_} {l} _ _ y lt → ⊥-elim (far {l} (Rel.after* RS y) lt)
     ; marked = mark-q (burstH bd ins)
     ; off*   = λ {l} y le → ≺-irrefl {B1*} (≺-≼-≺ {B1*} {A1*} {B1*} (≺-ext B1* []) (≼-trans {A1*} {l} {B1*} (Rel.after* RS y) (⊑-≼ le))) }
     where

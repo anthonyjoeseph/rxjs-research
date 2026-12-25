@@ -228,7 +228,7 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
              → (Σ Pos λ y → Σ Tag λ g₀ → Rel.Bd R N y g₀ × IR.Between N y b × IR.Placed N y b × Sees y b × IR.TagFromX N Sees g₀ g)
              → ∀ h t → ¬ (Rel.φ RO N k ⊕ˡ (h ∷ t)) ⊑ z
         seen x₀ (inj₁ refl) (_ , _ , _ , _ , _ , E , _)                   = sees x₀ E
-        seen x₀ (inj₂ refl) (_ , _ , _ , _ , _ , _ , Inter.both-held _ E) = sees x₀ E
+        seen x₀ (inj₂ refl) (_ , _ , _ , _ , _ , _ , Inter.both-held _ _ E) = sees x₀ E
 
         over : ∀ zs → z ≡ es ⊕ zs → (∀ h t → ¬ (es ⊕ˡ (h ∷ t)) ⊑ z) → ⊥
         over []       zq no = ≺-irrefl {es} (≺-trans {es} {es ⊕ [ sub c₁ ]} {es} (≺-ext es []) (subst₂ _≺_ eq (trans zq (⊕-identityʳ es)) lt))

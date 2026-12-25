@@ -7,20 +7,24 @@
 -- connect's.
 module simultaneous.ConnRecord where
 
-import Data.List as L
-open import Data.Product using (_,_)
+open import Data.List using ([_]; [])
+open import Data.Product using (_,_; proj₂)
 open import Data.Unit using (⊤; tt)
-open import Data.Sum using (inj₁; [_,_]; [_,_]′)
+open import Data.Sum using (inj₁; inj₂)
+open import Relation.Binary.PropositionalEquality using (refl)
 
-import quickcheck.Tabled as Tb
+open import denotation.EmissionSet using (_≺_; _≼_; module Connecting)
+open import denotation.Laws.Modulus using (≺→≼; ≺-≼-≺; ≺-trans; ≺-ext)
+open import denotation.Position using (ix; _⊕_)
 open import simultaneous.TableCorr using (Rel; module Rel; OkAt; across-of; steady-of)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.HorizonConn using (PairOwes; module PairOwes)
 open import simultaneous.HorizonCorr using (module Inter; module Sub; Own; OwnPut)
 open import simultaneous.TableEnv using (Heard)
-open import simultaneous.TableFlat using (module TabRows)
+open import simultaneous.TableFlat using (module TabRows; ≼-ˡ)
 open import simultaneous.TableHot using (module ConnEnv)
 open TabRows using (endAt; endAt-I; endAt-E)
+open import simultaneous.ConnPos using (src-past; if-t→)
 open import simultaneous.ConnCx using (ConnCx; module ConnCx)
 open import simultaneous.ConnTable using (module Conn)
 open import simultaneous.ConnPast using (module ConnPas)

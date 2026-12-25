@@ -61,6 +61,7 @@ open import simultaneous.ConnCx using (ConnCx; module ConnCx)
 open import simultaneous.ConnTable using (module Conn)
 open import simultaneous.ConnPos using (if-t→; if-t←; end-by)
 open import simultaneous.ConnFair using (module ConnFair)
+open import simultaneous.ConnHangs using (home-by; meet-swap)
 open import simultaneous.ConnPast using (module ConnPas)
 open import simultaneous.ConnStable using (module ConnStab)
 

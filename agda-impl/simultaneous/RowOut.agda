@@ -20,12 +20,13 @@ open import Tree using (Obs)
 open import denotation.Position using (ix; inside; _⊕_)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (out; pin; _≺_)
-open import denotation.Laws.Modulus using (≺-absurd)
+open import denotation.Laws.Modulus using (≺-absurd; ≺-irrefl; ≺-≼-≺)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-≼; ⊑-snoc; inside-⊑; plain-ix; Hots; W⁼; here; inW; leads; world-after; module InvAt)
 import quickcheck.Tabled as Tb
 open import simultaneous.Horizon using (module Cuts)
-open import simultaneous.HorizonConn using (Mark)
+open import simultaneous.HorizonConn using (Mark; mark)
 open import simultaneous.HorizonTree using (bdP)
+open import simultaneous.HotTag using (HotW; burstH; keepH)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.Placed using (module Placing)
 open import simultaneous.TableDen using (DenOf; Admits; admits-row; dbd; den; drow; tab-at; w-mono; w-mono⁼)
@@ -49,6 +50,14 @@ row-gap : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Tb.Listed Γ} (
 row-gap n o {ρ} uρ D {p} ad (_ , _ , bd , inj₁ refl) x    = Cuts.Bounded.gap (tree-bounded true n o ρ uρ D p ad) bd x
 row-gap n o {ρ} uρ D {p} ad (_ , _ , bd , inj₂ refl) x le = Cuts.Bounded.gap T₀ bd x (⊑-trans le (Cuts.Bounded.held-under T₀ bd))
   where T₀ = tree-bounded true n o ρ uρ D p ad
+
+-- Nor over a mark of its hot's, held in the burst by the subscription.
+hot-gap : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Tb.Listed Γ} (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) {r} → Admits D r
+        → ∀ {N z y e} → Mark (HotW r (bdP n o ρ uρ (dbd D) r) N) z → TR (Tab n o ρ r N) y e → ¬ y ⊑ z
+hot-gap n o uρ D ad (_ , _ , burstH bd _ , inj₁ refl) x    = row-gap n o uρ D ad (mark bd) x
+hot-gap n o uρ D {r} ad {N} {_} {y} (_ , _ , burstH _ _ , inj₂ refl) x le = ≺-irrefl {r} (≺-≼-≺ {r} {y} {r} (world-after (InvAt.world I x) (InvAt.real I x)) (⊑-≼ le))
+  where I = tab-at n o uρ D ad N
+hot-gap n o uρ D ad (_ , _ , keepH bd , at) x = row-gap n o uρ D ad (_ , _ , bd , at) x
 
 pin-out : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Tb.Listed Γ} (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) {p} → Admits D p
         → ∀ {N q a k r} → TR (Tab n o ρ p N) q (out a) → TR (Tab n o ρ p N) k (pin r) → q ≺ r → ∀ {y} → World ρ N (q ⊕ [ ix 1 ]) y → ¬ r ⊑ y

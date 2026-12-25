@@ -47,7 +47,7 @@ open import simultaneous.TableFair using (LinkedOn; Live; Fair; fair; mkClears; 
   fair-link; Cue; Reads; hots; lanes; over; seat-at; cued; held; seat-of; seat-dn; Good; good; there′; back; beyond; watch; wcut; Watches; EnvCut)
 open import simultaneous.TableEnv using (Rest; RestAt; Out; EnvR; maps; lw; lw*; World; cut-to; cut-from; hot-at)
 open import simultaneous.Hung using (hang-lead)
-open import simultaneous.RowOut using (row-gap)
+open import simultaneous.RowOut using (hot-gap)
 open import simultaneous.HorizonCorr using (Own; OwnPut; Btw; PB; PA)
 open import simultaneous.TableFlat using (module TabRows)
 open import simultaneous.TableHot using (annZs; endZs; reader*; SeenBelow; SrcHang; module ConnEnv)
@@ -383,7 +383,7 @@ module ConnFair {Γ A} n (s : Obs Timeline Γ A)
   src-cuts-own N {z} {z*} H =
     (λ o → proj₁ (SrcHang.btw H o) , proj₂ (SrcHang.btw H o) , row-off o)
     , (λ x pl y → (λ lt → SrcHang.before H ((_ , x) , pl) lt , SrcHang.off* H y) , SrcHang.after H x pl y)
-    , row-gap n s uρ (lw env) (admits-step (lw env) a) (SrcHang.marked H)
+    , hot-gap n s uρ (lw env) (admits-step (lw env) a) (SrcHang.marked H)
     where
       row-off : ∀ {k} → Own (srcT N) (Rel.Late (Out.rel Rs) N) k → ¬ Rel.φ (Out.rel Rs) N k ⊑ z*
       row-off (_ , x , un , nl) with Corr.row→ (Rel.corr (Out.rel Rs) N) x un
