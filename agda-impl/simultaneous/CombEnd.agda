@@ -43,6 +43,7 @@ open import simultaneous.TableFair using (BdFair; Fair; Good; good; there′; ba
 open import simultaneous.TableFlat using (module Flat; module TabRows; ≼-ˡ)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TableLayers using (module Layers)
+open import simultaneous.CombTab using (module Combs)
 open import simultaneous.TablePos using (asRow; asRoot; Linked; Lvl; Order; Ren; Tab; _⊕ˡ_; ⊕-ˡ; apart-ext; cut; linked-r*; lt-up; ord-down; ≺-ˡ)
 open import simultaneous.TableRows using (part-≺)
 open TabRows using (endAt; endAt-E; outAt)
@@ -64,7 +65,8 @@ module CombEnd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; Src; Lanes; LanesCoh; sp*; c₁; c₃; sh-tab; pd-sub; core-flat)
-  open Layers n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CombTab; core-src)
+  open Layers n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (core-src)
+  open Combs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CombTab)
   open LayerHots n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (CoreQ; cb-row-under)
 
   ----------------------------------------------------------------------

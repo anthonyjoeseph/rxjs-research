@@ -25,7 +25,7 @@ open import denotation.Position using (Pos; ix; sub; _∙_; _⊕_; _▸_; fired;
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (out; EmissionSet; Den; DenEnv; hot; enter; shown; heard; ended; late; LaneOf; Ended;
   Superseded; _≺_; module Joining; module Values; module Bounded; module Exhaust; module Op)
-open import denotation.Laws.Cut using (capprox; each-cut)
+open import denotation.Laws.Cut using (capprox; each-cut; listed-cut)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-≼-≺; ≺-ext)
 open import denotation.Laws.Reads using (row-is)
 open import denotation.Laws.Worlds using (W; W⁼; here; inW; step; timer; join; plain-ix; Real; Ok; InvAt; InvD; _⊑_; ⊑-snoc;
@@ -145,10 +145,11 @@ module Off (H : Pos → Set) (c₁ : Pos) (ok : Ok H c₁) (hot-off : ∀ {h} �
       o : EmissionSet Y
       o = enter og c₁
 
-      good₁ : ∀ {q e} → o q e → Good q
-      good₁ x = JoinOff.good (LaneOf (λ x → Op.of (g x))) o₀ (Ended o₀) (λ _ → ⊤) (λ _ _ → ⊥) (λ _ → ⊥) good₀
-                  (λ {_} {a} y l → lane-good {H′ = λ _ → ⊥} {d = Op.of (g a)} (λ ()) (of-inv (g a)) (kid-good (good₀ y)) (proj₁ l)) (proj₁ x)
+    good₁ : ∀ {q e} → o q e → Good q
+    good₁ x = JoinOff.good (LaneOf (λ x → Op.of (g x))) o₀ (Ended o₀) (λ _ → ⊤) (λ _ _ → ⊥) (λ _ → ⊥) good₀
+                (λ {_} {a} y l → lane-good {H′ = λ _ → ⊥} {d = Op.of (g a)} (λ ()) (of-inv (g a)) (kid-good (good₀ y)) (proj₁ l)) (proj₁ x)
 
+    private
       lg : ∀ {q a k e} → o q (out a) → LaneOf F q a k e → Good k
       lg {a = a} x l = lane-good {d = F a} i₁ (IF a) (kid-good (good₁ x)) (proj₁ l)
 
@@ -191,3 +192,13 @@ core-off-at : ∀ {Γ X Y Z} (H : Pos → Set) (c₁ : Pos) (ok : Ok H c₁) (ho
 core-off-at H c₁ ok hot-off K n {op = op} {g = g} {i} gv refl ρ t eq to tp It i₁ U rg ux {l} {e} x =
   Off.CoreOff.core-off H c₁ ok hot-off t gv (λ a → capprox K n (g a) ρ) to tp It i₁ (λ a → inv-capproxʳ K n (g a) ρ U (rg a) ux) op
     (subst (λ d → enter (Op.flatMap op (λ a → capprox K n (g a) ρ) (Op.flatMap (mergeᶠ nothing) (λ x → Op.of (gv x)) d)) c₁ l e) eq (row-is (each-cut K n op g (mergeᶠ nothing) gv i ρ) x))
+
+-- THE `each` ITSELF shows rows only past the subscription and off it.
+each-off-at : ∀ {Γ X Y} (H : Pos → Set) (c₁ : Pos) (ok : Ok H c₁) (hot-off : ∀ {h} → H h → ¬ c₁ ⊑ h) K n
+                {i : X ∈ Γ} (gv : X → List Y)
+            → (ρ : DenEnv Γ) (t : EmissionSet X) → lookup ρ i ≡ hot t
+            → (∀ {h e} → t h e → H h) → (∀ {h e} → t h e → c₁ ≺ h) → InvD H (hot t)
+            → ∀ {l e} → enter (capprox K n (flatMap (mergeᶠ nothing) (λ x → of (gv x)) (connected i)) ρ) c₁ l e → c₁ ≺ l × ¬ c₁ ⊑ l
+each-off-at H c₁ ok hot-off K n {i} gv ρ t eq to tp It {l} {e} x =
+  proj₂ (proj₂ (Off.CoreOff.good₁ H c₁ ok hot-off t gv (λ a → Op.of (a ∷ [])) {H′ = λ _ → ⊥} to tp It (λ ()) (λ a → of-inv (a ∷ []))
+    (subst (λ d → enter (Op.flatMap (mergeᶠ nothing) (λ x → Op.of (gv x)) d) c₁ l e) eq (row-is (listed-cut K n (mergeᶠ nothing) gv i ρ) x))))

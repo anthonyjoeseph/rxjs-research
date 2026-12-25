@@ -29,7 +29,8 @@ open import simultaneous.TableFair using (LinkedOn)
 open import simultaneous.TableEnv using (Coh; EnvR; Full; Out; lw; lw*; maps)
 open import simultaneous.TableFlat using (module Flat; module TabRows)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.TableLayers using (module Layers; module FlatRel; module FlatTwo)
+open import simultaneous.TableLayers using (module FlatRel; module FlatTwo)
+open import simultaneous.CombTab using (module Combs)
 open TabRows using (endAt)
 
 -- What the layers add to the lanes' flatMap's map: where its end lies and
@@ -90,7 +91,7 @@ module Read {Γ A B} n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Time
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) {Sp} (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
   open FlatRel n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* env p p* ad ad* al lk using (Os; Ls; Lc; Rc) public
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; core; ρ*c; c₁; ρ*s; sp*)
-  open Layers n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CombTab)
+  open Combs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CombTab)
 
   frame : Frame
   frame = record

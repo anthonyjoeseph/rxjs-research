@@ -80,6 +80,9 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   flat-core-pin : ∀ op {Sp} Os Ls Lc (al : Aligned (maps env) ρ Sp p p*) lk → SameBd (Rel.Bd (flat-core op Os Ls Lc al lk)) (jbd op)
   flat-core-pin op Os Ls Lc al lk = JoinGenJoin.Joined.bd-same (flat-joined op Os Ls Lc al lk)
 
+  flat-core-pin* : ∀ op {Sp} Os Ls Lc (al : Aligned (maps env) ρ Sp p p*) lk → SameBd (Rel.Bd* (flat-core op Os Ls Lc al lk)) (jbd* op)
+  flat-core-pin* op Os Ls Lc al lk = JoinGenJoin.Joined.bd-same* (flat-joined op Os Ls Lc al lk)
+
   -- What it calls heard, a hot in scope emits then.
   flat-core-hears : ∀ op {Sp} Os Ls Lc (al : Aligned (maps env) ρ Sp p p*) lk {N m} → Rel.Hd (flat-core op Os Ls Lc al lk) N m → Heard ρι ρ* N m
   flat-core-hears op Os Ls Lc al lk = JoinGenJoin.Joined.hears (flat-joined op Os Ls Lc al lk)

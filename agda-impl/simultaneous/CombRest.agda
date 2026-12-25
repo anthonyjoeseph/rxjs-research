@@ -64,7 +64,9 @@ open import simultaneous.TableFlat using (module Flat; ≼-ˡ; module TabRows; u
 open import simultaneous.TableRows using (proper⊆; part-≺)
 open import simultaneous.MergeEach using (rejoined-end; rejoin-end)
 open import denotation.Laws.BoundedInv using (end-uniq)
-open import simultaneous.TableLayers using (module Layers; module FlatRel; fbd-same)
+open import simultaneous.TableLayers using (module FlatRel; fbd-same)
+open import simultaneous.CombTab using (module Combs)
+open import simultaneous.CombHangs using (module CombHangs)
 open TabRows using (endAt; endAt-E; outAt)
 open import simultaneous.CombCorr using (readEnd)
 open import simultaneous.CombEnd using (module CombEnd; T→≡; head-of)
@@ -87,7 +89,7 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; P; Src; Lanes; LanesCoh; srcPins; pd-keep; src-show; sp*; ρ*s; uρ*s; shared; Ds; ad₄; shD; Dh; uρ*h; Dc; core; inner; body; ρ*c; ρ*h; c₁; c₂; c₃; sh-tab; cl-tab; uρ*c; pd-sub; core-flat; ρι⁴; ad₁)
-  open Layers n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CombTab; ιβ*)
+  open Combs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CombTab)
   open LayerHots n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (CoreQ; sh-tr; cl-tr; sh-end-uniq; sh-past; cb-row-under; sh-read; core-end; core-off; cl-end-to)
 
   ----------------------------------------------------------------------
@@ -103,6 +105,7 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     R′ = CB.rel′
 
     open CB using (cA; rB)
+    open CombHangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op using (ιβ*)
     open E using (End; hd; tl; byEnd; off-row)
 
     -- Before and apart from a position.
@@ -343,10 +346,9 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     tagTo N m IRX.plain-free = IW.plain-free
     tagTo N m (IRX.both-held btw x) = IW.both-held (mvq N m btw) (xTo x)
 
-    tagFrom : ∀ N ⦃ _ : OkAt Sp N ⦄ {b* g g* g′} → CB.Mid N b* g* → IRX.TagFromX N (X N) g g* → g′ ≡ g* ⊎ g′ ≡ free → IW.TagFromX N (X′ N) g g′
-    tagFrom N m _                     (inj₂ refl) = IW.elab-free
-    tagFrom N m IRX.elab-free         (inj₁ refl) = IW.elab-free
-    tagFrom N m (IRX.both-held btw x) (inj₁ refl) = IW.both-held (mvq N m btw) (xTo x)
+    tagFrom : ∀ N ⦃ _ : OkAt Sp N ⦄ {b* g g*} → CB.Mid N b* g* → IRX.TagFromX N (X N) g g* → IW.TagFromX N (X′ N) g g*
+    tagFrom N m IRX.elab-free         = IW.elab-free
+    tagFrom N m (IRX.both-held btw x) = IW.both-held (mvq N m btw) (xTo x)
 
     hangTo : ∀ N ⦃ _ : OkAt Sp N ⦄ {X₀ : Set} (i : X₀ ∈ _) {b* g g*} → CB.Mid N b* g* → HangTo (hang (maps env i N)) g g* → IW.TagToX N (X′ N) g g*
     hangTo N i m plain-free     = IW.plain-free
@@ -363,7 +365,7 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
         to′ : ∀ {b g} → CB.cb-bd N b g → Σ Pos λ b* → Σ Tag λ g* → CB.cb-bd* N b* g* × IW.Between N b b* × IW.PutAfter N b b* × X′ N b b* × IW.TagToX N (X′ N) g g*
         to′ (FlatW.ownB x) = let (b* , g* , y , btw , pa , xr , tg) = IRX.BCorrX.to C x in
-          b* , g* , CB.cb-keeps N (FlatW.ownB x) y btw , mv N (inj₁ y) btw , CB.cb-putw← N (inj₁ y) pa , xTo xr , tagTo N (inj₁ y) tg
+          b* , g* , CB.cb-keeps N (inj₁ y) , mv N (inj₁ y) btw , CB.cb-putw← N (inj₁ y) pa , xTo xr , tagTo N (inj₁ y) tg
         to′ {b} {g} (FlatW.watchB e ne) = env-elim (dbd (lw env)) go e
           where
             go : ∀ {X : Set} (i : X ∈ _) → _ → Σ Pos λ b* → Σ Tag λ g* → CB.cb-bd* N b* g* × IW.Between N b b* × IW.PutAfter N b b* × X′ N b b* × IW.TagToX N (X′ N) g g*
@@ -374,12 +376,12 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
               b* , g* , w , mv N m (CB.fair-btw (CB.fairC i fa)) , CB.cb-putw← N m (CB.fair-pa e (CB.fairC i fa)) , cb-watch-x N i fa , hangTo N i m tg
 
         from′ : ∀ {b* g′} → CB.cb-bd* N b* g′ → Σ Pos λ b → Σ Tag λ g → CB.cb-bd N b g × IW.Between N b b* × IW.PutBefore N b b* × X′ N b b* × IW.TagFromX N (X′ N) g g′
-        from′ {b*} {g′} y = case CB.cb-only N y of [ own , watched ]′
+        from′ {b*} {g′} y = mid (CB.cb-only N y)
           where
            Res = Σ Pos λ b → Σ Tag λ g → CB.cb-bd N b g × IW.Between N b b* × IW.PutBefore N b b* × X′ N b b* × IW.TagFromX N (X′ N) g g′
-           own : (Σ Tag λ g₀ → Rel.Bd* R N b* g₀ × (g′ ≡ g₀ ⊎ g′ ≡ free)) → Res
-           own o = let (g₀ , y₀ , eq) = o ; (b , g , x , btw , pb , xr , tf) = IRX.BCorrX.from C y₀ in
-            b , g , FlatW.ownB x , mv N (inj₁ y₀) btw , CB.cb-putw N (inj₁ y₀) pb , xTo xr , tagFrom N (inj₁ y₀) tf eq
+           own : Rel.Bd* R N b* g′ → Res
+           own y₀ = let (b , g , x , btw , pb , xr , tf) = IRX.BCorrX.from C y₀ in
+            b , g , FlatW.ownB x , mv N (inj₁ y₀) btw , CB.cb-putw N (inj₁ y₀) pb , xTo xr , tagFrom N (inj₁ y₀) tf
            watched : EnvB ιβ* N b* g′ → Res
            watched e = env-elim ιβ* go e
             where
@@ -387,6 +389,10 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
              go i y′ = let (b , g , x , fa , tg) = hangs← env i N (lv-of lk N) y′ in
               b , g , FlatW.watchB (env-in _ i x) (CB.cb-unended N (env-in _ i x) y e (CB.fairC i fa) (CB.hang-from i tg)) , mv N (inj₂ (y , e)) (CB.fair-btw (CB.fairC i fa))
               , CB.cb-putw N (inj₂ (y , e)) (CB.fair-pb (CB.fairC i fa)) , cb-watch-x N i fa , hangFrom N i (inj₂ (y , e)) tg
+
+           mid : CB.Mid N b* g′ → Res
+           mid (inj₁ y₀)      = own y₀
+           mid (inj₂ (_ , e)) = watched e
 
     comb-order : RestAt (maps env) ρ p p* R′
     comb-order = record

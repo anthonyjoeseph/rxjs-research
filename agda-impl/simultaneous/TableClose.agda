@@ -63,6 +63,7 @@ open import simultaneous.LayerGrow using (re-anchor)
 open import simultaneous.PlaceNear using (near)
 open import simultaneous.ShareRows using (module ShareRows)
 open import simultaneous.TableLayers using (module Layers; tbd; close-bd)
+open import simultaneous.CombTab using (module Combs)
 open import simultaneous.TablePos using (inst-ˡ)
 
 module Closer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
@@ -70,7 +71,8 @@ module Closer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  open Layers n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (core-rel; cl-σ; module CombTab)
+  open Layers n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (core-rel; cl-σ)
+  open Combs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CombTab)
 
   ----------------------------------------------------------------------
   -- THE CLOSER: the combined run is the closer's connect's body, its rows

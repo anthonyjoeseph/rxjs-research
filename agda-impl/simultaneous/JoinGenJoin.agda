@@ -57,6 +57,7 @@ module JoinGenJoin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       rest    : RestAt (maps env) ρ p p* rel
       src     : SrcSeen (maps env) ρ p* rel (Out.rel Os)
       bd-same : SameBd (Rel.Bd rel) (jbd op)
+      bd-same* : SameBd (Rel.Bd* rel) (jbd* op)
       hears   : ∀ {N m} → Rel.Hd rel N m → Heard ρι ρ* N m
 
   module GenJoin {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
@@ -127,4 +128,4 @@ module JoinGenJoin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       ; below-pin = GS.s-below-pin ; pin-past = GS.s-pin-past ; bcorr-end = GS.s-bcorr-end }
 
     joined : Joined op Os
-    joined = record { rel = rel ; rest = rest ; src = src ; bd-same = same-bd ; hears = λ h → h }
+    joined = record { rel = rel ; rest = rest ; src = src ; bd-same = same-bd ; bd-same* = same-bd ; hears = λ h → h }
