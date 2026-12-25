@@ -46,8 +46,8 @@ open import simultaneous.TableCorr using (Rel; OkAt; Corr; nl-ev)
 open import simultaneous.Horizon using (T-not; not-T)
 open import simultaneous.TableKit using (Rows; TR; M; m-ss)
 open import simultaneous.AnnRows using (module Ann)
-open import simultaneous.TablePos using (asRow; Tab; Tab*; Twin; Ahead; shownᵇ; _⊕ˡ_; ⊑-⊕ˡ; ⊑-cmp; apart-ext; ord-ext; ord-back;
-  inst-ˡ; twin-sym)
+open import simultaneous.TablePos using (asRow; Tab; Tab*; Twin; Ahead; _⊕ˡ_; ⊑-⊕ˡ; ⊑-cmp; apart-ext; ord-ext; ord-back; inst-ˡ;
+  twin-sym)
 open import simultaneous.TableRows using (part-≺; proper⊆)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.InsideInst using (inside-inst; sw-inst-in; left-inst)
@@ -319,7 +319,7 @@ module ConnCor {Γ A B} (cx : ConnCx Γ A B) where
       l₀ = l ⊕ˡ zs* N l
 
       ps : Pσ N j l₀
-      ps = inj₂ (inj₁ (x , lt , l , (pl , e* , y) , (λ z → subst (λ w → ¬ T (shownᵇ w)) (Rel.func RS x z) (λ ())) , refl))
+      ps = inj₂ (inj₁ (x , lt , l , (pl , e* , y) , (λ _ _ → lt) , refl))
 
       nin₀ : ¬ T (inside r* l₀)
       nin₀ = nin-ext {l} (zs* N l) (past-r* (Rel.after* RS y)) (nin-put x pl nins)
@@ -349,7 +349,7 @@ module ConnCor {Γ A B} (cx : ConnCx Γ A B) where
   src-put {N} {j} {e} x | inj₁ un with Corr.row→ (Rel.corr RS N) x un
   ... | inj₁ (_ , nl) = φσ N j , inj₁ (refl , (_ , x , un , nl))
   ... | inj₂ (refl , lt , ((l , e* , y , pl) , _)) =
-    l ⊕ˡ zs* N l , inj₂ (inj₁ (x , lt , l , (pl , e* , y) , (λ z → subst (λ w → ¬ T (shownᵇ w)) (Rel.func RS x z) (λ ())) , refl))
+    l ⊕ˡ zs* N l , inj₂ (inj₁ (x , lt , l , (pl , e* , y) , (λ _ _ → lt) , refl))
   src-put {e = out _} x | inj₂ pd = ⊥-elim (pd tt)
   src-put {e = skip}  x | inj₂ pd = ⊥-elim (pd tt)
   src-put {e = end}   x | inj₂ pd = ⊥-elim (pd tt)

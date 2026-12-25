@@ -41,7 +41,7 @@ open import simultaneous.TableKit using (TR)
 open import simultaneous.TableFlat using (end-agree)
 open import simultaneous.AnnRows using (module Ann)
 open import simultaneous.CutAlike using (lvl-btw; pl-btw)
-open import simultaneous.TablePos using (asRow; Tab; Tab*; π; Lvl; Placed; shownᵇ; cut; cut-put; other; Ahead; _⊕ˡ_; ⊑-⊕ˡ)
+open import simultaneous.TablePos using (asRow; Tab; Tab*; π; Lvl; Placed; cut; cut-put; other; Ahead; _⊕ˡ_; ⊑-⊕ˡ)
 open import simultaneous.SibFair using (sib-apart)
 open import simultaneous.TableDen using (admits-step; admits-at; tab-at)
 open import simultaneous.TableFair using (ord-meet)
@@ -169,7 +169,7 @@ module ConnStab {Γ A B} (cx : ConnCx Γ A B) where
   pσ-pull {N} {N′} {j} le x (inj₂ (inj₁ (x′ , lt , l , (pl , e* , y) , ns , refl))) cl with Rel.func RS x x′
   ... | refl =
     let cll = cl (⊑-⊕ˡ l (annZs (S* N′) p* l)) ; (x₀ , pl₀ , _ , ll) = rel-put-pull RS le x pl cll
-    in x₀ , inj₂ (inj₁ (x₀ , ll lt , l , (pl₀ , e* , σe-back {l = l} le cll y) , (λ z → subst (λ w → ¬ T (shownᵇ w)) (Rel.func RS x₀ z) (λ ()))
+    in x₀ , inj₂ (inj₁ (x₀ , ll lt , l , (pl₀ , e* , σe-back {l = l} le cll y) , (λ _ _ → ll lt)
                        , cong (l ⊕ˡ_) (sym (annZs-same {l = l} le cll))))
        , (λ _ → ll lt)
   pσ-pull {N} {N′} {j} le x (inj₂ (inj₂ (q , x′ , l , q* , pl , y , refl))) cl with Rel.func RS x x′

@@ -237,10 +237,10 @@ module ConnEnv {Γ A} n (s : Obs Timeline Γ A)
   -- The source's hot maps each row to its annotated row, the end to the
   -- annotation's end; each late placement to its annotated one, one on
   -- the elaborated end to the annotation's end too; its late rows are the
-  -- source's.  Only an unshown row is placed so.
+  -- source's.  Only a pin or a late row is placed so.
   srcMap : ∀ {Sp} → Src Sp → ℕ → HotMap
   srcMap {Sp} Rs N = hotMap (λ k → Rel.φ (Out.rel Rs) N k ⊕ˡ annZs (Tab n s ρ (p ⊕ [ ix 1 ]) N) p* k)
-                       (λ k l′ → Σ Pos λ l → π (relMap (Out.rel Rs) N) k l × (∀ {e} → TR (Tab n s ρ (p ⊕ [ ix 1 ]) N) k e → ¬ T (shownᵇ e))
+                       (λ k l′ → Σ Pos λ l → π (relMap (Out.rel Rs) N) k l × (∀ {e} → TR (Tab n s ρ (p ⊕ [ ix 1 ]) N) k e → Unpinned e → Rel.Late (Out.rel Rs) N k)
                                             × l′ ≡ l ⊕ˡ annZs (Tab* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) N) p* l)
                        (Rel.Late (Out.rel Rs) N) (OkAt Sp N) (SrcHang (maps env) ρ (Out.rel Rs) HB N)
 
@@ -340,7 +340,7 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
   Putᵣ : ℕ → Pos → Pos → Set
   Putᵣ N y l = (Σ _ λ e → TR (P N) y e)
              × Σ Pos λ l₀ → Rel.Put R₀ N (up y) l₀ × (Σ _ λ e′ → TR (S* N) l₀ e′) × l ≡ imgAt N l₀ × endAt (P N) y ≡ false
-             × (∀ {e} → TR (S N) (up y) e → ¬ T (shownᵇ e))
+             × (∀ {e} → TR (S N) (up y) e → Unpinned e → Rel.Late R₀ N (up y))
 
   -- A row is late where its source row is a pin or late.
   Lateᵣ : ℕ → Pos → Set
@@ -623,9 +623,9 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
                 before : ∀ e′ → TR (S N) h e′ → l ≼ φ₀
                 before skip    x = Corr.put-before (Rel.corr R₀ N) x pt x₀ un₀ nl₀ hl
                 before (pin _) x = Corr.pin-before (Rel.corr R₀ N) x pt x₀ un₀ nl₀ hl
-                before (out _) x = ⊥-elim (hid x tt)
-                before end     x = ⊥-elim (hid x tt)
-            put-low (inj₂ refl) = ⊥-elim (hid x₀ sh₀)
+                before (out _) x = ⊥-elim (nl-ev (Rel.corr R₀ N) x (λ ()) (hid x tt))
+                before end     x = ⊥-elim (nl-ev (Rel.corr R₀ N) x (λ ()) (hid x tt))
+            put-low (inj₂ refl) = ⊥-elim (nl₀ (hid x₀ un₀))
         ... | inj₂ gt with child (sub q) gt
         ...   | inj₁ over = ⊥-elim (rel-pre R₀ x₀ (src-row N m) (λ eq → ≺-irrefl {h₀} (subst (h₀ ≺_) (sym eq) gt)) over)
         ...   | inj₂ uh   = uh
@@ -860,7 +860,7 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
   -- source ended before the reader, past the subscription as its cut.
   rd-end-past : ∀ {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) → Aligned (Ψ′ Rs) ρ′ Sp q q* → (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*)
               → ∀ N ⦃ _ : OkAt Sp N ⦄ {k k′ e′ l₀ e₁} → TR (P N) k′ e′ → RjRow q (hotOf (σ N)) k end → RjRow q (hotOf (σ N)) k′ e′
-              → endAt (P N) k′ ≡ false → (∀ {e} → TR (S N) (up k′) e → ¬ T (shownᵇ e)) → Rel.Put R₀ N (up k′) l₀ → TR (S* N) l₀ e₁ → k ≺ k′ → headOr (q* ⊕ [ last ]) (endsOf (Q N)) ≺ imgAt N l₀
+              → endAt (P N) k′ ≡ false → (∀ {e} → TR (S N) (up k′) e → Unpinned e → Rel.Late R₀ N (up k′)) → Rel.Put R₀ N (up k′) l₀ → TR (S* N) l₀ e₁ → k ≺ k′ → headOr (q* ⊕ [ last ]) (endsOf (Q N)) ≺ imgAt N l₀
   rd-end-past ad ad* al lk N {k′ = k′} x′ _ (inj₂ (_ , _ , _ , _ , ee)) ef _ _ _ _ =
     ⊥-elim (false≢true (trans (sym ef) (endAt-I (P N) (subst (TR (P N) k′) ee x′))))
   rd-end-past ad ad* al lk N {l₀ = l₀} x′ (inj₁ (h₀ , e₀ , m₀ , qh , refl , ee)) (inj₁ (h′ , _ , m′ , _ , refl , _)) _ _ pu y₀ lt =
@@ -885,7 +885,7 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
         where eq = sym (⊕-ˡ w (ix 1 ∷ last ∷ []))
 
       pl : Placed q q* h′ (w ⊕ˡ endZs (endAt (S* N) l₀))
-      pl = cut-put (al (here refl) N) m′ (l₀ , (subst (λ z → Rel.Put R₀ N z l₀) (up-⊕ h′ (sub q)) pu , e₁ , y₀) , (λ {e} x → hid (subst (λ z → TR (S N) z e) (sym (up-⊕ h′ (sub q))) x)) , refl)
+      pl = cut-put (al (here refl) N) m′ (l₀ , (subst (λ z → Rel.Put R₀ N z l₀) (up-⊕ h′ (sub q)) pu , e₁ , y₀) , (λ {e} x un → subst (Rel.Late R₀ N) (up-⊕ h′ (sub q)) (hid (subst (λ z → TR (S N) z e) (sym (up-⊕ h′ (sub q))) x) un)) , refl)
 
   -- A put past every earlier shown row's image: the reader's end's as
   -- the elaborated reader's end lies before it, a value's as its source.
@@ -966,6 +966,6 @@ opaque
          (λ { nl (ne , inj₁ pn)  → nl (ne , inj₁ pn)
             ; nl (ne , inj₂ lt′) → nl→ (hs N (up y)) (λ lt → nl (ne , inj₂ lt)) lt′ })
          (λ { (ne , inj₁ pn) → ne , inj₁ pn ; (ne , inj₂ l) → ne , inj₂ (lt→ (hs N (up y)) l) })
-         (λ { (r , l₀ , pu , y* , e) → r , l₀ , put→ (hs N (up y)) pu , y* , e })
+         (λ { (r , l₀ , pu , y* , e , ef , hid) → r , l₀ , put→ (hs N (up y)) pu , y* , e , ef , (λ x un → lt→ (hs N (up y)) (hid x un)) })
     where
       module X = ReaderTab n s ρ uρ ρι ρ* uρ* E p p* a a* Rs n′ q q*

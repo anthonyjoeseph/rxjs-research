@@ -49,7 +49,7 @@ open import simultaneous.TableCorr using (Rel; OkAt; nl-ev)
 open import simultaneous.TableDen using (Maps; Aligned)
 open import simultaneous.TableEnv using (Rest; shown-un)
 open import simultaneous.TableFair using (Live; Fair; fair; fair-ord; fair-link; fair-read; fair-root; fair-to; fair-ext; fair-rt;
-  ord-meet; mkClears; mkLanes; clear; Sees; Cue; Seated; seated; clears; free; roots; hots;
+  ord-meet; mkClears; mkLanes; clear; Sees; Cue; Seated; seated; clears; free; roots; hots; lanes;
   cued; seat-dn; seat-at; seat-lanes; lane-back; lane-same; LinkedOn; seat-of; Parts; there′;
   back; BdFair; bdFair; watch; wcut)
 open import simultaneous.TableKit using (Rows; TR)
@@ -424,6 +424,8 @@ module Made (p p* : Pos) (cs : List Label) where
       (λ i {h} {x} {ys} lv q → ⊥-elim (hot-off i (proj₁ (proj₂ lv)) mk (lane-inst {h = h} {sub x} {ys} q)))
       (λ { refl q* → ro (trans (sym im) q*) })
       (λ i cu → proj₁ (hots s i cu) , λ q q* → let F = proj₂ (hots s i cu) q q* in fair-to sees (sees F) F)
+      (λ i cu j {h} {x} {ys} {x*} {ys*} lv q q* → let F = lanes s i cu j {h} {x} {ys} {x*} {ys*} lv q q* in fair-to sees (sees F) F)
+      (λ i {h} lv (ws , e) → ⊥-elim (hot-off i (proj₁ (proj₂ lv)) mk (trans (sym (inst-⊕ h ws)) (cong instant (sym e)))))
       (cued s)
       (λ i {h} {_} {x} {ys} ws rh q → ⊥-elim (hot-off i rh mk (trans (lane-inst {h = h} {sub x} {ys} q) (inst-ˡ (cascade T e l ∙ []) ws))))
       (λ i h → let F = watch s i h in fair-to sees (sees F) F) (wcut s))
