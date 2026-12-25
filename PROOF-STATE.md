@@ -26,18 +26,6 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-#### THE CONNECT'S OLD HOTS
-
-The connect's order facts are proven; left is what the new hot adds to
-an old hot's reader: the reader's rows cutting the new hot's as its
-images do, and its hangs' pairs cutting it alike. Suspected short of a
-fact: an old row is read under both the source and the reader, and no
-record orders the source's elaborated subscription against the reader's.
-Settled by a record field placing images as reads of an old row's image,
-or two such reads the two sides order differently.
-
-Members: `conn-old-cut`, `conn-old-bcorr`.
-
 #### THE NEW HOT'S HANGS
 
 A connect's new hot hangs where its source does, each hang paired with
@@ -49,6 +37,15 @@ Settled by the pairs read through the annotation, or a source hang whose
 partner cuts a put one way only.
 
 Members: `conn-src-hangs→`, `conn-src-hangs←`.
+
+#### THE CONNECT'S OLD HOTS
+
+An old hot's reader's rows cut the new hot alike; left is its hangs'
+pairs. A row is cut by its order against the source rows' plain children,
+which a hang sees only as a creator. Untried. Settled by that route for a
+hang, or a hang under a source row whose partner is not under its image.
+
+Members: `conn-old-bcorr`.
 
 #### ANOTHER PART'S ROWS, PER FORMER
 
