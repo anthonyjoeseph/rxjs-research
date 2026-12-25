@@ -110,6 +110,9 @@ module _ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N : ℕ} where
   fair-link : ∀ {p p* b u u*} → Fair Ψ ρ N p p* b u u* → Linked u u*
   fair-link (fair _ td _ _ _ _) = td
 
+  fair-lanes : ∀ {p p* b u u*} → Fair Ψ ρ N p p* b u u* → Lanes Ψ ρ N u u*
+  fair-lanes (fair _ _ _ la _ _) = la
+
   fair-read : ∀ {p p* b u u*} → Fair Ψ ρ N p p* b u u* → ∀ {X} (i : X ∈ Γ) {h x ys x* ys*} → Live Ψ ρ N i h → u ≡ h ⊕ˡ (sub x ∷ ys)
             → u* ≡ ψ (Ψ i N) h ⊕ˡ (sub x* ∷ ys*) → Fair Ψ ρ N p p* asRow x x*
   fair-read (fair _ _ _ _ rf _) = rf

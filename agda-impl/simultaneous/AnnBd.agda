@@ -8,7 +8,6 @@
 module simultaneous.AnnBd where
 
 open import Data.Bool using (Bool; true; false; T)
-open import Data.Empty using (⊥-elim)
 open import Data.List using ([]; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ; _+_; s≤s; z≤n)
@@ -19,7 +18,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
 open import Tree using (Obs; mergeᶠ; flatMap; of)
 open import Data.Maybe using (just)
-open import denotation.Position using (Pos; root; _≟ᵖ_; inside; ix; _⊕_)
+open import denotation.Position using (root; _≟ᵖ_; inside; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (out; _≼_; module Values; module Bounded)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼)
@@ -29,7 +28,7 @@ open import simultaneous.Horizon using (Tag; free; held; module ConnBd)
 open import simultaneous.HorizonJoin using (module JoinBd)
 open import simultaneous.HorizonTree using (Cut; BdEnv; bd)
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.ListTR using (of2; Of2; o₀; o₁)
+open import simultaneous.ListTR using (of2; o₀; o₁)
 open import simultaneous.SObs using (lone; module Elaborate)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; annotate)

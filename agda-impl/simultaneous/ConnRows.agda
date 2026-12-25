@@ -37,7 +37,8 @@ open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TablePos using (asRow; asPut; asRoot; Linked; linked-l; linked-r; linked-r*; Order; Ahead; _⊕ˡ_; ⊕ˡ-++; ⊑-⊕ˡ;
   inst-ˡ; apart-ext; ord-down; ahead-up; twin-sym; other)
 open import simultaneous.TableDen using (admits-step; dlist; tab-at; transfer⁼; w-mono)
-open import simultaneous.TableFair using (Good; good; Parts; Seated; roots; fair-ord; fair-to; fair-dn; fair-wk; seat-wk; BdFair; Watches; watch)
+open import simultaneous.TableFair using (Good; good; Parts; Seated; roots; fair-ord; fair-to; fair-dn; fair-wk; seat-wk; Watches;
+  watch)
 open import simultaneous.TableEnv using (RestAt; EnvTo; EnvFrom; HotAt; World; at-hot; maps; lw; lw*)
 open import simultaneous.TableHot using (reader*; SrcHang; module ConnEnv)
 open import simultaneous.PosDown using (tw-ah; bh-btw; ext⇔; past-dn)

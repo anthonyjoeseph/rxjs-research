@@ -26,18 +26,6 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-#### THE NEW HOT'S HANGS
-
-A connect's new hot hangs where its source does, each hang paired with
-one cutting the source's own rows and puts both ways (`SrcHang`). The
-source's `bcorr-env` gives the pairs, each direction its own cutting.
-Suspected short of the other direction, and of a held tag: the
-annotation's names the reader's pin where the source's names its own.
-Settled by the pairs read through the annotation, or a source hang whose
-partner cuts a put one way only.
-
-Members: `conn-src-hangs→`, `conn-src-hangs←`.
-
 #### THE CONNECT'S OLD HOTS
 
 An old hot's reader's rows cut the new hot alike; left is its hangs'
@@ -110,7 +98,7 @@ its table read as `Rejoin` at the subscription. Untried: that reading
 and the readers' pair. Settled by bodies,
 or a reader row the rejoined hot lacks.
 
-Members: `rd-rejoin→`, `rd-rejoin←`, `rd-apart`, `rd-bcorr-env`.
+Members: `rd-bcorr-env`.
 
 #### THE ONE-CHILD HANGS
 

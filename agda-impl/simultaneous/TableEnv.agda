@@ -63,6 +63,7 @@ open import simultaneous.TableDen using (Admits; Aligned; AlignedAt; DenOf; HotD
 open import simultaneous.PosDown using (lane-dn)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.HorizonConn using (Mark)
+open import simultaneous.HotOff using (OffHot)
 open import simultaneous.TableFair using (BdFair; EnvCut; Fair; Good; LinkedOn; Live; Parts; Seated; in-lane; seat-at)
 
 -- A record's map at a cut, as a hot's.
@@ -314,6 +315,11 @@ record Out {Γ Δ A} (n : ℕ) (o : Obs Timeline Γ A) (ρ : ℕ → All Tb.List
 HotR : ∀ {Γ Δ X} → X ∈ Γ → (ρ : ℕ → All Tb.Listed Γ) → Ren Γ Δ → (ρ* : ℕ → All Tb.Listed Δ) → Maps Γ → DenOf ρ → DenOf ρ* → Set₁
 HotR i ρ ρι ρ* Ψ D D* = ∀ uρ uρ* n p p* → Admits D p → Admits D* p* → ∀ {Sp} → Aligned Ψ ρ Sp p p* → LinkedOn Ψ ρ Sp p p* → Out n (connected i) ρ uρ ρι ρ* uρ* Ψ Sp D D* p p*
 
+-- Each of its readers reads its rows.
+HotOffR : ∀ {Γ Δ X} (i : X ∈ Γ) {ρ : ℕ → All Tb.Listed Γ} {ρι : Ren Γ Δ} {ρ* : ℕ → All Tb.Listed Δ} (Ψ : Maps Γ) (D : DenOf ρ) (D* : DenOf ρ*) → HotR i ρ ρι ρ* Ψ D D* → Set₁
+HotOffR i {ρ} Ψ D D* h = ∀ uρ uρ* n p p* (a : Admits D p) (a* : Admits D* p*) {Sp} (al : Aligned Ψ ρ Sp p p*) (lk : LinkedOn Ψ ρ Sp p p*) N ⦃ _ : OkAt Sp N ⦄
+                       → OffHot Ψ ρ i (Out.rel (h uρ uρ* n p p* a a* al lk)) N
+
 -- A plain held hang has a held partner, the two waiting alike.
 data HangTo (X : Pos → Pos → Set₁) : Tag → Tag → Set₁ where
   plain-free : ∀ {g*} → HangTo X free g*
@@ -334,6 +340,7 @@ record EnvR {Γ Δ} (ρ : ℕ → All Tb.Listed Γ) (ρι : Ren Γ Δ) (ρ* : �
     -- A hot's map is its readers' subscriptions', never their admissions'.
     hot-coh : ∀ {X} (i : X ∈ Γ) uρ uρ* n p p* (a a′ : Admits lw p) (a* a*′ : Admits lw* p*) {Sp Sp′} (al : Aligned maps ρ Sp p p*) (al′ : Aligned maps ρ Sp′ p p*) (lk : LinkedOn maps ρ Sp p p*) (lk′ : LinkedOn maps ρ Sp′ p p*) N y
             → Same (Out.rel (hot i uρ uρ* n p p* a a* al lk)) (Out.rel (hot i uρ uρ* n p p* a′ a*′ al′ lk′)) N y
+    hot-off : ∀ {X} (i : X ∈ Γ) → HotOffR i maps lw lw* (hot i)
     -- No elaborated hot a program reads ends a lane.
     unended : ∀ N → EnvU ρι (den lw* N)
     -- A hot's hang is its source's boundary, or a connect one waits on.
@@ -393,6 +400,13 @@ out-at : ∀ {Γ Δ A n} {o : Obs Timeline Γ A} {ρ : ℕ → All Tb.Listed Γ}
        → Out n o ρ uρ ρι ρ* uρ* Ψ Sp D D* p p*
 out-at refl refl R r b b* h = out R r b b* h
 
+-- And reads a hot as its relation does.
+off-at : ∀ {Γ Δ A X n} {o : Obs Timeline Γ A} {ρ : ℕ → All Tb.Listed Γ} {uρ : ∀ N → UncutEnv (ρ N)} {ρι : Ren Γ Δ} {ρ* : ℕ → All Tb.Listed Δ}
+           {uρ* : ∀ N → UncutEnv (ρ* N)} {Ψ : Maps Γ} {Sp} {D : DenOf ρ} {D* : DenOf ρ*} {p p* P Q} {i : X ∈ Γ}
+           (e : Tab n o ρ p ≡ P) (e* : Tab* n ρι o ρ* p* ≡ Q) {R : Rel Sp P Q p p*} {r : Rest Ψ ρ R} {b b*} {h : ∀ {N m} → Rel.Hd R N m → Heard ρι ρ* N m} {N}
+       → OffHot Ψ ρ i R N → OffHot Ψ ρ i (Out.rel (out-at {uρ = uρ} {uρ* = uρ*} {D = D} {D*} e e* R r b b* h)) N
+off-at refl refl o = o
+
 -- Two records from one pair of equations map alike where their relations
 -- do.
 same-at : ∀ {Γ Δ A n} {o : Obs Timeline Γ A} {ρ : ℕ → All Tb.Listed Γ} {uρ uρ′ : ∀ N → UncutEnv (ρ N)} {ρι : Ren Γ Δ} {ρ* : ℕ → All Tb.Listed Δ}
@@ -438,6 +452,13 @@ opaque
       (subst (SameBd _) (sym (bd-read {X = X} n (ρι (∈-map⁺ AIE i)) t ρ* uρ* (hbd h) (dbd D*) p*)) (Out.bd-pin* O))
       (Out.hears O)
 
+  rd-wk-off : ∀ {Γ Δ X Y n} {i : X ∈ Γ} {ρ : ℕ → All Tb.Listed Γ} {uρ : ∀ N → UncutEnv (ρ N)} {ρι : Ren Γ Δ} {ρ* : ℕ → All Tb.Listed Δ} {t : ℕ → Tb.Listed Y}
+                {uρ* : ∀ N → UncutEnv (t N ∷ ρ* N)} {Ψ : Maps Γ} {Sp} {D : DenOf ρ} {D* : DenOf ρ*} (h : HotD D* t) {p p*}
+                (O : Out n (connected i) ρ uρ ρι ρ* (λ N → proj₂ (uρ* N)) Ψ Sp D D* p p*) {N}
+            → OffHot Ψ ρ i (Out.rel O) N → OffHot Ψ ρ i (Out.rel (rd-wk {uρ* = uρ*} h O)) N
+  rd-wk-off {X = X} {n = n} {i = i} {ρι = ρι} {ρ*} {t} h {p* = p*} O o =
+    off-at {o = connected i} {ρι = wk ρι} {ρ* = λ N → t N ∷ ρ* N} refl (read-wk (3 +_) n (ρι (∈-map⁺ AIE i)) t ρ* (λ x → proj₁ (proj₂ x)) (λ x → proj₂ (proj₂ x)) (joinStep {X}) (true , ([] , [])) p*) o
+
   rd-wk-same : ∀ {Γ Δ X Y n} {i : X ∈ Γ} {ρ : ℕ → All Tb.Listed Γ} {uρ : ∀ N → UncutEnv (ρ N)} {ρι : Ren Γ Δ} {ρ* : ℕ → All Tb.Listed Δ} {t : ℕ → Tb.Listed Y}
                  {uρ* : ∀ N → UncutEnv (t N ∷ ρ* N)} {Ψ Ψ′ : Maps Γ} {Sp Sp′} {D D′ : DenOf ρ} {D* D*′ : DenOf ρ*} (h : HotD D* t) (h′ : HotD D*′ t) {p p*}
                (O : Out n (connected i) ρ uρ ρι ρ* (λ N → proj₂ (uρ* N)) Ψ Sp D D* p p*) (O′ : Out n (connected i) ρ uρ ρι ρ* (λ N → proj₂ (uρ* N)) Ψ′ Sp′ D′ D*′ p p*) {N y}
@@ -452,6 +473,7 @@ env-wk env h = envR (maps env) (lw env) (den-cons h) (λ i uρ uρ* n p p* a a* 
   rd-wk h (hot env i uρ (λ N → proj₂ (uρ* N)) n p p* a (admits-wk h a*) al lk))
   (λ i uρ uρ* n p p* a a′ a* a*′ {Sp} {Sp′} al al′ lk lk′ N y → rd-wk-same h h _ _ (
      hot-coh env i uρ (λ N → proj₂ (uρ* N)) n p p* a a′ (admits-wk h a*) (admits-wk h a*′) {Sp} {Sp′} al al′ lk lk′ N y))
+  (λ i uρ uρ* n p p* a a* al lk N → rd-wk-off h _ (hot-off env i uρ (λ N → proj₂ (uρ* N)) n p p* a (admits-wk h a*) al lk N))
   (λ N i → unended env N i)
   (hang-mark env) (hangs→ env) (hangs← env)
 
