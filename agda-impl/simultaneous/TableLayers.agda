@@ -56,6 +56,7 @@ open import simultaneous.Attribution using (Live)
 open import simultaneous.CombCorr using (module CombCorr)
 open import simultaneous.CombImage using (module Path; PutC)
 open import simultaneous.TableJoin using (module Joiners)
+open import simultaneous.SrcSeen using (SrcSeen)
 open import simultaneous.TableCoh using (module Two)
 
 -- A tree's hangs under a scope whose environment is a `DenOf`.  A table
@@ -81,7 +82,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  open Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (flat-core; flat-order; flat-core-pin; flat-core-hears)
+  open Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (flat-core; flat-order; flat-src; flat-core-pin; flat-core-hears)
 
   -- The hots in scope's elaborated hangs, through the renaming.
   ιβ* : BdEnv Γ
@@ -100,6 +101,10 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     core-order : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) → RestAt (maps env) ρ p p* (core-rel op Os Ls Lc al lk)
     core-order op = flat-order op
+
+    core-src : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
+             → SrcSeen (maps env) ρ p* (core-rel op Os Ls Lc al lk) (Out.rel Os)
+    core-src op = flat-src op
 
     core-pin : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) → SameBd (Rel.Bd (core-rel op Os Ls Lc al lk)) (jbd op)
     core-pin op = flat-core-pin op
@@ -127,7 +132,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     P′ = Pd op
     Q′ = λ N → listC (3 + N) n (inner op) (ρ*c N) c₂
 
-    open CombCorr n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op public using (cA; rB; module Last)
+    open CombCorr n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op public using (cA; rB; core-hot; module Last)
 
     -- The last of the branches' ends, as the merge over them ends.
     aEnd : ℕ → Pos

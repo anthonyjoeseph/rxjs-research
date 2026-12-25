@@ -28,7 +28,7 @@ open import simultaneous.TableKit using (TR; Got)
 open import simultaneous.TablePos using (Ren; got-ok; pin-ok; after-ok; pin-after-ok)
 open import simultaneous.TableDen using (Aligned; Admits)
 open import simultaneous.TableFair using (LinkedOn)
-open import simultaneous.TableEnv using (EnvR; Heard; maps; lw; lw*; SameBd; same-bd; RestAt; PutPast)
+open import simultaneous.TableEnv using (EnvR; Heard; maps; lw; lw*; SameBd; same-bd; RestAt; PutPast; module Out)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.MergeCorr using (module MergeCorr)
 open import simultaneous.MergeParts using (module MergeParts)
@@ -39,6 +39,8 @@ open import simultaneous.JoinGenCut using (module JoinGenCut)
 open import simultaneous.JoinGenRest using (module JoinGenRest)
 open import simultaneous.JoinGenFair using (module JoinGenFair)
 open import simultaneous.JoinGenPast using (module JoinGenPast)
+open import simultaneous.JoinGenSrc using (module JoinGenSrc)
+open import simultaneous.SrcSeen using (SrcSeen)
 
 module JoinGenJoin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
@@ -48,10 +50,12 @@ module JoinGenJoin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
 
   -- A joiner's core carried with its order facts, built where the two
   -- name one Rel: a consumer then compares only the joiner's operator.
-  record Joined (op : FlatOp) (Sp : ℕ → Set) : Set₁ where
+  -- And with it what it tells of its source's rows past its own (`src`).
+  record Joined (op : FlatOp) {Sp} (Os : Src Sp) : Set₁ where
     field
       rel     : Rel Sp (Pd op) (λ N → listC (3 + N) n (core op) (ρ*c N) c₁) p c₁
       rest    : RestAt (maps env) ρ p p* rel
+      src     : SrcSeen (maps env) ρ p* rel (Out.rel Os)
       bd-same : SameBd (Rel.Bd rel) (jbd op)
       hears   : ∀ {N m} → Rel.Hd rel N m → Heard ρι ρ* N m
 
@@ -66,6 +70,7 @@ module JoinGenJoin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
     module GP = JoinGen.GenBase.Pairs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO Hd
     module GR = JoinGenRest.GenRest.Ordered n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO Hd H Rs
     module GF = JoinGenFair.GenFair.By n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO Hd H Rs
+    module GS = JoinGenSrc.GenSrc.By n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO Hd H Rs
 
     j-corr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr p c₁ (φ′ N) (Put′ N) (Late′ N) (Heard ρι ρ* N) (TR (Pd op N)) (TR (Q′ N))
     j-corr = MergeOrd.SeatOrdBy.Fields.j-corr n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO
@@ -116,5 +121,10 @@ module JoinGenJoin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       ; put-to = GF.j-put-to ; put-from = GF.j-put-from ; pin-fair = GR.j-pin-fair ; pin-own = GF.j-pin-own
       ; fair-below = GF.j-fair-below ; fair-apart = GF.j-fair-apart ; own-seat = GF.j-own-seat ; put-roots = GF.j-put-roots }
 
-    joined : Joined op Sp
-    joined = record { rel = rel ; rest = rest ; bd-same = same-bd ; hears = λ h → h }
+    src : SrcSeen (maps env) ρ p* rel (Out.rel Os)
+    src = record
+      { src-end = GS.s-src-end ; end-noput = GS.s-end-noput ; end-below = GS.s-end-below ; below-end = GS.s-below-end
+      ; below-pin = GS.s-below-pin ; pin-past = GS.s-pin-past ; bcorr-end = GS.s-bcorr-end }
+
+    joined : Joined op Os
+    joined = record { rel = rel ; rest = rest ; src = src ; bd-same = same-bd ; hears = λ h → h }

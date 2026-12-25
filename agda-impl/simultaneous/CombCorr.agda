@@ -39,7 +39,7 @@ import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf; rows; ends)
 open import quickcheck.Tabled.Exact.Base using (ends⁻; ends⁺)
 open import simultaneous.AnnRows using (cd-tr)
-open import simultaneous.CombImage using (module Path; module Carry; PutC)
+open import simultaneous.CombImage using (module Path; module Carry; PutC; echoEv)
 open import simultaneous.CombShows using (module Showing)
 open import simultaneous.FedRows using (hb; mapEv; mp-to; mp-fr)
 open import simultaneous.HorizonTree using (Cut; bodyρ; bodyU; srcL)
@@ -304,6 +304,14 @@ module CombCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       Dᵇ = den-cons (listHot false n (core op) {ρ*c} uρ*c Dc c₂ ad₂)
 
       module Fs = S.Facts (core-off op N) (watch-nopin n (wk (wk (wk (wk ρι)))) {bodyρ n (core op) {ρ*c} uρ*c c₂} uρᵇ Dᵇ N S.watchAt (λ z → just (inj₂ z))) aEnd a-bend
+
+    -- A row of the lanes' flatMap is marked one label down, a pin a pin
+    -- still; so a pin there stands for the same pin.
+    pin-at : ∀ {l e r} → TR (CoreQ op N) l e → Cut n (inner op) ρ*c c₂ N (l ⊕ [ ix 0 ]) (pin r) → TR (CoreQ op N) l (pin r)
+    pin-at {e = e} y z = go e y (tab-func n (inner op) uρ*c Dc ad₂ z (Fs.q-echo y))
+      where
+        go : ∀ {l r} e → TR (CoreQ op N) l e → pin r ≡ echoEv e → TR (CoreQ op N) l (pin r)
+        go (pin _) y refl = y
 
     -- That end lies in the lanes' flatMap's end's instant: read off the
     -- outer's end or the closer's, both under the outer's end, the

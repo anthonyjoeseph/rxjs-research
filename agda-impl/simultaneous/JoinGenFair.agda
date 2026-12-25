@@ -242,19 +242,23 @@ module JoinGenFair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
           ks : ∀ {k l′} → SrcPut N k l′ → ¬ k ≡ b ⊕ [ ix 0 ] → ¬ k ≡ b
           ks (_ , x₁ , _) _ refl = skip-out (RO.func x₁ xb)
 
-      -- Under any other source row, no lane's subscription under it.
-      fb-src : ∀ N ⦃ _ : OkAt Sp N ⦄ {c e} → oM N c e → (∀ {a} → ¬ e ≡ out a) → Unpinned e → ¬ RO.Late N c
-             → ∀ l ls l* ls* → JParts N (c ⊕ˡ (l ∷ ls)) (φ′ N c ⊕ˡ (l* ∷ ls*)) (λ k → ¬ k ≡ c)
-      fb-src N {c} x₀ nv un nl₀ l ls =
-        walk-r (λ w* → JParts N (c ⊕ˡ (l ∷ ls)) w* (λ k → ¬ k ≡ c)) (srcZs N (RO.φ N c)) (src-img N x₀ nv un) go
+      -- Under any other source row, no lane's subscription under it; its
+      -- image the source's, down any walk.
+      fb-src-at : ∀ N ⦃ _ : OkAt Sp N ⦄ {c e} → oM N c e → (∀ {a} → ¬ e ≡ out a) → Unpinned e → ¬ RO.Late N c
+                → ∀ l ls h t → JParts N (c ⊕ˡ (l ∷ ls)) (RO.φ N c ⊕ˡ (h ∷ t)) (λ k → ¬ k ≡ c)
+      fb-src-at N {c} x₀ nv un nl₀ l ls h t =
+        lanes-asm N (proj₁ SP , (λ zs zs* x pu kk → proj₂ SP zs zs* x pu kk)) kb (λ _ ne → ne)
+          (λ xo → RL′.fair-apart (RC N xo) N ⦃ rc-ok N xo ⦄ (src-good N xo x₀ nv un nl₀ l ls h t))
         where
+          SP = SR.fair-below N x₀ un nl₀ l ls h t
           kb : ∀ {k} (B : Base N k) → ¬ k ≡ c → ¬ bse B ≡ c
           kb (base b₀ e₀ x₁ u₁ nl₁ ys ys* at img (inj₁ (refl , _))) ne = λ e → ne (trans at e)
           kb (base b₀ e₀ x₁ u₁ nl₁ ys ys* at img (inj₂ (_ , _ , _ , refl))) _ refl = nv (RO.func x₀ x₁)
-          go : ∀ h t → JParts N (c ⊕ˡ (l ∷ ls)) (RO.φ N c ⊕ˡ (h ∷ t)) (λ k → ¬ k ≡ c)
-          go h t = lanes-asm N (proj₁ SP , (λ zs zs* x pu kk → proj₂ SP zs zs* x pu kk)) kb (λ _ ne → ne)
-            (λ xo → RL′.fair-apart (RC N xo) N ⦃ rc-ok N xo ⦄ (src-good N xo x₀ nv un nl₀ l ls h t))
-            where SP = SR.fair-below N x₀ un nl₀ l ls h t
+
+      fb-src : ∀ N ⦃ _ : OkAt Sp N ⦄ {c e} → oM N c e → (∀ {a} → ¬ e ≡ out a) → Unpinned e → ¬ RO.Late N c
+             → ∀ l ls l* ls* → JParts N (c ⊕ˡ (l ∷ ls)) (φ′ N c ⊕ˡ (l* ∷ ls*)) (λ k → ¬ k ≡ c)
+      fb-src N {c} x₀ nv un nl₀ l ls =
+        walk-r (λ w* → JParts N (c ⊕ˡ (l ∷ ls)) w* (λ k → ¬ k ≡ c)) (srcZs N (RO.φ N c)) (src-img N x₀ nv un) (fb-src-at N x₀ nv un nl₀ l ls)
 
       -- Under a lane: its own rows but one by its record; what is fair to
       -- it, as it orders the row; another seated under its end, another
@@ -293,7 +297,7 @@ module JoinGenFair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
         spth : ∀ {k l} → SrcPut N k l → ∀ zs zs* → Fair Ψ ρ N w w* asPut (k ⊕ˡ zs) (l ⊕ˡ zs*)
         spth {k} (l′ , x₁ , pu , eq , _) zs zs* =
           subst (λ z → Fair Ψ ρ N w w* asPut (k ⊕ˡ zs) (z ⊕ˡ zs*)) (sym (trans eq (srcAt-ˡ N l′)))
-            (subst (Fair Ψ ρ N w w* asPut (k ⊕ˡ zs)) (⊕ˡ-++ l′ (srcZs N l′) zs*) (FC (SrcClear.puts (SO.src-clear N xo) zs (srcZs N l′ ++ zs*) x₁ pu)))
+            (subst (Fair Ψ ρ N w w* asPut (k ⊕ˡ zs)) (⊕ˡ-++ l′ (srcZs N l′) zs*) (FC (SrcClear.puts (SO.src-clear N xo) zs (srcZs N l′ ++ zs*) x₁ (λ ()) pu)))
 
         lrh : ∀ {q′ a′ k e₀} (xo′ : oM N q′ (out a′)) → RT N xo′ k e₀ → RS N xo′ ≺ k → Unpinned e₀ → ¬ Late′ N k
             → (e₀ ≡ end → ¬ Hand N k) → Keep k → ∀ zs zs* → Fair Ψ ρ N w w* asRow (k ⊕ˡ zs) (φ′ N k ⊕ˡ zs*)

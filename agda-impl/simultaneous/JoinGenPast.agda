@@ -129,7 +129,7 @@ module JoinGenPast {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
         where
           ab : (φL (RC N xo) k ≺ (l′ ⊕ˡ srcZs N l′)) × ¬ φL (RC N xo) k ⊑ (l′ ⊕ˡ srcZs N l′)
           ab = ahead-back (RL′.twin (RC N xo) N ⦃ rc-ok N xo ⦄
-                 (SrcClear.puts (SO.src-clear N xo) [] (srcZs N l′) xs pu)
+                 (SrcClear.puts (SO.src-clear N xo) [] (srcZs N l′) xs (λ ()) pu)
                  (rt-tab N xo y) un nlL) lt
 
       -- A lane's put past its own row before it, as the lane puts it.

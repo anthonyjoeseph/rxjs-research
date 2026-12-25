@@ -1,0 +1,61 @@
+{-# OPTIONS --guardedness #-}
+
+-- WHAT A JOINER'S CORE TELLS OF ITS SOURCE'S OWN ROWS (`SrcSeen`), past
+-- what its record says of the core's.  Two rows of the source's outlive
+-- the core: its end, where the core ends on it, and its pins.  An
+-- elaborated flatMap shows either one past the core, under the source's
+-- image or put and not the core's, so what subscribes there, and what
+-- sees it, is asked of the source's record here rather than the core's.
+module simultaneous.SrcSeen where
+
+open import Data.List using (List; []; _∷_; [_])
+open import Data.List.Relation.Unary.All using (All)
+open import Data.Maybe using (Maybe)
+open import Data.Nat using (ℕ)
+open import Data.Product using (_×_)
+open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Relation.Nullary using (¬_)
+
+open import denotation.Position using (Pos; Label; root; _≟ᵖ_; sub; _⊕_)
+open import denotation.Events using (Timeline; fresh)
+open import denotation.EmissionSet using (EmissionSet; Unpinned; pin; end; _≺_)
+import quickcheck.Tabled as Tb
+open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
+open import simultaneous.TableCorr using (OkAt; Rel)
+open import simultaneous.TableKit using (TR)
+open import simultaneous.TablePos using (asRow; asPut; asRoot; _⊕ˡ_)
+open import simultaneous.TableFair using (Fair; BdFair; Parts)
+open import simultaneous.TableDen using (Maps)
+open import simultaneous.TableEnv using (EnvCut)
+
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
+
+-- A pair seen as a creator from whatever subscribes under one of the
+-- source's ends.
+EndSees : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (N : ℕ) → EmissionSet A → (Pos → Pos) → Pos → Pos → Set₁
+EndSees Ψ ρ N L σ z z* = ∀ {k} → L k end → ∀ l ls h t → Fair Ψ ρ N (k ⊕ˡ (l ∷ ls)) (σ k ⊕ˡ (h ∷ t)) asRoot z z*
+
+-- The core's record `R` against its source's `S`, the core elaborated at
+-- `c`, which reads the source, both subscribed under `p`.
+record SrcSeen {Γ A B} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {Sp} {P : ℕ → Maybe (Tb.Listed B)} {Q} {PO : ℕ → Maybe (Tb.Listed A)} {QO : ℕ → Maybe (Tb.Listed (IE A))} {p s* c}
+               (p* : Pos) (R : Rel Sp P Q p c) (S : Rel Sp PO QO p s*) : Set₁ where
+  field
+    -- a core end whose image is a read by the core is the source's end
+    src-end   : ∀ N ⦃ _ : OkAt Sp N ⦄ {k m} → TR (P N) k end → Rel.φ R N k ≡ m ⊕ [ sub c ] → TR (PO N) k end × m ≡ Rel.φ S N k
+    -- the core puts nothing at its end
+    end-noput : ∀ N ⦃ _ : OkAt Sp N ⦄ {k l} → TR (P N) k end → ¬ Rel.Put R N k l
+    -- the core's rows and puts from under a source end, and a source end
+    -- and a source pin's put from under a core row
+    end-below : ∀ N ⦃ _ : OkAt Sp N ⦄ {k} → TR (PO N) k end → ∀ l ls h t
+              → Parts Ψ ρ R N (k ⊕ˡ (l ∷ ls)) (Rel.φ S N k ⊕ˡ (h ∷ t)) (λ y → ¬ y ≡ k)
+    below-end : ∀ N ⦃ _ : OkAt Sp N ⦄ {k y e} → TR (PO N) k end → TR (P N) y e → Unpinned e → ¬ Rel.Late R N y → ¬ k ≡ y → ∀ l ls l* ls* zs zs*
+              → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (Rel.φ R N y ⊕ˡ (l* ∷ ls*)) asRow (k ⊕ˡ zs) (Rel.φ S N k ⊕ˡ zs*)
+    below-pin : ∀ N ⦃ _ : OkAt Sp N ⦄ {k r l′ y e} → TR (PO N) k (pin r) → Rel.Put S N k l′ → TR (P N) y e → Unpinned e → ¬ Rel.Late R N y → ¬ k ≡ y → ∀ l ls l* ls* zs zs*
+              → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (Rel.φ R N y ⊕ˡ (l* ∷ ls*)) asPut (k ⊕ˡ zs) (l′ ⊕ˡ zs*)
+    -- a source pin's connect past a core row's image is past the row
+    pin-past  : ∀ N ⦃ _ : OkAt Sp N ⦄ {k r l′ p′ y e} → TR (PO N) k (pin r) → Rel.Put S N k l′ → TR (QO N) l′ (pin p′) → TR (P N) y e → Unpinned e → ¬ Rel.Late R N y
+              → Rel.φ R N y ≺ p′ → y ≺ r
+    -- the core's boundary pairs seen as creators under a source end too
+    bcorr-end : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (P N)) (Rel.Late R N)) (Rel.φ R N) (OwnPut (TR (P N)) (Rel.Put R N)) (Rel.Bd R N) (Rel.Bd* R N)
+                  (λ z z* → (EnvCut Ψ ρ N z z* × BdFair Ψ ρ N p p* (TR (P N)) (Rel.φ R N) (Rel.Late R N) z z*) × EndSees Ψ ρ N (TR (PO N)) (Rel.φ S N) z z*)

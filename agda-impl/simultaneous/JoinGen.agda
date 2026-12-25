@@ -444,7 +444,7 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       -- A source put is fair to every lane.
       src-put-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k l} (xo : oM N q (out a)) → SrcPut N k l → SFair N xo asPut k l
       src-put-fair N {k = k} xo (l′ , x₀ , pu , eq , _) =
-        subst (SFair N xo asPut k) (sym (trans eq (srcAt-ˡ N l′))) (SrcClear.puts (SO.src-clear N xo) [] (srcZs N l′) x₀ pu)
+        subst (SFair N xo asPut k) (sym (trans eq (srcAt-ˡ N l′))) (SrcClear.puts (SO.src-clear N xo) [] (srcZs N l′) x₀ (λ ()) pu)
 
       lane-outer-put : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a a* z z*} (xo : oM N q (out a)) → oM* N (φo N q) (out a*) → Mark (BdL N q a) z → Mark (BdL* N (φo N q) a*) z*
                      → JP.IL.PutBefore N q a (φo N q) a* z z* → LX N xo z z* → PB (OwnPut (oM N) (Put′ N)) z z*

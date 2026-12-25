@@ -78,14 +78,14 @@ module SeatUnder {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       LParts : ∀ N {q a} → oM N q (out a) → Pos → Pos → (Pos → Set) → Set₁
       LParts N xo w w* K = Parts (maps env) ρ (Out.rel (LaneRec.lane (RC N xo))) N w w* K
 
-      -- The source seen from a pair: its rows but values, its puts on skips,
+      -- The source seen from a pair: its rows but values, its puts,
       -- and its values' markers.
       record SrcClear (N : ℕ) (w w* : Pos) : Set₁ where
         no-eta-equality
         constructor mkSrcClear
         field
           rows  : ∀ {k e} zs zs* → oM N k e → Unpinned e → (∀ {a} → ¬ e ≡ out a) → ¬ RO.Late N k → Fair (maps env) ρ N w w* asRow (k ⊕ˡ zs) (RO.φ N k ⊕ˡ zs*)
-          puts  : ∀ {k l} zs zs* → oM N k skip → RO.Put N k l → Fair (maps env) ρ N w w* asPut (k ⊕ˡ zs) (l ⊕ˡ zs*)
+          puts  : ∀ {k e l} zs zs* → oM N k e → (∀ {a} → ¬ e ≡ out a) → RO.Put N k l → Fair (maps env) ρ N w w* asPut (k ⊕ˡ zs) (l ⊕ˡ zs*)
           marks : ∀ {b a} zs zs* → oM N b (out a) → Fair (maps env) ρ N w w* asRow ((b ⊕ [ ix 0 ]) ⊕ˡ zs) ((val* N b ⊕ [ ix 0 ]) ⊕ˡ zs*)
 
       -- A lane's rows kept against another part: all but an end it hands off.

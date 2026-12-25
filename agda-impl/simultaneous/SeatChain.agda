@@ -96,7 +96,7 @@ module SeatChain {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       own-src-clear : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → ∀ ls* → SrcClear N (q ⊕ [ ix 1 ]) (own* N q ls*)
       own-src-clear N {q} xo ls* = mkSrcClear
         (λ zs zs* x u ne nl → proj₁ (own-below N xo ls*) zs zs* x u nl (λ { refl → ne (RO.func x xo) }))
-        (λ zs zs* x pu → proj₂ (own-below N xo ls*) zs zs* x pu (λ { refl → skip-out (RO.func x xo) }))
+        (λ zs zs* x ne pu → proj₂ (own-below N xo ls*) zs zs* x pu (λ { refl → ne (RO.func x xo) }))
         marks
         where
           marks : ∀ {b a′} zs zs* → oM N b (out a′) → Fair Ψ ρ N (q ⊕ [ ix 1 ]) (own* N q ls*) asRow ((b ⊕ [ ix 0 ]) ⊕ˡ zs) ((val* N b ⊕ [ ix 0 ]) ⊕ˡ zs*)
@@ -158,7 +158,7 @@ module SeatChain {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
       -- A lane sees whatever a lane it is queued behind does.
       src-map : ∀ {N w w* v v*} → (∀ {b u u*} → Fair Ψ ρ N w w* b u u* → Fair Ψ ρ N v v* b u u*) → SrcClear N w w* → SrcClear N v v*
-      src-map to C = mkSrcClear (λ zs zs* x u ne nl → to (SrcClear.rows C zs zs* x u ne nl)) (λ zs zs* x pu → to (SrcClear.puts C zs zs* x pu))
+      src-map to C = mkSrcClear (λ zs zs* x u ne nl → to (SrcClear.rows C zs zs* x u ne nl)) (λ zs zs* x ne pu → to (SrcClear.puts C zs zs* x ne pu))
                                 (λ zs zs* x → to (SrcClear.marks C zs zs* x))
 
       chain-src : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} {xo : oM N q (out a)} → Chain N xo → SrcClear N (RS N xo) (laneX (RS* N xo))

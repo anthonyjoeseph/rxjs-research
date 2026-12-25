@@ -232,6 +232,14 @@ module JoinMerge {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         w-mono⁼ (λ hh → let (_ , i , _ , r) = dlist (lw env) {N} hh in at-hot ρ i r)
           (inW (step (inW (InvAt.world (tab-at n s uρ (lw env) ad N) xo)) plain-ix))
 
+      -- A pin of the source's connecting past a lane's subscription, past
+      -- its value.
+      seat-pin : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k r l′ p′} → oM N q (out a) → oM N k (pin r) → RO.Put N k l′ → TR (Tab* n (wk ρι) s ρ*s sp* N) l′ (pin p′)
+               → laneX (st* N q) ≺ p′ → ∀ {y} → World ρ N (q ⊕ [ ix 1 ]) y → ¬ r ⊑ y
+      seat-pin N {q} {p′ = p′} xo xk pu yl lt =
+        pin-out n s uρ (lw env) ad {N} xo xk (SR.pin-own N xo tt (nlv N xo) xk pu yl
+          (≼-≺-≺ {RO.φ N q} {laneX (st* N q)} {p′} (subst (RO.φ N q ≼_) (lx-eq N xo) (⊑-≼ (⊑-⊕ˡ (RO.φ N q) (sub c₁ ∷ LS (st* N q))))) lt))
+
       LRow : ∀ N → Pos → Pos → Pos → Set₁
       LRow N q w w* = Fair Ψ ρ N w w* asRow (q ⊕ [ ix 1 ]) (laneX (st* N q))
 
@@ -308,4 +316,5 @@ module JoinMerge {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       rests H = record
         { seat-fair = seat-fair ; seat-seen = seat-seen ; seat-world = λ N xo → seat-world N xo ; seat-back = seat-back
         ; src-back = src-back ; mark-back = mark-back
-        ; lanes-back = λ N xo xo′ ne → inj₁ (Good.there′ (lane-good N xo xo′ ne)) }
+        ; lanes-back = λ N xo xo′ ne → inj₁ (Good.there′ (lane-good N xo xo′ ne))
+        ; pin-off = seat-pin }

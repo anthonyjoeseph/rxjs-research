@@ -165,11 +165,9 @@ module MergeSeats {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     mg-src-clear : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → SrcClear N (q ⊕ [ ix 1 ]) (laneX (st* N q))
     mg-src-clear N {q} {a} xo = mkSrcClear
       (λ zs zs* x u ne nl → proj₁ (below N xo) zs zs* x u nl (λ { refl → ne (RO.func x xo) }))
-      (λ zs zs* x pu → proj₂ (below N xo) zs zs* x pu (λ { refl → skip-out (RO.func x xo) }))
+      (λ zs zs* x ne pu → proj₂ (below N xo) zs zs* x pu (λ { refl → ne (RO.func x xo) }))
       marks
       where
-        skip-out : ∀ {a} → ¬ _≡_ {A = Ev A} skip (out a)
-        skip-out ()
         marks : ∀ {b a′} zs zs* → oM N b (out a′) → LFair N q asRow ((b ⊕ [ ix 0 ]) ⊕ˡ zs) ((val* N b ⊕ [ ix 0 ]) ⊕ˡ zs*)
         marks {b} zs zs* x = dec (b ≟ᵖ q)
           (λ { refl → fair-ext {u = q ⊕ [ ix 0 ]} zs zs* (lane-sib N xo 0 (λ ())) })

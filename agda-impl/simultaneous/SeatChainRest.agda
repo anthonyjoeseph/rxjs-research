@@ -9,7 +9,7 @@ module simultaneous.SeatChainRest where
 open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ)
-open import Data.Product using (_,_; proj₁)
+open import Data.Product using (_,_; proj₁; proj₂)
 open import Data.Sum using ([_,_]′)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂)
@@ -18,9 +18,9 @@ open import Relation.Nullary using (¬_)
 open import Tree using (Obs)
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Unpinned; _≺_; out)
-open import denotation.Laws.Modulus using (≺-trans; ≺-≼-≺)
-open import denotation.Laws.Worlds using (⊑-≼; inW; step; nest⁼; plain-ix; module InvAt)
+open import denotation.EmissionSet using (Unpinned; pin; _≺_; out)
+open import denotation.Laws.Modulus using (≺-trans; ≺-≼-≺; ≼-≺-≺)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; inW; step; nest⁼; plain-ix; module InvAt)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.HorizonConn using (Mark)
@@ -28,13 +28,13 @@ open import simultaneous.HorizonTree using (bdP)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.OwnSib using (own-sib)
 open import simultaneous.PosDown using (down; lvl-sub*)
-open import simultaneous.RowOut using (row-out)
+open import simultaneous.RowOut using (row-out; pin-out)
 open import simultaneous.SibFair using (sib-twin)
 open import simultaneous.TableCorr using (OkAt; Rel)
 open import simultaneous.TableDen using (Admits; Aligned; AlignedAt; tab-at; w-mono⁼; dbd; dlist)
 open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out; RestAt; World; at-hot; module SameBd)
 open import simultaneous.TableFair using (BdFair; LinkedOn; lv-of; Fair; Good; good; there′; back; fair-to; fair-dn; fair-ext)
-open import simultaneous.TablePos using (asRow; asRoot; Ren; Tab; _⊕ˡ_; ⊑-⊕ˡ; Order; ord-down; Lvl; cut; twin-ext)
+open import simultaneous.TablePos using (asRow; asRoot; Ren; Tab; Tab*; wk; _⊕ˡ_; ⊑-⊕ˡ; Order; ord-down; Lvl; cut; twin-ext)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.LaneEndSched using (laneX; readerR)
@@ -132,6 +132,18 @@ module SeatChainRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline 
     chain-world : ∀ N {q a} {xo : oM N q (out a)} → Chain N xo → World ρ N p (RS N xo)
     chain-world N {xo = xo} (own _ e _) = subst (World ρ N p) (sym e) (row-world N s ad xo)
     chain-world N (queued B C) = nest⁼ (chain-world N C) (behind-world N B)
+
+    -- A pin of the source's connecting past a lane's subscription leads
+    -- nothing in its world: past the value the lane's chain begins at,
+    -- whose child's world holds every lane queued behind.
+    chain-pin : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k r l′ p′} {xo : oM N q (out a)} → Chain N xo → oM N k (pin r) → RO.Put N k l′ → TR (Tab* n (wk ρι) s ρ*s sp* N) l′ (pin p′)
+              → laneX (RS* N xo) ≺ p′ → ∀ {y} → World ρ N (RS N xo) y → ¬ r ⊑ y
+    chain-pin N {q} {p′ = p′} {xo = xo} (own ls* e e*) xk pu yl lt {y} w =
+      pin-out n s uρ (lw env) ad {N} xo xk
+        (SR.pin-own N xo tt (nlv N xo) xk pu yl (≼-≺-≺ {RO.φ N q} {own* N q ls*} {p′} (⊑-≼ (⊑-⊕ˡ (RO.φ N q) (oZs ls*))) (subst (_≺ p′) e* lt)))
+        (subst (λ v → World ρ N v y) e w)
+    chain-pin N {p′ = p′} {xo = xo} (queued {xo₁ = xo₁} B C) xk pu yl lt w =
+      chain-pin N C xk pu yl (≺-trans {laneX (RS* N xo₁)} {laneX (RS* N xo)} {p′} (proj₂ (behind-past N B)) lt) (nest⁼ (behind-world N B) w)
 
     ----------------------------------------------------------------------
     -- A LANE'S SUBSCRIPTION, a row's to another part.

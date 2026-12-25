@@ -38,7 +38,7 @@ open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev)
 open import simultaneous.LaneEnd using (corr-end)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.TablePos using (asRow; asPut; Ren; Linked; Alike; Placed; hotMap; shownᵇ; Order; Ahead; Twin; _⊕ˡ_; ord-back; apart-ext; Lvl; alike; cut; cut-put; ⊑-⊕ˡ; ord-down; ahead-up; twin-ext; twin-sym; ⊕ˡ-++; linked-l*; linked-r*; lt-up)
+open import simultaneous.TablePos using (asRow; asPut; Ren; Tab*; wk; Linked; Alike; Placed; hotMap; shownᵇ; Order; Ahead; Twin; _⊕ˡ_; ord-back; apart-ext; Lvl; alike; cut; cut-put; ⊑-⊕ˡ; ord-down; ahead-up; twin-ext; twin-sym; ⊕ˡ-++; linked-l*; linked-r*; lt-up)
 open import simultaneous.TableDen using (AlignedAt; alignedAt-r*; Maps; Admits; Aligned; tab-func)
 open import simultaneous.TableFair using (LinkedOn; lv-of; Fair; Good; fair-dn; fair-tf)
 open import simultaneous.TableEnv using (RestAt; EnvR; maps; lw; lw*; Out; World; rel-twin; rel-pre)
@@ -115,6 +115,10 @@ module JoinGenRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
                    → ∀ l ls l* ls* → LRow N xo ((b ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls)) (φ′ N (b ⊕ [ ix 0 ]) ⊕ˡ (l* ∷ ls*))
         lanes-back : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → ¬ q′ ≡ q
                    → LRow N xo (RS N xo′) (laneX (RS* N xo′)) ⊎ Under N xo xo′ ⊎ Under N xo′ xo
+        -- a pin of the source's connecting past a lane's subscription
+        -- leads nothing in the lane's world
+        pin-off    : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k r l′ p′} (xo : oM N q (out a)) → oM N k (pin r) → RO.Put N k l′ → TR (Tab* n (wk ρι) s ρ*s sp* N) l′ (pin p′)
+                   → laneX (RS* N xo) ≺ p′ → ∀ {y} → World ρ N (RS N xo) y → ¬ r ⊑ y
 
     module Ordered (Rs : Rests) where
       open Rests Rs
@@ -519,7 +523,7 @@ module JoinGenRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
           (apart-ext [] (lZs (RC N xo) k′) (proj₁ (proj₂ ah)) (proj₁ (proj₂ (proj₂ ah))))
         where
           ah : Ahead k (l′ ⊕ˡ srcZs N l′) k′ (φL (RC N xo) k′)
-          ah = RL′.twin (RC N xo) N ⦃ rc-ok N xo ⦄ (SrcClear.puts (SO.src-clear N xo) [] (srcZs N l′) x₀ pu)
+          ah = RL′.twin (RC N xo) N ⦃ rc-ok N xo ⦄ (SrcClear.puts (SO.src-clear N xo) [] (srcZs N l′) x₀ (λ ()) pu)
                  (rt-tab N xo y) un nl
 
       -- A lane's put against a row fair to the lane.
@@ -648,7 +652,7 @@ module JoinGenRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
           by (inj₁ (_ , x₀ , pl₀)) with src-put N x₀ pl₀
           ... | (l′ , x₀′ , pu , refl , _) =
             inj₁ (ahead (subst (λ z → Ahead k z c (φL (RC N xo) c)) (sym (srcAt-ˡ N l′))
-              (RL′.twin (RC N xo) N ⦃ rc-ok N xo ⦄ (SrcClear.puts (SO.src-clear N xo) [] (srcZs N l′) x₀′ pu)
+              (RL′.twin (RC N xo) N ⦃ rc-ok N xo ⦄ (SrcClear.puts (SO.src-clear N xo) [] (srcZs N l′) x₀′ (λ ()) pu)
                  (rt-tab N xo y) tt nlc)))
           by (inj₂ (inj₁ (_ , _ , _ , xo₁ , (y₁ , ly₁) , pl₁))) = inj₁ (lane xo₁ y₁ ly₁ pl₁)
           by (inj₂ (inj₂ (hk , eq))) =
