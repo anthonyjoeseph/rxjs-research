@@ -55,7 +55,8 @@ open import simultaneous.TableKit using (Rows; TR; Got)
 open import simultaneous.ListTR using (tr-at)
 open import simultaneous.Horizon using (Tag; held; not-T; T-not; module Cuts; module RejoinB; bounded-≃; module ConnBd)
 open import simultaneous.HorizonJoin using (module JoinBd)
-open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
+open import simultaneous.HorizonConn using (Mark)
+open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB; PA)
 open import denotation.Up using (up; up-⊕)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TablePos using (≺-ˡ; asRow; asRoot; Ren; HotMap; hotMap; π; Tab; Tab*; got-ok; pin-ok; after-ok;
@@ -63,8 +64,8 @@ open import simultaneous.TablePos using (≺-ˡ; asRow; asRoot; Ren; HotMap; hot
   Placed; alike; alike-l; alike-r*; lane-snoc; inst-ˡ; ord-ext; twin-ext; lt-up; ord-back; ⊕-ˡ;
   ψ; ⊑-cmp; apart-ext)
 open import simultaneous.TableDen using (Aligned; AlignedAt; Maps; HotD; hbd; hev; den; Admits; HotsAll; den-ex; den-cons; dbd; tab-func; tab-flat; tab-at; admits-ix; admits-step; row-free)
-open import simultaneous.TableFair using (lv-of; LinkedOn; BdFair; Fair; Good; Parts; Seated)
-open import simultaneous.TableEnv using (relMap; Rest; Out; out; SameBd; same-bd; HotR; EnvR; maps; lw; lw*; unended; EnvCut; EnvTo; EnvFrom; World; PutPast; rel-twin; rel-pre; RestAt; flat-ap)
+open import simultaneous.TableFair using (EnvCut; lv-of; LinkedOn; BdFair; Fair; Good; Parts; Seated)
+open import simultaneous.TableEnv using (Heard; relMap; Rest; Out; out; SameBd; same-bd; HotR; EnvR; maps; lw; lw*; unended; EnvTo; EnvFrom; World; PutPast; rel-twin; rel-pre; RestAt; flat-ap)
 open import simultaneous.TreeBounded using (listHot; tree-bounded; admits-body; listHot-u)
 open import simultaneous.HorizonTree using (bd; bdP; _∷ᵇ_; BdEnv)
 open import simultaneous.ElabUndone using (env-ext; EnvU)
@@ -138,6 +139,22 @@ end-false t {k} ne = go (endAt t k) refl
     go false _  = refl
     go true  eq = ⊥-elim (ne (endAt-E t eq))
 
+-- A HANG OF A CONNECT'S SOURCE AND ITS IMAGE'S: the source's partners,
+-- as its record pairs them, cutting its rows and its puts both ways, each
+-- a mark of what the hot hangs at.
+record SrcHang {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*}
+               (R : Rel Sp P Q p p*) (B : ℕ → Pos → Tag → Set) (N : ℕ) (z z* : Pos) : Set₁ where
+  field
+    ok     : OkAt Sp N
+    cuts   : EnvCut Ψ ρ N z z*
+    fair   : BdFair Ψ ρ N p p* (TR (P N)) (Rel.φ R N) (Rel.Late R N) z z*
+    btw    : Btw (Own (TR (P N)) (Rel.Late R N)) (Rel.φ R N) z z*
+    before : PB (OwnPut (TR (P N)) (Rel.Put R N)) z z*
+    after  : PA (OwnPut (TR (P N)) (Rel.Put R N)) z z*
+    marked : Mark (B N) z
+    -- No elaborated row lies over the image.
+    off*    : ∀ {l e} → TR (Q N) l e → ¬ l ⊑ z*
+
 -- THE CONNECT'S SCOPE: the source subscribed under the connect's second
 -- label, its two hots listed off it, and the maps a body reads them by.
 -- The elaborated source is annotated, one label deeper.
@@ -163,6 +180,10 @@ module ConnEnv {Γ A} n (s : Obs Timeline Γ A)
 
   uρ*′ : ∀ N → UncutEnv (ρ*′ N)
   uρ*′ N = proj₂ (proj₂ (listC-ok (3 + N) n (annotate (elab ρι s)) (uρ* N) (p* ⊕ [ ix 1 ]))) , uρ* N
+
+  -- What the new hot hangs at.
+  HB : ℕ → Pos → Tag → Set
+  HB = bdP n s ρ uρ (dbd (lw env)) (p ⊕ [ ix 1 ])
 
   Src : (ℕ → Set) → Set₁
   Src Sp = Out n s ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
@@ -221,7 +242,7 @@ module ConnEnv {Γ A} n (s : Obs Timeline Γ A)
   srcMap {Sp} Rs N = hotMap (λ k → Rel.φ (Out.rel Rs) N k ⊕ˡ annZs (Tab n s ρ (p ⊕ [ ix 1 ]) N) p* k)
                        (λ k l′ → Σ Pos λ l → π (relMap (Out.rel Rs) N) k l × (∀ {e} → TR (Tab n s ρ (p ⊕ [ ix 1 ]) N) k e → ¬ T (shownᵇ e))
                                             × l′ ≡ l ⊕ˡ annZs (Tab* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) N) p* l)
-                       (Rel.Late (Out.rel Rs) N) (OkAt Sp N)
+                       (Rel.Late (Out.rel Rs) N) (OkAt Sp N) (SrcHang (maps env) ρ (Out.rel Rs) HB N)
 
   Ψ′ : ∀ {Sp} → Src Sp → Maps (A ∷ Γ)
   Ψ′ Rs (here refl) = srcMap Rs
@@ -413,7 +434,7 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
 
   -- THE READER'S CORRESPONDENCE.
   postulate
-    rd-corr : ∀ N ⦃ _ : OkAt Sp₀ N ⦄ → Corr q q* (φᵣ N) (Putᵣ N) (Lateᵣ N) (TR (P N)) (TR (Q N))
+    rd-corr : ∀ N ⦃ _ : OkAt Sp₀ N ⦄ → Corr q q* (φᵣ N) (Putᵣ N) (Lateᵣ N) (Heard (ext ρι) ρ*′ N) (TR (P N)) (TR (Q N))
 
   -- The elaborated reader's boundaries: its tree's.
   rd-bd* : ℕ → Pos → Tag → Set
@@ -447,7 +468,7 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
 
   rel′ : ∀ {Sp} → Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ Sp q q* → LinkedOn (Ψ′ Rs) ρ′ Sp q q* → Rel Sp P Q q q*
   rel′ ad ad* al lk = record
-    { φ = φᵣ ; Put = Putᵣ ; Late = Lateᵣ ; corr = λ N → rd-corr N ⦃ src-ok lk N ⦄ ; bk = bkᵣ ; in-bk = λ x → rd-in-bk x ; pb-few = rd-pb-few
+    { φ = φᵣ ; Put = Putᵣ ; Late = Lateᵣ ; Hd = Heard (ext ρι) ρ*′ ; corr = λ N → rd-corr N ⦃ src-ok lk N ⦄ ; bk = bkᵣ ; in-bk = λ x → rd-in-bk x ; pb-few = rd-pb-few
     ; func = Gen.rd-func ad ad* ; func* = Gen.rd-func* ad ad* ; flat = Gen.rd-flat ad ad* ; flat* = Gen.rd-flat* ad ad*
     ; pin-in = rd-pin-in ; pin-in* = rd-pin-in* ; got = rd-got ; got* = rd-got*
     ; after = rd-after ; after* = rd-after* ; after-φ = rd-after-φ al ; pin-after* = rd-pin-after*
@@ -912,7 +933,7 @@ opaque
                (env : EnvR ρ ρι ρ*) p p* (a : Admits (lw env) p) (a* : Admits (lw* env) p*)
            → ∀ {Sp₀} (Rs : ConnEnv.Src n s ρ uρ ρι ρ* uρ* env p p* a a* Sp₀) → ConnEnv.HotS n s ρ uρ ρι ρ* uρ* env p p* a a* Rs
   conn-hot n s ρ uρ ρι ρ* uρ* env p p* a a* Rs _ _ n′ q q* ad ad* al lk =
-    out (rel′ ad ad* al lk) (rest′ ad ad* al lk) (subst (SameBd (Rel.Bd R₀)) (sym hD-bd) (Out.bd-pin Rs)) same-bd
+    out (rel′ ad ad* al lk) (rest′ ad ad* al lk) (subst (SameBd (Rel.Bd R₀)) (sym hD-bd) (Out.bd-pin Rs)) same-bd (λ h → h)
     where open ReaderTab n s ρ uρ ρι ρ* uρ* env p p* a a* Rs n′ q q*
           open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a* using (hD-bd)
 

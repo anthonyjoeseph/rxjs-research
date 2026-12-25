@@ -240,5 +240,5 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       (JoinSettle.Plain.On.sup-settles n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ H swS)
 
   switch-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-               → JoinGenJoin.Joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* switchᶠ Sp
+               → JoinGenJoin.Joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* switchᶠ Os
   switch-joined Os Ls Lc al lk = SwitchTab.switch-by Os Ls Lc al lk (SwitchTab.swH Os Ls Lc al lk)

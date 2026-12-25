@@ -49,7 +49,7 @@ open import Data.Maybe.Properties using (just-injective)
 open import Data.Nat using (ℕ; suc; _≤_; _⊔_; _+_)
 open import Data.Nat.Properties using (m≤m⊔n; m≤n⊔m; m≤n+m; ≤-trans; n≤1+n) renaming (≤-refl to ≤-refl′)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_])
+open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]; [_,_]′)
 open import Data.Unit using (tt)
 open import Function using (_⇔_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂)
@@ -79,15 +79,16 @@ open import simultaneous.Attribution using (Live; Attribution; Every; One; Reads
 open import simultaneous.TableCorr using (Corr; Rel; module Rel; module Across; corr-≃) renaming (Every to Everyᶜ)
 open import simultaneous.TableKit using (Rows; TR; M; ag-≃; ends)
 open import simultaneous.TablePos using (framed)
-open import simultaneous.TableDen using (none)
+open import simultaneous.TableDen using (none; Maps)
 open import simultaneous.TableFair using (seated; mkClears)
-open import simultaneous.TableEnv using (Out; envR)
+open import simultaneous.TableEnv using (Out; Heard; envR)
 open import simultaneous.Horizon using (module Cuts)
 open import simultaneous.HorizonCorr using (module Inter; module Root)
 open import simultaneous.TableRel using (rel)
-open import simultaneous.TableTop using (top-rel)
+open import simultaneous.CombCorr using (corr-hd)
+open import simultaneous.TableTop using (Top; top-rel)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elaborate)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; elaborate)
 
 -- An approximant shows its hangs (`denotation.Laws.ShowsEv.sk-approx`).
 shows-approx : ∀ {X} n (R : Obs Timeline [] X) → Shows (enter (approx n R []) root)
@@ -109,7 +110,7 @@ every-listed n R ls h {y} x = ∈-stable λ ¬in → shows-approx n R {y} (ls , 
 
 -- The two tables of one cut correspond.
 Tables : ∀ {A : Set} → (Pos → Pos) → (Pos → Pos → Set) → (Pos → Set) → Tb.Listed A → Tb.Listed (IE A) → Set
-Tables φ Put Late L L* = Corr root root φ Put Late (Rows L) (Rows L*)
+Tables φ Put Late L L* = Corr root root φ Put Late (λ _ → ⊥) (Rows L) (Rows L*)
 
 -- Every cut from depth `N` on agrees with the run up to `q`.
 Settled : ∀ {X : Set} → EmissionSet X → (ℕ → EmissionSet X) → ℕ → Pos → Set
@@ -277,8 +278,9 @@ module Erase {A : Set} (t : EmissionSet A) (u : EmissionSet (IE A))
   place : ∀ {m e} → u m e → Live u m → Few u m → instantOf m ≡ instantOf root ⊎ Σ Pos λ k → Σ Pos λ l → Img k l × instantOf l ≡ instantOf m
   place {m} y lv fw with cutQS fw {bQ fw} ≤-refl′
   ... | ag* with Corr.place (T (bQ fw)) (RQ.to-row (RQ.now ag*) (≼-refl {m}) y) (RQ.live-cut (RQ.now ag*) lv)
-  ...   | inj₁ e = inj₁ e
-  ...   | inj₂ (k , e , r , un , nl , im , at , ie) =
+  ...   | inj₂ ()
+  ...   | inj₁ (inj₁ e) = inj₁ e
+  ...   | inj₁ (inj₂ (k , e , r , un , nl , im , at , ie)) =
     let ag = causal← r un nl (proj₁ (proj₂ im)) (upto-img at)
     in inj₂ (k , φ (bQ fw) k , img-of ag (RP.of-row (RP.now ag) (≼-refl {k}) r) un nl im , ie)
     where
@@ -432,9 +434,19 @@ module At (n : ℕ) {A : Set} (o : SObs [] A) where
 
   -- THE CUTS CORRESPOND at every depth, read off the program's
   -- elaboration under the batcher's plumbing.
+  top : Top n P Q root
+  top = top-rel n P (from-out (rel n o (λ _ → []) (λ _ → tt) (λ i → i) (λ _ → []) (λ _ → tt) (envR (λ ()) none none (λ ()) (λ ()) (λ _ ()) (λ ()) (λ ()) (λ ())) root (root ⊕ (ix 0 ∷ ix 1 ∷ ix 1 ∷ []))
+                                 ((tt , λ { (_ , ()) }) , tt) ((tt , λ { (_ , ()) }) , tt) {Everyᶜ} (λ ()) (λ _ → framed refl refl , (λ ()) , seated (mkClears (λ ())) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()))))
+    where
+      -- No hot in scope, nothing heard.
+      from-out : ∀ {Ψ : Maps []} {D D* p*} → Out n P (λ _ → []) (λ _ → tt) (λ i → i) (λ _ → []) (λ _ → tt) Ψ Everyᶜ D D* root p* → Top n P (elab (λ i → i) P) p*
+      from-out O = Out.rel O , λ {N} {m} h → nowhere {N} {m} (Out.hears O h)
+        where
+          nowhere : ∀ {N m} → ¬ Heard {Γ = []} {[]} (λ i → i) (λ _ → []) N m
+          nowhere (() , _)
+
   R : Rel Everyᶜ (λ N → listC (3 + N) n P [] root) (λ N → listC (3 + N) n Q [] root) root root
-  R = top-rel n P (Out.rel (rel n o (λ _ → []) (λ _ → tt) (λ i → i) (λ _ → []) (λ _ → tt) (envR (λ ()) none none (λ ()) (λ ()) (λ _ ()) (λ ()) (λ ())) root (root ⊕ (ix 0 ∷ ix 1 ∷ ix 1 ∷ []))
-                                 ((tt , λ { (_ , ()) }) , tt) ((tt , λ { (_ , ()) }) , tt) {Everyᶜ} (λ ()) (λ _ → framed refl refl , (λ ()) , seated (mkClears (λ ())) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()))))
+  R = proj₁ top
 
   module R = Rel R
 
@@ -449,7 +461,7 @@ module At (n : ℕ) {A : Set} (o : SObs [] A) where
 
   -- The tables of each cut correspond as the cuts do.
   T : ∀ N → Tables (φ N) (Put N) (Late N) (CP.L₃ N) (CQ.L₃ N)
-  T N = corr-≃ (CP.tr→ {N}) (CP.→tr {N}) (CQ.tr→ {N}) (CQ.→tr {N}) (R.corr N)
+  T N = corr-≃ (CP.tr→ {N}) (CP.→tr {N}) (CQ.tr→ {N}) (CQ.→tr {N}) (corr-hd (λ {m} → proj₂ top {N} {m}) (R.corr N))
 
   cP : ℕ → EmissionSet A
   cP N = TR (listC (3 + N) n P [] root)

@@ -36,7 +36,7 @@ open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TablePos using (asRow; Ren; inst-ˡ; _⊕ˡ_; ⊑-⊕ˡ)
 open import simultaneous.TableDen using (tab-at; Admits; Aligned)
 open import simultaneous.TableFair using (LinkedOn; lv-of)
-open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out; RestAt)
+open import simultaneous.TableEnv using (EnvR; Heard; heard-in; lw; lw*; maps; Out; RestAt)
 open import simultaneous.LaneEndSched using (laneX; readerR)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
@@ -458,7 +458,7 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       -- subscription's instant, which the row's image then shares.
       place-by : ∀ N ⦃ _ : OkAt Sp N ⦄ {k m} → MRow N k → instantOf (φ′ N k) ≡ instantOf m → MPlace N m
       place-by N {k} {m} (_ , x₁ , un₁ , nl₁ , _) ik =
-        PlaceBy.place-by p c₁ (φ′ N) (Put′ N) (Late′ N) (Pd op N) (TR (Q′ N)) (row→′ N) (inst′ N) (home′ N) {m = m} x₁ un₁ nl₁ ik
+        inj₁ (PlaceBy.place-by p c₁ (φ′ N) (Put′ N) (Late′ N) (Pd op N) (TR (Q′ N)) (row→′ N) (inst′ N) (home′ N) {m = m} x₁ un₁ nl₁ ik)
 
       -- A lane row leading its lane's instant, placed in the joiner's.
       place-lead : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e m} (xo : oM N q (out a)) → Runs N q → RT N xo k e → RS N xo ≺ k → ¬ Off N q k → Unpinned e
@@ -489,21 +489,22 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       -- A live row of the source's image places `m` of its instant.
       place-img : ∀ N ⦃ _ : OkAt Sp N ⦄ {l e′ m} → S* N l e′ → Live (S* N) l → instantOf l ≡ instantOf m → MPlace N m
-      place-img N {m = m} y lv il =
-        [ (λ isp → inj₁ (trans (sym il) (trans isp (sym ic₁))))
-        , (λ { (_ , _ , x , un , nl , im , _ , ik) → place-src N {m = m} x un nl im (trans ik il) }) ]′ (CO.place N y lv)
+      place-img N {l} {m = m} y lv il =
+        [ [ (λ isp → inj₁ (inj₁ (trans (sym il) (trans isp (sym ic₁)))))
+          , (λ { (_ , _ , x , un , nl , im , _ , ik) → place-src N {m = m} x un nl im (trans ik il) }) ]′
+        , (λ h → inj₂ (heard-in ρι ρ* l m il (Out.hears Os h))) ]′ (CO.place N y lv)
 
       -- The source's place, read through `each`.
       place-each : ∀ N ⦃ _ : OkAt Sp N ⦄ {m e*} → oM* N m e* → MPlace N m
-      place-each N {m} x* = [ inj₁ , (λ { (_ , _ , y , lv , il) → place-img N {m = m} y lv il }) ]′ (img-each-at N x*)
+      place-each N {m} x* = [ (λ i → inj₁ (inj₁ i)) , (λ { (_ , _ , y , lv , il) → place-img N {m = m} y lv il }) ]′ (img-each-at N x*)
 
       -- A value's marker places what lies past its elaborated value's
       -- marker in its instant.
       place-mark : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a m} → oM N q (out a) → (val* N q ⊕ [ ix 0 ]) ≼ m → instantOf (val* N q) ≡ instantOf m → MPlace N m
       place-mark N {q} {m = m} xo le ie =
-        inj₂ (q ⊕ [ ix 0 ] , skip , j← (Joining.val xo) tt , tt , mark-late xo , img-mark N xo
+        inj₁ (inj₂ (q ⊕ [ ix 0 ] , skip , j← (Joining.val xo) tt , tt , mark-late xo , img-mark N xo
              , inj₁ (subst (_≼ m) (sym (mg-φ-mark N xo)) le)
-             , trans (cong instantOf (mg-φ-mark N xo)) (trans (inst-⊕ (val* N q) [ ix 0 ]) ie))
+             , trans (cong instantOf (mg-φ-mark N xo)) (trans (inst-⊕ (val* N q) [ ix 0 ]) ie)))
 
       place-v : ∀ N ⦃ _ : OkAt Sp N ⦄ {q*} → (Σ Pos λ q → Σ A λ a → oM N q (out a) × q* ≡ val* N q) → MPlace N (q* ⊕ [ ix 0 ])
       place-v N (q , a , xo , refl) = place-mark N {m = val* N q ⊕ [ ix 0 ]} xo (≼-refl {val* N q ⊕ [ ix 0 ]}) (sym (inst-⊕ (val* N q) [ ix 0 ]))
@@ -514,8 +515,8 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       place-row : ∀ N {q a k e₀ m} (xo : oM N q (out a)) → RT N xo k e₀
                 → lφ (RC N xo) k ≼ m → instantOf (lφ (RC N xo) k) ≡ instantOf m → MRow N k → MPlace N m
       place-row N {k = k} {m = m} xo yk le ie (e₁ , x₁ , un₁ , nl₁ , im₁) =
-        inj₂ (k , e₁ , x₁ , un₁ , nl₁ , im₁ , inj₁ (subst (_≼ m) (sym (lane-φ xo yk lt)) le)
-             , subst (λ z → instantOf z ≡ instantOf m) (sym (lane-φ xo yk lt)) ie)
+        inj₁ (inj₂ (k , e₁ , x₁ , un₁ , nl₁ , im₁ , inj₁ (subst (_≼ m) (sym (lane-φ xo yk lt)) le)
+             , subst (λ z → instantOf z ≡ instantOf m) (sym (lane-φ xo yk lt)) ie))
         where lt = lane-past N xo yk
 
       -- A lane row placed by its lane, placed in the joiner's: at its
@@ -575,7 +576,7 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       place-live : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a m e*} (xo : oM N q (out a)) → Runs N q → ¬ Off* N (val* N q) m → RT* N xo m e* → Live (TR (Q′ N)) m
                  → Live (TR (ETab (RC N xo) N)) m ⊎ (Σ Pos λ c → TR (ETab (RC N xo) N) c end × c ≺ m) → MPlace N m
-      place-live N xo r nc* y*′ lv (inj₁ lv′)           = place-in N xo r nc* y*′ (Corr.place (lane-corr (RC N xo) ⦃ rc-ok N xo ⦄) (rt*-tab N xo y*′) lv′)
+      place-live N xo r nc* y*′ lv (inj₁ lv′)           = [ place-in N xo r nc* y*′ , inj₂ ]′ (Corr.place (lane-corr (RC N xo) ⦃ rc-ok N xo ⦄) (rt*-tab N xo y*′) lv′)
       place-live N xo r nc* y*′ lv (inj₂ (c , yc , cm)) = place-past-end N xo r nc* y*′ yc cm
 
       place-of : ∀ N ⦃ _ : OkAt Sp N ⦄ {m e*} → Live (TR (Q′ N)) m → LaneOf N m e* → MPlace N m
@@ -621,7 +622,7 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       place′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {m e′} → TR (Q′ N) m e′ → Live (TR (Q′ N)) m → MPlace N m
       place′ N y lv = place-j N lv (j*→ y)
 
-      j-corr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr {B} p c₁ (φ′ N) (Put′ N) (Late′ N) (TR (Pd op N)) (TR (Q′ N))
+      j-corr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr {B} p c₁ (φ′ N) (Put′ N) (Late′ N) (Heard ρι ρ* N) (TR (Pd op N)) (TR (Q′ N))
       j-corr N = record
         { row→ = row→′ N ; late-put = late-put′ N ; pin→ = pin→′ N ; put-before = put-before′ N ; pin-before = pin-before′ N
         ; shown← = shown←′ N ; place = place′ N ; mono = mono′ N ; inst = inst′ N ; home = home′ N }

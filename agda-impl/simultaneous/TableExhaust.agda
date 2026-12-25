@@ -381,5 +381,5 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         (JoinSettle.Plain.On.Settle.settles n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ H owes (λ _ _ _ _ _ _ ()))
 
   exhaust-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-               → JoinGenJoin.Joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* exhaustᶠ Sp
+               → JoinGenJoin.Joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* exhaustᶠ Os
   exhaust-joined Os Ls Lc al lk = ExhaustTab.exhaust-by Os Ls Lc al lk (ExhaustTab.exH Os Ls Lc al lk)

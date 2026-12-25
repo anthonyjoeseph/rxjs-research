@@ -19,7 +19,7 @@ open import Relation.Nullary using (¬_)
 open import Tree using (Obs)
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Unpinned; _≺_; out; skip; end)
+open import denotation.EmissionSet using (Unpinned; _≺_; out; end)
 open import denotation.Laws.Worlds using (⊑-≼; module InvAt; world-after)
 open import denotation.Laws.Modulus using (ticks; ≺-≼-≺)
 open import denotation.Laws.Truth.Connect.Cuts using (sib-row)
@@ -31,7 +31,7 @@ open import simultaneous.TableCorr using (OkAt; Rel; nl-ev)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (asRow; asPut; Mode; ord-down; Ren; _⊕ˡ_; ⊕ˡ-++; ⊑-⊕ˡ; Twin; twin-ext; ord-ext)
 open import simultaneous.TableDen using (Admits; Aligned; tab-at)
-open import simultaneous.TableFair using (Good; good; there′; LinkedOn; lv-of; Parts; Fair; fair-to; fair-ext; Sees)
+open import simultaneous.TableFair using (Good; good; there′; LinkedOn; lv-of; Parts; Fair; fair-to; fair-ext; Sees; beyond)
 open import simultaneous.SibFair using (sib-twin)
 open import simultaneous.OwnSib using (own-sib)
 open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out; RestAt)
@@ -78,14 +78,14 @@ module SeatUnder {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       LParts : ∀ N {q a} → oM N q (out a) → Pos → Pos → (Pos → Set) → Set₁
       LParts N xo w w* K = Parts (maps env) ρ (Out.rel (LaneRec.lane (RC N xo))) N w w* K
 
-      -- The source seen from a pair: its rows but values, its puts on skips,
+      -- The source seen from a pair: its rows but values, its puts,
       -- and its values' markers.
       record SrcClear (N : ℕ) (w w* : Pos) : Set₁ where
         no-eta-equality
         constructor mkSrcClear
         field
           rows  : ∀ {k e} zs zs* → oM N k e → Unpinned e → (∀ {a} → ¬ e ≡ out a) → ¬ RO.Late N k → Fair (maps env) ρ N w w* asRow (k ⊕ˡ zs) (RO.φ N k ⊕ˡ zs*)
-          puts  : ∀ {k l} zs zs* → oM N k skip → RO.Put N k l → Fair (maps env) ρ N w w* asPut (k ⊕ˡ zs) (l ⊕ˡ zs*)
+          puts  : ∀ {k e l} zs zs* → oM N k e → (∀ {a} → ¬ e ≡ out a) → RO.Put N k l → Fair (maps env) ρ N w w* asPut (k ⊕ˡ zs) (l ⊕ˡ zs*)
           marks : ∀ {b a} zs zs* → oM N b (out a) → Fair (maps env) ρ N w w* asRow ((b ⊕ [ ix 0 ]) ⊕ˡ zs) ((val* N b ⊕ [ ix 0 ]) ⊕ˡ zs*)
 
       -- A lane's rows kept against another part: all but an end it hands off.
@@ -230,4 +230,4 @@ module SeatUnder {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         good (behind-see N B (there′ G))
           (subst₂ (Fair (maps env) ρ N w w* asRow) (sym e) (sym (trans e* (lφ-ext (RC N xo₁) c (ix 1 ∷ ls*))))
             (proj₁ (RL′.fair-apart (RC N xo₁) N ⦃ rc-ok N xo₁ ⦄ G) (ix 1 ∷ []) (sub (readerR (RS* N xo₁)) ∷ (proj₁ (lzs-sub (RC N xo₁) c) ++ (ix 1 ∷ ls*)))
-              (rt-tab N xo₁ yc) tt (end-nl N xo₁ yc lc) tt))
+              (rt-tab N xo₁ yc) tt (end-nl N xo₁ yc lc) tt)) (beyond G)

@@ -515,14 +515,15 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
     row-of* = row-of (scanIE f) z*
 
     place′ : ∀ {m e′} → TR (Q′ N) m e′ → Live (TR (Q′ N)) m
-           → instantOf m ≡ instantOf s* ⊎ Σ Pos λ k → Σ (Ev B) λ e → TR (P′ N) k e × Unpinned e × ¬ R.Late N k × Imaged′ k e × (φ k ≼ m ⊎ Leads′ k) × instantOf (φ k) ≡ instantOf m
+           → (instantOf m ≡ instantOf s* ⊎ Σ Pos λ k → Σ (Ev B) λ e → TR (P′ N) k e × Unpinned e × ¬ R.Late N k × Imaged′ k e × (φ k ≼ m ⊎ Leads′ k) × instantOf (φ k) ≡ instantOf m) ⊎ R.Hd N m
     place′ {m} y lv with q′→ {N} y
     ... | e₁ , sc , _ with C.place (proj₂ (row-of* sc)) (λ xe → lv (q′← (send xe)))
-    ...   | inj₁ e = inj₁ e
-    ...   | inj₂ (k , e₀ , x , un , nl , im , le , ie) =
-      let (e , x′ , un′) = fwd-row x un in inj₂ (k , e , x′ , un′ , nl , img-of x un im x′ , leadsOr {k} {m} le , ie)
+    ...   | inj₂ h = inj₂ h
+    ...   | inj₁ (inj₁ e) = inj₁ (inj₁ e)
+    ...   | inj₁ (inj₂ (k , e₀ , x , un , nl , im , le , ie)) =
+      let (e , x′ , un′) = fwd-row x un in inj₁ (inj₂ (k , e , x′ , un′ , nl , img-of x un im x′ , leadsOr {k} {m} le , ie))
 
-    corr′ : Corr s s* φ (R.Put N) (R.Late N) (TR (P′ N)) (TR (Q′ N))
+    corr′ : Corr s s* φ (R.Put N) (R.Late N) (R.Hd N) (TR (P′ N)) (TR (Q′ N))
     corr′ = record
       { row→ = row→′ ; late-put = late-put′ ; pin→ = pin→′ ; put-before = put-before′ ; pin-before = pin-before′ ; shown← = shown←′ ; place = place′
       ; mono = λ x x′ un un′ nl nl′ lt → let (_ , x₀ , u₀) = back-row x un ; (_ , x₁ , u₁) = back-row x′ un′ in C.mono x₀ x₁ u₀ u₁ nl nl′ lt
@@ -531,7 +532,7 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
 
   rel′ : Rel Sp P′ Q′ s s*
   rel′ = record
-    { φ = R.φ ; Put = R.Put ; Late = R.Late ; corr = λ N → At.corr′ N
+    { φ = R.φ ; Put = R.Put ; Late = R.Late ; Hd = R.Hd ; corr = λ N → At.corr′ N
     ; bk = R.bk
     ; in-bk = λ {N} x un nl → let (_ , x₀ , u₀) = At.back-row N x un in R.in-bk x₀ u₀ nl
     ; pb-few = R.pb-few

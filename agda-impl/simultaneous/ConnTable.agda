@@ -15,6 +15,7 @@ open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Bool using (Bool; true; false; T; if_then_else_; not)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Maybe using (Maybe)
+open import Data.Fin using () renaming (suc to fsuc)
 open import Data.Nat using (ℕ; _+_)
 open import simultaneous.SibPos using (sib-in; sib-out)
 open import simultaneous.ConnPos using (src-past; cut-body; if-case; if-t; if-f; if-t→; if-t←; if-f→; if-f←; any-in; key-row)
@@ -50,14 +51,15 @@ open import simultaneous.ConnPairX using (module ConnPairX)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB; PA)
 open import denotation.Up using (up; up-⊕)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.TablePos using (asRow; asRoot; Ren; ψ; π; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; shownᵇ; Alike;
+open import simultaneous.TablePos using (asRow; asRoot; Ren; ψ; π; hang; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; shownᵇ; Alike;
   alike; cut; cut-put; _⊕ˡ_; ⊑-⊕ˡ; ⊑ˡ-up)
-open import simultaneous.TableDen using (Maps; Aligned; aligned-⊕; alignedAt-⊕; AlignedAt; Admits; dbd; admits-step; admits-wk; tab-func; tab-flat; hbd; tab-at; w-mono⁼; drow)
-open import simultaneous.TableFair using (LinkedOn; BdFair; Fair; Good; Meet; Seated; fair-wk; Parts; seat-wk)
-open import simultaneous.TableEnv using (RestAt; Out; out-at; same-out; out-same; bd-read; SameBd; HotR; EnvR; envR; maps; lw; lw*; hot; hot-coh; EnvCut; World; hot-at; FairAll; HangTo; HangFrom)
+open import simultaneous.TableDen using (Maps; HotsLive; Aligned; aligned-⊕; alignedAt-⊕; AlignedAt; Admits; dbd; admits-step; admits-wk; tab-func; tab-flat; hbd; tab-at; w-mono⁼; drow)
+open import simultaneous.TableFair using (EnvCut; LinkedOn; BdFair; Fair; Good; Meet; Seated; fair-wk; Parts; seat-wk; seat-of)
+open import simultaneous.TableEnv using (RestAt; Out; out-at; same-out; out-same; bd-read; SameBd; HotR; EnvR; envR; maps; lw; lw*; hot; hot-coh; World; hot-at; HangTo; HangFrom; hang-mark; hangs→; hangs←)
+open import simultaneous.Hung using (hung-seat)
 open import simultaneous.TableFlat using (any-≟; module TabRows)
 open import quickcheck.Tabled.Exact.Base using (complete; sound)
-open import simultaneous.TableHot using (annotate-tag; annotate-to; reader*; annZs; endZs; end-false; annotate-bd; module ConnEnv; conn-hot; conn-hot-coh)
+open import simultaneous.TableHot using (annotate-tag; annotate-to; reader*; annZs; endZs; end-false; annotate-bd; SrcHang; module ConnEnv; conn-hot; conn-hot-coh)
 open import simultaneous.AnnRows using (module Ann)
 open import simultaneous.TableKit using (m-end)
 open TabRows using (endAt; endAt-I; endAt-E)
@@ -133,14 +135,27 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
                    → Fair (Ψ′ Rs) ρ′ N (y ⊕ˡ (l ∷ ls)) (Rel.φ R N y ⊕ˡ (l* ∷ ls*)) asRoot r r*
 
   postulate
-    -- EACH HOT'S HANGS ARE ITS IMAGE'S, the new hot's its source's: the
-    -- source's partners, its hangs in its region, which every
-    -- subscription in the body precedes in its instant, and an old hot's
-    -- as before, the new hot's rows among those they are fair against.
-    conn-hangs→ : ∀ {Sp₀} (Rs : Src Sp₀) → ∀ {X} (i : X ∈ A ∷ Γ) N {b g} → dbd D′ i N b g
-                → Σ Pos λ b* → Σ Tag λ g* → dbd D*′ (ext ρι (∈-map⁺ AIE i)) N b* g* × FairAll (Ψ′ Rs) ρ′ D′ D*′ N b b* × HangTo (FairAll (Ψ′ Rs) ρ′ D′ D*′ N) g g*
-    conn-hangs← : ∀ {Sp₀} (Rs : Src Sp₀) → ∀ {X} (i : X ∈ A ∷ Γ) N {b* g*} → dbd D*′ (ext ρι (∈-map⁺ AIE i)) N b* g*
-                → Σ Pos λ b → Σ Tag λ g → dbd D′ i N b g × FairAll (Ψ′ Rs) ρ′ D′ D*′ N b b* × HangFrom (FairAll (Ψ′ Rs) ρ′ D′ D*′ N) g g*
+    -- THE NEW HOT'S HANGS ARE ITS IMAGE'S, its source's: the source's
+    -- partners, each cutting its rows and its puts both ways, annotated.
+    conn-src-hangs→ : ∀ {Sp₀} (Rs : Src Sp₀) N ⦃ _ : OkAt Sp₀ N ⦄ → HotsLive (maps env) N → ∀ {b g} → dbd D′ (here refl) N b g
+                    → Σ Pos λ b* → Σ Tag λ g* → dbd D*′ (ext ρι (here refl)) N b* g* × hang (srcMap Rs N) b b* × HangTo (hang (srcMap Rs N)) g g*
+    conn-src-hangs← : ∀ {Sp₀} (Rs : Src Sp₀) N ⦃ _ : OkAt Sp₀ N ⦄ → HotsLive (maps env) N → ∀ {b* g*} → dbd D*′ (ext ρι (here refl)) N b* g*
+                    → Σ Pos λ b → Σ Tag λ g → dbd D′ (here refl) N b g × hang (srcMap Rs N) b b* × HangFrom (hang (srcMap Rs N)) g g*
+
+  -- EACH HOT'S HANGS ARE ITS IMAGE'S, an old hot's as before.
+  conn-hang-mark : ∀ {Sp₀} (Rs : Src Sp₀) → ∀ {X} (i : X ∈ A ∷ Γ) N {z z*} → hang (Ψ′ Rs i N) z z* → Mark (dbd D′ i N) z
+  conn-hang-mark Rs (here refl) N {z} H = subst (λ B → Mark (B N) z) (sym hD-bd) (SrcHang.marked H)
+  conn-hang-mark Rs (there j)   N h     = hang-mark env j N h
+
+  conn-hangs→ : ∀ {Sp₀} (Rs : Src Sp₀) → ∀ {X} (i : X ∈ A ∷ Γ) N → HotsLive (Ψ′ Rs) N → ∀ {b g} → dbd D′ i N b g
+              → Σ Pos λ b* → Σ Tag λ g* → dbd D*′ (ext ρι (∈-map⁺ AIE i)) N b* g* × hang (Ψ′ Rs i N) b b* × HangTo (hang (Ψ′ Rs i N)) g g*
+  conn-hangs→ Rs (here refl) N lv bd = conn-src-hangs→ Rs N ⦃ lv (here refl) ⦄ (λ k → lv (there k)) bd
+  conn-hangs→ Rs (there j)   N lv bd = hangs→ env j N (λ k → lv (there k)) bd
+
+  conn-hangs← : ∀ {Sp₀} (Rs : Src Sp₀) → ∀ {X} (i : X ∈ A ∷ Γ) N → HotsLive (Ψ′ Rs) N → ∀ {b* g*} → dbd D*′ (ext ρι (∈-map⁺ AIE i)) N b* g*
+              → Σ Pos λ b → Σ Tag λ g → dbd D′ i N b g × hang (Ψ′ Rs i N) b b* × HangFrom (hang (Ψ′ Rs i N)) g g*
+  conn-hangs← Rs (here refl) N lv bd = conn-src-hangs← Rs N ⦃ lv (here refl) ⦄ (λ k → lv (there k)) bd
+  conn-hangs← Rs (there j)   N lv bd = hangs← env j N (λ k → lv (there k)) bd
 
   -- An old hot's elaborated reader lists as it did.
   old-reads : ∀ {X} (j : X ∈ Γ) n′ q* → Tab* n′ (ext ρι) (connected (there j)) ρ*′ q* ≡ Tab* n′ ρι (connected j) ρ* q*
@@ -167,7 +182,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
       ; fair-apart = conn-old-apart Rs j n′ q q* ad ad* al lk
       ; own-seat  = conn-old-seat Rs j n′ q q* ad ad* al lk
       ; put-roots = conn-old-put-roots Rs j n′ q q* ad ad* al lk
-      }) (Out.bd-pin O) (subst (SameBd _) (sym (bd-read n′ (ρι (∈-map⁺ AIE j)) _ ρ* u* (hbd hD*) (dbd (lw* env)) q*)) (Out.bd-pin* O))
+      }) (Out.bd-pin O) (subst (SameBd _) (sym (bd-read n′ (ρι (∈-map⁺ AIE j)) _ ρ* u* (hbd hD*) (dbd (lw* env)) q*)) (Out.bd-pin* O)) (λ h → let (i , r) = Out.hears O h in fsuc i , r)
       where
         O : Out n′ (connected j) ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) q q*
         O = hot env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk)
@@ -187,7 +202,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     hot-old Rs j _ _ n′ q q* ad ad* al lk N y = out-same (connected-wk (3 +_) n′ j (λ N → hotOf (σ N)) ρ q) (old-reads j n′ q*)
 
   env′ : ∀ {Sp₀} → Src Sp₀ → EnvR ρ′ (ext ρι) ρ*′
-  env′ Rs = envR (Ψ′ Rs) D′ D*′ hots hots-coh unended′ (conn-hangs→ Rs) (conn-hangs← Rs)
+  env′ Rs = envR (Ψ′ Rs) D′ D*′ hots hots-coh unended′ (conn-hang-mark Rs) (conn-hangs→ Rs) (conn-hangs← Rs)
     where
       hots : ∀ {X} (i : X ∈ A ∷ Γ) → HotR i ρ′ (ext ρι) ρ*′ (Ψ′ Rs) D′ D*′
       hots (here refl) = conn-hot n s ρ uρ ρι ρ* uρ* env p p* a a* Rs
@@ -687,6 +702,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
       where
         sib : ∀ i → ¬ i ≡ 1 → Meet asRow (p ⊕ [ ix i ]) (p* ⊕ [ ix i ]) b b*
         sib i ne = BdFair.ords bf (ConnFair.ct-sib-fair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk N ne)
+          (hung-seat env N (seat-of lk N) [ ix i ] [ ix i ])
 
     -- AN ELABORATED SOURCE BOUNDARY IS ANNOTATED: in the burst, held by
     -- the annotation; past it, kept with its tag.

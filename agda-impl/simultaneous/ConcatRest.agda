@@ -63,7 +63,8 @@ module ConcatRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       ; src-back = λ N ⦃ ok ⦄ xo → SeatChainRest.Over.src-back n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J N ⦃ ok ⦄ (ch N ⦃ ok ⦄ xo)
       ; mark-back = λ N ⦃ ok ⦄ xo → SeatChainRest.Over.mark-back n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J N ⦃ ok ⦄ (ch N ⦃ ok ⦄ xo)
       ; lanes-back = SeatChain.Over.Chained.lanes-back n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk (Seating.plain Sg) ch
-          (λ N {q} {a} {q′} {a′} {q₁} {a₁} {c} {xo} {xo′} {xo₁} → one N {q} {a} {q′} {a′} {q₁} {a₁} {c} {xo} {xo′} {xo₁}) }
+          (λ N {q} {a} {q′} {a′} {q₁} {a₁} {c} {xo} {xo′} {xo₁} → one N {q} {a} {q′} {a′} {q₁} {a₁} {c} {xo} {xo′} {xo₁})
+      ; pin-off = λ N ⦃ ok ⦄ xo → SeatChainRest.Over.chain-pin n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J N ⦃ ok ⦄ (ch N ⦃ ok ⦄ xo) }
 
   module Rest {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
               (k : ℕ) where

@@ -45,7 +45,7 @@ open import simultaneous.TableKit using (TR; ends; m-ss; m-end) renaming (M to M
 open import simultaneous.TablePos using (Ren; Tab; asRow; _⊕ˡ_; ⊑-⊕ˡ; inst-ˡ; ord-ext)
 open import simultaneous.TableDen using (HotsLive; Admits; tab-at; den)
 open import simultaneous.TableFair using (Fair)
-open import simultaneous.TableEnv using (EnvR; lw; lw*; Out; RestAt; maps; unended)
+open import simultaneous.TableEnv using (EnvR; Heard; heard-in; lw; lw*; Out; RestAt; maps; unended)
 open import simultaneous.TableRows using (part-≺)
 open import simultaneous.LaneEndSched using (laneX; laneXt; readerR)
 open import simultaneous.TableFlat using (module Flat)
@@ -390,18 +390,19 @@ module LaneCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       where i = Corr.home (Rel.corr (Out.rel (LaneRec.lane R)) N) x un nl
 
     -- WHERE A ROW OF `laneˢ` LIES: in the lane's subscription's instant,
-    -- or a live elaborated row's, placed by the record; a row past the
-    -- elaborated end lies in the end's instant, the shown end not being
-    -- before it.
+    -- or a live elaborated row's, placed by the record or heard as it is;
+    -- a row past the elaborated end lies in the end's instant, the shown
+    -- end not being before it.
     LPlace : ∀ {N} → LaneRec N → Pos → Set
-    LPlace {N} R = PlaceBy.Place (LaneRec.st R) (LaneRec.stE R) (lφ R) (lPut R) (Rel.Late (Out.rel (LaneRec.lane R)) N) (LaneRec.tab R) (TR (LT R))
+    LPlace {N} R m = PlaceBy.Place (LaneRec.st R) (LaneRec.stE R) (lφ R) (lPut R) (Rel.Late (Out.rel (LaneRec.lane R)) N) (LaneRec.tab R) (TR (LT R)) m ⊎ Heard ρι ρ* N m
 
     lane-from : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄ {m z e} → TR (LaneRec.tab* R) z e → Live (TR (LaneRec.tab* R)) z → instantOf z ≡ instantOf m → LPlace R m
-    lane-from {N} R {m} yz lz iz with Corr.place (Rel.corr (Out.rel (LaneRec.lane R)) N) yz lz
-    ... | inj₁ i = inj₁ (trans (sym iz) (trans i (i-X (LaneRec.stE R))))
-    ... | inj₂ (k , _ , x , un , nl , _ , _ , ik) =
+    lane-from {N} R {m} {z} yz lz iz with Corr.place (Rel.corr (Out.rel (LaneRec.lane R)) N) yz lz
+    ... | inj₂ h = inj₂ (heard-in ρι ρ* z m iz (Out.hears (LaneRec.lane R) h))
+    ... | inj₁ (inj₁ i) = inj₁ (inj₁ (trans (sym iz) (trans i (i-X (LaneRec.stE R)))))
+    ... | inj₁ (inj₂ (k , _ , x , un , nl , _ , _ , ik)) = inj₁ (
           PlaceBy.place-by (LaneRec.st R) (LaneRec.stE R) (lφ R) (lPut R) (Rel.Late (Out.rel (LaneRec.lane R)) N) (LaneRec.tab R) (TR (LT R))
-            (lane-row→ R) (lane-inst R) (lane-home R) {m = m} x un nl (trans (i-lφ R k) (trans ik iz))
+            (lane-row→ R) (lane-inst R) (lane-home R) {m = m} x un nl (trans (i-lφ R k) (trans ik iz)))
 
     -- The elaborated end: nothing ends before it.
     end-live : ∀ {N} (R : LaneRec N) {c} → TR (LaneRec.tab* R) c end → Live (TR (LaneRec.tab* R)) c
@@ -428,11 +429,11 @@ module LaneCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         past {z} yz iz (no ne)                   = lane-from R {m} yz (λ {c} yc cz → ne (c , (yc , cz) , ≺→≼ {c} {z} cz)) iz
 
         at : instantOf m ≡ instantOf (LaneRec.stE R) ⊎ Σ Pos (λ z → Σ (Ev (IE B)) λ e → TR (LaneRec.tab* R) z e × instantOf z ≡ instantOf m) → LPlace R m
-        at (inj₁ i)                = inj₁ i
+        at (inj₁ i)                = inj₁ (inj₁ i)
         at (inj₂ (z , _ , yz , iz)) = past yz iz (endedP? (LaneRec.tab* R) (_≺ z) (λ k → T? (k <ᵖ z)) z)
 
     lane-corr : ∀ {N} (R : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl R) N ⦄
-              → Corr {B} (LaneRec.st R) (LaneRec.stE R) (lφ R) (lPut R) (Rel.Late (Out.rel (LaneRec.lane R)) N) (TR (LaneRec.tab R)) (TR (LT R))
+              → Corr {B} (LaneRec.st R) (LaneRec.stE R) (lφ R) (lPut R) (Rel.Late (Out.rel (LaneRec.lane R)) N) (Heard ρι ρ* N) (TR (LaneRec.tab R)) (TR (LT R))
     lane-corr R = record
       { row→ = lane-row→ R ; late-put = lane-late-put R ; pin→ = lane-pin→ R
       ; put-before = lane-put-before R ; pin-before = lane-pin-before R

@@ -442,7 +442,7 @@ module ColdTab {A : Set} (m : From A 0) (n : ℕ) {Δ : List Set} (ρ* : ℕ →
     img x with cold-fwd (walk-ren→ x)
     ... | e′ , y , mm = e′ , subst (λ l → TR _ l e′) (sym (φ-im x)) y , mm
 
-    corr′ : ∀ N → Corr p p* (φ′ N) (Put′ N) (λ _ → ⊥) (TR (P N)) (TR (Q N))
+    corr′ : ∀ N → Corr p p* (φ′ N) (Put′ N) (λ _ → ⊥) (λ _ → ⊥) (TR (P N)) (TR (Q N))
     corr′ N = record
       { row→ = λ { (_ , refl , x) _ → inj₁ (img x , λ ()) }
       ; late-put = λ ()
@@ -450,7 +450,7 @@ module ColdTab {A : Set} (m : From A 0) (n : ℕ) {Δ : List Set} (ρ* : ℕ →
       ; put-before = λ _ ()
       ; pin-before = λ _ ()
       ; shown← = shown′
-      ; place = place′
+      ; place = λ y lv → inj₁ (place′ y lv)
       ; mono = λ { (_ , refl , x) (_ , refl , x′) _ _ _ _ lt → φ-mono x x′ lt }
       ; inst = λ { (_ , refl , x) (_ , refl , x′) _ _ _ _ → φ-inst x x′ }
       ; home = λ { (_ , refl , x) _ _ → φ-home x } }
@@ -484,7 +484,7 @@ module ColdTab {A : Set} (m : From A 0) (n : ℕ) {Δ : List Set} (ρ* : ℕ →
 
   rel′ : ∀ {H} → Ok H p → ∀ {Sp} → (∀ N ⦃ _ : OkAt Sp N ⦄ → tick p* ≡ tick p) → Rel Sp P Q p p*
   rel′ ok {Sp} tk = record
-    { φ = φ′ ; Put = Put′ ; Late = λ _ _ → ⊥ ; corr = λ N → Tk.corr′ (tk N) N
+    { φ = φ′ ; Put = Put′ ; Late = λ _ _ → ⊥ ; Hd = λ _ _ → ⊥ ; corr = λ N → Tk.corr′ (tk N) N
     ; bk = λ _ → bk′
     ; in-bk = λ { {N} (_ , refl , x) _ _ → Tk.φ-back (tk N) {N} x }
     ; pb-few = λ _ _ → [] , λ ()

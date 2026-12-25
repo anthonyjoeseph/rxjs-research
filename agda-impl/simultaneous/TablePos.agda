@@ -185,7 +185,7 @@ Placed q q* y l = (q ≺ y → q* ≺ l) × ¬ (q ⊑ y) × ¬ (q* ⊑ l) × (q*
 
 -- A run's map onto its elaborated run: each row's image, each row's late
 -- placements, and its late rows.
-record HotMap : Set₁ where
+record HotMap : Set₂ where
   constructor hotMap
   field
     ψ    : Pos → Pos
@@ -193,6 +193,8 @@ record HotMap : Set₁ where
     late : Pos → Set
     -- The cut is one the hot's source is related at.
     live : Set
+    -- A hang of the hot's source, and its image's.
+    hang : Pos → Pos → Set₁
 open HotMap public
 
 -- A table's rows cut alike, along a map: each row not late with its

@@ -73,7 +73,7 @@ module SpinTab {A : Set} (p p* : Pos) where
   same {q = q} x with sp→ x
   ... | i , _ , refl , _ = inst-⊕ q [ ix i ]
 
-  corr′ : ∀ N → Corr p p* (φ′ N) (Put′ N) (λ _ → ⊥) (TR (P N)) (TR (Q N))
+  corr′ : ∀ N → Corr p p* (φ′ N) (Put′ N) (λ _ → ⊥) (λ _ → ⊥) (TR (P N)) (TR (Q N))
   corr′ N = record
     { row→ = row→′
     ; late-put = λ ()
@@ -81,7 +81,7 @@ module SpinTab {A : Set} (p p* : Pos) where
     ; put-before = λ _ ()
     ; pin-before = λ _ ()
     ; shown← = shown←′
-    ; place = λ y _ → inj₁ (same y)
+    ; place = λ y _ → inj₁ (inj₁ (same y))
     ; mono = λ x x′ un un′ _ _ → mono′ x x′ un un′
     ; inst = λ {k} {k′} x x′ _ _ _ _ →
         mk⇔ (λ _ → trans (same x) (sym (same x′)))
@@ -108,7 +108,7 @@ module SpinTab {A : Set} (p p* : Pos) where
 
   rel′ : ∀ {Sp} → Rel Sp P Q p p*
   rel′ = record
-    { φ = φ′ ; Put = Put′ ; Late = λ _ _ → ⊥ ; corr = λ N → corr′ N
+    { φ = φ′ ; Put = Put′ ; Late = λ _ _ → ⊥ ; Hd = λ _ _ → ⊥ ; corr = λ N → corr′ N
     ; bk = λ _ l → [ p ⊕ [ lastL l ] ]
     ; in-bk = λ x un _ → in-bk′ x un
     ; pb-few = λ _ _ → [] , λ ()

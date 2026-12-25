@@ -237,14 +237,15 @@ module EvTab {A B : Set} (f : A → B) (g : IE A → IE B)
   ...   | k , e , eq , x , un , nl , mt = k , ev f e , eq , tr-map← f (P N) x , un← f e un , nl , lift mt
 
   place′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {m e′} → TR (Q′ N) m e′ → Live (TR (Q′ N)) m
-         → instantOf m ≡ instantOf s* ⊎ Σ Pos λ k → Σ (Ev B) λ e → TR (P′ N) k e × Unpinned e × ¬ R.Late N k × Img′ N k e
-             × (R.φ N k ≼ m ⊎ Leads′ N k) × instantOf (R.φ N k) ≡ instantOf m
+         → (instantOf m ≡ instantOf s* ⊎ Σ Pos λ k → Σ (Ev B) λ e → TR (P′ N) k e × Unpinned e × ¬ R.Late N k × Img′ N k e
+             × (R.φ N k ≼ m ⊎ Leads′ N k) × instantOf (R.φ N k) ≡ instantOf m) ⊎ R.Hd N m
   place′ N {m} y lv with tr-map→ g (Q N) y
   ... | e₀′ , y₀ , refl with Corr.place (R.corr N) y₀ (live-map← g (Q N) lv)
-  ...   | inj₁ e = inj₁ e
-  ...   | inj₂ (k , e , x , un , nl , im , le , ie) = inj₂ (k , ev f e , tr-map← f (P N) x , un← f e un , nl , img→ im , leadsOr {m = m} le , ie)
+  ...   | inj₂ h = inj₂ h
+  ...   | inj₁ (inj₁ e) = inj₁ (inj₁ e)
+  ...   | inj₁ (inj₂ (k , e , x , un , nl , im , le , ie)) = inj₁ (inj₂ (k , ev f e , tr-map← f (P N) x , un← f e un , nl , img→ im , leadsOr {m = m} le , ie))
 
-  corr′ : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr s s* (R.φ N) (R.Put N) (R.Late N) (TR (P′ N)) (TR (Q′ N))
+  corr′ : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr s s* (R.φ N) (R.Put N) (R.Late N) (R.Hd N) (TR (P′ N)) (TR (Q′ N))
   corr′ N = record
     { row→ = row→′ N ; late-put = late-put′ N ; pin→ = pin→′ N ; put-before = put-before′ N ; pin-before = pin-before′ N
     ; shown← = shown←′ N ; place = place′ N
@@ -254,7 +255,7 @@ module EvTab {A B : Set} (f : A → B) (g : IE A → IE B)
 
   rel′ : Rel Sp P′ Q′ s s*
   rel′ = record
-    { φ = R.φ ; Put = R.Put ; Late = R.Late ; corr = λ N → corr′ N
+    { φ = R.φ ; Put = R.Put ; Late = R.Late ; Hd = R.Hd ; corr = λ N → corr′ N
     ; bk = R.bk
     ; in-bk = λ {N} x un nl → let (_ , x₀ , u₀) = back-row N x un in R.in-bk x₀ u₀ nl
     ; pb-few = R.pb-few

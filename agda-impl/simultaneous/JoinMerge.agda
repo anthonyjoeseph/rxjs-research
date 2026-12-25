@@ -27,9 +27,9 @@ open import Relation.Nullary using (¬_; Dec) renaming (yes to yesᵈ; no to no�
 open import Tree using (Obs; mergeᶠ)
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Unpinned; _≺_; Ev; out; skip; end; EmissionSet; Superseded; module Joining)
+open import denotation.EmissionSet using (Unpinned; _≺_; _≼_; Ev; out; skip; end; pin; EmissionSet; Superseded; module Joining)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-≼; inW; step; plain-ix; module InvAt)
-open import denotation.Laws.Modulus using (≺-≼-≺; ≺-trans; ≺-ext)
+open import denotation.Laws.Modulus using (≺-≼-≺; ≼-≺-≺; ≺-trans; ≺-ext)
 open import simultaneous.Horizon using (Tag; free; held; module Cuts)
 open import simultaneous.HorizonTree using (bd; bdP)
 open import simultaneous.HorizonJoin using (module MergeJ; module JoinJ; module JoinBd)
@@ -41,7 +41,9 @@ open import simultaneous.HorizonCorr using (ix0-first)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; nl-ev)
-open import simultaneous.TablePos using (asRow; Ren; Order; Twin; twin-ext; ord-down; _⊕ˡ_; ⊑-⊕ˡ; Lvl; cut)
+open import simultaneous.TableKit using (TR)
+open import simultaneous.RowOut using (pin-out)
+open import simultaneous.TablePos using (asRow; Ren; Tab*; wk; Order; Twin; twin-ext; ord-down; _⊕ˡ_; ⊑-⊕ˡ; Lvl; cut)
 open import simultaneous.PosDown using (down; lvl-sub*)
 open import simultaneous.SibFair using (sib-twin)
 open import simultaneous.OwnSib using (own-sib)
@@ -207,7 +209,7 @@ module JoinMerge {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         to-src N = fair-dn {Ψ = Ψ} {ρ = ρ} {N = N} {p = p} {p* = p*} [] spZs
 
         good-src : ∀ N {w w*} → Good Ψ ρ N p p* w w* → Good Ψ ρ N p sp* w w*
-        good-src N (good there′ back) = good (to-src N there′) (fair-ext {Ψ = Ψ} {ρ = ρ} {N = N} [] spZs back)
+        good-src N (good there′ back beyond) = good (to-src N there′) (fair-ext {Ψ = Ψ} {ρ = ρ} {N = N} [] spZs back) beyond
 
       seat-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) {b u u*} → Fair Ψ ρ N p p* b u u* → LFair N q b u u*
       seat-fair N {q} xo F = fair-to {Ψ = Ψ} {ρ = ρ} {N = N} {p = p} {p* = p*} (λ {b} {u} {u*} G → ord {b} {u} {u*} G) (ord F) F
@@ -231,6 +233,14 @@ module JoinMerge {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       seat-world N xo =
         w-mono⁼ (λ hh → let (_ , i , _ , r) = dlist (lw env) {N} hh in at-hot ρ i r)
           (inW (step (inW (InvAt.world (tab-at n s uρ (lw env) ad N) xo)) plain-ix))
+
+      -- A pin of the source's connecting past a lane's subscription, past
+      -- its value.
+      seat-pin : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k r l′ p′} → oM N q (out a) → oM N k (pin r) → RO.Put N k l′ → TR (Tab* n (wk ρι) s ρ*s sp* N) l′ (pin p′)
+               → laneX (st* N q) ≺ p′ → ∀ {y} → World ρ N (q ⊕ [ ix 1 ]) y → ¬ r ⊑ y
+      seat-pin N {q} {p′ = p′} xo xk pu yl lt =
+        pin-out n s uρ (lw env) ad {N} xo xk (SR.pin-own N xo tt (nlv N xo) xk pu yl
+          (≼-≺-≺ {RO.φ N q} {laneX (st* N q)} {p′} (subst (RO.φ N q ≼_) (lx-eq N xo) (⊑-≼ (⊑-⊕ˡ (RO.φ N q) (sub c₁ ∷ LS (st* N q))))) lt))
 
       LRow : ∀ N → Pos → Pos → Pos → Set₁
       LRow N q w w* = Fair Ψ ρ N w w* asRow (q ⊕ [ ix 1 ]) (laneX (st* N q))
@@ -308,4 +318,5 @@ module JoinMerge {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       rests H = record
         { seat-fair = seat-fair ; seat-seen = seat-seen ; seat-world = λ N xo → seat-world N xo ; seat-back = seat-back
         ; src-back = src-back ; mark-back = mark-back
-        ; lanes-back = λ N xo xo′ ne → inj₁ (Good.there′ (lane-good N xo xo′ ne)) }
+        ; lanes-back = λ N xo xo′ ne → inj₁ (Good.there′ (lane-good N xo xo′ ne))
+        ; pin-off = seat-pin }

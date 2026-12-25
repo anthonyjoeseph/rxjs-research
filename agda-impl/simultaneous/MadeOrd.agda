@@ -51,7 +51,7 @@ open import simultaneous.TableEnv using (Rest; shown-un)
 open import simultaneous.TableFair using (Live; Fair; fair; fair-ord; fair-link; fair-read; fair-root; fair-to; fair-ext; fair-rt;
   ord-meet; mkClears; mkLanes; clear; Sees; Cue; Seated; seated; clears; free; roots; hots;
   cued; seat-dn; seat-at; seat-lanes; lane-back; lane-same; LinkedOn; seat-of; Parts; there′;
-  back; BdFair; bdFair)
+  back; BdFair; bdFair; watch; wcut)
 open import simultaneous.TableKit using (Rows; TR)
 open import simultaneous.TablePos using (Mode; asRow; asPut; asRoot; Order; Twin; Behind; Linked; framed; cascaded; Lvl; Placed;
   Alike; alike; alike-l; alike-r*; _⊕ˡ_; inst-ˡ; shownᵇ; linked-l; linked-l*; linked-r*;
@@ -425,7 +425,8 @@ module Made (p p* : Pos) (cs : List Label) where
       (λ { refl q* → ro (trans (sym im) q*) })
       (λ i cu → proj₁ (hots s i cu) , λ q q* → let F = proj₂ (hots s i cu) q q* in fair-to sees (sees F) F)
       (cued s)
-      (λ i {h} {_} {x} {ys} ws rh q → ⊥-elim (hot-off i rh mk (trans (lane-inst {h = h} {sub x} {ys} q) (inst-ˡ (cascade T e l ∙ []) ws)))))
+      (λ i {h} {_} {x} {ys} ws rh q → ⊥-elim (hot-off i rh mk (trans (lane-inst {h = h} {sub x} {ys} q) (inst-ˡ (cascade T e l ∙ []) ws))))
+      (λ i h → let F = watch s i h in fair-to sees (sees F) F) (wcut s))
       where
         sees : Sees Ψ ρ N p p* (cascade T e l ∙ []) m
         sees F = rw-twin F r
@@ -461,7 +462,7 @@ module Made (p p* : Pos) (cs : List Label) where
         (rw-fair (view-at (λ {m} {u} {u*} F → ord-down {m} {u} {u*} (l ∷ ls) (l* ∷ ls*) (rw-twin F ry))) rz
           (λ {c} {c*} mk w → ord-down {asRoot} {c} {c*} (l ∷ ls) (l* ∷ ls*) (mk-row mk ry (Past.top pa mk w)))
           (ord-down {asRow} {z} {z*} (l ∷ ls) (l* ∷ ls*) (rw-rw rz ry (λ e → Past.off pa (sym e)))) [] []))
-      (λ F → ord-meet (rw-twin F rz))
+      (λ F _ → ord-meet (rw-twin F rz))
       (λ G → fair-rt (rw-fair (view-of (back G)) rz (λ mk _ → mk-twin (there′ G) mk) (twin-sym (rw-twin (there′ G) rz)) [] []))
 
 ------------------------------------------------------------------------

@@ -524,7 +524,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     src-lane-put : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k l k′ e′} (xo : oM N q (out a)) → RT N xo k′ e′ → RS N xo ≺ k′ → Unpinned e′ → ¬ RL (RC N xo) k′
                  → SrcPut N k l → ¬ k ⊑ k′ → k ≺ k′ → l ≼ φ′ N k′
     src-lane-put N {k′ = k′} xo y ly un nl (l′ , x₀ , pu , eq , _) nu lt =
-      subst (_≼ φ′ N k′) (sym (trans eq (srcAt-ˡ N l′))) (put-lane N xo y ly un nl (SrcClear.puts (SO.src-clear N xo) [] (srcZs N l′) x₀ pu) nu lt)
+      subst (_≼ φ′ N k′) (sym (trans eq (srcAt-ˡ N l′))) (put-lane N xo y ly un nl (SrcClear.puts (SO.src-clear N xo) [] (srcZs N l′) x₀ (λ ()) pu) nu lt)
 
     lane-before : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e₀ e l k′ e′} → TR (Pd op N) k e → (xo : oM N q (out a)) → RT N xo k e₀ → RS N xo ≺ k
                 → (¬ e₀ ≡ end → e₀ ≡ e) → Put′ N k l

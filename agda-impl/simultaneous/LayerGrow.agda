@@ -17,7 +17,7 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁻)
 open import Data.Maybe using (Maybe; just)
 open import Data.Product using (Σ; _×_; _,_)
-open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
+open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′) renaming (map₁ to ⊎-map₁)
 open import Data.Empty using (⊥-elim)
 open import Function using (mk⇔; Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans)
@@ -28,7 +28,6 @@ open import Tree using (Obs; connect)
 open import denotation.Position using (Pos; ix; inside; _⊕_; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; _≺_; _≼_)
-open import denotation.Laws.Modulus using (≼-trans)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows; ends; bind; hotOf; connRows; module ConnL)
 open import quickcheck.Tabled.Exact.Base using (single⁻; when⁻; if⁻; cm⁻; bind⁻)
@@ -64,35 +63,21 @@ re-anchor : ∀ {A : Set} {s* s*′ φ Late} {L : EmissionSet A} {L* : EmissionS
 re-anchor ins (inj₁ eq) = inj₁ (trans eq (sym ins))
 re-anchor ins (inj₂ r)  = inj₂ r
 
--- BORROWED: in the subscription's instant, or past a row of the run in
--- that row's own instant.
-Borrow : ∀ {X : Set} → EmissionSet X → Pos → Pos → Set
-Borrow {X} L* s* m = instantOf m ≡ instantOf s* ⊎ Σ Pos λ m′ → Σ (Ev X) λ e′ → L* m′ e′ × m′ ≼ m × instantOf m′ ≡ instantOf m
-
--- A borrowed row is placed as the row it borrows from.
-borrow : ∀ {A s s* s*′ φ Put Late} {L : EmissionSet A} {L* : EmissionSet (IE A)} → Corr s s* φ Put Late L L*
-       → instantOf s*′ ≡ instantOf s* → ∀ {m} → Live L* m → Borrow L* s*′ m → PlacedRow s*′ φ Late L L* m
-borrow C ins lv (inj₁ eq) = inj₁ eq
-borrow {φ = φ} C ins {m} lv (inj₂ (m′ , e′ , y , le , eqi)) with Corr.place C y (λ {c} yc → ≼-trans {m′} {m} {c} le (lv yc))
-... | inj₁ eq = inj₁ (trans (sym eqi) (trans eq (sym ins)))
-... | inj₂ (k , e , x , un , nl , im , ld , eq) =
-  inj₂ (k , e , x , un , nl , im , [ (λ l → inj₁ (≼-trans {φ k} {m′} {m} l le)) , inj₂ ]′ ld , trans eq eqi)
-
 -- THE GROWN CORRESPONDENCE: the run's rows kept, every other row a mark,
 -- placed while the run has not ended before it.
-corr-grow : ∀ {A s s* s*′ φ Put Late} {L : EmissionSet A} {L* K* : EmissionSet (IE A)}
+corr-grow : ∀ {A s s* s*′ φ Put Late Hd} {L : EmissionSet A} {L* K* : EmissionSet (IE A)}
           → instantOf s*′ ≡ instantOf s*
           → (∀ {k e} → L* k e → K* k e)
-          → (∀ {m e′} → K* m e′ → L* m e′ ⊎ (MarkEv e′ × (Live L* m → PlacedRow s*′ φ Late L L* m)))
-          → Corr s s* φ Put Late L L* → Corr s s*′ φ Put Late L K*
-corr-grow {A} {s} {s*} {s*′} {φ} {Put} {Late} {L} {L*} {K*} ins to* grow C = record
+          → (∀ {m e′} → K* m e′ → L* m e′ ⊎ (MarkEv e′ × (Live L* m → PlacedRow s*′ φ Late L L* m ⊎ Hd m)))
+          → Corr s s* φ Put Late Hd L L* → Corr s s*′ φ Put Late Hd L K*
+corr-grow {A} {s} {s*} {s*′} {φ} {Put} {Late} {Hd} {L} {L*} {K*} ins to* grow C = record
   { row→ = λ x un → [ (λ { (im , nl) → inj₁ (imaged im , nl) }) , (λ { (eq , lt , pa) → inj₂ (eq , lt , putAt pa) }) ]′ (C.row→ x un)
   ; late-put = λ lt x → let (eq , pa) = C.late-put lt x in eq , putAt pa
   ; pin→ = λ x → let ((l , p′ , y , pl , bf) , h) = C.pin→ x in (l , p′ , to* y , pl , bf) , homed h
   ; put-before = C.put-before
   ; pin-before = C.pin-before
   ; shown← = λ y sh → [ (λ y′ → C.shown← y′ sh) , (λ { (mk , _) → ⊥-elim (mark-hidden mk sh) }) ]′ (grow y)
-  ; place = λ {m} y lv → placed {m} ([ (λ y′ → re-anchor {s* = s*} {s*′ = s*′} {φ = φ} {Late = Late} {L = L} {L* = L*} ins {m} (C.place y′ (live {m} lv))) , (λ { (_ , pl) → pl (live {m} lv) }) ]′ (grow y))
+  ; place = λ {m} y lv → ⊎-map₁ (placed {m}) ([ (λ y′ → ⊎-map₁ (re-anchor {s* = s*} {s*′ = s*′} {φ = φ} {Late = Late} {L = L} {L* = L*} ins {m}) (C.place y′ (live {m} lv))) , (λ { (_ , pl) → pl (live {m} lv) }) ]′ (grow y))
   ; mono = C.mono
   ; inst = C.inst
   ; home = λ x un nl → let h = C.home x un nl in

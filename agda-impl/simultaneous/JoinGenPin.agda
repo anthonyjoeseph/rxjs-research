@@ -14,13 +14,13 @@ open import Data.Nat using (ℕ)
 open import Data.Product using (_,_; proj₁; proj₂)
 open import Data.Sum using (inj₂)
 open import Data.Empty using (⊥-elim)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; sym; subst)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
 open import denotation.Position using (Pos; ix; _⊕_; inside)
 open import denotation.Events using (Timeline)
-open import denotation.EmissionSet using (pin; _≺_; _≼_; Ev; out; module Joining)
+open import denotation.EmissionSet using (pin; _≺_; _≼_; out; module Joining)
 open import denotation.Laws.Worlds using (⊑-≼; inside-⊑; module InvAt)
 import quickcheck.Tabled as Tb
 open import simultaneous.Listing using (UncutEnv)
@@ -29,15 +29,13 @@ open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (Ren)
 open import simultaneous.TableDen using (Aligned; Admits; tab-at)
 open import simultaneous.TableFair using (LinkedOn; lv-of)
+open import simultaneous.PlaceNear using (pin-inj)
 open import simultaneous.TableEnv using (RestAt; EnvR; maps; lw; lw*; Out)
 open import simultaneous.LaneEndSched using (laneX)
 open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.MergeCorr using (module MergeCorr)
 open import simultaneous.MergeParts using (module MergeParts)
 open import simultaneous.TableFlat using (module Flat)
-
-pin-inj : ∀ {X : Set} {x y : Pos} → _≡_ {A = Ev X} (pin x) (pin y) → x ≡ y
-pin-inj refl = refl
 
 module JoinGenPin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))

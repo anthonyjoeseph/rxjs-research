@@ -17,6 +17,7 @@ open import simultaneous.TableCorr using (Rel; module Rel; OkAt; across-of; stea
 open import simultaneous.TableKit using (TR)
 open import simultaneous.HorizonConn using (PairOwes; module PairOwes)
 open import simultaneous.HorizonCorr using (module Inter; module Sub; Own; OwnPut)
+open import simultaneous.TableEnv using (Heard)
 open import simultaneous.TableFlat using (module TabRows)
 open import simultaneous.TableHot using (module ConnEnv)
 open TabRows using (endAt; endAt-I; endAt-E)
@@ -72,7 +73,7 @@ module ConnRec {Γ A B} (cx : ConnCx Γ A B) where
 
   ct-rel : Rel Sp P Q p p*
   ct-rel = record
-    { φ = φ′ ; Put = Put′ ; Late = Late′ ; corr = ct-corr ; bk = bk′ ; in-bk = ct-in-bk ; pb-few = ct-pb-few
+    { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = Heard ρι ρ* ; corr = ct-corr ; bk = bk′ ; in-bk = ct-in-bk ; pb-few = ct-pb-few
     ; func = ct-func ; func* = ct-func* ; flat = ct-flat ; flat* = ct-flat*
     ; pin-in = ct-pin-in ; pin-in* = ct-pin-in* ; got = ct-got ; got* = ct-got*
     ; after = ct-after ; after* = ct-after* ; after-φ = ct-after-φ ; pin-after* = ct-pin-after*
