@@ -195,8 +195,6 @@ corr-hd h C = record
     go {m = m} (inj₁ x) = inj₁ x
     go {m = m} (inj₂ x) = inj₂ (h {m} x)
 
-private
-
 -- Which branch the last was, by where its end lies.
 module Which (l es a r₀ r₁ c : Pos) (le : (l ⊕ [ sub r₁ ]) ≼ a) (el : (es ⊕ [ sub c ]) ≼ l) where
   last-outer : r₀ ≺ c → ¬ a ≡ es ⊕ [ sub r₀ ]
@@ -303,10 +301,11 @@ module CombCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       Dᵇ : DenOf (bodyρ n (core op) {ρ*c} uρ*c c₂)
       Dᵇ = den-cons (listHot false n (core op) {ρ*c} uρ*c Dc c₂ ad₂)
 
+      w-nopin : ∀ {k r} → ¬ S.Wt k (pin r)
       w-nopin = watch-nopin n (wk (wk (wk (wk ρι)))) {bodyρ n (core op) {ρ*c} uρ*c c₂} uρᵇ Dᵇ N S.watchAt (λ z → just (inj₂ z))
 
       module Fs = Showing.Facts {A} {B} {⊤ ∷ Δ} n op tk (core op) {ρ*c} uρ*c Dc c₂ ad₂ N (sh-seat N) (cl-seat N)
-        (core-off op N) w-nopin aEnd a-bend
+          (core-off op N) w-nopin aEnd a-bend
 
     -- A row of the lanes' flatMap is marked one label down, a pin a pin
     -- still; so a pin there stands for the same pin.
@@ -363,7 +362,7 @@ module CombCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       where
         module Ca = Carry (Pd op N) (CoreQ op N) p c₁ c₂ (S.rb laneB) aEnd (corr-hd hd C) (Cut n (inner op) ρ*c c₂ N)
         module Ne = Showing.Facts.Near {A} {B} {⊤ ∷ Δ} n op tk (core op) {ρ*c} uρ*c Dc c₂ ad₂ N (sh-seat N) (cl-seat N)
-        (core-off op N) w-nopin aEnd a-bend
+          (core-off op N) w-nopin aEnd a-bend
           (Heard ρι ρ* N) (heard-in ρι ρ* {N})
           (watch-near n (wk (wk (wk (wk ρι)))) {bodyρ n (core op) {ρ*c} uρ*c c₂} uρᵇ Dᵇ N S.watchAt (λ z → just (inj₂ z)) {c₂} (inst-ˡ c₂ (ix 0 ∷ ix 0 ∷ ix 1 ∷ []))) (sh-near op N) (cl-near N)
 
