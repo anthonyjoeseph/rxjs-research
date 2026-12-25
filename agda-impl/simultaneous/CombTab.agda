@@ -13,31 +13,32 @@ open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; �
 open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there) renaming (map to any-map)
 import Data.Maybe as M
-open import Data.Nat using (ℕ; _+_)
+open import Data.Nat using (ℕ; _+_; _≤_)
 open import Data.Unit using (tt; ⊤)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst; subst₂)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; flatMap; of; connect)
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; _<ᵖ_; ix; sub; last; inside; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; Ev; Unpinned; skip; pin; end; _≺_; _≼_; module TakeWhile)
+open import denotation.EmissionSet using (EmissionSet; Ev; Unpinned; out; skip; pin; end; _≺_; _≼_; module TakeWhile)
 open import Data.Empty using (⊥; ⊥-elim)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-refl; InvAt; ⊕-identityʳ)
 open import denotation.Laws.Truth using (past-sub; instant-⊕)
 open import simultaneous.HorizonConn using (Mark; mark)
-open import denotation.Laws.Modulus using (≺-irrefl; ≼-trans; ≺→≼; ≺-ext; ≺-trans; ≼-≺-≺)
+open import denotation.Laws.Modulus using (upto; ≼-refl; ≺-irrefl; ≼-trans; ≺→≼; ≺-ext; ≺-trans; ≼-≺-≺)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf; rows)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; listC-ok; UncutEnv)
-open import simultaneous.TableCorr using (OkAt; Same; Rel; off*-mark; nl-ev; Corr; Across; Stable; across-of; module Across; Steady; steady-of)
+open import simultaneous.TableCorr using (OkAt; Same; Rel; off*-mark; nl-ev; Corr; Across; Stable; across-of; module Across; Steady; steady-of; PinPull; rel-pull; rel-put-pull)
 open import simultaneous.TableKit using (TR; Got; M; ends)
 open import simultaneous.Horizon using (Tag; free; held; hold; module Cuts; module ConnBd)
 open import simultaneous.HorizonCorr using (module Inter; module Wrap; Own; OwnPut; Btw; PB; PA)
+open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Up using (up; up-⊕)
 open import simultaneous.TablePos using (Ren; wk; got-ok; pin-ok; after-ok; pin-after-ok; Tab; Tab*; _⊕ˡ_; ⊑-⊕ˡ; ⊕-ˡ; asRoot; hang)
 open import simultaneous.PosDown using (bh-btw)
@@ -246,9 +247,6 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         outers (b , g , inj₁ y , mz)              lt ms eq = outer-off N x (b , g , y , mz) lt eq
         outers (b , g , inj₂ (_ , e) , inj₁ refl) _  ms _  = env-outer ms e
         outers (b , g , inj₂ (_ , e) , inj₂ refl) _  ms _  = λ le → env-outer ms e (⊑-trans le (hold-under g e))
-
-    postulate
-      cb-stable : Stable Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ cb-bd cb-bd*
 
     fairC : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ {X : Set} (i : X ∈ Γ) → hang (maps env i N) z z* → FairC N z z*
     fairC {N} i h = mkFairC (wcut (seat-of lk N) i h) (watch-at (seat-of lk N) i h)
@@ -467,6 +465,85 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         mid (running (inj₁ x) _) = inj₁ (SameBd.from Js x)
         mid (running (inj₂ e) _) = inj₂ (y , e)
         mid (after x _)          = inj₁ (SameBd.from Js x)
+
+    -- WHAT LIES BEFORE THE SCAN'S BOUNDARIES lies before the lanes'
+    -- flatMap's, being among them.
+    own-clear : ∀ {N l m} → l ≼ m → Cuts.Clear (λ M → TR (Q′ M)) cb-bd* N m → Cuts.Clear (λ M → TR (CoreQ op M)) (Rel.Bd* R) N l
+    own-clear {N} {l} {m} le cl {b} y = ≼-≺-≺ {l} {m} {b} le (cl (cb-keeps N (inj₁ y)))
+
+    -- A row's image is at or past the lanes' flatMap's.
+    φ-φ′ : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k e → Rel.φ R N k ≼ φ′ N k
+    φ-φ′ {N} {k} x = go (endAt (P′ N) k) refl
+      where
+        go : ∀ c → endAt (P′ N) k ≡ c → Rel.φ R N k ≼ φ′ N k
+        go false ne = subst (Rel.φ R N k ≼_) (sym (φ′-re ne)) (≼-ˡ (Rel.φ R N k) (tail N k))
+        go true  en = subst (Rel.φ R N k ≼_) (sym (φ′-end en))
+          (≼-trans {Rel.φ R N k} {aEnd N} {aEnd N ⊕ˡ (ix 1 ∷ ix 0 ∷ last ∷ [])} (before-last (img-end (endAt-E (P′ N) en))) (≼-ˡ (aEnd N) (ix 1 ∷ ix 0 ∷ last ∷ [])))
+
+    -- A row that is no value is read as none.
+    outAt-f : ∀ {M k e} → TR (P′ M) k e → (∀ {a} → ¬ e ≡ out a) → outAt (P′ M) k ≡ false
+    outAt-f {M} {k} {e} y no = at (outAt (P′ M) k) refl
+      where
+        at : ∀ c → outAt (P′ M) k ≡ c → c ≡ false
+        at false _ = refl
+        at true  o = let (_ , y′) = outAt-E (P′ M) o in ⊥-elim (no (Rel.func R {M} y y′))
+
+    -- A ROW SHARED BY TWO CUTS, imaged alike by the lanes' flatMap and
+    -- before the shallower's boundaries, is imaged alike by the scan: its
+    -- end is a row of both cuts, and a run ends once.
+    img-same : ∀ {N N′ k e} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → TR (P′ N) k e → TR (P′ N′) k e → Rel.φ R N k ≡ Rel.φ R N′ k
+             → Cuts.Clear (λ M → TR (Q′ M)) cb-bd* N (φ′ N′ k) → φ′ N k ≡ φ′ N′ k
+    img-same {N} {N′} {k} {e} le x₀ x eq cl = go e x₀ x (endAt (P′ N) k) refl (endAt (P′ N′) k) refl
+      where
+        image : ∀ {M} ⦃ _ : OkAt Sp M ⦄ → TR (P′ M) k end → TR (Q′ M) (φ′ M k) end
+        image {M} y = at (Corr.row→ (cb-corr M) y tt)
+          where
+            at : (Corr.Imaged (cb-corr M) k end × ¬ Late′ M k) ⊎ (end ≡ skip × Late′ M k × Corr.PutAt (cb-corr M) k) → TR (Q′ M) (φ′ M k) end
+            at (inj₁ ((_ , z , m) , _)) = subst (TR (Q′ M) (φ′ M k)) (proj₁ m tt) z
+            at (inj₂ (() , _))
+
+        ended : TR (P′ N) k end → TR (P′ N′) k end → φ′ N k ≡ φ′ N′ k
+        ended y y′ = end-uniq (tab-at n (inner op) uρ*c Dc ad₂ N) (image y)
+          (proj₂ (upto (Cuts.Bounded.fwd cb-bounded* {N} {φ′ N′ k} (λ {b} {g} → cl {b} {g}) le) {φ′ N′ k} {end} (≼-refl {φ′ N′ k})) (image y′))
+
+        outs : ∀ e → TR (P′ N) k e → TR (P′ N′) k e → outAt (P′ N) k ≡ outAt (P′ N′) k
+        outs (out _) y y′ = trans (outAt-t y) (sym (outAt-t y′))
+        outs skip    y y′ = trans (outAt-f y λ ()) (sym (outAt-f y′ λ ()))
+        outs end     y y′ = trans (outAt-f y λ ()) (sym (outAt-f y′ λ ()))
+        outs (pin _) y y′ = trans (outAt-f y λ ()) (sym (outAt-f y′ λ ()))
+
+        go : ∀ e → TR (P′ N) k e → TR (P′ N′) k e → ∀ c → endAt (P′ N) k ≡ c → ∀ c′ → endAt (P′ N′) k ≡ c′ → φ′ N k ≡ φ′ N′ k
+        go e y y′ true  en _     _   = ended (endAt-E (P′ N) en) (subst (TR (P′ N′) k) (Rel.func R y (endAt-E (P′ N) en)) y′)
+        go e y y′ false _  true  en′ = ended (subst (TR (P′ N) k) (Rel.func R y′ (endAt-E (P′ N′) en′)) y) (endAt-E (P′ N′) en′)
+        go e y y′ false ne false ne′ = trans (φ′-re ne) (trans (cong₂ (λ l b → l ⊕ˡ Path.tl (rB 1) b) eq (outs e y y′)) (sym (φ′-re ne′)))
+
+    cb-stable : Stable Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ cb-bd cb-bd*
+    cb-stable = record { pull = pull ; put-pull = put-pull ; pin-pull = pin-pull }
+      where
+        pull : ∀ {N N′ k e} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → TR (P′ N′) k e → Unpinned e → ¬ Late′ N′ k
+             → Cuts.Clear (λ M → TR (Q′ M)) cb-bd* N (φ′ N′ k) → TR (P′ N) k e × ¬ Late′ N k × φ′ N k ≡ φ′ N′ k
+        pull {N} {N′} {k} le x un nl cl = let (x₀ , nl₀ , eq , _) = rel-pull R le x un nl (λ {b} {g} → own-clear {N} {Rel.φ R N′ k} {φ′ N′ k} (φ-φ′ {N′} {k} x) (λ {b} {g} → cl {b} {g}) {b} {g}) in x₀ , nl₀ , img-same le x₀ x eq (λ {b} {g} → cl {b} {g})
+
+        put-pull : ∀ {N N′ k e l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → TR (P′ N′) k e → Put′ N′ k l → Cuts.Clear (λ M → TR (Q′ M)) cb-bd* N l
+                 → Σ (Ev B) (TR (P′ N) k) × Put′ N k l × (Late′ N′ k → Late′ N k)
+        put-pull {N} {N′} {k} le x (l′ , pt , refl , e″ , y) cl = placed (λ {b} {g} → own-clear {N} {l′} {l′ ⊕ [ ix 0 ]} (≼-ˡ l′ (ix 0 ∷ [])) (λ {b} {g} → cl {b} {g}) {b} {g})
+          where
+            placed : Cuts.Clear (λ M → TR (CoreQ op M)) (Rel.Bd* R) N l′ → Σ (Ev B) (TR (P′ N) k) × Put′ N k (l′ ⊕ [ ix 0 ]) × (Late′ N′ k → Late′ N k)
+            placed c = let (x₀ , pt₀ , _ , lt) = rel-put-pull R le x pt (λ {b} {g} → c {b} {g}) in
+              (_ , x₀) , (l′ , pt₀ , refl , e″ , proj₂ (upto (Cuts.Bounded.fwd (Rel.bounded* R) {N} {l′} (λ {b} {g} → c {b} {g}) le) {l′} {e″} (≼-refl {l′})) y) , lt
+
+        pin-pull : PinPull Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) Put′ cb-bd cb-bd*
+        pin-pull {N} {N′} {k} {r} {_} {r*} le x (l′ , pt , refl , _ , y) z c c* hc = placed (Last.pin-at N′ y z)
+          where
+            held-c : Cuts.HeldClear (λ M → TR (CoreQ op M)) (Rel.Bd* R) N r* l′
+            held-c {b} bd = ≺-trans {l′} {l′ ⊕ [ ix 0 ]} {b} (≺-ext l′ []) (hc (cb-keeps N (inj₁ bd)))
+
+            clear-r : Cuts.Clear (λ M → TR (CoreQ op M)) (Rel.Bd* R) N r*
+            clear-r {b} {g} = own-clear {N} {r*} {r*} (≼-refl {r*}) (λ {b} {g} → c* {b} {g}) {b} {g}
+
+            placed : TR (CoreQ op N′) l′ (pin r*) → TR (P′ N) k (pin r) × Put′ N k (l′ ⊕ [ ix 0 ])
+            placed y′ = let (x₀ , pt₀) = Steady.pin-pull (Rel.steady R) le x pt y′ (λ bd → c (FlatW.ownB bd)) (λ {b} {g} → clear-r {b} {g}) (λ {b} → held-c {b}) in
+              x₀ , l′ , pt₀ , refl , pin r* , proj₂ (Cuts.Bounded.fwd-pin (Rel.bounded* R) {N} {r*} {l′} (λ {b} {g} → clear-r {b} {g}) (λ {b} → held-c {b}) le {l′} (≼-refl {l′})) y′
 
     cb-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (cb-bd N) (cb-bd* N)
     cb-bcorr N = Wrap.corr (Own (TR (P′ N)) (Late′ N)) (Rel.φ R N) (φ′ N) (OwnPut (TR (P′ N)) (Rel.Put R N)) (OwnPut (TR (P′ N)) (Put′ N))
