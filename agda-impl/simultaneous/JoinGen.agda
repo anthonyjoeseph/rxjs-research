@@ -143,7 +143,7 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           rcH : OkAt (LaneRec.Sl R) N
           rcH = rc-ok N xo
         ls-seat : Seated (maps env) ρ N (RS N xo) (laneX (RS* N xo))
-        ls-seat = seated-at (LaneRec.lkX R) N
+        ls-seat = seated-at (LaneRec.lkX R) N ⦃ rcH ⦄
 
       lane-hung : ∀ {k e} → RT N xo k e → RS N xo ≺ k → Unpinned e → ¬ Late′ N k → Hung₀ N asRow k (φ′ N k)
       lane-hung {k} y ly un nl = subst (Hung₀ N asRow k) (trans (sym (lφ-ˡ R k)) (sym (lane-φ xo y ly)))

@@ -14,11 +14,11 @@ open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥-elim)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong)
-open import Relation.Nullary using (¬_; yes; no)
+open import Relation.Nullary using (yes; no)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Ev; end; _≼_)
+open import denotation.EmissionSet using (Ev; end; pin; _≼_)
 open import denotation.Laws.Modulus using (≼-split; ≼-or-≻; ≺→≼)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
@@ -29,6 +29,9 @@ open import simultaneous.CorrPlace using (endedP?; module PlaceBy)
 open import simultaneous.LayerGrow using (PlacedRow)
 open import simultaneous.TableCorr using (Corr)
 open import simultaneous.TableKit using (TR)
+
+pin-inj : ∀ {X : Set} {a b : Pos} → _≡_ {A = Ev X} (pin a) (pin b) → a ≡ b
+pin-inj refl = refl
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 

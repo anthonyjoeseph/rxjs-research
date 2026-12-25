@@ -28,10 +28,9 @@ open import denotation.EmissionSet using (out; EmissionSet; Den; DenEnv; hot; en
 open import denotation.Laws.Cut using (capprox; each-cut; listed-cut)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-≼-≺; ≺-ext)
 open import denotation.Laws.Reads using (row-is)
-open import denotation.Laws.Worlds using (W; W⁼; here; inW; step; timer; join; plain-ix; Real; Ok; InvAt; InvD; _⊑_; ⊑-snoc;
-  nest; ok-in; real-snoc; real-init; real-last; real-▸; timer-after; world-after⁼)
+open import denotation.Laws.Worlds using (W; W⁼; here; inW; step; timer; join; plain-ix; Real; Ok; InvAt; InvD; _⊑_; ⊑-snoc; nest;
+  ok-in; real-snoc; real-init; real-last; timer-after; world-after⁼)
 open import denotation.Laws.Worlds.Leaves using (of-inv)
-open import denotation.Laws.FlatInv using (flatMap-inv)
 open import denotation.Laws.SchedGood using (module SchedGood)
 open import simultaneous.InvReads using (inv-capproxʳ; Vars; Reads)
 open import simultaneous.TableDen using (w-mono; ok-mono)

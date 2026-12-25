@@ -8,7 +8,7 @@
 -- in a lane's world (`Rests.pin-off`).
 module simultaneous.JoinGenSrc where
 
-open import Data.Bool using (Bool; true; false; if_then_else_)
+open import Data.Bool using (true; false; if_then_else_)
 open import Data.List using ([]; _∷_; [_]; _++_)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ)
@@ -32,10 +32,10 @@ open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; nl-ev)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
-open import simultaneous.TablePos using (Mode; asRow; asPut; asRoot; Ren; Tab*; wk; _⊕ˡ_; ⊑-⊕ˡ; ord-ext; Ahead)
+open import simultaneous.TablePos using (Mode; asRow; asPut; Ren; Tab*; wk; _⊕ˡ_; ⊑-⊕ˡ; ord-ext; Ahead)
 open import simultaneous.PosDown using (walk₂)
 open import simultaneous.TableDen using (Admits; Aligned; dlist; tab-at; w-mono⁼)
-open import simultaneous.TableFair using (EnvCut; LinkedOn; Fair; BdFair)
+open import simultaneous.TableFair using (LinkedOn; Fair; BdFair)
 open import simultaneous.TableEnv using (RestAt; EnvR; maps; lw; lw*; Out; World; at-hot)
 open import simultaneous.LaneEndSched using (laneX)
 open import simultaneous.MergeCorr using (module MergeCorr)

@@ -1,11 +1,13 @@
 {-# OPTIONS --guardedness #-}
 
 -- THE BOUNDED MERGE'S HANGS (`hold`, `hangs`) AND SETTLING (`settles`),
--- what its seating owes the generic seated joiner (`JoinGenJoin`).  Its lanes hang where their queue subscribes them
--- (`CcJ.LBd`), so a lane's boundaries are its record's exactly when it
--- is subscribed (`Started`), on the elaborated side at its record's
--- elaborated subscription.  Its joins' boundaries are the tree's as
--- they stand, and no lane is cut off.
+-- what its seating owes the generic seated joiner (`JoinGenJoin`).  Its
+-- lanes hang where their queue subscribes them (`CcJ.LBd`), so a lane's
+-- boundaries are its record's exactly when it is subscribed (`Started`),
+-- on the elaborated side at its record's elaborated subscription.  Its
+-- joins' boundaries are the tree's as they stand, and no lane is cut
+-- off.  A lane running at a cut settles at a shallower one read off its
+-- record there (`ConcatDown`).
 module simultaneous.ConcatPair where
 
 open import Data.List using ([_])
@@ -16,9 +18,9 @@ open import Relation.Binary.PropositionalEquality using (_≡_; sym; trans; cong
 open import Relation.Nullary using (no)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; root; _≟ᵖ_; inside; ix; _⊕_)
+open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (out; pin; _≺_; _≼_)
+open import denotation.EmissionSet using (out; pin; _≼_)
 open import simultaneous.LaneEndSched using (laneX)
 open import denotation.Laws.Modulus using (≼-trans)
 open import denotation.Laws.Worlds using (⊑-trans; ⊑-≼)
@@ -187,7 +189,7 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
                      × OkAt (LaneRec.Sl (RCc N′ xo′)) N
     cc-seat-settle {N} {N′} {q} {z = z} le xo xo′ (st′ , _) lx cl = indexed st , (λ {b} {g} y → cl (La.hangs* g y)) , La.alike xo , st , La.speaks
       where
-        module La = CD.Lane {N} {N′} {z} le (λ {b} {g} → cl {b} {g}) xo′ st′ (stE-≼ (LaneRec.stE (RCc N′ xo′)) z lx)
+        module La = ConcatDown.Over.Lane n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k {N} {N′} {z} le (λ {b} {g} → cl {b} {g}) xo′ st′ (stE-≼ (LaneRec.stE (RCc N′ xo′)) z lx)
         st = La.starts xo
 
     -- A running lane's pin alike, at a cut clear of the connect that made
@@ -202,7 +204,7 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       , (λ {b} {g} y → cq (La.hangs* g y)) , (λ {b} y → hc (La.hangs* (held r*) y)) , La.alike La.there , st , La.speaks
       where
         R′ = RCc N′ xo′
-        module La = CD.Lane {N} {N′} {r*} le (λ {b} {g} → cq {b} {g}) xo′ st′ (stE-≼ (LaneRec.stE R′) r* (Rel.pin-after* (Out.rel (LaneRec.lane R′)) yr))
+        module La = ConcatDown.Over.Lane n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k {N} {N′} {r*} le (λ {b} {g} → cq {b} {g}) xo′ st′ (stE-≼ (LaneRec.stE R′) r* (Rel.pin-after* (Out.rel (LaneRec.lane R′)) yr))
         st = La.starts La.there
 
     settles : JoinGenCut.GenCut.Settles n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccSeat ccJ

@@ -6,73 +6,55 @@ module simultaneous.CombRest where
 
 open import Data.Bool using (true; false; T; if_then_else_)
 open import Data.List using (List; []; _∷_; [_]; _++_)
-open import Data.List.Properties using (∷-injectiveˡ)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Relation.Unary.All using (All; []; _∷_; lookup)
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
-open import Data.List.Relation.Unary.Any using (any?; here; there)
+open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Unit using (⊤; tt)
+open import Data.Unit using (tt)
 import Data.List as L
 open import Data.Nat using (ℕ; _+_)
-open import Data.Maybe using (Maybe; nothing)
+open import Data.Maybe using (Maybe)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
-open import Function using (case_of_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst; subst₂)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Relation.Nullary using (¬_)
 
-open import Tree using (Obs; FlatOp; flatMap; mergeᶠ; of)
-open import denotation.Position using (cascade; Pos; Label; ix; sub; last; root; _⊕_; _≟ᵖ_; _<ᵖ_)
+open import Tree using (Obs; FlatOp; flatMap)
+open import denotation.Position using (cascade; Pos; ix; sub; last; root; _⊕_; _≟ᵖ_; _<ᵖ_)
 open import denotation.Events using (Timeline; fresh; <ᵖ-part; <ᵖ-ix)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.InstEmit using (valuesOf)
 open import denotation.EmissionSet using (Ev; Unpinned; pin; out; skip; end; _≺_; _≼_)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊕-cancelˡ; ⊕-assoc; ⊕-identityʳ; InvAt; world-after; W; W⁼; InvD; Hots; ⊕-injˡ;
-  ⊕-injʳ; self; up; plain; plain-ix; anc-lin; anc-trans; world-anc; world-anc⁼; shrink;
-  ⊑-inside)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊕-identityʳ)
 import denotation.Laws.Worlds as Wd
-open import simultaneous.InvReads using (lane-r; lsrc-reads)
-open import denotation.Laws.Cut using (listed-cut)
-open import denotation.Laws.Reads using (row-is; after-is; capprox-reads) renaming (module Reads to EvReads)
-open import denotation.Laws.Worlds.Leaves using (of-end)
+open import denotation.Laws.Reads using (row-is; capprox-reads) renaming (module Reads to EvReads)
 import denotation.EmissionSet as ES
-open import quickcheck.Tabled.Exact.Base using (complete; sound)
-open import simultaneous.LaneEndSched using (tr-in)
 open import denotation.Laws.Modulus using (≺-≼-≺; ≼-≺-≺; ≺→≼; ≼-trans; ≺-trans; ≺-irrefl; ≺-ext)
-open import denotation.Laws.Count using (⊑?)
 import quickcheck.Tabled as Tb
-open import simultaneous.Listing using (listC; listC-ok; UncutEnv)
+open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr)
 open import simultaneous.TableKit using (TR; M) renaming (ends to end-m)
-open import simultaneous.Horizon using (Tag; free; held)
+open import simultaneous.Horizon using (Tag; held)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import simultaneous.HorizonTree using (EnvB; module FlatW)
 open import simultaneous.TreeBounded using (env-elim; env-in)
-open import simultaneous.TablePos using (⊕ˡ-++; asRow; asPut; asRoot; inst-ˡ; Ren; Tab; Tab*; wk; Alike; alike; cut; cut-put; Linked;
-  linked-r*; Lvl; Order; shownᵇ; _⊕ˡ_; ⊑-⊕ˡ; ⊑-cmp; ⊕-ˡ; apart-ext; ord-ext; ord-down;
-  ahead-up; Ahead; Placed; hang)
-open import simultaneous.TableDen using (tab-at; den-ex; den; den-ok; admits-at; w-mono; HotD; admits-step; Maps; Admits; Aligned; AlignedAt; alignedAt-r*; dbd)
-open import simultaneous.TableFair using (EnvCut; fair-dn; fair-ord; BdFair; bdFair; Good; good; there′; back; fair-ext; Seated; LinkedOn; Fair; Parts; wcut; watch; beyond; seat-of; lv-of)
+open import simultaneous.TablePos using (⊕ˡ-++; asRow; asPut; asRoot; inst-ˡ; Ren; alike; cut; cut-put; Linked; linked-r*; Lvl; Order;
+  _⊕ˡ_; ⊑-⊕ˡ; ⊕-ˡ; apart-ext; ord-ext; ord-down; ahead-up; Ahead; Placed; hang)
+open import simultaneous.TableDen using (tab-at; Maps; Admits; Aligned; AlignedAt; alignedAt-r*; dbd)
+open import simultaneous.TableFair using (EnvCut; BdFair; bdFair; Seated; LinkedOn; Fair; Parts; wcut; watch; beyond; seat-of; lv-of)
 open import simultaneous.PosDown using (before-lane; lvl-sub*; pl-sub*; past-dn)
-open import simultaneous.LayerEnds using (core-under-at; each-ended-at; module EachTail; module ConcatUnder)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.TableEnv using (RestAt; World; EnvTo; EnvFrom; Out; out; same-bd; Full; Coh; EnvR; maps; lw; lw*;
-  ahead-back; flat-ap; img-row; PutPast; HangTo; HangFrom; plain-free; elab-free;
-  both-held; hangs→; hangs←)
-open import simultaneous.TableFlat using (module Flat; ≼-ˡ; module TabRows; unpin-pin←; in-if)
-open import simultaneous.TableRows using (proper⊆; part-≺)
-open import simultaneous.MergeEach using (rejoined-end; rejoin-end)
+open import simultaneous.TableEnv using (RestAt; World; EnvTo; EnvFrom; out; EnvR; maps; lw; lw*; flat-ap; img-row; PutPast; HangTo;
+  HangFrom; plain-free; elab-free; both-held; hangs→; hangs←)
+open import simultaneous.TableFlat using (module Flat; ≼-ˡ; module TabRows; in-if)
 open import denotation.Laws.BoundedInv using (end-uniq)
-open import simultaneous.TableLayers using (module FlatRel; fbd-same)
 open import simultaneous.CombTab using (module Combs)
 open import simultaneous.CombHangs using (module CombHangs)
 open TabRows using (endAt; endAt-E; outAt)
 open import simultaneous.CombCorr using (readEnd)
-open import simultaneous.CombEnd using (module CombEnd; T→≡; head-of)
+open import simultaneous.CombEnd using (module CombEnd; head-of)
 open import simultaneous.CombImage using (module Path)
 open import simultaneous.LayerHots using (module LayerHots)
-open import simultaneous.MergeCorr using (dec)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; closer; closing; laneˢ; laneSrc)
 
@@ -224,7 +206,7 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- first child, the flatMap in its second.
     read-before : ∀ es → ¬ (es ⊕ [ sub (rB 0) ]) ⊑ (es ⊕ [ sub c₁ ]) × (es ⊕ [ sub (rB 0) ]) ≺ (es ⊕ [ sub c₁ ])
     read-before es = (λ h → ≺-irrefl {c₁} (subst (_≺ c₁) (sub-inj (head-of es (sub (rB 0)) [] [] (sub c₁) [] h)) r0))
-                   , subst T (sym (<ᵖ-part es [] [] (T→≡ r0))) tt
+                   , subst T (sym (<ᵖ-part es [] [] (fromT r0))) tt
       where
         r0 : rB 0 ≺ c₁
         r0 = proj₂ (floor-under (ix 1 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ []))

@@ -28,7 +28,6 @@ open import Tree using (Obs; connect)
 open import denotation.Position using (Pos; ix; inside; _⊕_; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; _≺_; _≼_)
-open import denotation.Laws.Modulus using (≼-trans)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows; ends; bind; hotOf; connRows; module ConnL)
 open import quickcheck.Tabled.Exact.Base using (single⁻; when⁻; if⁻; cm⁻; bind⁻)
@@ -63,22 +62,6 @@ re-anchor : ∀ {A : Set} {s* s*′ φ Late} {L : EmissionSet A} {L* : EmissionS
           → ∀ {m} → PlacedRow s* φ Late L L* m → PlacedRow s*′ φ Late L L* m
 re-anchor ins (inj₁ eq) = inj₁ (trans eq (sym ins))
 re-anchor ins (inj₂ r)  = inj₂ r
-
--- BORROWED: in the subscription's instant, or past a row of the run in
--- that row's own instant.
-Borrow : ∀ {X : Set} → EmissionSet X → Pos → Pos → Set
-Borrow {X} L* s* m = instantOf m ≡ instantOf s* ⊎ Σ Pos λ m′ → Σ (Ev X) λ e′ → L* m′ e′ × m′ ≼ m × instantOf m′ ≡ instantOf m
-
--- A borrowed row is placed, or heard, as the row it borrows from.
-borrow : ∀ {A s s* s*′ φ Put Late Hd} {L : EmissionSet A} {L* : EmissionSet (IE A)} → Corr s s* φ Put Late Hd L L*
-       → instantOf s*′ ≡ instantOf s* → (∀ m m′ → instantOf m ≡ instantOf m′ → Hd m → Hd m′)
-       → ∀ {m} → Live L* m → Borrow L* s*′ m → PlacedRow s*′ φ Late L L* m ⊎ Hd m
-borrow C ins hd lv (inj₁ eq) = inj₁ (inj₁ eq)
-borrow {φ = φ} C ins hd {m} lv (inj₂ (m′ , e′ , y , le , eqi)) with Corr.place C y (λ {c} yc → ≼-trans {m′} {m} {c} le (lv yc))
-... | inj₂ h = inj₂ (hd m′ m eqi h)
-... | inj₁ (inj₁ eq) = inj₁ (inj₁ (trans (sym eqi) (trans eq (sym ins))))
-... | inj₁ (inj₂ (k , e , x , un , nl , im , ld , eq)) =
-  inj₁ (inj₂ (k , e , x , un , nl , im , [ (λ l → inj₁ (≼-trans {φ k} {m′} {m} l le)) , inj₂ ]′ ld , trans eq eqi))
 
 -- THE GROWN CORRESPONDENCE: the run's rows kept, every other row a mark,
 -- placed while the run has not ended before it.

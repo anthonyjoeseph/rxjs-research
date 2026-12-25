@@ -54,7 +54,7 @@ open import simultaneous.Listing using (UncutEnv; read-wk; scanned-wk; of-wk)
 open import simultaneous.TableCorr using (Rel; Corr; Same; same; OkAt)
 open import simultaneous.TableKit using (Rows; TR)
 open import simultaneous.Horizon using (Tag; free; held)
-open import simultaneous.HorizonCorr using (module Inter; Btw; PB; PA; Own; OwnPut)
+open import simultaneous.HorizonCorr using (module Inter; PB; Own; OwnPut)
 open import simultaneous.HorizonTree using (BdEnv; _∷ᵇ_; bd; bdP; merge-bd)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate; reader; joinStep)

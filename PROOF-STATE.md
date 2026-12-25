@@ -38,31 +38,17 @@ or two such reads the two sides order differently.
 
 Members: `conn-old-cut`, `conn-old-bcorr`.
 
-#### THE FLATMAP'S WATCH
+#### THE NEW HOT'S HANGS
 
-The scan watches each hot in scope until its `nothing`, sent past the
-three branches' ends. Owed: the watch's hangs are kept exactly while no
-`nothing` precedes their hold; the `nothing` follows the lanes'
-flatMap's end's image, and precedes every watched hang past it (the two
-share a world position no hang in scope lies under, `env-lead`); the
-scan's hangs are the lanes' flatMap's, tags kept (none in the inner
-connect's burst), or the watch's; no core boundary under a core
-placement. Untried. Settled by unfolding the scan's tree, or a hang
-between the lanes' flatMap's end and the `nothing`.
+A connect's new hot hangs where its source does, each hang paired with
+one cutting the source's own rows and puts both ways (`SrcHang`). The
+source's `bcorr-env` gives the pairs, each direction its own cutting.
+Suspected short of the other direction, and of a held tag: the
+annotation's names the reader's pin where the source's names its own.
+Settled by the pairs read through the annotation, or a source hang whose
+partner cuts a put one way only.
 
-Members: `cb-watch-kept`, `cb-watch-live`, `cb-stop-past`, `cb-stop-before`, `cb-only`,
-`cb-place-off*`, `cb-watch-bd`.
-
-#### A HOT'S HANGS ARE ITS IMAGE'S
-
-The environment pairs each hot's hangs with its image's, each pair
-another part's from every subscription both sides admit alike
-(`FairAll`). Owed at the connect: the source's partners, fair from the
-body, and an old hot's kept fair with the new hot's rows. Untried.
-Settled by bodies over the source's `Rest.bcorr-env` and `cut-body`, or
-a hang under a subscription the body admits.
-
-Members: `conn-hangs→`, `conn-hangs←`.
+Members: `conn-src-hangs→`, `conn-src-hangs←`.
 
 #### ANOTHER PART'S ROWS, PER FORMER
 
@@ -105,10 +91,10 @@ one cut's `bcorr` and `TableCorr.Stable`, both at aligned cuts only: an own row 
 before a shallower cut's elaborated hangs is in that cut, on the same
 image; a late row whose placement does is in that cut, placed there.
 Untried. Settled by bodies, or a deeper row before the elaborated hangs
-whose shallower image or placement moved.
+whose shallower image or placement moved. The combined scan's (`cb-stable`) is
+proven, and the share's model.
 
-Members: `cz-pin-row`, `defer-stable`, `rd-stable`, `cb-stable`, `sr-stable`,
-`take-steady`.
+Members: `defer-stable`, `rd-stable`, `sr-stable`, `take-steady`.
 
 #### THE ROOT'S LEAVES
 
@@ -131,12 +117,12 @@ Members: `rd-rejoin→`, `rd-rejoin←`, `rd-apart`, `rd-bcorr-env`.
 
 #### THE LAYERS' HANGS
 
-Each wrapping layer's pair is `HorizonCorr.Wrap` over its body's; the
-combined scan, closer and share owe which rows they keep, which they
-move and where. Untried. Settled by
-bodies, or a kept row whose hang the layer drops.
+The combined scan's hangs are proven its body's (`CombTab`). Left: a
+hang of the closer's layer is its body's, and the share's hangs pair
+with the source's, cut alike. Untried; the combined scan's bodies are the
+model. Settled by bodies, or a kept row whose hang the layer drops.
 
-Members: `cb-keeps`, `cz-only`, `sr-bcorr-env`.
+Members: `cz-only`, `sr-bcorr-env`.
 
 #### THE ONE-CHILD HANGS
 
@@ -144,61 +130,6 @@ Untried: the defer's bound across its marker row, the take's pair
 where a placement leaves its row, the defer's pair. Settled by bodies.
 
 Members: `defer-bounded`, `defer-bounded*`, `defer-bcorr`, `take-bcorr`.
-
-#### THE COMBINED SCAN
-
-The combined scan's record is written: a lanes' row re-emitted at the
-lane branch's reader, the flatMap's end at the `nothing` past the last
-of the three branches' ends (probed). Untried: its fields,
-the scan emitting nothing but marks besides. Settled by bodies.
-
-Members: `cb-corr`.
-
-#### THE SCAN'S END
-
-The combined scan re-emits every row of the lanes' flatMap under its
-image but the end, imaged at the scan's own end past its branches' ends.
-Untried: that end stands for the lanes' flatMap's — linked, cut alike,
-apart, seated, and ordered against every fair pair as that end is, what
-subscribes under it seeing the other rows alike. Settled by bodies, or a
-pair the two ends order differently.
-
-Members: `cb-end-moved`, `cb-end-linked`, `cb-end-cuts`, `cb-end-seen`,
-`cb-end-apart`, `cb-end-put`, `cb-end-twin`, `cb-end-below`, `cb-below-end`,
-`cb-end-fair`, `cb-end-bd`, `cb-end-after`, `cb-end-seat`, `cb-end-roots`.
-
-#### THE LAYERS' ROWS
-
-Untried: a row a layer shows at a put is its body's there; puts stay
-off the scan's reads and the share's source connect; the source's pin
-puts are fair as its rows are. Settled by bodies.
-
-Members: `cb-row←`, `cb-put-under`, `cz-row←`, `sr-row←`, `sr-src-row←`,
-`sr-pin-noput`, `sr-src-apart`, `sr-src-below`, `sr-src-pin`.
-
-#### THE BOUNDED MERGE'S SETTLING
-
-Its rows settle as the seated joiner's (`JoinGenHang`). Open: a lane row
-whose hang point is clear at a shallower cut has its lane subscribed
-there, seated alike; a value's image before its lane's elaborated
-subscription; the elaborated end and hand-offs read off the rows up to
-them. Untried. Settled by bodies, or a queued lane started only past a
-shallower cut's hangs.
-
-Members: `cc-seat-settle`, `cc-pin-settle`, `cc-val-sub`, `cc-done*-agree`, `cc-hand*-agree`.
-
-#### THE CLOSER AND THE SHARE
-
-Each record is its body's, the connect showing its body's rows as they
-are and its source's only as pins and skips; the share puts the
-source's pins where its connect shows them, the layers inside relating
-the plain flatMap without them. The closer's correspondence is its
-body's grown (`corr-grow`), owing only that each closer mark shares the
-instant of an earlier inner row (the scan reads the same outer row
-first). The share's pins sit before every reader, so borrowing cannot
-place them: untried. Settled by bodies.
-
-Members: `cz-borrow`, `sr-corr`.
 
 #### THE CONNECT'S HOT
 

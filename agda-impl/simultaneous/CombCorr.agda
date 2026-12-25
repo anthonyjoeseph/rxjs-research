@@ -15,7 +15,7 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈-map⁻; ∈-lookup; ∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻)
 open import Data.List.Relation.Unary.All using (All; lookup)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Bool using (T; true; false; if_then_else_)
+open import Data.Bool using (T; false; if_then_else_)
 open import Data.Maybe using (just)
 open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
@@ -29,7 +29,7 @@ import Tree
 open import Tree using (Obs; FlatOp; connected; flatMap)
 open import denotation.Position using (Pos; Instant; root; _≟ᵖ_; _<ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Ev; out; skip; pin; end; EmissionSet; _≺_; _≼_; Rejoin; shown; heard; ended; late; enter)
+open import denotation.EmissionSet using (out; skip; pin; end; EmissionSet; _≺_; _≼_; Rejoin; shown; heard; ended; late; enter)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Cut using (capprox; capprox-is)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≼-trans; ≺-trans; ≺-irrefl; ≺-ext; ≼-≺-≺; ≺-≼-≺)
@@ -37,7 +37,7 @@ open import denotation.Laws.Reads using (row-is)
 open import denotation.Laws.Worlds using (_⊑_; InvAt; PinBy)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf; rows; ends)
-open import quickcheck.Tabled.Exact.Base using (ends⁻; ends⁺)
+open import quickcheck.Tabled.Exact.Base using (ends⁻; ends⁺; fromT)
 open import simultaneous.AnnRows using (cd-tr)
 open import simultaneous.CombImage using (module Path; module Carry; PutC; echoEv)
 open import simultaneous.CombShows using (module Showing)
@@ -53,12 +53,12 @@ open import simultaneous.NoPins using (NoPin; watch-np)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.RowInst using (Within; under)
 open import simultaneous.SObs using (lone; Branch; outerB; laneB; closeB; module Elaborate)
-open import simultaneous.TableCorr using (OkAt; Rel; Corr)
+open import simultaneous.TableCorr using (Corr)
 open import simultaneous.TableDen using (DenOf; den; den-ex; tab-at; tab-func; den-cons; Admits)
 open import simultaneous.TableEnv using (EnvR; Heard; heard-in; lw; lw*)
 open import simultaneous.TableFlat using (module Flat; in-if)
 open import simultaneous.TableKit using (TR; Rows)
-open import simultaneous.TablePos using (Ren; wk; _⊕ˡ_; ⊑-⊕ˡ; inst-ˡ; ord-ext)
+open import simultaneous.TablePos using (Ren; wk; _⊕ˡ_; ⊑-⊕ˡ; inst-ˡ)
 open import simultaneous.TableRows using (part-≺)
 open import simultaneous.TreeBounded using (listHot)
 open import simultaneous.WatchInst using (watch-in)
@@ -196,15 +196,13 @@ corr-hd h C = record
     go {m = m} (inj₂ x) = inj₂ (h {m} x)
 
 private
-  T→≡ : ∀ {b} → T b → b ≡ true
-  T→≡ {true} _ = refl
 
 -- Which branch the last was, by where its end lies.
 module Which (l es a r₀ r₁ c : Pos) (le : (l ⊕ [ sub r₁ ]) ≼ a) (el : (es ⊕ [ sub c ]) ≼ l) where
   last-outer : r₀ ≺ c → ¬ a ≡ es ⊕ [ sub r₀ ]
   last-outer lt eq = ≺-irrefl {l} (≺-trans {l} {l ⊕ [ sub r₁ ]} {l} (≺-ext l [])
     (≼-≺-≺ {l ⊕ [ sub r₁ ]} {es ⊕ [ sub r₀ ]} {l} (subst ((l ⊕ [ sub r₁ ]) ≼_) eq le)
-      (≺-≼-≺ {es ⊕ [ sub r₀ ]} {es ⊕ [ sub c ]} {l} (part-≺ es {sub r₀} {sub c} [] [] (T→≡ lt)) el)))
+      (≺-≼-≺ {es ⊕ [ sub r₀ ]} {es ⊕ [ sub c ]} {l} (part-≺ es {sub r₀} {sub c} [] [] (fromT lt)) el)))
 
   -- An end between two of the outer's readings lies under the outer's.
   last-under : ∀ {ls} → a ≡ es ⊕ˡ ls → es ⊑ l
@@ -305,7 +303,10 @@ module CombCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       Dᵇ : DenOf (bodyρ n (core op) {ρ*c} uρ*c c₂)
       Dᵇ = den-cons (listHot false n (core op) {ρ*c} uρ*c Dc c₂ ad₂)
 
-      module Fs = S.Facts (core-off op N) (watch-nopin n (wk (wk (wk (wk ρι)))) {bodyρ n (core op) {ρ*c} uρ*c c₂} uρᵇ Dᵇ N S.watchAt (λ z → just (inj₂ z))) aEnd a-bend
+      w-nopin = watch-nopin n (wk (wk (wk (wk ρι)))) {bodyρ n (core op) {ρ*c} uρ*c c₂} uρᵇ Dᵇ N S.watchAt (λ z → just (inj₂ z))
+
+      module Fs = Showing.Facts {A} {B} {⊤ ∷ Δ} n op tk (core op) {ρ*c} uρ*c Dc c₂ ad₂ N (sh-seat N) (cl-seat N)
+        (core-off op N) w-nopin aEnd a-bend
 
     -- A row of the lanes' flatMap is marked one label down, a pin a pin
     -- still; so a pin there stands for the same pin.
@@ -361,7 +362,9 @@ module CombCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     comb-corr hd C = Ca.Go.carried shows S.Fa.I (trans (inst-ˡ c₂ (ix 1 ∷ [])) refl) (heard-in ρι ρ* {N}) (pd-func {op} {N}) quiet
       where
         module Ca = Carry (Pd op N) (CoreQ op N) p c₁ c₂ (S.rb laneB) aEnd (corr-hd hd C) (Cut n (inner op) ρ*c c₂ N)
-        module Ne = Fs.Near (Heard ρι ρ* N) (heard-in ρι ρ* {N})
+        module Ne = Showing.Facts.Near {A} {B} {⊤ ∷ Δ} n op tk (core op) {ρ*c} uρ*c Dc c₂ ad₂ N (sh-seat N) (cl-seat N)
+        (core-off op N) w-nopin aEnd a-bend
+          (Heard ρι ρ* N) (heard-in ρι ρ* {N})
           (watch-near n (wk (wk (wk (wk ρι)))) {bodyρ n (core op) {ρ*c} uρ*c c₂} uρᵇ Dᵇ N S.watchAt (λ z → just (inj₂ z)) {c₂} (inst-ˡ c₂ (ix 0 ∷ ix 0 ∷ ix 1 ∷ []))) (sh-near op N) (cl-near N)
 
         shows : Ca.Shows

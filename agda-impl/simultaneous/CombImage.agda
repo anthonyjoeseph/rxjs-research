@@ -20,11 +20,11 @@ open import Function using (Equivalence; mk⇔; _⇔_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂)
 open import Relation.Nullary using (¬_)
 
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; inside; _⊕_)
+open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; _≺_; _≼_)
 open import denotation.Laws.BoundedInv using (end-uniq)
-open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≼-trans; ≺-≼-≺; ≼-≺-≺; ≺-irrefl; ≺-ext; ≼-split; ≼-or-≻)
+open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≼-trans; ≺-≼-≺; ≼-≺-≺; ≺-irrefl; ≺-ext; ≼-split)
 open import denotation.Laws.Worlds using (_⊑_; InvAt; PinBy; ⊕-identityʳ)
 import quickcheck.Tabled as Tb
 open import simultaneous.Attribution using (One; Shown; Live)

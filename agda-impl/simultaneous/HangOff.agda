@@ -11,28 +11,25 @@ open import Data.Bool using (false)
 open import Data.List using ([_])
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe using (nothing; just)
-open import Data.Nat using (ℕ; _+_)
+open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Relation.Nullary using (¬_)
 
-open import Tree using (Obs; FlatOp; flatMap; mergeᶠ; switchᶠ; exhaustᶠ)
+open import Tree using (Obs; flatMap; mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; ix; _⊕_)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (Ev; out; _≺_)
 open import denotation.Laws.Worlds using (_⊑_; Hots; W; W⁼; here; inW; step; nest; plain-ix; InvAt)
 import quickcheck.Tabled as Tb
-open import simultaneous.Horizon using (Tag)
-open import simultaneous.HorizonCc using (module CcB)
+import simultaneous.CcTree as CcTree
 open import simultaneous.HorizonJoin using (module JoinBd)
-open import simultaneous.HorizonTree using (bd; Cut; EnvB)
+open import simultaneous.HorizonTree using (bd; Cut)
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.ListTR using (ent)
 open import simultaneous.Placed using (module Placing)
 open import simultaneous.RowOff using (module Off)
-open import simultaneous.TableDen using (DenOf; Admits; dbd; den; den-ex; den-ok; admits-at; admits-row; tab-at; tab-inv)
-open import simultaneous.TablePos using (pin-ok; pin-after-ok)
-open import simultaneous.TreeBounded using (tree-placed; tree-bounded; env-lead)
+open import simultaneous.TableDen using (DenOf; Admits; dbd; den; admits-at; admits-row; tab-at)
+open import simultaneous.TreeBounded using (tree-placed; env-lead)
 
 module _ {Γ A B} n (g : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) {ρ : ℕ → All Tb.Listed Γ} (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ)
   {p : Pos} (a : Admits D p) {N : ℕ} (hot-off : ∀ {h} → Hots (den D N) h → ¬ p ⊑ h)
@@ -67,18 +64,7 @@ module _ {Γ A B} n (g : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) {ρ : 
   flat-hang-off exhaustᶠ          (JoinBd.laneH x _ y _) = at-row x y
   flat-hang-off (mergeᶠ (just k)) = go
     where
-      module C = CcB k (Cut n s ρ p) (bd n s ρ uρ (dbd D) p) (tree-bounded false n s ρ uρ D p a)
-        (λ v q → Cut n (g v) ρ q) (λ v q → bd n (g v) ρ uρ (dbd D) q) (Admits D)
-        (λ {v} {q} ad → tree-bounded false n (g v) ρ uρ D q ad)
-        (λ {M} {v} {q} x → proj₂ (ent (3 + M) n (g v) (uρ M) q x))
-        (λ {M} {v} {q} l → pin-after-ok (3 + M) n (g v) {ρ M} q l)
-        (λ {M} {v} {q} l → pin-ok (3 + M) n (g v) {ρ M} q l)
-        (λ M → Hots (den D M)) (EnvB (dbd D)) p (λ M → admits-at D a M) (λ M → tab-at n s uρ D a M)
-        (λ M v q oks → tab-inv (3 + M) n (g v) (den-ex D M) (den-ok D M) (uρ M) q oks)
-        (λ {M} x → admits-row n s uρ D a x) (λ {M} {v} {q} ad x → admits-row n (g v) uρ D ad x)
-        (λ {M} {b} {t} → tree-placed false n s ρ uρ D p a {M} {b} {t})
-        (λ {v} {q} ad {M} {b} {t} → tree-placed false n (g v) ρ uρ D q ad {M} {b} {t})
-        (λ {M} {b} {t} env {w} → env-lead D a {M} {b} {t} env {w})
+      module C = CcTree.CT n g s uρ D a k
 
       -- A scheduled lane's, reached from a value's second child.
       lane : ∀ {i q r v} → C.BN.Sub N i q r v → ∀ {b t} → bd n (g v) ρ uρ (dbd D) r N b t → ¬ p ⊑ b

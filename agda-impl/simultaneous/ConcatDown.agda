@@ -11,7 +11,7 @@
 -- before the queued one's subscription.
 module simultaneous.ConcatDown where
 
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Empty using (⊥-elim)
 open import Data.List using ([]; _∷_; [_])
 open import Data.Maybe using (just)
 open import Data.List.Relation.Unary.All using (All)
@@ -22,8 +22,7 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Function using (Equivalence)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
-open import Relation.Nullary using (¬_)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 
 open import Tree using (Obs; mergeᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_)
@@ -43,7 +42,7 @@ open import simultaneous.TablePos using (Ren; Tab; _⊕ˡ_; ⊑-⊕ˡ)
 open import simultaneous.TableDen using (Admits; Aligned; dbd)
 open import simultaneous.TableFair using (LinkedOn; lv-of)
 open import simultaneous.TableEnv using (EnvR; maps; lw; lw*; SameBd; Out)
-open import simultaneous.Horizon using (Tag; free; held; module Cuts)
+open import simultaneous.Horizon using (free; held)
 open import simultaneous.HorizonTree using (bd)
 open import simultaneous.HorizonJoin using (module JoinBd)
 open import simultaneous.JoinGen using (module JoinGen)

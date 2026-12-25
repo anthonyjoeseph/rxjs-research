@@ -8,7 +8,7 @@
 -- sees it, is asked of the source's record here rather than the core's.
 module simultaneous.SrcSeen where
 
-open import Data.List using (List; []; _∷_; [_])
+open import Data.List using (_∷_; [_])
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ)
@@ -16,7 +16,7 @@ open import Data.Product using (_×_)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 open import Relation.Nullary using (¬_)
 
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; sub; _⊕_)
+open import denotation.Position using (Pos; root; _≟ᵖ_; sub; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; Unpinned; pin; end; _≺_)
 import quickcheck.Tabled as Tb

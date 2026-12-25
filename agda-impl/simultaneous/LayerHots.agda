@@ -7,12 +7,12 @@
 -- end only as its reading of it.
 module simultaneous.LayerHots where
 
-open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; [_])
+open import Data.Empty using (⊥)
+open import Data.List using ([]; _∷_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All; lookup)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (Maybe; nothing)
+open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
@@ -20,15 +20,15 @@ open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 open import Relation.Nullary using (¬_)
 
-open import Tree using (Obs; FlatOp; mergeᶠ)
+open import Tree using (Obs; FlatOp)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; end; _≺_; _≼_)
 import denotation.EmissionSet as ES
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Modulus using (≺-trans)
-open import denotation.Laws.Worlds using (_⊑_; W; W⁼; here; inW; step; InvAt; InvD; Hots; ⊕-injˡ; ⊕-injʳ; self; up; plain; plain-ix; anc-lin; anc-trans;
-  world-anc; world-anc⁼; shrink; ⊑-inside)
+open import denotation.Laws.Worlds using (_⊑_; W; W⁼; here; step; InvAt; InvD; Hots; ⊕-injˡ; ⊕-injʳ; self; up; plain; plain-ix;
+  anc-lin; anc-trans; world-anc; world-anc⁼; shrink; ⊑-inside)
 import denotation.Laws.Worlds as Wd
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)

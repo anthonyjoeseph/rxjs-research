@@ -13,7 +13,7 @@ open import Data.List.Relation.Unary.All using (All; []; _∷_; lookup)
 open import Data.List.Relation.Unary.Any using (here; there)
 import Data.List as L
 open import Data.Maybe using (just; nothing)
-open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _⊓_)
+open import Data.Nat using (zero; suc; _+_; _∸_; _⊓_)
 open import Data.Product using (Σ; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
@@ -22,15 +22,14 @@ open import Relation.Nullary using (¬_; does)
 open import Tree using (Obs; mergeᶠ; switchᶠ; exhaustᶠ; of; merge)
 open import denotation.Position using (Instant; root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (out; DenEnv; enter; module Op)
+open import denotation.EmissionSet using (DenEnv; enter; module Op)
 open import denotation.Laws.Cut using (capprox; capprox-is; listed-cut)
 open import denotation.Laws.Reads using (row-is)
 open import simultaneous.SObs using (lone; Flat; isZero; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; over; stop; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed; valuesOf)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.LaneEndSched using (pairs-is)
-open import simultaneous.DenRows using (each-one; of-mem; module Cat)
-open import simultaneous.RowInst using (Within; under; of-in; empty-in; hot-in; map-in; merge-in; bounded-in)
+open import simultaneous.RowInst using (Within; under; of-in; empty-in; map-in; merge-in; bounded-in)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; opening; closing; closer; concatˢ; each; past; trackers; drops; watch; Out; stops; anyHolds; setAt; cut; unpark; arrive; ended; burstOver; left; stopped; begun; overed; onMark; react; bump; share)
 
@@ -105,11 +104,6 @@ module _ (P : Instant → Set) where
              → ∀ q → P (instantOf q) → Within P (enter (capprox K n (watch Γ ρι) ρ) q)
     watch-in Γ ρι h = two-in K n _ _ ρ (trackers-in Γ 0 ρι h) (drops-in Γ 0 ρι h)
 
-  -- THE CLOSER, the outer it reads kept.
-  closer-in : ∀ {Δ A B} K n (ρ : DenEnv (IE A ∷ Δ)) → (∀ q → P (instantOf q) → Within P (enter (lookup ρ (here refl)) q))
-            → ∀ q → P (instantOf q) → Within P (enter (capprox K n (closer {A = A} {B}) ρ) q)
-  closer-in K n ρ h = concat-in K n _ _ ρ (each-in K n closing (here refl) ρ h) (of-at K n _ ρ)
-
 ------------------------------------------------------------------------
 -- Marks only
 
@@ -120,14 +114,6 @@ IsMark x = Σ _ λ m → Σ _ λ i → x ≡ instEmit (mark m) i
 opening-mark : ∀ {A B} (x : IE A) → IsMark (opening {B = B} x)
 opening-mark (instEmit (value _) n) = _ , _ , refl
 opening-mark (instEmit (mark m) n)  = _ , _ , refl
-
--- The closer tells marks only: a value's close, and the outer's end.
-closer-mark : ∀ {Δ A B} K n (ρ : DenEnv (IE A ∷ Δ)) q {k x} → enter (capprox K n (closer {A = A} {B}) ρ) q k (out x) → IsMark x
-closer-mark {A = A} {B} K n ρ q r with Cat.cat-out _ q (row-is (pairs-is K n _ (true ∷ false ∷ []) ρ) r)
-... | inj₁ y with each-one closing (lookup ρ (here refl)) _ (row-is (listed-cut K n (mergeᶠ nothing) closing (here refl) ρ) y)
-...   | _ , instEmit (value _) _ , _ , here refl = _ , _ , refl
-closer-mark K n ρ q r | inj₂ (s , y) with of-mem s 0 _ (proj₁ (row-is (capprox-is K n _ ρ) y))
-... | here refl = _ , _ , refl
 
 -- What the scan sends for a mark, or for a hot it watches, is marks.
 module _ {B : Set} where

@@ -8,17 +8,16 @@
 -- subscribed (`concat-bd`).
 module simultaneous.WatchBd where
 
-open import Data.Bool using (Bool; true; false)
-open import Data.Empty using (⊥)
+open import Data.Bool using (true; false)
 open import Data.Fin using () renaming (zero to fz; suc to fs)
-open import Data.List using (List; []; _∷_; [_])
+open import Data.List using ([]; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (Maybe; nothing; just)
-open import Data.Nat using (ℕ; suc; _+_; _*_; s≤s; z≤n)
+open import Data.Maybe using (Maybe; nothing)
+open import Data.Nat using (ℕ; suc; _+_; s≤s; z≤n)
 open import Data.Product using (Σ; _×_; _,_)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
@@ -38,7 +37,7 @@ open import simultaneous.HorizonTree using (BdEnv; EnvB; Cut; bd)
 open import simultaneous.ListTR using (of2; Of2; o₀; o₁)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.OfRows using (of-rows; oi)
-open import simultaneous.SObs using (lone; Branch; outerB; laneB; closeB; module Elaborate)
+open import simultaneous.SObs using (lone; outerB; laneB; closeB; module Elaborate)
 open import simultaneous.TableRows using (part-≺)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; Input; watch; trackers; drops; fed; own; going; combined; concatˢ)

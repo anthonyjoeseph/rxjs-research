@@ -12,7 +12,6 @@ open import Data.Maybe using (nothing; just)
 open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_)
 open import Data.Unit using (tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Relation.Nullary using (¬_; yes; no)
 
 open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; flatMap)

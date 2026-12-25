@@ -35,7 +35,7 @@ open import simultaneous.Readings using (instantOf)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.TableDen using (DenOf; Admits)
 open import simultaneous.TableKit using (TR; Rows)
-open import simultaneous.TablePos using (_⊕ˡ_; inst-ˡ)
+open import simultaneous.TablePos using (inst-ˡ)
 open import simultaneous.TableRows using (unpin)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (each)

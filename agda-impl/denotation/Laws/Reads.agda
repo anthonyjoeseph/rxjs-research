@@ -12,7 +12,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; con
 
 open import Tree using (Obs; empty; of; map; scan; takeWhile; flatMap; connect; connected)
 open import denotation.Events using (Timeline)
-open import denotation.EmissionSet using (Den; DenEnv; enter; After; module Op; approx; ⟦_⟧)
+open import denotation.EmissionSet using (Den; DenEnv; enter; module Op; approx; ⟦_⟧)
 open import denotation.Laws.Cut using (capprox; capprox-is)
 
 Eval : Set₁
@@ -39,9 +39,6 @@ record Reads (𝓔 : Eval) : Set₁ where
 -- A denotation's row, of an equal one's.
 row-is : ∀ {X} {d d′ : Den X} {p k e} → d ≡ d′ → enter d p k e → enter d′ p k e
 row-is {p = p} {k} {e} eq = subst (λ w → enter w p k e) eq
-
-after-is : ∀ {X} {d d′ : Den X} {p k e} → d ≡ d′ → After d p k e → After d′ p k e
-after-is {p = p} {k} {e} eq = subst (λ w → After w p k e) eq
 
 approx-reads : ∀ n → Reads (approx n)
 approx-reads n = record

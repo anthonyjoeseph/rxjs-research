@@ -9,9 +9,9 @@
 -- end and the outer's precede without leading (`stop-past`).
 module simultaneous.CombHangs where
 
-open import Data.Bool using (T; true; false)
+open import Data.Bool using (false)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; [_])
+open import Data.List using ([]; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
@@ -25,7 +25,7 @@ open import Data.Unit using (⊤)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
 open import Relation.Nullary using (¬_)
 
-open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; connected)
+open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; end; _≺_; _≼_)
@@ -44,13 +44,13 @@ open import simultaneous.LayerHots using (module LayerHots)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.RowOff using (each-off-at)
 open import simultaneous.SObs using (lone; laneB; closeB; module Elaborate)
-open import simultaneous.TableDen using (DenOf; den; den-ex; den-ok; den-cons; dbd; dsettles; hlaw; hlist; hev; Admits; admits-at; admits-step; tab-at)
+open import simultaneous.TableDen using (DenOf; den; den-ex; den-ok; den-cons; dbd; dsettles; hlist; hev; Admits; admits-at;
+  admits-step; tab-at)
 open import simultaneous.TableEnv using (EnvR; lw; lw*)
 open import simultaneous.TableFlat using (module Flat; ≼-ˡ)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (Ren; wk; _⊕ˡ_; ⊑-⊕ˡ)
-open import simultaneous.TableRows using (part-≺)
-open import simultaneous.TreeBounded using (listHot; admits-body; env-elim; env-in; env-lead; tree-ends; tree-bounded)
+open import simultaneous.TreeBounded using (listHot; admits-body; env-elim; env-in; env-lead; tree-ends)
 open import simultaneous.WatchBd using (concat-bd; j-view; watch-bd→; watch-bd←; Stop; Named; Hot3; fed-bd→; fed-watch; fed-lane; comb-bd→; comb-bd←)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; each; closer; combined; watch)

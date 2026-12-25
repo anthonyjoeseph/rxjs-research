@@ -10,19 +10,19 @@
 -- subscription (`stat`), so no branch is subscribed past its hot's end.
 module simultaneous.FedRows where
 
-open import Data.Bool using (T; not; true; false)
+open import Data.Bool using (T; true; false)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (Fin; toℕ) renaming (zero to fz; suc to fs)
-open import Data.List using (List; []; _∷_; [_]; length; lookup)
+open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All) renaming (lookup to lookupA)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; _+_)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product using (Σ; _×_; _,_)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Function using (Equivalence)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; mergeᶠ; flatMap; of; map; takeWhile)
@@ -30,11 +30,10 @@ open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Work; Rejoin; shown; heard; ended; late;
   MapT; map-out; map-skip; map-pin; map-end; _≺_; _≼_; module TakeWhile)
-open import denotation.Laws.Modulus using (≺→≼; ≺-trans; ≺-irrefl; ≺-ext; ≺-≼-≺; ≼-≺-≺; ≼-trans; ≼-antisym; ≼-refl; ≼-or-≻)
+open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-ext; ≺-≼-≺; ≼-trans; ≼-antisym)
 open import denotation.Laws.Worlds using (InvAt; world-after)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; Branch; outerB; laneB; closeB; module Elaborate)
-open import simultaneous.InstEmit using (InstEmit)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableKit using (TR; Rows)
 open import simultaneous.TablePos using (_⊕ˡ_)
@@ -359,9 +358,6 @@ module Fed {A B Θ} n (tk : Obs Timeline (Scope A B Θ) (ℕ × Routes))
     own-past (Ow.k-end {c} y)  = ≺-trans {ownAt} {c} {c ⊕ [ ix 1 ] ⊕ [ last ]} (bend-past (bend-to y) (ix 1 ∷ ix 1 ∷ []))
                                    (≺-trans {c} {c ⊕ [ ix 1 ]} {c ⊕ [ ix 1 ] ⊕ [ last ]} (≺-ext c []) (≺-ext (c ⊕ [ ix 1 ]) []))
 
-    ownO : Oᵒ
-    ownO = own
-
     own-end : ∀ {k} → Ow.CatRow k end → Σ Pos λ c → Bend c × k ≡ c ⊕ [ ix 1 ] ⊕ [ last ]
     own-end (Ow.k-lane _ ())
     own-end (Ow.k-end {c} y) = c , bend-to y , refl
@@ -508,31 +504,6 @@ module Fed {A B Θ} n (tk : Obs Timeline (Scope A B Θ) (ℕ × Routes))
   val-fr : ∀ b {l x} → H b l (out x) → Src (l ⊕ [ sub (rb b) ]) (out (tag b x))
   val-fr b h = taken (TakeWhile.pass (b-in b (out _) h tt) tt (live b h))
 
-  skip-fr : ∀ b {l e₀} → H b l e₀ → unpin e₀ ≡ skip → Src (l ⊕ [ sub (rb b) ]) skip
-  skip-fr b {e₀ = skip}  h _ = taken (TakeWhile.step (b-in b skip h tt) (live b h))
-  skip-fr b {e₀ = pin r} h _ = taken (TakeWhile.step (b-in b (pin r) h tt) (live b h))
-  skip-fr b {e₀ = out _} h ()
-  skip-fr b {e₀ = end}   h ()
-
   end-fr : ∀ {c} → Bend c → Src (c ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ last ]) end
   end-fr {c} be = taken (TakeWhile.stop (stop-fr be) tt λ st → let (c′ , be′ , lt) = stopped-to st in
     ≺-irrefl {c ⊕ [ ix 1 ] ⊕ [ ix 0 ]} (subst (λ z → (z ⊕ [ ix 1 ] ⊕ [ ix 0 ]) ≺ (c ⊕ [ ix 1 ] ⊕ [ ix 0 ])) (bend-one be′ be) lt))
-
-  -- The three hots' ends give the branches' end, the last of them.
-  bend-in : (∀ b → Σ Pos λ l → H b l end) → Σ Pos λ c → Bend c
-  bend-in es = pick (≼-or-≻ (r outerB) (r laneB))
-    where
-      r : Branch → Pos
-      r b = proj₁ (es b) ⊕ [ sub (rb b) ]
-
-      by : ∀ b → r outerB ≼ r b → r laneB ≼ r b → r closeB ≼ r b → Bend (r b)
-      by b x y z = record { isEnd = b , proj₁ (es b) , proj₂ (es b) , refl
-        ; allEnd = λ { outerB → proj₁ (es outerB) , proj₂ (es outerB) , x ; laneB → proj₁ (es laneB) , proj₂ (es laneB) , y ; closeB → proj₁ (es closeB) , proj₂ (es closeB) , z } }
-
-      pick : _ → Σ Pos λ c → Bend c
-      pick (inj₁ le) with ≼-or-≻ (r laneB) (r closeB)
-      ... | inj₁ le′ = _ , by closeB (≼-trans {r outerB} {r laneB} {r closeB} le le′) le′ (≼-refl {r closeB})
-      ... | inj₂ gt  = _ , by laneB le (≼-refl {r laneB}) (≺→≼ {r closeB} {r laneB} gt)
-      pick (inj₂ gt) with ≼-or-≻ (r outerB) (r closeB)
-      ... | inj₁ le′ = _ , by closeB le′ (≼-trans {r laneB} {r outerB} {r closeB} (≺→≼ {r laneB} {r outerB} gt) le′) (≼-refl {r closeB})
-      ... | inj₂ gt′ = _ , by outerB (≼-refl {r outerB}) (≺→≼ {r laneB} {r outerB} gt) (≺→≼ {r closeB} {r outerB} gt′)

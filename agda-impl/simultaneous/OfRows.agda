@@ -8,9 +8,9 @@
 -- (`MergeOf.mo-to`, `MergeOf.mo-fr`).
 module simultaneous.OfRows where
 
-open import Data.Bool using (Bool; true; false)
+open import Data.Bool using (Bool)
 open import Data.Fin using (Fin; toℕ) renaming (zero to fz; suc to fs)
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Empty using (⊥-elim)
 open import Data.List using (List; []; _∷_; [_]; length; lookup)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)
@@ -21,13 +21,14 @@ open import Data.Nat.Properties using (+-suc; +-identityʳ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit using (tt)
 open import Function using (_⇔_; mk⇔; Equivalence)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; mergeᶠ; flatMap; of; takeWhile)
 open import denotation.Position using (Pos; ix; last; _⊕_)
 open import denotation.Events using (Timeline; ofᴱ)
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Work; LaneOf; Ended; _≺_; _≼_; module Merge; module TakeWhile)
+open import denotation.EmissionSet using (Ev; out; skip; end; EmissionSet; Work; LaneOf; Ended; _≺_; _≼_; module Merge;
+  module TakeWhile)
 open import denotation.Laws.Modulus using (≺-≼-≺; ≺-irrefl; ≺→≼)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled.Exact using (take-exact)

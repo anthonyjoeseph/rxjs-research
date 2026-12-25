@@ -42,7 +42,7 @@ open import simultaneous.TablePos using (asRow; Ren; _⊕ˡ_; inst-ˡ; twin-ext;
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.LaneEndSched using (laneX; laneXt; readerR)
-open import simultaneous.MergeCorr using (dec; skip-out; module MergeCorr)
+open import simultaneous.MergeCorr using (dec; module MergeCorr)
 open import simultaneous.MergeHeld using (module MergeHeld)
 open import simultaneous.MergeParts using (module MergeParts)
 open import simultaneous.SeatUnder using (module SeatUnder)

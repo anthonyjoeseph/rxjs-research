@@ -8,14 +8,14 @@
 -- record's or the source's, one walk down (`end-walk`).
 module simultaneous.CombEnd where
 
-open import Data.Bool using (T; true; false; if_then_else_)
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Bool using (true; false; if_then_else_)
+open import Data.Empty using (⊥)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Properties using (∷-injectiveˡ)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product using (_×_; _,_; proj₁)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
@@ -37,7 +37,7 @@ open import simultaneous.MergeCorr using (dec)
 open import simultaneous.PosDown using (lvl-sub*)
 open import simultaneous.SrcSeen using (SrcSeen; EndSees)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev)
-open import simultaneous.TableDen using (Admits; Aligned; AlignedAt; alignedAt-r*; tab-at; den)
+open import simultaneous.TableDen using (Admits; Aligned; AlignedAt; alignedAt-r*; tab-at)
 open import simultaneous.TableEnv using (EnvR; Out; RestAt; lw; lw*; maps)
 open import simultaneous.TableFair using (BdFair; Fair; Good; good; there′; back; beyond; LinkedOn; Parts; Seated; fair-dn; fair-ext)
 open import simultaneous.TableFlat using (module Flat; module TabRows; ≼-ˡ)
@@ -47,10 +47,6 @@ open import simultaneous.CombTab using (module Combs)
 open import simultaneous.TablePos using (asRow; asRoot; Linked; Lvl; Order; Ren; Tab; _⊕ˡ_; ⊕-ˡ; apart-ext; cut; linked-r*; lt-up; ord-down; ≺-ˡ)
 open import simultaneous.TableRows using (part-≺)
 open TabRows using (endAt; endAt-E; outAt)
-
-T→≡ : ∀ {b} → T b → b ≡ true
-T→≡ {true}  _ = refl
-T→≡ {false} ()
 
 -- A position under another's continuation, first label read off.
 head-of : ∀ y a w t b rest → ((y ⊕ (a ∷ w)) ⊕ˡ t) ⊑ (y ⊕ˡ (b ∷ rest)) → a ≡ b
@@ -214,7 +210,7 @@ module CombEnd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- The scan ends past its reading of the lanes' flatMap's end.
     end-after : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → Pc N k e → End N k → Rel.φ R N k ≺ CB.φ′ N k
     end-after N {k} x en = end-walk N x en (Rel.φ R N k ≺_) (≺-ˡ (Rel.φ R N k) (sub (rB 1)) t)
-      (λ _ _ eq → subst (_≺ (Rel.φ RO N k ⊕ˡ (sub Rd ∷ t′))) (sym eq) (part-≺ (Rel.φ RO N k) {sub c₁} {sub Rd} [] t′ (T→≡ c₁-Rd)))
+      (λ _ _ eq → subst (_≺ (Rel.φ RO N k ⊕ˡ (sub Rd ∷ t′))) (sym eq) (part-≺ (Rel.φ RO N k) {sub c₁} {sub Rd} [] t′ (fromT c₁-Rd)))
 
     ----------------------------------------------------------------------
     -- Apart from every other image and put

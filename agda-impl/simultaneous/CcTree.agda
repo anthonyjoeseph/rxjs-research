@@ -8,22 +8,21 @@ module simultaneous.CcTree where
 
 open import Data.Bool using (false)
 open import Data.Empty using (⊥)
-open import Data.List using ([_])
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe using (just)
 open import Data.Nat using (ℕ; _+_; _≤_)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product using (Σ; _×_; _,_; proj₂)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; flatMap; mergeᶠ)
 open import denotation.Position using (Pos)
 open import denotation.Events using (Timeline)
-open import denotation.EmissionSet using (EmissionSet; Ended; out; end; _≺_; _≼_)
+open import denotation.EmissionSet using (EmissionSet; Ended; out; _≺_; _≼_)
 import denotation.Laws.Join as LJ
 open import denotation.Laws.Modulus using (AgreeTo; AgreeTo-sym; ≼-refl)
 open import denotation.Laws.Worlds using (Hots)
 import quickcheck.Tabled as Tb
-open import simultaneous.Horizon using (Tag; module Cuts)
+open import simultaneous.Horizon using (module Cuts)
 open import simultaneous.HorizonCc using (module CcB)
 open import simultaneous.HorizonJoin using (module JoinBd)
 open import simultaneous.HorizonTree using (bd; Cut; EnvB)

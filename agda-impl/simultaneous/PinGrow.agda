@@ -7,8 +7,7 @@
 -- every other fact is the smaller run's.
 module simultaneous.PinGrow where
 
-open import Data.Empty using (⊥-elim)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product using (Σ; _×_; _,_; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Function using (_⇔_)
@@ -17,14 +16,14 @@ open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; Ev; Unpinned; out; skip; end; pin; _≺_; _≼_)
+open import denotation.EmissionSet using (EmissionSet; Ev; Unpinned; out; skip; pin; _≺_; _≼_)
 open import denotation.Laws.Modulus using (≺-trans)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.Attribution using (Live; One; Shown)
 open import simultaneous.LayerGrow using (PlacedRow)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.TableCorr using (Corr; nl-ev)
+open import simultaneous.TableCorr using (Corr)
 open import simultaneous.TableKit using (M)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)

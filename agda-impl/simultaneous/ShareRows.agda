@@ -13,7 +13,7 @@
 -- instant the lanes' flatMap shows (`near-shared`).
 module simultaneous.ShareRows where
 
-open import Data.Bool using (T; true; false; not)
+open import Data.Bool using (T; false; not)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using ([]; _∷_; [_])
 open import Data.List.Properties using (∷-injectiveˡ)
@@ -28,7 +28,7 @@ open import Relation.Nullary using (¬_)
 open import Tree using (Obs; FlatOp; empty; connect; flatMap)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; inside; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Ev; Work; out; skip; end; pin; at-end; Unpinned; EmissionSet; _≺_; _≼_; module Connecting)
+open import denotation.EmissionSet using (Ev; Work; out; skip; end; pin; at-end; EmissionSet; _≺_; module Connecting)
 open import denotation.Laws.Cut using (capprox-is)
 open import denotation.Laws.Modulus using (≺→≼; ≼-split; ≼-≺-≺)
 open import denotation.Laws.Reads using (row-is)
@@ -37,7 +37,7 @@ open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; ⊕-injˡ; ⊕-cancel�
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled.Exact.Base using (complete)
 open import simultaneous.CutParts using (conn-tr→; conn-tr←)
-open import simultaneous.Horizon using (T-not; not-T; sub-between)
+open import simultaneous.Horizon using (not-T; sub-between)
 open import simultaneous.HorizonTree using (Cut; bodyρ; bodyU)
 open import simultaneous.TreeBounded using (admits-body; listHot)
 open import simultaneous.HotRows using (hot-ex)
@@ -61,9 +61,6 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 -- A mark's position, down its row's.
 mark-anc : ∀ {r k} → Anc r k → Anc r (k ⊕ [ ix 0 ])
 mark-anc a = up a (plain plain-ix refl)
-
-pin-inj : ∀ {X : Set} {a b : Pos} → _≡_ {A = Ev X} (pin a) (pin b) → a ≡ b
-pin-inj refl = refl
 
 module ShareRows {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))

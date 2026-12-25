@@ -9,28 +9,28 @@
 -- it is.
 module simultaneous.CombRows where
 
-open import Data.Bool using (Bool; true; false)
+open import Data.Bool using (false)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (Fin; toℕ)
-open import Data.List using (List; []; _∷_; [_]; length; lookup)
+open import Data.List using (List; []; [_]; length; lookup)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ; _+_)
-open import Data.Maybe using (Maybe; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Maybe using (Maybe)
+open import Data.Product using (Σ; _×_; _,_; proj₂)
+open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Function using (Equivalence)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Relation.Nullary using (¬_)
 
-open import Tree using (Obs; FlatOp; mergeᶠ; of; flatMap; scan)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_)
+open import Tree using (Obs; FlatOp; of; scan)
+open import denotation.Position using (Pos; root; _≟ᵖ_; ix; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; _≺_; _≼_; module Merge; module Scan)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≺-irrefl; ≺-≼-≺; ≺-ext; ≼-or-≻; ≼-split)
 open import denotation.Laws.Worlds using (InvAt)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; Branch; flat; module Elaborate)
+open import simultaneous.SObs using (lone; flat; module Elaborate)
 open import simultaneous.Listing using (listC; listC-ok; UncutEnv)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (_⊕ˡ_)
@@ -216,9 +216,6 @@ module Comb {A B Θ} n (op : FlatOp) (tk : Obs Timeline (Scope A B Θ) (ℕ × R
       ...   | (c , be , refl) = c-end be
 
   -- What each row of the source sends.
-  skip-cb : ∀ {k} → Src k skip → Cb k skip
-  skip-cb y = E.ea-fr (E.e-skip (st-fr (Scan.sstep y)))
-
   end-cb : ∀ {c} → Bend c → Cb (c ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ last ]) end
   end-cb be = E.ea-fr (E.e-end (st-fr (Scan.send (end-fr be))))
 
@@ -228,12 +225,6 @@ module Comb {A B Θ} n (op : FlatOp) (tk : Obs Timeline (Scope A B Θ) (ℕ × R
   ... | (L , eq , u) with NthAny.nth-any (self-exact eq u) y
   ...   | (i , nt) with AccOf.acc-of (react op) z₀ Src nt
   ...     | (b , a) = b , st-fr (Scan.sval a)
-
-  in-cb : ∀ {k v} → Src k (out v) → Cb (k ⊕ [ ix 0 ]) skip
-  in-cb y = E.ea-fr (E.e-in (proj₂ (fold y)))
-
-  last-cb : ∀ {k v} → Src k (out v) → Cb (k ⊕ [ ix 1 ] ⊕ [ last ]) skip
-  last-cb y = E.ea-fr (E.e-last (proj₂ (fold y)))
 
   out-cb : ∀ {k v} → Src k (out v) → Σ (Out B) λ st → ∀ (i : Fin (length (proj₂ (react op st v)))) → Cb (k ⊕ [ ix 1 ] ⊕ [ ix (toℕ i) ]) (out (lookup (proj₂ (react op st v)) i))
   out-cb y with fold y
