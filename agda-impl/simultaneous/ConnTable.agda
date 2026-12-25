@@ -15,6 +15,7 @@ open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Bool using (Bool; true; false; T; if_then_else_; not)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Maybe using (Maybe)
+open import Data.Fin using () renaming (suc to fsuc)
 open import Data.Nat using (ℕ; _+_)
 open import simultaneous.SibPos using (sib-in; sib-out)
 open import simultaneous.ConnPos using (src-past; cut-body; if-case; if-t; if-f; if-t→; if-t←; if-f→; if-f←; any-in; key-row)
@@ -167,7 +168,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
       ; fair-apart = conn-old-apart Rs j n′ q q* ad ad* al lk
       ; own-seat  = conn-old-seat Rs j n′ q q* ad ad* al lk
       ; put-roots = conn-old-put-roots Rs j n′ q q* ad ad* al lk
-      }) (Out.bd-pin O) (subst (SameBd _) (sym (bd-read n′ (ρι (∈-map⁺ AIE j)) _ ρ* u* (hbd hD*) (dbd (lw* env)) q*)) (Out.bd-pin* O))
+      }) (Out.bd-pin O) (subst (SameBd _) (sym (bd-read n′ (ρι (∈-map⁺ AIE j)) _ ρ* u* (hbd hD*) (dbd (lw* env)) q*)) (Out.bd-pin* O)) (λ h → let (i , r) = Out.hears O h in fsuc i , r)
       where
         O : Out n′ (connected j) ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) q q*
         O = hot env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk)

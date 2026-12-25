@@ -19,6 +19,8 @@ open import Data.List using ([]; _∷_)
 open import Data.List.Relation.Unary.All using ([])
 open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ; _+_)
+open import Data.Product using (Σ)
+open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
@@ -26,7 +28,7 @@ open import denotation.Events using (Timeline; fresh)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC)
-open import simultaneous.TableCorr using (Rel; Every)
+open import simultaneous.TableCorr using (Rel; module Rel; Every)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; elaborate; completing; wrapped)
 
@@ -44,6 +46,11 @@ lane₀ core₀ : Pos
 lane₀ = root ⊕ (ix 0 ∷ ix 1 ∷ [])
 core₀ = root ⊕ (ix 0 ∷ ix 1 ∷ ix 1 ∷ [])
 
+-- A layer's record: the program's at the root, hearing nothing, no hot in
+-- scope.
+Top : ∀ {A} → ℕ → Obs Timeline [] A → Obs Timeline [] (IE A) → Pos → Set₁
+Top n o e p = Σ (Rel Every (Plain n o) (At n e p) root p) λ R → ∀ {N m} → ¬ Rel.Hd R N m
+
 ------------------------------------------------------------------------
 -- The layers
 
@@ -55,8 +62,8 @@ postulate
   -- source's end.
   -- RECOVERY: git show a0945587 restores the told run carried over approx (simultaneous/CarryTold.agda over the inventory and inversion of simultaneous/ToldRows.agda), each to be restated over the tables.
   told-rel : ∀ {A} n (o : Obs Timeline [] A)
-           → Rel Every (Plain n o) (At n (elab (λ i → i) o) core₀) root core₀
-           → Rel Every (Plain n o) (At n (completing (elab (λ i → i) o)) lane₀) root lane₀
+           → Top n o (elab (λ i → i) o) core₀
+           → Top n o (completing (elab (λ i → i) o)) lane₀
 
   -- THE CLOSED RUN: the told run merged with the subscribe mark's lane,
   -- taken through the completion mark.  Owes that the program never
@@ -64,20 +71,20 @@ postulate
   -- run's; the subscribe mark lies in the subscription's instant.
   -- RECOVERY: git show a0945587 restores the merge and take carried over approx (simultaneous/WrapTake.agda, simultaneous/CarryWrap.agda) and the core's emits (simultaneous/CoreOuts.agda), each to be restated over the tables.
   closed-rel : ∀ {A} n (o : Obs Timeline [] A)
-             → Rel Every (Plain n o) (At n (completing (elab (λ i → i) o)) lane₀) root lane₀
-             → Rel Every (Plain n o) (At n (wrapped (elab (λ i → i) o)) root) root root
+             → Top n o (completing (elab (λ i → i) o)) lane₀
+             → Top n o (wrapped (elab (λ i → i) o)) root
 
   -- THE RESTAMP: every emit renamed for the last `begin` before it, a
   -- scan read through `proj₂`.  Positions, constructors and values stay,
   -- as in `scan-tab`'s elaborated half.
   stamped-rel : ∀ {A} n (o : Obs Timeline [] A)
-              → Rel Every (Plain n o) (At n (wrapped (elab (λ i → i) o)) root) root root
-              → Rel Every (Plain n o) (At n (elaborate o) root) root root
+              → Top n o (wrapped (elab (λ i → i) o)) root
+              → Top n o (elaborate o) root
 
 ------------------------------------------------------------------------
 -- The top
 
 top-rel : ∀ {A} n (o : Obs Timeline [] A)
-        → Rel Every (Plain n o) (At n (elab (λ i → i) o) core₀) root core₀
-        → Rel Every (Plain n o) (At n (elaborate o) root) root root
+        → Top n o (elab (λ i → i) o) core₀
+        → Top n o (elaborate o) root
 top-rel n o R = stamped-rel n o (closed-rel n o (told-rel n o R))

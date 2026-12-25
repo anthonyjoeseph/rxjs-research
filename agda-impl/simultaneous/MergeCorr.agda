@@ -48,7 +48,7 @@ open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TablePos using (Ren; Tab; asRow; pin-ok)
 open import simultaneous.TableDen using (Admits; Aligned; tab-at; tab-func)
 open import simultaneous.TableFair using (LinkedOn; lv-of; Fair)
-open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out)
+open import simultaneous.TableEnv using (EnvR; Heard; lw; lw*; maps; Out)
 open import simultaneous.HorizonTree using (Cut)
 open import simultaneous.TableFlat using (unpin-pin; unpin-pin←; lastWith)
 open import simultaneous.MergeHeld using (if-t)
@@ -356,8 +356,8 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
                          × (∀ {k₀ a} → TR (Pd op N) k₀ (out a) → φ′ N k₀ ≺ p′ → k₀ ≺ r)) × MHomed N k
 
         MPlace : ℕ → Pos → Set
-        MPlace N m = instantOf m ≡ instantOf c₁
-                   ⊎ Σ Pos λ k → Σ (Ev B) λ e → TR (Pd op N) k e × Unpinned e × ¬ Late′ N k × MImaged N k e × (φ′ N k ≼ m ⊎ MLeads N k) × instantOf (φ′ N k) ≡ instantOf m
+        MPlace N m = (instantOf m ≡ instantOf c₁
+                   ⊎ Σ Pos λ k → Σ (Ev B) λ e → TR (Pd op N) k e × Unpinned e × ¬ Late′ N k × MImaged N k e × (φ′ N k ≼ m ⊎ MLeads N k) × instantOf (φ′ N k) ≡ instantOf m) ⊎ Heard ρι ρ* N m
 
         nj : ∀ {N} {R : LaneRec N} → nothing ≡ just R → ⊥
         nj ()

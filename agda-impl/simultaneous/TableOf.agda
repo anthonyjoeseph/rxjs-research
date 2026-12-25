@@ -151,7 +151,7 @@ module OfTab {A : Set} (xs : List A) (v : A → IE A) (vals : ∀ x → valuesOf
   same {q = q} {i} {ys} m with step q i ys m
   ... | a , _ , refl = inst-⊕ q [ a ]
 
-  corr′ : ∀ N → Corr p p* (φ′ N) (Put′ N) (λ _ → ⊥) (TR (P N)) (TR (Q N))
+  corr′ : ∀ N → Corr p p* (φ′ N) (Put′ N) (λ _ → ⊥) (λ _ → ⊥) (TR (P N)) (TR (Q N))
   corr′ N = record
     { row→ = λ { {e = e} (_ , refl , m) _ → inj₁ ((ev v e , (_ , refl , fwd 0 xs m) , m-v e) , (λ ())) }
     ; late-put = λ ()
@@ -159,7 +159,7 @@ module OfTab {A : Set} (xs : List A) (v : A → IE A) (vals : ∀ x → valuesOf
     ; put-before = λ _ ()
     ; pin-before = λ _ ()
     ; shown← = shown←′
-    ; place = λ { (_ , refl , m) _ → inj₁ (same m) }
+    ; place = λ { (_ , refl , m) _ → inj₁ (inj₁ (same m)) }
     ; mono = λ x x′ un un′ _ _ → mono′ x x′ un un′
     ; inst = λ { {k} {k′} (_ , refl , m) (_ , refl , m′) _ _ _ _ →
         mk⇔ (λ _ → trans (same m) (sym (same m′))) (λ _ → trans (inst-⊕ p* [ lastL k ]) (sym (inst-⊕ p* [ lastL k′ ]))) }
@@ -177,7 +177,7 @@ module OfTab {A : Set} (xs : List A) (v : A → IE A) (vals : ∀ x → valuesOf
 
   rel′ : ∀ {Sp} → Rel Sp P Q p p*
   rel′ = record
-    { φ = φ′ ; Put = Put′ ; Late = λ _ _ → ⊥ ; corr = λ N → corr′ N
+    { φ = φ′ ; Put = Put′ ; Late = λ _ _ → ⊥ ; Hd = λ _ _ → ⊥ ; corr = λ N → corr′ N
     ; bk = λ _ l → [ p ⊕ [ lastL l ] ]
     ; in-bk = λ {N} x un _ → in-bk′ {N} x un
     ; pb-few = λ _ _ → [] , λ ()

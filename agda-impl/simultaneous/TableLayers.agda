@@ -43,7 +43,7 @@ open import simultaneous.TablePos using (Ren; wk; got-ok; pin-ok; after-ok; pin-
 open import simultaneous.PosDown using (bh-btw)
 open import simultaneous.TableDen using (Aligned; aligned-r*; Admits; DenOf; den-cons; dbd; tab-func; tab-flat; tab-at; dsettles; drow; w-mono⁼)
 open import simultaneous.TableFair using (LinkedOn; linked-on; BdFair; Fair)
-open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*; hot-coh; env-wk; env-wk-eq; EnvEq; Full; Coh; SameBd; sameBd; EnvCut; cut-to; cut-from; World; hot-at; FairAll; HangTo; HangFrom; plain-free; elab-free; both-held; hangs→; hangs←)
+open import simultaneous.TableEnv using (Heard; heard-in; RestAt; Out; EnvR; maps; lw; lw*; hot-coh; env-wk; env-wk-eq; EnvEq; Full; Coh; SameBd; sameBd; EnvCut; cut-to; cut-from; World; hot-at; FairAll; HangTo; HangFrom; plain-free; elab-free; both-held; hangs→; hangs←)
 open import simultaneous.TreeBounded using (listHot; tree-bounded; flat-bounded; env-elim; env-in; env-lead)
 open import simultaneous.HorizonTree using (bd; BdEnv; EnvB; module FlatW; bodyρ; bodyU; Cut)
 
@@ -161,7 +161,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     Late′ = Rel.Late R
 
     postulate
-      cb-corr        : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr p c₂ (φ′ N) (Put′ N) (Late′ N) (TR (P′ N)) (TR (Q′ N))
+      cb-corr        : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr p c₂ (φ′ N) (Put′ N) (Late′ N) (Heard ρι ρ* N) (TR (P′ N)) (TR (Q′ N))
 
     -- Three labels up undo the re-emit.
     ups-re : ∀ l → ups 3 (reEmit l) ≡ l
@@ -493,7 +493,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     rel′ : Rel Sp P′ Q′ p c₂
     rel′ = record
-      { φ = φ′ ; Put = Put′ ; Late = Late′ ; corr = cb-corr ; bk = bk′ ; in-bk = cb-in-bk ; pb-few = cb-pb-few
+      { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = Heard ρι ρ* ; corr = cb-corr ; bk = bk′ ; in-bk = cb-in-bk ; pb-few = cb-pb-few
       ; func = Rel.func R ; func* = tab-func n (inner op) uρ*c Dc ad₂ ; flat = Rel.flat R ; flat* = tab-flat n (inner op) uρ*c Dc ad₂
       ; pin-in = Rel.pin-in R ; pin-in* = cb-pin-in* ; got = Rel.got R ; got* = cb-got*
       ; after = Rel.after R ; after* = cb-after* ; after-φ = cb-after-φ ; pin-after* = cb-pin-after*
@@ -541,17 +541,17 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     -- THE CLOSER'S CORRESPONDENCE is the combined run's, grown by the
     -- closer's marks.
-    cz-corr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr p c₃ (φ′ N) (Put′ N) (Late′ N) (TR (P′ N)) (TR (Q′ N))
+    cz-corr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr p c₃ (φ′ N) (Put′ N) (Late′ N) (Heard ρι ρ* N) (TR (P′ N)) (TR (Q′ N))
     cz-corr N = corr-grow ins (conn-in (3 + N) n closer (inner op) (ρ*h N) c₃ (proj₁ (proj₂ cl)) (proj₂ (proj₂ cl))) grow (Rel.corr R N)
       where
         cl = cl-σ N
         ins : instantOf c₃ ≡ instantOf c₂
         ins = sym (instant-⊕ c₃ [ ix 0 ])
 
-        grow : ∀ {m e′} → TR (Q′ N) m e′ → L* N m e′ ⊎ (MarkEv e′ × (Live (L* N) m → PlacedRow c₃ (φ′ N) (Late′ N) (TR (P′ N)) (L* N) m))
+        grow : ∀ {m e′} → TR (Q′ N) m e′ → L* N m e′ ⊎ (MarkEv e′ × (Live (L* N) m → PlacedRow c₃ (φ′ N) (Late′ N) (TR (P′ N)) (L* N) m ⊎ Heard ρι ρ* N m))
         grow y with conn-out (3 + N) n closer (inner op) (ρ*h N) c₃ (proj₁ (proj₂ cl)) (proj₂ (proj₂ cl)) y
         ... | inj₁ y′ = inj₁ y′
-        ... | inj₂ (k , e₀ , x , refl , mk) = inj₂ (mk , λ lv → borrow {s* = c₂} {s*′ = c₃} (Rel.corr R N) ins lv (cz-borrow N x lv))
+        ... | inj₂ (k , e₀ , x , refl , mk) = inj₂ (mk , λ lv → borrow {s* = c₂} {s*′ = c₃} (Rel.corr R N) ins (heard-in ρι ρ*) lv (cz-borrow N x lv))
 
     -- THE CLOSER'S HANGS: the closer wraps the combined run alone, its
     -- rows where they were; it keeps the boundaries a plain one partners.
@@ -610,7 +610,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     rel′ : Rel Sp P′ Q′ p c₃
     rel′ = record
-      { φ = φ′ ; Put = Put′ ; Late = Late′ ; corr = cz-corr ; bk = bk′ ; in-bk = Rel.in-bk R ; pb-few = Rel.pb-few R
+      { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = Heard ρι ρ* ; corr = cz-corr ; bk = bk′ ; in-bk = Rel.in-bk R ; pb-few = Rel.pb-few R
       ; func = Rel.func R ; func* = tab-func n (body op) uρ*h Dh ad₃ ; flat = Rel.flat R ; flat* = tab-flat n (body op) uρ*h Dh ad₃
       ; pin-in = Rel.pin-in R ; pin-in* = cz-pin-in* ; got = Rel.got R ; got* = cz-got*
       ; after = Rel.after R ; after* = cz-after* ; after-φ = cz-after-φ ; pin-after* = cz-pin-after*
@@ -671,7 +671,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     nl-pd {N} x u nl lt = nl ((_ , pd-keep {op} {N} x u) , lt)
 
     postulate
-      sr-corr        : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr p p* (φ′ N) (Put′ N) (Late′ N) (TR (P′ N)) (TR (Q′ N))
+      sr-corr        : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr p p* (φ′ N) (Put′ N) (Late′ N) (Heard ρι ρ* N) (TR (P′ N)) (TR (Q′ N))
 
     -- A put's preimages are the body's, or the source's one label up.
     sr-pb-few : ∀ N l → Σ (List Pos) λ ks → ∀ {k} → Put′ N k l → k ∈ ks
@@ -731,7 +731,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     rel′ : Rel Sp P′ Q′ p p*
     rel′ = record
-      { φ = φ′ ; Put = Put′ ; Late = Late′ ; corr = sr-corr ; bk = bk′ ; in-bk = sr-in-bk ; pb-few = sr-pb-few
+      { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = Heard ρι ρ* ; corr = sr-corr ; bk = bk′ ; in-bk = sr-in-bk ; pb-few = sr-pb-few
       ; func = tab-func n (flatMap op f s) uρ (lw env) ad ; func* = tab-func n (elab _ (flatMap op f s)) uρ* (lw* env) ad*
       ; flat = tab-flat n (flatMap op f s) uρ (lw env) ad ; flat* = tab-flat n (elab _ (flatMap op f s)) uρ* (lw* env) ad*
       ; pin-in = sr-pin-in ; pin-in* = sr-pin-in* ; got = sr-got ; got* = sr-got*

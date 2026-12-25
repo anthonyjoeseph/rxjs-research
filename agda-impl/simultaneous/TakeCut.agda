@@ -136,8 +136,8 @@ module TakeCut₀ {A : Set} (incl : Bool) (keep : A → Bool) {s : Pos} {Late : 
            × ((Put k l × Σ (Ev (IE A)) (u l)) ⊎ Σ Pos λ y → Put k y × Failing* y × l ≡ y ⊕ [ lab incl ])
 
 -- THE TAKE'S CORRESPONDENCE AT ONE CUT, over the structure above.
-module TakeCut {A : Set} (incl : Bool) (keep : A → Bool) {s s* : Pos} {φ : Pos → Pos} {Put : Pos → Pos → Set} {Late : Pos → Set}
-  {t : EmissionSet A} {u : EmissionSet (IE A)} (C : Corr s s* φ Put Late t u) (R : Run t) (R* : Run u)
+module TakeCut {A : Set} (incl : Bool) (keep : A → Bool) {s s* : Pos} {φ : Pos → Pos} {Put : Pos → Pos → Set} {Late Hd : Pos → Set}
+  {t : EmissionSet A} {u : EmissionSet (IE A)} (C : Corr s s* φ Put Late Hd t u) (R : Run t) (R* : Run u)
   (fin : ∀ q → Few t q) (fin* : ∀ q → Few u q)
   (dec : ∀ w → Dec (TakeWhile.Failed incl keep t w)) (dec* : ∀ w → Dec (TakeWhile.Failed incl (passes keep) u w))
   (φ′ : Pos → Pos) (φ-old : ∀ {k e} → t k e → φ′ k ≡ φ k)
@@ -398,10 +398,10 @@ module TakeCut {A : Set} (incl : Bool) (keep : A → Bool) {s s* : Pos} {φ : Po
       move Te.atl     = kf ⊕ [ last ] , end , at (inj₂ refl) , W.stop xf nkf nF , tt , nl-new xf , m-ee
 
   place′ : ∀ {m e′} → UU m e′ → Live UU m
-         → instantOf m ≡ instantOf s* ⊎ Σ Pos λ k → Σ (Ev A) λ e → TT k e × Unpinned e × ¬ Late′ k × Imaged′ k e × (φ′ k ≼ m ⊎ Leads′ k) × instantOf (φ′ k) ≡ instantOf m
+         → (instantOf m ≡ instantOf s* ⊎ Σ Pos λ k → Σ (Ev A) λ e → TT k e × Unpinned e × ¬ Late′ k × Imaged′ k e × (φ′ k ≼ m ⊎ Leads′ k) × instantOf (φ′ k) ≡ instantOf m) ⊎ Hd m
   place′ {m} um lv with O*.from um
   place′ {m} um lv | O*.new {o} {x} y nk nF* (l , refl , m*) with shown-fail y nk
-  ... | kf , a , refl , xf , nkf , rd = inj₂ (move m*)
+  ... | kf , a , refl , xf , nkf , rd = inj₁ (inj₂ (move m*))
     where
       nF : ¬ Failed kf
       nF F = nF* (fail→ xf tt (nl-out xf) F)
@@ -416,8 +416,9 @@ module TakeCut {A : Set} (incl : Bool) (keep : A → Bool) {s s* : Pos} {φ : Po
         in kf ⊕ [ last ] , end , W.stop xf nkf nF , tt , nl-new xf , made-img xf nkf nF Tp.atl
          , inj₁ (subst (_≼ (φ kf ⊕ [ last ])) (sym eq) (≼-refl {φ kf ⊕ [ last ]})) , cong instantOf eq
   place′ {m} um lv | O*.self y _ with C.place y (O*.live← dec* fst* lv)
-  ... | inj₁ eq = inj₁ eq
-  ... | inj₂ (k , e , x , un , nl , im , at , ie) = inj₂ (go at)
+  ... | inj₂ h = inj₂ h
+  ... | inj₁ (inj₁ eq) = inj₁ (inj₁ eq)
+  ... | inj₁ (inj₂ (k , e , x , un , nl , im , at , ie)) = inj₁ (inj₂ (go at))
     where
       nFm : ¬ W*.Failed m
       nFm = O*.live-ok fst* y lv
@@ -554,7 +555,7 @@ module TakeCut {A : Set} (incl : Bool) (keep : A → Bool) {s s* : Pos} {φ : Po
   ...       | O.made _ _ _ (_ , _ , ())
   ...       | O.kept x nF _ = refl , put-at x nF pl y , homed′ nF h
 
-  corr-take : Corr s s* φ′ Put′ Late′ TT UU
+  corr-take : Corr s s* φ′ Put′ Late′ Hd TT UU
   corr-take = record
     { row→ = row→′ ; late-put = late-put′ ; pin→ = pin→′ ; put-before = put-before′ ; pin-before = pin-before′ ; shown← = shown←′
     ; place = place′ ; mono = mono′ ; inst = inst′ ; home = home′ }

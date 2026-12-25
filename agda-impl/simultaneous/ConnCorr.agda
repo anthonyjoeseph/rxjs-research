@@ -20,7 +20,8 @@ import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Nat using (ℕ)
+open import Data.Fin using () renaming (zero to fzero; suc to fsuc)
+open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
@@ -35,22 +36,24 @@ open import denotation.EmissionSet using (Ev; out; end; skip; pin; Unpinned; _�
 open import denotation.Laws.Modulus using (≺-absurd; ≺-ext; ≺-≼-≺; ≼-≺-≺; ≺-irrefl; ≺-trans; ≼-refl; ≼-or-≻; ≼-split; ≺→≼)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-≼; ⊑-snoc⁺; ⊑-inside; inside-⊑; InvAt)
 import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (hotOf; ends; rows)
+open import simultaneous.Listing using (listC-ok)
 open import simultaneous.Attribution using (Live; Shown; One)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (lone; ext; module Elaborate)
 open import simultaneous.TableCorr using (Rel; OkAt; Corr; nl-ev)
 open import simultaneous.Horizon using (T-not; not-T)
-open import simultaneous.TableKit using (TR; M; m-ss)
+open import simultaneous.TableKit using (Rows; TR; M; m-ss)
 open import simultaneous.AnnRows using (module Ann)
 open import simultaneous.TablePos using (asRow; Tab; Tab*; Twin; Ahead; shownᵇ; _⊕ˡ_; ⊑-⊕ˡ; ⊑-cmp; apart-ext; ord-ext; ord-back;
   inst-ˡ; twin-sym)
-open import simultaneous.TableRows using (part-≺)
+open import simultaneous.TableRows using (part-≺; proper⊆)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.InsideInst using (inside-inst; sw-inst-in; left-inst)
 open import simultaneous.TableDen using (admits-step; tab-at)
 open import simultaneous.TableFair using (ord-meet)
-open import simultaneous.TableEnv using (RestAt; lw*; rel-pre)
+open import simultaneous.TableEnv using (RestAt; Out; Heard; heard-in; lw*; rel-pre)
 open import simultaneous.TableHot using (annZs; endZs; reader*; module ConnEnv)
 open import simultaneous.TableFlat using (module TabRows)
 open TabRows using (endAt)
@@ -61,7 +64,7 @@ open import simultaneous.ConnFair using (module ConnFair)
 open import simultaneous.ConnPast using (module ConnPas)
 open import simultaneous.ConnStable using (module ConnStab)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate)
 
 -- THE FIRST UNPINNED ROW OF AN INSTANT, where there is one.
 First : ∀ {X : Set} → L.List (Pos × Ev X) → Instant → Set
@@ -419,17 +422,20 @@ module ConnCor {Γ A B} (cx : ConnCx Γ A B) where
       at (inj₂ (_ , _ , _ , inj₂ (k₁ , _ , x₁ , un₁ , _ , _ , lt , q))) = ⊥-elim (≺-irrefl {k₁} (≺-≼-≺ {k₁} {k₀} {k₁} lt (least x₁ un₁ q)))
 
   -- An elaborated source row lies in the source's instants: an own row's,
-  -- or, past the end, in the end's, whose burst holds it.
+  -- or, past the end, in the end's, whose burst holds it; or in one a hot
+  -- in scope emits in.
   SrcIn : ℕ → Instant → Set
-  SrcIn N i = i ≡ instantOf p* ⊎ Σ Pos λ j → Σ (Ev A) λ e → σc N j e × Unpinned e × ¬ Rel.Late RS N j × instantOf (Rel.φ RS N j) ≡ i
+  SrcIn N i = i ≡ instantOf p* ⊎ (Σ Pos λ j → Σ (Ev A) λ e → σc N j e × Unpinned e × ¬ Rel.Late RS N j × instantOf (Rel.φ RS N j) ≡ i)
+            ⊎ Σ Pos λ m → Heard ρι ρ* N m × instantOf m ≡ i
 
   elab-in : ∀ {N l e} ⦃ _ : OkAt Sp N ⦄ → σe N l e → SrcIn N (instantOf l)
   elab-in {N} {l} y with end-by (Tab* n ρι s ρ* (r* ⊕ [ ix 1 ]) N) l
   ... | inj₂ n′ with Corr.place (Rel.corr RS N) y (λ {c} yc → ≺→≼ {l} {c} (n′ yc))
-  ...   | inj₁ eq = inj₁ (trans eq inst-q*)
-  ...   | inj₂ (j , e , x , un , nl , _ , _ , eq) = inj₂ (j , e , x , un , nl , eq)
+  ...   | inj₁ (inj₁ eq) = inj₁ (trans eq inst-q*)
+  ...   | inj₁ (inj₂ (j , e , x , un , nl , _ , _ , eq)) = inj₂ (inj₁ (j , e , x , un , nl , eq))
+  ...   | inj₂ h = inj₂ (inj₂ (l , Out.hears Rs h , refl))
   elab-in {N} {l} y | inj₁ (c* , yc , le) with σ-end← yc
-  ... | j , x , nl , refl = inj₂ (j , end , x , tt , nl , same (≼-split {c*} {l} le))
+  ... | j , x , nl , refl = inj₂ (inj₁ (j , end , x , tt , nl , same (≼-split {c*} {l} le)))
     where
       same : c* ≺ l ⊎ c* ≡ l → instantOf c* ≡ instantOf l
       same (inj₂ eq) = cong instantOf eq
@@ -462,33 +468,45 @@ module ConnCor {Γ A B} (cx : ConnCx Γ A B) where
       at (Ann.a-ech y₀ _ _) = dn [ ix 0 ] y₀
       at (Ann.a-kep y₀ _ _) = dn [ ix 0 ] y₀
 
-  -- A source row's echo, live: by its source row, or by the body's end
-  -- before that.
-  src-place : ∀ {N l e m} ⦃ _ : OkAt Sp N ⦄ → σc* N l e → m ≡ l ⊕ [ ix 0 ] → Live (TR (Q N)) m → Placed N m
-  src-place {N} {l} {m = m} y refl lv with ann-in y
-  ... | inj₁ eq = inj₁ (trans (inst-⊕ l [ ix 0 ]) eq)
-  ... | inj₂ (j , e , x , un , nl , eq) with T? (inside (p ⊕ [ ix 1 ]) j)
-  ...   | yes i = inj₁ (trans (inst-⊕ l [ ix 0 ]) (trans (sym eq) (trans (Equivalence.from (Corr.home (Rel.corr RS N) x un nl) (inside-inst (p ⊕ [ ix 1 ]) j i)) inst-q*)))
+  -- An elaborated hot's row is its source's.
+  hot-src* : ∀ N {k e} → Rows (hotOf (σ* N)) k e → σc* N k e
+  hot-src* N x = σ* N , proj₁ (proj₂ (listC-ok (3 + N) n (annotate (elab ρι s)) (uρ* N) (p* ⊕ [ ix 1 ]))) , proper⊆ (ends (rows (σ* N))) (rows (σ* N)) x
+
+  -- A live row in a source row's instant: by that source row, or by the
+  -- body's end before it.
+  src-place : ∀ {N l e m} ⦃ _ : OkAt Sp N ⦄ → σc* N l e → instantOf m ≡ instantOf l → Live (TR (Q N)) m → Placed N m ⊎ Heard ρι ρ* N m
+  src-place {N} {l} {m = m} y ml lv with ann-in y
+  ... | inj₁ eq = inj₁ (inj₁ (trans ml eq))
+  ... | inj₂ (inj₂ (m₀ , h , eq)) = inj₂ (heard-in ρι ρ* m₀ m (trans eq (sym ml)) h)
+  ... | inj₂ (inj₁ (j , e , x , un , nl , eq)) with T? (inside (p ⊕ [ ix 1 ]) j)
+  ...   | yes i = inj₁ (inj₁ (trans ml (trans (sym eq) (trans (Equivalence.from (Corr.home (Rel.corr RS N) x un nl) (inside-inst (p ⊕ [ ix 1 ]) j i)) inst-q*))))
   ...   | no ni with end-by (Bp N) j
-  ...     | inj₂ al₀ = placed {m = m} (echo-own x un nl al₀ (not-T ni)) (trans (cong instantOf (ct-φc-echo x)) (trans (inst-img N j) (trans eq (sym (inst-⊕ l [ ix 0 ])))))
-  ...     | inj₁ (c , xc , cj) = placed {m = m} (end-row xc) (trans (cong instantOf (ct-φc-body xc)) (sw-inst-in {m} {Rel.φ Rb N c} {φσ N j} m-j (lv (ct-conn*← (Connecting.body (proj₂ (ct-end→ xc))))) c-j))
+  ...     | inj₂ al₀ = inj₁ (placed {m = m} (echo-own x un nl al₀ (not-T ni)) (trans (cong instantOf (ct-φc-echo x)) (trans (inst-img N j) (trans eq (sym ml)))))
+  ...     | inj₁ (c , xc , cj) = inj₁ (placed {m = m} (end-row xc) (trans (cong instantOf (ct-φc-body xc)) (sw-inst-in {m} {Rel.φ Rb N c} {φσ N j} m-j (lv (ct-conn*← (Connecting.body (proj₂ (ct-end→ xc))))) c-j)))
     where
       m-j : instantOf m ≡ instantOf (φσ N j)
-      m-j = trans (inst-⊕ l [ ix 0 ]) (trans (sym eq) (sym (inst-ˡ (Rel.φ RS N j) (annZs (Tab n s ρ (p ⊕ [ ix 1 ]) N) p* j))))
+      m-j = trans ml (trans (sym eq) (sym (inst-ˡ (Rel.φ RS N j) (annZs (Tab n s ρ (p ⊕ [ ix 1 ]) N) p* j))))
 
       c-j : Rel.φ Rb N c ≺ φσ N j
       c-j = proj₁ (body-lvl xc x un nl) (end-ne x xc cj)
 
-  c-place : ∀ {N m e′} ⦃ _ : OkAt Sp N ⦄ → TR (Q N) m e′ → Live (TR (Q N)) m → Placed N m
+  c-place : ∀ {N m e′} ⦃ _ : OkAt Sp N ⦄ → TR (Q N) m e′ → Live (TR (Q N)) m → Placed N m ⊎ Heard ρι ρ* N m
   c-place {N} {m} y lv with ct-conn*→ y
-  ... | Connecting.burst ya _    = src-place ya refl lv
-  ... | Connecting.echo ya _ _ _ = src-place ya refl lv
-  ... | Connecting.kept ya _ _ _ = src-place ya refl lv
+  ... | Connecting.burst {k} ya _    = src-place {l = k} ya (inst-⊕ k [ ix 0 ]) lv
+  ... | Connecting.echo {k} ya _ _ _ = src-place {l = k} ya (inst-⊕ k [ ix 0 ]) lv
+  ... | Connecting.kept {k} ya _ _ _ = src-place {l = k} ya (inst-⊕ k [ ix 0 ]) lv
   ... | Connecting.body by with Corr.place (Rel.corr Rb N) by (λ yc → lv (ct-conn*← (Connecting.body yc)))
-  ...   | inj₁ eq = inj₁ (trans eq (inst-⊕ p* [ ix 0 ]))
-  ...   | inj₂ (_ , _ , x , un , nl , (_ , y₀ , mm) , _ , eq) = placed {m = m} (body-own x un nl y₀ mm) (trans (cong instantOf (ct-φc-body x)) eq)
+  ...   | inj₁ (inj₁ eq) = inj₁ (inj₁ (trans eq (inst-⊕ p* [ ix 0 ])))
+  ...   | inj₁ (inj₂ (_ , _ , x , un , nl , (_ , y₀ , mm) , _ , eq)) = inj₁ (placed {m = m} (body-own x un nl y₀ mm) (trans (cong instantOf (ct-φc-body x)) eq))
+  ...   | inj₂ h = heard (Out.hears Ob h)
+    where
+      -- Heard by the body: from the connect's own hot, a source row; from
+      -- an older one, as the connect hears it.
+      heard : Heard (ext ρι) ρ*′ N m → Placed N m ⊎ Heard ρι ρ* N m
+      heard (fzero , h₀ , e₀ , yh , eq) = src-place {l = h₀} (hot-src* N yh) (sym eq) lv
+      heard (fsuc i , r)                = inj₂ (i , r)
 
-  ct-corr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr p p* (φ′ N) (Put′ N) (Late′ N) (TR (P N)) (TR (Q N))
+  ct-corr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr p p* (φ′ N) (Put′ N) (Late′ N) (Heard ρι ρ* N) (TR (P N)) (TR (Q N))
   ct-corr N = record
     { row→ = λ x un → c-row→ x un ; late-put = λ lt x → c-late-put lt x ; pin→ = λ x → c-pin→ x
     ; put-before = λ x pl x′ un′ nl lt → c-before x (inj₁ refl) pl (own-c x′ un′ nl) lt

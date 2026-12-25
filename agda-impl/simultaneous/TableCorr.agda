@@ -12,7 +12,7 @@ open import Data.Bool using (T)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; _≤_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_])
+open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]) renaming (map₁ to ⊎-map₁)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (⊤; tt)
 open import Function using (_⇔_)
@@ -45,7 +45,7 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 -- shows its lane's pins; each shown elaborated row back on a plain one; each
 -- live elaborated row in the subscription's instant or a carried row's,
 -- the image at or before it unless the row leads its instant (an async
--- step's `begin` comes before the step's value); the images keeping the
+-- step's `begin` comes before the step's value), or heard from a hot; the images keeping the
 -- order and the instants of the rows they image.
 --
 -- A pin is put on an elaborated pin whose connect has no image of a value
@@ -56,7 +56,13 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 -- A LATE row (`Late`) has no image to speak of, only a late placement: a
 -- skip a hot's pin or late row became for its reader, whose image the
 -- source never placed.  The order facts are over the rest.
-record Corr {A : Set} (s s* : Pos) (φ : Pos → Pos) (Put : Pos → Pos → Set) (Late : Pos → Set) (L : EmissionSet A) (L* : EmissionSet (IE A)) : Set where
+--
+-- A HEARD row (`Hd`) is the elaborated side's alone: a flatMap's scan
+-- watches every hot in scope, so it shows a skip in an instant a hot emits
+-- in though nothing of the plain run is in that instant.  A row is placed
+-- or heard; which rows are heard is the subterm's own (`Rel.Hd`), and
+-- `simultaneous.TableEnv.Out` ties each to a hot's row.
+record Corr {A : Set} (s s* : Pos) (φ : Pos → Pos) (Put : Pos → Pos → Set) (Late Hd : Pos → Set) (L : EmissionSet A) (L* : EmissionSet (IE A)) : Set where
   Imaged : Pos → Ev A → Set
   Imaged k e = Σ (Ev (IE A)) λ e′ → L* (φ k) e′ × M e e′
 
@@ -85,14 +91,14 @@ record Corr {A : Set} (s s* : Pos) (φ : Pos → Pos) (Put : Pos → Pos → Set
     shown← : ∀ {l e′} → L* l e′ → Shown (One valuesOf) e′
            → Σ Pos λ k → Σ (Ev A) λ e → l ≡ φ k × L k e × Unpinned e × ¬ Late k × M e e′
     place  : ∀ {m e′} → L* m e′ → Live L* m
-           → instantOf m ≡ instantOf s* ⊎ Σ Pos λ k → Σ (Ev A) λ e → L k e × Unpinned e × ¬ Late k × Imaged k e × (φ k ≼ m ⊎ Leads k) × instantOf (φ k) ≡ instantOf m
+           → (instantOf m ≡ instantOf s* ⊎ Σ Pos λ k → Σ (Ev A) λ e → L k e × Unpinned e × ¬ Late k × Imaged k e × (φ k ≼ m ⊎ Leads k) × instantOf (φ k) ≡ instantOf m) ⊎ Hd m
     mono   : ∀ {k k′ e e′} → L k e → L k′ e′ → Unpinned e → Unpinned e′ → ¬ Late k → ¬ Late k′ → k ≺ k′ → φ k ≺ φ k′
     inst   : ∀ {k k′ e e′} → L k e → L k′ e′ → Unpinned e → Unpinned e′ → ¬ Late k → ¬ Late k′
            → (instantOf (φ k) ≡ instantOf (φ k′) ⇔ instantOf k ≡ instantOf k′)
     home   : ∀ {k e} → L k e → Unpinned e → ¬ Late k → (instantOf (φ k) ≡ instantOf s* ⇔ instantOf k ≡ instantOf s)
 
 -- A late row is a skip: a row that is not is not late.
-nl-ev : ∀ {A s s* φ Put Late} {L : EmissionSet A} {L* : EmissionSet (IE A)} → Corr s s* φ Put Late L L*
+nl-ev : ∀ {A s s* φ Put Late Hd} {L : EmissionSet A} {L* : EmissionSet (IE A)} → Corr s s* φ Put Late Hd L L*
       → ∀ {k e} → L k e → ¬ e ≡ skip → ¬ Late k
 nl-ev C x ns lt = ns (proj₁ (Corr.late-put C lt x))
 
@@ -105,18 +111,18 @@ in-keys : ∀ {X : Set} {m : Maybe (Tb.Listed X)} {k e} → TR m k e → k ∈ k
 in-keys (L , refl , r) = ∈-map⁺ proj₁ r
 
 -- A correspondence carries to runs holding the same rows.
-corr-≃ : ∀ {A s s* φ Put Late} {L K : EmissionSet A} {L* K* : EmissionSet (IE A)}
+corr-≃ : ∀ {A s s* φ Put Late Hd} {L K : EmissionSet A} {L* K* : EmissionSet (IE A)}
        → (∀ {k e} → L k e → K k e) → (∀ {k e} → K k e → L k e)
        → (∀ {k e} → L* k e → K* k e) → (∀ {k e} → K* k e → L* k e)
-       → Corr s s* φ Put Late L L* → Corr s s* φ Put Late K K*
-corr-≃ {A} {s} {s*} {φ} {Put} {Late} {L} {K} {L*} {K*} to from to* from* C = record
+       → Corr s s* φ Put Late Hd L L* → Corr s s* φ Put Late Hd K K*
+corr-≃ {A} {s} {s*} {φ} {Put} {Late} {Hd} {L} {K} {L*} {K*} to from to* from* C = record
   { row→ = λ x un → [ (λ { (im , nl) → inj₁ (imaged im , nl) }) , (λ { (eq , lt , pa) → inj₂ (eq , lt , putAt pa) }) ] (C.row→ (from x) un)
   ; late-put = λ lt x → let (eq , pa) = C.late-put lt (from x) in eq , putAt pa
   ; pin→ = λ x → pinAt (C.pin→ (from x))
   ; put-before = λ x pl x′ un′ nl lt → C.put-before (from x) pl (from x′) un′ nl lt
   ; pin-before = λ x pl x′ un′ nl lt → C.pin-before (from x) pl (from x′) un′ nl lt
   ; shown← = λ y sh → let (k , e , eq , x , un , nl , m) = C.shown← (from* y) sh in k , e , eq , to x , un , nl , m
-  ; place = λ {m} y lv → [ inj₁ , (λ { (k , e , x , un , nl , im , le , eq) → inj₂ (k , e , to x , un , nl , imaged im , leadsOr {k} {m} le , eq) }) ] (C.place (from* y) (λ yc → lv (to* yc)))
+  ; place = λ {m} y lv → ⊎-map₁ [ inj₁ , (λ { (k , e , x , un , nl , im , le , eq) → inj₂ (k , e , to x , un , nl , imaged im , leadsOr {k} {m} le , eq) }) ] (C.place (from* y) (λ yc → lv (to* yc)))
   ; mono = λ x x′ → C.mono (from x) (from x′)
   ; inst = λ x x′ → C.inst (from x) (from x′)
   ; home = λ x → C.home (from x)
@@ -277,7 +283,8 @@ record Rel {A : Set} (Sp : ℕ → Set) (P : ℕ → Maybe (Tb.Listed A)) (Q : �
     φ           : ℕ → Pos → Pos
     Put         : ℕ → Pos → Pos → Set
     Late        : ℕ → Pos → Set
-    corr        : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr s s* (φ N) (Put N) (Late N) (TR (P N)) (TR (Q N))
+    Hd          : ℕ → Pos → Set
+    corr        : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr s s* (φ N) (Put N) (Late N) (Hd N) (TR (P N)) (TR (Q N))
     bk          : ℕ → Pos → List Pos
     in-bk       : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P N) k e → Unpinned e → ¬ Late N k → k ∈ bk N (φ N k)
     pb-few      : ∀ N l → Σ (List Pos) λ ks → ∀ {k} → Put N k l → k ∈ ks

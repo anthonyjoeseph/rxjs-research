@@ -227,7 +227,7 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
   from* : ∀ {N k e} → TR (Q′ N) k e → K₀.UU N k e
   from* {N} = tr-take→ i (passes q) (Q N)
 
-  corr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr s s* (φ′ N) (K₀.Put′ N) (K₀.Late′ N) (TR (P′ N)) (TR (Q′ N))
+  corr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr s s* (φ′ N) (K₀.Put′ N) (K₀.Late′ N) (R.Hd N) (TR (P′ N)) (TR (Q′ N))
   corr N = corr-≃ (to {N}) (from {N}) (to* {N}) (from* {N}) (K.corr-take N)
 
   under≼ : ∀ o l → o ≼ (o ⊕ [ l ])
@@ -340,7 +340,7 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
 
   rel′ : Rel Sp P′ Q′ s s*
   rel′ = record
-    { φ = φ′ ; Put = K₀.Put′ ; Late = K₀.Late′ ; corr = corr ; bk = λ N → under-bk (R.bk N) ; in-bk = in-bk
+    { φ = φ′ ; Put = K₀.Put′ ; Late = K₀.Late′ ; Hd = R.Hd ; corr = corr ; bk = λ N → under-bk (R.bk N) ; in-bk = in-bk
     ; pb-few = λ N l → (proj₁ (R.pb-few N l) ++ proj₁ (R.pb-few N (parent l))) , pb-in N l
     ; Bd = TB.Bd′ ; Bd* = TB*.Bd′ ; bounded = bounded-≃ to from TB.bounded′ ; bounded* = bounded-≃ to* from* TB*.bounded′ ; bcorr = take-bcorr ; across = take-across ; steady = take-steady
     ; func = λ {N} x x′ → Run.func (K₀.O.run-T N) (from x) (from x′)
@@ -372,6 +372,10 @@ opaque
   take-bd* : ∀ {A} (i : Bool) (q : A → Bool) {P Q s s* Sp} (R : Rel Sp P Q s s*)
            → Rel.Bd* (take-tab i q R) ≡ TakeBd.Bd′ i (passes q) (λ N → TR (Q N)) (Rel.Bd* R)
   take-bd* i q R = refl
+
+  -- The hots it hears are its source's.
+  take-hears : ∀ {A} (i : Bool) (q : A → Bool) {P Q s s* Sp} (R : Rel Sp P Q s s*) {N m} → Rel.Hd (take-tab i q R) N m → Rel.Hd R N m
+  take-hears i q R h = h
 
 -- Children mapping alike, taken alike.
 opaque
