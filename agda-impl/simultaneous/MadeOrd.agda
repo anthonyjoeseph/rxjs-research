@@ -43,17 +43,17 @@ open import simultaneous.Instants using (_≺ⁱ_; lt→≺ⁱ; ≺ⁱ→lt; irr
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import simultaneous.ColdWalk using (tick-at)
 open import simultaneous.CutAlike using (env-cut)
-open import simultaneous.PosDown using (down; before-lane; tw-ah; two-off)
+open import simultaneous.PosDown using (Aside; tw-as; down; before-lane; tw-ah; two-off)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.TableCorr using (Rel; OkAt; nl-ev)
 open import simultaneous.TableDen using (Maps; Aligned)
 open import simultaneous.TableEnv using (Rest; shown-un)
-open import simultaneous.TableFair using (Live; Fair; fair; fair-ord; fair-link; fair-read; fair-root; fair-to; fair-ext; fair-rt;
+open import simultaneous.TableFair using (Hid; puts; Live; Fair; fair; fair-ord; fair-link; fair-read; fair-root; fair-to; fair-ext; fair-rt;
   ord-meet; mkClears; mkLanes; clear; Sees; Cue; Seated; seated; clears; free; roots; hots; lanes;
   cued; seat-dn; seat-at; seat-lanes; lane-back; lane-same; LinkedOn; seat-of; Parts; there′;
   back; BdFair; bdFair; watch; wcut)
 open import simultaneous.TableKit using (Rows; TR)
-open import simultaneous.TablePos using (Mode; asRow; asPut; asRoot; Order; Twin; Behind; Linked; framed; cascaded; Lvl; Placed;
+open import simultaneous.TablePos using (Mode; asRow; asRead; asPut; asRoot; Order; Twin; Behind; Linked; framed; cascaded; Lvl; Placed;
   Alike; alike; alike-l; alike-r*; _⊕ˡ_; inst-ˡ; shownᵇ; linked-l; linked-l*; linked-r*;
   ord-down; ord-ext; apart-ext; ⊕ˡ-++; twin-sym; ψ)
 open import simultaneous.TakeCut using (inst-⊕)
@@ -112,6 +112,7 @@ module _ {u u* y y*} (S : Sep u u* y y*) where
   sep-ord : ∀ b → Order b u u* y y*
   sep-ord asRow  = sep-≺ , mk⇔ (λ q → ⊥-elim (ne q)) (λ q → ⊥-elim (ne* q))
                  , (λ h → ne (sym (instant-⊑ h))) , (λ h → ne (instant-⊑ h)) , (λ h → ne* (sym (instant-⊑ h))) , (λ h → ne* (instant-⊑ h))
+  sep-ord asRead = sep-ord asRow
   sep-ord asPut  = sep-≺ , (λ h → ne* (sym (instant-⊑ h))) , (λ h → ne* (instant-⊑ h)) , (λ h → ne (instant-⊑ h))
   sep-ord asRoot = sep-≺ , mk⇔ (λ q → ⊥-elim (ne q)) (λ q → ⊥-elim (ne* q)) , (λ h → ne (instant-⊑ h)) , (λ h → ne* (instant-⊑ h))
 
@@ -125,6 +126,7 @@ module _ {u u* y y*} (S : Sep u u* y y*) where
 -- A twin pair is ordered in any mode.
 tw→ : ∀ b {u u* y y*} → Twin u u* y y* → Order b u u* y y*
 tw→ asRow  t = t
+tw→ asRead t = t
 tw→ asPut  t = tw-ah t
 tw→ asRoot (o , i , _ , b , _ , d) = o , i , b , d
 
@@ -349,6 +351,10 @@ module Made (p p* : Pos) (cs : List Label) where
     cue-sep : ∀ {X} (i : X ∈ Γ) {h g e e* T l m} → Cue Ψ ρ N i h g → Mk e e* → instant m ≡ cascade T e* l → Sep (cascade T e l ∙ []) m h g
     cue-sep i c mk im = sep-sym (root-sep (proj₁ (hots s i c)) (proj₂ (hots s i c)) mk im)
 
+    -- A row put and not shown among them.
+    hid-aside : ∀ {X} (i : X ∈ Γ) {h g e e* T l m} → Hid (lookup (ρ N) i) (Ψ i N) h g → Mk e e* → instant m ≡ cascade T e* l → Aside h g (cascade T e l ∙ []) m
+    hid-aside i (r , _ , q) mk im = tw-as (sep-ord (sep-sym (cue-sep i (inj₂ (r , q)) mk im)) asRow)
+
     -- No hot row in a timer's step.
     hot-off : ∀ {X} (i : X ∈ Γ) {h x e e* T l} → Rows (lookup (ρ N) i) h x → Mk e e* → ¬ instant h ≡ cascade T e l
     hot-off i {e* = e*} {T} {l} r mk q with cued s i r
@@ -360,7 +366,7 @@ module Made (p p* : Pos) (cs : List Label) where
     -- One that sees the readers and the makers of the leaf's.
     record View (q q* : Pos) : Set₁ where
       field
-        reads : ∀ {X} (i : X ∈ Γ) {h x ys x* ys*} → Live Ψ ρ N i h → p ≡ h ⊕ˡ (sub x ∷ ys) → p* ≡ ψ (Ψ i N) h ⊕ˡ (sub x* ∷ ys*) → Fr q q* asRow x x*
+        reads : ∀ {X} (i : X ∈ Γ) {h x ys x* ys*} → Live Ψ ρ N i h → p ≡ h ⊕ˡ (sub x ∷ ys) → p* ≡ ψ (Ψ i N) h ⊕ˡ (sub x* ∷ ys*) → Fr q q* asRead x x*
         makes : ∀ {t l r r*} → instant p ≡ cascade t r l → instant p* ≡ cascade t r* l → Fr q q* asRoot r r*
     open View
 
@@ -378,7 +384,7 @@ module Made (p p* : Pos) (cs : List Label) where
     -- What lies under the leaf's subscription.
     under-fair : ∀ {q q*} → View q q* → ∀ b zs zs* → Order b (p ⊕ˡ zs) (p* ⊕ˡ zs*) q q* → Fr q q* b (p ⊕ˡ zs) (p* ⊕ˡ zs*)
     under-fair v b zs zs* o = fair o (linked-l* (linked-r* lk zs*) zs)
-      (mkClears λ i l nl x x* → tw→ b (clear (clears sd) i l nl x x*)) (seat-lanes sd)
+      (mkClears (λ { refl → puts (clears sd) refl }) λ i l nl x x* → tw→ b (clear (clears sd) i l nl x x*)) (seat-lanes sd)
       (λ i {h} {x} {ys} {x*} {ys*} l e e* →
         let (ys′ , e′) = lane-back {u = p} zs (free s) i {h} {x} {ys} l e
             (ws , ew)  = lane-same {u = p} {p*} zs* (seat-lanes s) i {h} {x} {ys′} {x*} {ys*} l e′ e*
@@ -400,7 +406,7 @@ module Made (p p* : Pos) (cs : List Label) where
       late-fair : ∀ {q q* e e* T m} → View q q* → ∀ b l → Ahd (cascade T e l ∙ []) q q* → Mk e e* → tick e < T → tick e* < T → instant m ≡ cascade T e* l
                 → Order b (cascade T e l ∙ []) m q q* → Fr q q* b (cascade T e l ∙ []) m
       late-fair {e = e} {T = T} v b l ah mk a c im o = fair o (rw-link lk (late l mk a c im))
-        (mkClears λ i {h} lv _ x x* → ord-down {b} [ sub x ] [ sub x* ] (sep-ord (cue-sep i (inj₁ (lv , refl)) mk im) b))
+        (mkClears (λ _ i q → hid-aside i q mk im) λ i {h} lv _ x x* → ord-down {b} [ sub x ] [ sub x* ] (sep-ord (cue-sep i (inj₁ (lv , refl)) mk im) b))
         (mkLanes λ i {h} {x} {ys} lv q → ⊥-elim (hot-off i (proj₁ (proj₂ lv)) mk (lane-inst {h = h} {sub x} {ys} q)))
         (λ i {h} {x} {ys} lv q _ → ⊥-elim (hot-off i (proj₁ (proj₂ lv)) mk (lane-inst {h = h} {sub x} {ys} q)))
         (λ { refl q* → ro (trans (sym im) q*) })
@@ -420,7 +426,7 @@ module Made (p p* : Pos) (cs : List Label) where
     rw-seat : ∀ {k m} → Rw k m → ∀ zs zs* → Seated Ψ ρ N (k ⊕ˡ zs) (m ⊕ˡ zs*)
     rw-seat (now {l} ws refl _) zs zs* = seat-dn zs zs* (seat-dn [ l ] ws s)
     rw-seat r@(late {m} {e} {e*} {T} l mk a c im) zs zs* = seat-dn zs zs* (seated
-      (mkClears λ i {h} lv _ x x* → ord-down {asRow} [ sub x ] [ sub x* ] (sep-ord (cue-sep i (inj₁ (lv , refl)) mk im) asRow))
+      (mkClears (λ _ i q → hid-aside i q mk im) λ i {h} lv _ x x* → ord-down {asRow} [ sub x ] [ sub x* ] (sep-ord (cue-sep i (inj₁ (lv , refl)) mk im) asRow))
       (λ i {h} {x} {ys} lv q → ⊥-elim (hot-off i (proj₁ (proj₂ lv)) mk (lane-inst {h = h} {sub x} {ys} q)))
       (λ { refl q* → ro (trans (sym im) q*) })
       (λ i cu → proj₁ (hots s i cu) , λ q q* → let F = proj₂ (hots s i cu) q q* in fair-to sees (sees F) F)
@@ -484,12 +490,13 @@ leaf-rest {Γ} Ψ ρ {Sp} {P} {p = p} {p*} cs R rw np top bc al lk = record
   ; cuts = λ N x sh → S.rw-cut N (λ i → al i N) (rw N x (shown-un sh) (shown-nl N x sh))
   ; seen = λ N _ lv qp → alike (λ x un nl → S.rw-lvl N lv qp (rw N x un nl)) (λ _ pl → ⊥-elim (np N (proj₁ pl)))
       (λ {k} {_} {v} {ys} x q → ⊥-elim (before-lane {_} {p} {k} {v} {ys} qp (Rel.after R x) q))
-  ; bcorr-env = λ N → Inter.weakenX _ _ _ _ _ (λ { (rz , pa) → env-cut Ψ ρ N (S.rw-cut N (λ i → al i N) rz) , S.rw-bd N rz (λ { o@(_ , x , un , nl) → rw N x un nl , pa o }) }) (bc N)
+  ; bcorr-env = λ N → Inter.weakenX _ _ _ _ _ (λ { (rz , pa) → env-cut Ψ ρ N (S.rw-cut N (λ i → al i N) rz) (puts (clears (S.rw-seat N rz [] [])) refl) , S.rw-bd N rz (λ { o@(_ , x , un , nl) → rw N x un nl , pa o }) }) (bc N)
   ; apart = λ N x x′ un un′ nl nl′ ne → let (_ , _ , _ , _ , f , _) = rw-rw (rw N x un nl) (rw N x′ un′ nl′) ne in f
   ; put-apart = λ N _ pl → ⊥-elim (np N pl)
   ; put-past = λ N _ _ _ _ pl → ⊥-elim (np N (proj₁ pl))
   ; twin = λ N F x un nl → S.rw-twin N F (rw N x un nl)
-  ; put-ahead = λ N _ _ _ pl → ⊥-elim (np N pl)
+  ; put-ahead = λ N _ _ pl → ⊥-elim (np N pl)
+  ; put-twin = λ N _ _ pl → ⊥-elim (np N pl)
   ; put-to = λ N _ _ _ pl → ⊥-elim (np N pl)
   ; put-from = λ N _ _ _ _ pl → ⊥-elim (np N pl)
   ; pin-fair = λ N _ _ pl → ⊥-elim (np N pl)

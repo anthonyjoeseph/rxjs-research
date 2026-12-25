@@ -35,7 +35,7 @@ open import simultaneous.HorizonConn using (Mark)
 open import simultaneous.HorizonCorr using (Own; OwnPut; Btw; PB)
 open import simultaneous.TablePos using (asRow; asRoot; Ren; HotMap; hotMap; π; Tab; Tab*; _⊕ˡ_; ψ)
 open import simultaneous.TableDen using (Maps; HotD; hbd; hev; den; Admits; HotsAll; den-ex; den-cons; dbd)
-open import simultaneous.TableFair using (EnvCut; Fair; Hung; Meet; Watches)
+open import simultaneous.TableFair using (Abroad; EnvCut; Fair; Hung; Meet)
 open import simultaneous.TableEnv using (relMap; Out; HotR; EnvR; maps; lw; lw*; unended)
 open import simultaneous.TreeBounded using (listHot; admits-body; listHot-u)
 open import simultaneous.HorizonTree using (bd; bdP; _∷ᵇ_)
@@ -88,7 +88,7 @@ record SrcHang {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {Sp} {P : �
     cuts   : EnvCut Ψ ρ N z z*
     below  : SeenBelow Ψ ρ N (TR (P N)) (Rel.φ R N) (Rel.Late R N) z z*
     ords   : ∀ {b u u*} → Fair Ψ ρ N c c* b u u* → Hung Ψ N b u u* → Meet b u u* z z*
-    apart  : ∀ {w w*} → Fair Ψ ρ N p p* asRow w w* → Fair Ψ ρ N w w* asRow (c ⊕ [ ix 1 ]) (c* ⊕ [ ix 1 ]) → Watches Ψ ρ N w w* → Fair Ψ ρ N w w* asRoot z z*
+    apart  : ∀ {w w*} → Fair Ψ ρ N p p* asRow w w* → Fair Ψ ρ N w w* asRow (c ⊕ [ ix 1 ]) (c* ⊕ [ ix 1 ]) → Abroad Ψ ρ N w w* → Fair Ψ ρ N w w* asRoot z z*
     btw    : Btw (Own (TR (P N)) (Rel.Late R N)) (Rel.φ R N) z z*
     before : PB (OwnPut (TR (P N)) (Rel.Put R N)) z z*
     after  : ∀ {k e l e′} → TR (P N) k e → Rel.Put R N k l → TR (Q N) l e′ → l ≺ z* → k ≺ z

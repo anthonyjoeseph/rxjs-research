@@ -54,17 +54,17 @@ open import simultaneous.Listing using (UncutEnv; read-wk; scanned-wk; of-wk)
 open import simultaneous.TableCorr using (Rel; Corr; Same; same; OkAt)
 open import simultaneous.TableKit using (Rows; TR)
 open import simultaneous.Horizon using (Tag; free; held)
-open import simultaneous.HorizonCorr using (module Inter; PB; Own; OwnPut)
+open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import simultaneous.HorizonTree using (BdEnv; _∷ᵇ_; bd; bdP; merge-bd)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate; reader; joinStep)
-open import simultaneous.TablePos using (asRow; asRoot; Ahead; Alike; HotMap; Linked; Lvl; Order; Ren; Tab; Tab*; Twin; _⊕ˡ_; hotMap; lane-up; late; ns-ix; other; shownᵇ; wk; hang; π; ψ)
+open import simultaneous.TablePos using (asRow; asRead; asRoot; Ahead; Alike; HotMap; Linked; Lvl; Order; Ren; Tab; Tab*; Twin; _⊕ˡ_; hotMap; lane-up; late; ns-ix; other; shownᵇ; wk; hang; π; ψ)
 open import simultaneous.TableDen using (Admits; Aligned; AlignedAt; DenOf; HotD; HotsLive; Maps; admits-wk; dbd; den; den-cons; hbd)
-open import simultaneous.PosDown using (lane-dn)
+open import simultaneous.PosDown using (Aside; lane-dn)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.HorizonConn using (Mark)
 open import simultaneous.HotOff using (OffHot)
-open import simultaneous.TableFair using (BdFair; EnvCut; Fair; Good; LinkedOn; Live; Parts; Seated; in-lane; seat-at)
+open import simultaneous.TableFair using (BdFair; EnvCut; Hid; Prior; Fair; Good; LinkedOn; Live; Parts; Seated; in-lane; seat-at)
 
 -- A record's map at a cut, as a hot's.
 relMap : ∀ {A Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*} → Rel Sp P Q p p* → ℕ → HotMap
@@ -114,14 +114,14 @@ EnvTo : ∀ {Γ} → Maps Γ → (ℕ → All Tb.Listed Γ) → ℕ → Pos → 
 EnvTo {[]}    Ψ ρ N z z* = ⊤
 EnvTo {_ ∷ Γ} Ψ ρ N z z* =
   ((∀ {k} → Own (Rows (All.head (ρ N))) (late (Ψ (here refl) N)) k → k ≺ z → ψ (Ψ (here refl) N) k ≺ z*)
-   × PB (OwnPut (Rows (All.head (ρ N))) (π (Ψ (here refl) N))) z z*)
+   × (∀ {k l} → Hid (All.head (ρ N)) (Ψ (here refl) N) k l → k ≺ z → Prior l z*))
   × EnvTo {Γ} (λ i → Ψ (there i)) (λ N′ → All.tail (ρ N′)) N z z*
 
 EnvFrom : ∀ {Γ} → Set → Maps Γ → (ℕ → All Tb.Listed Γ) → ℕ → Pos → Pos → Set
 EnvFrom {[]}    X Ψ ρ N z z* = ⊤
 EnvFrom {_ ∷ Γ} X Ψ ρ N z z* =
   ((∀ {k} → Own (Rows (All.head (ρ N))) (late (Ψ (here refl) N)) k → ψ (Ψ (here refl) N) k ≺ z* → k ≺ z)
-   × (∀ {k l} → OwnPut (Rows (All.head (ρ N))) (π (Ψ (here refl) N)) k l → l ≺ z* → k ≺ z ⊎ X))
+   × (∀ {k l} → Hid (All.head (ρ N)) (Ψ (here refl) N) k l → l ≺ z* → Prior k z ⊎ X))
   × EnvFrom {Γ} X (λ i → Ψ (there i)) (λ N′ → All.tail (ρ N′)) N z z*
 
 cut-to : ∀ {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) N {z z*} → EnvCut Ψ ρ N z z* → EnvTo Ψ ρ N z z*
@@ -173,7 +173,8 @@ World ρ N f = W⁼ (HotAt ρ N) f
 -- ANOTHER PART'S ROWS, as a join holds them: two rows' images neither
 -- over the other (`apart`), a put on a later row's image or apart from
 -- it (`put-apart`), and past every earlier shown row's image
--- (`put-past`); every row and put ordered against a pair fair to the
+-- (`put-past`), one that carries no image ordered against every image
+-- (`put-twin`); every row and put ordered against a pair fair to the
 -- stream (`twin`, `put-ahead`; a creator, each way where it cuts the hots
 -- in scope so that way, `put-to` and `put-from`, the second but for a
 -- creator the stream itself reaches: a connect puts a source row one
@@ -207,11 +208,13 @@ record RestAt {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (f f* : Pos)
     put-past   : ∀ N ⦃ _ : OkAt Sp N ⦄ → PutPast R N
     twin       : ∀ N ⦃ _ : OkAt Sp N ⦄ {b u u*} → Fair Ψ ρ N f f* b u u* → ∀ {k e} → TR (P N) k e → Unpinned e → ¬ Rel.Late R N k
                → Order b u u* k (Rel.φ R N k)
-    put-ahead  : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair Ψ ρ N f f* asRow u u* → ∀ {k e l} → ¬ u ⊑ k → TR (P N) k e → Rel.Put R N k l → Ahead k l u u*
+    put-ahead  : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair Ψ ρ N f f* asRow u u* → ∀ {k e l} → TR (P N) k e → Rel.Put R N k l → Aside k l u u*
+    put-twin   : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e l k′ e′} → TR (P N) k e → ¬ Own (TR (P N)) (Rel.Late R N) k → Rel.Put R N k l → TR (P N) k′ e′ → Unpinned e′ → ¬ Rel.Late R N k′
+               → Aside k l k′ (Rel.φ R N k′)
     put-to     : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → EnvTo Ψ ρ N z z* → Fair Ψ ρ N f f* asRoot z z* → ∀ {k e l} → TR (P N) k e → Rel.Put R N k l
-               → k ≺ z → l ≺ z* × ¬ l ⊑ z*
+               → k ≺ z → Prior l z*
     put-from   : ∀ N ⦃ _ : OkAt Sp N ⦄ {X z z*} → (World ρ N f z → X) → EnvFrom X Ψ ρ N z z* → Fair Ψ ρ N f f* asRoot z z* → ∀ {k e l} → TR (P N) k e → Rel.Put R N k l
-               → l ≺ z* → k ≺ z ⊎ X
+               → l ≺ z* → Prior k z ⊎ X
     pin-fair   : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair Ψ ρ N f f* asRow u u* → ∀ {k r l p′} → TR (P N) k (pin r) → Rel.Put R N k l → TR (Q N) l (pin p′)
                → u* ≺ p′ → u ≺ r
     -- a stream's own live rows cut its pins' connects as their images do
@@ -236,7 +239,7 @@ own-lane : ∀ {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {f f* Sp} {
            {R : Rel Sp P Q p p*} → RestAt Ψ ρ f f* R → ∀ N ⦃ _ : OkAt Sp N ⦄ {j e} → TR (P N) j e → Unpinned e → ¬ Rel.Late R N j
          → ∀ {X} (i : X ∈ Γ) {h v ys} → Live Ψ ρ N i h → j ≡ h ⊕ˡ (sub v ∷ ys)
          → Σ Pos λ v* → Σ (List Label) λ ys* → (Rel.φ R N j ≡ ψ (Ψ i N) h ⊕ˡ (sub v* ∷ ys*))
-           × (∀ l ls l* ls* → Fair Ψ ρ N (j ⊕ˡ (l ∷ ls)) (Rel.φ R N j ⊕ˡ (l* ∷ ls*)) asRow v v*)
+           × (∀ l ls l* ls* → Fair Ψ ρ N (j ⊕ˡ (l ∷ ls)) (Rel.φ R N j ⊕ˡ (l* ∷ ls*)) asRead v v*)
 own-lane {Ψ = Ψ} {ρ} {R = R} Rs N {j} x un nl i {h} {v} {ys} lv eq
   with in-lane (RestAt.own-seat Rs N x un nl (ix 0) [] (ix 0) []) i {h} {v} {ys L.++ (ix 0 ∷ [])} lv (lane-dn {j} {h} {v} {ys} (ix 0 ∷ []) eq)
 ... | v* , ys₀ , e₀ , _ with lane-up (Rel.φ R N j) (ix 0 ∷ []) {ψ (Ψ i N) h} {v*} {ys₀} ns-ix e₀

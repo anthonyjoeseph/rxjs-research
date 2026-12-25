@@ -80,7 +80,7 @@ module _ {Γ Δ} {ρ : ℕ → All Tb.Listed Γ} {ρι : Ren Γ Δ} {ρ* : ℕ �
           unreached : World ρ N f z → ⊥
           unreached w = hang-lead af N i h (w-mono⁼ (hot-at ρ (λ j r → drow (lw env) j r)) w) (⊑-refl z)
           back : l ≺ z* → k ≺ z
-          back lt = [ (λ g → g) , ⊥-elim ]′ (RestAt.put-from Rs N unreached (cut-from (maps env) ρ N ec) F x pl lt)
+          back lt = [ proj₁ , ⊥-elim ]′ (RestAt.put-from Rs N unreached (cut-from (maps env) ρ N ec) F x pl lt)
 
       -- And so does each pin shown past a core, one label under its put.
       hung-shown : Admits (lw env) f → (∀ {k e} → TR (P N) k e → W⁼ (Hots (den (lw env) N)) f k)

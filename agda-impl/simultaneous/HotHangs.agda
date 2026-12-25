@@ -25,7 +25,7 @@ open import simultaneous.Hung using (mark-lead)
 open import simultaneous.PosDown using (bh-btw)
 open import simultaneous.TableDen using (Admits; DenOf; Maps; dbd; drow; w-mono⁼)
 open import simultaneous.TableEnv using (HangFrom; HangTo; World; both-held; elab-free; hot-at; plain-free)
-open import simultaneous.TableFair using (BdFair; EnvCut; Fair; Seated; bdFair; beyond; watch; wcut)
+open import simultaneous.TableFair using (BdFair; EnvCut; Fair; Seated; bdFair; beyond; hangs; watch; wcut)
 open import simultaneous.TablePos using (Order; _⊕ˡ_; asRoot; hang)
 
 -- No subscription reaches a mark of a hot's.
@@ -53,7 +53,7 @@ module Reads {Γ A} {X : Set} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) N {
     pw h = put-to h , put-from h
 
     cut : ∀ {z z*} → hang (Ψ i N) z z* → Cut z z*
-    cut h = wcut seat i h , bdFair (λ o l ls l* ls* → watch (own-seat o l ls l* ls*) i h) (λ _ H → H i h) (λ G → beyond G i h)
+    cut h = wcut seat i h , bdFair (λ o l ls l* ls* → watch (own-seat o l ls l* ls*) i h) (λ _ H → H i h) (λ G → hangs (beyond G) i h)
 
     tag→ : ∀ {g g*} → HangTo (hang (Ψ i N)) g g* → I.TagToX Cut g g*
     tag→ plain-free    = I.plain-free

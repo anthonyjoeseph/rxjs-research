@@ -25,7 +25,7 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.TableCorr using (Rel; OkAt)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.TablePos using (asRow; asRoot; Order; Twin; inst-ˡ; _⊕ˡ_; linked-l; linked-r*; lane-up; lane-inj; ns-ix; ψ)
+open import simultaneous.TablePos using (asRow; asRead; asRoot; Order; Twin; inst-ˡ; _⊕ˡ_; linked-l; linked-r*; lane-up; lane-inj; ns-ix; ψ)
 open import simultaneous.TableDen using (Maps)
 open import simultaneous.TableFair using (Fair; fair; Live; clears; roots; seat-lanes)
 open import simultaneous.TableEnv using (RestAt; own-lane)
@@ -57,11 +57,11 @@ own-sib {Γ} {Ψ = Ψ} {ρ} {R = R} Rs N {q} x un nl j m* ms* l ls l* ls* tw =
     s = RestAt.own-seat Rs N x un nl (ix j) [] m* ms*
 
     rf : ∀ {X} (i : X ∈ Γ) {h v ys v* ys*} → Live Ψ ρ N i h → q ⊕ [ ix j ] ≡ h ⊕ˡ (sub v ∷ ys) → Rel.φ R N q ⊕ˡ (m* ∷ ms*) ≡ ψ (Ψ i N) h ⊕ˡ (sub v* ∷ ys*)
-       → Fair Ψ ρ N (q ⊕ˡ (l ∷ ls)) (Rel.φ R N q ⊕ˡ (l* ∷ ls*)) asRow v v*
+       → Fair Ψ ρ N (q ⊕ˡ (l ∷ ls)) (Rel.φ R N q ⊕ˡ (l* ∷ ls*)) asRead v v*
     rf i {h} {v} {ys} {v*} {ys*} lv eq eq* with lane-up q (ix j ∷ []) {h} {v} {ys} ns-ix eq
     ... | ys′ , e′ with own-lane Rs N x un nl i {h} {v} {ys′} lv e′
     ...   | w* , ws , ew , G =
-      subst (Fair Ψ ρ N (q ⊕ˡ (l ∷ ls)) (Rel.φ R N q ⊕ˡ (l* ∷ ls*)) asRow v)
+      subst (Fair Ψ ρ N (q ⊕ˡ (l ∷ ls)) (Rel.φ R N q ⊕ˡ (l* ∷ ls*)) asRead v)
         (lane-inj (ψ (Ψ i N) h) {w*} {v*} {ws L.++ (m* ∷ ms*)} {ys*}
           (trans (sym (lane-dn {Rel.φ R N q} {ψ (Ψ i N) h} {w*} {ws} (m* ∷ ms*) ew)) eq*))
         (G l ls l* ls*)

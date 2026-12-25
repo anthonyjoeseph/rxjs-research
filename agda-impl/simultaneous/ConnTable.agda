@@ -55,11 +55,13 @@ open import simultaneous.Readings using (instantOf)
 open import simultaneous.TablePos using (asRoot; Ren; ψ; π; hang; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; shownᵇ; Alike;
   alike; cut; cut-put; _⊕ˡ_; ⊑-⊕ˡ; ⊑ˡ-up)
 open import simultaneous.TableDen using (Maps; HotsLive; Aligned; aligned-⊕; alignedAt-⊕; AlignedAt; Admits; dbd; admits-step; admits-wk; tab-func; tab-flat; hbd; tab-at; w-mono⁼; drow)
-open import simultaneous.TableFair using (EnvCut; LinkedOn; BdFair; Fair; Good; Seated; fair-wk; Parts; seat-wk)
-open import simultaneous.TableEnv using (RestAt; Out; out-at; same-out; out-same; bd-read; SameBd; HotR; EnvR; envR; maps; lw; lw*; hot; hot-coh; World; hot-at; HangTo; HangFrom; hang-mark; hangs→; hangs←)
+open import simultaneous.TableFair using (EnvCut; Hid; LinkedOn; BdFair; Fair; Good; Seated; fair-wk; Parts)
+open import simultaneous.TableEnv using (RestAt; Out; out-at; same-out; out-same; bd-read; SameBd; HotR; HotOffR; off-at; hot-off; EnvR; envR; maps; lw; lw*; hot; hot-coh; World; hot-at; HangTo; HangFrom; hang-mark; hangs→; hangs←)
 open import simultaneous.TableFlat using (any-≟; module TabRows)
 open import quickcheck.Tabled.Exact.Base using (complete; sound)
-open import simultaneous.TableHot using (reader*; annZs; endZs; end-false; SrcHang; module ConnEnv; conn-hot; conn-hot-coh)
+open import simultaneous.TableHot using (reader*; annZs; endZs; end-false; SrcHang; module ConnEnv)
+open import simultaneous.ConnReader using (conn-hot; conn-hot-coh; conn-hot-off)
+open import simultaneous.HotOff using (OffHot)
 open import simultaneous.AnnRows using (module Ann)
 open import simultaneous.TableKit using (m-end)
 open TabRows using (endAt; endAt-I; endAt-E)
@@ -69,11 +71,6 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 
 ------------------------------------------------------------------------
 -- The connect
-
--- A subscription live in a scope is live in the scope's tail.
-lk-tail : ∀ {Γ X} {Ψ : Maps (X ∷ Γ)} {t : ℕ → Tb.Listed X} {ρ : ℕ → All Tb.Listed Γ} {Sp q q*}
-        → LinkedOn Ψ (λ N → t N ∷ ρ N) Sp q q* → LinkedOn (λ i → Ψ (there i)) ρ Sp q q*
-lk-tail {t = t} {ρ} lk N = proj₁ (lk N) , (λ i → proj₁ (proj₂ (lk N)) (there i)) , seat-wk {t = t} {ρ = ρ} (proj₂ (proj₂ (lk N)))
 
 -- Alike records compose, over three subscriptions of one stream.
 rel-same-trans : ∀ {A} {Sp₁ Sp₂ Sp₃ : ℕ → Set} {P₁ P₂ P₃ : ℕ → Maybe (Tb.Listed A)} {Q₁ Q₂ Q₃ : ℕ → Maybe (Tb.Listed (IE A))}
@@ -154,6 +151,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
       ; put-apart = RestAt.put-apart (Out.rest O)
       ; put-past  = RestAt.put-past (Out.rest O)
       ; twin      = λ N ⦃ o ⦄ F → RestAt.twin (Out.rest O) N (fair-wk {Ψ = Ψ′ Rs} {t = λ N′ → hotOf (σ N′)} {ρ = ρ} F)
+      ; put-twin  = RestAt.put-twin (Out.rest O)
       ; put-ahead = λ N ⦃ o ⦄ F → RestAt.put-ahead (Out.rest O) N (fair-wk {Ψ = Ψ′ Rs} {t = λ N′ → hotOf (σ N′)} {ρ = ρ} F)
       ; put-to    = λ N ⦃ o ⦄ ec F → RestAt.put-to (Out.rest O) N (proj₂ ec) (fair-wk {Ψ = Ψ′ Rs} {t = λ N′ → hotOf (σ N′)} {ρ = ρ} F)
       ; put-from  = λ N ⦃ o ⦄ wd ec F → RestAt.put-from (Out.rest O) N (λ w → wd (w-mono⁼ inj₂ w)) (proj₂ ec) (fair-wk {Ψ = Ψ′ Rs} {t = λ N′ → hotOf (σ N′)} {ρ = ρ} F)
@@ -175,6 +173,13 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
         cuts′ N x sh (here refl) = OldCut.old-cut j n′ q q* (admits-wk hD ad) ad al lk O N x sh
         cuts′ N x sh (there i)   = RestAt.cuts (Out.rest O) N x sh i
 
+    -- Its reader reads its rows as it did.
+    old-off : ∀ {Sp₀} (Rs : Src Sp₀) (lk₀ : LinkedOn (maps env) ρ Sp₀ p p*) → ∀ {X} (j : X ∈ Γ) → HotOffR (there j) (Ψ′ Rs) D′ D*′ (old Rs lk₀ j)
+    old-off Rs lk₀ j _ _ n′ q q* ad ad* al lk N ⦃ o ⦄ = off-at (connected-wk (3 +_) n′ j (λ N → hotOf (σ N)) ρ q) (old-reads j n′ q*)
+      (ConnOld.old-off n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk₀ j n′ q q* (admits-wk hD ad) ad al lk O N
+        (hot-off env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk) N))
+      where O = hot env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk)
+
     -- An old hot's record maps as it did before, and back.
     old-hot : ∀ {Sp₀} (Rs : Src Sp₀) (lk₀ : LinkedOn (maps env) ρ Sp₀ p p*) → ∀ {X} (j : X ∈ Γ) u u* n′ q q* (ad : Admits D′ q) (ad* : Admits D*′ q*) {Sp} (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*) N y
             → Same (Out.rel (old Rs lk₀ j u u* n′ q q* ad ad* al lk)) (Out.rel (hot env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk))) N y
@@ -185,21 +190,25 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     hot-old Rs lk₀ j _ _ n′ q q* ad ad* al lk N y = out-same (connected-wk (3 +_) n′ j (λ N → hotOf (σ N)) ρ q) (old-reads j n′ q*)
 
   env′ : ∀ {Sp₀} → Src Sp₀ → Aligned (maps env) ρ Sp₀ p p* → LinkedOn (maps env) ρ Sp₀ p p* → EnvR ρ′ (ext ρι) ρ*′
-  env′ Rs al₀ lk₀ = envR (Ψ′ Rs) D′ D*′ hots hots-coh unended′ (conn-hang-mark Rs) (conn-hangs→ Rs al₀ lk₀) (conn-hangs← Rs al₀ lk₀)
+  env′ Rs al₀ lk₀ = envR (Ψ′ Rs) D′ D*′ hots hots-coh hots-off unended′ (conn-hang-mark Rs) (conn-hangs→ Rs al₀ lk₀) (conn-hangs← Rs al₀ lk₀)
     where
       hots : ∀ {X} (i : X ∈ A ∷ Γ) → HotR i ρ′ (ext ρι) ρ*′ (Ψ′ Rs) D′ D*′
-      hots (here refl) = conn-hot n s ρ uρ ρι ρ* uρ* env p p* a a* Rs
+      hots (here refl) = conn-hot n s ρ uρ ρι ρ* uρ* env p p* a a* Rs al₀ lk₀
       hots (there j)   = old Rs lk₀ j
 
       hots-coh : ∀ {X} (i : X ∈ A ∷ Γ) u u* n′ q q* (ad ad′ : Admits D′ q) (ad* ad*′ : Admits D*′ q*) {Sp Sp′} (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) (al′ : Aligned (Ψ′ Rs) ρ′ Sp′ q q*)
                  (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*) (lk′ : LinkedOn (Ψ′ Rs) ρ′ Sp′ q q*) N y
                → Same (Out.rel (hots i u u* n′ q q* ad ad* al lk)) (Out.rel (hots i u u* n′ q q* ad′ ad*′ al′ lk′)) N y
-      hots-coh (here refl) = conn-hot-coh n s ρ uρ ρι ρ* uρ* env env p p* a a a* a* Rs Rs (λ _ _ → same refl (λ nl → nl) (λ l → l) (λ pl → pl))
+      hots-coh (here refl) = conn-hot-coh n s ρ uρ ρι ρ* uρ* env env p p* a a a* a* Rs Rs (λ _ _ → same refl (λ nl → nl) (λ l → l) (λ pl → pl)) al₀ al₀ lk₀ lk₀
       hots-coh (there j) u u* n′ q q* ad ad′ ad* ad*′ al al′ lk lk′ N y =
         rel-same-trans (old-hot Rs lk₀ j u u* n′ q q* ad ad* al lk N y)
           (rel-same-trans (hot-coh env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD ad′) (admits-wk hD* ad*) (admits-wk hD* ad*′)
                         (λ i → al (there i)) (λ i → al′ (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk′) N y)
                       (hot-old Rs lk₀ j u u* n′ q q* ad′ ad*′ al′ lk′ N y))
+
+      hots-off : ∀ {X} (i : X ∈ A ∷ Γ) → HotOffR i (Ψ′ Rs) D′ D*′ (hots i)
+      hots-off (here refl) = conn-hot-off n s ρ uρ ρι ρ* uρ* env p p* a a* Rs al₀ lk₀
+      hots-off (there j)   = old-off Rs lk₀ j
 
   -- The body's subscriptions cut the source's hot alike: the source sees
   -- the body's pair, before it and cutting it alike, cutting its rows
@@ -636,19 +645,22 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     src-cut : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → EnvCut (Ψ′ Rs) ρ′ N z z* → PB (PinPut N) z z* → PA (PinPut N) z z* → CP.SrcCut N z z*
     src-cut {N} {z} {z*} ((bs , pbs , pas) , _) pbp pap = btw , pb , pa
       where
+        hid : ∀ {k l} → σc N k skip → Rel.Late RS N k → π (srcMap Rs N) k l → Hid (hotOf (σ N)) (srcMap Rs N) k l
+        hid x lt pl = (skip , ct-src-hot x tt) , (λ (_ , _ , _ , nl) → nl lt) , pl
+
         btw : Btw (CP.SrcRow N) (φσ N) z z*
         btw (inj₁ (e , x , un , nl)) = bs (e , ct-src-hot x un , un , nl)
         btw (inj₂ ())
 
         pb : PB (CP.SrcPut N) z z*
         pb (inj₁ (_ , inj₁ (refl , (e , x , un , nl)))) kz = proj₁ (bs (e , ct-src-hot x un , un , nl)) kz
-        pb (inj₁ (_ , inj₂ (inj₁ (x , _ , pl)))) kz = pbs ((skip , ct-src-hot x tt) , pl) kz
+        pb (inj₁ (_ , inj₂ (inj₁ (x , lt , pl)))) kz = proj₁ (pbs (hid x lt pl) kz)
         pb (inj₁ (_ , pσ@(inj₂ (inj₂ (r , x , _))))) kz = pbp (r , x , pσ) kz
         pb (inj₂ ()) _
 
         pa : PA (CP.SrcPut N) z z*
         pa (inj₁ (_ , inj₁ (refl , (e , x , un , nl)))) lz = proj₂ (bs (e , ct-src-hot x un , un , nl)) lz
-        pa (inj₁ (_ , inj₂ (inj₁ (x , _ , pl)))) lz = pas ((skip , ct-src-hot x tt) , pl) lz
+        pa (inj₁ (_ , inj₂ (inj₁ (x , lt , pl)))) lz = proj₁ (pas (hid x lt pl) lz)
         pa (inj₁ (_ , pσ@(inj₂ (inj₂ (r , x , _))))) lz = pap (r , x , pσ) lz
         pa (inj₂ ()) _
 

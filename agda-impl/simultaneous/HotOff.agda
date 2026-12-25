@@ -26,9 +26,9 @@ open import simultaneous.Readings using (instantOf)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.TableCorr using (Rel)
 open import simultaneous.TableDen using (Maps)
-open import simultaneous.TableFair using (Live)
-open import simultaneous.TableKit using (Rows; TR)
-open import simultaneous.TablePos using (_⊕ˡ_; ψ; π)
+open import simultaneous.TableFair using (Hid; Live)
+open import simultaneous.TableKit using (TR)
+open import simultaneous.TablePos using (_⊕ˡ_; ψ)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 
@@ -51,11 +51,8 @@ data ReadAt {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) N (C : Pos → P
 Shown : ∀ {Γ X} → Maps Γ → (ℕ → All Tb.Listed Γ) → ℕ → X ∈ Γ → Pos → Pos → Set
 Shown Ψ ρ N i h m = Live Ψ ρ N i h × m ≡ ψ (Ψ i N) h
 
-Placed↓ : ∀ {Γ X} → Maps Γ → (ℕ → All Tb.Listed Γ) → ℕ → X ∈ Γ → Pos → Pos → Set
-Placed↓ Ψ ρ N i h m = Σ _ (Rows (lookup (ρ N) i) h) × π (Ψ i N) h m
-
 record OffHot {Γ X} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (i : X ∈ Γ) {A Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {q q*}
               (R : Rel Sp P Q q q*) (N : ℕ) : Set₁ where
   field
     rows : ∀ {y e} → TR (P N) y e → Unpinned e → ¬ Rel.Late R N y → ReadAt Ψ ρ N (Shown Ψ ρ N i) q q* y (Rel.φ R N y)
-    puts : ∀ {y e m} → TR (P N) y e → Rel.Put R N y m → ReadAt Ψ ρ N (Placed↓ Ψ ρ N i) q q* y m
+    puts : ∀ {y e m} → TR (P N) y e → Rel.Put R N y m → ReadAt Ψ ρ N (Hid (lookup (ρ N) i) (Ψ i N)) q q* y m

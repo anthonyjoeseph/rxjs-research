@@ -22,7 +22,7 @@ open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc; 
 open import denotation.Position using (Pos; Label; ix; sub; _⊕_; _∙_; instant; path)
 open import simultaneous.Horizon using (past-child)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.TablePos using (Lvl; Placed; Twin; Ahead; Behind; _⊕ˡ_; ⊑-⊕ˡ; ⊕ˡ-⊕; ⊕ˡ-++; ⊑ˡ-up; twin-ext; lvl-sub; pl-sub; apart-ext; lt-up)
+open import simultaneous.TablePos using (Lvl; Placed; Twin; Ahead; Behind; _⊕ˡ_; ⊑-⊕ˡ; ⊕ˡ-⊕; ⊕ˡ-++; ⊑ˡ-up; twin-ext; lvl-sub; pl-sub; apart-ext; lt-up; ord-ext; ord-back; other)
 open import simultaneous.TakeCut using (inst-⊕)
 
 -- Apart from a position, a row and its descendants order alike against
@@ -153,6 +153,36 @@ tw-ah (o , _ , _ , b , c , d) = o , c , d , b
 -- And behind each other.
 tw-bh : ∀ {u u* y y*} → Twin u u* y y* → Behind u u* y y*
 tw-bh (o , i , _ , b , _ , d) = o , i , b , d
+
+-- NEITHER OVER THE OTHER, ON EITHER SIDE, and ordered as their images: a
+-- twin pair but for its instants, which a placement does not keep.
+Aside : Pos → Pos → Pos → Pos → Set
+Aside u u* y y* = (u ≺ y ⇔ u* ≺ y*) × ¬ u ⊑ y × ¬ y ⊑ u × ¬ u* ⊑ y* × ¬ y* ⊑ u*
+
+tw-as : ∀ {u u* y y*} → Twin u u* y y* → Aside u u* y y*
+tw-as (o , _ , r) = o , r
+
+as-ah : ∀ {u u* y y*} → Aside u u* y y* → Ahead u u* y y*
+as-ah (o , _ , b , c , d) = o , c , d , b
+
+as-sym : ∀ {u u* y y*} → Aside u u* y y* → Aside y y* u u*
+as-sym {u} {u*} {y} {y*} (o , a , b , c , d) =
+  mk⇔ (λ h → other {u*} {y*} c (λ h* → ≺-absurd {y} {u} h (Equivalence.from o h*)))
+      (λ h* → other {u} {y} a (λ h → ≺-absurd {y*} {u*} h* (Equivalence.to o h)))
+  , b , a , d , c
+
+as-ext : ∀ {u u* y y*} us us* ys ys* → Aside u u* y y* → Aside (u ⊕ˡ us) (u* ⊕ˡ us*) (y ⊕ˡ ys) (y* ⊕ˡ ys*)
+as-ext {u} {u*} {y} {y*} us us* ys ys* (o , a , b , c , d) =
+  mk⇔ (λ h → ord-ext us* ys* c (Equivalence.to o (ord-back us ys a b h)))
+      (λ h → ord-ext us ys a (Equivalence.from o (ord-back us* ys* c d h)))
+  , apart-ext us ys a b , apart-ext ys us b a , apart-ext us* ys* c d , apart-ext ys* us* d c
+
+-- One side before the other, neither over the other, is cut alike.
+as-to : ∀ {u u* y y*} → Aside u u* y y* → u ≺ y → u* ≺ y* × ¬ u* ⊑ y*
+as-to (o , _ , _ , c , _) lt = Equivalence.to o lt , c
+
+as-from : ∀ {u u* y y*} → Aside u u* y y* → u* ≺ y* → u ≺ y × ¬ u ⊑ y
+as-from (o , a , _) lt = Equivalence.from o lt , a
 
 -- What a creator's pair lies behind is ordered against it alike.
 bh-btw : ∀ {u u* y y*} → Behind u u* y y* → (y ≺ u → y* ≺ u*) × (y* ≺ u* → y ≺ u)
