@@ -198,7 +198,7 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
 
   -- Seen from the body's subscription.
   src-seen : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → SrcX N z z* → Fair₁ N A0 A0* asRoot z z*
-  src-seen N (mkSrcX _ bf) = bd-up N bf (BdFair.apart bf (ct-body-src-good N))
+  src-seen N (mkSrcX _ bf) = bd-up N (BdFair.below bf) (BdFair.apart bf (ct-body-src-good N))
 
   -- THE BODY'S SCOPE CUT ONE WAY, from the source's rows and placements
   -- cut so and the rest of the scope.
@@ -221,9 +221,9 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
   ct-body-src : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → Mark (Rel.Bd RS N) z → Mark (ct-ann-bd* N) z* → SrcX N z z* → Btw (Own (βc N) (Rel.Late Rb N)) (Rel.φ Rb N) z z*
   ct-body-src {N} _ _ sX (_ , x , un , nl) = bh-btw (RestAt.twin RB N (src-seen N sX) x un nl)
 
-  ct-body-src-put : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → Mark (Rel.Bd RS N) z → Mark (ct-ann-bd* N) z* → SrcX N z z* → SE.SrcTo N z z*
+  ct-body-src-put : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → Mark (Rel.Bd RS N) z → Mark (ct-ann-bd* N) z* → SrcX N z z* → SE.SrcSees N z z*
                   → PB (OwnPut (βc N) (Rel.Put Rb N)) z z*
-  ct-body-src-put {N} _ _ sX@(mkSrcX ec _) (m , btw , pb) ((_ , x) , pl) lt =
+  ct-body-src-put {N} _ _ sX@(mkSrcX ec _) (m , btw , pb , _) ((_ , x) , pl) lt =
     proj₁ (RestAt.put-to RB N
       (hot-to N (λ o h → proj₁ (btw o) h , off*-mark RS o m) (λ y pt y* h → pb ((_ , y) , pt) h , src-row-off y* m) (cut-to (maps env) ρ N ec))
       (src-seen N sX) x pl lt)
@@ -233,9 +233,9 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
   unreached {z = z} (_ , _ , bd , inj₁ refl) w = ct-gap-at bd w (⊑-refl z)
   unreached (_ , _ , bd , inj₂ refl) w = ct-gap-at bd w (Cuts.Bounded.held-under (Rel.bounded RS) bd)
 
-  ct-body-src-put← : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → Mark (Rel.Bd RS N) z → Mark (ct-ann-bd* N) z* → SrcX N z z* → SE.SrcFrom N z z*
+  ct-body-src-put← : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → Mark (Rel.Bd RS N) z → Mark (ct-ann-bd* N) z* → SrcX N z z* → SE.SrcSees N z z*
                    → PA (OwnPut (βc N) (Rel.Put Rb N)) z z*
-  ct-body-src-put← {N} {z} mk _ sX@(mkSrcX ec _) (_ , btw , pa) ((_ , x) , pl) lt =
+  ct-body-src-put← {N} {z} mk _ sX@(mkSrcX ec _) (_ , btw , _ , pa) ((_ , x) , pl) lt =
     [ (λ h → h) , ⊥-elim ]′ (RestAt.put-from RB N (unreached mk)
       (hot-from N (λ o → proj₂ (btw o)) (λ y pt _ h → inj₁ (pa ((_ , y) , pt) h)) (cut-from (maps env) ρ N ec)) (src-seen N sX) x pl lt)
 
@@ -289,11 +289,11 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
 
       tagTo : ∀ {b₁ b* g g*} → Rel.Bd Rb N b₁ g → Rel.Bd* Rb N b* g* → IB.TagToX X₀ g g* → IB.TagToX (BodyX N) g g*
       tagTo _  _   IB.plain-free        = IB.plain-free
-      tagTo bd bd* (IB.both-held btw x) = IB.both-held btw (bodyX (gap-q bd) (gap-q* bd*) x)
+      tagTo bd bd* (IB.both-held btw pw x) = IB.both-held btw pw (bodyX (gap-q bd) (gap-q* bd*) x)
 
       tagFrom : ∀ {b₁ b* g g*} → Rel.Bd Rb N b₁ g → Rel.Bd* Rb N b* g* → IB.TagFromX X₀ g g* → IB.TagFromX (BodyX N) g g*
       tagFrom _  _   IB.elab-free         = IB.elab-free
-      tagFrom bd bd* (IB.both-held btw x) = IB.both-held btw (bodyX (gap-q bd) (gap-q* bd*) x)
+      tagFrom bd bd* (IB.both-held btw pw x) = IB.both-held btw pw (bodyX (gap-q bd) (gap-q* bd*) x)
 
   ----------------------------------------------------------------------
   -- The body's rows against the source's pins

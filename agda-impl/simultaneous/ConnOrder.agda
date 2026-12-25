@@ -198,7 +198,7 @@ module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
   body-bd : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → BodyX N z z* → Bd₀ N z z*
   body-bd N bX@(mkBodyX _ bf _ _) = bdFair
     (λ (_ , x , un , nl) → body-bd-below N bX (own-c x un nl))
-    (λ F H → BdFair.ords bf (fair-up N F) λ { (here refl) S → BdFair.ords (SrcHang.fair S) (to-src F) H ; (there i) → H i })
+    (λ F H → BdFair.ords bf (fair-up N F) λ { (here refl) S → SrcHang.ords S F H ; (there i) → H i })
     (λ G → fair-wk (BdFair.apart bf (body-good N G)))
 
   βZ : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → BodyX N z z* → ZC N z z*
@@ -239,7 +239,7 @@ module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
     (λ { (e , x , un , nl) → inj₁ (e , ct-conn→ x , un , nl) })
     (λ { ((e , x) , pl) → inj₁ ((e , ct-conn→ x) , pl) })
     (λ bd → bd) (λ bd → bd) (λ bd → bd) (λ bd → bd)
-    (CX.PairX.conn-corrX N (SrcX N) (SE.SrcTo N) (SE.SrcFrom N) (ct-src-bcorr N) (BodyX N) (ct-body-pins N) (ZC N)
+    (CX.PairX.conn-corrX N (SrcX N) (SE.SrcSees N) (ct-src-bcorr N) (BodyX N) (ct-body-pins N) (ZC N)
       (λ {z} {z*} → body-cut {N} {z} {z*}) (βZ N) (σZ N) (pZ N)
       (ct-owes N)
       (λ {b} {g} {y} {e} → ct-gap-src {N} {b} {g} {y} {e}) (λ {b} {g} {y} {e} → ct-gap-src* {N} {b} {g} {y} {e})

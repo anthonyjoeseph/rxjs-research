@@ -56,7 +56,7 @@ open import simultaneous.MadeOrd using (module Made; leaf-rest)
 open import simultaneous.Horizon using (Tag; free; bounded-≃; module Cuts)
 open import simultaneous.TableCorr using (Corr; Rel; OkAt; Stable; across-of; steady-of)
 open import simultaneous.TableKit using (TR; M; Got)
-open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB)
+open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PW)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TablePos using (Linked; framed; cascaded; got-ok; inst-ˡ)
 open import simultaneous.TableEnv using (Rest)
@@ -411,16 +411,16 @@ module ColdTab {A : Set} (m : From A 0) (n : ℕ) {Δ : List Set} (ρ* : ℕ →
       bds = record
         { to = λ { {b} (refl , e , x , d) →
             let (b* , y , d* , s) = walk→ m x ; pa = λ {y} → past x d {y} in
-            b* , free , cold-hang← (refl , e , y , trans d* d) , (λ {k} → btw (as-row s) pa {k}) , (λ { (_ , ()) }) , (as-row s , pa) , Inter.plain-free }
+            b* , free , cold-hang← (refl , e , y , trans d* d) , (λ {k} → btw (as-row s) pa {k}) , ((λ { (_ , ()) }) , (λ { (_ , ()) })) , (as-row s , pa) , Inter.plain-free }
         ; from = λ {b*} {g*} bd* → fr (cold-hang→ {N} {b*} {g*} bd*) }
         where
           fr : ∀ {b* g*} → cold-bd (fixed m) c₀ N b* g*
-             → Σ Pos λ b → Σ Tag λ g → cold-bd (fixed m) p N b g × Btw Rows (φ′ N) b b* × PB (OwnPut (TR (P N)) (Put′ N)) b b*
+             → Σ Pos λ b → Σ Tag λ g → cold-bd (fixed m) p N b g × Btw Rows (φ′ N) b b* × PW (OwnPut (TR (P N)) (Put′ N)) b b*
                × (Rw b b* × (∀ {y} → Rows y → Past b y))
                × Inter.TagFromX Rows (φ′ N) (OwnPut (TR (P N)) (Put′ N)) (cold-bd (fixed m) p N) (cold-bd* N) (λ z z* → Rw z z* × (∀ {y} → Rows y → Past z y)) g g*
           fr {b*} (refl , e , y , d) =
             let (b , x , d′ , s) = walk← m y ; pa = λ {y} → past x (trans d′ d) {y} in
-            b , free , (refl , e , x , trans d′ d) , (λ {k} → btw (as-row s) pa {k}) , (λ { (_ , ()) }) , (as-row s , pa) , Inter.elab-free
+            b , free , (refl , e , x , trans d′ d) , (λ {k} → btw (as-row s) pa {k}) , ((λ { (_ , ()) }) , (λ { (_ , ()) })) , (as-row s , pa) , Inter.elab-free
 
     -- A row whose image lies before a shallower cut's elaborated hangs is
     -- that cut's, on the same image.

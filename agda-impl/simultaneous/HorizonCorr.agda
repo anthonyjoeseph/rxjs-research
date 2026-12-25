@@ -90,6 +90,16 @@ pa-∪ : ∀ {P P′ z z*} → PA P z z* → PA P′ z z* → PA (P ∪² P′) 
 pa-∪ a a′ (inj₁ x) = a x
 pa-∪ a a′ (inj₂ x) = a′ x
 
+-- Placements lie on one side of a pair as their late rows do.
+PW : (Pos → Pos → Set) → Pos → Pos → Set
+PW P z z* = PB P z z* × PA P z z*
+
+pw-∪ : ∀ {P P′ z z*} → PW P z z* → PW P′ z z* → PW (P ∪² P′) z z*
+pw-∪ {P} {P′} {z} {z*} (b , a) (b′ , a′) = pb-∪ {P} {P′} {z} {z*} b b′ , pa-∪ {P} {P′} {z} {z*} a a′
+
+pw-sub : ∀ {P P′ : Pos → Pos → Set} {z z*} → (∀ {k l} → P k l → P′ k l) → PW P′ z z* → PW P z z*
+pw-sub f (b , a) = (λ x → b (f x)) , (λ x → a (f x))
+
 -- Past a position: past its first child, unless over that.
 ix0-first : ∀ {j z} → j ≺ z → ¬ (j ⊕ [ ix 0 ]) ⊑ z → (j ⊕ [ ix 0 ]) ≺ z
 ix0-first {j} {z} lt nj with T? (inside j z)
@@ -127,9 +137,10 @@ module Inter (Row : Pos → Set) (φ : Pos → Pos) (Puts : Pos → Pos → Set)
   Between : Pos → Pos → Set
   Between = Btw Row φ
 
-  PutBefore PutAfter : Pos → Pos → Set
+  PutBefore PutAfter Placed : Pos → Pos → Set
   PutBefore = PB Puts
   PutAfter  = PA Puts
+  Placed    = PW Puts
 
   -- A plain held boundary has a held partner.
   data TagTo : Tag → Tag → Set where
@@ -143,23 +154,23 @@ module Inter (Row : Pos → Set) (φ : Pos → Pos) (Puts : Pos → Pos → Set)
 
   record BCorr : Set where
     field
-      to   : ∀ {b g} → Bd b g → Σ Pos λ b* → Σ Tag λ g* → Bd* b* g* × Between b b* × PutAfter b b* × TagTo g g*
-      from : ∀ {b* g*} → Bd* b* g* → Σ Pos λ b → Σ Tag λ g → Bd b g × Between b b* × PutBefore b b* × TagFrom g g*
+      to   : ∀ {b g} → Bd b g → Σ Pos λ b* → Σ Tag λ g* → Bd* b* g* × Between b b* × Placed b b* × TagTo g g*
+      from : ∀ {b* g*} → Bd* b* g* → Σ Pos λ b → Σ Tag λ g → Bd b g × Between b b* × Placed b b* × TagFrom g g*
 
   -- A correspondence whose pairs, held ones too, cut more alike (`X`):
   -- rows read along maps of their own, as an environment's are.
   data TagToX {ℓ : Level} (X : Pos → Pos → Set ℓ) : Tag → Tag → Set ℓ where
     plain-free : ∀ {g*} → TagToX X free g*
-    both-held  : ∀ {q q*} → Between q q* → X q q* → TagToX X (held q) (held q*)
+    both-held  : ∀ {q q*} → Between q q* → Placed q q* → X q q* → TagToX X (held q) (held q*)
 
   data TagFromX {ℓ : Level} (X : Pos → Pos → Set ℓ) : Tag → Tag → Set ℓ where
     elab-free : ∀ {g} → TagFromX X g free
-    both-held : ∀ {q q*} → Between q q* → X q q* → TagFromX X (held q) (held q*)
+    both-held : ∀ {q q*} → Between q q* → Placed q q* → X q q* → TagFromX X (held q) (held q*)
 
   record BCorrX {ℓ : Level} (X : Pos → Pos → Set ℓ) : Set ℓ where
     field
-      to   : ∀ {b g} → Bd b g → Σ Pos λ b* → Σ Tag λ g* → Bd* b* g* × Between b b* × PutAfter b b* × X b b* × TagToX X g g*
-      from : ∀ {b* g*} → Bd* b* g* → Σ Pos λ b → Σ Tag λ g → Bd b g × Between b b* × PutBefore b b* × X b b* × TagFromX X g g*
+      to   : ∀ {b g} → Bd b g → Σ Pos λ b* → Σ Tag λ g* → Bd* b* g* × Between b b* × Placed b b* × X b b* × TagToX X g g*
+      from : ∀ {b* g*} → Bd* b* g* → Σ Pos λ b → Σ Tag λ g → Bd b g × Between b b* × Placed b b* × X b b* × TagFromX X g g*
 
   -- What is cut alike carries to what that implies.
   weakenX : ∀ {ℓ ℓ′} {X : Pos → Pos → Set ℓ} {X′ : Pos → Pos → Set ℓ′} → (∀ {z z*} → X z z* → X′ z z*) → BCorrX X → BCorrX X′
@@ -169,11 +180,11 @@ module Inter (Row : Pos → Set) (φ : Pos → Pos) (Puts : Pos → Pos → Set)
     where
       tagTo : ∀ {g g*} → TagToX X g g* → TagToX X′ g g*
       tagTo plain-free         = plain-free
-      tagTo (both-held btw x)  = both-held btw (w x)
+      tagTo (both-held btw pw x)  = both-held btw pw (w x)
 
       tagFrom : ∀ {g g*} → TagFromX X g g* → TagFromX X′ g g*
       tagFrom elab-free        = elab-free
-      tagFrom (both-held btw x) = both-held btw (w x)
+      tagFrom (both-held btw pw x) = both-held btw pw (w x)
 
   -- Forgetting what more is cut alike.
   forget : ∀ {ℓ} {X : Pos → Pos → Set ℓ} → BCorrX X → BCorr
@@ -183,11 +194,11 @@ module Inter (Row : Pos → Set) (φ : Pos → Pos) (Puts : Pos → Pos → Set)
     where
       tagTo : ∀ {g g*} → TagToX X g g* → TagTo g g*
       tagTo plain-free        = plain-free
-      tagTo (both-held btw _) = both-held btw
+      tagTo (both-held btw _ _) = both-held btw
 
       tagFrom : ∀ {g g*} → TagFromX X g g* → TagFrom g g*
       tagFrom elab-free         = elab-free
-      tagFrom (both-held btw _) = both-held btw
+      tagFrom (both-held btw _ _) = both-held btw
 
   Clear Clear* : Pos → Set
   Clear k  = ∀ {b g} → Bd b g → k ≺ b
@@ -206,11 +217,11 @@ module Inter (Row : Pos → Set) (φ : Pos → Pos) (Puts : Pos → Pos → Set)
 
     clear-put : ∀ {k l} → Puts k l → Clear k → Clear* l
     clear-put x cl bd* with from bd*
-    ... | _ , _ , bd , _ , pb , _ = pb x (cl bd)
+    ... | _ , _ , bd , _ , pw , _ = proj₁ pw x (cl bd)
 
     clear-put← : ∀ {k l} → Puts k l → Clear* l → Clear k
     clear-put← x cl* bd with to bd
-    ... | _ , _ , bd* , _ , pa , _ = pa x (cl* bd*)
+    ... | _ , _ , bd* , _ , pw , _ = proj₂ pw x (cl* bd*)
 
 -- No boundary on either side corresponds trivially.
 none-corr : ∀ {Row φ Puts} → Inter.BCorr Row φ Puts (λ _ _ → ⊥) (λ _ _ → ⊥)
@@ -232,8 +243,8 @@ module Sub {Row Row′ : Pos → Set} {φ : Pos → Pos} {Puts Puts′ : Pos →
 
   restrict : I′.BCorr → I.BCorr
   restrict C = record
-    { to   = λ bd → let (b* , g* , bd* , btw , pa , tg) = I′.BCorr.to C bd in b* , g* , bd* , (λ x → btw (r x)) , (λ x → pa (pt x)) , tagTo tg
-    ; from = λ bd* → let (b , g , bd , btw , pb , tg) = I′.BCorr.from C bd* in b , g , bd , (λ x → btw (r x)) , (λ x → pb (pt x)) , tagFrom tg }
+    { to   = λ bd → let (b* , g* , bd* , btw , pa , tg) = I′.BCorr.to C bd in b* , g* , bd* , (λ x → btw (r x)) , pw-sub pt pa , tagTo tg
+    ; from = λ bd* → let (b , g , bd , btw , pb , tg) = I′.BCorr.from C bd* in b , g , bd , (λ x → btw (r x)) , pw-sub pt pb , tagFrom tg }
 
 -- And carrying what more its pairs cut alike, at the same boundaries
 -- named otherwise.
@@ -247,16 +258,16 @@ module SubX {Row Row′ : Pos → Set} {φ : Pos → Pos} {Puts Puts′ : Pos �
   module _ {ℓ : Level} {X : Pos → Pos → Set ℓ} where
     tagTo : ∀ {g g*} → I′.TagToX X g g* → I.TagToX X g g*
     tagTo I′.plain-free         = I.plain-free
-    tagTo (I′.both-held btw x)  = I.both-held (λ y → btw (r y)) x
+    tagTo (I′.both-held btw pw x)  = I.both-held (λ y → btw (r y)) (pw-sub pt pw) x
 
     tagFrom : ∀ {g g*} → I′.TagFromX X g g* → I.TagFromX X g g*
     tagFrom I′.elab-free        = I.elab-free
-    tagFrom (I′.both-held btw x) = I.both-held (λ y → btw (r y)) x
+    tagFrom (I′.both-held btw pw x) = I.both-held (λ y → btw (r y)) (pw-sub pt pw) x
 
     restrict : I′.BCorrX X → I.BCorrX X
     restrict C = record
-      { to   = λ bd → let (b* , g* , bd* , btw , pa , x , tg) = I′.BCorrX.to C (fr′ bd) in b* , g* , to* bd* , (λ y → btw (r y)) , (λ y → pa (pt y)) , x , tagTo tg
-      ; from = λ bd* → let (b , g , bd , btw , pb , x , tg) = I′.BCorrX.from C (fr* bd*) in b , g , to′ bd , (λ y → btw (r y)) , (λ y → pb (pt y)) , x , tagFrom tg }
+      { to   = λ bd → let (b* , g* , bd* , btw , pa , x , tg) = I′.BCorrX.to C (fr′ bd) in b* , g* , to* bd* , (λ y → btw (r y)) , pw-sub pt pa , x , tagTo tg
+      ; from = λ bd* → let (b , g , bd , btw , pb , x , tg) = I′.BCorrX.from C (fr* bd*) in b , g , to′ bd , (λ y → btw (r y)) , pw-sub pt pb , x , tagFrom tg }
 
 ------------------------------------------------------------------------
 -- At the root: settled together
@@ -320,8 +331,8 @@ module SpinPair {X Y : Set} (p p* : Pos) (N : ℕ) (φ : Pos → Pos)
 
   corr : I.BCorr
   corr = record
-    { to   = λ { {g = .free} (refl , refl) → b* , free , (refl , refl) , between , put-after , I.plain-free }
-    ; from = λ { {g* = .free} (refl , refl) → b , free , (refl , refl) , between , put-before , I.elab-free } }
+    { to   = λ { {g = .free} (refl , refl) → b* , free , (refl , refl) , between , (put-before , put-after) , I.plain-free }
+    ; from = λ { {g* = .free} (refl , refl) → b , free , (refl , refl) , between , (put-before , put-after) , I.elab-free } }
 
 ------------------------------------------------------------------------
 -- A take over corresponding sources
@@ -446,17 +457,20 @@ module TakePair {A X : Set} (incl : Bool) (keep : A → Bool) (keep* : X → Boo
     { to = λ { {g = g} (bd , kp) → case-to g bd kp }
     ; from = λ { {g* = g*} (bd* , kp*) → case-from g* bd* kp* } }
     where
-      case-to : ∀ {b} g → Bd b g → Keep b g → Σ Pos λ b* → Σ Tag λ g* → Bd*′ b* g* × I′.Between b b* × I′.PutAfter b b* × I′.TagTo g g*
+      taken : ∀ {z z*} → I.Placed z z* → I′.Placed z z*
+      taken = pw-sub λ { (inj₁ (_ , (x , pl))) → inj₁ (x , pl) ; (inj₂ x) → inj₂ x }
+
+      case-to : ∀ {b} g → Bd b g → Keep b g → Σ Pos λ b* → Σ Tag λ g* → Bd*′ b* g* × I′.Between b b* × I′.Placed b b* × I′.TagTo g g*
       case-to g bd kp with to bd
       ... | b* , g* , bd* , btw , pa , tt =
         b* , g* , (bd* , keep→ bd* btw tt kp) , between′ (tagged Bd g bd) (tagged Bd* g* bd*) btw
-        , pa-∪ {OwnPut Tk Put′} {EnvPut} (λ {k} {l} → λ { (_ , (x , pl)) lz → pa {k} {l} (inj₁ (x , pl)) lz }) (λ {k} {l} x lz → pa {k} {l} (inj₂ x) lz) , tag→ bd bd* tt
+        , taken pa , tag→ bd bd* tt
 
-      case-from : ∀ {b*} g* → Bd* b* g* → Keep* b* g* → Σ Pos λ b → Σ Tag λ g → Bd′ b g × I′.Between b b* × I′.PutBefore b b* × I′.TagFrom g g*
+      case-from : ∀ {b*} g* → Bd* b* g* → Keep* b* g* → Σ Pos λ b → Σ Tag λ g → Bd′ b g × I′.Between b b* × I′.Placed b b* × I′.TagFrom g g*
       case-from g* bd* kp* with from bd*
       ... | b , g , bd , btw , pb , tf =
         b , g , (bd , keep← bd btw tf kp*) , between′ (tagged Bd g bd) (tagged Bd* g* bd*) btw
-        , pb-∪ {OwnPut Tk Put′} {EnvPut} (λ {k} {l} → λ { (_ , (x , pl)) kb → pb {k} {l} (inj₁ (x , pl)) kb }) (λ {k} {l} x kb → pb {k} {l} (inj₂ x) kb) , tag← bd bd* tf
+        , taken pb , tag← bd bd* tf
 
 ------------------------------------------------------------------------
 -- A layer wrapping the elaborated side alone
@@ -471,8 +485,7 @@ module Wrap (Row : Pos → Set) (φ φw : Pos → Pos) (Puts Putsw : Pos → Pos
   (only : ∀ {b g} → Bdw b g → Σ Tag λ g₀ → Bd* b g₀ × (g ≡ g₀ ⊎ g ≡ free))
   (moved : ∀ {k b g} → Row k → Bd* b g → (φ k ≺ b → φw k ≺ b) × (φw k ≺ b → φ k ≺ b))
   (moved-q : ∀ {k b q} → Row k → Bd* b (held q) → (φ k ≺ q → φw k ≺ q) × (φw k ≺ q → φ k ≺ q))
-  (putw : ∀ {b b* g*} → Bd* b* g* → PB Puts b b* → PB Putsw b b*)
-  (putw← : ∀ {b b* g*} → Bd* b* g* → PA Puts b b* → PA Putsw b b*)
+  (putw : ∀ {b b* g*} → Bd* b* g* → PW Puts b b* → PW Putsw b b*)
   where
   module I  = Inter Row φ Puts Bd Bd*
   module Iw = Inter Row φw Putsw Bd Bdw
@@ -496,11 +509,11 @@ module Wrap (Row : Pos → Set) (φ φw : Pos → Pos) (Puts Putsw : Pos → Pos
     { to = λ bd → case-to bd
     ; from = λ bdw → case-from bdw }
     where
-      case-to : ∀ {b g} → Bd b g → Σ Pos λ b* → Σ Tag λ g* → Bdw b* g* × Iw.Between b b* × Iw.PutAfter b b* × Iw.TagTo g g*
+      case-to : ∀ {b g} → Bd b g → Σ Pos λ b* → Σ Tag λ g* → Bdw b* g* × Iw.Between b b* × Iw.Placed b b* × Iw.TagTo g g*
       case-to bd with to bd
-      ... | b* , g* , bd* , btw , pa , tt = b* , g* , keeps bd bd* btw , between-at (λ r → moved r bd*) btw , putw← bd* pa , tag→ bd* tt
+      ... | b* , g* , bd* , btw , pa , tt = b* , g* , keeps bd bd* btw , between-at (λ r → moved r bd*) btw , putw bd* pa , tag→ bd* tt
 
-      case-from : ∀ {b* g′} → Bdw b* g′ → Σ Pos λ b → Σ Tag λ g → Bd b g × Iw.Between b b* × Iw.PutBefore b b* × Iw.TagFrom g g′
+      case-from : ∀ {b* g′} → Bdw b* g′ → Σ Pos λ b → Σ Tag λ g → Bd b g × Iw.Between b b* × Iw.Placed b b* × Iw.TagFrom g g′
       case-from bdw with only bdw
       ... | g* , bd* , eq with from bd*
       ...   | b , g , bd , btw , pb , tf = b , g , bd , between-at (λ r → moved r bd*) btw , putw bd* pb , tag← bd* tf eq

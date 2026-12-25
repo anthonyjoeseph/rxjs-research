@@ -44,13 +44,13 @@ open import simultaneous.TablePos using (Ren; ψ; π; hang; Tab; Tab*; after-ok;
 open import simultaneous.TableDen using (Admits; HotsLive; Maps; row-free; admits-at; admits-step; tab-at; w-mono⁼; drow)
 open import simultaneous.TableFair using (LinkedOn; Live; Fair; fair; mkClears; mkLanes; clear; under; fair-dn;
   fair-to; fair-ord; fair-ext; fair-read; fair-root; Seated; seated; clears; in-lane; roots;
-  fair-link; Cue; Reads; hots; lanes; over; seat-at; cued; held; seat-of; seat-dn; Good; good; there′; back; beyond; watch; wcut; Watches; BdFair; EnvCut)
+  fair-link; Cue; Reads; hots; lanes; over; seat-at; cued; held; seat-of; seat-dn; Good; good; there′; back; beyond; watch; wcut; Watches; EnvCut)
 open import simultaneous.TableEnv using (Rest; RestAt; Out; EnvR; maps; lw; lw*; World; cut-to; cut-from; hot-at)
 open import simultaneous.Hung using (hang-lead)
 open import simultaneous.RowOut using (row-gap)
 open import simultaneous.HorizonCorr using (Own; OwnPut; Btw; PB; PA)
 open import simultaneous.TableFlat using (module TabRows)
-open import simultaneous.TableHot using (annZs; endZs; reader*; SrcHang; module ConnEnv)
+open import simultaneous.TableHot using (annZs; endZs; reader*; SeenBelow; SrcHang; module ConnEnv)
 open import simultaneous.SibFair using (sib-fair; sib-apart)
 
 open TabRows using (endAt)
@@ -198,24 +198,25 @@ module ConnFair {Γ A} n (s : Obs Timeline Γ A)
 
   -- A SOURCE BOUNDARY'S PAIR, seen as a creator from every live row's
   -- lanes.
-  bd-up : ∀ N ⦃ _ : OkAt Sp N ⦄ {f f* z z*} → BdFair (maps env) ρ N A1 A1* (TR (Tab n s ρ A1 N)) (Rel.φ (Out.rel Rs) N) (Rel.Late (Out.rel Rs) N) z z*
+  bd-up : ∀ N ⦃ _ : OkAt Sp N ⦄ {f f* z z*} → SeenBelow (maps env) ρ N (TR (Tab n s ρ A1 N)) (Rel.φ (Out.rel Rs) N) (Rel.Late (Out.rel Rs) N) z z*
         → Fair (maps env) ρ N f f* asRoot z z* → Fair (Ψ′ Rs) ρ′ N f f* asRoot z z*
-  bd-up N {z = z} {z*} bf F = extend N F (λ l y y* → fair-ord (bel l y y*))
+  bd-up N {z = z} {z*} bl F = extend N F (λ l y y* → fair-ord (bel l y y*))
     (λ i {h} {v} {ys} {v*} {ys*} l e e* → mkSeen λ lj y y* → fair-read (bel lj y y*) i {h} {v} {ys} {v*} {ys*} l e e*)
     (λ e e* → mkSeen λ lj y y* → fair-root (bel lj y y*) e e*)
     where
       bel : ∀ {j} → LiveS N j → ∀ y y* → Fair (maps env) ρ N (j ⊕ [ sub y ]) (ψσ N j ⊕ [ sub y* ]) asRoot z z*
       bel {j} (e , r , un , nl) y y* = subst (λ f → Fair (maps env) ρ N (j ⊕ [ sub y ]) f asRoot z z*) (⊕ˡ-++ (Rel.φ (Out.rel Rs) N j) (zs N j) [ sub y* ])
-        (BdFair.below bf (e , src-row N r , un , nl) (sub y) [] (sub (reader* p*)) (ez N j L.++ [ sub y* ]))
+        (bl (e , src-row N r , un , nl) (sub y) [] (sub (reader* p*)) (ez N j L.++ [ sub y* ]))
 
   -- EACH HOT'S HANGS SEEN from a pair the source is another part of, the
   -- source's hot among them.
-  watch-up : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → Good (maps env) ρ N A1 A1* w w* → Watches (Ψ′ Rs) ρ′ N w w*
-  watch-up N G (here refl) H = bd-up N (SrcHang.fair H) (BdFair.apart (SrcHang.fair H) G)
-  watch-up N G (there i)   h = up N (watch (src-seat N) i h) (beyond G i h)
+  watch-up : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → Good (maps env) ρ N A1 A1* w w* → Fair (maps env) ρ N w w* asRow A1 (p* ⊕ [ ix 1 ])
+           → Watches (Ψ′ Rs) ρ′ N w w*
+  watch-up N G B (here refl) H = bd-up N (SrcHang.below H) (SrcHang.apart H (there′ G) B (beyond G))
+  watch-up N G _ (there i)   h = up N (watch (src-seat N) i h) (beyond G i h)
 
   body-good : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → Good (maps env) ρ N p p* w w* → Good (Ψ′ Rs) ρ′ N A0 A0* w w*
-  body-good N G = good (fair-up N (there′ G)) (up N (ct-sib-fair N (λ ())) (fair-ext [ ix 0 ] [ ix 0 ] (back G))) (watch-up N (src-good N G))
+  body-good N G = good (fair-up N (there′ G)) (up N (ct-sib-fair N (λ ())) (fair-ext [ ix 0 ] [ ix 0 ] (back G))) (watch-up N (src-good N G) (fair-ext [ ix 1 ] [ ix 1 ] (back G)))
 
   ----------------------------------------------------------------------
   -- The source's own rows, seen from the body
@@ -381,7 +382,7 @@ module ConnFair {Γ A} n (s : Obs Timeline Γ A)
   src-cuts-own : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → hang (srcMap Rs N) z z* → SrcCuts N z z*
   src-cuts-own N {z} {z*} H =
     (λ o → proj₁ (SrcHang.btw H o) , proj₂ (SrcHang.btw H o) , row-off o)
-    , (λ x pl y → (λ lt → SrcHang.before H ((_ , x) , pl) lt , SrcHang.off* H y) , SrcHang.after H ((_ , x) , pl))
+    , (λ x pl y → (λ lt → SrcHang.before H ((_ , x) , pl) lt , SrcHang.off* H y) , SrcHang.after H x pl y)
     , row-gap n s uρ (lw env) (admits-step (lw env) a) (SrcHang.marked H)
     where
       row-off : ∀ {k} → Own (srcT N) (Rel.Late (Out.rel Rs) N) k → ¬ Rel.φ (Out.rel Rs) N k ⊑ z*
@@ -394,7 +395,7 @@ module ConnFair {Γ A} n (s : Obs Timeline Γ A)
   -- maker seen.
   body-seat : ∀ N ⦃ _ : OkAt Sp N ⦄ → Seated (Ψ′ Rs) ρ′ N A0 A0*
   body-seat N = seated (mkClears cl) il (λ e e* → up N (fair-root F e e*) (roots s0 e e*)) ho ln ov cu he
-    (watch-up N (ct-body-src-good N)) wc
+    (watch-up N (ct-body-src-good N) (sib-fair (proj₁ (lk N)) (seat-of lk N) {0} {1} (λ ()) [] [])) wc
     where
       F  = ct-sib-fair N (λ ())
       s0 = seat-dn [ ix 0 ] [ ix 0 ] (seat-of lk N)

@@ -26,7 +26,7 @@ open import denotation.Position using (cascade; Pos; ix; sub; last; root; _⊕_;
 open import denotation.Events using (Timeline; fresh; <ᵖ-part; <ᵖ-ix)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import denotation.EmissionSet using (Ev; Unpinned; pin; out; skip; end; _≺_; _≼_)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊕-identityʳ)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊕-identityʳ)
 import denotation.Laws.Worlds as Wd
 open import denotation.Laws.Reads using (row-is; capprox-reads) renaming (module Reads to EvReads)
 import denotation.EmissionSet as ES
@@ -37,7 +37,7 @@ open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr)
 open import simultaneous.TableKit using (TR; M) renaming (ends to end-m)
 open import simultaneous.Horizon using (Tag; held)
-open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; _∪²_; PB; PA; pb-∪; pa-∪)
+open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; _∪²_; PW; pw-∪; pw-sub)
 open import simultaneous.Hung using (hung-shown)
 open import simultaneous.SrcSeen using (SrcShown; Carried; fewer)
 open import simultaneous.HorizonTree using (EnvB; module FlatW)
@@ -325,11 +325,15 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     -- The scan's puts are the lanes' flatMap's re-emitted, its source's
     -- pins as they were.
-    putw : ∀ N ⦃ _ : OkAt Sp N ⦄ {b b* g*} → CB.Mid N b* g* → PB (OwnPut (TR (Pd op N)) (Rel.Put R N)) b b* → PB (Shown N) b b* → PB (OwnPut (TR (Pd op N)) (CB.Put′ N) ∪² Shown N) b b*
-    putw N m pb = pb-∪ (CB.cb-putw N m pb)
+    putw : ∀ N ⦃ _ : OkAt Sp N ⦄ {b b* g*} → CB.Mid N b* g* → CB.IC.Placed N b b* → PW (Shown N) b b* → PW (OwnPut (TR (Pd op N)) (CB.Put′ N) ∪² Shown N) b b*
+    putw N {b* = b*} m (pb , pa) = pw-∪ (CB.cb-putw N m (⊑-refl b*) pb , CB.cb-putw← N pa)
 
-    putw← : ∀ N ⦃ _ : OkAt Sp N ⦄ {b b* g*} → CB.Mid N b* g* → PA (OwnPut (TR (Pd op N)) (Rel.Put R N)) b b* → PA (Shown N) b b* → PA (OwnPut (TR (Pd op N)) (CB.Put′ N) ∪² Shown N) b b*
-    putw← N m pa = pa-∪ (CB.cb-putw← N m pa)
+    putwq : ∀ N ⦃ _ : OkAt Sp N ⦄ {b* q q*} → CB.Mid N b* (held q*) → CB.IC.Placed N q q* → PW (Shown N) q q* → PW (OwnPut (TR (Pd op N)) (CB.Put′ N) ∪² Shown N) q q*
+    putwq N m (pb , pa) = pw-∪ (CB.cb-putw N m (CB.mid-under N m) pb , CB.cb-putw← N pa)
+
+    -- A watched hang cuts the source's pins as it does what hangs.
+    shown-pw : ∀ N ⦃ _ : OkAt Sp N ⦄ {X₀ : Set} (i : X₀ ∈ _) {b b*} → hang (maps env i N) b b* → PW (Shown N) b b*
+    shown-pw N i fa = (λ sp → Equivalence.to (shown-hung N sp i fa)) , (λ sp → Equivalence.from (shown-hung N sp i fa))
 
     -- THE SCAN'S BOUNDARIES CUT ALIKE: the lanes' flatMap's pairs as they
     -- are, a watched hot's as every subscription sees it.
@@ -345,51 +349,51 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     tagTo : ∀ N ⦃ _ : OkAt Sp N ⦄ {b* g g*} → CB.Mid N b* g* → IRX.TagToX N (X N) g g* → IW.TagToX N (X′ N) g g*
     tagTo N m IRX.plain-free = IW.plain-free
-    tagTo N m (IRX.both-held btw x) = IW.both-held (mvq N m btw) (xTo x)
+    tagTo N m (IRX.both-held btw pw x) = IW.both-held (mvq N m btw) (putwq N m (pw-sub inj₁ pw) (pw-sub inj₂ pw)) (xTo x)
 
     tagFrom : ∀ N ⦃ _ : OkAt Sp N ⦄ {b* g g*} → CB.Mid N b* g* → IRX.TagFromX N (X N) g g* → IW.TagFromX N (X′ N) g g*
     tagFrom N m IRX.elab-free         = IW.elab-free
-    tagFrom N m (IRX.both-held btw x) = IW.both-held (mvq N m btw) (xTo x)
+    tagFrom N m (IRX.both-held btw pw x) = IW.both-held (mvq N m btw) (putwq N m (pw-sub inj₁ pw) (pw-sub inj₂ pw)) (xTo x)
 
     hangTo : ∀ N ⦃ _ : OkAt Sp N ⦄ {X₀ : Set} (i : X₀ ∈ _) {b* g g*} → CB.Mid N b* g* → HangTo (hang (maps env i N)) g g* → IW.TagToX N (X′ N) g g*
     hangTo N i m plain-free     = IW.plain-free
-    hangTo N i m (both-held fa) = IW.both-held (mvq N m (CB.fair-btw (CB.fairC i fa))) (cb-watch-x N i fa)
+    hangTo N i m (both-held fa) = IW.both-held (mvq N m (CB.fair-btw (CB.fairC i fa))) (putwq N m (CB.hang-pw i fa) (shown-pw N i fa)) (cb-watch-x N i fa)
 
     hangFrom : ∀ N ⦃ _ : OkAt Sp N ⦄ {X₀ : Set} (i : X₀ ∈ _) {b* g g*} → CB.Mid N b* g* → HangFrom (hang (maps env i N)) g g* → IW.TagFromX N (X′ N) g g*
     hangFrom N i m elab-free      = IW.elab-free
-    hangFrom N i m (both-held fa) = IW.both-held (mvq N m (CB.fair-btw (CB.fairC i fa))) (cb-watch-x N i fa)
+    hangFrom N i m (both-held fa) = IW.both-held (mvq N m (CB.fair-btw (CB.fairC i fa))) (putwq N m (CB.hang-pw i fa) (shown-pw N i fa)) (cb-watch-x N i fa)
 
     bcorrX : ∀ N ⦃ _ : OkAt Sp N ⦄ → Carried (maps env) ρ p p* R′ (Out.rel Os) N
     bcorrX N = record { to = to′ ; from = from′ }
       where
         C = E.bcorr N
 
-        to′ : ∀ {b g} → CB.cb-bd N b g → Σ Pos λ b* → Σ Tag λ g* → CB.cb-bd* N b* g* × IW.Between N b b* × IW.PutAfter N b b* × X′ N b b* × IW.TagToX N (X′ N) g g*
+        to′ : ∀ {b g} → CB.cb-bd N b g → Σ Pos λ b* → Σ Tag λ g* → CB.cb-bd* N b* g* × IW.Between N b b* × IW.Placed N b b* × X′ N b b* × IW.TagToX N (X′ N) g g*
         to′ (FlatW.ownB x) = let (b* , g* , y , btw , pa , xr , tg) = IRX.BCorrX.to C x in
-          b* , g* , CB.cb-keeps N (inj₁ y) , mv N (inj₁ y) btw , putw← N (inj₁ y) (λ x₀ → pa (inj₁ x₀)) (λ x₀ → pa (inj₂ x₀)) , xTo xr , tagTo N (inj₁ y) tg
+          b* , g* , CB.cb-keeps N (inj₁ y) , mv N (inj₁ y) btw , putw N (inj₁ y) (pw-sub inj₁ pa) (pw-sub inj₂ pa) , xTo xr , tagTo N (inj₁ y) tg
         to′ {b} {g} (FlatW.watchB e ne) = env-elim (dbd (lw env)) go e
           where
-            go : ∀ {X : Set} (i : X ∈ _) → _ → Σ Pos λ b* → Σ Tag λ g* → CB.cb-bd* N b* g* × IW.Between N b b* × IW.PutAfter N b b* × X′ N b b* × IW.TagToX N (X′ N) g g*
+            go : ∀ {X : Set} (i : X ∈ _) → _ → Σ Pos λ b* → Σ Tag λ g* → CB.cb-bd* N b* g* × IW.Between N b b* × IW.Placed N b b* × X′ N b b* × IW.TagToX N (X′ N) g g*
             go i x =
               let (b* , g* , y , fa , tg) = hangs→ env i N (lv-of lk N) x
                   w = CB.cb-in N (env-in ιβ* i y) (CB.fairC i fa) (CB.hang-to i tg) ne
                   m = inj₂ (w , env-in ιβ* i y) in
-              b* , g* , w , mv N m (CB.fair-btw (CB.fairC i fa)) , putw← N m (CB.fair-pa e (CB.fairC i fa)) (λ sp → Equivalence.from (shown-hung N sp i fa)) , cb-watch-x N i fa , hangTo N i m tg
+              b* , g* , w , mv N m (CB.fair-btw (CB.fairC i fa)) , putw N m (CB.hang-pw i fa) (shown-pw N i fa) , cb-watch-x N i fa , hangTo N i m tg
 
-        from′ : ∀ {b* g′} → CB.cb-bd* N b* g′ → Σ Pos λ b → Σ Tag λ g → CB.cb-bd N b g × IW.Between N b b* × IW.PutBefore N b b* × X′ N b b* × IW.TagFromX N (X′ N) g g′
+        from′ : ∀ {b* g′} → CB.cb-bd* N b* g′ → Σ Pos λ b → Σ Tag λ g → CB.cb-bd N b g × IW.Between N b b* × IW.Placed N b b* × X′ N b b* × IW.TagFromX N (X′ N) g g′
         from′ {b*} {g′} y = mid (CB.cb-only N y)
           where
-           Res = Σ Pos λ b → Σ Tag λ g → CB.cb-bd N b g × IW.Between N b b* × IW.PutBefore N b b* × X′ N b b* × IW.TagFromX N (X′ N) g g′
+           Res = Σ Pos λ b → Σ Tag λ g → CB.cb-bd N b g × IW.Between N b b* × IW.Placed N b b* × X′ N b b* × IW.TagFromX N (X′ N) g g′
            own : Rel.Bd* R N b* g′ → Res
            own y₀ = let (b , g , x , btw , pb , xr , tf) = IRX.BCorrX.from C y₀ in
-            b , g , FlatW.ownB x , mv N (inj₁ y₀) btw , putw N (inj₁ y₀) (λ x₀ → pb (inj₁ x₀)) (λ x₀ → pb (inj₂ x₀)) , xTo xr , tagFrom N (inj₁ y₀) tf
+            b , g , FlatW.ownB x , mv N (inj₁ y₀) btw , putw N (inj₁ y₀) (pw-sub inj₁ pb) (pw-sub inj₂ pb) , xTo xr , tagFrom N (inj₁ y₀) tf
            watched : EnvB ιβ* N b* g′ → Res
            watched e = env-elim ιβ* go e
             where
-             go : ∀ {X : Set} (i : X ∈ _) → ιβ* i N b* g′ → Σ Pos λ b → Σ Tag λ g → CB.cb-bd N b g × IW.Between N b b* × IW.PutBefore N b b* × X′ N b b* × IW.TagFromX N (X′ N) g g′
+             go : ∀ {X : Set} (i : X ∈ _) → ιβ* i N b* g′ → Σ Pos λ b → Σ Tag λ g → CB.cb-bd N b g × IW.Between N b b* × IW.Placed N b b* × X′ N b b* × IW.TagFromX N (X′ N) g g′
              go i y′ = let (b , g , x , fa , tg) = hangs← env i N (lv-of lk N) y′ in
               b , g , FlatW.watchB (env-in _ i x) (CB.cb-unended N (env-in _ i x) y e (CB.fairC i fa) (CB.hang-from i tg)) , mv N (inj₂ (y , e)) (CB.fair-btw (CB.fairC i fa))
-              , putw N (inj₂ (y , e)) (CB.fair-pb (CB.fairC i fa)) (λ sp → Equivalence.to (shown-hung N sp i fa)) , cb-watch-x N i fa , hangFrom N i (inj₂ (y , e)) tg
+              , putw N (inj₂ (y , e)) (CB.hang-pw i fa) (shown-pw N i fa) , cb-watch-x N i fa , hangFrom N i (inj₂ (y , e)) tg
 
            mid : CB.Mid N b* g′ → Res
            mid (inj₁ y₀)      = own y₀

@@ -176,8 +176,8 @@ spin-order {A = A} Ψ ρ p p* {Sp} = burst-rest p p* Ψ ρ (spin-tab p p*) (λ N
     pairs : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (P N)) (λ _ → ⊥)) (φ′ N) (OwnPut (TR (P N)) (λ _ _ → ⊥)) (SpinB.Bd {A} p N) (SpinB.Bd {IE A} p* N)
               (λ z z* → Both p p* z z* × (∀ {y} → Own (TR (P N)) (λ _ → ⊥) y → y ≺ z))
     pairs N = record
-      { to   = λ { (refl , refl) → p* ⊕ [ ix (3 + N) ] , free , (refl , refl) , (λ {k} → btw {k}) , (λ { (_ , ()) }) , here′ , Inter.plain-free }
-      ; from = λ { (refl , refl) → p ⊕ [ ix (3 + N) ] , free , (refl , refl) , (λ {k} → btw {k}) , (λ { (_ , ()) }) , here′ , Inter.elab-free } }
+      { to   = λ { (refl , refl) → p* ⊕ [ ix (3 + N) ] , free , (refl , refl) , (λ {k} → btw {k}) , ((λ { (_ , ()) }) , (λ { (_ , ()) })) , here′ , Inter.plain-free }
+      ; from = λ { (refl , refl) → p ⊕ [ ix (3 + N) ] , free , (refl , refl) , (λ {k} → btw {k}) , ((λ { (_ , ()) }) , (λ { (_ , ()) })) , here′ , Inter.elab-free } }
       where
         before : ∀ {y} → Own (TR (P N)) (λ _ → ⊥) y → y ≺ (p ⊕ [ ix (3 + N) ])
         before (_ , x , _) with sp→ x

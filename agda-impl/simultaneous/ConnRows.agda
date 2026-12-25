@@ -304,8 +304,8 @@ module ConnRow {Γ A B} (cx : ConnCx Γ A B) where
   echo-good N {j} x un nl ls ls* = good (row₁ N (from-body N) x un nl tt ls ls*) (up N sib back) seen
     where
       seen : Watches (Ψ′ Rs) ρ′ N (j ⊕ˡ (ix 0 ∷ ls)) (φσ N j ⊕ˡ (ix 0 ∷ ls*))
-      seen (here refl) {z} {z*} H = bd-up N (SrcHang.fair H) (subst (λ w* → Fair₀ N (j ⊕ˡ (ix 0 ∷ ls)) w* asRoot z z*) (img-walk N j (ix 0 ∷ ls*))
-        (BdFair.below (SrcHang.fair H) (_ , x , un , nl) (ix 0) ls (sub (reader* p*)) (ez N j ++ ix 0 ∷ ls*)))
+      seen (here refl) {z} {z*} H = bd-up N (SrcHang.below H) (subst (λ w* → Fair₀ N (j ⊕ˡ (ix 0 ∷ ls)) w* asRoot z z*) (img-walk N j (ix 0 ∷ ls*))
+        (SrcHang.below H (_ , x , un , nl) (ix 0) ls (sub (reader* p*)) (ez N j ++ ix 0 ∷ ls*)))
       seen (there i) {z} {z*} h = up N (watch (src-seat N) i h) (subst (λ w* → Fair₀ N (j ⊕ˡ (ix 0 ∷ ls)) w* asRoot z z*) (img-walk N j (ix 0 ∷ ls*))
         (watch (RestAt.own-seat RR N x un nl (ix 0) ls (sub (reader* p*)) (ez N j ++ ix 0 ∷ ls*)) i h))
       sib : Fair₀ N A1 A1* asRow A0 A0*

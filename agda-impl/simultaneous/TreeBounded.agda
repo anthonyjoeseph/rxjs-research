@@ -79,7 +79,8 @@ open import simultaneous.Placed using (module Placing)
 open import simultaneous.ListTR using (tr-at; at-tr; via; ent)
 open import simultaneous.HorizonCc using (module CcB)
 open import simultaneous.ColdBounded using (cold-bounded; cold-placed; cold-ends)
-open import simultaneous.HotRows using (hot-rows-settle; hot-rows-ends)
+open import simultaneous.HotRows using (hot-after; hot-rows-settle; hot-rows-ends)
+open import simultaneous.HotTag using (hot-bd; hot-src; hot-settles; hot-ends; hot-placed)
 open import simultaneous.TreeEnds using (val-end; spin-ends; mark-ends; map-end; scan-end; rejoin-ends; joinj-ends; sw-sep; module TakeE; module ConnE)
 open import simultaneous.HorizonJoin using (module JoinB; module JoinP)
 open import simultaneous.CutParts using (merge-tr→; merge-tr←; cc-tr→; cc-tr←; sw-tr→; sw-tr←; ex-tr→; ex-tr←; conn-tr→; conn-tr←; defer-tr→; defer-tr←; module MarkB)
@@ -421,14 +422,16 @@ conn-apart ρ uρ D n s b p a {t} hD u′ a′ σrow {N} {y} {e} {k} {e₀} x z 
 conn-placed : (m : Bool) → ∀ {Γ A B} (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) p (a : Admits D p)
             {t : ℕ → Tb.Listed A} (hD : HotD D t) (u′ : ∀ N → UncutEnv (t N ∷ ρ N)) (a′ : Admits (den-cons hD) (p ⊕ [ ix 0 ]))
             (σrow : ∀ N {h e} → hev hD N h e → enter (capprox (3 + N) n s (den D N)) (p ⊕ [ ix 1 ]) h e)
+            → {Bdσ : ℕ → Pos → Tag → Set}
+            → Placing.Placed (λ N → Hots (den D N)) (EnvB (dbd D)) (p ⊕ [ ix 1 ]) (Cut n s ρ (p ⊕ [ ix 1 ])) Bdσ
             → Placing.Placed (λ N → Hots (den D N)) (EnvB (dbd D)) (p ⊕ [ ix 1 ]) (Cut n s ρ (p ⊕ [ ix 1 ])) (hbd hD)
             → Placing.Placed (λ N → Hots (den (den-cons hD) N)) (EnvB (dbd (den-cons hD))) (p ⊕ [ ix 0 ])
                 (Cut n b (λ M → t M ∷ ρ M) (p ⊕ [ ix 0 ])) (bdM m n b (λ M → t M ∷ ρ M) u′ (dbd (den-cons hD)) (p ⊕ [ ix 0 ]))
             → Placing.Placed (λ N → Hots (den D N)) (EnvB (dbd D)) p
                 (λ N → Connecting.ConnT p (Cut n s ρ (p ⊕ [ ix 1 ]) N) (Cut n b (λ M → t M ∷ ρ M) (p ⊕ [ ix 0 ]) N))
-                (ConnBd.CBd p (Cut n s ρ (p ⊕ [ ix 1 ])) (Cut n b (λ M → t M ∷ ρ M) (p ⊕ [ ix 0 ])) (hbd hD)
+                (ConnBd.CBd p (Cut n s ρ (p ⊕ [ ix 1 ])) (Cut n b (λ M → t M ∷ ρ M) (p ⊕ [ ix 0 ])) Bdσ
                   (bdM m n b (λ M → t M ∷ ρ M) u′ (dbd (den-cons hD)) (p ⊕ [ ix 0 ])))
-conn-placed m ρ uρ D n s b p a {t} hD u′ a′ σrow Ps Pb {N} bi = placed bi
+conn-placed m ρ uρ D n s b p a {t} hD u′ a′ σrow {Bdσ} Ps Ph Pb {N} bi = placed bi
   where
     H : Pos → Set
     H = Hots (den D N)
@@ -492,12 +495,12 @@ conn-placed m ρ uρ D n s b p a {t} hD u′ a′ σrow Ps Pb {N} bi = placed bi
         under (Connecting.echo x _ _ _)  pl v le = through x pl v (Ap.source-leads (src-child x pl v) (inW (Bo.Own.world own)) le)
         under (Connecting.kept x _ _ _)  pl v le = through x pl v (Ap.source-leads (src-child x pl v) (inW (Bo.Own.world own)) le)
 
-    placed : ∀ {c g} → ConnBd.CBd p (Cut n s ρ (p ⊕ [ ix 1 ])) (Cut n b (λ M → t M ∷ ρ M) (p ⊕ [ ix 0 ])) (hbd hD)
+    placed : ∀ {c g} → ConnBd.CBd p (Cut n s ρ (p ⊕ [ ix 1 ])) (Cut n b (λ M → t M ∷ ρ M) (p ⊕ [ ix 0 ])) Bdσ
                          (bdM m n b (λ M → t M ∷ ρ M) u′ (dbd (den-cons hD)) (p ⊕ [ ix 0 ])) N c g → C.Own N c g ⊎ EnvB (dbd D) N c g
     placed (ConnBd.bodyB x) with Pb x
     ... | inj₁ own         = inj₁ (body-own own)
     ... | inj₂ (inj₂ env)  = inj₂ env
-    ... | inj₂ (inj₁ sb) with Ps sb
+    ... | inj₂ (inj₁ sb) with Ph sb
     ...   | inj₁ own = inj₁ (src-own own (src-hold own))
     ...   | inj₂ env = inj₂ env
     placed (ConnBd.burstB x ins) with Ps x
@@ -542,9 +545,12 @@ mutual
             → ∀ p → Admits D p → Cuts.Ends (Cut n o ρ p) (bdM m n o ρ uρ (dbd D) p)
 
   listHot m {X = X} n o {ρ} u D c a =
-    hotD hv hx hl c a src-in (bdM m n o ρ u (dbd D) (c ⊕ [ ix 1 ]))
-      (hot-rows-settle n o u c (tree-bounded m n o ρ u D (c ⊕ [ ix 1 ]) (admits-step D a)))
-      src-lead (hot-rows-ends n o u c (λ {M′} {b′} {g′} {e′} → tree-ends m n o ρ u D (c ⊕ [ ix 1 ]) (admits-step D a) {M′} {b′} {g′} {e′}))
+    hotD hv hx hl c a src-in (hot-bd m (c ⊕ [ ix 1 ]) (bdM m n o ρ u (dbd D) (c ⊕ [ ix 1 ])))
+      (hot-settles m (λ {N} {b′} {g} → src-out m ρ u D n o c a (tree-placed m n o ρ u D (c ⊕ [ ix 1 ]) (admits-step D a)) {N} {b′} {g})
+        (hot-rows-settle n o u c (tree-bounded m n o ρ u D (c ⊕ [ ix 1 ]) (admits-step D a))))
+      (λ bi v → src-lead (proj₂ (hot-src m bi)) v)
+      (λ {N} {b} {g} {e} → hot-ends m (λ {N} {y} {e} x → hot-after n o u c {N} {y} {e} x)
+        (hot-rows-ends n o u c (λ {M′} {b′} {g′} {e′} → tree-ends m n o ρ u D (c ⊕ [ ix 1 ]) (admits-step D a) {M′} {b′} {g′} {e′})) {N} {b} {g} {e})
       (λ N x → let ok = listC-ok (3 + N) n o (u N) (c ⊕ [ ix 1 ]) in
                sound (proper-exact (listC-exact (3 + N) n o (den-ex D N) (c ⊕ [ ix 1 ]) (proj₁ (proj₂ ok))) (proj₂ (proj₂ ok))) x)
       (λ N x → let ok = listC-ok (3 + N) n o (u N) (c ⊕ [ ix 1 ]) in
@@ -652,6 +658,8 @@ mutual
     placed-sub (λ {N} x → _ , (_ , conn-tr→ n s b uρ p x) , inj₁ refl) (λ b → b)
       (conn-placed m ρ uρ D n s b p a (listHot m n s uρ D p a) (bodyU n s uρ p) (admits-body m n s uρ D p a) (λ N → proj₁)
         (tree-placed m n s ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a))
+        (hot-placed m (real-snoc p plain-ix (proj₁ (proj₁ a))) (λ env ins → env-lead D a env (inW (step here plain-ix)) (inside-⊑ (p ⊕ [ ix 1 ]) _ ins))
+          (tree-placed m n s ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a)))
         (tree-placed m n b (bodyρ n s uρ p) (bodyU n s uρ p) (den-cons (listHot m n s uρ D p a)) (p ⊕ [ ix 0 ]) (admits-body m n s uρ D p a)))
   tree-placed m n       (connected i)     ρ uρ D p a = λ bi → inj₂ (env-in (dbd D) i bi)
   tree-placed m zero    (defer l)         ρ uρ D p a = placed-spin m ρ uρ D l p a
@@ -686,7 +694,7 @@ mutual
         (λ {N} {b′} {g} {y} {e} → conn-gap-sb m ρ uρ D n s b p a (listHot m n s uρ D p a) (bodyU n s uρ p) (admits-body m n s uρ D p a) (λ N → proj₁)
            (tree-placed m n s ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a)) {N} {b′} {g} {y} {e})
         (λ {N} {b′} {g} {k} {e} → conn-gap-bs m ρ uρ D n s b p a (listHot m n s uρ D p a) (bodyU n s uρ p) (admits-body m n s uρ D p a) (λ N → proj₁)
-           (λ {M} {b″} {g′} {k′} {e′} → Cuts.Bounded.gap (tree-bounded m n s ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a)) {M} {b″} {g′} {k′} {e′})
+           (λ {M} {b″} {g′} {k′} {e′} bi → Cuts.Bounded.gap (tree-bounded m n s ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a)) {M} {b″} {_} {k′} {e′} (proj₂ (hot-src m bi)))
            (tree-placed m n b (bodyρ n s uρ p) (bodyU n s uρ p) (den-cons (listHot m n s uρ D p a)) (p ⊕ [ ix 0 ]) (admits-body m n s uρ D p a)) {N} {b′} {g} {k} {e}))
   tree-bounded m n       (connected i)     ρ uρ D p a =
     bounded-≃ (λ {N} {y} {e} x → at-tr (connected-is (3 + N) n i p) (complete (ex N) x))
