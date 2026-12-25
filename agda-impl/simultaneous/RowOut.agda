@@ -21,7 +21,7 @@ open import denotation.Position using (ix; inside; _⊕_)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (out; pin; _≺_)
 open import denotation.Laws.Modulus using (≺-absurd)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-≼; ⊑-snoc; inside-⊑; plain-ix; Hots; W⁼; here; inW; leads; world-after; module InvAt)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-≼; ⊑-snoc; inside-⊑; plain-ix; Hots; W⁼; here; inW; leads; world-after; module InvAt)
 import quickcheck.Tabled as Tb
 open import simultaneous.Horizon using (module Cuts)
 open import simultaneous.HorizonConn using (Mark)
@@ -42,6 +42,13 @@ row-out n o {ρ} uρ D {p} ad {N} {z} (b , g , bd , at) x w₀ =
     w = w-mono⁼ (hot-at ρ (λ i r → drow D i r)) w₀
     zb : z ⊑ b
     zb = [ (λ eq → subst (z ⊑_) eq (⊑-refl z)) , (λ { refl → Cuts.Bounded.held-under (tree-bounded true n o ρ uρ D p ad) bd }) ]′ at
+
+-- No row lies over a mark.
+row-gap : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Tb.Listed Γ} (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) {p} → Admits D p
+        → ∀ {N z y e} → Mark (bdP n o ρ uρ (dbd D) p N) z → TR (Tab n o ρ p N) y e → ¬ y ⊑ z
+row-gap n o {ρ} uρ D {p} ad (_ , _ , bd , inj₁ refl) x    = Cuts.Bounded.gap (tree-bounded true n o ρ uρ D p ad) bd x
+row-gap n o {ρ} uρ D {p} ad (_ , _ , bd , inj₂ refl) x le = Cuts.Bounded.gap T₀ bd x (⊑-trans le (Cuts.Bounded.held-under T₀ bd))
+  where T₀ = tree-bounded true n o ρ uρ D p ad
 
 pin-out : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Tb.Listed Γ} (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) {p} → Admits D p
         → ∀ {N q a k r} → TR (Tab n o ρ p N) q (out a) → TR (Tab n o ρ p N) k (pin r) → q ≺ r → ∀ {y} → World ρ N (q ⊕ [ ix 1 ]) y → ¬ r ⊑ y

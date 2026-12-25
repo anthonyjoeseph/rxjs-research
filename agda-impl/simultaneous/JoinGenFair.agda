@@ -42,8 +42,8 @@ open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import simultaneous.TablePos using (asRow; asPut; asRoot; Ren; _⊕ˡ_; ⊑-⊕ˡ; ⊕ˡ-++; inst-ˡ)
 open import simultaneous.PosDown using (walk-r; walk₂; past-dn; bh-btw)
 open import simultaneous.TableDen using (Admits; Aligned)
-open import simultaneous.TableFair using (LinkedOn; Fair; Good; good; there′; back; Seated; roots; BdFair; bdFair; fair-ext)
-open import simultaneous.TableEnv using (RestAt; EnvR; EnvTo; EnvFrom; maps; lw; lw*; EnvCut; Out; World)
+open import simultaneous.TableFair using (EnvCut; LinkedOn; Fair; Good; good; there′; back; Seated; roots; BdFair; bdFair; fair-ext; watch; beyond)
+open import simultaneous.TableEnv using (RestAt; EnvR; EnvTo; EnvFrom; maps; lw; lw*; Out; World)
 open import simultaneous.LaneEndSched using (laneX; readerR)
 open import simultaneous.MergeCorr using (dec; skip-out; module MergeCorr)
 open import simultaneous.MergeParts using (module MergeParts)
@@ -136,6 +136,20 @@ module JoinGenFair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
           (RL′.fair-below (RC N xo) N ⦃ rc-ok N xo ⦄ (rt-tab N xo z) tt (end-nl N xo z lz) (ix 0) (l ∷ ls))
 
       ----------------------------------------------------------------------
+      -- And seated there.
+      row-seat : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a y e} (xo : oM N q (out a)) → RT N xo y e → RS N xo ≺ y → Unpinned e → ¬ Late′ N y
+               → ∀ l ls l* ls* → Seated Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*))
+      row-seat N {y = y} xo z lz un nl l ls =
+        walk-r (Seated Ψ ρ N (y ⊕ˡ (l ∷ ls))) (lZs (RC N xo) y) (lane-img N xo z lz)
+          (RL′.own-seat (RC N xo) N ⦃ rc-ok N xo ⦄ (rt-tab N xo z) un (lane-nl xo z lz nl) l ls)
+
+      hand-seat : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c} (xo : oM N q (out a)) → RT N xo c end → RS N xo ≺ c → Hand N c
+                → ∀ l ls l* ls* → Seated Ψ ρ N ((c ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls)) (φ′ N (c ⊕ [ ix 0 ]) ⊕ˡ (l* ∷ ls*))
+      hand-seat N {c = c} xo z lz h l ls =
+        walk-r (Seated Ψ ρ N ((c ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls))) (lZs (RC N xo) c ++ ix 0 ∷ []) (hand-img N xo z h)
+          (RL′.own-seat (RC N xo) N ⦃ rc-ok N xo ⦄ (rt-tab N xo z) tt (end-nl N xo z lz) (ix 0) (l ∷ ls))
+
+      ----------------------------------------------------------------------
       -- A LANE SEEN FROM UNDER A ROW OF ANOTHER PART: each another part's
       -- from the other.
 
@@ -146,6 +160,7 @@ module JoinGenFair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
                → ∀ l ls l* ls* → LGood N xo (b ⊕ˡ (l ∷ ls)) (RO.φ N b ⊕ˡ (l* ∷ ls*))
       src-good N xo x nv un nl l ls l* ls* =
         good (SrcClear.rows (SO.src-clear N xo) (l ∷ ls) (l* ∷ ls*) x un nv nl) (src-back N xo x nv un nl l ls l* ls*)
+          (watch (SR.own-seat N x un nl l ls l* ls*))
 
       mark-good : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b a′} (xo : oM N q (out a)) → oM N b (out a′)
                 → ∀ l ls l* ls* → LGood N xo ((b ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls)) (φ′ N (b ⊕ [ ix 0 ]) ⊕ˡ (l* ∷ ls*))
@@ -153,6 +168,8 @@ module JoinGenFair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
         good (subst (λ z → SFair N xo asRow ((b ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls)) (z ⊕ˡ (l* ∷ ls*))) (sym (mg-φ-mark N xb))
                (SrcClear.marks (SO.src-clear N xo) (l ∷ ls) (l* ∷ ls*) xb))
           (mark-back N xo xb l ls l* ls*)
+          (watch (subst (λ z → Seated Ψ ρ N ((b ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls)) (z ⊕ˡ (l* ∷ ls*))) (sym (mark-img N xb))
+            (SR.own-seat N xb tt (nlv N xb) (ix 0) (l ∷ ls) (sub c₁) (ix 1 ∷ ix 0 ∷ ix 0 ∷ l* ∷ ls*))))
 
       -- A lane queued under another's end, from under any row of that
       -- lane's and from under a hand-off of its.
@@ -165,6 +182,7 @@ module JoinGenFair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
           (subst₂ (Fair Ψ ρ N _ _ asRow) (sym e) (sym (trans e* (lφ-ext (RC N xo′) c (ix 1 ∷ ls₀*))))
             (proj₁ (row-own N xo′ y ly un nl l ls l* ls*) (ix 1 ∷ []) (sub (readerR (RS* N xo′)) ∷ (proj₁ (lzs-sub (RC N xo′) c) ++ (ix 1 ∷ ls₀*)))
               (rt-tab N xo′ yc) tt (end-nl N xo′ yc lc) (not-hand N xo′ y nh yc hc)))
+          (watch (row-seat N xo′ y ly un nl l ls l* ls*))
 
       under-good-hand : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ c} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → Under N xo xo′
                       → RT N xo′ c end → RS N xo′ ≺ c → Hand N c
@@ -172,6 +190,7 @@ module JoinGenFair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       under-good-hand N xo xo′ (under⁺ {xo₁ = xo₁} B U) y ly h l ls l* ls* = step-good N B (under-good-hand N xo₁ xo′ U y ly h l ls l* ls*)
       under-good-hand N {c = c} xo xo′ (under₁ B@(mkBehind c₀ yc lc _ e ls₀* e*)) y ly h l ls l* ls* =
         good (fair-ext {u = c ⊕ [ ix 0 ]} (l ∷ ls) (l* ∷ ls*) (clear-hand N xo′ (behind-fair N B) y ly h)) (dec (c₀ ≟ᵖ c) at-c off-c)
+          (watch (hand-seat N xo′ y ly h l ls l* ls*))
         where
           FW : Pos → Pos → Set₁
           FW = Fair Ψ ρ N ((c ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls)) (φ′ N (c ⊕ [ ix 0 ]) ⊕ˡ (l* ∷ ls*)) asRow
@@ -199,6 +218,7 @@ module JoinGenFair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
           by (inj₂ (inj₁ U)) _        = inj₂ (under-good-row N xo xo′ U z lz nh un nl)
           by (inj₁ F) (inj₁ C)        = inj₂ λ l ls l* ls* →
             good (lr-of N xo′ (Clear.lane C) z lz un nl (kept-row N xo′ z nh) (l ∷ ls) (l* ∷ ls*)) (row-see N xo′ z lz un nl F l ls l* ls*)
+                 (watch (row-seat N xo′ z lz un nl l ls l* ls*))
 
       hand-good : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ c} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → ¬ q′ ≡ q
                 → RT N xo′ c end → RS N xo′ ≺ c → Hand N c
@@ -214,14 +234,15 @@ module JoinGenFair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
           by (inj₁ F) (inj₁ C)        = inj₂ λ l ls l* ls* →
             good (fair-ext {u = c ⊕ [ ix 0 ]} (l ∷ ls) (l* ∷ ls*) (clear-hand N xo′ C z lz h))
                  (hand-see N xo′ z lz h F l ls l* ls*)
+                 (watch (hand-seat N xo′ z lz h l ls l* ls*))
 
       ----------------------------------------------------------------------
       -- ANOTHER PART'S (`fair-apart`).
       j-fair-apart : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → Good Ψ ρ N p p* w w* → JParts N w w* (λ _ → ⊤)
       j-fair-apart N G =
         lanes-asm N (proj₁ SP , (λ zs zs* x pu kk → proj₂ SP zs zs* x pu kk)) (λ _ _ → tt) (λ _ _ → tt)
-          (λ xo → RL′.fair-apart (RC N xo) N ⦃ rc-ok N xo ⦄ (good (seat-fair N xo (there′ G)) (seat-back N xo G)))
-        where SP = SR.fair-apart N (good (fair-src N (there′ G)) (fair-ext {u = p} [] (ix 1 ∷ _ ∷ _ ∷ ix 1 ∷ []) (back G)))
+          (λ xo → RL′.fair-apart (RC N xo) N ⦃ rc-ok N xo ⦄ (good (seat-fair N xo (there′ G)) (seat-back N xo G) (beyond G)))
+        where SP = SR.fair-apart N (good (fair-src N (there′ G)) (fair-ext {u = p} [] (ix 1 ∷ _ ∷ _ ∷ ix 1 ∷ []) (back G)) (beyond G))
 
       ----------------------------------------------------------------------
       -- UNDER A ROW (`fair-below`).
@@ -484,12 +505,12 @@ module JoinGenFair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       jx-outer N {z} {z*} (mkOX ec bf) = ec , bdFair
         (λ (_ , x , un , nl) → under-row N (λ w w* → Fair Ψ ρ N w w* asRoot z z*) (λ x₀ u₀ nl₀ → BdFair.below bf (_ , x₀ , u₀ , nl₀))
           (λ xo y u₀ nl₀ → lane-see N xo y u₀ nl₀ (Hd.o-fair N bf xo)) x un nl)
-        (λ F → BdFair.ords bf (fair-src N F))
-        (λ G → BdFair.apart bf (good (fair-src N (there′ G)) (fair-ext {u = p} [] (ix 1 ∷ _ ∷ _ ∷ ix 1 ∷ []) (back G))))
+        (λ F H → BdFair.ords bf (fair-src N F) H)
+        (λ G → BdFair.apart bf (good (fair-src N (there′ G)) (fair-ext {u = p} [] (ix 1 ∷ _ ∷ _ ∷ ix 1 ∷ []) (back G)) (beyond G)))
 
       jx-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a z z*} (xo : oM N q (out a)) → LX N xo z z* → JXj N z z*
       jx-lane N {q} {a} {z} {z*} xo (mkLX ec bf) = ec , bdFair (λ (_ , x , un , nl) → at x un nl (part (j→ x)))
-        (λ F → BdFair.ords bf (seat-fair N xo F)) (λ G → BdFair.apart bf (good (seat-fair N xo (there′ G)) (seat-back N xo G)))
+        (λ F H → BdFair.ords bf (seat-fair N xo F) H) (λ G → BdFair.apart bf (good (seat-fair N xo (there′ G)) (seat-back N xo G) (beyond G)))
         where
           At : Pos → Set₁
           At y = ∀ l ls l* ls* → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) asRoot z z*

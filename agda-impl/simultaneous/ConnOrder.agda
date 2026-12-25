@@ -33,9 +33,9 @@ open import simultaneous.HorizonCorr using (module Inter; module SubX; Own; OwnP
 open import simultaneous.HorizonConn using (Mark)
 open import simultaneous.TablePos using (asRoot; Order; Lvl; Placed; shownᵇ; Alike; alike; cut; cut-put; _⊕ˡ_; ⊕ˡ-++; ⊑-⊕ˡ; ord-down)
 open import simultaneous.TableDen using (AlignedAt)
-open import simultaneous.TableFair using (BdFair; bdFair; back; Parts; fair-rt; fair-wk; fair-ord; ord-meet; seat-of; seat-root)
-open import simultaneous.TableEnv using (Rest; RestAt; maps; EnvCut; PutPast; relMap; shown-un)
-open import simultaneous.TableHot using (reader*; module ConnEnv)
+open import simultaneous.TableFair using (EnvCut; BdFair; bdFair; back; Parts; fair-rt; fair-wk; fair-ord; ord-meet; seat-of; seat-root)
+open import simultaneous.TableEnv using (Rest; RestAt; maps; PutPast; relMap; shown-un)
+open import simultaneous.TableHot using (reader*; SrcHang; module ConnEnv)
 open import simultaneous.PosDown using (before-lane; lvl-sub*; lvl-dn*; pl-sub*; down)
 open import simultaneous.CutAlike using (pl-dn; lvl-placed; env-cut)
 open import simultaneous.SibFair using (sib-fair)
@@ -184,7 +184,7 @@ module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
   src-bd : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → SrcX N z z* → Bd₀ N z z*
   src-bd N sX@(mkSrcX _ bf) = bdFair
     (λ (_ , x , un , nl) → src-below N sX (own-c x un nl))
-    (λ F → BdFair.ords bf (to-src F))
+    (λ F H → BdFair.ords bf (to-src F) H)
     (λ G → BdFair.apart bf (src-good N G))
 
   σZ : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → Mark (Rel.Bd RS N) z → Mark (ct-ann-bd* N) z* → CP.IS.Between N z z* → SrcX N z z* → ZC N z z*
@@ -198,7 +198,7 @@ module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
   body-bd : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → BodyX N z z* → Bd₀ N z z*
   body-bd N bX@(mkBodyX _ bf _ _) = bdFair
     (λ (_ , x , un , nl) → body-bd-below N bX (own-c x un nl))
-    (λ F → BdFair.ords bf (fair-up N F))
+    (λ F H → BdFair.ords bf (fair-up N F) λ { (here refl) S → BdFair.ords (SrcHang.fair S) (to-src F) H ; (there i) → H i })
     (λ G → fair-wk (BdFair.apart bf (body-good N G)))
 
   βZ : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → BodyX N z z* → ZC N z z*
@@ -229,7 +229,7 @@ module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
   pZ : ∀ N ⦃ _ : OkAt Sp N ⦄ → ZC N p p*
   pZ N = env-cut (maps env) ρ N (λ i → al i N) , bdFair
     (λ (_ , x , un , nl) → p-below N (own-c x un nl))
-    (λ {b} F → ord-meet {b} (fair-ord F)) (λ G → fair-rt (back G))
+    (λ {b} F _ → ord-meet {b} (fair-ord F)) (λ G → fair-rt (back G))
 
   ----------------------------------------------------------------------
   -- The record

@@ -17,6 +17,7 @@
 module simultaneous.JoinGenRest where
 
 open import Data.Bool using (T; true; false)
+open import Level using (Lift)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ)
@@ -415,7 +416,7 @@ module JoinGenRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
             fr = proj₁ (proj₂ L)
 
       j-seen : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt Ψ ρ N q q* → Lvl q q* p p* → q ≺ p
-             → Alike (hotMap (φ′ N) (λ k l → Put′ N k l × Σ _ λ e′ → TR (Q′ N) l e′) (Late′ N) ⊤) (TR (Pd op N)) q q*
+             → Alike (hotMap (φ′ N) (λ k l → Put′ N k l × Σ _ λ e′ → TR (Q′ N) l e′) (Late′ N) ⊤ (λ _ _ → Lift _ ⊥)) (TR (Pd op N)) q q*
       j-seen N al′ ct qp = alike (λ x un nl → Seen.row N al′ ct qp (j→ x) un nl) (λ x pl → Seen.put N al′ ct qp (part (j→ x)) (proj₁ pl))
         (λ {k} {_} {v} {ys} x eq → ⊥-elim (before-lane {p = p} {k = k} {v = v} {ys = ys} qp (pd-after {op} {N} x) eq))
 

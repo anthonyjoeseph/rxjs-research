@@ -29,7 +29,7 @@ open import Relation.Nullary using (¬_; Dec; yes; no)
 open import Relation.Nullary.Decidable.Core using (T?)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; inside; _⊕_; _<ᵖ_)
+open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; inside; _⊕_; _<ᵖ_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (pin; skip; Unpinned; _≼_; _≺_; Ev; out; end; Superseded; EmissionSet)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-snoc⁺; ⊑-trans; ⊑-≼; module InvAt; world-after⁼; inside-⊑; Real; real-init)
@@ -48,8 +48,9 @@ open import simultaneous.TableCorr using (OkAt; Rel; nl-ev; rel-pull; rel-put-pu
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (asRow; Ren; _⊕ˡ_; ⊑-⊕ˡ; Ahead)
 open import simultaneous.TableDen using (Aligned; Admits; admits-row; tab-at; dbd)
-open import simultaneous.TableFair using (LinkedOn; lv-of; Fair; module BdFair)
+open import simultaneous.TableFair using (LinkedOn; lv-of; Fair; module BdFair; Hung; seat-dn; seat-of)
 open import simultaneous.TableEnv using (EnvR; maps; lw; lw*; SameBd; Out; RestAt)
+open import simultaneous.Hung using (hung-row)
 open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.MergeCorr using (module MergeCorr)
 open import simultaneous.MergeSeats using (module MergeSeats)
@@ -415,10 +416,14 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
                 fl : Fair (maps env) ρ N (LaneRec.st R′) (laneX (LaneRec.stE R′)) asRow q₁ V
                 fl = subst (λ w → Fair (maps env) ρ N (q ⊕ [ ix 1 ]) (laneX w) asRow q₁ V) S₂.st≡ (val-fair N xo x₁ ne₁)
 
+                hg : Hung (maps env) N asRow q₁ V
+                hg = hung-row env N (seat-dn [] (ix 1 ∷ last ∷ sub (p* ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ []) (seat-of lk N)) (Out.rest Os)
+                  x₁ tt (nl-ev (RO.corr N) x₁ (λ ())) [] (sub c₁ ∷ ix 1 ∷ ix 0 ∷ [])
+
                 lc₀ : LClear₀ N R′ r
                 lc₀ {b} y =
                   let (b* , g* , y* , _ , _ , (_ , bf) , _) = Inter.BCorrX.to (RestAt.bcorr-env (Out.rest (LaneRec.lane R′)) N ⦃ S₂.ok ⦄) y
-                  in ≼-≺-≺ {r} {q₁} {b} rq₁ (Equivalence.from (proj₁ (BdFair.ords bf fl)) (lcV y*))
+                  in ≼-≺-≺ {r} {q₁} {b} rq₁ (Equivalence.from (proj₁ (BdFair.ords bf fl hg)) (lcV y*))
 
                 V≡ : val* N q₁ ≡ val* N′ q₁
                 V≡ = val-same (proj₁ (proj₂ (proj₂ (src-pull {z = l} le x₁′ (≼-trans {RO.φ N′ q₁} {val* N′ q₁} {l} (φv q₁) V′l) cl))))

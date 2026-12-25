@@ -14,19 +14,19 @@ module simultaneous.ConnPast where
 
 open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Relation.Unary.Any using (here)
+open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Empty using (⊥-elim)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Unit using (⊤; tt)
-open import Function using (Equivalence)
+open import Function using (Equivalence; mk⇔; _⇔_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; subst; subst₂; sym)
 open import Relation.Nullary using (¬_; yes; no)
 
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; cascade; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Ev; Unpinned; pin; _≺_)
+open import denotation.EmissionSet using (Ev; Unpinned; skip; pin; _≺_)
 open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-trans; ≼-≺-≺; ≺-irrefl; ≺-absurd; ≼-or-≻; ≼-split; ≺→≼)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-≼; ⊑-trans; ⊑-snoc⁺; inside-⊑; InvAt)
 import quickcheck.Tabled as Tb
@@ -42,8 +42,8 @@ open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TablePos using (asRow; asPut; asRoot; inst-ˡ; ψ; Tab*; Order; Ahead; _⊕ˡ_; ⊕ˡ-++; ⊕-ˡ; ⊑-⊕ˡ; lane-inj; other)
 open import simultaneous.TableDen using (admits-step; row-free; tab-at)
-open import simultaneous.TableFair using (BdFair; Fair; Meet; Seated; Parts; Live; fair-ord; fair-read; fair-root; fair-tf; roots)
-open import simultaneous.TableEnv using (RestAt; Out; EnvCut; EnvTo; EnvFrom; World; cut-to; cut-from; maps; lw; lw*; own-lane)
+open import simultaneous.TableFair using (EnvCut; BdFair; Fair; Meet; Seated; Parts; Live; fair-ord; fair-read; fair-root; fair-tf; roots)
+open import simultaneous.TableEnv using (RestAt; Out; EnvTo; EnvFrom; World; cut-to; cut-from; maps; lw; lw*; own-lane)
 open import simultaneous.TableHot using (annZs; reader*; module ConnEnv)
 open import simultaneous.PosDown using (bh-btw; ext⇔; lane-dn; lane-or-over; ix-lane)
 open import simultaneous.ConnCx using (ConnCx; module ConnCx)
@@ -59,7 +59,7 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
   open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
   open Conn n s b ρ uρ ρι ρ* uρ* env p p* a a* using (module ConnTab)
   open ConnTab Rs Ob al lk
-  open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (A0; A0*; A1; A1*; LiveS; zs; ez; ψσ; Seen; mkSeen; Makers; extend; ct-body-src-good)
+  open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (A0; A0*; A1; A1*; LiveS; zs; ez; ψσ; Seen; mkSeen; Makers; extend; ct-body-src-good; bd-up; SrcCuts; src-cuts-old; src-cuts-own)
 
   -- The children's order facts.
   RB = Out.rest Ob
@@ -159,18 +159,6 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
     (λ i {h} {v} {ys} {v*} {ys*} l e e* → mkSeen λ lv y y* → fair-read (below-put N x pl lv (ne lv) y y* ws ws*) i {h} {v} {ys} {v*} {ys*} l e e*)
     (λ e e* → mkSeen λ lv y y* → fair-root (below-put N x pl lv (ne lv) y y* ws ws*) e e*)
 
-  -- A SOURCE BOUNDARY'S PAIR, seen as a creator from every live row's
-  -- lanes.
-  bd-up : ∀ N ⦃ _ : OkAt Sp N ⦄ {f f* z z*} → BdFair (maps env) ρ N A1 A1* (σc N) (Rel.φ RS N) (Rel.Late RS N) z z*
-        → Fair₀ N f f* asRoot z z* → Fair₁ N f f* asRoot z z*
-  bd-up N {z = z} {z*} bf F = extend N F (λ l y y* → fair-ord (bel l y y*))
-    (λ i {h} {v} {ys} {v*} {ys*} l e e* → mkSeen λ lj y y* → fair-read (bel lj y y*) i {h} {v} {ys} {v*} {ys*} l e e*)
-    (λ e e* → mkSeen λ lj y y* → fair-root (bel lj y y*) e e*)
-    where
-      bel : ∀ {j} → LiveS N j → ∀ y y* → Fair₀ N (j ⊕ [ sub y ]) (ψσ N j ⊕ [ sub y* ]) asRoot z z*
-      bel {j} l y y* = subst (λ f → Fair₀ N (j ⊕ [ sub y ]) f asRoot z z*) (⊕ˡ-++ (Rel.φ RS N j) (zs N j) [ sub y* ])
-        (BdFair.below bf (live-row l) (sub y) [] (sub (reader* p*)) (ez N j ++ [ sub y* ]))
-
   ----------------------------------------------------------------------
   -- The source's parts seen from a pair, down the annotation
 
@@ -254,18 +242,29 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
   ----------------------------------------------------------------------
   -- The body's partners cut the source's pins alike
 
-  pin-orders : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → (∀ {k e} → σc N k e → ¬ (k ⊕ [ ix 0 ]) ⊑ z)
+  -- A hang cutting the source's rows and puts cuts its pins' echoes.
+  hung-pin : ∀ N {k l z z*} → SrcCuts N z z* → PinPut N k l → (k ⊕ [ ix 0 ]) ≺ z ⇔ (l ⊕ [ ix 0 ]) ≺ z*
+  hung-pin N _ (r , x , inj₁ (_ , (_ , x′ , un , _))) = ⊥-elim (subst Unpinned (Rel.func RS x′ x) un)
+  hung-pin N _ (r , x , inj₂ (inj₁ (x′ , _))) = ⊥-elim (skip-pin (Rel.func RS x′ x))
+    where
+      skip-pin : ∀ {q} → ¬ skip ≡ pin q
+      skip-pin ()
+  hung-pin N {k} {z = z} {z*} (_ , g , gap) (r , x , inj₂ (inj₂ (_ , _ , l₀ , _ , pl , y , refl))) = mk⇔
+    (λ lt → let (a₁ , off) = proj₁ (g x pl y) (≺-trans {k} {k ⊕ [ ix 0 ]} {z} (≺-ext k []) lt) in proj₁ (ext⇔ {l₀} {z*} (ix 0 ∷ ix 0 ∷ []) off) a₁)
+    (λ lt → proj₁ (ext⇔ {k} {z} [ ix 0 ] (gap x)) (proj₂ (g x pl y) (≼-≺-≺ {l₀} {l₀ ⊕ˡ (ix 0 ∷ ix 0 ∷ [])} {z*} (⊑-≼ (⊑-⊕ˡ l₀ (ix 0 ∷ ix 0 ∷ []))) lt)))
+
+  pin-orders : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → (∀ {k e} → σc N k e → ¬ (k ⊕ [ ix 0 ]) ⊑ z) → (∀ {k l} → PinPut N k l → ¬ (l ⊕ [ ix 0 ]) ⊑ z*)
              → BdFair (Ψ′ Rs) ρ′ N A0 A0* (βc N) (Rel.φ Rb N) (Rel.Late Rb N) z z* → PB (PinPut N) z z* × PA (PinPut N) z z*
-  pin-orders N {z} {z*} gap bf = (λ {k} {l} pp lt → let (o , _) = ord pp in ≺-trans {l} {l ⊕ [ ix 0 ]} {z*} (≺-ext l []) (Equivalence.to o (ix0-first {k} {z} lt (gap (proj₁ (proj₂ pp))))))
-                               , (λ {k} {l} pp lt → let (o , nz) = ord pp in ≺-trans {k} {k ⊕ [ ix 0 ]} {z} (≺-ext k []) (Equivalence.from o (ix0-first {l} {z*} lt nz)))
+  pin-orders N {z} {z*} gap gap* bf = (λ {k} {l} pp lt → let o = ord pp in ≺-trans {l} {l ⊕ [ ix 0 ]} {z*} (≺-ext l []) (Equivalence.to o (ix0-first {k} {z} lt (gap (proj₁ (proj₂ pp))))))
+                               , (λ {k} {l} pp lt → let o = ord pp in ≺-trans {k} {k ⊕ [ ix 0 ]} {z} (≺-ext k []) (Equivalence.from o (ix0-first {l} {z*} lt (gap* pp))))
     where
       ord : ∀ {k l} → PinPut N k l → Meet asPut (k ⊕ [ ix 0 ]) (l ⊕ [ ix 0 ]) z z*
-      ord (r , x , pσ) = BdFair.ords bf (put₁ N (from-body N) pσ tt [] [])
+      ord pp@(r , x , pσ) = BdFair.ords bf (put₁ N (from-body N) pσ tt [] []) λ { (here refl) H → hung-pin N (src-cuts-own N H) pp ; (there i) h → hung-pin N (src-cuts-old N i h) pp }
 
   ct-body-pins : ∀ N ⦃ _ : OkAt Sp N ⦄ → CP.IB.BCorrX N (BodyX N)
   ct-body-pins N = record
-    { to   = λ bd → let (b* , g* , bd* , btw , pa , x , tg) = Inter.BCorrX.to C bd in b* , g* , bd* , btw , pa , bodyX (gap-b bd) x , tagTo bd tg
-    ; from = λ bd* → let (b₁ , g , bd , btw , pb , x , tg) = Inter.BCorrX.from C bd* in b₁ , g , bd , btw , pb , bodyX (gap-b bd) x , tagFrom bd tg }
+    { to   = λ bd → let (b* , g* , bd* , btw , pa , x , tg) = Inter.BCorrX.to C bd in b* , g* , bd* , btw , pa , bodyX (gap-b bd) (gap-b* bd*) x , tagTo bd bd* tg
+    ; from = λ bd* → let (b₁ , g , bd , btw , pb , x , tg) = Inter.BCorrX.from C bd* in b₁ , g , bd , btw , pb , bodyX (gap-b bd) (gap-b* bd*) x , tagFrom bd bd* tg }
     where
       C = RestAt.bcorr-env RB N
       module IB = CP.IB N
@@ -276,19 +275,25 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
       gap-b : ∀ {b₁ g} → Rel.Bd Rb N b₁ g → ∀ {k e} → σc N k e → ¬ (k ⊕ [ ix 0 ]) ⊑ b₁
       gap-b bd x = ct-gap-bs bd x
 
-      bodyX : ∀ {z z*} → (∀ {k e} → σc N k e → ¬ (k ⊕ [ ix 0 ]) ⊑ z) → X₀ z z* → BodyX N z z*
-      bodyX {z} {z*} gap (ec , bf) = mkBodyX ec bf (proj₁ (pin-orders N {z} {z*} gap bf)) (proj₂ (pin-orders N {z} {z*} gap bf))
+      gap-b* : ∀ {b* g} → Rel.Bd* Rb N b* g → ∀ {k l} → PinPut N k l → ¬ (l ⊕ [ ix 0 ]) ⊑ b*
+      gap-b* bd (_ , x , pσ) = ct-src-put-body x pσ bd
+
+      bodyX : ∀ {z z*} → (∀ {k e} → σc N k e → ¬ (k ⊕ [ ix 0 ]) ⊑ z) → (∀ {k l} → PinPut N k l → ¬ (l ⊕ [ ix 0 ]) ⊑ z*) → X₀ z z* → BodyX N z z*
+      bodyX {z} {z*} gap gap* (ec , bf) = let (pb , pa) = pin-orders N {z} {z*} gap gap* bf in mkBodyX ec bf pb pa
 
       gap-q : ∀ {b₁ q} → Rel.Bd Rb N b₁ (held q) → ∀ {k e} → σc N k e → ¬ (k ⊕ [ ix 0 ]) ⊑ q
       gap-q bd x le = ct-gap-bs bd x (⊑-trans le (Cuts.Bounded.held-under (Rel.bounded Rb) bd))
 
-      tagTo : ∀ {b₁ g g*} → Rel.Bd Rb N b₁ g → IB.TagToX X₀ g g* → IB.TagToX (BodyX N) g g*
-      tagTo _  IB.plain-free        = IB.plain-free
-      tagTo bd (IB.both-held btw x) = IB.both-held btw (bodyX (gap-q bd) x)
+      gap-q* : ∀ {b* q} → Rel.Bd* Rb N b* (held q) → ∀ {k l} → PinPut N k l → ¬ (l ⊕ [ ix 0 ]) ⊑ q
+      gap-q* bd pp le = gap-b* bd pp (⊑-trans le (Cuts.Bounded.held-under (Rel.bounded* Rb) bd))
 
-      tagFrom : ∀ {b₁ g g*} → Rel.Bd Rb N b₁ g → IB.TagFromX X₀ g g* → IB.TagFromX (BodyX N) g g*
-      tagFrom _  IB.elab-free         = IB.elab-free
-      tagFrom bd (IB.both-held btw x) = IB.both-held btw (bodyX (gap-q bd) x)
+      tagTo : ∀ {b₁ b* g g*} → Rel.Bd Rb N b₁ g → Rel.Bd* Rb N b* g* → IB.TagToX X₀ g g* → IB.TagToX (BodyX N) g g*
+      tagTo _  _   IB.plain-free        = IB.plain-free
+      tagTo bd bd* (IB.both-held btw x) = IB.both-held btw (bodyX (gap-q bd) (gap-q* bd*) x)
+
+      tagFrom : ∀ {b₁ b* g g*} → Rel.Bd Rb N b₁ g → Rel.Bd* Rb N b* g* → IB.TagFromX X₀ g g* → IB.TagFromX (BodyX N) g g*
+      tagFrom _  _   IB.elab-free         = IB.elab-free
+      tagFrom bd bd* (IB.both-held btw x) = IB.both-held btw (bodyX (gap-q bd) (gap-q* bd*) x)
 
   ----------------------------------------------------------------------
   -- The body's rows against the source's pins

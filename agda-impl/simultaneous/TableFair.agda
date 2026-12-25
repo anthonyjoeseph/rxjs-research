@@ -13,13 +13,15 @@ open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All; _∷_; lookup)
-open import Data.List.Relation.Unary.Any using (there)
+import Data.List.Relation.Unary.All as All
+open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Unit using (⊤)
 open import Function using (_⇔_)
-open import Relation.Binary.PropositionalEquality using (_≡_; sym; trans; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; sub; _⊕_; cascade)
@@ -35,8 +37,8 @@ open import simultaneous.TableDen using (HotsLive; Maps)
 open import simultaneous.TableKit using (Rows; TR)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TablePos using (Mode; asRow; asPut; asRoot; inst-ˡ; Linked; Order; _⊕ˡ_; lane-inj; late; linked-l*;
-  linked-r*; ord-down; twin-ext; ψ; π; ⊕ˡ-++; ≺-ˡ)
-open import simultaneous.HorizonCorr using (Own)
+  linked-r*; ord-down; twin-ext; ψ; π; hang; ⊕ˡ-++; ≺-ˡ)
+open import simultaneous.HorizonCorr using (Own; OwnPut; Btw; PB; PA)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 
@@ -85,6 +87,16 @@ data Fair {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (N : ℕ) (p p* : 
           → Fair Ψ ρ N p p* asRow x x*)
        → (∀ {t l r r*} → instantOf u ≡ cascade t r l → instantOf u* ≡ cascade t r* l → Fair Ψ ρ N p p* asRoot r r*)
        → Fair Ψ ρ N p p* b u u*
+
+-- Every hot in scope cut alike by a pair: its rows before the one exactly
+-- when their images are before the other, its placements before.
+EnvCut : ∀ {Γ} → Maps Γ → (ℕ → All Tb.Listed Γ) → ℕ → Pos → Pos → Set
+EnvCut {[]}    Ψ ρ N z z* = ⊤
+EnvCut {_ ∷ Γ} Ψ ρ N z z* =
+  (Btw (Own (Rows (All.head (ρ N))) (late (Ψ (here refl) N))) (ψ (Ψ (here refl) N)) z z*
+   × PB (OwnPut (Rows (All.head (ρ N))) (π (Ψ (here refl) N))) z z*
+   × PA (OwnPut (Rows (All.head (ρ N))) (π (Ψ (here refl) N))) z z*)
+  × EnvCut {Γ} (λ i → Ψ (there i)) (λ N′ → All.tail (ρ N′)) N z z*
 
 -- WHAT ONE SUBSCRIPTION SEES, ORDERED AGAINST ANOTHER.
 Sees : ∀ {Γ} → Maps Γ → (ℕ → All Tb.Listed Γ) → ℕ → Pos → Pos → Pos → Pos → Set₁
@@ -181,12 +193,17 @@ fair-wk (fair o td cl la rf ra) =
 Cue : ∀ {Γ X} → Maps Γ → (ℕ → All Tb.Listed Γ) → ℕ → X ∈ Γ → Pos → Pos → Set
 Cue Ψ ρ N i h m = (Live Ψ ρ N i h × m ≡ ψ (Ψ i N) h) ⊎ (Σ _ (Rows (lookup (ρ N) i) h) × π (Ψ i N) h m)
 
+-- EACH HOT'S HANGS, seen from a subscription as creators.
+Watches : ∀ {Γ} → Maps Γ → (ℕ → All Tb.Listed Γ) → ℕ → Pos → Pos → Set₁
+Watches {Γ} Ψ ρ N y y* = ∀ {X} (i : X ∈ Γ) {z z*} → hang (Ψ i N) z z* → Fair Ψ ρ N y y* asRoot z z*
+
 -- A SUBSCRIPTION SEES EACH READER WHOSE LANE IT LIES UNDER as another
 -- part's, is ordered against every other lane as its image is; and so
 -- sees whatever made its instant, and whatever made
 -- each hot row's: a timer created here is ordered against a hot row of
 -- one tick by what made each.  Every hot row is shown or put, and one
--- whose lane holds something under it is shown.
+-- whose lane holds something under it is shown.  And it sees each hot's
+-- hangs as creators, each cutting every hot in scope as its image does.
 record Seated {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (N : ℕ) (y y* : Pos) : Set₁ where
   constructor seated
   field
@@ -198,6 +215,8 @@ record Seated {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (N : ℕ) (y y
           → Linked h m × (∀ {t l r r*} → instantOf h ≡ cascade t r l → instantOf m ≡ cascade t r* l → Fair Ψ ρ N y y* asRoot r r*)
     cued  : ∀ {X} (i : X ∈ Γ) {h e} → Rows (lookup (ρ N) i) h e → Σ Pos (Cue Ψ ρ N i h)
     held  : ∀ {X} (i : X ∈ Γ) {h e v ys} zs → Rows (lookup (ρ N) i) h e → y ⊕ˡ zs ≡ h ⊕ˡ (sub v ∷ ys) → Live Ψ ρ N i h
+    watch : Watches Ψ ρ N y y*
+    wcut  : ∀ {X} (i : X ∈ Γ) {z z*} → hang (Ψ i N) z z* → EnvCut Ψ ρ N z z*
 open Seated public
 
 free : ∀ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N y y*} → Seated Ψ ρ N y y* → Fresh Ψ ρ N y
@@ -214,6 +233,7 @@ module _ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N : ℕ} where
     (λ e e* → fair-dn zs zs* (roots s (trans (sym (inst-ˡ y zs)) e) (trans (sym (inst-ˡ y* zs*)) e*)))
     (λ i c → proj₁ (hots s i c) , λ e e* → fair-dn zs zs* (proj₂ (hots s i c) e e*)) (cued s)
     (λ i {h} {_} {v} {ys} ws r e → held s i {h} {_} {v} {ys} (zs L.++ ws) r (trans (⊕ˡ-++ y zs ws) e))
+    (λ i h → fair-dn zs zs* (watch s i h)) (wcut s)
     where
       il : ∀ {X} (i : X ∈ Γ) {h v ys} → Live Ψ ρ N i h → y ⊕ˡ zs ≡ h ⊕ˡ (sub v ∷ ys)
          → Σ Pos λ v* → Σ (List Label) λ ys* → (y* ⊕ˡ zs* ≡ ψ (Ψ i N) h ⊕ˡ (sub v* ∷ ys*)) × Fair Ψ ρ N (y ⊕ˡ zs) (y* ⊕ˡ zs*) asRow v v*
@@ -249,6 +269,7 @@ seat-wk : ∀ {Γ X} {Ψ : Maps (X ∷ Γ)} {t : ℕ → Tb.Listed X} {ρ : ℕ 
 seat-wk {Γ} {Ψ = Ψ} {t} {ρ} {N} {y} {y*} s = seated (mkClears λ i {h} → clear (clears s) (there i) {h}) il (λ e e* → fair-wk (roots s e e*))
   (λ i c → proj₁ (hots s (there i) c) , λ e e* → fair-wk (proj₂ (hots s (there i) c) e e*)) (λ i → cued s (there i))
   (λ i {h} {_} {v} {ys} → held s (there i) {h} {_} {v} {ys})
+  (λ i h → fair-wk (watch s (there i) h)) (λ i h → proj₂ (wcut s (there i) h))
   where
     il : ∀ {X} (i : X ∈ Γ) {h v ys} → Live (λ i → Ψ (there i)) ρ N i h → y ≡ h ⊕ˡ (sub v ∷ ys)
        → Σ Pos λ v* → Σ (List Label) λ ys* → (y* ≡ ψ (Ψ (there i) N) h ⊕ˡ (sub v* ∷ ys*)) × Fair (λ i → Ψ (there i)) ρ N y y* asRow v v*
@@ -273,13 +294,15 @@ linked-on : ∀ {Γ} {Ψ : Maps Γ} {ρ Sp y y*} zs zs* → LinkedOn Ψ ρ Sp y 
 linked-on zs zs* lk N = linked-l* (linked-r* (proj₁ (lk N)) zs*) zs , proj₁ (proj₂ (lk N)) , seat-dn zs zs* (proj₂ (proj₂ (lk N)))
 
 ------------------------------------------------------------------------
--- Two subscriptions, each another part's from the other
+-- Two subscriptions, each another part's from the other, the second
+-- seeing each hot's hangs too
 
 record Good {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (N : ℕ) (f f* w w* : Pos) : Set₁ where
   constructor good
   field
     there′ : Fair Ψ ρ N f f* asRow w w*
     back   : Fair Ψ ρ N w w* asRow f f*
+    beyond : Watches Ψ ρ N w w*
 open Good public
 
 -- A stream's live rows and its puts, and their descendants, seen from a
@@ -290,25 +313,31 @@ Parts Ψ ρ {P = P} R N w w* Keep =
     (∀ {k e} zs zs* → TR (P N) k e → Unpinned e → ¬ Rel.Late R N k → Keep k → Fair Ψ ρ N w w* asRow (k ⊕ˡ zs) (Rel.φ R N k ⊕ˡ zs*))
   × (∀ {k e l} zs zs* → TR (P N) k e → Rel.Put R N k l → Keep k → Fair Ψ ρ N w w* asPut (k ⊕ˡ zs) (l ⊕ˡ zs*))
 
--- What a pair's order says of a boundary's, which may lie over it.
+-- What a pair's order says of a boundary's, which may lie over it; a
+-- put's only when.
 Meet : Mode → Pos → Pos → Pos → Pos → Set
 Meet asRow  u u* z z* = (u ≺ z ⇔ u* ≺ z*) × ¬ u ⊑ z × ¬ u* ⊑ z*
-Meet asPut  u u* z z* = (u ≺ z ⇔ u* ≺ z*) × ¬ u* ⊑ z*
+Meet asPut  u u* z z* = u ≺ z ⇔ u* ≺ z*
 Meet asRoot u u* z z* = u ≺ z ⇔ u* ≺ z*
 
 ord-meet : ∀ {m u u* z z*} → Order m u u* z z* → Meet m u u* z z*
 ord-meet {asRow}  (o , _ , a , _ , c , _) = o , a , c
-ord-meet {asPut}  (o , c , _)             = o , c
+ord-meet {asPut}  (o , _)                 = o
 ord-meet {asRoot} (o , _)                 = o
+
+-- Ordered so against each hot's hangs.
+Hung : ∀ {Γ} → Maps Γ → ℕ → Mode → Pos → Pos → Set₁
+Hung {Γ} Ψ N b u u* = ∀ {X} (i : X ∈ Γ) {z z*} → hang (Ψ i N) z z* → Meet b u u* z z*
 
 -- A BOUNDARY'S PAIR, SEEN AS A CREATOR, which alone may lie over a row: so
 -- it is seen from every subscription under a live row of the stream,
 -- over the row or not (a connect's burst holds over its own rows), and
 -- from every subscription the stream is another part of; and it is
--- ordered against every pair fair to the stream.
+-- ordered against every pair fair to the stream that each hot's hangs
+-- are ordered against, a stream watching its scope hanging as they do.
 record BdFair {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (N : ℕ) (p p* : Pos) (L : EmissionSet A) (φ : Pos → Pos) (Late : Pos → Set) (z z* : Pos) : Set₁ where
   constructor bdFair
   field
     below : ∀ {y} → Own L Late y → ∀ l ls l* ls* → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φ y ⊕ˡ (l* ∷ ls*)) asRoot z z*
-    ords  : ∀ {b u u*} → Fair Ψ ρ N p p* b u u* → Meet b u u* z z*
+    ords  : ∀ {b u u*} → Fair Ψ ρ N p p* b u u* → Hung Ψ N b u u* → Meet b u u* z z*
     apart : ∀ {w w*} → Good Ψ ρ N p p* w w* → Fair Ψ ρ N w w* asRoot z z*

@@ -298,7 +298,7 @@ admits-wk h (o , fp) = ok-mono (λ { (N , hh) → N , inj₂ hh }) o , proj₂ f
 -- The hots in scope
 
 -- Each hot's map onto its elaborated hot, one per cut.
-Maps : List Set → Set₁
+Maps : List Set → Set₂
 Maps Γ = ∀ {X} → X ∈ Γ → ℕ → HotMap
 
 -- Two subscriptions cutting every hot in scope alike at a cut.

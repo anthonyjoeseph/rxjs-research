@@ -10,7 +10,7 @@ module simultaneous.ConnRows where
 
 open import Data.List using ([]; _∷_; [_]; _++_)
 open import Data.List.Relation.Unary.All using (_∷_)
-open import Data.List.Relation.Unary.Any using (here)
+open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Bool using (T; not)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Nat using (ℕ)
@@ -37,9 +37,9 @@ open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TablePos using (asRow; asPut; asRoot; Linked; linked-l; linked-r; linked-r*; Order; Ahead; _⊕ˡ_; ⊕ˡ-++; ⊑-⊕ˡ;
   inst-ˡ; apart-ext; ord-down; ahead-up; twin-sym; other)
 open import simultaneous.TableDen using (admits-step; dlist; tab-at; transfer⁼; w-mono)
-open import simultaneous.TableFair using (Good; good; Parts; Seated; roots; fair-ord; fair-to; fair-dn; fair-wk; seat-wk)
+open import simultaneous.TableFair using (Good; good; Parts; Seated; roots; fair-ord; fair-to; fair-dn; fair-wk; seat-wk; BdFair; Watches; watch)
 open import simultaneous.TableEnv using (RestAt; EnvTo; EnvFrom; HotAt; World; at-hot; maps; lw; lw*)
-open import simultaneous.TableHot using (reader*; module ConnEnv)
+open import simultaneous.TableHot using (reader*; SrcHang; module ConnEnv)
 open import simultaneous.PosDown using (tw-ah; bh-btw; ext⇔; past-dn)
 open import simultaneous.ConnPos using (if-t→)
 open import simultaneous.ConnCx using (ConnCx; module ConnCx)
@@ -73,7 +73,7 @@ module ConnRow {Γ A B} (cx : ConnCx Γ A B) where
   open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
   open Conn n s b ρ uρ ρι ρ* uρ* env p p* a a* using (P; Q; module ConnTab)
   open ConnTab Rs Ob al lk
-  open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (A0; A0*; A1; A1*; zs; ez; up; to-src; fair-up; ct-sib-fair; src-good; body-good)
+  open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (A0; A0*; A1; A1*; zs; ez; up; to-src; fair-up; ct-sib-fair; src-good; body-good; bd-up; src-seat)
   open ConnPas cx
     using (RB; RR; zs*; Fair₀; Fair₁; live-row; SParts; row₀; row₁; put₀; put₁; from-body; hot-to; hot-from; ct-apart-bs*; pin-past)
   open ConnStab cx using (img-⊑; burst→; kept-row; echo-un; pσ-row; pin-inj)
@@ -301,8 +301,13 @@ module ConnRow {Γ A B} (cx : ConnCx Γ A B) where
   -- from it.
   echo-good : ∀ N ⦃ _ : OkAt Sp N ⦄ {j e} → σc N j e → Unpinned e → ¬ Rel.Late RS N j → ∀ ls ls*
             → Good (Ψ′ Rs) ρ′ N A0 A0* (j ⊕ˡ (ix 0 ∷ ls)) (φσ N j ⊕ˡ (ix 0 ∷ ls*))
-  echo-good N {j} x un nl ls ls* = good (row₁ N (from-body N) x un nl tt ls ls*) (up N sib back)
+  echo-good N {j} x un nl ls ls* = good (row₁ N (from-body N) x un nl tt ls ls*) (up N sib back) seen
     where
+      seen : Watches (Ψ′ Rs) ρ′ N (j ⊕ˡ (ix 0 ∷ ls)) (φσ N j ⊕ˡ (ix 0 ∷ ls*))
+      seen (here refl) {z} {z*} H = bd-up N (SrcHang.fair H) (subst (λ w* → Fair₀ N (j ⊕ˡ (ix 0 ∷ ls)) w* asRoot z z*) (img-walk N j (ix 0 ∷ ls*))
+        (BdFair.below (SrcHang.fair H) (_ , x , un , nl) (ix 0) ls (sub (reader* p*)) (ez N j ++ ix 0 ∷ ls*)))
+      seen (there i) {z} {z*} h = up N (watch (src-seat N) i h) (subst (λ w* → Fair₀ N (j ⊕ˡ (ix 0 ∷ ls)) w* asRoot z z*) (img-walk N j (ix 0 ∷ ls*))
+        (watch (RestAt.own-seat RR N x un nl (ix 0) ls (sub (reader* p*)) (ez N j ++ ix 0 ∷ ls*)) i h))
       sib : Fair₀ N A1 A1* asRow A0 A0*
       sib = ct-sib-fair N {0} (λ ())
 

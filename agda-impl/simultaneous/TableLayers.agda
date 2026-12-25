@@ -39,11 +39,11 @@ open import simultaneous.TableKit using (TR; Got)
 open import simultaneous.Horizon using (Tag; free; held; hold; module Cuts; module ConnBd)
 open import simultaneous.HorizonCorr using (module Inter; module Wrap; Own; OwnPut; Btw; PB; PA)
 open import denotation.Up using (up; up-⊕)
-open import simultaneous.TablePos using (Ren; wk; got-ok; pin-ok; after-ok; pin-after-ok; Tab; Tab*; _⊕ˡ_; ⊑-⊕ˡ; asRoot)
+open import simultaneous.TablePos using (Ren; wk; got-ok; pin-ok; after-ok; pin-after-ok; Tab; Tab*; _⊕ˡ_; ⊑-⊕ˡ; asRoot; hang)
 open import simultaneous.PosDown using (bh-btw)
 open import simultaneous.TableDen using (Aligned; aligned-r*; Admits; DenOf; den-cons; dbd; tab-func; tab-flat; tab-at; dsettles; drow; w-mono⁼)
-open import simultaneous.TableFair using (LinkedOn; linked-on; BdFair; Fair)
-open import simultaneous.TableEnv using (Heard; heard-in; RestAt; Out; EnvR; maps; lw; lw*; hot-coh; env-wk; env-wk-eq; EnvEq; Full; Coh; SameBd; sameBd; EnvCut; cut-to; cut-from; World; hot-at; FairAll; HangTo; HangFrom; plain-free; elab-free; both-held; hangs→; hangs←)
+open import simultaneous.TableFair using (EnvCut; LinkedOn; linked-on; BdFair; Fair; wcut; seat-of; lv-of) renaming (watch to watch-at)
+open import simultaneous.TableEnv using (Heard; heard-in; RestAt; Out; EnvR; maps; lw; lw*; hot-coh; env-wk; env-wk-eq; EnvEq; Full; Coh; SameBd; sameBd; cut-to; cut-from; World; hot-at; HangTo; HangFrom; plain-free; elab-free; both-held; hangs→; hangs←)
 open import simultaneous.TreeBounded using (listHot; tree-bounded; flat-bounded; env-elim; env-in; env-lead)
 open import simultaneous.HorizonTree using (bd; BdEnv; EnvB; module FlatW; bodyρ; bodyU; Cut)
 
@@ -264,8 +264,8 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       cb-stop-before : ∀ N ⦃ _ : OkAt Sp N ⦄ {k b* g*} → TR (P′ N) k end → EnvB ιβ* N b* g* → Rel.φ R N k ≺ hold g* b* → Stopped N (hold g* b*)
       cb-stable : Stable Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ cb-bd cb-bd*
 
-    fairC : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → FairAll (maps env) ρ (lw env) (lw* env) N z z* → FairC N z z*
-    fairC {N} (ec , fa) = mkFairC ec (fa ad ad* (λ i → al i N) (proj₁ (lk N)) (proj₂ (proj₂ (lk N))))
+    fairC : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ {X : Set} (i : X ∈ Γ) → hang (maps env i N) z z* → FairC N z z*
+    fairC {N} i h = mkFairC (wcut (seat-of lk N) i h) (watch-at (seat-of lk N) i h)
 
     -- ANOTHER PART'S PAIR CUTS THE LANES' FLATMAP ALIKE, its rows and its
     -- placements (`RestAt.twin`, `RestAt.put-to`, `RestAt.put-from`).
@@ -282,13 +282,13 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     fair-pb : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → FairC N z z* → IC.PutBefore N z z*
     fair-pb {N} (mkFairC ec F) ((_ , x) , pt) lt = proj₁ (RestAt.put-to Rs N (cut-to (maps env) ρ N ec) F x pt lt)
 
-    hang-to : ∀ {N g g*} ⦃ _ : OkAt Sp N ⦄ → HangTo (FairAll (maps env) ρ (lw env) (lw* env) N) g g* → HangTo (FairC N) g g*
-    hang-to plain-free     = plain-free
-    hang-to (both-held fa) = both-held (fairC fa)
+    hang-to : ∀ {N g g*} ⦃ _ : OkAt Sp N ⦄ {X : Set} (i : X ∈ Γ) → HangTo (hang (maps env i N)) g g* → HangTo (FairC N) g g*
+    hang-to i plain-free     = plain-free
+    hang-to i (both-held fa) = both-held (fairC i fa)
 
-    hang-from : ∀ {N g g*} ⦃ _ : OkAt Sp N ⦄ → HangFrom (FairAll (maps env) ρ (lw env) (lw* env) N) g g* → HangFrom (FairC N) g g*
-    hang-from elab-free      = elab-free
-    hang-from (both-held fa) = both-held (fairC fa)
+    hang-from : ∀ {N g g*} ⦃ _ : OkAt Sp N ⦄ {X : Set} (i : X ∈ Γ) → HangFrom (hang (maps env i N)) g g* → HangFrom (FairC N) g g*
+    hang-from i elab-free      = elab-free
+    hang-from i (both-held fa) = both-held (fairC i fa)
 
     tag-hang : ∀ {N g g*} ⦃ _ : OkAt Sp N ⦄ → HangTo (FairC N) g g* → IC.TagTo N g g*
     tag-hang plain-free     = IC.plain-free
@@ -348,12 +348,12 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       where
         go : ∀ {X : Set} (i : X ∈ Γ) → dbd (lw env) i N b g
            → Σ Pos λ b* → Σ Tag λ g* → (cb-bd* N b* g* × EnvB ιβ* N b* g*) × IC.Between N b b* × IC.PutAfter N b b* × IC.TagTo N g g*
-        go i x = pick (hangs→ env i N x)
+        go i x = pick (hangs→ env i N (lv-of lk N) x)
           where
-            pick : (Σ Pos λ b* → Σ Tag λ g* → ιβ* i N b* g* × FairAll (maps env) ρ (lw env) (lw* env) N b b* × HangTo (FairAll (maps env) ρ (lw env) (lw* env) N) g g*)
+            pick : (Σ Pos λ b* → Σ Tag λ g* → ιβ* i N b* g* × hang (maps env i N) b b* × HangTo (hang (maps env i N)) g g*)
                  → Σ Pos λ b* → Σ Tag λ g* → (cb-bd* N b* g* × EnvB ιβ* N b* g*) × IC.Between N b b* × IC.PutAfter N b b* × IC.TagTo N g g*
             pick (b* , g* , y , fa , tg) =
-              b* , g* , (cb-in N (env-in ιβ* i y) (fairC fa) (hang-to tg) ne , env-in ιβ* i y) , fair-btw (fairC fa) , fair-pa e (fairC fa) , tag-hang (hang-to tg)
+              b* , g* , (cb-in N (env-in ιβ* i y) (fairC i fa) (hang-to i tg) ne , env-in ιβ* i y) , fair-btw (fairC i fa) , fair-pa e (fairC i fa) , tag-hang (hang-to i tg)
 
     -- A hang the scan watches is partnered by its plain hot's (`hangs←`),
     -- before the plain flatMap ends.
@@ -363,12 +363,12 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       where
         go : ∀ {X : Set} (i : X ∈ Γ) → ιβ* i N b* g*
            → Σ Pos λ b → Σ Tag λ g → cb-bd N b g × IC.Between N b b* × IC.PutBefore N b b* × IC.TagFrom N g g*
-        go i y′ = pick (hangs← env i N y′)
+        go i y′ = pick (hangs← env i N (lv-of lk N) y′)
           where
-            pick : (Σ Pos λ b → Σ Tag λ g → dbd (lw env) i N b g × FairAll (maps env) ρ (lw env) (lw* env) N b b* × HangFrom (FairAll (maps env) ρ (lw env) (lw* env) N) g g*)
+            pick : (Σ Pos λ b → Σ Tag λ g → dbd (lw env) i N b g × hang (maps env i N) b b* × HangFrom (hang (maps env i N)) g g*)
                  → Σ Pos λ b → Σ Tag λ g → cb-bd N b g × IC.Between N b b* × IC.PutBefore N b b* × IC.TagFrom N g g*
             pick (b , g , x , fa , tg) =
-              b , g , FlatW.watchB (env-in (dbd (lw env)) i x) (cb-unended N (env-in (dbd (lw env)) i x) y e (fairC fa) (hang-from tg)) , fair-btw (fairC fa) , fair-pb (fairC fa) , tag-hang← (hang-from tg)
+              b , g , FlatW.watchB (env-in (dbd (lw env)) i x) (cb-unended N (env-in (dbd (lw env)) i x) y e (fairC i fa) (hang-from i tg)) , fair-btw (fairC i fa) , fair-pb (fairC i fa) , tag-hang← (hang-from i tg)
 
     -- No row of the lanes' flatMap's lies over a watched hang: its plain
     -- partner, another part's, is ordered against the row as the image is
@@ -377,7 +377,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     cb-watch-under {N} {k} {b} {g} (_ , x , u , nl) e = env-elim ιβ* go e
       where
         go : ∀ {X : Set} (i : X ∈ Γ) → ιβ* i N b g → ¬ Rel.φ R N k ⊑ b
-        go i y = proj₂ (proj₂ (proj₂ (RestAt.twin Rs N (FairC.fair-c (fairC (proj₁ (proj₂ (proj₂ (proj₂ (hangs← env i N y))))))) x u nl)))
+        go i y = proj₂ (proj₂ (proj₂ (RestAt.twin Rs N (FairC.fair-c (fairC i (proj₁ (proj₂ (proj₂ (proj₂ (hangs← env i N (lv-of lk N) y))))))) x u nl)))
 
     -- A non-end row's image lies under the lanes' flatMap's.
     φ′-re : ∀ {N k} → endAt (P′ N) k ≡ false → φ′ N k ≡ Rel.φ R N k ⊕ˡ tail N k
@@ -442,13 +442,13 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         lt = pb ((e , x) , pt) kb
 
         go : ∀ {X : Set} (i : X ∈ Γ) → ιβ* i N b* g* → ¬ l′ ⊑ b*
-        go i y = far (hangs← env i N y)
+        go i y = far (hangs← env i N (lv-of lk N) y)
           where
-            far : (Σ Pos λ b₀ → Σ Tag λ g₀ → dbd (lw env) i N b₀ g₀ × FairAll (maps env) ρ (lw env) (lw* env) N b₀ b* × HangFrom (FairAll (maps env) ρ (lw env) (lw* env) N) g₀ g*)
+            far : (Σ Pos λ b₀ → Σ Tag λ g₀ → dbd (lw env) i N b₀ g₀ × hang (maps env i N) b₀ b* × HangFrom (hang (maps env i N)) g₀ g*)
                 → ¬ l′ ⊑ b*
             far (b₀ , g₀ , y₀ , fa , _) =
-              let mkFairC ec F = fairC fa in
-              proj₂ (RestAt.put-to Rs N (cut-to (maps env) ρ N ec) F x pt (fair-pa (env-in (dbd (lw env)) i y₀) (fairC fa) ((_ , x) , pt) lt))
+              let mkFairC ec F = fairC i fa in
+              proj₂ (RestAt.put-to Rs N (cut-to (maps env) ρ N ec) F x pt (fair-pa (env-in (dbd (lw env)) i y₀) (fairC i fa) ((_ , x) , pt) lt))
 
         off : Mid N b* g* → ¬ l′ ⊑ b*
         off (inj₁ bd*)    = cb-place-off* N x pt bd*

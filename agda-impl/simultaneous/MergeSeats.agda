@@ -33,7 +33,7 @@ open import simultaneous.TableKit using (TR; m-ss; m-ee; ends) renaming (M to Ma
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TablePos using (asRow; Mode; Ren; _⊕ˡ_; inst-ˡ; Twin; Ahead; twin-sym; twin-ext; ⊑-cmp)
 open import simultaneous.TableDen using (Admits; Aligned; admits-row; den; dlist; row-free; tab-at; under-w)
-open import simultaneous.TableFair using (LinkedOn; lv-of; Parts; Fair; good; Good; fair-ext)
+open import simultaneous.TableFair using (LinkedOn; lv-of; Parts; Fair; good; Good; fair-ext; Seated; watch)
 open import simultaneous.SibFair using (sib-twin)
 open import simultaneous.OwnSib using (own-sib)
 open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out; RestAt; rel-twin; rel-pre)
@@ -96,7 +96,8 @@ module MergeSeats {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     -- Two lanes' subscriptions, each another part's from the other.
     lane-good : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} → oM N q (out a) → oM N q′ (out a′) → ¬ q′ ≡ q
               → Good (maps env) ρ N (q′ ⊕ [ ix 1 ]) (laneX (st* N q′)) (q ⊕ [ ix 1 ]) (laneX (st* N q))
-    lane-good N xo xo′ ne = good (seen xo′ xo (λ e → ne (sym e))) (seen xo xo′ ne)
+    lane-good N {q} xo xo′ ne = good (seen xo′ xo (λ e → ne (sym e))) (seen xo xo′ ne)
+      (watch (subst (Seated (maps env) ρ N (q ⊕ [ ix 1 ])) (lx-eq N xo) (RestAt.own-seat (Out.rest Os) N xo tt (nl-ev (RO.corr N) xo (λ ())) (ix 1) [] (sub c₁) (LS (st* N q)))))
       where
         seen : ∀ {q a q′ a′} → oM N q (out a) → oM N q′ (out a′) → ¬ q′ ≡ q
              → Fair (maps env) ρ N (q ⊕ [ ix 1 ]) (laneX (st* N q)) asRow (q′ ⊕ [ ix 1 ]) (laneX (st* N q′))

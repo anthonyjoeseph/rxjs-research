@@ -56,11 +56,11 @@ open import simultaneous.TablePos using (⊕ˡ-++; asRow; asPut; asRoot; inst-ˡ
   linked-r*; Lvl; Order; shownᵇ; _⊕ˡ_; ⊑-⊕ˡ; ⊑-cmp; ⊕-ˡ; apart-ext; ord-ext; ord-down;
   ahead-up; Ahead; Placed)
 open import simultaneous.TableDen using (tab-at; den-ex; den; den-ok; admits-at; w-mono; HotD; admits-step; Maps; Admits; Aligned; AlignedAt; alignedAt-r*; dbd)
-open import simultaneous.TableFair using (fair-dn; fair-ord; BdFair; bdFair; Good; good; there′; back; fair-ext; Seated; LinkedOn; Fair; Parts)
+open import simultaneous.TableFair using (EnvCut; fair-dn; fair-ord; BdFair; bdFair; Good; good; there′; back; fair-ext; Seated; LinkedOn; Fair; Parts)
 open import simultaneous.PosDown using (before-lane; lvl-sub*; pl-sub*; past-dn)
 open import simultaneous.LayerEnds using (core-under-at; each-ended-at; module EachTail; module ConcatUnder)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.TableEnv using (RestAt; World; EnvTo; EnvFrom; Out; out; same-bd; Full; Coh; EnvR; maps; lw; lw*; EnvCut;
+open import simultaneous.TableEnv using (RestAt; World; EnvTo; EnvFrom; Out; out; same-bd; Full; Coh; EnvR; maps; lw; lw*; 
   ahead-back; flat-ap; img-row; PutPast; FairAll; HangTo; HangFrom; plain-free; elab-free;
   both-held; hangs→; hangs←)
 open import simultaneous.TableFlat using (module Flat; ≼-ˡ; module TabRows; unpin-pin←; in-if)

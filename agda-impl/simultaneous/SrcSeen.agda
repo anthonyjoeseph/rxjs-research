@@ -25,9 +25,8 @@ open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import simultaneous.TableCorr using (OkAt; Rel)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (asRow; asPut; asRoot; _⊕ˡ_)
-open import simultaneous.TableFair using (Fair; BdFair; Parts)
+open import simultaneous.TableFair using (EnvCut; Fair; BdFair; Parts)
 open import simultaneous.TableDen using (Maps)
-open import simultaneous.TableEnv using (EnvCut)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 

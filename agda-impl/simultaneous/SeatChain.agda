@@ -37,7 +37,7 @@ open import simultaneous.SibFair using (sib-twin)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev)
 open import simultaneous.TableDen using (Admits; Aligned; tab-at)
 open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out; RestAt)
-open import simultaneous.TableFair using (LinkedOn; lv-of; Parts; Fair; Good; good; there′; back; fair-ext)
+open import simultaneous.TableFair using (LinkedOn; lv-of; Parts; Fair; Good; good; there′; back; fair-ext; Seated; watch) renaming (seat-of to seated-at)
 open import simultaneous.TablePos using (asRow; Ren; _⊕ˡ_; inst-ˡ; twin-ext; ⊑-⊕ˡ)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.LaneCorr using (module LaneCorr)
@@ -104,10 +104,14 @@ module SeatChain {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
             (λ { refl → fair-ext {u = q ⊕ [ ix 0 ]} zs zs* (own-mark N xo ls*) })
             (λ ne → proj₁ (own-below N xo ls*) (ix 0 ∷ zs) (sub c₁ ∷ ix 1 ∷ ix 0 ∷ ix 0 ∷ zs*) x tt (nlv N x) ne)
 
+      -- The value's subscription is seated.
+      own-seated : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → ∀ ls* → Seated Ψ ρ N (q ⊕ [ ix 1 ]) (own* N q ls*)
+      own-seated N xo ls* = SR.own-seat N xo tt (nlv N xo) (ix 1) [] (sub c₁) (ix 1 ∷ ix 0 ∷ ix 1 ∷ ls*)
+
       -- Two values' subscriptions, each another part's from the other.
       own-good : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} → oM N q (out a) → oM N q′ (out a′) → ∀ ls* ls*′ → ¬ q ≡ q′
                → Good Ψ ρ N (q ⊕ [ ix 1 ]) (own* N q ls*) (q′ ⊕ [ ix 1 ]) (own* N q′ ls*′)
-      own-good N xo xo′ ls* ls*′ ne = good (seen xo xo′ ls* ls*′ (λ e → ne (sym e))) (seen xo′ xo ls*′ ls* ne)
+      own-good N xo xo′ ls* ls*′ ne = good (seen xo xo′ ls* ls*′ (λ e → ne (sym e))) (seen xo′ xo ls*′ ls* ne) (watch (own-seated N xo′ ls*′))
         where
           seen : ∀ {q a q′ a′} → oM N q (out a) → oM N q′ (out a′) → ∀ ws ws′ → ¬ q′ ≡ q
                → Fair Ψ ρ N (q ⊕ [ ix 1 ]) (own* N q ws) asRow (q′ ⊕ [ ix 1 ]) (own* N q′ ws′)
@@ -164,6 +168,10 @@ module SeatChain {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       chain-src : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} {xo : oM N q (out a)} → Chain N xo → SrcClear N (RS N xo) (laneX (RS* N xo))
       chain-src N {xo = xo} (own ls* e e*) = subst₂ (SrcClear N) (sym e) (sym e*) (own-src-clear N xo ls*)
       chain-src N (queued B C) = src-map (λ F → behind-see N B F) (chain-src N C)
+
+      -- A lane is seated where it subscribes.
+      lane-seat : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → Seated Ψ ρ N (RS N xo) (laneX (RS* N xo))
+      lane-seat N xo = seated-at (LaneRec.lkX (RC N xo)) N ⦃ rc-ok N xo ⦄
 
       -- Where a lane queued behind another is subscribed, past that other.
       behind-past : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q₁ a₁} {xo : oM N q (out a)} {xo₁ : oM N q₁ (out a₁)} → Behind N xo xo₁
@@ -253,10 +261,10 @@ module SeatChain {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         under-last N {xo = xo} (under⁺ B″ U) B =
           inj₂ ([ (λ e → under₁ (behind-same N xo e B″)) , (λ U′ → under⁺ B″ U′) ]′ (under-last N U B))
 
-        swap : ∀ N {q a q′ a′} {xo : oM N q (out a)} {xo′ : oM N q′ (out a′)} → Tri N xo xo′ → Tri N xo′ xo
+        swap : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} {xo : oM N q (out a)} {xo′ : oM N q′ (out a′)} → Tri N xo xo′ → Tri N xo′ xo
         swap N (inj₁ U)        = inj₂ (inj₁ U)
         swap N (inj₂ (inj₁ U)) = inj₁ U
-        swap N (inj₂ (inj₂ G)) = inj₂ (inj₂ (good (back G) (there′ G)))
+        swap N {xo = xo} (inj₂ (inj₂ G)) = inj₂ (inj₂ (good (back G) (there′ G) (watch (lane-seat N xo))))
 
         -- From the lane one is queued behind, to it.
         tri-step : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ q₁ a₁} {xo : oM N q (out a)} {xo₁ : oM N q₁ (out a₁)} (xo′ : oM N q′ (out a′)) → Behind N xo xo₁
@@ -289,7 +297,7 @@ module SeatChain {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         hangs-of : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → Tri N xo xo′ → Clear N xo′ (RS N xo) (laneX (RS* N xo)) ⊎ Under N xo′ xo
         hangs-of N xo xo′ (inj₁ U)        = inj₁ (under-fair N U)
         hangs-of N xo xo′ (inj₂ (inj₁ U)) = inj₂ U
-        hangs-of N xo xo′ (inj₂ (inj₂ G)) = inj₁ (apart-clear N xo′ (good (back G) (there′ G)))
+        hangs-of N xo xo′ (inj₂ (inj₂ G)) = inj₁ (apart-clear N xo′ (good (back G) (there′ G) (watch (lane-seat N xo))))
 
         back-of : ∀ N {q a q′ a′} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → Tri N xo xo′
                 → Fair Ψ ρ N (RS N xo′) (laneX (RS* N xo′)) asRow (RS N xo) (laneX (RS* N xo)) ⊎ Under N xo xo′ ⊎ Under N xo′ xo

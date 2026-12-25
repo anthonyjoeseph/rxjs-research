@@ -207,7 +207,7 @@ module JoinMerge {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         to-src N = fair-dn {Ψ = Ψ} {ρ = ρ} {N = N} {p = p} {p* = p*} [] spZs
 
         good-src : ∀ N {w w*} → Good Ψ ρ N p p* w w* → Good Ψ ρ N p sp* w w*
-        good-src N (good there′ back) = good (to-src N there′) (fair-ext {Ψ = Ψ} {ρ = ρ} {N = N} [] spZs back)
+        good-src N (good there′ back beyond) = good (to-src N there′) (fair-ext {Ψ = Ψ} {ρ = ρ} {N = N} [] spZs back) beyond
 
       seat-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) {b u u*} → Fair Ψ ρ N p p* b u u* → LFair N q b u u*
       seat-fair N {q} xo F = fair-to {Ψ = Ψ} {ρ = ρ} {N = N} {p = p} {p* = p*} (λ {b} {u} {u*} G → ord {b} {u} {u*} G) (ord F) F
