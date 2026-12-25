@@ -30,7 +30,7 @@ open import Function using (Equivalence; _⇔_)
 open import Tree using (Obs)
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Unpinned; pin; _≼_; _≺_; Ev; out; skip; end; Ended)
+open import denotation.EmissionSet using (Unpinned; pin; _≼_; _≺_; Ev; out; skip; end; Ended; module Joining)
 open import simultaneous.LaneEndSched using (laneX; readerR)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-≼; inW; module InvAt)
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≼-≺-≺; ≺→≼)
@@ -45,12 +45,13 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev; off*-mark)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.HorizonCorr using (ix0-first; module Inter; Own; OwnPut; Btw; PB; PA; module SubX)
-open import simultaneous.TablePos using (asRow; asRoot; asPut; Ren; wk; _⊕ˡ_; ⊑-⊕ˡ)
+open import simultaneous.HorizonCorr using (ix0-first; module Inter; Own; OwnPut; _∪²_; Btw; PB; PA; module SubX)
+open import simultaneous.TablePos using (asRow; asRoot; asPut; Ren; wk; Tab*; _⊕ˡ_; ⊑-⊕ˡ)
 open import simultaneous.TableDen using (Aligned; Admits; dbd; tab-at)
 open import simultaneous.TableFair using (EnvCut; Meet; LinkedOn; BdFair; Fair; Hung; Seated; seat-dn) renaming (seat-of to seated-at)
 open import simultaneous.TableEnv using (cut-to; cut-from; World; EnvR; maps; lw; lw*; SameBd; Out; RestAt)
-open import simultaneous.Hung using (hung-row; hung-put)
+open import simultaneous.Hung using (hung-row; hung-put; hung-shown)
+open import simultaneous.SrcSeen using (SrcShown; fewer)
 open import simultaneous.MergeCorr using (module MergeCorr)
 open import simultaneous.MergeParts using (module MergeParts)
 open import simultaneous.MergeHeld using (module MergeHeld)
@@ -114,6 +115,12 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       g-each-bd← : ∀ N {b g} → BdS* N b g → BdoM* N b g
       g-each-bd← N y = outerB (share-bd← N y)
 
+    -- The joiner's puts, and the source's pins, which it drops, as they
+    -- are shown past it.
+    Shown Put⁺ : ℕ → Pos → Pos → Set
+    Shown N = SrcShown (oM N) (TR (Tab* n (wk ρι) s ρ*s sp* N)) (RO.Put N)
+    Put⁺ N  = Put′ N ∪² Shown N
+
     -- The source's boundary's pair, as its record has it.
     OBd : ℕ → Pos → Pos → Set₁
     OBd N = BdFair (maps env) ρ N p sp* (oM N) (RO.φ N) (RO.Late N)
@@ -135,6 +142,9 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     src-put-hung N {k} (l′ , x , pu , eq , _) =
       subst (Hung₀ N asPut k) (sym (trans eq (srcAt-ˡ N l′)))
         (hung-put env N (src-seat N) (Out.rest Os) ad x pu (inW (InvAt.world (tab-at n s uρ (lw env) ad N) x)) [] (srcZs N l′))
+
+    shown-hung : ∀ N ⦃ _ : OkAt Sp N ⦄ {k l} → Shown N k l → Hung₀ N asPut k l
+    shown-hung N = hung-shown env N (src-seat N) (Out.rest Os) ad (λ x → inW (InvAt.world (tab-at n s uρ (lw env) ad N) x))
 
     module _ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) where
       private
@@ -190,7 +200,7 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       module JP (N : ℕ) = JoinPair (Lane N) (oM N) (Ended (oM N)) (Runs N) (Off N)
         (Lane* N) (oM* N) (Ended (oM* N)) (Runs* N) (Off* N) (Hand N) (Hand* N)
         (BdoM N) (BdL N) (BdoM* N) (BdL* N) (λ _ → ⊥) (λ _ _ → ⊥)
-        (φo N) (φ′ N) (λ _ _ → φ′ N) (Late′ N) (Late′ N) (λ _ _ → Late′ N) (Put′ N) (Put′ N) (λ _ _ → Put′ N)
+        (φo N) (φ′ N) (λ _ _ → φ′ N) (Late′ N) (Late′ N) (λ _ _ → Late′ N) (Put⁺ N) (Put⁺ N) (λ _ _ → Put′ N)
 
       -- What more each part's pairs carry: an outer pair the source's, a
       -- lane's its record's (`RestAt.bcorr-env`).  Records, so that a
@@ -292,7 +302,9 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       g-o-pa : ∀ N {z z*} → Mark (BdoM N) z → Mark (BdS* N) z*
              → Btw (Own (oM N) (RO.Late N)) (RO.φ N) z z* → PA (OwnPut (oM N) (RO.Put N)) z z* → JP.IO.PutAfter N z z*
       g-o-pa N _ _ _ _ (inj₂ ())
-      g-o-pa N {z} {z*} _ _ _ pa {k} {l} (inj₁ ((_ , x) , pl)) lt = go (src-put N x pl)
+      g-o-pa N {z* = z*} _ _ _ pa (inj₁ (_ , inj₂ ((r , x) , l′ , pu , refl , _))) lt =
+        pa ((pin r , x) , pu) (≺-trans {l′} {l′ ⊕ [ ix 0 ]} {z*} (≺-ext l′ []) lt)
+      g-o-pa N {z} {z*} _ _ _ pa {k} {l} (inj₁ ((_ , x) , inj₁ pl)) lt = go (src-put N x pl)
         where
           go : SrcPut N k l → k ≺ z
           go (l′ , x₀ , pu , eq , _) =
@@ -301,7 +313,9 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       g-o-pb : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → Mark (BdoM N) z → Mark (BdS* N) z*
              → Btw (Own (oM N) (RO.Late N)) (RO.φ N) z z* → PB (OwnPut (oM N) (RO.Put N)) z z* → JP.IO.PutBefore N z z*
       g-o-pb N _ _ _ _ (inj₂ ())
-      g-o-pb N {z} {z*} _ mz* _ pb {k} {l} (inj₁ ((_ , x) , pl)) lt = go (src-put N x pl)
+      g-o-pb N {z* = z*} _ mz* _ pb (inj₁ (_ , inj₂ ((r , x) , l′ , pu , refl , (_ , y)))) lt =
+        past-child {l′} {z*} (ix 0) (pb ((pin r , x) , pu) lt) (g-src-off* N mz* y)
+      g-o-pb N {z} {z*} _ mz* _ pb {k} {l} (inj₁ ((_ , x) , inj₁ pl)) lt = go (src-put N x pl)
         where
           go : SrcPut N k l → l ≺ z*
           go (l′ , x₀ , pu , eq , (_ , r)) =
@@ -491,13 +505,19 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       src-put-fair N {k = k} xo (l′ , x₀ , pu , eq , _) =
         subst (SFair N xo asPut k) (sym (trans eq (srcAt-ˡ N l′))) (SrcClear.puts (SO.src-clear N xo) [] (srcZs N l′) x₀ (λ ()) pu)
 
+      -- A source pin's, as shown past the core, too.
+      shown-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k l} (xo : oM N q (out a)) → Shown N k l → SFair N xo asPut k l
+      shown-fair N xo ((_ , x) , _ , pu , refl , _) = SrcClear.puts (SO.src-clear N xo) [] [ ix 0 ] x (λ ()) pu
+
       lane-outer-put : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a a* z z*} (xo : oM N q (out a)) → oM* N (φo N q) (out a*) → Mark (BdL N q a) z → Mark (BdL* N (φo N q) a*) z*
-                     → JP.IL.PutBefore N q a (φo N q) a* z z* → LX N xo z z* → PB (OwnPut (oM N) (Put′ N)) z z*
-      lane-outer-put N xo _ _ _ _ (mkLX _ bf) ((e , x) , pl) lt = let sp = src-put N x pl in Equivalence.to (BdFair.ords bf (src-put-fair N xo sp) (src-put-hung N sp)) lt
+                     → JP.IL.PutBefore N q a (φo N q) a* z z* → LX N xo z z* → PB (OwnPut (oM N) (Put⁺ N)) z z*
+      lane-outer-put N xo _ _ _ _ (mkLX _ bf) (_ , inj₂ sp) lt = Equivalence.to (BdFair.ords bf (shown-fair N xo sp) (shown-hung N sp)) lt
+      lane-outer-put N xo _ _ _ _ (mkLX _ bf) ((e , x) , inj₁ pl) lt = let sp = src-put N x pl in Equivalence.to (BdFair.ords bf (src-put-fair N xo sp) (src-put-hung N sp)) lt
 
       lane-outer-put← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a a* z z*} (xo : oM N q (out a)) → oM* N (φo N q) (out a*) → Mark (BdL N q a) z → Mark (BdL* N (φo N q) a*) z*
-                      → JP.IL.PutAfter N q a (φo N q) a* z z* → LX N xo z z* → PA (OwnPut (oM N) (Put′ N)) z z*
-      lane-outer-put← N xo _ _ _ _ (mkLX _ bf) ((e , x) , pl) lt = let sp = src-put N x pl in Equivalence.from (BdFair.ords bf (src-put-fair N xo sp) (src-put-hung N sp)) lt
+                      → JP.IL.PutAfter N q a (φo N q) a* z z* → LX N xo z z* → PA (OwnPut (oM N) (Put⁺ N)) z z*
+      lane-outer-put← N xo _ _ _ _ (mkLX _ bf) (_ , inj₂ sp) lt = Equivalence.from (BdFair.ords bf (shown-fair N xo sp) (shown-hung N sp)) lt
+      lane-outer-put← N xo _ _ _ _ (mkLX _ bf) ((e , x) , inj₁ pl) lt = let sp = src-put N x pl in Equivalence.from (BdFair.ords bf (src-put-fair N xo sp) (src-put-hung N sp)) lt
 
       -- A handed-off end of a lane seen from another, ordered as its
       -- hand-off's row.
@@ -548,18 +568,19 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       -- THE JOIN'S PUT ROWS, SPLIT BY PART: a source skip, a lane's row,
       -- or a hand-off put on its own image.
       PSplit : ℕ → Pos → Pos → Set
-      PSplit N k l = (Σ (Ev A) λ e′ → oM N k e′ × Put′ N k l) ⊎ (Σ Pos λ q → Σ A λ a → Σ (Ev B) λ e′ → oM N q (out a) × Lane N q a k e′ × Put′ N k l)
+      PSplit N k l = (Σ (Ev A) λ e′ → oM N k e′ × Put⁺ N k l) ⊎ (Σ Pos λ q → Σ A λ a → Σ (Ev B) λ e′ → oM N q (out a) × Lane N q a k e′ × Put′ N k l)
                    ⊎ (Σ Pos λ q → Σ A λ a → Σ Pos λ c → oM N q (out a) × Runs N q × Lane N q a c end × ¬ Off N q c × Hand N c × k ≡ c ⊕ [ ix 0 ] × l ≡ φ′ N k)
 
       part-split : ∀ N {k e l} → Part N k e → Put′ N k l → PSplit N k l
       part-split N (pmark xo) pl                  = ⊥-elim (Rel.flat (Out.rel Os) xo (proj₁ (proj₂ (outer-put N (inj₂ (_ , _ , xo , refl)) pl))))
-      part-split N (psrc x₀ _ _) pl               = inj₁ (_ , x₀ , pl)
+      part-split N (psrc x₀ _ _) pl               = inj₁ (_ , x₀ , inj₁ pl)
       part-split N (plane {q} {a} xo y ly _ _) pl = inj₂ (inj₁ (q , a , _ , xo , →lane N xo y ly , pl))
       part-split N (phand {c = c} xo y ly r nc h) pl =
         inj₂ (inj₂ (_ , _ , c , xo , r , →lane N xo y ly , nc , h , refl , hand-put N (_ , _ , xo , c , y , ly , h , refl) pl))
 
-      put-split : ∀ N {k e l} → MJ.Jc N k e → Put′ N k l → PSplit N k l
-      put-split N j pl = part-split N (part j) pl
+      put-split : ∀ N {k e l} → MJ.Jc N k e → Put⁺ N k l → PSplit N k l
+      put-split N j (inj₁ pl)               = part-split N (part j) pl
+      put-split N _ (inj₂ sp@((r , x) , _)) = inj₁ (pin r , x , inj₂ sp)
 
       img-val : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → Σ (Ev (IE B)) (MJ*.Jc N (φ′ N (q ⊕ [ ix 0 ])))
       img-val N x = proj₁ im , j*→ (proj₁ (proj₂ im))
@@ -617,13 +638,13 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
         bcorrX : ∀ N ⦃ _ : OkAt Sp N ⦄ {ℓ} (JX : Pos → Pos → Set ℓ) → (∀ {z z*} → OX N z z* → JX z z*)
                → (∀ {q a z z*} (x : oM N q (out a)) → LX N x z z* → JX z z*)
-               → Inter.BCorrX (Own (TR (Pd op N)) (Late′ N)) (φ′ N) (OwnPut (TR (Pd op N)) (Put′ N)) (jbd op N) (jbd* op N) JX
+               → Inter.BCorrX (Own (TR (Pd op N)) (Late′ N)) (φ′ N) (OwnPut (TR (Pd op N)) (Put′ N) ∪² Shown N) (jbd op N) (jbd* op N) JX
         bcorrX N JX xO xL =
-          SubX.restrict {Row = Own (TR (Pd op N)) (Late′ N)} {Row′ = JP.JRow N} {φ = φ′ N} {Puts = OwnPut (TR (Pd op N)) (Put′ N)} {Puts′ = JP.JPut N}
+          SubX.restrict {Row = Own (TR (Pd op N)) (Late′ N)} {Row′ = JP.JRow N} {φ = φ′ N} {Puts = OwnPut (TR (Pd op N)) (Put′ N) ∪² Shown N} {Puts′ = JP.JPut N}
                        {Bd = JP.JBd N} {Bd* = JP.JBd* N} row put (bd→ N) (bd← N) (bd*→ N) (bd*← N)
           (MP.CX.corrX JX xO xL)
           where
-            module MP = JoinPair.Pair (Lane N) (oM N) (Ended (oM N)) (Runs N) (Off N) (Lane* N) (oM* N) (Ended (oM* N)) (Runs* N) (Off* N) (Hand N) (Hand* N) (BdoM N) (BdL N) (BdoM* N) (BdL* N) (λ _ → ⊥) (λ _ _ → ⊥) (φo N) (φ′ N) (λ _ _ → φ′ N) (Late′ N) (Late′ N) (λ _ _ → Late′ N) (Put′ N) (Put′ N) (λ _ _ → Put′ N)
+            module MP = JoinPair.Pair (Lane N) (oM N) (Ended (oM N)) (Runs N) (Off N) (Lane* N) (oM* N) (Ended (oM* N)) (Runs* N) (Off* N) (Hand N) (Hand* N) (BdoM N) (BdL N) (BdoM* N) (BdL* N) (λ _ → ⊥) (λ _ _ → ⊥) (φo N) (φ′ N) (λ _ _ → φ′ N) (Late′ N) (Late′ N) (λ _ _ → Late′ N) (Put⁺ N) (Put⁺ N) (λ _ _ → Put′ N)
               (OX N) (λ {q} {a} x → LX N x) (outer-bcorr N) (g-val→ N) (g-val← N)
                 (λ x r → subst (Runs* N) (sym (φo-val N x)) (runs→ N x r)) (λ x r* → runs← N x (subst (Runs* N) (φo-val N x) r*))
                 (λ x x′ → o-func x x′) (lane-bcorr N)
@@ -637,9 +658,10 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             row : ∀ {k} → Own (TR (Pd op N)) (Late′ N) k → JP.JRow N k
             row (e , x , un , nl) = inj₁ (e , j→ x , un , nl)
 
-            put : ∀ {k l} → OwnPut (TR (Pd op N)) (Put′ N) k l → JP.JPut N k l
-            put ((e , x) , pl) = inj₁ ((e , j→ x) , pl)
+            put : ∀ {k l} → (OwnPut (TR (Pd op N)) (Put′ N) ∪² Shown N) k l → JP.JPut N k l
+            put (inj₁ ((e , x) , pl))       = inj₁ ((e , j→ x) , inj₁ pl)
+            put (inj₂ sp@((r , x) , _)) = inj₁ ((pin r , Joining.opin x) , inj₂ sp)
 
         bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (Pd op N)) (Late′ N)) (φ′ N) (OwnPut (TR (Pd op N)) (Put′ N)) (jbd op N) (jbd* op N)
         bcorr N = Inter.forget (Own (TR (Pd op N)) (Late′ N)) (φ′ N) (OwnPut (TR (Pd op N)) (Put′ N)) (jbd op N) (jbd* op N)
-                    (bcorrX N (λ _ _ → ⊤) (λ _ → tt) (λ _ _ → tt))
+                    (fewer (bcorrX N (λ _ _ → ⊤) (λ _ → tt) (λ _ _ → tt)))

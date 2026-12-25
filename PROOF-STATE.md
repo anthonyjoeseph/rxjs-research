@@ -91,10 +91,10 @@ one cut's `bcorr` and `TableCorr.Stable`, both at aligned cuts only: an own row 
 before a shallower cut's elaborated hangs is in that cut, on the same
 image; a late row whose placement does is in that cut, placed there.
 Untried. Settled by bodies, or a deeper row before the elaborated hangs
-whose shallower image or placement moved. The combined scan's (`cb-stable`) is
-proven, and the share's model.
+whose shallower image or placement moved. The scan's (`cb-stable`) and
+the share's (`sr-stable`) are proven, and the model.
 
-Members: `defer-stable`, `rd-stable`, `sr-stable`, `take-steady`.
+Members: `defer-stable`, `rd-stable`, `take-steady`.
 
 #### THE ROOT'S LEAVES
 
@@ -114,15 +114,6 @@ and the readers' pair. Settled by bodies,
 or a reader row the rejoined hot lacks.
 
 Members: `rd-rejoin→`, `rd-rejoin←`, `rd-apart`, `rd-bcorr-env`.
-
-#### THE LAYERS' HANGS
-
-The combined scan's hangs are proven its body's (`CombTab`). Left: a
-hang of the closer's layer is its body's, and the share's hangs pair
-with the source's, cut alike. Untried; the combined scan's bodies are the
-model. Settled by bodies, or a kept row whose hang the layer drops.
-
-Members: `cz-only`, `sr-bcorr-env`.
 
 #### THE ONE-CHILD HANGS
 

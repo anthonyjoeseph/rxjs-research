@@ -8,6 +8,7 @@
 module simultaneous.Hung where
 
 open import Data.Empty using (⊥; ⊥-elim)
+open import Data.List using ([]; [_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe using (Maybe)
@@ -18,9 +19,9 @@ open import Function using (mk⇔)
 open import Relation.Binary.PropositionalEquality using (refl; subst)
 open import Relation.Nullary using (¬_)
 
-open import denotation.Position using (root; _≟ᵖ_)
+open import denotation.Position using (root; _≟ᵖ_; ix)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Unpinned; _≺_)
+open import denotation.EmissionSet using (EmissionSet; Unpinned; _≺_)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-≼; Hots; W⁼)
 open import denotation.Laws.Modulus using (≼-≺-≺)
 import quickcheck.Tabled as Tb
@@ -28,6 +29,7 @@ open import simultaneous.Horizon using (module Cuts)
 open import simultaneous.HorizonConn using (Mark)
 open import simultaneous.PosDown using (bh-btw; ext⇔)
 open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SrcSeen using (SrcShown)
 open import simultaneous.TableCorr using (Rel; OkAt)
 open import simultaneous.TableDen using (Admits; DenOf; dbd; den; drow; dsettles; reader-lead; w-mono⁼)
 open import simultaneous.TableEnv using (EnvR; RestAt; World; cut-from; cut-to; hang-mark; hot-at; lw; maps)
@@ -79,3 +81,8 @@ module _ {Γ Δ} {ρ : ℕ → All Tb.Listed Γ} {ρι : Ren Γ Δ} {ρ* : ℕ �
           unreached w = hang-lead af N i h (w-mono⁼ (hot-at ρ (λ j r → drow (lw env) j r)) w) (⊑-refl z)
           back : l ≺ z* → k ≺ z
           back lt = [ (λ g → g) , ⊥-elim ]′ (RestAt.put-from Rs N unreached (cut-from (maps env) ρ N ec) F x pl lt)
+
+      -- And so does each pin shown past a core, one label under its put.
+      hung-shown : Admits (lw env) f → (∀ {k e} → TR (P N) k e → W⁼ (Hots (den (lw env) N)) f k)
+                 → ∀ {X} {L* : EmissionSet X} {k l} → SrcShown (TR (P N)) L* (Rel.Put R N) k l → Hung (maps env) N asPut k l
+      hung-shown af w ((_ , x) , _ , pl , refl , _) = hung-put af x pl (w x) [] [ ix 0 ]

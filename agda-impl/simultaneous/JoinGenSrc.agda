@@ -31,7 +31,7 @@ open import simultaneous.Horizon using (sub-between)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; nl-ev)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
+open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; _∪²_)
 open import simultaneous.TablePos using (Mode; asRow; asPut; Ren; Tab*; wk; _⊕ˡ_; ⊑-⊕ˡ; ord-ext; Ahead)
 open import simultaneous.PosDown using (walk₂)
 open import simultaneous.TableDen using (Admits; Aligned; dlist; tab-at; w-mono⁼)
@@ -44,7 +44,7 @@ open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.JoinGen using (module JoinGen)
 open import simultaneous.JoinGenRest using (module JoinGenRest)
 open import simultaneous.JoinGenFair using (module JoinGenFair)
-open import simultaneous.SrcSeen using (EndSees)
+open import simultaneous.SrcSeen using (EndSees; SrcShown)
 
 -- A read under a source's image, and a lane's end's: the first ends at
 -- the read where the image is no value's, the second never does.
@@ -205,8 +205,9 @@ module JoinGenSrc {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
             ord-ext (ix 0 ∷ []) [] off lc
 
       ----------------------------------------------------------------------
-      -- THE JOINER'S PAIRS SEEN AS CREATORS under a source end too.
-      s-bcorr-end : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (Pd op N)) (Late′ N)) (φ′ N) (OwnPut (TR (Pd op N)) (Put′ N)) (jbd op N) (jbd* op N)
+      -- THE JOINER'S PAIRS SEEN AS CREATORS under a source end too, and
+      -- ordering the source's pins.
+      s-bcorr-end : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (Pd op N)) (Late′ N)) (φ′ N) (OwnPut (TR (Pd op N)) (Put′ N) ∪² SrcShown (oM N) (TR (Tab* n (wk ρι) s ρ*s sp* N)) (RO.Put N)) (jbd op N) (jbd* op N)
                       (λ z z* → JXj N z z* × EndSees Ψ ρ N (oM N) (RO.φ N) z z*)
       s-bcorr-end N = PairBy.bcorrX H N _
         (λ { {z} {z*} o@(mkOX _ bf) → jx-outer N {z} {z*} o , λ xk → BdFair.below bf (_ , xk , tt , nl-end N xk) })
