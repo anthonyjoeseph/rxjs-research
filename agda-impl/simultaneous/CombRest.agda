@@ -67,6 +67,7 @@ open import denotation.Laws.BoundedInv using (end-uniq)
 open import simultaneous.TableLayers using (module Layers; module FlatRel; fbd-same)
 open TabRows using (endAt; endAt-E; outAt)
 open import simultaneous.CombCorr using (readEnd)
+open import simultaneous.CombEnd using (module CombEnd; T→≡; head-of)
 open import simultaneous.CombImage using (module Path)
 open import simultaneous.LayerHots using (module LayerHots)
 open import simultaneous.MergeCorr using (dec)
@@ -96,22 +97,13 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- of its branches' ends.
   module Of {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     module CB = CombTab op Os Ls Lc al lk
+    module E = CombEnd.Of n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls Lc al lk
     R = CB.R
     Rs = CB.Rs
     R′ = CB.rel′
 
     open CB using (cA; rB)
-
-    -- The path a row other than the end walks under the lanes' flatMap's
-    -- image, label by label.
-    hd : ℕ → Pos → Label
-    hd N k = Path.hd (rB 1) (outAt (Pd op N) k)
-
-    tl : ℕ → Pos → List Label
-    tl N k = Path.rst (rB 1) (outAt (Pd op N) k)
-
-    End : ℕ → Pos → Set
-    End N k = endAt (Pd op N) k ≡ true
+    open E using (End; hd; tl; byEnd; off-row)
 
     -- Before and apart from a position.
     Past : Pos → Pos → Set
@@ -123,67 +115,8 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     ReadPast l′ i e = T (rB i <ᵖ e) → Past l′ (e ⊕ [ sub (rB i) ])
 
     X X′ : ℕ → Pos → Pos → Set₁
-    X  N z z* = EnvCut (maps env) ρ N z z* × BdFair (maps env) ρ N p p* (TR (Pd op N)) (Rel.φ R N) (Rel.Late R N) z z*
+    X  N z z* = (EnvCut (maps env) ρ N z z* × BdFair (maps env) ρ N p p* (TR (Pd op N)) (Rel.φ R N) (Rel.Late R N) z z*) × E.Sees N z z*
     X′ N z z* = EnvCut (maps env) ρ N z z* × BdFair (maps env) ρ N p p* (TR (Pd op N)) (CB.φ′ N) (Rel.Late R N) z z*
-
-    postulate
-      -- THE SCAN'S END stands for the lanes' flatMap's end: linked to it,
-      -- cut alike, apart from every other image and put, ordered against
-      -- every pair seen as another part's as the end is
-      cb-end-linked : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (Pd op N) k e → End N k → ¬ Rel.Late R N k → Linked k (CB.φ′ N k)
-      cb-end-cuts   : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (Pd op N) k e → End N k → AlignedAt (maps env) ρ N k (CB.φ′ N k)
-      cb-end-seen   : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt (maps env) ρ N q q* → Lvl q q* p p* → q ≺ p
-                    → ∀ {k e} → TR (Pd op N) k e → End N k → ¬ Rel.Late R N k → Lvl q q* k (CB.φ′ N k)
-      cb-end-apart  : ∀ N ⦃ _ : OkAt Sp N ⦄ {k k′ e e′} → TR (Pd op N) k e → End N k → TR (Pd op N) k′ e′ → Unpinned e′
-                    → ¬ Rel.Late R N k → ¬ Rel.Late R N k′ → ¬ k ≡ k′ → ¬ CB.φ′ N k ⊑ CB.φ′ N k′ × ¬ CB.φ′ N k′ ⊑ CB.φ′ N k
-      cb-end-put    : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e l k′ e′} → TR (Pd op N) k e → CB.Put′ N k l → TR (Pd op N) k′ e′ → End N k′
-                    → ¬ Rel.Late R N k′ → k ≺ k′ → ¬ l ⊑ CB.φ′ N k′ ⊎ l ≡ CB.φ′ N k′
-      cb-end-twin   : ∀ N ⦃ _ : OkAt Sp N ⦄ {b u u*} → Fair (maps env) ρ N p p* b u u* → ∀ {k e} → TR (Pd op N) k e → End N k
-                    → ¬ Rel.Late R N k → Order b u u* k (CB.φ′ N k)
-      -- what subscribes under the flatMap's end sees the other rows and
-      -- puts, and what subscribes elsewhere sees the end, as the lanes'
-      -- flatMap's own
-      cb-end-below  : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e k e′} → TR (Pd op N) y e → Unpinned e → ¬ Rel.Late R N y → ¬ End N y
-                    → TR (Pd op N) k e′ → End N k → ¬ Rel.Late R N k → ¬ k ≡ y → ∀ l ls l* ls* zs zs*
-                    → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) ((Rel.φ R N y ⊕ˡ CB.tail N y) ⊕ˡ (l* ∷ ls*)) asRow (k ⊕ˡ zs) (CB.φ′ N k ⊕ˡ zs*)
-      cb-below-end  : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e} → TR (Pd op N) y e → End N y → ¬ Rel.Late R N y → ∀ l ls l* ls*
-                    → Parts (maps env) ρ R′ N (y ⊕ˡ (l ∷ ls)) (CB.φ′ N y ⊕ˡ (l* ∷ ls*)) (λ k → ¬ k ≡ y)
-      cb-end-fair   : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → Good (maps env) ρ N p p* w w* → ∀ {k e} → TR (Pd op N) k e → End N k
-                    → ¬ Rel.Late R N k → ∀ zs zs* → Fair (maps env) ρ N w w* asRow (k ⊕ˡ zs) (CB.φ′ N k ⊕ˡ zs*)
-      -- what subscribes under the end is seated, and sees what made the
-      -- instants of the end's own puts
-      cb-end-seat   : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e} → TR (Pd op N) y e → End N y → ¬ Rel.Late R N y → ∀ l ls l* ls*
-                    → Seated (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (CB.φ′ N y ⊕ˡ (l* ∷ ls*))
-      cb-end-roots  : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e e′ m} → TR (Pd op N) y e → End N y → ¬ Rel.Late R N y → TR (Pd op N) y e′ → CB.Put′ N y m
-                    → ∀ l ls l* ls* → ∀ {t c r r*} → instantOf y ≡ cascade t r c → instantOf m ≡ cascade t r* c
-                    → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (CB.φ′ N y ⊕ˡ (l* ∷ ls*)) asRoot r r*
-      -- the scan ends past its reading of the lanes' flatMap's end
-      cb-end-after  : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e} → TR (Pd op N) y e → End N y → ¬ Rel.Late R N y → Rel.φ R N y ≺ CB.φ′ N y
-      -- a boundary pair of the lanes' flatMap's is fair under the scan's end
-      cb-end-bd     : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → X N z z* → ∀ {y e} → TR (Pd op N) y e → End N y → ¬ Rel.Late R N y → ∀ l ls l* ls*
-                    → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (CB.φ′ N y ⊕ˡ (l* ∷ ls*)) asRoot z z*
-
-    byEnd : ∀ {ℓ} N k (Q : Pos → Set ℓ) → (End N k → Q (CB.φ′ N k))
-          → (endAt (Pd op N) k ≡ false → Q (Rel.φ R N k ⊕ˡ CB.tail N k)) → Q (CB.φ′ N k)
-    byEnd N k Q t e = go (endAt (Pd op N) k) refl
-      where
-        go : ∀ c → endAt (Pd op N) k ≡ c → Q (CB.φ′ N k)
-        go true  eq = t eq
-        go false eq = subst Q (sym (CB.φ′-re eq)) (e eq)
-
-    nend : ∀ {N k} → endAt (Pd op N) k ≡ false → ¬ End N k
-    nend eq en = f≢t (trans (sym eq) en)
-      where
-        f≢t : false ≡ true → ⊥
-        f≢t ()
-
-    -- A position under another's continuation, first label read off.
-    head-of : ∀ y a w t b rest → ((y ⊕ (a ∷ w)) ⊕ˡ t) ⊑ (y ⊕ˡ (b ∷ rest)) → a ≡ b
-    head-of y a w t b rest (zs , eq) = sym (∷-injectiveˡ (⊕-cancelˡ y (b ∷ rest) ((a ∷ w) ++ t ++ zs) e))
-      where
-        e : y ⊕ (b ∷ rest) ≡ y ⊕ ((a ∷ w) ++ t ++ zs)
-        e = trans (⊕-ˡ y (b ∷ rest)) (trans eq (trans (cong (_⊕ zs) (sym (⊕-ˡ (y ⊕ (a ∷ w)) t)))
-              (trans (⊕-assoc (y ⊕ (a ∷ w)) t zs) (⊕-assoc y (a ∷ w) (t ++ zs)))))
 
     -- Before and apart from a position at or before another: before and
     -- apart from that one too.
@@ -223,17 +156,6 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     all-ends Q ((_ , pin _) ∷ rs) f = all-ends Q rs (λ m → f (there m))
     all-ends Q ((_ , end) ∷ rs)   f = f (here refl) ∷ all-ends Q rs (λ m → f (there m))
 
-    -- No row of the lanes' flatMap's listing off an own row's image lies
-    -- under it.
-    off-row : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e l e″} → TR (Pd op N) k e → Unpinned e → ¬ Rel.Late R N k → TR (CoreQ op N) l e″ → ¬ l ⊑ Rel.φ R N k → ¬ Rel.φ R N k ⊑ l
-    off-row N {k} {l = l} {e″} x u nl y na (zs , eq) with Corr.row→ (Rel.corr R N) x u
-    ... | inj₂ (_ , lt , _)      = nl lt
-    ... | inj₁ ((_ , yφ , _) , _) = go zs eq
-      where
-        go : ∀ zs → l ≡ Rel.φ R N k ⊕ zs → ⊥
-        go []      e = na ([] , sym (trans (⊕-identityʳ l) (trans e (⊕-identityʳ (Rel.φ R N k)))))
-        go (a ∷ w) e = core-flat {op} {N} yφ (subst (λ z → TR (CoreQ op N) z e″) e y)
-
     -- A put of the lanes' flatMap's past its end lies off the end's image:
     -- past it, and no listed row lies under another.
     cb-put-off-end : ∀ N ⦃ _ : OkAt Sp N ⦄ {k k′ e′ l′ e″} → TR (Pd op N) k end → ¬ Rel.Late R N k → TR (Pd op N) k′ e′
@@ -268,10 +190,6 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             before = RestAt.put-past Rs N xe tt nl x′ (pu , e″ , y) lt
             off : ¬ Rel.φ R N k ⊑ l′
             off = cb-put-off-end N xe nl x′ pu y lt
-
-    T→≡ : ∀ {b} → T b → b ≡ true
-    T→≡ {true}  _ = refl
-    T→≡ {false} ()
 
     -- The outer's end, read by the lanes' flatMap, lies at or before the
     -- flatMap's end's image: the flatMap ends past `each`'s end, which
@@ -388,11 +306,11 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         f₂′ {k} zs zs* x (l′ , pu , refl , _) kk = subst (Fair (maps env) ρ N w w* asPut (k ⊕ˡ zs)) (⊕ˡ-++ l′ (ix 0 ∷ []) zs*) (f₂ zs (ix 0 ∷ zs*) x pu kk)
 
     xTo : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → X N z z* → X′ N z z*
-    xTo {N} {z} {z*} xr@(ec , bf) = ec , bdFair below′ (BdFair.ords bf) (BdFair.apart bf)
+    xTo {N} {z} {z*} ((ec , bf) , sees) = ec , bdFair below′ (BdFair.ords bf) (BdFair.apart bf)
       where
         below′ : ∀ {y} → Own (TR (Pd op N)) (Rel.Late R N) y → ∀ l ls l* ls* → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (CB.φ′ N y ⊕ˡ (l* ∷ ls*)) asRoot z z*
         below′ {y} o@(_ , x , _ , nl) l ls l* ls* = byEnd N y (λ v → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (v ⊕ˡ (l* ∷ ls*)) asRoot z z*)
-          (λ en → cb-end-bd N xr x en nl l ls l* ls*)
+          (λ en → E.end-bd N bf sees x en l ls l* ls*)
           (λ _ → subst (λ v → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) v asRoot z z*) (⊕ˡ-++ (Rel.φ R N y) (CB.tail N y) (l* ∷ ls*))
                    (BdFair.below bf o l ls (hd N y) (tl N y ++ l* ∷ ls*)))
 
@@ -400,7 +318,7 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     ownSeat : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e} → TR (Pd op N) y e → Unpinned e → ¬ Rel.Late R N y → ∀ l ls l* ls*
             → Seated (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (CB.φ′ N y ⊕ˡ (l* ∷ ls*))
     ownSeat N {y} x un nl l ls l* ls* =
-        byEnd N y (λ v → Seated (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (v ⊕ˡ (l* ∷ ls*))) (λ en → cb-end-seat N x en nl l ls l* ls*)
+        byEnd N y (λ v → Seated (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (v ⊕ˡ (l* ∷ ls*))) (λ en → E.end-seat N x en l ls l* ls*)
           (λ _ → subst (Seated (maps env) ρ N (y ⊕ˡ (l ∷ ls))) (⊕ˡ-++ (Rel.φ R N y) (CB.tail N y) (l* ∷ ls*)) (RestAt.own-seat Rs N x un nl l ls (hd N y) (tl N y ++ l* ∷ ls*)))
 
     -- A HOT'S HANG CUTS THE SCAN'S ROWS AS IT CUTS EVERY SUBSCRIPTION: the
@@ -441,7 +359,7 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     bcorrX : ∀ N ⦃ _ : OkAt Sp N ⦄ → IW.BCorrX N (X′ N)
     bcorrX N = record { to = to′ ; from = from′ }
       where
-        C = RestAt.bcorr-env Rs N
+        C = E.bcorr N
 
         to′ : ∀ {b g} → CB.cb-bd N b g → Σ Pos λ b* → Σ Tag λ g* → CB.cb-bd* N b* g* × IW.Between N b b* × IW.PutAfter N b b* × X′ N b b* × IW.TagToX N (X′ N) g g*
         to′ (FlatW.ownB x) = let (b* , g* , y , btw , pa , xr , tg) = IRX.BCorrX.to C x in
@@ -472,23 +390,25 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     comb-order : RestAt (maps env) ρ p p* R′
     comb-order = record
-      { linked = λ N {k} x u nl → byEnd N k (Linked k) (λ en → cb-end-linked N x en nl) (λ _ → linked-r* (RestAt.linked Rs N x u nl) (CB.tail N k))
-      ; cuts = λ N {k} x sh → byEnd N k (AlignedAt (maps env) ρ N k) (λ en → cb-end-cuts N x en) (λ _ → alignedAt-r* {Ψ = maps env} {ρ = ρ} {N = N} {q = k} (RestAt.cuts Rs N x sh) (CB.tail N k))
+      { linked = λ N {k} x u nl → byEnd N k (Linked k) (λ en → E.end-linked N x en) (λ _ → linked-r* (RestAt.linked Rs N x u nl) (CB.tail N k))
+      ; cuts = λ N {k} x sh → byEnd N k (AlignedAt (maps env) ρ N k) (λ en → E.end-cuts N x en) (λ _ → alignedAt-r* {Ψ = maps env} {ρ = ρ} {N = N} {q = k} (RestAt.cuts Rs N x sh) (CB.tail N k))
       ; seen = λ N {q} {q*} al′ ct qp → let A = RestAt.seen Rs N al′ ct qp in
-          alike (λ {k} {e} x u nl → byEnd N k (Lvl q q* k) (λ en → cb-end-seen N al′ ct qp x en nl)
+          alike (λ {k} {e} x u nl → byEnd N k (Lvl q q* k) (λ en → E.end-seen N al′ ct qp x en)
                     (λ _ → lvl-sub* (cut A x u nl) (qφ {N} {q*} {k} {e} (proj₁ ct qp) x u nl) (CB.tail N k)))
                 (λ {k} {e} {l} x pp → seenPut N al′ ct qp x pp)
                 (λ {k} {_} {v} {ys} x eq → ⊥-elim (before-lane {p = p} {k = k} {v = v} {ys = ys} qp (Rel.after R′ x) eq))
       ; bcorr-env = bcorrX
       ; apart = λ N {k} {k′} x x′ u u′ nl nl′ ne →
-          byEnd N k (λ v → ¬ v ⊑ CB.φ′ N k′) (λ en → proj₁ (cb-end-apart N x en x′ u′ nl nl′ ne))
-            (λ ek → byEnd N k′ (λ v′ → ¬ (Rel.φ R N k ⊕ˡ CB.tail N k) ⊑ v′)
-              (λ en′ → subst (λ v → ¬ v ⊑ CB.φ′ N k′) (CB.φ′-re ek) (proj₂ (cb-end-apart N x′ en′ x u nl′ nl (λ eq → ne (sym eq)))))
+          byEnd N k (λ v → ¬ v ⊑ CB.φ′ N k′)
+            (λ en → byEnd N k′ (λ v′ → ¬ CB.φ′ N k ⊑ v′) (λ en′ → ⊥-elim (ne (E.end-one N x en x′ en′)))
+              (λ _ → proj₁ (E.end-apart N x en x′ u′ nl′ ne (CB.tail N k′))))
+            (λ _ → byEnd N k′ (λ v′ → ¬ (Rel.φ R N k ⊕ˡ CB.tail N k) ⊑ v′)
+              (λ en′ → proj₂ (E.end-apart N x′ en′ x u nl (λ eq → ne (sym eq)) (CB.tail N k)))
               (λ _ → apart-ext (CB.tail N k) (CB.tail N k′) (RestAt.apart Rs N x x′ u u′ nl nl′ ne) (RestAt.apart Rs N x′ x u′ u nl′ nl (λ eq → ne (sym eq)))))
       ; put-apart = λ N {k} {e} {l} {k′} x pt x′ u′ nl′ lt →
-          byEnd N k′ (λ v → ¬ l ⊑ v ⊎ l ≡ v) (λ en → cb-end-put N x pt x′ en nl′ lt) (λ _ → putApart N x pt x′ u′ nl′ lt)
+          byEnd N k′ (λ v → ¬ l ⊑ v ⊎ l ≡ v) (λ en → inj₁ (E.end-put N x pt x′ en lt)) (λ _ → putApart N x pt x′ u′ nl′ lt)
       ; put-past = putPast
-      ; twin = λ N {b} {u₀} {u*} F {k} x u nl → byEnd N k (Order b u₀ u* k) (λ en → cb-end-twin N F x en nl)
+      ; twin = λ N {b} {u₀} {u*} F {k} x u nl → byEnd N k (Order b u₀ u* k) (λ en → E.end-twin N F x en)
           (λ _ → ord-down {b} {u₀} {u*} {k} {Rel.φ R N k} [] (CB.tail N k) (RestAt.twin Rs N F x u nl))
       ; put-ahead = λ N F nu x pt → putAhead N F nu x pt
       ; put-to = λ N ec F x pt lt → putTo N ec F x pt lt
@@ -496,11 +416,11 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       ; pin-fair = pinFair
       ; pin-own = pinOwn
       ; fair-below = λ N {y} x un nl l ls l* ls* →
-          byEnd N y (λ v → Parts (maps env) ρ R′ N (y ⊕ˡ (l ∷ ls)) (v ⊕ˡ (l* ∷ ls*)) (λ k → ¬ k ≡ y)) (λ en → cb-below-end N x en nl l ls l* ls*)
-            (λ ey → partsTo (λ zs zs* x′ en′ nl′ kk → cb-end-below N x un nl (nend ey) x′ en′ nl′ kk l ls l* ls* zs zs*)
+          byEnd N y (λ v → Parts (maps env) ρ R′ N (y ⊕ˡ (l ∷ ls)) (v ⊕ˡ (l* ∷ ls*)) (λ k → ¬ k ≡ y)) (λ en → partsTo (λ _ _ x′ en′ _ kk → ⊥-elim (kk (E.end-one N x′ en′ x en))) (E.below-end N x en l ls l* ls*))
+            (λ ey → partsTo (λ zs zs* x′ en′ nl′ kk → subst (λ v → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) v asRow _ _) (⊕ˡ-++ (Rel.φ R N y) (CB.tail N y) (l* ∷ ls*)) (E.end-below N x un nl x′ en′ kk l ls (hd N y) (tl N y ++ l* ∷ ls*) zs zs*))
               (subst (λ v → Parts (maps env) ρ R N (y ⊕ˡ (l ∷ ls)) v (λ k → ¬ k ≡ y)) (⊕ˡ-++ (Rel.φ R N y) (CB.tail N y) (l* ∷ ls*))
                 (RestAt.fair-below Rs N x un nl l ls (hd N y) (tl N y ++ l* ∷ ls*))))
-      ; fair-apart = λ N G → partsTo (λ zs zs* x en nl _ → cb-end-fair N G x en nl zs zs*) (RestAt.fair-apart Rs N G)
+      ; fair-apart = λ N G → partsTo (λ zs zs* x en nl _ → E.end-fair N G x en zs zs*) (RestAt.fair-apart Rs N G)
       ; own-seat = ownSeat
       ; put-roots = putRoots }
       where
@@ -553,7 +473,7 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         -- past the scan's image, past the lanes' flatMap's
         img-past : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e p′} → TR (Pd op N) y e → ¬ Rel.Late R N y → CB.φ′ N y ≺ p′ → Rel.φ R N y ≺ p′
         img-past N {y} {p′ = p′} x nl = byEnd N y (λ v → v ≺ p′ → Rel.φ R N y ≺ p′)
-          (λ en lt → ≺-trans {Rel.φ R N y} {CB.φ′ N y} {p′} (cb-end-after N x en nl) lt)
+          (λ en lt → ≺-trans {Rel.φ R N y} {CB.φ′ N y} {p′} (E.end-after N x en) lt)
           (λ _ → ≼-≺-≺ {Rel.φ R N y} {Rel.φ R N y ⊕ˡ CB.tail N y} {p′} (≼-ˡ (Rel.φ R N y) (CB.tail N y)))
 
         pinFair : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair (maps env) ρ N p p* asRow u u* → ∀ {k r l p′} → TR (Pd op N) k (pin r) → CB.Put′ N k l → TR (CB.Q′ N) l (pin p′)
@@ -568,7 +488,7 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                  → ∀ l ls l* ls* → ∀ {t c r r*} → instantOf y ≡ cascade t r c → instantOf m ≡ cascade t r* c
                  → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (CB.φ′ N y ⊕ˡ (l* ∷ ls*)) asRoot r r*
         putRoots N {y} {m = m} x un nl x′ pt@(l′ , pu , refl , _) l ls l* ls* {r = r₀} {r*} i i* =
-          byEnd N y (λ v → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (v ⊕ˡ (l* ∷ ls*)) asRoot r₀ r*) (λ en → cb-end-roots N x en nl x′ pt l ls l* ls* i i*)
+          byEnd N y (λ v → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (v ⊕ˡ (l* ∷ ls*)) asRoot r₀ r*) (λ en → ⊥-elim (E.end-noput N x en (proj₁ (proj₂ pt))))
             (λ _ → subst (λ v → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) v asRoot r₀ r*) (⊕ˡ-++ (Rel.φ R N y) (CB.tail N y) (l* ∷ ls*))
               (RestAt.put-roots Rs N x un nl x′ pu l ls (hd N y) (tl N y ++ l* ∷ ls*) i (trans (sym (inst-ˡ l′ (ix 0 ∷ []))) i*)))
 

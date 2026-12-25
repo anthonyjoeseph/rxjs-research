@@ -132,7 +132,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     P′ = Pd op
     Q′ = λ N → listC (3 + N) n (inner op) (ρ*c N) c₂
 
-    open CombCorr n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op public using (cA; rB; core-hot; module Last)
+    open CombCorr n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op public using (cA; rB; Rd; core-hot; module Last)
 
     -- The last of the branches' ends, as the merge over them ends.
     aEnd : ℕ → Pos

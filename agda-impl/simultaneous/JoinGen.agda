@@ -48,7 +48,7 @@ open import simultaneous.TableKit using (TR)
 open import simultaneous.HorizonCorr using (ix0-first; module Inter; Own; OwnPut; Btw; PB; PA; module SubX)
 open import simultaneous.TablePos using (asRow; asRoot; asPut; Ren; wk; _⊕ˡ_; ⊑-⊕ˡ)
 open import simultaneous.TableDen using (Aligned; Admits; dbd; tab-at)
-open import simultaneous.TableFair using (EnvCut; Meet; LinkedOn; BdFair; Fair; Hung; Seated; seat-dn; seat-of)
+open import simultaneous.TableFair using (EnvCut; Meet; LinkedOn; BdFair; Fair; Hung; Seated; seat-dn) renaming (seat-of to seated-at)
 open import simultaneous.TableEnv using (cut-to; cut-from; World; EnvR; maps; lw; lw*; SameBd; Out; RestAt)
 open import simultaneous.Hung using (hung-row; hung-put)
 open import simultaneous.MergeCorr using (module MergeCorr)
@@ -126,7 +126,7 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       Hung₀ = Hung (maps env)
 
       src-seat : ∀ N ⦃ _ : OkAt Sp N ⦄ → Seated (maps env) ρ N p sp*
-      src-seat N = seat-dn [] (ix 1 ∷ last ∷ sub (p* ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ []) (seat-of lk N)
+      src-seat N = seat-dn [] (ix 1 ∷ last ∷ sub (p* ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ []) (seated-at lk N)
 
     src-hung : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → oM N k e → Unpinned e → ¬ RO.Late N k → ∀ zs zs* → Hung₀ N asRow (k ⊕ˡ zs) (RO.φ N k ⊕ˡ zs*)
     src-hung N x un nl = hung-row env N (src-seat N) (Out.rest Os) x un nl
@@ -143,7 +143,7 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           rcH : OkAt (LaneRec.Sl R) N
           rcH = rc-ok N xo
         ls-seat : Seated (maps env) ρ N (RS N xo) (laneX (RS* N xo))
-        ls-seat = seat-of (LaneRec.lkX R) N
+        ls-seat = seated-at (LaneRec.lkX R) N
 
       lane-hung : ∀ {k e} → RT N xo k e → RS N xo ≺ k → Unpinned e → ¬ Late′ N k → Hung₀ N asRow k (φ′ N k)
       lane-hung {k} y ly un nl = subst (Hung₀ N asRow k) (trans (sym (lφ-ˡ R k)) (sym (lane-φ xo y ly)))

@@ -34,7 +34,7 @@ open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Cut using (capprox; capprox-is)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≼-trans; ≺-trans; ≺-irrefl; ≺-ext; ≼-≺-≺; ≺-≼-≺)
 open import denotation.Laws.Reads using (row-is)
-open import denotation.Laws.Worlds using (InvAt; PinBy)
+open import denotation.Laws.Worlds using (_⊑_; InvAt; PinBy)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf; rows; ends)
 open import quickcheck.Tabled.Exact.Base using (ends⁻; ends⁺)
@@ -42,9 +42,9 @@ open import simultaneous.AnnRows using (cd-tr)
 open import simultaneous.CombImage using (module Path; module Carry; PutC; echoEv)
 open import simultaneous.CombShows using (module Showing)
 open import simultaneous.FedRows using (hb; mapEv; mp-to; mp-fr)
+open import simultaneous.Horizon using (sub-between)
 open import simultaneous.HorizonTree using (Cut; bodyρ; bodyU; srcL)
 open import simultaneous.HotSeat using (module Seat)
-open import simultaneous.InsideInst using (sw-inst-in)
 open import simultaneous.LaneEndSched using (tr-in; tr-out)
 open import simultaneous.LayerHots using (module LayerHots)
 open import simultaneous.Listing using (listC; UncutEnv)
@@ -58,7 +58,7 @@ open import simultaneous.TableDen using (DenOf; den; den-ex; tab-at; tab-func; d
 open import simultaneous.TableEnv using (EnvR; Heard; heard-in; lw; lw*)
 open import simultaneous.TableFlat using (module Flat; in-if)
 open import simultaneous.TableKit using (TR; Rows)
-open import simultaneous.TablePos using (Ren; wk; _⊕ˡ_; inst-ˡ; ord-ext)
+open import simultaneous.TablePos using (Ren; wk; _⊕ˡ_; ⊑-⊕ˡ; inst-ˡ; ord-ext)
 open import simultaneous.TableRows using (part-≺)
 open import simultaneous.TreeBounded using (listHot)
 open import simultaneous.WatchInst using (watch-in)
@@ -200,19 +200,17 @@ private
   T→≡ {true} _ = refl
 
 -- Which branch the last was, by where its end lies.
-module Which (l es a r₀ r₁ r₂ c R : Pos) (le : (l ⊕ [ sub r₁ ]) ≼ a) (el : (es ⊕ [ sub c ]) ≼ l) where
+module Which (l es a r₀ r₁ c : Pos) (le : (l ⊕ [ sub r₁ ]) ≼ a) (el : (es ⊕ [ sub c ]) ≼ l) where
   last-outer : r₀ ≺ c → ¬ a ≡ es ⊕ [ sub r₀ ]
   last-outer lt eq = ≺-irrefl {l} (≺-trans {l} {l ⊕ [ sub r₁ ]} {l} (≺-ext l [])
     (≼-≺-≺ {l ⊕ [ sub r₁ ]} {es ⊕ [ sub r₀ ]} {l} (subst ((l ⊕ [ sub r₁ ]) ≼_) eq le)
       (≺-≼-≺ {es ⊕ [ sub r₀ ]} {es ⊕ [ sub c ]} {l} (part-≺ es {sub r₀} {sub c} [] [] (T→≡ lt)) el)))
 
-  last-closer : a ≡ es ⊕ˡ (sub R ∷ ix 1 ∷ last ∷ sub r₂ ∷ []) → instantOf a ≡ instantOf l
-  last-closer refl = trans at-es (sym (sw-inst-in {es} {l} {a} (sym at-es)
+  -- An end between two of the outer's readings lies under the outer's.
+  last-under : ∀ {ls} → a ≡ es ⊕ˡ ls → es ⊑ l
+  last-under {ls} eq = sub-between {es} {a} {l} (subst (es ⊑_) (sym eq) (⊑-⊕ˡ es ls))
     (≼-trans {es} {es ⊕ [ sub c ]} {l} (≺→≼ {es} {es ⊕ [ sub c ]} (≺-ext es [])) el)
-    (≺-≼-≺ {l} {l ⊕ [ sub r₁ ]} {a} (≺-ext l []) le)))
-    where
-      at-es : instantOf a ≡ instantOf es
-      at-es = inst-ˡ es (sub R ∷ ix 1 ∷ last ∷ sub r₂ ∷ [])
+    (≼-trans {l} {l ⊕ [ sub r₁ ]} {a} (≺→≼ {l} {l ⊕ [ sub r₁ ]} (≺-ext l [])) le)
 
 ------------------------------------------------------------------------
 -- The scan over the lanes' flatMap
@@ -222,7 +220,7 @@ module CombCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) (op : FlatOp) where
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  open LayerHots n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (CoreQ; sh-past; sh-seat; cl-seat; cl-marks; cl-near; cl-end; cl-end-fr; cl-end-to; sh-near; sh-end-uniq; core-end; core-off)
+  open LayerHots n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (CoreQ; sh-past; sh-seat; cl-seat; cl-marks; cl-near; cl-end; cl-end-fr; cl-end-to; sh-near; sh-end-uniq; core-end; core-off; cb-row-under)
 
   tk : Obs Timeline (IE B ∷ IE B ∷ IE A ∷ ⊤ ∷ Δ) _
   tk = watch Γ (wk (wk (wk (wk ρι))))
@@ -234,6 +232,10 @@ module CombCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
   rB : ℕ → Pos
   rB i = cA ⊕ˡ (ix i ∷ ix 1 ∷ [])
+
+  -- Where the closer reads the outer.
+  Rd : Pos
+  Rd = c₃ ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 1 ]
 
   core-hot : ℕ → Tb.Listed (IE B)
   core-hot N = hotOf (srcL n (core op) {ρ*c} uρ*c c₂ N)
@@ -313,31 +315,45 @@ module CombCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         go : ∀ {l r} e → TR (CoreQ op N) l e → pin r ≡ echoEv e → TR (CoreQ op N) l (pin r)
         go (pin _) y refl = y
 
-    -- That end lies in the lanes' flatMap's end's instant: read off the
-    -- outer's end or the closer's, both under the outer's end, the
-    -- lanes' lies between.
-    a-inst : ∀ {l} → TR (CoreQ op N) l end → instantOf aEnd ≡ instantOf l
-    a-inst {l} y = go (S.Bend.isEnd (a-bend y)) (core-end op N y)
+    -- WHICH END THAT IS: the lanes' flatMap's own, read; or the closer's,
+    -- under the outer's end `es`, where the lanes' flatMap ends reading
+    -- `es` itself, no other row of its lying there.
+    a-at : ∀ {l} → TR (CoreQ op N) l end
+         → aEnd ≡ l ⊕ [ sub (S.rb laneB) ]
+           ⊎ Σ Pos λ es → (es , end) ∈ rows (sh-tab N) × l ≡ es ⊕ [ sub c₁ ] × aEnd ≡ es ⊕ˡ (sub Rd ∷ ix 1 ∷ last ∷ sub (S.rb closeB) ∷ [])
+    a-at {l} y = go (S.Bend.isEnd (a-bend y)) (core-end op N y)
       where
-        module At {es} (el : (es ⊕ [ sub c₁ ]) ≼ l) = Which l es aEnd (S.rb outerB) (S.rb laneB) (S.rb closeB) c₁ (c₃ ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 1 ]) (Fs.a-past y) el
+        module At {es} (el : (es ⊕ [ sub c₁ ]) ≼ l) = Which l es aEnd (S.rb outerB) (S.rb laneB) c₁ (Fs.a-past y) el
+
+        Res = aEnd ≡ l ⊕ [ sub (S.rb laneB) ]
+              ⊎ Σ Pos λ es → (es , end) ∈ rows (sh-tab N) × l ≡ es ⊕ [ sub c₁ ] × aEnd ≡ es ⊕ˡ (sub Rd ∷ ix 1 ∷ last ∷ sub (S.rb closeB) ∷ [])
 
         r₀ : S.rb outerB ≺ c₁
         r₀ = part-≺ c₂ {ix 0} {ix 1} (ix 1 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ []) [] refl
 
-        outer : ∀ {l′ es} → HB outerB l′ end → aEnd ≡ l′ ⊕ [ sub (S.rb outerB) ] → (es , end) ∈ rows (sh-tab N) → (es ⊕ [ sub c₁ ]) ≼ l → instantOf aEnd ≡ instantOf l
+        outer : ∀ {l′ es} → HB outerB l′ end → aEnd ≡ l′ ⊕ [ sub (S.rb outerB) ] → (es , end) ∈ rows (sh-tab N) → (es ⊕ [ sub c₁ ]) ≼ l → Res
         outer h eq ms el with sh-end-uniq N (sh-end h) ms
         ... | refl = ⊥-elim (At.last-outer el r₀ eq)
 
-        closer′ : ∀ {l′ es} → HB closeB l′ end → aEnd ≡ l′ ⊕ [ sub (S.rb closeB) ] → (es , end) ∈ rows (sh-tab N) → (es ⊕ [ sub c₁ ]) ≼ l → instantOf aEnd ≡ instantOf l
+        closer′ : ∀ {l′ es} → HB closeB l′ end → aEnd ≡ l′ ⊕ [ sub (S.rb closeB) ] → (es , end) ∈ rows (sh-tab N) → (es ⊕ [ sub c₁ ]) ≼ l → Res
         closer′ h eq ms el with cl-end-to N h
-        ... | (_ , h₀ , refl) with sh-end-uniq N h₀ ms
-        ...   | refl = At.last-closer el eq
+        ... | (es , h₀ , refl) with sh-end-uniq N h₀ ms
+        ...   | refl = inj₂ (es , ms , cb-row-under op N y ms (At.last-under el {sub Rd ∷ ix 1 ∷ last ∷ sub (S.rb closeB) ∷ []} eq) , eq)
 
-        go : (Σ Branch λ b → Σ Pos λ l → HB b l end × aEnd ≡ l ⊕ [ sub (S.rb b) ]) → (Σ Pos λ es → (es , end) ∈ rows (sh-tab N) × (es ⊕ [ sub c₁ ]) ≼ l) → instantOf aEnd ≡ instantOf l
+        go : (Σ Branch λ b → Σ Pos λ l → HB b l end × aEnd ≡ l ⊕ [ sub (S.rb b) ]) → (Σ Pos λ es → (es , end) ∈ rows (sh-tab N) × (es ⊕ [ sub c₁ ]) ≼ l) → Res
         go (outerB , _ , h , eq) (_ , ms , el) = outer h eq ms el
         go (closeB , _ , h , eq) (_ , ms , el) = closer′ h eq ms el
         go (laneB , l′ , h , eq) _ with end-uniq S.Fa.I (S.Fa.row h) y
-        ... | refl = trans (cong instantOf eq) (inst-ˡ l (sub (S.rb laneB) ∷ []))
+        ... | refl = inj₁ eq
+
+    -- That end lies in the lanes' flatMap's end's instant, under it or
+    -- both under the outer's.
+    a-inst : ∀ {l} → TR (CoreQ op N) l end → instantOf aEnd ≡ instantOf l
+    a-inst {l} y = go (a-at y)
+      where
+        go : _ → instantOf aEnd ≡ instantOf l
+        go (inj₁ eq)                  = trans (cong instantOf eq) (inst-ˡ l (sub (S.rb laneB) ∷ []))
+        go (inj₂ (es , _ , refl , eq)) = trans (cong instantOf eq) (trans (inst-ˡ es (sub Rd ∷ ix 1 ∷ last ∷ sub (S.rb closeB) ∷ [])) (sym (inst-ˡ es (sub c₁ ∷ []))))
 
     -- THE COMBINED SCAN'S CORRESPONDENCE.
     comb-corr : ∀ {φ Put Late Hd} → (∀ {m} → Hd m → Heard ρι ρ* N m) → Corr p c₁ φ Put Late Hd (TR (Pd op N)) (TR (CoreQ op N))

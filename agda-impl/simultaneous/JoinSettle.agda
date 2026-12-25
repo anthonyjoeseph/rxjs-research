@@ -48,7 +48,7 @@ open import simultaneous.TableCorr using (OkAt; Rel; nl-ev; rel-pull; rel-put-pu
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (asRow; Ren; _⊕ˡ_; ⊑-⊕ˡ; Ahead)
 open import simultaneous.TableDen using (Aligned; Admits; admits-row; tab-at; dbd)
-open import simultaneous.TableFair using (LinkedOn; lv-of; Fair; module BdFair; Hung; seat-dn; seat-of)
+open import simultaneous.TableFair using (LinkedOn; lv-of; Fair; module BdFair; Hung; seat-dn) renaming (seat-of to seated-at)
 open import simultaneous.TableEnv using (EnvR; maps; lw; lw*; SameBd; Out; RestAt)
 open import simultaneous.Hung using (hung-row)
 open import simultaneous.LaneCorr using (module LaneCorr)
@@ -417,7 +417,7 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
                 fl = subst (λ w → Fair (maps env) ρ N (q ⊕ [ ix 1 ]) (laneX w) asRow q₁ V) S₂.st≡ (val-fair N xo x₁ ne₁)
 
                 hg : Hung (maps env) N asRow q₁ V
-                hg = hung-row env N (seat-dn [] (ix 1 ∷ last ∷ sub (p* ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ []) (seat-of lk N)) (Out.rest Os)
+                hg = hung-row env N (seat-dn [] (ix 1 ∷ last ∷ sub (p* ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ []) (seated-at lk N)) (Out.rest Os)
                   x₁ tt (nl-ev (RO.corr N) x₁ (λ ())) [] (sub c₁ ∷ ix 1 ∷ ix 0 ∷ [])
 
                 lc₀ : LClear₀ N R′ r
