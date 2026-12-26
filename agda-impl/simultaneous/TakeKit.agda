@@ -228,8 +228,6 @@ module Take {A : Set} (incl : Bool) (keep : A → Bool) where
     live-ok fst {k} x lv (q , a , xq , nk , qk) with fst xq nk
     ... | f , b , xf , nkf , nFf , fq = lv (stop xf nkf nFf) (apart R [ last ] xf x (≼-≺-≺ {f} {q} {k} fq qk))
 
-    -- A TAKE IS RUN-SHAPED.
-    private
   ----------------------------------------------------------------------
   -- Two takes, one way
 

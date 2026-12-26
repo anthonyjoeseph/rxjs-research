@@ -79,36 +79,22 @@ table kept for those three. The per-former row lemmas on the listing
 side (`*-is`, `of-rows`, `ListAfter`, `ListPin`; 161 modules mention
 the listing) would then be the denotation's laws. Not attempted.
 
-## 4. `Rel`'s 27 fields
+## 4. `Rel`'s fields
 
-| Fields | Finding |
-| --- | --- |
-| `got*` | Read nowhere. Built at 7 sites. Delete. |
-| `bk`, `in-bk`, `pb-few` | Derivable. The one reader wants membership only, and a cut's own positions list every preimage. `scratch/RelLean.agda`. |
-| `across`, `steady` | Four builders make both from one `Stable` proof. One field would do for two. |
-| `func`, `func*`, `flat`, `flat*`, `got`, `Bd`, `Bd*`, `bounded`, `bounded*` | One-sided facts about a program's table. Every `Out` holds a `Rel` at `Tab n o` and `Tab* n ρι o`, where `tab-func`, `tab-flat`, `got-ok`, `tree-bounded` prove them once and `bd-pin`/`bd-pin*` already pin the boundaries. Fields only because `Rel` is indexed by arbitrary tables. |
-| `pin-in`, `pin-in*`, `after`, `after*`, `pin-after*` | Also one-sided. No general lemma exists yet; would need one per fact, by induction on the program. |
-| `φ`, `Put`, `Late`, `Hd`, `corr`, `bcorr`, `after-φ` | The relation itself. Stay. |
+**Landed**, in `simultaneous/TableCorr.agda`: `Rel` has 11 fields, from
+27.
 
-Indexing `Rel` by the program instead of by two tables would move up to
-14 fields out of the record, leaving about 10. Each of the roughly 13
-builders would stop transporting them.
+- A `Side` holds one table's own facts: at most one event a position,
+  no row under another, pins in range, rows past the subscription, rows
+  within the boundaries. `Rel` has one per table, `side` and `side*`.
+- `TableSide.tab-side` proves a `Side` for any program, so no builder
+  proves these facts itself.
+- `Rel` is indexed by the two boundary families. `Out` names the
+  programs' own there, so nothing pins them separately.
+- The row lists (`bk`, `in-bk`, `pb-few`) are gone: the one reader uses
+  the cut's own rows.
 
-### The course, in code
-
-`scratch/RelCore.agda` is the draft: `Core`, indexed by the program,
-has 10 fields; `full` rebuilds today's `Rel` from it, so nothing that
-reads a `Rel` has to change. It typechecks.
-
-1. Move `Core` and `full` into `simultaneous/TableEnv.agda`, beside `Out`.
-2. One builder at a time, leaves first (`TableOf`, `TableSpin`,
-   `TableCold`, `TableMap`, `TableScan`, `TableTake`, `TableDefer`,
-   then connect, then the flatMap layers): build a `Core`, return
-   `full a a* core`, delete the builder's own one-sided proofs. A
-   builder whose boundary is not literally `bdP`/`bd` carries its
-   `bcorr` along the `SameBd` it already proves for `Out`.
-3. When every builder is through `full`: `Out.rel` becomes a `Core`,
-   `bd-pin`/`bd-pin*` go, readers call the general lemmas directly,
-   and `Rel` is deleted.
-4. Separately: give `Rel.pb-few` a row hypothesis (its one reader,
-   `RootErasure.pb-list`, has one). Then `pb-few` leaves `Core` too.
+**Indexing by the program does not fit every layer.** A flatMap's middle
+layers relate cuts that are no program's listing: the plain flatMap less
+its source's pins, against the join core's elaboration. Such a layer has
+boundaries but no program to name.
