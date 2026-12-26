@@ -257,7 +257,9 @@ module ReaderSeat {Γ A} n (s : Obs Timeline Γ A)
 
     fair-below : ∀ {y e} → t y e → Unpinned e → ¬ Lateᵣ N y → ∀ l ls l* ls*
                → PartsOf (Ψ′ Rs) ρ′ N t (φᵣ N) (Putᵣ N) (Lateᵣ N) (y ⊕ˡ (l ∷ ls)) (φᵣ N y ⊕ˡ (l* ∷ ls*)) (λ k → ¬ k ≡ y)
-    fair-below x un nl l ls l* ls* = R.read-below (_ , x , un , nl) l ls l* ls* (λ o ne → pair o (_ , x , un , nl) ne) (λ x′ pl _ → put-pair x′ pl (_ , x , un , nl)) clrd
+    fair-below {y} x un nl l ls l* ls* = R.read-below (_ , x , un , nl) l ls l* ls* 
+      (λ {k} o ne → twin-ext {k} {φᵣ N k} {y} {φᵣ N y} [] [] (l ∷ ls) (l* ∷ ls*) (pair o (_ , x , un , nl) ne))
+      (λ {k} {_} {l′} zs zs* x′ pl _ → as-ah (as-ext {k} {l′} {y} {φᵣ N y} zs zs* (l ∷ ls) (l* ∷ ls*) (put-pair x′ pl (_ , x , un , nl)))) clrd
 
     fair-apart : ∀ {w w*} → Good (Ψ′ Rs) ρ′ N q q* w w* → PartsOf (Ψ′ Rs) ρ′ N t (φᵣ N) (Putᵣ N) (Lateᵣ N) w w* (λ _ → ⊤)
     fair-apart G = R.read-apart G clrd

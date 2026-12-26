@@ -37,8 +37,8 @@ open import simultaneous.Readings using (instantOf)
 open import simultaneous.TableCorr using (OkAt; nl-ev; module Rel)
 open import simultaneous.TableDen using (Admits; Aligned; dlist; drow; row-free; admits-step; tab-at; under-w; w-mono; Maps)
 open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*; shown-un)
-open import simultaneous.TableFair using (LinkedOn; Live; Fair; fair; fair-wk; Cue; Seated; in-lane; hots; lanes; over; held; seat-of; lv-of; seat-wk)
-open import simultaneous.HotOff using (LaneOff; OffHot; ReadAt; gone; laned)
+open import simultaneous.TableFair using (LinkedOn; Live; Fair; fair; fair-wk; Cue; Seated; in-lane; hots; lanes; over; held; mkLanes; under; seat-of; lv-of; seat-wk)
+open import simultaneous.HotOff using (Lone; OffHot; ReadAt; gone; itself; laned; lies; within)
 open import simultaneous.TableHot using (annZs; module ConnEnv)
 open import simultaneous.TableKit using (Rows; TR)
 open import simultaneous.TablePos using (Mode; asRow; asRead; asPut; Order; Placed; Alike; alike; cut; cut-put; Ren; ψ; π; Tab; Tab*; shownᵇ;
@@ -164,19 +164,22 @@ module ConnOld {Γ A} n (s : Obs Timeline Γ A)
 
     -- AND READS THE OLD HOT AS BEFORE: a row in a lane of the new hot's
     -- would have a source row lead an old hot's.
-    old-off : OffHot (maps env) ρ j R N → OffHot (Ψ′ Rs) ρ′ (there j) R N
+    old-off : OffHot (maps env) ρ j N q q* T₁ (Rel.φ R N) (Rel.Put R N) (Rel.Late R N) → OffHot (Ψ′ Rs) ρ′ (there j) N q q* T₁ (Rel.φ R N) (Rel.Put R N) (Rel.Late R N)
     old-off off = record
       { rows = λ x un nl → at (λ ((e , r , _) , _) → e , r) (OffHot.rows off x un nl)
       ; puts = λ x pl → at (λ (r , _) → r) (OffHot.puts off x pl) }
       where
-        at : ∀ {C y m} → (∀ {h h*} → C h h* → Σ _ (Rows (lookup (ρ N) j) h)) → ReadAt (maps env) ρ N C q q* y m → ReadAt (Ψ′ Rs) ρ′ N C q q* y m
-        at _  (gone ws e e*)          = gone ws e e*
-        at rw (laned {h} {h*} c refl ti fn) = laned c refl ti fn′
+        at : ∀ {C y m} → (∀ {h h*} → C h h* → Σ _ (Rows (lookup (ρ N) j) h)) → ReadAt (maps env) ρ N C (Lone T₁ q) q q* y m → ReadAt (Ψ′ Rs) ρ′ N C (Lone T₁ q) q q* y m
+        at _  (gone ws so e e*)              = gone ws (λ {_} {_} → so) e e*
+        at rw (laned {h} {h*} ws c refl e li) = laned ws c refl e (lies it (mkLanes wi))
           where
-            fn′ : ∀ {X} (i : X ∈ A ∷ Γ) {h′ v ys} → Live (Ψ′ Rs) ρ′ N i h′ → h ⊕ [ sub q ] ≡ h′ ⊕ˡ (sub v ∷ ys) → LaneOff q q* h h* _ h′ (ψ (Ψ′ Rs i N) h′) v
-            fn′ (there i)   {h′} {v} {ys} = fn i {h′} {v} {ys}
-            fn′ (here refl) {h′} {v} {ys} (_ , r′ , _) eq = ⊥-elim (row-free n s uρ (lw env) (admits-step (lw env) a) N (src-row N r′) j (proj₂ (rw c)) (le (lane-snoc h (sub q) {h′} {v} {ys} eq)))
-              where
-                le : (h ≡ h′ × sub q ≡ sub v) ⊎ (Σ (List Label) λ ys′ → h ≡ h′ ⊕ˡ (sub v ∷ ys′)) → h′ ⊑ h
-                le (inj₁ (e , _))    = subst (h′ ⊑_) (sym e) (⊑-refl h′)
-                le (inj₂ (ys′ , e₁)) = subst (h′ ⊑_) (sym e₁) (⊑-⊕ˡ h′ (sub v ∷ ys′))
+            no-src : ∀ {k e} → SrcRows N k e → ¬ k ⊑ h
+            no-src r = row-free n s uρ (lw env) (admits-step (lw env) a) N (src-row N r) j (proj₂ (rw c))
+
+            it : ∀ {X} (i : X ∈ A ∷ Γ) → Live (Ψ′ Rs) ρ′ N i h → h* ≡ ψ (Ψ′ Rs i N) h
+            it (here refl) (_ , r , _) = ⊥-elim (no-src r (⊑-refl h))
+            it (there i)               = itself li i
+
+            wi : ∀ {X} (i : X ∈ A ∷ Γ) {k x ys} → Live (Ψ′ Rs) ρ′ N i k → h ≡ k ⊕ˡ (sub x ∷ ys) → Σ Pos λ x* → Σ (List Label) λ ys* → h* ≡ ψ (Ψ′ Rs i N) k ⊕ˡ (sub x* ∷ ys*)
+            wi (here refl) {k} {x} {ys} (_ , r , _) e₁ = ⊥-elim (no-src r (subst (k ⊑_) (sym e₁) (⊑-⊕ˡ k (sub x ∷ ys))))
+            wi (there i)   {k} {x} {ys}                = under (within li) i {k} {x} {ys}

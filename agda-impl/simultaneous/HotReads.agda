@@ -293,7 +293,7 @@ module Reader {Γ X A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) N (i : X �
     -- Seen from where the subscription and the hots are, and each row and
     -- put ordered against.
     parts : ∀ {w w*} {Keep : Pos → Set} → Fair Ψ ρ N w w* asRead q q* → Abroad Ψ ρ N w w*
-          → (∀ {k} → Own′ k → Keep k → Twin k (φ k) w w*) → (∀ {k e l} → t k e → Puts k l → Keep k → Aside k l w w*)
+          → (∀ {k} → Own′ k → Keep k → Twin k (φ k) w w*) → (∀ {k e l} zs zs* → t k e → Puts k l → Keep k → Order asPut (k ⊕ˡ zs) (l ⊕ˡ zs*) w w*)
           → Cleared Keep → PartsOf Ψ ρ N t φ Puts Late w w* Keep
     parts {w} {w*} {Keep} Fq Ab tw as cl = rw , pt
       where
@@ -302,17 +302,17 @@ module Reader {Γ X A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) N (i : X �
           (twin-ext zs zs* [] [] (tw (_ , x , un , nl) kp)) (Cleared.rows cl zs zs* (_ , x , un , nl) kp)
         pt : ∀ {k e l} zs zs* → t k e → Puts k l → Keep k → Fair Ψ ρ N w w* asPut (k ⊕ˡ zs) (l ⊕ˡ zs*)
         pt {k} {_} {l} zs zs* x pl kp = read-fair hidden Fq Ab (OffHot.puts off x pl) (proj₂ (Cleared.puts cl zs zs* x pl kp)) {asPut} zs zs*
-          (as-ah (as-ext {k} {l} {w} {w*} zs zs* [] [] (as x pl kp))) (proj₁ (Cleared.puts cl zs zs* x pl kp))
+          (as zs zs* x pl kp) (proj₁ (Cleared.puts cl zs zs* x pl kp))
 
   -- From a subscription it is another part of.
   read-apart : ∀ {w w*} → Good Ψ ρ N q q* w w* → Cleared (λ _ → ⊤) → PartsOf Ψ ρ N t φ Puts Late w w* (λ _ → ⊤)
   read-apart {w} {w*} G = parts (fair-rd (back G)) (beyond G)
     (λ {k} o _ → twin-sym {w} {w*} {k} {φ k} (read-twin (there′ G) (row o)))
-    (λ x pl _ → read-put (there′ G) (OffHot.puts off x pl))
+    (λ {k} {_} {l} zs zs* x pl _ → as-ah (as-ext {k} {l} {w} {w*} zs zs* [] [] (read-put (there′ G) (OffHot.puts off x pl))))
 
   -- From under one of its rows.
-  read-below : ∀ {y} → Own′ y → ∀ l ls l* ls* → (∀ {k} → Own′ k → ¬ k ≡ y → Twin k (φ k) y (φ y))
-             → (∀ {k e l′} → t k e → Puts k l′ → ¬ k ≡ y → Aside k l′ y (φ y))
+  read-below : ∀ {y} → Own′ y → ∀ l ls l* ls* → (∀ {k} → Own′ k → ¬ k ≡ y → Twin k (φ k) (y ⊕ˡ (l ∷ ls)) (φ y ⊕ˡ (l* ∷ ls*)))
+             → (∀ {k e l′} zs zs* → t k e → Puts k l′ → ¬ k ≡ y → Order asPut (k ⊕ˡ zs) (l′ ⊕ˡ zs*) (y ⊕ˡ (l ∷ ls)) (φ y ⊕ˡ (l* ∷ ls*)))
              → Cleared (λ k → ¬ k ≡ y) → PartsOf Ψ ρ N t φ Puts Late (y ⊕ˡ (l ∷ ls)) (φ y ⊕ˡ (l* ∷ ls*)) (λ k → ¬ k ≡ y)
   read-below {y} oy l ls l* ls* tw as cl = go (row oy) refl
     where
@@ -321,8 +321,7 @@ module Reader {Γ X A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) N (i : X �
       go r@(laned ws (lv , refl) refl refl _) em =
         parts (subst (λ z → Fair Ψ ρ N _ (z ⊕ˡ (l* ∷ ls*)) asRead q q*) (sym em) (fair-dn (l ∷ ls) (l* ∷ ls*) (self-fair ws r lv)))
           (subst (λ z → Abroad Ψ ρ N _ (z ⊕ˡ (l* ∷ ls*))) (sym em) (abroad-dn (l ∷ ls) (l* ∷ ls*) (row-abroad r)))
-          (λ {k} o ne → twin-ext {k} {φ k} {y} {φ y} [] [] (l ∷ ls) (l* ∷ ls*) (tw o ne))
-          (λ {k} {_} {l′} x pl ne → as-ext {k} {l′} {y} {φ y} [] [] (l ∷ ls) (l* ∷ ls*) (as x pl ne)) cl
+          tw as cl
 
   -- Whatever subscribes under one, seated, and seeing what made its puts.
   read-seat : ∀ {y} → Own′ y → Clears Ψ ρ N asRow y (φ y) → Set-in y → ∀ l ls l* ls* → Seated Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φ y ⊕ˡ (l* ∷ ls*))
