@@ -15,8 +15,8 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Properties using (∷-injectiveˡ)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ)
-open import Data.Product using (_×_; _,_; proj₁)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Product using (_×_; _,_; proj₁; proj₂)
+open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Relation.Nullary using (¬_)
@@ -56,6 +56,39 @@ head-of y a w t b rest (zs , eq) = sym (∷-injectiveˡ (⊕-cancelˡ y (b ∷ r
     e : y ⊕ (b ∷ rest) ≡ y ⊕ ((a ∷ w) ++ t ++ zs)
     e = trans (⊕-ˡ y (b ∷ rest)) (trans eq (trans (cong (_⊕ zs) (sym (⊕-ˡ (y ⊕ (a ∷ w)) t)))
           (trans (⊕-assoc (y ⊕ (a ∷ w)) t zs) (⊕-assoc y (a ∷ w) (t ++ zs)))))
+
+-- Two pairs aside down a walk are aside, neither over the other above it.
+as-back : ∀ {k m y y*} ys ys* → ¬ k ⊑ y → ¬ y ⊑ k → ¬ m ⊑ y* → ¬ y* ⊑ m → Aside k m (y ⊕ˡ ys) (y* ⊕ˡ ys*) → Aside k m y y*
+as-back {k} {m} {y} {y*} ys ys* a b c d (o , _) =
+  mk⇔ (λ h → ord-back [] ys* c d (Equivalence.to o (ord-ext [] ys a h))) (λ h → ord-back [] ys a b (Equivalence.from o (ord-ext [] ys* c h)))
+  , a , b , c , d
+
+-- A pair ahead of everything under a row is aside from the row.
+as-over : ∀ {k m y y*} → ¬ k ⊑ y → (∀ l ls l* ls* → Ahead k m (y ⊕ˡ (l ∷ ls)) (y* ⊕ˡ (l* ∷ ls*))) → Aside k m y y*
+as-over {k} {m} {y} {y*} na F = as-back (ix 0 ∷ []) (ix 0 ∷ []) na nb c d (o , a′ , b′ , c′ , d′)
+  where
+    under : ∀ {z x} zs → z ≡ x ⊕ zs → z ≡ x ⊕ˡ zs
+    under {x = x} zs e = trans e (⊕-ˡ x zs)
+
+    F₀ = F (ix 0) [] (ix 0) []
+    o  = proj₁ F₀
+    c′ = proj₁ (proj₂ F₀)
+    d′ = proj₁ (proj₂ (proj₂ F₀))
+    b′ = proj₂ (proj₂ (proj₂ F₀))
+
+    nb : ¬ y ⊑ k
+    nb ([] , e)     = na ([] , sym (trans (⊕-identityʳ k) (trans e (⊕-identityʳ y))))
+    nb (l ∷ ls , e) = proj₂ (proj₂ (proj₂ (F l ls (ix 0) []))) (subst ((y ⊕ˡ (l ∷ ls)) ⊑_) (sym (under (l ∷ ls) e)) (⊑-refl (y ⊕ˡ (l ∷ ls))))
+
+    c : ¬ m ⊑ y*
+    c h = c′ (⊑-trans h ([ ix 0 ] , refl))
+
+    d : ¬ y* ⊑ m
+    d ([] , e)     = c ([] , sym (trans (⊕-identityʳ m) (trans e (⊕-identityʳ y*))))
+    d (l ∷ ls , e) = proj₁ (proj₂ (proj₂ (F (ix 0) [] l ls))) (subst ((y* ⊕ˡ (l ∷ ls)) ⊑_) (sym (under (l ∷ ls) e)) (⊑-refl (y* ⊕ˡ (l ∷ ls))))
+
+    a′ : ¬ k ⊑ (y ⊕ [ ix 0 ])
+    a′ h = [ na , (λ { refl → b′ (⊑-refl (y ⊕ [ ix 0 ])) }) ]′ (⊑-snoc y h)
 
 module CombEnd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
@@ -259,6 +292,23 @@ module CombEnd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             under : Rel.φ RO N k′ ⊑ l′ → ¬ (l′ ⊕ [ ix 0 ]) ⊑ (Rel.φ RO N k′ ⊕ˡ (sub Rd ∷ t′))
             under h h′ = c₁≢Rd (head-of (Rel.φ RO N k′) (sub c₁) [] (ix 0 ∷ []) (sub Rd) t′
               (subst (λ z → (z ⊕ [ ix 0 ]) ⊑ (Rel.φ RO N k′ ⊕ˡ (sub Rd ∷ t′))) (cb-row-under op N y ms h) h′))
+
+    -- And a put whose row is not live lies aside from it, as the lanes'
+    -- flatMap's put from its end.
+    end-put-twin : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e l k′ e′} → Pc N k e → ¬ Own (Pc N) (Rel.Late R N) k → CB.Put′ N k l → Pc N k′ e′ → End N k′ → Aside k l k′ (CB.φ′ N k′)
+    end-put-twin N {k} {k′ = k′} x nw (l′ , pu , refl , e″ , y) x′ en =
+      end-walk N x′ en (Aside k (l′ ⊕ [ ix 0 ]) k′) (as-ext {k} {l′} {k′} {Rel.φ R N k′} [] (ix 0 ∷ []) [] (sub (rB 1) ∷ t) T) shut
+      where
+        T : Aside k l′ k′ (Rel.φ R N k′)
+        T = RestAt.put-twin Rs N x nw pu (end-of {N} x′ en) tt (end-nl N x′ en)
+
+        shut : Ps N k′ end → (Rel.φ RO N k′ , end) ∈ Tb.rows (sh-tab N) → Rel.φ R N k′ ≡ Rel.φ RO N k′ ⊕ [ sub c₁ ] → Aside k (l′ ⊕ [ ix 0 ]) k′ (Rel.φ RO N k′ ⊕ˡ (sub Rd ∷ t′))
+        shut _ ms eq = as-ext {k} {l′} {k′} {Rel.φ RO N k′} [] (ix 0 ∷ []) [] (sub Rd ∷ t′)
+            (as-back [] (sub c₁ ∷ []) (proj₁ (proj₂ T)) (proj₁ (proj₂ (proj₂ T))) (λ h → no (subst (l′ ⊑_) (sym eq) (⊑-trans h ([ sub c₁ ] , refl))))
+              (λ h → no (subst (l′ ⊑_) (trans (cb-row-under op N y ms h) (sym eq)) (⊑-refl l′))) (subst (Aside k l′ k′) eq T))
+          where
+            no : ¬ l′ ⊑ Rel.φ R N k′
+            no = proj₁ (proj₂ (proj₂ (proj₂ T)))
 
     -- The lanes' flatMap puts nothing at its end.
     end-noput : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e l} → Pc N k e → End N k → ¬ Rel.Put R N k l

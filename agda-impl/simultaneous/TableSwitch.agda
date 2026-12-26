@@ -148,7 +148,7 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
             sne : ¬ q′ ≡ q
             sne refl = ≺-irrefl {q} sql
             sah : Ahead k l′ q′ (B.val* N q′)
-            sah = PO.val-ahead N xo y P′ x′ sne
+            sah = as-ah (PO.val-ahead N xo y P′ x′ sne)
             snk : ¬ k ≺ q′
             snk kq = su (proj₁ (proj₂ sah)) m₂ (Equivalence.to (proj₁ sah) kq)
             sqk : q′ ≺ k

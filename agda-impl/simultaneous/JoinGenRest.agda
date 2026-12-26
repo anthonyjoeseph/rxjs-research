@@ -45,7 +45,7 @@ open import simultaneous.TableFair using (LinkedOn; lv-of; Fair; Good; fair-dn; 
 open import simultaneous.TableEnv using (RestAt; EnvR; maps; lw; lw*; Out; World; rel-twin; rel-pre)
 open import simultaneous.LaneEndSched using (readerR; laneX)
 open import simultaneous.SibFair using (sib-off)
-open import simultaneous.PosDown using (lvl-sub*; pl-sub*; pa-ext; down; before-lane; tw-ah)
+open import simultaneous.PosDown using (as-ah; tw-as; as-sym; as-ext; Aside; lvl-sub*; pl-sub*; pa-ext; down; before-lane; tw-ah)
 open import simultaneous.MergeParts using (below-mark)
 open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.MergeCorr using (module MergeCorr)

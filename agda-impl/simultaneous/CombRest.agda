@@ -313,7 +313,7 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- rows are seated, and what they subscribe sees the hot's hangs.
     cb-watch-x : ∀ N ⦃ _ : OkAt Sp N ⦄ {X₀ : Set} (i : X₀ ∈ _) {z z*} → hang (maps env i N) z z* → X′ N z z*
     cb-watch-x N i h = wcut (seat-of lk N) i h , bdFair
-      (λ (_ , x , un , nl) l ls l* ls* → watch (ownSeat N x un nl l ls l* ls*) i h) (λ F H → H i h) (λ G → beyond G i h)
+      (λ (_ , x , un , nl) l ls l* ls* → watch (ownSeat N x un nl l ls l* ls*) i h) (λ F H → H i h) (λ G → hangs (beyond G) i h)
 
     -- The source's pins, as shown past the core, which a hot's hangs cut as
     -- they do the source's own.
@@ -421,7 +421,8 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       ; put-past = putPast
       ; twin = λ N {b} {u₀} {u*} F {k} x u nl → byEnd N k (Order b u₀ u* k) (λ en → E.end-twin N F x en)
           (λ _ → ord-down {b} {u₀} {u*} {k} {Rel.φ R N k} [] (CB.tail N k) (RestAt.twin Rs N F x u nl))
-      ; put-ahead = λ N F nu x pt → putAhead N F nu x pt
+      ; put-ahead = λ N F x pt → putAhead N F x pt
+      ; put-twin = λ N {k} {e} {l} {k′} x nw pt x′ un nl → byEnd N k′ (Aside k l k′) (λ en → E.end-put-twin N x nw pt x′ en) (λ _ → putTwin N x nw pt x′ un nl)
       ; put-to = λ N ec F x pt lt → putTo N ec F x pt lt
       ; put-from = λ N wd ec F x pt lt → putFrom N wd ec F x pt lt
       ; pin-fair = pinFair
@@ -470,15 +471,19 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             pl : Rel.φ R N k ≺ l′
             pl = RestAt.put-past Rs N x sh nl x′ (pu , e″ , y) lt
 
-        putAhead : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair (maps env) ρ N p p* asRow u u* → ∀ {k e l} → ¬ u ⊑ k → TR (Pd op N) k e → CB.Put′ N k l → Ahead k l u u*
-        putAhead N F nu x (l′ , pu , refl , _) = ahead-up (ix 0 ∷ []) (RestAt.put-ahead Rs N F nu x pu)
+        putAhead : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair (maps env) ρ N p p* asRow u u* → ∀ {k e l} → TR (Pd op N) k e → CB.Put′ N k l → Aside k l u u*
+        putAhead N {u} {u*} F {k} x (l′ , pu , refl , _) = as-ext {k} {l′} {u} {u*} [] (ix 0 ∷ []) [] [] (RestAt.put-ahead Rs N F x pu)
+
+        putTwin : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e l k′ e′} → TR (Pd op N) k e → ¬ Own (TR (Pd op N)) (Rel.Late R N) k → CB.Put′ N k l → TR (Pd op N) k′ e′ → Unpinned e′
+                → ¬ Rel.Late R N k′ → Aside k l k′ (Rel.φ R N k′ ⊕ˡ CB.tail N k′)
+        putTwin N {k} {k′ = k′} x nw (l′ , pu , refl , _) x′ un nl = as-ext {k} {l′} {k′} {Rel.φ R N k′} [] (ix 0 ∷ []) [] (CB.tail N k′) (RestAt.put-twin Rs N x nw pu x′ un nl)
 
         putTo : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → EnvTo (maps env) ρ N z z* → Fair (maps env) ρ N p p* asRoot z z* → ∀ {k e l} → TR (Pd op N) k e → CB.Put′ N k l
               → k ≺ z → l ≺ z* × ¬ l ⊑ z*
         putTo N ec F x (l′ , pu , refl , _) lt = past-dn {l′} (ix 0 ∷ []) (RestAt.put-to Rs N ec F x pu lt)
 
         putFrom : ∀ N ⦃ _ : OkAt Sp N ⦄ {X z z*} → (World ρ N p z → X) → EnvFrom X (maps env) ρ N z z* → Fair (maps env) ρ N p p* asRoot z z*
-                → ∀ {k e l} → TR (Pd op N) k e → CB.Put′ N k l → l ≺ z* → k ≺ z ⊎ X
+                → ∀ {k e l} → TR (Pd op N) k e → CB.Put′ N k l → l ≺ z* → Prior k z ⊎ X
         putFrom N {z* = z*} wd ec F x (l′ , pu , refl , _) lt = RestAt.put-from Rs N wd ec F x pu (≺-trans {l′} {l′ ⊕ [ ix 0 ]} {z*} (≺-ext l′ []) lt)
 
         -- past the scan's image, past the lanes' flatMap's

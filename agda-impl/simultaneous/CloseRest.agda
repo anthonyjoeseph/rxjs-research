@@ -71,6 +71,7 @@ module CloseRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       ; put-past = λ N ⦃ ok ⦄ x sh nl x′ (pu , e′ , y) lt → RestAt.put-past Rs N ⦃ ok ⦄ x sh nl x′ (pu , e′ , cz-row← N pu y) lt
       ; twin = RestAt.twin Rs
       ; put-ahead = RestAt.put-ahead Rs
+      ; put-twin = RestAt.put-twin Rs
       ; put-to = RestAt.put-to Rs
       ; put-from = RestAt.put-from Rs
       ; pin-fair = λ N ⦃ ok ⦄ F x pu y lt → RestAt.pin-fair Rs N ⦃ ok ⦄ F x pu (cz-row← N pu y) lt

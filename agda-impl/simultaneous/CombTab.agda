@@ -257,7 +257,7 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     -- No subscription reaches a hot's hang (`hang-lead`).
     hang-pa : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ {X : Set} (i : X ∈ Γ) → hang (maps env i N) z z* → IC.PutAfter N z z*
-    hang-pa {N} {z} {z*} i h ((_ , x) , pt) lt = [ (λ g → g) , ⊥-elim ]′ (RestAt.put-from Rs N far (cut-from (maps env) ρ N (wcut (seat-of lk N) i h)) (watch-at (seat-of lk N) i h) x pt lt)
+    hang-pa {N} {z} {z*} i h ((_ , x) , pt) lt = [ proj₁ , ⊥-elim ]′ (RestAt.put-from Rs N far (cut-from (maps env) ρ N (wcut (seat-of lk N) i h)) (watch-at (seat-of lk N) i h) x pt lt)
       where
         far : ¬ World ρ N p z
         far w = hang-lead env ad N i h (w-mono⁼ (hot-at ρ (λ j r → drow (lw env) j r)) w) (⊑-refl z)
