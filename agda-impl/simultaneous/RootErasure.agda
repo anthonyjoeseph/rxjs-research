@@ -54,8 +54,8 @@ open import Tree using (Obs)
 open import denotation.Position using (Pos; root; _≟ᵖ_; _≟ⁱ_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; skip; end; pin; Unpinned; EmissionSet; Few; _≺_; _≼_; enter; approx)
-open import denotation.Laws.Limit using (at-stage; both)
-open import denotation.Laws.Modulus using (upto; ≼-refl; ≺→≼; ≼-split; ≼-or-≻; ≺-irrefl; ≺-absurd; AgreeTo-sym)
+open import denotation.Laws.Limit using (at-stage)
+open import denotation.Laws.Modulus using (≺→≼; ≼-split; ≼-or-≻; ≺-absurd)
 open import denotation.Laws.Worlds using (module InvAt)
 open import denotation.Laws using (inv-approx)
 import quickcheck.Tabled as Tb
@@ -66,7 +66,6 @@ open import simultaneous.Readings using (instantOf)
 open import simultaneous.Instants using (_≺ⁱ_; triⁱ; frame-least; ≺-instant; instant-≺)
 open import simultaneous.Relations using (Spent)
 open import simultaneous.Attribution using (Live; Every; One; Reads; Shown)
-open import simultaneous.Carry using (live-ag)
 open import simultaneous.Attributed using (Attribution; Into; Told; Apart)
 open import simultaneous.TableCorr using (Corr; Rel; module Rel; keys; in-keys; rel-put-pull) renaming (Every to Everyᶜ)
 open import simultaneous.TableKit using (M)
@@ -74,7 +73,7 @@ open import simultaneous.HorizonCorr using (module Inter)
 open import simultaneous.RootDeep using (ok-root)
 open import simultaneous.RootLead using (module Lead)
 open import simultaneous.RootSame using (module Same)
-open import simultaneous.Settled using (module Run)
+open import simultaneous.Settled using (module Run; reaches)
 open import simultaneous.TableTop using (Top; module Top; core₀)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; elaborate)
@@ -123,80 +122,79 @@ module Erased (n : ℕ) {A : Set} (P : Obs Timeline [] A) (Q : Obs Timeline [] (
 
   -- The image and the place a clear cut gives.
   img-of : ∀ {N k} → ClP N k → Mine N k → Img k (φ N k)
-  img-of {N} cl o₀ = N , (λ {b} {g} → cl {b} {g}) , o₀ , refl
+  img-of {N} cl o₀ = N , cl , o₀ , refl
 
   put-of : ∀ {N k e l} → ClP N k → cP N k e → Put N k l → PB k l
-  put-of {N} cl x pk = N , (λ {b} {g} → cl {b} {g}) , (_ , x) , pk
+  put-of {N} cl x pk = N , cl , (_ , x) , pk
 
   img-row : ∀ {k l} → Img k l → Σ (Ev A) λ e → t k e × Unpinned e
-  img-row {k} (N , cl , (e , x , un , _) , _) = e , TP.back {N} {k} cl x , un
+  img-row (N , cl , (e , x , un , _) , _) = e , TP.back (cl , x) , un
 
   live-img : ∀ {N k} → ClP N k → Mine N k → Live (cP N) k
-  live-img {N} {k} cl o = live-ag (TP.agree {N} {k} cl) (≼-refl {k}) (live-plain n P (TP.back {N} {k} cl (proj₁ (proj₂ o))) (proj₁ (proj₂ (proj₂ o))))
+  live-img cl (_ , x , un , _) = TP.live-run cl (live-plain n P (TP.back (cl , x)) un)
 
   -- The image is a row of the run with few before it.
   img-at : ∀ {N k} → ClP N k → (o : Mine N k) → Σ (Ev (IE A)) λ e′ → u (φ N k) e′ × Few u (φ N k) × M (proj₁ o) e′
   img-at {N} {k} cl o =
     let (e′ , y , mt) = imaged o
-        cl* = clear→ {N} {k} o cl
-    in e′ , TQ.back {N} {φ N k} cl* y , TQ.few {N} {φ N k} cl* , mt
+        cl* = clear→ o cl
+    in e′ , TQ.back (cl* , y) , TQ.few cl* , mt
 
-  into : ∀ {N k e} → ClP N k → cP N k e → Corr.PutAt (C N) k → Into Img u PB root k
-  into {N} {k} cl x ((l , e′ , y , pk) , h) = (l , (e′ , TQ.back {N} {l} (clear-put {N} {k} x pk cl) y) , put-of {N} {k} cl x pk) , homed h
+  into : ∀ {N k e} → TP.Pre N k e → Corr.PutAt (C N) k → Into Img u PB root k
+  into {N} {k} (cl , x) ((l , e′ , y , pk) , h) = (l , (e′ , TQ.back (clear-put x pk cl , y)) , put-of cl x pk) , homed h
     where
       homed : Corr.Homed (C N) k → instantOf k ≡ instantOf root ⊎ Σ Pos λ k₀ → Σ Pos λ l₀ → Img k₀ l₀ × Σ (Ev (IE A)) (u l₀) × Few u l₀ × instantOf k₀ ≡ instantOf k
       homed (inj₁ rt) = inj₁ rt
       homed (inj₂ (k₀ , e₀ , x₀ , un , nl , _ , lt , ie)) =
-        let cl₀ = downP {N} {k₀} {k} (≺→≼ {k₀} {k} lt) cl
+        let cl₀ = downP (≺→≼ {k₀} {k} lt) cl
             o₀ : Mine N k₀
             o₀ = e₀ , x₀ , un , nl
-            (e₁ , y₀ , fw , _) = img-at {N} {k₀} cl₀ o₀
-        in inj₂ (k₀ , φ N k₀ , img-of {N} {k₀} cl₀ o₀ , (e₁ , y₀) , fw , ie)
+            (e₁ , y₀ , fw , _) = img-at cl₀ o₀
+        in inj₂ (k₀ , φ N k₀ , img-of cl₀ o₀ , (e₁ , y₀) , fw , ie)
 
   img : ∀ {k e} → t k e → Unpinned e → Live t k → Few t k
       → (Σ Pos λ l → Img k l × Σ (Ev (IE A)) λ e′ → u l e′ × Few u l × M e e′) ⊎ (e ≡ skip × Into Img u PB root k)
-  img {k} x un _ fw = at-stage (TP.settle fw) go
+  img {k} {e} x un _ fw = at-stage (TP.late x fw) go
     where
-      go : ∀ N → ClP N k → (Σ Pos λ l → Img k l × Σ (Ev (IE A)) λ e′ → u l e′ × Few u l × M _ e′) ⊎ (_ ≡ skip × Into Img u PB root k)
-      go N cl with Corr.row→ (C N) (TP.into {N} {k} cl x) un
-      ... | inj₂ (eq , _ , pa) = inj₂ (eq , into {N} {k} cl (TP.into {N} {k} cl x) pa)
-      ... | inj₁ (_ , nl)      = let o = _ , TP.into {N} {k} cl x , un , nl in inj₁ (φ N k , img-of {N} {k} cl o , img-at {N} {k} cl o)
+      go : ∀ N → TP.Pre N k e → (Σ Pos λ l → Img k l × Σ (Ev (IE A)) λ e′ → u l e′ × Few u l × M e e′) ⊎ (e ≡ skip × Into Img u PB root k)
+      go N (cl , x₀) with Corr.row→ (C N) x₀ un
+      ... | inj₂ (eq , _ , pa) = inj₂ (eq , into (cl , x₀) pa)
+      ... | inj₁ (_ , nl)      = let o = _ , x₀ , un , nl in inj₁ (φ N k , img-of cl o , img-at cl o)
 
   pinned : ∀ {k p} → t k (pin p) → Live t k → Few t k → Into Img u PB root k
-  pinned {k} x _ fw = at-stage (TP.settle fw) go
+  pinned {k} {p} x _ fw = at-stage (TP.late x fw) go
     where
-      go : ∀ N → ClP N k → Into Img u PB root k
-      go N cl with Corr.pin→ (C N) (TP.into {N} {k} cl x)
-      ... | (l , p′ , y , pk , _) , h = into {N} {k} cl (TP.into {N} {k} cl x) ((l , pin p′ , y , pk) , h)
-
-  shown-at : ∀ {N l e′} → ClQ N l → u l e′ → Shown (One valuesOf) e′ → Σ Pos λ k → Img k l × Σ (Ev A) λ e → t k e × M e e′
-  shown-at {N} {l} cl* y sh with Corr.shown← (C N) (TQ.into {N} {l} cl* y) sh
-  ... | k , e , refl , x , un , nl , mt =
-    let o = e , x , un , nl ; cl = clear← {N} {k} o cl* in k , img-of {N} {k} cl o , e , TP.back {N} {k} cl x , mt
+      go : ∀ N → TP.Pre N k (pin p) → Into Img u PB root k
+      go N (cl , x₀) with Corr.pin→ (C N) x₀
+      ... | (l , p′ , y , pk , _) , h = into (cl , x₀) ((l , pin p′ , y , pk) , h)
 
   shown : ∀ {l e′} → u l e′ → Shown (One valuesOf) e′ → Live u l → Few u l
         → Σ Pos λ k → Img k l × Σ (Ev A) λ e → t k e × M e e′
-  shown {l} y sh _ fw = at-stage (TQ.settle fw) λ N cl* → shown-at {N} {l} cl* y sh
+  shown {l} {e′} y sh _ fw = at-stage (TQ.late y fw) go
+    where
+      go : ∀ N → TQ.Pre N l e′ → Σ Pos λ k → Img k l × Σ (Ev A) λ e → t k e × M e e′
+      go N (cl* , y₀) with Corr.shown← (C N) y₀ sh
+      ... | k , e , refl , x , un , nl , mt = let o = e , x , un , nl ; cl = clear← o cl* in k , img-of cl o , e , TP.back (cl , x) , mt
 
   place : ∀ {m e} → u m e → Live u m → Few u m → instantOf m ≡ instantOf root ⊎ Σ Pos λ k → Σ Pos λ l → Img k l × instantOf l ≡ instantOf m
-  place {m} y lv fw = at-stage (TQ.settle fw) go
+  place {m} {e₀} y lv fw = at-stage (TQ.late y fw) go
     where
-      go : ∀ N → ClQ N m → instantOf m ≡ instantOf root ⊎ Σ Pos λ k → Σ Pos λ l → Img k l × instantOf l ≡ instantOf m
-      go N cl* with Corr.place (C N) (TQ.into {N} {m} cl* y) (live-ag (TQ.agree {N} {m} cl*) (≼-refl {m}) lv) | instantOf m ≟ⁱ instantOf root
+      go : ∀ N → TQ.Pre N m e₀ → instantOf m ≡ instantOf root ⊎ Σ Pos λ k → Σ Pos λ l → Img k l × instantOf l ≡ instantOf m
+      go N (cl* , y₀) with Corr.place (C N) y₀ (TQ.live-run cl* lv) | instantOf m ≟ⁱ instantOf root
       ... | inj₂ hd        | _      = ⊥-elim (deaf hd)
       ... | inj₁ (inj₁ rt) | _      = inj₁ rt
       ... | inj₁ (inj₂ _)  | yes rt = inj₁ rt
-      ... | inj₁ (inj₂ (k , e , x , un , nl , _ , at , ie)) | no nr = inj₂ (k , φ N k , img-of {N} {k} (cl at) o , ie)
+      ... | inj₁ (inj₂ (k , e , x , un , nl , _ , at , ie)) | no nr = inj₂ (k , φ N k , img-of (cl at) o , ie)
         where
           o : Mine N k
           o = e , x , un , nl
 
           cl : φ N k ≼ m ⊎ Corr.Leads (C N) k → ClP N k
-          cl (inj₁ km) = clear← {N} {k} o (downQ {N} {φ N k} {m} km cl*)
-          cl (inj₂ ld) = lead {N} {k} {m} o ld (TQ.into {N} {m} cl* y) (sym ie) nr cl*
+          cl (inj₁ km) = clear← o (downQ km cl*)
+          cl (inj₂ ld) = lead o ld y₀ (sym ie) nr cl*
 
   live : ∀ {k l} → Img k l → Live t k → Live u l
-  live {k} (N , cl , o , refl) lv = live-ag (AgreeTo-sym (TQ.agree {N} {φ N k} (clear→ {N} {k} o cl))) (≼-refl {φ N k}) (live-row o (live-ag (TP.agree {N} {k} cl) (≼-refl {k}) lv))
+  live (_ , cl , o , refl) lv = TQ.live-cut (clear→ o cl) (live-row o (TP.live-run cl lv))
 
   ------------------------------------------------------------------------
   -- Two images
@@ -208,7 +206,7 @@ module Erased (n : ℕ) {A : Set} (P : Obs Timeline [] A) (Q : Obs Timeline [] (
                 ⊎ Σ Pos λ x → Mine N′ x × instantOf x ≡ instantOf k × instantOf (φ N′ x) ≡ instantOf l
 
   stands : ∀ {N′ k l} (i : Img k l) → proj₁ i ≤ N′ → Stands N′ k l
-  stands {N′} {k} (N , cl , o , refl) le with move {N} {N′} {k} le o cl (live-img {N} {k} cl o)
+  stands {N′} {k} (N , cl , o , refl) le with move le o cl (live-img cl o)
   ... | inj₁ rt                      = inj₁ (rt , home→ o rt)
   ... | inj₂ (x , ox , _ , ie , iφ) = inj₂ (x , ox , ie , iφ)
 
@@ -231,7 +229,7 @@ module Erased (n : ℕ) {A : Set} (P : Obs Timeline [] A) (Q : Obs Timeline [] (
   -- A told row is imaged alike by any two clear cuts.
   told-at : ∀ {k l M} → Told t k → (i : Img k l) → proj₁ i ≤ M → l ≡ φ M k × Mine M k
   told-at {k} {M = M′} (e , x , v) (N , cl , _ , refl) le =
-    let x₀ = TP.into {N} {k} cl x in shown-same {N} {M′} {k} le cl x₀ v , proj₁ (shown-row (P→ {N} {M′} {k} le cl x₀) v)
+    let x₀ = proj₂ (TP.into cl x) in shown-same le cl x₀ v , proj₁ (shown-row (P→ le cl x₀) v)
 
   img-fun : ∀ {k l l′} → Told t k → Img k l → Img k l′ → l ≡ l′
   img-fun tk i i′ = trans (proj₁ (told-at tk i (m≤m⊔n (proj₁ i) (proj₁ i′)))) (sym (proj₁ (told-at tk i′ (m≤n⊔m (proj₁ i) (proj₁ i′)))))
@@ -267,7 +265,7 @@ module Erased (n : ℕ) {A : Set} (P : Obs Timeline [] A) (Q : Obs Timeline [] (
       own (_ , x , _) = in-keys x
 
       back : ∀ {N k} → B ≤ N → Mine N k → l ≡ φ N k → k ∈ TP.rows B
-      back {N} {k} le o eq = own (proj₁ (pull {B} {N} {k} le o (subst (ClQ B) eq (proj₂ (TQ.settle fw) B ≤-refl))))
+      back {N} {k} le o eq = own (proj₁ (pull le o (subst (ClQ B) eq (proj₂ (TQ.settle fw) B ≤-refl))))
 
   pb-list : ∀ {l e} → u l e → Few u l → Σ (List Pos) λ ks → ∀ {k} → PB k l → k ∈ ks
   pb-list {l} _ fw = up-to TP.rows B ,
@@ -275,33 +273,20 @@ module Erased (n : ℕ) {A : Set} (P : Obs Timeline [] A) (Q : Obs Timeline [] (
     where
       B = proj₁ (TQ.settle fw)
 
-  -- A FINITE PLAIN RUN HAS A FINITE ELABORATED RUN: past its count no
-  -- plain cut has a boundary, so nor has an elaborated one, and one cut's
-  -- table lists every row.
+  -- A PLAIN RUN THAT HALTS IS ELABORATED TO ONE THAT DOES: past its count
+  -- no plain cut has a boundary, so nor has an elaborated one, and one
+  -- cut's table lists every row.
   whole-ahead : (ks : List Pos) → (∀ {k e} → t k e → k ∈ ks) → Σ (List Pos) λ ls → ∀ {l e} → u l e → l ∈ ls
-  whole-ahead ks every = TQ.rows B , TQ.every-listed _ λ {y} x fy → at-stage (both (TQ.reach fy) (B , λ _ le → le)) λ N (ag , le) →
-      in-keys (Q← {B} {N} {y} le (λ bd → ⊥-elim (noQ bd)) (proj₁ (upto ag (≼-refl {y})) x))
-    where
-      fw : ∀ q → Few t q
-      fw q = ks , λ x _ → every x
-
-      B : ℕ
-      B = proj₁ (TP.settle (fw root))
-
-      noP : ∀ {b g} → Rel.Bd R B b g → ⊥
-      noP {b} bd = ≺-irrefl {b} (proj₂ (TP.settle (fw b)) B ≤-refl bd)
-
-      noQ : ∀ {b g} → Rel.Bd* R B b g → ⊥
-      noQ bd* with Inter.BCorr.from (bcorr B) bd*
-      ... | _ , _ , bd , _ = noP bd
+  whole-ahead ks every = at-stage (TP.halts ks every) λ N none →
+    TQ.rows N , λ y → in-keys (proj₂ (TQ.into (reaches λ bd* → let (_ , _ , bd , _) = Inter.BCorr.from (bcorr N) bd* in ⊥-elim (none bd)) y))
 
   -- Past a row, a plain run with finitely many rows is all listed, and
   -- so is the elaborated run.
   spent : ∀ {k l} → Img k l → Spent t (just k) → (∀ {c} → t c end → ⊥) → Σ (List Pos) λ ls → ∀ {r e} → u r e → l ≺ r → r ∈ ls
   spent {k} (N , cl , _) (ks₂ , f₂) _ = proj₁ w , λ y _ → proj₂ w y
     where
-    ks₁ = proj₁ (TP.few {N} {k} cl)
-    f₁  = proj₂ (TP.few {N} {k} cl)
+    ks₁ = proj₁ (TP.few cl)
+    f₁  = proj₂ (TP.few cl)
 
     every : ∀ {k′ e} → t k′ e → k′ ∈ k ∷ ks₁ ++ ks₂
     every {k′} x with ≼-or-≻ k′ k

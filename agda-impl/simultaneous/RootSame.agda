@@ -32,11 +32,11 @@ open import denotation.Laws.Modulus using (few-ind; ≼-refl; ≺→≼; ≼-tra
 import quickcheck.Tabled as Tb
 open import simultaneous.Attribution using (Live; One; Shown)
 open import simultaneous.HorizonCorr using (Own; OwnPut; module Inter)
-open import simultaneous.Horizon using (Tag; module Cuts)
+open import simultaneous.Horizon using (Tag)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.Instants using (_≺ⁱ_; ≺-instant; instant-≺)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.Settled using (module Along)
+open import simultaneous.Settled using (module Along; module Prefix; reaches)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.TableCorr using (Corr; Rel; module Rel; Every; rel-pull; keys; in-keys)
 open import simultaneous.TableKit using (TR; M; ends)
@@ -58,8 +58,8 @@ module Same {A : Set} {Pt : ℕ → Maybe (Tb.Listed A)} {Qt : ℕ → Maybe (Tb
   cQ N = TR (Qt N)
 
   ClP ClQ : ℕ → Pos → Set
-  ClP = Cuts.Clear cP Bd
-  ClQ = Cuts.Clear cQ Bd*
+  ClP = Prefix.At cP Bd
+  ClQ = Prefix.At cQ Bd*
 
   Mine : ℕ → Pos → Set
   Mine N = Own (cP N) (Late N)
@@ -67,18 +67,20 @@ module Same {A : Set} {Pt : ℕ → Maybe (Tb.Listed A)} {Qt : ℕ → Maybe (Tb
   module I (N : ℕ) = Inter (Mine N) (φ N) (OwnPut (cP N) (Put N)) (Bd N) (Bd* N)
 
   clear→ : ∀ {N k} → Mine N k → ClP N k → ClQ N (φ N k)
-  clear→ {N} o cl = I.clear→ N (bcorr N) o cl
+  clear→ {N} o (reaches cl) = reaches (I.clear→ N (bcorr N) o cl)
 
   clear← : ∀ {N k} → Mine N k → ClQ N (φ N k) → ClP N k
-  clear← {N} o cl = I.clear← N (bcorr N) o cl
+  clear← {N} o (reaches cl) = reaches (I.clear← N (bcorr N) o cl)
 
   clear-put : ∀ {N k e l} → cP N k e → Put N k l → ClP N k → ClQ N l
-  clear-put {N} x pl cl = I.clear-put N (bcorr N) ((_ , x) , pl) cl
+  clear-put {N} x pl (reaches cl) = reaches (I.clear-put N (bcorr N) ((_ , x) , pl) cl)
 
   module AP = Along bounded
   module AQ = Along bounded*
-  open AP using () renaming (down to downP; deeper to P→; shallower to P←) public
-  open AQ using () renaming (down to downQ; deeper to Q→; shallower to Q←) public
+  open Prefix cP Bd using () renaming (down to downP) public
+  open Prefix cQ Bd* using () renaming (down to downQ) public
+  open AP using () renaming (deeper to P→; shallower to P←) public
+  open AQ using () renaming (deeper to Q→; shallower to Q←) public
 
   mono : ∀ {N k k′} → Mine N k → Mine N k′ → k ≺ k′ → φ N k ≺ φ N k′
   mono {N} (_ , x , un , nl) (_ , x′ , un′ , nl′) = Corr.mono (C N) x x′ un un′ nl nl′
@@ -118,7 +120,7 @@ module Same {A : Set} {Pt : ℕ → Maybe (Tb.Listed A)} {Qt : ℕ → Maybe (Tb
   -- A deeper cut's own row whose image is clear here is one of ours,
   -- imaged alike.
   pull : ∀ {N N′ k} → N ≤ N′ → Mine N′ k → ClQ N (φ N′ k) → Mine N k × φ N k ≡ φ N′ k × ClP N k
-  pull le (e , x , un , nl) cl* = let (x₀ , nl₀ , eq , cl) = rel-pull R le x un nl cl* in (e , x₀ , un , nl₀) , eq , cl
+  pull le (e , x , un , nl) (reaches cl*) = let (x₀ , nl₀ , eq , cl) = rel-pull R le x un nl cl* in (e , x₀ , un , nl₀) , eq , reaches cl
 
   -- A row's is its own, or it is late, in the subscription's instant or an
   -- earlier own row's.
