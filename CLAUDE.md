@@ -38,7 +38,7 @@ Every `*-selftest` proves its checker still fires; they are not findings, they a
 | Target | What it will not let you do | Mechanics |
 | --- | --- | --- |
 | `wiring-gate` | a definition/postulate/module with no route to Main; a `⊤`-typed postulate; a bare `open import` in Main. A name PASSED to a postulate earns no credit — that is "a postulate must be a leaf" | [docs/wiring.md](docs/wiring.md) |
-| `unsafe-check` | `TERMINATING` / `NO_POSITIVITY_CHECK` / `REWRITE` / `--type-in-type` on the proof path. The build is not `--safe`, so this is the only thing stopping a soundness hole | [docs/unsafe-check.md](docs/unsafe-check.md) |
+| `unsafe-check` | a proof module without `--safe`, under which Agda refuses a postulate or an unsafe pragma; an unsafe pragma in a module that does IO. Only what does IO goes without `--safe` | [docs/unsafe-check.md](docs/unsafe-check.md) |
 | `dup-check` | two declarations proving one fact, up to binder spelling and type synonyms | [docs/find.md](docs/find.md) |
 | `imports-check` | an unused import, or an unused name in a surviving clause | [docs/imports-check.md](docs/imports-check.md) |
 | `roadmap-check` | a live postulate in no group or in two; a group member naming nothing live (pruned — deleting a postulate is free, Anthony); a group without `Members:`; a tier subsection other than its ledger; over a prose budget; a date | [docs/roadmap-check.md](docs/roadmap-check.md) |
@@ -109,6 +109,7 @@ New traps go there, in its style; read every entry first and augment rather than
 Datatypes, primitives and end goals first; link with postulates; top-line results stated and typechecking *in terms of postulates*; only then chip away, one at a time.
 
 - **A Σ-receipt has content only through its witness.** If every conjunct is upward-closed in the witness, the statement is vacuously satisfiable — check BEFORE grinding. Pin the witness to the one the consumers bound, or put the bound in as a conjunct. A face of this development was machine-refuted as vacuous by exactly this shape.
+- **A module stating postulates drops `--safe`, and so does everything that consumes it, until they are proven (Anthony).** The gate is red until then.
 - **No probes (Anthony).** Unsure a definition is right → try to prove it; the attempt settles it. Don't build a QuickCheck/CI probe first.
 - **Recursively: never prove pieces before their assembly exists.** State the assembly with the pieces as postulates, make it typecheck, then prove pieces starting with the MOST UNCERTAIN. Pieces proven ahead of their assembly are speculative inventory, and their sunk cost biases the design toward keeping them.
 
