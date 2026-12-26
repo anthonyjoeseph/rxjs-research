@@ -39,13 +39,15 @@ open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev)
 open import simultaneous.LaneEnd using (corr-end)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.TablePos using (asRow; asPut; Ren; Tab*; wk; Linked; Alike; Placed; hotMap; shownᵇ; Order; Ahead; Twin; _⊕ˡ_; ord-back; apart-ext; Lvl; alike; cut; cut-put; ⊑-⊕ˡ; ord-down; ahead-up; twin-ext; twin-sym; ⊕ˡ-++; linked-l*; linked-r*; lt-up)
+open import simultaneous.TablePos using (asRow; asPut; Ren; Tab*; wk; Linked; Alike; Placed; hotMap; shownᵇ; Order; Ahead; Twin; _⊕ˡ_;
+  ord-back; apart-ext; Lvl; alike; cut; cut-put; ⊑-⊕ˡ; ord-down; twin-ext; twin-sym; ⊕ˡ-++;
+  linked-l*; linked-r*; lt-up)
 open import simultaneous.TableDen using (AlignedAt; alignedAt-r*; Maps; Admits; Aligned; tab-func)
 open import simultaneous.TableFair using (LinkedOn; lv-of; Fair; Good; fair-dn; fair-tf)
 open import simultaneous.TableEnv using (RestAt; EnvR; maps; lw; lw*; Out; World; rel-twin; rel-pre)
 open import simultaneous.LaneEndSched using (readerR; laneX)
 open import simultaneous.SibFair using (sib-off)
-open import simultaneous.PosDown using (lvl-sub*; pl-sub*; pa-ext; down; before-lane; tw-ah)
+open import simultaneous.PosDown using (as-ah; tw-as; as-sym; as-ext; Aside; lvl-sub*; pl-sub*; pa-ext; down; before-lane)
 open import simultaneous.MergeParts using (below-mark)
 open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.MergeCorr using (module MergeCorr)
@@ -200,23 +202,25 @@ module JoinGenRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       lput : ∀ N {q a k e l} (xo : oM N q (out a)) → RT N xo k e → RS N xo ≺ k → Put′ N k l → LPut N xo k l
       lput N {k = k} xo y ly pl = lput-x {N} {RC N xo} {k} (lane-put→ xo y ly pl)
 
-      ah-src : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u* k l} → Fair Ψ ρ N p p* asRow u u* → ¬ u ⊑ k → SrcPut N k l → Ahead k l u u*
-      ah-src N {u} {u*} {k} F nu (l′ , x₀ , pu , eq , _) =
-        subst (λ z → Ahead k z u u*) (sym (trans eq (srcAt-ˡ N l′))) (ahead-up (srcZs N l′) (SR.put-ahead N (fair-src N F) nu x₀ pu))
+      ah-src : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u* k l} → Fair Ψ ρ N p p* asRow u u* → SrcPut N k l → Aside k l u u*
+      ah-src N {u} {u*} {k} F (l′ , x₀ , pu , eq , _) =
+        subst (λ z → Aside k z u u*) (sym (trans eq (srcAt-ˡ N l′))) (as-ext {k} {l′} {u} {u*} [] (srcZs N l′) [] [] (SR.put-ahead N (fair-src N F) x₀ pu))
 
-      ah-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u* q a k e l} → Fair Ψ ρ N p p* asRow u u* → ¬ u ⊑ k → (xo : oM N q (out a)) → RT N xo k e → LPut N xo k l
-              → Ahead k l u u*
-      ah-lane N F nu xo y (l′ , pu , x , refl) = ahead-up (x ∷ []) (RL′.put-ahead (RC N xo) N ⦃ rc-ok N xo ⦄ (seat-fair N xo F) nu (rt-tab N xo y) pu)
+      -- Against a pair fair to the lane.
+      lane-ah : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u* q a k e l} (xo : oM N q (out a)) → SFair N xo asRow u u* → RT N xo k e → LPut N xo k l → Aside k l u u*
+      lane-ah N {u} {u*} {k = k} xo F y (l′ , pu , x , refl) =
+        as-ext {k} {l′} {u} {u*} [] (x ∷ []) [] [] (RL′.put-ahead (RC N xo) N ⦃ rc-ok N xo ⦄ F (rt-tab N xo y) pu)
 
-      ah-part : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u* k e l} → Fair Ψ ρ N p p* asRow u u* → ¬ u ⊑ k → Part N k e → Put′ N k l → Ahead k l u u*
-      ah-part N F nu (pmark xo) pl               = ⊥-elim (mark-put N xo pl)
-      ah-part N F nu (psrc x₀ ne _) pl           = ah-src N F nu (src-put N x₀ pl)
-      ah-part N F nu (plane xo y ly ee _) pl     = ah-lane N F nu xo y (lput N xo y ly pl)
-      ah-part N {u} {u*} {k} F nu (phand xo y ly _ _ h) pl =
-        subst (λ z → Ahead k z u u*) (sym (hand-put N (handAt N xo y ly h) pl)) (tw-ah (twin-sym (tw-hand N F xo y ly h)))
+      ah-part : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u* k e l} → Fair Ψ ρ N p p* asRow u u* → Part N k e → Put′ N k l → Aside k l u u*
+      ah-part N F (pmark xo) pl               = ⊥-elim (mark-put N xo pl)
+      ah-part N F (psrc x₀ ne _) pl           = ah-src N F (src-put N x₀ pl)
+      ah-part N F (plane xo y ly ee _) pl     = lane-ah N xo (seat-fair N xo F) y (lput N xo y ly pl)
+      ah-part N {u} {u*} {k} F (phand xo y ly _ _ h) pl =
+        subst (λ z → Aside k z u u*) (sym (hand-put N (handAt N xo y ly h) pl))
+          (as-sym {u} {u*} {k} {φ′ N k} (tw-as {u} {u*} {k} {φ′ N k} (tw-hand N F xo y ly h)))
 
-      j-put-ahead : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair Ψ ρ N p p* asRow u u* → ∀ {k e l} → ¬ u ⊑ k → TR (Pd op N) k e → Put′ N k l → Ahead k l u u*
-      j-put-ahead N F nu x pl = ah-part N F nu (part (j→ x)) pl
+      j-put-ahead : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair Ψ ρ N p p* asRow u u* → ∀ {k e l} → TR (Pd op N) k e → Put′ N k l → Aside k l u u*
+      j-put-ahead N F x pl = ah-part N F (part (j→ x)) pl
 
       ----------------------------------------------------------------------
       -- ROWS FAIR TO A PAIR (`fair-apart`, `fair-below`), by part.
@@ -530,11 +534,7 @@ module JoinGenRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       -- A lane's put against a row fair to the lane.
       lpa-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e₀ l k′} (xo : oM N q (out a)) → RT N xo k e₀ → RS N xo ≺ k → Put′ N k l
                → SFair N xo asRow k′ (φ′ N k′) → k ≺ k′ → ¬ l ⊑ φ′ N k′
-      lpa-fair N {k = k} {l = l} {k′ = k′} xo y ly pl F lt = go (lput N xo y ly pl)
-        where
-          go : LPut N xo k l → ¬ l ⊑ φ′ N k′
-          go (l′ , pu , x , refl) = proj₁ (proj₂ (ahead-up (x ∷ []) (RL′.put-ahead (RC N xo) N ⦃ rc-ok N xo ⦄ {k′} {φ′ N k′} F {k} {_} {l′}
-            (λ u → ≺-irrefl {k} (≺-≼-≺ {k} {k′} {k} lt (⊑-≼ u))) (rt-tab N xo y) pu)))
+      lpa-fair N xo y ly pl F _ = proj₁ (proj₂ (as-ah (lane-ah N xo F y (lput N xo y ly pl))))
 
       lpa-outer : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e₀ l k′} (xo : oM N q (out a)) → RT N xo k e₀ → RS N xo ≺ k → Put′ N k l
                 → Base N k′ → k ≺ k′ → ¬ l ⊑ φ′ N k′

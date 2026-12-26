@@ -38,7 +38,7 @@ open import simultaneous.Horizon using (Tag; held; module Cuts; past-child)
 open import simultaneous.HorizonTree using (Cut; bd; bdP)
 open import simultaneous.HorizonJoin using (module JoinBd)
 open import simultaneous.HorizonJoinPair using (module JoinPair)
-open import simultaneous.HorizonConn using (Mark; mark; mark-q; retarget)
+open import simultaneous.HorizonConn using (Mark; mark; mark-gap; mark-q; retarget)
 open import simultaneous.TreeBounded using (tree-bounded)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
@@ -246,7 +246,7 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         where
           go : ∀ {l} → (Σ Pos λ l′ → Rel.Put (Out.rel (LaneRec.lane (RC N xo))) N k l′ × Σ Label λ x → l ≡ l′ ⊕ [ x ]) → l ≺ z* → k ≺ z
           go (l′ , pu , x , refl) h =
-            [ (λ g → g) , ⊥-elim ]′ (RestAt.put-from (Out.rest (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄ nw (cut-from (maps env) ρ N ec) F (rt-tab N xo y) pu
+            [ proj₁ , ⊥-elim ]′ (RestAt.put-from (Out.rest (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄ nw (cut-from (maps env) ρ N ec) F (rt-tab N xo y) pu
               (≺-trans {l′} {l′ ⊕ [ x ]} {z*} (≺-ext l′ []) h))
 
       -- A LANE QUEUED UNDER ANOTHER'S END subscribes under the end on both
@@ -357,31 +357,34 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           C = RestAt.bcorr-env (Out.rest Os) N
           module C = Inter.BCorrX C
 
+          both : ∀ {z z*} → Mark (BdoM N) z → Mark (BdS* N) z* → IB.Between z z* → IB.Placed z z* → JP.IO.Placed N z z*
+          both mz mz* btw (pb , pa) = g-o-pb N mz mz* btw pb , g-o-pa N mz mz* btw pa
+
           ox : ∀ {z z*} → X₀ z z* → OX N z z*
           ox (ec , bf) = mkOX ec bf
 
           tagTo : ∀ {b b* g g*} → BdoM N b g → BdS* N b* g* → IB.TagToX X₀ g g* → JP.IO.TagToX N (OX N) g g*
           tagTo _ _ IB.plain-free           = Inter.plain-free
-          tagTo x y (IB.both-held btw x′)   = Inter.both-held (g-o-btw N (mark-q x) (mark-q y) btw) (ox x′)
+          tagTo x y (IB.both-held btw pw x′)   = Inter.both-held (g-o-btw N (mark-q x) (mark-q y) btw) (both (mark-q x) (mark-q y) btw pw) (ox x′)
 
           tagFrom : ∀ {b b* g g*} → BdoM N b g → BdS* N b* g* → IB.TagFromX X₀ g g* → JP.IO.TagFromX N (OX N) g g*
           tagFrom _ _ IB.elab-free          = Inter.elab-free
-          tagFrom x y (IB.both-held btw x′) = Inter.both-held (g-o-btw N (mark-q x) (mark-q y) btw) (ox x′)
+          tagFrom x y (IB.both-held btw pw x′) = Inter.both-held (g-o-btw N (mark-q x) (mark-q y) btw) (both (mark-q x) (mark-q y) btw pw) (ox x′)
 
-          to′ : ∀ {b g} → BdoM N b g → Σ Pos λ b* → Σ Tag λ g* → BdoM* N b* g* × JP.IO.Between N b b* × JP.IO.PutAfter N b b* × OX N b b* × JP.IO.TagToX N (OX N) g g*
+          to′ : ∀ {b g} → BdoM N b g → Σ Pos λ b* → Σ Tag λ g* → BdoM* N b* g* × JP.IO.Between N b b* × JP.IO.Placed N b b* × OX N b b* × JP.IO.TagToX N (OX N) g g*
           to′ x =
             let x₀ = SameBd.from (Out.bd-pin Os) x
                 (b* , g* , y , btw , pa , xr , tg) = C.to x₀
                 y′ = SameBd.to (Out.bd-pin* Os) y
-            in b* , g* , g-each-bd← N y′ , g-o-btw N (mark x) (mark y′) btw , g-o-pa N (mark x) (mark y′) btw pa , ox xr , tagTo x y′ tg
+            in b* , g* , g-each-bd← N y′ , g-o-btw N (mark x) (mark y′) btw , both (mark x) (mark y′) btw pa , ox xr , tagTo x y′ tg
 
-          from′ : ∀ {b* g*} → BdoM* N b* g* → Σ Pos λ b → Σ Tag λ g → BdoM N b g × JP.IO.Between N b b* × JP.IO.PutBefore N b b* × OX N b b* × JP.IO.TagFromX N (OX N) g g*
+          from′ : ∀ {b* g*} → BdoM* N b* g* → Σ Pos λ b → Σ Tag λ g → BdoM N b g × JP.IO.Between N b b* × JP.IO.Placed N b b* × OX N b b* × JP.IO.TagFromX N (OX N) g g*
           from′ y =
             let y′ = g-each-bd→ N y
                 y₀ = SameBd.from (Out.bd-pin* Os) y′
                 (b , g , x , btw , pb , xr , tg) = C.from y₀
                 x′ = SameBd.to (Out.bd-pin Os) x
-            in b , g , x′ , g-o-btw N (mark x′) (mark y′) btw , g-o-pb N (mark x′) (mark y′) btw pb , ox xr , tagFrom x′ y′ tg
+            in b , g , x′ , g-o-btw N (mark x′) (mark y′) btw , both (mark x′) (mark y′) btw pb , ox xr , tagFrom x′ y′ tg
 
       ----------------------------------------------------------------------
       -- A LANE'S PAIR: its record's; a lane row's image the record's
@@ -426,34 +429,34 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
               w = lput-x {N} {R} {k} {l} (lane-put→ xo y (proj₂ (lane→ N xo yl)) pl)
           pa h (inj₂ ()) lt
 
-          pb : ∀ {z z* g*} → Rel.Bd* RL′ N z* g* → IR.PutBefore z z* → JP.IL.PutBefore N q a (val* N q) a z z*
-          pb {z} {z*} b* h {k} {l} (inj₁ ((e , yl) , pl)) lt =
+          pb : ∀ {z z*} → Mark (Rel.Bd* RL′ N) z* → IR.PutBefore z z* → JP.IL.PutBefore N q a (val* N q) a z z*
+          pb {z} {z*} m* h {k} {l} (inj₁ ((e , yl) , pl)) lt =
             subst (_≺ z*) (sym (proj₂ (proj₂ (proj₂ (proj₂ w)))))
               (past-child {proj₁ w} {z*} (proj₁ (proj₂ (proj₂ (proj₂ w)))) (h ((e , rt-tab N xo y) , proj₁ (proj₂ w)) lt)
-                (Cuts.Bounded.gap (Rel.bounded* RL′) b* (proj₂ (proj₁ (proj₂ (proj₂ w))))))
+                (mark-gap (Rel.bounded* RL′) (proj₂ (proj₁ (proj₂ (proj₂ w)))) m*))
             where
               y = proj₁ (lane→ N xo yl)
               w = lput-xr {N} {R} {k} {l} (lane-put→ xo y (proj₂ (lane→ N xo yl)) pl)
-          pb b* h (inj₂ ()) lt
+          pb _ h (inj₂ ()) lt
 
           tagTo : ∀ {b* g g*} → Rel.Bd* RL′ N b* g* → IR.TagToX XR g g* → JP.IL.TagToX N q a (val* N q) a (LX N xo) g g*
           tagTo _ IR.plain-free          = Inter.plain-free
-          tagTo y (IR.both-held b (ec , bf))    = Inter.both-held (btw (mark-q y) b) (mkLX ec bf)
+          tagTo y (IR.both-held b pw (ec , bf))    = Inter.both-held (btw (mark-q y) b) (pb (mark-q y) (proj₁ pw) , pa (proj₂ pw)) (mkLX ec bf)
 
           tagFrom : ∀ {b* g g*} → Rel.Bd* RL′ N b* g* → IR.TagFromX XR g g* → JP.IL.TagFromX N q a (val* N q) a (LX N xo) g g*
           tagFrom _ IR.elab-free         = Inter.elab-free
-          tagFrom y (IR.both-held b (ec , bf))  = Inter.both-held (btw (mark-q y) b) (mkLX ec bf)
+          tagFrom y (IR.both-held b pw (ec , bf))  = Inter.both-held (btw (mark-q y) b) (pb (mark-q y) (proj₁ pw) , pa (proj₂ pw)) (mkLX ec bf)
 
           to′ : Subd N xo → ∀ {b g} → BdL N q a b g → Σ Pos λ b* → Σ Tag λ g* → BdL* N (val* N q) a b* g* × JP.IL.Between N q a (val* N q) a b b*
-              × JP.IL.PutAfter N q a (val* N q) a b b* × LX N xo b b* × JP.IL.TagToX N q a (val* N q) a (LX N xo) g g*
+              × JP.IL.Placed N q a (val* N q) a b b* × LX N xo b b* × JP.IL.TagToX N q a (val* N q) a (LX N xo) g g*
           to′ lv x = let (b* , g* , y , b , pa′ , (ec , bf) , tg) = C.to (bdl→ N xo x)
-                     in b* , g* , bdl*← N xo lv y , btw (mark y) b , pa pa′ , mkLX ec bf , tagTo y tg
+                     in b* , g* , bdl*← N xo lv y , btw (mark y) b , (pb (mark y) (proj₁ pa′) , pa (proj₂ pa′)) , mkLX ec bf , tagTo y tg
 
           from′ : Subd N xo → ∀ {b* g*} → BdL* N (val* N q) a b* g* → Σ Pos λ b → Σ Tag λ g → BdL N q a b g × JP.IL.Between N q a (val* N q) a b b*
-                × JP.IL.PutBefore N q a (val* N q) a b b* × LX N xo b b* × JP.IL.TagFromX N q a (val* N q) a (LX N xo) g g*
+                × JP.IL.Placed N q a (val* N q) a b b* × LX N xo b b* × JP.IL.TagFromX N q a (val* N q) a (LX N xo) g g*
           from′ lv y = let y′ = bdl*→ N xo y
                            (b , g , x , bt , pb′ , (ec , bf) , tg) = C.from y′
-                       in b , g , bdl← N xo lv x , btw (mark y′) bt , pb y′ pb′ , mkLX ec bf , tagFrom y′ tg
+                       in b , g , bdl← N xo lv x , btw (mark y′) bt , (pb (mark y′) (proj₁ pb′) , pa (proj₂ pb′)) , mkLX ec bf , tagFrom y′ tg
 
           lcorr : JP.IL.BCorrX N q a (val* N q) a (LX N xo)
           lcorr = record { to = λ x → to′ (subd-of N xo x) x ; from = λ y → from′ (subd-of* N xo y) y }

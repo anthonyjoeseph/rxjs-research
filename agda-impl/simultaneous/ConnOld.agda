@@ -12,7 +12,7 @@ open import Data.Empty using (⊥-elim)
 open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Relation.Unary.All using (All)
+open import Data.List.Relation.Unary.All using (All; _∷_; lookup)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Bool using (T)
 open import Data.Bool.Properties using (T?)
@@ -27,7 +27,7 @@ open import denotation.Position using (Pos; Label; ix; sub; cascade; inside; _�
 open import denotation.EmissionSet using (Unpinned)
 open import denotation.Events using (Timeline)
 open import denotation.Laws.Modulus using (≼-or-≻)
-open import denotation.Laws.Worlds using (⊑-refl; ⊑-inside; inside-⊑; Plain; here; inW; module InvAt)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-inside; inside-⊑; Plain; here; inW; module InvAt)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
 open import simultaneous.ConnFair using (module ConnFair)
@@ -37,17 +37,18 @@ open import simultaneous.Readings using (instantOf)
 open import simultaneous.TableCorr using (OkAt; nl-ev; module Rel)
 open import simultaneous.TableDen using (Admits; Aligned; dlist; drow; row-free; admits-step; tab-at; under-w; w-mono; Maps)
 open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*; shown-un)
-open import simultaneous.TableFair using (LinkedOn; Live; Fair; fair; fair-wk; Cue; Seated; in-lane; hots; lanes; over; held; seat-of; lv-of)
+open import simultaneous.TableFair using (LinkedOn; Live; Fair; fair; fair-wk; Cue; Seated; in-lane; hots; lanes; over; held; mkLanes; under; seat-of; lv-of; seat-wk)
+open import simultaneous.HotOff using (Lone; OffHot; ReadAt; gone; itself; laned; lies; within)
 open import simultaneous.TableHot using (annZs; module ConnEnv)
 open import simultaneous.TableKit using (Rows; TR)
-open import simultaneous.TablePos using (Mode; asRow; asPut; Order; Placed; Alike; alike; cut; cut-put; Ren; ψ; π; Tab; Tab*; shownᵇ;
-  _⊕ˡ_; ⊕ˡ-⊕; ⊕ˡ-++; lane-snoc)
+open import simultaneous.TablePos using (Mode; asRow; asRead; asPut; Order; Placed; Alike; alike; cut; cut-put; Ren; ψ; π; Tab; Tab*; shownᵇ;
+  _⊕ˡ_; ⊕ˡ-⊕; ⊕ˡ-++; ⊑-⊕ˡ; lane-snoc)
 open import simultaneous.TakeCut using (inst-⊕)
 
 -- A pair seen from another subscription, given what is seen there of
 -- whatever its lanes read and whatever made it.
 recast : ∀ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N p p* q q* b u u*} → Fair Ψ ρ N p p* b u u* → Order b u u* q q*
-       → (∀ {X} (i : X ∈ Γ) {h x ys x* ys*} → Live Ψ ρ N i h → u ≡ h ⊕ˡ (sub x ∷ ys) → u* ≡ ψ (Ψ i N) h ⊕ˡ (sub x* ∷ ys*) → Fair Ψ ρ N q q* asRow x x*)
+       → (∀ {X} (i : X ∈ Γ) {h x ys x* ys*} → Live Ψ ρ N i h → u ≡ h ⊕ˡ (sub x ∷ ys) → u* ≡ ψ (Ψ i N) h ⊕ˡ (sub x* ∷ ys*) → Fair Ψ ρ N q q* asRead x x*)
        → (∀ {t l r r*} → instantOf u ≡ cascade t r l → instantOf u* ≡ cascade t r* l → Fair Ψ ρ N q q* Mode.asRoot r r*)
        → Fair Ψ ρ N q q* b u u*
 recast (fair _ td cl la _ _) o rf ra = fair o td cl la (λ i {h} {x} {ys} {x*} {ys*} → rf i {h} {x} {ys} {x*} {ys*}) ra
@@ -57,6 +58,11 @@ kid-lane : ∀ {l} → Plain l → ∀ y {h v ys} → y ⊕ [ l ] ≡ h ⊕ˡ (s
 kid-lane {l} pl y {h} {v} {ys} e with lane-snoc y l {h} {v} {ys} e
 kid-lane {l} pl y e | inj₂ r = r
 kid-lane {l} () y e | inj₁ (_ , refl)
+
+-- A subscription live in a scope is live in the scope's tail.
+lk-tail : ∀ {Γ X} {Ψ : Maps (X ∷ Γ)} {t : ℕ → Tb.Listed X} {ρ : ℕ → All Tb.Listed Γ} {Sp q q*}
+        → LinkedOn Ψ (λ N → t N ∷ ρ N) Sp q q* → LinkedOn (λ i → Ψ (there i)) ρ Sp q q*
+lk-tail {t = t} {ρ} lk N = proj₁ (lk N) , (λ i → proj₁ (proj₂ (lk N)) (there i)) , seat-wk {t = t} {ρ = ρ} (proj₂ (proj₂ (lk N)))
 
 module ConnOld {Γ A} n (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
@@ -83,7 +89,7 @@ module ConnOld {Γ A} n (s : Obs Timeline Γ A)
       cue : Cue (Ψ′ Rs) ρ′ N (here refl) y (ψσ N y)
       cue = inj₁ (ly , refl)
       rf : ∀ {X} (i : X ∈ Γ) {h x ys x* ys*} → Live (maps env) ρ N i h → y ⊕ [ l ] ≡ h ⊕ˡ (sub x ∷ ys) → ψσ N y ⊕ [ l ] ≡ ψ (maps env i N) h ⊕ˡ (sub x* ∷ ys*)
-         → Fair (maps env) ρ N q q* asRow x x*
+         → Fair (maps env) ρ N q q* asRead x x*
       rf i {h} {x} {ys} {x*} {ys*} lv e e* =
         let (ys₁ , e₁) = kid-lane pl y {h} {x} {ys} e
             (ws₁ , f₁) = kid-lane pl (ψσ N y) {ψ (maps env i N) h} {x*} {ys*} e*
@@ -155,3 +161,25 @@ module ConnOld {Γ A} n (s : Obs Timeline Γ A)
         ... | inj₁ yq = pl-past {q} {q*} {y} {m} {k} {Rel.φ R N k} (cut-put (al (here refl) N) r pu) yq (Rel.after R x) (Rel.after-φ R x un nl)
         ... | inj₂ qy = ahead-pl {y} {m} {k} {Rel.φ R N k}
                           (RestAt.twin (Out.rest O) N (put-seen N ⦃ ok₀ ⦄ S r pu (pl-ahead {q} {q*} {y} {m} (cut-put (al (here refl) N) r pu) qy)) x un nl)
+
+    -- AND READS THE OLD HOT AS BEFORE: a row in a lane of the new hot's
+    -- would have a source row lead an old hot's.
+    old-off : OffHot (maps env) ρ j N q q* T₁ (Rel.φ R N) (Rel.Put R N) (Rel.Late R N) → OffHot (Ψ′ Rs) ρ′ (there j) N q q* T₁ (Rel.φ R N) (Rel.Put R N) (Rel.Late R N)
+    old-off off = record
+      { rows = λ x un nl → at (λ ((e , r , _) , _) → e , r) (OffHot.rows off x un nl)
+      ; puts = λ x pl → at (λ (r , _) → r) (OffHot.puts off x pl) }
+      where
+        at : ∀ {C y m} → (∀ {h h*} → C h h* → Σ _ (Rows (lookup (ρ N) j) h)) → ReadAt (maps env) ρ N C (Lone T₁ q) q q* y m → ReadAt (Ψ′ Rs) ρ′ N C (Lone T₁ q) q q* y m
+        at _  (gone ws so e e*)              = gone ws (λ {_} {_} → so) e e*
+        at rw (laned {h} {h*} ws c refl e li) = laned ws c refl e (lies it (mkLanes wi))
+          where
+            no-src : ∀ {k e} → SrcRows N k e → ¬ k ⊑ h
+            no-src r = row-free n s uρ (lw env) (admits-step (lw env) a) N (src-row N r) j (proj₂ (rw c))
+
+            it : ∀ {X} (i : X ∈ A ∷ Γ) → Live (Ψ′ Rs) ρ′ N i h → h* ≡ ψ (Ψ′ Rs i N) h
+            it (here refl) (_ , r , _) = ⊥-elim (no-src r (⊑-refl h))
+            it (there i)               = itself li i
+
+            wi : ∀ {X} (i : X ∈ A ∷ Γ) {k x ys} → Live (Ψ′ Rs) ρ′ N i k → h ≡ k ⊕ˡ (sub x ∷ ys) → Σ Pos λ x* → Σ (List Label) λ ys* → h* ≡ ψ (Ψ′ Rs i N) k ⊕ˡ (sub x* ∷ ys*)
+            wi (here refl) {k} {x} {ys} (_ , r , _) e₁ = ⊥-elim (no-src r (subst (k ⊑_) (sym e₁) (⊑-⊕ˡ k (sub x ∷ ys))))
+            wi (there i)   {k} {x} {ys}                = under (within li) i {k} {x} {ys}

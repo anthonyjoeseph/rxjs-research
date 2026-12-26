@@ -134,7 +134,7 @@ module Closer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     cz-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (Rel.Bd R N) (cz-bd* N)
     cz-bcorr N = Wrap.corr (Own (TR (P′ N)) (Late′ N)) (Rel.φ R N) (φ′ N) (OwnPut (TR (P′ N)) (Rel.Put R N)) (OwnPut (TR (P′ N)) (Put′ N))
       (Rel.Bd R N) (Rel.Bd* R N) (cz-bd* N) (Rel.bcorr R N)
-      (λ _ bd* _ → close-keeps bd*) (λ {b} {g} y → g , close-only y , inj₁ refl) (λ _ _ → (λ x → x) , (λ x → x)) (λ _ _ → (λ x → x) , (λ x → x)) (λ _ pb → pb) (λ _ pa → pa)
+      (λ _ bd* _ → close-keeps bd*) (λ {b} {g} y → g , close-only y , inj₁ refl) (λ _ _ → (λ x → x) , (λ x → x)) (λ _ _ → (λ x → x) , (λ x → x)) (λ _ pw → pw)
 
     cz-got* : ∀ N → Got (Q′ N)
     cz-got* N = got-ok (3 + N) n (body op) {ρ*h N} (uρ*h N) c₃

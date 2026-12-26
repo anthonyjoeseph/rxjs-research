@@ -26,42 +26,6 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-#### THE NEW HOT'S HANGS
-
-A connect's new hot hangs where its source does, each hang paired with
-one cutting the source's own rows and puts both ways (`SrcHang`). The
-source's `bcorr-env` gives the pairs, each direction its own cutting.
-Suspected short of the other direction, and of a held tag: the
-annotation's names the reader's pin where the source's names its own.
-Settled by the pairs read through the annotation, or a source hang whose
-partner cuts a put one way only.
-
-Members: `conn-src-hangs→`, `conn-src-hangs←`.
-
-#### THE CONNECT'S OLD HOTS
-
-An old hot's reader's rows cut the new hot alike; left is its hangs'
-pairs. A row is cut by its order against the source rows' plain children,
-which a hang sees only as a creator. Untried. Settled by that route for a
-hang, or a hang under a source row whose partner is not under its image.
-
-Members: `conn-old-bcorr`.
-
-#### ANOTHER PART'S ROWS, PER FORMER
-
-Each former owes `Rest`'s fair-pair fields: its images apart, its puts
-apart from later images, its rows and puts ordered both ways against a
-pair fair to it, a pin's connect bounding it as the elaborated pin's does, and fair to a subscription under one of its rows, or to a pair
-under a shown row and its image. A fair
-placement is tied to a linked pair at or after it (`Tied`): untried
-whether every former's puts are. Untried for the hot reader and a
-connect's old body. Settled by bodies, or a reader row whose image lies
-over another's, or a put fair to a lane with no linked pair after it.
-
-Members: `rd-img-apart`, `rd-put-img`, `rd-twin`, `rd-put-ahead`,
-`rd-fair-below`, `rd-fair-apart`, `conn-old-seat`, `conn-old-put-roots`, `rd-own-seat`, `rd-put-to`, `rd-put-from`, `rd-put-roots`,
-`conn-old-below`, `conn-old-apart`.
-
 #### A TAKE'S PINS PAST ITS FAILURE
 
 A take keeps pins past its failure; clear in the take there needs its
@@ -91,7 +55,7 @@ Untried. Settled by bodies, or a deeper row before the elaborated hangs
 whose shallower image or placement moved. The scan's (`cb-stable`) and
 the share's (`sr-stable`) are proven, and the model.
 
-Members: `defer-stable`, `rd-stable`, `take-steady`.
+Members: `defer-stable`, `take-steady`.
 
 #### THE ROOT'S LEAVES
 
@@ -103,31 +67,12 @@ by bodies over the tree, or a placement that moves between agreeing cuts.
 Members: `root-real`, `root-real*`, `root-off`, `root-off*`,
 `root-φ-agree`, `root-late-agree`, `root-put-up`, `root-put-down`.
 
-#### THE HOT READER'S HANGS
-
-A reader is bounded by its hot's boundaries through `Horizon.RejoinB`,
-its table read as `Rejoin` at the subscription. Untried: that reading
-and the readers' pair. Settled by bodies,
-or a reader row the rejoined hot lacks.
-
-Members: `rd-rejoin→`, `rd-rejoin←`, `rd-apart`, `rd-bcorr-env`.
-
 #### THE ONE-CHILD HANGS
 
 Untried: the defer's bound across its marker row, the take's pair
 where a placement leaves its row, the defer's pair. Settled by bodies.
 
 Members: `defer-bounded`, `defer-bounded*`, `defer-bcorr`, `take-bcorr`.
-
-#### THE CONNECT'S HOT
-
-A reader of the connect's hot is related wherever it is subscribed:
-its rows are the source's hot rows one label down, its images the
-source's carried under the annotation's reader and its own, its end
-on the elaborated reader's. Riskiest: the elaborated reader's rows
-reading back to the source's. Settled by bodies.
-
-Members: `rd-corr`, `rd-linked`, `rd-seen`, `rd-cuts-end`, `rd-end-src*`.
 
 #### THE ORDER FACTS
 

@@ -22,8 +22,9 @@ open import Tree using (Obs; mergeᶠ)
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Unpinned; _≼_; _≺_; Ev; out; skip; end; Ended; module Joining)
+open import simultaneous.PosDown using (Aside)
 open import simultaneous.Readings using (instantOf)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc; ⊑-snoc⁺; plain-ix; inW; Hots; module InvAt)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-snoc)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≼-≺-≺; ≺-ext)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
@@ -31,9 +32,9 @@ open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev)
 open import simultaneous.TableKit using (TR; m-ss; m-ee; ends) renaming (M to Matches)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.TablePos using (asRow; Mode; Ren; _⊕ˡ_; inst-ˡ; Twin; Ahead; twin-sym; twin-ext; ⊑-cmp)
-open import simultaneous.TableDen using (Admits; Aligned; admits-row; den; dlist; row-free; tab-at; under-w)
-open import simultaneous.TableFair using (LinkedOn; lv-of; Parts; Fair; good; Good; fair-ext; Seated; watch)
+open import simultaneous.TablePos using (asRow; Mode; Ren; _⊕ˡ_; inst-ˡ; Twin; twin-sym; twin-ext)
+open import simultaneous.TableDen using (Admits; Aligned)
+open import simultaneous.TableFair using (LinkedOn; lv-of; Parts; Fair; good; Good; fair-ext; Seated; abroad)
 open import simultaneous.SibFair using (sib-twin)
 open import simultaneous.OwnSib using (own-sib)
 open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out; RestAt; rel-twin; rel-pre)
@@ -97,7 +98,7 @@ module MergeSeats {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     lane-good : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} → oM N q (out a) → oM N q′ (out a′) → ¬ q′ ≡ q
               → Good (maps env) ρ N (q′ ⊕ [ ix 1 ]) (laneX (st* N q′)) (q ⊕ [ ix 1 ]) (laneX (st* N q))
     lane-good N {q} xo xo′ ne = good (seen xo′ xo (λ e → ne (sym e))) (seen xo xo′ ne)
-      (watch (subst (Seated (maps env) ρ N (q ⊕ [ ix 1 ])) (lx-eq N xo) (RestAt.own-seat (Out.rest Os) N xo tt (nl-ev (RO.corr N) xo (λ ())) (ix 1) [] (sub c₁) (LS (st* N q)))))
+      (abroad (subst (Seated (maps env) ρ N (q ⊕ [ ix 1 ])) (lx-eq N xo) (RestAt.own-seat (Out.rest Os) N xo tt (nl-ev (RO.corr N) xo (λ ())) (ix 1) [] (sub c₁) (LS (st* N q)))))
       where
         seen : ∀ {q a q′ a′} → oM N q (out a) → oM N q′ (out a′) → ¬ q′ ≡ q
              → Fair (maps env) ρ N (q ⊕ [ ix 1 ]) (laneX (st* N q)) asRow (q′ ⊕ [ ix 1 ]) (laneX (st* N q′))
@@ -148,18 +149,6 @@ module MergeSeats {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         go : b ⊑ q ⊎ b ≡ q ⊕ [ ix 1 ] → b ≡ q
         go (inj₁ bq) = dec (b ≟ᵖ q) (λ eq → eq) (λ ne → ⊥-elim (rel-pre (Out.rel Os) x xo ne bq))
         go (inj₂ eq) = ⊥-elim (RO.flat xo (subst (λ z → oM N z e) eq x))
-
-    -- Nor does any other source row lie over a row of a value's lane: it
-    -- is in no world of the lane's, over no row of a hot, and it lies
-    -- neither over nor under the lane's subscription.
-    src-nlane : ∀ {N q a k e q′ e′} → oM N q (out a) → LM a (q ⊕ [ ix 1 ]) N k e → oM N q′ e′ → ¬ q′ ≡ q → ¬ q′ ⊑ k
-    src-nlane {N} {q} {a} {k} {q′ = q′} xo y x′ ne u =
-      [ (λ fk → [ (λ v → ne (src-under N xo x′ v)) , (λ v → rel-pre (Out.rel Os) xo x′ (λ e → ne (sym e)) (⊑-trans (⊑-snoc⁺ q) v)) ]′ (⊑-cmp u fk))
-      , [ (λ w → InvAt.under (tab-at n s uρ (lw env) ad N) xo x′ plain-ix w (⊑-refl q′)) , hot ]′ ]′
-      (under-w (inW (InvAt.world (tab-at n (f a) uρ (lw env) (admits-row n s uρ (lw env) ad {N} xo) N) y)) u)
-      where
-        hot : (Σ Pos λ h → Σ Pos λ v → Hots (den (lw env) N) h × q′ ⊑ h × (h ⊕ [ sub v ]) ⊑ k) → ⊥
-        hot (_ , _ , hh , le , _) = let (_ , i , _ , r) = dlist (lw env) {N} hh in row-free n s uρ (lw env) ad N x′ i r le
 
     -- The source, seen from a value's lane: its other rows from `below`,
     -- the value's own marker a child beside the lane's.
@@ -253,10 +242,10 @@ module MergeSeats {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
     -- A lane's put, another value, and its image.
     val-ahead : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e l′ q₂ a₂} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e
-              → Rel.Put (Out.rel (LaneRec.lane (RC N xo))) N k l′ → oM N q₂ (out a₂) → ¬ q₂ ≡ q → Ahead k l′ q₂ (val* N q₂)
+              → Rel.Put (Out.rel (LaneRec.lane (RC N xo))) N k l′ → oM N q₂ (out a₂) → ¬ q₂ ≡ q → Aside k l′ q₂ (val* N q₂)
     val-ahead N xo y P xo₂ ne =
       RestAt.put-ahead (Out.rest (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄
-        (proj₁ (below N xo) [] (sub c₁ ∷ ix 1 ∷ ix 0 ∷ []) xo₂ tt (nl-ev (RO.corr N) xo₂ (λ ())) ne) (src-nlane xo y xo₂ ne) y P
+        (proj₁ (below N xo) [] (sub c₁ ∷ ix 1 ∷ ix 0 ∷ []) xo₂ tt (nl-ev (RO.corr N) xo₂ (λ ())) ne) y P
 
     -- Another value before a lane's shown row exactly where its image is
     -- before the row's.

@@ -13,7 +13,7 @@ open import Data.List.Relation.Unary.All using (All; _∷_; lookup)
 import Data.List.Relation.Unary.All as All
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Nat using (ℕ)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
+open import Data.Product using (_×_; _,_)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Function using (Equivalence; mk⇔)
@@ -25,8 +25,9 @@ open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-trans; ≺-
 open import denotation.Laws.Worlds using (_⊑_; ⊑-snoc; ⊑-snoc⁺; ⊑-≼)
 open import denotation.Position using (_⊕_)
 import quickcheck.Tabled as Tb
-open import simultaneous.TableFair using (EnvCut)
-open import simultaneous.TablePos using (Lvl; Placed; Alike; Twin; cut; cut-put; other)
+open import simultaneous.TableFair using (EnvCut; Hid)
+open import simultaneous.PosDown using (Aside; as-from; as-to)
+open import simultaneous.TablePos using (Lvl; Placed; Alike; Twin; cut; other)
 open import simultaneous.TableDen using (AlignedAt; Maps)
 open import simultaneous.TableKit using (Rows)
 
@@ -67,15 +68,18 @@ private
   lk-tl : ∀ {X Y Γ} (xs : All Tb.Listed (X ∷ Γ)) (i : Y ∈ Γ) → lookup (All.tail xs) i ≡ lookup xs (there i)
   lk-tl (_ ∷ _) i = refl
 
--- AN ALIGNED PAIR CUTS ITS SCOPE ALIKE: its rows and their placements.
-env-cut : ∀ {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) N {z z*} → AlignedAt Ψ ρ N z z* → EnvCut Ψ ρ N z z*
-env-cut {[]}    Ψ ρ N al = tt
-env-cut {X ∷ Γ} Ψ ρ N {z} {z*} al =
+-- AN ALIGNED PAIR ORDERED AGAINST ITS SCOPE'S PLACEMENTS CUTS THE SCOPE
+-- ALIKE.
+env-cut : ∀ {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) N {z z*} → AlignedAt Ψ ρ N z z*
+        → (∀ {X} (i : X ∈ Γ) {h m} → Hid (lookup (ρ N) i) (Ψ i N) h m → Aside h m z z*) → EnvCut Ψ ρ N z z*
+env-cut {[]}    Ψ ρ N al ps = tt
+env-cut {X ∷ Γ} Ψ ρ N {z} {z*} al ps =
   ( (λ { (_ , x , un , nl) → lvl-btw (cut (al (here refl)) (hd x) un nl) })
-  , (λ { ((_ , x) , q) kz → proj₁ (pl-btw (cut-put (al (here refl)) (hd x) q)) kz })
-  , (λ { ((_ , x) , q) lz → proj₂ (pl-btw (cut-put (al (here refl)) (hd x) q)) lz }) )
+  , (λ {k} {l} p kz → as-to {k} {l} {z} {z*} (ps (here refl) (subst (λ L → Hid L (Ψ (here refl) N) k l) (lk-hd (ρ N)) p)) kz)
+  , (λ {k} {l} p lz → as-from {k} {l} {z} {z*} (ps (here refl) (subst (λ L → Hid L (Ψ (here refl) N) k l) (lk-hd (ρ N)) p)) lz) )
   , env-cut (λ i → Ψ (there i)) (λ N′ → All.tail (ρ N′)) N
       (λ i → subst (λ L → Alike (Ψ (there i) N) (Rows L) z z*) (sym (lk-tl (ρ N) i)) (al (there i)))
+      (λ i {h} {m} p → ps (there i) (subst (λ L → Hid L (Ψ (there i) N) h m) (lk-tl (ρ N) i) p))
   where
     hd : ∀ {h e} → Rows (All.head (ρ N)) h e → Rows (lookup (ρ N) (here refl)) h e
     hd {h} {e} = subst (λ L → Rows L h e) (lk-hd (ρ N))

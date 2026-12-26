@@ -39,7 +39,7 @@ open import Relation.Nullary using (¬_)
 open import denotation.Position using (Pos; inside; ix; _⊕_)
 open import denotation.EmissionSet using (Ev; end; EmissionSet; _≺_; _≼_; module Connecting)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-absurd; ≼-or-≻; ≼-split; ≺-irrefl; ≺-≼-≺)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans)
 open import simultaneous.Horizon using (Tag; held; module Cuts; module ConnB)
 open import simultaneous.HorizonCorr using (Btw; PB; PA; Own; OwnPut; _∪_; _∪²_; module Inter; first-child; ix0-first)
 
@@ -52,6 +52,11 @@ mark {b = b} {g} bd = b , g , bd , inj₁ refl
 
 mark-q : ∀ {Bd : Pos → Tag → Set} {b q} → Bd b (held q) → Mark Bd q
 mark-q {b = b} {q} bd = b , held q , bd , inj₂ refl
+
+-- No row of a listing lies over a mark of what bounds it.
+mark-gap : ∀ {X : Set} {c : ℕ → EmissionSet X} {Bd : ℕ → Pos → Tag → Set} → Cuts.Bounded c Bd → ∀ {N y e z} → c N y e → Mark (Bd N) z → ¬ y ⊑ z
+mark-gap B y (_ , _ , bd , inj₁ refl)    = Cuts.Bounded.gap B bd y
+mark-gap B y (_ , _ , bd , inj₂ refl) le = Cuts.Bounded.gap B bd y (⊑-trans le (Cuts.Bounded.held-under B bd))
 
 retarget : ∀ {k z z* w w′} → w′ ≡ w → (k ≺ z → w ≺ z*) × (w ≺ z* → k ≺ z) → (k ≺ z → w′ ≺ z*) × (w′ ≺ z* → k ≺ z)
 retarget refl x = x
@@ -149,6 +154,9 @@ record PairOwes {A B X Y : Set} (Π : ConnParts A B X Y) : Set where
     -- the connect's rows lie past it; the environment cuts the two alike
     rows-after  : ∀ {k e} → P.Cc N k e → p ≺ k
     env-p : Btw Env φc p p*
+    -- so do its placements, the environment's cut alike
+    put-after : ∀ {k e l} → P.Cc N k e → Pc k l → p* ≼ l
+    env-put-p : PB EnvPut p p* × PA EnvPut p p*
 
 module Pair {A B X Y : Set} (Π : ConnParts A B X Y) (O : PairOwes Π) where
   open ConnParts Π
@@ -194,6 +202,17 @@ module Pair {A B X Y : Set} (Π : ConnParts A B X Y) (O : PairOwes Π) where
   at-p {k} (inj₁ o@(_ , y , _ , _)) =
     (λ lt → ⊥-elim (≺-absurd {k} {p} lt (rows-after y)))
     , (λ lt → ⊥-elim (≺-irrefl {φc k} (≺-≼-≺ {φc k} {p*} {φc k} lt (img-after o))))
+
+  at-p-put : PB ConnPut p p* × PA ConnPut p p*
+  at-p-put = before , after
+    where
+      before : PB ConnPut p p*
+      before (inj₂ en) lt               = proj₁ env-put-p en lt
+      before {k} (inj₁ ((_ , y) , _)) lt = ⊥-elim (≺-absurd {k} {p} lt (rows-after y))
+
+      after : PA ConnPut p p*
+      after (inj₂ en) lt                    = proj₂ env-put-p en lt
+      after {l = l} (inj₁ ((_ , y) , pl)) lt = ⊥-elim (≺-irrefl {l} (≺-≼-≺ {l} {p*} {l} lt (put-after y pl)))
 
   -- ALIVE TOGETHER: the body's ends are images, cutting the pair alike.
   al→ : ∀ {z z*} → Btw (Own (β N) Lβ) φβ z z* → (∀ {y e} → E.Cc N y e → ¬ y ⊑ z*) → P.Al N z → E.Al N z*

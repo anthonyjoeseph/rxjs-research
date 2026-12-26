@@ -24,6 +24,7 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (pin; _≼_; _≺_; out; Superseded; Unpinned)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl)
 open import adequacy.SubOne using (below-or-under)
+open import simultaneous.PosDown using (as-ah)
 open import simultaneous.HorizonJoin using (module JoinJ)
 open import simultaneous.CutParts using (sw-tr→; sw-tr←)
 open import simultaneous.LaneEndSched using (laneX)
@@ -148,7 +149,7 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
             sne : ¬ q′ ≡ q
             sne refl = ≺-irrefl {q} sql
             sah : Ahead k l′ q′ (B.val* N q′)
-            sah = PO.val-ahead N xo y P′ x′ sne
+            sah = as-ah (PO.val-ahead N xo y P′ x′ sne)
             snk : ¬ k ≺ q′
             snk kq = su (proj₁ (proj₂ sah)) m₂ (Equivalence.to (proj₁ sah) kq)
             sqk : q′ ≺ k

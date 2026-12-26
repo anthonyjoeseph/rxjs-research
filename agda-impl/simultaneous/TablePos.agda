@@ -426,13 +426,15 @@ Ahead u u* y y* = (u ≺ y ⇔ u* ≺ y*) × ¬ u* ⊑ y* × ¬ y* ⊑ u* × ¬ 
 Behind : Pos → Pos → Pos → Pos → Set
 Behind u u* y y* = (u ≺ y ⇔ u* ≺ y*) × (instantOf u ≡ instantOf y ⇔ instantOf u* ≡ instantOf y*) × ¬ y ⊑ u × ¬ y* ⊑ u*
 
--- What a pair is to a stream: a row and its image, a row and where it is
--- put, or what made a row and what made its image.
+-- What a pair is to a stream: a row and its image, the reader of a lane
+-- and its image's, a row and where it is put, or what made a row and what
+-- made its image.
 data Mode : Set where
-  asRow asPut asRoot : Mode
+  asRow asRead asPut asRoot : Mode
 
 Order : Mode → Pos → Pos → Pos → Pos → Set
 Order asRow  = Twin
+Order asRead = Twin
 Order asPut  = Ahead
 Order asRoot = Behind
 
@@ -464,6 +466,7 @@ private
 
 ord-down : ∀ {b u u* y y*} ys ys* → Order b u u* y y* → Order b u u* (y ⊕ˡ ys) (y* ⊕ˡ ys*)
 ord-down {asRow}  ys ys* tw = twin-ext [] [] ys ys* tw
+ord-down {asRead} ys ys* tw = twin-ext [] [] ys ys* tw
 ord-down {asPut} {u} {u*} {y} {y*} ys ys* (o , a , c , d) =
   mk⇔ (λ h → ext-past {u*} {y*} ys* (Equivalence.to o (over-back ys d h)))
       (λ h → ext-past {u} {y} ys (Equivalence.from o (ord-back [] ys* a c h)))
@@ -474,12 +477,6 @@ ord-down {asRoot} {u} {u*} {y} {y*} ys ys* (o , i , d , d*) =
   , mk⇔ (λ e → trans (Equivalence.to i (trans e (inst-ˡ y ys))) (sym (inst-ˡ y* ys*)))
         (λ e → trans (Equivalence.from i (trans e (inst-ˡ y* ys*))) (sym (inst-ˡ y ys)))
   , (λ w → d (⊑ˡ-up ys w)) , (λ w → d* (⊑ˡ-up ys* w))
-
--- A placement's image placed further down, ordered alike.
-ahead-up : ∀ {u u* y y*} us* → Ahead u u* y y* → Ahead u (u* ⊕ˡ us*) y y*
-ahead-up {u} {u*} {y} {y*} us* (o , a , c , d) =
-  mk⇔ (λ h → past-ext us* a (Equivalence.to o h)) (λ h → Equivalence.from o (ord-back us* [] a c h))
-  , apart-ext us* [] a c , apart-ext [] us* c a , d
 
 ------------------------------------------------------------------------
 -- The emission sets the tables list

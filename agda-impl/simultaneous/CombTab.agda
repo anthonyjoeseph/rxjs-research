@@ -26,10 +26,10 @@ open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; Unpinned; out; skip; pin; end; _≺_; _≼_)
 open import Data.Empty using (⊥; ⊥-elim)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-refl; InvAt; ⊕-identityʳ)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-refl; ⊑-≼; InvAt; ⊕-identityʳ)
 open import denotation.Laws.Truth using (past-sub)
 open import simultaneous.HorizonConn using (Mark; mark)
-open import denotation.Laws.Modulus using (upto; ≼-refl; ≺-irrefl; ≼-trans; ≺→≼; ≺-ext; ≺-trans; ≼-≺-≺)
+open import denotation.Laws.Modulus using (upto; ≼-refl; ≺-irrefl; ≼-trans; ≺→≼; ≺-ext; ≺-trans; ≼-≺-≺; ≺-≼-≺)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows)
 open import simultaneous.SObs using (lone; module Elaborate)
@@ -47,7 +47,8 @@ open import simultaneous.TableDen using (Aligned; Admits; dbd; tab-func; tab-fla
 open import simultaneous.TableFair using (fair-ord; EnvCut; LinkedOn; linked-on; BdFair; Fair; wcut; seat-of; lv-of) renaming (watch to watch-at)
 open import simultaneous.TableEnv using (Heard; RestAt; Out; EnvR; maps; lw; lw*; SameBd; cut-to; cut-from; World; hot-at; HangTo;
   HangFrom; plain-free; elab-free; both-held; hangs→; hangs←)
-open import simultaneous.TreeBounded using (tree-bounded; flat-bounded; env-elim; env-in; env-lead)
+open import simultaneous.Hung using (hang-lead)
+open import simultaneous.TreeBounded using (tree-bounded; flat-bounded; env-elim; env-in)
 open import simultaneous.HorizonTree using (bd; EnvB; module FlatW)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; each; laneˢ; closer; combined; trackers; fed; watch; going; Input)
@@ -224,10 +225,10 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         sees x₀ (_ , E) h t = proj₂ (proj₂ (proj₂ (fair-ord (E x₀ (ix 0) [] h t))))
 
         seen : TR (listC (3 + N) n s (ρ N) p) k end → z ≡ b ⊎ g ≡ held z
-             → (Σ Pos λ y → Σ Tag λ g₀ → Rel.Bd R N y g₀ × IR.Between N y b × IR.PutBefore N y b × Sees y b × IR.TagFromX N Sees g₀ g)
+             → (Σ Pos λ y → Σ Tag λ g₀ → Rel.Bd R N y g₀ × IR.Between N y b × IR.Placed N y b × Sees y b × IR.TagFromX N Sees g₀ g)
              → ∀ h t → ¬ (Rel.φ RO N k ⊕ˡ (h ∷ t)) ⊑ z
         seen x₀ (inj₁ refl) (_ , _ , _ , _ , _ , E , _)                   = sees x₀ E
-        seen x₀ (inj₂ refl) (_ , _ , _ , _ , _ , _ , Inter.both-held _ E) = sees x₀ E
+        seen x₀ (inj₂ refl) (_ , _ , _ , _ , _ , _ , Inter.both-held _ _ E) = sees x₀ E
 
         over : ∀ zs → z ≡ es ⊕ zs → (∀ h t → ¬ (es ⊕ˡ (h ∷ t)) ⊑ z) → ⊥
         over []       zq no = ≺-irrefl {es} (≺-trans {es} {es ⊕ [ sub c₁ ]} {es} (≺-ext es []) (subst₂ _≺_ eq (trans zq (⊕-identityʳ es)) lt))
@@ -254,15 +255,18 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     fair-btw : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → FairC N z z* → IC.Between N z z*
     fair-btw {N} (mkFairC _ F) (e , x , un , nl) = bh-btw (RestAt.twin Rs N F x un nl)
 
-    -- No subscription reaches a hot's hang.
-    watch-far : ∀ {N z g} → EnvB (dbd (lw env)) N z g → ¬ World ρ N p z
-    watch-far {z = z} e w = env-lead (lw env) ad e (w-mono⁼ (hot-at ρ (λ i r → drow (lw env) i r)) w) (⊑-refl z)
-
-    fair-pa : ∀ {N z z* g} ⦃ _ : OkAt Sp N ⦄ → EnvB (dbd (lw env)) N z g → FairC N z z* → IC.PutAfter N z z*
-    fair-pa {N} e (mkFairC ec F) ((_ , x) , pt) lt = [ (λ h → h) , ⊥-elim ]′ (RestAt.put-from Rs N (watch-far e) (cut-from (maps env) ρ N ec) F x pt lt)
+    -- No subscription reaches a hot's hang (`hang-lead`).
+    hang-pa : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ {X : Set} (i : X ∈ Γ) → hang (maps env i N) z z* → IC.PutAfter N z z*
+    hang-pa {N} {z} {z*} i h ((_ , x) , pt) lt = [ proj₁ , ⊥-elim ]′ (RestAt.put-from Rs N far (cut-from (maps env) ρ N (wcut (seat-of lk N) i h)) (watch-at (seat-of lk N) i h) x pt lt)
+      where
+        far : ¬ World ρ N p z
+        far w = hang-lead env ad N i h (w-mono⁼ (hot-at ρ (λ j r → drow (lw env) j r)) w) (⊑-refl z)
 
     fair-pb : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → FairC N z z* → IC.PutBefore N z z*
     fair-pb {N} (mkFairC ec F) ((_ , x) , pt) lt = proj₁ (RestAt.put-to Rs N (cut-to (maps env) ρ N ec) F x pt lt)
+
+    hang-pw : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ {X : Set} (i : X ∈ Γ) → hang (maps env i N) z z* → IC.Placed N z z*
+    hang-pw i h = fair-pb (fairC i h) , hang-pa i h
 
     hang-to : ∀ {N g g*} ⦃ _ : OkAt Sp N ⦄ {X : Set} (i : X ∈ Γ) → HangTo (hang (maps env i N)) g g* → HangTo (FairC N) g g*
     hang-to i plain-free     = plain-free
@@ -325,32 +329,32 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- A WATCHED HOT'S HANG, before the flatMap ends, is partnered by its
     -- image's (`hangs→`), the scan's.
     cb-watch→ : ∀ N ⦃ _ : OkAt Sp N ⦄ {b g} → EnvB (dbd (lw env)) N b g → ¬ Ended N (hold g b)
-              → Σ Pos λ b* → Σ Tag λ g* → (cb-bd* N b* g* × EnvB ιβ* N b* g*) × IC.Between N b b* × IC.PutAfter N b b* × IC.TagTo N g g*
+              → Σ Pos λ b* → Σ Tag λ g* → (cb-bd* N b* g* × EnvB ιβ* N b* g*) × IC.Between N b b* × IC.Placed N b b* × IC.TagTo N g g*
     cb-watch→ N {b} {g} e ne = env-elim (dbd (lw env)) go e
       where
         go : ∀ {X : Set} (i : X ∈ Γ) → dbd (lw env) i N b g
-           → Σ Pos λ b* → Σ Tag λ g* → (cb-bd* N b* g* × EnvB ιβ* N b* g*) × IC.Between N b b* × IC.PutAfter N b b* × IC.TagTo N g g*
+           → Σ Pos λ b* → Σ Tag λ g* → (cb-bd* N b* g* × EnvB ιβ* N b* g*) × IC.Between N b b* × IC.Placed N b b* × IC.TagTo N g g*
         go i x = pick (hangs→ env i N (lv-of lk N) x)
           where
             pick : (Σ Pos λ b* → Σ Tag λ g* → ιβ* i N b* g* × hang (maps env i N) b b* × HangTo (hang (maps env i N)) g g*)
-                 → Σ Pos λ b* → Σ Tag λ g* → (cb-bd* N b* g* × EnvB ιβ* N b* g*) × IC.Between N b b* × IC.PutAfter N b b* × IC.TagTo N g g*
+                 → Σ Pos λ b* → Σ Tag λ g* → (cb-bd* N b* g* × EnvB ιβ* N b* g*) × IC.Between N b b* × IC.Placed N b b* × IC.TagTo N g g*
             pick (b* , g* , y , fa , tg) =
-              b* , g* , (cb-in N (env-in ιβ* i y) (fairC i fa) (hang-to i tg) ne , env-in ιβ* i y) , fair-btw (fairC i fa) , fair-pa e (fairC i fa) , tag-hang (hang-to i tg)
+              b* , g* , (cb-in N (env-in ιβ* i y) (fairC i fa) (hang-to i tg) ne , env-in ιβ* i y) , fair-btw (fairC i fa) , hang-pw i fa , tag-hang (hang-to i tg)
 
     -- A hang the scan watches is partnered by its plain hot's (`hangs←`),
     -- before the plain flatMap ends.
     cb-watch← : ∀ N ⦃ _ : OkAt Sp N ⦄ {b* g*} → cb-bd* N b* g* → EnvB ιβ* N b* g*
-              → Σ Pos λ b → Σ Tag λ g → cb-bd N b g × IC.Between N b b* × IC.PutBefore N b b* × IC.TagFrom N g g*
+              → Σ Pos λ b → Σ Tag λ g → cb-bd N b g × IC.Between N b b* × IC.Placed N b b* × IC.TagFrom N g g*
     cb-watch← N {b*} {g*} y e = env-elim ιβ* go e
       where
         go : ∀ {X : Set} (i : X ∈ Γ) → ιβ* i N b* g*
-           → Σ Pos λ b → Σ Tag λ g → cb-bd N b g × IC.Between N b b* × IC.PutBefore N b b* × IC.TagFrom N g g*
+           → Σ Pos λ b → Σ Tag λ g → cb-bd N b g × IC.Between N b b* × IC.Placed N b b* × IC.TagFrom N g g*
         go i y′ = pick (hangs← env i N (lv-of lk N) y′)
           where
             pick : (Σ Pos λ b → Σ Tag λ g → dbd (lw env) i N b g × hang (maps env i N) b b* × HangFrom (hang (maps env i N)) g g*)
-                 → Σ Pos λ b → Σ Tag λ g → cb-bd N b g × IC.Between N b b* × IC.PutBefore N b b* × IC.TagFrom N g g*
+                 → Σ Pos λ b → Σ Tag λ g → cb-bd N b g × IC.Between N b b* × IC.Placed N b b* × IC.TagFrom N g g*
             pick (b , g , x , fa , tg) =
-              b , g , FlatW.watchB (env-in (dbd (lw env)) i x) (cb-unended N (env-in (dbd (lw env)) i x) y e (fairC i fa) (hang-from i tg)) , fair-btw (fairC i fa) , fair-pb (fairC i fa) , tag-hang← (hang-from i tg)
+              b , g , FlatW.watchB (env-in (dbd (lw env)) i x) (cb-unended N (env-in (dbd (lw env)) i x) y e (fairC i fa) (hang-from i tg)) , fair-btw (fairC i fa) , hang-pw i fa , tag-hang← (hang-from i tg)
 
     -- No row of the lanes' flatMap's lies over a watched hang: its plain
     -- partner, another part's, is ordered against the row as the image is
@@ -410,11 +414,11 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     cb-mid : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P′ N)) (Late′ N)) (Rel.φ R N) (OwnPut (TR (P′ N)) (Rel.Put R N)) (cb-bd N) (Mid N)
     cb-mid N = record { to = to ; from = from }
       where
-        to : ∀ {b g} → cb-bd N b g → Σ Pos λ b* → Σ Tag λ g* → Mid N b* g* × IC.Between N b b* × IC.PutAfter N b b* × IC.TagTo N g g*
+        to : ∀ {b g} → cb-bd N b g → Σ Pos λ b* → Σ Tag λ g* → Mid N b* g* × IC.Between N b b* × IC.Placed N b b* × IC.TagTo N g g*
         to (FlatW.ownB x) = let (b* , g* , y , btw , pa , tg) = Inter.BCorr.to (Rel.bcorr R N) x in b* , g* , inj₁ y , btw , pa , tag-to tg
         to (FlatW.watchB e ne) = let (b* , g* , y , btw , pa , tg) = cb-watch→ N e ne in b* , g* , inj₂ y , btw , pa , tg
 
-        from : ∀ {b* g*} → Mid N b* g* → Σ Pos λ b → Σ Tag λ g → cb-bd N b g × IC.Between N b b* × IC.PutBefore N b b* × IC.TagFrom N g g*
+        from : ∀ {b* g*} → Mid N b* g* → Σ Pos λ b → Σ Tag λ g → cb-bd N b g × IC.Between N b b* × IC.Placed N b b* × IC.TagFrom N g g*
         from (inj₁ y) = let (b , g , x , btw , pb , tg) = Inter.BCorr.from (Rel.bcorr R N) y in b , g , FlatW.ownB x , btw , pb , tag-from tg
         from (inj₂ (y , e)) = cb-watch← N y e
 
@@ -422,32 +426,40 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- which it marks: that lies before the boundary too.
     -- A placement before a boundary of the scan's lies over none, so its
     -- mark lies before it too: a watched hang's plain partner,
-    -- another part's, is ordered against the placement (`fair-pa`), so
+    -- another part's, is ordered against the placement (`hang-pa`), so
     -- lies past it, its image not under it (`RestAt.put-to`).
-    cb-putw : ∀ N ⦃ _ : OkAt Sp N ⦄ {b b* g*} → Mid N b* g* → PB (OwnPut (TR (P′ N)) (Rel.Put R N)) b b* → PB (OwnPut (TR (P′ N)) (Put′ N)) b b*
-    cb-putw N {b} {b*} {g*} m pb {k} {l} ((e , x) , l′ , pt , eq , _ , y) kb = past eq
+    cb-putw : ∀ N ⦃ _ : OkAt Sp N ⦄ {b* g* z z*} → Mid N b* g* → z* ⊑ b* → PB (OwnPut (TR (P′ N)) (Rel.Put R N)) z z* → PB (OwnPut (TR (P′ N)) (Put′ N)) z z*
+    cb-putw N {b*} {g*} {z} {z*} m zb pb {k} {l} ((e , x) , l′ , pt , eq , _ , y) kb = past eq
       where
+        lz : l′ ≺ z*
+        lz = pb ((e , x) , pt) kb
+
         lt : l′ ≺ b*
-        lt = pb ((e , x) , pt) kb
+        lt = ≺-≼-≺ {l′} {z*} {b*} lz (⊑-≼ zb)
 
         go : ∀ {X : Set} (i : X ∈ Γ) → ιβ* i N b* g* → ¬ l′ ⊑ b*
         go i y = far (hangs← env i N (lv-of lk N) y)
           where
             far : (Σ Pos λ b₀ → Σ Tag λ g₀ → dbd (lw env) i N b₀ g₀ × hang (maps env i N) b₀ b* × HangFrom (hang (maps env i N)) g₀ g*)
                 → ¬ l′ ⊑ b*
-            far (b₀ , g₀ , y₀ , fa , _) =
+            far (_ , _ , _ , fa , _) =
               let mkFairC ec F = fairC i fa in
-              proj₂ (RestAt.put-to Rs N (cut-to (maps env) ρ N ec) F x pt (fair-pa (env-in (dbd (lw env)) i y₀) (fairC i fa) ((_ , x) , pt) lt))
+              proj₂ (RestAt.put-to Rs N (cut-to (maps env) ρ N ec) F x pt (hang-pa i fa ((_ , x) , pt) lt))
 
         off : Mid N b* g* → ¬ l′ ⊑ b*
         off (inj₁ bd*)     = Cuts.Bounded.gap (Rel.bounded* R) bd* y
         off (inj₂ (_ , w)) = env-elim ιβ* go w
 
-        past : l ≡ l′ ⊕ [ ix 0 ] → l ≺ b*
-        past refl = past-sub {l′} {l′} {b*} {l′ ⊕ [ ix 0 ]} (⊑-refl l′) lt (off m) ([ ix 0 ] , refl)
+        past : l ≡ l′ ⊕ [ ix 0 ] → l ≺ z*
+        past refl = past-sub {l′} {l′} {z*} {l′ ⊕ [ ix 0 ]} (⊑-refl l′) lz (λ le → off m (⊑-trans le zb)) ([ ix 0 ] , refl)
 
-    cb-putw← : ∀ N {b b* g*} → Mid N b* g* → PA (OwnPut (TR (P′ N)) (Rel.Put R N)) b b* → PA (OwnPut (TR (P′ N)) (Put′ N)) b b*
-    cb-putw← N {b* = b*} _ pa (x , l′ , pt , refl , _) lz =
+    -- What a boundary of the scan's waits on, it lies under.
+    mid-under : ∀ N {b* q*} → Mid N b* (held q*) → q* ⊑ b*
+    mid-under N (inj₁ y)       = Cuts.Bounded.held-under (Rel.bounded* R) y
+    mid-under N (inj₂ (w , _)) = Cuts.Bounded.held-under cb-bounded* w
+
+    cb-putw← : ∀ N {b b*} → PA (OwnPut (TR (P′ N)) (Rel.Put R N)) b b* → PA (OwnPut (TR (P′ N)) (Put′ N)) b b*
+    cb-putw← N {b* = b*} pa (x , l′ , pt , refl , _) lz =
       pa (x , pt) (≺-trans {l′} {l′ ⊕ [ ix 0 ]} {b*} (≺-ext l′ []) lz)
 
     -- Every boundary of the lanes' flatMap's is the scan's (`keeps`), and
@@ -546,7 +558,7 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     cb-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (cb-bd N) (cb-bd* N)
     cb-bcorr N = Wrap.corr (Own (TR (P′ N)) (Late′ N)) (Rel.φ R N) (φ′ N) (OwnPut (TR (P′ N)) (Rel.Put R N)) (OwnPut (TR (P′ N)) (Put′ N))
       (cb-bd N) (Mid N) (cb-bd* N) (cb-mid N)
-      (λ _ m _ → cb-keeps N m) (λ {b} {g} y → g , cb-only N y , inj₁ refl) (λ {k} {b} {g} → cb-moved N {k} {b} {g}) (λ {k} {b} {q} → cb-moved-q N {k} {b} {q}) (cb-putw N) (cb-putw← N)
+      (λ _ m _ → cb-keeps N m) (λ {b} {g} y → g , cb-only N y , inj₁ refl) (λ {k} {b} {g} → cb-moved N {k} {b} {g}) (λ {k} {b} {q} → cb-moved-q N {k} {b} {q}) (λ {b} {b*} m (pb , pa) → cb-putw N m (⊑-refl b*) pb , cb-putw← N pa)
 
     cb-got* : ∀ N → Got (Q′ N)
     cb-got* N = got-ok (3 + N) n (inner op) {ρ*c N} (uρ*c N) c₂

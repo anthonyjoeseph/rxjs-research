@@ -38,6 +38,7 @@ open import simultaneous.JoinGenHang using (module JoinGenHang)
 open import simultaneous.JoinGenCut using (module JoinGenCut)
 open import simultaneous.JoinGenRest using (module JoinGenRest)
 open import simultaneous.JoinGenFair using (module JoinGenFair)
+open import simultaneous.JoinGenTwin using (module JoinGenTwin)
 open import simultaneous.JoinGenPast using (module JoinGenPast)
 open import simultaneous.JoinGenSrc using (module JoinGenSrc)
 open import simultaneous.SrcSeen using (SrcSeen)
@@ -119,6 +120,7 @@ module JoinGenJoin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
     rest = record
       { linked = GR.j-linked ; cuts = GR.j-cuts ; seen = GR.j-seen ; bcorr-env = GF.j-bcorr-env
       ; apart = GR.j-apart ; put-apart = GR.j-put-apart ; put-past = j-put-past ; twin = GR.j-twin ; put-ahead = GR.j-put-ahead
+      ; put-twin = λ N → JoinGenTwin.GenTwin.By.j-put-twin n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO Hd H Rs N
       ; put-to = GF.j-put-to ; put-from = GF.j-put-from ; pin-fair = GR.j-pin-fair ; pin-own = GF.j-pin-own
       ; fair-below = GF.j-fair-below ; fair-apart = GF.j-fair-apart ; own-seat = GF.j-own-seat ; put-roots = GF.j-put-roots }
 

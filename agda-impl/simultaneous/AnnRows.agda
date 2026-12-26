@@ -47,8 +47,8 @@ open import simultaneous.ListTR using (map-tr; scan-tr; tr-at; at-tr; self-exact
 open import simultaneous.LateCat using (module CatRows)
 open import simultaneous.TableRows using (part-≺)
 open import simultaneous.HotRows using (hot-ex)
-open import simultaneous.Horizon using (free; held; hold; module ConnBd)
-open import simultaneous.HorizonTree using (Cut; srcL; bodyρ; bodyU; BdEnv; bd)
+open import simultaneous.Horizon using (module ConnBd)
+open import simultaneous.HorizonTree using (Cut; srcL; bodyρ; bodyU)
 open import simultaneous.CutParts using (conn-tr→; conn-tr←)
 open import simultaneous.ColdOrder using (down; dn2; part)
 open import simultaneous.TablePos using (after-ok)
@@ -388,10 +388,3 @@ module Ann {Δ : List Set} {A : Set} n (s : Obs Timeline Δ (IE A)) {ρ : ℕ �
   ann-kep : ∀ {k r} → S k (pin r) → T (not (inside (P ⊕ [ ix 1 ]) k)) → T (inside r k) → Cut n (annotate s) ρ P N (k ⊕ [ ix 0 ]) (pin r)
   ann-kep y i j with con-ann (c-kep y i j)
   ... | (_ , z , ap) = z
-
-  -- A SOURCE BOUNDARY PAST THE BURST IS KEPT WITH ITS TAG, hanging before
-  -- the source ends: the annotation's body ends past it.
-  ann-hang : ∀ (β : BdEnv Δ) {b} g → bd n s ρ uρ β (P ⊕ [ ix 1 ]) N b g → T (not (inside (P ⊕ [ ix 1 ]) b)) → (∀ {c} → S c end → hold g b ≼ c)
-           → bd n (annotate s) ρ uρ β P N b g
-  ann-hang β {b} free     x nin le = echoB x nin (λ {c} → alive {b} le {c})
-  ann-hang β     (held q) x nin le = keptB x nin (λ {c} → alive {q} le {c})

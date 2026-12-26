@@ -23,8 +23,8 @@ open import denotation.Laws.Modulus using (≺-absurd; ≺-ext; ≺-trans; ≺-i
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc⁺; ⊑-≼; ⊕-assoc; ⊕-identityʳ; conv; Plain; plain-ix; plain-last)
 open import denotation.Position using (Pos; Label; ix; sub; last; _⊕_)
 open import simultaneous.HorizonCorr using (ix0-first)
-open import simultaneous.PosDown using (two-off)
-open import simultaneous.TablePos using (Lvl; Placed; Twin; Ahead; _⊕ˡ_; ⊕ˡ-⊕; twin-sym; twin-ext; other)
+open import simultaneous.PosDown using (Aside; as-sym; tw-as; two-off)
+open import simultaneous.TablePos using (Lvl; Placed; Twin; Ahead; _⊕ˡ_; ⊕ˡ-⊕; ord-ext; twin-sym; twin-ext; other)
 open import simultaneous.TakeCut using (inst-⊕)
 
 -- Past a position but not under its last child: before that child, where
@@ -131,6 +131,61 @@ apart-kids : ∀ {q q* y y*} → Lvl q q* y y* → ¬ y ⊑ q → Kids y y* q q*
 apart-kids {q} {q*} {y} {y*} (to , from , i , nq , nq* , ov) ny {l} _ =
   twin-ext [ l ] [ l ] [] []
     (twin-sym {q} {q*} {y} {y*} (mk⇔ to from , mk⇔ (λ e → sym (Equivalence.to i (sym e))) (λ e → sym (Equivalence.from i (sym e))) , nq , ny , nq* , (λ u → ny (ov u))))
+
+------------------------------------------------------------------------
+-- Placed against a row's children
+
+-- A placement ordered against each plain child of a row as its image is,
+-- not under the row: against the row so, under neither.
+KidsPut : Pos → Pos → Pos → Pos → Set
+KidsPut y y* k l = ∀ {c} → Plain c → Aside k l (y ⊕ [ c ]) (y* ⊕ [ c ])
+
+pinch-put : ∀ {y y* k l} → KidsPut y y* k l → ¬ y ⊑ k → Aside k l y y*
+pinch-put {y} {y*} {k} {l} K ny = mk⇔ (λ h → side {l} {y*} n₀* m₀* (Equivalence.to o (up {k} {y} h))) (λ h → side {k} {y} n₀ m₀ (Equivalence.from o (up {l} {y*} h)))
+  , (λ u → n₀ (⊑-trans u (⊑-snoc⁺ y))) , ny , nl* , ny*
+  where
+    o   = proj₁ (K plain-ix)
+    n₀  = proj₁ (proj₂ (K {ix 0} plain-ix))
+    m₀  = proj₁ (proj₂ (proj₂ (K {ix 0} plain-ix)))
+    n₀* = proj₁ (proj₂ (proj₂ (proj₂ (K {ix 0} plain-ix))))
+    m₀* = proj₂ (proj₂ (proj₂ (proj₂ (K {ix 0} plain-ix))))
+    up : ∀ {a b} → a ≺ b → a ≺ (b ⊕ [ ix 0 ])
+    up {a} {b} h = ≺-trans {a} {b} {b ⊕ [ ix 0 ]} h (≺-ext b [])
+    side : ∀ {a b} → ¬ a ⊑ (b ⊕ [ ix 0 ]) → ¬ (b ⊕ [ ix 0 ]) ⊑ a → a ≺ (b ⊕ [ ix 0 ]) → a ≺ b
+    side {a} {b} n m h = first-back {b} {a} h n m
+    nl* : ¬ l ⊑ y*
+    nl* u = n₀* (⊑-trans u (⊑-snoc⁺ y*))
+    -- between the image's first child and its last, so between the row's
+    ny* : ¬ y* ⊑ l
+    ny* u with ≼-split {y*} {l} (⊑-≼ u)
+    ... | inj₂ refl = nl* (⊑-refl y*)
+    ... | inj₁ lt   =
+      let L = K {last} plain-last
+          b = Equivalence.from (proj₁ (as-sym {k} {l} {y ⊕ [ ix 0 ]} {y* ⊕ [ ix 0 ]} (K plain-ix))) (ix0-first {y*} {l} lt m₀*)
+          e = Equivalence.from (proj₁ L) (last-latest {y*} {l} lt u (proj₂ (proj₂ (proj₂ (proj₂ L)))))
+      in ny (between {y} {k} b e)
+
+-- ORDERED AGAINST ONE FROM EVERY CHILD, whatever the image's: so against
+-- it, where the row does not lead it.
+up-as : ∀ {y y* h h*} → (∀ c c* → Aside (y ⊕ [ c ]) (y* ⊕ [ c* ]) h h*) → ¬ y ⊑ h → Aside y y* h h*
+up-as {y} {y*} {h} {h*} K ny = mk⇔ (λ lt → down {y*} {h*} (Equivalence.to o (ord-ext [ ix 0 ] [] ny lt))) (λ lt → down {y} {h} (Equivalence.from o (ord-ext [ ix 0 ] [] ny* lt)))
+  , ny , (λ u → n (⊑-trans u (⊑-snoc⁺ y))) , ny* , (λ u → n* (⊑-trans u (⊑-snoc⁺ y*)))
+  where
+    o  = proj₁ (K (ix 0) (ix 0))
+    n  = proj₁ (proj₂ (proj₂ (K (ix 0) (ix 0))))
+    n* = proj₂ (proj₂ (proj₂ (proj₂ (K (ix 0) (ix 0)))))
+    down : ∀ {a b} → (a ⊕ [ ix 0 ]) ≺ b → a ≺ b
+    down {a} {b} = ≺-trans {a} {a ⊕ [ ix 0 ]} {b} (≺-ext a [])
+    ny* : ¬ y* ⊑ h*
+    ny* ([] , e)     = n* (subst (_⊑ (y* ⊕ [ ix 0 ])) (sym (trans e (⊕-identityʳ y*))) (⊑-snoc⁺ y*))
+    ny* (c ∷ zs , e) = proj₁ (proj₂ (proj₂ (proj₂ (K (ix 0) c)))) (zs , trans e (sym (⊕-assoc y* [ c ] zs)))
+
+up-tw : ∀ {y y* h h*} → (∀ c c* → Twin (y ⊕ [ c ]) (y* ⊕ [ c* ]) h h*) → ¬ y ⊑ h → Twin y y* h h*
+up-tw {y} {y*} {h} {h*} K ny =
+  let (o , r) = up-as {y} {y*} {h} {h*} (λ c c* → tw-as (K c c*)) ny
+      i       = proj₁ (proj₂ (K (ix 0) (ix 0)))
+  in o , mk⇔ (λ e → trans (sym (inst-⊕ y* [ ix 0 ])) (Equivalence.to i (trans (inst-⊕ y [ ix 0 ]) e)))
+             (λ e → trans (sym (inst-⊕ y [ ix 0 ])) (Equivalence.from i (trans (inst-⊕ y* [ ix 0 ]) e))) , r
 
 ------------------------------------------------------------------------
 -- Placements

@@ -31,19 +31,20 @@ import denotation.EmissionSet as ES
 open import denotation.Laws.Modulus using (≺-≼-≺; ≺-trans; ≺-irrefl; ≺-ext)
 open import denotation.Laws.Count using (⊑?)
 import quickcheck.Tabled as Tb
+open import simultaneous.HorizonCorr using (Own)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel)
 open import simultaneous.TableKit using (TR; M) renaming (ends to end-m)
 open import simultaneous.TablePos using (asRow; asPut; asRoot; Ren; Tab; Tab*; alike; cut; cut-put; Lvl; shownᵇ; _⊕ˡ_; ⊕-ˡ; ord-ext;
-  ahead-up; Ahead; Placed)
+  Ahead; Placed)
 open import simultaneous.TableDen using (Admits; Aligned; AlignedAt)
-open import simultaneous.TableFair using (fair-ord; LinkedOn; Fair; Parts)
-open import simultaneous.PosDown using (before-lane; lvl-sub*; pl-sub*; past-dn)
+open import simultaneous.TableFair using (Prior; fair-ord; LinkedOn; Fair; Parts)
+open import simultaneous.PosDown using (as-ext; Aside; before-lane; lvl-sub*; pl-sub*; past-dn)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.TableEnv using (RestAt; World; EnvTo; EnvFrom; Out; out; same-bd; Full; Coh; EnvR; maps; lw; lw*; ahead-back;
+open import simultaneous.TableEnv using (rel-pre; RestAt; World; EnvTo; EnvFrom; Out; out; same-bd; Full; Coh; EnvR; maps; lw; lw*; ahead-back;
   PutPast)
 open import simultaneous.TableFlat using (module Flat; ≼-ˡ; module TabRows)
-open import simultaneous.CombEnd using (module CombEnd)
+open import simultaneous.CombEnd using (as-over; module CombEnd)
 open import simultaneous.CombRest using (Layer)
 open import simultaneous.TableLayers using (module FlatRel; fbd-same)
 open import simultaneous.CloseRest using (module CloseRest)
@@ -133,7 +134,8 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       ; put-apart = λ N x pt x′ u′ nl′ lt → putApart N x pt x′ u′ nl′ lt
       ; put-past = putPast
       ; twin = λ N F x u nl → RestAt.twin Rs N F (pd-keep {op} {N} x u) u (nl-pd {N} x u nl)
-      ; put-ahead = λ N F nu x pt → putAhead N F nu x pt
+      ; put-ahead = λ N F x pt → putAhead N F x pt
+      ; put-twin = λ N x nw pt x′ un nl → putTwin N x nw pt x′ un nl
       ; put-to = λ N ec F x pt lt → putTo N ec F x pt lt
       ; put-from = λ N wd ec F x pt lt → putFrom N wd ec F x pt lt
       ; pin-fair = λ N F x pt y lt → pinFair N F x pt y lt
@@ -170,9 +172,22 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         putApart N x (inj₁ (pu , w)) x′ u′ nl′ lt = RestAt.put-apart Rs N (SH.row-pd {N} x w) pu (pd-keep {op} {N} x′ u′) u′ (nl-pd {N} x′ u′ nl′) lt
         putApart N x (inj₂ ((r , xs) , l′ , pu , refl , _)) x′ u′ nl′ lt = inj₁ (src-apart N (pd-keep {op} {N} x′ u′) u′ (nl-pd {N} x′ u′ nl′) xs pu lt)
 
-        putAhead : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair (maps env) ρ N p p* asRow u u* → ∀ {k e l} → ¬ u ⊑ k → TR (P op N) k e → SH.Put′ N k l → Ahead k l u u*
-        putAhead N F nu x (inj₁ (pu , w)) = RestAt.put-ahead Rs N F nu (SH.row-pd {N} x w) pu
-        putAhead N F nu x (inj₂ ((r , xs) , l′ , pu , refl , _)) = ahead-up (ix 0 ∷ []) (RestAt.put-ahead SR N (fair-src N F) nu xs pu)
+        putAhead : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u*} → Fair (maps env) ρ N p p* asRow u u* → ∀ {k e l} → TR (P op N) k e → SH.Put′ N k l → Aside k l u u*
+        putAhead N F x (inj₁ (pu , w)) = RestAt.put-ahead Rs N F (SH.row-pd {N} x w) pu
+        putAhead N {u} {u*} F {k} x (inj₂ ((r , xs) , l′ , pu , refl , _)) = as-ext {k} {l′} {u} {u*} [] (ix 0 ∷ []) [] [] (RestAt.put-ahead SR N (fair-src N F) xs pu)
+
+        -- a source pin's put is ahead of everything under any other row
+        putTwin : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e l k′ e′} → TR (P op N) k e → ¬ Own (TR (P op N)) (SH.Late′ N) k → SH.Put′ N k l → TR (P op N) k′ e′ → Unpinned e′
+                → ¬ SH.Late′ N k′ → Aside k l k′ (Rel.φ R N k′)
+        putTwin N x nw (inj₁ (pu , w)) x′ un nl =
+          RestAt.put-twin Rs N (SH.row-pd {N} x w) (λ (e₁ , x₁ , un₁ , nl₁) → nw (e₁ , pd-sub {op} {N} x₁ , un₁ , λ (_ , lt) → nl₁ lt)) pu
+            (pd-keep {op} {N} x′ un) un (nl-pd {N} x′ un nl)
+        putTwin N {k} {k′ = k′} x nw (inj₂ ((r , xs) , l′ , pu , refl , _)) x′ un nl =
+          as-over {k} {l′ ⊕ [ ix 0 ]} {k′} {Rel.φ R N k′} (rel-pre R′ {N} x x′ ne)
+            (λ l ls l* ls* → fair-ord (src-below N (pd-keep {op} {N} x′ un) un (nl-pd {N} x′ un nl) xs pu ne l ls l* ls* [] []))
+          where
+            ne : ¬ k ≡ k′
+            ne refl = nw (_ , x′ , un , nl)
 
         putTo : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → EnvTo (maps env) ρ N z z* → Fair (maps env) ρ N p p* asRoot z z* → ∀ {k e l} → TR (P op N) k e → SH.Put′ N k l
               → k ≺ z → l ≺ z* × ¬ l ⊑ z*
@@ -180,7 +195,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         putTo N ec F x (inj₂ ((r , xs) , l′ , pu , refl , _)) lt = past-dn {l′} (ix 0 ∷ []) (RestAt.put-to SR N ec (fair-src N F) xs pu lt)
 
         putFrom : ∀ N ⦃ _ : OkAt Sp N ⦄ {X z z*} → (World ρ N p z → X) → EnvFrom X (maps env) ρ N z z* → Fair (maps env) ρ N p p* asRoot z z*
-                → ∀ {k e l} → TR (P op N) k e → SH.Put′ N k l → l ≺ z* → k ≺ z ⊎ X
+                → ∀ {k e l} → TR (P op N) k e → SH.Put′ N k l → l ≺ z* → Prior k z ⊎ X
         putFrom N wd ec F x (inj₁ (pu , w)) lt = RestAt.put-from Rs N wd ec F (SH.row-pd {N} x w) pu lt
         putFrom N {z* = z*} wd ec F x (inj₂ ((r , xs) , l′ , pu , refl , _)) lt =
           RestAt.put-from SR N wd ec (fair-src N F) xs pu (≺-trans {l′} {l′ ⊕ [ ix 0 ]} {z*} (≺-ext l′ []) lt)

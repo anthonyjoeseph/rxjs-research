@@ -16,7 +16,9 @@
 -- are done, so it hangs wherever a hot in scope does; the plain flatMap
 -- watches nothing.  So the plain reading (`bdP`) hangs a flatMap at its
 -- scope's hots too, until it ends (`FlatW`), and the elaborated (`bd`)
--- reads the watch off its tree.
+-- reads the watch off its tree.  And an elaborated hot's source is
+-- annotated, the annotation holding its burst: so a body reads its hot's
+-- boundaries as its reading has them (`HotTag.hot-bd`).
 module simultaneous.HorizonTree where
 
 open import Data.Bool using (Bool; true; false)
@@ -44,6 +46,7 @@ open import simultaneous.Listing using (listC; listC-ok; UncutEnv)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.Horizon using (Tag; free; hold; module SpinB; module TakeBd; module ConnBd)
 open import simultaneous.HorizonJoin using (module JoinBd; module CcJ)
+open import simultaneous.HotTag using (hot-bd)
 
 ------------------------------------------------------------------------
 -- A program's cuts
@@ -150,7 +153,7 @@ bdM m n       (flatMap op f s)  ρ uρ β p =
 bdM m n       (connect s b)     ρ uρ β p =
   ConnBd.CBd p (Cut n s ρ (p ⊕ [ ix 1 ])) (Cut n b (bodyρ n s uρ p) (p ⊕ [ ix 0 ]))
     (bdM m n s ρ uρ β (p ⊕ [ ix 1 ]))
-    (bdM m n b (bodyρ n s uρ p) (bodyU n s uρ p) (bdM m n s ρ uρ β (p ⊕ [ ix 1 ]) ∷ᵇ β) (p ⊕ [ ix 0 ]))
+    (bdM m n b (bodyρ n s uρ p) (bodyU n s uρ p) (hot-bd m (p ⊕ [ ix 1 ]) (bdM m n s ρ uρ β (p ⊕ [ ix 1 ])) ∷ᵇ β) (p ⊕ [ ix 0 ]))
 bdM m n       (connected i)     ρ uρ β p = β i
 bdM m {A = A} zero (defer l)      ρ uρ β p = SpinB.Bd {A} p
 bdM m (suc n) (defer l)         ρ uρ β p = bdM m n (Later.force l) ρ uρ β (p ⊕ [ ix 1 ])
