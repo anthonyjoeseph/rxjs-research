@@ -140,12 +140,12 @@ module ConcatDown {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
           φz : RO.φ N′ q ≼ z
           φz = ≼-trans {RO.φ N′ q} {val* N′ q} {z} (⊑-≼ (⊑-⊕ˡ (RO.φ N′ q) (sub c₁ ∷ ix 1 ∷ ix 0 ∷ []))) vz
           pr = rel-pull (Out.rel Os) le xo′ tt (nl-ev (RO.corr N′) xo′ (λ ()))
-                 (λ {b} {g} y → ≼-≺-≺ {RO.φ N′ q} {z} {b} φz (cl (JoinBd.outerB (JoinGen.GenBase.g-each-bd← n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccSeat ccJ ccOrd N (SameBd.to (Out.bd-pin* Os) y)))))
+                 (λ {b} {g} y → ≼-≺-≺ {RO.φ N′ q} {z} {b} φz (cl (JoinBd.outerB (JoinGen.GenBase.g-each-bd← n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccSeat ccJ ccOrd N y))))
 
       -- A record's elaborated hangs, its lane subscribed there, are the
       -- merge's.
       rec-jbd* : ∀ {i q*} (R : LaneRec N′) → CB*.BN.Sub N i q* (LaneRec.stE R) (LaneRec.a R) → ∀ {b} g → Rel.Bd* (Out.rel (LaneRec.lane R)) N b g → jbd* (mergeᶠ (just k)) N b g
-      rec-jbd* {i} {q*} R sb {b} g y = at g (LA.lane-bd← (SameBd.to (Out.bd-pin* (LaneRec.lane R)) y))
+      rec-jbd* {i} {q*} R sb {b} g y = at g (LA.lane-bd← y)
         where
           module LA = LaneBd.Over.At n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
             (LaneRec.a R) (LaneRec.stE R) (LaneRec.adm* R)

@@ -269,7 +269,7 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         src-pull {N} {N′} {q} {z = z} le xo′ qz cl =
           rel-pull (Out.rel Os) le xo′ tt (nl-ev (RO.corr N′) xo′ (λ ()))
             (λ {b} {g} bd → clear-≼ (RO.φ N′ q) z qz cl
-              (bd*→ N (outerB (JoinGen.GenBase.g-each-bd← n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J mergeOrd N (SameBd.to (Out.bd-pin* Os) bd)))))
+              (bd*→ N (outerB (JoinGen.GenBase.g-each-bd← n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J mergeOrd N bd))))
 
         val-same : ∀ {N N′ q} → RO.φ N q ≡ RO.φ N′ q → val* N q ≡ val* N′ q
         val-same = cong (_⊕ˡ (sub c₁ ∷ ix 1 ∷ ix 0 ∷ []))
@@ -297,7 +297,7 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
           -- The deeper record's elaborated boundaries at the shallower cut.
           bdl* : ∀ {b g} → Rel.Bd* (Out.rel (LaneRec.lane (RC N′ xo′))) N b g → BdLM* N (val* N q) a b g
-          bdl* {b} {g} y = subst (λ w → BdL* a w N b g) (trans (sym st≡) (st-sv N xo₀)) (LA.lane-bd← (SameBd.to (Out.bd-pin* (LaneRec.lane (RC N′ xo′))) y))
+          bdl* {b} {g} y = subst (λ w → BdL* a w N b g) (trans (sym st≡) (st-sv N xo₀)) (LA.lane-bd← y)
             where module LA = LaneBd.Over.At n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) a (st* N′ q) (LaneRec.adm* (RC N′ xo′))
 
           ok : OkAt (LaneRec.Sl (RC N′ xo′)) N
@@ -590,7 +590,7 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
                        × SeatSame (RC N xo) (RC N′ xo′) × Live N xo × OkAt (LaneRec.Sl (RC N′ xo′)) N
           pin-settle {N} {N′} {q} {a} {k} {r} {l′} {r*} ⦃ o ⦄ ⦃ o′ ⦄ le xo′ y′ ly rn′ nr′ ins P′ yr cp cq hc =
             xo , rn , nr
-            , (λ {b} {g} y → lane-cl {N} {r} {q} {a} {b} {g} cp xo rn nr (SameBd.to (Out.bd-pin (LaneRec.lane R′)) y))
+            , (λ {b} {g} y → lane-cl {N} {r} {q} {a} {b} {g} cp xo rn nr y)
             , T₂.lcl rn′ nc*′
             , (λ {b} y → hc (bd*→ N (laneH (each-row xo) (T₂.rn* rn′) (T₂.bdl* y) (T₂.nc* nc*′))))
             , (refl , refl , T₂.st≡) , (λ y → y) , T₂.ok

@@ -36,9 +36,9 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown)
 open import simultaneous.Listing using (walkN)
-open import simultaneous.Horizon using (const-bounded)
+open import simultaneous.Horizon using (Tag)
 open import simultaneous.HorizonCorr using (none-corr)
-open import simultaneous.TableCorr using (Corr; Rel)
+open import simultaneous.TableCorr using (Side; Corr; Rel)
 open import simultaneous.TableKit using (TR; M; ev; m-val; m-ee)
 open import simultaneous.SpinKit using (lastL; lastL-⊕; step-inj; step-flat; ix-inj)
 open import simultaneous.TakeCut using (inst-⊕)
@@ -111,6 +111,10 @@ flat-W q i xs m m′ with step q i xs m
 ... | a , _ , refl with step q i xs m′
 ...   | b , _ , eq = step-flat q eq
 
+-- A leaf hangs nowhere.
+None : ℕ → Pos → Tag → Set
+None _ _ _ = ⊥
+
 ------------------------------------------------------------------------
 -- The record
 
@@ -175,34 +179,16 @@ module OfTab {A : Set} (xs : List A) (v : A → IE A) (vals : ∀ x → valuesOf
       ... | a , sa , refl | b , sb , refl =
         subst₂ (λ c d → (p* ⊕ [ c ]) ≺ (p* ⊕ [ d ])) (sym (lastL-⊕ p a)) (sym (lastL-⊕ p b)) (shift p p* sa sb lt)
 
-  rel′ : ∀ {Sp} → Rel Sp P Q p p*
-  rel′ = record
+  rel′ : Side P None p → Side Q None p* → ∀ {Sp} → Rel Sp P Q None None p p*
+  rel′ S S* = record
     { φ = φ′ ; Put = Put′ ; Late = λ _ _ → ⊥ ; Hd = λ _ _ → ⊥ ; corr = λ N → corr′ N
-    ; bk = λ _ l → [ p ⊕ [ lastL l ] ]
-    ; in-bk = λ {N} x un _ → in-bk′ {N} x un
-    ; pb-few = λ _ _ → [] , λ ()
-    ; Bd = λ _ _ _ → ⊥ ; Bd* = λ _ _ _ → ⊥
-    ; bounded = const-bounded (TR (just (W p 0 xs ⊣ false))) ; bounded* = const-bounded (TR (just (W p* 0 (map v xs) ⊣ false)))
+    ; side = S ; side* = S*
     ; bcorr = λ _ → none-corr
     ; across = record { back-clear = λ _ _ _ _ _ () ; put-clear = λ _ _ () }
     ; steady = record { img = λ _ _ _ _ _ _ → (λ ()) , refl ; put = λ _ _ _ () ; pin-pull = λ _ _ () }
-    ; func = λ { (_ , refl , m) (_ , refl , m′) → func-W p 0 xs m m′ }
-    ; func* = λ { (_ , refl , m) (_ , refl , m′) → func-W p* 0 (map v xs) m m′ }
-    ; flat = λ { (_ , refl , m) (_ , refl , m′) → flat-W p 0 xs m m′ }
-    ; flat* = λ { (_ , refl , m) (_ , refl , m′) → flat-W p* 0 (map v xs) m m′ }
-    ; pin-in = λ { (_ , refl , m) → ⊥-elim (no-pin p 0 xs m) }
-    ; pin-in* = λ { (_ , refl , m) → ⊥-elim (no-pin p* 0 (map v xs) m) }
-    ; got = λ _ → _ , refl
-    ; got* = λ _ → _ , refl
-    ; after = λ { (_ , refl , m) → after-W p 0 xs m }
-    ; after* = λ { (_ , refl , m) → after-W p* 0 (map v xs) m }
-    ; after-φ = λ {_} {k} _ _ _ → ≺→≼ {p*} {p* ⊕ [ lastL k ]} (≺-ext p* [])
-    ; pin-after* = λ { (_ , refl , m) → ⊥-elim (no-pin p* 0 (map v xs) m) } }
-    where
-      in-bk′ : ∀ {N k e} → TR (P N) k e → Unpinned e → k ∈ [ p ⊕ [ lastL (φ′ N k) ] ]
-      in-bk′ (_ , refl , m) _ with step p 0 xs m
-      ... | a , _ , refl = here (cong (λ l → p ⊕ [ l ]) (sym (trans (lastL-⊕ p* (lastL (p ⊕ [ a ]))) (lastL-⊕ p a))))
+    ; after-φ = λ {_} {k} _ _ _ → ≺→≼ {p*} {p* ⊕ [ lastL k ]} (≺-ext p* []) }
 
 of-tab : ∀ {A} (xs : List A) (v : A → IE A) → (∀ x → valuesOf (v x) ≡ x ∷ []) → ∀ p p*
-       → ∀ {Sp} → Rel {A} Sp (λ _ → just (W p 0 xs ⊣ false)) (λ _ → just (W p* 0 (map v xs) ⊣ false)) p p*
+       → Side (λ _ → just (W p 0 xs ⊣ false)) None p → Side (λ _ → just (W p* 0 (map v xs) ⊣ false)) None p*
+       → ∀ {Sp} → Rel {A} Sp (λ _ → just (W p 0 xs ⊣ false)) (λ _ → just (W p* 0 (map v xs) ⊣ false)) None None p p*
 of-tab xs v vals p p* = OfTab.rel′ xs v vals p p*

@@ -34,7 +34,7 @@ open import simultaneous.Attribution using (One; Shown; Live)
 open import simultaneous.Horizon using (Tag; module Cuts)
 open import denotation.Laws.Modulus using (⟨_⟩; upto)
 open import simultaneous.HorizonCorr using (module Sub)
-open import simultaneous.TableCorr using (Corr; Rel; module Rel; module Across; Steady; OkAt)
+open import simultaneous.TableCorr using (Side; Corr; Rel; module Rel; module Across; Steady; OkAt)
 open import simultaneous.TableKit using (TR; M; ev; got-bind)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; mapIE)
@@ -147,7 +147,7 @@ module _ {A B : Set} (f : A → B) (m : Maybe (Tb.Listed A)) where
 module EvTab {A B : Set} (f : A → B) (g : IE A → IE B)
   (lift : ∀ {e e′} → M e e′ → M (ev f e) (ev g e′))
   (back : ∀ e′ → Shown (One valuesOf) (ev g e′) → Shown (One valuesOf) e′)
-  {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {s s* : Pos} {Sp} (R : Rel Sp P Q s s*) where
+  {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {s s* : Pos} {Sp} (R : Rel Sp P Q H H* s s*) where
 
   module R = Rel R
 
@@ -156,12 +156,6 @@ module EvTab {A B : Set} (f : A → B) (g : IE A → IE B)
 
   Q′ : ℕ → Maybe (Tb.Listed (IE B))
   Q′ N = Mapped g (Q N)
-
-  ev-bounded  : Cuts.Bounded (λ N → TR (P′ N)) R.Bd
-  ev-bounded  = map-bounded f P R.bounded
-
-  ev-bounded* : Cuts.Bounded (λ N → TR (Q′ N)) R.Bd*
-  ev-bounded* = map-bounded g Q R.bounded*
 
   back-row : ∀ N {k e} → TR (P′ N) k e → Unpinned e → Σ (Ev A) λ e₀ → TR (P N) k e₀ × Unpinned e₀
   back-row N x un with tr-map→ f (P N) x
@@ -253,25 +247,11 @@ module EvTab {A B : Set} (f : A → B) (g : IE A → IE B)
     ; inst = λ x x′ un un′ nl nl′ → let (_ , x₀ , u₀) = back-row N x un ; (_ , x₁ , u₁) = back-row N x′ un′ in Corr.inst (R.corr N) x₀ x₁ u₀ u₁ nl nl′
     ; home = λ x un nl → let (_ , x₀ , u₀) = back-row N x un in Corr.home (R.corr N) x₀ u₀ nl }
 
-  rel′ : Rel Sp P′ Q′ s s*
-  rel′ = record
+  rel′ : Side P′ H s → Side Q′ H* s* → Rel Sp P′ Q′ H H* s s*
+  rel′ S S* = record
     { φ = R.φ ; Put = R.Put ; Late = R.Late ; Hd = R.Hd ; corr = λ N → corr′ N
-    ; bk = R.bk
-    ; in-bk = λ {N} x un nl → let (_ , x₀ , u₀) = back-row N x un in R.in-bk x₀ u₀ nl
-    ; pb-few = R.pb-few
-    ; func = λ {N} → func-map f (P N) R.func
-    ; func* = λ {N} → func-map g (Q N) R.func*
-    ; flat = λ {N} → flat-map f (P N) R.flat
-    ; flat* = λ {N} → flat-map g (Q N) R.flat*
-    ; pin-in = λ {N} → pin-in-map f (P N) R.pin-in
-    ; pin-in* = λ {N} → pin-in-map g (Q N) R.pin-in*
-    ; got = λ N → got-bind (mapRows f) (R.got N)
-    ; got* = λ N → got-bind (mapRows g) (R.got* N)
-    ; after = λ {N} x → R.after (proj₁ (proj₂ (tr-map→ f (P N) x)))
-    ; after* = λ {N} y → R.after* (proj₁ (proj₂ (tr-map→ g (Q N) y)))
+    ; side = S ; side* = S*
     ; after-φ = λ {N} x un nl → let (_ , x₀ , u₀) = back-row N x un in R.after-φ x₀ u₀ nl
-    ; pin-after* = λ {N} y → R.pin-after* (tr-pin← g (Q N) y)
-    ; Bd = R.Bd ; Bd* = R.Bd* ; bounded = ev-bounded ; bounded* = ev-bounded*
     ; bcorr = λ N → Sub.restrict (λ { (_ , x , un , nl) → let (e₀ , x₀ , u₀) = back-row N x un in e₀ , x₀ , u₀ , nl })
         (λ { ((_ , x) , pl) → (_ , proj₁ (proj₂ (tr-map→ f (P N) x))) , pl }) (R.bcorr N)
     ; across = record
@@ -286,7 +266,8 @@ module EvTab {A B : Set} (f : A → B) (g : IE A → IE B)
 ev-tab : ∀ {A B : Set} (f : A → B) (g : IE A → IE B)
        → (∀ {e e′} → M e e′ → M (ev f e) (ev g e′))
        → (∀ e′ → Shown (One valuesOf) (ev g e′) → Shown (One valuesOf) e′)
-       → ∀ {P Q s s* Sp} → Rel Sp P Q s s* → Rel Sp (λ N → Mapped f (P N)) (λ N → Mapped g (Q N)) s s*
+       → ∀ {P Q H H* s s* Sp} → Rel Sp P Q H H* s s* → Side (λ N → Mapped f (P N)) H s → Side (λ N → Mapped g (Q N)) H* s*
+       → Rel Sp (λ N → Mapped f (P N)) (λ N → Mapped g (Q N)) H H* s s*
 ev-tab f g lift back R = EvTab.rel′ f g lift back R
 
 ------------------------------------------------------------------------
@@ -312,6 +293,7 @@ private
   m-map f {skip} {e′} (_ , d) = (λ ()) , (λ _ sh → d (λ ()) (shown-map f e′ sh))
   m-map f {pin r} {e′} (_ , d) = (λ ()) , (λ _ sh → d (λ ()) (shown-map f e′ sh))
 
-map-tab : ∀ {A B} (f : A → B) {P Q s s* Sp} → Rel Sp P Q s s*
-        → Rel Sp (λ N → bind (P N) λ l → just (mapRows f l)) (λ N → bind (Q N) λ l → just (mapRows (mapIE f) l)) s s*
+map-tab : ∀ {A B} (f : A → B) {P Q H H* s s* Sp} → Rel Sp P Q H H* s s*
+        → Side (λ N → bind (P N) λ l → just (mapRows f l)) H s → Side (λ N → bind (Q N) λ l → just (mapRows (mapIE f) l)) H* s*
+        → Rel Sp (λ N → bind (P N) λ l → just (mapRows f l)) (λ N → bind (Q N) λ l → just (mapRows (mapIE f) l)) H H* s s*
 map-tab f = ev-tab f (mapIE f) (m-map f) (shown-map f)

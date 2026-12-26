@@ -30,10 +30,11 @@ import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
-open import simultaneous.TableCorr using (Rel; module Rel; OkAt)
+open import simultaneous.Horizon using (Tag)
+open import simultaneous.TableCorr using (Side; Rel; module Rel; OkAt)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TableDen using (Maps; AlignedAt)
-open import simultaneous.TableDefer using (Guard; CutAlike; defer-tab; tr-g→; tr-g←; module DeferTab)
+open import simultaneous.TableDefer using (Deferred; Guard; CutAlike; defer-tab; tr-g→; tr-g←; module DeferTab)
 open import simultaneous.TablePos using (Linked; linked-l; linked-r; Lvl; Order; alike; cut; cut-put; ord-down; shownᵇ; asRow; asRoot;
   _⊕ˡ_)
 open import simultaneous.PosDown using (down; before-lane; Aside; bh-btw)
@@ -44,8 +45,8 @@ open import simultaneous.TableEnv using (Rest; module RestAt; PutPast; World)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 
-module Siblings {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {Sp}
-  (R : Rel Sp P Q (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) (Rs : Rest Ψ ρ R) (lk : LinkedOn Ψ ρ Sp p p*) where
+module Siblings {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {Sp}
+  (R : Rel Sp P Q H H* (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) (Rs : Rest Ψ ρ R) (lk : LinkedOn Ψ ρ Sp p p*) where
 
   module R  = Rel R
   module RA = RestAt Rs
@@ -83,20 +84,18 @@ module Siblings {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} (p p* : Po
     cut-alike : ∀ {z z*} → EnvCut Ψ ρ N z z* × BdFair Ψ ρ N o o* (TR (P N)) (R.φ N) (R.Late N) z z* → CutAlike g g* z z*
     cut-alike (_ , bf) = let e = proj₁ (BdFair.ords bf g-seen g-hung) in Equivalence.to e , Equivalence.from e
 
-defer-guard : ∀ {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} p p* {P Q Sp} (R : Rel {A} Sp P Q (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) → Rest Ψ ρ R → LinkedOn Ψ ρ Sp p p*
-            → (∀ {N b t} → Rel.Bd R N b t → ¬ (p ⊕ [ ix 0 ]) ⊑ b) → (∀ {N b t} → Rel.Bd* R N b t → ¬ (p* ⊕ [ ix 0 ]) ⊑ b) → Guard p p* R
-defer-guard p p* {P} R Rs lk f f* = record
-  { off = f ; off* = f*
-  ; alike = λ N → Inter.weakenX (Own (TR (P N)) (Rel.Late R N)) (Rel.φ R N) (OwnPut (TR (P N)) (Rel.Put R N)) (Rel.Bd R N) (Rel.Bd* R N)
+defer-guard : ∀ {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} p p* {P Q H H* Sp} (R : Rel {A} Sp P Q H H* (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) → Rest Ψ ρ R → LinkedOn Ψ ρ Sp p p* → Guard p p* R
+defer-guard p p* {P} R Rs lk = record
+  { alike = λ N → Inter.weakenX (Own (TR (P N)) (Rel.Late R N)) (Rel.φ R N) (OwnPut (TR (P N)) (Rel.Put R N)) (Rel.Bd R N) (Rel.Bd* R N)
                     (Siblings.cut-alike p p* R Rs lk N) (RestAt.bcorr-env Rs N) }
 
-module DeferRests {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {Sp}
-  (R : Rel Sp P Q (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) (G : Guard p p* R) (Rs : Rest Ψ ρ R) (lk : LinkedOn Ψ ρ Sp p p*) where
+module DeferRests {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {Sp}
+  (R : Rel Sp P Q H H* (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) (G : Guard p p* R) (S : Side (Deferred p P) H p) (S* : Side (Deferred p* Q) H* p*) (Rs : Rest Ψ ρ R) (lk : LinkedOn Ψ ρ Sp p p*) where
 
   open Siblings p p* R Rs lk
   module D = DeferTab p p* R G
   open D using (P′; Q′; φ′; Put′; Late′; φ-g; φ-c; ab; nl-c)
-  R′ = defer-tab p p* R G
+  R′ = defer-tab p p* R G S S*
 
   -- A row is the marker, or the body's.
   data At (N : ℕ) (k : Pos) (e : Ev A) : Set where
@@ -277,6 +276,6 @@ module DeferRests {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} (p p* : 
       lvl N {z} {z*} ct zp f (mk refl _ eq) = subst (Lvl z z* g) (sym eq) (down ct zp (proj₁ ct zp) [ ix 0 ] [ ix 0 ])
       lvl N {z} {z*} {k} ct zp f (bod x₀ eq) = subst (Lvl z z* k) (sym eq) (f x₀)
 
-defer-order : ∀ {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} p p* {P Q Sp} (R : Rel {A} Sp P Q (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) (G : Guard p p* R)
-            → Rest Ψ ρ R → LinkedOn Ψ ρ Sp p p* → Rest Ψ ρ (defer-tab p p* R G)
-defer-order p p* R G Rs lk = DeferRests.rest p p* R G Rs lk
+defer-order : ∀ {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} p p* {P Q H H* Sp} (R : Rel {A} Sp P Q H H* (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) (G : Guard p p* R) (S : Side (Deferred p P) H p) (S* : Side (Deferred p* Q) H* p*)
+            → Rest Ψ ρ R → LinkedOn Ψ ρ Sp p p* → Rest Ψ ρ (defer-tab p p* R G S S*)
+defer-order p p* R G S S* Rs lk = DeferRests.rest p p* R G S S* Rs lk

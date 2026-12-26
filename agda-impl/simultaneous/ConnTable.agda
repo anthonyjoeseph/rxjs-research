@@ -100,10 +100,10 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
       (λ {z} h ((_ , x) , pl) lt → [ proj₁ , ⊥-elim ]′ (RestAt.put-from RO N (HotHangs.mark-far (lw env) (admits-wk hD ad) j (hang-mark env j N h))
         (proj₂ (cut-from (Ψ′ Rs) ρ′ N (wcut S (there j) h))) (wk (watch S (there j) h)) x pl lt))
       (λ (_ , x , un , nl) → OldReads.Record.seat n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk₀ j n′ q q* (admits-wk hD ad) ad al lk O N off x un nl) (Rel.Bd R N) (Rel.Bd* R N)
-      (λ bd₁ → let (b* , g* , bd* , h) = hangs→ env j N (λ k → lv-of lk N (there k)) (SameBd.to (Out.bd-pin O) bd₁)
-               in b* , g* , SameBd.from (Out.bd-pin* O) (HotHangs.read-bd← n′ (ρι (∈-map⁺ AIE j)) ρ* uρ* (dbd (lw* env)) q* bd*) , h)
-      (λ bd* → let (b₁ , g , bd₁ , h) = hangs← env j N (λ k → lv-of lk N (there k)) (HotHangs.read-bd→ n′ (ρι (∈-map⁺ AIE j)) ρ* uρ* (dbd (lw* env)) q* (SameBd.to (Out.bd-pin* O) bd*))
-               in b₁ , g , SameBd.from (Out.bd-pin O) bd₁ , h)
+      (λ bd₁ → let (b* , g* , bd* , h) = hangs→ env j N (λ k → lv-of lk N (there k)) bd₁
+               in b* , g* , (HotHangs.read-bd← n′ (ρι (∈-map⁺ AIE j)) ρ* uρ* (dbd (lw* env)) q* bd*) , h)
+      (λ bd* → let (b₁ , g , bd₁ , h) = hangs← env j N (λ k → lv-of lk N (there k)) (HotHangs.read-bd→ n′ (ρι (∈-map⁺ AIE j)) ρ* uρ* (dbd (lw* env)) q* bd*)
+               in b₁ , g , bd₁ , h)
     where
       S = seat-of lk N
 
@@ -359,22 +359,22 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     -- The source's hangs: its tree's.
     ct-src-out  : ∀ {N b g} → Rel.Bd RS N b g → b ≺ p ⊎ (p ⊕ [ ix 1 ]) ≺ b
     ct-src-out {N} {b} {g} x = src-out true ρ uρ (lw env) n s p a (tree-placed true n s ρ uρ (lw env) (p ⊕ [ ix 1 ]) (admits-step (lw env) a)) {N} {b} {g}
-      (SameBd.to (Out.bd-pin Rs) x)
+      x
 
     ct-src-held : ∀ {N b q} → Rel.Bd RS N b (held q) → T (inside (p ⊕ [ ix 1 ]) b) → (p ⊕ [ ix 1 ]) ≼ q
     ct-src-held {N} {b} {q} x = src-held true ρ uρ (lw env) n s p a (tree-placed true n s ρ uρ (lw env) (p ⊕ [ ix 1 ]) (admits-step (lw env) a)) {N} {b} {q}
-      (SameBd.to (Out.bd-pin Rs) x)
+      x
 
     -- THE SOURCE'S BOUNDARIES AND THE BODY'S ROWS, and back, both sides:
     -- the tree's gaps (`conn-gap-sb`, `conn-gap-bs`), over the hot.
     ct-gap-sb : ∀ {N b g y e} → Rel.Bd RS N b g → βc N y e → ¬ y ⊑ b
     ct-gap-sb x y = conn-gap-sb true ρ uρ (lw env) n s b p a hD uρ′ body-ad hD-row
-      (tree-placed true n s ρ uρ (lw env) (p ⊕ [ ix 1 ]) (admits-step (lw env) a)) (SameBd.to (Out.bd-pin Rs) x) y
+      (tree-placed true n s ρ uρ (lw env) (p ⊕ [ ix 1 ]) (admits-step (lw env) a)) x y
 
     -- Nor does anything the body reaches.
     ct-gap-at : ∀ {N b g w} → Rel.Bd RS N b g → World ρ′ N (p ⊕ [ ix 0 ]) w → ¬ w ⊑ b
     ct-gap-at x w = conn-gap-at true ρ uρ (lw env) n s p a hD hD-row
-      (tree-placed true n s ρ uρ (lw env) (p ⊕ [ ix 1 ]) (admits-step (lw env) a)) (SameBd.to (Out.bd-pin Rs) x) (w-mono⁼ (hot-at ρ′ (λ i r → drow D′ i r)) w)
+      (tree-placed true n s ρ uρ (lw env) (p ⊕ [ ix 1 ]) (admits-step (lw env) a)) x (w-mono⁼ (hot-at ρ′ (λ i r → drow D′ i r)) w)
 
     ct-gap-sb* : ∀ {N b g y e} → ct-ann-bd* N b g → βc* N y e → ¬ y ⊑ b
     ct-gap-sb* x y = conn-gap-sb false ρ* uρ* (lw* env) n (annotate (elab ρι s)) (elab (ext ρι) b) p* a* hD* uρ*′ body-ad* hD*-row
@@ -382,7 +382,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
 
     ct-gap-bs : ∀ {N b g k e} → Rel.Bd Rb N b g → σc N k e → ¬ (k ⊕ [ ix 0 ]) ⊑ b
     ct-gap-bs x k = conn-gap-bs true ρ uρ (lw env) n s b p a hD uρ′ body-ad hD-row sgap
-      (tree-placed true n b ρ′ uρ′ D′ (p ⊕ [ ix 0 ]) body-ad) (SameBd.to (Out.bd-pin Ob) x) k
+      (tree-placed true n b ρ′ uρ′ D′ (p ⊕ [ ix 0 ]) body-ad) x k
       where
         sgap : ∀ {N b′ g k e} → hbd hD N b′ g → TR (Tab n s ρ (p ⊕ [ ix 1 ]) N) k e → ¬ k ⊑ b′
         sgap {N} {b′} {g} x′ = Cuts.Bounded.gap (tree-bounded true n s ρ uρ (lw env) (p ⊕ [ ix 1 ]) (admits-step (lw env) a))
@@ -390,7 +390,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
 
     ct-gap-bs* : ∀ {N b g k e} → Rel.Bd* Rb N b g → σc* N k e → ¬ (k ⊕ [ ix 0 ]) ⊑ b
     ct-gap-bs* x k = conn-gap-bs false ρ* uρ* (lw* env) n (annotate (elab ρι s)) (elab (ext ρι) b) p* a* hD* uρ*′ body-ad* hD*-row sgap
-      (tree-placed false n (elab (ext ρι) b) ρ*′ uρ*′ D*′ (p* ⊕ [ ix 0 ]) body-ad*) (SameBd.to (Out.bd-pin* Ob) x) k
+      (tree-placed false n (elab (ext ρι) b) ρ*′ uρ*′ D*′ (p* ⊕ [ ix 0 ]) body-ad*) x k
       where
         sgap : ∀ {N b′ g k e} → hbd hD* N b′ g → σc* N k e → ¬ k ⊑ b′
         sgap {N} {b′} {g} x′ = Cuts.Bounded.gap ct-ann-bounded* (subst (λ B → B N b′ g) hD*-bd x′)

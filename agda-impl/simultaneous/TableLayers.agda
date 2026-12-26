@@ -19,7 +19,6 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst
 open import Tree using (Obs; FlatOp)
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
 open import simultaneous.SObs using (lone; module Elaborate)
@@ -29,9 +28,8 @@ open import simultaneous.Horizon using (Tag)
 open import simultaneous.TablePos using (Ren; wk; _⊕ˡ_)
 open import simultaneous.TableDen using (Aligned; aligned-r*; Admits; DenOf; dbd)
 open import simultaneous.TableFair using (EnvCut; LinkedOn; linked-on; BdFair; Fair; wcut; seat-of; lv-of) renaming (watch to watch-at)
-open import simultaneous.TableEnv using (Heard; RestAt; Out; EnvR; maps; lw; lw*; hot-coh; env-wk; env-wk-eq; EnvEq; Full; Coh;
-  SameBd; sameBd)
-open import simultaneous.HorizonTree using (bd; BdEnv; module FlatW)
+open import simultaneous.TableEnv using (Heard; RestAt; Out; EnvR; maps; lw; lw*; hot-coh; env-wk; env-wk-eq; EnvEq; Full; Coh)
+open import simultaneous.HorizonTree using (bd)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; each; laneˢ; closer; combined; trackers; fed; watch; going; Input)
 
@@ -52,7 +50,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  open Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (flat-core; flat-order; flat-src; flat-core-pin; flat-core-pin*; flat-core-hears)
+  open Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (flat-core; flat-order; flat-src; flat-core-hears)
 
   -- THE LANES' FLATMAP'S RECORD, sealed: the layers read it through its
   -- facts alone, so no conversion ever unfolds the joiners' bodies.
@@ -61,7 +59,7 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     core-rel = flat-core
 
   -- THE LANES' FLATMAP'S ORDER FACTS, anchored at the flatMap's
-  -- subscription, and its boundaries, the joiner's tree's.
+  -- subscription.
   opaque
     unfolding core-rel
 
@@ -71,12 +69,6 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     core-src : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
              → SrcSeen (maps env) ρ p* (core-rel op Os Ls Lc al lk) (Out.rel Os)
     core-src op = flat-src op
-
-    core-pin : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) → SameBd (Rel.Bd (core-rel op Os Ls Lc al lk)) (jbd op)
-    core-pin op = flat-core-pin op
-
-    core-pin* : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) → SameBd (Rel.Bd* (core-rel op Os Ls Lc al lk)) (jbd* op)
-    core-pin* op = flat-core-pin* op
 
     core-hears : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) {N m}
                → Rel.Hd (core-rel op Os Ls Lc al lk) N m → Heard ρι ρ* N m
@@ -117,13 +109,8 @@ module FlatRel {Γ A B} n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs T
     where E₄ = env-wk (env-wk (env-wk env h₄) h₃) h₂
 
   -- The lanes' flatMap's record.
-  Rc : Rel Sp (F.Pd op) (λ N → listC (3 + N) n (F.core op) (F.ρ*c N) F.c₁) p F.c₁
+  Rc : Rel Sp (F.Pd op) (λ N → listC (3 + N) n (F.core op) (F.ρ*c N) F.c₁) (F.jbd op) (F.jbd* op) p F.c₁
   Rc = G.core-rel op Os Ls Lc al lk
-
--- Watching alike, over boundaries alike.
-fbd-same : ∀ {Γ A} {c : ℕ → EmissionSet A} {β : BdEnv Γ} {J J′ : ℕ → Pos → Tag → Set} → SameBd J J′ → SameBd (FlatW.FBd c β J) (FlatW.FBd c β J′)
-fbd-same S = sameBd (λ { (FlatW.ownB x) → FlatW.ownB (SameBd.to S x) ; (FlatW.watchB e ne) → FlatW.watchB e ne })
-                    (λ { (FlatW.ownB x) → FlatW.ownB (SameBd.from S x) ; (FlatW.watchB e ne) → FlatW.watchB e ne })
 
 -- THE FLATMAP UNDER TWO ENVIRONMENTS whose hots map alike.  Its
 -- parameters are a module's, handed on by module application: a function

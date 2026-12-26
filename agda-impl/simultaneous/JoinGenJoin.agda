@@ -11,24 +11,22 @@
 -- modules and exhausts the heap.
 module simultaneous.JoinGenJoin where
 
-open import Data.Bool using (T)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (_,_)
 
 open import Tree using (Obs; FlatOp)
-open import denotation.Position using (Pos; inside)
+open import denotation.Position using (Pos)
 open import denotation.Events using (Timeline)
-open import denotation.EmissionSet using (pin; _≼_)
 import quickcheck.Tabled as Tb
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; Stable; across-of; steady-of)
-open import simultaneous.TableKit using (TR; Got)
-open import simultaneous.TablePos using (Ren; got-ok; pin-ok; after-ok; pin-after-ok)
+open import simultaneous.TableKit using (TR)
+open import simultaneous.TablePos using (Ren)
 open import simultaneous.TableDen using (Aligned; Admits)
 open import simultaneous.TableFair using (LinkedOn)
-open import simultaneous.TableEnv using (EnvR; Heard; maps; lw; lw*; SameBd; same-bd; RestAt; PutPast; module Out)
+open import simultaneous.TableEnv using (EnvR; Heard; maps; lw; lw*; RestAt; PutPast; module Out)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.MergeCorr using (module MergeCorr)
 open import simultaneous.MergeParts using (module MergeParts)
@@ -54,11 +52,9 @@ module JoinGenJoin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
   -- And with it what it tells of its source's rows past its own (`src`).
   record Joined (op : FlatOp) {Sp} (Os : Src Sp) : Set₁ where
     field
-      rel     : Rel Sp (Pd op) (λ N → listC (3 + N) n (core op) (ρ*c N) c₁) p c₁
+      rel     : Rel Sp (Pd op) (λ N → listC (3 + N) n (core op) (ρ*c N) c₁) (jbd op) (jbd* op) p c₁
       rest    : RestAt (maps env) ρ p p* rel
       src     : SrcSeen (maps env) ρ p* rel (Out.rel Os)
-      bd-same : SameBd (Rel.Bd rel) (jbd op)
-      bd-same* : SameBd (Rel.Bd* rel) (jbd* op)
       hears   : ∀ {N m} → Rel.Hd rel N m → Heard ρι ρ* N m
 
   module GenJoin {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
@@ -67,8 +63,8 @@ module JoinGenJoin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
                  (Hd : JoinGen.GenBase.Hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO) (H : JoinGen.GenBase.Pairs.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO Hd)
                  (St : JoinGenCut.GenCut.Settles n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J)
                  (Rs : JoinGenRest.GenRest.Rests n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO Hd H) where
-    open MergeCorr.Joiners.Seated.Joins n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J using (op; φ′; Put′; Late′; Q′; bk′; pb-few′)
-    open MergeParts.SeatParts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO using (mg-in-bk; mg-after-φ)
+    open MergeCorr.Joiners.Seated.Joins n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J using (op; φ′; Put′; Late′; Q′)
+    open MergeParts.SeatParts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO using (mg-after-φ)
     module GP = JoinGen.GenBase.Pairs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO Hd
     module GR = JoinGenRest.GenRest.Ordered n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO Hd H Rs
     module GF = JoinGenFair.GenFair.By n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO Hd H Rs
@@ -84,34 +80,10 @@ module JoinGenJoin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
     j-stable : Stable Sp (λ N → TR (Pd op N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ (jbd op) (jbd* op)
     j-stable = JoinGenHang.GenHang.Settled.stable n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO Hd H St
 
-    j-got : ∀ N → Got (Pd op N)
-    j-got N = pd-got op N
-
-    j-pin-in : ∀ {N l r} → TR (Pd op N) l (pin r) → T (inside r l)
-    j-pin-in {N} = pd-pin-in {op} {N}
-
-    j-after : ∀ {N k e} → TR (Pd op N) k e → p ≼ k
-    j-after {N} = pd-after {op} {N}
-
-    j-got* : ∀ N → Got (Q′ N)
-    j-got* N = got-ok (3 + N) n (core op) {ρ*c N} (uρ*c N) c₁
-
-    j-pin-in* : ∀ {N l r} → TR (Q′ N) l (pin r) → T (inside r l)
-    j-pin-in* {N} = pin-ok (3 + N) n (core op) {ρ*c N} c₁
-
-    j-after* : ∀ {N l e} → TR (Q′ N) l e → c₁ ≼ l
-    j-after* {N} = after-ok (3 + N) n (core op) {ρ*c N} c₁
-
-    j-pin-after* : ∀ {N l r} → TR (Q′ N) l (pin r) → c₁ ≼ r
-    j-pin-after* {N} = pin-after-ok (3 + N) n (core op) {ρ*c N} c₁
-
-    rel : Rel Sp (Pd op) Q′ p c₁
+    rel : Rel Sp (Pd op) Q′ (jbd op) (jbd* op) p c₁
     rel = record
-      { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = Heard ρι ρ* ; corr = j-corr ; bk = bk′ ; in-bk = mg-in-bk ; pb-few = pb-few′
-      ; func = pd-func {op} ; func* = core-func {op} ; flat = pd-flat {op} ; flat* = core-flat {op}
-      ; pin-in = j-pin-in ; pin-in* = j-pin-in* ; got = j-got ; got* = j-got*
-      ; after = j-after ; after* = j-after* ; after-φ = mg-after-φ ; pin-after* = j-pin-after*
-      ; Bd = jbd op ; Bd* = jbd* op ; bounded = jbounded op ; bounded* = jbounded* op ; bcorr = j-bcorr ; across = across-of (λ N → j-bcorr N) j-stable ; steady = steady-of j-stable }
+      { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = Heard ρι ρ* ; corr = j-corr ; side = pd-side op ; side* = core-side op
+      ; bcorr = j-bcorr ; across = across-of (λ N → j-bcorr N) j-stable ; steady = steady-of j-stable ; after-φ = mg-after-φ }
 
     j-put-past : ∀ N ⦃ _ : OkAt Sp N ⦄ → PutPast rel N
     j-put-past N x sh nl x′ (pl , _) lt = JoinGenPast.GenPast.By.j-put-past n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO Hd H Rs N x sh nl x′ pl lt
@@ -130,4 +102,4 @@ module JoinGenJoin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       ; below-pin = GS.s-below-pin ; pin-past = GS.s-pin-past ; bcorr-end = GS.s-bcorr-end }
 
     joined : Joined op Os
-    joined = record { rel = rel ; rest = rest ; src = src ; bd-same = same-bd ; bd-same* = same-bd ; hears = λ h → h }
+    joined = record { rel = rel ; rest = rest ; src = src  ; hears = λ h → h }

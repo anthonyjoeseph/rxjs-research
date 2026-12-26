@@ -35,9 +35,9 @@ open import denotation.Laws.Worlds using (_⊑_; ⊑-snoc; ⊕-identityʳ)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.Horizon using (past-child)
+open import simultaneous.Horizon using (Tag; past-child)
 open import simultaneous.HorizonCorr using (module Inter; module SubX; Own; OwnPut)
-open import simultaneous.TableCorr using (Rel; module Rel; OkAt)
+open import simultaneous.TableCorr using (Side; Rel; module Rel; OkAt)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TableDen using (Maps; AlignedAt; alignedAt-⊕)
 open import simultaneous.TablePos using (Linked; linked-l*; linked-r*; Lvl; Order; Placed; alike; cut; cut-put; Twin; ord-down; ⊑ˡ-up; lt-up; apart-ext; _⊕ˡ_; ⊕ˡ-++; inst-ˡ;
@@ -49,7 +49,7 @@ open import simultaneous.TableFair using (Fair; fair; clears; Seated; seat-lanes
   Prior; fair-ext)
 open import simultaneous.TableEnv using (Rest; module RestAt; PutPast; EnvTo; EnvFrom; World; flat-ap; img-row; shown-un)
 open import simultaneous.TableFlat using (≼-ˡ)
-open import simultaneous.TableTake using (take-tab; module TakeTab; module TakeRows)
+open import simultaneous.TableTake using (Taken; TakenBd; take-tab; module TakeTab; module TakeRows)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; passes)
 
@@ -103,14 +103,14 @@ module _ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N : ℕ} where
       ... | ws , w | ws* , w* = seat-at s i {h} {x} {ws ++ (l ∷ zs)} {x*} {ws* ++ (l ∷ zs*)} lv
                                   (lane-dn {o} {h} {x} {ws} (l ∷ zs) w) (lane-dn {o*} {ψ (Ψ i N) h} {x*} {ws*} (l ∷ zs*) w*)
 
-module TakeRests {Γ A} (i : Bool) (q : A → Bool) {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p* Sp}
-  (R : Rel Sp P Q p p*) (Rs : Rest Ψ ρ R) where
+module TakeRests {Γ A} (i : Bool) (q : A → Bool) {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {p p* Sp}
+  (R : Rel Sp P Q H H* p p*) (S : Side (Taken i q P) (TakenBd i q P H) p) (S* : Side (Taken i (passes q) Q) (TakenBd i (passes q) Q H*) p*) (Rs : Rest Ψ ρ R) where
 
   module Tt = TakeRows i q R
   open Tt using (φ′; old; new; module K₀; from; from*)
   module R  = Rel R
   module RA = RestAt Rs
-  R′ = TakeTab.rel′ i q R
+  R′ = TakeTab.rel′ i q R S S*
 
   -- WHERE A LIVE ROW COMES FROM: a kept row's own, a made one's failing
   -- value, its image down the same walk.
@@ -447,6 +447,6 @@ module TakeRests {Γ A} (i : Bool) (q : A → Bool) {Ψ : Maps Γ} {ρ : ℕ →
 -- THE TAKE KEEPS ITS SOURCE'S ORDER FACTS.
 opaque
   unfolding take-tab
-  take-order : ∀ {Γ A} i (q : A → Bool) {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {P Q s s* Sp} (R : Rel Sp P Q s s*)
-             → Rest Ψ ρ R → Rest Ψ ρ (take-tab i q R)
-  take-order i q R Rs = TakeRests.rest i q R Rs
+  take-order : ∀ {Γ A} i (q : A → Bool) {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {P Q H H* s s* Sp} (R : Rel Sp P Q H H* s s*) S S*
+             → Rest Ψ ρ R → Rest Ψ ρ (take-tab i q R S S*)
+  take-order i q R S S* Rs = TakeRests.rest i q R S S* Rs

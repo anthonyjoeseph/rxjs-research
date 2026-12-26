@@ -287,7 +287,7 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       g-src-off* N (_ , _ , b , inj₂ refl) y yr = TBs.gap b y (⊑-trans yr (TBs.held-under b))
 
       g-skip-off* : ∀ N ⦃ _ : OkAt Sp N ⦄ {z* k} → Mark (BdS* N) z* → oM N k skip → ¬ RO.Late N k → ¬ RO.φ N k ⊑ z*
-      g-skip-off* N (b , g , y , eq) x nlo = off*-mark (Out.rel Os) (skip , x , tt , nlo) (b , g , SameBd.from (Out.bd-pin* Os) y , eq)
+      g-skip-off* N (b , g , y , eq) x nlo = off*-mark (Out.rel Os) (skip , x , tt , nlo) (b , g , y , eq)
 
       g-val-img : ∀ N ⦃ _ : OkAt Sp N ⦄ {k a} → oM N k (out a) → Σ (Ev (IE A)) (Cut n s* ρ*s sp* N (RO.φ N k))
       g-val-img N {k} x = pick (Corr.row→ (RO.corr N) x tt)
@@ -327,7 +327,7 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       g-o-end N {z} {z*} {k} mz (b , g , y , eq) btw x nl =
         retarget {k} {z} {z*} {srcφ N k} {φ′ N k} (mg-φ-src N x (λ ()) tt)
           (chain {k} {z} {RO.φ N k} {srcφ N k} {z*} (btw (end , x , tt , nlo))
-            (g-src-ext N {RO.φ N k} {z*} (off*-mark (Out.rel Os) (end , x , tt , nlo) (b , g , SameBd.from (Out.bd-pin* Os) y , eq))))
+            (g-src-ext N {RO.φ N k} {z*} (off*-mark (Out.rel Os) (end , x , tt , nlo) (b , g , y , eq))))
         where nlo = λ l → nl (src-late← x l)
 
       g-o-btw : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → Mark (BdoM N) z → Mark (BdS* N) z*
@@ -373,17 +373,17 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
           to′ : ∀ {b g} → BdoM N b g → Σ Pos λ b* → Σ Tag λ g* → BdoM* N b* g* × JP.IO.Between N b b* × JP.IO.Placed N b b* × OX N b b* × JP.IO.TagToX N (OX N) g g*
           to′ x =
-            let x₀ = SameBd.from (Out.bd-pin Os) x
+            let x₀ = x
                 (b* , g* , y , btw , pa , xr , tg) = C.to x₀
-                y′ = SameBd.to (Out.bd-pin* Os) y
+                y′ = y
             in b* , g* , g-each-bd← N y′ , g-o-btw N (mark x) (mark y′) btw , both (mark x) (mark y′) btw pa , ox xr , tagTo x y′ tg
 
           from′ : ∀ {b* g*} → BdoM* N b* g* → Σ Pos λ b → Σ Tag λ g → BdoM N b g × JP.IO.Between N b b* × JP.IO.Placed N b b* × OX N b b* × JP.IO.TagFromX N (OX N) g g*
           from′ y =
             let y′ = g-each-bd→ N y
-                y₀ = SameBd.from (Out.bd-pin* Os) y′
+                y₀ = y′
                 (b , g , x , btw , pb , xr , tg) = C.from y₀
-                x′ = SameBd.to (Out.bd-pin Os) x
+                x′ = x
             in b , g , x′ , g-o-btw N (mark x′) (mark y′) btw , both (mark x′) (mark y′) btw pb , ox xr , tagFrom x′ y′ tg
 
       ----------------------------------------------------------------------

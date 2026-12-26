@@ -81,5 +81,5 @@ module CloseRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       ; own-seat = RestAt.own-seat Rs
       ; put-roots = RestAt.put-roots Rs }
 
-    layer : Layer (maps env) ρ Sp (Pd op) (λ N → listC (3 + N) n (body op) (ρ*h N) c₃) p p* c₃
+    layer : Layer (maps env) ρ Sp (Pd op) (λ N → listC (3 + N) n (body op) (ρ*h N) c₃) CZ.cb-bd CZ.cz-bd* p p* c₃
     layer = record { rel = R′ ; rest = close-order }

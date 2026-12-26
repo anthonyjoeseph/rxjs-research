@@ -100,11 +100,11 @@ module ConnHangs {Γ A} n (s : Obs Timeline Γ A)
   -- AN ANNOTATED BOUNDARY IS ITS ELABORATED SOURCE'S, its tag kept, or
   -- held in the burst by the annotation.
   ann-src : ∀ {N b* g*} → AnnBd* N b* g* → Σ Tag λ g₀ → Rel.Bd* RS N b* g₀ × (g* ≡ g₀ ⊎ g* ≡ held B1* × T (inside A1* b*))
-  ann-src x = let (g₀ , y , tg) = annotate-bd n (elab ρι s) ρ* uρ* (dbd (lw* env)) B1* x in g₀ , SameBd.from (Out.bd-pin* Rs) y , tg
+  ann-src x = let (g₀ , y , tg) = annotate-bd n (elab ρι s) ρ* uρ* (dbd (lw* env)) B1* x in g₀ , y , tg
 
   -- AN ELABORATED SOURCE BOUNDARY IS ANNOTATED, its tag kept.
   ann-of : ∀ {N b* g₀} → Rel.Bd* RS N b* g₀ → AnnBd* N b* g₀
-  ann-of bd* = annotate-to n (elab ρι s) ρ* uρ* (dbd (lw* env)) B1* (SameBd.to (Out.bd-pin* Rs) bd*)
+  ann-of bd* = annotate-to n (elab ρι s) ρ* uρ* (dbd (lw* env)) B1* bd*
 
   -- PARTNERS IN THE SOURCE'S OWN SCOPE TOGETHER: fair to its
   -- subscription's siblings, so under it together.
@@ -118,7 +118,7 @@ module ConnHangs {Γ A} n (s : Obs Timeline Γ A)
   -- the source's own in its source's world, and no scope boundary under
   -- the connect.
   src-deep : ∀ {N b* g} → Rel.Bd* RS N b* g → T (inside B1* b*) → T (inside A1* b*)
-  src-deep {N} {b*} bd* ins with tree-placed false n (elab ρι s) ρ* uρ* (lw* env) A1* (admits-step (lw* env) (admits-step (lw* env) a*)) (SameBd.to (Out.bd-pin* Rs) bd*)
+  src-deep {N} {b*} bd* ins with tree-placed false n (elab ρι s) ρ* uρ* (lw* env) A1* (admits-step (lw* env) (admits-step (lw* env) a*)) bd*
   ... | inj₂ sc = ⊥-elim (env-lead (lw* env) a* sc (inW (step W.here plain-ix)) (inside-⊑ B1* b* ins))
   ... | inj₁ own with under-w (inW (Placing.Own.world own)) (inside-⊑ B1* b* ins)
   ...   | inj₁ le                       = ⊑-inside le
@@ -194,15 +194,15 @@ module ConnHangs {Γ A} n (s : Obs Timeline Γ A)
     X N z z* = EnvCut (maps env) ρ N z z* × SrcFair N z z*
 
   src-hangs→ : ∀ N ⦃ _ : OkAt Sp N ⦄ {b g} → HB N b g → Σ Pos λ b* → Σ Tag λ g* → AnnBd* N b* g* × Hang N b b* × HangTo (Hang N) g g*
-  src-hangs→ N (keepH x) with Inter.BCorrX.to (RestAt.bcorr-env RR N) (SameBd.from (Out.bd-pin Rs) x)
+  src-hangs→ N (keepH x) with Inter.BCorrX.to (RestAt.bcorr-env RR N) x
   ... | b* , g* , bd* , bt , pw , ex , tg = b* , g* , ann-of bd* , own-hang bt pw ex (mark (keepH x)) (mark bd*) , tag x bd* tg
     where
       tag : ∀ {g g*} → Bd N _ g → Rel.Bd* RS N b* g* → SR.TagToX N (X N) g g* → HangTo (Hang N) g g*
       tag _  _   SR.plain-free           = HangTo.plain-free
       tag bd bd* (SR.both-held bt pw ex) = HangTo.both-held (own-hang bt pw ex (mark-q (keepH bd)) (mark-q bd*))
-  src-hangs→ N (burstH x ins) with Inter.BCorrX.to (RestAt.bcorr-env RR N) (SameBd.from (Out.bd-pin Rs) x)
+  src-hangs→ N (burstH x ins) with Inter.BCorrX.to (RestAt.bcorr-env RR N) x
   ... | b* , g* , bd* , bt , pw , ex , _ =
-    b* , held B1* , ConnBd.burstB (SameBd.to (Out.bd-pin* Rs) bd*) (src-deep bd* (proj₁ (src-home (proj₂ ex)) ins))
+    b* , held B1* , ConnBd.burstB bd* (src-deep bd* (proj₁ (src-home (proj₂ ex)) ins))
     , own-hang bt pw ex (mark (keepH x)) (mark bd*) , HangTo.both-held (burst-hang x ins)
 
   src-hangs← : ∀ N ⦃ _ : OkAt Sp N ⦄ {b* g*} → AnnBd* N b* g* → Σ Pos λ b → Σ Tag λ g → HB N b g × Hang N b b* × HangFrom (Hang N) g g*
@@ -210,14 +210,14 @@ module ConnHangs {Γ A} n (s : Obs Timeline Γ A)
     where
       tag : ∀ {b g g*} → Rel.Bd RS N b g → Rel.Bd* RS N b* g* → SR.TagFromX N (X N) g g* → HangFrom (Hang N) g g*
       tag _  _   SR.elab-free            = HangFrom.elab-free
-      tag bd bd* (SR.both-held bt pw ex) = HangFrom.both-held (own-hang bt pw ex (mark-q (keepH (SameBd.to (Out.bd-pin Rs) bd))) (mark-q bd*))
+      tag bd bd* (SR.both-held bt pw ex) = HangFrom.both-held (own-hang bt pw ex (mark-q (keepH bd)) (mark-q bd*))
 
       go : ∀ {g*} → (Σ Tag λ g₀ → Rel.Bd* RS N b* g₀ × (g* ≡ g₀ ⊎ g* ≡ held B1* × T (inside A1* b*)))
          → Σ Pos λ b → Σ Tag λ g → HB N b g × Hang N b b* × HangFrom (Hang N) g g*
       go (g₀ , bd* , tg) with Inter.BCorrX.from (RestAt.bcorr-env RR N) bd*
       ... | b , g , bd , bt , pw , ex , tx = at tg
         where
-          x = SameBd.to (Out.bd-pin Rs) bd
+          x = bd
           H = own-hang bt pw ex (mark (keepH x)) (mark bd*)
 
           at : ∀ {g*} → g* ≡ g₀ ⊎ g* ≡ held B1* × T (inside A1* b*) → Σ Pos λ b → Σ Tag λ g → HB N b g × Hang N b b* × HangFrom (Hang N) g g*

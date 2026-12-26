@@ -19,7 +19,7 @@ open import simultaneous.TableCorr using (Rel)
 open import simultaneous.TablePos using (Ren)
 open import simultaneous.TableDen using (Aligned; Admits)
 open import simultaneous.TableFair using (LinkedOn)
-open import simultaneous.TableEnv using (EnvR; maps; lw; lw*; SameBd; RestAt; Heard; module Out)
+open import simultaneous.TableEnv using (EnvR; maps; lw; lw*; RestAt; Heard; module Out)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.SrcSeen using (SrcSeen)
 open import simultaneous.TableMerge using (module MergeTab)
@@ -75,13 +75,6 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- What it tells of its source's end and pins.
   flat-src : ∀ op {Sp} (Os : Src Sp) Ls Lc (al : Aligned (maps env) ρ Sp p p*) lk → SrcSeen (maps env) ρ p* (flat-core op Os Ls Lc al lk) (Out.rel Os)
   flat-src op Os Ls Lc al lk = JoinGenJoin.Joined.src (flat-joined op Os Ls Lc al lk)
-
-  -- Every joiner's core hangs as its tree does.
-  flat-core-pin : ∀ op {Sp} Os Ls Lc (al : Aligned (maps env) ρ Sp p p*) lk → SameBd (Rel.Bd (flat-core op Os Ls Lc al lk)) (jbd op)
-  flat-core-pin op Os Ls Lc al lk = JoinGenJoin.Joined.bd-same (flat-joined op Os Ls Lc al lk)
-
-  flat-core-pin* : ∀ op {Sp} Os Ls Lc (al : Aligned (maps env) ρ Sp p p*) lk → SameBd (Rel.Bd* (flat-core op Os Ls Lc al lk)) (jbd* op)
-  flat-core-pin* op Os Ls Lc al lk = JoinGenJoin.Joined.bd-same* (flat-joined op Os Ls Lc al lk)
 
   -- What it calls heard, a hot in scope emits then.
   flat-core-hears : ∀ op {Sp} Os Ls Lc (al : Aligned (maps env) ρ Sp p p*) lk {N m} → Rel.Hd (flat-core op Os Ls Lc al lk) N m → Heard ρι ρ* N m

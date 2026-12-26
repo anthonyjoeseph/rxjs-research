@@ -77,7 +77,7 @@ module JoinGenHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       ----------------------------------------------------------------------
       -- THE SOURCE'S ROWS.
       src-cl : ∀ {N z} ⦃ _ : OkAt Sp N ⦄ → CQ N z → Cuts.Clear (λ M → Cut n s* ρ*s sp* M) (Rel.Bd* (Out.rel Os)) N z
-      src-cl {N} cl bd = cl (bd*→ N (outerB (g-each-bd← N (SameBd.to (Out.bd-pin* Os) bd))))
+      src-cl {N} cl bd = cl (bd*→ N (outerB (g-each-bd← N bd)))
 
       src-at-same : ∀ {N N′ l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → Cuts.Clear (λ M → Cut n s* ρ*s sp* M) (Rel.Bd* (Out.rel Os)) N l → srcAt N l ≡ srcAt N′ l
       src-at-same {N} {N′} {l} le cl =

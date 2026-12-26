@@ -27,6 +27,7 @@ import quickcheck.Tabled as Tb
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import simultaneous.MadeOrd using (module Made; leaf-rest)
 open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.Horizon using (Tag)
 open import simultaneous.TableCorr using (Rel; OkAt)
 open import simultaneous.TableDen using (Maps; Aligned)
 open import simultaneous.TableEnv using (Rest)
@@ -54,7 +55,7 @@ module _ (p p* : Pos) where
   closed (both at-last)   _ base        ck _ = ≺-irrefl {p ⊕ [ last ]} ck
   closed _ (both {a} _) (next mk h _)   _  q = <-irrefl (trans (sym (effect-tick p [ a ])) (cong tick q)) (≤-<-trans (proj₁ (mk-tick mk)) h)
 
-  burst-rest : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} (R : Rel Sp P Q p p*)
+  burst-rest : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} (R : Rel Sp P Q H H* p p*)
     → (∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P N) k e → Both k (Rel.φ R N k))
     → (∀ N ⦃ _ : OkAt Sp N ⦄ {k l} → ¬ Rel.Put R N k l)
     → (∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (P N)) (Rel.Late R N)) (Rel.φ R N) (OwnPut (TR (P N)) (Rel.Put R N)) (Rel.Bd R N) (Rel.Bd* R N)
@@ -66,9 +67,9 @@ module _ (p p* : Pos) where
 
 -- THE `of`'S ORDER FACTS: each row a step of the subscription's burst,
 -- imaged at the same step; no boundary.
-of-order : ∀ {Γ A} (xs : List A) v vals (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) p p*
-         → ∀ {Sp} → Aligned Ψ ρ Sp p p* → LinkedOn Ψ ρ Sp p p* → Rest Ψ ρ (of-tab xs v vals p p* {Sp})
-of-order xs v vals Ψ ρ p p* = burst-rest p p* Ψ ρ (of-tab xs v vals p p*)
+of-order : ∀ {Γ A} (xs : List A) v vals (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) p p* S S*
+         → ∀ {Sp} → Aligned Ψ ρ Sp p p* → LinkedOn Ψ ρ Sp p p* → Rest Ψ ρ (of-tab xs v vals p p* S S* {Sp})
+of-order xs v vals Ψ ρ p p* S S* = burst-rest p p* Ψ ρ (of-tab xs v vals p p* S S*)
   (λ { _ (_ , refl , m) → rows m }) (λ _ ()) (λ _ → record { to = λ () ; from = λ () })
   where
     rows : ∀ {k e} → (k , e) ∈ W p 0 xs → Both p p* k (p* ⊕ [ lastL k ])

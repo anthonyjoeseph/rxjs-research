@@ -90,11 +90,11 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
     bdl← : ∀ N {q a b g} (xo : oM N q (out a)) → Started N xo → Rel.Bd (Out.rel (LaneRec.lane (RCc N xo))) N b g → BdLc N q a b g
     bdl← N {b = b} {g} xo (i , w , sb , eq) x =
-      i , w , sb , subst₂ (λ v c → BdLf c v N b g) (sym eq) (proj₂ (cc-rc-sub N xo sb)) (SameBd.to (Out.bd-pin (LaneRec.lane (RCc N xo))) x)
+      i , w , sb , subst₂ (λ v c → BdLf c v N b g) (sym eq) (proj₂ (cc-rc-sub N xo sb)) x
 
     bdl*→ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b g} (xo : oM N q (out a)) → BdLc* N (val* N q) a b g → Rel.Bd* (Out.rel (LaneRec.lane (RCc N xo))) N b g
     bdl*→ N {a = a} {b} {g} xo (i , w , sb , y) =
-      SameBd.from (Out.bd-pin* (LaneRec.lane R)) (LA.lane-bd→ (subst₂ (λ v c → BdLf* c v N b g) (sym (cc-rc-sub* N xo sb)) (sym a≡) y))
+      (LA.lane-bd→ (subst₂ (λ v c → BdLf* c v N b g) (sym (cc-rc-sub* N xo sb)) (sym a≡) y))
       where
         R = RCc N xo
         a≡ : LaneRec.a R ≡ a
@@ -104,7 +104,7 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
     bdl*← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b g} (xo : oM N q (out a)) → Started N xo → Rel.Bd* (Out.rel (LaneRec.lane (RCc N xo))) N b g → BdLc* N (val* N q) a b g
     bdl*← N {a = a} {b} {g} xo st x =
-      proj₁ si , LaneRec.stE R , proj₂ si , subst (λ c → BdLf* c (LaneRec.stE R) N b g) a≡ (LA.lane-bd← (SameBd.to (Out.bd-pin* (LaneRec.lane R)) x))
+      proj₁ si , LaneRec.stE R , proj₂ si , subst (λ c → BdLf* c (LaneRec.stE R) N b g) a≡ (LA.lane-bd← x)
       where
         R = RCc N xo
         si = cc-sub*-at N xo st
@@ -168,7 +168,7 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
                  → Rel.Bd (Out.rel (LaneRec.lane R′)) N b g → BdLc N q a b g
       plain-hang {N} {b = b} {g} {xo} {R′} (i , w , sb , eq) (a≡ , s≡ , _) y =
         i , w , sb , subst₂ (λ v c → BdLf c v N b g) (sym (trans eq (cong (_⊕ [ ix 1 ]) s≡))) (trans (sym a≡) (proj₂ (cc-rc-sub N xo sb)))
-          (SameBd.to (Out.bd-pin (LaneRec.lane R′)) y)
+          y
 
       -- The elaborated merge's tree, its schedule compared across cuts.
       lane* : A → _

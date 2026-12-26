@@ -130,17 +130,17 @@ module JoinMerge {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
       -- THE LANE'S BOUNDARIES ARE ITS RECORD'S.
       bdl→ : ∀ N {q a b g} (xo : oM N q (out a)) → BdLM N q a b g → Rel.Bd (Out.rel (LaneRec.lane (RC N xo))) N b g
-      bdl→ N xo x = SameBd.from (Out.bd-pin (LaneRec.lane (RC N xo))) x
+      bdl→ N xo x = x
 
       bdl← : ∀ N {q a b g} (xo : oM N q (out a)) → ⊤ → Rel.Bd (Out.rel (LaneRec.lane (RC N xo))) N b g → BdLM N q a b g
-      bdl← N xo _ x = SameBd.to (Out.bd-pin (LaneRec.lane (RC N xo))) x
+      bdl← N xo _ x = x
 
       bdl*→ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b g} (xo : oM N q (out a)) → BdLM* N (val* N q) a b g → Rel.Bd* (Out.rel (LaneRec.lane (RC N xo))) N b g
-      bdl*→ N {q} {a} xo y = SameBd.from (Out.bd-pin* (LaneRec.lane (RC N xo))) (LA.lane-bd→ (bdl*-from N xo y))
+      bdl*→ N {q} {a} xo y = (LA.lane-bd→ (bdl*-from N xo y))
         where module LA = LaneBd.Over.At n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) a (st* N q) (LaneRec.adm* (RC N xo))
 
       bdl*← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b g} (xo : oM N q (out a)) → ⊤ → Rel.Bd* (Out.rel (LaneRec.lane (RC N xo))) N b g → BdLM* N (val* N q) a b g
-      bdl*← N {q} {a} xo _ y = bdl*-to N xo (LA.lane-bd← (SameBd.to (Out.bd-pin* (LaneRec.lane (RC N xo))) y))
+      bdl*← N {q} {a} xo _ y = bdl*-to N xo (LA.lane-bd← y)
         where module LA = LaneBd.Over.At n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) a (st* N q) (LaneRec.adm* (RC N xo))
 
       -- THE LANES' BOUNDARIES ARE THE MERGE'S.

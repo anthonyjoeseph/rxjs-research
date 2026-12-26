@@ -48,12 +48,13 @@ record Frame : Set₁ where
 
 -- The layers' puts: a lanes' put that is a row, one label down, and a
 -- source pin's.
-PutAt : ∀ {A B Sp P₁ Q₁ p c P₂ Q₂ o} → Frame → Rel {B} Sp P₁ Q₁ p c → Rel {A} Sp P₂ Q₂ p o → ℕ → Pos → Pos → Set
+PutAt : ∀ {A B Sp P₁ Q₁ H₁ J₁ p c P₂ Q₂ H₂ J₂ o} → Frame → Rel {B} Sp P₁ Q₁ H₁ J₁ p c → Rel {A} Sp P₂ Q₂ H₂ J₂ p o → ℕ → Pos → Pos → Set
 PutAt F Rc Ro N k l = ((Σ Pos λ l′ → Rel.Put Rc N k l′ × l ≡ l′ ⊕ [ ix 0 ] × Frame.Shown F N l′) × Frame.Listed F N k)
                     ⊎ Frame.Pinned F N k × (Σ Pos λ l′ → Rel.Put Ro N k l′ × l ≡ l′ ⊕ [ ix 0 ] × Frame.Sourced F N l′)
 
 -- A record as the layers over a lanes' record and a source's.
-record Over {A B Sp P Q p p* P₁ Q₁ c P₂ Q₂ o} (F : Frame) (R : Rel {B} Sp P Q p p*) (Rc : Rel {B} Sp P₁ Q₁ p c) (Ro : Rel {A} Sp P₂ Q₂ p o) : Set where
+record Over {A B Sp P Q H J p p* P₁ Q₁ H₁ J₁ c P₂ Q₂ H₂ J₂ o}
+            (F : Frame) (R : Rel {B} Sp P Q H J p p*) (Rc : Rel {B} Sp P₁ Q₁ H₁ J₁ p c) (Ro : Rel {A} Sp P₂ Q₂ H₂ J₂ p o) : Set where
   open Frame F
   field
     φ-at  : ∀ N k → Rel.φ R N k ≡ (if atEnd N k then endImg N else emit N k (Rel.φ Rc N k))
@@ -62,9 +63,9 @@ record Over {A B Sp P Q p p* P₁ Q₁ c P₂ Q₂ o} (F : Frame) (R : Rel {B} S
     put⇒  : ∀ {N k l} → Rel.Put R N k l → PutAt F Rc Ro N k l
     put⇐  : ∀ {N k l} → PutAt F Rc Ro N k l → Rel.Put R N k l
 
-over-same : ∀ {A B Sp P Q p p* P₁ Q₁ c P₂ Q₂ o Sp′ P′ Q′ p′ p*′ P₁′ Q₁′ c′ P₂′ Q₂′ o′ F}
-              {R : Rel {B} Sp P Q p p*} {Rc : Rel {B} Sp P₁ Q₁ p c} {Ro : Rel {A} Sp P₂ Q₂ p o}
-              {R′ : Rel {B} Sp′ P′ Q′ p′ p*′} {Rc′ : Rel {B} Sp′ P₁′ Q₁′ p′ c′} {Ro′ : Rel {A} Sp′ P₂′ Q₂′ p′ o′}
+over-same : ∀ {A B Sp P Q H J p p* P₁ Q₁ H₁ J₁ c P₂ Q₂ H₂ J₂ o Sp′ P′ Q′ H′ J′ p′ p*′ P₁′ Q₁′ H₁′ J₁′ c′ P₂′ Q₂′ H₂′ J₂′ o′ F}
+              {R : Rel {B} Sp P Q H J p p*} {Rc : Rel {B} Sp P₁ Q₁ H₁ J₁ p c} {Ro : Rel {A} Sp P₂ Q₂ H₂ J₂ p o}
+              {R′ : Rel {B} Sp′ P′ Q′ H′ J′ p′ p*′} {Rc′ : Rel {B} Sp′ P₁′ Q₁′ H₁′ J₁′ p′ c′} {Ro′ : Rel {A} Sp′ P₂′ Q₂′ H₂′ J₂′ p′ o′}
           → Over F R Rc Ro → Over F R′ Rc′ Ro′ → ∀ {N y} → Same Rc Rc′ N y → Same Ro Ro′ N y → Same R R′ N y
 over-same {F = F} {R} {Rc} {Ro} {R′} {Rc′} {Ro′} O O′ {N} {y} cc sc = same φe nle lte pte
   where

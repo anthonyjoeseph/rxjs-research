@@ -55,7 +55,7 @@ open import simultaneous.ColdWalk using (det; fun; asc; ends; tick-at)
 import simultaneous.ColdWalk as S
 open import simultaneous.MadeOrd using (module Made; leaf-rest)
 open import simultaneous.Horizon using (Tag; free; bounded-≃; module Cuts)
-open import simultaneous.TableCorr using (Corr; Rel; OkAt; Stable; across-of; steady-of)
+open import simultaneous.TableCorr using (Side; Corr; Rel; OkAt; Stable; across-of; steady-of)
 open import simultaneous.TableKit using (TR; M; Got)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PW)
 open import simultaneous.TakeCut using (inst-⊕)
@@ -350,32 +350,6 @@ module ColdTab {A : Set} (m : From A 0) (n : ℕ) {Δ : List Set} (ρ* : ℕ →
     φ-after : ∀ {N k e} → (k , e) ∈ W N → p* ≼ φ′ N k
     φ-after {N} {k} {e} x = subst (p* ≼_) (sym (φ-im {N} x)) (≼-trans {p*} {ψ k} {im (ψ k) e} (I-after {N} (walk-ren→ {N} x)) (img-after (step-of {N} x)))
 
-    -- Two labels up, and four.
-    trim-2 : ∀ x a b → trim 2 (x ⊕ [ a ] ⊕ [ b ]) ≡ x
-    trim-2 x a b = trans (cong (trim 2) (nest2 x a b)) (go x)
-      where
-        go : ∀ x → trim 2 (x ⊕ (a ∷ b ∷ [])) ≡ x
-        go (i ∙ xs) = cong (i ∙_) (take-len xs (a ∷ b ∷ []))
-
-    trim-4 : ∀ x a b c d → trim 4 (x ⊕ [ a ] ⊕ [ b ] ⊕ [ c ] ⊕ [ d ]) ≡ x
-    trim-4 x a b c d = trans (cong (trim 4) (nest4 x a b c d)) (go x)
-      where
-        go : ∀ x → trim 4 (x ⊕ (a ∷ b ∷ c ∷ d ∷ [])) ≡ x
-        go (i ∙ xs) = cong (i ∙_) (take-len xs (a ∷ b ∷ c ∷ d ∷ []))
-
-    img-back : ∀ {k k* e} → St k k* e → k ∈ bk′ (im k* e)
-    img-back {k* = y} {out _} s with sync y
-    ... | true  = there (here (sym (trans (cong ψ⁻ (trim-2 y (ix 1) (ix 0))) (ψ⁻-step s))))
-    ... | false = there (there (here (sym (trans (cong ψ⁻ (trim-4 y (ix 1) (ix 0) (ix 1) (ix 1))) (ψ⁻-step s)))))
-    img-back {e = skip}  s = here (sym (ψ⁻-step s))
-    img-back {e = pin _} s = here (sym (ψ⁻-step s))
-    img-back (S.stop base) = there (there (there (here refl)))
-    img-back (S.stop mk@(next {e* = a*} {T} c h h*)) rewrite sync-late {last} c h h* =
-      there (here (sym (trans (cong ψ⁻ (trim-2 (cascade T a* last ∙ []) (ix 1) last)) (ψ⁻-mk mk))))
-
-    φ-back : ∀ {N k e} → (k , e) ∈ W N → k ∈ bk′ (φ′ N k)
-    φ-back {N} {k} x = subst (λ l → k ∈ bk′ l) (sym (φ-im {N} x)) (img-back (step-of {N} x))
-
     --------------------------------------------------------------------
     -- The hangs
 
@@ -474,27 +448,11 @@ module ColdTab {A : Set} (m : From A 0) (n : ℕ) {Δ : List Set} (ρ* : ℕ →
             inst : instantOf (im (ψ k) e) ≡ instantOf l
             inst rewrite as = trans (σ-inst (kind e) (ψ k)) ieq
 
-  rel′ : ∀ {H} → Ok H p → ∀ {Sp} → (∀ N ⦃ _ : OkAt Sp N ⦄ → tick p* ≡ tick p) → Rel Sp P Q p p*
-  rel′ ok {Sp} tk = record
+  rel′ : ∀ {Sp} → (∀ N ⦃ _ : OkAt Sp N ⦄ → tick p* ≡ tick p) → Side P (cold-bd (fixed m) p) p → Side Q cold-bd* p* → Rel Sp P Q (cold-bd (fixed m) p) cold-bd* p p*
+  rel′ {Sp} tk S S* = record
     { φ = φ′ ; Put = Put′ ; Late = λ _ _ → ⊥ ; Hd = λ _ _ → ⊥ ; corr = λ N → Tk.corr′ (tk N) N
-    ; bk = λ _ → bk′
-    ; in-bk = λ { {N} (_ , refl , x) _ _ → Tk.φ-back (tk N) {N} x }
-    ; pb-few = λ _ _ → [] , λ ()
-    ; func = λ { {N} (_ , refl , x) (_ , refl , x′) → walk-func {N} x x′ }
-    ; func* = cold-func*
-    ; flat = λ { {N} (_ , refl , x) (_ , refl , x′) → walk-flat {N} x x′ }
-    ; flat* = cold-flat*
-    ; pin-in = λ { {N} (_ , refl , x) → ⊥-elim (walk-pin {N} x) }
-    ; pin-in* = λ y → ⊥-elim (cold-pin* y)
-    ; got = λ _ → _ , refl
-    ; got* = cold-got*
-    ; after = λ { {N} (_ , refl , x) → walk-after {N} x }
-    ; after* = cold-after*
+    ; side = S ; side* = S*
     ; after-φ = λ { {N} (_ , refl , x) _ _ → Tk.φ-after (tk N) {N} x }
-    ; pin-after* = λ y → ⊥-elim (cold-pin* y)
-    ; Bd = cold-bd (fixed m) p ; Bd* = cold-bd*
-    ; bounded = bounded-≃ (λ {N} x → at-tr refl (tr-at (cold-is (3 + N) n (fixed m) p) x)) (λ {N} x → at-tr (cold-is (3 + N) n (fixed m) p) (tr-at refl x)) (cold-bounded {Γ = []} n (fixed m) (λ _ → []) p ok)
-    ; bounded* = tree-bounded false n (coldˢ (fixed m)) ρ* uρ* D* p* a*
     ; bcorr = pairs ; across = across-of pairs stable ; steady = steady-of stable }
     where
       pairs : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P N)) (λ _ → ⊥)) (φ′ N) (OwnPut (TR (P N)) (Put′ N)) (cold-bd (fixed m) p N) (cold-bd* N)
@@ -507,8 +465,8 @@ module ColdTab {A : Set} (m : From A 0) (n : ℕ) {Δ : List Set} (ρ* : ℕ →
         ; put-pull = λ _ _ ()
         ; pin-pull = λ _ _ () }
 
-cold-tab : ∀ {A} (m : From A 0) n {Δ} (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N)) (D* : DenOf ρ*) p p* (a* : Admits D* p*) {H} → Ok H p
-         → ∀ {Sp} → (∀ N ⦃ _ : OkAt Sp N ⦄ → tick p* ≡ tick p) → Rel Sp (ColdTab.P m n ρ* uρ* D* p p* a*) (ColdTab.Q m n ρ* uρ* D* p p* a*) p p*
+cold-tab : ∀ {A} (m : From A 0) n {Δ} (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N)) (D* : DenOf ρ*) p p* (a* : Admits D* p*) (let module C = ColdTab m n ρ* uρ* D* p p* a*)
+         → ∀ {Sp} → (∀ N ⦃ _ : OkAt Sp N ⦄ → tick p* ≡ tick p) → Side C.P (cold-bd (fixed m) p) p → Side C.Q C.cold-bd* p* → Rel Sp C.P C.Q (cold-bd (fixed m) p) C.cold-bd* p p*
 cold-tab m n ρ* uρ* D* p p* a* = ColdTab.rel′ m n ρ* uρ* D* p p* a*
 
 -- A linked pair's ticks, at every cut.
@@ -518,9 +476,9 @@ linked-ticks lk N = link-tick (proj₁ (lk N))
 -- THE COLD'S ORDER FACTS: its rows lie at its subscription's instant or
 -- at steps of timers it created there, each imaged at the alike step of
 -- the elaborated subscription.
-cold-order : ∀ {Γ A} (m : From A 0) n {Δ} {ρ : ℕ → All Tb.Listed Γ} (ρ* : ℕ → All Tb.Listed Δ) uρ* (D* : DenOf ρ*) (Ψ : Maps Γ) p p* (a* : Admits D* p*) {H} (ok : Ok H p)
-           → ∀ {Sp} → Aligned Ψ ρ Sp p p* → (lk : LinkedOn Ψ ρ Sp p p*) → Rest Ψ ρ (cold-tab m n ρ* uρ* D* p p* a* ok {Sp} (linked-ticks {Ψ = Ψ} {ρ} lk))
-cold-order m n {ρ = ρ} ρ* uρ* D* Ψ p p* a* ok {Sp} al lk = leaf-rest Ψ ρ cs (cold-tab m n ρ* uρ* D* p p* a* ok tk)
+cold-order : ∀ {Γ A} (m : From A 0) n {Δ} {ρ : ℕ → All Tb.Listed Γ} (ρ* : ℕ → All Tb.Listed Δ) uρ* (D* : DenOf ρ*) (Ψ : Maps Γ) p p* (a* : Admits D* p*)
+           → ∀ {Sp} → Aligned Ψ ρ Sp p p* → (lk : LinkedOn Ψ ρ Sp p p*) → ∀ S S* → Rest Ψ ρ (cold-tab m n ρ* uρ* D* p p* a* {Sp} (linked-ticks {Ψ = Ψ} {ρ} lk) S S*)
+cold-order m n {ρ = ρ} ρ* uρ* D* Ψ p p* a* {Sp} al lk S S* = leaf-rest Ψ ρ cs (cold-tab m n ρ* uρ* D* p p* a* tk S S*)
   (λ { N (_ , refl , x) _ _ → C.Tk.row (tk N) {N} x })
   (λ N ())
   (λ { N (_ , refl , x) (_ , refl , y) → C.Tk.tops (tk N) (proj₁ (C.in-ev {N} x)) (proj₁ (C.in-ev {N} y)) })

@@ -34,7 +34,7 @@ import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
-open import simultaneous.TableCorr using (OkAt; Rel; off*-mark; nl-ev; Corr; Stable; across-of; Steady; steady-of; PinPull; rel-pull;
+open import simultaneous.TableCorr using (OkAt; Rel; Side; off*-mark; nl-ev; Corr; Stable; across-of; Steady; steady-of; PinPull; rel-pull;
   rel-put-pull)
 open import simultaneous.TableKit using (TR; Got; M; ends)
 open import simultaneous.Horizon using (Tag; free; held; hold; module Cuts)
@@ -45,7 +45,7 @@ open import simultaneous.TablePos using (Ren; got-ok; pin-ok; after-ok; pin-afte
 open import simultaneous.PosDown using (bh-btw)
 open import simultaneous.TableDen using (Aligned; Admits; dbd; tab-func; tab-flat; tab-at; dsettles; drow; w-mono⁼)
 open import simultaneous.TableFair using (fair-ord; EnvCut; LinkedOn; linked-on; BdFair; Fair; wcut; seat-of; lv-of) renaming (watch to watch-at)
-open import simultaneous.TableEnv using (Heard; RestAt; Out; EnvR; maps; lw; lw*; SameBd; cut-to; cut-from; World; hot-at; HangTo;
+open import simultaneous.TableEnv using (Heard; RestAt; Out; EnvR; maps; lw; lw*; cut-to; cut-from; World; hot-at; HangTo;
   HangFrom; plain-free; elab-free; both-held; hangs→; hangs←)
 open import simultaneous.Hung using (hang-lead)
 open import simultaneous.TreeBounded using (tree-bounded; flat-bounded; env-elim; env-in)
@@ -54,6 +54,7 @@ open import simultaneous.HorizonTree using (bd; EnvB; module FlatW)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; each; laneˢ; closer; combined; trackers; fed; watch; going; Input)
 
 open import simultaneous.TableFlat using (module Flat; in-if; max-ge; ≼-ˡ; any-≟)
+open import simultaneous.TableSide using (tab-side)
 open import simultaneous.CombCorr using (module CombCorr)
 open import simultaneous.CombImage using (module Path; PutC)
 open import simultaneous.TableLayers using (tbd; module Layers)
@@ -75,7 +76,7 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- all marks; the flatMap's end at the `nothing` the scan's concat sends
   -- past the last of its three branches' ends.
   module CombTab {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
-    R : Rel Sp (Pd op) (λ N → listC (3 + N) n (core op) (ρ*c N) c₁) p c₁
+    R : Rel Sp (Pd op) (λ N → listC (3 + N) n (core op) (ρ*c N) c₁) (jbd op) (jbd* op) p c₁
     R = core-rel op Os Ls Lc al lk
 
     Rs : RestAt (maps env) ρ p p* R
@@ -105,39 +106,11 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     Put′ : ℕ → Pos → Pos → Set
     Put′ N = PutC (TR (listC (3 + N) n (core op) (ρ*c N) c₁)) (Rel.Put R N)
 
-    bk′ : ℕ → Pos → List Pos
-    bk′ N l = Rel.bk R N (ups 3 l) ++ Rel.bk R N (up l) ++ endsOf (P′ N)
-
     Late′ : ℕ → Pos → Set
     Late′ = Rel.Late R
 
     cb-corr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr p c₂ (φ′ N) (Put′ N) (Late′ N) (Heard ρι ρ* N) (TR (P′ N)) (TR (Q′ N))
     cb-corr N = Last.comb-corr N (core-hears op Os Ls Lc al lk) (Rel.corr R N)
-
-    -- Three labels up undo the re-emit.
-    ups-re : ∀ l {a b c} → ups 3 (l ⊕ˡ (a ∷ b ∷ c ∷ [])) ≡ l
-    ups-re l = trans (cong (ups 2) (up-⊕ _ _)) (trans (cong (ups 1) (up-⊕ _ _)) (up-⊕ _ _))
-
-    -- A put's preimages are the lanes' flatMap's one mark up.
-    cb-pb-few : ∀ N l → Σ (List Pos) λ ks → ∀ {k} → Put′ N k l → k ∈ ks
-    cb-pb-few N l = proj₁ (Rel.pb-few R N (up l)) , go
-      where
-        go : ∀ {k} → Put′ N k l → k ∈ proj₁ (Rel.pb-few R N (up l))
-        go (l′ , pt , e , _) = proj₂ (Rel.pb-few R N (up l)) (subst (Rel.Put R N _) (sym (trans (cong up e) (up-⊕ l′ _))) pt)
-
-    -- A value's preimage is listed at its re-emit, a mark's one label up,
-    -- an end among the ends.
-    cb-in-bk : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k e → Unpinned e → ¬ Late′ N k → k ∈ bk′ N (φ′ N k)
-    cb-in-bk {N} {k} x u nl = in-if (endAt (P′ N) k) (λ l → k ∈ bk′ N l)
-      (λ eq → ∈-++⁺ʳ (Rel.bk R N _) (∈-++⁺ʳ (Rel.bk R N _) (any-≟ eq)))
-      (λ _ → own (outAt (P′ N) k))
-      where
-        at : ∀ {y} → y ≡ Rel.φ R N k → k ∈ Rel.bk R N y
-        at eq = subst (λ y → k ∈ Rel.bk R N y) (sym eq) (Rel.in-bk R x u nl)
-
-        own : ∀ b → k ∈ bk′ N (Rel.φ R N k ⊕ˡ Path.tl (rB 1) b)
-        own true  = ∈-++⁺ˡ (at (ups-re (Rel.φ R N k)))
-        own false = ∈-++⁺ʳ (Rel.bk R N _) (∈-++⁺ˡ (at (up-⊕ (Rel.φ R N k) _)))
 
     cb-after-φ : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k e → Unpinned e → ¬ Late′ N k → c₂ ≼ φ′ N k
     cb-after-φ {N} {k} x u nl = in-if (endAt (P′ N) k) (λ l → c₂ ≼ l)
@@ -153,27 +126,27 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     cb-bd* : ℕ → Pos → Tag → Set
     cb-bd* = tbd n (inner op) {ρ*c} uρ*c Dc c₂
 
-    cb-bounded* : Cuts.Bounded (λ N → TR (Q′ N)) cb-bd*
-    cb-bounded* = tree-bounded false n (inner op) ρ*c uρ*c Dc c₂ ad₂
+    cb-side* : Side Q′ cb-bd* c₂
+    cb-side* = tab-side false n (inner op) ρ*c uρ*c Dc c₂ ad₂
 
     -- THE PLAIN FLATMAP'S HANGS: the lanes' flatMap's, and every hot's in
     -- scope while the flatMap runs, as the scan watches each.
     cb-bd : ℕ → Pos → Tag → Set
-    cb-bd = FlatW.FBd (λ N → TR (P op N)) (dbd (lw env)) (Rel.Bd R)
+    cb-bd = FlatW.FBd (λ N → TR (P op N)) (dbd (lw env)) (jbd op)
 
-    cb-bounded : Cuts.Bounded (λ N → TR (P′ N)) cb-bd
-    cb-bounded = flat-bounded true (lw env) ad (λ N → TR (P op N))
-      (λ {N} y → InvAt.world (tab-at n (flatMap op f s) uρ (lw env) ad N) (pd-sub {op} {N} y)) (Rel.bounded R)
+    cb-side : Side P′ cb-bd p
+    cb-side = record (pd-side op) { bounded = flat-bounded true (lw env) ad (λ N → TR (P op N))
+      (λ {N} y → InvAt.world (tab-at n (flatMap op f s) uρ (lw env) ad N) (pd-sub {op} {N} y)) (Rel.bounded R) }
 
     -- The scan's own: the lanes' flatMap's, or a watched hot's.
     Mid : ℕ → Pos → Tag → Set
-    Mid N b g = Rel.Bd* R N b g ⊎ (cb-bd* N b g × EnvB ιβ* N b g)
+    Mid N b g = jbd* op N b g ⊎ (cb-bd* N b g × EnvB ιβ* N b g)
 
     module IC (N : ℕ) = Inter (Own (TR (P′ N)) (Late′ N)) (Rel.φ R N) (OwnPut (TR (P′ N)) (Rel.Put R N)) (cb-bd N) (Mid N)
-    module IR (N : ℕ) = Inter (Own (TR (P′ N)) (Late′ N)) (Rel.φ R N) (OwnPut (TR (P′ N)) (Rel.Put R N)) (Rel.Bd R N) (Rel.Bd* R N)
+    module IR (N : ℕ) = Inter (Own (TR (P′ N)) (Late′ N)) (Rel.φ R N) (OwnPut (TR (P′ N)) (Rel.Put R N)) (jbd op N) (jbd* op N)
 
     Ended : ℕ → Pos → Set
-    Ended = FlatW.Ended (λ M → TR (P op M)) (dbd (lw env)) (Rel.Bd R)
+    Ended = FlatW.Ended (λ M → TR (P op M)) (dbd (lw env)) (jbd op)
 
     -- A pair seen as another part's from the flatMap's subscription, whose
     -- elaboration holds the lanes' flatMap's, and cutting every hot alike.
@@ -183,10 +156,6 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       field
         cut-c  : EnvCut (maps env) ρ N z z*
         fair-c : Fair (maps env) ρ N p p* asRoot z z*
-
-    -- The lanes' flatMap hangs as its tree does.
-    Js : SameBd (Rel.Bd* R) (jbd* op)
-    Js = core-pin* op Os Ls Lc al lk
 
     -- Its end's image, an end of its elaboration's.
     img-end : ∀ {N k} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k end → TR (CoreQ op N) (Rel.φ R N k) end
@@ -211,7 +180,7 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- NO OUTER END THE LANES' FLATMAP'S END READS lies over a boundary past
     -- it: the source's own, a creator for whatever its row leads
     -- (`SrcSeen.bcorr-end`).
-    outer-off : ∀ N ⦃ _ : OkAt Sp N ⦄ {k z es} → TR (P′ N) k end → Mark (Rel.Bd* R N) z → Rel.φ R N k ≺ z → Rel.φ R N k ≡ es ⊕ [ sub c₁ ] → ¬ es ⊑ z
+    outer-off : ∀ N ⦃ _ : OkAt Sp N ⦄ {k z es} → TR (P′ N) k end → Mark (jbd* op N) z → Rel.φ R N k ≺ z → Rel.φ R N k ≡ es ⊕ [ sub c₁ ] → ¬ es ⊑ z
     outer-off N {k} {z} {es} x (b , g , bd , mz) lt eq (zs , zeq) = let (x₀ , eo) = SrcSeen.src-end SS N x eq in
       over zs zeq (λ h t → subst (λ m → ¬ (m ⊕ˡ (h ∷ t)) ⊑ z) (sym eo) (seen x₀ mz (Inter.BCorrX.from (fewer (SrcSeen.bcorr-end SS N)) bd) h t))
       where
@@ -225,7 +194,7 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         sees x₀ (_ , E) h t = proj₂ (proj₂ (proj₂ (fair-ord (E x₀ (ix 0) [] h t))))
 
         seen : TR (listC (3 + N) n s (ρ N) p) k end → z ≡ b ⊎ g ≡ held z
-             → (Σ Pos λ y → Σ Tag λ g₀ → Rel.Bd R N y g₀ × IR.Between N y b × IR.Placed N y b × Sees y b × IR.TagFromX N Sees g₀ g)
+             → (Σ Pos λ y → Σ Tag λ g₀ → jbd op N y g₀ × IR.Between N y b × IR.Placed N y b × Sees y b × IR.TagFromX N Sees g₀ g)
              → ∀ h t → ¬ (Rel.φ RO N k ⊕ˡ (h ∷ t)) ⊑ z
         seen x₀ (inj₁ refl) (_ , _ , _ , _ , _ , E , _)                   = sees x₀ E
         seen x₀ (inj₂ refl) (_ , _ , _ , _ , _ , _ , Inter.both-held _ _ E) = sees x₀ E
@@ -382,7 +351,7 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         offOf : Mark (Mid N) z → ¬ Rel.φ R N k ⊑ z
         offOf (b , g , inj₁ bd* , eq)          = off*-mark R o (b , g , bd* , eq)
         offOf (b , g , inj₂ (_ , e) , inj₁ refl) = cb-watch-under o e
-        offOf (b , g , inj₂ (w , e) , inj₂ refl) = λ h → cb-watch-under o e (⊑-trans h (Cuts.Bounded.held-under cb-bounded* w))
+        offOf (b , g , inj₂ (w , e) , inj₂ refl) = λ h → cb-watch-under o e (⊑-trans h (Cuts.Bounded.held-under (Side.bounded cb-side*) w))
 
         off : ¬ Rel.φ R N k ⊑ z
         off = offOf mk
@@ -456,7 +425,7 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- What a boundary of the scan's waits on, it lies under.
     mid-under : ∀ N {b* q*} → Mid N b* (held q*) → q* ⊑ b*
     mid-under N (inj₁ y)       = Cuts.Bounded.held-under (Rel.bounded* R) y
-    mid-under N (inj₂ (w , _)) = Cuts.Bounded.held-under cb-bounded* w
+    mid-under N (inj₂ (w , _)) = Cuts.Bounded.held-under (Side.bounded cb-side*) w
 
     cb-putw← : ∀ N {b b*} → PA (OwnPut (TR (P′ N)) (Rel.Put R N)) b b* → PA (OwnPut (TR (P′ N)) (Put′ N)) b b*
     cb-putw← N {b* = b*} pa (x , l′ , pt , refl , _) lz =
@@ -465,20 +434,20 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- Every boundary of the lanes' flatMap's is the scan's (`keeps`), and
     -- the scan's are those and the hots' it watches (`view`).
     cb-keeps : ∀ N {b* g*} → Mid N b* g* → cb-bd* N b* g*
-    cb-keeps N (inj₁ y)       = keeps (SameBd.to Js y)
+    cb-keeps N (inj₁ y)       = keeps y
     cb-keeps N (inj₂ (y , _)) = y
 
     cb-only : ∀ N {b g} → cb-bd* N b g → Mid N b g
     cb-only N {b} {g} y = mid (view y)
       where
         mid : Hang N b g → Mid N b g
-        mid (running (inj₁ x) _) = inj₁ (SameBd.from Js x)
+        mid (running (inj₁ x) _) = inj₁ x
         mid (running (inj₂ e) _) = inj₂ (y , e)
-        mid (after x _)          = inj₁ (SameBd.from Js x)
+        mid (after x _)          = inj₁ x
 
     -- WHAT LIES BEFORE THE SCAN'S BOUNDARIES lies before the lanes'
     -- flatMap's, being among them.
-    own-clear : ∀ {N l m} → l ≼ m → Cuts.Clear (λ M → TR (Q′ M)) cb-bd* N m → Cuts.Clear (λ M → TR (CoreQ op M)) (Rel.Bd* R) N l
+    own-clear : ∀ {N l m} → l ≼ m → Cuts.Clear (λ M → TR (Q′ M)) cb-bd* N m → Cuts.Clear (λ M → TR (CoreQ op M)) (jbd* op) N l
     own-clear {N} {l} {m} le cl {b} y = ≼-≺-≺ {l} {m} {b} le (cl (cb-keeps N (inj₁ y)))
 
     -- A row's image is at or past the lanes' flatMap's.
@@ -514,7 +483,7 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
         ended : TR (P′ N) k end → TR (P′ N′) k end → φ′ N k ≡ φ′ N′ k
         ended y y′ = end-uniq (tab-at n (inner op) uρ*c Dc ad₂ N) (image y)
-          (proj₂ (upto (Cuts.Bounded.fwd cb-bounded* {N} {φ′ N′ k} (λ {b} {g} → cl {b} {g}) le) {φ′ N′ k} {end} (≼-refl {φ′ N′ k})) (image y′))
+          (proj₂ (upto (Cuts.Bounded.fwd (Side.bounded cb-side*) {N} {φ′ N′ k} (λ {b} {g} → cl {b} {g}) le) {φ′ N′ k} {end} (≼-refl {φ′ N′ k})) (image y′))
 
         outs : ∀ e → TR (P′ N) k e → TR (P′ N′) k e → outAt (P′ N) k ≡ outAt (P′ N′) k
         outs (out _) y y′ = trans (outAt-t y) (sym (outAt-t y′))
@@ -538,17 +507,17 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                  → Σ (Ev B) (TR (P′ N) k) × Put′ N k l × (Late′ N′ k → Late′ N k)
         put-pull {N} {N′} {k} le x (l′ , pt , refl , e″ , y) cl = placed (λ {b} {g} → own-clear {N} {l′} {l′ ⊕ [ ix 0 ]} (≼-ˡ l′ (ix 0 ∷ [])) (λ {b} {g} → cl {b} {g}) {b} {g})
           where
-            placed : Cuts.Clear (λ M → TR (CoreQ op M)) (Rel.Bd* R) N l′ → Σ (Ev B) (TR (P′ N) k) × Put′ N k (l′ ⊕ [ ix 0 ]) × (Late′ N′ k → Late′ N k)
+            placed : Cuts.Clear (λ M → TR (CoreQ op M)) (jbd* op) N l′ → Σ (Ev B) (TR (P′ N) k) × Put′ N k (l′ ⊕ [ ix 0 ]) × (Late′ N′ k → Late′ N k)
             placed c = let (x₀ , pt₀ , _ , lt) = rel-put-pull R le x pt (λ {b} {g} → c {b} {g}) in
               (_ , x₀) , (l′ , pt₀ , refl , e″ , proj₂ (upto (Cuts.Bounded.fwd (Rel.bounded* R) {N} {l′} (λ {b} {g} → c {b} {g}) le) {l′} {e″} (≼-refl {l′})) y) , lt
 
         pin-pull : PinPull Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) Put′ cb-bd cb-bd*
         pin-pull {N} {N′} {k} {r} {_} {r*} le x (l′ , pt , refl , _ , y) z c c* hc = placed (Last.pin-at N′ y z)
           where
-            held-c : Cuts.HeldClear (λ M → TR (CoreQ op M)) (Rel.Bd* R) N r* l′
+            held-c : Cuts.HeldClear (λ M → TR (CoreQ op M)) (jbd* op) N r* l′
             held-c {b} bd = ≺-trans {l′} {l′ ⊕ [ ix 0 ]} {b} (≺-ext l′ []) (hc (cb-keeps N (inj₁ bd)))
 
-            clear-r : Cuts.Clear (λ M → TR (CoreQ op M)) (Rel.Bd* R) N r*
+            clear-r : Cuts.Clear (λ M → TR (CoreQ op M)) (jbd* op) N r*
             clear-r {b} {g} = own-clear {N} {r*} {r*} (≼-refl {r*}) (λ {b} {g} → c* {b} {g}) {b} {g}
 
             placed : TR (CoreQ op N′) l′ (pin r*) → TR (P′ N) k (pin r) × Put′ N k (l′ ⊕ [ ix 0 ])
@@ -560,23 +529,7 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       (cb-bd N) (Mid N) (cb-bd* N) (cb-mid N)
       (λ _ m _ → cb-keeps N m) (λ {b} {g} y → g , cb-only N y , inj₁ refl) (λ {k} {b} {g} → cb-moved N {k} {b} {g}) (λ {k} {b} {q} → cb-moved-q N {k} {b} {q}) (λ {b} {b*} m (pb , pa) → cb-putw N m (⊑-refl b*) pb , cb-putw← N pa)
 
-    cb-got* : ∀ N → Got (Q′ N)
-    cb-got* N = got-ok (3 + N) n (inner op) {ρ*c N} (uρ*c N) c₂
-
-    cb-pin-in* : ∀ {N l r} → TR (Q′ N) l (pin r) → T (inside r l)
-    cb-pin-in* {N} = pin-ok (3 + N) n (inner op) {ρ*c N} c₂
-
-    cb-after* : ∀ {N l e} → TR (Q′ N) l e → c₂ ≼ l
-    cb-after* {N} = after-ok (3 + N) n (inner op) {ρ*c N} c₂
-
-    cb-pin-after* : ∀ {N l r} → TR (Q′ N) l (pin r) → c₂ ≼ r
-    cb-pin-after* {N} = pin-after-ok (3 + N) n (inner op) {ρ*c N} c₂
-
-    rel′ : Rel Sp P′ Q′ p c₂
+    rel′ : Rel Sp P′ Q′ cb-bd cb-bd* p c₂
     rel′ = record
-      { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = Heard ρι ρ* ; corr = cb-corr ; bk = bk′ ; in-bk = cb-in-bk ; pb-few = cb-pb-few
-      ; func = Rel.func R ; func* = tab-func n (inner op) uρ*c Dc ad₂ ; flat = Rel.flat R ; flat* = tab-flat n (inner op) uρ*c Dc ad₂
-      ; pin-in = Rel.pin-in R ; pin-in* = cb-pin-in* ; got = Rel.got R ; got* = cb-got*
-      ; after = Rel.after R ; after* = cb-after* ; after-φ = cb-after-φ ; pin-after* = cb-pin-after*
-      ; Bd = cb-bd ; Bd* = cb-bd* ; bounded = cb-bounded ; bounded* = cb-bounded* ; bcorr = cb-bcorr ; across = across-of cb-bcorr cb-stable ; steady = steady-of cb-stable }
-
+      { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = Heard ρι ρ* ; corr = cb-corr ; side = cb-side ; side* = cb-side*
+      ; bcorr = cb-bcorr ; across = across-of cb-bcorr cb-stable ; steady = steady-of cb-stable ; after-φ = cb-after-φ }

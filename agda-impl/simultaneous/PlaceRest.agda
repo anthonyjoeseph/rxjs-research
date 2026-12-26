@@ -25,6 +25,7 @@ open import denotation.EmissionSet using (Ev; out; end; pin; Unpinned; EmissionS
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.HorizonCorr using (module Inter; module SubX; Own; OwnPut)
+open import simultaneous.Horizon using (Tag)
 open import simultaneous.TableCorr using (Rel; module Rel; OkAt)
 open import simultaneous.TableDen using (Maps; AlignedAt)
 open import simultaneous.TableFair using (Fair; Parts; BdFair; bdFair; EnvCut; Seated)
@@ -48,14 +49,12 @@ record Over {A B : Set} (t : Ev A → Set) (e : Ev B) : Set where
     un←′ : Unpinned e₀ → Unpinned e
     sh   : T (shownᵇ e) → T (shownᵇ e₀)
 
-module InPlace {Γ A B} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))}
+module InPlace {Γ A B} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set}
   {P′ : ℕ → Maybe (Tb.Listed B)} {Q′ : ℕ → Maybe (Tb.Listed (IE B))} {p p* Sp}
-  (R : Rel Sp P Q p p*) (R′ : Rel Sp P′ Q′ p p*) (Rs : Rest Ψ ρ R)
+  (R : Rel Sp P Q H H* p p*) (R′ : Rel Sp P′ Q′ H H* p p*) (Rs : Rest Ψ ρ R)
   (φ= : Rel.φ R′ ≡ Rel.φ R)
   (put→ : ∀ {N k l} → Rel.Put R′ N k l → Rel.Put R N k l)
   (late← : ∀ {N k} → Rel.Late R N k → Rel.Late R′ N k) (late→ : ∀ {N k} → Rel.Late R′ N k → Rel.Late R N k)
-  (bd→ : ∀ {N b g} → Rel.Bd R N b g → Rel.Bd R′ N b g) (bd← : ∀ {N b g} → Rel.Bd R′ N b g → Rel.Bd R N b g)
-  (bd*→ : ∀ {N b g} → Rel.Bd* R N b g → Rel.Bd* R′ N b g) (bd*← : ∀ {N b g} → Rel.Bd* R′ N b g → Rel.Bd* R N b g)
   (ro : ∀ N {k e} → TR (P′ N) k e → Over (TR (P N) k) e)
   (ro* : ∀ N {l e} → TR (Q′ N) l e → Σ (Ev (IE A)) (TR (Q N) l))
   (pn : ∀ N {k r} → TR (P′ N) k (pin r) → TR (P N) k (pin r))
@@ -94,7 +93,7 @@ module InPlace {Γ A B} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {P : ℕ 
         (λ {k} {_} {v} {ys} x e → subst (λ m → Σ Pos λ v* → Σ _ λ ys* → z* ≡ m ⊕ˡ (_ ∷ ys*)) (eq N k) (lane S {k} {_} {v} {ys} (Over.row (ro N x)) e))
     ; bcorr-env = λ N → subst (λ f → Inter.BCorrX (Own (TR (P′ N)) (R′.Late N)) (f N) (OwnPut (TR (P′ N)) (R′.Put N)) (R′.Bd N) (R′.Bd* N)
                                        (λ z z* → EnvCut Ψ ρ N z z* × BdFair Ψ ρ N p p* (TR (P′ N)) (R′.φ N) (R′.Late N) z z*)) (sym φ=)
-        (SubX.restrict (own N) (λ ((_ , x) , pl) → (_ , Over.row (ro N x)) , put→ pl) bd→ bd← bd*→ bd*←
+        (SubX.restrict (own N) (λ ((_ , x) , pl) → (_ , Over.row (ro N x)) , put→ pl) (λ b → b) (λ b → b) (λ b → b) (λ b → b)
           (Inter.weakenX _ _ _ _ _ (λ (ec , bf) → ec , bd-fair N bf) (RA.bcorr-env N)))
     ; apart = λ N {k} {k′} x x′ un un′ nl nl′ ne → let r = ro N x ; r′ = ro N x′ in subst₂ (λ u v → ¬ u ⊑ v) (eq N k) (eq N k′)
         (RA.apart N (Over.row r) (Over.row r′) (Over.un→′ r un) (Over.un→′ r′ un′) (up nl) (up nl′) ne)
@@ -121,9 +120,9 @@ module InPlace {Γ A B} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {P : ℕ 
         (RA.put-roots N (Over.row r) (Over.un→′ r un) (up nl) (Over.row (ro N x′)) (put→ pl) l ls l* ls* iy im) }
 
 -- A MAP'S AND A SCAN'S ORDER FACTS: their source's.
-map-order : ∀ {Γ A B} (f : A → B) {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {P Q s s* Sp} (R : Rel Sp P Q s s*)
-          → Rest Ψ ρ R → Rest Ψ ρ (map-tab f R)
-map-order f {P = P} {Q} R Rs = InPlace.rest R (map-tab f R) Rs refl (λ x → x) (λ x → x) (λ x → x) (λ x → x) (λ x → x) (λ x → x) (λ x → x)
+map-order : ∀ {Γ A B} (f : A → B) {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {P Q H H* s s* Sp} (R : Rel Sp P Q H H* s s*) S S*
+          → Rest Ψ ρ R → Rest Ψ ρ (map-tab f R S S*)
+map-order f {P = P} {Q} R S S* Rs = InPlace.rest R (map-tab f R S S*) Rs refl (λ x → x) (λ x → x) (λ x → x)
   (λ N x → row (tr-map→ f (P N) x)) (λ N y → let (e₀ , y₀ , _) = tr-map→ _ (Q N) y in e₀ , y₀) (λ N → tr-pin← f (P N)) (λ N → tr-pin← _ (Q N))
   where
     row : ∀ {N k e} → (Σ (Ev _) λ e₀ → TR (P N) k e₀ × e ≡ ev f e₀) → Over (TR (P N) k) e
@@ -133,9 +132,9 @@ map-order f {P = P} {Q} R Rs = InPlace.rest R (map-tab f R) Rs refl (λ x → x)
         sh (out _) t = t
         sh end     t = t
 
-scan-order : ∀ {Γ A B} (f : B → A → B) z {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {P Q s s* Sp} (R : Rel Sp P Q s s*) uP uQ
-           → Rest Ψ ρ R → Rest Ψ ρ (scan-tab f z R uP uQ)
-scan-order f z {P = P} {Q} R uP uQ Rs = InPlace.rest R (scan-tab f z R uP uQ) Rs refl (λ x → x) (λ x → x) (λ x → x) (λ x → x) (λ x → x) (λ x → x) (λ x → x)
+scan-order : ∀ {Γ A B} (f : B → A → B) z {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {P Q H H* s s* Sp} (R : Rel Sp P Q H H* s s*) uP uQ S₁ S₁*
+           → Rest Ψ ρ R → Rest Ψ ρ (scan-tab f z R uP uQ S₁ S₁*)
+scan-order f z {P = P} {Q} R uP uQ S₁ S₁* Rs = InPlace.rest R (scan-tab f z R uP uQ S₁ S₁*) Rs refl (λ x → x) (λ x → x) (λ x → x)
   (λ N x → row N x) (λ N y → let (_ , sc , _) = S.q′→ {N} y in scan-src sc) (λ N x → sc-pin (tr-scan→ f z (P N) x))
   (λ N y → sc-pin (tr-scan→ _ _ (Q N) (tr-pin← proj₂ _ y)))
   where
