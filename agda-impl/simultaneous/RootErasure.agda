@@ -73,7 +73,7 @@ open import simultaneous.HorizonCorr using (module Inter)
 open import simultaneous.RootDeep using (ok-root)
 open import simultaneous.RootLead using (module Lead)
 open import simultaneous.RootSame using (module Same)
-open import simultaneous.Settled using (module Run; reaches)
+open import simultaneous.Settled using (module Run; module Reaches; reaches)
 open import simultaneous.TableTop using (Top; module Top; core₀)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; elaborate)
@@ -269,7 +269,7 @@ module Erased (n : ℕ) {A : Set} (P : Obs Timeline [] A) (Q : Obs Timeline [] (
 
   pb-list : ∀ {l e} → u l e → Few u l → Σ (List Pos) λ ks → ∀ {k} → PB k l → k ∈ ks
   pb-list {l} _ fw = up-to TP.rows B ,
-    λ { (N , _ , (_ , x) , pk) → [ (λ le → in-up TP.rows le (in-keys x)) , (λ le → in-up TP.rows ≤-refl (in-keys (proj₁ (rel-put-pull R le x pk (proj₂ (TQ.settle fw) B ≤-refl))))) ]′ (≤-total N B) }
+    λ { (N , _ , (_ , x) , pk) → [ (λ le → in-up TP.rows le (in-keys x)) , (λ le → in-up TP.rows ≤-refl (in-keys (proj₁ (rel-put-pull R le x pk (Reaches.clear (proj₂ (TQ.settle fw) B ≤-refl)))))) ]′ (≤-total N B) }
     where
       B = proj₁ (TQ.settle fw)
 
@@ -278,7 +278,7 @@ module Erased (n : ℕ) {A : Set} (P : Obs Timeline [] A) (Q : Obs Timeline [] (
   -- cut's table lists every row.
   whole-ahead : (ks : List Pos) → (∀ {k e} → t k e → k ∈ ks) → Σ (List Pos) λ ls → ∀ {l e} → u l e → l ∈ ls
   whole-ahead ks every = at-stage (TP.halts ks every) λ N none →
-    TQ.rows N , λ y → in-keys (proj₂ (TQ.into (reaches λ bd* → let (_ , _ , bd , _) = Inter.BCorr.from (bcorr N) bd* in ⊥-elim (none bd)) y))
+    TQ.rows N , λ {_} {_} y → in-keys (proj₂ (TQ.into (reaches λ bd* → let (_ , _ , bd , _) = Inter.BCorr.from (bcorr N) bd* in ⊥-elim (none bd)) y))
 
   -- Past a row, a plain run with finitely many rows is all listed, and
   -- so is the elaborated run.
