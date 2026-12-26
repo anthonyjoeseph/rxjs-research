@@ -133,8 +133,10 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     cb-bd = FlatW.FBd (λ N → TR (P op N)) (dbd (lw env)) (jbd op)
 
     cb-side : Side P′ cb-bd p
-    cb-side = record (pd-side op) { bounded = flat-bounded true (lw env) ad (λ N → TR (P op N))
-      (λ {N} y → InvAt.world (tab-at n (flatMap op f s) uρ (lw env) ad N) (pd-sub {op} {N} y)) (Rel.bounded R) }
+    cb-side = record { bounded = flat-bounded true (lw env) ad (λ N → TR (P op N))
+      (λ {N} y → InvAt.world (tab-at n (flatMap op f s) uρ (lw env) ad N) (pd-sub {op} {N} y)) (Rel.bounded R)
+      ; func = Side.func (pd-side op) ; flat = Side.flat (pd-side op) ; pin-in = Side.pin-in (pd-side op) ; got = Side.got (pd-side op)
+      ; after = Side.after (pd-side op) ; pin-after = Side.pin-after (pd-side op) }
 
     -- The scan's own: the lanes' flatMap's, or a watched hot's.
     Mid : ℕ → Pos → Tag → Set
