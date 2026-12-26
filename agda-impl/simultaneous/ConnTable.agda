@@ -41,12 +41,12 @@ open import simultaneous.SObs using (lone; ext; module Elaborate)
 open import simultaneous.Listing using (UncutEnv; listC; connected-wk; read-wk)
 open import simultaneous.TableCorr using (same-trans; Side; Rel; module Rel; OkAt; off*; off*-mark; Same; same; Corr; keys; in-keys)
 open import simultaneous.TableKit using (Rows; TR; ends; M)
-open import simultaneous.Horizon using (Tag; held; T-not; module Cuts; module ConnB; bounded-≃)
+open import simultaneous.Horizon using (Tag; held; T-not; module Cuts; module ConnB; module ConnBd)
 open import simultaneous.HotTag using (hot-src)
 open import simultaneous.TreeBounded using (tree-bounded; tree-placed; src-out; src-held; conn-gap-at; conn-gap-sb; conn-gap-bs;
   conn-apart)
 open import simultaneous.CutParts using (conn-tr→; conn-tr←)
-open import simultaneous.HorizonTree using (bd; bdP)
+open import simultaneous.HorizonTree using (bd; bdP; BdEnv)
 open import simultaneous.HorizonConn using (Mark; mark; mark-gap; ConnParts; module ConnParts; module ConnPair)
 open import simultaneous.ConnPairX using (module ConnPairX)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB; PA)
@@ -59,7 +59,7 @@ import simultaneous.HotHangs as HotHangs
 open import simultaneous.TableEnv using (cut-to; cut-from; RestAt; Out; out-at; same-out; out-same; bd-read; HotR; HotOffR; off-at; hot-off; EnvR; envR; maps; lw; lw*; hot; hot-coh; World; hot-at; HangTo; HangFrom; hang-mark; hangs→; hangs←)
 open import simultaneous.TableFlat using (any-≟; module TabRows)
 open import quickcheck.Tabled.Exact.Base using (complete; sound)
-open import simultaneous.TableSide using (tab-side)
+open import simultaneous.TableSide using (tab-side; side-at)
 open import simultaneous.TableHot using (reader*; annZs; endZs; end-false; SrcHang; module ConnEnv)
 open import simultaneous.ConnReader using (conn-hot; conn-hot-coh; conn-hot-off)
 open import simultaneous.HotOff using (OffHot)
@@ -132,13 +132,13 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
   old-reads {X} j n′ q* = read-wk (3 +_) n′ (ρι (∈-map⁺ AIE j)) _ ρ* (λ x → proj₁ (proj₂ x)) (λ x → proj₂ (proj₂ x)) (joinStep {X}) (true , ([] , [])) q*
 
   -- And hangs as it did.
-  old-hangs : ∀ {X} (j : X ∈ Γ) n′ (u* : ∀ N → UncutEnv (ρ* N)) q* → bd n′ (elab (ext ρι) (connected (there j))) ρ*′ uρ*′ (dbd D*′) q* ≡ bd n′ (elab ρι (connected j)) ρ* u* (dbd (lw* env)) q*
+  old-hangs : ∀ {X} (j : X ∈ Γ) n′ (u* : ∀ N → UncutEnv (ρ*′ N)) q* → bd n′ (elab (ext ρι) (connected (there j))) ρ*′ u* (dbd D*′) q* ≡ bd n′ (elab ρι (connected j)) ρ* uρ* (dbd (lw* env)) q*
   old-hangs j n′ u* q* = bd-read n′ (ρι (∈-map⁺ AIE j)) _ ρ* u* (hbd hD*) (dbd (lw* env)) q*
 
   -- An old hot is read as before; its rows cut the new hot alike.
   opaque
     old : ∀ {Sp₀} (Rs : Src Sp₀) → LinkedOn (maps env) ρ Sp₀ p p* → ∀ {X} (j : X ∈ Γ) → HotR (there j) ρ′ (ext ρι) ρ*′ (Ψ′ Rs) D′ D*′
-    old Rs lk₀ j _ u* n′ q q* ad ad* {Sp} al lk = out-at (connected-wk (3 +_) n′ j (λ N → hotOf (σ N)) ρ q) (old-reads j n′ q*) refl (old-hangs j n′ uρ* q*) (Out.rel O) (record
+    old Rs lk₀ j _ u* n′ q q* ad ad* {Sp} al lk = out-at (connected-wk (3 +_) n′ j (λ N → hotOf (σ N)) ρ q) (old-reads j n′ q*) refl (old-hangs j n′ u* q*) (Out.rel O) (record
       { linked    = RestAt.linked (Out.rest O)
       ; cuts      = cuts′
       ; seen      = λ N ⦃ o ⦄ al′ → RestAt.seen (Out.rest O) N (λ i → al′ (there i))
@@ -175,7 +175,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
 
     -- Its reader reads its rows as it did.
     old-off : ∀ {Sp₀} (Rs : Src Sp₀) (lk₀ : LinkedOn (maps env) ρ Sp₀ p p*) → ∀ {X} (j : X ∈ Γ) → HotOffR (there j) (Ψ′ Rs) D′ D*′ (old Rs lk₀ j)
-    old-off Rs lk₀ j _ _ n′ q q* ad ad* {Sp} al lk N ⦃ o ⦄ = off-at (connected-wk (3 +_) n′ j (λ N → hotOf (σ N)) ρ q) (old-reads j n′ q*) refl (old-hangs j n′ uρ* q*)
+    old-off Rs lk₀ j _ u* n′ q q* ad ad* {Sp} al lk N ⦃ o ⦄ = off-at (connected-wk (3 +_) n′ j (λ N → hotOf (σ N)) ρ q) (old-reads j n′ q*) refl (old-hangs j n′ u* q*)
       (ConnOld.old-off n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk₀ j n′ q q* (admits-wk hD ad) ad al lk O N
         (hot-off env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk) N))
       where
@@ -185,11 +185,11 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     -- An old hot's record maps as it did before, and back.
     old-hot : ∀ {Sp₀} (Rs : Src Sp₀) (lk₀ : LinkedOn (maps env) ρ Sp₀ p p*) → ∀ {X} (j : X ∈ Γ) u u* n′ q q* (ad : Admits D′ q) (ad* : Admits D*′ q*) {Sp} (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*) N y
             → Same (Out.rel (old Rs lk₀ j u u* n′ q q* ad ad* al lk)) (Out.rel (hot env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk))) N y
-    old-hot Rs lk₀ j _ _ n′ q q* ad ad* al lk N y = same-out (connected-wk (3 +_) n′ j (λ N → hotOf (σ N)) ρ q) (old-reads j n′ q*) refl (old-hangs j n′ uρ* q*)
+    old-hot Rs lk₀ j _ u* n′ q q* ad ad* al lk N y = same-out (connected-wk (3 +_) n′ j (λ N → hotOf (σ N)) ρ q) (old-reads j n′ q*) refl (old-hangs j n′ u* q*)
 
     hot-old : ∀ {Sp₀} (Rs : Src Sp₀) (lk₀ : LinkedOn (maps env) ρ Sp₀ p p*) → ∀ {X} (j : X ∈ Γ) u u* n′ q q* (ad : Admits D′ q) (ad* : Admits D*′ q*) {Sp} (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*) N y
             → Same (Out.rel (hot env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk))) (Out.rel (old Rs lk₀ j u u* n′ q q* ad ad* al lk)) N y
-    hot-old Rs lk₀ j _ _ n′ q q* ad ad* al lk N y = out-same (connected-wk (3 +_) n′ j (λ N → hotOf (σ N)) ρ q) (old-reads j n′ q*) refl (old-hangs j n′ uρ* q*)
+    hot-old Rs lk₀ j _ u* n′ q q* ad ad* al lk N y = out-same (connected-wk (3 +_) n′ j (λ N → hotOf (σ N)) ρ q) (old-reads j n′ q*) refl (old-hangs j n′ u* q*)
 
   env′ : ∀ {Sp₀} → Src Sp₀ → Aligned (maps env) ρ Sp₀ p p* → LinkedOn (maps env) ρ Sp₀ p p* → EnvR ρ′ (ext ρι) ρ*′
   env′ Rs al₀ lk₀ = envR (Ψ′ Rs) D′ D*′ hots hots-coh hots-off unended′ (conn-hang-mark Rs) (conn-hangs→ Rs al₀ lk₀) (conn-hangs← Rs al₀ lk₀)
@@ -834,18 +834,19 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     ct-bd  = CB.CBd
     ct-bd* = CB*.CBd
 
-    ct-bounded : Cuts.Bounded (λ N → TR (P N)) ct-bd
-    ct-bounded = bounded-≃ (λ {N} {y} {e} → ct-conn← {N} {y} {e}) (λ {N} {y} {e} → ct-conn→ {N} {y} {e}) CB.bounded
+    -- They are the two trees'.
+    ct-hangs : bdP n (connect s b) ρ uρ (dbd (lw env)) p ≡ ct-bd
+    ct-hangs = cong (λ (β : BdEnv (A ∷ Γ)) → ConnBd.CBd p (λ N → TR (Tab n s ρ (p ⊕ [ ix 1 ]) N)) (λ N → TR (Tab n b ρ′ (p ⊕ [ ix 0 ]) N)) (bdP n s ρ uρ (dbd (lw env)) (p ⊕ [ ix 1 ])) (bdP n b ρ′ uρ′ β (p ⊕ [ ix 0 ]))) (sym D′-bd)
 
-    ct-bounded* : Cuts.Bounded (λ N → TR (Q N)) ct-bd*
-    ct-bounded* = bounded-≃ (λ {N} {y} {e} → ct-conn*← {N} {y} {e}) (λ {N} {y} {e} → ct-conn*→ {N} {y} {e}) CB*.bounded
+    ct-hangs* : bd n (elab ρι (connect s b)) ρ* uρ* (dbd (lw* env)) p* ≡ ct-bd*
+    ct-hangs* = cong (λ (β : BdEnv _) → ConnBd.CBd p* (λ N → TR (Tab n (annotate (elab ρι s)) ρ* (p* ⊕ [ ix 1 ]) N)) (λ N → TR (Tab n (elab (ext ρι) b) ρ*′ (p* ⊕ [ ix 0 ]) N)) (bd n (annotate (elab ρι s)) ρ* uρ* (dbd (lw* env)) (p* ⊕ [ ix 1 ])) (bd n (elab (ext ρι) b) ρ*′ uρ*′ β (p* ⊕ [ ix 0 ]))) (sym D*′-bd)
 
     -- Each side's own facts: its table's, bounded by the connect's hangs.
     ct-side : Side P ct-bd p
-    ct-side = record (tab-side true n (connect s b) ρ uρ (lw env) p a) { bounded = ct-bounded }
+    ct-side = side-at refl ct-hangs (tab-side true n (connect s b) ρ uρ (lw env) p a)
 
     ct-side* : Side Q ct-bd* p*
-    ct-side* = record (tab-side false n (elab ρι (connect s b)) ρ* uρ* (lw* env) p* a*) { bounded = ct-bounded* }
+    ct-side* = side-at refl ct-hangs* (tab-side false n (elab ρι (connect s b)) ρ* uρ* (lw* env) p* a*)
 
     ct-func* : ∀ {N y e e′} → TR (Q N) y e → TR (Q N) y e′ → e ≡ e′
     ct-func* = Side.func ct-side*

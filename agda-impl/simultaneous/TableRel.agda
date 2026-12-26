@@ -40,9 +40,7 @@ open import Data.Maybe using (Maybe; just)
 open import simultaneous.SObs using (SObs; fixedˢ; plain; plainˡ; lone; ext; module Elaborate)
 open import simultaneous.Listing using (UncutEnv; listC; listC-ok; listC-at)
 open import simultaneous.TableCorr using (same-trans; Side; Rel; module Rel; Same; same; φ≡; nl→; lt→; put→)
-open import simultaneous.TableKit using (TR)
-open import simultaneous.Horizon using (module ConnBd)
-open import simultaneous.HorizonTree using (bd; bdP; BdEnv)
+open import simultaneous.HorizonTree using (bd; bdP)
 open import denotation.Up using (up)
 open import simultaneous.TablePos using (Ren; Tab; Tab*; alike-l; alike-r; _⊕ˡ_)
 open import simultaneous.TableDen using (Maps; dbd; Aligned; aligned-⊕; Admits; admits-step; admits-wk)
@@ -113,8 +111,7 @@ module ConnRel {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
 
 conn-rel : ∀ {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) → Full n s → Full n b → Full n (connect s b)
 conn-rel {Γ} {A} n s b Fs Fb ρ uρ {Δ} ρι ρ* uρ* env p p* a a* {Sp} al lk =
-  out-at refl refl (cong (λ (β : BdEnv (A ∷ Γ)) → ConnBd.CBd p (λ N → TR (Tab n s ρ (p ⊕ [ ix 1 ]) N)) (λ N → TR (Tab n b CE.ρ′ (p ⊕ [ ix 0 ]) N)) (bdP n s ρ uρ (dbd (lw env)) (p ⊕ [ ix 1 ])) (bdP n b CE.ρ′ CE.uρ′ β (p ⊕ [ ix 0 ]))) (sym CE.D′-bd))
-      (cong (λ (β : BdEnv _) → ConnBd.CBd p* (λ N → TR (Tab n (annotate (elab ρι s)) ρ* (p* ⊕ [ ix 1 ]) N)) (λ N → TR (Tab n (elab (ext ρι) b) CE.ρ*′ (p* ⊕ [ ix 0 ]) N)) (bd n (annotate (elab ρι s)) ρ* uρ* (dbd (lw* env)) (p* ⊕ [ ix 1 ])) (bd n (elab (ext ρι) b) CE.ρ*′ CE.uρ*′ β (p* ⊕ [ ix 0 ]))) (sym CE.D*′-bd))
+  out-at refl refl (C.ConnTab.ct-hangs Rs Ob al lk) (C.ConnTab.ct-hangs* Rs Ob al lk)
       (ConnRec.ct-rel cx) (ConnOrd.conn-order cx) (λ h → h)
   where open ConnRel n s b Fs Fb ρ uρ ρι ρ* uρ* env p p* a a* {Sp} al lk
 

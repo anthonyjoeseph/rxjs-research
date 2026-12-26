@@ -78,7 +78,7 @@ module ReaderRec {Γ A} n (s : Obs Timeline Γ A)
 
   rel′ : ∀ {Sp} → Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ Sp q q* → LinkedOn (Ψ′ Rs) ρ′ Sp q q* → Rel Sp P Q rd-bd rd-bd* q q*
   rel′ ad ad* al lk = record
-    { φ = φᵣ ; Put = Putᵣ ; Late = Lateᵣ ; Hd = Heard (ext ρι) ρ*′ ; corr = λ N → ReaderCorr.AtCut.rd-corr n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk₀ n′ q q* ad ad* al lk N pb-few = rd-pb-few
+    { φ = φᵣ ; Put = Putᵣ ; Late = Lateᵣ ; Hd = Heard (ext ρι) ρ*′ ; corr = λ N → ReaderCorr.AtCut.rd-corr n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk₀ n′ q q* ad ad* al lk N
     ; side = tab-side true n′ (connected (here refl)) ρ′ uρ′ D′ q ad ; side* = tab-side false n′ (elab (ext ρι) (connected (here refl))) ρ*′ uρ*′ D*′ q* ad*
     ; after-φ = rd-after-φ al ; bcorr = rd-bcorr ad ad* al lk
     ; across = across-of (rd-bcorr ad ad* al lk) (rd-stable ad ad* al lk) ; steady = steady-of (rd-stable ad ad* al lk) }
