@@ -12,7 +12,7 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; _++_; [_]; concatMap)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; ∈-++⁻)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using () renaming ([] to []ᴬ)
 open import Data.Maybe using (just; nothing)
@@ -26,7 +26,7 @@ open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Unit using (⊤; tt)
 open import Data.Nat using (ℕ; suc; s≤s; _≟_)
 import Data.List.Relation.Binary.Pointwise as Pointwise
-open import Relation.Nullary using (¬_; Dec; yes; no)
+open import Relation.Nullary using (Dec; yes; no)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; cong; sym; trans; subst; subst₂)
 
 open import Tree using (scan)
@@ -37,6 +37,7 @@ open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
 open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Modulus using (≺-absurd; ≺-trans; ≼-split; ≼-trans; ≺→≼; ≼-≺-≺; ≺-ext)
 open import denotation.Simultaneity using (between)
+open import denotation.Laws.Truth using (instant-⊕)
 open import simultaneous.InstEmit using (instEmit; value; mark; completed; valuesOf)
 import simultaneous.InstEmit as Marks
 open import simultaneous.SObs using (SObs; plain; Batching; lone; module Elaborate)
@@ -45,7 +46,7 @@ open import simultaneous.Protocol using (count-name; Stamps; stamps-of; carried-
   done-last; sub-seen; done-before-end; sub-before; frame-closes; module Split)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Held using (held)
-open import simultaneous.Routed using (Held; cnt; nm; nameOf; c-value)
+open import simultaneous.Routed using (Held; cnt; nameOf; c-value)
 open import simultaneous.Reach using (module Reached)
 open import simultaneous.Listing using (listed)
 open import simultaneous.Project using (run-prefix)
@@ -58,7 +59,6 @@ open import simultaneous.Ranks using (unrank; Carries; carried-rel; closed-rel; 
 open import simultaneous.EnterFew using (enter-few)
 open import simultaneous.Layers using (run-tail; scan-out; scan-in; each-out; each-in; run-row; at-func; cursor-in; run-has; run-det; prefix-split; last-in; from≺) renaming (at to rows-at)
 open import simultaneous.Marking using (Marked; Kept; []; keep; Keeps; k-begin; k-stop; k-over; k-lane; kept-++; asEmits-[]; stays-empty; through; late-seen; last-val; module Along)
-open import simultaneous.TopRows using (inst-ext)
 open import simultaneous.BatchRows using (scan-src; scan-has; scan-few; scan-met; module EachRows)
 open import simultaneous.Batcher using (released; after; released-++; stamped-prefix; stamped-++; grouped-run; pending-one;
   closed-snoc)
@@ -571,7 +571,7 @@ batch-release {A} o {q} {vs} {p} y = of-row (EachRows.home-val proj₂ (scan bst
                × instEmit (value vs) p ∈ proj₂ st × Σ Path λ zs → q ≡ k ⊕ zs)
            → Sent o q p
     of-row (k , st , ys , bm , (zs , eqk)) =
-      of-step {k} {st} (trans (sym (inst-ext k zs)) (cong instantOf (sym eqk))) bm (scan-met bstep bstart (elaborate (plain o)) ys)
+      of-step {k} {st} (trans (sym (instant-⊕ k zs)) (cong instantOf (sym eqk))) bm (scan-met bstep bstart (elaborate (plain o)) ys)
 
 batch-home : ∀ {A} (o : SObs [] A) {q vs p} → batched o q (out (instEmit (value vs) p))
            → Σ Pos λ q′ → Σ A λ v → elaborated o q′ (out (instEmit (value v) p)) × instantOf q′ ≡ instantOf q
@@ -657,13 +657,13 @@ batch-home {A} o {q} {vs} {p} xb = from-sent (batch-release o xb)
 batch-instant : ∀ {A} (o : SObs [] A) {k e} → batched o k e
               → Σ Pos λ k′ → Σ (Ev (IE A)) λ e′ → elaborated o k′ e′ × instantOf k′ ≡ instantOf k
 batch-instant o y with EachRows.home proj₂ (scan bstep bstart (elaborate (plain o))) y
-... | q , _ , x , zs , refl = q , _ , proj₂ (scan-src bstep bstart (elaborate (plain o)) x) , sym (inst-ext q zs)
+... | q , _ , x , zs , refl = q , _ , proj₂ (scan-src bstep bstart (elaborate (plain o)) x) , sym (instant-⊕ q zs)
 
 elab-instant : ∀ {A} (o : SObs [] A) {k e} → elaborated o k e → Few (elaborated o) k
              → Σ Pos λ k′ → Σ (Ev (IE (List A))) λ e′ → batched o k′ e′ × instantOf k′ ≡ instantOf k
 elab-instant o {k} x F with EachRows.own proj₂ (scan bstep bstart (elaborate (plain o)))
   (proj₂ (scan-has bstep bstart (elaborate (plain o)) x)) (scan-few bstep bstart (elaborate (plain o)) F)
-... | k′ , e′ , y , zs , refl = k′ , e′ , y , inst-ext k zs
+... | k′ , e′ , y , zs , refl = k′ , e′ , y , instant-⊕ k zs
 
 -- The batch's rank is its home row's.
 rank-home : ∀ {A} (o : SObs [] A) {q p n} → Rank (batched o) q n

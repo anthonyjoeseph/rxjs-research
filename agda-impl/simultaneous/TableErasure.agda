@@ -17,7 +17,7 @@ open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (refl; sym; trans)
 open import Relation.Nullary using (¬_)
 
-open import denotation.Position using (root; _≟ᵖ_; ix; _⊕_)
+open import denotation.Position using (root; _≟ᵖ_; ix)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (enter; approx)
 import quickcheck.Tabled as Tb

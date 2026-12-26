@@ -14,7 +14,7 @@
 -- asked past what every program has.
 module simultaneous.CoreRows where
 
-open import Data.Bool using (Bool; true; false; T; not)
+open import Data.Bool using (true; false; T; not)
 open import Data.Bool.Properties using (T-≡)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; _++_; [_])
@@ -34,14 +34,15 @@ open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym
 open import Tree using (Obs; scan; map)
 open import denotation.Position using (Pos; Path; root; frame; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh; <ᵖ-split; <ᵖ-step)
-open import denotation.EmissionSet using (EmissionSet; Ev; out; end; Few; Seen; enter; ⟦_⟧; hot; _≺_; _≼_; module Values; module Connecting; module Scan)
-open import denotation.Read using (Visible)
+open import denotation.EmissionSet using (EmissionSet; Ev; out; end; Few; enter; ⟦_⟧; hot; _≺_; _≼_; module Values; module Connecting;
+  module Scan)
 open import denotation.Laws using (inv-⟦⟧; good-cons)
-open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ≺-ext; ≺→≼; ≼-refl; ≼-or-≻; ≼-split; ≼-≺-≺; ≺-≼-≺)
+open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ≺-ext; ≺→≼; ≼-refl; ≼-or-≻; ≼-split; ≼-≺-≺)
 open import denotation.Laws.Nth using (module Nths)
 open import denotation.Laws.Shows using (k-shows)
 open import denotation.Laws.ShowsEv using (sk-⟦⟧)
 open import denotation.Laws.Worlds using (Hots; Ok; InvAt; InvD; Lawful; _∪ʰ_; _⊑_; ok-step; ⊕-assoc)
+open import denotation.Laws.Truth using (instant-⊕)
 open import simultaneous.Attribution using (Live; V; vrow)
 open import simultaneous.Attributed using (module Past)
 open import simultaneous.CombSent using (assoc³)
@@ -51,14 +52,13 @@ open import simultaneous.HeldBeside using (sb₀)
 open import simultaneous.HeldWrap using (closing; closerˢ)
 open import simultaneous.InstEmit using (instEmit; value; mark; valuesOf; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
-open import simultaneous.Instants using (triⁱ; ≺-instant; frame-least)
 open import simultaneous.Layers using (at; at-func)
 open import simultaneous.Listing using (listed; Listed; Listing)
 open import simultaneous.Readings using (instantOf; parent; parent-snoc)
-open import simultaneous.Relations using (stamp₀; Before; Rank; Left; Over; Exits; Spent)
+open import simultaneous.Relations using (stamp₀; Before; Rank; Left; Over; Exits)
 open import simultaneous.Sends using (Wrap; w-done)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.TopRows using (inst-ext; frame-first; failing; scan-row; module Top)
+open import simultaneous.TopRows using (frame-first; failing; scan-row; module Top)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; marked; unfinished; wrapped; restamp)
 open Values using (Nth; first; next)
@@ -443,30 +443,30 @@ module Rows {A : Set} (s : Obs Timeline [] (IE A))
   before-same {q} {i = i} sq = mk⇔ down′ up′
     where
       down′ : Before X (shift q) i → Before S q i
-      down′ (ne , inj₁ fr) = (λ e → ne (trans e (sym (inst-ext q [ sub CC.sb ])))) , inj₁ fr
+      down′ (ne , inj₁ fr) = (λ e → ne (trans e (sym (instant-⊕ q [ sub CC.sb ])))) , inj₁ fr
       down′ (ne , inj₂ (y , _ , xy , lt , refl)) with place xy
-      ... | based m = (λ e → ne (trans e (sym (inst-ext q [ sub CC.sb ])))) , inj₁ (lookup bases-frame m)
-      ... | near {k} {e} sk {zs} m refl = ne′ , inj₂ (k , e , sk , kq , sym (inst-ext k zs))
+      ... | based m = (λ e → ne (trans e (sym (instant-⊕ q [ sub CC.sb ])))) , inj₁ (lookup bases-frame m)
+      ... | near {k} {e} sk {zs} m refl = ne′ , inj₂ (k , e , sk , kq , sym (instant-⊕ k zs))
         where
           ne′ : instantOf (k ⊕ zs) ≢ instantOf q
-          ne′ e = ne (trans e (sym (inst-ext q [ sub CC.sb ])))
+          ne′ e = ne (trans e (sym (instant-⊕ q [ sub CC.sb ])))
           kq : k ≺ q
           kq with ≼-or-≻ q k
           ... | inj₂ lt′ = lt′
           ... | inj₁ qk with ≼-split {q} {k} qk
-          ...   | inj₂ refl = ⊥-elim (ne′ (inst-ext q zs))
+          ...   | inj₂ refl = ⊥-elim (ne′ (instant-⊕ q zs))
           ...   | inj₁ qk′  = ⊥-elim (≺-absurd {k ⊕ zs} {shift q} lt (≺-trans {shift q} {k} {k ⊕ zs} (HR.past [ sub CC.sb ] sq sk qk′) (under k m)))
 
       up′ : Before S q i → Before X (shift q) i
-      up′ (ne , inj₁ fr) = (λ e → ne (trans e (inst-ext q [ sub CC.sb ]))) , inj₁ fr
+      up′ (ne , inj₁ fr) = (λ e → ne (trans e (instant-⊕ q [ sub CC.sb ]))) , inj₁ fr
       up′ (ne , inj₂ (k , _ , sk , kq , refl)) with cover-up sk fk lk
         where
           fk : Few S k
           fk = proj₁ (few-vis sq tt) , λ {j} y jk → proj₂ (few-vis sq tt) y (≺-trans {j} {k} {q} jk kq)
           lk : Live S k
           lk {c} sc = ≺→≼ {k} {c} (≺-trans {k} {q} {c} kq (value-before sq sc))
-      ... | e , xk = (λ e → ne (trans e (inst-ext q [ sub CC.sb ])))
-                   , inj₂ (k ⊕ [ ix 0 ] , e , xk , ≺-trans {k ⊕ [ ix 0 ]} {q} {shift q} (HR.past [ ix 0 ] sk sq kq) (≺-ext q []) , inst-ext k [ ix 0 ])
+      ... | e , xk = (λ e → ne (trans e (instant-⊕ q [ sub CC.sb ])))
+                   , inj₂ (k ⊕ [ ix 0 ] , e , xk , ≺-trans {k ⊕ [ ix 0 ]} {q} {shift q} (HR.past [ ix 0 ] sk sq kq) (≺-ext q []) , instant-⊕ k [ ix 0 ])
 
   rank-down : ∀ {q x n} → S q (out x) → Rank X (shift q) n → Rank S q n
   rank-down sq (is , ps , len , mem) = is , ps , len , λ {i} → mk⇔ (λ m → to (before-same sq) (to mem m)) (λ b → from mem (from (before-same sq) b))
@@ -476,12 +476,12 @@ module Rows {A : Set} (s : Obs Timeline [] (IE A))
 
   left-down : ∀ {q x} → S q (out x) → Left valuesOf X (shift q) → Left valuesOf S q
   left-down {q} sq lf {k} sk qk ik with val-up sk
-  ... | _ , xk , eq = trans (sym eq) (lf xk (HR.down sq sk qk) (trans (inst-ext k _) (trans ik (sym (inst-ext q _)))))
+  ... | _ , xk , eq = trans (sym eq) (lf xk (HR.down sq sk qk) (trans (instant-⊕ k _) (trans ik (sym (instant-⊕ q _)))))
 
   left-up : ∀ {q x} → S q (out x) → Left valuesOf S q → Left valuesOf X (shift q)
   left-up {q} sq lf {y} {instEmit (mark _) _}  xy qy iy = refl
   left-up {q} sq lf {y} {instEmit (value _) _} xy qy iy with val-down xy refl
-  ... | k , _ , refl , sk , fx = trans (sym fx) (lf sk (HR.reflect sq sk qy) (trans (sym (inst-ext k _)) (trans iy (inst-ext q _))))
+  ... | k , _ , refl , sk , fx = trans (sym fx) (lf sk (HR.reflect sq sk qy) (trans (sym (instant-⊕ k _)) (trans iy (instant-⊕ q _))))
 
   ----------------------------------------------------------------------
   -- The instant exited
@@ -514,7 +514,7 @@ module Rows {A : Set} (s : Obs Timeline [] (IE A))
   exits-up {q} sq (inj₁ (k , _ , ((sk , lk) , fk) , qk , inj₁ ne)) with cover-up sk fk lk
   ... | e , xk = inj₁ (k ⊕ [ ix 0 ] , e , ((xk , live) , few-by place sk fk [ ix 0 ])
                       , ≺-trans {shift q} {k} {k ⊕ [ ix 0 ]} (HR.past [ sub CC.sb ] sq sk qk) (≺-ext k [])
-                      , inj₁ λ i → ne (trans (sym (inst-ext k _)) (trans i (inst-ext q _))))
+                      , inj₁ λ i → ne (trans (sym (instant-⊕ k _)) (trans i (instant-⊕ q _))))
     where
       live : ∀ {y} → X y end → (k ⊕ [ ix 0 ]) ≼ y
       live xy with end-down xy
@@ -634,7 +634,7 @@ module Rows {A : Set} (s : Obs Timeline [] (IE A))
       FS = few-core fy nF
 
       ne′ : instantOf k ≢ instantOf q
-      ne′ i = ne (trans (inst-ext k zs) (trans i (sym (inst-ext q _))))
+      ne′ i = ne (trans (instant-⊕ k zs) (trans i (sym (instant-⊕ q _))))
 
       qk : q ≺ k
       qk with ≼-split {q} {k} (above sq sk qy)

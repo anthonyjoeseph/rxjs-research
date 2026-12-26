@@ -11,14 +11,14 @@ open import Data.List using (List; []; _∷_; _++_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
-open import Data.List.Properties using (∷-injectiveˡ; ∷-injectiveʳ)
+open import Data.List.Properties using (∷-injectiveʳ)
 open import Data.List.Relation.Unary.All using () renaming ([] to []ᴬ)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Nat using (suc)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; sym; trans; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
 
 open import Tree using (Obs; scan)
 open import denotation.Position using (Pos; Path; root; ix; _⊕_)
@@ -141,12 +141,6 @@ module EachRows {X Y : Set} (f : X → List Y) (s : Obs Timeline [] X) where
   rowsOf q skip    = [ q ]
   rowsOf q end     = [ q ]
   rowsOf q (pin _) = [ q ]
-
-  self-in : ∀ {q} e → q ∈ rowsOf q e
-  self-in (out _) = here refl
-  self-in skip    = here refl
-  self-in end     = here refl
-  self-in (pin _) = here refl
 
   -- What hangs under listed rows.
   hung : ∀ ks → (∀ {k} → k ∈ ks → Σ (Ev X) (S k)) → List Pos

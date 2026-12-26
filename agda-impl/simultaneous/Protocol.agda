@@ -338,9 +338,8 @@ module _ {A} (o : SObs [] A) where
 
   -- A FRAME A READER LEAVES IS CLOSED past its values, by the subscribe
   -- mark or the completion.
-  --
-  -- REFUTED without the later row: a `defer` looping in its own subscribe
-  --   sends frame values with no end, and no mark after them.
+  -- The later row is needed: a `defer` looping in its own subscribe sends
+  -- frame values with no end, and no mark after them.
   frame-closes : ∀ {q a j b} → elaborated o q (out (instEmit (value a) j)) → instantOf q ≡ frame → Async b → Few (elaborated o) b
                → Σ Pos λ s → Σ Marks.Mark λ m → Σ Pos λ n → elaborated o s (out (instEmit (mark m) n))
                  × (m ≡ Marks.subscribed ⊎ m ≡ Marks.completed) × q ≺ s × instantOf s ≡ frame

@@ -613,6 +613,11 @@ roadmap-selftest:
 	    && { echo "SELFTEST FAIL: --prune kept a group naming nothing live"; fail=1; }; \
 	  grep -q 'FIRST GROUP' $$d/p.md \
 	    || { echo "SELFTEST FAIL: --prune deleted a live group"; fail=1; }; \
+	  cp $$S/good.md $$d/p.md; \
+	  $$R --prune --file $$d/p.md --ledger /dev/null --dates-only $$S/good.md > /dev/null \
+	    || { echo "SELFTEST FAIL: a ledger with nothing live was rejected"; fail=1; }; \
+	  grep -q 'GROUP' $$d/p.md \
+	    && { echo "SELFTEST FAIL: --prune kept a group with nothing live"; fail=1; }; \
 	  rm -rf $$d; \
 	  if [ $$fail -eq 0 ]; then echo "roadmap-selftest: PASS (coverage, one group, staleness, shape, three budgets and dates all fire; prune drops a dead member and an emptied group)"; else exit 1; fi
 

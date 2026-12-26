@@ -12,7 +12,7 @@
 -- instant in its subscribe frame (`no-begin`).
 module simultaneous.TopRows where
 
-open import Data.Bool using (Bool; true; T; not)
+open import Data.Bool using (true; T; not)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; _++_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
@@ -26,19 +26,21 @@ open import Data.Unit using (tt)
 open import Relation.Nullary using (¬_)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
 
-open import Tree using (Obs; scan; map)
-open import denotation.Position using (Pos; root; frame; _≟ᵖ_; _≟ⁱ_; instant; _∙_; ix; sub; last; _⊕_)
+open import Tree using (Obs; scan)
+open import denotation.Position using (Pos; root; frame; _≟ᵖ_; instant; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; Few; Reach; enter; ⟦_⟧; hot; _≺_; at-out; at-skip; on-out; on-skip; module Op;
+open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; Few; enter; ⟦_⟧; _≺_; at-out; at-skip; on-out; on-skip;
   module Merge; module Connecting; module Scan)
 open import denotation.Read using (Run; _∷_; Visible) renaming ([] to []ʳ)
-open import denotation.Laws using (inv-⟦⟧; good-cons)
+open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-ext; ≼-or-≻; ≼-≺-≺)
 open import denotation.Laws.Shows using (k-shows)
 open import denotation.Laws.ShowsEv using (sk-⟦⟧)
-open import denotation.Laws.Worlds using (Hots; InvAt; InvD; Lawful; W; W⁼; here; inW; step; timer; join; _∪ʰ_; _⊑_; ok-step; ⊑-refl; ⊑-trans; ⊕-identityʳ)
+open import denotation.Laws.Worlds using (Hots; InvAt; InvD; W; W⁼; here; inW; step; timer; join; _⊑_; ok-step; ⊑-refl; ⊑-trans;
+  ⊕-identityʳ)
 open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
+open import denotation.Laws.Truth using (instant-⊕)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.SObs using (SObs; plain; lone; module Elaborate)
@@ -47,32 +49,28 @@ open import simultaneous.Sends using (Wrap; w-sub; w-done; plain-sort)
 open import simultaneous.Instants using (_≺ⁱ_; triⁱ; instant-≺; frame-least; frame-below)
 open import simultaneous.Layers using (at; at-func; seen-at; run-row; run-past-end; scanRows; beside-lone; module ScanLayer; module LoneLayer)
 open import simultaneous.Listing using (listed)
-open import simultaneous.Relabel using (Same; same-mark; same-value)
+open import simultaneous.Relabel using (Same; same-mark)
 open import simultaneous.Held using (same-restamp; no-binders; held-⟦⟧)
 open import simultaneous.HeldFirst using (IH)
 open import simultaneous.HeldScan using (module ScanBack)
 open import simultaneous.HeldTake using (module TakeBack)
 open import simultaneous.HeldBeside using (sb₀; besideˢ; beside; module Beside)
 open import simultaneous.HeldTrigger using (≺-part; module Two)
-open import simultaneous.HeldWrap using (completing-closed; closing; closerˢ; module Closing)
+open import simultaneous.HeldWrap using (completing-closed; module Closing)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; marked; unfinished; completing; wrapped; restamp; elab)
 
 ------------------------------------------------------------------------
 -- The frame
 
--- Steps keep the instant.
-inst-ext : ∀ p zs → instant (p ⊕ zs) ≡ instant p
-inst-ext (_ ∙ _) _ = refl
-
 -- A FRAME ROW OF A WORLD UNDER NO HOT ROW lies under the subscription:
 -- timers leave the frame, and a join lies under the row it joins.
 mutual
   frame-under : ∀ {p y} → W (λ _ → ⊥) p y → instant y ≡ frame → p ⊑ y
-  frame-under {p} (step {x} {l} w _) fr = ⊑-trans (frame-under⁼ w (trans (sym (inst-ext x [ l ])) fr)) ([ l ] , refl)
+  frame-under {p} (step {x} {l} w _) fr = ⊑-trans (frame-under⁼ w (trans (sym (instant-⊕ x [ l ])) fr)) ([ l ] , refl)
   frame-under (timer _ _ _ _) ()
   frame-under (join (inj₁ ()) _ _) _
-  frame-under (join {h} {e} (inj₂ w) _ _) fr = ⊑-trans (frame-under w (trans (sym (inst-ext h [ sub e ])) fr)) ([ sub e ] , refl)
+  frame-under (join {h} {e} (inj₂ w) _ _) fr = ⊑-trans (frame-under w (trans (sym (instant-⊕ h [ sub e ])) fr)) ([ sub e ] , refl)
 
   frame-under⁼ : ∀ {p y} → W⁼ (λ _ → ⊥) p y → instant y ≡ frame → p ⊑ y
   frame-under⁼ {p} here    _  = [] , sym (⊕-identityʳ p)
@@ -203,7 +201,7 @@ module Top {A : Set} (s : Obs Timeline [] (IE A))
   begin-async : ∀ {k n} → R k (out (instEmit (mark begin) n)) → instant k ≢ frame
   begin-async y fr with core y
   ... | done _ _ ()
-  ... | src {q} z refl = no-begin z (frame-under (InvAt.world (Is r (ok-step sb₀ (tt , λ ()))) z) (trans (sym (inst-ext q _)) fr))
+  ... | src {q} z refl = no-begin z (frame-under (InvAt.world (Is r (ok-step sb₀ (tt , λ ()))) z) (trans (sym (instant-⊕ q _)) fr))
 
   ----------------------------------------------------------------------
   -- The merge's rows
@@ -293,7 +291,7 @@ module Top {A : Set} (s : Obs Timeline [] (IE A))
   -- A frame row but the subscribe mark lies before it.
   frame-m₁ : ∀ {k x} → X k (out x) → (∀ {m} → x ≢ instEmit (mark subscribed) m) → instant k ≡ frame → k ≺ m₁
   frame-m₁ {k} {x} y nx fr with top y
-  ... | x₀ , cut {q} z _ _ refl , _ = sb-m₁ (⊑-trans (under-sb z (trans (sym (inst-ext q [ ix 0 ])) fr)) ([ ix 0 ] , refl))
+  ... | x₀ , cut {q} z _ _ refl , _ = sb-m₁ (⊑-trans (under-sb z (trans (sym (instant-⊕ q [ ix 0 ])) fr)) ([ ix 0 ] , refl))
   ... | x₀ , kept z _ _ , sm with side z
   ...   | main w      = sb-m₁ (under-sb w fr)
   ...   | told _ refl = ⊥-elim (no sm nx)

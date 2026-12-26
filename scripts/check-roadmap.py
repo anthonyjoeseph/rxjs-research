@@ -161,7 +161,11 @@ def matches(tok, name):
 
 
 def live_postulates(ledger=None):
-    """-> the live-postulate names, or None if the ledger cannot be read."""
+    """-> the live-postulate names, or None if the ledger cannot be read.
+
+    None live is a ledger, not a failure to read one: the closing tally tells
+    the two apart.
+    """
     if ledger:
         text = pathlib.Path(ledger).read_text()
     else:
@@ -175,7 +179,10 @@ def live_postulates(ledger=None):
         text = r.stdout
     names = [ln.split()[0] for ln in text.splitlines()
              if ".agda:" in ln and not ln.startswith("--")]
-    return names or None
+    tally = re.search(r"^-- (\d+) postulate\(s\)$", text, re.M)
+    if not ledger and (not tally or int(tally.group(1)) != len(names)):
+        return None
+    return names
 
 
 def group_of(tiers):

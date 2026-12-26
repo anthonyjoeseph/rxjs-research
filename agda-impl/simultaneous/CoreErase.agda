@@ -6,7 +6,7 @@
 -- is the i-th of the other, at one rank, its instant over together.
 module simultaneous.CoreErase where
 
-open import Data.List using ([_])
+open import Data.List using ([]; [_])
 open import Data.Maybe using (just)
 open import Data.Product using (Σ; _×_; _,_)
 open import Function using (_⇔_; mk⇔; Equivalence)
