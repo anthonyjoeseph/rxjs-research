@@ -68,20 +68,27 @@ The cuts are the constructive content. Removing them needs a classical
 axiom, or a narrower statement (for example, value types with decidable
 equality).
 
-### A follow-up worth measuring
+### Dropping the tables
 
-`Corr` is already stated over two emission sets; the tables enter only
-as `TR (Tab …)`. `quickcheck.Tabled` is a second implementation of the
-denotation, tied to it by `listC-exact`. Finiteness is used for three
-things only: `keys`, `Got`, and deciding a row. So `Rel` could be
-stated over the denotation's own approximants (`capprox`), with the
-table kept for those three. The per-former row lemmas on the listing
-side (`*-is`, `of-rows`, `ListAfter`, `ListPin`; 161 modules mention
-the listing) would then be the denotation's laws. Not attempted.
+Measured. Almost every module already reads a table through the
+denotation's own operators: `simultaneous.ListTR` says each former's
+listing holds the operator's rows over its parts' (`MapT`, `ScanT`,
+`JoinT`), and the proofs start from there. So the listing is no third
+copy of the operators for them. What reasoned about raw lists was two
+modules, 903 lines, proving where a listed row and a listed pin lie.
+
+**Landed**: `simultaneous/PastRows.agda` proves both on the denotation,
+in one induction of about 200 lines, and reads them back through
+`listC-exact`. Any listed environment has a denotation, each hot the
+emission set of its rows, so nothing is lost in scope.
+
+What keeps the tables is finiteness: a table decides whether a row is
+there and covers the rows before a position, which an emission set does
+not. That is needed wherever a proof branches on a row.
 
 ## 4. `Rel`'s fields
 
-**Landed**, in `simultaneous/TableCorr.agda`: `Rel` has 11 fields, from
+**Landed**, in `simultaneous/TableCorr.agda`: `Rel` has 10 fields, from
 27.
 
 - A `Side` holds one table's own facts: at most one event a position,
@@ -91,6 +98,11 @@ the listing) would then be the denotation's laws. Not attempted.
   proves these facts itself.
 - `Rel` is indexed by the two boundary families. `Out` names the
   programs' own there, so nothing pins them separately.
+- What holds across cuts is one field, `stable`: a deeper cut's row whose
+  image is settled is the shallower cut's, imaged alike. That the plain
+  side settles with it follows from one cut's boundaries (`rel-pull`),
+  so no builder proves it. An operator that only rewrites values gets
+  its `stable` from its child's (`stable-over`).
 - The row lists (`bk`, `in-bk`, `pb-few`) are gone: the one reader uses
   the cut's own rows.
 

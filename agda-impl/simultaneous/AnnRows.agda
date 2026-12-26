@@ -127,7 +127,7 @@ module Ann {Δ : List Set} {A : Set} n (s : Obs Timeline Δ (IE A)) {ρ : ℕ �
       where open import denotation.Laws.Worlds using () renaming (⊕-assoc to assoc)
 
     s-after : ∀ {k e} → S k e → ∀ zs → (P ⊕ [ ix 0 ] ⊕ zs) ≺ k
-    s-after {k} x zs = ≺-≼-≺ {P ⊕ [ ix 0 ] ⊕ zs} {P ⊕ [ ix 1 ]} {k} (C₀-r zs) (after-ok (3 + N) n s (P ⊕ [ ix 1 ]) x)
+    s-after {k} x zs = ≺-≼-≺ {P ⊕ [ ix 0 ] ⊕ zs} {P ⊕ [ ix 1 ]} {k} (C₀-r zs) (after-ok (3 + N) n s (uρ N) (P ⊕ [ ix 1 ]) x)
 
     R≺ : ∀ {k e} → S k e → R ≺ k
     R≺ {k} x = subst (_≺ k) (sym (assoc C₀ [ ix 0 ] [ ix 1 ])) (s-after x (ix 0 ∷ ix 1 ∷ []))

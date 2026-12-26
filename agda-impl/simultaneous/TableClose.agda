@@ -26,9 +26,9 @@ open import denotation.Laws.Modulus using (≼-trans)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
-open import simultaneous.TableCorr using (OkAt; Rel; Corr; Across; module Across; Steady)
+open import simultaneous.TableCorr using (OkAt; Rel; Corr; stable-over)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.Horizon using (Tag; module Cuts)
+open import simultaneous.Horizon using (Tag)
 open import simultaneous.HorizonCorr using (module Inter; module Wrap; Own; OwnPut)
 open import simultaneous.TablePos using (Ren)
 open import simultaneous.TableDen using (Aligned; Admits)
@@ -121,15 +121,6 @@ module Closer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     cz-pin-row : ∀ N {k r l r*} → TR (P′ N) k (pin r) → Put′ N k l → TR (Q′ N) l (pin r*) → L* N l (pin r*)
     cz-pin-row N _ (_ , _ , refl , _ , y) z = cz-row y z
 
-    -- Every hang of the combined run is the closer's: what lies before the
-    -- closer's lies before the combined run's.
-    cz-clear : ∀ {N l} → Cuts.Clear (λ N → TR (Q′ N)) cz-bd* N l → Cuts.Clear (λ N → TR (listC (3 + N) n (inner op) (ρ*c N) c₂)) (cb-bd*) N l
-    cz-clear cl bd* = cl (close-keeps bd*)
-
-    -- The held ones likewise, each held as it was.
-    cz-held-clear : ∀ {N q l} → Cuts.HeldClear (λ N → TR (Q′ N)) cz-bd* N q l → Cuts.HeldClear (λ N → TR (listC (3 + N) n (inner op) (ρ*c N) c₂)) (cb-bd*) N q l
-    cz-held-clear hc bd* = hc (close-keeps bd*)
-
     cz-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (cb-bd N) (cz-bd* N)
     cz-bcorr N = Wrap.corr (Own (TR (P′ N)) (Late′ N)) (Rel.φ R N) (φ′ N) (OwnPut (TR (P′ N)) (Rel.Put R N)) (OwnPut (TR (P′ N)) (Put′ N))
       (cb-bd N) (cb-bd* N) (cz-bd* N) (Rel.bcorr R N)
@@ -143,10 +134,4 @@ module Closer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     rel′ = record
       { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = Heard ρι ρ* ; corr = cz-corr ; side = Rel.side R ; side* = tab-side false n (body op) ρ*h uρ*h Dh c₃ ad₃
       ; bcorr = cz-bcorr ; after-φ = cz-after-φ
-      ; across = record
-        { back-clear = λ {N} {N′} {k} {e} le x un nl cl* → Across.back-clear (Rel.across R) {N} {N′} {k} {e} le x un nl (cz-clear {N} {φ′ N′ k} cl*)
-        ; put-clear = λ {N} {N′} {k} {e} {l} le x pl cl* → Across.put-clear (Rel.across R) {N} {N′} {k} {e} {l} le x pl (cz-clear {N} {l} cl*) }
-      ; steady = record
-        { img = λ {N} {N′} {k} le x x′ un nl cl* → Steady.img (Rel.steady R) le x x′ un nl (cz-clear {N} {φ′ N′ k} cl*)
-        ; put = λ {N} {N′} {k} {e} {e′} {l} le x x′ pl cl* → Steady.put (Rel.steady R) le x x′ pl (cz-clear {N} {l} cl*)
-        ; pin-pull = λ {N} {N′} {k} {r} {l} {r*} le x pl y cl cl* hc* → Steady.pin-pull (Rel.steady R) le x pl (cz-pin-row N′ x pl y) cl (cz-clear {N} {r*} cl*) (cz-held-clear {N} {r*} {l} hc*) } }
+      ; stable = stable-over R (Rel.bounded R) close-keeps (λ x → _ , x , λ un → un) (λ x → x) (λ x → x) (λ {N} x pl y → cz-pin-row N x pl y) }

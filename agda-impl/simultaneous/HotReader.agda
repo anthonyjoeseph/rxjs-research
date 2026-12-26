@@ -145,10 +145,10 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
     rd-func = tab-func n′ (connected (here refl)) uρ′ D′ ad
 
   rd-after : ∀ {N k e} → TR (P N) k e → q ≼ k
-  rd-after {N} = after-ok (3 + N) n′ (connected (here refl)) {ρ′ N} q
+  rd-after {N} = after-ok (3 + N) n′ (connected (here refl)) (uρ′ N) q
 
   rd-after* : ∀ {N l e} → TR (Q N) l e → q* ≼ l
-  rd-after* {N} = after-ok (3 + N) n′ (elab (ext ρι) (connected (here refl))) {ρ*′ N} q*
+  rd-after* {N} = after-ok (3 + N) n′ (elab (ext ρι) (connected (here refl))) (uρ*′ N) q*
 
   -- A reader row, read off its hot.
   rd-row : ∀ {N k e} → TR (P N) k e → RjRow q (hotOf (σ N)) k e

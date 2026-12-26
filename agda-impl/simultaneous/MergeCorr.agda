@@ -465,7 +465,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         pin-row* N xo rn y lt (inj₁ nc) pu y* _ = lane-row* N xo (runs→ N xo rn) y* (put-on N xo rn y lt nc pu) tt
         pin-row* N xo rn y lt (inj₂ (ins , nr)) pu y* fc =
           j*← (Joining.left (each-row xo) (runs→ N xo rn) (lane-at* N xo y*) (left-pin* N xo rn y lt ins nr fc)
-                 (pin-ok (3 + N) n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f (LaneRec.a (RC′ N xo))) k′ c′)) {ρ*c N} (LaneRec.stE (RC′ N xo)) (rt*-tab N xo y*)))
+                 (pin-ok (3 + N) n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f (LaneRec.a (RC′ N xo))) k′ c′)) (uρ*c N) (LaneRec.stE (RC′ N xo)) (rt*-tab N xo y*)))
 
         ----------------------------------------------------------------------
         -- IMAGES, part by part.

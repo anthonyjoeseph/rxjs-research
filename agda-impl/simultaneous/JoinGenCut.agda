@@ -28,7 +28,7 @@ open import denotation.Laws.Modulus using (≼-≺-≺; ≼-refl; AgreeTo; upto)
 open import simultaneous.Horizon using (module Cuts)
 import quickcheck.Tabled as Tb
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableCorr using (OkAt; Rel; Steady; rel-pull; rel-put-pull; Same)
+open import simultaneous.TableCorr using (OkAt; Rel; module Stable; rel-pull; rel-put-pull; Same)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (Ren; _⊕ˡ_; Tab)
 open import simultaneous.TableDen using (Aligned; Admits)
@@ -179,7 +179,7 @@ module JoinGenCut {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       y , ((l′ , Same.put→ (sm N k) (proj₂ pp) , bnd , inj₂ at , pin r* , r₀ , (λ _ ()) , (λ _ → r* , refl , at)) , trans end≡ ef′ , λ x → inj₂ (r , Rel.func R₁ x y))
       where
         R₁ = Out.rel ln′
-        pp = Steady.pin-pull (Rel.steady R₁) ⦃ o ⦄ ⦃ o′ ⦄ le y′ P′ yr lc₀ lc hc
+        pp = Stable.pin-pull (Rel.stable R₁) ⦃ o ⦄ ⦃ o′ ⦄ le y′ P′ yr lc₀ lc hc
         y = proj₁ pp
         end≡ : endAt (Tab n (f a) ρ (sa ⊕ [ ix 1 ]) N) k ≡ endAt (Tab n (f a) ρ (sa ⊕ [ ix 1 ]) N′) k
         end≡ = end-agree (Tab n (f a) ρ (sa ⊕ [ ix 1 ]) N) (Tab n (f a) ρ (sa ⊕ [ ix 1 ]) N′)

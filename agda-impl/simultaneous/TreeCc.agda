@@ -62,8 +62,8 @@ cc-tree t n k f s ρ uρ D p a = record
   ; L = λ v q → Cut n (f v) ρ q ; BdL = λ v q → bdM t n (f v) ρ uρ (dbd D) q ; Adm = Admits D
   ; BL = λ {v} {q} ad → tree-bounded t n (f v) ρ uρ D q ad
   ; reach = λ {N} {v} {q} x → proj₂ (ent (3 + N) n (f v) (uρ N) q x)
-  ; pin-after = λ {N} {v} {q} l → pin-after-ok (3 + N) n (f v) {ρ N} q l
-  ; pin-in = λ {N} {v} {q} l → pin-ok (3 + N) n (f v) {ρ N} q l
+  ; pin-after = λ {N} {v} {q} l → pin-after-ok (3 + N) n (f v) (uρ N) q l
+  ; pin-in = λ {N} {v} {q} l → pin-ok (3 + N) n (f v) (uρ N) q l
   ; H = λ N → Hots (den D N) ; Env = EnvB (dbd D) ; p = p ; ok = λ N → admits-at D a N ; io = λ N → tab-at n s uρ D a N
   ; li = λ N v q oks → tab-inv (3 + N) n (f v) (den-ex D N) (den-ok D N) (uρ N) q oks
   ; adm-row = λ {N} x → admits-row n s uρ D a x ; adm-end = λ {N} {v} {q} ad x → admits-row n (f v) uρ D ad x

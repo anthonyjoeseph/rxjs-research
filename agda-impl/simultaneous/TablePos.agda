@@ -35,8 +35,7 @@ open import quickcheck.Tabled.Exact using (_∷_)
 import quickcheck.Tabled.Exact as Ex
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; listC-ok; UncutEnv)
-open import simultaneous.ListPin using (listC-pin)
-open import simultaneous.ListAfter using (listC-past; listC-pinpast)
+open import simultaneous.PastRows using (listed-placed; after; pins)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TableKit using (TR; Got)
@@ -65,17 +64,17 @@ got-ok : ∀ {Γ X} N n (o : Obs Timeline Γ X) {ρL : All Tb.Listed Γ} → Unc
 got-ok N n o u q with listC-ok N n o u q
 ... | L , eq , _ = L , eq
 
--- A pin listed in any environment lies inside its connect.
-pin-ok : ∀ {Γ X} N n (o : Obs Timeline Γ X) {ρL : All Tb.Listed Γ} q {l r} → TR (listC N n o ρL q) l (pin r) → T (inside r l)
-pin-ok N n o q (_ , eq , m) = listC-pin N n o q eq m
+-- A listed pin lies inside its connect.
+pin-ok : ∀ {Γ X} N n (o : Obs Timeline Γ X) {ρL : All Tb.Listed Γ} → UncutEnv ρL → ∀ q {l r} → TR (listC N n o ρL q) l (pin r) → T (inside r l)
+pin-ok N n o u q x = proj₂ (pins (listed-placed N n o u q) x)
 
--- A row listed in any environment lies past its subscription.
-after-ok : ∀ {Γ X} N n (o : Obs Timeline Γ X) {ρL : All Tb.Listed Γ} q {k e} → TR (listC N n o ρL q) k e → q ≼ k
-after-ok N n o q (_ , eq , m) = listC-past N n o q eq m
+-- A listed row lies past its subscription.
+after-ok : ∀ {Γ X} N n (o : Obs Timeline Γ X) {ρL : All Tb.Listed Γ} → UncutEnv ρL → ∀ q {k e} → TR (listC N n o ρL q) k e → q ≼ k
+after-ok N n o u q = after (listed-placed N n o u q)
 
--- A pin listed in any environment names a connect past its subscription.
-pin-after-ok : ∀ {Γ X} N n (o : Obs Timeline Γ X) {ρL : All Tb.Listed Γ} q {l r} → TR (listC N n o ρL q) l (pin r) → q ≼ r
-pin-after-ok N n o q (_ , eq , m) = listC-pinpast N n o q eq m
+-- A listed pin names a connect past its subscription.
+pin-after-ok : ∀ {Γ X} N n (o : Obs Timeline Γ X) {ρL : All Tb.Listed Γ} → UncutEnv ρL → ∀ q {l r} → TR (listC N n o ρL q) l (pin r) → q ≼ r
+pin-after-ok N n o u q x = proj₁ (pins (listed-placed N n o u q) x)
 
 -- A path walked one label at a time, as the listing walks it.
 infixl 5 _⊕ˡ_

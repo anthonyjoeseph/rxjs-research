@@ -27,7 +27,7 @@ open import denotation.Laws.Modulus using (≼-trans; ≼-refl; ≺-trans; ≺-e
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
-open import simultaneous.TableCorr using (OkAt; Rel; nl-ev; Corr; Stable; PinPull; Steady; rel-pull; rel-put-pull; across-of; steady-of)
+open import simultaneous.TableCorr using (OkAt; Rel; nl-ev; Corr; Stable; PinPull; rel-pull; rel-put-pull)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.Horizon using (Tag; module Cuts)
 open import simultaneous.HorizonCorr using (module Inter; module SubX; Own; OwnPut; _∪²_)
@@ -277,7 +277,7 @@ module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
         pin-pull : PinPull Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) Put′ (sr-bd) sr-bd*
         pin-pull {N} {N′} {l = l} {r*} le x (inj₁ (pu@(_ , _ , refl , _ , yb) , w)) y c c* hc =
-          let (x₀ , pu₀) = Steady.pin-pull (Rel.steady R) le (row-pd x w) pu (sr-row yb y) (λ {b} {g} → c {b} {g})
+          let (x₀ , pu₀) = Stable.pin-pull (Rel.stable R) le (row-pd x w) pu (sr-row yb y) (λ {b} {g} → c {b} {g})
                              (λ {b} {g} → body-clear {N} {r*} (λ {b} {g} → c* {b} {g}) {b} {g}) (λ {b} bd → hc {b} (share-keeps bd)) in
           pd-sub {op} {N} x₀ , inj₁ (pu₀ , _ , x₀)
         pin-pull {N} {N′} {k} {r} {r* = r*} le x (inj₂ ((r′ , xs) , l′ , pu , refl , e″ , yw)) y c c* hc = placed (tab-func n (flatMap op f s) uρ (lw env) ad {N′} (src-show op xs) x)
@@ -293,7 +293,7 @@ module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
             placed : _≡_ {A = Ev B} (pin r′) (pin r) → TR (P′ N) k (pin r) × Put′ N k (l′ ⊕ [ ix 0 ])
             placed refl =
-              let (xs₀ , pu₀) = Steady.pin-pull (Rel.steady RO) le xs pu ys (λ bd → c (src-hang bd)) (λ {b} {g} → clear-c {b} {g}) (λ {b} → held-c {b}) in
+              let (xs₀ , pu₀) = Stable.pin-pull (Rel.stable RO) le xs pu ys (λ bd → c (src-hang bd)) (λ {b} {g} → clear-c {b} {g}) (λ {b} → held-c {b}) in
               src-show op xs₀ , inj₂ ((r′ , xs₀) , l′ , pu₀ , refl , pin r* , proj₂ (Cuts.Bounded.fwd-pin (Rel.bounded* RO) {N} {r*} {l′} (λ {b} {g} → clear-c {b} {g}) (λ {b} → held-c {b}) le {l′} (≼-refl {l′})) ys)
 
     sr-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (sr-bd N) (sr-bd* N)
@@ -307,4 +307,4 @@ module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     rel′ = record
       { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = Heard ρι ρ* ; corr = sr-corr
       ; side = tab-side true n (flatMap op f s) ρ uρ (lw env) p ad ; side* = tab-side false n (elab ρι (flatMap op f s)) ρ* uρ* (lw* env) p* ad*
-      ; bcorr = sr-bcorr ; across = across-of (λ N → sr-bcorr N) sr-stable ; steady = steady-of sr-stable ; after-φ = sr-after-φ }
+      ; bcorr = sr-bcorr ; stable = sr-stable ; after-φ = sr-after-φ }

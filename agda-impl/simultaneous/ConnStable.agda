@@ -32,7 +32,7 @@ open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-≼; ⊑-trans; �
 import quickcheck.Tabled as Tb
 open import simultaneous.PosDown using (as-ah)
 open import simultaneous.SObs using (lone; ext; module Elaborate)
-open import simultaneous.TableCorr using (Rel; OkAt; Corr; Stable; module Steady; rel-pull; rel-put-pull)
+open import simultaneous.TableCorr using (Rel; OkAt; Corr; Stable; rel-pull; rel-put-pull)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import simultaneous.HorizonCorr using (module Inter)
 open import simultaneous.HorizonConn using (mark)
@@ -312,7 +312,7 @@ module ConnStab {Γ A B} (cx : ConnCx Γ A B) where
 
     -- Where the shallower body is alive at the connect.
     by-alive : CB.Al N q → Cuts.Clear σc (Rel.Bd RS) N q → Res
-    by-alive alq clq = let (x₀ , pl₀) = Steady.pin-pull (Rel.steady RS) le x pl y clq cl hcS in pulled x₀ pl₀ alq
+    by-alive alq clq = let (x₀ , pl₀) = Stable.pin-pull (Rel.stable RS) le x pl y clq cl hcS in pulled x₀ pl₀ alq
 
     -- BEFORE THE HANGS AS PUT: with no elaborated end up to where the pin
     -- is put, the source's hangs lie past it, and the pin is the shallower
@@ -430,7 +430,7 @@ module ConnStab {Γ A B} (cx : ConnCx Γ A B) where
   pin-body {N} {N′} {l = l} {q*} le x pb y cq cp hc =
     let cl = λ {b} {g} (bd : Rel.Bd* Rb N b g) → cp (CB*.bodyB bd)
         hl = λ {b} (bd : Rel.Bd* Rb N b (held q*)) → hc (CB*.bodyB bd)
-        (x₀ , pb₀) = Steady.pin-pull (Rel.steady Rb) le x pb y (λ bd → cq (CB.bodyB bd)) cl hl
+        (x₀ , pb₀) = Stable.pin-pull (Rel.stable Rb) le x pb y (λ bd → cq (CB.bodyB bd)) cl hl
     in body-put x₀ pb₀ (proj₂ (Cuts.Bounded.fwd-pin (Rel.bounded* Rb) {N} {q*} {l} cl hl le {l} (≼-refl {l})) y)
 
   -- A burst pin's, the elaborated pin the connect's own.

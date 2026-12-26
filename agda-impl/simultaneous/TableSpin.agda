@@ -110,21 +110,14 @@ module SpinTab {A : Set} (p p* : Pos) where
     ; side = S ; side* = S*
     ; bcorr = λ N → Sub.restrict inj₁ (λ { (_ , ()) })
         (SpinPair.corr p p* N (φ′ N) (λ _ → ⊥) (λ _ _ → ⊥) rows* (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()))
-    ; across = record { back-clear = λ _ x _ _ cl* → back-clear′ x cl* ; put-clear = λ _ _ () }
-    ; steady = record { img = λ _ _ _ _ _ _ → (λ ()) , refl ; put = λ _ _ _ () ; pin-pull = λ _ _ () }
+    ; stable = record { pull = λ {N} {N′} _ x _ _ cl* → pull {N} {N′} x cl* , (λ ()) , refl ; put-pull = λ _ _ () ; pin-pull = λ _ _ () }
     ; after-φ = λ {_} {k} _ _ _ → ≺→≼ {p*} {p* ⊕ [ lastL k ]} (≺-ext p* []) }
     where
-      -- Every tick a cut lists lies before its hang.
-      at-cut : ∀ {N k e} → TR (P N) k e → Cuts.Clear (λ N → TR (P N)) (SpinB.Bd {A} p) N k
-      at-cut x (refl , refl) with sp→ x
-      ... | _ , lt , refl , _ = ix-asc p lt
-
-      -- A deeper tick whose image lies before a cut's elaborated hang lies
-      -- before its plain one: the same index.
-      back-clear′ : ∀ {N N′ k e} → TR (P N′) k e → Cuts.Clear (λ N → TR (Q N)) (SpinB.Bd {IE A} p*) N (φ′ N′ k)
-                  → Cuts.Clear (λ N → TR (P N)) (SpinB.Bd {A} p) N k
-      back-clear′ {N} {N′} x cl* (refl , refl) with sp→ x
-      ... | i , _ , refl , _ = ix-asc p (ix-back p* (subst (_≺ (p* ⊕ [ ix (3 + N) ])) (φ-ix {N′} i) (cl* (refl , refl))))
+      -- A deeper tick whose image lies before a cut's elaborated hang is
+      -- the cut's: its index is.
+      pull : ∀ {N N′ k e} → TR (P N′) k e → Cuts.Clear (λ N → TR (Q N)) (SpinB.Bd {IE A} p*) N (φ′ N′ k) → TR (P N) k e
+      pull {N} {N′} x cl* with sp→ x
+      ... | i , _ , refl , refl = sp← (ix-back p* (subst (_≺ (p* ⊕ [ ix (3 + N) ])) (φ-ix {N′} i) (cl* (refl , refl))))
 
       rows* : ∀ {N k e} → SpinB.c {A} p N k e → Σ (Ev (IE A)) (SpinB.c {IE A} p* N (φ′ N k))
       rows* {N} x with sp→ x

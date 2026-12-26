@@ -17,7 +17,7 @@ open import denotation.EmissionSet using (_≺_; _≼_; module Connecting)
 open import denotation.Laws.Modulus using (≺→≼; ≺-≼-≺; ≺-trans; ≺-ext)
 open import denotation.Position using (ix; _⊕_)
 open import simultaneous.TablePos using (Tab*; Tab)
-open import simultaneous.TableCorr using (Rel; module Rel; OkAt; across-of; steady-of)
+open import simultaneous.TableCorr using (Rel; module Rel; OkAt)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.HorizonConn using (PairOwes; module PairOwes)
 open import simultaneous.HorizonCorr using (module Inter; module Sub; Own; OwnPut)
@@ -101,4 +101,4 @@ module ConnRec {Γ A B} (cx : ConnCx Γ A B) where
   ct-rel : Rel Sp P Q ct-bd ct-bd* p p*
   ct-rel = record
     { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = Heard ρι ρ* ; corr = ct-corr ; side = ct-side ; side* = ct-side*
-    ; after-φ = ct-after-φ ; bcorr = ct-bcorr ; across = across-of ct-bcorr stable ; steady = steady-of stable }
+    ; after-φ = ct-after-φ ; bcorr = ct-bcorr ; stable = stable }

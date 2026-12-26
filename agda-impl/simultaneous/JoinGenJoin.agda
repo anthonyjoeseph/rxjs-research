@@ -21,7 +21,7 @@ open import denotation.Events using (Timeline)
 import quickcheck.Tabled as Tb
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
-open import simultaneous.TableCorr using (OkAt; Rel; Corr; Stable; across-of; steady-of)
+open import simultaneous.TableCorr using (OkAt; Rel; Corr; Stable)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (Ren)
 open import simultaneous.TableDen using (Aligned; Admits)
@@ -83,7 +83,7 @@ module JoinGenJoin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
     rel : Rel Sp (Pd op) Q′ (jbd op) (jbd* op) p c₁
     rel = record
       { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = Heard ρι ρ* ; corr = j-corr ; side = pd-side op ; side* = core-side op
-      ; bcorr = j-bcorr ; across = across-of (λ N → j-bcorr N) j-stable ; steady = steady-of j-stable ; after-φ = mg-after-φ }
+      ; bcorr = j-bcorr ; stable = j-stable ; after-φ = mg-after-φ }
 
     j-put-past : ∀ N ⦃ _ : OkAt Sp N ⦄ → PutPast rel N
     j-put-past N x sh nl x′ (pl , _) lt = JoinGenPast.GenPast.By.j-put-past n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO Hd H Rs N x sh nl x′ pl lt

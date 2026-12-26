@@ -81,7 +81,7 @@ hot-rows-ends n s uρ p E {N} bd x = E bd (proj₁ (sound (hot-ex n s uρ p N) x
 -- Each lies past its source's subscription.
 hot-after : ∀ {Γ A} n (s : Obs Timeline Γ A) {ρ : ℕ → All Tb.Listed Γ} (uρ : ∀ N → UncutEnv (ρ N)) p {N y e}
           → Rows (hotOf (srcL n s uρ p N)) y e → (p ⊕ [ ix 1 ]) ≼ y
-hot-after n s {ρ} uρ p {N} x = after-ok (3 + N) n s {ρ N} (p ⊕ [ ix 1 ]) (proj₁ (sound (hot-ex n s uρ p N) x))
+hot-after n s {ρ} uρ p {N} x = after-ok (3 + N) n s (uρ N) (p ⊕ [ ix 1 ]) (proj₁ (sound (hot-ex n s uρ p N) x))
 
 -- A HOT'S ROWS settle where its source's are.
 hot-rows-settle : ∀ {Γ A} n (s : Obs Timeline Γ A) {ρ : ℕ → All Tb.Listed Γ} (uρ : ∀ N → UncutEnv (ρ N)) p {Bd : ℕ → Pos → Tag → Set}

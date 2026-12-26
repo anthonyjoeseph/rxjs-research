@@ -646,10 +646,10 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     { bounded   = PdB.bounded op
     ; func      = λ {N} → pd-func {op} {N}
     ; flat      = λ {N} → pd-flat {op} {N}
-    ; pin-in    = λ {N} x → pin-ok (3 + N) n (flatMap op f s) {ρ N} p (pd-sub {op} {N} x)
+    ; pin-in    = λ {N} x → pin-ok (3 + N) n (flatMap op f s) (uρ N) p (pd-sub {op} {N} x)
     ; got       = λ N → got-bind (unpinAt (srcPins N)) (got-ok (3 + N) n (flatMap op f s) {ρ N} (uρ N) p)
-    ; after     = λ {N} x → after-ok (3 + N) n (flatMap op f s) {ρ N} p (pd-sub {op} {N} x)
-    ; pin-after = λ {N} x → pin-after-ok (3 + N) n (flatMap op f s) {ρ N} p (pd-sub {op} {N} x) }
+    ; after     = λ {N} x → after-ok (3 + N) n (flatMap op f s) (uρ N) p (pd-sub {op} {N} x)
+    ; pin-after = λ {N} x → pin-after-ok (3 + N) n (flatMap op f s) (uρ N) p (pd-sub {op} {N} x) }
 
   core-side : ∀ op → Side (λ N → listC (3 + N) n (core op) (ρ*c N) c₁) (jbd* op) c₁
   core-side op = tab-side false n (core op) ρ*c uρ*c Dc c₁ ad₁
