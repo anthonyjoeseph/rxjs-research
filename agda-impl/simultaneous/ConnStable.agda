@@ -30,6 +30,7 @@ open import denotation.EmissionSet using (Ev; out; end; skip; pin; Unpinned; _�
 open import denotation.Laws.Modulus using (AgreeTo; upto; ≺-absurd; ≺-ext; ≺-≼-≺; ≼-≺-≺; ≺-irrefl; ≺-trans; ≼-refl; ≼-trans; ≼-or-≻; ≼-split)
 open import denotation.Laws.Worlds using (inW; module InvAt; _⊑_; ⊑-refl; ⊑-≼; ⊑-trans; ⊑-snoc; ⊑-snoc⁺; ⊑-inside; inside-⊑)
 import quickcheck.Tabled as Tb
+open import simultaneous.PosDown using (as-ah)
 open import simultaneous.SObs using (lone; ext; module Elaborate)
 open import simultaneous.TableCorr using (Rel; OkAt; Corr; Stable; module Steady; rel-pull; rel-put-pull)
 open import denotation.Laws.BoundedInv using (end-uniq)
@@ -192,8 +193,7 @@ module ConnStab {Γ A B} (cx : ConnCx Γ A B) where
   ... | _ , l₂ = sib-in p j a₀ n₀j (λ lt → ≺-absurd {p ⊕ [ ix 2 ]} {j} lt (Equivalence.from o₂ l₂)) n₂j
 
   sib-ahead : ∀ N ⦃ _ : OkAt Sp N ⦄ {i} → ¬ i ≡ 1 → ∀ {j e l} → σc N j e → Rel.Put RS N j l → Ahead j l (p ⊕ [ ix i ]) (p* ⊕ [ ix i ])
-  sib-ahead N ne x pl = RestAt.put-ahead RR N (ct-sib-fair N ne)
-    (sib-apart (admits-at (lw env) a N) ne (inW (InvAt.world (tab-at n s uρ (lw env) (admits-step (lw env) a) N) x))) x pl
+  sib-ahead N ne x pl = as-ah (RestAt.put-ahead RR N (ct-sib-fair N ne) x pl)
 
   burst→ : ∀ {N j e l₀} ⦃ _ : OkAt Sp N ⦄ → σc N j e → Pσ N j l₀ → T (inside (p ⊕ [ ix 1 ]) j) → T (inside r* l₀)
   burst→ {N} {j} x (inj₁ (refl , (_ , x′ , un , nl))) ins =

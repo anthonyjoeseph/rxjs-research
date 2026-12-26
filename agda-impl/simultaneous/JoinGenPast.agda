@@ -78,13 +78,13 @@ module JoinGenPast {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
 
       -- A lane's put past a row fair to the lane before it.
       pp-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e₀ l k₁} (xo : oM N q (out a)) → RT N xo k e₀ → RS N xo ≺ k → Put′ N k l
-              → SFair N xo asRow k₁ (φ′ N k₁) → ¬ k₁ ⊑ k → k₁ ≺ k → φ′ N k₁ ≺ l
-      pp-fair N {k = k} {l = l} {k₁ = k₁} xo y ly pl F nu lt = go (lput N xo y ly pl)
+              → SFair N xo asRow k₁ (φ′ N k₁) → k₁ ≺ k → φ′ N k₁ ≺ l
+      pp-fair N {k = k} {l = l} {k₁ = k₁} xo y ly pl F lt = go (lput N xo y ly pl)
         where
           go : LPut N xo k l → φ′ N k₁ ≺ l
           go (l′ , pu , x , refl) =
             ≺-≼-≺ {φ′ N k₁} {l′} {l′ ⊕ [ x ]}
-              (proj₁ (ahead-back (RL′.put-ahead (RC N xo) N ⦃ rc-ok N xo ⦄ {k₁} {φ′ N k₁} F {k} {_} {l′} nu (rt-tab N xo y) pu) lt))
+              (proj₁ (ahead-back (as-ah (RL′.put-ahead (RC N xo) N ⦃ rc-ok N xo ⦄ {k₁} {φ′ N k₁} F {k} {_} {l′} (rt-tab N xo y) pu)) lt))
               (⊑-≼ {l′} {l′ ⊕ [ x ]} ([ x ] , refl))
 
       -- A hand-off's put past a row fair to its lane before it: the row
@@ -158,7 +158,7 @@ module JoinGenPast {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       pp-lanes N {k = k} {l = l} xo y ly sh nh nl xo′ y′ ly′ pl ne nu lt = go (lanes-fair N xo′ xo (λ e → ne (sym e)))
         where
           go : Clear N xo (RS N xo′) (laneX (RS* N xo′)) ⊎ Clear N xo′ (RS N xo) (laneX (RS* N xo)) → φ′ N k ≺ l
-          go (inj₁ C) = pp-fair N xo′ y′ ly′ pl (lp-row N xo (Clear.lane C) y ly (λ _ → refl) (sh-un sh) nl (kept-row N xo y nh)) nu lt
+          go (inj₁ C) = pp-fair N xo′ y′ ly′ pl (lp-row N xo (Clear.lane C) y ly (λ _ → refl) (sh-un sh) nl (kept-row N xo y nh)) lt
           go (inj₂ C) = subst (_≺ l) (sym (lane-img N xo y ly)) (ord-ext (lZs (RC N xo) k) [] (proj₂ ab) (proj₁ ab))
             where
               ab : (φL (RC N xo) k ≺ l) × ¬ φL (RC N xo) k ⊑ l

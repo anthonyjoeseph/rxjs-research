@@ -330,8 +330,7 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
           hang-before N {q} {a} {k} {e} {z} {q₂} {a₂} xo y (inj₂ P) x ne lt = go (≼-or-≻ z (val* N q₂))
             where
               ah : Ahead k z q₂ (val* N q₂)
-              ah = RestAt.put-ahead (Out.rest (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄ (val-fair N xo x ne)
-                     (MergeSeats.MergeSeat.src-nlane n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J {N} {q} {a} {k} {e} {q₂} {out a₂} xo y x ne) y P
+              ah = as-ah (RestAt.put-ahead (Out.rest (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄ (val-fair N xo x ne) y P)
               go : z ≼ val* N q₂ ⊎ val* N q₂ ≺ z → val* N q₂ ≺ z
               go (inj₂ h) = h
               go (inj₁ h) = ⊥-elim ([ (λ zv → ≺-irrefl {k} (≺-trans {k} {q₂} {k} (Equivalence.from (proj₁ ah) zv) lt))

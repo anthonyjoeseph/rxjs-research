@@ -33,7 +33,7 @@ open import simultaneous.HorizonCorr using (module Inter; module SubX; Own; OwnP
 open import simultaneous.HorizonConn using (Mark)
 open import simultaneous.TablePos using (asRoot; Order; Lvl; Placed; shownᵇ; Alike; alike; cut; cut-put; _⊕ˡ_; ⊕ˡ-++; ⊑-⊕ˡ; ord-down)
 open import simultaneous.TableDen using (AlignedAt)
-open import simultaneous.TableFair using (EnvCut; BdFair; bdFair; back; Parts; fair-rt; fair-wk; fair-ord; ord-meet; seat-of; seat-root)
+open import simultaneous.TableFair using (EnvCut; BdFair; bdFair; back; Parts; fair-rt; fair-wk; fair-ord; ord-meet; seat-of; seat-root; clears; puts)
 open import simultaneous.TableEnv using (Rest; RestAt; maps; PutPast; relMap; shown-un)
 open import simultaneous.TableHot using (reader*; SrcHang; module ConnEnv)
 open import simultaneous.PosDown using (before-lane; lvl-sub*; lvl-dn*; pl-sub*; down)
@@ -41,6 +41,7 @@ open import simultaneous.CutAlike using (pl-dn; lvl-placed; env-cut)
 open import simultaneous.SibFair using (sib-fair)
 open import simultaneous.OwnSib using (past-behind)
 open import simultaneous.ConnCx using (ConnCx; module ConnCx)
+open import simultaneous.ConnPos using (if-t→)
 open import simultaneous.ConnTable using (module Conn)
 open import simultaneous.ConnRecord using (module ConnRec)
 open import simultaneous.ConnFair using (module ConnFair)
@@ -227,7 +228,7 @@ module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
       (λ {c} {x} {x*} F → ord-down {c} {x} {x*} {y} {m} (l ∷ ls) (l* ∷ ls*) (c-twin N F o))
 
   pZ : ∀ N ⦃ _ : OkAt Sp N ⦄ → ZC N p p*
-  pZ N = env-cut (maps env) ρ N (λ i → al i N) , bdFair
+  pZ N = env-cut (maps env) ρ N (λ i → al i N) (puts (clears (seat-of lk N)) refl) , bdFair
     (λ (_ , x , un , nl) → p-below N (own-c x un nl))
     (λ {b} F _ → ord-meet {b} (fair-ord F)) (λ G → fair-rt (back G))
 
@@ -263,7 +264,9 @@ module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
     ; put-apart  = λ N x pl x′ un nl → p-apart N (put-c x pl) (own-c x′ un nl)
     ; put-past   = c-put-past
     ; twin       = λ N F x un nl → c-twin N F (own-c x un nl)
-    ; put-ahead  = λ N F nu x pl → p-ahead N F nu (put-c x pl)
+    ; put-ahead  = λ N F x pl → p-ahead N F (put-c x pl)
+    ; put-twin   = λ N x nw pl x′ un nl → p-twin N (put-c x pl) (λ (e , bx , un₀ , nl₀) → nw (e , ct-conn← (Connecting.body bx) , un₀ , (λ lt → nl₀ (if-t→ (body-true bx) lt))))
+        (λ { refl → nw (_ , x′ , un , nl) }) (own-c x′ un nl)
     ; put-to     = λ N ec F x pl → p-to N ec F (put-c x pl)
     ; put-from   = λ N wd ec F x pl → p-from N wd ec F (put-c x pl)
     ; pin-fair   = c-pin-fair

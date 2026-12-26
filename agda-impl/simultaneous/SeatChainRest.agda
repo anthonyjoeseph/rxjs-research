@@ -33,7 +33,7 @@ open import simultaneous.SibFair using (sib-twin)
 open import simultaneous.TableCorr using (OkAt; Rel)
 open import simultaneous.TableDen using (Admits; Aligned; AlignedAt; tab-at; w-mono⁼; dbd; dlist)
 open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out; RestAt; World; at-hot; module SameBd)
-open import simultaneous.TableFair using (BdFair; LinkedOn; lv-of; Fair; Good; good; there′; back; fair-to; fair-dn; fair-ext; Watches; watch; beyond)
+open import simultaneous.TableFair using (BdFair; LinkedOn; lv-of; Fair; Good; good; there′; back; fair-to; fair-dn; fair-ext; Abroad; abroad; beyond)
 open import simultaneous.TablePos using (asRow; asRoot; Ren; Tab; Tab*; wk; _⊕ˡ_; ⊑-⊕ˡ; Order; ord-down; Lvl; cut; twin-ext)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.LaneCorr using (module LaneCorr)
@@ -155,7 +155,7 @@ module SeatChainRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline 
     -- fair to every lane.
     chain-back : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → (∀ {q a} (xo : oM N q (out a)) → Chain N xo → SFair N xo asRow w w*)
                → (∀ {q a} → oM N q (out a) → ∀ ls* → Fair Ψ ρ N w w* asRow (q ⊕ [ ix 1 ]) (own* N q ls*))
-               → Watches Ψ ρ N w w* → ∀ {q a} {xo : oM N q (out a)} → Chain N xo → LRow N xo w w*
+               → Abroad Ψ ρ N w w* → ∀ {q a} {xo : oM N q (out a)} → Chain N xo → LRow N xo w w*
     chain-back N {w} {w*} T₀ O₀ _ {xo = xo} (own ls* e e*) = subst₂ (Fair Ψ ρ N w w* asRow) (sym e) (sym e*) (O₀ xo ls*)
     chain-back N T₀ O₀ W (queued {xo₁ = xo₁} B C) = back (step-good N B (good (T₀ xo₁ C) (chain-back N T₀ O₀ W C) W))
 
@@ -171,7 +171,7 @@ module SeatChainRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline 
     src-back : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b e} {xo : oM N q (out a)} → Chain N xo → oM N b e → (∀ {a′} → ¬ e ≡ out a′) → Unpinned e → ¬ RO.Late N b
              → ∀ l ls l* ls* → LRow N xo (b ⊕ˡ (l ∷ ls)) (RO.φ N b ⊕ˡ (l* ∷ ls*))
     src-back N C xb nv un nl l ls l* ls* = chain-back N (λ _ C′ → SrcClear.rows (chain-src N C′) (l ∷ ls) (l* ∷ ls*) xb un nv nl)
-      (λ x ws* → own-below-back N x ws* xb un nl (λ { refl → nv (RO.func xb x) }) l ls l* ls*) (watch (SR.own-seat N xb un nl l ls l* ls*)) C
+      (λ x ws* → own-below-back N x ws* xb un nl (λ { refl → nv (RO.func xb x) }) l ls l* ls*) (abroad (SR.own-seat N xb un nl l ls l* ls*)) C
 
     -- Under a value's marker: another value's lane by the source's row,
     -- its own a child beside.
@@ -187,7 +187,7 @@ module SeatChainRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline 
     mark-back N {b = b} {xo = xo} C xb l ls l* ls* =
       subst (λ v → LRow N xo ((b ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls)) (v ⊕ˡ (l* ∷ ls*))) (sym (mg-φ-mark N xb))
         (chain-back N (λ _ C′ → SrcClear.marks (chain-src N C′) (l ∷ ls) (l* ∷ ls*) xb) (λ x ws* → own-mark-back N x ws* xb l ls l* ls*)
-          (watch (SR.own-seat N xb tt (nlv N xb) (ix 0) (l ∷ ls) (sub c₁) (ix 1 ∷ ix 0 ∷ ix 0 ∷ l* ∷ ls*))) C)
+          (abroad (SR.own-seat N xb tt (nlv N xb) (ix 0) (l ∷ ls) (sub c₁) (ix 1 ∷ ix 0 ∷ ix 0 ∷ l* ∷ ls*))) C)
 
     ----------------------------------------------------------------------
     -- THE HANGS.

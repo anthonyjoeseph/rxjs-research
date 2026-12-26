@@ -24,6 +24,7 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; _≟ⁱ_; ix; sub; last; _⊕_)
+open import simultaneous.PosDown using (as-ah)
 open import simultaneous.Instants using (_≺ⁱ_; ≺-instant; instant-≺; btw)
 open import Relation.Nullary using (yes; no)
 open import denotation.Events using (Timeline; fresh)
@@ -489,8 +490,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     lane-put-x N {k = k} {l = l} {k′ = k′} xo y ly pl F lt = go (lput-x {N} {RC N xo} {k} {l} (lane-put→ xo y ly pl))
       where
         go : ∀ {l} → (Σ Pos λ l′ → Rel.Put (Out.rel (LaneRec.lane (RC N xo))) N k l′ × Σ Label λ x → l ≡ l′ ⊕ [ x ]) → l ≼ φ′ N k′
-        go (l′ , pu , x , refl) = ahead-put {k} {l′} {k′} {φ′ N k′} {x} (RL′.put-ahead (RC N xo) N ⦃ rc-ok N xo ⦄ F
-          (λ u → ≺-irrefl {k} (≺-≼-≺ {k} {k′} {k} lt (⊑-≼ u))) (rt-tab N xo y) pu) lt
+        go (l′ , pu , x , refl) = ahead-put {k} {l′} {k′} {φ′ N k′} {x} (as-ah (RL′.put-ahead (RC N xo) N ⦃ rc-ok N xo ⦄ F (rt-tab N xo y) pu)) lt
 
     -- A lane's put before an end handed off fair to the lane.
     lane-put-hand : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e₀ l c c*} (xo : oM N q (out a)) → RT N xo k e₀ → RS N xo ≺ k → Put′ N k l
@@ -502,7 +502,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         go : ∀ {l} → (Σ Pos λ l′ → Rel.Put (Out.rel (LaneRec.lane (RC N xo))) N k l′ × Σ Label λ x → l ≡ l′ ⊕ [ x ]) → l ≼ c*
         go (l′ , pu , x , refl) = past (below-mark {l′} {c*} (Equivalence.to (proj₁ ah) lt′))
           where
-            ah = RL′.put-ahead (RC N xo) N ⦃ rc-ok N xo ⦄ F (λ u → ≺-irrefl {k} (≺-≼-≺ {k} {c ⊕ [ ix 0 ]} {k} lt′ (⊑-≼ u))) (rt-tab N xo y) pu
+            ah = as-ah (RL′.put-ahead (RC N xo) N ⦃ rc-ok N xo ⦄ F (rt-tab N xo y) pu)
             nu : ¬ l′ ⊑ c*
             nu u = proj₁ (proj₂ ah) (⊑-trans u (⊑-snoc⁺ c*))
             past : l′ ≺ c* ⊎ l′ ≡ c* → (l′ ⊕ [ x ]) ≼ c*

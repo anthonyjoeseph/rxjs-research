@@ -246,7 +246,7 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         where
           go : ∀ {l} → (Σ Pos λ l′ → Rel.Put (Out.rel (LaneRec.lane (RC N xo))) N k l′ × Σ Label λ x → l ≡ l′ ⊕ [ x ]) → l ≺ z* → k ≺ z
           go (l′ , pu , x , refl) h =
-            [ (λ g → g) , ⊥-elim ]′ (RestAt.put-from (Out.rest (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄ nw (cut-from (maps env) ρ N ec) F (rt-tab N xo y) pu
+            [ proj₁ , ⊥-elim ]′ (RestAt.put-from (Out.rest (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄ nw (cut-from (maps env) ρ N ec) F (rt-tab N xo y) pu
               (≺-trans {l′} {l′ ⊕ [ x ]} {z*} (≺-ext l′ []) h))
 
       -- A LANE QUEUED UNDER ANOTHER'S END subscribes under the end on both
