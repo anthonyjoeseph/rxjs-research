@@ -29,7 +29,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; con
 
 open import denotation.Position using (Pos; root; frame; cascade; ix; sub; last; _∙_; _≟ᵖ_; _≟ⁱ_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; _≺_)
+open import denotation.EmissionSet using (Ev; out; skip; end; pin; Few; ⟦_⟧; _≺_)
 open import denotation.Laws.Worlds using (here)
 open import denotation.Read using (Run; _∷_)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ≺-≼-≺)
@@ -41,6 +41,8 @@ open import simultaneous.Shut using (r₀)
 open import simultaneous.Instants using (frame-below)
 open import simultaneous.Reaching using (reach-row)
 open import simultaneous.Held using (held)
+open import simultaneous.EnterFew using (enter-few)
+open import simultaneous.TopRows using (core-of; core-wrap; core-begin; frame-first; module Top)
 open import simultaneous.HeldConnect using (⊑-≼)
 open import simultaneous.Readings using (instantOf; stamped)
 open import denotation.Simultaneity using (between)
@@ -292,19 +294,58 @@ name-instant (cascade t e last ∙ _)     = refl
 name-instant (cascade t e (ix _) ∙ _)   = refl
 name-instant (cascade t e (sub _) ∙ _)  = refl
 
--- THE INSTANT STRUCTURE: the subscribe mark sits in the frame, at most
--- once, before every begin, every value past it async, and every value
--- precedes the completion.
-postulate
-  sub-frame : ∀ {A} (o : SObs [] A) {k n} → elaborated o k (out (instEmit (mark Marks.subscribed) n)) → instantOf k ≡ frame
-  sub-first : ∀ {A} (o : SObs [] A) {k n} → elaborated o k (out (instEmit (mark Marks.begin) n))
-            → Σ Pos λ ks → Σ Pos λ m → elaborated o ks (out (instEmit (mark Marks.subscribed) m)) × ks ≺ k
-  sub-one   : ∀ {A} (o : SObs [] A) {k k′ m m′} → elaborated o k (out (instEmit (mark Marks.subscribed) m))
-            → elaborated o k′ (out (instEmit (mark Marks.subscribed) m′)) → k ≡ k′
-  sub-async : ∀ {A} (o : SObs [] A) {ks m k a j} → elaborated o ks (out (instEmit (mark Marks.subscribed) m))
+-- THE INSTANT STRUCTURE, read off the top's rows (`Top`): the subscribe
+-- mark sits in the frame, at most once, before every row of a later
+-- instant but the completion, and every value precedes the completion.
+module _ {A} (o : SObs [] A) where
+  open Top (core-of o) (core-wrap o) (core-begin o) using (sub-at; sub-or-done; before-done; frame-m₁; begin-late; end-done; module B)
+
+  sub-frame : ∀ {k n} → elaborated o k (out (instEmit (mark Marks.subscribed) n)) → instantOf k ≡ frame
+  sub-frame y = cong instantOf (sub-at y)
+
+  sub-one : ∀ {k k′ m m′} → elaborated o k (out (instEmit (mark Marks.subscribed) m))
+          → elaborated o k′ (out (instEmit (mark Marks.subscribed) m′)) → k ≡ k′
+  sub-one y y′ = trans (sub-at y) (sym (sub-at y′))
+
+  sub-async : ∀ {ks m k a j} → elaborated o ks (out (instEmit (mark Marks.subscribed) m))
             → elaborated o k (out (instEmit (value a) j)) → ks ≺ k → Async k
-  done-last : ∀ {A} (o : SObs [] A) {kv a n kc m} → elaborated o kv (out (instEmit (value a) n))
+  sub-async {k = k} y v lt fr = ≺-absurd {k} {B.m₁} (frame-m₁ v (λ ()) fr) (subst (_≺ k) (sub-at y) lt)
+
+  done-last : ∀ {kv a n kc m} → elaborated o kv (out (instEmit (value a) n))
             → elaborated o kc (out (instEmit (mark Marks.completed) m)) → kv ≺ kc
+  done-last v c = before-done v (λ ()) c
+
+  sub-before : ∀ {k x} → elaborated o k (out x) → (∀ {m} → x ≢ instEmit (mark Marks.completed) m) → Async k
+             → Σ Pos λ ks → Σ Pos λ m → elaborated o ks (out (instEmit (mark Marks.subscribed) m)) × ks ≺ k
+  sub-before {k} {x} y nd as = at (sub-or-done mk (enter-few (⟦ elaborate (plain o) ⟧ []ᴬ) root {k} {out x} y tt))
+    where
+      mk : B.m₁ ≺ k
+      mk = frame-first {B.m₁} {k} refl as
+
+      at : (Σ Pos λ n → elaborated o B.m₁ (out (instEmit (mark Marks.subscribed) n)))
+           ⊎ (Σ Pos λ c → Σ Pos λ n → elaborated o c (out (instEmit (mark Marks.completed) n)) × c ≺ B.m₁)
+         → Σ Pos λ ks → Σ Pos λ m → elaborated o ks (out (instEmit (mark Marks.subscribed) m)) × ks ≺ k
+      at (inj₁ (n , z))          = B.m₁ , n , z , mk
+      at (inj₂ (c , n , z , cm)) = ⊥-elim (≺-absurd {B.m₁} {k} mk (≺-trans {k} {c} {B.m₁} (before-done y nd z) cm))
+
+  sub-first : ∀ {k n} → elaborated o k (out (instEmit (mark Marks.begin) n))
+            → Σ Pos λ ks → Σ Pos λ m → elaborated o ks (out (instEmit (mark Marks.subscribed) m)) × ks ≺ k
+  sub-first y = sub-before y (λ ()) (begin-late y)
+
+  -- The completion precedes the end.
+  done-before-end : ∀ {k} → elaborated o k end → Σ Pos λ c → Σ Pos λ n → elaborated o c (out (instEmit (mark Marks.completed) n)) × c ≺ k
+  done-before-end = end-done
+
+  -- A FRAME A READER LEAVES IS CLOSED past its values, by the subscribe
+  -- mark or the completion.
+  -- The later row is needed: a `defer` looping in its own subscribe sends
+  -- frame values with no end, and no mark after them.
+  frame-closes : ∀ {q a j b} → elaborated o q (out (instEmit (value a) j)) → instantOf q ≡ frame → Async b → Few (elaborated o) b
+               → Σ Pos λ s → Σ Marks.Mark λ m → Σ Pos λ n → elaborated o s (out (instEmit (mark m) n))
+                 × (m ≡ Marks.subscribed ⊎ m ≡ Marks.completed) × q ≺ s × instantOf s ≡ frame
+  frame-closes {b = b} v fr as F with sub-or-done (frame-first {B.m₁} {b} refl as) F
+  ... | inj₁ (n , z)          = B.m₁ , _ , n , z , inj₁ refl , frame-m₁ v (λ ()) fr , refl
+  ... | inj₂ (c , n , z , cm) = c , _ , n , z , inj₂ refl , before-done v (λ ()) z , frame-below {c} {B.m₁} cm refl
 
 -- Every emit met is stamped with the last begin before it.
 stamp-at : ∀ {A} (o : SObs [] A) {k x} → elaborated o k (out x)

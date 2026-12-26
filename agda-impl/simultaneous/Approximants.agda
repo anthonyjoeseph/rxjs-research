@@ -1,8 +1,8 @@
 {-# OPTIONS --guardedness #-}
 
 -- THE ERASURE'S ROW FACTS, CARRIED FROM THE APPROXIMANTS TO THE MEANING.
--- At each approximant the elaborated run carries the plain one
--- (`erasingₙ`), so there the i-th value is the i-th, at one rank, its
+-- At each approximant the program's elaboration, where the top subscribes
+-- it (`core`), carries the plain run (`erasingₙ`), so there the i-th value is the i-th, at one rank, its
 -- instant over exactly when the other's is, and either side ends exactly
 -- when the other does.  Each fact reaches the meaning by the
 -- approximants' truth (`denotation.Laws.Truthful`): a row of the meaning
@@ -35,8 +35,7 @@ open import Relation.Nullary.Decidable.Core using (T?)
 open import Tree using (Obs)
 open import denotation.Position using (Pos; root; instant; _≟ᵖ_; _≟ⁱ_; _<ᵖ_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Ev; out; end; Unpinned; EmissionSet; Few; Seen; Proper; _≺_; _≼_; module Values; enter;
-  approx; ⟦_⟧)
+open import denotation.EmissionSet using (Ev; out; end; EmissionSet; Few; Seen; Proper; _≺_; _≼_; module Values; enter; approx; ⟦_⟧)
 open import denotation.Read using (Visible)
 open import denotation.Laws.Modulus using (AgreeTo; ⟨_⟩; upto; AgreeTo-sym; ≼-refl; ≺→≼; ≼-trans; ≼-split; ≼-or-≻; ≺-≼-≺; ≼-≺-≺)
 open import denotation.Laws.Worlds using (Ok; Hots; InvAt; ⊑-refl)
@@ -49,23 +48,29 @@ open import denotation.Laws.Truthful using (reached; never-lies; finite-true)
 open import simultaneous.InstEmit using (instEmit; value; mark; valuesOf)
 open import simultaneous.SObs using (SObs; plain; lone; module Elaborate)
 open import simultaneous.Instants using (_≺ⁱ_; ≺-instant; instant-≺)
-open import simultaneous.Relations using (Rank; Before; Over; Left; elaborated; events)
+open import simultaneous.Relations using (Rank; Before; Over; Left; events)
 open import simultaneous.Reaching using (visible-unpinned)
 open import simultaneous.EnterFew using (enter-few)
 open import denotation.Laws.Shows using (k-shows)
 open import denotation.Laws.ShowsEv using (sk-approx)
-open import simultaneous.Listing using (Listing; listedₙ)
+open import simultaneous.Listing using (Listing)
 open import simultaneous.Reach using (module Reached)
-open import simultaneous.Attribution using (Live; Single; V; vrow; Attribution; Every; One; Reads; module Attributed)
-open import simultaneous.TableErasure using (module At)
+open import simultaneous.Attribution using (Live; Single; V; vrow; Every; One; Reads)
+open import simultaneous.Attributed using (Attribution; module Attributed)
+open import simultaneous.TableErasure using (erasingᵀ)
+import simultaneous.RootErasure as RE
+open import simultaneous.TableTop using (core₀)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elaborate)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab)
 open Values using (Nth)
 open Equivalence using (to; from)
 
 private
   ok₀ : Ok (Hots []) root
   ok₀ = tt , λ ()
+
+  ok₁ : Ok (Hots []) core₀
+  ok₁ = tt , λ ()
 
 ------------------------------------------------------------------------
 -- What an agreement carries
@@ -153,23 +158,23 @@ module _ {X : Set} {u : EmissionSet X} where
 ------------------------------------------------------------------------
 -- A closed program's approximants and its meaning
 
-module Toward {A : Set} (s : Obs Timeline [] A) where
+module Toward {A : Set} (s : Obs Timeline [] A) (p : Pos) (ok : Ok (Hots []) p) where
   t : EmissionSet A
-  t = enter (⟦ s ⟧ []) root
+  t = enter (⟦ s ⟧ []) p
 
   tₙ : ℕ → EmissionSet A
-  tₙ n = enter (approx n s []) root
+  tₙ n = enter (approx n s []) p
 
   -- Up to a row with finitely many before it: every deep enough approximant.
   reach : ∀ {q} → Few t q → Σ ℕ λ N → ∀ m → N ≤ m → AgreeTo q t (tₙ m)
-  reach = reached s [] (λ ()) root ok₀
+  reach = reached s [] (λ ()) p ok
 
   down : ∀ {q e} → t q e → Visible e → Σ ℕ λ N → ∀ m → N ≤ m → AgreeTo q t (tₙ m)
-  down x v = reach (enter-few (⟦ s ⟧ []) root x (visible-unpinned v))
+  down x v = reach (enter-few (⟦ s ⟧ []) p x (visible-unpinned v))
 
   -- A row an approximant shows: the meaning's, its past too.
   up : ∀ n {q e} → tₙ n q e → Visible e → AgreeTo q (tₙ n) t
-  up n x v = never-lies s [] (λ ()) root ok₀ n (enter-few (approx n s []) root x (visible-unpinned v)) (inj₂ (_ , x , v))
+  up n x v = never-lies s [] (λ ()) p ok n (enter-few (approx n s []) p x (visible-unpinned v)) (inj₂ (_ , x , v))
 
   -- A value's row, either way.
   value-down : ∀ {B : Set} (f : A → List B) {i k a} → Nth (V f t) i k a → Σ ℕ λ N → ∀ m → N ≤ m → AgreeTo k t (tₙ m)
@@ -192,13 +197,13 @@ module Toward {A : Set} (s : Obs Timeline [] A) where
   over-down f {q} tq (lf , inj₂ (ks , h)) = length L , λ m le → left-down f {q} lf m , inj₂ (ks , spent m le)
     where
       fin : Finite t
-      fin = finite-of (enter-few (⟦ s ⟧ []) root tq tt) (λ x qk → proj₁ (h x qk))
+      fin = finite-of (enter-few (⟦ s ⟧ []) p tq tt) (λ x qk → proj₁ (h x qk))
 
       L : List Pos
       L = proj₁ fin
 
       same : ∀ m → length L ≤ m → ∀ {y e} → (t y e → tₙ m y e) × (tₙ m y e → t y e)
-      same m le {y} {e} = within m s [] (λ ()) root ok₀ y e (inj₁ (L , le , λ x _ _ → inj₂ (Any.map (λ { refl → ⊑-refl _ }) (proj₂ fin x))))
+      same m le {y} {e} = within m s [] (λ ()) p ok y e (inj₁ (L , le , λ x _ _ → inj₂ (Any.map (λ { refl → ⊑-refl _ }) (proj₂ fin x))))
 
       spent : ∀ m → length L ≤ m → ∀ {k e} → tₙ m k e → q ≺ k → k ∈ ks × Proper (tₙ m) k e
       spent m le {k} x qk with h (proj₂ (same m le) x) qk
@@ -215,9 +220,9 @@ module Toward {A : Set} (s : Obs Timeline [] A) where
       left : Left f t q
       left {k} x qk ik with ≼-or-≻ k k₁
       ... | inj₁ kk₁ = lf (proj₂ (upto ag₁ {k} kk₁) x) qk ik
-      ... | inj₂ k₁k with InvAt.quiet (inv-⟦⟧ s [] (λ ()) root ok₀) (proj₁ (upto ag₁ {k₁} (≼-refl {k₁})) tk₁) x k₁k
+      ... | inj₂ k₁k with InvAt.quiet (inv-⟦⟧ s [] (λ ()) p ok) (proj₁ (upto ag₁ {k₁} (≼-refl {k₁})) tk₁) x k₁k
       ...   | _ , () , _
-  over-up f n {q} tq (lf , inj₁ (k₁ , e₁ , ((tk₁ , pr₁) , F₁) , qk₁ , inj₁ ne)) = at-first (opening (listedₙ n s) tk₁ F₁)
+  over-up f n {q} tq (lf , inj₁ (k₁ , e₁ , ((tk₁ , pr₁) , F₁) , qk₁ , inj₁ ne)) = at-first (opening (RE.Cut.listing n s p ok) tk₁ F₁)
     where
       later₁ : instant q ≺ⁱ instant k₁
       later₁ = ≺-instant q k₁ qk₁ (λ eq → ne (sym eq))
@@ -229,7 +234,7 @@ module Toward {A : Set} (s : Obs Timeline [] A) where
           F₁′ = proj₁ F₁ , λ {k} x kf → proj₂ F₁ x (≺-≼-≺ {k} {f₁} {k₁} kf fk₁)
 
           ag₁ : AgreeTo f₁ (tₙ n) t
-          ag₁ = never-lies s [] (λ ()) root ok₀ n F₁′ (inj₁ opens)
+          ag₁ = never-lies s [] (λ ()) p ok n F₁′ (inj₁ opens)
 
           sn₁ : Seen (tₙ n) f₁ e′
           sn₁ = (xf , λ {c} xc → ≼-trans {f₁} {k₁} {c} fk₁ (pr₁ xc)) , F₁′
@@ -247,20 +252,22 @@ module Toward {A : Set} (s : Obs Timeline [] A) where
     inj₂ (ks , λ {k} x qk → proj₁ (h (proj₂ eq x) qk) , proj₁ (upto (proper-ag {Q = k} ⟨ (λ {y} {e} _ → eq {y} {e}) ⟩) {k} (≼-refl {k})) (proj₂ (h (proj₂ eq x) qk)))
     where
       eq : ∀ {y e} → (tₙ n y e → t y e) × (t y e → tₙ n y e)
-      eq = finite-true s [] (λ ()) root ok₀ n (finite-of (enter-few (approx n s []) root tq tt) (λ x qk → proj₁ (h x qk)))
+      eq = finite-true s [] (λ ()) p ok n (finite-of (enter-few (approx n s []) p tq tt) (λ x qk → proj₁ (h x qk)))
 
 ------------------------------------------------------------------------
 -- The erasure at each approximant
+
+-- The program's elaboration, where the top subscribes it.
+coreˢ : ∀ {A} → SObs [] A → Obs Timeline [] (IE A)
+coreˢ o = elab (λ i → i) (plain o)
+
+core : ∀ {A} → SObs [] A → EmissionSet (IE A)
+core o = enter (⟦ coreˢ o ⟧ []) core₀
 
 -- One value or none off each elaborated emit.
 single-values : ∀ {A} → Single {IE A} valuesOf
 single-values (instEmit (value a) _) = inj₂ (a , refl)
 single-values (instEmit (mark _) _)  = inj₁ refl
-
--- A plain row that is not a pin is at or before every end.
-unpinned-liveₙ : ∀ n {A} (o : SObs [] A) {k e} → enter (approx n (plain o) []) root k e → Unpinned e → Live (enter (approx n (plain o) []) root) k
-unpinned-liveₙ n o tk up {c} tc ck with InvAt.quiet (inv-approx n (plain o) [] (λ ()) root ok₀) tc tk ck
-... | r , refl , _ = up
 
 -- THE ELABORATION CARRIES THE PLAIN RUN, at each approximant: each
 -- unpinned plain row at or before the end is carried by the elaborated
@@ -295,27 +302,27 @@ unpinned-liveₙ n o tk up {c} tc ck with InvAt.quiet (inv-approx n (plain o) []
 --   many carriers, so no reader reaches it to put it anywhere; only rows
 --   a reader reaches are placed, each in the instant of a carrier.
 erasingₙ : ∀ n {A} (o : SObs [] A)
-         → Attribution Every (One valuesOf) (Reads valuesOf) (enter (approx n (plain o) []) root) (enter (approx n (elaborate (plain o)) []) root) root root
-erasingₙ n o = At.erasingᵀ n o
+         → Attribution Every (One valuesOf) (Reads valuesOf) (enter (approx n (plain o) []) root) (enter (approx n (coreˢ o) []) core₀) root root
+erasingₙ n o = erasingᵀ n o
 
 private
   module Erₙ (n : ℕ) {A : Set} (o : SObs [] A) =
-    Attributed {A} {IE A} {valuesOf} single-values {enter (approx n (plain o) []) root} {enter (approx n (elaborate (plain o)) []) root}
+    Attributed {A} {IE A} {valuesOf} single-values {enter (approx n (plain o) []) root} {enter (approx n (coreˢ o) []) core₀}
       (λ {y} {e} {e′} → InvAt.func (inv-approx n (plain o) [] (λ ()) root ok₀) {y} {e} {e′})
-      (λ {y} {e} {e′} → InvAt.func (inv-approx n (elaborate (plain o)) [] (λ ()) root ok₀) {y} {e} {e′})
+      (λ {y} {e} {e′} → InvAt.func (inv-approx n (coreˢ o) [] (λ ()) core₀ ok₁) {y} {e} {e′})
       (λ {k} {e} → Reached.seen (approx n (plain o) []) root (inv-approx n (plain o) [] (λ ()) root ok₀) {k} {e})
-      (λ {k} {e} → Reached.seen (approx n (elaborate (plain o)) []) root (inv-approx n (elaborate (plain o)) [] (λ ()) root ok₀) {k} {e})
-      (λ {k} {e} → enter-few (approx n (plain o) []) root {k} {e}) (λ {k} {e} → unpinned-liveₙ n o {k} {e})
-      (λ {q} → listedₙ n (plain o) {q}) (λ {q} → listedₙ n (elaborate (plain o)) {q})
+      (λ {k} {e} → Reached.seen (approx n (coreˢ o) []) core₀ (inv-approx n (coreˢ o) [] (λ ()) core₀ ok₁) {k} {e})
+      (λ {k} {e} → enter-few (approx n (plain o) []) root {k} {e}) (λ {k} {e} → RE.live-plain n (plain o) {k} {e})
+      (λ {q} → RE.Cut.listing n (plain o) root ok₀ {q}) (λ {q} → RE.Cut.listing n (coreˢ o) core₀ ok₁ {q})
       (k-shows λ m → sk-approx m n (plain o) [] (λ ()) root ok₀)
       (erasingₙ n o)
 
 ------------------------------------------------------------------------
 -- The erasure in the meaning
 
--- An elaborated program's values, and its plain program's.
-VX : ∀ {A} → SObs [] A → EmissionSet A
-VX o = V valuesOf (elaborated o)
+-- The core's values, and the plain program's.
+VC : ∀ {A} → SObs [] A → EmissionSet A
+VC o = V valuesOf (core o)
 
 VE : ∀ {A} → SObs [] A → EmissionSet A
 VE o = V [_] (events o)
@@ -326,37 +333,37 @@ VE o = V [_] (events o)
 -- exactly when the other does.
 module _ {A : Set} (o : SObs [] A) where
   private
-    module TE = Toward (plain o)
-    module TX = Toward (elaborate (plain o))
+    module TE = Toward (plain o) root ok₀
+    module TX = Toward (coreˢ o) core₀ ok₁
 
     -- A common depth past two.
     past₂ : ∀ N₁ N₂ → N₁ ≤ N₁ ⊔ N₂ × N₂ ≤ N₁ ⊔ N₂
     past₂ N₁ N₂ = m≤m⊔n N₁ N₂ , m≤n⊔m N₁ N₂
 
   opaque
-    erase-x : ∀ {i k a} → Nth (VX o) i k a → Live (elaborated o) k → Σ Pos λ k′ → Nth (VE o) i k′ a × Live (events o) k′
-    erase-x {i} {k} {a} nx lx = carry (TX.value-down valuesOf nx)
+    core-x : ∀ {i k a} → Nth (VC o) i k a → Live (core o) k → Σ Pos λ k′ → Nth (VE o) i k′ a × Live (events o) k′
+    core-x {i} {k} {a} nx lx = carry (TX.value-down valuesOf nx)
       where
-        carry : (Σ ℕ λ N → ∀ m → N ≤ m → AgreeTo k (elaborated o) (TX.tₙ m)) → Σ Pos λ k′ → Nth (VE o) i k′ a × Live (events o) k′
-        carry (N , ag) = back (Erₙ.values-ut N o (nth-ag (ag N ≤-refl) valuesOf (≼-refl {k}) nx) (live-ag (ag N ≤-refl) (≼-refl {k}) lx))
+        carry : (Σ ℕ λ N → ∀ m → N ≤ m → AgreeTo k (core o) (TX.tₙ m)) → Σ Pos λ k′ → Nth (VE o) i k′ a × Live (events o) k′
+        carry (N , ag) = back (Erₙ.values-ut N o (nth-ag (ag N ≤-refl) valuesOf (≼-refl {k}) nx))
           where
             back : (Σ Pos λ k′ → Nth (V [_] (TE.tₙ N)) i k′ a × Live (TE.tₙ N) k′) → Σ Pos λ k′ → Nth (VE o) i k′ a × Live (events o) k′
             back (k′ , ne , le) = k′ , nth-ag (TE.value-up [_] N ne) [_] (≼-refl {k′}) ne , live-ag (TE.value-up [_] N ne) (≼-refl {k′}) le
 
-    erase-e : ∀ {i k′ a} → Nth (VE o) i k′ a → Live (events o) k′ → Σ Pos λ k → Nth (VX o) i k a × Live (elaborated o) k
-    erase-e {i} {k′} {a} ne le = carry (TE.value-down [_] ne)
+    core-e : ∀ {i k′ a} → Nth (VE o) i k′ a → Live (events o) k′ → Σ Pos λ k → Nth (VC o) i k a × Live (core o) k
+    core-e {i} {k′} {a} ne le = carry (TE.value-down [_] ne)
       where
-        carry : (Σ ℕ λ N → ∀ m → N ≤ m → AgreeTo k′ (events o) (TE.tₙ m)) → Σ Pos λ k → Nth (VX o) i k a × Live (elaborated o) k
+        carry : (Σ ℕ λ N → ∀ m → N ≤ m → AgreeTo k′ (events o) (TE.tₙ m)) → Σ Pos λ k → Nth (VC o) i k a × Live (core o) k
         carry (N , ag) = back (Erₙ.values-tu N o (nth-ag (ag N ≤-refl) [_] (≼-refl {k′}) ne) (live-ag (ag N ≤-refl) (≼-refl {k′}) le))
           where
-            back : (Σ Pos λ k → Nth (V valuesOf (TX.tₙ N)) i k a × Live (TX.tₙ N) k) → Σ Pos λ k → Nth (VX o) i k a × Live (elaborated o) k
+            back : (Σ Pos λ k → Nth (V valuesOf (TX.tₙ N)) i k a × Live (TX.tₙ N) k) → Σ Pos λ k → Nth (VC o) i k a × Live (core o) k
             back (k , nx , lx) = k , nth-ag (TX.value-up valuesOf N nx) valuesOf (≼-refl {k}) nx , live-ag (TX.value-up valuesOf N nx) (≼-refl {k}) lx
 
-    erase-rank : ∀ {i k k′ a b n} → Nth (VX o) i k a → Live (elaborated o) k → Nth (VE o) i k′ b → Live (events o) k′
-               → Rank (elaborated o) k n → Rank (events o) k′ n
-    erase-rank {i} {k} {k′} {a} {b} {n} nx _ ne _ r = both (TX.value-down valuesOf nx) (TE.value-down [_] ne)
+    core-rank : ∀ {i k k′ a b n} → Nth (VC o) i k a → Live (core o) k → Nth (VE o) i k′ b → Live (events o) k′
+               → Rank (core o) k n → Rank (events o) k′ n
+    core-rank {i} {k} {k′} {a} {b} {n} nx _ ne _ r = both (TX.value-down valuesOf nx) (TE.value-down [_] ne)
       where
-        at : ∀ m → AgreeTo k (elaborated o) (TX.tₙ m) → AgreeTo k′ (events o) (TE.tₙ m) → Rank (events o) k′ n
+        at : ∀ m → AgreeTo k (core o) (TX.tₙ m) → AgreeTo k′ (events o) (TE.tₙ m) → Rank (events o) k′ n
         at m aX aE =
           rank-ag (AgreeTo-sym aE) (≼-refl {k′})
             (subst (λ q → Rank (TE.tₙ m) q n) (Nths.nth-fun (V [_] (TE.tₙ m)) (proj₂ (proj₂ r₀)) nem)
@@ -369,15 +376,15 @@ module _ {A : Set} (o : SObs [] A) where
             r₀ : Σ Pos λ k₀ → Attribution.Img (erasingₙ m o) k₀ k × Nth (V [_] (TE.tₙ m)) i k₀ a
             r₀ = Erₙ.nth-ut m o nxm
 
-        both : (Σ ℕ λ N → ∀ m → N ≤ m → AgreeTo k (elaborated o) (TX.tₙ m)) → (Σ ℕ λ N → ∀ m → N ≤ m → AgreeTo k′ (events o) (TE.tₙ m))
+        both : (Σ ℕ λ N → ∀ m → N ≤ m → AgreeTo k (core o) (TX.tₙ m)) → (Σ ℕ λ N → ∀ m → N ≤ m → AgreeTo k′ (events o) (TE.tₙ m))
              → Rank (events o) k′ n
         both (N₁ , agX) (N₂ , agE) = at (N₁ ⊔ N₂) (agX (N₁ ⊔ N₂) (proj₁ (past₂ N₁ N₂))) (agE (N₁ ⊔ N₂) (proj₂ (past₂ N₁ N₂)))
 
-    erase-over : ∀ {i k k′ a b} → Nth (VX o) i k a → Live (elaborated o) k → Nth (VE o) i k′ b → Live (events o) k′
-               → Over valuesOf (elaborated o) (just k) ⇔ Over [_] (events o) (just k′)
-    erase-over {i} {k} {k′} {a} {b} nx _ ne _ = both (TX.value-down valuesOf nx) (TE.value-down [_] ne)
+    core-over : ∀ {i k k′ a b} → Nth (VC o) i k a → Live (core o) k → Nth (VE o) i k′ b → Live (events o) k′
+               → Over valuesOf (core o) (just k) ⇔ Over [_] (events o) (just k′)
+    core-over {i} {k} {k′} {a} {b} nx _ ne _ = both (TX.value-down valuesOf nx) (TE.value-down [_] ne)
       where
-        at : ∀ m → AgreeTo k (elaborated o) (TX.tₙ m) → AgreeTo k′ (events o) (TE.tₙ m)
+        at : ∀ m → AgreeTo k (core o) (TX.tₙ m) → AgreeTo k′ (events o) (TE.tₙ m)
            → Over valuesOf (TX.tₙ m) (just k) ⇔ Over [_] (TE.tₙ m) (just k′)
         at m aX aE =
           subst (λ q → Over valuesOf (TX.tₙ m) (just k) ⇔ Over [_] (TE.tₙ m) (just q)) (Nths.nth-fun (V [_] (TE.tₙ m)) (proj₂ (proj₂ r₀)) nem)
@@ -392,8 +399,8 @@ module _ {A : Set} (o : SObs [] A) where
             vx : Σ (IE A) λ x → TX.tₙ m k (out x) × valuesOf x ≡ a ∷ []
             vx = value-row valuesOf nxm
 
-        both : (Σ ℕ λ N → ∀ m → N ≤ m → AgreeTo k (elaborated o) (TX.tₙ m)) → (Σ ℕ λ N → ∀ m → N ≤ m → AgreeTo k′ (events o) (TE.tₙ m))
-             → Over valuesOf (elaborated o) (just k) ⇔ Over [_] (events o) (just k′)
+        both : (Σ ℕ λ N → ∀ m → N ≤ m → AgreeTo k (core o) (TX.tₙ m)) → (Σ ℕ λ N → ∀ m → N ≤ m → AgreeTo k′ (events o) (TE.tₙ m))
+             → Over valuesOf (core o) (just k) ⇔ Over [_] (events o) (just k′)
         both (N₁ , agX) (N₂ , agE) = mk⇔ to′ from′
           where
             -- Past both values' depths and a third.
@@ -407,30 +414,30 @@ module _ {A : Set} (o : SObs [] A) where
                 go (m , l₁ , l₂ , l₃) =
                   TE.over-up [_] m (proj₁ (upto (agE m l₂) {k′} (≼-refl {k′})) (proj₁ (proj₂ (value-row [_] ne)))) (to (at m (agX m l₁) (agE m l₂)) (od m l₃))
 
-            from-at : (Σ ℕ λ N → ∀ m → N ≤ m → Over [_] (TE.tₙ m) (just k′)) → Over valuesOf (elaborated o) (just k)
+            from-at : (Σ ℕ λ N → ∀ m → N ≤ m → Over [_] (TE.tₙ m) (just k′)) → Over valuesOf (core o) (just k)
             from-at (N₃ , od) = go (deep N₃)
               where
-                go : (Σ ℕ λ m → N₁ ≤ m × N₂ ≤ m × N₃ ≤ m) → Over valuesOf (elaborated o) (just k)
+                go : (Σ ℕ λ m → N₁ ≤ m × N₂ ≤ m × N₃ ≤ m) → Over valuesOf (core o) (just k)
                 go (m , l₁ , l₂ , l₃) =
                   TX.over-up valuesOf m (proj₁ (upto (agX m l₁) {k} (≼-refl {k})) (proj₁ (proj₂ (value-row valuesOf nx)))) (from (at m (agX m l₁) (agE m l₂)) (od m l₃))
 
-            to′ : Over valuesOf (elaborated o) (just k) → Over [_] (events o) (just k′)
+            to′ : Over valuesOf (core o) (just k) → Over [_] (events o) (just k′)
             to′ ov = to-at (TX.over-down valuesOf (proj₁ (proj₂ (value-row valuesOf nx))) ov)
 
-            from′ : Over [_] (events o) (just k′) → Over valuesOf (elaborated o) (just k)
+            from′ : Over [_] (events o) (just k′) → Over valuesOf (core o) (just k)
             from′ ov = from-at (TE.over-down [_] (proj₁ (proj₂ (value-row [_] ne))) ov)
 
     -- No value of the elaborated value's instant left, none of its
     -- counterpart's: a plain value past it is shown, deep enough, beside
     -- the counterpart.
-    erase-left : ∀ {i k k′ a b} → Nth (VX o) i k a → Live (elaborated o) k → Nth (VE o) i k′ b → Live (events o) k′
-               → Left valuesOf (elaborated o) k → Left [_] (events o) k′
-    erase-left {i} {k} {k′} {a} {b} nx _ ne _ lf {r} {c} er qr ir = both (TX.value-down valuesOf nx) (TE.value-down [_] ne) (TE.down er tt)
+    core-left : ∀ {i k k′ a b} → Nth (VC o) i k a → Live (core o) k → Nth (VE o) i k′ b → Live (events o) k′
+               → Left valuesOf (core o) k → Left [_] (events o) k′
+    core-left {i} {k} {k′} {a} {b} nx _ ne _ lf {r} {c} er qr ir = both (TX.value-down valuesOf nx) (TE.value-down [_] ne) (TE.down er tt)
       where
-        at : ∀ m → AgreeTo k (elaborated o) (TX.tₙ m) → AgreeTo k′ (events o) (TE.tₙ m) → AgreeTo r (events o) (TE.tₙ m) → c ∷ [] ≡ []
+        at : ∀ m → AgreeTo k (core o) (TX.tₙ m) → AgreeTo k′ (events o) (TE.tₙ m) → AgreeTo r (events o) (TE.tₙ m) → c ∷ [] ≡ []
         at m aX aE aR =
           subst (λ q → Left [_] (TE.tₙ m) q) (Nths.nth-fun (V [_] (TE.tₙ m)) (proj₂ (proj₂ r₀)) nem)
-            (Erₙ.left-ut m o (proj₁ (proj₂ r₀)) (TX.left-down valuesOf {k} lf m))
+            (Erₙ.left-ut m o (proj₁ (proj₂ r₀)) (proj₁ (proj₂ (value-row [_] (proj₂ (proj₂ r₀))))) (TX.left-down valuesOf {k} lf m))
             (proj₁ (upto aR {r} (≼-refl {r})) er) qr ir
           where
             nxm : Nth (V valuesOf (TX.tₙ m)) i k a
@@ -440,30 +447,30 @@ module _ {A : Set} (o : SObs [] A) where
             r₀ : Σ Pos λ k₀ → Attribution.Img (erasingₙ m o) k₀ k × Nth (V [_] (TE.tₙ m)) i k₀ a
             r₀ = Erₙ.nth-ut m o nxm
 
-        both : (Σ ℕ λ N → ∀ m → N ≤ m → AgreeTo k (elaborated o) (TX.tₙ m)) → (Σ ℕ λ N → ∀ m → N ≤ m → AgreeTo k′ (events o) (TE.tₙ m))
+        both : (Σ ℕ λ N → ∀ m → N ≤ m → AgreeTo k (core o) (TX.tₙ m)) → (Σ ℕ λ N → ∀ m → N ≤ m → AgreeTo k′ (events o) (TE.tₙ m))
              → (Σ ℕ λ N → ∀ m → N ≤ m → AgreeTo r (events o) (TE.tₙ m)) → c ∷ [] ≡ []
         both (N₁ , agX) (N₂ , agE) (N₃ , agR) =
           let m = (N₁ ⊔ N₂) ⊔ N₃
           in at m (agX m (≤-trans (proj₁ (past₂ N₁ N₂)) (m≤m⊔n (N₁ ⊔ N₂) N₃))) (agE m (≤-trans (proj₂ (past₂ N₁ N₂)) (m≤m⊔n (N₁ ⊔ N₂) N₃)))
                   (agR m (m≤n⊔m (N₁ ⊔ N₂) N₃))
 
-    erase-end : (Σ Pos λ c → elaborated o c end × Live (elaborated o) c) ⇔ (Σ Pos λ c′ → events o c′ end × Live (events o) c′)
-    erase-end = mk⇔ to′ from′
+    core-end : (Σ Pos λ c → core o c end × Live (core o) c) ⇔ (Σ Pos λ c′ → events o c′ end × Live (events o) c′)
+    core-end = mk⇔ to′ from′
       where
-        to′ : (Σ Pos λ c → elaborated o c end × Live (elaborated o) c) → Σ Pos λ c′ → events o c′ end × Live (events o) c′
+        to′ : (Σ Pos λ c → core o c end × Live (core o) c) → Σ Pos λ c′ → events o c′ end × Live (events o) c′
         to′ (c , xc , lc) = carry (TX.down xc tt)
           where
-            carry : (Σ ℕ λ N → ∀ m → N ≤ m → AgreeTo c (elaborated o) (TX.tₙ m)) → Σ Pos λ c′ → events o c′ end × Live (events o) c′
+            carry : (Σ ℕ λ N → ∀ m → N ≤ m → AgreeTo c (core o) (TX.tₙ m)) → Σ Pos λ c′ → events o c′ end × Live (events o) c′
             carry (N , ag) = back (to (Erₙ.ends N o) (c , proj₁ (upto (ag N ≤-refl) {c} (≼-refl {c})) xc , live-ag (ag N ≤-refl) (≼-refl {c}) lc))
               where
                 back : (Σ Pos λ c′ → TE.tₙ N c′ end × Live (TE.tₙ N) c′) → Σ Pos λ c′ → events o c′ end × Live (events o) c′
                 back (c′ , ec′ , lc′) = c′ , proj₁ (upto (TE.up N ec′ tt) {c′} (≼-refl {c′})) ec′ , live-ag (TE.up N ec′ tt) (≼-refl {c′}) lc′
 
-        from′ : (Σ Pos λ c′ → events o c′ end × Live (events o) c′) → Σ Pos λ c → elaborated o c end × Live (elaborated o) c
+        from′ : (Σ Pos λ c′ → events o c′ end × Live (events o) c′) → Σ Pos λ c → core o c end × Live (core o) c
         from′ (c′ , ec′ , lc′) = carry (TE.down ec′ tt)
           where
-            carry : (Σ ℕ λ N → ∀ m → N ≤ m → AgreeTo c′ (events o) (TE.tₙ m)) → Σ Pos λ c → elaborated o c end × Live (elaborated o) c
+            carry : (Σ ℕ λ N → ∀ m → N ≤ m → AgreeTo c′ (events o) (TE.tₙ m)) → Σ Pos λ c → core o c end × Live (core o) c
             carry (N , ag) = back (from (Erₙ.ends N o) (c′ , proj₁ (upto (ag N ≤-refl) {c′} (≼-refl {c′})) ec′ , live-ag (ag N ≤-refl) (≼-refl {c′}) lc′))
               where
-                back : (Σ Pos λ c → TX.tₙ N c end × Live (TX.tₙ N) c) → Σ Pos λ c → elaborated o c end × Live (elaborated o) c
+                back : (Σ Pos λ c → TX.tₙ N c end × Live (TX.tₙ N) c) → Σ Pos λ c → core o c end × Live (core o) c
                 back (c , xc , lc) = c , proj₁ (upto (TX.up N xc tt) {c} (≼-refl {c})) xc , live-ag (TX.up N xc tt) (≼-refl {c}) lc

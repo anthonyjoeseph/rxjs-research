@@ -38,20 +38,20 @@ open import simultaneous.HorizonTree using (Cut; cold-bd)
 ------------------------------------------------------------------------
 -- A stream's rows by depth
 
-private
-  -- Every shallower depth holds a row.
-  shallower : ∀ {A} {ev : Events A} {y e} (x : InE ev y e) j → j ≤ depth x
-            → Σ Pos λ y′ → Σ (Ev A) λ e′ → Σ (InE ev y′ e′) λ x′ → depth x′ ≡ j
-  shallower at-out      zero    _       = _ , _ , at-out , refl
-  shallower at-skip     zero    _       = _ , _ , at-skip , refl
-  shallower at-end      zero    _       = _ , _ , at-end , refl
-  shallower (on-out x)  zero    _       = _ , _ , at-out , refl
-  shallower (on-skip x) zero    _       = _ , _ , at-skip , refl
-  shallower (on-out x)  (suc j) (s≤s le) with shallower x j le
-  ... | y′ , e′ , x′ , d = y′ , e′ , on-out x′ , cong suc d
-  shallower (on-skip x) (suc j) (s≤s le) with shallower x j le
-  ... | y′ , e′ , x′ , d = y′ , e′ , on-skip x′ , cong suc d
+-- Every shallower depth holds a row.
+shallower : ∀ {A} {ev : Events A} {y e} (x : InE ev y e) j → j ≤ depth x
+          → Σ Pos λ y′ → Σ (Ev A) λ e′ → Σ (InE ev y′ e′) λ x′ → depth x′ ≡ j
+shallower at-out      zero    _       = _ , _ , at-out , refl
+shallower at-skip     zero    _       = _ , _ , at-skip , refl
+shallower at-end      zero    _       = _ , _ , at-end , refl
+shallower (on-out x)  zero    _       = _ , _ , at-out , refl
+shallower (on-skip x) zero    _       = _ , _ , at-skip , refl
+shallower (on-out x)  (suc j) (s≤s le) with shallower x j le
+... | y′ , e′ , x′ , d = y′ , e′ , on-out x′ , cong suc d
+shallower (on-skip x) (suc j) (s≤s le) with shallower x j le
+... | y′ , e′ , x′ , d = y′ , e′ , on-skip x′ , cong suc d
 
+private
   -- One depth, one row.
   same-depth : ∀ {A} {ev : Events A} {y y′ e e′} (x : InE ev y e) (x′ : InE ev y′ e′) → depth x ≡ depth x′ → y ≡ y′
   same-depth at-out      at-out       _ = refl

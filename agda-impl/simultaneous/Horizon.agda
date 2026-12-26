@@ -4,14 +4,12 @@
 -- at `N` has BOUNDARIES (`Bd N`): positions where a hang's rows were cut
 -- short, kept only while the former still reads past them.  A cut is
 -- settled up to `k` (agrees with every deeper cut) when `k` lies before
--- every boundary (`Cuts.Bounded.fwd`).  For a closed program, only then
--- (`Cuts.clear`), off the boundaries: there each one has a row one cut
--- deeper at or before its last descendant (`Cuts.Real`).
+-- every boundary (`Cuts.Bounded.fwd`).
 --
--- THE ELABORATION HANGS WHERE THE PLAIN PROGRAM DOES (`Settle`): a plain
--- row and its image are settled together once their CLEARNESS
--- corresponds at one cut (`Settle.settle→`, `Settle.settle←`).  Nothing
--- decides where a hang is; clearness is `≺` against each boundary.
+-- THE ELABORATION HANGS WHERE THE PLAIN PROGRAM DOES: a plain row and its
+-- image are clear together at one cut
+-- (`simultaneous.HorizonCorr.Inter.clear→`).  Nothing decides where a hang
+-- is; clearness is `≺` against each boundary.
 --
 -- A HANG HIDDEN BEHIND A TAKEWHILE.  A take keeps its source's
 -- boundaries only where no failing value precedes them (`TakeClear.Keep`),
@@ -44,8 +42,8 @@ open import Data.Bool using (Bool; true; false; T; not)
 open import Data.Bool.Properties using (T-≡)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using ([]; [_])
-open import Data.Nat using (ℕ; suc; _≤_; _<_; _+_)
-open import Data.Nat.Properties using (n≤1+n; n<1+n; <-irrefl; +-monoʳ-≤)
+open import Data.Nat using (ℕ; _≤_; _<_; _+_)
+open import Data.Nat.Properties using (<-irrefl; +-monoʳ-≤)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
@@ -56,7 +54,8 @@ open import Relation.Nullary.Decidable.Core using (T?)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; inside; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh; <ᵖ-apart)
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; Few; _≺_; _≼_; Rejoin; shown; heard; ended; late; module TakeWhile; module Connecting)
+open import denotation.EmissionSet using (out; end; pin; EmissionSet; Few; _≺_; _≼_; Rejoin; shown; heard; ended; late;
+  module TakeWhile; module Connecting)
 open import denotation.Laws.Modulus using (AgreeTo; ⟨_⟩; upto; AgreeTo-sym; ≺-ext; ≺-trans; ≺-absurd; ≼-refl; ≺→≼; ≼-split;
   ≼-or-≻; ≼-≺-≺; ≺-≼-≺)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-snoc⁺; ⊑-trans; ⊑-≼; ⊑-snoc; ⊑-inside; inside-⊑)
@@ -129,10 +128,6 @@ module Cuts {A : Set} (c : ℕ → EmissionSet A) (Bd : ℕ → Pos → Tag → 
   Ends : Set
   Ends = ∀ {N} → EndsAt N
 
-  -- Under no boundary.
-  Off : ℕ → Pos → Set
-  Off N k = ∀ {b g} → Bd N b g → ¬ b ⊑ k
-
   -- Two emission sets hold the same pins of the connect at `q` up to `k`.
   PinAgree : Pos → Pos → EmissionSet A → EmissionSet A → Set
   PinAgree q k t t′ = ∀ {y} → y ≼ k → (t y (pin q) → t′ y (pin q)) × (t′ y (pin q) → t y (pin q))
@@ -143,38 +138,6 @@ module Cuts {A : Set} (c : ℕ → EmissionSet A) (Bd : ℕ → Pos → Tag → 
   -- Before every boundary held by the connect at `q`.
   HeldClear : ℕ → Pos → Pos → Set
   HeldClear N q k = ∀ {b} → Bd N b (held q) → k ≺ b
-
-  -- A row one of two consecutive cuts holds and the other does not.
-  Diff : ℕ → Pos → Set
-  Diff N y = Σ (Ev A) λ e → (c N y e × ¬ c (suc N) y e) ⊎ (c (suc N) y e × ¬ c N y e)
-
-  -- At or before a boundary's last descendant.
-  Near : Pos → Pos → Set
-  Near b y = y ≼ b ⊎ b ⊑ y
-
-  -- Every boundary has a row one cut deeper at or before its last
-  -- descendant.
-  Real : Set
-  Real = ∀ {N b g} → Bd N b g → Σ Pos λ y → Near b y × Diff N y
-
-  near-≼ : ∀ {b k y} → Near b y → b ≼ k → ¬ b ⊑ k → y ≼ k
-  near-≼ {b} {k} {y} (inj₁ yb) bk _  = λ ky → bk (≺-≼-≺ {k} {y} {b} ky yb)
-  near-≼ {b} {k} {y} (inj₂ by) bk nb = ≺→≼ {y} {k} (past-sub by bk nb)
-
-  -- SETTLED, SO CLEAR: a boundary at or before `k` has a row one cut
-  -- deeper before `k`, which a settled cut would hold.
-  clear : Real → ∀ {N k} → Off N k → Settled N k → Clear N k
-  clear real {N} {k} off st {b} bd with ≼-or-≻ b k
-  ... | inj₂ kb = kb
-  ... | inj₁ bk with real bd
-  ...   | y , near , e , d = ⊥-elim (gone d)
-    where
-      yk : y ≼ k
-      yk = near-≼ near bk (off bd)
-
-      gone : (c N y e × ¬ c (suc N) y e) ⊎ (c (suc N) y e × ¬ c N y e) → ⊥
-      gone (inj₁ (x , nx)) = nx (proj₁ (upto (st (n≤1+n N)) {y} {e} yk) x)
-      gone (inj₂ (x , nx)) = nx (proj₂ (upto (st (n≤1+n N)) {y} {e} yk) x)
 
   record Bounded : Set where
     field
@@ -217,36 +180,6 @@ bounded-≃ {c = c} {c′} to from B = record
   where module B = Cuts.Bounded B
 
 ------------------------------------------------------------------------
--- The plain program and the elaboration, settled together
-
-module Settle {A : Set}
-  (c : ℕ → EmissionSet A) (d : ℕ → EmissionSet (IE A)) (Bd Bd* : ℕ → Pos → Tag → Set)
-  (B : Cuts.Bounded c Bd) (B* : Cuts.Bounded d Bd*)
-  -- the closed programs' boundaries are real, and over no row
-  (R : Cuts.Real c Bd) (R* : Cuts.Real d Bd*)
-  (off : ∀ {N k e} → c N k e → Cuts.Off c Bd N k) (off* : ∀ {N k e} → d N k e → Cuts.Off d Bd* N k)
-  (φ : ℕ → Pos → Pos) (Put : ℕ → Pos → Pos → Set) (Late : ℕ → Pos → Set)
-  -- clearness corresponds at one cut
-  (clear→ : ∀ {N k e} → c N k e → Unpinned e → ¬ Late N k → Cuts.Clear c Bd N k → Cuts.Clear d Bd* N (φ N k))
-  (clear← : ∀ {N k e} → c N k e → Unpinned e → ¬ Late N k → Cuts.Clear d Bd* N (φ N k) → Cuts.Clear c Bd N k)
-  (clear-put : ∀ {N k e l} → c N k e → Put N k l → Cuts.Clear c Bd N k → Cuts.Clear d Bd* N l)
-  where
-  module P = Cuts c Bd
-  module E = Cuts d Bd*
-  module PB = Cuts.Bounded B
-  module EB = Cuts.Bounded B*
-
-  settle→ : ∀ {N k e} → c N k e → Unpinned e → ¬ Late N k → P.Settled N k → E.Settled N (φ N k)
-  settle→ x un nl st = EB.fwd (clear→ x un nl (P.clear R (off x) st))
-
-  settle← : ∀ {N k e e′} → c N k e → Unpinned e → ¬ Late N k → d N (φ N k) e′ → E.Settled N (φ N k) → P.Settled N k
-  settle← x un nl y st = PB.fwd (clear← x un nl (E.clear R* (off* y) st))
-
-  -- A late skip or a pin, on its placement.
-  settle-put : ∀ {N k e l} → c N k e → Put N k l → P.Settled N k → E.Settled N l
-  settle-put x pl st = EB.fwd (clear-put x pl (P.clear R (off x) st))
-
-------------------------------------------------------------------------
 -- A spin
 
 module SpinB {X : Set} (p : Pos) where
@@ -280,13 +213,6 @@ module SpinB {X : Set} (p : Pos) where
 
   held-under : ∀ {N b q} → Bd N b (held q) → q ⊑ b
   held-under (() , _)
-
-  real : Real
-  real {N} (refl , refl) = p ⊕ [ ix (3 + N) ] , inj₂ (⊑-refl _) , skip , inj₂ (sp← (n<1+n (3 + N)) , nope)
-    where
-      nope : ¬ c N (p ⊕ [ ix (3 + N) ]) skip
-      nope x with sp→ x
-      ... | _ , lt , eq , _ = tick-ne lt eq
 
   fwd : ∀ {N k} → Clear N k → Settled N k
   fwd {N} {k} cl {N′} le = ⟨ (λ {y} yk → widen (+-monoʳ-≤ 3 le) , back yk) ⟩

@@ -9,8 +9,7 @@
 -- held one has a held partner, waiting on a connect with the same rows
 -- before it (`Inter.TagTo`, `Inter.TagFrom`); the elaborated side may
 -- hold free what the plain side holds, never the reverse.  Then a plain
--- row and its image are clear together (`Inter.clear→`, `Inter.clear←`),
--- so settled together (`Root`).
+-- row and its image are clear together (`Inter.clear→`, `Inter.clear←`).
 --
 -- A FORMER KEEPS THE CORRESPONDENCE: a take keeps a boundary where its
 -- partner's take does, since a failing value lies before the one exactly
@@ -47,7 +46,7 @@ open import denotation.Laws.Cut using (ix-asc)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.SpinKit using (S; sp→)
-open import simultaneous.Horizon using (Tag; free; held; module Cuts; module Settle; module SpinB; past-child; sub-between)
+open import simultaneous.Horizon using (Tag; free; held; module SpinB; past-child; sub-between)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 
@@ -266,25 +265,6 @@ module SubX {Row Row′ : Pos → Set} {φ : Pos → Pos} {Puts Puts′ : Pos �
     restrict C = record
       { to   = λ bd → let (b* , g* , bd* , btw , pa , x , tg) = I′.BCorrX.to C (fr′ bd) in b* , g* , to* bd* , (λ y → btw (r y)) , pw-sub pt pa , x , tagTo tg
       ; from = λ bd* → let (b , g , bd , btw , pb , x , tg) = I′.BCorrX.from C (fr* bd*) in b , g , to′ bd , (λ y → btw (r y)) , pw-sub pt pb , x , tagFrom tg }
-
-------------------------------------------------------------------------
--- At the root: settled together
-
-module Root {A : Set}
-  (c : ℕ → EmissionSet A) (d : ℕ → EmissionSet (IE A)) (Bd Bd* : ℕ → Pos → Tag → Set)
-  (B : Cuts.Bounded c Bd) (B* : Cuts.Bounded d Bd*)
-  (off : ∀ {N k e} → c N k e → Cuts.Off c Bd N k) (off* : ∀ {N k e} → d N k e → Cuts.Off d Bd* N k)
-  (R : Cuts.Real c Bd) (R* : Cuts.Real d Bd*)
-  (φ : ℕ → Pos → Pos) (Put : ℕ → Pos → Pos → Set) (Late : ℕ → Pos → Set)
-  (C : ∀ N → Inter.BCorr (Own (c N) (Late N)) (φ N) (OwnPut (c N) (Put N)) (Bd N) (Bd* N))
-  where
-  module I (N : ℕ) = Inter (Own (c N) (Late N)) (φ N) (OwnPut (c N) (Put N)) (Bd N) (Bd* N)
-
-  open Settle c d Bd Bd* B B* R R* off off* φ Put Late
-    (λ {N} x un nl → I.clear→ N (C N) (_ , x , un , nl))
-    (λ {N} x un nl → I.clear← N (C N) (_ , x , un , nl))
-    (λ {N} x pl → I.clear-put N (C N) ((_ , x) , pl))
-    public using (settle→; settle←; settle-put)
 
 ------------------------------------------------------------------------
 -- Two spins cut alike

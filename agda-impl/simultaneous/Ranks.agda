@@ -42,7 +42,7 @@ open import Relation.Nullary using (yes; no; ¬?)
 
 open import denotation.Position using (Pos; _≟ᵖ_; Instant; frame; root; _≟ⁱ_; _∙_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Seen; Few; ⟦_⟧)
+open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Seen; Few; ⟦_⟧; _≺_)
 open import denotation.Read using (Run; []; _∷_; Visible)
 open import simultaneous.Reaching using (visible-unpinned)
 open import simultaneous.EnterFew using (enter-few)
@@ -190,10 +190,10 @@ rank-of {t = t} {q} (ks , cover , sound) = length is , is , filter⁺ ne? (sorte
 -- Rows of one instant have the instants before them in common, read
 -- off two sets whose rows lie in the same instants.
 carry-before : ∀ {A B} {t : EmissionSet A} {t′ : EmissionSet B}
-             → (∀ {k e} → t k e → Σ Pos λ k′ → Σ (Ev B) λ e′ → t′ k′ e′ × instantOf k′ ≡ instantOf k)
-             → ∀ {q q′ i} → instantOf q ≡ instantOf q′ → Before t q i → Before t′ q′ i
+             → ∀ {q q′ i} → (∀ {k e} → t k e → k ≺ q → Σ Pos λ k′ → Σ (Ev B) λ e′ → t′ k′ e′ × instantOf k′ ≡ instantOf k)
+             → instantOf q ≡ instantOf q′ → Before t q i → Before t′ q′ i
 carry-before home same (ne , inj₁ f) = (λ e → ne (trans e (sym same))) , inj₁ f
-carry-before home {q} {q′} same (ne , inj₂ (k , e , row , lt , eq)) with home row
+carry-before {q = q} {q′} home same (ne , inj₂ (k , e , row , lt , eq)) with home row lt
 ... | k′ , e′ , row′ , eq′ =
   (λ e″ → ne (trans e″ (sym same))) ,
   inj₂ (k′ , e′ , row′ , instant-≺ k′ q′ (subst₂ _≺ⁱ_ (sym eq′) same (≺-instant k q lt λ e″ → ne (trans (sym eq) e″))) , trans eq′ eq)
@@ -207,7 +207,7 @@ before-rank f g (is , s , refl , iff) (js , s′ , refl , iff′) =
 
 private
   same-before : ∀ {A} {t : EmissionSet A} {q q′ i} → instantOf q ≡ instantOf q′ → Before t q i → Before t q′ i
-  same-before = carry-before (λ {k} {e} r → k , e , r , refl)
+  same-before = carry-before (λ {k} {e} r _ → k , e , r , refl)
 
   -- A row of a later instant has every instant before an earlier row.
   later-before : ∀ {A} {t : EmissionSet A} {q q′ i} → instantOf q ≺ⁱ instantOf q′ → Before t q i → Before t q′ i

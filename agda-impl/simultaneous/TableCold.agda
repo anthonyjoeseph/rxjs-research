@@ -48,6 +48,7 @@ open import simultaneous.Listing using (walkN; walkN-exact; listC; UncutEnv; col
 open import simultaneous.ListTR using (tr-at; at-tr)
 open import simultaneous.ColdRows using (Kind; kv; ks; ke; kind; module At)
 open import simultaneous.ColdList using (module Cold)
+open import simultaneous.ColdHang using (module Hang)
 open import simultaneous.ColdLeaf using (cs; module Steps)
 open import simultaneous.ColdOrder using (walk-past; walk-nopin; walk-under; walk-apart; nest2; nest4; ≺-≢; module Ord)
 open import simultaneous.ColdWalk using (det; fun; asc; ends; tick-at)
@@ -62,7 +63,7 @@ open import simultaneous.TablePos using (Linked; framed; cascaded; got-ok; inst-
 open import simultaneous.TableEnv using (Rest)
 open import simultaneous.TableFair using (LinkedOn)
 open import quickcheck.Tabled.Exact.Base using (sound; complete)
-open import simultaneous.TableDen using (Maps; Aligned; DenOf; dbd; Admits)
+open import simultaneous.TableDen using (Maps; Aligned; DenOf; dbd; Admits; tab-func; tab-flat)
 open import simultaneous.HorizonTree using (bd; cold-bd)
 open import simultaneous.TreeBounded using (tree-bounded)
 open import simultaneous.ColdBounded using (cold-bounded)
@@ -203,19 +204,10 @@ module ColdTab {A : Set} (m : From A 0) (n : ℕ) {Δ : List Set} (ρ* : ℕ →
       ... | l , refl with trans (sym s) (trans (cong sync* (ψ-now l)) (Ord.sync-at {A} p* 0 m {c₀ ⊕ [ l ]} (trans (inst-⊕ c₀ [ l ]) (Ord.c₀-in {A} p* 0 m))))
       ...   | ()
 
-  postulate
-    -- THE COLD'S ROWS: the written-out rows hang together.
-    rows-func   : ∀ {N l e e′} → CRow (I N) l e → CRow (I N) l e′ → e ≡ e′
-    rows-flat   : ∀ {N y e l ys e′} → CRow (I N) y e → CRow (I N) (y ⊕ (l ∷ ys)) e′ → ⊥
-
   cold-bd* : ℕ → Pos → Tag → Set
   cold-bd* = bd n (coldˢ (fixed m)) ρ* uρ* (dbd D*) p*
 
-  postulate
-    -- THE COLD'S HANGS: the elaborated tree's are the elaborated cold's
-    -- next step, the plumbing's own leaves hanging nowhere.
-    cold-hang→ : ∀ {N b g} → cold-bd* N b g → cold-bd (fixed m) c₀ N b g
-    cold-hang← : ∀ {N b g} → cold-bd (fixed m) c₀ N b g → cold-bd* N b g
+  open Hang n ρ* uρ* (dbd D*) m p* using (hang→; hang←)
 
   -- The elaborated table is the rows written out.
   rows→ : ∀ {N l e′} → TR (Q N) l e′ → CRow (I N) l e′
@@ -241,10 +233,10 @@ module ColdTab {A : Set} (m : From A 0) (n : ℕ) {Δ : List Set} (ρ* : ℕ →
   cold-bwd t = crow-bwd (rows→ t)
 
   cold-func* : ∀ {N l e e′} → TR (Q N) l e → TR (Q N) l e′ → e ≡ e′
-  cold-func* t t′ = rows-func (rows→ t) (rows→ t′)
+  cold-func* = tab-func n (coldˢ (fixed m)) uρ* D* a*
 
   cold-flat* : ∀ {N y e l ys e′} → TR (Q N) y e → TR (Q N) (y ⊕ (l ∷ ys)) e′ → ⊥
-  cold-flat* t t′ = rows-flat (rows→ t) (rows→ t′)
+  cold-flat* = tab-flat n (coldˢ (fixed m)) uρ* D* a*
 
   cold-pin* : ∀ {N l r} → TR (Q N) l (pin r) → ⊥
   cold-pin* t = crow-pin (rows→ t)
@@ -411,8 +403,8 @@ module ColdTab {A : Set} (m : From A 0) (n : ℕ) {Δ : List Set} (ρ* : ℕ →
       bds = record
         { to = λ { {b} (refl , e , x , d) →
             let (b* , y , d* , s) = walk→ m x ; pa = λ {y} → past x d {y} in
-            b* , free , cold-hang← (refl , e , y , trans d* d) , (λ {k} → btw (as-row s) pa {k}) , ((λ { (_ , ()) }) , (λ { (_ , ()) })) , (as-row s , pa) , Inter.plain-free }
-        ; from = λ {b*} {g*} bd* → fr (cold-hang→ {N} {b*} {g*} bd*) }
+            b* , free , hang← (refl , e , y , trans d* d) , (λ {k} → btw (as-row s) pa {k}) , ((λ { (_ , ()) }) , (λ { (_ , ()) })) , (as-row s , pa) , Inter.plain-free }
+        ; from = λ {b*} {g*} bd* → fr (hang→ {N} {b*} {g*} bd*) }
         where
           fr : ∀ {b* g*} → cold-bd (fixed m) c₀ N b* g*
              → Σ Pos λ b → Σ Tag λ g → cold-bd (fixed m) p N b g × Btw Rows (φ′ N) b b* × PW (OwnPut (TR (P N)) (Put′ N)) b b*
@@ -430,7 +422,7 @@ module ColdTab {A : Set} (m : From A 0) (n : ℕ) {Δ : List Set} (ρ* : ℕ →
     ...   | inj₁ lt = let x₀ = complete (walkN-exact (3 + N) (start p m)) (y , lt) in (_ , refl , x₀) , trans (φ-im {N} x₀) (sym (φ-im {N′} x))
     ...   | inj₂ le with at-depth y le
     ...     | z , f , yz , dz with walk→ m yz
-    ...       | z* , y* , d* , s = ⊥-elim (≺-or-≡ (m≤n⇒m<n∨m≡n (subst (_≤ depth y) (sym dz) le)) (cl (cold-hang← (refl , f , y* , trans d* dz))))
+    ...       | z* , y* , d* , s = ⊥-elim (≺-or-≡ (m≤n⇒m<n∨m≡n (subst (_≤ depth y) (sym dz) le)) (cl (hang← (refl , f , y* , trans d* dz))))
       where
         ≺-or-≡ : depth yz < depth y ⊎ depth yz ≡ depth y → z* ≼ φ′ N′ k
         ≺-or-≡ (inj₁ h) = let zk = asc p m yz y h in
