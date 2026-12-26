@@ -28,14 +28,15 @@ open import denotation.Position using (Pos; root; _≟ᵖ_; _≟ⁱ_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; end; Unpinned; EmissionSet; Few; _≺_; _≼_)
 open import denotation.Read using (Visible)
-open import denotation.Laws.Modulus using (upto; few-ind; ≼-refl; ≺→≼; ≼-trans; ≼-split; ≼-or-≻; ≺-irrefl; ≺-absurd; ≺-≼-≺; ≼-≺-≺)
+open import denotation.Laws.Modulus using (few-ind; ≼-refl; ≺→≼; ≼-trans; ≼-split; ≼-or-≻; ≺-irrefl; ≺-absurd; ≺-≼-≺; ≼-≺-≺)
 import quickcheck.Tabled as Tb
 open import simultaneous.Attribution using (Live; One; Shown)
 open import simultaneous.HorizonCorr using (Own; OwnPut; module Inter)
-open import simultaneous.Horizon using (Tag; module Cuts)
+open import simultaneous.Horizon using (Tag)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.Instants using (_≺ⁱ_; ≺-instant; instant-≺)
 open import simultaneous.Readings using (instantOf)
+open import simultaneous.Settled using (module Along; module Prefix; reaches)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.TableCorr using (Corr; Rel; module Rel; Every; rel-pull; keys; in-keys)
 open import simultaneous.TableKit using (TR; M; ends)
@@ -57,8 +58,8 @@ module Same {A : Set} {Pt : ℕ → Maybe (Tb.Listed A)} {Qt : ℕ → Maybe (Tb
   cQ N = TR (Qt N)
 
   ClP ClQ : ℕ → Pos → Set
-  ClP = Cuts.Clear cP Bd
-  ClQ = Cuts.Clear cQ Bd*
+  ClP = Prefix.At cP Bd
+  ClQ = Prefix.At cQ Bd*
 
   Mine : ℕ → Pos → Set
   Mine N = Own (cP N) (Late N)
@@ -66,33 +67,20 @@ module Same {A : Set} {Pt : ℕ → Maybe (Tb.Listed A)} {Qt : ℕ → Maybe (Tb
   module I (N : ℕ) = Inter (Mine N) (φ N) (OwnPut (cP N) (Put N)) (Bd N) (Bd* N)
 
   clear→ : ∀ {N k} → Mine N k → ClP N k → ClQ N (φ N k)
-  clear→ {N} o cl = I.clear→ N (bcorr N) o cl
+  clear→ {N} o (reaches cl) = reaches (I.clear→ N (bcorr N) o cl)
 
   clear← : ∀ {N k} → Mine N k → ClQ N (φ N k) → ClP N k
-  clear← {N} o cl = I.clear← N (bcorr N) o cl
+  clear← {N} o (reaches cl) = reaches (I.clear← N (bcorr N) o cl)
 
   clear-put : ∀ {N k e l} → cP N k e → Put N k l → ClP N k → ClQ N l
-  clear-put {N} x pl cl = I.clear-put N (bcorr N) ((_ , x) , pl) cl
+  clear-put {N} x pl (reaches cl) = reaches (I.clear-put N (bcorr N) ((_ , x) , pl) cl)
 
-  downP : ∀ {N} {k q} → k ≼ q → ClP N q → ClP N k
-  downP {k = k} {q} kq cl {b} bd = ≼-≺-≺ {k} {q} {b} kq (cl bd)
-
-  downQ : ∀ {N k q} → k ≼ q → ClQ N q → ClQ N k
-  downQ {k = k} {q} kq cl {b} bd = ≼-≺-≺ {k} {q} {b} kq (cl bd)
-
-  -- Before a cut's boundaries, a deeper cut holds its rows, and it the
-  -- deeper's.
-  P→ : ∀ {N N′ k e} → N ≤ N′ → ClP N k → cP N k e → cP N′ k e
-  P→ {N} {k = k} le cl = proj₁ (upto (Cuts.Bounded.fwd bounded {N} {k} cl le) (≼-refl {k}))
-
-  P← : ∀ {N N′ k e} → N ≤ N′ → ClP N k → cP N′ k e → cP N k e
-  P← {N} {k = k} le cl = proj₂ (upto (Cuts.Bounded.fwd bounded {N} {k} cl le) (≼-refl {k}))
-
-  Q→ : ∀ {N N′ k e} → N ≤ N′ → ClQ N k → cQ N k e → cQ N′ k e
-  Q→ {N} {k = k} le cl = proj₁ (upto (Cuts.Bounded.fwd bounded* {N} {k} cl le) (≼-refl {k}))
-
-  Q← : ∀ {N N′ k e} → N ≤ N′ → ClQ N k → cQ N′ k e → cQ N k e
-  Q← {N} {k = k} le cl = proj₂ (upto (Cuts.Bounded.fwd bounded* {N} {k} cl le) (≼-refl {k}))
+  module AP = Along bounded
+  module AQ = Along bounded*
+  open Prefix cP Bd using () renaming (down to downP) public
+  open Prefix cQ Bd* using () renaming (down to downQ) public
+  open AP using () renaming (deeper to P→; shallower to P←) public
+  open AQ using () renaming (deeper to Q→; shallower to Q←) public
 
   mono : ∀ {N k k′} → Mine N k → Mine N k′ → k ≺ k′ → φ N k ≺ φ N k′
   mono {N} (_ , x , un , nl) (_ , x′ , un′ , nl′) = Corr.mono (C N) x x′ un un′ nl nl′
@@ -132,7 +120,7 @@ module Same {A : Set} {Pt : ℕ → Maybe (Tb.Listed A)} {Qt : ℕ → Maybe (Tb
   -- A deeper cut's own row whose image is clear here is one of ours,
   -- imaged alike.
   pull : ∀ {N N′ k} → N ≤ N′ → Mine N′ k → ClQ N (φ N′ k) → Mine N k × φ N k ≡ φ N′ k × ClP N k
-  pull le (e , x , un , nl) cl* = let (x₀ , nl₀ , eq , cl) = rel-pull R le x un nl cl* in (e , x₀ , un , nl₀) , eq , cl
+  pull le (e , x , un , nl) (reaches cl*) = let (x₀ , nl₀ , eq , cl) = rel-pull R le x un nl cl* in (e , x₀ , un , nl₀) , eq , reaches cl
 
   -- A row's is its own, or it is late, in the subscription's instant or an
   -- earlier own row's.
@@ -176,11 +164,6 @@ module Same {A : Set} {Pt : ℕ → Maybe (Tb.Listed A)} {Qt : ℕ → Maybe (Tb
   ------------------------------------------------------------------------
   -- Instants
 
-  live-up : ∀ {N N′ m} → N ≤ N′ → ClQ N m → Live (cQ N) m → Live (cQ N′) m
-  live-up {m = m} le cl lv {c} y with ≼-or-≻ m c
-  ... | inj₁ mc = mc
-  ... | inj₂ cm = lv (Q← le (downQ {q = m} (≺→≼ {c} {m} cm) cl) y)
-
   downL : ∀ {N k q} → k ≼ q → Live (cP N) q → Live (cP N) k
   downL {k = k} {q} kq lv {c} y = ≼-trans {k} {q} {c} kq (lv y)
 
@@ -201,7 +184,7 @@ module Same {A : Set} {Pt : ℕ → Maybe (Tb.Listed A)} {Qt : ℕ → Maybe (Tb
     where
       at : ∀ {k} → (∀ {v e} → cP N v e → v ≺ k → Stays N N′ v) → Stays N N′ k
       at {k} ih o cl lv {x} ox ix with imaged o
-      ... | _ , y , _ with Corr.place (C N′) (Q→ le (clear→ o cl) y) (live-up le (clear→ o cl) (live-row o lv))
+      ... | _ , y , _ with Corr.place (C N′) (Q→ le (clear→ o cl) y) (AQ.live le (clear→ o cl) (live-row o lv))
       ...   | inj₂ hd             = ⊥-elim (deaf hd)
       ...   | inj₁ (inj₁ rt)      = trans (home→ ox (trans ix (home← o rt))) (sym rt)
       ...   | inj₁ (inj₂ (k₁ , e₁ , x₁ , un₁ , nl₁ , _ , nr , ie)) = trans (inst→ ox o₁ (trans ix (sym (same nr)))) ie

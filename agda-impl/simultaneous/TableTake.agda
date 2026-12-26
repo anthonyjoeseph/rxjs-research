@@ -33,7 +33,7 @@ open import quickcheck.Tabled using (rows; bind; takeRows)
 open import quickcheck.Tabled.Exact.Base using (Exact)
 open import quickcheck.Tabled.Exact using (module TakeX)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.TableCorr using (Side; Corr; Rel; module Rel; Across; module Across; PinPull; Steady; module Steady; rel-pull; rel-put-pull; OkAt; Same; same; φ≡; nl→; lt→; put→; corr-≃; keys; in-keys)
+open import simultaneous.TableCorr using (Side; Corr; Rel; module Rel; PinPull; Stable; rel-pull; rel-put-pull; OkAt; Same; same; φ≡; nl→; lt→; put→; corr-≃; keys; in-keys)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TakeKit using (Run; Lab; lab; module Take)
 open import simultaneous.TakePair using (module TakePair; module Unfailed)
@@ -292,22 +292,14 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
   made-img {N} {N′} {o} {l} le xo nk lb nF cl* =
     img-clear {N} {N′} {o} le xo tt (K.nl-out N′ xo) nF (up {N} {R.φ N′ o} {l} (λ {b} bd → subst (_≺ b) (new N′ xo nk lb) (cl* bd)))
 
-  back-clear′ : ∀ {N N′ k e} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → TR (P′ N′) k e → Unpinned e → ¬ K₀.Late′ N′ k → TB*.Clear′ N (φ′ N′ k) → TB.Clear′ N k
-  back-clear′ {N} {N′} {k} {e} le x un nl cl* with K₀.O.kind N′ (from x) un
-  ... | K₀.O.kept xk nFk _ =
-    only {N} {k} (Across.back-clear R.across {N} {N′} {k} {e} le xk un nlk (img-clear {N} {N′} {k} le xk un nlk nFk (λ {b} bd → subst (_≺ b) (old N′ xk) (cl* bd))))
-    where nlk = K₀.nl-kept N′ xk nl
-  ... | K₀.O.made {o} xo nk nFo (l , refl , m) =
-    only {N} {o ⊕ [ l ]} (made-clear {N} {N′} {o} {l} le xo (Across.back-clear R.across {N} {N′} {o} le xo tt (K.nl-out N′ xo) (made-img {N} {N′} {o} {l} le xo nk (Tp.made-lab m) nFo cl*)))
-
   -- A PIN THAT OUTLIVES THE TAKE'S FAILURE, its placement clear at `N` of
   -- the boundaries the elaborated take keeps, is so at `N`.  Its connect
   -- lies at or before the first failing value.  Where the elaborated take
   -- fails before the placement, that failing value is settled, so the
-  -- pin's connect is, and the pin with it (`Steady.pin-pull`); where it
+  -- pin's connect is, and the pin with it (`Stable.pin-pull`); where it
   -- does not, the child's placement is clear.
   outlived : ∀ {N N′ k l r r*} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → TR (P N′) k (pin r) → ¬ TB.Fl N′ r → TB.Fl N′ k → R.Put N′ k l
-           → TR (Q N′) l (pin r*) → ¬ TB*.Fl N′ r* → TB*.Clear′ N l → TR (P N) k (pin r) × K₀.Put′ N k l
+           → TR (Q N′) l (pin r*) → ¬ TB*.Fl N′ r* → TB*.Clear′ N l → TR (P′ N) k (pin r) × K₀.Put′ N k l
   outlived {N} {N′} {k} {l} {r} {r*} le x nFr F@(g , a₁ , xg , nkg , gk) pl y nFr* cl* = by (failed? i (passes q) (Q N) l)
     where
       r*l : r* ≼ l
@@ -322,12 +314,15 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
       yN : TR (Q N) l (pin r*)
       yN = proj₂ (Cuts.Bounded.fwd-pin R.bounded* {N} {r*} {l} (proj₂ u*) held le (≼-refl {l})) y
 
-      by : Dec (TB*.Fl N l) → TR (P N) k (pin r) × K₀.Put′ N k l
+      by : Dec (TB*.Fl N l) → TR (P′ N) k (pin r) × K₀.Put′ N k l
       by (no nF*) with rel-put-pull R {N} {N′} {k} {pin r} {l} le x pl (TB*.clear-kept {N} {l} nF* cl*)
-      ... | x₀ , pl₀ , cl₀ , _ = x₀ , K₀.outlives x₀ (λ Fr → nFr (fl-to {N} {N′} {r} le clr Fr)) (fl-from {N} {N′} {k} le cl₀ F) pl₀ yN (proj₁ u*)
+      ... | x₀ , pl₀ , cl₀ , _ = to {N} (K₀.W.left x₀ nFr₀ (R.pin-in x₀)) , K₀.outlives x₀ nFr₀ (fl-from {N} {N′} {k} le cl₀ F) pl₀ yN (proj₁ u*)
         where
           clr : CP.Clear N r
           clr {b} bd = ≼-≺-≺ {r} {k} {b} (⊑-≼ (inside-⊑ r k (R.pin-in x))) (cl₀ bd)
+
+          nFr₀ : ¬ TB.Fl N r
+          nFr₀ Fr = nFr (fl-to {N} {N′} {r} le clr Fr)
       by (yes (g* , a* , yg* , nkg* , gl)) with K₀.fst* N yg* nkg*
       ... | f* , b* , yf , nkf , nFf , fg = at (K.shown-fail N′ (proj₁ (upto settled (≼-refl {f*})) yf) nkf)
         where
@@ -336,14 +331,17 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
 
           settled = Cuts.Bounded.fwd R.bounded* {N} {f*} cf le
 
-          at : (Σ Pos λ o → Σ A λ a → f* ≡ R.φ N′ o × TR (P N′) o (out a) × T (not (q a)) × _) → TR (P N) k (pin r) × K₀.Put′ N k l
-          at (o , a , refl , xo , nko , _) = proj₁ pp , K₀.outlives (proj₁ pp) (λ Fr → nFr (fl-to {N} {N′} {r} le clr Fr)) (o , a , xoN , nko , ok) (proj₂ pp) yN (proj₁ u*)
+          at : (Σ Pos λ o → Σ A λ a → f* ≡ R.φ N′ o × TR (P N′) o (out a) × T (not (q a)) × _) → TR (P′ N) k (pin r) × K₀.Put′ N k l
+          at (o , a , refl , xo , nko , _) = to {N} (K₀.W.left (proj₁ pp) nFr₀ (R.pin-in (proj₁ pp))) , K₀.outlives (proj₁ pp) nFr₀ (o , a , xoN , nko , ok) (proj₂ pp) yN (proj₁ u*)
             where
-              clo : CP.Clear N o
-              clo = Across.back-clear R.across {N} {N′} {o} {out a} le xo tt (K.nl-out N′ xo) cf
+              here : TR (P N) o (out a) × ¬ R.Late N o × R.φ N o ≡ R.φ N′ o × CP.Clear N o
+              here = rel-pull R {N} {N′} {o} {out a} le xo tt (K.nl-out N′ xo) cf
 
               xoN : TR (P N) o (out a)
-              xoN = proj₂ (upto (Cuts.Bounded.fwd R.bounded {N} {o} clo le) (≼-refl {o})) xo
+              xoN = proj₁ here
+
+              clo : CP.Clear N o
+              clo = proj₂ (proj₂ (proj₂ here))
 
               nFo : ¬ TB.Fl N′ o
               nFo Fo = nFf (K.fail→ N xoN tt (K.nl-out N xoN) (fl-from {N} {N′} {o} le clo Fo) |> img)
@@ -351,7 +349,7 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
                   _|>_ : ∀ {X Y : Set} → X → (X → Y) → Y
                   x |> f = f x
                   img : TB*.Fl N (R.φ N o) → TB*.Fl N (R.φ N′ o)
-                  img = subst (TB*.Fl N) (proj₂ (Steady.img R.steady {N} {N′} {o} le xoN xo tt (K.nl-out N′ xo) cf))
+                  img = subst (TB*.Fl N) (proj₁ (proj₂ (proj₂ here)))
 
               ok : o ≺ k
               ok = [ (λ og → ≼-≺-≺ {o} {g} {k} og gk) , (λ go → ⊥-elim (nFo (g , a₁ , xg , nkg , go))) ]′ (≼-or-≻ o g)
@@ -359,47 +357,41 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
               clr : CP.Clear N r
               clr {b} bd = ≼-≺-≺ {r} {o} {b} ([ (λ le₀ → le₀) , (λ lt → ⊥-elim (nFr (o , a , xo , nko , lt))) ]′ (≼-or-≻ r o)) (clo bd)
 
-              pp = Steady.pin-pull R.steady {N} {N′} {k} {r} {l} {r*} le x pl y clr (proj₂ u*) held
+              nFr₀ : ¬ TB.Fl N r
+              nFr₀ Fr = nFr (fl-to {N} {N′} {r} le clr Fr)
 
-  put-clear′ : ∀ {N N′ k e l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → TR (P′ N′) k e → K₀.Put′ N′ k l → TB*.Clear′ N l → TB.Clear′ N k
-  put-clear′ {N} {N′} {k} {_} {l} le _ (K₀.stays x _ pl _ nFl _) cl* =
-    only {N} {k} (Across.put-clear R.across {N} {N′} {k} {_} {l} le x pl (proj₂ (Fe.unfailed {N} {N′} {l} le cl* nFl)))
-  put-clear′ {N} {N′} {k} le _ (K₀.moves {y = y} x _ pl _ _ nFy refl) cl* =
-    only {N} {k} (Across.put-clear R.across {N} {N′} {k} {_} {y} le x pl (proj₂ (Fe.unfailed {N} {N′} {y} le (up {N} {y} cl*) nFy)))
-  put-clear′ {N} {N′} {k} {_} {l} le _ (K₀.outlives {r} x nFr F pl y nFr*) cl* with outlived {N} {N′} {k} {l} le x nFr F pl y nFr* cl*
-  ... | x₀ , pu@(K₀.outlives x₁ nFr₀ _ _ _ _) =
-    Inter.clear-put← (Own (TR (P′ N)) (K₀.Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (K₀.Put′ N)) (TB.Bd′ N) (TB*.Bd′ N) (take-bcorr N) {k} {l}
-      ((_ , to {N} (K₀.W.left x₁ nFr₀ (R.pin-in x₁))) , pu) cl*
-  ... | x₀ , K₀.stays x₁ nF pl₀ y₀ nFl _ = only {N} {k} (Inter.clear-put← _ (R.φ N) (OwnPut (TR (P N)) (R.Put N)) (R.Bd N) (R.Bd* N) (R.bcorr N) ((_ , x₁) , pl₀) (TB*.clear-kept {N} {l} nFl cl*))
-  ... | x₀ , K₀.moves {y = y₁} x₁ nF pl₀ y₀ nk nFy refl =
-    only {N} {k} (Inter.clear-put← _ (R.φ N) (OwnPut (TR (P N)) (R.Put N)) (R.Bd N) (R.Bd* N) (R.bcorr N) ((_ , x₁) , pl₀) (TB*.clear-kept {N} {y₁} nFy (up {N} {y₁} cl*)))
+              pp = Stable.pin-pull R.stable {N} {N′} {k} {r} {l} {r*} le x pl y clr (proj₂ u*) held
 
-  ----------------------------------------------------------------------
-  -- A row kept at two cuts is imaged alike before the elaborated take's
-  -- kept hangs, and placed alike before them.
+  -- Before the elaborated take's kept hangs, a deeper cut's row is this
+  -- one's, imaged alike, and a placed row placed alike.
+  module _ (B : Cuts.Bounded (λ N → TR (P′ N)) TB.Bd′) where
+    keep : ∀ {N N′ k e} → N ≤ N′ → CP.Clear N k → TR (P′ N′) k e → TR (P′ N) k e
+    keep {N} {k = k} le cl = proj₂ (upto (Cuts.Bounded.fwd B {N} {k} (only {N} {k} cl) le) (≼-refl {k}))
 
-  img′ : ∀ {N N′ k e e′} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → TR (P′ N) k e → TR (P′ N′) k e′ → Unpinned e′ → ¬ K₀.Late′ N′ k
-       → TB*.Clear′ N (φ′ N′ k) → ¬ K₀.Late′ N k × φ′ N k ≡ φ′ N′ k
-  img′ {N} {N′} {k} le _ x′ un nl cl* with K₀.O.kind N′ (from x′) un
-  ... | K₀.O.kept xk nFk _ with rel-pull R {N} {N′} {k} le xk un (K₀.nl-kept N′ xk nl)
-                                  (img-clear {N} {N′} {k} le xk un (K₀.nl-kept N′ xk nl) nFk (λ {b} bd → subst (_≺ b) (old N′ xk) (cl* bd)))
-  ...   | x₀ , nl₀ , eq , _ = K₀.nl-up N nl₀ , trans (old N x₀) (trans eq (sym (old N′ xk)))
-  img′ {N} {N′} le _ x′ un nl cl* | K₀.O.made {o} xo nk nFo (l , refl , m) with rel-pull R {N} {N′} {o} le xo tt (K.nl-out N′ xo) (made-img {N} {N′} {o} {l} le xo nk (Tp.made-lab m) nFo cl*)
-  ...   | x₀ , _ , eq , _ = K₀.nl-new N x₀ , trans (new N x₀ nk (Tp.made-lab m)) (trans (cong (_⊕ [ l ]) eq) (sym (new N′ xo nk (Tp.made-lab m))))
+    pull′ : ∀ {N N′ k e} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → TR (P′ N′) k e → Unpinned e → ¬ K₀.Late′ N′ k
+          → TB*.Clear′ N (φ′ N′ k) → TR (P′ N) k e × ¬ K₀.Late′ N k × φ′ N k ≡ φ′ N′ k
+    pull′ {N} {N′} {k} le x un nl cl* with K₀.O.kind N′ (from x) un
+    ... | K₀.O.kept xk nFk _ with rel-pull R {N} {N′} {k} le xk un (K₀.nl-kept N′ xk nl)
+                                    (img-clear {N} {N′} {k} le xk un (K₀.nl-kept N′ xk nl) nFk (λ {b} bd → subst (_≺ b) (old N′ xk) (cl* bd)))
+    ...   | x₀ , nl₀ , eq , cl = keep {N} {N′} {k} le cl x , K₀.nl-up N nl₀ , trans (old N x₀) (trans eq (sym (old N′ xk)))
+    pull′ {N} {N′} le x un nl cl* | K₀.O.made {o} xo nk nFo (l , refl , m) with rel-pull R {N} {N′} {o} le xo tt (K.nl-out N′ xo) (made-img {N} {N′} {o} {l} le xo nk (Tp.made-lab m) nFo cl*)
+    ...   | x₀ , _ , eq , clo = keep {N} {N′} {o ⊕ [ l ]} le (made-clear {N} {N′} {o} {l} le xo clo) x , K₀.nl-new N x₀ ,
+      trans (new N x₀ nk (Tp.made-lab m)) (trans (cong (_⊕ [ l ]) eq) (sym (new N′ xo nk (Tp.made-lab m))))
 
-  put′ : ∀ {N N′ k e e′ l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → TR (P′ N) k e → TR (P′ N′) k e′ → K₀.Put′ N′ k l → TB*.Clear′ N l
-       → K₀.Put′ N k l × (K₀.Late′ N′ k → K₀.Late′ N k)
-  put′ {N} {N′} {k} {l = l} le _ _ (K₀.stays x nF pl y nFl ok) cl* with Fe.unfailed {N} {N′} {l} le cl* nFl
-  ... | nFl₀ , c with rel-put-pull R {N} {N′} {k} {_} {l} le x pl c
-  ...   | x₀ , pl₀ , cl₀ , lt = K₀.stays x₀ (λ F → nF (fl-to {N} {N′} {k} le cl₀ F)) pl₀ (row* {N} {N′} {l} le c y) nFl₀ ok , λ { (_ , late) → (_ , x₀) , lt late }
-  put′ {N} {N′} {k} le _ _ (K₀.moves {y = y} x nF pl yr nk nFy refl) cl* with Fe.unfailed {N} {N′} {y} le (up {N} {y} cl*) nFy
-  ... | nFy₀ , c with rel-put-pull R {N} {N′} {k} {_} {y} le x pl c
-  ...   | x₀ , pl₀ , cl₀ , lt = K₀.moves x₀ (λ F → nF (fl-to {N} {N′} {k} le cl₀ F)) pl₀ (row* {N} {N′} {y} le c yr) nk nFy₀ refl , λ { (_ , late) → (_ , x₀) , lt late }
-  put′ {N} {N′} {k} {l = l} le _ _ (K₀.outlives x nFr F pl y nFr*) cl* =
-    proj₂ (outlived {N} {N′} {k} {l} le x nFr F pl y nFr* cl*) , λ { (_ , late) → ⊥-elim (pin≢ (proj₁ (Corr.late-put (R.corr N′) late x))) }
-    where
-      pin≢ : ∀ {r} → pin r ≡ skip → ⊥
-      pin≢ ()
+    put-pull′ : ∀ {N N′ k e l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → TR (P′ N′) k e → K₀.Put′ N′ k l → TB*.Clear′ N l
+              → Σ (Ev A) (TR (P′ N) k) × K₀.Put′ N k l × (K₀.Late′ N′ k → K₀.Late′ N k)
+    put-pull′ {N} {N′} {k} {l = l} le x′ (K₀.stays x nF pl y nFl ok) cl* with Fe.unfailed {N} {N′} {l} le cl* nFl
+    ... | nFl₀ , c with rel-put-pull R {N} {N′} {k} {_} {l} le x pl c
+    ...   | x₀ , pl₀ , cl₀ , lt = (_ , keep {N} {N′} {k} le cl₀ x′) , K₀.stays x₀ (λ F → nF (fl-to {N} {N′} {k} le cl₀ F)) pl₀ (row* {N} {N′} {l} le c y) nFl₀ ok , λ { (_ , late) → (_ , x₀) , lt late }
+    put-pull′ {N} {N′} {k} le x′ (K₀.moves {y = y} x nF pl yr nk nFy refl) cl* with Fe.unfailed {N} {N′} {y} le (up {N} {y} cl*) nFy
+    ... | nFy₀ , c with rel-put-pull R {N} {N′} {k} {_} {y} le x pl c
+    ...   | x₀ , pl₀ , cl₀ , lt = (_ , keep {N} {N′} {k} le cl₀ x′) , K₀.moves x₀ (λ F → nF (fl-to {N} {N′} {k} le cl₀ F)) pl₀ (row* {N} {N′} {y} le c yr) nk nFy₀ refl , λ { (_ , late) → (_ , x₀) , lt late }
+    put-pull′ {N} {N′} {k} {l = l} le _ (K₀.outlives x nFr F pl y nFr*) cl* =
+      let (x₀ , pu) = outlived {N} {N′} {k} {l} le x nFr F pl y nFr* cl*
+      in (_ , x₀) , pu , λ { (_ , late) → ⊥-elim (pin≢ (proj₁ (Corr.late-put (R.corr N′) late x))) }
+      where
+        pin≢ : ∀ {r} → pin r ≡ skip → ⊥
+        pin≢ ()
 
   pin-pull′ : PinPull Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) K₀.Put′ TB.Bd′ TB*.Bd′
   pin-pull′ {N} {N′} {k} {r} {l} {r*} le x pu y cr cr* hc with from {N′} x | from* {N′} y
@@ -420,27 +412,22 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
       yN = proj₂ (Cuts.Bounded.fwd-pin R.bounded* {N} {r*} {l} (proj₂ u*) held le (≼-refl {l})) yl
 
       go : R.Put N′ k l → TR (P′ N) k (pin r) × K₀.Put′ N k l
-      go pl with Steady.pin-pull R.steady {N} {N′} {k} {r} {l} {r*} le xk pl yl (proj₂ u) (proj₂ u*) held
+      go pl with Stable.pin-pull R.stable {N} {N′} {k} {r} {l} {r*} le xk pl yl (proj₂ u) (proj₂ u*) held
       ... | x₀ , pl₀ = to {N} (K₀.W.left x₀ (proj₁ u) (R.pin-in x₀)) , on (failed? i q (P N) k)
         where
           on : Dec (TB.Fl N k) → K₀.Put′ N k l
           on (yes F) = K₀.outlives x₀ (proj₁ u) F pl₀ yN (proj₁ u*)
           on (no nF) = K₀.stays x₀ nF pl₀ yN (K.pin-unfailed N x₀ nF pl₀) (λ ())
 
-  take-steady : Steady Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ K₀.Put′ K₀.Late′ TB.Bd′ TB*.Bd′
-  take-steady = record
-    { img = λ {N} {N′} {k} → img′ {N} {N′} {k} ; put = λ {N} {N′} {k} {e} {e′} {l} → put′ {N} {N′} {k} {e} {e′} {l}
+  take-stable : Cuts.Bounded (λ N → TR (P′ N)) TB.Bd′ → Stable Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ K₀.Put′ K₀.Late′ TB.Bd′ TB*.Bd′
+  take-stable B = record
+    { pull = λ {N} {N′} {k} {e} → pull′ B {N} {N′} {k} {e} ; put-pull = λ {N} {N′} {k} {e} {l} → put-pull′ B {N} {N′} {k} {e} {l}
     ; pin-pull = λ {N} {N′} {k} {r} {l} {r*} → pin-pull′ {N} {N′} {k} {r} {l} {r*} }
-
-  take-across : Across Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ K₀.Put′ K₀.Late′ TB.Bd′ TB*.Bd′
-  take-across = record
-    { back-clear = λ {N} {N′} {k} {e} → back-clear′ {N} {N′} {k} {e}
-    ; put-clear  = λ {N} {N′} {k} {e} {l} → put-clear′ {N} {N′} {k} {e} {l} }
 
   rel′ : Side P′ TB.Bd′ s → Side Q′ TB*.Bd′ s* → Rel Sp P′ Q′ TB.Bd′ TB*.Bd′ s s*
   rel′ S S* = record
     { φ = φ′ ; Put = K₀.Put′ ; Late = K₀.Late′ ; Hd = R.Hd ; corr = corr ; side = S ; side* = S*
-    ; bcorr = take-bcorr ; across = take-across ; steady = take-steady ; after-φ = after-φ }
+    ; bcorr = take-bcorr ; stable = take-stable (Side.bounded S) ; after-φ = after-φ }
 
 -- A take's cuts, and where they hang: its child's boundaries its rows
 -- keep.

@@ -33,8 +33,7 @@ import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
-open import simultaneous.TableCorr using (OkAt; Rel; Side; off*-mark; nl-ev; Corr; Stable; across-of; Steady; steady-of; PinPull; rel-pull;
-  rel-put-pull)
+open import simultaneous.TableCorr using (OkAt; Rel; Side; off*-mark; nl-ev; Corr; Stable; PinPull; rel-pull; rel-put-pull)
 open import simultaneous.TableKit using (TR; M; ends)
 open import simultaneous.Horizon using (Tag; free; held; hold; module Cuts)
 open import simultaneous.HorizonCorr using (module Inter; module Wrap; Own; OwnPut; PB; PA)
@@ -521,7 +520,7 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             clear-r {b} {g} = own-clear {N} {r*} {r*} (≼-refl {r*}) (λ {b} {g} → c* {b} {g}) {b} {g}
 
             placed : TR (CoreQ op N′) l′ (pin r*) → TR (P′ N) k (pin r) × Put′ N k (l′ ⊕ [ ix 0 ])
-            placed y′ = let (x₀ , pt₀) = Steady.pin-pull (Rel.steady R) le x pt y′ (λ bd → c (FlatW.ownB bd)) (λ {b} {g} → clear-r {b} {g}) (λ {b} → held-c {b}) in
+            placed y′ = let (x₀ , pt₀) = Stable.pin-pull (Rel.stable R) le x pt y′ (λ bd → c (FlatW.ownB bd)) (λ {b} {g} → clear-r {b} {g}) (λ {b} → held-c {b}) in
               x₀ , l′ , pt₀ , refl , pin r* , proj₂ (Cuts.Bounded.fwd-pin (Rel.bounded* R) {N} {r*} {l′} (λ {b} {g} → clear-r {b} {g}) (λ {b} → held-c {b}) le {l′} (≼-refl {l′})) y′
 
     cb-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (cb-bd N) (cb-bd* N)
@@ -532,4 +531,4 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     rel′ : Rel Sp P′ Q′ cb-bd cb-bd* p c₂
     rel′ = record
       { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = Heard ρι ρ* ; corr = cb-corr ; side = cb-side ; side* = cb-side*
-      ; bcorr = cb-bcorr ; across = across-of cb-bcorr cb-stable ; steady = steady-of cb-stable ; after-φ = cb-after-φ }
+      ; bcorr = cb-bcorr ; stable = cb-stable ; after-φ = cb-after-φ }

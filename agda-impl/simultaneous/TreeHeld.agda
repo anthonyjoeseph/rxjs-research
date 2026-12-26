@@ -467,7 +467,7 @@ module ConnH (m : Bool) {Γ A B} (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N �
           { to = _ ; ev′ = _ ; near = inj₂ refl ; row = Connecting.kept x (alp x qh) (not-T nins) ins ; below = dn ; keeps = inj₂ (q , refl , qh) ; shows = λ () }
           where
             ins : T (inside q y)
-            ins = pin-ok (3 + N) n s r x
+            ins = pin-ok (3 + N) n s (uρ N) r x
 
             qh′ : KeepR h y (pin q) → q ≼ h
             qh′ (inj₁ yh)              = ≺→≼ {q} {h} (≼-≺-≺ {q} {y} {h} (⊑-≼ (inside-⊑ q y ins)) yh)
@@ -608,7 +608,7 @@ mutual
     where open Same1 n s uρ D p a N (tree-bounded m n s ρ uρ D p a) bd
   tree-backed m n (takeWhile i q s) ρ uρ D p a {N} {b} {g} (bd , kp) =
     lift (λ x yb k → via-moved (λ tk → via (sym (take-is (3 + N) n i q s p)) (tr-take← i q (listC (3 + N) n s (ρ N) p) tk))
-        (TakeH.move i q (Cut n s ρ p) (bdM m n s ρ uρ (dbd D) p) (tree-bounded m n s ρ uρ D p a) (λ {M} x → pin-ok (3 + M) n s p x) (bd , kp) x yb k))
+        (TakeH.move i q (Cut n s ρ p) (bdM m n s ρ uρ (dbd D) p) (tree-bounded m n s ρ uρ D p a) (λ {M} x → pin-ok (3 + M) n s (uρ M) p x) (bd , kp) x yb k))
       (tree-backed m n s ρ uρ D p a bd)
     where open Same1 n s uρ D p a N (tree-bounded m n s ρ uρ D p a) bd
   tree-backed false n (flatMap op f s) ρ uρ D p a bd                   = join-backed false n op f s ρ uρ D p a bd
@@ -639,7 +639,7 @@ mutual
       (λ v q → Cut n (f v) ρ q) (λ v q → bdM m n (f v) ρ uρ (dbd D) q)
       (λ {M} {q} {v} x → tree-bounded m n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x))
       (λ {M} {q} {v} x {M′} {b} {g} {e} → tree-ends m n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x) {M′} {b} {g} {e})
-      (λ {M} {q} {v} x l → pin-ok (3 + M) n (f v) {ρ M} (q ⊕ [ ix 1 ]) l)
+      (λ {M} {q} {v} x l → pin-ok (3 + M) n (f v) (uρ M) (q ⊕ [ ix 1 ]) l)
       (λ _ _ → ⊤) (λ _ _ _ → ⊥) (λ ())
       (λ M → Hots (den D M)) (EnvB (dbd D)) p N (tab-at n s uρ D a N)
       (λ {q} {v} x → tab-at n (f v) uρ D (admits-row n s uρ D a x) N)
@@ -652,7 +652,7 @@ mutual
       (λ v q → Cut n (f v) ρ q) (λ v q → bdM m n (f v) ρ uρ (dbd D) q)
       (λ {M} {q} {v} x → tree-bounded m n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x))
       (λ {M} {q} {v} x {M′} {b} {g} {e} → tree-ends m n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x) {M′} {b} {g} {e})
-      (λ {M} {q} {v} x l → pin-ok (3 + M) n (f v) {ρ M} (q ⊕ [ ix 1 ]) l)
+      (λ {M} {q} {v} x l → pin-ok (3 + M) n (f v) (uρ M) (q ⊕ [ ix 1 ]) l)
       (λ _ _ → ⊤) (λ M → Superseded (Cut n s ρ p M)) (λ {M} {q} {k} {y} → switch-cut-up (Cut n s ρ p M) {q} {k} {y})
       (λ M → Hots (den D M)) (EnvB (dbd D)) p N (tab-at n s uρ D a N)
       (λ {q} {v} x → tab-at n (f v) uρ D (admits-row n s uρ D a x) N)
@@ -665,7 +665,7 @@ mutual
       (λ v q → Cut n (f v) ρ q) (λ v q → bdM m n (f v) ρ uρ (dbd D) q)
       (λ {M} {q} {v} x → tree-bounded m n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x))
       (λ {M} {q} {v} x {M′} {b} {g} {e} → tree-ends m n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x) {M′} {b} {g} {e})
-      (λ {M} {q} {v} x l → pin-ok (3 + M) n (f v) {ρ M} (q ⊕ [ ix 1 ]) l)
+      (λ {M} {q} {v} x l → pin-ok (3 + M) n (f v) (uρ M) (q ⊕ [ ix 1 ]) l)
       (λ M → ExhaustOn.Run (At (λ v q → Cut n (f v) ρ q M)) (Cut n s ρ p M)) (λ _ _ _ → ⊥) (λ ())
       (λ M → Hots (den D M)) (EnvB (dbd D)) p N (tab-at n s uρ D a N)
       (λ {q} {v} x → tab-at n (f v) uρ D (admits-row n s uρ D a x) N)

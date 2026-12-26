@@ -26,7 +26,7 @@ open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; last; _⊕_)
 open import denotation.Events using (Timeline; fresh; ofᴱ; <ᵖ-part)
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; _≺_; _≼_)
+open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; _≺_)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-absurd; ≺→≼; ≺-ext)
 open import denotation.Laws.Cut using (ix-asc; ix-back)
 import quickcheck.Tabled as Tb
@@ -69,11 +69,6 @@ step : ∀ {X : Set} q i (xs : List X) {k e} → (k , e) ∈ W q i xs → Σ Lab
 step q i xs m with shape q i xs m
 ... | inj₁ (j , _ , eq , _) = ix j , at-ix j , eq
 ... | inj₂ (eq , _)         = last , at-last , eq
-
--- A leaf's rows lie past its subscription.
-after-W : ∀ {X : Set} q i (ys : List X) {k e} → (k , e) ∈ W q i ys → q ≼ k
-after-W q i ys m with step q i ys m
-... | a , _ , refl = ≺→≼ {q} {q ⊕ [ a ]} (≺-ext q [])
 
 unp : ∀ {X : Set} q i (xs : List X) {k e} → (k , e) ∈ W q i xs → Unpinned e
 unp q i xs m with shape q i xs m
@@ -165,8 +160,7 @@ module OfTab {A : Set} (xs : List A) (v : A → IE A) (vals : ∀ x → valuesOf
     { φ = φ′ ; Put = Put′ ; Late = λ _ _ → ⊥ ; Hd = λ _ _ → ⊥ ; corr = λ N → corr′ N
     ; side = S ; side* = S*
     ; bcorr = λ _ → none-corr
-    ; across = record { back-clear = λ _ _ _ _ _ () ; put-clear = λ _ _ () }
-    ; steady = record { img = λ _ _ _ _ _ _ → (λ ()) , refl ; put = λ _ _ _ () ; pin-pull = λ _ _ () }
+    ; stable = record { pull = λ _ x _ _ _ → x , (λ ()) , refl ; put-pull = λ _ _ () ; pin-pull = λ _ _ () }
     ; after-φ = λ {_} {k} _ _ _ → ≺→≼ {p*} {p* ⊕ [ lastL k ]} (≺-ext p* []) }
 
 of-tab : ∀ {A} (xs : List A) (v : A → IE A) → (∀ x → valuesOf (v x) ≡ x ∷ []) → ∀ p p*

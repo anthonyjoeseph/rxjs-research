@@ -52,7 +52,7 @@ open import simultaneous.ColdWalk using (det; fun; asc; ends; tick-at)
 import simultaneous.ColdWalk as S
 open import simultaneous.MadeOrd using (module Made; leaf-rest)
 open import simultaneous.Horizon using (Tag; free; module Cuts)
-open import simultaneous.TableCorr using (Side; Corr; Rel; OkAt; Stable; across-of; steady-of)
+open import simultaneous.TableCorr using (Side; Corr; Rel; OkAt; Stable)
 open import simultaneous.TableKit using (TR; M)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PW)
 open import simultaneous.TakeCut using (inst-⊕)
@@ -380,7 +380,7 @@ module ColdTab {A : Set} (m : From A 0) (n : ℕ) {Δ : List Set} (ρ* : ℕ →
     { φ = φ′ ; Put = Put′ ; Late = λ _ _ → ⊥ ; Hd = λ _ _ → ⊥ ; corr = λ N → Tk.corr′ (tk N) N
     ; side = S ; side* = S*
     ; after-φ = λ { {N} (_ , refl , x) _ _ → Tk.φ-after (tk N) {N} x }
-    ; bcorr = pairs ; across = across-of pairs stable ; steady = steady-of stable }
+    ; bcorr = pairs ; stable = stable }
     where
       pairs : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P N)) (λ _ → ⊥)) (φ′ N) (OwnPut (TR (P N)) (Put′ N)) (cold-bd (fixed m) p N) (cold-bd* N)
       pairs N = Inter.forget _ _ _ _ _ (Tk.bds (tk N) N)

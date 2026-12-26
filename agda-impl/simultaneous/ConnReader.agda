@@ -25,7 +25,7 @@ open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; here)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; ext; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableCorr using (Rel; OkAt; across-of; steady-of; Same; same; φ≡; nl→; lt→; put→)
+open import simultaneous.TableCorr using (Rel; OkAt; Same; same; φ≡; nl→; lt→; put→)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import denotation.Up using (up)
@@ -81,7 +81,7 @@ module ReaderRec {Γ A} n (s : Obs Timeline Γ A)
     { φ = φᵣ ; Put = Putᵣ ; Late = Lateᵣ ; Hd = Heard (ext ρι) ρ*′ ; corr = λ N → ReaderCorr.AtCut.rd-corr n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk₀ n′ q q* ad ad* al lk N
     ; side = tab-side true n′ (connected (here refl)) ρ′ uρ′ D′ q ad ; side* = tab-side false n′ (elab (ext ρι) (connected (here refl))) ρ*′ uρ*′ D*′ q* ad*
     ; after-φ = rd-after-φ al ; bcorr = rd-bcorr ad ad* al lk
-    ; across = across-of (rd-bcorr ad ad* al lk) (rd-stable ad ad* al lk) ; steady = steady-of (rd-stable ad ad* al lk) }
+    ; stable = (rd-stable ad ad* al lk) }
 
   -- Every pair before the reader cuts its rows and puts alike, and none
   -- is under them.

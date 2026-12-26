@@ -1,13 +1,10 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- A READING'S ROWS BEFORE A POSITION, LISTED EXACTLY, wherever finitely
--- many precede (`listed`).  The rows are a cut program's: with `m`
--- positions covering what lies before `q`, the program is within `m` of
--- its `m`-th approximant (`denotation.Laws.from`), and that of the same
--- approximant cut at `m + 2` rows (`denotation.Laws.Cut.cut-ne`), so all
--- three have the same rows up to `q`.  The cut program is finite, and its
--- listing (`listC`, the oracle's `listT` with the cut leaves) is never
--- cut short, so holds exactly its rows.
+-- A FINITE CUT, LISTED EXACTLY.  A program cut at `N` rows a leaf is
+-- finite, and its listing (`listC`, the oracle's `listT` with the cut
+-- leaves) is never cut short, so holds exactly its rows (`listC-exact`).
+-- Where a run or a meaning agrees with a cut, its rows are listed too
+-- (`simultaneous.CutLimit`, `simultaneous.Settled`).
 module simultaneous.Listing where
 
 open import Data.Bool using (Bool; true; false; _∨_; if_then_else_)
@@ -21,9 +18,7 @@ open import Data.List.Relation.Unary.Any using (here; there)
 import Data.List.Relation.Unary.Any as Any
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _<_; z≤n; s≤s)
-open import Data.Nat.Properties using (≤-refl)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 open import Relation.Nullary.Decidable.Core using (T?)
@@ -31,17 +26,13 @@ open import Relation.Nullary.Decidable.Core using (T?)
 open import Tree using (Obs; Later; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 import denotation.Events as Ev
 open import denotation.Events using (Events; Timeline; timelineAt; start; ofᴱ)
-open import denotation.Position using (Pos; _<ᵖ_; ix; last; root; _⊕_)
+open import denotation.Position using (Pos; _<ᵖ_; ix; last; _⊕_)
 open import denotation.EmissionSet
   using (out; skip; end; EmissionSet; _≺_; Few; InE; at-out; at-skip; at-end; on-out; on-skip; enter;
-  After; DenEnv; ⟦_⟧; approx; Spin; spin; Den; hot; coldAt; Rejoin)
-open import denotation.Laws.Modulus using (AgreeTo; ≺→≼; ≼-refl; upto)
-open import denotation.Laws.Count using (Cnt; AgC; ag-cnt; AgC-sym)
-open import denotation.Laws.Worlds using (⊑-refl)
-open import denotation.Laws.Truth using (few-ag)
-open import denotation.Laws.Truthful using (reached)
+  After; DenEnv; Spin; spin; Den; hot; coldAt; Rejoin)
+open import denotation.Laws.Modulus using (AgreeTo; ≺→≼; upto)
 open import denotation.Laws.ColdInv using (depth)
-open import denotation.Laws.Cut using (Deep; spinIx; capprox; Step; capprox-is; cut-ne)
+open import denotation.Laws.Cut using (Deep; spinIx; capprox; Step; capprox-is)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled
   using (Row; _⊣_; rows; short; bind; mapM; mapRows; scanRows; takeRows; mergeRows; switchRows; exhaustRows; connRows;
@@ -472,41 +463,3 @@ listed-ag : ∀ {A} {t t′ : EmissionSet A} {q} → AgreeTo q t t′ → Listed
 listed-ag {q = q} ag (ks , cover , back) =
   ks , (λ {k} x kq → cover (proj₁ (upto ag {k} (≺→≼ {k} {q} kq)) x) kq)
      , λ {k} mk → proj₁ (back mk) , proj₁ (proj₂ (back mk)) , proj₂ (upto ag {k} (≺→≼ {k} {q} (proj₁ (back mk)))) (proj₂ (proj₂ (back mk)))
-
--- WHEREVER FINITELY MANY ROWS PRECEDE, THEY ARE LISTED: at an
--- approximant, those of its cut program, before the cut; in the meaning,
--- those of the approximant that reaches it there.
--- Sealed: consumers read its type, never its body.
-opaque
-  listedₙ : ∀ {A} n (o : Obs Timeline [] A) → Listing (enter (approx n o []) root)
-  listedₙ {A} n o {q} (ks , few) = listed-ag agq (listed-exact ex q)
-    where
-      m : ℕ
-      m = length ks
-      N : ℕ
-      N = suc (suc m)
-      t : EmissionSet A
-      t = enter (approx n o []) root
-      c : EmissionSet A
-      c = enter (capprox N n o []) root
-
-      ag : AgC m t c
-      ag = AgC-sym (cut-ne {m = m} {N} ≤-refl n o [] (λ ()) root (tt , λ ()))
-
-      cnt : Cnt m t q
-      cnt = ks , ≤-refl , λ x lt → inj₂ (Any.map (λ { refl → ⊑-refl _ }) (few x lt))
-
-      agq : AgreeTo q t c
-      agq = ag-cnt ag q (inj₁ cnt)
-
-      lc : Gets Uncut (listC N n o [] root)
-      lc = listC-ok N n o tt root
-      L : Tb.Listed A
-      L = proj₁ lc
-
-      ex : Exact L c
-      ex = listC-exact N n o [] root (proj₁ (proj₂ lc)) (proj₂ (proj₂ lc))
-
-  listed : ∀ {A} (o : Obs Timeline [] A) → Listing (enter (⟦ o ⟧ []) root)
-  listed o {q} F with reached o [] (λ ()) root (tt , λ ()) F
-  ... | N , ag = listed-ag (ag N ≤-refl) (listedₙ N o (few-ag (ag N ≤-refl) (≼-refl {q}) F))

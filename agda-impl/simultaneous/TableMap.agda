@@ -33,7 +33,7 @@ open import simultaneous.Attribution using (One; Shown; Live)
 open import simultaneous.Horizon using (Tag; module Cuts)
 open import denotation.Laws.Modulus using (⟨_⟩; upto)
 open import simultaneous.HorizonCorr using (module Sub)
-open import simultaneous.TableCorr using (Side; Corr; Rel; module Rel; module Across; Steady; OkAt)
+open import simultaneous.TableCorr using (Side; Corr; Rel; module Rel; OkAt; stable-over)
 open import simultaneous.TableKit using (TR; M; ev)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; mapIE)
@@ -242,14 +242,8 @@ module EvTab {A B : Set} (f : A → B) (g : IE A → IE B)
     ; after-φ = λ {N} x un nl → let (_ , x₀ , u₀) = back-row N x un in R.after-φ x₀ u₀ nl
     ; bcorr = λ N → Sub.restrict (λ { (_ , x , un , nl) → let (e₀ , x₀ , u₀) = back-row N x un in e₀ , x₀ , u₀ , nl })
         (λ { ((_ , x) , pl) → (_ , proj₁ (proj₂ (tr-map→ f (P N) x))) , pl }) (R.bcorr N)
-    ; across = record
-      { back-clear = λ {N} {N′} le x un nl cl* → let (_ , x₀ , u₀) = back-row N′ x un in Across.back-clear R.across le x₀ u₀ nl cl*
-      ; put-clear = λ {N} {N′} {k} {e} {l} le x pl cl* → Across.put-clear R.across {N} {N′} {k} {_} {l} le (proj₁ (proj₂ (tr-map→ f (P N′) x))) pl cl* }
-    ; steady = record
-      { img = λ {N} {N′} le x x′ un nl cl* → let (_ , x₀′ , u₀) = back-row N′ x′ un in
-          Steady.img R.steady le (proj₁ (proj₂ (tr-map→ f (P N) x))) x₀′ u₀ nl cl*
-      ; put = λ {N} {N′} le x x′ pl cl* → Steady.put R.steady le (proj₁ (proj₂ (tr-map→ f (P N) x))) (proj₁ (proj₂ (tr-map→ f (P N′) x′))) pl cl*
-      ; pin-pull = λ {N} {N′} le x′ pl y cl cl* hc* → let (x , pl₀) = Steady.pin-pull R.steady le (tr-pin← f (P N′) x′) pl (tr-pin← g (Q N′) y) cl cl* hc* in tr-map← f (P N) x , pl₀ } }
+    ; stable = stable-over R (Side.bounded S) (λ bd → bd) (λ {N} x → let (e₀ , x₀ , eq) = tr-map→ f (P N) x in e₀ , x₀ , λ un → un→ f e₀ (subst Unpinned eq un))
+        (λ {N} x → tr-pin← f (P N) x) (λ {N} x → tr-map← f (P N) x) (λ {N} _ _ y → tr-pin← g (Q N) y) }
 
 ev-tab : ∀ {A B : Set} (f : A → B) (g : IE A → IE B)
        → (∀ {e e′} → M e e′ → M (ev f e) (ev g e′))

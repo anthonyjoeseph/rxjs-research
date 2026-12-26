@@ -400,7 +400,7 @@ module ConnFair {Γ A} n (s : Obs Timeline Γ A)
   -- leading none of its rows.
   src-held : ∀ N ⦃ _ : OkAt Sp N ⦄ {j e v ys} ws → Rows (hotOf (σ N)) j e → ¬ A0 ⊕ˡ ws ≡ j ⊕ˡ (sub v ∷ ys)
   src-held N {j} {_} {v} {ys} ws m eq with lane-or-over A0 ws {j} {v} {ys} eq
-  ... | inj₁ (ys′ , e) = before-lane {A0} {A1} {j} {v} {ys′} (Equivalence.from T-≡ (<ᵖ-part p {ix 0} {ix 1} [] [] refl)) (after-ok (3 + N) n s {ρ N} A1 (src-row N m)) e
+  ... | inj₁ (ys′ , e) = before-lane {A0} {A1} {j} {v} {ys′} (Equivalence.from T-≡ (<ᵖ-part p {ix 0} {ix 1} [] [] refl)) (after-ok (3 + N) n s (uρ N) A1 (src-row N m)) e
   ... | inj₂ le        = sib-apart (admits-at (lw env) a N) (λ ()) (inW (InvAt.world (tab-at n s uρ (lw env) (admits-step (lw env) a) N) (src-row N m))) le
 
   -- THE SOURCE'S HOT CUT BY A PAIR: off its rows' and its puts' images,
@@ -486,7 +486,7 @@ module ConnFair {Γ A} n (s : Obs Timeline Γ A)
 
       ov : ∀ {X} (i : X ∈ A ∷ Γ) {h} → Live (Ψ′ Rs) ρ′ N i h → h ⊑ A0 → Σ Pos λ v → Σ (L.List Label) λ ys → A0 ≡ h ⊕ˡ (sub v ∷ ys)
       ov (here refl) {h} (_ , r , _) le =
-        ⊥-elim (≺-irrefl {A0} (≺-≼-≺ {A0} {h} {A0} (≺-≼-≺ {A0} {A1} {h} (Equivalence.from T-≡ (<ᵖ-part p {ix 0} {ix 1} [] [] refl)) (after-ok (3 + N) n s {ρ N} A1 (src-row N r))) (⊑-≼ le)))
+        ⊥-elim (≺-irrefl {A0} (≺-≼-≺ {A0} {h} {A0} (≺-≼-≺ {A0} {A1} {h} (Equivalence.from T-≡ (<ᵖ-part p {ix 0} {ix 1} [] [] refl)) (after-ok (3 + N) n s (uρ N) A1 (src-row N r))) (⊑-≼ le)))
       ov (there i) {h} l le = over s0 i {h} l le
 
       cu : ∀ {X} (i : X ∈ A ∷ Γ) {h e} → Rows (lookup (ρ′ N) i) h e → Σ Pos (Cue (Ψ′ Rs) ρ′ N i h)

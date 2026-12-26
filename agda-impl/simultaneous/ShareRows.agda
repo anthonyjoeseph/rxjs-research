@@ -309,7 +309,7 @@ module ShareRows {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       row skip    y = skip , i← (Connecting.echo y ne tt (nin y))
       row end     y = skip , i← (Connecting.echo y ne tt (nin y))
       row (pin r) y = pin r , i← (Connecting.kept y (λ {c} z → ≼-≺-≺ {r} {l} {c} (⊑-≼ (inside-⊑ r l ir)) (ne z)) (nin y) ir)
-        where ir = pin-ok (3 + N) n (core op) {ρ*c N} c₁ y
+        where ir = pin-ok (3 + N) n (core op) (uρ*c N) c₁ y
 
   -- The closer's body's, likewise.
   bod-near : ∀ {N l} → Near (listC (3 + N) n (inner op) (ρ*c N) c₂) l → Near (listC (3 + N) n (body op) (ρ*h N) c₃) l

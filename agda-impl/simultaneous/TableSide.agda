@@ -31,10 +31,10 @@ tab-side m n o ρ uρ D p a = record
   { bounded   = tree-bounded m n o ρ uρ D p a
   ; func      = λ {N} → tab-func n o uρ D a {N}
   ; flat      = λ {N} → tab-flat n o uρ D a {N}
-  ; pin-in    = λ {N} → pin-ok (3 + N) n o p
+  ; pin-in    = λ {N} → pin-ok (3 + N) n o (uρ N) p
   ; got       = λ N → got-ok (3 + N) n o (uρ N) p
-  ; after     = λ {N} → after-ok (3 + N) n o p
-  ; pin-after = λ {N} → pin-after-ok (3 + N) n o p }
+  ; after     = λ {N} → after-ok (3 + N) n o (uρ N) p
+  ; pin-after = λ {N} → pin-after-ok (3 + N) n o (uρ N) p }
 
 -- A table's facts, its cuts and its hangs respelled.
 side-at : ∀ {X : Set} {P P′ : ℕ → Maybe (Tb.Listed X)} {H H′ : ℕ → Pos → Tag → Set} {s} → P ≡ P′ → H ≡ H′ → Side P H s → Side P′ H′ s

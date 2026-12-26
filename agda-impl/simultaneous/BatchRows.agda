@@ -32,7 +32,7 @@ open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
 open import adequacy.SubOne using (acc-at)
 open import simultaneous.Relations using (Met; values; Ends)
-open import simultaneous.Listing using (listed)
+open import simultaneous.CutLimit using (listed)
 open import simultaneous.Layers using (at; at-func; inv-at; seen-at; run-row; vis-end-at; before-last; snoc≢[]; scanRows; each-in; module ScanLayer; module EachLayer)
 open import simultaneous.TopRows using (scan-row)
 

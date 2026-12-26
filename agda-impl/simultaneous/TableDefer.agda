@@ -31,7 +31,7 @@ open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown; Live)
-open import simultaneous.TableCorr using (Side; Corr; Rel; module Rel; Stable; OkAt; PinPull; Steady; rel-pull; rel-put-pull; across-of; steady-of; Same; same; φ≡; nl→; lt→; put→)
+open import simultaneous.TableCorr using (Side; Corr; Rel; module Rel; Stable; OkAt; PinPull; rel-pull; rel-put-pull; Same; same; φ≡; nl→; lt→; put→)
 open import simultaneous.TableKit using (TR; M; Got; m-ss)
 open import simultaneous.Horizon using (Tag; module Cuts)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; pw-sub)
@@ -358,7 +358,7 @@ module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : �
       pin-pull {N} {N′} le x (ok , pl) y cl cl* hc with tr-g→ g (P N′) x | tr-g→ g* (Q N′) y
       ... | inj₁ (_ , ()) | _
       ... | inj₂ _        | inj₁ (_ , ())
-      ... | inj₂ x₁       | inj₂ y₁ with Steady.pin-pull R.steady le x₁ pl y₁ cl cl* hc
+      ... | inj₂ x₁       | inj₂ y₁ with Stable.pin-pull R.stable le x₁ pl y₁ cl cl* hc
       ...   | x₀ , pl₀ = tr-g← g (P N) x₀ , ok , pl₀
 
   rel′ : Side P′ H p → Side Q′ H* p* → Rel Sp P′ Q′ H H* p p*
@@ -366,7 +366,7 @@ module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : �
     { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = R.Hd ; corr = λ N → corr′ N
     ; side = S ; side* = S*
     ; after-φ = after-φ′
-    ; bcorr = defer-bcorr ; across = across-of (λ N → defer-bcorr N) (defer-stable) ; steady = steady-of defer-stable }
+    ; bcorr = defer-bcorr ; stable = defer-stable }
     where
       p*≼o* : p* ≼ o*
       p*≼o* = ≺→≼ {p*} {o*} (≺-ext p* [])

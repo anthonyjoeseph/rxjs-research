@@ -48,7 +48,7 @@ open import simultaneous.Shut using (r₀)
 open import simultaneous.Held using (held)
 open import simultaneous.Routed using (Held; cnt; nameOf; c-value)
 open import simultaneous.Reach using (module Reached)
-open import simultaneous.Listing using (listed)
+open import simultaneous.CutLimit using (listed)
 open import simultaneous.Project using (run-prefix)
 import simultaneous.Spec as Spec
 open Spec _≟ᵖ_ using (batchSimultaneousᴰ)
