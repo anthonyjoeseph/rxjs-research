@@ -4,7 +4,7 @@
 -- two connects to the flatMap's elaboration, the source's pins returned.
 module simultaneous.TableShare where
 
-open import Data.Bool using (false)
+open import Data.Bool using (true; false)
 open import Data.List using ([]; _∷_; [_])
 import Data.List as L
 open import Data.List.Relation.Unary.All using (All; _∷_)
