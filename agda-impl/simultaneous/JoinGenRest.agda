@@ -36,7 +36,7 @@ open import denotation.Laws.Worlds using (_⊑_; ⊑-≼)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-≼-≺)
 import quickcheck.Tabled as Tb
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev)
+open import simultaneous.TableCorr using (Side; OkAt; Rel; Corr; nl-ev)
 open import simultaneous.LaneEnd using (corr-end)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (asRow; asPut; Ren; Tab*; wk; Linked; Alike; Placed; hotMap; shownᵇ; Order; Ahead; Twin; _⊕ˡ_;
@@ -422,7 +422,7 @@ module JoinGenRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       j-seen : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt Ψ ρ N q q* → Lvl q q* p p* → q ≺ p
              → Alike (hotMap (φ′ N) (λ k l → Put′ N k l × Σ _ λ e′ → TR (Q′ N) l e′) (Late′ N) ⊤ (λ _ _ → Lift _ ⊥)) (TR (Pd op N)) q q*
       j-seen N al′ ct qp = alike (λ x un nl → Seen.row N al′ ct qp (j→ x) un nl) (λ x pl → Seen.put N al′ ct qp (part (j→ x)) (proj₁ pl))
-        (λ {k} {_} {v} {ys} x eq → ⊥-elim (before-lane {p = p} {k = k} {v = v} {ys = ys} qp (pd-after {op} {N} x) eq))
+        (λ {k} {_} {v} {ys} x eq → ⊥-elim (before-lane {p = p} {k = k} {v = v} {ys = ys} qp (Side.after (pd-side op) {N} x) eq))
 
       ----------------------------------------------------------------------
       -- EACH ROW AS ITS PART'S: linked to its image, a shown one cutting

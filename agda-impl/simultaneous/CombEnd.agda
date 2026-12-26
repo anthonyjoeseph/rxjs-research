@@ -39,7 +39,7 @@ open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.MergeCorr using (dec)
 open import simultaneous.PosDown using (as-ext; Aside; lvl-sub*)
 open import simultaneous.SrcSeen using (SrcSeen; EndSees)
-open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev)
+open import simultaneous.TableCorr using (Side; OkAt; Rel; Corr; nl-ev)
 open import simultaneous.TableDen using (Admits; Aligned; AlignedAt; alignedAt-r*; tab-at)
 open import simultaneous.TableEnv using (EnvR; Out; RestAt; lw; lw*; maps)
 open import simultaneous.TableFair using (BdFair; Fair; Good; good; there′; back; beyond; LinkedOn; Parts; Seated; fair-dn; fair-ext)
@@ -96,7 +96,7 @@ module CombEnd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; Src; Lanes; LanesCoh; sp*; c₁; c₃; sh-tab; pd-sub; core-flat)
+  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; Src; Lanes; LanesCoh; sp*; c₁; c₃; sh-tab; pd-sub; core-side)
   open Layers n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (core-src)
   open Combs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CombTab)
   open LayerHots n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (CoreQ; cb-row-under)
@@ -156,7 +156,7 @@ module CombEnd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       where
         go : ∀ zs → l ≡ Rel.φ R N k ⊕ zs → ⊥
         go []      e = na ([] , sym (trans (⊕-identityʳ l) (trans e (⊕-identityʳ (Rel.φ R N k)))))
-        go (a ∷ w) e = core-flat {op} {N} yφ (subst (λ z → TR (CoreQ op N) z e″) e y)
+        go (a ∷ w) e = Side.flat (core-side op) {N} yφ (subst (λ z → TR (CoreQ op N) z e″) e y)
 
     ----------------------------------------------------------------------
     -- WHERE THE SCAN'S END LIES

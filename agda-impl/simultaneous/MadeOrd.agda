@@ -45,6 +45,7 @@ open import simultaneous.ColdWalk using (tick-at)
 open import simultaneous.CutAlike using (env-cut)
 open import simultaneous.PosDown using (Aside; tw-as; down; before-lane; tw-ah; two-off)
 open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.Horizon using (Tag)
 open import simultaneous.TableCorr using (Rel; OkAt; nl-ev)
 open import simultaneous.TableDen using (Maps; Aligned)
 open import simultaneous.TableEnv using (Rest; shown-un)
@@ -478,7 +479,7 @@ module Made (p p* : Pos) (cs : List Label) where
 -- put, no row at what made another, and each boundary such a row past
 -- them.
 
-leaf-rest : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*} (cs : List Label) (R : Rel Sp P Q p p*)
+leaf-rest : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {p p*} (cs : List Label) (R : Rel Sp P Q H H* p p*)
   → (∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P N) k e → Unpinned e → ¬ Rel.Late R N k → Made.Rw p p* cs k (Rel.φ R N k))
   → (∀ N ⦃ _ : OkAt Sp N ⦄ {k l} → ¬ Rel.Put R N k l)
   → (∀ N ⦃ _ : OkAt Sp N ⦄ {k y e e′ c c*} → TR (P N) k e → TR (P N) y e′ → Made.Mk p p* cs c c* → c ≺ k → ¬ y ≡ c)

@@ -44,7 +44,7 @@ open import simultaneous.TreeBounded using (tree-placed; tree-ends; env-lead)
 open import simultaneous.TableCorr using (OkAt)
 open import simultaneous.TablePos using (⊕ˡ-⊕; Ren; Tab; Tab*; _⊕ˡ_)
 open import simultaneous.TableDen using (HotsLive; Admits; DenOf; den; den-ex; den-cons; admits-ix; dbd)
-open import simultaneous.TableEnv using (maps; EnvR; lw; lw*; unended; SameBd; sameBd)
+open import simultaneous.TableEnv using (maps; EnvR; lw; lw*; unended)
 open import simultaneous.TableRows using (part-≺)
 open import simultaneous.LaneEndSched using (laneL; laneX; of-ent; tr-in; tr-out)
 open import simultaneous.LaneEnd using (toRow; fromRow; module Lane)
@@ -63,7 +63,7 @@ module LaneBd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Src; Lanes; LanesCoh; module Parts; ρ*c; uρ*c; Dc; ρι⁴)
 
   module Over {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (lv : ∀ N ⦃ _ : OkAt Sp N ⦄ → HotsLive (maps env) N) where
-    open Parts Os Ls Lc lv using (trig; utrig; laneDen; laneDen-pin; trigD; trigD-≡; trigD-nobd; listHotOf; laneAdm)
+    open Parts Os Ls Lc lv using (trig; utrig; laneDen; laneDen-≡; trigD; trigD-≡; trigD-nobd; listHotOf; laneAdm)
 
     -- The lane of a value `a`, subscribed by `laneˢ` at `st`.
     module At (a : A) (st : Pos) (adm* : Admits Dc st) where
@@ -136,11 +136,8 @@ module LaneBd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       D′ : DenOf (λ N″ → trig st N″ ∷ ρ*c N″)
       D′ = den-cons (trigD st adm*)
 
-      pinE : SameBd (Fe (dbd D′)) ElabBd
-      pinE = laneDen-pin st adm* {Bx = Fe (dbd D′)} Fe (sameBd (λ z → z) (λ z → z))
-
       unpin : ∀ {N b g} → ElabBd N b g → Fe (dbd D′) N b g
-      unpin y = SameBd.from pinE y
+      unpin {N} {b} {g} = subst (λ D → Fe (dbd D) N b g) (laneDen-≡ st adm*)
 
       -- The same, read against the trigger's listing.
       unpinL : ∀ {N b g} → ElabBd N b g → Fe (dbd (den-cons (listHotOf st adm*))) N b g
@@ -252,7 +249,7 @@ module LaneBd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       -- The lane part's concat hangs where the elaborated lane does.
       sh-bd : ∀ {N b g} → bd n Sh ρ₁ u₁ (bd n (empty {A = ⊤}) ρ*c uρ*c (dbd Dc) (c₀ ⊕ [ ix 1 ]) ∷ᵇ dbd Dc) S′ N b g → ElabBd N b g
-      sh-bd {N} {b} {g} y = SameBd.to pinE (subst (λ D → Fe (dbd (den-cons D)) N b g) (sym (trigD-≡ st adm*))
+      sh-bd {N} {b} {g} y = subst (λ D → Fe (dbd D) N b g) (sym (laneDen-≡ st adm*)) (subst (λ D → Fe (dbd (den-cons D)) N b g) (sym (trigD-≡ st adm*))
                                (ShareCut.share-bd→ n (x lanePart) refl uρ*c Dc c₀ aL N (λ {q} {b′} {g′} → blk-bd ρ₁ u₁ (βc c₀) q {N} {b′} {g′} (λ ())) y))
 
       share-bd : ∀ {N b g} → bd n (shareˢ (x lanePart) (counted (framed lanePart))) ρ*c uρ*c (dbd Dc) c₀ N b g → ElabBd N b g

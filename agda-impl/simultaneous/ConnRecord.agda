@@ -98,10 +98,7 @@ module ConnRec {Γ A B} (cx : ConnCx Γ A B) where
       (λ {z} {z*} → ct-body-src-put {N} {z} {z*})
       (λ {z} {z*} → ct-body-src-put← {N} {z} {z*})))
 
-  ct-rel : Rel Sp P Q p p*
+  ct-rel : Rel Sp P Q ct-bd ct-bd* p p*
   ct-rel = record
-    { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = Heard ρι ρ* ; corr = ct-corr ; bk = bk′ ; in-bk = ct-in-bk ; pb-few = ct-pb-few
-    ; func = ct-func ; func* = ct-func* ; flat = ct-flat ; flat* = ct-flat*
-    ; pin-in = ct-pin-in ; pin-in* = ct-pin-in* ; got = ct-got ; got* = ct-got*
-    ; after = ct-after ; after* = ct-after* ; after-φ = ct-after-φ ; pin-after* = ct-pin-after*
-    ; Bd = ct-bd ; Bd* = ct-bd* ; bounded = ct-bounded ; bounded* = ct-bounded* ; bcorr = ct-bcorr ; across = across-of ct-bcorr stable ; steady = steady-of stable }
+    { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = Heard ρι ρ* ; corr = ct-corr ; side = ct-side ; side* = ct-side*
+    ; after-φ = ct-after-φ ; bcorr = ct-bcorr ; across = across-of ct-bcorr stable ; steady = steady-of stable }

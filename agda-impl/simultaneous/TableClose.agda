@@ -5,8 +5,8 @@
 -- lanes' flatMap shows (`ShareRows.clo-seen`).
 module simultaneous.TableClose where
 
-open import Data.Bool using (T; true; false)
-open import Data.List using (List; []; _∷_; [_])
+open import Data.Bool using (false)
+open import Data.List using ([]; _∷_; [_])
 import Data.List as L
 open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there) renaming (map to any-map)
@@ -17,8 +17,8 @@ open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans)
 open import Relation.Nullary using (¬_)
 
-open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; flatMap)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; inside; _⊕_)
+open import Tree using (Obs; FlatOp)
+open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; Unpinned; pin; _≼_)
 open import denotation.Laws.Truth using (instant-⊕)
@@ -27,14 +27,14 @@ import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; Across; module Across; Steady)
-open import simultaneous.TableKit using (TR; Got)
+open import simultaneous.TableKit using (TR)
 open import simultaneous.Horizon using (Tag; module Cuts)
 open import simultaneous.HorizonCorr using (module Inter; module Wrap; Own; OwnPut)
-open import simultaneous.TablePos using (Ren; got-ok; pin-ok; after-ok; pin-after-ok)
-open import simultaneous.TableDen using (Aligned; Admits; tab-func; tab-flat)
+open import simultaneous.TablePos using (Ren)
+open import simultaneous.TableDen using (Aligned; Admits)
 open import simultaneous.TableFair using (EnvCut; LinkedOn; linked-on; BdFair; Fair; wcut; seat-of; lv-of) renaming (watch to watch-at)
 open import simultaneous.TableEnv using (Heard; heard-in; EnvR; maps; lw; lw*)
-open import simultaneous.TreeBounded using (tree-bounded)
+open import simultaneous.TableSide using (tab-side)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; each; laneˢ; closer; combined; trackers; fed; watch; going; Input)
 
@@ -56,7 +56,7 @@ module Closer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  open Layers n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (core-rel; cl-σ)
+  open Layers n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (cl-σ)
   open Combs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CombTab)
 
   ----------------------------------------------------------------------
@@ -64,7 +64,12 @@ module Closer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- shown as they are; the closer, that connect's source, shows only
   -- pins and skips.
   module CloseTab {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
-    R : Rel Sp (Pd op) (λ N → listC (3 + N) n (inner op) (ρ*c N) c₂) p c₂
+    -- The combined run's hangs.
+    cb-bd cb-bd* : ℕ → Pos → Tag → Set
+    cb-bd  = CombTab.cb-bd op Os Ls Lc al lk
+    cb-bd* = CombTab.cb-bd* op Os Ls Lc al lk
+
+    R : Rel Sp (Pd op) (λ N → listC (3 + N) n (inner op) (ρ*c N) c₂) cb-bd cb-bd* p c₂
     R = CombTab.rel′ op Os Ls Lc al lk
 
     open ShareRows n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op using (Seen; clo-seen; cz-row)
@@ -79,9 +84,6 @@ module Closer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     Put′ : ℕ → Pos → Pos → Set
     Put′ = Rel.Put R
-
-    bk′ : ℕ → Pos → List Pos
-    bk′ = Rel.bk R
 
     Late′ : ℕ → Pos → Set
     Late′ = Rel.Late R
@@ -114,9 +116,6 @@ module Closer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     cz-bd* : ℕ → Pos → Tag → Set
     cz-bd* = tbd n (body op) {ρ*h} uρ*h Dh c₃
 
-    cz-bounded* : Cuts.Bounded (λ N → TR (Q′ N)) cz-bd*
-    cz-bounded* = tree-bounded false n (body op) ρ*h uρ*h Dh c₃ ad₃
-
     -- A pin placed on an elaborated pin is placed on the combined run's,
     -- no mark the closer adds.
     cz-pin-row : ∀ N {k r l r*} → TR (P′ N) k (pin r) → Put′ N k l → TR (Q′ N) l (pin r*) → L* N l (pin r*)
@@ -124,41 +123,26 @@ module Closer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     -- Every hang of the combined run is the closer's: what lies before the
     -- closer's lies before the combined run's.
-    cz-clear : ∀ {N l} → Cuts.Clear (λ N → TR (Q′ N)) cz-bd* N l → Cuts.Clear (λ N → TR (listC (3 + N) n (inner op) (ρ*c N) c₂)) (Rel.Bd* R) N l
+    cz-clear : ∀ {N l} → Cuts.Clear (λ N → TR (Q′ N)) cz-bd* N l → Cuts.Clear (λ N → TR (listC (3 + N) n (inner op) (ρ*c N) c₂)) (cb-bd*) N l
     cz-clear cl bd* = cl (close-keeps bd*)
 
     -- The held ones likewise, each held as it was.
-    cz-held-clear : ∀ {N q l} → Cuts.HeldClear (λ N → TR (Q′ N)) cz-bd* N q l → Cuts.HeldClear (λ N → TR (listC (3 + N) n (inner op) (ρ*c N) c₂)) (Rel.Bd* R) N q l
+    cz-held-clear : ∀ {N q l} → Cuts.HeldClear (λ N → TR (Q′ N)) cz-bd* N q l → Cuts.HeldClear (λ N → TR (listC (3 + N) n (inner op) (ρ*c N) c₂)) (cb-bd*) N q l
     cz-held-clear hc bd* = hc (close-keeps bd*)
 
-    cz-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (Rel.Bd R N) (cz-bd* N)
+    cz-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (cb-bd N) (cz-bd* N)
     cz-bcorr N = Wrap.corr (Own (TR (P′ N)) (Late′ N)) (Rel.φ R N) (φ′ N) (OwnPut (TR (P′ N)) (Rel.Put R N)) (OwnPut (TR (P′ N)) (Put′ N))
-      (Rel.Bd R N) (Rel.Bd* R N) (cz-bd* N) (Rel.bcorr R N)
+      (cb-bd N) (cb-bd* N) (cz-bd* N) (Rel.bcorr R N)
       (λ _ bd* _ → close-keeps bd*) (λ {b} {g} y → g , close-only y , inj₁ refl) (λ _ _ → (λ x → x) , (λ x → x)) (λ _ _ → (λ x → x) , (λ x → x)) (λ _ pw → pw)
-
-    cz-got* : ∀ N → Got (Q′ N)
-    cz-got* N = got-ok (3 + N) n (body op) {ρ*h N} (uρ*h N) c₃
-
-    cz-pin-in* : ∀ {N l r} → TR (Q′ N) l (pin r) → T (inside r l)
-    cz-pin-in* {N} = pin-ok (3 + N) n (body op) {ρ*h N} c₃
 
     -- The body's images lie past the closer's body, one label up.
     cz-after-φ : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k e → Unpinned e → ¬ Late′ N k → c₃ ≼ φ′ N k
     cz-after-φ {N} {k} x u nl = ≼-trans {c₃} {c₂} {φ′ N k} (≼-ˡ c₃ (ix 0 ∷ [])) (Rel.after-φ R x u nl)
 
-    cz-after* : ∀ {N l e} → TR (Q′ N) l e → c₃ ≼ l
-    cz-after* {N} = after-ok (3 + N) n (body op) {ρ*h N} c₃
-
-    cz-pin-after* : ∀ {N l r} → TR (Q′ N) l (pin r) → c₃ ≼ r
-    cz-pin-after* {N} = pin-after-ok (3 + N) n (body op) {ρ*h N} c₃
-
-    rel′ : Rel Sp P′ Q′ p c₃
+    rel′ : Rel Sp P′ Q′ cb-bd cz-bd* p c₃
     rel′ = record
-      { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = Heard ρι ρ* ; corr = cz-corr ; bk = bk′ ; in-bk = Rel.in-bk R ; pb-few = Rel.pb-few R
-      ; func = Rel.func R ; func* = tab-func n (body op) uρ*h Dh ad₃ ; flat = Rel.flat R ; flat* = tab-flat n (body op) uρ*h Dh ad₃
-      ; pin-in = Rel.pin-in R ; pin-in* = cz-pin-in* ; got = Rel.got R ; got* = cz-got*
-      ; after = Rel.after R ; after* = cz-after* ; after-φ = cz-after-φ ; pin-after* = cz-pin-after*
-      ; Bd = Rel.Bd R ; Bd* = cz-bd* ; bounded = Rel.bounded R ; bounded* = cz-bounded* ; bcorr = cz-bcorr
+      { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = Heard ρι ρ* ; corr = cz-corr ; side = Rel.side R ; side* = tab-side false n (body op) ρ*h uρ*h Dh c₃ ad₃
+      ; bcorr = cz-bcorr ; after-φ = cz-after-φ
       ; across = record
         { back-clear = λ {N} {N′} {k} {e} le x un nl cl* → Across.back-clear (Rel.across R) {N} {N′} {k} {e} le x un nl (cz-clear {N} {φ′ N′ k} cl*)
         ; put-clear = λ {N} {N′} {k} {e} {l} le x pl cl* → Across.put-clear (Rel.across R) {N} {N′} {k} {e} {l} le x pl (cz-clear {N} {l} cl*) }
@@ -166,14 +150,3 @@ module Closer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         { img = λ {N} {N′} {k} le x x′ un nl cl* → Steady.img (Rel.steady R) le x x′ un nl (cz-clear {N} {φ′ N′ k} cl*)
         ; put = λ {N} {N′} {k} {e} {e′} {l} le x x′ pl cl* → Steady.put (Rel.steady R) le x x′ pl (cz-clear {N} {l} cl*)
         ; pin-pull = λ {N} {N′} {k} {r} {l} {r*} le x pl y cl cl* hc* → Steady.pin-pull (Rel.steady R) le x pl (cz-pin-row N′ x pl y) cl (cz-clear {N} {r*} cl*) (cz-held-clear {N} {r*} {l} hc*) } }
-
-  opaque
-    unfolding core-rel
-
-    -- The layers pass the scan's boundaries through: the flatMap's tree's.
-    flat-hangs : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-               → Cuts.Bounded (λ N → TR (P op N)) (Rel.Bd (CloseTab.rel′ op Os Ls Lc al lk))
-    flat-hangs (mergeᶠ M.nothing)  Os Ls Lc al lk = tree-bounded true n (flatMap (mergeᶠ M.nothing) f s) ρ uρ (lw env) p ad
-    flat-hangs (mergeᶠ (M.just k)) Os Ls Lc al lk = tree-bounded true n (flatMap (mergeᶠ (M.just k)) f s) ρ uρ (lw env) p ad
-    flat-hangs switchᶠ           Os Ls Lc al lk = tree-bounded true n (flatMap switchᶠ f s) ρ uρ (lw env) p ad
-    flat-hangs exhaustᶠ          Os Ls Lc al lk = tree-bounded true n (flatMap exhaustᶠ f s) ρ uρ (lw env) p ad

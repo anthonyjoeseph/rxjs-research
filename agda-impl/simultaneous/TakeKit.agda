@@ -20,19 +20,18 @@ open import Data.Bool.Properties using (T-≡)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (tt)
 open import Data.List using ([]; _∷_; [_])
-open import Data.List.Properties using (∷-injectiveʳ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Function using (Equivalence)
 open import Relation.Nullary using (¬_; Dec; yes; no)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 
 open import denotation.Position using (Pos; Path; Label; ix; last; inside; _⊕_)
 open import denotation.Events using (<ᵖ-apart; <ᵖ-part)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; Few; _≺_; _≼_; module TakeWhile)
 open import denotation.Laws.Modulus using (T-not; AgreeTo; ⟨_⟩; upto; AgreeTo-sym; few-ind; ≺-trans; ≺-irrefl; ≺-absurd; ≼-refl; ≺→≼;
   ≼-trans; ≼-or-≻; ≼-split; ≺-≼-≺; ≼-≺-≺; ≺-ext)
-open import denotation.Laws.Worlds using (⊑-≼; ⊑-snoc; inside-⊑; ⊕-injˡ; ⊕-injʳ; ⊕-assoc; ⊕-identityʳ; ⊕-cancelˡ; ext≢)
+open import denotation.Laws.Worlds using (⊑-≼; inside-⊑; ⊕-identityʳ)
 open import simultaneous.Attribution using (Live)
 open import simultaneous.TableKit using (Cons; ag-ind)
 
@@ -43,9 +42,6 @@ record Run {A : Set} (t : EmissionSet A) : Set where
     func   : ∀ {y e e′} → t y e → t y e′ → e ≡ e′
     flat   : ∀ {y e l ys e′} → t y e → t (y ⊕ (l ∷ ys)) e′ → ⊥
     pin-in : ∀ {l r} → t l (pin r) → T (inside r l)
-
-[]≢∷ : ∀ {X : Set} {x : X} {xs} → [] ≡ x ∷ xs → ⊥
-[]≢∷ ()
 
 -- Past a row and not under it: past everything under it.
 apart : ∀ {A} {t : EmissionSet A} → Run t → ∀ {y c e e′} (ws : Path) → t y e → t c e′ → y ≺ c → (y ⊕ ws) ≺ c
@@ -81,11 +77,6 @@ lab false = last
 lab-cases : ∀ b → (lab b ≡ ix 0 × T b) ⊎ (lab b ≡ last × ¬ T b)
 lab-cases true  = inj₁ (refl , tt)
 lab-cases false = inj₂ (refl , λ ())
-
--- A position at or under another.
-sub-or : ∀ {y o} (zs : Path) → o ≡ y ⊕ zs → o ≡ y ⊎ Σ Label λ l → Σ Path λ ys → o ≡ y ⊕ (l ∷ ys)
-sub-or {y} []       eq = inj₁ (trans eq (⊕-identityʳ y))
-sub-or     (l ∷ ys) eq = inj₂ (l , ys , eq)
 
 module Take {A : Set} (incl : Bool) (keep : A → Bool) where
 
@@ -236,52 +227,6 @@ module Take {A : Set} (incl : Bool) (keep : A → Bool) where
     live-ok : First → ∀ {k e} → t k e → Live TakeT k → ¬ Failed k
     live-ok fst {k} x lv (q , a , xq , nk , qk) with fst xq nk
     ... | f , b , xf , nkf , nFf , fq = lv (stop xf nkf nFf) (apart R [ last ] xf x (≼-≺-≺ {f} {q} {k} fq qk))
-
-    -- A TAKE IS RUN-SHAPED.
-    private
-      self-new : ∀ {y e e₀ o a} → t y e → t o (out a) → New y e₀ o a → ⊥
-      self-new {e = e} {e₀} {a = a} x x₀ loc with at-new {e = e₀} {a = a} loc
-      ... | _ , eq = flat x₀ (subst (λ z → t z e) eq x)
-
-      made-eq : ∀ {o a a′ l e e′} → t o (out a) → t o (out a′) → Made a l e → Made a′ l e′ → e ≡ e′
-      made-eq x x′ (at0 _) (at0 _) = func x x′
-      made-eq x x′ atl     atl     = refl
-
-      new-new : ∀ {y e e′ o o′ a a′} → t o (out a) → t o′ (out a′) → New y e o a → New y e′ o′ a′ → e ≡ e′
-      new-new {o = o} {o′} x x′ (l , eq , m) (l′ , eq′ , m′) with ⊕-injˡ o o′ (trans (sym eq) eq′) | ⊕-injʳ o o′ (trans (sym eq) eq′)
-      ... | refl | refl = made-eq x x′ m m′
-
-    func-T : ∀ {y e e′} → TakeT y e → TakeT y e′ → e ≡ e′
-    func-T tk tk′ with from tk | from tk′
-    ... | self x _ | self x′ _ = func x x′
-    ... | self x _ | new x₀ _ _ loc = ⊥-elim (self-new x x₀ loc)
-    ... | new x₀ _ _ loc | self x _ = ⊥-elim (self-new x x₀ loc)
-    ... | new x _ _ l₁ | new x′ _ _ l₂ = new-new x x′ l₁ l₂
-
-    flat-T : ∀ {y e l ys e′} → TakeT y e → TakeT (y ⊕ (l ∷ ys)) e′ → ⊥
-    flat-T {y} {e} {l} {ys} {e′} tk tk′ with from tk | from tk′
-    ... | self x _ | self x′ _ = flat x x′
-    ... | self x ok | new {o} {a} x₀ nk _ loc with at-new {e = e′} {a = a} loc
-    ...   | l′ , eq with ⊑-snoc o {l′} (l ∷ ys , sym eq)
-    ...     | inj₂ eq₂ = ext≢ y ys (trans eq (sym eq₂))
-    ...     | inj₁ (zs , eq₁) with sub-or zs eq₁
-    ...       | inj₁ eo = T-not (ok (func x (subst (λ z → t z (out a)) eo x₀))) nk
-    ...       | inj₂ (_ , _ , eo) = flat x (subst (λ z → t z (out a)) eo x₀)
-    flat-T {y} {e} {l} {ys} {e′} tk tk′ | new {o} {a} x₀ _ _ loc | self x′ _ with at-new {e = e} {a = a} loc
-    ... | l₀ , eq = flat x₀ (subst (λ z → t z e′) (trans (cong (_⊕ (l ∷ ys)) eq) (⊕-assoc o [ l₀ ] (l ∷ ys))) x′)
-    flat-T {y} {e} {l} {ys} {e′} tk tk′ | new {o} {a} x₀ _ _ loc | new {o′} {a′} x₀′ _ _ loc′ with at-new {e = e} {a = a} loc | at-new {e = e′} {a = a′} loc′
-    ... | l₀ , eq | l₁ , eq′ with ⊑-snoc o′ {l₁} (l₀ ∷ l ∷ ys , trans (sym eq′) (trans (cong (_⊕ (l ∷ ys)) eq) (⊕-assoc o [ l₀ ] (l ∷ ys))))
-    ...   | inj₂ eo = flat x₀′ (subst (λ z → t z (out a)) eo x₀)
-    ...   | inj₁ (zs , eo′) with sub-or zs eo′
-    ...     | inj₂ (_ , _ , eo) = flat x₀ (subst (λ z → t z (out a′)) eo x₀′)
-    ...     | inj₁ eo = []≢∷ (∷-injectiveʳ (⊕-cancelˡ o [ l₁ ] (l₀ ∷ l ∷ ys)
-                (trans (cong (_⊕ [ l₁ ]) (sym eo)) (trans (sym eq′) (trans (cong (_⊕ (l ∷ ys)) eq) (⊕-assoc o [ l₀ ] (l ∷ ys)))))))
-
-    pin-in-T : ∀ {l r} → TakeT l (pin r) → T (inside r l)
-    pin-in-T (left _ _ ins) = ins
-
-    run-T : Run TakeT
-    run-T = record { func = func-T ; flat = flat-T ; pin-in = pin-in-T }
 
   ----------------------------------------------------------------------
   -- Two takes, one way

@@ -33,7 +33,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; sym;
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; connected)
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; inside; ix; sub; last; _⊕_)
+open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.EmissionSet using (Ev; out; skip; end; Unpinned; pin; _≺_; _≼_)
@@ -43,13 +43,14 @@ import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
 open import simultaneous.SObs using (lone; ext; module Elaborate)
 open import simultaneous.Listing using (UncutEnv; connected-is)
-open import simultaneous.TableCorr using (Rel; OkAt; keys; in-keys; nl-ev)
-open import simultaneous.TableKit using (Rows; TR; Got)
+open import simultaneous.TableCorr using (Rel; OkAt; nl-ev)
+open import simultaneous.HorizonTree using (bd; bdP)
+open import simultaneous.TableKit using (Rows; TR)
 open import simultaneous.ListTR using (tr-at)
 open import denotation.Up using (up; up-⊕)
-open import simultaneous.TablePos using (Ren; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; _⊕ˡ_; ⊑-⊕ˡ; Lvl; cut; shownᵇ; ⊕-ˡ; ψ)
+open import simultaneous.TablePos using (Ren; Tab; Tab*; after-ok; _⊕ˡ_; ⊑-⊕ˡ; Lvl; cut; shownᵇ; ⊕-ˡ; ψ)
 open import simultaneous.TableHot using (reader*; annZs; module ConnEnv)
-open import simultaneous.TableDen using (Aligned; Admits; tab-func; tab-flat; tab-at; admits-ix)
+open import simultaneous.TableDen using (dbd; Aligned; Admits; tab-func; tab-at; admits-ix)
 open import simultaneous.TableFair using (lv-of; LinkedOn)
 open import simultaneous.TableEnv using (Out; out; EnvR; lw; lw*)
 open import simultaneous.TableFlat using (in-if; module TabRows)
@@ -96,7 +97,9 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
   Q = Tab* n′ (ext ρι) (connected (here refl)) ρ*′ q*
 
   -- The source's record and its two tables.
-  R₀ : Rel Sp₀ (Tab n s ρ (p ⊕ [ ix 1 ])) (Tab* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])) (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
+  R₀ : Rel Sp₀ (Tab n s ρ (p ⊕ [ ix 1 ])) (Tab* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]))
+           (bdP n s ρ uρ (dbd (lw env)) (p ⊕ [ ix 1 ])) (bd n (elab ρι s) ρ* uρ* (dbd (lw* env)) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]))
+           (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
   R₀ = Out.rel Rs
 
   S : ℕ → Maybe (Tb.Listed A)
@@ -135,50 +138,17 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
   Lateᵣ : ℕ → Pos → Set
   Lateᵣ N y = endAt (P N) y ≡ false × ((Σ Pos λ r → TR (S N) (up y) (pin r)) ⊎ Rel.Late R₀ N (up y))
 
-  bkᵣ : ℕ → Pos → List Pos
-  bkᵣ N _ = keys (P N)
-
-  rd-in-bk : ∀ {N k e} → TR (P N) k e → Unpinned e → ¬ Lateᵣ N k → k ∈ bkᵣ N (φᵣ N k)
-  rd-in-bk x _ _ = in-keys x
-
-  rd-pb-few : ∀ N l → Σ (List Pos) λ ks → ∀ {k} → Putᵣ N k l → k ∈ ks
-  rd-pb-few N l = keys (P N) , λ pt → in-keys (proj₂ (proj₁ pt))
-
   -- One event at a position, none under another: each table is listed
   -- off its lawful emission set.
   module Gen (ad : Admits D′ q) (ad* : Admits D*′ q*) where
     rd-func : ∀ {N y e e′} → TR (P N) y e → TR (P N) y e′ → e ≡ e′
     rd-func = tab-func n′ (connected (here refl)) uρ′ D′ ad
 
-    rd-func* : ∀ {N y e e′} → TR (Q N) y e → TR (Q N) y e′ → e ≡ e′
-    rd-func* = tab-func n′ (elab (ext ρι) (connected (here refl))) uρ*′ D*′ ad*
-
-    rd-flat : ∀ {N y e l ys e′} → TR (P N) y e → TR (P N) (y ⊕ (l ∷ ys)) e′ → ⊥
-    rd-flat = tab-flat n′ (connected (here refl)) uρ′ D′ ad
-
-    rd-flat* : ∀ {N y e l ys e′} → TR (Q N) y e → TR (Q N) (y ⊕ (l ∷ ys)) e′ → ⊥
-    rd-flat* = tab-flat n′ (elab (ext ρι) (connected (here refl))) uρ*′ D*′ ad*
-
-  rd-got : ∀ N → Got (P N)
-  rd-got N = got-ok (3 + N) n′ (connected (here refl)) {ρ′ N} (uρ′ N) q
-
-  rd-got* : ∀ N → Got (Q N)
-  rd-got* N = got-ok (3 + N) n′ (elab (ext ρι) (connected (here refl))) {ρ*′ N} (uρ*′ N) q*
-
-  rd-pin-in : ∀ {N l r} → TR (P N) l (pin r) → T (inside r l)
-  rd-pin-in {N} = pin-ok (3 + N) n′ (connected (here refl)) {ρ′ N} q
-
-  rd-pin-in* : ∀ {N l r} → TR (Q N) l (pin r) → T (inside r l)
-  rd-pin-in* {N} = pin-ok (3 + N) n′ (elab (ext ρι) (connected (here refl))) {ρ*′ N} q*
-
   rd-after : ∀ {N k e} → TR (P N) k e → q ≼ k
   rd-after {N} = after-ok (3 + N) n′ (connected (here refl)) {ρ′ N} q
 
   rd-after* : ∀ {N l e} → TR (Q N) l e → q* ≼ l
   rd-after* {N} = after-ok (3 + N) n′ (elab (ext ρι) (connected (here refl))) {ρ*′ N} q*
-
-  rd-pin-after* : ∀ {N l r} → TR (Q N) l (pin r) → q* ≼ r
-  rd-pin-after* {N} = pin-after-ok (3 + N) n′ (elab (ext ρι) (connected (here refl))) {ρ*′ N} q*
 
   -- A reader row, read off its hot.
   rd-row : ∀ {N k e} → TR (P N) k e → RjRow q (hotOf (σ N)) k e

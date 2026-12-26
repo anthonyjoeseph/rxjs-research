@@ -40,7 +40,7 @@ import quickcheck.Tabled as Tb
 open import simultaneous.HorizonCorr using (ix0-first)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableCorr using (OkAt; Rel; nl-ev)
+open import simultaneous.TableCorr using (Side; OkAt; Rel; nl-ev)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.RowOut using (pin-out)
 open import simultaneous.TablePos using (asRow; Ren; Tab*; wk; Order; Twin; twin-ext; ord-down; _⊕ˡ_; ⊑-⊕ˡ; Lvl; cut)
@@ -50,7 +50,7 @@ open import simultaneous.OwnSib using (own-sib)
 open import simultaneous.LaneEndSched using (laneX; laneXt)
 open import simultaneous.TableDen using (Aligned; AlignedAt; Admits; admits-row; dbd; dlist; tab-at; w-mono⁼)
 open import simultaneous.TableFair using (LinkedOn; lv-of; Fair; Good; good; fair-to; fair-dn; fair-ext)
-open import simultaneous.TableEnv using (EnvR; maps; lw; lw*; SameBd; Out; RestAt; World; at-hot)
+open import simultaneous.TableEnv using (EnvR; maps; lw; lw*; Out; RestAt; World; at-hot)
 open import simultaneous.MergeCorr using (module MergeCorr)
 open import simultaneous.MergeHeld using (module MergeHeld)
 open import simultaneous.SeatUnder using (module SeatUnder)
@@ -130,17 +130,17 @@ module JoinMerge {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
       -- THE LANE'S BOUNDARIES ARE ITS RECORD'S.
       bdl→ : ∀ N {q a b g} (xo : oM N q (out a)) → BdLM N q a b g → Rel.Bd (Out.rel (LaneRec.lane (RC N xo))) N b g
-      bdl→ N xo x = SameBd.from (Out.bd-pin (LaneRec.lane (RC N xo))) x
+      bdl→ N xo x = x
 
       bdl← : ∀ N {q a b g} (xo : oM N q (out a)) → ⊤ → Rel.Bd (Out.rel (LaneRec.lane (RC N xo))) N b g → BdLM N q a b g
-      bdl← N xo _ x = SameBd.to (Out.bd-pin (LaneRec.lane (RC N xo))) x
+      bdl← N xo _ x = x
 
       bdl*→ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b g} (xo : oM N q (out a)) → BdLM* N (val* N q) a b g → Rel.Bd* (Out.rel (LaneRec.lane (RC N xo))) N b g
-      bdl*→ N {q} {a} xo y = SameBd.from (Out.bd-pin* (LaneRec.lane (RC N xo))) (LA.lane-bd→ (bdl*-from N xo y))
+      bdl*→ N {q} {a} xo y = (LA.lane-bd→ (bdl*-from N xo y))
         where module LA = LaneBd.Over.At n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) a (st* N q) (LaneRec.adm* (RC N xo))
 
       bdl*← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b g} (xo : oM N q (out a)) → ⊤ → Rel.Bd* (Out.rel (LaneRec.lane (RC N xo))) N b g → BdLM* N (val* N q) a b g
-      bdl*← N {q} {a} xo _ y = bdl*-to N xo (LA.lane-bd← (SameBd.to (Out.bd-pin* (LaneRec.lane (RC N xo))) y))
+      bdl*← N {q} {a} xo _ y = bdl*-to N xo (LA.lane-bd← y)
         where module LA = LaneBd.Over.At n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) a (st* N q) (LaneRec.adm* (RC N xo))
 
       -- THE LANES' BOUNDARIES ARE THE MERGE'S.
@@ -160,7 +160,7 @@ module JoinMerge {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         (merge-tr← n f s uρ p {N} (proj₂ (Rx.relax (Joiner.done? mergeJ N) y)))
 
       mg-gap* : ∀ N {b g y e} → jbd* (mergeᶠ nothing) N b g → Rx*.RJ.Jc N y e → ¬ y ⊑ b
-      mg-gap* N b₀ y = Cuts.Bounded.gap (jbounded* (mergeᶠ nothing)) b₀
+      mg-gap* N b₀ y = Cuts.Bounded.gap (Side.bounded (core-side (mergeᶠ nothing))) b₀
         (merge-tr← n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} uρ*c c₁ {N} (proj₂ (Rx*.relax (Joiner.done*? mergeJ N) y)))
 
       hold : G.Hold
@@ -176,7 +176,7 @@ module JoinMerge {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       hold .G.Hold.gap-l = λ N xo b₀ y → mg-gap N (mg-laneB N xo b₀) y
       hold .G.Hold.gap-l* = λ N xo b₀ y → mg-gap* N (mg-laneB* N xo b₀) y
       hold .G.Hold.held-l = λ N xo b₀ y yr → mg-gap N (mg-laneB N xo b₀) y (⊑-trans yr (Cuts.Bounded.held-under (jtree (mergeᶠ nothing)) (mg-laneB N xo b₀)))
-      hold .G.Hold.held-l* = λ N xo b₀ y yr → mg-gap* N (mg-laneB* N xo b₀) y (⊑-trans yr (Cuts.Bounded.held-under (jbounded* (mergeᶠ nothing)) (mg-laneB* N xo b₀)))
+      hold .G.Hold.held-l* = λ N xo b₀ y yr → mg-gap* N (mg-laneB* N xo b₀) y (⊑-trans yr (Cuts.Bounded.held-under (Side.bounded (core-side (mergeᶠ nothing))) (mg-laneB* N xo b₀)))
       hold .G.Hold.held-in-l = λ N {q} {a} xo b₀ → Cuts.Bounded.held-in (tree-bounded true n (f a) ρ uρ (lw env) (q ⊕ [ ix 1 ]) (admits-row n s uρ (lw env) ad xo)) b₀
       hold .G.Hold.held-in-l* = λ N {q} {a} xo b₀ →
             Cuts.Bounded.held-in (tree-bounded false n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c uρ*c Dc (q ⊕ [ ix 1 ]) (admits-row n eachS uρ*c Dc ad₁ xo)) b₀

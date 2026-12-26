@@ -14,17 +14,16 @@
 -- agrees between cuts up to itself, and the elaboration up to its image.
 module simultaneous.TableCold where
 
-open import Data.Bool using (Bool; true; false)
+open import Data.Bool using (Bool; false)
 open import Data.Empty using (⊥; ⊥-elim)
 import Data.List as L
-open import Data.List.Properties using (length-++)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.List using (List; []; _∷_; [_]; length; drop; take)
+open import Data.List using (List; []; _∷_; [_]; length; drop)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All; [])
 open import Data.Maybe using (Maybe; just)
 open import Data.Nat using (ℕ; suc; _+_; _∸_; _≤_; _<_; s≤s; z≤n)
-open import Data.Nat.Properties using (<-irrefl; <⇒≤; <-≤-connex; m≤n⇒m<n∨m≡n; m+n∸n≡m; m∸n+n≡m)
+open import Data.Nat.Properties using (<-irrefl; <⇒≤; <-≤-connex; m≤n⇒m<n∨m≡n; m∸n+n≡m)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
@@ -36,37 +35,33 @@ open import denotation.Position using (Pos; root; _≟ᵖ_; _≟ⁱ_; ix; last; 
 open import denotation.Events using (Timeline; Events; From; fixed; fresh; start)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; InE; at-out; at-skip; at-end; on-out; on-skip; _≺_; _≼_)
 open import denotation.Laws.ColdInv using (depth)
-open import denotation.Laws.Modulus using (≼-refl; ≼-trans; ≺→≼; ≺-ext)
-open import denotation.Laws.Worlds using (Ok)
+open import denotation.Laws.Modulus using (≼-refl; ≼-trans; ≺→≼)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (Row; _⊣_)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown; Live)
-open import simultaneous.Listing using (walkN; walkN-exact; listC; UncutEnv; cold-is)
-open import simultaneous.ListTR using (tr-at; at-tr)
+open import simultaneous.Listing using (walkN; walkN-exact; listC; UncutEnv)
 open import simultaneous.ColdRows using (Kind; kv; ks; ke; kind; module At)
 open import simultaneous.ColdList using (module Cold)
 open import simultaneous.ColdHang using (module Hang)
 open import simultaneous.ColdLeaf using (cs; module Steps)
-open import simultaneous.ColdOrder using (walk-past; walk-nopin; walk-under; walk-apart; nest2; nest4; ≺-≢; module Ord)
+open import simultaneous.ColdOrder using (walk-past; walk-nopin; walk-under; walk-apart; ≺-≢; module Ord)
 open import simultaneous.ColdWalk using (det; fun; asc; ends; tick-at)
 import simultaneous.ColdWalk as S
 open import simultaneous.MadeOrd using (module Made; leaf-rest)
-open import simultaneous.Horizon using (Tag; free; bounded-≃; module Cuts)
-open import simultaneous.TableCorr using (Corr; Rel; OkAt; Stable; across-of; steady-of)
-open import simultaneous.TableKit using (TR; M; Got)
+open import simultaneous.Horizon using (Tag; free; module Cuts)
+open import simultaneous.TableCorr using (Side; Corr; Rel; OkAt; Stable; across-of; steady-of)
+open import simultaneous.TableKit using (TR; M)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PW)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.TablePos using (Linked; framed; cascaded; got-ok; inst-ˡ)
+open import simultaneous.TablePos using (Linked; framed; cascaded; inst-ˡ)
 open import simultaneous.TableEnv using (Rest)
 open import simultaneous.TableFair using (LinkedOn)
 open import quickcheck.Tabled.Exact.Base using (sound; complete)
-open import simultaneous.TableDen using (Maps; Aligned; DenOf; dbd; Admits; tab-func; tab-flat)
+open import simultaneous.TableDen using (Maps; Aligned; DenOf; dbd; Admits)
 open import simultaneous.HorizonTree using (bd; cold-bd)
-open import simultaneous.TreeBounded using (tree-bounded)
-open import simultaneous.ColdBounded using (cold-bounded)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; coldˢ)
 
@@ -90,13 +85,6 @@ kind-in ((y , e) ∷ rs)     f (there x)    | no _     = kind-in rs (λ u v → 
 drop-len : ∀ {X : Set} (xs : List X) {ys} → drop (length xs) (xs L.++ ys) ≡ ys
 drop-len []       = refl
 drop-len (_ ∷ xs) = drop-len xs
-
-take-len : ∀ {X : Set} (xs ys : List X) → take (length (xs L.++ ys) ∸ length ys) (xs L.++ ys) ≡ xs
-take-len xs ys rewrite length-++ xs {ys} | m+n∸n≡m (length xs) (length ys) = go xs
-  where
-    go : ∀ zs → take (length zs) (zs L.++ ys) ≡ zs
-    go []       = refl
-    go (z ∷ zs) = cong (z ∷_) (go zs)
 
 -- The row at each depth down to another's.
 at-depth : ∀ {A} {ev : Events A} {k e} (x : InE ev k e) {d} → d ≤ depth x → Σ Pos λ z → Σ (Ev A) λ f → Σ (InE ev z f) λ y → depth y ≡ d
@@ -128,13 +116,6 @@ module ColdTab {A : Set} (m : From A 0) (n : ℕ) {Δ : List Set} (ρ* : ℕ →
   ψ (frame ∙ ys)         | no _ = frame ∙ ys
   ψ (cascade u e l ∙ ys) | no _ = cascade (u ∸ tick p + tick p*) (ψ e) l ∙ ys
 
-  -- And back.
-  ψ⁻ : Pos → Pos
-  ψ⁻ (i ∙ ys) with i ≟ⁱ instant c₀
-  ... | yes _ = p ⊕ drop (length (path c₀)) ys
-  ψ⁻ (frame ∙ ys)         | no _ = frame ∙ ys
-  ψ⁻ (cascade u e l ∙ ys) | no _ = cascade (u ∸ tick p* + tick p) (ψ⁻ e) l ∙ ys
-
   -- In the subscribe burst.
   sync* : Pos → Bool
   sync* = sync
@@ -158,13 +139,6 @@ module ColdTab {A : Set} (m : From A 0) (n : ℕ) {Δ : List Set} (ρ* : ℕ →
   Put′ : ℕ → Pos → Pos → Set
   Put′ _ _ _ = ⊥
 
-  -- The rows an image can be of.
-  trim : ℕ → Pos → Pos
-  trim j (i ∙ ys) = i ∙ take (length ys ∸ j) ys
-
-  bk′ : Pos → List Pos
-  bk′ l = ψ⁻ l ∷ ψ⁻ (trim 2 l) ∷ ψ⁻ (trim 4 l) ∷ (p ⊕ [ last ]) ∷ []
-
   walk-at : ∀ K s {k e} → (k , e) ∈ walkN K (start s m) → s ≼ k
   walk-at K s {k} x = ≺→≼ {s} {k} (walk-past K s m x)
 
@@ -176,13 +150,6 @@ module ColdTab {A : Set} (m : From A 0) (n : ℕ) {Δ : List Set} (ρ* : ℕ →
   walk-func {N} x x′ with in-ev {N} x | in-ev {N} x′
   ... | y , _ | y′ , _ with det y y′ (fun p m y y′)
   ...   | refl = refl
-
-  walk-flat : ∀ {N y e l ys e′} → (y , e) ∈ W N → (y ⊕ (l ∷ ys) , e′) ∈ W N → ⊥
-  walk-flat {N} {y} {l = l} {ys} x x′ =
-    let (_ , _ , _ , s) = Self.walk→ m (proj₁ (in-ev {N} x)) ; (_ , _ , _ , s′) = Self.walk→ m (proj₁ (in-ev {N} x′))
-        (_ , _ , f , _) = Made.rw-rw p p cs (Self.as-row s) (Self.as-row s′) (≺-≢ {y} {y ⊕ (l ∷ ys)} (≺-ext y ys))
-    in f (l ∷ ys , refl)
-    where module Self = Steps {A} p p refl
 
   walk-kind : ∀ {N k e} → (k , e) ∈ W N → kindIn (W N) k ≡ kind e
   walk-kind {N} = kind-in (W N) (walk-func {N})
@@ -232,26 +199,8 @@ module ColdTab {A : Set} (m : From A 0) (n : ℕ) {Δ : List Set} (ρ* : ℕ →
               × (instantOf l ≡ instantOf p* ⊎ Σ Pos λ y → Σ (Ev A) λ e → (y , e) ∈ I N × sync* y ≡ false × instantOf y ≡ instantOf l))
   cold-bwd t = crow-bwd (rows→ t)
 
-  cold-func* : ∀ {N l e e′} → TR (Q N) l e → TR (Q N) l e′ → e ≡ e′
-  cold-func* = tab-func n (coldˢ (fixed m)) uρ* D* a*
-
-  cold-flat* : ∀ {N y e l ys e′} → TR (Q N) y e → TR (Q N) (y ⊕ (l ∷ ys)) e′ → ⊥
-  cold-flat* = tab-flat n (coldˢ (fixed m)) uρ* D* a*
-
-  cold-pin* : ∀ {N l r} → TR (Q N) l (pin r) → ⊥
-  cold-pin* t = crow-pin (rows→ t)
-
-  cold-after* : ∀ {N l e} → TR (Q N) l e → p* ≼ l
-  cold-after* {N} t = crow-after (I-after {N}) (rows→ t)
-
-  cold-got* : ∀ N → Got (Q N)
-  cold-got* N = got-ok (3 + N) n (coldˢ (fixed m)) {ρ* N} (uρ* N) p*
-
   walk-pin : ∀ {N k r} → (k , pin r) ∈ W N → ⊥
   walk-pin {N} = walk-nopin (3 + N) _
-
-  walk-after : ∀ {N k e} → (k , e) ∈ W N → p ≼ k
-  walk-after {N} = walk-at (3 + N) p
 
   unp : ∀ {N k e} → (k , e) ∈ W N → Unpinned e
   unp {e = out _} _ = tt
@@ -292,28 +241,6 @@ module ColdTab {A : Set} (m : From A 0) (n : ℕ) {Δ : List Set} (ρ* : ℕ →
     ψ-step (S.late i mk h h* _) = ψ-late (proj₁ (before mk h h*)) (ψ-mk mk)
     ψ-step (S.stop mk)          = ψ-mk mk
 
-    ψ⁻-now : ∀ l → ψ⁻ (c₀ ⊕ [ l ]) ≡ p ⊕ [ l ]
-    ψ⁻-now l = go c₀ refl
-      where
-        go : ∀ x → x ≡ c₀ → ψ⁻ (x ⊕ [ l ]) ≡ p ⊕ [ l ]
-        go (i ∙ xs) q with i ≟ⁱ instant c₀
-        ... | yes _ = cong (p ⊕_) (trans (cong (λ z → drop (length (path z)) (xs L.++ [ l ])) (sym q)) (drop-len xs))
-        ... | no f  = ⊥-elim (f (cong instant q))
-
-    ψ⁻-late : ∀ {l a a* T} → tick p* < T → ψ⁻ a* ≡ a → ψ⁻ (cascade T a* l ∙ []) ≡ (cascade T a l ∙ [])
-    ψ⁻-late {l} {a* = a*} {T} h q with cascade T a* l ≟ⁱ instant c₀
-    ... | yes e = ⊥-elim (<-irrefl (trans (sym (trans tc (sym tk))) (tick-at c₀ (sym e))) h)
-    ... | no _  = cong₂ (λ u e → cascade u e l ∙ []) (trans (cong (T ∸ tick p* +_) (sym tk)) (m∸n+n≡m (<⇒≤ h))) q
-
-    ψ⁻-mk : ∀ {a a*} → Mk a a* → ψ⁻ a* ≡ a
-    ψ⁻-mk base           = ψ⁻-now last
-    ψ⁻-mk (next mk h h*) = ψ⁻-late (proj₂ (before mk h h*)) (ψ⁻-mk mk)
-
-    ψ⁻-step : ∀ {k k* e} → St k k* e → ψ⁻ k* ≡ k
-    ψ⁻-step (S.now i _)          = ψ⁻-now (ix i)
-    ψ⁻-step (S.late i mk h h* _) = ψ⁻-late (proj₂ (before mk h h*)) (ψ⁻-mk mk)
-    ψ⁻-step (S.stop mk)          = ψ⁻-mk mk
-
     -- A listed row's step, and its image.
     step-of : ∀ {N k e} → (k , e) ∈ W N → St k (ψ k) e
     step-of {N} {k} {e} x = let (_ , _ , _ , s) = walk→ m (proj₁ (in-ev {N} x)) in subst (λ z → St k z e) (sym (ψ-step s)) s
@@ -349,32 +276,6 @@ module ColdTab {A : Set} (m : From A 0) (n : ℕ) {Δ : List Set} (ρ* : ℕ →
 
     φ-after : ∀ {N k e} → (k , e) ∈ W N → p* ≼ φ′ N k
     φ-after {N} {k} {e} x = subst (p* ≼_) (sym (φ-im {N} x)) (≼-trans {p*} {ψ k} {im (ψ k) e} (I-after {N} (walk-ren→ {N} x)) (img-after (step-of {N} x)))
-
-    -- Two labels up, and four.
-    trim-2 : ∀ x a b → trim 2 (x ⊕ [ a ] ⊕ [ b ]) ≡ x
-    trim-2 x a b = trans (cong (trim 2) (nest2 x a b)) (go x)
-      where
-        go : ∀ x → trim 2 (x ⊕ (a ∷ b ∷ [])) ≡ x
-        go (i ∙ xs) = cong (i ∙_) (take-len xs (a ∷ b ∷ []))
-
-    trim-4 : ∀ x a b c d → trim 4 (x ⊕ [ a ] ⊕ [ b ] ⊕ [ c ] ⊕ [ d ]) ≡ x
-    trim-4 x a b c d = trans (cong (trim 4) (nest4 x a b c d)) (go x)
-      where
-        go : ∀ x → trim 4 (x ⊕ (a ∷ b ∷ c ∷ d ∷ [])) ≡ x
-        go (i ∙ xs) = cong (i ∙_) (take-len xs (a ∷ b ∷ c ∷ d ∷ []))
-
-    img-back : ∀ {k k* e} → St k k* e → k ∈ bk′ (im k* e)
-    img-back {k* = y} {out _} s with sync y
-    ... | true  = there (here (sym (trans (cong ψ⁻ (trim-2 y (ix 1) (ix 0))) (ψ⁻-step s))))
-    ... | false = there (there (here (sym (trans (cong ψ⁻ (trim-4 y (ix 1) (ix 0) (ix 1) (ix 1))) (ψ⁻-step s)))))
-    img-back {e = skip}  s = here (sym (ψ⁻-step s))
-    img-back {e = pin _} s = here (sym (ψ⁻-step s))
-    img-back (S.stop base) = there (there (there (here refl)))
-    img-back (S.stop mk@(next {e* = a*} {T} c h h*)) rewrite sync-late {last} c h h* =
-      there (here (sym (trans (cong ψ⁻ (trim-2 (cascade T a* last ∙ []) (ix 1) last)) (ψ⁻-mk mk))))
-
-    φ-back : ∀ {N k e} → (k , e) ∈ W N → k ∈ bk′ (φ′ N k)
-    φ-back {N} {k} x = subst (λ l → k ∈ bk′ l) (sym (φ-im {N} x)) (img-back (step-of {N} x))
 
     --------------------------------------------------------------------
     -- The hangs
@@ -474,27 +375,11 @@ module ColdTab {A : Set} (m : From A 0) (n : ℕ) {Δ : List Set} (ρ* : ℕ →
             inst : instantOf (im (ψ k) e) ≡ instantOf l
             inst rewrite as = trans (σ-inst (kind e) (ψ k)) ieq
 
-  rel′ : ∀ {H} → Ok H p → ∀ {Sp} → (∀ N ⦃ _ : OkAt Sp N ⦄ → tick p* ≡ tick p) → Rel Sp P Q p p*
-  rel′ ok {Sp} tk = record
+  rel′ : ∀ {Sp} → (∀ N ⦃ _ : OkAt Sp N ⦄ → tick p* ≡ tick p) → Side P (cold-bd (fixed m) p) p → Side Q cold-bd* p* → Rel Sp P Q (cold-bd (fixed m) p) cold-bd* p p*
+  rel′ {Sp} tk S S* = record
     { φ = φ′ ; Put = Put′ ; Late = λ _ _ → ⊥ ; Hd = λ _ _ → ⊥ ; corr = λ N → Tk.corr′ (tk N) N
-    ; bk = λ _ → bk′
-    ; in-bk = λ { {N} (_ , refl , x) _ _ → Tk.φ-back (tk N) {N} x }
-    ; pb-few = λ _ _ → [] , λ ()
-    ; func = λ { {N} (_ , refl , x) (_ , refl , x′) → walk-func {N} x x′ }
-    ; func* = cold-func*
-    ; flat = λ { {N} (_ , refl , x) (_ , refl , x′) → walk-flat {N} x x′ }
-    ; flat* = cold-flat*
-    ; pin-in = λ { {N} (_ , refl , x) → ⊥-elim (walk-pin {N} x) }
-    ; pin-in* = λ y → ⊥-elim (cold-pin* y)
-    ; got = λ _ → _ , refl
-    ; got* = cold-got*
-    ; after = λ { {N} (_ , refl , x) → walk-after {N} x }
-    ; after* = cold-after*
+    ; side = S ; side* = S*
     ; after-φ = λ { {N} (_ , refl , x) _ _ → Tk.φ-after (tk N) {N} x }
-    ; pin-after* = λ y → ⊥-elim (cold-pin* y)
-    ; Bd = cold-bd (fixed m) p ; Bd* = cold-bd*
-    ; bounded = bounded-≃ (λ {N} x → at-tr refl (tr-at (cold-is (3 + N) n (fixed m) p) x)) (λ {N} x → at-tr (cold-is (3 + N) n (fixed m) p) (tr-at refl x)) (cold-bounded {Γ = []} n (fixed m) (λ _ → []) p ok)
-    ; bounded* = tree-bounded false n (coldˢ (fixed m)) ρ* uρ* D* p* a*
     ; bcorr = pairs ; across = across-of pairs stable ; steady = steady-of stable }
     where
       pairs : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P N)) (λ _ → ⊥)) (φ′ N) (OwnPut (TR (P N)) (Put′ N)) (cold-bd (fixed m) p N) (cold-bd* N)
@@ -507,8 +392,8 @@ module ColdTab {A : Set} (m : From A 0) (n : ℕ) {Δ : List Set} (ρ* : ℕ →
         ; put-pull = λ _ _ ()
         ; pin-pull = λ _ _ () }
 
-cold-tab : ∀ {A} (m : From A 0) n {Δ} (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N)) (D* : DenOf ρ*) p p* (a* : Admits D* p*) {H} → Ok H p
-         → ∀ {Sp} → (∀ N ⦃ _ : OkAt Sp N ⦄ → tick p* ≡ tick p) → Rel Sp (ColdTab.P m n ρ* uρ* D* p p* a*) (ColdTab.Q m n ρ* uρ* D* p p* a*) p p*
+cold-tab : ∀ {A} (m : From A 0) n {Δ} (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N)) (D* : DenOf ρ*) p p* (a* : Admits D* p*) (let module C = ColdTab m n ρ* uρ* D* p p* a*)
+         → ∀ {Sp} → (∀ N ⦃ _ : OkAt Sp N ⦄ → tick p* ≡ tick p) → Side C.P (cold-bd (fixed m) p) p → Side C.Q C.cold-bd* p* → Rel Sp C.P C.Q (cold-bd (fixed m) p) C.cold-bd* p p*
 cold-tab m n ρ* uρ* D* p p* a* = ColdTab.rel′ m n ρ* uρ* D* p p* a*
 
 -- A linked pair's ticks, at every cut.
@@ -518,9 +403,9 @@ linked-ticks lk N = link-tick (proj₁ (lk N))
 -- THE COLD'S ORDER FACTS: its rows lie at its subscription's instant or
 -- at steps of timers it created there, each imaged at the alike step of
 -- the elaborated subscription.
-cold-order : ∀ {Γ A} (m : From A 0) n {Δ} {ρ : ℕ → All Tb.Listed Γ} (ρ* : ℕ → All Tb.Listed Δ) uρ* (D* : DenOf ρ*) (Ψ : Maps Γ) p p* (a* : Admits D* p*) {H} (ok : Ok H p)
-           → ∀ {Sp} → Aligned Ψ ρ Sp p p* → (lk : LinkedOn Ψ ρ Sp p p*) → Rest Ψ ρ (cold-tab m n ρ* uρ* D* p p* a* ok {Sp} (linked-ticks {Ψ = Ψ} {ρ} lk))
-cold-order m n {ρ = ρ} ρ* uρ* D* Ψ p p* a* ok {Sp} al lk = leaf-rest Ψ ρ cs (cold-tab m n ρ* uρ* D* p p* a* ok tk)
+cold-order : ∀ {Γ A} (m : From A 0) n {Δ} {ρ : ℕ → All Tb.Listed Γ} (ρ* : ℕ → All Tb.Listed Δ) uρ* (D* : DenOf ρ*) (Ψ : Maps Γ) p p* (a* : Admits D* p*)
+           → ∀ {Sp} → Aligned Ψ ρ Sp p p* → (lk : LinkedOn Ψ ρ Sp p p*) → ∀ S S* → Rest Ψ ρ (cold-tab m n ρ* uρ* D* p p* a* {Sp} (linked-ticks {Ψ = Ψ} {ρ} lk) S S*)
+cold-order m n {ρ = ρ} ρ* uρ* D* Ψ p p* a* {Sp} al lk S S* = leaf-rest Ψ ρ cs (cold-tab m n ρ* uρ* D* p p* a* tk S S*)
   (λ { N (_ , refl , x) _ _ → C.Tk.row (tk N) {N} x })
   (λ N ())
   (λ { N (_ , refl , x) (_ , refl , y) → C.Tk.tops (tk N) (proj₁ (C.in-ev {N} x)) (proj₁ (C.in-ev {N} y)) })

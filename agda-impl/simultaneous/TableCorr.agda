@@ -16,7 +16,7 @@ open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]) renaming (map₁ to �
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (⊤; tt)
 open import Function using (_⇔_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; inside; _⊕_)
@@ -253,16 +253,28 @@ across-of {Sp = Sp} {P = P} {Q} {φ} {Put} {Late} {Bd} {Bd*} C S = record
     put : ∀ {N N′ k e l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → P N′ k e → Put N′ k l → Cuts.Clear Q Bd* N l → Cuts.Clear P Bd N k
     put {N} {N′} {k} {e} {l} le x pl cl* = let (x₀ , pl₀ , _) = Stable.put-pull S {N} {N′} {k} {e} {l} le x pl cl* in I.clear-put← N (C N) {k} {l} (x₀ , pl₀) cl*
 
+-- WHAT EVERY TABLE OF CUTS OWES, on either side alone: it stops at its
+-- boundaries (`Bd`), past which a deeper cut may differ and before which
+-- none does (`simultaneous.Horizon.Cuts.Bounded`), and it is a run's:
+-- there is one, of one event per position, none under another's, a pin
+-- inside its connect, every row and every pin's connect at or past the
+-- subscription.  Every program's tables do
+-- (`simultaneous.TableSide.tab-side`), so no former proves it of its own.
+record Side {X : Set} (P : ℕ → Maybe (Tb.Listed X)) (Bd : ℕ → Pos → Tag → Set) (s : Pos) : Set where
+  field
+    bounded   : Cuts.Bounded (λ N → TR (P N)) Bd
+    func      : ∀ {N y e e′} → TR (P N) y e → TR (P N) y e′ → e ≡ e′
+    flat      : ∀ {N y e l ys e′} → TR (P N) y e → TR (P N) (y ⊕ (l ∷ ys)) e′ → ⊥
+    pin-in    : ∀ {N l r} → TR (P N) l (pin r) → T (inside r l)
+    got       : ∀ N → Got (P N)
+    after     : ∀ {N k e} → TR (P N) k e → s ≼ k
+    pin-after : ∀ {N l r} → TR (P N) l (pin r) → s ≼ r
+
 -- A SUBTERM'S CUTS CORRESPOND, each along its own map and late
--- placement, read off the two families of tables: each position is
--- imaged by finitely many in each cut.  Each table is a run's: there is
--- one, of one event per position, none under another's, a pin inside its
--- connect, every row and every image at or past its subscription, every
--- elaborated pin's connect too.
+-- placement, read off the two families of tables, each table a run's
+-- (`side`, `side*`), every image at or past the subscription.
 --
--- WHERE EACH CUT HANGS: every cut's rows stop at boundaries (`Bd`,
--- `Bd*`), past which a deeper cut may differ and before which none does
--- (`bounded`, `simultaneous.Horizon.Cuts.Bounded`); the plain and the
+-- WHERE EACH CUT HANGS is the index (`H`, `H*`): the plain and the
 -- elaborated boundaries correspond at each cut, the same rows before
 -- each (`bcorr`).  Two cuts agree up to a row because no boundary lies
 -- before it: the subterm never decides where a hang is, only that the
@@ -270,51 +282,43 @@ across-of {Sp = Sp} {P = P} {Q} {φ} {Put} {Late} {Bd} {Bd*} C S = record
 -- imaged alike across cuts before the elaborated hangs (`steady`).
 --
 -- LATE ROWS (`Late`) have no image: the order facts are over the rest.
-record Rel {A : Set} (Sp : ℕ → Set) (P : ℕ → Maybe (Tb.Listed A)) (Q : ℕ → Maybe (Tb.Listed (IE A))) (s s* : Pos) : Set₁ where
+record Rel {A : Set} (Sp : ℕ → Set) (P : ℕ → Maybe (Tb.Listed A)) (Q : ℕ → Maybe (Tb.Listed (IE A))) (H H* : ℕ → Pos → Tag → Set) (s s* : Pos) : Set₁ where
   field
-    φ           : ℕ → Pos → Pos
-    Put         : ℕ → Pos → Pos → Set
-    Late        : ℕ → Pos → Set
-    Hd          : ℕ → Pos → Set
-    corr        : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr s s* (φ N) (Put N) (Late N) (Hd N) (TR (P N)) (TR (Q N))
-    bk          : ℕ → Pos → List Pos
-    in-bk       : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P N) k e → Unpinned e → ¬ Late N k → k ∈ bk N (φ N k)
-    pb-few      : ∀ N l → Σ (List Pos) λ ks → ∀ {k} → Put N k l → k ∈ ks
-    Bd          : ℕ → Pos → Tag → Set
-    Bd*         : ℕ → Pos → Tag → Set
-    bounded     : Cuts.Bounded (λ N → TR (P N)) Bd
-    bounded*    : Cuts.Bounded (λ N → TR (Q N)) Bd*
-    bcorr       : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P N)) (Late N)) (φ N) (OwnPut (TR (P N)) (Put N)) (Bd N) (Bd* N)
-    across      : Across Sp (λ N → TR (P N)) (λ N → TR (Q N)) φ Put Late Bd Bd*
-    steady      : Steady Sp (λ N → TR (P N)) (λ N → TR (Q N)) φ Put Late Bd Bd*
-    func        : ∀ {N y e e′} → TR (P N) y e → TR (P N) y e′ → e ≡ e′
-    func*       : ∀ {N y e e′} → TR (Q N) y e → TR (Q N) y e′ → e ≡ e′
-    flat        : ∀ {N y e l ys e′} → TR (P N) y e → TR (P N) (y ⊕ (l ∷ ys)) e′ → ⊥
-    flat*       : ∀ {N y e l ys e′} → TR (Q N) y e → TR (Q N) (y ⊕ (l ∷ ys)) e′ → ⊥
-    pin-in      : ∀ {N l r} → TR (P N) l (pin r) → T (inside r l)
-    pin-in*     : ∀ {N l r} → TR (Q N) l (pin r) → T (inside r l)
-    got         : ∀ N → Got (P N)
-    got*        : ∀ N → Got (Q N)
-    after       : ∀ {N k e} → TR (P N) k e → s ≼ k
-    after*      : ∀ {N l e} → TR (Q N) l e → s* ≼ l
-    after-φ     : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P N) k e → Unpinned e → ¬ Late N k → s* ≼ φ N k
-    pin-after*  : ∀ {N l r} → TR (Q N) l (pin r) → s* ≼ r
+    φ       : ℕ → Pos → Pos
+    Put     : ℕ → Pos → Pos → Set
+    Late    : ℕ → Pos → Set
+    Hd      : ℕ → Pos → Set
+    side    : Side P H s
+    side*   : Side Q H* s*
+    corr    : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr s s* (φ N) (Put N) (Late N) (Hd N) (TR (P N)) (TR (Q N))
+    bcorr   : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P N)) (Late N)) (φ N) (OwnPut (TR (P N)) (Put N)) (H N) (H* N)
+    across  : Across Sp (λ N → TR (P N)) (λ N → TR (Q N)) φ Put Late H H*
+    steady  : Steady Sp (λ N → TR (P N)) (λ N → TR (Q N)) φ Put Late H H*
+    after-φ : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P N) k e → Unpinned e → ¬ Late N k → s* ≼ φ N k
+
+  -- The hangs, by name.
+  Bd Bd* : ℕ → Pos → Tag → Set
+  Bd  = H
+  Bd* = H*
+
+  open Side side public
+  open Side side* public renaming (bounded to bounded*; func to func*; flat to flat*; pin-in to pin-in*; got to got*; after to after*; pin-after to pin-after*)
 
 -- NO OWN ROW'S IMAGE LIES OVER AN ELABORATED BOUNDARY: it is a row.
-off* : ∀ {A Sp P Q s s*} (R : Rel {A} Sp P Q s s*) {N k b g} ⦃ _ : OkAt Sp N ⦄ → Own (TR (P N)) (Rel.Late R N) k → Rel.Bd* R N b g → ¬ Rel.φ R N k ⊑ b
+off* : ∀ {A Sp P Q H H* s s*} (R : Rel {A} Sp P Q H H* s s*) {N k b g} ⦃ _ : OkAt Sp N ⦄ → Own (TR (P N)) (Rel.Late R N) k → Rel.Bd* R N b g → ¬ Rel.φ R N k ⊑ b
 off* R {N} (e , x , un , nl) bd with Corr.row→ (Rel.corr R N) x un
 ... | inj₁ ((_ , y , _) , _)        = Cuts.Bounded.gap (Rel.bounded* R) bd y
 ... | inj₂ (_ , lt , _)             = ⊥-elim (nl lt)
 
 -- Nor over a connect a boundary waits on, which lies under it.
-off*-mark : ∀ {A Sp P Q s s*} (R : Rel {A} Sp P Q s s*) {N k z*} ⦃ _ : OkAt Sp N ⦄ → Own (TR (P N)) (Rel.Late R N) k → Mark (Rel.Bd* R N) z* → ¬ Rel.φ R N k ⊑ z*
+off*-mark : ∀ {A Sp P Q H H* s s*} (R : Rel {A} Sp P Q H H* s s*) {N k z*} ⦃ _ : OkAt Sp N ⦄ → Own (TR (P N)) (Rel.Late R N) k → Mark (Rel.Bd* R N) z* → ¬ Rel.φ R N k ⊑ z*
 off*-mark R o (_ , _ , bd , inj₁ refl) = off* R o bd
 off*-mark R o (_ , _ , bd , inj₂ refl) h = off* R o bd (⊑-trans h (Cuts.Bounded.held-under (Rel.bounded* R) bd))
 
 -- A DEEPER CUT'S ROW BEFORE THE ELABORATED HANGS IS THE SHALLOWER'S: clear
 -- there (`Across.back-clear`), so settled, so a row of the shallower cut,
 -- imaged alike (`Steady.img`).
-rel-pull : ∀ {A Sp P Q s s*} (R : Rel {A} Sp P Q s s*) {N N′ k e} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → TR (P N′) k e → Unpinned e → ¬ Rel.Late R N′ k
+rel-pull : ∀ {A Sp P Q H H* s s*} (R : Rel {A} Sp P Q H H* s s*) {N N′ k e} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → TR (P N′) k e → Unpinned e → ¬ Rel.Late R N′ k
          → Cuts.Clear (λ M → TR (Q M)) (Rel.Bd* R) N (Rel.φ R N′ k)
          → TR (P N) k e × ¬ Rel.Late R N k × Rel.φ R N k ≡ Rel.φ R N′ k × Cuts.Clear (λ M → TR (P M)) (Rel.Bd R) N k
 rel-pull R {N} {N′} {k} {e} le x un nl cl* = x₀ , proj₁ st , proj₂ st , cl
@@ -324,7 +328,7 @@ rel-pull R {N} {N′} {k} {e} le x un nl cl* = x₀ , proj₁ st , proj₂ st , 
     st = Steady.img (Rel.steady R) le x₀ x un nl cl*
 
 -- And a deeper cut's placed row, placed before them.
-rel-put-pull : ∀ {A Sp P Q s s*} (R : Rel {A} Sp P Q s s*) {N N′ k e l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → TR (P N′) k e → Rel.Put R N′ k l
+rel-put-pull : ∀ {A Sp P Q H H* s s*} (R : Rel {A} Sp P Q H H* s s*) {N N′ k e l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → TR (P N′) k e → Rel.Put R N′ k l
              → Cuts.Clear (λ M → TR (Q M)) (Rel.Bd* R) N l
              → TR (P N) k e × Rel.Put R N k l × Cuts.Clear (λ M → TR (P M)) (Rel.Bd R) N k × (Rel.Late R N′ k → Rel.Late R N k)
 rel-put-pull R {N} {N′} {k} {e} le x pl cl* = x₀ , proj₁ st , cl , proj₂ st
@@ -335,7 +339,7 @@ rel-put-pull R {N} {N′} {k} {e} le x pl cl* = x₀ , proj₁ st , cl , proj₂
 
 -- Two records of one stream alike at a row: one image, late in both or
 -- in neither, and placed in the second wherever it is placed in the first.
-record Same {A} {Sp Sp′ : ℕ → Set} {P P′ : ℕ → Maybe (Tb.Listed A)} {Q Q′ : ℕ → Maybe (Tb.Listed (IE A))} {s s′ s* s*′} (R : Rel Sp P Q s s*) (R′ : Rel Sp′ P′ Q′ s′ s*′) (N : ℕ) (y : Pos) : Set where
+record Same {A} {Sp Sp′ : ℕ → Set} {P P′ : ℕ → Maybe (Tb.Listed A)} {Q Q′ : ℕ → Maybe (Tb.Listed (IE A))} {H H′ H* H*′ : ℕ → Pos → Tag → Set} {s s′ s* s*′} (R : Rel Sp P Q H H* s s*) (R′ : Rel Sp′ P′ Q′ H′ H*′ s′ s*′) (N : ℕ) (y : Pos) : Set where
   constructor same
   field
     φ≡  : Rel.φ R N y ≡ Rel.φ R′ N y
@@ -343,3 +347,10 @@ record Same {A} {Sp Sp′ : ℕ → Set} {P P′ : ℕ → Maybe (Tb.Listed A)} 
     lt→ : Rel.Late R N y → Rel.Late R′ N y
     put→ : ∀ {l} → Rel.Put R N y l → Rel.Put R′ N y l
 open Same public
+
+-- Alike records compose, over three subscriptions of one stream.
+same-trans : ∀ {A} {Sp₁ Sp₂ Sp₃ : ℕ → Set} {P₁ P₂ P₃ : ℕ → Maybe (Tb.Listed A)} {Q₁ Q₂ Q₃ : ℕ → Maybe (Tb.Listed (IE A))}
+             {H₁ H₂ H₃ J₁ J₂ J₃ : ℕ → Pos → Tag → Set} {s₁ s₂ s₃ s₁* s₂* s₃*}
+             {R₁ : Rel Sp₁ P₁ Q₁ H₁ J₁ s₁ s₁*} {R₂ : Rel Sp₂ P₂ Q₂ H₂ J₂ s₂ s₂*} {R₃ : Rel Sp₃ P₃ Q₃ H₃ J₃ s₃ s₃*} {N y}
+           → Same R₁ R₂ N y → Same R₂ R₃ N y → Same R₁ R₃ N y
+same-trans a b = same (trans (φ≡ a) (φ≡ b)) (λ nl → nl→ b (nl→ a nl)) (λ l → lt→ b (lt→ a l)) (λ pl → put→ b (put→ a pl))

@@ -1,6 +1,6 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- THE FLATMAP'S ORDER FACTS THROUGH ITS LAYERS (`flatmap-layer`): the
+-- THE FLATMAP'S ORDER FACTS THROUGH ITS LAYERS (`flatmap-out`): the
 -- lanes' flatMap's (`core-order`) carried out through the combined
 -- scan (`CombRest`), the closer and the share, each layer's record anchored at the
 -- flatMap's own subscription; and the flatMap's case (`flat-rel`),
@@ -35,18 +35,18 @@ open import simultaneous.HorizonCorr using (Own)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel)
 open import simultaneous.TableKit using (TR; M) renaming (ends to end-m)
-open import simultaneous.TablePos using (asRow; asPut; asRoot; Ren; Tab; Tab*; alike; cut; cut-put; Lvl; shownᵇ; _⊕ˡ_; ⊕-ˡ; ord-ext;
-  Ahead; Placed)
+open import simultaneous.TablePos using (asRow; asPut; asRoot; Ren; Tab; alike; cut; cut-put; Lvl; shownᵇ; _⊕ˡ_; ⊕-ˡ; ord-ext; Ahead;
+  Placed)
 open import simultaneous.TableDen using (Admits; Aligned; AlignedAt)
 open import simultaneous.TableFair using (Prior; fair-ord; LinkedOn; Fair; Parts)
 open import simultaneous.PosDown using (as-ext; Aside; before-lane; lvl-sub*; pl-sub*; past-dn)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.TableEnv using (rel-pre; RestAt; World; EnvTo; EnvFrom; Out; out; same-bd; Full; Coh; EnvR; maps; lw; lw*; ahead-back;
+open import simultaneous.TableEnv using (rel-pre; RestAt; World; EnvTo; EnvFrom; Out; out; Full; Coh; EnvR; maps; lw; lw*; ahead-back;
   PutPast)
 open import simultaneous.TableFlat using (module Flat; ≼-ˡ; module TabRows)
 open import simultaneous.CombEnd using (as-over; module CombEnd)
 open import simultaneous.CombRest using (Layer)
-open import simultaneous.TableLayers using (module FlatRel; fbd-same)
+open import simultaneous.TableLayers using (module FlatRel)
 open import simultaneous.CloseRest using (module CloseRest)
 open import simultaneous.TableShare using (module Sharer)
 open import simultaneous.ShareRows using (module ShareRows)
@@ -54,13 +54,13 @@ open import simultaneous.SharePin using (module SharePin)
 open TabRows using (endAt; endAt-E)
 open import simultaneous.MergeCorr using (dec)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; closer; closing; laneˢ; laneSrc)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; closer; closing; laneˢ; laneSrc)
 
 module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; P; Src; Lanes; LanesCoh; srcPins; pd-keep; src-show; sp*; ρ*s; uρ*s; shared; Ds; ad₄; shD; Dh; uρ*h; Dc; core; inner; body; ρ*c; ρ*h; c₁; c₂; c₃; sh-tab; cl-tab; uρ*c; pd-sub; core-flat; ρι⁴; ad₁)
+  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; P; Src; Lanes; LanesCoh; srcPins; pd-keep; src-show; sp*; ρ*s; uρ*s; shared; Ds; ad₄; shD; Dh; uρ*h; Dc; core; inner; body; ρ*c; ρ*h; c₁; c₂; c₃; sh-tab; cl-tab; uρ*c; pd-sub; ρι⁴; ad₁)
   open Sharer n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module ShareTab)
   open CombEnd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (srcZs; fair-src; good-src)
 
@@ -224,20 +224,19 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         pinFair N {u} F x (inj₂ ((r′ , xs) , l′ , pu , refl , w)) y lt =
           subst (u ≺_) (sym (pin-r (Rel.func R′ x (src-show op xs)))) (RestAt.pin-fair SR N (fair-src N F) xs pu (src-pin (proj₂ w) y) lt)
 
-    layer : Layer (maps env) ρ Sp (P op) (Tab* n ρι (flatMap op f s) ρ* p*) p p* p*
-    layer = record { rel = R′ ; rest = share-order }
-
   ----------------------------------------------------------------------
   -- THE FLATMAP'S LAYER: the lanes' flatMap's order facts carried out
   -- through the combined scan, the closer and the share.
-  flatmap-layer : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-                → Layer (maps env) ρ Sp (P op) (Tab* n ρι (flatMap op f s) ρ* p*) p p* p*
-  flatmap-layer op Os Ls Lc al lk =
-    ShareRest.layer op Os Ls Lc al lk
+  --
+  -- Closed into the subterm's record here, where the hangs are spelled one
+  -- way: at `Full`'s own telescope the hidden-argument parameters come
+  -- wrapped, and the two trees' hangs would be compared by unfolding both.
+  flatmap-out : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
+              → Out n (flatMap op f s) ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) p p*
+  flatmap-out op Os Ls Lc al lk = out (ShareRest.R′ op Os Ls Lc al lk) (ShareRest.share-order op Os Ls Lc al lk) (λ h → h)
 
 flat-rel : ∀ {Γ A B} n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
          → Full n s → (Ff : ∀ a → Full n (f a)) → (∀ a → Coh n (f a) (Ff a)) → Full n (flatMap op f s)
 flat-rel n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* env p p* ad ad* al lk =
-  out (Layer.rel Lf) (Layer.rest Lf) (fbd-same (G.core-pin op Os Ls Lc al lk)) same-bd (λ h → h)
+  LayerRest.flatmap-out n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls Lc al lk
   where open FlatRel n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* env p p* ad ad* al lk
-        Lf = LayerRest.flatmap-layer n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls Lc al lk

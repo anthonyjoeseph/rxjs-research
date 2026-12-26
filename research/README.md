@@ -68,17 +68,33 @@ The cuts are the constructive content. Removing them needs a classical
 axiom, or a narrower statement (for example, value types with decidable
 equality).
 
-## 4. `Rel`'s 27 fields
+### A follow-up worth measuring
 
-| Fields | Finding |
-| --- | --- |
-| `got*` | Read nowhere. Built at 7 sites. Delete. |
-| `bk`, `in-bk`, `pb-few` | Derivable. The one reader wants membership only, and a cut's own positions list every preimage. `scratch/RelLean.agda`. |
-| `across`, `steady` | Four builders make both from one `Stable` proof. One field would do for two. |
-| `func`, `func*`, `flat`, `flat*`, `got`, `Bd`, `Bd*`, `bounded`, `bounded*` | One-sided facts about a program's table. Every `Out` holds a `Rel` at `Tab n o` and `Tab* n ρι o`, where `tab-func`, `tab-flat`, `got-ok`, `tree-bounded` prove them once and `bd-pin`/`bd-pin*` already pin the boundaries. Fields only because `Rel` is indexed by arbitrary tables. |
-| `pin-in`, `pin-in*`, `after`, `after*`, `pin-after*` | Also one-sided. No general lemma exists yet; would need one per fact, by induction on the program. |
-| `φ`, `Put`, `Late`, `Hd`, `corr`, `bcorr`, `after-φ` | The relation itself. Stay. |
+`Corr` is already stated over two emission sets; the tables enter only
+as `TR (Tab …)`. `quickcheck.Tabled` is a second implementation of the
+denotation, tied to it by `listC-exact`. Finiteness is used for three
+things only: `keys`, `Got`, and deciding a row. So `Rel` could be
+stated over the denotation's own approximants (`capprox`), with the
+table kept for those three. The per-former row lemmas on the listing
+side (`*-is`, `of-rows`, `ListAfter`, `ListPin`; 161 modules mention
+the listing) would then be the denotation's laws. Not attempted.
 
-Indexing `Rel` by the program instead of by two tables would move up to
-14 fields out of the record, leaving about 10. Each of the roughly 13
-builders would stop transporting them.
+## 4. `Rel`'s fields
+
+**Landed**, in `simultaneous/TableCorr.agda`: `Rel` has 11 fields, from
+27.
+
+- A `Side` holds one table's own facts: at most one event a position,
+  no row under another, pins in range, rows past the subscription, rows
+  within the boundaries. `Rel` has one per table, `side` and `side*`.
+- `TableSide.tab-side` proves a `Side` for any program, so no builder
+  proves these facts itself.
+- `Rel` is indexed by the two boundary families. `Out` names the
+  programs' own there, so nothing pins them separately.
+- The row lists (`bk`, `in-bk`, `pb-few`) are gone: the one reader uses
+  the cut's own rows.
+
+**Indexing by the program does not fit every layer.** A flatMap's middle
+layers relate cuts that are no program's listing: the plain flatMap less
+its source's pins, against the join core's elaboration. Such a layer has
+boundaries but no program to name.

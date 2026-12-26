@@ -81,8 +81,8 @@ SeenBelow Ψ ρ N L φ Late z z* = ∀ {y} → Own L Late y → ∀ l ls l* ls* 
 -- the connect, subscribed at `c`: the elaborated source is annotated one
 -- label over its rows, and its subscription is no other part's from what
 -- is only fair to those.
-record SrcHang {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} (c c* : Pos) {p p*}
-               (R : Rel Sp P Q p p*) (B : ℕ → Pos → Tag → Set) (N : ℕ) (z z* : Pos) : Set₁ where
+record SrcHang {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} (c c* : Pos) {p p*}
+               (R : Rel Sp P Q H H* p p*) (B : ℕ → Pos → Tag → Set) (N : ℕ) (z z* : Pos) : Set₁ where
   field
     ok     : OkAt Sp N
     cuts   : EnvCut Ψ ρ N z z*

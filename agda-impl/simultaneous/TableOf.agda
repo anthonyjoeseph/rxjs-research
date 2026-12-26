@@ -16,12 +16,12 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (Maybe; just)
 open import Data.Nat using (ℕ; suc; _≤_)
-open import Data.Nat.Properties using (≤-refl; ≤-trans; n≤1+n; n≮n)
+open import Data.Nat.Properties using (≤-refl; ≤-trans; n≤1+n)
 open import Data.Product using (Σ; _×_; _,_)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Function using (Equivalence; mk⇔)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst; subst₂)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst₂)
 open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; last; _⊕_)
@@ -36,11 +36,11 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown)
 open import simultaneous.Listing using (walkN)
-open import simultaneous.Horizon using (const-bounded)
+open import simultaneous.Horizon using (Tag)
 open import simultaneous.HorizonCorr using (none-corr)
-open import simultaneous.TableCorr using (Corr; Rel)
+open import simultaneous.TableCorr using (Side; Corr; Rel)
 open import simultaneous.TableKit using (TR; M; ev; m-val; m-ee)
-open import simultaneous.SpinKit using (lastL; lastL-⊕; step-inj; step-flat; ix-inj)
+open import simultaneous.SpinKit using (lastL; lastL-⊕)
 open import simultaneous.TakeCut using (inst-⊕)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
@@ -92,24 +92,9 @@ shift q q* (at-ix i) at-last   _  = Equivalence.from T-≡ (<ᵖ-part q* [] [] r
 shift q q* at-last   (at-ix j) lt = ⊥-elim (≺-absurd {q ⊕ [ last ]} {q ⊕ [ ix j ]} lt (Equivalence.from T-≡ (<ᵖ-part q [] [] refl)))
 shift q q* at-last   at-last   lt = ⊥-elim (≺-irrefl {q ⊕ [ last ]} lt)
 
--- One row per step.
-clash : ∀ {X : Set} q i (xs : List X) {e} → (q ⊕ [ ix i ] , e) ∈ W q (suc i) xs → ⊥
-clash q i xs m with shape q (suc i) xs m
-... | inj₁ (j , le , eq , _) = n≮n i (subst (suc i ≤_) (sym (ix-inj (step-inj q eq))) le)
-... | inj₂ (eq , _) with step-inj q eq
-...   | ()
-
-func-W : ∀ {X : Set} q i (xs : List X) {k e e′} → (k , e) ∈ W q i xs → (k , e′) ∈ W q i xs → e ≡ e′
-func-W q i []       (here refl) (here refl) = refl
-func-W q i (x ∷ xs) (here refl) (here refl) = refl
-func-W q i (x ∷ xs) (here refl) (there m′)  = ⊥-elim (clash q i xs m′)
-func-W q i (x ∷ xs) (there m)   (here refl) = ⊥-elim (clash q i xs m)
-func-W q i (x ∷ xs) (there m)   (there m′)  = func-W q (suc i) xs m m′
-
-flat-W : ∀ {X : Set} q i (xs : List X) {y e l ys e′} → (y , e) ∈ W q i xs → (y ⊕ (l ∷ ys) , e′) ∈ W q i xs → ⊥
-flat-W q i xs m m′ with step q i xs m
-... | a , _ , refl with step q i xs m′
-...   | b , _ , eq = step-flat q eq
+-- A leaf hangs nowhere.
+None : ℕ → Pos → Tag → Set
+None _ _ _ = ⊥
 
 ------------------------------------------------------------------------
 -- The record
@@ -175,34 +160,16 @@ module OfTab {A : Set} (xs : List A) (v : A → IE A) (vals : ∀ x → valuesOf
       ... | a , sa , refl | b , sb , refl =
         subst₂ (λ c d → (p* ⊕ [ c ]) ≺ (p* ⊕ [ d ])) (sym (lastL-⊕ p a)) (sym (lastL-⊕ p b)) (shift p p* sa sb lt)
 
-  rel′ : ∀ {Sp} → Rel Sp P Q p p*
-  rel′ = record
+  rel′ : Side P None p → Side Q None p* → ∀ {Sp} → Rel Sp P Q None None p p*
+  rel′ S S* = record
     { φ = φ′ ; Put = Put′ ; Late = λ _ _ → ⊥ ; Hd = λ _ _ → ⊥ ; corr = λ N → corr′ N
-    ; bk = λ _ l → [ p ⊕ [ lastL l ] ]
-    ; in-bk = λ {N} x un _ → in-bk′ {N} x un
-    ; pb-few = λ _ _ → [] , λ ()
-    ; Bd = λ _ _ _ → ⊥ ; Bd* = λ _ _ _ → ⊥
-    ; bounded = const-bounded (TR (just (W p 0 xs ⊣ false))) ; bounded* = const-bounded (TR (just (W p* 0 (map v xs) ⊣ false)))
+    ; side = S ; side* = S*
     ; bcorr = λ _ → none-corr
     ; across = record { back-clear = λ _ _ _ _ _ () ; put-clear = λ _ _ () }
     ; steady = record { img = λ _ _ _ _ _ _ → (λ ()) , refl ; put = λ _ _ _ () ; pin-pull = λ _ _ () }
-    ; func = λ { (_ , refl , m) (_ , refl , m′) → func-W p 0 xs m m′ }
-    ; func* = λ { (_ , refl , m) (_ , refl , m′) → func-W p* 0 (map v xs) m m′ }
-    ; flat = λ { (_ , refl , m) (_ , refl , m′) → flat-W p 0 xs m m′ }
-    ; flat* = λ { (_ , refl , m) (_ , refl , m′) → flat-W p* 0 (map v xs) m m′ }
-    ; pin-in = λ { (_ , refl , m) → ⊥-elim (no-pin p 0 xs m) }
-    ; pin-in* = λ { (_ , refl , m) → ⊥-elim (no-pin p* 0 (map v xs) m) }
-    ; got = λ _ → _ , refl
-    ; got* = λ _ → _ , refl
-    ; after = λ { (_ , refl , m) → after-W p 0 xs m }
-    ; after* = λ { (_ , refl , m) → after-W p* 0 (map v xs) m }
-    ; after-φ = λ {_} {k} _ _ _ → ≺→≼ {p*} {p* ⊕ [ lastL k ]} (≺-ext p* [])
-    ; pin-after* = λ { (_ , refl , m) → ⊥-elim (no-pin p* 0 (map v xs) m) } }
-    where
-      in-bk′ : ∀ {N k e} → TR (P N) k e → Unpinned e → k ∈ [ p ⊕ [ lastL (φ′ N k) ] ]
-      in-bk′ (_ , refl , m) _ with step p 0 xs m
-      ... | a , _ , refl = here (cong (λ l → p ⊕ [ l ]) (sym (trans (lastL-⊕ p* (lastL (p ⊕ [ a ]))) (lastL-⊕ p a))))
+    ; after-φ = λ {_} {k} _ _ _ → ≺→≼ {p*} {p* ⊕ [ lastL k ]} (≺-ext p* []) }
 
 of-tab : ∀ {A} (xs : List A) (v : A → IE A) → (∀ x → valuesOf (v x) ≡ x ∷ []) → ∀ p p*
-       → ∀ {Sp} → Rel {A} Sp (λ _ → just (W p 0 xs ⊣ false)) (λ _ → just (W p* 0 (map v xs) ⊣ false)) p p*
+       → Side (λ _ → just (W p 0 xs ⊣ false)) None p → Side (λ _ → just (W p* 0 (map v xs) ⊣ false)) None p*
+       → ∀ {Sp} → Rel {A} Sp (λ _ → just (W p 0 xs ⊣ false)) (λ _ → just (W p* 0 (map v xs) ⊣ false)) None None p p*
 of-tab xs v vals p p* = OfTab.rel′ xs v vals p p*

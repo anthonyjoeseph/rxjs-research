@@ -44,7 +44,7 @@ open import simultaneous.ReaderCorr using (module ReaderCorr)
 open import simultaneous.SObs using (lone; ext; module Elaborate)
 open import simultaneous.TableCorr using (OkAt; Stable; module Rel; nl-ev; rel-pull; rel-put-pull)
 open import simultaneous.TableDen using (Admits; Aligned; dbd)
-open import simultaneous.TableEnv using (EnvR; Out; lw; lw*; maps; to)
+open import simultaneous.TableEnv using (EnvR; lw; lw*; maps)
 open import simultaneous.TableFair using (LinkedOn)
 open import simultaneous.TableFlat using (module TabRows)
 open import simultaneous.TableHot using (annZs; endZs; reader*; module ConnEnv)
@@ -90,7 +90,7 @@ module ReaderStable {Γ A} n (s : Obs Timeline Γ A)
   clear-src : ∀ {N l m} → Clearᵣ N m → l ≼ m → Clear₀ N l
   clear-src {N} {l} {m} cl le {b} {g} bd₀ = ≼-≺-≺ {l} {m} {b} le
     (cl (read-bd← n′ (here refl) ρ*′ uρ*′ (dbd D*′) q* (subst (λ B → B N b g) (sym hD*-bd)
-      (annotate-to n (elab ρι s) ρ* uρ* (dbd (lw* env)) (p* ⊕ [ ix 1 ]) (to (Out.bd-pin* Rs) bd₀)))))
+      (annotate-to n (elab ρι s) ρ* uρ* (dbd (lw* env)) (p* ⊕ [ ix 1 ]) bd₀))))
 
   module _ {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*) where
 

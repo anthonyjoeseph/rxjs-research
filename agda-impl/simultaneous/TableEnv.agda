@@ -67,7 +67,7 @@ open import simultaneous.HotOff using (OffHot)
 open import simultaneous.TableFair using (BdFair; EnvCut; Hid; Prior; Fair; Good; LinkedOn; Live; Parts; Seated; in-lane; seat-at)
 
 -- A record's map at a cut, as a hot's.
-relMap : ∀ {A Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*} → Rel Sp P Q p p* → ℕ → HotMap
+relMap : ∀ {A Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {p p*} → Rel Sp P Q H H* p p* → ℕ → HotMap
 relMap {Q = Q} R N = hotMap (Rel.φ R N) (λ k l → Rel.Put R N k l × Σ _ λ e′ → TR (Q N) l e′) (Rel.Late R N) ⊤ (λ _ _ → Lift _ ⊥)
 
 -- Shown, so unpinned.
@@ -76,18 +76,18 @@ shown-un {e = out _}  _ = tt
 shown-un {e = ES.end} _ = tt
 
 -- A put on a row lies past every earlier shown row's image.
-PutPast : ∀ {A Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*} → Rel Sp P Q p p* → ℕ → Set
+PutPast : ∀ {A Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {p p*} → Rel Sp P Q H H* p p* → ℕ → Set
 PutPast {P = P} R N = ∀ {k e k′ e′ l} → TR (P N) k e → T (shownᵇ e) → ¬ Rel.Late R N k → TR (P N) k′ e′ → π (relMap R N) k′ l → k ≺ k′
                     → Rel.φ R N k ≺ l
 
 -- Two rows of a flat elaborated table, the one before: the later not
 -- under it.
-flat-ap : ∀ {X : Set} {Sp′ P₁ Q₁ s₁ s₁*} (R₁ : Rel {X} Sp′ P₁ Q₁ s₁ s₁*) {M a b e₁ e₂} → TR (Q₁ M) a e₁ → TR (Q₁ M) b e₂ → a ≺ b → ¬ a ⊑ b
+flat-ap : ∀ {X : Set} {Sp′ P₁ Q₁ H₁ H₁* s₁ s₁*} (R₁ : Rel {X} Sp′ P₁ Q₁ H₁ H₁* s₁ s₁*) {M a b e₁ e₂} → TR (Q₁ M) a e₁ → TR (Q₁ M) b e₂ → a ≺ b → ¬ a ⊑ b
 flat-ap R₁ {a = a} ya yb lt ([] , eq)    = ≺-irrefl {a} (subst (a ≺_) (trans eq (⊕-identityʳ a)) lt)
 flat-ap R₁ ya yb lt (_ ∷ _ , refl) = Rel.flat* R₁ ya yb
 
 -- A shown row's image, a row of the elaborated table.
-img-row : ∀ {X : Set} {Sp′ P₁ Q₁ s₁ s₁*} (R₁ : Rel {X} Sp′ P₁ Q₁ s₁ s₁*) M ⦃ _ : OkAt Sp′ M ⦄ {k e} → TR (P₁ M) k e → T (shownᵇ e)
+img-row : ∀ {X : Set} {Sp′ P₁ Q₁ H₁ H₁* s₁ s₁*} (R₁ : Rel {X} Sp′ P₁ Q₁ H₁ H₁* s₁ s₁*) M ⦃ _ : OkAt Sp′ M ⦄ {k e} → TR (P₁ M) k e → T (shownᵇ e)
         → Σ _ (TR (Q₁ M) (Rel.φ R₁ M k))
 img-row R₁ M {e = out _} x _ with Corr.row→ (Rel.corr R₁ M) x tt
 ... | inj₁ ((e′ , y , _) , _) = e′ , y
@@ -211,8 +211,8 @@ World ρ N f = W⁼ (HotAt ρ N) f
 -- elaboration reads off a hot subscribes under a sibling of what the
 -- reader shows, so its pairs are another part's only as the whole
 -- elaboration's are; `Rest` anchors at the record's own subscription.
-record RestAt {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (f f* : Pos) {Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*}
-            (R : Rel Sp P Q p p*) : Set₁ where
+record RestAt {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (f f* : Pos) {Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {p p*}
+            (R : Rel Sp P Q H H* p p*) : Set₁ where
   field
     linked    : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P N) k e → Unpinned e → ¬ Rel.Late R N k → Linked k (Rel.φ R N k)
     cuts      : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P N) k e → T (shownᵇ e) → AlignedAt Ψ ρ N k (Rel.φ R N k)
@@ -247,14 +247,14 @@ record RestAt {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (f f* : Pos)
     put-roots  : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e e′ m} → TR (P N) y e → Unpinned e → ¬ Rel.Late R N y → TR (P N) y e′ → Rel.Put R N y m → ∀ l ls l* ls*
                → ∀ {t c r r*} → instantOf y ≡ cascade t r c → instantOf m ≡ cascade t r* c → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (Rel.φ R N y ⊕ˡ (l* ∷ ls*)) asRoot r r*
 
-Rest : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*}
-     → Rel Sp P Q p p* → Set₁
+Rest : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {p p*}
+     → Rel Sp P Q H H* p p* → Set₁
 Rest Ψ ρ {p = p} {p*} R = RestAt Ψ ρ p p* R
 
 -- A LIVE ROW IN A HOT ROW'S LANE: its image in the image's lane, and the
 -- lane's reader another part's from whatever subscribes under the row.
-own-lane : ∀ {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {f f* Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*}
-           {R : Rel Sp P Q p p*} → RestAt Ψ ρ f f* R → ∀ N ⦃ _ : OkAt Sp N ⦄ {j e} → TR (P N) j e → Unpinned e → ¬ Rel.Late R N j
+own-lane : ∀ {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {f f* Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {p p*}
+           {R : Rel Sp P Q H H* p p*} → RestAt Ψ ρ f f* R → ∀ N ⦃ _ : OkAt Sp N ⦄ {j e} → TR (P N) j e → Unpinned e → ¬ Rel.Late R N j
          → ∀ {X} (i : X ∈ Γ) {h v ys} → Live Ψ ρ N i h → j ≡ h ⊕ˡ (sub v ∷ ys)
          → Σ Pos λ v* → Σ (List Label) λ ys* → (Rel.φ R N j ≡ ψ (Ψ i N) h ⊕ˡ (sub v* ∷ ys*))
            × (∀ l ls l* ls* → Fair Ψ ρ N (j ⊕ˡ (l ∷ ls)) (Rel.φ R N j ⊕ˡ (l* ∷ ls*)) asRead v v*)
@@ -266,14 +266,14 @@ own-lane {Ψ = Ψ} {ρ} {R = R} Rs N {j} x un nl i {h} {v} {ys} lv eq
             (lane-dn {j} {h} {v} {ys} (l ∷ ls) eq) (lane-dn {Rel.φ R N j} {ψ (Ψ i N) h} {v*} {ys*} (l* ∷ ls*) e*))
 
 -- Two rows of a record, the one no prefix of the other.
-rel-pre : ∀ {A Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*} (R : Rel Sp P Q p p*) {N y y′ e e′}
+rel-pre : ∀ {A Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {p p*} (R : Rel Sp P Q H H* p p*) {N y y′ e e′}
         → TR (P N) y e → TR (P N) y′ e′ → ¬ y ≡ y′ → ¬ y ⊑ y′
 rel-pre R {y = y} z z′ n ([] , eq)    = n (sym (trans eq (⊕-identityʳ y)))
 rel-pre R z z′ n (_ ∷ _ , refl) = Rel.flat R z z′
 
 -- Two rows of a record, neither late, their images apart: ordered, timed
 -- and apart as their images.
-img-twin : ∀ {A Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*} (R : Rel Sp P Q p p*) N ⦃ _ : OkAt Sp N ⦄ {k k′ e e′}
+img-twin : ∀ {A Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {p p*} (R : Rel Sp P Q H H* p p*) N ⦃ _ : OkAt Sp N ⦄ {k k′ e e′}
          → TR (P N) k e → TR (P N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Rel.Late R N k → ¬ Rel.Late R N k′ → ¬ k ≡ k′
          → ¬ Rel.φ R N k ⊑ Rel.φ R N k′ → ¬ Rel.φ R N k′ ⊑ Rel.φ R N k → Twin k (Rel.φ R N k) k′ (Rel.φ R N k′)
 img-twin R N {k} {k′} x x′ un un′ nl nl′ ne a a′ =
@@ -290,22 +290,11 @@ img-twin R N {k} {k′} x x′ un un′ nl nl′ ne a a′ =
     ...   | inj₂ refl = ⊥-elim (ne refl)
 
 -- And so any two of a record holding its order facts.
-rel-twin : ∀ {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {f f* Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*}
-           {R : Rel Sp P Q p p*} → RestAt Ψ ρ f f* R → ∀ N ⦃ _ : OkAt Sp N ⦄ {k k′ e e′} → TR (P N) k e → TR (P N) k′ e′ → Unpinned e → Unpinned e′
+rel-twin : ∀ {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {f f* Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {p p*}
+           {R : Rel Sp P Q H H* p p*} → RestAt Ψ ρ f f* R → ∀ N ⦃ _ : OkAt Sp N ⦄ {k k′ e e′} → TR (P N) k e → TR (P N) k′ e′ → Unpinned e → Unpinned e′
          → ¬ Rel.Late R N k → ¬ Rel.Late R N k′ → ¬ k ≡ k′ → Twin k (Rel.φ R N k) k′ (Rel.φ R N k′)
 rel-twin {R = R} Rs N x x′ un un′ nl nl′ ne =
   img-twin R N x x′ un un′ nl nl′ ne (RestAt.apart Rs N x x′ un un′ nl nl′ ne) (RestAt.apart Rs N x′ x un′ un nl′ nl (λ e → ne (sym e)))
-
--- Two families holding the same boundaries.
-record SameBd (Bd Bd′ : ℕ → Pos → Tag → Set) : Set where
-  constructor sameBd
-  field
-    to   : ∀ {N b g} → Bd N b g → Bd′ N b g
-    from : ∀ {N b g} → Bd′ N b g → Bd N b g
-open SameBd public
-
-same-bd : ∀ {Bd : ℕ → Pos → Tag → Set} → SameBd Bd Bd
-same-bd = sameBd (λ x → x) (λ x → x)
 
 -- HEARD FROM A HOT: a position in the instant of a row of an elaborated
 -- hot in scope.  An elaborated flatMap watches every hot, so it shows a
@@ -318,18 +307,16 @@ Heard {Γ} ρι ρ* N m = Σ (Fin (L.length Γ)) λ i → Σ Pos λ h → Σ _ �
 heard-in : ∀ {Γ Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) {N} m m′ → instantOf m ≡ instantOf m′ → Heard ρι ρ* N m → Heard ρι ρ* N m′
 heard-in _ _ _ _ eq (i , h , e , y , ih) = i , h , e , y , trans ih eq
 
--- A SUBTERM'S RECORD, its boundaries its tree's on both sides (`bd-pin`,
--- `bd-pin*`): a join's pair is its parts' pairs at the tree's boundaries.
+-- A SUBTERM'S RECORD, its tables hanging where its trees do on both
+-- sides: a join's pair is its parts' pairs at the tree's boundaries.
 -- What it calls heard, a hot in scope emits in that instant (`hears`).
 record Out {Γ Δ A} (n : ℕ) (o : Obs Timeline Γ A) (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) (ρι : Ren Γ Δ)
            (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N)) (Ψ : Maps Γ) (Sp : ℕ → Set) (D : DenOf ρ) (D* : DenOf ρ*) (p p* : Pos) : Set₁ where
   constructor out
   field
-    rel  : Rel Sp (Tab n o ρ p) (Tab* n ρι o ρ* p*) p p*
-    rest : Rest Ψ ρ rel
-    bd-pin  : SameBd (Rel.Bd rel) (bdP n o ρ uρ (dbd D) p)
-    bd-pin* : SameBd (Rel.Bd* rel) (bd n (elab ρι o) ρ* uρ* (dbd D*) p*)
-    hears   : ∀ {N m} → Rel.Hd rel N m → Heard ρι ρ* N m
+    rel   : Rel Sp (Tab n o ρ p) (Tab* n ρι o ρ* p*) (bdP n o ρ uρ (dbd D) p) (bd n (elab ρι o) ρ* uρ* (dbd D*) p*) p p*
+    rest  : Rest Ψ ρ rel
+    hears : ∀ {N m} → Rel.Hd rel N m → Heard ρι ρ* N m
 
 -- A hot in scope: its two readers' record wherever they are subscribed
 -- alike.
@@ -337,8 +324,8 @@ HotR : ∀ {Γ Δ X} → X ∈ Γ → (ρ : ℕ → All Tb.Listed Γ) → Ren Γ
 HotR i ρ ρι ρ* Ψ D D* = ∀ uρ uρ* n p p* → Admits D p → Admits D* p* → ∀ {Sp} → Aligned Ψ ρ Sp p p* → LinkedOn Ψ ρ Sp p p* → Out n (connected i) ρ uρ ρι ρ* uρ* Ψ Sp D D* p p*
 
 -- A record's rows read off a hot's.
-OffRel : ∀ {Γ X} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (i : X ∈ Γ) {A Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {q q*}
-       → Rel Sp P Q q q* → ℕ → Set₁
+OffRel : ∀ {Γ X} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (i : X ∈ Γ) {A Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {q q*}
+       → Rel Sp P Q H H* q q* → ℕ → Set₁
 OffRel Ψ ρ i {P = P} {q = q} {q*} R N = OffHot Ψ ρ i N q q* (TR (P N)) (Rel.φ R N) (Rel.Put R N) (Rel.Late R N)
 
 -- Each of its readers reads its rows.
@@ -417,44 +404,50 @@ Coh {Γ} n o F = ∀ (ρ : ℕ → All Tb.Listed Γ) uρ {Δ} (ρι : Ren Γ Δ)
               → CohAt n o F ρ uρ ρι ρ* uρ* E E′ p p* a a′ a* a*′ al al′ lk lk′ N y
 
 -- A SUBTERM'S RECORD, FROM ITS LISTINGS' EQUATIONS: a relation of what the
--- subterm and its elaboration list, each opened one former deep.
+-- subterm and its elaboration list, each opened one former deep, hanging
+-- where the two trees do.
 out-at : ∀ {Γ Δ A n} {o : Obs Timeline Γ A} {ρ : ℕ → All Tb.Listed Γ} {uρ : ∀ N → UncutEnv (ρ N)} {ρι : Ren Γ Δ} {ρ* : ℕ → All Tb.Listed Δ}
-           {uρ* : ∀ N → UncutEnv (ρ* N)} {Ψ : Maps Γ} {Sp} {D : DenOf ρ} {D* : DenOf ρ*} {p p* P Q}
-       → Tab n o ρ p ≡ P → Tab* n ρι o ρ* p* ≡ Q → (R : Rel Sp P Q p p*) → Rest Ψ ρ R
-       → SameBd (Rel.Bd R) (bdP n o ρ uρ (dbd D) p) → SameBd (Rel.Bd* R) (bd n (elab ρι o) ρ* uρ* (dbd D*) p*)
-       → (∀ {N m} → Rel.Hd R N m → Heard ρι ρ* N m)
+           {uρ* : ∀ N → UncutEnv (ρ* N)} {Ψ : Maps Γ} {Sp} {D : DenOf ρ} {D* : DenOf ρ*} {p p* P Q H H*}
+       → Tab n o ρ p ≡ P → Tab* n ρι o ρ* p* ≡ Q → bdP n o ρ uρ (dbd D) p ≡ H → bd n (elab ρι o) ρ* uρ* (dbd D*) p* ≡ H*
+       → (R : Rel Sp P Q H H* p p*) → Rest Ψ ρ R → (∀ {N m} → Rel.Hd R N m → Heard ρι ρ* N m)
        → Out n o ρ uρ ρι ρ* uρ* Ψ Sp D D* p p*
-out-at refl refl R r b b* h = out R r b b* h
+out-at refl refl refl refl R r h = out R r h
 
 -- And reads a hot as its relation does.
 off-at : ∀ {Γ Δ A X n} {o : Obs Timeline Γ A} {ρ : ℕ → All Tb.Listed Γ} {uρ : ∀ N → UncutEnv (ρ N)} {ρι : Ren Γ Δ} {ρ* : ℕ → All Tb.Listed Δ}
-           {uρ* : ∀ N → UncutEnv (ρ* N)} {Ψ : Maps Γ} {Sp} {D : DenOf ρ} {D* : DenOf ρ*} {p p* P Q} {i : X ∈ Γ}
-           (e : Tab n o ρ p ≡ P) (e* : Tab* n ρι o ρ* p* ≡ Q) {R : Rel Sp P Q p p*} {r : Rest Ψ ρ R} {b b*} {h : ∀ {N m} → Rel.Hd R N m → Heard ρι ρ* N m} {N}
-       → OffRel Ψ ρ i R N → OffRel Ψ ρ i (Out.rel (out-at {uρ = uρ} {uρ* = uρ*} {D = D} {D*} e e* R r b b* h)) N
-off-at refl refl o = o
+           {uρ* : ∀ N → UncutEnv (ρ* N)} {Ψ : Maps Γ} {Sp} {D : DenOf ρ} {D* : DenOf ρ*} {p p* P Q H H*} {i : X ∈ Γ}
+           (e : Tab n o ρ p ≡ P) (e* : Tab* n ρι o ρ* p* ≡ Q) (b : bdP n o ρ uρ (dbd D) p ≡ H) (b* : bd n (elab ρι o) ρ* uρ* (dbd D*) p* ≡ H*)
+           {R : Rel Sp P Q H H* p p*} {r : Rest Ψ ρ R} {h : ∀ {N m} → Rel.Hd R N m → Heard ρι ρ* N m} {N}
+       → OffRel Ψ ρ i R N → OffRel Ψ ρ i (Out.rel (out-at {uρ = uρ} {uρ* = uρ*} {D = D} {D*} e e* b b* R r h)) N
+off-at refl refl refl refl o = o
 
 -- Two records from one pair of equations map alike where their relations
 -- do.
 same-at : ∀ {Γ Δ A n} {o : Obs Timeline Γ A} {ρ : ℕ → All Tb.Listed Γ} {uρ uρ′ : ∀ N → UncutEnv (ρ N)} {ρι : Ren Γ Δ} {ρ* : ℕ → All Tb.Listed Δ}
-            {uρ* uρ*′ : ∀ N → UncutEnv (ρ* N)} {Ψ Ψ′ : Maps Γ} {Sp Sp′} {D D′ : DenOf ρ} {D* D*′ : DenOf ρ*} {p p* P Q}
-            (e : Tab n o ρ p ≡ P) (e* : Tab* n ρι o ρ* p* ≡ Q) {R : Rel Sp P Q p p*} {R′ : Rel Sp′ P Q p p*}
-            {r : Rest Ψ ρ R} {r′ : Rest Ψ′ ρ R′} {b : SameBd (Rel.Bd R) (bdP n o ρ uρ (dbd D) p)} {b′ : SameBd (Rel.Bd R′) (bdP n o ρ uρ′ (dbd D′) p)}
-            {b* : SameBd (Rel.Bd* R) (bd n (elab ρι o) ρ* uρ* (dbd D*) p*)} {b*′ : SameBd (Rel.Bd* R′) (bd n (elab ρι o) ρ* uρ*′ (dbd D*′) p*)}
+            {uρ* uρ*′ : ∀ N → UncutEnv (ρ* N)} {Ψ Ψ′ : Maps Γ} {Sp Sp′} {D D′ : DenOf ρ} {D* D*′ : DenOf ρ*} {p p* P Q H H′ H* H*′}
+            (e : Tab n o ρ p ≡ P) (e* : Tab* n ρι o ρ* p* ≡ Q)
+            (b : bdP n o ρ uρ (dbd D) p ≡ H) (b′ : bdP n o ρ uρ′ (dbd D′) p ≡ H′)
+            (b* : bd n (elab ρι o) ρ* uρ* (dbd D*) p* ≡ H*) (b*′ : bd n (elab ρι o) ρ* uρ*′ (dbd D*′) p* ≡ H*′)
+            {R : Rel Sp P Q H H* p p*} {R′ : Rel Sp′ P Q H′ H*′ p p*} {r : Rest Ψ ρ R} {r′ : Rest Ψ′ ρ R′}
             {h : ∀ {N m} → Rel.Hd R N m → Heard ρι ρ* N m} {h′ : ∀ {N m} → Rel.Hd R′ N m → Heard ρι ρ* N m} {N y}
         → Same R R′ N y
-        → Same (Out.rel (out-at {uρ = uρ} {uρ* = uρ*} {D = D} {D*} e e* R r b b* h)) (Out.rel (out-at {uρ = uρ′} {uρ* = uρ*′} {D = D′} {D*′} e e* R′ r′ b′ b*′ h′)) N y
-same-at refl refl s = s
+        → Same (Out.rel (out-at {uρ = uρ} {uρ* = uρ*} {D = D} {D*} e e* b b* R r h)) (Out.rel (out-at {uρ = uρ′} {uρ* = uρ*′} {D = D′} {D*′} e e* b′ b*′ R′ r′ h′)) N y
+same-at refl refl refl refl refl refl s = s
 
 -- And such a record maps as its relation does, both ways.
-module _ {Γ Δ A n} {o : Obs Timeline Γ A} {ρ : ℕ → All Tb.Listed Γ} {uρ : ∀ N → UncutEnv (ρ N)} {ρι : Ren Γ Δ} {ρ* : ℕ → All Tb.Listed Δ}
-         {uρ* : ∀ N → UncutEnv (ρ* N)} {Ψ : Maps Γ} {Sp} {D : DenOf ρ} {D* : DenOf ρ*} {p p* P Q} where
-  same-out : (e : Tab n o ρ p ≡ P) (e* : Tab* n ρι o ρ* p* ≡ Q) → ∀ {R : Rel Sp P Q p p*} {r : Rest Ψ ρ R} {b b*} {h : ∀ {N m} → Rel.Hd R N m → Heard ρι ρ* N m} {N y}
-           → Same (Out.rel (out-at {uρ = uρ} {uρ* = uρ*} {D = D} {D*} e e* R r b b* h)) R N y
-  same-out refl refl = same refl (λ nl → nl) (λ l → l) (λ pl → pl)
+same-out : ∀ {Γ Δ A n} {o : Obs Timeline Γ A} {ρ : ℕ → All Tb.Listed Γ} {uρ : ∀ N → UncutEnv (ρ N)} {ρι : Ren Γ Δ} {ρ* : ℕ → All Tb.Listed Δ}
+             {uρ* : ∀ N → UncutEnv (ρ* N)} {Ψ : Maps Γ} {Sp} {D : DenOf ρ} {D* : DenOf ρ*} {p p* P Q H H*}
+             (e : Tab n o ρ p ≡ P) (e* : Tab* n ρι o ρ* p* ≡ Q) (b : bdP n o ρ uρ (dbd D) p ≡ H) (b* : bd n (elab ρι o) ρ* uρ* (dbd D*) p* ≡ H*)
+             {R : Rel Sp P Q H H* p p*} {r : Rest Ψ ρ R} {h : ∀ {N m} → Rel.Hd R N m → Heard ρι ρ* N m} {N y}
+         → Same (Out.rel (out-at {uρ = uρ} {uρ* = uρ*} {D = D} {D*} e e* b b* R r h)) R N y
+same-out refl refl refl refl = same refl (λ nl → nl) (λ l → l) (λ pl → pl)
 
-  out-same : (e : Tab n o ρ p ≡ P) (e* : Tab* n ρι o ρ* p* ≡ Q) → ∀ {R : Rel Sp P Q p p*} {r : Rest Ψ ρ R} {b b*} {h : ∀ {N m} → Rel.Hd R N m → Heard ρι ρ* N m} {N y}
-           → Same R (Out.rel (out-at {uρ = uρ} {uρ* = uρ*} {D = D} {D*} e e* R r b b* h)) N y
-  out-same refl refl = same refl (λ nl → nl) (λ l → l) (λ pl → pl)
+out-same : ∀ {Γ Δ A n} {o : Obs Timeline Γ A} {ρ : ℕ → All Tb.Listed Γ} {uρ : ∀ N → UncutEnv (ρ N)} {ρι : Ren Γ Δ} {ρ* : ℕ → All Tb.Listed Δ}
+             {uρ* : ∀ N → UncutEnv (ρ* N)} {Ψ : Maps Γ} {Sp} {D : DenOf ρ} {D* : DenOf ρ*} {p p* P Q H H*}
+             (e : Tab n o ρ p ≡ P) (e* : Tab* n ρι o ρ* p* ≡ Q) (b : bdP n o ρ uρ (dbd D) p ≡ H) (b* : bd n (elab ρι o) ρ* uρ* (dbd D*) p* ≡ H*)
+             {R : Rel Sp P Q H H* p p*} {r : Rest Ψ ρ R} {h : ∀ {N m} → Rel.Hd R N m → Heard ρι ρ* N m} {N y}
+         → Same R (Out.rel (out-at {uρ = uρ} {uρ* = uρ*} {D = D} {D*} e e* b b* R r h)) N y
+out-same refl refl refl refl = same refl (λ nl → nl) (λ l → l) (λ pl → pl)
 
 -- AN ELABORATED READER'S BOUNDARIES are its hot's and its scanned rows',
 -- whatever else is in scope.
@@ -473,24 +466,24 @@ opaque
         → Out n (connected i) ρ uρ ρι ρ* (λ N → proj₂ (uρ* N)) Ψ Sp D D* p p*
         → Out n (connected i) ρ uρ (wk ρι) (λ N → t N ∷ ρ* N) uρ* Ψ Sp D (den-cons h) p p*
   rd-wk {X = X} {n = n} {i = i} {ρι = ρι} {ρ*} {t} {uρ*} {D* = D*} h {p* = p*} O =
-    out-at refl (read-wk (3 +_) n (ρι (∈-map⁺ AIE i)) t ρ* (λ x → proj₁ (proj₂ x)) (λ x → proj₂ (proj₂ x)) (joinStep {X}) (true , ([] , [])) p*)
-      (Out.rel O) (Out.rest O) (Out.bd-pin O)
-      (subst (SameBd _) (sym (bd-read {X = X} n (ρι (∈-map⁺ AIE i)) t ρ* uρ* (hbd h) (dbd D*) p*)) (Out.bd-pin* O))
-      (Out.hears O)
+    out-at refl (read-wk (3 +_) n (ρι (∈-map⁺ AIE i)) t ρ* (λ x → proj₁ (proj₂ x)) (λ x → proj₂ (proj₂ x)) (joinStep {X}) (true , ([] , [])) p*) refl (bd-read {X = X} n (ρι (∈-map⁺ AIE i)) t ρ* uρ* (hbd h) (dbd D*) p*)
+      (Out.rel O) (Out.rest O) (Out.hears O)
 
   rd-wk-off : ∀ {Γ Δ X Y n} {i : X ∈ Γ} {ρ : ℕ → All Tb.Listed Γ} {uρ : ∀ N → UncutEnv (ρ N)} {ρι : Ren Γ Δ} {ρ* : ℕ → All Tb.Listed Δ} {t : ℕ → Tb.Listed Y}
                 {uρ* : ∀ N → UncutEnv (t N ∷ ρ* N)} {Ψ : Maps Γ} {Sp} {D : DenOf ρ} {D* : DenOf ρ*} (h : HotD D* t) {p p*}
                 (O : Out n (connected i) ρ uρ ρι ρ* (λ N → proj₂ (uρ* N)) Ψ Sp D D* p p*) {N}
             → OffRel Ψ ρ i (Out.rel O) N → OffRel Ψ ρ i (Out.rel (rd-wk {uρ* = uρ*} h O)) N
-  rd-wk-off {X = X} {n = n} {i = i} {ρι = ρι} {ρ*} {t} h {p* = p*} O o =
-    off-at {o = connected i} {ρι = wk ρι} {ρ* = λ N → t N ∷ ρ* N} refl (read-wk (3 +_) n (ρι (∈-map⁺ AIE i)) t ρ* (λ x → proj₁ (proj₂ x)) (λ x → proj₂ (proj₂ x)) (joinStep {X}) (true , ([] , [])) p*) o
+  rd-wk-off {X = X} {n = n} {i = i} {ρι = ρι} {ρ*} {t} {uρ*} {D* = D*} h {p* = p*} O o =
+    off-at {o = connected i} {ρι = wk ρι} {ρ* = λ N → t N ∷ ρ* N} refl (read-wk (3 +_) n (ρι (∈-map⁺ AIE i)) t ρ* (λ x → proj₁ (proj₂ x)) (λ x → proj₂ (proj₂ x)) (joinStep {X}) (true , ([] , [])) p*)
+      refl (bd-read {X = X} n (ρι (∈-map⁺ AIE i)) t ρ* uρ* (hbd h) (dbd D*) p*) o
 
   rd-wk-same : ∀ {Γ Δ X Y n} {i : X ∈ Γ} {ρ : ℕ → All Tb.Listed Γ} {uρ : ∀ N → UncutEnv (ρ N)} {ρι : Ren Γ Δ} {ρ* : ℕ → All Tb.Listed Δ} {t : ℕ → Tb.Listed Y}
                  {uρ* : ∀ N → UncutEnv (t N ∷ ρ* N)} {Ψ Ψ′ : Maps Γ} {Sp Sp′} {D D′ : DenOf ρ} {D* D*′ : DenOf ρ*} (h : HotD D* t) (h′ : HotD D*′ t) {p p*}
                (O : Out n (connected i) ρ uρ ρι ρ* (λ N → proj₂ (uρ* N)) Ψ Sp D D* p p*) (O′ : Out n (connected i) ρ uρ ρι ρ* (λ N → proj₂ (uρ* N)) Ψ′ Sp′ D′ D*′ p p*) {N y}
              → Same (Out.rel O) (Out.rel O′) N y → Same (Out.rel (rd-wk {uρ* = uρ*} h O)) (Out.rel (rd-wk {uρ* = uρ*} h′ O′)) N y
-  rd-wk-same {X = X} {n = n} {i = i} {ρι = ρι} {ρ*} {t} h h′ {p* = p*} O O′ s =
-    same-at {o = connected i} {ρι = wk ρι} {ρ* = λ N → t N ∷ ρ* N} refl (read-wk (3 +_) n (ρι (∈-map⁺ AIE i)) t ρ* (λ x → proj₁ (proj₂ x)) (λ x → proj₂ (proj₂ x)) (joinStep {X}) (true , ([] , [])) p*) s
+  rd-wk-same {X = X} {n = n} {i = i} {ρι = ρι} {ρ*} {t} {uρ*} {D* = D*} {D*′} h h′ {p* = p*} O O′ s =
+    same-at {o = connected i} {ρι = wk ρι} {ρ* = λ N → t N ∷ ρ* N} refl (read-wk (3 +_) n (ρι (∈-map⁺ AIE i)) t ρ* (λ x → proj₁ (proj₂ x)) (λ x → proj₂ (proj₂ x)) (joinStep {X}) (true , ([] , [])) p*)
+      refl refl (bd-read {X = X} n (ρι (∈-map⁺ AIE i)) t ρ* uρ* (hbd h) (dbd D*) p*) (bd-read {X = X} n (ρι (∈-map⁺ AIE i)) t ρ* uρ* (hbd h′) (dbd D*′) p*) s
 
 -- An elaborated binder no plain subterm reads changes no reader.
 env-wk : ∀ {Γ Δ X} {ρ : ℕ → All Tb.Listed Γ} {ρι : Ren Γ Δ} {ρ* : ℕ → All Tb.Listed Δ} {t : ℕ → Tb.Listed X}

@@ -30,12 +30,12 @@ open import simultaneous.HorizonJoin using (module JoinBd)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableCorr using (OkAt; Rel)
+open import simultaneous.TableCorr using (Side; OkAt; Rel)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (Ren)
 open import simultaneous.TableDen using (Aligned; Admits; dbd)
 open import simultaneous.TableFair using (LinkedOn; lv-of)
-open import simultaneous.TableEnv using (EnvR; maps; lw; lw*; SameBd; Out)
+open import simultaneous.TableEnv using (EnvR; maps; lw; lw*; Out)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.MergeCorr using (module MergeCorr)
 open import simultaneous.LaneBd using (module LaneBd)
@@ -85,16 +85,15 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     -- A subscribed lane's boundaries are its record's.
     bdl→ : ∀ N {q a b g} (xo : oM N q (out a)) → BdLc N q a b g → Rel.Bd (Out.rel (LaneRec.lane (RCc N xo))) N b g
     bdl→ N {b = b} {g} xo (i , w , sb , x) =
-      SameBd.from (Out.bd-pin (LaneRec.lane (RCc N xo)))
-        (subst₂ (λ v c → BdLf c v N b g) (sym (proj₁ (cc-rc-sub N xo sb))) (sym (proj₂ (cc-rc-sub N xo sb))) x)
+      subst₂ (λ v c → BdLf c v N b g) (sym (proj₁ (cc-rc-sub N xo sb))) (sym (proj₂ (cc-rc-sub N xo sb))) x
 
     bdl← : ∀ N {q a b g} (xo : oM N q (out a)) → Started N xo → Rel.Bd (Out.rel (LaneRec.lane (RCc N xo))) N b g → BdLc N q a b g
     bdl← N {b = b} {g} xo (i , w , sb , eq) x =
-      i , w , sb , subst₂ (λ v c → BdLf c v N b g) (sym eq) (proj₂ (cc-rc-sub N xo sb)) (SameBd.to (Out.bd-pin (LaneRec.lane (RCc N xo))) x)
+      i , w , sb , subst₂ (λ v c → BdLf c v N b g) (sym eq) (proj₂ (cc-rc-sub N xo sb)) x
 
     bdl*→ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b g} (xo : oM N q (out a)) → BdLc* N (val* N q) a b g → Rel.Bd* (Out.rel (LaneRec.lane (RCc N xo))) N b g
     bdl*→ N {a = a} {b} {g} xo (i , w , sb , y) =
-      SameBd.from (Out.bd-pin* (LaneRec.lane R)) (LA.lane-bd→ (subst₂ (λ v c → BdLf* c v N b g) (sym (cc-rc-sub* N xo sb)) (sym a≡) y))
+      LA.lane-bd→ (subst₂ (λ v c → BdLf* c v N b g) (sym (cc-rc-sub* N xo sb)) (sym a≡) y)
       where
         R = RCc N xo
         a≡ : LaneRec.a R ≡ a
@@ -104,7 +103,7 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
     bdl*← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b g} (xo : oM N q (out a)) → Started N xo → Rel.Bd* (Out.rel (LaneRec.lane (RCc N xo))) N b g → BdLc* N (val* N q) a b g
     bdl*← N {a = a} {b} {g} xo st x =
-      proj₁ si , LaneRec.stE R , proj₂ si , subst (λ c → BdLf* c (LaneRec.stE R) N b g) a≡ (LA.lane-bd← (SameBd.to (Out.bd-pin* (LaneRec.lane R)) x))
+      proj₁ si , LaneRec.stE R , proj₂ si , subst (λ c → BdLf* c (LaneRec.stE R) N b g) a≡ (LA.lane-bd← x)
       where
         R = RCc N xo
         si = cc-sub*-at N xo st
@@ -131,11 +130,11 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       ; subd-of* = λ N xo (_ , _ , sb , _) → cc-sub*-started N xo sb
       ; bdl→ = bdl→ ; bdl← = bdl← ; bdl*→ = bdl*→ ; bdl*← = bdl*←
       ; gap-l = λ N x₀ y j → Cuts.Bounded.gap (jtree op) (lane-jbd N x₀ y) (tr← j)
-      ; gap-l* = λ N x₀ y j → Cuts.Bounded.gap (jbounded* op) (lane-jbd* N x₀ y) (tr*← j)
+      ; gap-l* = λ N x₀ y j → Cuts.Bounded.gap (Side.bounded (core-side op)) (lane-jbd* N x₀ y) (tr*← j)
       ; held-l = λ N x₀ y j jr → Cuts.Bounded.gap (jtree op) (lane-jbd N x₀ y) (tr← j) (⊑-trans jr (Cuts.Bounded.held-under (jtree op) (lane-jbd N x₀ y)))
-      ; held-l* = λ N x₀ y j jr → Cuts.Bounded.gap (jbounded* op) (lane-jbd* N x₀ y) (tr*← j) (⊑-trans jr (Cuts.Bounded.held-under (jbounded* op) (lane-jbd* N x₀ y)))
+      ; held-l* = λ N x₀ y j jr → Cuts.Bounded.gap (Side.bounded (core-side op)) (lane-jbd* N x₀ y) (tr*← j) (⊑-trans jr (Cuts.Bounded.held-under (Side.bounded (core-side op)) (lane-jbd* N x₀ y)))
       ; held-in-l = λ N x₀ y → Cuts.Bounded.held-in (jtree op) (lane-jbd N x₀ y)
-      ; held-in-l* = λ N x₀ y → Cuts.Bounded.held-in (jbounded* op) (lane-jbd* N x₀ y)
+      ; held-in-l* = λ N x₀ y → Cuts.Bounded.held-in (Side.bounded (core-side op)) (lane-jbd* N x₀ y)
       ; o-fair = λ N bf xo → SeatChainRest.Over.bd-lane n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccSeat ccJ N bf (cc-chain N xo)
       ; o-out = λ N mk xo → SeatChainRest.Over.src-out n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccSeat ccJ N mk (cc-chain N xo)
       ; l-out = λ { N xo xo′ U (b , g , y , at) → SeatChainRest.Over.lane-out n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccSeat ccJ N U (b , g , bdl→ N xo y , at) } }
@@ -167,8 +166,7 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       plain-hang : ∀ {N N′ q a b g} {xo : oM N q (out a)} {R′ : LaneRec N′} → Started N xo → CD.Alike (RCc N xo) R′
                  → Rel.Bd (Out.rel (LaneRec.lane R′)) N b g → BdLc N q a b g
       plain-hang {N} {b = b} {g} {xo} {R′} (i , w , sb , eq) (a≡ , s≡ , _) y =
-        i , w , sb , subst₂ (λ v c → BdLf c v N b g) (sym (trans eq (cong (_⊕ [ ix 1 ]) s≡))) (trans (sym a≡) (proj₂ (cc-rc-sub N xo sb)))
-          (SameBd.to (Out.bd-pin (LaneRec.lane R′)) y)
+        i , w , sb , subst₂ (λ v c → BdLf c v N b g) (sym (trans eq (cong (_⊕ [ ix 1 ]) s≡))) (trans (sym a≡) (proj₂ (cc-rc-sub N xo sb))) y
 
       -- The elaborated merge's tree, its schedule compared across cuts.
       lane* : A → _

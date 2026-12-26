@@ -44,7 +44,7 @@ open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (Ren; _⊕ˡ_; ⊑-⊕ˡ; Tab)
 open import simultaneous.TableDen using (Aligned; Admits)
 open import simultaneous.TableFair using (LinkedOn)
-open import simultaneous.TableEnv using (EnvR; maps; lw; lw*; SameBd; Out)
+open import simultaneous.TableEnv using (EnvR; maps; lw; lw*; Out)
 open import simultaneous.MergeCorr using (module MergeCorr)
 open import simultaneous.MergeParts using (module MergeParts)
 open import simultaneous.TableFlat using (module Flat; unpin-pin←)
@@ -77,7 +77,7 @@ module JoinGenHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       ----------------------------------------------------------------------
       -- THE SOURCE'S ROWS.
       src-cl : ∀ {N z} ⦃ _ : OkAt Sp N ⦄ → CQ N z → Cuts.Clear (λ M → Cut n s* ρ*s sp* M) (Rel.Bd* (Out.rel Os)) N z
-      src-cl {N} cl bd = cl (bd*→ N (outerB (g-each-bd← N (SameBd.to (Out.bd-pin* Os) bd))))
+      src-cl {N} cl bd = cl (bd*→ N (outerB (g-each-bd← N bd)))
 
       src-at-same : ∀ {N N′ l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → Cuts.Clear (λ M → Cut n s* ρ*s sp* M) (Rel.Bd* (Out.rel Os)) N l → srcAt N l ≡ srcAt N′ l
       src-at-same {N} {N′} {l} le cl =

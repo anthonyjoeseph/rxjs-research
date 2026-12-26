@@ -30,7 +30,7 @@ open import simultaneous.TableCorr using (Corr; Rel; module Rel; keys; in-keys; 
 open import simultaneous.TablePos using (framed; inst-ˡ)
 open import simultaneous.TableDen using (none; Maps)
 open import simultaneous.TableFair using (seated; mkClears; fair-ord; module BdFair)
-open import simultaneous.TableEnv using (Out; Heard; envR; module RestAt; module SameBd)
+open import simultaneous.TableEnv using (Out; Heard; envR; module RestAt)
 open import simultaneous.HorizonCorr using (module Inter)
 open import simultaneous.RootErasure using (module Erased)
 open import simultaneous.TableRel using (rel)
@@ -48,7 +48,7 @@ top n o = from-out (rel n o (λ _ → []) (λ _ → tt) (λ i → i) (λ _ → [
 
     -- No hot in scope, nothing heard.
     from-out : ∀ {Ψ : Maps []} {p*} → Out n P (λ _ → []) (λ _ → tt) (λ i → i) (λ _ → []) (λ _ → tt) Ψ Everyᶜ none none root p* → Top n P (elab (λ i → i) P) p*
-    from-out O = topOf (Out.rel O) (λ {N} {m} h → nowhere {N} {m} (Out.hears O h)) (SameBd.to (Out.bd-pin O)) (SameBd.to (Out.bd-pin* O)) (λ {N} → partner {N})
+    from-out O = topOf (Out.rel O) (λ {N} {m} h → nowhere {N} {m} (Out.hears O h)) (λ {N} → partner {N})
       where
         nowhere : ∀ {N m} → ¬ Heard {Γ = []} {[]} (λ i → i) (λ _ → []) N m
         nowhere (() , _)

@@ -21,10 +21,9 @@ module simultaneous.TableFlat where
 
 open import Data.Bool using (Bool; true; false; T; if_then_else_; not; _∧_)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; [_]; _++_)
+open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-concatMap⁺; ∈-map⁺)
 open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there; any?) renaming (map to any-map)
 open import Data.Maybe using (Maybe; just; nothing; maybe)
@@ -39,7 +38,7 @@ open import Relation.Nullary using (¬_; does; yes; no)
 open import simultaneous.Attribution using (Live)
 
 open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; empty; of; flatMap; connect; connected)
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; _<ᵖ_; ix; sub; last; inside; _⊕_)
+open import denotation.Position using (Pos; Label; root; _≟ᵖ_; _<ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; Unpinned; out; skip; end; pin; _≼_; _≺_; module Joining)
 open import denotation.Laws.Modulus using (⟨_⟩; upto; ≼-refl; ≼-trans; ≺→≼; ≺-ext; ≺-trans)
@@ -53,18 +52,19 @@ open import quickcheck.Tabled using (hotOf; Row; rows; ends; anyᵇ; values; aft
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; listC-is; listC-ok; listC-exact; UncutEnv; connected-is)
 open import simultaneous.InstEmit using (valuesOf)
-open import simultaneous.TableCorr using (Same; Rel; Corr; keys; in-keys; nl-ev; OkAt; okAt)
-open import simultaneous.TableKit using (TR; Got; got-bind)
+open import simultaneous.TableCorr using (Same; same; Rel; Side; Corr; nl-ev; OkAt; okAt)
+open import simultaneous.TableKit using (TR; got-bind)
 open import simultaneous.Horizon using (Tag; module Cuts)
-open import simultaneous.HorizonTree using (bd; bdP; join-bd; BdEnv; Cut)
+open import simultaneous.HorizonTree using (bd; bdP; join-bd; Cut)
 open import simultaneous.HorizonJoin using (module JoinBd)
 open import simultaneous.CutParts using (merge-tr←; cc-tr←; sw-tr←; ex-tr←)
+open import simultaneous.TableSide using (tab-side)
 open import simultaneous.TreeBounded using (tree-bounded; own-bounded; listHot; admits-body; admits-trig)
 open import denotation.Up using (up; up-⊕)
-open import simultaneous.TablePos using (Ren; wk; got-ok; pin-ok; after-ok; Tab; Tab*; _⊕ˡ_; Linked; linked-l; linked-r; linked-r*)
+open import simultaneous.TablePos using (Ren; wk; got-ok; pin-ok; after-ok; pin-after-ok; Tab; Tab*; _⊕ˡ_; Linked; linked-l; linked-r; linked-r*)
 open import simultaneous.TableDen using (HotsLive; Aligned; AlignedAt; at-only; aligned-⊕; aligned-r*; den; den-ex; dbd; Admits; admits-step; admits-ix; admits-row; den-cons; HotD; DenOf; tab-func; tab-flat; tab-at)
 open import simultaneous.TableFair using (LinkedOn; Seated)
-open import simultaneous.TableEnv using (RestAt; Out; out; SameBd; EnvR; maps; lw; lw*; unended; env-wk; Holds)
+open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*; unended; env-wk; Holds)
 
 open import simultaneous.ElabUndone using (elab-undone)
 open import simultaneous.LaneEndSched using (laneXt; laneL; laneX; readerR; tr-in; module Share)
@@ -552,23 +552,11 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   jbd* : FlatOp → ℕ → Pos → Tag → Set
   jbd* op = bd n (core op) ρ*c uρ*c (dbd Dc) c₁
 
-  jbounded* : ∀ op → Cuts.Bounded (λ N → TR (listC (3 + N) n (core op) (ρ*c N) c₁)) (jbd* op)
-  jbounded* op = tree-bounded false n (core op) ρ*c uρ*c Dc c₁ ad₁
-
   pd-sub : ∀ {op N k e} → TR (Pd op N) k e → TR (P op N) k e
   pd-sub {op} {N} = unpin-sub (srcPins N) (P op N)
 
   pd-keep : ∀ {op N k e} → TR (P op N) k e → Unpinned e → TR (Pd op N) k e
   pd-keep {op} {N} = unpin-keep (srcPins N) (P op N)
-
-  pd-got : ∀ op N → Got (Pd op N)
-  pd-got op N = got-bind (unpinAt (srcPins N)) (got-ok (3 + N) n (flatMap op f s) {ρ N} (uρ N) p)
-
-  pd-pin-in : ∀ {op N l r} → TR (Pd op N) l (pin r) → T (inside r l)
-  pd-pin-in {op} {N} x = pin-ok (3 + N) n (flatMap op f s) {ρ N} p (pd-sub {op} {N} x)
-
-  pd-after : ∀ {op N k e} → TR (Pd op N) k e → p ≼ k
-  pd-after {op} {N} x = after-ok (3 + N) n (flatMap op f s) {ρ N} p (pd-sub {op} {N} x)
 
   -- One event at a position, none under another: each table is listed
   -- off its lawful emission set.
@@ -652,14 +640,19 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       { gap = λ b x → B.gap b (pd-sub {op} x) ; held-in = B.held-in ; held-under = B.held-under
       ; fwd = λ {N} {k} → fwd {N} {k} ; fwd-pin = λ {N} {q} {k} → fwd-pin {N} {q} {k} }
 
-  jbounded : ∀ op → Cuts.Bounded (λ N → TR (Pd op N)) (jbd op)
-  jbounded op = PdB.bounded op
+  -- Each family's own facts: the unpinned flatMap's off the flatMap's.
+  pd-side : ∀ op → Side (Pd op) (jbd op) p
+  pd-side op = record
+    { bounded   = PdB.bounded op
+    ; func      = λ {N} → pd-func {op} {N}
+    ; flat      = λ {N} → pd-flat {op} {N}
+    ; pin-in    = λ {N} x → pin-ok (3 + N) n (flatMap op f s) {ρ N} p (pd-sub {op} {N} x)
+    ; got       = λ N → got-bind (unpinAt (srcPins N)) (got-ok (3 + N) n (flatMap op f s) {ρ N} (uρ N) p)
+    ; after     = λ {N} x → after-ok (3 + N) n (flatMap op f s) {ρ N} p (pd-sub {op} {N} x)
+    ; pin-after = λ {N} x → pin-after-ok (3 + N) n (flatMap op f s) {ρ N} p (pd-sub {op} {N} x) }
 
-  core-func : ∀ {op N y e e′} → TR (listC (3 + N) n (core op) (ρ*c N) c₁) y e → TR (listC (3 + N) n (core op) (ρ*c N) c₁) y e′ → e ≡ e′
-  core-func {op} = tab-func n (core op) uρ*c Dc ad₁
-
-  core-flat : ∀ {op N y e l ys e′} → TR (listC (3 + N) n (core op) (ρ*c N) c₁) y e → TR (listC (3 + N) n (core op) (ρ*c N) c₁) (y ⊕ (l ∷ ys)) e′ → ⊥
-  core-flat {op} = tab-flat n (core op) uρ*c Dc ad₁
+  core-side : ∀ op → Side (λ N → listC (3 + N) n (core op) (ρ*c N) c₁) (jbd* op) c₁
+  core-side op = tab-side false n (core op) ρ*c uρ*c Dc c₁ ad₁
 
   -- The source's values read by `each` at the share's reader.
   eachS : Obs Timeline (IE B ∷ IE A ∷ ⊤ ∷ Δ) A
@@ -678,7 +671,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- The lanes' flatMap related to the plain flatMap.
   Core : FlatOp → Set₁
   Core op = ∀ {Sp} → Src Sp → (Ls : Lanes) → LanesCoh Ls → Aligned (maps env) ρ Sp p p* → LinkedOn (maps env) ρ Sp p p*
-          → Rel Sp (Pd op) (λ N → listC (3 + N) n (core op) (ρ*c N) c₁) p c₁
+          → Rel Sp (Pd op) (λ N → listC (3 + N) n (core op) (ρ*c N) c₁) (jbd op) (jbd* op) p c₁
 
   ----------------------------------------------------------------------
   -- The layers
@@ -691,8 +684,8 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   --
   -- A lane's record is had only from a cut: `Lanes` wants the lane's
   -- value and its pair's alignment, and both are read off the source's
-  -- row `TR (Ps N) q (out a)` and `RestAt.cuts` at it.  So `φ`, `Put` and
-  -- the preimage lists are written per cut, each lane row through its own
+  -- row `TR (Ps N) q (out a)` and `RestAt.cuts` at it.  So `φ` and
+  -- `Put` are written per cut, each lane row through its own
   -- lane's record at that cut; `back` is what lets the erasure read them
   -- at the cut settling the image.
 
@@ -827,17 +820,25 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     opaque
       unfolding laneDen
-      laneDen-pin : ∀ st (a : Admits Dc st) {Bx : ℕ → Pos → Tag → Set} (F : BdEnv (⊤ ∷ IE B ∷ IE A ∷ ⊤ ∷ Δ) → ℕ → Pos → Tag → Set)
-                  → SameBd Bx (F (dbd (den-cons (trigD st a)))) → SameBd Bx (F (dbd (laneDen st a)))
-      laneDen-pin st a F x = x
+      laneDen-≡ : ∀ st (a : Admits Dc st) → laneDen st a ≡ den-cons (trigD st a)
+      laneDen-≡ st a = refl
 
-    -- A lane's record, its hots named opaquely.
-    to-lane : ∀ {a′ st stE Sl} (adm* : Admits Dc stE)
-            → Out n (f a′) ρ uρ ρι⁴ (λ N′ → trig stE N′ ∷ ρ*c N′) (utrig stE) (maps env) Sl (lw env) (den-cons (trigD stE adm*)) st (laneX stE)
-            → Out n (f a′) ρ uρ ρι⁴ (λ N′ → trig stE N′ ∷ ρ*c N′) (utrig stE) (maps env) Sl (lw env) (laneDen stE adm*) st (laneX stE)
-    to-lane {a′} {st} {stE} adm* O =
-      out (Out.rel O) (Out.rest O) (Out.bd-pin O)
-        (laneDen-pin stE adm* (λ β → bd n (elab ρι⁴ (f a′)) (λ N′ → trig stE N′ ∷ ρ*c N′) (utrig stE) β (laneX stE)) (Out.bd-pin* O)) (Out.hears O)
+      -- A lane's record, its hots named opaquely.
+      to-lane : ∀ {a′ st stE Sl} (adm* : Admits Dc stE)
+              → Out n (f a′) ρ uρ ρι⁴ (λ N′ → trig stE N′ ∷ ρ*c N′) (utrig stE) (maps env) Sl (lw env) (den-cons (trigD stE adm*)) st (laneX stE)
+              → Out n (f a′) ρ uρ ρι⁴ (λ N′ → trig stE N′ ∷ ρ*c N′) (utrig stE) (maps env) Sl (lw env) (laneDen stE adm*) st (laneX stE)
+      to-lane adm* O = O
+
+      -- It maps as the record does, and back.
+      from-lane : ∀ {a′ st stE Sl} (adm* : Admits Dc stE)
+                    (O : Out n (f a′) ρ uρ ρι⁴ (λ N′ → trig stE N′ ∷ ρ*c N′) (utrig stE) (maps env) Sl (lw env) (den-cons (trigD stE adm*)) st (laneX stE)) {N y}
+                → Same (Out.rel (to-lane adm* O)) (Out.rel O) N y
+      from-lane adm* O = same refl (λ nl → nl) (λ l → l) (λ pl → pl)
+
+      onto-lane : ∀ {a′ st stE Sl} (adm* : Admits Dc stE)
+                    (O : Out n (f a′) ρ uρ ρι⁴ (λ N′ → trig stE N′ ∷ ρ*c N′) (utrig stE) (maps env) Sl (lw env) (den-cons (trigD stE adm*)) st (laneX stE)) {N y}
+                → Same (Out.rel O) (Out.rel (to-lane adm* O)) N y
+      onto-lane adm* O = same refl (λ nl → nl) (λ l → l) (λ pl → pl)
 
     -- A lane related at a cut: its value, its two subscriptions, its
     -- record.
@@ -1091,59 +1092,3 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       Put′ : ℕ → Pos → Pos → Set
       Put′ N y l = putAt N y l (holder (lanes N) y)
-
-      -- Few rows put on one image: a lane's put through its lane's, a
-      -- source's through the source's, any other a plain row.
-      pb-few′ : ∀ N l → Σ (List Pos) λ ks → ∀ {k} → Put′ N k l → k ∈ ks
-      pb-few′ N l = ks , λ {k} → go k
-        where
-          lk : LaneRec N → List Pos
-          lk R = proj₁ (Rel.pb-few (Out.rel (LaneRec.lane R)) N (up l))
-          sk = proj₁ (Rel.pb-few (Out.rel Os) N (up l)) ++ proj₁ (Rel.pb-few (Out.rel Os) N (ups 2 l))
-          ks = L.concatMap lk (lanes N) ++ sk ++ keys (P op N)
-          lane-in : ∀ {k} R → R ∈ lanes N → ∀ {l′} → Rel.Put (Out.rel (LaneRec.lane R)) N k l′ → ∀ x → l ≡ l′ ⊕ [ x ] → k ∈ ks
-          lane-in {k} R R∈ {l′} pu x e =
-            ∈-++⁺ˡ (∈-concatMap⁺ lk (any-map (λ { refl → proj₂ (Rel.pb-few (Out.rel (LaneRec.lane R)) N (up l))
-                                                     (subst (Rel.Put (Out.rel (LaneRec.lane R)) N k) (sym (trans (cong up e) (up-⊕ l′ x))) pu) }) R∈))
-          go : ∀ k → Put′ N k l → k ∈ ks
-          go k pt with holder (lanes N) k in eh
-          go k ((l′ , pu , _ , inj₁ e , _) , _) | just R = lane-in R (lastWith-∈ _ (lanes N) eh) pu _ e
-          go k ((l′ , pu , _ , inj₂ e , _) , _) | just R = lane-in R (lastWith-∈ _ (lanes N) eh) pu _ e
-          go k (inj₁ (l′ , _ , pu , e , _)) | nothing with src-up N l′
-          ... | inj₁ u = ∈-++⁺ʳ (L.concatMap lk (lanes N)) (∈-++⁺ˡ (∈-++⁺ˡ (proj₂ (Rel.pb-few (Out.rel Os) N (up l))
-                                                                   (subst (Rel.Put (Out.rel Os) N k) (sym (trans (cong up e) u)) pu))))
-          ... | inj₂ u = ∈-++⁺ʳ (L.concatMap lk (lanes N)) (∈-++⁺ˡ (∈-++⁺ʳ (proj₁ (Rel.pb-few (Out.rel Os) N (up l)))
-                                                                   (proj₂ (Rel.pb-few (Out.rel Os) N (ups 2 l)) (subst (Rel.Put (Out.rel Os) N k) (sym (trans (cong (ups 2) e) u)) pu))))
-          go k (inj₂ (_ , (_ , x) , _)) | nothing =
-            ∈-++⁺ʳ (L.concatMap lk (lanes N)) (∈-++⁺ʳ sk (in-keys x))
-
-      -- Generous: every lane's preimages of the image stripped each way,
-      -- the source's of it stripped, the markers', and the source's ends.
-      lbk : ∀ N → Pos → LaneRec N → List Pos
-      lbk N l R = Rel.bk (Out.rel (LaneRec.lane R)) N (up l) ++ Rel.bk (Out.rel (LaneRec.lane R)) N (ups 4 l)
-                  ++ L.map (λ k → k ⊕ [ ix 0 ]) (Rel.bk (Out.rel (LaneRec.lane R)) N (ups 5 l))
-
-      bk′ : ℕ → Pos → List Pos
-      bk′ N l = L.concatMap (lbk N l) (lanes N)
-             ++ Rel.bk (Out.rel Os) N (up l) ++ Rel.bk (Out.rel Os) N (ups 2 l)
-             ++ L.map (λ k → k ⊕ [ ix 0 ]) (Rel.bk (Out.rel Os) N (ups 4 l))
-             ++ endsOf (S N)
-
-      -- A lane's row stripped to its lane's image.
-      bk-lane : ∀ N {l k R} → R ∈ lanes N
-              → k ∈ Rel.bk (Out.rel (LaneRec.lane R)) N (up l) ⊎ k ∈ Rel.bk (Out.rel (LaneRec.lane R)) N (ups 4 l) → k ∈ bk′ N l
-      bk-lane N {l} {k} {R} R∈ m = ∈-++⁺ˡ (∈-concatMap⁺ (lbk N l) (any-map (λ { refl → at m }) R∈))
-        where
-          at : k ∈ Rel.bk (Out.rel (LaneRec.lane R)) N (up l) ⊎ k ∈ Rel.bk (Out.rel (LaneRec.lane R)) N (ups 4 l) → k ∈ lbk N l R
-          at (inj₁ m₁) = ∈-++⁺ˡ m₁
-          at (inj₂ m₄) = ∈-++⁺ʳ (Rel.bk (Out.rel (LaneRec.lane R)) N (up l)) (∈-++⁺ˡ m₄)
-
-      -- A source row stripped to the source's image.
-      bk-src : ∀ N {l k} → k ∈ Rel.bk (Out.rel Os) N (up l) ⊎ k ∈ Rel.bk (Out.rel Os) N (ups 2 l) → k ∈ bk′ N l
-      bk-src N {l} (inj₁ m) = ∈-++⁺ʳ (L.concatMap (lbk N l) (lanes N)) (∈-++⁺ˡ m)
-      bk-src N {l} (inj₂ m) = ∈-++⁺ʳ (L.concatMap (lbk N l) (lanes N)) (∈-++⁺ʳ (Rel.bk (Out.rel Os) N (up l)) (∈-++⁺ˡ m))
-
-      -- A value's marker stripped to its value's image.
-      bk-mark : ∀ N {l k} → k ∈ Rel.bk (Out.rel Os) N (ups 4 l) → (k ⊕ [ ix 0 ]) ∈ bk′ N l
-      bk-mark N {l} m = ∈-++⁺ʳ (L.concatMap (lbk N l) (lanes N)) (∈-++⁺ʳ (Rel.bk (Out.rel Os) N (up l))
-                          (∈-++⁺ʳ (Rel.bk (Out.rel Os) N (ups 2 l)) (∈-++⁺ˡ (∈-map⁺ (λ k → k ⊕ [ ix 0 ]) m))))

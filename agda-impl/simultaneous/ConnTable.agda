@@ -6,10 +6,9 @@
 -- connect's first label.
 module simultaneous.ConnTable where
 
-open import Data.List using (List; []; _∷_; [_]; _++_)
+open import Data.List using ([]; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Bool using (Bool; true; false; T; if_then_else_; not)
@@ -17,7 +16,7 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Maybe using (Maybe)
 open import Data.Fin using () renaming (suc to fsuc)
 open import Data.Nat using (ℕ; _+_)
-open import simultaneous.ConnPos using (src-past; cut-body; if-case; if-t; if-f; if-t→; if-t←; if-f→; if-f←; any-in; key-row)
+open import simultaneous.ConnPos using (src-past; cut-body; if-t; if-f; if-t→; if-t←; if-f→; if-f←; any-in; key-row)
 open import simultaneous.ConnHangs using (module ConnHangs; new-hangs→; new-hangs←)
 open import simultaneous.ConnOld using (module ConnOld; lk-tail)
 open import simultaneous.OldReads using (module OldReads)
@@ -28,8 +27,8 @@ open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]; [_,_]′)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong; subst; sym)
 open import Relation.Nullary using (¬_; does)
 
-open import Tree using (Obs; map; connect; connected)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; inside; _⊕_; last)
+open import Tree using (Obs; connect; connected)
+open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; inside; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; end; skip; out; EmissionSet; Unpinned; pin; _≺_; _≼_; module Connecting)
 open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-trans; ≼-or-≻; ≼-refl; ≼-trans; ≺→≼; ≼-split)
@@ -40,27 +39,27 @@ import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf; anyᵇ)
 open import simultaneous.SObs using (lone; ext; module Elaborate)
 open import simultaneous.Listing using (UncutEnv; listC; connected-wk; read-wk)
-open import simultaneous.TableCorr using (Rel; module Rel; OkAt; off*; off*-mark; Same; same; φ≡; nl→; lt→; put→; Corr; keys; in-keys)
-open import simultaneous.TableKit using (Rows; TR; Got; ends; M)
-open import simultaneous.Horizon using (Tag; held; T-not; module Cuts; module ConnB; bounded-≃)
+open import simultaneous.TableCorr using (same-trans; Side; Rel; module Rel; OkAt; off*; off*-mark; Same; same; Corr; keys; in-keys)
+open import simultaneous.TableKit using (Rows; TR; ends; M)
+open import simultaneous.Horizon using (Tag; held; T-not; module Cuts; module ConnB; module ConnBd)
 open import simultaneous.HotTag using (hot-src)
 open import simultaneous.TreeBounded using (tree-bounded; tree-placed; src-out; src-held; conn-gap-at; conn-gap-sb; conn-gap-bs;
   conn-apart)
 open import simultaneous.CutParts using (conn-tr→; conn-tr←)
-open import simultaneous.HorizonTree using (bd)
+open import simultaneous.HorizonTree using (bd; bdP; BdEnv)
 open import simultaneous.HorizonConn using (Mark; mark; mark-gap; ConnParts; module ConnParts; module ConnPair)
 open import simultaneous.ConnPairX using (module ConnPairX)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB; PA)
 open import denotation.Up using (up; up-⊕)
-open import simultaneous.TablePos using (Ren; ψ; π; hang; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; shownᵇ; Alike; alike;
-  cut; cut-put; _⊕ˡ_; ⊑-⊕ˡ; ⊑ˡ-up)
+open import simultaneous.TablePos using (Ren; ψ; π; hang; Tab; Tab*; shownᵇ; Alike; alike; cut; cut-put; _⊕ˡ_; ⊑-⊕ˡ; ⊑ˡ-up)
 open import simultaneous.TableDen using (HotsLive; Aligned; aligned-⊕; alignedAt-⊕; AlignedAt; Admits; dbd; admits-step; admits-wk;
-  tab-func; tab-flat; hbd; tab-at; w-mono⁼; drow)
+  hbd; tab-at; w-mono⁼; drow)
 open import simultaneous.TableFair using (seat-of; lv-of; watch; wcut; EnvCut; Hid; LinkedOn; BdFair; Fair; fair-wk)
 import simultaneous.HotHangs as HotHangs
-open import simultaneous.TableEnv using (cut-to; cut-from; RestAt; Out; out-at; same-out; out-same; bd-read; SameBd; HotR; HotOffR; off-at; hot-off; EnvR; envR; maps; lw; lw*; hot; hot-coh; World; hot-at; HangTo; HangFrom; hang-mark; hangs→; hangs←)
+open import simultaneous.TableEnv using (cut-to; cut-from; RestAt; Out; out-at; same-out; out-same; bd-read; HotR; HotOffR; off-at; hot-off; EnvR; envR; maps; lw; lw*; hot; hot-coh; World; hot-at; HangTo; HangFrom; hang-mark; hangs→; hangs←)
 open import simultaneous.TableFlat using (any-≟; module TabRows)
 open import quickcheck.Tabled.Exact.Base using (complete; sound)
+open import simultaneous.TableSide using (tab-side; side-at)
 open import simultaneous.TableHot using (reader*; annZs; endZs; end-false; SrcHang; module ConnEnv)
 open import simultaneous.ConnReader using (conn-hot; conn-hot-coh; conn-hot-off)
 open import simultaneous.HotOff using (OffHot)
@@ -73,12 +72,6 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 
 ------------------------------------------------------------------------
 -- The connect
-
--- Alike records compose, over three subscriptions of one stream.
-rel-same-trans : ∀ {A} {Sp₁ Sp₂ Sp₃ : ℕ → Set} {P₁ P₂ P₃ : ℕ → Maybe (Tb.Listed A)} {Q₁ Q₂ Q₃ : ℕ → Maybe (Tb.Listed (IE A))}
-               {s₁ s₂ s₃ s₁* s₂* s₃*} {R₁ : Rel Sp₁ P₁ Q₁ s₁ s₁*} {R₂ : Rel Sp₂ P₂ Q₂ s₂ s₂*} {R₃ : Rel Sp₃ P₃ Q₃ s₃ s₃*} {N y}
-               → Same R₁ R₂ N y → Same R₂ R₃ N y → Same R₁ R₃ N y
-rel-same-trans a b = same (trans (φ≡ a) (φ≡ b)) (λ nl → nl→ b (nl→ a nl)) (λ l → lt→ b (lt→ a l)) (λ pl → put→ b (put→ a pl))
 
 -- THE CONNECT: the body subscribed under the connect's first label, in
 -- the environment the source's hot extends.
@@ -100,10 +93,10 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
       (λ {z} h ((_ , x) , pl) lt → [ proj₁ , ⊥-elim ]′ (RestAt.put-from RO N (HotHangs.mark-far (lw env) (admits-wk hD ad) j (hang-mark env j N h))
         (proj₂ (cut-from (Ψ′ Rs) ρ′ N (wcut S (there j) h))) (wk (watch S (there j) h)) x pl lt))
       (λ (_ , x , un , nl) → OldReads.Record.seat n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk₀ j n′ q q* (admits-wk hD ad) ad al lk O N off x un nl) (Rel.Bd R N) (Rel.Bd* R N)
-      (λ bd₁ → let (b* , g* , bd* , h) = hangs→ env j N (λ k → lv-of lk N (there k)) (SameBd.to (Out.bd-pin O) bd₁)
-               in b* , g* , SameBd.from (Out.bd-pin* O) (HotHangs.read-bd← n′ (ρι (∈-map⁺ AIE j)) ρ* uρ* (dbd (lw* env)) q* bd*) , h)
-      (λ bd* → let (b₁ , g , bd₁ , h) = hangs← env j N (λ k → lv-of lk N (there k)) (HotHangs.read-bd→ n′ (ρι (∈-map⁺ AIE j)) ρ* uρ* (dbd (lw* env)) q* (SameBd.to (Out.bd-pin* O) bd*))
-               in b₁ , g , SameBd.from (Out.bd-pin O) bd₁ , h)
+      (λ bd₁ → let (b* , g* , bd* , h) = hangs→ env j N (λ k → lv-of lk N (there k)) bd₁
+               in b* , g* , (HotHangs.read-bd← n′ (ρι (∈-map⁺ AIE j)) ρ* uρ* (dbd (lw* env)) q* bd*) , h)
+      (λ bd* → let (b₁ , g , bd₁ , h) = hangs← env j N (λ k → lv-of lk N (there k)) (HotHangs.read-bd→ n′ (ρι (∈-map⁺ AIE j)) ρ* uρ* (dbd (lw* env)) q* bd*)
+               in b₁ , g , bd₁ , h)
     where
       S = seat-of lk N
 
@@ -138,10 +131,14 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
   old-reads : ∀ {X} (j : X ∈ Γ) n′ q* → Tab* n′ (ext ρι) (connected (there j)) ρ*′ q* ≡ Tab* n′ ρι (connected j) ρ* q*
   old-reads {X} j n′ q* = read-wk (3 +_) n′ (ρι (∈-map⁺ AIE j)) _ ρ* (λ x → proj₁ (proj₂ x)) (λ x → proj₂ (proj₂ x)) (joinStep {X}) (true , ([] , [])) q*
 
+  -- And hangs as it did.
+  old-hangs : ∀ {X} (j : X ∈ Γ) n′ (u* : ∀ N → UncutEnv (ρ*′ N)) q* → bd n′ (elab (ext ρι) (connected (there j))) ρ*′ u* (dbd D*′) q* ≡ bd n′ (elab ρι (connected j)) ρ* uρ* (dbd (lw* env)) q*
+  old-hangs j n′ u* q* = bd-read n′ (ρι (∈-map⁺ AIE j)) _ ρ* u* (hbd hD*) (dbd (lw* env)) q*
+
   -- An old hot is read as before; its rows cut the new hot alike.
   opaque
     old : ∀ {Sp₀} (Rs : Src Sp₀) → LinkedOn (maps env) ρ Sp₀ p p* → ∀ {X} (j : X ∈ Γ) → HotR (there j) ρ′ (ext ρι) ρ*′ (Ψ′ Rs) D′ D*′
-    old Rs lk₀ j _ u* n′ q q* ad ad* {Sp} al lk = out-at (connected-wk (3 +_) n′ j (λ N → hotOf (σ N)) ρ q) (old-reads j n′ q*) (Out.rel O) (record
+    old Rs lk₀ j _ u* n′ q q* ad ad* {Sp} al lk = out-at (connected-wk (3 +_) n′ j (λ N → hotOf (σ N)) ρ q) (old-reads j n′ q*) refl (old-hangs j n′ u* q*) (Out.rel O) (record
       { linked    = RestAt.linked (Out.rest O)
       ; cuts      = cuts′
       ; seen      = λ N ⦃ o ⦄ al′ → RestAt.seen (Out.rest O) N (λ i → al′ (there i))
@@ -160,7 +157,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
       ; fair-apart = λ N G → OldPart.apart N (off N) G
       ; own-seat  = λ N t un nl → OldPart.seat N (off N) t un nl
       ; put-roots = λ N t un nl t′ pl → OldPart.put-roots N (off N) t un nl t′ pl
-      }) (Out.bd-pin O) (subst (SameBd _) (sym (bd-read n′ (ρι (∈-map⁺ AIE j)) _ ρ* u* (hbd hD*) (dbd (lw* env)) q*)) (Out.bd-pin* O)) (λ h → let (i , r) = Out.hears O h in fsuc i , r)
+      }) (λ h → let (i , r) = Out.hears O h in fsuc i , r)
       where
         O : Out n′ (connected j) ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) q q*
         O = hot env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk)
@@ -178,7 +175,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
 
     -- Its reader reads its rows as it did.
     old-off : ∀ {Sp₀} (Rs : Src Sp₀) (lk₀ : LinkedOn (maps env) ρ Sp₀ p p*) → ∀ {X} (j : X ∈ Γ) → HotOffR (there j) (Ψ′ Rs) D′ D*′ (old Rs lk₀ j)
-    old-off Rs lk₀ j _ _ n′ q q* ad ad* {Sp} al lk N ⦃ o ⦄ = off-at (connected-wk (3 +_) n′ j (λ N → hotOf (σ N)) ρ q) (old-reads j n′ q*)
+    old-off Rs lk₀ j _ u* n′ q q* ad ad* {Sp} al lk N ⦃ o ⦄ = off-at (connected-wk (3 +_) n′ j (λ N → hotOf (σ N)) ρ q) (old-reads j n′ q*) refl (old-hangs j n′ u* q*)
       (ConnOld.old-off n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk₀ j n′ q q* (admits-wk hD ad) ad al lk O N
         (hot-off env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk) N))
       where
@@ -188,11 +185,11 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     -- An old hot's record maps as it did before, and back.
     old-hot : ∀ {Sp₀} (Rs : Src Sp₀) (lk₀ : LinkedOn (maps env) ρ Sp₀ p p*) → ∀ {X} (j : X ∈ Γ) u u* n′ q q* (ad : Admits D′ q) (ad* : Admits D*′ q*) {Sp} (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*) N y
             → Same (Out.rel (old Rs lk₀ j u u* n′ q q* ad ad* al lk)) (Out.rel (hot env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk))) N y
-    old-hot Rs lk₀ j _ _ n′ q q* ad ad* al lk N y = same-out (connected-wk (3 +_) n′ j (λ N → hotOf (σ N)) ρ q) (old-reads j n′ q*)
+    old-hot Rs lk₀ j _ u* n′ q q* ad ad* al lk N y = same-out (connected-wk (3 +_) n′ j (λ N → hotOf (σ N)) ρ q) (old-reads j n′ q*) refl (old-hangs j n′ u* q*)
 
     hot-old : ∀ {Sp₀} (Rs : Src Sp₀) (lk₀ : LinkedOn (maps env) ρ Sp₀ p p*) → ∀ {X} (j : X ∈ Γ) u u* n′ q q* (ad : Admits D′ q) (ad* : Admits D*′ q*) {Sp} (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*) N y
             → Same (Out.rel (hot env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk))) (Out.rel (old Rs lk₀ j u u* n′ q q* ad ad* al lk)) N y
-    hot-old Rs lk₀ j _ _ n′ q q* ad ad* al lk N y = out-same (connected-wk (3 +_) n′ j (λ N → hotOf (σ N)) ρ q) (old-reads j n′ q*)
+    hot-old Rs lk₀ j _ u* n′ q q* ad ad* al lk N y = out-same (connected-wk (3 +_) n′ j (λ N → hotOf (σ N)) ρ q) (old-reads j n′ q*) refl (old-hangs j n′ u* q*)
 
   env′ : ∀ {Sp₀} → Src Sp₀ → Aligned (maps env) ρ Sp₀ p p* → LinkedOn (maps env) ρ Sp₀ p p* → EnvR ρ′ (ext ρι) ρ*′
   env′ Rs al₀ lk₀ = envR (Ψ′ Rs) D′ D*′ hots hots-coh hots-off unended′ (conn-hang-mark Rs) (conn-hangs→ Rs al₀ lk₀) (conn-hangs← Rs al₀ lk₀)
@@ -206,8 +203,8 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
                → Same (Out.rel (hots i u u* n′ q q* ad ad* al lk)) (Out.rel (hots i u u* n′ q q* ad′ ad*′ al′ lk′)) N y
       hots-coh (here refl) = conn-hot-coh n s ρ uρ ρι ρ* uρ* env env p p* a a a* a* Rs Rs (λ _ _ → same refl (λ nl → nl) (λ l → l) (λ pl → pl)) al₀ al₀ lk₀ lk₀
       hots-coh (there j) u u* n′ q q* ad ad′ ad* ad*′ al al′ lk lk′ N y =
-        rel-same-trans (old-hot Rs lk₀ j u u* n′ q q* ad ad* al lk N y)
-          (rel-same-trans (hot-coh env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD ad′) (admits-wk hD* ad*) (admits-wk hD* ad*′)
+        same-trans (old-hot Rs lk₀ j u u* n′ q q* ad ad* al lk N y)
+          (same-trans (hot-coh env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD ad′) (admits-wk hD* ad*) (admits-wk hD* ad*′)
                         (λ i → al (there i)) (λ i → al′ (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk′) N y)
                       (hot-old Rs lk₀ j u u* n′ q q* ad′ ad*′ al′ lk′ N y))
 
@@ -260,10 +257,12 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     open ConnHangs n s ρ uρ ρι ρ* uρ* env p p* a a* Rs al lk using (module SR; ann-src; ann-of; src-home)
 
-    Rb : Rel Sp Bp (Tab* n (ext ρι) b ρ*′ (p* ⊕ [ ix 0 ])) (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ])
+    Rb : Rel Sp Bp (Tab* n (ext ρι) b ρ*′ (p* ⊕ [ ix 0 ]))
+             (bdP n b ρ′ uρ′ (dbd D′) (p ⊕ [ ix 0 ])) (bd n (elab (ext ρι) b) ρ*′ uρ*′ (dbd D*′) (p* ⊕ [ ix 0 ])) (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ])
     Rb = Out.rel Ob
 
-    RS : Rel Sp (Tab n s ρ (p ⊕ [ ix 1 ])) (Tab* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])) (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
+    RS : Rel Sp (Tab n s ρ (p ⊕ [ ix 1 ])) (Tab* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]))
+             (bdP n s ρ uρ (dbd (lw env)) (p ⊕ [ ix 1 ])) (bd n (elab ρι s) ρ* uρ* (dbd (lw* env)) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])) (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
     RS = Out.rel Rs
 
     σc : ℕ → EmissionSet A
@@ -311,19 +310,6 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     Late′ N y = if isBody N y then Rel.Late Rb N y
                 else (Rel.Late (Out.rel Rs) N (up y) × T (not (inside (p ⊕ [ ix 1 ]) (up y))))
 
-    -- Few rows put on one image: a body row's through the body's, any
-    -- other a plain row.
-    ct-pb-few : ∀ N l → Σ (List Pos) λ ks → ∀ {k} → Put′ N k l → k ∈ ks
-    ct-pb-few N l = proj₁ (Rel.pb-few Rb N l) ++ keys (P N) , λ {k} → go k
-      where
-        go : ∀ k → Put′ N k l → k ∈ proj₁ (Rel.pb-few Rb N l) ++ keys (P N)
-        go k = if-case (isBody N k) (λ pt → ∈-++⁺ˡ (proj₂ (Rel.pb-few Rb N l) (proj₁ pt))) (λ pt → ∈-++⁺ʳ (proj₁ (Rel.pb-few Rb N l)) (in-keys (proj₂ (proj₁ pt))))
-
-    -- Each part's rows by image: a source row's first child's image lies
-    -- two labels under its row's, or four for the end's.
-    bk′ : ℕ → Pos → List Pos
-    bk′ N l = Rel.bk Rb N l ++ L.map (λ k → k ⊕ [ ix 0 ]) (Rel.bk (Out.rel Rs) N (up (up l)) ++ Rel.bk (Out.rel Rs) N (up (up (up (up l)))))
-
     -- THE CONNECT'S HANGS: the body's boundaries, the source's subscribe
     -- burst, and the source's own kept past the body's (`ConnB`); each
     -- partnered with its image's (`ConnPair`).  Each table is a connect
@@ -359,22 +345,22 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     -- The source's hangs: its tree's.
     ct-src-out  : ∀ {N b g} → Rel.Bd RS N b g → b ≺ p ⊎ (p ⊕ [ ix 1 ]) ≺ b
     ct-src-out {N} {b} {g} x = src-out true ρ uρ (lw env) n s p a (tree-placed true n s ρ uρ (lw env) (p ⊕ [ ix 1 ]) (admits-step (lw env) a)) {N} {b} {g}
-      (SameBd.to (Out.bd-pin Rs) x)
+      x
 
     ct-src-held : ∀ {N b q} → Rel.Bd RS N b (held q) → T (inside (p ⊕ [ ix 1 ]) b) → (p ⊕ [ ix 1 ]) ≼ q
     ct-src-held {N} {b} {q} x = src-held true ρ uρ (lw env) n s p a (tree-placed true n s ρ uρ (lw env) (p ⊕ [ ix 1 ]) (admits-step (lw env) a)) {N} {b} {q}
-      (SameBd.to (Out.bd-pin Rs) x)
+      x
 
     -- THE SOURCE'S BOUNDARIES AND THE BODY'S ROWS, and back, both sides:
     -- the tree's gaps (`conn-gap-sb`, `conn-gap-bs`), over the hot.
     ct-gap-sb : ∀ {N b g y e} → Rel.Bd RS N b g → βc N y e → ¬ y ⊑ b
     ct-gap-sb x y = conn-gap-sb true ρ uρ (lw env) n s b p a hD uρ′ body-ad hD-row
-      (tree-placed true n s ρ uρ (lw env) (p ⊕ [ ix 1 ]) (admits-step (lw env) a)) (SameBd.to (Out.bd-pin Rs) x) y
+      (tree-placed true n s ρ uρ (lw env) (p ⊕ [ ix 1 ]) (admits-step (lw env) a)) x y
 
     -- Nor does anything the body reaches.
     ct-gap-at : ∀ {N b g w} → Rel.Bd RS N b g → World ρ′ N (p ⊕ [ ix 0 ]) w → ¬ w ⊑ b
     ct-gap-at x w = conn-gap-at true ρ uρ (lw env) n s p a hD hD-row
-      (tree-placed true n s ρ uρ (lw env) (p ⊕ [ ix 1 ]) (admits-step (lw env) a)) (SameBd.to (Out.bd-pin Rs) x) (w-mono⁼ (hot-at ρ′ (λ i r → drow D′ i r)) w)
+      (tree-placed true n s ρ uρ (lw env) (p ⊕ [ ix 1 ]) (admits-step (lw env) a)) x (w-mono⁼ (hot-at ρ′ (λ i r → drow D′ i r)) w)
 
     ct-gap-sb* : ∀ {N b g y e} → ct-ann-bd* N b g → βc* N y e → ¬ y ⊑ b
     ct-gap-sb* x y = conn-gap-sb false ρ* uρ* (lw* env) n (annotate (elab ρι s)) (elab (ext ρι) b) p* a* hD* uρ*′ body-ad* hD*-row
@@ -382,7 +368,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
 
     ct-gap-bs : ∀ {N b g k e} → Rel.Bd Rb N b g → σc N k e → ¬ (k ⊕ [ ix 0 ]) ⊑ b
     ct-gap-bs x k = conn-gap-bs true ρ uρ (lw env) n s b p a hD uρ′ body-ad hD-row sgap
-      (tree-placed true n b ρ′ uρ′ D′ (p ⊕ [ ix 0 ]) body-ad) (SameBd.to (Out.bd-pin Ob) x) k
+      (tree-placed true n b ρ′ uρ′ D′ (p ⊕ [ ix 0 ]) body-ad) x k
       where
         sgap : ∀ {N b′ g k e} → hbd hD N b′ g → TR (Tab n s ρ (p ⊕ [ ix 1 ]) N) k e → ¬ k ⊑ b′
         sgap {N} {b′} {g} x′ = Cuts.Bounded.gap (tree-bounded true n s ρ uρ (lw env) (p ⊕ [ ix 1 ]) (admits-step (lw env) a))
@@ -390,7 +376,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
 
     ct-gap-bs* : ∀ {N b g k e} → Rel.Bd* Rb N b g → σc* N k e → ¬ (k ⊕ [ ix 0 ]) ⊑ b
     ct-gap-bs* x k = conn-gap-bs false ρ* uρ* (lw* env) n (annotate (elab ρι s)) (elab (ext ρι) b) p* a* hD* uρ*′ body-ad* hD*-row sgap
-      (tree-placed false n (elab (ext ρι) b) ρ*′ uρ*′ D*′ (p* ⊕ [ ix 0 ]) body-ad*) (SameBd.to (Out.bd-pin* Ob) x) k
+      (tree-placed false n (elab (ext ρι) b) ρ*′ uρ*′ D*′ (p* ⊕ [ ix 0 ]) body-ad*) x k
       where
         sgap : ∀ {N b′ g k e} → hbd hD* N b′ g → σc* N k e → ¬ k ⊑ b′
         sgap {N} {b′} {g} x′ = Cuts.Bounded.gap ct-ann-bounded* (subst (λ B → B N b′ g) hD*-bd x′)
@@ -513,38 +499,6 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
             (⊑-≼ (⊑-trans (⊑-snoc⁺ p*) (⊑-snoc⁺ (p* ⊕ [ ix 1 ]))))
             (Rel.after-φ RS sx u₀ (λ l → nl (ct-late-echo sx nin l))))
           (⊑-≼ (⊑-trans (⊑-⊕ˡ (Rel.φ RS N j) (annZs (Tab n s ρ (p ⊕ [ ix 1 ]) N) p* j)) (⊑-snoc⁺ (φσ N j)))))
-
-    -- AN OWN CONNECT ROW IS LISTED AT ITS IMAGE, as its part's row is.
-    ct-in-bk : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P N) k e → Unpinned e → ¬ Late′ N k → k ∈ bk′ N (φ′ N k)
-    ct-in-bk {N} {k} x un nl with ct-conn→ x
-    ... | Connecting.body bx =
-      ∈-++⁺ˡ (subst (λ l → k ∈ Rel.bk Rb N l) (sym (ct-φc-body bx)) (Rel.in-bk Rb bx un (λ l → nl (ct-late-body bx l))))
-    ... | Connecting.burst _ _      = ⊥-elim un
-    ... | Connecting.kept _ _ _ _   = ⊥-elim un
-    ... | Connecting.echo {j} sx _ u₀ nin =
-      subst (λ l → (j ⊕ [ ix 0 ]) ∈ bk′ N l) (sym (ct-φc-echo sx)) (echo-bk sx u₀ (λ l → nl (ct-late-echo sx nin l)))
-      where
-        echo-bk : ∀ {e₀} → σc N j e₀ → Unpinned e₀ → ¬ Rel.Late RS N j → (j ⊕ [ ix 0 ]) ∈ bk′ N (φσ N j ⊕ [ ix 0 ])
-        echo-bk {e₀} sx′ u₀′ nl₀ = ∈-++⁺ʳ (Rel.bk Rb N (φσ N j ⊕ [ ix 0 ])) (∈-map⁺ (λ k′ → k′ ⊕ [ ix 0 ]) (at e₀ sx′ u₀′))
-          where
-            mem : j ∈ Rel.bk RS N (Rel.φ RS N j)
-            mem = Rel.in-bk RS sx′ u₀′ nl₀
-
-            eq2 : ∀ {e′} → σc N j e′ → ¬ e′ ≡ end → up (up (φσ N j ⊕ [ ix 0 ])) ≡ Rel.φ RS N j
-            eq2 y ne = trans (cong up (up-⊕ (φσ N j) (ix 0))) (trans (cong up (ψ-val Rs N y ne)) (up-⊕ _ (sub (reader* p*))))
-
-            at : ∀ e′ → σc N j e′ → Unpinned e′
-               → j ∈ (Rel.bk RS N (up (up (φσ N j ⊕ [ ix 0 ]))) ++ Rel.bk RS N (up (up (up (up (φσ N j ⊕ [ ix 0 ]))))))
-            at end y _ = ∈-++⁺ʳ (Rel.bk RS N (up (up (φσ N j ⊕ [ ix 0 ])))) (subst (λ z → j ∈ Rel.bk RS N z) (sym eq4) mem)
-              where
-                eq4 : up (up (up (up (φσ N j ⊕ [ ix 0 ])))) ≡ Rel.φ RS N j
-                eq4 = trans (cong (λ z → up (up (up z))) (up-⊕ (φσ N j) (ix 0)))
-                       (trans (cong (λ z → up (up (up z))) (ψ-end Rs N y))
-                         (trans (cong (λ z → up (up z)) (up-⊕ _ last)) (trans (cong up (up-⊕ _ (ix 1))) (up-⊕ _ (sub (reader* p*))))))
-            at (pin _) _ ()
-            at (Ev.out _) y _ = ∈-++⁺ˡ (subst (λ z → j ∈ Rel.bk RS N z) (sym (eq2 y (λ ()))) mem)
-            at skip y _     = ∈-++⁺ˡ (subst (λ z → j ∈ Rel.bk RS N z) (sym (eq2 y (λ ()))) mem)
-
 
     -- A source row's first child put: at its image's first child, or
     -- under where the hot puts the row.
@@ -880,46 +834,25 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     ct-bd  = CB.CBd
     ct-bd* = CB*.CBd
 
-    ct-bounded : Cuts.Bounded (λ N → TR (P N)) ct-bd
-    ct-bounded = bounded-≃ (λ {N} {y} {e} → ct-conn← {N} {y} {e}) (λ {N} {y} {e} → ct-conn→ {N} {y} {e}) CB.bounded
+    -- They are the two trees'.
+    ct-hangs : bdP n (connect s b) ρ uρ (dbd (lw env)) p ≡ ct-bd
+    ct-hangs = cong (λ (β : BdEnv (A ∷ Γ)) → ConnBd.CBd p (λ N → TR (Tab n s ρ (p ⊕ [ ix 1 ]) N)) (λ N → TR (Tab n b ρ′ (p ⊕ [ ix 0 ]) N)) (bdP n s ρ uρ (dbd (lw env)) (p ⊕ [ ix 1 ])) (bdP n b ρ′ uρ′ β (p ⊕ [ ix 0 ]))) (sym D′-bd)
 
-    ct-bounded* : Cuts.Bounded (λ N → TR (Q N)) ct-bd*
-    ct-bounded* = bounded-≃ (λ {N} {y} {e} → ct-conn*← {N} {y} {e}) (λ {N} {y} {e} → ct-conn*→ {N} {y} {e}) CB*.bounded
+    ct-hangs* : bd n (elab ρι (connect s b)) ρ* uρ* (dbd (lw* env)) p* ≡ ct-bd*
+    ct-hangs* = cong (λ (β : BdEnv _) → ConnBd.CBd p* (λ N → TR (Tab n (annotate (elab ρι s)) ρ* (p* ⊕ [ ix 1 ]) N)) (λ N → TR (Tab n (elab (ext ρι) b) ρ*′ (p* ⊕ [ ix 0 ]) N)) (bd n (annotate (elab ρι s)) ρ* uρ* (dbd (lw* env)) (p* ⊕ [ ix 1 ])) (bd n (elab (ext ρι) b) ρ*′ uρ*′ β (p* ⊕ [ ix 0 ]))) (sym D*′-bd)
 
-    -- One event at a position, none under another: each table is listed
-    -- off its lawful emission set.
-    ct-func : ∀ {N y e e′} → TR (P N) y e → TR (P N) y e′ → e ≡ e′
-    ct-func = tab-func n (connect s b) uρ (lw env) a
+    -- Each side's own facts: its table's, bounded by the connect's hangs.
+    ct-side : Side P ct-bd p
+    ct-side = side-at refl ct-hangs (tab-side true n (connect s b) ρ uρ (lw env) p a)
+
+    ct-side* : Side Q ct-bd* p*
+    ct-side* = side-at refl ct-hangs* (tab-side false n (elab ρι (connect s b)) ρ* uρ* (lw* env) p* a*)
 
     ct-func* : ∀ {N y e e′} → TR (Q N) y e → TR (Q N) y e′ → e ≡ e′
-    ct-func* = tab-func n (elab ρι (connect s b)) uρ* (lw* env) a*
-
-    ct-flat : ∀ {N y e l ys e′} → TR (P N) y e → TR (P N) (y ⊕ (l ∷ ys)) e′ → ⊥
-    ct-flat = tab-flat n (connect s b) uρ (lw env) a
-
-    ct-flat* : ∀ {N y e l ys e′} → TR (Q N) y e → TR (Q N) (y ⊕ (l ∷ ys)) e′ → ⊥
-    ct-flat* = tab-flat n (elab ρι (connect s b)) uρ* (lw* env) a*
-
-    ct-got : ∀ N → Got (P N)
-    ct-got N = got-ok (3 + N) n (connect s b) {ρ N} (uρ N) p
-
-    ct-pin-in : ∀ {N l r} → TR (P N) l (pin r) → T (inside r l)
-    ct-pin-in {N} = pin-ok (3 + N) n (connect s b) {ρ N} p
-
-    ct-after : ∀ {N k e} → TR (P N) k e → p ≼ k
-    ct-after {N} = after-ok (3 + N) n (connect s b) {ρ N} p
-
-    ct-got* : ∀ N → Got (Q N)
-    ct-got* N = got-ok (3 + N) n (elab ρι (connect s b)) {ρ* N} (uρ* N) p*
-
-    ct-pin-in* : ∀ {N l r} → TR (Q N) l (pin r) → T (inside r l)
-    ct-pin-in* {N} = pin-ok (3 + N) n (elab ρι (connect s b)) {ρ* N} p*
+    ct-func* = Side.func ct-side*
 
     ct-after* : ∀ {N l e} → TR (Q N) l e → p* ≼ l
-    ct-after* {N} = after-ok (3 + N) n (elab ρι (connect s b)) {ρ* N} p*
-
-    ct-pin-after* : ∀ {N l r} → TR (Q N) l (pin r) → p* ≼ r
-    ct-pin-after* {N} = pin-after-ok (3 + N) n (elab ρι (connect s b)) {ρ* N} p*
+    ct-after* = Side.after ct-side*
 
   -- The body's subscriptions cut every hot alike: the source's by
   -- `conn-cut`, the rest as the connect's did.

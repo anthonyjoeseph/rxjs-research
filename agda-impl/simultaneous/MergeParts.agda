@@ -2,9 +2,8 @@
 
 -- A JOINER'S PARTS IN ORDER, over any seating of its lanes
 -- (`SeatParts`): two rows of different parts order as their parts lie
--- under the join, given how the seating orders its lanes (`SeatOrdOf`);
--- the join's images lie after its subscription, and its preimages strip
--- to their part's.
+-- under the join, given how the seating orders its lanes (`SeatOrdOf`),
+-- and the join's images lie after its subscription.
 module simultaneous.MergeParts where
 
 open import Data.Bool using (true; false; T; if_then_else_)
@@ -23,7 +22,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; _≟ⁱ_; ix; sub; last; _⊕_)
+open import denotation.Position using (Pos; Label; root; _≟ᵖ_; _≟ⁱ_; ix; sub; _⊕_)
 open import simultaneous.PosDown using (as-ah)
 open import simultaneous.Instants using (_≺ⁱ_; ≺-instant; instant-≺; btw)
 open import Relation.Nullary using (yes; no)
@@ -46,12 +45,9 @@ open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out; RestAt; rel-t
 open import simultaneous.LaneEndSched using (laneX; readerR)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
-open import simultaneous.TableFlat using (lastWith-∈)
-open import denotation.Up using (up; up-⊕)
-open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-concatMap⁺; ∈-map⁺)
+open import denotation.Up using (up)
 open import Data.List.Relation.Unary.Any using () renaming (map to any-map)
-open import simultaneous.MergeHeld using (module MergeHeld; if-t)
+open import simultaneous.MergeHeld using (module MergeHeld)
 open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.SeatUnder using (module SeatUnder)
 open import simultaneous.MergeCorr using (dec; skip-out; ⇔-subst; module MergeCorr)
@@ -676,67 +672,6 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
               (put-lane-row N x pl xo y ly tt (lane-nl xo y ly (lane-end-late xo y ly)) (λ u → mg-pre x x′ lt (⊑-trans u (⊑-snoc⁺ c))) kc)
               (≺→≼ {φ′ N c} {lφ (RC N xo) c ⊕ [ ix 0 ]} (subst (λ z → z ≺ (lφ (RC N xo) c ⊕ [ ix 0 ])) (sym (lane-φ xo y ly)) (≺-ext (lφ (RC N xo) c) []))))
         go (inj₂ eq) = ⊥-elim (end-unput N xo y ly (subst (λ z → PutSplit N z l) eq (part-put N (part (j→ x)) pl)))
-
-    ----------------------------------------------------------------------
-    -- THE JOINER'S PREIMAGES: a row's image stripped to its part's.
-
-    ups-4 : ∀ w a b c d → ups 4 ((((w ⊕ [ a ]) ⊕ [ b ]) ⊕ [ c ]) ⊕ [ d ]) ≡ w
-    ups-4 w a b c d = trans (cong (ups 3) (up-⊕ _ d)) (trans (cong (ups 2) (up-⊕ _ c)) (trans (cong (ups 1) (up-⊕ _ b)) (up-⊕ w a)))
-
-    lane-up : ∀ {N} (R : LaneRec N) k → up (lφ R k) ≡ Rel.φ (Out.rel (LaneRec.lane R)) N k ⊎ ups 4 (lφ R k) ≡ Rel.φ (Out.rel (LaneRec.lane R)) N k
-    lane-up {N} R k = go (endAt (LaneRec.tab R) k)
-      where
-        φL = Rel.φ (Out.rel (LaneRec.lane R)) N k
-        r = sub (readerR (LaneRec.stE R))
-        go : ∀ b → up (if b then LaneRec.endImage R k else LaneRec.outImage R k) ≡ φL
-                 ⊎ ups 4 (if b then LaneRec.endImage R k else LaneRec.outImage R k) ≡ φL
-        go true  = inj₂ (ups-4 φL r (ix 1) (ix 0) last)
-        go false = inj₁ (up-⊕ φL r)
-
-    in-up : ∀ {X : Set} {B : Pos → List X} {k : X} {y z} → k ∈ B z → up y ≡ z ⊎ ups 4 y ≡ z → k ∈ B (up y) ⊎ k ∈ B (ups 4 y)
-    in-up {B = B} {k} m (inj₁ e) = inj₁ (subst (λ w → k ∈ B w) (sym e) m)
-    in-up {B = B} {k} m (inj₂ e) = inj₂ (subst (λ w → k ∈ B w) (sym e) m)
-
-    in-up2 : ∀ {X : Set} {B : Pos → List X} {k : X} {y z} → k ∈ B z → up y ≡ z ⊎ ups 2 y ≡ z → k ∈ B (up y) ⊎ k ∈ B (ups 2 y)
-    in-up2 {B = B} {k} m (inj₁ e) = inj₁ (subst (λ w → k ∈ B w) (sym e) m)
-    in-up2 {B = B} {k} m (inj₂ e) = inj₂ (subst (λ w → k ∈ B w) (sym e) m)
-
-    -- A hand-off's row stripped to its lane's end's image.
-    hand-bk : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c} (xo : oM N q (out a)) → RT N xo c end → RS N xo ≺ c → Hand N c
-            → (c ⊕ [ ix 0 ]) ∈ bk′ N (φ′ N (c ⊕ [ ix 0 ]))
-    hand-bk N {c = c} xo y ly h =
-      subst (λ z → (c ⊕ [ ix 0 ]) ∈ bk′ N z) (sym (hand-φ N xo y h))
-        (∈-++⁺ˡ (∈-concatMap⁺ (lbk N l) (any-map (λ { refl → at }) (lastWith-∈ _ (Seats N) (mg-holder N xo y ly)))))
-      where
-        R = RC N xo
-        RL′ = Out.rel (LaneRec.lane R)
-        l = lφ R c ⊕ [ ix 0 ]
-        e5 : ups 5 l ≡ Rel.φ RL′ N c
-        e5 = trans (cong (ups 4) (up-⊕ (lφ R c) (ix 0)))
-               (trans (cong (ups 4) (if-t (endAt-I (LaneRec.tab R) (rt-tab N xo y))))
-                      (ups-4 (Rel.φ RL′ N c) (sub (readerR (LaneRec.stE R))) (ix 1) (ix 0) last))
-        m : c ∈ Rel.bk RL′ N (ups 5 l)
-        m = subst (λ z → c ∈ Rel.bk RL′ N z) (sym e5) (Rel.in-bk RL′ ⦃ rc-ok N xo ⦄ (rt-tab N xo y) tt (lane-nl xo y ly (lane-end-late xo y ly)))
-        at : (c ⊕ [ ix 0 ]) ∈ lbk N l R
-        at = ∈-++⁺ʳ (Rel.bk RL′ N (up l)) (∈-++⁺ʳ (Rel.bk RL′ N (ups 4 l)) (∈-map⁺ (λ k → k ⊕ [ ix 0 ]) m))
-
-    part-bk : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (Pd op N) k e → Part N k e → Unpinned e → ¬ Late′ N k → k ∈ bk′ N (φ′ N k)
-    part-bk N {k} x (pmark {q} xo) un nl =
-      subst (λ z → (q ⊕ [ ix 0 ]) ∈ bk′ N z) (sym (mg-φ-mark N xo))
-        (bk-mark N (subst (λ z → q ∈ RO.bk N z) (sym (ups-4 (RO.φ N q) (sub c₁) (ix 1) (ix 0) (ix 0)))
-                     (RO.in-bk xo tt (nl-ev (RO.corr N) xo (λ ())))))
-    part-bk N {k} x (psrc x₀ ne uf) un nl =
-      subst (λ z → k ∈ bk′ N z) (sym (mg-φ-src N x₀ ne (uf un)))
-        (bk-src N (in-up2 {B = RO.bk N} (RO.in-bk x₀ (uf un) (λ l → nl (src-late← x₀ l))) (src-up N (RO.φ N k))))
-    part-bk N {k} x (plane xo y ly ee _) un nl =
-      subst (λ z → k ∈ bk′ N z) (sym (lane-φ xo y ly))
-        (bk-lane N (lastWith-∈ _ (Seats N) (mg-holder N xo y ly))
-          (in-up {B = Rel.bk (Out.rel (LaneRec.lane (RC N xo))) N}
-                 (Rel.in-bk (Out.rel (LaneRec.lane (RC N xo))) ⦃ rc-ok N xo ⦄ (rt-tab N xo y) (unp₀ ee un) (lane-nl xo y ly nl)) (lane-up (RC N xo) k)))
-    part-bk N x (phand xo y ly _ _ h) un nl = hand-bk N xo y ly h
-
-    mg-in-bk : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (Pd op N) k e → Unpinned e → ¬ Late′ N k → k ∈ bk′ N (φ′ N k)
-    mg-in-bk {N} x un nl = part-bk N x (part (j→ x)) un nl
 
     -- A LANE ROW'S IMAGE IS IN THE IMAGE'S FIRST INSTANT exactly when the
     -- row is in the joiner's: the lane's home, and its subscription's.

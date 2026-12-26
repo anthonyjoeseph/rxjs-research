@@ -24,7 +24,7 @@ open import denotation.EmissionSet using (pin; _≺_; _≼_; out; module Joining
 open import denotation.Laws.Worlds using (⊑-≼; inside-⊑; module InvAt)
 import quickcheck.Tabled as Tb
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableCorr using (OkAt; Rel)
+open import simultaneous.TableCorr using (Side; OkAt; Rel)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (Ren)
 open import simultaneous.TableDen using (Aligned; Admits; tab-at)
@@ -98,7 +98,7 @@ module JoinGenPin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
                     (pin-row* N xo rn y ly (inj₂ (pin-in-lane N xo y , nr)) (subst (lPut (RC N xo) k) at lp) (rt*-of N xo y (LCo.lane-pin-row (RC N xo) yr′))
                       (λ F′ lt → RL′.pin-fair (RC N xo) N ⦃ rc-ok N xo ⦄ F′ {k} {r} {l′} {p₀} (rt-tab N xo y) pu yr′ lt))
             p≡ : p′ ≡ p₀
-            p≡ = pin-inj (core-func {op} yq row)
+            p≡ = pin-inj (Side.func (core-side op) yq row)
 
     pin-at : ∀ N ⦃ _ : OkAt Sp N ⦄ {k r l p′} → TR (Pd op N) k (pin r) → Put′ N k l → TR (Q′ N) l (pin p′) → PinAt N k r l p′
     pin-at N {k} {r} {l} {p′} x pl yq = go (j→ x)

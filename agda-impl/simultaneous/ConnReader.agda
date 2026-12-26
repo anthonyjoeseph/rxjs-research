@@ -9,7 +9,7 @@ open import Data.List using (_∷_; [_])
 import Data.List as L
 open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.List.Relation.Unary.Any using (here)
-open import Data.Bool using (true)
+open import Data.Bool using (true; false)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Nat using (ℕ)
 open import Data.Product using (_×_; _,_; proj₁)
@@ -27,7 +27,6 @@ open import simultaneous.SObs using (lone; ext; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (Rel; OkAt; across-of; steady-of; Same; same; φ≡; nl→; lt→; put→)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.Horizon using (module Cuts)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import denotation.Up using (up)
 open import simultaneous.TablePos using (Ren; ⊑-⊕ˡ; Lvl; Alike; alike)
@@ -38,11 +37,11 @@ open import simultaneous.ReaderCorr using (module ReaderCorr)
 open import simultaneous.ReaderStable using (module ReaderStable)
 open import simultaneous.ReaderSeat using (module ReaderSeat)
 open import simultaneous.HotReader using (module ReaderTab)
+open import simultaneous.TableSide using (tab-side)
 open import simultaneous.TableDen using (Aligned; AlignedAt; Admits; dbd)
 open import simultaneous.TableFair using (seat-of; lv-of; watch; wcut; EnvCut; LinkedOn; BdFair)
 open import simultaneous.TableFair using () renaming (under to lane-of)
-open import simultaneous.TableEnv using (cut-to; cut-from; Heard; relMap; Rest; Out; out; same-bd; EnvR; maps; lw; lw*; HotOffR)
-open import simultaneous.TreeBounded using (tree-bounded)
+open import simultaneous.TableEnv using (cut-to; cut-from; Heard; relMap; Rest; Out; out; EnvR; maps; lw; lw*; HotOffR)
 open import simultaneous.TableFlat using (if-≡; module TabRows)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate; reader)
@@ -77,16 +76,11 @@ module ReaderRec {Γ A} n (s : Obs Timeline Γ A)
            → ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P N)) (Lateᵣ N)) (φᵣ N) (OwnPut (TR (P N)) (Putᵣ N)) (rd-bd N) (rd-bd* N)
   rd-bcorr ad ad* al lk N = Inter.forget _ _ _ _ _ (rd-bcorr-env ad ad* al lk N)
 
-  rd-bounded : Admits D′ q → Cuts.Bounded (λ N → TR (P N)) rd-bd
-  rd-bounded ad = tree-bounded true n′ (connected (here refl)) ρ′ uρ′ D′ q ad
-
-  rel′ : ∀ {Sp} → Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ Sp q q* → LinkedOn (Ψ′ Rs) ρ′ Sp q q* → Rel Sp P Q q q*
+  rel′ : ∀ {Sp} → Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ Sp q q* → LinkedOn (Ψ′ Rs) ρ′ Sp q q* → Rel Sp P Q rd-bd rd-bd* q q*
   rel′ ad ad* al lk = record
-    { φ = φᵣ ; Put = Putᵣ ; Late = Lateᵣ ; Hd = Heard (ext ρι) ρ*′ ; corr = λ N → ReaderCorr.AtCut.rd-corr n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk₀ n′ q q* ad ad* al lk N ; bk = bkᵣ ; in-bk = λ x → rd-in-bk x ; pb-few = rd-pb-few
-    ; func = Gen.rd-func ad ad* ; func* = Gen.rd-func* ad ad* ; flat = Gen.rd-flat ad ad* ; flat* = Gen.rd-flat* ad ad*
-    ; pin-in = rd-pin-in ; pin-in* = rd-pin-in* ; got = rd-got ; got* = rd-got*
-    ; after = rd-after ; after* = rd-after* ; after-φ = rd-after-φ al ; pin-after* = rd-pin-after*
-    ; Bd = rd-bd ; Bd* = rd-bd* ; bounded = rd-bounded ad ; bounded* = rd-bounded* ad* ; bcorr = rd-bcorr ad ad* al lk
+    { φ = φᵣ ; Put = Putᵣ ; Late = Lateᵣ ; Hd = Heard (ext ρι) ρ*′ ; corr = λ N → ReaderCorr.AtCut.rd-corr n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk₀ n′ q q* ad ad* al lk N
+    ; side = tab-side true n′ (connected (here refl)) ρ′ uρ′ D′ q ad ; side* = tab-side false n′ (elab (ext ρι) (connected (here refl))) ρ*′ uρ*′ D*′ q* ad*
+    ; after-φ = rd-after-φ al ; bcorr = rd-bcorr ad ad* al lk
     ; across = across-of (rd-bcorr ad ad* al lk) (rd-stable ad ad* al lk) ; steady = steady-of (rd-stable ad ad* al lk) }
 
   -- Every pair before the reader cuts its rows and puts alike, and none
@@ -117,7 +111,7 @@ opaque
            → ∀ {Sp₀} (Rs : ConnEnv.Src n s ρ uρ ρι ρ* uρ* env p p* a a* Sp₀) → Aligned (maps env) ρ Sp₀ p p* → LinkedOn (maps env) ρ Sp₀ p p*
            → ConnEnv.HotS n s ρ uρ ρι ρ* uρ* env p p* a a* Rs
   conn-hot n s ρ uρ ρι ρ* uρ* env p p* a a* Rs al₀ lk₀ _ _ n′ q q* ad ad* al lk =
-    out (rel′ ad ad* al lk) (rest′ ad ad* al lk) same-bd same-bd (λ h → h)
+    out (rel′ ad ad* al lk) (rest′ ad ad* al lk) (λ h → h)
     where open ReaderRec n s ρ uρ ρι ρ* uρ* env p p* a a* Rs al₀ lk₀ n′ q q*
 
   -- Its readers read its rows.

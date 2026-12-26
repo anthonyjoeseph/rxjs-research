@@ -57,7 +57,7 @@ module Lead {A : Set} n (o : Obs Timeline [] A) {e : Obs Timeline [] (IE A)} {p*
   ... | inj₁ bk with partner bd
   ...   | b* , _ , bd* , at with ≼-or-≻ b* (φ N k)
   ...     | inj₂ φb = ⊥-elim (≺-irrefl {k} (≺-≼-≺ {k} {b} {k} (proj₁ (at o′) φb) bk))
-  ...     | inj₁ bφ = ⊥-elim (no (Backed.led (backed true n o root ok-root (bd-in bd))))
+  ...     | inj₁ bφ = ⊥-elim (no (Backed.led (backed true n o root ok-root bd)))
     where
       ib* : instantOf b* ≡ instantOf (φ N k)
       ib* with ≼-split {b*} {φ N k} bφ
@@ -69,6 +69,6 @@ module Lead {A : Set} n (o : Obs Timeline [] A) {e : Obs Timeline [] (IE A)} {p*
 
       no : instantOf b ≡ instantOf root ⊎ b ≡ rootOf b ⊎ Σ Pos (λ y → Σ (Ev A) λ e → cP N y e × Unpinned e × y ≺ hold g b × instantOf y ≡ instantOf b) → ⊥
       no (inj₁ eq)                                = nr (trans ie (home→ o′ (trans (sym ib) eq)))
-      no (inj₂ (inj₁ rt))                         = root-off true n o (bd-in bd) x (root-⊑ rt ib)
+      no (inj₂ (inj₁ rt))                         = root-off true n o bd x (root-⊑ rt ib)
       no (inj₂ (inj₂ (y , _ , y′ , un , yh , iy))) =
-        ⊥-elim (≺-irrefl {y} (≺-≼-≺ {y} {b} {y} (≺-≼-≺ {y} {hold g b} {b} yh (root-hold true n o (bd-in bd))) (≼-trans {b} {k} {y} bk (ld y′ un (trans iy ib)))))
+        ⊥-elim (≺-irrefl {y} (≺-≼-≺ {y} {b} {y} (≺-≼-≺ {y} {hold g b} {b} yh (root-hold true n o bd)) (≼-trans {b} {k} {y} bk (ld y′ un (trans iy ib)))))

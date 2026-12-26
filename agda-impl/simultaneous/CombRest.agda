@@ -34,7 +34,7 @@ open import denotation.Laws.Modulus using (≺-≼-≺; ≼-≺-≺; ≺→≼; 
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled.Exact.Base using (fromT)
 open import simultaneous.Listing using (listC; UncutEnv)
-open import simultaneous.TableCorr using (OkAt; Rel; Corr)
+open import simultaneous.TableCorr using (Side; OkAt; Rel; Corr)
 open import simultaneous.TableKit using (TR; M) renaming (ends to end-m)
 open import simultaneous.Horizon using (Tag; held)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; _∪²_; PW; pw-∪; pw-sub)
@@ -65,16 +65,16 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 -- A LAYER: a record with its order facts, paired where they share one
 -- name, so a consumer meets the layer's tables and never its record.
 record Layer {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (Sp : ℕ → Set) (Pt : ℕ → Maybe (Tb.Listed A)) (Qt : ℕ → Maybe (Tb.Listed (IE A)))
-             (p p* c : Pos) : Set₁ where
+             (H H* : ℕ → Pos → Tag → Set) (p p* c : Pos) : Set₁ where
   field
-    rel  : Rel Sp Pt Qt p c
+    rel  : Rel Sp Pt Qt H H* p c
     rest : RestAt Ψ ρ p p* rel
 
 module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; P; Src; Lanes; LanesCoh; srcPins; pd-keep; src-show; sp*; ρ*s; uρ*s; shared; Ds; ad₄; shD; Dh; uρ*h; Dc; core; inner; body; ρ*c; ρ*h; c₁; c₂; c₃; sh-tab; cl-tab; uρ*c; pd-sub; core-flat; ρι⁴; ad₁)
+  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (jbd; jbd*; Pd; P; Src; Lanes; LanesCoh; srcPins; pd-keep; src-show; sp*; ρ*s; uρ*s; shared; Ds; ad₄; shD; Dh; uρ*h; Dc; core; inner; body; ρ*c; ρ*h; c₁; c₂; c₃; sh-tab; cl-tab; uρ*c; pd-sub; core-side; ρι⁴; ad₁)
   open Combs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CombTab)
   open CombEnd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (srcZs)
   open LayerHots n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (CoreQ; sh-tr; cl-tr; sh-end-uniq; sh-past; cb-row-under; sh-read; core-end; core-off; cl-end-to)
@@ -158,7 +158,7 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         before = RestAt.put-past Rs N xe tt nl x′ (pu , e″ , y) lt
         go : ∀ zs → l′ ≡ Rel.φ R N k ⊕ zs → ⊥
         go []      e = ≺-irrefl {Rel.φ R N k} (subst (Rel.φ R N k ≺_) (trans e (⊕-identityʳ (Rel.φ R N k))) before)
-        go (a ∷ w) e = core-flat {op} {N} yφ (subst (λ z → TR (CoreQ op N) z e″) e y)
+        go (a ∷ w) e = Side.flat (core-side op) {N} yφ (subst (λ z → TR (CoreQ op N) z e″) e y)
 
     -- The lanes' end the scan reads is the image of the lanes' flatMap's
     -- one end, before a put past it and off it.
@@ -345,7 +345,7 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     mvq : ∀ N ⦃ _ : OkAt Sp N ⦄ {b* q q*} → CB.Mid N b* (held q*) → CB.IC.Between N q q* → IW.Between N q q*
     mvq N m btw r = (λ lt → proj₁ (CB.cb-moved-q N r m) (proj₁ (btw r) lt)) , (λ lt → proj₂ (btw r) (proj₂ (CB.cb-moved-q N r m) lt))
 
-    module IRX (N : ℕ) = Inter (Own (TR (Pd op N)) (Rel.Late R N)) (Rel.φ R N) (OwnPut (TR (Pd op N)) (Rel.Put R N) ∪² Shown N) (Rel.Bd R N) (Rel.Bd* R N)
+    module IRX (N : ℕ) = Inter (Own (TR (Pd op N)) (Rel.Late R N)) (Rel.φ R N) (OwnPut (TR (Pd op N)) (Rel.Put R N) ∪² Shown N) (jbd op N) (jbd* op N)
 
     tagTo : ∀ N ⦃ _ : OkAt Sp N ⦄ {b* g g*} → CB.Mid N b* g* → IRX.TagToX N (X N) g g* → IW.TagToX N (X′ N) g g*
     tagTo N m IRX.plain-free = IW.plain-free
@@ -384,7 +384,7 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         from′ {b*} {g′} y = mid (CB.cb-only N y)
           where
            Res = Σ Pos λ b → Σ Tag λ g → CB.cb-bd N b g × IW.Between N b b* × IW.Placed N b b* × X′ N b b* × IW.TagFromX N (X′ N) g g′
-           own : Rel.Bd* R N b* g′ → Res
+           own : jbd* op N b* g′ → Res
            own y₀ = let (b , g , x , btw , pb , xr , tf) = IRX.BCorrX.from C y₀ in
             b , g , FlatW.ownB x , mv N (inj₁ y₀) btw , putw N (inj₁ y₀) (pw-sub inj₁ pb) (pw-sub inj₂ pb) , xTo xr , tagFrom N (inj₁ y₀) tf
            watched : EnvB ιβ* N b* g′ → Res
@@ -508,5 +508,5 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             (λ _ → subst (λ v → Fair (maps env) ρ N (y ⊕ˡ (l ∷ ls)) v asRoot r₀ r*) (⊕ˡ-++ (Rel.φ R N y) (CB.tail N y) (l* ∷ ls*))
               (RestAt.put-roots Rs N x un nl x′ pu l ls (hd N y) (tl N y ++ l* ∷ ls*) i (trans (sym (inst-ˡ l′ (ix 0 ∷ []))) i*)))
 
-    layer : Layer (maps env) ρ Sp (Pd op) (λ N → listC (3 + N) n (inner op) (ρ*c N) c₂) p p* c₂
+    layer : Layer (maps env) ρ Sp (Pd op) (λ N → listC (3 + N) n (inner op) (ρ*c N) c₂) CB.cb-bd CB.cb-bd* p p* c₂
     layer = record { rel = R′ ; rest = comb-order }

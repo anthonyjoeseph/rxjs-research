@@ -31,7 +31,7 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import denotation.EmissionSet using (end; pin; _≼_)
 import quickcheck.Tabled as Tb
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableCorr using (Same; module Same; same; Rel)
+open import simultaneous.TableCorr using (same-trans; Same; module Same; same; Rel)
 open import simultaneous.TableKit using (TR)
 open import denotation.Up using (up)
 open import simultaneous.TablePos using (Ren; Tab; _⊕ˡ_)
@@ -132,13 +132,14 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
            → (ad : Admits (lw E) q) (ad′ : Admits (lw E′) q)
            → ∀ {Sl Sl′} (al : Aligned (maps E) ρ Sl q (laneX st)) (al′ : Aligned (maps E′) ρ Sl′ q (laneX st′))
            → (lk : LinkedOn (maps E) ρ Sl q (laneX st)) (lk′ : LinkedOn (maps E′) ρ Sl′ q (laneX st′)) → ∀ N y
-           → Same (Out.rel (Ls b (P.trig st) X.cl-tab X.sh-tab X.tt-tab (P.utrig st) X.ttD X.shD X.clD (P.trigD st ad*)
-                                q (laneX st) ad (P.laneAdm st ad*) al lk))
-                  (Out.rel (Ls′ b (P′.trig st′) X′.cl-tab X′.sh-tab X′.tt-tab (P′.utrig st′) X′.ttD X′.shD X′.clD (P′.trigD st′ ad*′)
-                                q (laneX st′) ad′ (P′.laneAdm st′ ad*′) al′ lk′)) N y
-    lane-x {b} {q} {st} refl ad* ad*′ ad ad′ {Sl} {Sl′} al al′ lk lk′ =
-      ls≡ b (P.trig st) X.cl-tab X.sh-tab X.tt-tab (P.utrig st) X.ttD X′.ttD X.shD X′.shD X.clD X′.clD (P.trigD st ad*) (P′.trigD st ad*′)
-          q (laneX st) ad ad′ (P.laneAdm st ad*) (P′.laneAdm st ad*′) {Sl} {Sl′} al al′ lk lk′
+           → Same (Out.rel (P.to-lane ad* (Ls b (P.trig st) X.cl-tab X.sh-tab X.tt-tab (P.utrig st) X.ttD X.shD X.clD (P.trigD st ad*)
+                                q (laneX st) ad (P.laneAdm st ad*) al lk)))
+                  (Out.rel (P′.to-lane ad*′ (Ls′ b (P′.trig st′) X′.cl-tab X′.sh-tab X′.tt-tab (P′.utrig st′) X′.ttD X′.shD X′.clD (P′.trigD st′ ad*′)
+                                q (laneX st′) ad′ (P′.laneAdm st′ ad*′) al′ lk′))) N y
+    lane-x {b} {q} {st} refl ad* ad*′ ad ad′ {Sl} {Sl′} al al′ lk lk′ N y = same-trans (P.from-lane ad* _) (same-trans
+     (ls≡ b (P.trig st) X.cl-tab X.sh-tab X.tt-tab (P.utrig st) X.ttD X′.ttD X.shD X′.shD X.clD X′.clD (P.trigD st ad*) (P′.trigD st ad*′)
+          q (laneX st) ad ad′ (P.laneAdm st ad*) (P′.laneAdm st ad*′) {Sl} {Sl′} al al′ lk lk′ N y)
+     (P′.onto-lane ad*′ _))
 
     -- A value's two lanes.
     valRec-x : ∀ {N} v → LaneX (P.valRec N v) (P′.valRec N v)

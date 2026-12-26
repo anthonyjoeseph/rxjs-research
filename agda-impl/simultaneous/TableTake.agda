@@ -11,9 +11,8 @@ module simultaneous.TableTake where
 
 open import Data.Bool using (Bool; T; not)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; [_]; _++_; map)
-open import Data.List.Membership.Propositional using (_∈_; find; lose)
-open import Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈-++⁺ˡ; ∈-++⁺ʳ)
+open import Data.List using ([]; _∷_; [_])
+open import Data.List.Membership.Propositional using (find; lose)
 open import Data.List.Relation.Unary.Any using (any?)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; _≤_)
@@ -34,13 +33,12 @@ open import quickcheck.Tabled using (rows; bind; takeRows)
 open import quickcheck.Tabled.Exact.Base using (Exact)
 open import quickcheck.Tabled.Exact using (module TakeX)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Readings using (parent; parent-snoc)
-open import simultaneous.TableCorr using (Corr; Rel; module Rel; Across; module Across; PinPull; Steady; module Steady; rel-pull; rel-put-pull; OkAt; Same; same; φ≡; nl→; lt→; put→; corr-≃; keys; in-keys)
-open import simultaneous.TableKit using (TR; got-bind)
+open import simultaneous.TableCorr using (Side; Corr; Rel; module Rel; Across; module Across; PinPull; Steady; module Steady; rel-pull; rel-put-pull; OkAt; Same; same; φ≡; nl→; lt→; put→; corr-≃; keys; in-keys)
+open import simultaneous.TableKit using (TR)
 open import simultaneous.TakeKit using (Run; Lab; lab; module Take)
 open import simultaneous.TakePair using (module TakePair; module Unfailed)
 open import simultaneous.TakeCut using (module TakeCut₀; module TakeCut)
-open import simultaneous.Horizon using (module Cuts; module TakeB; module TakeBd; bounded-≃; past-child)
+open import simultaneous.Horizon using (Tag; module Cuts; module TakeB; module TakeBd; past-child)
 open import simultaneous.HorizonCorr using (module Inter; module Sub; Own; OwnPut; PW)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; passes)
@@ -53,17 +51,6 @@ Took i keep m = bind m λ l → just (takeRows i keep l)
 
 ex-just : ∀ {X : Set} (L : Tb.Listed X) → Exact L (TR (just L))
 ex-just L = record { sound = λ r → L , refl , r ; complete = λ { (_ , refl , r) → r } }
-
--- The rows a failing value's two rows go under.
-under-bk : (Pos → List Pos) → Pos → List Pos
-under-bk bk l = bk l ++ map (_⊕ [ ix 0 ]) (bk (parent l)) ++ map (_⊕ [ last ]) (bk (parent l))
-
-in-under : ∀ (bk : Pos → List Pos) {o z l} → Lab l → o ∈ bk z → (o ⊕ [ l ]) ∈ under-bk bk (z ⊕ [ l ])
-in-under bk {o} {z} (inj₁ refl) h =
-  ∈-++⁺ʳ (bk (z ⊕ [ ix 0 ])) (∈-++⁺ˡ (∈-map⁺ (_⊕ [ ix 0 ]) (subst (λ w → o ∈ bk w) (sym (parent-snoc z (ix 0))) h)))
-in-under bk {o} {z} (inj₂ refl) h =
-  ∈-++⁺ʳ (bk (z ⊕ [ last ])) (∈-++⁺ʳ (map (_⊕ [ ix 0 ]) (bk (parent (z ⊕ [ last ]))))
-    (∈-map⁺ (_⊕ [ last ]) (subst (λ w → o ∈ bk w) (sym (parent-snoc z last)) h)))
 
 module _ {X : Set} (i : Bool) (keep : X → Bool) where
   open TakeWhile i keep using (TakeT; pass; fail; stop; step; tend; left)
@@ -169,8 +156,8 @@ module _ {X : Set} (i : Bool) (keep : X → Bool) where
 -- The record
 
 -- Its rows, their map and where each comes from.
-module TakeRows {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {s s* : Pos} {Sp}
-  (R : Rel Sp P Q s s*) where
+module TakeRows {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {s s* : Pos} {Sp}
+  (R : Rel Sp P Q H H* s s*) where
 
   module R = Rel R
   module Tp = Take i q
@@ -213,8 +200,8 @@ module TakeRows {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.Lis
   from* : ∀ {N k e} → TR (Q′ N) k e → K₀.UU N k e
   from* {N} = tr-take→ i (passes q) (Q N)
 
-module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {s s* : Pos} {Sp}
-  (R : Rel Sp P Q s s*) where
+module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {s s* : Pos} {Sp}
+  (R : Rel Sp P Q H H* s s*) where
 
   open TakeRows i q R
 
@@ -228,27 +215,11 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
   under≼ : ∀ o l → o ≼ (o ⊕ [ l ])
   under≼ o l = ≺→≼ {o} {o ⊕ [ l ]} (≺-ext o [])
 
-  in-bk : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k e → Unpinned e → ¬ K₀.Late′ N k → k ∈ under-bk (R.bk N) (φ′ N k)
-  in-bk {N} {k} x un nl with K₀.O.kind N (from x) un
-  ... | K₀.O.kept xk _ _ = subst (λ z → k ∈ under-bk (R.bk N) z) (sym (old N xk)) (∈-++⁺ˡ (R.in-bk xk un (K₀.nl-kept N xk nl)))
-  ... | K₀.O.made {o} xo nk _ (l , refl , m) =
-    subst (λ z → (o ⊕ [ l ]) ∈ under-bk (R.bk N) z) (sym (new N xo nk (Tp.made-lab m))) (in-under (R.bk N) (Tp.made-lab m) (R.in-bk xo tt (K.nl-out N xo)))
-
-  pb-in : ∀ N l {k} → K₀.Put′ N k l → k ∈ (proj₁ (R.pb-few N l) ++ proj₁ (R.pb-few N (parent l)))
-  pb-in N l (K₀.stays _ _ pl _ _ _)      = ∈-++⁺ˡ (proj₂ (R.pb-few N l) pl)
-  pb-in N l (K₀.outlives _ _ _ pl _ _) = ∈-++⁺ˡ (proj₂ (R.pb-few N l) pl)
-  pb-in N l {k = k} (K₀.moves {y = y} _ _ pl _ _ _ eq) =
-    ∈-++⁺ʳ (proj₁ (R.pb-few N l)) (subst (λ z → k ∈ proj₁ (R.pb-few N z)) (sym (trans (cong parent eq) (parent-snoc y (lab i)))) (proj₂ (R.pb-few N y) pl))
-
   after-φ : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k e → Unpinned e → ¬ K₀.Late′ N k → s* ≼ φ′ N k
   after-φ {N} x un nl with K₀.O.kind N (from x) un
   ... | K₀.O.kept xk _ _ = subst (s* ≼_) (sym (old N xk)) (R.after-φ xk un (K₀.nl-kept N xk nl))
   ... | K₀.O.made {o} xo nk _ (l , refl , m) =
     subst (s* ≼_) (sym (new N xo nk (Tp.made-lab m))) (≼-trans {s*} {R.φ N o} {R.φ N o ⊕ [ l ]} (R.after-φ xo tt (K.nl-out N xo)) (under≼ (R.φ N o) l))
-
-  pin-after* : ∀ {N l r} → TR (Q′ N) l (pin r) → s* ≼ r
-  pin-after* {N} y with from* {N} y
-  ... | K₀.W*.left y′ _ _ = R.pin-after* y′
 
   module TB  = TakeB i q (λ N → TR (P N)) R.Bd run (λ N → failed? i q (P N)) (λ N w → keys (P N) , λ x _ → in-keys x) R.bounded
   module TB* = TakeB i (passes q) (λ N → TR (Q N)) R.Bd* run* (λ N → failed? i (passes q) (Q N)) (λ N w → keys (Q N) , λ x _ → in-keys x) R.bounded*
@@ -466,50 +437,37 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
     { back-clear = λ {N} {N′} {k} {e} → back-clear′ {N} {N′} {k} {e}
     ; put-clear  = λ {N} {N′} {k} {e} {l} → put-clear′ {N} {N′} {k} {e} {l} }
 
-  rel′ : Rel Sp P′ Q′ s s*
-  rel′ = record
-    { φ = φ′ ; Put = K₀.Put′ ; Late = K₀.Late′ ; Hd = R.Hd ; corr = corr ; bk = λ N → under-bk (R.bk N) ; in-bk = in-bk
-    ; pb-few = λ N l → (proj₁ (R.pb-few N l) ++ proj₁ (R.pb-few N (parent l))) , pb-in N l
-    ; Bd = TB.Bd′ ; Bd* = TB*.Bd′ ; bounded = bounded-≃ to from TB.bounded′ ; bounded* = bounded-≃ to* from* TB*.bounded′ ; bcorr = take-bcorr ; across = take-across ; steady = take-steady
-    ; func = λ {N} x x′ → Run.func (K₀.O.run-T N) (from x) (from x′)
-    ; func* = λ {N} y y′ → Run.func (K₀.O*.run-T N) (from* y) (from* y′)
-    ; flat = λ {N} x x′ → Run.flat (K₀.O.run-T N) (from x) (from x′)
-    ; flat* = λ {N} y y′ → Run.flat (K₀.O*.run-T N) (from* y) (from* y′)
-    ; pin-in = λ {N} x → Run.pin-in (K₀.O.run-T N) (from x)
-    ; pin-in* = λ {N} y → Run.pin-in (K₀.O*.run-T N) (from* y)
-    ; got = λ N → got-bind (takeRows i q) (R.got N)
-    ; got* = λ N → got-bind (takeRows i (passes q)) (R.got* N)
-    ; after = λ {N} {k} x → let (y , _ , x₀ , le) = take-row i q (from x) in ≼-trans {s} {y} {k} (R.after x₀) le
-    ; after* = λ {N} {l} y → let (w , _ , y₀ , le) = take-row i (passes q) (from* y) in ≼-trans {s*} {w} {l} (R.after* y₀) le
-    ; after-φ = after-φ ; pin-after* = pin-after* }
+  rel′ : Side P′ TB.Bd′ s → Side Q′ TB*.Bd′ s* → Rel Sp P′ Q′ TB.Bd′ TB*.Bd′ s s*
+  rel′ S S* = record
+    { φ = φ′ ; Put = K₀.Put′ ; Late = K₀.Late′ ; Hd = R.Hd ; corr = corr ; side = S ; side* = S*
+    ; bcorr = take-bcorr ; across = take-across ; steady = take-steady ; after-φ = after-φ }
+
+-- A take's cuts, and where they hang: its child's boundaries its rows
+-- keep.
+Taken : ∀ {X : Set} → Bool → (X → Bool) → (ℕ → Maybe (Tb.Listed X)) → ℕ → Maybe (Tb.Listed X)
+Taken i q P N = bind (P N) λ l → just (takeRows i q l)
+
+TakenBd : ∀ {X : Set} → Bool → (X → Bool) → (ℕ → Maybe (Tb.Listed X)) → (ℕ → Pos → Tag → Set) → ℕ → Pos → Tag → Set
+TakenBd i q P = TakeBd.Bd′ i q (λ N → TR (P N))
 
 -- Kept folded: a consumer needs only its type, and unfolding the record
 -- in a conversion costs the whole table.
 opaque
-  take-tab : ∀ {A} (i : Bool) (q : A → Bool) {P Q s s* Sp} → Rel Sp P Q s s*
-           → Rel Sp (λ N → bind (P N) λ l → just (takeRows i q l)) (λ N → bind (Q N) λ l → just (takeRows i (passes q) l)) s s*
+  take-tab : ∀ {A} (i : Bool) (q : A → Bool) {P Q H H* s s* Sp} → Rel Sp P Q H H* s s*
+           → Side (Taken i q P) (TakenBd i q P H) s → Side (Taken i (passes q) Q) (TakenBd i (passes q) Q H*) s*
+           → Rel Sp (Taken i q P) (Taken i (passes q) Q) (TakenBd i q P H) (TakenBd i (passes q) Q H*) s s*
   take-tab i q R = TakeTab.rel′ i q R
 
--- A take's boundaries: its child's, kept by its rows.
 opaque
   unfolding take-tab
-  take-bd : ∀ {A} (i : Bool) (q : A → Bool) {P Q s s* Sp} (R : Rel Sp P Q s s*)
-          → Rel.Bd (take-tab i q R) ≡ TakeBd.Bd′ i q (λ N → TR (P N)) (Rel.Bd R)
-  take-bd i q R = refl
-
-  take-bd* : ∀ {A} (i : Bool) (q : A → Bool) {P Q s s* Sp} (R : Rel Sp P Q s s*)
-           → Rel.Bd* (take-tab i q R) ≡ TakeBd.Bd′ i (passes q) (λ N → TR (Q N)) (Rel.Bd* R)
-  take-bd* i q R = refl
-
-  -- The hots it hears are its source's.
-  take-hears : ∀ {A} (i : Bool) (q : A → Bool) {P Q s s* Sp} (R : Rel Sp P Q s s*) {N m} → Rel.Hd (take-tab i q R) N m → Rel.Hd R N m
-  take-hears i q R h = h
+  take-hears : ∀ {A} (i : Bool) (q : A → Bool) {P Q H H* s s* Sp} (R : Rel Sp P Q H H* s s*) S S* {N m} → Rel.Hd (take-tab i q R S S*) N m → Rel.Hd R N m
+  take-hears i q R S S* h = h
 
 -- Children mapping alike, taken alike.
 opaque
   unfolding take-tab
-  take-cong : ∀ {A} (i : Bool) (q : A → Bool) {P Q s s* Sp Sp′} (R : Rel Sp P Q s s*) (R′ : Rel Sp′ P Q s s*)
-            → (∀ N y → Same R R′ N y) → ∀ N y → Same (take-tab i q R) (take-tab i q R′) N y
+  take-cong : ∀ {A} (i : Bool) (q : A → Bool) {P Q H H* H′ H*′ s s* Sp Sp′} (R : Rel Sp P Q H H* s s*) (R′ : Rel Sp′ P Q H′ H*′ s s*)
+            → (∀ N y → Same R R′ N y) → ∀ {S S* S′ S*′} N y → Same (take-tab i q R S S*) (take-tab i q R′ S′ S*′) N y
   take-cong i q {P = P} R R′ e N y₀ = same (moved-cong i q (P N) (λ y → φ≡ (e N y)) y₀) (λ { nl (x , lt) → nl→ (e N y₀) (λ lt₀ → nl (x , lt₀)) lt }) (λ (x , l) → x , lt→ (e N y₀) l)
     (λ { (TakeCut₀.stays x nF pu y nFl ok)      → TakeCut₀.stays x nF (put→ (e N y₀) pu) y nFl ok
        ; (TakeCut₀.moves x nF pu y nk nFy eq)   → TakeCut₀.moves x nF (put→ (e N y₀) pu) y nk nFy eq

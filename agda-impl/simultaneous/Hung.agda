@@ -19,13 +19,13 @@ open import Function using (mk⇔)
 open import Relation.Binary.PropositionalEquality using (refl; subst)
 open import Relation.Nullary using (¬_)
 
-open import denotation.Position using (root; _≟ᵖ_; ix)
+open import denotation.Position using (Pos; root; _≟ᵖ_; ix)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; Unpinned; _≺_)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-≼; Hots; W⁼)
 open import denotation.Laws.Modulus using (≼-≺-≺)
 import quickcheck.Tabled as Tb
-open import simultaneous.Horizon using (module Cuts)
+open import simultaneous.Horizon using (Tag; module Cuts)
 open import simultaneous.HorizonConn using (Mark)
 open import simultaneous.PosDown using (bh-btw; ext⇔)
 open import simultaneous.SObs using (lone; module Elaborate)
@@ -61,7 +61,7 @@ module _ {Γ Δ} {ρ : ℕ → All Tb.Listed Γ} {ρι : Ren Γ Δ} {ρ* : ℕ �
     hung-seat : ∀ zs zs* → Hung (maps env) N asRow (f ⊕ˡ zs) (f* ⊕ˡ zs*)
     hung-seat zs zs* i {z} {z*} h = bh-meet (ord-down {asRoot} {z} {z*} {f} {f*} zs zs* (fair-ord (watch s i h)))
 
-    module _ {A Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {p p*} {R : Rel Sp P Q p p*} (Rs : RestAt (maps env) ρ f f* R)
+    module _ {A Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {p p*} {R : Rel Sp P Q H H* p p*} (Rs : RestAt (maps env) ρ f f* R)
              ⦃ _ : OkAt Sp N ⦄ where
 
       hung-row : ∀ {k e} → TR (P N) k e → Unpinned e → ¬ Rel.Late R N k → ∀ zs zs* → Hung (maps env) N asRow (k ⊕ˡ zs) (Rel.φ R N k ⊕ˡ zs*)

@@ -32,7 +32,7 @@ open import simultaneous.RowOut using (row-out; pin-out)
 open import simultaneous.SibFair using (sib-twin)
 open import simultaneous.TableCorr using (OkAt; Rel)
 open import simultaneous.TableDen using (Admits; Aligned; AlignedAt; tab-at; w-mono⁼; dbd; dlist)
-open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out; RestAt; World; at-hot; module SameBd)
+open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out; RestAt; World; at-hot)
 open import simultaneous.TableFair using (BdFair; LinkedOn; lv-of; Fair; Good; good; there′; back; fair-to; fair-dn; fair-ext; Abroad; abroad; beyond)
 open import simultaneous.TablePos using (asRow; asRoot; Ren; Tab; Tab*; wk; _⊕ˡ_; ⊑-⊕ˡ; Order; ord-down; Lvl; cut; twin-ext)
 open import simultaneous.TableKit using (TR)
@@ -207,6 +207,6 @@ module SeatChainRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline 
     lane-out : ∀ N {z q a q′ a′} {xo : oM N q (out a)} {xo′ : oM N q′ (out a′)} → Under N xo′ xo
              → Mark (Rel.Bd (Out.rel (LaneRec.lane (RC N xo))) N) z → ¬ World ρ N (RS N xo′) z
     lane-out N {z} {xo = xo} (under₁ (mkBehind c y _ _ e _ _)) (b , g , bd , at) w =
-      row-out n (f (LaneRec.a (RC N xo))) uρ (lw env) (LaneRec.adm (RC N xo)) {N} (b , g , SameBd.to (Out.bd-pin (LaneRec.lane (RC N xo))) bd , at) (rt-tab N xo y)
+      row-out n (f (LaneRec.a (RC N xo))) uρ (lw env) (LaneRec.adm (RC N xo)) {N} (b , g , bd , at) (rt-tab N xo y)
         (subst (λ v → World ρ N v z) e w)
     lane-out N (under⁺ B U) mk w = lane-out N U mk (nest⁼ (behind-world N B) w)
