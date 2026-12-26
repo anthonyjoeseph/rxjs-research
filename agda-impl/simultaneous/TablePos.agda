@@ -478,11 +478,5 @@ ord-down {asRoot} {u} {u*} {y} {y*} ys ys* (o , i , d , d*) =
         (λ e → trans (Equivalence.from i (trans e (inst-ˡ y* ys*))) (sym (inst-ˡ y ys)))
   , (λ w → d (⊑ˡ-up ys w)) , (λ w → d* (⊑ˡ-up ys* w))
 
--- A placement's image placed further down, ordered alike.
-ahead-up : ∀ {u u* y y*} us* → Ahead u u* y y* → Ahead u (u* ⊕ˡ us*) y y*
-ahead-up {u} {u*} {y} {y*} us* (o , a , c , d) =
-  mk⇔ (λ h → past-ext us* a (Equivalence.to o h)) (λ h → Equivalence.from o (ord-back us* [] a c h))
-  , apart-ext us* [] a c , apart-ext [] us* c a , d
-
 ------------------------------------------------------------------------
 -- The emission sets the tables list
