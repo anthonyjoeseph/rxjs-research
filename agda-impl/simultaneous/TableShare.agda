@@ -27,12 +27,12 @@ open import denotation.Laws.Modulus using (≼-trans; ≼-refl; ≺-trans; ≺-e
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
-open import simultaneous.TableCorr using (OkAt; Rel; nl-ev; Corr; Stable; PinPull; rel-pull; rel-put-pull)
+open import simultaneous.TableCorr using (Side; OkAt; Rel; nl-ev; Corr; Stable; PinPull; rel-pull; rel-put-pull)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.Horizon using (Tag; module Cuts)
 open import simultaneous.HorizonCorr using (module Inter; module SubX; Own; OwnPut; _∪²_)
 open import simultaneous.TablePos using (Ren; wk; Tab; Tab*; _⊕ˡ_)
-open import simultaneous.TableDen using (Aligned; Admits; dbd; tab-func; tab-at)
+open import simultaneous.TableDen using (Aligned; DenOf; Admits; dbd; tab-func; tab-at)
 open import simultaneous.TableFair using (EnvCut; LinkedOn; linked-on; BdFair; bdFair; Fair; wcut; seat-of; lv-of) renaming (watch to watch-at)
 open import simultaneous.TableEnv using (Heard; heard-in; Out; EnvR; maps; lw; lw*)
 open import simultaneous.TableSide using (tab-side)
@@ -65,6 +65,12 @@ open import simultaneous.TableFlat using (unpin-pin; unpin-pin←)
 open import simultaneous.TableKit using (M; ends)
 open import simultaneous.TablePos using (inst-ˡ; ord-ext)
 open import Data.List.Relation.Unary.Any using (any?)
+
+-- An elaborated program's own facts, said of any program: at a concrete
+-- one, two spellings of its table are told alike by running it.
+module ElabSide {Γ Δ A} n (ρι : Ren Γ Δ) (o : Obs Timeline Γ A) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N)) (D : DenOf ρ*) p (a : Admits D p) where
+  elab-side : Side (Tab* n ρι o ρ* p) (bd n (elab ρι o) ρ* uρ* (dbd D) p) p
+  elab-side = tab-side false n (elab ρι o) ρ* uρ* D p a
 
 module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
@@ -303,8 +309,13 @@ module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     sr-after-φ : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k e → Unpinned e → ¬ Late′ N k → p* ≼ φ′ N k
     sr-after-φ {N} {k} x u nl = ≼-trans {p*} {c₃} {φ′ N k} (≼-ˡ p* (ix 0 ∷ ix 0 ∷ [])) (Rel.after-φ R (pd-keep {op} {N} x u) u (nl-pd x u nl))
 
+    sr-side : Side P′ sr-bd p
+    sr-side = tab-side true n (flatMap op f s) ρ uρ (lw env) p ad
+
+    sr-side* : Side Q′ sr-bd* p*
+    sr-side* = ES.elab-side where module ES = ElabSide n ρι (flatMap op f s) ρ* uρ* (lw* env) p* ad*
+
     rel′ : Rel Sp P′ Q′ sr-bd sr-bd* p p*
     rel′ = record
-      { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = Heard ρι ρ* ; corr = sr-corr
-      ; side = tab-side true n (flatMap op f s) ρ uρ (lw env) p ad ; side* = tab-side false n (elab ρι (flatMap op f s)) ρ* uρ* (lw* env) p* ad*
+      { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = Heard ρι ρ* ; corr = sr-corr ; side = sr-side ; side* = sr-side*
       ; bcorr = sr-bcorr ; stable = sr-stable ; after-φ = sr-after-φ }
