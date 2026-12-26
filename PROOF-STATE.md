@@ -26,15 +26,6 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-#### A TAKE'S PINS PAST ITS FAILURE
-
-A take keeps pins past its failure; clear in the take there needs its
-kept held boundaries ordered with the child's. Untried. Settled by a body
-over the child's back-clear at the failure row, or a held boundary the
-child keeps that the take drops.
-
-Members: `put-clear-past`.
-
 #### THE ROOT'S LEADING ROW
 
 A closed program's instant-leading row is clear where an elaborated row
@@ -55,7 +46,7 @@ Untried. Settled by bodies, or a deeper row before the elaborated hangs
 whose shallower image or placement moved. The scan's (`cb-stable`) and
 the share's (`sr-stable`) are proven, and the model.
 
-Members: `defer-stable`, `take-steady`.
+Members: `defer-stable`.
 
 #### THE ROOT'S LEAVES
 
@@ -72,7 +63,7 @@ Members: `root-real`, `root-real*`, `root-off`, `root-off*`,
 Untried: the defer's bound across its marker row, the take's pair
 where a placement leaves its row, the defer's pair. Settled by bodies.
 
-Members: `defer-bounded`, `defer-bounded*`, `defer-bcorr`, `take-bcorr`.
+Members: `defer-bounded`, `defer-bounded*`, `defer-bcorr`.
 
 #### THE ORDER FACTS
 
@@ -83,7 +74,7 @@ rows of every cut alike up each creator chain. A one-to-one
 former's are its child's. Settled by
 bodies, or a row whose creator chain is cut unlike its image's.
 
-Members: `map-order`, `scan-order`, `take-order`, `defer-order`.
+Members: `defer-order`.
 
 #### THE BATCH RANK
 

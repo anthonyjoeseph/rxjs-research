@@ -168,7 +168,8 @@ module _ {X : Set} (i : Bool) (keep : X → Bool) where
 ------------------------------------------------------------------------
 -- The record
 
-module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {s s* : Pos} {Sp}
+-- Its rows, their map and where each comes from.
+module TakeRows {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {s s* : Pos} {Sp}
   (R : Rel Sp P Q s s*) where
 
   module R = Rel R
@@ -200,10 +201,6 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
     (λ w → keys (P N) , λ x _ → in-keys x) (λ w → keys (Q N) , λ x _ → in-keys x)
     (failed? i q (P N)) (failed? i (passes q) (Q N)) (φ′ N) {R.Put N}
 
-  module K (N : ℕ) ⦃ _ : OkAt Sp N ⦄ = TakeCut i q (R.corr N) (run N) (run* N)
-    (λ w → keys (P N) , λ x _ → in-keys x) (λ w → keys (Q N) , λ x _ → in-keys x)
-    (failed? i q (P N)) (failed? i (passes q) (Q N)) (φ′ N) (old N) (new N)
-
   to : ∀ {N k e} → K₀.TT N k e → TR (P′ N) k e
   to {N} = tr-take← i q (P N)
 
@@ -215,6 +212,15 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
 
   from* : ∀ {N k e} → TR (Q′ N) k e → K₀.UU N k e
   from* {N} = tr-take→ i (passes q) (Q N)
+
+module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {s s* : Pos} {Sp}
+  (R : Rel Sp P Q s s*) where
+
+  open TakeRows i q R
+
+  module K (N : ℕ) ⦃ _ : OkAt Sp N ⦄ = TakeCut i q (R.corr N) (run N) (run* N)
+    (λ w → keys (P N) , λ x _ → in-keys x) (λ w → keys (Q N) , λ x _ → in-keys x)
+    (failed? i q (P N)) (failed? i (passes q) (Q N)) (φ′ N) (old N) (new N)
 
   corr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr s s* (φ′ N) (K₀.Put′ N) (K₀.Late′ N) (R.Hd N) (TR (P′ N)) (TR (Q′ N))
   corr N = corr-≃ (to {N}) (from {N}) (to* {N}) (from* {N}) (K.corr-take N)
@@ -229,7 +235,7 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
     subst (λ z → (o ⊕ [ l ]) ∈ under-bk (R.bk N) z) (sym (new N xo nk (Tp.made-lab m))) (in-under (R.bk N) (Tp.made-lab m) (R.in-bk xo tt (K.nl-out N xo)))
 
   pb-in : ∀ N l {k} → K₀.Put′ N k l → k ∈ (proj₁ (R.pb-few N l) ++ proj₁ (R.pb-few N (parent l)))
-  pb-in N l (K₀.stays _ _ pl _ _)      = ∈-++⁺ˡ (proj₂ (R.pb-few N l) pl)
+  pb-in N l (K₀.stays _ _ pl _ _ _)      = ∈-++⁺ˡ (proj₂ (R.pb-few N l) pl)
   pb-in N l (K₀.outlives _ _ _ pl _ _) = ∈-++⁺ˡ (proj₂ (R.pb-few N l) pl)
   pb-in N l {k = k} (K₀.moves {y = y} _ _ pl _ _ _ eq) =
     ∈-++⁺ʳ (proj₁ (R.pb-few N l)) (subst (λ z → k ∈ proj₁ (R.pb-few N z)) (sym (trans (cong parent eq) (parent-snoc y (lab i)))) (proj₂ (R.pb-few N y) pl))
@@ -256,12 +262,12 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
   placed N {z} {z*} ng (b , a) = before , after
     where
       before : ∀ {k l} → OwnPut (K₀.TT N) (K₀.Put′ N) k l → k ≺ z → l ≺ z*
-      before (_ , K₀.stays x _ pl _ _) lt         = b ((_ , x) , pl) lt
+      before (_ , K₀.stays x _ pl _ _ _) lt         = b ((_ , x) , pl) lt
       before (_ , K₀.outlives x _ _ pl _ _) lt    = b ((_ , x) , pl) lt
       before (_ , K₀.moves x _ pl yr _ _ refl) lt = past-child (lab i) (b ((_ , x) , pl) lt) (ng yr)
 
       after : ∀ {k l} → OwnPut (K₀.TT N) (K₀.Put′ N) k l → l ≺ z* → k ≺ z
-      after (_ , K₀.stays x _ pl _ _) lt      = a ((_ , x) , pl) lt
+      after (_ , K₀.stays x _ pl _ _ _) lt      = a ((_ , x) , pl) lt
       after (_ , K₀.outlives x _ _ pl _ _) lt = a ((_ , x) , pl) lt
       after (_ , K₀.moves {y = y} x _ pl _ _ _ refl) lt = a ((_ , x) , pl) (≺-trans {y} {y ⊕ [ lab i ]} {z*} (≺-ext y []) lt)
 
@@ -385,7 +391,7 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
               pp = Steady.pin-pull R.steady {N} {N′} {k} {r} {l} {r*} le x pl y clr (proj₂ u*) held
 
   put-clear′ : ∀ {N N′ k e l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → TR (P′ N′) k e → K₀.Put′ N′ k l → TB*.Clear′ N l → TB.Clear′ N k
-  put-clear′ {N} {N′} {k} {_} {l} le _ (K₀.stays x _ pl _ nFl) cl* =
+  put-clear′ {N} {N′} {k} {_} {l} le _ (K₀.stays x _ pl _ nFl _) cl* =
     only {N} {k} (Across.put-clear R.across {N} {N′} {k} {_} {l} le x pl (proj₂ (Fe.unfailed {N} {N′} {l} le cl* nFl)))
   put-clear′ {N} {N′} {k} le _ (K₀.moves {y = y} x _ pl _ _ nFy refl) cl* =
     only {N} {k} (Across.put-clear R.across {N} {N′} {k} {_} {y} le x pl (proj₂ (Fe.unfailed {N} {N′} {y} le (up {N} {y} cl*) nFy)))
@@ -393,7 +399,7 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
   ... | x₀ , pu@(K₀.outlives x₁ nFr₀ _ _ _ _) =
     Inter.clear-put← (Own (TR (P′ N)) (K₀.Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (K₀.Put′ N)) (TB.Bd′ N) (TB*.Bd′ N) (take-bcorr N) {k} {l}
       ((_ , to {N} (K₀.W.left x₁ nFr₀ (R.pin-in x₁))) , pu) cl*
-  ... | x₀ , K₀.stays x₁ nF pl₀ y₀ nFl = only {N} {k} (Inter.clear-put← _ (R.φ N) (OwnPut (TR (P N)) (R.Put N)) (R.Bd N) (R.Bd* N) (R.bcorr N) ((_ , x₁) , pl₀) (TB*.clear-kept {N} {l} nFl cl*))
+  ... | x₀ , K₀.stays x₁ nF pl₀ y₀ nFl _ = only {N} {k} (Inter.clear-put← _ (R.φ N) (OwnPut (TR (P N)) (R.Put N)) (R.Bd N) (R.Bd* N) (R.bcorr N) ((_ , x₁) , pl₀) (TB*.clear-kept {N} {l} nFl cl*))
   ... | x₀ , K₀.moves {y = y₁} x₁ nF pl₀ y₀ nk nFy refl =
     only {N} {k} (Inter.clear-put← _ (R.φ N) (OwnPut (TR (P N)) (R.Put N)) (R.Bd N) (R.Bd* N) (R.bcorr N) ((_ , x₁) , pl₀) (TB*.clear-kept {N} {y₁} nFy (up {N} {y₁} cl*)))
 
@@ -412,9 +418,9 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
 
   put′ : ∀ {N N′ k e e′ l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → TR (P′ N) k e → TR (P′ N′) k e′ → K₀.Put′ N′ k l → TB*.Clear′ N l
        → K₀.Put′ N k l × (K₀.Late′ N′ k → K₀.Late′ N k)
-  put′ {N} {N′} {k} {l = l} le _ _ (K₀.stays x nF pl y nFl) cl* with Fe.unfailed {N} {N′} {l} le cl* nFl
+  put′ {N} {N′} {k} {l = l} le _ _ (K₀.stays x nF pl y nFl ok) cl* with Fe.unfailed {N} {N′} {l} le cl* nFl
   ... | nFl₀ , c with rel-put-pull R {N} {N′} {k} {_} {l} le x pl c
-  ...   | x₀ , pl₀ , cl₀ , lt = K₀.stays x₀ (λ F → nF (fl-to {N} {N′} {k} le cl₀ F)) pl₀ (row* {N} {N′} {l} le c y) nFl₀ , λ { (_ , late) → (_ , x₀) , lt late }
+  ...   | x₀ , pl₀ , cl₀ , lt = K₀.stays x₀ (λ F → nF (fl-to {N} {N′} {k} le cl₀ F)) pl₀ (row* {N} {N′} {l} le c y) nFl₀ ok , λ { (_ , late) → (_ , x₀) , lt late }
   put′ {N} {N′} {k} le _ _ (K₀.moves {y = y} x nF pl yr nk nFy refl) cl* with Fe.unfailed {N} {N′} {y} le (up {N} {y} cl*) nFy
   ... | nFy₀ , c with rel-put-pull R {N} {N′} {k} {_} {y} le x pl c
   ...   | x₀ , pl₀ , cl₀ , lt = K₀.moves x₀ (λ F → nF (fl-to {N} {N′} {k} le cl₀ F)) pl₀ (row* {N} {N′} {y} le c yr) nk nFy₀ refl , λ { (_ , late) → (_ , x₀) , lt late }
@@ -429,7 +435,7 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
   ... | K₀.W.left xk nFr _ | K₀.W*.left yl nFr* _ = go (placedOn pu)
     where
       placedOn : K₀.Put′ N′ k l → R.Put N′ k l
-      placedOn (K₀.stays _ _ pl _ _)         = pl
+      placedOn (K₀.stays _ _ pl _ _ _)         = pl
       placedOn (K₀.outlives _ _ _ pl _ _)    = pl
       placedOn (K₀.moves _ _ _ yr _ _ refl)  = ⊥-elim (R.flat* yr yl)
 
@@ -448,7 +454,7 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
         where
           on : Dec (TB.Fl N k) → K₀.Put′ N k l
           on (yes F) = K₀.outlives x₀ (proj₁ u) F pl₀ yN (proj₁ u*)
-          on (no nF) = K₀.stays x₀ nF pl₀ yN (K.pin-unfailed N x₀ nF pl₀)
+          on (no nF) = K₀.stays x₀ nF pl₀ yN (K.pin-unfailed N x₀ nF pl₀) (λ ())
 
   take-steady : Steady Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ K₀.Put′ K₀.Late′ TB.Bd′ TB*.Bd′
   take-steady = record
@@ -505,6 +511,6 @@ opaque
   take-cong : ∀ {A} (i : Bool) (q : A → Bool) {P Q s s* Sp Sp′} (R : Rel Sp P Q s s*) (R′ : Rel Sp′ P Q s s*)
             → (∀ N y → Same R R′ N y) → ∀ N y → Same (take-tab i q R) (take-tab i q R′) N y
   take-cong i q {P = P} R R′ e N y₀ = same (moved-cong i q (P N) (λ y → φ≡ (e N y)) y₀) (λ { nl (x , lt) → nl→ (e N y₀) (λ lt₀ → nl (x , lt₀)) lt }) (λ (x , l) → x , lt→ (e N y₀) l)
-    (λ { (TakeCut₀.stays x nF pu y nFl)         → TakeCut₀.stays x nF (put→ (e N y₀) pu) y nFl
+    (λ { (TakeCut₀.stays x nF pu y nFl ok)      → TakeCut₀.stays x nF (put→ (e N y₀) pu) y nFl ok
        ; (TakeCut₀.moves x nF pu y nk nFy eq)   → TakeCut₀.moves x nF (put→ (e N y₀) pu) y nk nFy eq
        ; (TakeCut₀.outlives x nFr F pu y nFr*)  → TakeCut₀.outlives x nFr F (put→ (e N y₀) pu) y nFr* })

@@ -122,11 +122,11 @@ module TakeCut₀ {A : Set} (incl : Bool) (keep : A → Bool) {s : Pos} {Late : 
   Leads′ k = ∀ {k′ e′} → TT k′ e′ → Unpinned e′ → instantOf k′ ≡ instantOf k → k ≼ k′
 
   -- A LATE PLACEMENT.  Of a row no failure precedes, the child's, on a row
-  -- no failure precedes either (`stays`), or under the elaborated failing
+  -- that is neither past a failure nor one (`stays`), or under the elaborated failing
   -- value it was put on (`moves`).  Of a pin past the failure, whose
   -- connect no failure precedes, the child's, on such a pin (`outlives`).
   data Put′ (k l : Pos) : Set where
-    stays    : ∀ {e e′} → t k e → ¬ Failed k → Put k l → u l e′ → ¬ W*.Failed l → Put′ k l
+    stays    : ∀ {e e′} → t k e → ¬ Failed k → Put k l → u l e′ → ¬ W*.Failed l → (∀ {x} → e′ ≡ out x → T (passes keep x)) → Put′ k l
     moves    : ∀ {e y x} → t k e → ¬ Failed k → Put k y → u y (out x) → T (not (passes keep x)) → ¬ W*.Failed y → l ≡ y ⊕ [ lab incl ] → Put′ k l
     outlives : ∀ {r r*} → t k (pin r) → ¬ Failed r → Failed k → Put k l → u l (pin r*) → ¬ W*.Failed r* → Put′ k l
 
@@ -259,7 +259,7 @@ module TakeCut {A : Set} (incl : Bool) (keep : A → Bool) {s s* : Pos} {φ : Po
   ... | inj₁ (x′ , refl , nk) =
     let (e″ , r) = lab-row y nk (put-unfailed x nF pl)
     in l ⊕ [ lab incl ] , e″ , r , moves x nF pl y nk (put-unfailed x nF pl) refl
-  ... | inj₂ ok = l , e′ , O*.keep-row y (put-unfailed x nF pl) (λ y′ → ok (Run.func R* y y′)) , stays x nF pl y (put-unfailed x nF pl)
+  ... | inj₂ ok = l , e′ , O*.keep-row y (put-unfailed x nF pl) (λ y′ → ok (Run.func R* y y′)) , stays x nF pl y (put-unfailed x nF pl) ok
 
   -- No unpinned row of the take lies past a failure.
   past-fail : ∀ {k e k′ e′} → t k e → Failed k → TT k′ e′ → Unpinned e′ → k ≺ k′ → ⊥
@@ -320,7 +320,7 @@ module TakeCut {A : Set} (incl : Bool) (keep : A → Bool) {s s* : Pos} {φ : Po
       ... | k₀ , a , refl , x₀ , nk₀ , _ = nFp (k₀ , a , x₀ , nk₀ , past x₀ lt)
 
       kp : Dec (Failed k) → Put′ k l
-      kp (no nFk) = stays x nFk pl y (pin-unfailed x nFk pl)
+      kp (no nFk) = stays x nFk pl y (pin-unfailed x nFk pl) (λ ())
       kp (yes F)  = outlives x nFp F pl y nF*
 
       past′ : ∀ {k₀ a} → TT k₀ (out a) → φ′ k₀ ≺ p′ → k₀ ≺ p
@@ -334,10 +334,10 @@ module TakeCut {A : Set} (incl : Bool) (keep : A → Bool) {s s* : Pos} {φ : Po
     (bef : ∀ {l k′ e′} → Put k l → t k′ e′ → Unpinned e′ → ¬ Late k′ → k ≺ k′ → l ≼ φ k′) where
     before′ : ∀ {l k′ e′} → Put′ k l → TT k′ e′ → Unpinned e′ → ¬ Late′ k′ → k ≺ k′ → l ≼ φ′ k′
     before′ (outlives _ _ F _ _ _) _ _ _ _ = ⊥-elim (nFk F)
-    before′ (stays x₁ nF₁ pl y nFl) tk′ un′ nl′ lt with O.kind tk′ un′
-    before′ {l} (stays _ _ pl _ _) tk′ un′ nl′ lt | O.kept x′ _ _ =
+    before′ (stays _ _ _ _ _ _) tk′ un′ nl′ lt with O.kind tk′ un′
+    before′ {l} (stays _ _ pl _ _ _) tk′ un′ nl′ lt | O.kept x′ _ _ =
       subst (l ≼_) (sym (φ-old x′)) (bef pl x′ un′ (nl-kept x′ nl′) lt)
-    before′ {l} (stays _ _ pl _ _) tk′ un′ nl′ lt | O.made {o} x₀ nk₀ _ (l₀ , refl , m) =
+    before′ {l} (stays _ _ pl _ _ _) tk′ un′ nl′ lt | O.made {o} x₀ nk₀ _ (l₀ , refl , m) =
       subst (l ≼_) (sym (φ-new x₀ nk₀ (Tp.made-lab m)))
         (≼-trans {l} {φ o} {φ o ⊕ [ l₀ ]} (bef pl x₀ tt (nl-out x₀) (before-fail x nFk nfk x₀ nk₀)) (≺→≼ {φ o} {φ o ⊕ [ l₀ ]} (≺-ext (φ o) [])))
     before′ (moves _ _ pl yr nk* _ refl) tk′ un′ nl′ lt with O.kind tk′ un′ | shown-fail yr nk*

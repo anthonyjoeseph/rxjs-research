@@ -50,6 +50,8 @@ open import simultaneous.TableDen using (Maps; Aligned; aligned-⊕; Admits; adm
 open import simultaneous.TableFair using (LinkedOn; linked-on)
 open import simultaneous.TableEnv using (out-at; same-at; Rest; Out; out; SameBd; sameBd; same-bd; EnvR; EnvEq; CohAt; maps; lw; lw*; hot; Full; Coh)
 open import simultaneous.TableMap using (map-tab)
+open import simultaneous.PlaceRest using (map-order; scan-order)
+open import simultaneous.TakeRest using (take-order)
 open import simultaneous.TableTake using (take-tab; take-bd; take-bd*; take-hears; take-cong)
 open import simultaneous.TableScan using (scan-tab)
 open import simultaneous.TableDefer using (defer-tab; defer-cong)
@@ -76,17 +78,6 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 -- The order facts each one-to-one former keeps
 
 postulate
-  -- A ONE-TO-ONE FORMER'S ROWS: map's and take's rows are the child's
-  -- rows at the child's positions, along the child's map; scan's are the
-  -- child's renamed in place.  Each order fact is the child's, read
-  -- through the inversion of the former's rows.
-  map-order  : ∀ {Γ A B} (f : A → B) {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {P Q s s* Sp} (R : Rel Sp P Q s s*)
-            → Rest Ψ ρ R → Rest Ψ ρ (map-tab f R)
-  scan-order : ∀ {Γ A B} (f : B → A → B) z {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {P Q s s* Sp} (R : Rel Sp P Q s s*) uP uQ
-            → Rest Ψ ρ R → Rest Ψ ρ (scan-tab f z R uP uQ)
-  take-order : ∀ {Γ A} i (q : A → Bool) {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {P Q s s* Sp} (R : Rel Sp P Q s s*)
-            → Rest Ψ ρ R → Rest Ψ ρ (take-tab i q R)
-
   -- THE DEFER'S ROWS: its marker under its first label, then the body's,
   -- subscribed one label down.  A pair before the defer is before the
   -- body, and cuts it alike: the body's subscription is in the defer's
