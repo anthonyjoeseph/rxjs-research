@@ -466,7 +466,7 @@ opaque
 -- Children mapping alike, taken alike.
 opaque
   unfolding take-tab
-  take-cong : ∀ {A} (i : Bool) (q : A → Bool) {P Q H H* s s* Sp Sp′} (R : Rel Sp P Q H H* s s*) (R′ : Rel Sp′ P Q H H* s s*)
+  take-cong : ∀ {A} (i : Bool) (q : A → Bool) {P Q H H* H′ H*′ s s* Sp Sp′} (R : Rel Sp P Q H H* s s*) (R′ : Rel Sp′ P Q H′ H*′ s s*)
             → (∀ N y → Same R R′ N y) → ∀ {S S* S′ S*′} N y → Same (take-tab i q R S S*) (take-tab i q R′ S′ S*′) N y
   take-cong i q {P = P} R R′ e N y₀ = same (moved-cong i q (P N) (λ y → φ≡ (e N y)) y₀) (λ { nl (x , lt) → nl→ (e N y₀) (λ lt₀ → nl (x , lt₀)) lt }) (λ (x , l) → x , lt→ (e N y₀) l)
     (λ { (TakeCut₀.stays x nF pu y nFl ok)      → TakeCut₀.stays x nF (put→ (e N y₀) pu) y nFl ok

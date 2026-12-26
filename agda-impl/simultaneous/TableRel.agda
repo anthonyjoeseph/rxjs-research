@@ -160,27 +160,32 @@ module ConnCoh {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
   body-eq : ∀ N y → ConnRel.C.isBody n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk N y ≡ ConnRel.C.isBody n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′ N y
   body-eq N y = trans (Conn.isBody-is n s b ρ uρ ρι ρ* uρ* E p p* a a* N y) (sym (Conn.isBody-is n s b ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ N y))
 
+  -- The connect's record in each environment, before its hangs are
+  -- spelled as its tree's.
+  Rₑ  = ConnRec.ct-rel (ConnRel.cx n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk)
+  Rₑ′ = ConnRec.ct-rel (ConnRel.cx n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′)
+
   -- The map: the body's on the body's rows, the source's one label down
   -- on the rest.
-  conn-φ : ∀ N y → Rel.φ (Out.rel (conn-rel n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk)) N y
-                 ≡ Rel.φ (Out.rel (conn-rel n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′)) N y
+  conn-φ : ∀ N y → Rel.φ Rₑ N y
+                 ≡ Rel.φ Rₑ′ N y
   conn-φ N y = if-≡ (body-eq N y) (λ _ → φ≡ (bφ N y)) (λ _ → cong (λ u → (u ⊕ˡ annZs (Tab n s ρ (p ⊕ [ ix 1 ]) N) p* (up y)) ⊕ [ ix 0 ]) (φ≡ (sφ N (up y))))
 
   -- The late rows, alike on each branch.
-  conn-nl : ∀ N y → ¬ Rel.Late (Out.rel (conn-rel n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk)) N y
-                  → ¬ Rel.Late (Out.rel (conn-rel n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′)) N y
+  conn-nl : ∀ N y → ¬ Rel.Late Rₑ N y
+                  → ¬ Rel.Late Rₑ′ N y
   conn-nl N y = late-if ((ConnRel.C.isBody n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk) N y) (body-eq N y) (λ _ → nl→ (bφ N y))
                   (λ _ nl (lt , ni) → nl→ (sφ N (up y)) (λ lt₀ → nl (lt₀ , ni)) lt)
 
-  conn-lt : ∀ N y → Rel.Late (Out.rel (conn-rel n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk)) N y
-                  → Rel.Late (Out.rel (conn-rel n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′)) N y
+  conn-lt : ∀ N y → Rel.Late Rₑ N y
+                  → Rel.Late Rₑ′ N y
   conn-lt N y = put-if ((ConnRel.C.isBody n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk) N y) (body-eq N y) (λ _ → lt→ (bφ N y))
                   (λ _ (l , ni) → lt→ (sφ N (up y)) l , ni)
 
   -- The placements, alike on each branch: the body's by the body's, a
   -- source row's at its image or through the source's placements.
-  conn-put : ∀ N y {l} → Rel.Put (Out.rel (conn-rel n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk)) N y l
-                       → Rel.Put (Out.rel (conn-rel n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′)) N y l
+  conn-put : ∀ N y {l} → Rel.Put Rₑ N y l
+                       → Rel.Put Rₑ′ N y l
   conn-put N y {l} = put-if ((ConnRel.C.isBody n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk) N y) (body-eq N y) (λ _ pr → put→ (bφ N y) (proj₁ pr) , proj₂ pr)
     (λ _ → λ { (r , l₀ , inj₁ (e , (e₀ , x , u , nl)) , eq) →
                  r , l₀ , inj₁ (trans e (cong (_⊕ˡ annZs (Tab n s ρ (p ⊕ [ ix 1 ]) N) p* (up y)) (φ≡ (sφ N (up y)))) , (e₀ , x , u , nl→ (sφ N (up y)) nl)) , eq
@@ -189,7 +194,15 @@ module ConnCoh {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
 
   -- Both, in the spelling `Coh` checks against.
   conn-same : ∀ N y → CohAt n (connect s b) (conn-rel n s b Fs Fb) ρ uρ ρι ρ* uρ* E E′ p p* a a′ a* a*′ al al′ lk lk′ N y
-  conn-same N y = same (conn-φ N y) (conn-nl N y) (conn-lt N y) (conn-put N y)
+  conn-same N y = same-at refl refl (H.ct-hangs R₁ O₁ al lk) (H′.ct-hangs R₂ O₂ al′ lk′) (H.ct-hangs* R₁ O₁ al lk) (H′.ct-hangs* R₂ O₂ al′ lk′)
+    (same (conn-φ N y) (conn-nl N y) (conn-lt N y) (conn-put N y))
+    where
+      module H  = Conn.ConnTab n s b ρ uρ ρι ρ* uρ* E p p* a a*
+      module H′ = Conn.ConnTab n s b ρ uρ ρι ρ* uρ* E′ p p* a′ a*′
+      R₁ = ConnRel.Rs n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk
+      O₁ = ConnRel.Ob n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk
+      R₂ = ConnRel.Rs n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′
+      O₂ = ConnRel.Ob n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′
 
 -- A connect's map and late rows are its body's on the body's rows and
 -- its source's one label down on the rest: coherent where both children are, the body's

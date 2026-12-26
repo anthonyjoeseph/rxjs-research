@@ -385,6 +385,6 @@ defer-tab : ∀ {A} p p* {P Q H H* Sp} (R : Rel {A} Sp P Q H H* (p ⊕ [ ix 1 ])
 defer-tab p p* R G = DeferTab.rel′ p p* R G
 
 -- Children mapping alike, deferred alike.
-defer-cong : ∀ {A} p p* {P Q H H* Sp Sp′} (R : Rel {A} Sp P Q H H* (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) (R′ : Rel {A} Sp′ P Q H H* (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ]))
+defer-cong : ∀ {A} p p* {P Q H H* H′ H*′ Sp Sp′} (R : Rel {A} Sp P Q H H* (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) (R′ : Rel {A} Sp′ P Q H′ H*′ (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ]))
            → (G : Guard p p* R) (G′ : Guard p p* R′) → (∀ N y → Same R R′ N y) → ∀ {S S* S′ S*′} N y → Same (defer-tab p p* R G S S*) (defer-tab p p* R′ G′ S′ S*′) N y
 defer-cong p p* R R′ _ _ e N y = same (guardφ-cong (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ]) (λ y → φ≡ (e N y)) y) (λ { nl (o , lt) → nl→ (e N y) (λ lt₀ → nl (o , lt₀)) lt }) (λ (o , l) → o , lt→ (e N y) l) (λ { (le , pl) → le , put→ (e N y) pl })
