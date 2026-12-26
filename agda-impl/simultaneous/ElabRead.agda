@@ -52,7 +52,8 @@ open import simultaneous.TableEnv using (EnvR; Heard; flat-ap; lw; lw*)
 open import simultaneous.TableFlat using (module TabRows)
 open import simultaneous.TableHot using (annZs; endZs; end-false; reader*; module ConnEnv)
 open import simultaneous.TableKit using (Rows; TR)
-open import simultaneous.TablePos using (Ren; _⊕ˡ_; inst-⊕; ord-ext; ⊕-ˡ)
+open import simultaneous.TakeCut using (inst-⊕)
+open import simultaneous.TablePos using (Ren; _⊕ˡ_; ord-ext; ⊕-ˡ)
 open import simultaneous.TableRows using (RjRow)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate)
@@ -247,7 +248,7 @@ module ElabRead {Γ A} n (s : Obs Timeline Γ A)
         rj (late _ _)        zs = inj₁ (trans (inst-⊕ (q* ⊕ [ last ]) zs) (inst-⊕ q* [ last ]))
 
         go : ∀ {m e} → Rd.RdRow m e → At m
-        go (Rd.r-emit {k} x)        = subst At (sym (⊕-ˡ k (ix 1 ∷ ix 1 ∷ ix 1 ∷ ix 0 ∷ []))) (rj x (ix 1 ∷ ix 1 ∷ ix 1 ∷ ix 0 ∷ []))
+        go (Rd.r-emit {k} x)        = subst At (⊕-ˡ k (ix 1 ∷ ix 1 ∷ ix 1 ∷ ix 0 ∷ [])) (rj x (ix 1 ∷ ix 1 ∷ ix 1 ∷ ix 0 ∷ []))
         go (Rd.r-hid x _ _ zs refl) = rj x zs
         go (Rd.r-join x zs refl _)  = rj x zs
         go (Rd.r-end (ended {h} m _)) = inj₂ (fzero , h , _ , m , sym (inst-⊕ h [ sub q* ]))

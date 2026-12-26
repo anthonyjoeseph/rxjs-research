@@ -60,8 +60,10 @@ open import simultaneous.TableCold using (cold-tab; cold-order; linked-ticks)
 open import simultaneous.LayerRest using (flat-rel)
 open import simultaneous.LayerCoh using (flat-coh)
 open import simultaneous.TableFlat using (if-≡)
-open import simultaneous.TableHot using (annZs; module ConnEnv; conn-hot-coh)
-open import simultaneous.ConnTable using (module Conn; rel-same-trans; lk-tail)
+open import simultaneous.TableHot using (annZs; module ConnEnv)
+open import simultaneous.ConnOld using (lk-tail)
+open import simultaneous.ConnReader using (conn-hot-coh)
+open import simultaneous.ConnTable using (module Conn; rel-same-trans)
 open import simultaneous.ConnFair using (module ConnFair)
 open import simultaneous.ConnCx using (ConnCx)
 open import simultaneous.ConnRecord using (module ConnRec)
@@ -181,7 +183,7 @@ module ConnCoh {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
   Ψ₁′ = ConnRel.CE.Ψ′ n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′ (ConnRel.Rs n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′)
 
   ee′ : EnvEq ((ConnRel.C.env′ n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk) (ConnRel.Rs n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk) al lk) ((ConnRel.C.env′ n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′) (ConnRel.Rs n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′) al′ lk′)
-  ee′ (here refl) = conn-hot-coh n s ρ uρ ρι ρ* uρ* E E′ p p* a a′ a* a*′ (ConnRel.Rs n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk) (ConnRel.Rs n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′) sφ
+  ee′ (here refl) = conn-hot-coh n s ρ uρ ρι ρ* uρ* E E′ p p* a a′ a* a*′ (ConnRel.Rs n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk) (ConnRel.Rs n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′) sφ al al′ lk lk′
   ee′ (there j) u u* n′ q q* ad ad′ ad* ad*′ al₁ al₁′ lk₁ lk₁′ N′ y′ =
     rel-same-trans (Conn.old-hot n s b ρ uρ ρι ρ* uρ* E p p* a a* (ConnRel.Rs n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk) lk j u u* n′ q q* ad ad* al₁ lk₁ N′ y′)
       (rel-same-trans (ee j uρ uρ* n′ q q* (admits-wk (ConnRel.CE.hD n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk) ad) (admits-wk (ConnRel.CE.hD n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′) ad′)

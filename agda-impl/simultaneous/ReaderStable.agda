@@ -22,9 +22,9 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; cong
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; connected)
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; upto; _≺_; _≼_; late)
+open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; _≺_; _≼_; late)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.Laws.Modulus using (≺→≼; ≺-ext; ≺-irrefl; ≺-≼-≺; ≼-≺-≺; ≼-refl; ≼-or-≻)
+open import denotation.Laws.Modulus using (upto; ≺→≼; ≺-ext; ≺-irrefl; ≺-≼-≺; ≼-≺-≺; ≼-refl; ≼-or-≻)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-≼)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Up using (up)

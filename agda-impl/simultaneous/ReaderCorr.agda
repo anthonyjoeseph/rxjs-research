@@ -55,7 +55,8 @@ open import simultaneous.TableFair using (LinkedOn)
 open import simultaneous.TableFlat using (module TabRows)
 open import simultaneous.TableHot using (annZs; reader*; module ConnEnv)
 open import simultaneous.TableKit using (M; Rows; TR; ends; m-back; m-ee; m-ss)
-open import simultaneous.TablePos using (Lvl; Ren; _⊕ˡ_; cut; cut-put; inst-⊕; inst-ˡ; ord-ext; ψ)
+open import simultaneous.TakeCut using (inst-⊕)
+open import simultaneous.TablePos using (Lvl; Ren; _⊕ˡ_; cut; cut-put; inst-ˡ; ord-ext; ψ)
 open import simultaneous.TableRows using (RjRow; unpin)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
@@ -78,12 +79,8 @@ module ReaderCorr {Γ A} n (s : Obs Timeline Γ A)
 
   module AtCut {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*) (N : ℕ) ⦃ okN : OkAt Sp N ⦄ where
 
-    instance
-      ok₁ : OkAt Sp₀ N
-      ok₁ = src-ok lk N
-
     private
-      module C  = Cut ad ad* al lk N
+      module C  = Cut ad ad* al lk N ⦃ okN ⦄
       module E  = Elab ad* N
       module S  = Corr (Rel.corr R₀ N)
       module IS = InvAt (tab-at n s uρ (lw env) (admits-ix (lw env) 1 a) N)
@@ -190,7 +187,7 @@ module ReaderCorr {Γ A} n (s : Obs Timeline Γ A)
         q*l = subst (q* ≺_) (ψ-val Rs N x ne) (proj₁ (lvl (hot-in x un) un nl) qh)
 
         still : ∀ e₀ → Unpinned e₀ → ¬ e₀ ≡ end → M e₀ e′ → Mute e′ → M e₀ skip
-        still skip    _ _  _ _ = m-ss
+        still skip    _ _  _ _ = m-ss {A}
         still end     _ n₀ _ _ = ⊥-elim (n₀ refl)
         still (out _) _ _ m₀ mu with proj₁ m₀ tt
         still (out _) _ _ m₀ (inj₁ ())       | _ , refl , _
@@ -337,8 +334,8 @@ module ReaderCorr {Γ A} n (s : Obs Timeline Γ A)
       { row→ = row→ ; late-put = late-put ; pin→ = λ x → ⊥-elim (rd-no-pin x)
       ; put-before = λ {k} {l} {k′} x pl x′ un nl lt → ≺→≼ {l} {φᵣ N k′} (Equivalence.to (proj₁ (C.put-pair x pl (_ , x′ , un , nl))) lt)
       ; pin-before = λ x → ⊥-elim (rd-no-pin x) ; shown← = shown←
-      ; place = λ y _ → place (E.q-inst y) ; mono = mono ; inst = inst ; home = home }
+      ; place = λ {m} y _ → place {m} (E.q-inst y) ; mono = mono ; inst = inst ; home = home }
       where
-        place : ∀ {m} → instantOf m ≡ instantOf q* ⊎ Heard (ext ρι) ρ*′ N m → (instantOf m ≡ instantOf q* ⊎ _) ⊎ Heard (ext ρι) ρ*′ N m
+        place : ∀ {m} {X : Set} → instantOf m ≡ instantOf q* ⊎ Heard (ext ρι) ρ*′ N m → (instantOf m ≡ instantOf q* ⊎ X) ⊎ Heard (ext ρι) ρ*′ N m
         place (inj₁ eq) = inj₁ (inj₁ eq)
         place (inj₂ hd) = inj₂ hd
