@@ -2,9 +2,8 @@
 
 -- A JOINER'S PARTS IN ORDER, over any seating of its lanes
 -- (`SeatParts`): two rows of different parts order as their parts lie
--- under the join, given how the seating orders its lanes (`SeatOrdOf`);
--- the join's images lie after its subscription, and its preimages strip
--- to their part's.
+-- under the join, given how the seating orders its lanes (`SeatOrdOf`),
+-- and the join's images lie after its subscription.
 module simultaneous.MergeParts where
 
 open import Data.Bool using (true; false; T; if_then_else_)
@@ -23,7 +22,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; _≟ⁱ_; ix; sub; last; _⊕_)
+open import denotation.Position using (Pos; Label; root; _≟ᵖ_; _≟ⁱ_; ix; sub; _⊕_)
 open import simultaneous.PosDown using (as-ah)
 open import simultaneous.Instants using (_≺ⁱ_; ≺-instant; instant-≺; btw)
 open import Relation.Nullary using (yes; no)
@@ -46,12 +45,9 @@ open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out; RestAt; rel-t
 open import simultaneous.LaneEndSched using (laneX; readerR)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
-open import simultaneous.TableFlat using (lastWith-∈)
-open import denotation.Up using (up; up-⊕)
-open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-concatMap⁺; ∈-map⁺)
+open import denotation.Up using (up)
 open import Data.List.Relation.Unary.Any using () renaming (map to any-map)
-open import simultaneous.MergeHeld using (module MergeHeld; if-t)
+open import simultaneous.MergeHeld using (module MergeHeld)
 open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.SeatUnder using (module SeatUnder)
 open import simultaneous.MergeCorr using (dec; skip-out; ⇔-subst; module MergeCorr)

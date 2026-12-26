@@ -9,8 +9,7 @@
 -- it, mapped alike.
 module simultaneous.TableMap where
 
-open import Data.Bool using (T)
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Empty using (⊥-elim)
 open import Data.List using ([]; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈-map⁻)
@@ -22,7 +21,7 @@ open import Data.Unit using (tt)
 open import Relation.Nullary using (¬_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_; inside; _⊕_)
+open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; _≺_; _≼_)
 import quickcheck.Tabled as Tb
@@ -35,7 +34,7 @@ open import simultaneous.Horizon using (Tag; module Cuts)
 open import denotation.Laws.Modulus using (⟨_⟩; upto)
 open import simultaneous.HorizonCorr using (module Sub)
 open import simultaneous.TableCorr using (Side; Corr; Rel; module Rel; module Across; Steady; OkAt)
-open import simultaneous.TableKit using (TR; M; ev; got-bind)
+open import simultaneous.TableKit using (TR; M; ev)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; mapIE)
 
@@ -129,17 +128,6 @@ module _ {A B : Set} (f : A → B) (m : Maybe (Tb.Listed A)) where
   -- Live alike: an end maps to an end.
   live-map← : ∀ {k} → Live (TR (Mapped f m)) k → Live (TR m) k
   live-map← lv x = lv (tr-map← f m x)
-
-  -- A run's table, mapped, is a run's.
-  func-map : (∀ {y e e′} → TR m y e → TR m y e′ → e ≡ e′) → ∀ {y e e′} → TR (Mapped f m) y e → TR (Mapped f m) y e′ → e ≡ e′
-  func-map fn x x′ with tr-map→ f m x | tr-map→ f m x′
-  ... | e₀ , x₀ , refl | e₁ , x₁ , refl = cong (ev f) (fn x₀ x₁)
-
-  flat-map : (∀ {y e l ys e′} → TR m y e → TR m (y ⊕ (l ∷ ys)) e′ → ⊥) → ∀ {y e l ys e′} → TR (Mapped f m) y e → TR (Mapped f m) (y ⊕ (l ∷ ys)) e′ → ⊥
-  flat-map fl x x′ = fl (proj₁ (proj₂ (tr-map→ f m x))) (proj₁ (proj₂ (tr-map→ f m x′)))
-
-  pin-in-map : (∀ {l r} → TR m l (pin r) → T (inside r l)) → ∀ {l r} → TR (Mapped f m) l (pin r) → T (inside r l)
-  pin-in-map pi x = pi (tr-pin← x)
 
 ------------------------------------------------------------------------
 -- The record, mapped

@@ -16,12 +16,12 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (Maybe; just)
 open import Data.Nat using (ℕ; suc; _≤_)
-open import Data.Nat.Properties using (≤-refl; ≤-trans; n≤1+n; n≮n)
+open import Data.Nat.Properties using (≤-refl; ≤-trans; n≤1+n)
 open import Data.Product using (Σ; _×_; _,_)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Function using (Equivalence; mk⇔)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst; subst₂)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst₂)
 open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; last; _⊕_)
@@ -40,7 +40,7 @@ open import simultaneous.Horizon using (Tag)
 open import simultaneous.HorizonCorr using (none-corr)
 open import simultaneous.TableCorr using (Side; Corr; Rel)
 open import simultaneous.TableKit using (TR; M; ev; m-val; m-ee)
-open import simultaneous.SpinKit using (lastL; lastL-⊕; step-inj; step-flat; ix-inj)
+open import simultaneous.SpinKit using (lastL; lastL-⊕)
 open import simultaneous.TakeCut using (inst-⊕)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
@@ -91,25 +91,6 @@ shift q q* (at-ix i) (at-ix j) lt = ix-asc q* (ix-back q lt)
 shift q q* (at-ix i) at-last   _  = Equivalence.from T-≡ (<ᵖ-part q* [] [] refl)
 shift q q* at-last   (at-ix j) lt = ⊥-elim (≺-absurd {q ⊕ [ last ]} {q ⊕ [ ix j ]} lt (Equivalence.from T-≡ (<ᵖ-part q [] [] refl)))
 shift q q* at-last   at-last   lt = ⊥-elim (≺-irrefl {q ⊕ [ last ]} lt)
-
--- One row per step.
-clash : ∀ {X : Set} q i (xs : List X) {e} → (q ⊕ [ ix i ] , e) ∈ W q (suc i) xs → ⊥
-clash q i xs m with shape q (suc i) xs m
-... | inj₁ (j , le , eq , _) = n≮n i (subst (suc i ≤_) (sym (ix-inj (step-inj q eq))) le)
-... | inj₂ (eq , _) with step-inj q eq
-...   | ()
-
-func-W : ∀ {X : Set} q i (xs : List X) {k e e′} → (k , e) ∈ W q i xs → (k , e′) ∈ W q i xs → e ≡ e′
-func-W q i []       (here refl) (here refl) = refl
-func-W q i (x ∷ xs) (here refl) (here refl) = refl
-func-W q i (x ∷ xs) (here refl) (there m′)  = ⊥-elim (clash q i xs m′)
-func-W q i (x ∷ xs) (there m)   (here refl) = ⊥-elim (clash q i xs m)
-func-W q i (x ∷ xs) (there m)   (there m′)  = func-W q (suc i) xs m m′
-
-flat-W : ∀ {X : Set} q i (xs : List X) {y e l ys e′} → (y , e) ∈ W q i xs → (y ⊕ (l ∷ ys) , e′) ∈ W q i xs → ⊥
-flat-W q i xs m m′ with step q i xs m
-... | a , _ , refl with step q i xs m′
-...   | b , _ , eq = step-flat q eq
 
 -- A leaf hangs nowhere.
 None : ℕ → Pos → Tag → Set

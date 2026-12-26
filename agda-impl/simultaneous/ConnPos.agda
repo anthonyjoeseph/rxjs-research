@@ -72,11 +72,6 @@ cut-body (i ∙ ps) (i* ∙ ps*) = (λ _ → src-past {i* ∙ ps*} {(i* ∙ ps*)
     nuo : ((i* ∙ ps*) ⊕ [ ix 1 ] ⊕ [ ix 1 ]) ⊑ ((i* ∙ ps*) ⊕ [ ix 0 ]) → ((i ∙ ps) ⊕ [ ix 1 ]) ⊑ ((i ∙ ps) ⊕ [ ix 0 ])
     nuo le = ⊥-elim (≺-irrefl {(i* ∙ ps*) ⊕ [ ix 0 ]} (src-past {i* ∙ ps*} {(i* ∙ ps*) ⊕ [ ix 0 ]} (⊑-≼ le)))
 
--- A case on a test, each branch by its own function.
-if-case : ∀ (c : Bool) {X Y Z : Set} → (X → Z) → (Y → Z) → (if c then X else Y) → Z
-if-case true  f _ x = f x
-if-case false _ g y = g y
-
 -- A test known true or false picks its branch.
 if-t : ∀ {X : Set} {c : Bool} {x y : X} → c ≡ true → (if c then x else y) ≡ x
 if-t refl = refl

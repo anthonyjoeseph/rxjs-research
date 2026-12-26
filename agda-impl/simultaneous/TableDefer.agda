@@ -8,25 +8,23 @@
 -- both cuts hold it, and nothing of the child's lies at or under it.
 module simultaneous.TableDefer where
 
-open import Data.Bool using (T)
 open import Data.Bool.Properties using (T-≡)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using ([]; _∷_; [_])
-open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; _≤_)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product using (Σ; _×_; _,_)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Function using (_⇔_; mk⇔; Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst; subst₂)
 open import Relation.Nullary using (yes; no; ¬_)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_; _≟ⁱ_; inside; ix; _⊕_)
+open import denotation.Position using (Pos; root; _≟ᵖ_; _≟ⁱ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh; <ᵖ-part)
 open import denotation.EmissionSet using (Ev; out; skip; pin; Unpinned; _≺_; _≼_)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-absurd; ≺→≼; ≺-≼-≺; ≼-trans; ≺-ext; ticks)
-open import denotation.Laws.Worlds using (_⊑_; ⊕-assoc)
+open import denotation.Laws.Worlds using (⊕-assoc)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows; short; bind; _⊣_)
 open import simultaneous.InstEmit using (valuesOf)
@@ -34,10 +32,9 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown; Live)
 open import simultaneous.TableCorr using (Side; Corr; Rel; module Rel; Stable; OkAt; PinPull; Steady; rel-pull; rel-put-pull; across-of; steady-of; Same; same; φ≡; nl→; lt→; put→)
-open import simultaneous.TableKit using (TR; M; Got; got-bind; m-ss)
-open import simultaneous.Horizon using (Tag; module Cuts; bounded-≃)
+open import simultaneous.TableKit using (TR; M; Got; m-ss)
+open import simultaneous.Horizon using (Tag; module Cuts)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; pw-sub)
-open import simultaneous.CutParts using (module MarkB)
 open import simultaneous.TakeCut using (inst-⊕)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
@@ -69,30 +66,6 @@ module _ {X : Set} (q : Pos) where
   strip n lt x with tr-g→ q n x
   ... | inj₁ (refl , _) = ⊥-elim (≺-irrefl {q} lt)
   ... | inj₂ x₀         = x₀
-
-  -- A run's table, guarded, is a run's.
-  func-g : ∀ {m : Maybe (Tb.Listed X)} → Past q m → (∀ {y e e′} → TR m y e → TR m y e′ → e ≡ e′)
-         → ∀ {y e e′} → TR (Guarded q m) y e → TR (Guarded q m) y e′ → e ≡ e′
-  func-g {m} ab fn x x′ with tr-g→ q m x | tr-g→ q m x′
-  ... | inj₁ (refl , refl) | inj₁ (_ , refl) = refl
-  ... | inj₁ (refl , _)    | inj₂ x₁         = ⊥-elim (≺-irrefl {q} (ab x₁))
-  ... | inj₂ x₀            | inj₁ (refl , _) = ⊥-elim (≺-irrefl {q} (ab x₀))
-  ... | inj₂ x₀            | inj₂ x₁         = fn x₀ x₁
-
-  flat-g : ∀ {m : Maybe (Tb.Listed X)} → Past q m → (∀ {l ys e} → TR m (q ⊕ (l ∷ ys)) e → ⊥)
-         → (∀ {y e l ys e′} → TR m y e → TR m (y ⊕ (l ∷ ys)) e′ → ⊥)
-         → ∀ {y e l ys e′} → TR (Guarded q m) y e → TR (Guarded q m) (y ⊕ (l ∷ ys)) e′ → ⊥
-  flat-g {m} ab und fl {y} {l = l} {ys} x x′ with tr-g→ q m x | tr-g→ q m x′
-  ... | inj₁ (refl , _) | inj₁ (eq , _) = ≺-irrefl {q} (subst (q ≺_) eq (≺-ext q {l} ys))
-  ... | inj₁ (refl , _) | inj₂ x₁       = und x₁
-  ... | inj₂ x₀         | inj₁ (eq , _) = ≺-absurd {q} {y} (ab x₀) (subst (y ≺_) eq (≺-ext y {l} ys))
-  ... | inj₂ x₀         | inj₂ x₁       = fl x₀ x₁
-
-  pin-in-g : ∀ {m : Maybe (Tb.Listed X)} → (∀ {l r} → TR m l (pin r) → T (inside r l))
-           → ∀ {l r} → TR (Guarded q m) l (pin r) → T (inside r l)
-  pin-in-g {m} pi x with tr-g→ q m x
-  ... | inj₁ (_ , ())
-  ... | inj₂ x₀ = pi x₀
 
 ------------------------------------------------------------------------
 -- The record, guarded
@@ -145,9 +118,6 @@ module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : �
   ab : ∀ N → Past g (P N)
   ab N {y} x = ≺-≼-≺ {g} {o} {y} (ticks p 0) (R.after x)
 
-  ab* : ∀ N → Past g* (Q N)
-  ab* N {y} y₀ = ≺-≼-≺ {g*} {o*} {y} (ticks p* 0) (R.after* y₀)
-
   -- Nothing of the child's lies under the guard.
   under : ∀ l ys → (g ⊕ (l ∷ ys)) ≺ o
   under l ys = subst (_≺ o) (sym (⊕-assoc p [ ix 0 ] (l ∷ ys))) (Equivalence.from T-≡ (<ᵖ-part p (l ∷ ys) [] refl))
@@ -157,9 +127,6 @@ module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : �
 
   und : ∀ N {l ys e} → TR (P N) (g ⊕ (l ∷ ys)) e → ⊥
   und N {l} {ys} x = R.after x (under l ys)
-
-  und* : ∀ N {l ys e} → TR (Q N) (g* ⊕ (l ∷ ys)) e → ⊥
-  und* N {l} {ys} y = R.after* y (under* l ys)
 
   ig : instantOf g ≡ instantOf o
   ig = trans (inst-⊕ p [ ix 0 ]) (sym (inst-⊕ p [ ix 1 ]))

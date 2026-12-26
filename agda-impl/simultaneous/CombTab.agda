@@ -5,11 +5,10 @@
 -- hots' the scan watches.
 module simultaneous.CombTab where
 
-open import Data.Bool using (T; true; false; if_then_else_)
-open import Data.List using (List; []; _∷_; [_]; _++_)
+open import Data.Bool using (true; false; if_then_else_)
+open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there) renaming (map to any-map)
 import Data.Maybe as M
@@ -22,7 +21,7 @@ open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; FlatOp; flatMap)
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; inside; _⊕_)
+open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; Unpinned; out; skip; pin; end; _≺_; _≼_)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -36,24 +35,23 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Side; off*-mark; nl-ev; Corr; Stable; across-of; Steady; steady-of; PinPull; rel-pull;
   rel-put-pull)
-open import simultaneous.TableKit using (TR; Got; M; ends)
+open import simultaneous.TableKit using (TR; M; ends)
 open import simultaneous.Horizon using (Tag; free; held; hold; module Cuts)
 open import simultaneous.HorizonCorr using (module Inter; module Wrap; Own; OwnPut; PB; PA)
 open import denotation.Laws.BoundedInv using (end-uniq)
-open import denotation.Up using (up; up-⊕)
-open import simultaneous.TablePos using (Ren; got-ok; pin-ok; after-ok; pin-after-ok; _⊕ˡ_; ⊑-⊕ˡ; ⊕-ˡ; asRoot; hang)
+open import simultaneous.TablePos using (Ren; _⊕ˡ_; ⊑-⊕ˡ; ⊕-ˡ; asRoot; hang)
 open import simultaneous.PosDown using (bh-btw)
-open import simultaneous.TableDen using (Aligned; Admits; dbd; tab-func; tab-flat; tab-at; dsettles; drow; w-mono⁼)
+open import simultaneous.TableDen using (Aligned; Admits; dbd; tab-at; dsettles; drow; w-mono⁼)
 open import simultaneous.TableFair using (fair-ord; EnvCut; LinkedOn; linked-on; BdFair; Fair; wcut; seat-of; lv-of) renaming (watch to watch-at)
 open import simultaneous.TableEnv using (Heard; RestAt; Out; EnvR; maps; lw; lw*; cut-to; cut-from; World; hot-at; HangTo;
   HangFrom; plain-free; elab-free; both-held; hangs→; hangs←)
 open import simultaneous.Hung using (hang-lead)
-open import simultaneous.TreeBounded using (tree-bounded; flat-bounded; env-elim; env-in)
+open import simultaneous.TreeBounded using (flat-bounded; env-elim; env-in)
 open import simultaneous.HorizonTree using (bd; EnvB; module FlatW)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; each; laneˢ; closer; combined; trackers; fed; watch; going; Input)
 
-open import simultaneous.TableFlat using (module Flat; in-if; max-ge; ≼-ˡ; any-≟)
+open import simultaneous.TableFlat using (module Flat; in-if; max-ge; ≼-ˡ)
 open import simultaneous.TableSide using (tab-side)
 open import simultaneous.CombCorr using (module CombCorr)
 open import simultaneous.CombImage using (module Path; PutC)

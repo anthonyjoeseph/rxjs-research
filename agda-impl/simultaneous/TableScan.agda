@@ -16,15 +16,14 @@ open import Data.List.Membership.Propositional using (_∈_; find; lose)
 open import Data.List.Relation.Unary.Any using (any?; here; there)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ)
-open import Data.Bool using (T)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Relation.Nullary using (¬_; Dec; yes; no)
 open import Relation.Nullary.Decidable.Core using (T?)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_; _<ᵖ_; inside)
+open import denotation.Position using (Pos; root; _≟ᵖ_; _<ᵖ_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; _≺_; _≼_; module Scan; module Values)
 open import denotation.Laws.Fold using (Latest)
@@ -38,8 +37,8 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown; Live)
 open import simultaneous.TableCorr using (Side; Corr; Rel; module Rel; module Across; Steady; OkAt; keys; in-keys)
-open import simultaneous.TableKit using (TR; M; ev; ends; m-back; m-val; m-ee; got-bind)
-open import simultaneous.TableMap using (Mapped; tr-map→; tr-map←; func-map; flat-map; pin-in-map; tr-pin←; map-bounded)
+open import simultaneous.TableKit using (TR; M; ev; ends; m-back; m-val; m-ee)
+open import simultaneous.TableMap using (Mapped; tr-map→; tr-map←; tr-pin←)
 open import simultaneous.TableTake using (ex-just)
 open import simultaneous.Horizon using (Tag; module Cuts; bounded-≃)
 open import simultaneous.Listing using (Uncut)
@@ -165,38 +164,6 @@ module _ {X B : Set} (f : B → X → B) (z : B) where
   row-to m {e₀ = skip}  x = skip , sstep x , refl
   row-to m {e₀ = end}   x = end , send x , refl
   row-to m {e₀ = pin r} x = pin r , spin x , refl
-
-  -- A run's scan is a run's.
-  func-sc : ∀ {t : EmissionSet X} → (∀ {y e e′} → t y e → t y e′ → e ≡ e′) → ∀ {y e e′} → ScanT f z t y e → ScanT f z t y e′ → e ≡ e′
-  func-sc fu (sval a) (sval a′) = cong out (AccF.acc-func f z fu refl a a′)
-  func-sc fu (sval a) (sstep x) with fu (proj₂ (AccF.acc-val f z fu a)) x
-  ... | ()
-  func-sc fu (sval a) (spin x) with fu (proj₂ (AccF.acc-val f z fu a)) x
-  ... | ()
-  func-sc fu (sval a) (send x) with fu (proj₂ (AccF.acc-val f z fu a)) x
-  ... | ()
-  func-sc fu (sstep x) (sval a) with fu x (proj₂ (AccF.acc-val f z fu a))
-  ... | ()
-  func-sc fu (sstep x) (sstep x′) = refl
-  func-sc fu (sstep x) (spin x′) with fu x x′
-  ... | ()
-  func-sc fu (sstep x) (send x′) with fu x x′
-  ... | ()
-  func-sc fu (spin x) (sval a) with fu x (proj₂ (AccF.acc-val f z fu a))
-  ... | ()
-  func-sc fu (spin x) (sstep x′) with fu x x′
-  ... | ()
-  func-sc fu (spin x) (spin x′) with fu x x′
-  ... | refl = refl
-  func-sc fu (spin x) (send x′) with fu x x′
-  ... | ()
-  func-sc fu (send x) (sval a) with fu x (proj₂ (AccF.acc-val f z fu a))
-  ... | ()
-  func-sc fu (send x) (sstep x′) with fu x x′
-  ... | ()
-  func-sc fu (send x) (spin x′) with fu x x′
-  ... | ()
-  func-sc fu (send x) (send x′) = refl
 
   sval-inv : ∀ {t : EmissionSet X} {k b} → ScanT f z t k (out b) → Acc f z t k b
   sval-inv (sval ac) = ac

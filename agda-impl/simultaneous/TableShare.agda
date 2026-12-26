@@ -4,11 +4,9 @@
 -- two connects to the flatMap's elaboration, the source's pins returned.
 module simultaneous.TableShare where
 
-open import Data.Bool using (T; false)
-open import Data.List using (List; []; _∷_; [_]; _++_)
+open import Data.Bool using (false)
+open import Data.List using ([]; _∷_; [_])
 import Data.List as L
-open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there) renaming (map to any-map)
 import Data.Maybe as M
@@ -16,11 +14,11 @@ open import Data.Nat using (ℕ; _+_; _≤_)
 open import Data.Unit using (tt)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; FlatOp; flatMap)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; inside; _⊕_)
+open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; Unpinned; pin; end; _≺_; _≼_)
 open import Data.Empty using (⊥-elim)
@@ -30,12 +28,11 @@ import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; nl-ev; Corr; Stable; PinPull; Steady; rel-pull; rel-put-pull; across-of; steady-of)
-open import simultaneous.TableKit using (TR; Got)
+open import simultaneous.TableKit using (TR)
 open import simultaneous.Horizon using (Tag; module Cuts)
 open import simultaneous.HorizonCorr using (module Inter; module SubX; Own; OwnPut; _∪²_)
-open import denotation.Up using (up; up-⊕)
-open import simultaneous.TablePos using (Ren; wk; got-ok; pin-ok; after-ok; pin-after-ok; Tab; Tab*; _⊕ˡ_)
-open import simultaneous.TableDen using (Aligned; Admits; dbd; tab-func; tab-flat; tab-at)
+open import simultaneous.TablePos using (Ren; wk; Tab; Tab*; _⊕ˡ_)
+open import simultaneous.TableDen using (Aligned; Admits; dbd; tab-func; tab-at)
 open import simultaneous.TableFair using (EnvCut; LinkedOn; linked-on; BdFair; bdFair; Fair; wcut; seat-of; lv-of) renaming (watch to watch-at)
 open import simultaneous.TableEnv using (Heard; heard-in; Out; EnvR; maps; lw; lw*)
 open import simultaneous.TableSide using (tab-side)
