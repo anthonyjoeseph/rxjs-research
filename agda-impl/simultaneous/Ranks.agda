@@ -53,7 +53,8 @@ open import simultaneous.Relations using (Met; values; ranked; Rank; Before; sta
 open import simultaneous.Instants using (_≺ⁱ_; Sorted; irrⁱ; transⁱ; triⁱ; frame-least; insertⁱ; sorted-insert; ∈-insert⁻; ∈-insert⁺; sorted-⊆; sorted-⊂; ≺-instant; instant-≺)
 open import simultaneous.Protocol using (named; carried-name)
 open import simultaneous.Routed using (nm; c-value)
-open import simultaneous.Listing using (Listed; Listing; listed)
+open import simultaneous.Listing using (Listed; Listing)
+open import simultaneous.CutLimit using (listed)
 import simultaneous.Spec as Spec
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (elaborate; IE)

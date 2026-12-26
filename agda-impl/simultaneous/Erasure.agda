@@ -46,7 +46,7 @@ open import simultaneous.Relations using (Met; ranked; Rank; values; outs; vals;
   elaborated; events)
 open import simultaneous.Ranks using (unrank; ranks-x; ranks-e; instant-rank)
 open import simultaneous.EnterFew using (enter-few)
-open import simultaneous.Listing using (listed)
+open import simultaneous.CutLimit using (listed)
 open import simultaneous.Layers using (at-func; run-tail; ends-last; snoc-view)
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.Attribution using (Live; Single; V; vrow)
