@@ -14,7 +14,7 @@
 --
 -- A FORMER KEEPS THE CORRESPONDENCE: a take keeps a boundary where its
 -- partner's take does, since a failing value lies before the one exactly
--- when its image lies before the other (`TakePair`).  A layer that wraps
+-- when its image lies before the other (`simultaneous.TakePair`).  A layer that wraps
 -- the elaborated side alone keeps every boundary in place, and its rows
 -- keep their order against them (`Wrap`), as a hot row read past a
 -- subscription does (`ReaderMove`).  Two spins cut alike correspond, the
@@ -26,7 +26,6 @@
 -- is the same pair entered there, its boundaries already in the lane.
 module simultaneous.HorizonCorr where
 
-open import Data.Bool using (Bool; T; not)
 open import Level using (Level)
 open import Data.Bool.Properties using (T-≡)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -41,14 +40,13 @@ open import Relation.Nullary.Decidable.Core using (T?)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; inside; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh; <ᵖ-part)
-open import denotation.EmissionSet using (Ev; out; Unpinned; EmissionSet; _≺_; module TakeWhile)
+open import denotation.EmissionSet using (Ev; Unpinned; EmissionSet; _≺_)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-irrefl; ≺→≼; ≼-or-≻)
 open import denotation.Laws.Worlds using (_⊑_; ⊕-assoc; ⊕-identityʳ; ⊑-snoc⁺; ⊑-inside; inside-⊑)
 open import denotation.Laws.Cut using (ix-asc)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.SpinKit using (S; sp→)
-open import simultaneous.TakeKit using (Run; module Take)
 open import simultaneous.Horizon using (Tag; free; held; module Cuts; module Settle; module SpinB; past-child; sub-between)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
@@ -333,144 +331,6 @@ module SpinPair {X Y : Set} (p p* : Pos) (N : ℕ) (φ : Pos → Pos)
   corr = record
     { to   = λ { {g = .free} (refl , refl) → b* , free , (refl , refl) , between , (put-before , put-after) , I.plain-free }
     ; from = λ { {g* = .free} (refl , refl) → b , free , (refl , refl) , between , (put-before , put-after) , I.elab-free } }
-
-------------------------------------------------------------------------
--- A take over corresponding sources
-
-module TakePair {A X : Set} (incl : Bool) (keep : A → Bool) (keep* : X → Bool)
-  (c : EmissionSet A) (d : EmissionSet X) (φ : Pos → Pos) (Put : Pos → Pos → Set) (Late : Pos → Set)
-  (Env : Pos → Set) (EnvPut : Pos → Pos → Set)
-  (Bd Bd* : Pos → Tag → Set)
-  (R : Run c)
-  (gap  : ∀ {b g y e} → Bd b g → c y e → ¬ y ⊑ b)
-  (gap* : ∀ {b g y e} → Bd* b g → d y e → ¬ y ⊑ b)
-  (held-in  : ∀ {b q} → Bd b (held q) → q ≺ b)
-  (held-in* : ∀ {b q} → Bd* b (held q) → q ≺ b)
-  -- no row lies over a connect a boundary waits on
-  (held-gap  : ∀ {b q y e} → Bd b (held q) → c y e → ¬ y ⊑ q)
-  (held-gap* : ∀ {b q y e} → Bd* b (held q) → d y e → ¬ y ⊑ q)
-  (C : Inter.BCorr (Own c Late ∪ Env) φ (OwnPut c Put ∪² EnvPut) Bd Bd*)
-  -- a failing value's image fails, and an elaborated failing value is one's image
-  (nl-out : ∀ {o a} → c o (out a) → ¬ Late o)
-  (fail→ : ∀ {f a} → c f (out a) → T (not (keep a)) → Σ X λ x → d (φ f) (out x) × T (not (keep* x)))
-  (fail← : ∀ {f* x} → d f* (out x) → T (not (keep* x)) → Σ Pos λ f → Σ A λ a → c f (out a) × T (not (keep a)) × f* ≡ φ f)
-  -- the take's images: a kept row's its source row's, a made row's under its value's
-  (φ′ : Pos → Pos)
-  (φ′-self : ∀ {k e} → c k e → φ′ k ≡ φ k)
-  (φ′-new : ∀ {o a l} → c o (out a) → φ′ (o ⊕ [ l ]) ≡ φ o ⊕ [ l ])
-  (φ′-env : ∀ {k} → Env k → φ′ k ≡ φ k)
-  where
-  open Take incl keep using (module One)
-  module I = Inter (Own c Late ∪ Env) φ (OwnPut c Put ∪² EnvPut) Bd Bd*
-  open Inter.BCorr C
-
-  Fl : Pos → Set
-  Fl = TakeWhile.Failed incl keep c
-
-  Fl* : Pos → Set
-  Fl* = TakeWhile.Failed incl keep* d
-
-  Keep : Pos → Tag → Set
-  Keep b free     = ¬ Fl b
-  Keep b (held q) = ¬ Fl q
-
-  Keep* : Pos → Tag → Set
-  Keep* b free     = ¬ Fl* b
-  Keep* b (held q) = ¬ Fl* q
-
-  Tk  = TakeWhile.TakeT incl keep c
-
-  Bd′ : Pos → Tag → Set
-  Bd′ b g = Bd b g × Keep b g
-
-  Bd*′ : Pos → Tag → Set
-  Bd*′ b g = Bd* b g × Keep* b g
-
-  -- A late row of the take is its source's, placed as there.
-  Put′ : Pos → Pos → Set
-  Put′ k l = Σ (Ev A) (c k) × Put k l
-
-  module I′ = Inter (Own Tk Late ∪ Env) φ′ (OwnPut Tk Put′ ∪² EnvPut) Bd′ Bd*′
-
-  -- A failure before a position carries to its partner, and back.
-  fail-to : ∀ {z z*} → I.Between z z* → Fl z → Fl* z*
-  fail-to btw (f , a , x , nk , fz) with fail→ x nk
-  ... | x* , y , nk* = φ _ , x* , y , nk* , proj₁ (btw (inj₁ (out a , x , _ , nl-out x))) fz
-
-  fail-from : ∀ {z z*} → I.Between z z* → Fl* z* → Fl z
-  fail-from {z* = z*} btw (f* , x , y , nk* , fz*) with fail← y nk*
-  ... | f , a , xf , nk , refl = f , a , xf , nk , proj₂ (btw (inj₁ (out a , xf , _ , nl-out xf))) fz*
-
-  either : ∀ (B : Pos → Tag → Set) {b} {Z : Set} → B b free ⊎ Σ Pos (λ q → B b (held q)) → (∀ {g} → B b g → Z) → Z
-  either _ (inj₁ bd) k = k bd
-  either _ (inj₂ (_ , bd)) k = k bd
-
-  -- The take's rows keep the order against partners no row lies over.
-  between-at : ∀ {b b*} → (∀ {y e} → c y e → ¬ y ⊑ b) → (∀ {y e} → d y e → ¬ y ⊑ b*)
-             → I.Between b b* → I′.Between b b*
-  between-at {b} {b*} ng ng* btw {k} (inj₂ en) =
-    subst (λ w → (k ≺ b → w ≺ b*) × (w ≺ b* → k ≺ b)) (sym (φ′-env en)) (btw (inj₂ en))
-  between-at {b} {b*} ng ng* btw {k} (inj₁ (e , tk , un , nl)) with One.from R tk
-  ... | One.self x _ = subst (λ w → (k ≺ b → w ≺ b*) × (w ≺ b* → k ≺ b)) (sym (φ′-self x)) (btw (inj₁ (e , x , un , nl)))
-  ... | One.new {o} {a} x nk _ (l , refl , _) = subst (λ w → (k ≺ b → w ≺ b*) × (w ≺ b* → k ≺ b)) (sym (φ′-new x)) (fw , bw)
-    where
-      ob = btw (inj₁ (out a , x , _ , nl-out x))
-      img = proj₁ (proj₂ (fail→ x nk))
-
-      fw : (o ⊕ [ l ]) ≺ b → (φ o ⊕ [ l ]) ≺ b*
-      fw lt = past-child l (proj₁ ob (≺-trans {o} {o ⊕ [ l ]} {b} (≺-ext o []) lt)) (ng* img)
-
-      bw : (φ o ⊕ [ l ]) ≺ b* → (o ⊕ [ l ]) ≺ b
-      bw lt = past-child l (proj₂ ob (≺-trans {φ o} {φ o ⊕ [ l ]} {b*} (≺-ext (φ o) []) lt)) (ng x)
-
-  between′ : ∀ {b b*} → Bd b free ⊎ Σ Pos (λ q → Bd b (held q)) → Bd* b* free ⊎ Σ Pos (λ q → Bd* b* (held q))
-           → I.Between b b* → I′.Between b b*
-  between′ bdp bde = between-at (λ x → either Bd bdp (λ bd → gap bd x)) (λ y → either Bd* bde (λ bd* → gap* bd* y))
-
-  tagged : ∀ (B : Pos → Tag → Set) {b} g → B b g → B b free ⊎ Σ Pos (λ q → B b (held q))
-  tagged _ free     bd = inj₁ bd
-  tagged _ (held q) bd = inj₂ (q , bd)
-
-  -- A KEPT BOUNDARY'S PARTNER IS KEPT, each way.
-  keep→ : ∀ {b b* g g*} → Bd* b* g* → I.Between b b* → I.TagTo g g* → Keep b g → Keep* b* g*
-  keep→ {g* = free}   _   btw I.plain-free kp F* = kp (fail-from btw F*)
-  keep→ {b* = b*} {g* = held q*} bd* btw I.plain-free kp (f* , x , y , nk* , fq*) =
-    kp (fail-from btw (f* , x , y , nk* , ≺-trans {f*} {q*} {b*} fq* (held-in* bd*)))
-  keep→ _ _ (I.both-held btwq) kp F* = kp (fail-from btwq F*)
-
-  keep← : ∀ {b b* g g*} → Bd b g → I.Between b b* → I.TagFrom g g* → Keep* b* g* → Keep b g
-  keep← {g = free}   _   btw I.elab-free kp F = kp (fail-to btw F)
-  keep← {b = b} {g = held q} bd btw I.elab-free kp (f , a , x , nk , fq) =
-    kp (fail-to btw (f , a , x , nk , ≺-trans {f} {q} {b} fq (held-in bd)))
-  keep← _ _ (I.both-held btwq) kp F = kp (fail-to btwq F)
-
-  tag→ : ∀ {b b* g g*} → Bd b g → Bd* b* g* → I.TagTo g g* → I′.TagTo g g*
-  tag→ _  _   I.plain-free      = I′.plain-free
-  tag→ bd bd* (I.both-held btw) = I′.both-held (between-at (held-gap bd) (held-gap* bd*) btw)
-
-  tag← : ∀ {b b* g g*} → Bd b g → Bd* b* g* → I.TagFrom g g* → I′.TagFrom g g*
-  tag← _  _   I.elab-free       = I′.elab-free
-  tag← bd bd* (I.both-held btw) = I′.both-held (between-at (held-gap bd) (held-gap* bd*) btw)
-
-  corr′ : I′.BCorr
-  corr′ = record
-    { to = λ { {g = g} (bd , kp) → case-to g bd kp }
-    ; from = λ { {g* = g*} (bd* , kp*) → case-from g* bd* kp* } }
-    where
-      taken : ∀ {z z*} → I.Placed z z* → I′.Placed z z*
-      taken = pw-sub λ { (inj₁ (_ , (x , pl))) → inj₁ (x , pl) ; (inj₂ x) → inj₂ x }
-
-      case-to : ∀ {b} g → Bd b g → Keep b g → Σ Pos λ b* → Σ Tag λ g* → Bd*′ b* g* × I′.Between b b* × I′.Placed b b* × I′.TagTo g g*
-      case-to g bd kp with to bd
-      ... | b* , g* , bd* , btw , pa , tt =
-        b* , g* , (bd* , keep→ bd* btw tt kp) , between′ (tagged Bd g bd) (tagged Bd* g* bd*) btw
-        , taken pa , tag→ bd bd* tt
-
-      case-from : ∀ {b*} g* → Bd* b* g* → Keep* b* g* → Σ Pos λ b → Σ Tag λ g → Bd′ b g × I′.Between b b* × I′.Placed b b* × I′.TagFrom g g*
-      case-from g* bd* kp* with from bd*
-      ... | b , g , bd , btw , pb , tf =
-        b , g , (bd , keep← bd btw tf kp*) , between′ (tagged Bd g bd) (tagged Bd* g* bd*) btw
-        , taken pb , tag← bd bd* tf
 
 ------------------------------------------------------------------------
 -- A layer wrapping the elaborated side alone
