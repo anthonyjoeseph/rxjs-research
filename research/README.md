@@ -68,6 +68,17 @@ The cuts are the constructive content. Removing them needs a classical
 axiom, or a narrower statement (for example, value types with decidable
 equality).
 
+### A follow-up worth measuring
+
+`Corr` is already stated over two emission sets; the tables enter only
+as `TR (Tab …)`. `quickcheck.Tabled` is a second implementation of the
+denotation, tied to it by `listC-exact`. Finiteness is used for three
+things only: `keys`, `Got`, and deciding a row. So `Rel` could be
+stated over the denotation's own approximants (`capprox`), with the
+table kept for those three. The per-former row lemmas on the listing
+side (`*-is`, `of-rows`, `ListAfter`, `ListPin`; 161 modules mention
+the listing) would then be the denotation's laws. Not attempted.
+
 ## 4. `Rel`'s 27 fields
 
 | Fields | Finding |
@@ -82,3 +93,22 @@ equality).
 Indexing `Rel` by the program instead of by two tables would move up to
 14 fields out of the record, leaving about 10. Each of the roughly 13
 builders would stop transporting them.
+
+### The course, in code
+
+`scratch/RelCore.agda` is the draft: `Core`, indexed by the program,
+has 10 fields; `full` rebuilds today's `Rel` from it, so nothing that
+reads a `Rel` has to change. It typechecks.
+
+1. Move `Core` and `full` into `simultaneous/TableEnv.agda`, beside `Out`.
+2. One builder at a time, leaves first (`TableOf`, `TableSpin`,
+   `TableCold`, `TableMap`, `TableScan`, `TableTake`, `TableDefer`,
+   then connect, then the flatMap layers): build a `Core`, return
+   `full a a* core`, delete the builder's own one-sided proofs. A
+   builder whose boundary is not literally `bdP`/`bd` carries its
+   `bcorr` along the `SameBd` it already proves for `Out`.
+3. When every builder is through `full`: `Out.rel` becomes a `Core`,
+   `bd-pin`/`bd-pin*` go, readers call the general lemmas directly,
+   and `Rel` is deleted.
+4. Separately: give `Rel.pb-few` a row hypothesis (its one reader,
+   `RootErasure.pb-list`, has one). Then `pb-few` leaves `Core` too.
