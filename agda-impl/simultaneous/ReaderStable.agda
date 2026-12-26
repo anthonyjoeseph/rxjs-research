@@ -161,7 +161,7 @@ module ReaderStable {Γ A} n (s : Obs Timeline Γ A)
         where
           y  = X′.end-img x
           xh = src-row N′ m
-          r  = mk (proj₁ (rel-pull R₀ le xh tt (nl-ev (Rel.corr R₀ N′) xh (λ ())) (clear-src cl (end-past xh y))))
+          r  = mk (proj₁ (rel-pull R₀ le xh tt (nl-ev (Rel.corr R₀ N′) xh (λ ())) (clear-src {N} {φ₀ N′ h} {φᵣ N′ k} cl (end-past xh y))))
           y₀ : TR (Q N) (φᵣ N′ k) end
           y₀ = proj₂ (upto (Cuts.Bounded.fwd (rd-bounded* ad*) {N} {φᵣ N′ k} cl le) (≼-refl {φᵣ N′ k})) y
 
@@ -173,7 +173,7 @@ module ReaderStable {Γ A} n (s : Obs Timeline Γ A)
           im′ : φᵣ N′ (h ⊕ [ sub q ]) ≡ imgAt N′ (φ₀ N′ h)
           im′ = X′.φ-at (X′.end-off x ne)
           cl₀ : Clear₀ N (φ₀ N′ h)
-          cl₀ = clear-src cl (subst (φ₀ N′ h ≼_) (sym im′) (img-past* N′ (φ₀ N′ h)))
+          cl₀ = clear-src {N} {φ₀ N′ h} {φᵣ N′ (h ⊕ [ sub q ])} cl (subst (φ₀ N′ h ≼_) (sym im′) (img-past* N′ (φ₀ N′ h)))
           pl  = rel-pull R₀ le xh un nl cl₀
           x₀  = proj₁ pl
           nl₀ = proj₁ (proj₂ pl)
@@ -218,7 +218,7 @@ module ReaderStable {Γ A} n (s : Obs Timeline Γ A)
                 ; (_ , inj₂ lt)        → ef₀ , inj₂ (subst (Rel.Late R₀ N) (sym (X.up-sub h)) (late₀ (subst (Rel.Late R₀ N′) (X′.up-sub h) lt))) }
             where
               cl₀ : Clear₀ N l₀
-              cl₀ = clear-src cl (put-past* N′ l₀)
+              cl₀ = clear-src {N} {l₀} {putAt N′ l₀} cl (put-past* N′ l₀)
               pp : TR (S N) h e₀ × Rel.Put R₀ N h l₀ × Cuts.Clear (λ M → TR (S M)) (Rel.Bd R₀) N h × (Rel.Late R₀ N′ h → Rel.Late R₀ N h)
               pp = rel-put-pull R₀ le (src-row N′ m) (subst (λ z → Rel.Put R₀ N′ z l₀) (X′.up-sub h) pu) cl₀
               late₀ = proj₂ (proj₂ (proj₂ pp))
