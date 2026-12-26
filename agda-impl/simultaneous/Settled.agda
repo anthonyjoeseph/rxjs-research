@@ -58,11 +58,14 @@ open import simultaneous.TreeBounded using (tree-bounded)
 
 -- Before a cut's boundaries, a deeper cut holds its rows, and it the
 -- deeper's.
+-- The settled prefix at `N` reaches `k`.
+record Reaches {X : Set} (c : ℕ → EmissionSet X) (Bd : ℕ → Pos → Tag → Set) (N : ℕ) (k : Pos) : Set where
+  constructor reaches
+  field clear : Cuts.Clear c Bd N k
+
 module Prefix {X : Set} (c : ℕ → EmissionSet X) (Bd : ℕ → Pos → Tag → Set) where
-  -- The settled prefix at `N` reaches `k`.
-  record At (N : ℕ) (k : Pos) : Set where
-    constructor reaches
-    field clear : Cuts.Clear c Bd N k
+  At : ℕ → Pos → Set
+  At = Reaches c Bd
 
   -- The rows it holds.
   Pre : ℕ → EmissionSet X
@@ -189,7 +192,7 @@ module Run (m : Bool) (n : ℕ) {X : Set} (R : Obs Timeline [] X) (p : Pos) (ok 
   -- A RUN THAT HALTS HAS NO BOUNDARY LEFT: past the count of its rows a
   -- cut would have more than all of them before one.
   halts : (ks : List Pos) → (∀ {k e} → run k e → k ∈ ks) → Eventually λ N → ∀ {b g} → Bd N b g → ⊥
-  halts ks every = proj₁ (settle (fw p)) , λ N le {b} bd → ≺-irrefl {b} (At.clear (proj₂ (settle (fw b)) N le) bd)
+  halts ks every = proj₁ (settle (fw p)) , λ N le {b} bd → ≺-irrefl {b} (Reaches.clear (proj₂ (settle (fw b)) N le) bd)
     where
       fw : ∀ q → Few run q
       fw q = ks , λ x _ → every x
