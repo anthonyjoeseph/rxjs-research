@@ -41,7 +41,7 @@ open import simultaneous.CutParts using (merge-tr→; merge-tr←)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
-open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev; Same)
+open import simultaneous.TableCorr using (same-trans; OkAt; Rel; Corr; nl-ev; Same)
 open import simultaneous.TableKit using (TR; m-ss; m-ee; ends) renaming (M to Matches)
 open import simultaneous.Attribution using (Live)
 open import simultaneous.TakeCut using (inst-⊕)
@@ -757,10 +757,12 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     lane-same-at : ∀ {q a st st′ S₀ S₀′} → st ≡ st′ → (d : Admits Dc st) (d′ : Admits Dc st′) (ad₀ ad₀′ : Admits (lw env) (q ⊕ [ ix 1 ]))
                  → (al₀ : Aligned (maps env) ρ S₀ (q ⊕ [ ix 1 ]) (laneX st)) (al₀′ : Aligned (maps env) ρ S₀′ (q ⊕ [ ix 1 ]) (laneX st′))
                  → (lk₀ : LinkedOn (maps env) ρ S₀ (q ⊕ [ ix 1 ]) (laneX st)) (lk₀′ : LinkedOn (maps env) ρ S₀′ (q ⊕ [ ix 1 ]) (laneX st′))
-                 → ∀ M y → Same (Out.rel (Ls a (trig st′) cl-tab sh-tab tt-tab (utrig st′) ttD shD clD (trigD st′ d′) (q ⊕ [ ix 1 ]) (laneX st′) ad₀′ (laneAdm st′ d′) al₀′ lk₀′))
-                                 (Out.rel (Ls a (trig st) cl-tab sh-tab tt-tab (utrig st) ttD shD clD (trigD st d) (q ⊕ [ ix 1 ]) (laneX st) ad₀ (laneAdm st d) al₀ lk₀)) M y
-    lane-same-at {q} {a} {st} refl d d′ ad₀ ad₀′ al₀ al₀′ lk₀ lk₀′ =
-      Lc a (trig st) cl-tab sh-tab tt-tab (utrig st) ttD shD clD (trigD st d′) (trigD st d) (q ⊕ [ ix 1 ]) (laneX st) ad₀′ ad₀ (laneAdm st d′) (laneAdm st d) al₀′ al₀ lk₀′ lk₀
+                 → ∀ M y → Same (Out.rel (to-lane d′ (Ls a (trig st′) cl-tab sh-tab tt-tab (utrig st′) ttD shD clD (trigD st′ d′) (q ⊕ [ ix 1 ]) (laneX st′) ad₀′ (laneAdm st′ d′) al₀′ lk₀′)))
+                                 (Out.rel (to-lane d (Ls a (trig st) cl-tab sh-tab tt-tab (utrig st) ttD shD clD (trigD st d) (q ⊕ [ ix 1 ]) (laneX st) ad₀ (laneAdm st d) al₀ lk₀))) M y
+    lane-same-at {q} {a} {st} refl d d′ ad₀ ad₀′ al₀ al₀′ lk₀ lk₀′ M y =
+      same-trans (from-lane d′ _) (same-trans
+        (Lc a (trig st) cl-tab sh-tab tt-tab (utrig st) ttD shD clD (trigD st d′) (trigD st d) (q ⊕ [ ix 1 ]) (laneX st) ad₀′ ad₀ (laneAdm st d′) (laneAdm st d) al₀′ al₀ lk₀′ lk₀ M y)
+        (onto-lane d _))
 
     mg-lane-same : ∀ {N N′ q a} (xo : oM N q (out a)) (xo′ : oM N′ q (out a)) → st* N q ≡ st* N′ q
                  → ∀ M y → Same (Out.rel (LaneRec.lane (RC N′ xo′))) (Out.rel (LaneRec.lane (RC N xo))) M y

@@ -183,7 +183,7 @@ module Erased (n : ℕ) {A : Set} (P : Obs Timeline [] A) (Q : Obs Timeline [] (
   module CQ = Cut n Q core₀ (tt , λ ())
 
   open Top top using (deaf) renaming (rel to R)
-  open Rel R using (φ; Put; Late; bk; in-bk; pb-few; bounded; bounded*; bcorr) renaming (corr to C)
+  open Rel R using (φ; Put; Late; bounded; bounded*; bcorr) renaming (corr to C)
   open Same R deaf
   open Lead n P top
 
@@ -222,11 +222,11 @@ module Erased (n : ℕ) {A : Set} (P : Obs Timeline [] A) (Q : Obs Timeline [] (
 
   plain-deep : ∀ {q} (fw : Few t q) {N} → CP.bound fw ≤ N → ClP N q
   plain-deep {q} fw {N} le bd = few-clear true n P root ok-root (proj₁ fw) (deep le)
-    (λ {y} x yq → proj₂ fw (proj₂ (upto (CP.cut-at fw le) (≺→≼ {y} {q} yq)) x) yq) (Top.bd-in top bd)
+    (λ {y} x yq → proj₂ fw (proj₂ (upto (CP.cut-at fw le) (≺→≼ {y} {q} yq)) x) yq) bd
 
   elab-deep : ∀ {q} (fw : Few u q) {N} → CQ.bound fw ≤ N → ClQ N q
   elab-deep {q} fw {N} le bd = few-clear false n Q core₀ ((tt , λ { (_ , ()) }) , tt) (proj₁ fw) (deep le)
-    (λ {y} x yq → proj₂ fw (proj₂ (upto (CQ.cut-at fw le) (≺→≼ {y} {q} yq)) x) yq) (Top.bd-in* top bd)
+    (λ {y} x yq → proj₂ fw (proj₂ (upto (CQ.cut-at fw le) (≺→≼ {y} {q} yq)) x) yq) bd
 
   -- Live in the run, live in a clear cut, and back.
   live-in : ∀ {N k} → ClP N k → Live t k → Live (cP N) k
@@ -397,21 +397,24 @@ module Erased (n : ℕ) {A : Set} (P : Obs Timeline [] A) (Q : Obs Timeline [] (
   ------------------------------------------------------------------------
   -- Finitely many
 
+  -- A cut's rows.
+  rows : ℕ → List Pos
+  rows N = keys (listC (3 + N) n P [] root)
+
   bk-few : ∀ {l e} → u l e → Few u l → Σ (List Pos) λ ks → ∀ {k} → Img k l → k ∈ ks
-  bk-few {l} _ fw = up-to (λ N → bk N l) B , λ { (N , _ , o , eq) → [ (λ le → in-up (λ N → bk N l) le (own o eq)) , (λ le → in-up (λ N → bk N l) ≤-refl (back le o eq)) ]′ (≤-total N B) }
+  bk-few {l} _ fw = up-to rows B , λ { (N , _ , o , eq) → [ (λ le → in-up rows le (own o)) , (λ le → in-up rows ≤-refl (back le o eq)) ]′ (≤-total N B) }
     where
       B = CQ.bound fw
 
-      own : ∀ {N k} → Mine N k → l ≡ φ N k → k ∈ bk N l
-      own {N} {k} (_ , x , un , nl) eq = subst (λ z → k ∈ bk N z) (sym eq) (in-bk x un nl)
+      own : ∀ {N k} → Mine N k → k ∈ rows N
+      own (_ , x , _) = in-keys x
 
-      back : ∀ {N k} → B ≤ N → Mine N k → l ≡ φ N k → k ∈ bk B l
-      back {N} {k} le o eq = let (o₀ , eq₀ , _) = pull {B} {N} {k} le o (subst (ClQ B) eq (elab-deep {l} fw ≤-refl)) in own o₀ (trans eq (sym eq₀))
+      back : ∀ {N k} → B ≤ N → Mine N k → l ≡ φ N k → k ∈ rows B
+      back {N} {k} le o eq = own (proj₁ (pull {B} {N} {k} le o (subst (ClQ B) eq (elab-deep {l} fw ≤-refl))))
 
   pb-list : ∀ {l e} → u l e → Few u l → Σ (List Pos) λ ks → ∀ {k} → PB k l → k ∈ ks
-  pb-list {l} _ fw = up-to (λ N → proj₁ (pb-few N l)) B ,
-    λ { (N , _ , (_ , x) , pk) → [ (λ le → in-up (λ N → proj₁ (pb-few N l)) le (proj₂ (pb-few N l) pk))
-                                 , (λ le → in-up (λ N → proj₁ (pb-few N l)) ≤-refl (proj₂ (pb-few B l) (proj₁ (proj₂ (rel-put-pull R le x pk (elab-deep {l} fw ≤-refl)))))) ]′ (≤-total N B) }
+  pb-list {l} _ fw = up-to rows B ,
+    λ { (N , _ , (_ , x) , pk) → [ (λ le → in-up rows le (in-keys x)) , (λ le → in-up rows ≤-refl (in-keys (proj₁ (rel-put-pull R le x pk (elab-deep {l} fw ≤-refl))))) ]′ (≤-total N B) }
     where
       B = CQ.bound fw
 

@@ -44,7 +44,7 @@ open import simultaneous.SibPos using (sib-in; sib-out)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.TableCorr using (Rel; OkAt)
 open import simultaneous.TableDen using (Admits; Aligned; admits-step; alignedAt-⊕; dbd; tab-at; under-w)
-open import simultaneous.TableEnv using (EnvR; HangFrom; HangTo; Out; Rest; RestAt; SameBd; lw; lw*; maps)
+open import simultaneous.TableEnv using (EnvR; HangFrom; HangTo; Out; Rest; RestAt; lw; lw*; maps)
 open import simultaneous.TableFair using (BdFair; EnvCut; Fair; LinkedOn; Meet; fair-dn; fair-ext; fair-ord; fair-rt; good; ord-meet; seat-dn; seat-of; clears; puts; seat-root)
 open import simultaneous.TableHot using (SrcHang; module ConnEnv)
 open import simultaneous.Readings using (instantOf)
@@ -74,7 +74,7 @@ module ConnHangs {Γ A} n (s : Obs Timeline Γ A)
   open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (A1; A1*; to-src; ct-sib-fair)
 
   private
-    RS : Rel Sp (Tab n s ρ A1) (Tab* n ρι s ρ* A1*) A1 A1*
+    RS : Rel Sp (Tab n s ρ A1) (Tab* n ρι s ρ* A1*) (bdP n s ρ uρ (dbd (lw env)) A1) (bd n (elab ρι s) ρ* uρ* (dbd (lw* env)) A1*) A1 A1*
     RS = Out.rel Rs
 
     RR : Rest (maps env) ρ RS

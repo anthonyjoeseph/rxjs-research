@@ -53,7 +53,7 @@ open import quickcheck.Tabled using (hotOf; Row; rows; ends; anyᵇ; values; aft
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; listC-is; listC-ok; listC-exact; UncutEnv; connected-is)
 open import simultaneous.InstEmit using (valuesOf)
-open import simultaneous.TableCorr using (Same; Rel; Side; Corr; keys; in-keys; nl-ev; OkAt; okAt)
+open import simultaneous.TableCorr using (Same; same; Rel; Side; Corr; keys; in-keys; nl-ev; OkAt; okAt)
 open import simultaneous.TableKit using (TR; Got; got-bind)
 open import simultaneous.Horizon using (Tag; module Cuts)
 open import simultaneous.HorizonTree using (bd; bdP; join-bd; BdEnv; Cut)
@@ -829,6 +829,17 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
               → Out n (f a′) ρ uρ ρι⁴ (λ N′ → trig stE N′ ∷ ρ*c N′) (utrig stE) (maps env) Sl (lw env) (den-cons (trigD stE adm*)) st (laneX stE)
               → Out n (f a′) ρ uρ ρι⁴ (λ N′ → trig stE N′ ∷ ρ*c N′) (utrig stE) (maps env) Sl (lw env) (laneDen stE adm*) st (laneX stE)
       to-lane adm* O = O
+
+      -- It maps as the record does, and back.
+      from-lane : ∀ {a′ st stE Sl} (adm* : Admits Dc stE)
+                    (O : Out n (f a′) ρ uρ ρι⁴ (λ N′ → trig stE N′ ∷ ρ*c N′) (utrig stE) (maps env) Sl (lw env) (den-cons (trigD stE adm*)) st (laneX stE)) {N y}
+                → Same (Out.rel (to-lane adm* O)) (Out.rel O) N y
+      from-lane adm* O = same refl (λ nl → nl) (λ l → l) (λ pl → pl)
+
+      onto-lane : ∀ {a′ st stE Sl} (adm* : Admits Dc stE)
+                    (O : Out n (f a′) ρ uρ ρι⁴ (λ N′ → trig stE N′ ∷ ρ*c N′) (utrig stE) (maps env) Sl (lw env) (den-cons (trigD stE adm*)) st (laneX stE)) {N y}
+                → Same (Out.rel O) (Out.rel (to-lane adm* O)) N y
+      onto-lane adm* O = same refl (λ nl → nl) (λ l → l) (λ pl → pl)
 
     -- A lane related at a cut: its value, its two subscriptions, its
     -- record.

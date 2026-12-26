@@ -32,7 +32,7 @@ open import denotation.Laws.Modulus using (upto; few-ind; ≼-refl; ≺→≼; �
 import quickcheck.Tabled as Tb
 open import simultaneous.Attribution using (Live; One; Shown)
 open import simultaneous.HorizonCorr using (Own; OwnPut; module Inter)
-open import simultaneous.Horizon using (module Cuts)
+open import simultaneous.Horizon using (Tag; module Cuts)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.Instants using (_≺ⁱ_; ≺-instant; instant-≺)
 open import simultaneous.Readings using (instantOf)
@@ -46,8 +46,8 @@ visible-un : ∀ {X : Set} {e : Ev X} → Visible e → Unpinned e
 visible-un {e = out _} _ = tt
 visible-un {e = end}   _ = tt
 
-module Same {A : Set} {Pt : ℕ → Maybe (Tb.Listed A)} {Qt : ℕ → Maybe (Tb.Listed (IE A))} {s s* : Pos}
-  (R : Rel Every Pt Qt s s*) (deaf : ∀ {N m} → ¬ Rel.Hd R N m) where
+module Same {A : Set} {Pt : ℕ → Maybe (Tb.Listed A)} {Qt : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {s s* : Pos}
+  (R : Rel Every Pt Qt H H* s s*) (deaf : ∀ {N m} → ¬ Rel.Hd R N m) where
   open Rel R using (φ; Put; Late; Bd; Bd*; bounded; bounded*; bcorr) renaming (corr to C)
 
   cP : ℕ → EmissionSet A

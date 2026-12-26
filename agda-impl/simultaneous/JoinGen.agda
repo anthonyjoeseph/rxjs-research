@@ -43,13 +43,13 @@ open import simultaneous.TreeBounded using (tree-bounded)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev; off*-mark)
+open import simultaneous.TableCorr using (Side; OkAt; Rel; Corr; nl-ev; off*-mark)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.HorizonCorr using (ix0-first; module Inter; Own; OwnPut; _∪²_; Btw; PB; PA; module SubX)
 open import simultaneous.TablePos using (asRow; asRoot; asPut; Ren; wk; Tab*; _⊕ˡ_; ⊑-⊕ˡ)
 open import simultaneous.TableDen using (Aligned; Admits; dbd; tab-at)
 open import simultaneous.TableFair using (EnvCut; Meet; LinkedOn; BdFair; Fair; Hung; Seated; seat-dn) renaming (seat-of to seated-at)
-open import simultaneous.TableEnv using (cut-to; cut-from; World; EnvR; maps; lw; lw*; SameBd; Out; RestAt)
+open import simultaneous.TableEnv using (cut-to; cut-from; World; EnvR; maps; lw; lw*; Out; RestAt)
 open import simultaneous.Hung using (hung-row; hung-put; hung-shown)
 open import simultaneous.SrcSeen using (SrcShown; fewer)
 open import simultaneous.MergeCorr using (module MergeCorr)
@@ -373,18 +373,14 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
           to′ : ∀ {b g} → BdoM N b g → Σ Pos λ b* → Σ Tag λ g* → BdoM* N b* g* × JP.IO.Between N b b* × JP.IO.Placed N b b* × OX N b b* × JP.IO.TagToX N (OX N) g g*
           to′ x =
-            let x₀ = x
-                (b* , g* , y , btw , pa , xr , tg) = C.to x₀
-                y′ = y
-            in b* , g* , g-each-bd← N y′ , g-o-btw N (mark x) (mark y′) btw , both (mark x) (mark y′) btw pa , ox xr , tagTo x y′ tg
+            let (b* , g* , y , btw , pa , xr , tg) = C.to x
+            in b* , g* , g-each-bd← N y , g-o-btw N (mark x) (mark y) btw , both (mark x) (mark y) btw pa , ox xr , tagTo x y tg
 
           from′ : ∀ {b* g*} → BdoM* N b* g* → Σ Pos λ b → Σ Tag λ g → BdoM N b g × JP.IO.Between N b b* × JP.IO.Placed N b b* × OX N b b* × JP.IO.TagFromX N (OX N) g g*
           from′ y =
             let y′ = g-each-bd→ N y
-                y₀ = y′
-                (b , g , x , btw , pb , xr , tg) = C.from y₀
-                x′ = x
-            in b , g , x′ , g-o-btw N (mark x′) (mark y′) btw , both (mark x′) (mark y′) btw pb , ox xr , tagFrom x′ y′ tg
+                (b , g , x , btw , pb , xr , tg) = C.from y′
+            in b , g , x , g-o-btw N (mark x) (mark y′) btw , both (mark x) (mark y′) btw pb , ox xr , tagFrom x y′ tg
 
       ----------------------------------------------------------------------
       -- A LANE'S PAIR: its record's; a lane row's image the record's
@@ -626,13 +622,13 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         gap-o N b₀ y = Cuts.Bounded.gap (jtree op) (bd→ N (outerB b₀)) (tr← y)
 
         gap-o* : ∀ N {b g y e} → BdoM* N b g → MJ*.Jc N y e → ¬ y ⊑ b
-        gap-o* N b₀ y = Cuts.Bounded.gap (jbounded* op) (bd*→ N (outerB b₀)) (tr*← y)
+        gap-o* N b₀ y = Cuts.Bounded.gap (Side.bounded (core-side op)) (bd*→ N (outerB b₀)) (tr*← y)
 
         held-o : ∀ N {b r y e} → BdoM N b (held r) → MJ.Jc N y e → ¬ y ⊑ r
         held-o N b₀ y yr = gap-o N b₀ y (⊑-trans yr (Cuts.Bounded.held-under (jtree op) (bd→ N (outerB b₀))))
 
         held-o* : ∀ N {b r y e} → BdoM* N b (held r) → MJ*.Jc N y e → ¬ y ⊑ r
-        held-o* N b₀ y yr = gap-o* N b₀ y (⊑-trans yr (Cuts.Bounded.held-under (jbounded* op) (bd*→ N (outerB b₀))))
+        held-o* N b₀ y yr = gap-o* N b₀ y (⊑-trans yr (Cuts.Bounded.held-under (Side.bounded (core-side op)) (bd*→ N (outerB b₀))))
 
         img-hand : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c} → oM N q (out a) → Runs N q → Lane N q a c end → ¬ Off N q c → Hand N c
                  → Σ (Ev (IE B)) (MJ*.Jc N (φ′ N (c ⊕ [ ix 0 ])))

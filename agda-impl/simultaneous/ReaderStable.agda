@@ -90,7 +90,7 @@ module ReaderStable {Γ A} n (s : Obs Timeline Γ A)
   clear-src : ∀ {N l m} → Clearᵣ N m → l ≼ m → Clear₀ N l
   clear-src {N} {l} {m} cl le {b} {g} bd₀ = ≼-≺-≺ {l} {m} {b} le
     (cl (read-bd← n′ (here refl) ρ*′ uρ*′ (dbd D*′) q* (subst (λ B → B N b g) (sym hD*-bd)
-      (annotate-to n (elab ρι s) ρ* uρ* (dbd (lw* env)) (p* ⊕ [ ix 1 ]) (to (Out.bd-pin* Rs) bd₀)))))
+      (annotate-to n (elab ρι s) ρ* uρ* (dbd (lw* env)) (p* ⊕ [ ix 1 ]) bd₀))))
 
   module _ {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*) where
 

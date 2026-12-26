@@ -16,7 +16,7 @@ open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]) renaming (map₁ to �
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (⊤; tt)
 open import Function using (_⇔_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; inside; _⊕_)
@@ -347,3 +347,10 @@ record Same {A} {Sp Sp′ : ℕ → Set} {P P′ : ℕ → Maybe (Tb.Listed A)} 
     lt→ : Rel.Late R N y → Rel.Late R′ N y
     put→ : ∀ {l} → Rel.Put R N y l → Rel.Put R′ N y l
 open Same public
+
+-- Alike records compose, over three subscriptions of one stream.
+same-trans : ∀ {A} {Sp₁ Sp₂ Sp₃ : ℕ → Set} {P₁ P₂ P₃ : ℕ → Maybe (Tb.Listed A)} {Q₁ Q₂ Q₃ : ℕ → Maybe (Tb.Listed (IE A))}
+             {H₁ H₂ H₃ J₁ J₂ J₃ : ℕ → Pos → Tag → Set} {s₁ s₂ s₃ s₁* s₂* s₃*}
+             {R₁ : Rel Sp₁ P₁ Q₁ H₁ J₁ s₁ s₁*} {R₂ : Rel Sp₂ P₂ Q₂ H₂ J₂ s₂ s₂*} {R₃ : Rel Sp₃ P₃ Q₃ H₃ J₃ s₃ s₃*} {N y}
+           → Same R₁ R₂ N y → Same R₂ R₃ N y → Same R₁ R₃ N y
+same-trans a b = same (trans (φ≡ a) (φ≡ b)) (λ nl → nl→ b (nl→ a nl)) (λ l → lt→ b (lt→ a l)) (λ pl → put→ b (put→ a pl))

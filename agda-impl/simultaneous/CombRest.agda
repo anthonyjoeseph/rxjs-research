@@ -34,7 +34,7 @@ open import denotation.Laws.Modulus using (≺-≼-≺; ≼-≺-≺; ≺→≼; 
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled.Exact.Base using (fromT)
 open import simultaneous.Listing using (listC; UncutEnv)
-open import simultaneous.TableCorr using (OkAt; Rel; Corr)
+open import simultaneous.TableCorr using (Side; OkAt; Rel; Corr)
 open import simultaneous.TableKit using (TR; M) renaming (ends to end-m)
 open import simultaneous.Horizon using (Tag; held)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; _∪²_; PW; pw-∪; pw-sub)
@@ -74,7 +74,7 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (jbd; jbd*; Pd; P; Src; Lanes; LanesCoh; srcPins; pd-keep; src-show; sp*; ρ*s; uρ*s; shared; Ds; ad₄; shD; Dh; uρ*h; Dc; core; inner; body; ρ*c; ρ*h; c₁; c₂; c₃; sh-tab; cl-tab; uρ*c; pd-sub; core-flat; ρι⁴; ad₁)
+  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (jbd; jbd*; Pd; P; Src; Lanes; LanesCoh; srcPins; pd-keep; src-show; sp*; ρ*s; uρ*s; shared; Ds; ad₄; shD; Dh; uρ*h; Dc; core; inner; body; ρ*c; ρ*h; c₁; c₂; c₃; sh-tab; cl-tab; uρ*c; pd-sub; core-side; ρι⁴; ad₁)
   open Combs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CombTab)
   open CombEnd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (srcZs)
   open LayerHots n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (CoreQ; sh-tr; cl-tr; sh-end-uniq; sh-past; cb-row-under; sh-read; core-end; core-off; cl-end-to)
@@ -158,7 +158,7 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         before = RestAt.put-past Rs N xe tt nl x′ (pu , e″ , y) lt
         go : ∀ zs → l′ ≡ Rel.φ R N k ⊕ zs → ⊥
         go []      e = ≺-irrefl {Rel.φ R N k} (subst (Rel.φ R N k ≺_) (trans e (⊕-identityʳ (Rel.φ R N k))) before)
-        go (a ∷ w) e = core-flat {op} {N} yφ (subst (λ z → TR (CoreQ op N) z e″) e y)
+        go (a ∷ w) e = Side.flat (core-side op) {N} yφ (subst (λ z → TR (CoreQ op N) z e″) e y)
 
     -- The lanes' end the scan reads is the image of the lanes' flatMap's
     -- one end, before a put past it and off it.

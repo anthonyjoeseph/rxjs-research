@@ -44,12 +44,13 @@ open import quickcheck.Tabled using (hotOf)
 open import simultaneous.SObs using (lone; ext; module Elaborate)
 open import simultaneous.Listing using (UncutEnv; connected-is)
 open import simultaneous.TableCorr using (Rel; OkAt; keys; in-keys; nl-ev)
+open import simultaneous.HorizonTree using (bd; bdP)
 open import simultaneous.TableKit using (Rows; TR; Got)
 open import simultaneous.ListTR using (tr-at)
 open import denotation.Up using (up; up-⊕)
 open import simultaneous.TablePos using (Ren; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; _⊕ˡ_; ⊑-⊕ˡ; Lvl; cut; shownᵇ; ⊕-ˡ; ψ)
 open import simultaneous.TableHot using (reader*; annZs; module ConnEnv)
-open import simultaneous.TableDen using (Aligned; Admits; tab-func; tab-flat; tab-at; admits-ix)
+open import simultaneous.TableDen using (dbd; Aligned; Admits; tab-func; tab-flat; tab-at; admits-ix)
 open import simultaneous.TableFair using (lv-of; LinkedOn)
 open import simultaneous.TableEnv using (Out; out; EnvR; lw; lw*)
 open import simultaneous.TableFlat using (in-if; module TabRows)
@@ -96,7 +97,9 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
   Q = Tab* n′ (ext ρι) (connected (here refl)) ρ*′ q*
 
   -- The source's record and its two tables.
-  R₀ : Rel Sp₀ (Tab n s ρ (p ⊕ [ ix 1 ])) (Tab* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])) (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
+  R₀ : Rel Sp₀ (Tab n s ρ (p ⊕ [ ix 1 ])) (Tab* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]))
+           (bdP n s ρ uρ (dbd (lw env)) (p ⊕ [ ix 1 ])) (bd n (elab ρι s) ρ* uρ* (dbd (lw* env)) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]))
+           (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
   R₀ = Out.rel Rs
 
   S : ℕ → Maybe (Tb.Listed A)
@@ -134,15 +137,6 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
   -- A row is late where its source row is a pin or late.
   Lateᵣ : ℕ → Pos → Set
   Lateᵣ N y = endAt (P N) y ≡ false × ((Σ Pos λ r → TR (S N) (up y) (pin r)) ⊎ Rel.Late R₀ N (up y))
-
-  bkᵣ : ℕ → Pos → List Pos
-  bkᵣ N _ = keys (P N)
-
-  rd-in-bk : ∀ {N k e} → TR (P N) k e → Unpinned e → ¬ Lateᵣ N k → k ∈ bkᵣ N (φᵣ N k)
-  rd-in-bk x _ _ = in-keys x
-
-  rd-pb-few : ∀ N l → Σ (List Pos) λ ks → ∀ {k} → Putᵣ N k l → k ∈ ks
-  rd-pb-few N l = keys (P N) , λ pt → in-keys (proj₂ (proj₁ pt))
 
   -- One event at a position, none under another: each table is listed
   -- off its lawful emission set.
