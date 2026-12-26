@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE SCAN'S LANE COUNTER, AGAINST THE LANES THEMSELVES.  Each lane counts
 -- its own routes and tells them in its `laneDone`, which the scan takes off

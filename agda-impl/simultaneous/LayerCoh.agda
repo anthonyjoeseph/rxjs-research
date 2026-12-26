@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE FLATMAP'S MAP IS ITS LANES' (`flat-coh`): the flatMap's record reads
 -- as the lanes' flatMap's re-emitted and the source's pins put (`Over`),

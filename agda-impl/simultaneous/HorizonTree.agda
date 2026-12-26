@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHERE A PROGRAM'S CUTS HANG, READ OFF ITS TREE.  A program's cut at
 -- `N` is its listing at depth `N` (`Cut`), and its boundaries there are

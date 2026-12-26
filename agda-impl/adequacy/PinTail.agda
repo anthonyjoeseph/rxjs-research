@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A PIN OF A BURST BEGUN BEFORE THE CURSOR lies in what the node's isles
 -- still run, but for finitely many.  A pin is held by the connect that

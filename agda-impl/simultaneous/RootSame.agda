@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A CLOSED PROGRAM'S IMAGES ACROSS CUTS.  A row clear at a cut and at a
 -- deeper one may be imaged at another position there: only a row the

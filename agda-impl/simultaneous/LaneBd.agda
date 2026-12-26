@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A LANE'S BOUNDARIES ARE `laneˢ`'S.  The elaborated lane hangs inside
 -- `laneˢ`'s lane part, read by the inner connect's source, so `laneˢ`

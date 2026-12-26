@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE PROGRAM'S OWN RECORD (`Top`): its tables and its elaboration's at
 -- every cut, corresponding, with what a closed program adds.  The

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE LANES COUNTER IS AT MOST WHAT LIVE LANES HOLD OF ITS INSTANT
 -- (`lanes-held`).  Along a run each lane keeps its own count (`OC`), and

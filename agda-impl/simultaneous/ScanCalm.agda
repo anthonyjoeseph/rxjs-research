@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A CALM RUN KEEPS THE SCAN'S OUTER ROUTES: a row of no outer, with no
 -- over and no `outerDone`, whose begins name the scan's instant, keeps

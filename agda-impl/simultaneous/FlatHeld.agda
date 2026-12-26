@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- FLATMAP'S SCAN HOLDS ROUTES ONLY FROM A LANE'S END, IN ITS INSTANT
 -- (`held-onset`).  Only a `laneDone` adds to what is held, and only from

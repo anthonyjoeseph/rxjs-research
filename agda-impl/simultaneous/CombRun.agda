@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHAT THE SCANNED STREAM MEETS, READ BACK AS WHAT ITS SOURCE MEETS, row
 -- for row and position for position, for a source read at any

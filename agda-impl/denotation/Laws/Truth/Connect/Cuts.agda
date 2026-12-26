@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A CONNECT'S CUTS AND SPIN ROWS, over a source and a body each read
 -- against the next.  The connect's cuts are its source's cuts it shows a

@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 -- ROWS A TABLE HOLDS, READ OFF HOW IT IS LISTED: a lane's value among a
 -- merge's rows, a hot's row its `proper` keeps, a row a rejoin shows, an
 -- `of`'s value past its subscription; and the order of positions that

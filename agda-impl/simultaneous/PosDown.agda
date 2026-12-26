@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- GOING DOWN A WALK: a cut alike, a placement and an order kept down
 -- any labels; and a descendant's lane found in its ancestor.

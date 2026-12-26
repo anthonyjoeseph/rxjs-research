@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A COLD LEAF.  Subscribed, its tape is its timeline's stream from the
 -- subscription, and owes every row of it.  A value or its end delivered

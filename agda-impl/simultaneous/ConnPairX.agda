@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A CONNECT'S PARTNERS CUT ALIKE WHAT ITS PARTS' DO.  `Pair`
 -- partners the connect's boundaries; here each pair carries more (`Z`),

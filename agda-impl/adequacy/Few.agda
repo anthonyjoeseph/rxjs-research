@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A NODE'S PAST BELOW ITS LEAST KEY IS FINITE: of the rows a node still
 -- owes, finitely many lie before the least key its subtree holds.  A

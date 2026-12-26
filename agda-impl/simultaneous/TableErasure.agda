@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE ERASURE, over the one record of the two programs' tables: the
 -- program's elaboration where the top subscribes it

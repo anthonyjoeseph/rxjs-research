@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE ELABORATED SOURCE READ BY `each` (`MergeEach.Each`).  The shared
 -- hot is the share's table kept up to its end: the child's rows past its

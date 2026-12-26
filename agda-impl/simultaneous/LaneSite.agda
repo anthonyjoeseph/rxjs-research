@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHERE A LANE'S `laneDone` SITS (`lane-site`).  The lane fails its take
 -- just past the frame value `v₂` whose scan step reads the `laneDone`, and

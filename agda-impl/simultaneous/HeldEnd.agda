@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE SCAN'S SOURCE AT ITS END: past the last branch's end the scan
 -- still counts a route of the end's instant (`end-tot`).

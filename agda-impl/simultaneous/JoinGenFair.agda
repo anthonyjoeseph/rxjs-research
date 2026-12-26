@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A SEATED JOINER'S ROWS AMONG THE LANES (`GenFair`): whatever subscribes
 -- under a live row of the joiner is seated, sees the joiner's other rows

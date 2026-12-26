@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 -- AN EVALUATOR, BY THE EQUATIONS ITS FORMERS SATISFY.  The meaning, its
 -- approximants and their cuts read every former but `cold` and `defer`
 -- alike.  A fact proved over any evaluator that `Reads` holds of each of

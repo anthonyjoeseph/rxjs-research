@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE SCAN'S COUNT PAST A POINT (`CombShut`): where its rows' begins
 -- all name one instant, the count stays of it and rises from none only at

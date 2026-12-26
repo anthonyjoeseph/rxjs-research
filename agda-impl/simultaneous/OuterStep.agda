@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A JOINER OVER AN `each` OF A HOT SHOWS A ROW FOR EVERY ONE OF THE HOT'S
 -- (`Step.hot-core`), in the hot row's instant: the hot's skip or value as

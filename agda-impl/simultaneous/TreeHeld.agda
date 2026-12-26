@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHAT A CUT HOLDS BEFORE EACH BOUNDARY (`tree-backed`).  A program's cut
 -- at `N` stops short of a boundary only after as many rows of its hang as

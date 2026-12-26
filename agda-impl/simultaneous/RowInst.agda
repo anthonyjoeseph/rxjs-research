@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 -- WHERE AN OPERATOR'S ROWS LIE IN TIME: in instants its inputs' rows
 -- lie in.  `Within P t` holds when every row of `t` lies in an instant
 -- `P` keeps; each former keeps it, read one layer back.  A row a former

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE ORDER ON ROWS, AND AGREEMENT UP TO A CUT: two emission sets agree
 -- at `q` with the same rows at and below it.  How far two observables

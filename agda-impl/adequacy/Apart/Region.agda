@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 -- WHAT A NODE CAN STILL MAKE, AND WHAT KEEPS TWO APART.  Every mark
 -- owes a REGION: the positions it, and whatever it ever subscribes,
 -- can still key (`cn`, `tl`), an after it keys (`pt`), a joiner's live

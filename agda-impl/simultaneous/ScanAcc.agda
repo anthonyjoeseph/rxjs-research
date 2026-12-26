@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A SCAN'S FOLD AT A VALUE IS THE FOLD OF A RUN MET UP TO IT.  The fold
 -- names the values before it in order, each the least past the last, and

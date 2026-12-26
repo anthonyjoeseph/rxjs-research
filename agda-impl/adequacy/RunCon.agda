@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A CONNECT'S OWN MARKS, run over the cursor invariant: its body's run
 -- subscribes its source at the connect's `ix 1`, its source's attach

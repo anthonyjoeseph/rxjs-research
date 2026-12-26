@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE SCAN'S LANE COUNTER AT A WAIT.  A live lane holding a route waits on
 -- its own next row, so the lanes are idle where it is (`live-idle`), and a

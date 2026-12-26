@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE BATCHER MEETS THE PROTOCOL: walked along an elaborated run, it
 -- meets the protocol at every mark, and where it holds nothing, a mark

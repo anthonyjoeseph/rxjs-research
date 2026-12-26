@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A ROW PAST A ROW AND AT OR BEFORE A ROW UNDER IT LIES UNDER IT TOO.
 module denotation.Laws.Under where

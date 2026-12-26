@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- EVERY STEP OF THE COLD SHOWS ITS BEGIN.  A value step's value and over
 -- lie in the render that sends its begin first (`vb`, `ob`).  A

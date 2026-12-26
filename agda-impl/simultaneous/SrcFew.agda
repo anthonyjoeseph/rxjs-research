@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- FEW ROWS OF THE EACH OF A SCAN BEFORE A WAIT, FEW OF ITS SOURCE'S: a
 -- row of the source is the scan's at its position, and leaves a row of

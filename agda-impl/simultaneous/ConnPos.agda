@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE CONNECT'S POSITIONS AND CASES: where its body's and its source's
 -- subscriptions lie, and a case on a test, each branch by the test's

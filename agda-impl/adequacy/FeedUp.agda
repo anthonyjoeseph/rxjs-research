@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A BINDER'S ROW FED.  A connect's source rises at `p` while its body
 -- runs: every joiner of that binder takes the row into its inbox, keyed

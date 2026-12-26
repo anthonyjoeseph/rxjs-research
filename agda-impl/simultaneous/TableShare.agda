@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE SHARE'S LAYER: the closer's record carried out through the share's
 -- two connects to the flatMap's elaboration, the source's pins returned.

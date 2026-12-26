@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A LANE OF THE REAL FLATMAP STARTS ONCE (`start-once`).  Read at an
 -- admissible, early subscription, its lane part's share runs the program

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- SCAN, LISTED EXACTLY: the listing's level `i` holds the values
 -- `Values.Nth` counts `i`th, each with the folds ending at it.  `AccV`

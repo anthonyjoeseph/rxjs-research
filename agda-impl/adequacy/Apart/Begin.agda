@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A SUBSCRIBE KEEPS APART: whatever a subscription at `p` comes to owe
 -- sits under `p` — its values and end, its cut, a connect's source, a

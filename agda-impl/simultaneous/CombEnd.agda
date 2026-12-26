@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE COMBINED SCAN'S END (`CombEnd`): the last of its branches' ends,
 -- one row of the scan's standing for the lanes' flatMap's.  Read off the

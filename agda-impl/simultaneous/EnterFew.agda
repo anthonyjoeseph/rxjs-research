@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 -- AN UNPINNED ROW OF A READING HAS FINITELY MANY ROWS BEFORE IT: a
 -- reading is truncated, and an unpinned row waits on every row before it.
 module simultaneous.EnterFew where

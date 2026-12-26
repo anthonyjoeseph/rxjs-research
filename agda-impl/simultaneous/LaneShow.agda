@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 -- A LANE'S ROW, AS `laneˢ` SHOWS IT.  A row of the elaborated lane that
 -- lies before every end of it is a row of the share, read by the frame's
 -- second piece one label under the row: a value or a skip as it is, a pin

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A BOUNDED JOIN'S END, DECIDED off its listing's levels: each value's
 -- lane is listed at every start its schedule allows, so a lane begun

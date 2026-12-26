@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE CLOSER'S AND THE SHARE'S ROWS, READ BACK (`ShareRows`): the
 -- elaborated flatMap is three connects around the combined run, each

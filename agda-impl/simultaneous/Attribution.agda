@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHAT A READER IS TOLD, AND WHAT CARRIES IT: a row live before every end,
 -- a value read off an element, a shown row and its carrier.  The

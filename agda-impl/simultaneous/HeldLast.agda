@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE LANES' LAST `laneDone` PAST THE CLOSER'S MARK, and where it lies:
 -- under what ended last, past every exempt burst (`end-span`).

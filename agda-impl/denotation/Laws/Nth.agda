@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 -- AN OUTER'S VALUES IN ORDER.  The i-th value is a value of the outer,
 -- one position has one index, and the value at an indexed position can be
 -- any value there.

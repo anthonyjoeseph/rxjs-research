@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE CONNECT'S ROWS ORDERED, from its children's.  A live connect row
 -- is a live body row at its image, or a live source row's first child at

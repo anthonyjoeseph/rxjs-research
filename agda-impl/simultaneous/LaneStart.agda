@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A LANE SHOWS ITS `laneStart` (`lane-start-row`), and its `laneDone`
 -- FOLLOWS IT, both past its subscription (`lane-starts`).  Read down, the

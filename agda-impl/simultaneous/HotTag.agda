@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A HOT'S BOUNDARIES ARE ITS SOURCE'S, AND ITS BURST'S AGAIN, HELD BY
 -- THE SOURCE'S SUBSCRIPTION.  An elaborated source is annotated, and the annotation is

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A SOURCE'S FEED KEEPS APART: what a source's step at `p` queues for
 -- its subject's live joiners sits under `p`, one subtree per joiner.

@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 -- AN ELABORATED PROGRAM ENDS NO LANE: none of its rows shows a
 -- `laneDone`, wherever none of the hots it reads does (`elab-undone`).
 -- A lane's frame sends one, and only the flatMap's scan reads it, which

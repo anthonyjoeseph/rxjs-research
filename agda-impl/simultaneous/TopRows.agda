@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE ELABORATED RUN'S ROWS, READ DOWN TO THE CORE'S.  The top wraps the
 -- elaborated core in a completion mark at its end, a subscribe mark

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- AN OLD HOT'S READER AS ANOTHER PART, THE CONNECT'S HOT IN SCOPE: its
 -- rows and puts keep clear of the new hot's lanes as they do of the old

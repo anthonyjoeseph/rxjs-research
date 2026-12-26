@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE CONNECT'S ROWS CORRESPOND (`ConnCor.ct-corr`), from its parts': a
 -- body row as the body's; a source row's first child under its annotated

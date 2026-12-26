@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHAT A CUT ALIKE BRINGS.  A pair cutting a stream alike orders each of
 -- its rows, unshown ones too, and each of their placements two ways

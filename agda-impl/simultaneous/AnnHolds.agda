@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A BINDER HOLDS AN INSTANT FROM ONE ANNOTATED ROW TO A LATER ONE when a
 -- value or the end of the instant is shown after, outside its exempt

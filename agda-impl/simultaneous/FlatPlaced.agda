@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A FLATMAP HANGS ITS LANES ON ADMISSIBLE ROWS (`FlatPlaced.placed`): what
 -- its scan shows lies below a value of the real flatMap, or where the

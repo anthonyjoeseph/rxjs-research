@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- EACH JOINER KEEPS THE TRUTH, over an outer and lanes each read against
 -- the next.  A joiner's rows are truncated: a row shows only past

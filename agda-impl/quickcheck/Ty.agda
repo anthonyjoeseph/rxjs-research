@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE TYPES A GENERATED PROGRAM MAY USE.  First-order and finite, so every
 -- value can be compared and printed — what testing needs, and what an

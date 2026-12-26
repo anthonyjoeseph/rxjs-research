@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A BINDER'S TRACKER SHOWS ITS ANNOTATED ROWS through the trackers'
 -- merges: a row of the annotation past where its tracker reads, below a

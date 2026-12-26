@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A COLD'S CUTS ARE BOUNDED (`cold-bounded`).  Its cut at `N` is its
 -- stream's first `3 + N` rows, and its boundary the row after them

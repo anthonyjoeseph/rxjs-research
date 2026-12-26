@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A READER'S ROWS (`Read.rd-to`), listed at any cut.  A reader of an
 -- annotated hot reads the hot's rows, rejoined; folds them to the joins

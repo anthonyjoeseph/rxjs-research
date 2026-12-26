@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A JOIN OVER CORRESPONDING PARTS CORRESPONDS: flatMap's merge, switch and
 -- exhaust and bounded merge, a lane per outer value, none begun, an end

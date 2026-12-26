@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE SCAN READ ACROSS ONE ROW: a run meets every visible row before
 -- one it meets (`run-catch`), and the scan past a row is the scan past

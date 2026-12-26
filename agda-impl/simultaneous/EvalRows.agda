@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 -- AN EVALUATOR'S VALUE ROWS, READ BACK ONE LAYER: `simultaneous.DenRows`
 -- on a program's meaning rather than on an operator's.  Each takes the
 -- program apart by its former and hands back its parts' rows, so a proof

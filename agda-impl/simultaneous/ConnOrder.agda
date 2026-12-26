@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE CONNECT'S ORDER FACTS (`conn-order`): its rows' (`ConnRows`), and
 -- its partners' pairs.  A boundary of the source's is seen from the

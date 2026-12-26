@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE ELABORATED COLD'S HANGS (`hang→`, `hang←`): its tree's are the
 -- elaborated cold's next step at `c₀`.  Every other leaf of the plumbing

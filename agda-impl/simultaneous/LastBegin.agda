@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE LAST BEGIN OF A HELD COUNT IS KEPT TO ITS ROW.  Where a run's count
 -- holds a route of `N` just short of a row, the last begin of `N` met is

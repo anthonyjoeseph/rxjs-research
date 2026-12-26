@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE ENVIRONMENT A SUBTERM'S RECORD IS STATED IN.  A subterm's plain
 -- and elaborated tables are read in environments of hots, each hot

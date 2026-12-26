@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 -- WHERE `laneˢ` PUTS A LANE'S PARTS, subscribed at `st`: its trigger,
 -- its share and its gate, the frame's schedule, and what each part's
 -- lane can end the take with (`Peel`).  `LaneEnd` reads the lane's end

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A READER THAT JOINS LATE COUNTS WHAT ITS SOURCE COUNTS.  A reader
 -- subscribed to a hot partway through meets the source's rows from some

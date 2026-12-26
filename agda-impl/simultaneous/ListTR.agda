@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A LISTING READ AS ITS OWN TABLE (`TR`).  Each former's listing is its
 -- operator applied to its parts' listings, each read the same way, so a

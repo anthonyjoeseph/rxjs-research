@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A NODE ENTERED, ITS PARTS PLACED.  A subscription at `q` keeps the
 -- invariant there, so its rows lie in its world and none lies in the

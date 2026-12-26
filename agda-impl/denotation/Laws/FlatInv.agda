@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- EACH JOINER KEEPS THE INVARIANT: merge, switch and exhaust by the
 -- joiner view (`Laws.JoinInv`), a bounded merge, whose lanes start where

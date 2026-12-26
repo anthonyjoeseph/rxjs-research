@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- EVERY COLD IS STAMPED NO LATER THAN ITS FRAME: a cold's tape plays
 -- from a root whose tick is at most the frame's, and a joiner's inbox is

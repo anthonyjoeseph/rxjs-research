@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE CURSOR MOVED PAST A ROW A NODE CANNOT HAVE.  A node whose region
 -- misses `p`, under binders none of which has a visible row at `p`, owes

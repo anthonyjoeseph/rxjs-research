@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- NO MARK OF A TERM'S LIES IN THE WORLD OF WHAT SUBSCRIBES UNDER ITS OWN
 -- ROW (`row-out`): the term's own boundaries lie under none of its rows'

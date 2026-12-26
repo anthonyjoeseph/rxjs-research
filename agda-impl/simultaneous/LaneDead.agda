@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A LANE ROW OF A DROPPED INSTANT, PAST THE SCAN'S LAST DROP OF ITS LIVE
 -- INSTANT (`simultaneous.FlatDrop`), outside the exempt bursts: where its

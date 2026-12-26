@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- EVERY OPERATOR BUT A JOINER SHOWS ITS HANGS.  A leaf, an end and a hot
 -- pin nothing, so every row they show is few.  `map` and `scan` keep their

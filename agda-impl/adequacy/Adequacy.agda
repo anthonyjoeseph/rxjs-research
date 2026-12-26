@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE THEOREM: the pure semantics, run on a program, shows exactly what
 -- a subscriber to the program's emission set is shown — the values and

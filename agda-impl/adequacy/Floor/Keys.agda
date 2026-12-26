@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A TREE'S KEYS, MOVED: where a step's new keys come from, a node's own
 -- or a context's, and the bounds they keep.

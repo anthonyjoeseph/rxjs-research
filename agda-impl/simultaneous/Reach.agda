@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- EVERY ROW TOLD OF IS MET, classically: a visible row of a lawful
 -- stream has finitely many rows before it, so the latest visible one

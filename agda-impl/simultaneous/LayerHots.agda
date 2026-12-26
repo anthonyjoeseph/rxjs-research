@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE SHARED OUTER'S AND THE CLOSER'S HOTS, as the flatMap's layers read
 -- them: each hot's rows its source's, past every subscription in the

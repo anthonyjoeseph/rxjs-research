@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- ROWS ATTRIBUTED.  An emission set `u` carries another, `t`, when each
 -- of `t`'s unpinned rows a reader can reach, at or before its end, is

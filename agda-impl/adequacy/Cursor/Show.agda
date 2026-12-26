@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A PIN SHOWS ONE LAYER UP: what a dead node's closure says of each
 -- former.  A former that keeps pins in place shows a pin at its own row;

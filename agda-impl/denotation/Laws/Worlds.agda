@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHERE A SUBSCRIPTION'S ROWS LIE: the invariant every reading of a lawful
 -- observable keeps, and the positions a run can reach.

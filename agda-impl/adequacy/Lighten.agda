@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- STILL STEPS LIGHTEN: a still step weighed, both confs at the clock it
 -- starts from, by the step's mode — a climb, a subscribe, a mark run.

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A SEATED JOINER'S CORE WITH ITS ORDER FACTS (`GenJoin.joined`): the
 -- correspondence of the joiner's rows, its boundaries' pairs and its

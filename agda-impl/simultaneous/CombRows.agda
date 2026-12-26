@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE COMBINED SCAN'S ROWS (`Comb.comb-to`), listed at any cut.  Each
 -- value the scan's source shows is folded into the flatMap's state and

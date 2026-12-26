@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A VALUE WAITING AT A LANE'S END: its lane begun before the end, or a
 -- lane queued there.  The lanes before the first one not begun by the

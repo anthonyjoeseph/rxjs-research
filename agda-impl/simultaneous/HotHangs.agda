@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A HOT'S READER HANGS WHERE ITS HOT DOES (`Reads.reader-bcorr`): the
 -- reader's boundaries are the hot's, partnered as the hot's are; each

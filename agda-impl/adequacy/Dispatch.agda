@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE RUN, STEP BY STEP, OVER THE CURSOR: every step of the engine is
 -- one of the cursor invariant's moves, dispatched by mode and frame; a

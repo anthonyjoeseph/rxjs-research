@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE SIMULTANEOUS SPEC, over the emission set, in one statement:
 -- elaborate the author's program, put `batchSimultaneous` on top, and the

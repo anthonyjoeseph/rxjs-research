@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHAT FLATMAP'S SCAN COUNTS, AGAINST WHAT IT SENDS.  The scan keeps
 -- routes of one instant (`at`) in four counters: through the outer,

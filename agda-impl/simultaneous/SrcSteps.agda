@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A FLATMAP SHOWS EVERY SOURCE ROW'S INSTANT (`src-seen`): a value's
 -- mark one label down, a skip where it is, the source's end as an end or

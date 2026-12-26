@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- SWITCH, LISTED EXACTLY: merge's listing (`quickcheck.Tabled.Exact`'s
 -- `MergeX`), each lane row cut once a later value arrives before it, and

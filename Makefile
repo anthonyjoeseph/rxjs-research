@@ -1,5 +1,5 @@
 .PHONY: all help agda gate gate-cheap bug-cache oracle oracle-build bg bg-check bg-wait \
-        wiring wiring-gate wiring-selftest unsafe-check dup-check dup-selftest \
+        wiring wiring-gate wiring-selftest unsafe-check unsafe-selftest dup-check dup-selftest \
         imports-check imports-fix imports-selftest comments-check comments-selftest \
         roadmap-check roadmap-selftest time-check time-lets time-selftest \
         conv-report spelled-check spelled-selftest \
@@ -82,7 +82,7 @@ help:
 # checked, which is what `wiring-gate` guarantees cannot happen silently.
 # ─────────────────────────────────────────────────────────────────────────
 GATE_CHEAP = wiring-selftest wiring-gate \
-             unsafe-check dup-selftest dup-check \
+             unsafe-selftest unsafe-check dup-selftest dup-check \
              imports-selftest imports-check \
              roadmap-selftest roadmap-check \
              comments-selftest comments-check \
@@ -276,23 +276,15 @@ wiring-selftest:
 	  if [ $$fail -eq 0 ]; then echo "wiring-selftest: PASS (R2 fires on the passed-only lemma and on its eta-expansion, and on nothing else; module applications conduct; \`with\` arms conduct at both scopes; a postulate block nested in a seal, or under a long module header, reaches the ledger; a pragma nested in a pragma closes on its own close; a CLI postulate with a COMPILE GHC body leaves it, an unbound one or one outside CLI/ stays)"; \
 	  else echo "$$out"; exit 1; fi
 
-# SOUNDNESS GUARD.  The build is not `--safe` — it cannot be while
-# postulates exist, since `--safe` rejects `postulate` as well as the unsafe
-# pragmas — so nothing mechanically stops an unsafe pragma reaching the
-# proof.  Until the endgame this grep IS the guard.  `--guardedness` is
-# allowed: `--safe` accepts it.  At the finish line this target retires:
-# once Main reaches no postulate, `agda --safe Main.agda` checks both halves.
+# SOUNDNESS GUARD.  Every proof module declares `--safe`, so Agda itself
+# refuses a postulate or an unsafe pragma anywhere under a claim.  This is
+# the textual half: no proof module drops the declaration, and the modules
+# that do IO, which cannot carry it, hide no unsafe pragma.
 unsafe-check:
-	@hits=$$(grep -rn -E '\{-# *(TERMINATING|NON_TERMINATING|NO_POSITIVITY_CHECK|NO_UNIVERSE_CHECK|REWRITE)' $(SRC) \
-	    --include='*.agda' || true); \
-	  opts=$$(grep -rn -E '\{-# *OPTIONS.*(--type-in-type|--no-termination-check|--no-positivity-check|--rewriting)' $(SRC) \
-	    --include='*.agda' || true); \
-	  if [ -n "$$hits$$opts" ]; then \
-	    echo "UNSAFE PRAGMA ON THE PROOF PATH — a soundness hole, not a shortcut:"; \
-	    echo "$$hits"; echo "$$opts"; exit 1; \
-	  else \
-	    echo "unsafe-check: clean (0 unsafe pragmas in $(SRC))"; \
-	  fi
+	@scripts/check-safe.py --src $(SRC)
+
+unsafe-selftest:
+	@scripts/safe-selftest/run.sh
 
 # NO FACT IS PROVEN TWICE.  Compares the DECLARED TYPE of every definition and
 # postulate, up to renaming of bound variables — `sizeᵉ-pos` and `1≤sizeᵉ`, the

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A BODY KEEPS ITS HANDLE'S SILENCE (`Hushes`): subscribed under no
 -- silent hot row, a reading shows nothing loud under one.  Causality does

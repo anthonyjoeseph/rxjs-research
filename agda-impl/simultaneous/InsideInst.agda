@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A ROW BETWEEN TWO OF ONE INSTANT LIES IN IT: rows inside another are of
 -- its instant, and so is whatever falls between the two.

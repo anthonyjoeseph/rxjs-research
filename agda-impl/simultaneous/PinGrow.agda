@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A CORRESPONDENCE GROWN BY PINS ON BOTH SIDES (`PinGrow`): the plain run
 -- gains the pins a source shows, the elaborated one those pins' marks and

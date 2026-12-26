@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A BOUNDED MERGE KEEPS THE TRUTH: a joining
 -- (`denotation.Laws.Truth.Joining`) whose lane `i` sits where the

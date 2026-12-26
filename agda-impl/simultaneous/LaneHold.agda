@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHAT THE LANES COUNTER HOLDS AT A ROW MET: a lane's stop ends a route
 -- it counts, past its burst it counts a route of its row's instant, and

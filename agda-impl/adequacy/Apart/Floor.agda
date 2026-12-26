@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE FLOOR: mid-run at `p`, no mark is keyed before `p`'s whole subtree
 -- is past.  Every conf a run reaches keeps its regions apart, the run's

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE CONNECT'S SOURCE'S HOT, READ FROM A SEATED SUBSCRIPTION IN THE
 -- BODY'S SCOPE: two of its live rows are ordered as the source's record

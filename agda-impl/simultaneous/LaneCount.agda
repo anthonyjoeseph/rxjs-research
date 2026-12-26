@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 -- COUNTING LANES ALONG A RUN: a counter that rises at each lane's start,
 -- falls at each lane's end and empties at a cut covers every lane
 -- started and neither ended nor cut, wherever each end is of a lane so

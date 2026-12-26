@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE BATCHER'S ROWS, UNDER THE RUN'S: an `each` over a `scan`, every
 -- row of it hangs under a row of the elaborated run, every row of the run

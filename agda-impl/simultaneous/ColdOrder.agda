@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHERE THE ELABORATED COLD'S ROWS FALL.  A cold subscribed at `s` lists
 -- every row past `s` (`walk-past`); in `s`'s own instant one label down

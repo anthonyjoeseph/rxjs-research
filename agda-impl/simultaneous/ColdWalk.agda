@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A COLD'S STREAM, STEP BY STEP.  A subscribe burst steps one label under
 -- the subscription; its close creates the first timer, each frame's close

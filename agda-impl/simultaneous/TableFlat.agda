@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE FLATMAP'S CORE (`flat-core`): the plain flatMap's record against
 -- its elaboration's innermost layer, the lanes' flatMap (`core`).  The

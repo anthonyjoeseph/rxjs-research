@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE SCAN KEEPS A BEGIN IT SENT, AMONG ITS ROWS BEFORE AN END, UP TO A
 -- ROW IT LEAVES ON (`KeptComb`), given that past any cut of the source's

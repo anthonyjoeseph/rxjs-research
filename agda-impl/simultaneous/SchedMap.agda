@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- TWO BOUNDED SCHEDULES AGREE LEVEL BY LEVEL, where the second's values
 -- are the first's moved in order, and each lane started alike ends alike.

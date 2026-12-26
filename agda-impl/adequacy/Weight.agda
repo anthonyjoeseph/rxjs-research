@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE WEIGHT OF A SILENT RUN: what a run still has to do before its
 -- clock reaches a listed position, short of `P`.  Each pending

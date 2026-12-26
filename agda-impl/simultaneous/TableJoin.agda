@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE JOINERS' CORES (`flat-core`): each joiner's lanes' flatMap related
 -- to the plain flatMap along `simultaneous.TableFlat`'s shared map, with

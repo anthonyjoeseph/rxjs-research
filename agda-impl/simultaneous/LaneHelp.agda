@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- The lane-dead proofs' small facts: worlds, runs and counts.
 

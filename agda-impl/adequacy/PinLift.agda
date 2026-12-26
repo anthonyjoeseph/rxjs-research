@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A PIN CARRIED UP: a pin under its connect, waiting on finitely many
 -- rows, shows one frame up at or under its row, still waiting on

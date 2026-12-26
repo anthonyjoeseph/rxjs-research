@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A COLD'S RECORD (`cold-tab`).  The elaboration subscribes the cold
 -- itself four steps under its own subscription, at `c₀`, so the plain

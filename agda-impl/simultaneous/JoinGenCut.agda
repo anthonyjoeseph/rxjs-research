@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHAT A SEATED JOINER OWES ITS ROWS' SETTLING ACROSS CUTS
 -- (`GenCut.Settles`), and one lane's rows read at two cuts

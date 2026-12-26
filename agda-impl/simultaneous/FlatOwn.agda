@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A FLATMAP OWNS WHAT ITS SCAN OWNS of a held binder's instant, read past
 -- the four connects that share its outer (`own-conn`).  A leaving row of

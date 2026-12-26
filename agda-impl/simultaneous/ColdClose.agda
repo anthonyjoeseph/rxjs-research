@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A STEP OF THE COLD BEGUN CLOSES IN ITS INSTANT.  The begin's render
 -- says which step it is (`label`): a value read past the tick lies at an

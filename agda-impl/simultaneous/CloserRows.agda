@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE CLOSER'S ROWS (`ClosedRows`), listed at any cut over the shared
 -- outer's hot: each in its subscription's instant or a row's of that hot,

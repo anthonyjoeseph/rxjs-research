@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE BOUNDED MERGE'S HANGS (`hold`, `hangs`) AND SETTLING (`settles`),
 -- what its seating owes the generic seated joiner (`JoinGenJoin`).  Its

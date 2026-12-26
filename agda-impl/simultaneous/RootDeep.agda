@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A DEEP CUT IS CLEAR OF WHAT HAS FEW ROWS BEFORE IT.  Each boundary of a
 -- closed program's cut has `3 + N` rows of the cut before it

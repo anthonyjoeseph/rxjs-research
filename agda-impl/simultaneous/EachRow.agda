@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE REAL FLATMAP'S OUTER, READ AS `each valuesOf` OF THE HOT OUTER:
 -- `simultaneous.ValsRow`'s rows of a merged `of`, at the elaborated tree.

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A RUN BEFORE ITS END: what tracks a body's runs that have not ended
 -- tracks all of them, for an end is met last and nothing it bounds lies

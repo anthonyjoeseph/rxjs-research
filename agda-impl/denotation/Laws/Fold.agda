@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A SCAN BOUNDS ITS SOURCE: a value with few rows before it has a fold,
 -- from the latest value among those rows, or from none.  Which of them

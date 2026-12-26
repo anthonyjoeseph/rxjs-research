@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A SIMULATION OF A PROGRAM'S RUN BY ITS ROWS: a carrier on the run's
 -- configurations, each read as the rows still owed the root, starting

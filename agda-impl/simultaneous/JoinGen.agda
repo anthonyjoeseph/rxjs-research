@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A SEATED JOINER'S PAIR (`GenBase.Pairs.PairBy.bcorr`), over any seating
 -- whose lanes are ordered as its `SeatOrd` says.  What the seating owes

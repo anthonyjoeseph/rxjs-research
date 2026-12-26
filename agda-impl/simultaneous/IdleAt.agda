@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A BINDER'S SOURCE IDLES AT A POSITION A READING OF IT BOUNDS.  Wherever
 -- a reading of the source shows each source row past the source's cursor

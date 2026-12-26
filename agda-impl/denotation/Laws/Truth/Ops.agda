@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- EACH UNARY OPERATOR KEEPS THE TRUTH: over a child read against its
 -- next, `map`, `defer`, `scan` and `takeWhile` are read against theirs.

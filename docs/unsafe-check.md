@@ -1,23 +1,25 @@
-# `make unsafe-check` — policing pragmas by grep
+# `make unsafe-check` — every proof module is `--safe`
 
-**The build is not `--safe`, and nothing mechanically stops an unsafe pragma.**
-`make agda` runs `agda agda-impl/Main.agda`, and a live `{-# TERMINATING #-}`
-already sits in the QuickCheck module, off the proof path.
+**Agda is the guard.** Each proof module opens with
+`{-# OPTIONS --safe --guardedness #-}`. Under `--safe` Agda refuses a
+`postulate`, `TERMINATING`, `NO_POSITIVITY_CHECK`, `REWRITE`,
+`--type-in-type` and the rest, and refuses to import a module that is not
+`--safe` itself. So a claim declared `--safe` is a claim about everything
+under it, the standard library included, and `make agda` checks it.
 
-So the policing is textual. `make unsafe-check` covers:
+What does IO cannot be `--safe`: it binds Haskell by `postulate`. That is the
+live runtime, the oracle, the test runners, and `Main`, which imports the
+tests. None of them is under a claim, or Agda would say so.
 
-- `TERMINATING`
-- `NON_TERMINATING`
-- `NO_POSITIVITY_CHECK`
-- `NO_UNIVERSE_CHECK`
-- `REWRITE`
-- `--type-in-type`
+The check is what Agda cannot see, that the declaration is still there:
 
-**Anything it finds on the proof path is a soundness hole, and no mandate in
-CLAUDE.md authorises it.**
+| Finding | What it means |
+| --- | --- |
+| `UNDECLARED` | a module without `--safe` that does no IO, its own or imported |
+| `CLAIM` | `Main` imports a module without `--safe` that is not under `quickcheck.` |
+| `PRAGMA` | an unsafe pragma or option, in a module doing IO where Agda allows one |
 
-`--safe` cannot be enabled today (it rejects `postulate`, and we have some by
-design), but it IS the finish-line certificate: when the top-line proof is
-discharged, `agda --safe agda-impl/Main.agda` verifies "no postulates AND no
-unsafe pragma" in one command. Changing a flag invalidates interfaces — it is
-not a free query.
+**A postulate does not typecheck in a proof module.** To state an assembly
+over gaps, drop `--safe` from that module and from what consumes it; the check
+is red until the gaps are proven, which is what it is for.
+`make unsafe-selftest` proves each finding fires.

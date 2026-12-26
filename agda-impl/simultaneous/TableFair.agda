@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A PAIR SEEN AS ANOTHER PART'S.  What the parts of a stream keep of a
 -- pair standing outside them: it is ordered against their subscription

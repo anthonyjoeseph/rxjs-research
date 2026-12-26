@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- ONE LAW FOR WHAT A STREAM SENDS.  A sort of row is a property of a
 -- row's position and shape that a quiet row always has, that a row

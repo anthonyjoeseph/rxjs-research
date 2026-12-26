@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHERE A PROGRAM'S BOUNDARIES LIE (`Placing.Placed`).  A boundary is the
 -- program's own, or its scope's: a hot's it reads.

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A LEAF OF ONE BURST: its rows are steps of its subscription's own
 -- burst, each imaged at the same step, and its boundaries steps past

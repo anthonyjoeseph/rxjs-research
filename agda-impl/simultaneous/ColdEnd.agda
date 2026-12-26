@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A COMPLETION STEP OF THE COLD CLOSES WITH ITS END (`cold-cdclose`).
 -- The completion's begin is rendered under the tag the cold's end hands

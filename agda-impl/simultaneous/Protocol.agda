@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE RUN'S PROTOCOL, READ OFF ITS POSITIONS: what the batcher needs of
 -- the elaborated run, one emit at a time, from where the emits sit.

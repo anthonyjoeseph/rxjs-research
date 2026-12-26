@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHERE A CHAINED SEATING'S ENDS LIE, AND THEIR IMAGES: an end against a
 -- value as its image against the value's (`mark-end`, `end-mark`), and two

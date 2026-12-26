@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A TAKE'S ORDER FACTS (`take-order`): its source's.  A live row of the
 -- take is a row of its source, or one label under the first failing

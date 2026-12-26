@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 -- THE INSTEMIT: what every srxjs observable emits, one per incoming
 -- emit.  An `SObservable<A>` is an `Observable<InstEmit<A>>`, so an
 -- elaborated program is an ordinary `Obs` tree at this element type, and

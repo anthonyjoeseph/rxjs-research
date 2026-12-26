@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE LISTING IS THE EMISSION SET: an uncut listing (`quickcheck.Tabled`) holds
 -- exactly the rows of the emission set approximant it mirrors, so every trace

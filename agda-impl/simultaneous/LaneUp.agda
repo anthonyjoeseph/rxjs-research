@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A ROW OF THE LANE PART'S FRAME IS THE LANE'S, read up through the
 -- frame's scan, its map, both connects and the parts' merge (`Up`): a skip

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A LANE OF THE REAL FLATMAP KEEPS ITS PROGRAM'S FIRST BEGINS outside its
 -- subscribe instant (`lane-first`).  A lane is its value's elaboration at

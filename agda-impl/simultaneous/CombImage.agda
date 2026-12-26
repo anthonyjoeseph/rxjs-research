@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A CORRESPONDENCE CARRIED THROUGH THE COMBINED SCAN (`Carry.carried`).
 -- The scan shows a value of the lanes' flatMap one lane down its own

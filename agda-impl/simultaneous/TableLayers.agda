@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHAT THE FLATMAP'S OUTER LAYERS CARRY OUT: the lanes' flatMap's record
 -- (through the combined scan, the closer and the share) to the flatMap's

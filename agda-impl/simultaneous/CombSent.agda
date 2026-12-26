@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHAT THE SCAN'S SOURCE SENDS, read back: a branch's row is that
 -- branch's, where its reader met it, and the trackers and the closing

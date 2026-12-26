@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE ELABORATED READER OF THE CONNECT'S HOT, OFF THE ELABORATED SOURCE:
 -- it reads the annotated hot (`ReadRows`), whose rows are the elaborated

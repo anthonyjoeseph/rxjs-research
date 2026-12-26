@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A SPIN'S RECORD (`spin-tab`): a `defer` cut at depth zero lists its
 -- first rows, skips at the subscription's ticks, alike on both sides.

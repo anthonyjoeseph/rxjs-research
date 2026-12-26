@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 -- WHERE `laneˢ`'S ROWS LIE IN TIME: in the lane's subscription's instant,
 -- or a row's of the elaborated lane.  `laneˢ` reads the elaborated lane
 -- only through its lane part's share; every other row it adds lies under

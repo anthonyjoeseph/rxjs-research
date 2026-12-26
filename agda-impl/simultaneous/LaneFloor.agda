@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE LANES COUNTER HOLDS WHAT LIVE LANES BEGAN OF ONE INSTANT `N`
 -- (`floor`), the converse of `simultaneous.LaneEpoch`'s bound.  Along a

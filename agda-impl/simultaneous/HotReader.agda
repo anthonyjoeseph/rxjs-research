@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A READER OF THE CONNECT'S HOT, subscribed at `q` and `q*`: its rows and
 -- its elaborated rows, the map between them, and what the map says of one

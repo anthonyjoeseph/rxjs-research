@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A LANE THROUGH `laneˢ`: a flatMap's lane, related to its elaborated
 -- lane at the record's subscriptions, corresponds to the lane `laneˢ`

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE WRAPPED PROGRAM HOLDS.  The program, completed by a mark where it
 -- ends, merged beside the subscribe mark and cut after the completion:

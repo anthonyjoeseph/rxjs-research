@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE AUTHOR'S PROGRAM AND ITS ELABORATION.  An `SObs` is what a user
 -- writes against srxjs: the same primitives as plain rxjs, so the same

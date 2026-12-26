@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A LEAF'S ROWS, ORDERED BY WHAT MADE EACH.  A leaf subscribed at `p`
 -- lists steps of its own burst, one label down, and steps of timers it

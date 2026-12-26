@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE RELATIONS THE SIMULTANEOUS SPEC IS STATED IN: the plain run, the
 -- elaborated run and the batcher's on top, each read by a subscriber at

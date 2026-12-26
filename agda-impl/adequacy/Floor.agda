@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE CLOCK NEVER RUNS BACK: a silent step's clock is no earlier than the
 -- one it starts from.  Mid-run the clock is where the run is, and no mark

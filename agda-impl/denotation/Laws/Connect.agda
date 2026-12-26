@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A CONNECT KEEPS THE INVARIANT.  Subscribed at `p`, its body is read at
 -- `p ⊕ [ ix 0 ]` and its source at `p ⊕ [ ix 1 ]`: sibling worlds, which

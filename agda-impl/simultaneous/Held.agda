@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- EVERY ELABORATED STREAM HOLDS (`simultaneous.Routed.Held`), former by
 -- former, and so the batcher's source keeps its dead instants dead.

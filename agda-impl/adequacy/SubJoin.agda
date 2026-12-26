@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A JOINER OF A LIVE SUBJECT, JOINED WHERE IT SUBSCRIBED: what its entry
 -- owes is what its subject still feeds it.  Rejoining a hot shows each of

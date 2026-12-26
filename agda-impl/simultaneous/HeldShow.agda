@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE READER SHOWS EACH SOURCE ROW IT IS SUBSCRIBED BEFORE.  A value or
 -- the end is read forward: annotated below itself (`src-ann`,

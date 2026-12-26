@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A RUN THE READER MEETS IS ITS SOURCE'S, JOINED LATE.  The reader is a
 -- merge of its scan's lanes, so a run met of it is a prefix of the lanes

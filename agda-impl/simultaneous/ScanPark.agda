@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- FLATMAP'S SCAN PARKS ROUTES ONLY WHILE A CONNECT HOLDS ITS INSTANT
 -- (`past-park`): a cut parks only when one holds it, an unpark empties

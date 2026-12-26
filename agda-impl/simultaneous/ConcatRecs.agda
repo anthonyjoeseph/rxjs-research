@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A VALUE'S LANE RECORD IS ONE (`tag-one`), so the bounded merge's
 -- elaborated lanes are seated where the plain ones are: a value's own

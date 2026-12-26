@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A SEATED JOINER'S PUT AND A LIVE ROW LIE ASIDE AS THEIR IMAGES DO
 -- (`GenTwin.j-put-twin`), for a put whose row is not itself live.

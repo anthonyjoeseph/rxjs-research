@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE SCAN IDLE BETWEEN ROWS (`CombIdle`): the routes a run of the scan
 -- leaves are named for its last row's instant, which a wait few rows

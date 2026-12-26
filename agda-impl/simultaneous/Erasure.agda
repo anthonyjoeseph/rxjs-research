@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE ERASURE, READ OFF THE VALUES IN ORDER.  A met run's values are a
 -- stream's first values in order (`Enumerate`), each before every end;

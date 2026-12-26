@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE BATCHER ENDS WITH WHAT IT BATCHES: read through its two layers, an
 -- `each` over a `scan`, a batched run that completes is an elaborated

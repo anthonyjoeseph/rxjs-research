@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A TAKEWHILE HOLDS WHAT ITS SOURCE HOLDS.  A run met of a take is a run
 -- met of its source (`back`), or one cut at the source's first failing

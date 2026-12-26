@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A HOT'S ROWS SETTLE WHERE ITS SOURCE'S ARE (`hot-rows-settle`).  A hot
 -- lists its source's proper rows (`quickcheck.Tabled.hotOf`), and cutting

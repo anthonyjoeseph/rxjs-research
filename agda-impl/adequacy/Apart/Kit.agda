@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- APART: every region a conf owes is separate from every other, the run
 -- in progress included.  A step keeps it by refilling the subtree it

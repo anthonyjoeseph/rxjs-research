@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 -- A POSITION'S ANCESTORS: its instant's root, each step below it, and
 -- itself; a position under another has it among them (`self-∈`).
 module denotation.Prefixes where

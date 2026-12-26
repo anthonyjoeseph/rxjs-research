@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A CONCURRENCY-BOUNDED MERGE OF TREES, ITS SCHEDULE ACROSS CUTS.  Before
 -- a position its hangs clear, a cut and every deeper one list one outer

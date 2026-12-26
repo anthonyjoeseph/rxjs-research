@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A JOINER READS A LANE ONLY WHERE IT SUBSCRIBES IT, and only past the
 -- subscription, so a lane row at or before the bound has its outer value

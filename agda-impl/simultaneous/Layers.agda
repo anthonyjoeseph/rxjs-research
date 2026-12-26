@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A PROGRAM READ THROUGH THE OPERATOR ON TOP: what a subscriber to a
 -- `scan`, or to an `each` (a merge of `of`s), meets, read back as what a

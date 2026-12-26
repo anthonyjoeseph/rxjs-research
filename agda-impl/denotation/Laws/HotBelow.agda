@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A WORLD ROW UNDER A HOT ROW lies under one of that hot row's `sub`s,
 -- naming a position at or past the world's subscription: a world reaches

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- AN `of`'S RECORD (`of-tab`): its table lists each value one step past
 -- the subscription, at the step of its index, then the end at the last

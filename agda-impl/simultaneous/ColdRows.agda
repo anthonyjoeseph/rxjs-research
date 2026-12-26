@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE ELABORATED COLD'S ROWS, written out.  The elaboration subscribed at
 -- `P` runs the cold `J` four steps down, at `c₀`, through a concat with a

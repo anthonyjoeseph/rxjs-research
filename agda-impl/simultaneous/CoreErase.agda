@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE ERASURE OF THE WHOLE ELABORATED PROGRAM: the core carries the plain
 -- run (`simultaneous.Approximants`), and the top's plumbing keeps what

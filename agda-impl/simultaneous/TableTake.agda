@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- `takeWhile`'S CASE (`take-tab`): a plain takeWhile and the elaborated
 -- one carry their child's record.  The map is the child's, but for the

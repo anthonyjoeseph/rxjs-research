@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A LAWFUL HOT KEEPS THE INVARIANT among its own rows.  A subscription at
 -- `p` sees the hot's rows past `p` named by `sub p`, or, the hot having

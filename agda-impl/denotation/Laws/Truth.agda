@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- ONE APPROXIMANT AGAINST THE NEXT (`Truth`): the next unfolds the cuts
 -- of this one.  A cut spins silent in one instant; every row clean of

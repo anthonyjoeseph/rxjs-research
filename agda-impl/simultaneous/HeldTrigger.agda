@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A SHARED OUTER HOLDS as the outer does.  The trigger is a concat of a
 -- lane that waits on the share's empty source and shows nothing, then

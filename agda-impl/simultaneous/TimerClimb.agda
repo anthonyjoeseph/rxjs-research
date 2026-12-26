@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A BINDER'S ROW OUTSIDE THE EXEMPT INSTANTS CLIMBS TO A TIMER of some
 -- binder's own world, the instant's one timer binder; under its first

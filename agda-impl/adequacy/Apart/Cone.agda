@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 -- WHAT SITS UNDER A POSITION: everything a subscription there can ever
 -- make — the positions below it, and every timer cascade a cold
 -- subscribed under it fires, at a tick past the one it was subscribed

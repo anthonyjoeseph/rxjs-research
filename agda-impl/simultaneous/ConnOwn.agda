@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A CONNECT OWNS WHAT ITS BODY OWNS, read by any world: its leaving rows
 -- are its body's, a body row before a visible one is the connect's

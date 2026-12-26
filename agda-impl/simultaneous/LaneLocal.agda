@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHAT A LANE'S ROWS HOLD, ONE BY ONE: a begin is named for its
 -- instant, a value and an end lie before their step's over, an over at

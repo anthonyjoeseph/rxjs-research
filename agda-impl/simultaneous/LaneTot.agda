@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A ROW THE SCAN'S SOURCE READS FINDS A ROUTE THE SCAN COUNTS: a value or
 -- completion of any branch, and a live over, unless exempt.  The outer

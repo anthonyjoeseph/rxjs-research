@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHAT A PROGRAM READS: the environment's entries it reaches through
 -- `connected`, outside the connects it opens itself.  The invariant holds

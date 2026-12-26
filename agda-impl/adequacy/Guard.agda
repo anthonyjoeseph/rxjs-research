@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A GUARD ROW, LIFTED: a row a step leaves at the first child of where it
 -- begins work, carried up through the frames above it to a row of the

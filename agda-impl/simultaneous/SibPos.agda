@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 -- BETWEEN TWO SIBLING SUBSCRIPTIONS, UNDER THE ONE BETWEEN THEM: past the
 -- connect's body subscription and not under it, at or before the slot
 -- after its source and not under that, a position lies under the

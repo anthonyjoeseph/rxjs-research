@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A BOUNDED MERGE'S LANES START WHERE A PROPERTY HOLDS when it holds at
 -- each value, passes to a child, and passes from a lane's start to its

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A TAKEWHILE KEEPS THE INVARIANT.  Its rows are the source's where they
 -- lie, or one plain label below the first failing value.  A row below a

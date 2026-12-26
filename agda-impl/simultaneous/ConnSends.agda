@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A CONNECT SENDS ROWS OF A SORT its body sends: its other rows are its
 -- own pins and skips.

@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 -- A LANE'S END, AS `laneˢ` SHOWS IT.  The elaborated lane, queued behind
 -- the blocker and ending at `e`, ends the share there; the reader of the share ends one label under that,
 -- which frees the `laneDone` lane; the `counted` scan sends that

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHERE A CUT STOPS BEING THE RUN, READ OFF ONE CUT.  Each former's cut
 -- at `N` has BOUNDARIES (`Bd N`): positions where a hang's rows were cut

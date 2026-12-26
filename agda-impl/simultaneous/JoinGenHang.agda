@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A SEATED JOINER'S ROWS SETTLE ACROSS CUTS (`GenHang.stable`), over any
 -- seated joiner whose pair `JoinGen` gives, given what its seating owes

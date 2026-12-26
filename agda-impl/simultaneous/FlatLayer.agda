@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A MERGE OF CLOSED LANES IS ITS SOURCE'S LANES IN TURN.  Each value's
 -- lane is met to its end before the next source row, so a source run

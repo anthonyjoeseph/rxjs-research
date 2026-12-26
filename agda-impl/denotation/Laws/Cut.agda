@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A PROGRAM CUT FINITE: each cold stream kept to its first `N` rows, each
 -- unreached `defer`'s spin to its first `N` (`capprox`).  Cut deep enough,

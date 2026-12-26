@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- FLATMAP'S SCAN COUNTS AT LEAST THE OUTER'S ROUTES OF AN INSTANT
 -- (`past-above`), wherever the rows met before it keep to that instant.

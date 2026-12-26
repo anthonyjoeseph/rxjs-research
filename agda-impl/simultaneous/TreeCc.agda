@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A BOUNDED MERGE'S CUTS, AS ONE RECORD (`Cc`): the outer's and the
 -- lanes', their boundaries, the scope they are subscribed in, and what

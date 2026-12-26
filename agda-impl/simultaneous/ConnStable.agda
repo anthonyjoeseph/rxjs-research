@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE CONNECT'S HANGS ACROSS CUTS, from its children's.  A row or a pin of
 -- a deeper cut's connect, its image or placement before a shallower cut's
