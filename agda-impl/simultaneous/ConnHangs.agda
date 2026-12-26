@@ -12,11 +12,12 @@ open import Data.Bool using (T; false)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (_∷_; [_]; [])
 open import Data.List.Relation.Unary.All using (All)
+open import Data.List.Relation.Unary.Any using (here)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Function using (_⇔_; Equivalence; mk⇔)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
@@ -24,7 +25,8 @@ open import denotation.Position using (Pos; root; _≟ᵖ_; ix; inside; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (_≺_; _≼_)
 open import denotation.Laws.Modulus using (≺-absurd; ≺-irrefl; ≺-≼-≺; ≼-≺-≺; ≺-trans; ≼-trans; ≺→≼; ≺-ext)
-open import denotation.Laws.Worlds using (module InvAt; world-after; ⊑-refl; ⊑-≼; ⊑-trans; ⊑-snoc⁺; ⊑-inside; inside-⊑; here; inW; step; plain-ix; not-up; real-snoc)
+open import denotation.Laws.Worlds using (module InvAt; world-after; ⊑-refl; ⊑-≼; ⊑-trans; ⊑-snoc⁺; ⊑-inside; inside-⊑; inW; step; plain-ix; not-up; real-snoc)
+import denotation.Laws.Worlds as W
 import quickcheck.Tabled as Tb
 open import simultaneous.AnnBd using (annotate-bd; annotate-to)
 open import simultaneous.ConnFair using (module ConnFair)
@@ -48,7 +50,7 @@ open import simultaneous.TableHot using (SrcHang; module ConnEnv)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.TablePos using (Order; Ren; Tab; Tab*; asRoot; asRow; linked-l; linked-r; ord-down)
+open import simultaneous.TablePos using (hang; Order; Ren; Tab; Tab*; asRoot; asRow; linked-l; linked-r; ord-down)
 open import simultaneous.TreeBounded using (env-lead; tree-placed)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate)
@@ -117,11 +119,11 @@ module ConnHangs {Γ A} n (s : Obs Timeline Γ A)
   -- the connect.
   src-deep : ∀ {N b* g} → Rel.Bd* RS N b* g → T (inside B1* b*) → T (inside A1* b*)
   src-deep {N} {b*} bd* ins with tree-placed false n (elab ρι s) ρ* uρ* (lw* env) A1* (admits-step (lw* env) (admits-step (lw* env) a*)) (SameBd.to (Out.bd-pin* Rs) bd*)
-  ... | inj₂ sc = ⊥-elim (env-lead (lw* env) a* sc (inW (step here plain-ix)) (inside-⊑ B1* b* ins))
+  ... | inj₂ sc = ⊥-elim (env-lead (lw* env) a* sc (inW (step W.here plain-ix)) (inside-⊑ B1* b* ins))
   ... | inj₁ own with under-w (inW (Placing.Own.world own)) (inside-⊑ B1* b* ins)
   ...   | inj₁ le                       = ⊑-inside le
   ...   | inj₂ (inj₁ w)                 = ⊥-elim (not-up (real-snoc p* plain-ix (proj₁ (proj₁ a*))) w (⊑-refl B1*))
-  ...   | inj₂ (inj₂ (h , _ , hh , ph , _)) = ⊥-elim (proj₂ (proj₁ a*) (N , hh) (step here plain-ix) (⊑-inside ph))
+  ...   | inj₂ (inj₂ (h , _ , hh , ph , _)) = ⊥-elim (proj₂ (proj₁ a*) (N , hh) (step W.here plain-ix) (⊑-inside ph))
 
   ----------------------------------------------------------------------
   -- The pairs
@@ -222,3 +224,22 @@ module ConnHangs {Γ A} n (s : Obs Timeline Γ A)
           at (inj₁ refl)         = b , g , keepH x , H , tag bd bd* tx
           at (inj₂ (refl , ins)) = b , held A1 , burstH x home , H , HangFrom.both-held (burst-hang x home)
             where home = proj₂ (src-home (proj₂ ex)) (⊑-inside (⊑-trans (⊑-snoc⁺ B1*) (inside-⊑ A1* b* ins)))
+
+-- The same, at the new hot's boundaries in the body's scope.
+module _ {Γ A} n (s : Obs Timeline Γ A)
+  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (env : EnvR ρ ρι ρ*) (p p* : Pos) (a : Admits (lw env) p) (a* : Admits (lw* env) p*)
+  {Sp} (Rs : ConnEnv.Src n s ρ uρ ρι ρ* uρ* env p p* a a* Sp) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) N (o : OkAt Sp N) where
+  open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a* using (D′; D*′; Ψ′; hD-bd; hD*-bd)
+
+  new-hangs→ : ∀ {b g} → dbd D′ (here refl) N b g
+             → Σ Pos λ b* → Σ Tag λ g* → dbd D*′ (here refl) N b* g* × hang (Ψ′ Rs (here refl) N) b b* × HangTo (hang (Ψ′ Rs (here refl) N)) g g*
+  new-hangs→ {b} {g} bd₁ =
+    let (b* , g* , bd* , h) = ConnHangs.src-hangs→ n s ρ uρ ρι ρ* uρ* env p p* a a* Rs al lk N ⦃ o ⦄ (subst (λ B → B N b g) hD-bd bd₁)
+    in b* , g* , subst (λ B → B N b* g*) (sym hD*-bd) bd* , h
+
+  new-hangs← : ∀ {b* g*} → dbd D*′ (here refl) N b* g*
+             → Σ Pos λ b → Σ Tag λ g → dbd D′ (here refl) N b g × hang (Ψ′ Rs (here refl) N) b b* × HangFrom (hang (Ψ′ Rs (here refl) N)) g g*
+  new-hangs← {b*} {g*} bd* =
+    let (b , g , bd₁ , h) = ConnHangs.src-hangs← n s ρ uρ ρι ρ* uρ* env p p* a a* Rs al lk N ⦃ o ⦄ (subst (λ B → B N b* g*) hD*-bd bd*)
+    in b , g , subst (λ B → B N b g) (sym hD-bd) bd₁ , h

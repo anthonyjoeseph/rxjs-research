@@ -18,7 +18,7 @@ open import Data.Maybe using (Maybe)
 open import Data.Fin using () renaming (suc to fsuc)
 open import Data.Nat using (ℕ; _+_)
 open import simultaneous.ConnPos using (src-past; cut-body; if-case; if-t; if-f; if-t→; if-t←; if-f→; if-f←; any-in; key-row)
-open import simultaneous.ConnHangs using (module ConnHangs)
+open import simultaneous.ConnHangs using (module ConnHangs; new-hangs→; new-hangs←)
 open import simultaneous.ConnOld using (module ConnOld; lk-tail)
 open import simultaneous.OldReads using (module OldReads)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
@@ -56,8 +56,9 @@ open import simultaneous.Readings using (instantOf)
 open import simultaneous.TablePos using (asRoot; Ren; ψ; π; hang; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; shownᵇ; Alike;
   alike; cut; cut-put; _⊕ˡ_; ⊑-⊕ˡ; ⊑ˡ-up)
 open import simultaneous.TableDen using (Maps; HotsLive; Aligned; aligned-⊕; alignedAt-⊕; AlignedAt; Admits; dbd; admits-step; admits-wk; tab-func; tab-flat; hbd; tab-at; w-mono⁼; drow)
-open import simultaneous.TableFair using (EnvCut; Hid; LinkedOn; BdFair; Fair; Good; Seated; fair-wk; Parts)
-open import simultaneous.TableEnv using (RestAt; Out; out-at; same-out; out-same; bd-read; SameBd; HotR; HotOffR; off-at; hot-off; EnvR; envR; maps; lw; lw*; hot; hot-coh; World; hot-at; HangTo; HangFrom; hang-mark; hangs→; hangs←)
+open import simultaneous.TableFair using (seat-of; lv-of; watch; wcut; EnvCut; Hid; LinkedOn; BdFair; Fair; Good; Seated; fair-wk; Parts)
+import simultaneous.HotHangs as HotHangs
+open import simultaneous.TableEnv using (cut-to; cut-from; RestAt; Out; out-at; same-out; out-same; bd-read; SameBd; HotR; HotOffR; off-at; hot-off; EnvR; envR; maps; lw; lw*; hot; hot-coh; World; hot-at; HangTo; HangFrom; hang-mark; hangs→; hangs←)
 open import simultaneous.TableFlat using (any-≟; module TabRows)
 open import quickcheck.Tabled.Exact.Base using (complete; sound)
 open import simultaneous.TableHot using (reader*; annZs; endZs; end-false; SrcHang; module ConnEnv)
@@ -86,13 +87,37 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (a : Admits (lw env) p) (a* : Admits (lw* env) p*) where
   open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
 
-  postulate
-    -- An old hot's reader's partners cut the new hot alike, with the old.
-    conn-old-bcorr : ∀ {Sp₀} (Rs : Src Sp₀) → ∀ {X} (j : X ∈ Γ) n′ q q* (ad : Admits D′ q) (ad* : Admits D*′ q*) {Sp} (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*)
-                   → let R = Out.rel (hot env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk)) in
-                     ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (Tab n′ (connected j) ρ q N)) (Rel.Late R N)) (Rel.φ R N)
-                                        (OwnPut (TR (Tab n′ (connected j) ρ q N)) (Rel.Put R N)) (Rel.Bd R N) (Rel.Bd* R N)
-                                        (λ z z* → EnvCut (Ψ′ Rs) ρ′ N z z* × BdFair (Ψ′ Rs) ρ′ N q q* (TR (Tab n′ (connected j) ρ q N)) (Rel.φ R N) (Rel.Late R N) z z*)
+  -- An old hot's reader's partners cut the new hot alike, with the old.
+  conn-old-bcorr : ∀ {Sp₀} (Rs : Src Sp₀) → LinkedOn (maps env) ρ Sp₀ p p* → ∀ {X} (j : X ∈ Γ) n′ q q* (ad : Admits D′ q) (ad* : Admits D*′ q*) {Sp} (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*)
+                 → let R = Out.rel (hot env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk)) in
+                   ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (Tab n′ (connected j) ρ q N)) (Rel.Late R N)) (Rel.φ R N)
+                                      (OwnPut (TR (Tab n′ (connected j) ρ q N)) (Rel.Put R N)) (Rel.Bd R N) (Rel.Bd* R N)
+                                      (λ z z* → EnvCut (Ψ′ Rs) ρ′ N z z* × BdFair (Ψ′ Rs) ρ′ N q q* (TR (Tab n′ (connected j) ρ q N)) (Rel.φ R N) (Rel.Late R N) z z*)
+  conn-old-bcorr Rs lk₀ j n′ q q* ad ad* {Sp} al lk N =
+    HotHangs.Reads.reader-bcorr (Ψ′ Rs) ρ′ N (there j) S (TR (Tab n′ (connected j) ρ q N)) (Rel.φ R N) (Rel.Late R N) (Rel.Put R N)
+      (λ F (_ , x , un , nl) → RestAt.twin RO N (wk F) x un nl)
+      (λ h (_ , x , pl) lt → proj₁ (RestAt.put-to RO N (proj₂ (cut-to (Ψ′ Rs) ρ′ N (wcut S (there j) h))) (wk (watch S (there j) h)) x pl lt))
+      (λ {z} h (_ , x , pl) lt → [ proj₁ , ⊥-elim ]′ (RestAt.put-from RO N (HotHangs.mark-far (lw env) (admits-wk hD ad) j (hang-mark env j N h))
+        (proj₂ (cut-from (Ψ′ Rs) ρ′ N (wcut S (there j) h))) (wk (watch S (there j) h)) x pl lt))
+      (λ (_ , x , un , nl) → OldReads.Record.seat n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk₀ j n′ q q* (admits-wk hD ad) ad al lk O N off x un nl) (Rel.Bd R N) (Rel.Bd* R N)
+      (λ bd₁ → let (b* , g* , bd* , h) = hangs→ env j N (λ k → lv-of lk N (there k)) (SameBd.to (Out.bd-pin O) bd₁)
+               in b* , g* , SameBd.from (Out.bd-pin* O) (HotHangs.read-bd← n′ (ρι (∈-map⁺ AIE j)) ρ* uρ* (dbd (lw* env)) q* bd*) , h)
+      (λ bd* → let (b₁ , g , bd₁ , h) = hangs← env j N (λ k → lv-of lk N (there k)) (HotHangs.read-bd→ n′ (ρι (∈-map⁺ AIE j)) ρ* uρ* (dbd (lw* env)) q* (SameBd.to (Out.bd-pin* O) bd*))
+               in b₁ , g , SameBd.from (Out.bd-pin O) bd₁ , h)
+    where
+      S = seat-of lk N
+
+      O : Out n′ (connected j) ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) q q*
+      O = hot env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk)
+
+      R  = Out.rel O
+      RO = Out.rest O
+
+      off : OffHot (maps env) ρ j N q q* (TR (Tab n′ (connected j) ρ q N)) (Rel.φ R N) (Rel.Put R N) (Rel.Late R N)
+      off = hot-off env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk) N
+
+      wk : ∀ {b z z*} → Fair (Ψ′ Rs) ρ′ N q q* b z z* → Fair (maps env) ρ N q q* b z z*
+      wk = fair-wk {Ψ = Ψ′ Rs} {t = λ N′ → hotOf (σ N′)} {ρ = ρ}
 
   -- EACH HOT'S HANGS ARE ITS IMAGE'S, an old hot's as before.
   conn-hang-mark : ∀ {Sp₀} (Rs : Src Sp₀) → ∀ {X} (i : X ∈ A ∷ Γ) N {z z*} → hang (Ψ′ Rs i N) z z* → Mark (dbd D′ i N) z
@@ -101,16 +126,12 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
 
   conn-hangs→ : ∀ {Sp₀} (Rs : Src Sp₀) → Aligned (maps env) ρ Sp₀ p p* → LinkedOn (maps env) ρ Sp₀ p p* → ∀ {X} (i : X ∈ A ∷ Γ) N → HotsLive (Ψ′ Rs) N → ∀ {b g} → dbd D′ i N b g
               → Σ Pos λ b* → Σ Tag λ g* → dbd D*′ (ext ρι (∈-map⁺ AIE i)) N b* g* × hang (Ψ′ Rs i N) b b* × HangTo (hang (Ψ′ Rs i N)) g g*
-  conn-hangs→ Rs al lk (here refl) N lv {b} {g} bd =
-    let (b* , g* , bd* , h) = ConnHangs.src-hangs→ n s ρ uρ ρι ρ* uρ* env p p* a a* Rs al lk N ⦃ lv (here refl) ⦄ (subst (λ B → B N b g) hD-bd bd)
-    in b* , g* , subst (λ B → B N b* g*) (sym hD*-bd) bd* , h
+  conn-hangs→ Rs al lk (here refl) N lv bd = new-hangs→ n s ρ uρ ρι ρ* uρ* env p p* a a* Rs al lk N (lv (here refl)) bd
   conn-hangs→ Rs _ _ (there j)   N lv bd = hangs→ env j N (λ k → lv (there k)) bd
 
   conn-hangs← : ∀ {Sp₀} (Rs : Src Sp₀) → Aligned (maps env) ρ Sp₀ p p* → LinkedOn (maps env) ρ Sp₀ p p* → ∀ {X} (i : X ∈ A ∷ Γ) N → HotsLive (Ψ′ Rs) N → ∀ {b* g*} → dbd D*′ (ext ρι (∈-map⁺ AIE i)) N b* g*
               → Σ Pos λ b → Σ Tag λ g → dbd D′ i N b g × hang (Ψ′ Rs i N) b b* × HangFrom (hang (Ψ′ Rs i N)) g g*
-  conn-hangs← Rs al lk (here refl) N lv {b*} {g*} bd* =
-    let (b , g , bd , h) = ConnHangs.src-hangs← n s ρ uρ ρι ρ* uρ* env p p* a a* Rs al lk N ⦃ lv (here refl) ⦄ (subst (λ B → B N b* g*) hD*-bd bd*)
-    in b , g , subst (λ B → B N b g) (sym hD-bd) bd , h
+  conn-hangs← Rs al lk (here refl) N lv bd* = new-hangs← n s ρ uρ ρι ρ* uρ* env p p* a a* Rs al lk N (lv (here refl)) bd*
   conn-hangs← Rs _ _ (there j)   N lv bd = hangs← env j N (λ k → lv (there k)) bd
 
   -- An old hot's elaborated reader lists as it did.
@@ -124,7 +145,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
       { linked    = RestAt.linked (Out.rest O)
       ; cuts      = cuts′
       ; seen      = λ N ⦃ o ⦄ al′ → RestAt.seen (Out.rest O) N (λ i → al′ (there i))
-      ; bcorr-env = conn-old-bcorr Rs j n′ q q* ad ad* al lk
+      ; bcorr-env = conn-old-bcorr Rs lk₀ j n′ q q* ad ad* al lk
       ; apart     = RestAt.apart (Out.rest O)
       ; put-apart = RestAt.put-apart (Out.rest O)
       ; put-past  = RestAt.put-past (Out.rest O)

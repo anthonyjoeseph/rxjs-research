@@ -14,19 +14,27 @@ open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_)
 open import Relation.Nullary using (¬_)
 
-open import denotation.Position using (Pos)
+open import Tree using (connected)
+open import denotation.Events using (Timeline; fresh)
+open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.EmissionSet using (EmissionSet)
 open import denotation.Laws.Worlds using (⊑-refl)
 import quickcheck.Tabled as Tb
 open import simultaneous.Horizon using (Tag)
 open import simultaneous.HorizonConn using (Mark)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; PA; PB)
+open import simultaneous.HorizonJoin using (module JoinBd)
+open import simultaneous.HorizonTree using (BdEnv; bd)
 open import simultaneous.Hung using (mark-lead)
 open import simultaneous.PosDown using (bh-btw)
+open import simultaneous.Listing using (UncutEnv)
+open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.TableDen using (Admits; DenOf; Maps; dbd; drow; w-mono⁼)
 open import simultaneous.TableEnv using (HangFrom; HangTo; World; both-held; elab-free; hot-at; plain-free)
 open import simultaneous.TableFair using (BdFair; EnvCut; Fair; Seated; bdFair; beyond; hangs; watch; wcut)
 open import simultaneous.TablePos using (Order; _⊕ˡ_; asRoot; hang)
+
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; reader)
 
 -- No subscription reaches a mark of a hot's.
 mark-far : ∀ {Γ} {ρ : ℕ → All Tb.Listed Γ} (D : DenOf ρ) {q} → Admits D q → ∀ {X : Set} (i : X ∈ Γ) {N z} → Mark (dbd D i N) z → ¬ World ρ N q z
@@ -69,3 +77,17 @@ module Reads {Γ A} {X : Set} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) N {
   reader-bcorr to from = record
     { to   = λ bd → let (b* , g* , bd* , h , tg) = to bd in b* , g* , bd* , btw h , pw h , cut h , tag→ tg
     ; from = λ bd* → let (b , g , bd , h , tg) = from bd* in b , g , bd , btw h , pw h , cut h , tag← tg }
+
+-- AN ELABORATED READER'S BOUNDARIES ARE ITS HOT'S: its emits' lanes hang
+-- nothing.
+read-bd→ : ∀ {Δ} {X : Set} n (i : AIE X ∈ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N)) (β : BdEnv Δ) p {N b g}
+         → bd n (reader (connected i)) ρ* uρ* β p N b g → β i N b g
+read-bd→ n i ρ* uρ* β p (JoinBd.outerB x) = x
+read-bd→ n i ρ* uρ* β p (JoinBd.laneB _ _ (JoinBd.outerB ()) _)
+read-bd→ n i ρ* uρ* β p (JoinBd.laneB _ _ (JoinBd.laneB _ _ () _) _)
+read-bd→ n i ρ* uρ* β p (JoinBd.laneH _ _ (JoinBd.outerB ()) _)
+read-bd→ n i ρ* uρ* β p (JoinBd.laneH _ _ (JoinBd.laneH _ _ () _) _)
+
+read-bd← : ∀ {Δ} {X : Set} n (i : AIE X ∈ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N)) (β : BdEnv Δ) p {N b g}
+         → β i N b g → bd n (reader (connected i)) ρ* uρ* β p N b g
+read-bd← n i ρ* uρ* β p x = JoinBd.outerB x

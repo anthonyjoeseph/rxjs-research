@@ -31,6 +31,7 @@ open import denotation.Up using (up; up-⊕)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
 open import simultaneous.ConnFair using (module ConnFair)
+open import simultaneous.ElabRead using (module ElabRead)
 open import simultaneous.HorizonCorr using (Own)
 open import simultaneous.HotOff using (Lone; OffHot; ReadAt; Shown; gone; laned)
 open import simultaneous.HotReader using (false≢true; headOr; module ReaderTab)
@@ -92,17 +93,7 @@ module ReaderSeat {Γ A} n (s : Obs Timeline Γ A)
   open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
   open ReaderTab n s ρ uρ ρι ρ* uρ* env p p* a a* Rs n′ q q*
 
-  postulate
-    -- the elaborated reader ends in its own subscribe, or one label
-    -- under the annotation's end past the subscription, that end under
-    -- its source's end: the annotation's concat ends its `of` past the
-    -- source's reader
-    rd-end-src* : Admits D*′ q* → ∀ N {c} → TR (Q N) c end
-                → c ≡ q* ⊕ [ last ] × (∀ {w} → TR (S* N) w end → ¬ q* ≺ annEnd w)
-                ⊎ Σ Pos λ w → TR (S* N) w end × q* ≺ annEnd w × c ≡ annEnd w ⊕ [ sub q* ]
-    -- the plain reader ended, so has the elaborated one
-    rd-ends*    : ∀ {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) → Aligned (Ψ′ Rs) ρ′ Sp q q* → LinkedOn (Ψ′ Rs) ρ′ Sp q q*
-                → ∀ N ⦃ _ : OkAt Sp N ⦄ {k} → TR (P N) k end → TR (Q N) (headOr (q* ⊕ [ last ]) (endsOf (Q N))) end
+  open ElabRead n s ρ uρ ρι ρ* uρ* env p p* a a* Rs n′ q q* using (module Elab)
 
   -- THE READER AT ONE CUT.
   module Cut {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*) (N : ℕ) ⦃ okN : OkAt Sp N ⦄ where
@@ -146,7 +137,7 @@ module ReaderSeat {Γ A} n (s : Obs Timeline Γ A)
     -- The end of a hot past the subscription is the reader's, on both
     -- sides; of one before it, the reader's own is.
     end-row : ∀ {k} → t k end → RjRow q (hotOf (σ N)) k end → ∀ {c} → TR (Q N) c end → Row k c
-    end-row _ (inj₁ (h , e₀ , m₀ , qh , kk , ee)) y = go (rd-end-src* ad* N y)
+    end-row _ (inj₁ (h , e₀ , m₀ , qh , kk , ee)) y = go (Elab.rd-end-src* ad* N y)
       where
         m₁ = subst (Rows (hotOf (σ N)) h) (unpin-end e₀ (sym ee)) m₀
         module ER = EndRow N ok₀ m₁
@@ -154,7 +145,7 @@ module ReaderSeat {Γ A} n (s : Obs Timeline Γ A)
         go (inj₁ (_ , nq))              = ⊥-elim (nq ER.ye (proj₁ (ER.ann-lvl (cut (al (here refl) N) m₁ tt ER.nl₀)) qh))
         go (inj₂ (w , yw , _ , refl)) =
           value [] m₁ tt ER.nl₀ kk (cong (_⊕ [ sub q* ]) (trans (cong annEnd (ER.at-end yw)) (trans (⊕-ˡ ER.x (ix 1 ∷ last ∷ [])) (sym (ψ-end Rs N (src-row N m₁))))))
-    end-row x (inj₂ (h , m₁ , nqh , kk , _)) y = go (rd-end-src* ad* N y)
+    end-row x (inj₂ (h , m₁ , nqh , kk , _)) y = go (Elab.rd-end-src* ad* N y)
       where
         module ER = EndRow N ok₀ m₁
         -- a hot ended before the reader shows it nothing else
@@ -171,7 +162,7 @@ module ReaderSeat {Γ A} n (s : Obs Timeline Γ A)
       where
         go : ∀ b → endAt (P N) k ≡ b → RjRow q (hotOf (σ N)) k _
            → Row k (if b then headOr (q* ⊕ [ last ]) (endsOf (Q N)) else imgAt N (Rel.φ R₀ N (up k)))
-        go true  ek _ = let xe = endAt-E (P N) ek in end-row xe (rd-row xe) (rd-ends* ad ad* al lk N xe)
+        go true  ek _ = let xe = endAt-E (P N) ek in end-row xe (rd-row xe) (Elab.rd-ends* ad* N xe)
         go false ek (inj₁ (h , e₀ , r , _ , kk , ee)) =
           value (emitZs (outAt (S* N) φh)) r (proj₁ src) (proj₂ src) kk
             (trans (cong (λ z → imgAt N (Rel.φ R₀ N z)) (trans (cong up kk) (up-⊕ h (sub q))))

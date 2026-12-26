@@ -7,7 +7,7 @@
 -- live row, a lane's against its own row or its own end, a hand-off
 -- lying one label under that.  Two of different parts are one part's
 -- fact about a row or a put fair to it, whichever of the two is seen by
--- the other.  A hand-off's put is its image, the twin of every row.
+-- the nephew.  A hand-off's put is its image, the twin of every row.
 
 module simultaneous.JoinGenTwin where
 
@@ -27,9 +27,10 @@ open import Tree using (Obs)
 open import denotation.Position using (Pos; ix; _⊕_; _≟ᵖ_)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (Unpinned; _≺_; out; skip; end; pin; module Joining)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-≼)
+open import denotation.Laws.Worlds using (⊕-assoc; ⊕-identityʳ; _⊑_; ⊑-≼)
 open import denotation.Laws.Modulus using (≺-≼-≺)
 import quickcheck.Tabled as Tb
+open import simultaneous.HorizonCorr using (Own)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev)
 open import simultaneous.TableKit using (TR)
@@ -93,23 +94,23 @@ module JoinGenTwin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       module Row (N : ℕ) ⦃ _ : OkAt Sp N ⦄ {k k′ e′} (x′ : TR (Pd op N) k′ e′) (un′ : Unpinned e′) (nl′ : ¬ Late′ N k′) (nk : ¬ k ⊑ k′) where
 
         -- A put ahead of a lane's row, or of its end handed off.
-        to-lane : ∀ {l q a e₀} (xo : oM N q (out a)) → RT N xo k′ e₀ → RS N xo ≺ k′ → Ahead k l k′ (φL (RC N xo) k′) → Aside k l k′ (φ′ N k′)
-        to-lane {l} xo y ly ah =
+        lane-aside : ∀ {l q a e₀} (xo : oM N q (out a)) → RT N xo k′ e₀ → RS N xo ≺ k′ → Ahead k l k′ (φL (RC N xo) k′) → Aside k l k′ (φ′ N k′)
+        lane-aside {l} xo y ly ah =
           subst (Aside k l k′) (sym (lane-img N xo y ly)) (as-ext {k} {l} {k′} {φL (RC N xo) k′} [] [] [] (lZs (RC N xo) k′) (ah-as {k} {l} {k′} nk ah))
 
-        to-lane′ : ∀ {l l′ x q a e₀} (xo : oM N q (out a)) → RT N xo k′ e₀ → RS N xo ≺ k′ → l ≡ l′ ⊕ [ x ] → Aside k l′ k′ (φL (RC N xo) k′) → Aside k l k′ (φ′ N k′)
-        to-lane′ {l′ = l′} {x} xo y ly refl as =
+        lane-aside′ : ∀ {l l′ x q a e₀} (xo : oM N q (out a)) → RT N xo k′ e₀ → RS N xo ≺ k′ → l ≡ l′ ⊕ [ x ] → Aside k l′ k′ (φL (RC N xo) k′) → Aside k l k′ (φ′ N k′)
+        lane-aside′ {l′ = l′} {x} xo y ly refl as =
           subst (Aside k (l′ ⊕ [ x ]) k′) (sym (lane-img N xo y ly)) (as-ext {k} {l′} {k′} {φL (RC N xo) k′} [] (x ∷ []) [] (lZs (RC N xo) k′) as)
 
       module Hand′ (N : ℕ) ⦃ _ : OkAt Sp N ⦄ {k q a c} (xo : oM N q (out a)) (y : RT N xo c end) (h : Hand N c) where
 
-        to-hand : ∀ {l} us → Aside k l c (φL (RC N xo) c) → Aside k (l ⊕ˡ us) (c ⊕ [ ix 0 ]) (φ′ N (c ⊕ [ ix 0 ]))
-        to-hand {l} us as =
+        hand-aside : ∀ {l} us → Aside k l c (φL (RC N xo) c) → Aside k (l ⊕ˡ us) (c ⊕ [ ix 0 ]) (φ′ N (c ⊕ [ ix 0 ]))
+        hand-aside {l} us as =
           subst (Aside k (l ⊕ˡ us) (c ⊕ [ ix 0 ])) (sym (hand-img N xo y h))
             (as-ext {k} {l} {c} {φL (RC N xo) c} [] us (ix 0 ∷ []) (lZs (RC N xo) c ++ ix 0 ∷ []) as)
 
         up : ¬ k ⊑ (c ⊕ [ ix 0 ]) → ¬ k ⊑ c
-        up na (zs , eq) = na (zs ++ ix 0 ∷ [] , trans (cong (_⊕ [ ix 0 ]) eq) (sym (⊕ˡ-++ k zs (ix 0 ∷ []))))
+        up na (zs , eq) = na (zs ++ ix 0 ∷ [] , trans (cong (_⊕ [ ix 0 ]) eq) (⊕-assoc k zs (ix 0 ∷ [])))
 
       module Put (N : ℕ) ⦃ _ : OkAt Sp N ⦄ {k e l k′ e′} (x : TR (Pd op N) k e) (nw : ¬ Own (TR (Pd op N)) (Late′ N) k) (pl : Put′ N k l)
                  (x′ : TR (Pd op N) k′ e′) (un′ : Unpinned e′) (nl′ : ¬ Late′ N k′) where
@@ -137,9 +138,9 @@ module JoinGenTwin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
         src : SrcPut N k l → Part N k′ e′ → Aside k l k′ (φ′ N k′)
         src sp (pmark xo)            = src-base sp (obase N x′ un′ nl′ (inj₂ (_ , _ , xo , refl)))
         src sp (psrc x₁ ne₁ _)       = src-base sp (obase N x′ un′ nl′ (inj₁ (_ , x₁ , ne₁)))
-        src sp (plane xo y ly ee _)  = to-lane xo y ly (src-ah xo sp y (unp₀ ee un′) (lane-nl xo y ly nl′))
+        src sp (plane xo y ly ee _)  = lane-aside xo y ly (src-ah xo sp y (unp₀ ee un′) (lane-nl xo y ly nl′))
         src sp (phand {c = c} xo y ly _ _ h) =
-          Hand′.to-hand N xo y h [] (ah-as {k} {l} {c} (Hand′.up N xo y h nk) (src-ah xo sp y tt (end-nl N xo y ly)))
+          Hand′.hand-aside N xo y h [] (ah-as {k} {l} {c} (Hand′.up N xo y h nk) (src-ah xo sp y tt (end-nl N xo y ly)))
 
         -- A lane's.
         module Of {q a e₀} (xo : oM N q (out a)) (y : RT N xo k e₀) (ly : RS N xo ≺ k) (ee : ¬ e₀ ≡ end → e₀ ≡ e) where
@@ -160,31 +161,31 @@ module JoinGenTwin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
           lane : Part N k′ e′ → Aside k l k′ (φ′ N k′)
           lane (pmark xo′)              = past (outer-fair N xo (obase N x′ un′ nl′ (inj₂ (_ , _ , xo′ , refl))))
           lane (psrc x₁ ne₁ _)          = past (outer-fair N xo (obase N x′ un′ nl′ (inj₁ (_ , x₁ , ne₁))))
-          lane (plane {q′} xo′ y′ ly′ ee′ nh′) = dec (q′ ≟ᵖ q) same other
+          lane (plane {q′} xo′ y′ ly′ ee′ nh′) = dec (q′ ≟ᵖ q) sibling nephew
             where
-              same : q′ ≡ q → Aside k l k′ (φ′ N k′)
-              same eq = let (y₁ , ly₁) = sameL N xo xo′ eq y′ in
-                to-lane′ xo y₁ ly₁ (proj₂ (proj₂ (proj₂ lp))) (own y₁ (unp₀ ee′ un′) (lane-nl xo y₁ ly₁ nl′))
-              other : ¬ q′ ≡ q → Aside k l k′ (φ′ N k′)
-              other nq = [ (λ C → past (lp-row N xo′ (Clear.lane C) y′ ly′ ee′ un′ nl′ (kept-row N xo′ y′ nh′)))
-                         , (λ C → to-lane xo′ y′ ly′ (seen xo′ C y′ (unp₀ ee′ un′) (lane-nl xo′ y′ ly′ nl′))) ]′ (lanes-fair N xo xo′ nq)
-          lane (phand {q′} {c = c} xo′ y′ ly′ _ _ h) = dec (q′ ≟ᵖ q) same other
+              sibling : q′ ≡ q → Aside k l k′ (φ′ N k′)
+              sibling eq = let (y₁ , ly₁) = sameL N xo xo′ eq y′ in
+                lane-aside′ xo y₁ ly₁ (proj₂ (proj₂ (proj₂ lp))) (own y₁ (unp₀ ee′ un′) (lane-nl xo y₁ ly₁ nl′))
+              nephew : ¬ q′ ≡ q → Aside k l k′ (φ′ N k′)
+              nephew nq = [ (λ C → past (lp-row N xo′ (Clear.lane C) y′ ly′ ee′ un′ nl′ (kept-row N xo′ y′ nh′)))
+                         , (λ C → lane-aside xo′ y′ ly′ (seen xo′ C y′ (unp₀ ee′ un′) (lane-nl xo′ y′ ly′ nl′))) ]′ (lanes-fair N xo xo′ nq)
+          lane (phand {q′} {c = c} xo′ y′ ly′ _ _ h) = dec (q′ ≟ᵖ q) sibling nephew
             where
-              same : q′ ≡ q → Aside k l k′ (φ′ N k′)
-              same eq = let (y₁ , ly₁) = sameL N xo xo′ eq y′ in
+              sibling : q′ ≡ q → Aside k l k′ (φ′ N k′)
+              sibling eq = let (y₁ , ly₁) = sameL N xo xo′ eq y′ in
                 subst (λ z → Aside k z k′ (φ′ N k′)) (sym (proj₂ (proj₂ (proj₂ lp))))
-                  (Hand′.to-hand N xo y₁ h (proj₁ (proj₂ (proj₂ lp)) ∷ []) (own y₁ tt (end-nl N xo y₁ ly₁)))
-              other : ¬ q′ ≡ q → Aside k l k′ (φ′ N k′)
-              other nq = [ (λ C → past (clear-hand N xo′ C y′ ly′ h))
-                         , (λ C → Hand′.to-hand N xo′ y′ h [] (ah-as {k} {l} {c} (Hand′.up N xo′ y′ h nk) (seen xo′ C y′ tt (end-nl N xo′ y′ ly′)))) ]′ (lanes-fair N xo xo′ nq)
+                  (Hand′.hand-aside N xo y₁ h (proj₁ (proj₂ (proj₂ lp)) ∷ []) (own y₁ tt (end-nl N xo y₁ ly₁)))
+              nephew : ¬ q′ ≡ q → Aside k l k′ (φ′ N k′)
+              nephew nq = [ (λ C → past (clear-hand N xo′ C y′ ly′ h))
+                         , (λ C → Hand′.hand-aside N xo′ y′ h [] (ah-as {k} {l} {c} (Hand′.up N xo′ y′ h nk) (seen xo′ C y′ tt (end-nl N xo′ y′ ly′)))) ]′ (lanes-fair N xo xo′ nq)
 
         put : Part N k e → Aside k l k′ (φ′ N k′)
         put (pmark xo)            = ⊥-elim (mark-put N xo pl)
         put (psrc x₀ _ _)         = src (src-put N x₀ pl) (part (j→ x′))
         put (plane xo y ly ee _)  = Of.lane xo y ly ee (part (j→ x′))
         put (phand xo y ly _ _ h) =
-          subst (λ z → Aside k z k′ (φ′ N k′)) (sym (hand-put N H pl)) (tw-as {k} {φ′ N k} {k′} {φ′ N k′} (hand-twin N H x′ un′ nl′ (λ eq → ne (sym eq))))
-          where H = _ , _ , xo , _ , y , ly , h , refl
+          subst (λ z → Aside k z k′ (φ′ N k′)) (sym (hand-put N hd pl)) (tw-as {k} {φ′ N k} {k′} {φ′ N k′} (hand-twin N hd x′ un′ nl′ (λ eq → ne (sym eq))))
+          where hd = _ , _ , xo , _ , y , ly , h , refl
 
       j-put-twin : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e l k′ e′} → TR (Pd op N) k e → ¬ Own (TR (Pd op N)) (Late′ N) k → Put′ N k l
                  → TR (Pd op N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → Aside k l k′ (φ′ N k′)
