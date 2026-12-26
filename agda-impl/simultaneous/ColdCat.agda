@@ -161,14 +161,24 @@ module Cat {A : Set} (K n : ℕ) {Δ : List Set} (ρ : All Tb.Listed Δ) (uρ : 
     nth₁ : Nth 1 (C₀ ⊕ [ ix 1 ]) false
     nth₁ = next nth₀ (o-fr o₁) lt01 nx₁
 
-    idx₀ : Indexed (C₀ ⊕ [ ix 0 ])
-    idx₀ = 0 , true , nth₀
-
     idx₁ : Indexed (C₀ ⊕ [ ix 1 ])
     idx₁ = 1 , false , nth₁
 
+  idx₀ : Indexed (C₀ ⊕ [ ix 0 ])
+  idx₀ = 0 , true , nth₀
+
   ------------------------------------------------------------------------
   -- The schedule
+
+  -- The cold's lane is subscribed at once, at `c₀`.
+  cold-sub : Sub 0 (C₀ ⊕ [ ix 0 ]) c₀ true
+  cold-sub = nth₀ , room (s≤s z≤n)
+
+  cold-sub→ : ∀ {i q s} → Sub i q s true → s ≡ c₀
+  cold-sub→ (nt , st) with nth-inv nt
+  cold-sub→ (nt , room _)              | nv₀ = refl
+  cold-sub→ (nt , freed () _)          | nv₀
+  cold-sub→ (nt , queued () _ _ _ _)   | nv₀
 
   private
     -- The cold's lane, subscribed at once.

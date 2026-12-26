@@ -42,19 +42,23 @@ open import simultaneous.SObs using (SObs; fixedˢ; plain; plainˡ; lone; ext; m
 open import simultaneous.Listing using (UncutEnv; listC; listC-ok; listC-at)
 open import simultaneous.TableCorr using (Rel; module Rel; Same; same; φ≡; nl→; lt→; put→)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.Horizon using (Tag; module ConnBd; module TakeBd)
+open import simultaneous.Horizon using (Tag; module Cuts; module ConnBd; module TakeBd)
 open import simultaneous.HorizonTree using (bd; bdP; BdEnv)
 open import denotation.Up using (up)
 open import simultaneous.TablePos using (Ren; Tab; Tab*; alike-l; alike-r; _⊕ˡ_)
 open import simultaneous.TableDen using (Maps; Aligned; aligned-⊕; Admits; admits-step; admits-wk)
 open import simultaneous.TableFair using (LinkedOn; linked-on)
-open import simultaneous.TableEnv using (out-at; same-at; Rest; Out; out; SameBd; sameBd; same-bd; EnvR; EnvEq; CohAt; maps; lw; lw*; hot; Full; Coh)
+open import simultaneous.TableEnv using (out-at; same-at; Out; out; SameBd; sameBd; same-bd; EnvR; EnvEq; CohAt; maps; lw; lw*; hot;
+  Full; Coh)
 open import simultaneous.TableMap using (map-tab)
 open import simultaneous.PlaceRest using (map-order; scan-order)
 open import simultaneous.TakeRest using (take-order)
 open import simultaneous.TableTake using (take-tab; take-bd; take-bd*; take-hears; take-cong)
 open import simultaneous.TableScan using (scan-tab)
-open import simultaneous.TableDefer using (defer-tab; defer-cong)
+open import simultaneous.TableDefer using (Guard; defer-tab; defer-cong)
+open import simultaneous.DeferRest using (defer-guard; defer-order)
+open import simultaneous.TreeBounded using (tree-bounded)
+open import simultaneous.CutParts using (defer-tr←)
 open import simultaneous.TableSpin using (spin-tab; spin-order)
 open import simultaneous.TableOf using (of-tab)
 open import simultaneous.BurstRest using (of-order)
@@ -73,17 +77,6 @@ open import simultaneous.ConnOrder using (module ConnOrd)
 open import simultaneous.InstEmit using (instEmit; value; begin)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate; passes; mapIE; scanIE; marked)
-
-------------------------------------------------------------------------
--- The order facts each one-to-one former keeps
-
-postulate
-  -- THE DEFER'S ROWS: its marker under its first label, then the body's,
-  -- subscribed one label down.  A pair before the defer is before the
-  -- body, and cuts it alike: the body's subscription is in the defer's
-  -- instant, past it, and under neither of the pair.
-  defer-order : ∀ {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} p p* {P Q Sp} (R : Rel {A} Sp P Q (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ]))
-             → Rest Ψ ρ R → Aligned Ψ ρ Sp p p* → LinkedOn Ψ ρ Sp p p* → Rest Ψ ρ (defer-tab p p* R)
 
 ------------------------------------------------------------------------
 -- Boundaries moved along their parts' pins
@@ -272,20 +265,40 @@ opaque
     (take-cong i q (Out.rel (Fs ρ uρ ρι ρ* uρ* E p p* a a* al lk)) (Out.rel (Fs ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′))
       (cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′) N y)
 
+-- THE DEFER'S BODY, one label down, and what it owes the marker: the
+-- defer's own table holds the marker, and no row of a tree's table lies
+-- over a boundary of the tree's.
+module DeferRel {Γ A} n (l : Later Timeline Γ A) (Fl : Full n (Later.force l))
+  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (env : EnvR ρ ρι ρ*) (p p* : Pos) (a : Admits (lw env) p) (a* : Admits (lw* env) p*) {Sp} (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
+
+  al₁ : Aligned (maps env) ρ Sp (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])
+  al₁ = aligned-⊕ {Ψ = maps env} {ρ = ρ} al (ix 1) (ix 1) (λ ())
+
+  lk₁ : LinkedOn (maps env) ρ Sp (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])
+  lk₁ = linked-on {Ψ = maps env} {y = p} {y* = p*} (ix 1 ∷ []) (ix 1 ∷ []) lk
+
+  O : Out n (Later.force l) ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])
+  O = Fl ρ uρ ρι ρ* uρ* env (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ]) (admits-step (lw env) a) (admits-step (lw* env) a*) al₁ lk₁
+
+  G : Guard p p* (Out.rel O)
+  G = defer-guard p p* (Out.rel O) (Out.rest O) lk
+    (λ {N} bd → Cuts.Bounded.gap (tree-bounded true (suc n) (defer l) ρ uρ (lw env) p a) (SameBd.to (Out.bd-pin O) bd) (defer-tr← n l uρ p {N} (inj₁ (refl , refl))))
+    (λ {N} bd → Cuts.Bounded.gap (tree-bounded false (suc n) (elab ρι (defer l)) ρ* uρ* (lw* env) p* a*) (SameBd.to (Out.bd-pin* O) bd) (defer-tr← n _ uρ* p* {N} (inj₁ (refl , refl))))
+
+opaque
   defer-rel : ∀ {Γ A} n (l : Later Timeline Γ A) → Full n (Later.force l) → Full (suc n) (defer l)
   defer-rel n l Fl ρ uρ ρι ρ* uρ* env p p* a a* al lk =
-    let O = Fl ρ uρ ρι ρ* uρ* env (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ]) (admits-step (lw env) a) (admits-step (lw* env) a*) (aligned-⊕ {Ψ = maps env} {ρ = ρ} al (ix 1) (ix 1) (λ ())) (linked-on {Ψ = maps env} {y = p} {y* = p*} (ix 1 ∷ []) (ix 1 ∷ []) lk)
-    in out-at (listC-at (3 +_) (suc n) (defer l) ρ p) (listC-at (3 +_) (suc n) (elab ρι (defer l)) ρ* p*) (defer-tab p p* (Out.rel O)) (defer-order p p* (Out.rel O) (Out.rest O) al lk) (Out.bd-pin O) (Out.bd-pin* O) (Out.hears O)
+    out-at (listC-at (3 +_) (suc n) (defer l) ρ p) (listC-at (3 +_) (suc n) (elab ρι (defer l)) ρ* p*) (defer-tab p p* (Out.rel O) G) (defer-order p p* (Out.rel O) G (Out.rest O) lk) (Out.bd-pin O) (Out.bd-pin* O) (Out.hears O)
+    where open DeferRel n l Fl ρ uρ ρι ρ* uρ* env p p* a a* al lk
 
   defer-coh : ∀ {Γ A} n (l : Later Timeline Γ A) (Fl : Full n (Later.force l)) → Coh n (Later.force l) Fl → Coh (suc n) (defer l) (defer-rel n l Fl)
   defer-coh n l Fl cl ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y =
-    let al₁  = aligned-⊕ {Ψ = maps E}  {ρ = ρ} al  (ix 1) (ix 1) (λ ())
-        al₁′ = aligned-⊕ {Ψ = maps E′} {ρ = ρ} al′ (ix 1) (ix 1) (λ ())
-        lk₁  = linked-on {Ψ = maps E} {y = p} {y* = p*} (ix 1 ∷ []) (ix 1 ∷ []) lk
-        lk₁′ = linked-on {Ψ = maps E′} {y = p} {y* = p*} (ix 1 ∷ []) (ix 1 ∷ []) lk′
-        r    = defer-cong p p* _ _
-                 (cl ρ uρ ρι ρ* uρ* E E′ ee (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])
-                   (admits-step (lw E) a) (admits-step (lw E′) a′) (admits-step (lw* E) a*) (admits-step (lw* E′) a*′) al₁ al₁′ lk₁ lk₁′) N y
+    let module D₁ = DeferRel n l Fl ρ uρ ρι ρ* uρ* E p p* a a* al lk
+        module D₂ = DeferRel n l Fl ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′
+        r = defer-cong p p* (Out.rel D₁.O) (Out.rel D₂.O) D₁.G D₂.G
+              (cl ρ uρ ρι ρ* uρ* E E′ ee (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])
+                (admits-step (lw E) a) (admits-step (lw E′) a′) (admits-step (lw* E) a*) (admits-step (lw* E′) a*′) D₁.al₁ D₂.al₁ D₁.lk₁ D₂.lk₁) N y
     in same-at (listC-at (3 +_) (suc n) (defer l) ρ p) (listC-at (3 +_) (suc n) (elab ρι (defer l)) ρ* p*) (same (φ≡ r) (nl→ r) (lt→ r) (put→ r))
 
 ------------------------------------------------------------------------

@@ -26,56 +26,6 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-#### THE ROOT'S LEADING ROW
-
-A closed program's instant-leading row is clear where an elaborated row
-of its image's instant is. False below the root (a reader's pre-subscription
-boundaries). Open: whether a cold hung mid-instant, absent from the cut,
-can lie before the cut's leading row. Settled by a tree-level body, or such
-a cold.
-
-Members: `root-lead`.
-
-#### THE HANGS ACROSS CUTS
-
-Each `Rel` owes `TableCorr.Across`; `TableCorr.across-of` builds it from
-one cut's `bcorr` and `TableCorr.Stable`, both at aligned cuts only: an own row whose image lies
-before a shallower cut's elaborated hangs is in that cut, on the same
-image; a late row whose placement does is in that cut, placed there.
-Untried. Settled by bodies, or a deeper row before the elaborated hangs
-whose shallower image or placement moved. The scan's (`cb-stable`) and
-the share's (`sr-stable`) are proven, and the model.
-
-Members: `defer-stable`.
-
-#### THE ROOT'S LEAVES
-
-The crossings are the `Rel`'s. Left: a closed program's boundaries are
-real and over none of its rows (false of an open one), and the map and
-placements are read alike by cuts agreeing up to them. Untried. Settled
-by bodies over the tree, or a placement that moves between agreeing cuts.
-
-Members: `root-real`, `root-real*`, `root-off`, `root-off*`,
-`root-φ-agree`, `root-late-agree`, `root-put-up`, `root-put-down`.
-
-#### THE ONE-CHILD HANGS
-
-Untried: the defer's bound across its marker row, the take's pair
-where a placement leaves its row, the defer's pair. Settled by bodies.
-
-Members: `defer-bounded`, `defer-bounded*`, `defer-bcorr`.
-
-#### THE ORDER FACTS
-
-Unproven: each one-to-one
-former's rows carry the record's order facts (`Rest`): linked to their
-images, each shown row cutting every hot in scope and the stream's own
-rows of every cut alike up each creator chain. A one-to-one
-former's are its child's. Settled by
-bodies, or a row whose creator chain is cut unlike its image's.
-
-Members: `defer-order`.
-
 #### THE BATCH RANK
 
 Untried, batcher-only: the batcher keeps the elaborated run's instants,
