@@ -45,8 +45,8 @@ open import simultaneous.TreeBounded using (env-elim; env-in)
 open import simultaneous.TablePos using (Tab; Tab*; wk; ⊕ˡ-++; asRow; asPut; asRoot; inst-ˡ; Ren; alike; cut; cut-put; Linked;
   linked-r*; Lvl; Order; _⊕ˡ_; ⊑-⊕ˡ; ⊕-ˡ; apart-ext; ord-ext; ord-down; Placed; hang)
 open import simultaneous.TableDen using (tab-at; Maps; Admits; Aligned; AlignedAt; alignedAt-r*; dbd)
-open import simultaneous.TableFair using (EnvCut; BdFair; bdFair; Seated; seat-dn; Hung; LinkedOn; Fair; Parts; wcut; watch; beyond; seat-of; lv-of)
-open import simultaneous.PosDown using (before-lane; lvl-sub*; pl-sub*; past-dn)
+open import simultaneous.TableFair using (Prior; hangs; EnvCut; BdFair; bdFair; Seated; seat-dn; Hung; LinkedOn; Fair; Parts; wcut; watch; beyond; seat-of; lv-of)
+open import simultaneous.PosDown using (as-ext; Aside; before-lane; lvl-sub*; pl-sub*; past-dn)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TableEnv using (Out; RestAt; World; EnvTo; EnvFrom; out; EnvR; maps; lw; lw*; flat-ap; img-row; PutPast; HangTo;
   HangFrom; plain-free; elab-free; both-held; hangs→; hangs←)

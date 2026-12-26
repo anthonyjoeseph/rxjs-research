@@ -31,19 +31,20 @@ import denotation.EmissionSet as ES
 open import denotation.Laws.Modulus using (≺-≼-≺; ≺-trans; ≺-irrefl; ≺-ext)
 open import denotation.Laws.Count using (⊑?)
 import quickcheck.Tabled as Tb
+open import simultaneous.HorizonCorr using (Own)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel)
 open import simultaneous.TableKit using (TR; M) renaming (ends to end-m)
 open import simultaneous.TablePos using (asRow; asPut; asRoot; Ren; Tab; Tab*; alike; cut; cut-put; Lvl; shownᵇ; _⊕ˡ_; ⊕-ˡ; ord-ext;
   Ahead; Placed)
 open import simultaneous.TableDen using (Admits; Aligned; AlignedAt)
-open import simultaneous.TableFair using (fair-ord; LinkedOn; Fair; Parts)
-open import simultaneous.PosDown using (before-lane; lvl-sub*; pl-sub*; past-dn)
+open import simultaneous.TableFair using (Prior; fair-ord; LinkedOn; Fair; Parts)
+open import simultaneous.PosDown using (as-ext; Aside; before-lane; lvl-sub*; pl-sub*; past-dn)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.TableEnv using (RestAt; World; EnvTo; EnvFrom; Out; out; same-bd; Full; Coh; EnvR; maps; lw; lw*; ahead-back;
+open import simultaneous.TableEnv using (rel-pre; RestAt; World; EnvTo; EnvFrom; Out; out; same-bd; Full; Coh; EnvR; maps; lw; lw*; ahead-back;
   PutPast)
 open import simultaneous.TableFlat using (module Flat; ≼-ˡ; module TabRows)
-open import simultaneous.CombEnd using (module CombEnd)
+open import simultaneous.CombEnd using (as-over; module CombEnd)
 open import simultaneous.CombRest using (Layer)
 open import simultaneous.TableLayers using (module FlatRel; fbd-same)
 open import simultaneous.CloseRest using (module CloseRest)
