@@ -22,7 +22,7 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂; [_,_]′)
 open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
-open import Relation.Nullary using (¬_; Dec; yes; no)
+open import Relation.Nullary using (¬_; yes; no)
 
 open import Tree using (Obs)
 open import denotation.Position using (Pos; Label; ix; sub; cascade; _⊕_; _≟ᵖ_)
@@ -36,16 +36,16 @@ open import quickcheck.Tabled using (hotOf)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Corr; module Rel)
 open import simultaneous.TableKit using (Rows; TR)
-open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.PosDown using (Aside; as-ext; lane-dn; lane-or-over; before-lane; ext⇔; bh-btw)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.TablePos using (Ren; ψ; π; hang; Tab; Tab*; after-ok; Linked; linked-r*; inst-ˡ; ⊕ˡ-++; ⊕ˡ-⊕; Mode; asRow;
+open import simultaneous.TablePos using (Ren; ψ; hang; Tab; Tab*; after-ok; Linked; linked-r*; inst-ˡ; ⊕ˡ-++; ⊕ˡ-⊕; Mode; asRow;
   asRead; asPut; asRoot; Order; _⊕ˡ_; ⊑-⊕ˡ; lane-inj; ord-down; linked-l; linked-r)
 open import simultaneous.TableDen using (Admits; HotsLive; Maps; row-free; admits-at; admits-step; tab-at; w-mono⁼; drow)
-open import simultaneous.TableFair using (LinkedOn; Live; Fair; fair; mkClears; mkLanes; clear; under; fair-dn;
-  fair-to; fair-ord; fair-ext; fair-read; fair-root; Seated; seated; clears; in-lane; roots;
-  fair-link; Cue; Reads; hots; lanes; over; seat-at; cued; held; seat-of; seat-dn; Good; good; there′; back; beyond; watch; wcut; Watches; EnvCut; Hid; Prior; puts;
-  Abroad; mkAbroad; abroad; hangs; makers; readers)
+open import simultaneous.TableFair using (LinkedOn; Live; Fair; fair; mkClears; mkLanes; clear; under; fair-dn; fair-to; fair-ord;
+  fair-ext; fair-read; fair-root; Seated; seated; clears; in-lane; roots; fair-link; Cue;
+  Reads; hots; lanes; over; cued; held; seat-of; seat-dn; Good; good; there′; back; beyond;
+  watch; wcut; Watches; EnvCut; Hid; Prior; puts; Abroad; mkAbroad; abroad; hangs; makers;
+  readers)
 open import simultaneous.TableEnv using (Rest; RestAt; Out; own-lane; EnvR; maps; lw; lw*; World; cut-to; cut-from; hot-at)
 open import simultaneous.Hung using (hang-lead)
 open import simultaneous.RowOut using (hot-gap)

@@ -8,7 +8,7 @@
 -- under a source row lies in the lane the subscription does.
 module simultaneous.OldReads where
 
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Empty using (⊥-elim)
 open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
@@ -18,7 +18,7 @@ open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; sym; trans; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; connected)
@@ -46,7 +46,8 @@ open import simultaneous.TableFair using (Abroad; Clears; Fair; Fresh; Good; Hid
   good; hangs; held; leads; lv-of; makers; mkAbroad; mkClears; mkFresh; over; puts; readers; seat-of; there′)
 open import simultaneous.TableHot using (module ConnEnv)
 open import simultaneous.TableKit using (Rows; TR)
-open import simultaneous.TablePos using (Linked; Order; Ren; Tab; _⊕ˡ_; asPut; asRoot; asRow; cut-put; lane-snoc; twin-ext; π; ψ; ⊑-cmp; ⊑-⊕ˡ; ⊕ˡ-⊕)
+open import simultaneous.TablePos using (Linked; Order; Ren; Tab; _⊕ˡ_; asPut; asRoot; asRow; cut-put; lane-snoc; twin-ext; ψ; ⊑-cmp;
+  ⊕ˡ-⊕)
 
 -- What is abroad with a hot fewer.
 abroad-wk : ∀ {Γ X} {Ψ : Maps (X ∷ Γ)} {t : ℕ → Tb.Listed X} {ρ : ℕ → All Tb.Listed Γ} {N w w*}
@@ -170,9 +171,6 @@ module OldReads {Γ A} n (s : Obs Timeline Γ A)
   module _ {y e} (t : T₁ y e) (un : Unpinned e) (nl : ¬ Rel.Late R N y) where
 
     private
-      own₁ : Own₁ y
-      own₁ = e , t , un , nl
-
       OS : ∀ l l* → Seated (maps env) ρ N (y ⊕ [ l ]) (Rel.φ R N y ⊕ [ l* ])
       OS l l* = RestAt.own-seat RO N t un nl l [] l* []
 

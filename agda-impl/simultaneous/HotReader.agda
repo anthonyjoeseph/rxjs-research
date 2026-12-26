@@ -20,8 +20,8 @@ module simultaneous.HotReader where
 
 open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Relation.Unary.All using (All; _∷_; lookup)
-open import Data.List.Relation.Unary.Any using (here; there)
+open import Data.List.Relation.Unary.All using (All; _∷_)
+open import Data.List.Relation.Unary.Any using (here)
 open import Data.Bool using (Bool; true; false; T; if_then_else_)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (tt)
@@ -29,34 +29,29 @@ open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; sym; trans; subst; subst₂)
-open import Relation.Nullary using (¬_; yes; no)
-open import Function using (Equivalence; mk⇔)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; sym; trans; subst)
+open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; connected)
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; inside; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline; fresh; <ᵖ-part)
+open import denotation.Events using (Timeline; fresh)
 open import denotation.Laws.BoundedInv using (end-uniq)
-open import Data.Bool.Properties using (T-≡)
 open import denotation.EmissionSet using (Ev; out; skip; end; Unpinned; pin; _≺_; _≼_)
-open import denotation.Laws.Modulus using (≺→≼; ≺-ext; ≺-≼-≺; ≺-trans; ≺-irrefl; ≺-absurd; ≼-or-≻; ≼-split)
-open import denotation.Laws.Count using (child)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc⁺; ⊑-≼; here; ⊑-snoc; ⊕-identityʳ; ⊕-injʳ)
+open import denotation.Laws.Modulus using (≺→≼; ≺-ext; ≺-≼-≺)
+open import denotation.Laws.Worlds using (⊑-≼; here)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
 open import simultaneous.SObs using (lone; ext; module Elaborate)
 open import simultaneous.Listing using (UncutEnv; connected-is)
-open import simultaneous.TableCorr using (Rel; OkAt; Corr; keys; in-keys; nl-ev)
+open import simultaneous.TableCorr using (Rel; OkAt; keys; in-keys; nl-ev)
 open import simultaneous.TableKit using (Rows; TR; Got)
 open import simultaneous.ListTR using (tr-at)
 open import denotation.Up using (up; up-⊕)
-open import simultaneous.TablePos using (≺-ˡ; Ren; π; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; _⊕ˡ_; ⊑-⊕ˡ; Lvl; cut; shownᵇ;
-  Twin; Placed; alike; alike-l; alike-r*; lane-snoc; inst-ˡ; ord-ext; twin-ext; lt-up;
-  ord-back; ⊕-ˡ; ψ; ⊑-cmp; apart-ext)
-open import simultaneous.TableHot using (reader*; endZs; annZs; module ConnEnv)
-open import simultaneous.TableDen using (Aligned; AlignedAt; Admits; tab-func; tab-flat; tab-at; admits-ix; admits-step; row-free)
+open import simultaneous.TablePos using (Ren; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; _⊕ˡ_; ⊑-⊕ˡ; Lvl; cut; shownᵇ; ⊕-ˡ; ψ)
+open import simultaneous.TableHot using (reader*; annZs; module ConnEnv)
+open import simultaneous.TableDen using (Aligned; Admits; tab-func; tab-flat; tab-at; admits-ix)
 open import simultaneous.TableFair using (lv-of; LinkedOn)
-open import simultaneous.TableEnv using (Out; out; EnvR; lw; lw*; rel-twin; rel-pre; RestAt; flat-ap)
+open import simultaneous.TableEnv using (Out; out; EnvR; lw; lw*)
 open import simultaneous.TableFlat using (in-if; module TabRows)
 open import simultaneous.TableRows using (RjRow; rejoin-inv; unpin)
 open import simultaneous.LaneEndSched using (emitAt)
@@ -250,12 +245,6 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
   sh-un end     t = t
   sh-un skip    ()
   sh-un (pin _) ()
-
-  sh-unp : ∀ (e₀ : Ev A) → T (shownᵇ e₀) → Unpinned e₀
-  sh-unp (out _) _ = tt
-  sh-unp end     _ = tt
-  sh-unp skip    ()
-  sh-unp (pin _) ()
 
   -- The annotation's end below an elaborated source's end: its `of`,
   -- after the source's reader.

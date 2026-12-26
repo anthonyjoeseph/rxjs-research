@@ -23,13 +23,13 @@ open import simultaneous.ConnOld using (module ConnOld; lk-tail)
 open import simultaneous.OldReads using (module OldReads)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
-open import Data.Unit using (⊤; tt)
+open import Data.Unit using (tt)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]; [_,_]′)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong; subst; sym)
 open import Relation.Nullary using (¬_; does)
 
 open import Tree using (Obs; map; connect; connected)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; inside; _⊕_; last; cascade)
+open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; inside; _⊕_; last)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; end; skip; out; EmissionSet; Unpinned; pin; _≺_; _≼_; module Connecting)
 open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-trans; ≼-or-≻; ≼-refl; ≼-trans; ≺→≼; ≼-split)
@@ -52,11 +52,11 @@ open import simultaneous.HorizonConn using (Mark; mark; mark-gap; ConnParts; mod
 open import simultaneous.ConnPairX using (module ConnPairX)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB; PA)
 open import denotation.Up using (up; up-⊕)
-open import simultaneous.Readings using (instantOf)
-open import simultaneous.TablePos using (asRoot; Ren; ψ; π; hang; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; shownᵇ; Alike;
-  alike; cut; cut-put; _⊕ˡ_; ⊑-⊕ˡ; ⊑ˡ-up)
-open import simultaneous.TableDen using (Maps; HotsLive; Aligned; aligned-⊕; alignedAt-⊕; AlignedAt; Admits; dbd; admits-step; admits-wk; tab-func; tab-flat; hbd; tab-at; w-mono⁼; drow)
-open import simultaneous.TableFair using (seat-of; lv-of; watch; wcut; EnvCut; Hid; LinkedOn; BdFair; Fair; Good; Seated; fair-wk; Parts)
+open import simultaneous.TablePos using (Ren; ψ; π; hang; Tab; Tab*; got-ok; pin-ok; after-ok; pin-after-ok; shownᵇ; Alike; alike;
+  cut; cut-put; _⊕ˡ_; ⊑-⊕ˡ; ⊑ˡ-up)
+open import simultaneous.TableDen using (HotsLive; Aligned; aligned-⊕; alignedAt-⊕; AlignedAt; Admits; dbd; admits-step; admits-wk;
+  tab-func; tab-flat; hbd; tab-at; w-mono⁼; drow)
+open import simultaneous.TableFair using (seat-of; lv-of; watch; wcut; EnvCut; Hid; LinkedOn; BdFair; Fair; fair-wk)
 import simultaneous.HotHangs as HotHangs
 open import simultaneous.TableEnv using (cut-to; cut-from; RestAt; Out; out-at; same-out; out-same; bd-read; SameBd; HotR; HotOffR; off-at; hot-off; EnvR; envR; maps; lw; lw*; hot; hot-coh; World; hot-at; HangTo; HangFrom; hang-mark; hangs→; hangs←)
 open import simultaneous.TableFlat using (any-≟; module TabRows)

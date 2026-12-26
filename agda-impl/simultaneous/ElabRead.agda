@@ -10,12 +10,12 @@
 module simultaneous.ElabRead where
 
 open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Empty using (⊥-elim)
 open import Data.Fin using () renaming (zero to fzero)
-open import Data.List using (List; []; _∷_; [_])
+open import Data.List using ([]; _∷_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)
-open import Data.List.Relation.Unary.Any using (here; there)
+open import Data.List.Relation.Unary.Any using (here)
 open import Data.Maybe using (just)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
@@ -38,7 +38,7 @@ import simultaneous.AnnRows as AnnRows
 import simultaneous.ReadRows as ReadRows
 open import simultaneous.Attribution using (Shown; One)
 open import simultaneous.HorizonTree using (Cut)
-open import simultaneous.HotReader using (headOr; false≢true; module ReaderTab)
+open import simultaneous.HotReader using (headOr; module ReaderTab)
 open import simultaneous.HotRows using (hot-ex)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.LaneEnd using (corr-end)

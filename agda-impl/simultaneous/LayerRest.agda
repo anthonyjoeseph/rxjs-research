@@ -35,7 +35,7 @@ open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel)
 open import simultaneous.TableKit using (TR; M) renaming (ends to end-m)
 open import simultaneous.TablePos using (asRow; asPut; asRoot; Ren; Tab; Tab*; alike; cut; cut-put; Lvl; shownᵇ; _⊕ˡ_; ⊕-ˡ; ord-ext;
-  ahead-up; Ahead; Placed)
+  Ahead; Placed)
 open import simultaneous.TableDen using (Admits; Aligned; AlignedAt)
 open import simultaneous.TableFair using (fair-ord; LinkedOn; Fair; Parts)
 open import simultaneous.PosDown using (before-lane; lvl-sub*; pl-sub*; past-dn)

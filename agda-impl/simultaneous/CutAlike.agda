@@ -13,7 +13,7 @@ open import Data.List.Relation.Unary.All using (All; _∷_; lookup)
 import Data.List.Relation.Unary.All as All
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Nat using (ℕ)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
+open import Data.Product using (_×_; _,_)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Function using (Equivalence; mk⇔)
@@ -27,7 +27,7 @@ open import denotation.Position using (_⊕_)
 import quickcheck.Tabled as Tb
 open import simultaneous.TableFair using (EnvCut; Hid)
 open import simultaneous.PosDown using (Aside; as-from; as-to)
-open import simultaneous.TablePos using (Lvl; Placed; Alike; Twin; cut; cut-put; other)
+open import simultaneous.TablePos using (Lvl; Placed; Alike; Twin; cut; other)
 open import simultaneous.TableDen using (AlignedAt; Maps)
 open import simultaneous.TableKit using (Rows)
 

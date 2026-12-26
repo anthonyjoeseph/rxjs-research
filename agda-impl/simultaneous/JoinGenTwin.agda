@@ -11,15 +11,13 @@
 
 module simultaneous.JoinGenTwin where
 
-open import Data.Bool using (T)
 open import Data.List using ([]; _∷_; [_]; _++_)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product using (Σ; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (tt)
-open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂; cong)
 open import Relation.Nullary using (¬_)
 
@@ -27,18 +25,16 @@ open import Tree using (Obs)
 open import denotation.Position using (Pos; ix; _⊕_; _≟ᵖ_)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (Unpinned; _≺_; out; skip; end; pin; module Joining)
-open import denotation.Laws.Worlds using (⊕-assoc; ⊕-identityʳ; _⊑_; ⊑-≼)
-open import denotation.Laws.Modulus using (≺-≼-≺)
+open import denotation.Laws.Worlds using (⊕-assoc; ⊕-identityʳ; _⊑_)
 import quickcheck.Tabled as Tb
 open import simultaneous.HorizonCorr using (Own)
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev)
+open import simultaneous.TableCorr using (OkAt)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.TablePos using (asRow; Ren; _⊕ˡ_; Ahead; ⊕ˡ-++)
+open import simultaneous.TablePos using (asRow; Ren; _⊕ˡ_; Ahead)
 open import simultaneous.TableDen using (Admits; Aligned; tab-func)
 open import simultaneous.TableFair using (LinkedOn)
-open import simultaneous.TableEnv using (RestAt; EnvR; maps; lw; lw*; Out; flat-ap; img-row; ahead-back)
-open import simultaneous.MergeParts using (below-mark)
+open import simultaneous.TableEnv using (RestAt; EnvR; maps; lw; lw*; Out)
 open import simultaneous.PosDown using (Aside; as-ext; tw-as)
 open import simultaneous.LaneEndSched using (laneX)
 open import simultaneous.MergeCorr using (module MergeCorr)
@@ -65,7 +61,7 @@ module JoinGenTwin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
     open JoinGenRest.GenRest n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO Hd H using (Rests; module Ordered)
 
     module By (Rs : Rests) where
-      open Ordered Rs using (φL; lane-img; hand-img; sameL; mark-put; lput; lane-ah)
+      open Ordered Rs using (φL; lane-img; hand-img; sameL; handAt; mark-put; lput; lane-ah)
       module SO = MergeParts.SeatOrdOf.SeatOrd SO
       module SR = RestAt (Out.rest Os)
       module RL′ {N} (L : LaneRec N) = RestAt (Out.rest (LaneRec.lane L))
@@ -184,8 +180,7 @@ module JoinGenTwin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
         put (psrc x₀ _ _)         = src (src-put N x₀ pl) (part (j→ x′))
         put (plane xo y ly ee _)  = Of.lane xo y ly ee (part (j→ x′))
         put (phand xo y ly _ _ h) =
-          subst (λ z → Aside k z k′ (φ′ N k′)) (sym (hand-put N hd pl)) (tw-as {k} {φ′ N k} {k′} {φ′ N k′} (hand-twin N hd x′ un′ nl′ (λ eq → ne (sym eq))))
-          where hd = _ , _ , xo , _ , y , ly , h , refl
+          subst (λ z → Aside k z k′ (φ′ N k′)) (sym (hand-put N (handAt N xo y ly h) pl)) (tw-as {k} {φ′ N k} {k′} {φ′ N k′} (hand-twin N (handAt N xo y ly h) x′ un′ nl′ (λ eq → ne (sym eq))))
 
       j-put-twin : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e l k′ e′} → TR (Pd op N) k e → ¬ Own (TR (Pd op N)) (Late′ N) k → Put′ N k l
                  → TR (Pd op N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → Aside k l k′ (φ′ N k′)

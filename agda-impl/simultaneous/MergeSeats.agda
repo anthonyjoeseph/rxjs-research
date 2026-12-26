@@ -24,7 +24,7 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Unpinned; _≼_; _≺_; Ev; out; skip; end; Ended; module Joining)
 open import simultaneous.PosDown using (Aside)
 open import simultaneous.Readings using (instantOf)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc; ⊑-snoc⁺; plain-ix; inW; Hots; module InvAt)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-snoc)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≼-≺-≺; ≺-ext)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
@@ -32,8 +32,8 @@ open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev)
 open import simultaneous.TableKit using (TR; m-ss; m-ee; ends) renaming (M to Matches)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.TablePos using (asRow; Mode; Ren; _⊕ˡ_; inst-ˡ; Twin; Ahead; twin-sym; twin-ext; ⊑-cmp)
-open import simultaneous.TableDen using (Admits; Aligned; admits-row; den; dlist; row-free; tab-at; under-w)
+open import simultaneous.TablePos using (asRow; Mode; Ren; _⊕ˡ_; inst-ˡ; Twin; twin-sym; twin-ext)
+open import simultaneous.TableDen using (Admits; Aligned)
 open import simultaneous.TableFair using (LinkedOn; lv-of; Parts; Fair; good; Good; fair-ext; Seated; abroad)
 open import simultaneous.SibFair using (sib-twin)
 open import simultaneous.OwnSib using (own-sib)
@@ -149,18 +149,6 @@ module MergeSeats {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         go : b ⊑ q ⊎ b ≡ q ⊕ [ ix 1 ] → b ≡ q
         go (inj₁ bq) = dec (b ≟ᵖ q) (λ eq → eq) (λ ne → ⊥-elim (rel-pre (Out.rel Os) x xo ne bq))
         go (inj₂ eq) = ⊥-elim (RO.flat xo (subst (λ z → oM N z e) eq x))
-
-    -- Nor does any other source row lie over a row of a value's lane: it
-    -- is in no world of the lane's, over no row of a hot, and it lies
-    -- neither over nor under the lane's subscription.
-    src-nlane : ∀ {N q a k e q′ e′} → oM N q (out a) → LM a (q ⊕ [ ix 1 ]) N k e → oM N q′ e′ → ¬ q′ ≡ q → ¬ q′ ⊑ k
-    src-nlane {N} {q} {a} {k} {q′ = q′} xo y x′ ne u =
-      [ (λ fk → [ (λ v → ne (src-under N xo x′ v)) , (λ v → rel-pre (Out.rel Os) xo x′ (λ e → ne (sym e)) (⊑-trans (⊑-snoc⁺ q) v)) ]′ (⊑-cmp u fk))
-      , [ (λ w → InvAt.under (tab-at n s uρ (lw env) ad N) xo x′ plain-ix w (⊑-refl q′)) , hot ]′ ]′
-      (under-w (inW (InvAt.world (tab-at n (f a) uρ (lw env) (admits-row n s uρ (lw env) ad {N} xo) N) y)) u)
-      where
-        hot : (Σ Pos λ h → Σ Pos λ v → Hots (den (lw env) N) h × q′ ⊑ h × (h ⊕ [ sub v ]) ⊑ k) → ⊥
-        hot (_ , _ , hh , le , _) = let (_ , i , _ , r) = dlist (lw env) {N} hh in row-free n s uρ (lw env) ad N x′ i r le
 
     -- The source, seen from a value's lane: its other rows from `below`,
     -- the value's own marker a child beside the lane's.

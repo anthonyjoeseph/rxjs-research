@@ -7,11 +7,11 @@
 -- both sides, its only row.
 module simultaneous.HotOff where
 
-open import Data.List using (List; _∷_; [_])
+open import Data.List using (_∷_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All; lookup)
 open import Data.Nat using (ℕ)
-open import Data.Product using (Σ; _×_)
+open import Data.Product using (_×_)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 open import Relation.Nullary using (¬_)
 
