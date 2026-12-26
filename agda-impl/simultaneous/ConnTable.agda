@@ -19,7 +19,8 @@ open import Data.Fin using () renaming (suc to fsuc)
 open import Data.Nat using (ℕ; _+_)
 open import simultaneous.ConnPos using (src-past; cut-body; if-case; if-t; if-f; if-t→; if-t←; if-f→; if-f←; any-in; key-row)
 open import simultaneous.ConnHangs using (module ConnHangs)
-open import simultaneous.ConnOld using (module ConnOld)
+open import simultaneous.ConnOld using (module ConnOld; lk-tail)
+open import simultaneous.OldReads using (module OldReads)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.Unit using (⊤; tt)
@@ -93,29 +94,6 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
                                         (OwnPut (TR (Tab n′ (connected j) ρ q N)) (Rel.Put R N)) (Rel.Bd R N) (Rel.Bd* R N)
                                         (λ z z* → EnvCut (Ψ′ Rs) ρ′ N z z* × BdFair (Ψ′ Rs) ρ′ N q q* (TR (Tab n′ (connected j) ρ q N)) (Rel.φ R N) (Rel.Late R N) z z*)
 
-    -- AN OLD HOT'S READER IS ANOTHER PART AS BEFORE, the new hot's rows
-    -- among the hots it is fair against.
-    conn-old-below : ∀ {Sp₀} (Rs : Src Sp₀) → ∀ {X} (j : X ∈ Γ) n′ q q* (ad : Admits D′ q) (ad* : Admits D*′ q*) {Sp} (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*)
-                   → let R = Out.rel (hot env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk)) in
-                     ∀ N ⦃ _ : OkAt Sp N ⦄ {y e} → TR (Tab n′ (connected j) ρ q N) y e → Unpinned e → ¬ Rel.Late R N y → ∀ l ls l* ls*
-                   → Parts (Ψ′ Rs) ρ′ R N (y ⊕ˡ (l ∷ ls)) (Rel.φ R N y ⊕ˡ (l* ∷ ls*)) (λ k → ¬ k ≡ y)
-    conn-old-apart : ∀ {Sp₀} (Rs : Src Sp₀) → ∀ {X} (j : X ∈ Γ) n′ q q* (ad : Admits D′ q) (ad* : Admits D*′ q*) {Sp} (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*)
-                   → let R = Out.rel (hot env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk)) in
-                     ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → Good (Ψ′ Rs) ρ′ N q q* w w* → Parts (Ψ′ Rs) ρ′ R N w w* (λ _ → ⊤)
-
-    -- WHERE AN OLD HOT'S READER'S ROWS LIE AMONG THE NEW HOT'S LANES: what
-    -- subscribes under one is seated, and sees whatever made the row's
-    -- put.
-    conn-old-seat : ∀ {Sp₀} (Rs : Src Sp₀) → ∀ {X} (j : X ∈ Γ) n′ q q* (ad : Admits D′ q) (ad* : Admits D*′ q*) {Sp} (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*)
-                   → let R = Out.rel (hot env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk)) in
-                     ∀ N ⦃ _ : OkAt Sp N ⦄ {y e} → TR (Tab n′ (connected j) ρ q N) y e → Unpinned e → ¬ Rel.Late R N y → ∀ l ls l* ls*
-                   → Seated (Ψ′ Rs) ρ′ N (y ⊕ˡ (l ∷ ls)) (Rel.φ R N y ⊕ˡ (l* ∷ ls*))
-    conn-old-put-roots : ∀ {Sp₀} (Rs : Src Sp₀) → ∀ {X} (j : X ∈ Γ) n′ q q* (ad : Admits D′ q) (ad* : Admits D*′ q*) {Sp} (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*)
-                   → let R = Out.rel (hot env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk)) in
-                     ∀ N ⦃ _ : OkAt Sp N ⦄ {y e e′ m} → TR (Tab n′ (connected j) ρ q N) y e → Unpinned e → ¬ Rel.Late R N y
-                   → TR (Tab n′ (connected j) ρ q N) y e′ → Rel.Put R N y m → ∀ l ls l* ls* → ∀ {t c r r*} → instantOf y ≡ cascade t r c → instantOf m ≡ cascade t r* c
-                   → Fair (Ψ′ Rs) ρ′ N (y ⊕ˡ (l ∷ ls)) (Rel.φ R N y ⊕ˡ (l* ∷ ls*)) asRoot r r*
-
   -- EACH HOT'S HANGS ARE ITS IMAGE'S, an old hot's as before.
   conn-hang-mark : ∀ {Sp₀} (Rs : Src Sp₀) → ∀ {X} (i : X ∈ A ∷ Γ) N {z z*} → hang (Ψ′ Rs i N) z z* → Mark (dbd D′ i N) z
   conn-hang-mark Rs (here refl) N {z} H = subst (λ B → Mark (B N) z) (sym hD-bd) (SrcHang.marked H)
@@ -157,15 +135,19 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
       ; put-from  = λ N ⦃ o ⦄ wd ec F → RestAt.put-from (Out.rest O) N (λ w → wd (w-mono⁼ inj₂ w)) (proj₂ ec) (fair-wk {Ψ = Ψ′ Rs} {t = λ N′ → hotOf (σ N′)} {ρ = ρ} F)
       ; pin-fair  = λ N ⦃ o ⦄ fr → RestAt.pin-fair (Out.rest O) N (fair-wk {Ψ = Ψ′ Rs} {t = λ N′ → hotOf (σ N′)} {ρ = ρ} fr)
       ; pin-own   = RestAt.pin-own (Out.rest O)
-      ; fair-below = conn-old-below Rs j n′ q q* ad ad* al lk
-      ; fair-apart = conn-old-apart Rs j n′ q q* ad ad* al lk
-      ; own-seat  = conn-old-seat Rs j n′ q q* ad ad* al lk
-      ; put-roots = conn-old-put-roots Rs j n′ q q* ad ad* al lk
+      ; fair-below = λ N t un nl → OldPart.below N (off N) t un nl
+      ; fair-apart = λ N G → OldPart.apart N (off N) G
+      ; own-seat  = λ N t un nl → OldPart.seat N (off N) t un nl
+      ; put-roots = λ N t un nl t′ pl → OldPart.put-roots N (off N) t un nl t′ pl
       }) (Out.bd-pin O) (subst (SameBd _) (sym (bd-read n′ (ρι (∈-map⁺ AIE j)) _ ρ* u* (hbd hD*) (dbd (lw* env)) q*)) (Out.bd-pin* O)) (λ h → let (i , r) = Out.hears O h in fsuc i , r)
       where
         O : Out n′ (connected j) ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) q q*
         O = hot env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk)
 
+        off : ∀ N ⦃ _ : OkAt Sp N ⦄ → OffHot (maps env) ρ j N q q* (TR (Tab n′ (connected j) ρ q N)) (Rel.φ (Out.rel O) N) (Rel.Put (Out.rel O) N) (Rel.Late (Out.rel O) N)
+        off N = hot-off env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk) N
+
+        module OldPart = OldReads.Record n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk₀ j n′ q q* (admits-wk hD ad) ad al lk O
         module OldCut = ConnOld n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk₀
 
         cuts′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (Tab n′ (connected j) ρ q N) k e → T (shownᵇ e)
@@ -175,10 +157,12 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
 
     -- Its reader reads its rows as it did.
     old-off : ∀ {Sp₀} (Rs : Src Sp₀) (lk₀ : LinkedOn (maps env) ρ Sp₀ p p*) → ∀ {X} (j : X ∈ Γ) → HotOffR (there j) (Ψ′ Rs) D′ D*′ (old Rs lk₀ j)
-    old-off Rs lk₀ j _ _ n′ q q* ad ad* al lk N ⦃ o ⦄ = off-at (connected-wk (3 +_) n′ j (λ N → hotOf (σ N)) ρ q) (old-reads j n′ q*)
+    old-off Rs lk₀ j _ _ n′ q q* ad ad* {Sp} al lk N ⦃ o ⦄ = off-at (connected-wk (3 +_) n′ j (λ N → hotOf (σ N)) ρ q) (old-reads j n′ q*)
       (ConnOld.old-off n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk₀ j n′ q q* (admits-wk hD ad) ad al lk O N
         (hot-off env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk) N))
-      where O = hot env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk)
+      where
+        O : Out n′ (connected j) ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) q q*
+        O = hot env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk)
 
     -- An old hot's record maps as it did before, and back.
     old-hot : ∀ {Sp₀} (Rs : Src Sp₀) (lk₀ : LinkedOn (maps env) ρ Sp₀ p p*) → ∀ {X} (j : X ∈ Γ) u u* n′ q q* (ad : Admits D′ q) (ad* : Admits D*′ q*) {Sp} (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*) N y
