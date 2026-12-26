@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHERE A LANE'S LAYERS PUT THEIR ROWS: positions below a position, and
 -- each operator's rows, and its rows before a position, read from its

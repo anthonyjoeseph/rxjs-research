@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 -- WHEN A PENDING CONTINUATION RUNS: at the position of the event it
 -- makes, or, for one that makes none, `after` a position — later than
 -- everything under it, earlier than whatever follows it.  Keys compare as

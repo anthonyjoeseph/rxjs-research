@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A SCAN IS ITS SOURCE, ROW FOR ROW, at any subscription: each row met of
 -- it is its source's row at the same position, a value folded into the

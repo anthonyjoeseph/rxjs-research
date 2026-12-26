@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A LISTED STREAM AND ITS DENOTATION: each cut's hots listed exactly off
 -- a lawful environment, the subscriptions it admits, and the alignment of

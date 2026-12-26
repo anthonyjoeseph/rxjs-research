@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A NODE OVER ONE SOURCE, ENTERED.  Its rows lie at its source's rows, or
 -- a label under one, and its pins are its source's; so each of its rows

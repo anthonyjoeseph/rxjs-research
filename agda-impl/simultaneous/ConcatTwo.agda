@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A BOUNDED MERGE OF TWO VALUES ENDS ONCE BOTH LANES HAVE (`Two.End.row`):
 -- where its outer does, the second lane having ended before that, or

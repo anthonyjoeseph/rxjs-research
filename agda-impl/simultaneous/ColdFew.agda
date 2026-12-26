@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A COLD'S STEP MAKES FEW ROWS (`cold-step-few`).  Each row of the
 -- elaborated cold lies under its subscription, or in an instant fired by

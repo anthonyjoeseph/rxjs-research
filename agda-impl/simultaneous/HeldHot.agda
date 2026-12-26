@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A SOURCE READ HOT HOLDS WHAT IT HOLDS.  A reader subscribed at `sb`,
 -- before every row of the source, meets each proper row moved under its

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- ONE CUT'S TAKES CORRESPOND (`corr-take`): a plain takeWhile and the
 -- elaborated one, over two runs corresponding along `φ`, correspond

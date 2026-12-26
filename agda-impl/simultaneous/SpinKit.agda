@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A SPIN'S TABLE: a `defer` cut at depth zero lists skips at its
 -- subscription's ticks (`S`), read back by index (`sp→`).

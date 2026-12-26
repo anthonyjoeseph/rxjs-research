@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHAT IT IS FOR A SUBTERM'S CUTS TO CORRESPOND (`Rel`): the record
 -- `simultaneous.TableRel.rel` builds former by former, and the tables'

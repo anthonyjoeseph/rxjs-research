@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE PATH TO A FOUND MARK IS CLEAR, BY THE TREE: a connect's source owes
 -- its attach only once its subscribe has returned, and a body's own

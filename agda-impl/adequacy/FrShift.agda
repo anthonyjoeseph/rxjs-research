@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE CURSOR SHIFTED UNDER A FOCUS: `shift` frame by frame, from the
 -- hole up to its world's top.  In the root's world the root's cursor

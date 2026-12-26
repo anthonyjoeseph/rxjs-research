@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE SCAN'S ROWS (`scan-rows`).  The elaboration's merge, subscribed at
 -- `P`, runs the concat as its first lane and the tick as its second; its

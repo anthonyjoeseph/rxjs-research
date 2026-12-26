@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE TIMER BINDER'S FIRST BEGIN OF AN INSTANT IS SHOWN BEFORE A LATER
 -- REPORT NOT HOLDING IT, of a binder that held it at a reported row: that

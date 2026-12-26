@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- READING AN EMISSION SET: what a subscriber meets, one row at a time.  It is
 -- told only values and the end; the next is the least of those past the last

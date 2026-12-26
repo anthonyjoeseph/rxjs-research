@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A READER KEEPS ITS FIRST BEGIN AHEAD OF A BINDER TIMER'S END: it
 -- copies the binder's begins, whose first comes before the end

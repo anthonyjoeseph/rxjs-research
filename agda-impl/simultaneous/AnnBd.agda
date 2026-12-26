@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- AN ANNOTATION HANGS WHERE ITS SOURCE DOES: its body reads every
 -- boundary of the source's hot with the source's own tag

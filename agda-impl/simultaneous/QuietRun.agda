@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A RUN SENDING NO BEGIN KEEPS ITS INSTANT, AND KEEPS IT OVER ONCE SPENT
 -- (`run-quiet`): only a begin moves the instant or clears the over.  So a

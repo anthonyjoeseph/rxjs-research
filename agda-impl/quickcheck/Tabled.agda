@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE EMISSION SET, LISTED: the rows `denotation.EmissionSet` gives a program, as a
 -- list, up to a horizon — what the oracle checks the emission set against rxjs

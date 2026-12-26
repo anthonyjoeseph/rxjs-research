@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE PLAIN SEATING'S ROWS SETTLE ACROSS CUTS (`JoinGenCut.GenCut.Settles`)
 -- for any joiner at it, given what its runs and cuts owe (`Owes`): the

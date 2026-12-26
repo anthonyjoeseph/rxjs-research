@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- TWO SUBSCRIPTIONS UNDER ONE POSITION, each down its own plain label:
 -- twin to each other (`sib-twin`), and, their parent linked and seated,

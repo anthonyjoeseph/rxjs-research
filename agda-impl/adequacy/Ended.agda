@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A CLOSED SUBJECT ENDED BEHIND THE CLOCK: every connect a run has
 -- closed ended no later than the run's clock.  The engine closes a

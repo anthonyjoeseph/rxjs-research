@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A CORRESPONDENCE'S PLACE, FROM ITS LEAST ROW OF AN INSTANT: a plain
 -- row whose image shares `m`'s instant places `m`.  The least unpinned

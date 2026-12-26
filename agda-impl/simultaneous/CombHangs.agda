@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHERE THE FLATMAP'S COMBINED RUN HANGS (`view`): at a hang of the
 -- lanes' flatMap's or of a hot in scope the scan has not stopped before,

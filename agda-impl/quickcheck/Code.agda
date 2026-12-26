@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A GENERATABLE PROGRAM: the tree's primitives, with `Tm` wherever the
 -- tree takes a function and a finite script wherever it takes a cold.

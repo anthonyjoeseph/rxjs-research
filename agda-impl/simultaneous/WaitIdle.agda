@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE SCAN'S COUNTERS AT A WAIT ON ITS SOURCE (`CombWait`): where every
 -- row of the source past a run lies past a wait with few rows of the

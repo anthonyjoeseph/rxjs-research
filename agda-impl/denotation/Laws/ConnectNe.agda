@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A CONNECT KEEPS THE ORDER MODULUS, one row at a time.  What a connect
 -- row waits on covers what its own reading waits on: a source row shows

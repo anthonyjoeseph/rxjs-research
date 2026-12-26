@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A READER OF THE CONNECT'S HOT, RELATED TO THE ELABORATED READER
 -- (`conn-hot`): its correspondence, its hangs and its order facts, over

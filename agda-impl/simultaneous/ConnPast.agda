@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE CONNECT'S BODY AND ITS SOURCE, each seen past the other.  A source
 -- row or its put is another part's from under every other source row, so,

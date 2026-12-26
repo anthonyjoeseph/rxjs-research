@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A STREAM'S PROPER ROWS ARE IDLE WHERE THE STREAM IS: past an end only
 -- silent rows lie, so every row told of is proper, every row before a

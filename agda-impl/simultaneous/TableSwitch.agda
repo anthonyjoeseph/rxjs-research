@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE SWITCH'S CORE: its joiner and hangs, for `simultaneous.TableJoin`.
 module simultaneous.TableSwitch where

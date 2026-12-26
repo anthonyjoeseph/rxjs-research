@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A CONNECT SHOWS ITS BODY.  Every row a reader of a connect meets is its
 -- body's, in the same order: the source's rows show only silent, at their

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHAT A JOINER'S CORE TELLS OF ITS SOURCE'S OWN ROWS (`SrcSeen`), past
 -- what its record says of the core's.  Two rows of the source's outlive

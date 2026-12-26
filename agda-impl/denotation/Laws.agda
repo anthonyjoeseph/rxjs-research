@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE EMISSION SET'S LAWS: the meaning of a node is its operator applied to its
 -- children's meanings, so proofs over it go one operator at a time; and

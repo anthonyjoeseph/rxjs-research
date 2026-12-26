@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHERE A BEGIN THE READER SENDS OF A TIMER BINDER'S INSTANT CAME FROM,
 -- outside the exempt instants: a binder's row of that instant the

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE CLOSER'S LAYER: the combined run's order facts read against the
 -- closer's elaborated table, and its boundaries' pairs as the share needs

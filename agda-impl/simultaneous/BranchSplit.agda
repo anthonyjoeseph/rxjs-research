@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A BRANCH'S ROWS THE SCAN'S SOURCE MEETS ARE A RUN OF THE BRANCH.  The
 -- source reads a branch of the flatMap's own (the outer, or the lanes)

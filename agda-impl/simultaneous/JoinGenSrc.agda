@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A SEATED JOINER'S SOURCE, SEEN PAST THE JOINER (`GenSrc`): each field of
 -- `SrcSeen`, over any seating.  The joiner's own order facts hold of a

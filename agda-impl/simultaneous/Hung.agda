@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHAT IS ORDERED AGAINST EACH HOT'S HANGS as its image is (`Hung`): a
 -- seated subscription and its descendants (`hung-seat`), and the rows

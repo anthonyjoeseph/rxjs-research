@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE COLD'S RUNS COUNT ITS ROUTES.  A step's begin is met before its
 -- other rows, and every row met between them is of its instant and no

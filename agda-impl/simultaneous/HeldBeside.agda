@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE COMPLETED PROGRAM BESIDE THE SUBSCRIBE MARK holds what the program
 -- holds, up to its completion.  The merge's outer rows are silent, and

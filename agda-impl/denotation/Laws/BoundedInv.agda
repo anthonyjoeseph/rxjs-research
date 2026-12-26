@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A BOUNDED MERGE KEEPS THE INVARIANT.  A lane starts at its value's
 -- second child, or, queued, at the second child of the end that frees it,

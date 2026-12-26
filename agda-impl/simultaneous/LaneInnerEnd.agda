@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A LANE'S INNER ENDS ONLY PAST ITS `laneDone` (`inner-ends`).  The
 -- inner's end waits on its lane part's connect; that connect's end is its

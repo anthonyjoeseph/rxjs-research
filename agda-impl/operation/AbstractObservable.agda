@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 open import Data.Maybe using (Maybe; just; nothing) renaming (map to mapᴹ)
 open import operation.Key using (Key; at; after; _<ᴷ_)

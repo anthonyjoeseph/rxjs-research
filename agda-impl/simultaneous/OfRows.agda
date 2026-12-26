@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE ROWS OF A TAKE, AND OF A MERGE OVER AN `of`, listed at any cut.
 -- A take's are the operator's over its source's (`take-tr`); an `of`'s,

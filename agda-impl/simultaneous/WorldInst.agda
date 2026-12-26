@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHERE A WORLD POSITION'S INSTANT COMES FROM: the subscription's own,
 -- below it, a timer created in the world, or a hot row joined below it.

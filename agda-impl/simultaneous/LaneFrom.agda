@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHERE A LANE'S VISIBLE ROW COMES FROM (`lane-from`): its own world, or
 -- its program's row at or above it.  The lane is a take of its two parts'

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A LEAF'S NEXT ROW.  The cursor just before an of's next row owes exactly
 -- the of's rows from there; delivering that row moves the cursor past

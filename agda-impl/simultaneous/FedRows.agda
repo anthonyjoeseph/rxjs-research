@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHAT THE COMBINED SCAN READS (`Fed.src-to`), listed at any cut: the
 -- watch's rows, and each branch's, a hot's row read one `sub` down, until

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHAT IS FAIR TO A SEATED LANE (`Clear`, `SrcClear`), and a lane queued
 -- under another's end (`Behind`, `Under`): seen from under one of a

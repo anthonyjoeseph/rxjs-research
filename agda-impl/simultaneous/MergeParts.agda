@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A JOINER'S PARTS IN ORDER, over any seating of its lanes
 -- (`SeatParts`): two rows of different parts order as their parts lie

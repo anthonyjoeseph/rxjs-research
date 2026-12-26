@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A CONCAT'S SECOND PART LIES IN ITS FIRST PART'S END INSTANT, when the
 -- first part is `each f` over a hot and the second an `of [ v ]`: the

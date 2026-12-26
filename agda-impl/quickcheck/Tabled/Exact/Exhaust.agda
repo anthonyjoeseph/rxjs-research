@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- EXHAUST, LISTED EXACTLY: merge's listing (`quickcheck.Tabled.Exact`'s
 -- `MergeX`) over the lanes `Exhaust.Run` runs, where the last runs are

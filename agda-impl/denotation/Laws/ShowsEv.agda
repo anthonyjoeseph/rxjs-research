@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- EVERY PROGRAM SHOWS ITS HANGS, under its meaning and under every
 -- approximant.  By induction on the cover's size, then on the tree: each

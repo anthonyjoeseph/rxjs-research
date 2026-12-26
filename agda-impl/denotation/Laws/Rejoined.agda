@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A LAWFUL HOT, REJOINED: its rows shown a label down keep their order,
 -- since none lies under another, so a rejoined row has as few rows

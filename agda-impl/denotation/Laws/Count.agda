@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE ORDER MODULUS: how far two observables agree, by how many positions
 -- a row waits on.  Two sets agree to `n` on a row whose wait (`Dep`) at

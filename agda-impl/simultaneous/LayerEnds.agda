@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHERE A JOINER AND THE CLOSER END: past their outer's end, read off
 -- the denotation; and a row of a joiner over an `each` of a hot, under

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE BOUNDED MERGE'S CHAINS: its seating is chained
 -- (`SeatChain.Chain`).  A lane started under its value's row begins a

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE WATCH SHOWS NO PIN (`watch-np`): a reader shows a hot's pin as a
 -- skip, and nothing else a flatMap watches with makes one.

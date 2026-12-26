@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE SHARE HANGS WHERE ITS CHILD DOES.  The shared concat's outer, an
 -- `of`, and its first lane, the blocker, hang nowhere: the blocker reads

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A FLATMAP'S JOINER, READ THROUGH ITS POLICY: each value's lane, which
 -- values run one, and which are cut by a later value.  The joiner has

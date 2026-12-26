@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A BOUND BINDER'S READER HOLDS, from the rows `HeldRead` places: every
 -- row lies under a source row, is the reader's own end, or lies under

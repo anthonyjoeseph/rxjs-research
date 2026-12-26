@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE ERASURE OVER CUT TABLES.  At each approximant, the elaborated run
 -- attributes the plain one (`erasing`), read off finite tables: a row

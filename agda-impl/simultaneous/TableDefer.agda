@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A GUARD ROW CARRIES A SUBTERM'S RECORD (`defer-tab`): a `defer`'s
 -- tables hold a skip at the subscription's first tick, before every row

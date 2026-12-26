@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE BOUNDED MERGE'S SEAT ORDER (`ccOrd`), read down its lanes' chains
 -- (`ConcatChain`), and its end decided as its image's, its parts' ends

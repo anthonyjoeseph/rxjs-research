@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE INVARIANT ALONG A RUN: every step keeps `Ig`, so every conf a run
 -- reaches has its search's path clear.  The only step that owes a new

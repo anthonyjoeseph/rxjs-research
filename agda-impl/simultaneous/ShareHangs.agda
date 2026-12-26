@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHERE THE FLATMAP'S OUTER LAYERS HANG: where its combined run does.
 -- The closer wraps the run (`close-only`, `close-keeps`), the share the

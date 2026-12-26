@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A RISE KEEPS APART: on at its position, owing what it owed; a level
 -- down inside the run, the end it now owes and its teardown inside it

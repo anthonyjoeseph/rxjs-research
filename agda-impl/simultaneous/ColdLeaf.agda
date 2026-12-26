@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A COLD'S STEPS AND THE ELABORATED COLD'S.  The cold's stream at `p` and
 -- the elaborated cold's at `c₀` step together, at one depth, their timers

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE COMBINED SCAN'S CORRESPONDENCE (`CombCorr.comb-corr`): the lanes'
 -- flatMap's carried through the scan and its connect as `CombImage` does

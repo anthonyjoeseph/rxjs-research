@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A RUN STRETCHES TO A WAIT, classically: two runs from one cursor agree
 -- row by row, so the run that meets the latest visible row before the

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE EXHAUST'S CORE: its joiner and hangs, for `simultaneous.TableJoin`.
 module simultaneous.TableExhaust where

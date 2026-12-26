@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A HELD STREAM KEEPS A BEGIN AHEAD OF ITS CARRIED ROWS: a carried row
 -- outside the exempt instants is met, classically, at the end of some

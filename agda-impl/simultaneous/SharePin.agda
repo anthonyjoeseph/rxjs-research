@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A SOURCE PIN AGAINST THE FLATMAP'S IMAGES (`SharePin`): the share puts
 -- a source pin one label under the source's put, apart from every image

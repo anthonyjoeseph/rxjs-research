@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A FLATMAP'S SCAN SOURCE HOLDS (`CombSrc`): the three branches it reads,
 -- the scan's counters against them row by row, and the source's end.

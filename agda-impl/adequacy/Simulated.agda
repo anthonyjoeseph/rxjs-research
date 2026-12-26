@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE RUN SIMULATED: each step dispatched over the cursor invariant.
 module adequacy.Simulated where

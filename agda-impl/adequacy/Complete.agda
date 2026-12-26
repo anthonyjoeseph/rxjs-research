@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE COMPLETE HALF: whatever a reader of a program's rows meets, some run
 -- shows — row by row, each the next a run shows once it has shown those

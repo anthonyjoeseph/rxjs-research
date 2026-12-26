@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHAT THE SCAN HOLDS OF A CONNECT IN SCOPE IS THAT CONNECT'S LAST REPORT:
 -- only a tracker's row moves `live`, setting its own index, and a padded

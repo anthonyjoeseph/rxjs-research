@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A POSITION OF ONE LANE'S WORLD LEADS NO EARLIER ROW OF ANOTHER LANE:
 -- two values' sibling subscriptions have worlds apart, and a lane queued

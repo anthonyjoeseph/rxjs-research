@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE MERGE'S ROWS BY PART (`MergeHeld.Held`): which lane holds a row,
 -- and where the merge's map puts an outer row.  A value's lane is the one

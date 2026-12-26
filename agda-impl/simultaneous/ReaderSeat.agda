@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A READER OF THE CONNECT'S HOT READS ITS ROWS (`rd-off`), AND SO ITS
 -- ORDER FACTS (`Cut`): each row one label under a hot row, imaged one

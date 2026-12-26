@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- AN EXHAUST'S POLICY IS DECIDED BEFORE THE ROW.  It runs a value's lane
 -- by the ends of the lanes run before it, each before the value, and by

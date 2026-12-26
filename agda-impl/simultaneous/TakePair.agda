@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A TAKE OVER CORRESPONDING SOURCES keeps their boundaries' pairs: a
 -- failing value lies before the one exactly when its image lies before

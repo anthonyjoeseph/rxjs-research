@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A JOINING KEEPS THE TRUTH, over an outer and lanes each read against
 -- the next.  The joining's cuts are its inputs' cuts it shows a reached

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE OUTER'S VALUES, READ THROUGH A HOT: a value row of the hot past the
 -- reader's subscription, with few rows before it, shows its value a value

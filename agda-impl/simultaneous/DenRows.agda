@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 -- AN OPERATOR'S VALUE ROWS, READ BACK ONE LAYER: a connect's value is its
 -- body's, a joiner's a running lane's, a hot's a shown row past the
 -- subscription, a map's and a scan's their source's value at the row, a

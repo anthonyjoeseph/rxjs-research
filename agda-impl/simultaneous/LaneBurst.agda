@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A LANE'S `burstEnd` CLOSES ITS SUBSCRIBE BURST (`lane-burst`).  The
 -- `burstEnd` is the burst part's one row, under the lane's second child:

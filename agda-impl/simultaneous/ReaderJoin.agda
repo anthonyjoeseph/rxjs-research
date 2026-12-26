@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A READER WITH NO BEGIN TO SHOW OF ITS BINDER'S LAST INSTANT JOINS IT.
 -- Its first annotated row past the subscription lies short of the

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- HELD AS FAR AS A READER GETS: `Held`, its runs and positions taken
 -- only where `D` holds.  A connect shows its body only where its source

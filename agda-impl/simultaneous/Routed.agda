@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHAT A STREAM HOLDS.  A stream subscribed at `p` HOLDS (`Held`) when
 -- its begins are named for their instants, every value, stop, over and

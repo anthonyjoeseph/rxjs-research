@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHAT THE TOP'S PLUMBING KEEPS OF THE CORE.  Every row of the top lies in
 -- the subscribe frame at one of eight fixed places, or under a row of the

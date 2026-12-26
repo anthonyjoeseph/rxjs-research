@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE BOUNDED MERGE AS A SEATING (`MergeCorr.Joiners.Seating`), its
 -- plain half (`ccPlain`; the elaborated is `ConcatJoin`'s): its

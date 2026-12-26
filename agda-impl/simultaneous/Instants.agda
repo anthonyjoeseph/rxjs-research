@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- INSTANTS IN ORDER.  A list of instants strictly ascending, built by
 -- inserting one at a time; two such lists holding the same instants have

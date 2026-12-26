@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A MAP IS ITS SOURCE, ROW FOR ROW, at any subscription: each row met of
 -- it is its source's row, the event mapped.  So a map of marks that

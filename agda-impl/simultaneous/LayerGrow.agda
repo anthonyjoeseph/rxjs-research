@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A CORRESPONDENCE SURVIVES ITS ELABORATED RUN GROWING (`corr-grow`): a
 -- context around the elaborated run that keeps every row where it was

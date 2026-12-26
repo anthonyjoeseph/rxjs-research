@@ -71,12 +71,10 @@ Delete a module and its `.agdai` is orphaned at `_build/<ver>/agda/<rel>.agdai`
 naming the last module it checked SUCCESSFULLY and nothing about the orphan, so
 the symptom points at healthy code. Repair: delete `agda-impl/_build`.
 
-## `--safe` is the finish-line certificate, not today's flag
+## Every proof module is `--safe`
 
-`--safe` rejects `postulate`, and the tree has them by design. The day the
-ledger is empty, `agda --safe Main.agda` certifies "no postulates AND no unsafe
-pragma" in one command. Until then the policing is by grep — see
-[unsafe-check.md](unsafe-check.md).
+Each declares it, so this build certifies no postulate and no unsafe pragma
+under any claim — see [unsafe-check.md](unsafe-check.md).
 
 ## Invocation hygiene
 

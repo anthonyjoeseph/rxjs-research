@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A BOUND BINDER'S READER HOLDS.  A `connected` elaborates to a reader
 -- of the binder's annotated source, read hot past the connect.  Each row

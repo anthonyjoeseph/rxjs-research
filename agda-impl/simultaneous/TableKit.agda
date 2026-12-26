@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A CUT PROGRAM'S TABLE READ AS RUNS (`TR`), and what two runs share:
 -- shape (`Sh`), truncation before they differ (`Cons`), agreement by

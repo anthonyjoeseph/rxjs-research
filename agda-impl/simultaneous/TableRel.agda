@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE POSITION MAP, PER SUBTERM.  A subterm's plain cuts and its
 -- elaborated cuts, subscribed at `s` and `s*`, correspond along a map of

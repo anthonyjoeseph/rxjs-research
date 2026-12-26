@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A CONNECT OVER CORRESPONDING PARTS CORRESPONDS.  The plain connect's
 -- source and body each correspond to the elaborated connect's, the body

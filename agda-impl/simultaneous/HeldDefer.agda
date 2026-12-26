@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A DEFER IS ITS BODY, subscribed one label down, behind a guard no
 -- reader meets: each row met of it is the body's row, so it holds what

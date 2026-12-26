@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A SEATING'S RECORDS, BUILT ENTRY BY ENTRY (`Recs`): each entry's
 -- records read against those of the entries before it.  A record is

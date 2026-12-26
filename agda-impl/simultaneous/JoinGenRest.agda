@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A SEATED JOINER'S ORDER FACTS (`GenRest.Ordered`), over any seated joiner
 -- whose pair `JoinGen` gives, given what its seating owes beyond

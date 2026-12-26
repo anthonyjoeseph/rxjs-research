@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHAT THE CONNECT IS PROVEN FROM: the program and its scope, the two
 -- subscriptions, its source's stream and its body's in the scope the

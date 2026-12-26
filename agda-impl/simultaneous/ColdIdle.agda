@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE COLD IDLES ONLY INSIDE A STEP.  A route the cold's count holds was
 -- opened by a step's begin, and the step's closing row (a value step's

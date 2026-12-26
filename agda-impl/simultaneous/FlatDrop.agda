@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHERE THE SCAN'S COUNTERS RUN OUT: a step leaves them empty, live, only
 -- by stopping routes it finds no connect in scope holding, or keeping a

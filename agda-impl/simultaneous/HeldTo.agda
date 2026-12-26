@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- HELD UP TO THE FIRST FAILURE.  A take reads its source's idleness only
 -- up to the first row it fails at, so what it needs of its source is

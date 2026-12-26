@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE CLOSER'S LAYER: the combined run's record carried out through the
 -- closer's connect, whose rows are the run's and marks in instants the

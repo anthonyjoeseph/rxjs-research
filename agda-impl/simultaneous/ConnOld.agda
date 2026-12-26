@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- AN OLD HOT'S READER CUTS THE CONNECT'S HOT ALIKE.  The reader's
 -- subscription may lie in a lane of the new hot, so a source row is not

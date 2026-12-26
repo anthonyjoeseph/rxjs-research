@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 -- TWO LANES' REGIONS MEET ONLY AT ONE VALUE'S.  A plain lane subscribes
 -- at its value's second child, and two values' children's worlds are
 -- apart (`Kids.kids`).  A bounded merge's lanes, taken in schedule order,

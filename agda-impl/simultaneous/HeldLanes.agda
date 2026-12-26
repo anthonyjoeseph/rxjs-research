@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE REAL FLATMAP'S LANES AGAINST THE SCAN'S SOURCE: the lane a row of
 -- the real flatMap's values runs in, and where a lane lies against the

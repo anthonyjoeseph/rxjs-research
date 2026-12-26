@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 -- AN ELABORATED PROGRAM TELLS NO SUBSCRIBE where none of the hots it
 -- reads does (`ev-unsub`): only `wrapped`, above every elaboration, mints
 -- `subscribed`.  Every former passes on only what its children and hots

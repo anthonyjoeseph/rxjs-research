@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A READING'S ROWS BEFORE A POSITION, LISTED EXACTLY, wherever finitely
 -- many precede (`listed`).  The rows are a cut program's: with `m`

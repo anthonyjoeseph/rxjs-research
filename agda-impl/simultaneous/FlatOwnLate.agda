@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A FLATMAP OWNS WHAT A HELD BINDER'S ROW GAVE IT TO A LANE: a lane
 -- subscribed before the end owns its row as its program does; one

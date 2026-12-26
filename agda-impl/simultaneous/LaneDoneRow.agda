@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A LANE PART'S SHARE ENDING, THE LANE SHOWS ITS `laneDone` IN THAT
 -- INSTANT (`done-row`), the upward mirror of `simultaneous.LaneInnerEnd`.

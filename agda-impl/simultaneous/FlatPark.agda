@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- FLATMAP'S SCAN PARKS ONLY ON A CONNECT HOLDING A ROUTE (`past-park`).
 -- A cut parks routes only while a connect in scope holds one of the

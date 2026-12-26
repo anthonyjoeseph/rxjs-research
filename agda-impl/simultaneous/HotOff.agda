@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A HOT'S READER READS ITS HOT'S ROWS (`OffHot`): each live row lies one
 -- label under a live hot row, its image under the hot row's image, and

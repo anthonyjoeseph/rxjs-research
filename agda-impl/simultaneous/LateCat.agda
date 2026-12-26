@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE ROWS OF A CONCAT OF A LANE AND ONE VALUE AFTER IT (`cat-to`,
 -- `cat-fr`), listed at any cut, the lane ending past the concat's own

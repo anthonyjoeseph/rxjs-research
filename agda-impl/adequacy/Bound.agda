@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A NODE'S KEYS BOUND WHAT IT OWES: no node owes a visible row before the
 -- least key its subtree holds.  Every row a node still owes is shown by

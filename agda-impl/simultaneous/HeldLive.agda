@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A LANE LIVE PAST THE CLOSER'S `outerDone` ENDS IN A `laneDone` THE SCAN
 -- MEETS BEFORE THE SOURCE'S UNEXEMPT END (`live-done`): every value has

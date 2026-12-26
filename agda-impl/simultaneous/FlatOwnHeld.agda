@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- NO LISTED SUBSCRIPTION LIES OVER A HELD ROW, or a row under a join of
 -- it, outside the older binder's exemptions: what the flatMap owns under a

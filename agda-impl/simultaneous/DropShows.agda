@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A BINDER'S DROP SHOWS ITS ZERO ROUTES in its hot's end instant, through
 -- the drops' merges: the drop is a concat of `each (const [])` over the

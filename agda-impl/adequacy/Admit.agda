@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- AN OUTER'S VALUE ADMITTED: a joiner's outer rises at `p`, and the
 -- joiner subscribes the value's lane at `p ⊕ [ ix 1 ]`.  The frames above

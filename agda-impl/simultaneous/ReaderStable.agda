@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A READER OF THE CONNECT'S HOT IS CUT-INDEPENDENT BEFORE ITS ELABORATED
 -- HANGS (`rd-stable`): the elaborated reader hangs wherever the

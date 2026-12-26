@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE COMBINED SCAN OVER THE LANES' FLATMAP: its record from the lanes'
 -- flatMap's, each row re-emitted, its boundaries that flatMap's and the

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE PLAIN MERGE (`merge-joined`): every value's lane subscribed under
 -- its row, every lane row shown; `simultaneous.TableJoin` hangs its core

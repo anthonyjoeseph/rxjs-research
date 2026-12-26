@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHAT A COUNT READS AT A ROW, carried from a source to a stream built on
 -- it.  `covered` and `exact` read only the rows met up to the row they

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE CONCAT'S ROWS (`cat-rows`).  The elaboration's concat, subscribed
 -- at `C₀`, runs the cold as its first lane, at once, and the completion

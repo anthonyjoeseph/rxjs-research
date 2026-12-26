@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A BOUNDED MERGE'S LANES COUNTED.  Each lane, by index, is dead, its end
 -- passed, or ends at or past an owed end of a begun lane (`Census`).  The

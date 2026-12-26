@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A TAKEWHILE OVER RUN-SHAPED TABLES, READ BACK TO ITS SOURCE.  Every
 -- row of a take is its source's own, no failing value, or one of the

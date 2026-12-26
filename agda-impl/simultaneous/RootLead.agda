@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- AN INSTANT'S LEADING ROW IS CLEAR WHERE A ROW OF ITS IMAGE'S INSTANT IS
 -- (`lead`): a closed program's plain hang past an instant's leading row

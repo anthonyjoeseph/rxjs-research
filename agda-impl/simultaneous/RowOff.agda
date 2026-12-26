@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- NO ROW OF A JOINER OVER AN `each` OF A HOT LIES UNDER THE JOINER'S
 -- SUBSCRIPTION (`core-off`), where every hot row in scope lies off it and

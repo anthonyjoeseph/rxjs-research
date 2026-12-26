@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A ROW'S CHILD AMONG ITS SIBLINGS: a child of a live row seen from
 -- another subscription under the row, and what being twin to a later

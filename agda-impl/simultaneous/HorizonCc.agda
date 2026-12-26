@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHERE A BOUNDED MERGE HANGS: its outer's boundaries, and each lane's at
 -- the subscription the schedule gives it (`CcJ.LBd`).  Every value runs

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A STREAM THAT RELABELS ITS SOURCE HOLDS WHAT ITS SOURCE HOLDS.  When
 -- every run met of `t′` is a run met of `t`, row for row at the same

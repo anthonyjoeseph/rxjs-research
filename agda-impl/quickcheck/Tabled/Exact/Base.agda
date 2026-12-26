@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- What exactness means, and the facts every operator's exactness reads a
 -- listing's decisions back by: each boolean test the listing makes is its

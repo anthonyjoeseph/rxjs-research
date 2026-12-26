@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- ROUTES HELD SURVIVE A RUN THAT ASKS NOTHING OF THEM (`held-on`).  Held
 -- routes are dropped only by a begin of another instant, an over, a

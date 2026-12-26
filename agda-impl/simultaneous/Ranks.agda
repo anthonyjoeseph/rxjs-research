@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- NAMES TO RANKS: the batcher groups by the names the elaboration mints,
 -- the spec by the instant's rank.  Grouping commutes with any

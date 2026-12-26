@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE PROGRAM TREE.  Shared by both semantics: `operation.AbstractObservable`
 -- compiles it, `denotation.EmissionSet` gives it a meaning.  Neither half of this

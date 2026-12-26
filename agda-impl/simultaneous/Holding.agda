@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A HELD BATCH IS RELEASED BEFORE THE RUN LEAVES ITS INSTANT, and the
 -- batcher batches as the spec groups.  Past the last value, the marks the

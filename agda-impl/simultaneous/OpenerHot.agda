@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHERE A ROW OF THE FLATMAP'S SCAN TAKES A BINDER TIMER'S INSTANT FROM:
 -- the derivation placing it in its world (`From`) climbs down the scan's

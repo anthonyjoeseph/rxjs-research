@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A SEATED JOINER'S PUT LIES PAST EVERY EARLIER SHOWN ROW'S IMAGE
 -- (`GenPast.j-put-past`), over any seated joiner `JoinGenRest` orders.

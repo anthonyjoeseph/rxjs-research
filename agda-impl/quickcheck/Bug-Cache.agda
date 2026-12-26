@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE BUG CACHE: every program that ever made the semantics disagree,
 -- as one list the compiled runner walks.

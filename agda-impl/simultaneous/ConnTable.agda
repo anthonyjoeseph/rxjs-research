@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE CONNECT'S RECORD: the body's rows, then the source's one label
 -- down, its subscribe burst as pins (`Conn.ConnTab`); the body read in

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A JOINER SETTLES: an end reaching a joiner shows the joiner's own end
 -- where its meaning is done (`JDone`), every part it runs ended, and is

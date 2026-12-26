@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHAT EACH ROW OF THE ELABORATED COLD IS (`cold-rows`).  A row under the
 -- subscription is a value the scan read before the tick, or an end.  A

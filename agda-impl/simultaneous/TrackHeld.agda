@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 -- A CONNECT IN SCOPE REPORTING A ROUTE HELD IDLES IN THAT ROUTE'S
 -- INSTANT: the tracker's report is its binder's annotated row, the routes
 -- its source held through a row met, and that source idles at the scan's

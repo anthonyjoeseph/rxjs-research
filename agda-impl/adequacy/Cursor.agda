@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE FROZEN ENTRY PAST A CURSOR.  Every node of a running tree is tied to
 -- the meaning of the program it was subscribed as, entered where it was

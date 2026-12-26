@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE FLATMAP'S OWN BRANCHES, ALL ENDED, FAIL THE SOURCE'S TAKE: their
 -- merge ends at the last branch end, the concat's closing `nothing`

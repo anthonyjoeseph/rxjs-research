@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A COLD TIMELINE KEEPS THE INVARIANT.  Its rows are steps of a burst's
 -- root: nested below the subscription itself, or a timer `fired T e` for

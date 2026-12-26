@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 -- WHERE AN EVENT SITS IN THE WHOLE RUN: the instant it runs in, and a
 -- path within it.  A tick says when; it does not say which of two
 -- simultaneous events comes first, and rxjs always does.  A path is the

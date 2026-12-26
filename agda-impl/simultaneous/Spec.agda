@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 -- THE SPEC: `batchSimultaneous` cuts a stream into maximal runs of one
 -- instant, and never reorders.  Values leave in exactly the order they
 -- arrived, and later in the list means later in time: `[1,5] [3] [7,0]`

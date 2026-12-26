@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- AN ISLE'S ROW, CLIMBED TO THE ROOT: a row an isle's source makes in its
 -- subscribe call, at the step or down the step's first-child chain, shown

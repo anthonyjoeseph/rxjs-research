@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- AN OUTER BOUNDARY AGAINST A LANE'S ROWS.  A value's lane subscribes
 -- under the value's row, so the boundary, seen as a creator, is fair to

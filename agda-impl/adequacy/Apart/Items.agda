@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHAT A TREE STILL OWES, REGION BY REGION: every mark's region, and
 -- every region a node will key once its marks run — an of's values, a

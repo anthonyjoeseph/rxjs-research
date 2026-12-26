@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE OUTER'S ROWS THE SCAN'S SOURCE MEETS ARE A RUN OF THE OUTER
 -- (`simultaneous.BranchSplit`): the outer is read by its hot, its value

@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 -- A LANE SUBSCRIBED IN AN INSTANT HANGS FROM IT (`rooted`): from a value
 -- of the instant before it, or from the end, in the instant before it, of
 -- a run, uncut lane subscribed in another instant.  A bounded merge's

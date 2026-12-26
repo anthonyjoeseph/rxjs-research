@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE PLAIN SEATING AS A SEATED JOINER'S (`JoinGen.GenBase.Hold`), over
 -- any joiner at it: the merge, the switch and the exhaust.  Each value's

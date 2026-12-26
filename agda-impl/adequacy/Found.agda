@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHAT A SEARCH FINDS: a node's own mark, as `own` keys it, at a hole of
 -- the tree searched, keyed before no other.

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE COMBINED SCAN'S ORDER FACTS (`CombRest.comb-order`): the lanes'
 -- flatMap's carried through the scan and its connect.

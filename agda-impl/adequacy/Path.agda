@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A RUN, STEP BY STEP: the steps a run takes from one conf to another,
 -- what it shows next, and a step whose clock passes no listed position.

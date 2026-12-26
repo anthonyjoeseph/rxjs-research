@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A TABLE RELABELLED IN PLACE KEEPS ITS ORDER FACTS (`in-place`).  A map
 -- and a scan emit at each of their source's rows and nowhere else, a

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE PLAIN MERGE'S CORRESPONDENCE, ITS PARTS.  A merge row is its join
 -- constructor's (`part`): a value's marker, a source row, or a row of

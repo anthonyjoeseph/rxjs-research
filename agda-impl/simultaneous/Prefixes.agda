@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 -- PREFIXES UNDER EQUALITY, and a list with its last item held back as a
 -- prefix of the whole.
 module simultaneous.Prefixes where

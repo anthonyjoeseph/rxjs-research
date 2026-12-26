@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE BOUNDED MERGE AS A JOINER (`MergeCorr.Joiners.Seated.Joiner`):
 -- its seating's elaborated half (`ccSeat`), and what runs, ends and is

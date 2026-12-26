@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A FLATMAP'S SCAN'S SOURCE ROWS OWE, AT A FOOT OF A BINDER'S READERS'
 -- JOINS (`OwnComb.Foot`), A BRANCH'S BEGIN BEFORE THE END, KEPT TO THEM:

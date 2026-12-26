@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE BURST PART'S LANE HAS FINITELY MANY ROWS (`burst-few`).  Its
 -- share's first lane is an `each` of nothing over the blocker, whose

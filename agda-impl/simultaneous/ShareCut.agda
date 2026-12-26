@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A SHARE'S BOUNDARIES, READ OFF ITS CUTS.  `Share` places the concat's
 -- two values and the blocker's end in the denotation; every cut lists

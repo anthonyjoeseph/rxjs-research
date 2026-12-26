@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A ROW READ OFF A HOT ROW, IN ITS SCOPE: a reader's live row or put,
 -- one label under its hot row on both sides (`ReadAt`), so ordered,

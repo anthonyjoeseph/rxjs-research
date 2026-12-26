@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A FLATMAP'S SCAN HOLDS WHAT ITS SOURCE PROMISES.  The scan steps
 -- `react` over each row its source meets and lays the step's outputs

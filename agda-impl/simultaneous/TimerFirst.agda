@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A BINDER'S FIRST SHOWN ROW OF AN INSTANT OUTSIDE ITS SOURCE'S EXEMPT
 -- INSTANTS BEGINS IT, or marks a subscription: a carried row of the

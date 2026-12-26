@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE SCAN'S DEAD INSTANT STAYS DEAD (`CombDrop`): past a point where the
 -- routes the scan has sent run out, a closing row of their instant (a

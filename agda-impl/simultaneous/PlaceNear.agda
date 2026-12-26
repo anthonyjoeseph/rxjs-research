@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A MARK PLACED BY ITS INSTANT (`near`): a live position of the elaborated
 -- run's is placed, or heard, where the run shows any row in its instant,

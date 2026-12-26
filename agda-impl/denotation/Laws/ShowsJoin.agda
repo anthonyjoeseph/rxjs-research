@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A JOINER SHOWS ITS HANGS: a fan of the outer's rows, each moved at most
 -- one step down, and a lane for each value it runs, past the value.  A

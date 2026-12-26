@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 -- WHERE A FLATMAP'S SCAN STANDS: its operator, source and scope, its
 -- subscription, and what holds of its three connects.  One argument for
 -- every module of the held tower that reasons there: a telescope is

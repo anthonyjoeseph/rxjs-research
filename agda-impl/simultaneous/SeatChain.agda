@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A SEATING'S ORDER, FROM ITS CHAINS (`ord`): every value's lane is
 -- subscribed under the value's own row, or where another lane's end hands

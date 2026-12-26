@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHAT THE COMBINED SCAN SHOWS OF A SOURCE (`Showing.shows`), listed at
 -- any cut and connected as the flatMap connects it: a value of the source

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE WALK: the frames above a hole and the hole's state, zipped up into
 -- the whole tree in step at the root, and the whole tree unzipped down

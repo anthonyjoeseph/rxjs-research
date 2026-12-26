@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHERE THE FLATMAP'S SCAN HANGS, read off its tree: at every hot in
 -- scope, which its watch reads (`watch-bd→`, `watch-bd←`), and at the

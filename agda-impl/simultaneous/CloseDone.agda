@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE CLOSER'S `outerDone` LIES IN THE OUTER END'S INSTANT: the closer is
 -- a concat of `each closing` over the outer and `of [ outerDone ]`, so

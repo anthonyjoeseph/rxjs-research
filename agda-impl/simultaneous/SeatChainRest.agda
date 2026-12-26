@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHAT A CHAINED SEATING OWES ITS JOINER'S HANGS AND ORDER
 -- (`JoinGen.GenBase.Hold`, `JoinGenRest.GenRest.Rests`): each fact is the

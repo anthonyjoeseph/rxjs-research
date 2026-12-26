@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- EVERY BOUNDARY HOLDS AT OR BEFORE EVERY END (`Cuts.Ends`), former by
 -- former.  A leaf has no boundary or no end past its listing; a spin no

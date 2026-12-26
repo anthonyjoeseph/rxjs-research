@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- BOUNDED MERGE, LISTED EXACTLY: the lanes level by level, as the listing
 -- grows them.  The ends passed on below a level list exactly the lanes

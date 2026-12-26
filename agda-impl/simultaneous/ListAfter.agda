@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 ------------------------------------------------------------------------
 -- A LISTED ROW LIES PAST ITS SUBSCRIPTION, in any environment: a leaf
 -- lists at steps under it, a former places its rows at or under its

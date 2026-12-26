@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE CONNECT FEED'S EDGES, BY HAND.  Drawn programs rarely subscribe a
 -- joiner while a connect's source is being fed, so these do it on

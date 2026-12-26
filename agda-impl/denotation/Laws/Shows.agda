@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A HANG SHOWS, COUNTED: past `v`, a reader reaching few rows before it
 -- finds few rows of any kind there, when what it reaches is covered by at

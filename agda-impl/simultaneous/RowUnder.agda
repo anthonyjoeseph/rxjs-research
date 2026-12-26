@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHAT LIES UNDER A HOT'S END (`core-under`): a joiner over an `each` of
 -- a lawful hot, subscribed where the hot's end is no position of its

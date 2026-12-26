@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE JOINERS' MAP ACROSS ENVIRONMENTS (`joiners-coh`): two
 -- environments whose hots map alike give each joiner's lanes' flatMap

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- FLATMAP'S SCAN COUNTS NO MORE OF A BRANCH'S ROUTES THAN THE BRANCH SHOWS
 -- (`past-within`), for the outer and the lanes alike.  The branch's counter

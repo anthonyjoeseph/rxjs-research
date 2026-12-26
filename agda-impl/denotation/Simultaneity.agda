@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 -- THE INSTANT IS THE TIMESTAMP.  What the denotation says about
 -- simultaneity, as facts about positions alone (`denotation.Position`):
 -- when two rows are `Simultaneous`.  None of them is about a program: every

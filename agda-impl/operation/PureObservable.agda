@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE PURE RUNTIME OVER `operation.AbstractObservable`.  A cold leaf keeps
 -- the frame it plays — the cascade it sits in, its next index — or the

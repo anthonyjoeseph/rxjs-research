@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE PLAIN MERGE'S SEATING, ORDERED, AND ITS PARTS: `MergeParts` over
 -- the seating each lane has under its value's row, and where the merge

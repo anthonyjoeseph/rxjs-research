@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A LANE SHOWS ITS BURST'S END OR ITS `laneDone` IN ITS START'S INSTANT
 -- (`burst-next`).  The lane's take either fails before its burst part's

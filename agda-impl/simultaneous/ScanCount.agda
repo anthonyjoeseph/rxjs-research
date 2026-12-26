@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 -- THE SCAN'S LANE COUNTERS, ROW BY ROW: `active` rises at a lane's
 -- `laneStart`, falls at its `laneDone` and empties at a switch's
 -- arrival; a bounded merge's `queue` rises at an arrival and falls at a

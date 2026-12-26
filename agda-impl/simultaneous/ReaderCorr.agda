@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A READER OF THE CONNECT'S HOT CORRESPONDS TO THE ELABORATED READER
 -- (`rd-corr`): each reader row is a hot row past the subscription, one

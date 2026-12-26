@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A TAG'S RENDER LISTS ITS WRITTEN-OUT ROWS (`rend-rows`).  The render
 -- is subscribed one step under the tag.  An early value is one `of`; a

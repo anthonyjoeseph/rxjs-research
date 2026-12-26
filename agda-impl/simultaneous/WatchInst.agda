@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHERE THE WATCH'S AND THE CLOSER'S ROWS LIE IN TIME: in their
 -- subscription's instant, or a row's of a hot they read.  And the closer

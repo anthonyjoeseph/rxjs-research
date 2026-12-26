@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE EMISSION SET: a program's meaning as every row of work it causes, each at
 -- its position.  The positions (`denotation.Events`) are totally

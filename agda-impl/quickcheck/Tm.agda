@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- FIRST-ORDER FUNCTIONS, for generated programs.  A term in a value
 -- context `Θ` denotes an Agda function out of `Vals Θ`; `Code` turns each

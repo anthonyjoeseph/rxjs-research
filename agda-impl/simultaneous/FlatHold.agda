@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHAT A BINDER'S TRACKER HOLDS IN THE FLATMAP'S SCAN: from the report of
 -- a kept begin of a binder's source, up to a row its binder ends past, the

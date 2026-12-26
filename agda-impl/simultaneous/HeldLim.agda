@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A LIMIT OF HELD READINGS IS HELD, wherever each of its rows is some
 -- reading's and it agrees with some reading up to any position few of its

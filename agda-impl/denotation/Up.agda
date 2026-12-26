@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 -- ONE LABEL UP: a position with its last label dropped, so a row shown
 -- one label down is found again.
 module denotation.Up where

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A LANE'S END at `p`: the lane runs, so its end is the joiner's row
 -- there, and the lane is listed ended, its husk what it still runs.  A

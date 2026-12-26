@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE KEY A SEARCH FINDS IS THE LEAST: no mark any node of the tree owns
 -- is keyed strictly before it.  Every frame passes its child's key up

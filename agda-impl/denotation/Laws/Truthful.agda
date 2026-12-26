@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- AN APPROXIMANT NEVER LIES.  It stops short at a cut `defer`, whose spin
 -- runs forever in one instant and shows nothing, but every value, mark

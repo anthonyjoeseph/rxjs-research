@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE ROOT'S BOUND FROM A HOLE'S: the frames above a hole compose its
 -- bound up to the root's.  Each live frame is its former's bound over

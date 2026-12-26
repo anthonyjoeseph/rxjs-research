@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE CONNECT'S RECORD, assembled (`ConnRec.ct-rel`): its rows' and
 -- hangs' facts (`ConnTable`), its rows' correspondence (`ConnCorr`), its

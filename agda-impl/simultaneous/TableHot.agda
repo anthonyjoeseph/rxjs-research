@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE CONNECT'S HOT: the source listed under the connect's second label,
 -- its two hots listed off it, and the map a body reads them by.

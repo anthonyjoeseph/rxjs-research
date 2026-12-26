@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- ROWS AND RUNS: the visible rows of an emission set, those past a
 -- cursor, two sets' visible rows agreeing; the entries a node is read

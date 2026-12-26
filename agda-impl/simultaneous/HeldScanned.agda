@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE SCANNED STREAM HOLDS WHAT ITS SOURCE PROMISES (`simultaneous.HeldIn.HeldIn`),
 -- given a run's facts of its source: each, decidable, holds if not refuted.

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE EMPTY COUNT.  Every stream's emits are counted alike (`count`): a
 -- begin adds a route, a stop takes one, an over ends them all, a begin

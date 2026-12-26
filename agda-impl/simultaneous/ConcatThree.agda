@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A BOUNDED-1 MERGE OF `of [ 0 , 1 , 2 ]` WHOSE MIDDLE LANE READS A HOT
 -- SHOWS ITS THIRD LANE'S VALUE ONE LABEL UNDER THE HOT'S END

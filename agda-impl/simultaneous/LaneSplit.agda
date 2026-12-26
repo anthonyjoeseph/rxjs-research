@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE ROWS OF A HOT BRANCH THE SCAN'S SOURCE MEETS ARE A RUN OF IT
 -- (`simultaneous.BranchSplit`): the lanes, and the closer, are each read

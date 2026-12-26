@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A HOT'S LISTED ROWS, READ AS ITS SOURCE'S (`HotFacts`): the source's
 -- proper rows, so every one of them but a pin past the end; past where the

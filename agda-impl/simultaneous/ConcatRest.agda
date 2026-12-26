@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE BOUNDED MERGE'S ORDER FACTS (`Rest.rests`): what the bounded
 -- merge's seating owes the generic seated joiner's order

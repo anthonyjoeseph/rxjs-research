@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A FLATMAP SENDS ROWS OF EVERY SORT its source and lanes send: its rows
 -- are its scan's, read past the four connects (`sends-conn`), and a scan

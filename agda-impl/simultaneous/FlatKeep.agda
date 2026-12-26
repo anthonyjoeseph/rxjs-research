@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE SCAN KEEPS A BRANCH'S BEGIN COUNTING up to a row of the flatMap's
 -- own instant: the outer's, at a cut ahead of its end; past it, by how the

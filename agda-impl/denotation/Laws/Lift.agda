@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A LEVEL THAT SHOWS ITS HANGS PASSES A ROW UP where the reading of it has
 -- few rows: the rows before it that reach few rows are the reading's own,

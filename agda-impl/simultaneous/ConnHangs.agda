@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE NEW HOT'S HANGS ARE ITS IMAGE'S (`src-hangs→`, `src-hangs←`).  The
 -- source's record pairs its boundaries (`RestAt.bcorr-env`), the

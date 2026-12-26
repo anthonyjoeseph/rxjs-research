@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A COLD'S TICK IS AN ANCESTOR OF A ROW: an open cold's turn at its
 -- slot leaves a row of the root's entry under it.  A stall or

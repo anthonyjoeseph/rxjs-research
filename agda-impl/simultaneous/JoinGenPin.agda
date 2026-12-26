@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A SEATED JOINER'S PINS ARE ITS LANES' (`GenPin.pin-at`), over any seated
 -- joiner: a pin of the joiner is a running lane's, uncut at its connect,

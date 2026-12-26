@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A JOINER KEEPS THE INVARIANT.  Its rows are the outer's skips and ends
 -- where they lie, a skip at each value's first child, and each running

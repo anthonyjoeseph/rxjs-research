@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 -- THE ORDER IS THE CALL TREE'S PRE-ORDER.  Flatten a position into one
 -- list of labels — its instant as a leading tick, then for a cascade its
 -- creator and its step, then its path — and the position order is the lexicographic

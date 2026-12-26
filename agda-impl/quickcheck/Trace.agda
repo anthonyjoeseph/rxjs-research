@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A TRACE: frame times and values in order, then how it ended — what
 -- each runtime is read as for comparing (`quickcheck.Oracle`).  A

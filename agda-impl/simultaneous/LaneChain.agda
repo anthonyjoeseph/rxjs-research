@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 -- A QUEUED LANE'S CHAIN OF ENDS HAS A BASE.  A bounded merge subscribes
 -- a queued lane at an earlier lane's end.  A lane ending inside its own
 -- subscription was itself queued: one subscribed at its value's `ix 1`

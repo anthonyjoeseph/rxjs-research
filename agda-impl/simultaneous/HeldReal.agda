@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE SCAN'S SOURCE AGAINST THE REAL FLATMAP: its counters at the
 -- closer's `outerDone` against the lanes rxjs runs, and the combined

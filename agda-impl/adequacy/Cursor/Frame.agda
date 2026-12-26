@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE FRAMES ABOVE A HOLE, and what a hole owes there.
 module adequacy.Cursor.Frame where

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A MARK RUN KEEPS APART: the least mark runs where it is keyed, its
 -- region opening the run there and whatever it owes next inside that

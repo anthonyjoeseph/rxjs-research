@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 -- WHERE A JOIN ABOVE A WORLD'S ROW LIES: a reader joined above a row of a
 -- world is a reader of that world, unless the join leads the world's
 -- subscription or one of its hot rows (`reader-moves`); and no join of a

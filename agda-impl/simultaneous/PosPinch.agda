@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A ROW CUT BY ITS CHILDREN: a pair ordered against each plain child of a
 -- row as its image is against the image's cuts the row alike (`pinch`),

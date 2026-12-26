@@ -1,3 +1,5 @@
+{-# OPTIONS --safe --guardedness #-}
+
 ------------------------------------------------------------------------
 -- A LISTED PIN LIES INSIDE ITS CONNECT, in any environment: a connect
 -- pins only rows under its own subscription, one label down; every other

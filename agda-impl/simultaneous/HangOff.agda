@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- NO HANG OF A FLATMAP LIES UNDER ITS SUBSCRIPTION, where no row or hang
 -- of its source does (`flat-hang-off`).  A lane is subscribed past the

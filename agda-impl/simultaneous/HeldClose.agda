@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A READING COMPLETED BY A MARK HOLDS WHAT THE READING HOLDS.  Where the
 -- reading ends at `c`, the concat hands its place on silently at

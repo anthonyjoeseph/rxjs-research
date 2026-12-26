@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- NO LANE'S VALUE OF A DROPPED INSTANT PAST THE DROP (`dead-drop`): a
 -- lane's value read in its subscribe burst finds the outer value that

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A JOINER AT THE PLAIN SEATING, each value's lane one plain label under
 -- its row: its core with its order facts (`JoinGenJoin`), from its hangs

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE BATCHER PAST A VALUE, MARK BY MARK.  Late once it has met a
 -- subscribe mark, named for the last begin, and holding: a mark either

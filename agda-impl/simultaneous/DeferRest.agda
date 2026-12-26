@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A DEFER KEEPS ITS BODY'S ORDER FACTS (`defer-order`).  Its marker is
 -- the body's sibling: another part's from the body, and from whatever

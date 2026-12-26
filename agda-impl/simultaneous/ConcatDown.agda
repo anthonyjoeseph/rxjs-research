@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A BOUNDED MERGE'S LANE AT A SHALLOWER CUT.  A deeper cut's tagged
 -- record, subscribed on the elaborated side at or before a position the

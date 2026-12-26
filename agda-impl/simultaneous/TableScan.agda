@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- `scan`'S CASE (`scan-tab`): a scan keeps its child's positions and
 -- constructors, so the map and the late placement are the child's.  A

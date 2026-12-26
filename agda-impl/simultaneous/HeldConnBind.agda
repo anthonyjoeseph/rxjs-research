@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A CONNECT'S BINDER HELD: its annotated source made a binder at the
 -- connect's subscription, kept apart from every binder in scope, and the

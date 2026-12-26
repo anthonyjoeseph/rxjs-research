@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHERE A JOIN HANGS.  A join keeps its outer's boundaries, always, and
 -- each running lane's while the lane is not cut before it; a held one

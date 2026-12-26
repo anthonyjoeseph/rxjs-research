@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- NO ROW OF A CUT LIES UNDER ITS BOUNDARIES (`tree-off`).  A boundary is
 -- the next row of a run the cut stops short of, so the cut holds nothing

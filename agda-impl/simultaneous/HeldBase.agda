@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE HELD INDUCTION'S PARTS: its hypothesis, the leaves, the one-input
 -- operators, the connects, and the hots a flatMap's scan reads past.

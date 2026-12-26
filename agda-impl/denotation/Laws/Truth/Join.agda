@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE JOINERS KEEP THE TRUTH: merge, switch and exhaust are joinings
 -- (`denotation.Laws.Truth.Joining`) whose lanes sit at their values'

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- WHAT A READER MEETS FIRST, IT MET: a run's prefix is a run.
 module simultaneous.Project where

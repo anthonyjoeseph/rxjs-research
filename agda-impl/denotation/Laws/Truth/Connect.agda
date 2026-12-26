@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- A CONNECT KEEPS THE TRUTH, over its cuts and spin rows (`Core`).  Up to
 -- a clean bound the source and the body agree with the next, the body

@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE BOUNDED MERGE'S SCHEDULES AGREE: the elaborated merge starts each
 -- value's lane where the plain one's image lies (`SchedMap`), its values
