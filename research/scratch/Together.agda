@@ -214,3 +214,17 @@ module Conn {A B A* B* : Set} (p p* : Pos)
         from cl* bd with split bd
         ... | inj₁ y = proj₂ (cross-echo x) (λ bd* → cl* (Q.bodyB bd*)) y
         ... | inj₂ y = S.echo← k (gap x) (proj₂ (tσ x) (S*.echo→ (φσ k) (al→ x al) (λ sb → cl* (join* sb)))) y
+
+------------------------------------------------------------------------
+-- A minimum boundary
+
+-- The rows in scope lie before `f` as their images lie before `f*`.
+Btw : (Pos → Set) → (Pos → Pos) → Pos → Pos → Set
+Btw Row φ f f* = ∀ {k} → Row k → k ≺ f ⇔ φ k ≺ f*
+
+-- Two pairs whose lesser boundaries fall in different pairs: the two
+-- lesser ones are between the same rows.
+least : ∀ {Row φ f₁ f₁* f₂ f₂*} → Btw Row φ f₁ f₁* → Btw Row φ f₂ f₂* → f₁ ≼ f₂ → f₂* ≼ f₁* → Btw Row φ f₁ f₂*
+least {φ = φ} {f₁} {f₁*} {f₂} {f₂*} b₁ b₂ le le* {k} x =
+    (λ lt → proj₁ (b₂ x) (≺-≼-≺ {k} {f₁} {f₂} lt le))
+  , (λ lt → proj₂ (b₁ x) (≺-≼-≺ {φ k} {f₂*} {f₁*} lt le*))

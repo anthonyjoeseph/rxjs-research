@@ -139,6 +139,6 @@ So the fact must range over rows a term does not own. A matching of
 boundaries is one way to say that; a term's minimum boundary, between
 which every row in scope and its image lie alike, would be another, and
 it composes: of two parts' minima the lesser on each side are between
-the same rows, whichever pair they come from. What a minimum cannot
+the same rows, whichever pair they come from (`least`). What a minimum cannot
 carry is what today's pairs carry beside their order (`BCorrX`: each
 hot in scope cut alike at the pair).
