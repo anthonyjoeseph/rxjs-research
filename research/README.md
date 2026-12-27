@@ -250,3 +250,61 @@ So `bcorr` is replaced, per program, by seven facts of that program alone
 content stated of rows. The three shape facts are inductive obligations of
 every operator, as `flat` is today; the route moves the matching, and adds
 to what each operator owes. Not migrated.
+
+## 6. A cut by position
+
+Asked: keep the emission set, and observe it as "everything at or before
+position `z`" in place of a budget of `N` rows a leaf.
+
+**At the root: already so** (`scratch/Upto.agda`, `Closed.prefix`,
+checked). Where finitely many rows precede `q`, every late enough cut has
+exactly the run's rows up to `q`, listed. `simultaneous.Settled.Run`
+proves it and its consumers name no boundary. The budget is how the list
+is found, not what the consumer sees.
+
+**A leaf listed by position: mirrors rxjs, and still needs a budget.**
+The oracle's listing already stops a stream at a tick
+(`quickcheck.Tabled.walk`, `horizon`), with fuel beside it. The fuel
+cannot go: a frame may never yield, and rxjs ends a take over one.
+
+```ts
+const forever = new Observable<number>((s) => { let i = 0; while (!s.closed) s.next(i++); });
+forever.pipe(take(3)).subscribe(log);
+// next 0, next 1, next 2, complete
+```
+
+A listing of `forever` up to any position past its first row does not
+end, so its parent must be read off a listing cut short. A boundary
+inside one instant is what is left, and it is the case the matching's
+proofs are about: a boundary at a later tick is past every row a
+position bound keeps, on both programs alike, since the elaboration
+keeps ticks.
+
+**Inside the induction: a position is not what a parent reads.** A
+subscription's work does not stop at its unsubscribe.
+
+```ts
+const source = of(1, 2, 3, 4).pipe(tap((v) => console.log('source', v)));
+source.pipe(
+  connect((h) => merge(h, h.pipe(map((v) => v * 10)))),
+  takeWhile((v) => v !== 2),
+).subscribe(log);
+// source 1, next 1, next 10, source 2, complete, source 3, source 4
+```
+
+The denotation says so: a take keeps a pin past its failing value
+(`TakeT.left`; `Upto.Take.past`, checked), and `denotation.Laws.Count`
+counts per row for this reason. So a take's rows up to `z` are not a
+function of its child's rows up to any one position. What a parent reads
+is a pair, unsubscribed at `f` and read at `u`, and the bursts already
+begun: section 5's `Kept`, whose verdict stands.
+
+**What every form of the statement owes.** The root needs finitely many
+elaborated rows before a row's image wherever finitely many plain rows
+precede the row: the elaboration's work is finite where the plain
+program's is, in the same order. As matched boundaries this is `bcorr`;
+as rows, `Extra`; as prefixes, `Few` carried across. An operator proves
+it once in any of them, and none makes it follow from the rows'
+correspondence (`scratch/ExtraNeeded.agda`).
+
+Not adopted: the root has it, and the induction cannot use it.
