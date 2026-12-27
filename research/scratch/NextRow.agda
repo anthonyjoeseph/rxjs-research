@@ -16,8 +16,8 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using ([]; [_])
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe using (Maybe)
-open import Data.Nat using (ℕ; suc; _+_; _≤_)
-open import Data.Nat.Properties using (n≤1+n; ≤-refl; <-irrefl)
+open import Data.Nat using (ℕ; suc; _+_; _≤_; _<_)
+open import Data.Nat.Properties using (<⇒≤; +-monoʳ-≤)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
@@ -44,13 +44,13 @@ open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.Listing using (walkN-exact; cold-is)
 open import simultaneous.ListTR using (at-tr)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.TableCorr using (Corr; Rel; Stable; OkAt; keys; in-keys)
+open import simultaneous.TableCorr using (Corr; Rel; module Rel; Stable; OkAt; keys; in-keys)
 open import simultaneous.TableKit using (TR; M)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 
--- A row the next cut adds.
-New : ∀ {A} → (ℕ → EmissionSet A) → ℕ → Pos → Ev A → Set
-New c N y e = c (suc N) y e × (∀ {e′} → ¬ c N y e′)
+-- A row a deeper cut adds.
+New : ∀ {A} → (ℕ → EmissionSet A) → ℕ → ℕ → Pos → Ev A → Set
+New c N N′ y e = c N′ y e × (∀ {e′} → ¬ c N y e′)
 
 -- Before a position and all under it.
 Before : Pos → Pos → Set
@@ -79,39 +79,42 @@ at-≺ {b} {y} {k} (inj₂ (lt , _)) bk _ = ≺-≼-≺ {y} {b} {k} lt bk
 ------------------------------------------------------------------------
 -- One program
 
--- At a hang the next cut adds a row; at one a connect holds, that
+-- At a hang every deeper cut adds a row; at one a connect holds, that
 -- connect's pin, or else a row before the connect.
-AnyAt : ∀ {A} → (ℕ → EmissionSet A) → ℕ → Pos → Set
-AnyAt {A} c N b = Σ Pos λ y → Σ (Ev A) λ e → New c N y e × At b y
+AnyAt : ∀ {A} → (ℕ → EmissionSet A) → ℕ → ℕ → Pos → Set
+AnyAt {A} c N N′ b = Σ Pos λ y → Σ (Ev A) λ e → New c N N′ y e × At b y
 
-HeldAt : ∀ {A} → (ℕ → EmissionSet A) → ℕ → Pos → Pos → Set
-HeldAt {A} c N q b = (Σ Pos λ y → Σ Pos λ q′ → q′ ≼ q × New c N y (pin q′) × At b y)
-                   ⊎ (Σ Pos λ y → Σ (Ev A) λ e → New c N y e × Before y q)
+HeldAt : ∀ {A} → (ℕ → EmissionSet A) → ℕ → ℕ → Pos → Pos → Set
+HeldAt {A} c N N′ q b = (Σ Pos λ y → Σ Pos λ q′ → q′ ≼ q × New c N N′ y (pin q′) × At b y)
+                      ⊎ (Σ Pos λ y → Σ (Ev A) λ e → New c N N′ y e × Before y q)
 
-NextAt : ∀ {A} → (ℕ → EmissionSet A) → ℕ → Pos → Tag → Set
-NextAt c N b free     = AnyAt c N b
-NextAt c N b (held q) = HeldAt c N q b
+NextAt : ∀ {A} → (ℕ → EmissionSet A) → ℕ → ℕ → Pos → Tag → Set
+NextAt c N N′ b free     = AnyAt c N N′ b
+NextAt c N N′ b (held q) = HeldAt c N N′ q b
 
 Next : ∀ {A} → (ℕ → EmissionSet A) → (ℕ → Pos → Tag → Set) → Set
-Next c Bd = ∀ {N b g} → Bd N b g → NextAt c N b g
+Next c Bd = ∀ {N N′ b g} → N < N′ → Bd N b g → NextAt c N N′ b g
 
-next-any : ∀ {A} {c : ℕ → EmissionSet A} {N b} g → (∀ {q} → g ≡ held q → q ⊑ b) → NextAt c N b g → AnyAt c N b
+next-any : ∀ {A} {c : ℕ → EmissionSet A} {N N′ b} g → (∀ {q} → g ≡ held q → q ⊑ b) → NextAt c N N′ b g → AnyAt c N N′ b
 next-any free     _ a = a
 next-any (held q) _ (inj₁ (y , q′ , _ , nw , at)) = y , pin q′ , nw , at
 next-any (held q) u (inj₂ (y , e , nw , bf))      = y , e , nw , inj₂ (before-dn bf (u refl))
 
 -- A TIMER'S HANG IS ITS NEXT ROW, exactly.
 cold-next : ∀ {Γ A} n (c : Timeline A) (ρ : ℕ → All Tb.Listed Γ) p {H} → Ok H p → Next (Cut n (cold c) ρ p) (cold-bd c p)
-cold-next n c ρ p ok {N} {b} (refl , e , x , d) = b , e , (row , fresh′) , inj₁ (⊑-refl b)
+cold-next n c ρ p ok {N} {N′} {b} lt (refl , e , x , d) = b , e , (row , fresh′) , inj₁ (⊑-refl b)
   where
     ev = start p (timelineAt c p)
 
-    row : Cut n (cold c) ρ p (suc N) b e
-    row = at-tr (cold-is (4 + N) n c p) (complete (walkN-exact (4 + N) ev) (x , subst (λ i → suc i ≤ 4 + N) (sym d) ≤-refl))
+    row : Cut n (cold c) ρ p N′ b e
+    row = at-tr (cold-is (3 + N′) n c p) (complete (walkN-exact (3 + N′) ev) (x , subst (λ i → suc i ≤ 3 + N′) (sym d) (+-monoʳ-≤ 3 lt′)))
+      where
+        lt′ : suc N ≤ N′
+        lt′ = lt
 
     fresh′ : ∀ {e′} → ¬ Cut n (cold c) ρ p N b e′
-    fresh′ r = let (x′ , lt) = cold-row n c ρ p {N} r in
-      ≺-irrefl {b} (cold-asc p (timelineAt c p) (proj₁ ok) x′ x (subst (suc (depth x′) ≤_) (sym d) lt))
+    fresh′ r = let (x′ , lt₀) = cold-row n c ρ p {N} r in
+      ≺-irrefl {b} (cold-asc p (timelineAt c p) (proj₁ ok) x′ x (subst (suc (depth x′) ≤_) (sym d) lt₀))
 
 -- A CONNECT, over the real rows (`ConnT`) and hangs (`CBd`).  Its body
 -- reads the source as a hot, so a hang of the body's may be the source's:
@@ -120,10 +123,10 @@ module Conn {A B : Set} (p : Pos) (σ : ℕ → EmissionSet A) (β : ℕ → Emi
   open ConnBd p σ β Bdσ Bdβ
 
   -- What a body's hang adds.
-  Heard : ℕ → Pos → Tag → Set
-  Heard N b free     = AnyAt β N b ⊎ AnyAt σ N b
-  Heard N b (held q) = HeldAt β N q b ⊎ HeldAt σ N q b
-                     ⊎ (p ≼ q × Σ Pos λ y → Σ (Ev A) λ e → New σ N y e × At b y × T (inside r y))
+  Heard : ℕ → ℕ → Pos → Tag → Set
+  Heard N N′ b free     = AnyAt β N N′ b ⊎ AnyAt σ N N′ b
+  Heard N N′ b (held q) = HeldAt β N N′ q b ⊎ HeldAt σ N N′ q b
+                        ⊎ (p ≼ q × Σ Pos λ y → Σ (Ev A) λ e → New σ N N′ y e × At b y × T (inside r y))
 
   -- Where a hang stops the connect.
   Stop : ℕ → Pos → Set
@@ -133,10 +136,10 @@ module Conn {A B : Set} (p : Pos) (σ : ℕ → EmissionSet A) (β : ℕ → Emi
   -- burst held by the connect's second label, and the row it adds is the
   -- source's.
   hot-next : Next σ Bdσ → (∀ {N b q} → Bdσ N b (held q) → q ⊑ b) → (∀ {M y e} → σ M y e → r ≼ y)
-           → ∀ {N b g} → HotW r Bdσ N b g → Heard N b g
-  hot-next nx _ _ (keepH {g = free} bd)   = inj₂ (nx bd)
-  hot-next nx _ _ (keepH {g = held q} bd) = inj₂ (inj₁ (nx bd))
-  hot-next nx un in-r (burstH {b} {g} bd i) with next-any {b = b} g (λ { refl → un bd }) (nx bd)
+           → ∀ {N N′ b g} → N < N′ → HotW r Bdσ N b g → Heard N N′ b g
+  hot-next nx _ _ lt (keepH {g = free} bd)   = inj₂ (nx lt bd)
+  hot-next nx _ _ lt (keepH {g = held q} bd) = inj₂ (inj₁ (nx lt bd))
+  hot-next nx un in-r lt (burstH {b} {g} bd i) with next-any {b = b} g (λ { refl → un bd }) (nx lt bd)
   ... | y , e , nw , at = inj₂ (inj₂ (≺→≼ {p} {r} (≺-ext p []) , y , e , nw , at , ⊑-inside (under at)))
     where
       under : At b y → r ⊑ y
@@ -145,7 +148,7 @@ module Conn {A B : Set} (p : Pos) (σ : ℕ → EmissionSet A) (β : ℕ → Emi
 
   module _
     (σ-next : Next σ Bdσ)
-    (β-next : ∀ {N b g} → Bdβ N b g → Heard N b g)
+    (β-next : ∀ {N N′ b g} → N < N′ → Bdβ N b g → Heard N N′ b g)
     -- a source's rows lie under the connect's second label, its pins under
     -- their connects; no body row sits where a source's is shown
     (σ-in   : ∀ {M y e} → σ M y e → r ≼ y)
@@ -157,7 +160,7 @@ module Conn {A B : Set} (p : Pos) (σ : ℕ → EmissionSet A) (β : ℕ → Emi
     (above  : ∀ {N b g c} → Bdσ N b g ⊎ Bdβ N b g → β N c end → ¬ b ⊑ c)
     -- an end stays an end; a held hang lies under its connect, and one that
     -- hears the burst's pins is held by it or by a connect past it
-    (ends-stay : ∀ {N c e} → β N c e → β (suc N) c end → e ≡ end)
+    (ends-stay : ∀ {N N′ c e} → N < N′ → β N c e → β N′ c end → e ≡ end)
     (σ-under   : ∀ {N b q} → Bdσ N b (held q) → q ⊑ b)
     (held-past : ∀ {N b q M y q′} → Bdσ N b (held q) ⊎ Bdβ N b (held q) → σ M y (pin q′) → T (inside r y) → q′ ≼ q → p ≼ q)
     -- each cut is a finite listing
@@ -173,7 +176,7 @@ module Conn {A B : Set} (p : Pos) (σ : ℕ → EmissionSet A) (β : ℕ → Emi
     over {y = y} (Connecting.echo {k} x _ _ _) eq _  = subst (λ w → Σ _ (σ _ w)) (⊕-injˡ k y eq) (_ , x)
     over {y = y} (Connecting.kept {k} x _ _ _) eq _  = subst (λ w → Σ _ (σ _ w)) (⊕-injˡ k y eq) (_ , x)
 
-    child : ∀ {N y e e₁} → New σ N y e → Cc (suc N) (y ⊕ [ ix 0 ]) e₁ → New Cc N (y ⊕ [ ix 0 ]) e₁
+    child : ∀ {N N′ y e e₁} → New σ N N′ y e → Cc N′ (y ⊕ [ ix 0 ]) e₁ → New Cc N N′ (y ⊕ [ ix 0 ]) e₁
     child (x , nx) z = z , λ w → nx (proj₂ (over w refl (λ b → sep b x)))
 
     -- A new row of the body's is the connect's.
@@ -183,7 +186,7 @@ module Conn {A B : Set} (p : Pos) (σ : ℕ → EmissionSet A) (β : ℕ → Emi
     in-body (Connecting.echo x _ _ _)  refl ns = ⊥-elim (ns x refl)
     in-body (Connecting.kept x _ _ _)  refl ns = ⊥-elim (ns x refl)
 
-    own : ∀ {N y e} → New β N y e → New Cc N y e
+    own : ∀ {N N′ y e} → New β N N′ y e → New Cc N N′ y e
     own (x , nx) = Connecting.body x , λ w → nx (proj₂ (in-body w refl (sep x)))
 
     alive : ∀ {M z} → ¬ (Σ Pos λ c → β M c end × c ≼ z) → Al M z
@@ -199,8 +202,8 @@ module Conn {A B : Set} (p : Pos) (σ : ℕ → EmissionSet A) (β : ℕ → Emi
     child-before {q} {y} (lt , n) = past-child {y} {q} (ix 0) lt n , under-child (ix 0) n
 
     -- A new source row shows while the body is alive there.
-    show : ∀ {N y e} → New σ N y e → Al (suc N) y → Σ (Ev B) (New Cc N (y ⊕ [ ix 0 ]))
-    show {N} {y} {e} nw al with T? (inside r y)
+    show : ∀ {N N′ y e} → New σ N N′ y e → Al N′ y → Σ (Ev B) (New Cc N N′ (y ⊕ [ ix 0 ]))
+    show {y = y} nw al with T? (inside r y)
     ... | yes i = _ , child nw (Connecting.burst (proj₁ nw) i)
     show {e = out _} nw al | no n = _ , child nw (Connecting.echo (proj₁ nw) al tt (not-T n))
     show {e = skip}  nw al | no n = _ , child nw (Connecting.echo (proj₁ nw) al tt (not-T n))
@@ -209,21 +212,21 @@ module Conn {A B : Set} (p : Pos) (σ : ℕ → EmissionSet A) (β : ℕ → Emi
       _ , child nw (Connecting.kept (proj₁ nw) (λ {c} x → ≼-≺-≺ {q} {y} {c} (⊑-≼ (inside-⊑ q y (σ-pin (proj₁ nw)))) (al x)) (not-T n) (σ-pin (proj₁ nw)))
 
     -- What the body's end hides was changed by that end, itself new.
-    ended-new : ∀ {N c z} → Al N z → β (suc N) c end → c ≼ z → New Cc N c end
-    ended-new {N} {c} {z} al x cz with row? N c
+    ended-new : ∀ {N N′ c z} → N < N′ → Al N z → β N′ c end → c ≼ z → New Cc N N′ c end
+    ended-new {N} {N′} {c} {z} lt al x cz with row? N c
     ... | no nr = own (x , λ w → nr (_ , w))
-    ... | yes (_ , w) = ⊥-elim (cz (al (subst (β N c) (ends-stay w x) w)))
+    ... | yes (_ , w) = ⊥-elim (cz (al (subst (β N c) (ends-stay lt w x) w)))
 
     -- A source's change by a hang the body lives to see.
-    seen : ∀ {N b g} → Bdσ N b g ⊎ Bdβ N b g → Al N b → AnyAt σ N b → AnyAt Cc N b
-    seen {N} {b} {g} bd al (y , e , nw , at) with ended? (suc N) y
+    seen : ∀ {N N′ b g} → N < N′ → Bdσ N b g ⊎ Bdβ N b g → Al N b → AnyAt σ N N′ b → AnyAt Cc N N′ b
+    seen {N} {N′} {b} {g} lt bd al (y , e , nw , at) with ended? N′ y
     ... | no ne = let (e₁ , nw₁) = show nw (alive {z = y} ne) in y ⊕ [ ix 0 ] , e₁ , nw₁ , child-at at
     ... | yes (c , xc , cy) = c , end , ended , by at
       where
-        ended : New Cc N c end
+        ended : New Cc N N′ c end
         ended with row? N c
         ... | no nr = own (xc , λ w → nr (_ , w))
-        ... | yes (_ , w) = ⊥-elim (gone (subst (β N c) (ends-stay w xc) w) at)
+        ... | yes (_ , w) = ⊥-elim (gone (subst (β N c) (ends-stay lt w xc) w) at)
           where
             gone : β N c end → At b y → ⊥
             gone x (inj₁ u)        = above bd x (sub-between u (≺→≼ {b} {c} (al x)) cy)
@@ -236,9 +239,9 @@ module Conn {A B : Set} (p : Pos) (σ : ℕ → EmissionSet A) (β : ℕ → Emi
         ... | inj₂ cb = inj₂ (cb , led (b , g , bd , inj₁ refl) xc)
 
     -- And by one a connect holds, that the body lived to see subscribed.
-    seen-held : ∀ {N b q} → Bdσ N b (held q) ⊎ Bdβ N b (held q) → Al N q → HeldAt σ N q b → HeldAt Cc N q b
-    seen-held {N} {b} {q} bd al (inj₁ (y , q′ , le , nw , at)) with ended? (suc N) q′
-    ... | yes (c , xc , cq) = inj₂ (c , end , ended-new {z = q} al xc c≼q , c≺q , led (b , held q , bd , inj₂ refl) xc)
+    seen-held : ∀ {N N′ b q} → N < N′ → Bdσ N b (held q) ⊎ Bdβ N b (held q) → Al N q → HeldAt σ N N′ q b → HeldAt Cc N N′ q b
+    seen-held {N} {N′} {b} {q} lt bd al (inj₁ (y , q′ , le , nw , at)) with ended? N′ q′
+    ... | yes (c , xc , cq) = inj₂ (c , end , ended-new {z = q} lt al xc c≼q , c≺q , led (b , held q , bd , inj₂ refl) xc)
       where
         c≼q : c ≼ q
         c≼q = ≼-trans {c} {q′} {q} cq le
@@ -253,16 +256,16 @@ module Conn {A B : Set} (p : Pos) (σ : ℕ → EmissionSet A) (β : ℕ → Emi
       where
         burst-≼ : p ≼ q
         burst-≼ = held-past bd (proj₁ nw) i le
-    seen-held {N} {b} {q} bd al (inj₂ (y , e , nw , bf@(lt , n))) with ended? (suc N) y
+    seen-held {N} {N′} {b} {q} lt bd al (inj₂ (y , e , nw , bf@(yq , n))) with ended? N′ y
     ... | no ne = let (e₁ , nw₁) = show nw (alive {z = y} ne) in inj₂ (y ⊕ [ ix 0 ] , e₁ , nw₁ , child-before bf)
-    ... | yes (c , xc , cy) = inj₂ (c , end , ended-new {z = q} al xc (≺→≼ {c} {q} cq) , cq , led (b , held q , bd , inj₂ refl) xc)
+    ... | yes (c , xc , cy) = inj₂ (c , end , ended-new {z = q} lt al xc (≺→≼ {c} {q} cq) , cq , led (b , held q , bd , inj₂ refl) xc)
       where
         cq : c ≺ q
-        cq = ≼-≺-≺ {c} {y} {q} cy lt
+        cq = ≼-≺-≺ {c} {y} {q} cy yq
 
     -- Its source's burst shows whatever the body did.
-    burst : ∀ {N b} → T (inside r b) → AnyAt σ N b → HeldAt Cc N p b
-    burst {N} {b} i (y , e , nw , at) =
+    burst : ∀ {N N′ b} → T (inside r b) → AnyAt σ N N′ b → HeldAt Cc N N′ p b
+    burst {b = b} i (y , e , nw , at) =
       inj₁ (y ⊕ [ ix 0 ] , p , ≼-refl {p} , child nw (Connecting.burst (proj₁ nw) (⊑-inside (under at))) , child-at at)
       where
         under : At b y → r ⊑ y
@@ -271,96 +274,111 @@ module Conn {A B : Set} (p : Pos) (σ : ℕ → EmissionSet A) (β : ℕ → Emi
 
     -- EVERY HANG OF THE CONNECT'S IS ITS NEXT ROW.
     conn-next : Next Cc CBd
-    conn-next (bodyB {g = free} bd) with β-next bd
+    conn-next lt (bodyB {g = free} bd) with β-next lt bd
     ... | inj₁ (y , e , nw , at) = y , e , own nw , at
-    ... | inj₂ a                 = seen (inj₂ bd) (ends bd) a
-    conn-next (bodyB {g = held q} bd) with β-next bd
+    ... | inj₂ a                 = seen lt (inj₂ bd) (ends bd) a
+    conn-next lt (bodyB {g = held q} bd) with β-next lt bd
     ... | inj₁ (inj₁ (y , q′ , le , nw , at)) = inj₁ (y , q′ , le , own nw , at)
     ... | inj₁ (inj₂ (y , e , nw , bf))       = inj₂ (y , e , own nw , bf)
-    ... | inj₂ (inj₁ h)                       = seen-held (inj₂ bd) (ends bd) h
+    ... | inj₂ (inj₁ h)                       = seen-held lt (inj₂ bd) (ends bd) h
     ... | inj₂ (inj₂ (pq , y , e , nw , at , i)) = inj₁ (y ⊕ [ ix 0 ] , p , pq , child nw (Connecting.burst (proj₁ nw) i) , child-at at)
-    conn-next (burstB {b} {g} bd i)  = burst i (next-any {b = b} g (λ { refl → σ-under bd }) (σ-next bd))
-    conn-next (echoB bd _ al)  = seen (inj₁ bd) al (σ-next bd)
-    conn-next (keptB bd _ al)  = seen-held (inj₁ bd) al (σ-next bd)
+    conn-next lt (burstB {b} {g} bd i) = burst i (next-any {b = b} g (λ { refl → σ-under bd }) (σ-next lt bd))
+    conn-next lt (echoB bd _ al) = seen lt (inj₁ bd) al (σ-next lt bd)
+    conn-next lt (keptB bd _ al) = seen-held lt (inj₁ bd) al (σ-next lt bd)
 
 ------------------------------------------------------------------------
 -- Two programs
 
--- A VALUE IS BEFORE EVERY PLAIN HANG where its image is before every
--- elaborated one.  A hang before it would be a row the next cut adds; that
--- row's image lies before the value's, which the elaborated cut settles, so
--- the row was there already (`Stable`).  Nothing says where the elaborated
--- hangs are, or asks a hang of one side for one of the other.
-module Back {A : Set} {Sp : ℕ → Set} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {s s* : Pos}
-  (R : Rel Sp P Q H H* s s*) (N : ℕ) ⦃ o₀ : OkAt Sp N ⦄ ⦃ o₁ : OkAt Sp (suc N) ⦄
+-- NO ROW BEFORE A POSITION IS NEW (`none`), where every row before it is
+-- imaged or placed no later than a position before the elaborated hangs.
+-- A new row's image is then before those hangs, so the row was there
+-- already (`Stable`).  Nothing says where the elaborated hangs are, or asks
+-- a hang of one side for one of the other.
+module None {A : Set} {Sp : ℕ → Set} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {s s* : Pos}
+  (R : Rel Sp P Q H H* s s*) {N N′ : ℕ} (lt : N < N′) ⦃ o₀ : OkAt Sp N ⦄ ⦃ o₁ : OkAt Sp N′ ⦄
   (next : Next (λ M → TR (P M)) H)
-  -- no hang lies over a row of its cut, nor over the connect of a pin the
-  -- next cut adds
-  (off-row : ∀ {b g y e} → H N b g → TR (P N) y e → ¬ b ⊑ y)
-  (off-pin : ∀ {b g y q} → H N b g → TR (P (suc N)) y (pin q) → ¬ b ⊑ q)
+  -- no hang lies over the connect of a pin a deeper cut adds
+  (off-pin : ∀ {b g y q} → H N b g → TR (P N′) y (pin q) → ¬ b ⊑ q)
+  (k z* : Pos) (cl* : Cuts.Clear (λ M → TR (Q M)) H* N z*)
+  (img : ∀ {y e} → TR (P N′) y e → Unpinned e → ¬ Rel.Late R N′ y → y ≺ k → Rel.φ R N′ y ≼ z*)
+  (put-skip : ∀ {y l e′} → TR (P N′) y skip → Rel.Late R N′ y → Rel.Put R N′ y l → TR (Q N′) l e′ → y ≺ k → l ≼ z*)
+  (put-pin  : ∀ {y q l q*} → TR (P N′) y (pin q) → Rel.Put R N′ y l → TR (Q N′) l (pin q*) → y ≺ k → l ≼ z*)
   where
   open Rel R
-  module C₀ = Corr (corr N)
-  module C₁ = Corr (corr (suc N))
+  module C₁ = Corr (corr N′)
   module HP = Cuts (λ M → TR (P M)) H
   module HQ = Cuts (λ M → TR (Q M)) H*
 
-  at-hang : ∀ {b g} → H N b g → AnyAt (λ M → TR (P M)) N b
-  at-hang {g = g} bd = next-any g (λ { refl → Cuts.Bounded.held-under bounded bd }) (next bd)
+  le : N ≤ N′
+  le = <⇒≤ lt
 
-  module _ {k e e₁} (x₀ : TR (P N) k e) (x₁ : TR (P (suc N)) k e₁) (u₁ : Unpinned e₁) (nl₁ : ¬ Late (suc N) k)
-           (cl* : HQ.Clear N (φ (suc N) k)) where
+  at-hang : ∀ {b g} → H N b g → AnyAt (λ M → TR (P M)) N N′ b
+  at-hang {b} {g} bd = next-any {b = b} g (λ { refl → Cuts.Bounded.held-under bounded bd }) (next lt bd)
 
-    down : ∀ {l} → l ≼ φ (suc N) k → HQ.Clear N l
-    down {l} le bd = ≼-≺-≺ {l} {φ (suc N) k} le (cl* bd)
+  down : ∀ {l} → l ≼ z* → HQ.Clear N l
+  down {l} lz bd = ≼-≺-≺ {l} {z*} lz (cl* bd)
 
-    -- No row before it is new.
-    none : ∀ {y} → ∀ {e′} → New (λ M → TR (P M)) N y e′ → y ≺ k → ⊥
-    none {y} = few-ind {t = TR (P (suc N))} (λ y → ∀ {e′} → New (λ M → TR (P M)) N y e′ → y ≺ k → ⊥) step
-                 {y} (keys (P (suc N)) , λ x _ → in-keys {m = P (suc N)} x)
-      where
-        unp : ∀ {y e′} → TR (P (suc N)) y e′ → Unpinned e′ → (∀ {e″} → ¬ TR (P N) y e″) → y ≺ k → ⊥
-        unp {y} x u nx yk with C₁.row→ x u
-        ... | inj₁ (_ , nl) = nx (proj₁ (Stable.pull stable (n≤1+n N) x u nl (down {φ (suc N) y} (≺→≼ {φ (suc N) y} {φ (suc N) k} (C₁.mono x x₁ u u₁ nl nl₁ yk)))))
-        ... | inj₂ (refl , _ , (l , _ , _ , pl) , _) =
-          nx (proj₂ (proj₁ (Stable.put-pull stable (n≤1+n N) x pl (down {l} (C₁.put-before x pl x₁ u₁ nl₁ yk)))))
+  none : ∀ {y e′} → New (λ M → TR (P M)) N N′ y e′ → y ≺ k → ⊥
+  none {y} = few-ind {t = TR (P N′)} (λ y → ∀ {e′} → New (λ M → TR (P M)) N N′ y e′ → y ≺ k → ⊥) step
+               {y} (keys (P N′) , λ x _ → in-keys {m = P N′} x)
+    where
+      unp : ∀ {y e′} → TR (P N′) y e′ → Unpinned e′ → (∀ {e″} → ¬ TR (P N) y e″) → y ≺ k → ⊥
+      unp {y} x u nx yk with C₁.row→ x u
+      ... | inj₁ (_ , nl) = nx (proj₁ (Stable.pull stable le x u nl (down (img x u nl yk))))
+      ... | inj₂ (refl , lt′ , (l , _ , y* , pl) , _) = nx (proj₂ (proj₁ (Stable.put-pull stable le x pl (down (put-skip x lt′ pl y* yk)))))
 
-        step : ∀ {w} → _ → (∀ {v e′} → TR (P (suc N)) v e′ → v ≺ w → ∀ {e″} → New (λ M → TR (P M)) N v e″ → v ≺ k → ⊥)
-             → ∀ {e′} → New (λ M → TR (P M)) N w e′ → w ≺ k → ⊥
-        step _ _  {out _} (x , nx) wk = unp x tt nx wk
-        step _ _  {skip}  (x , nx) wk = unp x tt nx wk
-        step _ _  {end}   (x , nx) wk = unp x tt nx wk
-        step {w} _ ih {pin q} (x , nx) wk with C₁.pin→ x
-        ... | (l , q* , y , pl , _) , _ = nx (proj₁ (Stable.pin-pull stable (n≤1+n N) x pl y clq (down {q*} (≼-trans {q*} {l} {φ (suc N) k} q*l lφ)) (λ bd → down {l} lφ bd)))
-          where
-            lφ : l ≼ φ (suc N) k
-            lφ = C₁.pin-before x pl x₁ u₁ nl₁ wk
+      step : ∀ {w} → _ → (∀ {v e′} → TR (P N′) v e′ → v ≺ w → ∀ {e″} → New (λ M → TR (P M)) N N′ v e″ → v ≺ k → ⊥)
+           → ∀ {e′} → New (λ M → TR (P M)) N N′ w e′ → w ≺ k → ⊥
+      step _ _  {out _} (x , nx) wk = unp x tt nx wk
+      step _ _  {skip}  (x , nx) wk = unp x tt nx wk
+      step _ _  {end}   (x , nx) wk = unp x tt nx wk
+      step {w} _ ih {pin q} (x , nx) wk with C₁.pin→ x
+      ... | (l , q* , y , pl , _) , _ = nx (proj₁ (Stable.pin-pull stable le x pl y clq (down {q*} (≼-trans {q*} {l} {z*} q*l lz)) (λ bd → down {l} lz bd)))
+        where
+          lz : l ≼ z*
+          lz = put-pin x pl y wk
 
-            q*l : q* ≼ l
-            q*l = ⊑-≼ (inside-⊑ q* l (pin-in* y))
+          q*l : q* ≼ l
+          q*l = ⊑-≼ (inside-⊑ q* l (pin-in* y))
 
-            qw : q ≼ w
-            qw = ⊑-≼ (inside-⊑ q w (pin-in x))
+          qw : q ≼ w
+          qw = ⊑-≼ (inside-⊑ q w (pin-in x))
 
-            clq : HP.Clear N q
-            clq {b} bd with ≼-or-≻ b q
-            ... | inj₂ lt = lt
-            ... | inj₁ le with at-hang bd
-            ...   | v , e′ , nw , at = ⊥-elim (ih (proj₁ nw) vw nw (≺-trans {v} {w} {k} vw wk))
-              where
-                vw : v ≺ w
-                vw = ≺-≼-≺ {v} {q} {w} (at-≺ at le (off-pin bd x)) qw
+          clq : HP.Clear N q
+          clq {b} bd with ≼-or-≻ b q
+          ... | inj₂ bq = bq
+          ... | inj₁ bq with at-hang bd
+          ...   | v , e′ , nw , at = ⊥-elim (ih (proj₁ nw) vw nw (≺-trans {v} {w} {k} vw wk))
+            where
+              vw : v ≺ w
+              vw = ≺-≼-≺ {v} {q} {w} (at-≺ at bq (off-pin bd x)) qw
 
-    clear-at : HP.Clear N k
-    clear-at {b} bd with ≼-or-≻ b k
-    ... | inj₂ lt = lt
-    ... | inj₁ le with at-hang bd
-    ...   | y , _ , nw , at = ⊥-elim (none nw (at-≺ at le (off-row bd x₀)))
+  -- So no hang lies at or before what is at or before it, but over it.
+  clear : ∀ {w} → w ≼ k → (∀ {b g} → H N b g → ¬ b ⊑ w) → HP.Clear N w
+  clear {w} wk off {b} bd with ≼-or-≻ b w
+  ... | inj₂ bw = bw
+  ... | inj₁ bw with at-hang bd
+  ...   | y , _ , nw , at = ⊥-elim (none nw (≺-≼-≺ {y} {w} {k} (at-≺ at bw (off bd)) wk))
+
+-- A VALUE IS BEFORE EVERY PLAIN HANG where its image is before every
+-- elaborated one: the rows before it are imaged and placed before its
+-- image.
+module Back {A : Set} {Sp : ℕ → Set} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {s s* : Pos}
+  (R : Rel Sp P Q H H* s s*) {N N′ : ℕ} (lt : N < N′) ⦃ o₀ : OkAt Sp N ⦄ ⦃ o₁ : OkAt Sp N′ ⦄
+  (next : Next (λ M → TR (P M)) H)
+  (off-row : ∀ {b g y e} → H N b g → TR (P N) y e → ¬ b ⊑ y)
+  (off-pin : ∀ {b g y q} → H N b g → TR (P N′) y (pin q) → ¬ b ⊑ q)
+  where
+  open Rel R
+  module C₀ = Corr (corr N)
+  module C₁ = Corr (corr N′)
+  module HP = Cuts (λ M → TR (P M)) H
+  module HQ = Cuts (λ M → TR (Q M)) H*
 
   clear-back : ∀ {k e e′} → TR (P N) k e → Unpinned e → ¬ Late N k → TR (Q N) (φ N k) e′ → Shown (One valuesOf) e′
              → HQ.Clear N (φ N k) → HP.Clear N k
-  clear-back {k} x u nl y sh cl* with C₁.shown← (proj₁ (upto (Cuts.Bounded.fwd bounded* {N} {φ N k} cl* (n≤1+n N)) (≼-refl {φ N k})) y) sh
-  ... | k′ , e₁ , eq , x₁ , u₁ , nl₁ , _ with Stable.pull stable (n≤1+n N) x₁ u₁ nl₁ (subst (HQ.Clear N) eq cl*)
+  clear-back {k} x u nl y sh cl* with C₁.shown← (proj₁ (upto (Cuts.Bounded.fwd bounded* {N} {φ N k} cl* (<⇒≤ lt)) (≼-refl {φ N k})) y) sh
+  ... | k′ , e₁ , eq , x₁ , u₁ , nl₁ , _ with Stable.pull stable (<⇒≤ lt) x₁ u₁ nl₁ (subst (HQ.Clear N) eq cl*)
   ...   | x₀ , nl₀ , eq₀ with same
     where
       eq′ : φ N k ≡ φ N k′
@@ -368,11 +386,20 @@ module Back {A : Set} {Sp : ℕ → Set} {P : ℕ → Maybe (Tb.Listed A)} {Q : 
 
       same : k ≡ k′
       same with ≼-or-≻ k k′
-      ... | inj₂ lt = ⊥-elim (≺-irrefl {φ N k} (subst (_≺ φ N k) (sym eq′) (C₀.mono x₀ x u₁ u nl₀ nl lt)))
-      ... | inj₁ le with ≼-split {k} {k′} le
+      ... | inj₂ kk = ⊥-elim (≺-irrefl {φ N k} (subst (_≺ φ N k) (sym eq′) (C₀.mono x₀ x u₁ u nl₀ nl kk)))
+      ... | inj₁ kk with ≼-split {k} {k′} kk
       ...   | inj₂ q  = q
-      ...   | inj₁ lt = ⊥-elim (≺-irrefl {φ N k} (subst (φ N k ≺_) (sym eq′) (C₀.mono x x₀ u u₁ nl nl₀ lt)))
-  ...     | refl = clear-at x₀ x₁ u₁ nl₁ (subst (HQ.Clear N) eq cl*)
+      ...   | inj₁ kk′ = ⊥-elim (≺-irrefl {φ N k} (subst (φ N k ≺_) (sym eq′) (C₀.mono x x₀ u u₁ nl nl₀ kk′)))
+  ...     | refl = None.clear R lt next off-pin k (φ N′ k) (subst (HQ.Clear N) eq cl*)
+                     (λ {y} x′ u′ nl′ yk → ≺→≼ {φ N′ y} {φ N′ k} (C₁.mono x′ x₁ u′ u₁ nl′ nl₁ yk))
+                     (λ x′ _ pl _ yk → C₁.put-before x′ pl x₁ u₁ nl₁ yk)
+                     (λ x′ pl _ yk → C₁.pin-before x′ pl x₁ u₁ nl₁ yk)
+                     (≼-refl {k}) (λ bd → off-row bd x₀)
+
+-- A PULLED PLACEMENT KEEPS ITS EVENT: what `Stable.put-pull` leaves open.
+PutSame : ∀ {A : Set} {Sp P Q H H* s s*} → Rel {A} Sp P Q H H* s s* → Set
+PutSame {Sp = Sp} {P} {Q} {H* = H*} R = ∀ {N N′ k e l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → TR (P N′) k e → Rel.Put R N′ k l
+  → Cuts.Clear (λ M → TR (Q M)) H* N l → TR (P N) k e
 
 -- THE OTHER WAY ROUND the same argument needs two facts more, which no
 -- record states: a settled row keeps its image (`still`), and a row the
@@ -380,42 +407,42 @@ module Back {A : Set} {Sp : ℕ → Set} {P : ℕ → Maybe (Tb.Listed A)} {Q : 
 -- cut adds (`extra`).  The rows' correspondence places such a row beside a
 -- plain one at each cut, and says nothing of the cut it first appears in.
 module Forth {A : Set} {Sp : ℕ → Set} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {s s* : Pos}
-  (R : Rel Sp P Q H H* s s*) (N : ℕ) ⦃ o₀ : OkAt Sp N ⦄ ⦃ o₁ : OkAt Sp (suc N) ⦄
+  (R : Rel Sp P Q H H* s s*) {N N′ : ℕ} (lt : N < N′) ⦃ o₀ : OkAt Sp N ⦄ ⦃ o₁ : OkAt Sp N′ ⦄
   (let open Rel R)
   (next*    : Next (λ M → TR (Q M)) H*)
   (off-row* : ∀ {b g y e} → H* N b g → TR (Q N) y e → ¬ b ⊑ y)
-  (still    : ∀ {k e} → TR (P N) k e → Unpinned e → ¬ Late N k → Cuts.Clear (λ M → TR (P M)) H N k → ¬ Late (suc N) k × φ N k ≡ φ (suc N) k)
-  (extra    : ∀ {k l e} → Cuts.Clear (λ M → TR (P M)) H N k → New (λ M → TR (Q M)) N l e → ¬ Shown (One valuesOf) e → ¬ l ≺ φ N k)
+  (still    : ∀ {k e} → TR (P N) k e → Unpinned e → ¬ Late N k → Cuts.Clear (λ M → TR (P M)) H N k → ¬ Late N′ k × φ N k ≡ φ N′ k)
+  (extra    : ∀ {k l e} → Cuts.Clear (λ M → TR (P M)) H N k → New (λ M → TR (Q M)) N N′ l e → ¬ Shown (One valuesOf) e → ¬ l ≺ φ N k)
   (shown?   : ∀ (e : Ev (IE A)) → Dec (Shown (One valuesOf) e))
   where
   module C₀ = Corr (corr N)
-  module C₁ = Corr (corr (suc N))
+  module C₁ = Corr (corr N′)
   module HP = Cuts (λ M → TR (P M)) H
   module HQ = Cuts (λ M → TR (Q M)) H*
 
   clear-forth : ∀ {k e e′} → TR (P N) k e → Unpinned e → ¬ Late N k → TR (Q N) (φ N k) e′ → HP.Clear N k → HQ.Clear N (φ N k)
   clear-forth {k} {e} x u nl y cl {b} {g} bd with ≼-or-≻ b (φ N k)
-  ... | inj₂ lt = lt
-  ... | inj₁ le with next-any {b = b} g (λ { refl → Cuts.Bounded.held-under bounded* bd }) (next* bd)
+  ... | inj₂ bφ = bφ
+  ... | inj₁ le with next-any {b = b} g (λ { refl → Cuts.Bounded.held-under bounded* bd }) (next* lt bd)
   ...   | l , e₁ , nw , at with shown? e₁
   ...     | no ns  = ⊥-elim (extra cl nw ns (at-≺ at le (off-row* bd y)))
   ...     | yes sh with C₁.shown← (proj₁ nw) sh
   ...       | k′ , e₂ , refl , x′ , u′ , nl′ , mt = ⊥-elim (old mt (back x′))
     where
-      ag : ∀ {y e} → y ≼ k → (TR (P N) y e → TR (P (suc N)) y e) × (TR (P (suc N)) y e → TR (P N) y e)
-      ag = upto (Cuts.Bounded.fwd bounded {N} {k} cl (n≤1+n N))
+      ag : ∀ {y e} → y ≼ k → (TR (P N) y e → TR (P N′) y e) × (TR (P N′) y e → TR (P N) y e)
+      ag = upto (Cuts.Bounded.fwd bounded {N} {k} cl (<⇒≤ lt))
 
-      lk : φ (suc N) k′ ≺ φ (suc N) k
-      lk = subst (φ (suc N) k′ ≺_) (proj₂ (still x u nl cl)) (at-≺ at le (off-row* bd y))
+      lk : φ N′ k′ ≺ φ N′ k
+      lk = subst (φ N′ k′ ≺_) (proj₂ (still x u nl cl)) (at-≺ at le (off-row* bd y))
 
       k′k : k′ ≺ k
       k′k with ≼-or-≻ k k′
-      ... | inj₂ lt = lt
+      ... | inj₂ kk = kk
       ... | inj₁ kk with ≼-split {k} {k′} kk
-      ...   | inj₂ refl = ⊥-elim (≺-irrefl {φ (suc N) k} lk)
-      ...   | inj₁ lt   = ⊥-elim (≺-absurd {φ (suc N) k′} {φ (suc N) k} lk (C₁.mono (proj₁ (ag (≼-refl {k})) x) x′ u u′ (proj₁ (still x u nl cl)) nl′ lt))
+      ...   | inj₂ refl = ⊥-elim (≺-irrefl {φ N′ k} lk)
+      ...   | inj₁ kk′  = ⊥-elim (≺-absurd {φ N′ k′} {φ N′ k} lk (C₁.mono (proj₁ (ag (≼-refl {k})) x) x′ u u′ (proj₁ (still x u nl cl)) nl′ kk′))
 
-      back : TR (P (suc N)) k′ e₂ → TR (P N) k′ e₂
+      back : TR (P N′) k′ e₂ → TR (P N) k′ e₂
       back = proj₂ (ag (≺→≼ {k′} {k} k′k))
 
       cl′ : HP.Clear N k′

@@ -172,11 +172,11 @@ either way, and `CombTab`, `CombRest`, `JoinSettle`, `ConnStable` and
 `TableErasure` use the partner itself. What would go is the tag cases.
 
 **A hang is the next row: `scratch/NextRow.agda`**, checked. A cut stops
-at a hang because the next cut lists a row there, so hangs need not be
+at a hang because a deeper cut lists a row there, so hangs need not be
 compared across programs where rows already are.
 
-- **One program (`Next`).** At every hang the next cut adds a row, or adds
-  one before it. Proven of a timer; of a connect over its real rows and
+- **One program (`Next`).** At every hang every deeper cut adds a row, or
+  adds one before it. Proven of a timer; of a connect over its real rows and
   hangs, given it of the parts; of the hot its body reads, whose hangs add
   the source's rows, not the reader's. The connect takes its parts' layout
   (no body row over a source's, the body's end past its hangs) as
@@ -191,8 +191,19 @@ compared across programs where rows already are.
   that shows nothing comes only with a new plain one (`extra`). Both speak
   of a term's own rows; no other stream's moment appears.
 
+- **Connect's `stable` (`scratch/ConnStableNext.agda`)**, checked: all of
+  `simultaneous.ConnStable` with neither `bcorr` nor `bcorr-env`. Its two
+  uses of a matched hang go: a body end imaged before the elaborated hangs
+  is the deeper cut's end, by the body's rows and `stable` alone; and the
+  source is clear at a pin's connect before such an end, because a hang
+  there would be a new source row (`None.none`) placed before the end's
+  image, which the row facts the proof already had (`body-lvl`, `body-pl`,
+  `pin-put`) say. Asked of the parts instead: the source's `Next`, that no
+  source hang lies over a pin's connect, and that a pulled placement keeps
+  its event (`PutSame`), which the connect then keeps too.
+
 So the matching's foreign-order facts are not needed to compare hangs of a
-closed program, where these four hold. Open: `still` and `extra` of any
-operator; `Next` of take, defer and the joins; whether each operator's
-`stable`, which today reads its parts' `bcorr`, can be proven without it;
+closed program, where these hold. Open: `still` and `extra` of any
+operator; `Next` and `PutSame` of take, defer and the joins, and their
+`stable` without `bcorr`; the consumers of `bcorr` other than `stable`;
 and records in a scope of hots, whose hangs add another stream's rows.
