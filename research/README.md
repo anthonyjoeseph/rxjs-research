@@ -142,3 +142,35 @@ it composes: of two parts' minima the lesser on each side are between
 the same rows, whichever pair they come from (`least`). What a minimum cannot
 carry is what today's pairs carry beside their order (`BCorrX`: each
 hot in scope cut alike at the pair).
+
+**With no matching at all: `scratch/Kept.agda`**, checked. A minimum per
+term is refuted (`OneShort`): two cuts can be clear together at every
+single moment and still differ once a connect or a take unsubscribes at
+one moment and is read at another, since a held hang outlives the
+unsubscribe. The statement that does pass asks for both moments:
+unsubscribe at `f`; nothing still hanging lies at or before `u` (`Kept`),
+on the one side exactly when on the other (`Alike`).
+
+- **Every operator that filters boundaries passes it**, against the
+  repo's own boundary definitions, one direction each: the other is the
+  two sides swapped. A take is its source unsubscribed at the first
+  failing value too; a connect, its source unsubscribed at the body's end
+  too, and the burst; a lane, unsubscribed at its cut too.
+- **It is no stronger than the matching** (`Matched`), over the moments
+  ordered against each match as their images are.
+- **That ordering is where the matching comes back.** The leaves assume
+  it (`leaf`): a cold's hang must lie on one side of every moment, on both
+  programs alike, and the moments are other streams' rows. Today's pairs
+  exist to say so (`BdFair`, `EnvCut`). Without pairs, two moments that
+  two different streams vouch for need one hang both were ordered against,
+  which a statement over moments can only name by quantifying over
+  everything any subscription could see.
+
+Not adopted. By reading, not by migrating: most lines of `ConnPairX`,
+`HorizonJoinPair` and `TakePair` carry order facts a leaf's hang needs
+either way, and `CombTab`, `CombRest`, `JoinSettle`, `ConnStable` and
+`TableErasure` use the partner itself. What would go is the tag cases.
+
+Untried: a leaf's hang is where its next row would be, so its order facts
+may be the row facts of the next cut. Whether those carry back a cut, past
+hot rows not yet settled, is open.
