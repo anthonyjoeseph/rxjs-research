@@ -110,3 +110,35 @@ not. That is needed wherever a proof branches on a row.
 layers relate cuts that are no program's listing: the plain flatMap less
 its source's pins, against the join core's elaboration. Such a layer has
 boundaries but no program to name.
+
+## 5. A cut with one frontier
+
+**One program: already so.** A cut's boundaries carry a tag
+(`simultaneous.Horizon.Tag`): `free`, or `held q` for a hang inside the
+subscribe burst of the connect at `q`. That is a main frontier and one
+frontier per connect's burst. An ordinary row is settled before every
+boundary; a pin of `q`, once `q` is, before those `q` holds
+(`Cuts.Bounded.fwd`, `fwd-pin`). `TreeBounded.tree-bounded` proves it of
+every program.
+
+**Two programs: `scratch/Together.agda`**, checked. Today the plain
+program's boundaries are matched to the elaboration's one by one
+(`HorizonCorr.Inter.BCorr`). The scratch asks whether the fact read off
+that matching, a row and its image clear together, passes through a
+former with no matching.
+
+- **A take: yes.** A take drops a boundary only where it drops every row
+  past it, so nothing compares a failing value with a boundary across
+  the two sides. Against `simultaneous/TakePair.agda`.
+- **A connect: not alone.** A body's row must lie before the source's
+  boundaries on both sides alike, and a source's row before the body's.
+  Neither child's fact says so: each speaks of its own rows. The same
+  holds between a joiner's lanes.
+
+So the fact must range over rows a term does not own. A matching of
+boundaries is one way to say that; a term's minimum boundary, between
+which every row in scope and its image lie alike, would be another, and
+it composes: of two parts' minima the lesser on each side are between
+the same rows, whichever pair they come from. What a minimum cannot
+carry is what today's pairs carry beside their order (`BCorrX`: each
+hot in scope cut alike at the pair).
