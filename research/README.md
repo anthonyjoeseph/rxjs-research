@@ -171,6 +171,28 @@ Not adopted. By reading, not by migrating: most lines of `ConnPairX`,
 either way, and `CombTab`, `CombRest`, `JoinSettle`, `ConnStable` and
 `TableErasure` use the partner itself. What would go is the tag cases.
 
-Untried: a leaf's hang is where its next row would be, so its order facts
-may be the row facts of the next cut. Whether those carry back a cut, past
-hot rows not yet settled, is open.
+**A hang is the next row: `scratch/NextRow.agda`**, checked. A cut stops
+at a hang because the next cut lists a row there, so hangs need not be
+compared across programs where rows already are.
+
+- **One program (`Next`).** At every hang the next cut adds a row, or adds
+  one before it. Proven of a timer; of a connect over its real rows and
+  hangs, given it of the parts; of the hot its body reads, whose hangs add
+  the source's rows, not the reader's. The connect takes its parts' layout
+  (no body row over a source's, the body's end past its hangs) as
+  parameters, not yet discharged from a program.
+- **Two programs, elaborated to plain (`Back.clear-back`).** On the real
+  `Rel`: a value or an end is before every plain hang where its image is
+  before every elaborated one. It reads `corr`, `stable`, both sides'
+  boundedness and `Next`, and never `bcorr`; two layout facts of the plain
+  hangs are parameters.
+- **Plain to elaborated (`Forth.clear-forth`)** needs two facts no record
+  states: a settled row keeps its image (`still`), and a new elaborated row
+  that shows nothing comes only with a new plain one (`extra`). Both speak
+  of a term's own rows; no other stream's moment appears.
+
+So the matching's foreign-order facts are not needed to compare hangs of a
+closed program, where these four hold. Open: `still` and `extra` of any
+operator; `Next` of take, defer and the joins; whether each operator's
+`stable`, which today reads its parts' `bcorr`, can be proven without it;
+and records in a scope of hots, whose hangs add another stream's rows.
