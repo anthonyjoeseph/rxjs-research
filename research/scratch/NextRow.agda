@@ -424,54 +424,29 @@ PutSame : ∀ {A : Set} {Sp P Q H H* s s*} → Rel {A} Sp P Q H H* s s* → Set
 PutSame {Sp = Sp} {P} {Q} {H* = H*} R = ∀ {N N′ k e l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → TR (P N′) k e → Rel.Put R N′ k l
   → Cuts.Clear (λ M → TR (Q M)) H* N l → TR (P N) k e
 
--- THE OTHER WAY ROUND the same argument needs two facts more, which no
--- record states: a settled row keeps its image (`still`), and a row the
--- elaboration adds that shows nothing comes only with a plain row the next
--- cut adds (`extra`).  The rows' correspondence places such a row beside a
--- plain one at each cut, and says nothing of the cut it first appears in.
+-- PLAIN TO ELABORATED is one fact more, and only that (`Extra`): a deeper
+-- cut adds no elaborated row before the image of a row the plain cut
+-- settles.  With it a settled row's image is before every elaborated hang
+-- (`clear-forth`), a hang there being a row the deeper cut adds; and
+-- without it there is nothing to prove that from (`extra-of`: the image
+-- before the hangs gives it back; `scratch.ExtraNeeded`: the other row
+-- facts do not).
 module Forth {A : Set} {Sp : ℕ → Set} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {s s* : Pos}
   (R : Rel Sp P Q H H* s s*) {N N′ : ℕ} (lt : N < N′) ⦃ o₀ : OkAt Sp N ⦄ ⦃ o₁ : OkAt Sp N′ ⦄
-  (let open Rel R)
-  (next*    : Next (λ M → TR (Q M)) H*)
-  (off-row* : ∀ {b g y e} → H* N b g → TR (Q N) y e → ¬ b ⊑ y)
-  (still    : ∀ {k e} → TR (P N) k e → Unpinned e → ¬ Late N k → Cuts.Clear (λ M → TR (P M)) H N k → ¬ Late N′ k × φ N k ≡ φ N′ k)
-  (extra    : ∀ {k l e} → Cuts.Clear (λ M → TR (P M)) H N k → New (λ M → TR (Q M)) N N′ l e → ¬ Shown (One valuesOf) e → ¬ l ≺ φ N k)
-  (shown?   : ∀ (e : Ev (IE A)) → Dec (Shown (One valuesOf) e))
   where
-  module C₀ = Corr (corr N)
-  module C₁ = Corr (corr N′)
+  open Rel R
   module HP = Cuts (λ M → TR (P M)) H
   module HQ = Cuts (λ M → TR (Q M)) H*
 
-  clear-forth : ∀ {k e e′} → TR (P N) k e → Unpinned e → ¬ Late N k → TR (Q N) (φ N k) e′ → HP.Clear N k → HQ.Clear N (φ N k)
-  clear-forth {k} {e} x u nl y cl {b} {g} bd with ≼-or-≻ b (φ N k)
+  Extra : Pos → Set
+  Extra k = ∀ {l e′} → New (λ M → TR (Q M)) N N′ l e′ → ¬ l ≺ φ N k
+
+  clear-forth : Next (λ M → TR (Q M)) H* → (∀ {b g y e} → H* N b g → TR (Q N) y e → ¬ b ⊑ y)
+              → ∀ {k e′} → TR (Q N) (φ N k) e′ → Extra k → HQ.Clear N (φ N k)
+  clear-forth next* off-row* {k} y ex {b} {g} bd with ≼-or-≻ b (φ N k)
   ... | inj₂ bφ = bφ
   ... | inj₁ le with next-any {b = b} g (λ { refl → Cuts.Bounded.held-under bounded* bd }) (next* lt bd)
-  ...   | l , e₁ , nw , at with shown? e₁
-  ...     | no ns  = ⊥-elim (extra cl nw ns (at-≺ at le (off-row* bd y)))
-  ...     | yes sh with C₁.shown← (proj₁ nw) sh
-  ...       | k′ , e₂ , refl , x′ , u′ , nl′ , mt = ⊥-elim (old mt (back x′))
-    where
-      ag : ∀ {y e} → y ≼ k → (TR (P N) y e → TR (P N′) y e) × (TR (P N′) y e → TR (P N) y e)
-      ag = upto (Cuts.Bounded.fwd bounded {N} {k} cl (<⇒≤ lt))
+  ...   | l , e₁ , nw , at = ⊥-elim (ex nw (at-≺ at le (off-row* bd y)))
 
-      lk : φ N′ k′ ≺ φ N′ k
-      lk = subst (φ N′ k′ ≺_) (proj₂ (still x u nl cl)) (at-≺ at le (off-row* bd y))
-
-      k′k : k′ ≺ k
-      k′k with ≼-or-≻ k k′
-      ... | inj₂ kk = kk
-      ... | inj₁ kk with ≼-split {k} {k′} kk
-      ...   | inj₂ refl = ⊥-elim (≺-irrefl {φ N′ k} lk)
-      ...   | inj₁ kk′  = ⊥-elim (≺-absurd {φ N′ k′} {φ N′ k} lk (C₁.mono (proj₁ (ag (≼-refl {k})) x) x′ u u′ (proj₁ (still x u nl cl)) nl′ kk′))
-
-      back : TR (P N′) k′ e₂ → TR (P N) k′ e₂
-      back = proj₂ (ag (≺→≼ {k′} {k} k′k))
-
-      cl′ : HP.Clear N k′
-      cl′ {b} bd′ = ≺-trans {k′} {k} {b} k′k (cl bd′)
-
-      old : M e₂ e₁ → TR (P N) k′ e₂ → ⊥
-      old mt x₀ with C₀.row→ x₀ u′
-      ... | inj₁ ((_ , y₀ , _) , nl₀) = proj₂ nw (subst (λ w → TR (Q N) w _) (proj₂ (still x₀ u′ nl₀ cl′)) y₀)
-      ... | inj₂ (refl , _)           = proj₂ mt (λ ()) sh
+  extra-of : ∀ {k} → HQ.Clear N (φ N k) → Extra k
+  extra-of {k} cl* {l} (y′ , ny) lk = ny (proj₂ (upto (Cuts.Bounded.fwd bounded* {N} {φ N k} cl* (<⇒≤ lt)) (≺→≼ {l} {φ N k} lk)) y′)

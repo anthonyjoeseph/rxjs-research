@@ -219,16 +219,34 @@ compared across programs where rows already are.
   `off-pin′` and `put-after′`. It asks one fact more of its child: a value
   before a placed row is imaged before its placement (`put-after`), which
   `Corr` does not state.
-- **A take's `Next` is not proven.** A kept hang's new row may be dropped
-  by a failure a deeper cut adds earlier, so the take's new row is that
-  failure's; showing it new, and at or before the hang, needs shape facts
-  across two cuts (no row of one cut under a value of another, no row of a
-  deeper cut over a hang), stated nowhere.
+- **A take's `Next`** (`TakeNext.Hang.next′`) is proven from its child's,
+  given three shape facts across cuts that no record states: no row of one
+  cut under a row of another (`xflat`), no hang properly under a row of
+  another cut (`xgap`), no row of a cut under its own hang (`off-row`). A
+  kept hang's new row may be dropped by a failure a deeper cut adds
+  earlier; the take's new row is then that failure's.
+- **A cold has all seven** (`ColdNext`): its rows are one stream's, a cut
+  listing more of it, so the hang is the stream's next row and no row is
+  under another whichever cuts list them; it has no pin and places nothing.
+  `of` has no hang, and a spin's hang is its next tick. A hot's reader was
+  not tried: its hangs are its source's.
+- **Concat's lanes** read a child only through `Stable.pull`
+  (`ConcatDown`), so need nothing new; the join's own hangs are
+  `JoinHangNext`'s.
+- **The root cannot use the row facts** (`ExtraNeeded.fails`). Its
+  `clear→` takes a plain row before the plain hangs to an image before the
+  elaborated ones, and two cuts satisfying `Corr`, `Stable`, `Bounded` and
+  `Next` on both sides break it: the elaboration's deeper cut adds a row
+  that shows nothing, before the image. Given `Next` of the elaboration,
+  `clear→` is exactly "a deeper cut adds no elaborated row before a
+  settled row's image" (`Forth.clear-forth`, `Forth.extra-of`). `Corr`
+  gives a row that shows nothing no plain preimage, so that fact compares
+  such rows of one stream with images of another, which is what the
+  matching's pairs do.
 
-So the matching's foreign-order facts are not needed to compare hangs of a
-closed program, where these hold: `bcorr` is replaced by four facts of one
-program each (`Next`, no hang over a pin's connect, `PutSame`,
-`put-after`), three of which pass through defer and take as proven. Open:
-a take's `Next`; all four of the leaves and of concat; `still` and `extra`
-of any operator, which the root's use of `bcorr` (`RootSame.clear→`) needs;
-and records in a scope of hots, whose hangs add another stream's rows.
+So `bcorr` is replaced, per program, by seven facts of that program alone
+(`Next`, no hang over a pin's connect, `PutSame`, `put-after`, `xflat`,
+`xgap`, `off-row`) and one of the pair (`Extra`), which is the matching's
+content stated of rows. The three shape facts are inductive obligations of
+every operator, as `flat` is today; the route moves the matching, and adds
+to what each operator owes. Not migrated.
