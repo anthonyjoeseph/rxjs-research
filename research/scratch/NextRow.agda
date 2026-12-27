@@ -360,6 +360,41 @@ module None {A : Set} {Sp : ℕ → Set} {P : ℕ → Maybe (Tb.Listed A)} {Q : 
   ... | inj₁ bw with at-hang bd
   ...   | y , _ , nw , at = ⊥-elim (none nw (≺-≼-≺ {y} {w} {k} (at-≺ at bw (off bd)) wk))
 
+-- A SHOWN ROW IMAGED BEFORE THE ELABORATED HANGS IS THE DEEPER CUT'S TOO,
+-- imaged alike: the deeper elaborated cut keeps its image, some row of the
+-- deeper plain cut shows it, and that row, pulled back, is this one.
+module Up {A : Set} {Sp : ℕ → Set} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {s s* : Pos}
+  (R : Rel Sp P Q H H* s s*) {N N′ : ℕ} (le : N ≤ N′) ⦃ o₀ : OkAt Sp N ⦄ ⦃ o₁ : OkAt Sp N′ ⦄ where
+  open Rel R
+  private
+    module C₀ = Corr (corr N)
+    module C₁ = Corr (corr N′)
+    module HQ = Cuts (λ M → TR (Q M)) H*
+
+  row-up : ∀ {k e e′} → TR (P N) k e → Unpinned e → ¬ Late N k → TR (Q N) (φ N k) e′ → Shown (One valuesOf) e′
+         → HQ.Clear N (φ N k) → TR (P N′) k e × ¬ Late N′ k × φ N k ≡ φ N′ k
+  row-up {k} x u nl y sh cl* with C₁.shown← (proj₁ (upto (Cuts.Bounded.fwd bounded* {N} {φ N k} cl* le) (≼-refl {φ N k})) y) sh
+  ... | k′ , e₁ , eq , x₁ , u₁ , nl₁ , _ with Stable.pull stable le x₁ u₁ nl₁ (subst (HQ.Clear N) eq cl*)
+  ...   | x₀ , nl₀ , eq₀ with same
+    where
+      eq′ : φ N k ≡ φ N k′
+      eq′ = trans eq (sym eq₀)
+
+      same : k ≡ k′
+      same with ≼-or-≻ k k′
+      ... | inj₂ kk = ⊥-elim (≺-irrefl {φ N k} (subst (_≺ φ N k) (sym eq′) (C₀.mono x₀ x u₁ u nl₀ nl kk)))
+      ... | inj₁ kk with ≼-split {k} {k′} kk
+      ...   | inj₂ q  = q
+      ...   | inj₁ kk′ = ⊥-elim (≺-irrefl {φ N k} (subst (φ N k ≺_) (sym eq′) (C₀.mono x x₀ u u₁ nl nl₀ kk′)))
+  ...     | refl with func x x₀
+  ...       | refl = x₁ , nl₁ , eq
+
+  -- A value's image is shown.
+  val-up : ∀ {k a} → TR (P N) k (out a) → HQ.Clear N (φ N k) → TR (P N′) k (out a) × ¬ Late N′ k × φ N k ≡ φ N′ k
+  val-up {k} x cl* with C₀.row→ x tt
+  ... | inj₁ ((e′ , y , m) , nl) with proj₁ m tt
+  ...   | v , refl , rd = row-up x tt nl y (_ , rd) cl*
+
 -- A VALUE IS BEFORE EVERY PLAIN HANG where its image is before every
 -- elaborated one: the rows before it are imaged and placed before its
 -- image.
@@ -377,24 +412,12 @@ module Back {A : Set} {Sp : ℕ → Set} {P : ℕ → Maybe (Tb.Listed A)} {Q : 
 
   clear-back : ∀ {k e e′} → TR (P N) k e → Unpinned e → ¬ Late N k → TR (Q N) (φ N k) e′ → Shown (One valuesOf) e′
              → HQ.Clear N (φ N k) → HP.Clear N k
-  clear-back {k} x u nl y sh cl* with C₁.shown← (proj₁ (upto (Cuts.Bounded.fwd bounded* {N} {φ N k} cl* (<⇒≤ lt)) (≼-refl {φ N k})) y) sh
-  ... | k′ , e₁ , eq , x₁ , u₁ , nl₁ , _ with Stable.pull stable (<⇒≤ lt) x₁ u₁ nl₁ (subst (HQ.Clear N) eq cl*)
-  ...   | x₀ , nl₀ , eq₀ with same
-    where
-      eq′ : φ N k ≡ φ N k′
-      eq′ = trans eq (sym eq₀)
-
-      same : k ≡ k′
-      same with ≼-or-≻ k k′
-      ... | inj₂ kk = ⊥-elim (≺-irrefl {φ N k} (subst (_≺ φ N k) (sym eq′) (C₀.mono x₀ x u₁ u nl₀ nl kk)))
-      ... | inj₁ kk with ≼-split {k} {k′} kk
-      ...   | inj₂ q  = q
-      ...   | inj₁ kk′ = ⊥-elim (≺-irrefl {φ N k} (subst (φ N k ≺_) (sym eq′) (C₀.mono x x₀ u u₁ nl nl₀ kk′)))
-  ...     | refl = None.clear R lt next off-pin k (φ N′ k) (subst (HQ.Clear N) eq cl*)
-                     (λ {y} x′ u′ nl′ yk → ≺→≼ {φ N′ y} {φ N′ k} (C₁.mono x′ x₁ u′ u₁ nl′ nl₁ yk))
-                     (λ x′ _ pl _ yk → C₁.put-before x′ pl x₁ u₁ nl₁ yk)
-                     (λ x′ pl _ yk → C₁.pin-before x′ pl x₁ u₁ nl₁ yk)
-                     (≼-refl {k}) (λ bd → off-row bd x₀)
+  clear-back {k} x u nl y sh cl* with Up.row-up R (<⇒≤ lt) x u nl y sh cl*
+  ... | x₁ , nl₁ , eq = None.clear R lt next off-pin k (φ N′ k) (subst (HQ.Clear N) eq cl*)
+                     (λ {y} x′ u′ nl′ yk → ≺→≼ {φ N′ y} {φ N′ k} (C₁.mono x′ x₁ u′ u nl′ nl₁ yk))
+                     (λ x′ _ pl _ yk → C₁.put-before x′ pl x₁ u nl₁ yk)
+                     (λ x′ pl _ yk → C₁.pin-before x′ pl x₁ u nl₁ yk)
+                     (≼-refl {k}) (λ bd → off-row bd x)
 
 -- A PULLED PLACEMENT KEEPS ITS EVENT: what `Stable.put-pull` leaves open.
 PutSame : ∀ {A : Set} {Sp P Q H H* s s*} → Rel {A} Sp P Q H H* s s* → Set
