@@ -202,8 +202,33 @@ compared across programs where rows already are.
   source hang lies over a pin's connect, and that a pulled placement keeps
   its event (`PutSame`), which the connect then keeps too.
 
+- **A join's `stable` (`scratch/JoinHangNext.agda`,
+  `scratch/JoinSettleNext.agda`)**, checked: the generic joiner and the
+  superseding joiners' settling, with no matched hang. A lane's value imaged
+  before the elaborated hangs is the deeper cut's (`Up.val-up`); the lane is
+  clear at a kept pin's connect by `None.clear`. Asked of the output and of
+  each lane: `Next`, no hang over a pin's connect, `PutSame`. Not redone:
+  concat's settling.
+- **A defer (`scratch/DeferNext.agda`)**, checked, in full: `stable`, and
+  everything asked of a part handed on from its child (`next′`, `off-pin′`,
+  `put-same`, `put-after′`).
+- **A take (`scratch/TakeNext.agda`)**, checked: `stable` with no plain
+  clearness, where the old proof made two plain cuts agree to carry a
+  failure across. A failure is carried by its value instead, and the take's
+  row is built again at the shallower cut. It hands on `put-same`,
+  `off-pin′` and `put-after′`. It asks one fact more of its child: a value
+  before a placed row is imaged before its placement (`put-after`), which
+  `Corr` does not state.
+- **A take's `Next` is not proven.** A kept hang's new row may be dropped
+  by a failure a deeper cut adds earlier, so the take's new row is that
+  failure's; showing it new, and at or before the hang, needs shape facts
+  across two cuts (no row of one cut under a value of another, no row of a
+  deeper cut over a hang), stated nowhere.
+
 So the matching's foreign-order facts are not needed to compare hangs of a
-closed program, where these hold. Open: `still` and `extra` of any
-operator; `Next` and `PutSame` of take, defer and the joins, and their
-`stable` without `bcorr`; the consumers of `bcorr` other than `stable`;
+closed program, where these hold: `bcorr` is replaced by four facts of one
+program each (`Next`, no hang over a pin's connect, `PutSame`,
+`put-after`), three of which pass through defer and take as proven. Open:
+a take's `Next`; all four of the leaves and of concat; `still` and `extra`
+of any operator, which the root's use of `bcorr` (`RootSame.clear→`) needs;
 and records in a scope of hots, whose hangs add another stream's rows.
