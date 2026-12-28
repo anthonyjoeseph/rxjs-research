@@ -228,10 +228,15 @@ agree-step K (suc n) (defer l) {ρC = ρC} {ρD} ex u {Q} S p ok cl =
 -- A closed program's
 
 -- A CUT IS THE PROGRAM UP TO ANY INSTANT IT DOES NOT OVERRUN BY.
+cut-ag : ∀ {A} K n (o : Obs Timeline [] A) p → Ok (Hots []) p → ∀ {Q} → After (Over K n o [] p) (tick Q)
+       → AgreeTo Q (enter (capprox K n o []) p) (enter (⟦ o ⟧ []) p)
+cut-ag K n o p ok {Q} cl = agree K n o [] tt scope p ok cl
+  where
+    scope : Scope Q (Hots []) [] []
+    scope = record { invC = λ () ; good = λ () ; hots = λ () ; ag = λ () }
+
+-- Its listing shows the program's rows that far.
 closed-cut : ∀ {A} K n (o : Obs Timeline [] A) p → Ok (Hots []) p → ∀ {T} → After (Over K n o [] p) T
            → ∀ {k e} → tick k ≤ T → (enter (⟦ o ⟧ []) p k e → TR (listC K n o [] p) k e) × (TR (listC K n o [] p) k e → enter (⟦ o ⟧ []) p k e)
 closed-cut K n o p ok cl {k} le =
-  upto (AgreeTo-trans (AgreeTo-sym (agree K n o [] tt scope p ok λ v → ℕP.≤-<-trans le (cl v))) (listed-ag K n o [] tt p)) {k} (≼-refl {k})
-  where
-    scope : Scope k (Hots []) [] []
-    scope = record { invC = λ () ; good = λ () ; hots = λ () ; ag = λ () }
+  upto (AgreeTo-trans (AgreeTo-sym (cut-ag K n o p ok λ v → ℕP.≤-<-trans le (cl v))) (listed-ag K n o [] tt p)) {k} (≼-refl {k})

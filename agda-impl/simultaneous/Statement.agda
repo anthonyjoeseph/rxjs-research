@@ -97,4 +97,4 @@ grouping {b = b} {x} {e} bat era bend = sound , complete , ends-out , ends-in
     ...   | rs , mb , eb , eq′ = rs , mb , eb , ≡-trans eq eq′
 
 spec : Spec
-spec o fin = grouping (batches o) (erases o fin) (batcher-ends o)
+spec o fin = grouping (batches o fin) (erases o fin) (batcher-ends o)

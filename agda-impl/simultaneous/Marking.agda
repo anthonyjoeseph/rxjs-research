@@ -22,6 +22,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; con
 
 open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; fresh)
+open import simultaneous.Overrun using (FiniteInstants)
 open import simultaneous.InstEmit using (instEmit; value; mark; completed)
 import simultaneous.InstEmit as Marks
 open import simultaneous.SObs using (SObs; Batching; batching; lone; module Elaborate)
@@ -209,8 +210,8 @@ last-val (instEmit (mark m) n ∷ ws)  | inj₁ mk = inj₁ λ { (here ()) ; (th
 ------------------------------------------------------------------------
 -- Along a run
 
-module Along {A : Set} (o : SObs [] A) {r} (mr : Met (elaborated o) r) where
-  open Leaves o mr using (begin-late)
+module Along {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) {r} (mr : Met (elaborated o) r) where
+  open Leaves o fin mr using (begin-late)
 
   st : List (IE A) → Step A
   st = after bstart

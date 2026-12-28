@@ -30,7 +30,7 @@ open import denotation.Events using (Timeline; timelineAt; ofᴱ; inside-++; ins
 open import denotation.EmissionSet using (out; pin; EmissionSet; Den; hot; DenEnv; enter; Rejoin; shown; heard; ended; late; InE;
   at-out; at-end; on-out; spin; MapT; map-out; map-skip; map-pin; map-end; guard; body; _≺_;
   _≼_; module Scan; module TakeWhile; module Joining; module Bounded; module Connecting; At)
-open import denotation.Laws.Cut using (capprox; capprox-is; Step; ine-unpinned)
+open import denotation.Laws.Cut using (first-in; capprox; capprox-is; Step; ine-unpinned)
 open import denotation.Laws.Modulus using (≼-refl; ≼-trans; ≺→≼; ≼-≺-≺)
 open import denotation.Laws.Worlds using (⊕-assoc; ⊑-≼; inside-⊑)
 import quickcheck.Tabled as Tb

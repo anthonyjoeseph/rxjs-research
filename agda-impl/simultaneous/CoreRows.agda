@@ -81,11 +81,11 @@ restamp-vals c (instEmit (mark outerDone) _)  = refl
 restamp-vals c (instEmit (mark subscribed) _) = refl
 restamp-vals c (instEmit (mark completed) _)  = refl
 
-module Rows {A : Set} (s : Obs Timeline [] (IE A))
+module Rows {A : Set} (s : Obs Timeline [] (IE A)) (fs : ∀ {v} → Few (enter (⟦ s ⟧ []ᵉ) (sb₀ ⊕ [ ix 1 ])) v)
             (no-wrap  : ∀ {y m n} → enter (⟦ s ⟧ []ᵉ) (sb₀ ⊕ [ ix 1 ]) y (out (instEmit (mark m) n)) → ¬ Wrap m)
             (no-begin : ∀ {y n} → enter (⟦ s ⟧ []ᵉ) (sb₀ ⊕ [ ix 1 ]) y (out (instEmit (mark begin) n)) → (sb₀ ⊕ [ ix 1 ]) ⊑ y → ⊥) where
 
-  open Top s no-wrap no-begin
+  open Top s fs no-wrap no-begin
 
   private
     ok₀ : Ok (Hots []ᵉ) sb₀
@@ -94,7 +94,7 @@ module Rows {A : Set} (s : Obs Timeline [] (IE A))
     IF : ∀ {t : EmissionSet (IE A)} → Lawful t → InvD (Hots []ᵉ ∪ʰ t) (closing {A} (hot t))
     IF L = inv-⟦⟧ (closerˢ {A}) (hot _ ∷ᵉ []ᵉ) (good-cons L (λ ()))
 
-    module CR = ConnRun D (closing {A}) Is IF sb₀ ok₀ (k-shows λ n → sk-⟦⟧ n s []ᵉ (λ ()) r (ok-step sb₀ ok₀))
+    module CR = ConnRun D (closing {A}) Is IF sb₀ ok₀ (λ _ ¬f → ¬f fs)
 
   shift : Pos → Pos
   shift k = k ⊕ [ sub CC.sb ]

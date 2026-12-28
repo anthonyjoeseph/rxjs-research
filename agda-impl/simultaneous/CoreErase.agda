@@ -38,7 +38,8 @@ open import simultaneous.Relations using (Rank; Over; Left; elaborated; events)
 open import simultaneous.SObs using (SObs; plain; lone; module Elaborate)
 open import simultaneous.TableErasure using (erasing)
 open import simultaneous.TableTop using (core₀)
-open import simultaneous.TopRows using (core-of; core-wrap; core-begin)
+open import simultaneous.TopRows using (core-of)
+open import simultaneous.HeldTop using (core-few; core-wrap; core-begin)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 open Values using (Nth)
@@ -68,7 +69,7 @@ live-row I {k} tk up {c} tc with ≼-or-≻ k c
 
 module _ {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) where
   private
-    module T = Rows (core-of o) (core-wrap o) (core-begin o)
+    module T = Rows (core-of o) (core-few o fin) (core-wrap o fin) (core-begin o fin)
 
     IE₀ : InvAt (Hots []) root (events o)
     IE₀ = inv-⟦⟧ (plain o) [] (λ ()) root (tt , λ ())

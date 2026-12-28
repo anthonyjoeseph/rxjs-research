@@ -1,9 +1,8 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- A LIMIT OF HELD READINGS IS HELD, wherever each of its rows is some
--- reading's and it agrees with some reading up to any position few of its
--- rows precede: every field reads one row, or a run met and the rows up to
--- one position, which a reading agreeing that far shares.
+-- WHAT AGREES WITH A HELD READING UP TO EACH POSITION IS HELD: every
+-- field reads one row, or a run met and the rows up to one position,
+-- which a reading agreeing that far shares.
 module simultaneous.HeldLim where
 
 open import Data.List using (List; []; _∷_; _++_; [_])
@@ -79,41 +78,40 @@ module _ {X : Set} {t : EmissionSet X} where
   last-few []       ((sn , _) ∷ _) = proj₂ sn
   last-few (_ ∷ r₁) (_ ∷ rn)       = last-few r₁ rn
 
-module LimHeld {A : Set} (t : EmissionSet (IE A)) (c : ℕ → EmissionSet (IE A)) (cs : List Pos)
-               (row : ∀ {y e} → t y e → Σ ℕ λ N → c N y e)
-               (agree : ∀ {q} → Few t q → Σ ℕ λ N → AgreeTo q t (c N))
-               (H : ∀ n → Held (c n) cs) where
+module LimHeld {A : Set} (t : EmissionSet (IE A)) (c : Pos → EmissionSet (IE A)) (cs : List Pos)
+               (agree : ∀ q → AgreeTo q t (c q)) (H : ∀ q → Held (c q) cs) where
+
+  -- Each row is its own reading's.
+  row : ∀ {y e} → t y e → c y y e
+  row {y} = proj₁ (upto (agree y) (≼-refl {y}))
 
   -- A run met up to a row is met by a reading.
-  lift : ∀ r₁ {y e} → Met t (r₁ ++ [ (y , e) ]) → Σ ℕ λ N → Met (c N) (r₁ ++ [ (y , e) ])
-  lift r₁ mt with agree (last-few r₁ mt)
-  ... | N , ag = N , run-ag ag mt (upto-last r₁ mt)
+  lift : ∀ r₁ {y e} → Met t (r₁ ++ [ (y , e) ]) → Met (c y) (r₁ ++ [ (y , e) ])
+  lift r₁ {y} mt = run-ag (agree y) mt (upto-last r₁ mt)
 
   held : Held t cs
   held = record
-    { named   = λ x → Held.named (H (proj₁ (row x))) (proj₂ (row x))
-    ; covered = λ { mt r₁ r₂ refl cr ne → let (N , m′) = lift r₁ (pre-at r₁ r₂ mt) in Held.covered (H N) m′ r₁ [] refl cr ne }
-    ; exact   = λ { mt r₁ r₂ refl → let (N , m′) = lift r₁ (pre-at r₁ r₂ mt) in Held.exact (H N) m′ r₁ [] refl }
-    ; routing = λ x → Held.routing (H (proj₁ (row x))) (proj₂ (row x))
+    { named   = λ x → Held.named (H _) (row x)
+    ; covered = λ { mt r₁ r₂ refl cr ne → Held.covered (H _) (lift r₁ (pre-at r₁ r₂ mt)) r₁ [] refl cr ne }
+    ; exact   = λ { mt r₁ r₂ refl → Held.exact (H _) (lift r₁ (pre-at r₁ r₂ mt)) r₁ [] refl }
+    ; routing = λ x → Held.routing (H _) (row x)
     ; shut    = shut
     ; shut-end = shut-end
-    ; early   = λ x → Held.early (H (proj₁ (row x))) (proj₂ (row x))
-    ; ends    = λ x → Held.ends (H (proj₁ (row x))) (proj₂ (row x))
-    ; done    = λ x → Held.done (H (proj₁ (row x))) (proj₂ (row x))
-    ; late    = λ x → Held.late (H (proj₁ (row x))) (proj₂ (row x))
+    ; early   = λ x → Held.early (H _) (row x)
+    ; ends    = λ x → Held.ends (H _) (row x)
+    ; done    = λ x → Held.done (H _) (row x)
+    ; late    = λ x → Held.late (H _) (row x)
     ; idle    = idle }
     where
       shut : Shut cs t
       shut mt r₁ r₂ refl z bq yv ry with ∈-∃++ yv
-      ... | a , b , refl with lift (r₁ ++ a) (pre-at (r₁ ++ a) b (subst (Met t) (sym (++-assoc r₁ a _)) mt))
-      ...   | N , m′ = Held.shut (H N) (subst (Met (c N)) (++-assoc r₁ a _) m′) r₁ (a ++ [ _ ]) refl z bq (∈-++⁺ʳ a (here refl)) ry
+      ... | a , b , refl = Held.shut (H _) (subst (Met (c _)) (++-assoc r₁ a _) (lift (r₁ ++ a) (pre-at (r₁ ++ a) b (subst (Met t) (sym (++-assoc r₁ a _)) mt)))) r₁ (a ++ [ _ ]) refl z bq (∈-++⁺ʳ a (here refl)) ry
 
       shut-end : ShutEnd cs t
       shut-end mt r₁ r₂ refl z bq yv ce ry with ∈-∃++ yv
-      ... | a , b , refl with lift (r₁ ++ a) (pre-at (r₁ ++ a) b (subst (Met t) (sym (++-assoc r₁ a _)) mt))
-      ...   | N , m′ = Held.shut-end (H N) (subst (Met (c N)) (++-assoc r₁ a _) m′) r₁ (a ++ [ _ ]) refl z bq (∈-++⁺ʳ a (here refl)) ce ry
+      ... | a , b , refl = Held.shut-end (H _) (subst (Met (c _)) (++-assoc r₁ a _) (lift (r₁ ++ a) (pre-at (r₁ ++ a) b (subst (Met t) (sym (++-assoc r₁ a _)) mt)))) r₁ (a ++ [ _ ]) refl z bq (∈-++⁺ʳ a (here refl)) ce ry
 
       idle : Idle t
-      idle mt ne {w} fw aw least with agree fw
-      ... | N , ag = Held.idle (H N) (run-ag ag mt (λ {k} m → ≺→≼ {k} {w} (run-below mt aw m))) ne (few-ag ag (≼-refl {w}) fw) aw
-        λ {y} x v a yw → least (proj₂ (upto ag {y} (≺→≼ {y} {w} yw)) x) v a yw
+      idle mt ne {w} fw aw least =
+        Held.idle (H w) (run-ag (agree w) mt (λ {k} m → ≺→≼ {k} {w} (run-below mt aw m))) ne (few-ag (agree w) (≼-refl {w}) fw) aw
+          λ {y} x v a yw → least (proj₂ (upto (agree w) {y} (≺→≼ {y} {w} yw)) x) v a yw
