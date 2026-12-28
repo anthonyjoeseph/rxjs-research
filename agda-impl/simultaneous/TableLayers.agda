@@ -14,7 +14,7 @@ import Data.Maybe as M
 open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using ([_,_]′)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst₂)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
 open import Tree using (Obs; FlatOp; flatMap)
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; _⊕_)
@@ -26,7 +26,7 @@ open import simultaneous.Listing using (listC; listC-ok; UncutEnv)
 open import simultaneous.TableCorr using (Rel)
 open import simultaneous.TablePos using (Ren; Run; wk; _⊕ˡ_)
 open import simultaneous.TableDen using (Aligned; aligned-r*; Admits)
-open import simultaneous.TableFair using (LinkedOn; linked-on; Fair; seat-of; lv-of)
+open import simultaneous.TableFair using (LinkedOn; linked-on)
 open import simultaneous.TableEnv using (Heard; RestAt; Out; EnvR; maps; lw; lw*; env-wk; Full)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; each; laneˢ; closer; combined; trackers; fed; watch; going; Input)

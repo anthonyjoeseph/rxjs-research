@@ -3,7 +3,7 @@
 -- AN ELABORATED PROGRAM ENDS NO LANE: none of its rows shows a
 -- `laneDone`, wherever none of the hots it reads does (`elab-undone`).
 -- A lane's frame sends one, and only the flatMap's scan reads it, which
--- sends values and routes alone (`react-u`); every other former passes
+-- sends values and routes alone; every other former passes
 -- on what it reads, or sends routes.  Proved once, over any evaluator
 -- its formers' equations hold of (`Over`); a `defer` alone reads its
 -- evaluator's own way, and the meaning's, a limit, holds what some

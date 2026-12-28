@@ -1,9 +1,9 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- A TABLE RELABELLED IN PLACE KEEPS ITS ORDER FACTS (`in-place`).  A map
+-- A TABLE RELABELLED IN PLACE KEEPS ITS ORDER FACTS (`rest`).  A map
 -- and a scan emit at each of their source's rows and nowhere else, a
--- value for a value, along the source's own map, placements, late rows
--- and boundaries; and an order fact reads a row's position and kind,
+-- value for a value, along the source's own map, placements and
+-- late rows; and an order fact reads a row's position and kind,
 -- never its value.
 module simultaneous.PlaceRest where
 

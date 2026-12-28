@@ -5,7 +5,6 @@
 -- lanes' flatMap shows (`ShareRows.clo-seen`).
 module simultaneous.TableClose where
 
-open import Data.Bool using (false)
 open import Data.List using ([]; _∷_; [_])
 import Data.List as L
 open import Data.List.Relation.Unary.All using (All; _∷_)
@@ -21,8 +20,8 @@ open import Relation.Nullary using (¬_)
 open import Tree using (Obs; FlatOp; flatMap)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; Unpinned; pin; _≼_)
-open import denotation.Laws.Truth using (instant-⊕)
+open import denotation.EmissionSet using (EmissionSet; Unpinned; _≼_)
+open import denotation.Laws.Instants using (instant-⊕)
 open import denotation.Laws.Modulus using (≼-trans)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
@@ -31,7 +30,7 @@ open import simultaneous.TableCorr using (OkAt; Rel; Corr; Overs)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (Ren; Run)
 open import simultaneous.TableDen using (Aligned; Admits)
-open import simultaneous.TableFair using (LinkedOn; linked-on; Fair; seat-of; lv-of)
+open import simultaneous.TableFair using (LinkedOn)
 open import simultaneous.TableEnv using (Heard; heard-in; EnvR; maps; lw; lw*)
 open import simultaneous.TableSide using (tab-side)
 

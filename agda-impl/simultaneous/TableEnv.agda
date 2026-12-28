@@ -17,7 +17,7 @@
 -- cuts the stream's rows alike.
 module simultaneous.TableEnv where
 
-open import Data.Bool using (true; false; T)
+open import Data.Bool using (true; T)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (Fin)
 open import Data.List using (List; []; _∷_)
@@ -33,7 +33,7 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
 open import Function using (Equivalence; mk⇔)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong₂)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; connected)
@@ -50,14 +50,15 @@ import quickcheck.Tabled.Exact as Ex
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.OverStill using (read-still)
 open import simultaneous.ElabUndone using (EnvU)
-open import simultaneous.Listing using (UncutEnv; read-wk; scanned-wk; of-wk)
+open import simultaneous.Listing using (UncutEnv; read-wk)
 open import simultaneous.TableCorr using (Rel; Corr; OkAt)
 open import simultaneous.TableKit using (Rows; TR)
-open import simultaneous.OwnRows using (Own; OwnPut)
+open import simultaneous.OwnRows using (Own)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate; reader; joinStep)
-open import simultaneous.TablePos using (asRow; asRead; asRoot; Ahead; Alike; HotMap; Linked; Lvl; Order; Ren; Tab; Tab*; Run; Run*; Twin; _⊕ˡ_; hotMap; lane-up; late; ns-ix; other; shownᵇ; wk; π; ψ)
-open import simultaneous.TableDen using (Admits; Aligned; AlignedAt; DenOf; HotD; HotsLive; Maps; admits-wk; den; den-cons)
+open import simultaneous.TablePos using (asRow; asRead; asRoot; Ahead; Alike; HotMap; Linked; Lvl; Order; Ren; Tab; Tab*; Run; Run*;
+  Twin; _⊕ˡ_; hotMap; lane-up; ns-ix; other; shownᵇ; wk; π; ψ)
+open import simultaneous.TableDen using (Admits; Aligned; AlignedAt; DenOf; HotD; Maps; admits-wk; den; den-cons)
 open import simultaneous.PosDown using (Aside; lane-dn)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.HotOff using (OffHot)

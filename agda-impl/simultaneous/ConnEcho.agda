@@ -8,8 +8,7 @@
 -- connect keeps, the elaborated connect keeps (`kept-row`).
 module simultaneous.ConnEcho where
 
-open import Data.List using ([]; _∷_; [_])
-open import Data.List.Relation.Unary.All using (_∷_)
+open import Data.List using ([]; [_])
 open import Data.List.Relation.Unary.Any using (here)
 open import Data.Bool using (T; not)
 open import Data.Empty using (⊥-elim)
@@ -30,14 +29,14 @@ open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-≼; ⊑-trans; �
 open import denotation.Up using (up-⊕)
 import quickcheck.Tabled as Tb
 open import simultaneous.PosDown using (as-ah)
-open import simultaneous.SObs using (lone; ext; module Elaborate)
+open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.TableCorr using (Rel; OkAt)
 open import simultaneous.PosUnder using (T-not; not-T)
 open import simultaneous.SibPos using (sib-in; sib-out)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.AnnRows using (module Ann)
 open import simultaneous.CutAlike using (lvl-btw; pl-btw)
-open import simultaneous.TablePos using (Tab; Tab*; π; Lvl; Placed; cut; cut-put; other; Ahead; Twin; twin-sym; _⊕ˡ_; ⊑-⊕ˡ)
+open import simultaneous.TablePos using (Tab; Tab*; π; Lvl; Placed; cut; cut-put; other; Ahead; twin-sym; _⊕ˡ_; ⊑-⊕ˡ)
 open import simultaneous.TableDen using (admits-step)
 open import simultaneous.TableEnv using (RestAt; lw*)
 open import simultaneous.TableHot using (annZs; module ConnEnv)

@@ -9,8 +9,6 @@ open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe using (nothing)
 open import Data.Nat using (ℕ)
 open import Data.Product using (_,_)
-open import Data.Unit using (tt)
-open import Relation.Nullary using (no)
 
 open import Relation.Binary.PropositionalEquality using (refl)
 open import Tree using (Obs; mergeᶠ)

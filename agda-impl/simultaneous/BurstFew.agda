@@ -31,7 +31,7 @@ open import denotation.EmissionSet using (EmissionSet; Den; DenEnv; hot; enter; 
   heard; ended; late; LaneOf; MapT; map-out; module Op; module Joining; module Bounded;
   module Connecting; module Scan; module Merge)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans)
-open import denotation.Laws.Truth using (Finite)
+open import denotation.Laws.Instants using (Finite)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.SObs using (lone; lanePart; burstPart; module Elaborate)

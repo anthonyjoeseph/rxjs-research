@@ -7,8 +7,8 @@
 --
 -- The begin is the outer's or a lane's (the closer sends none).  Its
 -- branch's world reached the instant from its subscription, which is
--- exempt; from a timer of its own, which no binder timer shares
--- (`timer-outer`, `timer-lane`); or from a hot row.  A hot row of the
+-- exempt; from a timer of its own, which no binder timer shares;
+-- or from a hot row.  A hot row of the
 -- trigger's is exempt; a binder's is the row sought, unless it is
 -- silent, under which nothing begins (`begin-quiet`).  A binder's end
 -- stands for the annotation's nothing just before it.
@@ -33,7 +33,7 @@ open import Relation.Nullary using (¬_; Dec; yes; no)
 open import denotation.Position using (Pos; Instant; root; _≟ᵖ_; ix; sub; last; _⊕_; _∙_; cascade; fired; _▸_; instant)
 open import denotation.Events using (Timeline; fresh; <ᵖ-part)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; end; skip; pin; enter; hot; _≺_; Proper; Silent; hush; held)
-open import denotation.Laws.Truth using (instant-⊕)
+open import denotation.Laws.Instants using (instant-⊕)
 open import denotation.Laws.Worlds using (Hots; Ok; InvAt; W; _⊑_; ⊑-refl; ⊑-trans; ⊑-snoc⁺; ⊑-≼; ⊑-inside; ⊕-assoc; Real; real-init;
   real-last; world-after⁼)
 open import denotation.Laws.Modulus using (≺-trans; ≺-≼-≺; ≼-antisym)
@@ -74,7 +74,7 @@ open import simultaneous.TrackShows using (pos)
 open import simultaneous.Sends using (w-in)
 open import denotation.Laws.Worlds using (step; here; inW; plain-ix; W⁼; ⊕-identityʳ; join)
 open import simultaneous.CombSent using (c-close; c-done)
-open import denotation.Laws.Truth using (instant-⊑)
+open import denotation.Laws.Instants using (instant-⊑)
 open import denotation.Read using (Visible)
 import Data.List.Relation.Unary.Any as Any
 import Data.Nat as ℕ
@@ -99,7 +99,7 @@ open import Induction.WellFounded using (Acc; acc)
 open import Data.List.Relation.Unary.Any using (there)
 open import simultaneous.Sends using (root-⊑; OwnRow)
 open import denotation.Laws.Worlds using (Disj; timer)
-open import denotation.Laws.Hush using (mono)
+open import denotation.Laws.Ticks using (w-mono)
 open import denotation.Laws.Count using (⊑?)
 open import simultaneous.LaneLocal using (inv-ev)
 open import Data.Unit using (⊤)
@@ -113,12 +113,12 @@ mutual
   own-down : ∀ {H p h y} → Disj H p → H h → W (λ _ → ⊥) p y → h ⊑ y → p ⊑ y × h ⊑ p
   own-down {p = p} dj hh (step {x} {l} x′ pl) hy with ⊑-snoc x hy
   ... | inj₁ hx   = let (px , hp) = own-down⁼ dj hh x′ hx in ⊑-trans {p} px (⊑-snoc⁺ x) , hp
-  ... | inj₂ refl = ⊥-elim (dj hh (mono (step x′ pl)) (⊑-inside {x ⊕ [ l ]} (⊑-refl (x ⊕ [ l ]))))
-  own-down dj hh (timer t x′ lt pl) hy = ⊥-elim (dj hh (mono (timer t x′ lt pl)) (⊑-inside (root-⊑ hy)))
+  ... | inj₂ refl = ⊥-elim (dj hh (w-mono (λ ()) (step x′ pl)) (⊑-inside {x ⊕ [ l ]} (⊑-refl (x ⊕ [ l ]))))
+  own-down dj hh (timer t x′ lt pl) hy = ⊥-elim (dj hh (w-mono (λ ()) (timer t x′ lt pl)) (⊑-inside (root-⊑ hy)))
   own-down dj hh (join (inj₁ ()) x′ lt) hy
   own-down {p = p} dj hh (join {h′} {e} (inj₂ w′) x′ lt) hy with ⊑-snoc h′ hy
   ... | inj₁ hx   = let (ph , hp) = own-down dj hh w′ hx in ⊑-trans {p} ph (⊑-snoc⁺ h′) , hp
-  ... | inj₂ refl = ⊥-elim (dj hh (mono (join (inj₂ w′) x′ lt)) (⊑-inside {h′ ⊕ [ sub e ]} (⊑-refl (h′ ⊕ [ sub e ]))))
+  ... | inj₂ refl = ⊥-elim (dj hh (w-mono (λ ()) (join (inj₂ w′) x′ lt)) (⊑-inside {h′ ⊕ [ sub e ]} (⊑-refl (h′ ⊕ [ sub e ]))))
 
   own-down⁼ : ∀ {H p h y} → Disj H p → H h → W⁼ (λ _ → ⊥) p y → h ⊑ y → p ⊑ y × h ⊑ p
   own-down⁼ {p = p} dj hh here    hy = ⊑-refl p , hy

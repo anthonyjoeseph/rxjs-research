@@ -36,12 +36,9 @@ open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown; Live)
 open import simultaneous.TableCorr using (Side; Corr; Rel; module Rel; OkAt; keys; in-keys)
 open import simultaneous.TableKit using (TR; M; ev; ends; m-back; m-val; m-ee)
-open import simultaneous.TableMap using (Mapped; tr-map→; tr-map←; tr-pin←)
+open import simultaneous.TableMap using (Mapped; tr-map→; tr-map←)
 open import simultaneous.TableTake using (ex-just)
 open import simultaneous.Listing using (Uncut)
-open import simultaneous.ListTR using (self-exact)
-open import quickcheck.Tabled.Exact.Scan using (scan-exact)
-open import quickcheck.Tabled.Exact.Base using (sound; complete)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; scanIE; marked)
 open import simultaneous.InstEmit using (begin)
@@ -56,12 +53,6 @@ Scanned f z m = bind m λ l → just (scanRows f z l)
 -- A table there, uncut.
 Whole : ∀ {X : Set} → Maybe (Tb.Listed X) → Set
 Whole {X} m = Σ (Tb.Listed X) λ L → m ≡ just L × Uncut L
-
--- An uncut table's scan holds its rows' scan.
-scan-of : ∀ {X Y : Set} (f : Y → X → Y) (z : Y) {m : Maybe (Tb.Listed X)} → Whole m → ∀ {y e}
-        → (TR (Scanned f z m) y e → ScanT f z (TR m) y e) × (ScanT f z (TR m) y e → TR (Scanned f z m) y e)
-scan-of f z (L , refl , u) = (λ { (_ , refl , r) → sound ex r }) , (λ sc → _ , refl , complete ex sc)
-  where ex = scan-exact f z L (self-exact refl) u
 
 -- A scan row stands on a row of its child, at its own position.
 scan-src : ∀ {X Y : Set} {f : Y → X → Y} {z : Y} {t : EmissionSet X} {y e} → ScanT f z t y e → Σ (Ev X) (t y)

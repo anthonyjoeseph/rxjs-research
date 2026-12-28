@@ -7,20 +7,17 @@
 module simultaneous.OverStill where
 
 open import Data.Empty using (⊥)
-open import Data.List using (List; _∷_)
-open import Data.List.Relation.Unary.All using (All; _∷_)
-open import Data.Maybe using (Maybe; just)
-open import Data.Nat using (ℕ; _≤_)
+open import Data.List.Relation.Unary.All using (All)
+open import Data.Nat using (_≤_)
 open import Data.Nat.Properties using (≤-trans)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Unit using (⊤; tt)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
-open import denotation.Position using (Pos; root; _≟ᵖ_)
+open import denotation.Position using (root; _≟ᵖ_)
 open import denotation.Events using (Timeline; fresh)
 import quickcheck.Tabled as Tb
-open import simultaneous.InstEmit using (InstEmit)
 open import simultaneous.Overrun using (Over; Beyond; outer; lane; source; body)
 open import simultaneous.SObs using (lone; module Elaborate)
 

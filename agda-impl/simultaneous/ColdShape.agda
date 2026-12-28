@@ -38,7 +38,7 @@ open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-refl; ⊕-assoc;
 open import denotation.Laws.Worlds.Leaves using (of-reach; of-end; of-idx; ine-pin)
 open import denotation.Laws.Cut using (ix-asc)
 open import denotation.Laws.Nth using (module Nths)
-open import denotation.Laws.Truth using (instant-⊑)
+open import denotation.Laws.Instants using (instant-⊑)
 open import denotation.Simultaneity using (same-timer)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.SObs using (lone; Tag; val; cdone; tick; module Elaborate)

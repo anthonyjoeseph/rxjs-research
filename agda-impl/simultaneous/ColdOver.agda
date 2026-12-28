@@ -7,7 +7,7 @@ module simultaneous.ColdOver where
 
 open import Data.Bool using (Bool; true; false)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_)
+open import Data.List using (List)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ; _+_; _≤_; s≤s)
 open import Data.Nat.Properties using (m≤m+n)

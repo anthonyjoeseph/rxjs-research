@@ -16,7 +16,7 @@
 -- asks the row live.
 module simultaneous.MergeEach where
 
-open import Data.Bool using (true; false; _∧_; if_then_else_)
+open import Data.Bool using (false; _∧_; if_then_else_)
 open import Data.List using ([]; _∷_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)
@@ -74,19 +74,6 @@ outAt-f {m = just Lx} {y} fn ne = false-if λ h →
   let ((k , e′) , rm , hr) = any⁻ {p = λ r′ → does (proj₁ r′ ≟ᵖ y) ∧ TabRows.outᵇ (proj₂ r′)} {rows Lx} h
       (a , ea) = outᵇ-t (∧-r {does (k ≟ᵖ y)} hr)
   in ne (trans (sym (fn (Lx , refl , subst (λ z → (z , e′) ∈ rows Lx) (≟-true (∧-l hr)) rm))) ea)
-
--- Two tables alike at a row test a value there alike.
-out-agree : ∀ {X : Set} (m m′ : Maybe (Tb.Listed X)) {y} → (∀ {e} → TR m y e → TR m′ y e) → (∀ {e} → TR m′ y e → TR m y e)
-          → TabRows.outAt m y ≡ TabRows.outAt m′ y
-out-agree m m′ {y} to from with TabRows.outAt m y in eq | TabRows.outAt m′ y in eq′
-... | true  | true  = refl
-... | false | false = refl
-... | true  | false = ⊥-elim (tf (trans (sym (outAt-t {m = m′} (to (proj₂ (outAt-E m eq))))) eq′))
-  where tf : true ≡ false → ⊥
-        tf ()
-... | false | true  = ⊥-elim (tf (trans (sym (outAt-t {m = m} (from (proj₂ (outAt-E m′ eq′))))) eq))
-  where tf : true ≡ false → ⊥
-        tf ()
 
 -- A rejoined row: a row past the subscription one `sub` down, a pin as a
 -- skip.

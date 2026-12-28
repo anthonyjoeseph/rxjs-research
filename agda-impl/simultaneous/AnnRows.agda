@@ -1,6 +1,6 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- THE ANNOTATED SOURCE'S ROWS (`ann-to`, `ann-fr`), listed at any cut.
+-- THE ANNOTATED SOURCE'S ROWS (`ann-to`), listed at any cut.
 -- `annotate` connects its source, one label down, to a body reading the
 -- source's hot to its end and then sending `nothing`: a concat of the
 -- reader and an `of`, scanned to a running count of routes.  So each

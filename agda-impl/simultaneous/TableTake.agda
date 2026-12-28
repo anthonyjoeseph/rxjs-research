@@ -15,19 +15,19 @@ open import Data.List using ([]; _∷_; [_])
 open import Data.List.Membership.Propositional using (find; lose)
 open import Data.List.Relation.Unary.Any using (any?)
 open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ; _≤_)
+open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂; [_,_]′)
 open import Data.Unit using (tt)
 open import Relation.Nullary using (¬_; Dec; yes; no)
 open import Relation.Nullary.Decidable.Core using (T?)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
 
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; _<ᵖ_; ix; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; _≺_; _≼_; module TakeWhile)
-open import denotation.Laws.Modulus using (≼-refl; ≼-trans; ≺→≼; ≺-ext; ≺-trans; ≼-≺-≺; ≼-or-≻; upto)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; inside-⊑; ⊕-injˡ; ⊕-injʳ)
+open import denotation.Laws.Modulus using (≼-refl; ≼-trans; ≺→≼; ≺-ext)
+open import denotation.Laws.Worlds using (⊕-injˡ; ⊕-injʳ)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows; bind; takeRows)
 open import quickcheck.Tabled.Exact.Base using (Exact)
@@ -35,7 +35,7 @@ open import quickcheck.Tabled.Exact using (module TakeX)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.TableCorr using (Side; Corr; Rel; module Rel; OkAt; corr-≃; keys; in-keys)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.TakeKit using (Run; Lab; lab; module Take)
+open import simultaneous.TakeKit using (Run; Lab; module Take)
 open import simultaneous.TakeCut using (module TakeCut₀; module TakeCut)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; passes)
@@ -131,12 +131,6 @@ module _ {X : Set} (i : Bool) (keep : X → Bool) where
   moved φ m w with under? m w
   ... | yes (y , _ , l , _) = φ y ⊕ [ l ]
   ... | no _ = φ w
-
-  -- Children mapping alike, moved alike.
-  moved-cong : ∀ {φ φ′ : Pos → Pos} m → (∀ w → φ w ≡ φ′ w) → ∀ w → moved φ m w ≡ moved φ′ m w
-  moved-cong m e w with under? m w
-  ... | yes (y , _ , l , _) = cong (_⊕ [ l ]) (e y)
-  ... | no _ = e w
 
   moved-old : ∀ φ m → (∀ {y e l ys e′} → TR m y e → TR m (y ⊕ (l ∷ ys)) e′ → ⊥) → ∀ {k e} → TR m k e → moved φ m k ≡ φ k
   moved-old φ m fl {k} x with under? m k

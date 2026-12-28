@@ -5,25 +5,25 @@
 -- nothing in the other.
 module simultaneous.LaneOver where
 
-open import Data.Bool using (Bool; true; false)
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Bool using (true; false)
+open import Data.Empty using (⊥-elim)
 open import Data.List using ([]; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.Nat using (ℕ; suc; _+_; s≤s; z≤n)
 open import Data.Product using (_×_; _,_; proj₁)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
 open import Tree using (Obs; empty; of)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
+open import denotation.Position using (root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (out; at-out; on-out)
 open import denotation.Laws.Cut using (capprox-is)
 open import denotation.Laws.Reads using (row-is)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
-open import simultaneous.SObs using (lone; Part; lanePart; burstPart; module Elaborate)
+open import simultaneous.SObs using (lone; lanePart; burstPart; module Elaborate)
 open import simultaneous.Listing using (listC; listC-ok; UncutEnv)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.ListTR using (tr-in)

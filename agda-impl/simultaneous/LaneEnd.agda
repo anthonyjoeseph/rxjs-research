@@ -104,9 +104,6 @@ opaque
   toRow : ∀ {Γ X} (K n : ℕ) (o : Obs Timeline Γ X) (ρ : DenEnv Γ) p q e → enter (capprox K n o ρ) p q e → Row K n o ρ p q e
   toRow K n o ρ p q e x = x
 
-  fromRow : ∀ {Γ X} (K n : ℕ) (o : Obs Timeline Γ X) (ρ : DenEnv Γ) p q e → Row K n o ρ p q e → enter (capprox K n o ρ) p q e
-  fromRow K n o ρ p q e x = x
-
   connR : ∀ {Γ X Y} (K n : ℕ) (s : Obs Timeline Γ X) (b : Obs Timeline (X ∷ Γ) Y) {ρL ρD} → EnvRel ρL ρD → UncutEnv ρL → ∀ p q e
         → Row K n b (ES.hot (Proper (enter (capprox K n s ρD) (p ⊕ [ ix 1 ]))) ∷ ρD) (p ⊕ [ ix 0 ]) q e → Row K n (connect s b) ρD p q e
   connR K n s b ex u p q e r = raw-in K n (connect s b) tt (capprox-is K n (connect s b) _) ex u p (conn-raw K n s b _ p r)
@@ -436,15 +433,6 @@ module Lane {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
 
       go : ∀ {y} → Scan.Acc laneStep z₀ Fr V y → ⊥
       go ac = go′ ac (acc-last (λ r → out-inj (InvAt.func IFr r fv)) ac)
-
-  -- THE FRAME ENDS PAST A `laneDone` THE TAKE READS, folded.
-  body-done : ∀ {c′} → TR (listC K n (counted (framed lanePart)) (ℓ₂ N) Bc) c′ end
-            → ¬ ¬ Σ Pos λ V → Σ (IE B) λ a′ → Row K n M ρ₀ st V (out a′) × T (not (undone a′)) × V ≺ c′
-  body-done {c′} x ¬r = done-fwd (proj₁ (proj₂ fm)) (proj₁ (proj₂ (proj₂ fm)))
-    λ { (a′ , r , nu) → ¬r (proj₁ fm , a′ , r , nu , proj₂ (proj₂ (proj₂ fm))) }
-    where
-      fm : Mark c′
-      fm = frame-mark (ccf-end (tr-in K n (counted (framed lanePart)) {ℓ₂ N} (den-ex D₂ N) (u₂ N) Bc x))
 
   ----------------------------------------------------------------------
   -- Past the elaborated lane's end at `e`

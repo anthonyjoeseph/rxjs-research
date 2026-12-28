@@ -2,7 +2,7 @@
 
 -- WHAT A CHAINED SEATING OWES ITS JOINER'S ORDER
 -- (`JoinGenRest.GenRest.Rests`): each fact is the
--- source's record's at the value a chain begins at (`SeatChain.own-*`),
+-- source's record's at the value a chain begins at,
 -- carried to a queued lane from under the end it waited on.
 module simultaneous.SeatChainRest where
 

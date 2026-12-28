@@ -11,15 +11,14 @@
 -- record's, and the rest are fair to the lane's subscription, which
 -- orders every pair fair to it against its rows.  A lane seated under
 -- another's end is the one the end's record sees, from under any other of
--- its rows, and from under the end's hand-off by the seating
--- (`Rests.hand-back`).
+-- its rows, and from under the end's hand-off by the seating.
 
 module simultaneous.JoinGenFair where
 
 open import Data.List using ([]; _∷_; [_]; _++_)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
+open import Data.Product using (_,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥-elim)
 open import Data.Unit using (⊤; tt)
@@ -30,7 +29,7 @@ open import Tree using (Obs)
 open import denotation.Position using (Pos; ix; sub; _⊕_; _≟ᵖ_; cascade)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (Unpinned; pin; _≺_; _≼_; out; end)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; ⊑-snoc⁺; nest⁼)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-≼)
 open import denotation.Laws.Modulus using (≼-≺-≺; ≼-trans)
 import quickcheck.Tabled as Tb
 open import simultaneous.Listing using (UncutEnv)
@@ -38,10 +37,10 @@ open import simultaneous.TableCorr using (OkAt; Rel)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TablePos using (asRow; asPut; asRoot; Ren; _⊕ˡ_; ⊑-⊕ˡ; ⊕ˡ-++; inst-ˡ)
-open import simultaneous.PosDown using (walk-r; walk₂; past-dn; bh-btw)
+open import simultaneous.PosDown using (walk-r; walk₂)
 open import simultaneous.TableDen using (Admits; Aligned)
 open import simultaneous.TableFair using (LinkedOn; Fair; Good; good; there′; back; Seated; roots; fair-ext; abroad; beyond)
-open import simultaneous.TableEnv using (RestAt; EnvR; maps; lw; lw*; Out; World)
+open import simultaneous.TableEnv using (RestAt; EnvR; maps; lw; lw*; Out)
 open import simultaneous.LaneEndSched using (laneX; readerR)
 open import simultaneous.MergeCorr using (dec; skip-out; module MergeCorr)
 open import simultaneous.MergeParts using (module MergeParts)
@@ -195,39 +194,6 @@ module JoinGenFair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
           off-c ne = subst₂ FW (sym e) (sym (trans e* (lφ-ext (RC N xo′) c₀ (ix 1 ∷ ls₀*))))
             (proj₁ (hand-own N xo′ y ly h l ls l* ls*) (ix 1 ∷ []) (sub (readerR (RS* N xo′)) ∷ (proj₁ (lzs-sub (RC N xo′) c₀) ++ (ix 1 ∷ ls₀*)))
               (rt-tab N xo′ yc) tt (end-nl N xo′ yc lc) ne)
-
-      -- A lane seen from under another's row, but one the row's lane is
-      -- seated under.
-      row-good : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ y e} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → ¬ q′ ≡ q
-               → RT N xo′ y e → RS N xo′ ≺ y → (e ≡ end → ¬ Hand N y) → Unpinned e → ¬ Late′ N y
-               → Under N xo′ xo ⊎ (∀ l ls l* ls* → LGood N xo (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)))
-      row-good N {y = y} xo xo′ ne z lz nh un nl = by (lanes-back N xo xo′ ne) (SO.lanes-hang N xo xo′ ne)
-        where
-          by : LRow N xo (RS N xo′) (laneX (RS* N xo′)) ⊎ Under N xo xo′ ⊎ Under N xo′ xo
-             → Clear N xo′ (RS N xo) (laneX (RS* N xo)) ⊎ Under N xo′ xo
-             → Under N xo′ xo ⊎ (∀ l ls l* ls* → LGood N xo (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)))
-          by _ (inj₂ U)               = inj₁ U
-          by (inj₂ (inj₂ U)) _        = inj₁ U
-          by (inj₂ (inj₁ U)) _        = inj₂ (under-good-row N xo xo′ U z lz nh un nl)
-          by (inj₁ F) (inj₁ C)        = inj₂ λ l ls l* ls* →
-            good (lr-of N xo′ (Clear.lane C) z lz un nl (kept-row N xo′ z nh) (l ∷ ls) (l* ∷ ls*)) (row-see N xo′ z lz un nl F l ls l* ls*)
-                 (abroad (row-seat N xo′ z lz un nl l ls l* ls*))
-
-      hand-good : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ c} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → ¬ q′ ≡ q
-                → RT N xo′ c end → RS N xo′ ≺ c → Hand N c
-                → Under N xo′ xo ⊎ (∀ l ls l* ls* → LGood N xo ((c ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls)) (φ′ N (c ⊕ [ ix 0 ]) ⊕ˡ (l* ∷ ls*)))
-      hand-good N {c = c} xo xo′ ne z lz h = by (lanes-back N xo xo′ ne) (SO.lanes-hang N xo xo′ ne)
-        where
-          by : LRow N xo (RS N xo′) (laneX (RS* N xo′)) ⊎ Under N xo xo′ ⊎ Under N xo′ xo
-             → Clear N xo′ (RS N xo) (laneX (RS* N xo)) ⊎ Under N xo′ xo
-             → Under N xo′ xo ⊎ (∀ l ls l* ls* → LGood N xo ((c ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls)) (φ′ N (c ⊕ [ ix 0 ]) ⊕ˡ (l* ∷ ls*)))
-          by _ (inj₂ U)               = inj₁ U
-          by (inj₂ (inj₂ U)) _        = inj₁ U
-          by (inj₂ (inj₁ U)) _        = inj₂ (under-good-hand N xo xo′ U z lz h)
-          by (inj₁ F) (inj₁ C)        = inj₂ λ l ls l* ls* →
-            good (fair-ext {u = c ⊕ [ ix 0 ]} (l ∷ ls) (l* ∷ ls*) (clear-hand N xo′ C z lz h))
-                 (hand-see N xo′ z lz h F l ls l* ls*)
-                 (abroad (hand-seat N xo′ z lz h l ls l* ls*))
 
       ----------------------------------------------------------------------
       -- ANOTHER PART'S (`fair-apart`).

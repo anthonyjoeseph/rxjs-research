@@ -4,22 +4,19 @@
 -- and where an outer's rows lie against a value's lane.
 module simultaneous.JoinLanes where
 
-open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using ([]; _∷_; [_])
-open import Data.Bool using (T)
-open import Data.Nat using (ℕ; _≤_)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Empty using (⊥)
+open import Data.List using ([_])
+open import Data.Nat using (ℕ)
+open import Data.Product using (_,_)
 open import Data.Sum using (inj₁; inj₂; [_,_]′)
 open import Data.Unit using (⊤)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
-open import Relation.Nullary using (¬_; yes; no)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Relation.Nullary using (¬_)
 
-open import denotation.Position using (Pos; Label; ix; _⊕_; _≟ᵖ_; inside)
-open import denotation.EmissionSet using (Ev; out; pin; EmissionSet; _≺_; _≼_; At; Ended; Den; coldAt; module Joining; module Bounded)
-open import denotation.Laws.Modulus using (AgreeTo; ⟨_⟩; upto; ≺-ext; ≺→≼; ≺-≼-≺; ≼-≺-≺; ≼-refl; ≼-trans; ≼-or-≻)
-open import denotation.Laws.Worlds using (_⊑_; InvAt; Disj; W; W⁼; step; inW; here; plain-ix; lead; l-root; l-in; l-hot; leads;
-  ⊑-snoc; ⊑-snoc⁺; ⊑-trans; ⊑-refl; ⊑-inside; ⊑-≼; inside-⊑; w-up; not-up; apart-w; nest-in; nest; nest⁼; Plain; ⊕-injʳ; ⊕-injˡ; ⊕-identityʳ)
-open import simultaneous.PosUnder using (under-child)
+open import denotation.Position using (Pos; ix; _⊕_)
+open import denotation.EmissionSet using (out; EmissionSet; At; Ended; Den; coldAt; module Joining; module Bounded)
+open import denotation.Laws.Worlds using (_⊑_; InvAt; Disj; W; W⁼; step; inW; plain-ix; lead; l-root; l-in; l-hot; ⊑-snoc; ⊑-refl;
+  ⊑-inside; w-up; apart-w; nest-in; Plain)
 
 ------------------------------------------------------------------------
 -- A bounded merge
@@ -58,36 +55,6 @@ module JoinRows {A : Set} (o : ℕ → EmissionSet A) (H : ℕ → Pos → Set) 
   ... | l-root r with ⊑-snoc q₀ r
   ...   | inj₁ wq   = InvAt.under (io N) x x₀ pl v wq
   ...   | inj₂ refl = [ ne , (λ z → InvAt.under (io N) x x₀ pl z (⊑-refl q₀)) ]′ (w-up plain-ix v)
-
-  -- An outer row leads another only as itself.
-  row-lead : ∀ {N y e q e′} → o N y e → o N q e′ → y ⊑ q → y ≡ q
-  row-lead {y = y} _ _ ([] , eq) = sym (trans eq (⊕-identityʳ y))
-  row-lead {N} oy oq (_ ∷ _ , refl) = ⊥-elim (InvAt.flat (io N) oy oq)
-
-  -- A valueless outer row leads nothing in a value's second child's
-  -- world: no other outer row leads that world.
-  root-lo : ∀ {N q a b y e} → o N q (out a) → W (H N) (q ⊕ [ ix 1 ]) b → o N y e → (∀ {a′} → ¬ e ≡ out a′) → ¬ y ⊑ b
-  root-lo {N} x wb oy ne le with lead (inW wb) le
-  ... | l-hot hh r = dj N hh (InvAt.world (io N) oy) (⊑-inside r)
-  ... | l-in v     = InvAt.under (io N) x oy plain-ix (inW v) (⊑-refl _)
-  root-lo {N} {q} x wb oy ne le | l-root r with ⊑-snoc q r
-  ...   | inj₂ refl = InvAt.flat (io N) x oy
-  ...   | inj₁ yq with row-lead oy x yq
-  ...     | refl = ne (InvAt.func (io N) oy x)
-
-  -- Nor does any value's marker.
-  root-lv : ∀ {N q a b y a′} → o N q (out a) → W (H N) (q ⊕ [ ix 1 ]) b → o N y (out a′) → ¬ (y ⊕ [ ix 0 ]) ⊑ b
-  root-lv {N} x wb oy le with lead (inW wb) le
-  ... | l-hot hh r = dj N hh (step (inW (InvAt.world (io N) oy)) plain-ix) (⊑-inside r)
-  root-lv {N} {q} {y = y} x wb oy le | l-in v with w-up plain-ix (inW v)
-  ...   | inj₂ v′ = InvAt.under (io N) x oy plain-ix v′ (⊑-refl y)
-  ...   | inj₁ eq with ⊕-injʳ q y eq
-  ...     | ()
-  root-lv {N} {q} {y = y} x wb oy le | l-root r with ⊑-snoc q r
-  ...   | inj₂ eq with ⊕-injʳ y q eq
-  ...     | ()
-  root-lv {N} {q} {y = y} x wb oy le | l-root r | inj₁ r′ with row-lead oy x (⊑-trans (⊑-snoc⁺ y) r′)
-  ...     | refl = not-up {H = H N} (InvAt.real (io N) x) here r′
 
 ------------------------------------------------------------------------
 -- A join's cuts

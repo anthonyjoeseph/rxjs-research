@@ -12,7 +12,6 @@ open import Data.Nat using (ℕ; _+_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos)
 open import denotation.Events using (Timeline)
 import quickcheck.Tabled as Tb
 open import simultaneous.Listing using (UncutEnv)

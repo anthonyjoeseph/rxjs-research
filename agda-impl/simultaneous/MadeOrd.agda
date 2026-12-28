@@ -33,11 +33,11 @@ open import Relation.Nullary using (¬_)
 open import denotation.Position using (Pos; Label; lt; eq; gt; lexi; cmpℕ; cmpLabel; cmpPos; cmpInstant; frame; cascade; ix; sub;
   last; _<ˡ_; _∙_; _⊕_; instant; tick; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; fresh; <ᵖ-part; ix-<)
-open import denotation.EmissionSet using (EmissionSet; _≺_; Unpinned)
+open import denotation.EmissionSet using (_≺_; Unpinned)
 open import denotation.Simultaneity using (eqᵖ; reflᵖ; reflⁱ)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl)
-open import denotation.Laws.Truth using (instant-⊑)
+open import denotation.Laws.Instants using (instant-⊑)
 import quickcheck.Tabled as Tb
 open import simultaneous.Instants using (_≺ⁱ_; lt→≺ⁱ; ≺ⁱ→lt; irrⁱ; transⁱ; triⁱ; ≺-instant; instant-≺; past-tick)
 open import simultaneous.ColdWalk using (tick-at)
@@ -46,9 +46,9 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.TableCorr using (Rel; OkAt; nl-ev)
 open import simultaneous.TableDen using (Maps; Aligned)
 open import simultaneous.TableEnv using (Rest; shown-un)
-open import simultaneous.TableFair using (Hid; puts; Live; Fair; fair; fair-ord; fair-link; fair-read; fair-root; fair-to; fair-ext; fair-rt;
-  mkClears; mkLanes; clear; Sees; Cue; Seated; seated; clears; free; roots; hots; lanes;
-  cued; seat-dn; seat-at; seat-lanes; lane-back; lane-same; LinkedOn; seat-of; Parts; there′; back)
+open import simultaneous.TableFair using (Hid; puts; Live; Fair; fair; fair-ord; fair-link; fair-read; fair-root; fair-to; fair-ext;
+  mkClears; mkLanes; clear; Sees; Cue; Seated; seated; clears; free; roots; hots; lanes; cued;
+  seat-dn; seat-at; seat-lanes; lane-back; lane-same; LinkedOn; seat-of; Parts; there′; back)
 open import simultaneous.TableKit using (Rows; TR)
 open import simultaneous.TablePos using (Mode; asRow; asRead; asPut; asRoot; Order; Twin; Behind; Linked; framed; cascaded; Lvl; Placed;
   Alike; alike; alike-l; alike-r*; _⊕ˡ_; inst-ˡ; shownᵇ; linked-l; linked-l*; linked-r*;

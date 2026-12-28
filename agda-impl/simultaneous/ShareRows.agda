@@ -10,10 +10,10 @@
 -- So a put landing on a row of an outer layer lands on the same row
 -- inside (`cz-row`, `sr-row`), a source row's mark is the source's own
 -- (`src-pin`), and every row the closer or the share adds lies in an
--- instant the lanes' flatMap shows (`near-shared`).
+-- instant the lanes' flatMap shows (`shr-seen`, `clo-seen`).
 module simultaneous.ShareRows where
 
-open import Data.Bool using (T; false; not)
+open import Data.Bool using (T; not)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using ([]; _∷_; [_])
 open import Data.List.Properties using (∷-injectiveˡ)

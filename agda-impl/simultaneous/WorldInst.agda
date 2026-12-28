@@ -12,7 +12,7 @@ open import denotation.Position using (Pos; instant; cascade; fired; _▸_; _⊕
 open import denotation.EmissionSet using (_≺_)
 open import denotation.Laws.Worlds using (W; W⁼; step; timer; join; here; inW; _⊑_; ⊑-refl; ⊑-trans; ⊑-snoc⁺)
 open import Data.Sum using (inj₁; inj₂)
-open import denotation.Laws.Truth using (instant-⊕)
+open import denotation.Laws.Instants using (instant-⊕)
 
 data From (H : Pos → Set) (p y : Pos) : Set where
   f-root  : p ⊑ y → instant y ≡ instant p → From H p y

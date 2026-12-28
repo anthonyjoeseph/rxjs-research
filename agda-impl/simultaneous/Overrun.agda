@@ -16,13 +16,11 @@
 module simultaneous.Overrun where
 
 open import Data.Empty using (⊥)
-open import Data.List using (List; []; _∷_; [_])
+open import Data.List using ([]; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_)
-open import Data.Product using (Σ; _×_; _,_)
-open import Data.Sum using (_⊎_)
-open import Data.Unit using (⊤)
+open import Data.Product using (Σ; _×_)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 
 open import Tree using (Obs; FlatOp; Later; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)

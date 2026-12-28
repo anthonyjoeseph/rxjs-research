@@ -16,7 +16,7 @@ open import Data.Nat using (suc; _≤_)
 open import Data.Product using (_,_)
 open import Data.Unit using (tt)
 
-open import Tree using (Obs; FlatOp; connect)
+open import Tree using (Obs; connect)
 open import denotation.Position using (root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import simultaneous.SObs using (lone; module Elaborate; outerB; laneB; closeB)

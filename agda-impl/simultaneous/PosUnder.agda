@@ -21,8 +21,8 @@ open import Relation.Nullary.Decidable.Core using (T?)
 open import denotation.Position using (inside; ix; sub; last; _⊕_)
 open import denotation.Events using (<ᵖ-apart; <ᵖ-part)
 open import denotation.EmissionSet using (_≺_; _≼_)
-open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-irrefl; ≺→≼; ≼-or-≻; ≼-split)
-open import denotation.Laws.Worlds using (_⊑_; ⊕-assoc; ⊕-identityʳ; ⊑-refl; ⊑-snoc⁺; ⊑-trans; ⊑-inside; inside-⊑)
+open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-irrefl; ≼-split)
+open import denotation.Laws.Worlds using (_⊑_; ⊕-assoc; ⊕-identityʳ; ⊑-refl; ⊑-inside; inside-⊑)
 
 -- Past a position and not under it: past everything under it.
 past-sub : ∀ {b y k} → b ⊑ y → b ≼ k → ¬ b ⊑ k → y ≺ k
@@ -39,10 +39,6 @@ sub-between {b} {y} {q} by bq qy with T? (inside b q)
 -- Past a position not under it: past its children.
 past-child : ∀ {o b} l → o ≺ b → ¬ o ⊑ b → (o ⊕ [ l ]) ≺ b
 past-child {o} {b} l lt nsub = Equivalence.from T-≡ (<ᵖ-apart o b [ l ] (Equivalence.to T-≡ lt) (λ ys eq → nsub (ys , eq)))
-
--- Leading no position: nor do its children.
-under-child : ∀ {b q} l → ¬ q ⊑ b → ¬ (q ⊕ [ l ]) ⊑ b
-under-child {b} {q} l nqb h = nqb (⊑-trans (⊑-snoc⁺ q) h)
 
 not-T : ∀ {x} → ¬ T x → T (not x)
 not-T {false} _ = tt
@@ -71,12 +67,3 @@ first-child : ∀ {j j* z z*} → (j ≺ z → j* ≺ z*) × (j* ≺ z* → j �
 first-child {j} {j*} {z} {z*} (f , b) n n* =
   (λ lt → ix0-first (f (≺-trans {j} {j ⊕ [ ix 0 ]} {z} (≺-ext j []) lt)) n*)
   , (λ lt → ix0-first (b (≺-trans {j*} {j* ⊕ [ ix 0 ]} {z*} (≺-ext j* []) lt)) n)
-
--- A position not under `p`: before `p`'s child exactly when before `p`.
-off-child : ∀ {p k} l → ¬ p ⊑ k → (k ≺ p → k ≺ (p ⊕ [ l ])) × (k ≺ (p ⊕ [ l ]) → k ≺ p)
-off-child {p} {k} l np = (λ lt → ≺-trans {k} {p} {p ⊕ [ l ]} lt (≺-ext p [])) , back
-  where
-    back : k ≺ (p ⊕ [ l ]) → k ≺ p
-    back lt with ≼-or-≻ p k
-    ... | inj₂ kp = kp
-    ... | inj₁ pk = ⊥-elim (np (sub-between {p} {p ⊕ [ l ]} {k} (⊑-snoc⁺ p) pk (≺→≼ {k} {p ⊕ [ l ]} lt)))

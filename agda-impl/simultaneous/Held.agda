@@ -84,7 +84,7 @@ import denotation.Read as Run
 import Data.Nat as ℕ
 import Data.Nat.Properties as ℕP
 import denotation.EmissionSet as ES
-open import denotation.Laws.Truthful using (reached)
+open import denotation.Laws.Reached using (reached)
 open import simultaneous.HeldLim using (module LimHeld)
 open import simultaneous.HeldScanned using (comb-held)
 open import simultaneous.HeldIdle using (module CombIdle)

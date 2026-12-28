@@ -55,7 +55,7 @@ open import simultaneous.MergeParts using (module MergeParts)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.MergeCorr using (dec)
 open import simultaneous.JoinGenPin using (module JoinGenPin)
-open import denotation.Laws.Truth.Connect.Cuts using (sib-row)
+open import denotation.Laws.Instants using (sib-row)
 open import denotation.Laws.Modulus using (ticks)
 
 end-out : ∀ {X : Set} {a : X} → _≡_ {A = Ev X} end (out a) → ⊥

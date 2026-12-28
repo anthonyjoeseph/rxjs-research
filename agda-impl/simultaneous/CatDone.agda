@@ -34,7 +34,7 @@ open import denotation.Laws.Worlds.Leaves using (of-in; of-reach; of-end; of-end
 open import simultaneous.DenRows using (of-mem; merge-out; hot-out)
 open import denotation.Laws.Rejoined using (row-reach)
 open import denotation.Laws.Cut using (ix-asc)
-open import denotation.Laws.Truth using () renaming (past to ix≺last)
+open import denotation.Laws.Instants using () renaming (past to ix≺last)
 open import simultaneous.CombSent using (assoc³; of-two; module EachAt; of-at)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)

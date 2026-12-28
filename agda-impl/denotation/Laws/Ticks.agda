@@ -1,28 +1,26 @@
 {-# OPTIONS --safe --guardedness #-}
 
 -- A WORLD IN TIME.  A world's positions lie no earlier in time than the
--- world (`w-tick`), a position's time orders it before any later one's
--- (`tick-lt`), and what follows an end shares its tick (`end-tick`).
+-- world (`w-tick`), and a position's time orders it before any later one's
+-- (`tick-lt`).
 module denotation.Laws.Ticks where
 
-open import Data.Bool using (T)
 open import Data.Empty using (⊥-elim)
-open import Data.List using ([]; _∷_; [_])
-open import Data.Nat as ℕ using (ℕ)
+open import Data.List using ([_])
+import Data.Nat as ℕ
 import Data.Nat.Properties as ℕP
-open import Data.Product using (_×_; _,_)
+open import Data.Product using (_,_)
 open import Data.Sum using (inj₁; inj₂)
-open import Data.Unit using (tt)
 open import Function using (Equivalence)
 open import Data.Bool.Properties using (T-≡)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
+open import Relation.Binary.PropositionalEquality using (sym; subst)
 open import Relation.Nullary using (yes; no)
 
-open import denotation.Position using (Pos; frame; cascade; _∙_; tick; ix; sub; inside; _⊕_)
+open import denotation.Position using (Pos; cascade; _∙_; tick; sub)
 open import denotation.Simultaneity using (earlier-tick; effect-tick)
-open import denotation.EmissionSet using (EmissionSet; end; _≺_; _≼_)
-open import denotation.Laws.Modulus using (≺-absurd; ≺→≼; ≼-or-≻)
-open import denotation.Laws.Worlds using (W; W⁼; step; timer; join; here; inW; Ok; InvAt; inside-⊑)
+open import denotation.EmissionSet using (_≺_; _≼_)
+open import denotation.Laws.Modulus using (≺-absurd)
+open import denotation.Laws.Worlds using (W; W⁼; step; timer; join; here; inW; Ok)
 
 -- Of two ticks, the earlier's positions come first.
 tick-lt : ∀ {x y} → tick x ℕ.< tick y → x ≺ y
@@ -38,11 +36,6 @@ tick-≼ {x} {y} xy with tick y ℕ.<? tick x
 ... | yes lt = ⊥-elim (xy (tick-lt {y} {x} lt))
 ... | no ge  = ℕP.≮⇒≥ ge
 
--- What lies under a position shares its tick.
-inside-tick : ∀ w y → T (inside w y) → tick y ≡ tick w
-inside-tick w y i with inside-⊑ w y i
-... | zs , refl = effect-tick w zs
-
 mutual
   w-tick : ∀ {H p x} → W H p x → tick p ℕ.≤ tick x
   w-tick {p = p} (step {x} {l} v _)      = subst (tick p ℕ.≤_) (sym (effect-tick x [ l ])) (w-tick⁼ v)
@@ -52,11 +45,6 @@ mutual
   w-tick⁼ : ∀ {H p x} → W⁼ H p x → tick p ℕ.≤ tick x
   w-tick⁼ here    = ℕP.≤-refl
   w-tick⁼ (inW w) = w-tick w
-
--- The rest of the burst a run ended in is at its end's tick.
-end-tick : ∀ {A H p} {X : EmissionSet A} → InvAt H p X → ∀ {c y e} → X c end → X y e → c ≺ y → tick y ≡ tick c
-end-tick I {c} {y} ce x cy with InvAt.burst I ce x cy
-... | w , _ , ic , iy = trans (inside-tick w y iy) (sym (inside-tick w c ic))
 
 ------------------------------------------------------------------------
 -- More hot rows, the world no smaller

@@ -10,20 +10,20 @@
 -- the core shows (`simultaneous.CoreRows`).
 module simultaneous.CoreErase where
 
-open import Data.List using ([]; _∷_; [_])
+open import Data.List using ([]; [_])
 open import Data.Maybe using (just)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product using (Σ; _×_; _,_)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Function using (_⇔_; mk⇔; Equivalence)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst)
+open import Relation.Binary.PropositionalEquality using (refl; subst)
 
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; enter; ⟦_⟧; module Values)
+open import denotation.EmissionSet using (out; end; Unpinned; EmissionSet; enter; ⟦_⟧; module Values)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Modulus using (≼-or-≻)
 open import denotation.Laws.Nth using (module Nths)
-open import denotation.Laws.Worlds using (Ok; Hots; InvAt)
+open import denotation.Laws.Worlds using (Hots; InvAt)
 open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import simultaneous.Attributed using (Attribution; module Attributed)
 open import simultaneous.Attribution using (Live; Single; V; vrow; Every; One; Reads)

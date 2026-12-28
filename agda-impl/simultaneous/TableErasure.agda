@@ -8,6 +8,7 @@
 module simultaneous.TableErasure where
 
 open import Data.List using ([])
+open import Data.List.Relation.Unary.All using ([])
 open import Data.Product using (_,_)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (refl)

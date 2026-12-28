@@ -15,7 +15,7 @@ open import Data.Bool using (T?)
 open import Data.Bool.Properties using (T-≡)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (⊤)
 open import Function using (Equivalence; mk⇔)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂)
@@ -35,7 +35,7 @@ open import simultaneous.OwnRows using (Own)
 open import simultaneous.TableDen using (Maps)
 open import simultaneous.TableKit using (Rows)
 open import simultaneous.TableFair using (Abroad; Clears; Cue; Fair; Fresh; Good; Hid; Lanes; Live; PartsOf; Reads; Seated; abroad-dn; back; beyond; cued; clear; clears; clears-ext; clears-lead; held; leads; over; fair; fair-dn; fair-lanes; fair-ord; fair-rd; fair-read; fair-root; fair-to; free; hots; in-lane; lane-back; lane-same; lanes; lanes-ext; makers; mkAbroad; mkClears; mkLanes; puts; readers; roots; seat-as; seat-dn; seat-lanes; seated; there′; under)
-open import simultaneous.TablePos using (Linked; Order; Twin; _⊕ˡ_; ⊑-⊕ˡ; asPut; asRead; asRoot; asRow; inst-ˡ; lane-inj; lane-snoc;
+open import simultaneous.TablePos using (Linked; Order; Twin; _⊕ˡ_; asPut; asRead; asRoot; asRow; inst-ˡ; lane-inj; lane-snoc;
   linked-l*; linked-r*; ord-down; twin-ext; twin-sym; ψ; ⊕ˡ-⊕; ⊕ˡ-++)
 open import simultaneous.TakeCut using (inst-⊕)
 

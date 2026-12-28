@@ -6,17 +6,13 @@
 module simultaneous.CutAlike where
 
 
-open import Data.List using ([]; _∷_; [_])
-open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Relation.Unary.All using (All; _∷_; lookup)
+open import Data.List using ([]; [_])
+open import Data.List.Relation.Unary.All using (All)
 import Data.List.Relation.Unary.All as All
-open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Nat using (ℕ)
 open import Data.Product using (_×_; _,_)
 open import Data.Sum using (inj₁; inj₂)
-open import Data.Unit using (tt)
 open import Function using (Equivalence; mk⇔)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
+open import Relation.Binary.PropositionalEquality using (sym; subst)
 open import Relation.Nullary using (¬_)
 
 open import denotation.EmissionSet using (_≺_)
@@ -24,11 +20,7 @@ open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-trans; ≺-
 open import denotation.Laws.Worlds using (_⊑_; ⊑-snoc; ⊑-snoc⁺; ⊑-≼)
 open import denotation.Position using (_⊕_)
 import quickcheck.Tabled as Tb
-open import simultaneous.TableFair using (Hid)
-open import simultaneous.PosDown using (Aside; as-from; as-to)
-open import simultaneous.TablePos using (Lvl; Placed; Alike; Twin; cut; other)
-open import simultaneous.TableDen using (AlignedAt; Maps)
-open import simultaneous.TableKit using (Rows)
+open import simultaneous.TablePos using (Lvl; Placed; Twin; other)
 
 -- A placement past a position's subscription stays placed one label down.
 pl-dn : ∀ {q q* y l} → Placed q q* y l → q ≺ y → ∀ x → Placed q q* (y ⊕ [ x ]) l

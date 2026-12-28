@@ -41,7 +41,7 @@ open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; empty; of;
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; _<ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; Unpinned; out; skip; end; pin; _≼_; _≺_; module Joining)
-open import denotation.Laws.Modulus using (⟨_⟩; upto; ≼-refl; ≼-trans; ≺→≼; ≺-ext; ≺-trans)
+open import denotation.Laws.Modulus using (≼-refl; ≼-trans; ≺→≼; ≺-ext; ≺-trans)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled.Exact.Base using (≟-true; any⁻; any⁺; ends⁺; ends⁻; bind⁻; values⁺; complete)
 open import Relation.Nullary.Decidable using (dec-true)
@@ -70,12 +70,6 @@ open import simultaneous.ListTR using (tr-in)
 open import simultaneous.LaneEnd using (corr-end; module Lane)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; each; laneˢ; laneSrc; srcLane; closer; combined; watch)
-
--- Two conditionals alike branch for branch.
-if-≡ : ∀ {X : Set} {b b′ : Bool} {x y x′ y′ : X} → b ≡ b′ → (b ≡ true → x ≡ x′) → (b ≡ false → y ≡ y′)
-     → (if b then x else y) ≡ (if b′ then x′ else y′)
-if-≡ {b = true}  refl t _ = t refl
-if-≡ {b = false} refl _ f = f refl
 
 -- A position some row of a list equals is in it.
 any-≟ : ∀ {xs k} → anyᵇ (λ k′ → does (k′ ≟ᵖ k)) xs ≡ true → k ∈ xs
@@ -298,17 +292,6 @@ module TabRows where
   endsAt nothing   c = nothing
   endsAt (just Lx) c = M.map (λ e → Lx , refl , e) (endIn (rows Lx) c)
 
--- Two tables alike at a row end there alike.
-end-agree : ∀ {X : Set} (m m′ : Maybe (Tb.Listed X)) {y} → (TR m y end → TR m′ y end) → (TR m′ y end → TR m y end)
-          → TabRows.endAt m y ≡ TabRows.endAt m′ y
-end-agree m m′ to from = bool-ext (λ h → TabRows.endAt-I m′ (to (TabRows.endAt-E m h))) (λ h → TabRows.endAt-I m (from (TabRows.endAt-E m′ h)))
-  where
-    bool-ext : ∀ {b b′ : Bool} → (b ≡ true → b′ ≡ true) → (b′ ≡ true → b ≡ true) → b ≡ b′
-    bool-ext {false} {false} _ _ = refl
-    bool-ext {false} {true}  _ g = g refl
-    bool-ext {true}  {false} t _ = sym (t refl)
-    bool-ext {true}  {true}  _ _ = refl
-
 -- The source's values, the same in every environment.
 module Vals {Γ A} n (s : Obs Timeline Γ A) (ρ : ℕ → All Tb.Listed Γ) (p : Pos) where
   -- The source's tables.
@@ -348,10 +331,6 @@ module Vals {Γ A} n (s : Obs Timeline Γ A) (ρ : ℕ → All Tb.Listed Γ) (p 
   -- The source's value at a row.
   valAtPos : ∀ N → Pos → Maybe (ValAt N)
   valAtPos N q = lastWith (λ v → does (ValAt.q v ≟ᵖ q)) (valsAt N)
-
-  -- A value of the source at a row.
-  isVal : ℕ → Pos → Bool
-  isVal N y = anyᵇ (λ v → does (ValAt.q v ≟ᵖ y)) (valsAt N)
 
   -- A value's marker at a row.
   isMarker : ℕ → Pos → Bool
@@ -705,8 +684,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     -- The same, opaque: the listing runs over a closed program, so
     -- normalising it (a `with`'s context, a record's field type) costs
-    -- most of a minute each time.  A reader of the listing's rows goes
-    -- through `trigD-≡`.
+    -- most of a minute each time.
     opaque
       trigD : ∀ st → Admits Dc st → HotD Dc (trig st)
       trigD = listHotOf
@@ -716,10 +694,6 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       laneAdm : ∀ st (a : Admits Dc st) → Admits (den-cons (trigD st a)) (laneX st)
       laneAdm st a = admits-trig n uρ*c Dc (laneL st) (admits-ix Dc 1 (admits-ix Dc 0 a))
 
-      -- The listing itself, for a reader that matches the trigger's rows.
-      trigD-≡ : ∀ st (a : Admits Dc st) → trigD st a ≡ listHotOf st a
-      trigD-≡ st a = refl
-
     -- A lane's hots, opaque: the record's field type naming `trigD`
     -- exhausts the heap.
     opaque
@@ -728,8 +702,6 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     opaque
       unfolding laneDen
-      laneDen-≡ : ∀ st (a : Admits Dc st) → laneDen st a ≡ den-cons (trigD st a)
-      laneDen-≡ st a = refl
 
       -- A lane's record, its hots named opaquely.
       to-lane : ∀ {a′ st stE Sl} (adm* : Admits Dc stE)

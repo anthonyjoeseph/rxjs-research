@@ -12,7 +12,7 @@
 -- down the levels.
 module simultaneous.ConcatRecs where
 
-open import simultaneous.LaneEndSched using (laneX; laneXt; readerR)
+open import simultaneous.LaneEndSched using (laneX; laneXt)
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 import Data.List as L
@@ -29,11 +29,11 @@ open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥; ⊥-elim)
 open import denotation.Laws.Worlds using (⊑-refl; ⊕-injˡ)
 open import denotation.Laws.BoundedInv using (end-uniq)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst; subst₂)
 open import Relation.Nullary using (does)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_; Label; sub; last)
+open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_; Label)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (_≺_; out; end; module Values)
 open import denotation.Up using (up)

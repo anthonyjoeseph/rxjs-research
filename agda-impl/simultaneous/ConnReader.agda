@@ -5,17 +5,15 @@
 -- the map `HotReader` reads off the two.
 module simultaneous.ConnReader where
 
-open import Data.List using (_∷_; [_])
+open import Data.List using (_∷_)
 import Data.List as L
 open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.List.Relation.Unary.Any using (here)
-open import Data.Bool using (true; false)
 open import Data.Empty using (⊥-elim)
 open import Data.Nat using (ℕ; _+_; s≤s; z≤n)
 open import Data.Product using (_,_)
 open import Data.Unit using (tt)
-open import Data.Sum using (inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality using (refl; cong; sym; subst)
+open import Relation.Binary.PropositionalEquality using (refl; sym; subst)
 
 open import Tree using (Obs; connected)
 open import denotation.Position using (Pos; root; _≟ᵖ_; sub)
@@ -36,8 +34,8 @@ open import simultaneous.ReaderSeat using (module ReaderSeat)
 open import simultaneous.HotReader using (module ReaderTab)
 open import simultaneous.TableSide using (tab-side)
 open import simultaneous.TableDen using (Aligned; AlignedAt; Admits)
-open import simultaneous.TableFair using (seat-of; lv-of; LinkedOn)
-open import simultaneous.TableEnv using (Heard; relMap; Rest; Out; out; EnvR; maps; lw; lw*; HotOffR)
+open import simultaneous.TableFair using (LinkedOn)
+open import simultaneous.TableEnv using (Heard; relMap; Rest; out; EnvR; maps; lw; lw*; HotOffR)
 open import simultaneous.TableFlat using (module TabRows)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate; reader)

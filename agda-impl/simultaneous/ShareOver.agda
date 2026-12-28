@@ -8,7 +8,7 @@
 module simultaneous.ShareOver where
 
 open import Data.Bool using (Bool; true; false)
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Empty using (⊥-elim)
 open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.Maybe using (Maybe; just)
@@ -18,12 +18,11 @@ open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
-open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; of; empty; connect)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; out; end; at-out; on-out; enter; _≺_; module Op; module Values; module Bounded)
+open import denotation.EmissionSet using (EmissionSet; out; at-out; on-out; _≺_; module Op; module Values; module Bounded)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-≼-≺)
 open import denotation.Laws.Nth using (module Nths)
 open import denotation.Laws.BoundedInv using (end-uniq)

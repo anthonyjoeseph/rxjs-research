@@ -305,7 +305,3 @@ module ConcatSched {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
 
     cc-rc-sub* : ∀ N ⦃ _ : OkAt Sp N ⦄ {i q a s*} (xo : oM N q (out a)) → CB*.BN.Sub N i (val* N q) s* a → LaneRec.stE (RCc N xo) ≡ s*
     cc-rc-sub* N xo sb* = let (_ , sb , se) = sub-back N xo sb* in seat-st N xo sb se
-
-    cc-sub*-at : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → Started N xo → Σ ℕ λ i → CB*.BN.Sub N i (val* N q) (LaneRec.stE (RCc N xo)) a
-    cc-sub*-at N {q} {a} xo (i , _ , sb , _) =
-      let (_ , sb* , se) = AG.sub→ N sb in i , subst (λ z → CB*.BN.Sub N i (val* N q) z a) (sym (seat-st N xo sb se)) sb*

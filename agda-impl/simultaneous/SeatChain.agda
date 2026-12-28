@@ -3,7 +3,7 @@
 -- A SEATING'S ORDER, FROM ITS CHAINS (`ord`): every value's lane is
 -- subscribed under the value's own row, or where another lane's end hands
 -- off, that lane likewise (`Chain`).  What holds of a lane under its
--- value's row is the source's record's (`own-*`), and it carries along a
+-- value's row is the source's record's, and it carries along a
 -- chain from under the handed-off end (`SeatUnder`).  Of two
 -- lanes one is queued under the other's end, or each is another part's to
 -- the other (`tri`).

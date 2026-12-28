@@ -3,16 +3,13 @@
 -- A TAKEWHILE OVER RUN-SHAPED TABLES, READ BACK TO ITS SOURCE.  Every
 -- row of a take is its source's own, no failing value, or one of the
 -- first failing value's two under it (`From`).  So a take's tables are
--- run-shaped as its source's are (`func-T`, `flat-T`, `pin-in-T`).
+-- run-shaped as its source's are (`func`, `flat`, `apart`).
 --
--- Agreement of two sources carries to their takes (`push`), past a
--- failing value both hold up to its completion (`push-fail`).  Back:
--- two takes agreeing up to a row the first holds, with no failure before
--- it, have sources agreeing up to it (`lift`), and up to the failure for
--- one of its rows (`lift-fail`).  The other source cannot fail there
--- unseen: the first holds a row at or past it, so a value the other
--- holds the first holds too (`Cons`).  And two takes are truncated
--- before they differ as their sources are (`cons-T`).
+-- Agreement of two sources carries to their takes (`push`).  Back: two
+-- takes agreeing up to a row the first holds, with no failure before it,
+-- have sources agreeing up to it (`lift`).  The other source cannot fail
+-- there unseen: the first holds a row at or past it, so a value the
+-- other holds the first holds too (`Cons`).
 module simultaneous.TakeKit where
 
 open import Data.Bool using (Bool; true; false; T; not)
@@ -29,8 +26,8 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import denotation.Position using (Pos; Path; Label; ix; last; inside; _⊕_)
 open import denotation.Events using (<ᵖ-apart; <ᵖ-part)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; Few; _≺_; _≼_; module TakeWhile)
-open import denotation.Laws.Modulus using (T-not; AgreeTo; ⟨_⟩; upto; AgreeTo-sym; few-ind; ≺-trans; ≺-irrefl; ≺-absurd; ≼-refl; ≺→≼;
-  ≼-trans; ≼-or-≻; ≼-split; ≺-≼-≺; ≼-≺-≺; ≺-ext)
+open import denotation.Laws.Modulus using (T-not; AgreeTo; ⟨_⟩; upto; AgreeTo-sym; few-ind; ≺-irrefl; ≺-absurd; ≼-refl; ≺→≼; ≼-trans;
+  ≼-or-≻; ≼-split; ≺-≼-≺; ≼-≺-≺; ≺-ext)
 open import denotation.Laws.Worlds using (⊑-≼; inside-⊑; ⊕-identityʳ)
 open import simultaneous.Attribution using (Live)
 open import simultaneous.TableKit using (Cons; ag-ind)
@@ -64,10 +61,6 @@ snoc-≺ {x} (inj₁ refl) (inj₁ refl) lt = ⊥-elim (≺-irrefl {x ⊕ [ ix 0
 snoc-≺ {y = y} (inj₁ refl) (inj₂ refl) _ = ix<last y
 snoc-≺ {x} (inj₂ refl) (inj₁ refl) lt = ⊥-elim (≺-absurd {x ⊕ [ last ]} {x ⊕ [ ix 0 ]} lt (ix<last x))
 snoc-≺ {x} (inj₂ refl) (inj₂ refl) lt = ⊥-elim (≺-irrefl {x ⊕ [ last ]} lt)
-
-≼-last : ∀ {x l} → Lab l → (x ⊕ [ l ]) ≼ (x ⊕ [ last ])
-≼-last {x} (inj₁ refl) = ≺→≼ {x ⊕ [ ix 0 ]} {x ⊕ [ last ]} (ix<last x)
-≼-last {x} (inj₂ refl) = ≼-refl {x ⊕ [ last ]}
 
 -- Where a take puts what was put on its failing value.
 lab : Bool → Label
@@ -256,22 +249,6 @@ module Take {A : Set} (incl : Bool) (keep : A → Bool) where
     push1 ag yk (W.tend x nF) = W′.tend (proj₁ (upto ag yk) x) (unfail ag yk nF)
     push1 {k} ag yk (W.left {q} {r} x nF ins) =
       W′.left (proj₁ (upto ag yk) x) (unfail ag (≼-trans {r} {q} {k} (⊑-≼ (inside-⊑ r q ins)) yk) nF) ins
-
-    -- Past a failing value both hold, to its completion.
-    push-fail1 : ∀ {y a z e} → AgreeTo y t t′ → t y (out a) → T (not (keep a)) → ¬ W.Failed y
-               → z ≼ (y ⊕ [ last ]) → W.TakeT z e → W′.TakeT z e
-    push-fail1 {y} {z = z} ag x nk nF zl tk with ≼-or-≻ z y
-    ... | inj₁ zy = push1 ag zy tk
-    ... | inj₂ yz with O.from tk
-    ...   | O.self x′ _ = ⊥-elim (zl (apart R [ last ] x x′ yz))
-    ...   | O.new {o} {a₀} x₀ nk₀ nF₀ loc = rebuild loc
-      where
-        oy : o ≼ y
-        oy yo with at-new loc
-        ... | _ , eq = zl (≺-trans {y ⊕ [ last ]} {o} {z} (apart R [ last ] x x₀ yo) (subst (o ≺_) (sym eq) (≺-ext o [])))
-
-        rebuild : ∀ {e′} → New z e′ o a₀ → W′.TakeT z e′
-        rebuild (_ , eq , m) = subst (λ w → W′.TakeT w _) (sym eq) (O′.made-row (proj₁ (upto ag oy) x₀) nk₀ (unfail ag oy nF₀) m)
 
     -- AT A ROW, agreement below it and of the takes there carries back.
     point1 : ∀ {y e} → (∀ {y₀} → y₀ ≺ y → AgreeTo y₀ t t′) → (∀ {e} → W.TakeT y e → W′.TakeT y e)

@@ -11,7 +11,7 @@
 -- connect's burst pins none of them.
 module simultaneous.CombShows where
 
-open import Data.Bool using (T; not; false)
+open import Data.Bool using (T; not)
 open import Data.Empty using (⊥-elim)
 open import Data.Fin using (Fin; toℕ) renaming (zero to fz; suc to fs)
 open import Data.List using (List; []; _∷_; [_]; length; lookup)

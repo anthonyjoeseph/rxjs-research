@@ -1,6 +1,6 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- A READER OF THE CONNECT'S HOT READS ITS ROWS (`rd-off`), AND SO ITS
+-- A READER OF THE CONNECT'S HOT READS ITS ROWS, AND SO ITS
 -- ORDER FACTS (`Cut`): each row one label under a hot row, imaged one
 -- label under its image, or the reader's own end; so ordered, linked,
 -- cut and seated as the hot's rows are (`SrcReads`, `HotReads`).

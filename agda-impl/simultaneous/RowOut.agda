@@ -1,30 +1,28 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- NO MARK OF A TERM'S LIES IN THE WORLD OF WHAT SUBSCRIBES UNDER ITS OWN
--- ROW (`row-out`): the term's own boundaries lie under none of its rows'
--- children, and its scope's lead nothing such a child reads.  Nor does a
--- pin's connect past a row lead anything there (`pin-out`).
+-- A PIN'S CONNECT PAST A ROW LEADS NOTHING the row's lane reads
+-- (`pin-out`).
 module simultaneous.RowOut where
 
-open import Data.Bool using (T; true)
+open import Data.Bool using (T)
 open import Data.Empty using (⊥)
 open import Data.List using ([_])
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂; [_,_]′)
-open import Relation.Binary.PropositionalEquality using (refl; subst)
+open import Relation.Binary.PropositionalEquality using (refl)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
 open import denotation.Position using (ix; inside; _⊕_)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (out; pin; _≺_)
-open import denotation.Laws.Modulus using (≺-absurd; ≺-irrefl; ≺-≼-≺)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-≼; ⊑-snoc; inside-⊑; plain-ix; Hots; W⁼; here; inW; leads; world-after; module InvAt)
+open import denotation.Laws.Modulus using (≺-absurd)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; ⊑-snoc; inside-⊑; plain-ix; Hots; W⁼; here; inW; leads; world-after; module InvAt)
 import quickcheck.Tabled as Tb
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableDen using (DenOf; Admits; admits-row; den; drow; tab-at)
+open import simultaneous.TableDen using (DenOf; Admits; den; drow; tab-at)
 open import denotation.Laws.Ticks using (w-mono; w-mono⁼)
 open import simultaneous.TableEnv using (World; hot-at)
 open import simultaneous.TableKit using (TR)

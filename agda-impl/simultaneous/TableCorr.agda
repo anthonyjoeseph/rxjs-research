@@ -11,10 +11,10 @@ open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.Bool using (T)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; _≤_)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product using (Σ; _×_; _,_; proj₁)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]) renaming (map₁ to ⊎-map₁)
 open import Data.Empty using (⊥)
-open import Data.Unit using (⊤; tt)
+open import Data.Unit using (⊤)
 open import Function using (_⇔_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Relation.Nullary using (¬_)
@@ -162,8 +162,6 @@ Every : ℕ → Set
 Every _ = ⊤
 
 instance
-  every : ∀ {N} → OkAt Every N
-  every = okAt tt
 
 -- EACH ELABORATED OVERRUN IS NO EARLIER THAN A PLAIN ONE.
 Overs : (Pos → Set) → (Pos → Set) → Set

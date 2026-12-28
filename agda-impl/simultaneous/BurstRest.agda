@@ -1,8 +1,7 @@
 {-# OPTIONS --safe --guardedness #-}
 
 -- A LEAF OF ONE BURST: its rows are steps of its subscription's own
--- burst, each imaged at the same step, and its boundaries steps past
--- them.  Its timers none, every order fact is a leaf's (`leaf-rest`); an
+-- burst, each imaged at the same step.  Its timers none, every order fact is a leaf's (`leaf-rest`); an
 -- `of` is one (`of-order`).
 module simultaneous.BurstRest where
 
@@ -12,7 +11,7 @@ open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ)
 open import Data.Nat.Properties using (<-irrefl; ≤-<-trans)
-open import Data.Product using (_×_; _,_; proj₁)
+open import Data.Product using (_,_; proj₁)
 open import Data.Bool.Properties using (T-≡)
 open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)

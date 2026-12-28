@@ -12,7 +12,7 @@ open import Data.Maybe using (Maybe; just)
 open import Data.Nat using (ℕ; _≤_; _<_)
 open import Data.Nat.Properties using (≤-<-trans; <-≤-trans; ≮⇒≥)
 open import Data.Product using (Σ; _×_; _,_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans)
 
 open import denotation.Position using (Pos; Label; ix; last; _∙_; _⊕_)
 open import denotation.EmissionSet using (Ev; skip; _≼_)
@@ -50,10 +50,6 @@ lastL-⊕ (c ∙ x) l = go x
     go []           = refl
     go (_ ∷ [])     = refl
     go (_ ∷ m ∷ xs) = go (m ∷ xs)
-
--- One step past a subscription, two positions differ by their labels.
-step-inj : ∀ q {a b} → q ⊕ [ a ] ≡ q ⊕ [ b ] → a ≡ b
-step-inj q {a} {b} eq = trans (sym (lastL-⊕ q a)) (trans (cong lastL eq) (lastL-⊕ q b))
 
 ix-inj : ∀ {i j} → ix i ≡ ix j → i ≡ j
 ix-inj refl = refl

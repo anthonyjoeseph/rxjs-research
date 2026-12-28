@@ -5,32 +5,23 @@
 -- And its body is admissible wherever the connect is (`admits-body`).
 module simultaneous.ListHot where
 
-open import Data.Bool using (Bool; T; true; false)
 open import Data.List using ([]; _∷_; [_])
-open import Data.List.Relation.Unary.All using (All; _∷_; lookup)
-open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Maybe using (just; nothing)
-open import Data.Nat using (ℕ; zero; suc; _+_)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
-open import Data.Unit using (⊤; tt)
-open import Data.Empty using (⊥; ⊥-elim)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
-open import Relation.Nullary using (¬_)
+open import Data.List.Relation.Unary.All using (All; _∷_)
+open import Data.List.Relation.Unary.Any using (here)
+open import Data.Nat using (ℕ; _+_)
+open import Data.Product using (Σ; _,_; proj₁; proj₂)
+open import Data.Sum using (inj₁; inj₂; [_,_]′)
+open import Data.Unit using (⊤)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym)
 
-open import Tree using (Obs; mergeᶠ; switchᶠ; exhaustᶠ; Later; cold; empty; of; map; scan; takeWhile; flatMap;
-  connect; connected; defer)
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; inside; ix; sub; last; _⊕_)
+open import Tree using (Obs; empty)
+open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; Ev; module TakeWhile; Rejoin; _≺_; _≼_; enter; Proper; module Op; module Connecting; at-end; end; At; Superseded; module ExhaustOn)
+open import denotation.EmissionSet using (EmissionSet; _≺_; _≼_; enter; Proper; module Op; at-end; end)
 import denotation.EmissionSet as ES
-open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≼-refl; ≺-≼-≺; ≼-or-≻; ≼-split; AgreeTo-sym)
-open import denotation.Laws.JoinInv using (switch-cut-up; switch-cut-to)
-open import denotation.Laws.Worlds using (_⊑_; InvAt; Lawful; Real; _∪ʰ_; ok-step; W; W⁼; Hots; join; here; real-snoc; real-sub;
-  plain-ix; plain-last; ok-in; world-after; world-after⁼; inW; step; ⊑-refl; inside-⊑;
-  ⊑-inside; ⊑-snoc; lead; l-root; l-in; l-hot; w-up; not-up; ⊕-injʳ; narrow; narrow⁼; shrink; shrink⁼; Plain; nest⁼;
-  anc-lead; anc-view; world-anc⁼; world-anc; anc-trans; Anc; self; up; apart; Lead; parent-fun; step-parent; ⊕-injˡ; ext≢)
+open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≼-refl)
+open import denotation.Laws.Worlds using (InvAt; Lawful; Real; _∪ʰ_; ok-step; W; join; here; real-snoc; real-sub; plain-ix; plain-last;
+  ok-in; inW; step)
 open import denotation.Laws.Worlds.Leaves using (empty-inv)
 open import denotation.Laws.Cut using (capprox; capprox-is; inv-capprox)
 open import denotation.Laws.Reads using (row-is)
@@ -38,15 +29,15 @@ import denotation.Laws.Connect as Cn
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf; rejoin)
 open import quickcheck.Tabled.Exact using (truncate-exact; rejoin-exact; proper-exact)
-open import quickcheck.Tabled.Exact.Base using (Exact; Exactly; sound; complete)
+open import quickcheck.Tabled.Exact.Base using (Exactly; sound; complete)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.ElabUndone using (EnvU; AUndone; ann-u; elab-undone)
 open import simultaneous.DenRows using (hot-out)
-open import simultaneous.Listing using (listC; listC-ok; listC-exact; UncutEnv; Uncut; connected-is; spin-is; empty-is; of-is; map-is; scan-is; take-is)
-open import simultaneous.TableKit using (Rows; TR)
-open import simultaneous.TablePos using (_⊕ˡ_; Ren; pin-ok; after-ok; pin-after-ok)
-open import simultaneous.TableDen using (admits-ix; HotD; hotD; hev; hin; hlist; DenOf; den; den-ex; tab-at; den-ok; HotsAll; transfer; each; each-at; inside-by; inside-at; dnest; dH; dlo; Admits; admits-at; admits-step; admits-row; den-cons; tab-func; tab-flat; tab-inv)
-open import denotation.Laws.Ticks using (w-mono; w-mono⁼; ok-mono)
+open import simultaneous.Listing using (listC-ok; listC-exact; UncutEnv)
+open import simultaneous.TablePos using (_⊕ˡ_; Ren)
+open import simultaneous.TableDen using (admits-ix; HotD; hotD; hev; hin; DenOf; den; den-ex; den-ok; HotsAll; each; each-at;
+  inside-by; inside-at; dnest; Admits; admits-at; admits-step; den-cons)
+open import denotation.Laws.Ticks using (w-mono; ok-mono)
 
 open import simultaneous.TableRows using (part-≺)
 

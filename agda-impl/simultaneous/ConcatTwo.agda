@@ -25,7 +25,7 @@ open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-≼-≺; ≼-
 open import denotation.Laws.Worlds using (⊕-injˡ)
 open import denotation.Laws.Worlds.Leaves using (of-reach; of-end-row)
 open import denotation.Laws.Cut using (ix-asc)
-open import denotation.Laws.Truth using (instant-⊕)
+open import denotation.Laws.Instants using (instant-⊕)
 open import denotation.Laws.Nth using (module Nths)
 open import simultaneous.LaneLayers using (starts-after)
 open import simultaneous.ColdIdle using (mid)

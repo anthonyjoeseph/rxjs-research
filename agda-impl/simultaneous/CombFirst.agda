@@ -34,7 +34,7 @@ open import denotation.EmissionSet using (EmissionSet; DenEnv; hot; enter; out; 
 open import denotation.Laws.Modulus using (≼-split; ≺→≼; ≼-refl; ≺-trans; ≺-ext; ≼-≺-≺; ≺-≼-≺; ≼-trans)
 open import denotation.Laws.Worlds using (Hots; Ok; ok-step; InvAt; W; ⊑-snoc⁺; ⊑-inside; ⊑-trans; _⊑_; ⊑-refl; ⊑-≼)
 open import denotation.Laws using (good-cons)
-open import denotation.Laws.Truth using (instant-⊕; instant-⊑)
+open import denotation.Laws.Instants using (instant-⊕; instant-⊑)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; begin; laneDone; value; valuesOf)
 open import simultaneous.Routed using (exI-ext; exI-root; cnt; Held; Early; ExI; atI; pastI; Sync; Ex; ex-exI; nameOf)

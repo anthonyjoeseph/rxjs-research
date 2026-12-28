@@ -22,7 +22,7 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Unpinned; _≺_; out; end)
 open import denotation.Laws.Worlds using (⊑-≼; module InvAt; world-after)
 open import denotation.Laws.Modulus using (ticks; ≺-≼-≺)
-open import denotation.Laws.Truth.Connect.Cuts using (sib-row)
+open import denotation.Laws.Instants using (sib-row)
 open import denotation.Laws.JoinInv using (ix01)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)

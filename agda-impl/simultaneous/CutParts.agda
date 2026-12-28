@@ -3,35 +3,30 @@
 -- A COMPOUND'S CUT IS ITS OPERATOR OVER ITS PARTS' CUTS.  A merge's cut
 -- is the join of its outer's cut and its lanes' (`merge-tr→`,
 -- `merge-tr←`, and the switch's and exhaust's likewise), a connect's the connect of its source's and its body's
--- (`conn-tr→`, `conn-tr←`), a defer's its marker and its body's
--- (`defer-tr→`, `defer-tr←`).  Each is the listing's exactness read
+-- (`conn-tr→`, `conn-tr←`).  Each is the listing's exactness read
 -- against the parts' own tables as denotations (`simultaneous.ListTR`):
 -- a listed table, truncated, holds the same rows.
 module simultaneous.CutParts where
 
 open import Data.Empty using (⊥)
 open import Data.List using (_∷_; [_])
-open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Maybe.Properties using (just-injective)
-open import Data.Nat using (ℕ; suc; _+_)
+open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤)
 open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
-open import Relation.Nullary using (¬_)
 
-open import Tree using (Obs; Later; mergeᶠ; switchᶠ; exhaustᶠ; flatMap; connect; defer)
+open import Tree using (Obs; mergeᶠ; switchᶠ; exhaustᶠ; flatMap; connect)
 open import denotation.Position using (Pos; ix; _⊕_)
 open import denotation.Events using (Timeline)
-open import denotation.EmissionSet using (EmissionSet; skip; Den; coldAt; Truncate; Ended; LaneOf; At; Superseded; module Joining; module Connecting; module ExhaustOn)
+open import denotation.EmissionSet using (EmissionSet; Den; coldAt; Truncate; Ended; LaneOf; At; Superseded; module Joining;
+  module Connecting; module ExhaustOn)
 import denotation.EmissionSet as ES
 import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (hotOf; bind; rows; short; _⊣_)
-open import denotation.Laws.Modulus using (⟨_⟩; upto)
-open import denotation.Laws.Worlds using (_⊑_)
+open import quickcheck.Tabled using (hotOf)
 open import quickcheck.Tabled.Exact using (conn-exact; truncate-exact)
 open import quickcheck.Tabled.Exact.Base using (Exactly; sound; complete; bind⁻)
 open import simultaneous.Listing using (listC; listC-is; listC-ok; UncutEnv; Uncut)

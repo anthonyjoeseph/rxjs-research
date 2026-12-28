@@ -36,7 +36,7 @@ open import denotation.EmissionSet using (DenEnv; out; end; skip; pin; _≼_; _�
 open import Data.Empty using (⊥; ⊥-elim)
 open import denotation.Laws.Worlds using (InvAt; ⊕-injˡ; ⊕-identityʳ; full; ⊕-assoc)
 open import denotation.Laws.Modulus using (entered-few; ≺-trans; ≺-ext; ≺-≼-≺; ≼-≺-≺; ≺→≼; ≼-or-≻; ≺-irrefl; ≼-refl; ≼-trans; ≼-split; ≺-absurd)
-open import denotation.Laws.Truth.Connect.Cuts using (step≼; next≺)
+open import denotation.Laws.Instants using (step≼; next≺)
 open import denotation.Laws.Fold using (latest)
 open import denotation.EmissionSet using (Reach; Dep; module Switch)
 open import denotation.Laws.Count using (em; reach-down; child)

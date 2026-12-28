@@ -10,7 +10,7 @@ open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe using (just)
 open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst₂)
 
 open import Tree using (Obs; mergeᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_)

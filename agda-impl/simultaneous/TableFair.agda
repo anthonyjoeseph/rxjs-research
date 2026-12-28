@@ -14,14 +14,12 @@ import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All; _∷_; lookup)
 import Data.List.Relation.Unary.All as All
-open import Data.List.Relation.Unary.Any using (here; there)
+open import Data.List.Relation.Unary.Any using (there)
 open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (⊤)
-open import Function using (_⇔_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; sym; trans; subst)
 open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; sub; _⊕_; cascade)
@@ -38,7 +36,7 @@ open import simultaneous.TableKit using (Rows; TR)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TablePos using (HotMap; Mode; asRow; asRead; asPut; asRoot; inst-ˡ; Linked; Order; _⊕ˡ_; lane-inj; late; linked-l*;
   linked-r*; ord-down; twin-ext; ⊑-⊕ˡ; ψ; π; ⊕ˡ-++; ≺-ˡ)
-open import simultaneous.OwnRows using (Own; Btw)
+open import simultaneous.OwnRows using (Own)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 
@@ -143,10 +141,6 @@ module _ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N : ℕ} where
   -- As a reader.
   fair-rd : ∀ {p p* u u*} → Fair Ψ ρ N p p* asRow u u* → Fair Ψ ρ N p p* asRead u u*
   fair-rd (fair o td cl la rf ra) = fair o td (mkClears (λ ()) (clear cl)) la rf ra
-
-  -- And as a creator.
-  fair-rt : ∀ {p p* u u*} → Fair Ψ ρ N p p* asRow u u* → Fair Ψ ρ N p p* asRoot u u*
-  fair-rt (fair o td cl la rf ra) = fair (tw-bh o) td (mkClears (λ ()) λ i l nl x x* → tw-bh (clear cl i l nl x x*)) la rf ra
 
   -- A row keeps its lanes down any walk.
   clears-ext : ∀ {u u*} zs zs* → Clears Ψ ρ N asRow u u* → Clears Ψ ρ N asRow (u ⊕ˡ zs) (u* ⊕ˡ zs*)

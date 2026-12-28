@@ -4,7 +4,6 @@
 -- two connects to the flatMap's elaboration, the source's pins returned.
 module simultaneous.TableShare where
 
-open import Data.Bool using (true; false)
 open import Data.List using ([]; _∷_; [_])
 import Data.List as L
 open import Data.List.Relation.Unary.All using (All; _∷_)
@@ -23,15 +22,15 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; Unpinned; pin; end; _≺_; _≼_)
 open import Data.Empty using (⊥-elim)
 open import denotation.Laws.Worlds using (_⊑_; InvAt)
-open import denotation.Laws.Modulus using (≼-trans; ≼-refl; ≺-trans; ≺-ext; upto)
+open import denotation.Laws.Modulus using (≼-trans)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; nl-ev; Corr; Overs)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (Ren; wk; Tab; Tab*; Run; Run*; _⊕ˡ_)
-open import simultaneous.TableDen using (Aligned; DenOf; Admits; tab-func; tab-at)
-open import simultaneous.TableFair using (LinkedOn; linked-on; Fair; seat-of; lv-of)
+open import simultaneous.TableDen using (Aligned; Admits; tab-func; tab-at)
+open import simultaneous.TableFair using (LinkedOn)
 open import simultaneous.TableEnv using (Heard; heard-in; Out; EnvR; maps; lw; lw*)
 open import simultaneous.TableSide using (tab-side)
 
@@ -57,7 +56,7 @@ open import simultaneous.TableClose using (module Closer)
 open import simultaneous.Overrun using (outer)
 open import simultaneous.ShareOver using (module ShareOver)
 open import simultaneous.TableEnv using (rel-pre)
-open import simultaneous.TableFlat using (unpin-pin; unpin-pin←)
+open import simultaneous.TableFlat using (unpin-pin←)
 open import simultaneous.TableKit using (M; ends)
 open import simultaneous.TablePos using (inst-ˡ; ord-ext)
 open import Data.List.Relation.Unary.Any using (any?)
