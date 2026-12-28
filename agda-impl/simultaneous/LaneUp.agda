@@ -46,22 +46,18 @@ module Lift {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ �
 
   -- The lane part's first two pieces, read through the elaboration.
   p0→ : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y e} → enter (ev m (piece {B = B} lanePart 0) (h′ ∷ h ∷ ρ)) s y e → enter (Op.of (marked laneStart ∷ [])) s y e
-  p0→ nothing  h h′ s r = r
-  p0→ (just _) h h′ s r = r
+  p0→ (cut K _) h h′ s r = r
 
   p0← : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y e} → enter (Op.of (marked laneStart ∷ [])) s y e → enter (ev m (piece {B = B} lanePart 0) (h′ ∷ h ∷ ρ)) s y e
-  p0← nothing  h h′ s r = r
-  p0← (just _) h h′ s r = r
+  p0← (cut K _) h h′ s r = r
 
   p1→ : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y e} → enter (ev m (piece {B = B} lanePart 1) (h′ ∷ h ∷ ρ)) s y e → enter h′ s y e
-  p1→ nothing  h h′ s r = r
-  p1→ (just _) h h′ s r = r
+  p1→ (cut K _) h h′ s r = r
 
   p1← : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y e} → enter h′ s y e → enter (ev m (piece {B = B} lanePart 1) (h′ ∷ h ∷ ρ)) s y e
-  p1← nothing  h h′ s r = r
-  p1← (just _) h h′ s r = r
+  p1← (cut K _) h h′ s r = r
 
-  module At (m : Maybe ℕ) where
+  module At (m : Cut) where
     open C ρ′ o ρ m using (MM; Sv; Ct; Sc; Fr; H₁; H₂; Bp)
 
     ShE : Pos → EmissionSet (IE B)
@@ -179,34 +175,34 @@ module Lift {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ �
   -- THE LANE AS THE ELABORATION BUILDS IT: its share at the lane `s`, the
   -- frame's read of it, and the parts' merge.
   -- The share under the hot `h` of the lane's blocker.
-  ShH : Maybe ℕ → Pos → Den ⊤ → EmissionSet (IE B)
+  ShH : Cut → Pos → Den ⊤ → EmissionSet (IE B)
   ShH m s h = enter (ev m (Sh ρ′ o ρ lanePart) (h ∷ ρ)) ((laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 1 ])
 
   -- The blocker's hot, as the elaboration builds it.
-  E₀ : Maybe ℕ → Pos → Den ⊤
+  E₀ : Cut → Pos → Den ⊤
   E₀ m s = hot (Proper (enter (ev m empty ρ) (laneAt s ⊕ [ ix 1 ])))
 
-  ShL : Maybe ℕ → Pos → EmissionSet (IE B)
+  ShL : Cut → Pos → EmissionSet (IE B)
   ShL m s = ShH m s (E₀ m s)
 
   BL zL : Pos → Pos
   BL s = (laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 0 ]
   zL s = (BL s ⊕ [ ix 1 ]) ⊕ [ ix 1 ]
 
-  RdH : Maybe ℕ → Pos → Den ⊤ → EmissionSet (IE B)
+  RdH : Cut → Pos → Den ⊤ → EmissionSet (IE B)
   RdH m s h = enter (hot (Proper (ShH m s h))) (zL s)
 
-  RdL : Maybe ℕ → Pos → EmissionSet (IE B)
+  RdL : Cut → Pos → EmissionSet (IE B)
   RdL m s = RdH m s (E₀ m s)
 
-  MML : Maybe ℕ → Pos → EmissionSet (IE B)
+  MML : Cut → Pos → EmissionSet (IE B)
   MML m s = enter (ev m (flatMap (mergeᶠ nothing) (λ k → shareˢ (laneSrc ρ′ o k) (counted (framed k))) (of (lanePart ∷ burstPart ∷ []))) ρ) s
 
-  RPH RFH : Maybe ℕ → Pos → Den ⊤ → Set
+  RPH RFH : Cut → Pos → Den ⊤ → Set
   RPH m s h = ∀ {y e c} → RdH m s h y e → RdH m s h c end → y ≼ c
   RFH m s h = ∀ {y e} → RdH m s h y e → Few (RdH m s h) y
 
-  RP RF : Maybe ℕ → Pos → Set
+  RP RF : Cut → Pos → Set
   RP m s = RPH m s (E₀ m s)
   RF m s = RFH m s (E₀ m s)
 

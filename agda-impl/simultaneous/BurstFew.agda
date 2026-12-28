@@ -135,35 +135,28 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
   -- The burst part's share and pieces, read through the elaboration.
   sh→ : ∀ m (h : Den ⊤) p {y e} → enter (ev m (Sh ρ′ o ρ burstPart) (h ∷ ρ)) p y e
       → enter (Op.flatMap (mergeᶠ (just 1)) (λ c → ev m (laneSrc ρ′ o burstPart c) (h ∷ ρ)) (Op.of (true ∷ false ∷ []))) p y e
-  sh→ nothing  h p r = r
-  sh→ (just _) h p r = r
+  sh→ (cut K _) h p r = r
 
   blk→ : ∀ m (h : Den ⊤) s {y e} → enter (ev m (laneSrc ρ′ o burstPart true) (h ∷ ρ)) s y e
        → enter (Op.flatMap (mergeᶠ nothing) (λ _ → Op.of {IE B} []) h) s y e
-  blk→ nothing  h s r = r
-  blk→ (just _) h s r = r
+  blk→ (cut K _) h s r = r
 
   emp→ : ∀ m (h : Den ⊤) s {y e} → enter (ev m (laneSrc ρ′ o burstPart false) (h ∷ ρ)) s y e → enter (Op.empty {IE B}) s y e
-  emp→ nothing  h s r = r
-  emp→ (just _) h s r = r
+  emp→ (cut K _) h s r = r
 
   pb0→ : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y e} → enter (ev m (piece {B = B} burstPart 0) (h′ ∷ h ∷ ρ)) s y e → enter (Op.of (marked burstEnd ∷ [])) s y e
-  pb0→ nothing  h h′ s r = r
-  pb0→ (just _) h h′ s r = r
+  pb0→ (cut K _) h h′ s r = r
 
   pb1→ : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y e} → enter (ev m (piece {B = B} burstPart 1) (h′ ∷ h ∷ ρ)) s y e → enter h′ s y e
-  pb1→ nothing  h h′ s r = r
-  pb1→ (just _) h h′ s r = r
+  pb1→ (cut K _) h h′ s r = r
 
   pb2→ : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y e} → enter (ev m (piece {B = B} burstPart 2) (h′ ∷ h ∷ ρ)) s y e → enter (Op.empty {IE B}) s y e
-  pb2→ nothing  h h′ s r = r
-  pb2→ (just _) h h′ s r = r
+  pb2→ (cut K _) h h′ s r = r
 
   pcb : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s → enter (ev m (piece {B = B} burstPart 0) (h′ ∷ h ∷ ρ)) s (s ⊕ [ ix 0 ]) (out (marked burstEnd))
-  pcb nothing  h h′ s = at-out , of-reach s 0 (marked burstEnd ∷ []) {s ⊕ [ ix 0 ]} {out (marked burstEnd)}
-  pcb (just _) h h′ s = at-out , of-reach s 0 (marked burstEnd ∷ []) {s ⊕ [ ix 0 ]} {out (marked burstEnd)}
+  pcb (cut K _) h h′ s = at-out , of-reach s 0 (marked burstEnd ∷ []) {s ⊕ [ ix 0 ]} {out (marked burstEnd)}
 
-  module _ (m : Maybe ℕ) where
+  module _ (m : Cut) where
     open C ρ′ o ρ m using (Sv; Ct; Sc; Fr; H₁; H₂; Bp; module Frame)
 
     -- The burst part's share, over a finite hot: its blocker's rows, and

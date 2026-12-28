@@ -120,8 +120,7 @@ module _ {X : Set} {H : Pos → Set} (keep : X → Bool) (d : Den X) (s : Pos) (
 lane-first : ∀ m {Γ X} (keep : X → Bool) (o : Obs Timeline Γ X) (ρ : DenEnv Γ) → GoodEnv ρ → ∀ s → Ok (Hots ρ) s
            → ∀ {k k′ a a′} → enter (ev m (takeWhile true keep o) ρ) s k (out a) → enter (ev m (takeWhile true keep o) ρ) s k′ (out a′)
            → Tᵇ (not (keep a′)) → k ≡ k′ ⊎ (k ≺ k′ × ¬ k ⊑ k′)
-lane-first nothing  keep o ρ g s ok = take-first keep (ev nothing o ρ) s (inv-ev nothing o ρ g s ok)
-lane-first (just n) keep o ρ g s ok = take-first keep (ev (just n) o ρ) s (inv-ev (just n) o ρ g s ok)
+lane-first (cut K n) keep o ρ g s ok = take-first keep (ev (cut K n) o ρ) s (inv-ev (cut K n) o ρ g s ok)
 
 -- A ROW BEFORE A POSITION IT DOES NOT SIT UNDER LEADS EVERY ROW ABOVE
 -- THAT POSITION, one label down.

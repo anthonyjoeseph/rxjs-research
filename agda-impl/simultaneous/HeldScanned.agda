@@ -117,7 +117,7 @@ run-before (_ ∷ xs) (_ Run.∷ run) (there i)   = run-before xs run i
 -- THE SCANNED STREAM HOLDS WHAT ITS SOURCE PROMISES: a row it shows is
 -- one a run met of the source lays out, a step's output, which is what
 -- the step read or a stop, or the source's end.
-module Scanned (m : Maybe ℕ) {Γ B} op (s : Obs Timeline Γ (Maybe (Input B))) (ρ : DenEnv Γ) P cs (g : GoodEnv ρ) (ok : Ok (Hots ρ) P)
+module Scanned (m : Cut) {Γ B} op (s : Obs Timeline Γ (Maybe (Input B))) (ρ : DenEnv Γ) P cs (g : GoodEnv ρ) (ok : Ok (Hots ρ) P)
                {D : Pos → Set} (dn : ∀ {k y} → k ≼ y → D y → D k) (ci : CombIn D op (enter (ev m s ρ) P) cs) where
   M = enter (ev m s ρ) P
   S = enter (ev m (each proj₂ (scan (react op) init s)) ρ) P

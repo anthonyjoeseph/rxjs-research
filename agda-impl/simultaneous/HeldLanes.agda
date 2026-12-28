@@ -123,14 +123,12 @@ module _ {X : Set} {H : Pos → Set} (keep : X → Bool) (d : Den X) (s : Pos) (
 lane-take : ∀ m {Γ X} (keep : X → Bool) (o : Obs Timeline Γ X) (ρ : DenEnv Γ) → GoodEnv ρ → ∀ s → Ok (Hots ρ) s
           → ∀ {k a} → enter (ev m (takeWhile true keep o) ρ) s k (out a) → T (not (keep a))
           → Σ Pos λ w → k ≡ w ⊕ [ ix 0 ] × enter (ev m (takeWhile true keep o) ρ) s (w ⊕ [ last ]) end
-lane-take nothing  keep o ρ g s ok = take-fail keep (ev nothing o ρ) s (inv-ev nothing o ρ g s ok)
-lane-take (just n) keep o ρ g s ok = take-fail keep (ev (just n) o ρ) s (inv-ev (just n) o ρ g s ok)
+lane-take (cut K n) keep o ρ g s ok = take-fail keep (ev (cut K n) o ρ) s (inv-ev (cut K n) o ρ g s ok)
 
 lane-once : ∀ m {Γ X} (keep : X → Bool) (o : Obs Timeline Γ X) (ρ : DenEnv Γ) → GoodEnv ρ → ∀ s → Ok (Hots ρ) s
           → ∀ {k k′ a a′} → enter (ev m (takeWhile true keep o) ρ) s k (out a) → T (not (keep a))
           → enter (ev m (takeWhile true keep o) ρ) s k′ (out a′) → T (not (keep a′)) → k ≡ k′
-lane-once nothing  keep o ρ g s ok = take-once keep (ev nothing o ρ) s (inv-ev nothing o ρ g s ok)
-lane-once (just n) keep o ρ g s ok = take-once keep (ev (just n) o ρ) s (inv-ev (just n) o ρ g s ok)
+lane-once (cut K n) keep o ρ g s ok = take-once keep (ev (cut K n) o ρ) s (inv-ev (cut K n) o ρ g s ok)
 
 -- No lane mark is read above a flatMap.
 lane-routing : ∀ {mk} → mk ≡ laneStart ⊎ Σ ℕ (λ kd → mk ≡ laneDone kd) → Routing mk → ⊥

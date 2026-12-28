@@ -507,8 +507,7 @@ module CombEnd (Φ : FlatCtx) where
       ... | inj₂ refl = ⊥-elim (ne (InvAt.func I₁ (proj₁ σk) (proj₁ ry)))
 
       after-y : ∀ c′ → cursor nothing rs₀ ≡ c′ → After c′ y
-      after-y nothing  _  = tt
-      after-y (just k) eq with cursor-in nothing rs₀ eq
+      after-y (cut K k) eq with cursor-in nothing rs₀ eq
       ... | inj₁ ()
       ... | inj₂ (e , i) = row-before (proj₁ (run-row∈ rσ₀ i)) (λ ee → bproj-end pr₀ (subst (λ x → (k , x) ∈ rs₀) ee i))
 

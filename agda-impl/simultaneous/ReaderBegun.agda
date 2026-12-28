@@ -257,8 +257,7 @@ module ReadBegun {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env
 
 first-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ) (env : DenEnv Δ) cs → GoodEnv env
                 → (eh : EnvHeld ρ env cs) → FirstD eh (ev m (elab ρ (connected i)) env)
-first-connected nothing  ρ i env cs g eh p ok fr ep = ReadBegun.first eh i fr
-first-connected (just n) ρ i env cs g eh p ok fr ep = ReadBegun.first eh i fr
+first-connected (cut K n) ρ i env cs g eh p ok fr ep = ReadBegun.first eh i fr
 
 -- A READ OF A BINDER SENDS ROWS OF EVERY SORT ITS BINDERS SEND: it shows
 -- the binder's own rows, each a sort's when the binder's annotated row
@@ -320,8 +319,7 @@ read-sends {Γ} ρ i env eh S p ok bo own cl {y} {e} r = row e r
 
 sends-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ) (env : DenEnv Δ) cs → GoodEnv env
                 → (eh : EnvHeld ρ env cs) → SendsD eh (ev m (elab ρ (connected i)) env)
-sends-connected nothing  ρ i env cs g eh S p ok fr ep = read-sends ρ i env eh S p ok
-sends-connected (just n) ρ i env cs g eh S p ok fr ep = read-sends ρ i env eh S p ok
+sends-connected (cut K n) ρ i env cs g eh S p ok fr ep = read-sends ρ i env eh S p ok
 
 -- A READER OWNS WHAT ITS BINDER GAVE IT IN ITS OWN INSTANT.  Its row
 -- under a binder's end, read by its own world, is its own end of its
@@ -661,29 +659,20 @@ module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
 
 own-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ)
               → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → OwnD eh (ev m (elab ρ (connected i)) env)
-own-connected nothing  ρ i env cs g eh p ok fr ep = ReadOwn.own eh i ok fr ep
-own-connected (just n) ρ i env cs g eh p ok fr ep = ReadOwn.own eh i ok fr ep
+own-connected (cut K n) ρ i env cs g eh p ok fr ep = ReadOwn.own eh i ok fr ep
 
 unlisted-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ)
                    → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → UnlistedD eh (ev m (elab ρ (connected i)) env)
-unlisted-connected nothing  ρ i env cs g eh p ok fr ep = ReadBegun.unlisted eh i fr
-unlisted-connected (just n) ρ i env cs g eh p ok fr ep = ReadBegun.unlisted eh i fr
+unlisted-connected (cut K n) ρ i env cs g eh p ok fr ep = ReadBegun.unlisted eh i fr
 
 own-held-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ)
                    → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → OwnHD eh (ev m (elab ρ (connected i)) env)
-own-held-connected nothing  ρ i env cs g eh p ok fr ep = ReadOwn.own-h eh i ok fr ep
-own-held-connected (just n) ρ i env cs g eh p ok fr ep = ReadOwn.own-h eh i ok fr ep
+own-held-connected (cut K n) ρ i env cs g eh p ok fr ep = ReadOwn.own-h eh i ok fr ep
 
 held-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ) → IH m ρ (connected i)
-held-connected nothing  ρ i = ih (λ env cs g eh p ok fr ep → Reader.held (EnvHeld.bound eh i) p (apart-at (proj₁ fr) i) ep
-                                 (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok)) (placed-connected nothing ρ i) (first-connected nothing ρ i)
-                                 (sends-connected nothing ρ i)
-                                 (own-connected nothing ρ i)
-                                 (own-held-connected nothing ρ i)
-                                 (unlisted-connected nothing ρ i)
-held-connected (just n) ρ i = ih (λ env cs g eh p ok fr ep → Reader.held (EnvHeld.bound eh i) p (apart-at (proj₁ fr) i) ep
-                                 (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok)) (placed-connected (just n) ρ i) (first-connected (just n) ρ i)
-                                 (sends-connected (just n) ρ i)
-                                 (own-connected (just n) ρ i)
-                                 (own-held-connected (just n) ρ i)
-                                 (unlisted-connected (just n) ρ i)
+held-connected (cut K n) ρ i = ih (λ env cs g eh p ok fr ep → Reader.held (EnvHeld.bound eh i) p (apart-at (proj₁ fr) i) ep
+                                 (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok)) (placed-connected (cut K n) ρ i) (first-connected (cut K n) ρ i)
+                                 (sends-connected (cut K n) ρ i)
+                                 (own-connected (cut K n) ρ i)
+                                 (own-held-connected (cut K n) ρ i)
+                                 (unlisted-connected (cut K n) ρ i)

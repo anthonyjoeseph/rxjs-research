@@ -42,7 +42,7 @@ closing-quiet (instEmit (value _) _) (here refl) (_ , ())
 closing-quiet (instEmit (value _) _) (there ())
 closing-quiet (instEmit (mark _) _)  ()
 
-module CloseDone (m : Maybe ℕ) {Δ A B} (t : EmissionSet (IE A)) (env : DenEnv Δ) (L : Lawful t) (s : Pos)
+module CloseDone (m : Cut) {Δ A B} (t : EmissionSet (IE A)) (env : DenEnv Δ) (L : Lawful t) (s : Pos)
                  (past : ∀ zs {k e} → t k e → (s ⊕ zs) ≺ k) where
 
   ρ : DenEnv (IE A ∷ Δ)
@@ -53,16 +53,13 @@ module CloseDone (m : Maybe ℕ) {Δ A B} (t : EmissionSet (IE A)) (env : DenEnv
 
   private
     closer-op′ : ∀ m′ → ev m′ (closer {Δ} {A} {B}) ρ ≡ Op.flatMap (mergeᶠ (just 1)) (λ b → ev m′ (Clo {Δ} {A} {B} b) ρ) (Op.of (true ∷ false ∷ []))
-    closer-op′ nothing  = refl
-    closer-op′ (just _) = refl
+    closer-op′ (cut K _) = refl
 
     first-op′ : ∀ m′ → ev m′ (Clo {Δ} {A} {B} true) ρ ≡ Op.flatMap (mergeᶠ nothing) (λ x → Op.of (closing {A} {B} x)) (hot t)
-    first-op′ nothing  = refl
-    first-op′ (just _) = refl
+    first-op′ (cut K _) = refl
 
     second-op′ : ∀ m′ → ev m′ (Clo {Δ} {A} {B} false) ρ ≡ Op.of (marked {B} outerDone ∷ [])
-    second-op′ nothing  = refl
-    second-op′ (just _) = refl
+    second-op′ (cut K _) = refl
 
   first-op : G true ≡ Op.flatMap (mergeᶠ nothing) (λ x → Op.of (closing {A} {B} x)) (hot t)
   first-op = first-op′ m

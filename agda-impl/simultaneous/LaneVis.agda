@@ -117,19 +117,16 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
     where
       sh-at : ∀ m {y a} → enter (ev m (Sh ρ′ o ρ lanePart) (hot t ∷ ρ)) p y (out a)
             → enter (Op.flatMap (mergeᶠ (just 1)) (λ c → ev m (laneSrc ρ′ o lanePart c) (hot t ∷ ρ)) (Op.of (true ∷ false ∷ []))) p y (out a)
-      sh-at nothing  r = r
-      sh-at (just _) r = r
+      sh-at (cut K _) r = r
   ... | _ , _ , _ , _ , (at-out , _) , _ , (l , _) = ⊥-elim (blk m l)
     where
       blk : ∀ m {s y a} → enter (ev m (laneSrc ρ′ o lanePart true) (hot t ∷ ρ)) s y (out a) → ⊥
-      blk nothing  {s} l with each-one (λ _ → []) (hot t) s l
-      ... | _ , _ , _ , ()
-      blk (just _) {s} l with each-one (λ _ → []) (hot t) s l
+      blk (cut K _) {s} l with each-one (λ _ → []) (hot t) s l
       ... | _ , _ , _ , ()
   ... | _ , _ , _ , s , (on-out at-out , _) , _ , (l , _) = pu s l
   ... | _ , _ , _ , _ , (on-out (on-out ()) , _) , _ , _
 
-  module _ (m : Maybe ℕ) (pu : ∀ {t} → Undone (ev m (elab ρ′ o) (hot t ∷ ρ))) where
+  module _ (m : Cut) (pu : ∀ {t} → Undone (ev m (elab ρ′ o) (hot t ∷ ρ))) where
     open C ρ′ o ρ m using (MM; Sv; Fr; H₁; H₂; Bp; ct-read)
     open Lift ρ′ o ρ using (p1→)
 

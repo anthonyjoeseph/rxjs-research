@@ -104,7 +104,7 @@ open import Data.Sum using ([_,_]′)
 record Bound {X : Set} (d : Den (AIE X)) (cs : List Pos) : Set₁ where
   field
     {Θ}   : List Set
-    m     : Maybe ℕ
+    m     : Cut
     src   : Obs Timeline Θ (IE X)
     env   : DenEnv Θ
     at    : Pos
@@ -442,8 +442,7 @@ module Binds {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : D
 
 -- An elaborated program ends no lane where its binders end none.
 ev-undone : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvU ρ env → Undone (ev m (elab ρ o) env)
-ev-undone nothing  ρ o env eu = elab-undone⟦⟧ ρ o env eu
-ev-undone (just n) ρ o env eu = elab-undoneᵃ n ρ o env eu
+ev-undone (cut K n) ρ o env eu = elab-undoneᵃ n ρ o env eu
 
 -- An annotated source ends no lane where the source ends none.
 ann-ev : ∀ m {Θ X} (src : Obs Timeline Θ (IE X)) (env : DenEnv Θ) → Undone (ev m src env) → AUndone (ev m (annotate src) env)

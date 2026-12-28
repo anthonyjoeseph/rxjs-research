@@ -597,51 +597,35 @@ module _ {Δ : List Set} (env : DenEnv Δ) where
   tk-rows s (on-out at-end , _)   = (_ , refl) , tt
 
   fc-true : ∀ m {A} (c : Timeline A) s {y e} → enter (ev m (map val (cold c)) env) s y e → Place One s y × Tickless e
-  fc-true nothing  c s r = map-cold c s r
-  fc-true (just _) c s r = map-cold c s r
+  fc-true (cut K _) c s r = map-cold c s r
 
   fc-false : ∀ m {A} s {y e} → enter (ev m (of (cdone {A} ∷ [])) env) s y e → (y ≡ s ⊕ [ ix 0 ] ⊎ y ≡ s ⊕ [ last ]) × Tickless e
-  fc-false nothing  s r = cd-rows s r
-  fc-false (just _) s r = cd-rows s r
+  fc-false (cut K _) s r = cd-rows s r
 
   fm-true : ∀ m {A} (c : Timeline A) s {y e} → enter (ev m (concatˢ (map val (cold c)) (of (cdone ∷ []))) env) s y e
           → enter (Op.flatMap (mergeᶠ (just 1)) (λ b → ev m (if b then map val (cold c) else of (cdone ∷ [])) env) (Op.of (true ∷ false ∷ []))) s y e
-  fm-true nothing  c s r = r
-  fm-true (just _) c s r = r
+  fm-true (cut K _) c s r = r
 
   fm-false : ∀ m {A} s {y e} → enter (ev m (of (tick {A} ∷ [])) env) s y e → s ⊑ y × Ticks e
-  fm-false nothing  s r = tk-rows s r
-  fm-false (just _) s r = tk-rows s r
+  fm-false (cut K _) s r = tk-rows s r
 
   render-in : ∀ m {A} (x : Bool × Tag A) s {y e} → enter (ev m (render x) env) s y e → Rendered s y
-  render-in nothing  (false , val a) s (r , _) = one-in s _ r
-  render-in nothing  (true , val a)  s r       = rv-in a s r
-  render-in nothing  (true , cdone)  s r       = cd-in s r
-  render-in nothing  (false , cdone) s r       = em-in s r
-  render-in nothing  (false , tick)  s r       = em-in s r
-  render-in nothing  (true , tick)   s r       = em-in s r
-  render-in (just _) (false , val a) s (r , _) = one-in s _ r
-  render-in (just _) (true , val a)  s r       = rv-in a s r
-  render-in (just _) (true , cdone)  s r       = cd-in s r
-  render-in (just _) (false , cdone) s r       = em-in s r
-  render-in (just _) (false , tick)  s r       = em-in s r
-  render-in (just _) (true , tick)   s r       = em-in s r
+  render-in (cut K _) (false , val a) s (r , _) = one-in s _ r
+  render-in (cut K _) (true , val a)  s r       = rv-in a s r
+  render-in (cut K _) (true , cdone)  s r       = cd-in s r
+  render-in (cut K _) (false , cdone) s r       = em-in s r
+  render-in (cut K _) (false , tick)  s r       = em-in s r
+  render-in (cut K _) (true , tick)   s r       = em-in s r
 
   render-begin : ∀ m {A} (x : Bool × Tag A) s {y n} → enter (ev m (render x) env) s y (out (instEmit (mark begin) n)) → Late x
-  render-begin nothing  (false , val a) s (on-out () , _)
-  render-begin nothing  (true , val a)  s _ = tt
-  render-begin nothing  (true , cdone)  s _ = tt
-  render-begin nothing  (false , cdone) s (() , _)
-  render-begin nothing  (false , tick)  s (() , _)
-  render-begin nothing  (true , tick)   s (() , _)
-  render-begin (just _) (false , val a) s (on-out () , _)
-  render-begin (just _) (true , val a)  s _ = tt
-  render-begin (just _) (true , cdone)  s _ = tt
-  render-begin (just _) (false , cdone) s (() , _)
-  render-begin (just _) (false , tick)  s (() , _)
-  render-begin (just _) (true , tick)   s (() , _)
+  render-begin (cut K _) (false , val a) s (on-out () , _)
+  render-begin (cut K _) (true , val a)  s _ = tt
+  render-begin (cut K _) (true , cdone)  s _ = tt
+  render-begin (cut K _) (false , cdone) s (() , _)
+  render-begin (cut K _) (false , tick)  s (() , _)
+  render-begin (cut K _) (true , tick)   s (() , _)
 
-  module Cold (m : Maybe ℕ) {A : Set} (c : Timeline A) =
+  module Cold (m : Cut) {A : Set} (c : Timeline A) =
     Core (λ b → ev m (if b then map val (cold c) else of (cdone ∷ [])) env)
          (λ b → ev m (if b then concatˢ (map val (cold c)) (of (cdone ∷ [])) else of (tick ∷ [])) env)
          (λ x → ev m (render x) env)

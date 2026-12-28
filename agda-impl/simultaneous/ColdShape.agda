@@ -606,50 +606,35 @@ cd-out s (map-out (on-out (on-skip ()) , _) , _)
 module _ {Δ : List Set} (env : DenEnv Δ) where
 
   lf-rows : ∀ m {A} (c : Timeline A) s {y e} → enter (ev m (map val (cold c)) env) s y e → Leaf s y e
-  lf-rows nothing  c s r = lf-map c s r
-  lf-rows (just _) c s r = lf-map c s r
+  lf-rows (cut K _) c s r = lf-map c s r
 
   lf-vals : ∀ m {A} (c : Timeline A) s {y v} → enter (ev m (map val (cold c)) env) s y (out v) → IsVal v
-  lf-vals nothing  c s (map-out _ , _) = tt
-  lf-vals (just _) c s (map-out _ , _) = tt
+  lf-vals (cut K _) c s (map-out _ , _) = tt
 
   lf-uniqs : ∀ m {A} (c : Timeline A) s {c₁ c₂} → enter (ev m (map val (cold c)) env) s c₁ end → enter (ev m (map val (cold c)) env) s c₂ end → c₁ ≡ c₂
-  lf-uniqs nothing  c s (map-end (x , _) , _) (map-end (x′ , _) , _) = ine-end x x′
-  lf-uniqs (just _) c s (map-end (x , _) , _) (map-end (x′ , _) , _) = ine-end x x′
+  lf-uniqs (cut K _) c s (map-end (x , _) , _) (map-end (x′ , _) , _) = ine-end x x′
 
   lf-bes : ∀ m {A} (c : Timeline A) s {y e c′} → enter (ev m (map val (cold c)) env) s y e → enter (ev m (map val (cold c)) env) s c′ end → y ≼ c′
-  lf-bes nothing  c s r r′ = be-map c s r r′
-  lf-bes (just _) c s r r′ = be-map c s r r′
+  lf-bes (cut K _) c s r r′ = be-map c s r r′
 
   fc-outs : ∀ m {A} s {y v} → enter (ev m (of (cdone {A} ∷ [])) env) s y (out v) → y ≡ s ⊕ [ ix 0 ] × v ≡ cdone
-  fc-outs nothing  s (at-out , _)      = refl , refl
-  fc-outs nothing  s (on-out () , _)
-  fc-outs (just _) s (at-out , _)      = refl , refl
-  fc-outs (just _) s (on-out () , _)
+  fc-outs (cut K _) s (at-out , _)      = refl , refl
+  fc-outs (cut K _) s (on-out () , _)
 
   fc-ends : ∀ m {A} s {y} → enter (ev m (of (cdone {A} ∷ [])) env) s y end → y ≡ s ⊕ [ last ]
-  fc-ends nothing  s (on-out at-end , _) = refl
-  fc-ends (just _) s (on-out at-end , _) = refl
+  fc-ends (cut K _) s (on-out at-end , _) = refl
 
   fm-ticks : ∀ m {A} s → enter (ev m (of (tick {A} ∷ [])) env) s (s ⊕ [ ix 0 ]) (out tick)
-  fm-ticks nothing  s = at-out , of-reach s 0 (tick ∷ []) {s ⊕ [ ix 0 ]} {out tick}
-  fm-ticks (just _) s = at-out , of-reach s 0 (tick ∷ []) {s ⊕ [ ix 0 ]} {out tick}
+  fm-ticks (cut K _) s = at-out , of-reach s 0 (tick ∷ []) {s ⊕ [ ix 0 ]} {out tick}
 
   r-outs : ∀ m {A} (x : Bool × Tag A) s {y v} → enter (ev m (render x) env) s y (out v) → ROut x s y v
-  r-outs nothing  (false , val a) s (at-out , _)    = refl , refl
-  r-outs nothing  (false , val a) s (on-out () , _)
-  r-outs nothing  (true , val a)  s r               = rv-out a s r
-  r-outs nothing  (true , cdone)  s r               = cd-out s r
-  r-outs nothing  (false , cdone) s (() , _)
-  r-outs nothing  (false , tick)  s (() , _)
-  r-outs nothing  (true , tick)   s (() , _)
-  r-outs (just _) (false , val a) s (at-out , _)    = refl , refl
-  r-outs (just _) (false , val a) s (on-out () , _)
-  r-outs (just _) (true , val a)  s r               = rv-out a s r
-  r-outs (just _) (true , cdone)  s r               = cd-out s r
-  r-outs (just _) (false , cdone) s (() , _)
-  r-outs (just _) (false , tick)  s (() , _)
-  r-outs (just _) (true , tick)   s (() , _)
+  r-outs (cut K _) (false , val a) s (at-out , _)    = refl , refl
+  r-outs (cut K _) (false , val a) s (on-out () , _)
+  r-outs (cut K _) (true , val a)  s r               = rv-out a s r
+  r-outs (cut K _) (true , cdone)  s r               = cd-out s r
+  r-outs (cut K _) (false , cdone) s (() , _)
+  r-outs (cut K _) (false , tick)  s (() , _)
+  r-outs (cut K _) (true , tick)   s (() , _)
 
   parts : ∀ m {A} → Timeline A → ColdParts A
   ColdParts.Fc       (parts m c) = λ b → ev m (if b then map val (cold c) else of (cdone ∷ [])) env
@@ -670,9 +655,8 @@ module _ {Δ : List Set} (env : DenEnv Δ) where
   ColdParts.fm-tick  (parts m c) = fm-ticks m
   ColdParts.r-out    (parts m c) = r-outs m
 
-  module ShapeOf (m : Maybe ℕ) {A : Set} (c : Timeline A) = Shape (parts m c)
+  module ShapeOf (m : Cut) {A : Set} (c : Timeline A) = Shape (parts m c)
 
 -- EVERY ROW OF THE COLD SHOWN IS ONE OF ITS SHAPES.
 cold-rows : ∀ m {Δ A} (c : Timeline A) (env : DenEnv Δ) p {y e} → enter (ev m (coldˢ c) env) p y e → Visible e → ColdRow p y e
-cold-rows nothing  c env p (r , _) = ShapeOf.Mgs.top-row env nothing c p r
-cold-rows (just n) c env p (r , _) = ShapeOf.Mgs.top-row env (just n) c p r
+cold-rows (cut K n) c env p (r , _) = ShapeOf.Mgs.top-row env (cut K n) c p r

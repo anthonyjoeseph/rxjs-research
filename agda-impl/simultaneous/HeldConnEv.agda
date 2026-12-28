@@ -142,8 +142,7 @@ widen b = record
 -- it finds few rows there, for every size of the reach.
 shows-ev : ∀ m {Δ X} (A′ : Obs Timeline Δ X) (env : DenEnv Δ) → GoodEnv env → ∀ p → Ok (Hots env) p
          → Shows (enter (ev m A′ env) p)
-shows-ev nothing  A′ env g p ok = k-shows λ n → sk-⟦⟧ n A′ env g p ok
-shows-ev (just k) A′ env g p ok = k-shows λ n → sk-approx n k A′ env g p ok
+shows-ev (cut K k) A′ env g p ok = k-shows λ n → sk-cutev n K k A′ env g p ok
 
 -- A connect shows its body, read over its source made hot.
 conn-ev : ∀ m {Δ X B} (A′ : Obs Timeline Δ X) (B′ : Obs Timeline (X ∷ Δ) (IE B)) (env : DenEnv Δ) cs → GoodEnv env
@@ -153,24 +152,15 @@ conn-ev : ∀ m {Δ X B} (A′ : Obs Timeline Δ X) (B′ : Obs Timeline (X ∷ 
            → HeldIn (Few (enter (ev m A′ env) (p ⊕ [ ix 1 ])))
                     (enter (ev m B′ (hot (Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) ∷ env)) (p ⊕ [ ix 0 ])) ((p ⊕ [ ix 0 ]) ∷ p ∷ cs))
         → Held (enter (ev m (connect A′ B′) env) p) (p ∷ cs)
-conn-ev nothing A′ B′ env cs g p ok ep k =
-  held-conn (⟦ A′ ⟧ env) (λ h → ⟦ B′ ⟧ (h ∷ env)) Is IF p ok cs (shows-ev nothing A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok))
+conn-ev (cut K n) A′ B′ env cs g p ok ep k =
+  held-conn (cutev K n A′ env) (λ h → cutev K n B′ (h ∷ env)) Is IF p ok cs (shows-ev (cut K n) A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok))
     (k L ok′ (early-inst [ ix 0 ] ep))
   where
-    Is = inv-⟦⟧ A′ env g
-    IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (⟦ B′ ⟧ (hot t ∷ env))
-    IF L = inv-⟦⟧ B′ (hot _ ∷ env) (good-cons L g)
-    L = src-lawful {s = ⟦ A′ ⟧ env} {F = λ h → ⟦ B′ ⟧ (h ∷ env)} Is IF p ok
-    ok′ = body-ok {s = ⟦ A′ ⟧ env} {F = λ h → ⟦ B′ ⟧ (h ∷ env)} Is IF p ok
-conn-ev (just n) A′ B′ env cs g p ok ep k =
-  held-conn (approx n A′ env) (λ h → approx n B′ (h ∷ env)) Is IF p ok cs (shows-ev (just n) A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok))
-    (k L ok′ (early-inst [ ix 0 ] ep))
-  where
-    Is = inv-approx n A′ env g
-    IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (approx n B′ (hot t ∷ env))
-    IF L = inv-approx n B′ (hot _ ∷ env) (good-cons L g)
-    L = src-lawful {s = approx n A′ env} {F = λ h → approx n B′ (h ∷ env)} Is IF p ok
-    ok′ = body-ok {s = approx n A′ env} {F = λ h → approx n B′ (h ∷ env)} Is IF p ok
+    Is = inv-good K n A′ env g
+    IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (cutev K n B′ (hot t ∷ env))
+    IF L = inv-good K n B′ (hot _ ∷ env) (good-cons L g)
+    L = src-lawful {s = cutev K n A′ env} {F = λ h → cutev K n B′ (h ∷ env)} Is IF p ok
+    ok′ = body-ok {s = cutev K n A′ env} {F = λ h → cutev K n B′ (h ∷ env)} Is IF p ok
 
 -- A connect's rows are its body's, read past the source made hot.
 placed-conn : ∀ m {Δ X B} (A′ : Obs Timeline Δ X) (B′ : Obs Timeline (X ∷ Δ) (IE B)) (env : DenEnv Δ) → GoodEnv env
@@ -179,19 +169,13 @@ placed-conn : ∀ m {Δ X B} (A′ : Obs Timeline Δ X) (B′ : Obs Timeline (X 
                → Ok (Hots env ∪ʰ Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) (p ⊕ [ ix 0 ])
                → Placed G (enter (ev m B′ (hot (Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) ∷ env)) (p ⊕ [ ix 0 ])))
             → Placed F (enter (ev m (connect A′ B′) env) p)
-placed-conn nothing A′ B′ env g gf p ok k (Connecting.body x , _) sh =
-  gf (k (src-lawful {s = ⟦ A′ ⟧ env} {F = λ h → ⟦ B′ ⟧ (h ∷ env)} Is IF p ok) (body-ok {s = ⟦ A′ ⟧ env} {F = λ h → ⟦ B′ ⟧ (h ∷ env)} Is IF p ok) x sh)
+placed-conn (cut K n) A′ B′ env g gf p ok k (Connecting.body x , _) sh =
+  gf (k (src-lawful {s = cutev K n A′ env} {F = λ h → cutev K n B′ (h ∷ env)} Is IF p ok)
+        (body-ok {s = cutev K n A′ env} {F = λ h → cutev K n B′ (h ∷ env)} Is IF p ok) x sh)
   where
-    Is = inv-⟦⟧ A′ env g
-    IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (⟦ B′ ⟧ (hot t ∷ env))
-    IF L = inv-⟦⟧ B′ (hot _ ∷ env) (good-cons L g)
-placed-conn (just n) A′ B′ env g gf p ok k (Connecting.body x , _) sh =
-  gf (k (src-lawful {s = approx n A′ env} {F = λ h → approx n B′ (h ∷ env)} Is IF p ok)
-        (body-ok {s = approx n A′ env} {F = λ h → approx n B′ (h ∷ env)} Is IF p ok) x sh)
-  where
-    Is = inv-approx n A′ env g
-    IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (approx n B′ (hot t ∷ env))
-    IF L = inv-approx n B′ (hot _ ∷ env) (good-cons L g)
+    Is = inv-good K n A′ env g
+    IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (cutev K n B′ (hot t ∷ env))
+    IF L = inv-good K n B′ (hot _ ∷ env) (good-cons L g)
 
 -- A FLATMAP'S SCAN HOLDS, read past the connects that share its outer:
 -- the trigger at `p ⊕ [ ix 1 ]`, the outer as its lane, the closer,
@@ -201,12 +185,10 @@ placed-conn (just n) A′ B′ env g gf p ok k (Connecting.body x , _) sh =
 -- meaning and every approximant.
 ev-none : ∀ m {Γ X} (s : Obs Timeline Γ (Maybe X)) (env : DenEnv Γ) P {q}
         → enter (ev m (takeWhile false going s) env) P q (out nothing) → ⊥
-ev-none nothing  s env P (TakeWhile.pass _ () _ , _)
-ev-none nothing  s env P (TakeWhile.fail _ _ _ () , _)
-ev-none (just n) s env P (TakeWhile.pass _ () _ , _)
-ev-none (just n) s env P (TakeWhile.fail _ _ _ () , _)
+ev-none (cut K n) s env P (TakeWhile.pass _ () _ , _)
+ev-none (cut K n) s env P (TakeWhile.fail _ _ _ () , _)
 
-module FlatHots (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
+module FlatHots (m : Cut) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
                 (s : Obs Timeline Γ A) (env : DenEnv Δ) (p : Pos) where
 
   g : A → Part → Bool → Obs Timeline (⊤ ∷ IE B ∷ IE A ∷ ⊤ ∷ Δ) (IE B)

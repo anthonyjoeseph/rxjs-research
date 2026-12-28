@@ -422,8 +422,7 @@ pos-sb p = trans (cong (_⊕ [ ix 1 ]) (assoc³ p (ix 0) (ix 1) (ix 0))) (⊕-as
 -- Either reading of the waiting lane.
 blk : ∀ m {Δ A} (env : DenEnv Δ) (r sb : Pos) (lt : sb ≺ (r ⊕ [ last ]))
     → Blocked (ev m (blockˢ {X = IE A}) (hot (Proper (enter (ev m empty env) r)) ∷ env)) sb ((r ⊕ [ last ]) ⊕ [ sub sb ])
-blk nothing  env r sb lt = Blk.blocked r sb lt
-blk (just n) env r sb lt = Blk.blocked r sb lt
+blk (cut K n) env r sb lt = Blk.blocked r sb lt
 
 -- A share's places: its outer's, its waiting lane's subscription, and
 -- that lane's end, past the empty source's.
@@ -449,7 +448,7 @@ module Spots (p : Pos) where
   e₁≺cb : (P ⊕ [ last ]) ≺ cb
   e₁≺cb = subst₂ _≺_ (sym (assoc³ p (ix 0) (ix 1) last)) (sym eq-cb) (≺-part p (ix 1 ∷ last ∷ []) (last ∷ sub sb ∷ []) refl)
 
-module Trig (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
+module Trig (m : Cut) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
             (g : GoodEnv env) (ok : Ok (Hots env) p) (ep : Early p) {F : Pos → Set} (ad : Adm (Hots env) F) (fr : F p) where
 
   σ₀ : EmissionSet ⊤
@@ -528,5 +527,4 @@ held-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ
                HeldD (Hots (hot σ₀ ∷ env)) F (ev m (elab (λ i → there (ρ i)) s) (hot σ₀ ∷ env)) cs
              → Held (enter (ev m (flatMap (mergeᶠ (just 1)) (λ c → srcLane ρ s c) (of (true ∷ false ∷ []))) (hot σ₀ ∷ env)) ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ]))
                     (((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) ∷ p ∷ cs)
-held-trigger nothing  ρ s env cs p g ok ep ad fr hd = Trig.held nothing ρ s env cs p g ok ep ad fr hd
-held-trigger (just n) ρ s env cs p g ok ep ad fr hd = Trig.held (just n) ρ s env cs p g ok ep ad fr hd
+held-trigger (cut K n) ρ s env cs p g ok ep ad fr hd = Trig.held (cut K n) ρ s env cs p g ok ep ad fr hd

@@ -90,56 +90,46 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 
 -- A take of the meaning or of an approximant is the take of its source's.
 ev-take : ∀ m {Γ X} (k : X → _) (o : Obs Timeline Γ X) (ρ : DenEnv Γ) → ev m (takeWhile true k o) ρ ≡ Op.takeWhile true k (ev m o ρ)
-ev-take nothing  k o ρ = refl
-ev-take (just _) k o ρ = refl
+ev-take (cut K _) k o ρ = refl
 
 -- An `of`, read as the meaning's or an approximant's, is the `of`'s.
 of-to : ∀ m {Γ X} (xs : List X) (ρ : DenEnv Γ) p {y e} → enter (ev m (of xs) ρ) p y e → enter (Op.of xs) p y e
-of-to nothing  xs ρ p r = r
-of-to (just _) xs ρ p r = r
+of-to (cut K _) xs ρ p r = r
 
 of-from : ∀ m {Γ X} (xs : List X) (ρ : DenEnv Γ) p {y e} → enter (Op.of xs) p y e → enter (ev m (of xs) ρ) p y e
-of-from nothing  xs ρ p r = r
-of-from (just _) xs ρ p r = r
+of-from (cut K _) xs ρ p r = r
 
 -- A flatMap read through its parts is the flatMap's.
 flat-from : ∀ m {Γ X Y} op (g : X → Obs Timeline Γ Y) (o : Obs Timeline Γ X) (ρ : DenEnv Γ) p {y e}
           → enter (Op.flatMap op (λ c → ev m (g c) ρ) (ev m o ρ)) p y e → enter (ev m (flatMap op g o) ρ) p y e
-flat-from nothing  op g o ρ p r = r
-flat-from (just _) op g o ρ p r = r
+flat-from (cut K _) op g o ρ p r = r
 
 flat-to : ∀ m {Γ X Y} op (g : X → Obs Timeline Γ Y) (o : Obs Timeline Γ X) (ρ : DenEnv Γ) p {y e}
         → enter (ev m (flatMap op g o) ρ) p y e → enter (Op.flatMap op (λ c → ev m (g c) ρ) (ev m o ρ)) p y e
-flat-to nothing  op g o ρ p r = r
-flat-to (just _) op g o ρ p r = r
+flat-to (cut K _) op g o ρ p r = r
 
 -- A flatMap over an `of`, read as the meaning's or an approximant's, is
 -- the operator's over the `of`.
 flat-of-to : ∀ m {Γ X Y} op (g : X → Obs Timeline Γ Y) (xs : List X) (ρ : DenEnv Γ) p {y e}
            → enter (ev m (flatMap op g (of xs)) ρ) p y e → enter (Op.flatMap op (λ c → ev m (g c) ρ) (Op.of xs)) p y e
-flat-of-to nothing  op g xs ρ p r = r
-flat-of-to (just _) op g xs ρ p r = r
+flat-of-to (cut K _) op g xs ρ p r = r
 
 flat-of-from : ∀ m {Γ X Y} op (g : X → Obs Timeline Γ Y) (xs : List X) (ρ : DenEnv Γ) p {y e}
              → enter (Op.flatMap op (λ c → ev m (g c) ρ) (Op.of xs)) p y e → enter (ev m (flatMap op g (of xs)) ρ) p y e
-flat-of-from nothing  op g xs ρ p r = r
-flat-of-from (just _) op g xs ρ p r = r
+flat-of-from (cut K _) op g xs ρ p r = r
 
 met-flat-of-to : ∀ m {Γ X Y} op (g : X → Obs Timeline Γ Y) (xs : List X) (ρ : DenEnv Γ) p {rs}
                → Met (enter (ev m (flatMap op g (of xs)) ρ) p) rs → Met (enter (Op.flatMap op (λ c → ev m (g c) ρ) (Op.of xs)) p) rs
-met-flat-of-to nothing  op g xs ρ p r = r
-met-flat-of-to (just _) op g xs ρ p r = r
+met-flat-of-to (cut K _) op g xs ρ p r = r
 
 -- A bounded merge's lane over an `of` is the same lane read either way.
 sub-of-to : ∀ m {Γ X Y} n (G : X → Den Y) (xs : List X) (ρ : DenEnv Γ) p {i q s a}
           → Bounded.Sub n G (enter (ev m (of xs) ρ) p) i q s a → Bounded.Sub n G (enter (Op.of xs) p) i q s a
-sub-of-to nothing  n G xs ρ p r = r
-sub-of-to (just _) n G xs ρ p r = r
+sub-of-to (cut K _) n G xs ρ p r = r
 
 sub-of-from : ∀ m {Γ X Y} n (G : X → Den Y) (xs : List X) (ρ : DenEnv Γ) p {i q s a}
             → Bounded.Sub n G (enter (Op.of xs) p) i q s a → Bounded.Sub n G (enter (ev m (of xs) ρ) p) i q s a
-sub-of-from nothing  n G xs ρ p r = r
-sub-of-from (just _) n G xs ρ p r = r
+sub-of-from (cut K _) n G xs ρ p r = r
 
 -- An `each` of nothing over a hot pins nothing: the hot's pins are heard
 -- as skips, and its lanes are empty `of`s.
@@ -336,8 +326,7 @@ module LaneIdle (Λ : LaneCtx) (open LaneCtx Λ)
 
     -- The blocker pins nothing.
     blk-np : ∀ m′ {s′ k r} → enter (ev m′ (x a lanePart true) env′) s′ k (pin r) → ⊥
-    blk-np nothing  {s′} = hot-each-nopin tS s′
-    blk-np (just _) {s′} = hot-each-nopin tS s′
+    blk-np (cut K _) {s′} = hot-each-nopin tS s′
 
     -- THE END'S INSTANT HOLDING FEW ROWS OF THE MERGE, THE SHARE'S MERGE
     -- ENDS THERE: at the program's end, or, the program ending in the

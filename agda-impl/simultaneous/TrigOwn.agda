@@ -50,7 +50,7 @@ row-trig {eh = eh} t {s} {s′} {h} ys eq hr = record
 -- lane's, the source, subscribed at `s₁`, and a reader of the flatMap's
 -- world joined above a source row is a reader of the source's world: the
 -- join lies under no hot row, the empty's end being the trigger's own.
-module TrigOwn (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
+module TrigOwn (m : Cut) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
                (g : GoodEnv env) (ok : Ok (Hots env) p) (ep : Early p) (eh : EnvHeld ρ env cs) (fr : Fresh eh p) where
   open Trig m ρ s env cs p g ok ep (fresh-adm eh) fr
   open Spots p
@@ -144,8 +144,7 @@ own-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ)
             → Own eh (enter (ev m (flatMap (mergeᶠ (just 1)) (λ c → srcLane ρ s c) (of (true ∷ false ∷ []))) (hot σ₀ ∷ env))
                             ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ]))
                      p
-own-trigger nothing  ρ s env cs p g ok ep eh fr od = TrigOwn.own nothing ρ s env cs p g ok ep eh fr od
-own-trigger (just n) ρ s env cs p g ok ep eh fr od = TrigOwn.own (just n) ρ s env cs p g ok ep eh fr od
+own-trigger (cut K n) ρ s env cs p g ok ep eh fr od = TrigOwn.own (cut K n) ρ s env cs p g ok ep eh fr od
 
 own-held-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
                  → (g : GoodEnv env) → Ok (Hots env) p → Early p → (eh : EnvHeld ρ env cs) → Fresh eh p
@@ -154,5 +153,4 @@ own-held-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X �
                  → OwnH eh (enter (ev m (flatMap (mergeᶠ (just 1)) (λ c → srcLane ρ s c) (of (true ∷ false ∷ []))) (hot σ₀ ∷ env))
                                  ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ]))
                           p
-own-held-trigger nothing  ρ s env cs p g ok ep eh fr od = TrigOwn.own-h nothing ρ s env cs p g ok ep eh fr od
-own-held-trigger (just n) ρ s env cs p g ok ep eh fr od = TrigOwn.own-h (just n) ρ s env cs p g ok ep eh fr od
+own-held-trigger (cut K n) ρ s env cs p g ok ep eh fr od = TrigOwn.own-h (cut K n) ρ s env cs p g ok ep eh fr od

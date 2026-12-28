@@ -49,7 +49,7 @@ record FlatCtx : Set₁ where
   no-eta-equality
   constructor flatCtx
   field
-    m   : Maybe ℕ
+    m   : Cut
     {Γ Δ} : List Set
     {A B} : Set
     ρ   : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ

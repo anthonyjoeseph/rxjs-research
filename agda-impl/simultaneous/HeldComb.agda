@@ -61,14 +61,12 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 -- What the scan lays out
 
 -- The meaning, or its n-th approximant.
-ev : Maybe ℕ → ∀ {Γ A} → Obs Timeline Γ A → DenEnv Γ → Den A
-ev nothing  o ρ = ⟦ o ⟧ ρ
-ev (just n) o ρ = approx n o ρ
+ev : Cut → ∀ {Γ A} → Obs Timeline Γ A → DenEnv Γ → Den A
+ev (cut K n) o ρ = cutev K n o ρ
 
 -- Either reads each former by its operator.
 ev-reads : ∀ m → Reads (ev m)
-ev-reads nothing  = sem-reads
-ev-reads (just n) = approx-reads n
+ev-reads (cut K n) = approx-reads n
 
 -- The scan's first state: nothing counted, no output.
 init : ∀ {B} → Out B

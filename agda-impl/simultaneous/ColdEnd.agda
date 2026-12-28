@@ -355,28 +355,20 @@ em-end s = at-end , (s ⊕ [ last ]) ∷ [] , λ { at-end _ _ → here refl }
 module _ {Δ : List Set} (env : DenEnv Δ) where
 
   fc-fins : ∀ m {A} s → enter (ev m (of (cdone {A} ∷ [])) env) s (s ⊕ [ last ]) end
-  fc-fins nothing  s = of-end-row s 0 (cdone ∷ []) , of-reach s 0 (cdone ∷ []) {s ⊕ [ last ]} {end}
-  fc-fins (just _) s = of-end-row s 0 (cdone ∷ []) , of-reach s 0 (cdone ∷ []) {s ⊕ [ last ]} {end}
+  fc-fins (cut K _) s = of-end-row s 0 (cdone ∷ []) , of-reach s 0 (cdone ∷ []) {s ⊕ [ last ]} {end}
 
   fm-fins : ∀ m {A} s → enter (ev m (of (tick {A} ∷ [])) env) s (s ⊕ [ last ]) end
-  fm-fins nothing  s = of-end-row s 0 (tick ∷ []) , of-reach s 0 (tick ∷ []) {s ⊕ [ last ]} {end}
-  fm-fins (just _) s = of-end-row s 0 (tick ∷ []) , of-reach s 0 (tick ∷ []) {s ⊕ [ last ]} {end}
+  fm-fins (cut K _) s = of-end-row s 0 (tick ∷ []) , of-reach s 0 (tick ∷ []) {s ⊕ [ last ]} {end}
 
   r-ends : ∀ m {A} (x : Bool × Tag A) s → enter (ev m (render x) env) s (s ⊕ [ last ]) end
-  r-ends nothing  (false , val a) s = of-end-row s 0 (_ ∷ []) , of-reach s 0 (_ ∷ []) {s ⊕ [ last ]} {end}
-  r-ends nothing  (true , val a)  s = rv-end a s
-  r-ends nothing  (true , cdone)  s = cd-end s
-  r-ends nothing  (false , cdone) s = em-end s
-  r-ends nothing  (false , tick)  s = em-end s
-  r-ends nothing  (true , tick)   s = em-end s
-  r-ends (just _) (false , val a) s = of-end-row s 0 (_ ∷ []) , of-reach s 0 (_ ∷ []) {s ⊕ [ last ]} {end}
-  r-ends (just _) (true , val a)  s = rv-end a s
-  r-ends (just _) (true , cdone)  s = cd-end s
-  r-ends (just _) (false , cdone) s = em-end s
-  r-ends (just _) (false , tick)  s = em-end s
-  r-ends (just _) (true , tick)   s = em-end s
+  r-ends (cut K _) (false , val a) s = of-end-row s 0 (_ ∷ []) , of-reach s 0 (_ ∷ []) {s ⊕ [ last ]} {end}
+  r-ends (cut K _) (true , val a)  s = rv-end a s
+  r-ends (cut K _) (true , cdone)  s = cd-end s
+  r-ends (cut K _) (false , cdone) s = em-end s
+  r-ends (cut K _) (false , tick)  s = em-end s
+  r-ends (cut K _) (true , tick)   s = em-end s
 
-  module EndsOf (m : Maybe ℕ) {A : Set} (c : Timeline A) =
+  module EndsOf (m : Cut) {A : Set} (c : Timeline A) =
     Ends (parts env m c) (fm-backs env m c) (fc-fins m) (fm-fins m) (r-ends m)
 
 ------------------------------------------------------------------------
@@ -387,5 +379,4 @@ module _ {Δ : List Set} (env : DenEnv Δ) where
 cold-cdclose : ∀ m {Δ A} (c : Timeline A) (env : DenEnv Δ) p {T e}
              → enter (ev m (coldˢ c) env) p (B⁰ (cascade T e last)) (out (instEmit (mark begin) (cascade T e last ∙ (ix 1 ∷ ix 0 ∷ ix 1 ∷ []))))
              → enter (ev m (coldˢ c) env) p (cascade T e last ∙ (ix 1 ∷ last ∷ [])) end
-cold-cdclose nothing  c env p x = EndsOf.At.cdclose env nothing c p x
-cold-cdclose (just n) c env p x = EndsOf.At.cdclose env (just n) c p x
+cold-cdclose (cut K n) c env p x = EndsOf.At.cdclose env (cut K n) c p x

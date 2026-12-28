@@ -208,7 +208,5 @@ module SrcFew {B : Set} (op : FlatOp) (d : Den (Maybe (Input B))) (P : Pos)
 -- source read at any subscription.
 few-src : ∀ m {Γ B} op (s : Obs Timeline Γ (Maybe (Input B))) (ρ : DenEnv Γ) P → GoodEnv ρ → Ok (Hots ρ) P
         → ∀ {w} → Few (enter (ev m (each proj₂ (scan (react op) init s)) ρ) P) w → Few (enter (ev m s ρ) P) w
-few-src nothing op s ρ P g ok =
-  SrcFew.src-few op (⟦ s ⟧ ρ) P (InvAt.func (inv-ev nothing (scan (react op) init s) ρ g P ok))
-few-src (just n) op s ρ P g ok =
-  SrcFew.src-few op (ev (just n) s ρ) P (InvAt.func (inv-ev (just n) (scan (react op) init s) ρ g P ok))
+few-src (cut K n) op s ρ P g ok =
+  SrcFew.src-few op (ev (cut K n) s ρ) P (InvAt.func (inv-ev (cut K n) (scan (react op) init s) ρ g P ok))

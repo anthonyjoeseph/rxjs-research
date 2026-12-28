@@ -137,8 +137,7 @@ inv-⟦⟧ʳ (defer l)         ρ U r g = lim-inv {c = λ n → approx n (defer 
 -- Either reading.
 inv-evʳ : ∀ m {Γ A H} (o : Obs Timeline Γ A) (ρ : DenEnv Γ) (U : Vars Γ) → (∀ n → Reads n U o)
         → (∀ {X} (i : X ∈ Γ) → U i → InvD H (lookup ρ i)) → InvD H (ev m o ρ)
-inv-evʳ nothing  o ρ U r g = inv-⟦⟧ʳ o ρ U r g
-inv-evʳ (just n) o ρ U r g = inv-approxʳ n o ρ U (r n) g
+inv-evʳ (cut K n) o ρ U r g = inv-approxʳ n o ρ U (r n) g
 
 -- The same hots, spelt two ways.
 inv-iff : ∀ {A H H′} {d : Den A} → (∀ {h} → H h → H′ h) → (∀ {h} → H′ h → H h) → InvD H d → InvD H′ d

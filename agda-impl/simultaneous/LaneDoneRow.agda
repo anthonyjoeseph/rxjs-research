@@ -61,14 +61,12 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
 
   -- The lane part's third piece, read through the elaboration.
   p2→ : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y e} → enter (ev m (piece {B = B} lanePart 2) (h′ ∷ h ∷ ρ)) s y e → enter (Op.of (ld ∷ [])) s y e
-  p2→ nothing  h h′ s r = r
-  p2→ (just _) h h′ s r = r
+  p2→ (cut K _) h h′ s r = r
 
   p2← : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y e} → enter (Op.of (ld ∷ [])) s y e → enter (ev m (piece {B = B} lanePart 2) (h′ ∷ h ∷ ρ)) s y e
-  p2← nothing  h h′ s r = r
-  p2← (just _) h h′ s r = r
+  p2← (cut K _) h h′ s r = r
 
-  module _ (m : Maybe ℕ) where
+  module _ (m : Cut) where
     open C ρ′ o ρ m using (MM; Fr; H₁; H₂; Bp)
     open Lift.At ρ′ o ρ m using (ShE; FrE; module Up)
 

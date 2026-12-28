@@ -87,26 +87,18 @@ module View {A B : Set} (f : A → Den B) (o : EmissionSet A) where
 -- An elaborated flatMap's policy's joiner, read past finitely many rows, is a row of it.
 real-from : ∀ m op {Γ A B} (F : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) (E : DenEnv Γ) p {k e}
           → Truncate (View.Join (λ a → ev m (F a) E) (enter (ev m s E) p) op) k e → enter (ev m (flatMap op F s) E) p k e
-real-from nothing  (mergeᶠ nothing)  F s E p x = x
-real-from nothing  (mergeᶠ (just _)) F s E p x = x
-real-from nothing  switchᶠ           F s E p x = x
-real-from nothing  exhaustᶠ          F s E p x = x
-real-from (just _) (mergeᶠ nothing)  F s E p x = x
-real-from (just _) (mergeᶠ (just _)) F s E p x = x
-real-from (just _) switchᶠ           F s E p x = x
-real-from (just _) exhaustᶠ          F s E p x = x
+real-from (cut K _) (mergeᶠ nothing)  F s E p x = x
+real-from (cut K _) (mergeᶠ (cut K _)) F s E p x = x
+real-from (cut K _) switchᶠ           F s E p x = x
+real-from (cut K _) exhaustᶠ          F s E p x = x
 
 -- and an elaborated flatMap's row is its policy's joiner's.
 real-to : ∀ m op {Γ A B} (F : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) (E : DenEnv Γ) p {k e}
         → enter (ev m (flatMap op F s) E) p k e → Truncate (View.Join (λ a → ev m (F a) E) (enter (ev m s E) p) op) k e
-real-to nothing  (mergeᶠ nothing)  F s E p x = x
-real-to nothing  (mergeᶠ (just _)) F s E p x = x
-real-to nothing  switchᶠ           F s E p x = x
-real-to nothing  exhaustᶠ          F s E p x = x
-real-to (just _) (mergeᶠ nothing)  F s E p x = x
-real-to (just _) (mergeᶠ (just _)) F s E p x = x
-real-to (just _) switchᶠ           F s E p x = x
-real-to (just _) exhaustᶠ          F s E p x = x
+real-to (cut K _) (mergeᶠ nothing)  F s E p x = x
+real-to (cut K _) (mergeᶠ (cut K _)) F s E p x = x
+real-to (cut K _) switchᶠ           F s E p x = x
+real-to (cut K _) exhaustᶠ          F s E p x = x
 
 -- A JOINER'S VALUE IS A LANE'S, run and not yet cut there.
 join-out : ∀ {A B} op (f : A → Den B) (o : EmissionSet A) {k b} → View.Join f o op k (out b)

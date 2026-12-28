@@ -151,8 +151,7 @@ lane-end : ∀ m {Γ X} (keep : X → Bool) (o : Obs Timeline Γ X) (ρ : DenEnv
          → enter (ev m (takeWhile true keep o) ρ) s c end
          → (Σ Pos λ w → Σ X λ a → c ≡ w ⊕ [ last ] × enter (ev m (takeWhile true keep o) ρ) s (w ⊕ [ ix 0 ]) (out a) × T (not (keep a)))
            ⊎ (enter (ev m o ρ) s c end × ¬ TakeWhile.Failed true keep (enter (ev m o ρ) s) c)
-lane-end nothing  keep o ρ g s ok = take-end keep (ev nothing o ρ) s (inv-ev nothing o ρ g s ok)
-lane-end (just n) keep o ρ g s ok = take-end keep (ev (just n) o ρ) s (inv-ev (just n) o ρ g s ok)
+lane-end (cut K n) keep o ρ g s ok = take-end keep (ev (cut K n) o ρ) s (inv-ev (cut K n) o ρ g s ok)
 
 -- A TAKE'S ROWS ALL LIE BY ITS FAILING VALUE: none passes after it, and
 -- it fails once.
@@ -176,8 +175,7 @@ take-before keep d s (TakeWhile.fail {q = f} x _ nf _ , _) nk (TakeWhile.fail {q
 lane-before : ∀ m {Γ X} (keep : X → Bool) (o : Obs Timeline Γ X) (ρ : DenEnv Γ) (s : Pos) → ∀ {k a k′ a′}
             → enter (ev m (takeWhile true keep o) ρ) s k (out a) → T (not (keep a))
             → enter (ev m (takeWhile true keep o) ρ) s k′ (out a′) → k′ ≼ k
-lane-before nothing  keep o ρ s = take-before keep (ev nothing o ρ) s
-lane-before (just n) keep o ρ s = take-before keep (ev (just n) o ρ) s
+lane-before (cut K n) keep o ρ s = take-before keep (ev (cut K n) o ρ) s
 
 -- A position at or one subscription above another precedes it.
 next-≼ : ∀ {w q} J → w ≡ q ⊎ q ≡ w ⊕ [ sub J ] → w ≼ q

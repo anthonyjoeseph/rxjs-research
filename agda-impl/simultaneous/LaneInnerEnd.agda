@@ -138,10 +138,9 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
   -- The lane part's third piece shows its `laneDone` before it ends.
   pc2-done : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y} → enter (ev m (piece {B = B} lanePart 2) (h′ ∷ h ∷ ρ)) s y end
            → enter (ev m (piece {B = B} lanePart 2) (h′ ∷ h ∷ ρ)) s (s ⊕ [ ix 0 ]) (out ld) × (s ⊕ [ ix 0 ]) ≺ y
-  pc2-done nothing  h h′ s e = (at-out , of-reach s 0 (ld ∷ []) {s ⊕ [ ix 0 ]} {out ld}) , one-done s ld e
-  pc2-done (just _) h h′ s e = (at-out , of-reach s 0 (ld ∷ []) {s ⊕ [ ix 0 ]} {out ld}) , one-done s ld e
+  pc2-done (cut K _) h h′ s e = (at-out , of-reach s 0 (ld ∷ []) {s ⊕ [ ix 0 ]} {out ld}) , one-done s ld e
 
-  module _ (m : Maybe ℕ) where
+  module _ (m : Cut) where
     open C ρ′ o ρ m using (MM; Sv; Ct; Sc; Fr; H₁; H₂; Bp)
 
     -- THE COUNTED STREAM SHOWS ITS `laneDone` BEFORE IT ENDS: it ends

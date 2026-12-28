@@ -515,10 +515,9 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
   open LaneStart using (Sh; lane-eq; sv-eq)
 
   pc0b : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s → enter (ev m (piece {B = B} burstPart 0) (h′ ∷ h ∷ ρ)) s (s ⊕ [ ix 0 ]) (out (marked burstEnd))
-  pc0b nothing  h h′ s = at-out , of-reach s 0 (marked burstEnd ∷ []) {s ⊕ [ ix 0 ]} {out (marked burstEnd)}
-  pc0b (just _) h h′ s = at-out , of-reach s 0 (marked burstEnd ∷ []) {s ⊕ [ ix 0 ]} {out (marked burstEnd)}
+  pc0b (cut K _) h h′ s = at-out , of-reach s 0 (marked burstEnd ∷ []) {s ⊕ [ ix 0 ]} {out (marked burstEnd)}
 
-  module S (m : Maybe ℕ) = Site (LaneStart.pieces ρ′ o ρ m) (pc0b m)
+  module S (m : Cut) = Site (LaneStart.pieces ρ′ o ρ m) (pc0b m)
 
   -- Each part's connect, and the lane part's frame, as the elaboration
   -- builds them.
@@ -526,10 +525,9 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
   inv-sv m k = subst (λ f → InvD (Hots ρ) (f k)) (sv-eq ρ′ o ρ m) (inv-ev m (shareˢ (laneSrc ρ′ o k) (counted (framed k))) ρ g)
 
   inv-fr : ∀ m {h h′} → GoodEnv (h′ ∷ h ∷ ρ) → InvD (Hots (h′ ∷ h ∷ ρ)) (S.Fr m lanePart h h′)
-  inv-fr nothing  g′ = inv-ev nothing  (framed lanePart) (_ ∷ _ ∷ ρ) g′
-  inv-fr (just n) g′ = inv-ev (just n) (framed lanePart) (_ ∷ _ ∷ ρ) g′
+  inv-fr (cut K n) g′ = inv-ev (cut K n) (framed lanePart) (_ ∷ _ ∷ ρ) g′
 
-  module Inv (m : Maybe ℕ) (s : Pos) (oks : Ok (Hots ρ) s) where
+  module Inv (m : Cut) (s : Pos) (oks : Ok (Hots ρ) s) where
     open S m
     open At s using (K; Kb; P; Pb; FB; okK; okKb; OS; FrE; SvE; SbE)
 

@@ -48,8 +48,7 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone
 
 -- Either reading is lawful.
 inv-ev : ∀ m {Γ A} (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → GoodEnv ρ → InvD (Hots ρ) (ev m o ρ)
-inv-ev nothing  o ρ g = inv-⟦⟧ o ρ g
-inv-ev (just n) o ρ g = inv-approx n o ρ g
+inv-ev (cut K n) o ρ g = inv-good K n o ρ g
 
 -- Past its over, a step is as late.
 late-ext : ∀ {q} zs → Valued (rootOf q) × opos (rootOf q) ⊑ q
@@ -467,67 +466,53 @@ flatE : ∀ m {Γ A B Fr} op (g : A → Obs Timeline Γ (IE B)) s (ρ : DenEnv �
       → (∀ a → FitD (Hots ρ) Fr (ev m (g a) ρ))
       → (∀ p → Ok (Hots ρ) p → Fr p → Early p → Outer Fr (enter (ev m s ρ) p))
       → FitD (Hots ρ) Fr (ev m (flatMap op g s) ρ)
-flatE nothing  op g s ρ gd ad Ff od =
-  flat-fitD op {f = λ a → ev nothing (g a) ρ} {d = ev nothing s ρ} ad (inv-ev nothing s ρ gd) (λ a → inv-ev nothing (g a) ρ gd) Ff od
-flatE (just n) op g s ρ gd ad Ff od =
-  flat-fitD op {f = λ a → ev (just n) (g a) ρ} {d = ev (just n) s ρ} ad (inv-ev (just n) s ρ gd) (λ a → inv-ev (just n) (g a) ρ gd) Ff od
+flatE (cut K n) op g s ρ gd ad Ff od =
+  flat-fitD op {f = λ a → ev (cut K n) (g a) ρ} {d = ev (cut K n) s ρ} ad (inv-ev (cut K n) s ρ gd) (λ a → inv-ev (cut K n) (g a) ρ gd) Ff od
 
 takeE : ∀ m {Γ B} i keep (s : Obs Timeline Γ (IE B)) (ρ : DenEnv Γ) {H Fr} → Adm H Fr → (∀ {x y} → T (not (keep x)) → Fine x y → Early y)
       → (∀ {x} → T (not (keep x)) → Shown (out x)) → FitD H Fr (ev m s ρ) → FitD H Fr (ev m (takeWhile i keep s) ρ)
-takeE nothing  i keep s ρ ad fe fs F = take-fit i keep {d = ev nothing s ρ} ad fe fs F
-takeE (just n) i keep s ρ ad fe fs F = take-fit i keep {d = ev (just n) s ρ} ad fe fs F
+takeE (cut K n) i keep s ρ ad fe fs F = take-fit i keep {d = ev (cut K n) s ρ} ad fe fs F
 
 connE : ∀ m {Γ X B Fr} (Q : EmissionSet X → Set) (s : Obs Timeline Γ X) (b : Obs Timeline (X ∷ Γ) (IE B)) (ρ : DenEnv Γ) → GoodEnv ρ
       → Adm (Hots ρ) Fr
       → (∀ p → Ok (Hots ρ) p → Fr p → Early p → Q (Proper (enter (ev m s ρ) (p ⊕ [ ix 1 ]))))
       → (∀ {t} → Lawful t → Q t → FitD (Hots (hot t ∷ ρ)) Fr (ev m b (hot t ∷ ρ)))
       → FitD (Hots ρ) Fr (ev m (connect s b) ρ)
-connE nothing  Q s b ρ g ad Qs LF =
-  conn-fit Q {s = ev nothing s ρ} {F = λ h → ev nothing b (h ∷ ρ)} ad (inv-ev nothing s ρ g) (λ L → inv-ev nothing b (hot _ ∷ ρ) (good-cons L g)) Qs LF
-connE (just n) Q s b ρ g ad Qs LF =
-  conn-fit Q {s = ev (just n) s ρ} {F = λ h → ev (just n) b (h ∷ ρ)} ad (inv-ev (just n) s ρ g) (λ L → inv-ev (just n) b (hot _ ∷ ρ) (good-cons L g)) Qs LF
+connE (cut K n) Q s b ρ g ad Qs LF =
+  conn-fit Q {s = ev (cut K n) s ρ} {F = λ h → ev (cut K n) b (h ∷ ρ)} ad (inv-ev (cut K n) s ρ g) (λ L → inv-ev (cut K n) b (hot _ ∷ ρ) (good-cons L g)) Qs LF
 
 ofE : ∀ m {Γ B} (xs : List (IE B)) (ρ : DenEnv Γ) {H Fr} → Adm H Fr → (∀ {x y} → x ∈ xs → Early y → Fine x y) → FitD H Fr (ev m (of xs) ρ)
-ofE nothing  xs ρ ad h = of-fit xs h ad
-ofE (just n) xs ρ ad h = of-fit xs h ad
+ofE (cut K n) xs ρ ad h = of-fit xs h ad
 
 of-outer : ∀ m {Γ X H Fr} (xs : List X) (ρ : DenEnv Γ) → Adm H Fr → ∀ p → Ok H p → Fr p → Early p → Outer Fr (enter (ev m (of xs) ρ) p)
-of-outer nothing  xs ρ ad = of-early xs ad
-of-outer (just n) xs ρ ad = of-early xs ad
+of-outer (cut K n) xs ρ ad = of-early xs ad
 
 emptyE : ∀ m {Γ B} (ρ : DenEnv Γ) {H Fr} → Adm H Fr → FitD H Fr (ev m (empty {A = IE B}) ρ)
-emptyE nothing  ρ ad = empty-fit ad
-emptyE (just n) ρ ad = empty-fit ad
+emptyE (cut K n) ρ ad = empty-fit ad
 
 -- An `empty`'s end, under its subscription.
 empty-ends : ∀ m {Γ X H Fr} (ρ : DenEnv Γ) → Adm H Fr → ∀ p → Early p → Fr p
            → EndsEarly (Proper (enter (ev m (empty {A = X}) ρ) p)) × (∀ {c} → Proper (enter (ev m (empty {A = X}) ρ) p) c end → Fr c)
-empty-ends nothing  ρ ad p ep fp = (λ { ((at-end , _) , _) → early-inst [ last ] ep }) , (λ { ((at-end , _) , _) → Adm.bare ad fp λ () })
-empty-ends (just n) ρ ad p ep fp = (λ { ((at-end , _) , _) → early-inst [ last ] ep }) , (λ { ((at-end , _) , _) → Adm.bare ad fp λ () })
+empty-ends (cut K n) ρ ad p ep fp = (λ { ((at-end , _) , _) → early-inst [ last ] ep }) , (λ { ((at-end , _) , _) → Adm.bare ad fp λ () })
 
 hotE : ∀ m {Θ B} (t : EmissionSet (IE B)) (env : DenEnv Θ) {H Fr} → Adm H Fr → FitH Fr t → FitD H Fr (ev m (connected (here refl)) (hot t ∷ env))
-hotE nothing  t env ad F = hot-fit F ad
-hotE (just n) t env ad F = hot-fit F ad
+hotE (cut K n) t env ad F = hot-fit F ad
 
 blockE : ∀ m {Θ B} (t : EmissionSet ⊤) (env : DenEnv Θ) {H Fr} → Adm H Fr → Lawful t → EndsEarly t → (∀ {c} → t c end → Fr c)
        → FitD H Fr (ev m (blockˢ {Θ} {IE B}) (hot t ∷ env))
-blockE nothing  t env ad L te tf = block-fit t L te tf ad
-blockE (just n) t env ad L te tf = block-fit t L te tf ad
+blockE (cut K n) t env ad L te tf = block-fit t L te tf ad
 
 countedE : ∀ m {Γ B} (s : Obs Timeline Γ (IE B)) (ρ : DenEnv Γ) {H Fr} → Adm H Fr → InvD H (ev m s ρ) → FitD H Fr (ev m s ρ)
          → FitD H Fr (ev m (counted s) ρ)
-countedE nothing  s ρ ad I F = counted-fit {d = ev nothing s ρ} F
-countedE (just n) s ρ ad I F = counted-fit {d = ev (just n) s ρ} F
+countedE (cut K n) s ρ ad I F = counted-fit {d = ev (cut K n) s ρ} F
 
 each-vals : ∀ m {Θ A B Fr} (t₂ : EmissionSet (IE B)) (t₁ : EmissionSet (IE A)) (env₀ : DenEnv Θ) → GoodEnv (hot t₂ ∷ hot t₁ ∷ env₀)
           → Lawful t₁ → Adm (Hots (hot t₂ ∷ hot t₁ ∷ env₀)) Fr
           → (∀ {r b n} → t₁ r (out (instEmit (value b) n)) → Early r) → EndsEarly t₁ → Placed Fr t₁
           → ∀ p → Ok (Hots (hot t₂ ∷ hot t₁ ∷ env₀)) p → Fr p → Early p
           → Outer Fr (enter (ev m (each valuesOf (connected (there (here refl)))) (hot t₂ ∷ hot t₁ ∷ env₀)) p)
-each-vals nothing  t₂ t₁ env₀ g L ad tv te tp =
-  vals-early t₁ L (inv-ev nothing (connected (there (here refl))) (hot t₂ ∷ hot t₁ ∷ env₀) g) ad tv te tp
-each-vals (just n) t₂ t₁ env₀ g L ad tv te tp =
-  vals-early t₁ L (inv-ev (just n) (connected (there (here refl))) (hot t₂ ∷ hot t₁ ∷ env₀) g) ad tv te tp
+each-vals (cut K n) t₂ t₁ env₀ g L ad tv te tp =
+  vals-early t₁ L (inv-ev (cut K n) (connected (there (here refl))) (hot t₂ ∷ hot t₁ ∷ env₀) g) ad tv te tp
 
 -- A frame's pieces: its own marks, and the shared lane between them.
 pieceE : ∀ m {Θ B Fr} k i (tC : EmissionSet (IE B)) → FitH Fr tC → (env : DenEnv Θ) → Adm (Hots (hot tC ∷ env)) Fr
@@ -553,7 +538,7 @@ framedE m k tC FC env g ad = flatE m (mergeᶠ (just 1)) (piece k) (of (0 ∷ 1 
 -- the program it shares, the outer's ends and its lanes' before their
 -- step's over, and every row a lane can hang on admissible, given the
 -- outer's.
-module LaneReal (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f : A → Obs Timeline Γ B)
+module LaneReal (m : Cut) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f : A → Obs Timeline Γ B)
                 (ρ₄ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ ⊤ ∷ IE B ∷ IE A ∷ Θ)
                 (t₂ : EmissionSet (IE B)) (t₁ : EmissionSet (IE A)) (env₀ : DenEnv Θ)
                 (g₂ : GoodEnv (hot t₂ ∷ hot t₁ ∷ env₀)) (L₁ : Lawful t₁)

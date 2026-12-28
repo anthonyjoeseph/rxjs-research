@@ -119,10 +119,8 @@ comb-fwd op d P IS ISc {rx} mx with ScanLayer.in-go (react op) init d P (InvAt.f
 
 comb-in : ∀ m {Γ B} op (s : Obs Timeline Γ (Maybe (Input B))) (ρ : DenEnv Γ) P → GoodEnv ρ → Ok (Hots ρ) P
         → ∀ {rx} → Met (enter (ev m s ρ) P) rx → Met (enter (ev m (each proj₂ (scan (react op) init s)) ρ) P) (outRows op init rx)
-comb-in nothing op s ρ P g ok =
-  comb-fwd op (⟦ s ⟧ ρ) P (inv-ev nothing s ρ g P ok) (inv-ev nothing (scan (react op) init s) ρ g P ok)
-comb-in (just n) op s ρ P g ok =
-  comb-fwd op (ev (just n) s ρ) P (inv-ev (just n) s ρ g P ok) (inv-ev (just n) (scan (react op) init s) ρ g P ok)
+comb-in (cut K n) op s ρ P g ok =
+  comb-fwd op (ev (cut K n) s ρ) P (inv-ev (cut K n) s ρ g P ok) (inv-ev (cut K n) (scan (react op) init s) ρ g P ok)
 
 -- TWO ROWS OF ONE STEP'S OUTPUT: what lies between them is of its instant.
 same-lay : ∀ {B} q (xs : List (IE B)) {y e z e′ w} → (y , e) ∈ lay q 0 xs → (z , e′) ∈ lay q 0 xs → y ≺ w → w ≼ z

@@ -77,8 +77,7 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 
 -- An empty source's one row ends it where it is subscribed.
 empty-row : ∀ m {Δ} (env : DenEnv Δ) q {h e} → enter (ev m (empty {A = ⊤}) env) q h e → h ≡ q ⊕ [ last ]
-empty-row nothing  _ q (at-end , _) = refl
-empty-row (just _) _ q (at-end , _) = refl
+empty-row (cut K _) _ q (at-end , _) = refl
 
 -- A row moved by `sh`.
 mv : ∀ {X : Set} → (Pos → Pos) → Pos × Ev X → Pos × Ev X

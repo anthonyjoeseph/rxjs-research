@@ -62,13 +62,11 @@ Jt (there j) s = Jt j ((s ⊕ [ ix 1 ]) ⊕ [ ix 1 ])
 
 -- A map, under every approximant as under the meaning.
 map-ev : ∀ m {Δ A B} (g : A → B) (o : Obs Timeline Δ A) (env : DenEnv Δ) → ev m (map g o) env ≡ Op.map g (ev m o env)
-map-ev nothing  g o env = refl
-map-ev (just n) g o env = refl
+map-ev (cut K n) g o env = refl
 
 -- A binder read, likewise.
 conn-ev : ∀ m {Δ X} (x : X ∈ Δ) (env : DenEnv Δ) → ev m (connected x) env ≡ lookup env x
-conn-ev nothing  x env = refl
-conn-ev (just n) x env = refl
+conn-ev (cut K n) x env = refl
 
 -- A TWO-WAY MERGE at `s`: each side read at its value's second child.
 module Two {B H} (F : Bool → Den B) (IF : ∀ b → InvD H (F b)) (shF : ∀ b s → Ok H s → Shows (enter (F b) s)) (s : Pos) (oks : Ok H s) where
@@ -139,10 +137,9 @@ trk-ev : ∀ m {Δ X} Γ i (ρ : ∀ {Y} → Y ∈ L.map AIE (X ∷ Γ) → Y �
        → ev m (trackers (X ∷ Γ) i ρ) env
        ≡ Op.flatMap (mergeᶠ nothing) (λ b → ev m (if b then map (λ a → i , routes-past a) (connected (ρ (here refl))) else trackers Γ (suc i) (λ j → ρ (there j))) env)
                     (Op.of (true ∷ false ∷ []))
-trk-ev nothing  Γ i ρ env = refl
-trk-ev (just n) Γ i ρ env = refl
+trk-ev (cut K n) Γ i ρ env = refl
 
-module Trk (m : Maybe ℕ) {Δ} (env : DenEnv Δ) (g : GoodEnv env) where
+module Trk (m : Cut) {Δ} (env : DenEnv Δ) (g : GoodEnv env) where
 
   -- The trackers at `X ∷ Γ`: the binder's own, and the rest's.
   Side : ∀ {X} Γ → ℕ → (∀ {Y} → Y ∈ L.map AIE (X ∷ Γ) → Y ∈ Δ) → Bool → Obs Timeline Δ (ℕ × Routes)

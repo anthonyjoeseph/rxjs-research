@@ -147,24 +147,19 @@ Fm : ∀ m {Θ X} → DenEnv Θ → Den (Maybe (IE X)) → Den (Maybe (IE X))
 Fm m env h = Op.flatMap (mergeᶠ (just 1)) (Gm m env h) (Op.of (true ∷ false ∷ []))
 
 ev-cn : ∀ m {Θ X} (s : Obs Timeline Θ (IE X)) env → ev m (CnO s) env ≡ Op.connect (Op.map just (ev m s env)) (Fm m env)
-ev-cn nothing  s env = refl
-ev-cn (just _) s env = refl
+ev-cn (cut K _) s env = refl
 
 ev-body : ∀ m {Θ X} (env : DenEnv Θ) (h : Den (Maybe (IE X))) → ev m (concatˢ (connected (here refl)) (of (nothing ∷ []))) (h ∷ᵉ env) ≡ Fm m env h
-ev-body nothing  env h = refl
-ev-body (just _) env h = refl
+ev-body (cut K _) env h = refl
 
 ev-mj : ∀ m {Θ X} (s : Obs Timeline Θ (IE X)) env → ev m (map just s) env ≡ Op.map just (ev m s env)
-ev-mj nothing  s env = refl
-ev-mj (just _) s env = refl
+ev-mj (cut K _) s env = refl
 
 ev-g₀ : ∀ m {Θ X} (env : DenEnv Θ) (h : Den (Maybe (IE X))) → Gm m env h true ≡ h
-ev-g₀ nothing  env h = refl
-ev-g₀ (just _) env h = refl
+ev-g₀ (cut K _) env h = refl
 
 ev-g₁ : ∀ m {Θ X} (env : DenEnv Θ) (h : Den (Maybe (IE X))) → Gm m env h false ≡ Op.of (nothing ∷ [])
-ev-g₁ nothing  env h = refl
-ev-g₁ (just _) env h = refl
+ev-g₁ (cut K _) env h = refl
 
 -- A source row wrapped and moved under a reader at `s`.
 mv : ∀ {X} → Pos → Pos × Ev (IE X) → Pos × Ev (Maybe (IE X))
@@ -335,8 +330,7 @@ z₀ : ∀ {X} → Routes × AIE X
 z₀ = (root , 0) , ((root , 0) , nothing)
 
 ev-ann : ∀ m {Θ X} (s : Obs Timeline Θ (IE X)) env → ev m (annotate s) env ≡ Op.map proj₂ (Op.scan annStep z₀ (ev m (CnO s) env))
-ev-ann nothing  s env = refl
-ev-ann (just _) s env = refl
+ev-ann (cut K _) s env = refl
 
 ann-snd : ∀ {X} (st : Routes × AIE X) x → proj₂ (annStep st x) ≡ (proj₁ st , x)
 ann-snd st (just _) = refl

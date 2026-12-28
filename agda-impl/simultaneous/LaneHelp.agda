@@ -129,8 +129,7 @@ name-fold (v ∷ vs) c e bg = name-fold vs (count c v) (nf-step c v e (λ { refl
 
 -- An empty source's one row ends it where it is subscribed.
 empty-at : ∀ m′ {Δ′} (ρ′ : DenEnv Δ′) q {h e} → enter (ev m′ (empty {A = ⊤}) ρ′) q h e → rootOf h ≡ rootOf q
-empty-at nothing  _ q (at-end , _) = rootOf-ext q [ last ]
-empty-at (just _) _ q (at-end , _) = rootOf-ext q [ last ]
+empty-at (cut K _) _ q (at-end , _) = rootOf-ext q [ last ]
 
 -- A count's holding is decidable, so stable.
 cnt-stable : (c : Routes) (n : Pos) → ¬ ¬ (Σ ℕ λ k → c ≡ (n , suc k)) → Σ ℕ λ k → c ≡ (n , suc k)

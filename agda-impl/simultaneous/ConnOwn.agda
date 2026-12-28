@@ -47,34 +47,20 @@ own-conn : ∀ m {Γ Δ′ Δ X B} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y �
             → Ok (Hots env ∪ʰ Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) (p ⊕ [ ix 0 ]) → Early (p ⊕ [ ix 0 ])
             → Own eh (enter (ev m B′ (hot (Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) ∷ env)) (p ⊕ [ ix 0 ])) r)
          → Own eh (enter (ev m (connect A′ B′) env) p) r
-own-conn nothing eh A′ B′ env g p ok ep r k Js E w lt hy ry lv (Connecting.body xy , rr) nx κ =
+own-conn (cut K m′) eh A′ B′ env g p ok ep r k Js E w lt hy ry lv (Connecting.body xy , rr) nx κ =
   k L ok′ (early-inst [ ix 0 ] ep) Js E w lt hy ry lv xy nx
     λ (yb , xb , yby , ybh , kp) → κ ( yb , ConnRun.lift S F Is IF p ok sh (Connecting.body xy , rr) (leaves-vis lv) xb yby , yby , ybh
                                      , λ rs₁ rs₂ mt → kp rs₁ rs₂ (ConnRun.back S F Is IF p ok sh mt))
   where
-    S = ⟦ A′ ⟧ env
+    S = cutev K m′ A′ env
     F : _ → _
-    F h = ⟦ B′ ⟧ (h ∷ env)
-    Is = inv-⟦⟧ A′ env g
-    IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (F (hot t))
-    IF L′ = inv-⟦⟧ B′ (hot _ ∷ env) (good-cons L′ g)
-    L = src-lawful {s = S} {F = F} Is IF p ok
-    ok′ = body-ok {s = S} {F = F} Is IF p ok
-    sh = shows-ev nothing A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok)
-own-conn (just m′) eh A′ B′ env g p ok ep r k Js E w lt hy ry lv (Connecting.body xy , rr) nx κ =
-  k L ok′ (early-inst [ ix 0 ] ep) Js E w lt hy ry lv xy nx
-    λ (yb , xb , yby , ybh , kp) → κ ( yb , ConnRun.lift S F Is IF p ok sh (Connecting.body xy , rr) (leaves-vis lv) xb yby , yby , ybh
-                                     , λ rs₁ rs₂ mt → kp rs₁ rs₂ (ConnRun.back S F Is IF p ok sh mt))
-  where
-    S = approx m′ A′ env
-    F : _ → _
-    F h = approx m′ B′ (h ∷ env)
+    F h = cutev K m′ B′ (h ∷ env)
     Is = inv-approx m′ A′ env g
     IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (F (hot t))
     IF L′ = inv-approx m′ B′ (hot _ ∷ env) (good-cons L′ g)
     L = src-lawful {s = S} {F = F} Is IF p ok
     ok′ = body-ok {s = S} {F = F} Is IF p ok
-    sh = shows-ev (just m′) A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok)
+    sh = shows-ev (cut K m′) A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok)
 
 own-conn-h : ∀ m {Γ Δ′ Δ X B} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y ∈ Δ′} {env′ : DenEnv Δ′} {cs} (eh : EnvHeld ρ env′ cs)
            (A′ : Obs Timeline Δ X) (B′ : Obs Timeline (X ∷ Δ) (IE B)) (env : DenEnv Δ) → GoodEnv env
@@ -83,31 +69,17 @@ own-conn-h : ∀ m {Γ Δ′ Δ X B} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y 
             → Ok (Hots env ∪ʰ Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) (p ⊕ [ ix 0 ]) → Early (p ⊕ [ ix 0 ])
             → OwnH eh (enter (ev m B′ (hot (Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) ∷ env)) (p ⊕ [ ix 0 ])) r)
          → OwnH eh (enter (ev m (connect A′ B′) env) p) r
-own-conn-h nothing eh A′ B′ env g p ok ep r k Js E hr w lt hy ry lv (Connecting.body xy , rr) nx κ =
+own-conn-h (cut K m′) eh A′ B′ env g p ok ep r k Js E hr w lt hy ry lv (Connecting.body xy , rr) nx κ =
   k L ok′ (early-inst [ ix 0 ] ep) Js E hr w lt hy ry lv xy nx
     λ (yb , xb , yby , ybh , kp) → κ ( yb , ConnRun.lift S F Is IF p ok sh (Connecting.body xy , rr) (leaves-vis lv) xb yby , yby , ybh
                                      , λ rs₁ rs₂ mt → kp rs₁ rs₂ (ConnRun.back S F Is IF p ok sh mt))
   where
-    S = ⟦ A′ ⟧ env
+    S = cutev K m′ A′ env
     F : _ → _
-    F h = ⟦ B′ ⟧ (h ∷ env)
-    Is = inv-⟦⟧ A′ env g
-    IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (F (hot t))
-    IF L′ = inv-⟦⟧ B′ (hot _ ∷ env) (good-cons L′ g)
-    L = src-lawful {s = S} {F = F} Is IF p ok
-    ok′ = body-ok {s = S} {F = F} Is IF p ok
-    sh = shows-ev nothing A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok)
-own-conn-h (just m′) eh A′ B′ env g p ok ep r k Js E hr w lt hy ry lv (Connecting.body xy , rr) nx κ =
-  k L ok′ (early-inst [ ix 0 ] ep) Js E hr w lt hy ry lv xy nx
-    λ (yb , xb , yby , ybh , kp) → κ ( yb , ConnRun.lift S F Is IF p ok sh (Connecting.body xy , rr) (leaves-vis lv) xb yby , yby , ybh
-                                     , λ rs₁ rs₂ mt → kp rs₁ rs₂ (ConnRun.back S F Is IF p ok sh mt))
-  where
-    S = approx m′ A′ env
-    F : _ → _
-    F h = approx m′ B′ (h ∷ env)
+    F h = cutev K m′ B′ (h ∷ env)
     Is = inv-approx m′ A′ env g
     IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (F (hot t))
     IF L′ = inv-approx m′ B′ (hot _ ∷ env) (good-cons L′ g)
     L = src-lawful {s = S} {F = F} Is IF p ok
     ok′ = body-ok {s = S} {F = F} Is IF p ok
-    sh = shows-ev (just m′) A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok)
+    sh = shows-ev (cut K m′) A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok)

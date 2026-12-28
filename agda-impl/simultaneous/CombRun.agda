@@ -110,9 +110,6 @@ comb-gen op d P IS ISc fuE mt no = EachOpen.each-out proj₂ (Op.scan (react op)
 comb-run : ∀ m {Γ B} op (s : Obs Timeline Γ (Maybe (Input B))) (ρ : DenEnv Γ) P → GoodEnv ρ → Ok (Hots ρ) P
          → ∀ {rs} → Met (enter (ev m (each proj₂ (scan (react op) init s)) ρ) P) rs
          → ¬ ¬ Σ _ λ rx → Met (enter (ev m s ρ) P) rx × Σ _ λ ext → rs ++ ext ≡ outRows op init rx
-comb-run nothing op s ρ P g ok =
-  comb-gen op (⟦ s ⟧ ρ) P (inv-ev nothing s ρ g P ok) (inv-ev nothing (scan (react op) init s) ρ g P ok)
-    (InvAt.func (inv-ev nothing (each proj₂ (scan (react op) init s)) ρ g P ok))
-comb-run (just n) op s ρ P g ok =
-  comb-gen op (ev (just n) s ρ) P (inv-ev (just n) s ρ g P ok) (inv-ev (just n) (scan (react op) init s) ρ g P ok)
-    (InvAt.func (inv-ev (just n) (each proj₂ (scan (react op) init s)) ρ g P ok))
+comb-run (cut K n) op s ρ P g ok =
+  comb-gen op (ev (cut K n) s ρ) P (inv-ev (cut K n) s ρ g P ok) (inv-ev (cut K n) (scan (react op) init s) ρ g P ok)
+    (InvAt.func (inv-ev (cut K n) (each proj₂ (scan (react op) init s)) ρ g P ok))

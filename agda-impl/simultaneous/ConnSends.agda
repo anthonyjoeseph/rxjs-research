@@ -40,17 +40,10 @@ sends-conn : ∀ m {Δ X B} (A′ : Obs Timeline Δ X) (B′ : Obs Timeline (X �
               → Ok (Hots env ∪ʰ Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) (p ⊕ [ ix 0 ]) → Early (p ⊕ [ ix 0 ])
               → ∀ {y e} → enter (ev m B′ (hot (Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) ∷ env)) (p ⊕ [ ix 0 ]) y e → Sort.Fit S y (shape e))
            → ∀ {y e} → enter (ev m (connect A′ B′) env) p y e → Sort.Fit S y (shape e)
-sends-conn nothing A′ B′ env g p ok ep S k (r , _) = conn-row S (k L ok′ (early-inst [ ix 0 ] ep)) r
+sends-conn (cut K n) A′ B′ env g p ok ep S k (r , _) = conn-row S (k L ok′ (early-inst [ ix 0 ] ep)) r
   where
-    Is = inv-⟦⟧ A′ env g
-    IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (⟦ B′ ⟧ (hot t ∷ env))
-    IF L′ = inv-⟦⟧ B′ (hot _ ∷ env) (good-cons L′ g)
-    L = src-lawful {s = ⟦ A′ ⟧ env} {F = λ h → ⟦ B′ ⟧ (h ∷ env)} Is IF p ok
-    ok′ = body-ok {s = ⟦ A′ ⟧ env} {F = λ h → ⟦ B′ ⟧ (h ∷ env)} Is IF p ok
-sends-conn (just n) A′ B′ env g p ok ep S k (r , _) = conn-row S (k L ok′ (early-inst [ ix 0 ] ep)) r
-  where
-    Is = inv-approx n A′ env g
-    IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (approx n B′ (hot t ∷ env))
-    IF L′ = inv-approx n B′ (hot _ ∷ env) (good-cons L′ g)
-    L = src-lawful {s = approx n A′ env} {F = λ h → approx n B′ (h ∷ env)} Is IF p ok
-    ok′ = body-ok {s = approx n A′ env} {F = λ h → approx n B′ (h ∷ env)} Is IF p ok
+    Is = inv-good K n A′ env g
+    IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (cutev K n B′ (hot t ∷ env))
+    IF L′ = inv-good K n B′ (hot _ ∷ env) (good-cons L′ g)
+    L = src-lawful {s = cutev K n A′ env} {F = λ h → cutev K n B′ (h ∷ env)} Is IF p ok
+    ok′ = body-ok {s = cutev K n A′ env} {F = λ h → cutev K n B′ (h ∷ env)} Is IF p ok

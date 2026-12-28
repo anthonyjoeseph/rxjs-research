@@ -312,12 +312,10 @@ module CombSrc (Φ : FlatCtx) where
     (σ₁-after r)
 
   tag-close : ∀ m′ → ev m′ (Tag tk env′ closeB) env′ ≡ Op.map (Tg closeB) (hot σ₂)
-  tag-close nothing  = refl
-  tag-close (just _) = refl
+  tag-close (cut K _) = refl
 
   cat-nothing : ∀ m′ → ev m′ (Cat-of tk env′ false) env′ ≡ Op.of (nothing ∷ [])
-  cat-nothing nothing  = refl
-  cat-nothing (just _) = refl
+  cat-nothing (cut K _) = refl
 
   -- A row of the source's reading is one the scan's source meets.
   toM : ∀ {q′ e′} → SrcOf (λ b → ev m (fed tk b) env′) P q′ e′ → M q′ e′

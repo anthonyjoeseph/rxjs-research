@@ -57,7 +57,7 @@ zd-after : ∀ {X : Set} {Γ : List Set} (j : X ∈ Γ) s y → y ≺ Zd j s y
 zd-after j s y = ≺-trans {y} {y′} {Zd j s y} (≺-ext y []) (≺-trans {y′} {y′ ⊕ [ ix 1 ]} {Zd j s y} (≺-ext y′ []) (≺-ext (y′ ⊕ [ ix 1 ]) []))
   where y′ = y ⊕ [ sub ((Jt j s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) ]
 
-module Drp (m : Maybe ℕ) {Δ} (env : DenEnv Δ) (g : GoodEnv env) where
+module Drp (m : Cut) {Δ} (env : DenEnv Δ) (g : GoodEnv env) where
 
   -- The drops at `X ∷ Γ`: the binder's own, and the rest's.
   Side : ∀ {X} Γ → ℕ → (∀ {Y} → Y ∈ L.map AIE (X ∷ Γ) → Y ∈ Δ) → Bool → Obs Timeline Δ (ℕ × Routes)
@@ -67,8 +67,7 @@ module Drp (m : Maybe ℕ) {Δ} (env : DenEnv Δ) (g : GoodEnv env) where
   private
     drp-op′ : ∀ m′ {X} Γ i (ρ : ∀ {Y} → Y ∈ L.map AIE (X ∷ Γ) → Y ∈ Δ)
             → ev m′ (drops (X ∷ Γ) i ρ) env ≡ Op.flatMap (mergeᶠ nothing) (λ b → ev m′ (Side Γ i ρ b) env) (Op.of (true ∷ false ∷ []))
-    drp-op′ nothing  Γ i ρ = refl
-    drp-op′ (just _) Γ i ρ = refl
+    drp-op′ (cut K _) Γ i ρ = refl
 
   drp-op : ∀ {X} Γ i (ρ : ∀ {Y} → Y ∈ L.map AIE (X ∷ Γ) → Y ∈ Δ)
          → ev m (drops (X ∷ Γ) i ρ) env ≡ Op.flatMap (mergeᶠ nothing) (λ b → ev m (Side Γ i ρ b) env) (Op.of (true ∷ false ∷ []))
@@ -89,19 +88,16 @@ module Drp (m : Maybe ℕ) {Δ} (env : DenEnv Δ) (g : GoodEnv env) where
     G b = ev m (if b then Ec else of (v ∷ [])) env
 
     cat-op′ : ∀ m′ → ev m′ (concatˢ Ec (of (v ∷ []))) env ≡ Op.flatMap (mergeᶠ (just 1)) (λ b → ev m′ (if b then Ec else of (v ∷ [])) env) (Op.of (true ∷ false ∷ []))
-    cat-op′ nothing  = refl
-    cat-op′ (just _) = refl
+    cat-op′ (cut K _) = refl
 
     each-op′ : ∀ m′ → ev m′ Ec env ≡ Op.flatMap (mergeᶠ nothing) (λ (_ : AIE X) → Op.of []) (ev m′ (connected (ρ (here refl))) env)
-    each-op′ nothing  = refl
-    each-op′ (just _) = refl
+    each-op′ (cut K _) = refl
 
     first-op : G true ≡ Op.flatMap (mergeᶠ nothing) (λ (_ : AIE X) → Op.of []) (hot PT)
     first-op = trans (each-op′ m) (cong (Op.flatMap (mergeᶠ nothing) (λ _ → Op.of [])) (trans (conn-ev m (ρ (here refl)) env) hs₀))
 
     second-op′ : ∀ m′ → ev m′ (of (v ∷ [])) env ≡ Op.of (v ∷ [])
-    second-op′ nothing  = refl
-    second-op′ (just _) = refl
+    second-op′ (cut K _) = refl
 
     module OwnCB (J : Pos) =
       CatBase (λ (_ : AIE X) → []) (λ _ → z≤n) (λ _ → ⊤) v (λ _ ()) PT L₀ J
@@ -182,8 +178,7 @@ module Drp (m : Maybe ℕ) {Δ} (env : DenEnv Δ) (g : GoodEnv env) where
   drop-under [] i ρ T hs LT s r = ⊥-elim (none m r)
     where
       none : ∀ m′ {s q x} → enter (ev m′ (drops [] i ρ) env) s q (out x) → ⊥
-      none nothing  (() , _)
-      none (just _) (() , _)
+      none (cut K _) (() , _)
   drop-under (X ∷ Γ) i ρ T hs LT s {q} {x} r
     with merge-out (λ b → ev m (Side Γ i ρ b) env) (Op.of (true ∷ false ∷ [])) s (subst (λ d → enter d s q (out x)) (drp-op Γ i ρ) r)
   ... | _ , true , oq , l , _ with tf-true oq
