@@ -478,7 +478,7 @@ waited N k₀ = … nth′ , (… , tc) where nth′ = proj₁ (proj₂ en) ; tc
 ```agda
 waited-of N nth′ sts′ y l = … ; waited N k₀ = go (sched-end N k₀) where go (… , nth′ , sts′ , …) = waited-of …
 ```
-Measured: ConcatPair, heap exhausted at 12 GB → 4 GB and 81 s, no proof changed.
+Measured: a joiner's module, heap exhausted at 12 GB → 4 GB and 81 s, no proof changed.
 
 ### An unsigned `where` tuple guesses its Σ family
 

@@ -64,9 +64,6 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                → Rel.Hd (core-rel op Os Ls al lk) N m → Heard ρι ρ* N m
     core-hears op = flat-core-hears op
 
-    core-rel-≡ : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) → core-rel op Os Ls al lk ≡ flat-core op Os Ls al lk
-    core-rel-≡ op Os Ls al lk = refl
-
   -- The closer, listed: the combined run reads it as its hot.
   opaque
     unfolding cl-tab

@@ -164,12 +164,6 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     isBody : ℕ → Pos → Bool
     isBody N y = anyᵇ (λ k → does (k ≟ᵖ y)) (keys (Bp N))
 
-  -- The test reads the body's table alone, whatever the environment maps.
-  opaque
-    unfolding isBody
-    isBody-is : ∀ N y → isBody N y ≡ anyᵇ (λ k → does (k ≟ᵖ y)) (keys (Bp N))
-    isBody-is N y = refl
-
   -- THE CONNECT'S ROWS: the body's, then the source's own past the
   -- body's subscription, one label down, its subscribe burst as pins of
   -- the connect and the rest unsubscribed while the body runs.  A body
@@ -273,13 +267,6 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     ct-late-echo→ : ∀ {N k e} → σc N k e → Late′ N (k ⊕ [ ix 0 ]) → Rel.Late RS N k × T (not (inside (p ⊕ [ ix 1 ]) k))
     ct-late-echo→ {N} {k} x l = subst (λ z → Rel.Late RS N z × T (not (inside (p ⊕ [ ix 1 ]) z))) (up-⊕ k (ix 0)) (if-f→ (echo-false x) l)
 
-    -- The body's rows lie past the connect.
-    ct-body-after : ∀ {N c} → βc N c end → p ≺ c
-    ct-body-after {N} {c} x = ≺-≼-≺ {p} {p ⊕ [ ix 0 ]} {c} (≺-ext p []) (Rel.after Rb x)
-
-    ct-body-after* : ∀ {N c} → βc* N c end → p* ≺ c
-    ct-body-after* {N} {c} x = ≺-≼-≺ {p*} {p* ⊕ [ ix 0 ]} {c} (≺-ext p* []) (Rel.after* Rb x)
-
     -- One map, the parts': a body row imaged as the body images it, a source
     -- row's first child one label under its annotated image.
     ct-φc-body : ∀ {N k e} → βc N k e → φ′ N k ≡ Rel.φ Rb N k
@@ -305,24 +292,6 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
             (Rel.after-φ RS sx u₀ (λ l → nl (ct-late-echo sx nin l))))
           (⊑-≼ (⊑-trans (⊑-⊕ˡ (Rel.φ RS N j) (annZs (Tab n s ρ (p ⊕ [ ix 1 ]) N) p* j)) (⊑-snoc⁺ (φσ N j)))))
 
-    -- A source row's first child put: at its image's first child, or
-    -- under where the hot puts the row.
-    echo-put : ∀ {N j e₀ l} → σc N j e₀ → Put′ N (j ⊕ [ ix 0 ]) l
-             → Σ Pos λ j′ → Σ (Ev A) λ e′ → Σ Pos λ l₀ → σc N j′ e′ × j ⊕ [ ix 0 ] ≡ j′ ⊕ [ ix 0 ] × Pσ N j′ l₀ × l ≡ l₀ ⊕ [ ix 0 ]
-    echo-put {N} {j} {e₀} x pu with proj₂ (if-f→ (echo-false x) pu)
-    ... | l₀ , pl , eq = j , e₀ , l₀ , x , refl , subst (λ z → Pσ N z l₀) (up-⊕ j (ix 0)) pl , eq
-
-    -- The connect's rows lie past it: the body's past its first label,
-    -- the source's first children past its second.
-    src-after : ∀ {N j e₀} → σc N j e₀ → p ≺ (j ⊕ [ ix 0 ])
-    src-after {N} {j} x = ≺-trans {p} {j} {j ⊕ [ ix 0 ]} (≺-≼-≺ {p} {p ⊕ [ ix 1 ]} {j} (≺-ext p []) (Rel.after RS x)) (≺-ext j [])
-
-    ct-rows-after  : ∀ {N k e} → Connecting.ConnT p (σc N) (βc N) k e → p ≺ k
-    ct-rows-after {N} {k} (Connecting.body x) = ≺-≼-≺ {p} {p ⊕ [ ix 0 ]} {k} (≺-ext p []) (Rel.after Rb x)
-    ct-rows-after (Connecting.burst x _)      = src-after x
-    ct-rows-after (Connecting.echo x _ _ _)   = src-after x
-    ct-rows-after (Connecting.kept x _ _ _)   = src-after x
-
 
     -- The body's ends are each other's images: an end is imaged at an end,
     -- and an elaborated end shown is one's image.
@@ -334,16 +303,6 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     ct-end← : ∀ {N c*} ⦃ _ : OkAt Sp N ⦄ → βc* N c* end → Σ Pos λ c → βc N c end × ¬ Rel.Late Rb N c × c* ≡ Rel.φ Rb N c
     ct-end← {N} y with Corr.shown← (Rel.corr Rb N) y tt
     ... | k , e , eq , x , un , nl , m = k , subst (βc N k) (ends un m) x , nl , eq
-
-    -- A CONNECT ROW'S PUT IS ITS PART'S: a body row's the body's, a source
-    -- row's first child's one label under the source row's.
-    ct-put-split : ∀ {N k e l} → Connecting.ConnT p (σc N) (βc N) k e → Put′ N k l
-                 → (Σ (Ev B) λ e′ → βc N k e′ × Rel.Put Rb N k l)
-                 ⊎ (Σ Pos λ j → Σ (Ev A) λ e′ → Σ Pos λ l₀ → σc N j e′ × k ≡ j ⊕ [ ix 0 ] × Pσ N j l₀ × l ≡ l₀ ⊕ [ ix 0 ])
-    ct-put-split (Connecting.body x) pu         = inj₁ (_ , x , proj₁ (if-t→ (body-true x) pu))
-    ct-put-split (Connecting.burst x _) pu      = inj₂ (echo-put x pu)
-    ct-put-split (Connecting.echo x _ _ _) pu   = inj₂ (echo-put x pu)
-    ct-put-split (Connecting.kept x _ _ _) pu   = inj₂ (echo-put x pu)
 
     -- AN UNPINNED SOURCE ROW IS THE HOT'S: only pins lie past the
     -- source's end (`InvAt.quiet`), and the hot lists the rest.
@@ -440,9 +399,6 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
 
     ct-func* : ∀ {N y e e′} → TR (Q N) y e → TR (Q N) y e′ → e ≡ e′
     ct-func* = Side.func ct-side*
-
-    ct-after* : ∀ {N l e} → TR (Q N) l e → p* ≼ l
-    ct-after* = Side.after ct-side*
 
   -- The body's subscriptions cut every hot alike: the source's by
   -- `conn-cut`, the rest as the connect's did.

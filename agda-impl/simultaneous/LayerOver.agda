@@ -19,12 +19,12 @@ open import Data.Unit using (tt)
 open import Tree using (Obs; FlatOp; connect)
 open import denotation.Position using (root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (lone; module Elaborate; outerB; laneB; closeB)
 open import simultaneous.Overrun using (Over; source; body)
 open import simultaneous.OverStill using (Still; still)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone
-  using (IE; AIE; outerB; laneB; closeB; trackers; drops; watch; closer; combined)
+  using (IE; AIE; trackers; drops; watch; closer; combined)
 
 trackers-still : ∀ {Δ} Γ i (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) → Still (trackers Γ i ρ)
 trackers-still []      i ρ = tt

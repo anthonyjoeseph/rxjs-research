@@ -102,7 +102,7 @@ gate-cheap:
 # a cold cone over the held tower outgrows the heap in one process though
 # no module does alone.  Each stage writes its interfaces and exits; the
 # next loads them.  Main is still the last stage, and the claim graph.
-AGDA_STAGES := simultaneous/HeldIdle.agda simultaneous/HeldLive.agda simultaneous/Held.agda simultaneous/JoinGen.agda simultaneous/JoinGenHang.agda simultaneous/JoinGenJoin.agda simultaneous/JoinSettle.agda simultaneous/ConcatPair.agda simultaneous/ConcatOrd.agda simultaneous/ConcatRest.agda simultaneous/TableSwitch.agda simultaneous/TableJoin.agda simultaneous/LayerRest.agda simultaneous/TableHot.agda simultaneous/TableRel.agda simultaneous/Erasure.agda simultaneous/Closing.agda
+AGDA_STAGES := simultaneous/HeldIdle.agda simultaneous/HeldLive.agda simultaneous/Held.agda simultaneous/JoinGenJoin.agda simultaneous/ConcatOrd.agda simultaneous/ConcatRest.agda simultaneous/TableSwitch.agda simultaneous/TableJoin.agda simultaneous/LayerRest.agda simultaneous/TableHot.agda simultaneous/TableRel.agda simultaneous/Erasure.agda simultaneous/Closing.agda
 
 # A stage whose module is gone fails every target now, not the build once
 # it gets there.

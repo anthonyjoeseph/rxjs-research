@@ -373,9 +373,6 @@ module Rows {A : Set} (s : Obs Timeline [] (IE A))
   ≼-down : ∀ {q m e e′} → S q e → S m e′ → shift q ≼ shift m → q ≼ m
   ≼-down sq sm qm lt = qm (HR.down sm sq lt)
 
-  live-value : ∀ {q x} → S q (out x) → Live S q
-  live-value sq sc = proper-vis sc sq tt
-
   live-up : ∀ {q e} → S q e → Live S q → Live X (shift q)
   live-up {q} sq lv xc with end-down xc
   ... | c , sc , refl = ≺→≼ {shift q} {endAt c} (past-end sq sc (lv sc))

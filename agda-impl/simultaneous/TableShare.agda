@@ -92,7 +92,8 @@ module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- The body's puts, and a source's pin put where the share's connect
     -- shows the source's row.
     SrcPut Put′ : ℕ → Pos → Pos → Set
-    SrcPut N = SrcShown (TR (Tab n s ρ p N)) (TR (Tab* n (wk ρι) s ρ*s sp* N)) (Rel.Put (Out.rel Os) N)
+    SrcPut N k l = (Σ Pos λ r → TR (Tab n s ρ p N) k (pin r))
+                 × Σ Pos λ l′ → Rel.Put (Out.rel Os) N k l′ × l ≡ l′ ⊕ [ ix 0 ] × Σ (Ev (IE A)) λ e → TR (Tab* n (wk ρι) s ρ*s sp* N) l′ e
     Put′ N k l = (Rel.Put R N k l × Σ (Ev B) λ e → TR (Pd op N) k e) ⊎ SrcPut N k l
 
     -- The body's late rows, the source's pins never late.

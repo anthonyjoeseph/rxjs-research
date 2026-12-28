@@ -97,7 +97,7 @@ module ConnCor {Γ A B} (cx : ConnCx Γ A B) where
   open ConnTab Rs Ob al lk
   open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (A0; A0*; ct-sib-fair)
   open ConnPas cx using (Alive; RB; RR; zs*; Fair₁; row₁; put₁; from-body; pin-past)
-  open ConnEch cx using (r*; body-lvl; alive-put; nin-put; img-⊑; burst→; pσ-row; kept-row; echo-un; echo-re)
+  open ConnEch cx using (r*; put-home←; past-body; body-lvl; alive-put; nin-put; img-⊑; burst→; pσ-row; kept-row; echo-un; echo-re)
 
   ----------------------------------------------------------------------
   -- The connect's own rows, by part, each at its image
@@ -252,10 +252,10 @@ module ConnCor {Γ A B} (cx : ConnCx Γ A B) where
 
   nin-img : ∀ {N j e} ⦃ _ : OkAt Sp N ⦄ → σc N j e → Unpinned e → ¬ Rel.Late RS N j → T (not (inside (p ⊕ [ ix 1 ]) j)) → ¬ T (inside r* (φσ N j))
   nin-img {N} {j} x un nl nins = nin-ext {Rel.φ RS N j} (annZs (Tab n s ρ (p ⊕ [ ix 1 ]) N) p* j) (past-r* (Rel.after-φ RS x un nl))
-    (λ i → T-not nins (home-by p* p (meet-swap (ord-meet {asRow} (tw 0 (λ ())))) (meet-swap (ord-meet {asRow} (tw 2 (λ ())))) i))
+    (λ i → T-not nins (put-home← (past-body x) (ah 0 (λ ())) (ah 2 (λ ())) i))
     where
-      tw : ∀ i → ¬ i ≡ 1 → Twin (p ⊕ [ ix i ]) (p* ⊕ [ ix i ]) j (Rel.φ RS N j)
-      tw i ne = RestAt.twin RR N (ct-sib-fair N ne) x un nl
+      ah : ∀ i → ¬ i ≡ 1 → Ahead j (Rel.φ RS N j) (p ⊕ [ ix i ]) (p* ⊕ [ ix i ])
+      ah i ne = let (o , _ , _ , c , d , e′) = twin-sym (RestAt.twin RR N (ct-sib-fair N ne) x un nl) in o , d , e′ , c
 
   echo-own : ∀ {N j e} ⦃ _ : OkAt Sp N ⦄ → σc N j e → Unpinned e → ¬ Rel.Late RS N j → Alive N j → T (not (inside (p ⊕ [ ix 1 ]) j)) → Row N (j ⊕ [ ix 0 ]) skip
   echo-own {N} {j} x un nl al₀ nins with φσ-row x un nl

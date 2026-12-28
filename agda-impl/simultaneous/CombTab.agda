@@ -127,10 +127,6 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     φ′-re : ∀ {N k} → endAt (P′ N) k ≡ false → φ′ N k ≡ Rel.φ R N k ⊕ˡ tail N k
     φ′-re {N} {k} eq = cong (λ b → if b then aEnd N ⊕ˡ (ix 1 ∷ ix 0 ∷ last ∷ []) else Rel.φ R N k ⊕ˡ tail N k) eq
 
-    -- The end's is the scan's.
-    φ′-end : ∀ {N k} → endAt (P′ N) k ≡ true → φ′ N k ≡ aEnd N ⊕ˡ (ix 1 ∷ ix 0 ∷ last ∷ [])
-    φ′-end {N} {k} eq = cong (λ b → if b then aEnd N ⊕ˡ (ix 1 ∷ ix 0 ∷ last ∷ []) else Rel.φ R N k ⊕ˡ tail N k) eq
-
     rel′ : Rel Sp P′ Q′ (Run n (flatMap op f s) ρ p) (Run n (inner op) ρ*c c₂) p c₂
     rel′ = record
       { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = Heard ρι ρ* ; corr = cb-corr ; side = pd-side op ; side* = tab-side n (inner op) ρ*c uρ*c Dc c₂ ad₂

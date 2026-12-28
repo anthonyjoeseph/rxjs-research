@@ -34,7 +34,7 @@ open import simultaneous.TableFair using (back; Parts; fair-rt; fair-wk; fair-or
 open import simultaneous.TableEnv using (Rest; RestAt; maps; PutPast; relMap; shown-un)
 open import simultaneous.TableHot using (reader*; module ConnEnv)
 open import simultaneous.PosDown using (before-lane; lvl-sub*; lvl-dn*; pl-sub*; down)
-open import simultaneous.CutAlike using (pl-dn; lvl-placed; env-cut)
+open import simultaneous.CutAlike using (pl-dn; lvl-placed)
 open import simultaneous.SibFair using (sib-fair)
 open import simultaneous.OwnSib using (past-behind)
 open import simultaneous.ConnCx using (ConnCx; module ConnCx)

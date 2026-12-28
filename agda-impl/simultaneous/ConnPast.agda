@@ -174,13 +174,6 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
   pin-put N {j = j} {l = l} xb un nl x pl =
     RestAt.twin RB N (put-up N x pl (pin-dead x) [ ix 0 ] [ ix 0 ] (proj₂ (from-body N) [ ix 0 ] [ ix 0 ] x pl tt)) xb un nl
 
-  -- So where the pin is put before the image, the pin lies before the row.
-  pin-before-body : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e j q l} → βc N k e → Unpinned e → ¬ Rel.Late Rb N k → σc N j (pin q) → Rel.Put RS N j l
-                  → l ≺ Rel.φ Rb N k → j ≺ k
-  pin-before-body N {k} {j = j} {l = l} xb un nl x pl lt =
-    let (o , nlk , _) = pin-put N xb un nl x pl
-    in ≺-trans {j} {j ⊕ [ ix 0 ]} {k} (≺-ext j []) (Equivalence.from o (ix0-first {l} {Rel.φ Rb N k} lt nlk))
-
   -- A BODY ROW IMAGED BEFORE AN ELABORATED PIN'S CONNECT LIES BEFORE THE
   -- PIN'S OWN.
   pin-past : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e j q l q*} → βc N k e → Unpinned e → ¬ Rel.Late Rb N k → σc N j (pin q) → Rel.Put RS N j l → σe N l (pin q*)

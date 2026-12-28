@@ -56,15 +56,32 @@ module ConcatCloses {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline �
       nth-val (Values.first r _)    = r
       nth-val (Values.next _ r _ _) = r
 
+    -- A core's subscription, at the image of the value it subscribes.
+    seat-of : ∀ N ⦃ _ : OkAt Sp N ⦄ {i q a s*} (xo : oM N q (out a)) → CB*.BN.Sub N i (val* N q) s* a
+            → LaneRec.a (RCc N xo) ≡ a × LaneRec.stE (RCc N xo) ≡ s*
+                × Seat (mergeᶠ (just k)) (laneD (3 + N) n f (ρ N)) (oM N) q (LaneRec.a (RCc N xo)) (LaneRec.st (RCc N xo))
+    seat-of N {q = q} xo sb* =
+      let (j , w , sb , eq) = cc-sub*-started N xo sb*
+          a≡ = proj₂ (cc-rc-sub N xo sb)
+      in a≡ , cc-rc-sub* N xo sb* , (j , subst₂ (λ v c → CB.BN.Sub N j q v c) eq (sym a≡) sb)
+
+    -- Its row's value is that value.
+    row-of : ∀ N ⦃ _ : OkAt Sp N ⦄ {q* a* q a} → oM* N q* (out a*) → oM N q (out a) → q* ≡ val* N q → a ≡ a*
+    row-of N y xo refl = each-func (each-row xo) y
+
     cc-seats : ∀ N ⦃ _ : OkAt Sp N ⦄ {q* a* s*} → Seat (mergeᶠ (just k)) (laneD (3 + N) n (λ a → laneˢ (λ k′ c → laneSrc ρι⁴ (f a) k′ c)) (ρ*c N)) (oM* N) q* a* s*
              → Σ Pos λ q → Σ A λ a → Σ (oM N q (out a)) λ xo → LaneRec.a (RCc N xo) ≡ a* × LaneRec.stE (RCc N xo) ≡ s*
                  × Seat (mergeᶠ (just k)) (laneD (3 + N) n f (ρ N)) (oM N) q (LaneRec.a (RCc N xo)) (LaneRec.st (RCc N xo))
-    cc-seats N (i , sb*) with mg-val← N (nth-val (proj₁ sb*))
-    ... | q , a , xo , refl with each-func (each-row xo) (nth-val (proj₁ sb*))
-    ...   | refl =
-      let (j , w , sb , eq) = cc-sub*-started N xo sb*
-          a≡ = proj₂ (cc-rc-sub N xo sb)
-      in q , a , xo , a≡ , cc-rc-sub* N xo sb* , (j , subst₂ (λ v c → CB.BN.Sub N j q v c) eq (sym a≡) sb)
+    cc-seats N {q*} {a*} {s*} (i , sb*) = at (mg-val← N row)
+      where
+        row : oM* N q* (out a*)
+        row = nth-val (proj₁ sb*)
+
+        at : (Σ Pos λ q → Σ A λ a → oM N q (out a) × q* ≡ val* N q)
+           → Σ Pos λ q → Σ A λ a → Σ (oM N q (out a)) λ xo → LaneRec.a (RCc N xo) ≡ a* × LaneRec.stE (RCc N xo) ≡ s*
+               × Seat (mergeᶠ (just k)) (laneD (3 + N) n f (ρ N)) (oM N) q (LaneRec.a (RCc N xo)) (LaneRec.st (RCc N xo))
+        at (q , a , xo , e) = let (ea , es , st) = seat-of N xo (subst₂ (λ z b → CB*.BN.Sub N i z s* b) e (sym (row-of N row xo e)) sb*)
+                              in q , a , xo , trans ea (row-of N row xo e) , es , st
 
     closes : JoinGenJoin.Closing.Closes n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk ccSeat ccJ
     closes = record { done-src = cc-done-src ; done-lane = cc-done-lane ; seats = cc-seats }
