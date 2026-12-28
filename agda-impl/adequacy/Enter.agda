@@ -42,7 +42,7 @@ open import denotation.Laws.Modulus using (≼-or-≻; ≼-≺-≺; ≺-irrefl; 
 open import denotation.Laws.Worlds using (W; W⁼; step; here; inW; ⊑-trans; Plain; plain-ix; Real; Ok; Lawful; InvAt; InvD; Hots; _⊑_;
   ⊑-refl; ⊑-≼; ⊑-snoc⁺; PinBy; ⊑-inside; nest⁼; nest-in; narrow⁼; widen⁼; world-after;
   real-init; ok-step; real-snoc; anc-lead; anc-trans; world-anc; world-anc⁼; ⊕-injˡ; ⊕-injʳ)
-open import denotation.Laws using (inv-⟦⟧; good-cons)
+open import denotation.Laws using (inv-⟦⟧; inv-cons)
 open import denotation.Laws.HotInv using (lawful-hot)
 open import denotation.Laws.HotBelow using (w-down)
 open import denotation.Laws.JoinInv using (module Join; ix01)
@@ -442,7 +442,7 @@ module ConnAt {Γ X B} (sc : Scope Γ) (s : Obs Timeline Γ X) (b : Obs Timeline
   Is = inv-⟦⟧ s (full sc) (good-full sc ad)
 
   IF : ∀ {t} → Lawful t → InvD (Hots (hot t ∷ full sc)) (Fb (hot t))
-  IF {t} L = inv-⟦⟧ b (hot t ∷ full sc) (good-cons L (good-full sc ad))
+  IF {t} L = inv-⟦⟧ b (hot t ∷ full sc) (inv-cons L (good-full sc ad))
 
   σ : EmissionSet X
   σ = pendRows (full sc) s (q ⊕ [ ix 1 ])

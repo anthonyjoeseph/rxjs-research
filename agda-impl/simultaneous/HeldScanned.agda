@@ -20,7 +20,8 @@ open import simultaneous.SObs using (ext; lone; module Elaborate)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Early; valued; Routing; r-begin; r-stop; r-over; r-subscribed; r-completed; nameOf; nm;
   Valued; opos; cnt)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; inside-⊑; ⊑-inside; _⊑_)
+open import simultaneous.CutEnv using (GoodEnv; inv-ev; Cutoff; ev)
+open import denotation.Laws.Worlds using (Hots; Ok; inside-⊑; ⊑-inside; _⊑_)
 open import simultaneous.LaneLocal using (late-ext)
 open import simultaneous.CombRun using (comb-run)
 open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; Where) renaming (under to w-under; past to w-past)
@@ -40,7 +41,7 @@ import denotation.Laws.ShowsJoin as SJ
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; closer; combined; laneˢ; each; coldˢ;
   Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped)
-open import simultaneous.HeldComb using (inv-ev; Cutoff; ev; CombIn; RunHeld; init; past; run-row; Laid; laid; ended; laid-in; runs-prefix; trim)
+open import simultaneous.HeldComb using (CombIn; RunHeld; init; past; run-row; Laid; laid; ended; laid-in; runs-prefix; trim)
 open import simultaneous.HeldIn using (HeldIn; IdleIn; Upto)
 open import simultaneous.FlatSim using (react-sent; passed; routed; minted)
 open import simultaneous.Reach using (module Reached)

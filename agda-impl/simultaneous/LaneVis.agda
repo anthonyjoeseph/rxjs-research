@@ -31,7 +31,7 @@ open import denotation.Laws.Modulus using (≺-absurd; ≺-trans; ≺-≼-≺; �
 open import denotation.Laws.Worlds using (notT; W; W⁼; step; inW; here; plain-ix)
 open import simultaneous.Sends using (NoWrap; shape)
 open import simultaneous.LaneUp using (module Lift)
-open import simultaneous.HeldComb using (upto; Cutoff; ev)
+open import simultaneous.CutEnv using (upto; Cutoff; ev)
 open import simultaneous.Routed using (Carried)
 open import simultaneous.SObs using (lone; Part; lanePart; burstPart; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; value; laneDone; begin; over; stop; outerOpen; outerClose; laneStart; burstEnd; outerDone;

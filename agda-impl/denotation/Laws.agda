@@ -56,7 +56,7 @@ open import denotation.Laws.Fold using (fold)
 open import denotation.Laws.Count
   using (Cnt; DCnt; AgC; agc; ag-cnt; dcnt-pin; dcnt-pin-up; dcnt-cnt; pinned-after; trunc-ag; cnt-up; cnt-down; Img; em; seen; seen-under; _≈ᶜ⟨_∣_⟩_; ≈ᶜ-refl; ≈ᶜ-sym; ≈ᶜ-trans; ≈ᶜ-mono; agree-all; limit; Aft; contract; unfold₀)
 open import denotation.Laws.Join using (over; flatMap-causal; flatMap-ne)
-open import denotation.Laws.Worlds using (Ok; Lawful; InvAt; InvD; _∪ʰ_; Hots; GoodEnv; hot-shows; world-after; ok-step; ⊑-≼; inside-⊑; inv-widen)
+open import denotation.Laws.Worlds using (Ok; Lawful; InvAt; InvD; _∪ʰ_; Hots; InvEnv; world-after; ok-step; ⊑-≼; inside-⊑; inv-widen)
 open import denotation.Laws.Worlds.Leaves using (empty-inv; of-inv; spin-inv; map-inv; scan-inv; defer-inv; lim-inv)
 open import denotation.Laws.Connect using (connect-inv)
 open import denotation.Laws.TakeInv using (takeWhile-inv)
@@ -86,7 +86,7 @@ record Compositional : Set₁ where
     connectᶜ   : ∀ {Γ A B} (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) (ρ : DenEnv Γ)
                → ⟦ connect s b ⟧ ρ ≅ Op.connect (⟦ s ⟧ ρ) (λ h → ⟦ b ⟧ (h ∷ ρ))
     connectedᶜ : ∀ {Γ A} (i : A ∈ Γ) (ρ : DenEnv Γ) → ⟦ connected i ⟧ ρ ≅ lookup ρ i
-    deferᶜ     : ∀ {Γ A} (l : Later Timeline Γ A) (ρ : DenEnv Γ) → GoodEnv ρ
+    deferᶜ     : ∀ {Γ A} (l : Later Timeline Γ A) (ρ : DenEnv Γ) → InvEnv (Hots ρ) ρ
                → Same (Ok (Hots ρ)) (⟦ defer l ⟧ ρ) (Op.defer (⟦ Later.force l ⟧ ρ))
 
 ------------------------------------------------------------------------
@@ -357,17 +357,9 @@ hot-causal {q = q} a = hot-below (λ {k} kq → proj₁ (upto a {k} (≺→≼ {
 ------------------------------------------------------------------------
 -- The environment
 
--- Every hot in scope invariant in one world of hot rows.
-InvEnv : ∀ {Γ} → (Pos → Set) → DenEnv Γ → Set₁
-InvEnv {Γ} H ρ = ∀ {A} (i : A ∈ Γ) → InvD H (lookup ρ i)
-
 inv-cons : ∀ {Γ A H} {t : EmissionSet A} {ρ : DenEnv Γ} → Lawful t → InvEnv H ρ → InvEnv (H ∪ʰ t) (hot t ∷ ρ)
 inv-cons L g (here refl)              = lawful-hot L
 inv-cons {t = t} {ρ} L g (there i) = inv-widen {t = t} {d = lookup ρ i} (g i)
-
-good-cons : ∀ {Γ A} {t : EmissionSet A} {ρ : DenEnv Γ} → Lawful t → GoodEnv ρ → GoodEnv (hot t ∷ ρ)
-good-cons {t = t} L g (here refl)  = lawful-hot L , hot-shows t
-good-cons {t = t} {ρ} L g (there i) = inv-widen {t = t} {d = lookup ρ i} (proj₁ (g i)) , proj₂ (g i)
 
 ag-cons : ∀ {Γ A q} {d d′ : Den A} {ρ ρ′ : DenEnv Γ} → d ~⟨ q ⟩ d′ → EnvAg q ρ ρ′ → EnvAg q (d ∷ ρ) (d′ ∷ ρ′)
 ag-cons a e (here refl) = a
@@ -377,7 +369,7 @@ ag-cons a e (there i)   = e i
 -- By structure
 
 -- THE INVARIANT HOLDS of every approximant and of the meaning.
-inv-approx : ∀ {Γ A} n (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → GoodEnv ρ → InvD (Hots ρ) (approx n o ρ)
+inv-approx : ∀ {Γ A} n (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → InvEnv (Hots ρ) ρ → InvD (Hots ρ) (approx n o ρ)
 inv-approx n       (cold c)          ρ g = cold-inv c
 inv-approx n       empty             ρ g = empty-inv
 inv-approx n       (of xs)           ρ g = of-inv xs
@@ -385,12 +377,12 @@ inv-approx n       (map f s)         ρ g = map-inv f {approx n s ρ} (inv-appro
 inv-approx n       (scan f z s)      ρ g = scan-inv f z {approx n s ρ} (inv-approx n s ρ g)
 inv-approx n       (takeWhile i k s) ρ g = takeWhile-inv i k {approx n s ρ} (inv-approx n s ρ g)
 inv-approx n       (flatMap op f s)  ρ g = flatMap-inv op (inv-approx n s ρ g) λ a → inv-approx n (f a) ρ g
-inv-approx n       (connect s b)     ρ g = connect-inv {s = approx n s ρ} {F = λ h → approx n b (h ∷ ρ)} (inv-approx n s ρ g) λ {t} L → inv-approx n b (hot t ∷ ρ) (good-cons L g)
-inv-approx n       (connected i)     ρ g = proj₁ (g i)
+inv-approx n       (connect s b)     ρ g = connect-inv {s = approx n s ρ} {F = λ h → approx n b (h ∷ ρ)} (inv-approx n s ρ g) λ {t} L → inv-approx n b (hot t ∷ ρ) (inv-cons L g)
+inv-approx n       (connected i)     ρ g = g i
 inv-approx zero    (defer l)         ρ g = spin-inv
 inv-approx (suc n) (defer l)         ρ g = defer-inv (inv-approx n (Later.force l) ρ g)
 
-inv-⟦⟧ : ∀ {Γ A} (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → GoodEnv ρ → InvD (Hots ρ) (⟦ o ⟧ ρ)
+inv-⟦⟧ : ∀ {Γ A} (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → InvEnv (Hots ρ) ρ → InvD (Hots ρ) (⟦ o ⟧ ρ)
 inv-⟦⟧ (cold c)          ρ g = cold-inv c
 inv-⟦⟧ empty             ρ g = empty-inv
 inv-⟦⟧ (of xs)           ρ g = of-inv xs
@@ -398,8 +390,8 @@ inv-⟦⟧ (map f s)         ρ g = map-inv f {⟦ s ⟧ ρ} (inv-⟦⟧ s ρ g)
 inv-⟦⟧ (scan f z s)      ρ g = scan-inv f z {⟦ s ⟧ ρ} (inv-⟦⟧ s ρ g)
 inv-⟦⟧ (takeWhile i k s) ρ g = takeWhile-inv i k {⟦ s ⟧ ρ} (inv-⟦⟧ s ρ g)
 inv-⟦⟧ (flatMap op f s)  ρ g = flatMap-inv op (inv-⟦⟧ s ρ g) λ a → inv-⟦⟧ (f a) ρ g
-inv-⟦⟧ (connect s b)     ρ g = connect-inv {s = ⟦ s ⟧ ρ} {F = λ h → ⟦ b ⟧ (h ∷ ρ)} (inv-⟦⟧ s ρ g) λ {t} L → inv-⟦⟧ b (hot t ∷ ρ) (good-cons L g)
-inv-⟦⟧ (connected i)     ρ g = proj₁ (g i)
+inv-⟦⟧ (connect s b)     ρ g = connect-inv {s = ⟦ s ⟧ ρ} {F = λ h → ⟦ b ⟧ (h ∷ ρ)} (inv-⟦⟧ s ρ g) λ {t} L → inv-⟦⟧ b (hot t ∷ ρ) (inv-cons L g)
+inv-⟦⟧ (connected i)     ρ g = g i
 inv-⟦⟧ (defer l)         ρ g = lim-inv {c = λ n → approx n (defer l) ρ} λ n → inv-approx n (defer l) ρ g
 
 -- EVERY APPROXIMANT AND THE MEANING ARE CAUSAL in the environment.
@@ -452,7 +444,7 @@ aft d Id p ok {y} x = ≺→≼ {p ⊕ [ ix 1 ]} {y} (world-after (InvAt.world I
 -- THE RECURSION SETTLES: each approximant is within its index of the
 -- next.  The first unfolding replaces the spin by the guard, the body
 -- lying after it; each later one is the last, one level down.
-settle : ∀ {Γ A} n (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → GoodEnv ρ → approx n o ρ ≈ᶜ⟨ Ok (Hots ρ) ∣ n ⟩ approx (suc n) o ρ
+settle : ∀ {Γ A} n (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → InvEnv (Hots ρ) ρ → approx n o ρ ≈ᶜ⟨ Ok (Hots ρ) ∣ n ⟩ approx (suc n) o ρ
 settle n       (cold c)          ρ g = ≈ᶜ-refl (Op.cold c)
 settle n       empty             ρ g = ≈ᶜ-refl Op.empty
 settle n       (of xs)           ρ g = ≈ᶜ-refl (Op.of xs)
@@ -464,9 +456,9 @@ settle n       (flatMap op f s)  ρ g =
     (settle n s ρ g) λ a → settle n (f a) ρ g
 settle n       (connect s b)     ρ g =
   connect-ne {s = approx n s ρ} {approx (suc n) s ρ} {λ h → approx n b (h ∷ ρ)} {λ h → approx (suc n) b (h ∷ ρ)} (inv-approx n s ρ g) (inv-approx (suc n) s ρ g)
-    (λ {t} L → inv-approx n b (hot t ∷ ρ) (good-cons L g)) (λ {t} L → inv-approx (suc n) b (hot t ∷ ρ) (good-cons L g))
+    (λ {t} L → inv-approx n b (hot t ∷ ρ) (inv-cons L g)) (λ {t} L → inv-approx (suc n) b (hot t ∷ ρ) (inv-cons L g))
     (causal-at n b ρ) (causal-at (suc n) b ρ)
-    (settle n s ρ g) λ {t} L → settle n b (hot t ∷ ρ) (good-cons L g)
+    (settle n s ρ g) λ {t} L → settle n b (hot t ∷ ρ) (inv-cons L g)
 settle n       (connected i)     ρ g = ≈ᶜ-refl (lookup ρ i)
 settle zero    (defer l)         ρ g = unfold₀ (aft (approx zero (Later.force l) ρ) (inv-approx zero (Later.force l) ρ g))
 settle (suc n) (defer l)         ρ g =
@@ -474,7 +466,7 @@ settle (suc n) (defer l)         ρ g =
 
 -- THE MEANING IS WITHIN EVERY INDEX of its approximant: the limit of a
 -- chain settling as above.
-from : ∀ {Γ A} k (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → GoodEnv ρ → ⟦ o ⟧ ρ ≈ᶜ⟨ Ok (Hots ρ) ∣ k ⟩ approx k o ρ
+from : ∀ {Γ A} k (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → InvEnv (Hots ρ) ρ → ⟦ o ⟧ ρ ≈ᶜ⟨ Ok (Hots ρ) ∣ k ⟩ approx k o ρ
 from k (cold c)          ρ g = ≈ᶜ-refl (Op.cold c)
 from k empty             ρ g = ≈ᶜ-refl Op.empty
 from k (of xs)           ρ g = ≈ᶜ-refl (Op.of xs)
@@ -486,16 +478,16 @@ from k (flatMap op f s)  ρ g =
     (from k s ρ g) λ a → from k (f a) ρ g
 from k (connect s b)     ρ g =
   connect-ne {s = ⟦ s ⟧ ρ} {approx k s ρ} {λ h → ⟦ b ⟧ (h ∷ ρ)} {λ h → approx k b (h ∷ ρ)} (inv-⟦⟧ s ρ g) (inv-approx k s ρ g)
-    (λ {t} L → inv-⟦⟧ b (hot t ∷ ρ) (good-cons L g)) (λ {t} L → inv-approx k b (hot t ∷ ρ) (good-cons L g))
+    (λ {t} L → inv-⟦⟧ b (hot t ∷ ρ) (inv-cons L g)) (λ {t} L → inv-approx k b (hot t ∷ ρ) (inv-cons L g))
     (causal-in b ρ) (causal-at k b ρ)
-    (from k s ρ g) λ {t} L → from k b (hot t ∷ ρ) (good-cons L g)
+    (from k s ρ g) λ {t} L → from k b (hot t ∷ ρ) (inv-cons L g)
 from k (connected i)     ρ g = ≈ᶜ-refl (lookup ρ i)
 from k (defer l)         ρ g =
   ≈ᶜ-sym {R = Ok (Hots ρ)} {k} {approx k (defer l) ρ} {⟦ defer l ⟧ ρ} (limit {c = λ n → approx n (defer l) ρ} (λ n → settle n (defer l) ρ g) k)
 
 -- THE UNFOLDING: a `defer` agrees at every bound with its body unfolded
 -- once, through the approximant one past the bound.
-defer-lim : ∀ {Γ A} (l : Later Timeline Γ A) (ρ : DenEnv Γ) → GoodEnv ρ
+defer-lim : ∀ {Γ A} (l : Later Timeline Γ A) (ρ : DenEnv Γ) → InvEnv (Hots ρ) ρ
           → Same (Ok (Hots ρ)) (⟦ defer l ⟧ ρ) (Op.defer (⟦ Later.force l ⟧ ρ))
 defer-lim l ρ g = agree-all {R = Ok (Hots ρ)} {⟦ defer l ⟧ ρ} {Op.defer b} λ k →
   ≈ᶜ-mono {R = Ok (Hots ρ)} {k} {suc k} {⟦ defer l ⟧ ρ} {Op.defer b} (n≤1+n k)

@@ -52,7 +52,7 @@ open import simultaneous.HeldScan using (module ScanBack)
 open import simultaneous.HeldTake using (module TakeBack)
 open import simultaneous.HeldBeside using (sb₀; besideˢ; beside; module Beside)
 open import simultaneous.HeldTrigger using (≺-part; module Two)
-open import simultaneous.HeldComb using (upto)
+open import simultaneous.CutEnv using (upto)
 open import simultaneous.HeldWrap using (completing-closed; same-restamp; module Closing)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; marked; unfinished; completing; wrapped; restamp; elab)

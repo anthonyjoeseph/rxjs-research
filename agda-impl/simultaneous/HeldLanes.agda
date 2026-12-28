@@ -25,7 +25,8 @@ open import simultaneous.Relations using (Met)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Routed using (Routing; Held; Idle; Sync; Ex; ExI; cnt; nameOf)
 open import simultaneous.Counts using (Counts)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; Shows; PinBy; ok-step; _⊑_; InvAt; ⊕-injˡ; ok-in; ⊑-cmp; ⊑-refl; ⊑-inside; ⊕-assoc; ⊑-snoc) renaming (W to Wld)
+open import simultaneous.CutEnv using (GoodEnv; inv-ev; upto; ev; good-cons)
+open import denotation.Laws.Worlds using (Hots; Ok; Lawful; Shows; PinBy; ok-step; _⊑_; InvAt; ⊕-injˡ; ok-in; ⊑-cmp; ⊑-refl; ⊑-inside; ⊕-assoc; ⊑-snoc) renaming (W to Wld)
 open import denotation.Laws.BoundedInv using (module BoundedI)
 open import simultaneous.RealView using (nth-out)
 open import simultaneous.CombSent using (starts-after)
@@ -60,8 +61,7 @@ open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; �
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; closer; combined; laneˢ; undone; each; coldˢ;
   Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; Out; cut; left)
-open import simultaneous.HeldComb using (inv-ev; upto; ev; init; from; past)
-open import simultaneous.HeldComb using (ev)
+open import simultaneous.HeldComb using (init; from; past)
 open import Relation.Nullary using (¬_)
 import Relation.Nullary as Nl
 open import Data.Sum using (_⊎_; [_,_]′; inj₁; inj₂)
@@ -100,7 +100,6 @@ open import Tree using (mergeᶠ; exhaustᶠ)
 open import simultaneous.ElabUndone using (Undone)
 open import simultaneous.LaneOnce using (LaneCtx; module LaneCtx; module LaneOnce)
 open import simultaneous.LaneIdle using (module LaneIdle)
-open import denotation.Laws using (good-cons)
 open import simultaneous.HeldConnect using (early-inst)
 
 -- A LANE'S TAKE ENDS BESIDE ITS FAILING VALUE: the take's `ix 0` row of a

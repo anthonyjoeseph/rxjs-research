@@ -33,7 +33,8 @@ open import denotation.EmissionSet using (EmissionSet; Den; Proper; module Op; h
   map-end; module Merge; at-out; on-out; _≺_; _≼_)
 open import denotation.Read using (Visible)
 open import denotation.Laws.Modulus using (≺-≼-≺; ≼-≺-≺; ≺→≼; ≼-or-≻)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; InvD; Shows; world-after; hot-shows)
+open import simultaneous.CutEnv using (GoodEnv; inv-ev; upto; Cutoff; ev)
+open import denotation.Laws.Worlds using (Hots; Ok; Lawful; InvAt; InvD; Shows; world-after; hot-shows)
 open import denotation.Laws.Worlds.Leaves using (of-inv; of-reach)
 open import denotation.Laws.Shows using (k-shows; shows-k)
 open import denotation.Laws.ShowsOps using (sk-of; sk-mapT)
@@ -43,7 +44,6 @@ open import denotation.Laws.Count using (em)
 open import denotation.Up using (up; up-⊕)
 import denotation.Laws.ShowsJoin as SJ
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.HeldComb using (inv-ev; upto; Cutoff; ev)
 open import simultaneous.HeldConnEv using (shows-ev)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; Routes; trackers) renaming (past to routes-past)

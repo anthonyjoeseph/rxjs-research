@@ -24,11 +24,11 @@ open import denotation.Laws.Worlds using (InvAt; W; step; here; inW; plain-ix; �
 open import denotation.EmissionSet using (_≺_)
 open import Data.Sum using (inj₂; _⊎_)
 open import simultaneous.HeldIn using (held-in)
-open import denotation.Laws.Worlds using (Hots; GoodEnv)
+open import simultaneous.CutEnv using (GoodEnv; good-cons; inv-ev; upto; Cutoff; ev)
+open import denotation.Laws.Worlds using (Hots)
 open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; Where) renaming (under to w-under; past to w-past)
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
 open import simultaneous.HeldConnect using (early-inst; module ConnRun; rootOf-ext)
-open import denotation.Laws using (good-cons)
 open import denotation.Laws.Worlds using (Ok)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import Data.Empty using (⊥)
@@ -38,7 +38,6 @@ open import Data.Unit using (tt)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; closer; combined; laneˢ; each; coldˢ;
   Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; mapIE; scanIE; passes)
-open import simultaneous.HeldComb using (inv-ev; upto; Cutoff; ev)
 open import denotation.Laws.Worlds using (⊑-inside)
 import Relation.Nullary as Nl
 open import Data.Product using (Σ; proj₂)

@@ -33,7 +33,7 @@ open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-≼-≺; ≼-
 open import denotation.Laws.Worlds.Leaves using (of-reach; of-end)
 open import denotation.Laws.Cut using (ix-asc)
 open import denotation.Laws.Fold using (fold)
-open import simultaneous.HeldComb using (upto; Cutoff; ev)
+open import simultaneous.CutEnv using (upto; Cutoff; ev)
 open import simultaneous.TakeKit using (ix<last)
 open import simultaneous.CombSent using (reach-below)
 open import simultaneous.SObs using (lone; Part; lanePart; burstPart; module Elaborate)

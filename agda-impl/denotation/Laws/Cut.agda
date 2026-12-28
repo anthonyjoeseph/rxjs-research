@@ -38,7 +38,7 @@ open import denotation.EmissionSet
   Spin; spin; InE; at-out; at-skip; at-end; on-out; on-skip; Unpinned; module Op)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; reach-via; _~⟨_⟩_; ~-refl)
 open import denotation.Laws.Count using (Cov; AgC; trunc-ag; _≈ᶜ⟨_∣_⟩_; ≈ᶜ-refl; ≈ᶜ-mono; contract; pick)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; ⊑-cmp; ⊕-cancelˡ; ⊕-assoc; ⊕-identityʳ; Real; Ok; InvAt; InvD; Hots; GoodEnv; ok-step; full)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; ⊑-cmp; ⊕-cancelˡ; ⊕-assoc; ⊕-identityʳ; Real; Ok; InvAt; InvD; Hots; InvEnv; ok-step; full)
 open import denotation.Laws.Worlds.Leaves using (ine-pin; empty-inv; of-inv; spin-inv; map-inv; scan-inv; defer-inv)
 open import denotation.Laws.ColdInv using (depth; cold-asc; cold-reach; cold-inv)
 open import denotation.Laws.TakeInv using (takeWhile-inv)
@@ -48,7 +48,7 @@ open import denotation.Laws.ConnectNe using (Causal; connect-ne)
 open import denotation.Laws.Join using (flatMap-ne; flatMap-causal)
 open import denotation.Laws
   using (map-ne; scan-ne; takeWhile-ne; map-causal; scan-causal; takeWhile-causal; connect-causal;
-  defer-causal; hot-causal; EnvAg; InvEnv; ag-cons; inv-cons; good-cons; aft; inv-approx; causal-at)
+  defer-causal; hot-causal; EnvAg; ag-cons; inv-cons; aft; inv-approx; causal-at)
 
 ------------------------------------------------------------------------
 -- A set cut at a depth
@@ -307,8 +307,8 @@ opaque
   inv-cut : ∀ {Γ A H} N n (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → InvEnv H ρ → InvD H (capprox N n o ρ)
   inv-cut = inv-cutev
 
-inv-capprox : ∀ {Γ A} N n (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → GoodEnv ρ → InvD (Hots ρ) (capprox N n o ρ)
-inv-capprox N n o ρ g = inv-cut N n o ρ λ i → proj₁ (g i)
+inv-capprox : ∀ {Γ A} N n (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → InvEnv (Hots ρ) ρ → InvD (Hots ρ) (capprox N n o ρ)
+inv-capprox N n o ρ = inv-cut N n o ρ
 
 opaque
   unfolding capprox
@@ -335,7 +335,7 @@ private
 -- each operator keeps the modulus, and each leaf is within it.
 opaque
   unfolding capprox
-  cut-ne : ∀ {Γ A m N} → suc (suc m) ≤ N → ∀ n (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → GoodEnv ρ
+  cut-ne : ∀ {Γ A m N} → suc (suc m) ≤ N → ∀ n (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → InvEnv (Hots ρ) ρ
          → capprox N n o ρ ≈ᶜ⟨ Ok (Hots ρ) ∣ m ⟩ approx n o ρ
   cut-ne mN n       (cold c)          ρ g = coldN-ne c mN
   cut-ne mN n       empty             ρ g = ≈ᶜ-refl Op.empty
@@ -350,9 +350,9 @@ opaque
   cut-ne {N = N} mN n (connect s b)   ρ g =
     connect-ne {s = capprox N n s ρ} {approx n s ρ} {λ h → capprox N n b (h ∷ ρ)} {λ h → approx n b (h ∷ ρ)}
       (inv-capprox N n s ρ g) (inv-approx n s ρ g)
-      (λ {t} L → inv-capprox N n b (hot t ∷ ρ) (good-cons L g)) (λ {t} L → inv-approx n b (hot t ∷ ρ) (good-cons L g))
+      (λ {t} L → inv-capprox N n b (hot t ∷ ρ) (inv-cons L g)) (λ {t} L → inv-approx n b (hot t ∷ ρ) (inv-cons L g))
       (causal-cat N n b ρ) (causal-at n b ρ)
-      (cut-ne mN n s ρ g) λ {t} L → cut-ne mN n b (hot t ∷ ρ) (good-cons L g)
+      (cut-ne mN n s ρ g) λ {t} L → cut-ne mN n b (hot t ∷ ρ) (inv-cons L g)
   cut-ne mN n       (connected i)     ρ g = ≈ᶜ-refl (lookup ρ i)
   cut-ne mN zero    (defer l)         ρ g = spinN-ne mN
   cut-ne {m = m} {N} mN (suc n) (defer l) ρ g =

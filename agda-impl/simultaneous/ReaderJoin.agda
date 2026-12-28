@@ -41,7 +41,8 @@ open import simultaneous.Routed using (Held; ExI; atI; pastI; exI-ext; ex-exI; n
 open import simultaneous.Shut using (r₀)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; over; stop; outerOpen; outerClose; laneStart; burstEnd;
   outerDone; laneDone; subscribed; completed)
-open import simultaneous.HeldComb using (ev; begin-name)
+open import simultaneous.CutEnv using (ev)
+open import simultaneous.HeldComb using (begin-name)
 open import simultaneous.HeldBase using (Bound; Ann; Gap; BEx; KeptTo; Leaves; lv-out; lv-end)
 open import simultaneous.HeldFirst using (sandwich; root-inst)
 open import simultaneous.Counts using (Shuts; s-value; s-done)

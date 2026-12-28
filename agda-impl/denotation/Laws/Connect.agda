@@ -29,7 +29,7 @@ open import denotation.Laws.Worlds
   using (W; W⁼; step; timer; join; here; inW; plain-ix; Real; Ok; _∪ʰ_; Lawful; InvAt; InvD; ok-step;
   real-snoc; shrink; shrink⁼; narrow; narrow⁼; ext≢; _⊑_; ⊑-refl; ⊑-snoc⁺; ⊑-trans; ⊑-snoc;
   ⊑-inside; inside-⊑; diverge; same-lead; flat-under; world-anc; world-anc⁼; anc-≼; apart;
-  anc-lead; Plain; widen⁼; nest⁼; w-up; PinBy; ⊑-unit; ⊕-assoc; ⊕-identityʳ; ⊕-injˡ)
+  anc-lead; Plain; widen⁼; nest⁼; w-up; PinBy; proper-law; ⊑-unit; ⊕-assoc; ⊕-identityʳ; ⊕-injˡ)
 
 -- A BODY'S WORLD AND ITS SOURCE'S MEET ONLY THROUGH JOINED ROWS, whichever
 -- source rows the body may join, so long as they lie in the source's
@@ -128,12 +128,7 @@ module _ {A B : Set} {H : Pos → Set} {s : Den A} {F : Den A → Den B}
   open Apart σ′ p ok (λ x → InvAt.world Iσ (proj₁ x)) public
 
   lawful : Lawful σ′
-  lawful = record
-    { real   = λ x → InvAt.real Iσ (proj₁ x)
-    ; func   = λ x x′ → InvAt.func Iσ (proj₁ x) (proj₁ x′)
-    ; flat   = λ x x′ → InvAt.flat Iσ (proj₁ x) (proj₁ x′)
-    ; proper = λ c y → proj₂ y (proj₁ c)
-    }
+  lawful = proper-law Iσ
 
   Iβ : InvAt H₀ p₀ β
   Iβ = IF lawful p₀ ok₀

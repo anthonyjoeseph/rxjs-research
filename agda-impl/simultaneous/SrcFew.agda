@@ -32,10 +32,11 @@ open import denotation.Laws.Modulus using (≺→≼; ≼-refl; ≼-split; ≼-o
 open import denotation.Laws.BoundedInv using (first-child)
 open import denotation.Laws.Fold using (fold)
 open import denotation.Laws.Shows using (∈-stable)
-open import denotation.Laws.Worlds using (InvAt; GoodEnv; Ok; Hots)
+open import simultaneous.CutEnv using (GoodEnv; inv-ev; upto; ev)
+open import denotation.Laws.Worlds using (InvAt; Ok; Hots)
 open import denotation.Laws.Worlds.Leaves using (of-rows; of-in)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.HeldComb using (inv-ev; upto; ev; init)
+open import simultaneous.HeldComb using (init)
 open import simultaneous.LaneLayers using (acc-row)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Out; Input; react; each)

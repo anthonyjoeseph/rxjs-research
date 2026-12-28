@@ -36,7 +36,8 @@ open import denotation.Position using (Pos; Path; root; frame; _≟ᵖ_; ix; sub
 open import denotation.Events using (Timeline; fresh; <ᵖ-split; <ᵖ-step)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; end; Few; enter; ⟦_⟧; hot; _≺_; _≼_; module Values; module Connecting;
   module Scan)
-open import denotation.Laws using (inv-⟦⟧; good-cons)
+open import simultaneous.CutEnv using (good-cons; upto)
+open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ≺-ext; ≺→≼; ≼-refl; ≼-or-≻; ≼-split; ≼-≺-≺)
 open import denotation.Laws.Nth using (module Nths)
 open import denotation.Laws.Shows using (k-shows)
@@ -59,7 +60,6 @@ open import simultaneous.Readings using (instantOf; parent; parent-snoc)
 open import simultaneous.Relations using (stamp₀; Before; Rank; Left; Over; Exits)
 open import simultaneous.Sends using (Wrap; w-done)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.HeldComb using (upto)
 open import simultaneous.TopRows using (frame-first; failing; scan-row; module Top)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; marked; unfinished; wrapped; restamp)

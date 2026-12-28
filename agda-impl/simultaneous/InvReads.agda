@@ -33,7 +33,7 @@ open import denotation.Laws.FlatInv using (flatMap-inv)
 open import denotation.Laws.Cut using (cutev; capprox; capprox-ev; coldN-inv; spinN-inv)
 open import simultaneous.SObs using (lone; ext; val; cdone; tick; Part; lanePart; burstPart; outerB; laneB; closeB;
   module Elaborate)
-open import simultaneous.HeldComb using (upto; ev)
+open import simultaneous.CutEnv using (upto; ev)
 open import simultaneous.WorldInst using (w-map; w-map⁼)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone

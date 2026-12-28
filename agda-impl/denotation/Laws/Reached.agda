@@ -19,9 +19,9 @@ open import denotation.EmissionSet using (DenEnv; Few; enter; approx; ⟦_⟧)
 open import denotation.Laws using (from)
 open import denotation.Laws.Count using (ag-cnt)
 open import denotation.Laws.Modulus using (AgreeTo)
-open import denotation.Laws.Worlds using (Ok; Hots; GoodEnv; ⊑-refl)
+open import denotation.Laws.Worlds using (Ok; Hots; InvEnv; ⊑-refl)
 
-reached : ∀ {Γ A} (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → GoodEnv ρ → ∀ p → Ok (Hots ρ) p
+reached : ∀ {Γ A} (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → InvEnv (Hots ρ) ρ → ∀ p → Ok (Hots ρ) p
         → ∀ {q} → Few (enter (⟦ o ⟧ ρ) p) q
         → Σ ℕ λ N → ∀ m → N ≤ m → AgreeTo q (enter (⟦ o ⟧ ρ) p) (enter (approx m o ρ) p)
 reached o ρ g p ok {q} (ks , h) =

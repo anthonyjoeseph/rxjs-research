@@ -44,7 +44,7 @@ open import denotation.Laws.Modulus using (≼-split; ≺-≼-≺; ≺-trans; �
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Relations using (Met)
 open import simultaneous.HeldBase using (Bound; Ann; Gap)
-open import simultaneous.HeldComb using (ev)
+open import simultaneous.CutEnv using (ev)
 open import simultaneous.HeldRead using (RD; Rl; Rl-trans; JS; module AnnConn; conn-end; Cn)
 open import simultaneous.HeldBase using (Src)
 open import simultaneous.LiveRuns using (pre-noend)

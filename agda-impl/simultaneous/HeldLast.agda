@@ -39,7 +39,7 @@ open import simultaneous.InstEmit using (instEmit; mark; laneDone; laneStart; ou
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Ex)
 open import simultaneous.HeldConnect using (rootOf-ext)
-open import simultaneous.HeldComb using (ev)
+open import simultaneous.CutEnv using (ev)
 open import simultaneous.CombSent using (closer-good; close-sub; src-stop) renaming (under to w-under; past to w-past)
 open import simultaneous.DenRows using (hot-out)
 open import simultaneous.LaneSplit using (Ln)

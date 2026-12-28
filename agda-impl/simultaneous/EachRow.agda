@@ -21,7 +21,7 @@ open import denotation.Laws.Worlds using (Lawful; ⊕-assoc)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.DenRows using (merge-out; hot-out)
 open import simultaneous.InstEmit using (instEmit; value; mark; valuesOf)
-open import simultaneous.HeldComb using (upto; ev)
+open import simultaneous.CutEnv using (upto; ev)
 import simultaneous.ValsRow as VR
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; each)

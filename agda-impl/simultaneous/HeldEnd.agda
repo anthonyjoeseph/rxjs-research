@@ -44,7 +44,7 @@ open import simultaneous.Instants using (btw)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.PosUnder using (sub-between)
 open import simultaneous.HeldConnect using (rootOf-ext)
-open import simultaneous.HeldComb using (upto; outRows; init; from; past; inv-past; exact-past; inv-at)
+open import simultaneous.HeldComb using (outRows; init; from; past; inv-past; exact-past; inv-at)
 open import simultaneous.FlatSim using (tot)
 open import simultaneous.FlatLanes using (end-last; bproj-end; BProj)
 open import simultaneous.Layers using (run-tail; run-after; run-++; cursor-in) renaming (run-row to run-row∈)
@@ -507,7 +507,8 @@ module CombEnd (Φ : FlatCtx) where
       ... | inj₂ refl = ⊥-elim (ne (InvAt.func I₁ (proj₁ σk) (proj₁ ry)))
 
       after-y : ∀ c′ → cursor nothing rs₀ ≡ c′ → After c′ y
-      after-y (upto K k) eq with cursor-in nothing rs₀ eq
+      after-y nothing  _  = tt
+      after-y (just k) eq with cursor-in nothing rs₀ eq
       ... | inj₁ ()
       ... | inj₂ (e , i) = row-before (proj₁ (run-row∈ rσ₀ i)) (λ ee → bproj-end pr₀ (subst (λ x → (k , x) ∈ rs₀) ee i))
 

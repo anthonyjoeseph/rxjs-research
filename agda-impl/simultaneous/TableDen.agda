@@ -24,10 +24,9 @@ open import denotation.Position using (Pos; root; _≟ᵖ_; _⊕_; _∙_; ix; su
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; EmissionSet; DenEnv; enter)
 import denotation.EmissionSet as ES
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc; ⊑-snoc⁺; ⊑-inside; Ok; InvAt; GoodEnv; Hots; Lawful; ok-step; W; W⁼; step; timer; join; here;
-  inW; real-snoc; plain-ix; shrink; ok-in; _∪ʰ_)
+open import simultaneous.CutEnv using (GoodEnv; good-cons)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc; ⊑-snoc⁺; ⊑-inside; Ok; InvAt; Hots; Lawful; ok-step; W; W⁼; step; timer; join; here; inW; real-snoc; plain-ix; shrink; ok-in; _∪ʰ_)
 open import denotation.Laws.Cut using (inv-capprox; inv-sub)
-open import denotation.Laws using (good-cons)
 import denotation.Laws.Connect as Cn
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rejoin)

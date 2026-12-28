@@ -25,7 +25,7 @@ open import denotation.EmissionSet using (EmissionSet; DenEnv; enter; out; end; 
   module Op; module Joining; module Merge; module Scan)
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
-open import simultaneous.HeldComb using (upto; Cutoff; ev)
+open import simultaneous.CutEnv using (upto; Cutoff; ev)
 open import simultaneous.SObs using (lone; val; cdone; tick; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; over)
 open import simultaneous.Routed using (nm)

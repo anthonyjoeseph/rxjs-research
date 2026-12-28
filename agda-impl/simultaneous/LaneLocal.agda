@@ -29,16 +29,15 @@ open import denotation.Events using (Timeline; fresh; ofᴱ)
 open import denotation.EmissionSet using (EmissionSet; map-out; map-end; Ev; Den; hot; enter; Proper; DenEnv; out; end; shown; ended;
   late; at-end; InE; at-out; on-out; Superseded; module Op; module Joiner; module Bounded;
   module Values; module Scan; module TakeWhile; module Exhaust; module Connecting)
-open import denotation.Laws using (good-cons)
+open import simultaneous.CutEnv using (good-cons; GoodEnv; inv-ev; upto; Cutoff; ev)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
-open import denotation.Laws.Worlds using (Ok; InvD; InvAt; Lawful; Hots; GoodEnv; _∪ʰ_; ok-step; ok-in; ⊑-trans; _⊑_; plain-ix)
+open import denotation.Laws.Worlds using (Ok; InvD; InvAt; Lawful; Hots; _∪ʰ_; ok-step; ok-in; ⊑-trans; _⊑_; plain-ix)
 open import denotation.Laws.Worlds.Leaves using (of-end)
 open import simultaneous.SObs using (lone; Part; lanePart; burstPart; module Elaborate)
 open import simultaneous.InstEmit using (InstEmit; instEmit; value; mark; begin; over; stop; subscribed; completed; outerOpen; outerClose;
   laneStart; laneDone; burstEnd; outerDone; valuesOf)
 open import simultaneous.Routed using (Held; Early; Valued; opos; nameOf; nm; Shown; s-value; s-done; s-end; Placed; Adm; adm-∪; adm-at; ok-ix)
 open import simultaneous.Readings using (rootOf)
-open import simultaneous.HeldComb using (inv-ev; upto; Cutoff; ev)
 open import simultaneous.HeldConnect using (early-inst; rootOf-ext)
 open import simultaneous.DenRows using (merge-out; hot-out; of-mem; nth-row)
 open import simultaneous.CombSent using (of-at; module EachEnd)

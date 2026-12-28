@@ -34,10 +34,10 @@ open import denotation.EmissionSet using (EmissionSet; out; end; skip; pin; _≺
   shown; heard; ended; late; InE; at-out; at-end; on-out; MapT; map-out; map-end; map-skip; map-pin;
   LaneOf; module Joining; module Scan; module TakeWhile; module Connecting; module Merge; module Bounded; module Switch; module Exhaust; module Joiner)
 open import denotation.Laws.Modulus using (≼-false; ≼-trans; ≺-≼-≺; ≼-≺-≺; ≺→≼; ≺-ext; ≺-trans; ≼-antisym; ≼-refl; ≼-or-≻)
-open import denotation.Laws.Worlds using (notT; inside-⊑; ⊑-inside; Ok; Hots; InvAt; InvD; W⁼; GoodEnv; world-after; ok-step; ⊕-assoc)
+open import denotation.Laws.Worlds using (notT; inside-⊑; ⊑-inside; Ok; Hots; InvAt; InvD; W⁼; InvEnv; world-after; ok-step; ⊕-assoc)
 open import denotation.Laws.JoinInv using (module JoinerI; module Join; module SwitchI; switch-cut-up)
 open import denotation.Laws.BoundedInv using (module BoundedI)
-open import denotation.Laws using (inv-⟦⟧; good-cons)
+open import denotation.Laws using (inv-⟦⟧; inv-cons)
 open import denotation.Laws.HotInv using (lawful-hot)
 open import denotation.Laws.ColdInv using (slot; slot-last; burst-lb)
 import denotation.Laws.Connect as LC
@@ -189,9 +189,9 @@ unfed-b {p = p} {j} (hot t) h (late {c} (x , o) cj , _ , _) = on p j (j ⊕ [ la
 unfed-b (coldAt _) _ (() , _ , _)
 
 -- The binders of an admissible scope, each a lawful hot.
-good-full : ∀ {Γ} (sc : Scope Γ) → Adm sc → GoodEnv (full sc)
+good-full : ∀ {Γ} (sc : Scope Γ) → Adm sc → InvEnv (Hots (full sc)) (full sc)
 good-full unbound        _        ()
-good-full (binds o p sc) (ok , a) = good-cons (LC.lawful {s = ⟦ o ⟧ (full sc)} {F = λ h → h} (inv-⟦⟧ o (full sc) g) (λ L → lawful-hot L) p ok) g
+good-full (binds o p sc) (ok , a) = inv-cons (LC.lawful {s = ⟦ o ⟧ (full sc)} {F = λ h → h} (inv-⟦⟧ o (full sc) g) (λ L → lawful-hot L) p ok) g
   where g = good-full sc a
 
 -- A subscription made at `q` under an admissible scope: its rows past `q`.

@@ -25,7 +25,7 @@ open import Data.Nat.Properties using (<-cmp)
 open import Relation.Binary.Definitions using (tri<; tri≈; tri>)
 open import denotation.Laws.Shows using (k-shows; shows-k)
 import denotation.Laws.ShowsJoin as SJ
-open import simultaneous.HeldComb using (upto; ev)
+open import simultaneous.CutEnv using (upto; ev)
 open import Data.Empty using (⊥-elim)
 open import Data.List using ([]; _∷_; [_]; _++_)
 import Data.List as L

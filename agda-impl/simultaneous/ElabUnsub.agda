@@ -34,7 +34,7 @@ open import simultaneous.SObs using (lone; ext; flat; val; cdone; tick; Part; la
 open import simultaneous.DenRows using (conn-out; merge-out; hot-out; map-out′; scan-out; take-row; of-mem; each-one)
 open import simultaneous.ElabUndone using (module Sent; tell-back; module Over)
 open import denotation.Laws.Cut using (cutev)
-open import simultaneous.HeldComb using (upto; ev; ev-reads)
+open import simultaneous.CutEnv using (upto; ev; ev-reads)
 open import simultaneous.RealView using (module View; join-out)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; E; AIE; Routes; elab; srcLane; laneSrc; annotate; undone;

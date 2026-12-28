@@ -35,7 +35,7 @@ open import denotation.Laws.Worlds using (Hots; Lawful; InvAt; ⊑-≼; ⊕-asso
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Held; cnt; nameOf; nm)
-open import simultaneous.HeldComb using (inv-ev; ev; ev-reads)
+open import simultaneous.CutEnv using (inv-ev; ev; ev-reads)
 open import simultaneous.EvalRows using (module EvalRows)
 open import denotation.Laws.Reads using (module Reads; row-is)
 open import simultaneous.DenRows using (merge-out; hot-out)

@@ -44,7 +44,7 @@ open import simultaneous.Counts using (idle-row; Counts; module Alike; counts-he
 open import simultaneous.HeldTake using (name-ext; sync-ext; ex-ext)
 open import simultaneous.HeldDefer using (sync-up)
 open import simultaneous.RealView using (lane-at)
-open import simultaneous.HeldComb using (inv-ev; upto; ev)
+open import simultaneous.CutEnv using (inv-ev; upto; ev)
 open import simultaneous.HeldConnect using (early-inst; rootOf-ext)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.HeldTake using (module TakeIdle; module TakeBack)

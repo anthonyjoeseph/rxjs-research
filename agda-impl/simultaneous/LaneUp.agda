@@ -32,7 +32,7 @@ open import denotation.EmissionSet using (EmissionSet; Den; DenEnv; hot; enter; 
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans)
 open import denotation.Laws.Fold using (fold)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
-open import simultaneous.HeldComb using (upto; Cutoff; ev)
+open import simultaneous.CutEnv using (upto; Cutoff; ev)
 open import simultaneous.SObs using (lone; lanePart; burstPart; module Elaborate)
 open import simultaneous.InstEmit using (laneStart)
 open import simultaneous.LaneLayers using (few-row; few-tr; map-few; scan-few; join-few)

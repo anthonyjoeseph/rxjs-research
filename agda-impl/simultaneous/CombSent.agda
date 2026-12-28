@@ -37,7 +37,7 @@ open import denotation.Laws.Worlds using (⊕-assoc; ⊕-identityʳ; Lawful; Hot
 open import denotation.Laws.Worlds.Leaves using (of-reach; of-end; of-idx)
 open import simultaneous.TakeKit using (ix<last)
 open import simultaneous.SObs using (lone; module Elaborate; Branch; outerB; laneB; closeB)
-open import simultaneous.HeldComb using (upto; ev)
+open import simultaneous.CutEnv using (upto; ev)
 open import simultaneous.DenRows using (merge-out; bounded-out; map-out′; of-mem; each-one; nth-row; module Cat)
 open import simultaneous.InstEmit using (instEmit; value; mark; outerClose; outerDone)
 open import Data.List.Relation.Unary.All using (lookup; _∷_)

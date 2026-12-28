@@ -32,14 +32,12 @@ open import denotation.EmissionSet using (EmissionSet; Den; DenEnv; hot; enter; 
   MapT; map-out; module Op; module Joining; module Bounded; module Scan; module TakeWhile;
   module Connecting)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-≼-≺; ≼-≺-≺; ≼-refl; ≺→≼; ≺-irrefl; ≺-absurd; ≼-or-≻; ≼-split)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; InvD; inW; plain-ix; ok-in; ok-step; ⊕-injˡ; ⊕-injʳ;
-  ⊕-identityʳ; ⊑-≼)
+open import simultaneous.CutEnv using (GoodEnv; good-cons; inv-ev; upto; Cutoff; ev)
+open import denotation.Laws.Worlds using (Hots; Ok; Lawful; InvAt; InvD; inW; plain-ix; ok-in; ok-step; ⊕-injˡ; ⊕-injʳ; ⊕-identityʳ; ⊑-≼)
 open import denotation.Laws.Worlds.Leaves using (of-reach; empty-inv; of-inv)
 open import denotation.Laws.Count using (reach-down)
 open import denotation.Laws.Connect using (module Apart)
 open import denotation.Laws.JoinInv using (module Kids)
-open import denotation.Laws using (good-cons)
-open import simultaneous.HeldComb using (inv-ev; upto; Cutoff; ev)
 open import simultaneous.DenRows using (merge-out; bounded-out; hot-out; map-out′)
 open import simultaneous.ElabUndone using (tell-back; tell-done)
 open import simultaneous.Layers using (to≺; from≺)

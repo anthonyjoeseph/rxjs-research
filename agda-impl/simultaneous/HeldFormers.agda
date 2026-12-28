@@ -20,7 +20,8 @@ import Data.List.Relation.Unary.All.Properties as AllP
 open import denotation.Position using (_∙_; instant; inside; cascade) renaming (tick to tickᵖ)
 open import simultaneous.ColdFew using (fresh-past) renaming (Fresh to CFresh)
 open import denotation.EmissionSet using (Ev; skip; pin; module Op)
-open import denotation.Laws.Worlds using (Hots; GoodEnv)
+open import simultaneous.CutEnv using (GoodEnv; inv-ev; upto; ev)
+open import denotation.Laws.Worlds using (Hots)
 open import simultaneous.HeldMap using (held-map-den; module MapRun; mapEv; map-back; same-mapIE; visible-map)
 open import simultaneous.HeldScan using (module ScanBack; same-scanIE)
 open import simultaneous.Relabel using (EvSame; ev-out; ev-end; same-mark; same-value; Rows≈; []; _∷_; cnt-same)
@@ -59,7 +60,7 @@ open import Data.Unit using (tt)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; watch; closer; combined; laneˢ; each; coldˢ;
   Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; mapIE; scanIE; passes)
-open import simultaneous.HeldComb using (inv-ev; upto; ev; run-row; held-runs)
+open import simultaneous.HeldComb using (run-row; held-runs)
 import Relation.Nullary as Nl
 open import Data.Product using (proj₂)
 open import simultaneous.InstEmit using (instEmit; value; mark)

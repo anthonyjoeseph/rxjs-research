@@ -25,7 +25,8 @@ open import denotation.EmissionSet using (EmissionSet; out; skip; pin; end; Den;
   module Connect; module Connecting)
 open import denotation.Read using (Visible)
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext; entered-few)
-open import denotation.Laws using (inv-⟦⟧; good-cons)
+open import simultaneous.CutEnv using (good-cons)
+open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Worlds using (Hots; InvAt; InvD; Ok; Lawful; Shows; _∪ʰ_; ok-step; world-after; full; ⊕-assoc)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
