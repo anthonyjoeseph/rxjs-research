@@ -20,6 +20,7 @@ open import Data.Nat using (ℕ; _≤_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
+open import Function.Bundles using (Equivalence)
 open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; _≟ᵖ_; root)
@@ -98,6 +99,15 @@ module Terminates {A : Set} {Sp : ℕ → Set} {P : ℕ → Maybe (Tb.Listed A)}
   ...     | inj₂ eq = ⊥-elim (quiet x x′ un nl′ (sym (subst (λ w → instantOf w ≡ instantOf (φ N′ k)) (sym eq) refl)))
   ...     | inj₁ lt = ⊥-elim (quiet x x′ un nl′ (sym (between-inst {b*} {φ N′ k} {φ N′ y} lt
                         (≺→≼ {φ N′ k} {φ N′ y} (Corr.mono (corr N′) x′ xy un un′ nl′ nly ky)) iy)))
+
+  -- `Quiet` FROM THE PLAIN SIDE ALONE: the shallower plain cut has no row
+  -- in that row's instant.  Instants correspond (`Corr.inst`).
+  New : Pos → Set
+  New y = ∀ {k e} → TR (P N) k e → Unpinned e → ¬ instantOf k ≡ instantOf y
+
+  by-new : ∀ {b*} → (Σ Pos λ y → Σ (Ev A) λ e → TR (P N′) y e × Unpinned e × ¬ Late N′ y × instantOf (φ N′ y) ≡ instantOf b* × New y) → Fresh b*
+  by-new {b*} (y , e′ , xy , un′ , nly , iy , new) = (y , e′ , xy , un′ , nly , iy) ,
+    λ x x′ un nl′ eq → new x un (Equivalence.to (Corr.inst (corr N′) x′ xy un un′ nl′ nly) (trans eq (sym iy)))
 
   -- THE ROW THE HANG'S INSTANT HOLDS IS THE CORRESPONDENCE'S: an
   -- elaborated row of the deeper cut there, past the subscription's

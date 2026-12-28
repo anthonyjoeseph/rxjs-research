@@ -308,3 +308,52 @@ it once in any of them, and none makes it follow from the rows'
 correspondence (`scratch/ExtraNeeded.agda`).
 
 Not adopted: the root has it, and the induction cannot use it.
+
+## 7. A reusable termination argument
+
+Asked: a record over any pair of programs, with three fields (every
+elaborated leaf that can hang is a copy of a plain one; partners are
+unsubscribed at corresponding moments; a pair lies on the same side of
+every row and its image), and one theorem carrying `Few` across.
+
+**The theorem holds and is small** (`scratch/LeafSim.agda`, checked, over
+the real `Rel`). It reads one fact per elaborated hang, `Ahead`: every
+settled plain row is imaged before it. With that, the rows' order and
+`Stable.pull`, a settled plain row's image is settled. No plain hang is
+named, so the first field is not needed.
+
+**The third field mostly follows from the rows.** `Ahead` holds at a hang
+when a deeper plain cut has a new row imaged at or before it (`Link`), or
+when the hang lies in an instant holding a new plain row's image and the
+shallower plain cut has no row in that row's instant (`by-new`). Both use
+only `Corr.mono`, `Corr.inst` and that an instant is an interval. A hang
+inside a synchronous burst still owes its order by hand.
+
+**The second field is the elaboration's own and cannot be factored out.**
+Two programs with the same rows, one of which keeps its source running:
+
+```ts
+const counter = new Observable((s) => { for (let i = 0; i < 6 && !s.closed; i++) s.next(i); });
+counter.pipe(takeWhile((v) => v < 2)).subscribe(log);
+// source 0, next 0, source 1, next 1, source 2, complete
+counter.pipe(connect((h) => h), takeWhile((v) => v < 2)).subscribe(log);
+// source 0, next 0, source 1, next 1, source 2, complete, source 3, source 4, source 5
+```
+
+Uncapped, the second never returns. `SObs`'s header records the same
+trap as the reason no child is a connect's source itself. Whether an
+elaborated leaf outlives its plain one depends on which operators the
+elaboration puts around it, so each one that is not the plain operator
+around the elaborated child proves it.
+
+**What is reusable already exists.** For an operator the elaboration
+keeps, the hangs' correspondence passes through by a lemma that never
+mentions the elaboration: `TakePair`, `ConnPairX`, `HorizonJoinPair`,
+`JoinGen`, `HorizonCorr.Sub`. A second elaboration keeping an operator
+reuses its lemma. What it re-implements (here: the leaf, the reader, the
+connect's annotation, all of flatMap) it proves, and that is where the
+lines are.
+
+Not migrated: `Ahead` in place of `bcorr` would shorten the root and the
+kept operators, which are already short, and leave the re-implemented
+ones as they are.
