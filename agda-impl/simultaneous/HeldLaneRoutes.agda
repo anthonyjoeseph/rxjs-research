@@ -538,7 +538,7 @@ module LaneRoutes (Φ : FlatCtx) where
     let (af , lt) = next-row r mt xo oc refl l
     in subst (λ c → proj₂ c ≡ 0 ⊎ proj₁ c ≡ nameOf (y ⊕ [ sub LS.J ])) (cnt-lane oc)
          (Sum.map₂ (λ e → trans e (cong nm (sym (rootOf-ext y [ sub LS.J ]))))
-           (lane-idle-own xo (own-run r mt xo oc) (lane-rows-end oc) (proj₂ (lane-seen xo l)) af lt))
+           (lane-idle-own xo (own-run r mt xo oc) (lane-rows-end oc) af lt))
 
   -- A LANE'S UNDONE EMIT, NO PIECE'S MARK, IS MET PAST ITS `laneStart`:
   -- the lane shows the mark before it, never cut between, so the lanes

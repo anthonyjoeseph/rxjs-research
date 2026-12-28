@@ -24,14 +24,14 @@ open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Relation.Nullary using (¬_)
 
-open import Tree using (Obs)
+open import Tree using (empty; Obs)
 open import denotation.Position using (Pos; ix; root; _≟ᵖ_; _⊕_)
 open import denotation.Events using (Timeline; fresh; <ᵖ-apart; <ᵖ-between)
 open import denotation.EmissionSet using (EmissionSet; Den; DenEnv; hot; enter; out; Proper; at-out; on-out; _≺_; _≼_; map-out;
   module Op; module Joining; module Bounded; module Scan; module TakeWhile; module Connecting)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-≼-≺; ≼-≺-≺; ≼-refl; ≺→≼; ≺-irrefl; ≺-absurd; ≼-or-≻; ≼-split)
 open import simultaneous.CutEnv using (full-proper; InFull; acc-row; GoodEnv; good-cons; inv-ev; upto; Cutoff; ev)
-open import denotation.Laws.Worlds using (Hots; Ok; InvAt; InvD; inW; plain-ix; ok-in; ok-step; ⊕-injˡ; ⊕-injʳ; ⊕-identityʳ; ⊑-≼)
+open import denotation.Laws.Worlds using (proper-law; Hots; Ok; InvAt; InvD; inW; plain-ix; ok-in; ok-step; ⊕-injˡ; ⊕-injʳ; ⊕-identityʳ; ⊑-≼)
 open import denotation.Laws.Worlds.Leaves using (of-reach; empty-inv; of-inv)
 open import denotation.Laws.Count using (reach-down)
 open import denotation.Laws.Connect using (module Apart)
@@ -176,6 +176,8 @@ module Site {B : Set} (Π : LanePieces B) (open LanePieces Π) (Fn : Core.Finite
 
     P≺Ib : P ≺ Ib
     P≺Ib = Rise.P≺V₀ Fn burstPart P
+
+    open Rise Fn burstPart P using (u-P) public
 
   ----------------------------------------------------------------------
   -- The lane at `s`
@@ -484,8 +486,8 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
   inv-fr : ∀ m {h h′} → GoodEnv (h′ ∷ h ∷ ρ) → InvD (Hots (h′ ∷ h ∷ ρ)) (S.Fr m lanePart h h′)
   inv-fr (upto K n) g′ = inv-ev (upto K n) (framed lanePart) (_ ∷ _ ∷ ρ) g′
 
-  full-empty : ∀ m p → InFull (Proper (enter (Op.empty {⊤}) p))
-  full-empty (upto K n) = full-proper (upto K n) empty [] (proj₂ good-[])
+  full-empty : ∀ (m : Cutoff) p → InFull (Proper (enter (Op.empty {⊤}) p))
+  full-empty (upto K n) = full-proper (upto K n) {A = ⊤} empty ρ (proj₂ g)
 
   module Inv (m : Cutoff) (s : Pos) (oks : Ok (Hots ρ) s) where
     open S m
