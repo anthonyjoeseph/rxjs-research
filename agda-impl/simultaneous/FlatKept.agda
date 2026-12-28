@@ -14,6 +14,7 @@
 -- finds the scan unspent.
 module simultaneous.FlatKept where
 
+open import simultaneous.Relabel using (++-split)
 open import simultaneous.FlatCtx using (FlatCtx)
 open import Data.List using (List; []; _∷_; _++_; [_])
 import Data.List as L
@@ -46,7 +47,6 @@ open import simultaneous.Shut using (r₀)
 open import simultaneous.Routed using (Early; Valued; opos; nameOf; nm; cnt)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.HeldComb using (outRows; init; from; past; from-++; laid-in; Laid; laid; ended; lay; lay-in)
-open import simultaneous.HeldIn using (++-split)
 open import simultaneous.FlatSim using (tot; react-sent; passed; routed; minted)
 open import simultaneous.FlatLanes using (bump-sp)
 open import simultaneous.ScanAbove using (begun-cases; stopped-cases; quiet-keeps; Keeps; cut-keeps; unpark-keeps)

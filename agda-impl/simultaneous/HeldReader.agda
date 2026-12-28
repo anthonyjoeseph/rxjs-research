@@ -6,6 +6,7 @@
 -- marks route and its counts are the source's (`HeldJoin`).
 module simultaneous.HeldReader where
 
+open import simultaneous.Relabel using (++-split)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ)
 open import Data.Bool using (true; false; T)
@@ -22,7 +23,6 @@ open import simultaneous.DenRows using (hot-out; scan-out)
 open import simultaneous.Layers using (run-row)
 open import simultaneous.HeldJoin using (jl; zero-suc)
 open import simultaneous.HeldJoin using (begins-held; js-begins; out-in; is-begin; head-eq)
-open import simultaneous.HeldIn using (++-split)
 open import simultaneous.Relabel using (splitAt; memAt; rowAt; EvSame; []ᵃ; RowsAt)
 open import denotation.Read using (Run)
 open import denotation.Laws.Worlds using (⊑-≼)

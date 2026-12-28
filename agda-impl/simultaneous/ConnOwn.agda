@@ -56,7 +56,7 @@ own-conn (upto K m′) eh A′ B′ env g p ok ep r k Js E w lt hy ry lv (Connec
     F h = cutev K m′ B′ (h ∷ env)
     Is = inv-ev (upto K m′) A′ env g
     IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (F (hot t))
-    IF L′ = inv-ev (upto K m′) B′ (hot _ ∷ env) (good-cons L′ g)
+    IF L′ = inv-under (upto K m′) B′ env g L′
     L = src-lawful {s = S} {F = F} Is IF p ok
     ok′ = body-ok {s = S} {F = F} Is IF p ok
     sh = shows-ev (upto K m′) A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok)
@@ -78,7 +78,7 @@ own-conn-h (upto K m′) eh A′ B′ env g p ok ep r k Js E hr w lt hy ry lv (C
     F h = cutev K m′ B′ (h ∷ env)
     Is = inv-ev (upto K m′) A′ env g
     IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (F (hot t))
-    IF L′ = inv-ev (upto K m′) B′ (hot _ ∷ env) (good-cons L′ g)
+    IF L′ = inv-under (upto K m′) B′ env g L′
     L = src-lawful {s = S} {F = F} Is IF p ok
     ok′ = body-ok {s = S} {F = F} Is IF p ok
     sh = shows-ev (upto K m′) A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok)

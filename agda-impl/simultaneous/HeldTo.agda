@@ -36,7 +36,7 @@ Unfailed keep t w = ∀ {f a} → t f (out a) → T (not (keep a)) → (f ⊕ [ 
 -- IDLE UP TO THE FIRST FAILURE: idle at every position no failing row's
 -- first effect precedes.  All a take reads of its source's idleness.
 IdleTo : ∀ {X : Set} → (IE X → Bool) → EmissionSet (IE X) → Set
-IdleTo keep t = ∀ {rs} → Met t rs → (∀ {c} → (c , end) ∈ rs → ⊥) → ∀ {w} → Unfailed keep t w → Few t w → After (cursor nothing rs) w
+IdleTo keep t = ∀ {rs} → Met t rs → (∀ {c} → (c , end) ∈ rs → ⊥) → ∀ {w} → Unfailed keep t w → After (cursor nothing rs) w
               → (∀ {y e} → t y e → Visible e → After (cursor nothing rs) y → w ≼ y)
               → proj₂ (cnt rs) ≡ 0 ⊎ proj₁ (cnt rs) ≡ nameOf w
 

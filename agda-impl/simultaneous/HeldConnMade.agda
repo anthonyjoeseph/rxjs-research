@@ -23,7 +23,6 @@ open import simultaneous.Routed using (Early; Placed; PlacedD; Adm; Shown; s-val
 open import denotation.Laws.Worlds using (InvAt; W; step; here; inW; plain-ix; ⊑-snoc⁺; ⊑-trans)
 open import denotation.EmissionSet using (_≺_)
 open import Data.Sum using (inj₂; _⊎_)
-open import simultaneous.HeldIn using (held-in)
 open import simultaneous.CutEnv using (GoodEnv; good-cons; inv-ev; upto; Cutoff; ev)
 open import denotation.Laws.Worlds using (Hots)
 open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; Where) renaming (under to w-under; past to w-past)
@@ -738,7 +737,7 @@ first-connect (upto K n) ρ s b hs hb env cs g eh p ok fr ep {y} {n′} (Connect
     F h = cutev K n (elab (ext ρ) b) (h ∷ env)
     Is = inv-ev (upto K n) (annotate (elab ρ s)) env g
     IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (F (hot t))
-    IF L′ = inv-ev (upto K n) (elab (ext ρ) b) (hot _ ∷ env) (good-cons L′ g)
+    IF L′ = inv-under (upto K n) (elab (ext ρ) b) env g L′
     L = src-lawful {s = S} {F = F} Is IF p ok
     ok₀ = body-ok {s = S} {F = F} Is IF p ok
     sh = shows-ev (upto K n) (annotate (elab ρ s)) env g (p ⊕ [ ix 1 ]) (ok-step p ok)
@@ -788,7 +787,7 @@ unlisted-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X 
     F h = cutev K n (elab (ext ρ) b) (h ∷ env)
     Is = inv-ev (upto K n) (annotate (elab ρ s)) env g
     IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (F (hot t))
-    IF L′ = inv-ev (upto K n) (elab (ext ρ) b) (hot _ ∷ env) (good-cons L′ g)
+    IF L′ = inv-under (upto K n) (elab (ext ρ) b) env g L′
     L : Lawful (Proper (AnnAt (upto K n) ρ s env p))
     L = src-lawful {s = S} {F = F} Is IF p ok
     ok₀ : Ok (Hots (hot (Proper (AnnAt (upto K n) ρ s env p)) ∷ env)) (p ⊕ [ ix 0 ])

@@ -1,9 +1,10 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- THE SCANNED STREAM HOLDS WHAT ITS SOURCE PROMISES (`simultaneous.HeldIn.HeldIn`),
+-- THE SCANNED STREAM HOLDS WHAT ITS SOURCE PROMISES (`simultaneous.Routed.Held`),
 -- given a run's facts of its source: each, decidable, holds if not refuted.
 module simultaneous.HeldScanned where
 
+open import simultaneous.Routed using (Held; Idle)
 open import Data.List using (List; []; _∷_)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
@@ -42,7 +43,6 @@ open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; �
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; closer; combined; laneˢ; each; coldˢ;
   Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped)
 open import simultaneous.HeldComb using (CombIn; RunHeld; init; past; run-row; Laid; laid; ended; laid-in; runs-prefix; trim)
-open import simultaneous.HeldIn using (HeldIn; IdleIn; Upto)
 open import simultaneous.FlatSim using (react-sent; passed; routed; minted)
 open import simultaneous.Reach using (module Reached)
 open import Relation.Nullary.Decidable using (decidable-stable)
@@ -119,7 +119,7 @@ run-before (_ ∷ xs) (_ Run.∷ run) (there i)   = run-before xs run i
 -- one a run met of the source lays out, a step's output, which is what
 -- the step read or a stop, or the source's end.
 module Scanned (m : Cutoff) {Γ B} op (s : Obs Timeline Γ (Maybe (Input B))) (ρ : DenEnv Γ) P cs (g : GoodEnv ρ) (ok : Ok (Hots ρ) P)
-               {D : Pos → Set} (dn : ∀ {k y} → k ≼ y → D y → D k) (ci : CombIn D op (enter (ev m s ρ) P) cs) where
+               (ci : CombIn op (enter (ev m s ρ) P) cs) where
   M = enter (ev m s ρ) P
   S = enter (ev m (each proj₂ (scan (react op) init s)) ρ) P
 
@@ -176,34 +176,24 @@ module Scanned (m : Cutoff) {Γ B} op (s : Obs Timeline Γ (Maybe (Input B))) (�
   done : ∀ {y n} → S y (out (instEmit (mark completed) n)) → Early y
   done x = early-stable λ ng → met-laid x tt λ (_ , mx , l) → ng (done-laid mx l)
 
-  -- A run met where `D` holds is laid out by a run of the source no
-  -- further than the source row its last row lies under, where `D` holds.
-  runs : ∀ {rs} → Met S rs → Upto D rs → RunHeld cs rs
-  runs {rs} mt up with snoc-view rs
-  ... | inj₁ refl = CombIn.runs ci {rx = []} Run.[] (λ ())
-  ... | inj₂ (rs₀ , (y , e) , refl) = runheld-stable λ k → comb-run m op s ρ P g ok mt λ (rx , mx , ext , eq) →
-    let (rx₀ , q , e₀ , rx₂ , rxe , qy , ext′ , eq′) = trim op init rx rs₀ ext (trans (sym (++-assoc rs₀ [ (y , e) ] ext)) eq)
-        mx′ = run-init (rx₀ ++ (q , e₀) ∷ []) (subst (Met M) (trans rxe (sym (++-assoc rx₀ [ (q , e₀) ] rx₂))) mx)
-        Dy  = up (∈-++⁺ʳ rs₀ (here refl))
-        up′ : Upto D (rx₀ ++ (q , e₀) ∷ [])
-        up′ = λ {k} i → [ (λ i₀ → dn (≺→≼ {k} (≺-≼-≺ {k} {q} {y} (run-before rx₀ mx′ i₀) (⊑-≼ qy))) Dy)
-                        , (λ { (here refl) → dn (⊑-≼ qy) Dy }) ]′ (∈-++⁻ rx₀ i)
-    in k (runs-prefix ext′ (subst (RunHeld cs) (trans (sym eq′) (sym (++-assoc rs₀ [ (y , e) ] ext′))) (CombIn.runs ci mx′ up′)))
+  -- A run met is laid out by a run of the source.
+  runs : ∀ {rs} → Met S rs → RunHeld cs rs
+  runs mt = runheld-stable λ k → comb-run m op s ρ P g ok mt λ (rx , mx , ext , eq) →
+    k (runs-prefix ext (subst (RunHeld cs) (sym eq) (CombIn.runs ci mx)))
 
 comb-held : ∀ m {Γ B} op (s : Obs Timeline Γ (Maybe (Input B))) (ρ : DenEnv Γ) P cs → GoodEnv ρ → Ok (Hots ρ) P
-          → {D : Pos → Set} → (∀ {k y} → k ≼ y → D y → D k)
-          → CombIn D op (enter (ev m s ρ) P) cs → IdleIn D (enter (ev m (each proj₂ (scan (react op) init s)) ρ) P)
-          → HeldIn D (enter (ev m (each proj₂ (scan (react op) init s)) ρ) P) cs
-comb-held m op s ρ P cs g ok dn ci id = record
+          → CombIn op (enter (ev m s ρ) P) cs → Idle (enter (ev m (each proj₂ (scan (react op) init s)) ρ) P)
+          → Held (enter (ev m (each proj₂ (scan (react op) init s)) ρ) P) cs
+comb-held m op s ρ P cs g ok ci id = record
   { named   = named
-  ; covered = λ mt up → RunHeld.covered (runs mt up)
-  ; exact   = λ mt up → RunHeld.exact (runs mt up)
+  ; covered = λ mt → RunHeld.covered (runs mt)
+  ; exact   = λ mt → RunHeld.exact (runs mt)
   ; routing = routing
-  ; shut    = λ mt up r₁ r₂ e z bq vy iq → RunHeld.shut (runs mt up) r₁ r₂ e z bq vy iq
-  ; shut-end = λ mt up r₁ r₂ e z bq vy ce iq → RunHeld.shut-end (runs mt up) r₁ r₂ e z bq vy ce iq
+  ; shut    = λ mt r₁ r₂ e z bq vy iq → RunHeld.shut (runs mt) r₁ r₂ e z bq vy iq
+  ; shut-end = λ mt r₁ r₂ e z bq vy ce iq → RunHeld.shut-end (runs mt) r₁ r₂ e z bq vy ce iq
   ; early   = early
   ; ends    = ends
   ; done    = done
   ; late    = late
   ; idle    = id }
-  where open Scanned m op s ρ P cs g ok dn ci
+  where open Scanned m op s ρ P cs g ok ci

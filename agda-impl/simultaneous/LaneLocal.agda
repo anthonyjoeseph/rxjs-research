@@ -474,7 +474,7 @@ connE : ∀ m {Γ X B Fr} (Q : EmissionSet X → Set) (s : Obs Timeline Γ X) (b
       → (∀ {t} → Lawful t → Q t → FitD (Hots (hot t ∷ ρ)) Fr (ev m b (hot t ∷ ρ)))
       → FitD (Hots ρ) Fr (ev m (connect s b) ρ)
 connE (upto K n) Q s b ρ g ad Qs LF =
-  conn-fit Q {s = ev (upto K n) s ρ} {F = λ h → ev (upto K n) b (h ∷ ρ)} ad (inv-ev (upto K n) s ρ g) (λ L → inv-ev (upto K n) b (hot _ ∷ ρ) (good-cons L g)) Qs LF
+  conn-fit Q {s = ev (upto K n) s ρ} {F = λ h → ev (upto K n) b (h ∷ ρ)} ad (inv-ev (upto K n) s ρ g) (λ L → inv-under (upto K n) b ρ g L) Qs LF
 
 ofE : ∀ m {Γ B} (xs : List (IE B)) (ρ : DenEnv Γ) {H Fr} → Adm H Fr → (∀ {x y} → x ∈ xs → Early y → Fine x y) → FitD H Fr (ev m (of xs) ρ)
 ofE (upto K n) xs ρ ad h = of-fit xs h ad

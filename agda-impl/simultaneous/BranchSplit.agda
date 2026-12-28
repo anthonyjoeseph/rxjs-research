@@ -609,11 +609,11 @@ module BranchSplit {A B : Set} (σ : EmissionSet (IE A)) (Lσ : Lawful σ) (P : 
                    (dshow : ∀ {y e} → σ y e → Σ _ λ e₁ → T1 (y ⊕ [ sub J ]) e₁ × K b e₁ × (∀ {x} → e ≡ out x → e₁ ≡ out (g x))) where
         open RawMonad (¬¬-Monad {lzero}) using (pure)
 
-        nf-of : ∀ {q a} → M′ q (out a) → ¬ TW.Failed q
-        nf-of (TW.pass _ _ nf , _)   = nf
-        nf-of (TW.fail _ _ _ () , _)
+        nf-of : ∀ {q a} → TW.TakeT q (out a) → ¬ TW.Failed q
+        nf-of (TW.pass _ _ nf)   = nf
+        nf-of (TW.fail _ _ _ ())
 
-        module S₀ = Shown₀ fM4 fB3 fM2 fTW (nf-of mq) dshow
+        module S₀ = Shown₀ fM4 fB3 fM2 fTW (nf-of (proj₁ mq)) dshow
         open S₀
 
         -- A BRANCH ROW AT OR BEFORE THE SOURCE'S VALUE, as the source shows it.

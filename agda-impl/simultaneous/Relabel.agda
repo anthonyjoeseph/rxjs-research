@@ -8,6 +8,7 @@
 -- instant's values are the same rows.
 module simultaneous.Relabel where
 
+open import Data.List.Properties using (∷-injective)
 open import Data.List using (List; []; _∷_; _++_)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
@@ -35,6 +36,16 @@ open import simultaneous.Readings using (rootOf)
 open import denotation.Laws.Worlds using (_⊑_)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Routes; count)
+
+-- Two ways to cut one list.
+++-split : ∀ {B : Set} (xs ys r₁ r₂ : List B) → xs ++ ys ≡ r₁ ++ r₂
+         → (Σ (List B) λ m → r₁ ≡ xs ++ m × ys ≡ m ++ r₂) ⊎ (Σ (List B) λ m → xs ≡ r₁ ++ m × r₂ ≡ m ++ ys)
+++-split []       ys r₁       r₂ eq = inj₁ (r₁ , refl , eq)
+++-split (x ∷ xs) ys []       r₂ eq = inj₂ (x ∷ xs , refl , sym eq)
+++-split (x ∷ xs) ys (z ∷ r₁) r₂ eq with ∷-injective eq
+... | refl , eq′ with ++-split xs ys r₁ r₂ eq′
+...   | inj₁ (m , e₁ , e₂) = inj₁ (m , cong (x ∷_) e₁ , e₂)
+...   | inj₂ (m , e₁ , e₂) = inj₂ (m , cong (x ∷_) e₁ , e₂)
 
 ------------------------------------------------------------------------
 -- Same marks
@@ -243,25 +254,22 @@ held-move {A} {t = t} {t′} {cs} {cs′} R rt exR exRI eaR laR row end-row back
         (trans (sym (rt ry)) (trans iq (rt rq))) (λ ex → nx (exRI ry ex))
 
 -- A relabelling that every row of its source a reader could wait on
--- shows waits where its source does.
+-- shows, classically, waits where its source does.
 idle-same : ∀ {A B : Set} {t : EmissionSet (IE A)} {t′ : EmissionSet (IE B)}
           → (∀ {rs′} → Met t′ rs′ → Σ _ λ rs → Met t rs × Rows≈ rs′ rs)
-          → (∀ {w} → Few t′ w → ∀ {k e} → t k e → k ≺ w → ¬ ¬ Σ _ λ e′ → t′ k e′ × (Visible e → Visible e′))
+          → (∀ {k e} → t k e → Visible e → ¬ ¬ Σ _ λ e′ → t′ k e′ × Visible e′)
           → Idle t → Idle t′
-idle-same {t = t} back fwd I m ne {w} F aw later with back m
+idle-same {t = t} back fwd I m ne {w} aw later with back m
 ... | rs , run , eq =
   subst (λ r → proj₂ r ≡ 0 ⊎ proj₁ r ≡ nameOf w) (sym (cnt-same eq))
-    (I run (λ ce → ne (end≈ eq ce)) few (subst (λ c → After c w) (cursor≈ eq _) aw)
-      λ ty vy ay yw → fwd F ty yw λ (_ , t′y , vv) → later t′y (vv vy) (subst (λ c → After c _) (sym (cursor≈ eq _)) ay) yw)
-  where
-    few : Few t w
-    few = proj₁ F , λ {k} tk kw → decidable-stable (any? (k ≟ᵖ_) (proj₁ F)) λ nm′ → fwd F tk kw λ (_ , t′k , _) → nm′ (proj₂ F t′k kw)
+    (I run (λ ce → ne (end≈ eq ce)) (subst (λ c → After c w) (cursor≈ eq _) aw)
+      λ ty vy ay yw → fwd ty vy λ (_ , t′y , v′) → later t′y v′ (subst (λ c → After c _) (sym (cursor≈ eq _)) ay) yw)
 
 held-same : ∀ {A B : Set} {t : EmissionSet (IE A)} {t′ : EmissionSet (IE B)} {cs}
           → (∀ {y x′} → t′ y (out x′) → Σ (IE A) λ x → t y (out x) × Same x′ x)
           → (∀ {y} → t′ y end → t y end)
           → (∀ {rs′} → Met t′ rs′ → Σ _ λ rs → Met t rs × Rows≈ rs′ rs)
-          → (∀ {w} → Few t′ w → ∀ {k e} → t k e → k ≺ w → ¬ ¬ Σ _ λ e′ → t′ k e′ × (Visible e → Visible e′))
+          → (∀ {k e} → t k e → Visible e → ¬ ¬ Σ _ λ e′ → t′ k e′ × Visible e′)
           → Held t cs → Held t′ cs
 held-same row end-row back fwd =
   held-move _≡_ (λ { refl → refl }) (λ { refl x → x }) (λ { refl x → x }) (λ { refl x → x }) (λ { refl x → x })

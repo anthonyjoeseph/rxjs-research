@@ -55,7 +55,7 @@ defer-back : ∀ {X : Set} (s : Den (IE X)) p → ∀ {rs′} → Met (DeferRun.
 defer-back s p m = _ , DeferRun.back s p m , rows-refl m
 
 held-defer : ∀ {X : Set} (s : Den (IE X)) p cs → Held (enter s (p ⊕ [ ix 1 ])) ((p ⊕ [ ix 1 ]) ∷ cs) → Held (enter (Op.defer s) p) (p ∷ cs)
-held-defer {X} s p cs H = held-ex ex exI (held-same row end-row (defer-back s p) (λ _ x _ k → k (_ , lift x , λ v → v)) H)
+held-defer {X} s p cs H = held-ex ex exI (held-same row end-row (defer-back s p) (λ x v k → k (_ , lift x , v)) H)
   where
     open DeferRun s p
 

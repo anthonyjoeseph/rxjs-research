@@ -43,6 +43,6 @@ sends-conn (upto K n) A′ B′ env g p ok ep S k (r , _) = conn-row S (k L ok�
   where
     Is = inv-ev (upto K n) A′ env g
     IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (cutev K n B′ (hot t ∷ env))
-    IF L′ = inv-ev (upto K n) B′ (hot _ ∷ env) (good-cons L′ g)
+    IF L′ = inv-under (upto K n) B′ env g L′
     L = src-lawful {s = cutev K n A′ env} {F = λ h → cutev K n B′ (h ∷ env)} Is IF p ok
     ok′ = body-ok {s = cutev K n A′ env} {F = λ h → cutev K n B′ (h ∷ env)} Is IF p ok

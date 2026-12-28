@@ -410,7 +410,7 @@ module Cat {A : Set} (G : Bool → Den (IE A)) (P cb : Pos) (B : Blocked (G true
 
   held : ∀ {cs} → Held In cs → Held C cs
   held = held-same (λ r → _ , row r , same-refl _) end-row (λ m → _ , back m , rows-refl (back m))
-           (λ _ y _ no → no (_ , lift y , λ v → v))
+           (λ y v no → no (_ , lift y , v))
 
 ------------------------------------------------------------------------
 -- The trigger
@@ -465,14 +465,14 @@ module Trig (m : Cutoff) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X �
   G c = ev m (srcLane ρ s c) env′
 
   L₀ = src-lawful {A = ⊤} {B = ⊤} {s = ev m empty env} {F = λ h → ev m empty (h ∷ env)}
-         (inv-ev m empty env g) (λ L → inv-ev m empty (hot _ ∷ env) (good-cons L g)) p ok
+         (inv-ev m empty env g) (λ L → inv-under m empty env g L) p ok
 
   g′ : GoodEnv env′
   g′ = good-cons L₀ g
 
   ok₀ : Ok (Hots env′) (p ⊕ [ ix 0 ])
   ok₀ = body-ok {A = ⊤} {B = ⊤} {s = ev m empty env} {F = λ h → ev m empty (h ∷ env)}
-          (inv-ev m empty env g) (λ L → inv-ev m empty (hot _ ∷ env) (good-cons L g)) p ok
+          (inv-ev m empty env g) (λ L → inv-under m empty env g L) p ok
 
   eq-s₁ : s₁ ≡ p ⊕ (ix 1 ∷ last ∷ sub sb ∷ ix 1 ∷ [])
   eq-s₁ = trans (cong (_⊕ [ ix 1 ]) eq-cb) (⊕-assoc p (ix 1 ∷ last ∷ sub sb ∷ []) [ ix 1 ])

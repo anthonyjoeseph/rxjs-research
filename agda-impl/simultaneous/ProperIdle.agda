@@ -54,7 +54,7 @@ module _ {A : Set} {S : EmissionSet (IE A)}
     ... | inj₂ (e′ , i , p) = inj₂ (e′ , there i , p)
 
   proper-idle : Idle S → Idle (Proper S)
-  proper-idle idle {rs} mt ne {w} fw aw lst = idle (run-up mt) ne (few-w fw) aw (λ r v a → lst (vis r v) v a)
+  proper-idle idle {rs} mt ne {w} aw lst = idle (run-up mt) ne aw (λ r v a → lst (vis r v) v a)
     where
       -- No end lies before `w`: past the cursor the next row lies past `w`,
       -- and at or before it the run met an end, or a row past one.
@@ -69,5 +69,3 @@ module _ {A : Set} {S : EmissionSet (IE A)}
       ...       | inj₁ cz′ = proj₂ pz sc cz′
       ...       | inj₂ refl = ne (subst (λ x → (c , x) ∈ rs) (func (proj₁ pz) sc) i)
 
-      few-w : Few (Proper S) w → Few S w
-      few-w (ks , h) = ks , λ {k} rk kw → h (rk , λ {c} sc ck → no-end sc (≺-trans {c} {k} {w} ck kw)) kw

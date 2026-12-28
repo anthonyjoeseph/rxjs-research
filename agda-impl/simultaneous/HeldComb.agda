@@ -9,6 +9,7 @@
 -- outputs laid out (`CombIn`).
 module simultaneous.HeldComb where
 
+open import simultaneous.Relabel using (++-split)
 open import Data.Bool using (false)
 open import Data.Empty using (⊥)
 open import Data.List using (List; []; _∷_; _++_)
@@ -28,7 +29,6 @@ open import Tree using (FlatOp)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; end; skip; pin)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl)
-open import simultaneous.HeldIn using (Upto; ++-split)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over)
 open import simultaneous.SObs using (Flat; flat; lone; module Elaborate)
 open import simultaneous.Relations using (Met; values; values-++)
@@ -676,12 +676,12 @@ private
 ------------------------------------------------------------------------
 -- What the source promises
 
-record CombIn {B : Set} (D : Pos → Set) (op : FlatOp) (M : EmissionSet (Maybe (Input B))) (cs : List Pos) : Set where
+record CombIn {B : Set} (op : FlatOp) (M : EmissionSet (Maybe (Input B))) (cs : List Pos) : Set where
   field
     named  : ∀ {q b n} → M q (out (just (inj₁ (b , instEmit (mark begin) n)))) → n ≡ nameOf q
     early  : ∀ {q b a n} → M q (out (just (inj₁ (b , instEmit (value a) n)))) → Early q
     ends   : ∀ {q} → M q end → Early q
     late   : ∀ {q b n} → M q (out (just (inj₁ (b , instEmit (mark over) n)))) → Valued (rootOf q) × opos (rootOf q) ⊑ q
     done   : ∀ {q b n} → M q (out (just (inj₁ (b , instEmit (mark completed) n)))) → Early q
-    runs   : ∀ {rx} → Met M rx → Upto D rx → RunHeld cs (outRows op init rx)
+    runs   : ∀ {rx} → Met M rx → RunHeld cs (outRows op init rx)
 

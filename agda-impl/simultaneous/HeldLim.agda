@@ -111,6 +111,6 @@ module LimHeld {A : Set} (t : EmissionSet (IE A)) (c : Pos → EmissionSet (IE A
       ... | a , b , refl = Held.shut-end (H _) (subst (Met (c _)) (++-assoc r₁ a _) (lift (r₁ ++ a) (pre-at (r₁ ++ a) b (subst (Met t) (sym (++-assoc r₁ a _)) mt)))) r₁ (a ++ [ _ ]) refl z bq (∈-++⁺ʳ a (here refl)) ce ry
 
       idle : Idle t
-      idle mt ne {w} fw aw least =
-        Held.idle (H w) (run-ag (agree w) mt (λ {k} m → ≺→≼ {k} {w} (run-below mt aw m))) ne (few-ag (agree w) (≼-refl {w}) fw) aw
+      idle mt ne {w} aw least =
+        Held.idle (H w) (run-ag (agree w) mt (λ {k} m → ≺→≼ {k} {w} (run-below mt aw m))) ne aw
           λ {y} x v a yw → least (proj₂ (upto (agree w) {y} (≺→≼ {y} {w} yw)) x) v a yw

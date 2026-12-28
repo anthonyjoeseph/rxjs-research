@@ -408,7 +408,7 @@ module Close {A : Set} (R : EmissionSet (IE A)) (n₀ : Pos)
         idl (shut {cb} {r} {t} run yc tl) ne aw lw with tl
         ... | t-fin = ⊥-elim (ne (∈-++⁺ʳ r (there (here refl))))
         ... | t-none with run-tail r run
-        ...   | ((_ , fcb) , _ , acb , lcb) ∷ [] with Held.idle H (run-prefix r run) (λ x → ne (∈-++⁺ˡ x)) fcb acb lcb
+        ...   | (_ , _ , acb , lcb) ∷ [] with Held.idle H (run-prefix r run) (λ x → ne (∈-++⁺ˡ x)) acb lcb
         ...     | inj₁ z  = inj₁ (trans (cong proj₂ (cnt-mk r (mpos cb))) z)
         ...     | inj₂ nq = inj₂ (trans (cong proj₁ (cnt-mk r (mpos cb))) (trans nq (sym (under-of {cb} {w} cw wL))))
           where
@@ -665,4 +665,4 @@ module CatClose {A : Set} (G : Bool → Den (IE A)) (P n₀ : Pos)
 
   held : ∀ {cs} → Held R cs → Held C cs
   held H = held-same (λ r → _ , row r , same-refl _) end-row (λ m → _ , back m , rows-refl (back m))
-             (λ _ y _ no → no (_ , lift y , λ v → v)) (Holds.held H)
+             (λ y v no → no (_ , lift y , v)) (Holds.held H)

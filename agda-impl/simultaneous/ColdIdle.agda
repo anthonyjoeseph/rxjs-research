@@ -115,7 +115,7 @@ module Idles {A : Set} (p : Pos) (t : EmissionSet (IE A)) (row : ∀ {y e} → t
   ... | c′ , ec , qc , _ = cong (λ z → nm (z ∙ [])) (sym (mid q c′ w y qc (subst (λ z → After z w) ec aw) wy iy))
 
   idle : Idle t
-  idle {rs} mt ne {w} _ aw low with cnt rs in ec
+  idle {rs} mt ne {w} aw low with cnt rs in ec
   ... | (n , zero)  = inj₁ refl
   ... | (n , suc k) with rise r₀ (values rs) ec
   ...   | inj₂ (_ , ())
@@ -126,7 +126,7 @@ module Idles {A : Set} (p : Pos) (t : EmissionSet (IE A)) (row : ∀ {y e} → t
   ...           | inj₁ ay = inj₂ (near {y = cascade T e last ∙ (ix 1 ∷ last ∷ [])} mt qm aw (low xe tt ay) refl)
   ...           | inj₂ (e′ , ym) =
     ⊥-elim (ne (subst (λ z → (_ , z) ∈ rs) (at-end (row (proj₁ (run-row mt ym)) (proj₂ (run-row mt ym))) refl fK) ym))
-  idle {rs} mt ne {w} _ aw low | (n , suc k) | inj₁ bi | q , qm | step-begin {T} {e} {l} fK | inj₁ (i , refl , xo)
+  idle {rs} mt ne {w} aw low | (n , suc k) | inj₁ bi | q , qm | step-begin {T} {e} {l} fK | inj₁ (i , refl , xo)
     with aft-or-in mt xo tt qm
   ... | inj₁ ay = inj₂ (near {y = cascade T e (ix i) ∙ (ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 2 ∷ [])} mt qm aw (low xo tt ay) refl)
   ... | inj₂ (e′ , ym) with at-over (row (proj₁ (run-row mt ym)) (proj₂ (run-row mt ym))) refl fK

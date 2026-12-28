@@ -3,17 +3,8 @@
 -- A SOURCE READ HOT HOLDS WHAT IT HOLDS.  A reader subscribed at `sb`,
 -- before every row of the source, meets each proper row moved under its
 -- own `sub sb` child: in the same instant, in the same order, a pin heard
--- as a step.  So each run met is the source's, moved, and so is each
--- count.
---
--- A wait is the one thing the move does not keep.  A pin heard as a step
--- waits on every row before it, where the pin waited on its own connect's
--- burst alone, so the reading drops a heard pin with infinitely many rows
--- before it, and a position past one may have few rows before it in the
--- reading but not in the source.  But a row of the source with few rows
--- before it is read, so the rows of the source with few rows before such
--- a position are listed, and a source whose hangs show (`Shows`) has few
--- rows before it.
+-- as a step.  So each run met is the source's, moved, and so are each
+-- count and each wait.
 module simultaneous.HeldHot where
 
 open import Data.Empty using (⊥; ⊥-elim)
@@ -49,22 +40,6 @@ open import simultaneous.Layers using (to≺; from≺; last-met)
 import simultaneous.Layers as Layers
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
-
--- The positions a position lies under, itself included.
-heads : Path → List Path
-heads []       = [] ∷ []
-heads (l ∷ ls) = [] ∷ L.map (l ∷_) (heads ls)
-
-head-in : ∀ (x ys : Path) → x ∈ heads (x L.++ ys)
-head-in []      []      = here refl
-head-in []      (_ ∷ _) = here refl
-head-in (l ∷ x) ys      = there (∈-map⁺ (l ∷_) (head-in x ys))
-
-prefixes : Pos → List Pos
-prefixes (i ∙ x) = L.map (i ∙_) (heads x)
-
-prefix-in : ∀ k ys {w} → w ≡ k ⊕ ys → k ∈ prefixes w
-prefix-in (i ∙ x) ys refl = ∈-map⁺ (i ∙_) (head-in x ys)
 
 em : ∀ {P : Set} → ¬ ¬ (P ⊎ ¬ P)
 em k = k (inj₂ λ x → k (inj₁ x))
@@ -125,13 +100,6 @@ module HotRun {A : Set} (S : EmissionSet A) (sb : Pos)
   src-vis (heard x _)   ()
   src-vis (ended x _)   _  = _ , refl , x
   src-vis (late x c≼)   _  = ⊥-elim (c≼ (after (proj₁ x)))
-
-  -- Every proper row of the source is one of the reading's, moved.
-  rj : ∀ {k e} → σ k e → Σ _ (Rejoin sb σ (shift k))
-  rj {e = out _} x = _ , shown x tt (after (proj₁ x))
-  rj {e = skip}  x = _ , shown x tt (after (proj₁ x))
-  rj {e = pin _} x = _ , heard x (after (proj₁ x))
-  rj {e = end}   x = _ , ended x (after (proj₁ x))
 
   -- Where the source's rows before a row are listed, the reading's are.
   reach-from : ∀ {k e₀} (ls : List Pos) → (∀ {j e} → S j e → j ≺ k → j ∈ ls) → S k e₀ → ∀ {e′} → Reach (Rejoin sb σ) (shift k) e′
@@ -258,39 +226,13 @@ module HotRun {A : Set} (S : EmissionSet A) (sb : Pos)
   last-cur {nothing} _               = none
   last-cur {just _}  (_ , _ , sy , _) = some sy
 
-  -- WHERE A POSITION HAS FEW ROWS BEFORE IT IN THE READING, BEFORE EVERY
-  -- END, it has few before it in the source: a row of the source before it
-  -- is proper, and is in the reading once every row before it is.
-  module FewBack (shows : Shows S) {w} (F : Few Rd w) (wend : ∀ {c} → S c end → w ≼ shift c) where
-
-    ls : List Pos
-    ls = L.map parent (proj₁ F) ++ prefixes w
-
-    proper-below : ∀ {k e} → S k e → k ≺ w → ∀ {c} → S c end → k ≼ c
-    proper-below {k} sk kw {c} sc ck = wend sc (≺-trans {shift c} {k} {w} (past [ sub sb ] sc sk ck) kw)
-
-    -- A row with few rows before it is read, so it is listed.
-    listed : ∀ {k e} → S k e → Few S k → k ≺ w → k ∈ ls
-    listed {k} sk fk kw = decidable-stable (any? (k ≟ᵖ_) ls) λ nin → em {Σ Path λ ys → w ≡ k ⊕ ys} λ
-      { (inj₁ (ys , eq)) → nin (∈-++⁺ʳ (L.map parent (proj₁ F)) (prefix-in k ys eq))
-      ; (inj₂ np) → nin (∈-++⁺ˡ (subst (_∈ L.map parent (proj₁ F)) (parent-snoc k (sub sb))
-                          (∈-map⁺ parent (proj₂ F (proj₂ r , reach-from (proj₁ fk) (proj₂ fk) sk {proj₁ r}) (moved np))))) }
-      where
-        r = rj (sk , proper-below sk kw)
-        moved : ¬ Σ Path (λ ys → w ≡ k ⊕ ys) → shift k ≺ w
-        moved np = to≺ (shift k) w (<ᵖ-apart k w [ sub sb ] (from≺ k w kw) λ ys eq → np (ys , eq))
-
-    few : ¬ ¬ Few S w
-    few = shows (ls , listed)
-
 -- Over marks, the reading holds what the source holds.
 module HotRead {A : Set} (S : EmissionSet (IE A)) (sb : Pos)
                (flat  : ∀ {y e l ys e′} → S y e → S (y ⊕ (l ∷ ys)) e′ → ⊥)
                (func  : ∀ {y e e′} → S y e → S y e′ → e ≡ e′)
                (after : ∀ {y e} → S y e → sb ≺ y)
                (few-vis : ∀ {y e} → S y e → Visible e → Few S y)
-               (proper-vis : ∀ {c y e} → S c end → S y e → Visible e → y ≼ c)
-               (shows : Shows S) where
+               (proper-vis : ∀ {c y e} → S c end → S y e → Visible e → y ≼ c) where
   open HotRun S sb flat func after few-vis proper-vis public
 
   ev-same : ∀ {e : Ev (IE A)} → Visible e → EvSame e e
@@ -312,29 +254,16 @@ module HotRead {A : Set} (S : EmissionSet (IE A)) (sb : Pos)
   cursor-at []ᵃ              c = refl
   cursor-at ((refl , _) ∷ᵃ eq) c = cursor-at eq (just _)
   ----------------------------------------------------------------------
-  -- Rest
-
-  ----------------------------------------------------------------------
   -- Idle
 
   Goal : List (Pos × Ev (IE A)) → Pos → Set
   Goal rs w = proj₂ (cnt rs) ≡ 0 ⊎ proj₁ (cnt rs) ≡ nameOf w
 
-  module IdleAt (I : Idle S) {rs} (run : Met S rs) (ne : ∀ {c} → (c , end) ∈ rs → ⊥) {w} (F : Few Rd w) where
+  module IdleAt (I : Idle S) {rs} (run : Met S rs) (ne : ∀ {c} → (c , end) ∈ rs → ⊥) {w} where
 
     -- A row of the source met, after the cursor, that the position lies under.
     Under : Maybe Pos → Set
     Under c = Σ Pos λ y → Σ _ λ e → S y e × Visible e × After c y × Σ Label λ l → Σ Path λ zs → w ≡ y ⊕ (l ∷ zs)
-
-    -- Every end of the source lies after the cursor, so is a row the position is not past.
-    wend : ∀ {c} → Last c rs → (∀ {y e} → Rd y e → Visible e → After (shiftM c) y → w ≼ y) → ∀ {c₀} → S c₀ end → w ≼ shift c₀
-    wend {nothing} _                  lw sc = lw (lift-vis sc tt) tt tt
-    wend {just y}  (e , iy , sy , vy) lw {c₀} sc with ≼-or-≻ c₀ y
-    ... | inj₂ yc = lw (lift-vis sc tt) tt (down sy sc yc)
-    ... | inj₁ cy = ⊥-elim (ne (subst (λ e′ → (y , e′) ∈ rs) (func sy (subst (λ z → S z end) eq sc)) iy))
-      where
-        eq : c₀ ≡ y
-        eq = ≼-antisym {c₀} {y} cy (proper-vis sc sy vy)
 
     aft-in : ∀ {c} → Cur c → After (shiftM c) w → After c w
     aft-in none      _ = tt
@@ -345,22 +274,22 @@ module HotRead {A : Set} (S : EmissionSet (IE A)) (sb : Pos)
     goal {c} refl lc aw lw =
       decidable-stable ((proj₂ (cnt rs) ≟ 0) ⊎-dec (proj₁ (cnt rs) ≟ᵖ nameOf w)) λ ng → em {Under c} λ
         { (inj₁ (y , e , sy , vy , ay , l , zs , eq)) → ng (under y sy vy ay l zs eq)
-        ; (inj₂ nu) → FewBack.few shows F (wend lc lw) λ fw → ng (clear nu fw) }
+        ; (inj₂ nu) → ng (clear nu) }
       where
         cu = last-cur lc
 
         -- The position under a row met after the cursor: that row's route.
         under : ∀ y {e} → S y e → Visible e → After c y → ∀ l zs → w ≡ y ⊕ (l ∷ zs) → Goal rs w
         under y {e} sy vy ay l zs refl
-          with I run ne (few-vis sy vy) ay
+          with I run ne ay
                  (λ {y₂} s₂ v₂ a₂ lt → lw (lift-vis s₂ v₂) v₂ (aft-fwd cu s₂ a₂)
                                           (≺-trans {shift y₂} {y} {w} (past [ sub sb ] s₂ sy lt) (≺-ext y {l} zs)))
         ... | inj₁ z  = inj₁ z
         ... | inj₂ nq = inj₂ (trans nq (cong nm (sym (rootOf-ext y (l ∷ zs)))))
 
         -- Under no row met after the cursor: the source's own route.
-        clear : ¬ Under c → Few S w → Goal rs w
-        clear nu fw = I run ne fw (aft-in cu aw) not-past
+        clear : ¬ Under c → Goal rs w
+        clear nu = I run ne (aft-in cu aw) not-past
           where
             not-past : ∀ {y e} → S y e → Visible e → After c y → w ≼ y
             not-past {y} sy vy ay yw = em {Σ Path λ ys → w ≡ y ⊕ ys} λ
@@ -370,10 +299,10 @@ module HotRead {A : Set} (S : EmissionSet (IE A)) (sb : Pos)
                                (to≺ (shift y) w (<ᵖ-apart y w [ sub sb ] (from≺ y w yw) λ ys eq → np (ys , eq))) }
 
   idle-hot : Idle S → Idle Rd
-  idle-hot I {rs′} m ne′ {w} F aw lw with back m
+  idle-hot I {rs′} m ne′ {w} aw lw with back m
   ... | rs , run , eq =
     subst (λ r → proj₂ r ≡ 0 ⊎ proj₁ r ≡ nameOf w) (sym (cntAt eq))
-      (IdleAt.goal I run ne F refl (last-met run) (subst (λ c → After c w) (cursor-at eq nothing) aw)
+      (IdleAt.goal I run ne refl (last-met run) (subst (λ c → After c w) (cursor-at eq nothing) aw)
          (λ {y} r v a → lw r v (subst (λ c → After c y) (sym (cursor-at eq nothing)) a)))
     where
       ne : ∀ {c} → (c , end) ∈ rs → ⊥

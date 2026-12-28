@@ -483,7 +483,7 @@ Joined {X} b p q₁ y =
 join-name : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) pre {w e r} → Met (Src b) (pre ++ [ (w , e) ]) → r ≡ cnt pre
           → ∀ {x} → x ∈ jl r e → x ≡ instEmit (mark begin) (proj₁ r) × proj₁ r ≡ nameOf w
 join-name b pre {e = e} run refl {x} ji with jl-in (cnt pre) e ji | run-tail pre run
-... | xb , j , pk | ((_ , few) , _ , aft , lst) ∷ [] with Held.idle (held-src b) (run-prefix pre run) (pre-noend pre run) few aft lst
+... | xb , j , pk | (_ , _ , aft , lst) ∷ [] with Held.idle (held-src b) (run-prefix pre run) (pre-noend pre run) aft lst
 ...   | inj₁ z  = ⊥-elim (zero-suc (trans (sym z) pk))
 ...   | inj₂ nw = xb , nw
 

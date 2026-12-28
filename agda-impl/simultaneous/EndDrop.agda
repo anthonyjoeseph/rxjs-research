@@ -48,7 +48,6 @@ open import simultaneous.Routed using (exI-root; Ex; ExI; Closes; cl-end; cl-don
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.CutEnv using (ev)
 open import simultaneous.HeldComb using (CombIn; RunHeld; outRows; init; from; past; lay; lay-in; from-++; run-row; laid-in; laid; ended; ShutRun; ShutEndRun; Local; Locals; locals-runs; local-end; walk; step-local; inv-past)
-open import simultaneous.HeldIn using (Upto)
 open import simultaneous.FlatSim using (react-sent; Sent; passed; routed; minted; tot)
 open import simultaneous.FlatDrop using (Dry; last-drop′)
 open import simultaneous.FlatLanes using (BProj)
@@ -367,13 +366,13 @@ module CombDrop (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
   comb-shut-end : ∀ {rx} → Met M rx → ShutEndRun cs′ (outRows op init rx)
   comb-shut-end mx r₁ r₂ eq z bq vy ce iq nx = shut mx r₁ r₂ eq z bq vy (closes-sr ce) iq nx
 
-  comb-runs : ∀ {rx} → Met M rx → Upto (Few R) rx → RunHeld cs′ (outRows op init rx)
-  comb-runs {rx} mt up = locals-runs (walk op cs′ init r₀ rx step fin) (comb-shut mt) (comb-shut-end mt)
+  comb-runs : ∀ {rx} → Met M rx → RunHeld cs′ (outRows op init rx)
+  comb-runs {rx} mt = locals-runs (walk op cs′ init r₀ rx step fin) (comb-shut mt) (comb-shut-end mt)
     where
       step : ∀ rx₁ {q x} rx₂ → rx ≡ rx₁ ++ (q , out x) ∷ rx₂
            → Locals cs′ (from r₀ (outRows op init rx₁)) (lay q 0 (proj₂ (react op (past op init rx₁) x)))
       step rx₁ {q} {x} rx₂ refl =
-        step-local op cs′ (past op init rx₁) (from r₀ (outRows op init rx₁)) q x (inv-past op rx₁) (start-current rx₁ mt (up (∈-++⁺ʳ rx₁ (here refl))))
+        step-local op cs′ (past op init rx₁) (from r₀ (outRows op init rx₁)) q x (inv-past op rx₁) (start-current rx₁ mt)
           (λ { refl → named (proj₁ (run-row rx₁ mt)) })
           (λ { refl ne → value-open rx₁ mt o-value ne })
           (λ { refl sp ne → over-open rx₁ mt sp ne })
@@ -383,5 +382,5 @@ module CombDrop (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
       fin : ∀ rx₁ {q} rx₂ → rx ≡ rx₁ ++ (q , end) ∷ rx₂ → Local cs′ (from r₀ (outRows op init rx₁)) q end
       fin rx₁ rx₂ refl = local-end (end-open rx₁ mt)
 
-  comb : CombIn (Few R) op M cs′
+  comb : CombIn op M cs′
   comb = record { named = named ; early = early ; ends = ends ; late = late ; done = mdone ; runs = comb-runs }

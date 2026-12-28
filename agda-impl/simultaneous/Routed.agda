@@ -180,11 +180,10 @@ data Routing : Mark → Set where
   r-completed  : Routing completed
 
 -- IDLE BETWEEN ROWS: wherever a run met, not ended, has nothing told of
--- before a position few rows precede, the count holds no route or routes
--- of that position's instant.  A route never waits past its instant for
--- a row; a hang before it has infinitely many rows before it.
+-- before a position, the count holds no route or routes of that position's
+-- instant: a route never waits past its instant for a row.
 Idle : ∀ {A} → EmissionSet (IE A) → Set
-Idle t = ∀ {rs} → Met t rs → (∀ {c} → (c , end) ∈ rs → ⊥) → ∀ {w} → Few t w → After (cursor nothing rs) w
+Idle t = ∀ {rs} → Met t rs → (∀ {c} → (c , end) ∈ rs → ⊥) → ∀ {w} → After (cursor nothing rs) w
        → (∀ {y e} → t y e → Visible e → After (cursor nothing rs) y → w ≼ y)
        → proj₂ (cnt rs) ≡ 0 ⊎ proj₁ (cnt rs) ≡ nameOf w
 

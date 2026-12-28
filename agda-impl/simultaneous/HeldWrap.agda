@@ -6,6 +6,7 @@
 -- carries its end's route down to the cut, where the take ends.
 module simultaneous.HeldWrap where
 
+open import denotation.Laws using (inv-cons)
 open import Data.Bool using (Bool; true; T; not; if_then_else_)
 open import Data.List using ([]; _∷_; _++_; [_])
 import Data.List as L
@@ -25,7 +26,6 @@ open import denotation.EmissionSet using (EmissionSet; out; skip; pin; end; Den;
   module Connect; module Connecting)
 open import denotation.Read using (Visible)
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext; entered-few)
-open import simultaneous.CutEnv using (good-cons)
 open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Worlds using (Hots; InvAt; InvD; Ok; Lawful; _∪ʰ_; ok-step; world-after; full; ⊕-assoc)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
@@ -35,7 +35,6 @@ open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Held; Early; Ex; ExI; atI; pastI; cnt; nameOf; c-done)
 open import simultaneous.HeldTake using (module Holds; Inert; i-done)
 open import simultaneous.HeldTo using (HeldTo)
-open import simultaneous.HeldIn using (held-in)
 open import simultaneous.HeldBeside using (sb₀; besideˢ; beside; module Beside)
 open import simultaneous.HeldConnect using (held-conn; held-ex; module ConnRun; rootOf-ext)
 open import simultaneous.HeldDefer using (sync-up)
@@ -104,9 +103,6 @@ module Closing {A : Set} (D : Den (IE A)) {H : Pos → Set} (p : Pos) (I : InvD 
 
   IS = I r (ok-step p ok)
 
-  sh : Shows S
-  sh _ ¬f = ¬f fs
-
   aft : ∀ {y e} → S y e → r ≺ y
   aft y = world-after (InvAt.world IS y) (InvAt.real IS y)
 
@@ -126,7 +122,7 @@ module Closing {A : Set} (D : Den (IE A)) {H : Pos → Set} (p : Pos) (I : InvD 
   proper-vis sc sy v cy with InvAt.quiet IS sc sy cy
   ... | _ , refl , _ = v
 
-  module HR = HotRead S sb (InvAt.flat IS) (InvAt.func IS) (λ {y} y′ → ≺-trans {sb} {r} {y} sb≺r (aft y′)) few-vis proper-vis sh
+  module HR = HotRead S sb (InvAt.flat IS) (InvAt.func IS) (λ {y} y′ → ≺-trans {sb} {r} {y} sb≺r (aft y′)) few-vis proper-vis
 
   module CC = CatClose G P root HR.rd-proper HR.rd-func HR.rd-few (HR.rd-past {e₁} λ y → ≺-trans {e₁} {r} {_} e₁≺r (aft y)) HR.rd-nopin
                 (of-row₁ _) (of-val₁ _) (of-end₁ _)
@@ -155,33 +151,32 @@ held-closing D p cs I ok fs h = CC.held (HR.held-hot (held-ex ex exI h))
 held-completing : ∀ {A} (s : Obs Timeline [] (IE A)) p cs → Ok (Hots []ᵉ) p → (∀ {v} → Few (enter (⟦ s ⟧ []ᵉ) (p ⊕ [ ix 1 ])) v)
                 → Held (enter (⟦ s ⟧ []ᵉ) (p ⊕ [ ix 1 ])) ((p ⊕ [ ix 1 ]) ∷ cs)
                 → Held (enter (⟦ completing s ⟧ []ᵉ) p) (p ∷ cs)
-held-completing s p cs ok fs h = held-conn D closing Is IF p ok cs (λ _ ¬f → ¬f fs) (held-in (held-closing D p cs Is ok fs h))
+held-completing s p cs ok fs h = held-conn D closing Is IF p ok cs fs (held-closing D p cs Is ok fs h)
   where
     D = ⟦ s ⟧ []ᵉ
     Is = inv-⟦⟧ s []ᵉ (λ ())
 
     IF : ∀ {t} → Lawful t → InvD (Hots []ᵉ ∪ʰ t) (closing (hot t))
-    IF L = inv-⟦⟧ closerˢ (hot _ ∷ᵉ []ᵉ) (good-cons L (λ ()))
+    IF L = inv-⟦⟧ closerˢ (hot _ ∷ᵉ []ᵉ) (inv-cons L (λ ()))
 
 
 -- A COMPLETED PROGRAM ENDS ONLY PAST ITS MARK: where it has ended by `w`,
 -- its completion's first effect lies before `w` too.
 completing-closed : ∀ {A} (s : Obs Timeline [] (IE A)) p → Ok (Hots []ᵉ) p → (∀ {v} → Few (enter (⟦ s ⟧ []ᵉ) (p ⊕ [ ix 1 ])) v) → ∀ {w c}
-                  → Few (enter (⟦ completing s ⟧ []ᵉ) p) w → enter (⟦ completing s ⟧ []ᵉ) p c end → c ≺ w
+                  → enter (⟦ completing s ⟧ []ᵉ) p c end → c ≺ w
                   → Σ Pos λ f → Σ Pos λ n → enter (⟦ completing s ⟧ []ᵉ) p f (out (instEmit (mark completed) n)) × (f ⊕ [ ix 0 ]) ≺ w
-completing-closed s p ok fs {w} {c} Fw (Connecting.body y , _) cw =
+completing-closed s p ok fs {w} {c} (Connecting.body y , _) cw =
   let (f , x , fc) = CC.closes y
-      fw = ≺-trans {f} {f ⊕ [ ix 0 ]} {w} (≺-ext f {ix 0} []) (≺-trans {f ⊕ [ ix 0 ]} {c} {w} fc cw)
-  in f , root , (Connecting.body x , CR.conn-seen Fw (Connecting.body x) fw) , ≺-trans {f ⊕ [ ix 0 ]} {c} {w} fc cw
+  in f , root , CR.lift x , ≺-trans {f ⊕ [ ix 0 ]} {c} {w} fc cw
   where
     D = ⟦ s ⟧ []ᵉ
     Is = inv-⟦⟧ s []ᵉ (λ ())
 
     IF : ∀ {t} → Lawful t → InvD (Hots []ᵉ ∪ʰ t) (closing (hot t))
-    IF L = inv-⟦⟧ closerˢ (hot _ ∷ᵉ []ᵉ) (good-cons L (λ ()))
+    IF L = inv-⟦⟧ closerˢ (hot _ ∷ᵉ []ᵉ) (inv-cons L (λ ()))
 
     open Closing D p Is ok fs using (module CC)
-    module CR = ConnRun D closing Is IF p ok (λ _ ¬f → ¬f fs)
+    module CR = ConnRun D closing Is IF p ok fs
 
 -- BESIDE THE SUBSCRIBE MARK, the completed program holds as it did, up
 -- to its completion.  Past it the merge never ends, its end turned a

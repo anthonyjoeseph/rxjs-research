@@ -37,7 +37,6 @@ open import simultaneous.HeldDefer using (held-defer; placed-defer; module Defer
 open import simultaneous.HeldTrigger using (held-trigger)
 open import simultaneous.HeldConnEv using (module FlatHots; conn-ev; placed-conn)
 open import simultaneous.HeldConnMade using (held-connect)
-open import simultaneous.HeldIn using (HeldIn; held-in)
 open import simultaneous.HeldIdle using (module CombIdle)
 open import simultaneous.HeldScanned using (comb-held)
 open import simultaneous.EndDrop using (module CombDrop)
@@ -65,7 +64,7 @@ held-comb Φ hs T₁ =
     (CombDrop.comb Φ hs T₁) (CombIdle.scan-idle Φ)
   where
     open FlatCtx Φ
-    L₀ = src-lawful {A = ⊤} {B = ⊤} {s = ev m empty env} {F = λ h → ev m empty (h ∷ env)} (inv-ev m empty env gd) (λ L → inv-ev m empty (hot _ ∷ env) (good-cons L gd)) p ok
+    L₀ = src-lawful {A = ⊤} {B = ⊤} {s = ev m empty env} {F = λ h → ev m empty (h ∷ env)} (inv-ev m empty env gd) (λ L → inv-under m empty env gd L) p ok
 
 -- THE TRIGGER FITS: its blocker's end is admissible, and the source below
 -- is held and placed where the bounded merge subscribes it.

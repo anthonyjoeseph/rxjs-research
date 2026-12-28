@@ -141,7 +141,7 @@ module LaneOnce (Λ : LaneCtx) where
     Is = inv-ev m (empty {A = ⊤}) env₂ g₂
 
     IF : ∀ {t} → Lawful t → InvD (Hots (hot t ∷ env₂)) (F (hot t))
-    IF L = inv-ev m _ (hot _ ∷ env₂) (good-cons L g₂)
+    IF L = inv-under m _ env₂ g₂ L
 
     ok₀ : Ok (Hots env₂) (s ⊕ [ ix 0 ])
     ok₀ = ok-in ok (InvAt.world Io xo) (InvAt.real Io xo)

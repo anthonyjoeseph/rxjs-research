@@ -116,7 +116,7 @@ first-conn m eh A′ B′ env g p ok ep k {b} {n} r nx J wt aE iy iE κ with row
     F h = ev m B′ (h ∷ env)
     Is = inv-ev m A′ env g
     IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (F (hot t))
-    IF L′ = inv-ev m B′ (hot _ ∷ env) (good-cons L′ g)
+    IF L′ = inv-under m B′ env g L′
     L = src-lawful {s = S} {F = F} Is IF p ok
     ok′ = body-ok {s = S} {F = F} Is IF p ok
     sh = shows-ev m A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok)
@@ -144,7 +144,7 @@ unlisted-conn m eh A′ B′ env g p ok ep k r ls cy with row-is (Reads.conn-is 
     F h = ev m B′ (h ∷ env)
     Is = inv-ev m A′ env g
     IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (F (hot t))
-    IF L′ = inv-ev m B′ (hot _ ∷ env) (good-cons L′ g)
+    IF L′ = inv-under m B′ env g L′
 
 ------------------------------------------------------------------------
 -- The scan's instant

@@ -65,7 +65,7 @@ beside : ∀ {A} → Obs Timeline [] (IE A) → Den (IE A)
 beside s = ⟦ besideˢ s ⟧ []ᵉ
 
 module Beside {A : Set} (s : Obs Timeline [] (IE A))
-              (closed : ∀ {w c} → Few (enter (⟦ completing s ⟧ []ᵉ) sb₀) w → enter (⟦ completing s ⟧ []ᵉ) sb₀ c end → c ≺ w
+              (closed : ∀ {w c} → enter (⟦ completing s ⟧ []ᵉ) sb₀ c end → c ≺ w
                       → Σ Pos λ f → Σ Pos λ n → enter (⟦ completing s ⟧ []ᵉ) sb₀ f (out (instEmit (mark completed) n)) × (f ⊕ [ ix 0 ]) ≺ w) where
 
   mkS : IE A
@@ -411,15 +411,15 @@ module Beside {A : Set} (s : Obs Timeline [] (IE A))
           ny = off-m₁ (proj₁ ry) (proj₂ ry) (off ce)
 
       idle : IdleTo unfinished C
-      idle {rs} m ne {w} unf Fw aw later with back m (λ a → a) (λ _ a → a)
+      idle {rs} m ne {w} unf aw later with back m (λ a → a) (λ _ a → a)
       ... | run′ , B , G =
-        subst (λ r → proj₂ r ≡ 0 ⊎ proj₁ r ≡ nameOf w) (cnt≡ m) (H.idle run′ (λ ce → ne (thin-⊆ ce)) (few-CR Fw) (B aw) later′)
+        subst (λ r → proj₂ r ≡ 0 ⊎ proj₁ r ≡ nameOf w) (cnt≡ m) (H.idle run′ (λ ce → ne (thin-⊆ ce)) (B aw) later′)
         where
           later′ : ∀ {y e} → R y e → Visible e → After (cursor nothing (thin rs)) y → w ≼ y
           later′ {e = out _} y _ a = later (liftR y (λ ())) tt (G y a)
           later′ {y} {e = end} yc _ _ with ≼-or-≻ w y
           ... | inj₁ le = le
-          ... | inj₂ yw with closed (few-CR Fw) yc yw
+          ... | inj₂ yw with closed yc yw
           ...   | f , n , x , fw = ⊥-elim (unf (liftR x (λ ())) tt fw)
           later′ {e = skip}  _ () _
           later′ {e = pin _} _ () _
