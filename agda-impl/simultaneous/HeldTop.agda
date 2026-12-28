@@ -33,7 +33,7 @@ open import simultaneous.RootErasure using (later-over; module Erased)
 open import simultaneous.TableErasure using (top)
 open import simultaneous.TableTop using (core₀)
 open import simultaneous.HeldBase using (EnvHeld)
-open import simultaneous.CutEnv using (upto; ev)
+open import simultaneous.CutEnv using (ev; good-[]) renaming (upto to at-depth)
 open import simultaneous.HeldFirst using (IH)
 open import simultaneous.HeldLim using (module LimHeld)
 open import simultaneous.HeldScan using (held-scan-at)
@@ -57,7 +57,7 @@ module _ {A} (o : SObs [] A) (fin : FiniteInstants (plain o)) where
     core = enter (⟦ core-of o ⟧ []ᵉ) core₀
 
     cut : Pos → EmissionSet (IE A)
-    cut q = enter (ev (upto (3 + deep q) (deep q)) (core-of o) []ᵉ) core₀
+    cut q = enter (ev (at-depth (3 + deep q) (deep q)) (core-of o) []ᵉ) core₀
 
     -- Up to a position, the core is its cut there.
     cut-is : ∀ q → AgreeTo q core (cut q)
@@ -75,11 +75,11 @@ module _ {A} (o : SObs [] A) (fin : FiniteInstants (plain o)) where
 
   -- It sends neither of the top's marks, and begins nothing in its burst.
   core-wrap : ∀ {y m n} → core y (out (instEmit (mark m) n)) → ¬ Wrap m
-  core-wrap {y} x = At.sends y []ᵉ [] (λ ()) no-binders plain-sort core₀ (tt , λ ()) (tt , (λ ()) , tt , (tt , tt)) (λ ())
+  core-wrap {y} x = At.sends y []ᵉ [] good-[] no-binders plain-sort core₀ (tt , λ ()) (tt , (λ ()) , tt , (tt , tt)) (λ ())
     (λ ()) (λ _ nw _ → nw) (λ _ → tt) (at x)
 
   core-begin : ∀ {y n} → core y (out (instEmit (mark begin) n)) → core₀ ⊑ y → ⊥
-  core-begin {y} x = At.unlisted y []ᵉ [] (λ ()) no-binders core₀ (tt , λ ()) (tt , (λ ()) , tt , (tt , tt)) (λ ())
+  core-begin {y} x = At.unlisted y []ᵉ [] good-[] no-binders core₀ (tt , λ ()) (tt , (λ ()) , tt , (tt , tt)) (λ ())
     (at x) (inj₂ (⊑-refl core₀ , λ ()))
 
   -- Opaque: a consumer projects its fields, and a `with` on one would
@@ -89,7 +89,7 @@ module _ {A} (o : SObs [] A) (fin : FiniteInstants (plain o)) where
     held : Held (elaborated o) (root ∷ [])
     held = held-scan-at restamp same-restamp (root , marked begin) (⟦ wrapped (core-of o) ⟧ []ᵉ) root
       (held-wrapped (core-of o) core-few
-        (LimHeld.held core cut (core₀ ∷ []) cut-is λ q → At.holds q []ᵉ [] (λ ()) no-binders core₀ (tt , λ ()) (tt , (λ ()) , tt , (tt , tt)) (λ ())))
+        (LimHeld.held core cut (core₀ ∷ []) cut-is λ q → At.holds q []ᵉ [] good-[] no-binders core₀ (tt , λ ()) (tt , (λ ()) , tt , (tt , tt)) (λ ())))
 
   -- The elaborated program's instants stay dead.
   shut : Shut (root ∷ []) (elaborated o)

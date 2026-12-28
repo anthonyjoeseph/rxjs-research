@@ -29,6 +29,7 @@ open import denotation.Read using (Visible)
 open import denotation.Laws.Modulus using (≺-trans)
 open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Worlds using (Hots; InvAt; InvD; Ok; Lawful; _∪ʰ_; ok-step; world-after; ⊕-assoc)
+open import simultaneous.Relabel using (same-mark; same-value)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.SObs using (lone; module Elaborate)
@@ -44,7 +45,7 @@ open import simultaneous.HeldClose using (module CatClose; module Close; of-row�
 open import simultaneous.HeldTrigger using (≺-part)
 open import simultaneous.CombSent using (assoc³)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; marked; unfinished; completing; wrapped; concatˢ; count)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; marked; unfinished; completing; wrapped; concatˢ; count; restamp)
 
 -- A TAKE CUT AFTER THE COMPLETION holds what its source holds.
 held-until : ∀ {X} (d : Den (IE X)) {H} p cs → InvAt H p (enter d p) → HeldTo unfinished (enter d p) cs
