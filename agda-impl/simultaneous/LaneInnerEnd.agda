@@ -15,7 +15,7 @@ open import Data.List using ([]; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (_∷_)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe using (nothing)
 open import Data.Nat using (ℕ; s≤s; z≤n)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit using (⊤; tt)

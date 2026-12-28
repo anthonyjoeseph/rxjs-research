@@ -72,7 +72,7 @@ import Relation.Nullary as Nl
 open import Data.List.Properties using (∷ʳ-injective; map-++)
 open import Data.Unit using (tt)
 open import denotation.EmissionSet using (DenEnv; Few; module Connecting; skip; pin)
-open import denotation.Laws.Worlds using (InvD; Lawful; _∪ʰ_; Ok; world-after; full; Shows)
+open import denotation.Laws.Worlds using (InvD; Lawful; _∪ʰ_; Ok; world-after; full)
 open import denotation.Read using (Visible)
 open import denotation.Laws.Modulus using (≺-trans)
 open import simultaneous.HeldConnEv using (shows-ev)

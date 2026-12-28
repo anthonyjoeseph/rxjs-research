@@ -7,14 +7,13 @@
 module simultaneous.HeldTop where
 
 open import Data.Empty using (⊥)
-open import Data.List using ([]; _∷_; [_])
+open import Data.List using ([]; _∷_)
 open import Data.List.Relation.Unary.All using () renaming ([] to []ᵉ)
 open import Data.Nat using (ℕ; _+_)
-open import Data.Nat.Properties using (≤-refl)
 open import Data.Product using (_,_; proj₁)
 open import Data.Sum using (inj₂)
 open import Data.Unit using (tt)
-open import Relation.Binary.PropositionalEquality using (subst; sym)
+open import Relation.Binary.PropositionalEquality using (subst)
 open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; tick)

@@ -11,7 +11,7 @@ import Data.List as L
 open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there) renaming (map to any-map)
 import Data.Maybe as M
-open import Data.Nat using (ℕ; _+_; s≤s; z≤n)
+open import Data.Nat using (ℕ; _+_)
 open import Data.Unit using (tt)
 open import Data.Product using (_×_; _,_; proj₁)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)

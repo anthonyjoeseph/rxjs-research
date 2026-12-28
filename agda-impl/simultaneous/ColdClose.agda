@@ -11,7 +11,7 @@ module simultaneous.ColdClose where
 open import Data.Bool using (true; false)
 open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe using (nothing)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_)
 open import Data.Sum using (_⊎_; inj₁; inj₂)

@@ -10,7 +10,6 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Properties using (∷-injective)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using (_∷_)
-open import Data.Maybe using (just)
 open import Data.Nat using (ℕ; zero; suc)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
@@ -39,7 +38,6 @@ open import simultaneous.Layers using (from≺; snoc≢[]; run-after) renaming (
 import Data.Nat as ℕ
 import Data.Nat.Properties as ℕP
 open import Data.Nat using () renaming (_≟_ to _ℕ≟_)
-open import Data.Maybe using (nothing)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; count; laneˢ; each; holds; anyHolds; annotate; opening; Input)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past)

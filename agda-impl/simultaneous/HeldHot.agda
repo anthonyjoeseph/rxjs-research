@@ -37,7 +37,7 @@ open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; pin; end; 
   enter; _≺_; _≼_)
 open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ≼-or-≻; ≼-split; ≼-antisym; ≺-ext; entered-few)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊕-identityʳ; ⊕-injˡ; Shows; full)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊕-identityʳ; ⊕-injˡ; full)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Readings using (parent; parent-snoc)

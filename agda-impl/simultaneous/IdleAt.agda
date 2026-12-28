@@ -27,7 +27,7 @@ open import denotation.EmissionSet using (EmissionSet; Den; Ev; out; end; Few; S
 open import denotation.Events using (<ᵖ-apart; <ᵖ-between)
 open import denotation.Read using (Visible; After; cursor; loud)
 open import denotation.Laws.Modulus using (≼-split; ≺-irrefl; ≺-≼-≺; ≺-trans; ≼-or-≻; entered-few; ≺→≼)
-open import denotation.Laws.Worlds using (InvAt; Hots; Shows; ok-step; full; ⊑-≼; ⊕-identityʳ; _⊑_)
+open import denotation.Laws.Worlds using (InvAt; Hots; ok-step; full; ⊑-≼; ⊕-identityʳ; _⊑_)
 open import denotation.Laws.Shows using (cover; cov-∈; few-down)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Held; Idle; cnt; nameOf)

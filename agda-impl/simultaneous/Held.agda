@@ -6,7 +6,7 @@
 module simultaneous.Held where
 
 open import Data.Bool using (true; false)
-open import Data.List using (List; []; _∷_; [_])
+open import Data.List using ([]; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (_∷_)

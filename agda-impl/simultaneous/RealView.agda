@@ -6,6 +6,8 @@
 -- cut has (`real-ends`).
 module simultaneous.RealView where
 
+open import denotation.Laws.Instants using (Finite)
+open import simultaneous.CutEnv using (full; ∈-stable)
 open import Data.Empty using (⊥)
 open import Data.Maybe using (just; nothing)
 open import Data.Product using (Σ; _×_)
@@ -23,8 +25,6 @@ import adequacy.Cursor as AC
 open import adequacy.Settle using (jlane)
 open import Data.Nat.Properties using (<-cmp)
 open import Relation.Binary.Definitions using (tri<; tri≈; tri>)
-open import denotation.Laws.Shows using (k-shows; shows-k)
-import denotation.Laws.ShowsJoin as SJ
 open import simultaneous.CutEnv using (upto; ev)
 open import Data.Empty using (⊥-elim)
 open import Data.List using ([]; _∷_; [_]; _++_)
@@ -37,18 +37,12 @@ open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 open import denotation.Position using (ix; _⊕_)
 open import denotation.EmissionSet using (Ev; Ended; Superseded; _≼_; Work; module Joining; module Values)
-open import denotation.Laws.Modulus using (≼-refl; ≼-trans; ≼-or-≻; ≺→≼; ≺-trans; ≺-ext; ≺-≼-≺; ≺-absurd)
+open import denotation.Laws.Modulus using (≼-refl; ≼-trans; ≼-or-≻; ≺→≼; ≺-trans; ≺-ext; ≺-≼-≺)
 open import denotation.Laws.Count using (em)
-open import denotation.Laws.Shows using (∈-stable)
-open import denotation.Laws.Lift using (few-lift)
 open import denotation.Laws.BoundedInv using (module BoundedI)
 open import denotation.Up using (up; up-⊕)
-open import simultaneous.Instants using (triⁱ; transⁱ; instant-≺)
-open import simultaneous.TakeCut using (inst-⊕)
 open import denotation.Position using (Pos)
-open import denotation.EmissionSet using (EmissionSet; Den; out; end; After; LaneOf; _≺_; Few; Truncate; module Bounded;
-  module Exhaust)
-open import denotation.Laws.Worlds using (Shows)
+open import denotation.EmissionSet using (EmissionSet; Den; out; end; After; LaneOf; _≺_; Truncate; module Bounded; module Exhaust)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Instants using (_≺ⁱ_)
 open import simultaneous.LaneLayers using (starts-after)
@@ -217,18 +211,6 @@ lane-one (mergeᶠ (just n)) d f Id If p ok {y = y} x x′ (i , s , sb , l) (i�
         row : ∀ {i q s a b} → Bounded.Sub n f (enter d p) i q s a → After (f a) s y (out b) → BI.Lr a s y
         row sb l = BI.lr-row l (λ l″ _ → out-end (InvAt.func (BI.LI sb) (proj₁ l) (proj₁ l″)))
 
--- Each policy's joiner shows its hangs where its outer and lanes do.
-join-shows : ∀ {A B H} op (d : Den A) (f : A → Den B) → InvD H d → (∀ a → InvD H (f a)) → ∀ p → Ok H p
-           → Shows (enter d p) → (∀ a s → Ok H s → Shows (enter (f a) s)) → Shows (View.Join f (enter d p) op)
-join-shows (mergeᶠ nothing)  d f Id If p ok so sf = k-shows λ n →
-  SJ.Flat.sk-merge {n = n} d f Id If p ok (shows-k so) (λ a s oks → shows-k (sf a s oks))
-join-shows (mergeᶠ (just m)) d f Id If p ok so sf = k-shows λ n →
-  SJ.Flat.Bnd.sk-bounded {n = n} d f Id If p ok (shows-k so) (λ a s oks → shows-k (sf a s oks)) m
-join-shows switchᶠ           d f Id If p ok so sf = k-shows λ n →
-  SJ.Flat.sk-switch {n = n} d f Id If p ok (shows-k so) (λ a s oks → shows-k (sf a s oks))
-join-shows exhaustᶠ          d f Id If p ok so sf = k-shows λ n →
-  SJ.Flat.sk-exhaust {n = n} d f Id If p ok (shows-k so) (λ a s oks → shows-k (sf a s oks))
-
 -- The latest of finitely many positions where `P` holds.
 nn-max : ∀ (P : Pos → Set) (L : List Pos) → (∀ {c} → P c → c ∈ L) → ∀ {c₀} → P c₀
        → ¬ ¬ Σ Pos λ c → P c × (∀ {c′} → P c′ → c′ ≼ c)
@@ -278,7 +260,7 @@ nn-all {A} R P ks mem func each ¬all = go ks λ g → ¬all λ r → g r (mem r
         yes r r₀ p₀ refl with func r r₀
         ... | refl = p₀
 
--- A JOINER HAS ENDED BY AN INSTANT BEFORE ONE WHERE IT HAS FEW ROWS, once
+-- A FINITE JOINER HAS ENDED BY AN INSTANT once
 -- its outer and every lane run and never cut have: at the last of those
 -- ends every part running has ended, and nothing is handed on past it.
 module Ends {A B : Set} (Lane : Pos → A → EmissionSet B) (o : EmissionSet A) (Bg : EmissionSet B)
@@ -326,56 +308,25 @@ module Ends {A B : Set} (Lane : Pos → A → EmissionSet B) (o : EmissionSet A)
          (λ nh → em (λ d ¬r → ¬r (inj₁ (_ , lend x r l (λ ct → nv (cut-v ct)) nh d)))
                     (λ nd ¬r → ¬r (inj₁ (_ , lpass x r l (λ ct → nv (cut-v ct)) nh nd))))
 
-    ends : Shows JoinT → ∀ {v} → Few (Truncate JoinT) v → I ≺ⁱ instantOf v
-         → ¬ ¬ Σ Pos λ y → Truncate JoinT y end × ¬ (I ≺ⁱ instantOf y)
-    ends sh {v} (ks , h) iv ¬g =
-      nn-max Cand (ks ++ L.map up ks) inL (inj₁ refl , ic₀) λ (c , cc , mx) →
-        few-lift sh (ks , h) (at-max cc mx) (≺→≼ {c} {v} (bv c (proj₂ cc))) λ t → ¬g (c , t , proj₂ cc)
+    ends : Finite JoinT → ¬ ¬ Σ Pos λ y → Truncate JoinT y end × ¬ (I ≺ⁱ instantOf y)
+    ends F@(ks , h) ¬g = nn-max Cand (ks ++ L.map up ks) inL (inj₁ refl , ic₀) λ (c , cc , mx) → ¬g (c , full F (at-max cc mx) , proj₂ cc)
       where
-        bv : ∀ k → ¬ (I ≺ⁱ instantOf k) → k ≺ v
-        bv k nk with triⁱ (instantOf k) I
-        ... | inj₁ kI        = instant-≺ k v (transⁱ kI iv)
-        ... | inj₂ (inj₁ eq) = instant-≺ k v (subst (_≺ⁱ instantOf v) (sym eq) iv)
-        ... | inj₂ (inj₂ Ik) = ⊥-elim (nk Ik)
-
-        i₀ : ∀ c → ¬ (I ≺ⁱ instantOf c) → ¬ (I ≺ⁱ instantOf (c ⊕ [ ix 0 ]))
-        i₀ c = subst (λ j → ¬ (I ≺ⁱ j)) (sym (inst-⊕ c [ ix 0 ]))
-
         inL : ∀ {c} → Cand c → c ∈ ks ++ L.map up ks
         inL {c} cc = ∈-stable λ ¬i → ev-at cc λ where
-          (inj₁ (_ , j)) → few-lift sh (ks , h) j (≺→≼ {c} {v} (bv c (proj₂ cc))) λ t → ¬i (∈-++⁺ˡ (h t (bv c (proj₂ cc))))
-          (inj₂ (_ , j)) → few-lift sh (ks , h) j (≺→≼ {c ⊕ [ ix 0 ]} {v} (bv (c ⊕ [ ix 0 ]) (i₀ c (proj₂ cc)))) λ t →
-            ¬i (∈-++⁺ʳ ks (subst (_∈ L.map up ks) (up-⊕ c (ix 0)) (∈-map⁺ up (h t (bv (c ⊕ [ ix 0 ]) (i₀ c (proj₂ cc)))))))
+          (inj₁ (_ , j)) → ¬i (∈-++⁺ˡ (h j))
+          (inj₂ (_ , j)) → ¬i (∈-++⁺ʳ ks (subst (_∈ L.map up ks) (up-⊕ c (ix 0)) (∈-map⁺ up (h j))))
 
   -- The same, each lane known to end by `I` only up to double negation:
-  -- the values before the outer's end are finitely many rows of it.
+  -- the outer's values are finitely many rows of it.
   ends¬ : ∀ {I c₀} → o c₀ end → ¬ (I ≺ⁱ instantOf c₀)
         → (∀ {q a} → Rel q a → ¬ ¬ Σ Pos λ c → Lane q a c end × ¬ (I ≺ⁱ instantOf c))
         → (∀ {q c} → CutV q → c₀ ≼ c → Cut q c)
         → (∀ {c} → Hand c → Σ Pos λ q → Σ A λ a → Rel q a × (∀ {c′} → Lane q a c′ end → c ≺ c′))
-        → (∀ {q a a′} → o q (out a) → o q (out a′) → a ≡ a′) → (∀ {q a} → o q (out a) → q ≺ c₀)
-        → Shows JoinT → ∀ {v} → Few (Truncate JoinT) v → I ≺ⁱ instantOf v
-        → ¬ ¬ Σ Pos λ y → Truncate JoinT y end × ¬ (I ≺ⁱ instantOf y)
-  ends¬ {I} {c₀} oc ic₀ ln cl hp func be sh {v} (ks , h) iv ¬g =
-    nn-all Rel (λ q a → Σ Pos λ c → Lane q a c end × ¬ (I ≺ⁱ instantOf c)) ks mem
-      (λ (x , _) (x′ , _) → func x x′) ln λ lanes → ends oc ic₀ lanes cl hp sh (ks , h) iv ¬g
-    where
-      nq : ∀ {q a} → o q (out a) → ¬ (I ≺ⁱ instantOf (q ⊕ [ ix 0 ]))
-      nq {q} x Iq with triⁱ (instantOf c₀) (instantOf q)
-      ... | inj₁ cq        = ≺-absurd {q} {c₀} (be x) (instant-≺ c₀ q cq)
-      ... | inj₂ (inj₁ eq) = ic₀ (subst (I ≺ⁱ_) (trans (inst-⊕ q [ ix 0 ]) (sym eq)) Iq)
-      ... | inj₂ (inj₂ qc) = ic₀ (transⁱ (subst (I ≺ⁱ_) (inst-⊕ q [ ix 0 ]) Iq) qc)
-
-      bv : ∀ k → ¬ (I ≺ⁱ instantOf k) → k ≺ v
-      bv k nk with triⁱ (instantOf k) I
-      ... | inj₁ kI        = instant-≺ k v (transⁱ kI iv)
-      ... | inj₂ (inj₁ eq) = instant-≺ k v (subst (_≺ⁱ instantOf v) (sym eq) iv)
-      ... | inj₂ (inj₂ Ik) = ⊥-elim (nk Ik)
-
-      mem : ∀ {q a} → Rel q a → (q ⊕ [ ix 0 ]) ∈ ks
-      mem {q} (x , _) = ∈-stable λ ¬i →
-        few-lift sh (ks , h) (val x) (≺→≼ {q ⊕ [ ix 0 ]} {v} (bv (q ⊕ [ ix 0 ]) (nq x))) λ t → ¬i (h t (bv (q ⊕ [ ix 0 ]) (nq x)))
-
+        → (∀ {q a a′} → o q (out a) → o q (out a′) → a ≡ a′)
+        → Finite JoinT → ¬ ¬ Σ Pos λ y → Truncate JoinT y end × ¬ (I ≺ⁱ instantOf y)
+  ends¬ {I} oc ic₀ ln cl hp func F ¬g =
+    nn-all Rel (λ q a → Σ Pos λ c → Lane q a c end × ¬ (I ≺ⁱ instantOf c)) (proj₁ F) (λ (x , _) → proj₂ F (val x))
+      (λ (x , _) (x′ , _) → func x x′) ln λ lanes → ends oc ic₀ lanes cl hp F ¬g
 
 -- The i-th value is a value.
 nth-out : ∀ {A} {o : EmissionSet A} {i q a} → Values.Nth o i q a → o q (out a)
@@ -387,20 +338,17 @@ o-func : ∀ {A H} {d : Den A} → InvD H d → ∀ p → Ok H p → ∀ {q a a�
 o-func Id p ok x x′ with InvAt.func (Id p ok) x x′
 ... | refl = refl
 
--- EACH POLICY'S JOINER HAS ENDED BY AN INSTANT BEFORE ONE WHERE IT HAS
--- FEW ROWS, once its outer and every lane run and never cut have.
+-- EACH POLICY'S JOINER, FINITE, HAS ENDED BY AN INSTANT once its outer and every lane run and never cut have.
 real-ends : ∀ {A B H} op (d : Den A) (f : A → Den B) (Id : InvD H d) (If : ∀ a → InvD H (f a)) p (ok : Ok H p)
-          → Shows (enter d p) → (∀ a s → Ok H s → Shows (enter (f a) s))
-          → (∀ {q a c} → enter d p q (out a) → enter d p c end → q ≺ c) → ∀ {I v}
-          → Few (Truncate (View.Join f (enter d p) op)) v → I ≺ⁱ instantOf v
+          → (∀ {q a c} → enter d p q (out a) → enter d p c end → q ≺ c) → Finite (View.Join f (enter d p) op) → ∀ {I}
           → View.OuterBy f (enter d p) I → View.LanesBy f (enter d p) op I
           → ¬ ¬ Σ Pos λ y → Truncate (View.Join f (enter d p) op) y end × ¬ (I ≺ⁱ instantOf y)
-real-ends (mergeᶠ nothing) d f Id If p ok so sf be fv iv (c₀ , oc , ic) ln =
+real-ends (mergeᶠ nothing) d f Id If p ok be F (c₀ , oc , ic) ln =
   Ends.ends¬ (LaneOf f) (enter d p) (λ _ _ → ⊥) (λ _ → ⊤) (λ _ _ → ⊥) (λ _ → ⊥) (λ _ → ⊥) (λ ())
-    oc ic (λ (x , r , nv) → ln x r nv) (λ ()) (λ ()) (o-func {d = d} Id p ok) (λ x → be x oc) (join-shows (mergeᶠ nothing) d f Id If p ok so sf) fv iv
-real-ends (mergeᶠ (just n)) d f Id If p ok so sf be fv iv (c₀ , oc , ic) ln =
+    oc ic (λ (x , r , nv) → ln x r nv) (λ ()) (λ ()) (o-func {d = d} Id p ok) F
+real-ends (mergeᶠ (just n)) d f Id If p ok be F (c₀ , oc , ic) ln =
   Ends.ends¬ (Bounded.Lane n f o) o (λ _ _ → ⊥) (Bounded.Indexed n f o) (λ _ _ → ⊥) (Bounded.Queued n f o) (λ _ → ⊥) (λ ())
-    oc ic (λ (x , r , nv) → ln x r nv) (λ ()) hp (o-func {d = d} Id p ok) (λ x → be x oc) (join-shows (mergeᶠ (just n)) d f Id If p ok so sf) fv iv
+    oc ic (λ (x , r , nv) → ln x r nv) (λ ()) hp (o-func {d = d} Id p ok) F
   where
     o = enter d p
     open BoundedI ok n f If (Id p ok) using (sub-same)
@@ -408,12 +356,12 @@ real-ends (mergeᶠ (just n)) d f Id If p ok so sf be fv iv (c₀ , oc , ic) ln 
            (λ _ _ → ⊥) (Bounded.Queued n f o) (λ _ → ⊥) (λ ()) q a × (∀ {c′} → Bounded.Lane n f o q a c′ end → c ≺ c′)
     hp {c} (i , q , a , sb) = q , a , (nth-out (proj₁ sb) , (i , a , proj₁ sb) , λ ()) ,
       λ { {c′} (_ , s′ , sb′ , (_ , lt)) → ≺-trans {c} {c ⊕ [ ix 1 ]} {c′} (≺-ext c []) (subst (_≺ c′) (sym (sub-same sb sb′)) lt) }
-real-ends switchᶠ d f Id If p ok so sf be fv iv (c₀ , oc , ic) ln =
+real-ends switchᶠ d f Id If p ok be F (c₀ , oc , ic) ln =
   Ends.ends¬ (LaneOf f) (enter d p) (λ _ _ → ⊥) (λ _ → ⊤) (Superseded (enter d p)) (λ _ → ⊥) (View.Cut f (enter d p) switchᶠ)
     (λ (q′ , a′ , x , lt , _) → q′ , a′ , x , lt)
     oc ic (λ (x , r , nv) → ln x r nv) (λ (q′ , a′ , x , lt) c₀c → q′ , a′ , x , lt , ≺-≼-≺ {q′} {c₀} {_} (be x oc) c₀c) (λ ())
-    (o-func {d = d} Id p ok) (λ x → be x oc) (join-shows switchᶠ d f Id If p ok so sf) fv iv
-real-ends exhaustᶠ d f Id If p ok so sf be fv iv (c₀ , oc , ic) ln =
+    (o-func {d = d} Id p ok) F
+real-ends exhaustᶠ d f Id If p ok be F (c₀ , oc , ic) ln =
   Ends.ends¬ (LaneOf f) (enter d p) (λ _ _ → ⊥) (Exhaust.Run f (enter d p)) (λ _ _ → ⊥) (λ _ → ⊥) (λ _ → ⊥) (λ ())
-    oc ic (λ (x , r , nv) → ln x r nv) (λ ()) (λ ()) (o-func {d = d} Id p ok) (λ x → be x oc) (join-shows exhaustᶠ d f Id If p ok so sf) fv iv
+    oc ic (λ (x , r , nv) → ln x r nv) (λ ()) (λ ()) (o-func {d = d} Id p ok) F
 

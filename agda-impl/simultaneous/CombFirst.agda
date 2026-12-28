@@ -14,7 +14,7 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Maybe using (just; nothing)
+open import Data.Maybe using (nothing)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Function using (_|>′_)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)

@@ -13,7 +13,7 @@ import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-map⁺; ∈-concatMap⁺)
 open import Data.List.Relation.Unary.Any using (here; there) renaming (map to any-map)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe using (Maybe; nothing)
 open import Data.Nat using (suc)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)

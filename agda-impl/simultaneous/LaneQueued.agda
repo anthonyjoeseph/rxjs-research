@@ -14,7 +14,7 @@ open import simultaneous.FlatCtx using (FlatCtx)
 open import Data.List using (List; []; _∷_; _++_; [_])
 open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe using (Maybe; just)
 open import Data.Nat using (ℕ; zero; suc; _+_)
 import Data.Nat as ℕ
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)

@@ -32,7 +32,7 @@ open import denotation.EmissionSet using (EmissionSet; DenEnv; Ev; out; skip; en
   coldAt; Proper; Rejoin; shown; heard; ended; late; _≺_; _≼_; Truncate; InE; at-end; at-out; on-out)
 open import denotation.Read using (Visible)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺→≼; ≼-trans; ≺-ext; entered-few)
-open import denotation.Laws.Worlds using (Lawful; InvAt; Ok; Hots; ok-step)
+open import denotation.Laws.Worlds using (proper-law; Lawful; InvAt; Ok; Hots; ok-step)
 open import denotation.Laws using (inv-⟦⟧)
 open import operation.PureObservable using (module Machine)
 open Machine using (Ctx; Scope; unbound; binds; CS; ofS; ⟨_,_,_,_⟩; scopeOf; closedUp; pend; joinS; subscribing; absorbed;

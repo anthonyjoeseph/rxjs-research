@@ -7,7 +7,7 @@ module simultaneous.EachRow where
 open import Data.List using ([]; _∷_; [_])
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using (_∷_)
-open import Data.Maybe using (just; nothing)
+open import Data.Maybe using (nothing)
 open import Data.Product using (Σ; _×_; _,_)
 open import Data.Sum using (_⊎_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans)

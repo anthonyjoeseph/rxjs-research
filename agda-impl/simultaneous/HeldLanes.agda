@@ -26,7 +26,7 @@ open import simultaneous.Shut using (r₀)
 open import simultaneous.Routed using (Routing; Held; Idle; Sync; Ex; ExI; cnt; nameOf)
 open import simultaneous.Counts using (Counts)
 open import simultaneous.CutEnv using (GoodEnv; inv-ev; upto; ev; good-cons)
-open import denotation.Laws.Worlds using (Hots; Ok; Lawful; Shows; PinBy; ok-step; _⊑_; InvAt; ⊕-injˡ; ok-in; ⊑-cmp; ⊑-refl; ⊑-inside; ⊕-assoc; ⊑-snoc) renaming (W to Wld)
+open import denotation.Laws.Worlds using (Hots; Ok; Lawful; PinBy; ok-step; _⊑_; InvAt; ⊕-injˡ; ok-in; ⊑-cmp; ⊑-refl; ⊑-inside; ⊕-assoc; ⊑-snoc) renaming (W to Wld)
 open import denotation.Laws.BoundedInv using (module BoundedI)
 open import simultaneous.RealView using (nth-out)
 open import simultaneous.CombSent using (starts-after)
@@ -76,7 +76,7 @@ import Data.Nat.Properties as ℕP
 import denotation.EmissionSet as ES
 open import adequacy.Bound using (lane-st)
 open import simultaneous.RealView using (module View; real-from; real-to; lane-at; lane-sub; lane-at₂; lane-one; join-out; join-end; join-in;
-  cutat-up; join-shows)
+  cutat-up)
 open import simultaneous.HeldTake using (module TakeBack)
 open import simultaneous.TakeKit using (ix<last)
 open import denotation.EmissionSet using (Den; Truncate)

@@ -17,8 +17,7 @@ open import Data.List using ([]; _∷_; [_])
 import Data.List as L
 open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ; s≤s; z≤n)
+open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Unit using (⊤; tt)
@@ -26,14 +25,13 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; ix; last; root; _≟ᵖ_; _⊕_)
+open import denotation.Position using (Pos; ix; root; _≟ᵖ_; _⊕_)
 open import denotation.Events using (Timeline; fresh; <ᵖ-apart; <ᵖ-between)
-open import denotation.EmissionSet using (EmissionSet; Den; DenEnv; hot; enter; out; Proper; at-out; at-end; on-out; _≺_; _≼_; Few;
-  MapT; map-out; module Op; module Joining; module Bounded; module Scan; module TakeWhile;
-  module Connecting)
+open import denotation.EmissionSet using (EmissionSet; Den; DenEnv; hot; enter; out; Proper; at-out; on-out; _≺_; _≼_; map-out;
+  module Op; module Joining; module Bounded; module Scan; module TakeWhile; module Connecting)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-≼-≺; ≼-≺-≺; ≼-refl; ≺→≼; ≺-irrefl; ≺-absurd; ≼-or-≻; ≼-split)
 open import simultaneous.CutEnv using (GoodEnv; good-cons; inv-ev; upto; Cutoff; ev)
-open import denotation.Laws.Worlds using (Hots; Ok; Lawful; InvAt; InvD; inW; plain-ix; ok-in; ok-step; ⊕-injˡ; ⊕-injʳ; ⊕-identityʳ; ⊑-≼)
+open import denotation.Laws.Worlds using (Hots; Ok; InvAt; InvD; inW; plain-ix; ok-in; ok-step; ⊕-injˡ; ⊕-injʳ; ⊕-identityʳ; ⊑-≼)
 open import denotation.Laws.Worlds.Leaves using (of-reach; empty-inv; of-inv)
 open import denotation.Laws.Count using (reach-down)
 open import denotation.Laws.Connect using (module Apart)
@@ -44,8 +42,7 @@ open import simultaneous.Layers using (to≺; from≺)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.SObs using (lone; Part; lanePart; burstPart; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; laneDone; burstEnd)
-open import simultaneous.LaneLayers using (Under; acc-row; bd-lane-past; conn-few; few-row; few-tr; join-past; map-few; of-after;
-  scan-few; under-ext; under-refl; under-trans; under-≺; under-⊕)
+open import simultaneous.LaneLayers using (Under; acc-row; bd-lane-past; join-past; of-after; under-refl; under-⊕)
 import simultaneous.LaneStart as LaneStart
 open LaneStart using (z₀; LanePieces; module LanePieces; module Core)
 
@@ -129,7 +126,8 @@ record Sited {B : Set} (t : EmissionSet (IE B)) (yd : Pos) (k : ℕ) : Set where
 
 module Site {B : Set} (Π : LanePieces B) (open LanePieces Π)
   -- The burst part's first piece shows its mark at its first child.
-  (pc0b     : ∀ h h′ s → enter (PC burstPart 0 h h′) s (s ⊕ [ ix 0 ]) (out (marked burstEnd))) where
+  (pc0b     : ∀ h h′ s → enter (PC burstPart 0 h h′) s (s ⊕ [ ix 0 ]) (out (marked burstEnd)))
+  (Fn : Core.FiniteLane Π) where
   open Core Π public
 
   St : Set
@@ -145,7 +143,7 @@ module Site {B : Set} (Π : LanePieces B) (open LanePieces Π)
     h₂ : Den (IE B)
     h₂ = H₂ P burstPart
 
-    open Frame burstPart h₁ h₂ (Bp P) using (O; f; ob₀; nth₀; S₀; sb₀; V₀; u-V₀; nth-zero; starts-0; fr-min; fr-few) public
+    open Frame burstPart h₁ h₂ (Bp P) using (O; f; S₀; V₀; nth-zero; starts-0) public
 
     FrEb : EmissionSet (IE B)
     FrEb = enter (Fr burstPart h₁ h₂) (Bp P)
@@ -175,44 +173,12 @@ module Site {B : Set} (Π : LanePieces B) (open LanePieces Π)
     Ib : Pos
     Ib = V₀
 
-    u-Bp : Under (Bp P) Ib
-    u-Bp = under-trans (under-⊕ (under-refl (Bp P)) (ix 0)) u-V₀
-
-    u-P : Under (P ⊕ [ ix 0 ]) Ib
-    u-P = under-trans (under-⊕ (under-refl (P ⊕ [ ix 0 ])) (ix 0)) u-Bp
-
-    sc-few : ∀ {v} → Under V₀ v → Few (Scan.ScanT laneStep z₀ FrEb) v
-    sc-few uv = scan-few laneStep z₀ FrEb (few-tr (fr-few uv))
-
-    ct-few : Few (MapT proj₂ ScEb) Ib
-    ct-few = map-few proj₂ ScEb (few-tr (sc-few (under-refl V₀)))
-
-    in-few : Few (Connecting.ConnT (P ⊕ [ ix 0 ]) (enter (SH burstPart h₁) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ])) (enter (Ct burstPart h₁ h₂) (Bp P))) Ib
-    in-few = conn-few (P ⊕ [ ix 0 ]) (enter (SH burstPart h₁) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ])) (enter (Ct burstPart h₁ h₂) (Bp P))
-               (λ {y} x → ≺-trans {Ib} {(P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]} {y} (under-≺ (P ⊕ [ ix 0 ]) (s≤s z≤n) u-Bp) (sh-past burstPart h₁ ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) x))
-               (few-tr ct-few)
-
-    sv-few : Few (Connecting.ConnT P (enter (Op.empty {⊤}) (P ⊕ [ ix 1 ])) (enter (Op.connect (SH burstPart h₁) (λ h′ → Ct burstPart h₁ h′)) (P ⊕ [ ix 0 ]))) Ib
-    sv-few = conn-few P (enter (Op.empty {⊤}) (P ⊕ [ ix 1 ])) (enter (Op.connect (SH burstPart h₁) (λ h′ → Ct burstPart h₁ h′)) (P ⊕ [ ix 0 ])) past (few-tr in-few)
-      where
-        past : ∀ {y e} → enter Op.empty (P ⊕ [ ix 1 ]) y e → Ib ≺ y
-        past (at-end , _) = ≺-trans {Ib} {P ⊕ [ ix 1 ]} {(P ⊕ [ ix 1 ]) ⊕ [ last ]} (under-≺ P (s≤s z≤n) u-P) (≺-ext (P ⊕ [ ix 1 ]) [])
-
-    fr-row : FrEb V₀ (out (marked burstEnd))
-    fr-row = few-row (Joining.lane ob₀ (0 , 0 , nth₀) (0 , S₀ , sb₀ , (pc0b h₁ h₂ S₀ , ≺-ext S₀ [])) (λ ()) tt) (fr-few (under-refl V₀))
-
-    sc-row : ScEb V₀ (out (laneStep z₀ (marked burstEnd)))
-    sc-row = few-row (Scan.sval (Scan.acc₀ fr-row fr-min)) (sc-few (under-refl V₀))
-
-    ct-row : enter (Ct burstPart h₁ h₂) (Bp P) Ib (out (marked burstEnd))
-    ct-row = few-row (map-out sc-row) ct-few
-
     -- THE BURST PART'S `burstEnd`, a row of its connect.
     sv-row : enter (Sv burstPart) P Ib (out (marked burstEnd))
-    sv-row = few-row (Connecting.body (few-row (Connecting.body ct-row) in-few)) sv-few
+    sv-row = Rise.first Fn burstPart P (pc0b h₁ h₂ S₀)
 
     P≺Ib : P ≺ Ib
-    P≺Ib = under-ext P u-P
+    P≺Ib = Rise.P≺V₀ Fn burstPart P
 
   ----------------------------------------------------------------------
   -- The lane at `s`
@@ -509,12 +475,12 @@ module Site {B : Set} (Π : LanePieces B) (open LanePieces Π)
 -- The lane, as the elaboration builds it
 
 module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B) (ρ : DenEnv Θ) (g : GoodEnv ρ) where
-  open LaneStart using (Sh; lane-eq; sv-eq)
+  open LaneStart using (Sh; lane-eq; sv-eq; fins)
 
   pc0b : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s → enter (ev m (piece {B = B} burstPart 0) (h′ ∷ h ∷ ρ)) s (s ⊕ [ ix 0 ]) (out (marked burstEnd))
   pc0b (upto _ _) h h′ s = at-out , of-reach s 0 (marked burstEnd ∷ []) {s ⊕ [ ix 0 ]} {out (marked burstEnd)}
 
-  module S (m : Cutoff) = Site (LaneStart.pieces ρ′ o ρ m) (pc0b m)
+  module S (m : Cutoff) = Site (LaneStart.pieces ρ′ o ρ m) (pc0b m) (fins ρ′ o ρ (proj₂ g) m)
 
   -- Each part's connect, and the lane part's frame, as the elaboration
   -- builds them.
@@ -523,6 +489,9 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
 
   inv-fr : ∀ m {h h′} → GoodEnv (h′ ∷ h ∷ ρ) → InvD (Hots (h′ ∷ h ∷ ρ)) (S.Fr m lanePart h h′)
   inv-fr (upto K n) g′ = inv-ev (upto K n) (framed lanePart) (_ ∷ _ ∷ ρ) g′
+
+  full-empty : ∀ m p → InFull (Proper (enter (Op.empty {⊤}) p))
+  full-empty (upto K n) = full-proper (upto K n) empty [] (proj₂ good-[])
 
   module Inv (m : Cutoff) (s : Pos) (oks : Ok (Hots ρ) s) where
     open S m
@@ -541,15 +510,6 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
     ISb : InvAt (Hots ρ) Pb SbE
     ISb = inv-sv m burstPart Pb okPb
 
-    -- The connects' sources, lawful, and their bodies' worlds.
-    law : ∀ {A H p} {σ : EmissionSet A} → InvAt H p σ → Lawful (Proper σ)
-    law I = record
-      { real   = λ x → InvAt.real I (proj₁ x)
-      ; func   = λ x x′ → InvAt.func I (proj₁ x) (proj₁ x′)
-      ; flat   = λ x x′ → InvAt.flat I (proj₁ x) (proj₁ x′)
-      ; proper = λ c y → proj₂ y (proj₁ c)
-      }
-
     I₁ : InvAt (Hots ρ) (P ⊕ [ ix 1 ]) (enter (Op.empty {⊤}) (P ⊕ [ ix 1 ]))
     I₁ = empty-inv (P ⊕ [ ix 1 ]) (ok-step P okP)
 
@@ -560,7 +520,7 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
     ok₁ = Apart.ok₀ t₁ P okP (λ x → InvAt.world I₁ (proj₁ x))
 
     g₁ : GoodEnv (hot t₁ ∷ ρ)
-    g₁ = good-cons (law I₁) g
+    g₁ = good-cons (proper-law I₁ , full-empty m (P ⊕ [ ix 1 ])) g
 
     I₂ : InvAt (Hots (hot t₁ ∷ ρ)) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) (enter (ev m (Sh ρ′ o ρ lanePart) (hot t₁ ∷ ρ)) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]))
     I₂ = inv-ev m (Sh ρ′ o ρ lanePart) (hot t₁ ∷ ρ) g₁ ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) (ok-step (P ⊕ [ ix 0 ]) ok₁)
@@ -572,7 +532,7 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
     ok₂ = Apart.ok₀ t₂ (P ⊕ [ ix 0 ]) ok₁ (λ x → InvAt.world I₂ (proj₁ x))
 
     IFr : InvAt (Hots (hot t₂ ∷ hot t₁ ∷ ρ)) FB FrE
-    IFr = inv-fr m (good-cons (law I₂) g₁) FB ok₂
+    IFr = inv-fr m (good-cons (proper-law I₂ , full-proper m (Sh ρ′ o ρ lanePart) (hot t₁ ∷ ρ) (proj₂ g₁) _) g₁) FB ok₂
 
     -- Below a step of the lane part lies no row of the burst part: the two
     -- connects sit at different values' children.

@@ -11,7 +11,7 @@ import Data.List as L
 open import Data.Unit using (tt)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ)
 open import Data.List.Relation.Unary.Any using (here; there) renaming (map to any-map)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe using (Maybe; nothing)
 open import Data.Nat using (suc)
 open import Data.Sum using (inj₁; inj₂)
 open import Relation.Nullary using (¬_)

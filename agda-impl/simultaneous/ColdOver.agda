@@ -6,20 +6,17 @@
 module simultaneous.ColdOver where
 
 open import Data.Bool using (Bool; true; false)
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Empty using (⊥-elim)
 open import Data.List using (List)
 open import Data.List.Relation.Unary.All using (All)
-open import Data.Nat using (ℕ; _+_; _≤_; s≤s)
-open import Data.Nat.Properties using (m≤m+n)
+open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (_×_; _,_)
 open import Data.Unit using (tt)
 open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (refl)
 
 open import denotation.Position using (Pos; _≟ᵖ_; root)
-open import denotation.Events using (Timeline; From; fixed; fresh; start; timelineAt)
-open import denotation.EmissionSet using (InE; at-out; at-skip; at-end; on-out; on-skip)
-open import denotation.Laws.ColdInv using (depth)
+open import denotation.Events using (Timeline; From; fixed; fresh)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (Tag; val; cdone; tick; lone; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)

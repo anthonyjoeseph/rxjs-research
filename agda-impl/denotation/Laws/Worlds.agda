@@ -20,7 +20,7 @@ open import Data.Bool using (T; true; false; not)
 open import Data.Bool.Properties using (T-≡)
 open import Data.Nat using (_<_)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; _++_; [_])
+open import Data.List using ([]; _∷_; _++_; [_])
 open import Data.List.Properties using (++-assoc; ++-cancelˡ; ++-identityʳ; ++-conicalˡ; ∷-injective; ∷-injectiveˡ; ∷ʳ-injectiveˡ; ∷ʳ-injectiveʳ)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (_∷_; []; lookup)
@@ -29,15 +29,15 @@ open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
 open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
-open import Relation.Nullary using (¬_)
 
 import denotation.Position as P
 open import denotation.Position using (Pos; Path; Label; ix; sub; last; frame; cascade; _∙_; _⊕_; root; Root; nested; fired; _▸_; tick;
   isLt; cmpInstant; insideᵗ; inside)
 open import denotation.Events using (inside-++; inside-self; inside-cons; <ᵖ-split; <ᵖ-between)
 open import denotation.Simultaneity using (eqⁱ; later-tick; lexi-l; isLt-lt)
-open import denotation.EmissionSet using (Proper; Ev; out; skip; end; pin; Silent; held; Unpinned; Dep; Few; Rejoin; shown; heard; ended; late; EmissionSet; _≺_; _≼_; Den; hot; coldAt; enter; DenEnv; from)
-open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺→≼; ≼-refl; ≼-trans; ≼-≺-≺; ≺-ext; ≼-false; entered-few)
+open import denotation.EmissionSet using (Proper; Ev; out; skip; end; pin; Silent; held; Unpinned; Dep; EmissionSet; _≺_; _≼_; Den;
+  hot; coldAt; enter; DenEnv; from)
+open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺→≼; ≼-refl; ≼-trans; ≼-≺-≺; ≺-ext; ≼-false)
 
 -- A flag and its negation never both hold.
 notT : ∀ b → T (not b) → T b → ⊥

@@ -7,7 +7,6 @@ module simultaneous.ConnSends where
 open import denotation.Laws.Cut using (cutev)
 open import Data.List using (_∷_; [_])
 open import Data.List.Relation.Unary.All using (_∷_)
-open import Data.Maybe using (just; nothing)
 open import Data.Product using (_,_)
 
 open import Tree using (Obs; connect)

@@ -12,7 +12,7 @@ open import Data.List using ([]; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (there)
-open import Data.Nat using (suc; _≤_)
+open import Data.Nat using (suc)
 open import Data.Product using (_,_)
 open import Data.Unit using (tt)
 

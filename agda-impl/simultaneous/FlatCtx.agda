@@ -10,7 +10,6 @@ open import Data.List using (List; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (lookup; _∷_) renaming ([] to []ᵉ)
-open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ)
 
 open import Tree using (Obs; FlatOp; map)

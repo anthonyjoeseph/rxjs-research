@@ -87,7 +87,6 @@ open import denotation.Laws.Worlds using (W; step; timer; join; here; inW; plain
 open import denotation.EmissionSet using (at-end)
 open import denotation.Position using (last)
 open import Tree using (empty)
-open import Data.Maybe using (nothing)
 open import simultaneous.Counts using (s-value)
 open import simultaneous.HeldBase using (lv-out; module OffAt)
 open import simultaneous.HeldFirst using (ann-hot; rt)

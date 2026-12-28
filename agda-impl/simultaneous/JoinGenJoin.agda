@@ -17,7 +17,7 @@ module simultaneous.JoinGenJoin where
 
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Empty using (⊥-elim)
-open import Data.Nat using (ℕ; _+_; s≤s; z≤n)
+open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_)
 open import Data.Unit using (tt)
 open import Function using (_⇔_)
