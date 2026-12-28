@@ -117,7 +117,7 @@ module ConnRun {A B : Set} {H : Pos → Set} (s : Den A) (F : Den A → Den B)
   Iβ : InvAt (H ∪ʰ Proper σ) (p ⊕ [ ix 0 ]) β
   Iβ = IF (src-lawful {s = s} {F = F} Is IF p ok) (p ⊕ [ ix 0 ]) (body-ok {s = s} {F = F} Is IF p ok)
 
-  -- Every body row is the connect's: few source rows lie before it.
+  -- Every body row is the connect's: finitely many source rows lie before it.
   lift : ∀ {k e} → β k e → C k e
   lift {k} x = body x , conn-reach {r = p} {σ = σ} {β = β} before (entered-reach (F (hot (Proper σ))) (p ⊕ [ ix 0 ]) x)
     where
@@ -148,8 +148,8 @@ rows-refl (_∷_ {e = end}   (_ , _ , _) run) = ev-end ∷ rows-refl run
 rows-refl (_∷_ {e = skip}  (_ , () , _) _)
 rows-refl (_∷_ {e = pin _} (_ , () , _) _)
 
--- A CONNECT HOLDS WHAT ITS BODY HOLDS, where few of its source's rows
--- lie before any position: a reader of the connect meets the body's rows
+-- A CONNECT HOLDS WHAT ITS BODY HOLDS, where finitely many of its
+-- source's rows lie before any position: a reader of the connect meets the body's rows
 -- and waits where the body does.
 held-conn : ∀ {A B} {H : Pos → Set} (s : Den A) (F : Den A → Den (IE B))
             (Is : InvD H s) (IF : ∀ {t} → Lawful t → InvD (H ∪ʰ t) (F (hot t))) p (ok : Ok H p) cs

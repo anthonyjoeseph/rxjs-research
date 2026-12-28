@@ -5,13 +5,6 @@
 -- `src-ann-end`), the annotation's run to it read by the hot past the
 -- subscribe (`late-in`), scanned and flattened, where the value is its
 -- lane's emit and the end the reader's.
---
--- A silent row is read upward instead, each layer's row reaching few: the
--- source's few rows reach the annotation's, the annotation's the hot's and
--- the scan's.  The merge's step reaches the rows before it only through
--- the reader's own few rows there, which its one caller holds below a
--- position the row's column misses; the raw merge shows its hangs, so
--- each of its rows before the step is the reader's (`few-join`).
 module simultaneous.HeldShow where
 
 open import Data.Bool using (true; false)

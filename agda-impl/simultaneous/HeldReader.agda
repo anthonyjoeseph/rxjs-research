@@ -120,7 +120,6 @@ open import simultaneous.Layers using (pinby-vis; snoc-view; run-tail; cursor-sn
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.Routed using (Idle)
 open import denotation.Read using (Run; Least)
-open import denotation.EmissionSet using (Few)
 open import denotation.Position using (Path)
 open import denotation.Events using (<ᵖ-between)
 open import denotation.Laws.Modulus using (≺-ext)
@@ -168,9 +167,9 @@ sandwich : ∀ y zs zs′ {w} → (y ⊕ zs) ≺ w → w ≼ (y ⊕ zs′) → �
 sandwich y zs zs′ {w} a b =
   [ (λ lt → <ᵖ-between y w zs′ (from≺ y w (below-≺ y zs a)) (from≺ w (y ⊕ zs′) lt)) , (λ eq → zs′ , eq) ]′ (≼-split {w} {y ⊕ zs′} b)
 
--- The first row of a run has few rows before it and is the least past its cursor.
-run-head : ∀ {A} {t : EmissionSet A} {c q e rs} → Run t c ((q , e) ∷ rs) → Few t q × Least t c q
-run-head ((((_ , _) , fk) , _ , lst) ∷ _) = fk , lst
+-- The first row of a run is the least past its cursor.
+run-head : ∀ {A} {t : EmissionSet A} {c q e rs} → Run t c ((q , e) ∷ rs) → Least t c q
+run-head ((_ , _ , lst) ∷ _) = lst
 
 -- EVERY ROW OF THE ANNOTATION LIES UNDER A SOURCE ROW, or under its
 -- connect body: the body's own steps, the concat's, lie under no source
@@ -727,7 +726,7 @@ module Reader {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ 
       from-part (sc₁ , w₁ , e₁ , S₀ , js , mS , jeq , pr , rl , u , e′ , ru , vu , au , rlu) =
         [ (λ z → ⊥-elim (zero-suc (trans (sym z) (proj₂ (proj₂ ji)))))
         , (λ nq → inj₂ (trans nm (trans nq (sym nw)))) ]′
-          (Held.idle HS (run-prefix sc₁ mS) ne₁ (proj₁ (proj₂ hd)) (proj₂ (proj₂ hd)))
+          (Held.idle HS (run-prefix sc₁ mS) ne₁ (proj₁ hd) (proj₂ hd))
         where
           hd = run-head (run-tail sc₁ mS)
 

@@ -5,8 +5,7 @@
 -- (`Three.row`).  The first lane is a one-value `of`, ending before the
 -- second value arrives, so the second starts at once; it reads the hot,
 -- ending where the hot does, rejoined; the third value arrives before
--- that and is queued there.  Every lane has finitely many rows, so the
--- merge has few rows before anywhere.
+-- that and is queued there.
 module simultaneous.ConcatThree where
 
 open import Data.Empty using (⊥; ⊥-elim)

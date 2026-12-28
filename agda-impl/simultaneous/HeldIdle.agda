@@ -1,8 +1,8 @@
 {-# OPTIONS --safe --guardedness #-}
 
 -- THE SCAN IDLE BETWEEN ROWS (`CombIdle`): the routes a run of the scan
--- leaves are named for its last row's instant, which a wait few rows
--- precede shares while one is open.
+-- leaves are named for its last row's instant, which a wait
+-- shares while one is open.
 module simultaneous.HeldIdle where
 
 open import simultaneous.CutEnv using (few; fin-ev)

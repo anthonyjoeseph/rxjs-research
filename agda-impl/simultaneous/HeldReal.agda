@@ -880,7 +880,7 @@ module CombReal (Φ : FlatCtx) where
                  → Flat.parked (proj₁ (past op init rx₁)) ≡ 0 ⊎ Flat.at (proj₁ (past op init rx₁)) ≡ nameOf q
   parked-current rx₁ {q} {a} {rx₂} mt =
     parked-at rx₁ (upto-row rx₁ mt) (pre-noend rx₁ (run-prefix (rx₁ ++ [ (q , out a) ]) (subst (Met M) (sym (++-assoc rx₁ [ (q , out a) ] rx₂)) mt)))
-      (row-clear mq) (proj₂ (proj₂ (run-head (run-tail rx₁ mt))))
+      (row-clear mq) (proj₂ (run-head (run-tail rx₁ mt)))
     where
       mq : M q (out a)
       mq = proj₁ (run-row∈ mt (∈-++⁺ʳ rx₁ (here refl)))

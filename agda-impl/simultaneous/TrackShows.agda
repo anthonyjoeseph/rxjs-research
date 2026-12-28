@@ -1,9 +1,9 @@
 {-# OPTIONS --safe --guardedness #-}
 
 -- A BINDER'S TRACKER SHOWS ITS ANNOTATED ROWS through the trackers'
--- merges: a row of the annotation past where its tracker reads, below a
--- position the trackers have few rows before, is the tracker's own row
--- one `sub` below it, a value as its routes and a silent row silent.
+-- merges: a row of the annotation past where its tracker reads is the
+-- tracker's own row one `sub` below it, a value as its routes and a
+-- silent row silent.
 module simultaneous.TrackShows where
 
 open import denotation.Laws.Instants using (Finite)

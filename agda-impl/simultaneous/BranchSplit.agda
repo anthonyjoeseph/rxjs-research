@@ -4,9 +4,8 @@
 -- source reads a branch of the flatMap's own (the outer, or the lanes)
 -- through one reader, at a subscription fixed by its own `of`s, the value
 -- read through `h` and the chain `D` below the branch's tag: so a branch
--- row it shows carries, level by level, as few rows before it as it has,
--- and any earlier branch row past that reader is shown too, at its own
--- place below.  A branch row the branch would show before the one the
+-- row it shows is some branch row's, level by level, and any earlier
+-- branch row past that reader is shown too, at its own place below.  A branch row the branch would show before the one the
 -- source meets is then one the source would have met first.
 module simultaneous.BranchSplit where
 
@@ -181,8 +180,7 @@ module Hot {A : Set} (σ : EmissionSet (IE A)) (Lσ : Lawful σ) (J : Pos) (past
   mono {k} {e} {y} {e′} rk ry ky =
     Equivalence.from T-≡ (<ᵖ-down k y (sub J) (sub J) (Equivalence.to T-≡ ky) (λ l ls eq → Lawful.flat Lσ rk (subst (λ z → σ z e′) eq ry)))
 
-  -- A BRANCH ROW A LEVEL SHOWS: the branch's row it shows, as few rows
-  -- before it, and every earlier branch row past the reader shown too.
+  -- A BRANCH ROW A LEVEL SHOWS: the branch's row it shows, and every earlier branch row past the reader shown too.
   Split : ∀ {V} → EmissionSet V → (IE A → V) → Pos → IE A → Set
   Split U g Y x = Σ Pos λ y → Y ≡ y ⊕ [ sub J ] × σ y (out x) × J ≺ y × Reach (Rejoin J σ) Y (out x)
                 × (∀ {k x′} → σ k (out x′) → J ≺ k → (k ⊕ [ sub J ]) ≺ Y → U (k ⊕ [ sub J ]) (out (g x′)))
