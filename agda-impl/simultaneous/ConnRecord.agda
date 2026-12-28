@@ -7,17 +7,19 @@
 -- the plain connect does by then (`ct-over`).
 module simultaneous.ConnRecord where
 
+open import Data.Bool using (true; false)
 open import Data.Empty using (⊥-elim)
-open import Data.List using ([_])
+open import Data.List using ([]; _∷_; [_])
 open import Data.List.Relation.Unary.All using (_∷_)
-open import Data.Maybe using (Maybe; just)
+open import Data.List.Relation.Unary.Any using (here)
+open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Maybe.Properties using (just-injective)
 open import Data.Nat using (_+_; s≤s; z≤n)
 open import Data.Product using (_,_; proj₁; proj₂)
 open import Data.Unit using (tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; sym; trans; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 
-open import Tree using (connect)
+open import Tree using (connect; connected; of)
 open import denotation.Position using (root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import quickcheck.Tabled using (hotOf)
@@ -33,7 +35,7 @@ open import simultaneous.ConnCx using (ConnCx; module ConnCx)
 open import simultaneous.ConnTable using (module Conn)
 open import simultaneous.ConnCorr using (module ConnCor)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (elab; annotate)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (elab; annotate; concatˢ)
 
 module ConnRec {Γ A B} (cx : ConnCx Γ A B) where
 
@@ -48,7 +50,8 @@ module ConnRec {Γ A B} (cx : ConnCx Γ A B) where
   -- connect reads it, and nothing else in it overruns.
   ann-over : ∀ {N b₀} → Over (3 + N) n (annotate (elab ρι s)) (ρ* N) (p* ⊕ [ ix 1 ]) b₀ → Run* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) N b₀
   ann-over (source v) = v
-  ann-over {N} (body {l} _ v) = ⊥-elim (still (3 + N) n _ _ _ (s≤s (s≤s (s≤s z≤n))) (tt , λ _ → tt , λ _ → tt) v)
+  ann-over {N} (body {l} _ v) =
+    ⊥-elim (still (3 + N) n (concatˢ (connected (here refl)) (of (nothing ∷ []))) (hotOf l ∷ ρ* N) _ (s≤s (s≤s (s≤s z≤n))) (tt , λ { true → tt ; false → tt }) v)
 
   -- The body reads the one listing the source has.
   the : ∀ {X : Set} {m : Maybe X} {l l′ : X} → m ≡ just l → m ≡ just l′ → l ≡ l′

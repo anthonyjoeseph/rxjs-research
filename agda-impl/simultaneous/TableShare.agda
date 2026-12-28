@@ -18,7 +18,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; FlatOp; flatMap)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
+open import denotation.Position using (Pos; tick; root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; Unpinned; pin; end; _≺_; _≼_)
 open import Data.Empty using (⊥-elim)
@@ -31,7 +31,7 @@ open import simultaneous.TableCorr using (OkAt; Rel; nl-ev; Corr; Overs)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (Ren; wk; Tab; Tab*; Run; Run*; _⊕ˡ_)
 open import simultaneous.TableDen using (Aligned; DenOf; Admits; tab-func; tab-at)
-open import simultaneous.TableFair using (LinkedOn; linked-on; Fair; seat-of; lv-of) renaming (watch to watch-at)
+open import simultaneous.TableFair using (LinkedOn; linked-on; Fair; seat-of; lv-of)
 open import simultaneous.TableEnv using (Heard; heard-in; Out; EnvR; maps; lw; lw*)
 open import simultaneous.TableSide using (tab-side)
 

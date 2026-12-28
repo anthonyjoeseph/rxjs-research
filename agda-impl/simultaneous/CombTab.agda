@@ -40,7 +40,7 @@ open import simultaneous.TablePos using (Ren; Run; wk; _⊕ˡ_; ⊑-⊕ˡ; ⊕-�
 open import simultaneous.PosDown using (bh-btw)
 open import simultaneous.TableDen using (Aligned; Admits; tab-at; drow)
 open import denotation.Laws.Ticks using (w-mono⁼)
-open import simultaneous.TableFair using (fair-ord; LinkedOn; linked-on; Fair; seat-of; lv-of) renaming (watch to watch-at)
+open import simultaneous.TableFair using (fair-ord; LinkedOn; linked-on; Fair; seat-of; lv-of)
 open import simultaneous.TableEnv using (Heard; RestAt; Out; EnvR; maps; lw; lw*; World; hot-at)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; each; laneˢ; closer; combined; trackers; fed; watch; going; Input)

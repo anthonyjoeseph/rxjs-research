@@ -71,7 +71,7 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   flat-order op Os Ls al lk = JoinGenJoin.Joined.rest (flat-joined op Os Ls al lk)
 
   -- What it tells of its source's end and pins.
-  flat-src : ∀ op {Sp} (Os : Src Sp) Ls Lc (al : Aligned (maps env) ρ Sp p p*) lk → SrcSeen (maps env) ρ p* (flat-core op Os Ls al lk) (Out.rel Os)
+  flat-src : ∀ op {Sp} (Os : Src Sp) Ls (al : Aligned (maps env) ρ Sp p p*) lk → SrcSeen (maps env) ρ p* (flat-core op Os Ls al lk) (Out.rel Os)
   flat-src op Os Ls al lk = JoinGenJoin.Joined.src (flat-joined op Os Ls al lk)
 
   -- What it calls heard, a hot in scope emits then.

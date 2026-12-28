@@ -26,7 +26,7 @@ open import simultaneous.Listing using (listC; listC-ok; UncutEnv)
 open import simultaneous.TableCorr using (Rel)
 open import simultaneous.TablePos using (Ren; Run; wk; _⊕ˡ_)
 open import simultaneous.TableDen using (Aligned; aligned-r*; Admits)
-open import simultaneous.TableFair using (LinkedOn; linked-on; Fair; seat-of; lv-of) renaming (watch to watch-at)
+open import simultaneous.TableFair using (LinkedOn; linked-on; Fair; seat-of; lv-of)
 open import simultaneous.TableEnv using (Heard; RestAt; Out; EnvR; maps; lw; lw*; env-wk; Full)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; each; laneˢ; closer; combined; trackers; fed; watch; going; Input)

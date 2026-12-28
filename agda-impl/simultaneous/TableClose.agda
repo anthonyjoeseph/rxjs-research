@@ -31,7 +31,7 @@ open import simultaneous.TableCorr using (OkAt; Rel; Corr; Overs)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (Ren; Run)
 open import simultaneous.TableDen using (Aligned; Admits)
-open import simultaneous.TableFair using (LinkedOn; linked-on; Fair; seat-of; lv-of) renaming (watch to watch-at)
+open import simultaneous.TableFair using (LinkedOn; linked-on; Fair; seat-of; lv-of)
 open import simultaneous.TableEnv using (Heard; heard-in; EnvR; maps; lw; lw*)
 open import simultaneous.TableSide using (tab-side)
 

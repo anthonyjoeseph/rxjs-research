@@ -38,7 +38,7 @@ import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf; anyᵇ)
 open import simultaneous.SObs using (lone; ext; module Elaborate)
 open import simultaneous.Listing using (UncutEnv; listC; connected-wk; read-wk)
-open import simultaneous.TableCorr using (Side; Rel; module Rel; OkAt; same; Corr; keys; in-keys)
+open import simultaneous.TableCorr using (Side; Rel; module Rel; OkAt; Corr; keys; in-keys)
 open import simultaneous.TableKit using (Rows; TR; ends; M)
 open import simultaneous.PosUnder using (T-not)
 open import simultaneous.CutParts using (conn-tr→; conn-tr←)

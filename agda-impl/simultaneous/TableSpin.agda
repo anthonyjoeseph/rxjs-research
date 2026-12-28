@@ -101,8 +101,8 @@ module SpinTab {A : Set} (p p* : Pos) where
       mono′ x x′ _ _ lt with sp→ x | sp→ x′
       ... | i , _ , refl , _ | j , _ , refl , _ = subst₂ _≺_ (sym (φ-ix {N} i)) (sym (φ-ix {N} j)) (ix-asc p* (ix-back p lt))
 
-  rel′ : Side P p → Side Q p* → tick p ≤ tick p* → ∀ {Sp} → Rel Sp P Q (λ _ → _≡ p) (λ _ → _≡ p*) p p*
-  rel′ S S* le = record
+  rel′ : Side P p → Side Q p* → ∀ {Sp} → (∀ N ⦃ _ : OkAt Sp N ⦄ → tick p ≤ tick p*) → Rel Sp P Q (λ _ → _≡ p) (λ _ → _≡ p*) p p*
+  rel′ S S* {Sp} le = record
     { φ = φ′ ; Put = Put′ ; Late = λ _ _ → ⊥ ; Hd = λ _ _ → ⊥ ; corr = λ N → corr′ N
     ; side = S ; side* = S*
     ; over = λ { N refl → p , refl , le N }
