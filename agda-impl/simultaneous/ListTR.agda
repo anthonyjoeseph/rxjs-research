@@ -29,19 +29,20 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Tree using (Obs; mergeᶠ; switchᶠ; exhaustᶠ; flatMap; cold; of; map; scan)
 open import denotation.Position using (Pos; _<ᵖ_; ix; last; _⊕_)
 open import denotation.Events using (Timeline; From; fixed; start)
-open import denotation.EmissionSet using (Ev; out; end; EmissionSet; Den; coldAt; enter; After; Reach; Truncate; MapT; _≺_; _≼_;
+open import denotation.EmissionSet using (Ev; out; end; EmissionSet; Den; DenEnv; coldAt; enter; After; Reach; Truncate; MapT; _≺_; _≼_;
   module Merge; module Switch; module Exhaust; module Bounded; module Values; module Scan)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≼-trans; ≼-or-≻)
+open import denotation.Laws.Cut using (capprox)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows; afterL; values; module BoundedL; module Order)
-open import quickcheck.Tabled.Exact using (map-exact; merge-exact; truncate-exact)
+open import quickcheck.Tabled.Exact using (EnvRel; map-exact; merge-exact; truncate-exact)
 open import quickcheck.Tabled.Exact.Scan using (scan-exact)
 open import quickcheck.Tabled.Exact.Bounded using (bounded-exact; LevelsFine; bounded-levels)
 open import quickcheck.Tabled.Exact.Switch using (switch-exact)
 open import quickcheck.Tabled.Exact.Exhaust using (exhaust-exact)
 open import quickcheck.Tabled.Exact.Base using (Exact; Exactly; sound; complete; bind⁻; lanes-from; lanes-to; afterL-exact;
   values⁺; values⁻; cnt; cnt-lt)
-open import simultaneous.Listing using (walkN; listC; listC-is; cold-is; of-is; listC-ok; UncutEnv)
+open import simultaneous.Listing using (walkN; listC; listC-is; cold-is; of-is; listC-ok; listC-exact; UncutEnv)
 open import simultaneous.TableKit using (TR)
 
 ------------------------------------------------------------------------
@@ -106,6 +107,22 @@ opaque
         ; (_ , refl , there (there (here refl))) → oₑ ; (_ , refl , there (there (there ()))) })
     (λ o → via (sym (of-is K n (x ∷ y ∷ []) p))
       (case o of λ { o₀ → _ , refl , here refl ; o₁ → _ , refl , there (here refl) ; oₑ → _ , refl , there (there (here refl)) }))
+
+------------------------------------------------------------------------
+-- Rows and listings
+
+-- A listed row is a row.
+tr-in : ∀ {Γ X} K n (o : Obs Timeline Γ X) {ρL : All Tb.Listed Γ} {ρD : DenEnv Γ} → EnvRel ρL ρD → UncutEnv ρL
+      → ∀ p {k e} → TR (listC K n o ρL p) k e → enter (capprox K n o ρD) p k e
+tr-in K n o ex u p (l , eq , r) with listC-ok K n o u p
+... | l′ , eq′ , ul with trans (sym eq) eq′
+...   | refl = sound (listC-exact K n o ex p eq ul) r
+
+-- A row is listed.
+tr-out : ∀ {Γ X} K n (o : Obs Timeline Γ X) {ρL : All Tb.Listed Γ} {ρD : DenEnv Γ} → EnvRel ρL ρD → UncutEnv ρL
+       → ∀ p {k e} → enter (capprox K n o ρD) p k e → TR (listC K n o ρL p) k e
+tr-out K n o ex u p x with listC-ok K n o u p
+... | l , eq , ul = l , eq , complete (listC-exact K n o ex p eq ul) x
 
 ------------------------------------------------------------------------
 -- One input

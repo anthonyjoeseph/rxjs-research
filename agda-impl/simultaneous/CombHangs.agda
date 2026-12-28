@@ -39,7 +39,7 @@ open import simultaneous.Horizon using (Tag; free; held; hold; sub-between; modu
 open import simultaneous.HorizonJoin using (module JoinBd)
 open import simultaneous.HorizonTree using (bd; BdEnv; EnvB; Cut; bodyρ; bodyU)
 open import simultaneous.InstEmit using (valuesOf)
-open import simultaneous.LaneEndSched using (tr-in)
+open import simultaneous.ListTR using (tr-in)
 open import simultaneous.LayerHots using (module LayerHots)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.RowOff using (each-off-at)

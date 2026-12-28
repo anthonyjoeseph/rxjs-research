@@ -74,18 +74,6 @@ record DenOf {Γ} (ρ : ℕ → All Tb.Listed Γ) : Set₁ where
     dlist    : ∀ {N h} → Hots (den N) h → Σ Set λ X → Σ (X ∈ Γ) λ i → Σ (Ev X) λ e → Rows (lookup (ρ N) i) h e
 open DenOf public
 
--- More hot rows, the world no smaller.
-mutual
-  w-mono : ∀ {H H′ : Pos → Set} {p w} → (∀ {h} → H h → H′ h) → W H p w → W H′ p w
-  w-mono f (step w l)           = step (w-mono⁼ f w) l
-  w-mono f (timer i w lt pl)    = timer i (w-mono⁼ f w) lt pl
-  w-mono f (join (inj₁ h) w eh) = join (inj₁ (f h)) (w-mono⁼ f w) eh
-  w-mono f (join (inj₂ v) w eh) = join (inj₂ (w-mono f v)) (w-mono⁼ f w) eh
-
-  w-mono⁼ : ∀ {H H′ : Pos → Set} {p w} → (∀ {h} → H h → H′ h) → W⁼ H p w → W⁼ H′ p w
-  w-mono⁼ f here    = here
-  w-mono⁼ f (inW w) = inW (w-mono f w)
-
 -- A world reached from one whose hot rows lie in another's lies in it.
 mutual
   transfer : ∀ {H H′ : Pos → Set} {f x w} → (∀ {h} → H h → H′ h ⊎ W H′ f h) → W⁼ H′ f x → W H x w → W H′ f w
@@ -127,10 +115,6 @@ mutual
   ...     | inj₁ fx                              = inj₁ (⊑-trans fx (⊑-snoc⁺ h))
   ...     | inj₂ (inj₁ wp)                       = inj₂ (inj₁ wp)
   ...     | inj₂ (inj₂ (h′ , e′ , hh , ph , q)) = inj₂ (inj₂ (h′ , e′ , hh , ph , ⊑-trans q (⊑-snoc⁺ h)))
-
--- Fewer hot rows, still admissible.
-ok-mono : ∀ {H H′ : Pos → Set} {p} → (∀ {h} → H h → H′ h) → Ok H′ p → Ok H p
-ok-mono f (r , dj) = r , λ hh w i → dj (f hh) (w-mono f w) i
 
 -- Every cut's hot rows.
 HotsAll : ∀ {Γ} {ρ : ℕ → All Tb.Listed Γ} → DenOf ρ → Pos → Set

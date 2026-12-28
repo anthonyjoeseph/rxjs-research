@@ -56,7 +56,7 @@ open import denotation.Laws.Fold using (fold)
 open import denotation.Laws.Count
   using (Cnt; DCnt; AgC; agc; ag-cnt; dcnt-pin; dcnt-pin-up; dcnt-cnt; pinned-after; trunc-ag; cnt-up; cnt-down; Img; em; seen; seen-under; _≈ᶜ⟨_∣_⟩_; ≈ᶜ-refl; ≈ᶜ-sym; ≈ᶜ-trans; ≈ᶜ-mono; agree-all; limit; Aft; contract; unfold₀)
 open import denotation.Laws.Join using (over; flatMap-causal; flatMap-ne)
-open import denotation.Laws.Worlds using (Ok; Lawful; InvAt; InvD; Hots; GoodEnv; hot-shows; world-after; ok-step; ⊑-≼; inside-⊑; inv-widen)
+open import denotation.Laws.Worlds using (Ok; Lawful; InvAt; InvD; _∪ʰ_; Hots; GoodEnv; hot-shows; world-after; ok-step; ⊑-≼; inside-⊑; inv-widen)
 open import denotation.Laws.Worlds.Leaves using (empty-inv; of-inv; spin-inv; map-inv; scan-inv; defer-inv; lim-inv)
 open import denotation.Laws.Connect using (connect-inv)
 open import denotation.Laws.TakeInv using (takeWhile-inv)
@@ -326,10 +326,13 @@ connect-causal : ∀ {A B q} {s s′ : Den A} {F F′ : Den A → Den B}
 connect-causal as af = ~-cold λ p → conn-ag p (as (p ⊕ [ ix 1 ])) (af (proper-ag (as (p ⊕ [ ix 1 ]))) (p ⊕ [ ix 0 ]))
 
 -- DEFER READS ITS BODY where it lies.
+defer-ag : ∀ {A q} p {s s′ : Den A} → AgreeTo q (enter s (p ⊕ [ ix 1 ])) (enter s′ (p ⊕ [ ix 1 ])) → AgreeTo q (ES.DeferT s p) (ES.DeferT s′ p)
+defer-ag p a =
+  ⟨ (λ {y} yq → (λ { guard → guard ; (body x) → body (proj₁ (upto a {y} yq) x) })
+              , (λ { guard → guard ; (body x) → body (proj₂ (upto a {y} yq) x) })) ⟩
+
 defer-causal : ∀ {A q} {s s′ : Den A} → s ~⟨ q ⟩ s′ → Op.defer s ~⟨ q ⟩ Op.defer s′
-defer-causal a = ~-cold λ p →
-  ⟨ (λ {y} yq → (λ { guard → guard ; (body x) → body (proj₁ (upto (a (p ⊕ [ ix 1 ])) {y} yq) x) })
-              , (λ { guard → guard ; (body x) → body (proj₂ (upto (a (p ⊕ [ ix 1 ])) {y} yq) x) })) ⟩
+defer-causal {s = s} {s′} a = ~-cold λ p → defer-ag p {s} {s′} (a (p ⊕ [ ix 1 ]))
 
 lim-causal : ∀ {A q} {c c′ : ℕ → Den A} → (∀ n → c n ~⟨ q ⟩ c′ n) → LimD c ~⟨ q ⟩ LimD c′
 lim-causal a = ~-cold λ p →
@@ -353,6 +356,14 @@ hot-causal {q = q} a = hot-below (λ {k} kq → proj₁ (upto a {k} (≺→≼ {
 
 ------------------------------------------------------------------------
 -- The environment
+
+-- Every hot in scope invariant in one world of hot rows.
+InvEnv : ∀ {Γ} → (Pos → Set) → DenEnv Γ → Set₁
+InvEnv {Γ} H ρ = ∀ {A} (i : A ∈ Γ) → InvD H (lookup ρ i)
+
+inv-cons : ∀ {Γ A H} {t : EmissionSet A} {ρ : DenEnv Γ} → Lawful t → InvEnv H ρ → InvEnv (H ∪ʰ t) (hot t ∷ ρ)
+inv-cons L g (here refl)              = lawful-hot L
+inv-cons {t = t} {ρ} L g (there i) = inv-widen {t = t} {d = lookup ρ i} (g i)
 
 good-cons : ∀ {Γ A} {t : EmissionSet A} {ρ : DenEnv Γ} → Lawful t → GoodEnv ρ → GoodEnv (hot t ∷ ρ)
 good-cons {t = t} L g (here refl)  = lawful-hot L , hot-shows t

@@ -45,24 +45,7 @@ open import Data.Maybe using (nothing)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; count; laneˢ; each; holds; anyHolds; annotate; opening; Input)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past)
 
--- A WORLD'S POSITIONS LIE NO EARLIER IN TIME THAN THE WORLD, and a timer
--- it creates fires strictly later than its creator.
-tick-≺ : ∀ {x y} → x ≺ y → tick x ℕ.≤ tick y
-tick-≺ {frame ∙ _} _ = ℕ.z≤n
-tick-≺ {cascade t e l ∙ q} {y} xy with tick y ℕ.<? t
-... | yes lt = ⊥-elim (≺-absurd {cascade t e l ∙ q} {y} xy (subst T (sym (earlier-tick y e l q lt)) tt))
-... | no ge  = ℕP.≮⇒≥ ge
-
-mutual
-  w-tick : ∀ {H p x} → W H p x → tick p ℕ.≤ tick x
-  w-tick {p = p} (step {x} {l} v _)      = subst (tick p ℕ.≤_) (sym (effect-tick x [ l ])) (w-tick⁼ v)
-  w-tick (timer t v lt _)                 = ℕP.≤-trans (w-tick⁼ v) (ℕP.<⇒≤ lt)
-  w-tick {p = p} (join {h} {e} _ v eh)    = subst (tick p ℕ.≤_) (sym (effect-tick h [ sub e ])) (ℕP.≤-trans (w-tick⁼ v) (tick-≺ {e} {h} eh))
-
-  w-tick⁼ : ∀ {H p x} → W⁼ H p x → tick p ℕ.≤ tick x
-  w-tick⁼ W⁼.here = ℕP.≤-refl
-  w-tick⁼ (inW w) = w-tick w
-
+-- A timer a world creates fires strictly later than its creator.
 timer-inv : ∀ {H p x} → W H p x → ∀ {t e l} → x ≡ fired t e ▸ l → tick p ℕ.≤ tick e × tick e ℕ.< t
 timer-inv (step {_ ∙ q} {l} _ _)    eq   = ⊥-elim (snoc≢[] q l (cong path eq))
 timer-inv (timer t v lt _)          refl = w-tick⁼ v , lt

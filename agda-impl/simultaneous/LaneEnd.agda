@@ -57,7 +57,8 @@ open import simultaneous.InstEmit using (stop)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; laneˢ; shareˢ; elab; counted; framed; piece; laneStep; undone; marked)
 
 open import simultaneous.TableRows using (part-≺)
-open import simultaneous.LaneEndSched using (burst≢lane; laneX; readerR; raw-in; of-ent; pairs-is; hot-in; tr-in; tr-out; dec-end; acc-last; module Ending)
+open import simultaneous.LaneEndSched using (burst≢lane; laneX; readerR; raw-in; of-ent; pairs-is; hot-in; dec-end; acc-last; module Ending)
+open import simultaneous.ListTR using (tr-in; tr-out)
 
 ------------------------------------------------------------------------
 -- One layer's row, read forward

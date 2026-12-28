@@ -40,7 +40,8 @@ open import simultaneous.PosDown using (Aside; as-ext; lane-dn; lane-or-over; be
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TablePos using (Ren; ψ; hang; Tab; Tab*; after-ok; Linked; linked-r*; inst-ˡ; ⊕ˡ-++; ⊕ˡ-⊕; Mode; asRow;
   asRead; asPut; asRoot; Order; _⊕ˡ_; ⊑-⊕ˡ; lane-inj; ord-down; linked-l; linked-r)
-open import simultaneous.TableDen using (Admits; HotsLive; Maps; row-free; admits-at; admits-step; tab-at; w-mono⁼; drow)
+open import simultaneous.TableDen using (Admits; HotsLive; Maps; row-free; admits-at; admits-step; tab-at; drow)
+open import denotation.Laws.Ticks using (w-mono⁼)
 open import simultaneous.TableFair using (LinkedOn; Live; Fair; fair; mkClears; mkLanes; clear; under; fair-dn; fair-to; fair-ord;
   fair-ext; fair-read; fair-root; Seated; seated; clears; in-lane; roots; fair-link; Cue;
   Reads; hots; lanes; over; cued; held; seat-of; seat-dn; Good; good; there′; back; beyond;

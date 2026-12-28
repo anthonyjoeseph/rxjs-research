@@ -40,7 +40,8 @@ open import simultaneous.PosDown using (Aside; as-ah; as-ext; as-sym; lane-dn; l
 open import simultaneous.PosPinch using (pinch; pinch-put; pl-ahead; up-as; up-tw)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TableCorr using (OkAt; module Rel)
-open import simultaneous.TableDen using (Admits; Aligned; Maps; dlist; drow; row-free; admits-step; tab-at; under-w; w-mono)
+open import simultaneous.TableDen using (Admits; Aligned; Maps; dlist; drow; row-free; admits-step; tab-at; under-w)
+open import denotation.Laws.Ticks using (w-mono)
 open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*)
 open import simultaneous.TableFair using (Abroad; Clears; Fair; Fresh; Good; Hid; LinkedOn; Live; Parts; Seated; back; beyond; clear; clears; cued; fair-ord; fair-wk; free;
   good; hangs; held; leads; lv-of; makers; mkAbroad; mkClears; mkFresh; over; puts; readers; seat-of; there′)

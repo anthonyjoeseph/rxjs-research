@@ -35,7 +35,8 @@ open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TablePos using (asRow; asPut; asRoot; Linked; linked-l; linked-r; linked-r*; Order; Ahead; _⊕ˡ_; ⊕ˡ-++; ⊑-⊕ˡ;
   inst-ˡ; apart-ext; ord-down; other)
-open import simultaneous.TableDen using (admits-step; dlist; tab-at; transfer⁼; w-mono)
+open import simultaneous.TableDen using (admits-step; dlist; tab-at; transfer⁼)
+open import denotation.Laws.Ticks using (w-mono)
 open import simultaneous.TableFair using (abroad; Abroad; Prior; Good; good; Parts; Seated; roots; fair-ord; fair-to; fair-dn; fair-wk;
   seat-wk)
 open import simultaneous.TableEnv using (rel-twin; RestAt; EnvTo; EnvFrom; HotAt; World; at-hot; maps; lw; lw*)

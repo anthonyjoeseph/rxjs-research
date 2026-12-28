@@ -48,7 +48,7 @@ open import denotation.Laws.ConnectNe using (Causal; connect-ne)
 open import denotation.Laws.Join using (flatMap-ne; flatMap-causal)
 open import denotation.Laws
   using (map-ne; scan-ne; takeWhile-ne; map-causal; scan-causal; takeWhile-causal; connect-causal;
-  defer-causal; hot-causal; EnvAg; ag-cons; good-cons; aft; inv-approx; causal-at)
+  defer-causal; hot-causal; EnvAg; InvEnv; ag-cons; inv-cons; good-cons; aft; inv-approx; causal-at)
 
 ------------------------------------------------------------------------
 -- A set cut at a depth
@@ -268,21 +268,25 @@ opaque
            ≡ Op.flatMap op (λ a → capprox K n (g a) ρ) (Op.flatMap o (λ x → Op.of (gv x)) (lookup ρ i))
   each-cut K n op g o gv i ρ = refl
 
+-- THE CUT PROGRAM KEEPS THE INVARIANT, in any world its hots do.
 opaque
   unfolding capprox
-  inv-capprox : ∀ {Γ A} N n (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → GoodEnv ρ → InvD (Hots ρ) (capprox N n o ρ)
-  inv-capprox N n       (cold c)          ρ g = coldN-inv N c
-  inv-capprox N n       empty             ρ g = empty-inv
-  inv-capprox N n       (of xs)           ρ g = of-inv xs
-  inv-capprox N n       (map f s)         ρ g = map-inv f {capprox N n s ρ} (inv-capprox N n s ρ g)
-  inv-capprox N n       (scan f z s)      ρ g = scan-inv f z {capprox N n s ρ} (inv-capprox N n s ρ g)
-  inv-capprox N n       (takeWhile i k s) ρ g = takeWhile-inv i k {capprox N n s ρ} (inv-capprox N n s ρ g)
-  inv-capprox N n       (flatMap op f s)  ρ g = flatMap-inv op (inv-capprox N n s ρ g) λ a → inv-capprox N n (f a) ρ g
-  inv-capprox N n       (connect s b)     ρ g =
-    connect-inv {s = capprox N n s ρ} {F = λ h → capprox N n b (h ∷ ρ)} (inv-capprox N n s ρ g) λ {t} L → inv-capprox N n b (hot t ∷ ρ) (good-cons L g)
-  inv-capprox N n       (connected i)     ρ g = proj₁ (g i)
-  inv-capprox N zero    (defer l)         ρ g = spinN-inv N
-  inv-capprox N (suc n) (defer l)         ρ g = defer-inv (inv-capprox N n (Later.force l) ρ g)
+  inv-cut : ∀ {Γ A H} N n (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → InvEnv H ρ → InvD H (capprox N n o ρ)
+  inv-cut N n       (cold c)          ρ g = coldN-inv N c
+  inv-cut N n       empty             ρ g = empty-inv
+  inv-cut N n       (of xs)           ρ g = of-inv xs
+  inv-cut N n       (map f s)         ρ g = map-inv f {capprox N n s ρ} (inv-cut N n s ρ g)
+  inv-cut N n       (scan f z s)      ρ g = scan-inv f z {capprox N n s ρ} (inv-cut N n s ρ g)
+  inv-cut N n       (takeWhile i k s) ρ g = takeWhile-inv i k {capprox N n s ρ} (inv-cut N n s ρ g)
+  inv-cut N n       (flatMap op f s)  ρ g = flatMap-inv op (inv-cut N n s ρ g) λ a → inv-cut N n (f a) ρ g
+  inv-cut N n       (connect s b)     ρ g =
+    connect-inv {s = capprox N n s ρ} {F = λ h → capprox N n b (h ∷ ρ)} (inv-cut N n s ρ g) λ {t} L → inv-cut N n b (hot t ∷ ρ) (inv-cons L g)
+  inv-cut N n       (connected i)     ρ g = g i
+  inv-cut N zero    (defer l)         ρ g = spinN-inv N
+  inv-cut N (suc n) (defer l)         ρ g = defer-inv (inv-cut N n (Later.force l) ρ g)
+
+inv-capprox : ∀ {Γ A} N n (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → GoodEnv ρ → InvD (Hots ρ) (capprox N n o ρ)
+inv-capprox N n o ρ g = inv-cut N n o ρ λ i → proj₁ (g i)
 
 opaque
   unfolding capprox

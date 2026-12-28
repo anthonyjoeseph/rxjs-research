@@ -67,7 +67,8 @@ open import simultaneous.TableFair using (LinkedOn; Seated)
 open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*; unended; env-wk; Holds)
 
 open import simultaneous.ElabUndone using (elab-undone)
-open import simultaneous.LaneEndSched using (laneXt; laneL; laneX; readerR; tr-in; module Share)
+open import simultaneous.LaneEndSched using (laneXt; laneL; laneX; readerR; module Share)
+open import simultaneous.ListTR using (tr-in)
 open import simultaneous.LaneEnd using (corr-end; module Lane)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; each; laneˢ; laneSrc; srcLane; closer; combined; watch)

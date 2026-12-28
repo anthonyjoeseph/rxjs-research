@@ -33,7 +33,7 @@ open import denotation.Laws.Worlds using (W; W⁼; here; inW; step; timer; join;
 open import denotation.Laws.Worlds.Leaves using (of-inv)
 open import denotation.Laws.SchedGood using (module SchedGood)
 open import simultaneous.InvReads using (inv-capproxʳ; Vars; Reads)
-open import simultaneous.TableDen using (w-mono; ok-mono)
+open import denotation.Laws.Ticks using (w-mono; ok-mono)
 
 private
   -- A timer's step is led by itself only.

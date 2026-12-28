@@ -40,7 +40,8 @@ open import simultaneous.HorizonCorr using (module Inter; module Wrap; Own; OwnP
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import simultaneous.TablePos using (Ren; _⊕ˡ_; ⊑-⊕ˡ; ⊕-ˡ; asRoot; hang)
 open import simultaneous.PosDown using (bh-btw)
-open import simultaneous.TableDen using (Aligned; Admits; dbd; tab-at; dsettles; drow; w-mono⁼)
+open import simultaneous.TableDen using (Aligned; Admits; dbd; tab-at; dsettles; drow)
+open import denotation.Laws.Ticks using (w-mono⁼)
 open import simultaneous.TableFair using (fair-ord; EnvCut; LinkedOn; linked-on; BdFair; Fair; wcut; seat-of; lv-of) renaming (watch to watch-at)
 open import simultaneous.TableEnv using (Heard; RestAt; Out; EnvR; maps; lw; lw*; cut-to; cut-from; World; hot-at; HangTo;
   HangFrom; plain-free; elab-free; both-held; hangs→; hangs←)
