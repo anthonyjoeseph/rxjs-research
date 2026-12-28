@@ -472,3 +472,61 @@ not tried.
 So a term must say where its hangs lie against rows it does not own, which
 is what §5 found of minima and of moments. The bridge confines that debt
 to synchronous hangs; it does not remove it, and `bcorr` stays.
+
+## 11. Cutting by whole ticks
+
+Asked: restrict spec to programs whose every instant is finite, cut by
+whole instants, and drop the hang pairing.
+
+**Whole instants means whole ticks.** A timer's instant is at a later tick
+than the subscription that made it (`denotation.Events.start`, `frames`;
+`denotation.Laws.Worlds.timer-after`): there is no chain of instants at
+one tick. So "every row up to tick `N`" is the cut by whole instants.
+
+**Cut so, the pairing is one lemma for every operator**
+(`scratch/TickCuts.agda`, checked). The cut hangs at the first position
+of tick `N + 1` on both sides, and:
+
+- `bounded`: `Cuts.Bounded`, from nothing about the operator;
+- `pair`: today's `Inter.BCorr`, from "an image and a placement keep
+  their row's tick";
+- `stable`: today's `Stable`, where the correspondence names no cut.
+
+Forward, reverse, placements and "the plain side halts, so the elaborated
+one does" are all "a row is settled exactly when its tick is at most
+`N`". §10's counter-model is not a cut by ticks: its elaborated source
+shows nothing at cut zero and a row of the subscribe burst at cut one.
+
+**The hypothesis has to hold at every subscription, not at the root.**
+
+```ts
+const forever = new Observable<number>((s) => { let i = 0; while (!s.closed) s.next(i++); });
+forever.pipe(take(3)).subscribe(log);
+// next 0, next 1, next 2, complete
+```
+
+Run: every instant of this program is finite. The take's child has an
+infinite first tick, so no table lists it up to a tick; it is listed cut
+short inside the instant, and what the take needs of it there is that the
+failing value's image lies before the elaborated child's hang, a
+synchronous one: §9's debt, §10's counter-model. A position bound does
+not replace the tick (§6: a take keeps pins past its failing value). So
+the programs left out are those where a take ends a synchronous loop:
+`of(7).pipe(repeat(), take(2))` too.
+
+**What it costs.** Not checked, by reading:
+
+- The statement: spec under a hypothesis read off the tree, at every
+  subscription the program makes, a `defer` unfolded as far as a tick
+  needs. It is not a property of the program's emission set.
+- Every cut is redefined: `HorizonTree.Cut` lists `3 + N` rows a leaf, not
+  a tick, and each operator's hangs (`bdM`) go. That is the layer every
+  table proof stands on.
+- An operator still owes that its image keeps the tick (no `Corr` field
+  says so; `inst` and `home` compare instants), that its table up to a
+  tick is read off its parts' tables up to that tick, and a
+  correspondence that names no cut. Today's `Stable` proofs are where the
+  last two are paid; how much shorter they get was not measured.
+
+Verdict: it works, at every subscription, as a rewrite of the cut layer
+under a restated spec. It does not work as a hypothesis at the root.
