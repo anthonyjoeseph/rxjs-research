@@ -5,7 +5,6 @@
 -- two subscriptions over one scope.
 module simultaneous.TableDen where
 
-
 open import Data.Empty using (⊥)
 open import Data.List using (List; []; _∷_; [_])
 import Data.List as L

@@ -8,6 +8,7 @@
 -- that and is queued there.
 module simultaneous.ConcatThree where
 
+open import simultaneous.CutEnv using (fin-rejoin; full)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using ([]; _∷_; [_])
 import Data.List as L

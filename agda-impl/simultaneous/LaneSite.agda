@@ -30,7 +30,7 @@ open import denotation.Events using (Timeline; fresh; <ᵖ-apart; <ᵖ-between)
 open import denotation.EmissionSet using (EmissionSet; Den; DenEnv; hot; enter; out; Proper; at-out; on-out; _≺_; _≼_; map-out;
   module Op; module Joining; module Bounded; module Scan; module TakeWhile; module Connecting)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-≼-≺; ≼-≺-≺; ≼-refl; ≺→≼; ≺-irrefl; ≺-absurd; ≼-or-≻; ≼-split)
-open import simultaneous.CutEnv using (acc-row; GoodEnv; good-cons; inv-ev; upto; Cutoff; ev)
+open import simultaneous.CutEnv using (full-proper; InFull; acc-row; GoodEnv; good-cons; inv-ev; upto; Cutoff; ev)
 open import denotation.Laws.Worlds using (Hots; Ok; InvAt; InvD; inW; plain-ix; ok-in; ok-step; ⊕-injˡ; ⊕-injʳ; ⊕-identityʳ; ⊑-≼)
 open import denotation.Laws.Worlds.Leaves using (of-reach; empty-inv; of-inv)
 open import denotation.Laws.Count using (reach-down)
