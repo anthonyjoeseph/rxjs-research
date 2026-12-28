@@ -647,7 +647,7 @@ module OwnComb (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s
   chain-via Js {h} E xo l ns own via {wb} lb σwb rwb mw j {xj} {aj} {yj} ax ab yjs th py xw κ =
     own λ (w , lw , wd , bf₀ , kp) →
     let wwb = ≺-trans {w} {d} {wb} wd dwb
-        σw  = σ₃-before B.x₀ B.runs₀ lw B.uncut₀ wwb σwb (λ ())
+        σw  = σ₃-before B.x₀ B.runs₀ lw B.uncut₀ wwb σwb
     in lane-shown σw (mq′ mw) (mono-l σw σwb (≺→≼ {w} {wb} wwb)) λ (_ , _ , mo , _ , _ , pn) →
        lane-shown σd (mq′ mw) (mono-l σd σwb (≺→≼ {d} {wb} dwb)) λ (_ , _ , mo′ , _ , _ , pn′) →
     let md = shown-at (toM mo′) (pn′ refl)
@@ -679,7 +679,7 @@ module OwnComb (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s
       dwb : d ≺ wb
       dwb = ≺-trans {d} {sub-at xo l} {wb} B.before₀ (subst (_≺ wb) (sym so) (sub-past xo lb))
 
-      σd = σ₃-before B.x₀ B.runs₀ B.ld₀ B.uncut₀ dwb σwb (λ ())
+      σd = σ₃-before B.x₀ B.runs₀ B.ld₀ B.uncut₀ dwb σwb
 
       dq : dJ ≺ q
       dq = LS.mono σd σwb dwb
@@ -802,8 +802,8 @@ module OwnComb (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s
     own λ (wb , lb , wby , wbh , kp) →
     let wy′ : wb ≺ y
         wy′ = ≺-trans {wb} {B.w₀ ⊕ [ ix 0 ]} {y} wby wy
-        σwb = σ₃-before B.x₀ B.runs₀ lb B.uncut₀ wy′ σy (λ ())
-        σd = σ₃-before B.x₀ B.runs₀ B.ld₀ B.uncut₀ wy σy (λ ())
+        σwb = σ₃-before B.x₀ B.runs₀ lb B.uncut₀ wy′ σy
+        σd = σ₃-before B.x₀ B.runs₀ B.ld₀ B.uncut₀ wy σy
     in lane-shown σwb (mq′ mq) (mono-l σwb σy (≺→≼ {wb} {y} wy′)) λ (_ , _ , mo , _ , _ , pn) →
        lane-shown σd (mq′ mq) (mono-l σd σy (≺→≼ {B.w₀ ⊕ [ ix 0 ]} {y} wy)) λ (_ , _ , mo′ , _ , _ , pn′) →
     let mw = shown-at (toM mo) (pn refl)
@@ -873,7 +873,7 @@ module OwnComb (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s
              → Nl.¬ Nl.¬ Began h (y₀ ⊕ [ sub LS.J ])
   lane-owned Js {h} E {y₀ = y₀} {x} xo rn l nc ry₀ σy₀ mq own joins κ =
     own λ (yb , lb , yby₀ , ybh , kp) →
-    let σyb = σ₃-before xo rn lb nc yby₀ σy₀ (λ ())
+    let σyb = σ₃-before xo rn lb nc yby₀ σy₀
     in lane-shown σyb (mq′ mq) (mono-l σyb σy₀ (≺→≼ {yb} {y₀} yby₀)) λ (_ , _ , mo , _ , _ , pn) →
     let mw = shown-at (toM mo) (pn refl)
         yq = LS.mono σyb σy₀ yby₀

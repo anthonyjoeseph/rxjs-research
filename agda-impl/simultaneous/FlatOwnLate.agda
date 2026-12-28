@@ -312,7 +312,7 @@ module OwnLate (Φ : FlatCtx) (let open FlatCtx Φ using (eh; env₀; m; p; s; t
         dwb : d ≺ wb
         dwb = ≺-trans {d} {sub-at xo l} {wb} B.before₀ (subst (_≺ wb) (sym (CH.sub-one op xo l lb)) (sub-past xo lb))
 
-        σd = σ₃-before B.x₀ B.runs₀ B.ld₀ B.uncut₀ dwb σwb (λ ())
+        σd = σ₃-before B.x₀ B.runs₀ B.ld₀ B.uncut₀ dwb σwb
 
         ps : p ≺ sub-at B.x₀ B.ld₀
         ps = ≼-≺-≺ {p} {p₀₀ ⊕ [ ix 1 ]} {sub-at B.x₀ B.ld₀} (⊑-≼ p⊑) (sub-late B.x₀ B.ld₀)
@@ -485,7 +485,7 @@ module OwnLate (Φ : FlatCtx) (let open FlatCtx Φ using (eh; env₀; m; p; s; t
       ryJ : rootOf (y ⊕ [ sub LS.J ]) ≡ rootOf p
       ryJ = trans (rootOf-ext y [ sub LS.J ]) ry
 
-      σd = σ₃-before B.x₀ B.runs₀ B.ld₀ B.uncut₀ wy σy (λ ())
+      σd = σ₃-before B.x₀ B.runs₀ B.ld₀ B.uncut₀ wy σy
 
   -- A held row is a foot of the joins its readers make: the trigger owns
   -- what it leaves under them (`TOH`).

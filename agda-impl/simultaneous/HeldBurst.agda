@@ -4,17 +4,10 @@
 -- (`burst-next`).  The lane's take either fails before its burst part's
 -- `burstEnd`, and its first failing value is its `laneDone`, past its
 -- `laneStart` and below the `burstEnd`; or it fails nowhere before it,
--- and the parts' merge, which shows its hangs, has the `burstEnd` among
--- its rows, every row before it being a row of the lane, and so of the
--- lanes the scan's source reads.  Either row is a row of the real
--- flatMap: no end of it comes first, since an uncut running lane shows
--- its `laneDone` before that end, and a switch cuts no row under the
--- lane's subscription (`ro-nest`).
---
--- The lanes' rows before an instant are few (`few-shown`) where the
--- source shows each at most a step down before a position, with few of
--- its own rows before it: at a source value (`sent-few`), or at any
--- position the scan stands before.
+-- and the `burstEnd` is a row of the lane.  Either row is a row of the
+-- real flatMap: no end of it comes first, since an uncut running lane
+-- shows its `laneDone` before that end, and a switch cuts no row under
+-- the lane's subscription (`ro-nest`).
 module simultaneous.HeldBurst where
 
 open import simultaneous.FlatCtx using (FlatCtx)
@@ -65,7 +58,6 @@ open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.LaneLayers using (Under; done-of; under-⊕; under-refl; under-trans; under-ext; under-≺; under-last)
 import simultaneous.LaneStart as LaneStart
 open import simultaneous.LaneStart using (laneAt; mm-eq; sv-eq)
-import simultaneous.BurstFew as BurstFew
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; laneSrc; laneˢ; shareˢ; counted; framed; undone; Input; each)
 
@@ -132,7 +124,6 @@ module CombBurst (Φ : FlatCtx) where
   -- A lane's denotation, as the lane-start module spells it.
   lane≡ : ∀ a → fL a ≡ LC.LaneD a
   lane≡ a = LaneStart.lane-eq (λ i → there (there (there (there (ρ i))))) (f a) E₄ m
-  module BA (a : A) (s′ : Pos) = BurstFew.BurstAt (λ i → there (there (there (there (ρ i))))) (f a) E₄ m s′
 
   Q : Pos
   Q = p₀₀ ⊕ [ ix 1 ]
@@ -166,51 +157,6 @@ module CombBurst (Φ : FlatCtx) where
   Shows₃ : Pos → Set
   Shows₃ q = ∀ {k b} → σ₃ k (out b) → (k ⊕ [ sub LS.J ]) ≺ q → ¬ ¬ M (k ⊕ [ sub LS.J ]) (out (Lr b))
 
-  -- Few lane rows before each instant before `q`.
-  Few₃ : Pos → Set
-  Few₃ q = ∀ {v} → instantOf v ≺ⁱ instantOf q → Few σ₃ v
-
-  -- THE LANES' ROWS BEFORE AN INSTANT ARE FEW where the source shows each
-  -- lane row before `q` at most a step down, few of its rows before `q`.
-  few-shown : ∀ {q} → Few M q
-            → (∀ {k e} → σ₃ k e → (k ⊕ [ sub LS.J ]) ≺ q → ¬ ¬ Σ Pos λ z → Σ (Ev (Maybe (Input B))) λ e″ → LS.M′ z e″ × Step (k ⊕ [ sub LS.J ]) z × z ≼ q)
-            → Few₃ q
-  few-shown {q} FM sh {v} vq = L.concatMap cands (q ∷ proj₁ FM) , λ {k} {e} σk kv → ∈-stable λ ¬i →
-      sh σk (instant-≺ (k ⊕ [ sub LS.J ]) q (subst (_≺ⁱ instantOf q) (sym (inst-⊕ k [ sub LS.J ])) (inst-le {k} {v} {q} kv vq)))
-        λ (z , e″ , mz , st , zq) → ¬i (cand-in st (z-in zq mz))
-    where
-      cands : Pos → List Pos
-      cands z = up1 z ∷ up1 (up1 z) ∷ []
-
-      z-in : ∀ {z e″} → z ≼ q → LS.M′ z e″ → z ∈ (q ∷ proj₁ FM)
-      z-in {z} zq mz with ≼-split {z} {q} zq
-      ... | inj₁ lt   = there (proj₂ FM (toM mz) lt)
-      ... | inj₂ refl = here refl
-
-      cand-in : ∀ {k z zs} → Step (k ⊕ [ sub LS.J ]) z → z ∈ zs → k ∈ L.concatMap cands zs
-      cand-in {k} (inj₁ refl) i = ∈-concat⁺′ (here (sym (up1-⊕ k (sub LS.J)))) (∈-map⁺ cands i)
-      cand-in {k} (inj₂ refl) i =
-        ∈-concat⁺′ (there (here (sym (trans (cong up1 (up1-⊕ (k ⊕ [ sub LS.J ]) (ix 0))) (up1-⊕ k (sub LS.J)))))) (∈-map⁺ cands i)
-
-  -- At a source value.
-  sent-few : ∀ {q a} → M q (out a) → Few₃ q
-  sent-few {q} {a} mq = few-shown (entered-few (ev m src env′) P {q} {out a} (λ {_} {_} → tt) mq)
-    λ {k} σk lt κ → lane-shown σk (mq′ mq) (≺→≼ {k ⊕ [ sub LS.J ]} {q} lt) λ (z , e″ , m′ , st , zq , _) → κ (z , e″ , m′ , st , zq)
-
-  -- An uncut running lane's row, past no end of the real flatMap before
-  -- a position the lanes' rows before are few, is one of theirs.
-  lane-σ₃ : ∀ {q₀ a₀ k e v} → RO q₀ (out a₀) → RV.Runs op q₀ → RV.Lane op q₀ a₀ k e → Work e → ¬ RV.CutAt op q₀ k
-          → k ≼ v → (∀ {d} → R d end → d ≺ v → ⊥) → Few σ₃ v → ¬ ¬ σ₃ k e
-  lane-σ₃ {k = k} {e} {v} xo rn l wk nc kv ne Fv κ =
-    join-shows op ROd fL Id If Q okQ
-      (shows-ev m (each valuesOf (connected (there (here refl)))) E₄ g₂ Q okQ)
-      (λ a s′ oks → shows-ev m (laneˢ (g a)) E₄ g₂ s′ oks)
-      (proj₁ Fv , λ {k′} x fx lt → proj₂ Fv (prop (R-from (x , few-reach fx)) (≺→≼ {k′} {v} lt)) lt) λ fJ →
-      κ (prop (R-from (join-in op fL RO xo rn l nc wk , proj₁ fJ , λ {k′} x lt _ → proj₂ fJ x (≺-≼-≺ {k′} {k} {v} lt kv))) kv)
-    where
-      prop : ∀ {k′ e′} → R k′ e′ → k′ ≼ v → σ₃ k′ e′
-      prop {k′} rk kv′ = rk , λ {c′} rc → [ (λ le → le) , (λ lt → ⊥-elim (ne rc (≺-≼-≺ {c′} {k′} {v} lt kv′))) ]′ (≼-or-≻ k′ c′)
-
   -- No end of the real flatMap comes before a position an uncut running
   -- lane shows no `laneDone` before.
   no-end-before : ∀ {q₀ a₀ v} → RO q₀ (out a₀) → RV.Runs op q₀ → ¬ RV.CutAt op q₀ v
@@ -219,15 +165,6 @@ module CombBurst (Φ : FlatCtx) where
   no-end-before xo rn nc nd {d} rd dv =
     let (yd , kd , n , ld , ydd) = done-before xo rn (λ ct → nc (cutat-up op fL RO dv ct)) (end-σ rd)
     in nd ld (≺-trans {yd} {d} {_} ydd dv)
-
-  -- A lane's merge of its two parts shows its rows.
-  sv-shows : ∀ a₀ sL → Ok (Hots E₄) sL → Shows (Merge.JoinT (LC.Sv a₀) (enter (Op.of (lanePart ∷ burstPart ∷ [])) sL))
-  sv-shows a₀ sL oks = subst (λ F → Shows (Merge.JoinT F (enter (Op.of (lanePart ∷ burstPart ∷ [])) sL))) (sv-eq (λ i → there (there (there (there (ρ i))))) (f a₀) E₄ m) shows-ev′
-    where
-      shows-ev′ : Shows (Merge.JoinT (λ k → ev m (shareˢ (laneSrc (λ i → there (there (there (there (ρ i))))) (f a₀) k) (counted (framed k))) E₄) (enter (Op.of (lanePart ∷ burstPart ∷ [])) sL))
-      shows-ev′ = k-shows λ n′ → SJ.Flat.sk-merge {n = n′} (Op.of (lanePart ∷ burstPart ∷ [])) (λ k → ev m (shareˢ (laneSrc (λ i → there (there (there (there (ρ i))))) (f a₀) k) (counted (framed k))) E₄) (of-inv _)
-        (λ k → inv-ev m (shareˢ (laneSrc (λ i → there (there (there (there (ρ i))))) (f a₀) k) (counted (framed k))) E₄ g₂) sL oks (sk-of _ sL)
-        (λ k s′ ok′ → shows-k (shows-ev m (shareˢ (laneSrc (λ i → there (there (there (there (ρ i))))) (f a₀) k) (counted (framed k))) E₄ g₂ s′ ok′))
 
   -- A switch cuts no row under its lane's subscription.
   module Run {q₀ a₀ c x} (xo : RO q₀ (out a₀)) (rn : RV.Runs op q₀) (l : RV.Lane op q₀ a₀ c (out x)) where
@@ -297,7 +234,14 @@ module CombBurst (Φ : FlatCtx) where
     c-inst : instantOf c ≡ instantOf sL
     c-inst = trans (under-inst uc) (inst-⊕ sL [ ix 0 ])
 
-    open BA a₀ sL using (Eb; mm-row; u-s; u-R)
+    Eb : Pos
+    Eb = LC.burstAt a₀ sL
+
+    mm-burst = LC.burst-row a₀ (LaneStart.fins (λ i → there (there (there (there (ρ i))))) (f a₀) E₄ (proj₂ g₂) m) sL
+
+    -- It lies below the burst part's subscription.
+    u-s : Under (sL ⊕ [ ix 1 ]) Eb
+    u-s = under-trans (under-⊕ (under-refl (sL ⊕ [ ix 1 ])) (ix 1)) (proj₂ mm-burst)
 
     eb-c : instantOf Eb ≡ instantOf c
     eb-c = trans (trans (under-inst u-s) (inst-⊕ sL [ ix 1 ])) (sym c-inst)
@@ -308,12 +252,9 @@ module CombBurst (Φ : FlatCtx) where
     -- The merge's rows of the lane part's subscription and the burst's
     -- end lie under the lane's subscription.
     start-below : ∀ w → (c ⊕ [ sub w ]) ≺ Eb
-    start-below w = ≺-trans {c ⊕ [ sub w ]} {sL ⊕ [ ix 1 ]} {Eb} (under-≺ sL (s≤s z≤n) (under-⊕ uc (sub w))) (under-ext (sL ⊕ [ ix 1 ]) u-R)
+    start-below w = ≺-trans {c ⊕ [ sub w ]} {sL ⊕ [ ix 1 ]} {Eb} (under-≺ sL (s≤s z≤n) (under-⊕ uc (sub w))) (under-ext (sL ⊕ [ ix 1 ]) u-s)
 
-    mm-shows : Shows (Merge.JoinT (LC.Sv a₀) (enter (Op.of (lanePart ∷ burstPart ∷ [])) sL))
-    mm-shows = sv-shows a₀ sL oks
-
-    module Shown {q} (sh : Shows₃ q) (F₃ : Few₃ q) (cq : instantOf c ≺ⁱ instantOf q) where
+    module Shown {q} (sh : Shows₃ q) (cq : instantOf c ≺ⁱ instantOf q) where
       -- Its rows in its start's instant lie before the source value.
       at-c : ∀ v → instantOf v ≡ instantOf c → instantOf v ≺ⁱ instantOf q
       at-c v vc = subst (_≺ⁱ instantOf q) (sym vc) cq
@@ -332,32 +273,12 @@ module CombBurst (Φ : FlatCtx) where
       -- No failure before the burst's end: the merge shows it, the lane
       -- with it.
       burst : ∀ w → ¬ TB.Failed Eb → ¬ ¬ Next (c ⊕ [ sub w ])
-      burst w nF κ = mm-row′ λ xr →
-        let r′ = toL (TB.up (TB.pass xr tt nF))
-        in lane-σ₃ xo rn (back r′ (after r′)) tt (uncut u-Eb) (≼-refl {Eb}) noend Fσ λ σEb →
-             next-at σEb eb-c (start-below w) (λ mb → _ , inj₁ mb) κ
+      burst w nF =
+        let r′ = toL (TB.up (TB.pass (proj₁ mm-burst) tt nF))
+        in next-at (lane-σ₃ xo rn (back r′ (after r′)) tt (uncut u-Eb) noend) eb-c (start-below w) (λ mb → _ , inj₁ mb)
         where
-          Fσ : Few σ₃ Eb
-          Fσ = F₃ (at-c Eb eb-c)
-
           noend : ∀ {d} → R d end → d ≺ Eb → ⊥
           noend = no-end-before xo rn (uncut u-Eb) (λ ld ydEb → nF (dn-failed ld ydEb))
-
-          lane-σ : ∀ {k} (e : Ev (IE B)) → RV.Lane op q₀ a₀ k e → k ≺ Eb → ¬ ¬ Σ (Ev (IE B)) (σ₃ k)
-          lane-σ {k} end lk kEb _ =
-            let (yd , kd , n′ , ld , ydk) = lane-end-done xo lk in nF (dn-failed ld (≺-trans {yd} {k} {Eb} ydk kEb))
-          lane-σ {k} (out b) lk kEb κ′ =
-            lane-σ₃ xo rn lk tt (λ ct → uncut u-Eb (cutat-up op fL RO kEb ct)) (≺→≼ {k} {Eb} kEb) noend Fσ λ σk → κ′ (_ , σk)
-          lane-σ {k} skip lk kEb κ′ =
-            lane-σ₃ xo rn lk tt (λ ct → uncut u-Eb (cutat-up op fL RO kEb ct)) (≺→≼ {k} {Eb} kEb) noend Fσ λ σk → κ′ (_ , σk)
-          lane-σ {k} (pin r) lk kEb κ′ =
-            lane-σ₃ xo rn lk tt (λ ct → uncut u-Eb (cutat-up op fL RO kEb ct)) (≺→≼ {k} {Eb} kEb) noend Fσ λ σk → κ′ (_ , σk)
-
-          mm-σ : ∀ {k e} → enter (LC.MM a₀) sL k e → k ≺ Eb → ¬ ¬ Σ (Ev (IE B)) (σ₃ k)
-          mm-σ {k} {e} x kEb = let r = toL (TB.below nF x kEb) in lane-σ e (back r (after r)) kEb
-
-          mm-row′ : ¬ ¬ enter (LC.MM a₀) sL Eb (out (BA.be a₀ sL))
-          mm-row′ = few-lift mm-shows (few-via mm-σ Fσ) mm-row (≼-refl {Eb})
 
       -- A failure before it: the first is the lane's `laneDone`.
       failed : ∀ w → TB.Failed Eb → ¬ ¬ Next (c ⊕ [ sub w ])
@@ -379,8 +300,7 @@ module CombBurst (Φ : FlatCtx) where
             noend : ∀ {d} → R d end → d ≺ (fv ⊕ [ ix 0 ]) → ⊥
             noend = no-end-before xo rn (uncut uf₀) λ ld ydv →
               ≺-irrefl {fv ⊕ [ ix 0 ]} (subst (_≺ (fv ⊕ [ ix 0 ])) (lane-once m undone (inner a₀) E₄ g₂ sL oks (fwd ld) tt r′ nkf) ydv)
-        in lane-σ₃ xo rn (back r′ (after r′)) tt (uncut uf₀) (≼-refl {fv ⊕ [ ix 0 ]}) noend (F₃ (at-c (fv ⊕ [ ix 0 ]) fc)) λ σf →
-             next-at σf fc (≺-trans {c ⊕ [ sub w ]} {fv} {fv ⊕ [ ix 0 ]} cf (≺-ext fv {ix 0} []))
+        in next-at (lane-σ₃ xo rn (back r′ (after r′)) tt (uncut uf₀) noend) fc (≺-trans {c ⊕ [ sub w ]} {fv} {fv ⊕ [ ix 0 ]} cf (≺-ext fv {ix 0} []))
                (λ mb → nd , inj₂ (kd , subst (λ b′ → M (fv ⊕ [ ix 0 ] ⊕ [ sub LS.J ]) (out (Lr b′))) b≡ mb)) κ
 
       shown : ∀ w → ¬ ¬ Next (c ⊕ [ sub w ])
@@ -389,9 +309,9 @@ module CombBurst (Φ : FlatCtx) where
         (inj₂ nF) → burst w nF κ
 
   burst-next : ∀ {y n q} → M y (out (Lr (instEmit (mark laneStart) n)))
-             → Shows₃ q → Few₃ q → instantOf y ≺ⁱ instantOf q → ¬ ¬ Next y
-  burst-next {y} {n} {q} my sh F₃ yq =
+             → Shows₃ q → instantOf y ≺ⁱ instantOf q → ¬ ¬ Next y
+  burst-next {y} {n} {q} my sh yq =
     let (c , w , σc , y≡) = lane-sent my
         (q₀ , a₀ , xo , rn , l , _) = σ₃-lane σc
         cq = subst (_≺ⁱ instantOf q) (trans (cong instantOf y≡) (inst-⊕ c [ sub w ])) yq
-    in subst (λ y′ → ¬ ¬ Next y′) (sym y≡) (Start.Shown.shown xo rn l sh F₃ cq w)
+    in subst (λ y′ → ¬ ¬ Next y′) (sym y≡) (Start.Shown.shown xo rn l sh cq w)

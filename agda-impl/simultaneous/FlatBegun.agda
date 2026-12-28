@@ -536,7 +536,7 @@ module CombBegun (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tr
       [ (λ (v , a′ , k , σv , vS , ivS) → κ (inj₂ (v , a′ , k , σv , ≺→≼ {v} {b} (≺-trans {v} {S} {b} vS Sb) , trans ivS iSb)))
       , (λ (q₀ , a₀ , w , x₀ , rn₀ , nc₀ , lw , wS , wE) → κ (inj₁
           ( w
-          , σ₃-before x₀ rn₀ (subst (λ z → RV.Lane op q₀ a₀ w (out (instEmit (mark begin) z))) nmS lw) nc₀ (≺-trans {w} {S} {b} wS Sb) σb (λ ())
+          , σ₃-before x₀ rn₀ (subst (λ z → RV.Lane op q₀ a₀ w (out (instEmit (mark begin) z))) nmS lw) nc₀ (≺-trans {w} {S} {b} wS Sb) σb
           , ≺→≼ {w} {b} (≺-trans {w} {S} {b} wS Sb)
           , wE))) ]′
     where
@@ -565,7 +565,7 @@ module CombBegun (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tr
       pick xo rn l nc (yes r) = sub-first xo l rn nc σb r nx J wt aE iy iE
       pick xo rn l nc (no ne) κ =
         lane-first xo l l (λ { (atI r) → ne r ; (pastI x) → nx (pastI x) }) J wt aE iy iE λ (w , lw , wb , wE , _) →
-          κ (inj₁ (w , [ (λ lt → σ₃-before xo rn lw nc lt σb (λ ())) , (λ eq → subst (λ z → σ₃ z (out (instEmit (mark begin) n))) (sym eq) σb) ]′ (≼-split {w} {b} wb) , wb , wE))
+          κ (inj₁ (w , [ (λ lt → σ₃-before xo rn lw nc lt σb) , (λ eq → subst (λ z → σ₃ z (out (instEmit (mark begin) n))) (sym eq) σb) ]′ (≼-split {w} {b} wb) , wb , wE))
 
   lane-branch-first : ∀ {q y n} → q ≡ y ⊕ [ sub LS.J ] → M q (out (just (inj₁ (laneB , instEmit (mark begin) n)))) → σ₃ y (out (instEmit (mark begin) n))
              → Nl.¬ ExI (P ∷ cs) q

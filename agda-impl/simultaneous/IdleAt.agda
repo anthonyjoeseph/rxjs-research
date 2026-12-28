@@ -59,11 +59,7 @@ module SrcLaws {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
       apart [] eq = ≺-irrefl {k} (subst (k ≺_) (trans eq (⊕-identityʳ k)) ky)
       apart (l ∷ ls)    eq = InvAt.flat IS sk (subst (λ z → Src b z _) eq sy)
 
-  -- A visible row of the source has few rows before it, and lies before every end.
-  few-vis : ∀ {k e} → Src b k e → Visible e → Few (Src b) k
-  few-vis {k} {out x} sk _ = entered-few (ev (Bound.m b) (Bound.src b) (Bound.env b)) (s₀ b) (λ {k′} {e′} → full {q = k} {e = out x} tt {k′} {e′}) sk
-  few-vis {k} {end}   sk _ = entered-few (ev (Bound.m b) (Bound.src b) (Bound.env b)) (s₀ b) (λ {k′} {e′} → full {q = k} {e = end} tt {k′} {e′}) sk
-
+  -- A visible row of the source lies before every end.
   live : ∀ {k e} → Src b k e → Visible e → ∀ {c} → Src b c end → k ≼ c
   live sk v sc ck = pinby-vis v (InvAt.quiet IS sc sk ck)
 

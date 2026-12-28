@@ -6,6 +6,7 @@
 module simultaneous.HeldReal where
 
 
+open import simultaneous.CutEnv using (few; fin-ev; of-ok)
 open import simultaneous.FlatCtx using (FlatCtx)
 open import Data.List using (List; []; _∷_; _++_; [_])
 open import Data.List.Properties using (++-assoc; ∷-injectiveˡ; ∷-injectiveʳ; length-++)
@@ -101,7 +102,7 @@ module CombReal (Φ : FlatCtx) where
   open CombTrack Φ using (track-held)
   open LaneRoutes Φ using (switch-cut; queue-live)
   open LaneTot Φ using (value-tot; over-tot)
-  open CombBurst Φ using (burst-next; Q; okQ; Id; If; module Start; module Run; lane-σ₃; no-end-before; sent-few; Shows₃; Few₃)
+  open CombBurst Φ using (burst-next; Q; okQ; Id; If; module Start; module Run; no-end-before; Shows₃)
 
   -- NO `laneDone` OF A LANE PRECEDES ITS OWN IN THE SCAN.
   done-once : ∀ r₁ {W} → Met M (r₁ ++ W) → ∀ xs x ys → r₁ ≡ xs ++ x ∷ ys → ∀ {q} → DoneMark q x → ¬ AC.DoneIn [] xs q
@@ -189,13 +190,6 @@ module CombReal (Φ : FlatCtx) where
     in subst (λ o′ → ¬ RV.Cut o′ q) (ci-op ci) nc (q′ , a′ , xo′ , qq′)
 
   private
-    -- What `I` precedes, an instant no later than it precedes.
-    ins-lt : ∀ {I a b} → ¬ (I ≺ⁱ a) → I ≺ⁱ b → a ≺ⁱ b
-    ins-lt {I} {a} {b} na ib with triⁱ a I
-    ... | inj₁ aI        = transⁱ aI ib
-    ... | inj₂ (inj₁ eq) = subst (_≺ⁱ b) (sym eq) ib
-    ... | inj₂ (inj₂ Ia) = ⊥-elim (na Ia)
-
     -- No later than an instant no later than `I`, no later than `I`.
     ins-le : ∀ {I a b} → ¬ (I ≺ⁱ a) → ¬ (a ≺ⁱ b) → ¬ (I ≺ⁱ b)
     ins-le {I} {a} {b} na nb Ib with triⁱ a b
@@ -226,7 +220,7 @@ module CombReal (Φ : FlatCtx) where
 
   -- WITH NO LANE RUNNING OR QUEUED BY OR PAST THE CLOSER'S `outerDone`,
   -- EVERY LANE THE REAL FLATMAP RUNS AND NEVER CUTS HAS ENDED BY AN
-  -- INSTANT NO ROW MET PASSES, where it has few rows before a later one:
+  -- INSTANT NO ROW MET PASSES:
   -- the lane started before the mark, and the scan's count of lanes
   -- started and not ended is empty there.
   --
@@ -234,10 +228,9 @@ module CombReal (Φ : FlatCtx) where
   lanes-by : ∀ r₁ {z} → Upto r₁ z → ∀ {z₀ n} → M z₀ (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → z₀ ≼ z
            → Flat.active (proj₁ (past op init r₁)) ≡ 0 → Flat.queue (proj₁ (past op init r₁)) ≡ 0
            → ∀ {I} → (∀ {k e′} → (k , e′) ∈ r₁ → ¬ (I ≺ⁱ instantOf k)) → ¬ (I ≺ⁱ instantOf z₀)
-           → ∀ {v} → Few R v → I ≺ⁱ instantOf v
            → RV.LanesBy op I
-  lanes-by r₁ U mz₀ le a0 q0 {I} rI Iz Fv Iv {q} {a} x rn nc ¬g =
-    lane-started r₁ U mz₀ le q0 Fv (ins-lt Iz Iv) x rn nc λ si →
+  lanes-by r₁ U mz₀ le a0 q0 {I} rI Iz {q} {a} x rn nc ¬g =
+    lane-started r₁ U mz₀ le q0 x rn nc λ si →
       AC.drained r₁ (λ xs y ys eq → past-active op init xs y (no-end r₁ (Upto.met U) xs eq))
         (λ { (_ , _ , _ , _ , refl , _) → refl }) (λ { (_ , _ , _ , _ , _ , refl , _) → refl })
         (λ _ _ _ _ _ _ → start-one) (done-live r₁ (Upto.met U)) a0 (a , x , rn) si (cut-never r₁ (Upto.met U) x nc) done-by
@@ -264,23 +257,16 @@ module CombReal (Φ : FlatCtx) where
 
   -- WITH NO LANE RUNNING OR QUEUED BY OR PAST THE CLOSER'S `outerDone`,
   -- THE LANES HAVE ENDED BY AN INSTANT NO ROW MET PASSES: its outer has,
-  -- and every lane run and never cut.  Asked only where the real flatMap
-  -- has few rows before a later instant's row.
+  -- and every lane run and never cut.
   --
   -- REFUTED: 9e244736 `lanes-ended` unrestricted, by a switch whose cut lane loops: the lane never ends, the switch's count drops it at the cut, and the scan meets the closer's `outerDone` with no lane running or queued
   lanes-ended : ∀ r₁ {z} → Upto r₁ z → ∀ {z₀ n} → M z₀ (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → z₀ ≼ z
               → Flat.active (proj₁ (past op init r₁)) ≡ 0 → Flat.queue (proj₁ (past op init r₁)) ≡ 0
               → ∀ {I} → (∀ {k e′} → (k , e′) ∈ r₁ → ¬ (I ≺ⁱ instantOf k)) → ¬ (I ≺ⁱ instantOf z₀)
-              → ∀ {q} → Few R q → I ≺ⁱ instantOf q
               → ¬ ¬ Σ Pos λ y → σ₃ y end × ¬ (I ≺ⁱ instantOf y)
-  lanes-ended r₁ U {z₀} mz₀ le a0 q0 {I} rI Iz Fq Iq ¬g =
-    real-ends op (ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀)) fL
-      (inv-ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂) (λ a → inv-ev m (laneˢ (g a)) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂)
-      (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂)
-      (shows-ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂ (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂))
-      (λ a s′ oks → shows-ev m (laneˢ (g a)) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂ s′ oks)
-      ro-before (proj₁ Fq , λ x lt → proj₂ Fq (R-from x) lt) Iq
-      (outer-at (outer-by mz₀)) (lanes-by r₁ U mz₀ le a0 q0 rI Iz Fq Iq)
+  lanes-ended r₁ U {z₀} mz₀ le a0 q0 {I} rI Iz ¬g =
+    real-ends op (ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀)) fL Id If Q okQ ro-before join-fin
+      (outer-at (outer-by mz₀)) (lanes-by r₁ U mz₀ le a0 q0 rI Iz)
       λ (y , ry , iy) → ¬g (y , (R-from ry , λ {c′} rc → subst (y ≼_) (end-uniq I₃ (R-from ry) rc) (≼-refl {y})) , iy)
     where
       outer-at : RV.OuterBy (instantOf z₀) → RV.OuterBy I
@@ -294,25 +280,18 @@ module CombReal (Φ : FlatCtx) where
   SrcEnds q = ∀ {y₁ y₂ y₃ I} → σ₁ y₁ end → σ₂ y₂ end → σ₃ y₃ end → I ≺ⁱ instantOf q
             → ¬ (I ≺ⁱ instantOf y₁) → ¬ (I ≺ⁱ instantOf y₂) → ¬ (I ≺ⁱ instantOf y₃) → ⊥
 
-  -- At a position no failure of the take precedes, with few rows of the
-  -- source before it.
-  src-ends-at : ∀ {q} → ¬ OE.TW.Failed q → Few CS.M′ q → SrcEnds q
-  src-ends-at {q} nf fq {y₁} {y₂} {y₃} {z} r₁ r₂ r₃ zq n₁ n₂ n₃ =
-    OS.dend sh-σ₁ SO.f1 r₁ (Yq {y₁} OS.J n₁) λ t₁ →
-    CS.dend sh-σ₂ SC.f1 r₂ (Yq {y₂} CS.J n₂) λ t₂ →
-    LS.dend sh-σ₃ SL.f1 r₃ (Yq {y₃} LS.J n₃) λ t₃ →
-    fin (OE.merge-end (OS.Rows.m4-lane OS.dpast t₁ , pst (λ zs → outer-past zs r₁) OS.J)
-                      (LS.Rows.m4-lane LS.dpast t₃ , pst (λ zs → lanes-past zs r₃) LS.J)
-                      (CS.Rows.m4-lane CS.dpast t₂ , pst (λ zs → closer-past zs r₂) CS.J))
+  -- At a position no failure of the take precedes.
+  src-ends-at : ∀ {q} → ¬ OE.TW.Failed q → SrcEnds q
+  src-ends-at {q} nf {y₁} {y₂} {y₃} {z} r₁ r₂ r₃ zq n₁ n₂ n₃ =
+    fin (OE.merge-end (OS.Rows.m4-lane OS.dpast (OS.dend F₁ r₁) , pst (λ zs → outer-past zs r₁) OS.J)
+                      (LS.Rows.m4-lane LS.dpast (LS.dend F₃ r₃) , pst (λ zs → lanes-past zs r₃) LS.J)
+                      (CS.Rows.m4-lane CS.dpast (CS.dend F₂ r₂) , pst (λ zs → closer-past zs r₂) CS.J))
     where
-      module SL = LS.Rows.Shown₀ LS.dpast shM4 shB3 shM2 shTW (λ r → proj₂ (InvAt.pinned I-fed r)) nf fq (LS.dshow sh-σ₃)
-      module SO = OS.Rows.Shown₀ OS.dpast shM4 shB3 shM2 shTW (λ r → proj₂ (InvAt.pinned I-fed r)) nf fq (OS.dshow sh-σ₁)
-      module SC = CS.Rows.Shown₀ CS.dpast shM4 shB3 shM2 shTW (λ r → proj₂ (InvAt.pinned I-fed r)) nf fq (CS.dshow sh-σ₂)
-
       I-own : InvAt (Hots env′) s₃ OE.Own′
-      I-own = subst (λ d → InvAt (Hots env′) s₃ (enter d s₃)) (cat-op tk env′ m) (inv-ev m (Cat-of tk env′ true) env′ g₃ s₃ (FB3.val-ok 0 LS.o₂))
+      I-own = subst (λ d → InvAt (Hots env′) s₃ (enter d s₃)) (cat-op tk env′ m) (inv-ev m (Cat-of tk env′ true) env′ g₃ s₃
+                (of-ok (true ∷ false ∷ []) (of-ok (true ∷ false ∷ []) ok₃ LS.o₁) LS.o₂))
 
-      module FL′ = OE.Fails shM4 shB3 shM2 (end-uniq I-own) SL.f2 SL.f3 SL.f4 nf
+      module FL′ = OE.Fails fM4 fB3 fM2 (end-uniq I-own) nf
 
       iq : ∀ {y} → ¬ (z ≺ⁱ instantOf y) → instantOf y ≺ⁱ instantOf q
       iq {y} n with triⁱ (instantOf y) z
@@ -323,9 +302,6 @@ module CombReal (Φ : FlatCtx) where
       iJ : ∀ {y} J → ¬ (z ≺ⁱ instantOf y) → instantOf (y ⊕ [ sub J ]) ≺ⁱ instantOf q
       iJ {y} J n = subst (_≺ⁱ instantOf q) (sym (inst-⊕ y [ sub J ])) (iq {y} n)
 
-      Yq : ∀ {y} J → ¬ (z ≺ⁱ instantOf y) → (y ⊕ [ sub J ]) ≼ q
-      Yq {y} J n = ≺→≼ {y ⊕ [ sub J ]} {q} (instant-≺ (y ⊕ [ sub J ]) q (iJ {y} J n))
-
       pst : ∀ {y} → (∀ zs → (P ⊕ zs) ≺ y) → ∀ J → OE.Past (y ⊕ [ sub J ])
       pst {y} yp J zs = ≺-trans {P ⊕ zs} {y} {y ⊕ [ sub J ]} (yp zs) (≺-ext y [])
 
@@ -335,13 +311,13 @@ module CombReal (Φ : FlatCtx) where
       fin (_ , x , inj₂ (inj₂ refl)) = FL′.own-fails x (pst (λ zs → closer-past zs r₂) CS.J) (iJ {y₂} CS.J n₂)
 
   -- A value of the source is such a position.
-  row-clear : ∀ {q a} → M q (out a) → ¬ OE.TW.Failed q × Few CS.M′ q
+  row-clear : ∀ {q a} → M q (out a) → ¬ OE.TW.Failed q
   row-clear mq with mq′ mq
-  ... | (OE.TW.pass _ _ nf , ks , h) = nf , (ks , λ x lt → h (proj₁ x) lt tt)
+  ... | (OE.TW.pass _ _ nf , _) = nf
   ... | (OE.TW.fail _ _ _ () , _)
 
   row-ends : ∀ {q a} → M q (out a) → SrcEnds q
-  row-ends mq = src-ends-at (proj₁ (row-clear mq)) (proj₂ (row-clear mq))
+  row-ends mq = src-ends-at (row-clear mq)
 
   -- Before a position: not in a later instant.
   not-after : ∀ {z q} → z ≺ q → ¬ (instantOf q ≺ⁱ instantOf z)
@@ -351,7 +327,7 @@ module CombReal (Φ : FlatCtx) where
   -- part's only item (`CatDone.FirstEnd.cat-end`).
   closer-ends : ∀ {k n} → σ₂ k (out (instEmit (mark outerDone) n)) → Σ Pos λ y → σ₂ y end × instantOf y ≡ instantOf k
   closer-ends σd with CD.done-under (proj₁ σd) (_ , refl)
-  ... | y , ry , (ws , refl) with CD.FirstEnd.cat-end ry (few-σ₁ ry tt) (InvAt.flat I-D₀)
+  ... | y , ry , (ws , refl) with CD.FirstEnd.cat-end ry (few F₁) (InvAt.flat I-D₀)
   ...   | c′ , rc , ic = c′ , (rc , λ rc′ → subst (c′ ≼_) (end-uniq I₂ rc rc′) (≼-refl {c′})) , trans ic (sym (inst-⊕ y ws))
 
   -- WITH NO LANE RUNNING OR QUEUED BY OR PAST THE CLOSER'S `outerDone`,
@@ -361,12 +337,12 @@ module CombReal (Φ : FlatCtx) where
   idle-ends : ∀ r₁ {z} → Upto r₁ z → ∀ {z₀ n} → M z₀ (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → z₀ ≼ z
             → Flat.active (proj₁ (past op init r₁)) ≡ 0 → Flat.queue (proj₁ (past op init r₁)) ≡ 0
             → ∀ {w} → (∀ {k e′} → (k , e′) ∈ r₁ → ¬ (instantOf w ≺ⁱ instantOf k)) → ¬ (instantOf w ≺ⁱ instantOf z₀)
-            → ∀ {q} → Few R q → SrcEnds q → ¬ (instantOf q ≺ⁱ instantOf w) → instantOf w ≡ instantOf q
-  idle-ends r₁ U mz₀ le a0 q0 {w} rI Iz {q} Fq SE nw with close-sent mz₀
+            → ∀ {q} → SrcEnds q → ¬ (instantOf q ≺ⁱ instantOf w) → instantOf w ≡ instantOf q
+  idle-ends r₁ U mz₀ le a0 q0 {w} rI Iz {q} SE nw with close-sent mz₀
   ... | y₂′ , w′ , σd , refl with CD.done-under (proj₁ σd) (_ , refl) | closer-ends σd
   ...   | y₁ , e₁ , (ws , refl) | y₂ , e₂ , i₂ =
     decidable-stable (instantOf w ≟ⁱ instantOf q) λ ne →
-      lanes-ended r₁ U mz₀ le a0 q0 rI Iz Fq (lt ne) λ (y₃ , e₃ , i₃) →
+      lanes-ended r₁ U mz₀ le a0 q0 rI Iz λ (y₃ , e₃ , i₃) →
         SE e₁ e₂ e₃ (lt ne)
           (ins-le Iz (λ h → irrⁱ (subst (instantOf Z ≺ⁱ_) i₁ h))) (ins-le Iz (λ h → irrⁱ (subst (instantOf Z ≺ⁱ_) i₂′ h))) i₃
     where
@@ -393,8 +369,8 @@ module CombReal (Φ : FlatCtx) where
   -- lane running or queued, and no outer row follows to count another.
   done-met-at : ∀ r₁ {r₂ z n} → Met M (r₁ ++ (z , out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) ∷ r₂)
               → ¬ Flat.outer (proj₁ (past op init (r₁ ++ (z , out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) ∷ r₂))) ≡ 0
-              → ∀ {q} → Few R q → SrcEnds q → ¬ (instantOf q ≺ⁱ instantOf z) → instantOf z ≡ instantOf q
-  done-met-at r₁ {r₂} {z} {n} mx nz {q} Fq SE nw = go (isZero (Flat.active s₀) ∧ isZero (Flat.queue s₀)) refl
+              → ∀ {q} → SrcEnds q → ¬ (instantOf q ≺ⁱ instantOf z) → instantOf z ≡ instantOf q
+  done-met-at r₁ {r₂} {z} {n} mx nz {q} SE nw = go (isZero (Flat.active s₀) ∧ isZero (Flat.queue s₀)) refl
     where
       xz : Maybe (Input B)
       xz = just (inj₁ (closeB , instEmit (mark outerDone) n))
@@ -430,7 +406,7 @@ module CombReal (Φ : FlatCtx) where
 
       go : ∀ b → (isZero (Flat.active s₀) ∧ isZero (Flat.queue s₀)) ≡ b → instantOf z ≡ instantOf q
       go true h with both-zero (Flat.active s₀) (Flat.queue s₀) h
-      ... | a0 , q0 = idle-ends r₁ (upto-row r₁ mx) mz (≼-refl {z}) a0 q0 {z} (before-z r₁ mx) irrⁱ {q} Fq SE nw
+      ... | a0 , q0 = idle-ends r₁ (upto-row r₁ mx) mz (≼-refl {z}) a0 q0 {z} (before-z r₁ mx) irrⁱ {q} SE nw
       go false h = ⊥-elim (nz (trans (cong (λ o → Flat.outer (proj₁ o)) split≡) (ℕP.n≤0⇒n≡0 (Within.le Wo))))
         where
           oz : Flat.outer (proj₁ (react op (past op init r₁) xz)) ≡ 0
@@ -441,28 +417,28 @@ module CombReal (Φ : FlatCtx) where
 
   -- At the source's next row.
   done-met : ∀ rx₁ {q a rx₂ z n} → Met M (rx₁ ++ (q , out a) ∷ rx₂) → M z (out (just (inj₁ (closeB , instEmit (mark outerDone) n))))
-           → Few R q → z ≺ q → ¬ Flat.outer (proj₁ (past op init rx₁)) ≡ 0 → instantOf z ≡ instantOf q
-  done-met rx₁ {q} {a} {rx₂} {z} {n} mt mz Fq zq nz with run-catch rx₁ mt mz tt tt zq
+           → z ≺ q → ¬ Flat.outer (proj₁ (past op init rx₁)) ≡ 0 → instantOf z ≡ instantOf q
+  done-met rx₁ {q} {a} {rx₂} {z} {n} mt mz zq nz with run-catch rx₁ mt mz tt tt zq
   ... | r₁ , r₂ , e″ , refl with InvAt.func I-M (proj₁ (run-row∈ mt (∈-++⁺ˡ (∈-++⁺ʳ r₁ (here refl))))) mz
-  ...   | refl = done-met-at r₁ (run-prefix (r₁ ++ (z , _) ∷ r₂) mt) nz Fq (row-ends (proj₁ (run-row∈ mt (∈-++⁺ʳ (r₁ ++ (z , _) ∷ r₂) (here refl))))) (not-after {z} {q} zq)
+  ...   | refl = done-met-at r₁ (run-prefix (r₁ ++ (z , _) ∷ r₂) mt) nz (row-ends (proj₁ (run-row∈ mt (∈-++⁺ʳ (r₁ ++ (z , _) ∷ r₂) (here refl))))) (not-after {z} {q} zq)
 
   -- WHILE THE SCAN STILL COUNTS AN OUTER ROUTE, AN OUTER END BEFORE THE
   -- SOURCE'S NEXT ROW IS OF THAT ROW'S INSTANT: the source meets that row
   -- no later than the closer's `outerDone`, or past it.
-  outer-end-at : ∀ rx₁ {q a rx₂ y} → Met M (rx₁ ++ (q , out a) ∷ rx₂) → Few R q → σ₁ y end → y ≺ q → ¬ Flat.outer (proj₁ (past op init rx₁)) ≡ 0
+  outer-end-at : ∀ rx₁ {q a rx₂ y} → Met M (rx₁ ++ (q , out a) ∷ rx₂) → σ₁ y end → y ≺ q → ¬ Flat.outer (proj₁ (past op init rx₁)) ≡ 0
                → nameOf y ≡ nameOf q
-  outer-end-at rx₁ {q} {a} {rx₂} {y} mt Fq ry yq nz = decidable-stable (nameOf y ≟ᵖ nameOf q) λ ne →
-    let cl = row-clear (proj₁ (run-row∈ mt (∈-++⁺ʳ rx₁ (here refl)))) in close-done ry (proj₁ cl) (proj₂ cl) λ where
+  outer-end-at rx₁ {q} {a} {rx₂} {y} mt ry yq nz = decidable-stable (nameOf y ≟ᵖ nameOf q) λ ne →
+    let cl = row-clear (proj₁ (run-row∈ mt (∈-++⁺ʳ rx₁ (here refl)))) in close-done ry cl λ where
       (z , zy , inj₁ qz)            → ne (cong (λ i → nm (i ∙ [])) (between-inst {y} {q} {z} yq qz zy))
-      (z , zy , inj₂ (n , mz , zq)) → ne (cong (λ i → nm (i ∙ [])) (trans (sym zy) (done-met rx₁ mt mz Fq zq nz)))
+      (z , zy , inj₂ (n , mz , zq)) → ne (cong (λ i → nm (i ∙ [])) (trans (sym zy) (done-met rx₁ mt mz zq nz)))
 
   -- THE SCAN'S OUTER COUNTER IS OF THE SOURCE'S NEXT ROW'S INSTANT, OR
   -- NONE: it is of the instant the outer last began, which the outer,
   -- idle, keeps up to its next row, or up to its end.
-  outer-current : ∀ rx₁ {q a rx₂} → Met M (rx₁ ++ (q , out a) ∷ rx₂) → Few R q
+  outer-current : ∀ rx₁ {q a rx₂} → Met M (rx₁ ++ (q , out a) ∷ rx₂)
                 → Flat.outer (proj₁ (past op init rx₁)) ≡ 0 ⊎ Flat.at (proj₁ (past op init rx₁)) ≡ nameOf q
-  outer-current rx₁ {q} mt Fq with outer-next rx₁ mt
-  ... | rs , pr , mr , w , wq , fw , af , outl , _ with outer-count (run-prefix rx₁ mt) pr
+  outer-current rx₁ {q} mt with outer-next rx₁ mt
+  ... | rs , pr , mr , w , wq , af , outl , _ with outer-count (run-prefix rx₁ mt) pr
   ...   | inj₁ z = inj₁ z
   ...   | inj₂ (at≡ , k , ck) with Flat.outer (proj₁ (past op init rx₁)) ℕ.≟ 0
   ...     | Nl.yes z = inj₁ z
@@ -471,12 +447,12 @@ module CombReal (Φ : FlatCtx) where
       Cr : Maybe Pos
       Cr = cursor nothing rs
 
-      at-idle : ∀ {v} → Few σ₁ v → After Cr v → (∀ {y e} → σ₁ y e → Visible e → After Cr y → v ≼ y) → proj₁ (cnt rs) ≡ nameOf v
-      at-idle fv av lv = [ (λ z → ⊥-elim (ℕP.0≢1+n (trans (sym z) ck))) , (λ n → n) ]′ (outer-idle mr (λ i → bproj-end pr i) fv av lv)
+      at-idle : ∀ {v} → After Cr v → (∀ {y e} → σ₁ y e → Visible e → After Cr y → v ≼ y) → proj₁ (cnt rs) ≡ nameOf v
+      at-idle av lv = [ (λ z → ⊥-elim (ℕP.0≢1+n (trans (sym z) ck))) , (λ n → n) ]′ (outer-idle mr (λ i → bproj-end pr i) av lv)
 
       -- No outer end before `w`: the outer is idle at `w`.
       idle-w : (Σ Pos (λ y → σ₁ y end × After Cr y × y ≺ w) → ⊥) → proj₁ (cnt rs) ≡ nameOf q
-      idle-w ne = trans (at-idle fw af lw) (named-at OS.J wq)
+      idle-w ne = trans (at-idle af lw) (named-at OS.J wq)
         where
           lw : ∀ {y e} → σ₁ y e → Visible e → After Cr y → w ≼ y
           lw {e = out _} ry _ ay    = outl ry ay
@@ -487,8 +463,8 @@ module CombReal (Φ : FlatCtx) where
       -- An outer end before it: the outer is idle at that end.
       idle-y : Σ Pos (λ y → σ₁ y end × After Cr y × y ≺ w) → proj₁ (cnt rs) ≡ nameOf q
       idle-y (y , ry , ay , yw) =
-        trans (at-idle (proj₁ fw , λ {k} rk ky → proj₂ fw rk (≺-trans {k} {y} {w} ky yw)) ay ly)
-              (outer-end-at rx₁ {y = y} mt Fq ry (≺-≼-≺ {y} {w} {q} yw (next-≼ OS.J wq)) nz)
+        trans (at-idle ay ly)
+              (outer-end-at rx₁ {y = y} mt ry (≺-≼-≺ {y} {w} {q} yw (next-≼ OS.J wq)) nz)
         where
           ly : ∀ {y′ e} → σ₁ y′ e → Visible e → After Cr y′ → y ≼ y′
           ly {y′} {out _} ry′ _ ay′ = ≺→≼ {y} {y′} (≺-≼-≺ {y} {w} {y′} yw (outl ry′ ay′))
@@ -502,15 +478,15 @@ module CombReal (Φ : FlatCtx) where
 
   -- A CONNECT IN SCOPE KEEPS NO ROUTE PAST ITS INSTANT, read where the
   -- scan stands: what the scan holds is a connect's last report.
-  live-at : ∀ rx₁ {q} → Upto rx₁ q → (∀ {c} → (c , end) ∈ rx₁ → ⊥) → ¬ OE.TW.Failed q → Few M q
+  live-at : ∀ rx₁ {q} → Upto rx₁ q → (∀ {c} → (c , end) ∈ rx₁ → ⊥) → ¬ OE.TW.Failed q
           → (∀ {k e} → M k e → Visible e → After (cursor nothing rx₁) k → q ≼ k)
           → anyHolds (Flat.at (proj₁ (past op init rx₁))) (Flat.live (proj₁ (past op init rx₁))) ≡ true
           → Flat.at (proj₁ (past op init rx₁)) ≡ nameOf q
-  live-at rx₁ {q} U ne nf Fq lq h = held-at (live-last op rx₁ ne h)
+  live-at rx₁ {q} U ne nf lq h = held-at (live-last op rx₁ ne h)
     where
       held-at : (Σ ℕ λ i → Σ Routes λ r → holds (Flat.at (proj₁ (past op init rx₁))) r ≡ true × LastIn i r rx₁) → Flat.at (proj₁ (past op init rx₁)) ≡ nameOf q
       held-at (i , r , hr , li) =
-        [ (λ z → ⊥-elim (proj₂ H z)) , trans (sym (proj₁ H)) ]′ (track-held rx₁ (run-prefix rx₁ (Upto.met U)) (Upto.below U) nf Fq lq li)
+        [ (λ z → ⊥-elim (proj₂ H z)) , trans (sym (proj₁ H)) ]′ (track-held rx₁ (run-prefix rx₁ (Upto.met U)) (Upto.below U) nf lq li)
         where
           H : proj₁ r ≡ Flat.at (proj₁ (past op init rx₁)) × (proj₂ r ≡ 0 → ⊥)
           H = holds-at hr
@@ -590,9 +566,9 @@ module CombReal (Φ : FlatCtx) where
     -- source shows the start before the next instant's value.
     start-shown : op ≡ mergeᶠ (just k) → ∀ {x} → (D : Done x)
                 → ∀ {i q a} → Sub i q (Done.ce D ⊕ [ ix 1 ]) a
-                → ∀ {q′} → Shows₃ q′ → Few₃ q′ → instantOf (Done.ce D) ≺ⁱ instantOf q′
+                → ∀ {q′} → Shows₃ q′ → instantOf (Done.ce D) ≺ⁱ instantOf q′
                 → ¬ ¬ Σ Pos λ y → Σ Pos λ n → M y (out (LnMk laneStart n)) × x ≺ y × instantOf y ≡ instantOf (Done.ce D)
-    start-shown bd {x} D {i} {q} {a} sb {q′} sh F₃ cq =
+    start-shown bd {x} D {i} {q} {a} sb {q′} sh cq =
       let (c , n , r , u) = start-under {a} (Done.ce D ⊕ [ ix 1 ]) in go c n r (under-ext (Done.ce D ⊕ [ ix 1 ]) u) (under-inst u)
       where
         open Done D
@@ -604,8 +580,8 @@ module CombReal (Φ : FlatCtx) where
            → instantOf c ≡ instantOf ((ce ⊕ [ ix 1 ]) ⊕ [ ix 0 ])
            → ¬ ¬ Σ Pos λ y → Σ Pos λ n → M y (out (LnMk laneStart n)) × x ≺ y × instantOf y ≡ instantOf ce
         go c n r sc u-c no =
-          lane-σ₃ xo rn l tt (merge-uncut bd) (≼-refl {c}) noend (F₃ {c} cq′) λ σc →
-          Start.Shown.shown-M xo rn l sh F₃ cq′ σc refl refl λ mc →
+          let σc = lane-σ₃ xo rn l tt (merge-uncut bd) noend in
+          Start.Shown.shown-M xo rn l sh cq′ σc refl refl λ mc →
           no (c ⊕ [ sub LS.J ] , n , mc , subst (_≺ (c ⊕ [ sub LS.J ])) (sym at-x) (LS.mono seen σc ycd) , trans (inst-⊕ c [ sub LS.J ]) ic)
           where
             l : RV.Lane op q a c (out (instEmit (mark laneStart) n))
@@ -625,18 +601,18 @@ module CombReal (Φ : FlatCtx) where
   -- INSTANT: rxjs subscribes the queued lane inside the end, where the
   -- schedule starts it (`Bounded.queued`, at the end's `ix 1`).
   queued-next : ∀ {k} → op ≡ mergeᶠ (just k) → ∀ r₁ {x xl r₂} → Met M (r₁ ++ (x , out xl) ∷ r₂) → LD xl
-              → ¬ Flat.queue (proj₁ (past op init r₁)) ≡ 0 → ∀ {q} → Shows₃ q → Few₃ q → instantOf x ≺ⁱ instantOf q
+              → ¬ Flat.queue (proj₁ (past op init r₁)) ≡ 0 → ∀ {q} → Shows₃ q → instantOf x ≺ⁱ instantOf q
               → ¬ ¬ Σ Pos λ y → Σ Pos λ n → M y (out (LnMk laneStart n)) × x ≺ y × instantOf y ≡ instantOf x
-  queued-next {k} bd r₁ {x} {xl} mt ld nz {q′} sh F₃ xq no =
+  queued-next {k} bd r₁ {x} {xl} mt ld nz {q′} sh xq no =
     queue-live bd r₁ mt nz λ (qv , av , xo , oi , ns) →
       let (rw , i , om) = find oi
           qce = ≺-trans {qv} {yd} {ce} (opened-before om row (subst (proj₁ rw ≺_) at-x (met-before r₁ mt i))) before
-      in few-nth RO (entered-few (ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀)) (p₀₀ ⊕ [ ix 1 ]) {qv} {out av} (λ {_} {_} → tt) xo) xo λ (iv , nv) →
+      in few-nth RO (few (fin-ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) (proj₂ g₂) Q)) xo λ (iv , nv) →
          QA.queued-at ends nv qce λ
            { (inj₁ e) → let (_ , sb , sc) = QA.early-at e nv
                             (y , n , l , yce) = started-by D sb sc
                         in between xo ns l yce
-           ; (inj₂ (_ , _ , _ , sb)) → start-shown bd D sb sh F₃ cq λ (y , n , my , lt , iy) → no (y , n , my , lt , trans iy same) }
+           ; (inj₂ (_ , _ , _ , sb)) → start-shown bd D sb sh cq λ (y , n , my , lt , iy) → no (y , n , my , lt , trans iy same) }
     where
       open Queue k
       D : Done x
@@ -652,8 +628,8 @@ module CombReal (Φ : FlatCtx) where
               → RV.Lane (mergeᶠ (just k)) qv av y (out (instEmit (mark laneStart) n)) → y ≺ ce
               → ⊥
       between {qv} {av} {y} {n} xo ns l₀@(il , _ , sbl , _) yce =
-        lane-σ₃ xo rn l tt (merge-uncut bd) (≼-refl {y}) noend (F₃ {y} yq) λ σy →
-        Start.Shown.shown-M xo rn l sh F₃ yq σy refl refl λ my →
+        let σy = lane-σ₃ xo rn l tt (merge-uncut bd) noend in
+        Start.Shown.shown-M xo rn l sh yq σy refl refl λ my →
         [ (λ xy → [ (λ lt → no (y ⊕ [ sub LS.J ] , n , my , lt , squeeze lt))
                   , (λ e → ld-start (subst (λ z → M z (out (LnMk laneStart n))) (sym e) my)) ]′ (≼-split {x} {y ⊕ [ sub LS.J ]} xy))
         , (λ jx → ns (start-caught r₁ (row-catch r₁ mt) xo l jx my)) ]′ (≼-or-≻ x (y ⊕ [ sub LS.J ]))
@@ -683,12 +659,12 @@ module CombReal (Φ : FlatCtx) where
   -- THE LAST LANE'S END KEEPS THE SOURCE IN ITS INSTANT while the scan
   -- holds its routes: the scan finished at the closer's `outerDone`
   -- (`finished-from`), and past the end no lane runs or waits.
-  held-final : ∀ r₁ {d xd} r₂ {q} → Upto (r₁ ++ (d , out xd) ∷ r₂) q → Few R q → SrcEnds q → LD xd
+  held-final : ∀ r₁ {d xd} r₂ {q} → Upto (r₁ ++ (d , out xd) ∷ r₂) q → SrcEnds q → LD xd
              → Flat.queue (proj₁ (past op init r₁)) ≡ 0 → Flat.finished (proj₁ (past op init r₁)) ≡ true
              → Flat.active (proj₁ (past op init r₁)) ℕ.∸ 1 ≡ 0 → instantOf d ≡ instantOf q
-  held-final r₁ {d} r₂ {q} U Fq SE (b , kd , nd , refl) q0 fi a0 with finished-from op r₁ fi
+  held-final r₁ {d} r₂ {q} U SE (b , kd , nd , refl) q0 fi a0 with finished-from op r₁ fi
   ... | a₁ , k , _ , a₂ , r₁≡ , (bk , nk , refl) =
-    idle-ends rp U′ mz₀ (≺→≼ {k} {proj₁ zU} (Upto.below U′ (∈-++⁺ˡ k-in))) a0′ q0′ {d} (upto-z r₁ mt₁) (before-z r₁ mt₁ k-in) {q} Fq SE
+    idle-ends rp U′ mz₀ (≺→≼ {k} {proj₁ zU} (Upto.below U′ (∈-++⁺ˡ k-in))) a0′ q0′ {d} (upto-z r₁ mt₁) (before-z r₁ mt₁ k-in) {q} SE
       (not-after {d} {q} (Upto.below U (∈-++⁺ʳ r₁ (here refl))))
     where
       xd′ : Maybe (Input B)
@@ -771,19 +747,19 @@ module CombReal (Φ : FlatCtx) where
   -- Each step moves to a later row of the run, so the run bounds them.
   mutual
     queued-loop : ∀ {k} → op ≡ mergeᶠ (just k) → ∀ fuel pre {x xx} rest {q} → ℕ.suc (L.length rest) ℕ.≤ fuel
-                → Upto (pre ++ (x , out xx) ∷ rest) q → Few R q → SrcEnds q → Few₃ q → Kind xx
+                → Upto (pre ++ (x , out xx) ∷ rest) q → SrcEnds q → Kind xx
                 → instantOf x ≺ⁱ instantOf q → Thru op (react op (past op init pre) xx) rest → ⊥
-    queued-loop bd ℕ.zero pre rest () U Fq SE F₃ kx xq th
-    queued-loop bd (ℕ.suc fuel) pre {x} {xx} rest {q} (ℕ.s≤s lt) U Fq SE F₃ (inj₂ ld) xq th =
-      [ (λ qn → queued-next bd pre mt₁ ld qn {q} (Upto.shows-l U) F₃ xq λ (y , n , my , xy , iy) →
-                  go-to bd fuel pre rest lt U Fq SE F₃ th my (inj₁ (n , refl)) xy (subst (_≺ⁱ instantOf q) (sym iy) xq))
-      , (λ (q0 , fi , a0) → irrⁱ (subst (instantOf x ≺ⁱ_) (sym (held-final pre rest U Fq SE ld q0 fi a0)) xq))
+    queued-loop bd ℕ.zero pre rest () U SE kx xq th
+    queued-loop bd (ℕ.suc fuel) pre {x} {xx} rest {q} (ℕ.s≤s lt) U SE (inj₂ ld) xq th =
+      [ (λ qn → queued-next bd pre mt₁ ld qn {q} (Upto.shows-l U) xq λ (y , n , my , xy , iy) →
+                  go-to bd fuel pre rest lt U SE th my (inj₁ (n , refl)) xy (subst (_≺ⁱ instantOf q) (sym iy) xq))
+      , (λ (q0 , fi , a0) → irrⁱ (subst (instantOf x ≺ⁱ_) (sym (held-final pre rest U SE ld q0 fi a0)) xq))
       ]′ (onset-why op (past op init pre) ld (thru-head op rest th))
       where
         mt₁ : Met M (pre ++ (x , out xx) ∷ (rest ++ Upto.W U))
         mt₁ = subst (Met M) (++-assoc pre ((x , out xx) ∷ rest) (Upto.W U)) (Upto.met U)
-    queued-loop bd (ℕ.suc fuel) pre {x} rest {q} (ℕ.s≤s lt) U Fq SE F₃ (inj₁ (n , refl)) xq th =
-      burst-next {x} {n} {q} mx (Upto.shows-l U) F₃ xq λ (b , n′ , kb , xb , ib) → burst-step bd fuel pre rest lt U Fq SE F₃ th kb xb (subst (_≺ⁱ instantOf q) (sym ib) xq)
+    queued-loop bd (ℕ.suc fuel) pre {x} rest {q} (ℕ.s≤s lt) U SE (inj₁ (n , refl)) xq th =
+      burst-next {x} {n} {q} mx (Upto.shows-l U) xq λ (b , n′ , kb , xb , ib) → burst-step bd fuel pre rest lt U SE th kb xb (subst (_≺ⁱ instantOf q) (sym ib) xq)
       where
         mx : M x (out (LnMk laneStart n))
         mx = proj₁ (run-row∈ (Upto.met U) (∈-++⁺ˡ (∈-++⁺ʳ pre (here refl))))
@@ -791,14 +767,14 @@ module CombReal (Φ : FlatCtx) where
     -- A burst's end past a lane's start: a lane's end before it is the next
     -- step; with none, nothing dead, so the burst's end stops what is held.
     burst-step : ∀ {k} → op ≡ mergeᶠ (just k) → ∀ fuel pre {x n} rest {q} → L.length rest ℕ.≤ fuel
-               → Upto (pre ++ (x , out (LnMk laneStart n)) ∷ rest) q → Few R q → SrcEnds q → Few₃ q
+               → Upto (pre ++ (x , out (LnMk laneStart n)) ∷ rest) q → SrcEnds q
                → Thru op (react op (past op init pre) (LnMk laneStart n)) rest
                → ∀ {b n′} → (M b (out (LnMk burstEnd n′)) ⊎ Σ ℕ λ kd → M b (out (LnMk (laneDone kd) n′))) → x ≺ b → instantOf b ≺ⁱ instantOf q → ⊥
-    burst-step bd fuel pre rest le U Fq SE F₃ th (inj₂ (kd , mb)) xb bq = go-to bd fuel pre rest le U Fq SE F₃ th mb (inj₂ (laneB , kd , _ , refl)) xb bq
-    burst-step bd fuel pre {x} {n} rest {q} le U Fq SE F₃ th {b} {n′} (inj₁ mb) xb bq with locate pre rest U mb xb (instant-≺ b q bq)
+    burst-step bd fuel pre rest le U SE th (inj₂ (kd , mb)) xb bq = go-to bd fuel pre rest le U SE th mb (inj₂ (laneB , kd , _ , refl)) xb bq
+    burst-step bd fuel pre {x} {n} rest {q} le U SE th {b} {n′} (inj₁ mb) xb bq with locate pre rest U mb xb (instant-≺ b q bq)
     ... | ra , rb , refl with find-ld ra
     ...   | inj₁ (r₁ , z , xz , r₂ , refl , ldz) =
-            go-at bd fuel pre _ le U Fq SE F₃ th r₁ (r₂ ++ (b , out (LnMk burstEnd n′)) ∷ rb) (++-assoc r₁ ((z , out xz) ∷ r₂) ((b , out (LnMk burstEnd n′)) ∷ rb)) (inj₂ ldz)
+            go-at bd fuel pre _ le U SE th r₁ (r₂ ++ (b , out (LnMk burstEnd n′)) ∷ rb) (++-assoc r₁ ((z , out xz) ∷ r₂) ((b , out (LnMk burstEnd n′)) ∷ rb)) (inj₂ ldz)
               (inst-pre {z} {b} (met-before (pre ++ (x , out (LnMk laneStart n)) ∷ (r₁ ++ (z , out xz) ∷ r₂)) mtb (∈-++⁺ʳ pre (there (∈-++⁺ʳ r₁ (here refl))))) bq)
       where
         mtb : Met M ((pre ++ (x , out (LnMk laneStart n)) ∷ (r₁ ++ (z , out xz) ∷ r₂)) ++ (b , out (LnMk burstEnd n′)) ∷ (rb ++ Upto.W U))
@@ -814,17 +790,17 @@ module CombReal (Φ : FlatCtx) where
 
     -- A start or end shown between `x` and where the scan stands: the next step.
     go-to : ∀ {k} → op ≡ mergeᶠ (just k) → ∀ fuel pre {x xx} rest {q} → L.length rest ℕ.≤ fuel
-          → Upto (pre ++ (x , out xx) ∷ rest) q → Few R q → SrcEnds q → Few₃ q → Thru op (react op (past op init pre) xx) rest
+          → Upto (pre ++ (x , out xx) ∷ rest) q → SrcEnds q → Thru op (react op (past op init pre) xx) rest
           → ∀ {y v} → M y (out v) → Kind v → x ≺ y → instantOf y ≺ⁱ instantOf q → ⊥
-    go-to bd fuel pre rest {q} le U Fq SE F₃ th {y} my kv xy yq with locate pre rest U my xy (instant-≺ y q yq)
-    ... | ra , rb , eq = go-at bd fuel pre rest le U Fq SE F₃ th ra rb eq kv yq
+    go-to bd fuel pre rest {q} le U SE th {y} my kv xy yq with locate pre rest U my xy (instant-≺ y q yq)
+    ... | ra , rb , eq = go-at bd fuel pre rest le U SE th ra rb eq kv yq
 
     -- A start or end met past `x`: the run past it is shorter.
     go-at : ∀ {k} → op ≡ mergeᶠ (just k) → ∀ fuel pre {x xx} rest {q} → L.length rest ℕ.≤ fuel
-          → Upto (pre ++ (x , out xx) ∷ rest) q → Few R q → SrcEnds q → Few₃ q → Thru op (react op (past op init pre) xx) rest
+          → Upto (pre ++ (x , out xx) ∷ rest) q → SrcEnds q → Thru op (react op (past op init pre) xx) rest
           → ∀ ra {z xz} rb → rest ≡ ra ++ (z , out xz) ∷ rb → Kind xz → instantOf z ≺ⁱ instantOf q → ⊥
-    go-at bd fuel pre {x} {xx} rest {q} le U Fq SE F₃ th ra {z} {xz} rb refl kz zq =
-      queued-loop bd fuel (pre ++ (x , out xx) ∷ ra) rb lt′ U′ Fq SE F₃ kz zq th′
+    go-at bd fuel pre {x} {xx} rest {q} le U SE th ra {z} {xz} rb refl kz zq =
+      queued-loop bd fuel (pre ++ (x , out xx) ∷ ra) rb lt′ U′ SE kz zq th′
       where
         lt′ : ℕ.suc (L.length rb) ℕ.≤ fuel
         lt′ = ℕP.≤-trans (ℕP.m≤n+m (ℕ.suc (L.length rb)) (L.length ra)) (subst (ℕ._≤ fuel) (length-++ ra) le)
@@ -845,28 +821,28 @@ module CombReal (Φ : FlatCtx) where
   -- A BOUNDED MERGE'S LANE END HANDING ITS ROUTES TO A QUEUED LANE KEEPS
   -- THE SOURCE IN ITS INSTANT while the scan holds them: a row of a later
   -- instant is ruled out step by step from the end (`queued-loop`).
-  held-queued : ∀ {k} → op ≡ mergeᶠ (just k) → ∀ r₁ {d xd} r₂ {q} → Upto (r₁ ++ (d , out xd) ∷ r₂) q → Few R q → SrcEnds q → Few₃ q → LD xd
+  held-queued : ∀ {k} → op ≡ mergeᶠ (just k) → ∀ r₁ {d xd} r₂ {q} → Upto (r₁ ++ (d , out xd) ∷ r₂) q → SrcEnds q → LD xd
               → Thru op (react op (past op init r₁) xd) r₂ → instantOf d ≡ instantOf q
-  held-queued bd r₁ {d} r₂ {q} U Fq SE F₃ ld th with triⁱ (instantOf d) (instantOf q)
+  held-queued bd r₁ {d} r₂ {q} U SE ld th with triⁱ (instantOf d) (instantOf q)
   ... | inj₂ (inj₁ eq) = eq
   ... | inj₂ (inj₂ qd) = ⊥-elim (≺-absurd {d} {q} (Upto.below U (∈-++⁺ʳ r₁ (here refl))) (instant-≺ q d qd))
-  ... | inj₁ dq        = ⊥-elim (queued-loop bd (ℕ.suc (L.length r₂)) r₁ r₂ ℕP.≤-refl U Fq SE F₃ (inj₂ ld) dq th)
+  ... | inj₁ dq        = ⊥-elim (queued-loop bd (ℕ.suc (L.length r₂)) r₁ r₂ ℕP.≤-refl U SE (inj₂ ld) dq th)
 
   -- A LANE'S END HANDING ITS ROUTES TO A QUEUED LANE: only a bounded merge
   -- queues (`queue-free`).
-  held-handoff : ∀ r₁ {d xd} r₂ {q} → Upto (r₁ ++ (d , out xd) ∷ r₂) q → Few R q → SrcEnds q → Few₃ q → LD xd
+  held-handoff : ∀ r₁ {d xd} r₂ {q} → Upto (r₁ ++ (d , out xd) ∷ r₂) q → SrcEnds q → LD xd
                → ¬ Flat.queue (proj₁ (past op init r₁)) ≡ 0
                → Thru op (react op (past op init r₁) xd) r₂ → instantOf d ≡ instantOf q
-  held-handoff r₁ r₂ U Fq SE F₃ ld qn th with bounded? op
-  ... | inj₁ (_ , eq) = held-queued eq r₁ r₂ U Fq SE F₃ ld th
+  held-handoff r₁ r₂ U SE ld qn th with bounded? op
+  ... | inj₁ (_ , eq) = held-queued eq r₁ r₂ U SE ld th
   ... | inj₂ nb       = ⊥-elim (qn (queue-free op nb r₁))
 
   -- THE ROUTES THE SCAN HOLDS ARE OF THE INSTANT IT STANDS BEFORE, OR
   -- NONE: held since a lane's end, in its instant (`held-onset`), which a
   -- live lane's count put the scan in.
-  held-at : ∀ rx₁ {q} → Upto rx₁ q → Few R q → SrcEnds q → Few₃ q
+  held-at : ∀ rx₁ {q} → Upto rx₁ q → SrcEnds q
           → Flat.held (proj₁ (past op init rx₁)) ≡ 0 ⊎ Flat.at (proj₁ (past op init rx₁)) ≡ nameOf q
-  held-at rx₁ {q} U Fq SE F₃ with Flat.held (proj₁ (past op init rx₁)) ℕ.≟ 0
+  held-at rx₁ {q} U SE with Flat.held (proj₁ (past op init rx₁)) ℕ.≟ 0
   ... | Nl.yes z = inj₁ z
   ... | Nl.no nz with held-onset op rx₁ nz
   ...   | r₁ , d , xd , r₂ , refl , ld , _ , ln , at≡ , th = inj₂ (trans at≡ (trans at-d (cong (λ i → nm (i ∙ [])) inst)))
@@ -881,36 +857,35 @@ module CombReal (Φ : FlatCtx) where
       why : ¬ Flat.queue (proj₁ (past op init r₁)) ≡ 0
           ⊎ (Flat.queue (proj₁ (past op init r₁)) ≡ 0 × Flat.finished (proj₁ (past op init r₁)) ≡ true × Flat.active (proj₁ (past op init r₁)) ℕ.∸ 1 ≡ 0)
           → instantOf d ≡ instantOf q
-      why (inj₁ qn)              = held-handoff r₁ r₂ U Fq SE F₃ ld qn th
-      why (inj₂ (q0 , fi , a0)) = held-final r₁ r₂ U Fq SE ld q0 fi a0
+      why (inj₁ qn)              = held-handoff r₁ r₂ U SE ld qn th
+      why (inj₂ (q0 , fi , a0)) = held-final r₁ r₂ U SE ld q0 fi a0
 
       inst : instantOf d ≡ instantOf q
       inst = why (onset-why op (past op init r₁) ld (thru-head op r₂ th))
 
   -- At the source's next row.
-  held-current : ∀ rx₁ {q a rx₂} → Met M (rx₁ ++ (q , out a) ∷ rx₂) → Few R q
+  held-current : ∀ rx₁ {q a rx₂} → Met M (rx₁ ++ (q , out a) ∷ rx₂)
                → Flat.held (proj₁ (past op init rx₁)) ≡ 0 ⊎ Flat.at (proj₁ (past op init rx₁)) ≡ nameOf q
-  held-current rx₁ {q} {a} mt Fq = held-at rx₁ (upto-row rx₁ mt) Fq (row-ends mq) (sent-few mq)
+  held-current rx₁ {q} {a} mt = held-at rx₁ (upto-row rx₁ mt) (row-ends mq)
     where
       mq : M q (out a)
       mq = proj₁ (run-row∈ mt (∈-++⁺ʳ rx₁ (here refl)))
 
-  parked-at : ∀ rx₁ {q} → Upto rx₁ q → (∀ {c} → (c , end) ∈ rx₁ → ⊥) → ¬ OE.TW.Failed q → Few M q
+  parked-at : ∀ rx₁ {q} → Upto rx₁ q → (∀ {c} → (c , end) ∈ rx₁ → ⊥) → ¬ OE.TW.Failed q
             → (∀ {k e} → M k e → Visible e → After (cursor nothing rx₁) k → q ≼ k)
             → Flat.parked (proj₁ (past op init rx₁)) ≡ 0 ⊎ Flat.at (proj₁ (past op init rx₁)) ≡ nameOf q
-  parked-at rx₁ U ne nf Fq lq =
-    [ inj₁ , (λ h → inj₂ (live-at rx₁ U ne nf Fq lq h)) ]′ (past-park op init rx₁ (inj₁ refl))
+  parked-at rx₁ U ne nf lq =
+    [ inj₁ , (λ h → inj₂ (live-at rx₁ U ne nf lq h)) ]′ (past-park op init rx₁ (inj₁ refl))
 
   -- At the source's next row.
   parked-current : ∀ rx₁ {q a rx₂} → Met M (rx₁ ++ (q , out a) ∷ rx₂)
                  → Flat.parked (proj₁ (past op init rx₁)) ≡ 0 ⊎ Flat.at (proj₁ (past op init rx₁)) ≡ nameOf q
   parked-current rx₁ {q} {a} {rx₂} mt =
     parked-at rx₁ (upto-row rx₁ mt) (pre-noend rx₁ (run-prefix (rx₁ ++ [ (q , out a) ]) (subst (Met M) (sym (++-assoc rx₁ [ (q , out a) ] rx₂)) mt)))
-      (proj₁ (row-clear mq)) (proj₁ nx) (proj₂ (proj₂ nx))
+      (row-clear mq) (proj₂ (proj₂ (run-head (run-tail rx₁ mt))))
     where
       mq : M q (out a)
       mq = proj₁ (run-row∈ mt (∈-++⁺ʳ rx₁ (here refl)))
-      nx = run-head (run-tail rx₁ mt)
 
   -- No closer's row begins a route.
   no-cb : ∀ {q n} → MRow q (out (just (inj₁ (closeB , instEmit (mark begin) n)))) → ⊥
@@ -939,18 +914,18 @@ module CombReal (Φ : FlatCtx) where
   sum-current _ _ _ _ (inj₁ _) (inj₁ _) (inj₂ x) _ = inj₂ x
   sum-current _ _ _ _ (inj₁ _) (inj₁ _) (inj₁ _) (inj₂ x) = inj₂ x
 
-  flat-current : ∀ rx₁ {q a rx₂} → Met M (rx₁ ++ (q , out a) ∷ rx₂) → Few R q
+  flat-current : ∀ rx₁ {q a rx₂} → Met M (rx₁ ++ (q , out a) ∷ rx₂)
                → tot (proj₁ (past op init rx₁)) ≡ 0 ⊎ Flat.at (proj₁ (past op init rx₁)) ≡ nameOf q
-  flat-current rx₁ mt Fq = sum-current (Flat.outer st) (Flat.lanes st) (Flat.held st) (Flat.parked st)
-    (outer-current rx₁ mt Fq) (LaneWait.lanes-current Φ rx₁ mt) (held-current rx₁ mt Fq) (parked-current rx₁ mt)
+  flat-current rx₁ mt = sum-current (Flat.outer st) (Flat.lanes st) (Flat.held st) (Flat.parked st)
+    (outer-current rx₁ mt) (LaneWait.lanes-current Φ rx₁ mt) (held-current rx₁ mt) (parked-current rx₁ mt)
     where st = proj₁ (past op init rx₁)
 
   -- Opaque: a consumer's `with` would otherwise run the held chain.
   opaque
-    start-current : ∀ rx₁ {q a rx₂} → Met M (rx₁ ++ (q , out a) ∷ rx₂) → Few R q
+    start-current : ∀ rx₁ {q a rx₂} → Met M (rx₁ ++ (q , out a) ∷ rx₂)
                   → proj₂ (from r₀ (outRows op init rx₁)) ≡ 0 ⊎ proj₁ (from r₀ (outRows op init rx₁)) ≡ nameOf q
-    start-current rx₁ mt Fq =
-      [ (λ z → inj₁ (trans (exact-past op rx₁ (nocb rx₁ mt)) z)) , (λ a → inj₂ (trans (inv-at (inv-past op rx₁)) a)) ]′ (flat-current rx₁ mt Fq)
+    start-current rx₁ mt =
+      [ (λ z → inj₁ (trans (exact-past op rx₁ (nocb rx₁ mt)) z)) , (λ a → inj₂ (trans (inv-at (inv-past op rx₁)) a)) ]′ (flat-current rx₁ mt)
 
   early : ∀ {q b a n} → M q (out (just (inj₁ (b , instEmit (value a) n)))) → Early q
   early x with m-rows x tt

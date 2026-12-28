@@ -631,7 +631,7 @@ module OwnEnd (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s;
       nd : nameOf d ≡ nameOf q
       nd = trans (⊑-name hd) (sym (⊑-name hq))
       σd : σ₃ (w₀ ⊕ [ ix 0 ]) (out (instEmit (mark (laneDone kd)) n))
-      σd = σ₃-before xo rn ld nc wE σc (λ ())
+      σd = σ₃-before xo rn ld nc wE σc
       nu : ∀ zs → q ≡ (P ⊕ zs) ⊕ [ last ] → ⊥
       nu zs eq = Foot.off F (zs ++ [ last ]) (subst (Z ⊑_) (trans eq (⊕-assoc P zs [ last ])) hq)
       yk : ∀ {k} → σ₃ k end → d ≺ k

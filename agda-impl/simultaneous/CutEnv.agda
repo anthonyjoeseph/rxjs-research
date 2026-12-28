@@ -7,6 +7,7 @@
 -- good environment is good, one binder at a time.
 module simultaneous.CutEnv where
 
+open import denotation.Laws.Worlds.Leaves using (of-inv)
 open import Relation.Nullary using (¬_)
 open import Relation.Nullary.Decidable using (decidable-stable)
 open import Data.Bool using (Bool)
@@ -30,7 +31,7 @@ open import denotation.Laws.Connect using () renaming (ok₀ to body-ok)
 open import denotation.Laws.Cut using (cutev; inv-cutev; capprox-ev)
 open import denotation.Laws.HotInv using (lawful-hot)
 open import denotation.Laws.Reads using (Reads; cutev-reads)
-open import denotation.Laws.Worlds using (InvD; InvEnv; Lawful; proper-law; Hots; Ok; _∪ʰ_)
+open import denotation.Laws.Worlds using (InvAt; ok-in; ok-step; InvD; InvEnv; Lawful; proper-law; Hots; Ok; _∪ʰ_)
 open import denotation.Laws.Instants using (Finite)
 open import adequacy.Cursor using (JoinF)
 import quickcheck.Tabled as Tb

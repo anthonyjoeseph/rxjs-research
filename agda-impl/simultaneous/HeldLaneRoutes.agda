@@ -371,20 +371,10 @@ module LaneRoutes (Φ : FlatCtx) where
       xi = subst (xc ∈_) (sym r≡) (∈-++⁺ʳ xs (∈-++⁺ʳ ys₁ (here refl)))
 
   -- A lane's row before a row of the lanes, never cut by it, is the lanes'.
-  -- (The later row is no timer: a timer's reach counts only rows before its root.)
-  σ₃-before : ∀ {q a k b y e} → RO q (out a) → RV.Runs op q → RV.Lane op q a k (out b) → ¬ RV.CutAt op q y → k ≺ y → σ₃ y e
-            → (∀ {r} → e ≡ pin r → ⊥) → σ₃ k (out b)
-  σ₃-before {q} {a} {k} {b} {y} {e} xo rn l nc ky σy np =
-    R-from (join-in op fL RO xo rn l (λ c → nc (cutat-up op fL RO {q} {k} {y} ky c)) tt
-           , reach-down {q = y} {w = k} {e = e} {e₁ = out b}
-               (proj₂ (real-to m op (λ a → laneˢ (g a)) (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) (p₀₀ ⊕ [ ix 1 ]) (proj₁ σy))) ky (dep e np))
+  σ₃-before : ∀ {q a k b y e} → RO q (out a) → RV.Runs op q → RV.Lane op q a k (out b) → ¬ RV.CutAt op q y → k ≺ y → σ₃ y e → σ₃ k (out b)
+  σ₃-before {q} {a} {k} {b} {y} {e} xo rn l nc ky σy =
+    join-R (join-in op fL RO xo rn l (λ c → nc (cutat-up op fL RO {q} {k} {y} ky c)) tt)
     , λ {c} ce → ≺→≼ {k} {c} (≺-≼-≺ {k} {y} {c} ky (proj₂ σy ce))
-    where
-      dep : ∀ e′ → (∀ {r} → e′ ≡ pin r → ⊥) → Dep y e′ k (out b)
-      dep (pin r) np′ = ⊥-elim (np′ refl)
-      dep (out _) _ = tt
-      dep end _ = tt
-      dep skip _ = tt
 
   -- No end, nor value, is a timer.
   end-pin : ∀ {r} → end {IE B} ≡ pin r → ⊥
@@ -468,7 +458,7 @@ module LaneRoutes (Φ : FlatCtx) where
              (inv-ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂) (λ a → inv-ev m (laneˢ (g a)) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂)
              (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂)
 
-  -- A LANE SEES ITS OWN VALUES: few of its rows before, its end after,
+  -- A LANE SEES ITS OWN VALUES: finitely many of its rows before, its end after,
   -- all of them its value's rows at one subscription.
   lane-seen : ∀ {q a y v} → RO q (out a) → RV.Lane op q a y (out v) → Seen (RV.Lane op q a) y (out v)
   lane-seen {q} {a} {y} {v} xo l =
@@ -571,12 +561,12 @@ module LaneRoutes (Φ : FlatCtx) where
 
   started : ∀ xs {x rest} → Met M (xs ++ x ∷ rest) → ∀ {q v} → LaneEmit q x v
           → T (undone v) → (v ≡ marked laneStart → ⊥) → (v ≡ marked burstEnd → ⊥) → AC.StartIn [] xs q
-  started xs mt le u nl nb = started-by xs mt le (λ {a} {s} r → LaneStart.plain-starts _ (f a) (hot σ₂ ∷ hot σ₁ ∷ env₀) m s r u nl nb)
+  started xs mt le u nl nb = started-by xs mt le (λ {a} {s} r → LaneStart.plain-starts _ (f a) (hot σ₂ ∷ hot σ₁ ∷ env₀) (proj₂ g₂) m s r u nl nb)
 
   -- A LANE'S `laneDone` IS MET PAST ITS `laneStart` too.
   done-started : ∀ xs {x rest} → Met M (xs ++ x ∷ rest) → ∀ {q kd n} → LaneEmit q x (instEmit (mark (laneDone kd)) n)
                → AC.StartIn [] xs q
-  done-started xs mt le = started-by xs mt le (λ {a} {s} r → LaneStart.lane-starts _ (f a) (hot σ₂ ∷ hot σ₁ ∷ env₀) m s r)
+  done-started xs mt le = started-by xs mt le (λ {a} {s} r → LaneStart.lane-starts _ (f a) (hot σ₂ ∷ hot σ₁ ∷ env₀) (proj₂ g₂) m s r)
 
   -- A LANE'S EMIT THE RUN MET IS A ROW OF THE LANES, of a lane running
   -- and never cut by it.

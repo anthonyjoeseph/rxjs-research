@@ -124,10 +124,7 @@ record Sited {B : Set} (t : EmissionSet (IE B)) (yd : Pos) (k : ℕ) : Set where
     told : k ≡ proj₂ r
     fold : FoldOf (λ y v → t y (out v)) yd r
 
-module Site {B : Set} (Π : LanePieces B) (open LanePieces Π)
-  -- The burst part's first piece shows its mark at its first child.
-  (pc0b     : ∀ h h′ s → enter (PC burstPart 0 h h′) s (s ⊕ [ ix 0 ]) (out (marked burstEnd)))
-  (Fn : Core.FiniteLane Π) where
+module Site {B : Set} (Π : LanePieces B) (open LanePieces Π) (Fn : Core.FiniteLane Π) where
   open Core Π public
 
   St : Set
@@ -175,7 +172,7 @@ module Site {B : Set} (Π : LanePieces B) (open LanePieces Π)
 
     -- THE BURST PART'S `burstEnd`, a row of its connect.
     sv-row : enter (Sv burstPart) P Ib (out (marked burstEnd))
-    sv-row = Rise.first Fn burstPart P (pc0b h₁ h₂ S₀)
+    sv-row = Rise.first Fn burstPart P (pc0e h₁ h₂ S₀)
 
     P≺Ib : P ≺ Ib
     P≺Ib = Rise.P≺V₀ Fn burstPart P
@@ -477,10 +474,7 @@ module Site {B : Set} (Π : LanePieces B) (open LanePieces Π)
 module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B) (ρ : DenEnv Θ) (g : GoodEnv ρ) where
   open LaneStart using (Sh; lane-eq; sv-eq; fins)
 
-  pc0b : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s → enter (ev m (piece {B = B} burstPart 0) (h′ ∷ h ∷ ρ)) s (s ⊕ [ ix 0 ]) (out (marked burstEnd))
-  pc0b (upto _ _) h h′ s = at-out , of-reach s 0 (marked burstEnd ∷ []) {s ⊕ [ ix 0 ]} {out (marked burstEnd)}
-
-  module S (m : Cutoff) = Site (LaneStart.pieces ρ′ o ρ m) (pc0b m) (fins ρ′ o ρ (proj₂ g) m)
+  module S (m : Cutoff) = Site (LaneStart.pieces ρ′ o ρ m) (fins ρ′ o ρ (proj₂ g) m)
 
   -- Each part's connect, and the lane part's frame, as the elaboration
   -- builds them.

@@ -63,8 +63,9 @@ record LanePieces (B : Set) : Set₁ where
   field
     SH : Part → Den ⊤ → Den (IE B)
     PC : Part → ℕ → Den ⊤ → Den (IE B) → Den (IE B)
-    -- The lane part's first piece shows its mark at its first child,
+    -- Either part's first piece shows its mark at its first child,
     pc0    : ∀ h h′ s → enter (PC lanePart 0 h h′) s (s ⊕ [ ix 0 ]) (out (marked laneStart))
+    pc0e   : ∀ h h′ s → enter (PC burstPart 0 h h′) s (s ⊕ [ ix 0 ]) (out (marked burstEnd))
     -- and either part's shows only there, and ends no lane.
     pc0-at : ∀ k h h′ s {y a} → enter (PC k 0 h h′) s y (out a) → y ≡ s ⊕ [ ix 0 ] × T (undone a)
     -- The second piece reads the share.
@@ -374,6 +375,21 @@ module Core {B : Set} (Π : LanePieces B) where
           → enter (Sv k) (q ⊕ [ ix 1 ]) y e → (q ⊕ [ ix 1 ]) ≺ y → Work e → enter MM s y e
   part-up Fn s ok r lt wk = full (FiniteLane.merge-fin Fn s) (Joining.lane ok tt (r , lt) (λ ()) wk)
 
+  -- Where the merge of a lane's parts shows its burst's end,
+  burstAt : Pos → Pos
+  burstAt s = Frame.V₀ burstPart (H₁ ((s ⊕ [ ix 1 ]) ⊕ [ ix 1 ])) (H₂ ((s ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) burstPart) (Bp ((s ⊕ [ ix 1 ]) ⊕ [ ix 1 ]))
+
+  -- below its burst part's subscription.
+  burst-row : FiniteLane → ∀ s → enter MM s (burstAt s) (out (marked burstEnd)) × Under ((s ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) (burstAt s)
+  burst-row Fn s =
+    part-up Fn s (on-out at-out , of-reach s 0 (lanePart ∷ burstPart ∷ []) {s ⊕ [ ix 1 ]} {out burstPart})
+      (Rise.first Fn burstPart Pb (pc0e (H₁ Pb) (H₂ Pb burstPart) _)) P≺V₀ tt
+    , under-trans (under-⊕ (under-refl Pb) (ix 0)) u-P
+    where
+      Pb : Pos
+      Pb = (s ⊕ [ ix 1 ]) ⊕ [ ix 1 ]
+      open Rise Fn burstPart Pb using (u-P; P≺V₀)
+
   -- A LANE SHOWS ITS `laneStart`, below its subscription's first child.
   start-row : FiniteLane → ∀ s → enter LaneD s (startAt s) (out ls) × Under (s ⊕ [ ix 0 ]) (startAt s)
   start-row Fn s = full (fin-take true undone (fin-tr (FiniteLane.merge-fin Fn s))) (TakeWhile.pass mm-row tt nF) , u-K
@@ -504,6 +520,9 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
   pc0 : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s → enter (ev m (piece {B = B} lanePart 0) (h′ ∷ h ∷ ρ)) s (s ⊕ [ ix 0 ]) (out (marked laneStart))
   pc0 (upto _ _) h h′ s = at-out , of-reach s 0 (marked laneStart ∷ []) {s ⊕ [ ix 0 ]} {out (marked laneStart)}
 
+  pc0e : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s → enter (ev m (piece {B = B} burstPart 0) (h′ ∷ h ∷ ρ)) s (s ⊕ [ ix 0 ]) (out (marked burstEnd))
+  pc0e (upto _ _) h h′ s = at-out , of-reach s 0 (marked burstEnd ∷ []) {s ⊕ [ ix 0 ]} {out (marked burstEnd)}
+
   pc0-at : ∀ m k (h : Den ⊤) (h′ : Den (IE B)) s {y a} → enter (ev m (piece {B = B} k 0) (h′ ∷ h ∷ ρ)) s y (out a) → y ≡ s ⊕ [ ix 0 ] × T (undone a)
   pc0-at (upto _ _) lanePart  h h′ s (r , _) with of-one s _ r
   ... | refl , refl = refl , tt
@@ -559,6 +578,7 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
   LanePieces.SH       (pieces m) = λ k h → ev m (Sh k) (h ∷ ρ)
   LanePieces.PC       (pieces m) = λ k j h h′ → ev m (piece k j) (h′ ∷ h ∷ ρ)
   LanePieces.pc0      (pieces m) = pc0 m
+  LanePieces.pc0e     (pieces m) = pc0e m
   LanePieces.pc0-at   (pieces m) = pc0-at m
   LanePieces.pc1      (pieces m) = pc1 m
   LanePieces.pc2      (pieces m) = pc2 m

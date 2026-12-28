@@ -136,7 +136,7 @@ module LiveEnd (Φ : FlatCtx) where
       yc₃ = ≺-≼-≺ {y} {cq} {c₃} ycq cqc
 
       σy : σ₃ y (out (instEmit (mark (laneDone kd)) n′))
-      σy = σ₃-before xo rn ld (λ ct → nc (cut-of op ct)) yc₃ rc (λ ())
+      σy = σ₃-before xo rn ld (λ ct → nc (cut-of op ct)) yc₃ rc
 
       yk : ∀ {k} → σ₃ k end → (y ⊕ [ sub LS.J ]) ≺ k
       yk rk with end-uniq I₃ (proj₁ rc) (proj₁ rk)
@@ -427,7 +427,7 @@ module LiveEnd (Φ : FlatCtx) where
           started with bounded? op
           ... | inj₁ (_ , bd) = queued-started bd r₁ (upto-row r₁ mt₁) mz (≼-refl {z}) q0 xo rn
           ... | inj₂ nb = start-via nb r₁ (upto-row r₁ mt₁) mz (≼-refl {z}) xo
-                            λ ls _ κ → κ (σ₃-before xo rn ls (λ ct → uncut (cut-of op ct)) (row-end ls) rc (λ ()))
+                            λ ls _ → σ₃-before xo rn ls (λ ct → uncut (cut-of op ct)) (row-end ls) rc
 
           -- ITS `laneDone`, MET BEFORE THE MARK, puts a take point under
           -- the mark, so over the outer's end or under it.
