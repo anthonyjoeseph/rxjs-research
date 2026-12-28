@@ -394,7 +394,7 @@ carried-named o fin {k} xk c = trans (cong instantOf (carried-name o fin xk c)) 
 
 -- The subscribe mark is the frame's, named for the root.
 sub-named : ∀ {A} (o : SObs [] A) (fin : FiniteInstants (plain o)) {k n} → elaborated o k (out (instEmit (mark Marks.subscribed) n)) → instantOf n ≡ instantOf k
-sub-named {A} o {k} {n} xk = at (stamp-at o xk)
+sub-named {A} o fin {k} {n} xk = at (stamp-at o xk)
   where
     at : (Σ _ λ rs → Met (elaborated o) (rs ++ [ (k , out (instEmit (mark Marks.subscribed) n)) ])
                      × NameOk (lastBegin root (values rs)) (instEmit {A = A} (mark Marks.subscribed) n))

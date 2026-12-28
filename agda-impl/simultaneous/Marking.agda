@@ -25,7 +25,7 @@ open import denotation.Events using (Timeline; fresh)
 open import simultaneous.Overrun using (FiniteInstants)
 open import simultaneous.InstEmit using (instEmit; value; mark; completed)
 import simultaneous.InstEmit as Marks
-open import simultaneous.SObs using (SObs; Batching; batching; lone; module Elaborate)
+open import simultaneous.SObs using (plain; SObs; Batching; batching; lone; module Elaborate)
 open import simultaneous.Routed using (Routing)
 open import simultaneous.Relations using (Met; values; elaborated)
 open import simultaneous.Protocol using (nameStep; lastBegin; subStep; lb-snoc; NameOk; Stamps; stamps-of; stamps-at; module Leaves)

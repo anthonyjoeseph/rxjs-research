@@ -754,7 +754,7 @@ first-release : ∀ {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) {
                 unrank rx ≡ (r₁ ++ [ (k , out (instEmit (mark mk) nk)) ]) ++ r₂ × (q , out (instEmit (value a) j)) ∈ r₁
                 × (∀ {y a j} → elaborated o y (out (instEmit (value a) j)) → q ≺ y → y ≺ k → ⊥)
                 × lastBegin root (values r₁) ≡ j × Cause o q r₁ (instEmit (mark mk) nk)
-first-release {A} o {rx} {q} mxr pe lv with last-at rx lv
+first-release {A} o fin {rx} {q} mxr pe lv with last-at rx lv
 ... | R₁ , a , j , R₂ , eqR , mk with first-out (after bstart (values R₁ ++ [ instEmit (value a) j ])) (values R₂) mk ne₁ e₁
   where
     v = instEmit (value a) j

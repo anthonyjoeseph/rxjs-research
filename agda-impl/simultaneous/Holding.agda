@@ -144,7 +144,7 @@ kept-past : ∀ {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) {rx q
           → ∀ {r ks} → Met (elaborated o) r → values r ≡ values (unrank rx) ++ ks → Kept (after bstart (values (unrank rx))) ks
           → Σ A λ a → Σ Pos λ j → (q , out (instEmit (value a) j)) ∈ r × lastBegin root (values r) ≡ j
             × (∀ {c x} → (c , out x) ∈ r → q ≺ c → Keeps j x)
-kept-past {A} o {rx} {q} mxr lv ne {r} {ks} mr vr kp with last-at rx lv
+kept-past {A} o fin {rx} {q} mxr lv ne {r} {ks} mr vr kp with last-at rx lv
 ... | R₁ , a , j , R₂ , eqR , mk with Split.split r (values R₁) (instEmit (value a) j) (values R₂ ++ ks) vr′
   where
     vr′ : values r ≡ values R₁ ++ instEmit (value a) j ∷ values R₂ ++ ks
@@ -400,7 +400,7 @@ release-on : ∀ {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) {rx 
            → Left valuesOf (elaborated o) q → Met (elaborated o) (unrank rx ++ ext) → Gone o q (unrank rx ++ ext)
            → pending (proj₁ (after bstart (values (unrank rx)))) ≢ []
            → Σ _ λ e₁ → Σ _ λ e₂ → ext ≡ e₁ ++ e₂ × Releases (after bstart (values (unrank rx))) (values e₁)
-release-on {A} o {rx} {q} {ext} mxr lv left mx′ g ne = at (walk s₀ (values ext))
+release-on {A} o fin {rx} {q} {ext} mxr lv left mx′ g ne = at (walk s₀ (values ext))
   where
     X = elaborated o
     R = unrank rx
@@ -434,7 +434,7 @@ release-on {A} o {rx} {q} {ext} mxr lv left mx′ g ne = at (walk s₀ (values e
 releases : ∀ {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) {rx} → Met (ranked (elaborated o)) rx → Closes valuesOf (elaborated o) rx true
          → pending (proj₁ (after bstart (values (unrank rx)))) ≢ []
          → Σ _ λ ext → Met (elaborated o) (unrank rx ++ ext) × Releases (after bstart (values (unrank rx))) (values ext)
-releases {A} o {rx} mxr cl ne = go (lastValue valuesOf rx) refl cl
+releases {A} o fin {rx} mxr cl ne = go (lastValue valuesOf rx) refl cl
   where
     X = elaborated o
     mx = proj₂ (ranks-x o) mxr
@@ -521,7 +521,7 @@ private
 -- A run holding anything met a value of its last begin's name.
 holding-met : ∀ {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) {rx} → Met (elaborated o) rx → pending (proj₁ (after bstart (values rx))) ≢ []
             → Σ Pos λ q′ → Σ A λ a → (q′ , out (instEmit (value a) (lastBegin root (values rx)))) ∈ rx
-holding-met {A} o {rx} mrx ne = from-last (last-val (values rx))
+holding-met {A} o fin {rx} mrx ne = from-last (last-val (values rx))
   where
     from-last : (Marked (values rx) ⊎ Σ (List (IE A)) λ xs → Σ A λ a → Σ Pos λ j → Σ (List (IE A)) λ ms → values rx ≡ xs ++ instEmit (value a) j ∷ ms × Marked ms)
               → Σ Pos λ q′ → Σ A λ a → (q′ , out (instEmit (value a) (lastBegin root (values rx)))) ∈ rx
@@ -544,7 +544,7 @@ holding-met {A} o {rx} mrx ne = from-last (last-val (values rx))
           (proj₁ (Along.past-value o fin mrx xs ms {[]} (trans e′ (cong (λ us → xs ++ v ∷ us) (sym (++-identityʳ ms)))) kp))
 
 batch-release : ∀ {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) {q vs p} → batched o q (out (instEmit (value vs) p)) → Sent o q p
-batch-release {A} o {q} {vs} {p} y = of-row (EachRows.home-val proj₂ (scan bstep bstart (elaborate (plain o))) y)
+batch-release {A} o fin {q} {vs} {p} y = of-row (EachRows.home-val proj₂ (scan bstep bstart (elaborate (plain o))) y)
   where
     at-mark : ∀ {k rx} w → instantOf k ≡ instantOf q → Met (elaborated o) (rx ++ [ (k , out w) ]) → (∀ {c} → (c , end) ∈ rx → ⊥)
             → instEmit (value vs) p ∈ proj₂ (bstep (after bstart (values rx)) w) → Sent o q p
