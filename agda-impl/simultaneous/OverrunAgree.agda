@@ -239,4 +239,4 @@ cut-ag K n o p ok {Q} cl = agree K n o [] tt scope p ok cl
 closed-cut : ∀ {A} K n (o : Obs Timeline [] A) p → Ok (Hots []) p → ∀ {T} → After (Over K n o [] p) T
            → ∀ {k e} → tick k ≤ T → (enter (⟦ o ⟧ []) p k e → TR (listC K n o [] p) k e) × (TR (listC K n o [] p) k e → enter (⟦ o ⟧ []) p k e)
 closed-cut K n o p ok cl {k} le =
-  upto (AgreeTo-trans (AgreeTo-sym (cut-ag K n o p ok λ v → ℕP.≤-<-trans le (cl v))) (listed-ag K n o [] tt p)) {k} (≼-refl {k})
+  upto (AgreeTo-trans (AgreeTo-sym (cut-ag K n o p ok {k} λ v → ℕP.≤-<-trans le (cl v))) (listed-ag K n o [] tt p)) {k} (≼-refl {k})
