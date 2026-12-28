@@ -54,6 +54,8 @@ jobs:
       # is ever read; the spares exist only so that a run which lands while the
       # newest entry is being written still finds something warm.
       KEEP_MAIN: "3"
+      # The branches PRs open against, each with snapshots of its own.
+      BASES: "main slimmer-proof"
     steps:
       - name: Prune caches of the PR that just closed
         if: github.event_name == 'pull_request'
@@ -73,6 +75,15 @@ jobs:
               echo "  FAILED  $key"
             fi
           done < closed.txt
+          # The scheduled sweep runs main's copy of this file, so a merge to
+          # any other base trims that base's superseded snapshots here.
+          base="${{ github.event.pull_request.base.ref }}"
+          gh api "repos/$REPO/actions/caches?ref=refs/heads/$base&key=agda-interfaces-&sort=created_at&direction=desc" --paginate \
+            --jq '.actions_caches[] | "\(.id) \(.size_in_bytes) \(.key)"' | tail -n +"$((KEEP_MAIN + 1))" > old.txt || true
+          while read -r id size key; do
+            [ -z "${id:-}" ] && continue
+            gh api -X DELETE "repos/$REPO/actions/caches/$id" >/dev/null && freed=$((freed + size)) && echo "  deleted (superseded) $key"
+          done < old.txt
           echo "freed $((freed / 1048576)) MiB"
 
       - name: Sweep every closed PR, and trim superseded main snapshots
@@ -110,19 +121,21 @@ jobs:
           # interface key prefix on purpose: the toolchain cache is keyed by a
           # hash of the install script, so there is only ever one live entry and
           # a count-based trim would be the wrong tool for it.
-          i=0
-          while IFS=$'\t' read -r id size ref key created; do
-            i=$((i + 1))
-            if [ "$i" -le "$KEEP_MAIN" ]; then
-              echo "keeping main snapshot $key"
-              continue
-            fi
-            if gh api -X DELETE "repos/$REPO/actions/caches/$id" >/dev/null; then
-              freed=$((freed + size))
-              echo "  deleted (superseded) $key"
-            fi
-          done < <(awk -F'\t' '$3 == "refs/heads/main" && $4 ~ /^agda-interfaces-/' all.tsv \
-                     | sort -t$'\t' -k5,5r)
+          for base in $BASES; do
+            i=0
+            while IFS=$'\t' read -r id size ref key created; do
+              i=$((i + 1))
+              if [ "$i" -le "$KEEP_MAIN" ]; then
+                echo "keeping $base snapshot $key"
+                continue
+              fi
+              if gh api -X DELETE "repos/$REPO/actions/caches/$id" >/dev/null; then
+                freed=$((freed + size))
+                echo "  deleted (superseded) $key"
+              fi
+            done < <(awk -F'\t' -v r="refs/heads/$base" '$3 == r && $4 ~ /^agda-interfaces-/' all.tsv \
+                       | sort -t$'\t' -k5,5r)
+          done
 
           echo "freed $((freed / 1048576)) MiB"
 
