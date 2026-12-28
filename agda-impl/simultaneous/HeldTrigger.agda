@@ -6,6 +6,7 @@
 -- where the waiting lane ends, inside the share's own burst.
 module simultaneous.HeldTrigger where
 
+open import simultaneous.CutEnv using (good-proper; ok-body)
 open import Data.Bool using (Bool; true; false; T)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; [_]; _++_)
@@ -464,15 +465,13 @@ module Trig (m : Cutoff) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X �
   G : Bool → Den (IE A)
   G c = ev m (srcLane ρ s c) env′
 
-  L₀ = src-lawful {A = ⊤} {B = ⊤} {s = ev m empty env} {F = λ h → ev m empty (h ∷ env)}
-         (inv-ev m empty env g) (λ L → inv-under m empty env g L) p ok
+  G₀ = good-proper m empty env g (p ⊕ [ ix 1 ]) (ok-step p ok)
 
   g′ : GoodEnv env′
-  g′ = good-cons L₀ g
+  g′ = good-cons G₀ g
 
   ok₀ : Ok (Hots env′) (p ⊕ [ ix 0 ])
-  ok₀ = body-ok {A = ⊤} {B = ⊤} {s = ev m empty env} {F = λ h → ev m empty (h ∷ env)}
-          (inv-ev m empty env g) (λ L → inv-under m empty env g L) p ok
+  ok₀ = ok-body m empty env g p ok
 
   eq-s₁ : s₁ ≡ p ⊕ (ix 1 ∷ last ∷ sub sb ∷ ix 1 ∷ [])
   eq-s₁ = trans (cong (_⊕ [ ix 1 ]) eq-cb) (⊕-assoc p (ix 1 ∷ last ∷ sub sb ∷ []) [ ix 1 ])

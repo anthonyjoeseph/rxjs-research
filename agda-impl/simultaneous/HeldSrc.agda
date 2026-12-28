@@ -4,6 +4,7 @@
 -- the scan's counters against them row by row, and the source's end.
 module simultaneous.HeldSrc where
 
+open import simultaneous.CutEnv using (GoodHot; good-proper; ok-body)
 open import Data.List using (List; []; _∷_; _++_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
@@ -40,15 +41,14 @@ open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.CloseDone using (module CloseDone)
 open import simultaneous.CombSent using (Clo)
 open import simultaneous.FlatLanes using (Tg)
-import denotation.Laws.ShowsJoin as SJ
-open import denotation.Laws.ShowsOps using (sk-of; module Take)
-open import denotation.Laws.Shows using (Step; k-shows; shows-k; sk-down; sk-trunc)
+open import simultaneous.BranchSplit using (Step)
+open import simultaneous.CutEnv using (Finite; few; fin-each; fin-take; fin-tr; in-full-fin)
 open import denotation.Laws.Worlds.Leaves using (of-inv)
 open import denotation.Laws.Modulus using (≺→≼; ≺-≼-≺; ≼-≺-≺; ≺-irrefl; ≺-ext; ≺-trans; ≺-absurd; ≼-refl; ≼-or-≻; ≼-split; entered-few)
 open import simultaneous.CombSent using (fed-op; Fed; sent-track; tag-outer)
 open import simultaneous.HeldBase using (EnvHeld; Fresh)
 open import simultaneous.HeldFirst using (IH; fresh-adm)
-open import simultaneous.HeldConnEv using (shows-ev; ev-none)
+open import simultaneous.HeldConnEv using (ev-none)
 open import simultaneous.Routed using (Adm; adm-∪; ok-ix)
 open import denotation.Laws.Worlds using (plain-ix; widen; Anc; anc-trans; world-anc; up; self; plain; l-root; l-in; l-hot; inW) renaming (lead to w-lead; apart to anc-apart)
 open import simultaneous.FlatLanes using (end-last; BProj; past-within; within-of; within₀; co)
@@ -104,13 +104,6 @@ open-value : ∀ {A B} {x : IE A} {a n} → opening {B = B} x ≡ instEmit (valu
 open-value {x = instEmit (value _) _} ()
 open-value {x = instEmit (mark _) _}  ()
 
--- A stream's proper rows show their hangs as it does.
-proper-shows : ∀ {A} {t : EmissionSet A} → Shows t → Shows (Proper t)
-proper-shows {t = t} sh = k-shows λ n → sk-down (λ x ¬e → ¬e (_ , proj₁ x)) dn (shows-k sh)
-  where
-    dn : ∀ {q e k e′} → Proper t q e → t k e′ → k ≺ q → ¬ ¬ Σ _ (Proper t k)
-    dn {q} {k = k} (_ , pr) x kq ¬s = ¬s (_ , x , λ {c} xc → ≺→≼ {k} {c} (≺-≼-≺ {k} {q} {c} kq (pr xc)))
-
 -- A branch's next row is of the source's next row's instant,
 named-at : ∀ J {w q} → (w ≡ q ⊎ q ≡ w ⊕ [ sub J ]) → nameOf w ≡ nameOf q
 named-at J     (inj₁ refl) = refl
@@ -132,11 +125,14 @@ data Opens {A : Set} : IE A → Set where
 module CombSrc (Φ : FlatCtx) where
   open FlatCtx Φ
 
+  G₀ : GoodHot σ₀
+  G₀ = good-proper m empty env gd (p ⊕ [ ix 1 ]) (ok-step p ok)
+
   L₀ : Lawful σ₀
-  L₀ = src-lawful {A = ⊤} {B = ⊤} {s = ev m empty env} {F = λ h → ev m empty (h ∷ env)} (inv-ev m empty env gd) (λ L → inv-under m empty env gd L) p ok
+  L₀ = proj₁ G₀
 
   g₂ : GoodEnv (hot σ₂ ∷ hot σ₁ ∷ env₀)
-  g₂ = good-cons L₂ (good-cons L₁ (good-cons L₀ gd))
+  g₂ = good-cons G₂ (good-cons G₁ (good-cons G₀ gd))
 
   -- Admissible under the binders, past the flatMap's three connects.
   ad₂ : Adm (Hots (hot σ₂ ∷ hot σ₁ ∷ env₀)) (Fresh eh)
@@ -157,7 +153,7 @@ module CombSrc (Φ : FlatCtx) where
               ; first = λ {X} {Y} i j → EnvHeld.first eh {X} {Y} i j ; clear = EnvHeld.clear eh ; unlisted = EnvHeld.unlisted eh ; within = EnvHeld.within eh ; owned = EnvHeld.owned eh }
 
   g₃ : GoodEnv env′
-  g₃ = good-cons L₃ g₂
+  g₃ = good-cons G₃ g₂
 
   I-M : InvAt (Hots env′) P M
   I-M = inv-ev m src env′ g₃ P ok₃
@@ -261,13 +257,13 @@ module CombSrc (Φ : FlatCtx) where
   -- THE READINGS UNDER THE SCAN'S SOURCE: the outer at its subscription,
   -- the closer over it, the lanes over both.
   ok₀′ : Ok (Hots env₀) c
-  ok₀′ = body-ok {A = ⊤} {B = ⊤} {s = ev m empty env} {F = λ h → ev m empty (h ∷ env)} (inv-ev m empty env gd) (λ L → inv-under m empty env gd L) p ok
+  ok₀′ = ok-body m empty env gd p ok
 
   I₁ : InvAt (Hots env₀) (c ⊕ [ ix 1 ]) (enter (ev m trig env₀) (c ⊕ [ ix 1 ]))
-  I₁ = inv-ev m trig env₀ (good-cons L₀ gd) (c ⊕ [ ix 1 ]) (ok-step c ok₀′)
+  I₁ = inv-ev m trig env₀ (good-cons G₀ gd) (c ⊕ [ ix 1 ]) (ok-step c ok₀′)
 
   I₂ : InvAt (Hots (hot σ₁ ∷ env₀)) (p₀ ⊕ [ ix 1 ]) (enter (ev m (closer {B = B}) (hot σ₁ ∷ env₀)) (p₀ ⊕ [ ix 1 ]))
-  I₂ = inv-ev m (closer {B = B}) (hot σ₁ ∷ env₀) (good-cons L₁ (good-cons L₀ gd)) (p₀ ⊕ [ ix 1 ]) (ok-step p₀ ok₁)
+  I₂ = inv-ev m (closer {B = B}) (hot σ₁ ∷ env₀) (good-cons G₁ (good-cons G₀ gd)) (p₀ ⊕ [ ix 1 ]) (ok-step p₀ ok₁)
 
   I₃ : InvAt (Hots (hot σ₂ ∷ hot σ₁ ∷ env₀)) (p₀₀ ⊕ [ ix 1 ]) (enter (ev m real (hot σ₂ ∷ hot σ₁ ∷ env₀)) (p₀₀ ⊕ [ ix 1 ]))
   I₃ = inv-ev m real (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂ (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂)
@@ -361,51 +357,37 @@ module CombSrc (Φ : FlatCtx) where
     lane-run : ∀ {rx} → Met M rx → LS.Runs nothing nothing rx
     lane-run {rx} mt = LS.run′ (subst (λ d → Run (enter d P) nothing rx) (src-op tk env′ m) mt)
 
-  -- Each level the source's reader of the lanes passes through shows its hangs.
-  S₂ s₃ : Pos
-  S₂ = LS.S₂
-  s₃ = LS.s₃
-
-  module FM2 (n : ℕ) = SJ.Flat {n = n} (Op.of (true ∷ false ∷ [])) (λ b → ev m (fed tk b) env′) (of-inv _)
-    (λ b → inv-ev m (fed tk b) env′ g₃) P ok₃ (sk-of _ P) (λ b s oks → shows-k (shows-ev m (fed tk b) env′ g₃ s oks))
-  module FB3 (n : ℕ) = SJ.Flat {n = n} (Op.of (true ∷ false ∷ [])) (λ c → ev m (Cat-of tk env′ c) env′) (of-inv _)
-    (λ c → inv-ev m (Cat-of tk env′ c) env′ g₃) S₂ (FM2.val-ok 0 LS.o₁) (sk-of _ S₂)
-    (λ c s oks → shows-k (shows-ev m (Cat-of tk env′ c) env′ g₃ s oks))
-  module FM4 (n : ℕ) = SJ.Flat {n = n} (Op.of (outerB ∷ laneB ∷ closeB ∷ [])) (λ b → ev m (Tag tk env′ b) env′) (of-inv _)
-    (λ b → inv-ev m (Tag tk env′ b) env′ g₃) s₃ (FB3.val-ok 0 LS.o₂) (sk-of _ s₃)
-    (λ b s oks → shows-k (shows-ev m (Tag tk env′ b) env′ g₃ s oks))
-
   I-fed : InvAt (Hots env′) P (enter (Op.flatMap (mergeᶠ nothing) (λ b → ev m (fed tk b) env′) (Op.of (true ∷ false ∷ []))) P)
   I-fed = subst (λ d → InvAt (Hots env′) P (enter d P)) (fed-op tk env′ m) (inv-ev m (Fed tk env′) env′ g₃ P ok₃)
 
-  -- THE SOURCE SHOWS, LEVEL BY LEVEL: the take, the merges of its feeds,
-  -- the trackers' bounded feed.
-  shM4 : Shows OE.M4.JoinT
-  shM4 = k-shows λ n → FM4.sk-merge n
+  -- THE SOURCE IS FINITE, LEVEL BY LEVEL: the merge of its branches,
+  -- the concat, the trackers' merge, the take.
+  fM4 : Finite OE.M4.JoinT
+  fM4 = fin-each m (mergeᶠ nothing) (Tag tk env′) (outerB ∷ laneB ∷ closeB ∷ []) env′ (proj₂ g₃) LS.s₃
 
-  shB3 : Shows OE.B3.JoinT
-  shB3 = k-shows λ n → FB3.Bnd.sk-bounded n 1
+  fB3 : Finite OE.B3.JoinT
+  fB3 = fin-each m (mergeᶠ (just 1)) (Cat-of tk env′) (true ∷ false ∷ []) env′ (proj₂ g₃) LS.S₂
 
-  shM2 : Shows OE.M2.JoinT
-  shM2 = k-shows λ n → FM2.sk-merge n
+  fM2 : Finite OE.M2.JoinT
+  fM2 = fin-each m (mergeᶠ nothing) (fed tk) (true ∷ false ∷ []) env′ (proj₂ g₃) P
 
-  shTW : Shows OE.TW.TakeT
-  shTW = k-shows λ n → Take.sk-takeT false going (Op.flatMap (mergeᶠ nothing) (λ b → ev m (fed tk b) env′) (Op.of (true ∷ false ∷ []))) P I-fed (sk-trunc (FM2.sk-merge n))
+  fTW : Finite OE.TW.TakeT
+  fTW = fin-take false going (fin-tr fM2)
 
-  sh-σ₃ : Shows σ₃
-  sh-σ₃ = proper-shows {t = enter (ev m real (hot σ₂ ∷ hot σ₁ ∷ env₀)) (p₀₀ ⊕ [ ix 1 ])} (shows-ev m real (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂ (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂))
+  F₁ : Finite σ₁
+  F₁ = in-full-fin (proj₂ G₁)
 
-  sh-σ₂ : Shows σ₂
-  sh-σ₂ = proper-shows {t = enter (ev m (closer {B = B}) (hot σ₁ ∷ env₀)) (p₀ ⊕ [ ix 1 ])} (shows-ev m (closer {B = B}) (hot σ₁ ∷ env₀) (good-cons L₁ (good-cons L₀ gd)) (p₀ ⊕ [ ix 1 ]) (ok-step p₀ ok₁))
+  F₂ : Finite σ₂
+  F₂ = in-full-fin (proj₂ G₂)
 
-  sh-σ₁ : Shows σ₁
-  sh-σ₁ = proper-shows {t = enter (ev m trig env₀) (c ⊕ [ ix 1 ])} (shows-ev m trig env₀ (good-cons L₀ gd) (c ⊕ [ ix 1 ]) (ok-step c ok₀′))
+  F₃ : Finite σ₃
+  F₃ = in-full-fin (proj₂ G₃)
 
   -- A LANE ROW BEFORE A SOURCE VALUE IS SHOWN, at most a step down.
   lane-shown : ∀ {y e q a} → σ₃ y e → LS.M′ q (out a) → (y ⊕ [ sub LS.J ]) ≼ q
              → ¬ ¬ Σ Pos λ z → Σ (Ev (Maybe (Input B))) λ e″ → LS.M′ z e″ × Step (y ⊕ [ sub LS.J ]) z × z ≼ q
                × (∀ {x} → e ≡ out x → z ≡ y ⊕ [ sub LS.J ] × e″ ≡ out (Ln x))
-  lane-shown ry mq = LS.Rows.Shown.shown′ LS.dpast shM4 shB3 shM2 shTW (λ r → proj₂ (InvAt.pinned I-fed r)) mq (LS.dshow sh-σ₃) ry
+  lane-shown ry mq = LS.Rows.Shown.shown′ LS.dpast fM4 fB3 fM2 fTW mq (LS.dshow F₃) ry
 
   -- NO SOURCE VALUE LIES UNDER A LANE'S ROW before where the source's
   -- reader joins it: a lane's value lies one `sub J` below its own row,
@@ -552,7 +534,7 @@ module CombSrc (Φ : FlatCtx) where
   outer-shown : ∀ {y e q a} → σ₁ y e → OS.M′ q (out a) → (y ⊕ [ sub OS.J ]) ≼ q
               → ¬ ¬ Σ Pos λ z → Σ (Ev (Maybe (Input B))) λ e″ → OS.M′ z e″ × Step (y ⊕ [ sub OS.J ]) z × z ≼ q
                 × (∀ {x} → e ≡ out x → z ≡ y ⊕ [ sub OS.J ] × e″ ≡ out (OS.g x))
-  outer-shown ry mq = OS.Rows.Shown.shown′ OS.dpast shM4 shB3 shM2 shTW (λ r → proj₂ (InvAt.pinned I-fed r)) mq (OS.dshow sh-σ₁) ry
+  outer-shown ry mq = OS.Rows.Shown.shown′ OS.dpast fM4 fB3 fM2 fTW mq (OS.dshow F₁) ry
 
   module LN = HotSplit.Next laneB σ₃ L₃ P Fds Cts Tgs own-is cat-is lane-is no-track-is no-close-is branch-is src-func lanes-past
     lane-shown lane-under
@@ -596,14 +578,8 @@ module CombSrc (Φ : FlatCtx) where
 
   I-D₀ : InvAt (Hots (hot σ₁ ∷ env₀)) CD.s₁ (enter CD.D₀ CD.s₁)
   I-D₀ = subst (λ d → InvAt (Hots (hot σ₁ ∷ env₀)) CD.s₁ (enter d CD.s₁)) CD.first-op
-    (inv-ev m (Clo true) (hot σ₁ ∷ env₀) (good-cons L₁ (good-cons L₀ gd)) CD.s₁
+    (inv-ev m (Clo true) (hot σ₁ ∷ env₀) (good-cons G₁ (good-cons G₀ gd)) CD.s₁
       (ok-step CD.q₀ (ok-in (ok-step p₀ ok₁) (InvAt.world Io₂ CD.o₀) (InvAt.real Io₂ CD.o₀))))
-
-  few-σ₁ : ∀ {y e} → σ₁ y e → Visible e → Few σ₁ y
-  few-σ₁ {e = out _} (r , _) _ with entered-few (ev m trig env₀) (c ⊕ [ ix 1 ]) {e = out _} (λ {_} {_} → tt) r
-  ... | ks , h = ks , λ x lt → h (proj₁ x) lt
-  few-σ₁ {e = end} (r , _) _ with entered-few (ev m trig env₀) (c ⊕ [ ix 1 ]) {e = end} (λ {_} {_} → tt) r
-  ... | ks , h = ks , λ x lt → h (proj₁ x) lt
 
   -- Where a branch's reader ends: past its source's end.
   data BEnd : Pos → Set where
@@ -647,7 +623,7 @@ module CombSrc (Φ : FlatCtx) where
               (≺-trans {c₁} {c₁ ⊕ [ ix 1 ]} {z₀} (≺-ext c₁ []) (≺-ext (c₁ ⊕ [ ix 1 ]) []))
 
       z≺y₂ : z₀ ≺ y₂
-      z≺y₂ = proj₂ (proj₂ (proj₂ (CD.FirstEnd.item-row ry (few-σ₁ ry tt) (InvAt.flat I-D₀)))) (proj₁ y₂e)
+      z≺y₂ = proj₂ (proj₂ (proj₂ (CD.FirstEnd.item-row ry (few F₁) (InvAt.flat I-D₀)))) (proj₁ y₂e)
 
   mend : ∀ {q} → Where P (λ b → ⟦ branch {A = A} {B} b ⟧ env′) q → MEnd q
   mend (w-under zs) = inj₁ (zs , refl)
@@ -700,20 +676,16 @@ module CombSrc (Φ : FlatCtx) where
   ... | _ , refl , nf , w-past {c = c} zs _ _ a with ended-σ₁ {c} a | a closeB
   ...   | _ | _ , (vs , refl) , _ , (r-late y₂ es , _) , _ = ⊥-elim (es (closer-past vs y₂))
   ...   | _ | _ , _ , _ , (r-shown _ () _ , _) , _
-  ...   | y , ry | w₂ , _ , _ , (r-ended {y₂} y₂e _ , _) , c₀c = inj₂ (go (CD.FirstEnd.item-row ry (few-σ₁ ry tt) (InvAt.flat I-D₀)))
+  ...   | y , ry | w₂ , _ , _ , (r-ended {y₂} y₂e _ , _) , c₀c = inj₂ (go (CD.FirstEnd.item-row ry (few F₁) (InvAt.flat I-D₀)))
     where
       q : Pos
       q = c ⊕ zs
-
-      few : Few CS.M′ q
-      few = let (ks , h) = proj₂ (mq′ x) in ks , λ {k} r lt → h (proj₁ r) (≺-trans {k} {q} {q ⊕ [ last ]} lt (≺-ext q [])) tt
 
       go : Σ Pos (λ z₁ → instantOf z₁ ≡ instantOf y × enter (ev m (closer {B = B}) (hot σ₁ ∷ env₀)) (p₀ ⊕ [ ix 1 ]) z₁ (out (marked {B} outerDone))
              × (∀ {c} → enter (ev m (closer {B = B}) (hot σ₁ ∷ env₀)) (p₀ ⊕ [ ix 1 ]) c end → z₁ ≺ c))
          → ¬ ¬ Σ Pos λ z → Σ Pos λ n → M z (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) × z ≺ (q ⊕ [ last ])
       go (z₁ , _ , r₁ , aft) ¬g =
-        CS.Rows.Shown₀.shown-before CS.dpast shM4 shB3 shM2 shTW
-          (λ r → proj₂ (InvAt.pinned I-fed r)) nf few (CS.dshow sh-σ₂) (r₁ , λ sc → ≺→≼ {z₁} {_} (aft sc)) zq
+        CS.Rows.Shown₀.shown-before CS.dpast fM4 fB3 fM2 fTW nf (CS.dshow F₂) (r₁ , λ sc → ≺→≼ {z₁} {_} (aft sc)) zq
           λ (z , e″ , m′ , _ , z≼q , pr) → fin m′ z≼q (pr refl)
         where
           z≺y₂ : z₁ ≺ y₂
@@ -731,10 +703,10 @@ module CombSrc (Φ : FlatCtx) where
           fin : ∀ {z e″} → CS.M′ z e″ → z ≼ q → z ≡ z₁ ⊕ [ sub CS.J ] × e″ ≡ out (CS.g (marked {B} outerDone)) → ⊥
           fin m′ z≼q (refl , refl) = ¬g (_ , _ , toM m′ , ≼-≺-≺ {z₁ ⊕ [ sub CS.J ]} {q} {q ⊕ [ last ]} z≼q (≺-ext q []))
 
-  close-done : ∀ {y v} → σ₁ y end → ¬ OE.TW.Failed v → Few CS.M′ v
+  close-done : ∀ {y v} → σ₁ y end → ¬ OE.TW.Failed v
              → ¬ ¬ Σ Pos λ z → instantOf z ≡ instantOf y
                × (v ≼ z ⊎ Σ Pos λ n → M z (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) × z ≺ v)
-  close-done {y} {v} ry nf fv ¬g = go (CD.FirstEnd.item-row ry (few-σ₁ ry tt) (InvAt.flat I-D₀))
+  close-done {y} {v} ry nf ¬g = go (CD.FirstEnd.item-row ry (few F₁) (InvAt.flat I-D₀))
     where
       go : Σ Pos (λ z₁ → instantOf z₁ ≡ instantOf y × enter (ev m (closer {B = B}) (hot σ₁ ∷ env₀)) (p₀ ⊕ [ ix 1 ]) z₁ (out (marked {B} outerDone))
              × (∀ {c} → enter (ev m (closer {B = B}) (hot σ₁ ∷ env₀)) (p₀ ⊕ [ ix 1 ]) c end → z₁ ≺ c)) → ⊥
@@ -755,8 +727,7 @@ module CombSrc (Φ : FlatCtx) where
           shown : Z ≼ v → ⊥
           shown zv with ≼-split {Z} {v} zv
           ... | inj₂ eq = ¬g (Z , zy′ , inj₁ (subst (v ≼_) (sym eq) (≼-refl {v})))
-          ... | inj₁ lt = CS.Rows.Shown₀.shown-before CS.dpast shM4 shB3 shM2 shTW
-            (λ r → proj₂ (InvAt.pinned I-fed r)) nf fv (CS.dshow sh-σ₂) (r₁ , λ sc → ≺→≼ {z₁} {_} (aft sc)) lt
+          ... | inj₁ lt = CS.Rows.Shown₀.shown-before CS.dpast fM4 fB3 fM2 fTW nf (CS.dshow F₂) (r₁ , λ sc → ≺→≼ {z₁} {_} (aft sc)) lt
             λ (_ , _ , m′ , _ , _ , pr) → case lt (pr refl) m′
 
   -- EVERY OUTER ROW THE SOURCE MEETS LIES BEFORE THE CLOSER'S `outerDone`.

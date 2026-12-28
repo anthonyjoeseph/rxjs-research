@@ -36,7 +36,7 @@ open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_; _∙_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (enter; Ev; out; end; Few; _≺_)
+open import denotation.EmissionSet using (enter; Ev; out; end; _≺_)
 open import denotation.Laws.Worlds using (InvAt; _⊑_)
 open import denotation.Laws.Modulus using (≺-irrefl)
 open import denotation.Laws.BoundedInv using (end-uniq)

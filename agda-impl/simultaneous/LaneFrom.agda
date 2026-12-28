@@ -10,6 +10,7 @@
 -- program's, or the lane's own.
 module simultaneous.LaneFrom where
 
+open import simultaneous.CutEnv using (GoodHot)
 open import Data.Bool using (T; not; true)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (_∷_; [_])
@@ -25,7 +26,7 @@ open import denotation.Position using (Pos; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (EmissionSet; Ev; hot; enter; out; end; module TakeWhile)
 open import denotation.Read using (Visible)
-open import denotation.Laws.Worlds using (Ok; Lawful; Hots; W; W⁼; step; join; here; inW; plain-ix; plain-last; _⊑_; ⊑-trans; ⊑-snoc⁺)
+open import denotation.Laws.Worlds using (Ok; Hots; W; W⁼; step; join; here; inW; plain-ix; plain-last; _⊑_; ⊑-trans; ⊑-snoc⁺)
 open import denotation.Laws.Modulus using (≺-trans)
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; laneDone)
@@ -60,7 +61,7 @@ module LaneFrom (Λ : LaneCtx) (open LaneCtx Λ)
   record ProgRow (a : A) (s′ y : Pos) (e′ : Ev (IE B)) : Set₁ where
     field
       t    : EmissionSet ⊤
-      lt   : Lawful t
+      lt   : GoodHot t
       s₁ k : Pos
       e₀   : Ev (IE B)
       okS  : Ok (Hots (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀)) s₁

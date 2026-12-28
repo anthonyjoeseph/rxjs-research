@@ -10,7 +10,7 @@ module simultaneous.CutEnv where
 open import Relation.Nullary using (¬_)
 open import Relation.Nullary.Decidable using (decidable-stable)
 open import Data.Bool using (Bool)
-open import Data.List using ([]; _∷_; [_]; map; _++_)
+open import Data.List using (List; []; _∷_; [_]; map; _++_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
@@ -19,7 +19,7 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 
-open import Tree using (Obs; mergeᶠ; switchᶠ; exhaustᶠ; flatMap)
+open import Tree using (Obs; mergeᶠ; switchᶠ; exhaustᶠ; flatMap; of)
 open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ)
 open import denotation.Position using (Pos; ix; last; sub; _⊕_; _≟ᵖ_)
@@ -218,3 +218,14 @@ fin-join (upto K n) op f s env (ρL , rel , un) p with listC-ok K n (flatMap op 
     ex = join-exact op (λ a → cutev K n (f a) env) (λ a → listC K n (f a) ρL)
            (λ us → subst (λ d → Exact o (enter d p)) (capprox-ev K n s env) (listC-exact K n s rel p eo us))
            (λ a s′ {l′} el ul → subst (λ d → Exact l′ (enter d s′)) (capprox-ev K n (f a) env) (listC-exact K n (f a) rel s′ el ul)) e₁ u
+
+-- A joiner over a list of cut programs, likewise.
+fin-each : ∀ m op {Γ A B} (f : A → Obs Timeline Γ B) (xs : List A) (ρ : DenEnv Γ) → ListedEnv ρ
+         → ∀ p → Finite (JoinF op (λ a → ev m (f a) ρ) (enter (Op.of xs) p))
+fin-each (upto K n) op f xs = fin-join (upto K n) op f (of xs)
+
+-- A value of a list at an open position opens the position its lane
+-- subscribes at.
+of-ok : ∀ {A H s} (xs : List A) → Ok H s → ∀ {q a} → enter (Op.of xs) s q (out a) → Ok H (q ⊕ [ ix 1 ])
+of-ok {s = s} xs oks {q} o = ok-step q (ok-in oks (InvAt.world I o) (InvAt.real I o))
+  where I = of-inv xs s oks

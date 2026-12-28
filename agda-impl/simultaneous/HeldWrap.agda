@@ -25,7 +25,7 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; out; skip; pin; end; Den; hot; enter; Proper; Few; _≺_; _≼_; ⟦_⟧; module Op;
   module Connect; module Connecting)
 open import denotation.Read using (Visible)
-open import denotation.Laws.Modulus using (≺-trans; ≺-ext; entered-few)
+open import denotation.Laws.Modulus using (≺-trans; entered-few)
 open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Worlds using (Hots; InvAt; InvD; Ok; Lawful; _∪ʰ_; ok-step; world-after; full; ⊕-assoc)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;

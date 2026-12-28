@@ -43,7 +43,7 @@ open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; last; sub; inside; _⊕_; cascade; _∙_; frame; instant)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; Ev; out; end; Den; enter; _≺_; _≼_; Few)
+open import denotation.EmissionSet using (EmissionSet; Ev; out; end; Den; enter; _≺_; _≼_)
 open import denotation.Read using (Visible; After; cursor)
 open import Data.Maybe using (nothing)
 open import Data.List.Membership.Propositional using (_∈_)

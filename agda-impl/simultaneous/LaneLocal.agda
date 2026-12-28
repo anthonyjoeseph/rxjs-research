@@ -7,6 +7,7 @@
 -- programs they subscribe hold.
 module simultaneous.LaneLocal where
 
+open import simultaneous.CutEnv using (GoodHot; InFull; full-proper)
 open import Data.Bool using (Bool; true; false; T; not)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; [_])
@@ -471,10 +472,11 @@ takeE (upto K n) i keep s ρ ad fe fs F = take-fit i keep {d = ev (upto K n) s �
 connE : ∀ m {Γ X B Fr} (Q : EmissionSet X → Set) (s : Obs Timeline Γ X) (b : Obs Timeline (X ∷ Γ) (IE B)) (ρ : DenEnv Γ) → GoodEnv ρ
       → Adm (Hots ρ) Fr
       → (∀ p → Ok (Hots ρ) p → Fr p → Early p → Q (Proper (enter (ev m s ρ) (p ⊕ [ ix 1 ]))))
-      → (∀ {t} → Lawful t → Q t → FitD (Hots (hot t ∷ ρ)) Fr (ev m b (hot t ∷ ρ)))
+      → (∀ {t} → GoodHot t → Q t → FitD (Hots (hot t ∷ ρ)) Fr (ev m b (hot t ∷ ρ)))
       → FitD (Hots ρ) Fr (ev m (connect s b) ρ)
 connE (upto K n) Q s b ρ g ad Qs LF =
-  conn-fit Q {s = ev (upto K n) s ρ} {F = λ h → ev (upto K n) b (h ∷ ρ)} ad (inv-ev (upto K n) s ρ g) (λ L → inv-under (upto K n) b ρ g L) Qs LF
+  conn-fit (λ t → InFull t × Q t) {s = ev (upto K n) s ρ} {F = λ h → ev (upto K n) b (h ∷ ρ)} ad (inv-ev (upto K n) s ρ g) (λ L → inv-under (upto K n) b ρ g L)
+    (λ p ok fp ep → full-proper (upto K n) s ρ (proj₂ g) (p ⊕ [ ix 1 ]) , Qs p ok fp ep) (λ L (F , q) → LF (L , F) q)
 
 ofE : ∀ m {Γ B} (xs : List (IE B)) (ρ : DenEnv Γ) {H Fr} → Adm H Fr → (∀ {x y} → x ∈ xs → Early y → Fine x y) → FitD H Fr (ev m (of xs) ρ)
 ofE (upto K n) xs ρ ad h = of-fit xs h ad
@@ -539,7 +541,7 @@ module LaneReal (m : Cutoff) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f : A
                 (g₂ : GoodEnv (hot t₂ ∷ hot t₁ ∷ env₀)) (L₁ : Lawful t₁)
                 (tv : ∀ {r b n} → t₁ r (out (instEmit (value b) n)) → Early r) (te : EndsEarly t₁) (tp : Placed Fr t₁)
                 (ad : Adm (Hots (hot t₂ ∷ hot t₁ ∷ env₀)) Fr)
-                (inner : ∀ a {t} → Lawful t → FitD (Hots (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀)) Fr (ev m (elab ρ₄ (f a)) (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀))) where
+                (inner : ∀ a {t} → GoodHot t → FitD (Hots (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀)) Fr (ev m (elab ρ₄ (f a)) (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀))) where
 
   env₂ : DenEnv (IE B ∷ IE A ∷ Θ)
   env₂ = hot t₂ ∷ hot t₁ ∷ env₀
@@ -552,16 +554,16 @@ module LaneReal (m : Cutoff) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f : A
   Blocks t = EndsEarly t × (∀ {c} → t c end → Fr c)
 
   -- The shared program's two lanes: the blocker, then the program.
-  srcE : ∀ a k (t : EmissionSet ⊤) → Lawful t → Blocks t → ∀ c → FitD (Hots (hot t ∷ env₂)) Fr (ev m (x a k c) (hot t ∷ env₂))
-  srcE a lanePart  t L (tee , tef) true  = blockE m t env₂ (adm-∪ {t = t} ad) L tee tef
-  srcE a burstPart t L (tee , tef) true  = blockE m t env₂ (adm-∪ {t = t} ad) L tee tef
+  srcE : ∀ a k (t : EmissionSet ⊤) → GoodHot t → Blocks t → ∀ c → FitD (Hots (hot t ∷ env₂)) Fr (ev m (x a k c) (hot t ∷ env₂))
+  srcE a lanePart  t L (tee , tef) true  = blockE m t env₂ (adm-∪ {t = t} ad) (proj₁ L) tee tef
+  srcE a burstPart t L (tee , tef) true  = blockE m t env₂ (adm-∪ {t = t} ad) (proj₁ L) tee tef
   srcE a lanePart  t L _           false = inner a L
   srcE a burstPart t L _           false = emptyE m (hot t ∷ env₂) (adm-∪ {t = t} ad)
 
   C : A → Part → Obs Timeline (⊤ ∷ IE B ∷ IE A ∷ Θ) (IE B)
   C a k = flatMap (mergeᶠ (just 1)) (x a k) (of (true ∷ false ∷ []))
 
-  CE : ∀ a k (t : EmissionSet ⊤) → Lawful t → Blocks t → FitD (Hots (hot t ∷ env₂)) Fr (ev m (C a k) (hot t ∷ env₂))
+  CE : ∀ a k (t : EmissionSet ⊤) → GoodHot t → Blocks t → FitD (Hots (hot t ∷ env₂)) Fr (ev m (C a k) (hot t ∷ env₂))
   CE a k t L tb = flatE m (mergeᶠ (just 1)) (x a k) (of (true ∷ false ∷ [])) (hot t ∷ env₂) (good-cons L g₂) (adm-∪ {t = t} ad) (srcE a k t L tb)
     (of-outer m _ _ (adm-∪ {t = t} ad))
 

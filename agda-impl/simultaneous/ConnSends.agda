@@ -4,7 +4,7 @@
 -- own pins and skips.
 module simultaneous.ConnSends where
 
-open import denotation.Laws.Cut using (cutev)
+open import simultaneous.CutEnv using (GoodHot; good-proper; ok-body)
 open import Data.List using (_∷_; [_])
 open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.Product using (_,_)
@@ -13,9 +13,9 @@ open import Tree using (Obs; connect)
 open import denotation.Position using (root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; hot; enter; Proper; DenEnv; module Connecting)
-open import simultaneous.CutEnv using (good-cons; GoodEnv; inv-ev; upto; ev)
+open import simultaneous.CutEnv using (GoodEnv; upto; ev)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
-open import denotation.Laws.Worlds using (Hots; Ok; Lawful; InvD; _∪ʰ_)
+open import denotation.Laws.Worlds using (Hots; Ok; _∪ʰ_)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Routed using (Early)
 open import simultaneous.HeldConnect using (early-inst)
@@ -35,14 +35,8 @@ conn-row S k (Connecting.kept _ _ _ _) = Sort.fit-pin S
 -- A CONNECT SENDS ROWS OF A SORT its body sends.
 sends-conn : ∀ m {Δ X B} (A′ : Obs Timeline Δ X) (B′ : Obs Timeline (X ∷ Δ) (IE B)) (env : DenEnv Δ) → GoodEnv env
            → ∀ p → Ok (Hots env) p → Early p → (S : Sort)
-           → (Lawful (Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ])))
+           → (GoodHot (Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ])))
               → Ok (Hots env ∪ʰ Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) (p ⊕ [ ix 0 ]) → Early (p ⊕ [ ix 0 ])
               → ∀ {y e} → enter (ev m B′ (hot (Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) ∷ env)) (p ⊕ [ ix 0 ]) y e → Sort.Fit S y (shape e))
            → ∀ {y e} → enter (ev m (connect A′ B′) env) p y e → Sort.Fit S y (shape e)
-sends-conn (upto K n) A′ B′ env g p ok ep S k (r , _) = conn-row S (k L ok′ (early-inst [ ix 0 ] ep)) r
-  where
-    Is = inv-ev (upto K n) A′ env g
-    IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (cutev K n B′ (hot t ∷ env))
-    IF L′ = inv-under (upto K n) B′ env g L′
-    L = src-lawful {s = cutev K n A′ env} {F = λ h → cutev K n B′ (h ∷ env)} Is IF p ok
-    ok′ = body-ok {s = cutev K n A′ env} {F = λ h → cutev K n B′ (h ∷ env)} Is IF p ok
+sends-conn (upto K n) A′ B′ env g p ok ep S k (r , _) = conn-row S (k (good-proper (upto K n) A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok)) (ok-body (upto K n) A′ env g p ok) (early-inst [ ix 0 ] ep)) r

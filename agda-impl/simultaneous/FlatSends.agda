@@ -168,7 +168,7 @@ module CombSends (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p;
   open FlatPlaced Φ using (fl)
   open ScanSent op (ev m src env′) P using (sent-in; end-from)
   open CombTrack Φ using (Report; Dropped; track-row; IAn; Tt; Td)
-  open CombSrc Φ using (g₃; I-M; end-free; met-before; met-after; L₀; outer-sent; close-sent; lane-sent; close-marks;
+  open CombSrc Φ using (g₃; I-M; end-free; met-before; met-after; L₀; G₀; outer-sent; close-sent; lane-sent; close-marks;
     m-ends; b-lane; b-close; I₂; I₃)
   open CombLanes Φ using (σ₃-lane; σ₃-end; RO; I-RO; ro-ended)
   open BeginRead Φ hs T₁ using (close-under; Answered; an-value; an-end; lane-sends)
@@ -186,7 +186,7 @@ module CombSends (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p;
   -- (`FlatBegun.sends-trigger`).
   trig-sends : ∀ {y e} → σ₁ y e → Sort.Fit S y (shape e)
   trig-sends r = sends-trigger m ρ s env cs p gd ok ep eh fr
-    (IH.sends (hs (λ i → there (ρ i))) env₀ cs (good-cons L₀ gd) (eh-there σ₀ eh)) S bo own cl (proj₁ r)
+    (IH.sends (hs (λ i → there (ρ i))) env₀ cs (good-cons G₀ gd) (eh-there σ₀ eh)) S bo own cl (proj₁ r)
 
   -- The scan opens on an outer row as it shows it.
   open-der : ∀ {Z} (x : IE A) → Derives (shape (out x)) (shape (out (opening {B = Z} x)))

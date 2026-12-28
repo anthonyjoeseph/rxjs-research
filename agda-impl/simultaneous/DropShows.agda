@@ -116,32 +116,23 @@ module Drp (m : Cutoff) {Δ} (env : DenEnv Δ) (g : GoodEnv env) where
     ...   | there ()
 
   -- THE DROP'S ITEM, where its binder's hot ends past where the drop
-  -- reads, below a position the drops have few rows before.
+  -- reads.
   shown-drp : ∀ Γ i (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (T : ∀ {X} → X ∈ Γ → EmissionSet (AIE X))
             → (∀ {X} (j : X ∈ Γ) → lookup env (ρ (∈-map⁺ AIE j)) ≡ hot (Proper (T j)))
             → (∀ {X} (j : X ∈ Γ) → Lawful (Proper (T j)))
             → ∀ {X} (j : X ∈ Γ) s → Ok (Hots env) s
             → ∀ {y} → Proper (T j) y end → Few (Proper (T j)) y → (∀ zs {k} → Proper (T j) k end → (Jt j s ⊕ zs) ≺ k)
-            → ∀ {q} → Few (enter (ev m (drops Γ i ρ) env) s) q → Zd j s y ≼ q
-            → ¬ ¬ enter (ev m (drops Γ i ρ) env) s (Zd j s y) (out (pos j + i , (root , 0)))
-  shown-drp [] i ρ T hs LT () s oks ry fy past fq zq
-  shown-drp (X ∷ Γ) i ρ T hs LT (there j) s oks {y} ry fy past {q} fq zq κ =
-    shown-drp Γ (suc i) (λ j′ → ρ (there j′)) (λ j′ → T (there j′)) (λ j′ → hs (there j′)) (λ j′ → LT (there j′))
-              j (MG.Oq false ⊕ [ ix 1 ]) (MG.okL false) ry fy past (MG.down fq′ false) zq λ r →
-      MG.lift fq′ false r tt zq λ t →
-        κ (subst (λ x → enter (ev m (drops (X ∷ Γ) i ρ) env) s (Zd j (MG.Oq false ⊕ [ ix 1 ]) y) (out (x , (root , 0)))) (+-suc (pos j) i)
-             (subst (λ d → enter d s (Zd j (MG.Oq false ⊕ [ ix 1 ]) y) (out (pos j + suc i , (root , 0)))) (sym (drp-op Γ i ρ)) t))
+            → enter (ev m (drops Γ i ρ) env) s (Zd j s y) (out (pos j + i , (root , 0)))
+  shown-drp [] i ρ T hs LT () s oks ry fy past
+  shown-drp (X ∷ Γ) i ρ T hs LT (there j) s oks {y} ry fy past =
+    subst (λ d → enter d s (Zd j (MG.Oq false ⊕ [ ix 1 ]) y) (out (suc (pos j) + i , (root , 0)))) (sym (drp-op Γ i ρ))
+      (MG.lift false (subst (λ x → enter (ev m (drops Γ (suc i) (λ j′ → ρ (there j′))) env) (MG.Oq false ⊕ [ ix 1 ]) (Zd j (MG.Oq false ⊕ [ ix 1 ]) y) (out (x , (root , 0)))) (+-suc (pos j) i)
+        (shown-drp Γ (suc i) (λ j′ → ρ (there j′)) (λ j′ → T (there j′)) (λ j′ → hs (there j′)) (λ j′ → LT (there j′)) j _ (MG.okL false) ry fy past)) tt)
+    where module MG = Two m (Side Γ i ρ) env g s oks
+  shown-drp (X ∷ Γ) i ρ T hs LT (here refl) s oks {y} ry fy past =
+    subst (λ d → enter d s (Zd {Γ = X ∷ Γ} (here refl) s y) (out v)) (sym (drp-op Γ i ρ)) (MG.lift true row tt)
     where
-      module MG = Two (λ b → ev m (Side Γ i ρ b) env) (λ b → inv-ev m (Side Γ i ρ b) env g) (λ b → shows-ev m (Side Γ i ρ b) env g) s oks
-      fq′ : Few (Truncate MG.MJ.JoinT) q
-      fq′ = subst (λ d → Few (enter d s) q) (drp-op Γ i ρ) fq
-  shown-drp (X ∷ Γ) i ρ T hs LT (here refl) s oks {y} ry fy past {q} fq zq κ =
-    MG.lift fq′ true row tt zq λ t → κ (subst (λ d → enter d s (Zd {Γ = X ∷ Γ} (here refl) s y) (out v)) (sym (drp-op Γ i ρ)) t)
-    where
-      module MG = Two (λ b → ev m (Side Γ i ρ b) env) (λ b → inv-ev m (Side Γ i ρ b) env g) (λ b → shows-ev m (Side Γ i ρ b) env g) s oks
-
-      fq′ : Few (Truncate MG.MJ.JoinT) q
-      fq′ = subst (λ d → Few (enter d s) q) (drp-op Γ i ρ) fq
+      module MG = Two m (Side Γ i ρ) env g s oks
 
       J : Pos
       J = (s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]

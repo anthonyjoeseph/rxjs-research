@@ -7,6 +7,9 @@
 
 module simultaneous.TrackHeld where
 
+open import simultaneous.CutEnv using (Finite; few; full; fin-sub; fin-ev)
+open import simultaneous.HeldMap using (module MapRun)
+open import Relation.Binary.PropositionalEquality using (subst₂)
 open import simultaneous.FlatCtx using (FlatCtx)
 open import Data.List using (List; []; _∷_; _++_; [_])
 import Data.List as L
@@ -65,12 +68,9 @@ open import denotation.Laws.Worlds using (PinBy; _⊑_; ⊑-trans; ⊑-snoc⁺; 
 open import denotation.Laws.Modulus using (≼-antisym; ≼-split)
 open import denotation.Events using (<ᵖ-apart)
 open import simultaneous.ScanLive using (LastIn)
-open import simultaneous.TrackShows using (pos; Jt; map-ev; module Two; module Mapped; module Trk; bare-work)
-open import simultaneous.HeldConnEv using (shows-ev)
-open import denotation.Laws.Worlds using (ok-step; full; inside-⊑)
+open import simultaneous.TrackShows using (pos; Jt; map-ev; module Two; module Trk)
+open import denotation.Laws.Worlds using (ok-step)
 open import denotation.Laws.Modulus using (≺→≼; entered-few)
-open import denotation.Laws.Shows using (Step)
-open import denotation.Laws.Lift using (few-lift; few-below)
 open import denotation.EmissionSet using (Truncate; MapT; map-out; map-skip; Work; Bare; skip; pin)
 open import Tree using (mergeᶠ)
 open import Data.Bool using (T; not)
@@ -157,7 +157,7 @@ inst-rl {y = y} (zs , refl) = inst-⊕ y zs
 
 module CombTrack (Φ : FlatCtx) where
   open FlatCtx Φ using (m; Γ; Δ; A; B; ρ; env; eh; ok; ok₃; M; P; R; c; env′; real; src; tk)
-  open CombSrc Φ using (I-M; module OE; module CS; toM; g₃; I-fed; module FM2; shTW)
+  open CombSrc Φ using (I-M; module OE; toM; g₃; fTW)
 
   -- Where the scan's source reads its watch, and the watch its trackers.
   T₀ Tt : Pos
@@ -185,14 +185,14 @@ module CombTrack (Φ : FlatCtx) where
     ; proper = λ c y → proj₂ y (proj₁ c)
     }
 
-  ShT : ∀ {X} (j′ : X ∈ Γ) → Shows (Ann (EnvHeld.bound eh j′))
-  ShT j′ = shows-ev (Bound.m b′) (annotate (Bound.src b′)) (Bound.env b′) (Bound.good b′) (Bound.at b′ ⊕ [ ix 1 ]) (ok-step (Bound.at b′) (Bound.ok b′))
+  FT : ∀ {X} (j′ : X ∈ Γ) → Finite (Ann (EnvHeld.bound eh j′))
+  FT j′ = fin-ev (Bound.m b′) (annotate (Bound.src b′)) (Bound.env b′) (proj₂ (Bound.good b′)) (Bound.at b′ ⊕ [ ix 1 ])
     where b′ = EnvHeld.bound eh j′
 
   nf-mono : ∀ {r k} → r ≼ k → Nl.¬ OE.TW.Failed k → Nl.¬ OE.TW.Failed r
   nf-mono {r} {k} rk nk (w , b′ , x , nb , wr) = nk (w , b′ , x , nb , ≺-≼-≺ {w} {r} {k} wr rk)
 
-  module MG = Two (λ b → ev m (fed tk b) env′) (λ b → inv-ev m (fed tk b) env′ g₃) (λ b → shows-ev m (fed tk b) env′ g₃) P ok₃
+  module MG = Two m (fed tk) env′ g₃ P ok₃
 
   jt : ℕ × Routes → Maybe (Input B)
   jt x = just (inj₂ x)
@@ -200,48 +200,16 @@ module CombTrack (Φ : FlatCtx) where
   fedT : ev m (fed tk true) env′ ≡ Op.map jt (ev m tk env′)
   fedT = map-ev m jt tk env′
 
-  module MP = Mapped jt (enter (ev m tk env′) T₀) (shows-ev m tk env′ g₃ T₀ (MG.okL true))
-
   Wt : Bool → Obs Timeline _ (ℕ × Routes)
   Wt b = if b then trackers Γ 0 ρ′ else drops Γ 0 ρ′
 
-  module MW = Two (λ b → ev m (Wt b) env′) (λ b → inv-ev m (Wt b) env′ g₃) (λ b → shows-ev m (Wt b) env′ g₃) T₀ (MG.okL true)
+  module MW = Two m Wt env′ g₃ T₀ (MG.okL true)
 
-  -- BELOW A POSITION no failure of the take precedes, with few rows of
-  -- the scan's source before it: few rows of the watch, and a row of
-  -- the watch a row of the scan.
-  module Lift {q} (nf : Nl.¬ OE.TW.Failed q) (fq : Few CS.M′ q) where
-    st5 : ∀ {k e} → OE.Fed′ k e → k ≺ q → Nl.¬ Nl.¬ Σ Pos λ z → Σ _ (OE.TW.TakeT z) × Step k z
-    st5 {k} {out b′} r kq κ′ with going b′ in gg
-    ... | true  = κ′ (k , (_ , OE.TW.pass r (Equivalence.from T-≡ gg) (nf-mono (≺→≼ {k} {q} kq) nf)) , inj₁ refl)
-    ... | false = nf (k , b′ , r , subst (λ x → T (not x)) (sym gg) tt , kq)
-    st5 {k} {skip}  r kq κ′ = κ′ (k , (_ , OE.TW.step r (nf-mono (≺→≼ {k} {q} kq) nf)) , inj₁ refl)
-    st5 {k} {end}   r kq κ′ = κ′ (k , (_ , OE.TW.tend r (nf-mono (≺→≼ {k} {q} kq) nf)) , inj₁ refl)
-    st5 {k} {pin s′} r kq κ′ =
-      κ′ (k , (_ , OE.TW.left r (nf-mono {s′} {q} (≺→≼ {s′} {q} (≼-≺-≺ {s′} {k} {q} (⊑-≼ {s′} {k} (inside-⊑ s′ k (pinF r))) kq)) nf) (pinF r)) , inj₁ refl)
-      where pinF = λ {k′} {r′} (x : OE.Fed′ k′ (pin r′)) → proj₂ (InvAt.pinned I-fed x)
-
-    f4 : Few OE.Fed′ q
-    f4 = few-below shTW fq st5
-
-    fm : Few (Truncate (MapT jt (enter (ev m tk env′) T₀))) q
-    fm = subst (λ d → Few (enter d T₀) q) fedT (MG.down f4 true)
-
-    fk : Few (enter (ev m tk env′) T₀) q
-    fk = MP.down fm
-
-    fkw : Few (Truncate MW.MJ.JoinT) q
-    fkw = subst (λ d → Few (enter d T₀) q) (watch-ev m Γ ρ′ env′) fk
-
-    lift-fed : ∀ {Z e″} → Z ≼ q → MapT jt (enter (ev m tk env′) T₀) Z e″ → Work e″ → Nl.¬ Nl.¬ OE.Fed′ Z e″
-    lift-fed {Z} {e″} Zq mr w κ′ = few-lift MP.sh fm mr Zq λ tm → MG.lift f4 true (subst (λ d → enter d T₀ Z e″) (sym fedT) tm) w Zq κ′
-
-    lift-tw : ∀ {Z e″} → Z ≼ q → OE.TW.TakeT Z e″ → Nl.¬ Nl.¬ M Z e″
-    lift-tw Zq tw κ′ = few-lift shTW fq tw Zq λ t → κ′ (toM t)
-
-    -- A row of the watch, a row of the scan.
-    lift-out : ∀ {Z x} → Z ≼ q → enter (ev m tk env′) T₀ Z (out x) → Nl.¬ Nl.¬ M Z (out (jt x))
-    lift-out Zq r κ′ = lift-fed Zq (map-out r) tt λ t4 → lift-tw Zq (OE.TW.pass t4 tt (nf-mono Zq nf)) κ′
+  -- A ROW OF THE WATCH, before a position no failure of the take
+  -- precedes, is a row of the scan.
+  lift-out : ∀ {q} → Nl.¬ OE.TW.Failed q → ∀ {Z x} → Z ≼ q → enter (ev m tk env′) T₀ Z (out x) → M Z (out (jt x))
+  lift-out nf Zq r = toM (full fTW (OE.TW.pass
+    (MG.lift true (subst (λ d → enter d T₀ _ _) (sym fedT) (MapRun.lift jt (ev m tk env′) T₀ r)) tt) tt (nf-mono Zq nf)))
 
   -- WHAT A TRACKER REPORTS: its binder's annotated row, one `sub` below it,
   -- the routes held past that row.
@@ -306,10 +274,10 @@ module CombTrack (Φ : FlatCtx) where
   -- instant, by that binder's drop.
   -- The annotation's end is past its gap row, its first end, and in its
   -- source's end instant; the drop sits one `sub` below it.
-  drop-met : ∀ {y i r} (R : Report y i r) → proj₂ (Report.a R) ≡ nothing → ∀ {v} → Nl.¬ OE.TW.Failed v → Few CS.M′ v
-           → Nl.¬ Nl.¬ Σ Pos λ z → instantOf z ≡ instantOf y × (v ≼ z ⊎ M z (Tr i (root , 0)) × y ≺ z × z ≺ v)
-  drop-met {y} {i} R na {v} nf fv κ =
-    [ (λ vz → κ (Zp , zy , inj₁ vz)) , (λ zv → shown zv λ mz → κ (Zp , zy , inj₂ (mz , yz , zv))) ]′ (≼-or-≻ v Zp)
+  drop-met : ∀ {y i r} (R : Report y i r) → proj₂ (Report.a R) ≡ nothing → ∀ {v} → Nl.¬ OE.TW.Failed v
+           → Σ Pos λ z → instantOf z ≡ instantOf y × (v ≼ z ⊎ M z (Tr i (root , 0)) × y ≺ z × z ≺ v)
+  drop-met {y} {i} R na {v} nf =
+    [ (λ vz → Zp , zy , inj₁ vz) , (λ zv → Zp , zy , inj₂ (shown zv , yz , zv)) ]′ (≼-or-≻ v Zp)
     where
       open Report R using (j; ya; a; ann; J; sits; spot; jy; idx)
       b = EnvHeld.bound eh j
@@ -335,11 +303,6 @@ module CombTrack (Φ : FlatCtx) where
       -- The annotation's end is its first.
       pe : Proper (Ann b) yE end
       pe = aE , λ {c} ce → [ (λ yc → yc) , (λ cy → ⊥-elim (no-pin (InvAt.quiet IA ce aE cy))) ]′ (≼-or-≻ yE c)
-
-      fy : Few (Proper (Ann b)) yE
-      fy = proj₁ F , λ pk lt → proj₂ F (proj₁ pk) lt
-        where F = entered-few (ev (Bound.m b) (annotate (Bound.src b)) (Bound.env b)) (Bound.at b ⊕ [ ix 1 ]) {e = end}
-                    (λ {k} {e′} → full {q = yE} {e = end} tt {k} {e′}) aE
 
       Zp : Pos
       Zp = Zd j Td yE
@@ -375,17 +338,12 @@ module CombTrack (Φ : FlatCtx) where
              (zd-after j Td yE)
 
       -- Past the drop, the drop is a row of the scan.
-      shown : Zp ≺ v → Nl.¬ Nl.¬ M Zp (Tr i (root , 0))
-      shown zv κ′ =
-        D.shown-drp Γ 0 ρ′ (λ j′ → Ann (EnvHeld.bound eh j′)) (λ j′ → Bound.is (EnvHeld.bound eh j′)) LT j Td (MW.okL false)
-          pe fy past (MW.down fkw false) Zv λ r → MW.lift fkw false r tt Zv λ t →
-            lift-out Zv (row-is {p = T₀} {Zp} {out (pos j + 0 , (root , 0))} (sym (watch-ev m Γ ρ′ env′)) t) λ mz →
-              κ′ (subst (λ n → M Zp (Tr n (root , 0))) (trans (+-identityʳ (pos j)) idx) mz)
+      shown : Zp ≺ v → M Zp (Tr i (root , 0))
+      shown zv = subst (λ n → M Zp (Tr n (root , 0))) (trans (+-identityʳ (pos j)) idx)
+        (lift-out nf (≺→≼ {Zp} {v} zv) (row-is {p = T₀} {Zp} {out (pos j + 0 , (root , 0))} (sym (watch-ev m Γ ρ′ env′)) (MW.lift false r tt)))
         where
-          module D = Drp m env′ g₃
-          open Lift nf fv
-          Zv : Zp ≼ v
-          Zv = ≺→≼ {Zp} {v} zv
+          r = Drp.shown-drp m env′ g₃ Γ 0 ρ′ (λ j′ → Ann (EnvHeld.bound eh j′)) (λ j′ → Bound.is (EnvHeld.bound eh j′)) LT j Td (MW.okL false)
+                pe (few (fin-sub (λ x → _ , proj₁ x) (FT j))) past
 
   -- A tracker's row is its binder's annotated row, re-keyed; a drop's
   -- holds no route, and lies past its binder's rows.
@@ -398,66 +356,31 @@ module CombTrack (Φ : FlatCtx) where
     track-row {y} {i} {r} x | inj₁ (_ , j , c , a , w , tc , refl , refl , sp , wc) =
       inj₁ (record { j = j ; idx = sym (+-identityʳ (pos j)) ; ya = c ; a = a ; ann = tc ; held = refl ; J = w ; sits = refl ; spot = sp ; jy = wc })
 
-  -- A TRACKER SHOWS ITS BINDER'S ANNOTATED ROW past where it reads,
-  -- below that row, before a position no failure of the take precedes,
-  -- with few of its rows before it: a value as its routes, a silent row
-  -- silent.  A value of the annotation past where the tracker reads
-  -- bounds the annotated rows it never shows.
-  tr-shown : ∀ {X} (j : X ∈ Γ) → (Σ Pos λ y₀ → Σ (AIE X) λ a₀ → Ann (EnvHeld.bound eh j) y₀ (out a₀) × Jt j Tt ≺ y₀)
-           → ∀ {Y e₁} → Proper (Ann (EnvHeld.bound eh j)) Y e₁ → (e₁ ≡ end → ⊥) → Jt j Tt ≺ Y
-           → ∀ {q} → Nl.¬ OE.TW.Failed q → Few CS.M′ q → (Y ⊕ [ sub (Jt j Tt) ]) ≺ q
-           → Nl.¬ Nl.¬ (Σ (Ev (Maybe (Input B))) λ e′ → M (Y ⊕ [ sub (Jt j Tt) ]) e′ × (Visible e₁ → Visible e′)
-                               × (Visible e′ → Σ Routes λ r′ → e′ ≡ Tr (pos j) r′))
-  tr-shown j (y₀ , a₀ , ay₀ , jy₀) {Y} {e₁} py ne jY {q} nf fq yq κ =
-    TS.shown-trk Γ 0 ρ′ (λ j′ → Ann (EnvHeld.bound eh j′)) (λ j′ → Bound.is (EnvHeld.bound eh j′)) LT ShT j Tt (MW.okL true)
-      (y₀ , entered-few (ev (Bound.m bj) (annotate (Bound.src bj)) (Bound.env bj)) (Bound.at bj ⊕ [ ix 1 ]) {e = out a₀}
-              (λ {k} {e′} → full {q = y₀} {e = out a₀} tt {k} {e′}) ay₀ , jy₀)
-      py ne jY fkt Zq λ (e′ , r , b , v₁ , v₂) → MW.lift fkw true r (bare-work b) Zq λ t → fin (subst (λ d → enter d T₀ Z e′) (sym (watch-ev m Γ ρ′ env′)) t) b v₁ v₂ κ
+  -- A TRACKER SHOWS ITS BINDER'S ANNOTATED VALUE past where it reads, as
+  -- its routes, below that row, before a position no failure of the take
+  -- precedes.
+  tr-shown : ∀ {X} (j : X ∈ Γ) {Y a} → Proper (Ann (EnvHeld.bound eh j)) Y (out a) → Jt j Tt ≺ Y
+           → ∀ {q} → Nl.¬ OE.TW.Failed q → (Y ⊕ [ sub (Jt j Tt) ]) ≺ q → M (Y ⊕ [ sub (Jt j Tt) ]) (Tr (pos j) (routes-past a))
+  tr-shown j {Y} {a} py jY {q} nf yq =
+    subst (λ n → M Z (Tr n (routes-past a))) (+-identityʳ (pos j))
+      (lift-out nf (≺→≼ {Z} {q} yq) (row-is {p = T₀} {Z} (sym (watch-ev m Γ ρ′ env′)) (MW.lift true
+        (Trk.shown-trk m env′ g₃ Γ 0 ρ′ (λ j′ → Ann (EnvHeld.bound eh j′)) (λ j′ → Bound.is (EnvHeld.bound eh j′)) FT j Tt (MW.okL true) py jY) tt)))
     where
-      bj = EnvHeld.bound eh j
-
-      module TS = Trk m env′ g₃
-
       Z : Pos
       Z = Y ⊕ [ sub (Jt j Tt) ]
 
-      Zq : Z ≼ q
-      Zq = ≺→≼ {Z} {q} yq
-
-      open Lift nf fq
-
-      fkt : Few (enter (ev m (trackers Γ 0 ρ′) env′) Tt) q
-      fkt = MW.down fkw true
-
-      re : ∀ {x : ℕ × Routes} {n r′} → _≡_ {A = Ev (ℕ × Routes)} (out x) (out (n + 0 , r′)) → out (just (inj₂ x)) ≡ Tr n r′
-      re {n = n} {r′} refl = cong (λ k → Tr k r′) (+-identityʳ n)
-
-      fin : ∀ {e′} → enter (ev m tk env′) T₀ Z e′ → Bare e′ → (Visible e₁ → Visible e′) → (Visible e′ → Σ Routes λ r′ → e′ ≡ out (pos j + 0 , r′))
-          → Nl.¬ Nl.¬ (Σ (Ev (Maybe (Input B))) λ e″ → M Z e″ × (Visible e₁ → Visible e″) × (Visible e″ → Σ Routes λ r′ → e″ ≡ Tr (pos j) r′))
-      fin {out x} r _ _ v₂ κ′ = lift-out Zq r λ mz →
-        κ′ (_ , mz , (λ _ → tt) , λ _ → proj₁ (v₂ tt) , re (proj₂ (v₂ tt)))
-      fin {skip}  r _ v₁ _ κ′ = lift-fed Zq (map-skip r) tt λ t4 → lift-tw Zq (OE.TW.step t4 (nf-mono Zq nf)) λ mz →
-        κ′ (_ , mz , v₁ , λ ())
-      fin {pin _} r () _ _
-      fin {end}   r () _ _
-
-  -- PAST THE ROW REPORTED, THE SAME TRACKER SHOWS EACH SOURCE ROW the
-  -- binder's source has few rows before and that lies before a position
-  -- of the scan's source no failure of its take precedes, with few of its
-  -- rows before it, not above it: the annotation shows the row below it,
-  -- and the tracker that annotated row.
+  -- PAST THE ROW REPORTED, THE SAME TRACKER SHOWS EACH SHOWN SOURCE ROW
+  -- of its binder that lies before a position of the scan's source no
+  -- failure of its take precedes, not above it: the annotation shows the
+  -- row below it, and the tracker that annotated row.
   track-shows : ∀ {y i r} (R : Report y i r) {pre w e} → Met (Src (EnvHeld.bound eh (Report.j R))) (pre ++ [ (w , e) ])
-              → Rl (Report.ya R) w → ∀ {k eₖ} → Src (EnvHeld.bound eh (Report.j R)) k eₖ → w ≺ k
-              → Few (Src (EnvHeld.bound eh (Report.j R))) k → (∀ {c₁} → Src (EnvHeld.bound eh (Report.j R)) c₁ end → k ≼ c₁)
-              → ∀ {q} → Nl.¬ OE.TW.Failed q → Few CS.M′ q → k ≺ q → (Σ Path (λ ys → q ≡ k ⊕ ys) → ⊥)
-              → (Silent eₖ → ∀ {y′} → Rl y′ k → Few M y′)
-              → Nl.¬ Nl.¬ (Σ Path λ zs → Σ (Ev (Maybe (Input B))) λ e′ → M (k ⊕ zs) e′ × (Visible eₖ → Visible e′)
-                           × (Visible e′ → Σ Routes λ r′ → e′ ≡ Tr i r′))
-  track-shows R {pre} {w} {e} srun (zsₐ , ya≡) {k} sk wk fk lv {q} nf fq kq nu _ κ =
-    ann-under bj sk lv fk λ (zs , e₁ , pa , ne₁ , ve) →
-      tr-shown (Report.j R) (Report.ya R , Report.a R , Report.ann R , subst (_≺ Report.ya R) (Report.spot R) (Report.jy R)) pa ne₁ (jY zs) nf fq (Yq zs) λ (e′ , mz , v₁ , v₂) →
-        κ (zs ++ [ sub Jj ] , e′ , subst (λ z → M z e′) (⊕-assoc k zs [ sub Jj ]) mz , (λ v → v₁ (ve v)) ,
-           λ v → proj₁ (v₂ v) , subst (λ n → e′ ≡ Tr n (proj₁ (v₂ v))) (Report.idx R) (proj₂ (v₂ v)))
+              → Rl (Report.ya R) w → ∀ {k eₖ} → Src (EnvHeld.bound eh (Report.j R)) k eₖ → Visible eₖ → w ≺ k
+              → ∀ {q} → Nl.¬ OE.TW.Failed q → k ≺ q → (Σ Path (λ ys → q ≡ k ⊕ ys) → ⊥)
+              → Nl.¬ Nl.¬ (Σ Path λ zs → Σ Routes λ r′ → M (k ⊕ zs) (Tr i r′))
+  track-shows R {pre} {w} {e} srun (zsₐ , ya≡) {k} sk vk wk {q} nf kq nu κ =
+    ann-under bj sk vk λ (zs , a , pa) →
+      κ (zs ++ [ sub Jj ] , routes-past a ,
+         subst₂ (λ z n → M z (Tr n (routes-past a))) (⊕-assoc k zs [ sub Jj ]) (Report.idx R) (tr-shown (Report.j R) pa (jY zs) nf (Yq zs)))
     where
       bj = EnvHeld.bound eh (Report.j R)
       open SrcLaws bj using (past)
@@ -480,7 +403,7 @@ module CombTrack (Φ : FlatCtx) where
   -- THE REPORT, WHERE THE SCAN STANDS: the last report of tracker `i` in
   -- the rows `rx₁` met, all before `q`, which no failure of the take
   -- precedes and every visible row past them reaches.
-  module At rx₁ {q} (m₁ : Met M rx₁) (bl : ∀ {k e} → (k , e) ∈ rx₁ → k ≺ q) (nf : Nl.¬ OE.TW.Failed q) (Fq : Few M q)
+  module At rx₁ {q} (m₁ : Met M rx₁) (bl : ∀ {k e} → (k , e) ∈ rx₁ → k ≺ q) (nf : Nl.¬ OE.TW.Failed q)
             (lq : ∀ {k e} → M k e → Visible e → After (cursor nothing rx₁) k → q ≼ k) {i r} (li : LastIn i r rx₁) where
 
     xs = proj₁ li
@@ -520,9 +443,6 @@ module CombTrack (Φ : FlatCtx) where
 
       b = EnvHeld.bound eh j
 
-      fq : Few CS.M′ q
-      fq = proj₁ Fq , λ m′ lt → proj₂ Fq (toM m′) lt
-
       -- Where the scan stands lies past the tracker's row.
       yq : y ≺ q
       yq = bl y∈
@@ -552,23 +472,23 @@ module CombTrack (Φ : FlatCtx) where
         wq : w ≺ q
         wq = ≼-≺-≺ {w} {y} {q} (⊑-≼ {w} {y} (zs₀ ++ [ sub J ] , y≡)) yq
 
-        shown : ∀ {k eₖ} → Src b k eₖ → w ≺ k → Few (Src b) k → (∀ {c₁} → Src b c₁ end → k ≼ c₁) → k ≺ q
-              → (Σ Path (λ ys′ → q ≡ k ⊕ ys′) → ⊥) → (Silent eₖ → ∀ {y′} → Rl y′ k → Few M y′)
-              → Nl.¬ Nl.¬ (Σ Path λ zs → Σ (Ev (Maybe (Input B))) λ e′ → M (k ⊕ zs) e′ × (Visible eₖ → Visible e′)
+        shown : ∀ {k eₖ} → Src b k eₖ → Visible eₖ → w ≺ k → (∀ {c₁} → Src b c₁ end → k ≼ c₁) → k ≺ q
+              → (Σ Path (λ ys′ → q ≡ k ⊕ ys′) → ⊥)
+              → Nl.¬ Nl.¬ (Σ Path λ zs → Σ (Ev (Maybe (Input B))) λ e′ → M (k ⊕ zs) e′ × Visible e′
                            × (Visible e′ → After (cursor nothing rx₁) (k ⊕ zs)))
-        shown {k} sk wk fk lv kq nu sf h =
-          track-shows Rp srun (zs₀ , ya≡) sk wk fk lv nf fq kq nu sf
-            λ (zs , e′ , mz , vv , tr) → h (zs , e′ , mz , vv , λ v′ → past-last mz (tr v′) (y≺ zs sk wk))
+        shown sk vk wk _ kq nu h =
+          track-shows Rp srun (zs₀ , ya≡) sk vk wk nf kq nu
+            λ (zs , r′ , mz) → h (zs , _ , mz , tt , λ _ → past-last mz (r′ , refl) (y≺ zs sk wk))
 
         open IdleAt b srun ne (cursor-snoc nothing pre) (∈-++⁺ʳ pre (here refl)) M (λ z e′ → Visible e′ → After (cursor nothing rx₁) z)
-                    Fq wq (λ r′ v′ a′ → lq r′ v′ (a′ v′)) shown using (goal) public
+                    wq (λ r′ v′ a′ → lq r′ v′ (a′ v′)) shown using (goal) public
 
       -- A REPORT OF THE SOURCE'S END: the source idles at its end, and the
       -- scan stands in the end's instant, its drop not yet met.
       module End {pre w} (srun : Met (Src b) (pre ++ [ (w , end) ])) (zs₀ : Path) (ya≡ : ya ≡ w ⊕ zs₀) (na : proj₂ a ≡ nothing) where
         src-idle : proj₂ (cnt pre) ≡ 0 ⊎ proj₁ (cnt pre) ≡ nameOf w
         src-idle with run-tail pre srun
-        ... | (sw , _ , aw , lw) ∷ᴿ _ = Held.idle (SrcLaws.HS b) (run-prefix pre srun) (pre-noend pre srun) (proj₂ sw) aw lw
+        ... | (_ , _ , aw , lw) ∷ᴿ _ = Held.idle (SrcLaws.HS b) (run-prefix pre srun) (pre-noend pre srun) aw lw
 
         y≡ : y ≡ w ⊕ (zs₀ ++ [ sub J ])
         y≡ = trans sits (trans (cong (_⊕ [ sub J ]) ya≡) (⊕-assoc w zs₀ [ sub J ]))
@@ -580,8 +500,7 @@ module CombTrack (Φ : FlatCtx) where
         fin zy (inj₂ (mz , yz , zq)) = ⊥-elim (lq mz tt (past-last mz (_ , refl) yz) zq)
 
         goal : proj₂ (cnt pre) ≡ 0 ⊎ proj₁ (cnt pre) ≡ nameOf q
-        goal = decidable-stable ((proj₂ (cnt pre) ℕ≟ 0) ⊎-dec (proj₁ (cnt pre) ≟ᵖ nameOf q)) λ ng →
-          drop-met Rp na nf fq λ (_ , zy , c) → ng (fin zy c)
+        goal = let (_ , zy , c) = drop-met Rp na nf in fin zy c
 
       -- The annotation's row, taken apart as an argument.
       from-row : ∀ {r′ me} → r ≡ routes-past (r′ , me) → (me ≡ nothing → proj₂ a ≡ nothing)
@@ -606,7 +525,7 @@ module CombTrack (Φ : FlatCtx) where
     ... | inj₁ Rp = WithRep.held′ Rp
     ... | inj₂ (z , _) = inj₁ z
 
-  track-held : ∀ rx₁ {q} → Met M rx₁ → (∀ {k e} → (k , e) ∈ rx₁ → k ≺ q) → Nl.¬ OE.TW.Failed q → Few M q
+  track-held : ∀ rx₁ {q} → Met M rx₁ → (∀ {k e} → (k , e) ∈ rx₁ → k ≺ q) → Nl.¬ OE.TW.Failed q
              → (∀ {k e} → M k e → Visible e → After (cursor nothing rx₁) k → q ≼ k) → ∀ {i r} → LastIn i r rx₁
              → proj₂ r ≡ 0 ⊎ proj₁ r ≡ nameOf q
-  track-held rx₁ m₁ bl nf Fq lq li = At.held′ rx₁ m₁ bl nf Fq lq li
+  track-held rx₁ m₁ bl nf lq li = At.held′ rx₁ m₁ bl nf lq li

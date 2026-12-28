@@ -8,6 +8,7 @@
 -- source's (`HeldJoin`).
 module simultaneous.HeldRead where
 
+open import simultaneous.CutEnv using (few; fin-ev; inv-under)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.List.Properties using (++-assoc)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ)
@@ -65,17 +66,16 @@ open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Held; nameOf)
 open import simultaneous.Relabel using (Same)
 open import simultaneous.HeldTake using (name-ext)
-open import simultaneous.CutEnv using (inv-ev; upto; ev; good-cons)
+open import simultaneous.CutEnv using (inv-ev; upto; ev)
 open import simultaneous.HeldBase using (Bound; Ann; s₀; Src; sbOf)
 import Relation.Nullary as Nl
 
 open import Data.List.Properties using (∷ʳ-injective; map-++)
 open import Data.Unit using (tt)
 open import denotation.EmissionSet using (DenEnv; Few; module Connecting; skip; pin)
-open import denotation.Laws.Worlds using (InvD; Lawful; _∪ʰ_; Ok; world-after; full)
+open import denotation.Laws.Worlds using (InvD; Lawful; _∪ʰ_; Ok; world-after)
 open import denotation.Read using (Visible)
 open import denotation.Laws.Modulus using (≺-trans)
-open import simultaneous.HeldConnEv using (shows-ev)
 open import simultaneous.HeldConnect using (module ConnRun)
 open import simultaneous.HeldMap using (module MapRun; mapEv; mapRows)
 open import simultaneous.HeldHot using (module HotRun)
@@ -214,13 +214,12 @@ module AnnConn {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
   Is = subst (InvD (Hots env)) (ev-mj m src env) (inv-ev m (map just src) env good)
 
   IF : ∀ {t : EmissionSet (Maybe (IE X))} → Lawful t → InvD (Hots env ∪ʰ t) (Fm m env (hot t))
-  IF {t} L = subst (InvD (Hots env ∪ʰ t)) (ev-body m env (hot t))
-               (inv-ev m (concatˢ (connected (here refl)) (of (nothing ∷ []))) (hot t ∷ᵉ env) (good-cons L good))
+  IF {t} L = subst (InvD (Hots env ∪ʰ t)) (ev-body m env (hot t)) (inv-under m (concatˢ (connected (here refl)) (of (nothing ∷ []))) env good L)
 
-  sh : Shows (enter (Op.map just D) r₁)
-  sh = subst (λ D′ → Shows (enter D′ r₁)) (ev-mj m src env) (shows-ev m (map just src) env good r₁ (ok-step a₁ ok₁))
+  fσ : ∀ {v} → Few (enter (Op.map just D) r₁) v
+  fσ {v} = subst (λ D′ → Few (enter D′ r₁) v) (ev-mj m src env) (few (fin-ev m (map just src) env (proj₂ good) r₁))
 
-  module CR = ConnRun (Op.map just D) (Fm m {X = X} env) Is IF a₁ ok₁ sh
+  module CR = ConnRun (Op.map just D) (Fm m {X = X} env) Is IF a₁ ok₁ fσ
   module MR = MapRun just D r₁
 
   σ : EmissionSet (Maybe (IE X))
@@ -238,17 +237,11 @@ module AnnConn {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
   e₁≺r : e₁ ≺ r₁
   e₁≺r = subst (_≺ r₁) (sym (⊕-assoc a₁ [ ix 0 ] [ last ])) (≺-part a₁ [ last ] [] refl)
 
-  few-vis : ∀ {y e} → σ y e → Visible e → Few σ y
-  few-vis {q} {out x} y _ = entered-few (Op.map just D) r₁ (λ {k} {e′} → full {Maybe (IE X)} {q} {out x} tt {k} {e′}) y
-  few-vis {q} {end}   y _ = entered-few (Op.map just D) r₁ (λ {k} {e′} → full {Maybe (IE X)} {q} {end} tt {k} {e′}) y
-  few-vis {e = skip}  _ ()
-  few-vis {e = pin _} _ ()
-
   proper-vis : ∀ {c y e} → σ c end → σ y e → Visible e → y ≼ c
   proper-vis sc sy v cy with InvAt.quiet Iσ sc sy cy
   ... | _ , refl , _ = v
 
-  module HR = HotRun σ sb (InvAt.flat Iσ) (InvAt.func Iσ) (λ {y} y′ → ≺-trans {sb} {r₁} {y} sb≺r (aft y′)) few-vis proper-vis
+  module HR = HotRun σ sb (InvAt.flat Iσ) (InvAt.func Iσ) (λ {y} y′ → ≺-trans {sb} {r₁} {y} sb≺r (aft y′)) (λ _ _ → fσ) proper-vis
 
   G : Bool → Den (Maybe (IE X))
   G = Gm m env (hot (Proper σ))

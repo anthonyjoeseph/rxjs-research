@@ -7,6 +7,7 @@
 -- its frame's first mark (`lane-start-at`).
 module simultaneous.LaneOnce where
 
+open import simultaneous.CutEnv using (GoodHot; good-proper; ok-body)
 open import Data.Bool using (Bool; true; false)
 open import Data.Empty using (⊥)
 open import Data.List using (List; []; _∷_; [_])
@@ -78,8 +79,8 @@ record LaneCtx : Set₁ where
     tp   : Placed Fr t₁
     ad   : Adm (Hots (hot t₂ ∷ hot t₁ ∷ env₀)) Fr
     cs   : List Pos
-    held : ∀ a {t} → Lawful t → HeldD (Hots (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀)) Fr (ev m (elab ρ₄ (f a)) (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀)) cs
-    placed : ∀ a {t} → Lawful t → PlacedD (Hots (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀)) Fr (ev m (elab ρ₄ (f a)) (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀))
+    held : ∀ a {t} → GoodHot t → HeldD (Hots (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀)) Fr (ev m (elab ρ₄ (f a)) (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀)) cs
+    placed : ∀ a {t} → GoodHot t → PlacedD (Hots (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀)) Fr (ev m (elab ρ₄ (f a)) (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀))
 
 module LaneOnce (Λ : LaneCtx) where
   open LaneCtx Λ
@@ -134,15 +135,6 @@ module LaneOnce (Λ : LaneCtx) where
     tS : EmissionSet ⊤
     tS = Proper (enter (ev m (empty {A = ⊤}) env₂) (P ⊕ [ ix 1 ]))
 
-    F : Den ⊤ → Den (IE B)
-    F h = ev m (flatMap (mergeᶠ (just 1)) (x a lanePart) (of (true ∷ false ∷ []))) (h ∷ env₂)
-
-    Is : InvD (Hots env₂) (ev m (empty {A = ⊤}) env₂)
-    Is = inv-ev m (empty {A = ⊤}) env₂ g₂
-
-    IF : ∀ {t} → Lawful t → InvD (Hots (hot t ∷ env₂)) (F (hot t))
-    IF L = inv-under m _ env₂ g₂ L
-
     ok₀ : Ok (Hots env₂) (s ⊕ [ ix 0 ])
     ok₀ = ok-in ok (InvAt.world Io xo) (InvAt.real Io xo)
       where
@@ -158,8 +150,8 @@ module LaneOnce (Λ : LaneCtx) where
     eP : Early P
     eP = early-inst [ ix 1 ] (early-inst [ ix 0 ] es)
 
-    Lt : Lawful tS
-    Lt = src-lawful {s = ev m (empty {A = ⊤}) env₂} {F = F} Is IF P okP
+    Lt : GoodHot tS
+    Lt = good-proper m (empty {A = ⊤}) env₂ g₂ (P ⊕ [ ix 1 ]) (ok-step P okP)
 
     tee : EndsEarly tS × (∀ {c} → tS c end → Fr c)
     tee = empty-ends m env₂ ad (P ⊕ [ ix 1 ]) (early-inst [ ix 1 ] eP) (Adm.step ad okP fP plain-ix)
@@ -177,7 +169,7 @@ module LaneOnce (Λ : LaneCtx) where
     ad′ = adm-∪ {t = tS} ad
 
     okP₀ : Ok (Hots env′) (P ⊕ [ ix 0 ])
-    okP₀ = body-ok {s = ev m (empty {A = ⊤}) env₂} {F = F} Is IF P okP
+    okP₀ = ok-body m (empty {A = ⊤}) env₂ g₂ P okP
 
     okQ : Ok (Hots env′) Q
     okQ = ok-step (P ⊕ [ ix 0 ]) okP₀

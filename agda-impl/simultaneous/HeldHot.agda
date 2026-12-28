@@ -8,11 +8,10 @@
 module simultaneous.HeldHot where
 
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; _++_; [_])
+open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈-++⁺ˡ; ∈-++⁺ʳ)
-open import Data.List.Relation.Unary.Any using (here; there; any?)
+open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (_≟_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
@@ -22,16 +21,15 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 open import Relation.Nullary.Decidable using (decidable-stable; _⊎-dec_)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_; _∙_; Path; Label; sub; _⊕_)
+open import denotation.Position using (Pos; root; _≟ᵖ_; Path; Label; sub; _⊕_)
 open import denotation.Events using (Timeline; fresh; <ᵖ-down; <ᵖ-apart)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; pin; end; Few; Reach; Proper; Rejoin; shown; heard; ended; late; hot; Bare; Unpinned;
   enter; _≺_; _≼_)
 open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
-open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ≼-or-≻; ≼-split; ≼-antisym; ≺-ext; entered-few)
+open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ≼-or-≻; ≼-split; ≺-ext; entered-few)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊕-identityʳ; ⊕-injˡ; full)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Relations using (Met)
-open import simultaneous.Readings using (parent; parent-snoc)
 open import simultaneous.Routed using (Held; Idle; cnt; nameOf; nm; opos; exI-ext)
 open import simultaneous.Relabel using (EvSame; ev-out; ev-end; RowsAt; []ᵃ; _∷ᵃ_; cntAt; endAt; held-move)
 open import simultaneous.HeldConnect using (rootOf-ext; early-inst; same-refl)

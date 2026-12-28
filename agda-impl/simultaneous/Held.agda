@@ -5,6 +5,8 @@
 -- `defer` spending one of its depth.
 module simultaneous.Held where
 
+open import simultaneous.CutEnv using (GoodHot)
+open import simultaneous.HeldSrc using (module CombSrc)
 open import Data.Bool using (true; false)
 open import Data.List using ([]; _∷_; [_])
 import Data.List as L
@@ -23,8 +25,7 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; hot; enter; DenEnv; spin; Few; Proper; guard) renaming (body to d-body)
 open import simultaneous.CutEnv using (good-cons; GoodEnv; Cutoff; upto; ev; inv-ev)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful)
-open import denotation.Laws.Shows using (few-down)
-open import denotation.Laws.Worlds using (Hots; Ok; Lawful; InvAt; ok-step; ⊑-refl; ⊑-inside; _⊑_; join; step; here; inW; plain-ix)
+open import denotation.Laws.Worlds using (Hots; Ok; InvAt; ok-step; ⊑-refl; ⊑-inside; _⊑_; join; step; here; inW; plain-ix)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Sends using (Sort; own-in; shape; ashape; NoWrap; OwnRow)
 open import simultaneous.Routed using (Held; Early; ExI; atI; pastI; Adm; Placed; adm-∪)
@@ -58,20 +59,16 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 held-comb : (Φ : FlatCtx) → let open FlatCtx Φ in
             (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s)
           → FirstBegun eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ])
-          → HeldIn (Few R) scanned (P ∷ p₀₀ ∷ p₀ ∷ c ∷ p ∷ cs)
-held-comb Φ hs T₁ =
-  comb-held m op src env′ P _ (good-cons L₃ (good-cons L₂ (good-cons L₁ (good-cons L₀ gd)))) ok₃ (λ kw F → few-down F kw)
-    (CombDrop.comb Φ hs T₁) (CombIdle.scan-idle Φ)
-  where
-    open FlatCtx Φ
-    L₀ = src-lawful {A = ⊤} {B = ⊤} {s = ev m empty env} {F = λ h → ev m empty (h ∷ env)} (inv-ev m empty env gd) (λ L → inv-under m empty env gd L) p ok
+          → Held scanned (P ∷ p₀₀ ∷ p₀ ∷ c ∷ p ∷ cs)
+held-comb Φ hs T₁ = comb-held m op src env′ P _ (CombSrc.g₃ Φ) ok₃ (CombDrop.comb Φ hs T₁) (CombIdle.scan-idle Φ)
+  where open FlatCtx Φ
 
 -- THE TRIGGER FITS: its blocker's end is admissible, and the source below
 -- is held and placed where the bounded merge subscribes it.
 trig-fit : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs → GoodEnv env
          → (eh : EnvHeld ρ env cs) → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s)
          → ∀ p → Ok (Hots env) p → Fresh eh p → Early p
-         → (L₀ : Lawful (Proper (enter (ev m empty env) (p ⊕ [ ix 1 ]))))
+         → (L₀ : GoodHot (Proper (enter (ev m empty env) (p ⊕ [ ix 1 ]))))
          → FitD (Hots (hot (Proper (enter (ev m empty env) (p ⊕ [ ix 1 ]))) ∷ env)) (Fresh eh)
                 (ev m (flatMap (mergeᶠ (just 1)) (λ c → srcLane ρ s c) (of (true ∷ false ∷ []))) (hot (Proper (enter (ev m empty env) (p ⊕ [ ix 1 ]))) ∷ env))
 trig-fit m {A = A} ρ s env cs g eh hs p ok fr ep L₀ =
@@ -87,7 +84,7 @@ trig-fit m {A = A} ρ s env cs g eh hs p ok fr ep L₀ =
     eh₀ = eh-there σ₀ eh
     E = empty-ends m env (fresh-adm eh) (p ⊕ [ ix 1 ]) (early-inst [ ix 1 ] ep) (Adm.step (fresh-adm eh) ok fr plain-ix)
     lane : ∀ c → FitD (Hots (hot σ₀ ∷ env)) (Fresh eh) (ev m (srcLane ρ s c) (hot σ₀ ∷ env))
-    lane true  = blockE m σ₀ env ad₀ L₀ (proj₁ E) (proj₂ E)
+    lane true  = blockE m σ₀ env ad₀ (proj₁ L₀) (proj₁ E) (proj₂ E)
     lane false q okq fq eq = held-fit (IH.holds (hs (λ i → there (ρ i))) (hot σ₀ ∷ env) cs g₀ eh₀ q okq fq eq)
                                       (IH.placed (hs (λ i → there (ρ i))) (hot σ₀ ∷ env) cs g₀ eh₀ q okq fq eq)
 
@@ -114,8 +111,8 @@ module Flat (m : Cutoff) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X 
     hn : EnvHeld (λ i → there (ρ i)) env₀ cs
     hn = eh-there σ₀ eh
 
-  module _ (L₀ : Lawful σ₀) (ok₀ : Ok (Hots env₀) c) (ep₀ : Early c) where
-    ctx : (L₁ : Lawful σ₁) (L₂ : Lawful σ₂) (L₃ : Lawful σ₃) → Ok (Hots (hot σ₁ ∷ env₀)) p₀ → Ok (Hots (hot σ₂ ∷ hot σ₁ ∷ env₀)) p₀₀
+  module _ (L₀ : GoodHot σ₀) (ok₀ : Ok (Hots env₀) c) (ep₀ : Early c) where
+    ctx : (L₁ : GoodHot σ₁) (L₂ : GoodHot σ₂) (L₃ : GoodHot σ₃) → Ok (Hots (hot σ₁ ∷ env₀)) p₀ → Ok (Hots (hot σ₂ ∷ hot σ₁ ∷ env₀)) p₀₀
         → Ok (Hots env′) P → Early P → FlatCtx
     ctx L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃ = flatCtx m ρ op f s env cs g eh hf p ok fr ep
       (held-trigger m ρ s env cs p g ok ep (fresh-adm eh) fr (Src.holds env₀ cs (good-cons L₀ g) hn))
@@ -127,10 +124,10 @@ module Flat (m : Cutoff) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X 
     begun : FirstBegun eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ])
     begun = first-trigger m ρ s env cs p g ok ep eh fr (Src.first env₀ cs (good-cons L₀ g) hn)
 
-  g₁ : Lawful σ₀ → Lawful σ₁ → GoodEnv (hot σ₁ ∷ env₀)
+  g₁ : GoodHot σ₀ → GoodHot σ₁ → GoodEnv (hot σ₁ ∷ env₀)
   g₁ L₀ L₁ = good-cons L₁ (good-cons L₀ g)
 
-  g₂ : Lawful σ₀ → Lawful σ₁ → Lawful σ₂ → GoodEnv (hot σ₂ ∷ hot σ₁ ∷ env₀)
+  g₂ : GoodHot σ₀ → GoodHot σ₁ → GoodHot σ₂ → GoodEnv (hot σ₂ ∷ hot σ₁ ∷ env₀)
   g₂ L₀ L₁ L₂ = good-cons L₂ (g₁ L₀ L₁)
 
   T : EmissionSet (IE B)
@@ -167,11 +164,11 @@ module Flat (m : Cutoff) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X 
 
   holds : Held T (p ∷ cs)
   holds =
-    conn-ev m empty _ env cs g p ok ep λ L₀ ok₀ ep₀ → held-in (
-      conn-ev m trig _ _ (p ∷ cs) (good-cons L₀ g) c ok₀ ep₀ λ L₁ ok₁ ep₁ → held-in (
-        conn-ev m closer _ _ (c ∷ p ∷ cs) (g₁ L₀ L₁) p₀ ok₁ ep₁ λ L₂ ok₂ ep₂ → held-in (
+    conn-ev m empty _ env cs g p ok ep λ L₀ ok₀ ep₀ →
+      conn-ev m trig _ _ (p ∷ cs) (good-cons L₀ g) c ok₀ ep₀ λ L₁ ok₁ ep₁ →
+        conn-ev m closer _ _ (c ∷ p ∷ cs) (g₁ L₀ L₁) p₀ ok₁ ep₁ λ L₂ ok₂ ep₂ →
           conn-ev m real _ _ (p₀ ∷ c ∷ p ∷ cs) (g₂ L₀ L₁ L₂) p₀₀ ok₂ ep₂ λ L₃ ok₃ ep₃ →
-            held-comb (ctx L₀ ok₀ ep₀ L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃) hs (begun L₀ ok₀ ep₀))))
+            held-comb (ctx L₀ ok₀ ep₀ L₁ L₂ L₃ ok₁ ok₂ ok₃ ep₃) hs (begun L₀ ok₀ ep₀)
 
   -- It sends rows of every sort its source and lanes send.
   sends : ∀ (S : Sort) → SendsAt eh S T p

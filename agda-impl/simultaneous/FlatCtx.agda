@@ -6,6 +6,8 @@
 -- copied onto the type of each definition beneath it.
 module simultaneous.FlatCtx where
 
+open import simultaneous.CutEnv using (GoodHot)
+open import Data.Product using (proj₁)
 open import Data.List using (List; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
@@ -67,10 +69,19 @@ record FlatCtx : Set₁ where
   field
     H₁  : Held (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) ((c ⊕ [ ix 1 ]) ∷ p ∷ cs)
     tp  : Placed (Fresh eh) σ₁
-    L₁  : Lawful σ₁
-    L₂  : Lawful σ₂
-    L₃  : Lawful σ₃
+    G₁  : GoodHot σ₁
+    G₂  : GoodHot σ₂
+    G₃  : GoodHot σ₃
     ok₁ : Ok (Hots (hot σ₁ ∷ env₀)) p₀
     ok₂ : Ok (Hots (hot σ₂ ∷ hot σ₁ ∷ env₀)) p₀₀
     ok₃ : Ok (Hots env′) P
     ep₃ : Early P
+
+  L₁ : Lawful σ₁
+  L₁ = proj₁ G₁
+
+  L₂ : Lawful σ₂
+  L₂ = proj₁ G₂
+
+  L₃ : Lawful σ₃
+  L₃ = proj₁ G₃
