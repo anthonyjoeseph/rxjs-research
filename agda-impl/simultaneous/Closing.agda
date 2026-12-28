@@ -847,7 +847,7 @@ cnt-snoc r₁ k w = trans (cong (L.foldl count r₀) (values-++ r₁ [ (k , out 
 release-at : ∀ {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) {rx q} → Met (ranked (elaborated o)) rx
            → pending (proj₁ (after bstart (values (unrank rx)))) ≡ [] → lastValue valuesOf rx ≡ just q
            → Release o (unrank rx) q
-release-at {A} o {rx} {q} mxr pe lv with first-release o fin mxr pe lv
+release-at {A} o fin {rx} {q} mxr pe lv with first-release o fin mxr pe lv
 ... | r₁ , r₂ , k , mk , nk , a , j , sp , qm , none , lb , c =
   record { r₁ = r₁ ; r₂ = r₂ ; k = k ; mk = mk ; nk = nk ; split = sp ; past = qk ; none = none ; how = how c }
   where

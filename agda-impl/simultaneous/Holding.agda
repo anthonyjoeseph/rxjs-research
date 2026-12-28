@@ -71,7 +71,6 @@ open import denotation.Position using (Instant; cascade; last; _≟ⁱ_; lt; isL
 open import denotation.Simultaneity using (ℕ-lt)
 open import simultaneous.Routed using (Routing; r-begin; r-stop; r-over; r-subscribed; r-completed; c-stop; c-over; c-done; name-inst)
 open import simultaneous.Protocol using (Async; stamps-at; NameOk; sub-one)
-open import simultaneous.CutEnv using (upto)
 open import simultaneous.Closing using (last-at; Releases; now; wait; one≢[]; released-pending; after-++; row-of; split-at; module Open;
   cursor-≽; Covers; Dry; module Pass; few-past; maxᵖ; max-∈; max-≽; last-row; none-held; flush-settles; good-run)
 
@@ -577,7 +576,7 @@ batch-release {A} o fin {q} {vs} {p} y = of-row (EachRows.home-val proj₂ (scan
 
 batch-home : ∀ {A} (o : SObs [] A) (fin : FiniteInstants (plain o)) {q vs p} → batched o q (out (instEmit (value vs) p))
            → Σ Pos λ q′ → Σ A λ v → elaborated o q′ (out (instEmit (value v) p)) × instantOf q′ ≡ instantOf q
-batch-home {A} o {q} {vs} {p} xb = from-sent (batch-release o fin xb)
+batch-home {A} o fin {q} {vs} {p} xb = from-sent (batch-release o fin xb)
   where
     X = elaborated o
     fu = at-func (elaborate (plain o))
