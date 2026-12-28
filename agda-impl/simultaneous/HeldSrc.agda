@@ -193,7 +193,7 @@ module CombSrc (Φ : FlatCtx) where
   ... | r , dj = r , λ hh w ins → dj (inj₂ (inj₂ (inj₂ (inj₂ hh)))) (widen σ₃ (widen σ₂ (widen σ₁ (widen σ₀ w)))) ins
 
   I-S : InvAt (Hots env) Sw (enter (ev m tk env′) Sw)
-  I-S = inv-evʳ m tk env′ (λ i → InvD (Hots env) (lookup env′ i)) (λ n → watch-r Γ (λ i → there (there (there (there (ρ i))))) λ j → proj₁ (gd (ρ (∈-map⁺ AIE j))))
+  I-S = inv-evʳ m tk env′ (λ i → InvD (Hots env) (lookup env′ i)) (λ n → watch-r Γ (λ i → there (there (there (there (ρ i))))) λ j → proj₁ gd (ρ (∈-map⁺ AIE j)))
           (λ i u → u) Sw ok-S
 
   -- WHAT LEADS A WATCH ROW: a position leading where the source reads the

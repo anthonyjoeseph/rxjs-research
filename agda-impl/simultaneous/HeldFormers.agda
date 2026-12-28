@@ -205,14 +205,14 @@ held-cold m ρ c = ih (λ env cs g eh p ok fr ep →
 module OwnSame {A B : Set} {t : EmissionSet (IE A)} {t′ : EmissionSet (IE B)}
   (fu : ∀ {y e e″} → t y e → t y e″ → e ≡ e″)
   (row : ∀ {y e′} → t′ y e′ → Visible e′ → Σ (Ev (IE A)) λ e → t y e × EvSame {A} {B} e′ e)
-  (fwd : ∀ {k e} → t k e → Nl.¬ Nl.¬ Σ (Ev (IE B)) λ e′ → t′ k e′ × (Visible e → Visible e′))
+  (fwd : ∀ {k e} → t k e → Visible e → Nl.¬ Nl.¬ Σ (Ev (IE B)) λ e′ → t′ k e′ × Visible e′)
   (back : ∀ {rs′} → Met t′ rs′ → Σ _ λ rs → Met t rs × Rows≈ {A} {B} rs′ rs) where
 
   ev-begin : ∀ {e′ n} → EvSame {A} {B} e′ (out (instEmit (mark begin) n)) → e′ ≡ out (instEmit (mark begin) n)
   ev-begin (ev-out (same-mark f)) = cong (λ k → out (instEmit (mark begin) k)) (f refl)
 
   lift : ∀ {y n} → t y (out (instEmit (mark begin) n)) → Nl.¬ Nl.¬ t′ y (out (instEmit (mark begin) n))
-  lift b no = fwd b λ (e′ , x′ , vv) → let (e , x , se) = row x′ (vv tt) in
+  lift b no = fwd b tt λ (e′ , x′ , vv) → let (e , x , se) = row x′ vv in
     no (subst (t′ _) (ev-begin (subst (EvSame {A} {B} e′) (fu x b) se)) x′)
 
   leaves : ∀ {e′ e} → EvSame {A} {B} e′ e → Leaves e′ → Leaves e
@@ -276,14 +276,14 @@ unlisted-take-den incl kp d eh ul p ok fr ep (TakeWhile.fail x () _ _ , _) L cy
 own-map-den : ∀ {A B : Set} (f : A → B) (d : Den (IE A)) {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs}
               (eh : EnvHeld ρ env cs) → InvD (Hots env) d → OwnD eh d → OwnD eh (Op.map (mapIE f) d)
 own-map-den f d eh inv ow p ok fr ep =
-  OwnSame.own (InvAt.func (inv p ok)) (map-same f d p) (λ {k} {e} x no → no (_ , lift x , visible-map {g = mapIE f} e)) (map-back f d p) eh (ow p ok fr ep)
+  OwnSame.own (InvAt.func (inv p ok)) (map-same f d p) (λ {k} {e} x v no → no (_ , lift x , visible-map {g = mapIE f} e v)) (map-back f d p) eh (ow p ok fr ep)
   where
     open MapRun (mapIE f) d p
 
 own-held-map-den : ∀ {A B : Set} (f : A → B) (d : Den (IE A)) {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs}
                    (eh : EnvHeld ρ env cs) → InvD (Hots env) d → OwnHD eh d → OwnHD eh (Op.map (mapIE f) d)
 own-held-map-den f d eh inv ow p ok fr ep =
-  OwnSame.own-h (InvAt.func (inv p ok)) (map-same f d p) (λ {k} {e} x no → no (_ , lift x , visible-map {g = mapIE f} e)) (map-back f d p) eh (ow p ok fr ep)
+  OwnSame.own-h (InvAt.func (inv p ok)) (map-same f d p) (λ {k} {e} x v no → no (_ , lift x , visible-map {g = mapIE f} e v)) (map-back f d p) eh (ow p ok fr ep)
   where
     open MapRun (mapIE f) d p
 

@@ -27,7 +27,6 @@ open import denotation.Position using (Pos; ix; tick; _⊕_)
 open import denotation.Events using (Timeline; fixed; fresh)
 open import denotation.EmissionSet using (EmissionSet; out; Den; hot; enter; DenEnv; ⟦_⟧; Proper; _≼_)
 import denotation.EmissionSet as ES
-open import simultaneous.CutEnv using (good-cons; GoodEnv)
 open import denotation.Laws using (EnvAg; inv-cons; ag-cons; hot-causal; map-ag; scan-ag; take-ag; conn-ag; defer-ag; defer-lim; inv-⟦⟧)
 open import denotation.Laws.Modulus using (AgreeTo; ⟨_⟩; upto; AgreeTo-sym; AgreeTo-trans; ag-down; trunc-to; ≺→≼; ≼-refl)
 open import denotation.Laws.Worlds using (InvEnv; Ok; InvAt; InvD; Lawful; Hots; _∪ʰ_; world-after; ok-step; ok-in; inv-widen)
@@ -66,7 +65,7 @@ module _ {Γ A B} K n (f : A → Obs Timeline Γ B) {ρL : All Tb.Listed Γ} {ρ
 record Scope {Γ} (Q : Pos) (H : Pos → Set) (ρC ρD : DenEnv Γ) : Set₁ where
   field
     invC : InvEnv H ρC
-    good : GoodEnv ρD
+    good : InvEnv (Hots ρD) ρD
     hots : ∀ {h} → Hots ρD h → H h
     ag   : EnvAg Q ρC ρD
 open Scope
@@ -96,7 +95,7 @@ module Body {Γ A Q H} {ρC ρD : DenEnv Γ} (S : Scope Q H ρC ρD) K n (s : Ob
     where connected′ = empty {C = Timeline} {A = A}
 
   LD : Lawful σD
-  LD = src-lawful {s = ⟦ s ⟧ ρD} {F = λ h → ⟦ empty {C = Timeline} {A = A} ⟧ (h ∷ ρD)} ID (λ L → inv-⟦⟧ (empty {C = Timeline} {A = A}) (hot _ ∷ ρD) (good-cons L (good S))) p okD
+  LD = src-lawful {s = ⟦ s ⟧ ρD} {F = λ h → ⟦ empty {C = Timeline} {A = A} ⟧ (h ∷ ρD)} ID (λ L → inv-⟦⟧ (empty {C = Timeline} {A = A}) (hot _ ∷ ρD) (inv-cons L (good S))) p okD
 
   H′ : Pos → Set
   H′ = (H ∪ʰ σC) ∪ʰ σD
@@ -104,7 +103,7 @@ module Body {Γ A Q H} {ρC ρD : DenEnv Γ} (S : Scope Q H ρC ρD) K n (s : Ob
   scope : Scope Q H′ (hot σC ∷ ρC) (hot σD ∷ ρD)
   scope = record
     { invC = λ i → inv-widen {t = σD} {d = lookup (hot σC ∷ ρC) i} (inv-cons {ρ = ρC} LC (invC S) i)
-    ; good = good-cons LD (good S)
+    ; good = inv-cons LD (good S)
     ; hots = λ { (inj₁ x) → inj₁ x ; (inj₂ h) → inj₂ (inj₂ (hots S h)) }
     ; ag   = ag-cons (hot-causal (proper-ag aσ)) (ag S) }
 

@@ -6,7 +6,7 @@
 -- and so for a held binder's row (`own-conn-h`).
 module simultaneous.ConnOwn where
 
-open import simultaneous.CutEnv using (GoodHot; good-proper; ok-body; fin-ev; few)
+open import simultaneous.CutEnv using (inv-under; GoodHot; good-proper; ok-body; fin-ev; few)
 open import denotation.Laws.Cut using (cutev)
 open import Data.List using (_∷_; [_])
 import Data.List as L
@@ -26,7 +26,7 @@ open import simultaneous.HeldConnect using (early-inst; module ConnRun)
 open import simultaneous.HeldBase using (EnvHeld)
 open import simultaneous.HeldFirst using (Own; OwnH)
 open import denotation.EmissionSet using (module Connecting)
-open import Data.Product using (_,_)
+open import Data.Product using (proj₂; _,_)
 import Relation.Nullary as Nl
 
 

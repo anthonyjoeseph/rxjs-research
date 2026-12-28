@@ -26,7 +26,7 @@ open import denotation.Laws.Cut using (ix-asc)
 open import denotation.Laws.Nth using (module Nths)
 open import simultaneous.LaneLayers using (under-refl; under-⊕; under-≺)
 open import simultaneous.ConcatTwo using (starts₀)
-open import denotation.Laws.Instants using (instant-⊕)
+open import denotation.Laws.Instants using (Finite; instant-⊕)
 
 -- A one-value `of`'s rows: its value, then its end.
 data R1 {B : Set} (x : B) (s : Pos) : Pos → Ev B → Set where

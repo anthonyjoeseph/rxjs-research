@@ -749,7 +749,7 @@ module Reader {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ 
 
   part-any : ∀ {rs′ w} → (rs′ ≡ [] ⊎ Σ _ λ ys → Σ _ λ y → rs′ ≡ ys ++ [ y ]) → Met T′ rs′ → Begins rs′ → (∀ {c} → (c , end) ∈ rs′ → ⊥)
            → After (cursor nothing rs′) w → (∀ {y e} → T′ y e → Visible e → After (cursor nothing rs′) y → w ≼ y) → Goal rs′ w
-  part-any {w = w} (inj₁ eq)                  _ _ _   _ _  _  = subst (λ r → Goal r w) (sym eq) (inj₁ refl)
+  part-any {w = w} (inj₁ eq)                  _ _ _   _  _  = subst (λ r → Goal r w) (sym eq) (inj₁ refl)
   part-any         (inj₂ (ys , (q , e) , eq)) m h ne′ aw lw = part-goal eq m h ne′ aw lw
 
   late-goal : ∀ {rs′ : List (Pos × Ev (IE X))} {w} → (∀ {y e} → (y , e) ∈ rs′ → e ≡ end × Ex (p ∷ cs) y) → (∀ {c} → (c , end) ∈ rs′ → ⊥) → Goal rs′ w

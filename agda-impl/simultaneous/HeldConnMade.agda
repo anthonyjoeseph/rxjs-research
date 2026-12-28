@@ -3,7 +3,7 @@
 module simultaneous.HeldConnMade where
 
 
-open import simultaneous.CutEnv using (GoodHot; good-proper; ok-body; fin-ev; few)
+open import simultaneous.CutEnv using (inv-under; GoodHot; good-proper; ok-body; fin-ev; few)
 open import denotation.Laws.Cut using (cutev)
 open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
@@ -775,6 +775,7 @@ module UnlConn (m : Cutoff) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ →
 unlisted-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
                  → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
                  → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → UnlistedD eh (ev m (elab ρ (connect s b)) env)
+unlisted-connect (upto K n) ρ s b hs hb env cs g eh p ok fr ep (Connecting.body xb , _) =
   UnlConn.unl-body (upto K n) ρ s b hs hb env cs g eh p ok fr ep (good-proper (upto K n) (annotate (elab ρ s)) env g (p ⊕ [ ix 1 ]) (ok-step p ok)) (ok-body (upto K n) (annotate (elab ρ s)) env g p ok) (early-inst [ ix 0 ] ep) xb
 
 -- A CONNECT SENDS ROWS OF EVERY SORT its source and body send, its body

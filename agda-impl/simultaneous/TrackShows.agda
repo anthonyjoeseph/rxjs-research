@@ -110,10 +110,10 @@ module Trk (m : Cutoff) {Δ} (env : DenEnv Δ) (g : GoodEnv env) where
             → ∀ {X} (j : X ∈ Γ) s → Ok (Hots env) s → ∀ {Y a} → Proper (T j) Y (out a) → Jt j s ≺ Y
             → enter (ev m (trackers Γ i ρ) env) s (Y ⊕ [ sub (Jt j s) ]) (out (pos j + i , routes-past a))
   shown-trk [] i ρ T hs FT () s oks py jy
-  shown-trk (X ∷ Γ) i ρ T hs FT (there j) s oks {a = a} py jy =
-    subst (λ d → enter d s _ (out (suc (pos j) + i , routes-past a))) (sym (trk-op Γ i ρ))
-      (MG.lift false (subst (λ n → enter (ev m (trackers Γ (suc i) (λ j′ → ρ (there j′))) env) (MG.Oq false ⊕ [ ix 1 ]) _ (out (n , routes-past a))) (+-suc (pos j) i)
-        (shown-trk Γ (suc i) (λ j′ → ρ (there j′)) (λ j′ → T (there j′)) (λ j′ → hs (there j′)) (λ j′ → FT (there j′)) j _ (MG.okL false) py jy)) tt)
+  shown-trk (X ∷ Γ) i ρ T hs FT (there j) s oks {Y} {a} py jy =
+    subst (λ d → enter d s (Y ⊕ [ sub (Jt j ((s ⊕ [ ix 1 ]) ⊕ [ ix 1 ])) ]) (out (suc (pos j) + i , routes-past a))) (sym (trk-op Γ i ρ))
+      (MG.lift false (subst (λ n → enter (ev m (trackers Γ (suc i) (λ j′ → ρ (there j′))) env) (MG.Oq false ⊕ [ ix 1 ]) (Y ⊕ [ sub (Jt j ((s ⊕ [ ix 1 ]) ⊕ [ ix 1 ])) ]) (out (n , routes-past a))) (+-suc (pos j) i)
+        (shown-trk Γ (suc i) (λ j′ → ρ (there j′)) (λ j′ → T (there j′)) (λ j′ → hs (there j′)) (λ j′ → FT (there j′)) j (MG.Oq false ⊕ [ ix 1 ]) (MG.okL false) {Y} {a} py jy)) tt)
     where module MG = Two m (Side Γ i ρ) env g s oks
   shown-trk (X ∷ Γ) i ρ T hs FT (here refl) s oks {Y} {a} py jy =
     subst (λ d → enter d s _ (out (i , routes-past a))) (sym (trk-op Γ i ρ))
