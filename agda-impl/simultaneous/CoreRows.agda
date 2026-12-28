@@ -282,7 +282,10 @@ module Rows {A : Set} (s : Obs Timeline [] (IE A)) (fs : ∀ {v} → Few (enter 
                            (subst T (sym (cong not ins)) tt) (proj₂ (InvAt.pinned IS sy))
 
     shown-row : ∀ {k e} → RT k e → R k e
-    shown-row y = y , proj₁ (few-by place-row) , λ z lt _ → proj₂ (few-by place-row) z lt
+    shown-row {k} y = y , proj₁ F , λ z lt _ → proj₂ F z lt
+      where
+        F : Few RT k
+        F = few-by place-row
 
   opaque
     -- EACH CORE ROW SHOWS, one step down, while nothing has completed.
@@ -525,7 +528,7 @@ module Rows {A : Set} (s : Obs Timeline [] (IE A)) (fs : ∀ {v} → Few (enter 
       ...   | inj₁ kc   = ≺→≼ {k ⊕ [ ix 0 ]} {endAt c} (≺-trans {k ⊕ [ ix 0 ]} {c} {endAt c} (HR.past [ ix 0 ] sk sc kc)
                             (≺-trans {c} {markAt c} {endAt c} (c≺mark c) (mark≺end c)))
       ...   | inj₂ refl = ≺→≼ {k ⊕ [ ix 0 ]} {endAt k} (subst ((k ⊕ [ ix 0 ]) ≺_) (sym (mark-ext k last)) (≺-part k [] (ix 1 ∷ ix 0 ∷ last ∷ []) refl))
-  exits-up {q} sq (inj₂ (ks , after)) = decide (PX.ends? L₀ few-x cov)
+  exits-up {q} sq (inj₂ (ks , after)) = decide (PX.ends? {shift q} L₀ few-x λ {y} {e} → cov {y} {e})
     where
       L₀ : List Pos
       L₀ = bases ++ nears (q ∷ ks)
@@ -615,7 +618,7 @@ module Rows {A : Set} (s : Obs Timeline [] (IE A)) (fs : ∀ {v} → Few (enter 
       live : Live S k
       live {c} sc ck = nF (comp-fails sc (≺-trans {markAt c} {k} {k ⊕ zs}
         (subst (_≺ k) (sym (mark-pos c)) (HR.past (sub CC.sb ∷ ix 1 ∷ ix 0 ∷ []) sc sk ck)) (under k m)))
-  exits-down {q} sq (inj₂ (ks , after)) = decide (PX.ends? ks few-x λ xy lt → proj₁ (after xy lt))
+  exits-down {q} sq (inj₂ (ks , after)) = decide (PX.ends? {shift q} ks few-x λ xy lt → proj₁ (after xy lt))
     where
       decide : (Σ Pos λ c → X c end) ⊎ (∀ {c} → X c end → shift q ≺ c → ⊥) → Exits S q
       decide (inj₁ (_ , xc)) = end-exitsˢ sq (proj₁ (proj₂ (end-down xc)))
