@@ -44,7 +44,7 @@ open import simultaneous.TableFair using (LinkedOn; lv-of)
 open import simultaneous.TableEnv using (EnvR; maps; lw; lw*; Out)
 open import simultaneous.Horizon using (free; held)
 open import simultaneous.HorizonTree using (bd)
-open import simultaneous.HorizonJoin using (module JoinBd)
+open import simultaneous.JoinLanes using (module JoinBd)
 open import simultaneous.JoinGen using (module JoinGen)
 open import simultaneous.ConcatJoin using (module ConcatJoin)
 open import simultaneous.ConcatOrd using (module ConcatOrd)
@@ -65,17 +65,17 @@ module ConcatDown {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
   open MergeHeld n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
-  module Over {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
+  module Over {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
               (k : ℕ) where
-    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
-    open ConcatSeat.Seat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
+    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
+    open ConcatSeat.Seat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k
       using (module CB; module CB*; module NT; RCc; RTc; Started; cc-rc-sub; rec-sub; rc-canon; canon-same; tab-of; Waited; SeatView; rc-seat)
-    open ConcatRecs.Records n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
+    open ConcatRecs.Records n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k
       using (Tags; View; vval; vqd; view-of; view-canon; rc-tag; tag-stE; qd-waited; end-src; end-tag; qd-stE; Under; own-stE)
-    open ConcatSched.Sched n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
+    open ConcatSched.Sched n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k
       using (points; EndAt; module AG; seat-st; end-of; val-end; end-img; sub-back; cc-sub*-started; cc-rc-sub*; cc-sub*-at)
-    open ConcatJoin.Join n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k using (ccSeat; ccJ)
-    open ConcatOrd.Ord n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k using (ccOrd)
+    open ConcatJoin.Join n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k using (ccSeat; ccJ)
+    open ConcatOrd.Ord n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k using (ccOrd)
 
     -- Two cuts' records of one lane: one value, one seat, one elaborated
     -- subscription.
@@ -140,14 +140,14 @@ module ConcatDown {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
           φz : RO.φ N′ q ≼ z
           φz = ≼-trans {RO.φ N′ q} {val* N′ q} {z} (⊑-≼ (⊑-⊕ˡ (RO.φ N′ q) (sub c₁ ∷ ix 1 ∷ ix 0 ∷ []))) vz
           pr = rel-pull (Out.rel Os) le xo′ tt (nl-ev (RO.corr N′) xo′ (λ ()))
-                 (λ {b} {g} y → ≼-≺-≺ {RO.φ N′ q} {z} {b} φz (cl (JoinBd.outerB (JoinGen.GenBase.g-each-bd← n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccSeat ccJ ccOrd N y))))
+                 (λ {b} {g} y → ≼-≺-≺ {RO.φ N′ q} {z} {b} φz (cl (JoinBd.outerB (JoinGen.GenBase.g-each-bd← n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk ccSeat ccJ ccOrd N y))))
 
       -- A record's elaborated hangs, its lane subscribed there, are the
       -- merge's.
       rec-jbd* : ∀ {i q*} (R : LaneRec N′) → CB*.BN.Sub N i q* (LaneRec.stE R) (LaneRec.a R) → ∀ {b} g → Rel.Bd* (Out.rel (LaneRec.lane R)) N b g → jbd* (mergeᶠ (just k)) N b g
       rec-jbd* {i} {q*} R sb {b} g y = at g (LA.lane-bd← y)
         where
-          module LA = LaneBd.Over.At n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
+          module LA = LaneBd.Over.At n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
             (LaneRec.a R) (LaneRec.stE R) (LaneRec.adm* R)
           xo* : oM* N q* (out (LaneRec.a R))
           xo* = Nths.nth-val (oM* N) (proj₁ sb)

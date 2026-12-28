@@ -52,17 +52,15 @@ open import quickcheck.Tabled using (hotOf; Row; rows; ends; anyᵇ; values; aft
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; listC-is; listC-ok; listC-exact; UncutEnv; connected-is)
 open import simultaneous.InstEmit using (valuesOf)
-open import simultaneous.TableCorr using (Same; same; Rel; Side; Corr; nl-ev; OkAt; okAt)
+open import simultaneous.TableCorr using (Rel; Side; Corr; nl-ev; OkAt; okAt)
 open import simultaneous.TableKit using (TR; got-bind)
-open import simultaneous.Horizon using (Tag; module Cuts)
-open import simultaneous.HorizonTree using (bd; bdP; join-bd; Cut)
-open import simultaneous.HorizonJoin using (module JoinBd)
+open import simultaneous.Cut using (Cut)
 open import simultaneous.CutParts using (merge-tr←; cc-tr←; sw-tr←; ex-tr←)
 open import simultaneous.TableSide using (tab-side)
-open import simultaneous.TreeBounded using (tree-bounded; own-bounded; listHot; admits-body; admits-trig)
+open import simultaneous.ListHot using (listHot; admits-body; admits-trig)
 open import denotation.Up using (up; up-⊕)
-open import simultaneous.TablePos using (Ren; wk; got-ok; pin-ok; after-ok; pin-after-ok; Tab; Tab*; _⊕ˡ_; Linked; linked-l; linked-r; linked-r*)
-open import simultaneous.TableDen using (HotsLive; Aligned; AlignedAt; at-only; aligned-⊕; aligned-r*; den; den-ex; dbd; Admits; admits-step; admits-ix; admits-row; den-cons; HotD; DenOf; tab-func; tab-flat; tab-at)
+open import simultaneous.TablePos using (Ren; wk; got-ok; pin-ok; after-ok; pin-after-ok; Tab; Tab*; Run; _⊕ˡ_; Linked; linked-l; linked-r; linked-r*)
+open import simultaneous.TableDen using (HotsLive; Aligned; AlignedAt; at-only; aligned-⊕; aligned-r*; den; den-ex; Admits; admits-step; admits-ix; admits-row; den-cons; HotD; DenOf; tab-func; tab-flat; tab-at)
 open import simultaneous.TableFair using (LinkedOn; Seated)
 open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*; unended; env-wk; Holds)
 
@@ -451,7 +449,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   opaque
     unfolding tt-tab
     ttD : HotD (lw* env) tt-tab
-    ttD = listHot false n (empty {A = ⊤}) uρ* (lw* env) p* ad*
+    ttD = listHot n (empty {A = ⊤}) uρ* (lw* env) p* ad*
 
   Ds : DenOf ρ*s
   Ds = den-cons ttD
@@ -459,12 +457,12 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   opaque
     unfolding tt-tab uρ*s ttD
     ad₄ : Admits Ds (p* ⊕ [ ix 0 ])
-    ad₄ = admits-body false n (empty {A = ⊤}) uρ* (lw* env) p* ad*
+    ad₄ = admits-body n (empty {A = ⊤}) uρ* (lw* env) p* ad*
 
   opaque
     unfolding sh-tab
     shD : HotD Ds sh-tab
-    shD = listHot false n shared uρ*s Ds (p* ⊕ [ ix 0 ]) ad₄
+    shD = listHot n shared uρ*s Ds (p* ⊕ [ ix 0 ]) ad₄
 
   Dh : DenOf ρ*h
   Dh = den-cons shD
@@ -478,12 +476,12 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   opaque
     unfolding sh-tab uρ*h shD
     ad₃ : Admits Dh c₃
-    ad₃ = admits-body false n shared uρ*s Ds (p* ⊕ [ ix 0 ]) ad₄
+    ad₃ = admits-body n shared uρ*s Ds (p* ⊕ [ ix 0 ]) ad₄
 
   opaque
     unfolding cl-tab
     clD : HotD Dh cl-tab
-    clD = listHot false n closer uρ*h Dh c₃ ad₃
+    clD = listHot n closer uρ*h Dh c₃ ad₃
 
   Dc : DenOf ρ*c
   Dc = den-cons clD
@@ -491,7 +489,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   opaque
     unfolding cl-tab uρ*c clD
     ad₂ : Admits Dc c₂
-    ad₂ = admits-body false n closer uρ*h Dh c₃ ad₃
+    ad₂ = admits-body n closer uρ*h Dh c₃ ad₃
 
   ad₁ : Admits Dc c₁
   ad₁ = admits-step Dc ad₂
@@ -513,15 +511,6 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         → (h₄ : HotD (lw* env) t₄) (h₃ : HotD (den-cons h₄) t₃) (h₂ : HotD (den-cons h₃) t₂) (h₁ : HotD (den-cons h₂) t₁)
         → Holds n (f a) ρ uρ ρι⁴ (λ N → t₁ N ∷ t₂ N ∷ t₃ N ∷ t₄ N ∷ ρ* N) u (env-wk (env-wk (env-wk (env-wk env h₄) h₃) h₂) h₁)
 
-  -- Two records of one lane, its trigger's hot recorded twice: they map
-  -- alike and are late alike (`simultaneous.TableEnv.Coh`).
-  LanesCoh : Lanes → Set₁
-  LanesCoh Ls = ∀ a t₁ t₂ t₃ t₄ u h₄ h₃ h₂ (h₁ h₁′ : HotD (den-cons h₂) t₁) q q* (ad ad′ : Admits (lw env) q)
-                  (ad* : Admits (den-cons h₁) q*)
-                  (ad*′ : Admits (den-cons h₁′) q*)
-                  {Sp Sp′} (al : Aligned (maps env) ρ Sp q q*) (al′ : Aligned (maps env) ρ Sp′ q q*) (lk : LinkedOn (maps env) ρ Sp q q*) (lk′ : LinkedOn (maps env) ρ Sp′ q q*) N y
-              → Same (Out.rel (Ls a t₁ t₂ t₃ t₄ u h₄ h₃ h₂ h₁ q q* ad ad* al lk)) (Out.rel (Ls a t₁ t₂ t₃ t₄ u h₄ h₃ h₂ h₁′ q q* ad′ ad*′ al′ lk′)) N y
-
   -- The plain flatMap's tables.
   P : FlatOp → ℕ → _
   P op = Tab n (flatMap op f s) ρ p
@@ -534,24 +523,6 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
   Pd : FlatOp → ℕ → Maybe (Tb.Listed B)
   Pd op N = Tb.bind (P op N) λ Lp → just (unpinAt (srcPins N) Lp)
-
-  -- THE FLATMAP'S OWN HANGS are its join's, and the unpinned flatMap's with them.
-  jbd : FlatOp → ℕ → Pos → Tag → Set
-  jbd op = join-bd op p (Cut n s ρ p) (bdP n s ρ uρ (dbd (lw env)) p) (λ v q → Cut n (f v) ρ q) (λ v q → bdP n (f v) ρ uρ (dbd (lw env)) q)
-
-  jtree : ∀ op → Cuts.Bounded (λ N → TR (P op N)) (jbd op)
-  jtree op = own-bounded true n op f s ρ uρ (lw env) p ad
-
-  -- The source's boundaries are the flatMap's.
-  src-jbd : ∀ op {N b g} → bdP n s ρ uρ (dbd (lw env)) p N b g → jbd op N b g
-  src-jbd (mergeᶠ nothing)  x = JoinBd.outerB x
-  src-jbd (mergeᶠ (just k)) x = JoinBd.outerB x
-  src-jbd switchᶠ           x = JoinBd.outerB x
-  src-jbd exhaustᶠ          x = JoinBd.outerB x
-
-  -- THE LANES' FLATMAP'S HANGS are its tree's, in the closer's scope.
-  jbd* : FlatOp → ℕ → Pos → Tag → Set
-  jbd* op = bd n (core op) ρ*c uρ*c (dbd Dc) c₁
 
   pd-sub : ∀ {op N k e} → TR (Pd op N) k e → TR (P op N) k e
   pd-sub {op} {N} = unpin-sub (srcPins N) (P op N)
@@ -582,78 +553,18 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   src-show switchᶠ           x = sw-tr← n f s uρ p (Joining.opin x)
   src-show exhaustᶠ          x = ex-tr← n f s uρ p (Joining.opin x)
 
-  -- THE UNPINNED FLATMAP HANGS WHERE THE FLATMAP DOES: a row moves with
-  -- the flatMap's, and a pin is unpinned in both cuts or neither, the
-  -- source's pins settled under the source's boundaries, which are the
-  -- flatMap's.
-  module PdB (op : FlatOp) where
-    private
-      module B  = Cuts.Bounded (jtree op)
-      module SB = Cuts.Bounded (tree-bounded true n s ρ uρ (lw env) p ad)
-      module PC = Cuts (λ N → TR (Pd op N)) (jbd op)
-      module SC = Cuts (Cut n s ρ p) (bdP n s ρ uρ (dbd (lw env)) p)
-
-    move : ∀ {N₁ N₂ y e} → (TR (P op N₁) y e → TR (P op N₂) y e)
-         → (∀ {r} → Cut n s ρ p N₂ y (pin r) → Cut n s ρ p N₁ y (pin r))
-         → TR (Pd op N₁) y e → TR (Pd op N₂) y e
-    move {N₁} {N₂} {e = pin r} to back x =
-      unpin-pin← (srcPins N₂) (P op N₂) (to (pd-sub {op} {N₁} x))
-        (λ m → unpin-pin (srcPins N₁) (P op N₁) x (src-pk← (back (proj₂ (src-pk→ m)))))
-    move {N₁} {N₂} {e = out _} to back x = pd-keep {op} {N₂} (to (pd-sub {op} {N₁} x)) tt
-    move {N₁} {N₂} {e = skip}  to back x = pd-keep {op} {N₂} (to (pd-sub {op} {N₁} x)) tt
-    move {N₁} {N₂} {e = end}   to back x = pd-keep {op} {N₂} (to (pd-sub {op} {N₁} x)) tt
-
-    -- A pin's: the flatMap holds it in the second cut, so a source's pin
-    -- there is it.
-    movep : ∀ {N₁ N₂ y q} → (TR (P op N₁) y (pin q) → TR (P op N₂) y (pin q))
-          → (Cut n s ρ p N₂ y (pin q) → Cut n s ρ p N₁ y (pin q))
-          → TR (Pd op N₁) y (pin q) → TR (Pd op N₂) y (pin q)
-    movep {N₁} {N₂} {y} {q} to back x = move to back′ x
-      where
-        x₂ : TR (P op N₂) y (pin q)
-        x₂ = to (pd-sub {op} {N₁} x)
-
-        back′ : ∀ {r} → Cut n s ρ p N₂ y (pin r) → Cut n s ρ p N₁ y (pin r)
-        back′ z with tab-func n (flatMap op f s) uρ (lw env) ad (src-show op z) x₂
-        ... | refl = back z
-
-    fwd : ∀ {N k} → PC.Clear N k → PC.Settled N k
-    fwd {N} {k} cl {N′} le = ⟨ (λ {y} {e} yk →
-        move (proj₁ (upto (B.fwd {N} {k} cl le) {y} {e} yk)) (λ {r} → proj₂ (upto (SB.fwd {N} {k} scl le) {y} {pin r} yk))
-      , move (proj₂ (upto (B.fwd {N} {k} cl le) {y} {e} yk)) (λ {r} → proj₁ (upto (SB.fwd {N} {k} scl le) {y} {pin r} yk))) ⟩
-      where
-        scl : SC.Clear N k
-        scl b = cl (src-jbd op b)
-
-    fwd-pin : ∀ {N q k} → PC.Clear N q → PC.HeldClear N q k → PC.PinSettled N q k
-    fwd-pin {N} {q} {k} cl hc {N′} le {y} yk =
-        movep (proj₁ (B.fwd-pin {N} {q} {k} cl hc le yk)) (proj₂ (SB.fwd-pin {N} {q} {k} scl shc le yk))
-      , movep (proj₂ (B.fwd-pin {N} {q} {k} cl hc le yk)) (proj₁ (SB.fwd-pin {N} {q} {k} scl shc le yk))
-      where
-        scl : SC.Clear N q
-        scl b = cl (src-jbd op b)
-
-        shc : SC.HeldClear N q k
-        shc b = hc (src-jbd op b)
-
-    bounded : Cuts.Bounded (λ N → TR (Pd op N)) (jbd op)
-    bounded = record
-      { gap = λ b x → B.gap b (pd-sub {op} x) ; held-in = B.held-in ; held-under = B.held-under
-      ; fwd = λ {N} {k} → fwd {N} {k} ; fwd-pin = λ {N} {q} {k} → fwd-pin {N} {q} {k} }
-
   -- Each family's own facts: the unpinned flatMap's off the flatMap's.
-  pd-side : ∀ op → Side (Pd op) (jbd op) p
+  pd-side : ∀ op → Side (Pd op) p
   pd-side op = record
-    { bounded   = PdB.bounded op
-    ; func      = λ {N} → pd-func {op} {N}
+    { func      = λ {N} → pd-func {op} {N}
     ; flat      = λ {N} → pd-flat {op} {N}
     ; pin-in    = λ {N} x → pin-ok (3 + N) n (flatMap op f s) (uρ N) p (pd-sub {op} {N} x)
     ; got       = λ N → got-bind (unpinAt (srcPins N)) (got-ok (3 + N) n (flatMap op f s) {ρ N} (uρ N) p)
     ; after     = λ {N} x → after-ok (3 + N) n (flatMap op f s) (uρ N) p (pd-sub {op} {N} x)
     ; pin-after = λ {N} x → pin-after-ok (3 + N) n (flatMap op f s) (uρ N) p (pd-sub {op} {N} x) }
 
-  core-side : ∀ op → Side (λ N → listC (3 + N) n (core op) (ρ*c N) c₁) (jbd* op) c₁
-  core-side op = tab-side false n (core op) ρ*c uρ*c Dc c₁ ad₁
+  core-side : ∀ op → Side (λ N → listC (3 + N) n (core op) (ρ*c N) c₁) c₁
+  core-side op = tab-side n (core op) ρ*c uρ*c Dc c₁ ad₁
 
   -- The source's values read by `each` at the share's reader.
   eachS : Obs Timeline (IE B ∷ IE A ∷ ⊤ ∷ Δ) A
@@ -671,8 +582,8 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
   -- The lanes' flatMap related to the plain flatMap.
   Core : FlatOp → Set₁
-  Core op = ∀ {Sp} → Src Sp → (Ls : Lanes) → LanesCoh Ls → Aligned (maps env) ρ Sp p p* → LinkedOn (maps env) ρ Sp p p*
-          → Rel Sp (Pd op) (λ N → listC (3 + N) n (core op) (ρ*c N) c₁) (jbd op) (jbd* op) p c₁
+  Core op = ∀ {Sp} → Src Sp → Lanes → Aligned (maps env) ρ Sp p p* → LinkedOn (maps env) ρ Sp p p*
+          → Rel Sp (Pd op) (λ N → listC (3 + N) n (core op) (ρ*c N) c₁) (Run n (flatMap op f s) ρ p) (Run n (core op) ρ*c c₁) p c₁
 
   ----------------------------------------------------------------------
   -- The layers
@@ -694,7 +605,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- The lanes
 
   -- What the source's and lanes' records give, for every operator.
-  module Parts {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (lv : ∀ N ⦃ _ : OkAt Sp N ⦄ → HotsLive (maps env) N) where
+  module Parts {Sp} (Os : Src Sp) (Ls : Lanes) (lv : ∀ N ⦃ _ : OkAt Sp N ⦄ → HotsLive (maps env) N) where
 
     -- A lane's trigger, under its subscription.
     trig : Pos → ℕ → Tb.Listed ⊤
@@ -790,7 +701,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- A lane's trigger, listed off its lawful source, and the lane's
     -- elaborated subscription admissible under it.
     listHotOf : ∀ st → Admits Dc st → HotD Dc (trig st)
-    listHotOf st a = listHot false n (empty {A = ⊤}) uρ*c Dc (laneL st) (admits-ix Dc 1 (admits-ix Dc 0 a))
+    listHotOf st a = listHot n (empty {A = ⊤}) uρ*c Dc (laneL st) (admits-ix Dc 1 (admits-ix Dc 0 a))
 
     -- The same, opaque: the listing runs over a closed program, so
     -- normalising it (a `with`'s context, a record's field type) costs
@@ -809,10 +720,6 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       trigD-≡ : ∀ st (a : Admits Dc st) → trigD st a ≡ listHotOf st a
       trigD-≡ st a = refl
 
-      -- The trigger holds no boundary of its own.
-      trigD-nobd : ∀ st (a : Admits Dc st) {N b g} → dbd (den-cons (trigD st a)) (here refl) N b g → ⊥
-      trigD-nobd st a ()
-
     -- A lane's hots, opaque: the record's field type naming `trigD`
     -- exhausts the heap.
     opaque
@@ -829,17 +736,6 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
               → Out n (f a′) ρ uρ ρι⁴ (λ N′ → trig stE N′ ∷ ρ*c N′) (utrig stE) (maps env) Sl (lw env) (den-cons (trigD stE adm*)) st (laneX stE)
               → Out n (f a′) ρ uρ ρι⁴ (λ N′ → trig stE N′ ∷ ρ*c N′) (utrig stE) (maps env) Sl (lw env) (laneDen stE adm*) st (laneX stE)
       to-lane adm* O = O
-
-      -- It maps as the record does, and back.
-      from-lane : ∀ {a′ st stE Sl} (adm* : Admits Dc stE)
-                    (O : Out n (f a′) ρ uρ ρι⁴ (λ N′ → trig stE N′ ∷ ρ*c N′) (utrig stE) (maps env) Sl (lw env) (den-cons (trigD stE adm*)) st (laneX stE)) {N y}
-                → Same (Out.rel (to-lane adm* O)) (Out.rel O) N y
-      from-lane adm* O = same refl (λ nl → nl) (λ l → l) (λ pl → pl)
-
-      onto-lane : ∀ {a′ st stE Sl} (adm* : Admits Dc stE)
-                    (O : Out n (f a′) ρ uρ ρι⁴ (λ N′ → trig stE N′ ∷ ρ*c N′) (utrig stE) (maps env) Sl (lw env) (den-cons (trigD stE adm*)) st (laneX stE)) {N y}
-                → Same (Out.rel O) (Out.rel (to-lane adm* O)) N y
-      onto-lane adm* O = same refl (λ nl → nl) (λ l → l) (λ pl → pl)
 
     -- A lane related at a cut: its value, its two subscriptions, its
     -- record.

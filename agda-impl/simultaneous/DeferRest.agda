@@ -3,9 +3,8 @@
 -- A DEFER KEEPS ITS BODY'S ORDER FACTS (`defer-order`).  Its marker is
 -- the body's sibling: another part's from the body, and from whatever
 -- the body is another part of.  So the marker is ordered against a pair
--- as the defer's subscription is, and against the body's rows,
--- placements and boundaries as anything another part's is
--- (`defer-guard`).
+-- as the defer's subscription is, and against the body's rows and
+-- placements as anything another part's is.
 module simultaneous.DeferRest where
 
 open import Data.Bool using (T)
@@ -29,23 +28,22 @@ open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; ⊕-identityʳ; here; 
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
-open import simultaneous.Horizon using (Tag)
+open import simultaneous.OwnRows using (Own)
 open import simultaneous.TableCorr using (Side; Rel; module Rel; OkAt)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TableDen using (Maps; AlignedAt)
-open import simultaneous.TableDefer using (Deferred; Guard; CutAlike; defer-tab; tr-g→; tr-g←; module DeferTab)
+open import simultaneous.TableDefer using (Deferred; defer-tab; tr-g→; tr-g←; module DeferTab)
 open import simultaneous.TablePos using (Linked; linked-l; linked-r; Lvl; Order; alike; cut; cut-put; ord-down; shownᵇ; asRow; asRoot;
   _⊕ˡ_)
-open import simultaneous.PosDown using (down; before-lane; Aside; bh-btw)
+open import simultaneous.PosDown using (down; before-lane; Aside)
 open import simultaneous.SibFair using (sib-fair)
 open import simultaneous.TableFair using (Fair; fair-ord; fair-to; fair-dn; fair-ext; Good; good; there′; back; beyond; abroad; Seated;
-  seat-dn; watch; seat-of; Parts; BdFair; bdFair; EnvCut; Hung; LinkedOn)
-open import simultaneous.TableEnv using (Rest; module RestAt; PutPast; World)
+  seat-dn; seat-of; Parts; LinkedOn)
+open import simultaneous.TableEnv using (Rest; module RestAt; PutPast)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 
-module Siblings {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {Sp}
+module Siblings {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Set} {Sp}
   (R : Rel Sp P Q H H* (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) (Rs : Rest Ψ ρ R) (lk : LinkedOn Ψ ρ Sp p p*) where
 
   module R  = Rel R
@@ -75,27 +73,13 @@ module Siblings {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} (p p* : Po
     g-good : ∀ zs zs* → Good Ψ ρ N o o* (g ⊕ˡ zs) (g* ⊕ˡ zs*)
     g-good zs zs* = good (fair-ext zs zs* g-seen) (fair-dn zs zs* o-seen) (abroad (seat-dn (ix 0 ∷ zs) (ix 0 ∷ zs*) st))
 
-    -- Each hot's hangs cut the markers alike.
-    g-hung : Hung Ψ N asRow g g*
-    g-hung i h = let B = ord-down {asRoot} [ ix 0 ] [ ix 0 ] (fair-ord (watch st i h))
-                     (f , b) = bh-btw B
-                 in mk⇔ f b , proj₁ (proj₂ (proj₂ B)) , proj₂ (proj₂ (proj₂ B))
-
-    cut-alike : ∀ {z z*} → EnvCut Ψ ρ N z z* × BdFair Ψ ρ N o o* (TR (P N)) (R.φ N) (R.Late N) z z* → CutAlike g g* z z*
-    cut-alike (_ , bf) = let e = proj₁ (BdFair.ords bf g-seen g-hung) in Equivalence.to e , Equivalence.from e
-
-defer-guard : ∀ {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} p p* {P Q H H* Sp} (R : Rel {A} Sp P Q H H* (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) → Rest Ψ ρ R → LinkedOn Ψ ρ Sp p p* → Guard p p* R
-defer-guard p p* {P} R Rs lk = record
-  { alike = λ N → Inter.weakenX (Own (TR (P N)) (Rel.Late R N)) (Rel.φ R N) (OwnPut (TR (P N)) (Rel.Put R N)) (Rel.Bd R N) (Rel.Bd* R N)
-                    (Siblings.cut-alike p p* R Rs lk N) (RestAt.bcorr-env Rs N) }
-
-module DeferRests {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {Sp}
-  (R : Rel Sp P Q H H* (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) (G : Guard p p* R) (S : Side (Deferred p P) H p) (S* : Side (Deferred p* Q) H* p*) (Rs : Rest Ψ ρ R) (lk : LinkedOn Ψ ρ Sp p p*) where
+module DeferRests {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Set} {Sp}
+  (R : Rel Sp P Q H H* (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) (S : Side (Deferred p P) p) (S* : Side (Deferred p* Q) p*) (Rs : Rest Ψ ρ R) (lk : LinkedOn Ψ ρ Sp p p*) where
 
   open Siblings p p* R Rs lk
-  module D = DeferTab p p* R G
+  module D = DeferTab p p* R
   open D using (P′; Q′; φ′; Put′; Late′; φ-g; φ-c; ab; nl-c)
-  R′ = defer-tab p p* R G S S*
+  R′ = defer-tab p p* R S S*
 
   -- A row is the marker, or the body's.
   data At (N : ℕ) (k : Pos) (e : Ev A) : Set where
@@ -167,18 +151,6 @@ module DeferRests {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} (p p* : 
       ... | mk refl _ eq = subst (λ v → Fair Ψ ρ N w w* asRow (g ⊕ˡ zs) (v ⊕ˡ zs*)) (sym eq) (gd k′ zs zs*)
       ... | bod x₀ eq    = subst (λ v → Fair Ψ ρ N w w* asRow (k ⊕ˡ zs) (v ⊕ˡ zs*)) (sym eq) (f₁ zs zs* x₀ un (nl-c x₀ nl) (kk x₀ k′))
 
-  bd-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → BdFair Ψ ρ N o o* (TR (P N)) (R.φ N) (R.Late N) z z* → BdFair Ψ ρ N p p* (TR (P′ N)) (φ′ N) (Late′ N) z z*
-  bd-fair N {z} {z*} bf = bdFair below (λ F h → BdFair.ords bf (to-body F) h) (λ H → BdFair.apart bf (good-body H))
-    where
-      below : ∀ {y} → Own (TR (P′ N)) (Late′ N) y → ∀ l ls l* ls* → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) asRoot z z*
-      below {y} (_ , x , un , nl) l ls l* ls* with at N x
-      ... | mk refl _ eq = subst (λ v → Fair Ψ ρ N (g ⊕ˡ (l ∷ ls)) (v ⊕ˡ (l* ∷ ls*)) asRoot z z*) (sym eq) (fair-dn (l ∷ ls) (l* ∷ ls*) (BdFair.apart bf (g-good N [] [])))
-      ... | bod x₀ eq    = subst (λ v → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (v ⊕ˡ (l* ∷ ls*)) asRoot z z*) (sym eq) (BdFair.below bf (_ , x₀ , un , nl-c x₀ nl) l ls l* ls*)
-
-  bcorr-env′ : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (R.Bd N) (R.Bd* N)
-                                 (λ z z* → EnvCut Ψ ρ N z z* × BdFair Ψ ρ N p p* (TR (P′ N)) (φ′ N) (Late′ N) z z*)
-  bcorr-env′ N = D.Pair.I′.weakenX N (λ (ec , bf) → ec , bd-fair N bf) (D.Pair.lift N (cut-alike N) (RA.bcorr-env N))
-
   linked′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P′ N) k e → Unpinned e → ¬ Late′ N k → Linked k (φ′ N k)
   linked′ N {k} x un nl with at N x
   ... | mk refl _ eq = subst (Linked g) (sym eq) (linked-r (linked-l (lk₀ N) (ix 0)) (ix 0))
@@ -247,10 +219,6 @@ module DeferRests {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} (p p* : 
     let x₀ = placed N x pu in subst (λ v → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (v ⊕ˡ (l* ∷ ls*)) asRoot _ _) (sym (φ-c {N} {y} (ab N x₀)))
       (RA.put-roots N x₀ un (nl-c x₀ nl) (placed N x′ pu) (proj₂ pu) l ls l* ls* iy im)
 
-  -- What the body's subscription reaches, the defer's does.
-  wide : ∀ {N z} → World ρ N o z → World ρ N p z
-  wide = nest⁼ (inW (step here plain-ix))
-
   rest : Rest Ψ ρ R′
   rest = record
     { linked = linked′
@@ -259,12 +227,9 @@ module DeferRests {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} (p p* : 
         (λ {k} x un nl → lvl N ct zp (λ x₀ → cut S x₀ un (nl-c x₀ nl)) (at N x))
         (λ x (pu , _ , y) → let x₀ = placed N x pu in cut-put S x₀ (proj₂ pu , put-on N x₀ (proj₂ pu) y))
         (λ {k} {_} {v} {ys} x eq → ⊥-elim (before-lane {p = p} {k = k} {v = v} {ys = ys} zp (Rel.after R′ {N} x) eq))
-    ; bcorr-env = bcorr-env′
     ; apart = apart′ ; put-apart = put-apart′ ; put-past = put-past′ ; twin = twin′
     ; put-ahead = λ N F x pu → RA.put-ahead N (to-body F) (placed N x pu) (proj₂ pu)
     ; put-twin = put-twin′
-    ; put-to = λ N ec F x pu lt → RA.put-to N ec (to-body F) (placed N x pu) (proj₂ pu) lt
-    ; put-from = λ N wd ec F x pu lt → RA.put-from N (λ w → wd (wide w)) ec (to-body F) (placed N x pu) (proj₂ pu) lt
     ; pin-fair = λ N F x pu y lt → RA.pin-fair N (to-body F) (placed N x pu) (proj₂ pu) (pinned* N y) lt
     ; pin-own = pin-own′
     ; fair-below = fair-below′
@@ -276,6 +241,6 @@ module DeferRests {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} (p p* : 
       lvl N {z} {z*} ct zp f (mk refl _ eq) = subst (Lvl z z* g) (sym eq) (down ct zp (proj₁ ct zp) [ ix 0 ] [ ix 0 ])
       lvl N {z} {z*} {k} ct zp f (bod x₀ eq) = subst (Lvl z z* k) (sym eq) (f x₀)
 
-defer-order : ∀ {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} p p* {P Q H H* Sp} (R : Rel {A} Sp P Q H H* (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) (G : Guard p p* R) (S : Side (Deferred p P) H p) (S* : Side (Deferred p* Q) H* p*)
-            → Rest Ψ ρ R → LinkedOn Ψ ρ Sp p p* → Rest Ψ ρ (defer-tab p p* R G S S*)
-defer-order p p* R G S S* Rs lk = DeferRests.rest p p* R G S S* Rs lk
+defer-order : ∀ {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} p p* {P Q H H* Sp} (R : Rel {A} Sp P Q H H* (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) (S : Side (Deferred p P) p) (S* : Side (Deferred p* Q) p*)
+            → Rest Ψ ρ R → LinkedOn Ψ ρ Sp p p* → Rest Ψ ρ (defer-tab p p* R S S*)
+defer-order p p* R S S* Rs lk = DeferRests.rest p p* R S S* Rs lk

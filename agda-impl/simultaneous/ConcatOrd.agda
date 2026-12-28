@@ -46,25 +46,25 @@ module ConcatOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
-  module Ord {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
+  module Ord {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
              (k : ℕ) where
-    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
+    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk
       using (oM; oM*; module RO; LaneRec; module LaneRec; ETab; lφ; val*; srcφ; o-func; each-func; each-row; mg-val←; each-end; each-end←; src-inv)
-    open ConcatSeat.Seat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
+    open ConcatSeat.Seat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k
       using (module CB*; RCc; RTc; Started; LaneC; LaneC*; lane→c; →lane-c; rc-after; ccPlain)
-    open ConcatSched.Sched n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
+    open ConcatSched.Sched n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k
       using (module SP; module Pt; module AG; val≺; end-row*; end-row←; cc-lane-at*; cc-lane-of*; cc-runs→; cc-runs←)
-    open ConcatJoin.Join n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k using (ccSeat; ccJ)
-    open ConcatChain.Chains n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k using (cc-chain; cc-hand-one)
-    open MergeCorr.Joiners.Seated n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccSeat using (RS)
-    module CJ = MergeCorr.Joiners.Seated.Joins n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccSeat ccJ
+    open ConcatJoin.Join n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k using (ccSeat; ccJ)
+    open ConcatChain.Chains n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k using (cc-chain; cc-hand-one)
+    open MergeCorr.Joiners.Seated n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk ccSeat using (RS)
+    module CJ = MergeCorr.Joiners.Seated.Joins n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk ccSeat ccJ
     open CJ using (module MJ; module MJ*)
 
-    ccOrd : MergeParts.SeatOrdOf.SeatOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccSeat ccJ
-    ccOrd = SeatChain.Ord.ord n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccSeat ccJ
+    ccOrd : MergeParts.SeatOrdOf.SeatOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk ccSeat ccJ
+    ccOrd = SeatChain.Ord.ord n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk ccSeat ccJ
               cc-chain (λ N {q} {a} {q′} {a′} {q₁} {a₁} {c} {xo} {xo′} {xo₁} → cc-hand-one N {q} {a} {q′} {a′} {q₁} {a₁} {c} {xo} {xo′} {xo₁})
 
-    open MergeParts.SeatParts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccSeat ccJ ccOrd using (srcZs; srcAt-ˡ)
+    open MergeParts.SeatParts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk ccSeat ccJ ccOrd using (srcZs; srcAt-ˡ)
 
     ----------------------------------------------------------------------
     -- ITS END, decided as its image's: at a position each of its parts
@@ -117,8 +117,8 @@ module ConcatOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     -- The outer's end, against a lane's.
     src-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {c₀ q a c} → oM N c₀ end → (xo : oM N q (out a)) → RTc N xo c end → Twin c₀ (srcφ N c₀) c (lφ (RCc N xo) c)
     src-lane N {c₀} {c = c} x₀ xo y =
-      SP.end-twin N xo (subst (SeatUnder.Over.SFair n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccPlain N xo asRow c₀) (sym (srcAt-ˡ N (RO.φ N c₀)))
-        (SeatUnder.Over.SrcClear.rows (SeatChain.Over.chain-src n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccPlain N (cc-chain N xo)) [] (srcZs N (RO.φ N c₀)) x₀ tt (λ ())
+      SP.end-twin N xo (subst (SeatUnder.Over.SFair n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk ccPlain N xo asRow c₀) (sym (srcAt-ˡ N (RO.φ N c₀)))
+        (SeatUnder.Over.SrcClear.rows (SeatChain.Over.chain-src n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk ccPlain N (cc-chain N xo)) [] (srcZs N (RO.φ N c₀)) x₀ tt (λ ())
           (nl-ev (RO.corr N) x₀ (λ ())))) y
 
     -- The outer ends once.

@@ -36,20 +36,20 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
-  module Over {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
-      open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk using (mergeJ)
-      open MergeSeats.PartsOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk using (done-src)
+  module Over {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
+      open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk using (mergeJ)
+      open MergeSeats.PartsOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk using (done-src)
 
-      mergeH : JoinMerge.Base.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeJ
+      mergeH : JoinMerge.Base.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk mergeJ
       mergeH = record
         { bd→ = λ N b → b ; bd← = λ N b → b ; bd*→ = λ N b → b ; bd*← = λ N b → b
         ; off*-up = λ N ()
         ; cut→ = λ N _ _ _ _ _ () ; cut← = λ N _ _ _ _ _ ()
         ; done-src = λ N {c} → done-src N {c}
-        ; done-lane = λ N {q} {a} {c} → MergeSeats.PartsOrd.done-lane n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk N {q} {a} {c} }
+        ; done-lane = λ N {q} {a} {c} → MergeSeats.PartsOrd.done-lane n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk N {q} {a} {c} }
 
       -- Every lane runs and none is cut.
-      owes : JoinSettle.Plain.Owes n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeJ
+      owes : JoinSettle.Plain.Owes n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk mergeJ
       owes = record
         { runs-agree* = λ _ _ _ → (λ _ → tt) , (λ _ → tt)
         ; cuts-agree* = λ _ _ → (λ c → c) , (λ c → c)
@@ -58,9 +58,9 @@ module MergeTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         ; kept-pull = λ { _ _ _ _ _ _ _ () _ _ } }
 
       -- Over abstract hangs: the concrete ones exhaust the heap.
-      merge-by = λ (H : JoinMerge.Base.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeJ) → JoinPlain.PlainBy.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeJ H
-        (JoinSettle.Plain.On.Settle.settles n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeJ H owes (λ _ _ _ _ _ _ ()))
+      merge-by = λ (H : JoinMerge.Base.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk mergeJ) → JoinPlain.PlainBy.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk mergeJ H
+        (JoinSettle.Plain.On.Settle.settles n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk mergeJ H owes (λ _ _ _ _ _ _ ()))
 
-  merge-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
+  merge-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                → JoinGenJoin.Joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* (mergeᶠ nothing) Os
-  merge-joined Os Ls Lc al lk = Over.merge-by Os Ls Lc al lk (Over.mergeH Os Ls Lc al lk)
+  merge-joined Os Ls al lk = Over.merge-by Os Ls al lk (Over.mergeH Os Ls al lk)

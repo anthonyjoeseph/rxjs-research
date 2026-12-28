@@ -32,12 +32,12 @@ open import simultaneous.TableCorr using (Rel; OkAt)
 open import simultaneous.TableKit using (Rows; TR)
 open import simultaneous.Horizon using (Tag)
 open import simultaneous.HorizonConn using (Mark)
-open import simultaneous.HorizonCorr using (Own; OwnPut; Btw; PB)
+open import simultaneous.OwnRows using (Own; OwnPut; Btw; PB)
 open import simultaneous.TablePos using (asRow; asRoot; Ren; HotMap; hotMap; π; Tab; Tab*; _⊕ˡ_; ψ)
 open import simultaneous.TableDen using (Maps; HotD; hbd; hev; den; Admits; HotsAll; den-ex; den-cons; dbd)
 open import simultaneous.TableFair using (Abroad; EnvCut; Fair; Hung; Meet)
 open import simultaneous.TableEnv using (relMap; Out; HotR; EnvR; maps; lw; lw*; unended)
-open import simultaneous.TreeBounded using (listHot; admits-body; listHot-u)
+open import simultaneous.ListHot using (listHot; admits-body; listHot-u)
 open import simultaneous.HorizonTree using (bd; bdP; _∷ᵇ_)
 open import simultaneous.HotTag using (hot-bd)
 open import simultaneous.ElabUndone using (env-ext; EnvU)
@@ -81,8 +81,8 @@ SeenBelow Ψ ρ N L φ Late z z* = ∀ {y} → Own L Late y → ∀ l ls l* ls* 
 -- the connect, subscribed at `c`: the elaborated source is annotated one
 -- label over its rows, and its subscription is no other part's from what
 -- is only fair to those.
-record SrcHang {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} (c c* : Pos) {p p*}
-               (R : Rel Sp P Q H H* p p*) (B : ℕ → Pos → Tag → Set) (N : ℕ) (z z* : Pos) : Set₁ where
+record SrcHang {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Set} (c c* : Pos) {p p*}
+               (R : Rel Sp P Q H H* p p*) (B : ℕ → Pos → Set) (N : ℕ) (z z* : Pos) : Set₁ where
   field
     ok     : OkAt Sp N
     cuts   : EnvCut Ψ ρ N z z*
@@ -124,7 +124,7 @@ module ConnEnv {Γ A} n (s : Obs Timeline Γ A)
 
   -- What the new hot hangs at: its source's boundaries, and the burst's
   -- held by its subscription.
-  HB : ℕ → Pos → Tag → Set
+  HB : ℕ → Pos → Set
   HB = hot-bd true (p ⊕ [ ix 1 ]) (bdP n s ρ uρ (dbd (lw env)) (p ⊕ [ ix 1 ]))
 
   Src : (ℕ → Set) → Set₁
@@ -134,10 +134,10 @@ module ConnEnv {Γ A} n (s : Obs Timeline Γ A)
   -- naming them unfolded exhausts the heap.
   opaque
     hD : HotD (lw env) (λ N → hotOf (σ N))
-    hD = listHot true n s uρ (lw env) p a
+    hD = listHot n s uρ (lw env) p a
 
     hD* : HotD (lw* env) (λ N → hotOf (σ* N))
-    hD* = listHot false n (annotate (elab ρι s)) uρ* (lw* env) p* a*
+    hD* = listHot n (annotate (elab ρι s)) uρ* (lw* env) p* a*
 
   D′ = den-cons hD
   D*′ = den-cons hD*
@@ -167,10 +167,10 @@ module ConnEnv {Γ A} n (s : Obs Timeline Γ A)
 
     -- The body admissible where the connect is.
     body-ad : Admits D′ (p ⊕ [ ix 0 ])
-    body-ad = admits-body true n s uρ (lw env) p a
+    body-ad = admits-body n s uρ (lw env) p a
 
     body-ad* : Admits D*′ (p* ⊕ [ ix 0 ])
-    body-ad* = admits-body false n (annotate (elab ρι s)) uρ* (lw* env) p* a*
+    body-ad* = admits-body n (annotate (elab ρι s)) uρ* (lw* env) p* a*
 
     -- No elaborated hot in scope ends a lane.
     unended′ : ∀ N → EnvU (ext ρι) (den D*′ N)

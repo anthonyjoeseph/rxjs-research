@@ -40,19 +40,15 @@ open import denotation.Laws.Worlds using (_⊑_; ⊑-refl)
 open import denotation.Laws.Truth using (instant-⊑)
 import quickcheck.Tabled as Tb
 open import simultaneous.Instants using (_≺ⁱ_; lt→≺ⁱ; ≺ⁱ→lt; irrⁱ; transⁱ; triⁱ; ≺-instant; instant-≺; past-tick)
-open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import simultaneous.ColdWalk using (tick-at)
-open import simultaneous.CutAlike using (env-cut)
 open import simultaneous.PosDown using (Aside; tw-as; down; before-lane; tw-ah; two-off)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Horizon using (Tag)
 open import simultaneous.TableCorr using (Rel; OkAt; nl-ev)
 open import simultaneous.TableDen using (Maps; Aligned)
 open import simultaneous.TableEnv using (Rest; shown-un)
 open import simultaneous.TableFair using (Hid; puts; Live; Fair; fair; fair-ord; fair-link; fair-read; fair-root; fair-to; fair-ext; fair-rt;
-  ord-meet; mkClears; mkLanes; clear; Sees; Cue; Seated; seated; clears; free; roots; hots; lanes;
-  cued; seat-dn; seat-at; seat-lanes; lane-back; lane-same; LinkedOn; seat-of; Parts; there′;
-  back; BdFair; bdFair; watch; wcut)
+  mkClears; mkLanes; clear; Sees; Cue; Seated; seated; clears; free; roots; hots; lanes;
+  cued; seat-dn; seat-at; seat-lanes; lane-back; lane-same; LinkedOn; seat-of; Parts; there′; back)
 open import simultaneous.TableKit using (Rows; TR)
 open import simultaneous.TablePos using (Mode; asRow; asRead; asPut; asRoot; Order; Twin; Behind; Linked; framed; cascaded; Lvl; Placed;
   Alike; alike; alike-l; alike-r*; _⊕ˡ_; inst-ˡ; shownᵇ; linked-l; linked-l*; linked-r*;
@@ -297,13 +293,6 @@ module Made (p p* : Pos) (cs : List Label) where
   mk-row : ∀ {a a* y m} → Mk a a* → Rw y m → ¬ y ≡ a → Behind a a* y m
   mk-row mk r n = tw→ asRoot (rw-rw (mk-rw mk) r (λ q → n (sym q)))
 
-  -- A listed row off another's position and off each creator before it.
-  record Past (z y : Pos) : Set where
-    constructor mkPast
-    field
-      off : ¬ y ≡ z
-      top : ∀ {c c*} → Mk c c* → c ≺ z → ¬ y ≡ c
-
   mk-link : Linked p p* → ∀ {e e*} → Mk e e* → Linked e e*
   mk-link lk base = linked-l (linked-r* lk (cs L.++ [ last ])) last
   mk-link lk (next {e} {e*} mk a b) = late-link lk mk a b refl
@@ -434,8 +423,7 @@ module Made (p p* : Pos) (cs : List Label) where
       (λ i cu j {h} {x} {ys} {x*} {ys*} lv q q* → let F = lanes s i cu j {h} {x} {ys} {x*} {ys*} lv q q* in fair-to sees (sees F) F)
       (λ i {h} lv (ws , e) → ⊥-elim (hot-off i (proj₁ (proj₂ lv)) mk (trans (sym (inst-⊕ h ws)) (cong instant (sym e)))))
       (cued s)
-      (λ i {h} {_} {x} {ys} ws rh q → ⊥-elim (hot-off i rh mk (trans (lane-inst {h = h} {sub x} {ys} q) (inst-ˡ (cascade T e l ∙ []) ws))))
-      (λ i h → let F = watch s i h in fair-to sees (sees F) F) (wcut s))
+      (λ i {h} {_} {x} {ys} ws rh q → ⊥-elim (hot-off i rh mk (trans (lane-inst {h = h} {sub x} {ys} q) (inst-ˡ (cascade T e l ∙ []) ws)))))
       where
         sees : Sees Ψ ρ N p p* (cascade T e l ∙ []) m
         sees F = rw-twin F r
@@ -463,43 +451,26 @@ module Made (p p* : Pos) (cs : List Label) where
         ... | inj₂ (inj₁ q) = subst (_≺ⁱ i) (sym q) h
         ... | inj₂ (inj₂ r) = ⊥-elim (≺-absurd {x} {y} w (instant-≺ y x r))
 
-    -- A BOUNDARY'S PAIR, such a row past every listed one: a creator to
-    -- all that sees it.
-    rw-bd : ∀ {A} {L : EmissionSet A} {φ : Pos → Pos} {Late : Pos → Set} {z z*} → Rw z z* → (∀ {y} → Own L Late y → Rw y (φ y) × Past z y) → BdFair Ψ ρ N p p* L φ Late z z*
-    rw-bd {z = z} {z*} rz own = bdFair
-      (λ o l ls l* ls* → let (ry , pa) = own o in fair-rt
-        (rw-fair (view-at (λ {m} {u} {u*} F → ord-down {m} {u} {u*} (l ∷ ls) (l* ∷ ls*) (rw-twin F ry))) rz
-          (λ {c} {c*} mk w → ord-down {asRoot} {c} {c*} (l ∷ ls) (l* ∷ ls*) (mk-row mk ry (Past.top pa mk w)))
-          (ord-down {asRow} {z} {z*} (l ∷ ls) (l* ∷ ls*) (rw-rw rz ry (λ e → Past.off pa (sym e)))) [] []))
-      (λ F _ → ord-meet (rw-twin F rz))
-      (λ G → fair-rt (rw-fair (view-of (back G)) rz (λ mk _ → mk-twin (there′ G) mk) (twin-sym (rw-twin (there′ G) rz)) [] []))
-
 ------------------------------------------------------------------------
 -- THE ORDER FACTS OF A LEAF: a record all of whose rows are such, none
--- put, no row at what made another, and each boundary such a row past
--- them.
+-- put, no row at what made another.
 
-leaf-rest : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {p p*} (cs : List Label) (R : Rel Sp P Q H H* p p*)
+leaf-rest : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Set} {p p*} (cs : List Label) (R : Rel Sp P Q H H* p p*)
   → (∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P N) k e → Unpinned e → ¬ Rel.Late R N k → Made.Rw p p* cs k (Rel.φ R N k))
   → (∀ N ⦃ _ : OkAt Sp N ⦄ {k l} → ¬ Rel.Put R N k l)
   → (∀ N ⦃ _ : OkAt Sp N ⦄ {k y e e′ c c*} → TR (P N) k e → TR (P N) y e′ → Made.Mk p p* cs c c* → c ≺ k → ¬ y ≡ c)
-  → (∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (P N)) (Rel.Late R N)) (Rel.φ R N) (OwnPut (TR (P N)) (Rel.Put R N)) (Rel.Bd R N) (Rel.Bd* R N)
-                               (λ z z* → Made.Rw p p* cs z z* × (∀ {y} → Own (TR (P N)) (Rel.Late R N) y → Made.Past p p* cs z y)))
   → Aligned Ψ ρ Sp p p* → LinkedOn Ψ ρ Sp p p* → Rest Ψ ρ R
-leaf-rest {Γ} Ψ ρ {Sp} {P} {p = p} {p*} cs R rw np top bc al lk = record
+leaf-rest {Γ} Ψ ρ {Sp} {P} {p = p} {p*} cs R rw np top al lk = record
   { linked = λ N x un nl → rw-link (proj₁ (lk N)) (rw N x un nl)
   ; cuts = λ N x sh → S.rw-cut N (λ i → al i N) (rw N x (shown-un sh) (shown-nl N x sh))
   ; seen = λ N _ lv qp → alike (λ x un nl → S.rw-lvl N lv qp (rw N x un nl)) (λ _ pl → ⊥-elim (np N (proj₁ pl)))
       (λ {k} {_} {v} {ys} x q → ⊥-elim (before-lane {_} {p} {k} {v} {ys} qp (Rel.after R x) q))
-  ; bcorr-env = λ N → Inter.weakenX _ _ _ _ _ (λ { (rz , pa) → env-cut Ψ ρ N (S.rw-cut N (λ i → al i N) rz) (puts (clears (S.rw-seat N rz [] [])) refl) , S.rw-bd N rz (λ { o@(_ , x , un , nl) → rw N x un nl , pa o }) }) (bc N)
   ; apart = λ N x x′ un un′ nl nl′ ne → let (_ , _ , _ , _ , f , _) = rw-rw (rw N x un nl) (rw N x′ un′ nl′) ne in f
   ; put-apart = λ N _ pl → ⊥-elim (np N pl)
   ; put-past = λ N _ _ _ _ pl → ⊥-elim (np N (proj₁ pl))
   ; twin = λ N F x un nl → S.rw-twin N F (rw N x un nl)
   ; put-ahead = λ N _ _ pl → ⊥-elim (np N pl)
   ; put-twin = λ N _ _ pl → ⊥-elim (np N pl)
-  ; put-to = λ N _ _ _ pl → ⊥-elim (np N pl)
-  ; put-from = λ N _ _ _ _ pl → ⊥-elim (np N pl)
   ; pin-fair = λ N _ _ pl → ⊥-elim (np N pl)
   ; pin-own = λ N _ _ _ _ pl → ⊥-elim (np N pl)
   ; fair-below = λ N x un nl → below N x un nl

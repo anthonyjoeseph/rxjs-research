@@ -25,8 +25,8 @@ open import denotation.Laws.Worlds using (_⊑_; InvAt; world-after; ⊕-identit
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
 open import quickcheck.Tabled.Exact.Base using (sound; complete)
-open import simultaneous.HorizonTree using (Cut; srcL)
-open import simultaneous.HotRows using (hot-ex)
+open import simultaneous.Cut using (Cut; srcL)
+open import simultaneous.Cut using (hot-ex)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableDen using (DenOf; Admits; tab-at)
 open import simultaneous.TableKit using (Rows)

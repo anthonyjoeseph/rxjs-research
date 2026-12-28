@@ -3,9 +3,7 @@
 -- A ROW-WISE MAP OF EVENTS CARRIES A SUBTERM'S RECORD (`ev-tab`): each
 -- side's tables mapped row by row, positions and constructors kept, so
 -- the map, the late placement and every lifting fact are the child's.
--- Agreement crosses the map forward row by row, and back through the
--- child's coherence: a mapped table keeps its child's shape.  `map`'s
--- case (`map-tab`) matches a plain value with the elaborated one carrying
+-- `map`'s case (`map-tab`) matches a plain value with the elaborated one carrying
 -- it, mapped alike.
 module simultaneous.TableMap where
 
@@ -30,10 +28,7 @@ open import simultaneous.InstEmit using (valuesOf; instEmit; value; mark)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown; Live)
-open import simultaneous.Horizon using (Tag; module Cuts)
-open import denotation.Laws.Modulus using (⟨_⟩; upto)
-open import simultaneous.HorizonCorr using (module Sub)
-open import simultaneous.TableCorr using (Side; Corr; Rel; module Rel; OkAt; stable-over)
+open import simultaneous.TableCorr using (Side; Corr; Rel; module Rel; OkAt)
 open import simultaneous.TableKit using (TR; M; ev)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; mapIE)
@@ -59,31 +54,6 @@ tr-map→ f (just L) (_ , refl , r) with ∈-map⁻ (mapRow f) r
 
 tr-map← : ∀ {A B : Set} (f : A → B) (m : Maybe (Tb.Listed A)) {k e} → TR m k e → TR (Mapped f m) k (ev f e)
 tr-map← f m {k} {e} (L , refl , r) = mapRows f L , refl , subst (_∈ rows (mapRows f L)) (mapRow-ev f k e) (∈-map⁺ (mapRow f) r)
-
--- A MAP KEEPS ITS CHILD'S HANGS: the mapped cuts hold the child's rows
--- in place, so they stop where the child's do.
-map-bounded : ∀ {X Y : Set} (f : X → Y) (P : ℕ → Maybe (Tb.Listed X)) {Bd : ℕ → Pos → Tag → Set}
-            → Cuts.Bounded (λ N → TR (P N)) Bd → Cuts.Bounded (λ N → TR (Mapped f (P N))) Bd
-map-bounded {X} {Y} f P {Bd} B = record
-  { gap     = λ {N} bd′ x → B.gap bd′ (proj₁ (proj₂ (tr-map→ f (P N) x)))
-  ; held-in = λ {N} {b} {q} → B.held-in {N} {b} {q}
-  ; held-under = λ {N} {b} {q} → B.held-under {N} {b} {q}
-  ; fwd     = λ {N} {k} cl {N′} le →
-      ⟨ (λ {y} yk → (λ x → mv N N′ (λ {e₀} → proj₁ (upto (B.fwd {N} {k} cl le) {y} {e₀} yk)) x)
-                  , (λ x → mv N′ N (λ {e₀} → proj₂ (upto (B.fwd {N} {k} cl le) {y} {e₀} yk)) x)) ⟩
-  ; fwd-pin = λ {N} {q} {k} cl hc {N′} le {y} yk →
-      (λ x → pn N N′ (proj₁ (B.fwd-pin {N} {q} {k} cl hc le yk)) x) , (λ x → pn N′ N (proj₂ (B.fwd-pin {N} {q} {k} cl hc le yk)) x)
-  }
-  where
-    module B = Cuts.Bounded B
-
-    mv : ∀ M M′ {y e} → (∀ {e₀} → TR (P M) y e₀ → TR (P M′) y e₀) → TR (Mapped f (P M)) y e → TR (Mapped f (P M′)) y e
-    mv M M′ h x with tr-map→ f (P M) x
-    ... | e₀ , x₀ , refl = tr-map← f (P M′) (h x₀)
-
-    pn : ∀ M M′ {y q} → (TR (P M) y (pin q) → TR (P M′) y (pin q)) → TR (Mapped f (P M)) y (pin q) → TR (Mapped f (P M′)) y (pin q)
-    pn M M′ {y} {q} h x with tr-map→ f (P M) x
-    ... | pin q′ , x₀ , refl = tr-map← f (P M′) (h x₀)
 
 un→ : ∀ {A B : Set} (f : A → B) (e : Ev A) → Unpinned (ev f e) → Unpinned e
 un→ f (out a) _ = tt
@@ -135,7 +105,7 @@ module _ {A B : Set} (f : A → B) (m : Maybe (Tb.Listed A)) where
 module EvTab {A B : Set} (f : A → B) (g : IE A → IE B)
   (lift : ∀ {e e′} → M e e′ → M (ev f e) (ev g e′))
   (back : ∀ e′ → Shown (One valuesOf) (ev g e′) → Shown (One valuesOf) e′)
-  {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {s s* : Pos} {Sp} (R : Rel Sp P Q H H* s s*) where
+  {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Set} {s s* : Pos} {Sp} (R : Rel Sp P Q H H* s s*) where
 
   module R = Rel R
 
@@ -235,20 +205,16 @@ module EvTab {A B : Set} (f : A → B) (g : IE A → IE B)
     ; inst = λ x x′ un un′ nl nl′ → let (_ , x₀ , u₀) = back-row N x un ; (_ , x₁ , u₁) = back-row N x′ un′ in Corr.inst (R.corr N) x₀ x₁ u₀ u₁ nl nl′
     ; home = λ x un nl → let (_ , x₀ , u₀) = back-row N x un in Corr.home (R.corr N) x₀ u₀ nl }
 
-  rel′ : Side P′ H s → Side Q′ H* s* → Rel Sp P′ Q′ H H* s s*
+  rel′ : Side P′ s → Side Q′ s* → Rel Sp P′ Q′ H H* s s*
   rel′ S S* = record
     { φ = R.φ ; Put = R.Put ; Late = R.Late ; Hd = R.Hd ; corr = λ N → corr′ N
-    ; side = S ; side* = S*
-    ; after-φ = λ {N} x un nl → let (_ , x₀ , u₀) = back-row N x un in R.after-φ x₀ u₀ nl
-    ; bcorr = λ N → Sub.restrict (λ { (_ , x , un , nl) → let (e₀ , x₀ , u₀) = back-row N x un in e₀ , x₀ , u₀ , nl })
-        (λ { ((_ , x) , pl) → (_ , proj₁ (proj₂ (tr-map→ f (P N) x))) , pl }) (R.bcorr N)
-    ; stable = stable-over R (Side.bounded S) (λ bd → bd) (λ {N} x → let (e₀ , x₀ , eq) = tr-map→ f (P N) x in e₀ , x₀ , λ un → un→ f e₀ (subst Unpinned eq un))
-        (λ {N} x → tr-pin← f (P N) x) (λ {N} x → tr-map← f (P N) x) (λ {N} _ _ y → tr-pin← g (Q N) y) }
+    ; side = S ; side* = S* ; over = λ N → R.over N
+    ; after-φ = λ {N} x un nl → let (_ , x₀ , u₀) = back-row N x un in R.after-φ x₀ u₀ nl }
 
 ev-tab : ∀ {A B : Set} (f : A → B) (g : IE A → IE B)
        → (∀ {e e′} → M e e′ → M (ev f e) (ev g e′))
        → (∀ e′ → Shown (One valuesOf) (ev g e′) → Shown (One valuesOf) e′)
-       → ∀ {P Q H H* s s* Sp} → Rel Sp P Q H H* s s* → Side (λ N → Mapped f (P N)) H s → Side (λ N → Mapped g (Q N)) H* s*
+       → ∀ {P Q H H* s s* Sp} → Rel Sp P Q H H* s s* → Side (λ N → Mapped f (P N)) s → Side (λ N → Mapped g (Q N)) s*
        → Rel Sp (λ N → Mapped f (P N)) (λ N → Mapped g (Q N)) H H* s s*
 ev-tab f g lift back R = EvTab.rel′ f g lift back R
 
@@ -276,6 +242,6 @@ private
   m-map f {pin r} {e′} (_ , d) = (λ ()) , (λ _ sh → d (λ ()) (shown-map f e′ sh))
 
 map-tab : ∀ {A B} (f : A → B) {P Q H H* s s* Sp} → Rel Sp P Q H H* s s*
-        → Side (λ N → bind (P N) λ l → just (mapRows f l)) H s → Side (λ N → bind (Q N) λ l → just (mapRows (mapIE f) l)) H* s*
+        → Side (λ N → bind (P N) λ l → just (mapRows f l)) s → Side (λ N → bind (Q N) λ l → just (mapRows (mapIE f) l)) s*
         → Rel Sp (λ N → bind (P N) λ l → just (mapRows f l)) (λ N → bind (Q N) λ l → just (mapRows (mapIE f) l)) H H* s s*
 map-tab f = ev-tab f (mapIE f) (m-map f) (shown-map f)

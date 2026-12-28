@@ -39,7 +39,7 @@ open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; �
 open import denotation.Laws.Count using (child)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Cut using (capprox)
-open import simultaneous.HorizonJoin using (module MergeJ)
+open import simultaneous.JoinLanes using (module MergeJ)
 open import simultaneous.CutParts using (merge-tr→; merge-tr←)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows; rejoin)
@@ -54,7 +54,7 @@ open import simultaneous.InstEmit using (InstEmit; instEmit; value; mark; values
 open import simultaneous.TablePos using (Ren; _⊕ˡ_)
 open import simultaneous.TableDen using (HotsLive; Admits; den; den-ex; tab-at; tab-func; admits-step)
 open import simultaneous.TableEnv using (maps; EnvR; lw; lw*; Out)
-open import simultaneous.HorizonTree using (Cut)
+open import simultaneous.Cut using (Cut)
 open import simultaneous.TableRows using (RjRow; rejoin-inv; rejoin-in; proper-in; proper⊆; properAt-le; unpin; part-≺)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)
@@ -187,8 +187,8 @@ module MergeEach {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
   open MergeHeld n f s ρ uρ ρι ρ* uρ* env p p* ad ad* public hiding (∧-l; ∧-r; outᵇ-t; outAt-t; outAt-E)
 
-  module Each {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (lv : ∀ N ⦃ _ : OkAt Sp N ⦄ → HotsLive (maps env) N) where
-    open Held Os Ls Lc lv public
+  module Each {Sp} (Os : Src Sp) (Ls : Lanes) (lv : ∀ N ⦃ _ : OkAt Sp N ⦄ → HotsLive (maps env) N) where
+    open Held Os Ls lv public
 
     module RO = Rel (Out.rel Os)
     module CO (N : ℕ) ⦃ _ : OkAt Sp N ⦄ = Corr (RO.corr N)

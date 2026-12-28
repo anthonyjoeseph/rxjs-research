@@ -38,9 +38,8 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; listC-ok; listC-exact; UncutEnv)
 open import simultaneous.ListTR using (tr-at)
 open import simultaneous.TableCorr using (OkAt; okAt)
+open import denotation.Laws.Ticks using (w-mono; ok-mono)
 open import simultaneous.TableKit using (Rows; TR)
-open import simultaneous.Horizon using (Tag; module Cuts)
-open import simultaneous.HorizonTree using (BdEnv; _∷ᵇ_; bd)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate; reader; joinStep)
 open import simultaneous.TablePos using (Alike; HotMap; Tab; _⊕ˡ_; alike-l; alike-r; alike-r*; live)
@@ -50,8 +49,8 @@ open import simultaneous.TablePos using (Alike; HotMap; Tab; _⊕ˡ_; alike-l; a
 --
 -- Each hot's connect subscribes its body at `dlo` over hot rows `dH`:
 -- the scope's, and the hot's own.  The scope's later hots' rows lie in
--- that world (`dnest`), and no position of it leads the hot's
--- boundaries (`dlead`) or its rows (`dfree`).
+-- that world (`dnest`), and no position of it leads the hot's rows
+-- (`dfree`).
 --
 -- DEAD ROUTE: func and flat over an arbitrary aligned environment.  A hot
 --   row the alignment exempts may sit in the subscription's world, and the
@@ -64,12 +63,8 @@ record DenOf {Γ} (ρ : ℕ → All Tb.Listed Γ) : Set₁ where
     den-ok : ∀ N → GoodEnv (den N)
     dlo    : ∀ {X : Set} → X ∈ Γ → Pos
     dH     : ∀ {X : Set} → X ∈ Γ → Pos → Set
-    dbd      : BdEnv Γ
-    dsettles : ∀ {X : Set} (i : X ∈ Γ) → Cuts.Settles (λ N → Rows (lookup (ρ N) i)) (dbd i)
     dnest    : ∀ {X : Set} (i : X ∈ Γ) {h} → (Σ ℕ λ N → Hots (den N) h) → dH i h ⊎ W (dH i) (dlo i) h
-    dlead    : ∀ {X : Set} (i : X ∈ Γ) {N b g w} → dbd i N b g → W⁼ (dH i) (dlo i) w → ¬ w ⊑ b
     dfree    : ∀ {X : Set} (i : X ∈ Γ) {N h e w} → Rows (lookup (ρ N) i) h e → W⁼ (dH i) (dlo i) w → ¬ w ⊑ h
-    dends    : ∀ {X : Set} (i : X ∈ Γ) → Cuts.Ends (λ N → Rows (lookup (ρ N) i)) (dbd i)
     drow     : ∀ {X : Set} (i : X ∈ Γ) {N h e} → Rows (lookup (ρ N) i) h e → Hots (den N) h
     dlist    : ∀ {N h} → Hots (den N) h → Σ Set λ X → Σ (X ∈ Γ) λ i → Σ (Ev X) λ e → Rows (lookup (ρ N) i) h e
 open DenOf public
@@ -122,7 +117,7 @@ HotsAll D h = Σ ℕ λ N → Hots (den D N) h
 
 -- No hots: nothing listed, nothing to keep.
 none : DenOf {[]} (λ _ → All.[])
-none = denOf (λ _ → All.[]) (λ _ → Ex.[]) (λ _ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ())
+none = denOf (λ _ → All.[]) (λ _ → Ex.[]) (λ _ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ())
 
 -- One fact per scope entry, by recursion: a product indexed over `Set`
 -- would not be small.
@@ -155,16 +150,6 @@ inside-at D f i = each-at f i
 -- each hot's scope: in its connect's body's world.
 Admits : ∀ {Γ} {ρ : ℕ → All Tb.Listed Γ} → DenOf ρ → Pos → Set
 Admits D p = Ok (HotsAll D) p × Inside D p
-
--- A hot's boundary is led by no position of a world reached from its
--- body's, nor of an admissible reader's.
-scope-lead : ∀ {Γ} {ρ : ℕ → All Tb.Listed Γ} (D : DenOf ρ) {X : Set} (i : X ∈ Γ) {N b g} → dbd D i N b g
-           → ∀ {H : Pos → Set} {x w} → (∀ {h} → H h → dH D i h ⊎ W (dH D i) (dlo D i) h) → W⁼ (dH D i) (dlo D i) x → W⁼ H x w → ¬ w ⊑ b
-scope-lead D i bd t fx v = dlead D i bd (transfer⁼ t fx v)
-
-reader-lead : ∀ {Γ} {ρ : ℕ → All Tb.Listed Γ} (D : DenOf ρ) {p} → Admits D p → ∀ {X : Set} (i : X ∈ Γ) {N b g} → dbd D i N b g
-            → ∀ {M w} → W⁼ (Hots (den D M)) p w → ¬ w ⊑ b
-reader-lead D a i bd {M} v = scope-lead D i bd (λ hh → dnest D i (M , hh)) (each-at (proj₂ a) i) v
 
 admits-at : ∀ {Γ} {ρ : ℕ → All Tb.Listed Γ} (D : DenOf ρ) {p} → Admits D p → ∀ N → Ok (Hots (den D N)) p
 admits-at D a N = ok-mono (λ hh → N , hh) (proj₁ a)
@@ -209,8 +194,7 @@ admits-row n o u D {q} a {N} {k} x =
   where I = tab-at n o u D a N
 
 -- A hot of the scope `D`, listed exactly off a lawful emission set: its
--- source subscribed at `hat ⊕ [ ix 1 ]`, its rows in that world, its
--- boundaries led by no position of its body's world.
+-- source subscribed at `hat ⊕ [ ix 1 ]`, its rows in that world.
 record HotD {Γ} {ρ : ℕ → All Tb.Listed Γ} (D : DenOf ρ) {X : Set} (t : ℕ → Tb.Listed X) : Set₁ where
   constructor hotD
   field
@@ -220,10 +204,6 @@ record HotD {Γ} {ρ : ℕ → All Tb.Listed Γ} (D : DenOf ρ) {X : Set} (t : �
     hat  : Pos
     hadm : Admits D hat
     hin  : ∀ N {h e} → hev N h e → W (HotsAll D) (hat ⊕ [ ix 1 ]) h
-    hbd      : ℕ → Pos → Tag → Set
-    hsettles : Cuts.Settles (λ N → Rows (t N)) hbd
-    hlead    : ∀ {N b g w} → hbd N b g → W⁼ (HotsAll D ∪ʰ (λ h e → Σ ℕ λ N → hev N h e)) (hat ⊕ [ ix 0 ]) w → ¬ w ⊑ b
-    hends    : Cuts.Ends (λ N → Rows (t N)) hbd
     hrow     : ∀ N {h e} → Rows (t N) h e → hev N h e
     hlist    : ∀ N {h e} → hev N h e → Rows (t N) h e
 open HotD public
@@ -231,7 +211,7 @@ open HotD public
 den-cons : ∀ {Γ X} {t : ℕ → Tb.Listed X} {ρ : ℕ → All Tb.Listed Γ} {D : DenOf ρ} → HotD D t → DenOf (λ N → t N ∷ ρ N)
 den-cons {Γ} {X} {t = t} {ρ = ρ} {D} h =
   denOf (λ N → ES.hot (hev h N) ∷ den D N) (λ N → hex h N ∷ den-ex D N) (λ N → good-cons (hlaw h N) (den-ok D N))
-    lo′ H′ (hbd h ∷ᵇ dbd D) db dn dl df de dr li
+    lo′ H′ dn df dr li
   where
     σ∞ : EmissionSet X
     σ∞ k e = Σ ℕ λ N → hev h N k e
@@ -244,27 +224,15 @@ den-cons {Γ} {X} {t = t} {ρ = ρ} {D} h =
     H′ (here refl) = HotsAll D ∪ʰ σ∞
     H′ (there i)   = dH D i
 
-    db : ∀ {Y : Set} (i : Y ∈ _ ∷ _) → Cuts.Settles (λ N → Rows (lookup (t N ∷ ρ N) i)) ((hbd h ∷ᵇ dbd D) i)
-    db (here refl) = hsettles h
-    db (there i)   = dsettles D i
-
     dn : ∀ {Y : Set} (i : Y ∈ X ∷ Γ) {k} → (Σ ℕ λ N → Hots (ES.hot (hev h N) ∷ den D N) k) → H′ i k ⊎ W (H′ i) (lo′ i) k
     dn (here refl) (N , inj₁ (e , x)) = inj₁ (inj₁ (e , N , x))
     dn (here refl) (N , inj₂ hh)      = inj₁ (inj₂ (N , hh))
     dn (there i)   (N , inj₁ (e , x)) = inj₂ (transfer (dnest D i) (inW (step (each-at (proj₂ (hadm h)) i) plain-ix)) (hin h N x))
     dn (there i)   (N , inj₂ hh)      = dnest D i (N , hh)
 
-    dl : ∀ {Y : Set} (i : Y ∈ X ∷ Γ) {N b g w} → (hbd h ∷ᵇ dbd D) i N b g → W⁼ (H′ i) (lo′ i) w → ¬ w ⊑ b
-    dl (here refl) = hlead h
-    dl (there i)   = dlead D i
-
     df : ∀ {Y : Set} (i : Y ∈ X ∷ Γ) {N k e w} → Rows (lookup (t N ∷ ρ N) i) k e → W⁼ (H′ i) (lo′ i) w → ¬ w ⊑ k
     df (here refl) {N} m w = Cn.Apart.body-leads σ∞ (hat h) (proj₁ (hadm h)) (λ (M , x) → hin h M x) w (inW (hin h N (hrow h N m)))
     df (there i)   = dfree D i
-
-    de : ∀ {Y : Set} (i : Y ∈ X ∷ Γ) → Cuts.Ends (λ N → Rows (lookup (t N ∷ ρ N) i)) ((hbd h ∷ᵇ dbd D) i)
-    de (here refl) = hends h
-    de (there i)   = dends D i
 
     dr : ∀ {Y : Set} (i : Y ∈ X ∷ Γ) {N k e} → Rows (lookup (t N ∷ ρ N) i) k e → Hots (ES.hot (hev h N) ∷ den D N) k
     dr (here refl) {N} {e = e} m = inj₁ (e , hrow h N m)
@@ -282,7 +250,7 @@ admits-wk h (o , fp) = ok-mono (λ { (N , hh) → N , inj₂ hh }) o , proj₂ f
 -- The hots in scope
 
 -- Each hot's map onto its elaborated hot, one per cut.
-Maps : List Set → Set₂
+Maps : List Set → Set₁
 Maps Γ = ∀ {X} → X ∈ Γ → ℕ → HotMap
 
 -- Two subscriptions cutting every hot in scope alike at a cut.

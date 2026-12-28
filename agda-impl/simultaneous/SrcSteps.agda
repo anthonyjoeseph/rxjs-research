@@ -20,7 +20,7 @@ open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (EmissionSet; Ev; Unpinned; out; skip; end; pin; module Joining)
 import quickcheck.Tabled as Tb
 open import simultaneous.CutParts using (merge-tr←; cc-tr←; sw-tr←; ex-tr←)
-open import simultaneous.HorizonTree using (Cut)
+open import simultaneous.Cut using (Cut)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.OuterStep using (row?)
 open import simultaneous.TableDen using (Admits; DenOf; tab-func)

@@ -33,7 +33,7 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; end; skip; out; EmissionSet; Unpinned; pin; _≺_; _≼_; module Connecting)
 open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-trans; ≼-or-≻; ≼-refl; ≼-trans; ≺→≼; ≼-split)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-≼; ⊑-trans; ⊑-snoc⁺; ⊑-inside; inside-⊑; InvAt)
-open import simultaneous.HotRows using (hot-ex)
+open import simultaneous.Cut using (hot-ex)
 open import denotation.Laws.Count using (under-guard)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf; anyᵇ)
@@ -41,7 +41,8 @@ open import simultaneous.SObs using (lone; ext; module Elaborate)
 open import simultaneous.Listing using (UncutEnv; listC; connected-wk; read-wk)
 open import simultaneous.TableCorr using (same-trans; Side; Rel; module Rel; OkAt; off*; off*-mark; Same; same; Corr; keys; in-keys)
 open import simultaneous.TableKit using (Rows; TR; ends; M)
-open import simultaneous.Horizon using (Tag; held; T-not; module Cuts; module ConnB; module ConnBd)
+open import simultaneous.Horizon using (Tag; held; module Cuts; module ConnB; module ConnBd)
+open import simultaneous.PosUnder using (T-not)
 open import simultaneous.HotTag using (hot-src)
 open import simultaneous.TreeBounded using (tree-bounded; tree-placed; src-out; src-held; conn-gap-at; conn-gap-sb; conn-gap-bs;
   conn-apart)
@@ -49,7 +50,8 @@ open import simultaneous.CutParts using (conn-tr→; conn-tr←)
 open import simultaneous.HorizonTree using (bd; bdP; BdEnv)
 open import simultaneous.HorizonConn using (Mark; mark; mark-gap; ConnParts; module ConnParts; module ConnPair)
 open import simultaneous.ConnPairX using (module ConnPairX)
-open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB; PA)
+open import simultaneous.HorizonCorr using (module Inter)
+open import simultaneous.OwnRows using (Own; OwnPut; Btw; PB; PA)
 open import denotation.Up using (up; up-⊕)
 open import simultaneous.TablePos using (Ren; ψ; π; hang; Tab; Tab*; shownᵇ; Alike; alike; cut; cut-put; _⊕ˡ_; ⊑-⊕ˡ; ⊑ˡ-up)
 open import simultaneous.TableDen using (HotsLive; Aligned; aligned-⊕; alignedAt-⊕; AlignedAt; Admits; dbd; admits-step; admits-wk; hbd; tab-at; drow)
@@ -318,7 +320,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     σc* N = TR (listC (3 + N) n (annotate (elab ρι s)) (ρ* N) (p* ⊕ [ ix 1 ]))
 
     -- The annotated source's hangs: its tree's.
-    ct-ann-bd* : ℕ → Pos → Tag → Set
+    ct-ann-bd* : ℕ → Pos → Set
     ct-ann-bd* = bd n (annotate (elab ρι s)) ρ* uρ* (dbd (lw* env)) (p* ⊕ [ ix 1 ])
 
     ct-ann-bounded* : Cuts.Bounded σc* ct-ann-bd*
@@ -830,7 +832,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     body-cut : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → BodyX N z z* → CP.SrcCut N z z*
     body-cut {N} {z} {z*} (mkBodyX ec _ pbp pap) = src-cut {N} {z} {z*} ec pbp pap
 
-    ct-bd ct-bd* : ℕ → Pos → Tag → Set
+    ct-bd ct-bd* : ℕ → Pos → Set
     ct-bd  = CB.CBd
     ct-bd* = CB*.CBd
 

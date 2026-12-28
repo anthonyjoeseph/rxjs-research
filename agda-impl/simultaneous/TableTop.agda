@@ -21,7 +21,7 @@ open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (_≺_)
 import quickcheck.Tabled as Tb
-open import simultaneous.HorizonCorr using (Own)
+open import simultaneous.OwnRows using (Own)
 open import simultaneous.HorizonTree using (bd; bdP)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TableDen using (none; dbd)

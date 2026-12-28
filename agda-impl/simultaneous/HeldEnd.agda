@@ -42,7 +42,7 @@ open import simultaneous.Routed using (Held; Early; Ex; Sync; Valued; opos; name
 open import simultaneous.Readings using (instantOf; rootOf)
 open import simultaneous.Instants using (btw)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.Horizon using (sub-between)
+open import simultaneous.PosUnder using (sub-between)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldComb using (outRows; init; from; past; inv-past; exact-past; inv-at)
 open import simultaneous.FlatSim using (tot)

@@ -31,7 +31,7 @@ import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
 open import simultaneous.ConnFair using (module ConnFair)
 open import simultaneous.ElabRead using (module ElabRead)
-open import simultaneous.HorizonCorr using (Own)
+open import simultaneous.OwnRows using (Own)
 open import simultaneous.HotOff using (Lone; OffHot; gone; laned)
 open import simultaneous.HotReader using (false≢true; headOr; module ReaderTab)
 open import simultaneous.HotReads using (module Reader; module Reading)

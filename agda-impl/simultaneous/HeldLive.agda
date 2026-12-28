@@ -37,7 +37,7 @@ open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≼-≺-≺;
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Count using (child; ⊑?)
 open import Relation.Nullary.Decidable using (decidable-stable)
-open import simultaneous.Horizon using (sub-between; past-sub)
+open import simultaneous.PosUnder using (sub-between; past-sub)
 open import simultaneous.RealView using (join-end)
 open import simultaneous.LaneQueued using (module Queued)
 open import simultaneous.SObs using (lone; module Elaborate)

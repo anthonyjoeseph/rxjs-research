@@ -85,7 +85,7 @@ open import Data.Nat using () renaming (_≟_ to _ℕ≟_)
 
 open import simultaneous.LaneHelp using (timer-later)
 open import simultaneous.HeldReader using (sub-exI; bex-cs)
-open import simultaneous.Horizon using (past-sub)
+open import simultaneous.PosUnder using (past-sub)
 open import denotation.Laws.Worlds using (W⁼; ok-step; ⊑-refl; ⊑-cmp; ⊕-assoc; ⊕-identityʳ; world-after⁼; Real; real-last; real-init)
 open import simultaneous.WorldInst using (w-map)
 open import simultaneous.HeldBase using (binder; binders; Outer; outer-in)

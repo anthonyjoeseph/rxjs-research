@@ -16,7 +16,7 @@ open import denotation.Position using (Pos)
 open import denotation.EmissionSet using (EmissionSet; end; _≺_; _≼_; out; At; module ExhaustOn; module Values)
 open import denotation.Laws.JoinInv using (cur-le; cur-run)
 open import denotation.Laws.Modulus using (AgreeTo; upto; ≺→≼; ≺-≼-≺; ≼-trans; ≼-or-≻)
-open import simultaneous.HorizonJoin using (module JoinJ)
+open import simultaneous.JoinLanes using (module JoinJ)
 
 module ExhaustRuns {A B : Set} (o : ℕ → EmissionSet A) (L : A → Pos → ℕ → EmissionSet B) where
 

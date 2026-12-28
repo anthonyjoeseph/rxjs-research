@@ -43,7 +43,7 @@ open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.SObs using (lone; ext; module Elaborate)
 open import simultaneous.TableCorr using (Rel; OkAt; Corr; nl-ev)
-open import simultaneous.Horizon using (T-not; not-T)
+open import simultaneous.PosUnder using (T-not; not-T)
 open import simultaneous.TableKit using (Rows; TR; M; m-ss)
 open import simultaneous.AnnRows using (module Ann)
 open import simultaneous.TablePos using (asRow; Tab; Tab*; Twin; Ahead; _⊕ˡ_; ⊑-⊕ˡ; ⊑-cmp; apart-ext; ord-ext; ord-back; inst-ˡ;

@@ -83,8 +83,8 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
   -- A value is kept only as its marker: a queued lane subscribes under the
   -- row of the value its chain begins at.  An end handed off is kept only
   -- as its hand-off's row: whatever it handed off to subscribes under it.
-  module SeatOrdOf {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-                   (open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok))
+  module SeatOrdOf {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
+                   (open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok))
                    (Sg : Seating) (J : Seated.Joiner Sg) where
     open Seating Sg public
     open Seated Sg public using (RS; RS*; HandAt; module Joins)
@@ -108,7 +108,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     lput-x {N} {R} {k} {l} pl = proj₁ w , proj₁ (proj₂ w) , proj₂ (proj₂ (proj₂ w))
       where w = lput-xr {N} {R} {k} {l} pl
 
-    open SeatUnder.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk plain using (SrcClear; Clear; Under)
+    open SeatUnder.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk plain using (SrcClear; Clear; Under)
 
     record SeatOrd : Set₁ where
       no-eta-equality
@@ -121,17 +121,17 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         seat-img : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → instantOf (φ′ N (LaneRec.seat (RC N xo) ⊕ [ ix 0 ])) ≡ instantOf (RS* N xo)
 
   -- A JOINER'S PARTS, ORDERED, given its seating's order.
-  module SeatParts {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-                   (Sg : MergeCorr.Joiners.Seating n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg)
-                   (SO : SeatOrdOf.SeatOrd Os Ls Lc al lk Sg J) where
-    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
-    open SeatOrdOf Os Ls Lc al lk Sg J hiding (lput-xr; lput-x)
-    open SeatOrdOf Os Ls Lc al lk Sg J using (lput-xr; lput-x) public
+  module SeatParts {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
+                   (Sg : MergeCorr.Joiners.Seating n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg)
+                   (SO : SeatOrdOf.SeatOrd Os Ls al lk Sg J) where
+    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
+    open SeatOrdOf Os Ls al lk Sg J hiding (lput-xr; lput-x)
+    open SeatOrdOf Os Ls al lk Sg J using (lput-xr; lput-x) public
     module SO = SeatOrd SO
-    open SeatUnder.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk plain hiding (RC; rc-ok; RS; RS*) public
+    open SeatUnder.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk plain hiding (RC; rc-ok; RS; RS*) public
 
-    open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr)
-    open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lZs; lφ-ˡ; lzs-sub) public
+    open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr)
+    open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lZs; lφ-ˡ; lzs-sub) public
     private module RL′ {N} (L : LaneRec N) = RestAt (Out.rest (LaneRec.lane L))
 
     -- A joiner row lies under no later one.

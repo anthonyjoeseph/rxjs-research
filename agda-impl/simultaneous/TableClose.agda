@@ -29,7 +29,8 @@ open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; stable-over)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.Horizon using (Tag)
-open import simultaneous.HorizonCorr using (module Inter; module Wrap; Own; OwnPut)
+open import simultaneous.HorizonCorr using (module Inter; module Wrap)
+open import simultaneous.OwnRows using (Own; OwnPut)
 open import simultaneous.TablePos using (Ren)
 open import simultaneous.TableDen using (Aligned; Admits)
 open import simultaneous.TableFair using (EnvCut; LinkedOn; linked-on; BdFair; Fair; wcut; seat-of; lv-of) renaming (watch to watch-at)
@@ -63,14 +64,14 @@ module Closer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- THE CLOSER: the combined run is the closer's connect's body, its rows
   -- shown as they are; the closer, that connect's source, shows only
   -- pins and skips.
-  module CloseTab {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
+  module CloseTab {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     -- The combined run's hangs.
-    cb-bd cb-bd* : ℕ → Pos → Tag → Set
-    cb-bd  = CombTab.cb-bd op Os Ls Lc al lk
-    cb-bd* = CombTab.cb-bd* op Os Ls Lc al lk
+    cb-bd cb-bd* : ℕ → Pos → Set
+    cb-bd  = CombTab.cb-bd op Os Ls al lk
+    cb-bd* = CombTab.cb-bd* op Os Ls al lk
 
     R : Rel Sp (Pd op) (λ N → listC (3 + N) n (inner op) (ρ*c N) c₂) cb-bd cb-bd* p c₂
-    R = CombTab.rel′ op Os Ls Lc al lk
+    R = CombTab.rel′ op Os Ls al lk
 
     open ShareRows n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op using (Seen; clo-seen; cz-row)
     open ShareHangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op using (close-keeps; close-only)
@@ -113,7 +114,7 @@ module Closer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     -- THE CLOSER'S HANGS: the closer wraps the combined run alone, its
     -- rows where they were, and hangs where that run does (`ShareHangs`).
-    cz-bd* : ℕ → Pos → Tag → Set
+    cz-bd* : ℕ → Pos → Set
     cz-bd* = tbd n (body op) {ρ*h} uρ*h Dh c₃
 
     -- A pin placed on an elaborated pin is placed on the combined run's,

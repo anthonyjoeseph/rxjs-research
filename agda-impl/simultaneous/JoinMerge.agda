@@ -32,12 +32,12 @@ open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-≼; inW; step; 
 open import denotation.Laws.Modulus using (≺-≼-≺; ≼-≺-≺; ≺-trans; ≺-ext)
 open import simultaneous.Horizon using (Tag; free; held; module Cuts)
 open import simultaneous.HorizonTree using (bd; bdP)
-open import simultaneous.HorizonJoin using (module MergeJ; module JoinJ; module JoinBd)
+open import simultaneous.JoinLanes using (module MergeJ; module JoinJ)
 open JoinBd using (laneB; laneH)
 open import simultaneous.TreeBounded using (tree-bounded)
 open import simultaneous.CutParts using (merge-tr←)
 import quickcheck.Tabled as Tb
-open import simultaneous.HorizonCorr using (ix0-first)
+open import simultaneous.PosUnder using (ix0-first)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (Side; OkAt; Rel; nl-ev)
@@ -100,19 +100,19 @@ module JoinMerge {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
-  module Base {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
-    open Parts Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (module LaneRec)
-    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk using (oM; oM*; LM; LM*; RC; mergeSeat; mergePlain; mergeJ; st*; val*; st*-val; each-row; mg-val←; Joiner; module Joiner; module Joins)
+  module Base {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
+    open Parts Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (module LaneRec)
+    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk using (oM; oM*; LM; LM*; RC; mergeSeat; mergePlain; mergeJ; st*; val*; st*-val; each-row; mg-val←; Joiner; module Joiner; module Joins)
 
     module _ (J : Joiner) where
       open Joins J using (φ′; mg-φ-mark; mark-late)
       open Joiner J using (Runs; Off; Runs*; Off*)
-      open SeatUnder.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergePlain using (under₁; under⁺; mkBehind)
-      open MergeSeats.MergeSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J using (mergeOrd; LFair; LS; lx-eq; lane-good)
-      module LO = LaneOver.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J
-      module G = JoinGen.GenBase n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J mergeOrd
+      open SeatUnder.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk mergePlain using (under₁; under⁺; mkBehind)
+      open MergeSeats.MergeSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk J using (mergeOrd; LFair; LS; lx-eq; lane-good)
+      module LO = LaneOver.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk J
+      module G = JoinGen.GenBase n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk mergeSeat J mergeOrd
 
-      BdL* : A → Pos → ℕ → Pos → Tag → Set
+      BdL* : A → Pos → ℕ → Pos → Set
       BdL* a w = bd n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c uρ*c (dbd Dc) w
 
       BdLM BdLM* : ℕ → Pos → A → Pos → Tag → Set
@@ -138,11 +138,11 @@ module JoinMerge {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
       bdl*→ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b g} (xo : oM N q (out a)) → BdLM* N (val* N q) a b g → Rel.Bd* (Out.rel (LaneRec.lane (RC N xo))) N b g
       bdl*→ N {q} {a} xo y = (LA.lane-bd→ (bdl*-from N xo y))
-        where module LA = LaneBd.Over.At n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) a (st* N q) (LaneRec.adm* (RC N xo))
+        where module LA = LaneBd.Over.At n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) a (st* N q) (LaneRec.adm* (RC N xo))
 
       bdl*← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b g} (xo : oM N q (out a)) → ⊤ → Rel.Bd* (Out.rel (LaneRec.lane (RC N xo))) N b g → BdLM* N (val* N q) a b g
       bdl*← N {q} {a} xo _ y = bdl*-to N xo (LA.lane-bd← y)
-        where module LA = LaneBd.Over.At n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) a (st* N q) (LaneRec.adm* (RC N xo))
+        where module LA = LaneBd.Over.At n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) a (st* N q) (LaneRec.adm* (RC N xo))
 
       -- THE LANES' BOUNDARIES ARE THE MERGE'S.
       mg-laneB : ∀ N {q a b g} → oM N q (out a) → BdLM N q a b g → jbd (mergeᶠ nothing) N b g
@@ -193,8 +193,8 @@ module JoinMerge {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         module RO = Rel (Out.rel Os)
         module SR = RestAt (Out.rest Os)
 
-      open JoinGen.GenBase.Pairs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J mergeOrd hold using (Hangs; module JP; φo-val; g-φ-val) public
-      open JoinGen.GenBase n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J mergeOrd using (φo)
+      open JoinGen.GenBase.Pairs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk mergeSeat J mergeOrd hold using (Hangs; module JP; φo-val; g-φ-val) public
+      open JoinGen.GenBase n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk mergeSeat J mergeOrd using (φo)
 
       private
         Ψ = maps env
@@ -306,16 +306,16 @@ module JoinMerge {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         where
           go : ∀ {v} → (Σ Pos λ q′ → Σ A λ a′ → oM N q′ (out a′) × v ≡ val* N q′) → φo N q ≺ v → v ≺ z* → ⊥
           go (q′ , a′ , x′ , refl) m₁ m₂ =
-            nc (q′ , a′ , x′ , Equivalence.from (MergeSeats.PartsOrd.val≺ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk N xo x′) (subst (_≺ val* N q′) (φo-val N xo) m₁) , proj₂ (val-cut N x′ bt nj nj*) m₂)
+            nc (q′ , a′ , x′ , Equivalence.from (MergeSeats.PartsOrd.val≺ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk N xo x′) (subst (_≺ val* N q′) (φo-val N xo) m₁) , proj₂ (val-cut N x′ bt nj nj*) m₂)
 
       sup← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a z z*} → oM N q (out a) → JP.IJ.Between N z z* → (∀ {y e} → JP.J.JoinT N y e → ¬ y ⊑ z) → (∀ {y e} → JP.J*.JoinT N y e → ¬ y ⊑ z*)
            → ¬ Superseded (oM* N) (φo N q) z* → ¬ Superseded (oM N) q z
       sup← N {q} xo bt nj nj* nc* (q′ , a′ , x′ , sql , sqz) =
         nc* (val* N q′ , a′ , each-row x′
-            , subst (_≺ val* N q′) (sym (φo-val N xo)) (Equivalence.to (MergeSeats.PartsOrd.val≺ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk N xo x′) sql)
+            , subst (_≺ val* N q′) (sym (φo-val N xo)) (Equivalence.to (MergeSeats.PartsOrd.val≺ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk N xo x′) sql)
             , proj₁ (val-cut N x′ bt nj nj*) sqz)
 
-      rests : (H : Hangs) → JoinGenRest.GenRest.Rests n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J mergeOrd hold H
+      rests : (H : Hangs) → JoinGenRest.GenRest.Rests n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk mergeSeat J mergeOrd hold H
       rests H = record
         { seat-fair = seat-fair ; seat-seen = seat-seen ; seat-world = λ N xo → seat-world N xo ; seat-back = seat-back
         ; src-back = src-back ; mark-back = mark-back

@@ -74,23 +74,23 @@ module ConcatSched {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
 
   open MergeHeld n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
-  module Sched {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
+  module Sched {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                (k : ℕ) where
-    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
-    open ConcatSeat.Seat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
+    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
+    open ConcatSeat.Seat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k
       using (module CB; module CB*; module NT; RCc; RTc; Started; LaneC; LaneC*; cc-rc-sub; rc-after; tab-of; ccPlain)
-    open ConcatRecs.Records n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k using (own-stE; behind-stE; end-src; rc-tag)
-    open ConcatChain.Chains n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k using (cc-chain; cc-hand-one)
-    open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr)
-    module SP = SeatPoints.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccPlain
-    module Pt = SeatPoints.Over.Points n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccPlain
+    open ConcatRecs.Records n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k using (own-stE; behind-stE; end-src; rc-tag)
+    open ConcatChain.Chains n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k using (cc-chain; cc-hand-one)
+    open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr)
+    module SP = SeatPoints.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk ccPlain
+    module Pt = SeatPoints.Over.Points n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk ccPlain
                   cc-chain (λ N {q} {a} {q′} {a′} {q₁} {a₁} {c} {xo} {xo′} {xo₁} → cc-hand-one N {q} {a} {q′} {a′} {q₁} {a₁} {c} {xo} {xo′} {xo₁})
 
     lane* : A → Obs Timeline _ (IE B)
     lane* a = laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)
 
     val≺ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} → oM N q (out a) → oM N q′ (out a′) → (q ≺ q′ ⇔ val* N q ≺ val* N q′)
-    val≺ N xo x = MergeSeats.PartsOrd.val≺ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk N xo x
+    val≺ N xo x = MergeSeats.PartsOrd.val≺ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk N xo x
 
     ----------------------------------------------------------------------
     -- A LANE'S RECORD AGAINST ITS SCHEDULE.

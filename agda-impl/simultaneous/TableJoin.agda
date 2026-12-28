@@ -47,35 +47,35 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- subscribes them; a queued lane's record is had from the lane it
   -- waited on, at its end.  Each piece is named in full: a module
   -- application here exhausts the heap.
-  bounded-joined : ∀ k {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
+  bounded-joined : ∀ k {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                  → Joined (mergeᶠ (just k)) Os
-  bounded-joined k Os Ls Lc al lk =
-    JoinGenJoin.GenJoin.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
-      (ConcatJoin.Join.ccSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
-      (ConcatJoin.Join.ccJ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
-      (ConcatOrd.Ord.ccOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
-      (ConcatPair.Pair.hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
-      (ConcatPair.Pair.hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
-      (ConcatPair.Pair.settles n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
-      (ConcatRest.Rest.rests n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k)
+  bounded-joined k Os Ls al lk =
+    JoinGenJoin.GenJoin.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk
+      (ConcatJoin.Join.ccSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k)
+      (ConcatJoin.Join.ccJ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k)
+      (ConcatOrd.Ord.ccOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k)
+      (ConcatPair.Pair.hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k)
+      (ConcatPair.Pair.hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k)
+      (ConcatPair.Pair.settles n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k)
+      (ConcatRest.Rest.rests n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k)
 
   -- EACH JOINER'S CORE WITH ITS ORDER FACTS.
-  flat-joined : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) → Joined op Os
+  flat-joined : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) → Joined op Os
   flat-joined (mergeᶠ nothing)  = MergeTab.merge-joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
   flat-joined (mergeᶠ (just k)) = bounded-joined k
   flat-joined switchᶠ           = Switching.switch-joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
   flat-joined exhaustᶠ          = Exhausting.exhaust-joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
   flat-core : ∀ op → Core op
-  flat-core op Os Ls Lc al lk = JoinGenJoin.Joined.rel (flat-joined op Os Ls Lc al lk)
+  flat-core op Os Ls al lk = JoinGenJoin.Joined.rel (flat-joined op Os Ls al lk)
 
-  flat-order : ∀ op {Sp} Os Ls Lc (al : Aligned (maps env) ρ Sp p p*) lk → RestAt (maps env) ρ p p* (flat-core op Os Ls Lc al lk)
-  flat-order op Os Ls Lc al lk = JoinGenJoin.Joined.rest (flat-joined op Os Ls Lc al lk)
+  flat-order : ∀ op {Sp} Os Ls (al : Aligned (maps env) ρ Sp p p*) lk → RestAt (maps env) ρ p p* (flat-core op Os Ls al lk)
+  flat-order op Os Ls al lk = JoinGenJoin.Joined.rest (flat-joined op Os Ls al lk)
 
   -- What it tells of its source's end and pins.
-  flat-src : ∀ op {Sp} (Os : Src Sp) Ls Lc (al : Aligned (maps env) ρ Sp p p*) lk → SrcSeen (maps env) ρ p* (flat-core op Os Ls Lc al lk) (Out.rel Os)
-  flat-src op Os Ls Lc al lk = JoinGenJoin.Joined.src (flat-joined op Os Ls Lc al lk)
+  flat-src : ∀ op {Sp} (Os : Src Sp) Ls Lc (al : Aligned (maps env) ρ Sp p p*) lk → SrcSeen (maps env) ρ p* (flat-core op Os Ls al lk) (Out.rel Os)
+  flat-src op Os Ls al lk = JoinGenJoin.Joined.src (flat-joined op Os Ls al lk)
 
   -- What it calls heard, a hot in scope emits then.
-  flat-core-hears : ∀ op {Sp} Os Ls Lc (al : Aligned (maps env) ρ Sp p p*) lk {N m} → Rel.Hd (flat-core op Os Ls Lc al lk) N m → Heard ρι ρ* N m
-  flat-core-hears op Os Ls Lc al lk = JoinGenJoin.Joined.hears (flat-joined op Os Ls Lc al lk)
+  flat-core-hears : ∀ op {Sp} Os Ls (al : Aligned (maps env) ρ Sp p p*) lk {N m} → Rel.Hd (flat-core op Os Ls al lk) N m → Heard ρι ρ* N m
+  flat-core-hears op Os Ls al lk = JoinGenJoin.Joined.hears (flat-joined op Os Ls al lk)

@@ -56,7 +56,7 @@ open import simultaneous.TablePos using (Ren; Tab; Order)
 open import simultaneous.TableDen using (tab-at; tab-inv; admits-at; den-ex; den-ok; DenOf; Admits; Aligned)
 open import simultaneous.TableFair using (LinkedOn; lv-of)
 open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out)
-open import simultaneous.HorizonJoin using (module CcJ)
+open import simultaneous.JoinLanes using (module CcJ)
 open import simultaneous.ListTR using (ent; bounded-entries; laneD)
 open import quickcheck.Tabled.Exact.Bounded using (LevelsFine)
 open import quickcheck.Tabled.Exact.Base using (≟-true; ≟-refl)
@@ -95,11 +95,11 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     ent-rising : ∀ k N → Rising (entriesAt k N)
     ent-rising k N = rising-pkg k (afterL (λ a → listC (3 + N) n (f a) (ρ N))) (bounded-entries (3 + N) n k f s {ρ N} (uρ N) p)
 
-  module Seat {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
+  module Seat {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
               (k : ℕ) where
-    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
+    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
 
-    module LCo = LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
+    module LCo = LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
 
     -- The bounded joins at a cut, plain and elaborated.
     module CB  = CcJ k oM (λ a q → LM a q)

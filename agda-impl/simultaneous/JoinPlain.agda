@@ -30,16 +30,16 @@ module JoinPlain {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
-  module PlainBy {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-                 (J : MergeCorr.Joiners.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk)
-                 (H : JoinMerge.Base.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J)
-                 (St : JoinGenCut.GenCut.Settles n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk (MergeCorr.Joiners.mergeSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk) J) where
+  module PlainBy {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
+                 (J : MergeCorr.Joiners.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk)
+                 (H : JoinMerge.Base.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk J)
+                 (St : JoinGenCut.GenCut.Settles n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk (MergeCorr.Joiners.mergeSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk) J) where
 
     -- No type stated: under one, the result is compared before the
     -- arguments are read (`docs/agda-traps.md`).
-    joined = JoinGenJoin.GenJoin.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
-      (MergeCorr.Joiners.mergeSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk) J
-      (MergeSeats.MergeSeat.mergeOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J)
-      (JoinMerge.Base.hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J) H
+    joined = JoinGenJoin.GenJoin.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk
+      (MergeCorr.Joiners.mergeSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk) J
+      (MergeSeats.MergeSeat.mergeOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk J)
+      (JoinMerge.Base.hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk J) H
       St
-      (JoinMerge.Base.rests n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J H)
+      (JoinMerge.Base.rests n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk J H)

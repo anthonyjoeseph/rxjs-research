@@ -186,8 +186,8 @@ module MergeHeld {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   ... | inj₁ eq = ix10 (⊕-injʳ (ValAt.q v) q eq)
   ... | inj₂ w  = IO.under N (ValAt.row v) xo plain-ix w (⊑-refl q)
 
-  module Held {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (lv : ∀ N ⦃ _ : OkAt Sp N ⦄ → HotsLive (maps env) N) where
-    open Parts Os Ls Lc lv public
+  module Held {Sp} (Os : Src Sp) (Ls : Lanes) (lv : ∀ N ⦃ _ : OkAt Sp N ⦄ → HotsLive (maps env) N) where
+    open Parts Os Ls lv public
 
     -- The lane a value runs, whichever joiner runs it.
     RC : ∀ N {q a} → TR (S N) q (out a) → LaneRec N

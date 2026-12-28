@@ -27,11 +27,12 @@ open import denotation.EmissionSet using (Unpinned; Ev; pin; _≺_; _≼_; out; 
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-≼; ⊕-injˡ; ⊕-injʳ; ⊕-identityʳ; inside-⊑; inW; module InvAt)
 open import denotation.Laws.Modulus using (≼-≺-≺; ≺-≼-≺; ≺-absurd; ≺→≼; ≼-split; ≼-or-≻)
 import quickcheck.Tabled as Tb
-open import simultaneous.Horizon using (sub-between)
+open import simultaneous.PosUnder using (sub-between)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; nl-ev)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; _∪²_)
+open import simultaneous.HorizonCorr using (module Inter)
+open import simultaneous.OwnRows using (Own; OwnPut; _∪²_)
 open import simultaneous.TablePos using (Mode; asRow; asPut; Ren; Tab*; wk; _⊕ˡ_; ⊑-⊕ˡ; ord-ext; Ahead)
 open import simultaneous.PosDown using (walk₂)
 open import simultaneous.TableDen using (Admits; Aligned; dlist; tab-at)
@@ -68,21 +69,21 @@ module JoinGenSrc {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
-  module GenSrc {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-                (Sg : MergeCorr.Joiners.Seating n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg)
-                (SO : MergeParts.SeatOrdOf.SeatOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J)
-                (Hd : JoinGen.GenBase.Hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO) (H : JoinGen.GenBase.Pairs.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO Hd) where
-    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; module By; RC; rc-ok)
-    open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J hiding (lput-xr; lput-x)
-    open MergeParts.SeatParts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO using (module SrcClear; SFair; end-nl; lZs; lput-end; srcZs; src-put)
-    open JoinGen.GenBase n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO using (module Pairs)
+  module GenSrc {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
+                (Sg : MergeCorr.Joiners.Seating n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg)
+                (SO : MergeParts.SeatOrdOf.SeatOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J)
+                (Hd : JoinGen.GenBase.Hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO) (H : JoinGen.GenBase.Pairs.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO Hd) where
+    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; module By; RC; rc-ok)
+    open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J hiding (lput-xr; lput-x)
+    open MergeParts.SeatParts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO using (module SrcClear; SFair; end-nl; lZs; lput-end; srcZs; src-put)
+    open JoinGen.GenBase n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO using (module Pairs)
     open Pairs Hd using (OX; mkOX; LX; mkLX; module PairBy)
-    open JoinGenRest.GenRest n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO Hd H using (Ψ; JParts; Rests; module Rests; module Ordered)
+    open JoinGenRest.GenRest n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO Hd H using (Ψ; JParts; Rests; module Rests; module Ordered)
 
     module By (Rs : Rests) where
       open Rests Rs using (pin-off)
       open Ordered Rs using (φL; nlv; lane-img; hand-img)
-      open JoinGenFair.GenFair.By n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO Hd H Rs using (mark-img; src-img; row-see; hand-see; src-good; fb-src-at; JXj; jx-outer; jx-lane)
+      open JoinGenFair.GenFair.By n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO Hd H Rs using (mark-img; src-img; row-see; hand-see; src-good; fb-src-at; JXj; jx-outer; jx-lane)
       module SO = MergeParts.SeatOrdOf.SeatOrd SO
       module SR = RestAt (Out.rest Os)
       module RL′ {N} (L : LaneRec N) = RestAt (Out.rest (LaneRec.lane L))

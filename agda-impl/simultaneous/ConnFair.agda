@@ -50,7 +50,7 @@ open import simultaneous.TableFair using (LinkedOn; Live; Fair; fair; mkClears; 
 open import simultaneous.TableEnv using (Rest; RestAt; Out; own-lane; EnvR; maps; lw; lw*; World; cut-to; cut-from; hot-at)
 open import simultaneous.Hung using (hang-lead)
 open import simultaneous.RowOut using (hot-gap)
-open import simultaneous.HorizonCorr using (Own; Btw)
+open import simultaneous.OwnRows using (Own; Btw)
 open import simultaneous.TableFlat using (module TabRows)
 open import simultaneous.TableHot using (annZs; endZs; reader*; SeenBelow; SrcHang; module ConnEnv)
 open import simultaneous.SibFair using (sib-fair; sib-apart)

@@ -37,10 +37,10 @@ open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; ⊕-injˡ; ⊕-cancel�
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled.Exact.Base using (complete)
 open import simultaneous.CutParts using (conn-tr→; conn-tr←)
-open import simultaneous.Horizon using (not-T; sub-between)
-open import simultaneous.HorizonTree using (Cut; bodyρ; bodyU)
-open import simultaneous.TreeBounded using (admits-body; listHot)
-open import simultaneous.HotRows using (hot-ex)
+open import simultaneous.PosUnder using (not-T; sub-between)
+open import simultaneous.Cut using (Cut; bodyρ; bodyU)
+open import simultaneous.ListHot using (admits-body; listHot)
+open import simultaneous.Cut using (hot-ex)
 open import simultaneous.InsideInst using (inside-inst)
 open import simultaneous.LaneEndSched using (module Share)
 open import simultaneous.ListTR using (tr-in; tr-out)
@@ -143,8 +143,8 @@ module ShareRows {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
   private
     cmb-anc : ∀ {N l e} → Cmb N l e → Anc (c₂ ⊕ [ ix 0 ]) l
-    cmb-anc {N} z = world-anc (InvAt.world (tab-at n cmb (bodyU n (core op) {ρ*c} uρ*c c₂) (den-cons (listHot false n (core op) uρ*c Dc c₂ ad₂))
-                                              (admits-body false n (core op) uρ*c Dc c₂ ad₂) N) z)
+    cmb-anc {N} z = world-anc (InvAt.world (tab-at n cmb (bodyU n (core op) {ρ*c} uρ*c c₂) (den-cons (listHot n (core op) uρ*c Dc c₂ ad₂))
+                                              (admits-body n (core op) uρ*c Dc c₂ ad₂) N) z)
 
   cor-anc : ∀ {N l e} → Cor N l e → Anc c₁ l
   cor-anc {N} y = world-anc (InvAt.world (tab-at n (core op) uρ*c Dc ad₁ N) y)

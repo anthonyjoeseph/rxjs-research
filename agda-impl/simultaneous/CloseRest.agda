@@ -36,16 +36,16 @@ module CloseRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; Src; Lanes; LanesCoh; inner; body; ρ*c; ρ*h; c₂; c₃)
+  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; Src; Lanes; inner; body; ρ*c; ρ*h; c₂; c₃)
   open Closer n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CloseTab)
 
   ----------------------------------------------------------------------
   -- THE CLOSER keeps the combined run's map, puts and late rows; only its
   -- elaborated table differs, the run's rows and hangs where they were.
-  module Of {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
-    module CZ = CloseTab op Os Ls Lc al lk
+  module Of {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
+    module CZ = CloseTab op Os Ls al lk
     R = CZ.R
-    Rs = Layer.rest (CombRest.Of.layer n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls Lc al lk)
+    Rs = Layer.rest (CombRest.Of.layer n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls al lk)
     R′ = CZ.rel′
     open ShareHangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op using (close-keeps; close-only)
 
@@ -57,7 +57,7 @@ module CloseRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     -- The combined run's pairs cut alike, its elaborated hangs the
     -- closer's (`ShareHangs`).
     carried : ∀ N ⦃ _ : OkAt Sp N ⦄ → Carried (maps env) ρ p p* R′ (Out.rel Os) N
-    carried N = SubX.restrict (λ r → r) (λ x → x) (λ b → b) (λ b → b) close-keeps close-only (CombRest.Of.bcorrX n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls Lc al lk N)
+    carried N = SubX.restrict (λ r → r) (λ x → x) (λ b → b) (λ b → b) close-keeps close-only (CombRest.Of.bcorrX n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls al lk N)
 
     close-order : RestAt (maps env) ρ p p* R′
     close-order = record

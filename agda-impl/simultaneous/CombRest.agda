@@ -37,7 +37,8 @@ open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (Side; OkAt; Rel; Corr)
 open import simultaneous.TableKit using (TR; M) renaming (ends to end-m)
 open import simultaneous.Horizon using (Tag; held)
-open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; _∪²_; PW; pw-∪; pw-sub)
+open import simultaneous.HorizonCorr using (module Inter)
+open import simultaneous.OwnRows using (Own; OwnPut; _∪²_; PW; pw-∪; pw-sub)
 open import simultaneous.Hung using (hung-shown)
 open import simultaneous.SrcSeen using (SrcShown; Carried; fewer)
 open import simultaneous.HorizonTree using (EnvB; module FlatW)
@@ -65,7 +66,7 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 -- A LAYER: a record with its order facts, paired where they share one
 -- name, so a consumer meets the layer's tables and never its record.
 record Layer {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (Sp : ℕ → Set) (Pt : ℕ → Maybe (Tb.Listed A)) (Qt : ℕ → Maybe (Tb.Listed (IE A)))
-             (H H* : ℕ → Pos → Tag → Set) (p p* c : Pos) : Set₁ where
+             (H H* : ℕ → Pos → Set) (p p* c : Pos) : Set₁ where
   field
     rel  : Rel Sp Pt Qt H H* p c
     rest : RestAt Ψ ρ p p* rel
@@ -74,7 +75,7 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (jbd; jbd*; Pd; P; Src; Lanes; LanesCoh; srcPins; pd-keep; src-show; sp*; ρ*s; uρ*s; shared; Ds; ad₄; shD; Dh; uρ*h; Dc; core; inner; body; ρ*c; ρ*h; c₁; c₂; c₃; sh-tab; cl-tab; uρ*c; pd-sub; core-side; ρι⁴; ad₁)
+  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (jbd; jbd*; Pd; P; Src; Lanes; srcPins; pd-keep; src-show; sp*; ρ*s; uρ*s; shared; Ds; ad₄; shD; Dh; uρ*h; Dc; core; inner; body; ρ*c; ρ*h; c₁; c₂; c₃; sh-tab; cl-tab; uρ*c; pd-sub; core-side; ρι⁴; ad₁)
   open Combs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CombTab)
   open CombEnd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (srcZs)
   open LayerHots n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (CoreQ; sh-tr; cl-tr; sh-end-uniq; sh-past; cb-row-under; sh-read; core-end; core-off; cl-end-to)
@@ -84,9 +85,9 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- own row and marks every other one label down, so every fact about a
   -- row but the end carries down that path; the end's image is the scan's own end, past the last
   -- of its branches' ends.
-  module Of {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
-    module CB = CombTab op Os Ls Lc al lk
-    module E = CombEnd.Of n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls Lc al lk
+  module Of {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
+    module CB = CombTab op Os Ls al lk
+    module E = CombEnd.Of n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls al lk
     R = CB.R
     Rs = CB.Rs
     R′ = CB.rel′

@@ -29,7 +29,8 @@ open import denotation.Laws.Worlds using (W; module InvAt; inW; step; here; plai
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.TableCorr using (Rel; module Rel; OkAt)
-open import simultaneous.HorizonCorr using (Own; ix0-first)
+open import simultaneous.OwnRows using (Own)
+open import simultaneous.PosUnder using (ix0-first)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)

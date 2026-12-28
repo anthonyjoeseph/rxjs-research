@@ -4,8 +4,8 @@
 -- tables hold a skip at the subscription's first tick, before every row
 -- of the child's, subscribed at its second.  The plain guard is imaged on
 -- the elaborated one; every child row keeps the child's image, its late
--- placement and its lifting facts.  Agreement crosses the guard because
--- both cuts hold it, and nothing of the child's lies at or under it.
+-- placement and its lifting facts.  Nothing of the child's lies at or
+-- under the guard.
 module simultaneous.TableDefer where
 
 open import Data.Bool.Properties using (T-≡)
@@ -31,10 +31,8 @@ open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown; Live)
-open import simultaneous.TableCorr using (Side; Corr; Rel; module Rel; Stable; OkAt; PinPull; rel-pull; rel-put-pull; Same; same; φ≡; nl→; lt→; put→)
+open import simultaneous.TableCorr using (Side; Corr; Rel; module Rel; OkAt)
 open import simultaneous.TableKit using (TR; M; Got; m-ss)
-open import simultaneous.Horizon using (Tag; module Cuts)
-open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; pw-sub)
 open import simultaneous.TakeCut using (inst-⊕)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
@@ -77,28 +75,8 @@ guardφ g g* ψ k with k ≟ᵖ g
 ... | yes _ = g*
 ... | no _  = ψ k
 
--- Children mapping alike, guarded alike.
-guardφ-cong : ∀ g g* {ψ ψ′ : Pos → Pos} → (∀ k → ψ k ≡ ψ′ k) → ∀ k → guardφ g g* ψ k ≡ guardφ g g* ψ′ k
-guardφ-cong g g* e k with k ≟ᵖ g
-... | yes _ = refl
-... | no _  = e k
-
--- A pair cut alike by a row and its image.
-CutAlike : Pos → Pos → Pos → Pos → Set
-CutAlike k k* z z* = (k ≺ z → k* ≺ z*) × (k* ≺ z* → k ≺ z)
-
--- WHAT A CHILD OWES ITS GUARD: each corresponding pair of its boundaries
--- cuts the guards alike.  An
--- environment's boundary may lie before the guard, so a record alone does
--- not say it.
-record Guard {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {Sp}
-  (R : Rel Sp P Q H H* (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) : Set₁ where
-  field
-    alike : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (P N)) (Rel.Late R N)) (Rel.φ R N) (OwnPut (TR (P N)) (Rel.Put R N)) (Rel.Bd R N) (Rel.Bd* R N)
-                                      (CutAlike (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ]))
-
-module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set}
-  {Sp} (R : Rel Sp P Q H H* (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) (G : Guard p p* R) where
+module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Set}
+  {Sp} (R : Rel Sp P Q H H* (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) where
 
   module R = Rel R
 
@@ -303,70 +281,12 @@ module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : �
         mk⇔ (λ h → trans (Equivalence.to H (trans (sym (cong instantOf φk)) (trans h (sym (inst-⊕ p* [ ix 1 ]))))) (inst-⊕ p [ ix 1 ]))
             (λ h → trans (cong instantOf φk) (trans (Equivalence.from H (trans h (sym (inst-⊕ p [ ix 1 ])))) (inst-⊕ p* [ ix 1 ])))
 
-  -- THE GUARD'S PAIR: the child's boundaries correspond, and cut the guard
-  -- alike.
-  module Pair (N : ℕ) ⦃ _ : OkAt Sp N ⦄ where
-    module I  = Inter (Own (TR (P N)) (R.Late N)) (R.φ N) (OwnPut (TR (P N)) (R.Put N)) (R.Bd N) (R.Bd* N)
-    module I′ = Inter (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (R.Bd N) (R.Bd* N)
-
-    btw′ : ∀ {z z*} → I.Between z z* → CutAlike g g* z z* → I′.Between z z*
-    btw′ {z} {z*} bt gd {k} (e , x , un , nl) with tr-g→ g (P N) x
-    ... | inj₁ (refl , _) = subst (λ v → (g ≺ z → v ≺ z*) × (v ≺ z* → g ≺ z)) (sym (φ-g {N})) gd
-    ... | inj₂ x₀         = subst (λ v → (k ≺ z → v ≺ z*) × (v ≺ z* → k ≺ z)) (sym (φ-c {N} {k} (ab N x₀))) (bt (e , x₀ , un , nl-c x₀ nl))
-
-    put-c : ∀ {k l} → OwnPut (TR (P′ N)) (Put′ N) k l → OwnPut (TR (P N)) (R.Put N) k l
-    put-c ((e , x) , (ok , pl)) with tr-g→ g (P N) x
-    ... | inj₁ (refl , _) = ⊥-elim (ok (ticks p 0))
-    ... | inj₂ x₀         = (e , x₀) , pl
-
-    lift : ∀ {ℓ} {X : Pos → Pos → Set ℓ} → (∀ {z z*} → X z z* → CutAlike g g* z z*) → I.BCorrX X → I′.BCorrX X
-    lift {X = X} f C = record
-      { to   = λ bd → let (b* , t* , bd* , bt , pw , x , tg) = I.BCorrX.to C bd in b* , t* , bd* , btw′ bt (f x) , pw-sub put-c pw , x , tag→ tg
-      ; from = λ bd* → let (b , t , bd , bt , pw , x , tg) = I.BCorrX.from C bd* in b , t , bd , btw′ bt (f x) , pw-sub put-c pw , x , tag← tg }
-      where
-        tag→ : ∀ {t t*} → I.TagToX X t t* → I′.TagToX X t t*
-        tag→ I.plain-free          = I′.plain-free
-        tag→ (I.both-held bt pw x) = I′.both-held (btw′ bt (f x)) (pw-sub put-c pw) x
-
-        tag← : ∀ {t t*} → I.TagFromX X t t* → I′.TagFromX X t t*
-        tag← I.elab-free           = I′.elab-free
-        tag← (I.both-held bt pw x) = I′.both-held (btw′ bt (f x)) (pw-sub put-c pw) x
-
-  defer-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (R.Bd N) (R.Bd* N)
-  defer-bcorr N = Pair.I′.forget N (Pair.lift N (λ x → x) (Guard.alike G N))
-
-  -- Every cut holds the guard; a child's row is pulled back as the child
-  -- pulls it.
-  defer-stable : Stable Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ R.Bd R.Bd*
-  defer-stable = record { pull = pull ; put-pull = put-pull ; pin-pull = pin-pull }
-    where
-      pull : ∀ {N N′ k e} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → TR (P′ N′) k e → Unpinned e → ¬ Late′ N′ k
-           → Cuts.Clear (λ M → TR (Q′ M)) R.Bd* N (φ′ N′ k) → TR (P′ N) k e × ¬ Late′ N k × φ′ N k ≡ φ′ N′ k
-      pull {N} {N′} {k} le x un nl cl* with tr-g→ g (P N′) x
-      ... | inj₁ (refl , refl) = tr-g0 g (P N) (R.got N) , nl-g {N} , trans (φ-g {N}) (sym (φ-g {N′}))
-      ... | inj₂ x₁ with rel-pull R le x₁ un (nl-c x₁ nl) (λ {b} bd → subst (_≺ b) (φ-c {N′} {k} (ab N′ x₁)) (cl* bd))
-      ...   | x₀ , nl₀ , eq , _ = tr-g← g (P N) x₀ , (λ (_ , lt) → nl₀ lt) , trans (φ-c {N} {k} (ab N x₀)) (trans eq (sym (φ-c {N′} {k} (ab N′ x₁))))
-
-      put-pull : ∀ {N N′ k e l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → TR (P′ N′) k e → Put′ N′ k l → Cuts.Clear (λ M → TR (Q′ M)) R.Bd* N l
-               → Σ (Ev A) (TR (P′ N) k) × Put′ N k l × (Late′ N′ k → Late′ N k)
-      put-pull {N} {N′} le x (ok , pl) cl* with tr-g→ g (P N′) x
-      ... | inj₁ (refl , _) = ⊥-elim (ok (ticks p 0))
-      ... | inj₂ x₁ with rel-put-pull R le x₁ pl cl*
-      ...   | x₀ , pl₀ , _ , lt = (_ , tr-g← g (P N) x₀) , (ok , pl₀) , (λ (o≼ , l) → o≼ , lt l)
-
-      pin-pull : PinPull Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) Put′ R.Bd R.Bd*
-      pin-pull {N} {N′} le x (ok , pl) y cl cl* hc with tr-g→ g (P N′) x | tr-g→ g* (Q N′) y
-      ... | inj₁ (_ , ()) | _
-      ... | inj₂ _        | inj₁ (_ , ())
-      ... | inj₂ x₁       | inj₂ y₁ with Stable.pin-pull R.stable le x₁ pl y₁ cl cl* hc
-      ...   | x₀ , pl₀ = tr-g← g (P N) x₀ , ok , pl₀
-
-  rel′ : Side P′ H p → Side Q′ H* p* → Rel Sp P′ Q′ H H* p p*
+  rel′ : Side P′ p → Side Q′ p* → Rel Sp P′ Q′ H H* p p*
   rel′ S S* = record
     { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = R.Hd ; corr = λ N → corr′ N
     ; side = S ; side* = S*
     ; after-φ = after-φ′
-    ; bcorr = defer-bcorr ; stable = defer-stable }
+    ; over = λ N → R.over N }
     where
       p*≼o* : p* ≼ o*
       p*≼o* = ≺→≼ {p*} {o*} (≺-ext p* [])
@@ -380,11 +300,6 @@ module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : �
 Deferred : ∀ {X : Set} → Pos → (ℕ → Maybe (Tb.Listed X)) → ℕ → Maybe (Tb.Listed X)
 Deferred p P N = bind (P N) λ b → just (((p ⊕ [ ix 0 ] , skip) ∷ rows b) ⊣ short b)
 
-defer-tab : ∀ {A} p p* {P Q H H* Sp} (R : Rel {A} Sp P Q H H* (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) → Guard p p* R
-          → Side (Deferred p P) H p → Side (Deferred p* Q) H* p* → Rel Sp (Deferred p P) (Deferred p* Q) H H* p p*
-defer-tab p p* R G = DeferTab.rel′ p p* R G
-
--- Children mapping alike, deferred alike.
-defer-cong : ∀ {A} p p* {P Q H H* H′ H*′ Sp Sp′} (R : Rel {A} Sp P Q H H* (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) (R′ : Rel {A} Sp′ P Q H′ H*′ (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ]))
-           → (G : Guard p p* R) (G′ : Guard p p* R′) → (∀ N y → Same R R′ N y) → ∀ {S S* S′ S*′} N y → Same (defer-tab p p* R G S S*) (defer-tab p p* R′ G′ S′ S*′) N y
-defer-cong p p* R R′ _ _ e N y = same (guardφ-cong (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ]) (λ y → φ≡ (e N y)) y) (λ { nl (o , lt) → nl→ (e N y) (λ lt₀ → nl (o , lt₀)) lt }) (λ (o , l) → o , lt→ (e N y) l) (λ { (le , pl) → le , put→ (e N y) pl })
+defer-tab : ∀ {A} p p* {P Q H H* Sp} (R : Rel {A} Sp P Q H H* (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) 
+          → Side (Deferred p P) p → Side (Deferred p* Q) p* → Rel Sp (Deferred p P) (Deferred p* Q) H H* p p*
+defer-tab p p* R = DeferTab.rel′ p p* R

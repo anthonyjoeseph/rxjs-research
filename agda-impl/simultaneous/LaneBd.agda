@@ -36,9 +36,10 @@ open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TableTake using (failed?)
 open import simultaneous.Horizon using (Tag; free; held; hold; module ConnBd)
-open import simultaneous.HorizonJoin using (module JoinBd)
+open import simultaneous.JoinLanes using (module JoinBd)
 open JoinBd using (outerB; laneB; laneH)
-open import simultaneous.HorizonTree using (BdEnv; _∷ᵇ_; bd; Cut; bodyρ; bodyU)
+open import simultaneous.HorizonTree using (BdEnv; _∷ᵇ_; bd)
+open import simultaneous.Cut using (Cut; bodyρ; bodyU)
 open import simultaneous.Placed using (module Placing)
 open import simultaneous.TreeBounded using (tree-placed; tree-ends; env-lead)
 open import simultaneous.TableCorr using (OkAt)
@@ -61,10 +62,10 @@ module LaneBd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Src; Lanes; LanesCoh; module Parts; ρ*c; uρ*c; Dc; ρι⁴)
+  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Src; Lanes; module Parts; ρ*c; uρ*c; Dc; ρι⁴)
 
-  module Over {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (lv : ∀ N ⦃ _ : OkAt Sp N ⦄ → HotsLive (maps env) N) where
-    open Parts Os Ls Lc lv using (trig; utrig; laneDen; laneDen-≡; trigD; trigD-≡; trigD-nobd; listHotOf; laneAdm)
+  module Over {Sp} (Os : Src Sp) (Ls : Lanes) (lv : ∀ N ⦃ _ : OkAt Sp N ⦄ → HotsLive (maps env) N) where
+    open Parts Os Ls lv using (trig; utrig; laneDen; laneDen-≡; trigD; trigD-≡; trigD-nobd; listHotOf; laneAdm)
 
     -- The lane of a value `a`, subscribed by `laneˢ` at `st`.
     module At (a : A) (st : Pos) (adm* : Admits Dc st) where
@@ -83,7 +84,7 @@ module LaneBd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       ElabTab : ℕ → EmissionSet (IE B)
       ElabTab N = TR (Tab* n ρι⁴ (f a) (λ N″ → trig st N″ ∷ ρ*c N″) (laneX st) N)
 
-      ElabBd : ℕ → Pos → Tag → Set
+      ElabBd : ℕ → Pos → Set
       ElabBd = bd n (elab ρι⁴ (f a)) (λ N″ → trig st N″ ∷ ρ*c N″) (utrig st) (dbd (laneDen st adm*)) (laneX st)
 
       -- The lane part's frame, the inner connect's body.
@@ -131,7 +132,7 @@ module LaneBd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                            nf (V , a′ , tr-out (3 + N) n M (den-ex Dc N) (uρ*c N) st (fromRow (3 + N) n M (den Dc N) st V (out a′) r) , nu , Vc) })
 
       -- The elaborated lane's boundaries, its trigger's named outright.
-      Fe : BdEnv (⊤ ∷ IE B ∷ IE A ∷ ⊤ ∷ Δ) → ℕ → Pos → Tag → Set
+      Fe : BdEnv (⊤ ∷ IE B ∷ IE A ∷ ⊤ ∷ Δ) → ℕ → Pos → Set
       Fe β = bd n (elab ρι⁴ (f a)) (λ N″ → trig st N″ ∷ ρ*c N″) (utrig st) β (laneX st)
 
       D′ : DenOf (λ N″ → trig st N″ ∷ ρ*c N″)

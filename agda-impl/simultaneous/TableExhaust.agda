@@ -28,7 +28,7 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (_≺_; _≼_; Ev; out; end; Unpinned; At; module ExhaustOn)
 open import denotation.Laws.JoinInv using (cur-val; cur-last; cur-le)
 open import denotation.Laws.Modulus using (≺-irrefl; ≼-≺-≺; upto)
-open import simultaneous.HorizonJoin using (module JoinBd; module JoinJ)
+open import simultaneous.JoinLanes using (module JoinJ)
 open import simultaneous.CutParts using (ex-tr→; ex-tr←)
 open JoinBd using (outerB; laneB; laneH)
 import quickcheck.Tabled as Tb
@@ -136,11 +136,11 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
   -- THE EXHAUST: every value's lane subscribed under its row, run only
   -- when the last run has ended; its correspondence is the merge's
   -- assembly over every lane, a lane running as its run says.
-  module ExhaustTab {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
-    open Parts Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
-    open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr; lZs; lφ-ˡ)
+  module ExhaustTab {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
+    open Parts Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
+    open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr; lZs; lφ-ˡ)
 
-    module B = MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
+    module B = MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk
 
     module XO  (N : ℕ) = ExhaustOn (At (λ a q → B.LM a q N)) (B.oM N)
     module XO* (N : ℕ) = ExhaustOn (At (λ a q → B.LM* a q N)) (B.oM* N)
@@ -170,8 +170,8 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     -- (`lane-end*`, `Corr.shown←`), and a lane's end orders against
     -- another value as its image does (`below`, `RestAt.twin`): the
     -- merge's facts, which no joiner field enters.
-    module PB = MergeSeats.PartsBy n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk B.mergeJ
-    module PO = MergeSeats.PartsOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
+    module PB = MergeSeats.PartsBy n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk B.mergeJ
+    module PO = MergeSeats.PartsOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk
 
     -- A run's last value lies before the next value.
     ne-last : ∀ N {q₁ q q₂} → XO.Cur N q₁ q → q₁ ≺ q₂ → ¬ q₂ ≡ q
@@ -353,22 +353,22 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
     -- The exhaust's end, at its outer's end and at a lane's, the image's:
     -- no lane is cut off on either side.
-    module XD = MergeSeats.PartsOrd.DoneBy n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ (λ _ _ _ ()) (λ _ _ _ ())
+    module XD = MergeSeats.PartsOrd.DoneBy n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk exJ (λ _ _ _ ()) (λ _ _ _ ())
 
     module ER = ExhaustRuns B.oM* B.LM*
 
-    exH : JoinMerge.Base.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ
+    exH : JoinMerge.Base.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk exJ
     exH = record
       { bd→ = λ N b → b ; bd← = λ N b → b ; bd*→ = λ N b → b ; bd*← = λ N b → b
       ; off*-up = λ _ ()
       ; cut→ = λ N _ _ _ _ _ () ; cut← = λ N _ _ _ _ _ ()
       ; done-src = λ N {c} → XD.done-src N {c}
-      ; done-lane = λ N {q} {a} {c} → MergeSeats.PartsOrd.DoneBy.done-lane n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ (λ _ _ _ ()) (λ _ _ _ ()) N {q} {a} {c} }
+      ; done-lane = λ N {q} {a} {c} → MergeSeats.PartsOrd.DoneBy.done-lane n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk exJ (λ _ _ _ ()) (λ _ _ _ ()) N {q} {a} {c} }
 
     -- WHAT THE EXHAUST OWES ACROSS CUTS: two cuts
     -- agreeing up to a row on the outer and on every lane run the same
     -- lanes there (`ExhaustRuns`), and none is cut off.
-    owes : JoinSettle.Plain.Owes n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ
+    owes : JoinSettle.Plain.Owes n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk exJ
     owes = record
       { runs-agree* = λ oa la qz → ER.runs→ oa (λ x r yz _ → upto (la x r (λ ())) yz) qz , ER.runs← oa (λ x r yz _ → upto (la x r (λ ())) yz) qz
       ; cuts-agree* = λ _ _ → (λ c → c) , (λ c → c)
@@ -377,9 +377,9 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       ; kept-pull = λ { _ _ _ _ _ _ _ () _ _ } }
 
     -- Over abstract hangs: the concrete ones exhaust the heap.
-    exhaust-by = λ (H : JoinMerge.Base.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ) → JoinPlain.PlainBy.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ H
-        (JoinSettle.Plain.On.Settle.settles n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk exJ H owes (λ _ _ _ _ _ _ ()))
+    exhaust-by = λ (H : JoinMerge.Base.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk exJ) → JoinPlain.PlainBy.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk exJ H
+        (JoinSettle.Plain.On.Settle.settles n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk exJ H owes (λ _ _ _ _ _ _ ()))
 
-  exhaust-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
+  exhaust-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                → JoinGenJoin.Joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* exhaustᶠ Os
-  exhaust-joined Os Ls Lc al lk = ExhaustTab.exhaust-by Os Ls Lc al lk (ExhaustTab.exH Os Ls Lc al lk)
+  exhaust-joined Os Ls al lk = ExhaustTab.exhaust-by Os Ls al lk (ExhaustTab.exH Os Ls al lk)

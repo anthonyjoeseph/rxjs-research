@@ -34,9 +34,11 @@ open import denotation.EmissionSet using (Unpinned; pin; _≼_; _≺_; Ev; out; 
 open import simultaneous.LaneEndSched using (laneX; readerR)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-≼; inW; module InvAt)
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≼-≺-≺; ≺→≼)
-open import simultaneous.Horizon using (Tag; held; module Cuts; past-child)
-open import simultaneous.HorizonTree using (Cut; bd; bdP)
-open import simultaneous.HorizonJoin using (module JoinBd)
+open import simultaneous.Horizon using (Tag; held; module Cuts)
+open import simultaneous.PosUnder using (past-child)
+open import simultaneous.HorizonTree using (bd; bdP)
+open import simultaneous.Cut using (Cut)
+open import simultaneous.JoinLanes using (module JoinBd)
 open import simultaneous.HorizonJoinPair using (module JoinPair)
 open import simultaneous.HorizonConn using (Mark; mark; mark-gap; mark-q; retarget)
 open import simultaneous.TreeBounded using (tree-bounded)
@@ -45,7 +47,9 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (Side; OkAt; Rel; Corr; nl-ev; off*-mark)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.HorizonCorr using (ix0-first; module Inter; Own; OwnPut; _∪²_; Btw; PB; PA; module SubX)
+open import simultaneous.HorizonCorr using (module Inter; module SubX)
+open import simultaneous.OwnRows using (Own; OwnPut; _∪²_; Btw; PB; PA)
+open import simultaneous.PosUnder using (ix0-first)
 open import simultaneous.TablePos using (asRow; asRoot; asPut; Ren; wk; Tab*; _⊕ˡ_; ⊑-⊕ˡ)
 open import simultaneous.TableDen using (Aligned; Admits; dbd; tab-at)
 open import simultaneous.TableFair using (EnvCut; Meet; LinkedOn; BdFair; Fair; Hung; Seated; seat-dn) renaming (seat-of to seated-at)
@@ -82,21 +86,21 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
   ----------------------------------------------------------------------
   -- A SEATED JOINER'S PARTS' PAIRS.
-  module GenBase {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-                 (Sg : MergeCorr.Joiners.Seating n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg)
-                 (SO : MergeParts.SeatOrdOf.SeatOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J) where
-    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok) renaming (mg-val← to mc-val←)
-    open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J hiding (lput-xr; lput-x)
-    open MergeParts.SeatParts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO using (Clear; module Clear; module SrcClear; under₁; under⁺; mkBehind; lput-xr; lput-x; SFair; Under; LParts; lZs; lφ-ˡ; lzs-sub; twin-lane; lp-lrow; lp-put; kept-put; kept-or-held; lφ-ext; behind-see; clear-hand; end-nl;
+  module GenBase {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
+                 (Sg : MergeCorr.Joiners.Seating n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg)
+                 (SO : MergeParts.SeatOrdOf.SeatOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J) where
+    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok) renaming (mg-val← to mc-val←)
+    open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J hiding (lput-xr; lput-x)
+    open MergeParts.SeatParts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO using (Clear; module Clear; module SrcClear; under₁; under⁺; mkBehind; lput-xr; lput-x; SFair; Under; LParts; lZs; lφ-ˡ; lzs-sub; twin-lane; lp-lrow; lp-put; kept-put; kept-or-held; lφ-ext; behind-see; clear-hand; end-nl;
       srcZs; srcAt-ˡ; SrcPut; src-put; outer-put; hand-put)
     module SO = MergeParts.SeatOrdOf.SeatOrd SO
 
-    BdoM BdoM* : ℕ → Pos → Tag → Set
+    BdoM BdoM* : ℕ → Pos → Set
     BdoM  N = bdP n s ρ uρ (dbd (lw env)) p N
     BdoM* N = bd n eachS ρ*c uρ*c (dbd Dc) c₁ N
 
     -- The source's elaborated boundaries, at the share's subscription.
-    BdS* : ℕ → Pos → Tag → Set
+    BdS* : ℕ → Pos → Set
     BdS* N = bd n (elab (wk ρι) s) ρ*s uρ*s (dbd Ds) sp* N
 
     -- THE OUTER'S MAP: a value at its elaborated value, any other row

@@ -30,7 +30,8 @@ open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (Side; OkAt; Rel; nl-ev; Corr; Stable; PinPull; rel-pull; rel-put-pull)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.Horizon using (Tag; module Cuts)
-open import simultaneous.HorizonCorr using (module Inter; module SubX; Own; OwnPut; _∪²_)
+open import simultaneous.HorizonCorr using (module Inter; module SubX)
+open import simultaneous.OwnRows using (Own; OwnPut; _∪²_)
 open import simultaneous.TablePos using (Ren; wk; Tab; Tab*; _⊕ˡ_)
 open import simultaneous.TableDen using (Aligned; DenOf; Admits; dbd; tab-func; tab-at)
 open import simultaneous.TableFair using (EnvCut; LinkedOn; linked-on; BdFair; bdFair; Fair; wcut; seat-of; lv-of) renaming (watch to watch-at)
@@ -84,20 +85,20 @@ module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- as they are; the trigger's are pins, the shared run's are shown one
   -- label down, so the source's pins return, the layers inside lacking
   -- them.
-  module ShareTab {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
+  module ShareTab {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     -- The flatMap's own hangs, which the layers inside carry already, and
     -- the closer's.
-    sr-bd cz-bd* : ℕ → Pos → Tag → Set
-    cz-bd* = CloseTab.cz-bd* op Os Ls Lc al lk
+    sr-bd cz-bd* : ℕ → Pos → Set
+    cz-bd* = CloseTab.cz-bd* op Os Ls al lk
     sr-bd = bdP n (flatMap op f s) ρ uρ (dbd (lw env)) p
 
     R : Rel Sp (Pd op) (λ N → listC (3 + N) n (body op) (ρ*h N) c₃) sr-bd cz-bd* p c₃
-    R = CloseTab.rel′ op Os Ls Lc al lk
+    R = CloseTab.rel′ op Os Ls al lk
 
     open ShareRows n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op using (bod-q; q-view; bod-near; pin-back; end-pin; sr-row; src-pin)
     open ShareHangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op using (share-keeps; share-only; src-keeps)
-    module CR = CloseRest.Of n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls Lc al lk
-    open SharePin.Of n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls Lc al lk using (src-past; src-before)
+    module CR = CloseRest.Of n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls al lk
+    open SharePin.Of n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls al lk using (src-past; src-before)
 
     P′ Q′ Q″ : ℕ → _
     P′ = P op
@@ -216,7 +217,7 @@ module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- THE SHARE'S HANGS: the share returns the source's pins the layers
     -- inside lack, so its plain side is the flatMap itself, hanging as
     -- its tree does; its elaborated side wraps the body and the trigger.
-    sr-bd* : ℕ → Pos → Tag → Set
+    sr-bd* : ℕ → Pos → Set
     sr-bd* = bd n (elab ρι (flatMap op f s)) ρ* uρ* (dbd (lw* env)) p*
 
     -- Each partner pair cuts every hot in scope alike, and is seen as the

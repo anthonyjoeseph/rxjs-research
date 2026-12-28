@@ -54,7 +54,7 @@ open import denotation.EmissionSet using (enter; out; end; skip; pin; Den; _≺_
   Ev)
 open import denotation.Laws.Count using (reach-down)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≼-or-≻; ≼-split; ≺-absurd; ≺-trans; ≺-ext; ≺→≼)
-open import simultaneous.Horizon using (past-sub)
+open import simultaneous.PosUnder using (past-sub)
 open import simultaneous.AnnHolds using (unflat)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; W; _⊑_; ⊕-assoc; ⊑-trans; ⊑-snoc⁺; ⊑-cmp; ⊑-inside; ⊕-cancelˡ; ⊕-identityʳ;

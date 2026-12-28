@@ -34,7 +34,7 @@ import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
 open import quickcheck.Tabled.Exact.Base using (complete; sound)
 open import simultaneous.CloserRows using (module ClosedRows)
-open import simultaneous.HorizonTree using (srcL)
+open import simultaneous.Cut using (srcL)
 open import simultaneous.HotSeat using (Seat; module HotFacts)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.InvReads using (lane-r; lsrc-reads)

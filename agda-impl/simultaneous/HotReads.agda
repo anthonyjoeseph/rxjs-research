@@ -31,7 +31,7 @@ open import simultaneous.HotOff using (Lone; OffHot; ReadAt; Shown; gone; itself
 open import simultaneous.MadeOrd using (tw→)
 open import simultaneous.PosDown using (Aside; as-ah; as-ext; as-sym; bh-btw; lane-dn; past-dn; tw-as; two-off)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.HorizonCorr using (Own)
+open import simultaneous.OwnRows using (Own)
 open import simultaneous.TableDen using (Maps)
 open import simultaneous.TableEnv using (EnvFrom; EnvTo; from-put; to-put)
 open import simultaneous.TableKit using (Rows)

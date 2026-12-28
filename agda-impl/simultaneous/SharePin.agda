@@ -25,7 +25,7 @@ open import denotation.Laws.Modulus using (≺-trans; ≼-≺-≺; ≺→≼; �
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-≼; ⊕-assoc; ⊕-identityʳ)
 import quickcheck.Tabled as Tb
 open import simultaneous.CombEnd using (module CombEnd)
-open import simultaneous.Horizon using (sub-between)
+open import simultaneous.PosUnder using (sub-between)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.SrcSeen using (SrcSeen)
 open import simultaneous.TableCorr using (OkAt; Rel)
@@ -57,10 +57,10 @@ module SharePin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*)
   {Sp} (op : FlatOp) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Src; Lanes; LanesCoh; ρ*s; sp*)
+  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Src; Lanes; ρ*s; sp*)
 
-  module Of (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
-    open CombEnd.Of n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls Lc al lk
+  module Of (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
+    open CombEnd.Of n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls al lk
     open CB using (R; rB; Rd)
 
     -- A source pin's put is seen as another part's from under every other

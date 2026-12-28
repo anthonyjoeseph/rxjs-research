@@ -24,7 +24,8 @@ open import denotation.EmissionSet using (EmissionSet; Ev; Unpinned; pin; end; _
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Horizon using (Tag)
-open import simultaneous.HorizonCorr using (module Inter; module SubX; Own; OwnPut; _∪²_)
+open import simultaneous.HorizonCorr using (module Inter; module SubX)
+open import simultaneous.OwnRows using (Own; OwnPut; _∪²_)
 open import simultaneous.TableCorr using (OkAt; Rel)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (asRow; asPut; asRoot; _⊕ˡ_)
@@ -50,7 +51,7 @@ EndSees Ψ ρ N L σ z z* = ∀ {k} → L k end → ∀ l ls h t → Fair Ψ ρ 
 
 -- The core's record `R` against its source's `S`, the core elaborated at
 -- `c`, which reads the source, both subscribed under `p`.
-record SrcSeen {Γ A B} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {Sp} {P : ℕ → Maybe (Tb.Listed B)} {Q} {H H* : ℕ → Pos → Tag → Set} {PO : ℕ → Maybe (Tb.Listed A)} {QO : ℕ → Maybe (Tb.Listed (IE A))} {HO HO* : ℕ → Pos → Tag → Set} {p s* c}
+record SrcSeen {Γ A B} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {Sp} {P : ℕ → Maybe (Tb.Listed B)} {Q} {H H* : ℕ → Pos → Set} {PO : ℕ → Maybe (Tb.Listed A)} {QO : ℕ → Maybe (Tb.Listed (IE A))} {HO HO* : ℕ → Pos → Set} {p s* c}
                (p* : Pos) (R : Rel Sp P Q H H* p c) (S : Rel Sp PO QO HO HO* p s*) : Set₁ where
   field
     -- a core end whose image is a read by the core is the source's end
@@ -75,7 +76,7 @@ record SrcSeen {Γ A B} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {Sp} {P :
 
 -- THE PAIRS A LAYER CARRIES OUT: its boundaries' cut alike, seen as its
 -- rows are, and ordering the source's pins as shown past the core.
-Carried : ∀ {Γ A B} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {Sp} {P : ℕ → Maybe (Tb.Listed B)} {Q} {H H* : ℕ → Pos → Tag → Set} {PO : ℕ → Maybe (Tb.Listed A)} {QO : ℕ → Maybe (Tb.Listed (IE A))} {HO HO* : ℕ → Pos → Tag → Set} {q s* c}
+Carried : ∀ {Γ A B} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {Sp} {P : ℕ → Maybe (Tb.Listed B)} {Q} {H H* : ℕ → Pos → Set} {PO : ℕ → Maybe (Tb.Listed A)} {QO : ℕ → Maybe (Tb.Listed (IE A))} {HO HO* : ℕ → Pos → Set} {q s* c}
           (p p* : Pos) (R : Rel Sp P Q H H* q c) (S : Rel Sp PO QO HO HO* q s*) → ℕ → Set₁
 Carried Ψ ρ {P = P} {PO = PO} {QO} p p* R S N =
   Inter.BCorrX (Own (TR (P N)) (Rel.Late R N)) (Rel.φ R N) (OwnPut (TR (P N)) (Rel.Put R N) ∪² SrcShown (TR (PO N)) (TR (QO N)) (Rel.Put S N)) (Rel.Bd R N) (Rel.Bd* R N)

@@ -67,6 +67,16 @@ module Steps {A : Set} (p p* : Pos) (tk : tick p* ≡ tick p) where
       flip (late i c h* h w)  = late i c h h* w
       flip (stop c)           = stop c
 
+  -- Each step's partner stands at its tick.
+  made-tick : ∀ {a a*} → Mk a a* → tick a ≡ tick a*
+  made-tick base         = trans (effect-tick p [ last ]) (trans (sym tc) (sym (effect-tick c₀ [ last ])))
+  made-tick (next _ _ _) = refl
+
+  step-tick : ∀ {k k* e} → St k k* e → tick k ≡ tick k*
+  step-tick (now i _)        = trans (effect-tick p [ ix i ]) (trans (sym tc) (sym (effect-tick c₀ [ ix i ])))
+  step-tick (late _ _ _ _ _) = refl
+  step-tick (stop mk)        = made-tick mk
+
   -- The subscription's tick before a timer's.
   before : ∀ {a a* T} → Mk a a* → tick a < T → tick a* < T → tick p < T × tick p* < T
   before mk h h* = ≤-<-trans (proj₁ (mk-tick mk)) h , ≤-<-trans (proj₂ (mk-tick mk)) h*

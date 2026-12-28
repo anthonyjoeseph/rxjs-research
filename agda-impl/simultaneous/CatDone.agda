@@ -38,7 +38,7 @@ open import denotation.Laws.Truth using () renaming (past to ix≺last)
 open import simultaneous.CombSent using (assoc³; of-two; module EachAt; of-at)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.Horizon using (past-sub)
+open import simultaneous.PosUnder using (past-sub)
 
 -- `Q` marks the second part's item; no item of the first part is marked.
 -- The hot may end anywhere.

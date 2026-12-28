@@ -42,7 +42,7 @@ open import simultaneous.TableCoh using (module Two)
 -- states its hangs through this, so the environment is a variable
 -- substituted at a use: spelled, `dbd` of a definition is η-expanded, and
 -- two hangs that differ only so are compared by unfolding the whole tree.
-tbd : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Tb.Listed Γ} (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) (q : Pos) → ℕ → Pos → Tag → Set
+tbd : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Tb.Listed Γ} (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) (q : Pos) → ℕ → Pos → Set
 tbd n o {ρ} uρ D q = bd n o ρ uρ (dbd D) q
 
 module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
@@ -63,19 +63,19 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   opaque
     unfolding core-rel
 
-    core-order : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) → RestAt (maps env) ρ p p* (core-rel op Os Ls Lc al lk)
+    core-order : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) → RestAt (maps env) ρ p p* (core-rel op Os Ls al lk)
     core-order op = flat-order op
 
-    core-src : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-             → SrcSeen (maps env) ρ p* (core-rel op Os Ls Lc al lk) (Out.rel Os)
+    core-src : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
+             → SrcSeen (maps env) ρ p* (core-rel op Os Ls al lk) (Out.rel Os)
     core-src op = flat-src op
 
-    core-hears : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) {N m}
-               → Rel.Hd (core-rel op Os Ls Lc al lk) N m → Heard ρι ρ* N m
+    core-hears : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) {N m}
+               → Rel.Hd (core-rel op Os Ls al lk) N m → Heard ρι ρ* N m
     core-hears op = flat-core-hears op
 
-    core-rel-≡ : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) → core-rel op Os Ls Lc al lk ≡ flat-core op Os Ls Lc al lk
-    core-rel-≡ op Os Ls Lc al lk = refl
+    core-rel-≡ : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) → core-rel op Os Ls al lk ≡ flat-core op Os Ls al lk
+    core-rel-≡ op Os Ls al lk = refl
 
   -- The closer, listed: the combined run reads it as its hot.
   opaque
@@ -110,7 +110,7 @@ module FlatRel {Γ A B} n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs T
 
   -- The lanes' flatMap's record.
   Rc : Rel Sp (F.Pd op) (λ N → listC (3 + N) n (F.core op) (F.ρ*c N) F.c₁) (F.jbd op) (F.jbd* op) p F.c₁
-  Rc = G.core-rel op Os Ls Lc al lk
+  Rc = G.core-rel op Os Ls al lk
 
 -- THE FLATMAP UNDER TWO ENVIRONMENTS whose hots map alike.  Its
 -- parameters are a module's, handed on by module application: a function

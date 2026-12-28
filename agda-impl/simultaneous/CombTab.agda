@@ -36,7 +36,8 @@ open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Side; off*-mark; nl-ev; Corr; Stable; PinPull; rel-pull; rel-put-pull)
 open import simultaneous.TableKit using (TR; M; ends)
 open import simultaneous.Horizon using (Tag; free; held; hold; module Cuts)
-open import simultaneous.HorizonCorr using (module Inter; module Wrap; Own; OwnPut; PB; PA)
+open import simultaneous.HorizonCorr using (module Inter; module Wrap)
+open import simultaneous.OwnRows using (Own; OwnPut; PB; PA)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import simultaneous.TablePos using (Ren; _⊕ˡ_; ⊑-⊕ˡ; ⊕-ˡ; asRoot; hang)
 open import simultaneous.PosDown using (bh-btw)
@@ -73,12 +74,12 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- lane branch and re-emitted by `each` as it is, the scan's other emits
   -- all marks; the flatMap's end at the `nothing` the scan's concat sends
   -- past the last of its three branches' ends.
-  module CombTab {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
+  module CombTab {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     R : Rel Sp (Pd op) (λ N → listC (3 + N) n (core op) (ρ*c N) c₁) (jbd op) (jbd* op) p c₁
-    R = core-rel op Os Ls Lc al lk
+    R = core-rel op Os Ls al lk
 
     Rs : RestAt (maps env) ρ p p* R
-    Rs = core-order op Os Ls Lc al lk
+    Rs = core-order op Os Ls al lk
 
     P′ Q′ : ℕ → _
     P′ = Pd op
@@ -108,7 +109,7 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     Late′ = Rel.Late R
 
     cb-corr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr p c₂ (φ′ N) (Put′ N) (Late′ N) (Heard ρι ρ* N) (TR (P′ N)) (TR (Q′ N))
-    cb-corr N = Last.comb-corr N (core-hears op Os Ls Lc al lk) (Rel.corr R N)
+    cb-corr N = Last.comb-corr N (core-hears op Os Ls al lk) (Rel.corr R N)
 
     cb-after-φ : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k e → Unpinned e → ¬ Late′ N k → c₂ ≼ φ′ N k
     cb-after-φ {N} {k} x u nl = in-if (endAt (P′ N) k) (λ l → c₂ ≼ l)
@@ -121,7 +122,7 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- THE COMBINED SCAN'S HANGS: the scan wraps the lanes' flatMap alone,
     -- re-emitting each of its rows; it keeps the boundaries a plain one
     -- partners, moving no row across one.
-    cb-bd* : ℕ → Pos → Tag → Set
+    cb-bd* : ℕ → Pos → Set
     cb-bd* = tbd n (inner op) {ρ*c} uρ*c Dc c₂
 
     cb-side* : Side Q′ cb-bd* c₂
@@ -129,7 +130,7 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     -- THE PLAIN FLATMAP'S HANGS: the lanes' flatMap's, and every hot's in
     -- scope while the flatMap runs, as the scan watches each.
-    cb-bd : ℕ → Pos → Tag → Set
+    cb-bd : ℕ → Pos → Set
     cb-bd = FlatW.FBd (λ N → TR (P op N)) (dbd (lw env)) (jbd op)
 
     cb-side : Side P′ cb-bd p
@@ -139,7 +140,7 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       ; after = Side.after (pd-side op) ; pin-after = Side.pin-after (pd-side op) }
 
     -- The scan's own: the lanes' flatMap's, or a watched hot's.
-    Mid : ℕ → Pos → Tag → Set
+    Mid : ℕ → Pos → Set
     Mid N b g = jbd* op N b g ⊎ (cb-bd* N b g × EnvB ιβ* N b g)
 
     module IC (N : ℕ) = Inter (Own (TR (P′ N)) (Late′ N)) (Rel.φ R N) (OwnPut (TR (P′ N)) (Rel.Put R N)) (cb-bd N) (Mid N)
@@ -184,7 +185,7 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     outer-off N {k} {z} {es} x (b , g , bd , mz) lt eq (zs , zeq) = let (x₀ , eo) = SrcSeen.src-end SS N x eq in
       over zs zeq (λ h t → subst (λ m → ¬ (m ⊕ˡ (h ∷ t)) ⊑ z) (sym eo) (seen x₀ mz (Inter.BCorrX.from (fewer (SrcSeen.bcorr-end SS N)) bd) h t))
       where
-        SS = core-src op Os Ls Lc al lk
+        SS = core-src op Os Ls al lk
         RO = Out.rel Os
 
         Sees : Pos → Pos → Set₁

@@ -26,7 +26,7 @@ open import denotation.Laws.Modulus using (≼-trans)
 open import denotation.Laws.Worlds using (⊑-trans; ⊑-≼)
 open import simultaneous.Horizon using (Tag; free; held; module Cuts)
 open import simultaneous.HorizonTree using (bd; bdP)
-open import simultaneous.HorizonJoin using (module JoinBd)
+open import simultaneous.JoinLanes using (module JoinBd)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
@@ -59,23 +59,23 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
-  module Pair {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
+  module Pair {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
               (k : ℕ) where
-    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk using (oM; oM*; val*; LaneRec; module RO)
-    open ConcatSeat.Seat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k using (module CB; module CB*; RCc; RTc; Started; cc-rc-sub)
-    open ConcatJoin.Join n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k using (ccSeat; ccJ)
-    open ConcatOrd.Ord n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k using (module CJ; ccOrd; cc-done-src; cc-done-lane)
-    open ConcatSched.Sched n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k using (cc-sub*-started; cc-rc-sub*; cc-sub*-at)
-    open ConcatChain.Chains n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k using (cc-chain)
+    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk using (oM; oM*; val*; LaneRec; module RO)
+    open ConcatSeat.Seat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k using (module CB; module CB*; RCc; RTc; Started; cc-rc-sub)
+    open ConcatJoin.Join n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k using (ccSeat; ccJ)
+    open ConcatOrd.Ord n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k using (module CJ; ccOrd; cc-done-src; cc-done-lane)
+    open ConcatSched.Sched n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k using (cc-sub*-started; cc-rc-sub*; cc-sub*-at)
+    open ConcatChain.Chains n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k using (cc-chain)
     open CJ using (op; module MJ*)
     open MergeCorr.Joiners.Seated.Joiner ccJ using (tr←; tr*←)
 
     -- A lane's boundaries, plain and elaborated, at the subscription its
     -- queue gives it.
-    BdLf : A → Pos → ℕ → Pos → Tag → Set
+    BdLf : A → Pos → ℕ → Pos → Set
     BdLf a w = bdP n (f a) ρ uρ (dbd (lw env)) w
 
-    BdLf* : A → Pos → ℕ → Pos → Tag → Set
+    BdLf* : A → Pos → ℕ → Pos → Set
     BdLf* a w = bd n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c uρ*c (dbd Dc) w
 
     BdLc BdLc* : ℕ → Pos → A → Pos → Tag → Set
@@ -98,7 +98,7 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         R = RCc N xo
         a≡ : LaneRec.a R ≡ a
         a≡ = proj₂ (cc-rc-sub N xo (proj₁ (proj₂ (proj₂ (cc-sub*-started N xo sb)))))
-        module LA = LaneBd.Over.At n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
+        module LA = LaneBd.Over.At n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
           (LaneRec.a R) (LaneRec.stE R) (LaneRec.adm* R)
 
     bdl*← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b g} (xo : oM N q (out a)) → Started N xo → Rel.Bd* (Out.rel (LaneRec.lane (RCc N xo))) N b g → BdLc* N (val* N q) a b g
@@ -109,7 +109,7 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         si = cc-sub*-at N xo st
         a≡ : LaneRec.a R ≡ a
         a≡ = proj₂ (cc-rc-sub N xo (proj₁ (proj₂ (proj₂ st))))
-        module LA = LaneBd.Over.At n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
+        module LA = LaneBd.Over.At n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
           (LaneRec.a R) (LaneRec.stE R) (LaneRec.adm* R)
 
     -- A lane's boundaries are the join's: past no row of it, and what
@@ -122,7 +122,7 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     lane-jbd* N {g = free}   x₀ y@(i , _ , sb , _) = laneB x₀ (i , _ , proj₁ sb) y (λ ())
     lane-jbd* N {g = held r} x₀ y@(i , _ , sb , _) = laneH x₀ (i , _ , proj₁ sb) y (λ ())
 
-    hold : JoinGen.GenBase.Hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccSeat ccJ ccOrd
+    hold : JoinGen.GenBase.Hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk ccSeat ccJ ccOrd
     hold = record
       { BdL = BdLc ; BdL* = BdLc*
       ; Subd = Started
@@ -135,11 +135,11 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       ; held-l* = λ N x₀ y j jr → Cuts.Bounded.gap (Side.bounded (core-side op)) (lane-jbd* N x₀ y) (tr*← j) (⊑-trans jr (Cuts.Bounded.held-under (Side.bounded (core-side op)) (lane-jbd* N x₀ y)))
       ; held-in-l = λ N x₀ y → Cuts.Bounded.held-in (jtree op) (lane-jbd N x₀ y)
       ; held-in-l* = λ N x₀ y → Cuts.Bounded.held-in (Side.bounded (core-side op)) (lane-jbd* N x₀ y)
-      ; o-fair = λ N bf xo → SeatChainRest.Over.bd-lane n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccSeat ccJ N bf (cc-chain N xo)
-      ; o-out = λ N mk xo → SeatChainRest.Over.src-out n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccSeat ccJ N mk (cc-chain N xo)
-      ; l-out = λ { N xo xo′ U (b , g , y , at) → SeatChainRest.Over.lane-out n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccSeat ccJ N U (b , g , bdl→ N xo y , at) } }
+      ; o-fair = λ N bf xo → SeatChainRest.Over.bd-lane n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk ccSeat ccJ N bf (cc-chain N xo)
+      ; o-out = λ N mk xo → SeatChainRest.Over.src-out n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk ccSeat ccJ N mk (cc-chain N xo)
+      ; l-out = λ { N xo xo′ U (b , g , y , at) → SeatChainRest.Over.lane-out n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk ccSeat ccJ N U (b , g , bdl→ N xo y , at) } }
 
-    hangs : JoinGen.GenBase.Pairs.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccSeat ccJ ccOrd hold
+    hangs : JoinGen.GenBase.Pairs.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk ccSeat ccJ ccOrd hold
     hangs = record
       { bd→ = λ N b → b ; bd← = λ N b → b ; bd*→ = λ N b → b ; bd*← = λ N b → b
       ; off*-up = λ N ()
@@ -150,9 +150,9 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     ----------------------------------------------------------------------
     -- THE BOUNDED MERGE'S ROWS SETTLE ACROSS CUTS, its lanes never cut
     -- off.
-    module GC = JoinGenCut.GenCut n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccSeat ccJ
+    module GC = JoinGenCut.GenCut n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk ccSeat ccJ
 
-    module CD = ConcatDown.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
+    module CD = ConcatDown.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k
 
     private
       stE-≼ : ∀ w z → laneX w ≼ z → w ≼ z
@@ -212,7 +212,7 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         alike = CD.lane-alike {N} {N′} {r*} le (λ {b} {g} → cq {b} {g}) xo′ st′ rz
         st = CD.lane-starts {N} {N′} {r*} le (λ {b} {g} → cq {b} {g}) xo′ st′ rz xo₀
 
-    settles : JoinGenCut.GenCut.Settles n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccSeat ccJ
+    settles : JoinGenCut.GenCut.Settles n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk ccSeat ccJ
     settles = record
       { done*-agree = cc-done*-agree
       ; hand*-agree = cc-hand*-agree

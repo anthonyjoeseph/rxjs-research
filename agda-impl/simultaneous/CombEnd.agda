@@ -34,7 +34,7 @@ import quickcheck.Tabled as Tb
 open import quickcheck.Tabled.Exact.Base using (fromT)
 open import simultaneous.CombImage using (module Path)
 open import simultaneous.LayerHots using (module LayerHots)
-open import simultaneous.HorizonCorr using (Own)
+open import simultaneous.OwnRows using (Own)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.MergeCorr using (dec)
 open import simultaneous.PosDown using (as-ext; Aside; lvl-sub*)
@@ -96,7 +96,7 @@ module CombEnd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; Src; Lanes; LanesCoh; sp*; c₁; c₃; sh-tab; pd-sub; core-side)
+  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; Src; Lanes; sp*; c₁; c₃; sh-tab; pd-sub; core-side)
   open Layers n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (core-src)
   open Combs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CombTab)
   open LayerHots n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (CoreQ; cb-row-under)
@@ -112,12 +112,12 @@ module CombEnd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   good-src : ∀ N {w w*} → Good (maps env) ρ N p p* w w* → Good (maps env) ρ N p sp* w w*
   good-src N G = good (fair-src N (there′ G)) (fair-ext [] srcZs (back G)) (beyond G)
 
-  module Of {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
-    module CB = CombTab op Os Ls Lc al lk
+  module Of {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
+    module CB = CombTab op Os Ls al lk
     open CB using (R; Rs; rB; Rd)
     RO = Out.rel Os
     module SR = RestAt (Out.rest Os)
-    SS = core-src op Os Ls Lc al lk
+    SS = core-src op Os Ls al lk
 
     FairAt : ℕ → _
     FairAt = Fair (maps env) ρ
