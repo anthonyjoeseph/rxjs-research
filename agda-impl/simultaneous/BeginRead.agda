@@ -221,7 +221,7 @@ module BeginRead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s;
   -- carried through the trigger (`FlatBegun.echo-trigger`).
   outer-echo : EchoAt σ₁ (c ⊕ [ ix 1 ])
   outer-echo = echo-at λ k hh nh off r →
-    echo-trigger m ρ s env cs p gd ok ep eh fr (IH.sends (hs (λ i → there (ρ i))) env₀ cs (good-cons L₀ gd) (eh-there σ₀ eh))
+    echo-trigger m ρ s env cs p gd ok ep eh fr (IH.sends (hs (λ i → there (ρ i))) env₀ cs (good-cons G₀ gd) (eh-there σ₀ eh))
       k hh nh (off-fits k off) (proj₁ r)
 
   -- A row of the outer the closer answers: a value, or the end.

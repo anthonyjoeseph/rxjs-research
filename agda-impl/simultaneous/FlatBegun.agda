@@ -6,7 +6,7 @@
 -- instant follows one it sent before the binder's end (`first-comb`).
 module simultaneous.FlatBegun where
 
-open import simultaneous.CutEnv using (GoodHot; good-proper; ok-body; fin-ev; few)
+open import simultaneous.CutEnv using (inv-under; GoodHot; good-proper; ok-body; fin-ev; few)
 open import simultaneous.FlatCtx using (FlatCtx)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 import Data.List as L
