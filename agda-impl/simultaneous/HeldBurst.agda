@@ -202,7 +202,7 @@ module CombBurst (Φ : FlatCtx) where
   module Start {q₀ a₀ c n} (xo : RO q₀ (out a₀)) (rn : RV.Runs op q₀) (l : RV.Lane op q₀ a₀ c (out (instEmit (mark laneStart) n))) where
     open Run xo rn l
 
-    LSR = LaneStart.lane-start-row (λ i → there (there (there (there (ρ i))))) (f a₀) E₄ m sL
+    LSR = LaneStart.lane-start-row (λ i → there (there (there (there (ρ i))))) (f a₀) E₄ (proj₂ g₂) m sL
 
     c≡ : c ≡ LC.startAt a₀ sL
     c≡ = start-once xo l (back (proj₁ LSR) (under-ext sL (proj₂ LSR)))
@@ -236,7 +236,7 @@ module CombBurst (Φ : FlatCtx) where
     -- The merge's rows of the lane part's subscription and the burst's
     -- end lie under the lane's subscription.
     start-below : ∀ w → (c ⊕ [ sub w ]) ≺ Eb
-    start-below w = ≺-trans {c ⊕ [ sub w ]} {sL ⊕ [ ix 1 ]} {Eb} (under-≺ sL (s≤s z≤n) (under-⊕ uc (sub w))) (under-ext (sL ⊕ [ ix 1 ]) u-s)
+    start-below w = ≺-trans {c ⊕ [ sub w ]} {sL ⊕ [ ix 1 ]} {Eb} (under-≺ sL (s≤s z≤n) (under-⊕ uc (sub w))) (under-ext (sL ⊕ [ ix 1 ]) (proj₂ mm-burst))
 
     module Shown {q} (sh : Shows₃ q) (cq : instantOf c ≺ⁱ instantOf q) where
       -- Its rows in its start's instant lie before the source value.

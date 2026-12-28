@@ -285,6 +285,8 @@ module CombReal (Φ : FlatCtx) where
                       (LS.Rows.m4-lane LS.dpast (LS.dend F₃ r₃) , pst (λ zs → lanes-past zs r₃) LS.J)
                       (CS.Rows.m4-lane CS.dpast (CS.dend F₂ r₂) , pst (λ zs → closer-past zs r₂) CS.J))
     where
+      s₃ = LS.s₃
+
       I-own : InvAt (Hots env′) s₃ OE.Own′
       I-own = subst (λ d → InvAt (Hots env′) s₃ (enter d s₃)) (cat-op tk env′ m) (inv-ev m (Cat-of tk env′ true) env′ g₃ s₃
                 (of-ok (true ∷ false ∷ []) (of-ok (true ∷ false ∷ []) ok₃ LS.o₁) LS.o₂))
